@@ -56,7 +56,7 @@ star_runner,adventure,carousel (kept; own; box-free),full,owner's painted space 
 sky_raider,adventure,carousel (kept; own; box-free),full,owner's painted neon space battle (whole; drawn jet on top),peach / cyan / magenta on night,kit,y,2026-12-22
 last_shift,adventure,side column of bare words over key art (kit list stripped by the game: 2 boxes; New night card; 16+ horror),full,owner art (landing_bg.jpg burning building; embers on top),orange / smoke grey / night blue,kit,n,2026-12-23
 ink_ninja,adventure,own Landing (kept; intro film first),full,art (ink-wash film + scroll),ink black / paper / gold,own,n,2026-12-22
-turned,adventure,S1-like own text list over key art (kept),full,art (neck bite, gothic town),blood red / bone / steel blue,title art,n,2026-12-17
+turned,dev,S1-like own text list over key art (kept),full,art (neck bite, gothic town),blood red / bone / steel blue,title art,n,2026-12-17
 the_runner,adventure,own carousel Landing (kept),full,art (owner painting: hangar + ship),steel blue / orange / green PLAY,painted title,y,2026-12-17
 hesperia,dev (adventure),own text-list menu over key art (kept),full,art (temple cove at night),gold / night blue / sand,kit title,n,2026-12-17
 snake,arcade,carousel (stock; was S9 Cinema),full,owner picture (green snake in the leaves; strip on top / full height),snake green 8cff3a / glow orange / sky blue,own neon title,y,2026-12-23
@@ -164,3 +164,4 @@ ship_captain_crew,dice,S3 Rail List (kept; two columns in a low wide window),com
 bolt_towers,puzzle,Carousel stock (new game),full,the live 3D table in a teal workshop,teal / amber / wood,Open Sans (kit),y,2026-12-24
 digit_danger,puzzle,carousel (stock; also Knot Untie + Water Flow: owner rule for simple games),full,drawn (charcoal + caution tape; a board that solves itself),caution yellow / red / pastel tiles on charcoal,own title.ttf (Bowlby One SC),y,2026-12-24
 sniper_shot,action,carousel (stock),full,owner's art (landing_bg) + live 3D,gold ffc93a / red ff4a3d,Racing Sans One,y,2026-12-24
+turned2,dev,carousel (flagship),column right,live 3D street of the game by night with her in front of the pub (still on the lowest level),night teal / lamp gold / bone,title.ttf (Cinzel Decorative),y,2026-12-25

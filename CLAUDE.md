@@ -35,7 +35,8 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
   - `web-build.md`: iPhone/Safari build (no threads!)
   - `games-notes.md`: adding a game, catalog conventions, per-game notes, arcade batch, test gotchas
   - `evolution.md`: Evolution (microbe pond: engine, endless mode, owner's trait list, what is not built)
-  - `turned.md`: Turned (gothic vampire story game; the owner's story bible, brief and decisions are in `docs/turned/`; first slice = Prologue + Day 1; progressive-reveal rule)
+  - `turned.md`: TURNED 2D (id `turned`, was "Turned" until 2026-12-25; gothic vampire story game; the owner's story bible, brief and decisions are in `docs/turned/`; first slice = Prologue + Day 1; progressive-reveal rule)
+  - `turned2.md`: Turned (id `turned2`, dev; the same story in 3D: world built in code, quality levels, asset tools, the bot)
   - `wilson.md`: Beached (castaway sim on the real clock: engine, sky, debug panel, tests; decisions in `docs/wilson/`)
   - `beached2.md`: Beached (id `beached2`, Adventure; was "Beached 2" until 2026-12-23, the old flat game `wilson` is now "Beached 2D" in dev: Beached remade in 3D; island units, 3D world / castaway / models files, asset tools, what is not built)
   - `the-runner.md`: The Runner (space smuggling: data file, engine, map / dock / Menu screens, 10,000-trip economy test; brief + decisions in `docs/runner/`)

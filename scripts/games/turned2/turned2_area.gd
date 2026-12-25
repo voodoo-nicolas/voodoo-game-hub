@@ -1,0 +1,167 @@
+extends Node3D
+
+## Turned (3D): one place of the story, ready to stand in. turned2_rooms.gd (inside) and turned2_town.gd
+## (outside) fill it in; turned2_world.gd plays in it. Metres, y up, she starts looking along `yaw`.
+##   plan(id)      describes the place with turned2_mesh.gd / turned2_kit.gd; no nodes, so a thread may do it
+##   finish(mats)  makes the meshes, bodies and signs (main thread)
+
+const Build = preload("res://scripts/games/turned2/turned2_mesh.gd")
+const Kit = preload("res://scripts/games/turned2/turned2_kit.gd")
+const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
+
+var id := ""
+var indoor := false
+var spawns := {}               # name -> [Vector3, yaw]
+var interacts: Array = []      # {"id", "pos", "r", "verb", "mark" (Vector3: where the golden light hangs)}
+var triggers: Array = []       # {"id", "box": AABB}
+var spots := {}                # named points of the story and the people: name -> [Vector3, yaw]
+var people: Array = []         # standing or strolling townsfolk: {"id" of turned2_npcs.json or "", "who", "at", "yaw", "clip", "path"}
+var things := {}               # named single pieces kept as their own node (the coat, the scarf...): name -> Node3D
+var look := {}                 # for turned2_look.gd set_area
+var mirror := {}               # {"at": Vector3, "w", "h", "yaw"}
+var paths := {}                # name -> PackedVector3Array (a walk to follow)
+var bounds := AABB(Vector3(-5, -2, -5), Vector3(40, 10, 40))
+var lamps: Array = []
+var smoke: Array = []
+var signs: Array = []
+var tris := 0
+var b: Build
+var k: Kit
+var planner: Object = null    # the turned2_rooms.gd / turned2_town.gd that drew it (its height() is asked for the ground)
+var rugs: Array = []           # Rect2 in x and z: softer steps
+var floors: Array = []         # [Rect2 in x and z, height]: where the ground is not at 0
+var singles := {}              # name -> [Build, Transform3D]: pieces that become `things`
+
+func start(p_id: String, seed_: int) -> void:
+	id = p_id
+	b = Build.new()
+	k = Kit.new(b, seed_)
+
+func spawn(n: String, x: float, z: float, yaw: float = 0.0, y: float = 0.0) -> void:
+	spawns[n] = [Vector3(x, y, z), yaw]
+
+func spot(n: String, x: float, z: float, yaw: float = 0.0, y: float = 0.0) -> void:
+	spots[n] = [Vector3(x, y, z), yaw]
+
+func use(iid: String, x: float, z: float, verb: String, r: float = 1.0, mark_y: float = 1.2, mark := Vector3.INF, y: float = 0.0) -> void:
+	interacts.append({"id": iid, "pos": Vector3(x, y, z), "r": r, "verb": verb, "mark": mark if mark != Vector3.INF else Vector3(x, y + mark_y, z)})
+
+func trigger(tid: String, x0: float, z0: float, x1: float, z1: float) -> void:
+	triggers.append({"id": tid, "box": AABB(Vector3(x0, -3, z0), Vector3(x1 - x0, 9, z1 - z0))})
+
+## A piece of its own (it can be hidden or taken): draw into the builder that comes back, round (0, 0, 0).
+func single(n: String, at: Vector3, yaw: float = 0.0) -> Array:
+	var nb := Build.new()
+	nb.cell = 0.0
+	singles[n] = [nb, Transform3D(Basis(Vector3.UP, yaw), at)]
+	return [nb, Kit.new(nb, hash(n))]
+
+func finish(mats: Mats, sign_font: Font, far: float = 0.0) -> void:
+	name = "Area_" + id
+	tris = b.tris
+	b.finish(self, mats.by_kind, far)
+	for n in singles:
+		var h := Node3D.new()
+		h.name = str(n).capitalize().replace(" ", "")
+		h.transform = singles[n][1]
+		add_child(h)
+		(singles[n][0] as Build).finish(h, mats.by_kind)
+		things[n] = h
+	singles.clear()
+	if indoor:
+		for c in get_children():
+			if c is MeshInstance3D and c.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+				c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	lamps.append_array(k.lamps)
+	smoke = k.smoke
+	rugs = k.rugs
+	for s in k.signs:
+		var l := Label3D.new()
+		l.text = tr(s.text)
+		l.font = sign_font
+		l.font_size = 96
+		l.pixel_size = float(s.size) / 96.0
+		l.modulate = s.color
+		l.outline_size = 10
+		l.outline_modulate = Color(0.02, 0.015, 0.01, 0.85)
+		l.shaded = true
+		l.double_sided = false
+		l.transform = s.xf
+		l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		add_child(l)
+	b = null
+	k = null
+
+func floor_at(x0: float, z0: float, x1: float, z1: float, y: float) -> void:
+	floors.append([Rect2(minf(x0, x1), minf(z0, z1), absf(x1 - x0), absf(z1 - z0)), y])
+
+## The height she stands at here.
+func ground(p: Vector3) -> float:
+	if planner != null and planner.has_method("height") and not indoor:
+		var h: float = planner.height(p.x, p.z)
+		if h > -50.0:
+			return h
+	var y := 0.0
+	for f in floors:
+		if (f[0] as Rect2).has_point(Vector2(p.x, p.z)):
+			y = maxf(y, f[1])
+	return y
+
+## The sound of a step here (a name in turned2_sfx.gd).
+func step_sound(p: Vector3) -> String:
+	if indoor:
+		for r in rugs:
+			if (r as Rect2).has_point(Vector2(p.x, p.z)):
+				return "step_carpet"
+		return "step"
+	if id == "night_road" and p.x > 42.0 and absf(p.x - 91.0) > 3.6:
+		return "step_grass"
+	if id == "night_road" and p.x > 42.0:
+		return "step"
+	return "step_stone"
+
+func trigger_at(p: Vector3) -> String:
+	for t in triggers:
+		if (t.box as AABB).has_point(p + Vector3(0, 0.5, 0)):
+			return str(t.id)
+	return ""
+
+func interact(iid: String) -> Dictionary:
+	for q in interacts:
+		if q.id == iid:
+			return q
+	return {}
+
+## Is this point out of the sun? (a ray from the chest to the sun against walls, roofs and awnings)
+func in_shade(p: Vector3, sun_dir: Vector3) -> bool:
+	if indoor:
+		return true
+	if sun_dir.y <= 0.03 or not is_inside_tree():
+		return true
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.3, 0), p + Vector3(0, 1.3, 0) + sun_dir * 80.0, 2)
+	q.hit_back_faces = true
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+func is_free(p: Vector3, r: float = 0.32) -> bool:
+	if not is_inside_tree():
+		return true
+	var s := SphereShape3D.new()
+	s.radius = r
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = s
+	q.transform = Transform3D(Basis.IDENTITY, p + Vector3(0, 0.75, 0))
+	q.collision_mask = 1
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+## The nearest free place in the shade within `reach_m` metres (Vector3.INF = none).
+func nearest_shade(p: Vector3, reach_m: float, sun_dir: Vector3) -> Vector3:
+	var r := 0.0
+	while r <= reach_m:
+		var n := maxi(1, int(r * 6.0))
+		for i in n:
+			var a := TAU * i / float(n)
+			var q := p + Vector3(cos(a), 0, sin(a)) * r
+			if bounds.has_point(q + Vector3(0, 0.5, 0)) and in_shade(q, sun_dir) and is_free(q):
+				return q
+		r += 0.5
+	return Vector3.INF

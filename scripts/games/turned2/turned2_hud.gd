@@ -1,0 +1,727 @@
+extends Control
+
+## Turned (3D): everything drawn over the world. Quiet by rule: one gold line for what to do, a prompt on the thing
+## itself, her thoughts at the bottom, film bars and big lettering when somebody speaks. Nothing shows before its
+## moment (reveal). The world (turned2_world.gd) sets the values; keys, mouse, touch and gamepad all end up here.
+
+const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
+const Text = preload("res://scripts/games/turned2/turned2_text.gd")
+const Engine_ = preload("res://scripts/games/turned2/turned2_engine.gd")
+const Journal = preload("res://scripts/games/turned2/turned2_journal.gd")
+
+signal a_pressed
+signal b_pressed
+signal pause_pressed
+signal menu_toggled(open: bool)
+signal dialogue_option(index: int)
+signal card_requested(id: String)
+## The camera is turned: how far, and with what ("mouse", "touch").
+signal looked(rel: Vector2, how: String)
+
+const GOLD := Color("d9a860")
+const GOLD_DIM := Color("9c8258")
+const PAPER := Color("f1e8d6")
+const THOUGHT := Color("d5dbe6")
+const INK := Color(0.030, 0.026, 0.024)
+const BLOOD := Color("b3292b")
+const PAD_PARTS := {"dpad": "move", "a": "a", "b": "b", "menu": "info"}
+const TITLE_FONT := "res://games/turned2/art/cinzel.ttf"
+
+var engine: Engine_ = null
+var world = null
+var a_label := "":
+	set(v):
+		if v != a_label:
+			a_label = v
+			_dirty = true
+var a_active := false
+var prompt_at := Vector3.INF          # where the thing is that A would use (INF = no prompt in the picture)
+var fade := 0.0
+var loading := 0.0
+var throb := 0.0
+var burn := 0.0
+var closeup := 0.0
+var clock_text := ""
+var clock_sun := 1.0
+var clock_moon := 0.0
+var menu_open := false
+var capture_ok := false               # the game says so: a PC window that is being played
+var pad: Control = null
+var pad_on_pc := false                # "On-screen controls" in Options
+var text_scale := 1.0
+
+var _rv := {"dpad": 0.0, "a": 0.0, "b": 0.0, "bars": 0.0, "mission": 0.0, "menu": 0.0, "pause": 1.0}
+var _rv_target := {"dpad": false, "a": false, "b": false, "bars": false, "mission": false, "menu": false, "pause": true}
+var _touch_seen := false
+var _drags := {}                      # finger -> [where it went down, where it is, moved]
+var _dirty := true
+var _clock := 0.0
+var _hp := 1.0
+var _blood := 1.0
+var _mission := ""
+var _mission_t := 99.0                # seconds since the line changed
+var _note_t := 0.0
+var _cap := {}                        # {"text", "kind", "who", "t", "len"}
+var _banner := ""
+var _banner_t := 0.0
+var _banner_len := 1.0
+var _place := ""
+var _place_t := 99.0
+var _dlg := {}                        # the line or question on screen (translated)
+var _raw := {}
+var _dlg_n := 0.0
+var _dlg_k := 0.0                     # film bars 0..1
+var _choice_rects: Array = []
+var _black: ColorRect
+var _art: Control                     # the drawing (only redrawn when something changed)
+var _prompt: Control
+var _journal: Control
+var _title_font: Font
+var _body_font: Font
+var _plain := {}
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_body_font = _make_body()
+	_title_font = load(TITLE_FONT) if ResourceLoader.exists(TITLE_FONT) else _body_font
+	_black = ColorRect.new()
+	_black.color = Color(0, 0, 0, 1)
+	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_black)
+	_prompt = Control.new()
+	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prompt.draw.connect(_draw_prompt)
+	add_child(_prompt)
+	_art = Control.new()
+	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_art.draw.connect(_draw_all)
+	add_child(_art)
+	_journal = Journal.new()
+	_journal.hud = self
+	_journal.visible = false
+	add_child(_journal)
+	resized.connect(_touch_up)
+
+## The device's own serif, so nothing has to be shipped; the app's font where there is none.
+static func _make_body() -> Font:
+	if OS.has_feature("web"):
+		return ThemeDB.fallback_font
+	var f := SystemFont.new()
+	f.font_names = PackedStringArray(["Georgia", "Noto Serif", "Palatino", "serif"])
+	f.fallbacks = [ThemeDB.fallback_font]
+	return f
+
+func body_font() -> Font:
+	return _body_font
+
+func title_font() -> Font:
+	return _title_font
+
+func _exit_tree() -> void:
+	release_inputs()
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func _touch_up() -> void:
+	_dirty = true
+
+# ---------------------------------------------------------------- the shared Pad
+
+func use_pad(p: Control) -> void:
+	pad = p
+	pad.set_map({
+		"move": ["tn_left", "tn_right", "tn_up", "tn_down"],
+		"a": ["tn_a"], "b": ["tn_b"], "pause": ["tn_pause"], "info": ["tn_menu"],
+	})
+	pad.set_state("info", {"icon": "menu"})
+	for part in ["x", "y", "aim"]:
+		pad.set_hidden(part, true)           # (the free right half of the screen turns the camera)
+	for n in PAD_PARTS:
+		pad.set_hidden(PAD_PARTS[n], not _rv_target.get(n, false))
+	pad.button_pressed.connect(_on_pad_button)
+
+func _on_pad_button(id: String) -> void:
+	match id:
+		"a": a_pressed.emit()
+		"b": b_pressed.emit()
+		"pause": pause_pressed.emit()
+		"info": toggle_menu()
+
+## "keys", "touch" or "gamepad": how the player is playing now.
+func hands() -> String:
+	if pad != null and pad.has_method("gamepad_active") and pad.gamepad_active():
+		return "gamepad"
+	if _touch_seen or DisplayServer.is_touchscreen_available() and not OS.has_feature("pc"):
+		return "touch"
+	return "keys"
+
+func on_keys() -> bool:
+	return hands() == "keys"
+
+## The pad's stick runs when it is pushed all the way.
+func stick_run() -> bool:
+	return pad != null and pad.get_vector("move").length() > 0.8 or hands() == "gamepad"
+
+func look_stick() -> Vector2:
+	if hands() != "gamepad" or menu_open:
+		return Vector2.ZERO
+	var d: int = pad.get("_joy_dev") if pad.get("_joy_dev") != null else 0
+	var v := Vector2(Input.get_joy_axis(d, JOY_AXIS_RIGHT_X), Input.get_joy_axis(d, JOY_AXIS_RIGHT_Y))
+	var n := v.length()
+	return Vector2.ZERO if n < 0.16 else v / n * pow((minf(n, 1.0) - 0.16) / 0.84, 1.6)
+
+func mouse_look() -> bool:
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+# ---------------------------------------------------------------- what the world says
+
+func reveal(n: String, _animate: bool = true) -> void:
+	if _rv_target.get(n, false):
+		return
+	_rv_target[n] = true
+	_dirty = true
+	if n == "mission":
+		_mission_t = 0.0
+	if pad != null and PAD_PARTS.has(n):
+		pad.reveal(PAD_PARTS[n])
+
+func set_revealed(n: String, on: bool) -> void:
+	_rv_target[n] = on
+	_rv[n] = 1.0 if on else 0.0
+	_dirty = true
+	if pad != null and PAD_PARTS.has(n):
+		pad.set_hidden(PAD_PARTS[n], not on)
+
+func is_revealed(n: String) -> bool:
+	return bool(_rv_target.get(n, false))
+
+## A line at the bottom: her thought ("inner") or what somebody says in passing ("speech").
+func say(text: String, kind: String = "inner", who: String = "", seconds: float = -1.0) -> float:
+	var s := tr(text)
+	var ln := seconds if seconds > 0.0 else maxf(T.f("text.min_seconds"), float(s.length()) * T.f("text.seconds_per_char"))
+	_cap = {"text": s, "kind": kind, "who": tr(who) if who != "" else "", "t": 0.0, "len": ln}
+	_dirty = true
+	return ln
+
+func clear_caption() -> void:
+	_cap = {}
+	_dirty = true
+
+func caption_busy() -> bool:
+	return not _cap.is_empty()
+
+func caption_text() -> String:
+	return str(_cap.get("text", ""))
+
+func banner(text: String, seconds: float = 0.0) -> void:
+	_banner = tr(text)
+	_banner_len = seconds if seconds > 0.0 else T.f("ui.banner_s")
+	_banner_t = _banner_len
+	_dirty = true
+
+func banner_active() -> bool:
+	return _banner_t > 0.0
+
+func note_added() -> void:
+	_note_t = 3.6
+	_dirty = true
+
+## The name of the place, the first time she stands in it.
+func place(id: String) -> void:
+	var n: String = Text.PLACES.get(id, "")
+	if n == "" or engine == null or engine.has_flag("seen:" + id):
+		return
+	engine.set_flag("seen:" + id)
+	_place = tr(n)
+	_place_t = 0.0
+
+func show_dialogue(view: Dictionary) -> void:
+	var fresh: bool = _dlg.is_empty() or _raw.get("text", "") != view.get("text", "") or _raw.get("options", []) != view.get("options", [])
+	_raw = view
+	_dlg = view.duplicate(true)
+	_dlg["text"] = tr(str(view.get("text", "")))
+	_dlg["speaker_name"] = tr(str(view.get("speaker_name", "")))
+	_dlg["options"] = (view.get("options", []) as Array).map(func(o): return tr(str(o)))
+	if fresh:
+		_dlg_n = 0.0
+	_dirty = true
+
+func hide_dialogue() -> void:
+	_dlg = {}
+	_choice_rects = []
+	_dirty = true
+
+func dialogue_active() -> bool:
+	return not _dlg.is_empty()
+
+func dialogue_typed() -> bool:
+	return _dlg.is_empty() or _dlg_n >= float(str(_dlg.get("text", "")).length())
+
+func dialogue_skip() -> void:
+	_dlg_n = 99999.0
+	_dirty = true
+
+func release_inputs() -> void:
+	_drags.clear()
+	if pad != null and is_instance_valid(pad):
+		pad.release_all()
+	for a in ["tn_left", "tn_right", "tn_up", "tn_down", "tn_run"]:
+		if InputMap.has_action(a) and Input.is_action_pressed(a):
+			Input.action_release(a)
+
+# ---------------------------------------------------------------- the journal
+
+func open_menu(tab: String = "journal") -> void:
+	if menu_open or not _rv_target["menu"]:
+		return
+	menu_open = true
+	release_inputs()
+	_journal.open(tab)
+	menu_toggled.emit(true)
+
+func close_menu() -> void:
+	if not menu_open:
+		return
+	menu_open = false
+	_journal.close()
+	menu_toggled.emit(false)
+
+func toggle_menu() -> void:
+	if menu_open:
+		close_menu()
+	else:
+		open_menu()
+
+# ---------------------------------------------------------------- hands
+
+func _unhandled_input(event: InputEvent) -> void:
+	if world == null or menu_open or world.kit_up:
+		return
+	if event is InputEventScreenTouch:
+		_touch_seen = true
+		if event.pressed:
+			_drags[event.index] = [event.position, event.position, false]
+		elif _drags.has(event.index):
+			var d: Array = _drags[event.index]
+			_drags.erase(event.index)
+			if not d[2]:
+				_tap(event.position)
+	elif event is InputEventScreenDrag and _drags.has(event.index):
+		var d2: Array = _drags[event.index]
+		if d2[2] or event.position.distance_to(d2[0]) > 12.0:
+			if d2[2]:
+				looked.emit((event.position - d2[1]) * _per_px(), "touch")
+			d2[2] = true
+			d2[1] = event.position
+	elif _touch_seen:
+		return                                       # (a phone sends every touch as a mouse too)
+	elif event is InputEventMouseMotion:
+		if mouse_look():
+			looked.emit(event.relative, "mouse")
+		elif _drags.has(-1):
+			var d3: Array = _drags[-1]
+			if d3[2] or event.position.distance_to(d3[0]) > 8.0:
+				if d3[2]:
+					looked.emit((event.position - d3[1]) * _per_px(), "touch")
+				d3[2] = true
+				d3[1] = event.position
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			if mouse_look():
+				a_pressed.emit()
+			else:
+				_drags[-1] = [event.position, event.position, false]
+		elif _drags.has(-1):
+			var d4: Array = _drags[-1]
+			_drags.erase(-1)
+			if not d4[2]:
+				_tap(event.position)
+
+func _per_px() -> float:
+	return 720.0 / maxf(size.y, 1.0)
+
+## A press that did not move: the prompt, an answer, or simply "go on".
+func _tap(p: Vector2) -> void:
+	p = get_global_transform().affine_inverse() * p
+	if not _dlg.is_empty():
+		if str(_dlg.get("kind", "")) == "choice" and dialogue_typed():
+			for i in _choice_rects.size():
+				if (_choice_rects[i] as Rect2).has_point(p):
+					dialogue_option.emit(i)
+					return
+			return
+		a_pressed.emit()
+	elif world.mode in ["prologue", "closeup", "ending"]:
+		a_pressed.emit()
+	elif _prompt.visible and Rect2(_prompt.position - Vector2(120, 44) * _k(), Vector2(240, 88) * _k()).has_point(p):
+		a_pressed.emit()
+
+func _tick_mouse() -> void:
+	var want: bool = capture_ok and world != null and world.wants_mouse() and hands() == "keys" and get_window().has_focus()
+	if want != mouse_look():
+		if want:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+# ---------------------------------------------------------------- the frame
+
+func _process(dt: float) -> void:
+	_clock += dt
+	_tick_mouse()
+	var still := true
+	for k in _rv:
+		var to := 1.0 if _rv_target[k] else 0.0
+		if _rv[k] != to:
+			_rv[k] = move_toward(_rv[k], to, dt / maxf(T.f("ui.reveal_s"), 0.05))
+			still = false
+	if engine != null:
+		if engine.mission != _mission:
+			_mission = engine.mission
+			_mission_t = 0.0
+		if absf(engine.hp - _hp) > 0.05 or absf(engine.blood - _blood) > 0.05:
+			_hp = lerpf(_hp, engine.hp, 1.0 - exp(-6.0 * dt))
+			_blood = lerpf(_blood, engine.blood, 1.0 - exp(-4.0 * dt))
+			still = false
+	for q in [["_mission_t", 9.0], ["_place_t", 6.0]]:
+		if get(q[0]) < q[1]:
+			set(q[0], float(get(q[0])) + dt)
+			still = false
+	if _note_t > 0.0:
+		_note_t -= dt
+		still = false
+	if not _cap.is_empty():
+		var before: float = _cap.t
+		_cap.t += dt
+		if _cap.t > _cap.len:
+			_cap = {}
+		if before < 0.4 or _cap.is_empty() or _cap.t > _cap.len - 0.5:
+			still = false
+	if _banner_t > 0.0:
+		_banner_t -= dt
+		still = false
+	if not _dlg.is_empty() and not dialogue_typed():
+		_dlg_n += dt * T.f("text.dialogue_cps")
+		still = false
+	var bars := 1.0 if not _dlg.is_empty() or closeup > 0.0 else 0.0
+	if _dlg_k != bars:
+		_dlg_k = move_toward(_dlg_k, bars, dt * 3.0)
+		still = false
+	if loading > 0.0 or closeup > 0.0 and closeup < 1.0 or not still:
+		_dirty = true
+	if clock_text != _plain.get("clock", ""):
+		_plain["clock"] = clock_text
+		_dirty = true
+	_black.color.a = clampf(fade, 0.0, 1.0)
+	_black.visible = fade > 0.001
+	if pad != null:
+		var verb := tr(Text.VERBS.get(a_label, a_label)) if a_label != "" else ""
+		pad.set_state("a", {"sub": verb, "enabled": a_active and a_label != "", "ring": a_active and a_label != "" and _dlg.is_empty()})
+		pad.set_state("b", {"ring": engine != null and engine.sneaking})
+		pad.visible = not menu_open and closeup <= 0.4
+		pad.modulate.a = 1.0 if hands() != "keys" or pad_on_pc else 0.0
+	_place_prompt()
+	if _dirty:
+		_dirty = false
+		_art.queue_redraw()
+
+func _k() -> float:
+	if size.y > size.x:                    # a phone held upright (Options > Rotate Screen): its width decides
+		return clampf(size.x / 740.0, 0.55, 2.4)
+	return clampf(minf(size.y / 720.0, size.x / 1000.0), 0.55, 2.4)
+
+func _fs(px: float) -> int:
+	return maxi(11, int(round(px * _k() * text_scale)))
+
+func _safe() -> Vector4:
+	# left, top, right, bottom: notches and round corners
+	var out := Vector4(26, 20, 26, 22) * _k()
+	var win := Vector2(DisplayServer.window_get_size())
+	var sa := DisplayServer.get_display_safe_area()
+	if OS.has_feature("mobile") and win.x > 0.0 and sa.size.x > 0:
+		var s := size.x / win.x
+		out.x = maxf(out.x, sa.position.x * s + 8.0)
+		out.y = maxf(out.y, sa.position.y * s + 6.0)
+		out.z = maxf(out.z, (win.x - sa.end.x) * s + 8.0)
+		out.w = maxf(out.w, (win.y - sa.end.y) * s + 6.0)
+	return out
+
+# ---------------------------------------------------------------- the prompt on the thing
+
+func _place_prompt() -> void:
+	var on: bool = a_label != "" and a_active and _dlg.is_empty() and fade < 0.5 and not menu_open
+	var where := Vector2(size.x * 0.5, size.y * 0.72)
+	if on and prompt_at != Vector3.INF and world != null and world.rig != null:
+		var cam: Camera3D = world.rig.cam
+		if cam.is_position_behind(prompt_at):
+			where = Vector2(size.x * 0.5, size.y * 0.66)
+		else:
+			var vs := Vector2(world.get_viewport().get_visible_rect().size)
+			where = cam.unproject_position(prompt_at) * size / vs
+		var m := _safe() + Vector4(110, 90, 110, 130) * _k()
+		where = where.clamp(Vector2(m.x, m.y), size - Vector2(m.z, m.w))
+	elif on and world != null and world.mode == "closeup":
+		where = Vector2(size.x * 0.5, size.y * 0.86)
+	elif on and world != null and world.mode == "prologue":
+		where = Vector2(size.x * 0.5, size.y * 0.62)
+	var key := a_label + hands()
+	if on and not _prompt.visible:
+		_prompt.position = where
+		_prompt.modulate.a = 0.0
+	_prompt.visible = on or _prompt.modulate.a > 0.01 and _prompt.visible
+	if on:
+		_prompt.position = _prompt.position.lerp(where, 1.0 - exp(-18.0 * get_process_delta_time()))
+		if _plain.get("prompt", "") != key or _plain.get("psize", Vector2.ZERO) != size:
+			_plain["prompt"] = key
+			_plain["psize"] = size
+			_prompt.queue_redraw()
+	_prompt.modulate.a = move_toward(_prompt.modulate.a, 1.0 if on else 0.0, get_process_delta_time() * 7.0)
+
+func _key_name() -> String:
+	return {"keys": "E", "gamepad": "A"}.get(hands(), "")
+
+func _draw_prompt() -> void:
+	var verb := tr(Text.VERBS.get(a_label, a_label))
+	var fs := _fs(23)
+	var k := _k()
+	var key := _key_name()
+	var w := _body_font.get_string_size(verb, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var kw := 30.0 * k if key != "" else 12.0 * k
+	var total := kw + 12.0 * k + w
+	var h := 40.0 * k
+	var r := Rect2(Vector2(-total * 0.5 - 16 * k, -h * 0.5), Vector2(total + 32 * k, h))
+	_glow_strip(_prompt, r.grow_individual(46 * k, 4 * k, 46 * k, 4 * k), 0.62)
+	var x := -total * 0.5
+	if key != "":
+		var c := Vector2(x + 15 * k, 0)
+		if hands() == "gamepad":
+			_prompt.draw_circle(c, 15 * k, GOLD)
+		else:
+			_prompt.draw_rect(Rect2(c - Vector2(14, 14) * k, Vector2(28, 28) * k), GOLD)
+		var kf := _fs(18)
+		var kwid := _title_font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, kf).x
+		_prompt.draw_string(_title_font, c + Vector2(-kwid * 0.5, kf * 0.36), key, HORIZONTAL_ALIGNMENT_LEFT, -1, kf, INK)
+	else:
+		_diamond(_prompt, Vector2(x + 6 * k, 0), 6 * k, GOLD)
+	_prompt.draw_string(_body_font, Vector2(x + kw + 12 * k, fs * 0.35), verb, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PAPER)
+
+func _diamond(c: Control, at: Vector2, r: float, col: Color) -> void:
+	c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)]), col)
+
+## A dark band that fades out to both sides, behind a line of text.
+func _glow_strip(c: Control, r: Rect2, a: float) -> void:
+	var f := minf(r.size.x * 0.28, 120.0 * _k())
+	var d := Color(INK, a)
+	var o := Color(INK, 0.0)
+	c.draw_rect(Rect2(r.position + Vector2(f, 0), r.size - Vector2(f * 2.0, 0)), d)
+	for s in [0, 1]:
+		var x0 := r.position.x if s == 0 else r.end.x
+		var x1 := x0 + (f if s == 0 else -f)
+		c.draw_polygon(PackedVector2Array([Vector2(x0, r.position.y), Vector2(x1, r.position.y), Vector2(x1, r.end.y), Vector2(x0, r.end.y)]), PackedColorArray([o, d, d, o]))
+
+func _text(font: Font, at: Vector2, s: String, fs: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0) -> void:
+	_art.draw_string_outline(font, at, s, align, w, fs, maxi(3, fs / 6), Color(0, 0, 0, 0.55 * col.a))
+	_art.draw_string(font, at, s, align, w, fs, col)
+
+# ---------------------------------------------------------------- the picture
+
+func _draw_all() -> void:
+	var k := _k()
+	var m := _safe()
+	if _dlg_k > 0.0:
+		var h := size.y * 0.105 * smoothstep(0.0, 1.0, _dlg_k)
+		_art.draw_rect(Rect2(0, 0, size.x, h), Color.BLACK)
+		_art.draw_rect(Rect2(0, size.y - h, size.x, h), Color.BLACK)
+	if _dlg.is_empty() and closeup <= 0.0:
+		_draw_mission(k, m)
+		_draw_corner(k, m)
+		_draw_bars(k, m)
+	if not _dlg.is_empty():
+		_draw_dialogue(k, m)
+	elif not _cap.is_empty():
+		_draw_caption(k, m)
+	if _place_t < 5.0 and _dlg.is_empty():
+		var a := smoothstep(0.5, 1.6, _place_t) * (1.0 - smoothstep(3.8, 5.0, _place_t))
+		var fs := _fs(38)
+		_text(_title_font, Vector2(m.x + 6 * k, size.y - m.w - 34 * k), _place, fs, Color(PAPER, a))
+		var w := _title_font.get_string_size(_place, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		_art.draw_rect(Rect2(m.x + 6 * k, size.y - m.w - 20 * k, w * smoothstep(0.7, 2.2, _place_t), 1.5 * k), Color(GOLD, a))
+	if _banner_t > 0.0:
+		_draw_banner(k)
+	if loading > 0.0:
+		var c := Vector2(size.x - m.z - 26 * k, size.y - m.w - 26 * k)
+		for i in 5:
+			var a2 := 0.25 + 0.75 * pow(maxf(0.0, sin(_clock * 3.0 - i * 0.6)), 3.0)
+			_diamond(_art, c - Vector2((4 - i) * 16 * k, 0), 4.5 * k, Color(GOLD, a2 * minf(loading, 1.0)))
+
+func _draw_mission(k: float, m: Vector4) -> void:
+	var a: float = _rv["mission"]
+	if a <= 0.0 or _mission == "":
+		return
+	var s := tr(Text.MISSIONS.get(_mission, _mission))
+	var fs := _fs(25)
+	var t := _mission_t
+	var slide := (1.0 - smoothstep(0.0, 0.7, t)) * 26.0 * k
+	a *= smoothstep(0.0, 0.7, t) * lerpf(1.0, 0.62, smoothstep(5.0, 8.0, t))
+	var at := Vector2(m.x + 24 * k - slide, m.y + 26 * k)
+	# a breath of dark in the corner, so the line reads on a white wall too
+	var sw := minf(_body_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + at.x + 150 * k, size.x * 0.7)
+	var sh := at.y + 34 * k
+	_art.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(sw, 0), Vector2(0, sh)]), PackedColorArray([Color(INK, 0.62 * a), Color(INK, 0.0), Color(INK, 0.0)]))
+	_glow_strip(_art, Rect2(0, at.y - 22 * k, sw, 32 * k), 0.34 * a)
+	_diamond(_art, at + Vector2(-13 * k, -7 * k), (6.0 + 5.0 * maxf(0.0, 1.0 - absf(t - 0.6) / 0.5)) * k, Color(GOLD, a))
+	_text(_body_font, at, s, fs, Color(PAPER, a), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.55)
+	if t < 5.0:
+		var w := _body_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		_art.draw_rect(Rect2(at.x, at.y + 9 * k, w * smoothstep(0.3, 1.4, t), 1.5 * k), Color(GOLD, a * (1.0 - smoothstep(3.5, 5.0, t))))
+
+## Top right: the sun or the moon with the hour, and on a PC the two keys.
+func _draw_corner(k: float, m: Vector4) -> void:
+	var keys := hands() == "keys" and not pad_on_pc
+	var x := size.x - m.z - 6 * k
+	var y := m.y + 18 * k
+	if keys:
+		for q in [["Esc", 1.0], ["Tab", _rv["menu"]]]:
+			if q[1] <= 0.0:
+				continue
+			var kf := _fs(16)
+			var w := _title_font.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, kf).x + 14 * k
+			var r := Rect2(x - w, y - 12 * k, w, 24 * k)
+			var hot: float = clampf(_note_t, 0.0, 1.0) if q[0] == "Tab" else 0.0
+			_art.draw_rect(r, Color(INK, 0.55).lerp(GOLD, hot * (0.6 + 0.4 * sin(_clock * 6.0))))
+			_art.draw_rect(r, Color(GOLD_DIM, 0.8 * q[1]), false, 1.2 * k)
+			_art.draw_string(_title_font, Vector2(r.position.x + 7 * k, y + kf * 0.36), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, kf, Color(PAPER, 0.85 * q[1]).lerp(INK, hot))
+			x -= w + 8 * k
+	else:
+		x = size.x * 0.5 + 44 * k
+	if _rv["mission"] <= 0.0 or clock_text == "":
+		return
+	var fs := _fs(20)
+	var w2 := _body_font.get_string_size(clock_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	x -= w2 + 10 * k
+	_text(_body_font, Vector2(x, y + fs * 0.36), clock_text, fs, Color(PAPER, 0.75))
+	var c := Vector2(x - 16 * k, y)
+	if clock_sun > 0.02:
+		_art.draw_circle(c, 5.5 * k, Color(GOLD, 0.9))
+		for i in 8:
+			var d := Vector2.from_angle(TAU * i / 8.0)
+			_art.draw_line(c + d * 8 * k, c + d * (8.0 + 4.0 * clock_sun) * k, Color(GOLD, 0.9), 1.5 * k)
+	else:
+		_art.draw_circle(c, 7 * k, Color(THOUGHT, 0.35 + 0.55 * clock_moon))
+		_art.draw_circle(c + Vector2(3.5, -2) * k, 6 * k, Color(INK, 0.95))
+
+## Health and blood, as two thin lines under the mission, once the sun has begun to burn.
+func _draw_bars(k: float, m: Vector4) -> void:
+	var a: float = _rv["bars"]
+	if a <= 0.0 or engine == null:
+		return
+	var y := m.y + 52 * k
+	for q in [["health", _hp / engine.max_hp, BLOOD], ["blood", _blood / engine.max_blood, Color("7f1d3a")]]:
+		var x := m.x + 24 * k
+		var w := 190.0 * k
+		_art.draw_rect(Rect2(x - 1, y - 1, w + 2, 8 * k + 2), Color(INK, 0.65 * a))
+		_art.draw_rect(Rect2(x, y, w * clampf(q[1], 0.0, 1.0), 8 * k), Color(q[2], a))
+		_art.draw_rect(Rect2(x, y, w * clampf(q[1], 0.0, 1.0), 2 * k), Color(1, 0.8, 0.7, 0.25 * a))
+		_text(_body_font, Vector2(x + w + 10 * k, y + 9 * k), tr(Text.UI[q[0]]), _fs(16), Color(PAPER, 0.85 * a))
+		y += 20 * k
+
+func _wrap(font: Font, s: String, w: float, fs: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	var line := ""
+	for word in s.split(" "):
+		var t := word if line == "" else line + " " + word
+		if line != "" and font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
+			out.append(line)
+			line = word
+		else:
+			line = t
+	if line != "":
+		out.append(line)
+	return out
+
+func _draw_caption(k: float, m: Vector4) -> void:
+	var a := minf(smoothstep(0.0, 0.35, _cap.t), 1.0 - smoothstep(_cap.len - 0.45, _cap.len, _cap.t))
+	var fs := _fs(24)
+	var w := minf(size.x * 0.62, 860.0 * k)
+	var lines := _wrap(_body_font, _cap.text, w, fs)
+	var lh := fs * 1.34
+	var y := size.y - m.w - 34 * k - lh * (lines.size() - 1)
+	var widest := 0.0
+	for s in lines:
+		widest = maxf(widest, _body_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	var top := y - fs * 1.15 - (fs * 1.0 if _cap.who != "" else 0.0)
+	_glow_strip(_art, Rect2(size.x * 0.5 - widest * 0.5 - 90 * k, top, widest + 180 * k, size.y - m.w - 34 * k + fs * 0.6 - top), 0.58 * a)
+	if _cap.who != "":
+		_text(_title_font, Vector2(size.x * 0.5 - w * 0.5, y - lh * 0.95), _cap.who, _fs(17), Color(GOLD, a), HORIZONTAL_ALIGNMENT_CENTER, w)
+	for s in lines:
+		_text(_body_font, Vector2(size.x * 0.5 - w * 0.5, y), s, fs, Color(THOUGHT if _cap.kind == "inner" else PAPER, a), HORIZONTAL_ALIGNMENT_CENTER, w)
+		y += lh
+
+func _draw_dialogue(k: float, m: Vector4) -> void:
+	var bar := size.y * 0.105
+	var choice := str(_dlg.get("kind", "")) == "choice"
+	var thought := str(_dlg.get("speaker", "")) == ""
+	var fs := _fs(27)
+	var w := minf(size.x * 0.70, 980.0 * k)
+	var full := str(_dlg.get("text", ""))
+	var lines := _wrap(_body_font, full, w, fs)
+	var lh := fs * 1.32
+	var opts: Array = _dlg.get("options", []) if choice else []
+	var typed := dialogue_typed()
+	var oh := maxf(46.0 * k, _fs(23) * 1.7)
+	var y := size.y - bar - 26 * k - lh * maxf(0.0, lines.size() - 1)
+	if choice:
+		y -= (oh + 6 * k) * opts.size() + 6 * k
+	# the lower part of the picture darkens, so the words can be read on anything
+	var top := y - fs * 2.6
+	var d := Color(0, 0, 0, 0.72)
+	_art.draw_polygon(PackedVector2Array([Vector2(0, top), Vector2(size.x, top), Vector2(size.x, size.y - bar), Vector2(0, size.y - bar)]), PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), d, d]))
+	if not thought:
+		_text(_title_font, Vector2(size.x * 0.5 - w * 0.5, y - lh * 1.0), str(_dlg.get("speaker_name", "")), _fs(19), GOLD, HORIZONTAL_ALIGNMENT_CENTER, w)
+	var left := int(_dlg_n)
+	for s in lines:
+		if left <= 0:
+			break
+		# each line is centred by its full width, so nothing slides while it types out
+		var x := size.x * 0.5 - _body_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5
+		_text(_body_font, Vector2(x, y), s.substr(0, left), fs, THOUGHT if thought else PAPER)
+		left -= s.length() + 1
+		y += lh
+	_choice_rects = []
+	if choice:
+		y = size.y - bar - 14 * k - (oh + 6 * k) * opts.size()
+		var ow := minf(size.x * 0.56, 660.0 * k)
+		for i in opts.size():
+			var r := Rect2(size.x * 0.5 - ow * 0.5, y, ow, oh)
+			_choice_rects.append(r)
+			if typed:
+				var on := i == int(_dlg.get("selected", 0))
+				if on:
+					_glow_strip(_art, r, 0.0)
+					var g := Color(GOLD, 0.24)
+					_art.draw_rect(r, g)
+					_diamond(_art, Vector2(r.position.x + 18 * k, r.get_center().y), 6 * k, GOLD)
+				var of := _fs(23)
+				_text(_body_font, Vector2(r.position.x + 38 * k, r.get_center().y + of * 0.35), str(opts[i]), of, PAPER if on else Color(PAPER, 0.70), HORIZONTAL_ALIGNMENT_LEFT, ow - 50 * k)
+			y += oh + 6 * k
+	elif typed:
+		var by := size.y - bar * 0.5
+		var hint := {"keys": "E", "gamepad": "A"}.get(hands(), "") as String
+		var bob := sin(_clock * 3.0) * 2.0 * k
+		_diamond(_art, Vector2(size.x * 0.5 + bob, by), 5.0 * k, GOLD)
+		if hint != "":
+			_text(_title_font, Vector2(size.x * 0.5 + 14 * k + bob, by + _fs(15) * 0.36), hint, _fs(15), GOLD_DIM)
+
+func _draw_banner(k: float) -> void:
+	var ln := _banner_len
+	var t := ln - _banner_t
+	var a := smoothstep(0.0, 0.8, t) * (1.0 - smoothstep(ln - 0.9, ln, t))
+	var fs := _fs(40)
+	var y := size.y * 0.36
+	_glow_strip(_art, Rect2(size.x * 0.12, y - fs * 1.5, size.x * 0.76, fs * 2.3), 0.72 * a)
+	_text(_title_font, Vector2(0, y), _banner, fs, Color(PAPER, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	var w := size.x * 0.24 * smoothstep(0.2, 1.4, t)
+	_art.draw_rect(Rect2(size.x * 0.5 - w, y + fs * 0.45, w * 2.0, 1.5 * k), Color(GOLD, a))
