@@ -12,6 +12,7 @@ const HOW := [
 	"Sand slows the ball right down. Slopes (the moving arrows) push it. Water sends it back to where you putted from, with a stroke added.",
 	"A ball going too fast skips over the cup. After 8 strokes the ball is picked up.",
 	"Pick a course on the Home screen: Front 9, Back 9, Garden 9, all 18 or all 27 holes. With 2-4 players, each plays the hole in turn on the same phone; lowest total wins.",
+	"↩ Mulligan takes your last putt back when you play on your own. That hole then counts no birdie or hole in one, and the round sets no record.",
 	"📋 shows the scorecard. ⏸ pauses; Resume on the Home screen carries on the round where the ball lies.",
 ]
 const TIPS := [
