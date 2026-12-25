@@ -1,0 +1,184 @@
+{
+ "hash": "76c3dd422824aa8d",
+ "date": "2026-12-25",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🎮  SINGLE PLAYER (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "levels",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "workshop",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@613 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@40 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@40 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@669 (PanelContainer)",
+    "@PanelContainer@672 (PanelContainer)",
+    "Next level (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🎮  SINGLE PLAYER (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "levels",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "workshop",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@614 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@40 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@40 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@670 (PanelContainer)",
+    "@PanelContainer@673 (PanelContainer)",
+    "Next level (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🎮  SINGLE PLAYER (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "levels",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "workshop",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@614 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@40 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@40 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "result",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@670 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}

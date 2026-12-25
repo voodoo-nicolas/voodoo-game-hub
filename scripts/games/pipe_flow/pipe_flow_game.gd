@@ -18,6 +18,7 @@ const SoundLib = preload("res://scripts/games/pipe_flow/sound_lib.gd")
 const LIB_SOUNDS := {"turn": "rpg/metal_click"}
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 const HomeKit = preload("res://scripts/games/pipe_flow/home_kit.gd")
+const Extras = preload("res://scripts/games/pipe_flow/game_extras.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/pipe_flow/pipe_flow_help.gd")
@@ -90,6 +91,7 @@ const CHAPTER_TIPS := [
 
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine
 var rng := RandomNumberGenerator.new()
 var mode: String = "campaign"  # campaign | daily | zen | time
@@ -134,9 +136,11 @@ var art_bg: Control
 var title_label: Label
 var status_label: Label
 var tip_label: Label
+var tip_box: MarginContainer
 var hint_btn: Button
 var undo_btn: Button
 var end_card: Control
+var hud_frame: Control   # rests while the result shows (§19f)
 var map_layer: Control
 var map_from_landing := false
 var map_drag = null
@@ -154,6 +158,9 @@ func _ready() -> void:
 	_build_ui()
 	_begin("campaign", 1, PipeEngine.seed_for(1))
 	started = false
+	var m = get_node_or_null("/root/Music")
+	if m:
+		m.play("calm", self, 2, 2.0)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -171,6 +178,8 @@ func _build_ui() -> void:
 	art_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art_bg.draw.connect(_draw_backdrop)
 	add_child(art_bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 	art_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var root := VBoxContainer.new()
@@ -190,6 +199,7 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(72, 64)
 	pause_btn.pressed.connect(_on_pause)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	title_label = Label.new()
 	title_label.add_theme_font_size_override("font_size", 32)
@@ -204,16 +214,19 @@ func _build_ui() -> void:
 	hint_btn.text = "💡"
 	hint_btn.custom_minimum_size = Vector2(72, 64)
 	hint_btn.pressed.connect(_on_hint)
+	extras.bare([hint_btn], HomeKit.GOLD)
 	bar.add_child(hint_btn)
 	undo_btn = Button.new()
 	undo_btn.text = "↶"
 	undo_btn.custom_minimum_size = Vector2(72, 64)
 	undo_btn.pressed.connect(_on_undo)
+	extras.bare([undo_btn])
 	bar.add_child(undo_btn)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(72, 64)
 	restart_btn.pressed.connect(_restart)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	# HUD: the status line on a glass panel with a bulbs-lit progress bar.
@@ -222,6 +235,7 @@ func _build_ui() -> void:
 	hud_m.add_theme_constant_override("margin_right", 24)
 	root.add_child(hud_m)
 	var hud := PanelContainer.new()
+	hud_frame = hud
 	var hsb := StyleBoxFlat.new()
 	hsb.bg_color = Color(0.03, 0.04, 0.12, 0.72)
 	hsb.set_corner_radius_all(16)
@@ -271,6 +285,8 @@ func _build_ui() -> void:
 	hm.add_theme_constant_override("margin_right", 24)
 	hm.add_child(tip_label)
 	root.add_child(hm)
+	tip_box = hm
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 	flash = ColorRect.new()
 	flash.color = Color(1, 1, 1, 0)
@@ -298,6 +314,11 @@ func _build_ui() -> void:
 		"title_colors": [Color("3cff8a"), Color("ff3c8a"), Color("3cb4ff"), Color("ffd23c")],
 		"landing_colors": [Color("04040e"), Color("141436")],
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": CUR[2],
 		"subtitle": "Turn the wires and light every bulb.",
@@ -307,12 +328,15 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "💡 Hint", "how": "Flashes one tile that is turned the wrong way.", "action": _hint_now}],
+		"helps": [{"text": "💡 Hint", "how": "Flashes one tile that is turned the wrong way. That board then wins no stars and sets no records.", "action": _hint_now}],
 		"board": "Puzzles solved",
-		"board_note": "Boards lit in any mode.",
+		"board_note": "Boards lit without a hint, in any mode.",
 	})
 	add_child(home)
-	home.track_help_button(hint_btn)
+	extras.setup(self, home, {"id": "pipe_flow", "in_run": func(): return started and not solved and not over, "hide": [board]})
+	extras.split(board, [hud_m, tip_box], 0.55)
+	extras.fitted.connect(_on_fit)
+	home.track_help_button(hint_btn, "💡")
 	if info:
 		add_child(info)
 
@@ -590,6 +614,15 @@ func _on_solved() -> void:
 			_spark_burst(c, _bulb_colour(c), 10)
 	_win_fx()
 	var note := ""
+	if hints_used > 0:   # one rule for everybody: it opens the next level, no stars and no records
+		if mode == "campaign":
+			progress["opened"] = maxi(int(progress.get("opened", 1)), mini(cur_level + 1, PipeEngine.LEVEL_COUNT))
+			_save_progress()
+		var hm := tr("Moves: %d") % engine.moves + "   ·   " + _clock(elapsed) + "\n" + tr("Solved with a hint: no records.")
+		var ht := create_tween()
+		ht.tween_interval(1.5)
+		ht.tween_callback(_show_solved_card.bind(0, hm))
+		return
 	if info:
 		info.add("Puzzles solved")
 		if greens > 0:
@@ -690,6 +723,7 @@ func _show_card(title_text: String, stars_text: String, msg: String, buttons: Ar
 	end_card.color = Color(0, 0, 0, 0.7)
 	end_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(end_card)
+	hud_frame.modulate.a = 0.0   # unseen, so nothing jumps
 	end_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
 	end_card.add_child(center)
@@ -724,9 +758,9 @@ func _show_card(title_text: String, stars_text: String, msg: String, buttons: Ar
 		for k in stars_text.length():
 			var s := Label.new()
 			s.text = stars_text[k]
-			s.custom_minimum_size = Vector2(96, 104)
-			s.pivot_offset = Vector2(48, 52)
-			s.add_theme_font_size_override("font_size", 84)
+			s.custom_minimum_size = Vector2(60, 64) if extras.is_low else Vector2(96, 104)
+			s.pivot_offset = s.custom_minimum_size / 2.0
+			s.add_theme_font_size_override("font_size", 48 if extras.is_low else 84)
 			var on: bool = stars_text[k] == "★"
 			s.add_theme_color_override("font_color", CUR[2] if on else Color(1, 1, 1, 0.3))
 			s.add_theme_color_override("font_outline_color", Color(CUR[2], 0.5 if on else 0.0))
@@ -748,13 +782,20 @@ func _show_card(title_text: String, stars_text: String, msg: String, buttons: Ar
 	m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	m.custom_minimum_size = Vector2(380, 0)
 	box.add_child(m)
+	var btn_grid := GridContainer.new()   # two columns in a low window, so the whole card fits
+	btn_grid.columns = 2 if extras.is_low else 1
+	btn_grid.add_theme_constant_override("h_separation", 14)
+	btn_grid.add_theme_constant_override("v_separation", 12)
+	box.add_child(btn_grid)
 	for spec in buttons:
 		var b := Button.new()
 		b.text = spec.text
-		b.custom_minimum_size = Vector2(380, 68)
+		b.custom_minimum_size = Vector2(270, 54) if extras.is_low else Vector2(380, 68)
+		if btn_grid.get_child_count() > 0:
+			extras.bare([b])   # one boxed button
 		b.add_theme_font_size_override("font_size", 26)
 		b.pressed.connect(_card_button.bind(spec.action))
-		box.add_child(b)
+		btn_grid.add_child(b)
 	# Card slides up and fades in; the dim layer fades too.
 	end_card.modulate.a = 0.0
 	panel.scale = Vector2(0.85, 0.85)
@@ -774,6 +815,7 @@ func _card_button(action: Callable) -> void:
 func _close_end() -> void:
 	if end_card and is_instance_valid(end_card):
 		end_card.queue_free()
+		hud_frame.modulate.a = 1.0
 	end_card = null
 
 # ---------- campaign progress and the level map ----------
@@ -826,13 +868,13 @@ func _total_stars() -> int:
 ## First level without a star (the one after the last cleared run), capped at the last level.
 func _next_level() -> int:
 	for lvl in range(1, PipeEngine.LEVEL_COUNT + 1):
-		if int(progress.stars.get(str(lvl), 0)) == 0:
+		if int(progress.stars.get(str(lvl), 0)) == 0 and lvl >= int(progress.get("opened", 1)):   # "opened": past a level lit with a hint
 			return lvl
 	return PipeEngine.LEVEL_COUNT
 
 ## A level is open when the one before it has been cleared.
 func _unlocked(lvl: int) -> bool:
-	return lvl <= 1 or int(progress.stars.get(str(lvl - 1), 0)) > 0
+	return lvl <= maxi(1, int(progress.get("opened", 1))) or int(progress.stars.get(str(lvl - 1), 0)) > 0
 
 func _open_map(from_landing: bool) -> void:
 	_close_end()
@@ -866,11 +908,13 @@ func _open_map(from_landing: bool) -> void:
 	var home_btn := HomeKit.neon_button(tr("🏠 Home"), HomeKit.BUTTON, 24, 60)
 	home_btn.custom_minimum_size.x = 170
 	home_btn.pressed.connect(_map_home)
+	extras.bare([home_btn])
 	bar.add_child(home_btn)
 	if not from_landing:
 		var back := HomeKit.neon_button(tr("‹ Back"), HomeKit.BUTTON, 24, 60)
 		back.custom_minimum_size.x = 150
 		back.pressed.connect(_map_back)
+		extras.bare([back])
 		bar.add_child(back)
 	var heading := Label.new()
 	heading.text = tr("Levels")
@@ -895,7 +939,7 @@ func _open_map(from_landing: bool) -> void:
 		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(name_label)
 		var grid := GridContainer.new()
-		grid.columns = 5
+		grid.columns = 10 if extras.is_wide and not extras.is_low else 5
 		grid.add_theme_constant_override("h_separation", 10)
 		grid.add_theme_constant_override("v_separation", 10)
 		box.add_child(grid)
@@ -908,6 +952,7 @@ func _open_map(from_landing: bool) -> void:
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.add_theme_font_size_override("font_size", 24)
 			b.disabled = not _unlocked(lvl)
+			extras.bare([b])   # §19f: bare numbers with their stars, no grid of boxes
 			if stars == 3:
 				b.add_theme_color_override("font_color", CUR[2])
 			b.pressed.connect(_map_pick.bind(lvl))
@@ -1069,6 +1114,7 @@ var _sb_cell: float = -1.0
 var _sb: Dictionary = {}
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		if bg is ColorRect:
@@ -1453,12 +1499,14 @@ func _draw_home_logo(c: Control) -> void:
 func _theme() -> Dictionary:
 	var id: String = str(progress.get("theme", "classic"))
 	for t in THEMES:
-		if t.id == id:
+		if t.id == id and _owned(id):
 			return t
 	return THEMES[0]
 
+## Board themes are looks only: free for subscribers while they subscribe; what was bought stays
+## (money model, owner 2026-12-23).
 func _owned(id: String) -> bool:
-	return id == "classic" or (progress.get("owned", []) as Array).has(id)
+	return id == "classic" or HomeKit.full_access() or (progress.get("owned", []) as Array).has(id)
 
 func _full_chapters() -> int:
 	var n := 0
@@ -1533,6 +1581,7 @@ func _open_shop() -> void:
 	var home_btn := HomeKit.neon_button(tr("🏠 Home"), HomeKit.BUTTON, 24, 60)
 	home_btn.custom_minimum_size.x = 170
 	home_btn.pressed.connect(_shop_home)
+	extras.bare([home_btn])
 	bar.add_child(home_btn)
 	var heading := Label.new()
 	heading.text = tr("Workshop")
@@ -1542,7 +1591,7 @@ func _open_shop() -> void:
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	bar.add_child(heading)
 	var wallet := Label.new()
-	wallet.text = "⚡ %d %s" % [_bolts(), tr("bolts")]
+	wallet.text = "⚡ " + tr("%d bolts") % _bolts()
 	wallet.add_theme_font_size_override("font_size", 34)
 	wallet.add_theme_color_override("font_color", CUR[2])
 	wallet.add_theme_color_override("font_outline_color", Color(CUR[2], 0.4))
@@ -1556,17 +1605,20 @@ func _open_shop() -> void:
 	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(how)
+	if HomeKit.full_access():
+		how.text = "★ " + tr("Everything here is yours while you subscribe.")
 	for t in THEMES:
 		box.add_child(_shop_row(t))
 
 func _shop_row(t: Dictionary) -> Control:
 	var panel := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.07, 0.16, 0.95)
-	sb.set_corner_radius_all(16)
-	sb.set_border_width_all(2)
+	# §19f: rows on the page; only the theme in use has a frame.
 	var equipped: bool = _theme().id == t.id
-	sb.border_color = CUR[3] if equipped else Color(0.5, 0.5, 1.0, 0.3)
+	sb.bg_color = Color(0.06, 0.07, 0.16, 0.95) if equipped else Color(0, 0, 0, 0)
+	sb.set_corner_radius_all(16)
+	sb.set_border_width_all(2 if equipped else 0)
+	sb.border_color = CUR[3]
 	sb.content_margin_left = 12
 	sb.content_margin_right = 12
 	sb.content_margin_top = 10
@@ -1613,6 +1665,7 @@ func _shop_row(t: Dictionary) -> Control:
 		b.disabled = _bolts() < int(t.price)
 		sub.text = tr("Ready to buy") if not b.disabled else tr("Not enough bolts yet")
 		b.pressed.connect(_shop_buy.bind(t.id))
+	extras.bare([b], HomeKit.LIME if equipped else (HomeKit.CYAN if _owned(t.id) else HomeKit.GOLD))
 	row.add_child(b)
 	return panel
 
@@ -1718,3 +1771,38 @@ func _load_saved_game() -> void:
 	engine.analyze()
 	_sync_state()
 	_update(false)
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(_wide: bool, low: bool) -> void:
+	tip_box.add_theme_constant_override("margin_bottom", 8 if low else 24)
+	board.queue_redraw()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_start_level.bind(40))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_start_level(1)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	engine.mask = engine.solution.duplicate()
+	engine.analyze()
+	_update()
+
+func review_levels() -> void:
+	_open_map(true)
+
+func review_levels_close() -> void:
+	_close_map()

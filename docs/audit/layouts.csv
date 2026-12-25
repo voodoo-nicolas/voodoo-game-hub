@@ -21,7 +21,7 @@ nonogram,board,S16 Brass Plaque (was S10 Bento; S5 Scroll not built),full,drawn,
 code_breaker,board,S17 Staircase (was S7 Cinema),full,drawn,cyan / magenta / yellow + deep red on black,title.ttf,n,2026-12-25
 hanoi,board,S4 Monument (kept; also Peg Solitaire: all built styles now used in board),full,drawn,yellow / coral / blue on navy,title.ttf,n,2026-12-25
 calcudoku,board,S3 Rail (kept; also Checkers),full,drawn,mint / white on deep green,title.ttf,n,2026-12-25
-pipe_flow,board,S9 Marquee (kept; also Connect 4),full,drawn,green / pink / blue / yellow on indigo,title.ttf,n,2026-12-15
+pipe_flow,board,S9 Marquee (kept; also Connect 4),full,drawn,green / pink / blue / yellow on indigo,title.ttf,n,2026-12-25
 five_in_row,board,S8 Split (kept; also Reversi),full,drawn,red / white / blue on dark wine,title.ttf,n,2026-12-25
 mahjong,board,S2 Center Ring (kept; also Morris),full,drawn,jade / red / gold on dark green,title.ttf,n,2026-12-25
 beached2,dev,custom (beached_landing: painted title anchored top; Resume / New island boxed + Options / Hub bare words; own film intro; box-free carousel pause),custom,art (landing picture + 3D island behind play),sand / sea blue / palm green,title.ttf,n,2026-12-22
@@ -38,7 +38,7 @@ lot_escape,board,S11 Stickers (kept; also Tic-Tac-Toe + Color Flood),full,drawn,
 knot_untie,puzzle,carousel (stock),full,drawn (rope logo),rope red / blue / yellow on navy,kit,y,2026-12-25
 paint_numbers,puzzle,S3 Rail (kept; also Checkers + Calcudoku),full,drawn (blurred tiles + pixel picture),pink / yellow / cyan title on dark,kit,n,2026-12-25
 water_flow,puzzle,carousel (stock; own Landing; wide-window layout added),full,drawn (tap + glass),water blue / green PLAY on near-black,kit,y,2026-12-25
-block_escape,puzzle,S10 Bento (kept; also Mines + Arrow Pop),full,art (landing.jpg blocks),red / green / purple / orange blocks on navy,title.ttf,n,2026-12-16
+block_escape,puzzle,S10 Bento (kept; also Mines + Arrow Pop),full,art (landing.jpg blocks),red / green / purple / orange blocks on navy,title.ttf,n,2026-12-25
 hangman,word,S4 Monument (kept),full,drawn (neon gallows) + light rays,bone / lime on olive black,title.ttf,n,2026-12-25
 wordle,word,S9 Marquee (new; was old stacked kit Landing; first Marquee in Word),full,drawn (WORDS / VIRAL tiles),green / yellow tiles on night blue,kit,n,2026-12-24
 word_search,word,S6 Stone Slabs (kept),full,drawn (letter grid) over hills,yellow / pink / teal slabs on dusk blue,title.ttf,n,2026-12-25
@@ -121,7 +121,7 @@ digit_recall,intelligence,Cinema (kept),full,dark + big digits,cyan / green / re
 sketch_it,intelligence,Ghost (kept),full,purple night + sketch card,pink / cyan,own script title,n,2026-12-25
 trace_it,intelligence,Monument (kept),compact,teal rays + traced star,cyan / amber,own title,n,2026-12-17
 trivia_battle,intelligence,Split (kept),full,red diagonal split,red / navy,own title,n,2026-12-25
-color_sort,intelligence,carousel (kept; owner art),full,alchemy shelf art,yellow / teal,own,y,2026-12-17
+color_sort,intelligence,carousel (kept; owner art),full,alchemy shelf art,yellow / teal,own,y,2026-12-25
 hidato,intelligence,Ring (kept),compact,night hills,gold / purple,own title,n,2026-12-25
 creation,intelligence,kit list over owner art (kept),full,four-elements globe art,green / blue,kit,n,2026-12-17
 evolution,intelligence,own carousel (kept; box-free §19f),custom,pond + creatures,teal / green,own,y,2026-12-19
