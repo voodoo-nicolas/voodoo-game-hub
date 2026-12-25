@@ -6,6 +6,7 @@ extends Control
 ## Landing menu style: S9 Arcade Marquee (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/speed/menu_styles.gd")
 const SpeedEngine = preload("res://scripts/games/speed/speed_engine.gd")
+const CardBacks = preload("res://scripts/games/speed/card_backs.gd")
 const HomeKit = preload("res://scripts/games/speed/home_kit.gd")
 const SoundLib = preload("res://scripts/games/speed/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
@@ -21,6 +22,8 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const COLOR_FELT := Color(0.03, 0.04, 0.1)
 const CPU_SPEEDS := [1.8, 1.2, 0.8]
 
+## A help was used in this game: its win is not counted on the board or in the records (§17.2c).
+var helped := false
 var result_recorded := false  # this game's result is already in the stats
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit: Home screen + pause menu
@@ -101,7 +104,8 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var hub_btn := Button.new()
 	hub_btn.text = "⏸"
-	hub_btn.custom_minimum_size = Vector2(76, 64)
+	hub_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(hub_btn, HomeKit.GOLD)  # §19f: a bare icon
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
 	bar.add_child(hub_btn)
@@ -113,7 +117,8 @@ func _build_ui() -> void:
 	bar.add_child(title)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
-	restart_btn.custom_minimum_size = Vector2(76, 64)
+	restart_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(restart_btn, HomeKit.GOLD)  # §19f: a bare icon
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.add_theme_font_size_override("font_size", 26)
 	restart_btn.pressed.connect(_show_start)
@@ -126,6 +131,8 @@ func _build_ui() -> void:
 	root.add_child(status_label)
 
 	board = Control.new()
+	board.custom_minimum_size.y = 800  # a sideways window zooms out until the whole table fits (§8.4)
+	# portrait-only ok: one centred table that zooms to fit any window
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	board.mouse_filter = Control.MOUSE_FILTER_STOP
 	board.draw.connect(_draw_board)
@@ -156,16 +163,20 @@ func _build_ui() -> void:
 	level_btn.pressed.connect(_cycle_level)
 	box.add_child(level_btn)
 	box.move_child(level_btn, 2)
+	_bare_dialog(start_dialog)
+	HomeKit.bare_button(level_btn, HomeKit.GOLD)
 	add_child(start_dialog)
 	end_dialog = UI.build_dialog("", [
 		{"text": tr("Play Again"), "action": _show_start},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
+	_bare_dialog(end_dialog)
 	add_child(end_dialog)
 	pause_dialog = UI.build_dialog(tr("Paused"), [
 		{"text": tr("Resume"), "action": _resume},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	])
+	_bare_dialog(pause_dialog)
 	add_child(pause_dialog)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(preload("res://scripts/games/speed/speed_help.gd"))
@@ -195,6 +206,7 @@ func _show_start() -> void:
 	board.queue_redraw()
 
 func _start_game() -> void:
+	helped = false
 	result_recorded = false
 	running = true
 	cpu_timer.wait_time = CPU_SPEEDS[level]
@@ -381,6 +393,9 @@ func _on_board_input(event: InputEvent) -> void:
 func _record_result(outcome: String) -> String:
 	if not info:
 		return ""
+	if helped and outcome == "win":
+		result_recorded = true
+		return "\n" + tr("Won with a hint: not counted in the records.")
 	if not result_recorded:
 		result_recorded = true
 		info.result(outcome)
@@ -412,11 +427,15 @@ func _build_home() -> void:
 			{"text": "👥 2 Players", "sub": "Face to face — both play at once", "multi": true, "action": _start_two},
 		],
 		"restart": _show_start,
-		"helps": [{"text": "💡 Hint", "how": "Plays one of your cards that fits a pile.", "action": _help_play}],
+		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
+		"daily_helps": true,  # money model (owner 2026-12-23): 1 help per 12 h, subscribers 5 a day
+		"options": _add_card_backs,
+		"helps": [{"text": "💡 Hint", "how": "Plays one of your cards that fits a pile. A race won with a hint is not counted in Wins.", "action": _help_play}],
 		"board": "Wins",
 		"board_note": "Races won against the computer.",
 	})
 	add_child(home)
+	CardBacks.refresh(HomeKit.full_access())
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -463,8 +482,27 @@ func _help_play() -> bool:
 	for c in engine.hands[0]:
 		var t := engine.target_for(c)
 		if t >= 0:
+			helped = true
 			engine.play(0, c, t)
 			_sfx("card_place")
 			_check_state()
 			return true
 	return false
+
+## §19f: only the first button of a pop-up keeps its box.
+func _bare_dialog(d: Control) -> void:
+	for b in d.find_children("*", "Button", true, false).slice(1):
+		HomeKit.bare_button(b, HomeKit.BUTTON)
+
+## ⚙ Options: the card backs (subscriber looks).
+func _add_card_backs(body: VBoxContainer) -> void:
+	CardBacks.add_options(home, body, _redraw_cards)
+
+## Reviews for hub.py boxes (tools/box_steps.json).
+func review_play() -> void:
+	home.play_now(_start_level.bind(0))
+	cpu_timer.stop()
+
+func review_win() -> void:
+	engine.winner = 0
+	_check_state()

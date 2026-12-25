@@ -7,6 +7,7 @@ extends Control
 ## Landing menu style: S2 Center Ring (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/go_fish/menu_styles.gd")
 const GFEngine = preload("res://scripts/games/go_fish/go_fish_engine.gd")
+const CardBacks = preload("res://scripts/games/go_fish/card_backs.gd")
 const HomeKit = preload("res://scripts/games/go_fish/home_kit.gd")
 const SoundLib = preload("res://scripts/games/go_fish/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
@@ -23,6 +24,8 @@ const COLOR_FELT := Color(0.03, 0.04, 0.1)
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const SAVE_PATH := "user://go_fish_save.json"
 
+## A help was used in this game: its win is not counted on the board or in the records (§17.2c).
+var helped := false
 var result_recorded := false  # this game's result is already in the stats
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit: Home screen + pause menu
@@ -98,7 +101,8 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var hub_btn := Button.new()
 	hub_btn.text = "⏸"
-	hub_btn.custom_minimum_size = Vector2(76, 64)
+	hub_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(hub_btn, HomeKit.CYAN)  # §19f: a bare icon
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
 	bar.add_child(hub_btn)
@@ -111,6 +115,8 @@ func _build_ui() -> void:
 	var new_btn := Button.new()
 	new_btn.text = tr("New")
 	new_btn.add_theme_font_size_override("font_size", 26)
+	new_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(new_btn, HomeKit.CYAN)  # §19f
 	new_btn.pressed.connect(_start_new_game)
 	bar.add_child(new_btn)
 
@@ -121,6 +127,8 @@ func _build_ui() -> void:
 	root.add_child(status_label)
 
 	board = Control.new()
+	board.custom_minimum_size.y = 800  # a sideways window zooms out until the whole table fits (§8.4)
+	# portrait-only ok: one centred table that zooms to fit any window
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	board.mouse_filter = Control.MOUSE_FILTER_STOP
 	board.draw.connect(_draw_board)
@@ -142,6 +150,7 @@ func _build_ui() -> void:
 		{"text": tr("Play Again"), "action": _start_new_game},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
+	_bare_dialog(end_dialog)
 	add_child(end_dialog)
 	_build_cover()
 	if ResourceLoader.exists(GAME_INFO_PATH):
@@ -155,6 +164,7 @@ func _build_ui() -> void:
 
 func _start_new_game() -> void:
 	started = true
+	helped = false
 	result_recorded = false
 	cpu_timer.stop()
 	engine.new_game()
@@ -394,6 +404,9 @@ func _record_result(outcome: String) -> String:
 	SaveUtil.delete(SAVE_PATH)
 	if not info:
 		return ""
+	if helped and outcome == "win":
+		result_recorded = true
+		return "\n" + tr("Won with a hint: not counted in the records.")
 	if not result_recorded:
 		result_recorded = true
 		info.result(outcome)
@@ -425,11 +438,15 @@ func _build_home() -> void:
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"restart": _start_new_game,
-		"helps": [{"text": "🔍 Sure catch", "how": "Asks for a rank the computer is holding: a sure catch.", "action": _help_ask}],
+		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
+		"daily_helps": true,  # money model (owner 2026-12-23): 1 help per 12 h, subscribers 5 a day
+		"options": _add_card_backs,
+		"helps": [{"text": "🔍 Sure catch", "how": "Asks for a rank the computer is holding: a sure catch. A game won with it is not counted in Wins.", "action": _help_ask}],
 		"board": "Wins",
 		"board_note": "Games won against the computer.",
 	})
 	add_child(home)
+	CardBacks.refresh(HomeKit.full_access())
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -474,7 +491,7 @@ func _save_game() -> void:
 	for r in engine.cpu_memory:
 		mem.append(int(r))
 	SaveUtil.write(SAVE_PATH, {"hands": engine.hands, "deck": engine.deck, "books": engine.books,
-		"turn": engine.turn, "memory": mem, "two": hotseat})
+		"turn": engine.turn, "memory": mem, "two": hotseat, "helped": helped})
 
 static func _ints(a: Variant) -> Array:
 	var out: Array = []
@@ -492,6 +509,7 @@ func _load_saved_game() -> void:
 	cpu_timer.stop()
 	cover.visible = false
 	viewer = -1
+	helped = bool(d.get("helped", false))
 	engine.hands = [_ints(d.hands[0]), _ints(d.hands[1])]
 	engine.deck = _ints(d.deck)
 	engine.books = [_ints(d.books[0]), _ints(d.books[1])]
@@ -526,9 +544,24 @@ func _help_ask() -> bool:
 	var other: int = 1 - engine.turn
 	for r in engine.ranks_in_hand(engine.turn):
 		if engine.count_rank(other, r) > 0:
+			helped = true
 			var res := engine.ask(r)
 			_ask_sfx(res)
 			log_text = tr("You asked for %s.") % _rank_name(r) + " " + _describe(0, r, res)
 			_begin_turn()
 			return true
 	return false
+
+## §19f: only the first button of a pop-up keeps its box.
+func _bare_dialog(d: Control) -> void:
+	for b in d.find_children("*", "Button", true, false).slice(1):
+		HomeKit.bare_button(b, HomeKit.BUTTON)
+
+## ⚙ Options: the card backs (subscriber looks).
+func _add_card_backs(body: VBoxContainer) -> void:
+	CardBacks.add_options(home, body, _redraw_cards)
+
+## Review for hub.py boxes (tools/box_steps.json).
+func review_win() -> void:
+	engine.books = [[1, 3, 5, 7, 9, 11, 13], [2, 4, 6, 8, 10, 12]]
+	_finish()

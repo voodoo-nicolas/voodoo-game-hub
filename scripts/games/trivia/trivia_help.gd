@@ -10,7 +10,8 @@ const HOW := [
 	"Each question has four answers and you have 20 seconds. Tap the right one.",
 	"A right answer scores 10 points, plus up to 5 bonus points for answering quickly. A wrong answer or running out of time scores nothing.",
 	"The questions come in your app's language, English or Spanish.",
-	"⏸ pauses the clock. A game is ten quick questions, so it isn't saved for later.",
+	"⏸ stops the clock and hides the game. Leave whenever you like: Resume carries on from there.",
+	"✂ 50:50 takes away two wrong answers. Records then stay as they were before you used it.",
 ]
 const TIPS := [
 	"Rule out the answers you know are wrong first; it is faster than hunting for the right one.",

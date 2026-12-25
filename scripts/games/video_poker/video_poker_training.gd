@@ -63,6 +63,7 @@ func _page(title: String) -> Array:
 	head.add_theme_constant_override("separation", 12)
 	col.add_child(head)
 	var back := HomeKit.neon_button("⬅", HomeKit.DIM, 30, 64)
+	HomeKit.bare_button(back, HomeKit.GOLD)  # §19f
 	back.custom_minimum_size.x = 76
 	head.add_child(back)
 	var t := HomeKit.label(title, 38, HomeKit.WHITE)
@@ -74,7 +75,17 @@ func _page(title: String) -> Array:
 	var sp := Control.new()
 	sp.custom_minimum_size = Vector2(76, 0)
 	head.add_child(sp)
+	_fit_title(t)
 	return [page, col, back, t]
+
+## The title stays on one line beside ⬅ without pushing the page off a phone (Spanish, extra large text).
+func _fit_title(t: Label) -> void:
+	var room := get_viewport_rect().size.x - 64.0 - 176.0
+	var fs := 38
+	var font := t.get_theme_font("font")
+	while fs > 18 and font.get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		fs -= 2
+	t.add_theme_font_size_override("font_size", fs)
 
 func _build_menu() -> void:
 	var parts := _page(tr("🎓 Training"))
@@ -96,9 +107,10 @@ func show_menu() -> void:
 	for c in menu_box.get_children():
 		c.queue_free()
 	var coach := HomeKit.neon_button(tr("🎓 Coach table") + "\n" + tr("Play with a coach: win chance, pot odds and advice on every decision"), HomeKit.LIME, 26, 104)
-	coach.pressed.connect(practice_pressed.emit)
+	coach.pressed.connect(practice_pressed.emit)   # the one boxed row; the others are bare words (§19f)
 	menu_box.add_child(coach)
 	var rk := HomeKit.neon_button(tr("📖 Hand rankings") + "\n" + tr("Which hand beats which, with examples"), HomeKit.CYAN, 26, 100)
+	HomeKit.bare_button(rk, HomeKit.CYAN)
 	rk.pressed.connect(_show_rankings)
 	menu_box.add_child(rk)
 	menu_box.add_child(HomeKit.label(tr("Drills").to_upper(), 22, HomeKit.DIM))
@@ -109,6 +121,7 @@ func show_menu() -> void:
 			if info.stats.has(key):
 				best = "   ·   " + tr("Best %d/%d") % [int(info.stats[key]), Drills.QUESTIONS]
 		var b := HomeKit.neon_button(tr(d[1]) + best + "\n" + tr(d[2]), HomeKit.PURPLE, 25, 100)
+		HomeKit.bare_button(b, HomeKit.PURPLE)
 		b.pressed.connect(_start_drill.bind(d[0]))
 		menu_box.add_child(b)
 
@@ -188,6 +201,7 @@ func _start_drill(k: String) -> void:
 	for d in Drills.DRILLS:
 		if d[0] == k:
 			drill_title.text = tr(d[1])
+			_fit_title(drill_title)
 	menu.visible = false
 	drill.visible = true
 	_next_question()
@@ -225,6 +239,7 @@ func _next_question() -> void:
 		for i in q.choices.size():
 			var b := HomeKit.neon_button(str(q.choices[i]), HomeKit.CYAN, 26, 70)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			HomeKit.bare_button(b, HomeKit.CYAN)
 			b.pressed.connect(_answer.bind(i))
 			choices_box.add_child(b)
 	cards_area.queue_redraw()
@@ -290,6 +305,7 @@ func _finish_drill() -> void:
 	choices_box.add_child(again)
 	var other := HomeKit.neon_button(tr("Other drills"), HomeKit.PURPLE, 26, 70)
 	other.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	HomeKit.bare_button(other, HomeKit.PURPLE)
 	other.pressed.connect(show_menu)
 	choices_box.add_child(other)
 	next_btn.visible = false

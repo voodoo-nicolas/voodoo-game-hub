@@ -3,8 +3,11 @@ extends Control
 ## Blackjack table: build a bet from chip buttons, then Hit / Stand / Double.
 ## The chip stack persists between visits; leaving mid-hand refunds the bet.
 
-## Landing menu style: S3 Rail List (docs/MENU_STYLES.md).
-const MenuStyles = preload("res://scripts/games/blackjack/menu_styles.gd")
+# portrait-only ok: one centred column that fits every window; the Landing has its own wide layout
+## Menus: carousel standard, stock tier, since 2026-12-24 (was the kit's compact stack, before that S3 Rail List).
+const Carousel = preload("res://scripts/games/blackjack/blackjack_carousel.gd")
+const DailyChips = preload("res://scripts/games/blackjack/daily_chips.gd")
+const CardBacks = preload("res://scripts/games/blackjack/card_backs.gd")
 const BlackjackEngine = preload("res://scripts/games/blackjack/blackjack_engine.gd")
 const HomeKit = preload("res://scripts/games/blackjack/home_kit.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
@@ -24,11 +27,7 @@ const LIB_SOUNDS := {"card_deal": "casino/card_place", "card_flip": "casino/card
 ## APK-side: loaded guarded (older apps stay local).
 const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"
 var cloud: Node = null
-## Hints (owner 2026-11-01, every game): at most 3, +1 every 24 h, per game. 💡 = the textbook move.
-## Owner 2026-11-08: the 24 h restart with every hint used; the pool is the kit's (STANDARDS §17).
-const HINT_PATH := "user://blackjack_hints.json"
-const HINT_MAX := 3
-const HINT_REFILL := 86400
+## 💡 = the textbook move. The pool is the kit's (STANDARDS §17, cfg "daily_helps").
 const ADVICE_TEXT := {"hit": "Hit", "stand": "Stand", "double": "Double", "split": "Split"}
 const CHIP_VALUES := [10, 25, 50, 100]
 const COLOR_FELT := Color(0.03, 0.05, 0.1)
@@ -64,7 +63,17 @@ var double_btn: Button
 var split_btn: Button
 var next_row: Control
 var hint_btn: Button
-var hints := {"left": HINT_MAX, "stamp": 0}
+var clear_btn: Button
+var deal_btn: Button
+var chip_row: Control
+var out_box: Control        # out of chips: until the new ones at midnight
+var out_label: Label
+var offer_btn: Button
+## The day's chips (daily_chips.gd: day, given, share) and hands = hands played, the cloud save's progress.
+var purse := {"hands": 0}
+var gift := 0               # today's chips just added, for the message
+var hand_fair := 0          # what the stack was worth on the board before this hand
+var hand_helped := false    # 💡 used in this hand: its winnings don't count for "Most chips"
 
 func _ready() -> void:
 	preload("res://scripts/games/blackjack/blackjack_i18n.gd").install(self)
@@ -74,10 +83,15 @@ func _ready() -> void:
 	if data != null:
 		engine.chips = int(data.get("chips", BlackjackEngine.STARTING_CHIPS))
 		last_bet = int(data.get("last_bet", 0))
-	var hd = SaveUtil.read(HINT_PATH)
-	if hd is Dictionary:
-		hints = {"left": int(hd.get("left", HINT_MAX)), "stamp": int(hd.get("stamp", 0))}
+		_read_purse(data)
+	CardBacks.refresh(HomeKit.full_access())
+	_daily_chips()  # before the Landing is built, which shows them
 	_build_ui()
+	var tick := Timer.new()   # sitting out of chips: the wait counts down, midnight or a subscription ends it
+	tick.wait_time = 5.0
+	tick.autostart = true
+	tick.timeout.connect(_on_tick)
+	add_child(tick)
 	if ResourceLoader.exists(CLOUD_SAVE):
 		cloud = load(CLOUD_SAVE).new()
 		cloud.setup("blackjack", CHIPS_PATH, _progress_score, _on_cloud_progress)
@@ -104,13 +118,21 @@ func _save_game() -> void:
 	var chips: int = engine.chips
 	if engine.phase == BlackjackEngine.Phase.PLAYER_TURN:
 		chips += engine.total_bet()
-	SaveUtil.write(CHIPS_PATH, {"chips": chips, "last_bet": last_bet})
+	SaveUtil.write(CHIPS_PATH, {"chips": chips, "last_bet": last_bet, "purse": purse})
 	if cloud and is_instance_valid(cloud) and cloud.is_inside_tree() and not cloud.is_queued_for_deletion():
 		cloud.saved()
 
-## Cloud copy vs device copy: the bigger chip stack wins.
+## Cloud copy vs device copy: the one with more hands played wins, then the bigger stack. (By the stack alone
+## until 2026-12-24: that would bring lost chips back, and lost = done until tomorrow.)
 func _progress_score(d: Dictionary) -> int:
-	return int(d.get("chips", 0))
+	var p = d.get("purse", {})
+	var played := int(p.get("hands", 0)) if p is Dictionary else 0
+	return played * 1000000 + clampi(int(d.get("chips", 0)), 0, 999999)
+
+func _read_purse(data: Dictionary) -> void:
+	var p = data.get("purse", {})
+	purse = p.duplicate() if p is Dictionary else {}
+	purse.hands = int(purse.get("hands", 0))
 
 ## The cloud copy replaced the file: take its chips (between hands only).
 func _on_cloud_progress() -> void:
@@ -118,6 +140,9 @@ func _on_cloud_progress() -> void:
 	if data != null and engine.phase != BlackjackEngine.Phase.PLAYER_TURN:
 		engine.chips = int(data.get("chips", engine.chips))
 		last_bet = int(data.get("last_bet", last_bet))
+		_read_purse(data)
+		if engine.phase == BlackjackEngine.Phase.BETTING:
+			_to_betting()
 
 # ---------- UI ----------
 
@@ -141,8 +166,10 @@ func _build_ui() -> void:
 	top_margin.add_child(bar)
 	var hub_btn := Button.new()
 	hub_btn.text = "⏸"
-	hub_btn.custom_minimum_size = Vector2(76, 64)
-	hub_btn.add_theme_font_size_override("font_size", 30)
+	hub_btn.custom_minimum_size = Vector2(96, 64)
+	hub_btn.add_theme_font_size_override("font_size", 34)
+	hub_btn.focus_mode = Control.FOCUS_NONE
+	HomeKit.bare_button(hub_btn, HomeKit.GOLD)  # §19f: a bare icon
 	hub_btn.pressed.connect(_on_pause_home)
 	bar.add_child(hub_btn)
 	var title := Label.new()
@@ -155,6 +182,7 @@ func _build_ui() -> void:
 	hint_btn.custom_minimum_size = Vector2(96, 64)
 	hint_btn.add_theme_font_size_override("font_size", 26)
 	hint_btn.focus_mode = Control.FOCUS_NONE
+	HomeKit.bare_button(hint_btn, HomeKit.GOLD)
 	hint_btn.pressed.connect(_on_hint)
 	bar.add_child(hint_btn)
 	chips_label = Label.new()
@@ -198,34 +226,65 @@ func _build_ui() -> void:
 	bet_label.add_theme_font_size_override("font_size", 30)
 	bet_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bet_box.add_child(bet_label)
-	var chip_row := HBoxContainer.new()
+	chip_row = HBoxContainer.new()
 	chip_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	chip_row.add_theme_constant_override("separation", 12)
 	bet_box.add_child(chip_row)
 	for v in CHIP_VALUES:
-		var chip := _button("+%d" % v, 140, _add_to_bet.bind(v))
+		var chip := Chip.new(v)   # a casino chip, not a boxed button (§19f)
+		chip.pressed.connect(_add_to_bet.bind(v))
 		chip.set_meta("sfx", "chip")
 		chip_row.add_child(chip)
 	var deal_row := HBoxContainer.new()
 	deal_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	deal_row.add_theme_constant_override("separation", 12)
 	bet_box.add_child(deal_row)
-	deal_row.add_child(_button(tr("Clear"), 200, _clear_bet))
-	deal_row.add_child(_button(tr("Deal"), 300, _deal))
+	clear_btn = _button(tr("Clear"), 200, _clear_bet)
+	HomeKit.bare_button(clear_btn, HomeKit.GOLD)
+	deal_row.add_child(clear_btn)
+	deal_btn = _button(tr("Deal"), 300, _deal)
+	deal_row.add_child(deal_btn)
+
+	# Out of chips
+	var out := VBoxContainer.new()
+	out.add_theme_constant_override("separation", 14)
+	out_box = out
+	controls.add_child(out)
+	out_label = Label.new()
+	out_label.add_theme_font_size_override("font_size", 30)
+	out_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	out_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	out.add_child(out_label)
+	offer_btn = _button(tr("★ Subscribers get %s chips a day. Tap to see.") % DailyChips.num(DailyChips.SUB), 200, _on_offer)
+	offer_btn.add_theme_font_size_override("font_size", 24)
+	HomeKit.bare_button(offer_btn, HomeKit.GOLD)
+	out.add_child(offer_btn)
+	var back := _button(tr("Home"), 200, _go_home)
+	HomeKit.bare_button(back, HomeKit.GOLD)
+	out.add_child(back)
 
 	# Playing controls
+	var acts := VBoxContainer.new()
+	acts.size_flags_vertical = Control.SIZE_SHRINK_CENTER  # else the buttons stretch to the full control area
+	acts.add_theme_constant_override("separation", 10)
+	action_row = acts
+	controls.add_child(acts)
+	# (Hit, Stand, Double and Split were four boxes in one row until 2026-12-24: §19f)
 	var act := HBoxContainer.new()
 	act.alignment = BoxContainer.ALIGNMENT_CENTER
-	act.size_flags_vertical = Control.SIZE_SHRINK_CENTER  # else the buttons stretch to the full control area
-	act.add_theme_constant_override("separation", 12)
-	action_row = act
-	controls.add_child(act)
-	act.add_child(_button(tr("Hit"), 160, _hit))
-	act.add_child(_button(tr("Stand"), 160, _stand))
-	double_btn = _button(tr("Double"), 160, _double)
-	act.add_child(double_btn)
-	split_btn = _button(tr("Split"), 160, _split)
-	act.add_child(split_btn)
+	act.add_theme_constant_override("separation", 16)
+	acts.add_child(act)
+	act.add_child(_button(tr("Hit"), 280, _hit))
+	act.add_child(_button(tr("Stand"), 280, _stand))
+	var act2 := HBoxContainer.new()
+	act2.alignment = BoxContainer.ALIGNMENT_CENTER
+	act2.add_theme_constant_override("separation", 16)
+	acts.add_child(act2)
+	double_btn = _button(tr("Double"), 280, _double)
+	split_btn = _button(tr("Split"), 280, _split)
+	for b in [double_btn, split_btn]:
+		HomeKit.bare_button(b, HomeKit.GOLD)
+		act2.add_child(b)
 
 	# After the hand
 	var nxt := CenterContainer.new()
@@ -273,13 +332,14 @@ func _button(text: String, width: int, action: Callable) -> Button:
 
 func _make_card(card: Dictionary, face_up: bool, small: bool = false) -> Control:
 	var panel := PanelContainer.new()
+	panel.set_meta("piece", true)  # a card, not a control box (§19f)
 	panel.custom_minimum_size = Vector2(84, 120) if small else Vector2(120, 172)
 	var sb := StyleBoxFlat.new()
 	var rim: Color = (HomeKit.PINK if BlackjackEngine.is_red(card) else HomeKit.CYAN) if face_up else HomeKit.PURPLE
 	sb.bg_color = COLOR_CARD if face_up else COLOR_CARD_BACK
 	var cl := _is_classic()
 	if cl:
-		sb.bg_color = Color(0.98, 0.97, 0.93) if face_up else Color(0.1, 0.24, 0.62)
+		sb.bg_color = Color(0.98, 0.97, 0.93) if face_up else CardBacks.face()
 		rim = Color(0.45, 0.45, 0.5) if face_up else Color.WHITE
 	sb.set_corner_radius_all(12)
 	sb.border_color = rim
@@ -300,18 +360,29 @@ func _make_card(card: Dictionary, face_up: bool, small: bool = false) -> Control
 			l.add_theme_color_override("font_color", Color(0.78, 0.1, 0.14) if BlackjackEngine.is_red(card) else Color(0.07, 0.07, 0.1))
 	else:
 		l.text = "✦"
-		l.add_theme_color_override("font_color", Color(0.55, 0.7, 1.0) if cl else HomeKit.PURPLE.lerp(Color.WHITE, 0.4))
+		l.add_theme_color_override("font_color", Color(CardBacks.line(), 1.0) if cl else HomeKit.PURPLE.lerp(Color.WHITE, 0.4))
 	panel.add_child(l)
 	return panel
 
 # ---------- flow ----------
 
+## The day's chips; `gift` keeps the amount until the table has shown it.
+func _daily_chips() -> void:
+	var add: int = DailyChips.top_up(purse, engine.chips, HomeKit.full_access())
+	engine.chips += add
+	gift += add
+
 func _to_betting() -> void:
+	_daily_chips()
+	if gift > 0:
+		_save_game()
 	if engine.is_broke():
-		engine.rebuy()
-		message_label.text = tr("Out of chips — here's a fresh %d.") % BlackjackEngine.STARTING_CHIPS
+		message_label.text = tr("Out of chips for today")
+	elif gift > 0:
+		message_label.text = tr("Today's chips: +%s") % DailyChips.num(gift)
 	else:
 		message_label.text = tr("Place your bet")
+	gift = 0
 	engine.phase = BlackjackEngine.Phase.BETTING
 	# First hand: the minimum is already on the table, so Deal is one tap.
 	pending_bet = min(last_bet if last_bet >= BlackjackEngine.MIN_BET else BlackjackEngine.MIN_BET, engine.chips)
@@ -330,6 +401,8 @@ func _deal() -> void:
 		message_label.text = tr("Minimum bet is %d") % BlackjackEngine.MIN_BET
 		return
 	last_bet = pending_bet
+	hand_fair = DailyChips.fair(purse, engine.chips)
+	hand_helped = false
 	if engine.deal(pending_bet):
 		message_label.text = ""
 		hand_recorded = false
@@ -360,8 +433,7 @@ func _split() -> void:
 
 # ---------- hints ----------
 
-## Hints left now: the kit's pool (STANDARDS §17), one back 24 h after the
-## last used. The old user://blackjack_hints.json clock is no longer read.
+## Hints left now: the kit's pool (STANDARDS §17).
 func _hints_now() -> int:
 	return HomeKit.helps_left("blackjack")
 
@@ -378,6 +450,7 @@ func _hint_now() -> bool:
 	var move: String = engine.advice()
 	if move == "":
 		return false
+	hand_helped = true
 	message_label.text = "💡 " + tr("Hint: %s") % tr(ADVICE_TEXT[move])
 	_render()
 	return true
@@ -414,7 +487,10 @@ func _after_action() -> void:
 				_sfx("chip")  # chips coming in; a blackjack celebrates
 			elif not won_any and engine.payout < 0:
 				_sfx("letter_wrong")
-			info.high("Most chips", engine.chips)
+			purse.hands = int(purse.get("hands", 0)) + 1
+			if hand_helped:
+				DailyChips.helped(purse, hand_fair, engine.chips)
+			info.high("Most chips", DailyChips.fair(purse, engine.chips))
 		_save_game()
 	_render()
 
@@ -438,11 +514,16 @@ func _is_classic() -> bool:
 	return skin == "classic"
 
 func _render() -> void:
-	chips_label.text = "🪙 %d" % engine.chips
+	chips_label.text = "🪙 " + DailyChips.num(engine.chips)
 	var phase: int = engine.phase
 	hint_btn.text = "💡%d" % _hints_now()
 	hint_btn.disabled = phase != BlackjackEngine.Phase.PLAYER_TURN
-	bet_row.visible = phase == BlackjackEngine.Phase.BETTING
+	var broke: bool = phase == BlackjackEngine.Phase.BETTING and engine.is_broke()
+	bet_row.visible = phase == BlackjackEngine.Phase.BETTING and not broke
+	out_box.visible = broke
+	if broke:
+		out_label.text = DailyChips.wait_text()
+		offer_btn.visible = HomeKit.can_offer() and not HomeKit.full_access()
 	action_row.visible = phase == BlackjackEngine.Phase.PLAYER_TURN
 	next_row.visible = phase == BlackjackEngine.Phase.ROUND_OVER
 	double_btn.disabled = not engine.can_double()
@@ -499,8 +580,18 @@ func _build_home() -> void:
 		# Owner's neon table picture (2026-12-02). Was: S3 Rail List.
 		# "landing": "rail",
 		# "landing_style": MenuStyles,
+		# Carousel standard since 2026-12-24 (blackjack_carousel.gd). Was "compact": true.
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"landing_art": true,
 		"art": "res://games/blackjack/landing_owner.jpg",
-		"compact": true,
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"records": true,
+		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
+		"daily_helps": true,  # money model (owner 2026-12-23): 1 hint per 12 h, subscribers 5 a day
+		"options": _add_card_backs,
 		"title_font": "res://games/blackjack/title.ttf",
 		"title_colors": [Color("ffcf4a"), Color("ff8a2b")],
 		"landing_colors": [Color("1a0404"), Color("4a1208")],
@@ -511,11 +602,40 @@ func _build_home() -> void:
 		"logo": _draw_home_logo,
 		"modes": [{"text": "♠  Play", "sub": "vs the dealer", "action": _to_betting}],
 		"restart": _to_betting,
-		"helps": [{"text": "💡 Hint", "how": "Shows the textbook move for your hand.", "action": _hint_now}],
+		"helps": [{"text": "💡 Hint", "how": "Shows the textbook move for your hand. Chips won on a hand with a hint don't count for Most chips.", "action": _hint_now}],
 		"board": "Most chips",
-		"board_note": "The most chips you have ever held.",
+		"board_note": "The most chips you have ever held. A subscriber's bigger daily stack counts as if it were the free one.",
 	})
 	add_child(home)
+
+## The day's stack on the Landing.
+func chips_line() -> String:
+	return "🪙 " + DailyChips.num(engine.chips) if not engine.is_broke() else DailyChips.wait_text()
+
+func _on_tick() -> void:
+	if engine.phase == BlackjackEngine.Phase.BETTING and engine.is_broke():
+		_to_betting()
+
+func _on_offer() -> void:
+	home.open_offer()
+
+## ⚙ Options: the card backs (subscriber looks).
+func _add_card_backs(body: VBoxContainer) -> void:
+	CardBacks.add_options(home, body, _render)
+
+## Reviews for hub.py boxes (tools/box_steps.json).
+func review_hand() -> void:
+	engine.chips = 900
+	engine.phase = BlackjackEngine.Phase.BETTING
+	engine.shoe.append_array([{"rank": 6, "suit": "♦"}, {"rank": 8, "suit": "♥"}, {"rank": 10, "suit": "♣"}, {"rank": 8, "suit": "♠"}])
+	pending_bet = 50
+	_deal()
+
+func review_out() -> void:
+	purse.merge({"day": DailyChips.today(), "given": DailyChips.SUB}, true)
+	engine.chips = 0
+	engine.phase = BlackjackEngine.Phase.BETTING
+	_to_betting()
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -535,3 +655,32 @@ func _draw_home_logo(c: Control) -> void:
 		HomeKit.glow_text(c, Vector2(0, -h * 0.08), spec[2], int(h * 0.42), spec[3])
 		HomeKit.glow_text(c, Vector2(0, h * 0.28), "♠" if spec[2] == "A" else "♥", int(h * 0.22), spec[3])
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## A casino chip to tap: adds its value to the bet.
+class Chip extends Button:
+	const COLORS := {10: Color("2f6fd6"), 25: Color("1f9a55"), 50: Color("d0672a"), 100: Color("2a2a33")}
+	var value := 0
+
+	func _init(v: int) -> void:
+		value = v
+		focus_mode = Control.FOCUS_NONE
+		custom_minimum_size = Vector2(128, 116)
+		tooltip_text = "+%d" % v
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		for sig in [mouse_entered, mouse_exited, button_down, button_up]:
+			sig.connect(queue_redraw)
+
+	func _draw() -> void:
+		var c := size / 2.0
+		var r := 52.0 * (0.94 if button_pressed or get_draw_mode() == DRAW_PRESSED else (1.05 if is_hovered() else 1.0))
+		var col: Color = COLORS.get(value, Color("2f6fd6"))
+		draw_circle(c + Vector2(0, 4), r, Color(0, 0, 0, 0.4))
+		draw_circle(c, r, col)
+		for i in 6:
+			draw_arc(c, r - 6.0, TAU * i / 6.0 - 0.2, TAU * i / 6.0 + 0.2, 8, Color(1, 1, 1, 0.92), 12.0)
+		draw_arc(c, r * 0.68, 0, TAU, 40, Color(1, 1, 1, 0.75), 2.5, true)
+		var font := get_theme_font("font")
+		var fs := 30
+		draw_string(font, c + Vector2(-r, fs * 0.36), str(value), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, Color.WHITE)

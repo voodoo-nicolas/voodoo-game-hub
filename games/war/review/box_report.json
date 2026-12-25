@@ -1,0 +1,132 @@
+{
+ "hash": "4559def30b9c5b0b",
+ "date": "2026-12-24",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "⚔️  PLAY (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "Play Round (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "war",
+   "boxes": 1,
+   "names": [
+    "Play Round (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "Play Round (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "win",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@43 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@181 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "⚔️  PLAY (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "Play Round (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "war",
+   "boxes": 1,
+   "names": [
+    "Play Round (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "Play Round (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "win",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@43 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@181 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "⚔️  PLAY (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "Play Round (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "war",
+   "boxes": 1,
+   "names": [
+    "Play Round (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "Play Round (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "win",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@43 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@181 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}

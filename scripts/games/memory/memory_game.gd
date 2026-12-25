@@ -3,6 +3,7 @@ extends Control
 ## Landing menu style: S10 Bento Grid (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/memory/menu_styles.gd")
 const MemoryEngine = preload("res://scripts/games/memory/memory_engine.gd")
+const CardBacks = preload("res://scripts/games/memory/card_backs.gd")
 const HomeKit = preload("res://scripts/games/memory/home_kit.gd")
 const SoundLib = preload("res://scripts/games/memory/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
@@ -42,6 +43,10 @@ var pairs: Array = [0, 0]
 var online: Control = null
 var my_player: int = 0
 var result_recorded := false
+## A help was used on this board: it is not counted in Games solved or Fewest moves (§17.2c).
+var helped := false
+var started := false        # a game is on (not just the board behind Home)
+var grid: GridContainer
 
 var status_label: Label
 var cell_buttons: Array = []  # 16 Buttons
@@ -55,6 +60,7 @@ func _ready() -> void:
 	engine = MemoryEngine.new()
 	_build_ui()
 	_start_new_game()  # behind the Home screen
+	started = false    # so closing the app on Home doesn't write this board over the saved game
 	_table_music()  # [Dec-2026 audit] music from the shared library (owner OK 2026-12-17)
 
 ## Background music from the hub's Music library (calm); apps without Music play none.
@@ -91,7 +97,8 @@ func _build_ui() -> void:
 
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
-	pause_btn.custom_minimum_size = Vector2(76, 64)
+	pause_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(pause_btn, HomeKit.CYAN)  # §19f: a bare icon
 	pause_btn.pressed.connect(_on_pause_pressed)
 	top_bar.add_child(pause_btn)
 
@@ -107,7 +114,8 @@ func _build_ui() -> void:
 
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
-	restart_btn.custom_minimum_size = Vector2(76, 64)
+	restart_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(restart_btn, HomeKit.CYAN)  # §19f: a bare icon
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.pressed.connect(_start_new_game)
 	top_bar.add_child(restart_btn)
@@ -127,12 +135,8 @@ func _build_ui() -> void:
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(status_label)
 
-	var viewport_width: float = get_viewport_rect().size.x
-	var outer_margin := 20.0
 	var separation := 8
-	var cell_size: float = floor((viewport_width - outer_margin * 2.0 - separation * 3.0) / 4.0)
-
-	var grid := GridContainer.new()
+	grid = GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", separation)
 	grid.add_theme_constant_override("v_separation", separation)
@@ -140,16 +144,17 @@ func _build_ui() -> void:
 
 	for i in range(16):
 		var cell := Button.new()
-		cell.custom_minimum_size = Vector2(cell_size, cell_size)
-		cell.add_theme_font_size_override("font_size", int(cell_size * 0.45))
 		cell.flat = false
 		cell.focus_mode = Control.FOCUS_NONE
 		_style_cell(cell, COLOR_HIDDEN)
 		cell.set_meta("sfx", "")  # a flip plays its own sound
+		cell.set_meta("piece", true)  # a card, not a control box (§19f)
 		cell.pressed.connect(_on_cell_pressed.bind(i))
 		grid.add_child(cell)
 		cell_buttons.append(cell)
 
+	resized.connect(_fit_cells)
+	_fit_cells()
 	_build_pause_dialog()
 	_build_win_dialog()
 	if ResourceLoader.exists(ONLINE_MATCH_PATH):
@@ -166,6 +171,16 @@ func _build_ui() -> void:
 	if info:
 		add_child(info)
 	add_child(SettingsDrawer.new())
+
+## The cards fill the window, by its width or its height, whichever is less (by the width alone until
+## 2026-12-24: in a wide PC window the board ran off the bottom).
+func _fit_cells() -> void:
+	# portrait-only ok: one centred board, sized by the window's height too
+	var s := get_viewport_rect().size
+	var cell_size: float = floorf((minf(s.x - 40.0, s.y - 270.0) - 24.0) / 4.0)
+	for cell in cell_buttons:
+		cell.custom_minimum_size = Vector2(cell_size, cell_size)
+		cell.add_theme_font_size_override("font_size", int(cell_size * 0.45))
 
 ## Look (STANDARDS §9): "classic" = playing-card tiles (default); "voodoo" = the neon
 ## board. Set by the kit (Options → Look).
@@ -189,7 +204,7 @@ func _style_cell(cell: Button, color: Color) -> void:
 	sb.bg_color = Color(color, 0.12 if color == COLOR_HIDDEN else 0.24)
 	sb.set_border_width_all(3)
 	if _is_classic():
-		sb.bg_color = Color(0.1, 0.24, 0.62) if color == COLOR_HIDDEN else (Color("dcecd2") if color == COLOR_MATCHED else Color(0.98, 0.97, 0.93))
+		sb.bg_color = CardBacks.face() if color == COLOR_HIDDEN else (Color("dcecd2") if color == COLOR_MATCHED else Color(0.98, 0.97, 0.93))
 		sb.border_color = Color.WHITE if color == COLOR_HIDDEN else Color(0.45, 0.45, 0.5)
 		sb.shadow_color = Color(0, 0, 0, 0.3)
 		sb.shadow_size = 3
@@ -207,6 +222,7 @@ func _build_pause_dialog() -> void:
 		{"text": tr("Restart"), "action": _start_new_game},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	])
+	_bare_dialog(pause_dialog)
 	add_child(pause_dialog)
 
 func _build_win_dialog() -> void:
@@ -214,6 +230,7 @@ func _build_win_dialog() -> void:
 		{"text": tr("Play Again"), "action": _start_new_game},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
+	_bare_dialog(win_dialog)
 	add_child(win_dialog)
 	win_label = win_dialog.get_meta("message_label")
 
@@ -228,6 +245,8 @@ func _start_new_game() -> void:
 
 func _reset_game() -> void:
 	engine.reset()
+	started = true
+	helped = false
 	game_id += 1
 	result_recorded = false
 	turn_player = 0
@@ -306,7 +325,9 @@ func _show_win() -> void:
 		win_dialog.visible = true
 		return
 	win_label.text = tr("Solved in %d moves!") % engine.moves
-	if info:
+	if helped:
+		win_label.text += "\n" + tr("Solved with a help: not counted in the records.")
+	elif info:
 		info.add("Games solved")
 		info.celebrate("Solved!")
 		if info.low("Fewest moves", engine.moves):
@@ -337,13 +358,13 @@ func _render() -> void:
 # ---------- save / load ----------
 
 func _save_game() -> void:
-	if not game_active or _is_online():
+	if not started or not game_active or _is_online():
 		return
 	SaveUtil.write(SAVE_PATH, {
 		"deck": engine.deck,
 		"matched": engine.matched,
 		"moves": engine.moves,
-		"two": two_player, "turn": turn_player, "pairs": pairs,
+		"two": two_player, "turn": turn_player, "pairs": pairs, "helped": helped,
 	})
 
 func _load_saved_game() -> bool:
@@ -366,6 +387,8 @@ func _load_saved_game() -> bool:
 	if engine.is_over():
 		return false
 
+	started = true
+	helped = bool(data.get("helped", false))
 	game_active = true
 	waiting_for_resolve = false
 	_render()
@@ -397,12 +420,16 @@ func _build_home() -> void:
 		"save_path": SAVE_PATH,
 		"resume": _resume_saved,
 		"restart": _start_new_game,
-		"helps": [{"text": "👁 Match a pair", "how": "Turns over a matching pair for you.", "action": _help_pair}],
+		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
+		"daily_helps": true,  # money model (owner 2026-12-23): 1 help per 12 h, subscribers 5 a day
+		"options": _add_card_backs,
+		"helps": [{"text": "👁 Match a pair", "how": "Turns over a matching pair for you. A board solved with it is not counted in Games solved or Fewest moves.", "action": _help_pair}],
 		"board": "Games solved",
 		"board_note": "Boards cleared on your own.",
 		"online": online,
 	})
 	add_child(home)
+	CardBacks.refresh(HomeKit.full_access())
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -497,20 +524,45 @@ func _sfx(sound: String) -> void:
 
 ## 👁 help: turns over a matching pair (the partner of a card already up).
 func _help_pair() -> bool:
-	if not game_active or waiting_for_resolve or _is_online() or engine.is_over():
-		return false
+	if not game_active or waiting_for_resolve or two_player or _is_online() or engine.is_over():
+		return false   # (people against people: no helps)
 	var first: int = engine.flipped[0] if engine.flipped.size() == 1 else -1
 	for i in engine.deck.size():
 		if engine.matched[i] or i == first:
 			continue
 		if first >= 0:
 			if engine.deck[i] == engine.deck[first]:
+				helped = true
 				_flip(i)
 				return true
 			continue
 		for j in range(i + 1, engine.deck.size()):
 			if not engine.matched[j] and engine.deck[j] == engine.deck[i]:
+				helped = true
 				_flip(i)
 				_flip(j)
 				return true
 	return false
+
+## §19f: only the first button of a pop-up keeps its box.
+func _bare_dialog(d: Control) -> void:
+	for b in d.find_children("*", "Button", true, false).slice(1):
+		HomeKit.bare_button(b, HomeKit.BUTTON)
+
+## ⚙ Options: the card backs (subscriber looks).
+func _add_card_backs(body: VBoxContainer) -> void:
+	CardBacks.add_options(home, body, _render)
+
+## Reviews for hub.py boxes (tools/box_steps.json).
+func review_play() -> void:
+	for i in engine.deck.size():
+		engine.matched[i] = engine.deck[i] < 2
+	engine.moves = 6
+	_render()
+
+func review_win() -> void:
+	for i in engine.deck.size():
+		engine.matched[i] = true
+	engine.moves = 14
+	_render()
+	_show_win()

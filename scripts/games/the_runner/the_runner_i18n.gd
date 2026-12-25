@@ -1081,6 +1081,7 @@ const STRINGS := {
 		"Someone is poisoning Brass Garden's crops. The trail leads to a skiff hiding in Scrapyard Gamma. Stop it.": "Alguien envenena los cultivos del Jardín de Latón. El rastro lleva a un esquife escondido en el Desguace Gamma. Detenlo.",
 		"Someone's dumped contraband: %d x %s.": "Alguien tiró contrabando: %d x %s.",
 		"Sound": "Sonido",
+		"Spaceship": "Nave espacial",
 		"Spare him": "Perdonarle la vida",
 		"Special": "Especial",
 		"Specialist": "Especialista",

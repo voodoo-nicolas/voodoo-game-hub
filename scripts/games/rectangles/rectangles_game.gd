@@ -10,6 +10,7 @@ const Engine_ = preload("res://scripts/games/rectangles/rectangles_engine.gd")
 const Gen = preload("res://scripts/games/rectangles/rectangles_generator.gd")
 const HELP = preload("res://scripts/games/rectangles/rectangles_help.gd")
 const HomeKit = preload("res://scripts/games/rectangles/home_kit.gd")
+const Extras = preload("res://scripts/games/rectangles/game_extras.gd")
 const SoundLib = preload("res://scripts/games/rectangles/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
 const LIB_SOUNDS := {"back": "ui/select", "invalid": "ui/wrong", "powerup": "reward/powerup", "win": "reward/accomplished", "place": "impact/wood_light"}
@@ -45,6 +46,7 @@ const NEON := [Color("27e0d0"), Color("ff5fa2"), Color("ffd23f"), Color("8cff5a"
 
 var info = null  # GameInfo; null on apps without it
 var home  # HomeKit
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: Engine_
 var bg: ColorRect
 var skin: String = "classic"
@@ -103,6 +105,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -205,6 +209,10 @@ func _build_ui() -> void:
 		"landing_colors": [Color("060c24"), Color("142050")],
 		"menu_color": Color("3cc8ff"),
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"info": info,
 		"accent": HomeKit.CYAN,
 		"subtitle": "Cut the grid into rectangles. Each number is its own size.",
@@ -215,11 +223,14 @@ func _build_ui() -> void:
 		"resume_text": _resume_text,
 		"restart": _restart,
 		"options": _add_game_options,
-		"helps": [{"text": "💡 Hint", "how": "Makes one correct rectangle blink.", "action": _hint_now}],
+		"helps": [{"text": "💡 Hint", "how": "Makes one correct rectangle blink. That puzzle then sets no records and gives 2 stars at most.", "action": _hint_now}],
 		"board": "Puzzles solved",
-		"board_note": "Puzzles solved in any mode.",
+		"board_note": "Puzzles solved without a hint, in any mode.",
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "rectangles", "in_run": func(): return playing, "hide": [board], "looks": [["Peach", Color("fff0e0"), Color("ffc9a4")], ["Mint", Color("e6fbf0"), Color("a8e6cf")]]})
+	extras.split(bm, [feedback_label, row_margin], 0.62)
+	extras.tidy(end_dialog)
 	home.track_help_button(hint_btn, "💡 Hint")
 	if info:
 		add_child(info)
@@ -236,31 +247,13 @@ func _button(text: String, action: Callable) -> Button:
 	my_buttons.append(b)
 	return b
 
-## Bright view: solid blue buttons with white text (the neon theme is for the dark view).
+## §19f (2026-12-25): bare words, dark on the bright view (solid blue boxes before).
 func _style_buttons() -> void:
-	for b in my_buttons:
-		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
-			if skin == "classic":
-				var sb := StyleBoxFlat.new()
-				sb.bg_color = Color("2f74d0").darkened(0.15 if st == "pressed" else 0.0).lightened(0.08 if st == "hover" else 0.0)
-				sb.set_corner_radius_all(18)
-				sb.border_color = Color("1d4f96")
-				sb.set_border_width_all(2)
-				b.add_theme_stylebox_override(st, sb)
-			else:
-				b.remove_theme_stylebox_override(st)
-		for fc in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			if skin == "classic":
-				b.add_theme_color_override(fc, Color.WHITE)
-			else:
-				b.remove_theme_color_override(fc)
-		if skin == "classic":
-			b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.6))
-		else:
-			b.remove_theme_color_override("font_disabled_color")
+	extras.bare(my_buttons, Color("1d4f96") if skin == "classic" else Color.WHITE)
 
 ## ⚙ Options → the factor helper (tap a bare number to see its shapes; no star cost).
 func _add_game_options(body: VBoxContainer) -> void:
+	extras.options(body)
 	body.add_child(home.section("Shape helper"))
 	body.add_child(home.choice_row(["On", "Off"], 0 if factor_helper else 1, _pick_helper))
 	body.add_child(HomeKit.label(tr("Tap a number without a rectangle to see every shape it can make."), 22, HomeKit.DIM, true))
@@ -272,6 +265,7 @@ func _pick_helper(i: int) -> void:
 # ---------- looks ----------
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = SKY if skin == "classic" else HomeKit.BG
@@ -537,22 +531,25 @@ func _on_solved() -> void:
 			note = tr("Daily streak: %d") % int(progress.daily_streak)
 	_save_progress()
 	if info:
-		info.add("Puzzles solved")
-		if hints_used == 0:
+		if hints_used == 0:   # one rule for everybody: a puzzle solved with a hint sets no records
+			info.add("Puzzles solved")
 			info.add("No-hint solves")
 		if mode == "classic":
 			info.high("Classic levels", _levels_done())
 			info.high("Classic stars", _total_stars())
 		if mode == "daily":
 			info.high("Daily streak", int(progress.daily_streak))
-		if engine.rows == 7 and elapsed < 60.0:
+		if hints_used == 0 and engine.rows == 7 and elapsed < 60.0:
 			info.add("Fast 7x7 solves")
-		info.best("Best time (%s)" % _mode_name(), elapsed, true)
+		if hints_used == 0:
+			info.best("Best time (%s)" % _mode_name(), elapsed, true)
 		info.celebrate(tr("Solved!"))
 	var t := int(elapsed)
 	var msg := tr("Time %d:%02d   Hints %d") % [t / 60, t % 60, hints_used]
 	if note != "":
 		msg += "\n" + note
+	if hints_used > 0:
+		msg += "\n" + tr("Solved with a hint: no records.")
 	end_dialog.get_meta("message_label").text = msg
 	end_dialog.visible = true
 	board.queue_redraw()
@@ -764,3 +761,29 @@ func _buzz(ms: int) -> void:
 	var st = get_node_or_null("/root/Settings")
 	if st and st.has_method("buzz"):
 		st.buzz(ms)
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_start_level.bind(1))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_start_zen(0)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	for i in 400:
+		var rc := engine.hint_rect()
+		if rc.is_empty() or not engine.place(rc):
+			break
+	_after_change()

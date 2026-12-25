@@ -14,13 +14,23 @@ var moves: int = 0
 var suits: int = 1
 var history: Array = []
 
-func new_game(suit_count: int) -> void:
+## `deal_seed` >= 0: always the same deal for that number (the Daily deal).
+func new_game(suit_count: int, deal_seed: int = -1) -> void:
 	suits = suit_count
 	var deck: Array = []
 	for i in 104:
 		var s: int = (i / 13) % suits
 		deck.append(s * 13 + i % 13)
-	deck.shuffle()
+	if deal_seed < 0:
+		deck.shuffle()
+	else:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = deal_seed
+		for i in range(deck.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var t: int = deck[i]
+			deck[i] = deck[j]
+			deck[j] = t
 	cols.clear()
 	down.clear()
 	for c in 10:

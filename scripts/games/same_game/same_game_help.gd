@@ -12,7 +12,8 @@ const HOW := [
 	"A group of n blocks scores (n − 2)²: 3 blocks = 1, 5 = 9, 10 = 64. Clearing the whole board earns 1000 more.",
 	"The game ends when no group of two is left. ↶ Undo takes back a move.",
 	"Easy has 3 colours, Normal 4, Hard 5.",
-	"⏸ pauses and keeps the board; Resume on the Home screen carries on.",
+	"A puzzle solved with a 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The puzzle is hidden while paused.",
 ]
 const TIPS := [
 	"Don't clear small groups just because you can: let them join up into a big one first.",

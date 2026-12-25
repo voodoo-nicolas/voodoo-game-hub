@@ -184,6 +184,8 @@ func _boxes() -> Array:
 		var r := c.get_global_rect()
 		if r.size.x < 8 or r.size.y < 8 or not vp.intersects(r):
 			continue
+		if c.has_meta("piece"):   # 2026-12-24: a game piece that is a Button (Solitaire's cards, Memory's tiles): content, §19f
+			continue
 		if r.size.x >= vp.size.x * 0.8 and r.size.y >= vp.size.y * 0.6:
 			continue
 		var sb: StyleBox = null
@@ -282,9 +284,33 @@ func _all_scrolls(n: Node) -> Array:
 
 func _find_button(text: String) -> Button:
 	var found: Button = null
+	for b in _buttons(root):   # the whole label first: "Play" is ⚔ PLAY, not ❓ How to Play
+		var label: String = b.text.to_lower()
+		while label != "" and label[0] == label[0].to_upper() and not label[0].is_valid_int():
+			label = label.substr(1)
+		if label == text.to_lower() or (label != "" and label == TranslationServer.translate(text).to_lower()):
+			found = b
+	if found != null:
+		return found
 	for b in _buttons(root):
 		if text in b.text or text == b.name:
 			found = b
+	if found != null:
+		return found
+	# 2026-12-24: menus in capitals (S1, S7), and the same steps with the app in Spanish.
+	var words := [text.to_lower()]
+	for t in TranslationServer.find_translations("es", false) if TranslationServer.get_locale().begins_with("es") else []:
+		for key in t.get_message_list():
+			if text in key:
+				var es := str(t.get_message(key)).to_lower()
+				while es != "" and es[0] == es[0].to_upper() and not es[0].is_valid_int():   # the Landing draws the icon apart
+					es = es.substr(1)
+				words.append(es)
+	for b in _buttons(root):
+		for w in words:
+			# the shortest match: "Play" is PLAY, not MULTIPLAYER
+			if w != "" and w in b.text.to_lower() and (found == null or b.text.length() < found.text.length()):
+				found = b
 	return found
 
 ## The game's Landing kit (its copy of home_kit.gd).

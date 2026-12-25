@@ -55,6 +55,7 @@ func _ready() -> void:
 	head.add_theme_constant_override("separation", 12)
 	col.add_child(head)
 	var back := HomeKit.neon_button("⬅", HomeKit.DIM, 30, 64)
+	HomeKit.bare_button(back, HomeKit.GOLD)  # §19f
 	back.custom_minimum_size.x = 76
 	back.pressed.connect(back_pressed.emit)
 	head.add_child(back)
@@ -131,9 +132,7 @@ func _toggle(text: String, color: Color, group: ButtonGroup) -> Button:
 	b.toggle_mode = true
 	b.button_group = group
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var on := HomeKit.neon_box(color, "pressed")
-	on.bg_color = Color(color, 0.45)
-	b.add_theme_stylebox_override("pressed", on)
+	HomeKit.bare_button(b, color)  # §19f: the pick is underlined
 	return b
 
 ## A row of choices; `picked` gets the index.
@@ -344,10 +343,7 @@ func _on_aids(i: int) -> void:
 func _level_card(lvl: int) -> Control:
 	var panel := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(HomeKit.GOLD, 0.1)
-	sb.border_color = Color(HomeKit.GOLD, 0.7)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(14)
+	sb.bg_color = Color(HomeKit.GOLD, 0.0)
 	sb.set_content_margin_all(14)
 	panel.add_theme_stylebox_override("panel", sb)
 	var v := VBoxContainer.new()
@@ -448,6 +444,8 @@ func _hand_button(h: Dictionary, net: int) -> Button:
 	if what != "":
 		text += "\n" + what
 	var b := HomeKit.neon_button(text, HomeKit.LIME if net > 0 else (HomeKit.MAGENTA if net < 0 else HomeKit.DIM), 22, 70)
+	HomeKit.bare_button(b, HomeKit.CYAN)   # a hand per line, no frames (§19f); its colour tells won or lost
+	b.add_theme_color_override("font_color", (HomeKit.LIME if net > 0 else (HomeKit.MAGENTA if net < 0 else HomeKit.WHITE)).lerp(Color.WHITE, 0.4))
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.pressed.connect(_open_replay.bind(h))
 	return b

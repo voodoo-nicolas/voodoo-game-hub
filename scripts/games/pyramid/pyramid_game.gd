@@ -11,6 +11,7 @@ const SoundLib = preload("res://scripts/games/pyramid/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
 const LIB_SOUNDS := {"card_deal": "casino/card_place", "card_place": "casino/card_place", "card_flip": "casino/card_slide", "card_shuffle": "casino/card_shuffle"}
 const Cards = preload("res://scripts/games/pyramid/pyramid_cards.gd")
+const CardBacks = preload("res://scripts/games/pyramid/card_backs.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -31,12 +32,15 @@ var engine: PyrEngine
 var board: Control
 var info_label: Label
 var end_dialog: ColorRect
+## A 💡 Hint was used in this deal: a pyramid cleared with it is not counted on the board (§17.2c).
+var helped := false
 var started := false  # a game is on (not just the one behind Home)
 var selected: int = -1
 
 func _ready() -> void:
 	preload("res://scripts/games/pyramid/pyramid_i18n.gd").install(self)
 	Orientation.lock_portrait()
+	# portrait-only ok: one centred table, sized by the window's height too, so a wide window shows all of it
 	engine = PyrEngine.new()
 	_build_ui()
 	_start_new_game()
@@ -91,7 +95,8 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var hub_btn := Button.new()
 	hub_btn.text = "⏸"
-	hub_btn.custom_minimum_size = Vector2(76, 64)
+	hub_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(hub_btn, HomeKit.GOLD)  # §19f: a bare icon
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
 	bar.add_child(hub_btn)
@@ -104,6 +109,8 @@ func _build_ui() -> void:
 	var new_btn := Button.new()
 	new_btn.text = tr("New")
 	new_btn.add_theme_font_size_override("font_size", 26)
+	new_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(new_btn, HomeKit.GOLD)  # §19f
 	new_btn.pressed.connect(_start_new_game)
 	bar.add_child(new_btn)
 
@@ -131,6 +138,7 @@ func _build_ui() -> void:
 	undo_btn.text = tr("↶ Undo")
 	undo_btn.custom_minimum_size = Vector2(220, 68)
 	undo_btn.add_theme_font_size_override("font_size", 26)
+	HomeKit.bare_button(undo_btn, HomeKit.GOLD)  # §19f
 	undo_btn.pressed.connect(_on_undo)
 	controls.add_child(undo_btn)
 
@@ -140,6 +148,7 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	_bare_dialog(end_dialog)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(preload("res://scripts/games/pyramid/pyramid_help.gd"))
 	_build_home()
@@ -147,7 +156,13 @@ func _build_ui() -> void:
 		add_child(info)
 	add_child(SettingsDrawer.new())
 
+## §19f: only the first button of the result card keeps its box.
+func _bare_dialog(d: Control) -> void:
+	for b in d.find_children("*", "Button", true, false).slice(1):
+		HomeKit.bare_button(b, HomeKit.BUTTON)
+
 func _start_new_game() -> void:
+	helped = false
 	started = true
 	result_recorded = false
 	engine.new_game()
@@ -180,13 +195,22 @@ func _record_result(outcome: String) -> void:
 	if not info or result_recorded:
 		return
 	result_recorded = true
+	if helped and outcome == "win":
+		end_dialog.get_meta("message_label").text += "\n" + tr("Won with a hint: not counted in the records.")
+		return
 	info.result(outcome)
 	end_dialog.get_meta("message_label").text += "\n" + info.summary()
 
 # ---------- geometry ----------
 
+## A sideways window: the stock and waste go beside the pyramid, so the cards can be bigger.
+func _wide() -> bool:
+	return board.size.x > board.size.y * 1.6
+
 func _card_size() -> Vector2:
 	var w: float = floor(min((board.size.x - 20.0) / 7.3, (board.size.y - 20.0) / 7.2))
+	if _wide():
+		w = floor(minf(board.size.x / 14.0, (board.size.y - 20.0) / 5.6))
 	return Vector2(w, floor(w * 1.4))
 
 func _slot_rect(p: int) -> Rect2:
@@ -199,6 +223,8 @@ func _slot_rect(p: int) -> Rect2:
 
 func _stock_rect() -> Rect2:
 	var cs := _card_size()
+	if _wide():
+		return Rect2(Vector2(board.size.x / 2.0 + cs.x * 4.2, 8 + cs.y * 1.5), cs)
 	var y := 8 + 6 * cs.y * 0.5 + cs.y + 30.0
 	return Rect2(Vector2(board.size.x / 2.0 - cs.x * 1.3, y), cs)
 
@@ -228,8 +254,9 @@ func _draw_board() -> void:
 	else:
 		Cards.draw_card(board, w, engine.waste.back(), true, selected == WASTE)
 	var font: Font = ThemeDB.fallback_font
-	board.draw_string(font, _stock_rect().position + Vector2(0, _stock_rect().size.y + 26), tr("Stock: %d") % engine.stock.size(),
-		HORIZONTAL_ALIGNMENT_CENTER, _stock_rect().size.x, 20, Color(0.85, 0.9, 0.85))
+	# 40 wider than the card on each side: the number was cut off under small cards
+	board.draw_string(font, _stock_rect().position + Vector2(-40, _stock_rect().size.y + 26), tr("Stock: %d") % engine.stock.size(),
+		HORIZONTAL_ALIGNMENT_CENTER, _stock_rect().size.x + 80, 20, Color(0.85, 0.9, 0.85))
 
 func _slot_at(pos: Vector2) -> int:
 	if _stock_rect().has_point(pos):
@@ -277,6 +304,9 @@ const TITLE_FOR_HOME := preload("res://scripts/games/pyramid/pyramid_help.gd").T
 
 func _build_home() -> void:
 	home = HomeKit.new({
+		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
+		"daily_helps": true,  # money model (owner 2026-12-23): 1 hint per 12 h, subscribers 5 a day
+		"options": _add_card_backs,
 		# Menu style (docs/MENU_STYLES.md): S4 Monument; colours analogous sand/gold/orange.
 		"landing": "monument",
 		"landing_style": MenuStyles,
@@ -293,11 +323,22 @@ func _build_home() -> void:
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Hint", "how": "Removes a pair that adds up to 13 (or a King) for you.", "action": _help_move}],
+		"helps": [{"text": "💡 Hint", "how": "Removes a pair that adds up to 13 (or a King) for you. A pyramid cleared with a hint does not count in your wins.", "action": _help_move}],
 		"board": "Wins",
 		"board_note": "Pyramids cleared.",
 	})
 	add_child(home)
+	CardBacks.refresh(HomeKit.full_access())
+
+## ⚙ Options: the card backs (subscriber looks).
+func _add_card_backs(body: VBoxContainer) -> void:
+	CardBacks.add_options(home, body, _redraw_cards)
+
+## Reviews for hub.py boxes (tools/box_steps.json).
+func review_win() -> void:
+	for p in 28:
+		engine.pyramid[p] = -1
+	_refresh()
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -325,7 +366,7 @@ func _notification(what: int) -> void:
 func _save_game() -> void:
 	if not started or end_dialog.visible or engine.is_won() or engine.is_stuck():
 		return
-	SaveUtil.write(SAVE_PATH, {"pyramid": engine.pyramid, "stock": engine.stock, "waste": engine.waste, "pass": engine.pass_no})
+	SaveUtil.write(SAVE_PATH, {"pyramid": engine.pyramid, "stock": engine.stock, "waste": engine.waste, "pass": engine.pass_no, "helped": helped})
 
 static func _ints(a: Variant) -> Array:
 	var out: Array = []
@@ -343,6 +384,7 @@ func _load_saved_game() -> void:
 	engine.stock = _ints(d.stock)
 	engine.waste = _ints(d.waste)
 	engine.pass_no = int(d.get("pass", 1))
+	helped = bool(d.get("helped", false))
 	engine.history = []
 	_refresh()
 
@@ -376,6 +418,7 @@ func _help_move() -> bool:
 	return false
 
 func _help_done() -> bool:
+	helped = true
 	_sfx("merge")
 	selected = -1
 	_refresh()

@@ -5,6 +5,7 @@ extends RefCounted
 ## A card is an int 0..47: suit = card / 12 (0 oros, 1 copas, 2 espadas, 3 bastos),
 ## number = card % 12 + 1 (10 sota, 11 caballo, 12 rey).
 
+const CardBacks = preload("res://scripts/games/el_9/card_backs.gd")  # subscriber looks (2026-12-24); the free back stays this deck's own red
 const SUIT_NAMES := ["oros", "copas", "espadas", "bastos"]
 const SUIT_ICONS := ["🪙", "🍷", "⚔️", "🌿"]
 const SUIT_COLORS := [Color("d9a21b"), Color("c4282f"), Color("2a5ea8"), Color("2f8a3c")]
@@ -53,7 +54,7 @@ static func draw_card(canvas: CanvasItem, rect: Rect2, card: int, face_up: bool 
 		canvas.draw_style_box(sb, rect)
 		return
 	var face := Color(0.98, 0.95, 0.86) if classic else Color(0.05, 0.07, 0.15)
-	var back := Color(0.55, 0.1, 0.12) if classic else Color(0.16, 0.06, 0.28)
+	var back := CardBacks.face(Color(0.55, 0.1, 0.12)) if classic else Color(0.16, 0.06, 0.28)
 	sb.bg_color = face if face_up else back
 	sb.set_border_width_all(4 if hilite else 2)
 	if face_up:
@@ -69,7 +70,7 @@ static func draw_card(canvas: CanvasItem, rect: Rect2, card: int, face_up: bool 
 		var sb2 := StyleBoxFlat.new()
 		sb2.bg_color = Color(0, 0, 0, 0)
 		sb2.set_border_width_all(2)
-		sb2.border_color = Color(1, 0.85, 0.5, 0.7)
+		sb2.border_color = CardBacks.line(Color(1, 0.85, 0.5, 0.7)) if classic else Color(1, 0.85, 0.5, 0.7)
 		sb2.set_corner_radius_all(max(2, radius - 2))
 		canvas.draw_style_box(sb2, inner)
 		return

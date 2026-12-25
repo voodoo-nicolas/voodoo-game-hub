@@ -7,6 +7,7 @@ extends Control
 const MenuStyles = preload("res://scripts/games/tri_peaks/menu_styles.gd")
 const TpEngine = preload("res://scripts/games/tri_peaks/tri_peaks_engine.gd")
 const Cards = preload("res://scripts/games/tri_peaks/tri_peaks_cards.gd")
+const CardBacks = preload("res://scripts/games/tri_peaks/card_backs.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -27,6 +28,9 @@ var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
 var engine
 var rng := RandomNumberGenerator.new()
+## A 💡 Hint was used in this deal: the score and streak from before it are the ones that count (§17.2c).
+var helped := false
+var before := [0, 0]  # [score, best streak] when the first hint was used
 var started := false
 var finished := false
 var flash: Dictionary = {}  # slot -> seconds of "nope" shake left
@@ -39,6 +43,7 @@ var end_dialog: Control
 func _ready() -> void:
 	preload("res://scripts/games/tri_peaks/tri_peaks_i18n.gd").install(self)
 	Orientation.lock_portrait()
+	# portrait-only ok: one centred table, sized by the window's height too, so a wide window shows all of it
 	rng.randomize()
 	engine = TpEngine.new()
 	_build_ui()
@@ -98,7 +103,8 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
-	pause_btn.custom_minimum_size = Vector2(76, 64)
+	pause_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(pause_btn, HomeKit.CYAN)  # §19f: a bare icon
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
 	score_label = Label.new()
@@ -111,7 +117,8 @@ func _build_ui() -> void:
 	bar.add_child(score_label)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
-	restart_btn.custom_minimum_size = Vector2(76, 64)
+	restart_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(restart_btn, HomeKit.CYAN)  # §19f: a bare icon
 	restart_btn.pressed.connect(_restart)
 	bar.add_child(restart_btn)
 
@@ -138,6 +145,7 @@ func _build_ui() -> void:
 	var undo := Button.new()
 	undo.text = "↶ " + tr("Undo")
 	undo.custom_minimum_size = Vector2(200, 64)
+	HomeKit.bare_button(undo, HomeKit.CYAN)  # §19f
 	undo.pressed.connect(_undo)
 	row.add_child(undo)
 
@@ -146,10 +154,14 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	_bare_dialog(end_dialog)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
+		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
+		"daily_helps": true,  # money model (owner 2026-12-23): 1 hint per 12 h, subscribers 5 a day
+		"options": _add_card_backs,
 		# Menu style (docs/MENU_STYLES.md): S6 Stone Slabs; colours analogous yellow/lime/green.
 		"landing": "slabs",
 		"landing_style": MenuStyles,
@@ -170,10 +182,11 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "💡 Hint", "how": "Plays a card that goes on the pile for you.", "action": _help_move}],
+		"helps": [{"text": "💡 Hint", "how": "Plays a card that goes on the pile for you. Your best score then counts only what you had before the hint.", "action": _help_move}],
 		"board": "Best score",
 	})
 	add_child(home)
+	CardBacks.refresh(HomeKit.full_access())
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
@@ -181,6 +194,20 @@ func _build_ui() -> void:
 	add_child(drawer)
 
 # ---------- game flow ----------
+
+## §19f: only the first button of the result card keeps its box.
+func _bare_dialog(d: Control) -> void:
+	for b in d.find_children("*", "Button", true, false).slice(1):
+		HomeKit.bare_button(b, HomeKit.BUTTON)
+
+## ⚙ Options: the card backs (subscriber looks).
+func _add_card_backs(body: VBoxContainer) -> void:
+	CardBacks.add_options(home, body, _redraw_cards)
+
+## Reviews for hub.py boxes (tools/box_steps.json).
+func review_end() -> void:
+	engine.score = 340
+	_finish(false)
 
 func _new_game(p_wrap: bool) -> void:
 	SaveUtil.delete(SAVE_PATH)
@@ -191,6 +218,8 @@ func _restart() -> void:
 
 func _deal(p_wrap: bool) -> void:
 	engine.deal(p_wrap, rng)
+	helped = false
+	before = [0, 0]
 	started = true
 	finished = false
 	end_dialog.visible = false
@@ -247,10 +276,12 @@ func _finish(won: bool) -> void:
 	var msg := (tr("All three peaks cleared!") if won else tr("No more moves.")) + "\n" + tr("Score: %d") % engine.score
 	if info:
 		info.add("Games played")
-		if won:
+		if won and not helped:
 			info.add("Games won")
-		info.high("Longest streak", engine.best_streak)
-		if info.high("Best score", engine.score):
+		if helped:
+			msg += "\n" + tr("With a hint: %d points count for your best score.") % before[0]
+		info.high("Longest streak", before[1] if helped else engine.best_streak)
+		if info.high("Best score", before[0] if helped else engine.score):
 			msg += "\n" + tr("New best!")
 			info.celebrate(tr("New best!"))
 		elif won:
@@ -277,9 +308,11 @@ func _geom() -> Dictionary:
 	var ch: float = cw * CARD_ASPECT
 	var ox: float = (board.size.x - cw * 10.0) / 2.0
 	var oy: float = 10.0
-	var big := minf(cw * 1.9, 150.0)
 	var tab_bottom: float = oy + ch * 2.5
-	var pile_y: float = tab_bottom + maxf(20.0, (board.size.y - tab_bottom - big * CARD_ASPECT) / 2.0 - 20.0)
+	var room: float = board.size.y - tab_bottom
+	# 56 = the gap above and the "Stock" line below, which ran into Undo on a wide window
+	var big := minf(minf(cw * 1.9, 150.0), (room - 56.0) / CARD_ASPECT)
+	var pile_y: float = tab_bottom + maxf(14.0, (room - big * CARD_ASPECT) / 2.0 - 20.0)
 	var stock := Rect2(Vector2(board.size.x / 2.0 - big * 1.25, pile_y), Vector2(big, big * CARD_ASPECT))
 	var waste := Rect2(Vector2(board.size.x / 2.0 + big * 0.25, pile_y), Vector2(big, big * CARD_ASPECT))
 	return {"cw": cw, "ch": ch, "ox": ox, "oy": oy, "stock": stock, "waste": waste}
@@ -315,7 +348,7 @@ func _draw_board() -> void:
 		HomeKit.glow_text(board, Vector2(g.waste.get_center().x, g.waste.end.y + 22), tr("Streak ×%d") % engine.streak, 24, HomeKit.GOLD)
 
 func _draw_home_logo(c: Control) -> void:
-	var w := minf(c.size.y * 0.32, 44.0)
+	var w := minf(minf(c.size.y * 0.32, 44.0), c.size.x * 0.94 / 7.2)   # the three peaks are 7.2 card widths
 	var h := w * CARD_ASPECT
 	var mid := Vector2(c.size.x / 2.0, c.size.y / 2.0 - h * 0.5)
 	for peak in [-1, 0, 1]:
@@ -336,7 +369,7 @@ func _save_game() -> void:
 	if not started or finished:
 		return
 	SaveUtil.write(SAVE_PATH, {"tableau": engine.tableau, "gone": engine.gone, "stock": engine.stock, "waste": engine.waste,
-		"wrap": engine.wrap, "score": engine.score, "streak": engine.streak, "best": engine.best_streak, "history": engine.history})
+		"wrap": engine.wrap, "score": engine.score, "streak": engine.streak, "best": engine.best_streak, "history": engine.history, "helped": helped, "before": before})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -354,6 +387,8 @@ func _load_saved_game() -> void:
 		_deal(true)
 		return
 	_deal(bool(d.get("wrap", true)))
+	helped = bool(d.get("helped", false))
+	before = _ints(d.get("before", [0, 0]))
 	engine.tableau = _ints(d.tableau)
 	engine.gone = []
 	for v in d.get("gone", []):
@@ -389,7 +424,11 @@ func _help_move() -> bool:
 	if not started or finished:
 		return false
 	for i in TpEngine.N:
-		if not engine.gone[i] and engine.can_play(i) and engine.play(i):
+		if not engine.gone[i] and engine.can_play(i):
+			if not helped:
+				helped = true
+				before = [engine.score, engine.best_streak]
+			engine.play(i)
 			_sfx("card_place")
 			_after()
 			return true

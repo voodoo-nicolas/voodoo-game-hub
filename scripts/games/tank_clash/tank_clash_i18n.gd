@@ -210,6 +210,7 @@ const STRINGS := {
 		"Vibration": "Vibración",
 		"Victory!": "¡Victoria!",
 		"Vs CPU": "Contra la CPU",
+		"WIND": "VIENTO",
 		"Waiting for the other player...": "Esperando al otro jugador...",
 		"Wear": "Poner",
 		"Wearing": "Puesto",

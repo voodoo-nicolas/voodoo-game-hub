@@ -12,7 +12,8 @@ const HOW := [
 	"A circle breaking a rule glows red. A green dot beside a row or under a column means it's complete and balanced.",
 	"Every puzzle has exactly one answer, and you can always reach it by logic — no guessing. 💡 Hint marks a cell you can work out now (or one that's wrong).",
 	"Easy is 6 × 6, Medium 8 × 8, Hard 10 × 10.",
-	"⏸ pauses the clock and keeps the board; Resume on the Home screen carries on.",
+	"A puzzle solved with a 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The puzzle is hidden while paused.",
 ]
 const TIPS := [
 	"Two of a colour side by side? The cells on both ends must be the other colour.",

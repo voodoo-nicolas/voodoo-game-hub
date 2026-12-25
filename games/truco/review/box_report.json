@@ -1,0 +1,150 @@
+{
+ "hash": "7ee2de1c6196ef55",
+ "date": "2026-12-25",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🗡️  PLAY (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "call",
+   "boxes": 1,
+   "names": [
+    "¡Quiero! (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "hand",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@39 (PanelContainer)",
+    "Next hand (Button)",
+    "@PanelContainer@213 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "win",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@45 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@213 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🗡️  PLAY (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "call",
+   "boxes": 1,
+   "names": [
+    "¡Quiero! (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "hand",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@39 (PanelContainer)",
+    "Next hand (Button)",
+    "@PanelContainer@213 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "win",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@45 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@213 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🗡️  PLAY (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "call",
+   "boxes": 1,
+   "names": [
+    "¡Quiero! (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "hand",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@39 (PanelContainer)",
+    "Next hand (Button)",
+    "@PanelContainer@213 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "win",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@45 (PanelContainer)",
+    "Play Again (Button)",
+    "@PanelContainer@213 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}

@@ -11,6 +11,8 @@ const HOW := [
 	"Tap an empty square to place your mark.",
 	"The first to line up three wins. If all nine squares fill up with no line, it's a draw.",
 	"Tap 🌐 Online on the Home screen to play a friend on another phone with a room code.",
+	"A game against the computer where you used the 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The board is hidden while paused.",
 ]
 const TIPS := [
 	"The centre square is part of four lines — take it if you can.",

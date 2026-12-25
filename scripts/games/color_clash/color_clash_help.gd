@@ -10,7 +10,8 @@ const HOW := [
 	"Tap ✔ Match if the word names the color it is printed in, or ✖ No match if it doesn't.",
 	"Every right answer scores a point. A wrong answer breaks your streak and costs 2 seconds.",
 	"You have 45 seconds.",
-	"⏸ pauses the clock. A round is only a minute, so it isn't saved for later.",
+	"⏸ stops the clock and hides the game. Leave whenever you like: Resume carries on from there.",
+	"⏱ +10 seconds adds time to the clock. Records then stay as they were before you used it.",
 ]
 const TIPS := [
 	"Ignore what the word says and look only at the ink, then compare in your head.",

@@ -36,6 +36,7 @@ func _ready() -> void:
 	head.add_theme_constant_override("separation", 12)
 	col.add_child(head)
 	var back := HomeKit.neon_button("⬅", HomeKit.DIM, 30, 64)
+	HomeKit.bare_button(back, HomeKit.GOLD)  # §19f
 	back.custom_minimum_size.x = 76
 	back.pressed.connect(back_pressed.emit)
 	head.add_child(back)
@@ -91,10 +92,10 @@ func _card(index: int, step: int, st: Dictionary, earned: Dictionary, current: b
 	var panel := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	var edge: Color = HomeKit.GOLD if current else (HomeKit.LIME if got > 0 else HomeKit.DIM)
-	sb.bg_color = Color(0.02, 0.03, 0.05, 0.86).lerp(Color(edge, 1.0), 0.08 if open_stage else 0.02)  # dark glass over the room
+	# (a framed glass card per stage until 2026-12-24; now a line under each: §19f)
+	sb.bg_color = Color(edge, 0.0)
 	sb.border_color = Color(edge, 0.85 if open_stage else 0.35)
-	sb.set_border_width_all(3 if current else 2)
-	sb.set_corner_radius_all(14)
+	sb.border_width_bottom = 3 if current else 1
 	sb.set_content_margin_all(14)
 	panel.add_theme_stylebox_override("panel", sb)
 	var v := VBoxContainer.new()
@@ -103,7 +104,7 @@ func _card(index: int, step: int, st: Dictionary, earned: Dictionary, current: b
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
 	v.add_child(top)
-	var name := HomeKit.label("%d. %s" % [step, tr(str(st.title))], 28, HomeKit.WHITE if open_stage else HomeKit.DIM)
+	var name := HomeKit.label("%d. %s" % [step, tr(str(st.title))], 28, HomeKit.WHITE if open_stage else HomeKit.DIM, true)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(name)
 	top.add_child(HomeKit.label(_stars_text(got), 28, HomeKit.GOLD))
@@ -111,7 +112,7 @@ func _card(index: int, step: int, st: Dictionary, earned: Dictionary, current: b
 	var rules = Table.rules_for(str(st.variant))
 	var limit_names := {"nl": "No limit", "pl": "Pot limit", "fl": "Limit"}
 	v.add_child(HomeKit.label("%s · %s · %s" % [tr(rules.short_title()), tr(limit_names[str(st.limit)]),
-		tr("blinds up every %d hands") % int(st.hpl)], 21, HomeKit.CYAN))
+		tr("blinds up every %d hands") % int(st.hpl)], 21, HomeKit.CYAN, true))   # wraps, like every line here: one long line pushed the page off a phone
 	# the boss
 	var brow := HBoxContainer.new()
 	brow.add_theme_constant_override("separation", 10)
@@ -124,12 +125,15 @@ func _card(index: int, step: int, st: Dictionary, earned: Dictionary, current: b
 	var stack_note := ""
 	if float(st.boss_stack) > 1.0:
 		stack_note = "  ·  " + tr("starts with %sx your chips") % str(snappedf(float(st.boss_stack), 0.1))
-	bcol.add_child(HomeKit.label(tr("Boss: %s") % str(st.boss) + stack_note, 24, HomeKit.GOLD.lerp(Color.WHITE, 0.3)))
+	bcol.add_child(HomeKit.label(tr("Boss: %s") % str(st.boss) + stack_note, 24, HomeKit.GOLD.lerp(Color.WHITE, 0.3), true))
 	bcol.add_child(HomeKit.label(tr(str(boss.get("bio", ""))), 20, HomeKit.DIM, true))
 	v.add_child(HomeKit.label(tr("Also at the table: %s") % ", ".join(st.others), 20, HomeKit.DIM, true))
 	v.add_child(HomeKit.label(tr("Third star: win in %d hands or fewer.") % int(st.fast), 20, HomeKit.DIM, true))
 	var go := HomeKit.neon_button(tr("▶ Play") if open_stage else tr("🔒 Clear %s first") % tr(str(Career.STAGES[maxi(0, Career.previous(index))].title)),
 		HomeKit.LIME if open_stage else HomeKit.DIM, 26, 66)
+	if not current:
+		HomeKit.bare_button(go, HomeKit.LIME)
+	go.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	go.disabled = not open_stage
 	go.pressed.connect(start_pressed.emit.bind(str(st.id)))
 	v.add_child(go)

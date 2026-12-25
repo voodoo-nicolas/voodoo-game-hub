@@ -7,6 +7,7 @@ extends Control
 const MenuStyles = preload("res://scripts/games/nonogram/menu_styles.gd")
 const NonoEngine = preload("res://scripts/games/nonogram/nonogram_engine.gd")
 const HomeKit = preload("res://scripts/games/nonogram/home_kit.gd")
+const Extras = preload("res://scripts/games/nonogram/game_extras.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -26,10 +27,15 @@ const LIB_SOUNDS := {"tick": "impact/soft_medium"}
 const SAVE_PATH := "user://nonogram_save.json"
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var help_btn: Button
+var helped := false   # a 💡 was used in this puzzle: it sets no records, for anybody
 var home  # HomeKit: Home screen + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: NonoEngine
 var board: Control
 var size_btn: Button
+var rule_label: Label
+var button_box: Control
 var mode_btn: Button
 var win_dialog: ColorRect
 var started := false  # a puzzle is on (not just the one behind Home)
@@ -53,6 +59,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -72,6 +80,7 @@ func _build_ui() -> void:
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
+	extras.bare([hub_btn])   # §19f: no boxes
 	bar.add_child(hub_btn)
 	var title := Label.new()
 	title.text = tr("🖼️ Nonogram")
@@ -79,10 +88,18 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_fill))
+	bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 	var new_btn := Button.new()
 	new_btn.text = tr("New")
 	new_btn.add_theme_font_size_override("font_size", 26)
 	new_btn.pressed.connect(_start_new_game)
+	extras.bare([new_btn])
 	bar.add_child(new_btn)
 
 	var hint := Label.new()
@@ -109,15 +126,19 @@ func _build_ui() -> void:
 	cm.add_child(controls)
 	root.add_child(cm)
 	mode_btn = Button.new()
-	mode_btn.custom_minimum_size = Vector2(260, 76)
+	mode_btn.custom_minimum_size = Vector2(200, 76)
 	mode_btn.add_theme_font_size_override("font_size", 28)
 	mode_btn.pressed.connect(_toggle_mode)
 	controls.add_child(mode_btn)
 	size_btn = Button.new()
-	size_btn.custom_minimum_size = Vector2(200, 76)
+	size_btn.custom_minimum_size = Vector2(130, 76)
 	size_btn.add_theme_font_size_override("font_size", 28)
 	size_btn.pressed.connect(_cycle_size)
+	extras.bare([size_btn])
+	extras.bare([mode_btn], HomeKit.GOLD)
 	controls.add_child(size_btn)
+	rule_label = hint
+	button_box = cm
 
 	win_dialog = UI.build_dialog(tr("Solved!"), [
 		{"text": tr("Next Puzzle"), "action": _start_new_game},
@@ -132,6 +153,7 @@ func _build_ui() -> void:
 	add_child(SettingsDrawer.new())
 
 func _start_new_game() -> void:
+	helped = false
 	started = true
 	engine.new_puzzle(SIZES[size_index])
 	if info:
@@ -179,6 +201,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -277,15 +300,18 @@ func _paint(c: Vector2i) -> void:
 		var secs := 0.0
 		var record := false
 		if info:
-			info.add("Puzzles solved")
+			if not helped:
+				info.add("Puzzles solved")
 			info.celebrate("Solved!")
 			secs = info.stop_clock()
-			record = info.low("Best time (%s)" % ("%d×%d" % [SIZES[size_index], SIZES[size_index]]), secs)
+			record = not helped and info.low("Best time (%s)" % ("%d×%d" % [SIZES[size_index], SIZES[size_index]]), secs)
 		win_dialog.get_meta("message_label").text = tr("Every line matches its clues.")
 		if info:
 			win_dialog.get_meta("message_label").text += "\n" + tr("Time: %d:%02d") % [int(secs) / 60, int(secs) % 60]
 			if record:
 				win_dialog.get_meta("message_label").text += "  ·  " + tr("New best!")
+		if helped:
+			win_dialog.get_meta("message_label").text += "\n" + tr("Solved with a hint: no records.")
 		win_dialog.visible = true
 
 # ---------- Home screen (home_kit.gd) ----------
@@ -301,6 +327,11 @@ func _build_home() -> void:
 		"title_colors": [Color("ff5c9a"), Color("5ce1ff"), Color("ffd23f"), Color("7ae36a")],
 		"landing_colors": [Color("08080e"), Color("1e1e30")],
 		"help": preload("res://scripts/games/nonogram/nonogram_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.CYAN,
 		"subtitle": "Use the number clues to fill in the hidden picture.",
@@ -313,11 +344,16 @@ func _build_home() -> void:
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Hint", "how": "Fixes one square: fills one that belongs to the picture, or clears a wrong one.", "action": _help_fill}],
+		"helps": [{"text": "💡 Hint", "how": "Fixes one square: fills one that belongs to the picture, or clears a wrong one. That puzzle then sets no records.", "action": _help_fill}],
 		"board": "Puzzles solved",
-		"board_note": "Pictures revealed, all sizes.",
+		"board_note": "Pictures revealed without a hint, all sizes.",
 	})
 	add_child(home)
+	extras.split(board, [rule_label, button_box], 0.62)
+	extras.setup(self, home, {"id": "nonogram", "in_run": func(): return started and not win_dialog.visible, "hide": [board]})
+	extras.tidy(win_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -354,7 +390,7 @@ func _save_game() -> void:
 	if not started or win_dialog.visible or engine.solution.is_empty():
 		return
 	SaveUtil.write(SAVE_PATH, {"size_index": size_index, "n": engine.n, "solution": engine.solution,
-		"rows": engine.row_clues, "cols": engine.col_clues, "cells": engine.cells})
+		"rows": engine.row_clues, "cols": engine.col_clues, "cells": engine.cells, "helped": helped, "secs": _secs()})
 
 static func _ints(a: Variant) -> Array:
 	var out: Array = []
@@ -387,6 +423,8 @@ func _load_saved_game() -> void:
 	for cc in d.cols:
 		engine.col_clues.append(_ints(cc))
 	engine.cells = _ints(d.cells)
+	helped = bool(d.get("helped", false))
+	_set_secs(float(d.get("secs", 0.0)))
 	_update_buttons()
 	board.queue_redraw()
 
@@ -417,8 +455,54 @@ func _help_fill() -> bool:
 	var pick: Array = wrong if not wrong.is_empty() else fill
 	if pick.is_empty():
 		return false
+	helped = true
 	var cell: Vector2i = pick.pick_random()
 	paint_value = NonoEngine.EMPTY if pick == wrong else NonoEngine.FILLED
 	_paint(cell)
 	painting = false
 	return true
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	rule_label.visible = not low
+	board.queue_redraw()
+
+# The shared stopwatch, kept with the saved puzzle: Resume used to start it again at 0, so leaving and
+# coming back gave a false best time (2026-12-25).
+func _secs() -> float:
+	var v = info.get("_clock") if info else null
+	return float(v) if v != null else 0.0
+
+func _set_secs(v: float) -> void:
+	if info and info.get("_clock") != null:
+		info._clock = v
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_size.bind(2))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_size(0)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	var last := Vector2i(-1, -1)
+	for r in engine.n:
+		for c in engine.n:
+			engine.set_cell(r, c, NonoEngine.FILLED if engine.solution[r * engine.n + c] == 1 else NonoEngine.EMPTY)
+			if engine.solution[r * engine.n + c] == 1:
+				last = Vector2i(c, r)
+	engine.set_cell(last.y, last.x, NonoEngine.EMPTY)
+	paint_value = NonoEngine.FILLED
+	_paint(last)

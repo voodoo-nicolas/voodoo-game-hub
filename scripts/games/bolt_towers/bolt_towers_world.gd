@@ -14,8 +14,10 @@ signal landed(done: bool)
 
 const E = preload("res://scripts/games/bolt_towers/bolt_towers_engine.gd")
 const G := E.GROUP
-const NH := 0.3          # height of a nut
+const NH := 0.6          # height of a nut (0.3 until 2026-12-25: the owner wanted the bolts twice as high)
 const NR := 0.56         # corner radius of a nut
+const HOLE := 0.29       # radius of the hole through a nut
+const ROD_R := 0.24      # radius of a bolt's rod (fills most of the hole)
 const TIP := 0.42        # bare rod above a full bolt
 const TRAY_Y := -0.3     # the small bolts stand on the bench, lower than the table
 const LOOSE_MAX := 900
@@ -73,6 +75,7 @@ void fragment() {
 		float edge = UV.x >= 0.0 ? max(smoothstep(0.36, 0.5, abs(UV.x - 0.5)), smoothstep(0.3, 0.5, abs(UV.y - 0.5))) : 1.0;
 		c = base * (0.13 + 0.12 * d) + base * edge * 1.15;
 	}
+	if (UV.x < -1.5) c *= 0.4 + 0.25 * smoothstep(-0.2, 0.0, UV.y);   // inside the hole: dark, a little light at its mouth
 	if (cust.x > 0.5 && UV.x >= 0.0) {
 		vec2 q = vec2((UV.x - 0.5) * 1.87, 0.5 - UV.y) * 1.08 + 0.5;
 		if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) {
@@ -151,7 +154,7 @@ void fragment() {
 var engine: E
 var vp: SubViewport               # set by the owner; paused while nothing moves
 var skin := "classic"
-var show_marks := true
+var show_marks := false           # colour-blind shapes: only when the player turns them on
 var finish := 0
 var auto_spin := 0.0              # rad/s (the Landing's slow turn)
 var interactive := true
@@ -232,8 +235,8 @@ func _init() -> void:
 	pivot.add_child(top_mesh)
 	var nut := _nut_mesh()
 	var rod := CylinderMesh.new()
-	rod.top_radius = 0.2
-	rod.bottom_radius = 0.2
+	rod.top_radius = ROD_R
+	rod.bottom_radius = ROD_R
 	rod.height = 1.0
 	rod.radial_segments = 14
 	rod.rings = 1
@@ -277,7 +280,8 @@ func _batch(mesh: Mesh, mat: Material, parent: Node) -> MultiMeshInstance3D:
 	parent.add_child(mi)
 	return mi
 
-## A hexagon nut with a chamfered top: flat sides whose upper edge dips at the corners. 48 triangles.
+## A hexagon nut with a chamfered top (flat sides whose upper edge dips at the corners) and a hole
+## through it: the top is a ring, the hole has its own wall. 78 triangles. No underside: never seen.
 static func _nut_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -299,7 +303,6 @@ static func _nut_mesh() -> ArrayMesh:
 		var tm := dm * a + Vector3.UP * y1
 		var c0 := d0 * a + Vector3.UP * y1
 		var c1 := d1 * a + Vector3.UP * y1
-		var top := Vector3.UP * y1
 		var ky := (yc - y0) / (y1 - y0)
 		for tri in [[b0, b1, k1, Vector2(1, 0), Vector2(0, 0), Vector2(0, ky)], [b0, k1, k0, Vector2(1, 0), Vector2(0, ky), Vector2(1, ky)],
 				[k0, k1, tm, Vector2(1, ky), Vector2(0, ky), Vector2(0.5, 1)]]:
@@ -307,8 +310,19 @@ static func _nut_mesh() -> ArrayMesh:
 		var none := [Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1)]
 		_tri(st, k0, tm, c0, (d0 * 0.75 + Vector3.UP * 0.66).normalized(), none)
 		_tri(st, k1, c1, tm, (d1 * 0.75 + Vector3.UP * 0.66).normalized(), none)
-		_tri(st, top, c0, tm, Vector3.UP, none)
-		_tri(st, top, tm, c1, Vector3.UP, none)
+		# the top is a ring round the hole; the hole's wall faces the middle (UV.x = -2 tells the shader)
+		var h0 := d0 * HOLE + Vector3.UP * y1
+		var hm := dm * HOLE + Vector3.UP * y1
+		var h1 := d1 * HOLE + Vector3.UP * y1
+		_tri(st, h0, c0, tm, Vector3.UP, none)
+		_tri(st, h0, tm, hm, Vector3.UP, none)
+		_tri(st, hm, tm, c1, Vector3.UP, none)
+		_tri(st, hm, c1, h1, Vector3.UP, none)
+		var down := Vector3.UP * (y0 - y1)
+		for wall in [[h0, hm, d0, dm], [hm, h1, dm, d1]]:
+			var mid: Vector3 = -(wall[2] + wall[3]).normalized()
+			_tri(st, wall[0], wall[1], wall[1] + down, mid, [Vector2(-2, 0), Vector2(-2, 0), Vector2(-2, -1)])
+			_tri(st, wall[0], wall[1] + down, wall[0] + down, mid, [Vector2(-2, 0), Vector2(-2, -1), Vector2(-2, -1)])
 	return st.commit()
 
 static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, uv: Array) -> void:

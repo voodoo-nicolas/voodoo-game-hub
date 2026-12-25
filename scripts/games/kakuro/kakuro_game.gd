@@ -7,6 +7,7 @@ extends Control
 const MenuStyles = preload("res://scripts/games/kakuro/menu_styles.gd")
 const KakuroEngine = preload("res://scripts/games/kakuro/kakuro_engine.gd")
 const HomeKit = preload("res://scripts/games/kakuro/home_kit.gd")
+const Extras = preload("res://scripts/games/kakuro/game_extras.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -28,10 +29,17 @@ const LIB_SOUNDS := {"place": "impact/generic_light"}
 const SAVE_PATH := "user://kakuro_save.json"
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var help_btn: Button
+var helped := false   # a 💡 was used in this puzzle: it sets no records, for anybody
 var home  # HomeKit: Home screen + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: KakuroEngine
 var board: Control
 var size_btn: Button
+var rule_label: Label
+var pad_box: Control
+var size_box: Control
+var key_pad: GridContainer
 var win_dialog: ColorRect
 var started := false  # a puzzle is on (not just the one behind Home)
 var size_index: int = 0
@@ -52,6 +60,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -71,6 +81,7 @@ func _build_ui() -> void:
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
+	extras.bare([hub_btn])   # §19f: no boxes
 	bar.add_child(hub_btn)
 	var title := Label.new()
 	title.text = tr("➗ Kakuro")
@@ -78,10 +89,18 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_fill))
+	bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 	var new_btn := Button.new()
 	new_btn.text = tr("New")
 	new_btn.add_theme_font_size_override("font_size", 26)
 	new_btn.pressed.connect(_start_new_game)
+	extras.bare([new_btn])
 	bar.add_child(new_btn)
 
 	var hint := Label.new()
@@ -106,6 +125,7 @@ func _build_ui() -> void:
 	pad.add_theme_constant_override("v_separation", 10)
 	var pc := CenterContainer.new()
 	pc.add_child(pad)
+	key_pad = pad
 	root.add_child(pc)
 	for v in range(1, 10):
 		pad.add_child(_pad_button(str(v), v))
@@ -121,7 +141,11 @@ func _build_ui() -> void:
 	size_btn.custom_minimum_size = Vector2(220, 60)
 	size_btn.add_theme_font_size_override("font_size", 26)
 	size_btn.pressed.connect(_cycle_size)
+	extras.bare([size_btn])
 	bottom.add_child(size_btn)
+	rule_label = hint
+	pad_box = pc
+	size_box = bm
 
 	win_dialog = UI.build_dialog(tr("Solved!"), [
 		{"text": tr("Next Puzzle"), "action": _start_new_game},
@@ -142,6 +166,7 @@ func _pad_button(text: String, v: int) -> Button:
 	b.add_theme_font_size_override("font_size", 34)
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(_on_number.bind(v))
+	extras.bare([b])
 	if v > 0:
 		b.set_meta("sfx", "")  # the game plays its own recorded tap
 	return b
@@ -151,6 +176,7 @@ func _cycle_size() -> void:
 	_start_new_game()
 
 func _start_new_game() -> void:
+	helped = false
 	started = true
 	engine.new_puzzle(SIZES[size_index])
 	if info:
@@ -172,15 +198,18 @@ func _on_number(v: int) -> void:
 		var secs := 0.0
 		var record := false
 		if info:
-			info.add("Puzzles solved")
+			if not helped:
+				info.add("Puzzles solved")
 			info.celebrate("Solved!")
 			secs = info.stop_clock()
-			record = info.low("Best time (%s)" % ("Small" if size_index == 0 else "Large"), secs)
+			record = not helped and info.low("Best time (%s)" % ("Small" if size_index == 0 else "Large"), secs)
 		win_dialog.get_meta("message_label").text = tr("Every sum checks out.")
 		if info:
 			win_dialog.get_meta("message_label").text += "\n" + tr("Time: %d:%02d") % [int(secs) / 60, int(secs) % 60]
 			if record:
 				win_dialog.get_meta("message_label").text += "  ·  " + tr("New best!")
+		if helped:
+			win_dialog.get_meta("message_label").text += "\n" + tr("Solved with a hint: no records.")
 		win_dialog.visible = true
 
 func _sfx(sound: String) -> void:
@@ -250,6 +279,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -341,6 +371,11 @@ func _build_home() -> void:
 		"title_colors": [Color("ff5a3c"), Color("ffffff"), Color("ffd23c")],
 		"landing_colors": [Color("0a0a10"), Color("262636")],
 		"help": preload("res://scripts/games/kakuro/kakuro_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.CYAN,
 		"subtitle": "Fill the white squares with 1–9 so every run adds up to its clue.",
@@ -352,11 +387,16 @@ func _build_home() -> void:
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Hint", "how": "Fills in one square (the one you picked, if it is empty or wrong).", "action": _help_fill}],
+		"helps": [{"text": "💡 Hint", "how": "Fills in one square (the one you picked, if it is empty or wrong). That puzzle then sets no records.", "action": _help_fill}],
 		"board": "Puzzles solved",
-		"board_note": "Puzzles solved, both sizes.",
+		"board_note": "Puzzles solved without a hint, both sizes.",
 	})
 	add_child(home)
+	extras.split(board, [rule_label, pad_box, size_box])
+	extras.setup(self, home, {"id": "kakuro", "in_run": func(): return started and not win_dialog.visible, "hide": [board]})
+	extras.tidy(win_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -395,7 +435,7 @@ func _save_game() -> void:
 	if not started or win_dialog.visible or engine.white.is_empty():
 		return
 	SaveUtil.write(SAVE_PATH, {"size_index": size_index, "size": engine.size, "white": engine.white, "runs": engine.runs,
-		"cell_runs": engine.cell_runs, "solution": engine.solution, "values": engine.values})
+		"cell_runs": engine.cell_runs, "solution": engine.solution, "values": engine.values, "helped": helped, "secs": _secs()})
 
 static func _ints(a: Variant) -> Array:
 	var out: Array = []
@@ -422,6 +462,8 @@ func _load_saved_game() -> void:
 		engine.cell_runs.append(_ints(cr))
 	engine.solution = _ints(d.solution)
 	engine.values = _ints(d.values)
+	helped = bool(d.get("helped", false))
+	_set_secs(float(d.get("secs", 0.0)))
 	selected = -1
 	board.queue_redraw()
 
@@ -440,5 +482,48 @@ func _help_fill() -> bool:
 		return false
 	if not open.has(selected):
 		selected = open.pick_random()
+	helped = true
 	_on_number(engine.solution[selected])
 	return true
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	extras.pad_fit(key_pad.get_children(), 5, Vector2(110, 76), 56.0)
+	rule_label.visible = not low
+	size_btn.custom_minimum_size.y = 48.0 if low else 60.0
+	size_box.add_theme_constant_override("margin_bottom", 8 if low else 30)
+	board.queue_redraw()
+
+# The shared stopwatch, kept with the saved puzzle: Resume used to start it again at 0, so leaving and
+# coming back gave a false best time (2026-12-25).
+func _secs() -> float:
+	var v = info.get("_clock") if info else null
+	return float(v) if v != null else 0.0
+
+func _set_secs(v: float) -> void:
+	if info and info.get("_clock") != null:
+		info._clock = v
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_size.bind(1))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_size(0)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	engine.values = engine.solution.duplicate()
+	selected = engine.white.find(true)
+	_on_number(engine.solution[selected])

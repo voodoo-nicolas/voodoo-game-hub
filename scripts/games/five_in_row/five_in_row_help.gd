@@ -11,7 +11,8 @@ const HOW := [
 	"Five or more in a row wins. A gold dot marks the last stone played.",
 	"Against the computer you play Black. Pick Easy, Normal or Hard.",
 	"Two players can share one phone, or tap 🌐 Online to play a friend on another phone (the host is Black).",
-	"⏸ pauses and keeps the game; Resume on the Home screen carries on.",
+	"A game against the computer where you used the 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The board is hidden while paused.",
 ]
 const TIPS := [
 	"An open three (three in a row with both ends free) must be blocked at once — or it becomes an unstoppable four.",

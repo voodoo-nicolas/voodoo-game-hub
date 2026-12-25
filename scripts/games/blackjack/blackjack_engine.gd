@@ -254,9 +254,6 @@ func advice() -> String:
 		return "double" if dbl and up >= 3 and up <= 6 else "hit"
 	return "hit"
 
-## Out of chips: start over with a fresh stack.
+## Out of chips: done until the day's new ones (daily_chips.gd; a fresh stack at once until 2026-12-24).
 func is_broke() -> bool:
 	return phase != Phase.PLAYER_TURN and chips < MIN_BET
-
-func rebuy() -> void:
-	chips = STARTING_CHIPS

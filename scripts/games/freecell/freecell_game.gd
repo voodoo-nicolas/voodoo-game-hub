@@ -12,6 +12,7 @@ const SoundLib = preload("res://scripts/games/freecell/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
 const LIB_SOUNDS := {"card_deal": "casino/card_place", "card_place": "casino/card_place", "card_flip": "casino/card_slide", "card_shuffle": "casino/card_shuffle"}
 const Cards = preload("res://scripts/games/freecell/freecell_cards.gd")
+const CardBacks = preload("res://scripts/games/freecell/card_backs.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -30,6 +31,8 @@ var engine: FCEngine
 var board: Control
 var info_label: Label
 var win_dialog: ColorRect
+## A 💡 Hint was used in this deal: the win is not counted on the board or as a record (§17.2c).
+var helped := false
 var started := false  # a deal is on (not just the one behind Home)
 var flash_timer: Timer
 var flash := Vector2i(-2, -2)   # (column or -1 for cell, index)
@@ -37,6 +40,7 @@ var flash := Vector2i(-2, -2)   # (column or -1 for cell, index)
 func _ready() -> void:
 	preload("res://scripts/games/freecell/freecell_i18n.gd").install(self)
 	Orientation.lock_portrait()
+	# portrait-only ok: one centred table, sized by the window's height too, so a wide window shows all of it
 	engine = FCEngine.new()
 	_build_ui()
 	_start_new_game()
@@ -91,7 +95,8 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var hub_btn := Button.new()
 	hub_btn.text = "⏸"
-	hub_btn.custom_minimum_size = Vector2(76, 64)
+	hub_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(hub_btn, HomeKit.CYAN)  # §19f: a bare icon
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
 	bar.add_child(hub_btn)
@@ -104,6 +109,8 @@ func _build_ui() -> void:
 	var new_btn := Button.new()
 	new_btn.text = tr("New")
 	new_btn.add_theme_font_size_override("font_size", 26)
+	new_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(new_btn, HomeKit.CYAN)  # §19f
 	new_btn.pressed.connect(_start_new_game)
 	bar.add_child(new_btn)
 
@@ -130,6 +137,7 @@ func _build_ui() -> void:
 	undo_btn.text = tr("↶ Undo")
 	undo_btn.custom_minimum_size = Vector2(220, 68)
 	undo_btn.add_theme_font_size_override("font_size", 26)
+	HomeKit.bare_button(undo_btn, HomeKit.CYAN)  # §19f
 	undo_btn.pressed.connect(_on_undo)
 	controls.add_child(undo_btn)
 
@@ -144,6 +152,7 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(win_dialog)
+	_bare_dialog(win_dialog)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(preload("res://scripts/games/freecell/freecell_help.gd"))
 	_build_home()
@@ -151,7 +160,17 @@ func _build_ui() -> void:
 		add_child(info)
 	add_child(SettingsDrawer.new())
 
+## §19f: only the first button of the result card keeps its box.
+func _bare_dialog(d: Control) -> void:
+	for b in d.find_children("*", "Button", true, false).slice(1):
+		HomeKit.bare_button(b, HomeKit.BUTTON)
+
+## The time played is saved with the game. False for a game saved before that was so: its time is not known, so it sets no Best time.
+var _clock_known := true
+
 func _start_new_game() -> void:
+	_clock_known = true
+	helped = false
 	started = true
 	result_recorded = false
 	if info:
@@ -178,6 +197,7 @@ func _clear_flash() -> void:
 
 func _card_size() -> Vector2:
 	var w: float = floor((board.size.x - 16.0) / 8.0) - 6.0
+	w = minf(w, floor(board.size.y * 0.24 / 1.4))  # wide windows: capped by the height too (§8.4)
 	return Vector2(w, floor(w * 1.4))
 
 func _col_x(c: int) -> float:
@@ -225,6 +245,8 @@ func _on_board_input(event: InputEvent) -> void:
 		return
 	var cs := _card_size()
 	var pos: Vector2 = event.position
+	if pos.x < _col_x(0) - 12.0 or pos.x > _col_x(7) + cs.x + 12.0:
+		return
 	var c := clampi(int((pos.x - _col_x(0)) / (cs.x + 6.0)), 0, 7)
 	if pos.y < _tableau_top() - 10.0:
 		if c < 4 and engine.cells[c] != -1:
@@ -261,14 +283,17 @@ func _after_change() -> void:
 	if engine.is_won():
 		SaveUtil.delete(SAVE_PATH)
 		win_dialog.get_meta("message_label").text = tr("Solved in %d moves!") % engine.moves
-		if info and not result_recorded:
+		if helped:
+			win_dialog.get_meta("message_label").text += "\n" + tr("Won with a hint: not counted in the records.")
+		if info and not result_recorded and not helped:
 			result_recorded = true
 			info.add("Games won")
 			info.celebrate("You win!")
 			var secs: float = info.stop_clock()
-			var fast: bool = info.low("Best time", secs)
+			var fast: bool = _clock_known and info.low("Best time", secs)
 			var few: bool = info.low("Fewest moves", engine.moves)
-			win_dialog.get_meta("message_label").text += "\n" + tr("Time: %d:%02d") % [int(secs) / 60, int(secs) % 60]
+			if _clock_known:
+				win_dialog.get_meta("message_label").text += "\n" + tr("Time: %d:%02d") % [int(secs) / 60, int(secs) % 60]
 			if fast or few:
 				win_dialog.get_meta("message_label").text += "  ·  " + tr("New best!")
 		win_dialog.visible = true
@@ -279,6 +304,8 @@ const TITLE_FOR_HOME := preload("res://scripts/games/freecell/freecell_help.gd")
 
 func _build_home() -> void:
 	home = HomeKit.new({
+		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
+		"daily_helps": true,  # money model (owner 2026-12-23): 1 hint per 12 h, subscribers 5 a day
 		# Menu style (docs/MENU_STYLES.md): S7 Diegetic Cinema; colours analogous cyan/blue/indigo.
 		"landing": "cinema",
 		"landing_style": MenuStyles,
@@ -289,18 +316,35 @@ func _build_home() -> void:
 		"help": preload("res://scripts/games/freecell/freecell_help.gd"),
 		"info": info,
 		"accent": HomeKit.CYAN,
-		"subtitle": "Four free cells. Every deal can be won.",
+		"subtitle": "Four free cells. Almost every deal can be won.",
 		"logo": _draw_home_logo,
 		"modes": [{"text": "🃏  New deal", "sub": "Solitaire", "action": _new_deal}],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": func(): return tr("Moves: %d") % int((SaveUtil.read(SAVE_PATH) if SaveUtil.read(SAVE_PATH) else {}).get("moves", 0)),
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Hint", "how": "Makes one good move for you.", "action": _help_move}],
+		"helps": [{"text": "💡 Hint", "how": "Makes one good move for you. A deal won with a hint does not count in Games won or the best times.", "action": _help_move}],
 		"board": "Games won",
 		"board_note": "Deals won, all time.",
 	})
 	add_child(home)
+	CardBacks.refresh(HomeKit.full_access())
+
+## Reviews for hub.py boxes (tools/box_steps.json).
+func review_win() -> void:
+	for c in 8:
+		engine.cols[c] = []
+	engine.cells = [-1, -1, -1, -1]
+	engine.found = [13, 13, 13, 13]
+	engine.moves = 94
+	_after_change()
+
+func review_long() -> void:
+	engine.cols[2] = []
+	for i in 18:
+		engine.cols[2].append((12 - i % 13) + 13 * (i % 2))
+	engine.cells = [3, 17, 30, -1]
+	_refresh()
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -330,7 +374,10 @@ func _notification(what: int) -> void:
 func _save_game() -> void:
 	if not started or win_dialog.visible:
 		return
-	SaveUtil.write(SAVE_PATH, {"cols": engine.cols, "cells": engine.cells, "found": engine.found, "moves": engine.moves})
+	var d := {"cols": engine.cols, "cells": engine.cells, "found": engine.found, "moves": engine.moves, "helped": helped}
+	if info and _clock_known:
+		d["secs"] = info._clock
+	SaveUtil.write(SAVE_PATH, d)
 
 static func _ints(a: Variant) -> Array:
 	var out: Array = []
@@ -344,12 +391,16 @@ func _load_saved_game() -> void:
 		_start_new_game()
 		return
 	_start_new_game()
+	_clock_known = d.has("secs")
+	if info and _clock_known:
+		info._clock = float(d.secs)
 	engine.cols = []
 	for col in d.cols:
 		engine.cols.append(_ints(col))
 	engine.cells = _ints(d.cells)
 	engine.found = _ints(d.found)
 	engine.moves = int(d.get("moves", 0))
+	helped = bool(d.get("helped", false))
 	engine.history = []
 	_refresh()
 
@@ -392,6 +443,7 @@ func _help_move() -> bool:
 	return false
 
 func _help_done() -> bool:
+	helped = true
 	_sfx("card_place")
 	_after_change()
 	return true

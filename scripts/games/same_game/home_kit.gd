@@ -2923,6 +2923,10 @@ func _overlay(title_text: String, color: Color, temporary: bool = false) -> Arra
 	var balance := Control.new()
 	balance.custom_minimum_size.x = 150
 	bar.add_child(balance)
+	if not _records_on() and not cfg.has("card_look"):  # those two fit their own title; two fitters recurse
+		var fit := _fit_card_title.bind(bar, nav, title, balance)
+		bar.resized.connect(fit)
+		overlay.visibility_changed.connect(fit)  # the font may have changed with the skin
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -2944,6 +2948,28 @@ func _overlay(title_text: String, color: Color, temporary: bool = false) -> Arra
 			if not get_tree().node_added.is_connected(_on_card_node):
 				get_tree().node_added.connect(_on_card_node)
 	return [overlay, body, col]
+
+## Keeps every word of a card's title whole (Spanish at text size 1.4 broke "Opcione / s"): when
+## the longest word doesn't fit between Home and the empty space that centres the title, the title
+## takes that space too; if it still doesn't fit, its font shrinks. Measured from the bar, not from
+## the title, so the title's own resizing can't start it again.
+static func _fit_card_title(bar: Control, nav: Control, title: Label, balance: Control) -> void:
+	if title.get_parent() != bar or bar.size.x <= 0.0:
+		return
+	var font := title.get_theme_font("font")
+	var width := func(fs: int) -> float:
+		var w := 0.0
+		for word in title.text.split(" ", false):
+			w = maxf(w, font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		return w
+	var gap_x := float(bar.get_theme_constant("separation"))
+	var room := bar.size.x - maxf(nav.size.x, nav.get_combined_minimum_size().x) - gap_x - 4.0
+	var fs := 38
+	balance.visible = width.call(fs) <= room - balance.custom_minimum_size.x - gap_x
+	while not balance.visible and fs > 16 and width.call(fs) > room:
+		fs -= 1
+	if title.get_theme_font_size("font_size") != fs:
+		title.add_theme_font_size_override("font_size", fs)
 
 ## Redesigned games' cards (menu-redesign defaults): the title gets its own full-width row under
 ## the nav (>= 8% of the height when it fits, shrinks rather than clip) and cfg "thread"
