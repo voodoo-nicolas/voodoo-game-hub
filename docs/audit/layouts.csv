@@ -6,7 +6,7 @@ tictactoe,board,S11 Stickers,full,drawn,sticker colours,title.ttf,n,2026-12-14
 connect4,board,S9 Marquee,full,drawn,red / yellow discs,title.ttf,n,2026-12-24
 checkers,board,S3 Rail,full,drawn,red / cream,Russo One,n,2026-12-15
 reversi,board,S8 Split,full,drawn,lime green / black / white,Racing Sans One,n,2026-12-15
-sea_battle,board,art landing (own picture),full,art (landing_bg.jpg),navy / steel,kit,n,2026-12-15
+sea_battle,board,art landing (own picture),compact,art (landing_bg.jpg),navy / steel,kit,n,2026-12-15
 dots_boxes,board,S14 Ransom (was S11 Stickers),full,drawn,cyan / red / paper grey,Permanent Marker,n,2026-12-15
 mancala,board,S1 Corner Ghost,full,drawn,wood browns,Shrikhand,n,2026-12-15
 backgammon,board,S15 Tavern (was S3 Rail),full,drawn,dark wood / cream / red,title.ttf,n,2026-12-15
@@ -113,11 +113,11 @@ rummy,cards,Stickers (kept),full,drawn,kept,own,n,2026-12-17
 truco,cards,Marquee (kept),full,drawn,kept,own,n,2026-12-17
 el_9,cards,Bento (kept),full,drawn,kept,own,n,2026-12-17
 chinchon,cards,Slabs (kept),full,drawn,kept,own,n,2026-12-17
-trivia,intelligence,Slabs (kept),compact,purple hills,purple / pink / gold,own cartoon title,n,2026-12-17
-memory_grid,intelligence,Bento (kept),full,navy + lit grid,orange / blue,own title,n,2026-12-17
-color_clash,intelligence,Stickers (kept),compact,purple dots,red / blue / green,own title,n,2026-12-17
-number_series,intelligence,Rail (kept),full,green bokeh + number row,green / lime,own title,n,2026-12-17
-digit_recall,intelligence,Cinema (kept),full,dark + big digits,cyan / green / red,pixel title,n,2026-12-17
+trivia,intelligence,Slabs (kept),compact,purple hills,purple / pink / gold,own cartoon title,n,2026-12-25
+memory_grid,intelligence,Bento (kept),full,navy + lit grid,orange / blue,own title,n,2026-12-25
+color_clash,intelligence,Stickers (kept),compact,purple dots,red / blue / green,own title,n,2026-12-25
+number_series,intelligence,Rail (kept),full,green bokeh + number row,green / lime,own title,n,2026-12-25
+digit_recall,intelligence,Cinema (kept),full,dark + big digits,cyan / green / red,pixel title,n,2026-12-25
 sketch_it,intelligence,Ghost (kept),full,purple night + sketch card,pink / cyan,own script title,n,2026-12-17
 trace_it,intelligence,Monument (kept),compact,teal rays + traced star,cyan / amber,own title,n,2026-12-17
 trivia_battle,intelligence,Split (kept),full,red diagonal split,red / navy,own title,n,2026-12-17
@@ -126,7 +126,7 @@ hidato,intelligence,Ring (kept),compact,night hills,gold / purple,own title,n,20
 creation,intelligence,kit list over owner art (kept),full,four-elements globe art,green / blue,kit,n,2026-12-17
 evolution,intelligence,own carousel (kept; box-free §19f),custom,pond + creatures,teal / green,own,y,2026-12-19
 rectangles,intelligence,Slabs (kept),compact,navy hills + grid logo,blue / green,own stencil title,n,2026-12-17
-arrows,intelligence,kit list over owner art (kept; PC title fixed),full,owner maze art,blue / orange,own,n,2026-12-17
+arrows,intelligence,kit compact over owner art (was the full list),compact,owner maze art,blue / orange,own,n,2026-12-17
 yacht,dice,S9 Marquee (kept),compact,starfield + neon dice logo,pink / cyan / yellow,own title.ttf,n,2026-12-18
 farkle,dice,S10 Bento (kept),compact,indigo gradient + neon dice logo,gold / indigo,own title.ttf,n,2026-12-18
 liars_dice,dice,S1 Corner Ghost (kept; logo fitted to its box),compact,night sky + neon cup logo,cream / orange / purple,own title.ttf,n,2026-12-18
