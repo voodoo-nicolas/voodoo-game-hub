@@ -12,6 +12,8 @@ const HOW := [
 	"Easy is a short proverb, Normal a medium one, Hard a long one.",
 	"✔ Check lights up the wrong guesses for a moment. 💡 Hint reveals the most common letter you haven't got. ⌫ Clear empties the picked letter.",
 	"Your time and hints are recorded. A puzzle in progress is kept; Resume on the Landing carries on.",
+	"A cryptogram decoded with a 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The text is hidden while paused.",
 ]
 const TIPS := [
 	"Start with one-letter words: in English they are almost always A or I.",

@@ -11,6 +11,8 @@ const HOW := [
 	"Draw the fourth side of a box and it's yours — and you must draw another line.",
 	"When every line is drawn, the player with the most boxes wins.",
 	"On a touch screen, tap a line and then Confirm Line, so a slip of the finger doesn't cost you.",
+	"A game against the computer where you used the 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The board is hidden while paused.",
 ]
 const TIPS := [
 	"Never draw the third side of a box — your opponent will take it.",

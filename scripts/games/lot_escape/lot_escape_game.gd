@@ -14,6 +14,7 @@ const MenuStyles = preload("res://scripts/games/lot_escape/menu_styles.gd")
 const LotEngine = preload("res://scripts/games/lot_escape/lot_escape_engine.gd")
 const HELP = preload("res://scripts/games/lot_escape/lot_escape_help.gd")
 const HomeKit = preload("res://scripts/games/lot_escape/home_kit.gd")
+const Extras = preload("res://scripts/games/lot_escape/game_extras.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const SoundLib = preload("res://scripts/games/lot_escape/sound_lib.gd")
@@ -43,6 +44,7 @@ const COINS_PER_STAR := 5
 var info = null
 var cloud: Node = null
 var home
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: LotEngine
 var holder: Control
 var scenery: Control
@@ -53,6 +55,10 @@ var prev_btn: Button
 var next_btn: Button
 var win_dialog: ColorRect
 var hint_btn: Button
+var level_box: HBoxContainer
+var tool_box: MarginContainer
+var helped := false   # a 💡 was used on this level: no stars, coins or records with it, for anybody
+var saved_board := {}   # the level left half-way: cars and moves
 var level := 1
 var unlocked := 1
 var stars_by_level := {}     # "12" -> best stars
@@ -86,7 +92,7 @@ func _ready() -> void:
 	_read_save()
 	_build_ui()
 	_play_music()
-	_load_level(level)
+	_load_level(level, true)
 	if ResourceLoader.exists(CLOUD_SAVE):
 		cloud = load(CLOUD_SAVE).new()
 		cloud.setup("lot_escape", SAVE_PATH, _progress_score, _on_cloud_loaded)
@@ -109,12 +115,13 @@ func _read_save() -> void:
 	var o = data.get("owned", ["hatch"])
 	owned = o if o is Array and not o.is_empty() else ["hatch"]
 	car_id = str(data.get("car", "hatch"))
-	if not owned.has(car_id):
+	if not _owns(car_id):
 		car_id = "hatch"
+	saved_board = data.board if data.get("board") is Dictionary else {}
 
 func _save() -> void:
 	SaveUtil.write(SAVE_PATH, {"unlocked": unlocked, "level": level, "stars": stars_by_level, "skin": skin,
-		"coins": coins, "owned": owned, "car": car_id})
+		"coins": coins, "owned": owned, "car": car_id, "board": _board_dict()})
 	if cloud:
 		cloud.saved()
 		cloud.report_completion(stars_by_level.size(), LotEngine.level_count())
@@ -130,15 +137,26 @@ func _progress_score(d: Dictionary) -> int:
 	return st.size() * 4 + total
 
 func _on_cloud_loaded() -> void:
+	var land = home.get("home") if home else null
+	var cur := level
+	if land is Control and not land.visible:   # a game is on: it used to be dealt again from the start
+		var b := _board_dict()
+		_read_save()
+		level = cur
+		saved_board = b
+		_refresh()
+		return
 	_read_save()
 	_set_skin(skin)
-	_load_level(level)
+	_load_level(level, true)
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -158,6 +176,7 @@ func _build_ui() -> void:
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.add_theme_font_size_override("font_size", 30)
 	pause_btn.pressed.connect(_on_pause_home)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	var title := Label.new()
 	title.text = tr("🚗 Lot Escape")
@@ -171,6 +190,7 @@ func _build_ui() -> void:
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.pressed.connect(_on_restart)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	var level_row := HBoxContainer.new()
@@ -194,6 +214,8 @@ func _build_ui() -> void:
 	next_btn.add_theme_font_size_override("font_size", 28)
 	next_btn.pressed.connect(_change_level.bind(1))
 	level_row.add_child(next_btn)
+	extras.bare([prev_btn, level_btn, next_btn])
+	level_box = level_row
 
 	stats_label = Label.new()
 	stats_label.add_theme_font_size_override("font_size", 24)
@@ -226,8 +248,9 @@ func _build_ui() -> void:
 	cm.add_theme_constant_override("margin_left", 24)
 	cm.add_theme_constant_override("margin_right", 24)
 	root.add_child(cm)
-	var controls := HBoxContainer.new()
-	controls.add_theme_constant_override("separation", 16)
+	var controls := HFlowContainer.new()
+	controls.alignment = FlowContainer.ALIGNMENT_CENTER
+	controls.add_theme_constant_override("h_separation", 16)
 	cm.add_child(controls)
 	hint_btn = Button.new()
 	hint_btn.text = "💡"
@@ -248,6 +271,9 @@ func _build_ui() -> void:
 	undo_btn.add_theme_font_size_override("font_size", 26)
 	undo_btn.pressed.connect(_on_undo)
 	controls.add_child(undo_btn)
+	extras.bare([shop_btn, undo_btn])
+	extras.bare([hint_btn], HomeKit.GOLD)
+	tool_box = cm
 
 	win_dialog = UI.build_dialog(tr("Out of the lot!"), [
 		{"text": tr("Next Level"), "action": _change_level.bind(1)},
@@ -269,9 +295,48 @@ func _build_ui() -> void:
 
 # ---------- levels ----------
 
-func _load_level(n: int) -> void:
+## The level on the board, if it was begun: Resume carries on from there (it began the level again before 2026-12-25).
+func _board_dict() -> Dictionary:
+	if engine == null or engine.cars.is_empty() or (engine.moves == 0 and not helped) or engine.is_solved() or exiting:
+		return {}
+	return {"level": level, "cars": engine.cars, "moves": engine.moves, "helped": helped}
+
+func _restore_board() -> void:
+	var cars: Array = saved_board.get("cars", []) if int(saved_board.get("level", 0)) == level else []
+	if cars.size() != engine.cars.size() or cars.is_empty():
+		return
+	for i in cars.size():   # only the places: the cars themselves come from the level
+		if int(cars[i].get("len", 0)) != int(engine.cars[i].len) or bool(cars[i].get("horiz", false)) != bool(engine.cars[i].horiz):
+			return
+	for i in cars.size():
+		engine.cars[i].x = int(cars[i].x)
+		engine.cars[i].y = int(cars[i].y)
+	engine.moves = int(saved_board.get("moves", 0))
+	helped = bool(saved_board.get("helped", false))
+
+func _load_saved_game() -> void:
+	_read_save()
+	_load_level(level, true)
+
+func _save_game() -> void:
+	_save()
+
+func _notification(what: int) -> void:
+	if (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED) and home:
+		_save_game()
+	# The phone's Back on Levels or the Shop closes that screen (the kit would open the pause menu over it).
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and home and not home.is_home_visible():
+		for panel in [select_panel, shop_panel]:
+			if panel and panel.visible:
+				panel.hide()
+				home.resume_play.call_deferred()
+
+func _load_level(n: int, keep := false) -> void:
 	level = clampi(n, 1, LotEngine.level_count())
 	engine.load_level(level)
+	helped = false
+	if keep:
+		_restore_board()
 	win_dialog.visible = false
 	hint_car = -1
 	exiting = false
@@ -291,6 +356,7 @@ func _change_level(delta: int) -> void:
 
 func _on_restart() -> void:
 	engine.restart()
+	helped = false
 	win_dialog.visible = false
 	hint_car = -1
 	exiting = false
@@ -324,6 +390,7 @@ func _help_hint() -> bool:
 	var h := engine.hint()
 	if h.is_empty():
 		return false
+	helped = true
 	hint_car = int(h[0])
 	hint_delta = int(h[1])
 	board.queue_redraw()
@@ -411,6 +478,15 @@ func _on_exit_done() -> void:
 	_finish_level()
 
 func _finish_level() -> void:
+	if helped:   # one rule for everybody: it opens the next level, no stars, coins or records
+		if level == unlocked and unlocked < LotEngine.level_count():
+			unlocked += 1
+		_save()
+		_refresh()
+		_sfx("win")
+		win_dialog.get_meta("message_label").text = tr("%d moves (par %d)") % [engine.moves, engine.par] + "\n" + tr("Solved with a hint: no stars or coins.")
+		win_dialog.visible = true
+		return
 	var st := engine.stars()
 	var key := str(level)
 	var first := not stars_by_level.has(key)
@@ -466,6 +542,7 @@ func _overlay(title_text: String) -> Array:
 	back.custom_minimum_size = Vector2(120, 64)
 	back.add_theme_font_size_override("font_size", 24)
 	back.pressed.connect(panel.hide)
+	extras.bare([back])
 	bar.add_child(back)
 	var t := Label.new()
 	t.text = title_text
@@ -478,6 +555,7 @@ func _overlay(title_text: String) -> Array:
 	home_btn.custom_minimum_size = Vector2(76, 64)
 	home_btn.add_theme_font_size_override("font_size", 28)
 	home_btn.pressed.connect(_overlay_home.bind(panel))
+	extras.bare([home_btn])
 	bar.add_child(home_btn)
 	add_child(panel)
 	return [panel, v]
@@ -505,6 +583,7 @@ func _build_select() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 22)
 		b.pressed.connect(_pick_level.bind(n))
+		extras.bare([b])   # §19f: bare numbers with their stars, no grid of boxes
 		select_grid.add_child(b)
 
 func _open_select() -> void:
@@ -524,7 +603,7 @@ func _open_select() -> void:
 	select_panel.show()
 	# Scroll so the current level is in view.
 	var scroll: ScrollContainer = select_grid.get_parent()
-	scroll.set_deferred("scroll_vertical", maxi(0, int((level - 1) / 5) * 100 - 200))
+	scroll.set_deferred("scroll_vertical", maxi(0, int((level - 1) / select_grid.columns) * 100 - 200))
 
 func _pick_level(n: int) -> void:
 	select_panel.hide()
@@ -554,6 +633,8 @@ func _open_shop() -> void:
 	for c in shop_list.get_children():
 		c.queue_free()
 	shop_coins.text = tr("🪙 %d coins. Earn them with stars; harder levels pay more.") % coins
+	if HomeKit.full_access():
+		shop_coins.text += "\n★ " + tr("Everything here is yours while you subscribe.")
 	for d in CARS:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
@@ -574,13 +655,14 @@ func _open_shop() -> void:
 		if d.id == car_id:
 			b.text = tr("✓ Driving")
 			b.disabled = true
-		elif owned.has(d.id):
+		elif _owns(d.id):
 			b.text = tr("Drive")
 			b.pressed.connect(_shop_pick.bind(d.id))
 		else:
 			b.text = "🪙 %d" % d.price
 			b.disabled = coins < int(d.price)
 			b.pressed.connect(_shop_buy.bind(d.id))
+		extras.bare([b], HomeKit.LIME if d.id == car_id else (HomeKit.CYAN if _owns(d.id) else HomeKit.GOLD))
 		row.add_child(b)
 	shop_panel.show()
 
@@ -604,6 +686,11 @@ func _shop_pick(id: String) -> void:
 	_refresh()
 	_open_shop()
 
+## The cars are looks only: free for subscribers while they subscribe; what was bought with coins stays
+## (money model, owner 2026-12-23).
+func _owns(id: String) -> bool:
+	return owned.has(id) or HomeKit.full_access()
+
 func _car_def(id: String) -> Dictionary:
 	for d in CARS:
 		if d.id == id:
@@ -617,6 +704,7 @@ func _draw_shop_car(c: Control, d: Dictionary) -> void:
 # ---------- drawing ----------
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = Color("3b4048") if skin == "classic" else HomeKit.BG
@@ -797,12 +885,12 @@ func _obstacle(s: Control, r: Rect2, kind: int, cell: Vector2i, classic: bool) -
 			s.draw_rect(Rect2(c - Vector2(cs, cs) * 0.2, Vector2(cs, cs) * 0.4), Color("616161") if classic else Color(HomeKit.BLUE, 0.8), false, maxf(1.0, cs * 0.03))
 
 func _tree(s: Control, p: Vector2, r: float, classic: bool, bush: bool) -> void:
-	s.draw_circle(p + Vector2(r * 0.25, r * 0.3), r, Color(0, 0, 0, 0.25))
+	_dot(s, p + Vector2(r * 0.25, r * 0.3), r, Color(0, 0, 0, 0.25))
 	if classic:
-		s.draw_circle(p, r, Color("2e7d32") if not bush else Color("558b2f"))
-		s.draw_circle(p - Vector2(r * 0.25, r * 0.25), r * 0.55, Color("43a047") if not bush else Color("7cb342"))
+		_dot(s, p, r, Color("2e7d32") if not bush else Color("558b2f"))
+		_dot(s, p - Vector2(r * 0.25, r * 0.25), r * 0.55, Color("43a047") if not bush else Color("7cb342"))
 	else:
-		s.draw_circle(p, r, Color("1b0f2e"))
+		_dot(s, p, r, Color("1b0f2e"))
 		s.draw_arc(p, r, 0, TAU, 20, Color(HomeKit.PINK if bush else HomeKit.BLUE, 0.7), maxf(1.5, r * 0.08))
 
 func _draw_board() -> void:
@@ -810,7 +898,7 @@ func _draw_board() -> void:
 	var o := _origin()
 	# Cars.
 	var t := Time.get_ticks_msec() / 1000.0
-	var mine := _car_def(car_id)
+	var mine := _car_def(car_id if _owns(car_id) else "hatch")
 	for i in engine.cars.size():
 		var c: Dictionary = engine.cars[i]
 		var off := 0.0
@@ -972,6 +1060,11 @@ func _build_home() -> void:
 		"landing_colors": [Color("20242c"), Color("3d4452")],
 		"menu_color": Color("ffd54f"),
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.GOLD,
 		"subtitle": "Slide the cars out of the way and drive your car to the exit.",
@@ -982,17 +1075,22 @@ func _build_home() -> void:
 			{"text": "🛒 Car Shop", "sub": "Spend your coins on cooler cars", "action": _open_shop},
 		],
 		"can_resume": func(): return level > 1 or unlocked > 1 or engine.moves > 0,
-		"resume": func(): _load_level(level),
+		"resume": _load_saved_game,
 		"resume_text": func(): return tr("Level %d") % level,
 		"restart": _on_restart,
 		"helps": [
-			{"text": "💡 Hint", "how": "Shows which car to slide next, and which way.", "action": _help_hint},
-			{"text": "⏭ Skip level", "how": "Unlocks the next level and takes you there.", "action": _help_skip},
+			{"text": "💡 Hint", "how": "Shows which car to slide next, and which way. That level then earns no stars or coins and sets no records.", "action": _help_hint},
+			# One help per game (money model, 2026-12-25): the 💡 stays; a level solved with it opens the next one.
+			# {"text": "⏭ Skip level", "how": "Unlocks the next level and takes you there.", "action": _help_skip},
 		],
 		"board": "Levels cleared",
-		"board_note": "Levels cleared, all time.",
+		"board_note": "Levels cleared without a hint.",
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "lot_escape", "in_run": func(): return not win_dialog.visible and not exiting, "hide": [holder]})
+	extras.tidy(win_dialog)
+	extras.split(holder, [level_box, stats_label, tool_box], 0.62)
+	extras.fitted.connect(_on_fit)
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -1025,3 +1123,53 @@ func _play_music() -> void:
 	var m = get_node_or_null("/root/Music")
 	if m:
 		m.play("calm", self, 0, 2.0)
+
+# A round dot drawn as a picture: each draw_circle is its own draw call and costs about 0.1 ms (CLAUDE.md, Gotchas).
+var _dot_tex: ImageTexture
+
+func _dot(cv: CanvasItem, c: Vector2, r: float, col: Color) -> void:
+	if _dot_tex == null:
+		var im := Image.create(64, 64, true, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				im.set_pixel(x, y, Color(1, 1, 1, clampf(31.5 - Vector2(x - 31.5, y - 31.5).length(), 0.0, 1.0)))
+		im.generate_mipmaps()
+		_dot_tex = ImageTexture.create_from_image(im)
+	cv.draw_texture_rect(_dot_tex, Rect2(c - Vector2(r, r) * 1.03, Vector2(r, r) * 2.06), false, col)
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	level_btn.custom_minimum_size = Vector2(minf(250.0, extras.side_width() - 170.0) if wide else 250.0, 56)
+	level_btn.add_theme_font_size_override("font_size", 21 if wide else 26)
+	level_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	tool_box.add_theme_constant_override("margin_bottom", 6 if low else 30)
+	select_grid.columns = 10 if wide else 5
+	board.queue_redraw()
+	scenery.queue_redraw()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_load_level.bind(1))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_load_level(1)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	for i in 200:
+		var h: Array = engine.hint()
+		if h.is_empty() or engine.is_solved() or engine.lane_clear():
+			break
+		engine.slide(int(h[0]), int(h[1]))
+	_after_move(1)

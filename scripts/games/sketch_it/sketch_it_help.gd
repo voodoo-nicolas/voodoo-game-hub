@@ -13,7 +13,7 @@ const HOW := [
 	"Pick colours and a thin or thick pen; ↶ undoes a line and 🗑 clears the canvas. Hold 👁 Word to check the word.",
 	"Guessed? Tap ✔ Guessed it! for a point. Tap ✖ Give up or run out of time and the turn passes.",
 	"On the Home screen, choose easy, hard or mixed words and 45, 60 or 90 seconds to draw.",
-	"⏸ pauses the clock. Resume on the Home screen keeps the scores; an unfinished drawing starts over.",
+	"⏸ pauses the clock and hides the drawing. Resume keeps the scores; an unfinished drawing starts over.",
 ]
 const TIPS := [
 	"Start with the big shape, then add the one detail that gives it away.",

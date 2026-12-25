@@ -1694,7 +1694,10 @@ def cmd_contact_sheet(args) -> None:
             size = "405x720" if orient == "portrait" else "720x405"
             ensure_cache()
             with GodotLock():
+                # forward_plus as in `boxes`: the mobile renderer freezes 3D games on this PC's Intel chip (2026-12-25:
+                # Deadly Divas' sheet never drew a frame)
                 proc = subprocess.run([godot(), "--path", str(ROOT), "--audio-driver", "Dummy", "--resolution", size, "--position", "40,40",
+                                       "--rendering-method", "forward_plus",
                                        "--script", "res://tools/contact_sheet.gd", "--", scene, str(shots_dir), orient,
                                        ",".join(only)],
                                       capture_output=True, text=True, encoding="utf-8", errors="replace",

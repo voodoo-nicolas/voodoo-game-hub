@@ -4,10 +4,12 @@ extends Control
 const MenuStyles = preload("res://scripts/games/hangman/menu_styles.gd")
 const HangmanEngine = preload("res://scripts/games/hangman/hangman_engine.gd")
 const HomeKit = preload("res://scripts/games/hangman/home_kit.gd")
+const Extras = preload("res://scripts/games/hangman/game_extras.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it,
 ## and the game must still run there (without the ? button).
+const UI = preload("res://scripts/common/ui.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 
 const WOOD := Color("9b4dff")
@@ -24,7 +26,11 @@ const ALPHABET_ES := "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ"
 
 var result_recorded := false  # this game's result is already in the stats
 var info = null  # GameInfo; null on apps without it, so guard every use
+var help_btn: Button
+var helped := false   # a 💡 was used in this one: it sets no records, for anybody
+var started := false  # a word is on (not just the one behind the Landing)
 var home  # HomeKit: Home screen + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine
 var game_active: bool = false
 
@@ -46,6 +52,7 @@ var two_player := false
 var setting := false
 var typed := ""
 var set_row: HBoxContainer
+var keyboard: GridContainer
 var end_label: Label
 
 func _ready() -> void:
@@ -56,6 +63,10 @@ func _ready() -> void:
 	engine.spanish = TranslationServer.get_locale().begins_with("es")
 	_build_ui()
 	_start_new_game()
+	started = false   # only the word behind the Landing: closing the app there used to save it over the real one
+	var m = get_node_or_null("/root/Music")
+	if m:
+		m.play("calm", self, 5, 2.0)
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -63,6 +74,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -84,6 +97,7 @@ func _build_ui() -> void:
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
+	extras.bare([hub_btn])   # §19f: no boxes
 	top_bar.add_child(hub_btn)
 
 	var title := Label.new()
@@ -95,11 +109,19 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top_bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_letter))
+	top_bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.pressed.connect(_start_new_game)
+	extras.bare([restart_btn])
 	top_bar.add_child(restart_btn)
 
 	var center := CenterContainer.new()
@@ -112,10 +134,12 @@ func _build_ui() -> void:
 	# A CenterContainer shrinks its child to its minimum width, which squeezed
 	# the letter keys into a narrow column. Claim the screen's width instead.
 	box.custom_minimum_size = Vector2(get_viewport_rect().size.x - 24, 0)
+	box.name = "Box"
 	center.add_child(box)
 
 	var category_tag := Label.new()
 	category_tag.text = tr("Topic").to_upper()
+	category_tag.name = "Tag"
 	category_tag.add_theme_font_size_override("font_size", 24)
 	category_tag.add_theme_color_override("font_color", Color(0.5, 0.55, 0.53))
 	category_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -134,6 +158,7 @@ func _build_ui() -> void:
 	box.add_child(gallows)
 
 	word_label = Label.new()
+	word_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	word_label.add_theme_font_size_override("font_size", 50)
 	word_label.add_theme_color_override("font_color", Color(1, 1, 1))
 	word_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -166,7 +191,8 @@ func _build_ui() -> void:
 	keyboard_margin.add_theme_constant_override("margin_top", 8)
 	box.add_child(keyboard_margin)
 
-	var keyboard := GridContainer.new()
+	keyboard = GridContainer.new()
+	keyboard.set_meta("game_pieces", true)
 	keyboard.columns = 7
 	keyboard.add_theme_constant_override("h_separation", 6)
 	keyboard.add_theme_constant_override("v_separation", 6)
@@ -206,57 +232,18 @@ func _style_letter_button(btn: Button) -> void:
 	btn.add_theme_color_override("font_color", Color(1, 1, 1))
 
 func _build_end_dialog() -> void:
-	end_dialog = ColorRect.new()
-	end_dialog.color = Color(0, 0, 0, 0.8)
-	end_dialog.set_anchors_preset(Control.PRESET_FULL_RECT)
-	end_dialog.mouse_filter = Control.MOUSE_FILTER_STOP
-	end_dialog.visible = false
+	end_dialog = UI.build_dialog("", [
+		{"text": tr("Play Again"), "action": _start_new_game},
+		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
+	], true)
 	add_child(end_dialog)
-
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	end_dialog.add_child(center)
-
-	var panel := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.14, 0.14, 0.18)
-	sb.corner_radius_top_left = 16
-	sb.corner_radius_top_right = 16
-	sb.corner_radius_bottom_left = 16
-	sb.corner_radius_bottom_right = 16
-	sb.content_margin_left = 28
-	sb.content_margin_right = 28
-	sb.content_margin_top = 24
-	sb.content_margin_bottom = 24
-	center.add_child(panel)
-
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
-	panel.add_child(box)
-
-	end_label = Label.new()
-	end_label.add_theme_font_size_override("font_size", 28)
-	end_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(end_label)
-
-	var again_btn := Button.new()
-	again_btn.text = tr("Play Again")
-	again_btn.custom_minimum_size = Vector2(320, 64)
-	again_btn.pressed.connect(func():
-		end_dialog.visible = false
-		_start_new_game()
-	)
-	box.add_child(again_btn)
-
-	var menu_btn := Button.new()
-	menu_btn.text = tr("🏠 %s Home") % tr(TITLE_FOR_HOME)
-	menu_btn.custom_minimum_size = Vector2(320, 64)
-	menu_btn.pressed.connect(_go_home)
-	box.add_child(menu_btn)
+	end_label = end_dialog.get_meta("message_label")
 
 # ---------- game flow ----------
 
 func _start_new_game() -> void:
+	started = true
+	helped = false
 	result_recorded = false
 	engine.reset()
 	game_active = true
@@ -289,7 +276,7 @@ func _on_letter_pressed(letter: String) -> void:
 	if engine.is_won() or engine.is_lost():
 		SaveUtil.delete(SAVE_PATH)
 	if two_player and (engine.is_won() or engine.is_lost()):
-		if info and not result_recorded:
+		if info and not result_recorded and not helped:
 			result_recorded = true
 			info.add("Words guessed (2 players)" if engine.is_won() else "Words kept (2 players)")
 		var t := (tr("The guesser wins! The word was %s") if engine.is_won() else tr("The setter wins — the word was %s")) % engine.word
@@ -310,6 +297,7 @@ func _help_letter() -> bool:
 			missing.append(ch)
 	if missing.is_empty():
 		return false
+	helped = true
 	_on_letter_pressed(missing.pick_random())
 	return true
 
@@ -360,6 +348,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -419,10 +408,12 @@ func _draw_gallows() -> void:
 func _record_result(outcome: String) -> String:
 	if not info:
 		return ""
+	if helped:   # one rule for everybody: a word with a hint sets no records
+		return "\n" + tr("Played with a hint: no records.")
 	if not result_recorded:
 		result_recorded = true
 		info.result(outcome)
-	return "\n" + info.summary()
+	return "\n" + info.summary(["Wins", "Losses", "Best streak"])
 
 # ---------- Home screen (home_kit.gd) ----------
 
@@ -437,6 +428,11 @@ func _build_home() -> void:
 		"title_colors": [Color("e8e2d0"), Color("c8ff4a")],
 		"landing_colors": [Color("0a0b08"), Color("2b2e1e")],
 		"help": preload("res://scripts/games/hangman/hangman_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.LIME,
 		"subtitle": "Guess the word one letter at a time.",
@@ -450,9 +446,16 @@ func _build_home() -> void:
 		"restart": _start_new_game,
 		"helps": [{"text": "💡 Hint", "how": "Reveals one missing letter of the word.", "action": _help_letter}],
 		"board": "Wins",
-		"board_note": "Words guessed on your own.",
+		"board_note": "Words guessed on your own, without a hint.",
 	})
 	add_child(home)
+	var side: Array = gallows.get_parent().get_children()
+	side.erase(gallows)
+	extras.split(gallows, side, 1.6)
+	extras.setup(self, home, {"id": "hangman", "in_run": func(): return started and game_active, "hide": [word_label, gallows]})
+	extras.tidy(end_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -513,10 +516,10 @@ func _notification(what: int) -> void:
 		_save_game()
 
 func _save_game() -> void:
-	if not game_active or setting or engine.is_won() or engine.is_lost():
+	if not started or not game_active or setting or engine.is_won() or engine.is_lost():
 		return
 	SaveUtil.write(SAVE_PATH, {"word": engine.word, "category": engine.category, "guessed": engine.guessed.keys(),
-		"wrong": engine.wrong_count, "two": two_player})
+		"wrong": engine.wrong_count, "two": two_player, "helped": helped})
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -525,6 +528,7 @@ func _load_saved_game() -> void:
 		return
 	two_player = bool(d.get("two", false))
 	_start_new_game()
+	helped = bool(d.get("helped", false))
 	setting = false
 	set_row.visible = false
 	game_active = true
@@ -547,3 +551,40 @@ func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	var box: Control = extras._split[0]
+	box.custom_minimum_size.x = size.x - 24.0
+	gallows.custom_minimum_size = Vector2(200, 192) if low else Vector2(260, 250)
+	box.add_theme_constant_override("separation", 4 if low else 14)
+	for l in letter_buttons:
+		letter_buttons[l].custom_minimum_size.y = 50 if low else 84
+	gallows.queue_redraw()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_game.bind(false))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_game(false)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	var left: Array = []
+	for ch in engine.word:
+		if letter_buttons.has(ch) and not engine.guessed.has(ch) and not left.has(ch):
+			left.append(ch)
+	for ch in left:
+		_on_letter_pressed(ch)

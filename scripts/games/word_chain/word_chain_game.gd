@@ -7,6 +7,7 @@ extends Control
 const WCEngine = preload("res://scripts/games/word_chain/word_chain_engine.gd")
 const HELP = preload("res://scripts/games/word_chain/word_chain_help.gd")
 const HomeKit = preload("res://scripts/games/word_chain/home_kit.gd")
+const Extras = preload("res://scripts/games/word_chain/game_extras.gd")
 const MenuStyles = preload("res://scripts/games/word_chain/menu_styles.gd")
 const SoundLib = preload("res://scripts/games/word_chain/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
@@ -20,7 +21,10 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const SAVE_PATH := "user://word_chain_save.json"
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var help_btn: Button
+var helped := false   # a 💡 was used in this one: it sets no records, for anybody
 var home  # HomeKit: Landing + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: WCEngine
 var bg: ColorRect
 var skin: String = "classic"
@@ -33,6 +37,7 @@ var prompt_label: Label
 var typed_label: Label
 var feedback_label: Label
 var keyboard: VBoxContainer
+var low_margin: MarginContainer
 var end_dialog: ColorRect
 var feedback_timer: Timer
 var cpu_timer: Timer
@@ -61,6 +66,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -80,6 +87,7 @@ func _build_ui() -> void:
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.add_theme_font_size_override("font_size", 30)
 	pause_btn.pressed.connect(_on_pause_home)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	var title := Label.new()
 	title.text = tr("🔗 Word Chain")
@@ -87,11 +95,19 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_word))
+	bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.pressed.connect(_restart)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	status_label = Label.new()
@@ -127,11 +143,13 @@ func _build_ui() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sm.add_child(scroll)
 	chain_box = VBoxContainer.new()
+	chain_box.set_meta("game_pieces", true)
 	chain_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chain_box.add_theme_constant_override("separation", 6)
 	scroll.add_child(chain_box)
 
 	prompt_label = Label.new()
+	prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	prompt_label.add_theme_font_size_override("font_size", 26)
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(prompt_label)
@@ -151,6 +169,7 @@ func _build_ui() -> void:
 	km.add_theme_constant_override("margin_right", 8)
 	root.add_child(km)
 	keyboard = VBoxContainer.new()
+	keyboard.set_meta("game_pieces", true)
 	keyboard.add_theme_constant_override("separation", 6)
 	km.add_child(keyboard)
 	_build_keyboard()
@@ -158,6 +177,7 @@ func _build_ui() -> void:
 	var row_margin := MarginContainer.new()
 	row_margin.add_theme_constant_override("margin_bottom", 30)
 	root.add_child(row_margin)
+	low_margin = row_margin
 	var actions := HBoxContainer.new()
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	actions.add_theme_constant_override("separation", 12)
@@ -197,6 +217,11 @@ func _build_ui() -> void:
 		"title_colors": [Color("c8ff4a"), Color("29e6ff")],
 		"landing_colors": [Color("0a140c"), Color("1d3320")],
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.LIME,
 		"subtitle": "Start your word where the last one ended.",
@@ -209,9 +234,14 @@ func _build_ui() -> void:
 		"restart": _restart,
 		"helps": [{"text": "💡 Hint", "how": "Types a word that fits the chain for you.", "action": _help_word}],
 		"board": "Wins",
-		"board_note": "Games won against the computer.",
+		"board_note": "Games won against the computer without a hint, at any level.",
 	})
 	add_child(home)
+	extras.split(sm, [prompt_label, typed_label, feedback_label, km, row_margin], 0.95)
+	extras.setup(self, home, {"id": "word_chain", "in_run": func(): return playing and not engine.is_over(), "hide": [scroll, typed_label]})
+	extras.tidy(end_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 	if info:
 		add_child(info)
 
@@ -221,6 +251,7 @@ func _button(text: String, action: Callable, w: float = 150.0) -> Button:
 	b.custom_minimum_size = Vector2(w, 72)
 	b.add_theme_font_size_override("font_size", 26)
 	b.pressed.connect(action)
+	extras.bare([b])   # §19f: words, no boxes
 	return b
 
 func _build_keyboard() -> void:
@@ -240,6 +271,7 @@ func _build_keyboard() -> void:
 			row.add_child(b)
 			keys.append(b)
 		keyboard.add_child(row)
+		row.set_meta("game_pieces", true)   # §19f: the counter looks at the direct parent
 
 func _process(delta: float) -> void:
 	if not playing or thinking or engine.is_over():
@@ -256,6 +288,7 @@ func _process(delta: float) -> void:
 # ---------- looks ----------
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -406,18 +439,18 @@ func _end_game() -> void:
 	var msg := ""
 	if engine.mode == "two":
 		msg = tr("%s wins!") % _who_name(engine.winner)
-		if info:
+		if info and not helped:
 			info.add("Two-player games")
 	else:
 		if engine.winner == 0:
 			msg = tr("You win! The computer is out of words.")
-			if info:
+			if info and not helped:
 				info.result("win")
 		else:
 			msg = tr("The computer wins.")
-			if info:
+			if info and not helped:
 				info.result("loss")
-		if info:
+		if info and not helped:
 			info.add("Words played", engine.words_by(0))
 	match engine.reason:
 		"timeout":
@@ -425,7 +458,9 @@ func _end_game() -> void:
 		"gave_up":
 			msg += "\n" + tr("%s gave up.") % _who_name(1 - engine.winner)
 	msg += "\n" + tr("Chain length: %d") % engine.chain.size()
-	if info:
+	if helped:   # one rule for everybody: a game with a hint sets no records
+		msg += "\n" + tr("Played with a hint: no records.")
+	elif info:
 		info.high("Longest chain", engine.chain.size())
 	end_dialog.get_meta("message_label").text = msg
 	end_dialog.visible = true
@@ -444,6 +479,7 @@ func _clear_feedback() -> void:
 func _new_game(mode: String, level: int) -> void:
 	SaveUtil.delete(SAVE_PATH)
 	engine.new_game(mode, level)
+	helped = false
 	_begin_play()
 
 func _restart() -> void:
@@ -484,7 +520,10 @@ func _notification(what: int) -> void:
 func _save_game() -> void:
 	if engine == null or not playing or engine.is_over() or engine.chain.is_empty():
 		return
-	SaveUtil.write(SAVE_PATH, engine.to_dict())
+	var d: Dictionary = engine.to_dict()
+	d["helped"] = helped
+	d["left"] = time_left   # Resume used to give the whole time again (2026-12-25)
+	SaveUtil.write(SAVE_PATH, d)
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -495,7 +534,11 @@ func _load_saved_game() -> void:
 	if d == null or not engine.from_dict(d) or engine.is_over():
 		_new_game("cpu", 1)
 		return
+	helped = bool(d.get("helped", false))
 	_begin_play()
+	if not thinking and d.has("left"):
+		time_left = clampf(float(d.left), 3.0, float(engine.time_limit()))
+		_update_time()
 
 func _sfx(sound: String) -> void:
 	if LIB_SOUNDS.has(sound):
@@ -516,7 +559,45 @@ func _help_word() -> bool:
 		pool = engine._free(engine.by_first.get(engine.need, []))
 	if pool.is_empty():
 		return false
+	helped = true
 	typed = str(pool.pick_random())
 	_sfx("powerup")
 	_render()
 	return true
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	low_margin.add_theme_constant_override("margin_bottom", 4 if low else 30)
+	typed_label.add_theme_font_size_override("font_size", 34 if low else 54)
+	typed_label.custom_minimum_size.y = 42 if low else 64
+	var kw: float = clampf((extras.side_width() - 16.0) / 10.0 - 6.0, 30.0, 64.0)
+	for k in keys:
+		k.custom_minimum_size = Vector2(kw, kw * 1.2)
+		k.add_theme_font_size_override("font_size", int(kw * 0.5))
+	for b in low_margin.get_child(0).get_children():
+		b.custom_minimum_size.y = 52 if low else 72
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_game.bind("cpu", 1))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_game("cpu", 0)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	cpu_timer.stop()
+	engine.turn = 1
+	engine.lose_turn("stumped")
+	_end_game()

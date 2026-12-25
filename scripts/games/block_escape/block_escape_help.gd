@@ -11,7 +11,9 @@ const HOW := [
 	"Each colour also has its own mark (● ■ ▲ ◆ ★ ✚ ♥ ⬢), on the blocks and on their gates.",
 	"Chained blocks show a number: they can't move until that many other blocks have left.",
 	"Blocks with arrows slide only the way the arrows point: sideways or up and down.",
-	"Levels: 300 boards against the clock, each one a little harder. 3 ★ = out with half the time left and no help, 2 ★ = a quarter left, 1 ★ = out in time. Daily: one board a day, the same for everyone. Zen: no clock.",
+	"Levels: against the clock, each board a little harder. 3 ★ = out with half the time left, 2 ★ = a quarter left, 1 ★ = out in time. Daily: one board a day, the same for everyone. Zen: no clock.",
+	"A board cleared with a 💡 Hint opens the next level, but wins no stars and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The board is hidden while paused.",
 ]
 const TIPS := [
 	"Look for the block that blocks the most others, and free its way first.",
@@ -23,8 +25,8 @@ const STATS := ["Levels cleared", "Boards cleared", "Blocks escaped", "Daily str
 const NO_TIER_BADGES := ["Blocks escaped"]
 
 const ACHIEVEMENTS := [
-	{"id": "lvl10", "icon": "🧱", "title": "Out the Door", "desc": "Clear Levels 1 to 10", "key": "Levels cleared", "at": 10},
-	{"id": "lvl100", "icon": "🏗", "title": "Block Buster", "desc": "Clear Levels 1 to 100", "key": "Levels cleared", "at": 100},
+	{"id": "lvl10", "icon": "🧱", "title": "Out the Door", "desc": "Clear 10 levels", "key": "Levels cleared", "at": 10},
+	{"id": "lvl100", "icon": "🏗", "title": "Block Buster", "desc": "Clear 100 levels", "key": "Levels cleared", "at": 100},
 	{"id": "lvl300", "icon": "🏆", "title": "Grand Escape", "desc": "Clear every level", "key": "Levels cleared", "at": 300},
 	{"id": "stars3", "icon": "⭐", "title": "Speed Mover", "desc": "Earn 3 ★ on 25 boards", "key": "3-star clears", "at": 25},
 	{"id": "out1000", "icon": "🚪", "title": "Thousand Exits", "desc": "Get 1000 blocks out", "key": "Blocks escaped", "at": 1000},

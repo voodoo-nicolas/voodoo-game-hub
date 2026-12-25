@@ -11287,6 +11287,17 @@
    "processed_by": "FBX converted to .glb with Godot 4.7.2 (FBXDocument -> GLTFDocument)"
   },
   {
+   "file": "games/road_rage/models/",
+   "what": "Road Rage 3D scenery near the road: a leafy tree, a birch, pines (plain, snowy), two palms, rocks (plain, mossy, snowy), bushes, cacti, flowers, grass, a plant, wheat (19 models; baked into the game's own meshes, colours replaced in code)",
+   "source": "Ultimate Nature (owner's copy D:/Dev/3d/quaternius/ultimatenature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatenature.html",
+   "date": "2026-12-25",
+   "processed_by": "unchanged"
+  },
+  {
    "file": "games/hover_duel/models/",
    "what": "Thrust 3D ground marks: leafy trees, pines, rocks, cacti",
    "source": "Ultimate Nature (owner's copy D:/Dev/3d/quaternius/ultimatenature)",
@@ -13047,7 +13058,7 @@
   },
   {
    "file": "games/sniper_shot/models/decor/",
-   "what": "Sniper Shot: palms, cacti, snowy pines, rocks (9 models)",
+   "what": "Sniper Shot: palms, cacti, snowy pines, rocks, bushes, flowers, a plant, logs, a stump (17 models)",
    "source": "Ultimate Nature Pack (owner's copy D:/dev/3d/quaternius/ultimatenature)",
    "author": "Quaternius",
    "licence": "CC0 1.0",

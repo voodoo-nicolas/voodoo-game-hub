@@ -4,6 +4,7 @@ extends Control
 const MenuStyles = preload("res://scripts/games/tictactoe/menu_styles.gd")
 const TicTacToeEngine = preload("res://scripts/games/tictactoe/tictactoe_engine.gd")
 const HomeKit = preload("res://scripts/games/tictactoe/home_kit.gd")
+const Extras = preload("res://scripts/games/tictactoe/game_extras.gd")
 ## Recorded sounds from the shared library (docs/claude/sfx-library.md).
 const SoundLib = preload("res://scripts/games/tictactoe/sound_lib.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -41,7 +42,10 @@ var cpu_timer: Timer
 var online: Control = null
 var my_mark: int = 0
 var info = null  # GameInfo, null on apps without it
+var help_btn: Button
+var helped := false   # a 💡 was used in this puzzle: it sets no records, for anybody
 var home  # HomeKit
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var voodoo = null  # the Voodoo script, null on apps without it
 var voodoo_on: bool = false
 var marks: Array = []  # 9 Voodoo pieces, one per cell (empty without Voodoo)
@@ -71,6 +75,8 @@ func _build_ui() -> void:
 
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -92,6 +98,7 @@ func _build_ui() -> void:
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.add_theme_font_size_override("font_size", 30)
 	pause_btn.pressed.connect(_on_pause_pressed)
+	extras.bare([pause_btn])   # §19f: no boxes
 	top_bar.add_child(pause_btn)
 
 	var title := Label.new()
@@ -103,12 +110,20 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top_bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_move))
+	top_bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.pressed.connect(_start_new_game)
+	extras.bare([restart_btn])
 	top_bar.add_child(restart_btn)
 
 	var center := CenterContainer.new()
@@ -144,6 +159,7 @@ func _build_ui() -> void:
 		cell.set_meta("sfx", "")  # the move plays "place"
 		_style_cell(cell, HomeKit.BLUE, false)
 		cell.pressed.connect(_on_cell_pressed.bind(i))
+		grid.set_meta("game_pieces", true)
 		grid.add_child(cell)
 		cells.append(cell)
 		if voodoo:
@@ -191,6 +207,11 @@ func _build_home() -> void:
 		"landing_colors": [Color("10233a"), Color("1d3f66")],
 		"menu_font": true,
 		"help": preload("res://scripts/games/tictactoe/tictactoe_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": X_COLOR,
 		"solo_heading": "vs Computer",
@@ -201,12 +222,16 @@ func _build_home() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Hint", "how": "The computer plays your best move for you.", "action": _help_move}],
+		"helps": [{"text": "💡 Hint", "how": "The computer plays your best move for you. That game then counts for no records.", "action": _help_move}],
 		"board": "Wins",
-		"board_note": "Games won against the computer, at any level.",
+		"board_note": "Games won against the computer without a hint, at any level.",
 		"online": online,
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "tictactoe", "in_run": func(): return game_active and not _is_online(), "hide": [cells[0].get_parent()]})
+	extras.tidy(win_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 
 func _draw_home_logo(c: Control) -> void:
 	var s := minf(c.size.y, 190.0)
@@ -271,6 +296,7 @@ func _start_new_game() -> void:
 	_reset_board()
 
 func _reset_board() -> void:
+	helped = false
 	engine.reset()
 	cpu_timer.stop()
 	game_active = true
@@ -355,6 +381,8 @@ func _show_result() -> void:
 		if _is_online():
 			info.result("draw" if w == TicTacToeEngine.EMPTY else ("win" if w == my_mark else "loss"), true)
 			win_label.text += "\n" + info.summary(["Online wins", "Online losses", "Online draws"])
+		elif _vs_cpu() and helped:   # one rule for everybody: a game with a hint sets no records
+			win_label.text += "\n" + tr("Played with a hint: no records.")
 		elif _vs_cpu():
 			info.result("draw" if w == TicTacToeEngine.EMPTY else ("win" if w == TicTacToeEngine.X else "loss"))
 			if w == TicTacToeEngine.X:
@@ -369,6 +397,7 @@ func _show_result() -> void:
 
 ## The kit's Look (Options): re-skins in place, so an online match goes on.
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	voodoo_on = skin == "voodoo" and voodoo != null
 	if bg and bg.get_child_count() > 0:
@@ -391,6 +420,8 @@ func _mark_name(mark: int) -> String:
 	return "X" if mark == TicTacToeEngine.X else "O"
 
 func _render() -> void:
+	if help_btn:
+		help_btn.visible = not _is_online()
 	bg.color = voodoo.BG if voodoo_on else (HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG)
 	var line: Array = []
 	if engine.winner() != TicTacToeEngine.EMPTY:
@@ -429,7 +460,7 @@ func _render() -> void:
 func _save_game() -> void:
 	if not game_active or _is_online():
 		return  # online games aren't resumable alone
-	SaveUtil.write(SAVE_PATH, {"board": engine.board, "turn": engine.turn, "cpu": cpu_level})
+	SaveUtil.write(SAVE_PATH, {"board": engine.board, "turn": engine.turn, "cpu": cpu_level, "helped": helped})
 
 func _resume_text() -> String:
 	var data = SaveUtil.read(SAVE_PATH)
@@ -448,6 +479,7 @@ func _load_saved_game() -> bool:
 		board.append(int(v))
 	engine.board = board
 	engine.turn = int(data.turn)
+	helped = bool(data.get("helped", false))
 	cpu_level = clampi(int(data.get("cpu", -1)), -1, 2)
 	game_active = not engine.is_over()
 	win_dialog.visible = false
@@ -472,5 +504,39 @@ func _help_move() -> bool:
 	var i: int = engine.cpu_move(LEVELS.size() - 1, rng)
 	if i < 0:
 		return false
+	helped = true
 	_on_cell_pressed(i)
 	return true
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	var t := maxf(48.0, floorf(minf((size.x - 96.0) / 3.0, (size.y - (220.0 if low else 280.0)) / 3.0)))
+	for c in cells:
+		c.custom_minimum_size = Vector2(t, t)
+		c.add_theme_font_size_override("font_size", int(t * 0.5))
+	cells[0].get_parent().get_parent().add_theme_constant_override("separation", 8 if low else 28)
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_vs_cpu.bind(2))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_vs_cpu(0)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	cpu_timer.stop()
+	engine.board = [1, 1, 0, 2, 2, 0, 0, 0, 0]
+	engine.turn = TicTacToeEngine.X
+	_on_cell_pressed(2)

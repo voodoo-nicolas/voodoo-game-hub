@@ -4,6 +4,7 @@ extends Control
 const MenuStyles = preload("res://scripts/games/dots_boxes/menu_styles.gd")
 const DotsBoxesEngine = preload("res://scripts/games/dots_boxes/dots_boxes_engine.gd")
 const HomeKit = preload("res://scripts/games/dots_boxes/home_kit.gd")
+const Extras = preload("res://scripts/games/dots_boxes/game_extras.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -64,6 +65,9 @@ var status_label: Label
 var score_p1_label: Label
 var score_p2_label: Label
 var confirm_btn: Button
+var confirm_box: MarginContainer
+var score_box: HBoxContainer
+var spaces: Array = []
 var pause_dialog: Control
 var win_dialog: Control
 var win_label: Label
@@ -89,7 +93,10 @@ var online_btn: Button
 var size_subtitle: Label
 var size_buttons: Array = []
 var mode_row: HBoxContainer
+var help_btn: Button
+var helped := false   # a 💡 was used in this one: it sets no records, for anybody
 var home  # HomeKit
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 
 func _ready() -> void:
 	preload("res://scripts/games/dots_boxes/dots_boxes_i18n.gd").install(self)
@@ -100,6 +107,9 @@ func _ready() -> void:
 	# Home is on top; the size screen behind it is only used by online games
 	# (the host picks the board there).
 	size_screen.visible = false
+	var m = get_node_or_null("/root/Music")
+	if m:
+		m.play("calm", self, 5, 2.0)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -112,6 +122,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	_build_size_screen()
 	_build_game_screen()
@@ -152,6 +164,11 @@ func _build_home() -> void:
 		"landing_colors": [Color("0e2238"), Color("1d4066")],
 		"menu_font": true,
 		"help": preload("res://scripts/games/dots_boxes/dots_boxes_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": COLOR_P1,
 		"solo_heading": "vs Computer · board size",
@@ -163,12 +180,17 @@ func _build_home() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart_same,
-		"helps": [{"text": "💡 Hint", "how": "The computer draws your best line for you.", "action": _help_move}],
+		"helps": [{"text": "💡 Hint", "how": "The computer draws your best line for you. That game then counts for no records.", "action": _help_move}],
 		"board": "Wins",
-		"board_note": "Games won against the computer.",
+		"board_note": "Games won against the computer without a hint.",
 		"online": online,
 	})
 	add_child(home)
+	extras.split(board_slot, [score_box, status_label, confirm_box], 0.6)
+	extras.setup(self, home, {"id": "dots_boxes", "in_run": func(): return game_active and not _is_online(), "hide": [board_slot]})
+	extras.tidy(win_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 
 func _draw_home_logo(c: Control) -> void:
 	var n := 3
@@ -220,11 +242,12 @@ func _build_size_screen() -> void:
 	top_margin.add_theme_constant_override("margin_right", 16)
 	root.add_child(top_margin)
 
-	var hub_btn := Button.new()
-	hub_btn.text = tr("🏠 Home")
-	hub_btn.custom_minimum_size = Vector2(0, 64)
-	hub_btn.pressed.connect(_go_home)
-	top_margin.add_child(hub_btn)
+	var size_home_btn := Button.new()
+	size_home_btn.text = tr("🏠 Home")
+	size_home_btn.custom_minimum_size = Vector2(0, 64)
+	size_home_btn.pressed.connect(_go_home)
+	extras.bare([size_home_btn])
+	top_margin.add_child(size_home_btn)
 
 	var center := CenterContainer.new()
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -327,12 +350,14 @@ func _build_game_screen() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause_pressed)
+	extras.bare([pause_btn])   # §19f: no boxes
 	top_bar.add_child(pause_btn)
 
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
-	restart_btn.pressed.connect(func(): _start_new_game(rows, cols))
+	restart_btn.pressed.connect(_restart_same)   # was a new game of the last kind picked: after Resume that could be 2 players
+	extras.bare([restart_btn])
 	top_bar.add_child(restart_btn)
 
 	var title := Label.new()
@@ -345,15 +370,20 @@ func _build_game_screen() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.clip_text = true
 	top_bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_move))
+	top_bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(76, 0)
-	top_bar.add_child(spacer)
 
 	var score_row := HBoxContainer.new()
 	score_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	score_row.add_theme_constant_override("separation", 40)
 	root.add_child(score_row)
+	score_box = score_row
 
 	score_p1_label = Label.new()
 	score_p1_label.add_theme_font_size_override("font_size", 30)
@@ -377,6 +407,7 @@ func _build_game_screen() -> void:
 	var top_space := Control.new()
 	top_space.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(top_space)
+	spaces = [top_space]
 
 	board_slot = CenterContainer.new()
 	root.add_child(board_slot)
@@ -393,10 +424,12 @@ func _build_game_screen() -> void:
 	confirm_margin.add_theme_constant_override("margin_right", 60)
 	confirm_margin.add_child(confirm_btn)
 	root.add_child(confirm_margin)
+	confirm_box = confirm_margin
 
 	var bottom_space := Control.new()
 	bottom_space.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(bottom_space)
+	spaces.append(bottom_space)
 
 func _build_pause_dialog() -> void:
 	pause_dialog = ColorRect.new()
@@ -490,7 +523,7 @@ func _build_win_dialog() -> void:
 	again_btn.custom_minimum_size = Vector2(320, 64)
 	again_btn.pressed.connect(func():
 		win_dialog.visible = false
-		_start_new_game(rows, cols)
+		_restart_same()
 	)
 	box.add_child(again_btn)
 
@@ -537,6 +570,7 @@ func _start_new_game(p_rows: int, p_cols: int) -> void:
 	last_edge = null
 	ai_thinking = false
 	ai_request += 1
+	helped = false
 	size_screen.visible = false
 	game_screen.visible = true
 	win_dialog.visible = false
@@ -791,7 +825,9 @@ func _show_result() -> void:
 		var name := _player_label(engine.winner)
 		win_label.text = tr("%s wins!\n%s %d - %s %d") % [name, p1, engine.scores[1], p2, engine.scores[2]]
 	if info and just_ended:
-		if _is_online() or vs_computer:
+		if vs_computer and helped:   # one rule for everybody: a game with a hint sets no records
+			win_label.text += "\n" + tr("Played with a hint: no records.")
+		elif _is_online() or vs_computer:
 			var me: int = my_player if _is_online() else 1
 			info.result("draw" if engine.winner == 0 else ("win" if engine.winner == me else "loss"), _is_online())
 			win_label.text += "\n" + info.summary(["Online wins", "Online losses", "Online draws"] if _is_online() else ["Wins", "Losses", "Draws"])
@@ -811,10 +847,12 @@ func _build_board() -> void:
 	var viewport_width: float = get_viewport_rect().size.x
 	var board_margin := 12.0
 	var max_dim: int = max(rows, cols)
+	if extras.is_wide:   # the board on the left, the score beside it
+		viewport_width *= 0.6
 	var cell_size: float = floor((viewport_width - board_margin * 2.0 - BOARD_PADDING * 2.0) / max_dim)
 	# [2026-12-14] fit the height too: a PC window (~1540 x 720) made the width-sized
 	# board run off the bottom of the screen. Leave ~260 for the title, score and turn.
-	var height_cell: float = floor((get_viewport_rect().size.y - 260.0 - BOARD_PADDING * 2.0) / max_dim)
+	var height_cell: float = floor((get_viewport_rect().size.y - (110.0 if extras.is_wide else 260.0) - BOARD_PADDING * 2.0) / max_dim)
 	cell_size = maxf(16.0, minf(cell_size, height_cell))
 	var board_w: float = cell_size * cols + BOARD_PADDING * 2.0
 	var board_h: float = cell_size * rows + BOARD_PADDING * 2.0
@@ -823,6 +861,7 @@ func _build_board() -> void:
 	var dot_size: float = max(8.0, cell_size * 0.14)
 
 	board_wrap = Control.new()
+	board_wrap.set_meta("game_pieces", true)
 	board_wrap.custom_minimum_size = Vector2(board_w, board_h)
 	board_slot.add_child(board_wrap)
 
@@ -918,6 +957,8 @@ func _style_edge_button(btn: Button) -> void:
 # ---------- rendering ----------
 
 func _render() -> void:
+	if help_btn:
+		help_btn.visible = not _is_online()
 	for r in range(rows + 1):
 		for c in range(cols):
 			h_lines_view[r][c].color = _owner_color(engine.h_lines[r][c])
@@ -991,6 +1032,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -1025,6 +1067,7 @@ func _save_game() -> void:
 		"rows": rows,
 		"cols": cols,
 		"vs_computer": vs_computer,
+		"helped": helped,
 		"h_lines": engine.h_lines,
 		"v_lines": engine.v_lines,
 		"box_owner": engine.box_owner,
@@ -1040,6 +1083,7 @@ func _load_saved_game() -> bool:
 	rows = int(data.rows)
 	cols = int(data.cols)
 	vs_computer = bool(data.get("vs_computer", false))
+	helped = bool(data.get("helped", false))
 	engine.rows = rows
 	engine.cols = cols
 	engine.h_lines = _to_int_grid(data.h_lines)
@@ -1092,5 +1136,45 @@ func _help_move() -> bool:
 	if m.is_empty():
 		return false
 	selected_edge = null
+	helped = true
 	_commit_edge(m.o, m.r, m.c)
 	return true
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	for s in spaces:
+		s.visible = not wide
+	score_box.add_theme_constant_override("separation", 20 if wide else 40)
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_label.add_theme_font_size_override("font_size", 26 if wide else 36)
+	for m in ["margin_left", "margin_right"]:
+		confirm_box.add_theme_constant_override(m, 6 if wide else 60)
+	if not h_lines_view.is_empty():
+		_build_board()
+		_render()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_local.bind(true, 7, 7))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_local(true, 5, 5)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	ai_request += 1
+	engine.scores = {1: 15, 2: 10}
+	engine.winner = 1
+	engine.game_over = true
+	_show_result()

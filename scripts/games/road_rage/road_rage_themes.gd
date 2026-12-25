@@ -65,6 +65,9 @@ static func sector_of(i: int, n: int) -> int:
 
 ## A palm: a leaning trunk in three parts and a fan of drooping leaves.
 static func palm(w, st: SurfaceTool, dim: float, x: float = 0.0, z: float = 0.0, s: float = 1.0) -> void:
+	# 2026-12-25: a palm from the model library when the pack has it; the code-built one below otherwise
+	if w.plant(st, "PalmTree_2" if s <= 1.0 else "PalmTree_3", 7.6 * s, dim, Color("3fae52"), x, z, x * 2.0 + z):
+		return
 	var trunk := Color("8a6a42").darkened(dim)
 	var top := Vector3(x, 0, z)
 	for k in 3:
@@ -125,6 +128,10 @@ static func build(w, theme: String, rng: RandomNumberGenerator, dim: float, i0: 
 			var tree: SurfaceTool = w.new_st()
 			palm(w, tree, dim)
 			w._scatter(tree, null, 3, 0.55, 2.5, 40.0, 0.8, 1.4, "bank", rng, false, i0, i1)
+			var cactus: SurfaceTool = w.new_st()
+			if w.plant(cactus, "Cactus_1", 2.2, dim, Color("5f9a4a")):
+				w.plant(cactus, "Rock_2", 0.8, dim, null, 1.3, 0.4, 2.0)
+				w._scatter(cactus, null, 4, 0.5, 1.4, 22.0, 0.7, 1.6, "bank", rng, false, i0, i1)
 			var tent: SurfaceTool = w.new_st()
 			w.cyl(tent, w.at(0, 0, 0), 3.2, 0.0, 3.4, Color("c0392b").darkened(dim), 8)
 			w.cyl(tent, w.at(0, 0, 0), 3.25, 3.25, 0.5, Color("f4e3ba").darkened(dim), 8)
@@ -147,7 +154,16 @@ static func build(w, theme: String, rng: RandomNumberGenerator, dim: float, i0: 
 			w.ball(sakura, w.at(0, 3.5, 0), 1.9, Color("ffb7d0").darkened(dim), 7, 4)
 			w.ball(sakura, w.at(1.4, 3.0, 0.3), 1.3, Color("ff9fc0").darkened(dim), 6, 4)
 			w.ball(sakura, w.at(-1.0, 4.2, -0.4), 1.2, Color("ffd0e0").darkened(dim), 6, 4)
-			w._scatter(sakura, null, 2, 0.7, 3.0, 55.0, 0.9, 1.8, "bank", rng)
+			var cherry: SurfaceTool = w.new_st()   # near the road: a real tree in blossom; the round one further off
+			if w.plant(cherry, "CommonTree_3", 6.0, dim, Color("ffb0cc")):
+				w._scatter(cherry, null, 3, 0.75, 3.0, 24.0, 0.8, 1.4, "bank", rng)
+				w._scatter(sakura, null, 2, 0.55, 24.0, 58.0, 1.0, 2.0, "bank", rng)
+				var petals: SurfaceTool = w.new_st()
+				w.plant(petals, "Flowers", 0.6, dim, Color("78b56a"))
+				w.plant(petals, "Grass", 0.6, dim, Color("78b56a"), 1.0, 0.6, 1.0)
+				w._scatter(petals, null, 2, 0.5, 0.9, 9.0, 0.8, 1.5, "bank", rng)
+			else:
+				w._scatter(sakura, null, 2, 0.7, 3.0, 55.0, 0.9, 1.8, "bank", rng)
 			var pagoda: SurfaceTool = w.new_st()
 			for k in 4:
 				var sz := 6.0 - k * 1.1
@@ -254,10 +270,18 @@ static func build(w, theme: String, rng: RandomNumberGenerator, dim: float, i0: 
 			w.cyl(pine, w.at(0, 0, 0), 0.3, 0.25, 1.6, Color("5a4030").darkened(dim), 6)
 			for k in 3:
 				w.cyl(pine, w.at(0, 1.2 + k * 1.5, 0), 2.0 - k * 0.5, 0.0, 2.4, Color("1f5a3a").lerp(Color("3f8a52"), 0.3 * k).darkened(dim), 7)
-			w._scatter(pine, null, 2, 0.8, 3.0, 60.0, 0.9, 2.2, "bank", rng)
+			var fir: SurfaceTool = w.new_st()
+			if w.plant(fir, "PineTree_2", 8.0, dim, Color("2f7a48")):
+				w._scatter(fir, null, 3, 0.8, 3.0, 26.0, 0.8, 1.6, "bank", rng)
+				w._scatter(pine, null, 2, 0.65, 26.0, 62.0, 1.0, 2.4, "bank", rng)
+			else:
+				w._scatter(pine, null, 2, 0.8, 3.0, 60.0, 0.9, 2.2, "bank", rng)
 			var boulder: SurfaceTool = w.new_st()
-			w.ball(boulder, Transform3D(Basis.from_scale(Vector3(1.3, 0.9, 1.0)), Vector3(0, 0.5, 0)), 1.4, Color("8a8f96").darkened(dim), 6, 3)
-			w.ball(boulder, Transform3D(Basis.from_scale(Vector3(0.9, 0.7, 1.0)), Vector3(1.2, 0.3, 0.6)), 0.9, Color("7a7f86").darkened(dim), 5, 3)
+			if w.plant(boulder, "Rock_1", 1.8, dim):
+				w.plant(boulder, "Rock_2", 1.1, dim, null, 1.4, 0.7, 1.0)
+			else:
+				w.ball(boulder, Transform3D(Basis.from_scale(Vector3(1.3, 0.9, 1.0)), Vector3(0, 0.5, 0)), 1.4, Color("8a8f96").darkened(dim), 6, 3)
+				w.ball(boulder, Transform3D(Basis.from_scale(Vector3(0.9, 0.7, 1.0)), Vector3(1.2, 0.3, 0.6)), 0.9, Color("7a7f86").darkened(dim), 5, 3)
 			w._scatter(boulder, null, 2, 0.5, 1.5, 36.0, 0.6, 2.4, "bank", rng)
 			var peak: SurfaceTool = w.new_st()
 			w.cyl(peak, w.at(0, -4, 0), 34.0, 0.0, 62.0, Color("6a7280").darkened(dim), 7)
@@ -316,6 +340,10 @@ static func build(w, theme: String, rng: RandomNumberGenerator, dim: float, i0: 
 			w.cyl(iron, Transform3D(Basis(Vector3.UP, PI / 4.0), Vector3(0, 32.2, 0)), 2.2, 0.3, 24.0, steel, 4)
 			w.cyl(iron, w.at(0, 56.0, 0), 0.2, 0.0, 6.0, steel, 4)
 			w._scatter(iron, null, 90, 1.0, 60.0, 110.0, 1.0, 1.3, "floor", rng)
+			var posy: SurfaceTool = w.new_st()
+			if w.plant(posy, "Flowers", 0.7, dim, Color("9cc264")):
+				w.plant(posy, "Wheat", 1.0, dim, null, 1.1, 0.5, 1.0)
+				w._scatter(posy, null, 2, 0.5, 0.9, 10.0, 0.8, 1.5, "bank", rng)
 			var bale: SurfaceTool = w.new_st()
 			w.cyl(bale, Transform3D(Basis(Vector3.FORWARD, PI / 2.0), Vector3(0.7, 0.9, 0)), 0.9, 0.9, 1.4, Color("e6c85a").darkened(dim), 9)
 			w._scatter(bale, null, 4, 0.4, 2.0, 22.0, 0.9, 1.3, "bank", rng)
@@ -379,6 +407,10 @@ static func build(w, theme: String, rng: RandomNumberGenerator, dim: float, i0: 
 			var tree: SurfaceTool = w.new_st()
 			palm(w, tree, dim)
 			w._scatter(tree, null, 3, 0.5, 2.5, 40.0, 0.8, 1.4, "bank", rng)
+			var cactus2: SurfaceTool = w.new_st()
+			if w.plant(cactus2, "Cactus_2", 2.4, dim, Color("5f9a4a")):
+				w.plant(cactus2, "Rock_1", 0.9, dim, null, -1.2, 0.6, 1.0)
+				w._scatter(cactus2, null, 4, 0.45, 1.4, 24.0, 0.7, 1.6, "bank", rng)
 			var guard: SurfaceTool = w.new_st()   # a seated stone guardian with a striped headcloth
 			w.box(guard, w.at(0, 1.0, 0), Vector3(3.0, 2.0, 4.6), Color("d9b87a").darkened(dim))
 			w.box(guard, w.at(0, 3.2, 0.9), Vector3(2.2, 2.6, 1.8), Color("e0c48a").darkened(dim))
@@ -567,11 +599,17 @@ static func build(w, theme: String, rng: RandomNumberGenerator, dim: float, i0: 
 			w.cyl(pine, w.at(0, 0, 0), 0.3, 0.25, 1.6, Color("5a4030").darkened(dim), 6)
 			for k in 3:
 				w.cyl(pine, w.at(0, 1.2 + k * 1.5, 0), 2.0 - k * 0.5, 0.0, 2.4, Color("2a5a3a").lerp(Color.WHITE, 0.12 + 0.22 * k).darkened(dim), 7)
-			w._scatter(pine, null, 2, 0.6, 3.0, 55.0, 0.9, 2.2, "bank", rng, false, i0, i1)
+			var fir2: SurfaceTool = w.new_st()
+			if w.plant(fir2, "PineTree_Snow_2", 7.5, dim, Color("2a5a3a")):
+				w._scatter(fir2, null, 3, 0.6, 3.0, 26.0, 0.8, 1.6, "bank", rng, false, i0, i1)
+				w._scatter(pine, null, 2, 0.5, 26.0, 58.0, 1.0, 2.4, "bank", rng, false, i0, i1)
+			else:
+				w._scatter(pine, null, 2, 0.6, 3.0, 55.0, 0.9, 2.2, "bank", rng, false, i0, i1)
 			var birch: SurfaceTool = w.new_st()
-			w.cyl(birch, w.at(0, 0, 0), 0.2, 0.14, 4.6, Color("efe9dc").darkened(dim), 6)
-			w.ball(birch, w.at(0, 5.4, 0), 1.6, Color("e89a2a").darkened(dim), 7, 4)
-			w.ball(birch, w.at(0.9, 4.6, 0.4), 1.1, Color("d9642a").darkened(dim), 6, 4)
+			if not w.plant(birch, "BirchTree_1", 6.5, dim, Color("e89a2a")):
+				w.cyl(birch, w.at(0, 0, 0), 0.2, 0.14, 4.6, Color("efe9dc").darkened(dim), 6)
+				w.ball(birch, w.at(0, 5.4, 0), 1.6, Color("e89a2a").darkened(dim), 7, 4)
+				w.ball(birch, w.at(0.9, 4.6, 0.4), 1.1, Color("d9642a").darkened(dim), 6, 4)
 			w._scatter(birch, null, 2, 0.55, 2.5, 40.0, 0.9, 1.7, "bank", rng, false, i0, i1)
 			var stones: SurfaceTool = w.new_st()   # a ring of standing stones
 			for k in 7:
