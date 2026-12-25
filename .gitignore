@@ -19,3 +19,7 @@ android/
 # Beached 2: the owner's Mixamo clips (Adobe: they ship inside the game, never as files in a public repo)
 games/beached2/_mixsrc/
 games/beached2/models/mix/mixamo.res
+
+# The Play Games plugin's Gradle output (the .aar itself is in addons/)
+tools/play_games_plugin/build/
+tools/play_games_plugin/.gradle/

@@ -233,6 +233,7 @@ const ES := {
 	"Globetrotter": "Trotamundos",
 	"Godot Engine licence and notices": "Licencia y avisos de Godot Engine",
 	"Good job!": "¡Buen trabajo!",
+	"Google Play achievements": "Logros de Google Play",
 	"Google Play couldn't finish the purchase. Try again in a moment.": "Google Play no pudo completar la compra. Intenta de nuevo en un momento.",
 	"Got it!": "¡Entendido!",
 	"Great job!": "¡Muy bien hecho!",

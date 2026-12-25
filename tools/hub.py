@@ -288,7 +288,7 @@ STANDALONE = {
     "ink_ninja": {
         "preset": "SoloInkNinja", "package": "com.viral.inkninja", "title": "Ink Ninja",
         "product": "inkninja_unlock", "free_levels": 4,
-        "version_code": 2, "version_name": "1.0.0",
+        "version_code": 3, "version_name": "1.1.0",
         "permissions": ["internet", "vibrate"],
         "aab": "inkninja",
     },
@@ -321,7 +321,7 @@ def solo_preset_body(body: str, gid: str) -> str:
     v = STANDALONE[gid]
     extra = "".join(f", {f}" for f in game_sounds(gid)[0] + game_sprites(gid)[0])
     include = (f"scenes/games/{gid}/*, scripts/games/{gid}/*, games/{gid}/*, "
-               f"media/hub/game_art/{gid}/*{extra}, {SOLO_SHARED}")
+               f"media/hub/game_art/{gid}/*, {SOLO_DIR}/{gid}/play_games.json{extra}, {SOLO_SHARED}")
     icons = f"res://{SOLO_DIR}/{gid}/launcher"
     sets = {
         "name": f'"{v["preset"]}"',
@@ -358,6 +358,10 @@ def lint_solo() -> list[str]:
     """config.gd SOLO (what the app reads) and STANDALONE (what the build uses) must agree,
     and the app must have its launcher icons and its main-scene line."""
     errors = []
+    sdk = {re.search(r"play-services-games-v2:([0-9.]+)", (ROOT / f).read_text(encoding="utf-8")).group(1)
+           for f in ("addons/viral_play_games/export_plugin.gd", "tools/play_games_plugin/build.gradle")}
+    if len(sdk) != 1:
+        errors.append(f"Play Games SDK version differs between the plugin and its export script: {sorted(sdk)}")
     cfg = (ROOT / "scripts/common/config.gd").read_text(encoding="utf-8")
     proj = (ROOT / "project.godot").read_text(encoding="utf-8")
     for gid, v in STANDALONE.items():
@@ -379,6 +383,14 @@ def lint_solo() -> list[str]:
         for icon in ("main_192.png", "adaptive_foreground_432.png", "adaptive_background_432.png"):
             if not (ROOT / SOLO_DIR / gid / "launcher" / icon).is_file():
                 errors.append(f"standalone {gid}: {SOLO_DIR}/{gid}/launcher/{icon} missing")
+        # Google Play Games (owner 2026-12-25): the file is there, and an id means every achievement has one.
+        pg_file = ROOT / SOLO_DIR / gid / "play_games.json"
+        if pg_file.is_file():
+            pg = json.loads(pg_file.read_text(encoding="utf-8"))
+            listed = ROOT / "docs/standalone" / gid / "play_games/achievements.json"
+            badges = {r["badge"] for r in json.loads(listed.read_text(encoding="utf-8"))} if listed.is_file() else set()
+            if pg.get("project_id") and (not badges or set(pg.get("achievements", {})) != badges):
+                errors.append(f"standalone {gid}: play_games.json has a project id but not every achievement's id (python tools/play_achievements.py ids {gid} <xml>)")
         if len(v["product"]) > 40 or not re.match(r"^[a-z][a-z0-9_.]*$", v["product"]):
             errors.append(f"standalone {gid}: product id {v['product']!r} is not a valid Play product id")
     return errors
@@ -2664,6 +2676,40 @@ def run_godot(*args: str, timeout: int | None = 300, env: dict | None = None) ->
     return proc.returncode, proc.stdout + proc.stderr
 
 
+def run_android_export(kind: str, preset: str, out: Path, env: dict | None = None) -> tuple[int, str]:
+    """A Gradle export of a standalone app. Godot can stay open after the file is written (2026-12-25: 32 minutes,
+    holding the shared lock for every other session until the time limit), so this ends it once the file is new,
+    has not changed for 60 seconds and opens as a zip. Only the Godot started here is ended."""
+    ensure_cache()
+    log_path = out.with_suffix(".log")
+    with GodotLock():
+        started = time.time()
+        with open(log_path, "wb") as fh:   # a file, not a pipe: a Gradle daemon keeps a pipe open
+            proc = subprocess.Popen([godot(), "--headless", "--path", str(ROOT), kind, preset, str(out)],
+                                    stdout=fh, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                    env={**os.environ, **(env or {})})
+            code, last, since = None, None, started
+            while code is None:
+                time.sleep(2)
+                code = proc.poll()
+                now = time.time()
+                if out.is_file() and out.stat().st_mtime >= started:
+                    state = (out.stat().st_size, out.stat().st_mtime)
+                    if state != last:
+                        last, since = state, now
+                    elif code is None and now - since > 60 and zipfile.is_zipfile(out):
+                        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+                        proc.wait(30)
+                        print("  Godot stayed open after writing the file: ended it")
+                        code = 0
+                if code is None and now - started > 3600:
+                    subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+                    code = 1
+    if code == 0 and last is None:
+        code = 1   # nothing new was written: never pass off an older file
+    return code, log_path.read_text(encoding="utf-8", errors="replace")
+
+
 ERROR_RE = re.compile(r"SCRIPT ERROR|Parse Error|^ERROR:|Failed to load", re.M)
 ## Headless boots stop the engine while a music file still plays; the dummy audio
 ## driver never mixes again, so Godot reports that track as "still in use at exit".
@@ -2933,7 +2979,19 @@ def cmd_solo(args) -> None:
     if args.debug:
         out = out_dir / f"{v['aab']}-debug.apk"
         # A debug APK of the same preset, for a phone test before the bundle goes to Play.
-        code, log = run_godot("--export-debug", v["preset"], str(out), timeout=1800)
+        # The preset asks for a bundle (export_format=1) and Godot then refuses an .apk name: this run only
+        # gets the APK format (2026-12-25; --debug had never worked before).
+        before = PRESETS.read_bytes()
+        text = before.decode("utf-8")
+        at = text.index(f'name="{v["preset"]}"')
+        key = "gradle_build/export_format=1"
+        if key not in text[at:]:
+            raise ToolError(f"{v['preset']}: no {key} line")
+        try:
+            PRESETS.write_bytes((text[:at] + text[at:].replace(key, "gradle_build/export_format=0", 1)).encode("utf-8"))
+            code, log = run_android_export("--export-debug", v["preset"], out)
+        finally:
+            PRESETS.write_bytes(before)
     else:
         if not PLAY_KEY_INFO.is_file():
             raise ToolError(f"Play upload key info not found at {PLAY_KEY_INFO}")
@@ -2946,7 +3004,7 @@ def cmd_solo(args) -> None:
         out = out_dir / f"{v['aab']}.aab"
         # code, log = run_godot("--export-release", v["preset"], str(out), timeout=1800, env=env)
         # 2026-12-23: 30 minutes ran out while another checkout was using Godot too.
-        code, log = run_godot("--export-release", v["preset"], str(out), timeout=3600, env=env)
+        code, log = run_android_export("--export-release", v["preset"], out, env=env)
     if code != 0 or not out.is_file():
         print(log)
         raise ToolError("standalone export failed")

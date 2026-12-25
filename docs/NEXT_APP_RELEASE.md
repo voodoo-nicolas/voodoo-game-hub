@@ -11,6 +11,7 @@ When an item ships, move it to "Shipped" with the version, or delete the line.
 - **Spanish word "Sports" = "Deportes"** (2026-12-24, on master): `scripts/common/strings_es.gd`, from the Party games audit (Charades category).
 - **Bolt Towers hub pictures** (2026-12-24, branch `game/bolt-sort`): `media/hub/game_art/bolt_towers/` tile + hero, rendered from the game. Until then apps show its 🔩 icon.
 - **Digit Danger hub picture** (2026-12-24): `media/hub/game_art/digit_danger/` (code-drawn, until the owner makes art). Apps without it show the game's icon.
+- **Google Play achievements, app side** (2026-12-25, branch `ink-ninja/play-achievements`): `play_games.gd` (new), hooks in `store.gd` / `game_info.gd` / `solo.gd`, `addons/viral_play_games` in `project.godot`. Only the standalone Ink Ninja uses it; in the hub the node does not exist and the export adds nothing.
 - After 0.51.2: point The Runner 2's manifest entry `tile_art` / `hero_art` at its own pictures (`media/hub/game_art/runner2/`, in the app since 0.51.2). Apps older than that would lose the picture, so do it once most phones have updated.
 - **Standalone apps, app side** (2026-12-23, branch `claude/ink-ninja-standalone-play-89a19e`): `scripts/common/solo.gd` (new),
 - **IQ Test hub pack v26** (2026-12-24, LIVE): one scored test + Practice free, no account; more scored tests, section tests and the Speed Round with the subscription. Test: `tools/test_iq_hub_demo.gd`.

@@ -388,6 +388,9 @@ func build_account(body: Control, opts: Dictionary = {}) -> void:
 		links.append([tr("Sign in or create an account"), open_account])
 	if not owned:
 		links.append([tr("Restore purchase"), restore])
+	var play_games := get_node_or_null("/root/Store/PlayGames")
+	if play_games != null:
+		links.append([tr("Google Play achievements"), play_games.show_achievements])
 	links.append([tr("Privacy policy"), _open_privacy])
 	for l in links:
 		var b := Button.new()

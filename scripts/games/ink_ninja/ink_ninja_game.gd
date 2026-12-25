@@ -3103,19 +3103,31 @@ func _story_stage() -> int:
 	return 1 if sv == null else clampi(int(sv.get("stage", 1)), 1, Engine_.STAGES)
 
 ## The chapter card: a paper sheet with the title, the story lines and the objective.
+## Its height follows the story (owner 2026-12-25: on mission 1 the goal line sat on top of the
+## prologue's last line): title, story, goal, prompt, each in its own row, the sheet centred.
 func _draw_card(c: CanvasItem, sz: Vector2, k: float) -> void:
 	var font := ThemeDB.fallback_font
 	c.draw_rect(Rect2(Vector2.ZERO, sz), Color(pal.paper, 0.75))
 	var w := minf(sz.x * 0.7, 900.0 * k)
-	var r := Rect2((sz.x - w) / 2.0, sz.y * 0.18, w, sz.y * 0.6)
+	var fs := int(24 * k)
+	var text_h := _card_text_h(font, w - 80 * k, fs)
+	# A low or narrow screen: smaller story text before anything runs off the sheet.
+	while text_h + 262.0 * k > sz.y * 0.94 and fs > int(14 * k):
+		fs -= 1
+		text_h = _card_text_h(font, w - 80 * k, fs)
+	var h := maxf(sz.y * 0.6, text_h + 262.0 * k)
+	var r := Rect2((sz.x - w) / 2.0, clampf(sz.y * 0.48 - h / 2.0, sz.y * 0.03, maxf(sz.y * 0.03, sz.y * 0.97 - h)), w, h)
 	c.draw_rect(r, pal.moon)
 	c.draw_rect(r, pal.ink, false, 3.0 * k)
 	c.draw_line(r.position + Vector2(30, 92) * k, Vector2(r.end.x - 30 * k, r.position.y + 92 * k), pal.mid, 2.0 * k)
 	c.draw_string(font, r.position + Vector2(0, 64 * k), card_text[0], HORIZONTAL_ALIGNMENT_CENTER, w, int(40 * k), pal.ink)
-	c.draw_multiline_string(font, r.position + Vector2(40, 140) * k, card_text[1], HORIZONTAL_ALIGNMENT_LEFT, w - 80 * k, int(24 * k), -1, pal.near)
-	c.draw_string(font, Vector2(r.position.x, r.end.y - 70 * k), "▸ " + card_text[2], HORIZONTAL_ALIGNMENT_CENTER, w, int(28 * k), pal.ink)
+	c.draw_multiline_string(font, r.position + Vector2(40 * k, 116 * k + font.get_ascent(fs)), card_text[1], HORIZONTAL_ALIGNMENT_LEFT, w - 80 * k, fs, -1, pal.near)
+	c.draw_string(font, Vector2(r.position.x, r.end.y - 76 * k), "▸ " + card_text[2], HORIZONTAL_ALIGNMENT_CENTER, w, int(28 * k), pal.ink)
 	if card_t < 5.5 and fmod(anim_t, 1.0) < 0.7:
-		c.draw_string(font, Vector2(r.position.x, r.end.y - 24 * k), tr("Press any button"), HORIZONTAL_ALIGNMENT_CENTER, w, int(18 * k), pal.mid)
+		c.draw_string(font, Vector2(r.position.x, r.end.y - 26 * k), tr("Press any button"), HORIZONTAL_ALIGNMENT_CENTER, w, int(20 * k), pal.mid)
+
+func _card_text_h(font: Font, w: float, fs: int) -> float:
+	return font.get_multiline_string_size(card_text[1], HORIZONTAL_ALIGNMENT_LEFT, w, fs).y
 
 # ---------- skins ----------
 

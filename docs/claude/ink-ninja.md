@@ -138,6 +138,7 @@ Tests: `tools/test_ink_ninja.gd` (`godot --headless --script`), shots: `tools/sh
 ## Standalone app + boss fixes (2026-12-23)
 - Pack v25 LIVE in the hub 2026-12-23 with the boss fixes (pictures on their hit boxes, colour on every Hard boss pose). Hard test: `tools/test_ink_ninja_hard.gd` (bot, no test help, 24/24 won).
 - Ink Ninja also ships as its own Play app (`com.viral.inkninja`; `docs/standalone/ink_ninja/PLAN.md`, STANDARDS §21).
+- 2026-12-25 (b3): mission card (`_draw_card`) sizes itself to the story text (pictures: `tools/shot_ink_ninja_start.gd`); the badges are mirrored to Google Play in the standalone app (PLAN.md "Google Play achievements"). A new or renamed badge needs its row in `docs/standalone/ink_ninja/play_games/achievements.json` too (`tools/test_play_games.gd` fails without it).
   Game side: `_solo()`, `_solo_locked(stage)`, `_show_unlock()` (a kit card over the Landing), `_solo_options`
   (account section in ⚙ Options). Gates: the step to the next mission (`_after_pause`: back to the Landing with the
   card), Resume (`_load_saved_game`) and the Missions list (`_start_mission`). Free = `Config.SOLO` `free_levels` (4 = Act 1).

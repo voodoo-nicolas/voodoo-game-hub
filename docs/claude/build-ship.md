@@ -100,6 +100,8 @@ Why the PC lagged: it bundles every game at export, so game packs published afte
 
 - **Second app + every later one (2026-12-23):** IQ Test (`voodoo_iq`, `com.viral.iqtest`). Per app: `STANDALONE` entry in hub.py, `Config.SOLO` entry (`version` / `build` must equal `version_name` / `version_code`: lint), two `project.godot` lines (`run/main_scene.solo_<id>`, `window/handheld/orientation.solo_<id>`), `solo/<id>/launcher/` icons, a reviewer code (`python tools/solo_review.py <id>` -> the hash into `Config.SOLO` `"review"`, the code to the owner; STANDARDS §21.8). A new upload = raise `version_code` in hub.py AND `build` in config.gd.
 - `hub.py solo` adds the native debug symbols like `hub.py aab` (`add_native_symbols`; symbol files in `D:\code\worktrees\_godot_symbols`). No `mapping.txt`: minify is off, as for the hub (see "No deobfuscation file" above).
+- `hub.py solo` ends Godot itself once the file is written and has not changed for 60 s (`run_android_export`, 2026-12-25: it stayed open 32 minutes and held the shared lock). `--debug` builds an APK (it switches the preset to APK for that run only).
+- Google Play achievements of a standalone app: `solo/<id>/play_games.json` (ids from Play Console) + `python tools/play_achievements.py plugin | zip <id> | ids <id> <xml>`; without a project id nothing of Google Play Games is in the build.
 
 ## Fresh worktree: before `apk` / `aab` (found 2026-12-23)
 - `aab` needs the Gradle template: unzip `%APPDATA%/Godot/export_templates/4.7.2.stable/android_source.zip` into

@@ -674,6 +674,7 @@ func _save() -> void:
 	SaveUtil.write(save_path, stats)
 	if _cloud:
 		_cloud.saved()
+	_push_play_games()
 	for def in got:
 		_toast_achievement(def)
 	if not got.is_empty():
@@ -1156,6 +1157,13 @@ func _cloud_loaded() -> void:
 	if data is Dictionary:
 		stats = data
 		Achievements.check(consts, stats)
+		_push_play_games()
+
+## A standalone app with Google Play Games: the badges go there too (play_games.gd; absent elsewhere).
+func _push_play_games() -> void:
+	var pg := get_node_or_null("/root/Store/PlayGames")
+	if pg != null:
+		pg.push(str(consts.get("ID", "")), stats)
 
 ## Lower-is-better record keys (times, fewest moves...); everything else numeric keeps the max.
 static func _lower_better(key: String) -> bool:

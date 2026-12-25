@@ -12,8 +12,8 @@ State 2026-12-23: bundle built, **not uploaded** (chat does the Play Console ste
 | Unlock | in-app product `inkninja_unlock`, bought once, **USD 3.99** (owner 2026-12-23 18:29; was 1.99; set in Play Console; the app shows Play's price) |
 | Hub subscribers | play the full game free while subscribed (sign in with the hub account) |
 | Ads | none. One first-party door to the hub ("More games →" on the Landing; repeated on the unlock card) |
-| Play Games Services | no |
-| Version | 1.0.0, version code 2 (b2: reviewer unlock, native debug symbols) |
+| Play Games Services | achievements only, from b3 (owner 2026-12-25); b1 / b2: no |
+| Version | b2 = 1.0.0, code 2 (launch build: reviewer unlock, native debug symbols); b3 = 1.1.0, code 3 (Google achievements, mission-start card) |
 
 ## Go / no-go (skill §1)
 Content depth 4 (24 missions, 3 difficulties) · replay 3 (daily / weekly objectives, Hard, records) · art identity 5
@@ -107,3 +107,22 @@ Options > Account: tap the version line 7 times, a field appears, type the code,
 phone (same effect as the purchase; Play Billing is not changed, licence testers still buy with test cards). The
 code is not in the repo (only its SHA-256): the owner has it (`solo-review-codes.txt` beside the keystores) and
 types it into Play Console "App access". Tested on PC (`tools/test_solo_review.gd`), not on a phone.
+
+## Google Play achievements (b3, owner 2026-12-25)
+- The game's 24 badges are mirrored to Google Play Games: same names, same points (1000; Google's most is 2000). One
+  way: the game's badges stay the truth. `scripts/common/play_games.gd` (node `/root/Store/PlayGames`), Android side
+  `addons/viral_play_games` (source `tools/play_games_plugin`, Google's `play-services-games-v2`), Options > Account >
+  "Google Play achievements". No saved games, no Google leaderboard, no player name or id read by the app.
+- Off until `solo/ink_ninja/play_games.json` holds the project id: a build without it carries no Google library.
+- List: `play_games/achievements.json`. Import file: `play_games/ink_ninja_achievements.zip`
+  (`python tools/play_achievements.py zip ink_ninja`; icons = the game's own pictures in an ink ring).
+- Play Console, in this order: Grow users > Play Games Services > Setup and management > Configuration: new project
+  ("No, my game doesn't use Google APIs" makes its own cloud project) -> OAuth consent screen (scopes `games`,
+  `games_lite`), published -> Credentials: Android, `com.viral.inkninja`, SHA-1 of the **app signing key** (Play
+  Console > App signing), a second one with the upload key's SHA-1 for builds installed by hand -> Achievements >
+  Import -> Get resources (XML) -> `python tools/play_achievements.py ids ink_ninja <file>` -> build -> testers ->
+  publish the Play Games project before the release goes out.
+- **Data safety changes with b3**: Google signs the player in by itself at the start, so with b3 "nothing is collected
+  without an account" is no longer true. Google lists for its library: gamer profile, achievements, analytics and
+  diagnostics; encrypted in transit. Update the form and the privacy policy (legal text: owner) with that release.
+- Test: `tools/test_play_games.gd` (list = the game's badges and points; nothing sent before sign-in, each badge once).
