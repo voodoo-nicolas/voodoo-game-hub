@@ -335,7 +335,7 @@
     "death": {"version": 14, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/death.pck", "scene": "res://scenes/games/death/death.tscn", "updated": "2026-12-24"},
     "runner2": {"version": 5, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/runner2.pck", "scene": "res://scenes/games/runner2/runner2.tscn", "updated": "2026-12-24"},
     "road_rage": {"version": 4, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/road_rage.pck", "scene": "res://scenes/games/road_rage/road_rage.tscn", "updated": "2026-12-24"},
-    "bolt_towers": {"version": 1, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/bolt_towers.pck", "scene": "res://scenes/games/bolt_towers/bolt_towers.tscn"},
+    "bolt_towers": {"version": 2, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/bolt_towers.pck", "scene": "res://scenes/games/bolt_towers/bolt_towers.tscn", "updated": "2026-12-25"},
     "digit_danger": {"version": 1, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/digit_danger.pck", "scene": "res://scenes/games/digit_danger/digit_danger.tscn", "updated": "2026-12-24"}
   }
 }
