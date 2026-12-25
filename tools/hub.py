@@ -1384,6 +1384,7 @@ NO_HELPS = {
     "voodoo_iq": "a scored test: a help would change what the score means",
     "trace_it": "a tracing tool with no score or fail state",
     "trivia_battle": "head to head on one phone: a help favours one player",
+    "sketch_it": "teams against each other on one phone: more time would favour one team (money model, 2026-12-25)",
     "war": "pure luck, no choices to help with",
     "bunco": "pure luck, no choices to help with",
     "video_poker": "the free Coach (Options) already advises every decision",
