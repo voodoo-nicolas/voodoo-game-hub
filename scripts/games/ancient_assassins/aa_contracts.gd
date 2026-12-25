@@ -40,7 +40,7 @@ func _wide() -> bool:
 
 ## Everything shrinks together when the trail has little height (text size Extra large, a squat window).
 func _k() -> float:
-	return 1.0 if _wide() else clampf(size.y / 520.0, 0.55, 1.0)
+	return clampf((size.y - 90.0) / 110.0, 0.5, 1.0) if _wide() else clampf(size.y / 520.0, 0.55, 1.0)
 
 func _r() -> float:
 	return NODE_R * _k()
@@ -51,7 +51,7 @@ func at(i: int) -> Vector2:
 	var u := float(i) / n
 	var sway := sin(i * 1.9 + 0.6)
 	if _wide():
-		return Vector2(lerpf(_r() + 40.0, size.x - _r() - 40.0, u), size.y * (0.5 + 0.2 * sway))
+		return Vector2(lerpf(_r() + 40.0, size.x - _r() - 40.0, u), size.y * 0.5 + maxf(0.0, minf(size.y * 0.2, size.y * 0.5 - 46.0 - _r())) * sway)
 	return Vector2(size.x * (0.5 + 0.27 * sway), lerpf(size.y - _r() - 26.0, _r() + 8.0, u))
 
 func _gui_input(ev: InputEvent) -> void:
@@ -97,6 +97,12 @@ func _draw() -> void:
 	pts.append(at(stops.size() - 1))
 	cols.append(cols[cols.size() - 1])
 	draw_polyline_colors(pts, cols, 5.0, true)
+	var n_gaps := maxi(1, stops.size() - 1)
+	var low_y := 0.0
+	var high_y := size.y
+	for i in stops.size():
+		low_y = maxf(low_y, at(i).y)
+		high_y = minf(high_y, at(i).y)
 	for i in stops.size():
 		var s: Dictionary = stops[i]
 		var c := at(i)
@@ -123,23 +129,21 @@ func _draw() -> void:
 		var right := c.x < size.x * 0.5
 		var room := (size.x - c.x if right else c.x) - _r() - 16.0
 		if _wide():
-			room = size.x / stops.size() * 1.8
+			room = (size.x - _r() * 2.0 - 80.0) / n_gaps * 2.0 - 20.0   # every second name shares a line
 		var label := "%d · %s" % [i + 1, str(s.place)]   # the game passes it translated
 		var fs := _fit(font, label, int(25 * _k()), room - 16.0)
 		var tw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var tp := Vector2(c.x + _r() + 12.0 if right else c.x - _r() - 12.0 - tw, c.y - 2.0)
 		if _wide():
-			tp = Vector2(c.x - tw / 2.0, c.y + _r() + 30.0 if i % 2 == 0 else c.y - _r() - 34.0)   # under / over in turn
-		var tc := (GOLD if sel else Color("f3e6c8")) if open else Color(1, 1, 1, 0.62)
-		# a dark plate behind the name and stars: readable over the picture
-		var plate := StyleBoxFlat.new()
-		plate.bg_color = Color(0.03, 0.04, 0.03, 0.62)
-		plate.set_corner_radius_all(10)
+			# under / over all the stops in turn, so a name never runs into the next stop
+			tp = Vector2(clampf(c.x - tw / 2.0, 4.0, size.x - tw - 4.0), low_y + _r() + 26.0 if i % 2 == 0 else high_y - _r() - 34.0)
+			draw_line(Vector2(c.x, c.y + _r() + 3.0) if i % 2 == 0 else Vector2(c.x, high_y - _r() - 8.0),
+				Vector2(c.x, low_y + _r() + 6.0) if i % 2 == 0 else Vector2(c.x, c.y - _r() - 3.0), Color(1, 1, 1, 0.25), 2.0)
+		var tc := (GOLD if sel else Color("f3e6c8")) if open else Color(1, 1, 1, 0.8)
+		# §19f: no plate behind the name (one each until 2026-12-24); a gold line under the picked one
 		if sel:
-			plate.border_color = Color(GOLD, 0.8)
-			plate.set_border_width_all(2)
-		draw_style_box(plate, Rect2(tp.x - 8.0, tp.y - fs - 2.0, maxf(tw, 70.0) + 16.0, fs + 34.0))
-		draw_string_outline(font, tp, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0, 0, 0, 0.75))
+			draw_line(Vector2(tp.x, tp.y + 34.0), Vector2(tp.x + maxf(tw, 70.0), tp.y + 34.0), Color(GOLD, 0.9), 3.0)
+		draw_string_outline(font, tp, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(0, 0, 0, 0.85))
 		draw_string(font, tp, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tc)
 		var sx := tp.x + 10.0 if (right or _wide()) else tp.x + tw - 10.0 - 48.0
 		for k in 3:
