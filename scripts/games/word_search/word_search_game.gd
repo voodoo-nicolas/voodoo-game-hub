@@ -6,6 +6,7 @@ extends Control
 const MenuStyles = preload("res://scripts/games/word_search/menu_styles.gd")
 const WSEngine = preload("res://scripts/games/word_search/word_search_engine.gd")
 const HomeKit = preload("res://scripts/games/word_search/home_kit.gd")
+const Extras = preload("res://scripts/games/word_search/game_extras.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const SoundLib = preload("res://scripts/games/word_search/sound_lib.gd")
 # Recorded sounds from the shared library (2026-12-16 audit); the rest stay on the Sfx autoload.
@@ -23,11 +24,16 @@ const HIGHLIGHTS := [Color(1, 0.4, 0.4, 0.45), Color(0.4, 0.8, 1, 0.45), Color(0
 	Color(1, 0.5, 0.8, 0.45)]
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var help_btn: Button
+var helped := false   # a 💡 was used in this one: it sets no records, for anybody
 var home  # HomeKit: Home screen + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: WSEngine
 var board: Control
 var theme_label: Label
 var list_label: RichTextLabel
+var list_box: MarginContainer
+var status_box: MarginContainer
 var status_label: Label
 var level: int = 1
 var started := false  # a puzzle is on (not just the one behind Home)
@@ -44,12 +50,17 @@ func _ready() -> void:
 	_build_ui()
 	_start_new_game()
 	started = false
+	var m = get_node_or_null("/root/Music")
+	if m:
+		m.play("calm", self, 1, 2.0)
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -69,6 +80,7 @@ func _build_ui() -> void:
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.add_theme_font_size_override("font_size", 30)
 	pause_btn.pressed.connect(_on_pause_home)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	var title := Label.new()
 	title.text = tr("🔍 Word Search")
@@ -76,10 +88,18 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_word))
+	bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 	var new_btn := Button.new()
 	new_btn.text = tr("New")
 	new_btn.add_theme_font_size_override("font_size", 26)
 	new_btn.pressed.connect(_start_new_game)
+	extras.bare([new_btn])
 	bar.add_child(new_btn)
 
 	theme_label = Label.new()
@@ -100,6 +120,7 @@ func _build_ui() -> void:
 	lm.add_theme_constant_override("margin_left", 30)
 	lm.add_theme_constant_override("margin_right", 30)
 	root.add_child(lm)
+	list_box = lm
 	list_label = RichTextLabel.new()
 	list_label.bbcode_enabled = true
 	list_label.fit_content = true
@@ -118,6 +139,7 @@ func _build_ui() -> void:
 	sm.add_theme_constant_override("margin_bottom", 24)
 	sm.add_child(status_label)
 	root.add_child(sm)
+	status_box = sm
 
 	win_dialog = UI.build_dialog(tr("All found!"), [
 		{"text": tr("Next Puzzle"), "action": _start_new_game},
@@ -135,6 +157,7 @@ func _build_ui() -> void:
 
 func _start_new_game() -> void:
 	started = true
+	helped = false
 	engine.new_puzzle(TranslationServer.get_locale().begins_with("es"), -1, level)
 	if info:
 		info.start_clock()
@@ -175,6 +198,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -273,15 +297,18 @@ func _after_found() -> void:
 		var secs := 0.0
 		var record := false
 		if info:
-			info.add("Puzzles solved")
 			info.celebrate("Solved!")
 			secs = info.stop_clock()
+		if info and not helped:   # one rule for everybody: a puzzle with a hint sets no records
+			info.add("Puzzles solved")
 			record = info.low("Best time (%s)" % WSEngine.LEVELS[engine.level].name, secs)
 		win_dialog.get_meta("message_label").text = tr("You found all %d words.") % engine.words.size()
 		if info:
 			win_dialog.get_meta("message_label").text += "\n" + tr("Time: %d:%02d") % [int(secs) / 60, int(secs) % 60]
 			if record:
 				win_dialog.get_meta("message_label").text += "  ·  " + tr("New best!")
+			if helped:
+				win_dialog.get_meta("message_label").text += "\n" + tr("Solved with a hint: no records.")
 		win_dialog.visible = true
 	else:
 		_sfx("letter_right")
@@ -308,6 +335,11 @@ func _build_home() -> void:
 		"landing_colors": [Color("0a2a4a"), Color("1f6aa0")],
 		"menu_font": true,
 		"help": preload("res://scripts/games/word_search/word_search_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.CYAN,
 		"subtitle": "Find every hidden word in the grid.",
@@ -322,9 +354,14 @@ func _build_home() -> void:
 		"restart": _start_new_game,
 		"helps": [{"text": "💡 Hint", "how": "Finds one of the words for you.", "action": _help_word}],
 		"board": "Puzzles solved",
-		"board_note": "Puzzles solved, every level.",
+		"board_note": "Puzzles solved without a hint, every level.",
 	})
 	add_child(home)
+	extras.split(board, [theme_label, list_box, status_box], 0.7)
+	extras.setup(self, home, {"id": "word_search", "in_run": func(): return started and not win_dialog.visible, "hide": [board, list_label]})
+	extras.tidy(win_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -367,7 +404,7 @@ func _save_game() -> void:
 	for w in engine.words:
 		ws.append({"word": w.word, "x": w.start.x, "y": w.start.y, "dx": w.dir.x, "dy": w.dir.y, "found": w.found})
 	var secs = info.get("_clock") if info else null
-	SaveUtil.write(SAVE_PATH, {"level": engine.level, "theme": engine.theme, "grid": engine.grid, "words": ws,
+	SaveUtil.write(SAVE_PATH, {"level": engine.level, "theme": engine.theme, "grid": engine.grid, "words": ws, "helped": helped,
 		"secs": float(secs) if secs != null else 0.0})
 
 func _load_saved_game() -> void:
@@ -377,6 +414,7 @@ func _load_saved_game() -> void:
 		return
 	level = clampi(int(d.get("level", 1)), 0, WSEngine.LEVELS.size() - 1)
 	_start_new_game()  # sets up the level, clock and labels; the saved puzzle replaces it
+	helped = bool(d.get("helped", false))
 	engine.theme = str(d.theme)
 	engine.grid = []
 	for ch in d.grid:
@@ -403,9 +441,43 @@ func _help_word() -> bool:
 			left.append(w)
 	if left.is_empty():
 		return false
+	helped = true
 	var w: Dictionary = left.pick_random()
 	if engine.try_select(w.start, w.start + w.dir * (w.word.length() - 1)) < 0:
 		return false
 	_after_found()
 	board.queue_redraw()
 	return true
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	list_label.add_theme_font_size_override("normal_font_size", 22 if low else 28)
+	for lab in [theme_label, status_label]:
+		lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wide else TextServer.AUTOWRAP_OFF
+	list_box.add_theme_constant_override("margin_left", 6 if wide else 30)
+	list_box.add_theme_constant_override("margin_right", 6 if wide else 30)
+	status_box.add_theme_constant_override("margin_bottom", 4 if low else 24)
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_level.bind(1))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_level(0)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	for w in engine.words:
+		w.found = true
+	_after_found()

@@ -5,6 +5,7 @@ extends Control
 
 const AnEngine = preload("res://scripts/games/anagrams/anagrams_engine.gd")
 const HomeKit = preload("res://scripts/games/anagrams/home_kit.gd")
+const Extras = preload("res://scripts/games/anagrams/game_extras.gd")
 const MenuStyles = preload("res://scripts/games/anagrams/menu_styles.gd")
 ## Recorded sounds from the shared library (tile taps, solved word); a miss stays synth.
 const SoundLib = preload("res://scripts/games/anagrams/sound_lib.gd")
@@ -23,7 +24,10 @@ const COLOR_USED := Color(0.35, 0.35, 0.42)
 const COLOR_INK := Color.WHITE
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var helped := false   # a 💡 was used in this one: it sets no records, for anybody
+var started := false  # a round is on (not just the one behind the Landing)
 var home  # HomeKit: Home screen + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: AnEngine
 var progress_label: Label
 var answer_label: Label
@@ -48,12 +52,18 @@ func _ready() -> void:
 		best = int(data.get("best", 0))
 	_build_ui()
 	_start_new_game()
+	started = false   # only the round behind the Landing: closing the app there used to save it over the real one
+	var m = get_node_or_null("/root/Music")
+	if m:
+		m.play("calm", self, 4, 2.0)
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -73,6 +83,7 @@ func _build_ui() -> void:
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
+	extras.bare([hub_btn])   # §19f: no boxes
 	bar.add_child(hub_btn)
 	var title := Label.new()
 	title.text = tr("🔀 Anagrams")
@@ -89,6 +100,7 @@ func _build_ui() -> void:
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.add_theme_font_size_override("font_size", 26)
 	restart_btn.pressed.connect(_start_new_game)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	progress_label = Label.new()
@@ -113,6 +125,7 @@ func _build_ui() -> void:
 	root.add_child(feedback_label)
 
 	tiles_box = HBoxContainer.new()
+	tiles_box.set_meta("game_pieces", true)
 	tiles_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	tiles_box.add_theme_constant_override("separation", 8)
 	root.add_child(tiles_box)
@@ -162,9 +175,12 @@ func _button(text: String, action: Callable) -> Button:
 	b.custom_minimum_size = Vector2(128, 76)
 	b.add_theme_font_size_override("font_size", 26)
 	b.pressed.connect(action)
+	extras.bare([b])   # §19f: words, no boxes
 	return b
 
 func _start_new_game() -> void:
+	started = true
+	helped = false
 	engine.new_round(TranslationServer.get_locale().begins_with("es"))
 	end_dialog.visible = false
 	_new_word()
@@ -176,7 +192,7 @@ func _new_word() -> void:
 		t.queue_free()
 	tiles = []
 	var n: int = engine.letters.size()
-	var w: float = min(96.0, (get_viewport_rect().size.x - 40.0) / n - 8.0)
+	var w: float = min(66.0 if extras.is_low else 96.0, (get_viewport_rect().size.x - 40.0) / n - 8.0)
 	for i in n:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(w, w * 1.15)
@@ -196,6 +212,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -213,7 +230,7 @@ func _render() -> void:
 	for k in engine.target.length():
 		shown += (engine.letters[picked[k]] if k < picked.size() else "_") + " "
 	answer_label.text = shown.strip_edges()
-	for i in tiles.size():
+	for i in mini(tiles.size(), engine.letters.size()):   # the next word can be shorter than the tiles still on screen
 		var used: bool = picked.has(i)
 		tiles[i].text = engine.letters[i]
 		tiles[i].disabled = used
@@ -264,6 +281,11 @@ func _check() -> void:
 func _advance() -> void:
 	if engine.is_over():
 		SaveUtil.delete(SAVE_PATH)
+		if helped:   # one rule for everybody: a round with a hint sets no records
+			end_dialog.get_meta("message_label").text = tr("Score: %d") % engine.score + "\n" + tr("Played with a hint: no records.")
+			end_dialog.visible = true
+			_render()
+			return
 		if engine.score > best:
 			best = engine.score
 			SaveUtil.write(BEST_PATH, {"best": best})
@@ -309,6 +331,7 @@ func _on_hint() -> void:
 func _hint_now() -> bool:
 	if engine.is_over() or locked >= engine.target.length() - 1:
 		return false
+	helped = true
 	engine.hints += 1
 	locked += 1
 	# rebuild: first `locked` letters of the answer, taken from the tiles
@@ -344,6 +367,11 @@ func _build_home() -> void:
 		"landing_colors": [Color("0b1f24"), Color("163a3c")],
 		"menu_color": Color("e8b04a"),
 		"help": preload("res://scripts/games/anagrams/anagrams_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.GOLD,
 		"subtitle": "Unscramble the letters. Ten words a round.",
@@ -354,9 +382,12 @@ func _build_home() -> void:
 		"resume_text": _resume_text,
 		"restart": _start_new_game,
 		"helps": [{"text": "💡 Hint", "how": "Places the next letter of the answer.", "action": _hint_now}],
-		"board_note": "Your best round: 10 points per letter, halved on hinted words.",
+		"board_note": "Your best round without a hint: 10 points per letter.",
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "anagrams", "in_run": func(): return started and not engine.is_over(), "hide": [tiles_box, answer_label]})
+	extras.tidy(end_dialog)
+	extras.fitted.connect(_on_fit)
 	home.track_help_button(hint_btn, "💡 Hint")
 
 func _on_pause_home() -> void:
@@ -382,10 +413,10 @@ func _notification(what: int) -> void:
 		_save_game()
 
 func _save_game() -> void:
-	if engine == null or engine.is_over() or engine.target == "":
+	if engine == null or not started or engine.is_over() or engine.target == "":
 		return
 	SaveUtil.write(SAVE_PATH, {"queue": engine.queue, "target": engine.target, "letters": engine.letters,
-		"index": engine.index, "score": engine.score, "hints": engine.hints, "spanish": engine.spanish, "locked": locked})
+		"index": engine.index, "score": engine.score, "hints": engine.hints, "spanish": engine.spanish, "locked": locked, "helped": helped})
 
 ## From Home: a fresh round replaces any saved one.
 func _new_round() -> void:
@@ -401,6 +432,8 @@ func _load_saved_game() -> void:
 	if d == null or str(d.get("target", "")) == "":
 		_start_new_game()
 		return
+	started = true
+	helped = bool(d.get("helped", false))
 	engine.spanish = bool(d.get("spanish", false))
 	engine.queue = Array(d.get("queue", []))
 	engine.target = str(d.target)
@@ -423,3 +456,37 @@ func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	tiles_box.get_parent().add_theme_constant_override("separation", 6 if low else 22)
+	answer_label.add_theme_font_size_override("font_size", 44 if low else 64)
+	if not tiles.is_empty():
+		var w: float = min(66.0 if low else 96.0, (size.x - 40.0) / tiles.size() - 8.0)
+		for t in tiles:
+			t.custom_minimum_size = Vector2(w, w * 1.15)
+			t.add_theme_font_size_override("font_size", int(w * 0.55))
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_round)
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_round()
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	while not engine.is_over():
+		engine.submit(engine.target)
+	_advance()

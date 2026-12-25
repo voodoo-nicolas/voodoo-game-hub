@@ -19164,5 +19164,8 @@
  "Stars earned on campaign levels, without a daily help.": "Estrellas ganadas en los niveles de la campaña, sin la ayuda diaria.",
  "⏭ Skip opens the next level. The level you skip gives no stars until you build it.": "⏭ Saltar abre el siguiente nivel. El nivel que saltas no da estrellas hasta que lo construyas.",
  "Opens the next level without building this one. The level you skip gives no stars until you build it.": "Abre el siguiente nivel sin construir este. El nivel que saltas no da estrellas hasta que lo construyas.",
- "%d bolts": "%d rayos"
+ "%d bolts": "%d rayos",
+  "daily-%d": null,
+  "classic-%03d": null,
+  "Box": null
 }

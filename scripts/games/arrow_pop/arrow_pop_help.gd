@@ -13,7 +13,8 @@ const HOW := [
 	"Stars: 3 for a level with no bump, 2 with one, 1 otherwise.",
 	"Boards grow, colours are added and the order you must fire in gets longer as you go.",
 	"Turn on Color-blind shapes in the setup screen: every colour then gets its own mark.",
-	"⏸ pauses and keeps the board; Resume on the Landing carries on.",
+	"A level cleared with a 💡 Hint opens the next one, but wins no stars and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The board is hidden while paused.",
 ]
 const TIPS := [
 	"Look along each arrow's line before you tap: any other colour in the way means \"not yet\".",

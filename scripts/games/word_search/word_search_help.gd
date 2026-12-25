@@ -11,7 +11,8 @@ const HOW := [
 	"Medium (10 × 10, 8 words) and Hard (14 × 14, 12 words) also hide words backwards.",
 	"Drag from the first letter to the last letter of a word to mark it.",
 	"Find all the words to finish the puzzle.",
-	"⏸ pauses and keeps the puzzle; Resume on the Home screen picks it up.",
+	"A puzzle solved with a 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The words are hidden while paused.",
 ]
 const TIPS := [
 	"Look for rare letters like Q, X, Z or J — they stand out.",
