@@ -40,7 +40,12 @@ var drag_ball_x := 0.0
 var splats: Array = []       # [world pos, colour, age]
 var popup := ""
 var popup_t := 0.0
-var saves := 0
+var helped := false          # ❤ Continue was used in this run: it raises no record
+var run_paid := 0            # coins this run has paid so far
+var matches_counted := 0     # matches already in the "Colour matches" stat
+var cont_btn: Button
+var again_btn: Button
+var shop_note: Label
 var mode := "classic"        # "classic" or "reloaded"
 var climb
 var world
@@ -115,6 +120,7 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
+	_bare(pause_btn, Color.WHITE)
 	bar.add_child(pause_btn)
 	score_label = Label.new()
 	score_label.add_theme_font_size_override("font_size", 40)
@@ -125,6 +131,7 @@ func _build_ui() -> void:
 	spacer.custom_minimum_size = Vector2(76, 0)
 	bar.add_child(spacer)
 	end_dialog = UI.build_dialog("", [
+		{"text": "❤", "action": _on_continue},
 		{"text": tr("Play again"), "action": _new_game},
 		{"text": tr("🛒 Shop"), "action": _open_shop},
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
@@ -132,6 +139,13 @@ func _build_ui() -> void:
 	add_child(end_dialog)
 	win_dialog = _make_win_dialog()
 	add_child(win_dialog)
+	for d in [end_dialog, win_dialog]:   # §19f: one box a card, the main step
+		var bs: Array = (d.get_meta("message_label") as Control).get_parent().get_children().filter(func(n): return n is Button)
+		if d == end_dialog:
+			cont_btn = bs.pop_front()
+			again_btn = bs[0]
+		for k in range(1, bs.size()):
+			_bare(bs[k], Color.WHITE)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
@@ -140,7 +154,8 @@ func _build_ui() -> void:
 		# "landing_style": MenuStyles,
 		"art": "res://games/bouncy_ball/landing_bg.jpg",
 		"art_title": [0.1, 0.21],
-		"title": " ",
+		"title": HELP.TITLE,
+		"art_only_title": true,   # the painted title is the title, in every window
 		"title_colors": PAD_COLORS,
 		"landing_colors": [Color("1a1030"), Color("2a1650")],
 		"menu_color": Color("3dc8ff"),
@@ -164,10 +179,24 @@ func _build_ui() -> void:
 			{"text": "▶  " + tr("Hard"), "action": _start.bind(2)},
 		],
 		"restart": _new_game,
-		"helps": [{"text": "🪂 Safety net", "how": "The next time you fall, a bounce pad catches you once (Reloaded: the next fall costs no heart).", "action": _help_net}],
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"records": true,
+		# One help (money model, owner 2026-12-23). Until 2026-12-24: 🪂 Safety net, the next fall caught once.
+		"daily_helps": true,
+		"helps": [{"text": "❤ Continue", "how": "When a climb ends, carry on from there: a pad catches the ball (Reloaded: one heart on your last safe ledge). Once a run. Your records stay as they were before the Continue.", "action": _help_continue, "pause": false}],
 		"board": "Best height",
 	})
 	add_child(home)
+	home.resized.connect(_fit_art)
+	_fit_art.call_deferred()
+	for l in home.find_children("*", "Label", true, false):
+		if (l as Label).text == tr("Climb the castle tower. Jump the gaps. Reach the flag."):
+			l.modulate.a = 0.0   # it stood on the painted title (its room stays, so the buttons start below)
+	for b in home.find_children("*", "Button", true, false):
+		if (b as Button).text.begins_with("←"):   # its box covered the painted title
+			_bare(b, Color.WHITE)
+	home.track_help_button(cont_btn, "❤ Continue")
 	_add_mode_switch()
 	if info:
 		add_child(info)
@@ -209,16 +238,85 @@ func _new_game() -> void:
 		return
 	engine.reset(0, diff)
 	started = true
-	saves = 0
+	_clean_run()
 	splats.clear()
 	end_dialog.visible = false
 	_update()
 
-func _help_net() -> void:
-	saves += 1
+## The title is painted at the top of the key art: in a wide window the kit's centred crop cut it
+## off and the menu column stood on it. There the picture hangs from the top edge beside the column.
+var art_fade: TextureRect
+
+func _fit_art() -> void:
+	var left := 0.0
+	if home.size.x > home.size.y * 1.2:
+		for b in home.find_children("*", "Button", true, false):
+			if (b as Button).text.begins_with("▶"):
+				left = (b as Control).get_global_rect().end.x - home.global_position.x
+				break
+	for t in home.find_children("*", "TextureRect", true, false):
+		var tex: Texture2D = (t as TextureRect).texture
+		if tex == null or tex.resource_path != "res://games/bouncy_ball/landing_bg.jpg":
+			continue
+		var ts := tex.get_size()
+		var w: float = home.size.x - left
+		var k: float = maxf(w / ts.x, home.size.y / ts.y)
+		t.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		t.position = Vector2(left + (w - ts.x * k) / 2.0, 0.0)
+		t.size = ts * k
+		if art_fade == null:
+			var g := Gradient.new()   # plain ground under the column, melting into the picture
+			g.set_color(0, HomeKit.BG)
+			g.set_color(1, Color(HomeKit.BG, 0.0))
+			g.add_point(0.8, HomeKit.BG)
+			var gt := GradientTexture2D.new()
+			gt.gradient = g
+			art_fade = TextureRect.new()
+			art_fade.texture = gt
+			art_fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			art_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			t.add_sibling(art_fade)
+		art_fade.visible = left > 0.0
+		art_fade.position = Vector2.ZERO
+		art_fade.size = Vector2(left * 1.25, home.size.y)
+		return
+
+## A button as bare text (§19f).
+func _bare(b: Button, col: Color, line := false) -> void:
+	HomeKit.bare_button(b, col, line)
+	for key in ["font_color", "font_focus_color", "font_hover_color"]:
+		b.add_theme_color_override(key, col)
+	b.add_theme_color_override("font_disabled_color", Color(0.75, 0.75, 0.8, 0.5))
+	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	b.add_theme_constant_override("outline_size", 7)
+
+func _on_continue() -> void:
+	home.try_help(_help_continue)
+
+## ❤ Continue on the end card, once a run. False = nothing spent.
+func _help_continue() -> bool:
+	if started or helped or not (climb.over if mode == "reloaded" else engine.over):
+		return false
+	helped = true
 	if mode == "reloaded":
-		climb.shield += 1
-		saves = 0
+		climb.go_on()
+		holding = false
+	else:
+		engine.over = false
+		engine.y = engine.cam + 0.05
+		engine.vy = BbEngine.MATCH_BOUNCE
+		dragging = false
+	started = true
+	end_dialog.visible = false
+	popup = tr("❤ Go on!")
+	popup_t = 0.8
+	_update()
+	return true
+
+func _clean_run() -> void:
+	helped = false
+	run_paid = 0
+	matches_counted = 0
 
 func _new_climb() -> void:
 	climb.jump_rank = _up("jump")
@@ -230,6 +328,7 @@ func _new_climb() -> void:
 	climb.reset(lv, _up("hearts"))
 	world.rebuild()
 	started = true
+	_clean_run()
 	holding = false
 	var th: Dictionary = World.theme_of(climb.level)
 	popup = tr("Level %d") % climb.level + " · " + tr(str(th.name))
@@ -336,14 +435,7 @@ func _process(delta: float) -> void:
 				"ring":
 					_sfx("powerup")
 				"fall":
-					if saves > 0:
-						saves -= 1
-						engine.over = false
-						engine.y = engine.cam + 0.05
-						engine.vy = BbEngine.MATCH_BOUNCE
-						_sfx("powerup")
-					else:
-						_game_over()
+					_game_over()
 		_update()
 	field.queue_redraw()
 
@@ -413,30 +505,33 @@ func _climb_over(won: bool) -> void:
 	var msg := ""
 	if won:
 		_sfx("win")
-		_pay(climb.coins + 5 + lv)
+		_pay(_due() + 5 + lv)
 		progress["level"] = maxi(int(progress.get("level", 1)), lv + 1)
 		progress["best_level"] = maxi(int(progress.get("best_level", 0)), lv)
 		_write_progress()
 		msg = tr("Level %d climbed!") % lv
 		if info:
-			info.high("Best level (Reloaded)", lv)
+			if not helped:   # records stay as they were before a Continue
+				info.high("Best level (Reloaded)", lv)
 			info.celebrate(msg)
 	else:
 		SoundLib.play(self, "impact/soft_heavy")
-		_pay(climb.coins)
-		if info and info.has_method("fail"):
+		_pay(_due())
+		if info and info.has_method("fail") and not helped:
 			info.fail()
 		msg = tr("Out of hearts on level %d.") % lv + "\n" + tr("Progress: %d%%") % int(climb.progress() * 100.0)
 		if not climb.can_climb(lv):
 			msg += "\n" + tr("Too steep? Upgrade Jump Power in the 🛒 Shop")
-	if info:
+	if helped:
+		msg += "\n" + tr("Records count from before the Continue.")
+	elif info:
 		info.add("Games played")
 	msg += "\n" + _paid_text()
 	var dlg: Control = win_dialog if won else end_dialog
-	dlg.get_meta("message_label").text = msg
+	_card_text(dlg, msg)
 	var t := create_tween()
 	t.tween_interval(0.5 if won else 0.8)
-	t.tween_callback(dlg.show)
+	t.tween_callback(_show_card.bind(dlg))
 
 func _game_over() -> void:
 	started = false
@@ -444,20 +539,73 @@ func _game_over() -> void:
 	var h := int(engine.best_y * 10.0)
 	var msg := tr("Height: %d") % h + "\n" + tr("Score: %d") % engine.score() + " · " + tr("Best combo ×%d") % engine.best_combo
 	if info:
+		info.add("Colour matches", engine.matches - matches_counted)
+		matches_counted = engine.matches
+	if helped:
+		msg += "\n" + tr("Records count from before the Continue.")
+	elif info:
 		info.add("Games played")
-		info.add("Colour matches", engine.matches)
 		info.high("Best combo", engine.best_combo)
 		info.high("Best score (%s)" % DIFF_NAMES[diff], engine.score())
 		if info.high("Best height", h):
 			msg += "\n" + tr("New best!")
 			info.celebrate(tr("New best!"))
-	end_dialog.get_meta("message_label").text = msg
+	_card_text(end_dialog, msg)
 	var t := create_tween()
 	t.tween_interval(0.8)
-	t.tween_callback(_show_end)
+	t.tween_callback(_show_card.bind(end_dialog))
 
-func _show_end() -> void:
-	end_dialog.visible = true
+## Coins picked up in this climb and not paid yet.
+func _due() -> int:
+	var due := maxi(0, int(climb.coins) - run_paid)
+	run_paid = maxi(run_paid, int(climb.coins))
+	return due
+
+func _card_text(dlg: Control, msg: String) -> void:
+	var ml: Label = dlg.get_meta("message_label")
+	ml.text = msg
+	var low := size.y < 620.0   # a low window (large text): the card has to fit
+	ml.add_theme_font_size_override("font_size", 17 if low else 24)
+	for b in ml.get_parent().get_children():
+		if b is Button:
+			b.custom_minimum_size.y = 40 if low else 56
+			b.add_theme_font_size_override("font_size", 18 if low else 22)
+	if dlg == win_dialog:
+		(dlg.get_child(0) as Control).anchor_top = 0.0 if low else 0.45
+	if dlg == end_dialog:
+		cont_btn.visible = not helped
+		if cont_btn.visible:
+			_bare(again_btn, Color.WHITE)
+		else:
+			for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+				again_btn.remove_theme_stylebox_override(st)
+
+func _show_card(dlg: Control) -> void:
+	if not started:
+		dlg.visible = true
+
+## The kit calls this on pausing and leaving: a run ends when you leave, so what it has earned
+## is kept now (until 2026-12-24 its coins and height were lost).
+func _save_game() -> void:
+	if not started:
+		return
+	if mode == "reloaded":
+		var due := _due()
+		if due > 0:
+			_pay(due)
+	elif info and not engine.over:
+		info.add("Colour matches", engine.matches - matches_counted)
+		matches_counted = engine.matches
+		if not helped:
+			info.high("Best score (%s)" % DIFF_NAMES[diff], engine.score())
+			info.high("Best height", int(engine.best_y * 10.0))
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_save_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and started and home:
+			_on_pause()
 
 # ---------- drawing ----------
 
@@ -535,8 +683,6 @@ func _draw_field() -> void:
 	field.draw_circle(bp - Vector2(br, br) * 0.3, br * 0.35, Color(1, 1, 1, 0.85))
 	field.draw_arc(bp, br, 0, TAU, 24, bc.darkened(0.5), 2.0)
 	_mark(bp, engine.color, Color(1, 1, 1, 0.8), br * 0.35)
-	if saves > 0:
-		field.draw_line(Vector2(ox, s.y - 6), Vector2(ox + w, s.y - 6), Color(1, 1, 1, 0.5), 3.0)
 	if popup_t > 0.0:
 		HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.25), popup, 40, Color(HomeKit.GOLD, popup_t / 0.7))
 
@@ -691,15 +837,29 @@ func _up(id: String) -> int:
 	return 0
 
 func _ball_colors() -> Array:
-	var b: Dictionary = BALLS[clampi(int(progress.get("ball", 0)), 0, BALLS.size() - 1)]
+	var b: Dictionary = BALLS[_worn("ball")]
 	# return [b.a, b.b]
 	return [b.a, b.b, str(b.get("pat", "band"))]
+
+## Balls and trails are looks only: free for subscribers while they subscribe; upgrades cost them
+## 25% less (money model, owner 2026-12-23). What was bought with coins stays.
+func _has(id: String, cost: int) -> bool:
+	return cost == 0 or HomeKit.full_access() or (progress.get("owned", []) as Array).has(id)
+
+func _worn(kind: String) -> int:
+	var list: Array = BALLS if kind == "ball" else TRAILS
+	var k := clampi(int(progress.get(kind, 0)), 0, list.size() - 1)
+	return k if _has(("" if kind == "ball" else "trail_") + str(list[k].id), int(list[k].cost)) else 0
+
+static func _cost(u: Dictionary, r: int) -> int:
+	var n: int = int(u.base) + int(u.step) * r
+	return int(round(n * 0.75)) if HomeKit.full_access() else n
 
 func _apply_ball() -> void:
 	if world:
 		var c := _ball_colors()
 		world.set_ball_colors(c[0], c[1], c[2])
-		var tr_: Dictionary = TRAILS[clampi(int(progress.get("trail", 0)), 0, TRAILS.size() - 1)]
+		var tr_: Dictionary = TRAILS[_worn("trail")]
 		var tc: Color = c[1] if (c[1] as Color).get_luminance() > 0.25 else c[0]
 		world.set_trail(str(tr_.id), tc.lightened(0.15))
 
@@ -736,26 +896,31 @@ func _fill_shop() -> void:
 	var how := HomeKit.label(tr("Earn coins in Reloaded: pick them up on the ledges, plus 5 + the level for climbing it."), 20, Color(1, 1, 1, 0.7))
 	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	shop_body.add_child(how)
+	shop_note = HomeKit.label("", 20, GOLD)
+	shop_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	shop_body.add_child(shop_note)
+	if HomeKit.full_access():
+		shop_note.text = "★ " + tr("Every ball and trail is yours and upgrades cost 25% less while you subscribe.")
 	shop_body.add_child(HomeKit.label(tr("Ball skins").to_upper(), 22, Color(1, 1, 1, 0.55)))
 	for k in BALLS.size():
 		var b: Dictionary = BALLS[k]
-		var owned: bool = int(b.cost) == 0 or (progress.get("owned", []) as Array).has(str(b.id))
-		var using: bool = int(progress.get("ball", 0)) == k
+		var owned: bool = _has(str(b.id), int(b.cost))
+		var using: bool = _worn("ball") == k
 		var btxt := tr("Using") if using else (tr("Use") if owned else "%d 🪙" % int(b.cost))
 		shop_body.add_child(_shop_row(tr(str(b.name)), "", [b.a, b.b, str(b.get("pat", "band"))], btxt, using, _buy_ball.bind(k)))
 	shop_body.add_child(HomeKit.label(tr("Trails").to_upper(), 22, Color(1, 1, 1, 0.55)))
 	var cb := _ball_colors()
 	for k in TRAILS.size():
 		var t: Dictionary = TRAILS[k]
-		var owned_t: bool = int(t.cost) == 0 or (progress.get("owned", []) as Array).has("trail_" + str(t.id))
-		var using_t: bool = int(progress.get("trail", 0)) == k
+		var owned_t: bool = _has("trail_" + str(t.id), int(t.cost))
+		var using_t: bool = _worn("trail") == k
 		var ttxt := tr("Using") if using_t else (tr("Use") if owned_t else "%d 🪙" % int(t.cost))
 		shop_body.add_child(_shop_row(tr(str(t.name)), "", [cb[0], cb[1], cb[2], str(t.id)], ttxt, using_t, _buy_trail.bind(k)))
 	shop_body.add_child(HomeKit.label(tr("Upgrades").to_upper(), 22, Color(1, 1, 1, 0.55)))
 	for u in UPGRADES:
 		var r := _up(u.id)
 		var maxed: bool = r >= int(u.max)
-		var cost: int = int(u.base) + int(u.step) * r
+		var cost: int = _cost(u, r)
 		shop_body.add_child(_shop_row(tr(str(u.name)) + "  %d/%d" % [r, int(u.max)], tr(str(u.how)), [], tr("MAX") if maxed else "%d 🪙" % cost, maxed, _buy_up.bind(str(u.id))))
 
 ## A row: ball swatch, name + description, and the button. A price asks first
@@ -763,7 +928,7 @@ func _fill_shop() -> void:
 func _shop_row(title: String, desc: String, swatch: Array, btxt: String, off: bool, action: Callable) -> Control:
 	var panel := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(1, 1, 1, 0.05)
+	sb.bg_color = Color(1, 1, 1, 0.0)   # §19f: no plate behind the row
 	sb.set_corner_radius_all(10)
 	sb.content_margin_left = 14
 	sb.content_margin_right = 14
@@ -795,6 +960,8 @@ func _shop_row(title: String, desc: String, swatch: Array, btxt: String, off: bo
 	b.custom_minimum_size = Vector2(150, 60)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.disabled = off
+	_bare(b, HomeKit.LIME if off else (GOLD if btxt.ends_with("🪙") else Color.WHITE), off)
+	b.add_theme_color_override("font_disabled_color", HomeKit.LIME)
 	b.add_theme_font_size_override("font_size", 20)
 	b.pressed.connect(_on_shop_button.bind(b, btxt, action))
 	row.add_child(b)
@@ -899,13 +1066,9 @@ func _on_shop_button(b: Button, btxt: String, action: Callable) -> void:
 
 func _spend(n: int) -> bool:
 	if int(progress.get("wallet", 0)) < n:
-		var d := AcceptDialog.new()
-		d.dialog_text = tr("Not enough coins yet: play a few more runs.")
-		add_child(d)
-		d.confirmed.connect(d.queue_free)
-		d.canceled.connect(d.queue_free)
-		d.popup_centered()
 		_fill_shop()
+		if shop_note:
+			shop_note.text = tr("Not enough coins yet: play a few more runs.")
 		return false
 	progress["wallet"] = int(progress.get("wallet", 0)) - n
 	return true
@@ -913,7 +1076,7 @@ func _spend(n: int) -> bool:
 func _buy_ball(k: int) -> void:
 	var b: Dictionary = BALLS[k]
 	var owned: Array = progress.get("owned", [])
-	if int(b.cost) > 0 and not owned.has(str(b.id)):
+	if not _has(str(b.id), int(b.cost)):
 		if not _spend(int(b.cost)):
 			return
 		owned.append(str(b.id))
@@ -928,7 +1091,7 @@ func _buy_trail(k: int) -> void:
 	var t: Dictionary = TRAILS[k]
 	var key := "trail_" + str(t.id)
 	var owned: Array = progress.get("owned", [])
-	if int(t.cost) > 0 and not owned.has(key):
+	if not _has(key, int(t.cost)):
 		if not _spend(int(t.cost)):
 			return
 		owned.append(key)
@@ -944,7 +1107,7 @@ func _buy_up(id: String) -> void:
 		if u.id != id:
 			continue
 		var r := _up(id)
-		if r >= int(u.max) or not _spend(int(u.base) + int(u.step) * r):
+		if r >= int(u.max) or not _spend(_cost(u, r)):
 			return
 		var up: Dictionary = progress.get("up", {})
 		up[id] = r + 1
@@ -1019,7 +1182,7 @@ func _open_levels() -> void:
 	var parts: Array = home.card(tr("🗺 Levels"))
 	var body: Control = parts[1]
 	var reached := maxi(1, int(progress.get("level", 1)))
-	body.add_child(HomeKit.label(tr("Reloaded: %d levels. Clear one to open the next.") % maxi(LEVELS_SHOWN, reached), 20, Color(1, 1, 1, 0.7), true, true))
+	body.add_child(HomeKit.label(tr("Reloaded: clear a level to open the next."), 20, Color(1, 1, 1, 0.7), true, true))
 	var grid: GridContainer = null
 	for i in range(1, maxi(LEVELS_SHOWN, reached) + 1):
 		if (i - 1) % Climb.WORLD_LEVELS == 0:   # each world: its name in its colour, then its 10 levels
@@ -1035,6 +1198,7 @@ func _open_levels() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 22)
 		b.text = str(i) if i <= reached else "🔒"
+		_bare(b, Color.WHITE, i == reached)   # §19f: bare numbers, a line under the newest
 		b.disabled = i > reached
 		b.pressed.connect(_pick_level.bind(i, parts[0]))
 		grid.add_child(b)
@@ -1045,3 +1209,20 @@ func _pick_level(i: int, c: Control) -> void:
 	mode = "reloaded"
 	play_level = i
 	home.play_now(_new_game)
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_play() -> void:
+	home.play_now(_start_reloaded)
+
+func review_win() -> void:
+	climb.won = true
+	_climb_over(true)
+	_show_card(win_dialog)
+
+func review_result() -> void:
+	win_dialog.visible = false
+	_start(1)
+	engine.over = true
+	_game_over()
+	_show_card(end_dialog)
