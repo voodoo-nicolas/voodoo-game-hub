@@ -9,6 +9,7 @@ const MenuStyles = preload("res://scripts/games/sevens/menu_styles.gd")
 const SevensEngine = preload("res://scripts/games/sevens/sevens_engine.gd")
 const Cards = preload("res://scripts/games/sevens/sevens_cards.gd")
 const HELP = preload("res://scripts/games/sevens/sevens_help.gd")
+const CardBacks = preload("res://scripts/games/sevens/card_backs.gd")
 const HomeKit = preload("res://scripts/games/sevens/home_kit.gd")
 const SoundLib = preload("res://scripts/games/sevens/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
@@ -32,6 +33,8 @@ var rng := RandomNumberGenerator.new()
 var bg: ColorRect
 var skin: String = "classic"
 var started: bool = false
+## A help was used in this game: its win is not counted on the board or in the records (§17.2c).
+var helped := false
 var result_recorded: bool = false
 var busy: bool = false
 var table: Control
@@ -97,7 +100,8 @@ func _build_ui() -> void:
 	top.add_child(bar)
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
-	pause_btn.custom_minimum_size = Vector2(76, 64)
+	pause_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(pause_btn, HomeKit.GOLD)  # §19f: a bare icon
 	pause_btn.add_theme_font_size_override("font_size", 30)
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
@@ -109,12 +113,15 @@ func _build_ui() -> void:
 	bar.add_child(title)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
-	restart_btn.custom_minimum_size = Vector2(76, 64)
+	restart_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(restart_btn, HomeKit.GOLD)  # §19f: a bare icon
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.pressed.connect(_restart)
 	bar.add_child(restart_btn)
 
 	table = Control.new()
+	table.custom_minimum_size.y = 560  # a sideways window zooms out until the whole table fits (§8.4)
+	# portrait-only ok: one centred table that zooms to fit any window
 	table.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	table.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	table.draw.connect(_draw_table)
@@ -147,6 +154,7 @@ func _build_ui() -> void:
 		{"text": tr("Play Again"), "action": _restart},
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
+	_bare_dialog(end_dialog)
 	add_child(end_dialog)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
@@ -173,11 +181,14 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "💡 Hint", "how": "Plays your best card for you.", "action": _help_play}],
+		"pause": "carousel", "pause_plain": true,  # §19f: pause menu as bare words
+		"daily_helps": true,  # money model (owner 2026-12-23): 1 help per 12 h, subscribers 5 a day
+		"helps": [{"text": "💡 Hint", "how": "Plays your best card for you. A game won with a hint is not counted in Wins.", "action": _help_play}],
 		"board": "Wins",
 		"board_note": "Games won against the computers.",
 	})
 	add_child(home)
+	CardBacks.refresh(HomeKit.full_access())
 	if info:
 		add_child(info)
 
@@ -192,6 +203,7 @@ func _restart() -> void:
 	_new_game(engine.level)
 
 func _begin() -> void:
+	helped = false
 	started = true
 	result_recorded = false
 	busy = false
@@ -262,8 +274,11 @@ func _end_game() -> void:
 	var msg := (tr("You win!") if w == 0 else tr("%s wins.") % tr(SEATS[w])) + "\n\n" + "\n".join(lines)
 	if info and not result_recorded:
 		result_recorded = true
-		info.result("win" if w == 0 else "loss")
-		if w == 0 and engine.passes[0] == 0:
+		if w == 0 and helped:
+			msg += "\n\n" + tr("Won with a hint: not counted in the records.")
+		else:
+			info.result("win" if w == 0 else "loss")
+		if w == 0 and not helped and engine.passes[0] == 0:
 			info.add("Wins without passing")
 	end_dialog.get_meta("message_label").text = msg
 	end_dialog.visible = true
@@ -308,8 +323,11 @@ func _draw_table() -> void:
 		var cx: float = s.x * (0.17 + (p - 1) * 0.33)
 		var col: Color = HomeKit.GOLD if engine.turn == p and engine.winner < 0 else (Color(1, 1, 1, 0.8) if _is_classic() else HomeKit.DIM)
 		table.draw_string(font, Vector2(cx - 90, 28), "🤖 %s" % tr(SEATS[p]), HORIZONTAL_ALIGNMENT_CENTER, 180, 24, col)
-		table.draw_string(font, Vector2(cx - 90, 58), tr("%d cards  ·  %d passes") % [engine.hands[p].size(), engine.passes[p]],
-			HORIZONTAL_ALIGNMENT_CENTER, 180, 19, Color(1, 1, 1, 0.65))
+		var count: String = tr("%d cards  ·  %d passes") % [engine.hands[p].size(), engine.passes[p]]
+		# extra large text: the three lines ran into each other, so cards and passes go one above the other
+		var lines: PackedStringArray = count.split("  ·  ") if s.x * 0.33 < 200.0 and s.y > s.x else PackedStringArray([count])
+		for k in lines.size():
+			table.draw_string(font, Vector2(cx - 90, 58 + k * 22), lines[k], HORIZONTAL_ALIGNMENT_CENTER, 180, 19, Color(1, 1, 1, 0.65))
 	for row in 4:
 		var suit: int = ROW_SUITS[row]
 		var y: float = g.top + row * g.row_h
@@ -367,7 +385,7 @@ func _save_game() -> void:
 	if not started or engine.winner >= 0:
 		return
 	SaveUtil.write(SAVE_PATH, {"hands": engine.hands, "low": engine.low, "high": engine.high, "turn": engine.turn,
-		"passes": engine.passes, "level": engine.level, "plays": engine.plays})
+		"passes": engine.passes, "level": engine.level, "plays": engine.plays, "helped": helped})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -397,6 +415,7 @@ func _load_saved_game() -> void:
 	engine.level = clampi(int(d.get("level", 1)), 0, 2)
 	engine.plays = int(d.get("plays", 0))
 	engine.winner = -1
+	helped = bool(d.get("helped", false))
 	started = true
 	result_recorded = false
 	busy = false
@@ -424,6 +443,19 @@ func _help_play() -> bool:
 	engine.level = lv
 	if c < 0 or not engine.play(0, c):
 		return false
+	helped = true
 	_sfx("card_place")
 	_advance()
 	return true
+
+## §19f: only the first button of a pop-up keeps its box.
+func _bare_dialog(d: Control) -> void:
+	for b in d.find_children("*", "Button", true, false).slice(1):
+		HomeKit.bare_button(b, HomeKit.BUTTON)
+
+## Reviews for hub.py boxes (tools/box_steps.json).
+func review_win() -> void:
+	timer.stop()
+	engine.hands[0] = []
+	engine.winner = 0
+	_end_game()

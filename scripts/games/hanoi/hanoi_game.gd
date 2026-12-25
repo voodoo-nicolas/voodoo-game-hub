@@ -6,6 +6,7 @@ extends Control
 const MenuStyles = preload("res://scripts/games/hanoi/menu_styles.gd")
 const HanoiEngine = preload("res://scripts/games/hanoi/hanoi_engine.gd")
 const HomeKit = preload("res://scripts/games/hanoi/home_kit.gd")
+const Extras = preload("res://scripts/games/hanoi/game_extras.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -24,9 +25,14 @@ const DISC_COLORS := [Color(0.95, 0.3, 0.3), Color(0.98, 0.6, 0.2), Color(0.98, 
 	Color(0.95, 0.45, 0.75)]
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var help_btn: Button
+var helped := false   # a 💡 was used in this puzzle: it sets no records, for anybody
 var home  # HomeKit: Home screen + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: HanoiEngine
 var board: Control
+var rule_label: Label
+var rule_row: HBoxContainer
 var moves_label: Label
 var discs_label: Label
 var win_dialog: ColorRect
@@ -50,6 +56,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -69,6 +77,7 @@ func _build_ui() -> void:
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
+	extras.bare([hub_btn])   # §19f: no boxes
 	bar.add_child(hub_btn)
 	var title := Label.new()
 	title.text = tr("🗼 Tower of Hanoi")
@@ -76,12 +85,20 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_move))
+	bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.add_theme_font_size_override("font_size", 26)
 	restart_btn.pressed.connect(_start_new_game)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	var disc_row := HBoxContainer.new()
@@ -102,7 +119,9 @@ func _build_ui() -> void:
 	plus.custom_minimum_size = Vector2(70, 60)
 	plus.add_theme_font_size_override("font_size", 32)
 	plus.pressed.connect(_change_discs.bind(1))
+	extras.bare([minus, plus])
 	disc_row.add_child(plus)
+	rule_row = disc_row
 
 	moves_label = Label.new()
 	moves_label.add_theme_font_size_override("font_size", 26)
@@ -116,6 +135,7 @@ func _build_ui() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD
 	root.add_child(hint)
+	rule_label = hint
 
 	board = Control.new()
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -143,6 +163,7 @@ func _change_discs(delta: int) -> void:
 	_start_new_game()
 
 func _start_new_game() -> void:
+	helped = false
 	started = true
 	engine.reset(engine.discs)
 	lifted = -1
@@ -166,6 +187,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -180,8 +202,8 @@ func _is_classic() -> bool:
 func _draw_board() -> void:
 	var w := board.size.x
 	var h := board.size.y
-	var base_y := h - 60.0
-	var disc_h: float = min(46.0, (h - 200.0) / (HanoiEngine.MAX_DISCS + 1))
+	var base_y := h - (24.0 if extras.is_low else 60.0)
+	var disc_h: float = clampf((h - 110.0) / (engine.discs + 3.0), 12.0, 46.0)
 	var max_w := w / 3.0 - 16.0
 	if _is_classic():
 		board.draw_rect(Rect2(8, base_y, w - 16, 14), HomeKit.CLASSIC.wood_dark)
@@ -200,7 +222,7 @@ func _draw_board() -> void:
 			var dw: float = 40.0 + (max_w - 40.0) * (s - 1) / float(HanoiEngine.MAX_DISCS - 1)
 			var y := base_y - disc_h * (j + 1)
 			if i == lifted and j == stack.size() - 1:
-				y = peg_top - disc_h - 20.0
+				y = peg_top - disc_h - (4.0 if extras.is_low else 20.0)
 			var rect := Rect2(x - dw / 2.0, y + 2, dw, disc_h - 4)
 			var col: Color = DISC_COLORS[(s - 1) % DISC_COLORS.size()]
 			var sb := StyleBoxFlat.new()
@@ -245,18 +267,22 @@ func _on_solved() -> void:
 	SaveUtil.delete(SAVE_PATH)
 	var key := str(engine.discs)
 	var prev: int = int(best.get(key, 0))
-	if prev == 0 or engine.moves < prev:
+	if not helped and (prev == 0 or engine.moves < prev):
 		best[key] = engine.moves
 		SaveUtil.write(BEST_PATH, best)
 	var msg := tr("%d moves") % engine.moves
 	if engine.moves == engine.optimal_moves():
 		msg += "\n" + tr("A perfect solve!")
 	if info:
-		info.add("Puzzles solved")
+		if not helped:
+			info.add("Puzzles solved")
 		info.celebrate("Solved!")
-		if engine.moves == engine.optimal_moves():
-			info.add("Perfect solves")
-		info.high("Most discs solved", engine.discs)
+		if not helped:   # one rule for everybody: a tower moved with a hint sets no records
+			if engine.moves == engine.optimal_moves():
+				info.add("Perfect solves")
+			info.high("Most discs solved", engine.discs)
+	if helped:
+		msg += "\n" + tr("Solved with a hint: no records.")
 	win_dialog.get_meta("message_label").text = msg
 	win_dialog.visible = true
 
@@ -273,6 +299,11 @@ func _build_home() -> void:
 		"title_colors": [Color("ffcf3c"), Color("ff6b5a"), Color("3cb4ff")],
 		"landing_colors": [Color("060812"), Color("1c2240")],
 		"help": preload("res://scripts/games/hanoi/hanoi_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.PURPLE,
 		"subtitle": "Move the whole tower to the right peg. Never a big disc on a small one.",
@@ -290,11 +321,15 @@ func _build_home() -> void:
 		"resume": _load_saved_game,
 		"resume_text": func(): var d = SaveUtil.read(SAVE_PATH); return "" if d == null else tr("%d discs") % int(d.discs),
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Hint", "how": "Makes the next move of the shortest way from where you are.", "action": _help_move}],
+		"helps": [{"text": "💡 Hint", "how": "Makes the next move of the shortest way from where you are. That tower then sets no records.", "action": _help_move}],
 		"board": "Puzzles solved",
-		"board_note": "Towers moved, all sizes.",
+		"board_note": "Towers moved without a hint, all sizes.",
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "hanoi", "in_run": func(): return started and not win_dialog.visible, "hide": [board]})
+	extras.tidy(win_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -328,7 +363,7 @@ func _notification(what: int) -> void:
 func _save_game() -> void:
 	if not started or win_dialog.visible:
 		return
-	SaveUtil.write(SAVE_PATH, {"discs": engine.discs, "pegs": engine.pegs, "moves": engine.moves})
+	SaveUtil.write(SAVE_PATH, {"discs": engine.discs, "pegs": engine.pegs, "moves": engine.moves, "helped": helped})
 
 static func _ints(a: Variant) -> Array:
 	var out: Array = []
@@ -345,6 +380,7 @@ func _load_saved_game() -> void:
 	_start_new_game()
 	engine.pegs = [_ints(d.pegs[0]), _ints(d.pegs[1]), _ints(d.pegs[2])]
 	engine.moves = int(d.get("moves", 0))
+	helped = bool(d.get("helped", false))
 	_refresh()
 
 func _sfx(sound: String) -> void:
@@ -364,6 +400,7 @@ func _help_move() -> bool:
 	var m: Array = _first_move(engine.discs, 2)
 	if m.is_empty() or not engine.move(m[0], m[1]):
 		return false
+	helped = true
 	_sfx("place")
 	lifted = -1
 	if engine.is_solved():
@@ -384,3 +421,34 @@ func _first_move(k: int, target: int) -> Array:
 		return _first_move(k - 1, target)
 	var m := _first_move(k - 1, 3 - src - target)
 	return [src, target] if m.is_empty() else m
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	rule_label.visible = not low
+	rule_row.get_parent().add_theme_constant_override("separation", 4 if low else 14)
+	board.queue_redraw()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_play_discs.bind(6))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_play_discs(3)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	engine.pegs = [[], [], range(engine.discs, 0, -1)]
+	engine.moves = 99
+	_on_solved()
+	_refresh()

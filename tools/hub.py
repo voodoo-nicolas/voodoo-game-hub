@@ -855,8 +855,14 @@ TERRAIN_GEN = TEMPLATES / "terrain_gen.gd"
 MENU_CAROUSEL = TEMPLATES / "menu_carousel.gd"
 # The dice kit (Dec-2026 audit): one shaded, tumbling die for every dice game; copied the same way.
 DICE_KIT = TEMPLATES / "dice_kit.gd"
+# Card backs (tier perks 2026-12-24): the subscriber looks of every card game; copied the same way.
+CARD_BACKS = TEMPLATES / "card_backs.gd"
+# Daily chips (owner 2026-12-24): the one-a-day stack of Blackjack and Poker; copied the same way.
+DAILY_CHIPS = TEMPLATES / "daily_chips.gd"
 #KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TERRAIN_GEN, MENU_CAROUSEL)
-KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TERRAIN_GEN, MENU_CAROUSEL, DICE_KIT)
+# Subscriber backgrounds, focus pause, wide layout for puzzle / board / word games (tier perks, 2026-12-25).
+GAME_EXTRAS = TEMPLATES / "game_extras.gd"
+KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TERRAIN_GEN, MENU_CAROUSEL, DICE_KIT, CARD_BACKS, DAILY_CHIPS, GAME_EXTRAS)
 
 
 def home_kit_users(ids: list[str], kit_file: Path = HOME_KIT) -> list[str]:
@@ -1370,6 +1376,7 @@ NO_SKULL_MODE = {
 }
 
 NO_HELPS = {
+    "tank_clash": "a duel against an opponent: a repair would win it for one side (money model, 2026-12-25)",
     "air_hockey": "a match against an opponent: a help would take a goal off them (money model, 2026-12-24)",
     "cannon_duel": "a duel against an opponent: a repair would win it for one side (money model, 2026-12-24)",
     "ancient_assassins": "a duel against an opponent: seeing the whole throw would win it for one side (money model, 2026-12-24)",
@@ -1381,6 +1388,7 @@ NO_HELPS = {
     "voodoo_iq": "a scored test: a help would change what the score means",
     "trace_it": "a tracing tool with no score or fail state",
     "trivia_battle": "head to head on one phone: a help favours one player",
+    "sketch_it": "teams against each other on one phone: more time would favour one team (money model, 2026-12-25)",
     "war": "pure luck, no choices to help with",
     "bunco": "pure luck, no choices to help with",
     "video_poker": "the free Coach (Options) already advises every decision",
@@ -1441,7 +1449,7 @@ def lint_helps(m: dict) -> list[str]:
         if gid in NO_HELPS:
             continue
         text = "".join(f.read_text(encoding="utf-8") for f in (ROOT / "scripts/games" / gid).glob("*.gd")
-                       if f.name not in ("home_kit.gd", "sound_lib.gd", "sprite_lib.gd", "landing_styles.gd", "fx_lib.gd", "menu_styles.gd", "menu_carousel.gd"))
+                       if f.name not in ("home_kit.gd", "sound_lib.gd", "sprite_lib.gd", "landing_styles.gd", "fx_lib.gd", "menu_styles.gd", "menu_carousel.gd", "game_extras.gd"))
         if '"helps":' not in text and "helps_left(" not in text:
             errors.append(f"{gid}: no helps (STANDARDS §17) -- add cfg \"helps\" or list it in NO_HELPS with the reason")
     return errors
@@ -1453,7 +1461,7 @@ def lint_helps(m: dict) -> list[str]:
 # register_screen() has a redesigned menu: `hub.py contact-sheet <id>` renders every
 # screen and writes games/<id>/review/menu_report.json (what each screen shows); the
 # lints below read that report, so `check` stays read-only and needs no Godot.
-MENU_KIT_COPIES = ("home_kit.gd", "sound_lib.gd", "sprite_lib.gd", "landing_styles.gd", "fx_lib.gd", "menu_styles.gd", "menu_carousel.gd")
+MENU_KIT_COPIES = ("home_kit.gd", "sound_lib.gd", "sprite_lib.gd", "landing_styles.gd", "fx_lib.gd", "menu_styles.gd", "menu_carousel.gd", "game_extras.gd")
 NAV_TYPES = ("landing", "modes", "setup", "records", "pause")
 
 
@@ -3619,7 +3627,7 @@ def cmd_verify(_args) -> None:
 # returns True when the game is MISSING it. Add a line here for each new
 # hub-wide standard; kit features published game by game go in kit_rollout.json.
 KIT_ROLLOUT = ROOT / "tools" / "kit_rollout.json"
-KIT_COPIES = ("home_kit.gd", "menu_styles.gd", "landing_styles.gd", "sound_lib.gd", "sprite_lib.gd", "fx_lib.gd", "menu_carousel.gd")
+KIT_COPIES = ("home_kit.gd", "menu_styles.gd", "landing_styles.gd", "sound_lib.gd", "sprite_lib.gd", "fx_lib.gd", "menu_carousel.gd", "game_extras.gd")
 
 
 def _game_text(gid: str) -> str:

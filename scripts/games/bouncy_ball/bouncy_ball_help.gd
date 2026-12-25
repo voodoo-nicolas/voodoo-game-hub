@@ -18,8 +18,9 @@ const HOW := [
 	"Land on another colour and the pad cracks; land on a cracked pad again and it breaks. The combo ends.",
 	"Fly through a coloured line to repaint the ball in that colour.",
 	"Fall off the bottom of the screen and the run is over. Higher up the pads get smaller, further apart and start to slide.",
-	"Score = height + combo bonuses. 🪂 Safety net catches your next fall once (3 helps; one comes back 24 hours after the last use).",
-	"A run lasts a few minutes, so it isn't saved: ⏸ freezes it, and leaving to the Landing ends it.",
+	"Score = height + combo bonuses.",
+	"❤ Continue: when a climb ends, carry on from there with a heart, once a run. Your records stay as they were before it.",
+	"A run lasts a few minutes, so it isn't saved: ⏸ freezes it, and leaving to the Landing ends it, with its coins and height kept.",
 ]
 const TIPS := [
 	"Reloaded: jump from the edge of a ledge, and roll in mid-air to line up the landing.",

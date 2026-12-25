@@ -1328,6 +1328,7 @@ const STRINGS := {
 		"Somewhere to put what you bring back: shards, bosses, endings.": "Un sitio para lo que traes de vuelta: fragmentos, jefes, finales.",
 		"Sound": "Sonido",
 		"Space is a sea with the water taken out. The currents are still there.": "El espacio es un mar al que le quitaron el agua. Las corrientes siguen ahí.",
+		"Spaceship": "Nave espacial",
 		"Spare him": "Perdonarle la vida",
 		"Special": "Especial",
 		"Specialist": "Especialista",
