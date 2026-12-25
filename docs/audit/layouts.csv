@@ -11,16 +11,16 @@ dots_boxes,board,S14 Ransom (was S11 Stickers),full,drawn,cyan / red / paper gre
 mancala,board,S1 Corner Ghost,full,drawn,wood browns,Shrikhand,n,2026-12-15
 backgammon,board,S15 Tavern (was S3 Rail),full,drawn,dark wood / cream / red,title.ttf,n,2026-12-15
 morris,board,S2 Center Ring,full,drawn,cream / gold on slate,title.ttf,n,2026-12-15
-peg_solitaire,board,S4 Monument (was S10 Bento; S17 tried),full,drawn,orange / teal / violet on navy,title.ttf,n,2026-12-15
-lights_out,board,S7 Diegetic Cinema,full,drawn,yellow / cyan / magenta on black,title.ttf,n,2026-12-15
+peg_solitaire,board,S4 Monument (was S10 Bento; S17 tried),full,drawn,orange / teal / violet on navy,title.ttf,n,2026-12-25
+lights_out,board,S7 Diegetic Cinema,full,drawn,yellow / cyan / magenta on black,title.ttf,n,2026-12-25
 box_pusher,board,S6 Stone Slabs,full,drawn,amber / tan / green on brown,title.ttf,n,2026-12-15
-fifteen_puzzle,board,S12 Filigree Crest (was S8 Split; S16 Brass tried),full,drawn,blue / white / yellow on navy,title.ttf,n,2026-12-15
+fifteen_puzzle,board,S12 Filigree Crest (was S8 Split; S16 Brass tried),full,drawn,blue / white / yellow on navy,title.ttf,n,2026-12-25
 g2048,board,S18 Diamond Tree (was S2 Center Ring),full,drawn,orange / coral / yellow on brown,title.ttf,n,2026-12-24
-kakuro,board,S13 Holo Panel (was S4 Monument),full,drawn,cyan / amber / red on charcoal,title.ttf,n,2026-12-15
-nonogram,board,S16 Brass Plaque (was S10 Bento; S5 Scroll not built),full,drawn,pixel pink / cyan / yellow / green on slate,title.ttf,n,2026-12-15
+kakuro,board,S13 Holo Panel (was S4 Monument),full,drawn,cyan / amber / red on charcoal,title.ttf,n,2026-12-25
+nonogram,board,S16 Brass Plaque (was S10 Bento; S5 Scroll not built),full,drawn,pixel pink / cyan / yellow / green on slate,title.ttf,n,2026-12-25
 code_breaker,board,S17 Staircase (was S7 Cinema),full,drawn,cyan / magenta / yellow + deep red on black,title.ttf,n,2026-12-15
-hanoi,board,S4 Monument (kept; also Peg Solitaire: all built styles now used in board),full,drawn,yellow / coral / blue on navy,title.ttf,n,2026-12-15
-calcudoku,board,S3 Rail (kept; also Checkers),full,drawn,mint / white on deep green,title.ttf,n,2026-12-15
+hanoi,board,S4 Monument (kept; also Peg Solitaire: all built styles now used in board),full,drawn,yellow / coral / blue on navy,title.ttf,n,2026-12-25
+calcudoku,board,S3 Rail (kept; also Checkers),full,drawn,mint / white on deep green,title.ttf,n,2026-12-25
 pipe_flow,board,S9 Marquee (kept; also Connect 4),full,drawn,green / pink / blue / yellow on indigo,title.ttf,n,2026-12-15
 five_in_row,board,S8 Split (kept; also Reversi),full,drawn,red / white / blue on dark wine,title.ttf,n,2026-12-15
 mahjong,board,S2 Center Ring (kept; also Morris),full,drawn,jade / red / gold on dark green,title.ttf,n,2026-12-15
@@ -29,7 +29,7 @@ death,dev (action),carousel (flagship; RULES grid),full,art (owner landing_bg.we
 wolf_pack,action / open world,S1 Corner Ghost (kept),full,owner art (wolf on a rock under the moon; whole picture across the top on a phone) + live 3D world,night blue / moon gold / snow white,title.ttf,n,2026-12-22
 flood_it,board,S11 Stickers (kept; also Tic-Tac-Toe),full,drawn,red / yellow / blue / green / violet on purple,title.ttf,n,2026-12-16
 same_game,board,S6 Stone Slabs (kept; also Box Pusher),full,drawn,pink / yellow / cyan blocks on navy,title.ttf,n,2026-12-16
-binary_grid,board,S1 Corner Ghost (kept; also Mancala),full,drawn,cyan / magenta on black,title.ttf,n,2026-12-16
+binary_grid,board,S1 Corner Ghost (kept; also Mancala),full,drawn,cyan / magenta on black,title.ttf,n,2026-12-25
 hex,board,S2 Center Ring (kept; also Morris + Mahjong),full,drawn,red / blue / gold on deep violet,title.ttf,n,2026-12-16
 arrow_pop,puzzle,S10 Bento (kept; also Mines),full,art (landing.jpg bubbles + arrows),red / tan / navy bubbles,title.ttf,n,2026-12-16
 maze_trail,puzzle,S4 Monument (was old stacked kit Landing),full,art (landing_bg.jpg forest; Voodoo picture swap),leaf green / gold / sky blue on dark green,kit,n,2026-12-16
@@ -122,10 +122,10 @@ sketch_it,intelligence,Ghost (kept),full,purple night + sketch card,pink / cyan,
 trace_it,intelligence,Monument (kept),compact,teal rays + traced star,cyan / amber,own title,n,2026-12-17
 trivia_battle,intelligence,Split (kept),full,red diagonal split,red / navy,own title,n,2026-12-17
 color_sort,intelligence,carousel (kept; owner art),full,alchemy shelf art,yellow / teal,own,y,2026-12-17
-hidato,intelligence,Ring (kept),compact,night hills,gold / purple,own title,n,2026-12-17
+hidato,intelligence,Ring (kept),compact,night hills,gold / purple,own title,n,2026-12-25
 creation,intelligence,kit list over owner art (kept),full,four-elements globe art,green / blue,kit,n,2026-12-17
 evolution,intelligence,own carousel (kept; box-free §19f),custom,pond + creatures,teal / green,own,y,2026-12-19
-rectangles,intelligence,Slabs (kept),compact,navy hills + grid logo,blue / green,own stencil title,n,2026-12-17
+rectangles,intelligence,Slabs (kept),compact,navy hills + grid logo,blue / green,own stencil title,n,2026-12-25
 arrows,intelligence,kit compact over owner art (was the full list),compact,owner maze art,blue / orange,own,n,2026-12-17
 yacht,dice,S9 Marquee (kept),compact,starfield + neon dice logo,pink / cyan / yellow,own title.ttf,n,2026-12-18
 farkle,dice,S10 Bento (kept),compact,indigo gradient + neon dice logo,gold / indigo,own title.ttf,n,2026-12-18

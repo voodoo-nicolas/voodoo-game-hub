@@ -12,6 +12,7 @@ const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 const HomeKit = preload("res://scripts/games/binary_grid/home_kit.gd")
+const Extras = preload("res://scripts/games/binary_grid/game_extras.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/binary_grid/binary_grid_help.gd")
@@ -27,6 +28,7 @@ const BAD := Color("ff3b3b")
 
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine
 var rng := RandomNumberGenerator.new()
 var level: int = 0
@@ -44,6 +46,7 @@ var skin: String = "classic"
 var status_label: Label
 var end_dialog: Control
 
+var hint_box: Control
 var hint_btn: Button  # the 💡 Hint button (kit keeps its count)
 
 func _ready() -> void:
@@ -64,6 +67,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop() as ColorRect
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -82,6 +87,7 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	var title := Label.new()
 	title.text = tr("Binary Grid")
@@ -96,6 +102,7 @@ func _build_ui() -> void:
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.pressed.connect(_restart)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	status_label = Label.new()
@@ -122,7 +129,9 @@ func _build_ui() -> void:
 	hint.text = "💡 " + tr("Hint")
 	hint.custom_minimum_size = Vector2(200, 64)
 	hint.pressed.connect(_hint)
+	extras.bare([hint], HomeKit.GOLD)
 	row.add_child(hint)
+	hint_box = bm
 
 	end_dialog = UI.build_dialog("", [
 		{"text": tr("Next puzzle"), "action": _restart},
@@ -144,6 +153,11 @@ func _build_ui() -> void:
 		"title_colors": [Color("3ee0ff"), Color("f5f5f5")],
 		"landing_colors": [Color("02040a"), Color("0a1a30")],
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.CYAN,
 		"subtitle": "Two colours, half and half, never three in a row.",
@@ -153,11 +167,14 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "💡 Hint", "how": "Marks a square you can work out now.", "action": _hint_now}],
+		"helps": [{"text": "💡 Hint", "how": "Marks a square you can work out now. That puzzle then sets no records.", "action": _hint_now}],
 		"board": "Puzzles solved",
-		"board_note": "Puzzles solved at any size.",
+		"board_note": "Puzzles solved without a hint, at any size.",
 	})
 	add_child(home)
+	extras.split(board, [status_label, hint_box], 0.5)
+	extras.setup(self, home, {"id": "binary_grid", "in_run": func(): return started and not finished, "hide": [board]})
+	extras.tidy(end_dialog)
 	home.track_help_button(hint_btn, "💡 Hint")
 	if info:
 		add_child(info)
@@ -235,10 +252,13 @@ func _finish() -> void:
 	var s := int(elapsed)
 	var msg := tr("Solved!") + "\n" + tr("Time: %d:%02d") % [s / 60, s % 60]
 	if info:
-		info.add("Puzzles solved")
+		if hints_used == 0:
+			info.add("Puzzles solved")
 		if hints_used == 0 and info.low("Best time (%s)" % LEVELS[level], s):
 			msg += "\n" + tr("New best time!")
 		info.celebrate(tr("Solved!"))
+	if hints_used > 0:
+		msg += "\n" + tr("Solved with a hint: no records.")
 	end_dialog.get_meta("message_label").text = msg
 	var t := create_tween()
 	t.tween_interval(0.6)
@@ -341,6 +361,7 @@ func _draw_board_classic(g: Dictionary, bad: Dictionary) -> void:
 
 ## The kit's Look (Options): re-skins in place.
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
 	if bg.get_child_count() > 0:
@@ -408,3 +429,27 @@ func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_game.bind(2))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_game(0)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	engine.cells = engine.solution.duplicate()
+	board.queue_redraw()
+	_finish()

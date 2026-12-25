@@ -7,6 +7,7 @@ extends Control
 const MenuStyles = preload("res://scripts/games/fifteen_puzzle/menu_styles.gd")
 const FifteenPuzzleEngine = preload("res://scripts/games/fifteen_puzzle/fifteen_puzzle_engine.gd")
 const HomeKit = preload("res://scripts/games/fifteen_puzzle/home_kit.gd")
+const Extras = preload("res://scripts/games/fifteen_puzzle/game_extras.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -26,7 +27,10 @@ const COLOR_TILE_HOME := Color("7dff3a")  # already in its solved spot
 const COLOR_GAP := Color(0.04, 0.05, 0.1)
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var help_btn: Button
+var helped := false   # a 💡 was used in this puzzle: it sets no records, for anybody
 var home  # HomeKit: Home screen + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine
 var elapsed: float = 0.0
 var timer_running: bool = false
@@ -35,6 +39,7 @@ var best: Dictionary = {}
 
 var buttons: Array = []
 var moves_label: Label
+var grid_box: GridContainer
 var time_label: Label
 var best_label: Label
 var win_dialog: Control
@@ -68,6 +73,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -86,6 +93,7 @@ func _build_ui() -> void:
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
+	extras.bare([hub_btn])   # §19f: no boxes
 	bar.add_child(hub_btn)
 	var title := Label.new()
 	title.text = tr("🔲 15-Puzzle")
@@ -93,10 +101,18 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_slide))
+	bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 	var new_btn := Button.new()
 	new_btn.text = tr("Shuffle")
 	new_btn.add_theme_font_size_override("font_size", 26)
 	new_btn.pressed.connect(_new_game)
+	extras.bare([new_btn])
 	bar.add_child(new_btn)
 
 	var stats := HBoxContainer.new()
@@ -124,6 +140,8 @@ func _build_ui() -> void:
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	center.add_child(grid)
+	grid.set_meta("game_pieces", true)
+	grid_box = grid
 	var width: float = get_viewport_rect().size.x - 60.0
 	var tile_size: float = floor((width - 30) / FifteenPuzzleEngine.SIZE)
 	# [2026-12-15 audit] fit the height too: on a PC window (~1540 x 720) the width-sized
@@ -163,6 +181,7 @@ func _build_ui() -> void:
 	add_child(SettingsDrawer.new())
 
 func _new_game() -> void:
+	helped = false
 	engine.reset()
 	elapsed = 0.0
 	timer_running = false
@@ -186,18 +205,21 @@ func _win() -> void:
 	timer_running = false
 	SaveUtil.delete(SAVE_PATH)
 	var record := ""
-	if not best.has("moves") or engine.moves < int(best.moves):
+	if not helped and (not best.has("moves") or engine.moves < int(best.moves)):
 		best["moves"] = engine.moves
 		record += tr("\nFewest moves yet!")
-	if not best.has("time") or elapsed < float(best.time):
+	if not helped and (not best.has("time") or elapsed < float(best.time)):
 		best["time"] = elapsed
 		record += tr("\nFastest time yet!")
 	SaveUtil.write(BEST_PATH, best)
 	if info:
-		info.add("Puzzles solved")
 		info.celebrate("Solved!")
-		info.low("Fewest moves", engine.moves)
-		info.low("Best time", elapsed)
+		if not helped:   # one rule for everybody: a puzzle solved with a hint sets no records
+			info.add("Puzzles solved")
+			info.low("Fewest moves", engine.moves)
+			info.low("Best time", elapsed)
+	if helped:
+		record = "\n" + tr("Solved with a hint: no records.")
 	win_label.text = tr("%d moves in %s%s") % [engine.moves, _format_time(elapsed), record]
 	_render()
 	create_tween().tween_callback(func(): win_dialog.visible = not game_active).set_delay(0.5)
@@ -208,6 +230,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -260,7 +283,7 @@ func _render() -> void:
 func _save_game() -> void:
 	if not game_active:
 		return
-	SaveUtil.write(SAVE_PATH, {"tiles": engine.tiles, "moves": engine.moves, "elapsed": elapsed})
+	SaveUtil.write(SAVE_PATH, {"tiles": engine.tiles, "moves": engine.moves, "elapsed": elapsed, "helped": helped})
 
 func _load_saved_game() -> bool:
 	var data = SaveUtil.read(SAVE_PATH)
@@ -271,6 +294,7 @@ func _load_saved_game() -> bool:
 		engine.tiles.append(int(v))
 	engine.moves = int(data.get("moves", 0))
 	elapsed = float(data.get("elapsed", 0.0))
+	helped = bool(data.get("helped", false))
 	game_active = true
 	time_label.text = "⏱ %s" % _format_time(elapsed)
 	_render()
@@ -289,6 +313,11 @@ func _build_home() -> void:
 		"title_colors": [Color("3cb4ff"), Color("ffffff"), Color("ffcf3c")],
 		"landing_colors": [Color("040a14"), Color("10284a")],
 		"help": preload("res://scripts/games/fifteen_puzzle/fifteen_puzzle_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.BLUE,
 		"subtitle": "Slide the tiles back into order, 1 to 15.",
@@ -298,11 +327,15 @@ func _build_home() -> void:
 		"resume": _resume_saved,
 		"resume_text": func(): return tr("Moves: %d") % int((SaveUtil.read(SAVE_PATH) if SaveUtil.read(SAVE_PATH) else {}).get("moves", 0)),
 		"restart": _new_game,
-		"helps": [{"text": "💡 Hint", "how": "Slides the tile that best moves the puzzle toward solved (it looks six slides ahead).", "action": _help_slide}],
+		"helps": [{"text": "💡 Hint", "how": "Slides the tile that best moves the puzzle toward solved (it looks six slides ahead). That puzzle then sets no records.", "action": _help_slide}],
 		"board": "Puzzles solved",
-		"board_note": "Puzzles solved, all time.",
+		"board_note": "Puzzles solved without a hint, all time.",
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "fifteen_puzzle", "in_run": func(): return game_active, "hide": [grid_box]})
+	extras.tidy(win_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -354,6 +387,7 @@ func _help_slide() -> bool:
 			best_i = n
 	if best_i < 0:
 		return false
+	helped = true
 	_on_tile_pressed(best_i)
 	return true
 
@@ -385,3 +419,35 @@ func _distance(t: Array) -> int:
 		if v != 0:
 			d += absi(i / s - (v - 1) / s) + absi(i % s - (v - 1) % s)
 	return d
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	var side := minf(size.x - 60.0, size.y - (250.0 if low else 320.0))
+	var t := maxf(32.0, floorf((side - 30.0) / 4.0))
+	for b in buttons:
+		b.add_theme_font_size_override("font_size", int(t * 0.45))
+		b.custom_minimum_size = Vector2(t, t)
+	grid_box.get_parent().get_parent().add_theme_constant_override("separation", 6 if low else 20)
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_game)
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_game()
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	engine.tiles = range(1, 16) + [0]
+	_win()

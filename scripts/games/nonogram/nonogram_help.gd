@@ -11,7 +11,8 @@ const HOW := [
 	"Tap or drag to fill squares. Switch to ✕ mode to mark squares you know are empty.",
 	"The puzzle is solved when every row and column matches its numbers.",
 	"Every puzzle can be solved by logic alone — no guessing needed.",
-	"⏸ pauses and keeps the puzzle; Resume on the Home screen picks it up.",
+	"A puzzle solved with a 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The puzzle is hidden while paused.",
 ]
 const TIPS := [
 	"Start with big numbers: a 7 in a 10-square row must cover its middle four squares.",
