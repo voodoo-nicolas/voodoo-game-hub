@@ -12,9 +12,10 @@ const HOW := [
 	"A rope that is free of every other rope (none crossing it, none hooked on it, and running over no other rope's peg) is sucked away. Clear every rope to win.",
 	"Ends with a black bolt are locked and can't move: plan the other ropes around them (from level 6).",
 	"Stars: 3 at par or fewer moves, 2 up to twice the par, 1 for any finish. ↶ takes a move back.",
-	"Helps on the bottom bar: ✂ cuts the most tangled rope, 🔓 pulls the bolts out of one rope, 💡 moves one tangled end to a better peg (3 helps in all; one comes back 24 hours after the last use).",
+	"💡 on the bottom bar moves one tangled end to a better peg.",
 	"▶ Levels: boards that grow bigger, busier and stranger in shape. 📅 Daily knot: one big board a day, the same for everyone.",
-	"⏸ pauses; Resume on the Landing carries on the same board.",
+	"A board untied with a 💡 opens the next one, but wins no stars and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The board is hidden while paused.",
 ]
 const TIPS := [
 	"Start with the rope that crosses the most others.",

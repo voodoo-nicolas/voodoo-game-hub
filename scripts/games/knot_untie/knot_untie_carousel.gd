@@ -174,3 +174,23 @@ class Menu extends Base:
 		daily_btn.size = Vector2(colw * 0.8, 100)
 		icons.position = Vector2(cx, daily_btn.position.y + 120.0)
 		icons.size = Vector2(colw, 96)
+		if s.x > s.y * 1.2:
+			_layout_wide(s)
+
+	## A wide window: the stacked column ran off the bottom. Picture left, buttons right (2026-12-25).
+	func _layout_wide(s: Vector2) -> void:
+		var top := s.y * 0.2
+		var avail := s.y - top - 56.0   # the kit footer sits in the last ~50 px
+		var k := minf(1.0, avail / 386.0)
+		var side2 := minf(avail, s.x * 0.34)
+		var colw2 := minf(s.x * 0.4, 560.0)
+		hero.position = Vector2(s.x * 0.5 - 40.0 - side2, top + (avail - side2) / 2.0)
+		hero.size = Vector2(side2, side2)
+		hero.queue_redraw()
+		var y := top + maxf(0.0, (avail - 386.0 * k) / 2.0)
+		play_btn.position = Vector2(s.x * 0.5 + 40.0, y)
+		play_btn.size = Vector2(colw2, 150.0 * k)
+		daily_btn.position = Vector2(play_btn.position.x + colw2 * 0.1, y + 170.0 * k)
+		daily_btn.size = Vector2(colw2 * 0.8, 100.0 * k)
+		icons.position = Vector2(play_btn.position.x, y + 290.0 * k)
+		icons.size = Vector2(colw2, 96.0 * k)

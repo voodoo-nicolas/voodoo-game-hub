@@ -12,12 +12,13 @@ const HOW := [
 	"A colour shows ✓ when all its squares are done. The picture is finished when every square is right.",
 	"Stars: 3 with no mistakes, 2 with up to 3, 1 otherwise.",
 	"▶ Next picture plays the first one you haven't painted. 🖼 Gallery shows them all (grey until painted).",
-	"🪣 Fill this colour paints every square of the picked number (3 helps; one comes back 24 hours after the last use).",
-	"⏸ pauses; Resume on the Landing carries on the same picture.",
+	"🪣 Fill this colour paints every square of the picked number.",
+	"A picture painted with 🪣 opens in the Gallery, but earns no stars and sets no records.",
+	"Leave whenever you like: Resume carries on from there. The picture is hidden while paused.",
 ]
 const TIPS := [
 	"Start with the colour that has the most squares.",
-	"Drag along rows: it is quicker than tapping each square.",
+	"Numbers too small? Pinch, or tap + at the top right of the picture.",
 ]
 const STATS := ["Pictures painted", "Perfect pictures", "Gallery complete", "Games played"]
 const NO_TIER_BADGES := ["Gallery complete"]
