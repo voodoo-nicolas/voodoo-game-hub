@@ -97,7 +97,7 @@ var stick_up := false    # the stick was pushed up last frame (jump fires on the
 const TIPS := {
 	"move": "Push the stick left or right to run.  (Keyboard: A / D)",
 	"crouch": "Pull the stick down to crouch and creep under the beam.  (Keyboard: S)",
-	"jump": "Push the stick up to jump; push again in the air to jump higher.  (Keyboard: W / Space)",
+	"jump": "Press Jump, and press it again in the air to jump higher.  (Keyboard: W / Space)",
 	"swing": "Press Swing to cut. Crouch and press Swing to jab low.  (Keyboard: J)",
 	"block": "Hold Block to stop stars and blades in front of you.  (Keyboard: I / Ctrl)",
 	"star": "New: Star throws a shuriken.  (Keyboard: K)",
@@ -144,6 +144,10 @@ var flash_col := Color(0.7, 0.05, 0.04)
 var fade := 1.0          # paper fade between stages
 var land_t := 0.0        # squash after landing
 var jump_t := 0.0        # stretch after jumping
+var flip_t := 0.0        # the twirl of the double jump (owner 2026-12-25), counts down from FLIP_T
+var flip_dir := 1        # which way he rolls: the way he faced when he jumped
+var creep_ph := 0.0      # crouch-walk: stride phase, from the distance crept
+const FLIP_T := 0.42
 var score_shown := 0.0
 var score_pop := 0.0
 var boss_trail := 1.0
@@ -569,7 +573,9 @@ func _add_pad() -> void:
 	# A fifth, smaller button for smoke bombs (owner 2026-11-16: crouch + Star was wrong).
 	if ResourceLoader.exists(PAD_LAYOUTS_PATH) and "custom_layout" in touch_pad:
 		var pl = load(PAD_LAYOUTS_PATH)
-		touch_pad.custom_layout = pl.variant("stick_4", [], [{"type": "button", "id": "s", "side": "right", "off": [395, 120], "r": 44}], "ink_ninja")
+		touch_pad.custom_layout = pl.variant("stick_4", [], [{"type": "button", "id": "s", "side": "right", "off": [395, 120], "r": 44},
+			{"type": "button", "id": "j", "side": "right", "off": [404, 252], "r": 54}], "ink_ninja")   # Jump (owner 2026-12-25: pushing the stick up twice is clumsy)
+		touch_pad.joy_map = {"rb": "j", "lb": "s"}   # a gamepad had no button for either
 	touch_pad.prefs_override = {"skin": "mono"}   # greyscale like the game
 	touch_pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(touch_pad)
@@ -579,12 +585,13 @@ func _add_pad() -> void:
 	# the stick (push up) or the keyboard. Locked moves stay hidden until they unlock.
 	# Owner 2026-11-20 ("A won't swing after I jump / crouch / run" on a laptop): Windows ignores
 	# touchpad taps while keys are held or just typed, so on a PC each button also names its key.
-	var keys := {} if DisplayServer.is_touchscreen_available() else {"a": " (J)", "b": " (L)", "x": " (K)", "y": " (I)", "s": " (B)"}
+	var keys := {} if DisplayServer.is_touchscreen_available() else {"a": " (J)", "b": " (L)", "x": " (K)", "y": " (I)", "s": " (B)", "j": " (W)"}
 	touch_pad.set_state("a", {"sub": tr("Swing") + keys.get("a", "")})
 	touch_pad.set_state("b", {"sub": tr("Thrust") + keys.get("b", "")})
 	touch_pad.set_state("x", {"sub": tr("Star") + keys.get("x", "")})
 	touch_pad.set_state("y", {"sub": tr("Block") + keys.get("y", "")})
 	touch_pad.set_state("s", {"sub": tr("Bomb") + keys.get("s", "")})
+	touch_pad.set_state("j", {"label": "↑", "sub": tr("Jump") + keys.get("j", "")})
 	touch_pad.button_pressed.connect(_on_pad_button)
 
 ## Show only the buttons this stage allows; a newly unlocked one pops in.
@@ -608,6 +615,8 @@ func _on_pad_button(id: String) -> void:
 			q.throw = true
 		"s":
 			q.bomb = true
+		"j":
+			q.jump = true
 
 func _hold(what: String, on: bool) -> void:
 	match what:
@@ -813,6 +822,12 @@ func _process(delta: float) -> void:
 	flash = maxf(0.0, flash - delta * 2.2)
 	land_t = maxf(0.0, land_t - delta)
 	jump_t = maxf(0.0, jump_t - delta)
+	flip_t = maxf(0.0, flip_t - delta)
+	# a blow, a landing, water or a wall ends the twirl: the blade must point where it cuts
+	if engine.on_ground or engine.slash_t > 0.0 or engine.dash_t > 0.0 or engine.hurt_t > 0.9 or engine.in_water or engine.wall != 0:
+		flip_t = 0.0
+	if engine.crouch:
+		creep_ph += absf(engine.vx) * delta * 0.063   # one stride pair every 100 units
 	score_pop = maxf(0.0, score_pop - delta * 4.0)
 	score_shown = move_toward(score_shown, float(engine.score), maxf(40.0, absf(engine.score - score_shown) * 6.0) * delta)
 	var fade_to := 1.0 if (after > 0.0 and after < 0.45) else 0.0
@@ -946,6 +961,9 @@ func _event(e: String) -> void:
 			boss_hold_t = 0.45
 		"jump", "walljump":
 			jump_t = 0.16
+			if e == "jump" and engine.jumps == 2:
+				flip_t = FLIP_T
+				flip_dir = engine.facing
 			_puff(Vector2(engine.px, engine.py - 2), 3, 10.0, 50.0)
 			SoundLib.play(self, "rpg/cloth", -4.0, "game", 1.15)   # a cloth whip, not the arcade boing (owner 2026-11-15)
 		"dash":
@@ -1338,6 +1356,10 @@ func _draw_field() -> void:
 			sq.y = 1.0 + 0.014 * sin(anim_t * 2.4)   # breathing at rest
 		var lean: float = clampf(engine.vx / Engine_.RUN, -1.2, 1.2) * 0.07
 		c.draw_set_transform(o + Vector2(engine.px, engine.py) * k, lean, sq)
+		if flip_t > 0.0:   # the double jump: one somersault about his middle
+			var ft := 1.0 - flip_t / FLIP_T
+			var turn := Transform2D(flip_dir * TAU * (1.0 - pow(1.0 - ft, 1.8)), Vector2(0, -38) * k)
+			c.draw_set_transform_matrix(Transform2D(lean, sq, 0.0, o + Vector2(engine.px, engine.py) * k) * turn * Transform2D(0.0, Vector2(0, 38) * k))
 		_ninja(c, Vector2.ZERO, k)
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_torii(c, o, sz, k, 1)   # the right half of each gate is in front of the hero
@@ -2244,7 +2266,7 @@ func _ribbon(c: CanvasItem, pts: Array, w0: float, w1: float, col: Color) -> voi
 
 ## Joints of an ink figure (feet at `feet`, 70 units tall standing). pose: run phase,
 ## crouch, air. Returns hip, neck, head, knees, feet.
-func _pose(feet: Vector2, k: float, f: int, ph: float, running: bool, crouch: bool, air: bool) -> Dictionary:
+func _pose(feet: Vector2, k: float, f: int, ph: float, running: bool, crouch: bool, air: bool, vy: float = 0.0, tuck: float = 0.0) -> Dictionary:
 	var drop := 18.0 if crouch else 0.0
 	var lean := (9.0 if running else 0.0) + (8.0 if crouch else 0.0)
 	var hip := feet + Vector2(-f * 2, -30 + drop) * k
@@ -2259,11 +2281,34 @@ func _pose(feet: Vector2, k: float, f: int, ph: float, running: bool, crouch: bo
 		fb = feet + Vector2(-f * 22, 0) * k
 		ka = hip + Vector2(f * 24, -4) * k
 		kb = hip + Vector2(-f * 6, 12) * k
+		if running:   # creeping: the legs step under him (owner 2026-12-25; they used to slide)
+			var st := sin(ph)
+			fa = feet + Vector2(f * (st * 25.0 + 1.0), -maxf(0.0, cos(ph)) * 7.0) * k
+			fb = feet + Vector2(f * (-st * 25.0 + 1.0), -maxf(0.0, -cos(ph)) * 7.0) * k
+			ka = hip.lerp(fa, 0.5) + Vector2(f * (9.0 + 4.0 * st), -9) * k
+			kb = hip.lerp(fb, 0.5) + Vector2(f * (9.0 - 4.0 * st), -9) * k
+			var bob := Vector2(0, absf(st) * 2.0) * k
+			hip += bob
+			neck += bob
+			head += bob
 	elif air:
-		fa = feet + Vector2(f * 16, -12) * k
-		fb = feet + Vector2(-f * 14, -2) * k
-		ka = hip + Vector2(f * 18, 4) * k
-		kb = hip + Vector2(-f * 2, 14) * k
+		# fa = feet + Vector2(f * 16, -12) * k
+		# fb = feet + Vector2(-f * 14, -2) * k
+		# ka = hip + Vector2(f * 18, 4) * k
+		# kb = hip + Vector2(-f * 2, 14) * k
+		# One stiff pose before; now the front knee drives up on the rise and the legs reach down for the fall.
+		var up := clampf(-vy / 600.0, -1.0, 1.0) * 0.5 + 0.5
+		fa = feet + Vector2(f * lerpf(9.0, 15.0, up), lerpf(-3.0, -20.0, up)) * k
+		fb = feet + Vector2(-f * lerpf(9.0, 21.0, up), lerpf(0.0, -5.0, up)) * k
+		ka = hip + Vector2(f * lerpf(12.0, 21.0, up), lerpf(12.0, -3.0, up)) * k
+		kb = hip + Vector2(f * lerpf(1.0, -7.0, up), 15) * k
+		if tuck > 0.0:   # rolled into a ball for the twirl
+			fa = fa.lerp(hip + Vector2(f * 9, 13) * k, tuck)
+			fb = fb.lerp(hip + Vector2(f * 1, 15) * k, tuck)
+			ka = ka.lerp(hip + Vector2(f * 20, -8) * k, tuck)
+			kb = kb.lerp(hip + Vector2(f * 16, -1) * k, tuck)
+			neck = neck.lerp(hip + Vector2(f * 13, -20) * k, tuck)
+			head = head.lerp(hip + Vector2(f * 19, -26) * k, tuck)
 	else:
 		var s := sin(ph) if running else 0.0
 		var lift := maxf(0.0, cos(ph)) * 8.0 if running else 0.0
@@ -2344,7 +2389,7 @@ func _ninja(c: CanvasItem, feet: Vector2, k: float) -> void:
 	var f: int = engine.facing
 	var ink: Color = pal.ink
 	var running: bool = engine.on_ground and absf(engine.vx) > 40.0
-	var j := _pose(feet, k, f, engine.run_t * 14.0, running, engine.crouch, not engine.on_ground)
+	var j := _pose(feet, k, f, creep_ph if engine.crouch else engine.run_t * 14.0, running, engine.crouch, not engine.on_ground, engine.vy, sin(PI * flip_t / FLIP_T))
 	if engine.dash_t > 0.0:
 		for i in 4:
 			c.draw_line(j.hip - Vector2(f * (30 + i * 22), i * 7 - 10) * k, j.hip - Vector2(f * (70 + i * 22), i * 7 - 10) * k, Color(pal.mid, 0.6), (5 - i) * k)

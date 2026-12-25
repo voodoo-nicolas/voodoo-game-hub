@@ -156,3 +156,4 @@ Tests: `tools/test_ink_ninja.gd` (`godot --headless --script`), shots: `tools/sh
   head on calligrapher stagger / dead and tinted wing tips on Tsuru (body boxes in `tools/ink_ninja_art.py`), pale
   paper blotches in `shu_cast.png`, stray paws at the edge of `tora_air.png`; the hit box (76 x 130) is smaller than
   the painted bosses (150-175 tall), so head hits miss: a balance choice for the owner.
+- 2026-12-25 (b3, owner): Jump has its own touch button (`j`, both jumps; stick up still works), gamepad RB = Jump, LB = Bomb; the double jump is a somersault (`flip_t`, drawing only, a cut / thrust / wall / water / landing ends it); the crouch-walk steps with the distance crept (`creep_ph`). Pictures + test: `tools/shot_ink_ninja_moves.gd`.

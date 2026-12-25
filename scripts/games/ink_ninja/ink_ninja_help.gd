@@ -7,7 +7,8 @@ const TITLE := "Ink Ninja"
 const GOAL := "Run, leap and cut your way through a painted scroll."
 ## Owner 2026-11-16: How to Play is the controller layout, nothing after it.
 const HOW := [
-	"Stick: push left or right to run. Pull down to crouch and creep. Push up to jump; push up again in the air to jump higher. Against a wall, push up to kick off.",
+	"Stick: push left or right to run. Pull down to crouch and creep.",
+	"Jump: press to jump, and press again in the air for a twirl that takes you higher. Against a wall, press Jump to kick off. Pushing the stick up jumps too. On a gamepad, Jump is RB and Bomb is LB.",
 	"A (Swing): cut. Crouch and swing for a low jab. While rising, the cut goes straight up; while falling, it plunges down onto a foe.",
 	"Y (Block): hold to stop stars and blades from the front.",
 	"X (Star): throw a star.",
