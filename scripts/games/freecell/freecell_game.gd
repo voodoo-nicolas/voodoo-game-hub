@@ -165,7 +165,11 @@ func _bare_dialog(d: Control) -> void:
 	for b in d.find_children("*", "Button", true, false).slice(1):
 		HomeKit.bare_button(b, HomeKit.BUTTON)
 
+## The time played is saved with the game. False for a game saved before that was so: its time is not known, so it sets no Best time.
+var _clock_known := true
+
 func _start_new_game() -> void:
+	_clock_known = true
 	helped = false
 	started = true
 	result_recorded = false
@@ -286,9 +290,10 @@ func _after_change() -> void:
 			info.add("Games won")
 			info.celebrate("You win!")
 			var secs: float = info.stop_clock()
-			var fast: bool = info.low("Best time", secs)
+			var fast: bool = _clock_known and info.low("Best time", secs)
 			var few: bool = info.low("Fewest moves", engine.moves)
-			win_dialog.get_meta("message_label").text += "\n" + tr("Time: %d:%02d") % [int(secs) / 60, int(secs) % 60]
+			if _clock_known:
+				win_dialog.get_meta("message_label").text += "\n" + tr("Time: %d:%02d") % [int(secs) / 60, int(secs) % 60]
 			if fast or few:
 				win_dialog.get_meta("message_label").text += "  ·  " + tr("New best!")
 		win_dialog.visible = true
@@ -369,7 +374,10 @@ func _notification(what: int) -> void:
 func _save_game() -> void:
 	if not started or win_dialog.visible:
 		return
-	SaveUtil.write(SAVE_PATH, {"cols": engine.cols, "cells": engine.cells, "found": engine.found, "moves": engine.moves, "helped": helped})
+	var d := {"cols": engine.cols, "cells": engine.cells, "found": engine.found, "moves": engine.moves, "helped": helped}
+	if info and _clock_known:
+		d["secs"] = info._clock
+	SaveUtil.write(SAVE_PATH, d)
 
 static func _ints(a: Variant) -> Array:
 	var out: Array = []
@@ -383,6 +391,9 @@ func _load_saved_game() -> void:
 		_start_new_game()
 		return
 	_start_new_game()
+	_clock_known = d.has("secs")
+	if info and _clock_known:
+		info._clock = float(d.secs)
 	engine.cols = []
 	for col in d.cols:
 		engine.cols.append(_ints(col))

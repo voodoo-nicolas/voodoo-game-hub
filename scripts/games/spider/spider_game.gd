@@ -188,7 +188,11 @@ func _new_random() -> void:
 	daily = ""
 	_start_new_game()
 
+## The time played is saved with the game. False for a game saved before that was so: its time is not known, so it sets no Best time.
+var _clock_known := true
+
 func _start_new_game() -> void:
+	_clock_known = true
 	started = true
 	result_recorded = false
 	if info:
@@ -326,8 +330,9 @@ func _after_change() -> void:
 			info.celebrate("You win!")
 			info.add("Games won (%s)" % suits)
 			var secs: float = info.stop_clock()
-			var fast: bool = info.low("Best time (%s)" % suits, secs)
-			win_dialog.get_meta("message_label").text += "\n" + tr("Time: %d:%02d") % [int(secs) / 60, int(secs) % 60]
+			var fast: bool = _clock_known and info.low("Best time (%s)" % suits, secs)
+			if _clock_known:
+				win_dialog.get_meta("message_label").text += "\n" + tr("Time: %d:%02d") % [int(secs) / 60, int(secs) % 60]
 			if fast:
 				win_dialog.get_meta("message_label").text += "  ·  " + tr("New best!")
 		win_dialog.visible = true
@@ -499,8 +504,11 @@ func _notification(what: int) -> void:
 func _save_game() -> void:
 	if not started or win_dialog.visible or engine.is_won():
 		return
-	SaveUtil.write(SAVE_PATH, {"cols": engine.cols, "down": engine.down, "stock": engine.stock, "completed": engine.completed,
-		"moves": engine.moves, "suits": engine.suits, "helped": helped, "daily": daily})
+	var d := {"cols": engine.cols, "down": engine.down, "stock": engine.stock, "completed": engine.completed,
+		"moves": engine.moves, "suits": engine.suits, "helped": helped, "daily": daily}
+	if info and _clock_known:
+		d["secs"] = info._clock
+	SaveUtil.write(SAVE_PATH, d)
 
 static func _ints(a: Variant) -> Array:
 	var out: Array = []
@@ -516,6 +524,9 @@ func _load_saved_game() -> void:
 	suit_choice = int(d.get("suits", 1))
 	daily = str(d.get("daily", ""))
 	_start_new_game()
+	_clock_known = d.has("secs")
+	if info and _clock_known:
+		info._clock = float(d.secs)
 	helped = bool(d.get("helped", false))
 	engine.cols = []
 	for col in d.cols:
