@@ -3,7 +3,7 @@ extends RefCounted
 ## Sniper Shot's menus, on the shared base menu_carousel.gd (games/sniper_shot/MENU_MAP.md):
 ## LANDING (PLAY, DUELS, SHOP, 🏆 ⚙) -> DUELS (The Ladder / Quick Duel / Online) -> LADDER (one rival at a
 ## time) or PLACE (one place at a time + how hard) -> Start. SHOP has four tabs (Women, Outfits, Rifles, Gear)
-## and a gift beside the coins for the free crate: one thing at a time, shown ON your own sniper, and buying
+## and a gift beside the green button for the free crate: one thing at a time, shown ON your own sniper, and buying
 ## takes two taps (BUY n, then CONFIRM n; owner 2026-12-25).
 ## One live 3D picture (Show) stands behind every screen: your sniper on the Landing, the rival on the Ladder,
 ## you wearing or holding the thing you look at in the Shop. Thread: a scope's cross. Records, Options, Pause are the kit's cards.
@@ -320,11 +320,11 @@ class Menu extends Base:
 		play_sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		play_sub.offset_top = -40
 		play_sub.offset_bottom = -8
-		duels_btn = pill(kit.tr("Duels").to_upper(), GOLD, 32, 84, false)
+		duels_btn = pill(kit.tr("Duels").to_upper(), GOLD, 32, 96, false)
 		kit.role(duels_btn, "primary")
 		duels_btn.pressed.connect(kit.go_screen.bind("duels"))
 		land.add_child(duels_btn)
-		shop_btn = pill(kit.tr("Shop").to_upper(), GOLD, 32, 84, false)
+		shop_btn = pill(kit.tr("Shop").to_upper(), GOLD, 32, 96, false)
 		kit.role(shop_btn, "primary")
 		shop_btn.pressed.connect(kit.go_screen.bind("shop"))
 		land.add_child(shop_btn)
@@ -335,9 +335,7 @@ class Menu extends Base:
 		icons.add_child(_bare(icon("🏆", kit.go_screen.bind("records"))))
 		icons.add_child(_bare(icon("⚙", kit.go_screen.bind("options"))))
 		land.add_child(icons)
-		if kit.has_method("make_footer"):
-			foot = kit.make_footer()
-			land.add_child(foot)
+		# the footer (ages, version, date) is the kit's own floating one: a second one here drew it twice
 
 		var duels := add_screen("duels", "modes")
 		_bare(corner(duels, "←", kit.back_screen))
@@ -349,7 +347,7 @@ class Menu extends Base:
 			door(row, kit.tr("WITH A FRIEND"), DoorArt.new("online"), kit.go_screen.bind("online"))
 			var on := add_screen("online", "modes")
 			_bare(corner(on, "←", kit.back_screen))
-			title(on, kit.tr("With a friend").to_upper())
+			title(on, kit.tr("Online").to_upper())
 			var orow := door_row(on)
 			door(orow, kit.tr("HOST"), DoorArt.new("host"), _open_place.bind("online"))
 			door(orow, kit.tr("JOIN"), DoorArt.new("join"), Callable(g, "online_join"))
@@ -732,11 +730,11 @@ class Menu extends Base:
 		var hw := cw / 2.0 - 8.0
 		for b in [duels_btn, shop_btn]:
 			fit(b, 32, hw - 52.0)
-			b.size = Vector2(hw, 84)
+			b.size = Vector2(hw, 96)
 		duels_btn.position = Vector2(x, y + 148.0)
 		shop_btn.position = Vector2(x + hw + 16.0, y + 148.0)
 		icons.size = Vector2(cw, 96)
-		icons.position = Vector2(x, y + 248.0)
+		icons.position = Vector2(x, y + 256.0)
 		if foot != null:
 			foot.size = Vector2(cw, 32)
 			foot.position = Vector2((s.x - cw) / 2.0 if not wide else x, s.y - 52.0)
@@ -766,7 +764,7 @@ class Menu extends Base:
 			nm.size = Vector2(cw, 64)
 			var top := s.y * 0.34 if wide else bottom - 336.0
 			if wide and id == "shop":        # under the tabs
-				top = 228.0
+				top = 240.0
 			nm.position = Vector2(x, top)
 			if sub_lbl.has(id):
 				sub_lbl[id].position = Vector2(x, top + 68.0)
@@ -779,32 +777,36 @@ class Menu extends Base:
 					a.position = Vector2(s.x * 0.04 if i == 0 else x - 130.0, mid)
 				else:
 					a.position = Vector2(12.0 if i == 0 else s.x - 122.0, mid - 80.0)
-		hard_btn.size = Vector2(cw, 80)
-		hard_btn.position = Vector2(x, name_lbl.place.position.y + 84.0)
+		hard_btn.size = Vector2(cw, 96)
+		hard_btn.position = Vector2(x, name_lbl.place.position.y + 76.0)
 		# the Shop: tabs under the title, coins in the corner
 		var c: Control = coins_lbl.shop
 		c.size = Vector2(230, 44)
 		c.position = Vector2(s.x - 230.0 - 28.0, 62.0)
 		gift_btn.size = Vector2(96, 96)
-		gift_btn.position = Vector2(s.x - 262.0 - 96.0, 36.0)
+		# beside the green button, the same place upright and wide (the top row is full at the biggest text)
+		gift_btn.position = Vector2(x, bottom - 102.0)
+		starts.shop.position.x = x + 108.0
+		starts.shop.size.x = cw - 108.0
 		var kw: Control = screens.shop.get_node_or_null("Keyword")
 		if kw != null and not wide:
 			kw.position.x = 118.0
-			kw.size.x = s.x - 118.0 - 366.0
+			kw.size.x = s.x - 118.0 - 268.0
 			fit(kw, 64, kw.size.x)
 		var tw := cw if wide else s.x - 32.0
 		for i in tab_btns.size():
-			tab_btns[i].size = Vector2(tw / 4.0, 72)
+			tab_btns[i].clip_text = true                 # a long word never pushes into the next tab
+			tab_btns[i].size = Vector2(tw / 4.0, 96)
 			tab_btns[i].custom_minimum_size = Vector2.ZERO
-			tab_btns[i].position = Vector2((x if wide else 16.0) + tw / 4.0 * i, 150.0)
-			fit(tab_btns[i], 30, tw / 4.0 - 16.0)
-			tab_btns[i].size = Vector2(tw / 4.0, 72)
+			tab_btns[i].position = Vector2((x if wide else 16.0) + tw / 4.0 * i, 136.0)
+			fit(tab_btns[i], 30, (tw / 4.0 - 16.0) / 1.4)   # the kit enlarges it afterwards, up to 1.4 times
+			tab_btns[i].size = Vector2(tw / 4.0, 96)
 		bars.size = Vector2(s.x * 0.36 if wide else cw, 124.0)
 		bars.position = Vector2(s.x * 0.09, bottom - 124.0) if wide else Vector2(x, name_lbl.shop.position.y - 128.0)   # wide: under her
 		pips.size = Vector2(cw, 48.0)
 		pips.position = Vector2(x, name_lbl.shop.position.y + 172.0) if wide else Vector2(x, name_lbl.shop.position.y - 54.0)
-		cancel_btn.size = Vector2(cw, 60)
-		cancel_btn.position = Vector2(x, starts.shop.position.y - 64.0)
+		cancel_btn.size = Vector2(cw - 108.0, 96)
+		cancel_btn.position = Vector2(x + 108.0, starts.shop.position.y - 96.0)
 		if g != null:
 			_refresh()
 

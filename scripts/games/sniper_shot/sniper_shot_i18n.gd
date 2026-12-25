@@ -233,7 +233,6 @@ const STRINGS := {
 		"Whiteout": "Ventisca",
 		"Win rate": "Porcentaje de victorias",
 		"Wins": "Victorias",
-		"With a friend": "Con un amigo",
 		"Women": "Tiradoras",
 		"Works nights.": "Trabaja de noche.",
 		"YOUR SHOT": "TU DISPARO",

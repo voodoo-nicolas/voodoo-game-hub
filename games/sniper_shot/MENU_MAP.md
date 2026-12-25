@@ -12,7 +12,7 @@ New game, so there is no old menu: the table lists every action and where it liv
 | Online: host | LANDING > DUELS > WITH A FRIEND > HOST > PLACE > START > the shared table lobby (code, QR) |
 | Online: join by code | LANDING > DUELS > WITH A FRIEND > JOIN > the shared table lobby |
 | Snipers, outfits, rifles, gear | LANDING > SHOP: four bare tabs (Women, Outfits, Rifles, Gear); ◀ ▶ one thing at a time, shown on your own sniper; one button: SELECT / IN USE, or BUY n then CONFIRM n (Cancel, a step or another tab drops it) |
-| Free crate (random prize) | SHOP: the 🎁 beside the coins (dim when today's is opened); the Shop opens on it when nothing else can be bought |
+| Free crate (random prize) | SHOP: the 🎁 left of the green button (dim when today's is opened); the Shop opens on it when nothing else can be bought |
 | Mouse aim on / off | Options |
 | Aim speed, bullet film | Options |
 | Skull mode (Voodoo) | Options (kit), badge on the Landing |
