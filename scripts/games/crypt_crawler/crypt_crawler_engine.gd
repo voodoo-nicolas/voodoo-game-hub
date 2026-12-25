@@ -801,6 +801,11 @@ func next() -> void:
 			lives = 0
 			state = "over"
 
+## The Continue help: one more life, from the floor's start or its lit altar.
+func revive() -> void:
+	lives = 1
+	respawn()
+
 func respawn() -> void:
 	pos = check_pos
 	angle = check_angle

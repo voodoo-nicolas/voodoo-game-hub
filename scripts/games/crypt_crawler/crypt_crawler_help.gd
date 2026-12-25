@@ -14,6 +14,7 @@ const HOW := [
 	"The map in the corner fills in as you explore; the exit shows green on it once you've seen it. Walk into the green rings to finish the floor (+500 and a little health back).",
 	"The ☰ button shows the whole map large; press it again to close it. The stone changes every two floors.",
 	"Every floor is bigger, with more monsters. You have one life: at 0 health the run ends.",
+	"❤ Continue: after your last fall you get back up at the start of the floor (or its lit altar) with full health, once a run. Your best score stays as it was before.",
 	"⏸ pauses; Resume on the Home screen keeps your score and health and starts that floor afresh.",
 	"📖 Story: four chapters of three floors, each ending with a boss guarding the exit (it stays sealed until the boss falls). Some floors are sealed until you find the silver key.",
 	"Story checkpoints: walk up to the stone altar on each floor to light it. If you fall, you come back at the last lit altar with full health. Each chapter gives you three lives; lose them all and the chapter starts again.",
