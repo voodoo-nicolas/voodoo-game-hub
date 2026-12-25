@@ -8,6 +8,8 @@ extends Control
 ## Modes: the Ladder (12 computer rivals, each better than the last), Quick Duel (Easy / Normal / Hard) and
 ## Online (a friend, by room code; the shared OnlineTable). Rivals of the computer are called what they are.
 ## Controls: the shared Pad (stick + A B) and dragging anywhere to aim; keys: A D / arrows, W S, Space, Z.
+## With a mouse (owner 2026-12-25): once a real mouse has moved, your shot holds the pointer and the mouse
+## aims; left button fires, right button or the wheel zooms, Esc pauses. Off under Options (Mouse aim).
 ## Upright only: she stands tall and the far shore is above her; a wide window shows more of the shore.
 ## Menus: carousel standard, stock tier (sniper_shot_carousel.gd, games/sniper_shot/MENU_MAP.md).
 ## Landing layout: the carousel Landing over a live 3D picture of your sniper on her step.
@@ -52,7 +54,7 @@ var pad = null
 var keys: Keys                   # on-screen keys for apps without the Pad
 var cloud: Node = null
 var progress
-var prefs := {"mode": "ladder", "diff": 0, "arena": 0, "aim": 1, "film": true, "taught": false}
+var prefs := {"mode": "ladder", "diff": 0, "arena": 0, "aim": 1, "film": true, "taught": false, "mouse": true}
 var hud: Hud
 var result: ResultCard
 var pause_btn: Button
@@ -81,6 +83,8 @@ var ai := {}
 var rng := RandomNumberGenerator.new()
 var _clock := 0.0
 var _drag := false
+var mouse_seen := false          # a real mouse has moved (a finger never moves without pressing)
+var _held := false               # the pointer is held for aiming
 
 # online
 var tbl = null
@@ -109,6 +113,8 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
+	if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_EXIT_TREE]:
+		_hold_mouse(false)
 
 func save_prefs() -> void:
 	SaveUtil.write(PREFS_PATH, prefs)
@@ -286,7 +292,7 @@ func _begin(p_mode: String, arena: int, p_skill: float, rival: String, look: Dic
 	mode = p_mode
 	skill = p_skill
 	names = [tr("You"), rival]
-	looks = [progress.woman(), look]
+	looks = [progress.look(), look]
 	rifles = [progress.rifle(), gun]
 	engine = Eng.new()
 	engine.setup(arena, 0)
@@ -350,9 +356,11 @@ func _process(dt: float) -> void:
 	_clock += dt
 	if not started or engine == null or home == null:
 		_show_controls(false)
+		_hold_mouse(false)
 		return
 	if home.is_home_visible():
 		_show_controls(false)
+		_hold_mouse(false)
 		return
 	dt = minf(dt, 0.1)
 	cool = maxf(0.0, cool - dt)
@@ -383,6 +391,7 @@ func _process(dt: float) -> void:
 			if phase_t <= 0.0 and not result.visible:
 				_show_result()
 	_show_controls(phase in ["shoot", "hide", "banner"])
+	_hold_mouse(mouse_seen and bool(prefs.mouse) and engine.turn == 0 and phase in ["shoot", "banner", "fly", "after"] and not result.visible and not get_tree().paused)
 	pause_btn.visible = not (phase in ["fly", "over"]) or mode == "online" and phase == "fly"
 	if mode == "online":
 		_net_frame(dt)
@@ -474,8 +483,14 @@ func _live(dt: float, calm: bool) -> void:
 var _h := WIDE_H
 
 func scope_h() -> float:
-	var z: float = ONLINE_RIFLE.zoom if mode == "online" else float(rifles[0].zoom)
+	var z: float = ONLINE_RIFLE.zoom if mode == "online" else float(rifles[0].zoom) * (1.0 + progress.gear_bonus("scope"))
 	return 34.0 / z
+
+## How hard this shot kicks: a heavy rifle kicks more, grips take it off (0.4 .. 1.4).
+func recoil() -> float:
+	if mode == "online":
+		return 1.0
+	return clampf(float(rifles[0].dmg) / 25.0, 0.8, 1.4) * (1.0 - progress.gear_bonus("grips"))
 
 func scope_k() -> float:
 	return clampf((WIDE_H - _h) / (WIDE_H - scope_h()), 0.0, 1.0)
@@ -524,7 +539,8 @@ func _my_hide(dt: float) -> void:
 	var b: Dictionary = engine.body[0]
 	var dx := v.x if absf(v.x) > 0.25 else 0.0
 	moving[0] = dx != 0.0
-	engine.move(0, dx, dt, 1.0 + (progress.gear_bonus("boots") if mode != "online" else 0.0))
+	var reel: float = 0.3 if world.women[0].reeling() else 1.0      # just hit: she stumbles before she can run
+	engine.move(0, dx, dt, (1.0 + (progress.gear_bonus("boots") if mode != "online" else 0.0)) * reel)
 	if _pressed("down"):
 		_stance(b, 1)
 	if _pressed("up"):
@@ -604,6 +620,43 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			if engine.turn == 1:
 				tap_key("up")
 
+## The pointer is held while it is your shot and a mouse is in use, and let go for everything else.
+func _hold_mouse(on: bool) -> void:
+	if on == _held:
+		return
+	_held = on
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
+
+## Mouse aim: moving aims, left fires, right (or the wheel) zooms, Esc pauses.
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion and e.button_mask == 0 and e.relative.length() > 0.5:
+		mouse_seen = true
+	if not _held or engine == null:
+		return
+	if e is InputEventMouseMotion:
+		aim += Vector2(e.relative.x, -e.relative.y) * (_h / maxf(1.0, size.y) * float(AIM_SPEEDS[int(prefs.aim)]) * 1.15)
+		if e.relative.length() > 1.5:
+			still = 0.0
+		get_viewport().set_input_as_handled()
+	elif e is InputEventMouseButton:
+		if e.pressed and phase == "shoot":
+			match e.button_index:
+				MOUSE_BUTTON_LEFT:
+					tap_key("fire")
+				MOUSE_BUTTON_RIGHT:
+					tap_key("zoom")
+				MOUSE_BUTTON_WHEEL_UP:
+					if not scoped:
+						tap_key("zoom")
+				MOUSE_BUTTON_WHEEL_DOWN:
+					if scoped:
+						tap_key("zoom")
+		get_viewport().set_input_as_handled()
+	elif e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		_on_pause()
+
 ## Dragging anywhere the controls are not: the aim follows the finger.
 func _gui_input(e: InputEvent) -> void:
 	if engine == null or engine.turn != 0 or not (phase in ["shoot", "banner"]):
@@ -634,7 +687,8 @@ func _shoot(shooter: int, a: Vector2) -> void:
 		fly = {"r": r, "shooter": shooter, "u": 0.0, "shown": false, "hold": 1.7 if r.dead else 0.95}
 		return
 	if shooter == 0:
-		kick = 1.0
+		kick = recoil()
+		aim.y += 0.14 * kick      # the muzzle climbs and stays up: bring it back down
 		world.women[0].visible = false
 	_land(r, shooter)
 	if engine.turn_over():
@@ -680,7 +734,7 @@ func _land(r: Dictionary, shooter: int) -> void:
 		hud.hurt(1 - shooter, total)
 		if shooter == 1:
 			_buzz(60 if total < 20.0 else 140)
-			world.shake = maxf(world.shake, 0.5)
+			world.shake = maxf(world.shake, 0.85)
 	var word := ""
 	if not r.blasts.is_empty():
 		word = tr("BARREL!")
@@ -735,7 +789,7 @@ func _ai_hide(dt: float) -> void:
 		elif absf(d) > 2.4:
 			b.stance = Eng.STAND
 		moving[1] = true
-		engine.move(1, signf(d) * minf(1.0, absf(d) / 0.15), dt, lerpf(0.8, 1.05, skill))
+		engine.move(1, signf(d) * minf(1.0, absf(d) / 0.15), dt, lerpf(0.8, 1.05, skill) * (0.3 if world.women[1].reeling() else 1.0))
 	else:
 		moving[1] = false
 		b.stance = int(ai.goal.stance)
@@ -878,7 +932,7 @@ func _load_saved_game() -> void:
 	rung = clampi(int(d.get("rung", 0)), 0, Data.RIVALS.size() - 1)
 	skill = clampf(float(d.get("skill", 0.3)), 0.0, 1.0)
 	names = [tr("You"), str(d.get("name", ""))]
-	looks = [progress.woman(), Data.find(Data.WOMEN, str(d.get("who", "rio")))]
+	looks = [progress.look(), Data.find(Data.WOMEN, str(d.get("who", "rio")))]
 	rifles = [progress.rifle(), Data.find(Data.RIFLES, str(d.get("gun", "driftwood")))]
 	found = int(d.get("found", 0))
 	engine = e
@@ -955,7 +1009,7 @@ func _net_begin() -> void:
 	skill = 0.5
 	var them := 2 if tbl.is_host() else 1
 	names = [tr("You"), str(tbl.name_of(them))]
-	looks = [progress.woman(), Data.find(Data.WOMEN, str(net_look.get("w", "rio")))]
+	looks = [progress.look(false), Progress.dressed(Data.find(Data.WOMEN, str(net_look.get("w", "rio"))), str(net_look.get("o", "")))]
 	rifles = [progress.rifle(), Data.find(Data.RIFLES, str(net_look.get("g", "driftwood")))]
 	engine = Eng.new()
 	# "first" is the host's side as the host sees it: the guest turns it round
@@ -964,7 +1018,10 @@ func _net_begin() -> void:
 	_gone = 0.0
 	_net_aim = Vector2(0, 1.2)
 	_enter()
-	_send("hi", {"w": progress.woman().id, "g": progress.rifle().id})
+	_send("hi", _my_looks())
+
+func _my_looks() -> Dictionary:
+	return {"w": progress.woman().id, "g": progress.rifle().id, "o": progress.outfit()}
 
 func _send(event: String, p: Dictionary) -> void:
 	p["r"] = int(net_state.get("r", 0))
@@ -996,12 +1053,13 @@ func _on_remote_event(event: String, _from: int, p: Dictionary) -> void:
 		return
 	if event == "hi":
 		var w := str(p.get("w", "rio"))
-		if str(net_look.get("w", "")) != w or str(net_look.get("g", "")) != str(p.get("g", "")):
-			net_look = {"w": w, "g": str(p.get("g", "driftwood"))}
-			looks[1] = Data.find(Data.WOMEN, w)
+		if str(net_look.get("w", "")) != w or str(net_look.get("g", "")) != str(p.get("g", "")) or str(net_look.get("o", "")) != str(p.get("o", "")):
+			net_look = {"w": w, "g": str(p.get("g", "driftwood")), "o": str(p.get("o", ""))}
+			looks[1] = Progress.dressed(Data.find(Data.WOMEN, w), net_look.o)
 			rifles[1] = Data.find(Data.RIFLES, net_look.g)
+			world.women[1].set_meta("key", world.women[1].key_of(looks[1], rifles[1]))
 			world.women[1].build(looks[1], rifles[1])
-			_send("hi", {"w": progress.woman().id, "g": progress.rifle().id})
+			_send("hi", _my_looks())
 		return
 	if engine.winner() != -1:
 		return
@@ -1054,6 +1112,13 @@ func _options(body: VBoxContainer) -> void:
 	body.add_child(home.choice_row(["Slow", "Normal", "Fast"], int(prefs.aim), _pick_aim))
 	body.add_child(home.section("Bullet film"))
 	body.add_child(home.choice_row(["On", "Off"], 0 if bool(prefs.film) else 1, _pick_film))
+	if mouse_seen or not DisplayServer.is_touchscreen_available():
+		body.add_child(home.section("Mouse aim"))
+		body.add_child(home.choice_row(["On", "Off"], 0 if bool(prefs.mouse) else 1, _pick_mouse))
+
+func _pick_mouse(i: int) -> void:
+	prefs.mouse = i == 0
+	save_prefs()
 
 func _pick_aim(i: int) -> void:
 	prefs.aim = i
@@ -1167,6 +1232,36 @@ func review_lose() -> void:
 	world.women[0].pose("dead")
 	_finish()
 
+## The Shop on tab n (4 = the crate), i steps along.
+func review_shop(n: int, i: int = 0) -> void:
+	home.go_screen("shop")
+	for m in find_children("*", "Control", true, false):
+		if m.has_method("_pick_tab"):
+			m._pick_tab(n)
+			for k in i:
+				m._step_shop(1)
+			return
+
+func review_shop_tap() -> void:
+	for m in find_children("*", "Control", true, false):
+		if m.has_method("_shop_action"):
+			m._shop_action()
+			return
+
+func review_wear(o: String, gear_level: int = 0) -> void:
+	progress.mem_only = true
+	if o != "" and not progress.data.won.has(o):
+		progress.data.won.append(o)
+	progress.data.outfit = o
+	for g in Data.GEAR:
+		for k in gear_level:
+			progress.data.paid["g:%s:%d" % [g.id, k + 1]] = int(g.prices[k])
+	progress.data.earned = 99999
+
+func review_boom() -> void:
+	review_at(int(prefs.arena))
+	_shoot(0, Eng.in_front(Vector2(float(engine.cover[1].barrels[-1].x), 0.5)))
+
 
 ## Everything drawn over the 3D view: health, bullets, clock, scope, words.
 class Hud extends Control:
@@ -1263,7 +1358,8 @@ class Hud extends Control:
 			_text(Vector2(s.x * 0.05, y - (1.2 - p[2]) * 50.0 * u), p[0], int(34 * u), Color(p[1], minf(1.0, p[2] * 2.0)), s.x * 0.9)
 			y += 40 * u
 		if game.phase in ["shoot", "hide"] and not bool(game.prefs.taught) and e.round_no == 1 and big_t <= 0.0:
-			var t: String = tr("Drag to aim. FIRE when you see her.") if e.turn == 0 else tr("The red line is her aim. Move, and stay behind something.")
+			var mine: String = tr("Move the mouse to aim. Click to fire, right-click to zoom.") if game._held else tr("Drag to aim. FIRE when you see her.")
+			var t: String = mine if e.turn == 0 else tr("The red line is her aim. Move, and stay behind something.")
 			_text(Vector2(s.x * 0.05, s.y * 0.215), t, int(30 * u), Color(1, 1, 1, 0.95), s.x * 0.9)
 
 	func _top(s: Vector2, u: float, e) -> void:

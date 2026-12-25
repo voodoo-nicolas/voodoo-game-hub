@@ -2,9 +2,11 @@ extends RefCounted
 
 ## Sniper Shot's menus, on the shared base menu_carousel.gd (games/sniper_shot/MENU_MAP.md):
 ## LANDING (PLAY, DUELS, SHOP, 🏆 ⚙) -> DUELS (The Ladder / Quick Duel / Online) -> LADDER (one rival at a
-## time) or PLACE (one place at a time + how hard) -> Start. SHOP has four tabs: Snipers, Rifles, Gear, Crate.
+## time) or PLACE (one place at a time + how hard) -> Start. SHOP has four tabs (Women, Outfits, Rifles, Gear)
+## and a gift beside the coins for the free crate: one thing at a time, shown ON your own sniper, and buying
+## takes two taps (BUY n, then CONFIRM n; owner 2026-12-25).
 ## One live 3D picture (Show) stands behind every screen: your sniper on the Landing, the rival on the Ladder,
-## the thing you look at in the Shop. Thread: a scope's cross. Records, Options, Pause are the kit's cards.
+## you wearing or holding the thing you look at in the Shop. Thread: a scope's cross. Records, Options, Pause are the kit's cards.
 
 const Base = preload("res://scripts/games/sniper_shot/menu_carousel.gd")
 const Data = preload("res://scripts/games/sniper_shot/sniper_shot_data.gd")
@@ -14,7 +16,9 @@ const Woman = preload("res://scripts/games/sniper_shot/sniper_shot_woman.gd")
 const GOLD := Color("ffc93a")
 const RED := Color("ff4a3d")
 const INK := Color("0d1220")
-const TABS := ["Women", "Rifles", "Gear", "Crate"]
+const Progress = preload("res://scripts/games/sniper_shot/sniper_shot_progress.gd")
+const TABS := ["Women", "Outfits", "Rifles", "Gear"]
+const CRATE := 4                 # the crate's slide: the gift beside the coins, not a tab
 
 static func build(kit, home: Control) -> Control:
 	var m := Menu.new(kit)
@@ -136,7 +140,7 @@ class Coin extends Control:
 ## The 3D picture behind the menus: a World of its own with one woman (or one rifle) in front.
 class Show extends SubViewportContainer:
 	var world: Node3D
-	var gun: Node3D
+	var gun: Node3D              # (unused since the rifle is shown in her hands)
 	var crate: Node3D
 	var what := ""
 	var key := ""
@@ -163,12 +167,13 @@ class Show extends SubViewportContainer:
 		lamp.shadow_enabled = false
 		v.add_child(lamp)
 
-	## p_what: "hero", "woman", "rival", "rifle", "crate", "place"
+	## p_what: "hero", "woman", "rival", "armed" (her with the rifle up, from close), "crate", "place"
 	func present(p_what: String, look: Dictionary, rifle: Dictionary, arena: int, skin: String) -> void:
-		var k := "%s|%s|%s|%d|%s" % [p_what, look.id, rifle.id, arena, skin]
+		var k := "%s|%s|%d|%s" % [p_what, Woman.key_of(look, rifle), arena, skin]
 		if k == key:
 			return
 		var same_place: bool = world.skin == skin and world.engine != null and world.engine.arena == arena
+		var again: bool = what == p_what
 		key = k
 		what = p_what
 		world.skin = skin
@@ -178,32 +183,24 @@ class Show extends SubViewportContainer:
 			world.engine = e
 		world.load_duel(world.engine, [look, Data.WOMEN[(Data.index_of(Data.WOMEN, look.id) + 3) % 8]], [rifle, Data.RIFLES[0]])
 		var w = world.women[0]
-		if gun != null:
-			gun.queue_free()
-			gun = null
 		if crate != null:
 			crate.queue_free()
 			crate = null
-		w.visible = what in ["hero", "woman", "rival"]
+		w.visible = what in ["hero", "woman", "rival", "armed"]
 		world.women[1].visible = what == "place"
 		world.cover_root.visible = what == "place"
 		world.steps[0].visible = false
 		w.position = Vector3(0, 0, 1.0)
-		turn = 0.0
+		if not again:            # trying things on: she keeps turning, no jump back to the front
+			turn = 0.0
 		match what:
-			"hero":
+			"hero", "armed":
 				w.pose("aim", 0.0)
 				w.ik.pitch = 0.05
 			"woman":
 				w.pose("idle", 0.0)
 			"rival":
 				w.pose("stand_proud", 0.0)
-			"rifle":
-				gun = Node3D.new()
-				gun.add_child(Woman.make_rifle(rifle))
-				gun.get_child(0).position = Vector3(0, -0.05, -0.28)
-				world.add_child(gun)
-				gun.position = Vector3(0, 1.45, 1.0)
 			"crate":
 				crate = Node3D.new()
 				world.add_child(crate)
@@ -233,11 +230,11 @@ class Show extends SubViewportContainer:
 				w.rotation.y = PI + sin(turn) * 0.9 + (turn * 0.0)
 			"rival":
 				w.rotation.y = PI + sin(t * 0.5) * 0.12
-			"rifle":
-				gun.rotation.y = -PI / 2.0 + sin(t * 0.6) * 0.5
-				gun.rotation.x = 0.0
-				from = Vector3(0, 1.62, -0.75 if wide else -1.3)
-				to = gun.position
+			"armed":
+				turn += dt * 0.5
+				w.rotation.y = PI + 1.1 + sin(turn) * 0.55
+				from = Vector3(-0.3, 1.5, -1.1 if wide else -1.9)
+				to = Vector3(-0.3, 1.22, 1.0)
 			"crate":
 				crate.rotation.y = t * 0.7
 				crate.position.y = 0.95 + sin(t * 2.0) * 0.04
@@ -254,10 +251,10 @@ class Show extends SubViewportContainer:
 		var hh := tan(deg_to_rad(cam.fov / 2.0)) * d
 		if wide:
 			cam.h_offset = -side_x * hh * size.x / maxf(1.0, size.y) * 0.5
-			cam.v_offset = 0.0 if what != "rifle" else -hh * 0.1
+			cam.v_offset = 0.0 if what != "armed" else -hh * 0.1
 		else:
 			cam.h_offset = 0.0
-			cam.v_offset = -hh * (0.26 if what in ["woman", "rival", "rifle", "crate"] else 0.12) if what != "place" else 0.0
+			cam.v_offset = -hh * (0.20 if what in ["woman", "rival", "armed", "crate"] else 0.12) if what != "place" else 0.0
 
 class Menu extends Base:
 	var show: Show
@@ -278,10 +275,13 @@ class Menu extends Base:
 	var hard_btn: Button
 	var tab_btns: Array = []
 	var tab := 0
-	var shop_i := {"w": 0, "r": 0}
+	var shop_i := {"w": 0, "o": 0, "r": 0, "g": 0}
 	var bars: Bars
-	var gear_box: VBoxContainer
-	var gear_rows: Array = []
+	var pips: Pips
+	var gift_btn: Button
+	var cancel_btn: Button
+	var confirm := ""            # "kind:id" once BUY was tapped: the next tap on the button buys it
+	var prize := {}              # what the crate just gave
 	var rival_i := 0
 	var place_for := "quick"
 	var online := false
@@ -382,20 +382,22 @@ class Menu extends Base:
 		bars = Bars.new()
 		bars.kit = kit
 		shop.add_child(bars)
-		gear_box = VBoxContainer.new()
-		gear_box.add_theme_constant_override("separation", 6)
-		shop.add_child(gear_box)
-		for i in Data.GEAR.size():
-			var b := GearRow.new()
-			b.focus_mode = Control.FOCUS_NONE
-			unbox(b)
-			b.kit = kit
-			b.i = i
-			kit.role(b, "choice")
-			b.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			b.pressed.connect(_buy_gear.bind(i))
-			gear_box.add_child(b)
-			gear_rows.append(b)
+		pips = Pips.new()
+		pips.kit = kit
+		shop.add_child(pips)
+		gift_btn = _bare(icon("🎁", _pick_tab.bind(CRATE)))
+		gift_btn.name = "Gift"
+		shop.add_child(gift_btn)
+		cancel_btn = Button.new()
+		cancel_btn.name = "Cancel"
+		cancel_btn.text = kit.tr("Cancel")
+		cancel_btn.focus_mode = Control.FOCUS_NONE
+		unbox(cancel_btn, Color(1, 1, 1, 0.9))
+		cancel_btn.add_theme_font_size_override("font_size", 32)
+		kit.role(cancel_btn, "choice")
+		cancel_btn.pressed.connect(_cancel)
+		cancel_btn.visible = false
+		shop.add_child(cancel_btn)
 		var c: Label = kit.label("", 32, GOLD, false, true)
 		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		c.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
@@ -488,42 +490,79 @@ class Menu extends Base:
 
 	func _pick_tab(i: int) -> void:
 		tab = i
+		confirm = ""
+		prize = {}
 		_refresh()
 
+	func _cancel() -> void:
+		confirm = ""
+		g._sfx("tap")
+		_refresh()
+
+	## What the Outfits tab steps through: her own clothes first.
+	func _outfits() -> Array:
+		return [{"id": "", "name": "Own clothes", "line": "What she came in.", "price": 0}] + Data.OUTFITS
+
+	## [kind, the thing] on the slide that shows.
+	func _item() -> Array:
+		match tab:
+			0:
+				return ["w", Data.WOMEN[shop_i.w]]
+			1:
+				return ["o", _outfits()[shop_i.o]]
+			2:
+				return ["r", Data.RIFLES[shop_i.r]]
+			3:
+				return ["g", Data.GEAR[shop_i.g]]
+		return ["", {}]
+
+	func _mine(p, kind: String, id: String) -> bool:
+		match kind:
+			"w":
+				return p.has_woman(id)
+			"o":
+				return p.has_outfit(id)
+			"r":
+				return p.has_rifle(id)
+		return false
+
 	func _step_shop(d: int) -> void:
-		if tab == 0:
-			shop_i.w = posmod(shop_i.w + d, Data.WOMEN.size())
-		elif tab == 1:
-			shop_i.r = posmod(shop_i.r + d, Data.RIFLES.size())
+		var kind: String = _item()[0]
+		if kind != "":
+			var n: int = {"w": Data.WOMEN.size(), "o": Data.OUTFITS.size() + 1, "r": Data.RIFLES.size(), "g": Data.GEAR.size()}[kind]
+			shop_i[kind] = posmod(shop_i[kind] + d, n)
+		confirm = ""
 		_refresh()
 
 	func _today() -> String:
 		return Time.get_date_string_from_system()
 
+	## The one button: open the crate, select what is yours, or buy. Buying takes two taps: BUY n, then
+	## CONFIRM n (stepping on, another tab or Cancel drops it).
 	func _shop_action() -> void:
 		var p = g.progress
-		if tab == 3:
-			if p.open_crate(_today()) > 0:
+		if tab == CRATE:
+			prize = p.open_crate(_today(), randf(), randf())
+			if not prize.is_empty():
 				_paid()
 		else:
-			var kind := "w" if tab == 0 else "r"
-			var id: String = (Data.WOMEN if tab == 0 else Data.RIFLES)[shop_i[kind]].id
-			if (p.has_woman(id) if tab == 0 else p.has_rifle(id)):
+			var it := _item()
+			var kind: String = it[0]
+			var id := str(it[1].id)
+			if _mine(p, kind, id):
 				p.choose(kind, id)
 				g._sfx("tap")
-			elif p.buy(kind, id):
-				_paid()
-				if g.info:
-					g.info.add("Things bought")
+			elif confirm != kind + ":" + id:
+				if p.cost(kind, id) > 0 and p.coins() >= p.cost(kind, id):
+					confirm = kind + ":" + id
+					g._sfx("tap")
+			else:
+				confirm = ""
+				if p.buy(kind, id):
+					_paid()
+					if g.info:
+						g.info.add("Things bought")
 		g.save_progress()
-		_refresh()
-
-	func _buy_gear(i: int) -> void:
-		if g.progress.buy("g", Data.GEAR[i].id):
-			_paid()
-			if g.info:
-				g.info.add("Things bought")
-			g.save_progress()
 		_refresh()
 
 	func _paid() -> void:
@@ -579,41 +618,68 @@ class Menu extends Base:
 				tab_btns[i].add_theme_stylebox_override("normal", kit.underline_box(GOLD))
 			else:
 				tab_btns[i].add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		var ready: bool = p.crate_ready(_today())
+		gift_btn.modulate = Color(1, 1, 1, 1.0 if ready or tab == CRATE else 0.45)
 		var go: Button = starts.shop
 		for a in steps.shop:
-			a.visible = tab < 2
-		bars.visible = tab == 1
-		gear_box.visible = tab == 2
-		go.visible = tab != 2
-		name_lbl.shop.visible = tab != 2
-		sub_lbl.shop.visible = tab != 2
-		match tab:
-			0, 1:
-				var kind := "w" if tab == 0 else "r"
-				var it: Dictionary = (Data.WOMEN if tab == 0 else Data.RIFLES)[shop_i[kind]]
-				var mine: bool = p.has_woman(it.id) if tab == 0 else p.has_rifle(it.id)
-				var on: bool = mine and (p.woman() if tab == 0 else p.rifle()).id == it.id
-				name_lbl.shop.text = it.name
-				sub_lbl.shop.text = kit.tr(str(it.line))
-				var c: int = p.cost(kind, it.id)
-				go.text = (kit.tr("In use") if on else kit.tr("Select")).to_upper() if mine else kit.tr("BUY  %d") % c
-				go.disabled = on or (not mine and p.coins() < c)
-				if tab == 0:
-					show.present("woman", it, p.rifle(), arena, skin)
-				else:
-					bars.set_rifle(it, p.rifle())
-					show.present("rifle", p.woman(), it, arena, skin)
-			2:
-				for b in gear_rows:
-					b.show_level(p)
-				show.present("woman", p.woman(), p.rifle(), arena, skin)
-			3:
-				var ready: bool = p.crate_ready(_today())
-				name_lbl.shop.text = kit.tr("Free crate")
-				sub_lbl.shop.text = kit.tr("%d coins, once a day.") % p.CRATE_COINS
-				go.text = kit.tr("Open").to_upper() if ready else kit.tr("Come back tomorrow").to_upper()
-				go.disabled = not ready
-				show.present("crate", p.woman(), p.rifle(), arena, skin)
+			a.visible = tab != CRATE
+		bars.visible = tab == 2
+		pips.visible = tab == 3
+		cancel_btn.visible = confirm != ""
+		var me: Dictionary = p.look()
+		if tab == CRATE:
+			name_lbl.shop.text = kit.tr("Free crate")
+			sub_lbl.shop.text = kit.tr("One a day: 75 to 1000 coins, or an outfit.")
+			go.text = kit.tr("Open").to_upper() if ready else kit.tr("Tomorrow").to_upper()
+			go.disabled = not ready
+			if prize.has("coins"):
+				name_lbl.shop.text = kit.tr("+%d coins") % int(prize.coins)
+				sub_lbl.shop.text = kit.tr("Another crate tomorrow.")
+			elif prize.has("outfit"):
+				var o: Dictionary = Data.find(Data.OUTFITS, str(prize.outfit))
+				name_lbl.shop.text = kit.tr(str(o.name)) + "!"
+				sub_lbl.shop.text = kit.tr("A new outfit, yours to keep.")
+				show.present("woman", Progress.dressed(p.woman(), str(o.id)), p.rifle(), arena, skin)
+				return
+			show.present("crate", me, p.rifle(), arena, skin)
+			return
+		var it := _item()
+		var kind: String = it[0]
+		var d: Dictionary = it[1]
+		var id := str(d.id)
+		var mine: bool = _mine(p, kind, id)
+		var on: bool = mine and str({"w": p.woman().id, "o": p.outfit(), "r": p.rifle().id, "g": "-"}[kind]) == id
+		var c: int = p.cost(kind, id)
+		name_lbl.shop.text = kit.tr(str(d.name)) if kind in ["o", "g"] else str(d.name)
+		sub_lbl.shop.text = kit.tr(str(d.line))
+		if kind == "g":
+			var lv: int = p.gear(id)
+			pips.set_level(lv)
+			go.text = kit.tr("Full").to_upper() if c == 0 else kit.tr("BUY  %d") % c
+			go.disabled = c == 0 or p.coins() < c
+			# her with the next level on: what the coins would buy
+			var next: Dictionary = p.kit()
+			next[id] = mini(lv + 1, 5)
+			var l: Dictionary = Progress.dressed(p.woman(), p.outfit(), next)
+			l["kit_show"] = true
+			show.present("woman" if id in ["vest", "boots"] else "armed", l, p.rifle(), arena, skin)
+		else:
+			go.text = (kit.tr("In use") if on else kit.tr("Select")).to_upper() if mine else kit.tr("BUY  %d") % c
+			go.disabled = on or (not mine and p.coins() < c)
+			match kind:
+				"w":
+					show.present("woman", Progress.dressed(d, p.outfit() if id == str(p.woman().id) else ""), p.rifle(), arena, skin)
+				"o":
+					show.present("woman", Progress.dressed(p.woman(), id), p.rifle(), arena, skin)
+				"r":
+					bars.set_rifle(d, p.rifle())
+					show.present("armed", me, d, arena, skin)
+		if confirm == kind + ":" + id:
+			go.text = kit.tr("CONFIRM  %d") % c
+			sub_lbl.shop.text = kit.tr("Buy %s for %d coins?") % [name_lbl.shop.text, c]
+		elif not mine and c > 0 and p.coins() < c:
+			sub_lbl.shop.text += "\n" + kit.tr("%d coins short") % (c - p.coins())
+
 
 	func refresh() -> void:
 		var resume := _can_resume()
@@ -632,8 +698,16 @@ class Menu extends Base:
 		elif id == "shop":
 			shop_i.w = Data.index_of(Data.WOMEN, g.progress.woman().id)
 			shop_i.r = Data.index_of(Data.RIFLES, g.progress.rifle().id)
+			shop_i.o = 0
+			for i in Data.OUTFITS.size():
+				if Data.OUTFITS[i].id == g.progress.outfit():
+					shop_i.o = i + 1
+			confirm = ""
+			prize = {}
+			if tab == CRATE:
+				tab = 0
 			if g.progress.crate_ready(_today()) and not g.progress.can_afford_any():
-				tab = 3
+				tab = CRATE
 		_refresh()
 
 	## Skull mode was switched while the menu shows.
@@ -711,10 +785,12 @@ class Menu extends Base:
 		var c: Control = coins_lbl.shop
 		c.size = Vector2(230, 44)
 		c.position = Vector2(s.x - 230.0 - 28.0, 62.0)
+		gift_btn.size = Vector2(96, 96)
+		gift_btn.position = Vector2(s.x - 262.0 - 96.0, 36.0)
 		var kw: Control = screens.shop.get_node_or_null("Keyword")
 		if kw != null and not wide:
 			kw.position.x = 118.0
-			kw.size.x = s.x - 118.0 - 268.0
+			kw.size.x = s.x - 118.0 - 366.0
 			fit(kw, 64, kw.size.x)
 		var tw := cw if wide else s.x - 32.0
 		for i in tab_btns.size():
@@ -724,9 +800,11 @@ class Menu extends Base:
 			fit(tab_btns[i], 30, tw / 4.0 - 16.0)
 			tab_btns[i].size = Vector2(tw / 4.0, 72)
 		bars.size = Vector2(s.x * 0.36 if wide else cw, 124.0)
-		bars.position = Vector2(s.x * 0.09, bottom - 124.0) if wide else Vector2(x, name_lbl.shop.position.y - 128.0)   # wide: under the rifle
-		gear_box.size = Vector2(cw, 424.0 if not wide else s.y - 270.0)
-		gear_box.position = Vector2(x, bottom - gear_box.size.y) if not wide else Vector2(x, 240.0)
+		bars.position = Vector2(s.x * 0.09, bottom - 124.0) if wide else Vector2(x, name_lbl.shop.position.y - 128.0)   # wide: under her
+		pips.size = Vector2(cw, 48.0)
+		pips.position = Vector2(x, name_lbl.shop.position.y + 172.0) if wide else Vector2(x, name_lbl.shop.position.y - 54.0)
+		cancel_btn.size = Vector2(cw, 60)
+		cancel_btn.position = Vector2(x, starts.shop.position.y - 64.0)
 		if g != null:
 			_refresh()
 
@@ -836,36 +914,25 @@ class Bars extends Control:
 			draw_rect(Rect2(x, y + h * 0.42, w * k, h * 0.26), GOLD)
 			draw_rect(Rect2(x + w * k2 - 2, y + h * 0.32, 4, h * 0.46), Color.WHITE)
 
-## One piece of gear: name, what a level gives, five pips, the price. The whole row is the button.
-class GearRow extends Button:
+## A piece of gear's five levels as marks, with "Level n / 5" beside them.
+class Pips extends Control:
 	var kit
-	var i := 0
 	var level := 0
-	var cost := 0
-	var can := false
 
-	func show_level(p) -> void:
-		level = p.gear(Data.GEAR[i].id)
-		cost = p.cost("g", Data.GEAR[i].id)
-		can = cost > 0 and p.coins() >= cost
-		disabled = not can
-		tooltip_text = ""
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_level(n: int) -> void:
+		level = n
 		queue_redraw()
 
 	func _draw() -> void:
 		var f := get_theme_default_font()
-		var d: Dictionary = Data.GEAR[i]
 		var m := size.y / 2.0
-		draw_string_outline(f, Vector2(4, m - 6), kit.tr(d.name), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.5, 32, 9, Color(0, 0, 0, 0.85))
-		draw_string(f, Vector2(4, m - 6), kit.tr(d.name), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.5, 32, Color.WHITE)
-		draw_string(f, Vector2(4, m + 26), kit.tr(d.line), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.58, 20, Color(1, 1, 1, 0.8))
+		var t: String = kit.tr("Level %d / 5") % level
+		var tw := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+		var x := (size.x - (5 * 30.0 + 14.0 + tw)) / 2.0
 		for k in 5:
-			draw_circle(Vector2(size.x * 0.60 + k * 24.0, m - 16), 8.0, GOLD if k < level else Color(1, 1, 1, 0.25))
-		var t: String = kit.tr("Full") if cost == 0 else kit.tr("BUY  %d") % cost
-		var room := size.x * 0.40 - 6.0
-		var fs := 30
-		while fs > 16 and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
-			fs -= 1
-		draw_string(f, Vector2(size.x * 0.60, m + 28), t, HORIZONTAL_ALIGNMENT_RIGHT, room, fs, Color("2bd46a") if can else Color(1, 1, 1, 0.5))
-		if i > 0:
-			draw_line(Vector2(0, -3), Vector2(size.x, -3), Color(1, 1, 1, 0.16), 1.5)
+			draw_rect(Rect2(x + k * 30.0, m - 9.0, 22.0, 18.0), GOLD if k < level else Color(1, 1, 1, 0.28))
+		draw_string_outline(f, Vector2(x + 164.0, m + 9.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 7, Color(0, 0, 0, 0.85))
+		draw_string(f, Vector2(x + 164.0, m + 9.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
