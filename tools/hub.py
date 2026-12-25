@@ -1370,6 +1370,7 @@ NO_SKULL_MODE = {
 }
 
 NO_HELPS = {
+    "tank_clash": "a duel against an opponent: a repair would win it for one side (money model, 2026-12-25)",
     "air_hockey": "a match against an opponent: a help would take a goal off them (money model, 2026-12-24)",
     "cannon_duel": "a duel against an opponent: a repair would win it for one side (money model, 2026-12-24)",
     "ancient_assassins": "a duel against an opponent: seeing the whole throw would win it for one side (money model, 2026-12-24)",

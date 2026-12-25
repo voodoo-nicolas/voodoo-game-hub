@@ -141,6 +141,10 @@ var see_btn: Button
 var results_chip: Button
 var tracers: Array = []             # {"from": world, "to": world, "t", "tof"}
 var spotter_t := 0.0
+var helped := false                 # the Spotter was used in this run
+var clean_score := 0                # the score when it was called in: the one that counts for the board
+var help_btn: Button
+var again_btn: Button
 var floating: Array = []            # {"text", "p" (world), "t"}
 
 # Input
@@ -192,6 +196,9 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and playing and not engine.over and not coaching and home:
+			_on_pause()
 
 func _exit_tree() -> void:
 	get_tree().paused = false
@@ -265,8 +272,19 @@ func _build_ui() -> void:
 	pause_btn.offset_top = 22
 	pause_btn.offset_bottom = 82
 	pause_btn.pressed.connect(_on_pause)
-	_glass(pause_btn)
+	_bare(pause_btn, Color.WHITE)   # §19f: no plate (a glass one until 2026-12-24)
 	add_child(pause_btn)
+	help_btn = Button.new()         # 🔭 the one help, beside the pause button
+	help_btn.focus_mode = Control.FOCUS_NONE
+	help_btn.add_theme_font_size_override("font_size", 24)
+	help_btn.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	help_btn.offset_left = 40
+	help_btn.offset_right = 130
+	help_btn.offset_top = 22
+	help_btn.offset_bottom = 82
+	help_btn.pressed.connect(_on_spotter)
+	_bare(help_btn, Color.WHITE)
+	add_child(help_btn)
 
 	hold_btn = Button.new()
 	hold_btn.text = tr("🫁 Hold\nbreath")
@@ -295,7 +313,7 @@ func _build_ui() -> void:
 	tag_btn.focus_mode = Control.FOCUS_NONE
 	tag_btn.add_theme_font_size_override("font_size", 20)
 	tag_btn.pressed.connect(_tag)
-	_glass(tag_btn, 30)
+	_bare(tag_btn, Color("ffd36a"))
 	add_child(tag_btn)
 
 	zoom_slider = VSlider.new()
@@ -347,6 +365,9 @@ func _build_ui() -> void:
 		if b:
 			b.custom_minimum_size = Vector2(260, 58)
 			b.add_theme_font_size_override("font_size", 24)
+	again_btn = _find_button(end_dialog, tr("↺ Try again"))
+	_bare(see_btn, Color.WHITE)
+	_bare(_find_button(end_dialog, tr("🏠 %s Home") % tr(HELP.TITLE)), Color.WHITE)
 	var panel := box.get_parent() as PanelContainer
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.05, 0.04, 0.05, 0.94)
@@ -400,7 +421,7 @@ func _build_ui() -> void:
 		],
 		"play": [
 			{"text": "🎓 Tutorial", "sub": "A quick intro: the scope, every HUD gauge and the controls", "action": _start_tutorial},
-			{"text": "🗺 Contracts", "sub": "30 contracts in 6 places", "action": _open_contracts, "card": true},
+			{"text": "🗺 Contracts", "sub": "Play any job you have reached", "action": _open_contracts, "card": true},
 			{"text": "🛠 Armory", "sub": "Spend your pay on rifle upgrades", "action": _open_armory, "card": true},
 		],
 		"options": _add_game_options,
@@ -408,15 +429,17 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _retry,
-		"helps": [
-			{"text": "🔭 Spotter", "how": "For 20 seconds a red diamond shows exactly where to aim for the officer (or the target in your sights): drop and wind worked out.", "action": _help_spotter},
-			{"text": "📦 3 rounds", "how": "Three more rounds for this contract.", "action": _help_rounds},
-		],
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		# One help (money model, owner 2026-12-23). Until 2026-12-24 there was a second one: 📦 3 rounds, three more rounds for this contract.
+		"daily_helps": true,
+		"helps": [{"text": "🔭 Spotter", "how": "For 20 seconds a red diamond shows exactly where to aim for the officer (or the target in your sights): drop and wind worked out. That contract then earns 1 star at most, and only the points from before it count for your best score.", "action": _help_spotter}],
 		"board": "Best score",
 		"board_note": "Your best score in one contract, daily contract or survival run.",
 		"records": true,  # [Dec-2026 audit] STANDARDS §3: one 🏆 RECORDS (was 3 rows: 12 rows on the Landing)
 	})
 	add_child(home)
+	home.track_help_button(help_btn, "🔭")
 	if info:
 		add_child(info)
 
@@ -478,6 +501,15 @@ func _glass(b: Button, radius: int = 18) -> void:
 			sb.bg_color = Color(0.25, 0.05, 0.03, 0.85)
 		b.add_theme_stylebox_override(st, sb)
 
+## A button as bare text (§19f), readable over the valley.
+func _bare(b: Button, col: Color, line := false) -> void:
+	HomeKit.bare_button(b, col, line)
+	for key in ["font_color", "font_focus_color", "font_hover_color"]:
+		b.add_theme_color_override(key, col)
+	b.add_theme_color_override("font_disabled_color", Color(0.75, 0.75, 0.8, 0.5))
+	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	b.add_theme_constant_override("outline_size", 7)
+
 func _find_button(n: Node, text: String) -> Button:
 	for ch in n.get_children():
 		if ch is Button and ch.text == text:
@@ -513,6 +545,11 @@ func _layout_controls() -> void:
 	var top := 130.0
 	var bottom := fire_btn.position.y - 40.0
 	zoom_slider.size = Vector2(56, clampf(bottom - top, 100.0, 320.0))
+	# the hint stays between HOLD and FIRE
+	var half := clampf(s.x * 0.5 - fw - safe - 24.0, 140.0, 420.0)
+	hint.offset_left = -half
+	hint.offset_right = half
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	zoom_slider.position = Vector2((safe + 36.0) if left else (s.x - 56.0 - safe - 44.0), top)
 
 func _scope_shader() -> Shader:
@@ -1329,7 +1366,7 @@ func _draw_reticle() -> void:
 	var line := Color(0.02, 0.02, 0.02, 0.95) if not (pal.get("night", false) and skin == "classic") else Color(0.1, 0.3, 0.1, 0.95)
 	if neon:
 		line = Color("29e6ff")
-	var dot: Color = [RED, Color("4dff6a")][int(prefs.get("reticle", 0))] if not neon else Color("ff2bd6")
+	var dot: Color = _dot_color() if not neon else Color("ff2bd6")
 	var mil := E.MIL * _scale()
 	# Thick posts from the edge, thin wires in the middle.
 	var inner := minf(r * 0.55, mil * 11.0)
@@ -1454,9 +1491,16 @@ func _draw_hud() -> void:
 	var left_n: int = engine.targets_left()
 	var line2 := ((tr("Through: %d / 3") % engine.escapes) if engine.mode == "survival" else _goal_line(left_n)) + "   " + tr("Score %d") % engine.score
 	var tw := maxf(maxf(font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x, font.get_string_size(line2, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x), 250.0)
+	# no room beside the pause button (large text, long words): the score goes down to the alarm row
+	var low_score: bool = engine.mode != "survival" and x0 + tw + 14.0 > s.x * 0.5 - 44.0
+	if low_score:
+		line2 = _goal_line(left_n)
+		tw = maxf(font.get_string_size(line2, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, 250.0 + font.get_string_size(tr("Score %d") % engine.score, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x)
 	_glass_card(Rect2(x0 - 14, y0 - 8, tw + 28, 92 if engine.mode != "survival" else 70))
 	_glass_card(Rect2(s.x - 30.0 - 250.0, y0 - 8, 264.0, 70 if level == 0 or zoom < ZOOM_SCOPE else 92))
 	# Top left: the job.
+	if low_score:
+		_text(font, Vector2(x0 + 250, y0 + 67), tr("Score %d") % engine.score, 16, white)
 	_text(font, Vector2(x0, y0 + 18), title, 20, white)
 	_text(font, Vector2(x0, y0 + 46), line2, 18, dim)
 	if engine.limit > 0.0 and engine.mode != "survival":
@@ -2032,13 +2076,34 @@ func _add_game_options(body: VBoxContainer) -> void:
 	body.add_child(home.section("Hit effect"))
 	body.add_child(home.choice_row(["Red mist", "Dust"], int(prefs.get("effect", 0)), _pick_pref.bind("effect")))
 	body.add_child(home.section("Reticle dot"))
-	body.add_child(home.choice_row(["Red", "Green"], int(prefs.get("reticle", 0)), _pick_pref.bind("reticle")))
+	var sub := HomeKit.full_access()
+	var dots: Array = ["Red", "Green"]
+	if sub or home.can_offer():
+		for n in ["Amber", "Blue"]:   # subscribers (looks only)
+			dots.append(n if sub else "★ " + tr(n))
+	body.add_child(home.choice_row(dots, _dot_index(), _pick_dot))
 	body.add_child(home.section("Bullet cam"))
 	body.add_child(home.choice_row(["On", "Off"], int(prefs.get("bulletcam", 0)), _pick_pref.bind("bulletcam")))
 	body.add_child(home.section("Look up / down (drag, stick, keys)"))
 	body.add_child(home.choice_row(["Normal", "Inverted"], int(prefs.get("invy", 0)), _pick_pref.bind("invy")))
 	body.add_child(home.section("Hold button and zoom"))
 	body.add_child(home.choice_row(["Right hand", "Left hand"], 1 if prefs.get("left", false) else 0, _pick_hand))
+
+## The reticle dot: Red and Green for everyone, Amber and Blue while subscribed.
+const DOTS := [RED, Color("4dff6a"), Color("ffb52e"), Color("4db8ff")]
+
+func _dot_index() -> int:
+	var i := clampi(int(prefs.get("reticle", 0)), 0, DOTS.size() - 1)
+	return i if i < 2 or HomeKit.full_access() else 0
+
+func _dot_color() -> Color:
+	return DOTS[_dot_index()]
+
+func _pick_dot(i: int) -> void:
+	if i >= 2 and not HomeKit.full_access():
+		home.open_offer({}, _pick_dot.bind(i))
+		return
+	_pick_pref(i, "reticle")
 
 func _pick_pref(i: int, key: String) -> void:
 	prefs[key] = i
@@ -2066,7 +2131,7 @@ const TOD_ICON := {"dawn": "🌅", "day": "☀", "dusk": "🌇", "night": "🌙"
 const WX_ICON := {"clear": "🌤", "fog": "🌫", "snow": "❄", "rain": "🌧", "dust": "💨", "storm": "⛈"}
 
 func _open_contracts() -> void:
-	var parts: Array = home.card("🗺 Contracts")
+	var parts: Array = home.card(tr("🗺 Contracts"))
 	var body: VBoxContainer = parts[1]
 	body.add_child(home.section("Difficulty"))
 	body.add_child(home.choice_row(E.LEVELS, level, _pick_level))
@@ -2080,7 +2145,7 @@ func _open_contracts() -> void:
 		var open_ch := first <= int(progress.reached)
 		body.add_child(home.section(tr(E.LOC_NAMES[E.LOCATIONS[ch]]) + ("" if open_ch else "  🔒")))
 		var grid := GridContainer.new()
-		grid.columns = 5
+		grid.columns = 5 if size.x >= 860.0 else 4   # an upright window: five ran off the side
 		grid.add_theme_constant_override("h_separation", 10)
 		grid.add_theme_constant_override("v_separation", 10)
 		body.add_child(grid)
@@ -2091,6 +2156,7 @@ func _open_contracts() -> void:
 			var txt := "%d  %s%s%s\n%s" % [i + 1, GOAL_ICON[c.goal], TOD_ICON[c.tod], "" if c.wx == "clear" else WX_ICON[c.wx], ("★".repeat(st) + "☆".repeat(3 - st)) if open else "🔒"]
 			var b := HomeKit.neon_button(txt, HomeKit.BUTTON, 18, 78)
 			b.custom_minimum_size.x = 132
+			_bare(b, Color("ffd36a") if st == 3 else Color.WHITE, open and st == 0)   # §19f: bare; a line under the next one
 			b.disabled = not open
 			b.pressed.connect(_pick_contract.bind(i, parts[0]))
 			grid.add_child(b)
@@ -2103,7 +2169,7 @@ func _pick_contract(i: int, card: Control) -> void:
 # ---------- Armory ----------
 
 func _open_armory() -> void:
-	var parts: Array = home.card("🛠 Armory")
+	var parts: Array = home.card(tr("🛠 Armory"))
 	_fill_armory(parts)
 	home.show_card(parts[0])
 
@@ -2113,6 +2179,8 @@ func _fill_armory(parts: Array) -> void:
 		ch.queue_free()
 	body.add_child(HomeKit.label(tr("Cash: %d") % int(progress.cash), 28, Color("ffd36a"), false, true))
 	body.add_child(HomeKit.label(tr("Win contracts to get paid: a third of the score, half on a first win. Survival pays too."), 18, HomeKit.DIM, true, true))
+	if HomeKit.full_access():
+		body.add_child(HomeKit.label("★ " + tr("Your prices are 25% lower while you subscribe."), 18, HomeKit.LIME, true, true))
 	for key in ["scope", "bipod", "bolt", "supp"]:
 		var u: Dictionary = E.UPGRADES[key]
 		var lv := clampi(int(progress.kit.get(key, 0)), 0, 3)
@@ -2128,13 +2196,18 @@ func _fill_armory(parts: Array) -> void:
 			b = HomeKit.neon_button(tr("Maxed"), HomeKit.BUTTON, 20, 58)
 			b.disabled = true
 		else:
-			var cost := int(u.cost[lv])
+			var cost := _cost(int(u.cost[lv]))
 			b = HomeKit.neon_button(tr("Buy · %d") % cost, HomeKit.GO if int(progress.cash) >= cost else HomeKit.BUTTON, 20, 58)
 			b.disabled = int(progress.cash) < cost
 			b.pressed.connect(_buy.bind(key, parts))
+		_bare(b, HomeKit.LIME)
 		b.custom_minimum_size.x = 170
 		row.add_child(b)
 		body.add_child(row)
+
+## Rifle upgrades are gear: subscribers pay 25% less cash (money model, owner 2026-12-23).
+static func _cost(n: int) -> int:
+	return int(round(n * 0.75)) if HomeKit.full_access() else n
 
 func _upgrade_value(key: String, lv: int) -> String:
 	var u: Dictionary = E.UPGRADES[key]
@@ -2151,7 +2224,7 @@ func _buy(key: String, parts: Array) -> void:
 	var lv := clampi(int(progress.kit.get(key, 0)), 0, 3)
 	if lv >= 3:
 		return
-	var cost := int(E.UPGRADES[key].cost[lv])
+	var cost := _cost(int(E.UPGRADES[key].cost[lv]))
 	if int(progress.cash) < cost:
 		return
 	progress.cash = int(progress.cash) - cost
@@ -2258,11 +2331,13 @@ func _start_next_contract() -> void:
 	_start_contract(mini(int(progress.reached), E.CONTRACTS.size() - 1))
 
 func _start_contract(i: int) -> void:
+	_tut_end()
 	SaveUtil.delete(SAVE_PATH)
 	engine.reset("contract", level, i)
 	_begin()
 
 func _start_survival() -> void:
+	_tut_end()
 	SaveUtil.delete(SAVE_PATH)
 	engine.reset("survival", level, 0, randi() % 100000 + 1, _survival_place())
 	_begin()
@@ -2273,6 +2348,7 @@ func _survival_place() -> String:
 	return E.LOCATIONS[randi() % clampi(open, 1, E.LOCATIONS.size())]
 
 func _start_daily() -> void:
+	_tut_end()
 	SaveUtil.delete(SAVE_PATH)
 	var dt := Time.get_date_dict_from_system()
 	var seed := int(dt.year) * 10000 + int(dt.month) * 100 + int(dt.day)
@@ -2299,6 +2375,8 @@ func _next_contract() -> void:
 func _begin() -> void:
 	tagged.clear()
 	tags_made = 0
+	helped = false
+	clean_score = 0
 	hurt_t = 0.0
 	if not tutorial:
 		level = int(prefs.get("level", 1))
@@ -2331,7 +2409,7 @@ func _begin() -> void:
 	_music("play", "calm")
 
 const TOD_NAMES := {"dawn": "Dawn", "day": "Day", "dusk": "Dusk", "night": "Night"}
-const WX_NAMES := {"clear": "Clear", "fog": "Fog", "snow": "Snow", "rain": "Rain", "dust": "Dust", "storm": "Storm"}
+const WX_NAMES := {"clear": "Clear skies", "fog": "Fog", "snow": "Snow", "rain": "Rain", "dust": "Dust", "storm": "Storm"}
 
 func _briefing() -> void:
 	var lines := ""
@@ -2419,18 +2497,34 @@ func _show_result() -> void:
 			end_title.text = tr("RUN OVER")
 			end_title.add_theme_color_override("font_color", ACCENT)
 		_:
-			stars = engine.stars()
+			stars = mini(engine.stars(), 1) if helped else engine.stars()
 			end_title.text = tr("CONTRACT COMPLETE") if won else tr("CONTRACT FAILED")
 			end_title.add_theme_color_override("font_color", Color(0.45, 1.0, 0.55) if won else ACCENT)
 			if won:
 				lines.insert(0, "★".repeat(stars) + "☆".repeat(3 - stars))
 			else:
 				lines.insert(0, _fail_text())
+	if helped:
+		lines.append(tr("Spotter used: 1 star at most, best score from before it.") if engine.mode != "survival" else tr("Spotter used: best score from before it."))
 	cash_won = _pay(won)
 	if cash_won > 0:
 		lines.append(tr("Pay: +%d") % cash_won + "  ·  " + tr("Cash: %d") % int(progress.cash))
+	if size.y < 620.0:   # a low window (large text): only what matters, on fewer lines
+		lines = [lines[0], lines[1]] + ([lines[-2]] if helped and cash_won > 0 else []) + [lines[-1]]
+	end_msg.add_theme_font_size_override("font_size", 19 if size.y < 620.0 else 24)
+	end_title.add_theme_font_size_override("font_size", 22 if size.y < 620.0 else 34)   # 44 broke CONTRACT in two on the docked card
+	for b in [next_btn, again_btn, see_btn, _find_button(end_dialog, tr("🏠 %s Home") % tr(HELP.TITLE))]:
+		b.custom_minimum_size = Vector2(230, 42) if size.y < 620.0 else Vector2(260, 58)
+		b.add_theme_font_size_override("font_size", 19 if size.y < 620.0 else 24)
+	hint_t = 0.0
+	hint.visible = false
 	end_msg.text = "\n".join(lines)
 	next_btn.visible = engine.mode == "contract" and won and engine.contract < E.CONTRACTS.size() - 1
+	if next_btn.visible:   # §19f: one box, the main step
+		_bare(again_btn, Color.WHITE)
+	else:
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			again_btn.remove_theme_stylebox_override(st)
 	_record(won, stars)
 	end_dialog.visible = true
 	_music("stop", "")
@@ -2485,12 +2579,15 @@ func _record(won: bool, stars: int) -> void:
 		info.add("Headshots", engine.heads)
 	if engine.stopped > 0:
 		info.add("Trucks stopped", engine.stopped)
-	if engine.longest > 0.0:
+	if engine.longest > 0.0 and not helped:
 		info.high("Longest shot (m)", int(engine.longest))
-	info.best("Best score", engine.score)
+	var best: int = clean_score if helped else engine.score   # with the Spotter: the points from before it
+	if best > 0:
+		info.best("Best score", best)
 	match engine.mode:
 		"survival":
-			info.best("Survival best", engine.score)
+			if best > 0:
+				info.best("Survival best", best)
 		"daily":
 			info.result("win" if won else "loss")
 		_:
@@ -2903,25 +3000,30 @@ func _help_spotter() -> bool:
 	if not playing or engine.over or _spotter_target().is_empty():
 		return false
 	spotter_t = 20.0
+	if not helped:
+		helped = true
+		clean_score = engine.score
 	_hint(tr("Spotter: put the reticle on the red diamond"), 3.0)
 	return true
 
-func _help_rounds() -> bool:
-	if not playing or engine.over or engine.mode == "survival":
-		return false
-	engine.ammo += 3
-	if engine.mag <= 0 and engine.reload_t <= 0.0:
-		engine.reload_t = 0.5
-	return true
+func _on_spotter() -> void:
+	home.try_help(_help_spotter)
 
 # ---------- save / progress ----------
 
 func _save_game() -> void:
-	if not playing or engine == null or engine.over:
+	if not playing or engine == null or tutorial:   # the tutorial is no contract to come back to
 		return
-	SaveUtil.write(SAVE_PATH, {"engine": engine.to_dict(), "cam": [cam.x, cam.y], "zoom": zoom_target})
+	if engine.over:
+		if not result_shown:   # left in the slow motion after the last shot: the result still counts
+			bcam = {}
+			_show_result()
+		return
+	SaveUtil.write(SAVE_PATH, {"engine": engine.to_dict(), "cam": [cam.x, cam.y], "zoom": zoom_target,
+		"tagged": tagged.keys(), "tags_made": tags_made, "helped": helped, "clean_score": clean_score, "spotter_t": spotter_t})
 
 func _load_saved_game() -> void:
+	_tut_end()
 	var data = SaveUtil.read(SAVE_PATH)
 	if data == null or not data.has("engine"):
 		_start_next_contract()
@@ -2939,6 +3041,14 @@ func _begin_resumed(data: Dictionary) -> void:
 	result_shown = false
 	playing = true
 	briefing = false
+	brief_panel.visible = false
+	tagged.clear()
+	for id in data.get("tagged", []):
+		tagged[int(id)] = true
+	tags_made = int(data.get("tags_made", 0))
+	helped = bool(data.get("helped", false))
+	clean_score = int(data.get("clean_score", 0))
+	spotter_t = float(data.get("spotter_t", 0.0))
 	bcam = {}
 	engine.set_kit(progress.kit)
 	zoom_slider.max_value = _zoom_max()
@@ -2971,6 +3081,7 @@ func _load_progress() -> void:
 		progress.reached = int(d.get("reached", 0))
 		progress.stars = d.get("stars", {})
 		progress["all_done"] = bool(d.get("all_done", false))
+		progress["tut_done"] = bool(d.get("tut_done", false))   # saved but never read back until 2026-12-24
 		progress["cash"] = int(d.get("cash", 0))
 		progress["kit"] = d.get("kit", {}) if d.get("kit", {}) is Dictionary else {}
 	var p = SaveUtil.read(PREFS_PATH)
@@ -2991,7 +3102,15 @@ func _cloud_score(d: Dictionary) -> int:
 	if st is Dictionary:
 		for k in st:
 			total += int(st[k])
-	return int(d.get("reached", 0)) * 100 + total
+	# same contracts and stars: the copy that earned more (cash in hand plus what the rifle cost)
+	var worth := int(d.get("cash", 0))
+	var kit = d.get("kit", {})
+	if kit is Dictionary:
+		for k in kit:
+			if E.UPGRADES.has(k):
+				for lv in clampi(int(kit[k]), 0, 3):
+					worth += int(E.UPGRADES[k].cost[lv])
+	return (int(d.get("reached", 0)) * 100 + total) * 1000000 + clampi(worth, 0, 999999)
 
 
 # ---------- tutorial (the intro level) ----------
@@ -3010,6 +3129,7 @@ func _tut_end() -> void:
 	if not tutorial:
 		return
 	tutorial = false
+	playing = false   # nothing of it is kept
 	coaching = false
 	tut_fired = false
 	if coach:
@@ -3066,6 +3186,7 @@ func _build_coach() -> void:
 	box.add_child(row)
 	var skip := HomeKit.neon_button(tr("Skip tutorial"), HomeKit.BUTTON, 20, 52)
 	skip.pressed.connect(_coach_skip)
+	_bare(skip, Color.WHITE)
 	skip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(skip)
 	coach_next = HomeKit.neon_button(tr("Next"), HomeKit.GO, 22, 52)
@@ -3139,3 +3260,18 @@ func _draw_coach() -> void:
 	coach.draw_rect(Rect2(r.end.x, r.position.y, s.x - r.end.x, r.size.y), dim)
 	var pulse := 0.6 + 0.4 * sin(anim_t * 5.0)
 	coach.draw_rect(r, Color(1.0, 0.85, 0.3, pulse), false, 3.0)
+
+# ---------- box-count / screenshot hooks (tools/box_steps.json) ----------
+
+func review_brief() -> void:
+	home.play_now(_start_contract.bind(0))
+
+func review_play() -> void:
+	_on_begin()
+
+func review_result() -> void:
+	engine._end(true, "done")
+	_show_result()
+
+func review_tutorial() -> void:
+	home.play_now(_start_tutorial)
