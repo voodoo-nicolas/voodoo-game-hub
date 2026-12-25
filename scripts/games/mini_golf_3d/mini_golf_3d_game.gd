@@ -36,6 +36,9 @@ const HELP := preload("res://scripts/games/mini_golf_3d/mini_golf_3d_help.gd")
 const SAVE_PATH := "user://mini_golf_3d_save.json"
 const PREFS_PATH := "user://mini_golf_3d_prefs.json"   # the course picked on the Landing
 const PHYSICS_TICKS := 240
+## Ball colours a subscriber can pick (looks only).
+const BALLS := [["Classic", Color("fffaf0")], ["Gold", Color("ffd23c")], ["Rose", Color("ff8fc0")]]
+const LOOK_PATH := "user://mini_golf_3d_look.json"
 const PINK := Color("ff6fa8")
 const GO := Color("2bd46a")
 const INK := Color("2a1e3a")
@@ -46,6 +49,10 @@ var engine
 var world
 var started := false
 var round_recorded := false
+var helped := false           # a putt was taken back (or a hole restarted) this round: it sets no record
+var helped_hole := -1         # the hole it happened on: no birdie or hole in one there
+var ball_set := 0             # ⚙ Options (subscribers)
+var undo_btn: Button          # ↩ in the top bar
 var old_ticks := 60
 var skin := "classic"
 
@@ -69,7 +76,11 @@ func _ready() -> void:
 	Engine.physics_ticks_per_second = PHYSICS_TICKS
 	engine = Engine3.new()
 	_load_pick()
+	var look = SaveUtil.read(LOOK_PATH)
+	if look is Dictionary:
+		ball_set = clampi(int(look.get("ball", 0)), 0, BALLS.size() - 1)
 	_build_ui()
+	_paint_ball()
 	world.load_hole(0)
 	_music("play", "calm", 1)
 
@@ -79,6 +90,9 @@ func _exit_tree() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and started and not next_btn.visible and home:
+			_on_pause()
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -145,9 +159,13 @@ func _build_ui() -> void:
 	mid.add_child(hole_label)
 	score_label = _outlined(24)
 	mid.add_child(score_label)
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(76, 0)
-	bar.add_child(spacer)
+	# (until 2026-12-24 an empty spacer here, to keep the words in the middle)
+	undo_btn = Button.new()
+	undo_btn.custom_minimum_size = Vector2(76, 64)
+	undo_btn.focus_mode = Control.FOCUS_NONE
+	_bare(undo_btn, 30)
+	undo_btn.pressed.connect(_on_undo)
+	bar.add_child(undo_btn)
 
 	# Bottom panel (owner 2026-12-13: "on the phone there's no way to adjust power and hit"):
 	# a big touch power meter with ◀ ▶ fine aim either side, and a full-width green HIT under it.
@@ -292,11 +310,16 @@ func _build_ui() -> void:
 		"course_next": _course_next,
 		"resume_ok": _resume_ok,
 		"restart": _restart_hole,
-		"helps": [{"text": "↩ Mulligan", "how": "Takes your last putt back.", "action": _help_mulligan}],
+		# (until 2026-12-24 the how was "Takes your last putt back.")
+		# The one help is an undo (money model, owner 2026-12-23); also the ↩ in the top bar.
+		"options": _add_ball_options,
+		"daily_helps": true,
+		"helps": [{"text": "↩ Mulligan", "how": "Takes your last putt back. That hole then counts no birdie or hole in one, and the round sets no record.", "action": _help_mulligan}],
 		"board": "Birdies or better",
 		"board_note": "Holes you finished under par, in any round.",
 	})
 	add_child(home)
+	home.track_help_button(undo_btn, "↩")
 	if info:
 		add_child(info)
 	add_child(SettingsDrawer.new())
@@ -379,17 +402,30 @@ func _new_game() -> void:
 	engine.reset(pick)   # the course picked on the Landing
 	started = true
 	round_recorded = false
+	helped = false
+	helped_hole = -1
+	_paint_ball()
 	_level_start()
 	_hide_overlays()
 	world.load_hole(0, engine.course)
 
 func _restart_hole() -> void:
+	if engine.done():   # (it went back to course 1's pars whatever the course, until 2026-12-24)
+		var keep := pick
+		pick = engine.course
+		_new_game()
+		pick = keep
+		return
+	if world.strokes > 0 and not world.sunk:   # back to the tee takes putts back too: same rule as the Mulligan
+		_mark_helped()
 	_hide_overlays()
-	world.load_hole(engine.hole() if not engine.done() else 0, engine.course)
-	if engine.done():
-		engine.reset()
-		round_recorded = false
+	world.load_hole(engine.hole(), engine.course)
 	started = true
+	_save_game()
+
+func _mark_helped() -> void:
+	helped = true
+	helped_hole = engine.hole()
 
 ## A round over par is a "loss": it only counts towards the big win show with a level key (LESSONS 2026-12-17).
 func _level_start() -> void:
@@ -404,9 +440,10 @@ func _hide_overlays() -> void:
 
 func _on_holed(strokes: int) -> void:
 	var par: int = engine.holes()[engine.hole()].par
+	var clean: bool = helped_hole != engine.hole()
 	engine.record(strokes)
 	_sfx("ace" if strokes == 1 else "pickup")
-	if info:
+	if info and clean:
 		if strokes == 1:
 			info.add("Holes in one")
 		if strokes < par:
@@ -414,6 +451,8 @@ func _on_holed(strokes: int) -> void:
 	var txt := tr(Engine3.score_name(strokes, par))
 	if engine.done():
 		txt += "\n\n" + tr("Course done!") + "\n" + tr("%d strokes (par %d)") % [engine.total(), Engine3.course_par(engine.course)]
+		if helped:
+			txt += "\n" + tr("Played with a Mulligan: no record.")
 		next_btn.text = tr("Play again")
 		_sfx("win" if engine.total() <= Engine3.course_par(engine.course) else "draw")
 		_record_round()
@@ -422,7 +461,10 @@ func _on_holed(strokes: int) -> void:
 		next_btn.text = tr("Next hole") + "  ▶"
 	if msg_tw and msg_tw.is_valid():
 		msg_tw.kill()
-	msg_label.text = txt
+	var low := size.y < 620.0   # a low window (large text): fewer lines, clear of the score card
+	msg_label.add_theme_font_size_override("font_size", (28 if engine.done() else 40) if low else (42 if helped and engine.done() else 50))
+	msg_label.offset_top = 78 if low else 96
+	msg_label.text = txt.replace("\n\n", "  ") if low else txt
 	next_btn.visible = true
 	bottom.visible = false
 	card.show_round(engine.scores, engine.holes(), tr("Par"), tr("You"))
@@ -433,6 +475,8 @@ func _record_round() -> void:
 		return
 	round_recorded = true
 	info.add("Rounds played")
+	if helped:
+		return   # a putt was taken back: no best round, no win
 	#info.low("Best round", engine.total())
 	# one best per course (the old "Best round" was nine holes: an 18-hole round could never beat it)
 	info.low("Best round: " + engine.course_name(), engine.total())
@@ -448,6 +492,7 @@ func _next_hole() -> void:
 
 func _flash(text: String) -> void:
 	_sfx("invalid")
+	msg_label.add_theme_font_size_override("font_size", 50)
 	msg_label.text = tr(text)
 	if msg_tw and msg_tw.is_valid():
 		msg_tw.kill()
@@ -521,7 +566,8 @@ func _on_pause() -> void:
 func _save_game() -> void:
 	if not started or engine.done():
 		return
-	var d := {"scores": engine.scores, "strokes": world.strokes, "yaw": world.aim_yaw, "power": world.power, "course": engine.course_id()}
+	var d := {"scores": engine.scores, "strokes": world.strokes, "yaw": world.aim_yaw, "power": world.power, "course": engine.course_id(),
+		"helped": helped, "helped_hole": helped_hole}
 	if world.sunk:
 		d.strokes = 0
 		d.yaw = PI
@@ -583,6 +629,9 @@ func _load_saved_game() -> void:
 		return
 	started = true
 	round_recorded = false
+	helped = bool(d.get("helped", false))
+	helped_hole = int(d.get("helped_hole", -1))
+	_paint_ball()
 	_level_start()
 	_hide_overlays()
 	world.load_hole(engine.hole(), engine.course)
@@ -608,7 +657,38 @@ func _current_skin() -> String:
 func _help_mulligan() -> bool:
 	if not started or world.sunk:
 		return false
-	return world.mulligan()
+	if not world.mulligan():
+		return false
+	_mark_helped()
+	_save_game()
+	return true
+
+func _on_undo() -> void:
+	home.try_help(_help_mulligan)
+
+# ---------- looks ----------
+
+func _paint_ball() -> void:
+	world.ball_mat.albedo_color = BALLS[ball_set if HomeKit.full_access() else 0][1]
+
+func _add_ball_options(body: Control) -> void:
+	var sub: bool = HomeKit.full_access()
+	if not sub and not home.can_offer():
+		return   # an app with nothing to subscribe to: no locked row
+	body.add_child(home.section("Ball"))
+	var names: Array = []
+	for i in BALLS.size():
+		names.append(BALLS[i][0] if sub or i == 0 else "★ " + tr(BALLS[i][0]))
+	body.add_child(home.choice_row(names, ball_set if sub else 0, _on_ball_set))
+
+func _on_ball_set(i: int) -> void:
+	if i > 0 and not HomeKit.full_access():
+		home.open_offer({}, _on_ball_set.bind(i))
+		return
+	ball_set = i
+	SaveUtil.write(LOOK_PATH, {"ball": i})
+	_paint_ball()
+
 
 # ---------- review (tools/box_steps.json; `hub.py boxes` runs on a throwaway save folder) ----------
 

@@ -259,7 +259,7 @@ class AmazoniaLanding extends Control:
 		var holder: Control = g[1]
 		var inner: VBoxContainer = g[2]
 		_set_arrow(i, open)
-		var target := (SUB_H + 8.0) * int(g[4]) + 2.0 if open else 0.0
+		var target := (SUB_H + 8.0) * _k() * int(g[4]) + 2.0 if open else 0.0
 		if not open and not holder.visible:
 			return
 		holder.visible = true
@@ -340,15 +340,22 @@ class AmazoniaLanding extends Control:
 		var w := clampf(vs.x * MENU_W, 250.0, 520.0)
 		var fs := 24 if w < 330.0 else (28 if w < 440.0 else 30)
 		var sub_fs := 21 if w < 330.0 else (24 if w < 440.0 else 26)
-		_title.size = Vector2(vs.x, 100)
-		_title.position = Vector2(0, maxf(70.0, vs.y * 0.09))
+		var k2 := _k()
+		var beside := w + 18.0 if _side() else 0.0
+		_title.add_theme_font_size_override("font_size", 60 if _side() else 76)
+		_title.size = Vector2(vs.x - beside, 100)
+		_title.position = Vector2(beside, _title_y())
 		_title.pivot_offset = _title.size * 0.5
 		for r in _rows:
-			(r as Button).add_theme_font_size_override("font_size", fs)
+			(r as Button).add_theme_font_size_override("font_size", mini(fs, int(10.0 + 24.0 * k2)))
+			(r as Button).custom_minimum_size.y = 70.0 * k2
+		_col.add_theme_constant_override("separation", int(10.0 * k2))
 		for g in _groups:
 			(g[2] as Control).size.x = w
 			for b in (g[2] as Control).get_children():
-				(b as Button).add_theme_font_size_override("font_size", sub_fs)
+				(b as Button).add_theme_font_size_override("font_size", mini(sub_fs, int(8.0 + 20.0 * k2)))
+				(b as Button).custom_minimum_size.y = SUB_H * k2
+			(g[2] as VBoxContainer).add_theme_constant_override("separation", int(8.0 * k2))
 		_col.custom_minimum_size.x = w
 		_col.reset_size()
 		var h := _col.get_combined_minimum_size().y
@@ -359,6 +366,24 @@ class AmazoniaLanding extends Control:
 			var x0 := vs.x * 0.26      # she stands at ~60% of the width, so the skull at the right edge stays in view
 			_stage.position = Vector2(x0, vs.y - sh - vs.y * 0.02)
 			_stage.size = Vector2(vs.x * 0.68, sh)
+
+	## Everything shrinks together when the column is taller than its room (large text, a low window, an open
+	## drawer; 2026-12-24: the first rows used to leave the top of the screen).
+	func _k() -> float:
+		var n := 0
+		for r in _rows:
+			n += 1 if (r as Control).visible else 0
+		var subs := int(_groups[_open][4]) if _open >= 0 and _open < _groups.size() else 0
+		return clampf((size.y * 0.97 - 40.0 - _top()) / (n * 80.0 + (subs * (SUB_H + 8.0) + 12.0 if subs > 0 else 0.0)), 0.5, 1.0)
+
+	func _side() -> bool:   # a low wide window: the title stands beside the menu, over her
+		return size.x > size.y * 1.2 and size.y < 660.0
+
+	func _title_y() -> float:
+		return 6.0 if _side() else maxf(70.0, size.y * 0.09)
+
+	func _top() -> float:
+		return 14.0 if _side() else (_title_y() + 100.0 if size.x <= size.y * 1.2 else 20.0)
 
 	func _on_records() -> void:
 		if not kit._dragged():

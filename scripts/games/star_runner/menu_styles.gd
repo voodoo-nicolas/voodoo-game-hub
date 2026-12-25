@@ -150,6 +150,56 @@ class BigTitle extends Control:
 	func used_height() -> float:
 		return float(_lines.size()) * font.get_height(_fs) * 0.92 if font else 0.0
 
+	## The letter's own ink round its baseline point (the font's line height is much taller than most letters).
+	func _ink(ch: String) -> Rect2:
+		var ts := TextServerManager.get_primary_interface()
+		var cp := ch.unicode_at(0)
+		var key := Vector2i(_fs, 0)
+		for rid in font.get_rids():
+			if ts.font_has_char(rid, cp):
+				var g := ts.font_get_glyph_index(rid, _fs, cp, 0)
+				var sz := ts.font_get_glyph_size(rid, key, g)
+				if sz.x > 0.0 and sz.y > 0.0:
+					return Rect2(ts.font_get_glyph_offset(rid, key, g), sz)
+				break
+		return Rect2(0.0, -font.get_ascent(_fs), font.get_char_size(cp, _fs).x, font.get_height(_fs))
+
+	## Top (x) and bottom (y) of the drawn letters as they stand on the menu, tilt included, counting only the
+	## letters between x0 and x1. No letter there: (INF, -INF). Walks the letters the way _draw does.
+	func ink_span(x0 := -INF, x1 := INF) -> Vector2:
+		var out := Vector2(INF, -INF)
+		if font == null:
+			return out
+		var lh := font.get_height(_fs) * 0.92
+		var asc := font.get_ascent(_fs)
+		var xf := get_transform()
+		for li in _lines.size():
+			var line: String = _lines[li]
+			var x := 0.0
+			if align == HORIZONTAL_ALIGNMENT_CENTER:
+				x = (size.x - _w(line, _fs)) * 0.5
+			elif align == HORIZONTAL_ALIGNMENT_RIGHT:
+				x = size.x - _w(line, _fs)
+			for i in line.length():
+				var adv := font.get_char_size(line.unicode_at(i), _fs).x
+				if line[i] != " ":
+					var r: Rect2
+					if tiles:   # the paper tile, a little tilted itself, and its shadow
+						var pad := _fs * 0.06
+						r = Rect2(-pad, -asc * 0.86 - pad, adv + pad * 2.0, asc * 0.98 + pad * 2.0)
+						r = r.grow_individual(r.size.y * 0.065, r.size.x * 0.065, r.size.y * 0.065, r.size.x * 0.065 + _fs * 0.05)
+					else:       # the letter, its outline and its shadow
+						r = _ink(line[i]).grow(float(maxi(4, int(_fs * 0.12))))
+						r = r.grow_individual(0.0, 0.0, _fs * 0.05, _fs * 0.07)
+					if bob:
+						r = r.grow_individual(0.0, _fs * 0.035, 0.0, _fs * 0.035)
+					r.position += Vector2(x, float(li) * lh + asc)
+					r = xf * r
+					if r.end.x > x0 and r.position.x < x1:
+						out = Vector2(minf(out.x, r.position.y), maxf(out.y, r.end.y))
+				x += adv
+		return out
+
 	func _draw() -> void:
 		if font == null or _lines.is_empty():
 			return
@@ -1382,6 +1432,32 @@ class MenuLanding extends Control:
 		title._fit()
 		return r.position.y + title.used_height()
 
+	## 2026-12-24: turns the placed title a little (Sticker Board, Cut-out). A wide title's far end rises a lot
+	## (39 px at 1540 wide) and left the window, so the title comes down by what is missing at the top.
+	## A title hidden for the one painted in the picture changes nothing.
+	func _tilt_title(pivot: Vector2) -> void:
+		title.pivot_offset = pivot
+		title.rotation = deg_to_rad(-3.0)
+		if title.visible:
+			title.position.y += maxf(0.0, 12.0 - title.ink_span().x)
+
+	## Where something from x0 to x1 can start: y, or lower when the tilted title hangs below y there.
+	func _under_title(y: float, x0: float, x1: float) -> float:
+		return maxf(y, title.ink_span(x0, x1).y) if title.visible else y
+
+	## Where the words of a left-aligned tagline end.
+	func _tagline_end(x: float, w: float, fs: int) -> float:
+		return x + minf(w, tagline.get_theme_font("font").get_string_size(tagline.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+
+	## The same for the tagline's own words (they are much shorter than their box).
+	func _tagline_under_title(y: float, x: float, w: float, fs: int) -> float:
+		if not tagline.visible:
+			return y
+		var tw := minf(w, tagline.get_theme_font("font").get_string_size(tagline.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		if tagline.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
+			x += (w - tw) * 0.5
+		return _under_title(y, x, x + tw)
+
 	func _place_tagline(x: float, y: float, w: float, fs: int) -> float:
 		if not tagline.visible:
 			return y
@@ -1865,17 +1941,19 @@ class MenuLanding extends Control:
 		_tint_icons(utils)
 		var tw := W - pad * 2.0
 		var bottom := _place_title(Rect2(pad, pad + 4.0, tw, H * (0.22 if wide else 0.16)))
-		title.pivot_offset = title.size * 0.5
-		title.rotation = deg_to_rad(-3.0)
-		bottom = _place_tagline(pad, bottom + 8.0, tw, 18 if wide else 20)
+		_tilt_title(title.size * 0.5)
+		var tfs := 18 if wide else 20
+		bottom = _place_tagline(pad, _tagline_under_title(bottom, pad, tw, tfs) + 8.0, tw, tfs)
 		var s := clampf(minf(W, H) * 0.1, 52.0, 72.0)
 		var foot := H - pad - s - 34.0
 		var n := mains.size()
 		var cols := 2 if wide and n > 2 else 1
 		var rows := ceili(float(n) / float(cols))
 		var gap := 18.0
-		var bh := clampf((foot - bottom - 20.0 - gap * float(rows)) / float(maxi(1, rows)), 54.0, 90.0)
 		var bw := minf(W * (0.34 if cols == 2 else 0.72), 440.0)
+		var half := bw * 0.5 * float(cols) + gap * float(cols - 1) + W * 0.03   # half the width the buttons take
+		bottom = _under_title(bottom, W * 0.5 - half, W * 0.5 + half)
+		var bh := clampf((foot - bottom - 20.0 - gap * float(rows)) / float(maxi(1, rows)), 54.0, 90.0)
 		var total_h := bh * float(rows) + gap * float(rows - 1)
 		var top := bottom + 20.0 + maxf(0.0, (foot - bottom - 20.0 - total_h) * (0.12 if n == 1 else 0.4))   # one button: high up, clear of the picture
 		var fs := int(clampf(bh * 0.34, 18.0, 30.0))
@@ -2010,15 +2088,24 @@ class MenuLanding extends Control:
 				(e.frame as Frame).queue_redraw()
 		var tw := W * (0.55 if wide else 0.9) - pad
 		var bottom := _place_title(Rect2(pad + 6.0, pad + 8.0, tw, H * (0.36 if wide else 0.24)))
-		title.pivot_offset = Vector2(0, title.size.y * 0.5)
-		title.rotation = deg_to_rad(-3.0)
-		bottom = _place_tagline(pad + 8.0, bottom + 10.0, tw, 18 if wide else 19)
+		_tilt_title(Vector2(0, title.size.y * 0.5))
+		var tfs := 18 if wide else 19
+		bottom = _place_tagline(pad + 8.0, _tagline_under_title(bottom, pad + 8.0, tw, tfs) + 10.0, tw, tfs)
 		var s := clampf(minf(W, H) * 0.09, 50.0, 66.0)
 		var foot := H - pad - s - 34.0
+		var bw := minf(W * (0.4 if wide else 0.72), 440.0)
+		var bx := W - pad - bw   # the left end of the leftmost button (the same steps as `x` below)
+		for i in mains.size():
+			bx = minf(bx, W - pad - bw - float(i % 2) * W * 0.05 - float(i) * W * 0.015)
+		bottom = _under_title(bottom, bx, W - pad)
 		var top := bottom + 18.0
+		# 2026-12-25: a long list ran into the icons in a wide window (Dots and Boxes, text 1.4). The buttons stand
+		# beside the title there, so the list may start higher: under the letters above it, not under the tagline.
+		var need := 56.0 * float(mains.size())
+		if wide and top + need > foot and (not tagline.visible or _tagline_end(pad + 8.0, tw, tfs) < bx):
+			top = minf(top, maxf(_under_title(pad, bx, W - pad) + 18.0, foot - need))
 		var pitch := clampf((foot - top) / float(maxi(1, mains.size())), 56.0, 86.0)
 		var fs := int(clampf(pitch * 0.34, 18.0, 30.0))
-		var bw := minf(W * (0.4 if wide else 0.72), 440.0)
 		var y := top + maxf(0.0, (foot - top - pitch * float(mains.size())) * 0.3)
 		for i in mains.size():
 			var b: Button = mains[i].btn

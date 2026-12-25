@@ -411,9 +411,6 @@
  "Best round: ": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_game.gd"
  ],
- "Bikinis": [
-  "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
- ],
  "Bitstream Vera / Arev licence (free to use and redistribute)": [
   "scripts\\common\\third_party.gd"
  ],
@@ -459,18 +456,11 @@
  "CONTROLS\nTouch: drag to aim (the gun follows your finger), pinch to zoom, FIRE to shoot, TAG to mark.\nMouse: drag or the arrow keys / WASD to aim, wheel to zoom, left click or Enter to fire, T to tag, right click or Space to hold breath.\nController: sticks aim, RT or A fires, Y tags, LT / B / X holds breath, LB / RB zoom out / in, D-pad up / down zoom.\nOptions can flip the up / down direction.": [
   "scripts\\games\\red_mist\\red_mist_game.gd"
  ],
- "Cactus_%d": [
-  "scripts\\games\\hover_duel\\hover_duel_world.gd"
- ],
  "Cactus_2": [
   "scripts\\games\\sniper_shot\\sniper_shot_world.gd"
  ],
  "Cactus_4": [
   "scripts\\games\\sniper_shot\\sniper_shot_world.gd"
- ],
- "Cam": [
-  "scripts\\games\\ancient_assassins\\aa_character.gd",
-  "scripts\\games\\ancient_assassins\\aa_landing.gd"
  ],
  "Casual game": [
   "scripts\\games\\chess\\chess_engine.gd",
@@ -488,9 +478,6 @@
  "Col": [
   "scripts\\games\\color_sort\\color_sort_menu.gd"
  ],
- "CommonTree_%d": [
-  "scripts\\games\\hover_duel\\hover_duel_world.gd"
- ],
  "Console": [
   "scripts\\games\\cannon_duel\\cannon_duel_game.gd"
  ],
@@ -499,9 +486,6 @@
  ],
  "Copyright Bitstream, Inc. and Tavmjong Bah; DejaVu changes public domain; licence beside the font in assets/web_fonts/": [
   "scripts\\common\\third_party.gd"
- ],
- "Costumes": [
-  "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
  "Create": [
   "scripts\\games\\death\\death_carousel.gd"
@@ -545,12 +529,6 @@
  ],
  "Enhanced North American Benchmark Lexicon": [
   "scripts\\common\\third_party.gd"
- ],
- "Environment_LargeBones": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd"
- ],
- "Environment_Skulls": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd"
  ],
  "Event": [
   "scripts\\games\\chess\\chess_engine.gd",
@@ -614,9 +592,6 @@
  "Icon": [
   "scripts\\games\\death\\death_game.gd"
  ],
- "Ilka": [
-  "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
- ],
  "In development": [
   "scripts\\hub\\categories.gd"
  ],
@@ -643,9 +618,6 @@
  ],
  "Left": [
   "scripts\\games\\death\\death_game.gd"
- ],
- "Legendary": [
-  "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
  "Level 28": [
   "scripts\\games\\color_sort\\color_sort_menu.gd"
@@ -683,9 +655,6 @@
  "NO_TIER_BADGES": [
   "scripts\\common\\achievements.gd"
  ],
- "Nayra": [
-  "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
- ],
  "Noto Color Emoji font": [
   "scripts\\common\\third_party.gd"
  ],
@@ -701,23 +670,6 @@
  "Octubre": [
   "scripts\\account\\consent_screen.gd"
  ],
- "PalmTree_1": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd",
-  "scripts\\games\\sniper_shot\\sniper_shot_world.gd"
- ],
- "PalmTree_1.glb": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd"
- ],
- "PalmTree_2": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd"
- ],
- "PalmTree_3": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd",
-  "scripts\\games\\sniper_shot\\sniper_shot_world.gd"
- ],
- "PalmTree_4": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd"
- ],
  "Path": [
   "scripts\\games\\water_flow\\water_flow_carousel.gd",
   "scripts\\games\\death\\death_carousel.gd"
@@ -725,17 +677,8 @@
  "Pictures/IQ Test": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
  ],
- "PineTree_%d": [
-  "scripts\\games\\hover_duel\\hover_duel_world.gd"
- ],
  "PineTree_Snow_4": [
   "scripts\\games\\sniper_shot\\sniper_shot_world.gd"
- ],
- "Plant_2": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd"
- ],
- "Plant_4": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd"
  ],
  "Portal": [
   "scripts\\games\\sky_hop\\sky_hop_world.gd"
@@ -776,9 +719,6 @@
  ],
  "Row": [
   "scripts\\games\\color_sort\\color_sort_menu.gd"
- ],
- "Rubí": [
-  "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
  "S.TOP#.": [
   "scripts\\common\\game_teasers_rest.gd"
@@ -824,9 +764,6 @@
  "TEST 1.99": [
   "scripts\\common\\store_billing.gd"
  ],
- "Tainá": [
-  "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
- ],
  "Tank: add me": [
   "scripts\\games\\evolution\\evolution_game.gd"
  ],
@@ -848,17 +785,11 @@
  "Warn": [
   "scripts\\games\\evolution\\evolution_carousel.gd"
  ],
- "Water is slippery and fast; ice too. Grass grips. Climbing a hill slows you down a little; the ground never stops your shots, only grey cliffs do.": [
-  "scripts\\games\\hover_duel\\hover_duel_help.gd"
- ],
  "Web: couldn't mount ": [
   "scripts\\common\\web.gd"
  ],
  "Windows": [
   "scripts\\common\\pc_updater.gd"
- ],
- "Yara": [
-  "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
  "Zen %d×%d": [
   "scripts\\games\\rectangles\\rectangles_game.gd"
@@ -938,9 +869,6 @@
  "all projectiles need to be more of an area of effect, a cloud/wave": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
- "almost a little too fast": [
-  "scripts\\games\\hover_duel\\hover_duel_engine.gd"
- ],
  "already registered": [
   "scripts\\common\\auth.gd"
  ],
@@ -974,9 +902,6 @@
  "c_<id>#<n>": [
   "scripts\\common\\achievements.gd"
  ],
- "can come down a little more": [
-  "scripts\\games\\hover_duel\\hover_duel_engine.gd"
- ],
  "can't open": [
   "scripts\\common\\catalog.gd"
  ],
@@ -992,9 +917,6 @@
  "cccggcccccccccccccccBBByyyttccccccccciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
- "chunk|model": [
-  "scripts\\games\\hover_duel\\hover_duel_world.gd"
- ],
  "classic-%03d": [
   "scripts\\games\\rectangles\\rectangles_game.gd",
   "scripts\\games\\arrows\\arrows_generator.gd"
@@ -1008,15 +930,9 @@
  "core.v%d.pck": [
   "scripts\\common\\core_update.gd"
  ],
- "d:<dance>": [
-  "scripts\\games\\ancient_assassins\\aa_character.gd"
- ],
  "daily-%d": [
   "scripts\\games\\rectangles\\rectangles_game.gd",
   "scripts\\games\\arrows\\arrows_game.gd"
- ],
- "damage just taken": [
-  "scripts\\games\\hover_duel\\hover_duel_game.gd"
  ],
  "ddddddddddddhhhhaaaqqBBBCCCqqqqqqaaahhhddddddddddddddddddseeeeeeeeeeeesssssskfff": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -1038,9 +954,6 @@
  ],
  "defensiveMove": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
- ],
- "dg%d": [
-  "scripts\\games\\ancient_assassins\\ancient_assassins_engine.gd"
  ],
  "discoveredAttack": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
@@ -1087,9 +1000,6 @@
  "fast, agile": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
- "fast, lively": [
-  "scripts\\games\\hover_duel\\hover_duel_engine.gd"
- ],
  "fffffffccccccccccbbBBCCCCCibbiiibiiibbbqqfffffffffffffffffffffffffffffffffffffff": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
@@ -1122,15 +1032,6 @@
  ],
  "flat|%s|%s": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
- ],
- "flower_purpleA": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd"
- ],
- "flower_redA": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd"
- ],
- "flower_yellowA": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd"
  ],
  "for security purposes": [
   "scripts\\common\\auth.gd"
@@ -1440,14 +1341,8 @@
  "mmmmppmmmmmmpmmmppcAAAzzzzwwcccbbbbbbcccccpmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
- "more definition": [
-  "scripts\\games\\ancient_assassins\\aa_character.gd"
- ],
  "mount failed": [
   "scripts\\common\\catalog.gd"
- ],
- "movement quicker": [
-  "scripts\\games\\hover_duel\\hover_duel_engine.gd"
  ],
  "not a pack": [
   "scripts\\common\\catalog.gd"
@@ -1545,9 +1440,6 @@
  "smotheredMate": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
  ],
- "soften / lower the elevation changes": [
-  "scripts\\games\\hover_duel\\hover_duel_engine.gd"
- ],
  "spend DNA on Growth": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
@@ -1559,9 +1451,6 @@
  ],
  "star|": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
- ],
- "still a lil high for the first mission; with upgrades this could be the top speed": [
-  "scripts\\games\\hover_duel\\hover_duel_engine.gd"
  ],
  "still here": [
   "scripts\\games\\death\\death_game.gd"

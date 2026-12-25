@@ -51,7 +51,7 @@ var feedback_timer: Timer
 var my_buttons: Array = []
 
 var skin := "classic"
-var marks_on := true
+var marks_on := false   # colour-blind shapes on the nuts: off unless the player asks for them
 var finish := 0
 var mode := "levels"               # levels | endless
 var level := 1
@@ -344,8 +344,8 @@ func finish_worn() -> int:
 	return finish if HomeKit.full_access() else 0
 
 func _add_options(body: VBoxContainer) -> void:
-	body.add_child(home.section("Marks on the nuts"))
-	body.add_child(home.choice_row(["On", "Off"], 0 if marks_on else 1, _pick_marks))
+	body.add_child(home.section("Color-blind shapes"))
+	body.add_child(home.choice_row(["Off", "On"], 1 if marks_on else 0, _pick_marks))
 	if not HomeKit.full_access() and not HomeKit.can_offer():
 		return
 	body.add_child(home.section("Nut finish"))
@@ -359,7 +359,7 @@ func _add_options(body: VBoxContainer) -> void:
 		body.add_child(HomeKit.label(tr("★ Subscribers choose the finish."), 21, Color(0.75, 0.8, 0.9), true))
 
 func _pick_marks(i: int) -> void:
-	marks_on = i == 0
+	marks_on = i == 1
 	world.set_marks(marks_on)
 	_save_prefs()
 
@@ -377,11 +377,11 @@ func _pick_finish(i: int) -> void:
 func _load_prefs() -> void:
 	var d = SaveUtil.read(PREFS_PATH)
 	if d is Dictionary:
-		marks_on = bool(d.get("marks", true))
+		marks_on = bool(d.get("shapes", false))   # was "marks" (on by default) until 2026-12-25
 		finish = clampi(int(d.get("finish", 0)), 0, FINISHES.size() - 1)
 
 func _save_prefs() -> void:
-	SaveUtil.write(PREFS_PATH, {"marks": marks_on, "finish": finish})
+	SaveUtil.write(PREFS_PATH, {"shapes": marks_on, "finish": finish})
 
 # ---------- levels ----------
 
