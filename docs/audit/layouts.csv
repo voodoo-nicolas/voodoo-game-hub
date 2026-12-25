@@ -32,11 +32,11 @@ same_game,board,S6 Stone Slabs (kept; also Box Pusher),full,drawn,pink / yellow 
 binary_grid,board,S1 Corner Ghost (kept; also Mancala),full,drawn,cyan / magenta on black,title.ttf,n,2026-12-25
 hex,board,S2 Center Ring (kept; also Morris + Mahjong),full,drawn,red / blue / gold on deep violet,title.ttf,n,2026-12-25
 arrow_pop,puzzle,S10 Bento (kept; also Mines),full,art (landing.jpg bubbles + arrows),red / tan / navy bubbles,title.ttf,n,2026-12-25
-maze_trail,puzzle,S4 Monument (was old stacked kit Landing),full,art (landing_bg.jpg forest; Voodoo picture swap),leaf green / gold / sky blue on dark green,kit,n,2026-12-16
+maze_trail,puzzle,S4 Monument (was old stacked kit Landing),full,art (landing_bg.jpg forest; Voodoo picture swap),leaf green / gold / sky blue on dark green,kit,n,2026-12-25
 bridge_master,puzzle,S6 Stone Slabs (kept; also Box Pusher + Block Collapse),full,art (intro film then drawn),brick red / steel / sky,kit,n,2026-12-16
 lot_escape,board,S11 Stickers (kept; also Tic-Tac-Toe + Color Flood),full,drawn,red / yellow / white stickers on slate,kit,n,2026-12-16
-knot_untie,puzzle,carousel (stock),full,drawn (rope logo),rope red / blue / yellow on navy,kit,y,2026-12-16
-paint_numbers,puzzle,S3 Rail (kept; also Checkers + Calcudoku),full,drawn (blurred tiles + pixel picture),pink / yellow / cyan title on dark,kit,n,2026-12-16
+knot_untie,puzzle,carousel (stock),full,drawn (rope logo),rope red / blue / yellow on navy,kit,y,2026-12-25
+paint_numbers,puzzle,S3 Rail (kept; also Checkers + Calcudoku),full,drawn (blurred tiles + pixel picture),pink / yellow / cyan title on dark,kit,n,2026-12-25
 water_flow,puzzle,carousel (stock; own Landing; wide-window layout added),full,drawn (tap + glass),water blue / green PLAY on near-black,kit,y,2026-12-16
 block_escape,puzzle,S10 Bento (kept; also Mines + Arrow Pop),full,art (landing.jpg blocks),red / green / purple / orange blocks on navy,title.ttf,n,2026-12-16
 hangman,word,S4 Monument (kept),full,drawn (neon gallows) + light rays,bone / lime on olive black,title.ttf,n,2026-12-25
