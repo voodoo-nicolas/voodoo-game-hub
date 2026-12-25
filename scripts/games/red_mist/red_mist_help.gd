@@ -28,6 +28,7 @@ const HOW := [
 	"Each contract opens with a briefing: the goal, the time of day, the weather, the wind and your rounds. Tap ▶ Begin when you're ready.",
 	"🛠 Armory: won contracts pay cash (a third of the score, half the first time you win one; survival pays too). Spend it on the rifle: a scope that zooms further, a bipod for a steadier aim, a faster bolt, a suppressor that keeps the alarm down. Three upgrades each.",
 	"Bullet cam: headshots, shots of 500 m or more, the officer and the shot that finishes a contract follow the bullet in slow motion. Tap to skip; turn it off in ⚙ Options.",
+	"🔭 Spotter: for 20 seconds a red diamond shows exactly where to aim. A contract won with it earns 1 star at most, and only the points from before it count for your best score.",
 	"⏸ pauses; Resume on the Landing carries on the same contract.",
 	"🎓 Tutorial: a quick intro level that explains every gauge and button on the screen, then lets you take one practice shot. It starts by itself the first time; replay it from the Landing.",
 	"PC: arrow keys or WASD (or dragging) aim; mouse wheel, + and - zoom; left click or Enter fires; T tags; right click or Space holds your breath. Controller: sticks aim, RT or A fires, Y tags, LT, B or X holds breath, LB and RB zoom, D-pad up and down zoom. ⚙ Options can invert the up / down direction.",
