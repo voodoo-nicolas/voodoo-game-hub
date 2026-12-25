@@ -37,6 +37,18 @@ const CLASSIC_BALLS := {1: Color("f2b705"), 2: Color("1f48b0"), 3: Color("d2232a
 const CLASSIC_P := [Color("f4efe4"), Color("f6c90e")]
 const CLASSIC_BG := Color("1b130d")
 
+## Cues a subscriber can pick (looks only): butt, ring, and the glow in Skull mode.
+const CUES := [["Classic", Color("4a2a16"), Color("d8b25a"), Color("ffc845")], ["Ruby", Color("9a1b30"), Color("f4d489"), Color("ff4a62")],
+	["Violet", Color("5b2fae"), Color("e3d6ff"), Color("b57aff")]]
+const LOOK_PATH := "user://pool_look.json"
+var cue_set := 0              # ⚙ Options (subscribers)
+var shot: Dictionary = {}     # the shot in progress, saved so that Resume plays it out
+var root_box: BoxContainer
+var hud_box: BoxContainer
+var ctl_box: BoxContainer
+var nudge_box: HBoxContainer
+var table_margin: MarginContainer
+var nudges: Array = []
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
 var engine
@@ -77,12 +89,18 @@ func _ready() -> void:
 	Orientation.lock_portrait()
 	engine = PoolEngine.new()
 	engine.reset()
+	var look = SaveUtil.read(LOOK_PATH)
+	if look is Dictionary:
+		cue_set = clampi(int(look.get("cue", 0)), 0, CUES.size() - 1)
 	_build_ui()
 	_music("prepare", "calm", 2)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and started and home:
+			home.pause()
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -98,7 +116,9 @@ func _build_ui() -> void:
 		if ResourceLoader.exists(TABLES[k]):
 			tables[k] = load(TABLES[k])
 
-	var root := VBoxContainer.new()
+	var root := BoxContainer.new()   # one column; in a wide window three side by side (_layout)
+	root.vertical = true
+	root_box = root
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 6)
 	add_child(root)
@@ -108,12 +128,15 @@ func _build_ui() -> void:
 	top.add_theme_constant_override("margin_left", 16)
 	top.add_theme_constant_override("margin_right", 16)
 	root.add_child(top)
-	var bar := HBoxContainer.new()
+	var bar := BoxContainer.new()
+	hud_box = bar
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	bar.add_theme_constant_override("separation", 10)
 	top.add_child(bar)
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
+	HomeKit.bare_button(pause_btn, Color.WHITE)   # §19f: no box
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
 	for i in 2:
@@ -131,6 +154,7 @@ func _build_ui() -> void:
 	fm.add_theme_constant_override("margin_left", 8)
 	fm.add_theme_constant_override("margin_right", 8)
 	root.add_child(fm)
+	table_margin = fm
 	field = Control.new()
 	field.clip_contents = true
 	field.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -144,9 +168,16 @@ func _build_ui() -> void:
 	cm.add_theme_constant_override("margin_left", 14)
 	cm.add_theme_constant_override("margin_right", 14)
 	root.add_child(cm)
-	var row := HBoxContainer.new()
+	var row := BoxContainer.new()
+	ctl_box = row
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)
 	cm.add_child(row)
+	nudge_box = HBoxContainer.new()   # wide only: ⟲ and ⟳ side by side
+	nudge_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	nudge_box.add_theme_constant_override("separation", 40)
+	nudge_box.visible = false
+	row.add_child(nudge_box)
 	spin_btn = Control.new()
 	spin_btn.custom_minimum_size = Vector2(84, 84)
 	spin_btn.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -175,6 +206,9 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	var ends := end_dialog.find_children("*", "Button", true, false)
+	if ends.size() > 1:
+		HomeKit.bare_button(ends[1], Color.WHITE)   # §19f: only Play Again keeps its box
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -204,7 +238,12 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "✋ Ball in hand", "how": "On your turn, lets you put the white ball anywhere before you shoot.", "action": _help_hand}],
+		"records": true,       # one 🏆 screen: leaderboard, badges, stats
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"options": _add_cue_options,
+		# No help in a match against an opponent (money model, owner 2026-12-23; hub.py NO_HELPS). Until 2026-12-24:
+		# "helps": [{"text": "✋ Ball in hand", "how": "On your turn, lets you put the white ball anywhere before you shoot.", "action": _help_hand}],
 		"board": "Wins",
 		"board_note": "Games won against the computer, at any level.",
 	})
@@ -212,15 +251,48 @@ func _build_ui() -> void:
 	if info:
 		add_child(info)
 	_set_skin(skin)
+	resized.connect(_layout)
+	_layout()
 
 func _fine_button(text: String, dir: int) -> Button:
 	var b := HomeKit.neon_button(text, HomeKit.CYAN, 34, 84)
+	HomeKit.bare_button(b, HomeKit.CYAN)   # §19f: no box
+	for key in ["font_color", "font_hover_color", "font_focus_color"]:
+		b.add_theme_color_override(key, HomeKit.CYAN)
+	nudges.append(b)
 	b.custom_minimum_size.x = 70
 	b.focus_mode = Control.FOCUS_NONE
 	b.set_meta("sfx", "")
 	b.button_down.connect(_fine_down.bind(dir))
 	b.button_up.connect(_fine_up)
 	return b
+
+## Tall: names, table, controls under each other. Wide (2026-12-24): the table takes the whole height, the
+## names stand left of it and the controls right (before, the table shrank between two rows).
+func _layout() -> void:
+	var wide := size.x > size.y * 1.1
+	root_box.vertical = not wide
+	hud_box.vertical = wide
+	ctl_box.vertical = wide
+	for col in [hud_box.get_parent(), ctl_box.get_parent()]:
+		(col as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	table_margin.size_flags_horizontal = Control.SIZE_FILL
+	table_margin.custom_minimum_size.x = size.y * (PoolEngine.W + RAIL * 2.0) / (PoolEngine.H + RAIL * 2.0) if wide else 0.0
+	for b in nudges:
+		var want: Node = nudge_box if wide else ctl_box
+		if (b as Node).get_parent() != want:
+			(b as Node).get_parent().remove_child(b)
+			want.add_child(b)
+	nudge_box.visible = wide
+	# tall: white ball, ⟲, power, ⟳, Shoot; wide: white ball, ⟲ ⟳, power, Shoot
+	var order: Array = [spin_btn, nudge_box, power_bar, shoot_btn] if wide else [nudge_box, spin_btn, nudges[0], power_bar, nudges[1], shoot_btn]
+	for i in order.size():
+		ctl_box.move_child(order[i], i)
+	for l in p_labels:
+		(l as Label).size_flags_vertical = Control.SIZE_FILL if wide else Control.SIZE_EXPAND_FILL
+	ctl_box.add_theme_constant_override("separation", 14 if wide else 8)
+	hud_box.add_theme_constant_override("separation", 24 if wide else 10)
+	field.queue_redraw()
 
 func _fine_down(dir: int) -> void:
 	held_turn = dir
@@ -291,6 +363,7 @@ func _update_ui() -> void:
 		p_labels[i].modulate.a = 1.0 if engine.turn == i else 0.5
 	var mine := phase == "aim" and _human()
 	shoot_btn.disabled = not mine
+	shoot_btn.visible = phase != "over"
 	power_bar.modulate.a = 1.0 if mine else 0.4
 	spin_btn.modulate.a = 1.0 if mine else 0.4
 	if not mine:
@@ -312,6 +385,7 @@ func _on_shoot() -> void:
 
 func _shoot(dir: Vector2, p: float, s: Vector2 = Vector2.ZERO) -> void:
 	snapshot = engine.to_dict()
+	shot = {"dir": [dir.x, dir.y], "power": p, "spin": [s.x, s.y]}
 	engine.shoot(dir, p, s)
 	shot_spin = s
 	SoundLib.play(self, "impact/wood_light", lerpf(-8.0, 0.0, p))
@@ -567,16 +641,17 @@ func _draw_guide(c: CanvasItem, o: Vector2, k: float) -> void:
 	var off := dir.rotated(PI / 2.0) * s.x * PoolEngine.R * 0.6
 	var back := cue + off - dir * (PoolEngine.R + 10.0 + power * 60.0)
 	var butt := back - dir * 300.0
+	var look: Array = _cue_look()
 	if skin == "voodoo":
-		HomeKit.glow_line(c, o + back * k, o + butt * k, HomeKit.GOLD, 3.0)
+		HomeKit.glow_line(c, o + back * k, o + butt * k, look[3], 3.0)
 		c.draw_line(o + back * k, o + (back - dir * 8.0) * k, HomeKit.WHITE, 4.0)
 	else:
 		# Maple shaft, dark butt, white ferrule, blue chalked tip.
 		var mid := back - dir * 190.0
 		c.draw_line(o + (back + dir * 2.0) * k, o + butt * k, Color(0, 0, 0, 0.3), 7.0 * k)
 		c.draw_line(o + back * k, o + mid * k, Color("e3cb98"), 4.0 * k)
-		c.draw_line(o + mid * k, o + butt * k, Color("4a2a16"), 6.0 * k)
-		c.draw_line(o + (mid - dir * 8.0) * k, o + (mid - dir * 14.0) * k, Color("d8b25a"), 6.0 * k)
+		c.draw_line(o + mid * k, o + butt * k, look[1], 6.0 * k)
+		c.draw_line(o + (mid - dir * 8.0) * k, o + (mid - dir * 14.0) * k, look[2], 6.0 * k)
 		c.draw_line(o + (back - dir * 3.0) * k, o + (back - dir * 10.0) * k, Color("f4efe4"), 4.0 * k)
 		c.draw_line(o + back * k, o + (back - dir * 3.0) * k, Color("3a7bd5"), 4.0 * k)
 
@@ -730,6 +805,7 @@ func _build_spin_panel() -> void:
 	reset.pressed.connect(_set_spin.bind(Vector2.ZERO))
 	row.add_child(reset)
 	var done := HomeKit.neon_button("✓ " + tr("Done"), HomeKit.LIME, 24, 72)
+	done.name = "SpinDone"
 	done.custom_minimum_size.x = 170
 	done.pressed.connect(_close_spin)
 	row.add_child(done)
@@ -739,7 +815,12 @@ func _on_spin_btn_input(event: InputEvent) -> void:
 		if phase == "aim" and _human() and started:
 			dragging = ""
 			_set_spin(spin)
-			spin_panel.visible = true
+			_open_spin()
+
+## The big white ball, sized so that Done always fits under it.
+func _open_spin() -> void:
+	spin_pad.custom_minimum_size.y = clampf(size.y - 280.0, 190.0, 360.0)
+	spin_panel.visible = true
 
 func _close_spin() -> void:
 	spin_panel.visible = false
@@ -871,14 +952,18 @@ func _on_pause() -> void:
 func _go_home() -> void:
 	home.go_home()
 
-## The table as it was before the shot in progress (or now, if still).
+## The table as it stands. A shot in progress is saved as the table before it plus the shot itself, and
+## Resume plays it out (until 2026-12-24 leaving mid-shot took the shot back).
 func _save_game() -> void:
 	if not started or phase == "over" or engine.winner >= 0:
 		return
 	var d: Dictionary = snapshot if engine.moving or phase == "roll" else engine.to_dict()
 	if d.is_empty():
 		return
-	SaveUtil.write(SAVE_PATH, {"engine": d, "cpu": cpu_level})
+	var out := {"engine": d, "cpu": cpu_level}
+	if engine.moving or phase == "roll":
+		out["shot"] = shot
+	SaveUtil.write(SAVE_PATH, out)
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -900,6 +985,11 @@ func _load_saved_game() -> void:
 	run = 0
 	_music("play", "calm", 2)
 	_start_turn()
+	var sh = d.get("shot", null)
+	if sh is Dictionary and sh.has("dir"):
+		aim = Vector2(float(sh.dir[0]), float(sh.dir[1])).angle()
+		power = float(sh.power)
+		_shoot(Vector2(float(sh.dir[0]), float(sh.dir[1])), power, Vector2(float(sh.spin[0]), float(sh.spin[1])))
 
 func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
@@ -917,12 +1007,39 @@ func _music(what: String, style: String, index: int = 0, fade: float = 1.5) -> v
 		"prepare":
 			m.prepare(style, index)
 
-# ---------- helps (STANDARDS §17) ----------
+# ---------- looks ----------
 
-## ✋ help: ball in hand on your turn.
-func _help_hand() -> bool:
-	if not started or phase != "aim" or not _human() or engine.ball_in_hand or engine.break_shot:
-		return false
-	engine.ball_in_hand = true
-	_show_banner(tr("Ball in hand: %s") % _name(engine.turn))
-	return true
+## The cue in hand: the subscriber's pick on a person's turn, the plain one for the computer.
+func _cue_look() -> Array:
+	return CUES[cue_set] if _human() and HomeKit.full_access() else CUES[0]
+
+func _add_cue_options(body: Control) -> void:
+	var sub: bool = HomeKit.full_access()
+	if not sub and not home.can_offer():
+		return   # an app with nothing to subscribe to: no locked row
+	body.add_child(home.section("Cue"))
+	var names: Array = []
+	for i in CUES.size():
+		names.append(CUES[i][0] if sub or i == 0 else "★ " + tr(CUES[i][0]))
+	body.add_child(home.choice_row(names, cue_set if sub else 0, _on_cue_set))
+
+func _on_cue_set(i: int) -> void:
+	if i > 0 and not HomeKit.full_access():
+		home.open_offer({}, _on_cue_set.bind(i))
+		return
+	cue_set = i
+	SaveUtil.write(LOOK_PATH, {"cue": i})
+	field.queue_redraw()
+
+# ---------- box-count / screenshot hooks (tools/box_steps.json) ----------
+
+func review_play() -> void:
+	seed(4)
+	home.play_now(_new_game.bind(1))
+
+func review_spin() -> void:
+	_open_spin()
+
+func review_over() -> void:
+	spin_panel.visible = false
+	_game_over({"winner": 0, "foul": false})

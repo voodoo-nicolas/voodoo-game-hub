@@ -139,6 +139,12 @@ void fragment() {
 }
 """
 
+const LOOK_PATH := "user://crypt_crawler_look.json"
+## Torch colours a subscriber can pick (looks only: all three are equally bright). Skull mode keeps its violet.
+const TORCHES := [["Classic", TINT_CLASSIC], ["Emerald", Color(0.62, 1.0, 0.74)], ["Ice", Color(0.72, 0.9, 1.0)]]
+var torch := 0                # ⚙ Options (subscribers)
+var pad_room: MarginContainer
+var plane_k := 1.0            # how much wider than a phone the view looks (a wide window sees more to the sides)
 var info = null  # GameInfo; null on apps without it, so guard every use
 var cloud: Node = null  # CloudSave: Story chapters reached follow the account
 var home  # HomeKit
@@ -181,6 +187,9 @@ func _ready() -> void:
 	Orientation.lock_portrait()
 	engine = CcEngine.new()
 	engine.reset(1)
+	var look = SaveUtil.read(LOOK_PATH)
+	if look is Dictionary:
+		torch = clampi(int(look.get("torch", 0)), 0, TORCHES.size() - 1)
 	zbuf.resize(COLS)
 	_build_ui()
 	if ResourceLoader.exists(CLOUD_SAVE):
@@ -191,6 +200,10 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and started and home:
+			held.clear()
+			home.pause()
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -213,6 +226,7 @@ func _build_ui() -> void:
 	pause_btn = Button.new()
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
+	HomeKit.bare_button(pause_btn, Color.WHITE)   # §19f: no box
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
 	hud_label = Label.new()
@@ -233,6 +247,7 @@ func _build_ui() -> void:
 	weapon_btn.custom_minimum_size = Vector2(150, 64)
 	weapon_btn.add_theme_font_size_override("font_size", 22)
 	weapon_btn.focus_mode = Control.FOCUS_NONE
+	HomeKit.bare_button(weapon_btn, Color.WHITE)
 	weapon_btn.pressed.connect(_switch_weapon)
 	bar.add_child(weapon_btn)
 
@@ -263,6 +278,7 @@ func _build_ui() -> void:
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var cm := MarginContainer.new()
+	pad_room = cm
 	cm.add_theme_constant_override("margin_bottom", 28)
 	cm.add_theme_constant_override("margin_top", 4)
 	cm.add_theme_constant_override("margin_left", 12)
@@ -300,13 +316,17 @@ func _build_ui() -> void:
 
 	if ResourceLoader.exists(PAD_PATH):
 		controls.visible = false                    # the shared Pad draws the stick and the button
-		cm.custom_minimum_size = Vector2(0, PAD_ROOM)
+		resized.connect(_layout)
 	_build_story_card()
-	end_dialog = UI.build_dialog("", [
-		{"text": tr("Play Again"), "action": _restart},
+	end_dialog = UI.build_dialog(tr("Game Over"), [
+		# (until 2026-12-24: {"text": tr("Play Again"), "action": _restart})
+		{"text": tr("Play Again"), "action": _on_over_main},
+		{"text": tr("❤ Continue"), "action": _on_over_second},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	_find_over_buttons()
+	_bare_dialog()
 	if ResourceLoader.exists(PAD_PATH):
 		_add_pad()
 
@@ -324,13 +344,13 @@ func _build_ui() -> void:
 		"title_colors": [Color("ffc845"), Color("ff7a1e"), Color("d8321e")],
 		"landing_colors": [Color("0c0806"), Color("241510")],
 		"menu_color": Color("ff7a1e"),
-		"retro": true,
+		"retro": false,   # until 2026-12-24 true; both looks set their own light
 		"help": HELP,
 		"info": info,
 		"accent": WALL_X,
 		"solo_heading": "Endless",
 		# Owner 2026-12-12: a story with levels, checkpoints, weapons and bosses, before the endless descent.
-		"play": [{"text": "📖  " + tr("Story"), "sub": "4 chapters · 12 floors · 4 bosses", "action": _open_story, "card": true}],
+		"play": [{"text": "📖  " + tr("Story"), "sub": "Silence the bell under the abbey", "action": _open_story, "card": true}],
 		"subtitle": "Down into the crypts. Blast the dead, find the way out.",
 		"logo": _draw_home_logo,
 		"modes": modes,
@@ -338,15 +358,37 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "❤ Heal", "how": "Heals you to full health.", "action": _help_heal}],
+		"records": true,       # one 🏆 screen: leaderboard, badges, stats
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"options": _add_torch_options,
+		# (until 2026-12-24: "helps": [{"text": "❤ Heal", "how": "Heals you to full health.", "action": _help_heal}])
+		# The one help is a Continue on the result card, once a game (money model, owner 2026-12-23).
+		"daily_helps": true,
+		"helps": [{"text": "❤ Continue", "how": "After your last fall, you get back up at the start of the floor (or its lit altar) with full health. Once a run. Your best score stays as it was before the Continue.", "action": _help_continue, "pause": false}],
 		"board": "Best score",
 	})
 	add_child(home)
+	_layout()
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
 	drawer.set("default_frac", 0.05)  # beside the score, above the view
 	add_child(drawer)
+
+## Tall: the sticks sit under the view. Wide: the view fills the window and the sticks lie over its corners
+## (until 2026-12-24 the room under it was kept there too, which left a letterbox slit).
+func _layout() -> void:
+	if not ResourceLoader.exists(PAD_PATH):
+		return
+	var wide := size.x > size.y
+	pad_room.custom_minimum_size.y = 0.0 if wide else PAD_ROOM
+	pad_room.add_theme_constant_override("margin_bottom", 8 if wide else 28)
+	if story_card:
+		var sm: MarginContainer = story_card.get_child(0)
+		sm.add_theme_constant_override("margin_top", 28 if wide else 80)
+		sm.add_theme_constant_override("margin_bottom", 24 if wide else 44)
+		(sm.get_child(0) as BoxContainer).add_theme_constant_override("separation", 12 if wide else 28)
 
 func _hold(key: String, on: bool) -> void:
 	if on:
@@ -443,6 +485,7 @@ func _on_view_input(event: InputEvent) -> void:
 # ---------- game flow ----------
 
 func _new_game(d: int) -> void:
+	helped = false
 	SaveUtil.delete(SAVE_PATH)
 	engine.reset(d)
 	_begin()
@@ -456,6 +499,7 @@ func _restart() -> void:
 
 ## 📖 Story from `ch` (0-3), told first.
 func _new_story(ch: int) -> void:
+	helped = false
 	SaveUtil.delete(SAVE_PATH)
 	engine.reset(int(_story_progress().diff), -1, "story", ch)
 	_begin()
@@ -491,19 +535,7 @@ func _open_story() -> void:
 	var body: Control = parts[1]
 	var p := _story_progress()
 	body.add_child(HomeKit.label(tr("The Warden of Hollowmere goes down into the crypt to silence the bell. Each chapter: three floors, a shrine checkpoint on every floor, three lives and a boss at the bottom."), 18, Color(1, 1, 1, 0.75), true))
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
-	body.add_child(row)
-	for i in DIFF_NAMES.size():
-		var b := Button.new()
-		b.text = tr(DIFF_NAMES[i])
-		b.toggle_mode = true
-		b.button_pressed = i == int(p.diff)
-		b.custom_minimum_size = Vector2(150, 64)
-		b.add_theme_font_size_override("font_size", 22)
-		b.pressed.connect(_story_diff.bind(i, row))
-		row.add_child(b)
+	body.add_child(home.choice_row(DIFF_NAMES, int(p.diff), _story_diff))   # §19f: words with an underline (three boxes until 2026-12-24)
 	for i in CcEngine.CHAPTERS:
 		var open: bool = i < int(p.unlocked)
 		var b := Button.new()
@@ -511,6 +543,7 @@ func _open_story() -> void:
 		b.disabled = not open
 		b.custom_minimum_size = Vector2(0, 72)
 		b.add_theme_font_size_override("font_size", 24)
+		HomeKit.bare_button(b, Color("ffc845"), i == int(p.unlocked) - 1)
 		b.pressed.connect(_pick_chapter.bind(i, parts[0]))
 		body.add_child(b)
 		body.add_child(HomeKit.label(tr(CHAPTER_SUBS[i]), 16, Color(1, 1, 1, 0.6), true))
@@ -518,12 +551,10 @@ func _open_story() -> void:
 		body.add_child(HomeKit.label("✔ " + tr("Story complete!"), 20, EXIT, true))
 	home.show_card(parts[0])
 
-func _story_diff(i: int, row: HBoxContainer) -> void:
+func _story_diff(i: int) -> void:
 	var p := _story_progress()
 	p.diff = i
 	_story_write(p)
-	for k in row.get_child_count():
-		(row.get_child(k) as Button).button_pressed = k == i
 
 func _pick_chapter(i: int, c: Control) -> void:
 	home.close_card(c)
@@ -561,8 +592,17 @@ func _build_story_card() -> void:
 	story_body.add_theme_color_override("font_color", Color(0.95, 0.9, 0.82))
 	story_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	story_body.custom_minimum_size = Vector2(300, 0)
-	box.add_child(story_body)
+	# The text scrolls when it is long, so Continue is always on screen (until 2026-12-24 a wide window
+	# with large text pushed the button below the edge).
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	story_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	story_body.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
+	scroll.add_child(story_body)
 	var go := Button.new()
+	go.name = "StoryGo"
 	go.text = tr("Continue")
 	go.custom_minimum_size = Vector2(320, 96)
 	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -613,15 +653,17 @@ func _story_victory() -> void:
 		info.add("Games played")
 		info.add("Story completed")
 		info.add("Chapters cleared")
-		info.high("Best score", engine.score)
-		info.high("Best score (%s)" % DIFF_NAMES[engine.diff], engine.score)
+		if not helped:   # a run with a Continue finishes the story, but sets no record
+			info.high("Best score", engine.score)
+			info.high("Best score (%s)" % DIFF_NAMES[engine.diff], engine.score)
 	_show_story(tr("The bell is silent"), tr(STORY_END), _story_end_dialog)
 
 func _story_end_dialog() -> void:
 	var msg := tr("Story complete!") + "\n" + tr("Score: %d") % engine.score + "   ·   " + tr("Kills: %d") % engine.kills
 	if info:
 		info.result("win")   # once per story run; it celebrates too
-	end_dialog.get_meta("message_label").text = msg
+	end_dialog.get_meta("message_label").text = msg + _helped_note()
+	_set_over_buttons()
 	end_dialog.visible = true
 
 func _switch_weapon() -> void:
@@ -643,6 +685,7 @@ func _begin() -> void:
 	banner = ""
 	big_map = false
 	held.clear()
+	tint = _tint()
 	end_dialog.visible = false
 	story_card.visible = false
 	toast_t = 0.0
@@ -657,7 +700,9 @@ func _update_hud() -> void:
 	hud_label.add_theme_color_override("font_color", HomeKit.WHITE if engine.hp > 30 else BRUTE)
 	var a: int = engine.ammo()
 	weapon_btn.text = WEAPON_ICONS[engine.weapon] + " " + ("∞" if a < 0 else str(a))
-	HomeKit.style_button(weapon_btn, WEAPON_COLORS[engine.weapon])
+	# HomeKit.style_button(weapon_btn, WEAPON_COLORS[engine.weapon])   # off 2026-12-24 (§19f): the colour is on the words
+	for key in ["font_color", "font_hover_color", "font_focus_color"]:
+		weapon_btn.add_theme_color_override(key, WEAPON_COLORS[engine.weapon])
 
 func _process(delta: float) -> void:
 	_pad_tick()
@@ -687,7 +732,7 @@ func _process(delta: float) -> void:
 				_tell_chapter()
 			elif engine.state == "play" and engine.boss != null:
 				_flash_toast(tr(BOSS_NAMES[engine.boss.kind]) + " " + tr("waits by the exit"), 2.6)
-			if info and engine.state == "play" and engine.mode == "endless":
+			if info and engine.state == "play" and engine.mode == "endless" and not helped:
 				info.high("Deepest floor", engine.level)
 			_update_hud()
 		view.queue_redraw()
@@ -783,7 +828,8 @@ func _game_over() -> void:
 	var msg := tr("You fell on floor %d.") % engine.level + "\n" + tr("Score: %d") % engine.score + "   ·   " + tr("Kills: %d") % engine.kills
 	if engine.mode == "story":
 		msg += "\n" + tr("Play Again starts chapter %d again.") % (engine.chapter() + 1)
-	if info:
+	msg += _helped_note()
+	if info and not helped:   # a run with a Continue never reaches a record: counted at its first end
 		info.add("Games played")
 		if engine.mode == "endless":
 			info.high("Deepest floor", engine.level)
@@ -792,7 +838,141 @@ func _game_over() -> void:
 			msg += "\n" + tr("New best!")
 			info.celebrate(tr("New best!"))
 	end_dialog.get_meta("message_label").text = msg
+	_set_over_buttons()
 	end_dialog.visible = true
+
+# ---------- result card + Continue (the kit's help) ----------
+
+var helped := false          # this round used its Continue
+var over_main: Button        # the card's one boxed button: Continue while there is a help, else Play Again
+var over_second: Button      # the other of the two, bare
+var help_out: Label          # the wait, inside the card, shown on a tap
+
+func _over_box() -> Node:
+	return end_dialog.get_meta("message_label").get_parent()
+
+## Result card (§19f): only the first button keeps its box; the rest, and anything the app adds later, is bare text.
+func _bare_dialog() -> void:
+	_bare_dialog_buttons()
+	_over_box().child_entered_tree.connect(_on_dialog_child)
+
+func _on_dialog_child(_c: Node) -> void:
+	_bare_dialog_buttons.call_deferred()
+
+func _bare_dialog_buttons() -> void:
+	var first := true
+	for c in _over_box().get_children():
+		if c is Button:
+			if not first and not c.has_meta("cc_bare"):
+				c.set_meta("cc_bare", true)
+				HomeKit.bare_button(c, Color.WHITE)
+			first = false
+
+func _find_over_buttons() -> void:
+	var box := _over_box()
+	var bs: Array = box.get_children().filter(func(c): return c is Button)
+	over_main = bs[0]
+	over_second = bs[1]
+	help_out = HomeKit.label("", 24, Color(0.85, 0.9, 1.0), true)
+	help_out.custom_minimum_size = Vector2(320, 0)
+	help_out.mouse_filter = Control.MOUSE_FILTER_STOP
+	help_out.visible = false
+	help_out.gui_input.connect(_on_help_out_input)
+	box.add_child(help_out)
+	box.move_child(help_out, over_main.get_index())
+
+func _on_help_out_input(ev: InputEvent) -> void:
+	home._help_offer_input(ev)
+
+func _helped_note() -> String:
+	return "\n" + tr("Record counted before the Continue.") if helped else ""
+
+func _may_continue() -> bool:
+	return not helped and engine.state == "over"
+
+func _can_continue() -> bool:
+	return _may_continue() and HomeKit.helps_left(home._game_id()) > 0
+
+func _set_over_buttons() -> void:
+	help_out.visible = false
+	var n: int = HomeKit.helps_left(home._game_id())
+	over_main.text = tr("Continue").to_upper() + "  ❤ %d" % n if _can_continue() else tr("Play Again")
+	over_second.text = tr("Play Again") if _can_continue() else tr("❤ Continue")
+	over_second.visible = _may_continue()
+	over_second.modulate.a = 1.0 if _can_continue() else 0.65
+
+func _on_over_main() -> void:
+	if _can_continue():
+		home.try_help(_help_continue)
+	else:
+		_restart()
+
+func _on_over_second() -> void:
+	if _can_continue():
+		_restart()
+		return
+	help_out.text = HomeKit.help_out_text(home._game_id())
+	help_out.visible = true
+	end_dialog.get_meta("message_label").text = tr("Score: %d") % engine.score   # room for the lines above
+	over_second.visible = false
+	end_dialog.visible = true
+
+## Back up with full health, from the floor's start or its lit altar. Once a run.
+func _help_continue() -> bool:
+	if not _may_continue():
+		return false
+	engine.revive()
+	helped = true
+	_begin()
+	_sfx("powerup")
+	_save_game()
+	return true
+
+# ---------- looks ----------
+
+func _tint() -> Color:
+	if skin == "voodoo":
+		return TINT_VOODOO
+	return TORCHES[torch][1] if HomeKit.full_access() else TINT_CLASSIC
+
+func _relight() -> void:
+	tint = _tint()
+	view.queue_redraw()
+
+func _add_torch_options(body: Control) -> void:
+	var sub: bool = HomeKit.full_access()
+	if not sub and not home.can_offer():
+		return   # an app with nothing to subscribe to: no locked row
+	body.add_child(home.section("Torchlight"))
+	var names: Array = []
+	for i in TORCHES.size():
+		names.append(TORCHES[i][0] if sub or i == 0 else "★ " + tr(TORCHES[i][0]))
+	body.add_child(home.choice_row(names, torch if sub else 0, _on_torch))
+
+func _on_torch(i: int) -> void:
+	if i > 0 and not HomeKit.full_access():
+		home.open_offer({}, _on_torch.bind(i))
+		return
+	torch = i
+	SaveUtil.write(LOOK_PATH, {"torch": i})
+	_relight()
+
+# ---------- box-count / screenshot hooks (tools/box_steps.json) ----------
+
+func review_play() -> void:
+	seed(4)
+	home.play_now(_new_game.bind(1))
+
+func review_over() -> void:
+	engine.score = 2100
+	engine.state = "over"
+	_game_over()
+
+func review_over_out() -> void:
+	while HomeKit.use_help(home._game_id()):
+		pass
+	_set_over_buttons()
+	_on_over_second()
 
 # ---------- the 3D view ----------
 
@@ -802,7 +982,9 @@ func _draw_view() -> void:
 	if s.x < 10:
 		return
 	var horizon := s.y * 0.5 + sin(walk_t * 9.0) * 3.0
-	proj = s.x / (2.0 * CcEngine.FOV_PLANE)   # square pixels: the wall unit that fills the field of view
+	# Wide: the walls keep a normal height and you see further to the sides (up to about 100 degrees).
+	proj = minf(s.x / (2.0 * CcEngine.FOV_PLANE), maxf(s.y * 0.85, s.x / 2.4)) if s.x > s.y else s.x / (2.0 * CcEngine.FOV_PLANE)
+	plane_k = s.x / (2.0 * proj * CcEngine.FOV_PLANE)
 	_use_theme()
 	var flash := flash_t / 0.12 * 0.35
 	_feed_floor(s, horizon, flash)
@@ -816,7 +998,7 @@ func _draw_view() -> void:
 			c.draw_line(Vector2(0, horizon - proj * UP / d), Vector2(s.x, horizon - proj * UP / d), Color(WALL_Y, 0.08 / (1.0 + i * 0.4)), 1.0)
 	# Walls, one ray per column.
 	var dir: Vector2 = engine.dir()
-	var pl: Vector2 = engine.plane()
+	var pl: Vector2 = engine.plane() * plane_k
 	var cw := s.x / COLS
 	var tops := PackedVector2Array()
 	var bots := PackedVector2Array()
@@ -911,7 +1093,7 @@ func _feed_floor(s: Vector2, horizon: float, flash: float) -> void:
 	floor_mat.set_shader_parameter("up", UP)
 	floor_mat.set_shader_parameter("cam_pos", engine.pos)
 	floor_mat.set_shader_parameter("cam_dir", engine.dir())
-	floor_mat.set_shader_parameter("cam_plane", engine.plane())
+	floor_mat.set_shader_parameter("cam_plane", engine.plane() * plane_k)
 	floor_mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 	floor_mat.set_shader_parameter("flash", flash)
 	floor_mat.set_shader_parameter("fog", fog)
@@ -922,7 +1104,7 @@ func _feed_floor(s: Vector2, horizon: float, flash: float) -> void:
 ## Voodoo = violet light with the neon edges.
 func _set_skin(name: String) -> void:
 	skin = "voodoo" if name == "voodoo" else "classic"
-	tint = TINT_VOODOO if skin == "voodoo" else TINT_CLASSIC
+	tint = _tint()
 	if view:
 		view.queue_redraw()
 
@@ -1269,11 +1451,18 @@ func _go_home() -> void:
 
 ## Floor, score, health and kills; Resume starts that floor afresh.
 func _save_game() -> void:
-	if not started or engine.state == "over" or engine.state == "dead":
+	if not started or engine.state == "over":
 		return
+	if engine.state == "dead":   # left while falling: the fall counts (an older save used to undo it)
+		after = 0.0
+		banner = ""
+		engine.next()
+		if engine.state == "over":
+			_game_over()
+			return
 	var lvl: int = engine.level + (1 if engine.state == "won" else 0)
 	SaveUtil.write(SAVE_PATH, {"level": lvl, "score": engine.score, "hp": engine.hp, "kills": engine.kills, "diff": engine.diff,
-		"mode": engine.mode, "lives": engine.lives, "owned": engine.owned, "weapon": engine.weapon})
+		"mode": engine.mode, "lives": engine.lives, "owned": engine.owned, "weapon": engine.weapon, "helped": helped})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -1292,6 +1481,7 @@ func _load_saved_game() -> void:
 	engine.level = maxi(1, int(d.get("level", 1)))
 	if story:
 		engine.level = mini(engine.level, CcEngine.STORY.size())
+	helped = bool(d.get("helped", false))
 	engine.score = int(d.get("score", 0))
 	engine.kills = int(d.get("kills", 0))
 	var ow = d.get("owned", null)
@@ -1329,12 +1519,3 @@ func _sfx(sound: String) -> void:
 	if s:
 		s.play(sound)
 
-# ---------- helps (STANDARDS §17) ----------
-
-## ❤ help: back to full health.
-func _help_heal() -> bool:
-	if not started or engine.state != "play" or engine.hp >= CcEngine.MAX_HP:
-		return false
-	engine.hp = CcEngine.MAX_HP
-	_update_hud()
-	return true

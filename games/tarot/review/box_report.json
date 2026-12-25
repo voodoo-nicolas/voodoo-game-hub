@@ -1,0 +1,138 @@
+{
+ "hash": "08cd2c16c4323810",
+ "date": "2026-12-24",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "setup",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "collection",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "setup",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "collection",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "setup",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "collection",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  }
+ ]
+}

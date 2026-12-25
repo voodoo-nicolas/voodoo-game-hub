@@ -34,6 +34,13 @@ const SCARED := Color("4a4658")
 const READY_TIME := 1.6
 const SWIPE := 22.0
 
+const LOOK_PATH := "user://maze_muncher_look.json"
+## Muncher colours a subscriber can pick (looks only; never yellow: that is the famous one's).
+const MUNCHERS := [["Classic", PLAYER], ["Rose", Color("ff6fae")], ["Lime", Color("a8f03a")]]
+const WALL_SKULL := Color("a04dff")
+
+var muncher_set := 0   # ⚙ Options (subscribers)
+var voodoo_on := false
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
 var engine
@@ -62,12 +69,18 @@ func _ready() -> void:
 	else:
 		Orientation.lock_portrait()
 	engine = MmEngine.new()
+	var look = SaveUtil.read(LOOK_PATH)
+	if look is Dictionary:
+		muncher_set = clampi(int(look.get("muncher", 0)), 0, MUNCHERS.size() - 1)
 	_build_ui()
 	_play_music()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and started and not engine.over and home:
+			home.pause()
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -90,6 +103,7 @@ func _build_ui() -> void:
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
+	HomeKit.bare_button(pause_btn, Color.WHITE)   # §19f: no box
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
 	hud_label = Label.new()
@@ -136,11 +150,15 @@ func _build_ui() -> void:
 	root.add_child(hm)
 	hint_box = hm
 
-	end_dialog = UI.build_dialog("", [
-		{"text": tr("Play Again"), "action": _new_game},
+	end_dialog = UI.build_dialog(tr("Game Over"), [
+		# (until 2026-12-24: {"text": tr("Play Again"), "action": _new_game})
+		{"text": tr("Play Again"), "action": _on_over_main},
+		{"text": tr("❤ Continue"), "action": _on_over_second},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	_find_over_buttons()
+	_bare_dialog()
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -163,7 +181,13 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _new_game,
-		"helps": [{"text": "❤ Extra life", "how": "Gives you one more life, right now.", "action": _help_life}],
+		"records": true,       # one 🏆 screen: leaderboard, badges, stats
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		# (until 2026-12-24: "helps": [{"text": "❤ Extra life", "how": "Gives you one more life, right now.", "action": _help_life}])
+		# The one help is a Continue on the result card, once a game (money model, owner 2026-12-23).
+		"daily_helps": true,
+		"helps": [{"text": "❤ Continue", "how": "After game over, you get three lives back and play on in the same maze. Once a game. Your best score stays as it was before the Continue.", "action": _help_continue, "pause": false}],
 		"board": "Best score",
 		"options": _add_game_options,
 	})
@@ -195,6 +219,7 @@ func _build_dpad() -> Control:
 			b.add_theme_font_size_override("font_size", 38)
 			b.focus_mode = Control.FOCUS_NONE
 			b.set_meta("sfx", "")
+			HomeKit.bare_button(b, PLAYER)   # §19f: four bare arrows
 			b.button_down.connect(_steer.bind(arrows[i][1]))
 			grid.add_child(b)
 		else:
@@ -216,6 +241,7 @@ func _add_game_options(body: VBoxContainer) -> void:
 	body.add_child(home.section("Controls"))
 	body.add_child(home.choice_row(["Portrait (swipe)", "Landscape (D-pad)"], 1 if landscape_pref else 0, _pick_controls))
 	body.add_child(HomeKit.label(tr("Landscape turns the phone sideways and adds arrow buttons beside the maze."), 22, HomeKit.DIM, true))
+	_add_muncher_options(body)
 
 func _pick_controls(i: int) -> void:
 	var want := i == 1
@@ -235,6 +261,7 @@ func _pick_controls(i: int) -> void:
 func _new_game() -> void:
 	SaveUtil.delete(SAVE_PATH)
 	engine.reset()
+	helped = false
 	started = true
 	ready_t = READY_TIME
 	ready_text = tr("Ready!")
@@ -306,7 +333,7 @@ func _process(delta: float) -> void:
 				_sfx("win")
 				ready_t = READY_TIME
 				ready_text = tr("Level %d") % engine.level
-				if info:
+				if info and not helped:
 					info.high("Highest level", engine.level)
 			"over":
 				_game_over()
@@ -317,16 +344,155 @@ func _process(delta: float) -> void:
 func _game_over() -> void:
 	started = false
 	SaveUtil.delete(SAVE_PATH)
-	var msg := tr("Game over!") + "\n" + tr("Score: %d") % engine.score + "   ·   " + tr("Level %d") % engine.level
-	if info:
+	var msg := tr("Score: %d") % engine.score + "   ·   " + tr("Level %d") % engine.level + _helped_note()
+	if info and not helped:   # a game with a Continue never reaches a record: counted at its first game over
 		info.add("Games played")
 		info.high("Highest level", engine.level)
 		if info.high("Best score", engine.score):
 			msg += "\n" + tr("New best!")
 			info.celebrate(tr("New best!"))
 	end_dialog.get_meta("message_label").text = msg
+	_set_over_buttons()
 	end_dialog.visible = true
 	field.queue_redraw()
+
+# ---------- result card + Continue (the kit's help) ----------
+
+var helped := false          # this round used its Continue
+var over_main: Button        # the card's one boxed button: Continue while there is a help, else Play Again
+var over_second: Button      # the other of the two, bare
+var help_out: Label          # the wait, inside the card, shown on a tap
+
+func _over_box() -> Node:
+	return end_dialog.get_meta("message_label").get_parent()
+
+## Result card (§19f): only the first button keeps its box; the rest, and anything the app adds later, is bare text.
+func _bare_dialog() -> void:
+	_bare_dialog_buttons()
+	_over_box().child_entered_tree.connect(_on_dialog_child)
+
+func _on_dialog_child(_c: Node) -> void:
+	_bare_dialog_buttons.call_deferred()
+
+func _bare_dialog_buttons() -> void:
+	var first := true
+	for c in _over_box().get_children():
+		if c is Button:
+			if not first and not c.has_meta("mm_bare"):
+				c.set_meta("mm_bare", true)
+				HomeKit.bare_button(c, Color.WHITE)
+			first = false
+
+func _find_over_buttons() -> void:
+	var box := _over_box()
+	var bs: Array = box.get_children().filter(func(c): return c is Button)
+	over_main = bs[0]
+	over_second = bs[1]
+	help_out = HomeKit.label("", 24, Color(0.85, 0.9, 1.0), true)
+	help_out.custom_minimum_size = Vector2(320, 0)
+	help_out.mouse_filter = Control.MOUSE_FILTER_STOP
+	help_out.visible = false
+	help_out.gui_input.connect(_on_help_out_input)
+	box.add_child(help_out)
+	box.move_child(help_out, over_main.get_index())
+
+func _on_help_out_input(ev: InputEvent) -> void:
+	home._help_offer_input(ev)
+
+func _helped_note() -> String:
+	return "\n" + tr("Record counted before the Continue.") if helped else ""
+
+func _may_continue() -> bool:
+	return not helped and engine.over
+
+func _can_continue() -> bool:
+	return _may_continue() and HomeKit.helps_left(home._game_id()) > 0
+
+func _set_over_buttons() -> void:
+	help_out.visible = false
+	var n: int = HomeKit.helps_left(home._game_id())
+	over_main.text = tr("Continue").to_upper() + "  ❤ %d" % n if _can_continue() else tr("Play Again")
+	over_second.text = tr("Play Again") if _can_continue() else tr("❤ Continue")
+	over_second.visible = _may_continue()
+	over_second.modulate.a = 1.0 if _can_continue() else 0.65
+
+func _on_over_main() -> void:
+	if _can_continue():
+		home.try_help(_help_continue)
+	else:
+		_new_game()
+
+func _on_over_second() -> void:
+	if _can_continue():
+		_new_game()
+		return
+	help_out.text = HomeKit.help_out_text(home._game_id())
+	help_out.visible = true
+	over_second.visible = false
+	end_dialog.visible = true
+
+## Three lives again in the same maze, with the dots already eaten. Once a game.
+func _help_continue() -> bool:
+	if not _may_continue():
+		return false
+	engine.revive()
+	helped = true
+	started = true
+	ready_t = READY_TIME
+	ready_text = tr("Ready!")
+	end_dialog.visible = false
+	_sfx("powerup")
+	_update_hud()
+	_save_game()
+	return true
+
+# ---------- looks ----------
+
+func _player_color() -> Color:
+	return MUNCHERS[muncher_set][1] if muncher_set > 0 and HomeKit.full_access() else PLAYER
+
+## The kit's Look: Classic = blue walls, Voodoo = violet walls, crossbones for power dots and a skull muncher.
+func _set_skin(name: String) -> void:
+	voodoo_on = name == "voodoo"
+	if home:
+		home._set_retro(false)   # the retro filter smeared the dots
+	field.queue_redraw()
+
+func _add_muncher_options(body: Control) -> void:
+	var sub: bool = HomeKit.full_access()
+	if not sub and not home.can_offer():
+		return   # an app with nothing to subscribe to: no locked row
+	body.add_child(home.section("Muncher"))
+	var names: Array = []
+	for i in MUNCHERS.size():
+		names.append(MUNCHERS[i][0] if sub or i == 0 else "★ " + tr(MUNCHERS[i][0]))
+	body.add_child(home.choice_row(names, muncher_set if sub else 0, _on_muncher))
+
+func _on_muncher(i: int) -> void:
+	if i > 0 and not HomeKit.full_access():
+		home.open_offer({}, _on_muncher.bind(i))
+		return
+	muncher_set = i
+	SaveUtil.write(LOOK_PATH, {"muncher": i})
+	field.queue_redraw()
+
+# ---------- box-count / screenshot hooks (tools/box_steps.json) ----------
+
+func review_play() -> void:
+	seed(4)
+	home.play_now(_new_game)
+
+func review_over() -> void:
+	engine.score = 4320
+	engine.lives = 0
+	engine.over = true
+	_game_over()
+
+func review_over_out() -> void:
+	while HomeKit.use_help(home._game_id()):
+		pass
+	_set_over_buttons()
+	_on_over_second()
 
 # ---------- drawing ----------
 
@@ -377,13 +543,14 @@ func _draw_field() -> void:
 	var ts: float = g.ts
 	var o: Vector2 = g.o
 	field.draw_rect(Rect2(o, Vector2(MmEngine.W, MmEngine.H) * ts), Color(0.01, 0.01, 0.04))
+	var wall := WALL_SKULL if voodoo_on else WALL
 	# Walls: an outline wherever a wall tile meets an open one.
 	for y in MmEngine.H:
 		for x in MmEngine.W:
 			if MmEngine.MAZE[y][x] != "#":
 				continue
 			var r := Rect2(o + Vector2(x, y) * ts, Vector2(ts, ts))
-			field.draw_rect(r, Color(WALL, 0.08))
+			field.draw_rect(r, Color(wall, 0.08))
 			for d in MmEngine.DIRS:
 				var nx: int = x + d.x
 				var ny: int = y + d.y
@@ -400,8 +567,8 @@ func _draw_field() -> void:
 				elif d.x == -1:
 					a = r.position
 					b = r.position + Vector2(0, ts)
-				field.draw_line(a, b, Color(WALL, 0.25), 6.0)
-				field.draw_line(a, b, WALL, 2.0)
+				field.draw_line(a, b, Color(wall, 0.25), 6.0)
+				field.draw_line(a, b, wall, 2.0)
 	var door := o + Vector2(MmEngine.DOOR) * ts
 	field.draw_line(door + Vector2(0, ts * 0.5), door + Vector2(ts, ts * 0.5), Color("ff7ad9"), 3.0)
 	for t in engine.dots:
@@ -409,6 +576,15 @@ func _draw_field() -> void:
 		if engine.dots[t] == 2:
 			var pulse := 0.75 + 0.25 * sin(anim * 8.0)
 			_disc(field, c, ts * 0.3 * pulse, Color(DOT, 0.3))
+			if voodoo_on:   # crossbones
+				var k := ts * 0.24 * pulse
+				for sy in [-1.0, 1.0]:
+					var v := Vector2(k, k * sy)
+					field.draw_line(c - v, c + v, DOT, maxf(2.0, ts * 0.09))
+					for e: Vector2 in [c - v, c + v]:
+						_disc(field, e + Vector2(ts * 0.05, 0), ts * 0.075, DOT)
+						_disc(field, e - Vector2(ts * 0.05, 0), ts * 0.075, DOT)
+				continue
 			_disc(field, c, ts * 0.2 * pulse, DOT)
 		else:
 			_disc(field, c, ts * 0.09, DOT)
@@ -424,15 +600,22 @@ func _draw_field() -> void:
 	for k in 25:
 		var a: float = facing + mouth + (TAU - mouth * 2.0) * k / 24.0
 		pts.append(pc + Vector2.RIGHT.rotated(a) * ts * 0.45)
-	field.draw_colored_polygon(pts, PLAYER)
-	field.draw_arc(pc, ts * 0.5, 0, TAU, 24, Color(PLAYER, 0.2), 3.0, true)
+	var pcol := _player_color()
+	_disc(field, pc, ts * 0.62, Color(pcol, 0.14))
+	field.draw_colored_polygon(pts, pcol)
+	if voodoo_on and engine.dying <= 0.0:   # a dark socket and two teeth: the muncher is a skull too
+		var up := Vector2.UP if absf(cos(facing)) > 0.5 else Vector2.RIGHT
+		_disc(field, pc + up * ts * 0.22, ts * 0.12, pcol.darkened(0.85))
+		for side in [-1.0, 1.0]:
+			var lip := pc + Vector2.RIGHT.rotated(facing + mouth * side) * ts * 0.34
+			_disc(field, lip, ts * 0.06, Color.WHITE)
 	if engine.dying <= 0.0:
 		for gh in engine.ghosts:
 			_draw_ghost(field, _center(gh.p, g), ts, gh)
 	for p in popups:
 		HomeKit.glow_text(field, _center(p[0], g) - Vector2(0, (1.0 - p[2]) * 30.0), p[1], int(ts * 0.8), HomeKit.CYAN)
 	if ready_t > 0.0 and started:
-		HomeKit.glow_text(field, _center(Vector2(9, 11), g), ready_text, int(ts * 1.1), PLAYER)
+		HomeKit.glow_text(field, _center(Vector2(9, 11), g), ready_text, int(ts * 1.1), pcol)
 
 func _draw_ghost(c: CanvasItem, at: Vector2, ts: float, gh: Dictionary) -> void:
 	var r := ts * 0.46
@@ -514,7 +697,7 @@ func _save_game() -> void:
 	var left: Array = []
 	for t in engine.dots:
 		left.append([t.x, t.y, engine.dots[t]])
-	SaveUtil.write(SAVE_PATH, {"score": engine.score, "lives": engine.lives, "level": engine.level, "dots": left})
+	SaveUtil.write(SAVE_PATH, {"score": engine.score, "lives": engine.lives, "level": engine.level, "dots": left, "helped": helped})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -525,6 +708,7 @@ func _load_saved_game() -> void:
 	_new_game()
 	if d == null:
 		return
+	helped = bool(d.get("helped", false))
 	engine.score = int(d.get("score", 0))
 	engine.lives = maxi(1, int(d.get("lives", 3)))
 	engine.level = maxi(1, int(d.get("level", 1)))
@@ -551,12 +735,3 @@ func _play_music() -> void:
 	if m:
 		m.play("lively", self, 1, 2.0)
 
-# ---------- helps (STANDARDS §17) ----------
-
-## ❤ help: one more life.
-func _help_life() -> bool:
-	if not started or engine.over:
-		return false
-	engine.lives += 1
-	_sfx("powerup")
-	return true

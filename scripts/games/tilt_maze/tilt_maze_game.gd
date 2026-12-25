@@ -53,6 +53,11 @@ var mode: String = "campaign"  # campaign | daily
 var cur_level: int = 1
 var cur_tier: int = 0
 var cur_seed: int = 0
+var hinted := false  # a hint was used in this maze: it does not count on the board
+var root_box: BoxContainer
+var side_box: VBoxContainer  # wide only: everything but the board
+var top_bar: BoxContainer
+var tip_box: MarginContainer
 var started := false  # a real game is on (not just the maze behind Home)
 var solved := false
 var progress: Dictionary = {}
@@ -110,6 +115,10 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and started and not solved and home:
+			stick_on = false
+			home.pause()
 	elif what == NOTIFICATION_UNPAUSED:
 		_recalibrate()  # back from the pause menu: hold the phone however you like
 
@@ -124,10 +133,17 @@ func _build_ui() -> void:
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var root := VBoxContainer.new()
+	var root := BoxContainer.new()
+	root.vertical = true
+	root_box = root
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 8)
 	add_child(root)
+	side_box = VBoxContainer.new()
+	side_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	side_box.add_theme_constant_override("separation", 18)
+	side_box.visible = false
+	root.add_child(side_box)
 
 	var top := MarginContainer.new()
 	top.add_theme_constant_override("margin_top", 24)
@@ -135,11 +151,13 @@ func _build_ui() -> void:
 	top.add_theme_constant_override("margin_right", 14)
 	root.add_child(top)
 	var bar := HBoxContainer.new()
+	top_bar = bar
 	bar.add_theme_constant_override("separation", 8)
 	top.add_child(bar)
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(72, 64)
+	HomeKit.bare_button(pause_btn, Color.WHITE)   # §19f: no box
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
 	title_label = Label.new()
@@ -150,17 +168,24 @@ func _build_ui() -> void:
 	bar.add_child(title_label)
 	hint_btn = Button.new()
 	hint_btn.custom_minimum_size = Vector2(96, 64)
+	HomeKit.bare_button(hint_btn, Color.WHITE)
 	hint_btn.pressed.connect(_on_hint)
 	bar.add_child(hint_btn)
 	var centre_btn := Button.new()
 	centre_btn.text = "◎"
 	centre_btn.custom_minimum_size = Vector2(72, 64)
+	HomeKit.bare_button(centre_btn, Color.WHITE)
 	centre_btn.pressed.connect(_recalibrate)
 	bar.add_child(centre_btn)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(72, 64)
+	HomeKit.bare_button(restart_btn, Color.WHITE)
 	restart_btn.pressed.connect(_restart)
+	for b in [hint_btn, centre_btn, restart_btn]:   # bare text is dim by default
+		for key in ["font_color", "font_focus_color"]:
+			(b as Button).add_theme_color_override(key, Color(1, 1, 1, 0.92))
+		(b as Button).add_theme_font_size_override("font_size", 30)
 	bar.add_child(restart_btn)
 
 	status_label = Label.new()
@@ -187,6 +212,7 @@ func _build_ui() -> void:
 	tm.add_theme_constant_override("margin_right", 20)
 	tm.add_child(tip_label)
 	root.add_child(tm)
+	tip_box = tm
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -216,7 +242,12 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "💡 Hint", "how": "Shows the way ahead for a few seconds.", "action": _hint_now}],
+		"records": true,       # one 🏆 screen: leaderboard, badges, stats
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		# (until 2026-12-24 the how was "Shows the way ahead for a few seconds.")
+		"daily_helps": true,
+		"helps": [{"text": "💡 Hint", "how": "Shows the way ahead for a few seconds. A maze cleared with a hint opens the next one but does not count on the leaderboard.", "action": _hint_now}],
 		"board": "Mazes cleared",
 		"board_note": "Mazes cleared in any mode.",
 		"options": _add_game_options,
@@ -225,8 +256,38 @@ func _build_ui() -> void:
 	home = HomeKit.new(cfg)
 	add_child(home)
 	home.track_help_button(hint_btn)
+	resized.connect(_layout)
+	_layout()
 	if info:
 		add_child(info)
+
+## Tall: bar, times, maze, tip under each other. Wide (2026-12-24): the maze takes the whole height and the
+## rest stands in a column left of it.
+func _layout() -> void:
+	var wide := size.x > size.y * 1.1
+	root_box.vertical = not wide
+	side_box.visible = wide
+	side_box.custom_minimum_size.x = clampf(size.x * 0.32, 300.0, 460.0) if wide else 0.0
+	var to: Node = side_box if wide else root_box
+	var parts: Array = [top_bar.get_parent(), status_label, tip_box]
+	for c in parts:
+		if (c as Node).get_parent() != to:
+			(c as Node).get_parent().remove_child(c)
+			to.add_child(c)
+	# the maze's name: in the bar, or its own line in the wide column (the buttons left it no room)
+	var name_to: Node = side_box if wide else top_bar
+	if title_label.get_parent() != name_to:
+		title_label.get_parent().remove_child(title_label)
+		name_to.add_child(title_label)
+	name_to.move_child(title_label, 1)
+	top_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	if not wide:
+		var order: Array = [side_box, parts[0], status_label, board, tip_box]
+		for i in order.size():
+			root_box.move_child(order[i], i)
+	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_geo_key = ""
+	board.queue_redraw()
 
 func _add_game_options(body: VBoxContainer) -> void:
 	body.add_child(home.section("Controls"))
@@ -282,7 +343,9 @@ func _start_daily() -> void:
 	_begin("daily", 0, _today() * 6151 + 29)
 
 func _restart() -> void:
+	var keep := hinted and not solved   # ↺ after a hint is still the same maze with its way shown
 	_begin(mode, cur_level, cur_seed)
+	hinted = keep
 
 func _begin(m: String, lvl: int, seed_value: int) -> void:
 	mode = m
@@ -297,6 +360,7 @@ func _begin(m: String, lvl: int, seed_value: int) -> void:
 		params = TiltEngine.params_for(lvl)
 	engine.generate(params, seed_value)
 	solved = false
+	hinted = false
 	started = true
 	hint_path.clear()
 	hint_t = 0.0
@@ -456,7 +520,9 @@ func _hint_now() -> bool:
 		return false
 	hint_path = way
 	hint_t = HINT_SECONDS
+	hinted = true
 	_sfx("notify")
+	_save_game()
 	return true
 
 # ---------- winning ----------
@@ -471,7 +537,7 @@ func _on_solved() -> void:
 	var stars: int = engine.stars()
 	var note := ""
 	var old_stars: int = int(progress.stars.get(str(cur_level), 0))
-	if info:
+	if info and not hinted:   # a maze with a hint opens the next one, but does not count on the board
 		info.add("Mazes cleared")
 		info.result("win")
 		if engine.falls == 0:
@@ -511,6 +577,8 @@ func _on_solved() -> void:
 					info.high("Longest daily streak", int(progress.daily_streak))
 			else:
 				note = tr("Already done today. Come back tomorrow for a new one.")
+	if hinted:
+		note += ("\n" if note != "" else "") + tr("With a hint: not counted on the leaderboard.")
 	if info:
 		info.celebrate(tr("In the hole!"))
 	var msg := "⏱ %.1f s / %s   ·   " % [engine.time, _clock(engine.par)] + tr("Falls: %d") % engine.falls
@@ -578,7 +646,7 @@ func _show_card(title_text: String, stars_text: String, msg: String, buttons: Ar
 	if stars_text != "":
 		var s := Label.new()
 		s.text = stars_text
-		s.add_theme_font_size_override("font_size", 80)
+		s.add_theme_font_size_override("font_size", 50 if size.x > size.y * 1.1 else 80)
 		s.add_theme_color_override("font_color", Color("ffd54f"))
 		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(s)
@@ -589,11 +657,16 @@ func _show_card(title_text: String, stars_text: String, msg: String, buttons: Ar
 	m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	m.custom_minimum_size = Vector2(380, 0)
 	box.add_child(m)
+	var wide := size.x > size.y * 1.1
+	if wide:   # low window: closer rows
+		box.add_theme_constant_override("separation", 6)
 	for spec in buttons:
 		var b := Button.new()
 		b.text = spec.text
-		b.custom_minimum_size = Vector2(380, 66)
+		b.custom_minimum_size = Vector2(380, 48 if wide and box.get_child_count() > 3 else 66)
 		b.add_theme_font_size_override("font_size", 26)
+		if spec != buttons[0]:   # §19f: only the first keeps its box
+			HomeKit.bare_button(b, Color.WHITE)
 		b.pressed.connect(_card_button.bind(spec.action))
 		box.add_child(b)
 
@@ -620,6 +693,8 @@ func _fill_shop() -> void:
 	for c in shop_body.get_children():
 		c.queue_free()
 	shop_body.add_child(HomeKit.label(tr("🪙 %d coins") % Shop.coins(progress), 30, HomeKit.GOLD))
+	if HomeKit.full_access():
+		shop_body.add_child(HomeKit.label("★ " + tr("Everything here is yours while you subscribe."), 21, HomeKit.LIME, true))
 	shop_body.add_child(HomeKit.label(tr("Earn coins by clearing mazes: more for stars and for no falls, and every day from the 📅 Daily Maze. Coins can't be bought."), 21, HomeKit.DIM, true))
 	shop_body.add_child(home.section("Marbles"))
 	for it in Shop.MARBLES:
@@ -649,7 +724,12 @@ func _shop_row(kind: String, item: Dictionary) -> Control:
 	else:
 		text = "🪙 %d" % int(item.price)
 		color = HomeKit.GO if Shop.coins(progress) >= int(item.price) else HomeKit.BUTTON
+	# (until 2026-12-24 a framed neon_button in every row; §19f: bare words, green = you can take it)
 	var b := HomeKit.neon_button(text, color, 22, 64)
+	HomeKit.bare_button(b, HomeKit.LIME if not in_use and (owned or color == HomeKit.GO) else HomeKit.WHITE)
+	var ink: Color = HomeKit.GOLD if in_use else (HomeKit.LIME if owned or color == HomeKit.GO else HomeKit.DIM)
+	for key in ["font_color", "font_focus_color", "font_disabled_color"]:
+		b.add_theme_color_override(key, ink)
 	b.custom_minimum_size.x = 150
 	b.disabled = in_use or (not owned and Shop.coins(progress) < int(item.price))
 	b.pressed.connect(_on_shop_pick.bind(kind, str(item.id)))
@@ -764,11 +844,13 @@ func _open_map(from_landing: bool) -> void:
 	bar.add_theme_constant_override("separation", 10)
 	box.add_child(bar)
 	var home_btn := HomeKit.neon_button(tr("🏠 Home"), HomeKit.BUTTON, 24, 60)
+	HomeKit.bare_button(home_btn, Color.WHITE)
 	home_btn.custom_minimum_size.x = 170
 	home_btn.pressed.connect(_map_home)
 	bar.add_child(home_btn)
 	if not from_landing:
 		var back := HomeKit.neon_button(tr("‹ Back"), HomeKit.BUTTON, 24, 60)
+		HomeKit.bare_button(back, Color.WHITE)
 		back.custom_minimum_size.x = 150
 		back.pressed.connect(_map_back)
 		bar.add_child(back)
@@ -793,7 +875,7 @@ func _open_map(from_landing: bool) -> void:
 		name_label.add_theme_color_override("font_color", TIER_COLORS[b])
 		box.add_child(name_label)
 		var grid := GridContainer.new()
-		grid.columns = 6
+		grid.columns = clampi(int((size.x - 48.0) / 84.0), 6, 12)
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 8)
 		box.add_child(grid)
@@ -806,6 +888,11 @@ func _open_map(from_landing: bool) -> void:
 			bt.custom_minimum_size = Vector2(0, 86)
 			bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			bt.add_theme_font_size_override("font_size", 21)
+			# §19f: bare numbers (a frame each until 2026-12-24); the next maze is underlined
+			HomeKit.bare_button(bt, TIER_COLORS[b], lvl == next_lvl)
+			for key in ["font_color", "font_focus_color"]:
+				bt.add_theme_color_override(key, Color(1, 1, 1, 0.9))
+			bt.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.35))
 			bt.disabled = not open
 			if li.sneak:
 				bt.add_theme_color_override("font_color", TIER_COLORS[int(li.tier)])
@@ -1035,7 +1122,7 @@ func _save_game() -> void:
 	if not started or solved or engine.w == 0:
 		return
 	SaveUtil.write(SAVE_PATH, {"mode": mode, "level": cur_level, "seed": cur_seed,
-		"x": engine.pos.x, "y": engine.pos.y, "time": engine.time, "falls": engine.falls})
+		"x": engine.pos.x, "y": engine.pos.y, "time": engine.time, "falls": engine.falls, "hinted": hinted})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -1060,6 +1147,7 @@ func _load_saved_game() -> void:
 		engine.pos = p
 	engine.time = float(d.get("time", 0.0))
 	engine.falls = int(d.get("falls", 0))
+	hinted = bool(d.get("hinted", false))
 	_status()
 
 # ---------- sound and music ----------
@@ -1074,3 +1162,21 @@ func _play_music() -> void:
 	var m = get_node_or_null("/root/Music")
 	if m:
 		m.play("calm", self, -1, 2.0)
+
+# ---------- box-count / screenshot hooks (tools/box_steps.json) ----------
+
+func review_play() -> void:
+	home.play_now(_start_level.bind(12))
+
+func review_over() -> void:
+	started = true
+	_show_solved_card(2, "⏱ 21.4 s / 0:30   ·   " + tr("Falls: %d") % 1 + "\n" + tr("+%d coins (%d)") % [20, 140])
+
+func review_map() -> void:
+	_close_end()
+	_open_map(false)
+
+func review_shop() -> void:
+	_close_map()
+	home.show_home()
+	_open_shop()

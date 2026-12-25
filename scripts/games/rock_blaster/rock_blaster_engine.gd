@@ -51,6 +51,14 @@ func reset(world: Vector2, seed_: int = -1) -> void:
 	_spawn_ship()
 	next_wave()
 
+## The Continue help: three ships again in the same wave, with a longer safe moment.
+func revive() -> void:
+	lives = 3
+	over = false
+	bullets = []
+	_spawn_ship()
+	safe = SAFE_TIME + 1.0
+
 func _spawn_ship() -> void:
 	ship_pos = size / 2.0
 	ship_vel = Vector2.ZERO

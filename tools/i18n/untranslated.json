@@ -26,9 +26,6 @@
  "#1f6fb5": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
- "#29E6FF": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
- ],
  "#2E7DD1": [
   "scripts\\common\\avatar.gd"
  ],
@@ -99,17 +96,11 @@
  "#8fd8f0": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
- "#9A9AB2": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
- ],
  "#9b7bff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
  "#C65BA0": [
   "scripts\\common\\avatar.gd"
- ],
- "#FF3D8B": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
  ],
  "#TAPE.S": [
   "scripts\\common\\game_teasers_rest.gd"
@@ -399,9 +390,6 @@
  "?mode=link": [
   "scripts\\common\\auth.gd"
  ],
- "Abe": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Abril": [
   "scripts\\account\\consent_screen.gd"
  ],
@@ -410,13 +398,6 @@
  ],
  "Agosto": [
   "scripts\\account\\consent_screen.gd"
- ],
- "Amara": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Ana": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd",
-  "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
  "April": [
   "scripts\\account\\consent_screen.gd"
@@ -432,13 +413,6 @@
  ],
  "Backdrop_": [
   "scripts\\games\\mini_golf\\mini_golf_carousel.gd"
- ],
- "Bea": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Ben": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd",
-  "scripts\\games\\guess_person\\guess_person_menu.gd"
  ],
  "Best round: ": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_game.gd"
@@ -494,12 +468,15 @@
  "Cactus_%d": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd"
  ],
+ "Cactus_2": [
+  "scripts\\games\\sniper_shot\\sniper_shot_world.gd"
+ ],
+ "Cactus_4": [
+  "scripts\\games\\sniper_shot\\sniper_shot_world.gd"
+ ],
  "Cam": [
   "scripts\\games\\ancient_assassins\\aa_character.gd",
   "scripts\\games\\ancient_assassins\\aa_landing.gd"
- ],
- "Carla": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Casual game": [
   "scripts\\games\\chess\\chess_engine.gd",
@@ -532,11 +509,11 @@
  "Costumes": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
- "Cover": [
-  "scripts\\games\\guess_person\\guess_person_menu.gd"
- ],
  "Create": [
   "scripts\\games\\death\\death_carousel.gd"
+ ],
+ "Crouch_Fwd_Loop": [
+  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
  ],
  "DEV (F9)": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
@@ -554,10 +531,6 @@
  "DejaVu Sans font": [
   "scripts\\common\\third_party.gd"
  ],
- "Dev": [
-  "scripts\\hub\\categories.gd",
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Diciembre": [
   "scripts\\account\\consent_screen.gd"
  ],
@@ -569,9 +542,6 @@
  ],
  "ESC_OWN_GAMES": [
   "scripts\\common\\gamepad_cursor.gd"
- ],
- "Elsa": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "En desarrollo": [
   "scripts\\hub\\categories.gd"
@@ -592,14 +562,14 @@
   "scripts\\games\\chess\\chess_engine.gd",
   "scripts\\games\\chess\\chess_game.gd"
  ],
+ "Eyebrow": [
+  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
+ ],
  "Febrero": [
   "scripts\\account\\consent_screen.gd"
  ],
  "February": [
   "scripts\\account\\consent_screen.gd"
- ],
- "Femi": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Finishes": [
   "scripts\\games\\evolution\\evolution_carousel.gd",
@@ -613,9 +583,6 @@
  ],
  "Free demo": [
   "scripts\\hub\\layout_d.gd"
- ],
- "Gala": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Game speed: x%s": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
@@ -637,9 +604,6 @@
  ],
  "Grow to size N": [
   "scripts\\games\\evolution\\evolution_engine.gd"
- ],
- "Gus": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "HUB_CORE": [
   "scripts\\common\\boot.gd"
@@ -684,6 +648,8 @@
   "scripts\\games\\knot_untie\\home_kit.gd",
   "scripts\\games\\paint_numbers\\home_kit.gd",
   "scripts\\games\\water_flow\\home_kit.gd",
+  "scripts\\games\\bolt_towers\\home_kit.gd",
+  "scripts\\games\\digit_danger\\home_kit.gd",
   "scripts\\games\\trivia\\home_kit.gd",
   "scripts\\games\\quick_math\\home_kit.gd",
   "scripts\\games\\memory_grid\\home_kit.gd",
@@ -765,6 +731,7 @@
   "scripts\\games\\bouncy_ball\\home_kit.gd",
   "scripts\\games\\tank_clash\\home_kit.gd",
   "scripts\\games\\road_rage\\home_kit.gd",
+  "scripts\\games\\sniper_shot\\home_kit.gd",
   "scripts\\games\\wolf_pack\\home_kit.gd",
   "scripts\\games\\geometry_wars\\home_kit.gd",
   "scripts\\games\\star_runner\\home_kit.gd",
@@ -802,170 +769,11 @@
  "HUB_SOLO": [
   "scripts\\common\\solo.gd"
  ],
- "HUB_SUB": [
-  "scripts\\games\\chess\\home_kit.gd",
-  "scripts\\games\\sudoku\\home_kit.gd",
-  "scripts\\games\\minesweeper\\home_kit.gd",
-  "scripts\\games\\tictactoe\\home_kit.gd",
-  "scripts\\games\\connect4\\home_kit.gd",
-  "scripts\\games\\checkers\\home_kit.gd",
-  "scripts\\games\\reversi\\home_kit.gd",
-  "scripts\\games\\sea_battle\\home_kit.gd",
-  "scripts\\games\\dots_boxes\\home_kit.gd",
-  "scripts\\games\\mancala\\home_kit.gd",
-  "scripts\\games\\backgammon\\home_kit.gd",
-  "scripts\\games\\morris\\home_kit.gd",
-  "scripts\\games\\peg_solitaire\\home_kit.gd",
-  "scripts\\games\\lights_out\\home_kit.gd",
-  "scripts\\games\\box_pusher\\home_kit.gd",
-  "scripts\\games\\fifteen_puzzle\\home_kit.gd",
-  "scripts\\games\\g2048\\home_kit.gd",
-  "scripts\\games\\kakuro\\home_kit.gd",
-  "scripts\\games\\nonogram\\home_kit.gd",
-  "scripts\\games\\code_breaker\\home_kit.gd",
-  "scripts\\games\\hanoi\\home_kit.gd",
-  "scripts\\games\\calcudoku\\home_kit.gd",
-  "scripts\\games\\pipe_flow\\home_kit.gd",
-  "scripts\\games\\five_in_row\\home_kit.gd",
-  "scripts\\games\\mahjong\\home_kit.gd",
-  "scripts\\games\\arrow_pop\\home_kit.gd",
-  "scripts\\games\\flood_it\\home_kit.gd",
-  "scripts\\games\\same_game\\home_kit.gd",
-  "scripts\\games\\binary_grid\\home_kit.gd",
-  "scripts\\games\\hex\\home_kit.gd",
-  "scripts\\games\\maze_trail\\home_kit.gd",
-  "scripts\\games\\bridge_master\\home_kit.gd",
-  "scripts\\games\\block_escape\\home_kit.gd",
-  "scripts\\games\\lot_escape\\home_kit.gd",
-  "scripts\\games\\arrow_cube\\home_kit.gd",
-  "scripts\\games\\maze_paint\\home_kit.gd",
-  "scripts\\games\\knot_untie\\home_kit.gd",
-  "scripts\\games\\paint_numbers\\home_kit.gd",
-  "scripts\\games\\water_flow\\home_kit.gd",
-  "scripts\\games\\trivia\\home_kit.gd",
-  "scripts\\games\\quick_math\\home_kit.gd",
-  "scripts\\games\\memory_grid\\home_kit.gd",
-  "scripts\\games\\color_clash\\home_kit.gd",
-  "scripts\\games\\number_series\\home_kit.gd",
-  "scripts\\games\\digit_recall\\home_kit.gd",
-  "scripts\\games\\sketch_it\\home_kit.gd",
-  "scripts\\games\\trace_it\\home_kit.gd",
-  "scripts\\games\\trivia_battle\\home_kit.gd",
-  "scripts\\games\\color_sort\\home_kit.gd",
-  "scripts\\games\\hidato\\home_kit.gd",
-  "scripts\\games\\creation\\home_kit.gd",
-  "scripts\\games\\evolution\\home_kit.gd",
-  "scripts\\games\\rectangles\\home_kit.gd",
-  "scripts\\games\\arrows\\home_kit.gd",
-  "scripts\\games\\solitaire\\home_kit.gd",
-  "scripts\\games\\blackjack\\home_kit.gd",
-  "scripts\\games\\war\\home_kit.gd",
-  "scripts\\games\\crazy_eights\\home_kit.gd",
-  "scripts\\games\\go_fish\\home_kit.gd",
-  "scripts\\games\\gin_rummy\\home_kit.gd",
-  "scripts\\games\\spider\\home_kit.gd",
-  "scripts\\games\\freecell\\home_kit.gd",
-  "scripts\\games\\pyramid\\home_kit.gd",
-  "scripts\\games\\speed\\home_kit.gd",
-  "scripts\\games\\memory\\home_kit.gd",
-  "scripts\\games\\tri_peaks\\home_kit.gd",
-  "scripts\\games\\hearts\\home_kit.gd",
-  "scripts\\games\\video_poker\\home_kit.gd",
-  "scripts\\games\\sevens\\home_kit.gd",
-  "scripts\\games\\rummy\\home_kit.gd",
-  "scripts\\games\\truco\\home_kit.gd",
-  "scripts\\games\\el_9\\home_kit.gd",
-  "scripts\\games\\chinchon\\home_kit.gd",
-  "scripts\\games\\hangman\\home_kit.gd",
-  "scripts\\games\\wordle\\home_kit.gd",
-  "scripts\\games\\word_search\\home_kit.gd",
-  "scripts\\games\\crossword\\home_kit.gd",
-  "scripts\\games\\anagrams\\home_kit.gd",
-  "scripts\\games\\word_hunt\\home_kit.gd",
-  "scripts\\games\\word_ladder\\home_kit.gd",
-  "scripts\\games\\cryptogram\\home_kit.gd",
-  "scripts\\games\\word_chain\\home_kit.gd",
-  "scripts\\games\\word_wheel\\home_kit.gd",
-  "scripts\\games\\snake\\home_kit.gd",
-  "scripts\\games\\block_drop\\home_kit.gd",
-  "scripts\\games\\paddle_ball\\home_kit.gd",
-  "scripts\\games\\brick_breaker\\home_kit.gd",
-  "scripts\\games\\bird_hop\\home_kit.gd",
-  "scripts\\games\\alien_attack\\home_kit.gd",
-  "scripts\\games\\frog_crossing\\home_kit.gd",
-  "scripts\\games\\gem_match\\home_kit.gd",
-  "scripts\\games\\simon\\home_kit.gd",
-  "scripts\\games\\whack_a_mole\\home_kit.gd",
-  "scripts\\games\\reaction_test\\home_kit.gd",
-  "scripts\\games\\bubble_pop\\home_kit.gd",
-  "scripts\\games\\rock_blaster\\home_kit.gd",
-  "scripts\\games\\city_defense\\home_kit.gd",
-  "scripts\\games\\maze_muncher\\home_kit.gd",
-  "scripts\\games\\moon_lander\\home_kit.gd",
-  "scripts\\games\\stack_tower\\home_kit.gd",
-  "scripts\\games\\sky_hop\\home_kit.gd",
-  "scripts\\games\\air_hockey\\home_kit.gd",
-  "scripts\\games\\barrel_climb\\home_kit.gd",
-  "scripts\\games\\cannon_duel\\home_kit.gd",
-  "scripts\\games\\sky_archers\\home_kit.gd",
-  "scripts\\games\\mini_golf\\home_kit.gd",
-  "scripts\\games\\pool\\home_kit.gd",
-  "scripts\\games\\tilt_maze\\home_kit.gd",
-  "scripts\\games\\bug_chain\\home_kit.gd",
-  "scripts\\games\\hover_duel\\home_kit.gd",
-  "scripts\\games\\mini_golf_3d\\home_kit.gd",
-  "scripts\\games\\ancient_assassins\\home_kit.gd",
-  "scripts\\games\\sniper_hold\\home_kit.gd",
-  "scripts\\games\\red_mist\\home_kit.gd",
-  "scripts\\games\\archery\\home_kit.gd",
-  "scripts\\games\\ball_run\\home_kit.gd",
-  "scripts\\games\\tower_drop\\home_kit.gd",
-  "scripts\\games\\bouncy_ball\\home_kit.gd",
-  "scripts\\games\\tank_clash\\home_kit.gd",
-  "scripts\\games\\road_rage\\home_kit.gd",
-  "scripts\\games\\wolf_pack\\home_kit.gd",
-  "scripts\\games\\geometry_wars\\home_kit.gd",
-  "scripts\\games\\star_runner\\home_kit.gd",
-  "scripts\\games\\sky_raider\\home_kit.gd",
-  "scripts\\games\\last_shift\\home_kit.gd",
-  "scripts\\games\\turned\\home_kit.gd",
-  "scripts\\games\\the_runner\\home_kit.gd",
-  "scripts\\games\\crypt_crawler\\home_kit.gd",
-  "scripts\\games\\wilson\\home_kit.gd",
-  "scripts\\games\\beached2\\home_kit.gd",
-  "scripts\\games\\ink_ninja\\home_kit.gd",
-  "scripts\\games\\hesperia\\home_kit.gd",
-  "scripts\\games\\death\\home_kit.gd",
-  "scripts\\games\\runner2\\home_kit.gd",
-  "scripts\\games\\yacht\\home_kit.gd",
-  "scripts\\games\\farkle\\home_kit.gd",
-  "scripts\\games\\liars_dice\\home_kit.gd",
-  "scripts\\games\\shut_the_box\\home_kit.gd",
-  "scripts\\games\\dominoes\\home_kit.gd",
-  "scripts\\games\\pig\\home_kit.gd",
-  "scripts\\games\\bunco\\home_kit.gd",
-  "scripts\\games\\ship_captain_crew\\home_kit.gd",
-  "scripts\\games\\party_spinner\\home_kit.gd",
-  "scripts\\games\\charades\\home_kit.gd",
-  "scripts\\games\\truth_or_dare\\home_kit.gd",
-  "scripts\\games\\fortune_ball\\home_kit.gd",
-  "scripts\\games\\spirit_board\\home_kit.gd",
-  "scripts\\games\\fastest_finger\\home_kit.gd",
-  "scripts\\games\\emoji_guess\\home_kit.gd",
-  "scripts\\games\\who_am_i\\home_kit.gd",
-  "scripts\\games\\tarot\\home_kit.gd",
-  "scripts\\games\\hue_hunt\\home_kit.gd",
-  "scripts\\games\\guess_person\\home_kit.gd"
- ],
- "Hana": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd",
-  "scripts\\games\\guess_person\\guess_person_menu.gd"
- ],
  "Heal + 3 lives": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
- "Hugo": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
+ "Hit_Chest": [
+  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
  ],
  "Icon": [
   "scripts\\games\\death\\death_game.gd"
@@ -976,29 +784,14 @@
  "In development": [
   "scripts\\hub\\categories.gd"
  ],
- "Ines": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Info/Tag": [
   "scripts\\hub\\layout_d.gd"
  ],
  "Intro": [
   "scripts\\games\\death\\death_game.gd"
  ],
- "Iris": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Ivo": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Jade": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "January": [
   "scripts\\account\\consent_screen.gd"
- ],
- "Joel": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Julio": [
   "scripts\\account\\consent_screen.gd"
@@ -1012,12 +805,6 @@
  "Junio": [
   "scripts\\account\\consent_screen.gd"
  ],
- "Kim": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Kofi": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Lady Six": [
   "scripts\\games\\video_poker\\video_poker_career.gd",
   "scripts\\games\\video_poker\\video_poker_characters.gd"
@@ -1028,12 +815,6 @@
  "Legendary": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
- "Lena": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Leo": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Level 28": [
   "scripts\\games\\color_sort\\color_sort_menu.gd"
  ],
@@ -1042,9 +823,6 @@
  ],
  "LibreOffice es_MX Hunspell dictionary": [
   "scripts\\common\\third_party.gd"
- ],
- "Lucia": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "MPL 1.1 (option of the MPL/GPL/LGPL tri-licence)": [
   "scripts\\common\\third_party.gd"
@@ -1057,12 +835,6 @@
  ],
  "Mayo": [
   "scripts\\account\\consent_screen.gd"
- ],
- "Mia": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Milo": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Minigolf 3D": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_carousel.gd"
@@ -1079,15 +851,6 @@
  ],
  "Nayra": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
- ],
- "Nico": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Noor": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Nora": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Noto Color Emoji font": [
   "scripts\\common\\third_party.gd"
@@ -1108,17 +871,9 @@
   "scripts\\games\\video_poker\\video_poker_career.gd",
   "scripts\\games\\video_poker\\video_poker_characters.gd"
  ],
- "Olga": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Omar": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Pablo": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "PalmTree_1": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd"
+  "scripts\\games\\ancient_assassins\\aa_world.gd",
+  "scripts\\games\\sniper_shot\\sniper_shot_world.gd"
  ],
  "PalmTree_1.glb": [
   "scripts\\games\\ancient_assassins\\aa_world.gd"
@@ -1127,7 +882,8 @@
   "scripts\\games\\ancient_assassins\\aa_world.gd"
  ],
  "PalmTree_3": [
-  "scripts\\games\\ancient_assassins\\aa_world.gd"
+  "scripts\\games\\ancient_assassins\\aa_world.gd",
+  "scripts\\games\\sniper_shot\\sniper_shot_world.gd"
  ],
  "PalmTree_4": [
   "scripts\\games\\ancient_assassins\\aa_world.gd"
@@ -1136,14 +892,14 @@
   "scripts\\games\\water_flow\\water_flow_carousel.gd",
   "scripts\\games\\death\\death_carousel.gd"
  ],
- "Pia": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Pictures/IQ Test": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
  ],
  "PineTree_%d": [
   "scripts\\games\\hover_duel\\hover_duel_world.gd"
+ ],
+ "PineTree_Snow_4": [
+  "scripts\\games\\sniper_shot\\sniper_shot_world.gd"
  ],
  "Plant_2": [
   "scripts\\games\\ancient_assassins\\aa_world.gd"
@@ -1160,9 +916,6 @@
  "Public domain": [
   "scripts\\common\\third_party.gd"
  ],
- "Quin": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "RED MIST": [
   "scripts\\games\\red_mist\\red_mist_game.gd"
  ],
@@ -1171,12 +924,6 @@
  ],
  "RYYRRY.": [
   "scripts\\common\\game_teasers_puzzle.gd"
- ],
- "Rami": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Raul": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Rectangles: clue sum must equal the cell count": [
   "scripts\\games\\rectangles\\rectangles_generator.gd"
@@ -1197,13 +944,6 @@
  "Road editor: drag the yellow dots, F10 saves, F9 closes": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
  ],
- "Rocket": [
-  "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd",
-  "scripts\\games\\charades\\charades_engine.gd"
- ],
- "Rosa": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Row": [
   "scripts\\games\\color_sort\\color_sort_menu.gd"
  ],
@@ -1218,9 +958,6 @@
  ],
  "ST#E": [
   "scripts\\common\\game_logos_rest.gd"
- ],
- "Sami": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "September": [
   "scripts\\account\\consent_screen.gd"
@@ -1238,9 +975,6 @@
  "Social": [
   "scripts\\common\\achievements.gd",
   "scripts\\common\\avatar.gd"
- ],
- "Sofia": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Speed x%d": [
   "scripts\\games\\evolution\\evolution_game.gd"
@@ -1294,6 +1028,8 @@
   "scripts\\games\\knot_untie\\home_kit.gd",
   "scripts\\games\\paint_numbers\\home_kit.gd",
   "scripts\\games\\water_flow\\home_kit.gd",
+  "scripts\\games\\bolt_towers\\home_kit.gd",
+  "scripts\\games\\digit_danger\\home_kit.gd",
   "scripts\\games\\trivia\\home_kit.gd",
   "scripts\\games\\quick_math\\home_kit.gd",
   "scripts\\games\\memory_grid\\home_kit.gd",
@@ -1375,6 +1111,7 @@
   "scripts\\games\\bouncy_ball\\home_kit.gd",
   "scripts\\games\\tank_clash\\home_kit.gd",
   "scripts\\games\\road_rage\\home_kit.gd",
+  "scripts\\games\\sniper_shot\\home_kit.gd",
   "scripts\\games\\wolf_pack\\home_kit.gd",
   "scripts\\games\\geometry_wars\\home_kit.gd",
   "scripts\\games\\star_runner\\home_kit.gd",
@@ -1427,23 +1164,11 @@
  "Tank: add me": [
   "scripts\\games\\evolution\\evolution_game.gd"
  ],
- "Tara": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
- "Theo": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "To size 10": [
   "scripts\\games\\evolution\\evolution_game.gd"
  ],
- "Tom": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Turn on Color names in ⚙ Options to see the name of a color when you pick it up, in your language or in English and Spanish.": [
   "scripts\\games\\color_sort\\color_sort_help.gd"
- ],
- "Umar": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "Up": [
   "scripts\\games\\death\\death_game.gd"
@@ -1454,9 +1179,6 @@
  "VGH1.": [
   "scripts\\common\\auth.gd"
  ],
- "Vera": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Warn": [
   "scripts\\games\\evolution\\evolution_carousel.gd"
  ],
@@ -1466,29 +1188,17 @@
  "Web: couldn't mount ": [
   "scripts\\common\\web.gd"
  ],
- "Wes": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Win ≈ 36%": [
   "scripts\\games\\video_poker\\video_poker_view.gd"
  ],
  "Windows": [
   "scripts\\common\\pc_updater.gd"
  ],
- "Yan": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Yara": [
   "scripts\\games\\ancient_assassins\\ancient_assassins_game.gd"
  ],
- "Yuki": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
- ],
  "Zen %d×%d": [
   "scripts\\games\\rectangles\\rectangles_game.gd"
- ],
- "Zoe": [
-  "scripts\\games\\guess_person\\guess_person_engine.gd"
  ],
  "[font_size=26][b]%s[/b][/font_size]": [
   "scripts\\common\\consent.gd"
@@ -1936,6 +1646,9 @@
  "iq-test-%d.png": [
   "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
  ],
+ "is this player a subscriber right now?": [
+  "scripts\\games\\sniper_shot\\sniper_shot_progress.gd"
+ ],
  "item '%s' has unknown tier %s": [
   "scripts\\games\\creation\\creation_engine.gd"
  ],
@@ -2208,8 +1921,14 @@
  "tap to remove": [
   "scripts\\games\\rectangles\\rectangles_game.gd"
  ],
- "tarot-day-%d": [
-  "scripts\\games\\tarot\\tarot_engine.gd"
+ "tex/%s.webp": [
+  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
+ ],
+ "tex/%s_t.png": [
+  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
+ ],
+ "tex/hair%d.png": [
+  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
  ],
  "the glow needs to attract more predators": [
   "scripts\\games\\evolution\\evolution_engine.gd"

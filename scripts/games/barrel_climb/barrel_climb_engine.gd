@@ -410,6 +410,12 @@ func _die(ev: Array, why: String) -> void:
 	lives -= 1
 	ev.append(why)
 
+## The Continue help: one more life, the same level from the bottom.
+func revive() -> void:
+	lives = 1
+	_respawn()
+	bonus = BONUS_START
+
 ## After the pause that follows a death or a cleared level.
 func next() -> void:
 	if state == "won":

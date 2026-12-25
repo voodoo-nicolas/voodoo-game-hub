@@ -169,8 +169,7 @@ func _ready() -> void:
 
 func _show_fact() -> void:
 	var facts: Array = HELP.FACTS
-	_fact_btn.text = tr("💡 Did you know?") + "
-" + tr(str(facts[_fact_i % facts.size()]))
+	_fact_btn.text = tr("💡 Did you know?") + "\n" + tr(str(facts[_fact_i % facts.size()]))
 
 func _next_fact() -> void:
 	_fact_i += 1

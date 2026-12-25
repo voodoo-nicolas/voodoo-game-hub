@@ -9,8 +9,9 @@ const HOW := [
 	"Tap an empty square, then tap a number to place it.",
 	"A wrong number turns red and counts as a mistake.",
 	"Notes mode lets you pencil in small candidate numbers. Placing a correct number clears it from the notes in its row, column and box. Erase clears a square and Undo takes back your last move.",
-	"💡 Hint never fills in a square: it shows you where to look and which rule to use. Tap it again to see why. You hold up to 3 hints; one comes back 24 hours after the last one you used. A square a hint reveals earns no points.",
+	"💡 Hint never fills in a square: it shows you where to look and which rule to use. Tap it again to see why. You have one hint; it comes back 12 hours after you use it. Subscribers get 5 a day. A square a hint reveals earns no points, and a puzzle solved with a hint sets no records.",
 	"Each correct square scores points, mistakes cost points, and fast solves earn a time bonus. Harder levels multiply your score.",
+	"📅 Today's puzzle is the same for everyone and gets harder through the week. It has its own best time. Subscribers can also play the past four weeks and the Master level.",
 	"📊 Statistics on the Sudoku menu shows your games, solves, best and average times and best scores for each difficulty.",
 ]
 const TIPS := [
@@ -19,7 +20,7 @@ const TIPS := [
 	"Use notes on harder puzzles: when two squares in a box can only be the same two numbers, those numbers can't go anywhere else in that box.",
 	"Scan each number from 1 to 9 across the whole grid before you start guessing.",
 ]
-const STATS := ["Puzzles solved", "Perfect games", "Best score"]
+const STATS := ["Puzzles solved", "Daily puzzles solved", "Perfect games", "Best score"]
 
 ## Learning hook (STANDARDS §15): one shows on the Home screen's
 ## "Did you know?" card. Checked facts only.

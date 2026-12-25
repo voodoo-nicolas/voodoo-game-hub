@@ -286,6 +286,8 @@ class Menu extends Base:
 			footer.size = Vector2(s.x - pad * 2.0, 44)
 		if footer_text != null:
 			fit(footer_text, 18, s.x - pad * 2.0 - 60.0)
+		if s.x > s.y * 1.1:
+			_layout_wide(s)
 		# Two rows of two doors (COURSE, PLAYERS); one row of two (ROUND).
 		var dh := clampf(s.y * 0.25, 200.0, 360.0)
 		for id in ["course", "players"]:
@@ -304,6 +306,35 @@ class Menu extends Base:
 		rr.position = Vector2(cx, s.y * 0.3)
 		for b in rr.get_children():
 			b.custom_minimum_size.y = dh * 1.25
+
+	## Wide window (2026-12-24): the course fills the left side under the title, the buttons stand in a
+	## column on the right. Before, the title was squeezed out and the buttons lay over the course.
+	func _layout_wide(s: Vector2) -> void:
+		var colw := clampf(s.x * 0.36, 360.0, 520.0)
+		var cx := s.x - colw - 40.0
+		var left := cx - 40.0
+		title_lbl.position = Vector2(90, 24)
+		title_lbl.size = Vector2(left - 110.0, 110)
+		fit(title_lbl, 80, title_lbl.size.x)
+		hero.position = Vector2(0, 150)
+		hero.size = Vector2(left, s.y - 150.0 - 80.0)
+		# Everything under the Skull Mode badge, shrunk together when large text leaves little height.
+		var k := minf(1.0, (s.y - 100.0 - 96.0 - 2.0) / 396.0)   # the 🏆 ⚙ row keeps its 96
+		var y := maxf(100.0, (s.y - 396.0 * k - 96.0) / 2.0)
+		play_btn.custom_minimum_size.y = 0.0
+		play_btn.position = Vector2(cx, y)
+		play_btn.size = Vector2(colw, 150.0 * k)
+		fit(play_btn, int(46 * k), colw - 60.0)
+		for b in [course_btn, players_btn]:
+			(b as Control).custom_minimum_size.y = 0.0
+			(b as Control).size = Vector2(colw, 96.0 * k)
+			fit(b, int(30 * k), colw - 48.0)
+		course_btn.position = Vector2(cx, y + 168.0 * k)
+		players_btn.position = Vector2(cx, y + 280.0 * k)
+		icons.position = Vector2(cx, y + 396.0 * k)
+		icons.size = Vector2(colw, 96)
+		play_sub.offset_top = -44.0 if k > 0.95 else -36.0
+		play_sub.offset_bottom = -10.0 if k > 0.95 else -4.0
 
 
 ## A sub-slide's backdrop: the rough with soft sun patches and the edge of a course path (each slide

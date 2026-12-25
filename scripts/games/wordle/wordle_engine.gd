@@ -125,6 +125,10 @@ var guesses: Array = []  # submitted words
 var marks: Array = []    # per guess, Array of Mark
 var game_over: bool = false
 var won: bool = false
+## Expert (subscribers, 2026-12-24): fewer tries, and every clue found so far must be used.
+var tries: int = MAX_GUESSES
+var use_clues := false
+const EXPERT_TRIES := 5
 var _bags: Dictionary = {}
 ## Spanish word list instead of English.
 var spanish: bool = false
@@ -145,8 +149,9 @@ static func _load_list(path: String) -> PackedStringArray:
 	var raw := FileAccess.get_file_as_bytes(path)
 	if raw.is_empty():
 		return PackedStringArray()
-	return raw.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).get_string_from_utf8().split("
-", false)
+	# "\n" written out: a real line break in the source turns into CR LF on a Windows checkout, and then the
+	# whole list was one "word" and every guess was refused (live until 2026-12-24).
+	return raw.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).get_string_from_utf8().split("\n", false)
 
 func is_valid_guess(guess: String) -> bool:
 	var list := _valid_es if spanish else _valid
@@ -189,10 +194,28 @@ func submit(guess: String) -> String:
 		game_over = true
 		won = true
 		return "won"
-	if guesses.size() >= MAX_GUESSES:
+	if guesses.size() >= tries:
 		game_over = true
 		return "lost"
 	return "ok"
+
+## Expert: the first clue `guess` leaves out, {} when it uses them all. {"pos": i, "letter": green letter}
+## or {"letter": a yellow letter that is missing}.
+func missing_clue(guess: String) -> Dictionary:
+	guess = guess.to_upper()
+	for g in guesses.size():
+		for i in WORD_LENGTH:
+			if marks[g][i] == Mark.CORRECT and guess[i] != guesses[g][i]:
+				return {"pos": i, "letter": guesses[g][i]}
+	for g in guesses.size():
+		var need := {}
+		for i in WORD_LENGTH:
+			if marks[g][i] != Mark.ABSENT:
+				need[guesses[g][i]] = int(need.get(guesses[g][i], 0)) + 1
+		for letter in need:
+			if guess.count(letter) < need[letter]:
+				return {"letter": letter}
+	return {}
 
 ## Two passes so repeated letters are marked like the real game: exact hits
 ## first, then PRESENT only while unmatched copies of that letter remain.

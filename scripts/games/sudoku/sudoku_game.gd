@@ -5,11 +5,12 @@ const CellButton = preload("res://scripts/games/sudoku/cell_button.gd")
 const GridLines = preload("res://scripts/games/sudoku/grid_lines.gd")
 const SudokuHome = preload("res://scripts/games/sudoku/sudoku_home.gd")
 const SudokuHints = preload("res://scripts/games/sudoku/sudoku_hints.gd")
-## Only for the shared helps pool (STANDARDS §17): 3 hints, one back 24 h after the last one used.
+## Also the shared helps counter (STANDARDS §17): one hint, back after 12 h; subscribers 5 a day.
 const HelpPool = preload("res://scripts/games/sudoku/home_kit.gd")
 const HomeKit = HelpPool  # the Landing kit (same file): Landing, Records, Options, Pause
 ## Recorded sounds from the shared library (docs/claude/sfx-library.md).
 const SoundLib = preload("res://scripts/games/sudoku/sound_lib.gd")
+const Daily = preload("res://scripts/games/sudoku/sudoku_daily.gd")  # the puzzle of the day + the archive
 const Carousel = preload("res://scripts/games/sudoku/sudoku_carousel.gd")  # the menus (stock tier, MENU_MAP.md)
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
@@ -21,11 +22,15 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const SAVE_PATH := "user://sudoku_save.json"
 
 const DIFFICULTIES := ["easy", "medium", "hard", "expert"]
-const DIFFICULTY_MULTIPLIER := {"easy": 1.0, "medium": 1.5, "hard": 2.0, "expert": 3.0}
+const DIFFICULTY_MULTIPLIER := {"easy": 1.0, "medium": 1.5, "hard": 2.0, "expert": 3.0, "master": 4.0}
+## Subscribers' extra level (owner 2026-12-24: the four levels above stay free). Its score never goes to the shared board.
+const MASTER := "master"
 const CORRECT_CELL_POINTS := 10
 ## Height the game screen keeps for everything but the board (top bar, stats,
 ## actions, number pad, gaps), so the board fits a wide PC window.
-const BOARD_RESERVED_H := 480.0
+const BOARD_RESERVED_H := 500.0   # was 480
+## Room for a hint of three or four lines above the board (the stats row has the same height).
+const HINT_H := 150.0
 const MISTAKE_PENALTY := 5
 const TIME_BONUS_CAP_SECONDS := 600
 const STARTING_HINTS := 3
@@ -74,6 +79,9 @@ var timer_running: bool = false
 var game_active: bool = false
 var generation_thread: Thread
 var hints_remaining: int = STARTING_HINTS
+var helped := false    # a hint was used in this puzzle: it sets no records (tier rules, 2026-12-23)
+var daily_day := ""    # the date of the daily puzzle being played, "" = a normal one
+var _hint_tick := 0.0
 var move_history: Array = []
 ## Cells (r * 9 + c) that have already paid out CORRECT_CELL_POINTS, or were
 ## filled by a hint. Without this, erase + re-place farmed unlimited points.
@@ -146,6 +154,10 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	if timer_running:
+		_hint_tick += delta
+		if _hint_tick >= 1.0:   # the wait on the 💡 label
+			_hint_tick = 0.0
+			_refresh_hint_label()
 		elapsed_seconds += delta
 		timer_label.text = _format_time(elapsed_seconds)
 
@@ -248,7 +260,10 @@ func _build_home() -> void:
 	var modes: Array = []
 	for d in DIFFICULTIES:
 		modes.append({"text": d.capitalize(), "key": d, "row": "lvl", "action": _start_new_game.bind(d)})
+	modes.append({"text": "Master", "key": MASTER, "row": "lvl", "action": _start_new_game.bind(MASTER)})
 	home = HomeKit.new({
+		"daily_helps": true,   # one 💡 every 12 h, subscribers 5 a day
+		"pause_plain": true,   # §19f: bare words
 		"landing": "carousel",
 		"landing_style": Carousel,
 		"records": true,
@@ -272,6 +287,7 @@ func _build_home() -> void:
 		"board_note": "Points for each correct square, minus mistakes, plus a time bonus, times the difficulty (Expert ×3).",
 	})
 	add_child(home)
+	_refresh_hint_label()
 
 ## The old Home screen (sudoku_home.gd), before the carousel menus. Unused.
 func _build_old_home() -> void:
@@ -324,6 +340,7 @@ func _build_game_screen() -> void:
 	back_btn.focus_mode = Control.FOCUS_NONE
 	back_btn.pressed.connect(_on_pause_pressed)
 	back_btn.custom_minimum_size = Vector2(96, 96)
+	HomeKit.bare_button(back_btn, Color.WHITE)   # §19f: no box
 	top_row.add_child(back_btn)
 
 	var top_spacer := Control.new()
@@ -337,6 +354,7 @@ func _build_game_screen() -> void:
 	pause_icon_btn.focus_mode = Control.FOCUS_NONE
 	pause_icon_btn.pressed.connect(_on_pause_pressed)
 	pause_icon_btn.custom_minimum_size = Vector2(96, 96)
+	HomeKit.bare_button(pause_icon_btn, Color.WHITE)   # §19f: no box
 	top_row.add_child(pause_icon_btn)
 
 	# stats row: Time / Difficulty / Score / Mistakes
@@ -344,6 +362,7 @@ func _build_game_screen() -> void:
 	stats_margin.add_theme_constant_override("margin_left", 16)
 	stats_margin.add_theme_constant_override("margin_right", 16)
 	stats_margin.add_theme_constant_override("margin_top", 12)
+	stats_margin.custom_minimum_size.y = HINT_H   # as tall as a hint, so the board stays put
 	top_section.add_child(stats_margin)
 
 	var stats_row := HBoxContainer.new()
@@ -409,6 +428,7 @@ func _build_game_screen() -> void:
 	board_wrap.add_child(_board_back)
 
 	grid_container = GridContainer.new()
+	grid_container.set_meta("game_pieces", true)   # the squares are the game, not boxes (STANDARDS 19f; tools/shot.gd)
 	grid_container.columns = 9
 	grid_container.add_theme_constant_override("h_separation", int(separation))
 	grid_container.add_theme_constant_override("v_separation", int(separation))
@@ -466,7 +486,7 @@ func _build_game_screen() -> void:
 	notes_button.pressed.connect(_on_notes_toggled)
 	controls.add_child(notes_action.control)
 
-	var hint_action := _icon_action_button("💡", tr("Hint: %d") % HelpPool.helps_left("sudoku"))
+	var hint_action := _icon_action_button("💡", _hint_words())
 	hint_label = hint_action.text_label
 	hint_action.button.pressed.connect(_on_hint_pressed)
 	controls.add_child(hint_action.control)
@@ -490,12 +510,35 @@ func _build_game_screen() -> void:
 		nb.custom_minimum_size = Vector2(0, 80)
 		nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nb.focus_mode = Control.FOCUS_NONE
-		nb.add_theme_font_size_override("font_size", 41)
-		_style_number_button(nb)
+		nb.add_theme_font_size_override("font_size", 52)   # was 41, in a box each (_style_number_button)
+		HomeKit.bare_button(nb, Color.WHITE)   # §19f: nine bare numbers
+		nb.clip_text = true   # nine wide ✓ must not push the board aside
+		for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			nb.add_theme_stylebox_override(st, StyleBoxEmpty.new())   # no side margins: with large text they left the digit no room
+		nb.add_theme_color_override("font_color", Color.WHITE)
+		nb.add_theme_color_override("font_disabled_color", Color(0.5, 0.9, 0.6))
 		nb.pressed.connect(_on_number_pressed.bind(n))
 		pad.add_child(nb)
 		number_buttons.append(nb)
 
+	if wide:
+		# A wide window is short: a lower column, so 7 8 9 stay on the screen.
+		for b in [back_btn, pause_icon_btn]:
+			b.custom_minimum_size = Vector2(96, 60)
+		top_margin.add_theme_constant_override("margin_top", 4)
+		stats_margin.add_theme_constant_override("margin_top", 0)
+		stats_margin.custom_minimum_size.y = 118.0
+		hint_box.custom_minimum_size.y = 118.0
+		hint_text.add_theme_font_size_override("font_size", 18)
+		root.add_theme_constant_override("separation", 4)
+		bottom_section.add_theme_constant_override("separation", 6)
+		pad_margin.add_theme_constant_override("margin_bottom", 8)
+		for nb in number_buttons:
+			nb.custom_minimum_size.y = clampf((viewport_height - 330.0) / 3.0, 48.0, 80.0)
+			nb.add_theme_font_size_override("font_size", 40)
+	elif viewport_width < 600.0:   # large text: a narrower canvas
+		for nb in number_buttons:
+			nb.add_theme_font_size_override("font_size", 42)
 	if wide:
 		# Board on the left at full height; everything else in a column beside it.
 		var side_w: float = clampf(viewport_width - board_size - 96.0, 360.0, 620.0)
@@ -520,6 +563,7 @@ func _build_hint_panel(parent: Control) -> void:
 	margin.add_theme_constant_override("margin_right", 16)
 	margin.add_theme_constant_override("margin_top", 6)
 	margin.visible = false
+	margin.custom_minimum_size.y = HINT_H
 	parent.add_child(margin)
 	hint_box = margin
 	hint_panel = PanelContainer.new()
@@ -689,12 +733,12 @@ func _build_win_dialog() -> void:
 	box.add_child(win_fact)
 
 	var again_btn := Button.new()
-	again_btn.text = tr("Play Again")
+	again_btn.text = tr("New Puzzle")   # was: tr("Play Again")
 	again_btn.custom_minimum_size = Vector2(220, 56)
 	again_btn.add_theme_font_size_override("font_size", 28)
 	again_btn.pressed.connect(func():
 		win_dialog.visible = false
-		_start_new_game(difficulty)
+		_start_new_game(difficulty)   # after a daily too: a normal one of the same level
 	)
 	box.add_child(again_btn)
 
@@ -706,6 +750,7 @@ func _build_win_dialog() -> void:
 		win_dialog.visible = false
 		home.go_home()  # was: _show_difficulty_screen()
 	)
+	HomeKit.bare_button(menu_btn, Color.WHITE)   # §19f: only New Puzzle keeps its box
 	box.add_child(menu_btn)
 	# No hub button here: only the Landing links to the hub (STANDARDS N1).
 
@@ -845,7 +890,33 @@ func _show_game_screen() -> void:
 # ---------- game flow ----------
 
 func _start_new_game(d: String) -> void:
+	if d == MASTER and not HomeKit.full_access():
+		d = "expert"   # the subscription ended while a Master puzzle was open
+	daily_day = ""
+	_generate_new(d)
+
+## Today's puzzle, or a past day's: the saved one if that day is in progress, else from the start.
+func _start_daily(day: String) -> void:
+	if Daily.saved_day() == day:
+		_load_from(Daily.SAVE_PATH)
+		return
+	_new_daily(day)
+
+func _new_daily(day: String) -> void:
+	SaveUtil.delete(Daily.SAVE_PATH)
+	daily_day = day
+	_generate_new(Daily.level(day))
+
+## "Master" alone is a badge name in the shared word list, so the level has its own key.
+func _level_name(d: String) -> String:
+	return tr("MASTER").capitalize() if d == MASTER else tr(d.capitalize())
+
+func _save_path() -> String:
+	return SAVE_PATH if daily_day == "" else Daily.SAVE_PATH
+
+func _generate_new(d: String) -> void:
 	difficulty = d
+	var seed_n: int = -1 if daily_day == "" else Daily.seed_of(daily_day)
 	loading_overlay.visible = true
 	if difficulty_screen: difficulty_screen.visible = false
 	game_screen.visible = false
@@ -853,13 +924,13 @@ func _start_new_game(d: String) -> void:
 	# The browser build has no threads (Thread.start() never runs the
 	# function): generate here instead, once "Generating..." has been drawn.
 	if OS.has_feature("web"):
-		create_tween().tween_callback(_generate_worker.bind(d)).set_delay(0.05)
+		create_tween().tween_callback(_generate_worker.bind(d, seed_n)).set_delay(0.05)
 		return
 	generation_thread = Thread.new()
-	generation_thread.start(_generate_worker.bind(d))
+	generation_thread.start(_generate_worker.bind(d, seed_n))
 
-func _generate_worker(d: String) -> void:
-	var result := SudokuGenerator.generate_puzzle(d)
+func _generate_worker(d: String, seed_n: int = -1) -> void:
+	var result := SudokuGenerator.generate_puzzle(d, seed_n)
 	call_deferred("_on_generation_complete", result)
 
 func _on_generation_complete(result: Dictionary) -> void:
@@ -871,20 +942,21 @@ func _on_generation_complete(result: Dictionary) -> void:
 	score = 0
 	elapsed_seconds = 0.0
 	hints_remaining = STARTING_HINTS
+	helped = false
 	move_history = []
 	scored_cells = {}
 	hint_elim = {}
 	_clear_hint()
-	hint_label.text = tr("Hint: %d") % HelpPool.helps_left("sudoku")
+	_refresh_hint_label()
 	selected = Vector2i(-1, -1)
 	notes_mode = false
 	notes_status_label.text = tr("Notes: Off")
 	notes_button.button_pressed = false
 
 	_populate_board()
-	difficulty_label.text = difficulty.capitalize()
+	difficulty_label.text = _level_name(difficulty)
 	_update_status_bar()
-	if info:
+	if info and daily_day == "":
 		info.add("_played_" + difficulty)
 
 	loading_overlay.visible = false
@@ -1063,9 +1135,9 @@ func _on_hint_pressed() -> void:
 				_show_hint()
 				return
 	if HelpPool.helps_left("sudoku") <= 0:
-		current_hint = {"kind": "none", "cell": -1, "cells": [], "unit": []}
-		hint_step = 2
-		_show_hint()
+		# was: the "none" text in the hint panel. The kit's message has the wait and, for a free player,
+		# the one line about subscribers (a tap on it opens the hub's card).
+		home.help_toast(HelpPool.help_out_text("sudoku"), 6.0)
 		return
 	var grid := []
 	for r in range(9):
@@ -1080,7 +1152,8 @@ func _on_hint_pressed() -> void:
 	hint_step = 1
 	hints_remaining -= 1
 	HelpPool.use_help("sudoku")
-	hint_label.text = tr("Hint: %d") % HelpPool.helps_left("sudoku")
+	helped = true
+	_refresh_hint_label()
 	_show_hint()
 
 func _show_hint() -> void:
@@ -1183,21 +1256,33 @@ func _check_win() -> void:
 				return
 	timer_running = false
 	game_active = false
-	SaveUtil.delete(SAVE_PATH)
+	SaveUtil.delete(_save_path())
 	var final_score := _compute_final_score()
 	win_stats_label.text = tr("Time: %s   Mistakes: %d\nFinal Score: %d") % [_format_time(elapsed_seconds), mistakes, final_score]
 	var facts: Array = preload("res://scripts/games/sudoku/sudoku_help.gd").FACTS
 	if not facts.is_empty():  # learning hook (STANDARDS §15), moved here from the old Home
 		win_fact.text = tr("💡 Did you know?") + "\n" + tr(str(facts[randi() % facts.size()]))
-	if info:
+	if helped:
+		win_stats_label.text += "\n" + tr("Solved with a hint: no records.")
+	if daily_day != "":
+		# its own time only: anybody can play the same puzzle again, and past days are for subscribers
+		var first: bool = Daily.solved(daily_day) < 0
+		Daily.mark(daily_day, elapsed_seconds, helped)
+		if info:
+			info.add("Puzzles solved")
+			if first:
+				info.add("Daily puzzles solved")
+			info.celebrate("Solved!")
+	elif info:
 		var d := difficulty
 		info.add("Puzzles solved")
 		info.celebrate("Solved!")
 		info.add("_solved_" + d)
 		info.add("_time_sum_" + d, int(round(elapsed_seconds)))
-		var fast: bool = info.low("_best_time_" + d, elapsed_seconds)
-		var level_high: bool = info.high("_best_score_" + d, final_score)
-		var high: bool = info.best("Best score", final_score)
+		var fast: bool = not helped and info.low("_best_time_" + d, elapsed_seconds)
+		var level_high: bool = not helped and info.high("_best_score_" + d, final_score)
+		# the shared board: never with a hint, never from the subscribers' level
+		var high: bool = not helped and d != MASTER and info.best("Best score", final_score)
 		if mistakes == 0:
 			info.add("Perfect games")
 			info.add("_perfect_" + d)
@@ -1271,13 +1356,18 @@ func _show_stats() -> void:
 		return
 	for c in stats_grid.get_children():
 		c.queue_free()
-	var col_w: float = floor((get_rect().size.x - 40.0 - 14.0 * DIFFICULTIES.size()) / (DIFFICULTIES.size() + 1.4))
-	_stats_cell("", col_w * 1.4, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
-	for d in DIFFICULTIES:
-		_stats_cell(tr(d.capitalize()), col_w, Color(0.55, 0.8, 1.0))
+	# Master gets its column once it was played
+	var levels: Array = DIFFICULTIES.duplicate()
+	if int(_stat("_played_" + MASTER, 0)) > 0:
+		levels.append(MASTER)
+	stats_grid.columns = levels.size() + 1
+	var col_w: float = floor((get_rect().size.x - 40.0 - 14.0 * levels.size()) / (levels.size() + 2.0))   # was 1.4: Spanish row names were cut
+	_stats_cell("", col_w * 2.0, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
+	for d in levels:
+		_stats_cell(_level_name(d), col_w, Color(0.55, 0.8, 1.0))
 	for row in ["Played", "Solved", "Solve rate", "Perfect", "Best time", "Avg. time", "Best score"]:
-		_stats_cell(tr(row), col_w * 1.4, Color(0.8, 0.8, 0.85), HORIZONTAL_ALIGNMENT_LEFT)
-		for d in DIFFICULTIES:
+		_stats_cell(tr(row), col_w * 2.0, Color(0.8, 0.8, 0.85), HORIZONTAL_ALIGNMENT_LEFT)
+		for d in levels:
 			_stats_cell(_level_stat(row, d), col_w, Color.WHITE)
 	stats_overlay.visible = true
 
@@ -1288,7 +1378,7 @@ func _stats_cell(text: String, width: float, color: Color, align := HORIZONTAL_A
 	l.custom_minimum_size = Vector2(width, 0)
 	l.horizontal_alignment = align
 	l.clip_text = true
-	l.add_theme_font_size_override("font_size", 22)
+	l.add_theme_font_size_override("font_size", 22 if stats_grid.columns < 6 and get_rect().size.x > 600.0 else 17)
 	l.add_theme_color_override("font_color", color)
 	stats_grid.add_child(l)
 
@@ -1344,7 +1434,9 @@ func _save_game() -> void:
 			values.append(cell.value)
 			notes_data.append(cell.notes.duplicate())
 
-	SaveUtil.write(SAVE_PATH, {
+	SaveUtil.write(_save_path(), {
+		"daily": daily_day,
+		"helped": helped,
 		"puzzle": puzzle,
 		"solution": solution,
 		"values": values,
@@ -1370,11 +1462,14 @@ func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
 	if not d is Dictionary:
 		return ""
-	return "%s · %s" % [tr(str(d.get("difficulty", "medium")).capitalize()), _format_time(float(d.get("elapsed_seconds", 0.0)))]
+	return "%s · %s" % [_level_name(str(d.get("difficulty", "medium"))), _format_time(float(d.get("elapsed_seconds", 0.0)))]
 
 ## Kit: Restart = a new puzzle at the same difficulty.
 func _restart() -> void:
 	game_active = false
+	if daily_day != "":   # the same puzzle from the start
+		_new_daily(daily_day)
+		return
 	SaveUtil.delete(SAVE_PATH)
 	_start_new_game(difficulty)
 
@@ -1391,9 +1486,22 @@ func _add_options(body: VBoxContainer) -> void:
 	body.add_child(home.choice_row(["Normal", "Bold"], 1 if bold_digits else 0, func(i): _set_bold(i == 1)))
 
 func _load_saved_game() -> void:
-	var data = SaveUtil.read(SAVE_PATH)
+	_load_from(SAVE_PATH)
+
+## 💡 with what is left, or the time until the next one.
+func _hint_words() -> String:
+	var n: int = HelpPool.helps_left("sudoku")
+	return tr("Hint: %d") % n if n > 0 else HelpPool._short_wait(HelpPool.help_wait("sudoku"))
+
+func _refresh_hint_label() -> void:
+	if hint_label:
+		hint_label.text = _hint_words()
+
+func _load_from(path: String) -> void:
+	var data = SaveUtil.read(path)
 	if data == null:
 		return
+	daily_day = str(data.get("daily", ""))
 
 	puzzle = _to_int_grid(data.puzzle)
 	solution = _to_int_grid(data.solution)
@@ -1402,6 +1510,7 @@ func _load_saved_game() -> void:
 	score = int(data.score)
 	elapsed_seconds = float(data.elapsed_seconds)
 	hints_remaining = int(data.get("hints_remaining", STARTING_HINTS))
+	helped = bool(data.get("helped", hints_remaining < STARTING_HINTS))   # older saves: a hint less = one was used
 	move_history = []
 	scored_cells = {}
 	hint_elim = {}
@@ -1412,7 +1521,7 @@ func _load_saved_game() -> void:
 	notes_mode = false
 	notes_status_label.text = tr("Notes: Off")
 	notes_button.button_pressed = false
-	hint_label.text = tr("Hint: %d") % HelpPool.helps_left("sudoku")
+	_refresh_hint_label()
 
 	var values: Array = data.values
 	var notes_data: Array = data.notes
@@ -1444,7 +1553,7 @@ func _load_saved_game() -> void:
 					scored_cells[idx] = true
 				cell.update_display()
 
-	difficulty_label.text = difficulty.capitalize()
+	difficulty_label.text = _level_name(difficulty)
 	_update_status_bar()
 	_refresh_highlights()
 	_update_number_pad()

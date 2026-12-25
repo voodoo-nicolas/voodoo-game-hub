@@ -36,6 +36,17 @@ func _spawn() -> void:
 	# Start just off one side, sliding in.
 	cur_x = -cur_w * 0.9 if dir > 0 else WIDTH - cur_w * 0.1
 
+## The Continue help: the top is twice as wide (at least 40), and a new slab slides in.
+func revive() -> void:
+	over = false
+	streak = 0
+	last_cut = []
+	var top: Array = layers[-1]
+	var w := clampf(top[1] * 2.0, 40.0, WIDTH)
+	layers[-1] = [clampf(top[0] - (w - top[1]) / 2.0, 0.0, WIDTH - w), w]
+	cur_w = w
+	_spawn()
+
 func speed() -> float:
 	return SPEED0 + SPEED_UP * minf(score, 40.0)
 

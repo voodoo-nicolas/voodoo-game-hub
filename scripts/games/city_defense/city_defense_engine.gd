@@ -53,6 +53,14 @@ func reset(world: Vector2, seed_: int = -1) -> void:
 	over = false
 	start_wave()
 
+## The Continue help: the three middle cities stand again and the wave starts over.
+func revive() -> void:
+	over = false
+	for i in CITIES:
+		cities[i].alive = i in [1, 2, 3]
+	wave -= 1
+	start_wave()
+
 func resize(world: Vector2) -> void:
 	size = world
 	ground = size.y - 70.0

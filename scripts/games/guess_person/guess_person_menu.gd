@@ -287,6 +287,11 @@ class Menu extends Base:
 		var ih: float = maxf(104.0, ic.get_combined_minimum_size().y)
 		ic.size = Vector2(colw, ih)
 		ic.position = Vector2(cx, minf(hb.position.y + hh + s.y * 0.02, s.y - ih - 16.0))
+		if s.x > s.y * 1.15:   # a low PC window: HOW HARD? and the icons share one row (they sat on each other)
+			hb.position.x = cx
+			hb.size.x = colw * 0.6
+			ic.position = Vector2(cx + colw * 0.6, hb.position.y + (hh - ih) / 2.0)
+			ic.size.x = colw * 0.4
 		cover._fit()
 		# HOW HARD?: bigger doors, clear of the fanned cards (the base leaves the lower 40% of the
 		# screen empty; on a PC window the doors were 100 px wide and the cards sat on the heading).

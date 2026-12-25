@@ -13,6 +13,7 @@ const HOW := [
 	"Tap the small bubble beside the shooter to swap it with the one you're holding.",
 	"Every few shots without a pop, the whole ceiling drops a row. Clear the board for a 500-point bonus.",
 	"Easy has 4 colours, Normal 5 and Hard 6, with the ceiling dropping sooner.",
+	"❤ Continue drops the lower half of the pile when it reaches the line, once a game. Your best score stays as it was before.",
 	"⏸ pauses and keeps the game; Resume on the Home screen carries on.",
 ]
 const TIPS := [

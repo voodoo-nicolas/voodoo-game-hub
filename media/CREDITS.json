@@ -4468,6 +4468,16 @@
    "date": "2026-11-13"
   },
   {
+   "file": "games/digit_danger/title.ttf",
+   "what": "Title font of the digit_danger Landing (menu style, docs/MENU_STYLES.md)",
+   "source": "Google Fonts: Bowlby One SC",
+   "author": "Vernon Adams",
+   "licence": "OFL-1.1",
+   "proof": "media/licenses/fonts/bowlbyonesc-OFL.txt",
+   "url": "https://github.com/google/fonts/tree/main/ofl/bowlbyonesc",
+   "date": "2026-12-24"
+  },
+  {
    "file": "games/liars_dice/title.ttf",
    "what": "Title font of the liars_dice Landing (menu style, docs/MENU_STYLES.md)",
    "source": "Google Fonts: Rye",
@@ -5229,6 +5239,94 @@
    "proof": "media/licenses/fonts/pressstart2p-OFL.txt",
    "url": "https://github.com/google/fonts/tree/main/ofl/pressstart2p",
    "date": "2026-11-13"
+  },
+  {
+   "file": "games/party_spinner/landing_bg.jpg",
+   "what": "Party Spinner Landing picture (owner picture, whole)",
+   "source": "owner preview picture D:/Dev/Minigame Art/partyspinner.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "re-saved as JPEG q84, same size, not cropped (Claude Code)"
+  },
+  {
+   "file": "games/truth_or_dare/landing_bg.jpg",
+   "what": "Truth or Dare Landing picture (owner picture, whole)",
+   "source": "owner preview picture D:/Dev/Minigame Art/truth.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "re-saved as JPEG q84, same size, not cropped (Claude Code)"
+  },
+  {
+   "file": "games/fortune_ball/landing_bg.jpg",
+   "what": "Fortune Ball Landing picture (owner picture, whole)",
+   "source": "owner preview picture D:/Dev/Minigame Art/Fortune Ball.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "re-saved as JPEG q84, same size, not cropped (Claude Code)"
+  },
+  {
+   "file": "games/spirit_board/landing_bg.jpg",
+   "what": "Spirit Board Landing picture (owner picture, whole)",
+   "source": "owner preview picture D:/Dev/Minigame Art/Spirit Board.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "re-saved as JPEG q84, same size, not cropped (Claude Code)"
+  },
+  {
+   "file": "games/fastest_finger/landing_bg.jpg",
+   "what": "Fastest Finger Landing picture (owner picture, whole)",
+   "source": "owner preview picture D:/Dev/Minigame Art/fastestfinger.png",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "re-saved as JPEG q84, same size, not cropped (Claude Code)"
+  },
+  {
+   "file": "games/emoji_guess/landing_bg.jpg",
+   "what": "Emoji Guess Landing picture (owner picture, whole)",
+   "source": "owner preview picture D:/Dev/Minigame Art/Emojiguess.png",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "re-saved as JPEG q84, same size, not cropped (Claude Code)"
+  },
+  {
+   "file": "games/who_am_i/landing_bg.jpg",
+   "what": "Who Am I? Landing picture (owner picture, whole)",
+   "source": "owner preview picture D:/Dev/Minigame Art/whoami.jpg",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "re-saved as JPEG q84, same size, not cropped (Claude Code)"
+  },
+  {
+   "file": "games/hue_hunt/landing_bg.jpg",
+   "what": "Camera Hunter Landing picture (owner picture, whole)",
+   "source": "owner preview picture D:/Dev/Minigame Art/Camera Hunt/CameraHuntPreview.png",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "re-saved as JPEG q84, same size, not cropped (Claude Code)"
   },
   {
    "file": "games/alien_attack/landing_bg.jpg",
@@ -12683,6 +12781,291 @@
    "date": "2026-12-23",
    "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
    "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "games/bolt_towers/marks.png",
+   "what": "Bolt Towers: marks on the nuts",
+   "source": "Drawn by tools/bolt_towers_art.py (code, no outside source), 2026-12-24",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24"
+  },
+  {
+   "file": "games/bolt_towers/wood.png",
+   "what": "Bolt Towers: turntable wood",
+   "source": "Drawn by tools/bolt_towers_art.py (code, no outside source), 2026-12-24",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24"
+  },
+  {
+   "file": "games/bolt_towers/bench.png",
+   "what": "Bolt Towers: bench planks",
+   "source": "Drawn by tools/bolt_towers_art.py (code, no outside source), 2026-12-24",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24"
+  },
+  {
+   "file": "games/bolt_towers/levels.json",
+   "what": "Bolt Towers levels: generated puzzle data",
+   "source": "Generated by tools/bolt_towers_bake.mjs (the game's own seeded generator), 2026-12-24",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24"
+  },
+  {
+   "file": "media/hub/game_art/bolt_towers/tile.webp",
+   "what": "Bolt Towers: hub tile",
+   "source": "Rendered from the game's own 3D table (bolt_towers_world.gd), 2026-12-24",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24"
+  },
+  {
+   "file": "media/hub/game_art/bolt_towers/hero.webp",
+   "what": "Bolt Towers: hub teaser picture",
+   "source": "Rendered from the game's own 3D table (bolt_towers_world.gd), 2026-12-24",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24"
+  },
+  {
+   "file": "media/hub/game_art/digit_danger/tile.webp",
+   "what": "Hub art for digit_danger (tile 16:9): the game's own board and caution tape",
+   "source": "rendered by the game's code (tools/shot_digit_danger_art.gd)",
+   "author": "Viral (made with Claude Code)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "1280x720 frame, board centred, scaled to 320x180 WebP q88"
+  },
+  {
+   "file": "media/hub/game_art/digit_danger/hero.webp",
+   "what": "Hub art for digit_danger (preview 16:9): the game's own board and caution tape",
+   "source": "rendered by the game's code (tools/shot_digit_danger_art.gd)",
+   "author": "Viral (made with Claude Code)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "1280x720 frame scaled to 960x540 WebP q88"
+  },
+  {
+   "file": "games/sniper_shot/landing_bg.jpg",
+   "what": "Deadly Divas: Landing picture",
+   "source": "reference/art/games/sniper_shot_landing_src.webp",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "saved whole as JPEG q88",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-24",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "media/hub/game_art/sniper_shot/tile.webp",
+   "what": "Hub art for sniper_shot (tile 16:9)",
+   "source": "reference/art/games/sniper_shot_landing_src.webp",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "scaled whole to 320x180; the name lettered in Racing Sans One by tools/sniper_shot_title.py (owner asked)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-24",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "media/hub/game_art/sniper_shot/hero.webp",
+   "what": "Hub art for sniper_shot (preview 16:9)",
+   "source": "reference/art/games/sniper_shot_landing_src.webp",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "scaled whole to 960x540; the name lettered in Racing Sans One by tools/sniper_shot_title.py (owner asked)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-24",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "games/sniper_shot/title_one.webp",
+   "what": "Deadly Divas: the name, lettered",
+   "source": "made for this game; letters from Google Fonts: Racing Sans One (OFL)",
+   "proof": "media/licenses/fonts/racingsansone-OFL.txt",
+   "processed_by": "tools/sniper_shot_title.py",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-24"
+  },
+  {
+   "file": "games/sniper_shot/title_two.webp",
+   "what": "Deadly Divas: the name, lettered",
+   "source": "made for this game; letters from Google Fonts: Racing Sans One (OFL)",
+   "proof": "media/licenses/fonts/racingsansone-OFL.txt",
+   "processed_by": "tools/sniper_shot_title.py",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-24"
+  },
+  {
+   "file": "games/sniper_shot/title.ttf",
+   "what": "Font of the lettered name",
+   "source": "Google Fonts: Racing Sans One",
+   "author": "Impallari Type",
+   "licence": "OFL-1.1",
+   "proof": "media/licenses/fonts/racingsansone-OFL.txt",
+   "url": "https://github.com/google/fonts/tree/main/ofl/racingsansone",
+   "date": "2026-12-24"
+  },
+  {
+   "file": "games/sniper_shot/models/body.gltf",
+   "what": "Sniper Shot: the women's body",
+   "source": "Universal Base Characters [Standard] (owner's copy D:/dev/3d/quaternius/universalbasecharacters)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalbasecharacters.html",
+   "processed_by": "tools/sniper_shot_art.py (materials and extra vertex data removed)"
+  },
+  {
+   "file": "games/sniper_shot/models/body.bin",
+   "what": "Sniper Shot: mesh data of body.gltf",
+   "source": "Universal Base Characters [Standard]",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalbasecharacters.html",
+   "processed_by": "unchanged"
+  },
+  {
+   "file": "games/sniper_shot/models/hair_long.gltf",
+   "what": "Sniper Shot: hairstyle",
+   "source": "Universal Base Characters [Standard] (owner's copy D:/dev/3d/quaternius/universalbasecharacters)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalbasecharacters.html",
+   "processed_by": "tools/sniper_shot_art.py (materials and extra vertex data removed)"
+  },
+  {
+   "file": "games/sniper_shot/models/hair_long.bin",
+   "what": "Sniper Shot: mesh data of hair_long.gltf",
+   "source": "Universal Base Characters [Standard]",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalbasecharacters.html",
+   "processed_by": "unchanged"
+  },
+  {
+   "file": "games/sniper_shot/models/hair_simpleparted.gltf",
+   "what": "Sniper Shot: hairstyle",
+   "source": "Universal Base Characters [Standard] (owner's copy D:/dev/3d/quaternius/universalbasecharacters)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalbasecharacters.html",
+   "processed_by": "tools/sniper_shot_art.py (materials and extra vertex data removed)"
+  },
+  {
+   "file": "games/sniper_shot/models/hair_simpleparted.bin",
+   "what": "Sniper Shot: mesh data of hair_simpleparted.gltf",
+   "source": "Universal Base Characters [Standard]",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalbasecharacters.html",
+   "processed_by": "unchanged"
+  },
+  {
+   "file": "games/sniper_shot/models/hair_buzzedfemale.gltf",
+   "what": "Sniper Shot: hairstyle",
+   "source": "Universal Base Characters [Standard] (owner's copy D:/dev/3d/quaternius/universalbasecharacters)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalbasecharacters.html",
+   "processed_by": "tools/sniper_shot_art.py (materials and extra vertex data removed)"
+  },
+  {
+   "file": "games/sniper_shot/models/hair_buzzedfemale.bin",
+   "what": "Sniper Shot: mesh data of hair_buzzedfemale.gltf",
+   "source": "Universal Base Characters [Standard]",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalbasecharacters.html",
+   "processed_by": "unchanged"
+  },
+  {
+   "file": "games/sniper_shot/models/tex/",
+   "what": "Sniper Shot: outfits, eye and hair pictures",
+   "source": "Universal Base Characters skin, eye and hair textures; the clothes are our own painting",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalbasecharacters.html",
+   "processed_by": "tools/sniper_shot_art.py (outfits painted from the rest pose, hair in grey)"
+  },
+  {
+   "file": "games/sniper_shot/models/anims.res",
+   "what": "Sniper Shot: 12 body animations",
+   "source": "Universal Animation Library [Standard]",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/universalanimationlibrary.html",
+   "processed_by": "tools/sniper_shot_anims.gd (12 clips kept, retargeted names)"
+  },
+  {
+   "file": "games/sniper_shot/models/decor/",
+   "what": "Sniper Shot: palms, cacti, snowy pines, rocks (9 models)",
+   "source": "Ultimate Nature Pack (owner's copy D:/dev/3d/quaternius/ultimatenature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "date": "2026-12-24",
+   "url": "https://quaternius.com/packs/ultimatenature.html",
+   "processed_by": "unchanged"
+  },
+  {
+   "file": "games/sniper_shot/models/world/",
+   "what": "Sniper Shot: ground, brick, crate, barrel and window textures",
+   "source": "drawn by code",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "proof": "tools/sniper_shot_textures.py",
+   "url": "",
+   "date": "2026-12-24",
+   "processed_by": "tools/sniper_shot_textures.py"
   }
  ]
 }

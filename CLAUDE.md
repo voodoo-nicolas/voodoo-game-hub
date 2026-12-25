@@ -45,6 +45,7 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
   - `ink-ninja.md`: Ink Ninja (round 11: structures, lakes + drawbridge, spike boards, night stages, torch, secrets)
   - `death.md`: DEATH (id `death`: skeleton artillery; sprite bake from the 3D skeleton, map maker, terrain shader, computer player, milestones M0-M4)
   - `road-rage.md`: Road Rage (id `road_rage`: 3D kart racing with items; track data, race engine, 3D world, computer drivers, what is not built)
+  - `sniper-shot.md`: Deadly Divas (id `sniper_shot`, was "Sniper Shot": 1v1 sniper duel, breaking cover, shop, online; rules engine, 3D world, painted women, tests)
   - `neon-blast.md` (+ Sky Strike) · `poker.md` · `voodoo-iq.md` · `trace-it.md` · `creation.md` (alchemy game: data pipeline, tiers, monetization seam)
   - `menu-carousel.md`: the shared carousel menu base (`menu_carousel.gd`: screens, title, doors, layout, kit card look); with the `menu-redesign` skill
   - `model-library.md`: the 3D model library (owner's disk `D:/dev/3d`, 43 packs: Quaternius, Kenney, KayKit, Sketchfab; every model by pack, licences, which packs may not go in the repo); search with `python tools/model_lib.py find <words>`

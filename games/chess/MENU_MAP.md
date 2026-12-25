@@ -25,3 +25,6 @@ on the shared base `menu_carousel.gd`. Code: `chess_carousel.gd`. The old stack 
 ## Screens
 landing (CHESS, PLAY, MODES, LEARN, 🏆 ⚙) · modes (3 doors) · level (3 doors + chip) · clock (4 doors) ·
 friends (3 doors) · learn (4 doors, 2x2). Thread: a gold knight that hops in. Camera: crops of the board photo.
+
+Boxes (§19f, 2026-12-24): landing 3, modes / learn / level 0-1, shop, puzzles, lessons, ongoing, records, options, play, pause 0, resign question 2, result 2. Lists are rows with a hairline.
+Tier perks (2026-12-24): 💡 Hint (1 per 12 h, subscribers 5 a day): that game counts for no rating, points or win. Boards and piece sets: all of them while subscribed, bought ones stay.

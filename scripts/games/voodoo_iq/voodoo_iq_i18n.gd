@@ -152,7 +152,7 @@ const STRINGS := {
 		"See my score": "Ver mi puntaje",
 		"Share my result": "Compartir mi resultado",
 		"Sign in first: ⚙ Options → Account. Your scores are saved to your account.": "Primero inicia sesión: ⚙ Opciones → Cuenta. Tus puntajes se guardan en tu cuenta.",
-		"Sign in to take the IQ test: hub → ⚙ Options → Account. Scores are saved to your account.": "Inicia sesión para hacer el test de IQ: inicio → ⚙ Opciones → Cuenta. Los puntajes se guardan en tu cuenta.",
+		"Sign in to keep your scores: hub → ⚙ Options → Account.": "Inicia sesión para guardar tus puntajes: hub → ⚙ Opciones → Cuenta.",
 		"Skip": "Saltar",
 		"Skip?": "¿Saltar?",
 		"Skipped": "Saltada",

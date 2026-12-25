@@ -8,7 +8,8 @@ extends Control
 const FFEngine = preload("res://scripts/games/fastest_finger/fastest_finger_engine.gd")
 const HELP = preload("res://scripts/games/fastest_finger/fastest_finger_help.gd")
 ## Landing menu style: S11 Sticker Board (docs/MENU_STYLES.md).
-const MenuStyles = preload("res://scripts/games/fastest_finger/menu_styles.gd")
+## Menus: carousel standard, stock tier, since 2026-12-24 (was the "stickers" style above, menu_styles.gd).
+const Carousel = preload("res://scripts/games/fastest_finger/fastest_finger_carousel.gd")
 const HomeKit = preload("res://scripts/games/fastest_finger/home_kit.gd")
 ## Dec-2026 audit: recorded sounds from the shared sound library (others fall back to Sfx).
 const SoundLib = preload("res://scripts/games/fastest_finger/sound_lib.gd")
@@ -117,6 +118,9 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	for b in end_dialog.find_children("*", "Button", true, false):   # §19f: Play Again keeps the box; an achievement pop-up can show above
+		if str((b as Button).text).begins_with("🏠"):
+			HomeKit.bare_button(b, HomeKit.BUTTON)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -127,8 +131,15 @@ func _build_ui() -> void:
 	home = HomeKit.new({
 		"pause": "carousel", "pause_plain": true,  # STANDARDS §19f: pause menu as bare words, no boxes
 		# Menu style (docs/MENU_STYLES.md): S11 Sticker Board; colours analogous yellow/orange/red.
-		"landing": "stickers",
-		"landing_style": MenuStyles,
+		# Since 2026-12-24 the carousel standard with the owner's picture (was "landing": "stickers", MenuStyles).
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"records": true,       # one 🏆 Records screen (leaderboard, achievements, stats)
+		"landing_art": true,
+		"art": "res://games/fastest_finger/landing_bg.jpg",
 		"title_font": "res://games/fastest_finger/title.ttf",
 		"title_colors": [Color("ffe03c"), Color("ff9a2a"), Color("ff4a2a")],
 		"landing_colors": [Color("1c0e06"), Color("34180a")],
@@ -353,7 +364,7 @@ func _end_match(w: int) -> void:
 	var parts: Array = []
 	for i in engine.players:
 		parts.append(tr("Player %d: %d") % [i + 1, engine.scores[i]])
-	end_dialog.get_meta("message_label").text = tr("Player %d wins!") % (w + 1) + "\n" + "   ".join(parts)
+	end_dialog.get_meta("message_label").text = tr("Player %d wins!") % (w + 1) + "\n" + "\n".join(parts)   # one player per line: a long line broke in the middle of a name
 	end_dialog.visible = true
 	banner = ""
 	arena.queue_redraw()

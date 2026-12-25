@@ -6,6 +6,7 @@ const CLUE_TARGETS := {
 	"medium": 30,
 	"hard": 26,
 	"expert": 20,
+	"master": 20,
 }
 
 ## Number of digging attempts to try, keeping the sparsest valid result.
@@ -16,10 +17,58 @@ const DIG_ATTEMPTS := {
 	"medium": 1,
 	"hard": 3,
 	"expert": 6,
+	"master": 2,
 }
 
-static func generate_puzzle(difficulty: String) -> Dictionary:
-	var solution := _generate_full_board()
+const Hints = preload("res://scripts/games/sudoku/sudoku_hints.gd")
+## Master (subscribers, owner 2026-12-24): a puzzle the four techniques of the hints cannot finish. New
+## grids are tried until one is that hard; after this many the last one is used as it is.
+const MASTER_TRIES := 14
+
+## `seed_n` >= 0: always the same puzzle for the same number (the puzzle of the day).
+static func generate_puzzle(difficulty: String, seed_n: int = -1) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	if seed_n >= 0:
+		rng.seed = seed_n
+	else:
+		rng.randomize()
+	if difficulty != "master":
+		return _generate(difficulty, rng)
+	var got := {}
+	for i in MASTER_TRIES:
+		got = _generate(difficulty, rng)
+		if not solved_by_hints(got.puzzle):
+			break
+	return got
+
+## Can the hint techniques alone (singles, pointing, naked pairs) finish this puzzle?
+static func solved_by_hints(puzzle: Array) -> bool:
+	var grid := []
+	for row in puzzle:
+		grid.append_array(row)
+	var elim := {}
+	while true:
+		var h := Hints.find(grid, elim)
+		if h.is_empty():
+			return true
+		if h.kind == "fewest":
+			return false
+		if h.cell >= 0:
+			grid[h.cell] = h.digit
+		for key in h.elim:
+			elim[key] = true
+	return true
+
+## Array.shuffle() with our own random numbers, so a date always gives the same puzzle.
+static func _shuffle(a: Array, rng: RandomNumberGenerator) -> void:
+	for i in range(a.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t = a[i]
+		a[i] = a[j]
+		a[j] = t
+
+static func _generate(difficulty: String, rng: RandomNumberGenerator) -> Dictionary:
+	var solution := _generate_full_board(rng)
 	var target: int = CLUE_TARGETS.get(difficulty, 30)
 	var attempts: int = DIG_ATTEMPTS.get(difficulty, 1)
 
@@ -27,7 +76,7 @@ static func generate_puzzle(difficulty: String) -> Dictionary:
 	var best_clues := 82
 
 	for i in range(attempts):
-		var attempt := _dig(solution, target)
+		var attempt := _dig(solution, target, rng)
 		var attempt_clues: int = attempt.clues
 		if attempt_clues < best_clues:
 			best_clues = attempt_clues
@@ -37,14 +86,14 @@ static func generate_puzzle(difficulty: String) -> Dictionary:
 
 	return {"puzzle": best_puzzle, "solution": solution}
 
-static func _dig(solution: Array, target: int) -> Dictionary:
+static func _dig(solution: Array, target: int, rng: RandomNumberGenerator) -> Dictionary:
 	var puzzle: Array = solution.duplicate(true)
 
 	var positions: Array = []
 	for r in range(9):
 		for c in range(9):
 			positions.append(Vector2i(r, c))
-	positions.shuffle()
+	_shuffle(positions, rng)
 
 	var clues := 81
 
@@ -67,14 +116,14 @@ static func _dig(solution: Array, target: int) -> Dictionary:
 static func _box_index(r: int, c: int) -> int:
 	return int(r / 3) * 3 + int(c / 3)
 
-static func _generate_full_board() -> Array:
+static func _generate_full_board(rng: RandomNumberGenerator) -> Array:
 	var board: Array = []
 	for i in range(9):
 		board.append([0, 0, 0, 0, 0, 0, 0, 0, 0])
 	var row_mask := [0, 0, 0, 0, 0, 0, 0, 0, 0]
 	var col_mask := [0, 0, 0, 0, 0, 0, 0, 0, 0]
 	var box_mask := [0, 0, 0, 0, 0, 0, 0, 0, 0]
-	_fill_board(board, row_mask, col_mask, box_mask, true)
+	_fill_board(board, row_mask, col_mask, box_mask, rng)
 	return board
 
 ## Finds the empty cell with the fewest legal candidates (MRV heuristic).
@@ -97,7 +146,7 @@ static func _find_best_cell(board: Array, row_mask: Array, col_mask: Array, box_
 						return best_pos
 	return best_pos
 
-static func _fill_board(board: Array, row_mask: Array, col_mask: Array, box_mask: Array, randomize_order: bool) -> bool:
+static func _fill_board(board: Array, row_mask: Array, col_mask: Array, box_mask: Array, rng: RandomNumberGenerator) -> bool:
 	var pos := _find_best_cell(board, row_mask, col_mask, box_mask)
 	if pos.is_empty():
 		return true
@@ -110,8 +159,7 @@ static func _fill_board(board: Array, row_mask: Array, col_mask: Array, box_mask
 	for n in range(1, 10):
 		if not (used & (1 << n)):
 			candidates.append(n)
-	if randomize_order:
-		candidates.shuffle()
+	_shuffle(candidates, rng)
 
 	for n in candidates:
 		board[r][c] = n
@@ -119,7 +167,7 @@ static func _fill_board(board: Array, row_mask: Array, col_mask: Array, box_mask
 		col_mask[c] |= (1 << n)
 		box_mask[b] |= (1 << n)
 
-		if _fill_board(board, row_mask, col_mask, box_mask, randomize_order):
+		if _fill_board(board, row_mask, col_mask, box_mask, rng):
 			return true
 
 		board[r][c] = 0

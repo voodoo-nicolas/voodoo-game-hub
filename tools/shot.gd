@@ -10,6 +10,7 @@ extends SceneTree
 ##         wait:<frames> let the game run
 ##         vscroll:<px>  scroll every visible ScrollContainer to that offset
 ##         press:<text>  press the topmost visible button whose text contains <text>
+##         try:<text>    the same, but nothing happens when the button is not there (an intro film's Skip)
 ##         buttons       print every visible button's text
 ##         boxes[:<name>] print the STANDARDS 19f box count (and each box); the name labels it for `hub.py boxes`
 ##         back          the Android back / Esc request (during play: opens the pause menu, rule N4)
@@ -47,6 +48,15 @@ func _run(scene: String, steps: Array) -> void:
 	change_scene_to_file(scene)
 	for i in 20:
 		await process_frame
+	# A slow start opens the hub after this: go back to the asked scene (2026-12-24, busy PC).
+	# It must stay open for 2 real seconds (frames are too short a wait here).
+	var steady := Time.get_ticks_msec()
+	var give_up := steady + 30000
+	while Time.get_ticks_msec() < give_up and Time.get_ticks_msec() - steady < 2000:
+		if current_scene != null and current_scene.scene_file_path != scene:
+			change_scene_to_file(scene)
+			steady = Time.get_ticks_msec()
+		await process_frame
 	var skipping := false
 	for s in steps:
 		var step := str(s)
@@ -67,6 +77,10 @@ func _run(scene: String, steps: Array) -> void:
 			for sc in _all_scrolls(root):
 				sc.scroll_vertical = int(arg)
 			await process_frame
+		elif step.begins_with("try:"):
+			var maybe := _find_button(arg)
+			if maybe != null:
+				maybe.pressed.emit()
 		elif step.begins_with("press:"):
 			var b := _find_button(arg)
 			if b == null:
@@ -102,8 +116,13 @@ func _run(scene: String, steps: Array) -> void:
 			for i in 4:
 				await process_frame
 		elif step.begins_with("call:"):
-			if current_scene != null and current_scene.has_method(arg):
-				current_scene.call(arg)
+			# "call:_end_match,0" passes values too (2026-12-24), so a result screen is reached with its real text.
+			var bits := arg.split(",")
+			if current_scene != null and current_scene.has_method(bits[0]):
+				var vals: Array = []
+				for i in range(1, bits.size()):
+					vals.append(str_to_var(bits[i]))
+				current_scene.callv(bits[0], vals)
 			else:
 				print("STEP FAILED: no method ", arg)
 		elif step == "kit:setup_solo" or step == "kit:setup_multi":
@@ -159,6 +178,7 @@ func _boxes() -> Array:
 	_controls(root, all)
 	var vp := root.get_visible_rect()
 	var out: Array = []
+	var pieces := 0
 	for i in all.size():
 		var c: Control = all[i]
 		var r := c.get_global_rect()
@@ -168,13 +188,19 @@ func _boxes() -> Array:
 			continue
 		var sb: StyleBox = null
 		if c is BaseButton:
-			if c is Button:
+			if c is Button and not (c.flat and not c.button_pressed):   # a flat button draws no frame
+				if c.get_parent() != null and c.get_parent().has_meta("game_pieces"):
+					pieces += 1   # board squares: content, not boxes (owner 2026-12-21); shown as PIECES
+					continue
 				sb = c.get_theme_stylebox("disabled" if c.disabled else "normal")
 		elif c is PanelContainer or c is Panel:
 			sb = c.get_theme_stylebox("panel")
 		elif c is LineEdit:
 			sb = c.get_theme_stylebox("normal")
 		if not _is_box(sb) or _alpha(c) < 0.15:
+			continue
+		if (c is PanelContainer or c is Panel) and (c.has_meta("game_pieces") or c.get_parent().has_meta("game_pieces")):
+			pieces += 1   # the board itself and its tiles
 			continue
 		var covered := false
 		# var mid := r.get_center()
@@ -195,6 +221,8 @@ func _boxes() -> Array:
 				break
 		if not covered:
 			out.append(c)
+	if pieces > 0:
+		print("  PIECES ", pieces, " (board squares, not counted)")
 	return out
 
 ## True when `c` sits inside the same full-screen layer as `o`'s parent chain (so `o` is its backdrop sibling).

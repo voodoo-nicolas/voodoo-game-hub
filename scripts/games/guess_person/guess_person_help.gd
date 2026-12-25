@@ -14,7 +14,7 @@ const HOW := [
 	"When you think you know, tap 🎯 Guess and tap that face. Right wins; wrong loses. The CPU guesses as soon as it is sure.",
 	"You can also tap a face to knock it down or stand it up again by hand.",
 	"Easy CPU asks any useful question; Normal asks good ones; Hard always asks the question that splits its faces most evenly.",
-	"💡 Best question asks the most even question for you (3 helps; one comes back 24 hours after the last use).",
+	"💡 Best question asks the most even question for you (1 help; a new one comes 12 hours after you use it). A win with it doesn't count for the leaderboard.",
 	"⏸ pauses; Resume on the Landing carries on the same duel.",
 ]
 const TIPS := [
