@@ -88,6 +88,7 @@ var aim_yaw := PI
 var strokes := 0
 var still_time := 0.0
 var last_rest := Vector3.ZERO
+var ball_mat: StandardMaterial3D   # its colour: ⚙ Options (subscribers)
 var before_putt := {}           # for the ↩ Mulligan help
 var dragging := false
 var drag_last := Vector2.ZERO
@@ -2331,6 +2332,7 @@ func _build_ball() -> void:
 	mi.mesh = _sphere(BALL_R)
 	# a thin ink outline of its own (the course's 0.025 one read as a black ring on a ball this small)
 	var bm: StandardMaterial3D = _toon(Color("#fffaf0"), false).duplicate()
+	ball_mat = bm
 	var bo: StandardMaterial3D = _outline().duplicate()
 	bo.grow_amount = 0.008
 	bm.next_pass = bo

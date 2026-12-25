@@ -42,6 +42,7 @@ const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [NEW 2026-11-24] STA
 var cloud: Node = null
 const LANDING_ART := "res://games/ancient_assassins/landing_bg.jpg"
 
+const LEAF := Color("7fe08a")
 const LEVELS := ["Easy", "Normal", "Hard", "Expert"]
 ## The six assassins (original characters; names are data, never translated).
 ## c1 = her colour (outfit), c2 = trim (bracers, headband), hair3d = hairstyle,
@@ -105,6 +106,9 @@ const OUTFITS := [
 	{"id": "emerald", "name": "Emerald", "c1": Color("128a5a"), "c2": Color("e8c860"), "price": 50},
 	{"id": "rosegold", "name": "Rose Gold", "c1": Color("e0a090"), "c2": Color("6a3a30"), "price": 50},
 	{"id": "lagoon", "name": "Lagoon", "c1": Color("1a8ac8"), "c2": Color("f4f2ee"), "price": 50},
+	# "sub": for subscribers only (money model, owner 2026-12-23); looks, never power
+	{"id": "sunstone", "name": "Sunstone", "c1": Color("ff8a3d"), "c2": Color("ffe08a"), "price": 0, "sub": true},
+	{"id": "moonpearl", "name": "Moon Pearl", "c1": Color("b9c6f2"), "c2": Color("6a4fb0"), "price": 0, "sub": true},
 	{"id": "bk_argentina", "name": "Bikini: Argentina", "tier": "Bikinis", "c1": Color("75aadb"), "price": 75, "bikini": {"pattern": 2, "cols": [Color("75aadb"), Color("ffffff"), Color("75aadb")]}},
 	{"id": "bk_usa", "name": "Bikini: USA", "tier": "Bikinis", "c1": Color("b22234"), "price": 75, "bikini": {"pattern": 5, "cols": [Color("3c3b6e"), Color("b22234"), Color("ffffff")]}},
 	{"id": "bk_brazil", "name": "Bikini: Brazil", "tier": "Bikinis", "c1": Color("009c3b"), "price": 75, "bikini": {"pattern": 4, "cols": [Color("009c3b"), Color("ffdf00"), Color("002776")]}},
@@ -230,7 +234,6 @@ var holding := false
 var hold_t := 0.0
 var drag_from := Vector2.ZERO
 var aim_from := Vector2.ZERO     # (yaw, pitch) when the finger went down
-var eagle := false
 var turn_snap: Dictionary = {}
 var pending_state = null
 ## Kill cam: a throw that will finish someone slows time and closes in.
@@ -292,6 +295,9 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and started and phase != "over" and not engine.is_over() and not _is_online() and home:
+			_on_pause()
 
 # ---------- UI ----------
 
@@ -394,7 +400,7 @@ func _build_ui() -> void:
 		online.status_changed.connect(_update_ui)
 		add_child(online)
 	var modes: Array = [
-		{"text": "📜 Contracts", "sub": "8 rivals, each tougher than the last", "key": "contract", "action": _start_contract},
+		{"text": "📜 Contracts", "sub": "Each rival is tougher than the last", "key": "contract", "action": _start_contract},
 	]
 	for i in LEVELS.size():
 		modes.append({"text": ["🙂 Easy", "😐 Normal", "😈 Hard", "👑 Expert"][i], "row": "cpu",
@@ -434,7 +440,9 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "🦅 Eagle Eye", "how": "Shows the whole flight of your throw this turn (not online).", "action": _help_eagle}],
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		# No help in a duel (money model, owner 2026-12-23; until 2026-12-24: 🦅 Eagle Eye, the whole flight of a throw).
 		"board": "Wins",
 		"board_note": "Fights won against the computer, Contracts included.",
 		"online": online,
@@ -460,10 +468,10 @@ func _defs() -> Array:
 ## A character with the outfit and hair dye picked in the Shop (only on this phone).
 ## `look` ({"outfit": id} / {"hair": id}) overrides what she wears: the Shop's try-on.
 func _dressed(d: Dictionary, look: Dictionary = {}) -> Dictionary:
-	var o := _find(OUTFITS, str(look.get("outfit", progress.get("outfit", ""))))
-	var h := _find(HAIR_DYES, str(look.get("hair", progress.get("hair", ""))))
-	var st := _find(HAIR_STYLES, str(look.get("style", progress.get("style", ""))))
-	var tt := _find(TATTOOS, str(look.get("tattoo", progress.get("tattoo", ""))))
+	var o := _find(OUTFITS, str(look.get("outfit", _worn("outfit"))))
+	var h := _find(HAIR_DYES, str(look.get("hair", _worn("hair"))))
+	var st := _find(HAIR_STYLES, str(look.get("style", _worn("style"))))
+	var tt := _find(TATTOOS, str(look.get("tattoo", _worn("tattoo"))))
 	if o.is_empty() and h.is_empty() and st.is_empty() and tt.is_empty():
 		return d
 	var c := d.duplicate()
@@ -480,6 +488,15 @@ func _dressed(d: Dictionary, look: Dictionary = {}) -> Dictionary:
 	if not tt.is_empty():
 		c["tattoo"] = int(tt.tat)
 	return c
+
+## Looks are free while subscribed (money model, owner 2026-12-23); bought ones stay for good.
+func _has(id: String) -> bool:
+	return (progress.owned as Array).has(id) or HomeKit.full_access()
+
+## What she wears in a slot; a borrowed look is put away when the subscription ends.
+func _worn(slot: String) -> String:
+	var id := str(progress.get(slot, ""))
+	return id if id == "" or _has(id) else ""
 
 func _find(list: Array, id: String) -> Dictionary:
 	for it in list:
@@ -541,10 +558,14 @@ func _build_end_panel() -> void:
 	r.add_theme_constant_override("separation", 12)
 	box.add_child(r)
 	var see := HomeKit.neon_button(tr("👁 See field"), HomeKit.BUTTON, 22, 56)
+	_bare(see, Color("f3e6c8"))
+	end_see = see
 	see.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	see.pressed.connect(_see_field)
 	r.add_child(see)
 	var hb := HomeKit.neon_button(tr("🏠 Home"), HomeKit.BUTTON, 22, 56)
+	_bare(hb, Color("f3e6c8"))
+	end_home = hb
 	hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.pressed.connect(_go_home)
 	r.add_child(hb)
@@ -568,7 +589,7 @@ func _layout_end() -> void:
 		end_margin.anchor_top = 0.0
 	else:
 		end_margin.anchor_left = 0.0
-		end_margin.anchor_top = 0.58
+		end_margin.anchor_top = 0.54   # was 0.58: See field / Home ran off the bottom of a phone
 	end_margin.anchor_right = 1.0
 	end_margin.anchor_bottom = 1.0
 	end_margin.offset_left = 0
@@ -595,7 +616,7 @@ func _pick_level(i: int) -> void:
 
 ## What the Landing shows on the right: your amazon as she is dressed now + your emote.
 func _avatar_info() -> Dictionary:
-	return {"ch": _dressed(CHARS[my_char]), "emote": str(progress.get("emote", ""))}
+	return {"ch": _dressed(CHARS[my_char]), "emote": _worn("emote")}
 
 func _wallet() -> int:
 	return int(progress.get("wallet", 0))
@@ -619,8 +640,16 @@ func _add_char_picker(box: VBoxContainer) -> void:
 		b.button_group = group
 		b.button_pressed = i == my_char
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if home.has_method("_style_toggle"):
-			home._style_toggle(b, HomeKit.BUTTON)   # the kit's picked look, as its own choice rows
+		# §19f: bare names, a gold line under yours (framed toggles until 2026-12-24)
+		HomeKit.bare_button(b, Color("f3e6c8"))
+		var line := StyleBoxFlat.new()
+		line.bg_color = Color(0, 0, 0, 0)
+		line.border_color = GOLD
+		line.border_width_bottom = 3
+		for st in ["pressed", "hover_pressed"]:
+			b.add_theme_stylebox_override(st, line)
+		for key in ["font_pressed_color", "font_hover_pressed_color"]:
+			b.add_theme_color_override(key, GOLD)
 		b.pressed.connect(_pick_char.bind(i))
 		grid.add_child(b)
 
@@ -889,10 +918,22 @@ func _open_contracts() -> void:
 	ladder_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if ui_bold:
 		ladder_info.add_theme_font_override("font", ui_bold)
-	col.add_child(ladder_info)
-	var go := HomeKit.neon_button(tr("Start"), HomeKit.GO, 30, 84)
+	var low := size.y < 620.0   # a low window (large text): the words and Start share a line
+	var go := HomeKit.neon_button(tr("Start"), HomeKit.GO, 26 if low else 30, 56 if low else 84)
+	if low:
+		trail.custom_minimum_size.y = 128
+		var foot := HBoxContainer.new()
+		foot.add_theme_constant_override("separation", 16)
+		col.add_child(foot)
+		foot.add_child(ladder_info)
+		foot.add_child(go)
+		ladder_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ladder_info.add_theme_font_size_override("font_size", 19)
+		go.custom_minimum_size.x = 260
+	else:
+		col.add_child(ladder_info)
+		col.add_child(go)
 	go.pressed.connect(_on_ladder_start.bind(ov))
-	col.add_child(go)
 	_on_ladder_pick(_next_contract())
 	home._show_overlay(ov)
 
@@ -1024,7 +1065,6 @@ func _who(i: int) -> String:
 	return tr("Player %d") % (i + 1)
 
 func _start_turn() -> void:
-	eagle = false
 	holding = false
 	turn_snap = engine.snapshot()
 	if engine.is_over():
@@ -1106,7 +1146,7 @@ func _process(delta: float) -> void:
 	weapon_row.visible = kill_zoom < 0.05 and world.intro_t < 0.0
 	if emote_btn:
 		var me := my_seat if _is_online() else 0
-		emote_btn.visible = started and str(progress.get("emote", "")) != "" and phase in ["aim", "cpu", "settle"] and not holding \
+		emote_btn.visible = started and _worn("emote") != "" and phase in ["aim", "cpu", "settle"] and not holding \
 			and throw_t[me] > 0.7 and hurt[me] <= 0.0 and world.intro_t < 0.0 and not engine.is_over()
 	if stars_t >= 0.0:
 		stars_t += real
@@ -1157,11 +1197,11 @@ func _process(delta: float) -> void:
 				_after_throw()
 	_animate()
 	var aiming := -1
-	if (phase == "aim" and _my_turn() and (holding or not held.is_empty() or eagle)) or (phase == "cpu" and cpu_ready):
+	if (phase == "aim" and _my_turn() and (holding or not held.is_empty())) or (phase == "cpu" and cpu_ready):
 		aiming = engine.turn
 	world.view3d_shake = shake
 	world.tick(real, {"view": _view_seat(), "aiming": aiming, "show_ribbon": phase == "aim" and aiming >= 0,
-		"eagle": eagle, "kill": kill_target, "zoom": kill_zoom,
+		"kill": kill_target, "zoom": kill_zoom,
 		"chase": phase in ["fly", "settle"] and not engine.is_over(),
 		"ghost": engine.turn if phase == "aim" and _my_turn() else -1,
 		"my_aim": phase == "aim" and _my_turn(),
@@ -1170,7 +1210,7 @@ func _process(delta: float) -> void:
 
 func _on_emote() -> void:
 	var me := my_seat if _is_online() else 0
-	var id := str(progress.get("emote", ""))
+	var id := _worn("emote")
 	if id != "" and me < world.chars.size():
 		world.chars[me].play_emote(id)
 
@@ -1180,7 +1220,7 @@ func _animate() -> void:
 	for i in 2:
 		var c = world.chars[i]
 		var f: Dictionary = engine.fighters[i]
-		c.set_dance(str(progress.get("dance", "")) if i == mine else "")   # your Shop dance
+		c.set_dance(_worn("dance") if i == mine else "")   # your Shop dance
 		if int(f.hp) <= 0:
 			c.play("death", 0.15)
 		elif phase == "over" and engine.winner == i:
@@ -1321,8 +1361,7 @@ func _game_over() -> void:
 		var won: bool = w == my_seat
 		msg = online.result_text(won)
 		_pay(ONLINE_WIN_STARS if won else LOSS_STARS)
-		msg += "
-" + _paid_text()
+		msg += "\n" + _paid_text()
 		if info:
 			info.result("win" if won else "loss", true)
 			msg += "\n" + info.summary(["Online wins", "Online losses"])
@@ -1337,7 +1376,7 @@ func _game_over() -> void:
 				var stars := 1 + (1 if hp >= AaEngine.MAX_HP / 2 else 0) + (1 if hp >= AaEngine.MAX_HP else 0)
 				progress.stars[contract] = maxi(int(progress.stars[contract]), stars)
 				_save_progress()
-				msg += "\n" + "★".repeat(stars) + "☆".repeat(3 - stars)
+				# msg += "\n" + "★".repeat(stars) + "☆".repeat(3 - stars)   # the big stars above show it
 				if contract < CONTRACTS.size() - 1:
 					end_next.text = tr("Next contract")
 		if info:
@@ -1356,8 +1395,7 @@ func _game_over() -> void:
 				info.high("Contract stars", total)
 			msg += "\n" + info.summary(["Wins", "Losses", "Best streak"])
 		_pay((WIN_STARS[clampi(cpu_level, 0, 3)] + (FLAWLESS_BONUS if hp >= AaEngine.MAX_HP else 0)) if won else LOSS_STARS)
-		msg += "
-" + _paid_text()
+		msg += "\n" + _paid_text()
 		if won and hp >= AaEngine.MAX_HP:
 			_sound("voice/flawless_victory")
 		else:
@@ -1368,6 +1406,17 @@ func _game_over() -> void:
 		if info:
 			info.add("2-player games")
 			info.celebrate(msg)
+	var low := size.y < 620.0   # a low window (large text): the title says who won, the totals are in 🏆 Records
+	if low and mode != "2p":
+		if info:
+			msg = msg.replace("\n" + info.summary(["Wins", "Losses", "Best streak"]), "")
+		for line in ["You win!", "The computer wins!"]:
+			msg = msg.replace("\n" + tr(line), "").trim_prefix(tr(line) + "\n")
+	end_label.add_theme_font_size_override("font_size", 18 if low else 22)
+	end_title.add_theme_font_size_override("font_size", 34 if low else 44)
+	(end_label.get_parent() as VBoxContainer).add_theme_constant_override("separation", 6 if low else 12)
+	for b in [end_see, end_home]:
+		(b as Button).add_theme_font_size_override("font_size", 17 if low else 22)
 	end_label.text = msg
 	# The headline, the Contract stars, petals round the winner.
 	var won_here: bool = (w == my_seat) if _is_online() else (w == 0 if _vs_cpu() else true)
@@ -1547,7 +1596,22 @@ func _go_home() -> void:
 func _save_game() -> void:
 	if not started or engine.is_over() or _is_online() or phase == "over":
 		return
-	SaveUtil.write(SAVE_PATH, {"engine": engine.to_dict(), "mode": mode, "level": cpu_level, "contract": contract, "v": 2})
+	if phase == "settle" and (int(engine.fighters[0].hp) <= 0 or int(engine.fighters[1].hp) <= 0):
+		engine.settle()   # left in the slow motion after the last hit: the fight is decided, so it counts
+		_game_over()
+		return
+	var e = engine
+	if phase == "fly" or phase == "settle":
+		# Left while a throw is on its way: it lands in the saved copy (2026-12-24; before, Resume gave the throw back).
+		e = AaEngine.new()
+		e.from_dict(engine.to_dict())
+		e.shot = engine.shot.duplicate(true)
+		for n in 1200:
+			if e.shot.is_empty():
+				break
+			e.step(1.0 / 60.0)
+		e.settle()
+	SaveUtil.write(SAVE_PATH, {"engine": e.to_dict(), "mode": mode, "level": cpu_level, "contract": contract, "v": 2})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -1571,6 +1635,11 @@ func _load_saved_game() -> void:
 		mode = "cpu"
 	cpu_level = clampi(int(d.get("level", 1)), 0, 3)
 	contract = clampi(int(d.get("contract", 0)), 0, CONTRACTS.size() - 1)
+	if engine.is_over():   # the throw in the air when the game was left ended the fight
+		_reset_fx()
+		world.snap_camera(_view_seat())
+		_game_over()
+		return
 	_begin()
 
 func _load_progress() -> void:
@@ -1632,7 +1701,8 @@ func _ranks_cost(rank: int, n: int) -> int:
 	var t := 0
 	for k in n:
 		t += _rank_cost(rank + k)
-	return t
+	# Upgrades are gear: subscribers pay 25% fewer stars (money model, owner 2026-12-23).
+	return ceili(t * 0.75) if HomeKit.full_access() else t
 
 func _up(id: String) -> int:
 	return int((progress.get("up", {}) as Dictionary).get(id, 0))
@@ -1741,6 +1811,8 @@ func _fill_shop() -> void:
 	var note := HomeKit.label(tr("Upgrades count against the computer and online, not on 1 phone with 2 players."), 20, Color(1, 1, 1, 0.7))
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	shop_into.add_child(note)
+	if HomeKit.full_access():
+		shop_into.add_child(HomeKit.label("★ " + tr("Your prices are 25% lower while you subscribe."), 20, LEAF, true))
 	for u in UPGRADES:
 		_upgrade_row(u)
 	_group("colours", tr("Outfit colours · 50 ⭐"))
@@ -1777,6 +1849,8 @@ func _fill_shop() -> void:
 		_look_row("dance", dn, Color("7fe08a"))
 	shop_into = null
 
+var end_see: Button
+var end_home: Button
 var shop_into: VBoxContainer          # where _shop_row adds rows: the open folder
 var shop_open := {}                   # folder id -> open? (kept while the Shop is open)
 
@@ -1786,6 +1860,7 @@ func _group(id: String, title: String) -> void:
 	box.add_theme_constant_override("separation", 8)
 	box.visible = bool(shop_open.get(id, false))
 	var head := HomeKit.neon_button(("▾  " if box.visible else "▸  ") + title, GOLD, 24, 60)
+	_bare(head, GOLD)
 	head.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	head.pressed.connect(_toggle_group.bind(id, head, box, title))
 	shop_body.add_child(head)
@@ -1811,20 +1886,25 @@ func _upgrade_row(u: Dictionary) -> void:
 	var left := tr(u.name) + "\n" + tr(u.desc) + "\n" + tr("Rank %d / %d") % [lv, MAX_RANK] + "  ·  " + now
 	var maxed := lv >= MAX_RANK
 	var n1 := 1
-	var row := _shop_row(left, tr("Maxed") if maxed else "+1  %d ⭐" % _rank_cost(lv), Color.WHITE, maxed,
-		_ask_buy.bind(tr(u.name) + " +1", _rank_cost(lv), _buy_upgrade.bind(u.id, n1)), {})
+	var row := _shop_row(left, tr("Maxed") if maxed else "+1  %d ⭐" % _ranks_cost(lv, 1), Color.WHITE, maxed,
+		_ask_buy.bind(tr(u.name) + " +1", _ranks_cost(lv, 1), _buy_upgrade.bind(u.id, n1)), {})
 	if not maxed:
 		var n := mini(10, MAX_RANK - lv)
 		if n > 1:
 			var b10 := HomeKit.neon_button("+%d  %d ⭐" % [n, _ranks_cost(lv, n)], HomeKit.BUTTON, 18, 54)
-			b10.custom_minimum_size.x = 150
+			_bare(b10, LEAF)
+			b10.custom_minimum_size.x = 110
 			b10.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			b10.pressed.connect(_ask_buy.bind(tr(u.name) + " +%d" % n, _ranks_cost(lv, n), _buy_upgrade.bind(u.id, n)))
 			row.add_child(b10)
 
 func _look_row(slot: String, it: Dictionary, col: Color) -> void:
-	var owned: bool = (progress.owned as Array).has(it.id)
-	var on: bool = str(progress[slot]) == it.id
+	var owned := _has(it.id)
+	var on: bool = _worn(slot) == it.id
+	if it.get("sub", false) and not owned:   # a subscriber look: ★ opens the offer
+		if home.can_offer():
+			_shop_row(tr(it.name), "★", col, false, home.open_offer.bind({}, _wear.bind(slot, it.id)), {slot: it.id})
+		return
 	var right: String = tr("Wearing") if on else (tr("Wear") if owned else "%d ⭐" % int(it.price))
 	var act: Callable = _wear.bind(slot, it.id) if owned else _ask_buy.bind(tr(it.name), int(it.price), _buy_look.bind(slot, it.id))
 	_shop_row(tr(it.name), right, col, on, act, {slot: it.id})
@@ -1842,10 +1922,10 @@ func _shop_row(left: String, right: String, chip: Color, done: bool, action: Cal
 	for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		var sb := StyleBoxFlat.new()
 		var on: bool = state in ["pressed", "hover_pressed"]
-		sb.bg_color = Color(GOLD, 0.18) if on else Color(1, 1, 1, 0.05 if state != "hover" else 0.09)
-		sb.border_color = Color(GOLD, 0.9) if on else Color(1, 1, 1, 0.1)
-		sb.set_border_width_all(2 if on else 1)
-		sb.set_corner_radius_all(12)
+		# §19f: bare rows, a gold line under the one she is trying on (a framed plate each until 2026-12-24)
+		sb.bg_color = Color(0, 0, 0, 0)
+		sb.border_color = GOLD
+		sb.border_width_bottom = 3 if on else 0
 		pick.add_theme_stylebox_override(state, sb)
 	if not look.is_empty():
 		pick.pressed.connect(_try.bind(look, left))
@@ -1868,6 +1948,7 @@ func _shop_row(left: String, right: String, chip: Color, done: bool, action: Cal
 	sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	sw.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_child(sw)
+	sw.visible = not look.is_empty()   # an upgrade has no colour to show
 	var l := HomeKit.label(left, 22, Color.WHITE)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1878,7 +1959,8 @@ func _shop_row(left: String, right: String, chip: Color, done: bool, action: Cal
 	pick.custom_minimum_size.y = maxf(58.0, 22.0 * 1.5 * (left.count("\n") + 1) + 20.0)
 	row.add_child(pick)
 	var b := HomeKit.neon_button(right, HomeKit.BUTTON, 22, 54)
-	b.custom_minimum_size.x = 140
+	_bare(b, LEAF)
+	b.custom_minimum_size.x = 110
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.disabled = done
 	b.add_theme_color_override("font_disabled_color", GOLD)
@@ -1960,6 +2042,7 @@ func _ask_buy(name: String, price: int, buy: Callable) -> void:
 	r.add_theme_constant_override("separation", 12)
 	box.add_child(r)
 	var no := HomeKit.neon_button(tr("Cancel"), HomeKit.BUTTON, 24, 60)
+	_bare(no, Color.WHITE)
 	no.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	no.pressed.connect(_close_confirm)
 	r.add_child(no)
@@ -2007,8 +2090,8 @@ func _buy_look(slot: String, id: String) -> void:
 	var it := _find(_items(slot), id)
 	if it.is_empty():
 		return
-	if not (progress.owned as Array).has(id):
-		if not _spend(int(it.price)):
+	if not _has(id):
+		if it.get("sub", false) or not _spend(int(it.price)):
 			return
 		progress.owned.append(id)
 	_wear(slot, id)
@@ -2036,15 +2119,6 @@ func _wear(slot: String, id: String) -> void:
 	shop_try = {}
 	_fill_shop()
 	_show_try()
-
-# ---------- helps (STANDARDS §17) ----------
-
-## 🦅 Eagle Eye: the whole flight of this turn's throw, wind included.
-func _help_eagle() -> bool:
-	if not started or _is_online() or phase != "aim" or not _my_turn() or eagle:
-		return false
-	eagle = true
-	return true
 
 # ---------- skins ----------
 
@@ -2104,31 +2178,36 @@ func _load_fonts() -> void:
 		title_font = ui_bold
 
 ## Dark glass, round, gold edge when picked; pressed sinks a little.
-func _style_button(b: Button, picked: bool, fs: int, radius: int) -> void:
+func _style_button(b: Button, picked: bool, fs: int, _radius: int) -> void:
 	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.06, 0.04, 0.03, 0.62 if st != "pressed" else 0.8)
-		sb.border_color = Color(GOLD, 0.95) if picked else Color(1, 1, 1, 0.28)
-		sb.set_border_width_all(3 if picked else 1)
-		sb.set_corner_radius_all(radius)
-		sb.shadow_color = Color(GOLD, 0.45) if picked else Color(0, 0, 0, 0.35)
-		sb.shadow_size = 10 if picked else 6
+		# §19f: no chip behind it (a framed one until 2026-12-24); the weapon in hand has a gold line under it
+		sb.bg_color = Color(0, 0, 0, 0)
+		sb.border_color = GOLD
+		sb.border_width_bottom = 4 if picked else 0
 		sb.set_content_margin_all(6)
 		if st == "pressed":
 			sb.content_margin_top = 9
 		if st == "focus":
 			sb.draw_center = false
 			sb.set_border_width_all(0)
-			sb.shadow_size = 0
 		b.add_theme_stylebox_override(st, sb)
 	if ui_bold:
 		b.add_theme_font_override("font", ui_bold)
 	b.add_theme_font_size_override("font_size", fs)
+	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	b.add_theme_constant_override("outline_size", 7)
 	b.add_theme_color_override("font_color", GOLD if picked else Color("f3e6c8"))
 	b.add_theme_color_override("font_hover_color", GOLD if picked else Color.WHITE)
 	b.add_theme_color_override("font_pressed_color", GOLD)
 	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.35))
 	b.focus_mode = Control.FOCUS_NONE
+
+## A menu button as bare text (§19f), readable over the picture.
+func _bare(b: Button, col: Color) -> void:
+	HomeKit.bare_button(b, col)
+	for key in ["font_color", "font_focus_color", "font_hover_color"]:
+		b.add_theme_color_override(key, col)
 
 ## The weapon chips: icon + ammo, the one in hand gold and a touch bigger.
 func _style_weapons() -> void:
@@ -2236,9 +2315,7 @@ func _draw_hud() -> void:
 			var pulse := 0.7 + 0.3 * sin(Time.get_ticks_msec() / 320.0)
 			var hint := tr("Hold, drag up or down, let go to throw")
 			var hfs := _fit(ui_font, hint, 18, sz.x - 60.0)
-			var hw := ui_font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, hfs).x + 36.0
-			_glass(c, Rect2(mid - hw / 2.0, sz.y * 0.78 - 22, hw, 40), 20, 0.45 * pulse, Color(GOLD, 0.35 * pulse))
-			_text(c, ui_font, Vector2(mid, sz.y * 0.78 + 5), hint, hfs, Color(1, 0.96, 0.88, pulse), HORIZONTAL_ALIGNMENT_CENTER, 600, 0)
+			_text(c, ui_font, Vector2(mid, minf(sz.y * 0.78 + 5, sz.y - 142.0)), hint, hfs, Color(1, 0.96, 0.88, pulse), HORIZONTAL_ALIGNMENT_CENTER, 600, 6)
 	if _is_online() and not engine.is_over():
 		_text(c, ui_font, Vector2(mid, sz.y - 136), online.status_text(engine.turn == my_seat, _name(engine.turn)), 18, Color.WHITE)
 	_draw_floats(c)
@@ -2431,3 +2508,24 @@ func _draw_vs(c: CanvasItem, sz: Vector2) -> void:
 	if mode == "contract":
 		_text(c, ui_bold, Vector2(sz.x / 2.0, y - 90), tr("Contract %d of 8") % (contract + 1) + " · " + tr(CONTRACTS[contract].place), 18, Color(Color("f3e6c8"), a), HORIZONTAL_ALIGNMENT_CENTER, sz.x, 5)
 	_text(c, ui_font, Vector2(sz.x / 2.0, sz.y * 0.8), tr("Tap to skip"), 15, Color(1, 1, 1, 0.55 * a), HORIZONTAL_ALIGNMENT_CENTER, 300, 3)
+
+# ---------- box-count / screenshot hooks (tools/box_steps.json) ----------
+
+func review_shop() -> void:
+	for id in ["up", "colours", "emote"]:
+		shop_open[id] = true
+	_fill_shop()
+
+func review_ask() -> void:
+	progress.wallet = 500
+	_ask_buy("Ember", 50, _close_confirm)
+
+func review_play() -> void:
+	contract_pick = 0
+	home.play_now(_start_contract)
+	world.intro_t = -1.0
+
+func review_result() -> void:
+	engine.fighters[1].hp = 0
+	engine.settle()
+	_game_over()

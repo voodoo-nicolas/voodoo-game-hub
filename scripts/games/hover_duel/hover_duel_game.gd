@@ -65,6 +65,8 @@ var started := false
 var result_recorded := false
 var over_t: float = 0.0
 var camp: Dictionary = {"reached": 0, "stars": {}}
+var resumed_tally: Dictionary = {}
+var again_btn: Button
 var hangar: Dictionary = {"credits": 0, "owned": ["skimmer"], "ups": {}, "ship": "skimmer"}
 var goals = Goals.new()
 var tally: Dictionary = {}    # this battle, for the objectives (see hover_duel_goals.gd)
@@ -132,6 +134,8 @@ func _ready() -> void:
 		add_child(cloud)
 	_load_hangar()
 	goals.load_saved(SaveUtil.read(Goals.PATH))
+	if camp.has("hangar"):
+		_adopt(camp.hangar, camp.get("goals"))   # a fresh install that already had the account copy
 	engine.reset("valley", 1101, ["skimmer", "gnat"], [-1, 0])
 	_build_ui()
 	_rebuild_terrain()
@@ -139,6 +143,9 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and started and not engine.is_over() and home:
+			_on_pause()
 
 # ---------- UI ----------
 
@@ -217,7 +224,7 @@ func _build_ui() -> void:
 	add_child(end_dialog)
 	next_btn = _find_button(end_dialog, tr("Next battle"))
 	_dress_end_dialog()
-	_dress_pause(pause_btn)
+	HomeKit.bare_button(pause_btn, Color.WHITE)   # §19f: no plate (a glass one until 2026-12-24)
 	_build_briefing()
 	_add_pad()
 
@@ -248,7 +255,7 @@ func _build_ui() -> void:
 		"landing_art_alpha": 0.7,
 		"modes": modes,
 		"play": [
-			{"text": "🗺 Campaign", "sub": "12 rivals, 6 lands", "action": _open_campaign, "card": true},
+			{"text": "🗺 Campaign", "sub": "Beat the rivals one by one", "action": _open_campaign, "card": true},
 			{"text": "🤖 vs Computer", "sub": "Easy, Normal or Hard", "action": _open_vs, "card": true},
 			{"text": "🎯 Objectives", "sub": "Daily, weekly and story goals", "action": _open_goals, "card": true},
 			{"text": "🛠 Hangar", "sub": "Earn credits, buy and upgrade ships", "action": _open_hangar, "card": true},
@@ -257,26 +264,16 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "❤ Repair", "how": "Repairs your hovercraft to full armour (Campaign and vs Computer).", "action": _help_repair}],
+		"records": true,       # one 🏆 screen: leaderboard, badges, stats
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		# No help in a duel (money model, owner 2026-12-23; until 2026-12-24: ❤ Repair, back to full armour).
 		"board": "Campaign stars",
 		"board_note": "Stars earned in the Campaign: up to 3 per battle, 36 in all.",
 	})
 	add_child(home)
 	if info:
 		add_child(info)
-
-## Glass pause button: dark rounded plate, cyan edge, brighter when pressed.
-func _dress_pause(b: Button) -> void:
-	for st in ["normal", "hover", "pressed", "focus"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.03, 0.07, 0.12, 0.7 if st != "pressed" else 0.95)
-		sb.set_corner_radius_all(18)
-		sb.set_border_width_all(2)
-		sb.border_color = Color(0.4, 0.85, 1.0, 0.9 if st == "pressed" else 0.6)
-		sb.shadow_size = 6
-		sb.shadow_color = Color(0.2, 0.7, 1.0, 0.25)
-		b.add_theme_stylebox_override(st, sb)
-	b.pivot_offset = Vector2(36, 30)
 
 ## End-of-battle panel: a big coloured title and a glass panel edge.
 func _dress_end_dialog() -> void:
@@ -298,6 +295,23 @@ func _dress_end_dialog() -> void:
 	sb.shadow_color = Color(0.2, 0.7, 1.0, 0.3)
 	sb.set_content_margin_all(24)
 	panel.add_theme_stylebox_override("panel", sb)
+	again_btn = _find_button(end_dialog, tr("Play Again"))
+	_bare(_find_button(end_dialog, tr("🏠 %s Home") % tr(TITLE_FOR_HOME)), Color.WHITE)
+
+## A button as bare text (§19f), readable over the map; dim when it can't be pressed.
+func _bare(b: Button, col: Color, line := false) -> void:
+	HomeKit.bare_button(b, col, line)
+	for key in ["font_color", "font_focus_color", "font_hover_color"]:
+		b.add_theme_color_override(key, col)
+	b.add_theme_color_override("font_disabled_color", Color(0.75, 0.8, 0.88, 0.55))
+
+## The result card keeps one box: Next battle when there is one, else Play Again.
+func _dress_again() -> void:
+	if next_btn.visible:
+		_bare(again_btn, Color.WHITE)
+		return
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		again_btn.remove_theme_stylebox_override(st)
 
 func _find_button(n: Node, text: String) -> Button:
 	for ch in n.get_children():
@@ -397,6 +411,9 @@ func _begin() -> void:
 	fingers.clear()
 	end_dialog.visible = false
 	tally = {"battles": 1}
+	if not resumed_tally.is_empty():   # Resume: the hits so far still count for the objectives
+		tally = resumed_tally
+		resumed_tally = {}
 	briefing = false
 	brief_dialog.visible = false
 	if mode == "campaign" and engine.time <= 0.0:
@@ -506,6 +523,48 @@ func _load_campaign() -> void:
 	if d is Dictionary:
 		camp.reached = int(d.get("reached", 0))
 		camp.stars = d.get("stars", {})
+		if d.get("done", false):   # it was saved but never read back: the story started over
+			camp["done"] = true
+		if d.get("hangar") is Dictionary:
+			camp["hangar"] = d.hangar
+			camp["goals"] = d.get("goals", {})
+			if is_node_ready():
+				_adopt(d.hangar, d.get("goals"))
+
+## Everything earned so far in credits: what is in hand plus the list price of ships and upgrades.
+static func _worth(h) -> int:
+	if not h is Dictionary:
+		return 0
+	var n := maxi(0, int(h.get("credits", 0)))
+	for t in h.get("owned", []):
+		if E.CRAFTS.has(str(t)):
+			n += E.price(str(t))
+	var ups = h.get("ups", {})
+	if ups is Dictionary:
+		for t in ups:
+			if E.CRAFTS.has(str(t)) and ups[t] is Dictionary:
+				for st in ups[t]:
+					for lv in mini(int(ups[t][st]), E.UP_MAX):
+						n += E.upgrade_cost(str(t), lv)
+	return n
+
+## The account copy came in: keep the hangar and the medals that are further along (2026-12-24; before,
+## a new phone got the Campaign back but not the ships).
+func _adopt(h, g) -> void:
+	if _worth(h) > _worth(hangar):
+		SaveUtil.write(HANGAR_PATH, h)
+		_load_hangar()
+	if g is Dictionary and int(g.get("medals", 0)) > int(goals.data.medals):
+		goals.load_saved(g)
+		SaveUtil.write(Goals.PATH, goals.to_dict())
+
+## Campaign, hangar and medals in one file: the one the account keeps.
+func _save_campaign() -> void:
+	camp["hangar"] = hangar.duplicate(true)
+	camp["goals"] = goals.to_dict()
+	SaveUtil.write(CAMPAIGN_PATH, camp)
+	if cloud:
+		cloud.saved()
 
 func _total_stars() -> int:
 	var n := 0
@@ -564,6 +623,8 @@ func _open_campaign() -> void:
 		btn.custom_minimum_size = Vector2(0, 62)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		btn.add_theme_font_size_override("font_size", 22)
+		_bare(btn, Color("ffd27a") if st == 3 else Color.WHITE, n == camp.reached and st == 0)   # the next battle is underlined
 		btn.pressed.connect(_pick_battle.bind(n, parts[0]))
 		body.add_child(btn)
 	_dress_card(parts[0])
@@ -579,6 +640,7 @@ func _open_vs() -> void:
 	for i in LEVELS.size():
 		var b := HomeKit.neon_button(tr(["🙂 Easy", "😐 Normal", "😈 Hard"][i]) + "  ·  " + tr(E.CRAFTS[["gnat", "hornet", "stingray"][i]].name),
 			[HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][i], 26, 76)
+		_bare(b, [HomeKit.LIME, HomeKit.CYAN, HomeKit.PINK][i])
 		b.pressed.connect(_pick_vs.bind(i, parts[0]))
 		body.add_child(b)
 	var note := Label.new()
@@ -629,9 +691,11 @@ func _open_goals() -> void:
 	for i in Goals.PAINTS.size():
 		var pt: Array = Goals.PAINTS[i]
 		var ok: bool = goals.paint_unlocked(i)
-		var b := HomeKit.neon_button(("✔ " if int(goals.data.paint) == i else "") + tr(pt[0]) if ok else "🔒 %d 🏅" % pt[2], pt[1], 22, 62)
+		var b := HomeKit.neon_button(("✔ " if int(goals.data.paint) == i else "") + tr(pt[0]) if ok else ("★ " + tr(pt[0]) if int(pt[2]) == Goals.SUB_ONLY else "🔒 %d 🏅" % pt[2]), pt[1], 22, 62)
+		_bare(b, pt[1], int(goals.data.paint) == i and ok)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.disabled = not ok
+		b.disabled = not ok and not (int(pt[2]) == Goals.SUB_ONLY and home.can_offer())
+		b.visible = ok or int(pt[2]) != Goals.SUB_ONLY or home.can_offer()   # an app with nothing to subscribe to: no locked row
 		b.pressed.connect(_pick_paint.bind(i, parts[0]))
 		grid.add_child(b)
 	_dress_card(parts[0])
@@ -664,6 +728,9 @@ func _goal_row(body: Control, head: String, text: String, frac: float, right: St
 	box.add_child(bar)
 
 func _pick_paint(i: int, c: Control) -> void:
+	if not goals.paint_unlocked(i):
+		home.open_offer({}, _pick_paint.bind(i, c))
+		return
 	goals.data.paint = i
 	SaveUtil.write(Goals.PATH, goals.to_dict())
 	home.close_card(c)
@@ -687,6 +754,7 @@ func _feed_goals(won: bool) -> String:
 		tally["fast"] = 1
 	var done: Array = goals.add_battle(tally)
 	SaveUtil.write(Goals.PATH, goals.to_dict())
+	_save_campaign()
 	var out := ""
 	for k in done:
 		out += "\n🏅 " + (tr("Daily objective done!") if k == "daily" else tr("Weekly objective done!"))
@@ -1266,9 +1334,8 @@ func _game_over() -> void:
 				if level + 1 >= E.CAMPAIGN.size():
 					camp["done"] = true
 					msg += "\n" + tr("Campaign complete! Every rival beaten.")
-				SaveUtil.write(CAMPAIGN_PATH, camp)
+				_save_campaign()
 				if cloud:
-					cloud.saved()
 					cloud.report_completion(camp.stars.size(), E.CAMPAIGN.size())
 				next_btn.visible = level + 1 < E.CAMPAIGN.size()
 				if info:
@@ -1283,10 +1350,18 @@ func _game_over() -> void:
 			msg += "\n💰 " + tr("+%d credits (Hangar: %d)") % [earned, int(hangar.credits)]
 		if info:
 			msg += "\n" + info.summary(["Wins", "Losses", "Best streak"])
+	# a low window (large text): the title above already says who won, and the totals are in 📊
+	if size.y < 620.0 and info and mode != "duo":
+		msg = msg.replace("\n" + info.summary(["Wins", "Losses", "Best streak"]), "")
+		if won:
+			msg = msg.trim_prefix(tr("You win!") + "\n")
+	end_title.add_theme_font_size_override("font_size", 40 if size.y < 620.0 else 56)
+	end_title.get_parent().add_theme_constant_override("separation", 8 if size.y < 620.0 else 16)
 	end_dialog.get_meta("message_label").text = msg
 	var win_title := w == 0 or (mode == "duo" and w < 2)
 	end_title.text = tr("VICTORY") if win_title else (tr("DRAW") if w == 2 else tr("DEFEAT"))
 	end_title.add_theme_color_override("font_color", Color("5be36a") if win_title else (Color("ffd27a") if w == 2 else Color("ff5a3a")))
+	_dress_again()
 	end_dialog.visible = true
 	end_title.pivot_offset = end_title.size / 2.0
 	end_title.scale = Vector2(1.6, 1.6)
@@ -2014,7 +2089,7 @@ func _draw_hud() -> void:
 		if engine.abilities.has("mine"):
 			chips.append(["mine", str(cr.mines)])
 		if engine.abilities.has("boost"):
-			chips.append(["boost", ("%.0f" % ceilf(cr.boost_cd)) if cr.boost_cd > 0.0 else tr("ready")])
+			chips.append(["boost", ("%.0f" % ceilf(cr.boost_cd)) if cr.boost_cd > 0.0 else tr("Ready")])
 		if cr.shield > 0.0:
 			chips.append(["shield", ""])
 		# Glass panel with a team-coloured edge (red pulse when armour is low).
@@ -2176,9 +2251,12 @@ func _go_home() -> void:
 	home.go_home()
 
 func _save_game() -> void:
+	if started and engine.is_over() and not result_recorded:
+		_game_over()   # left in the slow motion after the last hit: it counts (an older save could bring the battle back)
+		return
 	if not started or engine.is_over():
 		return
-	SaveUtil.write(SAVE_PATH, {"engine": engine.to_dict(), "mode": mode, "level": level})
+	SaveUtil.write(SAVE_PATH, {"engine": engine.to_dict(), "mode": mode, "level": level, "tally": tally})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -2200,6 +2278,7 @@ func _load_saved_game() -> void:
 	mode = str(d.get("mode", "cpu"))
 	level = int(d.get("level", 0))
 	engine.from_dict(d.engine)
+	resumed_tally = d.tally if d.get("tally") is Dictionary else {}
 	_begin()
 
 # ---------- sound / helps ----------
@@ -2241,15 +2320,6 @@ func _music(what: String, style: String, index: int = 0, fade: float = 1.5) -> v
 			if m.has_method("stop"):
 				m.stop(fade)
 
-## ❤ help (Campaign and vs Computer): armour back to full.
-func _help_repair() -> bool:
-	if not started or mode == "duo" or engine.is_over():
-		return false
-	if engine.repair(0):
-		SoundLib.play(self, "reward/powerup")
-		return true
-	return false
-
 # ---------- hangar: credits, ships, upgrades ----------
 
 const STAT_NAMES := {"attack": "Attack", "armor": "Armor", "accel": "Acceleration", "speed": "Top speed", "handling": "Handling"}
@@ -2271,6 +2341,13 @@ func _load_hangar() -> void:
 
 func _save_hangar() -> void:
 	SaveUtil.write(HANGAR_PATH, hangar)
+	_save_campaign()
+
+## Ships and upgrades are gear: subscribers pay 25% fewer credits (money model, owner 2026-12-23).
+const SUB_PRICE := 0.75
+
+static func _cost(n: int) -> int:
+	return int(round(n * SUB_PRICE)) if HomeKit.full_access() else n
 
 func _my_ship() -> String:
 	return hangar.ship
@@ -2318,6 +2395,8 @@ func _open_hangar() -> void:
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.modulate = Color(1, 1, 1, 0.8)
 	body.add_child(note)
+	if HomeKit.full_access():
+		body.add_child(HomeKit.label("★ " + tr("Your prices are 25% lower while you subscribe."), 20, HomeKit.LIME, true))
 	for type in E.HANGAR:
 		_hangar_row(body, type, parts[0])
 	_dress_card(parts[0])
@@ -2334,6 +2413,11 @@ func _hangar_row(body: Control, type: String, card: Control) -> void:
 	sb.set_border_width_all(3 if flying else 2)
 	sb.set_corner_radius_all(12)
 	sb.set_content_margin_all(12)
+	# §19f: no frame per ship (one each until 2026-12-24); a line on top parts them, green = the ship you fly
+	sb.bg_color.a = 0.0
+	sb.set_border_width_all(0)
+	sb.border_width_top = 3 if flying else 1
+	sb.set_corner_radius_all(0)
 	panel.add_theme_stylebox_override("panel", sb)
 	body.add_child(panel)
 	var col := VBoxContainer.new()
@@ -2346,7 +2430,7 @@ func _hangar_row(body: Control, type: String, card: Control) -> void:
 	elif owned:
 		tag = "  ·  " + tr("Owned")
 	else:
-		tag = "  ·  💰 %d" % E.price(type)
+		tag = "  ·  💰 %d" % _cost(E.price(type))
 	title.text = tr(E.CRAFTS[type].name) + tag
 	title.add_theme_font_size_override("font_size", 26)
 	col.add_child(title)
@@ -2355,14 +2439,16 @@ func _hangar_row(body: Control, type: String, card: Control) -> void:
 	pic.draw.connect(_draw_hangar_pic.bind(pic, type))
 	col.add_child(pic)
 	if not owned:
-		var price: int = E.price(type)
+		var price: int = _cost(E.price(type))
 		var b := HomeKit.neon_button(tr("Buy") + "  💰 %d" % price, HomeKit.LIME, 22, 60)
+		_bare(b, HomeKit.LIME)
 		b.disabled = int(hangar.credits) < price
 		b.pressed.connect(_buy_ship.bind(type, card))
 		col.add_child(b)
 		return
 	if not flying:
 		var f := HomeKit.neon_button("🚀 " + tr("Fly this ship"), HomeKit.LIME, 22, 60)
+		_bare(f, HomeKit.LIME)
 		f.pressed.connect(_fly_ship.bind(type, card))
 		col.add_child(f)
 	var grid := GridContainer.new()
@@ -2376,9 +2462,11 @@ func _hangar_row(body: Control, type: String, card: Control) -> void:
 		var txt := "⬆ " + tr(STAT_NAMES[st]) + "  " + tr("Lv %d/%d") % [lv, E.UP_MAX]
 		var cost := 0
 		if lv < E.UP_MAX:
-			cost = E.upgrade_cost(type, lv)
+			cost = _cost(E.upgrade_cost(type, lv))
 			txt += "  💰 %d" % cost
 		var u := HomeKit.neon_button(txt, HomeKit.CYAN, 18, 54)
+		_bare(u, HomeKit.CYAN)
+		u.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		u.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		u.disabled = lv >= E.UP_MAX or int(hangar.credits) < cost
 		u.pressed.connect(_upgrade.bind(type, st, card))
@@ -2415,7 +2503,7 @@ func _draw_hangar_pic(c: Control, type: String) -> void:
 		c.draw_string(font, Vector2(x0 + bw + 8, by + rh * 0.3), num, HORIZONTAL_ALIGNMENT_LEFT, 44, 18, Color.WHITE)
 
 func _buy_ship(type: String, card: Control) -> void:
-	var price: int = E.price(type)
+	var price: int = _cost(E.price(type))
 	if hangar.owned.has(type) or int(hangar.credits) < price:
 		return
 	hangar.credits = int(hangar.credits) - price
@@ -2436,7 +2524,7 @@ func _upgrade(type: String, st: String, card: Control) -> void:
 	var lv := int(ups.get(st, 0))
 	if lv >= E.UP_MAX:
 		return
-	var cost: int = E.upgrade_cost(type, lv)
+	var cost: int = _cost(E.upgrade_cost(type, lv))
 	if int(hangar.credits) < cost:
 		return
 	hangar.credits = int(hangar.credits) - cost
@@ -2457,4 +2545,23 @@ func _progress_score(d: Dictionary) -> int:
 	if st is Dictionary:
 		for k in st:
 			n += int(st[k])
-	return int(d.get("reached", 0)) * 1000 + n
+	return (int(d.get("reached", 0)) * 1000 + n) * 100000 + mini(_worth(d.get("hangar")), 99999)   # same Campaign: the richer hangar
+
+# ---------- box-count / screenshot hooks (tools/box_steps.json) ----------
+
+func review_brief() -> void:
+	home.play_now(_start_campaign.bind(3))
+
+func review_play() -> void:
+	_end_briefing()
+
+func review_result() -> void:
+	engine.crafts[1].alive = false
+	engine.crafts[1].hp = 0.0
+	engine.winner = 0
+	_game_over()
+
+func review_campaign() -> void:
+	end_dialog.visible = false
+	home.show_home()
+	_open_campaign()

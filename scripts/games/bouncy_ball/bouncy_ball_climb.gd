@@ -325,6 +325,20 @@ func _land(i: int, ev: Array) -> void:
 		won = true
 		ev.append("won")
 
+## ❤ Continue: one heart, back on the last safe ledge.
+func go_on() -> void:
+	over = false
+	hearts = 1
+	hurt_t = 1.5
+	buffer_t = 0.0
+	input = 0.0
+	s = ledges[safe].s
+	y = ledges[safe].y + BALL_R
+	vy = 0.0
+	vs = 0.0
+	ground = safe
+	air_t = 0.0
+
 ## A heart lost (spikes, a long fall). respawn = put the ball back on the safe ledge.
 func _hurt(ev: Array, respawn: bool) -> void:
 	if hurt_t > 0.0 and not respawn:

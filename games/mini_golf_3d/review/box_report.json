@@ -1,6 +1,6 @@
 {
- "hash": "784de7fe4a05b9e9",
- "date": "2026-12-23",
+ "hash": "b9ee012362920f7e",
+ "date": "2026-12-25",
  "screens": [
   {
    "id": "landing",
@@ -32,8 +32,10 @@
   },
   {
    "id": "pause",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "HIT (Button)"
+   ],
    "run": "phone 405x720"
   },
   {
@@ -74,8 +76,10 @@
   },
   {
    "id": "pause",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "HIT (Button)"
+   ],
    "run": "landscape 1280x720"
   },
   {
@@ -116,8 +120,10 @@
   },
   {
    "id": "pause",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "HIT (Button)"
+   ],
    "run": "PC 1540x720"
   },
   {
