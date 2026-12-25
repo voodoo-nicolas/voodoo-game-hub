@@ -957,7 +957,7 @@ class MenuLanding extends Control:
 			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		b.tooltip_text = str(e.nm)
 		b.pressed.connect(e.cb)
-		var icon: bool = (e.kind == "util" and _util_icons()) or (e.kind == "hub" and style in ["ghost", "monument", "split", "marquee", "bento", "crest", "holo", "ransom", "stagger", "diamond"])
+		var icon: bool = (e.kind == "util" and _util_icons()) or (e.kind == "hub" and style in ["ghost", "monument", "split", "marquee", "bento", "crest", "holo", "ransom", "stagger", "diamond", "stickers"])
 		e["icon"] = icon
 		if icon:
 			var fr := Frame.new()
@@ -1436,8 +1436,15 @@ class MenuLanding extends Control:
 		var s := clampf(minf(W, H) * 0.085, 48.0, 64.0)
 		var foot := H - pad - s - 28.0
 		var top := bottom + 14.0
+		foot -= float(kit.cfg.get("ring_foot", 0.0))   # optional: room the game keeps for its own switch above the icons
+		var few := mains.size() <= 2   # 2026-12-24: one or two rows get a big ring with the drawing beside or above it (was a tiny ring on an empty screen)
+		var ltop := top
+		if few and not wide:
+			top += (foot - top) * 0.52
 		var pitch := clampf((foot - top) / (float(maxi(1, mains.size())) + 0.6), 48.0, H * 0.1)
 		var fs := int(clampf(pitch * 0.4, 18.0, 30.0))
+		if few:
+			top += maxf(0.0, (foot - top - pitch * (float(mains.size()) + 0.3)) * 0.5)
 		var y := top
 		var rw := minf(W * 0.8, 520.0)
 		for i in mains.size():
@@ -1450,8 +1457,17 @@ class MenuLanding extends Control:
 			y += p
 		var mid := (top + y) * 0.5
 		var d := minf(minf(W * 0.92, (y - top) * 1.35), H * 0.8)
+		if few:
+			d = minf(foot - (ltop if wide else ltop + (foot - ltop) * 0.5), W * 0.6)
 		back.ring = Rect2(W * 0.5 - d * 0.5, mid - d * 0.5, d, d)
-		_put_logo(Rect2(W * 0.5 - d * 0.3, mid - d * 0.3, d * 0.6, d * 0.6))
+		if few and logo:
+			logo.modulate.a = 1.0   # it stands free, nothing on top of it
+		if not few:
+			_put_logo(Rect2(W * 0.5 - d * 0.3, mid - d * 0.3, d * 0.6, d * 0.6))
+		elif wide:
+			_put_logo(Rect2(pad, ltop, W * 0.5 - d * 0.5 - pad * 2.0, foot - ltop))
+		else:
+			_put_logo(Rect2(pad, ltop, W - pad * 2.0, (foot - ltop) * 0.48))
 		var util_w := float(utils.size()) * (s + 10.0) - 10.0
 		_icons(utils, (W - util_w) * 0.5, H - pad - s - 22.0, s, 10.0)
 		caption.position = Vector2(0, H - pad - 22.0)
@@ -1475,7 +1491,18 @@ class MenuLanding extends Control:
 		var pitch := clampf((H - bottom - pad - 10.0) / float(maxi(1, rows.size())), 48.0, H * 0.085)
 		var fs := int(clampf(pitch * 0.4, 16.0, 26.0))
 		var rw := W * 0.38 if wide else minf(W - pad * 2.0, 480.0)
-		_rows(rows, pad, bottom + 12.0, rw, pitch, fs)
+		# A low wide window (large text): the list does not fit one column, so 🏆 ⚙ and Hub stand beside the
+		# modes (until 2026-12-24 they fell off the bottom).
+		if wide and bottom + 12.0 + pitch * rows.size() > H - 8.0:
+			var half: Array = [_of(["resume", "quick", "main"]), _of(["util", "hub"])]
+			var most := maxi(half[0].size(), half[1].size())
+			pitch = clampf((H - bottom - pad - 10.0) / float(maxi(1, most)), 40.0, 62.0)
+			fs = int(clampf(pitch * 0.4, 16.0, 26.0))
+			var cw := W * 0.32
+			for i in 2:
+				_rows(half[i], pad + i * (cw + 14.0), bottom + 12.0, cw, pitch, fs)
+		else:
+			_rows(rows, pad, bottom + 12.0, rw, pitch, fs)
 		if wide:
 			_put_logo(Rect2(W * 0.46, H * 0.1, W * 0.52, H * 0.85))
 		else:
@@ -1635,7 +1662,7 @@ class MenuLanding extends Control:
 			var badge_w := 140.0
 			if wide:
 				var ms := minf(minf(W * 0.24, H * 0.42), (W - base_w) * 0.5 - pad * 2.0)
-				_put_logo(Rect2(pad * 2.0, (H - ms) * 0.5, ms, ms) if ms > 60.0 else Rect2())
+				_put_logo(Rect2(pad * 2.0, maxf((H - ms) * 0.5, bottom + 14.0), ms, ms) if ms > 60.0 else Rect2())   # never on the tagline
 			else:
 				var y_end := y - gap + 8.0
 				var room := H - pad - hub_h - 8.0 - y_end
@@ -1778,7 +1805,7 @@ class MenuLanding extends Control:
 		var area: Rect2
 		if wide:
 			area = Rect2(W * 0.48, pad, W * 0.52 - pad, H - pad * 2.0)
-			_put_logo(Rect2(pad, bottom + 10.0, W * 0.42, H - bottom - pad - 10.0))
+			_put_logo(Rect2(pad, bottom + 10.0, W * 0.42, H - bottom - pad - 54.0))   # 44 of it: the footer line under the drawing
 		else:
 			area = Rect2(pad, bottom + 14.0, W - pad * 2.0, H - bottom - pad - 14.0)
 			_put_logo(Rect2())
@@ -1820,8 +1847,9 @@ class MenuLanding extends Control:
 	## S11 Sticker Board
 	func _lay_stickers(W: float, H: float, wide: bool) -> void:
 		var pad := 22.0
-		var mains := _of(["resume", "quick", "main", "hub"])
-		var utils := _of(["util"])
+		# (until 2026-12-24 the Hub button was a sticker under PLAY: it landed on the faces in the owner's pictures)
+		var mains := _of(["resume", "quick", "main"])
+		var utils := _of(["util", "hub"])
 		_tint_icons(utils)
 		var tw := W - pad * 2.0
 		var bottom := _place_title(Rect2(pad, pad + 4.0, tw, H * (0.22 if wide else 0.16)))
@@ -1837,7 +1865,7 @@ class MenuLanding extends Control:
 		var bh := clampf((foot - bottom - 20.0 - gap * float(rows)) / float(maxi(1, rows)), 54.0, 90.0)
 		var bw := minf(W * (0.34 if cols == 2 else 0.72), 440.0)
 		var total_h := bh * float(rows) + gap * float(rows - 1)
-		var top := bottom + 20.0 + maxf(0.0, (foot - bottom - 20.0 - total_h) * 0.4)
+		var top := bottom + 20.0 + maxf(0.0, (foot - bottom - 20.0 - total_h) * (0.12 if n == 1 else 0.4))   # one button: high up, clear of the picture
 		var fs := int(clampf(bh * 0.34, 18.0, 30.0))
 		for i in n:
 			var e: Dictionary = mains[i]

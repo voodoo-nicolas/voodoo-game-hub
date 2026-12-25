@@ -14,7 +14,7 @@ const HOW := [
 	"Pot one of your balls and you shoot again. Otherwise it's the other player's turn.",
 	"Fouls give the other player ball in hand — they drag the white ball anywhere, then shoot: potting the white, hitting nothing, or hitting a ball that isn't yours first.",
 	"Pot the 8 after clearing your group to win. Pot it early — or foul while potting it — and you lose. An 8 potted on the break comes back to its spot.",
-	"⏸ pauses; Resume on the Home screen sets the table up as it was before the last shot.",
+	"⏸ pauses; Resume on the Home screen carries on where you left. If you leave while the balls roll, that shot is played out when you come back.",
 ]
 const TIPS := [
 	"Thin cuts are hard: pick balls that are nearly straight in line with a pocket.",
