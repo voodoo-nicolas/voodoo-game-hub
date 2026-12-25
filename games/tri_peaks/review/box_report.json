@@ -84,11 +84,10 @@
   },
   {
    "id": "end",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@39 (PanelContainer)",
-    "New deal (Button)",
-    "@PanelContainer@183 (PanelContainer)"
+    "New deal (Button)"
    ],
    "run": "PC 1540x720"
   }

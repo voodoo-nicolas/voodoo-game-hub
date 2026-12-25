@@ -1,6 +1,6 @@
 {
  "hash": "c9236958e836d3db",
- "date": "2026-12-24",
+ "date": "2026-12-25",
  "screens": [
   {
    "id": "landing",
@@ -78,14 +78,20 @@
   },
   {
    "id": "play",
-   "boxes": 0,
-   "names": [],
+   "boxes": 2,
+   "names": [
+    "Call 20 (Button)",
+    "Raise to 40 (Button)"
+   ],
    "run": "landscape 1280x720"
   },
   {
    "id": "pause",
-   "boxes": 0,
-   "names": [],
+   "boxes": 2,
+   "names": [
+    "Call 20 (Button)",
+    "Raise to 40 (Button)"
+   ],
    "run": "landscape 1280x720"
   },
   {
@@ -144,7 +150,7 @@
    "id": "play",
    "boxes": 2,
    "names": [
-    "Call 20 (Button)",
+    "Call 10 (Button)",
     "Raise to 40 (Button)"
    ],
    "run": "PC 1540x720"
@@ -153,7 +159,7 @@
    "id": "pause",
    "boxes": 2,
    "names": [
-    "Call 20 (Button)",
+    "Call 10 (Button)",
     "Raise to 40 (Button)"
    ],
    "run": "PC 1540x720"
