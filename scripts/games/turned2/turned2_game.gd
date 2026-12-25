@@ -41,6 +41,7 @@ var _box: SubViewportContainer = null
 var _view: SubViewport = null
 var _kit_was_up := true
 var _reader: Thread = null
+var _no_pictures := false           # the file is missing or broken: play goes on with plain surfaces, never waits for ever
 var _arrays: Array = []            # the surface pictures, once they are read
 var _wanted := ""                  # "new" / "resume": waits for the pictures
 var _wait_t := 0.0
@@ -152,6 +153,7 @@ func _read_pictures() -> void:
 		_reader.wait_to_finish()
 	if OS.has_feature("web"):                    # no threads in a browser
 		_arrays = Mats.load_arrays(Mats.size_for(level))
+		_no_pictures = _arrays.is_empty()
 		return
 	_reader = Thread.new()
 	_reader.start(Mats.load_arrays.bind(Mats.size_for(level)))
@@ -162,7 +164,10 @@ func pictures_ready() -> bool:
 	if _reader != null and _reader.is_started() and not _reader.is_alive():
 		_arrays = _reader.wait_to_finish()
 		_reader = null
-	return not _arrays.is_empty()
+		_no_pictures = _arrays.is_empty()
+		if _no_pictures:
+			push_error("turned2: no surface pictures (%s)" % Mats.PAK)
+	return _no_pictures or not _arrays.is_empty()
 
 # ---------------------------------------------------------------- starting the world
 

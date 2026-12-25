@@ -1126,6 +1126,7 @@ def validate() -> tuple[list[str], list[str]]:
     warnings += w_dl
     master = json.loads(I18N_MASTER.read_text(encoding="utf-8")) if I18N_MASTER.is_file() else {}
     warnings += hub_lints.lint_untranslated(live, _display_literals, master)   # §11.2: the reader guesses, so a look
+    errors += hub_lints.lint_raw_files(live, (ROOT / "export_presets.cfg").read_text(encoding="utf-8"))   # a raw data file the PC build would leave out
     e_bx, w_bx = hub_lints.lint_box_reports(live, box_hash)   # §19f, counted by `hub.py boxes <id>`
     errors += e_bx
     warnings += w_bx

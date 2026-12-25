@@ -360,5 +360,22 @@ class HubPy(unittest.TestCase):
         self.assertEqual(self.hub._display_literals(root / "menu.gd"), [])
 
 
+class RawFiles(unittest.TestCase):
+    PRESETS = '[preset.0]\nname="A"\ninclude_filter="games/*"\n[preset.1]\nname="WindowsTest"\ninclude_filter="{}"\n'
+
+    def repo(self):
+        return make_repo({"scripts/games/foo/foo_art.gd": 'const P := "res://games/foo/tex/all.pak"\nconst Q := "res://games/foo/gone.bin"\n',
+                          "games/foo/tex/all.pak": "x"})
+
+    def test_left_out_is_found(self):
+        out = L.lint_raw_files(["foo"], self.PRESETS.format("scripts/games/*/*.json"), self.repo())
+        self.assertEqual(len(out), 1)
+        self.assertIn("games/foo/tex/all.pak", out[0])
+        self.assertIn("include_filter", out[0])
+
+    def test_listed_is_fine(self):
+        self.assertEqual(L.lint_raw_files(["foo"], self.PRESETS.format("scripts/games/*/*.json, games/*.pak"), self.repo()), [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
