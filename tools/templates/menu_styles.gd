@@ -1491,7 +1491,18 @@ class MenuLanding extends Control:
 		var pitch := clampf((H - bottom - pad - 10.0) / float(maxi(1, rows.size())), 48.0, H * 0.085)
 		var fs := int(clampf(pitch * 0.4, 16.0, 26.0))
 		var rw := W * 0.38 if wide else minf(W - pad * 2.0, 480.0)
-		_rows(rows, pad, bottom + 12.0, rw, pitch, fs)
+		# A low wide window (large text): the list does not fit one column, so 🏆 ⚙ and Hub stand beside the
+		# modes (until 2026-12-24 they fell off the bottom).
+		if wide and bottom + 12.0 + pitch * rows.size() > H - 8.0:
+			var half: Array = [_of(["resume", "quick", "main"]), _of(["util", "hub"])]
+			var most := maxi(half[0].size(), half[1].size())
+			pitch = clampf((H - bottom - pad - 10.0) / float(maxi(1, most)), 40.0, 62.0)
+			fs = int(clampf(pitch * 0.4, 16.0, 26.0))
+			var cw := W * 0.32
+			for i in 2:
+				_rows(half[i], pad + i * (cw + 14.0), bottom + 12.0, cw, pitch, fs)
+		else:
+			_rows(rows, pad, bottom + 12.0, rw, pitch, fs)
 		if wide:
 			_put_logo(Rect2(W * 0.46, H * 0.1, W * 0.52, H * 0.85))
 		else:
