@@ -7,6 +7,7 @@ extends Control
 const MenuStyles = preload("res://scripts/games/morris/menu_styles.gd")
 const MorrisEngine = preload("res://scripts/games/morris/morris_engine.gd")
 const HomeKit = preload("res://scripts/games/morris/home_kit.gd")
+const Extras = preload("res://scripts/games/morris/game_extras.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -34,7 +35,10 @@ const LIB_SOUNDS := {"place": "impact/wood_light", "capture": "impact/wood_heavy
 
 var result_recorded := false  # this game's result is already in the stats
 var info = null  # GameInfo; null on apps without it, so guard every use
+var help_btn: Button
+var helped := false   # a 💡 was used in this puzzle: it sets no records, for anybody
 var home  # HomeKit: Home screen + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: MorrisEngine
 var board: Control
 var status_label: Label
@@ -44,6 +48,7 @@ var end_dialog: ColorRect
 var selected: int = -1
 var must_remove := false
 var difficulty_btn: Button
+var level_box: Control
 var depth: int = 2
 ## Two players on one phone: Black is a person, not the computer.
 var two_player := false
@@ -67,6 +72,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -86,19 +93,28 @@ func _build_ui() -> void:
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
+	extras.bare([hub_btn])   # §19f: no boxes
 	bar.add_child(hub_btn)
 	var title := Label.new()
 	title.text = tr("✳️ Nine Men's Morris")
-	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_font_size_override("font_size", 25)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_move))
+	bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.add_theme_font_size_override("font_size", 26)
 	restart_btn.pressed.connect(_start_new_game)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	status_label = Label.new()
@@ -130,7 +146,10 @@ func _build_ui() -> void:
 	difficulty_btn.custom_minimum_size = Vector2(280, 64)
 	difficulty_btn.add_theme_font_size_override("font_size", 26)
 	difficulty_btn.pressed.connect(_toggle_difficulty)
+	extras.bare([difficulty_btn])
 	bottom.add_child(difficulty_btn)
+	level_box = bm
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 	cpu_timer = Timer.new()
 	cpu_timer.one_shot = true
@@ -168,6 +187,7 @@ func _start_new_game() -> void:
 	_reset_game()
 
 func _reset_game() -> void:
+	helped = false
 	started = true
 	result_recorded = false
 	cpu_timer.stop()
@@ -178,6 +198,12 @@ func _reset_game() -> void:
 	_update_labels()
 
 func _update_labels() -> void:
+	_labels()
+	info_label.text = info_label.text.replace("   ·   ", "\n")   # one side a line (it broke in the middle on a phone)
+
+func _labels() -> void:
+	if help_btn:
+		help_btn.visible = not _is_online()
 	difficulty_btn.text = tr("Computer: Hard") if depth == 3 else tr("Computer: Normal")
 	difficulty_btn.visible = not two_player and not _is_online()
 	if two_player or _is_online():
@@ -325,6 +351,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -386,6 +413,8 @@ func _draw_board() -> void:
 func _record_result(outcome: String) -> String:
 	if not info:
 		return ""
+	if helped:   # one rule for everybody: a game with a hint sets no records
+		return "\n" + tr("Played with a hint: no records.")
 	if not result_recorded:
 		result_recorded = true
 		info.result(outcome)
@@ -404,6 +433,11 @@ func _build_home() -> void:
 		"title_colors": [Color("e8d2a6"), Color("ffcf6b")],
 		"landing_colors": [Color("06090c"), Color("1e2a30")],
 		"help": preload("res://scripts/games/morris/morris_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.GOLD,
 		"subtitle": "Line up three to form a mill and take a piece.",
@@ -419,12 +453,17 @@ func _build_home() -> void:
 		"resume": _load_saved_game,
 		"resume_text": func(): var d = SaveUtil.read(SAVE_PATH); return "" if d == null else (tr("2 Players") if bool(d.get("two", false)) else tr("vs Computer")),
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Hint", "how": "The computer plays your best move for you.", "action": _help_move}],
+		"helps": [{"text": "💡 Hint", "how": "The computer plays your best move for you. That game then counts for no records.", "action": _help_move}],
 		"board": "Wins",
-		"board_note": "Games won against the computer.",
+		"board_note": "Games won against the computer without a hint, at any level.",
 		"online": online,
 	})
 	add_child(home)
+	extras.split(board, [status_label, info_label, level_box])
+	extras.setup(self, home, {"id": "morris", "in_run": func(): return started and engine.winner == 0 and not _is_online(), "hide": [board]})
+	extras.tidy(end_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -517,10 +556,11 @@ func _notification(what: int) -> void:
 
 ## Saved when a person is to move, so a computer turn replays from there.
 func _save_game() -> void:
-	if _is_online() or not started or engine.winner != 0 or not _person() or must_remove:
+	# 2026-12-25: also on the computer's turn and with a piece still to take (leaving then lost the last moves)
+	if _is_online() or not started or engine.winner != 0:
 		return
 	SaveUtil.write(SAVE_PATH, {"board": engine.board, "to_place": engine.to_place, "turn": engine.turn,
-		"quiet": engine.quiet_moves, "depth": depth, "two": two_player})
+		"quiet": engine.quiet_moves, "depth": depth, "two": two_player, "must": must_remove, "helped": helped})
 
 static func _ints(a: Variant) -> Array:
 	var out: Array = []
@@ -549,6 +589,8 @@ func _load_saved_game() -> void:
 	engine.to_place = _ints(d.to_place)
 	engine.turn = int(d.turn)
 	engine.quiet_moves = int(d.get("quiet", 0))
+	must_remove = bool(d.get("must", false))
+	helped = bool(d.get("helped", false))
 	_update_labels()
 	if not _person():
 		cpu_timer.start()
@@ -570,6 +612,7 @@ func _help_move() -> bool:
 	var m: Array = engine.best_move(3)
 	if m.is_empty():
 		return false
+	helped = true
 	selected = -1
 	turn_move = [m[0], m[1], -1]
 	var mill: bool = engine.apply_move(m[0], m[1])
@@ -582,3 +625,33 @@ func _help_move() -> bool:
 		_after_move(mill)
 	board.queue_redraw()
 	return true
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	level_box.add_theme_constant_override("margin_bottom", 8 if low else 36)
+	board.queue_redraw()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_game.bind(3, false))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_game(2, false)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	cpu_timer.stop()
+	engine.winner = HUMAN
+	_update_labels()
+	_check_game_over()
