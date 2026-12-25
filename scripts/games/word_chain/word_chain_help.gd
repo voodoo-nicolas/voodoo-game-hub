@@ -12,6 +12,8 @@ const HOW := [
 	"Against the computer: Easy only knows everyday words, Normal adds a random part of the dictionary, Hard knows every word and likes to end on awkward letters. It can still run dry on a long chain.",
 	"2 Players: pass the phone back and forth; there is no secret to hide, so the words stay on the screen.",
 	"English words only. A game in progress is kept; Resume on the Landing carries on.",
+	"A game where you used the 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The words are hidden while paused.",
 ]
 const TIPS := [
 	"End your word on a hard letter like X, Z, Q or J, so the next player has few answers.",

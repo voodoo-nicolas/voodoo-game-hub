@@ -15,6 +15,7 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 const SoundLib = preload("res://scripts/games/backgammon/sound_lib.gd")
 const SAVE_PATH := "user://backgammon_save.json"
 const HomeKit = preload("res://scripts/games/backgammon/home_kit.gd")
+const Extras = preload("res://scripts/games/backgammon/game_extras.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -38,12 +39,17 @@ const COLOR_HILITE := Color("7dff3a")
 
 var result_recorded := false  # this game's result is already in the stats
 var info = null  # GameInfo; null on apps without it, so guard every use
+var help_btn: Button
+var helped := false   # a 💡 was used in this one: it sets no records, for anybody
+var started := false  # a game is on (not just the one behind the Landing)
 var home  # HomeKit: Home screen + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: BgEngine
 var board: Control
 var status_label: Label
 var roll_btn: Button
 var undo_btn: Button
+var control_box: MarginContainer
 var cpu_timer: Timer
 var end_dialog: ColorRect
 var font: Font
@@ -72,12 +78,15 @@ func _ready() -> void:
 	_build_ui()
 	_play_music()
 	_start_new_game()
+	started = false   # only the board behind the Landing: closing the app there used to save it over the real one
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -97,6 +106,7 @@ func _build_ui() -> void:
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
+	extras.bare([hub_btn])   # §19f: no boxes
 	bar.add_child(hub_btn)
 	var title := Label.new()
 	title.text = tr("🎲 Backgammon")
@@ -104,12 +114,20 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_move))
+	bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.add_theme_font_size_override("font_size", 26)
 	restart_btn.pressed.connect(_start_new_game)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	status_label = Label.new()
@@ -126,18 +144,20 @@ func _build_ui() -> void:
 	board.resized.connect(board.queue_redraw)
 	root.add_child(board)
 
-	var controls := HBoxContainer.new()
-	controls.alignment = BoxContainer.ALIGNMENT_CENTER
-	controls.add_theme_constant_override("separation", 20)
+	var controls := HFlowContainer.new()
+	controls.alignment = FlowContainer.ALIGNMENT_CENTER
+	controls.add_theme_constant_override("h_separation", 20)
 	var cm := MarginContainer.new()
 	cm.add_theme_constant_override("margin_bottom", 30)
 	cm.add_child(controls)
 	root.add_child(cm)
+	control_box = cm
 	undo_btn = Button.new()
 	undo_btn.text = tr("↶ Undo")
 	undo_btn.custom_minimum_size = Vector2(200, 72)
 	undo_btn.add_theme_font_size_override("font_size", 28)
 	undo_btn.pressed.connect(_on_undo)
+	extras.bare([undo_btn])
 	controls.add_child(undo_btn)
 	roll_btn = Button.new()
 	roll_btn.text = tr("🎲 Roll")
@@ -157,6 +177,8 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	# §19f: Roll has nothing to do under the result; unseen, so nothing jumps.
+	end_dialog.visibility_changed.connect(func(): roll_btn.modulate.a = 0.0 if end_dialog.visible else 1.0)
 	if ResourceLoader.exists(ONLINE_MATCH_PATH):
 		online = load(ONLINE_MATCH_PATH).new("backgammon", tr(TITLE_FOR_HOME), _online_state)
 		online.started.connect(_on_online_started)
@@ -180,6 +202,8 @@ func _start_new_game() -> void:
 	_reset_game()
 
 func _reset_game() -> void:
+	started = true
+	helped = false
 	result_recorded = false
 	cpu_timer.stop()
 	engine.new_game()
@@ -197,6 +221,8 @@ func _begin_human_turn() -> void:
 ## A person's turn: White, or Black in a two-player game.
 func _begin_turn(side: int) -> void:
 	turn = side
+	if help_btn:
+		help_btn.visible = not _is_online()
 	dice = []
 	rolled = []
 	selected = -1
@@ -361,9 +387,11 @@ func _check_winner() -> bool:
 		msg = tr("You win %s!") % kinds[kind - 1]
 	else:
 		msg = tr("The computer wins %s.") % kinds[kind - 1]
-	if not two_player:
+	if not two_player and helped:   # one rule for everybody: a game with a hint sets no records
+		msg += "\n" + tr("Played with a hint: no records.")
+	elif not two_player:
 		msg += _record_result("win" if w == HUMAN else "loss")
-	if info and w == HUMAN and kind > 1 and not two_player:
+	if info and w == HUMAN and kind > 1 and not two_player and not helped:
 		info.add("Gammons won")
 	end_dialog.get_meta("message_label").text = msg
 	end_dialog.visible = true
@@ -375,7 +403,7 @@ func _check_winner() -> bool:
 # row i = point 11 - i. The bar band sits between rows 5 and 6.
 
 func _geom() -> Dictionary:
-	var tray_h := 64.0
+	var tray_h := 40.0 if extras.is_low else 64.0
 	var w: float = min(board.size.x - 24.0, 680.0)
 	var h: float = board.size.y - tray_h * 2.0 - 8.0
 	var bar_h: float = clamp(h * 0.07, 40.0, 70.0)
@@ -411,6 +439,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -590,7 +619,7 @@ func _record_result(outcome: String) -> String:
 	if not result_recorded:
 		result_recorded = true
 		info.result(outcome)
-	return "\n" + info.summary()
+	return "\n" + info.summary(["Wins", "Losses", "Gammons won"])
 
 # ---------- Home screen (home_kit.gd) ----------
 
@@ -605,6 +634,11 @@ func _build_home() -> void:
 		"title_colors": [Color("e8d2a6"), Color("c0392b")],
 		"landing_colors": [Color("0e0805"), Color("3a1e10")],
 		"help": preload("res://scripts/games/backgammon/backgammon_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.CYAN,
 		"subtitle": "Race your checkers home and bear them off first.",
@@ -618,12 +652,17 @@ func _build_home() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Hint", "how": "After you roll, the computer plays your best moves for you.", "action": _help_move}],
+		"helps": [{"text": "💡 Hint", "how": "After you roll, the computer plays your best moves for you. That game then counts for no records.", "action": _help_move}],
 		"board": "Wins",
-		"board_note": "Games won against the computer.",
+		"board_note": "Games won against the computer without a hint.",
 		"online": online,
 	})
 	add_child(home)
+	extras.split(board, [status_label, control_box], 0.62)
+	extras.setup(self, home, {"id": "backgammon", "in_run": func(): return started and turn >= 0 and not _is_online(), "hide": [board]})
+	extras.tidy(end_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -666,12 +705,12 @@ func _notification(what: int) -> void:
 
 ## The computer's turn is saved as it began, and replays from there.
 func _save_game() -> void:
-	if _is_online() or turn < 0 or engine.state.is_empty() or BgEngine.winner(engine.state) != -1:
+	if not started or _is_online() or turn < 0 or engine.state.is_empty() or BgEngine.winner(engine.state) != -1:
 		return
 	var computer_moving: bool = turn == CPU and not two_player
 	SaveUtil.write(SAVE_PATH, {
 		"state": cpu_start if computer_moving else engine.state,
-		"turn": turn, "two": two_player,
+		"turn": turn, "two": two_player, "helped": helped,
 		"dice": [] if computer_moving else dice, "rolled": [] if computer_moving else rolled,
 		"turn_start": {} if computer_moving else turn_start,
 	})
@@ -705,6 +744,7 @@ func _load_saved_game() -> void:
 		return
 	_reset_game()
 	two_player = bool(d.get("two", false))
+	helped = bool(d.get("helped", false))
 	engine.state = st
 	var t := int(d.get("turn", HUMAN))
 	if t == CPU and not two_player:
@@ -801,8 +841,44 @@ func _help_move() -> bool:
 	if _is_online() or not _is_person_turn() or dice.is_empty() or legal.is_empty():
 		return false
 	var side := turn
+	helped = true
 	for m in BgEngine.best_turn(engine.state, turn, dice):
 		if turn != side or dice.is_empty() or not legal.has(m):
 			break
 		_do_human_move(m)
 	return true
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	control_box.add_theme_constant_override("margin_bottom", 8 if low else 30)
+	board.queue_redraw()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_game.bind(false))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_game(false)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	cpu_timer.stop()
+	var s: Dictionary = engine.state.duplicate(true)
+	for i in 24:
+		s.pts[i] = 0
+	s.pts[20] = -14
+	s.off = [15, 1]
+	s.bar = [0, 0]
+	engine.state = s
+	_check_winner()

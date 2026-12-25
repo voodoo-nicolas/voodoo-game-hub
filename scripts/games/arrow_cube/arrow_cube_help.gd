@@ -19,8 +19,8 @@ const HOW := [
 	"Ram arrows (thick pink) knock the first arrow in their way off the shape and go on. Two arrows in the way stop them.",
 	"An arrow that bumps turns red until your next move.",
 	"↶ Undo takes back a move (not a heart). It matters with stops: a parked arrow can block others.",
-	"Helps: 👁 Safe lights up every arrow that can leave now. ✂ Remove takes away any arrow you pick.",
-	"Stars: 3 with no bump and no help, 2 with one, 1 otherwise. No timer: take your time.",
+	"👁 Safe lights up every arrow that can leave now. A level cleared with 👁 opens the next one, but wins no stars and sets no records.",
+	"Stars: 3 with no bump, 2 with one, 1 otherwise. No timer: take your time.",
 	# "The shapes grow and change as you go: towers, rings, gates, shapes with gaps and tunnels right through. The levels never run out.",
 	"The shapes change from level to level: towers, rings, gates, bridges, shapes with gaps and tunnels right through. The grid gets finer as you go.",
 ]

@@ -9,6 +9,7 @@ const MenuStyles = preload("res://scripts/games/word_ladder/menu_styles.gd")
 const WLEngine = preload("res://scripts/games/word_ladder/word_ladder_engine.gd")
 const HELP = preload("res://scripts/games/word_ladder/word_ladder_help.gd")
 const HomeKit = preload("res://scripts/games/word_ladder/home_kit.gd")
+const Extras = preload("res://scripts/games/word_ladder/game_extras.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const SoundLib = preload("res://scripts/games/word_ladder/sound_lib.gd")
@@ -23,7 +24,9 @@ const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 const GREEN := Color("4fa84a")
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var helped := false   # a 💡 was used in this one: it sets no records, for anybody
 var home  # HomeKit: Landing + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: WLEngine
 var bg: ColorRect
 var skin: String = "classic"
@@ -32,6 +35,7 @@ var feedback_label: Label
 var scroll: ScrollContainer
 var ladder_box: VBoxContainer
 var picker: PanelContainer
+var low_margin: MarginContainer
 var picker_grid: GridContainer
 var action_row: HBoxContainer
 var ladder_dialog: ColorRect
@@ -61,6 +65,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -80,6 +86,7 @@ func _build_ui() -> void:
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.add_theme_font_size_override("font_size", 30)
 	pause_btn.pressed.connect(_on_pause_home)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	var title := Label.new()
 	title.text = tr("🪜 Word Ladder")
@@ -92,6 +99,7 @@ func _build_ui() -> void:
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.pressed.connect(_restart)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	info_label = Label.new()
@@ -104,6 +112,7 @@ func _build_ui() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	root.add_child(scroll)
 	ladder_box = VBoxContainer.new()
+	ladder_box.set_meta("game_pieces", true)
 	ladder_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ladder_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	ladder_box.add_theme_constant_override("separation", 6)
@@ -118,6 +127,8 @@ func _build_ui() -> void:
 
 	picker = PanelContainer.new()
 	picker.visible = false
+	picker.add_theme_stylebox_override("panel", StyleBoxEmpty.new())   # §19f: letters, no frame
+	picker.set_meta("game_pieces", true)
 	var pm := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		pm.add_theme_constant_override("margin_" + side, 8)
@@ -127,6 +138,7 @@ func _build_ui() -> void:
 	picker_grid.add_theme_constant_override("h_separation", 6)
 	picker_grid.add_theme_constant_override("v_separation", 6)
 	pm.add_child(picker_grid)
+	picker_grid.set_meta("game_pieces", true)   # §19f: the counter looks at the direct parent
 	var picker_margin := MarginContainer.new()
 	picker_margin.add_theme_constant_override("margin_left", 16)
 	picker_margin.add_theme_constant_override("margin_right", 16)
@@ -136,6 +148,7 @@ func _build_ui() -> void:
 	var row_margin := MarginContainer.new()
 	row_margin.add_theme_constant_override("margin_bottom", 36)
 	root.add_child(row_margin)
+	low_margin = row_margin
 	action_row = HBoxContainer.new()
 	action_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	action_row.add_theme_constant_override("separation", 12)
@@ -176,6 +189,11 @@ func _build_ui() -> void:
 		"landing_colors": [Color("0b0a1c"), Color("231d48")],
 		"menu_font": true,
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.GOLD,
 		"subtitle": "Change one letter at a time. Every step a real word.",
@@ -186,9 +204,14 @@ func _build_ui() -> void:
 		"resume_text": _resume_text,
 		"restart": _restart,
 		"helps": [{"text": "💡 Hint", "how": "Plays the next word of a shortest ladder.", "action": _hint_now}],
-		"board_note": "Your best round: up to 100 points a ladder, less for extra steps and hints.",
+		"board_note": "Your best round without a hint: up to 100 points a ladder, less for extra steps.",
 	})
 	add_child(home)
+	extras.tidy(ladder_dialog)
+	extras.split(scroll, [feedback_label, picker_margin, row_margin], 0.95)
+	extras.setup(self, home, {"id": "word_ladder", "in_run": func(): return round_started and not engine.is_over(), "hide": [scroll]})
+	extras.tidy(end_dialog)
+	extras.fitted.connect(_on_fit)
 	home.track_help_button(hint_btn, "💡 Hint")
 	if info:
 		add_child(info)
@@ -199,11 +222,13 @@ func _button(text: String, action: Callable) -> Button:
 	b.custom_minimum_size = Vector2(150, 72)
 	b.add_theme_font_size_override("font_size", 26)
 	b.pressed.connect(action)
+	extras.bare([b])   # §19f: words, no boxes
 	return b
 
 # ---------- looks ----------
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -259,8 +284,8 @@ func _ink() -> Color:
 
 func _tile_size() -> float:
 	var n: int = WLEngine.LEVELS[engine.level].len
-	var w: float = get_viewport_rect().size.x - 60.0
-	return clampf(w / n - 8.0, 44.0, 92.0)
+	var w: float = get_viewport_rect().size.x * (0.5 if extras.is_wide else 1.0) - 60.0
+	return clampf(w / n - 8.0, 44.0, 64.0 if extras.is_low else 92.0)
 
 func _tile(ch: String, kind: String, changed: bool, idx: int) -> Control:
 	var k := _tile_size()
@@ -292,6 +317,7 @@ func _tile(ch: String, kind: String, changed: bool, idx: int) -> Control:
 
 func _word_row(word: String, prev: String, kind: String) -> Control:
 	var row := HBoxContainer.new()
+	row.set_meta("game_pieces", true)   # §19f: the counter looks at the direct parent
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 6)
 	for i in word.length():
@@ -343,7 +369,7 @@ func _update_picker() -> void:
 	if not show:
 		return
 	var cur: String = engine.chain.back()
-	var k: float = clampf((get_viewport_rect().size.x - 32.0 - 16.0 - 8.0 * 6.0) / 9.0, 36.0, 64.0)
+	var k: float = clampf((extras.side_width() - 32.0 - 16.0 - 8.0 * 6.0) / 9.0, 34.0, 64.0)
 	for ch in LETTERS:
 		var b := Button.new()
 		b.text = ch
@@ -384,7 +410,7 @@ func _on_letter(ch: String) -> void:
 
 func _on_solved() -> void:
 	var pts := engine.points_now()
-	if info:
+	if info and engine.hints == 0:
 		info.add("Ladders solved")
 		if engine.is_perfect():
 			info.add("Perfect ladders")
@@ -408,11 +434,11 @@ func _round_over() -> void:
 	SaveUtil.delete(SAVE_PATH)
 	round_started = false
 	var level_name: String = ["Easy", "Normal", "Hard"][engine.level]
-	if info:
+	if info and not helped:
 		info.add("Rounds played")
 		info.best("Best score", engine.score)
 		info.best("Best score (%s)" % level_name, engine.score)
-	end_dialog.get_meta("message_label").text = tr("Score: %d") % engine.score
+	end_dialog.get_meta("message_label").text = tr("Score: %d") % engine.score + ("\n" + tr("Played with a hint: no records.") if helped else "")
 	end_dialog.visible = true
 	_render()
 
@@ -433,6 +459,7 @@ func _hint_now() -> bool:
 	var w := engine.hint()
 	if w == "":
 		return false
+	helped = true
 	sel = -1
 	_sfx("powerup")
 	_feedback(tr("💡 Try %s") % w.to_upper(), Color(0.9, 0.8, 0.4))
@@ -472,6 +499,7 @@ func _clear_feedback() -> void:
 func _new_game(level: int) -> void:
 	SaveUtil.delete(SAVE_PATH)
 	engine.new_round(level)
+	helped = false
 	_begin_play()
 
 func _restart() -> void:
@@ -515,7 +543,9 @@ func _notification(what: int) -> void:
 func _save_game() -> void:
 	if engine == null or not round_started or engine.is_over():
 		return
-	SaveUtil.write(SAVE_PATH, engine.to_dict())
+	var d: Dictionary = engine.to_dict()
+	d["helped"] = helped
+	SaveUtil.write(SAVE_PATH, d)
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -526,6 +556,7 @@ func _load_saved_game() -> void:
 	if d == null or not engine.from_dict(d):
 		_new_game(0)
 		return
+	helped = bool(d.get("helped", false))
 	if engine.solved():
 		engine.finish_ladder()
 	if engine.is_over():
@@ -540,3 +571,33 @@ func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	low_margin.add_theme_constant_override("margin_bottom", 6 if low else 36)
+	if not engine.puzzles.is_empty():
+		_render()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_game.bind(1))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_game(0)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	while not engine.is_over():
+		engine.skip()
+	_round_over()

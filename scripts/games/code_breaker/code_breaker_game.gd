@@ -8,6 +8,7 @@ extends Control
 const MenuStyles = preload("res://scripts/games/code_breaker/menu_styles.gd")
 const CBEngine = preload("res://scripts/games/code_breaker/code_breaker_engine.gd")
 const HomeKit = preload("res://scripts/games/code_breaker/home_kit.gd")
+const Extras = preload("res://scripts/games/code_breaker/game_extras.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -25,7 +26,10 @@ const PEG_COLORS := [Color(0.93, 0.26, 0.26), Color(0.26, 0.6, 0.95), Color(0.3,
 
 var result_recorded := false  # this game's result is already in the stats
 var info = null  # GameInfo; null on apps without it, so guard every use
+var help_btn: Button
+var helped := false   # a 💡 was used in this puzzle: it sets no records, for anybody
 var home  # HomeKit: Home screen + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: CBEngine
 var board: Control
 var current: Array = []
@@ -35,6 +39,8 @@ var hint_label: Label
 ## Two players: the code master picks the secret first (setting = true).
 var two_player := false
 var setting := false
+var color_box: HBoxContainer
+var action_box: Control
 var started := false  # a game is on (not just the one behind Home)
 
 func _ready() -> void:
@@ -51,6 +57,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -70,6 +78,7 @@ func _build_ui() -> void:
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
+	extras.bare([hub_btn])   # §19f: no boxes
 	bar.add_child(hub_btn)
 	var title := Label.new()
 	title.text = tr("🧠 Code Breaker")
@@ -77,12 +86,20 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_peg))
+	bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.add_theme_font_size_override("font_size", 26)
 	restart_btn.pressed.connect(_start_new_game)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	var hint := Label.new()
@@ -131,7 +148,12 @@ func _build_ui() -> void:
 	back.custom_minimum_size = Vector2(140, 70)
 	back.add_theme_font_size_override("font_size", 30)
 	back.pressed.connect(_on_backspace)
+	extras.bare([back])
 	actions.add_child(back)
+	color_box = palette
+	palette.set_meta("game_pieces", true)
+	action_box = am
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	check_btn = Button.new()
 	check_btn.text = tr("Check")
 	check_btn.custom_minimum_size = Vector2(260, 70)
@@ -144,6 +166,8 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	# §19f: Check has nothing to do under the result; unseen, so the board does not jump.
+	end_dialog.visibility_changed.connect(func(): action_box.modulate.a = 0.0 if end_dialog.visible else 1.0)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(preload("res://scripts/games/code_breaker/code_breaker_help.gd"))
 	_build_home()
@@ -152,6 +176,7 @@ func _build_ui() -> void:
 	add_child(SettingsDrawer.new())
 
 func _start_new_game() -> void:
+	helped = false
 	result_recorded = false
 	started = true
 	engine.reset()
@@ -221,7 +246,7 @@ func _on_check() -> void:
 			msg = tr("Cracked in %d tries!") % engine.guesses.size()
 		else:
 			msg = tr("Out of tries — the code is shown at the top.")
-		if info and engine.solved and not result_recorded:
+		if info and engine.solved and not result_recorded and not helped:
 			if info.low("Fewest tries", engine.guesses.size()):
 				msg += "\n" + tr("New best!")
 		msg += _record_result("win" if engine.solved else "loss")
@@ -231,11 +256,11 @@ func _on_check() -> void:
 # ---------- drawing ----------
 
 func _row_h() -> float:
-	return min(92.0, board.size.y / (CBEngine.MAX_GUESSES + 1.3))
+	return minf(minf(92.0, board.size.y / (CBEngine.MAX_GUESSES + 1.3)), (board.size.x - 76.0) / 5.2)   # narrow windows too
 
 func _slot_center(row: int, slot: int) -> Vector2:
 	var rh := _row_h()
-	var left := board.size.x / 2.0 - 250.0
+	var left := board.size.x / 2.0 - minf(250.0, board.size.x / 2.0 - 8.0)
 	return Vector2(left + 60.0 + slot * rh * 1.05, rh * 1.3 + rh * (row + 0.5))
 
 ## Look (STANDARDS §9): "classic" = solid pegs on a wooden board (default); "voodoo" = the neon
@@ -244,6 +269,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -268,6 +294,7 @@ func _draw_board() -> void:
 		board.draw_rect(Rect2(Vector2.ZERO, board.size), HomeKit.CLASSIC.wood_frame.darkened(0.15))
 	var rh := _row_h()
 	var r := rh * 0.36
+	var hw := minf(260.0, board.size.x / 2.0 - 4.0)
 	# secret row
 	for s in CBEngine.SLOTS:
 		var c := _slot_center(-1, s) - Vector2(0, rh * 0.3)
@@ -281,9 +308,9 @@ func _draw_board() -> void:
 		var is_current: bool = row == engine.guesses.size() and not engine.is_over()
 		if is_current:
 			if _is_classic():
-				board.draw_rect(Rect2(board.size.x / 2.0 - 260.0, y - rh / 2.0 + 3, 520, rh - 6), Color(1, 1, 1, 0.12))
+				board.draw_rect(Rect2(board.size.x / 2.0 - hw, y - rh / 2.0 + 3, hw * 2.0, rh - 6), Color(1, 1, 1, 0.12))
 			else:
-				HomeKit.glow_rect(board, Rect2(board.size.x / 2.0 - 260.0, y - rh / 2.0 + 3, 520, rh - 6), HomeKit.CYAN, 1.5, 0.06)
+				HomeKit.glow_rect(board, Rect2(board.size.x / 2.0 - hw, y - rh / 2.0 + 3, hw * 2.0, rh - 6), HomeKit.CYAN, 1.5, 0.06)
 		var code: Array = []
 		if row < engine.guesses.size():
 			code = engine.guesses[row].code
@@ -334,10 +361,12 @@ func _on_board_input(event: InputEvent) -> void:
 func _record_result(outcome: String) -> String:
 	if not info:
 		return ""
+	if helped:   # one rule for everybody: a code cracked with a hint sets no records
+		return "\n" + tr("Solved with a hint: no records.")
 	if not result_recorded:
 		result_recorded = true
 		info.result(outcome)
-	return "\n" + info.summary()
+	return "\n" + info.summary(["Wins", "Losses", "Fewest tries"])
 
 # ---------- Home screen (home_kit.gd) ----------
 
@@ -353,23 +382,33 @@ func _build_home() -> void:
 		"title_colors": [Color("3ee0ff"), Color("ff3ec8"), Color("ffe14a")],
 		"landing_colors": [Color("02060a"), Color("082030")],
 		"help": preload("res://scripts/games/code_breaker/code_breaker_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.MAGENTA,
 		"subtitle": "Crack the secret 4-colour code in 10 tries.",
 		"logo": _draw_home_logo,
 		"modes": [
-			{"text": "🧠  Crack the computer's code", "sub": "Solo", "action": _new_game.bind(false)},
+			{"text": "🧠  Crack the code", "sub": "Solo", "action": _new_game.bind(false)},
 			{"text": "👥  Code master vs code breaker", "sub": "One player sets the code, the other cracks it", "multi": true, "action": _new_game.bind(true)},
 		],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": func(): return tr("Try %d of %d") % [int((SaveUtil.read(SAVE_PATH) if SaveUtil.read(SAVE_PATH) else {}).get("guesses", []).size()) + 1, CBEngine.MAX_GUESSES],
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Hint", "how": "Puts one right colour in its right spot in your guess.", "action": _help_peg}],
+		"helps": [{"text": "💡 Hint", "how": "Puts one right colour in its right spot in your guess. That code then sets no records.", "action": _help_peg}],
 		"board": "Wins",
-		"board_note": "Codes cracked on your own.",
+		"board_note": "Codes cracked on your own, without a hint.",
 	})
 	add_child(home)
+	extras.split(board, [hint_label, color_box, action_box])
+	extras.setup(self, home, {"id": "code_breaker", "in_run": func(): return started and not engine.is_over(), "hide": [board]})
+	extras.tidy(end_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -404,7 +443,7 @@ func _notification(what: int) -> void:
 func _save_game() -> void:
 	if not started or engine.is_over() or setting:
 		return
-	SaveUtil.write(SAVE_PATH, {"secret": engine.secret, "guesses": engine.guesses, "current": current, "two": two_player})
+	SaveUtil.write(SAVE_PATH, {"secret": engine.secret, "guesses": engine.guesses, "current": current, "two": two_player, "helped": helped})
 
 static func _ints(a: Variant) -> Array:
 	var out: Array = []
@@ -420,6 +459,7 @@ func _load_saved_game() -> void:
 	_start_new_game()
 	two_player = bool(d.get("two", false))
 	setting = false
+	helped = bool(d.get("helped", false))
 	engine.secret = _ints(d.secret)
 	engine.guesses = []
 	for g in d.get("guesses", []):
@@ -457,7 +497,37 @@ func _help_peg() -> bool:
 	if slots.is_empty():
 		return false
 	var i: int = slots.pick_random()
+	helped = true
 	current[i] = engine.secret[i]
 	_sfx("place")
 	_refresh()
 	return true
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	extras.pad_fit(color_box.get_children(), 6, Vector2(88, 88), 60.0, 12.0)
+	action_box.add_theme_constant_override("margin_bottom", 8 if low else 36)
+	board.queue_redraw()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_game.bind(false))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_game(false)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	current = engine.secret.duplicate()
+	_on_check()

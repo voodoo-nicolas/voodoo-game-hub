@@ -4,6 +4,7 @@ extends Control
 const MenuStyles = preload("res://scripts/games/mancala/menu_styles.gd")
 const MancalaEngine = preload("res://scripts/games/mancala/mancala_engine.gd")
 const HomeKit = preload("res://scripts/games/mancala/home_kit.gd")
+const Extras = preload("res://scripts/games/mancala/game_extras.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -34,7 +35,10 @@ var store_labels: Dictionary = {}  # index -> Label
 var status_label: Label
 var win_dialog: Control
 var win_label: Label
+var help_btn: Button
+var helped := false   # a 💡 was used in this puzzle: it sets no records, for anybody
 var home  # HomeKit
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 ## -1 = two players on one phone; 0..2 = against the computer (Player 2, top row).
 var cpu_level: int = -1
 var cpu_timer: Timer
@@ -61,6 +65,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -81,6 +87,7 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause_pressed)
+	extras.bare([pause_btn])   # §19f: no boxes
 	top_bar.add_child(pause_btn)
 
 	var title := Label.new()
@@ -92,11 +99,19 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top_bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_move))
+	top_bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.pressed.connect(_start_new_game)
+	extras.bare([restart_btn])
 	top_bar.add_child(restart_btn)
 
 	status_label = Label.new()
@@ -121,6 +136,7 @@ func _build_ui() -> void:
 
 	var board_col := VBoxContainer.new()
 	board_col.add_theme_constant_override("separation", int(gap))
+	board_col.set_meta("game_pieces", true)
 	center.add_child(board_col)
 	board_col.add_child(_make_store(MancalaEngine.P2_STORE, pit_size * 2.0 + gap * 3.0, pit_size * 0.7))
 	for row in 6:
@@ -128,6 +144,7 @@ func _build_ui() -> void:
 		line.add_theme_constant_override("separation", int(gap * 3.0))
 		line.alignment = BoxContainer.ALIGNMENT_CENTER
 		board_col.add_child(line)
+		line.set_meta("game_pieces", true)   # §19f: the counter looks at the direct parent
 		line.add_child(_make_pit(row, pit_size))        # yours: 0 at the top .. 5
 		line.add_child(_make_pit(12 - row, pit_size))   # theirs: 12 at the top .. 7
 	board_col.add_child(_make_store(MancalaEngine.P1_STORE, pit_size * 2.0 + gap * 3.0, pit_size * 0.7))
@@ -170,6 +187,11 @@ func _build_home() -> void:
 		"title_colors": [Color("ffb347"), Color("e8d2a6"), Color("ff7a3a")],
 		"landing_colors": [Color("120a04"), Color("3a2410")],
 		"help": preload("res://scripts/games/mancala/mancala_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.GOLD,
 		"solo_heading": "vs Computer",
@@ -180,12 +202,17 @@ func _build_home() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Hint", "how": "The computer plays your best move for you.", "action": _help_move}],
+		"helps": [{"text": "💡 Hint", "how": "The computer plays your best move for you. That game then counts for no records.", "action": _help_move}],
 		"board": "Wins",
-		"board_note": "Games won against the computer, at any level.",
+		"board_note": "Games won against the computer without a hint, at any level.",
 		"online": online,
 	})
 	add_child(home)
+	extras.split(pit_buttons[0].get_parent().get_parent().get_parent(), [status_label], 0.8)
+	extras.setup(self, home, {"id": "mancala", "in_run": func(): return game_active and not _is_online(), "hide": [pit_buttons[0].get_parent().get_parent()]})
+	extras.tidy(win_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 
 func _draw_home_logo(c: Control) -> void:
 	var k := minf(c.size.y * 0.32, 52.0)
@@ -291,6 +318,7 @@ func _start_new_game() -> void:
 	_reset_board()
 
 func _reset_board() -> void:
+	helped = false
 	engine.reset()
 	cpu_timer.stop()
 	game_active = true
@@ -378,6 +406,8 @@ func _show_result() -> void:
 		if _is_online():
 			info.result("draw" if engine.winner == 0 else ("win" if engine.winner == my_player else "loss"), true)
 			win_label.text += "\n" + info.summary(["Online wins", "Online losses", "Online draws"])
+		elif _vs_cpu() and helped:   # one rule for everybody: a game with a hint sets no records
+			win_label.text += "\n" + tr("Played with a hint: no records.")
 		elif _vs_cpu():
 			info.result("draw" if engine.winner == 0 else ("win" if engine.winner == 1 else "loss"))
 			if engine.winner == 1:
@@ -400,6 +430,7 @@ var bg: ColorRect
 var store_panels: Array = []
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.wood_frame if skin == "classic" else HomeKit.BG
@@ -422,6 +453,8 @@ func _style_store(panel: PanelContainer) -> void:
 	panel.add_theme_stylebox_override("panel", sb)
 
 func _render() -> void:
+	if help_btn:
+		help_btn.visible = not _is_online()
 	for i in pit_labels.keys():
 		pit_labels[i].text = str(engine.board[i])
 	for i in store_labels.keys():
@@ -474,6 +507,7 @@ func _save_game() -> void:
 		"board": engine.board,
 		"current_player": engine.current_player,
 		"cpu": cpu_level,
+		"helped": helped,
 	})
 
 func _load_saved_game() -> bool:
@@ -487,6 +521,7 @@ func _load_saved_game() -> bool:
 	engine.board = board
 	engine.current_player = int(data.current_player)
 	engine.game_over = false
+	helped = bool(data.get("helped", false))
 	game_active = true
 	cpu_level = clampi(int(data.get("cpu", -1)), -1, 2)
 	win_dialog.visible = false
@@ -513,5 +548,48 @@ func _help_move() -> bool:
 	var pit: int = engine.cpu_move(LEVELS.size() - 1, rng)
 	if pit < 0:
 		return false
+	helped = true
 	_on_pit_pressed(pit)
 	return true
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	var gap := 4.0 if low else 10.0
+	var w: float = size.x * (0.5 if wide else 1.0)
+	var t := clampf(floorf(minf((w - 100.0) / 2.0, (size.y - (130.0 if wide else 300.0) - gap * 7.0) / 7.4)), 34.0, 150.0)
+	pit_buttons[0].get_parent().get_parent().add_theme_constant_override("separation", int(gap))
+	for i in pit_buttons:
+		pit_buttons[i].custom_minimum_size = Vector2(t, t)
+		pit_labels[i].add_theme_font_size_override("font_size", int(t * 0.4))
+	for p in store_panels:
+		p.custom_minimum_size = Vector2(t * 2.0 + 30.0, t * 0.7)
+	for i in store_labels:
+		store_labels[i].add_theme_font_size_override("font_size", int(t * 0.385))
+	_render()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_vs_cpu.bind(2))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_vs_cpu(0)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	cpu_timer.stop()
+	engine.board.fill(0)
+	engine.board[MancalaEngine.P1_STORE] = 30
+	engine.board[5] = 1
+	engine.current_player = 1
+	_on_pit_pressed(5)
