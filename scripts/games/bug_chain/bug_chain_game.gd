@@ -35,6 +35,20 @@ const LIFE_EVERY := 25000
 const RELOAD := 0.22
 const POWER_ICONS := {E.P_BOMB: "💣", E.P_SLOW: "⏳", E.P_REVERSE: "⏪", E.P_RAINBOW: "🌈"}
 
+const LOOK_PATH := "user://bug_chain_look.json"
+## Launchers a subscriber can pick (looks only): body, upper half, outline, veins; the body is the neon edge in Skull mode.
+const PADS := [["Leaf", Color("2a7326"), Color("4fa43f"), Color("174413"), Color("1d4f1a")],
+	["Golden", Color("c98a12"), Color("ffd24a"), Color("6e4706"), Color("8a5c0a")],
+	["Berry", Color("a02c78"), Color("f07ac0"), Color("571040"), Color("701a54")]]
+var pad := 0              # ⚙ Options (subscribers)
+var retrying := false     # a life was just lost: the same level comes next, not the one after it
+var win_dialog: Control   # level cleared / campaign won
+var root_box: BoxContainer
+var side_box: VBoxContainer  # wide only: the bar and the level line
+var bar_part: Control
+var info_part: Control
+var board_part: Control
+
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
 var engine
@@ -103,6 +117,9 @@ func _ready() -> void:
 		cloud.setup("bug_chain", PREFS_PATH, _progress_score, _reload_prefs)
 		add_child(cloud)
 	diff = clampi(int(prefs.get("diff", 1)), 0, 2)
+	var look = SaveUtil.read(LOOK_PATH)
+	if look is Dictionary:
+		pad = clampi(int(look.get("pad", 0)), 0, PADS.size() - 1)
 	if ResourceLoader.exists(VOODOO_PATH):
 		voodoo_script = load(VOODOO_PATH)
 	disc_tex = Art.disc()
@@ -124,23 +141,35 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and started and not over and not between and home:
+			home.pause()
 
 # ---------- UI ----------
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
-	var root := VBoxContainer.new()
+	var root := BoxContainer.new()
+	root.vertical = true
+	root_box = root
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 4)
 	add_child(root)
+	side_box = VBoxContainer.new()
+	side_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	side_box.add_theme_constant_override("separation", 18)
+	side_box.visible = false
+	root.add_child(side_box)
 
 	var top := MarginContainer.new()
 	top.add_theme_constant_override("margin_top", 16)
 	top.add_theme_constant_override("margin_left", 12)
 	top.add_theme_constant_override("margin_right", 12)
 	root.add_child(top)
+	bar_part = top
 	# HUD sits on a soft glass panel (look pass): score, pause and help read as one unit.
+	# (2026-12-24: the panel is see-through now, §19f; the text has its own outline)
 	var hud := PanelContainer.new()
 	hud.name = "HudPanel"
 	hud.add_theme_stylebox_override("panel", _hud_box(Color(0.05, 0.08, 0.04, 0.42), 22))
@@ -151,6 +180,7 @@ func _build_ui() -> void:
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(72, 60)
+	HomeKit.bare_button(pause_btn, Color.WHITE)   # §19f: no box
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
 	score_label = Label.new()
@@ -160,8 +190,9 @@ func _build_ui() -> void:
 	score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(score_label)
-	var help_btn: Button = home_help_placeholder()
-	bar.add_child(help_btn)
+	var even := Control.new()   # as wide as ⏸, so the score stays in the middle
+	even.custom_minimum_size = Vector2(72, 60)
+	bar.add_child(even)
 
 	info_label = Label.new()
 	info_label.add_theme_font_size_override("font_size", 20)
@@ -179,6 +210,7 @@ func _build_ui() -> void:
 	pm.add_theme_constant_override("margin_right", 12)
 	pm.add_child(pill)
 	root.add_child(pm)
+	info_part = pm
 
 	board = Control.new()
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -192,6 +224,7 @@ func _build_ui() -> void:
 	bm.add_theme_constant_override("margin_bottom", 10)
 	bm.add_child(board)
 	root.add_child(bm)
+	board_part = bm
 	# The board's backdrop sits behind everything (grass / dark), under the bars too.
 	var back := Control.new()
 	backdrop = back
@@ -202,11 +235,20 @@ func _build_ui() -> void:
 	add_child(back)
 	move_child(back, 0)
 
-	end_dialog = UI.build_dialog("", [
+	win_dialog = UI.build_dialog("", [
 		{"text": tr("▶ Next level"), "action": _on_dialog_main},
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
+	add_child(win_dialog)
+	HomeKit.bare_button(win_dialog.find_children("*", "Button", true, false)[1], Color.WHITE)
+	end_dialog = UI.build_dialog(tr("Game over!"), [
+		{"text": tr("Play Again"), "action": _on_over_main},
+		{"text": tr("❤ Continue"), "action": _on_over_second},
+		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
+	], true)
 	add_child(end_dialog)
+	_find_over_buttons()
+	_bare_dialog()
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -224,7 +266,7 @@ func _build_ui() -> void:
 		"subtitle": "Fire bugs into the crawling chain. Three of a colour pop. Keep them out of the pit!",
 		"logo": _draw_home_logo,
 		"modes": [
-			{"text": "🌿 Campaign", "sub": "6 garden paths", "action": _new_campaign},
+			{"text": "🌿 Campaign", "sub": "Garden paths, harder and harder", "action": _new_campaign},
 			{"text": "♾ Endless", "sub": "Wave after wave, faster and faster", "action": _new_endless},
 		],
 		"play": [
@@ -235,29 +277,44 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [
-			{"text": "⏪ Push the chains back", "how": "Every chain crawls backwards for a few seconds.", "action": _help_reverse},
-			{"text": "💣 Blast the front bugs", "how": "The 8 bugs nearest each pit pop.", "action": _help_blast},
-		],
+		"records": true,       # one 🏆 screen: leaderboard, badges, stats
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"options": _add_pad_options,
+		# until 2026-12-24 there were two helps:
+		#	{"text": "⏪ Push the chains back", "how": "Every chain crawls backwards for a few seconds."}
+		#	{"text": "💣 Blast the front bugs", "how": "The 8 bugs nearest each pit pop."}
+		# The one help is a Continue on the result card, once a game (money model, owner 2026-12-23).
+		"daily_helps": true,
+		"helps": [{"text": "❤ Continue", "how": "After your last life, you get one more and start the same level again. Once a game. Your best score stays as it was before the Continue.", "action": _help_continue, "pause": false}],
 		"board": "Best score",
 		"board_note": "Points from popping bugs, chain reactions and level bonuses, in one game.",
 	})
 	add_child(home)
-	home.track_help_button(help_btn, "⏪")
+	resized.connect(_layout)
+	_layout()
 	if info:
 		add_child(info)
 
-## A 💡-style button in the top bar that opens the first help (the kit counts it).
-func home_help_placeholder() -> Button:
-	var b := Button.new()
-	b.text = "⏪"
-	b.custom_minimum_size = Vector2(96, 60)
-	b.pressed.connect(_on_help_button)
-	return b
-
-func _on_help_button() -> void:
-	if home:
-		home.try_help(_help_reverse)
+## Tall: bar, level line and garden under each other. Wide (2026-12-24): the garden takes the whole height
+## and the rest stands in a column left of it.
+func _layout() -> void:
+	var wide := size.x > size.y * 1.1
+	root_box.vertical = not wide
+	side_box.visible = wide
+	side_box.custom_minimum_size.x = clampf(size.x * 0.3, 270.0, 440.0) if wide else 0.0
+	var to: Node = side_box if wide else root_box
+	for c in [bar_part, info_part]:
+		if (c as Node).get_parent() != to:
+			(c as Node).get_parent().remove_child(c)
+			to.add_child(c)
+	if not wide:
+		var order: Array = [side_box, bar_part, info_part, board_part]
+		for i in order.size():
+			root_box.move_child(order[i], i)
+	board_part.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_geo_key = ""
+	board.queue_redraw()
 
 func _add_extra(box: Control) -> void:
 	box.add_child(home.section("Difficulty"))
@@ -291,6 +348,13 @@ func _hud_box(col: Color, radius: int) -> StyleBoxFlat:
 func _skin_hud() -> void:
 	var hud = find_child("HudPanel", true, false)
 	var pill = find_child("InfoPill", true, false)
+	if hud or pill:   # §19f: no plates behind the text (they were soft glass until 2026-12-24)
+		for p in [hud, pill]:
+			if p:
+				var clear := StyleBoxEmpty.new()
+				clear.set_content_margin_all(8)
+				p.add_theme_stylebox_override("panel", clear)
+		return
 	if hud:
 		var sb := _hud_box(Color(0.05, 0.08, 0.04, 0.42) if not _voodoo() else Color(0.08, 0.04, 0.16, 0.7), 22)
 		if _voodoo():
@@ -383,6 +447,7 @@ func _new_run(m: String, first: int) -> void:
 	lives = START_LIVES
 	engine.score = 0
 	next_life = LIFE_EVERY
+	helped = false
 	result_sent = false
 	run_levels = 0
 	run_chain = 0
@@ -402,6 +467,7 @@ func _start_level(n: int) -> void:
 	engine.setup(spec, rng)
 	started = true
 	between = false
+	retrying = false
 	bits.clear()
 	floats.clear()
 	rings.clear()
@@ -410,6 +476,7 @@ func _start_level(n: int) -> void:
 	cur = rng.randi_range(0, int(spec.colors) - 1)
 	nxt = rng.randi_range(0, int(spec.colors) - 1)
 	end_dialog.visible = false
+	win_dialog.visible = false
 	_geo_key = ""
 	if info and info.has_method("level_start") and mode == "campaign":
 		info.level_start(n)   # [Dec-2026 audit] STANDARDS §6b: fails on this level, read by the win show
@@ -676,14 +743,14 @@ func _level_cleared() -> void:
 	SoundLib.play(self, "jingles/win_succeeded", -4.0)
 	var msg := (tr("Level %d cleared!") % level) if mode == "campaign" else (tr("Wave %d cleared!") % level)
 	msg += "\n" + tr("Bonus: +%s") % _fmt(bonus) + "\n" + tr("Score: %s") % _fmt(engine.score)
-	if info:
+	if info and not helped:   # a game with a Continue changes no record
 		info.add("Levels cleared")
 		info.add("Bugs popped", engine.popped)
 		info.high("Longest chain reaction", engine.best_chain + 1)
 		info.high("Best score", engine.score)
 	if mode == "campaign":
 		_set_reached(level + 1)
-		if info:
+		if info and not helped:
 			info.high("Highest level", level)
 		if level >= E.CAMPAIGN_LEVELS:
 			_campaign_won()
@@ -691,7 +758,7 @@ func _level_cleared() -> void:
 		if info:
 			info.celebrate(tr("Level %d cleared!") % level)   # [Dec-2026 audit] §6b: big show only after > 5 fails here
 	else:
-		if info:
+		if info and not helped:
 			info.high("Most endless waves", level)
 	_show_dialog(msg, "▶ Next level")
 	_save_game()
@@ -701,7 +768,8 @@ func _campaign_won() -> void:
 	SaveUtil.delete(SAVE_PATH)
 	var msg := tr("You cleared every level!") + "\n" + tr("Score: %s") % _fmt(engine.score)
 	if info:
-		info.add("Campaigns won")
+		if not helped:
+			info.add("Campaigns won")
 		if not result_sent:
 			result_sent = true
 			info.result("win")
@@ -710,6 +778,7 @@ func _campaign_won() -> void:
 
 func _level_lost() -> void:
 	lives -= 1
+	retrying = true
 	if info and info.has_method("fail") and mode == "campaign" and lives > 0:
 		info.fail()   # [Dec-2026 audit] §6b: one failed try of this level (the last life counts via result("loss"))
 	_update_labels()
@@ -717,6 +786,7 @@ func _level_lost() -> void:
 		_game_over()
 		return
 	between = true
+	_save_game()
 	SoundLib.play(self, "jingles/lose_failed", -8.0)
 	_float(Vector2(50, 70), tr("Lives left: %d") % lives, Color("ff8a8a"), 1.6)
 	var tw := create_tween()
@@ -736,26 +806,138 @@ func _game_over() -> void:
 	between = true
 	SaveUtil.delete(SAVE_PATH)
 	_sfx("lose")
-	var msg := tr("Game over!") + "\n" + tr("Score: %s") % _fmt(engine.score)
+	var msg := tr("Score: %s") % _fmt(engine.score) + _helped_note()
 	if info:
 		info.add("Bugs popped", engine.popped)
 		if not result_sent:
 			result_sent = true
 			info.result("loss")
-		if info.high("Best score", engine.score):
+		if not helped and info.high("Best score", engine.score):
 			msg += "\n" + tr("New best!")
 			info.celebrate(tr("New best!"))
-	_show_dialog(msg, "Play Again")
-
-func _show_dialog(msg: String, main_text: String) -> void:
 	end_dialog.get_meta("message_label").text = msg
-	var btns: Array = end_dialog.find_children("*", "Button", true, false)
-	if not btns.is_empty():
-		btns[0].text = tr(main_text)
+	_set_over_buttons()
 	end_dialog.visible = true
 
+# ---------- result card + Continue (the kit's help) ----------
+
+var helped := false          # this round used its Continue
+var over_main: Button        # the card's one boxed button: Continue while there is a help, else Play Again
+var over_second: Button      # the other of the two, bare
+var help_out: Label          # the wait, inside the card, shown on a tap
+
+func _over_box() -> Node:
+	return end_dialog.get_meta("message_label").get_parent()
+
+## Result card (§19f): only the first button keeps its box; the rest, and anything the app adds later, is bare text.
+func _bare_dialog() -> void:
+	_bare_dialog_buttons()
+	_over_box().child_entered_tree.connect(_on_dialog_child)
+
+func _on_dialog_child(_c: Node) -> void:
+	_bare_dialog_buttons.call_deferred()
+
+func _bare_dialog_buttons() -> void:
+	var first := true
+	for c in _over_box().get_children():
+		if c is Button:
+			if not first and not c.has_meta("bc_bare"):
+				c.set_meta("bc_bare", true)
+				HomeKit.bare_button(c, Color.WHITE)
+			first = false
+
+func _find_over_buttons() -> void:
+	var box := _over_box()
+	var bs: Array = box.get_children().filter(func(c): return c is Button)
+	over_main = bs[0]
+	over_second = bs[1]
+	help_out = HomeKit.label("", 24, Color(0.85, 0.9, 1.0), true)
+	help_out.custom_minimum_size = Vector2(320, 0)
+	help_out.mouse_filter = Control.MOUSE_FILTER_STOP
+	help_out.visible = false
+	help_out.gui_input.connect(_on_help_out_input)
+	box.add_child(help_out)
+	box.move_child(help_out, over_main.get_index())
+
+func _on_help_out_input(ev: InputEvent) -> void:
+	home._help_offer_input(ev)
+
+func _helped_note() -> String:
+	return "\n" + tr("Record counted before the Continue.") if helped else ""
+
+func _may_continue() -> bool:
+	return not helped and over and lives <= 0
+
+func _can_continue() -> bool:
+	return _may_continue() and HomeKit.helps_left(home._game_id()) > 0
+
+func _set_over_buttons() -> void:
+	help_out.visible = false
+	var n: int = HomeKit.helps_left(home._game_id())
+	over_main.text = tr("Continue").to_upper() + "  ❤ %d" % n if _can_continue() else tr("Play Again")
+	over_second.text = tr("Play Again") if _can_continue() else tr("❤ Continue")
+	over_second.visible = _may_continue()
+	over_second.modulate.a = 1.0 if _can_continue() else 0.65
+
+func _on_over_main() -> void:
+	if _can_continue():
+		home.try_help(_help_continue)
+	else:
+		_restart()
+
+func _on_over_second() -> void:
+	if _can_continue():
+		_restart()
+		return
+	help_out.text = HomeKit.help_out_text(home._game_id())
+	help_out.visible = true
+	over_second.visible = false
+	end_dialog.visible = true
+
+## One more life on the same level. Once a game.
+func _help_continue() -> bool:
+	if not _may_continue():
+		return false
+	helped = true
+	over = false
+	lives = 1
+	_start_level(level)   # keeps the score
+	_sfx("powerup")
+	_save_game()
+	return true
+
+# ---------- looks ----------
+
+func _pad_look() -> Array:
+	return PADS[pad] if HomeKit.full_access() else PADS[0]
+
+func _add_pad_options(body: Control) -> void:
+	var sub: bool = HomeKit.full_access()
+	if not sub and not home.can_offer():
+		return   # an app with nothing to subscribe to: no locked row
+	body.add_child(home.section("Launcher"))
+	var names: Array = []
+	for i in PADS.size():
+		names.append(PADS[i][0] if sub or i == 0 else "★ " + tr(PADS[i][0]))
+	body.add_child(home.choice_row(names, pad if sub else 0, _on_pad))
+
+func _on_pad(i: int) -> void:
+	if i > 0 and not HomeKit.full_access():
+		home.open_offer({}, _on_pad.bind(i))
+		return
+	pad = i
+	SaveUtil.write(LOOK_PATH, {"pad": i})
+	board.queue_redraw()
+
+func _show_dialog(msg: String, main_text: String) -> void:
+	win_dialog.get_meta("message_label").text = msg
+	var btns: Array = win_dialog.find_children("*", "Button", true, false)
+	if not btns.is_empty():
+		btns[0].text = tr(main_text)
+	win_dialog.visible = true
+
 func _on_dialog_main() -> void:
-	end_dialog.visible = false
+	win_dialog.visible = false
 	if over:
 		if level >= E.CAMPAIGN_LEVELS and mode == "campaign" and lives > 0:
 			_new_run("endless", 1)
@@ -767,7 +949,7 @@ func _on_dialog_main() -> void:
 # ---------- level select ----------
 
 func _open_level_select() -> void:
-	var parts: Array = home.card("📋 Level Select")
+	var parts: Array = home.card(tr("📋 Level Select"))
 	var body: VBoxContainer = parts[1]
 	var note := Label.new()
 	note.text = tr("%s: you have reached level %d.") % [tr(DIFFS[diff]), _reached()]
@@ -786,6 +968,10 @@ func _open_level_select() -> void:
 			var n := shape_i * 5 + k + 1
 			var b := Button.new()
 			b.text = str(n) if n <= _reached() else "🔒"
+			HomeKit.bare_button(b, Color("ffd83c"), n == _reached())   # §19f: bare numbers, the newest underlined
+			for key in ["font_color", "font_focus_color"]:
+				b.add_theme_color_override(key, Color(1, 1, 1, 0.92))
+			b.add_theme_font_size_override("font_size", 26)
 			b.disabled = n > _reached()
 			b.custom_minimum_size = Vector2(0, 62)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1054,6 +1240,8 @@ func _draw_bug(p: Vector2, half: float, c: int, ang: float, frame: int) -> void:
 func _draw_launcher(o: Vector2, k: float, half: float) -> void:
 	var vd := _voodoo()
 	var rail_y := o.y + E.RAIL_Y * k
+	var look_ := _pad_look()
+	var edge: Color = HomeKit.CYAN if pad == 0 or not HomeKit.full_access() else look_[2]
 	var rail_col := Color(HomeKit.CYAN, 0.6) if vd else Color("6b4a2a")
 	var ry := rail_y + 4.5 * k
 	# Rail: a twig with shadow and a lit top edge (Classic) or a neon bar with glow (Voodoo).
@@ -1095,19 +1283,19 @@ func _draw_launcher(o: Vector2, k: float, half: float) -> void:
 		sp + Vector2(w * 0.7, -h * 0.6), sp + Vector2(w, h)])
 	board.draw_texture_rect(disc_tex, Rect2(sp + Vector2(-w * 1.2, -h * 0.2), Vector2(w * 2.4, h * 2.8)), false, Color(0, 0, 0, 0.35))
 	if vd:
-		board.draw_texture_rect(disc_tex, Rect2(sp - Vector2(w * 1.6, w * 1.2), Vector2(w * 3.2, w * 2.4)), false, Color(HomeKit.CYAN, 0.25 + 0.25 * sq))
+		board.draw_texture_rect(disc_tex, Rect2(sp - Vector2(w * 1.6, w * 1.2), Vector2(w * 3.2, w * 2.4)), false, Color(edge, 0.25 + 0.25 * sq))
 		board.draw_colored_polygon(base, Color("0f1830"))
-		board.draw_polyline(base, HomeKit.CYAN, maxf(2.0, 0.4 * k), true)
+		board.draw_polyline(base, edge, maxf(2.0, 0.4 * k), true)
 	else:
 		# Leaf pad: dark body, a lighter upper half, a midrib and side veins.
-		board.draw_colored_polygon(base, Color("2a7326"))
+		board.draw_colored_polygon(base, look_[1])
 		var top_half := PackedVector2Array([sp + Vector2(-w * 0.62, -h * 0.4), sp + Vector2(0, -h * 1.05), sp + Vector2(w * 0.62, -h * 0.4), sp + Vector2(0, h * 0.1)])
-		board.draw_colored_polygon(top_half, Color("4fa43f"))
-		board.draw_polyline(base, Color("174413"), maxf(2.0, 0.35 * k), true)
-		board.draw_line(sp + Vector2(0, -h * 1.1), sp + Vector2(0, h), Color("1d4f1a"), maxf(1.5, 0.3 * k))
+		board.draw_colored_polygon(top_half, look_[2])
+		board.draw_polyline(base, look_[3], maxf(2.0, 0.35 * k), true)
+		board.draw_line(sp + Vector2(0, -h * 1.1), sp + Vector2(0, h), look_[4], maxf(1.5, 0.3 * k))
 		for sgn in [-1.0, 1.0]:
-			board.draw_line(sp + Vector2(0, -h * 0.1), sp + Vector2(sgn * w * 0.55, -h * 0.55), Color("1d4f1a", 0.7), maxf(1.0, 0.22 * k))
-			board.draw_line(sp + Vector2(0, h * 0.5), sp + Vector2(sgn * w * 0.7, h * 0.05), Color("1d4f1a", 0.7), maxf(1.0, 0.22 * k))
+			board.draw_line(sp + Vector2(0, -h * 0.1), sp + Vector2(sgn * w * 0.55, -h * 0.55), Color(look_[4], 0.7), maxf(1.0, 0.22 * k))
+			board.draw_line(sp + Vector2(0, h * 0.5), sp + Vector2(sgn * w * 0.7, h * 0.05), Color(look_[4], 0.7), maxf(1.0, 0.22 * k))
 	if _playing() or between:
 		# Loaded bug: soft glow in its colour, ready once the reload is done.
 		var ready := 1.0 - reload / RELOAD
@@ -1144,8 +1332,14 @@ func _go_home() -> void:
 func _save_game() -> void:
 	if not started or over:
 		return
+	if engine.losing and not between:   # left while a chain slides into the pit: that life is gone (it could come back)
+		engine.done = true
+		_level_lost()
+		if over:
+			return
 	var d := {"mode": mode, "diff": diff, "level": level, "lives": lives, "next_life": next_life,
-		"cur": cur, "nxt": nxt, "between": between, "run_levels": run_levels, "run_chain": run_chain}
+		"cur": cur, "nxt": nxt, "between": between, "run_levels": run_levels, "run_chain": run_chain,
+		"helped": helped, "retrying": retrying}
 	if between:
 		d["score"] = engine.score
 	else:
@@ -1172,12 +1366,14 @@ func _load_saved_game() -> void:
 	next_life = int(d.get("next_life", LIFE_EVERY))
 	run_levels = int(d.get("run_levels", 0))
 	run_chain = int(d.get("run_chain", 0))
+	helped = bool(d.get("helped", false))
+	var again := bool(d.get("retrying", false))   # left after losing a life (this used to skip to the next level)
 	result_sent = false
 	over = false
 	var lv := maxi(1, int(d.get("level", 1)))
 	if bool(d.get("between", false)) or not d.get("engine") is Dictionary:
 		# Saved between levels: carry on with the next one.
-		_start_level(lv + 1 if bool(d.get("between", false)) else lv)
+		_start_level(lv + 1 if bool(d.get("between", false)) and not again else lv)
 		engine.score = int(d.get("score", 0))
 	else:
 		_start_level(lv)
@@ -1200,24 +1396,24 @@ func _play_music() -> void:
 	if m:
 		m.play("lively", self, -1, 2.0)
 
-# ---------- helps (STANDARDS §17) ----------
+# ---------- box-count / screenshot hooks (tools/box_steps.json) ----------
 
-## ⏪ help: every chain crawls backwards for a few seconds.
-func _help_reverse() -> bool:
-	if not _playing() or engine.ball_count() == 0:
-		return false
-	engine.reverse_t = E.REVERSE_TIME
-	_float(Vector2(50, 60), tr("Back up!"), Color("b88cff"), 1.4)
-	SoundLib.play(self, "reward/powerup", -3.0)
-	return true
+func review_play() -> void:
+	seed(4)
+	home.play_now(_new_run.bind("campaign", 6))
 
-## 💣 help: the 8 bugs nearest each pit pop.
-func _help_blast() -> bool:
-	if not _playing() or engine.ball_count() == 0:
-		return false
-	var n: int = engine.clear_front(8)
-	flash = 0.25
-	SoundLib.play(self, "scifi/explosion_crunch", -6.0)
-	_float(Vector2(50, 60), tr("Boom!"), Color("ffae2b"), 1.0)
-	_update_labels()
-	return n > 0
+func review_over() -> void:
+	engine.score = 12400
+	lives = 0
+	_game_over()
+
+func review_over_out() -> void:
+	while HomeKit.use_help(home._game_id()):
+		pass
+	_set_over_buttons()
+	_on_over_second()
+
+func review_levels() -> void:
+	end_dialog.visible = false
+	home.show_home()
+	_open_level_select()

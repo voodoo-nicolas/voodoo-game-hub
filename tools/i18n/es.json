@@ -18884,5 +18884,12 @@
  "Shows the way ahead for a few seconds. A maze cleared with a hint opens the next one but does not count on the leaderboard.": "Muestra el camino durante unos segundos. Un laberinto superado con pista abre el siguiente, pero no cuenta en la clasificación.",
  "💡 draws the safe way to the goal for a few seconds. A maze cleared with a hint opens the next one but does not count on the leaderboard.": "💡 dibuja el camino seguro hasta la meta durante unos segundos. Un laberinto superado con pista abre el siguiente, pero no cuenta en la clasificación.",
  "With a hint: not counted on the leaderboard.": "Con pista: no cuenta en la clasificación.",
- "Everything here is yours while you subscribe.": "Todo esto es tuyo mientras tengas la suscripción."
+ "Everything here is yours while you subscribe.": "Todo esto es tuyo mientras tengas la suscripción.",
+ "After your last life, you get one more and start the same level again. Once a game. Your best score stays as it was before the Continue.": "Cuando pierdes tu última vida, recibes una más y empiezas el mismo nivel de nuevo. Una vez por partida. Tu mejor puntuación queda como estaba antes de continuar.",
+ "❤ Continue: after your last life you get one more and start the same level again, once a game. Your best score stays as it was before.": "❤ Continuar: cuando pierdes la última vida, recibes una más y empiezas el mismo nivel de nuevo, una vez por partida. Tu mejor puntuación queda como estaba antes.",
+ "Garden paths, harder and harder": "Senderos del jardín, cada vez más difíciles",
+ "Launcher": "Lanzador",
+ "Leaf": "Hoja",
+ "big spots": null,
+ "v%d_%s_%d_%d.png": null
 }
