@@ -1,0 +1,213 @@
+{
+ "hash": "c9eb1a9cfff68be2",
+ "date": "2026-12-25",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🎓  TUTORIAL (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "contracts",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "armory",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "brief",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@60 (PanelContainer)",
+    "▶ Begin (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 2,
+   "names": [
+    "🫁 Hold / breath (Button)",
+    "FIRE (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 2,
+   "names": [
+    "🫁 Hold / breath (Button)",
+    "FIRE (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@48 (PanelContainer)",
+    "▶ Next contract (Button)",
+    "@PanelContainer@689 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🎓  TUTORIAL (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "contracts",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "armory",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "brief",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@60 (PanelContainer)",
+    "▶ Begin (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 2,
+   "names": [
+    "🫁 Hold / breath (Button)",
+    "FIRE (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 2,
+   "names": [
+    "🫁 Hold / breath (Button)",
+    "FIRE (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@48 (PanelContainer)",
+    "▶ Next contract (Button)",
+    "@PanelContainer@696 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🎓  TUTORIAL (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "contracts",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "armory",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "brief",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@60 (PanelContainer)",
+    "▶ Begin (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 2,
+   "names": [
+    "🫁 Hold / breath (Button)",
+    "FIRE (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 2,
+   "names": [
+    "🫁 Hold / breath (Button)",
+    "FIRE (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@48 (PanelContainer)",
+    "▶ Next contract (Button)",
+    "@PanelContainer@689 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}
