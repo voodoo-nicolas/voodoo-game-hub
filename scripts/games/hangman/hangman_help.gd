@@ -10,7 +10,8 @@ const HOW := [
 	"Tap a letter to guess it. Right letters fill in every place they appear.",
 	"Each wrong letter adds to the drawing. Six wrong guesses and the game is over.",
 	"Two players: one types a secret word with the letter keys and locks it, then hands the phone over to guess.",
-	"⏸ pauses and keeps the word; Resume on the Home screen carries on.",
+	"A word guessed with a 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The word is hidden while paused.",
 ]
 const TIPS := [
 	"Start with common vowels like E, A and O, then common consonants like R, S, T and N.",

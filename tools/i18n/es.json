@@ -19220,5 +19220,8 @@
  "tex/%s_t.png": null,
  "tex/hair%d.png": null,
  "tex/o_%s.webp": null,
- "tex/o_%s_t.png": null
+ "tex/o_%s_t.png": null,
+  "daily-%d": null,
+  "classic-%03d": null,
+  "Box": null
 }

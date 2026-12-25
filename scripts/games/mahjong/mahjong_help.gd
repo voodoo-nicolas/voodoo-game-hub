@@ -11,7 +11,8 @@ const HOW := [
 	"Every deal can be cleared — but the order matters.",
 	"↶ Undo takes back your last pair. 💡 Hint shows a pair you can take. 🔀 Shuffle deals the remaining pictures again when you're stuck.",
 	"Easy has two layers, Normal a pyramid of four, Hard a fortress with wings and towers.",
-	"⏸ pauses the clock and keeps the table; Resume on the Home screen carries on.",
+	"A table cleared with a 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The table is hidden while paused.",
 ]
 const TIPS := [
 	"Free the tall stacks and the long rows first — tiles at the ends of rows unlock the most.",

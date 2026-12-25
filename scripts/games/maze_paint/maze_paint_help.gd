@@ -9,9 +9,10 @@ const HOW := [
 	"Swipe up, down, left or right (or use the arrow keys). The ball rolls until it hits a wall and paints every tile it passes.",
 	"The maze is done when every tile is painted. The bar at the top shows your moves, the par and how much is painted.",
 	"Stars: 3 at par or fewer moves, 2 up to half as many again, 1 for any finish. Par is the number of rolls of a route that is known to work.",
-	"↶ takes back a roll. 💡 Show the way starts the maze again and rolls the first three moves of a working route (3 helps; one comes back 24 hours after the last use).",
+	"↶ takes back a roll. 💡 Show the way starts the maze again and rolls the first three moves of a working route.",
 	"▶ Levels: mazes that slowly grow. 📅 Daily maze: one big maze a day, the same for everyone; finish days in a row for a streak.",
-	"⏸ pauses; Resume on the Landing carries on the same maze.",
+	"A maze painted with 💡 opens the next one, but wins no stars and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The maze is hidden while paused.",
 ]
 const TIPS := [
 	"Look for dead ends first: the ball can only paint them by rolling in and back out.",
