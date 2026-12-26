@@ -1,4 +1,29 @@
 {
-	"project_id": "",
-	"achievements": {}
+	"project_id": "635190342219",
+	"achievements": {
+		"Bosses defeated_1": "CgkIy-Stor4SEAIQAg",
+		"Bosses defeated_10": "CgkIy-Stor4SEAIQFw",
+		"Bosses defeated_50": "CgkIy-Stor4SEAIQEQ",
+		"Bosses defeated_100": "CgkIy-Stor4SEAIQFQ",
+		"Ninjas defeated_1": "CgkIy-Stor4SEAIQDw",
+		"Ninjas defeated_10": "CgkIy-Stor4SEAIQAw",
+		"Ninjas defeated_50": "CgkIy-Stor4SEAIQBQ",
+		"Ninjas defeated_100": "CgkIy-Stor4SEAIQCw",
+		"Games played_1": "CgkIy-Stor4SEAIQCQ",
+		"Games played_10": "CgkIy-Stor4SEAIQBg",
+		"Games played_50": "CgkIy-Stor4SEAIQDQ",
+		"Games played_100": "CgkIy-Stor4SEAIQBA",
+		"_records_1": "CgkIy-Stor4SEAIQEw",
+		"_records_10": "CgkIy-Stor4SEAIQFA",
+		"g_boss1": "CgkIy-Stor4SEAIQBw",
+		"g_stage5": "CgkIy-Stor4SEAIQEA",
+		"g_stage10": "CgkIy-Stor4SEAIQFg",
+		"g_kills500": "CgkIy-Stor4SEAIQEg",
+		"g_daily7": "CgkIy-Stor4SEAIQDA",
+		"g_weekly4": "CgkIy-Stor4SEAIQDg",
+		"g_hearts24": "CgkIy-Stor4SEAIQCA",
+		"g_parry50": "CgkIy-Stor4SEAIQCg",
+		"g_secrets10": "CgkIy-Stor4SEAIQGA",
+		"g_pagodas5": "CgkIy-Stor4SEAIQGQ"
+	}
 }

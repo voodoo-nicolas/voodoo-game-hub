@@ -116,8 +116,10 @@ types it into Play Console "App access". Tested on PC (`tools/test_solo_review.g
 - Off until `solo/ink_ninja/play_games.json` holds the project id: a build without it carries no Google library.
 - List: `play_games/achievements.json`. Import file: `play_games/ink_ninja_achievements.zip`
   (`python tools/play_achievements.py zip ink_ninja`; icons = the game's own pictures in an ink ring).
-- Play Console, in this order: Grow users > Play Games Services > Setup and management > Configuration: new project
-  ("No, my game doesn't use Google APIs" makes its own cloud project) -> OAuth consent screen (scopes `games`,
+- Play Console, in this order: Grow users > Play Games Services > Setup and management > Configuration: link a new,
+  empty Google Cloud project made for this game (one Cloud project serves one Play Games project) -> Edit properties >
+  Manage translations: add Spanish (Latin America) `es-419` and save, **before** the import (else "Locale not
+  supported"; translations cannot be imported later for achievements that already exist) -> OAuth consent screen (scopes `games`,
   `games_lite`), published -> Credentials: Android, `com.viral.inkninja`, SHA-1 of the **app signing key** (Play
   Console > App signing), a second one with the upload key's SHA-1 for builds installed by hand -> Achievements >
   Import -> Get resources (XML) -> `python tools/play_achievements.py ids ink_ninja <file>` -> build -> testers ->

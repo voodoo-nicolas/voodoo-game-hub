@@ -20,6 +20,8 @@ class PlayGamesExportPlugin extends EditorExportPlugin:
 	## Google wants the project id as a string resource: written into the Gradle template for this
 	## export and taken out again by every export that does not use it.
 	const RES := "res://android/build/res/values/viral_play_games.xml"
+	## Play Console's own "Get resources" file (solo/<id>/games-ids.xml), copied in the same way.
+	const IDS := "res://android/build/res/values/games-ids.xml"
 	const SDK := "com.google.android.gms:play-services-games-v2:22.1.0"
 	var _project := ""
 
@@ -28,8 +30,10 @@ class PlayGamesExportPlugin extends EditorExportPlugin:
 
 	func _export_begin(features: PackedStringArray, _debug: bool, _path: String, _flags: int) -> void:
 		_project = ""
+		var ids := ""
 		for f in features:
 			if f.begins_with("solo_"):
+				ids = "res://solo/%s/games-ids.xml" % f.trim_prefix("solo_")
 				var d = JSON.parse_string(FileAccess.get_file_as_string("res://solo/%s/play_games.json" % f.trim_prefix("solo_")))
 				if d is Dictionary:
 					_project = str(d.get("project_id", ""))
@@ -40,10 +44,22 @@ class PlayGamesExportPlugin extends EditorExportPlugin:
 				_project = ""
 				return
 			out.store_string('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="game_services_project_id" translatable="false">%s</string>\n</resources>\n' % _project)
+			out.close()
+			_remove(IDS)
+			if FileAccess.file_exists(ids):
+				var copy := FileAccess.open(IDS, FileAccess.WRITE)
+				if copy == null:
+					push_error("Play Games: cannot write " + IDS)
+				else:
+					copy.store_string(FileAccess.get_file_as_string(ids))
 		else:
 			_project = ""
-			if FileAccess.file_exists(RES):
-				DirAccess.remove_absolute(ProjectSettings.globalize_path(RES))
+			_remove(RES)
+			_remove(IDS)
+
+	func _remove(path: String) -> void:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 	func _get_android_libraries(_platform, _debug) -> PackedStringArray:
 		return PackedStringArray(["viral_play_games/bin/viral_play_games.aar"]) if _project != "" else PackedStringArray()
