@@ -1,3 +1,148 @@
+> **Updated 2026-12-26 by the owner (Sir).** The owner's Lilith story replaces the chain of events, the organization, the watch and the ending's shape. Where the new text and the old text clash, the new text wins. The previous canon (the owner's `TURNED_STORY.md` of 2026-10-23) is kept whole at the bottom of this file under "Superseded text", not deleted. Companions: `story_scenes_1-6.md` (scene scripts, unchanged), `WORLD_LIST.md` (see its note of 2026-12-26), `DECISIONS.md` (section K, 2026-12-26). The idea web the owner picked from: Claude artifact "Turned: web of ideas".
+
+# TURNED: Story Canon (for Claude Code)
+
+Narrative game, 3D (`turned2`). Player is the protagonist ("you", a young woman, never named), turned into a vampire at game start. This file is the source of truth for the plot. Do not contradict LOCKED items. Items under OPEN are undecided; ask the user before inventing them. Items marked `(confirm)` are the owner's words that Claude read one way: ask if unsure.
+
+Naming rule: the user never wants the name "Elias" (or variants) used anywhere. Characters are labeled by role below, not named.
+
+---
+
+## Cast (by role)
+
+|Label|Who|Status|
+|-|-|-|
+|**Player**|A young woman, unnamed. A descendant of Lilith's one un-turned daughter, so she carries Lilith's blood (the mutation). Bitten at the bar, turning.|Playable|
+|**Man at the bar** (the invited man, "the witness")|Human. Also a descendant of the same line (a distant relative), got the same note. Her buddy and the one she talks to: walks in daylight, goes where she cannot, helps while she hides from the sun. Vanishes at the cigar shop but leaves something behind that lets the shopkeeper trace him, so he rejoins the story.|Alive, human|
+|**Shopkeeper** (also **Harbor Man**)|One man: cigar merchant and ship captain, a member of the Society (the harbor arm). Takes her to the Old Man, leaves after Part 2 beat 4 and waits at the harbor. `(confirm)`: the owner wrote "harbor man (cigar shop owner)"; the old canon had two men.|Alive|
+|**Old Man** (ex-priest)|Lives in the forest. Member of the Society (the old church side), banished by the modern church for arguing that vampires are real and for his experiments. Knows the change and holds the ORIGINAL recipe.|Alive|
+|**Lilith** (the old "Vamp A")|The first vampire, 1,000 years ago, the source of all vampires. Turned all her children except one little girl. Whereabouts, or her remains, OPEN.|OPEN|
+|**B** (the research vampire)|A weak vampire, many generations down Lilith's line. Noticed vampires getting weaker, read every story, found Lilith, and hunts her descendants hoping their blood will make stronger vampires. Bit the player. Cannot touch silver, so he does NOT own the coat or the watch.|Alive, offstage until later parts|
+|**Devotees**|Humans who serve a vampire and want to be turned. They wrote the note for B and lured the player to the bar. The couple she talked to outside the bar on Wednesday were Devotees. The grey-coat Watcher in the first street is a Devotee.|Alive|
+|**The Society**|The old church: a small group inside the church that never forgot vampires are real, and watches and fights them. Members include the Old Man and the Harbor Man. It rescued the player on Wednesday. Not the same as the modern church.|Alive|
+|**The modern church**|Does not believe any of it. Does not recognize Lilith as a real person. Hid the old story. Banished the Old Man.|Alive|
+
+---
+
+## LOCKED: Core premise
+
+* Game title: **Turned**.
+* Opening (Part 1): player wakes up with neck bites, wearing a stranger's coat. The watch is found in the coat.
+* **Two paths, no slider (owner 2026-12-26).** She is turning, hour by hour; vampire effects grow and humanity fades. The player chooses one path, and the first bite or the first real dose is a one-way door:
+  * **Fight**: doses buy time (scarce, costly, hard to get), the countdown matters, and at the very end comes the actual cure. Choosing to fight means the game ends. The Society helps and then must be rebuilt (see "Replace the Lodge").
+  * **Embrace**: she hunts people, the countdown stops mattering, and the game is open-ended. She finds B and tells him she accepts. The Society becomes her enemy.
+* Ending: **the player chooses between the cure and immortality** (the stronger blood), and B stands for both options. What it costs is OPEN.
+* Each generation of vampire is weaker. This is why B is weak and why he wants Lilith's blood.
+
+## LOCKED: The chain of events behind the story (new, owner 2026-12-26)
+
+1. **Lilith** is the first vampire, about 1,000 years ago, with powers no vampire now can imagine.
+2. She turned all her children except one little girl. What became of the girl is the root of the story.
+3. The girl's line stayed human but kept Lilith's blood: a rare mutation. The player and the man at the bar are two of her descendants.
+4. Vampires have grown weaker generation by generation. **B**, a weak vampire, notices. He reads the stories of the vampires before him, learns they come from Lilith, and reasons that Lilith's blood could make stronger vampires. He studies her family tree, finds the line of the un-turned girl, and hunts her descendants.
+5. **The note.** B, or a Devotee for him, writes the note and lures the player to the bar on Wednesday. The man at the bar got the same note.
+6. **The bite.** B attacks her outside the bar. While he is biting her neck the Society attacks him. B runs off, being weak.
+7. **The rescue.** Members of the Society grab her, rescue her and put the watch on her. The watch is the Society's.
+8. She wakes on Friday with a memory gap. (How and why she is alone at home is OPEN.)
+
+## LOCKED: The Society, the churches and the Old Man
+
+* The **Society** is the old church inside the church: a small group that never forgot vampires are a real threat. It watches and fights vampires. It carries sigil watches (below).
+* The **modern church** does not believe any of it, does not recognize Lilith as a real person, and hid the story. This is why it banished the Old Man, who argued with it, and for his experiments. Both reasons stand.
+* The Old Man is a member of the Society and is angry at the modern church for hiding the truth. These are the people who rescued her at the bar. They help her put off the disease and, together with her, work toward a cure. They also work out the bloodline: what do she and the man at the bar have in common?
+* The Old Man recognizes the sigil. He believed the *harbor* arm of the Society was long dead and more myth than fact (two arms: his old-church side, and the harbor men). The Harbor Man is a living member, proving it survives. He says everything he knows about the watch is mostly rumors.
+
+## LOCKED: The watch (new, owner 2026-12-26)
+
+* A silver **stopwatch**, not a clock. It counts the time since her last dose. The button on top resets it, and she resets it each time she takes a dose of the anti-vampire medicine. She does not know this until someone tells her.
+* **Silver is the alarm.** When the dose wears off, the silver burns her hand. Even broken, the watch still burns: if it burns her hand, it is time for another dose. (This is the burn in scenes 4 and 6.)
+* A sigil is engraved on it. It belonged to the Society. The Harbor Man has the same kind of watch.
+* The watch ticks, and only she seems to hear it. It broke when she dropped it (scene 6) and the ticking stopped.
+* Because of the silver, B cannot hold it. Nobody who is a vampire can be its owner.
+
+## LOCKED: Part 2 and the fight
+
+* The old man's recipe is the original and controls the thirst. The Harbor Man's dose is the Society's weaker version. A dose resets the watch and buys time: the first lasts days, later ones are shorter. Doses are scarce, so the countdown is how many she can find, not a fixed number of days. About three days are left at the start, two have passed, so about five in all `(owner unsure)`.
+* **If she fights:** she can use the mutation to find other carriers and get ahead of the hunters and the Devotees who look for more candidates to turn. She may use a carrier as a lure to catch B. At the end she finds out whether her blood can make a cure.
+* **Replace the Lodge** `(confirm: the Hunters' Lodge at the west gate)`: if she fights, someone must replace the lodge with one that actually works. Candidates: the Old Man, the shopkeeper, or a new person. OPEN who.
+* **If she embraces:** she finds B and accepts. The Society becomes her enemy. The Devotees take her in.
+
+## Part 2 storyline (written beats)
+
+The beats stand as the owner wrote them (see "Superseded text" for the original wording). Changes from the new story:
+
+1. **Old man's house.** Player and shopkeeper reach his forest house. He recognizes the symptoms and has seen the change before.
+2. **The recipe.** He knows a recipe that can control the thirst. It needs a specific list of herbs from the harbor.
+3. **The watch.** The shopkeeper mentions it. The old man recognizes the sigil as the Society's.
+4. **Temptation.** The player smells the shopkeeper's blood from his scratch. The old man tells the shopkeeper to leave, and he does. He goes to the harbor and waits for her.
+5. **Next morning.** The old man cannot go to the harbor (banished, and watched), and does not explain. He tells her where to go.
+6. **The sun.** At first tolerable, then unbearable. Hat theft, shade, a scarf.
+7. **The harbor.** The dock and ship, locals stare, she sits in the captain's quarters.
+8. **The wait.** The thirst becomes painful. The Harbor Man arrives. She hands over the herb list and blacks out.
+9. **Waking.** She notices the Harbor Man has the same kind of watch.
+10. **The calming dose.** The Society's dose finally calms the thirst.
+11. **The watch revealed.** "Rumors mostly." He tells her what the watch is: a stopwatch for her doses.
+12. **The implication.** The Society explains the bloodline and what B wants, and starts to piece together what she and the man at the bar have in common.
+
+## The man at the bar (new)
+
+* He is human. Nothing in canon says he was bitten. He arrived late on Wednesday and saw her outside with "a couple of people" (Devotees). The tavernkeep saw the bite and the fight, which is why the room fears her and why he closed up.
+* In scene 5 he vanishes from the cigar shop but leaves something behind (a copy of the note, his coat or a ring: OPEN which). The shopkeeper uses it to trace him, and he rejoins the story.
+
+## Gameplay hooks (kept and extended)
+
+* Sun-survival section (beat 6): shade-hopping with a damage meter. Hat and scarf as gear pickups.
+* Hat theft: a small moral choice or a forced action that sets tone.
+* Beat 4: hunger and self-control scene. Resisting or not matters later.
+* Beat 8: water does not fix the thirst, showing it is something else.
+* The watch is the HUD: its burn tells her a dose is due.
+* Tie earlier choices (hat theft, resisting blood, who she trusts) to the ending.
+
+---
+
+## OPEN questions (ask the user before deciding)
+
+Answered by the 2026-12-26 story: how she is related to the first vampire (descendant of Lilith's daughter); why B wants her blood (to make stronger vampires); what the Harbor Man wants (to help, as the Society); what happens to the shopkeeper after he leaves (he waits at the harbor); who the "couple" outside the bar were (Devotees); why the tavernkeep closed up (he saw the bite).
+
+Still OPEN:
+
+1. **Where is Lilith**, or her remains? Dead, sealed, asleep? (The plan needs her blood.)
+2. **What was the Old Man to B?** The personal relationship, the guilt, and whether he would do it again.
+3. **Did B consent to the Old Man's experiments?** How B came to be a vampire, and whether B was once a Society member (the old canon said yes).
+4. **Is the Old Man a vampire** himself or aged slowly through the recipe?
+5. **The blackout at the end of Part 2:** a dream or a new location?
+6. **What does each ending cost?** Cure: lose the powers, maybe the people, maybe doom B. Immortality: outlive everyone, maybe become B. Both costly.
+7. **Her own past**, and which relative she is closest to.
+8. **The watch's initials.** The old canon said they are B's (a member who vanished 50 to 60 years ago). With B a vampire who cannot touch silver, options: B's old Society watch, or a rescuer who vanished that night. Who owns the coat and wrote the note's sewn copy is tied to this.
+9. **How she gets home** on Wednesday night and why the Society does not stay with her.
+10. **Who replaces the Lodge** if she fights, and what is wrong with the old one.
+11. **What the shopkeeper's trace is** (the thing the man at the bar leaves).
+12. **Dose rules:** how many, how long each lasts, where they come from.
+13. **Time of the meeting** (9 PM or 10 PM; the game uses 10 PM), names of the bar and the characters, and the Society's name.
+14. **Game length**, one ending or several, and the Old Man's herb list.
+
+## Clue plan (seed these before the reveal)
+
+* The old man flinches at the sigil.
+* The old man's notes carry the Society's mark.
+* A line about "the first batch" or the original strain.
+* A family resemblance (the portrait in her parlour) or a story about a missing relative.
+* B reacting to the player's scent or blood.
+* The old man refusing to go to the harbor without saying why.
+* The man at the bar sharing something with her he does not understand (the blood).
+
+## Continuity notes
+
+* Tone: gothic, quiet dread, the modern church as a looming wall.
+* The player is "you" in the storybook text. Keep the player unnamed unless the user decides otherwise.
+* Hunger and light sensitivity stay a constant pressure.
+
+---
+
+## Superseded text (kept whole, not deleted)
+
+The following is the canon as it stood from 2026-10-23 to 2026-12-26. It is history: where it clashes with the text above, the text above wins.
+
 > Owner's `TURNED_STORY.md` (D:\Dev\RPG\Turned\), saved 2026-10-23 as the **plot canon** for Parts 1-2 and the chain of events behind the story. LOCKED items must not be contradicted; OPEN items are the owner's to answer. Only the markdown export escapes were removed. Companion: `story_scenes_1-6.md` (scene scripts). Places, objects and people derived from both: `WORLD_LIST.md`.
 
 # TURNED: Story Canon (for Claude Code)
