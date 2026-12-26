@@ -38,6 +38,8 @@ For the caller's user id, in this order. Missing tables are skipped.
 | `completion_alerts` | `user_id` | 80 % completion alerts for the owner |
 | `user_favorites` | `user_id` | ★ favorites across devices (since 2026-11-20; also cascades from `auth.users`) |
 | `testers` | `user_id` | hidden "In development" category access (since 2026-11-30; cascades from `auth.users`) |
+| `race_ghosts` | `user_id` | Road Rage: the best Time Trial run per track, raced by others as a ghost (since 2026-12-26; cascades from `auth.users`) |
+| `dev_team` | `user_id` | marks the accounts of the dev team, for their ghost (since 2026-12-26; cascades from `auth.users`) |
 | `friendships` | `requester` **and** `target` | friends and friend requests, both directions |
 | `game_invites` | `sender` **and** `recipient` | online game invites / room invitations, both directions |
 | `chess_daily` | `white`, `black` **and** `created_by` | Chess Daily (turn-based) games and challenges the player is in; the opponent loses that game too (since 2026-11-25; also cascades from `auth.users`) |

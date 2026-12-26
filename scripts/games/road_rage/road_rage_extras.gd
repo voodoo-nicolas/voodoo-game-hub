@@ -1,0 +1,376 @@
+extends Node3D
+
+## Road Rage: what lies on, beside and between the karts besides the road itself (2026-12-26):
+##  - hidden shortcuts: a dirt track behind bushes, crates or snow that burst when somebody drives through
+##  - Coin Rush coins and the Knockout checkpoint gate
+##  - the slipstream: faint lines of air between a kart and the one it follows
+## One per track, a child of the world's track root, so it goes when the track goes. It only shows things: the
+## engine decides everything.
+
+const Tracks = preload("res://scripts/games/road_rage/road_rage_tracks.gd")
+const COVER_BACK := 7.0      # seconds until a burst cover has grown back
+
+var w                        # the world (road_rage_world.gd)
+var gaps := {}               # sample * 2 + (1 = right side): no barrier here
+var covers: Array = []       # {node, pos, t (seconds until it is back), burst}
+var coin_mm: Array = []      # [MultiMesh, first index] per group of coins
+var coin_mat: ShaderMaterial
+var coins_shown := {}
+var gate: Node3D = null
+var gate_for := -1
+var streaks: Array = []      # per camera: {node, mm, on (0..1), of}
+
+const STREAKS := 14
+const COINS_A_GROUP := 60
+
+func prepare(world) -> void:
+	w = world
+	var tr: Dictionary = w.track
+	var edge: float = float(tr.limit) if tr.edge == "grass" else float(tr.half)
+	for c in tr.cuts:
+		for j in int(c.n):
+			var i: int = c.m[j]
+			if i < 0:
+				continue
+			for off in range(-3, 4):
+				var at_i := posmod(i + off, int(tr.n))
+				for s in [-1.0, 1.0]:
+					var a := Tracks.at(tr, at_i, s * edge)
+					var b := Tracks.at(tr, at_i + 1, s * edge)
+					var mid := Vector2(a.x + b.x, a.z + b.z) / 2.0
+					if mid.distance_to(Vector2(c.pos[j].x, c.pos[j].z)) < float(c.half) + 0.9:
+						gaps[at_i * 2 + (1 if s > 0.0 else 0)] = true
+
+func build() -> void:
+	for c in w.track.cuts:
+		_cut_road(c)
+		_cover(c, true)
+		_cover(c, false)
+	if not w.engine.coins.is_empty():
+		_coins()
+
+# ---------- shortcuts ----------
+
+func _dirt(i: int) -> Color:
+	var p: Dictionary = w._pal_at(i)
+	match _theme_at(i):
+		"snow": return Color("c9d9ea").darkened(0.45 if w._voodoo() else 0.0)
+		"lava": return Color("4a3a36")
+	return (p.shoulder as Color).lerp(w.pal.mud if w.track.theme != "viral" else Color("6a6258"), 0.55)
+
+## The theme of the stretch sample i lies in.
+func _theme_at(i: int) -> String:
+	var tr: Dictionary = w.track
+	if tr.stages.is_empty():
+		return str(tr.theme)
+	return str(tr.stages[w.Themes.sector_of(i, int(tr.n), tr.stages.size())])
+
+func _cut_road(c: Dictionary) -> void:
+	var tr: Dictionary = w.track
+	var grass: bool = tr.edge == "grass"
+	var gnd: SurfaceTool = w.new_st()
+	var lit: SurfaceTool = w.new_st()
+	var glow: SurfaceTool = w.new_st()
+	var half: float = c.half
+	var floor_y: float = w.pal.floor
+	var clear_at: float = float(tr.limit) + 0.6 if grass else float(tr.half) + 0.4
+	for j in range(maxi(0, int(c.a) - 3), mini(int(c.n) - 1, int(c.b) + 3)):
+		var i := posmod(int(c.i0) + int(round(float(j) / (int(c.n) - 1) * int(c.span))), int(tr.n))
+		var dirt := _dirt(i).darkened(0.05 * (j % 2))
+		var over := absf(c.md[j]) > clear_at or int(c.m[j]) < 0
+		var P := func(q: float, d: float, up: float) -> Vector3: return Tracks.at_cut(c, q, d) + Vector3(0, up, 0)
+		if not over:
+			# on the shoulder of the road: two worn wheel tracks that lead into the bushes, nothing more
+			if grass and absf(c.md[j]) > float(tr.half) + 1.4:
+				for s in [-0.95, 0.95]:
+					w.quad(gnd, P.call(j, s - 0.28, 0.05), P.call(j, s + 0.28, 0.05), P.call(j + 1, s + 0.28, 0.05), P.call(j + 1, s - 0.28, 0.05), dirt.darkened(0.12), Vector3.UP)
+			continue
+		w.quad(gnd, P.call(j, -half, 0.06), P.call(j, -1.4, 0.06), P.call(j + 1, -1.4, 0.06), P.call(j + 1, -half, 0.06), dirt, Vector3.UP)
+		w.quad(gnd, P.call(j, -1.4, 0.06), P.call(j, 1.4, 0.06), P.call(j + 1, 1.4, 0.06), P.call(j + 1, -1.4, 0.06), dirt.lightened(0.08), Vector3.UP)
+		w.quad(gnd, P.call(j, 1.4, 0.06), P.call(j, half, 0.06), P.call(j + 1, half, 0.06), P.call(j + 1, 1.4, 0.06), dirt, Vector3.UP)
+		for s in [-1.0, 1.0]:
+			var e0: Vector3 = P.call(j, s * half, 0.06)
+			var e1: Vector3 = P.call(j + 1, s * half, 0.06)
+			if grass:
+				# the land comes up to it on both sides
+				var o0: Vector3 = P.call(j, s * (half + 11.0), 0.0)
+				var o1: Vector3 = P.call(j + 1, s * (half + 11.0), 0.0)
+				o0.y = floor_y
+				o1.y = floor_y
+				w.quad(gnd, e0, o0, o1, e1, w._pal_at(i).ground)
+				# a low fence of logs
+				var r0: Vector3 = P.call(j, s * (half + 0.35), 0.0)
+				var r1: Vector3 = P.call(j + 1, s * (half + 0.35), 0.0)
+				var wood := (Color("8a6238") if _theme_at(i) != "snow" else Color("7a6a5c")).darkened(0.45 if w._voodoo() else 0.0)
+				if j % 3 == 0:
+					w.cyl(lit, w.at(r0.x, r0.y - 0.3, r0.z), 0.16, 0.14, 1.25, wood, 6)
+				w.quad(lit, r0 + Vector3(0, 0.55, 0), r1 + Vector3(0, 0.55, 0), r1 + Vector3(0, 0.8, 0), r0 + Vector3(0, 0.8, 0), wood.lightened(0.12))
+			else:
+				# a bridge of rock in the air: a rough side, embers along the rim so you see where it ends
+				w.quad(lit, e0, e1, e1 - Vector3(0, 1.1 + 0.5 * ((j * 7) % 3), 0), e0 - Vector3(0, 1.1 + 0.5 * (((j - 1) * 7) % 3), 0), Color("2a1f1d"))
+				if j % 2 == 0:
+					w.quad(glow, P.call(j, s * (half - 0.3), 0.09), e0 + Vector3(0, 0.03, 0), e1 + Vector3(0, 0.03, 0), P.call(j + 1, s * (half - 0.3), 0.09), Color("ff7a1a") if not w._voodoo() else Color("39ff14"), Vector3.UP)
+		if not grass and j % 9 == 4:
+			var p: Vector3 = P.call(j, 0.0, 0.0)
+			w.cyl(lit, w.at(p.x, floor_y, p.z), 2.6, 1.6, p.y - floor_y - 1.0, Color("2a1c1a"), 6)
+	# its boost pad
+	for k in 3:
+		var j := int(c.pad) - 1 + k
+		var tip := Tracks.at_cut(c, j + 0.9, 0.0) + Vector3(0, 0.1, 0)
+		var mid := Tracks.at_cut(c, j + 0.35, 0.0) + Vector3(0, 0.1, 0)
+		for s in [-1.0, 1.0]:
+			var a := Tracks.at_cut(c, j, s * 1.9) + Vector3(0, 0.1, 0)
+			var b := Tracks.at_cut(c, j + 0.55, s * 1.9) + Vector3(0, 0.1, 0)
+			w.quad(glow, a, mid, tip, b, w._neon(), Vector3.UP)
+	w._mesh(gnd, w._ground if grass else w._lit, self).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	w._mesh(lit, w._lit, self).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	w._mesh(glow, w._glow, self).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## What hides a mouth of a shortcut: a clump the size of the gap, right behind the line of the barrier.
+func _cover(c: Dictionary, first: bool) -> void:
+	var tr: Dictionary = w.track
+	var line: float = float(tr.limit) + 1.0 if tr.edge == "grass" else float(tr.half) + 2.6
+	var j := int(c.a) if first else int(c.b)
+	var step := 1 if first else -1
+	while absf(c.md[j]) < line and int(c.m[j]) >= 0:
+		j += step
+	var i := posmod(int(c.i0) if first else int(c.i1), int(tr.n))
+	var theme := _theme_at(i)
+	var dim := 0.45 if w._voodoo() else 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11 + i
+	var st: SurfaceTool = w.new_st()
+	var bits := Color("58b04a")
+	for k in 9:
+		var x := -3.9 + 7.8 * (k % 5) / 4.0 + (0.8 if k > 4 else 0.0)
+		var z := (0.0 if k < 5 else 1.7) + rng.randf_range(-0.3, 0.3)
+		var h := rng.randf_range(1.7, 2.6)
+		var yaw := rng.randf() * TAU
+		match theme:
+			"snow":
+				bits = Color("f4f8ff")
+				w.ball(st, Transform3D(Basis.from_scale(Vector3(1.25, 0.95, 1.0)), Vector3(x, 0.5, z)), h * 0.62, Color("eef5fd").darkened(dim + 0.04 * (k % 2)), 9, 5)
+			"lava":
+				bits = Color("ff7a1a")
+				w.cyl(st, Transform3D(Basis(Vector3.UP, yaw), Vector3(x, -0.2, z)), h * 0.55, h * 0.12, h * 0.95, Color("3a2622").darkened(0.08 * (k % 3)), 5)
+			"viral":
+				bits = Color("c98a4a")
+				w.rbox(st, Transform3D(Basis(Vector3.UP, yaw * 0.1), Vector3(x, h * 0.4, z)), Vector3(1.6, h * 0.8, 1.5), [Color("c98a4a"), Color("b0763a"), Color("d9a05a")][k % 3].darkened(dim), 0.08)
+			"desert", "egypt", "rome":
+				bits = Color("c9a05a")
+				w.ball(st, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(1.1, 0.9, 1.1)), Vector3(x, h * 0.4, z)), h * 0.5, [Color("a8925a"), Color("8f8a4a"), Color("bfa060")][k % 3].darkened(dim), 6, 4)
+				for q in 4:
+					w.rod(st, Vector3(x, h * 0.4, z), Vector3(x, h * 0.4, z) + Vector3(rng.randf_range(-1, 1), rng.randf_range(0.2, 1), rng.randf_range(-1, 1)).normalized() * h * 0.72, 0.05, Color("7a6236").darkened(dim), 4, 0.02)
+			_:
+				var leaf := Color("4aa544") if theme != "japan" else Color("ff9fc0")
+				if theme == "france":
+					leaf = Color("6fae3a")
+				bits = leaf
+				if not w.plant(st, "Bush_1", h * 1.1, dim, leaf.darkened(0.08 * (k % 3)), x, z, yaw):
+					w.ball(st, w.at(x, h * 0.45, z), h * 0.6, leaf.darkened(dim + 0.08 * (k % 3)), 7, 4)
+	var node := Node3D.new()
+	var d: Vector2 = c.dir[j]
+	node.transform = Transform3D(Basis.looking_at(Vector3(d.x, 0, d.y) * (1.0 if first else -1.0), Vector3.UP), c.pos[j])
+	add_child(node)
+	var mi: MeshInstance3D = w._mesh(st, w._lit, node)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if w.quality == 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var p := CPUParticles3D.new()
+	p.amount = [14, 22, 46][w.quality]
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.lifetime = 1.1
+	p.emitting = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(3.0, 0.8, 0.8)
+	p.position.y = 1.0
+	p.direction = Vector3(0, 0.8, 0)
+	p.spread = 75.0
+	p.initial_velocity_min = 4.0
+	p.initial_velocity_max = 10.0
+	p.gravity = Vector3(0, -12, 0)
+	p.angular_velocity_min = -400.0
+	p.angular_velocity_max = 400.0
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.36, 0.05, 0.24) if theme not in ["snow", "lava"] else Vector3.ONE * 0.22
+	p.mesh = bm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = bits.darkened(dim * 0.6)
+	m.roughness = 1.0
+	p.material_override = m
+	node.add_child(p)
+	covers.append({"node": mi, "bits": p, "pos": c.pos[j], "t": 0.0})
+
+func _covers(dt: float) -> void:
+	for cv in covers:
+		if float(cv.t) > 0.0:
+			cv.t = float(cv.t) - dt
+			# it grows back at the end
+			var u := clampf(1.0 - float(cv.t) / 0.6, 0.0, 1.0)
+			cv.node.visible = u > 0.0
+			cv.node.scale = Vector3.ONE * maxf(0.05, u)
+			if float(cv.t) > 0.6:
+				cv.node.visible = false
+		for k in w.engine.karts:
+			if k.out or k.gone or absf(k.y - cv.pos.y) > 4.0:
+				continue
+			if Vector2(cv.pos.x, cv.pos.z).distance_squared_to(k.pos) < 3.8 * 3.8:
+				if float(cv.t) < 0.6 and cv.node.visible:
+					cv.bits.restart()
+					w.engine.events.append(["rustle", k.id, 0])
+				cv.t = COVER_BACK
+
+# ---------- Coin Rush ----------
+
+func _coins() -> void:
+	var st: SurfaceTool = w.new_st()
+	var turn := Basis(Vector3.RIGHT, PI / 2.0)
+	w.cyl(st, Transform3D(turn, Vector3(0, 0, -0.09)), 0.62, 0.62, 0.18, Color.WHITE, 16)
+	w.cyl(st, Transform3D(turn, Vector3(0, 0, -0.12)), 0.42, 0.42, 0.24, Color(0.82, 0.82, 0.82), 14)
+	var back := Basis(Vector3.RIGHT, -PI / 2.0)
+	w.cyl(st, Transform3D(back, Vector3(0, 0, 0.09)), 0.62, 0.62, 0.1, Color.WHITE, 16)
+	w.cyl(st, Transform3D(back, Vector3(0, 0, 0.12)), 0.42, 0.42, 0.1, Color(0.82, 0.82, 0.82), 14)
+	var mesh := st.commit()
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode cull_disabled;
+varying vec3 tint;
+void vertex() {
+	float a = TIME * 3.2 + float(INSTANCE_ID) * 0.35;
+	mat3 r = mat3(vec3(cos(a), 0.0, -sin(a)), vec3(0.0, 1.0, 0.0), vec3(sin(a), 0.0, cos(a)));
+	VERTEX = r * VERTEX;
+	NORMAL = r * NORMAL;
+	tint = pow(COLOR.rgb, vec3(2.2));
+}
+void fragment() {
+	ALBEDO = tint;
+	ROUGHNESS = 0.3;
+	SPECULAR = 0.7;
+	EMISSION = tint * 0.45;
+}
+"""
+	coin_mat = ShaderMaterial.new()
+	coin_mat.shader = sh
+	var all: Array = w.engine.coins
+	for c0 in range(0, all.size(), COINS_A_GROUP):
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = mesh
+		mm.instance_count = mini(COINS_A_GROUP, all.size() - c0)
+		for i in mm.instance_count:
+			var c: Dictionary = all[c0 + i]
+			var big: bool = int(c.v) > 1
+			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * (1.5 if big else 1.0)), (c.pos as Vector3) + Vector3(0, 1.25 if big else 0.95, 0)))
+			mm.set_instance_color(i, Color("ff4a6a") if big else Color("ffc926"))
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.material_override = coin_mat
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+		coin_mm.append(mm)
+
+## Coin `ci` has been taken: gone, with a wink of light.
+func take_coin(ci: int, quiet: bool = false) -> void:
+	var g := ci / COINS_A_GROUP
+	if g < coin_mm.size():
+		coin_mm[g].set_instance_transform(ci % COINS_A_GROUP, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -50, 0)))
+		if quiet:
+			return
+		var c: Dictionary = w.engine.coins[ci]
+		w.blast(Vector2(c.pos.x, c.pos.z), float(c.pos.y) + 0.6, 0.55 if int(c.v) == 1 else 1.2, Color(1.0, 0.85, 0.3, 0.45) if int(c.v) == 1 else Color(1.0, 0.35, 0.5, 0.8))
+
+# ---------- Knockout ----------
+
+func _gate(dt: float) -> void:
+	var e = w.engine
+	if e.rule != "ko":
+		return
+	if gate == null:
+		gate = Node3D.new()
+		var hw: float = float(w.track.half) + 0.7
+		var st: SurfaceTool = w.new_st()
+		var gl: SurfaceTool = w.new_st()
+		for sx in [-1.0, 1.0]:
+			w.cyl(st, w.at(sx * hw, -0.5, 0), 0.5, 0.42, 6.6, Color("2a2a33"), 8)
+			for k in 4:
+				w.cyl(gl, w.at(sx * hw, 0.8 + k * 1.4, 0), 0.56, 0.56, 0.35, Color("ff2f2f"), 8)
+		w.box(st, w.at(0, 6.6, 0), Vector3(hw * 2.0 + 1.4, 1.5, 0.5), Color("1a1a22"))
+		w.box(gl, w.at(0, 5.75, 0), Vector3(hw * 2.0 + 0.6, 0.16, 0.55), Color("ff2f2f"))
+		# a cross in the middle: who is last here is out
+		for a in [PI / 4.0, -PI / 4.0]:
+			w.box(gl, Transform3D(Basis(Vector3.BACK, a), Vector3(0, 6.6, 0.28)), Vector3(1.35, 0.26, 0.06), Color("ff2f2f"))
+		w._mesh(st, w._lit, gate)
+		w._mesh(gl, w._glow, gate).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(gate)
+	if gate_for != int(e.ko_next):
+		gate_for = int(e.ko_next)
+		var i := int(round(e.ko_at(gate_for)))
+		var last: bool = i >= int(e.laps) * int(w.track.n) - 2
+		var si := posmod(i, int(w.track.n))
+		var d: Vector2 = w.track.dir[si]
+		gate.transform = Transform3D(Basis.looking_at(Vector3(d.x, 0, d.y), Vector3.UP), w.track.pos[si])
+		gate.visible = not last and gate_for < e.karts.size() - 1     # the last one is the finish line itself
+
+# ---------- the slipstream (owner 2026-12-26: "small faint lines between the player and the car in front") ----------
+
+func _slip(dt: float) -> void:
+	while streaks.size() < w.cams.size():
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		var qm := BoxMesh.new()
+		qm.size = Vector3(0.028, 0.028, 1.0)
+		mm.mesh = qm
+		mm.instance_count = STREAKS
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.vertex_color_use_as_albedo = true
+		m.disable_fog = true
+		node.material_override = m
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.custom_aabb = AABB(Vector3(-4000, -400, -4000), Vector3(8000, 800, 8000))
+		node.visible = false
+		add_child(node)
+		streaks.append({"node": node, "mm": mm, "on": 0.0, "of": -1})
+	for ci in w.cams.size():
+		var s: Dictionary = streaks[ci]
+		var k = w.engine.kart(int(w.cams[ci].kart))
+		if k.drafting and k.draft_of >= 0:
+			s.of = k.draft_of
+		s.on = move_toward(float(s.on), 1.0 if k.drafting else 0.0, dt * (3.0 if k.drafting else 2.2))
+		s.node.visible = float(s.on) > 0.01 and int(s.of) >= 0
+		if not s.node.visible:
+			continue
+		var o = w.engine.kart(int(s.of))
+		var a := Vector3(o.pos.x, o.y, o.pos.y)          # from the kart in front...
+		var b := Vector3(k.pos.x, k.y, k.pos.y)          # ...back to this one
+		var run := b - a
+		var far := run.length()
+		if far < 1.0 or far > 30.0:
+			s.node.visible = false
+			continue
+		var dir := run / far
+		var side := dir.cross(Vector3.UP).normalized()
+		var basis_ := Basis(side, Vector3.UP, -dir).orthonormalized()
+		# the nearer the pull is to paying out, the quicker and clearer they stream
+		var charge := clampf(k.draft_t / 1.4, 0.0, 1.0)
+		for i in STREAKS:
+			var seed_ := float(i) * 0.618034
+			var u := fposmod(seed_ * 3.7 + w.clock * (1.5 + 1.1 * charge) * (0.8 + 0.4 * fposmod(seed_, 1.0)), 1.0)
+			var ang := TAU * fposmod(seed_, 1.0)
+			# round the tail of the one, drawing in to the nose of the other
+			var wide := lerpf(1.0, 1.75, u)      # they part around the kart behind, or its own body would hide them
+			var len := lerpf(0.7, 1.7, fposmod(seed_ * 5.3, 1.0)) * (0.8 + 0.5 * charge)
+			var p := a + dir * lerpf(1.4, far + 0.6, u) + side * cos(ang) * wide + Vector3(0, 0.95 + sin(ang) * lerpf(0.6, 0.85, u), 0)
+			s.mm.set_instance_transform(i, Transform3D(basis_.scaled_local(Vector3(1, 1, len)), p))
+			s.mm.set_instance_color(i, Color(0.85, 0.95, 1.0, sin(u * PI) * (0.28 + 0.27 * charge) * float(s.on)))
+
+func update(dt: float) -> void:
+	if w.engine == null:
+		return
+	_covers(dt)
+	_gate(dt)
+	_slip(dt)

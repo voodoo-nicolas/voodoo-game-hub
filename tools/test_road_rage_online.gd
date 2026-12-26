@@ -51,10 +51,15 @@ func _run() -> void:
 	# the Garage: coins buy a vehicle once, the paint is the player's own
 	games[1].prefs.coins = 200
 	games[1].prefs.owned = ["kart"]
-	ok(not games[1].buy("saucer") and not games[1].owns("saucer"), "a vehicle that costs more than the coins is not sold")
-	ok(games[1].buy("buggy") and games[1].owns("buggy") and games[1].coins() == 50 and str(games[1].prefs.car) == "buggy", "200 coins buy the 150-coin buggy, 50 left (%d)" % games[1].coins())
-	ok(not games[1].buy("buggy") and games[1].coins() == 50, "a vehicle is bought once")
-	games[1].choose_paint(7)
+	ok(not games[1].buy("car", "saucer") and not games[1].owns("car", "saucer"), "a vehicle that costs more than the coins is not sold")
+	ok(games[1].buy("car", "buggy") and games[1].owns("car", "buggy") and games[1].coins() == 50 and str(games[1].prefs.car) == "buggy", "200 coins buy the 150-coin buggy, 50 left (%d)" % games[1].coins())
+	ok(not games[1].buy("car", "buggy") and games[1].coins() == 50, "a vehicle is bought once")
+	games[1].choose("color", "p7")
+	games[1].prefs.owned_racer = ["panda"]
+	games[1].prefs.owned_trail = ["bubbles"]
+	games[1].choose("racer", "panda")
+	games[1].choose("trail", "bubbles")
+	host.prefs.rule = "race"
 	host.prefs.speed = 2
 	host.online_host(3)
 	await _frames(6)
@@ -100,6 +105,7 @@ func _run() -> void:
 				ok(copy.pos.distance_to(real.pos) < 6.0, "kart %d on phone %d is %.1f m from the real one" % [i, j, copy.pos.distance_to(real.pos)])
 	ok(games[2].engine.kart(4).prog > 5.0, "the host's computer karts race on a guest's phone")
 	ok(str(host.world.look_of(1).car) == "buggy" and host.world.look_of(1).col == host.Cars.paint(7), "the host sees the guest's buggy in the guest's paint (%s)" % str(host.world.look_of(1)))
+	ok(str(host.world.look_of(1).get("racer")) == "panda" and str(host.world.look_of(1).get("trail")) == "bubbles", "the host sees the guest's racer and trail (%s)" % str(host.world.look_of(1)))
 	ok(str(games[2].world.look_of(5).car) == "kart" and str(host.world.look_of(4).car) == "kart", "the computer drives plain karts")
 	# the pause menu does not stop an online race
 	var t0: float = games[1].engine.t
@@ -133,5 +139,32 @@ func _run() -> void:
 	await _frames(12)
 	for g in games:
 		ok(g.track_i == 4 and not g.result.visible and g.engine.t < 0.0, "NEXT RACE starts the next track on every phone (%d)" % g.track_i)
+	# a Knockout race: the same karts are out on every phone, and it ends for everybody
+	host.prefs.rule = "ko"
+	host.on_next()
+	await _frames(12)
+	for g in games:
+		ok(g.engine.rule == "ko", "every phone runs the Knockout")
+	Engine.time_scale = 5.0
+	var until := Time.get_ticks_msec() + 70000
+	for g in games:
+		g.review_auto_mine()
+	while Time.get_ticks_msec() < until and not (games[0].engine.done and games[1].engine.done and games[2].engine.done):
+		await process_frame
+	Engine.time_scale = 1.0
+	for i in 3:
+		ok(games[i].engine.done, "Knockout: phone %d reached the end (%d still in)" % [i, games[i].engine.ko_alive()])
+	ok(games[0].engine.results() == games[1].engine.results() and games[0].engine.results() == games[2].engine.results(), "Knockout: the same order everywhere (%s / %s / %s)" % [games[0].engine.results(), games[1].engine.results(), games[2].engine.results()])
+	# the host's phone goes away in mid-race: the first guest drives the computer karts on
+	host.prefs.rule = "race"
+	host.on_next()
+	await _wait(5.0)
+	var before: float = games[2].engine.kart(4).prog
+	server.drop(host) if server.has_method("drop") else null
+	host.set_process(false)
+	host.tbl.lobby.room.leave()
+	await _wait(4.0)
+	ok(games[1]._adopted and not games[2]._adopted, "the first guest took over the computer karts (%s, %s)" % [games[1]._adopted, games[2]._adopted])
+	ok(games[2].engine.kart(4).prog > before + 15.0, "the computer karts race on without the host (%.0f -> %.0f)" % [before, games[2].engine.kart(4).prog])
 	print("ROAD RAGE ONLINE TEST: %s (%d failure(s))" % ["PASS" if fails == 0 else "FAIL", fails])
 	quit(1 if fails else 0)

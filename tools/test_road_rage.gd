@@ -29,6 +29,11 @@ func _initialize() -> void:
 			first = int(a.get_slice("=", 1).get_slice("-", 0))
 			last = mini(last, int(a.get_slice("=", 1).get_slice("-", 1)))
 			rest = false
+		elif a == "--rules":     # shortcuts, Knockout, Coin Rush, the campaign's data
+			last = -1
+			rest = false
+			_cuts()
+			_modes()
 		elif a == "--rest":
 			last = -1
 	for ti in range(first, last + 1):
@@ -38,6 +43,9 @@ func _initialize() -> void:
 	if geo_only:
 		quit(0)
 		return
+	if rest and not "--rest" in OS.get_cmdline_user_args():
+		_cuts()
+		_modes()
 	if rest:
 		_techniques()
 		_items()
@@ -79,7 +87,7 @@ func _race(ti: int, sc: int) -> void:
 	var counts := {}
 	var steps := 0
 	var ms := Time.get_ticks_msec()
-	while not e.done and steps < 60 * 400:
+	while not e.done and steps < 60 * 500:
 		e.step(DT)
 		steps += 1
 		for ev in e.events:
@@ -142,7 +150,8 @@ func _techniques() -> void:
 
 func _items() -> void:
 	var e = Engine_.new()
-	e.setup(0, 0, 1, false, 6, 5)
+	# (no shortcuts for the computer here: progress along the road is what is measured)
+	e.setup(0, 0, 1, false, 6, 5, {"cuts": 0.0})
 	var got := [{}, {}]
 	for which in 2:
 		var k = e.kart(0)
@@ -184,6 +193,7 @@ func _items() -> void:
 	second.item = Engine_.SEEKER
 	second.item_n = 1
 	e.kart(e.results()[0]).safe_t = 0.0
+	e.kart(e.results()[0]).shield_t = 0.0
 	e._use_item(second)
 	seen = _run(e, 6.0)
 	_check("flip" in seen, "Seeker: never reached the kart ahead")
@@ -236,6 +246,7 @@ func _online() -> void:
 	var queue: Array = []      # [due tick, from, event, payload]: every message is 9 ticks (0.15 s) late
 	var tick := 0
 	var worst := 0.0
+	var where := ""
 	var seen := {}
 	var made := 0
 	while tick < 60 * 240 and not (phones[0].done and phones[1].done and phones[2].done):
@@ -264,8 +275,12 @@ func _online() -> void:
 			for i in people:
 				for j in people:
 					if i != j and not phones[i].kart(i).finished and phones[i].kart(i).fall_t <= 0.0 and phones[i].kart(i).spin_t <= 0.0 and phones[i].kart(i).flip_t <= 0.0:
-						worst = maxf(worst, phones[j].kart(i).pos.distance_to(phones[i].kart(i).pos))
-	print("online: 3 phones, %d s, worst gap %.1f m between a kart and its copy, %d things thrown" % [int(phones[0].t), worst, made])
+						var gap: float = phones[j].kart(i).pos.distance_to(phones[i].kart(i).pos)
+						if gap > worst:
+							worst = gap
+							var rk = phones[i].kart(i)
+							where = "kart %d at %.1f s: on cut %d, f %.0f, boost %.1f rage %.1f safe %.1f" % [i, phones[i].t, rk.br, rk.f, rk.boost_t, rk.rage_t, rk.safe_t]
+	print("online: 3 phones, %d s, worst gap %.1f m between a kart and its copy, %d things thrown (%s)" % [int(phones[0].t), worst, made, where])
 	for i in people:
 		_check(phones[i].done, "online: phone %d never ended its race" % i)
 		_check(phones[i].kart(i).finished, "online: phone %d's own kart did not finish" % i)
@@ -321,17 +336,44 @@ func _garage() -> void:
 	_check(ids.size() == Cars.CARS.size() and Cars.CARS.size() >= 12, "vehicles: ids repeat, or fewer than 12")
 	_check(str(Cars.CARS[0].id) == "kart" and int(Cars.CARS[0].price) == 0, "vehicles: the first must be the free kart")
 	for i in range(1, Cars.CARS.size()):
-		_check(int(Cars.CARS[i].price) > int(Cars.CARS[i - 1].price), "vehicles: prices must rise (%s)" % Cars.CARS[i].id)
+		if Cars.CARS[i].has("price"):
+			_check(int(Cars.CARS[i].price) > int(Cars.CARS[i - 1].price), "vehicles: prices must rise (%s)" % Cars.CARS[i].id)
+	# earned items: none for sale, each asks something that exists
+	var Unlocks = load("res://scripts/games/road_rage/road_rage_unlocks.gd")
+	var cup_ids: Array = Tracks.CUPS.map(func(c): return str(c.id))
+	for kind in Unlocks.KINDS:
+		var had := {}
+		var earned := 0
+		for it in Unlocks.list(kind):
+			_check(not had.has(it.id), "%s %s is there twice" % [kind, it.id])
+			had[it.id] = true
+			_check(it.has("need") != it.has("price"), "%s %s must have a price or a need, not both" % [kind, it.id])
+			if it.has("need"):
+				earned += 1
+				_check((it.need.has("cup") and str(it.need.cup) in cup_ids) or it.need.has("rush") or Unlocks.FEATS.has(it.need.get("feat", "")), "%s %s: nobody can earn it (%s)" % [kind, it.id, it.need])
+				_check(not Unlocks.met(it.need, {}), "%s %s is earned by doing nothing" % [kind, it.id])
+		_check(earned >= 4, "%s: only %d to earn" % [kind, earned])
+	var cuts_there := 0
+	for ti in Tracks.count():
+		cuts_there += Tracks.build(ti).cuts.size()
+	_check(cuts_there >= 12, "a trail asks for 12 shortcuts, there are %d" % cuts_there)
+	var rw = World.new()
+	for r in Unlocks.RACERS:
+		var st: SurfaceTool = rw.new_st()
+		var gl: SurfaceTool = rw.new_st()
+		Cars.build(rw, st, gl, "kart", Cars.PAINTS[0], false, str(r.id))
+		_check(st.commit().get_aabb().size.y > 1.4, "racer %s: no figure" % r.id)
+	rw.free()
 	for i in Cars.PAINTS.size():
 		for j in i:
 			var a: Color = Cars.PAINTS[i]
 			var b: Color = Cars.PAINTS[j]
 			_check(Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length() > 0.2, "paints %d and %d look alike" % [j, i])
-	# every track is in exactly one cup, and has colours for the sky and for the menu
+	# every track is raced in some cup, and has colours for the sky and for the menu
 	var seen := {}
 	for cup in Tracks.CUPS:
 		for ti in cup.tracks:
-			_check(not seen.has(int(ti)) and int(ti) < Tracks.count(), "cups: track %d is in two cups or does not exist" % int(ti))
+			_check(int(ti) < Tracks.count(), "cups: track %d does not exist" % int(ti))
 			seen[int(ti)] = true
 	_check(seen.size() == Tracks.count(), "cups: %d of %d tracks are in a cup" % [seen.size(), Tracks.count()])
 	var Carousel = load("res://scripts/games/road_rage/road_rage_carousel.gd")
@@ -390,3 +432,104 @@ func _sounds() -> void:
 		shifts += int(revs.shifted)
 	_check(shifts == au.GEARS.size() - 2 and revs.gear == au.GEARS.size() - 2, "%d gear changes up to top speed" % shifts)
 	_check(revs.rpm > 0.8 and revs.load_ > 0.9, "not at full song at top speed (%.2f)" % revs.rpm)
+
+## Every hidden shortcut: a driver who means to take it gets in, comes out at the far end ahead of one who stays on
+## the road, never loses or gains a lap; the same on the mirror image.
+func _cuts() -> void:
+	for ti in Tracks.count():
+		for mirror in [false, true]:
+			var probe := Tracks.build(ti, mirror)
+			for ci in probe.cuts.size():
+				var times: Array = []
+				for take in [1.0, 0.0]:
+					var e = Engine_.new()
+					e.setup(ti, 0, 1, true, 1, 7, {"mirror": mirror, "cuts": take})
+					e.t = 0.0
+					var k = e.kart(0)
+					k.item = -1
+					var c: Dictionary = e.track.cuts[ci]
+					var i := int(c.i0) - 24
+					var p: Vector3 = e.track.pos[i]
+					k.pos = Vector2(p.x, p.z)
+					k.idx = i
+					k.prog = float(i)
+					k.a = (e.track.dir[i] as Vector2).angle()
+					k.vel = (e.track.dir[i] as Vector2) * 26.0
+					var seen := {}
+					var t0: float = e.t
+					var goal := float(int(c.i1) + 12)
+					var jump := 0.0
+					for step in 60 * 40:
+						var was: float = k.prog
+						e.step(DT)
+						jump = maxf(jump, absf(k.prog - was))
+						for ev in e.events:
+							seen[ev[0]] = int(seen.get(ev[0], 0)) + 1
+						e.events.clear()
+						if k.prog >= goal:
+							break
+					times.append(e.t - t0)
+					var name := "%s%s cut %d" % [probe.id, " (mirror)" if mirror else "", ci]
+					_check(k.prog >= goal, "%s: never got past it (take %s, prog %.0f of %.0f, on cut %d at %d)" % [name, take, k.prog, goal, k.br, k.bi])
+					_check(posmod(int(k.prog), int(e.track.n)) == k.idx, "%s: prog and idx disagree" % name)
+					if take > 0.5:
+						_check(seen.has("cut_in") and seen.has("cut_out"), "%s: did not go in and out (%s)" % [name, seen])
+						_check(int(seen.get("fall", 0)) == 0 and int(seen.get("wall", 0)) < 12, "%s: hard to drive (%s)" % [name, seen])
+						_check(jump < 45.0, "%s: progress jumped by %.0f samples" % [name, jump])
+					else:
+						_check(not seen.has("cut_in"), "%s: a driver who stays on the road got pulled in" % name)
+				_check(times[0] < times[1] - 0.4, "%s cut %d saves nothing (%.1f s against %.1f s)" % [probe.id, ci, times[0], times[1]])
+				if not mirror:
+					print("  cut %-9s %d: %.1f s instead of %.1f s" % [probe.id, ci, times[0], times[1]])
+
+func _modes() -> void:
+	# Knockout: one kart out at each of the five checkpoints, the one left wins, places 1-6 each once
+	for ti in [0, 4, 9]:
+		var e = Engine_.new()
+		e.setup(ti, 0, 1, false, 6, 40 + ti, {"rule": "ko"})
+		var outs: Array = []
+		for i in 60 * 300:
+			e.step(DT)
+			for ev in e.events:
+				if ev[0] == "knocked":
+					outs.append([ev[1], e.ko_at(outs.size()), e.t])
+			e.events.clear()
+			if e.done:
+				break
+		_check(e.done and outs.size() == 5, "knockout on track %d: %d karts out, done %s" % [ti, outs.size(), e.done])
+		var res: Array = e.results()
+		for i in outs.size():
+			_check(res[5 - i] == outs[i][0], "knockout: kart %d went out as number %d but is placed %d" % [outs[i][0], i + 1, res.find(outs[i][0]) + 1])
+	# a person knocked out ends the race for them at once
+	var e = Engine_.new()
+	e.setup(0, 1, 1, false, 6, 3, {"rule": "ko"})
+	for i in 60 * 120:
+		e.step(DT)
+		e.events.clear()
+		if e.done:
+			break
+	_check(e.done and e.kart(0).out and e.results()[-1] == 0, "a person who stands still in a Knockout is out first")
+	# Coin Rush: 45 s, coins on the road, the count adds up
+	for ti in [0, 4, 13, 19]:
+		e = Engine_.new()
+		e.setup(ti, 0, 1, true, 1, 9, {"rule": "coins"})
+		_check(e.coins.size() > 60, "coin rush on track %d has only %d coins" % [ti, e.coins.size()])
+		var got := 0
+		for i in 60 * 60:
+			e.step(DT)
+			for ev in e.events:
+				if ev[0] == "coin":
+					got += int(ev[2][1])
+			e.events.clear()
+			if e.done:
+				break
+		_check(e.done and absf(e.t - Engine_.COIN_SECS) < 0.1, "coin rush ends after 45 s (%.1f)" % e.t)
+		_check(got == e.coins_got and got > 5, "coin rush count (%d / %d)" % [got, e.coins_got])
+		print("  coin rush track %d: a driver who does not aim for them gets %d of %d" % [ti, got, e.coins.size()])
+	# the campaign: every race exists, each cup is faster and tougher than the one before
+	for i in Tracks.CUPS.size():
+		var c: Dictionary = Tracks.CUPS[i]
+		for r in c.tracks.size():
+			_check(int(Tracks.race_of(i, r).track) < Tracks.count(), "%s race %d: no such track" % [c.id, r])
+		if i > 0:
+			_check(float(c.top) > float(Tracks.CUPS[i - 1].top) and float(c.skill) > float(Tracks.CUPS[i - 1].skill), "%s is not harder than the cup before" % c.id)

@@ -1,10 +1,11 @@
 extends Control
 
-## Road Rage: 3D kart racing with items. Six karts, six tracks in two cups, held sideways.
+## Road Rage: 3D kart racing with items. Six karts, held sideways.
 ## The race itself is road_rage_engine.gd (pure logic); road_rage_world.gd shows it in a
 ## SubViewport; this script owns the modes, the controls, the HUD, sounds, saving and stats.
-## Modes: Grand Prix (a cup of 3 races for points), Single Race, Time Trial (alone, three
-## nitros, best time kept per track), 2 Players (split screen, one device) and Online (2 to 4
+## Modes: Grand Prix (the campaign: ten cups, each harder than the last; races for points, some of them
+## Knockout, then a Coin Rush), Single Race, Time Trial (alone, three nitros, at one speed for everyone; your
+## best run, the world's and the dev team's drive along as ghosts), 2 Players (split screen, one device) and Online (2 to 4
 ## people, each on their own phone, the other karts driven by the host's computer drivers; the
 ## shared OnlineTable carries the messages, see "online" below and docs/claude/road-rage.md).
 ## Controls, one player: the shared Pad (stick + GAS / BRAKE / DRIFT / ITEM) or the keyboard
@@ -13,7 +14,8 @@ extends Control
 ## on a keyboard P1 = W A S D + Left Shift + E, P2 = arrows + Right Shift + Enter.
 ## Menus: carousel standard, stock tier (road_rage_carousel.gd, games/road_rage/MENU_MAP.md).
 ## Landing layout: the carousel Landing (MENU_STYLES: the last two new games used S1 and S11).
-## Saving: only a Grand Prix is kept, between its races (a race lasts about a minute and a half).
+## Saving: a Grand Prix is kept, between its races and in the middle of one (engine.snapshot()).
+## What the player owns, has won and has found lives in PREFS_PATH and follows the account (CloudSave).
 
 const Eng = preload("res://scripts/games/road_rage/road_rage_engine.gd")
 const Tracks = preload("res://scripts/games/road_rage/road_rage_tracks.gd")
@@ -36,6 +38,10 @@ const NET_SEND_SEC := 0.2      # each phone tells the others where its karts are
 const HELP := preload("res://scripts/games/road_rage/road_rage_help.gd")
 const SAVE_PATH := "user://road_rage_save.json"
 const PREFS_PATH := "user://road_rage_prefs.json"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"   # APK-side: load() guarded, older apps stay local
+const Unlocks = preload("res://scripts/games/road_rage/road_rage_unlocks.gd")   # vehicles, racers, colors, trails
+const Ghosts = preload("res://scripts/games/road_rage/road_rage_ghosts.gd")     # Time Trial runs that drive again
+const TRIAL_CLASS := 2         # Time Trial runs at one speed for everybody, or times could not be compared
 const RED := Color("ff3b30")
 const GOLD := Color("ffd23f")
 const GO := Color("2bd46a")
@@ -55,7 +61,19 @@ var world
 var pad = null            # the shared Pad (one player)
 ## "color": the player's paint (index into Cars.PAINTS; the first six are the old kart colours, so
 ## an old save keeps its colour). "car" / "owned" / "coins": the Garage.
-var prefs := {"mode": "gp", "track": 0, "cup": 0, "speed": 1, "color": 0, "best": {}, "car": "kart", "owned": ["kart"], "coins": 0}
+var prefs := {"mode": "gp", "track": 0, "cup": 0, "speed": 1, "color": 0, "best": {}, "car": "kart", "owned": ["kart"], "coins": 0,
+	"racer": "racer", "trail": "none", "owned_racer": [], "owned_trail": [], "rule": "race", "ghosts": true,
+	"cups": {}, "rush": {}, "rush_best": 0, "feats": {}, "found": {}, "old_player": false}
+## (2026-12-26) "cups": cup id -> best final place · "rush": cup id -> most coins in its Coin Rush · "found": hidden
+## shortcuts driven ("track:number") · "feats": counters for the earned items · "old_player": had the game when it
+## had four cups, all open: they stay open for them.
+var cloud = null
+var ghosts: Ghosts
+var race_opts := {}       # what this race was started with (engine.setup's opts)
+var helped := false       # a help was used in this race: it does not count for the Wins board
+var had: Array = []       # what was earned when the race began (to name what is new)
+var _hold := 0.0          # a race taken up again waits this many seconds
+var _adopted := false     # online: this phone drives the computer's karts because the host is gone
 var net_looks := {}       # online: kart id -> [vehicle id, paint index] as the other phones sent them
 var mode := "gp"          # gp / race / trial / versus / online
 var tbl = null            # OnlineTable; null on apps without it
@@ -89,19 +107,79 @@ func _ready() -> void:
 	Orientation.lock_landscape()
 	var d = SaveUtil.read(PREFS_PATH)
 	if d is Dictionary:
-		for key in d:
-			prefs[key] = d[key]
-	if not prefs.has("auto_gas"):
-		prefs["auto_gas"] = DisplayServer.is_touchscreen_available()
-	prefs.color = posmod(int(prefs.color), Cars.PAINTS.size())
-	prefs.track = clampi(int(prefs.track), 0, Tracks.count() - 1)
-	prefs.cup = clampi(int(prefs.cup), 0, Tracks.CUPS.size() - 1)
-	if not (prefs.owned is Array) or not prefs.owned.has("kart"):
-		prefs.owned = ["kart"]
-	if not prefs.owned.has(str(prefs.car)):
-		prefs.car = "kart"
+		_take_prefs(d)
+	_check_prefs()
+	ghosts = Ghosts.new()
+	add_child(ghosts)
 	_build_ui()
 	_music("prepare", "techno", 0)
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup("road_rage", PREFS_PATH, _progress_score, _on_cloud_progress, _merge_progress)
+		add_child(cloud)
+
+func _take_prefs(d: Dictionary) -> void:
+	for key in d:
+		prefs[key] = d[key]
+	if not d.has("cups"):
+		prefs["old_player"] = true
+
+func _check_prefs() -> void:
+	if not prefs.has("auto_gas"):
+		prefs["auto_gas"] = DisplayServer.is_touchscreen_available()
+	prefs.color = int(prefs.color) if int(prefs.color) >= 0 and int(prefs.color) < Unlocks.list("color").size() else 0
+	prefs.track = clampi(int(prefs.track), 0, Tracks.count() - 1)
+	prefs.cup = clampi(int(prefs.cup), 0, Tracks.CUPS.size() - 1)
+	for key in ["cups", "rush", "feats", "found", "best"]:
+		if not prefs.get(key) is Dictionary:
+			prefs[key] = {}
+	for key in ["owned", "owned_racer", "owned_trail"]:
+		if not prefs.get(key) is Array:
+			prefs[key] = []
+
+# ---------- progress on the account ----------
+
+## How far a player is, as one number (CloudSave keeps the copy that is further when it cannot merge).
+func _progress_score(d: Dictionary) -> int:
+	var n := 0
+	for c in (d.get("cups", {}) as Dictionary).values():
+		n += 100 * maxi(0, 5 - int(c))
+	n += 20 * ((d.get("owned", []) as Array).size() + (d.get("owned_racer", []) as Array).size() + (d.get("owned_trail", []) as Array).size())
+	return n + 10 * ((d.get("found", {}) as Dictionary).size() + (d.get("best", {}) as Dictionary).size()) + int(d.get("coins", 0)) / 100
+
+## Two copies of the progress into one: everything won, found or bought on either device. The settings, and the
+## coins (or what was spent on one device would come back), are those of the copy that is further.
+func _merge_progress(a: Dictionary, b: Dictionary) -> Dictionary:
+	var out: Dictionary = (a if _progress_score(a) >= _progress_score(b) else b).duplicate(true)
+	for d in [a, b]:
+		for key in ["cups", "best"]:         # the lowest: a place, a time
+			for id in (d.get(key, {}) as Dictionary):
+				if not out.has(key):
+					out[key] = {}
+				out[key][id] = minf(float(out[key].get(id, INF)), float(d[key][id]))
+		for key in ["rush", "feats", "found"]:   # the highest
+			for id in (d.get(key, {}) as Dictionary):
+				if not out.has(key):
+					out[key] = {}
+				out[key][id] = maxi(int(out[key].get(id, 0)), int(d[key][id]))
+		for key in ["owned", "owned_racer", "owned_trail"]:
+			for id in (d.get(key, []) as Array):
+				if not out.has(key):
+					out[key] = []
+				if not (out[key] as Array).has(id):
+					out[key].append(id)
+		out["rush_best"] = maxi(int(out.get("rush_best", 0)), int(d.get("rush_best", 0)))
+		out["old_player"] = bool(out.get("old_player", false)) or bool(d.get("old_player", false)) or not d.has("cups")
+	return out
+
+## The account's copy is in the file now: read it (a race under way goes on as it is).
+func _on_cloud_progress() -> void:
+	var d = SaveUtil.read(PREFS_PATH)
+	if d is Dictionary:
+		_take_prefs(d)
+		_check_prefs()
+	if home != null and home.is_home_visible() and home.has_method("refresh"):
+		home.refresh()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -109,6 +187,8 @@ func _notification(what: int) -> void:
 
 func save_prefs() -> void:
 	SaveUtil.write(PREFS_PATH, prefs)
+	if cloud:
+		cloud.saved()
 
 # ---------- building ----------
 
@@ -239,8 +319,9 @@ func _build_ui() -> void:
 		"restart": _restart,
 		"options": _options,
 		"helps": [{"text": "🚀 Triple Nitro", "how": "Puts a Triple Nitro in your empty item slot.", "action": _help_nitro}],
+		"daily_helps": true,   # the money model (2026-12-23): 1 help, back after 12 h; subscribers 5 a day
 		"board": "Wins",
-		"board_note": "Races you finished first, in any mode against rivals.",
+		"board_note": "Races you finished first, in any mode against rivals. A race with a help does not count.",
 	})
 	add_child(home)
 	if info:
@@ -289,27 +370,57 @@ func _demo_card() -> void:
 	racing = false
 	home.demo_home("road_rage")
 
+## May this cup be raced? The first one always; the next once you were in the top three of the one before.
+func cup_open(i: int) -> bool:
+	if i <= 0 or (bool(prefs.old_player) and i < 4):
+		return true
+	return cup_place(i - 1) <= 3 or cup_place(i) < 9
+
+## Best final place in a cup (9 = not finished yet).
+func cup_place(i: int) -> int:
+	return int((prefs.cups as Dictionary).get(str(Tracks.CUPS[i].id), 9))
+
 func start_gp(cup: int) -> void:
+	cup = clampi(cup, 0, Tracks.CUPS.size() - 1)
 	if cup > 0 and HomeKit.demo("road_rage"):
 		_demo_card()
 		return
-	prefs.cup = clampi(cup, 0, Tracks.CUPS.size() - 1)
-	gp = {"cup": int(prefs.cup), "race": 0, "points": [0, 0, 0, 0, 0, 0], "speed": int(prefs.speed)}
-	_begin("gp", int(Tracks.CUPS[gp.cup].tracks[0]))
+	while not cup_open(cup):
+		cup -= 1
+	prefs.cup = cup
+	gp = {"cup": cup, "race": 0, "points": [0, 0, 0, 0, 0, 0]}
+	_gp_stage()
 	_save_game()
+
+## The race the cup is at now; after the last one, its Coin Rush.
+func _gp_stage() -> void:
+	var c: Dictionary = Tracks.CUPS[int(gp.cup)]
+	if int(gp.race) >= (c.tracks as Array).size():
+		_begin("gp", int(c.bonus), {"rule": "coins", "top": maxf(float(c.top), 29.0)})
+		return
+	var r := Tracks.race_of(int(gp.cup), int(gp.race))
+	_begin("gp", int(r.track), {"mirror": r.mirror, "rule": "ko" if r.ko else "race", "top": c.top, "skill": c.skill, "cuts": c.cuts})
+
+func in_bonus() -> bool:
+	return engine != null and engine.rule == "coins"
 
 ## p_track -1 = the track picked last.
 func start(p_mode: String, p_track: int) -> void:
 	if p_track >= 0:
 		prefs.track = clampi(p_track, 0, Tracks.count() - 1)
-	_begin(p_mode, int(prefs.track))
+	_begin(p_mode, int(prefs.track), {"rule": str(prefs.rule)} if p_mode in ["race", "versus"] else {})
 
-func _begin(p_mode: String, p_track: int) -> void:
+func _begin(p_mode: String, p_track: int, opts: Dictionary = {}) -> void:
 	if p_mode != "online" and _demo_locked(p_track):
 		_demo_card()
 		return
 	mode = p_mode
 	track_i = p_track
+	race_opts = opts
+	helped = false
+	had = Unlocks.earned(prefs)
+	_hold = 0.0
+	_adopted = false
 	if mode != "online":
 		prefs.mode = mode
 		save_prefs()
@@ -317,10 +428,10 @@ func _begin(p_mode: String, p_track: int) -> void:
 	# an online race runs on under the pause menu: nobody can stop the clock for the others
 	process_mode = Node.PROCESS_MODE_ALWAYS if mode == "online" else Node.PROCESS_MODE_INHERIT
 	engine = Eng.new()
-	var speed := int(gp.speed) if mode == "gp" else int(prefs.speed)
+	var speed := int(Tracks.CUPS[int(gp.cup)].get("class", 1)) if mode == "gp" else (TRIAL_CLASS if mode == "trial" else int(prefs.speed))
 	if mode == "online":
 		var people := clampi(int(net_state.get("n", 2)), 2, ONLINE_MAX)
-		engine.setup(track_i, people, clampi(int(net_state.get("speed", 1)), 0, 2))
+		engine.setup(track_i, people, clampi(int(net_state.get("speed", 1)), 0, 2), false, 6, -1, {"rule": "ko" if int(net_state.get("k", 0)) == 1 else "race"})
 		var owned: Array = [my_id]
 		if tbl.is_host():
 			for i in range(people, engine.karts.size()):
@@ -328,10 +439,14 @@ func _begin(p_mode: String, p_track: int) -> void:
 		engine.net_setup(owned)
 		_net_send = 0.0
 	else:
-		engine.setup(track_i, 2 if mode == "versus" else 1, speed, mode == "trial")
+		engine.setup(track_i, 2 if mode == "versus" else 1, speed, mode == "trial" or opts.get("rule", "") == "coins", 6, -1, opts)
 	_dress_karts()
 	world.set_skin(skin)
 	world.load_race(engine)
+	if mode == "trial":
+		ghosts.begin()
+		ghosts.fetch(str(engine.track.id))
+		world.add_ghosts(ghosts.of(str(engine.track.id)) if bool(prefs.ghosts) else [])
 	huds[0].player = my_id
 	world.add_camera(my_id, null).make_current()
 	if mode == "versus":
@@ -356,29 +471,70 @@ func _begin(p_mode: String, p_track: int) -> void:
 func coins() -> int:
 	return int(prefs.coins)
 
-func owns(car: String) -> bool:
-	return (prefs.owned as Array).has(car)
+## May the player wear this? Free, bought, earned, or (what has a price) for as long as they subscribe.
+func owns(kind: String, id: String) -> bool:
+	var it: Dictionary = Unlocks.item(kind, id)
+	if it.has("need"):
+		return Unlocks.met(it.need, prefs)
+	return int(it.price) == 0 or bought(kind, id) or HomeKit.full_access()
 
-## Buys a vehicle with coins. False when it costs more than the player has.
-func buy(car: String) -> bool:
-	var c: Dictionary = Cars.CARS[Cars.index_of(car)]
-	if owns(car) or coins() < int(c.price):
+func bought(kind: String, id: String) -> bool:
+	return kind != "color" and (prefs["owned" if kind == "car" else "owned_" + kind] as Array).has(id)
+
+## What they wear now: the choice, unless it is no longer theirs (a subscription that ended).
+func worn(kind: String) -> String:
+	var id := str(prefs[kind]) if kind != "color" else str(Unlocks.list("color")[int(prefs.color)].id)
+	return id if owns(kind, id) else str(Unlocks.list(kind)[0].id)
+
+## Buys something with coins. False when it costs more than the player has, or cannot be bought.
+func buy(kind: String, id: String) -> bool:
+	var it: Dictionary = Unlocks.item(kind, id)
+	if owns(kind, id) or it.has("need") or coins() < int(it.price):
 		return false
-	prefs.coins = coins() - int(c.price)
-	prefs.owned.append(car)
-	prefs.car = car
-	save_prefs()
-	_stat("Vehicles owned")
+	prefs.coins = coins() - int(it.price)
+	prefs["owned" if kind == "car" else "owned_" + kind].append(id)
+	if kind == "car":
+		_stat("Vehicles owned")
+	choose(kind, id)
 	_sfx("win")
 	return true
 
-func choose_car(car: String) -> void:
-	if owns(car):
-		prefs.car = car
-		save_prefs()
+func choose(kind: String, id: String) -> void:
+	if not owns(kind, id):
+		return
+	if kind == "color":
+		for i in Unlocks.list("color").size():
+			if str(Unlocks.list("color")[i].id) == id:
+				prefs.color = i
+	else:
+		prefs[kind] = id
+	save_prefs()
 
-func choose_paint(i: int) -> void:
-	prefs.color = posmod(i, Cars.PAINTS.size())
+func paint_i() -> int:
+	return int(prefs.color) if worn("color") == str(Unlocks.list("color")[int(prefs.color)].id) else 0
+
+## The player's own look, as the world wants it. `other`: {kind: id} shown instead (the Garage tries things on).
+func my_look(other: Dictionary = {}) -> Dictionary:
+	var ci := paint_i()
+	if other.has("color"):
+		for i in Unlocks.list("color").size():
+			if str(Unlocks.list("color")[i].id) == str(other.color):
+				ci = i
+	return {"car": str(other.get("car", worn("car"))), "col": Unlocks.color(ci), "shine": Unlocks.shines(ci),
+		"racer": str(other.get("racer", worn("racer"))), "trail": str(other.get("trail", worn("trail")))}
+
+## What an earned item asks, in words.
+func need_text(need: Dictionary) -> String:
+	if need.has("cup"):
+		for c in Tracks.CUPS:
+			if str(c.id) == str(need.cup):
+				return tr("Win the %s") % tr(str(c.name))
+	if need.has("rush"):
+		return tr("Collect %d coins in one Coin Rush") % int(need.rush) + "  (%d)" % int(prefs.rush_best)
+	return tr(str(Unlocks.FEATS[need.feat])) % int(need.n) + "  (%d)" % Unlocks.count(str(need.feat), prefs)
+
+func _feat(key: String) -> void:
+	prefs.feats[key] = int(prefs.feats.get(key, 0)) + 1
 	save_prefs()
 
 func _earn(n: int) -> void:
@@ -392,8 +548,8 @@ func _earn(n: int) -> void:
 func _dress_karts() -> void:
 	var looks := {}
 	var taken: Array = []
-	var mine := int(prefs.color)
-	looks[my_id] = {"car": str(prefs.car), "col": Cars.paint(mine)}
+	var mine := paint_i()
+	looks[my_id] = my_look()
 	taken.append(mine)
 	if mode == "versus":
 		looks[1] = {"car": "kart", "col": Cars.paint(mine + 1)}
@@ -424,7 +580,10 @@ func _restart() -> void:
 		if tbl.is_host():
 			_net_new_race(track_i)   # everyone starts again
 		return
-	_begin(mode, track_i)
+	if mode == "gp":
+		_gp_stage()
+	else:
+		_begin(mode, track_i, race_opts)
 
 # ---------- online (2 to 4 people, one phone each) ----------
 # The host picks the track and the speed class, opens a table (OnlineTable: code, seats, Start)
@@ -468,7 +627,7 @@ func _on_table_started(my_player: int) -> void:
 
 ## Host: a new race for the whole table.
 func _net_new_race(p_track: int) -> void:
-	net_state = {"r": int(Time.get_unix_time_from_system()) % 100000000, "track": p_track, "speed": int(prefs.speed), "n": clampi(tbl.players().size(), 2, ONLINE_MAX)}
+	net_state = {"r": int(Time.get_unix_time_from_system()) % 100000000, "track": p_track, "speed": int(prefs.speed), "n": clampi(tbl.players().size(), 2, ONLINE_MAX), "k": 1 if str(prefs.rule) == "ko" else 0}
 	_begin("online", p_track)
 	tbl.push_state()
 
@@ -477,7 +636,11 @@ func _on_remote_state(st: Dictionary) -> void:
 		return
 	if my_id >= clampi(int(st.get("n", 2)), 2, ONLINE_MAX):
 		return   # no kart for this seat
-	net_state = {"r": int(st.r), "track": clampi(int(st.get("track", 0)), 0, Tracks.count() - 1), "speed": clampi(int(st.get("speed", 1)), 0, 2), "n": clampi(int(st.get("n", 2)), 2, ONLINE_MAX)}
+	if int(st.get("track", 0)) >= Tracks.count():   # the host's game has tracks this one does not know
+		home.hide_home()
+		result.show_lines(tr("Multiplayer"), tr("The host has a newer version. Update the game."), [], "")
+		return
+	net_state = {"r": int(st.r), "track": clampi(int(st.get("track", 0)), 0, Tracks.count() - 1), "speed": clampi(int(st.get("speed", 1)), 0, 2), "n": clampi(int(st.get("n", 2)), 2, ONLINE_MAX), "k": int(st.get("k", 0))}
 	home.hide_home()
 	_begin("online", int(net_state.track))
 
@@ -492,13 +655,15 @@ func _on_remote_event(event: String, _from: int, p: Dictionary) -> void:
 		"k":
 			if p.get("s") is Array:
 				engine.net_apply(p.s)
+			if p.get("x") is Array and engine.rule == "ko" and not engine.ko_judge:
+				engine.net_ko(p.x)
 			# that person's vehicle and paint ride along
 			var id := _from - 1
 			if id >= 0 and id != my_id and id < engine.karts.size() and engine.kart(id).human and p.has("c"):
-				var look := [str(p.get("v", "kart")), int(p.get("c", 0))]
+				var look := [str(p.get("v", "kart")), int(p.get("c", 0)), str(p.get("w", "racer")), str(p.get("t", "none"))]
 				if net_looks.get(id) != look:
 					net_looks[id] = look
-					world.set_look(id, str(Cars.CARS[Cars.index_of(look[0])].id), Cars.paint(look[1]))
+					world.set_look(id, str(Cars.CARS[Cars.index_of(look[0])].id), Unlocks.color(look[1]), {"shine": Unlocks.shines(look[1]), "racer": str(Unlocks.item("racer", look[2]).id), "trail": str(Unlocks.item("trail", look[3]).id)})
 		"use":
 			engine.net_use(p)
 		"hit":
@@ -510,8 +675,29 @@ func _on_table_status() -> void:
 	if mode == "online" and started and tbl != null and not tbl.host_here() and not tbl.is_host() and huds.size() > 0:
 		huds[0].say(tr("The host left"), RED)
 
+## The host's phone drives the computer's karts. When it is gone the first person still there takes them over, so
+## the race goes on; back again, it gets them back.
+func _net_care() -> void:
+	if tbl.is_host():
+		return
+	var people := clampi(int(net_state.get("n", 2)), 2, ONLINE_MAX)
+	var take := false
+	if not tbl.host_here():
+		var first := -1
+		for id in range(people):
+			if first < 0 and (id == my_id or tbl.here(id + 1)):
+				first = id
+		take = first == my_id
+	if take != _adopted:
+		_adopted = take
+		if take:
+			engine.adopt(people)
+		else:
+			engine.release(people)
+
 ## Every frame of an online race: what this phone's karts did goes out.
 func _net_frame(dt: float) -> void:
+	_net_care()
 	var r := int(net_state.get("r", 0))
 	for m in engine.net_out:
 		var p: Dictionary = m[1]
@@ -521,7 +707,10 @@ func _net_frame(dt: float) -> void:
 	_net_send -= dt
 	if _net_send <= 0.0:
 		_net_send = NET_SEND_SEC
-		tbl.send_event("k", {"r": r, "s": engine.net_pack(), "v": str(prefs.car), "c": int(prefs.color)})
+		var msg := {"r": r, "s": engine.net_pack(), "v": worn("car"), "c": paint_i(), "w": worn("racer"), "t": worn("trail")}
+		if engine.rule == "ko" and engine.ko_judge:
+			msg["x"] = engine.ko_log
+		tbl.send_event("k", msg)
 
 ## Is this kart driven on this phone by a person?
 func is_mine(id: int) -> bool:
@@ -531,24 +720,48 @@ func is_mine(id: int) -> bool:
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
-	if not (d is Dictionary) or not d.has("points") or int(d.get("race", 9)) >= 3:
+	if not (d is Dictionary) or not d.has("points"):
 		start_gp_last()
 		return
-	gp = {"cup": clampi(int(d.get("cup", 0)), 0, Tracks.CUPS.size() - 1), "race": int(d.race), "points": [], "speed": clampi(int(d.get("speed", 1)), 0, 2)}
+	var cup := clampi(int(d.get("cup", 0)), 0, Tracks.CUPS.size() - 1)
+	gp = {"cup": cup, "race": clampi(int(d.get("race", 0)), 0, Tracks.CUPS[cup].tracks.size()), "points": []}
+	if d.has("rank"):
+		gp["rank"] = int(d.rank)
 	for i in 6:
 		gp.points.append(int(d.points[i]) if i < (d.points as Array).size() else 0)
-	_begin("gp", int(Tracks.CUPS[gp.cup].tracks[gp.race]))
+	_gp_stage()
+	# in the middle of a race: everybody back where they were, and three seconds to take hold of the wheel
+	if d.get("snap") is Dictionary and int(d.snap.get("track", -1)) == track_i and engine.restore(d.snap):
+		_hold = 3.0
+		helped = bool(d.get("helped", false))
+		for i in engine.coins.size():
+			if engine.coins[i].got:
+				world.extras.take_coin(i, true)
+		world.update(0.0)
+		world.snap_cameras()
 
 func _save_game() -> void:
-	if not started or mode != "gp" or gp.is_empty() or int(gp.race) >= 3:
+	if not started or mode != "gp" or gp.is_empty():
 		return
-	SaveUtil.write(SAVE_PATH, gp)
+	if engine != null and engine.done and not over_shown:
+		_show_result()      # left in the moment between the flag and the result: it counts
+		return
+	if int(gp.race) > Tracks.CUPS[int(gp.cup)].tracks.size():
+		return
+	var d := gp.duplicate(true)
+	if racing and engine.t > 0.0 and not engine.done:
+		d["snap"] = engine.snapshot()
+		d.snap["track"] = track_i
+		d["helped"] = helped
+	SaveUtil.write(SAVE_PATH, d)
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
 	if not (d is Dictionary):
 		return ""
 	var cup: Dictionary = Tracks.CUPS[clampi(int(d.get("cup", 0)), 0, Tracks.CUPS.size() - 1)]
+	if int(d.get("race", 0)) >= cup.tracks.size():
+		return tr(str(cup.name)) + "  " + tr("Coin Rush")
 	return tr(str(cup.name)) + "  " + tr("Race %d/%d") % [int(d.get("race", 0)) + 1, cup.tracks.size()]
 
 func _play_text() -> String:
@@ -599,11 +812,17 @@ func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 	if mode == "online":
 		dt = minf(delta, 0.25)   # the clock is shared: a slow frame may not slow this phone's race
+	if _hold > 0.0:      # taken up again: 3, 2, 1
+		_hold -= dt
+		world.update(dt)
+		return
 	var steps := clampi(int(ceil(dt / 0.021)), 1, 12)
 	for s in steps:
 		for p in (2 if mode == "versus" else 1):
 			_read_input(p)
 		engine.step(dt / steps)
+		if mode == "trial" and engine.t >= 0.0 and not engine.kart(0).finished:
+			ghosts.record(engine.kart(0), engine.t)
 		_events()
 	if mode == "online":
 		_net_frame(dt)
@@ -797,6 +1016,31 @@ func _events() -> void:
 			"left":
 				if mode == "online" and engine.kart(who).human:
 					huds[0].say(tr("%s left") % kart_name(who), RED)
+			"cut_in":
+				if h:
+					var spot := "%s:%d" % [engine.track.id, int(ev[2])]
+					if not prefs.found.has(spot):
+						prefs.found[spot] = 1
+						_earn(25)
+						_stat("Shortcuts found")
+						h.say(tr("SHORTCUT FOUND!"), GO)
+						_sfx("record")
+			"rustle":
+				if h:
+					SoundLib.play(self, "impact/plate_heavy" if engine.track.theme in ["lava", "viral"] else "impact/footstep_snow" if engine.track.theme == "snow" else "impact/footstep_grass", -2.0)
+			"coin":
+				world.extras.take_coin(int(ev[2][0]))
+				SoundLib.play(self, "reward/coin_plingy", -9.0 if int(ev[2][1]) == 1 else -4.0)
+			"knocked":
+				var out_k = engine.kart(who)
+				world.blast(out_k.pos, out_k.y + 0.6, 4.0, Color(1.0, 0.3, 0.2, 0.8))
+				if h:
+					h.say(tr("KNOCKED OUT!"), RED)
+					_sfx("lose")
+				else:
+					for hh in huds:
+						hh.say(tr("%s is out!") % kart_name(who), GOLD)
+					_sfx("notify")
 			"blast":
 				world.blast(ev[2][0], float(ev[2][1]))
 				SoundLib.play(self, "scifi/explosion_crunch", -3.0)
@@ -824,9 +1068,16 @@ func _show_result() -> void:
 	var next_text := tr("RACE AGAIN")
 	var note := ""
 	var pay := 0
+	if in_bonus():
+		_bonus_result()
+		return
 	if mode == "trial":
 		var secs: float = me.finish_time
 		var old := best_time(track_i)
+		var tid := str(engine.track.id)
+		var was: int = ghosts.best_ms(tid, "mine")
+		if ghosts.finish(tid, me, secs) and was > 0:
+			_feat("ghost")
 		if old <= 0.0 or secs < old:
 			prefs.best[str(engine.track.id)] = secs
 			save_prefs()
@@ -837,16 +1088,19 @@ func _show_result() -> void:
 		lines.append({"place": 1, "id": 0, "text": time_text(secs)})
 		if old > 0.0:
 			lines.append({"place": 0, "id": -1, "text": tr("Best %s") % time_text(minf(old, secs))})
+		for kind in ["world", "dev"]:
+			if ghosts.best_ms(tid, kind) > 0:
+				lines.append({"place": 0, "id": -1, "text": (tr("World's fastest %s") if kind == "world" else tr("Dev team %s")) % time_text(ghosts.best_ms(tid, kind) / 1000.0)})
 		_stat("Time trials")
 	else:
 		for i in order.size():
 			var k = engine.kart(order[i])
-			var txt := time_text(k.finish_time) if k.finished else "-"
+			var txt := tr("OUT") if k.out else (time_text(k.finish_time) if k.finished else "-")
 			if mode == "gp":
 				gp.points[order[i]] = int(gp.points[order[i]]) + int(Eng.GP_POINTS[i])
 				txt = "+%d" % int(Eng.GP_POINTS[i])
 			lines.append({"place": i + 1, "id": order[i], "text": txt})
-		pay = int(round(float(COIN_PLACE[clampi(order.find(my_id), 0, 5)]) * float(COIN_CLASS[clampi(engine.speed_class, 0, 2)]))) if mode != "versus" else 30
+		pay = int(round(float(COIN_PLACE[clampi(order.find(my_id), 0, 5)]) * (1.0 + 0.12 * int(gp.cup) if mode == "gp" else float(COIN_CLASS[clampi(engine.speed_class, 0, 2)])))) if mode != "versus" else 30
 		if mode == "online":
 			_stat("Online races")
 			if info:
@@ -858,8 +1112,11 @@ func _show_result() -> void:
 			_stat("Races")
 			if me.place <= 3:
 				_stat("Podiums")
-			if info:
+			if info and not (helped and me.place == 1):   # a win with a help stays off the board
 				info.result("win" if me.place == 1 else "loss")   # counts "Wins" itself
+			if engine.rule == "ko" and me.place == 1:
+				_feat("ko")
+				_stat("Knockouts won")
 		else:
 			_stat("2-player races")
 	if mode == "gp":
@@ -869,7 +1126,6 @@ func _show_result() -> void:
 			_save_game()
 		else:
 			# the cup is over: the table by points
-			SaveUtil.delete(SAVE_PATH)
 			var ids := [0, 1, 2, 3, 4, 5]
 			ids.sort_custom(func(a, b): return int(gp.points[a]) > int(gp.points[b]) or (int(gp.points[a]) == int(gp.points[b]) and a < b))
 			lines.clear()
@@ -877,18 +1133,54 @@ func _show_result() -> void:
 				lines.append({"place": i + 1, "id": ids[i], "text": tr("%d pts") % int(gp.points[ids[i]])})
 			head = tr(str(Tracks.CUPS[int(gp.cup)].name))
 			var rank := ids.find(0) + 1
+			gp["rank"] = rank
+			var cup_i := int(gp.cup)
+			var next_was := cup_i + 1 < Tracks.CUPS.size() and cup_open(cup_i + 1)
+			prefs.cups[str(Tracks.CUPS[cup_i].id)] = mini(cup_place(cup_i), rank)
+			save_prefs()
+			if cup_i + 1 < Tracks.CUPS.size() and not next_was and cup_open(cup_i + 1):
+				lines.append({"place": 0, "id": -1, "text": tr("%s is open") % tr(str(Tracks.CUPS[cup_i + 1].name))})
 			note = [tr("GOLD TROPHY!"), tr("SILVER TROPHY!"), tr("BRONZE TROPHY!")][rank - 1] if rank <= 3 else ""
 			if rank <= 3:
-				pay += int(COIN_TROPHY[rank - 1])
+				pay += int(round(int(COIN_TROPHY[rank - 1]) * (1.0 + 0.12 * cup_i)))
 			if rank == 1:
 				_stat("Cups won")
 			_sfx("win" if rank <= 3 else "draw")
-			next_text = tr("Done").to_upper()
+			next_text = tr("BONUS ROUND")      # a Coin Rush closes every cup
+			_save_game()
+	_finish_card(head, note, lines, next_text, pay)
+
+## Coins, and what this race has earned, at the foot of the card.
+func _finish_card(head: String, note: String, lines: Array, next_text: String, pay: int) -> void:
+	for key in Unlocks.earned(prefs):
+		if not had.has(key):
+			had.append(key)
+			var kind := str(key).get_slice(":", 0)
+			lines.append({"place": 0, "id": -1, "gold": true, "text": "★ " + tr("New in the Garage: %s") % tr(str(Unlocks.item(kind, str(key).get_slice(":", 1)).name))})
+			_sfx("record")
 	if pay > 0:
 		_earn(pay)
 		lines.append({"place": 0, "id": -1, "text": tr("+%d coins") % pay + "   (" + tr("%d coins") % coins() + ")"})
 	result.show_lines(head, note, lines, next_text)
 	_layout_views()
+
+## The Coin Rush after a cup: what was picked up is the player's to keep.
+func _bonus_result() -> void:
+	var c: Dictionary = Tracks.CUPS[int(gp.cup)]
+	var got: int = engine.coins_got
+	var old := int(prefs.rush.get(str(c.id), 0))
+	prefs.rush[str(c.id)] = maxi(old, got)
+	prefs.rush_best = maxi(int(prefs.rush_best), got)
+	SaveUtil.delete(SAVE_PATH)
+	gp.race = int(c.tracks.size()) + 1        # the cup is done
+	var lines: Array = [{"place": 0, "id": -1, "text": tr("%d coins collected") % got}]
+	if old > 0:
+		lines.append({"place": 0, "id": -1, "text": tr("Best %s") % str(maxi(old, got))})
+	_stat("Bonus rounds")
+	_sfx("record" if got > old else "win")
+	var on := int(gp.cup) + 1
+	var more: bool = on < Tracks.CUPS.size() and cup_open(on) and not HomeKit.demo("road_rage")
+	_finish_card(tr("Coin Rush"), tr("NEW BEST!") if got > old and old > 0 else "", lines, tr("NEXT CUP") if more else tr("Done").to_upper(), got)
 
 ## The result card's green button.
 func on_next() -> void:
@@ -898,12 +1190,16 @@ func on_next() -> void:
 		return
 	result.visible = false
 	if mode == "gp":
-		if int(gp.race) >= Tracks.CUPS[int(gp.cup)].tracks.size():
-			home.go_home()
+		if int(gp.race) > Tracks.CUPS[int(gp.cup)].tracks.size():      # the bonus round is over too
+			var on := int(gp.cup) + 1
+			if on < Tracks.CUPS.size() and cup_open(on) and not HomeKit.demo("road_rage"):
+				start_gp(on)
+			else:
+				home.go_home()
 			return
-		_begin("gp", int(Tracks.CUPS[int(gp.cup)].tracks[int(gp.race)]))
+		_gp_stage()
 		return
-	_begin(mode, track_i)
+	_begin(mode, track_i, race_opts)
 
 func on_result_home() -> void:
 	home.go_home()
@@ -923,10 +1219,16 @@ func _options(body: VBoxContainer) -> void:
 	body.add_child(home.choice_row(SPEED_NAMES, int(prefs.speed), _pick.bind("speed")))
 	body.add_child(home.section(tr("Accelerate by itself")))
 	body.add_child(home.choice_row(["On", "Off"], 0 if bool(prefs.auto_gas) else 1, _pick_auto))
+	body.add_child(home.section(tr("Ghosts in Time Trial")))
+	body.add_child(home.choice_row(["On", "Off"], 0 if bool(prefs.ghosts) else 1, _pick_ghosts))
 	# paint and vehicle: the Garage (Landing)
 
 func _pick(i: int, key: String) -> void:
 	prefs[key] = i
+	save_prefs()
+
+func _pick_ghosts(i: int) -> void:
+	prefs.ghosts = i == 0
 	save_prefs()
 
 func _pick_auto(i: int) -> void:
@@ -935,13 +1237,14 @@ func _pick_auto(i: int) -> void:
 
 ## 🚀 help: a Triple Nitro in an empty item slot.
 func _help_nitro() -> bool:
-	if not racing or engine == null or engine.t < 0.0 or mode == "online":
-		return false
+	if not racing or engine == null or engine.t < 0.0 or mode in ["online", "versus", "trial"] or in_bonus():
+		return false      # against people, or for a time or a coin count: no helps
 	var k = engine.kart(0)
 	if k.item >= 0 or k.roul > 0.0 or k.finished:
 		return false
 	k.item = Eng.TRIPLE
 	k.item_n = 3
+	helped = true
 	return true
 
 ## Classic: each track by day (or its own night). Voodoo: every track at a witching hour, skull
@@ -951,6 +1254,8 @@ func _set_skin(name_: String) -> void:
 	if world:
 		world.set_skin(skin)
 		if started and engine != null:
+			if mode == "trial" and bool(prefs.ghosts):
+				world.add_ghosts(ghosts.of(str(engine.track.id)))
 			world.add_camera(my_id, null).make_current()
 			if mode == "versus":
 				world.add_camera(1, views[1]).make_current()
@@ -983,14 +1288,18 @@ func review_auto() -> void:
 		for k in engine.karts:
 			k.human = false
 
+## Online: the computer drives this phone's own kart (tests).
+func review_auto_mine() -> void:
+	engine.kart(my_id).human = false
+
 func review_next_track() -> void:
 	_begin("race", (track_i + 1) % Tracks.count())
 	engine.t = -0.2
 	review_auto()
 
 ## Review: any track by number, the computer driving, `secs` seconds of the lap already driven.
-func review_track(i: int = 0, secs: float = 0.0) -> void:
-	_begin("race", clampi(i, 0, Tracks.count() - 1))
+func review_track(i: int = 0, secs: float = 0.0, opts: Dictionary = {}) -> void:
+	_begin("race", clampi(i, 0, Tracks.count() - 1), opts)
 	engine.t = -0.2
 	review_auto()
 	var left := secs
@@ -1277,10 +1586,29 @@ class Hud extends Control:
 			draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 0.8, flash * 0.6))
 		# lap and clock
 		var lap := clampi(e.lap_of(k) + 1, 1, e.laps)
-		_text(Vector2(22, top + 34 * u), tr("LAP %d/%d") % [lap, e.laps], int(34 * u), Color.WHITE)
+		var rush: bool = e.rule == "coins"
+		if rush:
+			_text(Vector2(22, top + 40 * u), "%d" % e.coins_got, int(52 * u), GOLD)
+			_text(Vector2(22, top + 66 * u), tr("Coins"), int(20 * u), Color(1, 1, 1, 0.85))
+		else:
+			_text(Vector2(22, top + 34 * u), tr("LAP %d/%d") % [lap, e.laps], int(34 * u), Color.WHITE)
+		if e.rule == "ko" and not k.out:
+			# how many are still in, and a warning while you are the one who would go
+			var left: int = e.ko_alive()
+			_text(Vector2(22, top + 64 * u), tr("%d left") % left, int(22 * u), GOLD)
+			if k.place == left and left > 1 and e.t > 3.0:
+				_text(Vector2(0, s.y * 0.2), tr("LAST: you are about to be out!"), int(26 * u), Color(1.0, 0.35, 0.3, 0.65 + 0.35 * sin(game.world.clock * 9.0)), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 		var clock: float = k.finish_time if k.finished else maxf(e.t, 0.0)
-		_text(Vector2(0, top + 34 * u), game.time_text(clock), int(30 * u), Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, s.x - 22)
-		if e.time_trial and game.best_time(game.track_i) > 0.0:
+		if rush:
+			clock = e.time_left
+		_text(Vector2(0, top + 34 * u), game.time_text(clock), int(30 * u), RED if rush and clock < 10.0 and fmod(clock, 1.0) > 0.5 else Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, s.x - 22)
+		if game.mode == "trial":      # who else is out there, in their ghost's color
+			var gy := top + 92 * u
+			for g in game.ghosts.of_cached(str(e.track.id)) if bool(game.prefs.ghosts) else []:
+				var who_: String = tr("Your ghost") if g.kind == "mine" else ((tr("World") if g.kind == "world" else tr("Dev team")) + " · " + str(g.name))
+				_text(Vector2(0, gy), who_ + "  " + game.time_text(int(g.ms) / 1000.0), int(17 * u), game.world.GHOST_COLORS[g.kind], HORIZONTAL_ALIGNMENT_RIGHT, s.x - 22)
+				gy += 22 * u
+		if game.mode == "trial" and game.best_time(game.track_i) > 0.0:
 			_text(Vector2(0, top + 66 * u), tr("Best %s") % game.time_text(game.best_time(game.track_i)), int(20 * u), GOLD, HORIZONTAL_ALIGNMENT_RIGHT, s.x - 22)
 		# the item slot (sits beside the pause bars: left of centre)
 		var side := 92.0 * u
@@ -1349,7 +1677,7 @@ class Hud extends Control:
 			var fs := int(side * 0.56)
 			draw_string(font, Vector2(sx, sy + side * 0.5 + fs * 0.34), "?", HORIZONTAL_ALIGNMENT_CENTER, side, fs, Color(1, 1, 1, 0.2))
 		# place, bottom left (above the stick's reach in the corner: the middle-left edge)
-		if not e.time_trial:
+		if not e.time_trial and not k.out:
 			_text(Vector2(22, s.y * 0.42), game.ordinal(k.place), int(64 * u), [GOLD, Color("dfe6ee"), Color("e0a060"), Color.WHITE, Color.WHITE, Color.WHITE][clampi(k.place - 1, 0, 5)])
 		_text(Vector2(22, s.y * 0.42 + 34 * u), "%d km/h" % int(absf(k.f) * 6.0), int(22 * u), Color(1, 1, 1, 0.85))
 		# drift charge
@@ -1370,30 +1698,52 @@ class Hud extends Control:
 		var ms := 150.0 * u
 		var mo := Vector2(s.x - ms - 18.0, s.y * 0.3)
 		var tr_: Dictionary = e.track
-		if not has_meta("map") or get_meta("map_id") != tr_.id:
+		if not has_meta("map") or get_meta("map_id") != str(tr_.id) + str(tr_.mirror):
 			var lo2 := Vector2(INF, INF)
 			var hi2 := Vector2(-INF, -INF)
 			for p in tr_.pos:
 				lo2 = lo2.min(Vector2(p.x, p.z))
 				hi2 = hi2.max(Vector2(p.x, p.z))
 			set_meta("map", [lo2, hi2])
-			set_meta("map_id", tr_.id)
+			set_meta("map_id", str(tr_.id) + str(tr_.mirror))
 		var box: Array = get_meta("map")
 		var span: Vector2 = box[1] - box[0]
 		var sc := ms / maxf(span.x, span.y)
 		var pts := PackedVector2Array()
-		for i in range(0, tr_.n, 3):
+		for i in range(0, tr_.n, 3 if tr_.n < 900 else 8):
 			var p: Vector3 = tr_.pos[i]
 			pts.append(mo + (Vector2(p.x, p.z) - box[0]) * sc)
 		pts.append(pts[0])
 		draw_polyline(pts, Color(0, 0, 0, 0.55), 8.0 * u)
 		draw_polyline(pts, Color(1, 1, 1, 0.85), 4.0 * u)
+		for ci in tr_.cuts.size():      # a shortcut shows once it has been found
+			if game.prefs.found.has("%s:%d" % [tr_.id, ci]):
+				var c: Dictionary = tr_.cuts[ci]
+				var way := PackedVector2Array()
+				for i in range(0, c.n, 4):
+					way.append(mo + (Vector2(c.pos[i].x, c.pos[i].z) - box[0]) * sc)
+				draw_polyline(way, Color(0.4, 1.0, 0.55, 0.9), 2.5 * u)
+		if e.rule == "ko" and e.ko_next < e.karts.size() - 2:
+			var gp_: Vector3 = tr_.pos[posmod(int(e.ko_at(e.ko_next)), int(tr_.n))]
+			var gm: Vector2 = mo + (Vector2(gp_.x, gp_.z) - box[0]) * sc
+			draw_rect(Rect2(gm - Vector2(3, 3) * u, Vector2(6, 6) * u), RED)
+		for g in game.world.ghosts:
+			if g.view.visible:
+				draw_rect(Rect2(mo + (g.k.pos - box[0]) * sc - Vector2(3.5, 3.5) * u, Vector2(7, 7) * u), game.world.GHOST_COLORS[g.kind])
 		for o in e.karts:
+			if o.out:
+				continue
 			var mp: Vector2 = mo + (o.pos - box[0]) * sc
 			var r := (7.0 if o.id == player else 4.5) * u
 			if o.id == player:
 				draw_rect(Rect2(mp - Vector2(r, r) - Vector2(2, 2), Vector2(r, r) * 2.0 + Vector2(4, 4)), Color.WHITE)
 			draw_rect(Rect2(mp - Vector2(r, r), Vector2(r, r) * 2.0), game.kart_color(o.id))
+		if e.t < 0.0:      # what kind of race this is
+			var kind := {"ko": tr("KNOCKOUT: the last one at each red gate is out"), "coins": tr("COIN RUSH: grab all you can")}.get(e.rule, "") as String
+			_text(Vector2(0, s.y * 0.2), tr(str(tr_.name)) + ("  ·  " + kind if kind != "" else ""), int(26 * u), GOLD, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		if game._hold > 0.0:
+			_text(Vector2(0, s.y * 0.42), str(int(ceil(game._hold))), int(130 * u), GOLD, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+			return
 		# the lights, messages
 		if e.t < 0.0 and e.t > -3.0:
 			_text(Vector2(0, s.y * 0.42), str(int(ceil(-e.t))), int(130 * u), [RED, RED, GOLD][clampi(3 - int(ceil(-e.t)), 0, 2)], HORIZONTAL_ALIGNMENT_CENTER, s.x)
@@ -1524,7 +1874,7 @@ class ResultCard extends Control:
 		draw_string(font, Vector2(x0, size.y * 0.16), head, HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.84, int(58 * u), GOLD)
 		if note != "":
 			draw_string(font, Vector2(size.x * 0.52, size.y * 0.4), note, HORIZONTAL_ALIGNMENT_CENTER, size.x * 0.4, int(40 * u), GOLD)
-		var row := minf(size.y * 0.105, 78.0)
+		var row := minf(size.y * 0.105, minf(78.0, size.y * 0.7 / maxf(lines.size(), 1.0)))
 		var y := size.y * 0.28
 		for l in lines:
 			var fs := int(row * 0.5)
@@ -1535,5 +1885,5 @@ class ResultCard extends Control:
 				draw_string(font, Vector2(x0 + fs * 2.3, y), game.kart_name(int(l.id)), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.22, fs, GOLD if mine else Color.WHITE)
 				draw_string(font, Vector2(x0 + size.x * 0.26, y), str(l.text), HORIZONTAL_ALIGNMENT_RIGHT, size.x * 0.14, fs, GOLD if mine else Color.WHITE)
 			else:
-				draw_string(font, Vector2(x0, y), str(l.text), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.8))
+				draw_string(font, Vector2(x0, y), str(l.text), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.44, fs if l.place == 0 and font.get_string_size(str(l.text), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x < size.x * 0.44 else int(fs * 0.76), GOLD if l.has("gold") else Color(1, 1, 1, 0.8))
 			y += row

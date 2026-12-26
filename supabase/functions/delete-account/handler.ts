@@ -32,6 +32,9 @@ export const USER_ROWS: [string, string][] = [
   ["completion_alerts", "user_id"],
   ["user_favorites", "user_id"],
   ["testers", "user_id"],
+  // Racing ghosts (Road Rage) and the dev team list.
+  ["race_ghosts", "user_id"],
+  ["dev_team", "user_id"],
   // Friends and invites, both directions.
   ["friendships", "requester"],
   ["friendships", "target"],

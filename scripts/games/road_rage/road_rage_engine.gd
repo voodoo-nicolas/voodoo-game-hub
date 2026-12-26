@@ -81,6 +81,7 @@ class Kart:
 	var hop_t := 0.0
 	var draft_t := 0.0
 	var drafting := false
+	var draft_of := -1     # the kart whose air it sits in (the lines between the two)
 	var spin_t := 0.0
 	var flip_t := 0.0
 	var fall_t := 0.0
@@ -102,6 +103,11 @@ class Kart:
 	# online: a kart another phone drives (see "online" below)
 	var remote := false
 	var gone := false       # its phone stopped sending
+	var out := false       # Knockout: last at a checkpoint
+	# a hidden shortcut (see "shortcuts" below)
+	var br := -1            # the cut it drives on now, -1 = the road
+	var bi := 0             # nearest sample of that cut
+	var plan := -1          # computer driver: the cut it means to take
 	var w := 0.0            # turn rate now (rad/s), sent along so others can predict the bend
 	var n_pos := Vector2.ZERO
 	var n_vel := Vector2.ZERO
@@ -133,26 +139,46 @@ var _near := PackedByteArray()   # per sample: what is close (see _drive)
 var _tick := 0
 var net := false           # an online race: some karts are `remote`
 var net_out: Array = []    # [event, payload] for the other phones; the game sends and empties it
+## "race", "ko" (Knockout: at each checkpoint the last kart is out) or "coins" (Coin Rush: alone, grab coins until
+## the clock runs out).
+var rule := "race"
+var ai_cuts := 0.0         # how often a computer driver takes a hidden shortcut it comes past
+var ko_next := 0           # Knockout: checkpoints done
+var coins: Array = []      # Coin Rush: {pos (Vector3), i (sample), v (worth), got}
+var coins_got := 0
+var time_left := 0.0       # Coin Rush
+const COIN_SECS := 45.0
+var _coin_at := {}         # main sample -> [index into coins]
 var _own_finish := -1.0    # race clock when the kart driven on this phone crossed the line
 
 # ---------- setup ----------
 
+## opts: "mirror", "rule", "top" (m/s) and "skill" (a campaign cup sets its own), "cuts" (see ai_cuts).
 ## humans: how many karts people drive (0 = a demo race, 1, 2). solo = Time Trial (no rivals, no boxes).
-func setup(track_index: int, humans: int, p_speed_class: int, solo: bool = false, karts_n: int = 6, seed_: int = -1) -> void:
+func setup(track_index: int, humans: int, p_speed_class: int, solo: bool = false, karts_n: int = 6, seed_: int = -1, opts: Dictionary = {}) -> void:
 	if seed_ >= 0:
 		rng.seed = seed_
 	else:
 		rng.randomize()
-	track = Tracks.build(track_index)
+	track = Tracks.build(track_index, bool(opts.get("mirror", false)))
 	laps = int(track.laps)
 	speed_class = clampi(p_speed_class, 0, 2)
 	time_trial = solo
+	rule = str(opts.get("rule", "race"))
+	ai_cuts = float(opts.get("cuts", [0.0, 0.1, 0.35][speed_class]))
+	ko_next = 0
+	coins.clear()
+	_coin_at.clear()
+	coins_got = 0
+	time_left = COIN_SECS
 	t = COUNT_FROM
 	done = false
 	finish_count = 0
 	events.clear()
 	net = false
 	net_out.clear()
+	ko_log.clear()
+	ko_judge = true
 	_own_finish = -1.0
 	_next_obj = 1
 	objs.clear()
@@ -189,10 +215,20 @@ func setup(track_index: int, humans: int, p_speed_class: int, solo: bool = false
 		var dir: Vector2 = track.dir[k.idx]
 		k.a = dir.angle()
 		k.d = side
-		k.top = SPEEDS[speed_class]
-		k.skill = 1.0 if k.human else AI_SKILL[speed_class] * (1.0 - 0.012 * (i - humans))
+		k.top = float(opts.get("top", SPEEDS[speed_class]))
+		k.skill = 1.0 if k.human else float(opts.get("skill", AI_SKILL[speed_class])) * (1.0 - 0.012 * (i - humans))
 		k.lane = side
 		karts.append(k)
+	if track.edge != "fall":
+		for c in track.cuts:
+			for j in range(int(c.span)):
+				if j < 40 or j > int(c.span) - 40:
+					_mark(int(c.i0) + j, 0, 8)
+	else:
+		for c in track.cuts:
+			_mark(int(c.i0) + int(c.span) / 2, int(c.span) / 2, 8)
+	if rule == "coins":
+		_lay_coins()
 	if solo:
 		karts[0].item = TRIPLE
 		karts[0].item_n = 3
@@ -228,12 +264,22 @@ func step(dt: float) -> void:
 			if not k.remote:
 				_launch(k)
 	for k in karts:
+		if k.out:
+			continue
 		if k.remote:
 			_ghost(k, dt)
 			continue
 		if not k.human or k.finished:
 			_think(k, dt)
 		_drive(k, dt)
+	if rule == "coins":
+		_grab_coins(karts[0])
+		time_left = maxf(0.0, time_left - dt)
+		if time_left <= 0.0 and not done:
+			karts[0].finished = true
+			karts[0].finish_time = t
+			_end_race()
+			return
 	_karts_meet()
 	_drafts(dt)
 	_step_objs(dt)
@@ -243,6 +289,8 @@ func step(dt: float) -> void:
 	_tick += 1
 	if _tick % 4 == 0:
 		_rank()
+	if rule == "ko" and not done:
+		_knockout()
 	if not done and net:
 		# online: over when every person still here is in, or 25 s after this phone's own kart
 		var all_in := true
@@ -254,7 +302,7 @@ func step(dt: float) -> void:
 	elif not done:
 		var all_in := true
 		for k in karts:
-			if k.human and not k.finished:
+			if k.human and not k.finished and not k.out:
 				all_in = false
 		if finish_count == karts.size() or (all_in and _humans() > 0):
 			_end_race()
@@ -320,7 +368,7 @@ func _drive(k: Kart, dt: float) -> void:
 	if k.rage_t > 0.0:
 		k.rage_t -= dt
 		# RAGE drives itself down the middle of the road, flat out
-		var ahead := Tracks.at(track, k.idx + 7.0, 0.0)
+		var ahead := ahead_of(k, 7.0, 0.0)
 		var want := (Vector2(ahead.x, ahead.z) - k.pos).angle()
 		steer = clampf(wrapf(want - k.a, -PI, PI) * 4.0, -1.0, 1.0)
 		gas = true
@@ -407,50 +455,42 @@ func _drive(k: Kart, dt: float) -> void:
 	k.f = f
 	k.pos += k.vel * dt
 	# where on the track
-	var best := k.idx
-	var best_d := INF
-	for j in range(-2, 5):
-		var i := posmod(k.idx + j, n)
-		var p: Vector3 = track.pos[i]
-		var dd := Vector2(p.x, p.z).distance_squared_to(k.pos)
-		if dd < best_d:
-			best_d = dd
-			best = i
-	var move := best - k.idx
-	if move > n / 2:
-		move -= n
-	elif move < -n / 2:
-		move += n
-	k.idx = best
-	var sp: Vector3 = track.pos[best]
-	var sdir: Vector2 = track.dir[best]
-	var sright: Vector2 = track.right[best]
-	var rel := k.pos - Vector2(sp.x, sp.z)
-	var along := rel.dot(sdir) / float(track.step)
-	k.d = rel.dot(sright)
 	var old_lap := lap_of(k)
-	k.prog += move
-	k.along = along
-	k.y = Tracks.at(track, best + clampf(along, -1.0, 1.0), 0.0).y
-	var half: float = track.half
-	k.offroad = absf(k.d) > half and track.edge == "grass"
-	if track.edge == "fall":
-		if absf(k.d) > half + 0.9 and k.rage_t <= 0.0:
-			k.fall_t = 1.3
-			k.drift = 0
-			k.boost_t = 0.0
-			events.append(["fall", k.id, 0])
+	var near: int = 0       # bit 1 = mud close, 2 = a pad, 4 = a box row, 8 = a cut's mouth
+	if k.br >= 0:
+		if not _on_cut(k):
 			return
-		if k.rage_t > 0.0:
-			_clamp_side(k, sp, sdir, sright, half, rel)
-	elif absf(k.d) > float(track.limit):
-		_clamp_side(k, sp, sdir, sright, float(track.limit), rel)
-		if absf(k.f) > 8.0:
-			events.append(["wall", k.id, 0])
-		k.vel *= 0.82
+	else:
+		var best := _nearest(k.idx, k.pos)
+		var move := _wrap_i(best - k.idx, n)
+		k.idx = best
+		var sp: Vector3 = track.pos[best]
+		var sdir: Vector2 = track.dir[best]
+		var sright: Vector2 = track.right[best]
+		var rel := k.pos - Vector2(sp.x, sp.z)
+		var along := rel.dot(sdir) / float(track.step)
+		k.d = rel.dot(sright)
+		k.prog += move
+		k.along = along
+		k.y = Tracks.at(track, best + clampf(along, -1.0, 1.0), 0.0).y
+		var half: float = track.half
+		near = _near[best]
+		k.offroad = absf(k.d) > half and track.edge == "grass"
+		if near & 8 and absf(k.d) > half * 0.97 and k.rage_t <= 0.0 and _enter_cut(k):
+			pass    # it slipped into a hidden shortcut
+		elif track.edge == "fall":
+			if absf(k.d) > half + 0.9 and k.rage_t <= 0.0:
+				_fall(k)
+				return
+			if k.rage_t > 0.0:
+				_clamp_side(k, sp, sdir, sright, half, rel)
+		elif absf(k.d) > float(track.limit):
+			_clamp_side(k, sp, sdir, sright, float(track.limit), rel)
+			if absf(k.f) > 8.0:
+				events.append(["wall", k.id, 0])
+			k.vel *= 0.82
 	# pads, mud, boxes
 	k.mud = false
-	var near: int = _near[best]   # bit 1 = mud close, 2 = a pad, 4 = a box row
 	if near & 1:
 		for z in track.mud:
 			if (z.pos as Vector2).distance_to(k.pos) < float(z.r):
@@ -477,14 +517,14 @@ func _drive(k: Kart, dt: float) -> void:
 		if k.item >= 0 and control and k.rage_t <= 0.0:
 			_use_item(k)
 	# wrong way
-	if fwd.dot(sdir) < -0.3 and absf(k.f) > 3.0:
+	if fwd.dot(road_dir(k)) < -0.3 and absf(k.f) > 3.0:
 		k.wrong_t += dt
 	else:
 		k.wrong_t = 0.0
 	# laps
 	var new_lap := lap_of(k)
 	if new_lap > old_lap and not k.finished:
-		if new_lap >= laps:
+		if new_lap >= laps and rule != "coins":
 			k.finished = true
 			k.finish_time = t
 			finish_count += 1
@@ -493,6 +533,236 @@ func _drive(k: Kart, dt: float) -> void:
 			events.append(["finish", k.id, finish_count])
 		else:
 			events.append(["lap", k.id, new_lap + 1])
+
+func _fall(k: Kart) -> void:
+	k.fall_t = 1.3
+	k.drift = 0
+	k.boost_t = 0.0
+	events.append(["fall", k.id, 0])
+
+## The main sample nearest to p, looked for close to `from` only (the figure of eight crosses itself).
+func _nearest(from: int, p: Vector2, back: int = 2, ahead: int = 5) -> int:
+	var best := from
+	var best_d := INF
+	for j in range(-back, ahead):
+		var i := posmod(from + j, int(track.n))
+		var q: Vector3 = track.pos[i]
+		var dd := Vector2(q.x, q.z).distance_squared_to(p)
+		if dd < best_d:
+			best_d = dd
+			best = i
+	return best
+
+# ---------- hidden shortcuts (owner 2026-12-26) ----------
+# A cut (Tracks.cut) is a narrow road of its own from one place of the lap to another. A kart that leaves the road
+# where a cut begins (or ends) is "on" it: k.br / k.bi say where. Its place in the lap (idx, prog) runs on evenly from
+# the one end to the other, so laps, places and items need not know.
+
+## Which way the road runs under this kart.
+func road_dir(k: Kart) -> Vector2:
+	return track.cuts[k.br].dir[k.bi] if k.br >= 0 else track.dir[k.idx]
+
+## A point `ahead` samples further on, d metres right of the middle, along the cut it is on (and out of its end).
+func ahead_of(k: Kart, ahead: float, d: float) -> Vector3:
+	if k.br < 0:
+		return Tracks.at(track, k.idx + ahead, d)
+	var c: Dictionary = track.cuts[k.br]
+	var f := k.bi + ahead
+	if f <= float(c.b):
+		return Tracks.at_cut(c, f, clampf(d, -1.2, 1.2))
+	return Tracks.at(track, int(c.i1) - (int(c.n) - 1 - int(c.b)) + (f - float(c.b)), float(c.s1) * float(track.half) * 0.5)
+
+func _enter_cut(k: Kart) -> bool:
+	for ci in track.cuts.size():
+		var c: Dictionary = track.cuts[ci]
+		var off := posmod(k.idx - int(c.i0), int(track.n))
+		if off > int(c.span):
+			continue
+		var best := -1
+		var best_d := INF
+		for j in range(int(c.a) - 2, int(c.b) + 3):
+			var q: Vector3 = c.pos[clampi(j, 0, int(c.n) - 1)]
+			var dd := Vector2(q.x, q.z).distance_squared_to(k.pos)
+			if dd < best_d:
+				best_d = dd
+				best = clampi(j, 0, int(c.n) - 1)
+		if best_d > (CUT_IN * CUT_IN) or int(c.m[best]) < 0:
+			continue
+		k.br = ci
+		k.bi = best
+		_cut_place(k, c)
+		k.offroad = false
+		events.append(["cut_in", k.id, ci])
+		return true
+	return false
+
+const CUT_IN := 3.6    # metres from the middle of a cut that count as on it
+
+## idx and prog for a kart on a cut.
+func _cut_place(k: Kart, c: Dictionary) -> void:
+	var u := float(k.bi) / (int(c.n) - 1)
+	var to := posmod(int(c.i0) + int(round(u * int(c.span))), int(track.n))
+	k.prog += _wrap_i(to - k.idx, int(track.n))
+	k.idx = to
+	k.along = 0.0
+
+## Where a kart on a cut is now: nearest sample, metres off its middle, height.
+func _cut_find(k: Kart, c: Dictionary) -> void:
+	var best := k.bi
+	var best_d := INF
+	for j in range(maxi(0, k.bi - 3), mini(int(c.n), k.bi + 6)):
+		var q: Vector3 = c.pos[j]
+		var dd := Vector2(q.x, q.z).distance_squared_to(k.pos)
+		if dd < best_d:
+			best_d = dd
+			best = j
+	k.bi = best
+	var sp: Vector3 = c.pos[best]
+	var rel := k.pos - Vector2(sp.x, sp.z)
+	k.d = rel.dot(c.right[best])
+	k.y = Tracks.at_cut(c, best + clampf(rel.dot(c.dir[best]) / float(c.step), -1.0, 1.0), 0.0).y
+
+## One step on a cut. False when the kart fell off it.
+func _on_cut(k: Kart) -> bool:
+	var c: Dictionary = track.cuts[k.br]
+	_cut_find(k, c)
+	k.offroad = false
+	var m: int = c.m[k.bi]
+	var over := absf(k.d) > float(c.half)
+	if m >= 0:
+		# near a mouth: back on the road (or on its shoulder) means off the cut
+		var i := _nearest(m, k.pos, 6, 7)
+		var q: Vector3 = track.pos[i]
+		var md := (k.pos - Vector2(q.x, q.z)).dot(track.right[i])
+		var room: float = float(track.half) * 0.96
+		if absf(md) <= room or (over and absf(md) <= float(track.limit)):
+			var through := k.bi > int(c.n) / 2
+			k.br = -1
+			k.prog += _wrap_i(i - k.idx, int(track.n))
+			k.idx = i
+			k.d = md
+			k.along = (k.pos - Vector2(q.x, q.z)).dot(track.dir[i]) / float(track.step)
+			k.y = Tracks.at(track, i + clampf(k.along, -1.0, 1.0), 0.0).y
+			k.offroad = absf(md) > float(track.half) and track.edge == "grass"
+			events.append(["cut_out" if through else "cut_back", k.id, track.cuts.find(c)])
+			return true
+	_cut_place(k, c)
+	if over:
+		if track.edge == "fall" and k.rage_t <= 0.0:
+			if absf(k.d) > float(c.half) + 0.7:
+				_fall(k)
+				return false
+		else:
+			var sp: Vector3 = c.pos[k.bi]
+			_clamp_side(k, sp, c.dir[k.bi], c.right[k.bi], float(c.half), k.pos - Vector2(sp.x, sp.z))
+			if absf(k.f) > 8.0:
+				events.append(["wall", k.id, 0])
+			k.vel *= 0.9
+	if absi(k.bi - int(c.pad)) <= 1:
+		if k.boost_t < 0.5:
+			events.append(["pad", k.id, 0])
+		_boost(k, 0.8, 0.3)
+	return true
+
+# ---------- Knockout ----------
+
+## Samples from the start line to checkpoint i (0..): karts - 1 of them share the race evenly, the last is the finish.
+func ko_at(i: int) -> float:
+	return float(laps * int(track.n)) * (i + 1) / maxi(karts.size() - 1, 1)
+
+func ko_alive() -> int:
+	var c := 0
+	for k in karts:
+		if not k.out:
+			c += 1
+	return c
+
+## Online one phone judges (the host's, or the one that stood in for it): the others see the karts a moment late and
+## would put out another one. Its verdicts travel with every message, so a lost one does no harm.
+var ko_judge := true
+var ko_log: Array = []       # [kart, race clock] in the order they went out
+
+func net_ko(list: Array) -> void:
+	for i in range(ko_log.size(), list.size()):
+		if list[i] is Array and list[i].size() >= 2 and int(list[i][0]) >= 0 and int(list[i][0]) < karts.size() and not karts[int(list[i][0])].out and ko_alive() >= 2:
+			_put_out(karts[int(list[i][0])], float(list[i][1]))
+
+func _knockout() -> void:
+	var alive := ko_alive()
+	if alive < 2 or not ko_judge:
+		return
+	var line := ko_at(ko_next)
+	var through := 0
+	var last: Kart = null
+	for k in karts:
+		if k.out:
+			continue
+		if k.finished or k.prog + k.along >= line:
+			through += 1
+		if last == null or _ahead(last, k):
+			last = k
+	if through < alive - 1:
+		return
+	_put_out(last, t)
+
+func _put_out(last: Kart, at: float) -> void:
+	var alive := ko_alive()
+	ko_log.append([last.id, snappedf(at, 0.001)])
+	ko_next += 1
+	last.out = true
+	last.finish_time = snappedf(at, 0.001)
+	last.br = -1
+	last.fall_t = 999.0     # nothing on the track sees it any more
+	events.append(["knocked", last.id, alive])
+	_rank()
+	if alive == 2:
+		for k in karts:
+			if not k.out and not k.finished:
+				k.finished = true
+				k.finish_time = snappedf(at, 0.001)
+				finish_count += 1
+				events.append(["finish", k.id, 1])
+		_end_race()
+
+# ---------- Coin Rush ----------
+
+## Coins all round the lap in lines that swing across the road, five in a heap here and there, a trail through every
+## hidden shortcut.
+func _lay_coins() -> void:
+	var n: int = track.n
+	var lane := 0.0
+	var i := 12
+	while i < n - 6:
+		var to := rng.randf_range(-0.36, 0.36) * float(track.width)
+		var run := rng.randi_range(7, 11)
+		for j in run:
+			if i < n - 6:
+				_coin(Tracks.at(track, i, lerpf(lane, to, float(j) / run)), i, 1)
+				i += 3
+		lane = to
+		if rng.randf() < 0.45 and i < n - 12:
+			for side in [-1.0, 0.0, 1.0]:
+				_coin(Tracks.at(track, i, -to + side * 1.5), i, 1 if side != 0.0 else 5)
+		i += rng.randi_range(4, 9)
+	for c in track.cuts:
+		for j in range(int(c.a), int(c.b), 3):
+			_coin(Tracks.at_cut(c, j, 0.0), posmod(int(c.i0) + int(round(float(j) / (int(c.n) - 1) * int(c.span))), n), 5 if j % 2 == 0 else 1)
+
+func _coin(p: Vector3, i: int, v: int) -> void:
+	if not _coin_at.has(i):
+		_coin_at[i] = []
+	_coin_at[i].append(coins.size())
+	coins.append({"pos": p, "i": i, "v": v, "got": false})
+
+func _grab_coins(k: Kart) -> void:
+	for off in range(-4, 5):
+		for ci in _coin_at.get(posmod(k.idx + off, int(track.n)), []):
+			var c: Dictionary = coins[ci]
+			var p: Vector3 = c.pos
+			if not c.got and Vector2(p.x, p.z).distance_squared_to(k.pos) < 2.3 * 2.3 and absf(p.y - k.y) < 3.0:
+				c.got = true
+				coins_got += int(c.v)
+				events.append(["coin", k.id, [ci, int(c.v)]])
 
 func _wrap_i(v: int, n: int) -> int:
 	v = posmod(v, n)
@@ -513,10 +783,10 @@ func lap_of(k: Kart) -> int:
 	return int(floor(k.prog / float(track.n))) if k.prog >= 0.0 else -1
 
 func _respawn(k: Kart) -> void:
-	var p: Vector3 = track.pos[k.idx]
+	var p: Vector3 = track.pos[k.idx] if k.br < 0 else track.cuts[k.br].pos[k.bi]
 	k.pos = Vector2(p.x, p.z)
 	k.y = p.y
-	k.a = (track.dir[k.idx] as Vector2).angle()
+	k.a = road_dir(k).angle()
 	k.vel = Vector2.ZERO
 	k.f = 0.0
 	k.d = 0.0
@@ -564,6 +834,7 @@ func _drafts(dt: float) -> void:
 		if k.remote:
 			continue
 		k.drafting = false
+		k.draft_of = -1
 		if k.fall_t > 0.0 or k.f < k.top * 0.6 or k.boost_t > 0.0 or k.rage_t > 0.0:
 			k.draft_t = maxf(0.0, k.draft_t - dt * 2.0)
 			continue
@@ -575,6 +846,8 @@ func _drafts(dt: float) -> void:
 			var ahead := rel.dot(fwd)
 			if ahead > 3.0 and ahead < 18.0 and absf(rel.dot(Vector2(-fwd.y, fwd.x))) < 1.9:
 				k.drafting = true
+				if k.draft_of < 0 or k.pos.distance_squared_to(o.pos) < k.pos.distance_squared_to(karts[k.draft_of].pos):
+					k.draft_of = o.id
 		if k.drafting:
 			k.draft_t += dt
 			if k.draft_t >= 1.4:
@@ -754,6 +1027,11 @@ func _step_objs(dt: float) -> void:
 					if tk != null:
 						o.d = move_toward(float(o.d), tk.d, 9.0 * dt)
 					var p := Tracks.at(track, float(o.pf), clampf(float(o.d), -float(track.half), float(track.half)))
+					if tk != null and tk.br >= 0:    # its target took a shortcut: after it
+						var c: Dictionary = track.cuts[tk.br]
+						var into := fposmod(float(o.pf) - float(c.i0), float(n)) / float(c.span)
+						if into <= 1.0:
+							p = Tracks.at_cut(c, into * (int(c.n) - 1), 0.0)
 					o.pos = Vector2(p.x, p.z)
 					o.y = p.y
 				if o.t > 7.0:
@@ -803,6 +1081,7 @@ func _obj_hits(o: Dictionary, radius: float, kind: String, owner_safe: float) ->
 ## Call after setup(): `owned` = ids of the karts this phone drives; the rest become `remote`.
 func net_setup(owned: Array) -> void:
 	net = true
+	ko_judge = 0 in owned
 	var low := 99
 	for k in karts:
 		k.remote = not (k.id in owned)
@@ -811,6 +1090,82 @@ func net_setup(owned: Array) -> void:
 		if not k.remote:
 			low = mini(low, k.id)
 	_next_obj = (low + 1) * 100000 + 1
+
+## The host's phone is gone in mid-race: this phone (the first person still there) drives the computer's karts on
+## from where they are. release() hands them back when the host returns.
+func adopt(first: int) -> void:
+	ko_judge = true
+	for i in range(first, karts.size()):
+		var k: Kart = karts[i]
+		if k.remote and not k.finished and not k.out:
+			k.remote = false
+			k.gone = false
+			k.n_age = 0.0
+			k.f = maxf(k.f, 0.0)
+
+func release(first: int) -> void:
+	ko_judge = false
+	for i in range(first, karts.size()):
+		karts[i].remote = true
+		karts[i].n_age = 0.0
+		karts[i].n_pos = karts[i].pos
+		karts[i].n_a = karts[i].a
+		karts[i].n_vel = karts[i].vel
+
+# ---------- a race kept in the middle (a long one takes five minutes) ----------
+
+const _KEPT := ["t", "finish_count", "ko_next", "coins_got", "time_left"]
+
+func snapshot() -> Dictionary:
+	var out := {"karts": [], "boxes": [], "got": [], "ko": ko_log.duplicate(true)}
+	for key in _KEPT:
+		out[key] = get(key)
+	for k in karts:
+		var d := {}
+		for p in k.get_property_list():
+			if int(p.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				var v = k.get(p.name)
+				d[p.name] = [v.x, v.y] if v is Vector2 else v
+		out.karts.append(d)
+	for b in boxes:
+		out.boxes.append(b.t)
+	for i in coins.size():
+		if coins[i].got:
+			out.got.append(i)
+	return out
+
+## Puts a race kept by snapshot() back (after the same setup()). False, and nothing changed, when it does not fit.
+func restore(d: Dictionary) -> bool:
+	if not d.get("karts") is Array or (d.karts as Array).size() != karts.size() or not d.get("boxes") is Array or (d.boxes as Array).size() != boxes.size():
+		return false
+	for key in _KEPT:
+		if not d.has(key):
+			return false
+		set(key, int(d[key]) if get(key) is int else float(d[key]))
+	for i in karts.size():
+		var k: Kart = karts[i]
+		for key in d.karts[i]:
+			var now = k.get(key)
+			var v = d.karts[i][key]
+			if now is Vector2:
+				k.set(key, Vector2(float(v[0]), float(v[1])))
+			elif now is bool:
+				k.set(key, bool(v))
+			elif now is int:
+				k.set(key, int(v))
+			elif now is float:
+				k.set(key, float(v))
+		k.idx = posmod(k.idx, int(track.n))
+		if k.br >= track.cuts.size():
+			k.br = -1
+	ko_log = (d.get("ko", []) as Array).duplicate(true)
+	for i in boxes.size():
+		boxes[i].t = float(d.boxes[i])
+	for i in d.get("got", []):
+		if int(i) < coins.size():
+			coins[int(i)].got = true
+	_rank()
+	return true
 
 func _net_gone(o: Dictionary) -> void:
 	if net:
@@ -826,11 +1181,13 @@ func net_pack() -> Array:
 			snappedf(k.vel.x, 0.01), snappedf(k.vel.y, 0.01), snappedf(k.w, 0.01), k.idx, snappedf(k.prog, 0.01),
 			snappedf(k.in_steer, 0.01), k.drift, snappedf(k.charge, 0.01), snappedf(k.spin_t, 0.01), snappedf(k.flip_t, 0.01),
 			snappedf(k.fall_t, 0.01), snappedf(k.shield_t, 0.01), snappedf(k.rage_t, 0.01), snappedf(k.boost_t, 0.01),
-			snappedf(k.zap_t, 0.01), snappedf(k.safe_t, 0.01), 1 if k.finished else 0, snappedf(k.finish_time, 0.001), snappedf(k.hop_t, 0.01)])
+			snappedf(k.zap_t, 0.01), snappedf(k.safe_t, 0.01), 1 if k.finished else 0, snappedf(k.finish_time, 0.001), snappedf(k.hop_t, 0.01), k.br, k.bi])   # (the last two since pack v6)
 	return out
 
 func net_apply(list: Array) -> void:
 	for raw in list:
+		if raw is Array and raw.size() > 0 and int(raw[0]) >= 0 and int(raw[0]) < karts.size() and karts[int(raw[0])].out:
+			continue
 		if not (raw is Array) or (raw as Array).size() < 23:
 			continue
 		var id := int(raw[0])
@@ -860,6 +1217,10 @@ func net_apply(list: Array) -> void:
 		k.zap_t = float(raw[18])
 		k.safe_t = float(raw[19])
 		k.hop_t = float(raw[22])
+		k.br = -1
+		if (raw as Array).size() >= 25 and int(raw[23]) >= 0 and int(raw[23]) < track.cuts.size():
+			k.br = int(raw[23])
+			k.bi = clampi(int(raw[24]), 0, int(track.cuts[k.br].n) - 1)
 		if int(raw[20]) == 1 and not k.finished:
 			k.finished = true
 			k.finish_time = float(raw[21])
@@ -893,16 +1254,10 @@ func _ghost(k: Kart, dt: float) -> void:
 		k.pos = (k.pos + k.vel * dt).lerp(want, ease)
 		k.a = lerp_angle(k.a, want_a, ease)
 	k.f = k.vel.dot(Vector2(cos(k.a), sin(k.a)))
-	var n: int = track.n
-	var best := k.idx
-	var best_d := INF
-	for j in range(-2, 5):
-		var i := posmod(k.idx + j, n)
-		var p: Vector3 = track.pos[i]
-		var dd := Vector2(p.x, p.z).distance_squared_to(k.pos)
-		if dd < best_d:
-			best_d = dd
-			best = i
+	if k.br >= 0:
+		_cut_find(k, track.cuts[k.br])   # (idx and prog came with the message)
+		return
+	var best := _nearest(k.idx, k.pos)
 	k.idx = best
 	var sp: Vector3 = track.pos[best]
 	var rel := k.pos - Vector2(sp.x, sp.z)
@@ -983,6 +1338,10 @@ func _rank() -> void:
 		order[i].place = i + 1
 
 func _ahead(a: Kart, b: Kart) -> bool:
+	if a.out != b.out:
+		return b.out
+	if a.out:
+		return a.finish_time > b.finish_time    # Knockout: who lasted longer
 	if a.finished != b.finished:
 		return a.finished
 	if a.finished:
@@ -1027,6 +1386,8 @@ func _think(k: Kart, dt: float) -> void:
 	_steer_ai(k, dt, n, half)
 
 func _pick_lane(k: Kart, n: int, half: float) -> void:
+	if k.br >= 0:
+		return
 	if k.item < 0 and k.roul <= 0.0:
 		for b in boxes:
 			var off := _wrap_i(int(b.i) - k.idx, n)
@@ -1044,7 +1405,21 @@ func _pick_lane(k: Kart, n: int, half: float) -> void:
 
 func _steer_ai(k: Kart, dt: float, n: int, half: float) -> void:
 	var look := 3.0 + absf(k.f) * 0.2
-	var tp := Tracks.at(track, k.idx + look, k.lane)
+	# a hidden shortcut ahead: the better the driver, the likelier it takes it
+	if k.br < 0 and not track.cuts.is_empty():
+		if k.plan < 0 and (_near[posmod(k.idx + 14, n)] & 8) != 0:
+			var ci := Tracks.cut_after(track, k.idx, 14)
+			if ci >= 0 and Tracks.cut_after(track, k.idx, 13) < 0 and rng.randf() < ai_cuts:
+				k.plan = ci
+		elif k.plan >= 0 and k.idx > int(track.cuts[k.plan].i0) + int(track.cuts[k.plan].a) + 12:
+			k.plan = -1    # missed it
+	elif k.br >= 0:
+		k.plan = -1
+	var tp := ahead_of(k, look, k.lane)
+	if k.plan >= 0:
+		var c: Dictionary = track.cuts[k.plan]
+		var into := k.idx + look - int(c.i0)
+		tp = Tracks.at_cut(c, into, 0.0) if into > 0.0 else Tracks.at(track, k.idx + look, float(c.s0) * half * 0.5)
 	var want := (Vector2(tp.x, tp.z) - k.pos).angle()
 	var diff := wrapf(want - k.a, -PI, PI)
 	k.in_steer = clampf(diff * 3.0, -1.0, 1.0)
@@ -1053,6 +1428,11 @@ func _steer_ai(k: Kart, dt: float, n: int, half: float) -> void:
 	var sum := 0.0
 	for j in range(2, int(look * 2.2) + 2):
 		var c: float = track.curv[posmod(k.idx + j, n)]
+		if k.br >= 0:
+			var cut: Dictionary = track.cuts[k.br]
+			c = cut.curv[mini(k.bi + j, int(cut.n) - 1)]
+		elif k.plan >= 0 and k.idx + j > int(track.cuts[k.plan].i0):
+			c = track.cuts[k.plan].curv[mini(k.idx + j - int(track.cuts[k.plan].i0), int(track.cuts[k.plan].n) - 1)]
 		maxc = maxf(maxc, absf(c))
 		if j < 10:
 			sum += c
@@ -1063,7 +1443,9 @@ func _steer_ai(k: Kart, dt: float, n: int, half: float) -> void:
 	k.in_brake = k.f > safe * 1.2
 	# drift through long bends (the better drivers)
 	var bend := sum / 8.0
-	if k.drift == 0:
+	if k.br >= 0 or k.plan >= 0:
+		k.in_drift = false
+	elif k.drift == 0:
 		k.in_drift = speed_class > 0 and absf(bend) > 0.024 and signf(bend) == signf(k.in_steer) and absf(k.in_steer) > 0.3 and absf(k.d) < half - 2.0
 	else:
 		var here: float = track.curv[posmod(k.idx + 3, n)]

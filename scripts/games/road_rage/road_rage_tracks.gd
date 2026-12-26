@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Road Rage: the fourteen tracks as DATA, and the builder that turns a track's control points into an
+## Road Rage: the tracks as DATA (14 short, 6 long), and the builder that turns a track's control points into an
 ## evenly spaced centre line (one sample every STEP metres) the race engine and the 3D world share.
 ##
 ## A track: "pts" = closed loop of [x, z, height]; "width" of the road; "edge" = what waits past the
@@ -89,13 +89,76 @@ const TRACKS := [
 		"boosts": [[0.03, 0.0], [0.16, 0.2], [0.29, -0.2], [0.41, 0.0], [0.54, 0.2], [0.66, -0.2], [0.79, 0.0], [0.91, 0.2]],
 		"boxes": [0.07, 0.2, 0.32, 0.45, 0.57, 0.7, 0.82, 0.95],
 		"mud": []},
+	# The long ones (2026-12-26, owner: "2 laps around a LOOOOONG track"): about 4 km a lap, shapes found by a
+	# search (bend radius, room between stretches). "stages": the lap drives through several themes.
+	{"id": "grandtour", "name": "Grand Tour", "theme": "tour", "width": 16.0, "edge": "grass", "grip": 1.0, "laps": 2, "long": true, "stages": ["meadow", "france", "mountain", "snow"],
+		"pts": [[-344, 64, 18.5], [-304, -26, 20.0], [-279, -77, 19.5], [-294, -128, 17.8], [-314, -216, 16.4], [-247, -318, 16.5], [-89, -339, 18.4], [33, -274, 21.5], [94, -241, 24.5], [172, -279, 26.0], [291, -299, 25.3], [384, -211, 22.5], [356, -66, 18.3], [261, 22, 13.8], [229, 63, 9.8], [285, 124, 6.5], [336, 231, 3.8], [260, 335, 1.6], [89, 341, 0.2], [-33, 277, 0.0], [-100, 256, 1.6], [-175, 284, 5.1], [-270, 277, 9.9], [-342, 188, 14.8]],
+		"boosts": [[0.025, 0.0], [0.108, 0.2], [0.192, -0.2], [0.275, 0.0], [0.358, 0.2], [0.442, -0.2], [0.525, 0.0], [0.608, 0.2], [0.692, -0.2], [0.775, 0.0], [0.858, 0.2], [0.942, -0.2]],
+		"boxes": [0.056, 0.147, 0.238, 0.329, 0.42, 0.511, 0.602, 0.693, 0.784, 0.875, 0.965],
+		"mud": [[0.056, 0.22, 4.0], [0.181, -0.22, 4.0], [0.306, 0.22, 4.0], [0.431, -0.22, 4.0], [0.556, 0.22, 4.0], [0.681, -0.22, 4.0], [0.806, 0.22, 4.0], [0.931, -0.22, 4.0]]},
+	{"id": "silkroad", "name": "Silk Road", "theme": "tour", "width": 16.0, "edge": "grass", "grip": 0.97, "laps": 2, "long": true, "stages": ["rome", "egypt", "desert", "japan"],
+		"pts": [[254, -172, 6.1], [335, -110, 6.0], [367, -49, 6.1], [315, -7, 6.7], [213, 24, 7.5], [158, 55, 8.4], [187, 139, 9.3], [212, 279, 9.8], [175, 353, 10.0], [108, 303, 9.9], [45, 214, 9.4], [-6, 200, 8.9], [-96, 269, 8.2], [-233, 319, 7.4], [-311, 291, 6.4], [-283, 210, 5.3], [-213, 117, 4.1], [-191, 54, 2.7], [-258, -6, 1.5], [-337, -103, 0.5], [-332, -174, 0.0], [-247, -168, 0.2], [-154, -138, 1.0], [-111, -159, 2.2], [-78, -252, 3.7], [-3, -339, 5.1], [65, -353, 6.2], [98, -317, 6.7], [125, -268, 6.8], [176, -222, 6.5]],
+		"boosts": [[0.025, 0.0], [0.108, 0.2], [0.192, -0.2], [0.275, 0.0], [0.358, 0.2], [0.442, -0.2], [0.525, 0.0], [0.608, 0.2], [0.692, -0.2], [0.775, 0.0], [0.858, 0.2], [0.942, -0.2]],
+		"boxes": [0.056, 0.147, 0.238, 0.329, 0.42, 0.511, 0.602, 0.693, 0.784, 0.875, 0.965],
+		"mud": [[0.056, 0.22, 4.0], [0.181, -0.22, 4.0], [0.306, 0.22, 4.0], [0.431, -0.22, 4.0], [0.556, 0.22, 4.0], [0.681, -0.22, 4.0], [0.806, 0.22, 4.0], [0.931, -0.22, 4.0]]},
+	{"id": "midnight", "name": "Midnight Express", "theme": "city", "width": 15.0, "edge": "wall", "grip": 1.0, "laps": 2, "long": true,
+		"pts": [[-304, 21, 16.7], [-321, -82, 15.1], [-312, -197, 13.7], [-249, -258, 12.6], [-153, -227, 12.0], [-71, -171, 11.4], [-17, -194, 10.7], [94, -292, 10.0], [265, -332, 9.3], [351, -268, 8.8], [311, -167, 8.5], [242, -80, 8.5], [244, -17, 8.3], [323, 83, 7.8], [354, 225, 7.0], [274, 285, 6.2], [152, 226, 6.0], [67, 161, 6.8], [17, 197, 8.8], [-94, 291, 11.6], [-244, 307, 14.6], [-316, 242, 16.9], [-313, 168, 18.0], [-300, 99, 17.8]],
+		"boosts": [[0.025, 0.0], [0.108, 0.2], [0.192, -0.2], [0.275, 0.0], [0.358, 0.2], [0.442, -0.2], [0.525, 0.0], [0.608, 0.2], [0.692, -0.2], [0.775, 0.0], [0.858, 0.2], [0.942, -0.2]],
+		"boxes": [0.056, 0.147, 0.238, 0.329, 0.42, 0.511, 0.602, 0.693, 0.784, 0.875, 0.965],
+		"mud": []},
+	{"id": "cinder", "name": "Cinder Coast", "theme": "lava", "width": 15.0, "edge": "fall", "grip": 1.0, "laps": 2, "long": true,
+		"pts": [[117, -177, 5.5], [192, -163, 6.6], [244, -138, 8.4], [246, -111, 10.5], [211, -78, 12.7], [181, -41, 14.7], [200, -4, 16.2], [266, 55, 17.2], [314, 124, 17.5], [289, 146, 17.3], [203, 121, 16.7], [127, 103, 16.1], [111, 150, 15.7], [90, 263, 15.6], [32, 339, 16.0], [-9, 310, 16.8], [-27, 214, 17.8], [-46, 146, 19.0], [-98, 149, 20.0], [-202, 172, 20.7], [-284, 161, 21.0], [-273, 123, 20.8], [-202, 75, 20.2], [-154, 35, 19.2], [-186, 4, 18.1], [-269, -56, 16.8], [-314, -124, 15.5], [-284, -143, 14.2], [-207, -124, 12.9], [-147, -119, 11.5], [-124, -169, 10.0], [-87, -253, 8.5], [-29, -300, 7.1], [8, -279, 5.9], [28, -227, 5.2], [60, -190, 5.0]],
+		"boosts": [[0.025, 0.0], [0.108, 0.2], [0.192, -0.2], [0.275, 0.0], [0.358, 0.2], [0.442, -0.2], [0.525, 0.0], [0.608, 0.2], [0.692, -0.2], [0.775, 0.0], [0.858, 0.2], [0.942, -0.2]],
+		"boxes": [0.056, 0.147, 0.238, 0.329, 0.42, 0.511, 0.602, 0.693, 0.784, 0.875, 0.965],
+		"mud": []},
+	{"id": "cloudline", "name": "Cloudline", "theme": "sky", "width": 17.0, "edge": "fall", "grip": 0.95, "laps": 2, "long": true,
+		"pts": [[226, 44, 41.9], [346, 176, 49.0], [356, 308, 52.0], [229, 288, 50.6], [72, 145, 46.2], [7, 57, 40.9], [-48, 131, 36.2], [-220, 229, 32.9], [-347, 212, 30.9], [-308, 129, 29.1], [-208, 55, 27.1], [-177, 11, 24.6], [-246, -48, 22.2], [-320, -162, 20.6], [-300, -260, 19.9], [-203, -256, 19.6], [-90, -181, 18.9], [-16, -136, 17.1], [62, -168, 14.5], [196, -204, 12.2], [295, -180, 12.0], [289, -121, 15.4], [215, -57, 22.5], [163, -10, 32.2]],
+		"boosts": [[0.025, 0.0], [0.108, 0.2], [0.192, -0.2], [0.275, 0.0], [0.358, 0.2], [0.442, -0.2], [0.525, 0.0], [0.608, 0.2], [0.692, -0.2], [0.775, 0.0], [0.858, 0.2], [0.942, -0.2]],
+		"boxes": [0.056, 0.147, 0.238, 0.329, 0.42, 0.511, 0.602, 0.693, 0.784, 0.875, 0.965],
+		"mud": []},
+	{"id": "longway", "name": "The Long Way", "theme": "tour", "width": 16.0, "edge": "grass", "grip": 1.0, "laps": 2, "long": true, "stages": ["japan", "meadow", "desert", "france", "rome", "snow"],
+		"pts": [[299, -39, 22.0], [469, -17, 21.9], [564, 53, 21.6], [458, 147, 21.4], [248, 167, 21.3], [133, 154, 21.2], [127, 214, 20.9], [137, 315, 20.2], [88, 360, 19.3], [-17, 318, 18.2], [-104, 239, 17.2], [-161, 191, 16.5], [-225, 189, 16.1], [-305, 206, 16.0], [-386, 187, 15.7], [-418, 98, 14.8], [-360, -13, 13.1], [-286, -78, 10.5], [-296, -130, 7.3], [-365, -207, 4.0], [-367, -284, 1.3], [-235, -305, 0.0], [-78, -237, 0.4], [-1, -178, 2.5], [42, -218, 6.0], [103, -314, 10.2], [190, -359, 14.4], [264, -281, 17.9], [252, -143, 20.3], [219, -62, 21.6]],
+		"boosts": [[0.025, 0.0], [0.108, 0.2], [0.192, -0.2], [0.275, 0.0], [0.358, 0.2], [0.442, -0.2], [0.525, 0.0], [0.608, 0.2], [0.692, -0.2], [0.775, 0.0], [0.858, 0.2], [0.942, -0.2]],
+		"boxes": [0.056, 0.147, 0.238, 0.329, 0.42, 0.511, 0.602, 0.693, 0.784, 0.875, 0.965],
+		"mud": [[0.056, 0.22, 4.0], [0.181, -0.22, 4.0], [0.306, 0.22, 4.0], [0.431, -0.22, 4.0], [0.556, 0.22, 4.0], [0.681, -0.22, 4.0], [0.806, 0.22, 4.0], [0.931, -0.22, 4.0]]},
 ]
 
+## Hidden shortcuts (owner 2026-12-26): track id -> [leaves the road at (lap fraction), comes back at, how far it
+## runs on before bending in, the same at its far end]. Found by tools/find_road_rage_cuts.gd, which checks each one
+## is drivable and touches no other stretch. build() turns them into side roads ("cuts").
+const CUTS := {
+	"speedway": [[0.1501, 0.3968, 1.15, 1.15]],
+	"canyon": [[0.3581, 0.5333, 1.15, 1.15]],
+	"frost": [[0.5531, 0.7054, 1.15, 1.15]],
+	"magma": [[0.6242, 0.7736, 1.15, 1.15]],
+	"japan": [[0.5294, 0.7227, 1.15, 1.15]],
+	"mountain": [[0.3916, 0.5681, 1.15, 1.15]],
+	"egypt": [[0.5441, 0.7203, 1.15, 1.15]],
+	"france": [[0.5019, 0.6768, 1.15, 1.15]],
+	"viral": [[0.4056, 0.5333, 1.15, 1.15]],
+	"grandtour": [[0.5168, 0.6004, 1.0, 1.0]],
+	"silkroad": [[0.23, 0.3114, 1.0, 1.0], [0.6554, 0.7367, 1.0, 1.0]],
+	"cinder": [[0.013, 0.1018, 1.0, 1.0], [0.3467, 0.4355, 1.0, 1.0], [0.6089, 0.6977, 1.0, 1.0]],
+	"longway": [[0.2102, 0.278, 1.0, 1.0], [0.7563, 0.8242, 1.0, 1.0]],
+}
+const CUT_HALF := 3.7    # half the width of a side road
+
+## The campaign: ten cups, each harder than the last (owner 2026-12-26: "a longer campaign ... cups that get harder
+## and harder"). "mirror": those races are driven on the track's mirror image. "ko": those races are Knockout (the
+## last one at every checkpoint is out). "bonus": the track of the Coin Rush after the cup. "top": everyone's top
+## speed (m/s), "skill": the rivals' speed against yours, "cuts": how often a rival takes a hidden shortcut, "class":
+## how they drive (0-2, as the speed classes of a single race).
 const CUPS := [
-	{"id": "rookie", "name": "Rookie Cup", "tracks": [0, 1, 2]},
-	{"id": "rage", "name": "Rage Cup", "tracks": [3, 4, 5]},
-	{"id": "voyager", "name": "Voyager Cup", "tracks": [6, 7, 8, 9]},
-	{"id": "heritage", "name": "Heritage Cup", "tracks": [10, 11, 12, 13]},
+	{"id": "rookie", "name": "Rookie Cup", "tracks": [0, 1, 2], "bonus": 0, "class": 0, "top": 25.0, "skill": 0.88, "cuts": 0.0},
+	{"id": "rage", "name": "Rage Cup", "tracks": [3, 4, 5], "ko": [0], "bonus": 5, "class": 1, "top": 26.5, "skill": 0.91, "cuts": 0.0},
+	{"id": "voyager", "name": "Voyager Cup", "tracks": [6, 7, 8, 9], "ko": [3], "bonus": 7, "class": 1, "top": 28.0, "skill": 0.93, "cuts": 0.1},
+	{"id": "heritage", "name": "Heritage Cup", "tracks": [10, 11, 12, 13], "ko": [0], "bonus": 13, "class": 1, "top": 29.0, "skill": 0.95, "cuts": 0.15},
+	{"id": "longhaul", "name": "Long Haul Cup", "tracks": [14, 8, 15, 5], "ko": [1], "bonus": 14, "class": 1, "top": 30.0, "skill": 0.965, "cuts": 0.2},
+	{"id": "mirror", "name": "Mirror Cup", "tracks": [0, 7, 3, 1, 9], "mirror": [0, 1, 2, 3, 4], "ko": [2], "bonus": 12, "class": 2, "top": 31.0, "skill": 0.975, "cuts": 0.3},
+	{"id": "night", "name": "Midnight Cup", "tracks": [3, 16, 4, 13], "mirror": [2], "ko": [0], "bonus": 16, "class": 2, "top": 32.0, "skill": 0.985, "cuts": 0.35},
+	{"id": "fire", "name": "Fire and Ice Cup", "tracks": [2, 17, 8, 4, 18], "mirror": [0, 2], "ko": [2], "bonus": 2, "class": 2, "top": 33.0, "skill": 0.995, "cuts": 0.45},
+	{"id": "champion", "name": "Champion Cup", "tracks": [11, 15, 10, 12, 17], "mirror": [0, 1, 3], "ko": [2], "bonus": 11, "class": 2, "top": 34.0, "skill": 1.005, "cuts": 0.55},
+	{"id": "crown", "name": "Crown of Rage", "tracks": [9, 14, 5, 13, 19], "mirror": [1, 2], "ko": [0, 2], "bonus": 19, "class": 2, "top": 35.0, "skill": 1.015, "cuts": 0.65},
 ]
 
 static func count() -> int:
@@ -108,7 +171,9 @@ static func _cr(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) ->
 
 ## The track as samples: {n, pos (Vector3 per sample), dir / right (Vector2 in x-z), curv (signed,
 ## + = bends right), length, plus the track's own fields, with boosts / boxes / mud placed on samples}.
-static func build(index: int) -> Dictionary:
+## `mirror`: the track's mirror image (left bends become right ones).
+static func build(index: int, mirror: bool = false) -> Dictionary:
+	var flip := -1.0 if mirror else 1.0
 	var def: Dictionary = TRACKS[index]
 	var pts: Array = def.pts
 	var m := pts.size()
@@ -117,7 +182,7 @@ static func build(index: int) -> Dictionary:
 		var p: Array = []
 		for k in [-1, 0, 1, 2]:
 			var q: Array = pts[(i + k + m) % m]
-			p.append(Vector3(q[0] * SCALE, q[2], q[1] * SCALE))
+			p.append(Vector3(q[0] * SCALE, q[2], q[1] * SCALE * flip))
 		for j in 32:
 			dense.append(_cr(p[0], p[1], p[2], p[3], j / 32.0))
 	# lengths in the x-z plane (heights are gentle), then even steps
@@ -149,7 +214,8 @@ static func build(index: int) -> Dictionary:
 		right.append(Vector2(-d.y, d.x))
 	for i in n:
 		curv.append(dir[(i - 1 + n) % n].angle_to(dir[(i + 1) % n]) / (2.0 * step))
-	var t := {"n": n, "pos": pos, "dir": dir, "right": right, "curv": curv, "step": step, "length": total, "index": index}
+	var t := {"n": n, "pos": pos, "dir": dir, "right": right, "curv": curv, "step": step, "length": total, "index": index, "mirror": mirror,
+		"long": bool(def.get("long", false)), "stages": def.get("stages", [])}
 	for key in ["id", "name", "theme", "width", "edge", "grip", "laps"]:
 		t[key] = def[key]
 	var half: float = float(def.width) / 2.0
@@ -157,7 +223,7 @@ static func build(index: int) -> Dictionary:
 	t["limit"] = half + (SHOULDER if def.edge == "grass" else 0.3)
 	var boosts: Array = []
 	for b in def.boosts:
-		boosts.append({"i": int(float(b[0]) * n) % n, "d": float(b[1]) * float(def.width)})
+		boosts.append({"i": int(float(b[0]) * n) % n, "d": float(b[1]) * float(def.width) * flip})
 	t["boosts"] = boosts
 	var boxes: Array = []
 	for f in def.boxes:
@@ -167,9 +233,132 @@ static func build(index: int) -> Dictionary:
 	t["boxes"] = boxes
 	var mud: Array = []
 	for z in def.mud:
-		mud.append({"i": int(float(z[0]) * n) % n, "d": float(z[1]) * float(def.width), "r": float(z[2])})
+		mud.append({"i": int(float(z[0]) * n) % n, "d": float(z[1]) * float(def.width) * flip, "r": float(z[2])})
 	t["mud"] = mud
+	t["cuts"] = []
+	for c in CUTS.get(str(def.id), []):
+		t.cuts.append(cut(t, c))
 	return t
+
+## A hidden shortcut as a road of its own: {i0, i1 (main samples it joins), span, n, step, half, pos, dir, right, curv,
+## a, b (its first and last sample clear of the main road), m / md (per sample: the nearest main sample near its ends
+## and the metres right of the centre line there; m = -1 where the main road is out of reach), pad (a boost pad)}.
+static func cut(t: Dictionary, c: Array) -> Dictionary:
+	var n: int = t.n
+	var i0 := int(float(c[0]) * n)
+	var i1 := int(float(c[1]) * n)
+	var p0: Vector3 = t.pos[i0]
+	var p1: Vector3 = t.pos[i1]
+	var go := Vector2(p1.x - p0.x, p1.z - p0.z)
+	var s0 := signf(go.dot(t.right[i0]))
+	var s1 := signf(-go.dot(t.right[i1]))
+	p0 = at(t, i0, s0 * float(t.half) * 0.55)
+	p1 = at(t, i1, s1 * float(t.half) * 0.55)
+	var a := Vector2(p0.x, p0.z)
+	var b := Vector2(p1.x, p1.z)
+	var chord := a.distance_to(b)
+	var ta: Vector2 = t.dir[i0] * chord * float(c[2])
+	var tb: Vector2 = t.dir[i1] * chord * float(c[3])
+	var dense: Array[Vector2] = []
+	for j in 121:
+		var u := j / 120.0
+		var u2 := u * u
+		var u3 := u2 * u
+		dense.append(a * (2.0 * u3 - 3.0 * u2 + 1.0) + ta * (u3 - 2.0 * u2 + u) + b * (3.0 * u2 - 2.0 * u3) + tb * (u3 - u2))
+	var acc: Array[float] = [0.0]
+	for j in 120:
+		acc.append(acc[j] + dense[j].distance_to(dense[j + 1]))
+	var length: float = acc[120]
+	var cn := maxi(8, int(round(length / STEP)) + 1)
+	var step := length / (cn - 1)
+	var flat := PackedVector2Array()
+	var k := 0
+	for j in cn:
+		var want := minf(j * step, length)
+		while k < 119 and acc[k + 1] < want:
+			k += 1
+		flat.append(dense[k].lerp(dense[k + 1], clampf((want - acc[k]) / maxf(acc[k + 1] - acc[k], 0.0001), 0.0, 1.0)))
+	var out := {"i0": i0, "i1": i1, "span": i1 - i0, "n": cn, "step": step, "length": length, "half": CUT_HALF, "s0": s0, "s1": s1}
+	var pos := PackedVector3Array()
+	var dir := PackedVector2Array()
+	var right := PackedVector2Array()
+	var curv := PackedFloat32Array()
+	var m := PackedInt32Array()
+	var md := PackedFloat32Array()
+	for j in cn:
+		var d := (flat[mini(j + 1, cn - 1)] - flat[maxi(j - 1, 0)]).normalized()
+		dir.append(d)
+		right.append(Vector2(-d.y, d.x))
+	for j in cn:
+		curv.append(dir[maxi(j - 1, 0)].angle_to(dir[mini(j + 1, cn - 1)]) / (2.0 * step))
+		# the main road near the two mouths
+		var best := -1
+		var best_d := INF
+		var reach := int(minf(cn, 60))
+		for w in ([[i0 - 6, i0 + reach]] if j < cn / 2 else [[i1 - reach, i1 + 6]]):
+			for i in range(w[0], w[1] + 1):
+				var q: Vector3 = t.pos[posmod(i, n)]
+				var dd := Vector2(q.x, q.z).distance_squared_to(flat[j])
+				if dd < best_d:
+					best_d = dd
+					best = posmod(i, n)
+		var mp: Vector3 = t.pos[best]
+		var side := (flat[j] - Vector2(mp.x, mp.z)).dot(t.right[best])
+		var u := smoothstep(0.0, 1.0, float(j) / (cn - 1))
+		var y := lerpf(p0.y, p1.y, u)
+		var over := absf(side) - float(t.half)
+		y = lerpf(mp.y, y, clampf(over / 12.0, 0.0, 1.0))    # level with the road where they meet
+		if t.edge == "grass":     # never under the bank of the road it leaves
+			for i in range(i0 - 8, i1 + 9, 2):
+				var q: Vector3 = t.pos[posmod(i, n)]
+				var far := Vector2(q.x, q.z).distance_to(flat[j]) - CUT_HALF - float(t.limit)
+				if far > 0.0 and far < 34.0:
+					y = maxf(y, lerpf(q.y, -0.6, far / 34.0) + 0.25 * clampf(far / 4.0, 0.0, 1.0))
+		pos.append(Vector3(flat[j].x, y, flat[j].y))
+		if sqrt(best_d) > float(t.limit) + CUT_HALF + 1.0:
+			best = -1
+		m.append(best)
+		md.append(side)
+	for pass_ in 3:              # and no steps in it
+		for j in range(1, cn - 1):
+			pos[j].y = (pos[j - 1].y + pos[j].y * 2.0 + pos[j + 1].y) / 4.0
+	out["pos"] = pos
+	out["dir"] = dir
+	out["right"] = right
+	out["curv"] = curv
+	out["m"] = m
+	out["md"] = md
+	var ca := 0
+	while ca < cn / 2 and absf(md[ca]) < float(t.half) + 0.2:
+		ca += 1
+	var cb := cn - 1
+	while cb > cn / 2 and absf(md[cb]) < float(t.half) + 0.2:
+		cb -= 1
+	out["a"] = ca
+	out["b"] = cb
+	out["pad"] = (ca + cb) / 2
+	return out
+
+## The next cut mouth ahead: which one, or -1 (used by the computer drivers).
+static func cut_after(t: Dictionary, idx: int, within: int) -> int:
+	for c in t.cuts.size():
+		var off := int(t.cuts[c].i0) - idx
+		if off > 0 and off <= within:
+			return c
+	return -1
+
+## A point on a cut: sample j (may be fractional), d metres to the right of its middle.
+static func at_cut(c: Dictionary, fj: float, d: float) -> Vector3:
+	var j := clampi(int(floor(fj)), 0, int(c.n) - 2)
+	var u := clampf(fj - j, 0.0, 1.0)
+	var r: Vector2 = (c.right[j] as Vector2).lerp(c.right[j + 1], u)
+	var p: Vector3 = (c.pos[j] as Vector3).lerp(c.pos[j + 1], u)
+	return Vector3(p.x + r.x * d, p.y, p.z + r.y * d)
+
+## One race of a cup: {"track", "mirror", "ko"}.
+static func race_of(cup: int, race: int) -> Dictionary:
+	var c: Dictionary = CUPS[cup]
+	return {"track": int(c.tracks[race]), "mirror": race in c.get("mirror", []), "ko": race in c.get("ko", [])}
 
 ## A point on the track: sample i (may be fractional), d metres to the right of the centre line.
 static func at(t: Dictionary, fi: float, d: float) -> Vector3:

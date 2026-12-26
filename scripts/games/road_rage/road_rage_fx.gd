@@ -496,3 +496,122 @@ static func confetti(w, kart: Node3D) -> void:
 	kart.add_child(p)
 	p.emitting = true
 	p.finished.connect(p.queue_free)
+
+# ---------- ghosts and trails (2026-12-26) ----------
+
+## A kart made of light: clear in the middle, bright at its edges, thin lines running down it.
+static func ghost_material(col: Color) -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode unshaded, cull_back, blend_add, depth_draw_never, shadows_disabled;
+uniform vec3 tint : source_color = vec3(0.4, 0.9, 1.0);
+uniform float strength = 1.0;
+varying float high;
+void vertex() {
+	high = VERTEX.y;
+}
+void fragment() {
+	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+	float lines = 0.75 + 0.25 * sin(high * 34.0 - TIME * 5.0);
+	ALBEDO = tint * (0.16 + edge * 0.95) * lines;
+	ALPHA = strength;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("tint", col)
+	return m
+
+static func trail(w, kind: String) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = [18, 26, 48][w.quality]
+	p.lifetime = 0.9
+	p.local_coords = false
+	p.emitting = false
+	p.direction = Vector3(0, 0.4, 1)
+	p.spread = 22.0
+	p.initial_velocity_min = 1.0
+	p.initial_velocity_max = 2.6
+	p.gravity = Vector3.ZERO
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(0.75, 0.25, 0.1)
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.2
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0, 1))
+	shrink.add_point(Vector2(1, 0.05))
+	p.scale_amount_curve = shrink
+	var bm := BoxMesh.new()
+	bm.size = Vector3.ONE * 0.2
+	p.mesh = bm
+	p.material_override = w._glow
+	p.angular_velocity_min = -260.0
+	p.angular_velocity_max = 260.0
+	var ramp := Gradient.new()
+	var set_ramp := func(cols: Array) -> void:
+		ramp.offsets = PackedFloat32Array(range(cols.size()).map(func(i): return float(i) / maxi(cols.size() - 1, 1)))
+		ramp.colors = PackedColorArray(cols)
+	match kind:
+		"bubbles":
+			p.mesh = _dot(w, 0.17, 8)
+			p.gravity = Vector3(0, 2.4, 0)
+			set_ramp.call([Color("7fe0ff"), Color("d8f7ff")])
+		"petals":
+			bm.size = Vector3(0.24, 0.02, 0.16)
+			p.gravity = Vector3(0, -1.2, 0)
+			p.lifetime = 1.3
+			set_ramp.call([Color("ff8fb8"), Color("ffc4d8")])
+		"sparks":
+			bm.size = Vector3.ONE * 0.09
+			p.initial_velocity_max = 6.0
+			p.spread = 50.0
+			p.gravity = Vector3(0, -9, 0)
+			set_ramp.call([Color("fff3b0"), Color("ff9a2e")])
+		"coins":
+			var st: SurfaceTool = w.new_st()
+			w.cyl(st, w.at(0, -0.02, 0), 0.17, 0.17, 0.05, Color.WHITE, 10)
+			p.mesh = st.commit()
+			p.gravity = Vector3(0, -5, 0)
+			p.initial_velocity_max = 4.0
+			set_ramp.call([Color("ffcf2e"), Color("e09a10")])
+		"fire":
+			p.mesh = _dot(w, 0.24, 6)
+			p.gravity = Vector3(0, 3.4, 0)
+			p.lifetime = 0.7
+			set_ramp.call([Color("fff0a0"), Color("ff8a1a"), Color("c81a0a")])
+		"ice":
+			var st: SurfaceTool = w.new_st()
+			w.cyl(st, w.at(0, 0, 0), 0.1, 0.0, 0.26, Color.WHITE, 4)
+			w.cyl(st, Transform3D(Basis(Vector3.RIGHT, PI), Vector3.ZERO), 0.1, 0.0, 0.14, Color.WHITE, 4)
+			p.mesh = st.commit()
+			p.gravity = Vector3(0, -2.2, 0)
+			set_ramp.call([Color("eaffff"), Color("5ab8ff")])
+		"stars":
+			var st: SurfaceTool = w.new_st()
+			for k in 5:
+				var a := TAU * k / 5.0 + PI / 2.0
+				var tip := Vector3(cos(a), sin(a), 0) * 0.24
+				var l := Vector3(cos(a + 0.63), sin(a + 0.63), 0) * 0.1
+				var r := Vector3(cos(a - 0.63), sin(a - 0.63), 0) * 0.1
+				w.quad(st, Vector3.ZERO, l, tip, r, Color.WHITE, Vector3.BACK)
+			p.mesh = st.commit()
+			p.lifetime = 1.2
+			set_ramp.call([Color("fffbe0"), Color("ffd23f"), Color("ff8ad0")])
+		"rainbow":
+			bm.size = Vector3(0.22, 0.07, 0.5)
+			p.spread = 4.0
+			p.angular_velocity_min = 0.0
+			p.angular_velocity_max = 0.0
+			p.lifetime = 1.0
+			set_ramp.call([Color.WHITE, Color.WHITE])
+			var hue := Gradient.new()
+			hue.offsets = PackedFloat32Array([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
+			hue.colors = PackedColorArray([Color("ff3b3b"), Color("ff9a2e"), Color("ffe14a"), Color("4ae06a"), Color("3aa0ff"), Color("b25bff")])
+			p.color_initial_ramp = hue
+	p.color_ramp = ramp
+	return p
+
+static func _dot(w, r: float, seg: int) -> ArrayMesh:
+	var st: SurfaceTool = w.new_st()
+	w.ball(st, w.at(0, 0, 0), r, Color.WHITE, seg, 4)
+	return st.commit()

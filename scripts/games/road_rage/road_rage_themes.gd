@@ -28,6 +28,9 @@ const PALETTES := {
 		"sun": Color("fff0d8"), "sun_e": 1.3, "fog": Color("e6d2c0"), "fog_d": 0.0022, "mud": Color("222222"), "floor": -0.05},
 	"egypt": {"sky": Color("2f8fe0"), "hz": Color("ffe7a8"), "ground": Color("e0bf78"), "shoulder": Color("ecd08e"), "road": Color("7c6f5e"),
 		"sun": Color("fff6d8"), "sun_e": 1.6, "fog": Color("f5e0a8"), "fog_d": 0.0015, "mud": Color("c09a52"), "floor": -0.6},
+	# a long lap through several countries (a track with "stages"): each stretch brings its own sky and ground
+	"tour": {"sky": Color("3f86d9"), "hz": Color("d9ecff"), "ground": Color("4f8a44"), "shoulder": Color("6f9a52"), "road": Color("60646e"),
+		"sun": Color("ffffff"), "sun_e": 1.35, "fog": Color("d6e6f7"), "fog_d": 0.0014, "mud": Color("6a5a48"), "floor": -0.6},
 	# the Viral Lap starts in its first stretch
 	"viral": {"sky": Color("0b1020"), "hz": Color("3a2a2a"), "ground": Color("2a2c33"), "shoulder": Color("3a3c44"), "road": Color("4a4c56"),
 		"sun": Color("ffcf9a"), "sun_e": 0.75, "fog": Color("2a2226"), "fog_d": 0.003, "mud": Color("222222"), "floor": -0.6},
@@ -55,11 +58,11 @@ const SECTORS := [
 ]
 
 ## The first and last sample of stretch `s` on a track of `n` samples.
-static func sector_range(s: int, n: int) -> Array:
-	return [int(float(s) * n / SECTORS.size()), int(float(s + 1) * n / SECTORS.size()) - 1]
+static func sector_range(s: int, n: int, count: int = SECTORS.size()) -> Array:
+	return [int(float(s) * n / count), int(float(s + 1) * n / count) - 1]
 
-static func sector_of(i: int, n: int) -> int:
-	return clampi(int(float(posmod(i, n)) * SECTORS.size() / n), 0, SECTORS.size() - 1)
+static func sector_of(i: int, n: int, count: int = SECTORS.size()) -> int:
+	return clampi(int(float(posmod(i, n)) * count / n), 0, count - 1)
 
 # ---------- shared pieces ----------
 

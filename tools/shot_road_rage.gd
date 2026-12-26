@@ -3,6 +3,9 @@ extends SceneTree
 ## Pictures of Road Rage races, many in one start (the computer drives; no sound, no taps):
 ##   godot --path . --audio-driver Dummy --script res://tools/shot_road_rage.gd -- <out_dir> <track>:<seconds>[:<what>] ...
 ## <what>: shield / shield_end / rage / rage_end / boost_end / drift / skull / two (split screen) / finish, set on the player's kart just before the picture.
+## Also: cut<N> (just before shortcut N's bushes) / incut<N> (on it) / slip (in a slipstream) / coins (Coin Rush) / ko
+## (Knockout, near a gate) / ghost (Time Trial with three ghosts).
+## menu:<screen>[:<step>...] = a menu screen: cup:<number>, garage:<kind>:<number>, track:<mode>:<number>, modes, landing, result.
 ## bench:<track> instead of a picture = the average and the slowest frame over 6 seconds of racing (no frame limit).
 ## Run it with APPDATA on an empty folder: a race writes prefs and stats. RR_QUALITY=0..2 as in the game.
 
@@ -34,8 +37,13 @@ func _run(args: PackedStringArray) -> void:
 		if p[0] == "bench":
 			await _bench(game, int(p[1]))
 			continue
+		if p[0] == "menu":
+			await _menu(game, p, args[0])
+			continue
 		var what := p[2] if p.size() > 2 else ""
-		game.review_track(int(p[0]), float(p[1]))
+		var began := Time.get_ticks_msec()
+		game.review_track(int(p[0]), float(p[1]), {"rule": {"coins": "coins", "ko": "ko"}.get(what, "race")})
+		began = Time.get_ticks_msec() - began
 		for f in 12:
 			await process_frame
 		var k = game.engine.kart(0)
@@ -68,7 +76,66 @@ func _run(args: PackedStringArray) -> void:
 				game.review_finish()
 				for f in 25:
 					await process_frame
-		if what == "drift":
+		if what.begins_with("cut") or what.begins_with("incut"):
+			var c: Dictionary = game.engine.track.cuts[int(what.trim_prefix("in").trim_prefix("cut"))]
+			var at: int = posmod(int(c.i0) - 9, int(game.engine.track.n))
+			var sp: Vector3 = game.engine.track.pos[at]
+			var lap := floorf(k.prog / float(game.engine.track.n))
+			k.pos = Vector2(sp.x, sp.z)
+			k.idx = at
+			k.prog = lap * float(game.engine.track.n) + at
+			k.a = (game.engine.track.dir[at] as Vector2).angle()
+			k.vel = (game.engine.track.dir[at] as Vector2) * 20.0
+			k.br = -1
+			k.plan = int(what.trim_prefix("in").trim_prefix("cut"))
+			game.world.snap_cameras()
+			var stop := 200 if what.begins_with("in") else 3
+			for f in stop:
+				if k.br >= 0 and k.bi > int(c.n) * 0.4:
+					break
+				await process_frame
+		elif what == "slip":
+			var o = game.engine.kart(1)      # held seven metres ahead for a second
+			for f in 40:
+				var fw := Vector2.from_angle(k.a)
+				k.item = -1
+				k.boost_t = 0.0
+				k.f = maxf(k.f, 26.0)
+				k.vel = fw * 26.0
+				o.pos = k.pos + fw * 7.5
+				o.a = k.a
+				o.idx = k.idx + 3
+				o.vel = k.vel
+				o.f = k.f
+				for z in [2, 3, 4, 5]:
+					game.engine.kart(z).pos = k.pos - fw * (30.0 + z * 6.0)
+				await process_frame
+			print("SHOT (drafting ", k.drafting, " ", k.draft_t, ")")
+		elif what == "ghost":
+			game.ghosts.begin()
+			var e = game.engine
+			var rec: Array = []
+			for g in 3:
+				game.ghosts.begin()
+				var gk = e.kart(g + 1)
+				for f in 400:
+					e.step(1.0 / 60.0)
+					game.ghosts.record(gk, f / 60.0)
+				rec.append({"kind": game.ghosts.KINDS[g], "raw": game.ghosts._rec.duplicate(), "ms": 60000, "name": "X"})
+			e.t = 0.0
+			for g in 3:
+				e.kart(g + 1).pos += Vector2(9999, 9999)
+			var r0: PackedByteArray = rec[0].raw
+			k.pos = Vector2(r0.decode_s16(0), r0.decode_s16(2)) / 20.0
+			k.idx = r0.decode_u16(8)
+			k.a = r0.decode_s16(6) / 10000.0
+			k.vel = Vector2.from_angle(k.a) * 27.0
+			k.f = 27.0
+			game.world.add_ghosts(rec)
+			game.world.snap_cameras()
+			for f in 20:
+				await process_frame
+		elif what == "drift":
 			for f in 600:   # until the kart is well into a drift
 				if k.drift != 0 and k.charge > 1.2:
 					break
@@ -81,7 +148,7 @@ func _run(args: PackedStringArray) -> void:
 		root.get_texture().get_image().save_png(args[0].path_join(name))
 		if what == "skull":
 			game._set_skin("classic")
-		print("SHOT ", name, "  fps ", Engine.get_frames_per_second(), "  draw calls ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "  tris ", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+		print("SHOT ", name, "  made in ", began, " ms  fps ", Engine.get_frames_per_second(), "  draw calls ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "  tris ", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	quit(0)
 
 func _bench(game, track: int) -> void:
@@ -102,3 +169,36 @@ func _bench(game, track: int) -> void:
 		frames += 1
 	print("SHOT bench track %d: %.1f ms average (%.0f fps), slowest %.0f ms, %d draw calls, %d tris" % [track, (last - t0) / 1000.0 / frames, frames * 1e6 / (last - t0), worst / 1000.0,
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
+
+func _menu(game, p: PackedStringArray, out: String) -> void:
+	game.racing = false
+	game.home.show_home()
+	var todo: Array = [game]
+	var m: Node = null
+	while not todo.is_empty() and m == null:
+		var n: Node = todo.pop_back()
+		if n.has_method("_refresh_garage"):
+			m = n
+		todo.append_array(n.get_children())
+	if p.size() > 2 and p[1] == "track":
+		m.pick_mode = p[2]
+		if p.size() > 3:
+			game.prefs.track = int(p[3])
+	if p.size() > 2 and p[1] == "cup":
+		game.prefs.cup = int(p[2])
+	game.home.go_screen(p[1])
+	for f in 30:
+		await process_frame
+	if p.size() > 3 and p[1] == "garage":
+		m._pick_kind(p[2])
+		m._step_car(int(p[3]) - m.car_i)
+	if p.size() > 2 and p[1] == "cup":
+		m.cup_pick = int(p[2])
+		m._refresh_picks()
+	for f in 40:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var name := "menu_" + "_".join(p.slice(1)) + ".png"
+	root.get_texture().get_image().save_png(out.path_join(name))
+	print("SHOT ", name)
+	game.home.hide_home()
