@@ -86,6 +86,20 @@ func _run(args: PackedStringArray) -> void:
 				game.review_versus()
 				for f in 60:
 					await process_frame
+			"sky":      # a Skyfall about to land on the kart ahead
+				var ahead = game.engine.kart(1)
+				ahead.pos = k.pos + Vector2.from_angle(k.a) * 11.0
+				ahead.idx = k.idx + 5
+				ahead.safe_t = 0.0
+				ahead.shield_t = 0.0
+				ahead.place = 1
+				k.item = game.Eng.SKYFALL
+				k.item_n = 1
+				game.engine._use_item(k)
+				if not game.engine.objs.is_empty():
+					game.engine.objs[-1].target = 1
+				for f in 6:
+					await process_frame
 			"finish":
 				k.human = true
 				game.review_finish()
@@ -111,7 +125,7 @@ func _run(args: PackedStringArray) -> void:
 				await process_frame
 		elif what == "slip":
 			var o = game.engine.kart(1)      # held seven metres ahead for a second
-			for f in 40:
+			for f in 14:
 				var fw := Vector2.from_angle(k.a)
 				k.item = -1
 				k.boost_t = 0.0
@@ -195,6 +209,8 @@ func _menu(game, p: PackedStringArray, out: String) -> void:
 		if n.has_method("_refresh_garage"):
 			m = n
 		todo.append_array(n.get_children())
+	if p[1] == "over":
+		game.prefs.name = "nico"
 	if p[1] == "over":        # the card after a cup's last race / after its Coin Rush (menu:over:bonus)
 		game.home.hide_home()
 		if p.size() > 2:

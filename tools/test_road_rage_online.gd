@@ -98,8 +98,12 @@ func _run() -> void:
 	ok(games[1].engine.kart(0).remote and not games[1].engine.kart(1).remote and games[1].engine.kart(5).remote, "a guest drives only its own kart")
 	ok(games[1].kart_name(1) == games[1].tr("You") and host.kart_name(1) == "Guest 1", "names: You / the lobby name (host sees %s)" % host.kart_name(1))
 	var sent0: int = server.sent
-	await _wait(9.0)   # the countdown (3.6 s), then five seconds of racing
-	var per_sec := float(server.sent - sent0) / 9.0
+	var since := Time.get_ticks_msec()
+	var until_done := 0
+	for g in games:
+		await _race(g, 5.0)
+	await _wait(maxf(0.0, 9.0 - (Time.get_ticks_msec() - since) / 1000.0))   # the countdown (3.6 s), then five seconds of racing
+	var per_sec := float(server.sent - sent0) / ((Time.get_ticks_msec() - since) / 1000.0)
 	print("online: %.1f messages a second sent by 3 phones" % per_sec)
 	ok(per_sec < 25.0, "three phones send %.1f messages a second (5 each = 15, plus items)" % per_sec)
 	for i in 3:
@@ -116,7 +120,7 @@ func _run() -> void:
 	# the pause menu does not stop an online race
 	var t0: float = games[1].engine.t
 	games[1]._on_pause()
-	await _wait(0.6)
+	await _race(games[1], t0 + 0.6)
 	ok(games[1].engine.t > t0 + 0.4, "the race runs on under a guest's pause menu")
 	games[1].home.resume_play()
 	paused = false
@@ -135,7 +139,10 @@ func _run() -> void:
 		k.flip_t = 0.0
 		k.fall_t = 0.0
 		k.prog = float(e.laps * int(e.track.n) - 4)
-	await _wait(5.5)
+	until_done = Time.get_ticks_msec() + 60000
+	while Time.get_ticks_msec() < until_done and not (games[0].result.visible and games[1].result.visible and games[2].result.visible):
+		await process_frame
+	await _wait(0.5)
 	for i in 3:
 		ok(games[i].engine.done and games[i].result.visible, "phone %d shows the result" % i)
 		ok(games[i].engine.finish_count >= 3, "phone %d saw everyone finish" % i)
@@ -164,6 +171,8 @@ func _run() -> void:
 	# the host's phone goes away in mid-race: the first guest drives the computer karts on
 	host.prefs.rule = "race"
 	host.on_next()
+	await _frames(12)      # the new race has reached every phone
+	ok(games[2].engine.t < 0.0, "a new race after the Knockout")
 	await _race(games[2], 1.5)
 	var before: float = games[2].engine.kart(4).prog
 	server.drop(host) if server.has_method("drop") else null

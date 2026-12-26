@@ -1387,6 +1387,7 @@ func review_cup_over() -> void:
 		k.finish_time = 60.0 + i
 		k.place = i + 1
 	engine.finish_count = 6
+	race_coins = {"hits": 15, "slip": 7}
 	engine._end_race()
 
 func review_bonus_over() -> void:
@@ -1675,7 +1676,7 @@ class Hud extends Control:
 
 	func _text(at: Vector2, txt: String, fs: int, col: Color, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, w: float = -1.0) -> void:
 		var font := get_theme_default_font()
-		draw_string_outline(font, at, txt, align, w, fs, maxi(6, fs / 5), Color(0.06, 0.05, 0.1))
+		draw_string_outline(font, at, txt, align, w, fs, maxi(6, fs / 5), Color(0.06, 0.05, 0.1, col.a))
 		draw_string(font, at, txt, align, w, fs, col)
 
 	func _slot(k, slot: Rect2, side: float, u: float) -> void:

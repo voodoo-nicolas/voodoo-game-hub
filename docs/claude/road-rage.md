@@ -231,6 +231,8 @@ Sharpness: the Garage view and, on quality 2, the race views set `scaling_3d_sca
 - `Fx.person` (legs, shirt, face, hair / cap / hat, arms, flags), in the stands and in groups round the lap (`_fans`);
   `CHEER_SHADER` lets each hop at their own moment. `Fx.shop` / `shops`: shops by the road in each country's colours.
 - Both have their own simple far version (`plain` in `world._place`): `Fx.thin` turned people and shops into lumps.
+- New York has real towers and brick blocks (`_pane` = a window of two triangles). Buildings made of panes set `w.whole`
+  so they are never simplified: the panes would vanish.
 - Ground close by: blades and flowers, ripples and stones, glints in snow (`kind` in `GROUND_SHADER`; not on the web).
 - Close looks: `tools/shot_road_rage.gd` with `<track>:<secs>:shop`, `:fans`, `:stand`.
 

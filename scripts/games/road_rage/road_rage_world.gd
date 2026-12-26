@@ -1078,7 +1078,8 @@ func _scatter(mesh_lit: SurfaceTool, mesh_glow: SurfaceTool, every: int, chance:
 const CHUNK := 40
 const CHUNK_HEAVY := 10
 const THIN_FROM := 90
-## A mesh is a SurfaceTool or a finished ArrayMesh.
+## A mesh is a SurfaceTool or a finished ArrayMesh. `whole` = no simpler versions (flat window panes vanish in them).
+var whole := false
 func _place(mesh_lit, mesh_glow, xfs: Array, mat: Material = null, plain: ArrayMesh = null, group: int = 1) -> void:
 	if xfs.is_empty():
 		return
@@ -1096,7 +1097,7 @@ func _place(mesh_lit, mesh_glow, xfs: Array, mat: Material = null, plain: ArrayM
 		var tiers: Array = [mesh]
 		if plain != null and pair[1] == _lit:    # its own simple version (people, shops: thinning makes lumps of them)
 			tiers.append(plain)
-		elif tris > THIN_FROM and plain == null:
+		elif tris > THIN_FROM and plain == null and not whole:
 			for cell in [minf(big / 9.0, 0.75), minf(big / 4.6, 2.2)]:
 				var simple := Fx.thin(mesh, cell)
 				if simple != null and simple.surface_get_array_len(0) < (tiers[-1] as ArrayMesh).surface_get_array_len(0) * 0.7:

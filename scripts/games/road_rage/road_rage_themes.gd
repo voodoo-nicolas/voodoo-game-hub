@@ -66,6 +66,12 @@ static func sector_of(i: int, n: int, count: int = SECTORS.size()) -> int:
 
 # ---------- shared pieces ----------
 
+## A flat pane on a wall that is turned by `b`: two triangles, for windows by the hundred.
+static func _pane(w, st: SurfaceTool, b: Basis, c: Vector3, sz: Vector2, col: Color) -> void:
+	var x := Vector3(sz.x / 2.0, 0, 0)
+	var y := Vector3(0, sz.y / 2.0, 0)
+	w.quad(st, b * (c - x + y), b * (c + x + y), b * (c + x - y), b * (c - x - y), col, b * Vector3.BACK)
+
 ## A palm: a leaning trunk in three parts and a fan of drooping leaves.
 static func palm(w, st: SurfaceTool, dim: float, x: float = 0.0, z: float = 0.0, s: float = 1.0) -> void:
 	# 2026-12-25: a palm from the model library when the pack has it; the code-built one below otherwise
@@ -357,27 +363,63 @@ static func build(w, theme: String, rng: RandomNumberGenerator, dim: float, i0: 
 				w.cyl(bunting, Transform3D(Basis(Vector3.RIGHT, PI), Vector3((k - 6) * hw * 0.15, 7.5, 0)), 0.7, 0.0, 1.3, [Color("2a5fd0"), Color("f4f4f4"), Color("e23b2e")][k % 3].darkened(dim), 3)
 			w._gates(bunting, null, _gate_samples(w, 6, 0.4))
 		"newyork":
-			var tower: SurfaceTool = w.new_st()
-			var glass: SurfaceTool = w.new_st()
-			w.box(tower, w.at(0, 9, 0), Vector3(11, 18, 11), Color("8a8f9a").darkened(dim))
-			w.box(tower, w.at(0, 19.5, 0), Vector3(8, 3, 8), Color("7a7f8a").darkened(dim))
-			w.cyl(tower, w.at(0, 21, 0), 0.4, 0.0, 7.0, Color("c9ced6").darkened(dim), 4)
-			for fl in 7:
+			# two kinds of tower: separate windows that mirror the sky, a few lit, ledges, a street floor with doors
+			# (before 2026-12-26: glowing stripes round a grey block, which glared by day)
+			w.whole = true
+			for kind in 2:
+				var tower: SurfaceTool = w.new_st()
+				var glass: SurfaceTool = w.new_st()
+				var wall: Color = [Color("8f8a86"), Color("6f7f94")][kind].darkened(dim)
+				w.box(tower, w.at(0, 9, 0), Vector3(11, 18, 11), wall)
+				w.box(tower, w.at(0, 1.6, 0), Vector3(11.5, 3.2, 11.5), wall.darkened(0.35))
+				for ly in [3.3, 10.6, 18.0]:
+					w.box(tower, w.at(0, ly, 0), Vector3(11.8, 0.4, 11.8), wall.lightened(0.18))
+				w.box(tower, w.at(0, 19.7, 0), Vector3(8, 3, 8), wall.darkened(0.1))
+				w.box(tower, w.at(0, 21.3, 0), Vector3(8.6, 0.4, 8.6), wall.lightened(0.18))
+				if kind == 0:
+					w.cyl(tower, w.at(0, 21.4, 0), 0.4, 0.0, 7.0, Color("c9ced6").darkened(dim), 4)
+				else:
+					w.box(tower, w.at(-1.6, 22.2, 1.0), Vector3(2.6, 1.5, 2.2), Color("5a5e6a").darkened(dim))
+					w.cyl(tower, w.at(2.0, 21.4, -1.2), 1.1, 1.1, 2.0, Color("7a5a3a").darkened(dim), 8)
 				for face in 4:
 					var b := Basis(Vector3.UP, face * PI / 2.0)
-					w.box(glass, Transform3D(b, b * Vector3(0, 1.8 + fl * 2.4, 5.53)), Vector3(9.4, 1.3, 0.06), (Color("9fd6ff") if (fl + face) % 3 != 0 else Color("ffe9a0")) if not voodoo else Color("39ff14"))
-			w._scatter(tower, glass, 3, 0.85, 14.0, 95.0, 1.0, 2.0, "floor", rng, true)
-			var brick: SurfaceTool = w.new_st()   # a lower brick block with a water tank on the roof
-			w.box(brick, w.at(0, 5, 0), Vector3(9, 10, 9), Color("a5553a").darkened(dim))
-			for fl in 3:
-				for k in 3:
-					w.box(brick, w.at(k * 2.6 - 2.6, 2.4 + fl * 2.8, 4.53), Vector3(1.3, 1.6, 0.06), Color("2a3a5a").darkened(dim))
-			for sx in [-1.0, 1.0]:
-				for sz in [-1.0, 1.0]:
-					w.cyl(brick, w.at(2.0 + sx * 0.9, 10, sz * 0.9), 0.1, 0.1, 2.0, Color("3a2a22"), 4)
-			w.cyl(brick, w.at(2.0, 12.0, 0), 1.5, 1.5, 2.4, Color("7a5a3a").darkened(dim), 8)
-			w.cyl(brick, w.at(2.0, 14.4, 0), 1.6, 0.0, 1.0, Color("5a4030").darkened(dim), 8)
-			w._scatter(brick, null, 4, 0.7, 12.0, 60.0, 0.9, 1.4, "floor", rng)
+					w.box(tower, Transform3D(b, b * Vector3(0, 1.3, 5.8)), Vector3(2.0, 2.5, 0.12), Color("2b3240").darkened(dim))
+					w.box(tower, Transform3D(b, b * Vector3(0, 2.8, 6.3)), Vector3(3.4, 0.2, 1.2), Color("b5322a").darkened(dim))
+					for fl in 6:
+						for k in 4:
+							var lamp := (fl * 7 + k * 5 + face * 3) % 11 == 0
+							var sky := Color("4f7ba6").lerp(Color("a9cdec"), fl / 7.0 + 0.12 * ((k + fl) % 2)).darkened(dim)
+							_pane(w, glass if voodoo else tower, b, Vector3(k * 2.4 - 3.6, 4.7 + fl * 2.3 + (0.35 if fl >= 3 else 0.0), 5.54), Vector2(1.5 if kind == 0 else 2.0, 1.55), Color("39ff14") if voodoo else (Color("ffdf9a") if lamp else sky))
+				w._scatter(tower, glass if voodoo else null, 8, 0.85, 14.0, 95.0, 1.0, 2.0, "floor", rng, true)
+			# lower brick blocks: framed windows on every side, a cornice, a fire escape, a water tank on the roof
+			for kind in 2:
+				var brick: SurfaceTool = w.new_st()
+				var red: Color = [Color("a5553a"), Color("8a6248")][kind].darkened(dim)
+				w.box(brick, w.at(0, 5, 0), Vector3(9, 10, 9), red)
+				w.box(brick, w.at(0, 10.1, 0), Vector3(9.7, 0.5, 9.7), red.lightened(0.25))
+				w.box(brick, w.at(0, 0.6, 0), Vector3(9.3, 1.2, 9.3), red.darkened(0.35))
+				for face in 4:
+					var b := Basis(Vector3.UP, face * PI / 2.0)
+					for fl in 3:
+						for k in 3:
+							var at_ := Vector3(k * 2.6 - 2.6, 2.5 + fl * 2.8, 4.53)
+							_pane(w, brick, b, at_, Vector2(1.7, 2.0), Color("e6dcc8").darkened(dim))
+							_pane(w, brick, b, at_ + Vector3(0, 0, 0.03), Vector2(1.3, 1.6), (Color("ffdf9a") if (fl + k * 2 + face) % 5 == 0 else Color("3d5a80")).darkened(dim))
+							_pane(w, brick, b, at_ + Vector3(0, 0, 0.05), Vector2(1.3, 0.1), Color("e6dcc8").darkened(dim))
+				var iron := Color("23262e").darkened(dim)
+				for fl in 2:
+					w.box(brick, w.at(0, 4.0 + fl * 2.8, 5.0), Vector3(7.0, 0.1, 1.0), iron)
+					w.box(brick, w.at(0, 4.9 + fl * 2.8, 5.45), Vector3(7.0, 0.08, 0.08), iron)
+					for k in 5:
+						w.box(brick, w.at(-3.4 + k * 1.7, 4.45 + fl * 2.8, 5.45), Vector3(0.07, 0.9, 0.07), iron)
+				w.box(brick, Transform3D(Basis(Vector3.BACK, 0.75), Vector3(0.6, 5.4, 5.2)), Vector3(0.6, 3.8, 0.08), iron)
+				for sx in [-1.0, 1.0]:
+					for sz in [-1.0, 1.0]:
+						w.cyl(brick, w.at(2.0 + sx * 0.9, 10, sz * 0.9), 0.1, 0.1, 2.0, Color("3a2a22"), 4)
+				w.cyl(brick, w.at(2.0, 12.0, 0), 1.5, 1.5, 2.4, Color("7a5a3a").darkened(dim), 8)
+				w.cyl(brick, w.at(2.0, 14.4, 0), 1.6, 0.0, 1.0, Color("5a4030").darkened(dim), 8)
+				w._scatter(brick, null, 13, 0.7, 12.0, 60.0, 0.9, 1.4, "floor", rng)
+			w.whole = false
 			var board: SurfaceTool = w.new_st()
 			var ad: SurfaceTool = w.new_st()
 			for sx in [-1.0, 1.0]:
