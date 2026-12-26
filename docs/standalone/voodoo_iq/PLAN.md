@@ -79,7 +79,7 @@ has its own too (635190342219); one Cloud project serves one Play Games project.
 A build without the ids works the same and carries no Google Play Games library.
 
 ## Before it works (owner / chat)
-**Checked 2026-12-26: 1 is on; the table of 3 exists (whether the 33 addresses are loaded cannot be seen from outside).**
+**Checked 2026-12-26: 1 is on; the table of 3 exists (the owner loaded the 33 addresses on 2026-12-26).**
 1. **Supabase dashboard**, hub project: Authentication -> Sign In / Providers -> **Allow anonymous sign-ins: ON**.
    Without it the free test answers "Couldn't reach the server" for players with no account.
 2. **Deploy the functions** `session-start item-answer session-finish blitz-submit` (guest + exam code).
@@ -161,7 +161,7 @@ questions).
   Not covered live: answering a whole test to its result.
 - The share sheet (Android code through JavaClassWrapper): never run on a phone. PC path (save to Pictures) not run
   either; the picture itself was rendered and checked.
-- Hub-subscriber / comp unlock: not tried live (SQL not run).
+- Hub-subscriber / comp unlock: not tried live (comp list loaded 2026-12-26, 33 addresses).
 - The intro film plays at every start of the app (as when opened from the hub); skippable. Not changed.
 - No adaptive-icon monochrome layer.
 - The free-test count is per device, not per account.
