@@ -108,12 +108,40 @@ func _test_chapters() -> void:
 	check(game.hud._fs(27) > small * 1.3, "large text makes the words in play larger (%d, %d)" % [small, game.hud._fs(27)])
 	st.text_size = size_was
 	check(world._her_id == "you", "she has left the coat at home by the night road")
+	await _test_esc()
 	world.discard = true
 	game.queue_free()
 	await process_frame
 	Save.clear()
 
 # ---------------------------------------------------------------- the rules (as in tools/test_turned.gd)
+
+## One Esc = one step (2026-12-26): the app's Settings also turns an Esc nobody used into Android's "back", which closed
+## the pause menu again in the same press. Sent through the whole window, as a real key.
+func _esc() -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = KEY_ESCAPE
+		e.physical_keycode = KEY_ESCAPE
+		e.pressed = down
+		root.push_input(e)
+	for i in 4:
+		await process_frame
+
+func _test_esc() -> void:
+	var menu: Control = game.home.pause_overlay
+	check(not menu.visible and not game.world.kit_up, "she is in play before the Esc checks")
+	await _esc()
+	check(menu.visible, "Esc in play opens the pause menu, and it stays open")
+	await _esc()
+	check(not menu.visible, "Esc on the pause menu goes back to the game")
+	var had: bool = game.world.hud._rv_target["menu"]
+	game.world.hud._rv_target["menu"] = true
+	game.world.hud.open_menu()
+	check(game.world.hud.menu_open, "the notebook opens")
+	await _esc()
+	check(not game.world.hud.menu_open and not menu.visible, "Esc closes the notebook and nothing else")
+	game.world.hud._rv_target["menu"] = had
 
 func _test_tuning_keys() -> void:
 	var rx := RegEx.new()

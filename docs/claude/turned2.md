@@ -4,7 +4,7 @@ Owner 2026-12-25: "Create a 2nd game, in 3D. copy the story line, and quests. cr
 The old flat game keeps id `turned` and is now called **"TURNED 2D"** (ids, saves, packs never renamed). Same story, word for word:
 `docs/turned/story_bible.md` + `docs/turned/DECISIONS.md` rule both. The player is a young woman, "you", never named; the story stops
 at the house in the vines ("To be continued...", Scene 7 is not written). `Vellmoor` is still a placeholder town name.
-Dev category until the owner says otherwise. Nothing of it is in the app: pack only (`min_build` none).
+In development (`"category": "dev"`, testers only), and so is the 2D game (owner 2026-12-26). Nothing of it is in the app: pack only (`min_build` none).
 
 ## Files (`scripts/games/turned2/`)
 - `turned2_game.gd`: the shell. Landing kit config, options, reads the surface pictures on a thread, makes the stage (SubViewport + HUD +
@@ -74,3 +74,5 @@ All the scripts below stop with REFUSED when they find `user://auth_session.json
 
 ## Not built
 Anything after the vine house (Scene 7 is unwritten), feeding, fights, the 2D plans of side quests. No helps, no cloud save (owner to decide, as for `turned`).
+
+**Esc on a PC**: `turned2_world.gd key_event()` marks the key as used on the ROOT viewport (the world sits in a SubViewport), else the app's `Settings` turns the same press into "back" and closes the pause menu at once. Do not add `turned2` to `ESC_OWN_GAMES`: with the pause menu or the Landing up, `Settings` does the "back".

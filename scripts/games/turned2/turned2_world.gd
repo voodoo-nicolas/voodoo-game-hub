@@ -601,6 +601,8 @@ func key_event(event: InputEvent) -> bool:
 	if kit_up or discard or event.is_echo():
 		return false
 	if event.is_action_pressed("tn_pause"):
+		# used here: else the app's Settings also turns Esc into "back" and closes the pause menu again (app 0.53.0)
+		get_tree().root.set_input_as_handled()
 		if _card_open():
 			card_view.close()
 		elif hud != null and hud.menu_open:
