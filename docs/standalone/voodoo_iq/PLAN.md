@@ -153,9 +153,9 @@ questions).
 ## Not done / not tested
 - Not phone-tested: the bundle was never installed. Real Play Billing (price, purchase, restore, refund) can only be
   tried from a Play test track; on the PC only test billing ran.
-- The guest sign-in and a guest's test against the live server: never run. The switch is on and the functions answer
-  (checked 2026-12-26); `python tools/solo_run.py "" res://tools/test_iq_hub_demo.gd <out> live` runs one and deletes
-  that guest again (it makes a real guest on the server: ask the owner first).
+- Live server, 2026-12-26 (owner's OK): a guest signed in, a scored unranked test started and showed its first question,
+  the server closed it, and the guest was deleted (`tools/test_iq_hub_demo.gd ... live`, run on the PC in the hub flavor).
+  Not covered live: answering a whole test to its result.
 - The share sheet (Android code through JavaClassWrapper): never run on a phone. PC path (save to Pictures) not run
   either; the picture itself was rendered and checked.
 - Hub-subscriber / comp unlock: not tried live (SQL not run).
