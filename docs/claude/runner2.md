@@ -1,7 +1,7 @@
 # The Runner 2 (id `runner2`, dev category)
 
 ## Free camera, no labels, all the walls (owner 2026-12-26; replaces what is said below about signs, chips and the fixed camera)
-- Back in the In development category (owner 2026-12-26).
+- Back in the In development category (owner 2026-12-26). LIVE as pack v6 2026-12-26.
 - **Camera** (`runner2_walk.gd` "the camera"): turns round the captain by drag (any finger or the mouse outside the Pad, through the walk's `_gui_input`), right stick or arrow keys (`pad_aim_*`). Walking and rolling are relative to it (`_heading`). `_cam_reach()` brings it in before a wall (`_wall_top`), the floor or a big prop (`_solid` boxes); under 0.75 m the captain is hidden. Levels with `"indoors": true` (the ship, your quarters) use `CAM_NEAR` 3.4 m and stay under the top of the walls; ports and fights `CAM_FAR` 11 m, where a wall behind the captain makes it rise and look over (`_lift_wanted`) instead of squeezing in. Touches also arrive as emulated mouse events: `_look_input` skips those, or the Pad's stick would turn the camera.
 - **Walls** on all four sides of every room (they used to be missing on the south side, and hidden when near the camera). No ceilings.
 - **No words over things, rooms or crew**: `Levels.USES`, `sign` and `label` are gone. The thing in reach has a gold ring at its foot (`_ring`); A, Enter or a tap on it uses it. The job's thing has a drawn gold star (`goal_mark()`), at the screen's edge when out of view. Bark lines and the objective line stay.
