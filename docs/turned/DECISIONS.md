@@ -274,6 +274,6 @@ Combat, buttons X/Y, skill tree, XP gain, feeding, puzzles and locks, other town
 - **K-5** Two paths, no slider: Fight (doses, cure at the very end, the game ends) or Embrace (open-ended, find B and accept, the Society becomes the enemy). Doses are the real clock (about five days if the owner keeps it). Replace the watch if she fights (hers is broken; the owner's words were "lodge", read as "watch", confirm).
 - **K-5b** The rescue: the owner's "put the code on her" is read as "put the coat on her" (confirm). The coat is the Society's, with the watch in its hidden pocket. This answers who owned the coat: a Society member, not B and not a Devotee (the earlier Devotee idea is dropped).
 - **K-6** The man at the bar is human, her buddy, helps by day, and leaves something behind at the cigar shop so he can be traced.
-- **K-7** Shopkeeper and Harbor Man are written as one man on the owner's words (confirm). Old Man's exile: both reasons stand (experiments and arguing the story is true).
+- **K-7** Shopkeeper and Harbor Man are one man (the owner wrote "harbor man (cigar shop owner)"). Old Man's exile: both reasons stand (experiments and arguing the story is true).
 - **K-8** Nothing in the built scenes 1-6 is contradicted, so no code or text changed. The OPEN list is in the canon file (initials, coat owner, how she gets home, doses, Lilith's remains, the replacement watch).
 
