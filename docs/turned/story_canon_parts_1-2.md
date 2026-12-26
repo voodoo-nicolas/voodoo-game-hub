@@ -15,7 +15,7 @@ Naming rule: the user never wants the name "Elias" (or variants) used anywhere. 
 |**Player**|A young woman, unnamed. A descendant of Lilith's one un-turned daughter, so she carries Lilith's blood (the mutation). Bitten at the bar, turning.|Playable|
 |**Man at the bar** (the invited man, "the witness")|Human. Also a descendant of the same line (a distant relative), got the same note. Her buddy and the one she talks to: walks in daylight, goes where she cannot, helps while she hides from the sun. In the cigar shop the shopkeeper sends him to look for the first ingredient of the dose (something to start giving her more time) and to come back, which is why he vanishes. He rejoins the story when he returns.|Alive, human|
 |**Shopkeeper** and **Harbor Man**|Cigar merchant and ship captain, both members of the Society (the harbor arm). Owner 2026-12-26: they may be one man or two brothers ("perhaps brothers, it's fine"): either way both are in the Society. The shopkeeper takes her to the Old Man, knows the dose needs a long list of ingredients, and leaves after Part 2 beat 4; the Harbor Man waits at the harbor.|Alive|
-|**The rescuer** (the coat owner, a hunter)|A Society hunter who had been chasing B and trying to work out how B picks people. He broke up the attack, rescued her, felt bad for her on the cold night and put his coat on her, and took her home. He was hurt himself and did not notice, nor did she. She finds him later, injured, and he tells her: "I'm the owner of the coat. I gave you the watch. This is the purpose of the watch." He explains she was being hunted. The watch's initials are his (a hunter's, never a vampire's).|Alive, hurt, found later|
+|**The rescuer** (the coat owner, a hunter)|A Society hunter who had been chasing B and trying to work out how B picks people. He broke up the attack, rescued her, felt bad for her on the cold night and put his coat on her, and took her home. He was hurt himself and did not notice, nor did she. She finds him lying hurt on the floor at the second or third ingredient, where a special medicinal herb grows, and he tells her: "I'm the owner of the coat. I gave you the watch. This is the purpose of the watch." He explains she was being hunted. The watch's initials are his (a hunter's, never a vampire's).|Alive, hurt, found later|
 |**Old Man** (ex-priest)|Lives in the forest. Member of the Society (the old church side), banished by the modern church for arguing that vampires are real and for his experiments. Knows the change and holds the ORIGINAL recipe.|Alive|
 |**Lilith** (the old "Vamp A")|The first vampire, 1,000 years ago, the source of all vampires. Turned all her children except one little girl. Her remains are kept at a vampire sanctuary. Whether she is alive there is OPEN.|Remains at a sanctuary|
 |**B** (the research vampire)|A weak vampire, many generations down Lilith's line. Noticed vampires getting weaker, read every story, found Lilith, and hunts her descendants hoping their blood will make stronger vampires. Bit the player. Cannot touch silver, so he does NOT own the coat or the watch (the coat is a Society member's).|Alive, offstage until later parts|
@@ -78,12 +78,23 @@ The beats stand as the owner wrote them (see "Superseded text" for the original 
 4. **Temptation.** The player smells the shopkeeper's blood from his scratch. The old man tells the shopkeeper to leave, and he does. He goes to the harbor and waits for her.
 5. **Next morning.** The old man cannot go to the harbor (banished, and watched), and does not explain. He tells her where to go.
 6. **The sun.** At first tolerable, then unbearable. Hat theft, shade, a scarf.
-7. **The harbor.** The dock and ship, locals stare, she sits in the captain's quarters.
-8. **The wait.** The thirst becomes painful. The Harbor Man arrives. She hands over the herb list and blacks out.
-9. **Waking.** She notices the Harbor Man has the same kind of watch.
-10. **The calming dose.** The Society's dose finally calms the thirst.
-11. **The watch revealed.** "Rumors mostly." He tells her what the watch is: a stopwatch for her doses.
-12. **The implication.** The Society explains the bloodline and what B wants, and starts to piece together what she and the man at the bar have in common.
+7. **Back to the cigar shop** (owner 2026-12-26, replaces the old harbor beats): she goes back across the city to the cigar shop by the harbor. The shopkeeper (or his brother, the Harbor Man) is there.
+8. **The long list.** He tells her what the dose needs: a long list of ingredients (the Old Man's herb list is part of it). One ingredient is the first to find; the man at the bar has already gone to look for it.
+9. **Home.** She goes home. The man at the bar is waiting there. He has the first ingredient. She takes it, and it begins to give her more time.
+10. **The hunt begins.** She starts looking for the other ingredients, in any order, across the city. (The thirst is calmed only by what she makes, never by a stored dose.)
+11. **The rescuer.** At the second or third ingredient she comes across her rescuer, who went looking for a special medicinal herb that could help him heal a little and also offsets her change (see "Part 3: the fork").
+12. **The watch revealed** by the rescuer, not by the Harbor Man: it does not show the time, it counts time.
+
+## Part 3: the fork (owner's outline, 2026-12-26)
+
+1. She finds her rescuer lying hurt on the floor, at the place where the special herb grows. She already holds the herbs she gathered before seeing him.
+2. He explains the watch: it is not showing time, it is counting time (since her last dose; the button resets it).
+3. He explains that he had not been watching her: he had been watching the vampire (B). He had no idea she was involved until it was too late for her.
+4. He confirms everything the Old Man said: vampires are real, there is a war, the church does not want people to know. "You have been bitten. You have been turned. You have to make a choice. You have to fight this before it is too late."
+5. **The choice.** She can use the herbs she gathered and the ones growing next to him to **heal him** (the Fight path), or she can go toward his neck and **bite him and embrace the darkness** (the Embrace path). This is the one-way door: the first bite or the first real dose of the fight closes the other path.
+6. Fight: the ingredient hunt continues toward the cure; the Society helps; the game ends with the cure. Embrace: the Society becomes her enemy, the countdown stops mattering, the game is open-ended, and she must find B and accept.
+
+OPEN: whether the rescuer dies if she bites him; where the herb grows and what it is; whether she can still heal him after the first bite starts; what the herb does for her.
 
 ## The man at the bar (new)
 
@@ -97,6 +108,7 @@ The beats stand as the owner wrote them (see "Superseded text" for the original 
 * Beat 4: hunger and self-control scene. Resisting or not matters later.
 * Beat 8: water does not fix the thirst, showing it is something else.
 * The watch is the HUD: its burn tells her a dose is due.
+* The rescuer scene is the fork: heal him with the herbs, or bite him.
 * Tie earlier choices (hat theft, resisting blood, who she trusts) to the ending.
 
 ---
