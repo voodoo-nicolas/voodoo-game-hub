@@ -20,10 +20,10 @@ const RACERS := [
 	{"id": "panda", "name": "Panda", "price": 700},
 	{"id": "alien", "name": "Alien", "price": 1000},
 	{"id": "pirate", "name": "Pirate", "price": 1400},
-	{"id": "knight", "name": "Knight", "need": {"cup": "rage"}},
-	{"id": "astronaut", "name": "Astronaut", "need": {"cup": "voyager"}},
+	{"id": "knight", "name": "Knight", "need": {"cup": "longhaul"}},
+	{"id": "astronaut", "name": "Astronaut", "need": {"cup": "champion"}},
 	{"id": "ninja", "name": "Ninja", "need": {"feat": "cuts", "n": 6}},
-	{"id": "skeleton", "name": "Skeleton", "need": {"cup": "night"}},
+	{"id": "skeleton", "name": "Skeleton", "need": {"cup": "fire"}},
 	{"id": "king", "name": "King", "need": {"cup": "crown"}},
 ]
 
@@ -31,9 +31,9 @@ const RACERS := [
 const COLORS := [
 	{"id": "gold", "name": "Gold", "col": Color("e8a812"), "shine": true, "need": {"cup": "rookie"}},
 	{"id": "chrome", "name": "Chrome", "col": Color("8c97a8"), "shine": true, "need": {"feat": "ko", "n": 3}},
-	{"id": "toxic", "name": "Toxic Green", "col": Color("5cff2e"), "shine": true, "need": {"rush": 90}},
-	{"id": "ruby", "name": "Ruby", "col": Color("b3122f"), "shine": true, "need": {"cup": "mirror"}},
-	{"id": "midnight", "name": "Midnight Blue", "col": Color("1b2a86"), "shine": true, "need": {"feat": "bests", "n": 5}},
+	{"id": "toxic", "name": "Toxic Green", "col": Color("5cff2e"), "shine": true, "need": {"feat": "bests", "n": 5}},
+	{"id": "ruby", "name": "Ruby", "col": Color("b3122f"), "shine": true, "need": {"cup": "voyager"}},
+	{"id": "midnight", "name": "Midnight Blue", "col": Color("1b2a86"), "shine": true, "need": {"cup": "night"}},
 ]
 
 const TRAILS := [
@@ -41,9 +41,9 @@ const TRAILS := [
 	{"id": "bubbles", "name": "Bubbles", "price": 500},
 	{"id": "petals", "name": "Petals", "price": 800},
 	{"id": "sparks", "name": "Sparks", "price": 1200},
-	{"id": "coins", "name": "Coin Trail", "need": {"rush": 120}},
+	{"id": "coins", "name": "Coin Trail", "need": {"rush": 90}},
 	{"id": "fire", "name": "Flames", "need": {"feat": "ko", "n": 8}},
-	{"id": "ice", "name": "Ice Crystals", "need": {"cup": "fire"}},
+	{"id": "ice", "name": "Ice Crystals", "need": {"cup": "mirror"}},
 	{"id": "stars", "name": "Stars", "need": {"feat": "ghost", "n": 3}},
 	{"id": "rainbow", "name": "Rainbow", "need": {"feat": "cuts", "n": 12}},
 ]

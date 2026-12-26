@@ -188,8 +188,12 @@ class Revs:
 			gear = 0
 			var beat := fposmod(-e.t * 1.05 + phase * 0.5, 1.0)
 			gas = k.in_gas or (blips and e.t > -3.1 and beat < 0.36)
+			var by_hand: bool = k.human and (k.rev > 0.13 or not blips)
 			want = 0.86 + 0.07 * signf(sin(Time.get_ticks_msec() * 0.075)) if gas else 0.02   # stutters at the limiter
 			rate = 6.5 if gas else 4.0
+			if by_hand:      # what you hear is what the rev counter shows
+				want = maxf(0.0, (k.rev - 0.12) / 0.88 * 1.05) + (0.06 * signf(sin(Time.get_ticks_msec() * 0.075)) if k.rev > 0.97 else 0.0)
+				rate = 14.0
 		else:
 			var ratio: float = absf(k.f) / maxf(k.top, 1.0)
 			while gear < GEARS.size() - 2 and ratio > float(GEARS[gear + 1]):
@@ -211,6 +215,8 @@ class Revs:
 			want += 0.018 * sin(ms * 2.3 + phase * 6.0) + 0.012 * sin(ms * 5.1 + phase * 11.0)
 			if k.boost_t > 0.0 or k.rage_t > 0.0:
 				want = minf(want + 0.12, 1.25)
+			if k.stall_t > 0.0:      # it coughs
+				want = 0.1 + 0.22 * maxf(0.0, sin(ms * 21.0))
 			if k.flip_t > 0.0 or k.fall_t > 0.0 or k.spin_t > 0.0:   # wheels off the ground: it screams
 				want = 1.05
 				gas = true

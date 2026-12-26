@@ -65,6 +65,10 @@ func _geometry(ti: int) -> void:
 		if absf(t.curv[i]) > maxc:
 			maxc = absf(t.curv[i])
 			at = i
+	var low := INF
+	for p in t.pos:
+		low = minf(low, p.y)
+	_check(low >= 0.0, "%s: the road dips %.2f m under the ground" % [t.id, -low])
 	var reach: float = float(t.limit) + 1.0
 	_check(maxc < 1.0 / float(t.limit), "%s: bend radius %.1f m is tighter than the road's edge %.1f m" % [t.id, 1.0 / maxc, reach])
 	var closest := INF
@@ -114,19 +118,49 @@ func _run(e, secs: float) -> Array:
 	return seen
 
 func _techniques() -> void:
-	# rocket start: throttle down 0.5 s before GO
-	var e = Engine_.new()
-	e.setup(0, 1, 1, true, 1, 1)
-	_run(e, -Engine_.COUNT_FROM - 0.5)
-	e.kart(0).in_gas = true
-	var seen := _run(e, 0.6)
-	_check("rocket" in seen, "rocket start: no boost for a throttle pressed 0.5 s before GO")
-	# wheelspin: held all through the countdown
+	# the start: how long before GO the throttle goes down -> what happens, and the speed 2 s later
+	var e
+	var seen: Array
+	var speed := {}
+	for row in [[0.0, "even"], [0.4, "even"], [0.72, "rocket"], [1.2, "burnout"], [3.5, "burnout"]]:
+		e = Engine_.new()
+		e.setup(0, 1, 1, true, 1, 1)
+		_run(e, -Engine_.COUNT_FROM - float(row[0]))
+		e.kart(0).in_gas = true
+		seen = _run(e, float(row[0]) + 0.05)
+		var what := "rocket" if "rocket" in seen else ("burnout" if "burnout" in seen else "even")
+		_check(what == row[1], "start: throttle down %.2f s before GO gave %s (rev %.2f), not %s" % [row[0], what, e.kart(0).rev, row[1]])
+		_check(("redline" in seen) == (row[1] == "burnout"), "start: the red was %s" % ("never told" if row[1] == "burnout" else "told by mistake"))
+		_run(e, 2.0)
+		speed[row[1]] = e.kart(0).prog
+	_check(float(speed.rocket) > float(speed.even) + 2.0 and float(speed.burnout) < float(speed.even) - 2.0, "start: rocket %.0f, even %.0f, burnt %.0f samples after 2 s" % [speed.rocket, speed.even, speed.burnout])
+	# into the red and back to the yellow before GO: still burnt
 	e = Engine_.new()
 	e.setup(0, 1, 1, true, 1, 1)
 	e.kart(0).in_gas = true
-	seen = _run(e, -Engine_.COUNT_FROM + 0.1)
-	_check("burnout" in seen, "wheelspin: none for a throttle held through the whole countdown")
+	_run(e, 1.2)
+	e.kart(0).in_gas = false
+	seen = _run(e, 0.3)
+	_check(e.kart(0).cooked and e.kart(0).rev < Engine_.REV_RED, "start: the red is not remembered")
+	# checkpoints: each in order, every lap, and the second kart through hears how far behind it is
+	e = Engine_.new()
+	e.setup(0, 0, 1, false, 2, 5)
+	var order := {0: [], 1: []}
+	for i in 60 * 200:
+		e.step(DT)
+		for ev in e.events:
+			if ev[0] == "check":
+				order[ev[1]].append(ev[2])
+		e.events.clear()
+		if e.done:
+			break
+	var per: int = e.track.checks.size()
+	for id in 2:
+		_check(order[id].size() == per * e.laps, "checkpoints: kart %d passed %d of %d" % [id, order[id].size(), per * e.laps])
+		for i in order[id].size():
+			_check(int(order[id][i][0]) == i % per, "checkpoints: out of order")
+	for i in mini(order[0].size(), order[1].size()):
+		_check(minf(order[0][i][1], order[1][i][1]) == 0.0 and maxf(order[0][i][1], order[1][i][1]) >= 0.0, "checkpoints: nobody was first at %d" % i)
 	# slipstream: a kart parked 8 m behind a rival at the same speed
 	e = Engine_.new()
 	e.setup(0, 0, 1, false, 2, 3)
@@ -379,12 +413,14 @@ func _garage() -> void:
 			var a: Color = Cars.PAINTS[i]
 			var b: Color = Cars.PAINTS[j]
 			_check(Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length() > 0.2, "paints %d and %d look alike" % [j, i])
-	# every track is raced in some cup, and has colours for the sky and for the menu
+	# every track is raced in some cup or is one of the tours, and has colours for the sky and for the menu
 	var seen := {}
 	for cup in Tracks.CUPS:
 		for ti in cup.tracks:
 			_check(int(ti) < Tracks.count(), "cups: track %d does not exist" % int(ti))
 			seen[int(ti)] = true
+	for ti in Tracks.TOURS:
+		seen[int(ti)] = true
 	_check(seen.size() == Tracks.count(), "cups: %d of %d tracks are in a cup" % [seen.size(), Tracks.count()])
 	var Carousel = load("res://scripts/games/road_rage/road_rage_carousel.gd")
 	var names := {}
@@ -426,11 +462,13 @@ func _sounds() -> void:
 	var revs = au.Revs.new()
 	e.t = -2.0
 	k.in_gas = true
-	for i in 40:
+	for i in 50:
+		e._rev_up(k, DT)
 		revs.step(k, e, DT, false)
 	_check(revs.rpm > 0.7, "the throttle does not rev the engine on the grid (%.2f)" % revs.rpm)
 	k.in_gas = false
-	for i in 90:
+	for i in 100:
+		e._rev_up(k, DT)
 		revs.step(k, e, DT, false)
 	_check(revs.rpm < 0.1, "the engine does not fall back to idle (%.2f)" % revs.rpm)
 	e.t = 1.0
@@ -519,13 +557,14 @@ func _modes() -> void:
 		if e.done:
 			break
 	_check(e.done and e.kart(0).out and e.results()[-1] == 0, "a person who stands still in a Knockout is out first")
-	# Coin Rush: 45 s, coins on the road, the count adds up
+	# Coin Rush: one lap against the clock, coins on the road, the count adds up
 	for ti in [0, 4, 13, 19]:
 		e = Engine_.new()
 		e.setup(ti, 0, 1, true, 1, 9, {"rule": "coins"})
 		_check(e.coins.size() > 60, "coin rush on track %d has only %d coins" % [ti, e.coins.size()])
 		var got := 0
-		for i in 60 * 60:
+		var limit: float = e.time_left
+		for i in 60 * 100:
 			e.step(DT)
 			for ev in e.events:
 				if ev[0] == "coin":
@@ -533,7 +572,9 @@ func _modes() -> void:
 			e.events.clear()
 			if e.done:
 				break
-		_check(e.done and absf(e.t - Engine_.COIN_SECS) < 0.1, "coin rush ends after 45 s (%.1f)" % e.t)
+		_check(e.done and e.kart(0).finished and e.t <= limit + 0.1, "coin rush on track %d: not over after a lap or %.0f s (%.1f)" % [ti, limit, e.t])
+		if not e.track.long:
+			_check(e.lap_of(e.kart(0)) == 1, "coin rush on track %d: a driver who does not dawdle gets round in %.0f s (at %.2f of the lap)" % [ti, limit, e.kart(0).prog / e.track.n])
 		_check(got == e.coins_got and got > 5, "coin rush count (%d / %d)" % [got, e.coins_got])
 		print("  coin rush track %d: a driver who does not aim for them gets %d of %d" % [ti, got, e.coins.size()])
 	# the campaign: every race exists, each cup is faster and tougher than the one before
@@ -541,5 +582,16 @@ func _modes() -> void:
 		var c: Dictionary = Tracks.CUPS[i]
 		for r in c.tracks.size():
 			_check(int(Tracks.race_of(i, r).track) < Tracks.count(), "%s race %d: no such track" % [c.id, r])
+		# one region a cup, three races, two to four laps; nowhere to fall off before the eighth cup; then all regions
+		if i < Tracks.CUPS.size() - 1:
+			_check(c.tracks.size() == 3, "%s has %d races" % [c.id, c.tracks.size()])
+			for ti in c.tracks:
+				_check(i >= 7 or str(Tracks.TRACKS[ti].edge) != "fall", "%s: you can fall off %s" % [c.id, Tracks.TRACKS[ti].id])
+		else:
+			for j in i:
+				_check(c.tracks.any(func(ti): return ti in Tracks.CUPS[j].tracks), "the Grand Prix has no race of the %s" % Tracks.CUPS[j].id)
+		for r in c.tracks.size():
+			_check(int(Tracks.race_of(i, r).laps) in [2, 3, 4], "%s race %d has %d laps" % [c.id, r, Tracks.race_of(i, r).laps])
+		_check(not bool(Tracks.TRACKS[int(c.bonus)].get("long", false)), "%s: the bonus lap is a long one" % c.id)
 		if i > 0:
 			_check(float(c.top) > float(Tracks.CUPS[i - 1].top) and float(c.skill) > float(Tracks.CUPS[i - 1].skill), "%s is not harder than the cup before" % c.id)

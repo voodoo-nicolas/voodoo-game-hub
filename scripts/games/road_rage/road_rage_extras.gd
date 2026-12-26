@@ -48,6 +48,53 @@ func build() -> void:
 		_cover(c, false)
 	if not w.engine.coins.is_empty():
 		_coins()
+	if w.engine.rule != "ko":        # (a Knockout has its own red gates)
+		_checks()
+
+# ---------- checkpoints (owner 2026-12-26: "the tracks should show where the checkpoints are") ----------
+
+const CHECK := Color("2fd8ff")
+
+## Every checkpoint: a slim blue arch with its number, and a line across the road.
+func _checks() -> void:
+	var tr: Dictionary = w.track
+	var hw: float = (float(tr.limit) + 0.9) if tr.edge != "fall" else float(tr.half) + 0.3
+	var col := CHECK if not w._voodoo() else Color("b48cff")
+	for c in tr.checks.size():
+		var i := int(tr.checks[c])
+		var d: Vector2 = tr.dir[i]
+		var xf := Transform3D(Basis.looking_at(Vector3(d.x, 0, d.y), Vector3.UP), tr.pos[i])
+		var st: SurfaceTool = w.new_st()
+		var gl: SurfaceTool = w.new_st()
+		for sx in [-1.0, 1.0]:
+			w.box(st, w.at(sx * hw, 2.6, 0), Vector3(0.55, 6.6, 0.55), Color("1b2433"))
+			w.box(gl, w.at(sx * (hw - 0.32), 2.9, 0), Vector3(0.12, 5.6, 0.3), col)
+			for k in 2:      # wings: they lean outwards, so the arch reads as a gate and not as scenery
+				w.box(st, Transform3D(Basis(Vector3.BACK, -sx * 0.5), Vector3(sx * (hw + 0.7 + k * 0.5), 5.3 + k * 0.5, 0)), Vector3(0.22, 1.7 - k * 0.5, 0.3), col.darkened(0.25))
+		w.box(st, w.at(0, 6.3, 0), Vector3(hw * 2.0 + 0.6, 1.25, 0.4), Color("1b2433"))
+		for y in [5.62, 6.98]:
+			w.box(gl, w.at(0, y, 0), Vector3(hw * 2.0 + 0.6, 0.12, 0.46), col)
+		for k in 6:      # arrows on both halves of the board, pointing to the number
+			var s := -1.0 if k < 3 else 1.0
+			var x := s * (hw * 0.42 + (k % 3) * 1.1)
+			for v in [-1.0, 1.0]:
+				w.box(gl, Transform3D(Basis(Vector3.BACK, v * s * 0.75), Vector3(x, 6.3 + v * 0.17, 0.23)), Vector3(0.52, 0.14, 0.05), col)
+		w._mesh(st, w._lit, self).transform = xf
+		var shine: MeshInstance3D = w._mesh(gl, w._glow, self)
+		shine.transform = xf
+		shine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		w._word(str(c + 1), xf * Transform3D(Basis.IDENTITY, Vector3(0, 6.32, 0.25)), 1.7)
+		# the line on the road, dashes in two rows
+		var ln: SurfaceTool = w.new_st()
+		var half: float = tr.half
+		for k in 12:
+			var a := lerpf(-half + 0.4, half - 0.4, (k + 0.1) / 12.0)
+			var b := lerpf(-half + 0.4, half - 0.4, (k + 0.6) / 12.0)
+			for r in 2:
+				var u := 0.0 if r == 0 else 0.35
+				var sh := (b - a) * 0.9 * r
+				w.quad(ln, Tracks.at(tr, i + u, a + sh) + Vector3(0, 0.07, 0), Tracks.at(tr, i + u, b + sh) + Vector3(0, 0.07, 0), Tracks.at(tr, i + u + 0.24, b + sh) + Vector3(0, 0.07, 0), Tracks.at(tr, i + u + 0.24, a + sh) + Vector3(0, 0.07, 0), Color("e9f7ff"), Vector3.UP)
+		w._mesh(ln, w._lit, self).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # ---------- shortcuts ----------
 
@@ -156,7 +203,7 @@ func _cover(c: Dictionary, first: bool) -> void:
 			"viral":
 				bits = Color("c98a4a")
 				w.rbox(st, Transform3D(Basis(Vector3.UP, yaw * 0.1), Vector3(x, h * 0.4, z)), Vector3(1.6, h * 0.8, 1.5), [Color("c98a4a"), Color("b0763a"), Color("d9a05a")][k % 3].darkened(dim), 0.08)
-			"desert", "egypt", "rome":
+			"desert", "egypt", "rome", "tropical":
 				bits = Color("c9a05a")
 				w.ball(st, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(1.1, 0.9, 1.1)), Vector3(x, h * 0.4, z)), h * 0.5, [Color("a8925a"), Color("8f8a4a"), Color("bfa060")][k % 3].darkened(dim), 6, 4)
 				for q in 4:

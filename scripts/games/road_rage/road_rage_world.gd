@@ -134,11 +134,16 @@ func _ready() -> void:
 	if quality > 0:
 		_glow.albedo_color = Color(1.7, 1.7, 1.7)   # brighter than white: these parts bloom
 	_pad_mat = _glow.duplicate()
+	# item boxes: solid (owner 2026-12-26: the see-through ones looked hollow, a side seemed to be missing)
 	_box_mat = StandardMaterial3D.new()
-	_box_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_box_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# _box_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# _box_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_box_mat.vertex_color_use_as_albedo = true
-	_box_mat.albedo_color = Color(1, 0.8, 0.2, 0.75)
+	_box_mat.roughness = 0.3
+	_box_mat.metallic_specular = 0.7
+	_box_mat.emission_enabled = true
+	_box_mat.emission_energy_multiplier = 0.35
+	_box_mat.albedo_color = Color(1, 0.8, 0.2)
 	var we := WorldEnvironment.new()
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_SKY
@@ -779,7 +784,7 @@ func _item_box(mat: StandardMaterial3D) -> MeshInstance3D:
 	mi.mesh = _box_mesh
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var core := MeshInstance3D.new()   # the white "?" marks, drawn over the see-through cube
+	var core := MeshInstance3D.new()   # its white frame and "?" marks
 	core.mesh = _box_mesh.get_meta("marks")
 	core.material_override = _glow
 	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -788,7 +793,7 @@ func _item_box(mat: StandardMaterial3D) -> MeshInstance3D:
 
 func _make_box_mesh() -> ArrayMesh:
 	var st := new_st()
-	rbox(st, Transform3D.IDENTITY, Vector3.ONE * 1.55, Color(1, 1, 1, 1), 0.28)
+	rbox(st, Transform3D.IDENTITY, Vector3.ONE * 1.5, Color(1, 1, 1, 1), 0.12)
 	var mesh := st.commit()
 	# a "?" from small blocks on each of the four upright sides (and a dot under it)
 	var q := new_st()
@@ -797,6 +802,16 @@ func _make_box_mesh() -> ArrayMesh:
 		var b := Basis(Vector3.UP, face * PI / 2.0)
 		for sq in strokes:
 			box(q, Transform3D(b, b * Vector3(float(sq[0]), float(sq[1]) - 0.05, 0.79)), Vector3(float(sq[2]), float(sq[3]), 0.03), Color(0.6, 0.6, 0.6))   # x1.7 in the glow material: white, no flare
+	# a frame along all twelve edges, so the box reads as a box from any side and in any light
+	for axis in 3:
+		for su in [-1.0, 1.0]:
+			for sv in [-1.0, 1.0]:
+				var mid := Vector3.ZERO
+				mid[(axis + 1) % 3] = su * 0.72
+				mid[(axis + 2) % 3] = sv * 0.72
+				var long := Vector3.ONE * 0.2
+				long[axis] = 1.64
+				box(q, Transform3D(Basis.IDENTITY, mid), long, Color(0.56, 0.56, 0.6))
 	mesh.set_meta("marks", q.commit())
 	return mesh
 
@@ -899,12 +914,13 @@ func _build_road() -> void:
 					else:
 						ball(lit, Transform3D(Basis.from_scale(Vector3(1.0, 0.45, 1.0)), c - Vector3(0, 5.2, 0)), 7.5, Color("f4f9ff"), 8, 4)
 	# start line: chequers across the road, and an arch
-	var cells := 10
-	for row in 2:
+	# (2026-12-26: four rows, a chequered board over the road on both sides, the word for it: owner "show the finish line")
+	var cells := 14
+	for row in range(-1, 3):
 		for c in cells:
 			var d0 := lerpf(-half, half, float(c) / cells)
 			var d1 := lerpf(-half, half, float(c + 1) / cells)
-			var col := Color.WHITE if (c + row) % 2 == 0 else Color("15151a")
+			var col := Color.WHITE if posmod(c + row, 2) == 0 else Color("15151a")
 			quad(lit, _edge(row, d0, 0.06), _edge(row, d1, 0.06), _edge(row + 1, d1, 0.06), _edge(row + 1, d0, 0.06), col, Vector3.UP)
 	var post_d := half + (1.6 if edge != "fall" else -0.4)
 	var pl := _edge(0, -post_d)
@@ -915,6 +931,12 @@ func _build_road() -> void:
 	var across := Basis.looking_at(Vector3(track.dir[0].x, 0, track.dir[0].y), Vector3.UP)
 	box(lit, Transform3D(across, mid), Vector3(post_d * 2.0 + 0.8, 1.3, 0.5), Color("e23b2e") if not _voodoo() else Color("5a1a8a"))
 	box(glow, Transform3D(across, mid + Vector3(0, -0.75, 0)), Vector3(post_d * 2.0 + 0.8, 0.16, 0.56), _neon())
+	_chequers(lit, across, mid + Vector3(0, 1.5, 0), post_d * 2.0 + 0.8, 1.7, 20 if half < 8.0 else 24, 2)
+	for k in [-1.0, 1.0]:    # a flag on each post
+		var fp := mid + across * Vector3(k * (post_d + 0.2), 1.6, 0)
+		cyl(lit, at(fp.x, fp.y, fp.z), 0.09, 0.07, 3.6, Color("e9ecf2"), 6)
+		_chequers(lit, across, fp + across * Vector3(-k * 1.35, 2.7, 0), 2.6, 1.7, 6, 4)
+	_word(tr("FINISH"), Transform3D(across, mid + across * Vector3(0, 0.02, 0.27)), 1.5)
 	# boost pads: chevrons pointing down the road
 	var pads := new_st()
 	for b in track.boosts:
@@ -981,6 +1003,27 @@ func _build_road() -> void:
 		_mesh(glow, _glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not track.boosts.is_empty():
 		_mesh(pads, _pad_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## A chequered board in the air, `b` = which way it faces, seen from both sides.
+func _chequers(st: SurfaceTool, b: Basis, mid: Vector3, wide: float, high: float, cols: int, rows: int) -> void:
+	var cw := wide / cols
+	var ch := high / rows
+	for r in rows:
+		for c in cols:
+			box(st, Transform3D(b, mid + b * Vector3((c + 0.5) * cw - wide / 2.0, (r + 0.5) * ch - high / 2.0, 0)), Vector3(cw, ch, 0.14), Color.WHITE if (r + c) % 2 == 0 else Color("15151a"))
+
+## A word on a board over the road, read by whoever drives towards it. `high` = metres.
+func _word(text: String, xf: Transform3D, high: float, col: Color = Color.WHITE) -> void:
+	var lbl := Label3D.new()
+	lbl.text = text
+	lbl.font_size = 120
+	lbl.pixel_size = high / 120.0
+	lbl.outline_size = 0
+	lbl.modulate = col
+	lbl.shaded = false
+	lbl.double_sided = false
+	lbl.transform = xf
+	_root.add_child(lbl)
 
 ## The land (or what lies under a road in the air): one big plane; lava and the cloud sea drift.
 func _build_floor() -> void:
@@ -1494,7 +1537,9 @@ func update(dt: float) -> void:
 		# mi.rotation = Vector3(clock * 1.3, clock * 1.9, 0)   (it tumbled; now it turns and bobs, so the "?" reads)
 		mi.rotation = Vector3(0.18 * sin(clock * 2.0 + i), clock * 1.7 + i, 0.18 * cos(clock * 1.6 + i))
 		mi.position.y = float((engine.boxes[i].pos as Vector3).y) + 1.3 + 0.16 * sin(clock * 2.6 + i * 0.7)
-	_box_mat.albedo_color = Color.from_hsv(fmod(clock * 0.25, 1.0), 0.65, 1.0, 0.78)
+	# _box_mat.albedo_color = Color.from_hsv(fmod(clock * 0.25, 1.0), 0.65, 1.0, 0.78)
+	_box_mat.albedo_color = Color.from_hsv(fmod(clock * 0.12, 1.0), 0.78, 0.95)
+	_box_mat.emission = _box_mat.albedo_color
 	_pad_mat.albedo_color = _neon().lerp(Color("ff5a1a") if not _voodoo() else Color("b48cff"), 0.5 + 0.5 * sin(clock * 9.0))
 	if _floor_mat is StandardMaterial3D and _floor_mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
 		_floor_mat.uv1_offset = Vector3(clock * 0.02, clock * 0.013, 0)
@@ -1603,10 +1648,11 @@ func _make_obj(kind: int) -> Node3D:
 			oil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		Eng.DECOY:
 			var m := StandardMaterial3D.new()   # a touch too red, and it never changes colour: look twice
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.vertex_color_use_as_albedo = true
-			m.albedo_color = Color(1.0, 0.25, 0.35, 0.8)
+			m.albedo_color = Color(0.9, 0.12, 0.2)
+			m.emission_enabled = true
+			m.emission = m.albedo_color
+			m.emission_energy_multiplier = 0.35
 			node.add_child(_item_box(m))
 		Eng.SKYFALL:
 			# the target ring on the road, and the bomb coming down: dark shell, red nose, tail fins

@@ -73,7 +73,11 @@ class Kart:
 	var in_brake := false
 	var in_drift := false
 	var in_use := false
-	var gas_since := 999.0  # race clock when the throttle went down (rocket start)
+	var gas_since := 999.0  # race clock when the throttle went down
+	var rev := 0.12         # the needle: 0 idle, REV_YELLOW..REV_RED the good stretch, 1 the limiter
+	var cooked := false     # went into the red before GO: the engine coughs at the start
+	var stall_t := 0.0      # the engine coughs: no drive
+	var check := 0          # checkpoints passed so far
 	# states (seconds left)
 	var boost_t := 0.0
 	var boost_k := 0.3
@@ -148,7 +152,13 @@ var ko_next := 0           # Knockout: checkpoints done
 var coins: Array = []      # Coin Rush: {pos (Vector3), i (sample), v (worth), got}
 var coins_got := 0
 var time_left := 0.0       # Coin Rush
-const COIN_SECS := 45.0
+const COIN_SECS := 45.0    # (until 2026-12-26 every Coin Rush; now: one lap, see coin_secs())
+## The rev counter on the grid (owner 2026-12-26): into the red before GO = a coughing start, in the yellow at GO = a
+## rocket start, the closer to its middle the longer.
+const REV_YELLOW := 0.62
+const REV_RED := 0.84
+const REV_UP := 0.85       # per second with the throttle down
+const REV_DOWN := 0.75
 var _coin_at := {}         # main sample -> [index into coins]
 var _own_finish := -1.0    # race clock when the kart driven on this phone crossed the line
 
@@ -162,7 +172,7 @@ func setup(track_index: int, humans: int, p_speed_class: int, solo: bool = false
 	else:
 		rng.randomize()
 	track = Tracks.build(track_index, bool(opts.get("mirror", false)))
-	laps = int(track.laps)
+	laps = int(opts.get("laps", track.laps))
 	speed_class = clampi(p_speed_class, 0, 2)
 	time_trial = solo
 	rule = str(opts.get("rule", "race"))
@@ -171,7 +181,10 @@ func setup(track_index: int, humans: int, p_speed_class: int, solo: bool = false
 	coins.clear()
 	_coin_at.clear()
 	coins_got = 0
-	time_left = COIN_SECS
+	if rule == "coins":
+		laps = 1            # one lap, and a clock that lets you look for coins but not stroll (owner 2026-12-26)
+	time_left = coin_secs(float(opts.get("top", SPEEDS[speed_class])))
+	check_first.clear()
 	t = COUNT_FROM
 	done = false
 	finish_count = 0
@@ -235,6 +248,10 @@ func setup(track_index: int, humans: int, p_speed_class: int, solo: bool = false
 		karts[0].item_n = 3
 	_rank()
 
+## Coin Rush: the time a careful lap takes, and a little more.
+func coin_secs(top: float) -> float:
+	return clampf(ceilf(float(track.length) / (top * 0.74)), 30.0, 90.0)
+
 func _mark(i: int, spread: int, bit: int) -> void:
 	for j in range(-spread, spread + 1):
 		var at := posmod(i + j, track.n)
@@ -254,6 +271,8 @@ func step(dt: float) -> void:
 	if t < 0.0:
 		for k in karts:
 			_track_throttle(k, before)
+			if not k.remote:
+				_rev_up(k, dt)
 		for sec in [-3, -2, -1]:
 			if before < sec and t >= sec:
 				events.append(["count", -1, -sec])
@@ -263,12 +282,15 @@ func step(dt: float) -> void:
 		for k in karts:
 			_track_throttle(k, before)
 			if not k.remote:
+				_rev_up(k, dt)
 				_launch(k)
 	for k in karts:
 		if k.out:
 			continue
 		if k.remote:
 			_ghost(k, dt)
+			if not k.finished:
+				_checkpoints(k)
 			continue
 		if not k.human or k.finished:
 			_think(k, dt)
@@ -322,20 +344,75 @@ func _track_throttle(k: Kart, now: float) -> void:
 	else:
 		k.gas_since = 999.0
 
-## GO: throttle pressed in the last beat = a rocket start; held since the lights came on = wheelspin.
+## The needle on the grid: the throttle lifts it, letting go lets it sink.
+func _rev_up(k: Kart, dt: float) -> void:
+	if not k.human:
+		return
+	k.rev = clampf(k.rev + dt * (REV_UP if k.in_gas else -REV_DOWN), 0.12, 1.0)
+	if k.rev > REV_RED and not k.cooked:
+		k.cooked = true
+		events.append(["redline", k.id, 0])
+
+## GO: the needle in the yellow = a rocket start; once in the red = the engine coughs. In the green: an even start.
+## (Before 2026-12-26: throttle pressed in the last beat = a rocket start, held since the lights = wheelspin.)
 func _launch(k: Kart) -> void:
 	if k.human:
-		if k.gas_since > 900.0:
-			return
-		var held := -k.gas_since
-		if held >= 0.15 and held <= 0.9:
-			_boost(k, 1.5, 0.4)
-			events.append(["rocket", k.id, 0])
-		elif held > 2.2:
-			k.spin_t = 0.9
+		if k.cooked:
+			k.stall_t = 1.3
 			events.append(["burnout", k.id, 0])
+		elif k.rev >= REV_YELLOW:
+			var mid := (REV_YELLOW + REV_RED) / 2.0
+			var close := 1.0 - absf(k.rev - mid) / (REV_RED - mid)    # 1 in the middle of the yellow, 0 at its ends
+			_boost(k, 1.2 + 0.7 * close, 0.4)
+			events.append(["rocket", k.id, 2 if close > 0.6 else 1])
 	elif rng.randf() < 0.15 + 0.2 * speed_class:
 		_boost(k, 1.5, 0.4)
+
+## Where the needle stands while driving: up through five gears (the sounds have their own, livelier one).
+const GEARS := [0.0, 0.2, 0.38, 0.57, 0.77, 1.02]
+func _needle(k: Kart, dt: float) -> void:
+	var ratio := absf(k.f) / maxf(k.top, 1.0)
+	var g := gear_of(k) - 1
+	var u := (ratio - float(GEARS[g])) / (float(GEARS[g + 1]) - float(GEARS[g]))
+	var want := clampf(lerpf(0.16 if g == 0 else 0.45, 0.8, u), 0.1, 1.0)
+	if k.boost_t > 0.0 or k.rage_t > 0.0 or k.spin_t > 0.0:
+		want = maxf(want, 0.93)
+	k.rev = lerpf(k.rev, want, 1.0 - exp(-10.0 * dt))
+
+func gear_of(k: Kart) -> int:
+	var ratio := absf(k.f) / maxf(k.top, 1.0)
+	var g := 0
+	while g < GEARS.size() - 2 and ratio > float(GEARS[g + 1]):
+		g += 1
+	return g + 1
+
+# ---------- checkpoints ----------
+
+## Sample of checkpoint c of a lap (they stand at even distances; the last of each lap is the finish line itself).
+func check_at(c: int) -> int:
+	return int(track.checks[c])
+
+## Race clock of the first kart through each checkpoint, in driving order.
+var check_first := {}
+
+## Where the i-th checkpoint of the race stands, in samples from the start.
+func _check_goal(i: int) -> float:
+	var per: int = track.checks.size() + 1
+	return float(i / per * int(track.n) + (check_at(i % per) if i % per < per - 1 else int(track.n)))
+
+func _checkpoints(k: Kart) -> void:
+	var per: int = track.checks.size() + 1
+	var c := k.check % per
+	if k.prog + k.along < _check_goal(k.check):
+		return
+	var gap := 0.0
+	if check_first.has(k.check):
+		gap = t - float(check_first[k.check])
+	else:
+		check_first[k.check] = t
+	if c < per - 1 and rule != "ko":      # the finish line has its own words, and so has a Knockout gate
+		events.append(["check", k.id, [c, gap]])
+	k.check += 1
 
 func _boost(k: Kart, secs: float, strength: float) -> void:
 	k.boost_t = maxf(k.boost_t, secs)
@@ -344,6 +421,7 @@ func _boost(k: Kart, secs: float, strength: float) -> void:
 # ---------- driving ----------
 
 func _drive(k: Kart, dt: float) -> void:
+	k.stall_t = maxf(0.0, k.stall_t - dt)
 	k.hop_t = maxf(0.0, k.hop_t - dt)
 	k.spin_t = maxf(0.0, k.spin_t - dt)
 	k.flip_t = maxf(0.0, k.flip_t - dt)
@@ -363,7 +441,7 @@ func _drive(k: Kart, dt: float) -> void:
 	var n: int = track.n
 	var grip: float = track.grip
 	var steer := clampf(k.in_steer, -1.0, 1.0)
-	var gas := k.in_gas
+	var gas := k.in_gas and k.stall_t <= 0.0
 	var brake := k.in_brake
 	var control := k.spin_t <= 0.0 and k.flip_t <= 0.0
 	if k.rage_t > 0.0:
@@ -522,10 +600,14 @@ func _drive(k: Kart, dt: float) -> void:
 		k.wrong_t += dt
 	else:
 		k.wrong_t = 0.0
+	if k.human:
+		_needle(k, dt)
+	if not k.finished:
+		_checkpoints(k)
 	# laps
 	var new_lap := lap_of(k)
 	if new_lap > old_lap and not k.finished:
-		if new_lap >= laps and rule != "coins":
+		if new_lap >= laps:
 			k.finished = true
 			k.finish_time = t
 			finish_count += 1
@@ -1118,7 +1200,9 @@ func release(first: int) -> void:
 const _KEPT := ["t", "finish_count", "ko_next", "coins_got", "time_left"]
 
 func snapshot() -> Dictionary:
-	var out := {"karts": [], "boxes": [], "got": [], "ko": ko_log.duplicate(true)}
+	var out := {"karts": [], "boxes": [], "got": [], "ko": ko_log.duplicate(true), "firsts": []}
+	for c in check_first:
+		out.firsts.append([c, check_first[c]])
 	for key in _KEPT:
 		out[key] = get(key)
 	for k in karts:
@@ -1159,6 +1243,12 @@ func restore(d: Dictionary) -> bool:
 		k.idx = posmod(k.idx, int(track.n))
 		if k.br >= track.cuts.size():
 			k.br = -1
+	for f in d.get("firsts", []):
+		check_first[int(f[0])] = float(f[1])
+	if not d.has("firsts"):     # kept before there were checkpoints: they count as passed, in silence
+		for k in karts:
+			while k.check < laps * (track.checks.size() + 1) and k.prog >= _check_goal(k.check):
+				k.check += 1
 	ko_log = (d.get("ko", []) as Array).duplicate(true)
 	for i in boxes.size():
 		boxes[i].t = float(d.boxes[i])

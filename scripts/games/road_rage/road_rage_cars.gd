@@ -34,9 +34,9 @@ const CARS := [
 	{"id": "coffin", "name": "Coffin Cruiser", "price": 2500},
 	{"id": "saucer", "name": "Flying Saucer", "price": 3000},
 	# earned, never sold (2026-12-26): see road_rage_unlocks.gd for what "need" means
-	{"id": "chariot", "name": "Chariot", "need": {"cup": "heritage"}},
-	{"id": "shark", "name": "Shark", "need": {"cup": "longhaul"}},
-	{"id": "dragon", "name": "Dragon", "need": {"cup": "champion"}},
+	{"id": "chariot", "name": "Chariot", "need": {"cup": "longhaul"}},
+	{"id": "shark", "name": "Shark", "need": {"cup": "rage"}},
+	{"id": "dragon", "name": "Dragon", "need": {"cup": "heritage"}},
 	{"id": "throne", "name": "Royal Throne", "need": {"cup": "crown"}},
 ]
 

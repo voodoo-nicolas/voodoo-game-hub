@@ -18,7 +18,7 @@ const PALETTES := {
 		"sun": Color("ffe6ee"), "sun_e": 1.25, "fog": Color("ffd0de"), "fog_d": 0.002, "mud": Color("6b4a2a"), "floor": -0.6},
 	"rome": {"sky": Color("3b8fe0"), "hz": Color("ffe9bf"), "ground": Color("a8a05a"), "shoulder": Color("d8c48a"), "road": Color("8a7f72"),
 		"sun": Color("fff2d6"), "sun_e": 1.45, "fog": Color("f6e3b8"), "fog_d": 0.0015, "mud": Color("9a7a4a"), "floor": -0.6},
-	"tropical": {"sky": Color("1f9be8"), "hz": Color("bff2ff"), "ground": Color("1fb5c9"), "shoulder": Color("f2dfa6"), "road": Color("c9a36a"),
+	"tropical": {"sky": Color("1f9be8"), "hz": Color("bff2ff"), "ground": Color("ead194"), "shoulder": Color("f7e6b4"), "road": Color("8a7f74"),
 		"sun": Color("fffbe6"), "sun_e": 1.5, "fog": Color("c9f3ff"), "fog_d": 0.0013, "mud": Color("b58f4a"), "floor": 0.0},
 	"mountain": {"sky": Color("3f86d9"), "hz": Color("d9ecff"), "ground": Color("4f8a44"), "shoulder": Color("6f9a52"), "road": Color("60646e"),
 		"sun": Color("ffffff"), "sun_e": 1.35, "fog": Color("d6e6f7"), "fog_d": 0.0014, "mud": Color("6a5a48"), "floor": -0.6},
@@ -102,6 +102,44 @@ static func _gate_samples(w, count: int, phase: float = 0.5, i0: int = 0, i1: in
 	for k in count:
 		out.append(i0 + int((k + phase) * (i1 - i0 + 1) / count))
 	return out
+
+## The sand between the road and the sea: palms, parasols with towels, surfboards, a life guard's tower.
+static func _beach(w, rng: RandomNumberGenerator, dim: float) -> void:
+	for big in 2:
+		var tree: SurfaceTool = w.new_st()
+		palm(w, tree, dim, 0.0, 0.0, 1.0 + 0.35 * big)
+		w._scatter(tree, null, 5 + big * 2, 0.6, 2.6, 24.0, 0.8, 1.35, "bank", rng)
+	var paints := [[Color("ff5a5a"), Color("ffffff")], [Color("2fa8e0"), Color("ffe45a")], [Color("ff9a3c"), Color("fff3d6")]]
+	for v in 3:
+		var sun: SurfaceTool = w.new_st()
+		var tilt := Basis(Vector3.RIGHT, 0.22)
+		w.cyl(sun, Transform3D(tilt, Vector3.ZERO), 0.06, 0.05, 2.7, Color("f2f2f2").darkened(dim), 5)
+		for k in 8:      # the parasol, slices in two colours
+			var a := TAU * k / 8.0
+			var b := TAU * (k + 1) / 8.0
+			var top := tilt * Vector3(0, 2.9, 0)
+			var p := tilt * Vector3(cos(a) * 1.75, 2.25, sin(a) * 1.75)
+			var q := tilt * Vector3(cos(b) * 1.75, 2.25, sin(b) * 1.75)
+			w.quad(sun, top, p, q, top, (paints[v][k % 2] as Color).darkened(dim), tilt * Vector3(cos(a + 0.4), 1.6, sin(a + 0.4)).normalized())
+			w.quad(sun, top, q, p, top, (paints[v][k % 2] as Color).darkened(dim + 0.3), Vector3.DOWN)
+		w.box(sun, w.at(1.5, 0.05, 0.6), Vector3(0.95, 0.06, 2.1), (paints[v][0] as Color).lightened(0.15).darkened(dim))
+		w.box(sun, w.at(1.5, 0.09, -0.2), Vector3(0.95, 0.05, 0.3), Color.WHITE.darkened(dim))
+		w.box(sun, w.at(-1.5, 0.05, 0.4), Vector3(0.95, 0.06, 2.1), (paints[v][1] as Color).darkened(dim))
+		w._scatter(sun, null, 13, 0.6, 5.0, 26.0, 0.9, 1.25, "bank", rng)
+	var surf: SurfaceTool = w.new_st()
+	for k in 4:
+		w.ball(surf, Transform3D(Basis(Vector3.BACK, 0.12 * (k - 1.5)) * Basis.from_scale(Vector3(0.32, 1.25, 0.09)), Vector3((k - 1.5) * 0.85, 1.15, 0)), 1.0, [Color("ff5a5a"), Color("ffd23f"), Color("2fd0c0"), Color("7a6aff")][k].darkened(dim), 10, 6)
+	w.box(surf, w.at(0, 0.9, -0.25), Vector3(3.8, 0.12, 0.12), Color("8a6a42").darkened(dim))
+	w._scatter(surf, null, 23, 0.6, 3.0, 12.0, 0.9, 1.2, "bank", rng)
+	var tower: SurfaceTool = w.new_st()
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			w.rod(tower, Vector3(sx * 1.5, 0, sz * 1.5), Vector3(sx * 1.1, 3.0, sz * 1.1), 0.11, Color("f2f2f2").darkened(dim), 5)
+	w.box(tower, w.at(0, 3.1, 0), Vector3(3.0, 0.2, 3.0), Color("e8d9b0").darkened(dim))
+	w.box(tower, w.at(0, 4.1, 0), Vector3(2.2, 1.8, 2.2), Color("e23b2e").darkened(dim))
+	w.box(tower, w.at(0, 4.3, 1.12), Vector3(1.4, 0.8, 0.05), Color("bfe8ff").darkened(dim))
+	w.box(tower, w.at(0, 5.1, 0), Vector3(3.2, 0.2, 3.2), Color("f7f7f7").darkened(dim))
+	w._scatter(tower, null, 61, 0.7, 8.0, 14.0, 1.0, 1.2, "bank", rng)
 
 # ---------- the scenery of one theme (or one stretch of the Viral Lap) ----------
 
@@ -249,7 +287,7 @@ static func build(w, theme: String, rng: RandomNumberGenerator, dim: float, i0: 
 			palm(w, isle, dim, 1.2, 0.5, 1.1)
 			palm(w, isle, dim, -2.0, -1.4, 0.8)
 			w.ball(isle, Transform3D(Basis.from_scale(Vector3(1.2, 0.7, 1.0)), Vector3(-1.0, 0.9, 2.4)), 0.9, Color("8a8a8a").darkened(dim), 6, 3)
-			w._scatter(isle, null, 4, 0.7, 6.0, 80.0, 0.8, 2.2, "floor", rng)
+			w._scatter(isle, null, 9, 0.6, 46.0, 120.0, 0.8, 2.2, "floor", rng)   # (since 2026-12-26 the road runs along a beach: the sea begins 34 m out)
 			var hut: SurfaceTool = w.new_st()
 			for sx in [-1.0, 1.0]:
 				for sz in [-1.0, 1.0]:
@@ -257,17 +295,18 @@ static func build(w, theme: String, rng: RandomNumberGenerator, dim: float, i0: 
 			w.box(hut, w.at(0, 2.5, 0), Vector3(4.4, 0.2, 4.4), Color("9a7a4a").darkened(dim))
 			w.box(hut, w.at(0, 3.6, 0), Vector3(3.6, 2.0, 3.6), Color("d9b87a").darkened(dim))
 			w.cyl(hut, Transform3D(Basis(Vector3.UP, PI / 4.0), Vector3(0, 4.6, 0)), 3.6, 0.0, 2.6, Color("b58f4a").darkened(dim), 4)
-			w._scatter(hut, null, 10, 0.6, 5.0, 30.0, 0.9, 1.3, "floor", rng)
+			w._scatter(hut, null, 17, 0.6, 32.0, 42.0, 0.9, 1.3, "floor", rng)
 			var rock: SurfaceTool = w.new_st()
 			w.ball(rock, Transform3D(Basis.from_scale(Vector3(1.2, 1.5, 1.0)), Vector3(0, 0.6, 0)), 2.2, Color("6a7a7a").darkened(dim), 6, 4)
 			w.ball(rock, Transform3D(Basis.from_scale(Vector3(1.0, 0.4, 1.0)), Vector3(0.3, 3.6, 0)), 1.6, Color("3fae52").darkened(dim), 6, 3)
-			w._scatter(rock, null, 5, 0.5, 8.0, 90.0, 0.8, 3.0, "floor", rng)
+			w._scatter(rock, null, 11, 0.5, 44.0, 130.0, 0.8, 3.0, "floor", rng)
 			var boat: SurfaceTool = w.new_st()
 			w.box(boat, w.at(0, 0.3, 0), Vector3(1.6, 0.7, 4.6), Color("f4f4f4").darkened(dim))
 			w.box(boat, w.at(0, 0.75, 0), Vector3(1.7, 0.15, 4.7), Color("e23b2e").darkened(dim))
 			w.cyl(boat, w.at(0, 0.6, 0.3), 0.08, 0.08, 5.0, Color("8a6a42").darkened(dim), 4)
 			w.box(boat, Transform3D(Basis(Vector3.UP, 0.25), Vector3(0.5, 3.4, 0.2)), Vector3(0.06, 3.6, 2.6), Color("fff6e0").darkened(dim))
-			w._scatter(boat, null, 9, 0.6, 12.0, 70.0, 0.9, 1.5, "floor", rng)
+			w._scatter(boat, null, 14, 0.6, 42.0, 90.0, 0.9, 1.5, "floor", rng)
+			_beach(w, rng, dim)
 			# a bamboo arch with a banner, now and then
 			var arch2: SurfaceTool = w.new_st()
 			frame(w, arch2, hw, 7.0, Vector3(0.6, 0, 0.6), 0.6, Color("c9a35a").darkened(dim), Color("c9a35a").darkened(dim))

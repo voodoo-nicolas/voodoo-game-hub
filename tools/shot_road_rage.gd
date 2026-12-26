@@ -110,7 +110,29 @@ func _run(args: PackedStringArray) -> void:
 				game.review_finish()
 				for f in 25:
 					await process_frame
-		if what.begins_with("cut") or what.begins_with("incut"):
+		if what.begins_with("check"):      # 30 m before checkpoint <n> (check0 = before the finish line)
+			var tr: Dictionary = game.engine.track
+			var c := int(what.trim_prefix("check"))
+			var at: int = posmod((int(tr.checks[c - 1]) if c > 0 else 0) - 15, int(tr.n))
+			k.pos = Vector2(tr.pos[at].x, tr.pos[at].z)
+			k.idx = at
+			k.prog = floorf(k.prog / float(tr.n)) * float(tr.n) + at
+			k.a = (tr.dir[at] as Vector2).angle()
+			k.vel = (tr.dir[at] as Vector2) * 20.0
+			k.br = -1
+			game.world.snap_cameras()
+			for f in 3:
+				await process_frame
+		elif what.begins_with("grid"):     # on the grid, <n> tenths of a second before (grid12) or after (gridgo) the lights go green
+			game.review_track(int(p[0]), 0.0)
+			game.engine.t = -float(what.trim_prefix("grid")) / 10.0 if what != "gridgo" else 0.35
+			game.engine.kart(0).rev = 0.7
+			game.engine.kart(0).human = true
+			for h in game.huds:
+				h.reset()
+			for f in 2:
+				await process_frame
+		elif what.begins_with("cut") or what.begins_with("incut"):
 			var c: Dictionary = game.engine.track.cuts[int(what.trim_prefix("in").trim_prefix("cut"))]
 			var at: int = posmod(int(c.i0) - 9, int(game.engine.track.n))
 			var sp: Vector3 = game.engine.track.pos[at]

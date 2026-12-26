@@ -155,7 +155,7 @@ static func _shader(code: String) -> Shader:
 
 static func road_material(w) -> Material:
 	var tex := art("tar")
-	if tex == null or w.track.theme == "tropical":   # the boardwalk keeps its planks
+	if tex == null or (w.track.theme == "tropical" and w.track.edge == "fall"):   # the boardwalk keeps its planks
 		return null
 	var m := ShaderMaterial.new()
 	m.shader = _shader(ROAD_SHADER)
@@ -188,11 +188,11 @@ static func ground_material(w, tint: Color) -> Material:
 	m.set_shader_parameter("detail", tex)
 	m.set_shader_parameter("tint", tint)
 	var theme := str(w.track.theme)
-	var sand: bool = theme in ["desert", "egypt", "rome", "snow"]
+	var sand: bool = theme in ["desert", "egypt", "rome", "snow", "tropical"]
 	var bare: bool = theme in ["city", "newyork", "lava", "viral"]
 	m.set_shader_parameter("mask", Vector3(0, 0, 1) if sand else (Vector3(0.4, 0.3, 0.3) if bare else Vector3(1, 0, 0)))
 	if w.quality > 0:
-		m.set_shader_parameter("kind", 3 if theme == "snow" else (1 if theme in ["desert", "egypt"] else (2 if theme in ["meadow", "mountain", "france", "japan", "rome"] else 0)))
+		m.set_shader_parameter("kind", 3 if theme == "snow" else (1 if theme in ["desert", "egypt", "tropical"] else (2 if theme in ["meadow", "mountain", "france", "japan", "rome"] else 0)))
 	m.set_shader_parameter("strength", 0.16 if theme == "snow" else (0.15 if sand else (0.35 if bare else 0.75)))
 	return m
 
@@ -500,15 +500,18 @@ static func _lamps(w) -> void:
 	var tr: Dictionary = w.track
 	var d: Vector2 = tr.dir[0]
 	var b := Basis.looking_at(Vector3(d.x, 0, d.y), Vector3.UP)
-	var p: Vector3 = tr.pos[0] + Vector3(0, 5.0, 0)
+	var p: Vector3 = tr.pos[0] + Vector3(0, 4.75, 0)
 	var st: SurfaceTool = w.new_st()
-	w.box(st, Transform3D(b, p), Vector3(4.6, 1.3, 0.3), Color("16161d"))
-	for sx in [-1.8, 1.8]:
-		w.box(st, Transform3D(b, p + b * Vector3(sx, 0.75, 0)), Vector3(0.12, 0.5, 0.12), Color("8a8f99"))
+	w.box(st, Transform3D(b, p), Vector3(6.6, 1.9, 0.3), Color("16161d"))
+	w.box(st, Transform3D(b, p + b * Vector3(0, 0, 0.02)), Vector3(6.3, 1.6, 0.3), Color("262630"))
+	for k in 3:      # a hood over each lamp
+		w.box(st, Transform3D(b, p + b * Vector3((k - 1) * 2.05, 0.78, 0.35)), Vector3(1.6, 0.12, 0.6), Color("0c0c12"))
+	for sx in [-2.6, 2.6]:
+		w.box(st, Transform3D(b, p + b * Vector3(sx, 1.05, 0)), Vector3(0.12, 0.5, 0.12), Color("8a8f99"))
 	w._mesh(st, w._lit)
 	var ball := SphereMesh.new()
-	ball.radius = 0.46
-	ball.height = 0.92
+	ball.radius = 0.68
+	ball.height = 1.36
 	ball.radial_segments = 14
 	ball.rings = 7
 	for k in 3:
@@ -518,7 +521,7 @@ static func _lamps(w) -> void:
 		mi.mesh = ball
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.transform = Transform3D(b * Basis.from_scale(Vector3(1, 1, 0.5)), p + b * Vector3((k - 1) * 1.4, 0, 0.14))
+		mi.transform = Transform3D(b * Basis.from_scale(Vector3(1, 1, 0.5)), p + b * Vector3((k - 1) * 2.05, 0, 0.14))
 		w._root.add_child(mi)
 		w.start_lamps.append(m)
 
@@ -794,6 +797,7 @@ static func shops(w, dim: float) -> void:
 		"france": [[Color("f6ecd6"), Color("3a7ab5"), Color("c96a3a")], [Color("f2d9c4"), Color("4f8a5a"), Color("b5552e")]],
 		"japan": [[Color("f3ead8"), Color("b5322a"), Color("3a3a48")], [Color("e6d2b0"), Color("2a5a8a"), Color("4a4a58")]],
 		"rome": [[Color("f0dcb8"), Color("a5402e"), Color("c0683c")], [Color("e8c9a0"), Color("5a7a3a"), Color("b5603a")]],
+		"tropical": [[Color("f7f2e2"), Color("2fa8b8"), Color("d9b36a")], [Color("ffe9c4"), Color("ff7a5a"), Color("c99a5a")]],
 		"desert": [[Color("f0dcae"), Color("1fa39a"), Color("d9b87a")], [Color("e8c690"), Color("c0392b"), Color("cfa968")]],
 		"egypt": [[Color("ecd3a0"), Color("2a6ab5"), Color("d9b87a")], [Color("e0c08a"), Color("b5322a"), Color("cba666")]],
 		"mountain": [[Color("a06a40"), Color("3f7a4a"), Color("6a3a2e")], [Color("c9a070"), Color("b5322a"), Color("4a5a6a")]],

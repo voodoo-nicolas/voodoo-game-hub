@@ -20,6 +20,7 @@ extends Control
 const Eng = preload("res://scripts/games/road_rage/road_rage_engine.gd")
 const Tracks = preload("res://scripts/games/road_rage/road_rage_tracks.gd")
 const World = preload("res://scripts/games/road_rage/road_rage_world.gd")
+const Hud = preload("res://scripts/games/road_rage/road_rage_hud.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -65,7 +66,7 @@ var pad = null            # the shared Pad (one player)
 ## an old save keeps its colour). "car" / "owned" / "coins": the Garage.
 var prefs := {"mode": "gp", "track": 0, "cup": 0, "speed": 1, "color": 0, "best": {}, "car": "kart", "owned": ["kart"], "coins": 0,
 	"racer": "racer", "trail": "none", "owned_racer": [], "owned_trail": [], "rule": "race", "ghosts": true,
-	"cups": {}, "rush": {}, "rush_best": 0, "feats": {}, "found": {}, "old_player": false, "name": ""}
+	"cups": {}, "rush": {}, "rush_best": 0, "feats": {}, "found": {}, "old_player": false, "name": "", "starts": 0}
 ## (2026-12-26) "cups": cup id -> best final place · "rush": cup id -> most coins in its Coin Rush · "found": hidden
 ## shortcuts driven ("track:number") · "feats": counters for the earned items · "old_player": had the game when it
 ## had four cups, all open: they stay open for them.
@@ -350,6 +351,11 @@ func _layout_views() -> void:
 		touch[i].visible = on and started and not over_shown and (two or pad == null) and DisplayServer.is_touchscreen_available()
 	if pad != null:
 		pad.visible = started and not two and not over_shown
+		pad.modulate.a = 1.0 if thumbs() else 0.0     # (a gamepad still speaks through it)
+
+## Are there buttons under the player's thumbs (a phone)? On a PC the drawn pad stays out of sight.
+func thumbs() -> bool:
+	return OS.has_environment("RR_TOUCH") or DisplayServer.is_touchscreen_available()
 
 func _draw_pause() -> void:
 	var c := pause_btn.size / 2.0
@@ -403,7 +409,7 @@ func _gp_stage() -> void:
 		_begin("gp", int(c.bonus), {"rule": "coins", "top": maxf(float(c.top), 29.0)})
 		return
 	var r := Tracks.race_of(int(gp.cup), int(gp.race))
-	_begin("gp", int(r.track), {"mirror": r.mirror, "rule": "ko" if r.ko else "race", "top": c.top, "skill": c.skill, "cuts": c.cuts})
+	_begin("gp", int(r.track), {"mirror": r.mirror, "laps": r.laps, "rule": "ko" if r.ko else "race", "top": c.top, "skill": c.skill, "cuts": c.cuts})
 
 func in_bonus() -> bool:
 	return engine != null and engine.rule == "coins"
@@ -969,14 +975,29 @@ func _events() -> void:
 				_sfx("tick")
 			"go":
 				_sfx("notify")
+				prefs["starts"] = mini(int(prefs.get("starts", 0)) + 1, 99)
+			"redline":
+				if h:
+					h.say(tr("TOO MANY REVS!"), RED)
+					audio.backfire(-3.0)
+			"check":
+				if h:
+					var gap := float(ev[2][1])
+					var word := tr("Checkpoint %d") % (int(ev[2][0]) + 1)
+					if engine.time_trial or gap <= 0.0:
+						h.say_split(word.to_upper() + "   " + time_text(engine.t), GOLD if not engine.time_trial else Color.WHITE)
+					else:
+						h.say_split(word.to_upper() + "   +%.2f" % gap, Color("ff8a70"))
+					_sfx("tick")
 			"rocket":
 				if h:
-					h.say(tr("ROCKET START!"), GOLD)
+					h.say(tr("PERFECT START!") if int(ev[2]) == 2 else tr("ROCKET START!"), GOLD)
 					audio.nitro(0.8)
 					_stat("Rocket starts")
 			"burnout":
 				if h:
-					h.say(tr("WHEELSPIN!"), RED)
+					h.say(tr("ENGINE FLOODED!"), RED)
+					audio.backfire(-2.0)
 			"turbo":
 				if h:
 					h.say([tr("MINI-TURBO!"), tr("SUPER TURBO!"), tr("ULTRA TURBO!")][int(ev[2]) - 1], World.TURBO_COLORS[int(ev[2]) - 1])
@@ -1633,254 +1654,7 @@ static func draw_item(c: CanvasItem, item: int, r: Rect2) -> void:
 			_shape(c, _ell(-0.2, -0.22, 0.08, 0.26, 12), Color(1, 1, 1, 0.45), 0.0)
 	c.draw_set_transform(Vector2.ZERO)
 
-# ---------- the HUD of one player's view (bare text and shapes, one box: the item slot) ----------
-
-class Hud extends Control:
-	var game
-	var player := 0
-	var msg := ""
-	var msg_col := Color.WHITE
-	var msg_t := 0.0
-	var flash := 0.0
-	var slot_pop := 0.0      # 1 the moment an item lands in the slot, runs down to 0
-	var slot_had := false
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func reset() -> void:
-		msg = ""
-		msg_t = 0.0
-		flash = 0.0
-		slot_pop = 0.0
-		slot_had = false
-
-	func say(text: String, col: Color) -> void:
-		msg = text
-		msg_col = col
-		msg_t = 1.6
-
-	func _process(d: float) -> void:
-		if visible:
-			msg_t = maxf(0.0, msg_t - d)
-			flash = maxf(0.0, flash - d * 2.0)
-			slot_pop = maxf(0.0, slot_pop - d * 2.6)
-			var e = game.engine
-			if e != null and player < e.karts.size():
-				var k = e.kart(player)
-				var has: bool = k.item >= 0 and k.roul <= 0.0
-				if has and not slot_had:
-					slot_pop = 1.0
-				slot_had = has
-			queue_redraw()
-
-	func _text(at: Vector2, txt: String, fs: int, col: Color, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, w: float = -1.0) -> void:
-		var font := get_theme_default_font()
-		draw_string_outline(font, at, txt, align, w, fs, maxi(6, fs / 5), Color(0.06, 0.05, 0.1, col.a))
-		draw_string(font, at, txt, align, w, fs, col)
-
-	func _slot(k, slot: Rect2, side: float, u: float) -> void:
-		var held: bool = k.item >= 0 and k.roul <= 0.0
-		var paint := Color("e23b2e")
-		if game.world.looks.has(player):
-			paint = game.world.looks[player].get("col", paint)
-		if paint.get_luminance() < 0.12:
-			paint = paint.lightened(0.18)   # the black paint still has to read as metal
-		var sx := slot.position.x
-		var sy := slot.position.y
-		if held or slot_pop > 0.0:   # the glow round the frame: steady while held, strong at the pick-up
-			var beat: float = 0.7 + 0.3 * sin(game.world.clock * 4.0) + slot_pop * 1.6
-			for ring in 3:
-				var g := (3.0 + ring * 4.5 + slot_pop * 6.0) * u
-				var halo: PackedVector2Array = game._rr(sx - g, sy - g, side + g * 2.0, side + g * 2.0, side * 0.24 + g)
-				halo.append(halo[0])
-				draw_polyline(halo, Color(paint.lightened(0.45), minf(0.9, (0.34 - ring * 0.1) * beat)), 5.0 * u, true)
-		draw_colored_polygon(game._rr(sx - 3.0 * u, sy - 3.0 * u, side + 6.0 * u, side + 8.0 * u, side * 0.25), Color(0.05, 0.04, 0.09))
-		draw_colored_polygon(game._rr(sx, sy, side, side, side * 0.22), paint.darkened(0.42))            # the frame's lower lip
-		draw_colored_polygon(game._rr(sx, sy, side, side * 0.93, side * 0.22), paint)                    # its face
-		draw_colored_polygon(game._rr(sx + side * 0.06, sy + side * 0.035, side * 0.88, side * 0.2, side * 0.09), Color(paint.lightened(0.55), 0.85))   # light along the top
-		draw_colored_polygon(game._rr(sx + side * 0.115, sy + side * 0.105, side * 0.77, side * 0.75, side * 0.15), paint.darkened(0.55))  # the bevel into the window
-		draw_colored_polygon(game._rr(sx + side * 0.145, sy + side * 0.14, side * 0.71, side * 0.69, side * 0.12), Color(0.07, 0.06, 0.13, 0.94))
-		draw_colored_polygon(game._rr(sx + side * 0.19, sy + side * 0.17, side * 0.62, side * 0.2, side * 0.09), Color(1, 1, 1, 0.07))
-		for bolt in 4:   # a bolt in each corner
-			var bp := Vector2(sx + side * (0.115 if bolt % 2 == 0 else 0.885), sy + side * (0.11 if bolt < 2 else 0.83))
-			draw_rect(Rect2(bp - Vector2.ONE * side * 0.035, Vector2.ONE * side * 0.07), paint.darkened(0.6))
-			draw_rect(Rect2(bp - Vector2.ONE * side * 0.035, Vector2.ONE * side * 0.04), paint.lightened(0.6))
-		var inner := Rect2(sx + side * 0.17, sy + side * 0.16, side * 0.66, side * 0.66)
-		if k.roul > 0.0:
-			game.draw_item(self, int(k.roul * 14.0) % Eng.ITEM_NAMES.size(), inner)
-		elif k.item >= 0:
-			# it pops in (small, past its size, back), then breathes a little so it catches the eye
-			var t := 1.0 - slot_pop
-			var grow := (0.35 + 0.65 * minf(t * 2.5, 1.0)) + 0.3 * sin(t * PI) if slot_pop > 0.0 else 1.0 + 0.03 * sin(game.world.clock * 5.0)
-			game.draw_item(self, k.item, inner.grow(inner.size.x * 0.5 * (grow - 1.0)))
-			if slot_pop > 0.0:
-				draw_colored_polygon(game._rr(sx + side * 0.145, sy + side * 0.14, side * 0.71, side * 0.69, side * 0.12), Color(1, 1, 1, slot_pop * slot_pop * 0.55))
-			if k.item == Eng.TRIPLE and k.item_n < 3:
-				_text(slot.position + Vector2(6, side - 8), "x%d" % k.item_n, int(24 * u), GOLD)
-		else:
-			var font := get_theme_default_font()
-			var fs := int(side * 0.56)
-			draw_string(font, Vector2(sx, sy + side * 0.5 + fs * 0.34), "?", HORIZONTAL_ALIGNMENT_CENTER, side, fs, Color(1, 1, 1, 0.2))
-
-	func _draw() -> void:
-		var e = game.engine
-		if e == null or player >= e.karts.size():
-			return
-		var k = e.kart(player)
-		var s := size
-		var u := clampf(minf(s.x / 900.0, s.y / 620.0), 0.6, 1.5)
-		var top := 30.0
-		# speed lines while boosting
-		if (k.boost_t > 0.0 or k.rage_t > 0.0) and k.fall_t <= 0.0:
-			var lines := PackedVector2Array()
-			var c := s / 2.0
-			for i in 18:
-				var a := TAU * i / 18.0 + sin(game.world.clock * 31.0 + i) * 0.2
-				var dir := Vector2(cos(a), sin(a))
-				lines.append(c + dir * s.length() * 0.38)
-				lines.append(c + dir * s.length() * 0.62)
-			var ebb := clampf(maxf(k.boost_t, k.rage_t) / 0.5, 0.0, 1.0)   # they thin out as the boost runs down
-			draw_multiline(lines, Color(1, 1, 1, 0.35 * ebb) if k.rage_t <= 0.0 else Color(1, 0.3, 0.2, 0.5 * ebb), 3.0)
-		if flash > 0.0:
-			draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 0.8, flash * 0.6))
-		# lap and clock
-		var lap := clampi(e.lap_of(k) + 1, 1, e.laps)
-		var rush: bool = e.rule == "coins"
-		if rush:
-			_text(Vector2(22, top + 40 * u), "%d" % e.coins_got, int(52 * u), GOLD)
-			_text(Vector2(22, top + 66 * u), tr("Coins"), int(20 * u), Color(1, 1, 1, 0.85))
-		else:
-			_text(Vector2(22, top + 34 * u), tr("LAP %d/%d") % [lap, e.laps], int(34 * u), Color.WHITE)
-		if e.rule == "ko" and not k.out:
-			# how many are still in, and a warning while you are the one who would go
-			var left: int = e.ko_alive()
-			_text(Vector2(22, top + 64 * u), tr("%d karts left") % left, int(22 * u), GOLD)
-			if k.place == left and left > 1 and e.t > 3.0:
-				_text(Vector2(0, s.y * 0.2), tr("LAST: you are about to be out!"), int(26 * u), Color(1.0, 0.35, 0.3, 0.65 + 0.35 * sin(game.world.clock * 9.0)), HORIZONTAL_ALIGNMENT_CENTER, s.x)
-		var got: int = int(game.race_coins.hits) + int(game.race_coins.slip)
-		if got > 0 and not rush:        # coins won on the road so far
-			var cy := top + (90.0 if e.rule == "ko" else 62.0) * u
-			draw_circle(Vector2(31, cy - 7.0 * u), 10.0 * u, GOLD.darkened(0.45))
-			draw_circle(Vector2(31, cy - 7.0 * u), 8.0 * u, GOLD)
-			_text(Vector2(31 + 16.0 * u, cy), "+%d" % got, int(22 * u), GOLD)
-		var clock: float = k.finish_time if k.finished else maxf(e.t, 0.0)
-		if rush:
-			clock = e.time_left
-		_text(Vector2(0, top + 34 * u), game.time_text(clock), int(30 * u), RED if rush and clock < 10.0 and fmod(clock, 1.0) > 0.5 else Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, s.x - 22)
-		if game.mode == "trial":      # who else is out there, in their ghost's color
-			var gy := top + 92 * u
-			for g in game.ghosts.of_cached(str(e.track.id)) if bool(game.prefs.ghosts) else []:
-				var who_: String = tr("Your ghost") if g.kind == "mine" else ((tr("World") if g.kind == "world" else tr("Dev team")) + " · " + str(g.name))
-				_text(Vector2(0, gy), who_ + "  " + game.time_text(int(g.ms) / 1000.0), int(17 * u), game.world.GHOST_COLORS[g.kind], HORIZONTAL_ALIGNMENT_RIGHT, s.x - 22)
-				gy += 22 * u
-		if game.mode == "trial" and game.best_time(game.track_i) > 0.0:
-			_text(Vector2(0, top + 66 * u), tr("Best %s") % game.time_text(game.best_time(game.track_i)), int(20 * u), GOLD, HORIZONTAL_ALIGNMENT_RIGHT, s.x - 22)
-		# the item slot (sits beside the pause bars: left of centre)
-		var side := 92.0 * u
-		var slot := Rect2(s.x / 2.0 - side - (60.0 if game.mode != "versus" else -8.0 - side * 0.0), top, side, side)
-		if game.mode == "versus":
-			slot.position.x = s.x / 2.0 - side / 2.0
-			slot.position.y = top + 40.0 * u
-		# draw_rect(slot, Color(0.05, 0.04, 0.1, 0.55))
-		# draw_rect(slot, Color.WHITE if k.item >= 0 else Color(1, 1, 1, 0.45), false, 4.0)
-		# a rounded slot: dark glass, a gold rim once it holds something (it was a square with a white line)
-		# 2026-12-25 (owner): a chunky metal frame in the kart's colour, a faint "?" while empty,
-		# the item pops in and the frame glows. The slot before that (dark glass, thin rim):
-		# var frame: PackedVector2Array = game._rr(slot.position.x, slot.position.y, side, side, side * 0.22)
-		# draw_colored_polygon(frame, Color(0.05, 0.04, 0.1, 0.6))
-		# draw_colored_polygon(game._rr(slot.position.x + side * 0.08, slot.position.y + side * 0.06, side * 0.84, side * 0.3, side * 0.14), Color(1, 1, 1, 0.07))
-		# frame.append(frame[0])
-		# var held: bool = k.item >= 0 and k.roul <= 0.0
-		# draw_polyline(frame, GOLD if held else Color(1, 1, 1, 0.5), (5.0 if held else 3.5) * u, true)
-		# if k.roul > 0.0:
-		# game.draw_item(self, int(k.roul * 14.0) % Eng.ITEM_NAMES.size(), slot.grow(-13.0 * u))
-		# elif k.item >= 0:
-		# # the picture breathes a little, so a held item catches the eye
-		# game.draw_item(self, k.item, slot.grow((-13.0 + 2.0 * sin(game.world.clock * 5.0)) * u))
-		# if k.item == Eng.TRIPLE and k.item_n < 3:
-		# _text(slot.position + Vector2(6, side - 8), "x%d" % k.item_n, int(24 * u), GOLD)
-		if not e.boxes.is_empty() or k.item >= 0:      # Coin Rush and Time Trial have no items: no slot
-			_slot(k, slot, side, u)
-		# place, bottom left (above the stick's reach in the corner: the middle-left edge)
-		if not e.time_trial and not k.out:
-			_text(Vector2(22, s.y * 0.42), game.ordinal(k.place), int(64 * u), [GOLD, Color("dfe6ee"), Color("e0a060"), Color.WHITE, Color.WHITE, Color.WHITE][clampi(k.place - 1, 0, 5)])
-		_text(Vector2(22, s.y * 0.42 + 34 * u), "%d km/h" % int(absf(k.f) * 6.0), int(22 * u), Color(1, 1, 1, 0.85))
-		# drift charge
-		if k.drift != 0:
-			var bw := 190.0 * u
-			var lv: int = k.turbo_level()
-			var lo: float = 0.0 if lv == 0 else Eng.DRIFT_LEVELS[lv - 1]
-			var hi: float = Eng.DRIFT_LEVELS[mini(lv, 2)]
-			var fill := 1.0 if lv >= 3 else clampf((k.charge - lo) / (hi - lo), 0.0, 1.0)
-			var bar := Rect2(s.x / 2.0 - bw / 2.0, s.y * 0.8, bw, 12.0 * u)
-			draw_rect(bar.grow(3.0), Color(0, 0, 0, 0.6))
-			if lv > 0:
-				draw_rect(bar, World.TURBO_COLORS[lv - 1].darkened(0.35))
-			draw_rect(Rect2(bar.position, Vector2(bw * fill, bar.size.y)), World.TURBO_COLORS[mini(lv, 2)])
-		if k.drafting:
-			_text(Vector2(0, s.y * 0.76), tr("Slipstream").to_upper(), int(20 * u), Color(0.6, 0.9, 1.0, 0.6 + 0.4 * sin(game.world.clock * 12.0)), HORIZONTAL_ALIGNMENT_CENTER, s.x)
-		# the map, right edge
-		var ms := 150.0 * u
-		var mo := Vector2(s.x - ms - 18.0, s.y * 0.3)
-		var tr_: Dictionary = e.track
-		if not has_meta("map") or get_meta("map_id") != str(tr_.id) + str(tr_.mirror):
-			var lo2 := Vector2(INF, INF)
-			var hi2 := Vector2(-INF, -INF)
-			for p in tr_.pos:
-				lo2 = lo2.min(Vector2(p.x, p.z))
-				hi2 = hi2.max(Vector2(p.x, p.z))
-			set_meta("map", [lo2, hi2])
-			set_meta("map_id", str(tr_.id) + str(tr_.mirror))
-		var box: Array = get_meta("map")
-		var span: Vector2 = box[1] - box[0]
-		var sc := ms / maxf(span.x, span.y)
-		var pts := PackedVector2Array()
-		for i in range(0, tr_.n, 3 if tr_.n < 900 else 8):
-			var p: Vector3 = tr_.pos[i]
-			pts.append(mo + (Vector2(p.x, p.z) - box[0]) * sc)
-		pts.append(pts[0])
-		draw_polyline(pts, Color(0, 0, 0, 0.55), 8.0 * u)
-		draw_polyline(pts, Color(1, 1, 1, 0.85), 4.0 * u)
-		for ci in tr_.cuts.size():      # a shortcut shows once it has been found
-			if game.prefs.found.has("%s:%d" % [tr_.id, ci]):
-				var c: Dictionary = tr_.cuts[ci]
-				var way := PackedVector2Array()
-				for i in range(0, c.n, 4):
-					way.append(mo + (Vector2(c.pos[i].x, c.pos[i].z) - box[0]) * sc)
-				draw_polyline(way, Color(0.4, 1.0, 0.55, 0.9), 2.5 * u)
-		if e.rule == "ko" and e.ko_next < e.karts.size() - 2:
-			var gp_: Vector3 = tr_.pos[posmod(int(e.ko_at(e.ko_next)), int(tr_.n))]
-			var gm: Vector2 = mo + (Vector2(gp_.x, gp_.z) - box[0]) * sc
-			draw_rect(Rect2(gm - Vector2(3, 3) * u, Vector2(6, 6) * u), RED)
-		for g in game.world.ghosts:
-			if g.view.visible:
-				draw_rect(Rect2(mo + (g.k.pos - box[0]) * sc - Vector2(3.5, 3.5) * u, Vector2(7, 7) * u), game.world.GHOST_COLORS[g.kind])
-		for o in e.karts:
-			if o.out:
-				continue
-			var mp: Vector2 = mo + (o.pos - box[0]) * sc
-			var r := (7.0 if o.id == player else 4.5) * u
-			if o.id == player:
-				draw_rect(Rect2(mp - Vector2(r, r) - Vector2(2, 2), Vector2(r, r) * 2.0 + Vector2(4, 4)), Color.WHITE)
-			draw_rect(Rect2(mp - Vector2(r, r), Vector2(r, r) * 2.0), game.kart_color(o.id))
-		if e.t < 0.0:      # what kind of race this is
-			var kind := {"ko": tr("KNOCKOUT: the last one at each red gate is out"), "coins": tr("COIN RUSH: grab all you can")}.get(e.rule, "") as String
-			_text(Vector2(0, s.y * 0.2), tr(str(tr_.name)) + ("  ·  " + kind if kind != "" else ""), int(26 * u), GOLD, HORIZONTAL_ALIGNMENT_CENTER, s.x)
-		if game._hold > 0.0:
-			_text(Vector2(0, s.y * 0.42), str(int(ceil(game._hold))), int(130 * u), GOLD, HORIZONTAL_ALIGNMENT_CENTER, s.x)
-			return
-		# the lights, messages
-		if e.t < 0.0 and e.t > -3.0:
-			_text(Vector2(0, s.y * 0.42), str(int(ceil(-e.t))), int(130 * u), [RED, RED, GOLD][clampi(3 - int(ceil(-e.t)), 0, 2)], HORIZONTAL_ALIGNMENT_CENTER, s.x)
-		elif e.t >= 0.0 and e.t < 0.9:
-			_text(Vector2(0, s.y * 0.42), tr("GO!"), int(130 * u), GO, HORIZONTAL_ALIGNMENT_CENTER, s.x)
-		elif k.wrong_t > 1.0 and int(game.world.clock * 4.0) % 2 == 0:
-			_text(Vector2(0, s.y * 0.4), tr("WRONG WAY"), int(60 * u), RED, HORIZONTAL_ALIGNMENT_CENTER, s.x)
-		elif msg_t > 0.0:
-			_text(Vector2(0, s.y * 0.3), msg, int(52 * u), Color(msg_col, clampf(msg_t * 2.0, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, s.x)
-		if k.finished and not game.result.visible and not e.time_trial:
-			_text(Vector2(0, s.y * 0.6), game.ordinal(k.place), int(110 * u), GOLD, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+# (the HUD of one player's view: road_rage_hud.gd since 2026-12-26)
 
 # ---------- touch buttons for one half of a split screen ----------
 
