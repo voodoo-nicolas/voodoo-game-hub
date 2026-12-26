@@ -1,6 +1,6 @@
 {
- "hash": "7b1f65e33b164d52",
- "date": "2026-12-23",
+ "hash": "ac2c7a2ab44d65df",
+ "date": "2026-12-26",
  "screens": [
   {
    "id": "landing",
@@ -38,7 +38,7 @@
    "id": "desk",
    "boxes": 2,
    "names": [
-    "@PanelContainer@937 (PanelContainer)",
+    "@PanelContainer@935 (PanelContainer)",
     "🚀 Launch (Button)"
    ],
    "run": "phone 405x720"
@@ -83,7 +83,7 @@
    "id": "space",
    "boxes": 2,
    "names": [
-    "@PanelContainer@3864 (PanelContainer)",
+    "@PanelContainer@3891 (PanelContainer)",
     "⚓ Back to port (Button)"
    ],
    "run": "phone 405x720"
@@ -92,7 +92,7 @@
    "id": "card",
    "boxes": 2,
    "names": [
-    "@PanelContainer@4172 (PanelContainer)",
+    "@PanelContainer@4203 (PanelContainer)",
     "Continue (Button)"
    ],
    "run": "phone 405x720"
@@ -101,7 +101,7 @@
    "id": "story",
    "boxes": 2,
    "names": [
-    "@PanelContainer@4469 (PanelContainer)",
+    "@PanelContainer@4504 (PanelContainer)",
     "Continue  ▶ (Button)"
    ],
    "run": "phone 405x720"
@@ -116,14 +116,16 @@
    "id": "battle",
    "boxes": 1,
    "names": [
-    "@PanelContainer@5468 (PanelContainer)"
+    "@PanelContainer@5520 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "pause",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@5520 (PanelContainer)"
+   ],
    "run": "phone 405x720"
   },
   {
@@ -164,7 +166,7 @@
    "id": "desk",
    "boxes": 2,
    "names": [
-    "@PanelContainer@924 (PanelContainer)",
+    "@PanelContainer@934 (PanelContainer)",
     "🚀 Launch (Button)"
    ],
    "run": "landscape 1280x720"
@@ -209,7 +211,7 @@
    "id": "space",
    "boxes": 2,
    "names": [
-    "@PanelContainer@3855 (PanelContainer)",
+    "@PanelContainer@3894 (PanelContainer)",
     "⚓ Back to port (Button)"
    ],
    "run": "landscape 1280x720"
@@ -218,7 +220,7 @@
    "id": "card",
    "boxes": 2,
    "names": [
-    "@PanelContainer@4163 (PanelContainer)",
+    "@PanelContainer@4206 (PanelContainer)",
     "Continue (Button)"
    ],
    "run": "landscape 1280x720"
@@ -227,7 +229,7 @@
    "id": "story",
    "boxes": 2,
    "names": [
-    "@PanelContainer@4460 (PanelContainer)",
+    "@PanelContainer@4507 (PanelContainer)",
     "Continue  ▶ (Button)"
    ],
    "run": "landscape 1280x720"
@@ -242,14 +244,16 @@
    "id": "battle",
    "boxes": 1,
    "names": [
-    "@PanelContainer@5455 (PanelContainer)"
+    "@PanelContainer@5523 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "pause",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@5523 (PanelContainer)"
+   ],
    "run": "landscape 1280x720"
   },
   {
@@ -290,7 +294,7 @@
    "id": "desk",
    "boxes": 2,
    "names": [
-    "@PanelContainer@936 (PanelContainer)",
+    "@PanelContainer@934 (PanelContainer)",
     "🚀 Launch (Button)"
    ],
    "run": "PC 1540x720"
@@ -335,7 +339,7 @@
    "id": "space",
    "boxes": 2,
    "names": [
-    "@PanelContainer@3869 (PanelContainer)",
+    "@PanelContainer@3894 (PanelContainer)",
     "⚓ Back to port (Button)"
    ],
    "run": "PC 1540x720"
@@ -344,7 +348,7 @@
    "id": "card",
    "boxes": 2,
    "names": [
-    "@PanelContainer@4177 (PanelContainer)",
+    "@PanelContainer@4206 (PanelContainer)",
     "Continue (Button)"
    ],
    "run": "PC 1540x720"
@@ -353,7 +357,7 @@
    "id": "story",
    "boxes": 2,
    "names": [
-    "@PanelContainer@4474 (PanelContainer)",
+    "@PanelContainer@4507 (PanelContainer)",
     "Continue  ▶ (Button)"
    ],
    "run": "PC 1540x720"
@@ -368,14 +372,16 @@
    "id": "battle",
    "boxes": 1,
    "names": [
-    "@PanelContainer@5473 (PanelContainer)"
+    "@PanelContainer@5523 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "pause",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@5523 (PanelContainer)"
+   ],
    "run": "PC 1540x720"
   }
  ]

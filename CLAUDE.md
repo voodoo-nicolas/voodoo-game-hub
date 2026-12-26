@@ -39,7 +39,7 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
   - `wilson.md`: Beached (castaway sim on the real clock: engine, sky, debug panel, tests; decisions in `docs/wilson/`)
   - `beached2.md`: Beached (id `beached2`, Adventure; was "Beached 2" until 2026-12-23, the old flat game `wilson` is now "Beached 2D" in dev: Beached remade in 3D; island units, 3D world / castaway / models files, asset tools, what is not built)
   - `the-runner.md`: The Runner (space smuggling: data file, engine, map / dock / Menu screens, 10,000-trip economy test; brief + decisions in `docs/runner/`)
-  - `runner2.md`: The Runner (id `runner2`, Adventure; was "The Runner 2" until 2026-12-23, the old flat game `the_runner` is now "The Runner 2D" in dev: The Runner in 3D on foot; text-map places, walk view, baked sci-fi models, shop screens; story proposal in `docs/runner2/`)
+  - `runner2.md`: The Runner (id `runner2`, in development since 2026-12-26; was "The Runner 2" until 2026-12-23, the old flat game `the_runner` is now "The Runner 2D" in dev: The Runner in 3D on foot; text-map places, walk view, baked sci-fi models, shop screens; story proposal in `docs/runner2/`)
   - `camera-hunter.md`: Camera Hunter (id `hue_hunt`: colour engine, room state machine, power-ups, Object rounds + ObjectJudge, shared CameraService; decisions in `docs/hue_hunt/`)
   - `stonewater.md`: Stonewater (id `wolf_pack`: the 3D world over the flat engine, ground / water shaders, scenery recipe, coats, foxes, model library `D:/dev/3d`)
   - `ink-ninja.md`: Ink Ninja (round 11: structures, lakes + drawbridge, spike boards, night stages, torch, secrets)

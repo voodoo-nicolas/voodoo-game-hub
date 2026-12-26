@@ -714,6 +714,18 @@ func _run() -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 		quit()
 		return
+	if OS.get_cmdline_user_args().has("camera"):
+		# the free camera (pass "camera" after the folder): all four sides aboard, in a port and at home,
+		# ("camera aboard" = the ship, home and a fight), real drags and keys, and a sweep that no angle anywhere puts the camera in a wall
+		await _camera_run(e)
+		if backup != "":
+			var cf := FileAccess.open(SAVE, FileAccess.WRITE)
+			cf.store_string(backup)
+			cf.close()
+		elif FileAccess.file_exists(SAVE):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+		quit()
+		return
 	if OS.get_cmdline_user_args().has("ports"):
 		# the port of every world (pass "ports" after the folder; world ids after it = only those), then stop
 		var worlds: Dictionary = load("res://scripts/games/runner2/runner2_data.gd").WORLDS
@@ -807,3 +819,136 @@ func _run() -> void:
 	elif FileAccess.file_exists(SAVE):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	quit()
+
+func _drag(from: Vector2, by: Vector2, touch: bool) -> void:
+	for i in 12:
+		var ev: InputEvent
+		var at := from + by * float(clampi(i - 1, 0, 9)) / 9.0
+		if i == 0 or i == 11:
+			ev = InputEventScreenTouch.new() if touch else InputEventMouseButton.new()
+			ev.pressed = i == 0
+			if touch:
+				ev.index = 3
+			else:
+				ev.button_index = MOUSE_BUTTON_LEFT
+		else:
+			ev = InputEventScreenDrag.new() if touch else InputEventMouseMotion.new()
+			ev.relative = by / 9.0 if i > 1 else Vector2.ZERO
+			if touch:
+				ev.index = 3
+		ev.position = at
+		root.push_input(ev, true)
+		await process_frame
+
+func _sweep(tag: String) -> void:
+	var w = game.walk
+	var bad := 0
+	var n := 0
+	var near := 0
+	var low := 99.0
+	w.set_process(false)
+	var keep := [w._pos, w._cam_yaw, w._cam_pitch]
+	for y in w._map.size():
+		for x in String(w._map[y]).length():
+			for o in [Vector3.ZERO, Vector3(-1.4, 0, -1.4), Vector3(1.4, 0, 1.4)]:
+				var p: Vector3 = w._cell_pos(x, y) + o
+				if not w._free_at(p):
+					continue
+				w._pos = p
+				for yi in 8:
+					for pitch in [-0.25, 0.24, 0.9]:
+						w._cam_yaw = TAU * yi / 8.0 + 0.1
+						w._cam_pitch = pitch
+						w._cam_at = p + Vector3(0, w.CAM_EYE, 0)
+						w._cam_d = 99.0
+						w._place_cam(1.0)
+						n += 1
+						if w._cam_blocked(w._cam.position):
+							bad += 1
+						if w._cam_d < 0.75:
+							near += 1
+						low = minf(low, w._cam_d)
+	w._pos = keep[0]
+	w._cam_yaw = keep[1]
+	w._cam_pitch = keep[2]
+	w.set_process(true)
+	print("SWEEP ", tag, " views ", n, " in a wall ", bad, " squeezed ", near, " nearest ", snappedf(low, 0.01), " walls high ", snappedf(w._wall_top, 0.01), " solids ", w._solid.size())
+
+func _sides(tag: String) -> void:
+	for i in 4:
+		game.walk._cam_yaw = PI / 2.0 * i
+		await _wait(25)
+		await _shot("%s_%d" % [tag, i * 90])
+	game.walk._cam_yaw = 0.0
+
+func _camera_run(e) -> void:
+	if OS.get_cmdline_user_args().has("aboard"):
+		await _camera_aboard(e)
+		return
+	game.show_walk("port")
+	await _wait(40)
+	var w = game.walk
+	await _drag(Vector2(640, 330), Vector2(180, 0), false)
+	print("MOUSE drag yaw ", snappedf(w._cam_yaw, 0.01), " finger left ", w._look)
+	w._cam_yaw = 0.0
+	await _drag(Vector2(640, 330), Vector2(-180, 40), true)
+	print("TOUCH drag yaw ", snappedf(w._cam_yaw, 0.01), " pitch ", snappedf(w._cam_pitch, 0.01))
+	w._cam_pitch = w.CAM_PITCH
+	w._cam_yaw = PI / 2.0
+	var p0: Vector3 = w._pos
+	Input.action_press("pad_move_up")
+	await _wait(15)
+	Input.action_release("pad_move_up")
+	print("WALK away from the camera at 90 deg ", ((w._pos - p0) as Vector3).normalized().snapped(Vector3.ONE * 0.01), " (want -1, 0, 0)")
+	w._cam_yaw = 0.0
+	Input.action_press("pad_aim_right")
+	await _wait(20)
+	Input.action_release("pad_aim_right")
+	print("RIGHT stick yaw ", snappedf(w._cam_yaw, 0.01))
+	# a tap on the thing in reach uses it
+	var u: Dictionary = w._uses[0]
+	w._cam_yaw = 0.0
+	w._pos = (u.pos as Vector3) + Vector3(0, 0, 3.0)
+	await _wait(30)
+	await _shot("camera_reach")
+	var hit := []
+	var cb := func(id): hit.append(id)
+	w.used.disconnect(game._on_used)
+	w.used.connect(cb)
+	await _drag(w._cam.unproject_position((u.pos as Vector3) + Vector3(0, 1, 0)), Vector2.ZERO, true)
+	print("TAP near ", w.near_id(), " used ", hit)
+	_sweep("port")
+	game.show_walk("port")
+	await _wait(30)
+	await _sides("camera_port")
+
+func _camera_aboard(e) -> void:
+	if OS.get_cmdline_user_args().has("fights"):
+		for k in ["wreck", "deck", "gamma", "brig"]:
+			game.show_walk(k)
+			game.walk.hp = 9999.0
+			game.walk.hp_max = 9999.0
+			await _wait(25)
+			await _shot("camera_" + k)
+			_sweep(k)
+		return
+	game.show_walk("ship")
+	await _wait(30)
+	_sweep("moth")
+	await _sides("camera_moth")
+	e.ship = "runner"
+	for t in [1, 4]:
+		e.tier = t
+		e.crew = [{"id": "C01", "loyalty": 50}, {"id": "C09", "loyalty": 50}]
+		game.show_walk("ship")
+		await _wait(30)
+		_sweep("runner %d" % t)
+		await _sides("camera_runner%d" % t)
+	game.show_walk("home")
+	await _wait(30)
+	_sweep("home")
+	await _shot("camera_home")
+	game.start_fight("wreck", 300, "clean")
+	await _wait(40)
+	await _shot("camera_wreck")
+	_sweep("wreck")
