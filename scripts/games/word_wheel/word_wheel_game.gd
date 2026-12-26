@@ -13,6 +13,7 @@ const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const MenuStyles = preload("res://scripts/games/word_wheel/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/word_wheel/home_kit.gd")
+const Extras = preload("res://scripts/games/word_wheel/game_extras.gd")
 const SoundLib = preload("res://scripts/games/word_wheel/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
 const LIB_SOUNDS := {"key": "ui/click", "letter_right": "reward/coin_short", "letter_wrong": "ui/wrong", "pickup": "reward/coin_plingy", "tap": "ui/select", "win": "reward/accomplished"}
@@ -24,10 +25,11 @@ const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [Dec-2026 audit] STA
 
 var info = null
 var home
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var cloud: Node = null  # CloudSave: levels solved follow the account (STANDARDS §18)
 var engine
 var started := false
-var progress := {"en": 0, "es": 0}
+var progress := {"en": 0, "es": 0, "h": 0}   # h: levels solved with a 💡 (they open the next one, but stay off the board)
 var skin := "classic"
 var order: Array = []        # wheel order of the letters (indexes into engine.letters)
 var chain: Array = []        # picked wheel positions while swiping
@@ -38,6 +40,7 @@ var flash_kind := ""
 var flash_t := 0.0
 var won_t := -1.0
 
+var help_btn: Button
 var grid: Control
 var wheel: Control
 var title_label: Label
@@ -63,6 +66,7 @@ func _read_progress() -> void:
 	if d is Dictionary:
 		progress.en = int(d.get("en", 0))
 		progress.es = int(d.get("es", 0))
+		progress.h = int(d.get("h", 0))
 
 ## Which copy has more progress: levels solved in both languages.
 func _progress_score(d: Dictionary) -> int:
@@ -88,6 +92,8 @@ func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
 	add_child(HomeKit.backdrop())
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 6)
@@ -103,6 +109,7 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	var mid := VBoxContainer.new()
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -120,6 +127,13 @@ func _build_ui() -> void:
 	shuffle_btn.text = "🔀"
 	shuffle_btn.custom_minimum_size = Vector2(76, 64)
 	shuffle_btn.pressed.connect(func(): _shuffle(); wheel.queue_redraw())
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_hint))
+	bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
+	extras.bare([shuffle_btn])
 	bar.add_child(shuffle_btn)
 	grid = Control.new()
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -153,6 +167,11 @@ func _build_ui() -> void:
 		"landing_colors": [Color("2a1240"), Color("4a2066")],
 		"menu_color": Color("ffd23d"),
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.GOLD,
 		"subtitle": "Swipe the letters. Fill the crossword.",
@@ -164,8 +183,13 @@ func _build_ui() -> void:
 		"restart": _restart,
 		"helps": [{"text": "💡 Reveal a letter", "how": "Shows one hidden letter in the crossword.", "action": _help_hint}],
 		"board": "Levels solved",
+		"board_note": "Levels solved without a hint, in English and Spanish together.",
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "word_wheel", "in_run": func(): return started and won_t < 0.0, "hide": [grid, wheel]})
+	extras.tidy(end_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.split(grid, [wheel], 1.0)
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
@@ -208,10 +232,12 @@ func _update() -> void:
 	grid.queue_redraw()
 	wheel.queue_redraw()
 
-func _help_hint() -> void:
-	if started and engine.hint():
-		_update()
-		_check_done()
+func _help_hint() -> bool:
+	if not started or won_t >= 0.0 or not engine.hint():
+		return false
+	_update()
+	_check_done()
+	return true
 
 # ---------- wheel input ----------
 
@@ -296,19 +322,24 @@ func _check_done() -> void:
 	started = false
 	SaveUtil.delete(SAVE_PATH)
 	var l := _lang()
+	var helped: bool = not engine.revealed.is_empty()   # kept with the saved level
 	if engine.index >= int(progress[l]):
+		if helped:
+			progress.h += 1
 		progress[l] = mini(engine.index + 1, WwEngine.count(l) - 1)
 	SaveUtil.write(PROGRESS_PATH, progress)
 	if cloud:
 		cloud.saved()
 		cloud.report_completion(int(progress[l]), WwEngine.count(l))
-	if info:
+	if info and helped:   # one rule for everybody: a level with a 💡 sets no records
+		pass
+	elif info:
 		info.result("win")
 		info.add("Games played")
-		info.high("Levels solved", int(progress.en) + int(progress.es))
+		info.high("Levels solved", maxi(0, int(progress.en) + int(progress.es) - int(progress.h)))
 	else:
 		_sfx("win")
-	end_dialog.get_meta("message_label").text = tr("Level %d complete!") % (engine.index + 1) + "\n" + tr("Bonus words: %d / %d") % [engine.bonus_found.size(), engine.bonus.size()]
+	end_dialog.get_meta("message_label").text = tr("Level %d complete!") % (engine.index + 1) + "\n" + tr("Bonus words: %d / %d") % [engine.bonus_found.size(), engine.bonus.size()] + ("\n" + tr("Solved with a hint: no records.") if helped else "")
 	var t := create_tween()
 	t.tween_interval(1.0)
 	t.tween_callback(_show_end)
@@ -328,8 +359,8 @@ func _process(delta: float) -> void:
 
 func _colors() -> Dictionary:
 	if skin == "voodoo":
-		return {"tile": Color("1d1030"), "found": Color("39ff88"), "text": Color("0b0712"), "empty_text": Color.WHITE, "wheel": Color("2a1040"), "pick": Color("b04dff")}
-	return {"tile": Color("f4efe6"), "found": Color("4caf50"), "text": Color.WHITE, "empty_text": Color("2a2a30"), "wheel": Color(1, 1, 1, 0.12), "pick": Color("ffb43c")}
+		return {"tile": Color("4a2f7a"), "found": Color("39ff88"), "text": Color("0b0712"), "empty_text": Color.WHITE, "wheel": Color("2a1040"), "pick": Color("b04dff")}
+	return {"tile": Color("f4efe6"), "found": Color("4caf50"), "text": Color.WHITE, "empty_text": Color("2a2a30"), "wheel": Color("e9e2d3"), "pick": Color("e8931a")}
 
 func _draw_grid() -> void:
 	if engine.cells.is_empty():
@@ -424,6 +455,7 @@ func _load_saved_game() -> void:
 	_begin()
 
 func _set_skin(name_: String) -> void:
+	extras.set_dark(name_ == "voodoo")
 	skin = name_
 	if grid:
 		grid.queue_redraw()
@@ -444,3 +476,28 @@ func _music(style: String) -> void:
 	var m = get_node_or_null("/root/Music")
 	if m:
 		m.play(style, self, 0, 1.5)
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_play)
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_play()
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	for e in engine.words:
+		engine.found[e[0]] = true
+	_update()
+	_check_done()

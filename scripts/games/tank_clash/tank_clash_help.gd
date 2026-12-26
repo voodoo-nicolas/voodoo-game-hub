@@ -15,14 +15,14 @@ const HOW := [
 	"Where it hits matters: turret ×1.5 damage, hull ×1, tracks ×0.6. A shell that bursts close by still does some damage. Both tanks start with 120 armour.",
 	"Shells, at the bottom: 💣 Shell (30, unlimited), 🧨 Heavy Shell (44, 2 per fight; slow, the wind barely moves it, big blast) and ➹ Dart (24, 3 per fight; fast and flat, but the wind throws it around).",
 	"Rocks, walls and ridges block shots: fire over them.",
-	"📜 Contracts: 8 rivals in a row, each tougher than the last, with stars for the armour you keep. Vs CPU: Easy, Normal, Hard or Expert. 2 Players: pass the phone each turn.",
+	"📜 Contracts: 8 rivals in a row, each tougher than the last, with stars for the armour you keep. Pick any contract you have reached to win its missing stars. Vs CPU: Easy, Normal, Hard or Expert. 2 Players: pass the phone each turn.",
 	"🌐 Online: fight a friend on another phone. Host a game and share the code, or join with theirs. Your Shop upgrades and paint come with you.",
 	"🛒 Shop: every fight pays coins (a win more than a loss). Spend them on paints, graffiti and flags for your tank, Armour Plating, Gun Power, a Reinforced Hull, more Heavy Shells and Darts, Flares, the Cluster Bomb and the UAV Drone. Upgrades count against the computer and online, not with 2 players on one phone.",
 	"🎆 Flares (from the Shop): tick the flare button before you fire. The flare goes up with your shot and decoys the enemy's next direct hit; a near miss still splashes. The computer uses them too from Hard up.",
 	"✳ Cluster Bomb (from the Shop): one per fight. Where it lands it scatters bomblets in a ring all around; more ranks, more bomblets.",
 	"🛸 UAV Drone (from the Shop): two per fight. Tick the drone button before you fire: after your shot lands, the drone flies over and strikes the enemy. Armour and flares don't stop it.",
 	"PC: arrow keys or WASD aim, Space fires, 1 2 3 4 pick the shell.",
-	"🎯 Spotter shows the whole path of your next shot, wind included; 🔧 Repair gives back 40 armour (3 helps; one comes back 24 hours after the last use).",
+	"A fight is a duel, so there are no helps: both tanks play by the same rules.",
 	"⏸ pauses; Resume on the Landing carries on the same fight.",
 ]
 const TIPS := [

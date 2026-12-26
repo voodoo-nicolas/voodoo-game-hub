@@ -1,0 +1,165 @@
+{
+ "hash": "89f2be7efab525cf",
+ "date": "2026-12-25",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 2,
+   "names": [
+    "PLAY (Button)",
+    "LEVELS (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "map",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "💧 Pour (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "💧 Pour (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@51 (PanelContainer)",
+    "Next level (Button)",
+    "@PanelContainer@279 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 2,
+   "names": [
+    "PLAY (Button)",
+    "LEVELS (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "map",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "💧 Pour (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "💧 Pour (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@51 (PanelContainer)",
+    "Next level (Button)",
+    "@PanelContainer@280 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 2,
+   "names": [
+    "PLAY (Button)",
+    "LEVELS (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "map",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "💧 Pour (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "💧 Pour (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@51 (PanelContainer)",
+    "Next level (Button)",
+    "@PanelContainer@280 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}

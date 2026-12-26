@@ -13,6 +13,7 @@ const Engine_ = preload("res://scripts/games/block_escape/block_escape_engine.gd
 const Gen = preload("res://scripts/games/block_escape/block_escape_gen.gd")
 const HELP = preload("res://scripts/games/block_escape/block_escape_help.gd")
 const HomeKit = preload("res://scripts/games/block_escape/home_kit.gd")
+const Extras = preload("res://scripts/games/block_escape/game_extras.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -51,6 +52,7 @@ const MARKS := ["●", "■", "▲", "◆", "★", "✚", "♥", "⬢"]
 
 var info = null
 var home
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: Engine_
 var bg: ColorRect
 var tex_bg: TextureRect
@@ -64,6 +66,7 @@ var end_dialog: ColorRect
 var lose_dialog: ColorRect
 var feedback_timer: Timer
 var my_buttons: Array = []
+var bar_pause: Button
 var help_btns: Array = []
 
 var mode: String = "levels"  # levels | daily | zen
@@ -140,6 +143,8 @@ func _build_ui() -> void:
 	add_child(tex_bg)
 	fx_bg = Fx.backdrop()
 	add_child(fx_bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 	fx_bg.resized.connect(_on_fx_resized)
 
 	var root := VBoxContainer.new()
@@ -166,7 +171,7 @@ func _build_ui() -> void:
 	pause_btn.add_theme_font_size_override("font_size", 30)
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
-	my_buttons.append(pause_btn)
+	bar_pause = pause_btn
 	title_label = Label.new()
 	title_label.add_theme_font_size_override("font_size", 32)
 	if ResourceLoader.exists("res://games/block_escape/title.ttf"):
@@ -229,15 +234,15 @@ func _build_ui() -> void:
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 10)
 	row_margin.add_child(actions)
-	var time_btn := _button("⏳", _on_help.bind(_help_time))
-	var hammer_btn := _button("🔨", _on_help.bind(_help_hammer))
+	# One help per game (money model, 2026-12-25): the 💡 stays, ⏳ and 🔨 went.
+	# var time_btn := _button("⏳", _on_help.bind(_help_time))
+	# var hammer_btn := _button("🔨", _on_help.bind(_help_hammer))
 	var hint_btn := _button("💡", _on_help.bind(_help_hint))
-	for b in [time_btn, hammer_btn, hint_btn]:
-		actions.add_child(b)
-	for b in [time_btn, hammer_btn, hint_btn]:
+	actions.add_child(hint_btn)
+	for b in [hint_btn]:
 		b.add_theme_font_size_override("font_size", 56)
 		b.custom_minimum_size = Vector2(0, 92)
-	help_btns = [[time_btn, "⏳"], [hammer_btn, "🔨"], [hint_btn, "💡"]]
+	help_btns = [[hint_btn, "💡"]]
 	actions.add_child(_button(tr("⟲ Retry"), _restart))
 
 	feedback_timer = Timer.new()
@@ -262,11 +267,13 @@ func _build_ui() -> void:
 	tip_dialog = UI.build_dialog(tr("How to improve"), [{"text": tr("OK"), "action": Callable()}], true)
 	add_child(tip_dialog)
 	lose_dialog = UI.build_dialog(tr("Time's up!"), [
-		{"text": tr("⏳ +%d seconds (help)") % EXTRA_TIME, "action": _lose_more_time},
+		# {"text": tr("⏳ +%d seconds (help)") % EXTRA_TIME, "action": _lose_more_time},
 		{"text": tr("⟲ Try again"), "action": _restart},
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
 	add_child(lose_dialog)
+	for d in [end_dialog, lose_dialog, tip_dialog]:   # §19f: the top bar and its clock rest under a result; unseen, so nothing jumps
+		d.visibility_changed.connect(_rest_top_bar)
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -293,6 +300,10 @@ func _build_ui() -> void:
 		"landing_art_alpha": 0.85,
 		"menu_color": TOY[1],
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"info": info,
 		"accent": HomeKit.CYAN,
 		"subtitle": "Slide every block out through the gate of its colour. Beat the clock.",
@@ -303,15 +314,20 @@ func _build_ui() -> void:
 		"resume_text": _resume_text,
 		"restart": _restart,
 		"helps": [
-			{"text": "⏳ More time", "how": "Adds 30 seconds to the clock.", "action": _help_time},
-			{"text": "🔨 Hammer", "how": "Tap a block to smash it. It counts as out, so chains count down too.", "action": _help_hammer},
-			{"text": "💡 Hint", "how": "Shows a block that can get out right now.", "action": _help_hint},
+			# {"text": "⏳ More time", "how": "Adds 30 seconds to the clock.", "action": _help_time},
+			# {"text": "🔨 Hammer", "how": "Tap a block to smash it. It counts as out, so chains count down too.", "action": _help_hammer},
+			{"text": "💡 Hint", "how": "Shows a block that can get out right now. That board then wins no stars and sets no records.", "action": _help_hint},
 		],
 		"options": _add_game_options,
 		"board": "Levels cleared",
-		"board_note": "Highest Levels-mode level cleared.",
+		"board_note": "Levels cleared without a hint.",
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "block_escape", "in_run": func(): return playing, "hide": [board], "on_look": _apply_look})
+	extras.bare(end_dialog.find_children("*", "Button", true, false).slice(2))   # the first is the bare "How to improve"
+	extras.tidy(lose_dialog)
+	extras.split(bm, [feedback_label, row_margin], 0.42)
+	extras.fitted.connect(func(_w, low): row_margin.add_theme_constant_override("margin_bottom", 8 if low else 30))
 	for hb in help_btns:
 		home.track_help_button(hb[0], hb[1])
 	if info:
@@ -374,31 +390,21 @@ func _draw_progress() -> void:
 		prog_bar.draw_style_box(sb, Rect2(fr.position + Vector2(3, 2), Vector2(fr.size.x - 6, r.size.y * 0.35)))
 
 func _style_buttons() -> void:
-	for b in my_buttons:
-		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
-			if skin == "classic":
-				var sb := StyleBoxFlat.new()
-				sb.bg_color = Color("2f74d0").darkened(0.15 if st == "pressed" else 0.0).lightened(0.08 if st == "hover" else 0.0)
-				sb.set_corner_radius_all(22)
-				sb.border_color = Color("1d4f96")
-				sb.set_border_width_all(2)
-				sb.border_width_bottom = 6
-				b.add_theme_stylebox_override(st, sb)
-			else:
-				b.remove_theme_stylebox_override(st)
-		for fc in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			if skin == "classic":
-				b.add_theme_color_override(fc, Color.WHITE)
-			else:
-				b.remove_theme_color_override(fc)
-		if skin == "classic":
-			b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.6))
-		else:
-			b.remove_theme_color_override("font_disabled_color")
+	extras.bare(my_buttons, _ink())   # §19f: bare signs and words, no boxes
+	extras.bare([bar_pause], INK if _classic() else Color.WHITE)
+	extras.bare([how_btn])
+
+## Dark words on the bright picture, light ones on Skull mode and the subscribers' backgrounds.
+func _ink() -> Color:
+	return INK if _classic() and extras.shown() == 0 else Color.WHITE
+
+func _apply_look() -> void:
+	_set_skin(skin)
 
 # ---------- looks ----------
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = SKY if skin == "classic" else HomeKit.BG
@@ -516,11 +522,11 @@ func _draw_board() -> void:
 	for i in range(1, engine.cols * 2):
 		var rx := rv.position.x + rv.size.x * float(i) / float(engine.cols * 2)
 		for ry in [rv.position.y, rv.end.y]:
-			board.draw_circle(Vector2(rx, ry), s * 0.045, frame_col.lightened(0.28))
+			_dot(board, Vector2(rx, ry), s * 0.045, frame_col.lightened(0.28))
 	for i in range(1, engine.rows * 2):
 		var ry2 := rv.position.y + rv.size.y * float(i) / float(engine.rows * 2)
 		for rx2 in [rv.position.x, rv.end.x]:
-			board.draw_circle(Vector2(rx2, ry2), s * 0.045, frame_col.lightened(0.28))
+			_dot(board, Vector2(rx2, ry2), s * 0.045, frame_col.lightened(0.28))
 	# gates on the frame: colour + the colour's mark + an arrow out
 	var font: Font = ThemeDB.fallback_font
 	for g in engine.gates:
@@ -700,9 +706,9 @@ func _draw_block_body(cells: Array, p: Vector2, colour: int, s: float, o: Vector
 	for cc in cells:
 		var c := o + (p + Vector2(cc) + Vector2(0.5, 0.5)) * s
 		if classic:
-			board.draw_circle(c + Vector2(0, s * 0.03), s * 0.24, Color(col.darkened(0.25), alpha))
-			board.draw_circle(c, s * 0.22, Color(col.lightened(0.12), alpha))
-			board.draw_circle(c - Vector2(s * 0.06, s * 0.07), s * 0.07, Color(1, 1, 1, 0.35 * alpha))
+			_dot(board, c + Vector2(0, s * 0.03), s * 0.24, Color(col.darkened(0.25), alpha))
+			_dot(board, c, s * 0.22, Color(col.lightened(0.12), alpha))
+			_dot(board, c - Vector2(s * 0.06, s * 0.07), s * 0.07, Color(1, 1, 1, 0.35 * alpha))
 		else:
 			board.draw_arc(c, s * 0.2, 0, TAU, 20, Color(col, 0.7 * alpha), 2.0)
 	var box := _block_box(cells, p, s, o)
@@ -732,7 +738,7 @@ func _draw_block_body(cells: Array, p: Vector2, colour: int, s: float, o: Vector
 			for i in n + 1:
 				board.draw_arc(a.lerp(b2, float(i) / maxf(1.0, n)), s * 0.06, 0, TAU, 10, Color(chain.darkened(0.3), alpha), 3.0)
 		var cen := box.get_center()
-		board.draw_circle(cen, s * 0.26, Color("f5c518"))
+		_dot(board, cen, s * 0.26, Color("f5c518"))
 		board.draw_arc(cen, s * 0.26, 0, TAU, 24, Color("8a6d00"), 3.0)
 		var t := str(lock)
 		var tf := int(s * 0.36)
@@ -743,7 +749,7 @@ func _draw_block_body(cells: Array, p: Vector2, colour: int, s: float, o: Vector
 func _draw_mark(c: Vector2, m: float, k: int, col: Color) -> void:
 	match k % 8:
 		0:
-			board.draw_circle(c, m, col)
+			_dot(board, c, m, col)
 		1:
 			board.draw_rect(Rect2(c - Vector2(m, m) * 0.85, Vector2(m, m) * 1.7), col)
 		2:
@@ -1055,6 +1061,19 @@ func _on_solved() -> void:
 	hammer_armed = false
 	_sfx("win")
 	SaveUtil.delete(SAVE_PATH)
+	if helps_used > 0:   # one rule for everybody: it opens the next level, no stars and no records
+		if mode == "levels":
+			progress.next = maxi(int(progress.next), mini(level + 1, Gen.LEVELS))
+			_save_progress()
+		var ht := int(elapsed)
+		end_dialog.get_meta("message_label").text = tr("Time %d:%02d") % [ht / 60, ht % 60] + "\n" + tr("Solved with a hint: no records.")
+		how_btn.visible = false
+		var htw := create_tween()
+		htw.tween_interval(1.1)
+		htw.tween_callback(_show_end)
+		_update_hud()
+		board.queue_redraw()
+		return
 	var stars := _stars()
 	var note := ""
 	match mode:
@@ -1123,13 +1142,13 @@ func _improve_text(stars: int) -> String:
 			lines.append(tr("3 ★ also needs half the clock left: you finished with %d%%.") % int(frac * 100.0))
 	if stars < 2:
 		lines.append(tr("2 ★ needs a quarter of the clock left. Move first the blocks that nothing blocks, and plan the order before you drag."))
-	return "
-".join(lines)
+	return "\n".join(lines)
 
 func _show_tip() -> void:
 	tip_dialog.visible = true
 
 func _add_game_options(body: Control) -> void:
+	extras.options(body)
 	body.add_child(home.section("Colour-blind shapes"))
 	body.add_child(home.choice_row(["Off", "On"], 1 if show_marks else 0, _on_marks_pick))
 	body.add_child(HomeKit.label(tr("Draws a small shape (dot, square, triangle…) on each block and gate of the same colour."), 21, HomeKit.DIM, true))
@@ -1141,12 +1160,10 @@ func _on_marks_pick(i: int) -> void:
 	if board:
 		board.queue_redraw()
 
-## Levels cleared in a row from level 1 (the leaderboard number).
+## Levels cleared (the leaderboard number). It counted a run from level 1 before 2026-12-25: one level
+## passed with a hint would have stopped it for good.
 func _levels_done() -> int:
-	var n := 0
-	while progress.stars.has(str(n + 1)):
-		n += 1
-	return n
+	return _stars_cleared()
 
 func _total_stars() -> int:
 	var t := 0
@@ -1246,6 +1263,11 @@ func _restart() -> void:
 		return
 	_begin(puzzle_start.duplicate(true))
 
+func _rest_top_bar() -> void:
+	var a := 0.0 if end_dialog.visible or lose_dialog.visible or tip_dialog.visible else 1.0
+	hud_panel.modulate.a = a
+	time_chip.modulate.a = a
+
 func _on_pause() -> void:
 	drag_block = -1
 	home.pause()
@@ -1256,7 +1278,7 @@ func _go_home() -> void:
 # ---------- feedback ----------
 
 func _soft() -> Color:
-	return Color("1d4f96") if _classic() else Color(0.95, 0.88, 0.6)
+	return Color("1d4f96") if _classic() and extras.shown() == 0 else Color(0.95, 0.88, 0.6)
 
 ## `secs` 0 keeps the text until something replaces it.
 func _feedback(text: String, col: Color, secs: float = 3.0) -> void:
@@ -1367,17 +1389,17 @@ func _open_level_select() -> void:
 	var parts: Array = home.card("📋 Level Select")
 	var body: VBoxContainer = parts[1]
 	var grid := GridContainer.new()
-	grid.columns = 5
+	grid.columns = 10 if extras.is_wide else 5
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	body.add_child(grid)
 	for n in range(1, _reached_level() + 1):
 		var b := Button.new()
 		var st := int(progress.stars.get(str(n), 0))
-		b.text = str(n) if st == 0 else "%d
-%s" % [n, "★".repeat(st)]
+		b.text = str(n) if st == 0 else "%d\n%s" % [n, "★".repeat(st)]
 		b.custom_minimum_size = Vector2(0, 70)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		HomeKit.bare_button(b, HomeKit.BUTTON)   # §19f: bare numbers with their stars, no grid of boxes
 		b.pressed.connect(_pick_level.bind(n, parts[0]))
 		grid.add_child(b)
 	home.show_card(parts[0])
@@ -1389,3 +1411,40 @@ func _pick_level(n: int, card: Control) -> void:
 
 func _reached_level() -> int:
 	return clampi(int(progress.get("next", 1)), 1, Gen.LEVELS)
+
+# A round dot drawn as a picture: each draw_circle is its own draw call and costs about 0.1 ms (CLAUDE.md, Gotchas).
+var _dot_tex: ImageTexture
+
+func _dot(cv: CanvasItem, c: Vector2, r: float, col: Color) -> void:
+	if _dot_tex == null:
+		var im := Image.create(64, 64, true, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				im.set_pixel(x, y, Color(1, 1, 1, clampf(31.5 - Vector2(x - 31.5, y - 31.5).length(), 0.0, 1.0)))
+		im.generate_mipmaps()
+		_dot_tex = ImageTexture.create_from_image(im)
+	cv.draw_texture_rect(_dot_tex, Rect2(c - Vector2(r, r) * 1.03, Vector2(r, r) * 2.06), false, col)
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_start_level.bind(30))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_start_level(1)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	for b in engine.blocks:
+		b.gone = true
+	_on_solved()

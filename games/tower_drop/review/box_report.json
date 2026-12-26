@@ -1,0 +1,234 @@
+{
+ "hash": "0b1cf6aa25cfee5a",
+ "date": "2026-12-25",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 3,
+   "names": [
+    "▶  Play (Button)",
+    "@CheckButton@186 (CheckButton)",
+    "☰  More (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "home",
+   "boxes": 3,
+   "names": [
+    "▶  Play (Button)",
+    "@CheckButton@186 (CheckButton)",
+    "☰  More (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "levels",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "win",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@58 (PanelContainer)",
+    "▶  Next level (Button)",
+    "@PanelContainer@701 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@49 (PanelContainer)",
+    "❤ Continue (1) (Button)",
+    "@PanelContainer@701 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 3,
+   "names": [
+    "▶  Play (Button)",
+    "@CheckButton@186 (CheckButton)",
+    "☰  More (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "home",
+   "boxes": 3,
+   "names": [
+    "▶  Play (Button)",
+    "@CheckButton@186 (CheckButton)",
+    "☰  More (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "levels",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "win",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@58 (PanelContainer)",
+    "▶  Next level (Button)",
+    "@PanelContainer@701 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@49 (PanelContainer)",
+    "❤ Continue (1) (Button)",
+    "@PanelContainer@701 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 3,
+   "names": [
+    "▶  Play (Button)",
+    "@CheckButton@186 (CheckButton)",
+    "☰  More (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "home",
+   "boxes": 3,
+   "names": [
+    "▶  Play (Button)",
+    "@CheckButton@186 (CheckButton)",
+    "☰  More (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "levels",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "win",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@58 (PanelContainer)",
+    "▶  Next level (Button)",
+    "@PanelContainer@701 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@49 (PanelContainer)",
+    "❤ Continue (1) (Button)",
+    "@PanelContainer@701 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}

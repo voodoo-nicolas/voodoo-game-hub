@@ -1,0 +1,19 @@
+// The small Android plugin behind Google Play Games achievements (standalone apps).
+// Build: python tools/play_achievements.py plugin   -> addons/viral_play_games/bin/viral_play_games.aar
+plugins { id 'com.android.library' version '8.6.1' }
+
+android {
+    namespace 'com.viral.playgames'
+    compileSdk 36
+    defaultConfig { minSdk 24 }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    compileOnly files(project.property('godotLib'))
+    // The same version as addons/viral_play_games/export_plugin.gd (lint_solo compares them).
+    compileOnly 'com.google.android.gms:play-services-games-v2:22.1.0'
+}

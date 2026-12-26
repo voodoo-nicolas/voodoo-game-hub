@@ -1,0 +1,186 @@
+{
+ "hash": "698ba64c9d5d0e5f",
+ "date": "2026-12-25",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 3,
+   "names": [
+    "PLAY (Button)",
+    "BATTLE (Button)",
+    "🛒 SHOP (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "contracts",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "🔥 FIRE (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "🔥 FIRE (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@514 (PanelContainer)",
+    "Play again (Button)",
+    "@PanelContainer@1940 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 3,
+   "names": [
+    "PLAY (Button)",
+    "BATTLE (Button)",
+    "🛒 SHOP (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "contracts",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "🔥 FIRE (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "🔥 FIRE (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@514 (PanelContainer)",
+    "Play again (Button)",
+    "@PanelContainer@1955 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 3,
+   "names": [
+    "PLAY (Button)",
+    "BATTLE (Button)",
+    "🛒 SHOP (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "contracts",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "🔥 FIRE (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "🔥 FIRE (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@514 (PanelContainer)",
+    "Play again (Button)",
+    "@PanelContainer@1944 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}

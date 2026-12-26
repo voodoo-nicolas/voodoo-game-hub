@@ -16,6 +16,7 @@ const MenuStyles = preload("res://scripts/games/maze_trail/menu_styles.gd")
 const SoundLib = preload("res://scripts/games/maze_trail/sound_lib.gd")
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 const HomeKit = preload("res://scripts/games/maze_trail/home_kit.gd")
+const Extras = preload("res://scripts/games/maze_trail/game_extras.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/maze_trail/maze_trail_help.gd")
@@ -44,6 +45,7 @@ const DAILY_TIER := [4, 1, 2, 2, 3, 3, 5]
 
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine
 var mode: String = "campaign"  # campaign | daily
 var cur_level: int = 1
@@ -73,6 +75,7 @@ var board: Control
 var title_label: Label
 var status_label: Label
 var tip_label: Label
+var tip_box: MarginContainer
 var hint_btn: Button
 var end_card: Control
 var map_layer: Control
@@ -111,6 +114,8 @@ func _build_ui() -> void:
 	bg.color = Color("23401f")
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var root := VBoxContainer.new()
@@ -130,6 +135,7 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(72, 64)
 	pause_btn.pressed.connect(_on_pause)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	title_label = Label.new()
 	title_label.add_theme_font_size_override("font_size", 30)
@@ -140,11 +146,13 @@ func _build_ui() -> void:
 	hint_btn = Button.new()
 	hint_btn.custom_minimum_size = Vector2(96, 64)
 	hint_btn.pressed.connect(_on_hint)
+	extras.bare([hint_btn], HomeKit.GOLD)
 	bar.add_child(hint_btn)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(72, 64)
 	restart_btn.pressed.connect(_restart)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	status_label = Label.new()
@@ -171,6 +179,8 @@ func _build_ui() -> void:
 	tm.add_theme_constant_override("margin_right", 20)
 	tm.add_child(tip_label)
 	root.add_child(tm)
+	tip_box = tm
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -182,6 +192,11 @@ func _build_ui() -> void:
 		"landing_art": true,
 		"landing_art_alpha": 0.38,
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": TIER_COLORS[0],
 		"subtitle": "Find the way out, from very easy to insane.",
@@ -197,12 +212,15 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "💡 Hint", "how": "Shows the way ahead for a few seconds.", "action": _hint_now}],
+		"helps": [{"text": "💡 Hint", "how": "Shows the way ahead for a few seconds. That maze then wins no stars and sets no records.", "action": _hint_now}],
 		"board": "Mazes solved",
-		"board_note": "Mazes solved in any mode.",
+		"board_note": "Mazes solved without a hint, in any mode.",
 	})
 	add_child(home)
-	home.track_help_button(hint_btn)
+	extras.setup(self, home, {"id": "maze_trail", "in_run": func(): return started and not solved, "hide": [board]})
+	extras.split(board, [status_label, tip_box], 0.6)
+	extras.fitted.connect(_on_fit)
+	home.track_help_button(hint_btn, "💡")
 	if info:
 		add_child(info)
 
@@ -472,6 +490,15 @@ func _on_solved() -> void:
 	_sfx("win")
 	var stars: int = engine.stars()
 	var note := ""
+	if hints_used > 0:   # one rule for everybody: it opens the next maze, no stars and no records
+		if mode == "campaign":
+			progress["opened"] = maxi(int(progress.get("opened", 1)), mini(cur_level + 1, MazeEngine.LEVEL_COUNT))
+			_save_progress()
+		var hm := tr("Steps: %d") % engine.steps + "   ·   " + tr("Best route: %d") % engine.par + "   ·   " + _clock(elapsed) + "\n" + tr("Solved with a hint: no records.")
+		var ht := create_tween()
+		ht.tween_interval(1.0)
+		ht.tween_callback(_show_solved_card.bind(0, hm))
+		return
 	if info:
 		info.add("Mazes solved")
 		info.result("win")
@@ -573,7 +600,7 @@ func _show_card(title_text: String, stars_text: String, msg: String, buttons: Ar
 	if stars_text != "":
 		var s := Label.new()
 		s.text = stars_text
-		s.add_theme_font_size_override("font_size", 80)
+		s.add_theme_font_size_override("font_size", 48 if extras.is_low else 80)
 		s.add_theme_color_override("font_color", Color("ffd54f"))
 		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(s)
@@ -584,13 +611,20 @@ func _show_card(title_text: String, stars_text: String, msg: String, buttons: Ar
 	m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	m.custom_minimum_size = Vector2(380, 0)
 	box.add_child(m)
+	var btn_grid := GridContainer.new()   # two columns in a low window, so the whole card fits
+	btn_grid.columns = 2 if extras.is_low else 1
+	btn_grid.add_theme_constant_override("h_separation", 14)
+	btn_grid.add_theme_constant_override("v_separation", 12)
+	box.add_child(btn_grid)
 	for spec in buttons:
 		var b := Button.new()
 		b.text = spec.text
-		b.custom_minimum_size = Vector2(380, 66)
+		b.custom_minimum_size = Vector2(270, 54) if extras.is_low else Vector2(380, 66)
+		if btn_grid.get_child_count() > 0:
+			extras.bare([b])   # one boxed button
 		b.add_theme_font_size_override("font_size", 26)
 		b.pressed.connect(_card_button.bind(spec.action))
-		box.add_child(b)
+		btn_grid.add_child(b)
 
 func _card_button(action: Callable) -> void:
 	if action.is_valid():
@@ -659,12 +693,12 @@ func _highest_tier() -> int:
 
 func _next_level() -> int:
 	for lvl in range(1, MazeEngine.LEVEL_COUNT + 1):
-		if int(progress.stars.get(str(lvl), 0)) == 0:
+		if int(progress.stars.get(str(lvl), 0)) == 0 and lvl >= int(progress.get("opened", 1)):   # "opened": past a maze solved with a hint
 			return lvl
 	return MazeEngine.LEVEL_COUNT
 
 func _unlocked(lvl: int) -> bool:
-	return lvl <= 1 or int(progress.stars.get(str(lvl - 1), 0)) > 0
+	return lvl <= maxi(1, int(progress.get("opened", 1))) or int(progress.stars.get(str(lvl - 1), 0)) > 0
 
 func _open_map_from_landing() -> void:
 	_open_map(true)
@@ -702,11 +736,13 @@ func _open_map(from_landing: bool) -> void:
 	var home_btn := HomeKit.neon_button(tr("🏠 Home"), HomeKit.BUTTON, 24, 60)
 	home_btn.custom_minimum_size.x = 170
 	home_btn.pressed.connect(_map_home)
+	extras.bare([home_btn])
 	bar.add_child(home_btn)
 	if not from_landing:
 		var back := HomeKit.neon_button(tr("‹ Back"), HomeKit.BUTTON, 24, 60)
 		back.custom_minimum_size.x = 150
 		back.pressed.connect(_map_back)
+		extras.bare([back])
 		bar.add_child(back)
 	var heading := Label.new()
 	heading.text = tr("Levels")
@@ -745,6 +781,7 @@ func _open_map(from_landing: bool) -> void:
 			bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			bt.add_theme_font_size_override("font_size", 21)
 			bt.disabled = not open
+			extras.bare([bt])   # §19f: bare numbers with their stars, no grid of boxes
 			if li.sneak:
 				bt.add_theme_color_override("font_color", TIER_COLORS[int(li.tier)])
 			elif stars == 3:
@@ -802,6 +839,7 @@ func _geom() -> Dictionary:
 ## Look (STANDARDS §9): "classic" = a garden hedge maze on a sandy path
 ## (default); "voodoo" = neon walls on black, a skull at the exit.
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = Color("23401f") if skin == "classic" else HomeKit.BG
@@ -1044,3 +1082,39 @@ func _play_music() -> void:
 	var m = get_node_or_null("/root/Music")
 	if m:
 		m.play("calm", self, -1, 2.0)
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(_wide: bool, low: bool) -> void:
+	tip_box.add_theme_constant_override("margin_bottom", 6 if low else 22)
+	_on_board_resized()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_start_level.bind(8))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_start_level(1)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	var way: Array = engine.solution_from_here()
+	for c in way:   # (the way may or may not start with the cell you stand on)
+		if c != engine.player:
+			_do_step(MazeEngine.DIRS.find(c - engine.player))
+
+func review_levels() -> void:
+	_open_map(true)
+
+func review_levels_close() -> void:
+	_close_map()

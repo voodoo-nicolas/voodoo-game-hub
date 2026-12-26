@@ -15,6 +15,7 @@ const SoundLib = preload("res://scripts/games/mahjong/sound_lib.gd")
 const LIB_SOUNDS := {"toggle": "casino/chip_lay", "merge": "casino/chips_collide", "card_shuffle": "casino/chips_handle", "invalid": "ui/wrong"}
 ## Home screen + pause menu + neon look (CLAUDE.md "Home screen kit").
 const HomeKit = preload("res://scripts/games/mahjong/home_kit.gd")
+const Extras = preload("res://scripts/games/mahjong/game_extras.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/mahjong/mahjong_help.gd")
@@ -32,7 +33,9 @@ const ASPECT := 1.28  # tile height / width
 const DEPTH := 0.34  # tile thickness and per-layer lift, in half-tile units
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var help_btn: Button
 var home  # HomeKit
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine
 var rng := RandomNumberGenerator.new()
 var level: int = 0
@@ -45,6 +48,7 @@ var used_hint := false
 
 var board: Control
 var status_label: Label
+var tool_box: MarginContainer
 var end_dialog: Control
 var stuck_dialog: Control
 
@@ -56,6 +60,9 @@ func _ready() -> void:
 	_build_ui()
 	_deal(0)
 	started = false
+	var m = get_node_or_null("/root/Music")
+	if m:
+		m.play("calm", self, 3, 2.0)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -66,6 +73,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -84,6 +93,7 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	var title := Label.new()
 	title.text = tr("Mahjong")
@@ -94,10 +104,18 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_hint_now))
+	bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.pressed.connect(_restart)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	status_label = Label.new()
@@ -116,15 +134,17 @@ func _build_ui() -> void:
 	var bm := MarginContainer.new()
 	bm.add_theme_constant_override("margin_bottom", 30)
 	root.add_child(bm)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
+	tool_box = bm
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", 12)
 	bm.add_child(row)
-	for b in [["↶ " + tr("Undo"), _undo], ["💡 " + tr("Hint"), _hint], ["🔀 " + tr("Shuffle"), _shuffle]]:
+	for b in [["↶ " + tr("Undo"), _undo], ["🔀 " + tr("Shuffle"), _shuffle]]:
 		var btn := Button.new()
 		btn.text = b[0]
 		btn.custom_minimum_size = Vector2(170, 64)
 		btn.pressed.connect(b[1])
+		extras.bare([btn])
 		row.add_child(btn)
 
 	end_dialog = UI.build_dialog("", [
@@ -153,6 +173,11 @@ func _build_ui() -> void:
 		"title_colors": [Color("4fe3a1"), Color("ff5a4f"), Color("ffd35a")],
 		"landing_colors": [Color("021512"), Color("0d3b2e")],
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.LIME,
 		"subtitle": "Match free tiles in pairs until the table is clear.",
@@ -164,9 +189,15 @@ func _build_ui() -> void:
 		"restart": _restart,
 		"helps": [{"text": "💡 Hint", "how": "Lights up a pair you can take.", "action": _hint_now}],
 		"board": "Games solved",
-		"board_note": "Tables cleared, any layout.",
+		"board_note": "Tables cleared without a hint, any layout.",
 	})
 	add_child(home)
+	extras.tidy(stuck_dialog)
+	extras.split(board, [status_label, tool_box], 0.6)
+	extras.setup(self, home, {"id": "mahjong", "in_run": func(): return started and not solved, "hide": [board]})
+	extras.tidy(end_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
@@ -249,9 +280,12 @@ func _on_won() -> void:
 	SaveUtil.delete(SAVE_PATH)
 	var s := int(elapsed)
 	var msg := tr("Table cleared!") + "\n" + tr("Time: %d:%02d") % [s / 60, s % 60]
-	if info:
+	if info and used_hint:   # one rule for everybody: a table with a hint sets no records
+		msg += "\n" + tr("Solved with a hint: no records.")
+		info.celebrate(tr("Table cleared!"))
+	elif info:
 		info.add("Games solved")
-		if not used_hint and engine.shuffles == 0:
+		if engine.shuffles == 0:
 			info.add("Solved without help")
 		if info.low("Best time (%s)" % LEVELS[level], s):
 			msg += "\n" + tr("New best time!")
@@ -268,16 +302,13 @@ func _undo() -> void:
 		_status()
 		board.queue_redraw()
 
-func _hint() -> void:
-	if engine.hint().is_empty():
-		stuck_dialog.visible = true  # no pair: Shuffle, no help spent
-		return
-	home.try_help(_hint_now)
-
 ## 💡 help (STANDARDS §17): lights up a pair you can take.
 func _hint_now() -> bool:
+	if solved:
+		return false
 	hinted = engine.hint()
 	if hinted.is_empty():
+		stuck_dialog.visible = true  # no pair: Shuffle, no help spent
 		return false
 	used_hint = true
 	_sfx("notify")
@@ -353,6 +384,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -572,3 +604,33 @@ func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_label.add_theme_font_size_override("font_size", 22 if low else (20 if wide else 26))   # a long time stays on one line
+	tool_box.add_theme_constant_override("margin_bottom", 6 if low else 30)
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_game.bind(1))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_game(0)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	for t in engine.tiles:
+		t.on = false
+	_after_pair()

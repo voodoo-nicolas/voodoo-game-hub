@@ -16,8 +16,8 @@ const HOW := [
 	"Power-ups: teal rings boost you (and smash through anything while the boost lasts), blue orbs give a shield that smashes the next hazard, gold orbs are magnets that pull gems in.",
 	"After 400 m, colour gates appear: a gate lets only a ball of its own colour through. Roll over the coloured orb before it to take its colour. Each colour also has a shape (circle, triangle, square).",
 	"Every gem is a coin: spend them in the 🛒 Shop on new balls (2,500 each), special balls like the Skull, Soccer and Smiley balls (5,000) and ball effects like a fire tail or rainbow sparkles (2,500). Score = metres + 10 per gem + 25 per gate + 15 per hazard smashed.",
-	"Helps: 🛡 Shield forgives your next crash or fall once; 🧲 Magnet pulls in gems for 15 seconds (3 helps; one comes back 24 hours after the last use).",
-	"A run lasts a few minutes, so it isn't saved: ⏸ freezes it, and leaving to the Landing ends it. Your coins and balls are kept, and follow your account when you are signed in.",
+	"🛡 Shield (the help, at the top) forgives your next crash or fall once. If it saves you, the metres and points from before it are the ones that count for your records.",
+	"A run lasts a few minutes, so it isn't saved: ⏸ freezes it, and leaving to the Landing ends it, with its coins and distance kept. Your coins and balls follow your account when you are signed in.",
 	"Skull Mode (Options) rolls a flaming skull through a haunted city full of bats.",
 ]
 const TIPS := [

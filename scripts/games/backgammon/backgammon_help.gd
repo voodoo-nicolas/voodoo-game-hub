@@ -15,7 +15,8 @@ const HOW := [
 	"You must use both dice if you can. ↶ Undo takes back moves this turn.",
 	"Black's checkers go the other way round and bear off into the top tray.",
 	"Tap 🌐 Online on the Home screen to play a friend on another phone with a room code: the host is White, the guest Black.",
-	"⏸ pauses; the game is kept and Resume on the Home screen carries on.",
+	"A game against the computer where you used the 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The board is hidden while paused.",
 ]
 const TIPS := [
 	"Don't leave single checkers where the computer can hit them — stack them in pairs.",

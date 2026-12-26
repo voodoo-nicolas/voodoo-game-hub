@@ -15,6 +15,7 @@ const LIB_SOUNDS := {"tap": "rpg/cloth", "place": "impact/wood_light", "match": 
 const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [2026-12-16 audit] STANDARDS §18; APK-side, load() guarded
 const Carousel = preload("res://scripts/games/knot_untie/knot_untie_carousel.gd")
 const HomeKit = preload("res://scripts/games/knot_untie/home_kit.gd")
+const Extras = preload("res://scripts/games/knot_untie/game_extras.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/knot_untie/knot_untie_help.gd")
 const SAVE_PATH := "user://knot_untie_save.json"
@@ -24,7 +25,9 @@ const ROPE_COLORS := [Color("ff4d4d"), Color("3d8bff"), Color("ffc93d"), Color("
 
 var info = null
 var cloud: Node = null
+var helped := false   # a 💡 was used in this one: it sets no records, for anybody
 var home
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine
 var started := false
 var mode := "campaign"
@@ -37,6 +40,7 @@ var won_t := -1.0
 var clock := 0.0
 var vanish := {}  # rope -> seconds since it was sucked away (drawn shrinking into one end)
 var help_bar: HBoxContainer
+var tool_box: MarginContainer
 const SEGS := 18
 var sim := {}      # rope -> {"p","q": PackedVector2Array (verlet points), "len": rest length, "ea","eb": smoothed end positions}
 var pairs: Array = []  # [i, j] of live ropes that cross (cached, rebuilt on every change)
@@ -70,6 +74,8 @@ func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
 	add_child(HomeKit.backdrop())
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 6)
@@ -86,6 +92,7 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	var mid := VBoxContainer.new()
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -118,6 +125,7 @@ func _build_ui() -> void:
 	bm.add_theme_constant_override("margin_bottom", 30)
 	bm.add_child(help_bar)
 	root.add_child(bm)
+	tool_box = bm
 
 	end_dialog = UI.build_dialog("", [
 		{"text": tr("Next level"), "action": _next_level},
@@ -138,6 +146,9 @@ func _build_ui() -> void:
 		"thread": Callable(Carousel, "thread"),
 		"no_rotate": true,  # portrait-locked
 		"help": HELP,
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": Color("ffc93d"),
 		"subtitle": "Move the ends. Free every rope.",
@@ -152,21 +163,27 @@ func _build_ui() -> void:
 		"play_sub": _play_text,
 		"restart": _replay,
 		"helps": [
-			{"text": "💡 Loosen a rope", "how": "Moves one end of a tangled rope to a peg where it crosses fewer ropes (not counted as a move).", "action": _help_loosen},
-			{"text": "✂ Cut a rope", "how": "Cuts away the rope that crosses the most others.", "action": _help_cut},
-			{"text": "🔓 Pull a nail", "how": "Frees the nailed ends of one rope so they can move.", "action": _help_unnail},
+			{"text": "💡 Loosen a rope", "how": "Moves one end of a tangled rope to a peg where it crosses fewer ropes (not counted as a move). That board then wins no stars and sets no records.", "action": _help_loosen},
+			# One help per game (money model, 2026-12-25): the 💡 stays, ✂ and 🔓 went.
+			# {"text": "✂ Cut a rope", "how": "Cuts away the rope that crosses the most others.", "action": _help_cut},
+			# {"text": "🔓 Pull a nail", "how": "Frees the nailed ends of one rope so they can move.", "action": _help_unnail},
 		],
 		"board": "Knots untied",
+		"board_note": "Knots untied without a hint.",
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "knot_untie", "in_run": func(): return started and won_t < 0.0, "hide": [field]})
+	extras.tidy(end_dialog)
+	extras.split(field, [tool_box], 0.3)
+	extras.fitted.connect(_on_fit)
 	# Sleek bar: four round icon buttons (undo, cut, unnail, loosen), nothing else under the board.
 	var undo_btn := Button.new()
 	undo_btn.focus_mode = Control.FOCUS_NONE
 	undo_btn.text = "↶"
 	undo_btn.pressed.connect(_undo)
 	help_bar.add_child(_icon_button(undo_btn))
-	help_bar.add_child(_icon_button(home.help_button("✂", _help_cut)))
-	help_bar.add_child(_icon_button(home.help_button("🔓", _help_unnail)))
+	# help_bar.add_child(_icon_button(home.help_button("✂", _help_cut)))
+	# help_bar.add_child(_icon_button(home.help_button("🔓", _help_unnail)))
 	help_bar.add_child(_icon_button(home.help_button("💡", _help_loosen)))
 	if info:
 		add_child(info)
@@ -177,13 +194,7 @@ func _build_ui() -> void:
 func _icon_button(b: Button) -> Button:
 	b.custom_minimum_size = Vector2(92, 92)
 	b.add_theme_font_size_override("font_size", 30)
-	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(1, 1, 1, 0.14 if st != "pressed" else 0.28)
-		sb.set_corner_radius_all(46)
-		sb.set_border_width_all(2)
-		sb.border_color = Color(1, 1, 1, 0.35)
-		b.add_theme_stylebox_override(st, sb)
+	extras.bare([b], HomeKit.GOLD if b.text != "↶" else Color.WHITE)   # §19f: bare signs, no round boxes
 	return b
 
 # ---------- progress ----------
@@ -239,6 +250,7 @@ func _start_level(lv: int) -> void:
 
 func _begin() -> void:
 	started = true
+	helped = false
 	won_t = -1.0
 	drag_rope = -1
 	vanish.clear()
@@ -419,6 +431,7 @@ func _help_loosen() -> bool:
 					best = [r, e, to]
 	if best.is_empty():
 		return false
+	helped = true
 	engine.nudge(best[0], best[1], best[2])
 	_after_change()
 	return true
@@ -431,6 +444,14 @@ func _check_win() -> void:
 	SaveUtil.delete(SAVE_PATH)
 	var st: int = engine.stars()
 	var msg := "★".repeat(st) + "☆".repeat(3 - st) + "\n" + tr("Moves %d · Par %d") % [engine.moves, engine.par]
+	if helped:   # one rule for everybody: it opens the next level, no stars and no records
+		msg = tr("Moves %d · Par %d") % [engine.moves, engine.par] + "\n" + tr("Solved with a hint: no records.")
+		_sfx("win")
+		if mode == "campaign" and engine.level >= int(progress.level):
+			progress.level = mini(engine.level + 1, KuEngine.MAX_LEVEL)
+			_save_progress()
+		_end_soon(msg)
+		return
 	if info:
 		info.result("win")
 		info.add("Knots untied")
@@ -455,6 +476,9 @@ func _check_win() -> void:
 				info.high("Daily streak", int(progress.streak))
 		msg += "\n" + tr("Daily streak: %d") % int(progress.streak)
 	_save_progress()
+	_end_soon(msg)
+
+func _end_soon(msg: String) -> void:
 	end_dialog.get_meta("message_label").text = msg
 	var t := create_tween()
 	t.tween_interval(1.0)
@@ -990,7 +1014,7 @@ func _go_home() -> void:
 func _save_game() -> void:
 	if not started or won_t >= 0.0:
 		return
-	SaveUtil.write(SAVE_PATH, {"mode": mode, "engine": engine.to_dict()})
+	SaveUtil.write(SAVE_PATH, {"mode": mode, "engine": engine.to_dict(), "helped": helped})
 
 func _play_text() -> String:
 	return tr("Level %d") % int(progress.level)
@@ -1009,8 +1033,10 @@ func _load_saved_game() -> void:
 	mode = str(d.get("mode", "campaign"))
 	engine.from_dict(d.engine)
 	_begin()
+	helped = bool(d.get("helped", false))
 
 func _set_skin(name_: String) -> void:
+	extras.set_dark(name_ == "voodoo")
 	skin = name_
 	if field:
 		field.queue_redraw()
@@ -1030,3 +1056,33 @@ func _music(style: String) -> void:
 	var m = get_node_or_null("/root/Music")
 	if m:
 		m.play(style, self, 0, 1.5)
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(_wide: bool, low: bool) -> void:
+	tool_box.add_theme_constant_override("margin_bottom", 6 if low else 30)
+	field.queue_redraw()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_start_level.bind(12))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_start_level(1)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	for r in engine.ropes.size():
+		if not engine.gone[r]:
+			engine.cut(r)
+	_after_change()

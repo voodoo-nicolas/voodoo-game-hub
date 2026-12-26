@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Sniper Shot: everything that is a list. The women, the rifles, the gear, the four places, the rivals
+## Sniper Shot: everything that is a list. The women, the rifles, the gear, the outfits, the four places, the rivals
 ## of the Ladder. Numbers only; sniper_shot_engine.gd uses them, sniper_shot_carousel.gd sells them.
 ## Coins are play money: won by playing, never sold.
 
@@ -28,12 +28,38 @@ const RIFLES := [
 ]
 
 ## Gear: levels 0..5, in coins. Off in online duels: there everybody is even.
+## Ids never change (they are in the saves); the owner renamed vest and boots to what they give (2026-12-25).
 const GEAR := [
-	{"id": "vest", "name": "Vest", "line": "+6 health a level", "add": 6.0, "prices": [150, 300, 550, 900, 1400]},
-	{"id": "barrel", "name": "Barrel", "line": "+1 damage a level", "add": 1.0, "prices": [200, 400, 700, 1100, 1700]},
-	{"id": "bipod", "name": "Bipod", "line": "8% steadier a level", "add": 0.08, "prices": [120, 250, 450, 750, 1200]},
-	{"id": "boots", "name": "Boots", "line": "5% faster a level", "add": 0.05, "prices": [120, 250, 450, 750, 1200]},
+	{"id": "vest", "name": "Max HP", "line": "+6 max HP per level", "add": 6.0, "prices": [150, 300, 550, 900, 1400]},
+	{"id": "barrel", "name": "Barrel", "line": "+1 damage per level", "add": 1.0, "prices": [200, 400, 700, 1100, 1700]},
+	{"id": "bipod", "name": "Bipod", "line": "8% steadier per level", "add": 0.08, "prices": [120, 250, 450, 750, 1200]},
+	{"id": "boots", "name": "Movement Speed", "line": "+5% speed per level", "add": 0.05, "prices": [120, 250, 450, 750, 1200]},
+	{"id": "scope", "name": "Scope", "line": "+8% zoom per level", "add": 0.08, "prices": [150, 300, 550, 900, 1400]},
+	{"id": "grips", "name": "Grips", "line": "12% less recoil per level", "add": 0.12, "prices": [120, 250, 450, 750, 1200]},
 ]
+
+## Vanity clothing: looks only, on any woman. Bought with coins, won in the free crate, free for hub
+## subscribers. Painted by tools/sniper_shot_art.py (tex/o_<id>.webp over her bare skin); wear = things
+## built in code (sniper_shot_woman.gd), skirt = [hem height, colour, flare] or [] for none.
+const OUTFITS := [
+	{"id": "nurse", "name": "Night Nurse", "line": "This will only hurt a lot.", "price": 1200, "wear": ["nurse_cap"], "skirt": [0.80, "f4f1ec", 1.0]},
+	{"id": "secretary", "name": "Secretary", "line": "Your three o'clock is cancelled.", "price": 1200, "wear": ["specs", "bun"], "skirt": [0.66, "2c2a33", 0.25]},
+	{"id": "maid", "name": "Maid", "line": "She cleans up afterwards.", "price": 1500, "wear": ["maid_band"], "skirt": [0.80, "17161c", 1.15]},
+	{"id": "officer", "name": "Officer", "line": "You have the right to stay down.", "price": 1500, "wear": ["officer_cap", "shades"], "skirt": [0.78, "1d2b4a", 0.6]},
+	{"id": "angel", "name": "Angel", "line": "Heaven sent. Special delivery.", "price": 1800, "wear": ["halo", "wings"], "skirt": [0.78, "fbf7ea", 1.1]},
+	{"id": "devil", "name": "Devil", "line": "Bad to the last round.", "price": 1800, "wear": ["horns", "tail"], "skirt": []},
+]
+
+## The free daily crate (owner 2026-12-25): what is inside is drawn at random. w = chances in a hundred.
+## An outfit she does not have yet; when she has them all, CRATE_SPARE coins instead.
+const CRATE := [
+	{"coins": 75, "w": 50},
+	{"coins": 200, "w": 30},
+	{"coins": 500, "w": 5},
+	{"coins": 1000, "w": 1},
+	{"outfit": true, "w": 14},
+]
+const CRATE_SPARE := 500
 
 ## The four places. props for one island; both islands of a duel get the same set, mirrored.
 ## walls: [centre x, width, height] metres; crates: [x, how many high]; barrels: x.

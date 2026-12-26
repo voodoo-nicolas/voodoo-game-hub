@@ -1,6 +1,6 @@
 {
- "hash": "2620eccb62881a76",
- "date": "2026-12-24",
+ "hash": "46a940c26852fd85",
+ "date": "2026-12-25",
  "screens": [
   {
    "id": "landing",
@@ -76,9 +76,10 @@
   },
   {
    "id": "win",
-   "boxes": 1,
+   "boxes": 2,
    "names": [
-    "REMATCH (Button)"
+    "REMATCH (Button)",
+    "@PanelContainer@995 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },

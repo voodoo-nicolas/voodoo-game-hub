@@ -7,6 +7,7 @@ extends Control
 
 const SeaEngine = preload("res://scripts/games/sea_battle/sea_battle_engine.gd")
 const HomeKit = preload("res://scripts/games/sea_battle/home_kit.gd")
+const Extras = preload("res://scripts/games/sea_battle/game_extras.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -28,13 +29,17 @@ const LIB_SOUNDS := {"explode": "scifi/explosion_crunch"}
 
 var result_recorded := false  # this game's result is already in the stats
 var info = null  # GameInfo; null on apps without it, so guard every use
+var help_btn: Button
+var helped := false   # 💡 Sonar was used in this battle: it sets no records, for anybody
 var home  # HomeKit: Home screen + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: SeaEngine
 var enemy_board: Control
 var own_board: Control
 var status_label: Label
 var shuffle_btn: Button
 var ships_label: Label
+var fleet_row: Control
 var cpu_timer: Timer
 var end_dialog: ColorRect
 var playing := false  # a battle is on (not just the one behind Home)
@@ -62,6 +67,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -81,6 +88,7 @@ func _build_ui() -> void:
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
+	extras.bare([hub_btn])   # §19f: no boxes
 	bar.add_child(hub_btn)
 	var title := Label.new()
 	title.text = tr("🚢 Ocean Battle")
@@ -88,12 +96,20 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_sonar))
+	bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.add_theme_font_size_override("font_size", 26)
 	restart_btn.pressed.connect(_start_new_game)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	status_label = Label.new()
@@ -114,6 +130,8 @@ func _build_ui() -> void:
 	own_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	own_row.add_theme_constant_override("separation", 12)
 	root.add_child(own_row)
+	fleet_row = own_row
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	own_board = Control.new()
 	own_board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	own_board.draw.connect(_draw_own)
@@ -133,6 +151,7 @@ func _build_ui() -> void:
 	shuffle_btn.custom_minimum_size = Vector2(210, 70)
 	shuffle_btn.add_theme_font_size_override("font_size", 26)
 	shuffle_btn.pressed.connect(_on_shuffle)
+	extras.bare([shuffle_btn])
 	side.add_child(shuffle_btn)
 	ships_label = Label.new()
 	ships_label.add_theme_font_size_override("font_size", 24)
@@ -209,6 +228,7 @@ func _update_turn_text() -> void:
 	status_label.text = tr("%s, fire at the enemy waters!") % _pname(cur)
 
 func _start_new_game() -> void:
+	helped = false
 	playing = true
 	result_recorded = false
 	cpu_timer.stop()
@@ -341,6 +361,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -403,10 +424,12 @@ func _draw_own() -> void:
 func _record_result(outcome: String) -> String:
 	if not info:
 		return ""
+	if helped:   # one rule for everybody: a game with a hint sets no records
+		return "\n" + tr("Played with Sonar: no records.")
 	if not result_recorded:
 		result_recorded = true
 		info.result(outcome)
-	return "\n" + info.summary()
+	return "\n" + info.summary(["Wins", "Losses", "Best streak"])
 
 # ---------- Home screen (home_kit.gd) ----------
 
@@ -415,8 +438,14 @@ const TITLE_FOR_HOME := preload("res://scripts/games/sea_battle/sea_battle_help.
 func _build_home() -> void:
 	home = HomeKit.new({
 		"help": preload("res://scripts/games/sea_battle/sea_battle_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.CYAN,
+		"compact": true,   # §19f (2026-12-25): Play and More instead of eight boxes over the picture
 		"art": "res://games/sea_battle/landing_bg.jpg",  # owner's console picture (2026-11-08)
 		"subtitle": "Find and sink the computer's fleet before it sinks yours.",
 		"logo": _draw_home_logo,
@@ -428,11 +457,19 @@ func _build_home() -> void:
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"restart": _start_new_game,
-		"helps": [{"text": "💡 Sonar", "how": "Finds an enemy ship and fires at it for you.", "action": _help_sonar}],
+		"helps": [{"text": "💡 Sonar", "how": "Finds an enemy ship and fires at it for you. That battle then sets no records.", "action": _help_sonar}],
 		"board": "Wins",
-		"board_note": "Battles won.",
+		"board_note": "Battles won against the computer, without Sonar.",
 	})
 	add_child(home)
+	extras.split(enemy_board, [status_label, fleet_row], 1.1)
+	extras.setup(self, home, {"id": "sea_battle", "in_run": func(): return playing and engine.winner == -1, "hide": [enemy_board, own_board]})
+	extras.bare_hub()   # after setup: it needs home
+	if home.get("_more_toggle"):
+		extras.bare([home._more_toggle], HomeKit.BUTTON)   # §19f: Play, 2 Players and the fact are the three boxes
+	extras.tidy(end_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -479,10 +516,10 @@ func _notification(what: int) -> void:
 
 ## Saved on your turn (a computer volley replays from there).
 func _save_game() -> void:
-	if not playing or engine.winner != -1 or not player_turn:
+	if not playing or engine.winner != -1:   # 2026-12-25: on the enemy's turn too (leaving then lost your last shots)
 		return
 	SaveUtil.write(SAVE_PATH, {"ship_at": engine.ship_at, "ships": engine.ships, "shots": engine.shots, "started": started,
-		"two": two_player, "cur": cur, "fired": fired})
+		"two": two_player, "cur": cur if player_turn or not two_player else 1 - cur, "mine": player_turn or two_player, "fired": fired, "helped": helped})
 
 static func _ints(a: Variant) -> Array:
 	var out: Array = []
@@ -505,6 +542,10 @@ func _load_saved_game() -> void:
 			engine.ships[side].append({"cells": _ints(s.cells), "hits": int(s.hits)})
 	started = bool(d.get("started", true))
 	shuffle_btn.disabled = started
+	helped = bool(d.get("helped", false))
+	player_turn = bool(d.get("mine", true))
+	if not player_turn:
+		cpu_timer.start()
 	if two_player:
 		cur = clampi(int(d.get("cur", 0)), 0, 1)
 		var f: Array = d.get("fired", [true, true])
@@ -526,6 +567,38 @@ func _help_sonar() -> bool:
 			spots.append(i)
 	if spots.is_empty():
 		return false
+	helped = true
 	var i: int = spots.pick_random()
 	_fire_at(i / SeaEngine.SIZE, i % SeaEngine.SIZE)
 	return true
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	cover_label.custom_minimum_size.x = minf(560.0, size.x - 60.0)
+	own_board.custom_minimum_size = Vector2(180, 180) if wide else Vector2.ZERO
+	own_label.get_parent().custom_minimum_size.x = 180 if wide else 230
+	_redraw()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_fresh_game.bind(false))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_fresh_game(false)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	cpu_timer.stop()
+	engine.winner = 0
+	_finish()

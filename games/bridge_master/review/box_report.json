@@ -1,0 +1,234 @@
+{
+ "hash": "da4c9fc88459c74f",
+ "date": "2026-12-25",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 2,
+   "names": [
+    "🌉 Campaign Level 1 · Green Valley (Button)",
+    "📅 Daily Bridge Not built today · double ★ (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "home",
+   "boxes": 2,
+   "names": [
+    "🌉 Campaign Level 1 · Green Valley (Button)",
+    "📅 Daily Bridge Not built today · double ★ (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "levels",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "garage",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@709 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "objectives",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "▶ Test (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "▶ Test (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@847 (PanelContainer)",
+    "@PanelContainer@850 (PanelContainer)",
+    "Next level (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 2,
+   "names": [
+    "🌉 Campaign Level 1 · Green Valley (Button)",
+    "📅 Daily Bridge Not built today · double ★ (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "home",
+   "boxes": 2,
+   "names": [
+    "🌉 Campaign Level 1 · Green Valley (Button)",
+    "📅 Daily Bridge Not built today · double ★ (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "levels",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "garage",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@709 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "objectives",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "▶ Test (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "▶ Test (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@847 (PanelContainer)",
+    "@PanelContainer@850 (PanelContainer)",
+    "Next level (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 2,
+   "names": [
+    "🌉 Campaign Level 1 · Green Valley (Button)",
+    "📅 Daily Bridge Not built today · double ★ (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "home",
+   "boxes": 2,
+   "names": [
+    "🌉 Campaign Level 1 · Green Valley (Button)",
+    "📅 Daily Bridge Not built today · double ★ (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "levels",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "garage",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@709 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "objectives",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 1,
+   "names": [
+    "▶ Test (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 1,
+   "names": [
+    "▶ Test (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "result",
+   "boxes": 3,
+   "names": [
+    "@PanelContainer@847 (PanelContainer)",
+    "@PanelContainer@850 (PanelContainer)",
+    "Next level (Button)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}

@@ -333,11 +333,12 @@ class Menu extends Control:
 	func _icon(glyph: String, cb: Callable) -> Button:
 		var b := _pill(glyph, CYAN, 38, 100, false)
 		b.custom_minimum_size.x = 100
+		# §19f (2026-12-25): bare signs; the ring round each one made five boxes on the Landing.
 		for st in ["normal", "hover", "pressed", "focus"]:
-			var sb: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
-			sb.content_margin_left = 0
-			sb.content_margin_right = 0
-			b.add_theme_stylebox_override(st, sb)
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		b.add_theme_font_size_override("font_size", 52)
+		b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+		b.add_theme_constant_override("outline_size", 8)
 		b.pressed.connect(cb)
 		kit.role(b, "icon")
 		return b
@@ -617,6 +618,13 @@ class Menu extends Control:
 		var lc: Control = landing.get_node("Col")
 		lc.size = Vector2(colw, 0)
 		lc.position = Vector2((s.x - colw) / 2.0, s.y * (0.40 if not land else 0.36))
+		# A low window (PC, large text): the whole column fits above the vials.
+		var low := s.y < 620.0
+		var room: float = s.y - lc.position.y - 84.0
+		var need: float = maxf(lc.get_combined_minimum_size().y, 1.0)
+		var k := clampf(room / need, 0.45, 1.0) if low else 1.0
+		lc.scale = Vector2(k, k)
+		lc.position.x = (s.x - colw * k) / 2.0
 		var mc: Control = modes.get_node("Col")
 		mc.size = Vector2(minf(s.x - pad * 2.0, 600.0), 0)
 		mc.position = Vector2((s.x - mc.size.x) / 2.0, s.y * 0.24)
@@ -872,6 +880,10 @@ static func _pause_shelf(title: Label) -> void:
 	var ov: Node = title
 	while ov != null and not (ov is ColorRect):
 		ov = ov.get_parent()
+	if ov is Control and (ov as Control).size.y < 620.0:   # a low window has no room for it: it covered Options and Home
+		shelf.queue_free()
+		title.add_theme_font_size_override("font_size", 72)
+		return
 	if ov != null:
 		ov.add_child(shelf)
 		ov.move_child(shelf, 1)

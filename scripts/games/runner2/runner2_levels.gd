@@ -1,7 +1,8 @@
 extends RefCounted
 
 ## The Runner 2's walkable places as small text maps (runner2_walk.gd builds them in 3D from the sci-fi
-## kits). One letter = one 4 m cell; row 0 is the far (north) side, the camera looks north.
+## kits). One letter = one 4 m cell; row 0 is the far (north) side.
+## "indoors" (the ship, your quarters) = the camera stays close, inside the room.
 ##   #  wall / outside     .  floor     @  where the captain stands on entering
 ##   other letters: floor + what LEGEND says (a prop, somebody, something to use, an enemy, a light).
 ## A legend entry: "prop" model name, "size" metres (its longest side; "tall" = fit by height instead),
@@ -183,8 +184,8 @@ static func ship(info: Dictionary) -> Dictionary:
 	var modules: Dictionary = info.get("modules", {})
 	var src: Array = DECKS[clampi(int(info.get("tier", 1)), 1, DECKS.size()) - 1] if runner else MOTH_DECK
 	var legend: Dictionary = SHIP.legend.duplicate(true)
-	legend["u"] = {"prop": "@bunk", "size": 2.0, "sign": "Sleeping bay"}
-	legend["k"] = {"prop": "Ess_Prop_Shelves_WideShort", "size": 2.4, "light": Color(1.0, 0.8, 0.5), "sign": "Galley"}
+	legend["u"] = {"prop": "@bunk", "size": 2.0}
+	legend["k"] = {"prop": "Ess_Prop_Shelves_WideShort", "size": 2.4, "light": Color(1.0, 0.8, 0.5)}
 	# the extras (owner 2026-12-16): Marrow's cat by the bunks. The fish tank is a port thing (port()
 	# below); aboard, only the biggest hull has room for one ("a big ship at the end of the game").
 	legend["p"] = {"prop": "Cat", "size": 0.75, "use": "cat", "block": false, "turn": 25.0}
@@ -195,7 +196,6 @@ static func ship(info: Dictionary) -> Dictionary:
 	var eng := _lvl(modules, "engine")
 	legend["E"] = [{"prop": "Prop_Vent_Big", "size": 2.2, "light": Color(1.0, 0.6, 0.25)}, {"prop": "Prop_Vent_Big", "size": 2.6, "light": Color(0.3, 0.7, 1.0)},
 		{"prop": "Pickup_Sphere", "size": 2.2, "light": Color(0.75, 0.4, 1.0)}][eng - 1]
-	legend["E"]["sign"] = "Engine room"
 	if eng >= 2:
 		legend["e"] = {"prop": "Prop_Fan_Small", "size": 1.6}
 	legend["V"] = [{"prop": "Prop_ItemHolder", "size": 1.5, "light": Color(0.3, 0.8, 1.0)}, {"prop": "Pickup_Thunder", "size": 1.7, "light": Color(0.3, 0.8, 1.0)},
@@ -212,14 +212,12 @@ static func ship(info: Dictionary) -> Dictionary:
 		legend["h"] = {"prop": "Ess_Prop_Chest", "size": 1.5, "light": Color(0.6, 0.4, 1.0)}
 	elif hid == 3:
 		legend["h"] = {"prop": "Ess_Prop_Locker", "size": 2.2, "tall": true, "light": Color(0.7, 0.4, 1.0)}
-	if str(info.get("hold_label", "")) != "":
-		legend["G"]["label"] = str(info.hold_label)
 	var crew: Array = info.get("crew", [])
 	for i in mini(crew.size(), 4):
 		var race := str(crew[i].get("race", "terran"))
 		var model: String = CREW_FOLK[absi(hash(str(crew[i].get("name", i)))) % CREW_FOLK.size()]
 		# use "talk1".."talk4": the captain talks to them (runner2_game.gd _talk)
-		legend[str(i + 1)] = {"npc": model, "race": race, "use": "talk%d" % (i + 1), "label": str(crew[i].get("name", "")), "block": false}
+		legend[str(i + 1)] = {"npc": model, "race": race, "use": "talk%d" % (i + 1), "block": false}
 	# crates by how full the hold is; special parts onto their stations in order
 	var total := 0
 	for row in src:
@@ -244,7 +242,7 @@ static func ship(info: Dictionary) -> Dictionary:
 			else:
 				out += ch
 		map.append(out)
-	return {"map": map, "legend": legend, "floor": "Platform_3Plates" if runner else SHIP.floor,
+	return {"indoors": true, "map": map, "legend": legend, "floor": "Platform_3Plates" if runner else SHIP.floor,
 		"walls": ["WallAstra_Straight", "WallAstra_Straight_Window", "WallAstra_Straight_Flat"] if runner else SHIP.walls,
 		"glow": Color(0.45, 0.75, 1.0) if runner else Color(1.0, 0.8, 0.6)}
 
@@ -406,7 +404,7 @@ const TANK_WORLDS := ["cradle_station", "abyssal_reef", "sunken_orbital", "merid
 
 ## The port of a world as a level for the walk view. `view` = the world's planet picture key (it hangs in
 ## the sky beyond the far wall).
-## `story`: a label for a story spot (a red key card two steps from where the captain stands, use id
+## `story`: the name of a story spot (a red key card two steps from where the captain stands, use id
 ## "story"); "" = none.
 ## Your quarters at your home port (plan step 7; runner2_estate.gd). One room: the door back to the
 ## port (R), the house terminal (T: berth, warehouse, furniture) and a place for each piece of
@@ -442,11 +440,11 @@ static func home(letters: Array) -> Dictionary:
 		for ch in String(row):
 			r += "." if "usfkdlav".contains(ch) and not letters.has(ch) else ch
 		map.append(r)
-	return {"map": map, "legend": HOME_LEGEND.duplicate(true), "floor": "Platform_Squares",
+	return {"indoors": true, "map": map, "legend": HOME_LEGEND.duplicate(true), "floor": "Platform_Squares",
 		"walls": ["WallAstra_Straight_Flat", "WallAstra_Straight_Window", "WallAstra_Straight_Flat"],
 		"glow": Color(1.0, 0.8, 0.55), "lamp": 1.9 if letters.has("l") else 1.2}
 
-## `home`: the sign's words when this port is your home ("" = it is not): a door to your quarters.
+## `home`: any words when this port is your home ("" = it is not): a door to your quarters.
 static func port(world: String, view: String = "", story: String = "", shard: bool = false, home: String = "") -> Dictionary:
 	var pick: Array = WORLD_PORT.get(world, ["hall", "concord"])
 	var look: Dictionary = LOOKS.get(str(pick[1]), LOOKS.concord)
@@ -475,7 +473,7 @@ static func port(world: String, view: String = "", story: String = "", shard: bo
 				var row := str(map[y])
 				if at + dx > 0 and at + dx < row.length() and row[at + dx] == ".":
 					map[y] = row.substr(0, at + dx) + "Q" + row.substr(at + dx + 1)
-					legend["Q"] = {"prop": "Pickup_KeyCard", "size": 1.2, "use": "story", "label": story, "block": false, "light": Color(1.0, 0.3, 0.25)}
+					legend["Q"] = {"prop": "Pickup_KeyCard", "size": 1.2, "use": "story", "block": false, "light": Color(1.0, 0.3, 0.25)}
 					break
 			break
 	if world in TANK_WORLDS:
@@ -505,7 +503,7 @@ static func port(world: String, view: String = "", story: String = "", shard: bo
 			var hd: Vector2i = doors[absi(hash(world + "home")) % doors.size()]
 			var hrow: String = map[hd.y]
 			map[hd.y] = hrow.substr(0, hd.x) + "H" + hrow.substr(hd.x + 1)
-			legend["H"] = {"prop": "Door_Simple", "size": 3.4, "use": "home", "label": home, "light": Color(1.0, 0.8, 0.5)}
+			legend["H"] = {"prop": "Door_Simple", "size": 3.4, "use": "home", "light": Color(1.0, 0.8, 0.5)}
 	if shard:
 		map = map.duplicate()   # the plans are constants
 		# this world's Ledger shard (the collectible): one open cell well away from the berth, the same
@@ -614,7 +612,7 @@ const CORE := {
 		"###############",
 	],
 	"legend": {
-		"K": {"npc": "OldClassy_Male", "still": true, "light": Color(0.75, 0.5, 1.0), "sign": "Keeper"},
+		"K": {"npc": "OldClassy_Male", "still": true, "light": Color(0.75, 0.5, 1.0)},
 		"B": {"enemy": "prime"},
 		"P": {"prop": "Prop_Computer", "size": 1.6},
 		"S": {"prop": "Ess_Prop_Shelves_WideTall", "size": 3.0},
@@ -645,7 +643,7 @@ const BRIG := {
 		"###############",
 	],
 	"legend": {
-		"J": {"npc": "Worker_Male", "still": true, "light": Color(0.4, 0.8, 1.0), "sign": "Brig"},
+		"J": {"npc": "Worker_Male", "still": true, "light": Color(0.4, 0.8, 1.0)},
 		"B": {"enemy": "chief"},
 		"r": {"enemy": "raider"},
 		"d": {"enemy": "drone"},
@@ -674,7 +672,7 @@ const OFFICE := {
 		"###############",
 	],
 	"legend": {
-		"K": {"prop": "Ess_Prop_Desk_L", "size": 3.0, "light": Color(0.3, 0.9, 1.0), "sign": "M. Marrow"},
+		"K": {"prop": "Ess_Prop_Desk_L", "size": 3.0, "light": Color(0.3, 0.9, 1.0)},
 		"P": {"prop": "Prop_Computer", "size": 1.6},
 		"C": {"prop": "Ess_Prop_Chair", "size": 1.2},
 		"S": {"prop": "Ess_Prop_Shelves_WideTall", "size": 3.0},
@@ -714,19 +712,4 @@ const GAMMA := {
 		"b": {"prop": "Rover_2", "size": 2.8},
 		"h": {"prop": "Ess_Prop_HealthPack", "size": 0.8, "pickup": "health", "block": false, "light": Color(0.3, 1.0, 0.4)},
 	},
-}
-
-## What stands at a usable spot: [icon, English name] (the game translates the name).
-const USES := {
-	"helm": ["🚀", "Helm"], "computer": ["☰", "Ship computer"], "crew": ["🧑‍🚀", "Crew"], "captain": ["⭐", "Captain's desk"],
-	"hold": ["📦", "Cargo hold"], "airlock": ["🚪", "Airlock"], "market": ["🛒", "Market"], "jobs": ["❗", "Job board"],
-	"fixer": ["🤝", "Fixer"], "office": ["🏛", "Faction office"], "shipyard": ["🔧", "Shipyard"], "laundry": ["🧺", "The laundry"],
-	"kessel": ["💰", "Kessel's collector"], "desk": ["⚓", "Port desk"], "crew_hire": ["🧑‍🚀", "Crew for hire"], "ship": ["🚀", "Your ship"],
-	"story": ["❗", "Story"],
-	"cat": ["🐈", "Debt, the cat"], "tank": ["🐟", "Fish tank"], "shard": ["💠", "Ledger shard"],
-	"arms": ["🔫", "Armourer"],
-	"home": ["🏠", "Your quarters"], "home_out": ["🚪", "Back to the port"], "furnish": ["🏠", "House terminal"],
-	"bed": ["🛏", "Bed"], "trophy": ["🏆", "Trophy shelves"], "locker": ["🔫", "Gun locker"], "chart": ["🗺", "Chart desk"],
-	"store": ["🧰", "Strongbox"], "rover": ["🤖", "The rover"],
-	"talk1": ["💬", "Talk"], "talk2": ["💬", "Talk"], "talk3": ["💬", "Talk"], "talk4": ["💬", "Talk"],
 }

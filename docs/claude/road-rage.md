@@ -130,3 +130,43 @@ All in `KartView` (`road_rage_world.gd`), driven by the kart's state each frame,
 - **skid marks**: `world.lay_skid()` writes strips into one MultiMesh of `SKIDS` (520) instances, the
   oldest laid again first. Two strips per kart per ~1 m of sliding.
 
+
+## Look pass (2026-12-25, owner: "make all the graphics better ... everything")
+- **Why it was pastel**: the game's colours are vertex colours, and the materials read them as linear. `_lit`,
+  `_car`, `_ground`, `_glow` now set `vertex_color_is_srgb`: a colour looks as it is written. Light levels were
+  retuned for that in `_apply_sky()` (the old numbers are in a comment there). Never turn the flag off again.
+- **`world.quality`**: 2 = a PC with a real graphics card, 1 = phones and weak built-in Intel chips (the owner's
+  PC), 0 = the web build. Sun shadows: two steps to 110 m and scenery casts them (2); one step to 48 m, only karts
+  and the road's own things cast (1); none, a soft dark spot under each kart (0). Bloom (shining parts are 1.7 x
+  white) on 1 and 2. `RR_QUALITY=<n>` in the environment forces one for a review shot.
+- **Shape helpers** (all static, `road_rage_world.gd`): `rbox` (rounded box, what vehicles are made of; `Cars._b`
+  calls it), `ring`, `rod` (a tube between two points), `model` / `plant` (a library model baked into the same
+  SurfaceTool as vertex colours: lit, dimmed and instanced like every other shape; `plant` stands it on the ground
+  at a height in metres). `box`, `cyl` and `ball` now shade themselves a little (darker foot, lighter crown).
+- **Models**: `games/road_rage/models/` (19 from Quaternius Ultimate Nature, CC0, 1.3 MB). Leaves always take the
+  colour the caller gives (the pack's own greens are dull); material names decide what is a leaf (`_read_model`).
+  A tree is 1,200-1,700 triangles, so they stand only near the road (3-26 m); beyond that the old code-built
+  tree. A model that is missing returns false and the old shape is built.
+- **Scenery is cut into groups** of 40 neighbours (`_place`, `CHUNK`): a group out of sight is not drawn. Before,
+  each kind was one MultiMesh, always drawn whole.
+- **Also new in the world**: grain on shoulders, banks and the land (`_grain`, world-space so the pieces meet
+  unseen), a 128 x 256 road picture with worn lanes, barriers with a cap and a foot, clouds or stars
+  (`_sky_cover`), hills / peaks / a skyline on the horizon (`_build_backdrop`), item boxes with a "?"
+  (`_item_box`), a wheel with rim and spokes, two-colour flames, rebuilt rocket / spiked ball / slick / bomb.
+- **Kart and driver** (`road_rage_cars.gd`): the free kart was rebuilt (nose cone, front wing, pods, seat, engine,
+  pipes, steering wheel); `_driver` is a suit with arms, a helmet with visor and stripe (Skull mode: a skull).
+  The other fifteen vehicles keep their plans and gain rounded edges, the new wheels, driver and paint shine.
+- **2D**: the ten power-up pictures (`draw_item`: drawn in a -1..1 square with outline and highlight), the item
+  slot, the Landing's Garage button (`CarIcon`: your kart in your paint, with the word), the arrows of the Garage
+  and the track picker (`Chevron`), the Garage's showroom (`preview()`).
+- **Review**: `call:review_garage` opens the Garage (again = the next vehicle; `RR_CAR`, `RR_PAINT`).
+- **Not done**: no new music or sounds; the fifteen other vehicles were not redesigned one by one; themes
+  without plants (city, lava, New York, most of the Viral Lap) changed only through light, shadows and shading.
+
+**Item slot (2026-12-25, owner):** `Hud._draw` in `road_rage_game.gd`: a chunky metal frame in the
+player's paint (`world.looks[player].col`) with corner bolts, a faint "?" while empty, the item pops
+in (`slot_pop`, set in `Hud._process` the moment the roulette ends) and the frame glows (strong at
+the pick-up, soft while held). Only the look: position and size are as before.
+Sharpness: the Garage view and, on quality 2, the race views set `scaling_3d_scale` to the menu zoom
+(the menus are drawn larger than their own units on big windows). Review runs of locked tracks need
+`HUB_DEMO=0`.

@@ -138,6 +138,7 @@ Tests: `tools/test_ink_ninja.gd` (`godot --headless --script`), shots: `tools/sh
 ## Standalone app + boss fixes (2026-12-23)
 - Pack v25 LIVE in the hub 2026-12-23 with the boss fixes (pictures on their hit boxes, colour on every Hard boss pose). Hard test: `tools/test_ink_ninja_hard.gd` (bot, no test help, 24/24 won).
 - Ink Ninja also ships as its own Play app (`com.viral.inkninja`; `docs/standalone/ink_ninja/PLAN.md`, STANDARDS §21).
+- 2026-12-25 (b3): mission card (`_draw_card`) sizes itself to the story text (pictures: `tools/shot_ink_ninja_start.gd`); the badges are mirrored to Google Play in the standalone app (PLAN.md "Google Play achievements"). A new or renamed badge needs its row in `docs/standalone/ink_ninja/play_games/achievements.json` too (`tools/test_play_games.gd` fails without it).
   Game side: `_solo()`, `_solo_locked(stage)`, `_show_unlock()` (a kit card over the Landing), `_solo_options`
   (account section in ⚙ Options). Gates: the step to the next mission (`_after_pause`: back to the Landing with the
   card), Resume (`_load_saved_game`) and the Missions list (`_start_mission`). Free = `Config.SOLO` `free_levels` (4 = Act 1).
@@ -155,3 +156,4 @@ Tests: `tools/test_ink_ninja.gd` (`godot --headless --script`), shots: `tools/sh
   head on calligrapher stagger / dead and tinted wing tips on Tsuru (body boxes in `tools/ink_ninja_art.py`), pale
   paper blotches in `shu_cast.png`, stray paws at the edge of `tora_air.png`; the hit box (76 x 130) is smaller than
   the painted bosses (150-175 tall), so head hits miss: a balance choice for the owner.
+- 2026-12-25 (b3, owner): Jump has its own touch button (`j`, both jumps; stick up still works), gamepad RB = Jump, LB = Bomb; the double jump is a somersault (`flip_t`, drawing only, a cut / thrust / wall / water / landing ends it); the crouch-walk steps with the distance crept (`creep_ph`). Pictures + test: `tools/shot_ink_ninja_moves.gd`.

@@ -10,10 +10,11 @@ const HOW := [
 	"Tap 💧 Pour. The tap lets out the water, which falls and flows. Fill the glass up to the dashed line to win.",
 	"Ink is limited: the bar at the top shows what is left. ↶ removes your last line, 🧽 Clear removes them all (before you pour).",
 	"Stars: 3 using at most half the ink, 2 using at most 80%, 1 otherwise.",
-	"💡 Show a line draws a faint guide you can trace (3 helps; one comes back 24 hours after the last use).",
+	"💡 Show a line draws a faint guide you can trace.",
 	"Some levels have funnels, tubes and gates. A pressure plate flips the gate of its colour once a few drops rest on it: a closed gate opens, an open one shuts.",
-	"⏸ pauses; Resume on the Landing brings back your lines (a pour starts again).",
 	"LEVELS on the Landing shows the pipe map: tap a droplet to replay any level you have reached. Signed in, your progress is kept in the cloud too.",
+	"A level solved with a 💡 opens the next one, but wins no stars and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. Your lines are kept; a pour starts again.",
 ]
 const TIPS := [
 	"A gentle slope keeps the water together; a steep one splashes.",

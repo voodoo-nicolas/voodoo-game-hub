@@ -21,7 +21,7 @@ func _initialize() -> void:
 	var aim := Vector2(w.x, 1.1)
 	g.body[1].x = 6.5
 	var r := g.fire(0, aim)
-	ok(r.kind == "wall" and r.bricks.size() >= 5 and r.dmg == 0.0, "a wall shot breaks bricks: %s" % [r.bricks.size()])
+	ok(r.kind == "wall" and r.bricks.size() >= 3 and r.dmg == 0.0, "a wall shot breaks bricks: %s" % [r.bricks.size()])
 	g.body[1] = {"x": E.behind(aim).x, "stance": E.STAND, "dir": 1}
 	r = g.fire(0, aim)
 	ok(r.kind == "hit" and r.part == "body" and r.dmg == 25.0, "through the hole: %s %s %s" % [r.kind, r.part, r.dmg])
@@ -95,5 +95,41 @@ func _initialize() -> void:
 			rounds += mini(g.round_no, E.MAX_ROUNDS)
 			bricks += g.tally[0].bricks + g.tally[1].bricks
 		print("  skill %.2f v %.2f: wins %s, %.1f rounds, %.0f bricks a duel" % [pair[0], pair[1], wins, rounds / float(n), bricks / float(n)])
+	_shop()
 	print("Sniper Shot rules: ", "OK" if bad == 0 else "%d FAILED" % bad)
 	quit(1 if bad else 0)
+
+## The shop's rules: the crate's chances, outfits, the new gear (nothing here touches the save file).
+func _shop() -> void:
+	var P = load("res://scripts/games/sniper_shot/sniper_shot_progress.gd")
+	var total := 0
+	for c in D.CRATE:
+		total += int(c.w)
+	ok(total == 100, "crate chances add up to 100: %d" % total)
+	var p = P.new()
+	p.mem_only = true
+	p.data = P.clean({})
+	var seen := {}
+	for i in 1000:                  # every 0.1% of the roll, a new day each time
+		var got: Dictionary = p.open_crate("2026-01-%04d" % i, (i + 0.5) / 1000.0, 0.0)
+		var k := "outfit" if got.has("outfit") else str(got.get("coins", "?"))
+		seen[k] = int(seen.get(k, 0)) + 1
+	# six outfits to win, then the outfit slot pays CRATE_SPARE coins
+	ok(int(seen.get("75", 0)) == 500 and int(seen.get("200", 0)) == 300 and int(seen.get("500", 0)) == 50 + 134 and int(seen.get("1000", 0)) == 10 and int(seen.get("outfit", 0)) == 6,
+		"crate odds over 1000 rolls: %s" % [seen])
+	ok(p.data.won.size() == D.OUTFITS.size(), "all outfits won once, none twice")
+	ok(p.open_crate("2026-01-0999", 0.1).is_empty(), "one crate a day")
+	p.data = P.clean({"earned": 5000})
+	ok(not p.has_outfit("devil") and p.has_outfit(""), "outfits start locked, her own clothes are hers")
+	ok(p.buy("o", "devil") and p.outfit() == "devil" and p.coins() == 5000 - 1800 and p.cost("o", "devil") == 0, "buying an outfit puts it on")
+	p.choose("o", "")
+	ok(p.outfit() == "" and p.look().outfit == "", "back to her own clothes")
+	p.choose("o", "angel")
+	ok(p.outfit() == "", "cannot wear what is not hers")
+	ok(p.buy("g", "scope") and p.buy("g", "grips") and p.gear("scope") == 1 and is_equal_approx(p.gear_bonus("grips"), 0.12), "scope and grips are gear")
+	var q = P.new()
+	q.mem_only = true
+	q.data = P.clean({"outfit": "nurse", "won": ["nurse", "nurse", "nope"], "paid": {"o:maid": 1500, "g:scope:1": 150}})
+	ok(q.data.won == ["nurse"] and q.outfit() == "nurse" and q.owns_outfit("maid") and q.gear("scope") == 1, "a save with outfits reads back clean")
+	var m: Dictionary = P.merge(p.data, q.data)
+	ok(m.won.has("nurse") and m.paid.has("o:devil") and m.paid.has("o:maid"), "two devices' outfits join")

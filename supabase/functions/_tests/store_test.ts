@@ -62,7 +62,7 @@ async function code(p: Promise<unknown>): Promise<string | null> {
 Deno.test("product ids and subscription states", () => {
   assertEquals(gameOf("game_chess_monthly"), "chess");
   assertEquals(gameOf("game_voodoo_iq_monthly"), "voodoo_iq");
-  assertEquals(gameOf("game_chess_monthly"), "");
+  assertEquals(gameOf("game_chess"), "");
   assertEquals(gameOf("hub_monthly"), "");
   assertEquals(gameOf("game_Chess_monthly"), "");
   assertEquals(subState("SUBSCRIPTION_STATE_IN_GRACE_PERIOD"), "grace");

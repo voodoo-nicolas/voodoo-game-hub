@@ -4,7 +4,14 @@ extends Node3D
 ## (road_rage_tracks.gd): the road ribbon, kerbs, shoulders, barriers, banks, a start arch, boost
 ## pads, item boxes, scenery for six themes (as MultiMeshes), the karts and whatever is flying or
 ## lying on the road. It only SHOWS the race: road_rage_engine.gd decides everything.
-## Shapes are vertex-coloured boxes, tubes and balls merged into a few meshes (no model files).
+## Shapes are vertex-coloured boxes, tubes and balls merged into a few meshes; trees, rocks and
+## plants come from the model library (games/road_rage/models/, baked into the same meshes by
+## model(); a missing file falls back to the old code-built shape).
+##
+## Look pass 2026-12-25 (owner: "make all the graphics better"): vertex colours are read as sRGB
+## (they were read as linear, which is what made every colour pastel), the sun casts shadows,
+## shining parts bloom, the ground and the road have a grain, clouds or stars in the sky, hills on
+## the horizon, rounded shapes (rbox) for vehicles. `quality` picks how much of it a device gets.
 
 const Tracks = preload("res://scripts/games/road_rage/road_rage_tracks.gd")
 const Eng = preload("res://scripts/games/road_rage/road_rage_engine.gd")
@@ -56,6 +63,18 @@ var _pad_mat: StandardMaterial3D
 var _box_mat: StandardMaterial3D
 var _floor_mat: StandardMaterial3D
 var _wheel_mesh: ArrayMesh
+## 2 = a PC with a real graphics card, 1 = phones and weak built-in chips, 0 = the web build.
+## RR_QUALITY in the environment overrides it (review shots).
+var quality := 2
+var _car: StandardMaterial3D        # vehicles: the same vertex colours, with a shine
+var _ground: StandardMaterial3D     # shoulders, banks: vertex colour x a grain
+var _grain: ImageTexture
+var _blob: ImageTexture             # a soft round spot (shadows under karts, dust)
+var _box_mesh: ArrayMesh            # the item box
+var _flame_mesh: ArrayMesh
+const MODELS := "res://games/road_rage/models/"
+static var _model_cache := {}       # model name -> [[PackedVector3Array, PackedVector3Array, Color, bool leaf]...]
+static var _sky_cache := {}         # "day" / "night" -> ImageTexture
 var _env: Environment
 var _sun: DirectionalLight3D
 var _obj_meshes := {}
@@ -63,19 +82,46 @@ var _sectors: Array = []    # the Viral Lap: one palette per stretch (empty on e
 var _now: Dictionary = {}   # the sky / light / fog showing now (eased towards the stretch the camera is in)
 
 func _ready() -> void:
+	var gpu := RenderingServer.get_video_adapter_name()
+	if OS.has_feature("web") or str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "")) == "gl_compatibility":
+		quality = 0
+	elif OS.has_feature("mobile") or ("Intel" in gpu and ("UHD" in gpu or "HD Graphics" in gpu)):
+		quality = 1
+	if OS.get_environment("RR_QUALITY") != "":
+		quality = clampi(int(OS.get_environment("RR_QUALITY")), 0, 2)
 	_lit = StandardMaterial3D.new()
 	_lit.vertex_color_use_as_albedo = true
+	_lit.vertex_color_is_srgb = true     # the colours in this game are written as seen (they were read as linear: pastel)
 	_lit.roughness = 0.9
 	_lit.metallic_specular = 0.0     # no sky sheen: it washed every colour out to pastel
 	_lit.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_car = _lit.duplicate()
+	_car.roughness = 0.38            # paint: a highlight from the sun only (the sky is not mirrored)
+	_car.metallic_specular = 0.55
+	if quality > 0:
+		_car.rim_enabled = true
+		_car.rim = 0.35
+		_car.rim_tint = 0.4
+	_grain = _make_grain()
+	_ground = _lit.duplicate()
+	_ground.roughness = 1.0
+	_ground.albedo_texture = _grain
+	_ground.uv1_triplanar = true
+	_ground.uv1_world_triplanar = true
+	_ground.uv1_scale = Vector3.ONE * 0.085
+	_ground.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_glow = StandardMaterial3D.new()
 	_glow.vertex_color_use_as_albedo = true
+	_glow.vertex_color_is_srgb = true
 	_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_glow.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if quality > 0:
+		_glow.albedo_color = Color(1.7, 1.7, 1.7)   # brighter than white: these parts bloom
 	_pad_mat = _glow.duplicate()
 	_box_mat = StandardMaterial3D.new()
 	_box_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_box_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_box_mat.vertex_color_use_as_albedo = true
 	_box_mat.albedo_color = Color(1, 0.8, 0.2, 0.75)
 	var we := WorldEnvironment.new()
 	_env = Environment.new()
@@ -87,23 +133,43 @@ func _ready() -> void:
 	_env.fog_sky_affect = 0.25
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR   # filmic turned the flat cartoon colours pastel
+	if quality > 0:
+		_env.glow_enabled = true
+		_env.glow_intensity = 0.7
+		_env.glow_strength = 1.0
+		_env.glow_bloom = 0.0
+		_env.glow_hdr_threshold = 1.05
+		_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	we.environment = _env
 	add_child(we)
 	_sun = DirectionalLight3D.new()
 	_sun.rotation_degrees = Vector3(-52, 35, 0)
-	_sun.shadow_enabled = false
+	# the sun's shadows: far and in two steps on a strong PC, short and plain on a phone, none on the web
+	_sun.shadow_enabled = quality > 0
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality == 2 else DirectionalLight3D.SHADOW_ORTHOGONAL
+	_sun.directional_shadow_max_distance = 110.0 if quality == 2 else 48.0
+	_sun.shadow_bias = 0.06
+	_sun.shadow_normal_bias = 1.2
+	_sun.shadow_opacity = 0.62
+	_sun.shadow_blur = 1.2
 	add_child(_sun)
 	_wheel_mesh = _make_wheel()
+	_box_mesh = _make_box_mesh()
+	var fst := new_st()
+	cyl(fst, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3.ZERO), 0.2, 0.0, 1.0, Color("ff8a1a"), 8)
+	cyl(fst, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, 0, -0.02)), 0.11, 0.0, 0.7, Color("fff3b0"), 8)
+	_flame_mesh = fst.commit()
 	# a soft round puff, painted once
 	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
 	for y in 32:
 		for x in 32:
 			var r := Vector2(x - 15.5, y - 15.5).length() / 15.5
 			img.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - r, 0.0, 1.0) * clampf(1.6 - r, 0.0, 1.0)))
+	_blob = ImageTexture.create_from_image(img)
 	_puff_mat = StandardMaterial3D.new()
 	_puff_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_puff_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_puff_mat.albedo_texture = ImageTexture.create_from_image(img)
+	_puff_mat.albedo_texture = _blob
 	_puff_mat.vertex_color_use_as_albedo = true
 	_puff_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	_puff_mat.billboard_keep_scale = true
@@ -111,6 +177,40 @@ func _ready() -> void:
 	_puff_mesh.size = Vector2(1.0, 1.0)
 	_clod_mesh = BoxMesh.new()
 	_clod_mesh.size = Vector3.ONE * 0.1
+
+## The grain of grass, sand, snow and tarmac: a grey picture near white that tiles, laid over the
+## ground's own colour (bigger blotches plus a fine speckle).
+func _make_grain() -> ImageTexture:
+	var n := 128
+	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	var cells: Array = []
+	for i in 64:
+		cells.append(rng.randf())
+	for y in n:
+		for x in n:
+			# two layers of tiling value noise (8 and 4 cells across), then a speckle
+			var v := 0.0
+			for layer in [[8, 0.6], [4, 0.4]]:
+				var c: int = layer[0]
+				var fx := float(x) * c / n
+				var fy := float(y) * c / n
+				var x0 := int(fx) % c
+				var y0 := int(fy) % c
+				var tx := fx - int(fx)
+				var ty := fy - int(fy)
+				tx = tx * tx * (3.0 - 2.0 * tx)
+				ty = ty * ty * (3.0 - 2.0 * ty)
+				var a: float = cells[(y0 * c + x0) % 64]
+				var b: float = cells[(y0 * c + (x0 + 1) % c) % 64]
+				var d: float = cells[(((y0 + 1) % c) * c + x0) % 64]
+				var e: float = cells[(((y0 + 1) % c) * c + (x0 + 1) % c) % 64]
+				v += lerpf(lerpf(a, b, tx), lerpf(d, e, tx), ty) * float(layer[1])
+			var g := 0.8 + 0.2 * v - 0.07 * rng.randf()
+			img.set_pixel(x, y, Color(g, g, g))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 # ---------- shape helpers (vertex-coloured, into a SurfaceTool) ----------
 
@@ -135,20 +235,59 @@ static func box(st: SurfaceTool, xf: Transform3D, size: Vector3, col: Color) -> 
 		[Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)], [Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)],
 		[Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)], [Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)],
 		[Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)], [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 1, 0)]]
+	var tall := size.y > 1.6   # walls and towers grow darker towards the ground
 	for f in faces:
 		var n: Vector3 = f[0]
 		var u: Vector3 = f[1] * h
 		var v: Vector3 = f[2] * h
 		var c: Vector3 = n * h
 		var shade := col if n.y > 0.5 else (col.darkened(0.28) if n.y < -0.5 else col.darkened(0.1 + 0.08 * absf(n.x)))
+		var low := shade.darkened(0.16) if tall and absf(n.y) < 0.5 else shade
 		var wn := (xf.basis * n).normalized()
 		for p in [c - u - v, c + u - v, c + u + v, c - u - v, c + u + v, c - u + v]:
-			st.set_color(shade)
+			st.set_color(low if p.y < 0.0 else shade)
 			st.set_normal(wn)
 			st.add_vertex(xf * p)
 
+## A box with rounded edges (radius `r`): each face is a 3 x 3 grid whose outer rows bend round the
+## edge, with smooth normals, so the light rolls over it. Vehicles are made of these.
+static func rbox(st: SurfaceTool, xf: Transform3D, size: Vector3, col: Color, r: float = 0.08) -> void:
+	var h := size / 2.0
+	r = minf(r, minf(h.x, minf(h.y, h.z)) * 0.96)
+	var inner := h - Vector3(r, r, r)
+	for axis in 3:
+		var ua := (axis + 1) % 3
+		var va := (axis + 2) % 3
+		var us := [-h[ua], -inner[ua], inner[ua], h[ua]]
+		var vs := [-h[va], -inner[va], inner[va], h[va]]
+		for sgn in [-1.0, 1.0]:
+			var pts: Array = []
+			var nrm: Array = []
+			var cols: Array = []
+			for iv in 4:
+				for iu in 4:
+					var p := Vector3.ZERO
+					p[axis] = sgn * h[axis]
+					p[ua] = us[iu]
+					p[va] = vs[iv]
+					var c := Vector3(clampf(p.x, -inner.x, inner.x), clampf(p.y, -inner.y, inner.y), clampf(p.z, -inner.z, inner.z))
+					var n := (p - c).normalized()
+					pts.append(xf * (c + n * r))
+					nrm.append((xf.basis * n).normalized())
+					# the old box's painted light, bent round the corners: top bright, sides a little darker, underside dark
+					cols.append(col.darkened(0.28 * maxf(-n.y, 0.0) + (0.1 + 0.08 * absf(n.x)) * (1.0 - absf(n.y))))
+			for iv in 3:
+				for iu in 3:
+					var i0 := iv * 4 + iu
+					for k in [i0, i0 + 1, i0 + 5, i0, i0 + 5, i0 + 4]:
+						st.set_color(cols[k])
+						st.set_normal(nrm[k])
+						st.add_vertex(pts[k])
+
 ## A tube / cone standing on y = 0 (r1 at the bottom, r2 at the top), with a lid when r2 > 0.
 static func cyl(st: SurfaceTool, xf: Transform3D, r1: float, r2: float, h: float, col: Color, seg: int = 8) -> void:
+	var foot := col.darkened(0.14) if h > 1.2 else col   # tall things stand in their own shade
+	var slope := (r1 - r2) / maxf(h, 0.001)              # a cone's sides lean: so do its normals
 	for s in seg:
 		var a0 := TAU * s / seg
 		var a1 := TAU * (s + 1) / seg
@@ -156,9 +295,10 @@ static func cyl(st: SurfaceTool, xf: Transform3D, r1: float, r2: float, h: float
 		var d1 := Vector3(cos(a1), 0, sin(a1))
 		var pts := [d0 * r1, d1 * r1, d1 * r2 + Vector3(0, h, 0), d0 * r1, d1 * r2 + Vector3(0, h, 0), d0 * r2 + Vector3(0, h, 0)]
 		var nrm := [d0, d1, d1, d0, d1, d0]
+		var low := [true, true, false, true, false, false]
 		for i in 6:
-			st.set_color(col)
-			st.set_normal((xf.basis * nrm[i]).normalized())
+			st.set_color(foot if low[i] else col)
+			st.set_normal((xf.basis * ((nrm[i] as Vector3) + Vector3(0, slope, 0))).normalized())
 			st.add_vertex(xf * pts[i])
 		if r2 > 0.0:
 			for p in [Vector3(0, h, 0), d0 * r2 + Vector3(0, h, 0), d1 * r2 + Vector3(0, h, 0)]:
@@ -167,6 +307,9 @@ static func cyl(st: SurfaceTool, xf: Transform3D, r1: float, r2: float, h: float
 				st.add_vertex(xf * p)
 
 static func ball(st: SurfaceTool, xf: Transform3D, r: float, col: Color, seg: int = 8, rings: int = 5) -> void:
+	# a little rounder than asked, and shaded from a bright crown to a darker underside
+	seg += 2
+	rings += 1
 	for i in rings:
 		var p0 := PI * i / rings
 		var p1 := PI * (i + 1) / rings
@@ -176,9 +319,145 @@ static func ball(st: SurfaceTool, xf: Transform3D, r: float, col: Color, seg: in
 			var q := [Vector3(sin(p0) * cos(a0), cos(p0), sin(p0) * sin(a0)), Vector3(sin(p0) * cos(a1), cos(p0), sin(p0) * sin(a1)),
 				Vector3(sin(p1) * cos(a1), cos(p1), sin(p1) * sin(a1)), Vector3(sin(p1) * cos(a0), cos(p1), sin(p1) * sin(a0))]
 			for k in [0, 1, 2, 0, 2, 3]:
-				st.set_color(col)
+				var up: float = (q[k] as Vector3).y
+				st.set_color(col.lightened(0.07 * up) if up > 0.0 else col.darkened(-0.2 * up))
 				st.set_normal((xf.basis * q[k]).normalized())
 				st.add_vertex(xf * (q[k] * r))
+
+## A ring (a tyre, a steering wheel, a hoop) lying flat round the y axis: `r` to the middle of the
+## tube, `t` the tube's own radius.
+static func ring(st: SurfaceTool, xf: Transform3D, r: float, t: float, col: Color, seg: int = 14, sides: int = 6) -> void:
+	for s in seg:
+		for k in sides:
+			var q: Array = []
+			var nn: Array = []
+			for c in [[s, k], [s + 1, k], [s + 1, k + 1], [s, k + 1]]:
+				var a: float = TAU * float(c[0]) / seg
+				var b: float = TAU * float(c[1]) / sides
+				var n := Vector3(cos(a) * cos(b), sin(b), sin(a) * cos(b))
+				q.append(Vector3(cos(a) * r, 0, sin(a) * r) + n * t)
+				nn.append(n)
+			for i in [0, 1, 2, 0, 2, 3]:
+				st.set_color(col)
+				st.set_normal((xf.basis * nn[i]).normalized())
+				st.add_vertex(xf * q[i])
+
+## A tube from point a to point b (an arm, a pipe, a strut).
+static func rod(st: SurfaceTool, a: Vector3, b: Vector3, r: float, col: Color, seg: int = 6, r2: float = -1.0) -> void:
+	var d := b - a
+	var up := d.normalized()
+	var side := up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.FORWARD).normalized()
+	cyl(st, Transform3D(Basis(side, up, side.cross(up)), a), r, r if r2 < 0.0 else r2, d.length(), col, seg)
+
+## A model from the library (games/road_rage/models/<name>.glb), added to `st` like any other
+## shape: its triangles take their material's colour as vertex colours, so it is lit, dimmed and
+## instanced exactly like the code-built scenery. `leaf`: another colour for its leaves (blossom,
+## autumn). Returns false when the file is not there (the caller then builds its old shape).
+static func model(st: SurfaceTool, name: String, xf: Transform3D, dim: float = 0.0, leaf = null) -> bool:
+	if not _model_cache.has(name):
+		_model_cache[name] = _read_model(name)
+	var parts: Array = _model_cache[name]
+	if parts.is_empty():
+		return false
+	var box: AABB = _model_cache[name + "#box"]
+	for part in parts:
+		var col: Color = part[2]
+		var kind: int = part[3]   # 0 = wood, rock, snow...; 1 = leaves; 2 = the darker leaves; 3 = the lighter ones
+		if kind > 0:
+			# the pack's greens are dull: every leaf takes the theme's colour (or the model's own, brightened)
+			var want: Color = leaf if leaf != null else Color("4aa544")
+			col = want if kind == 1 else (want.darkened(0.22) if kind == 2 else want.lightened(0.18))
+		col = col.darkened(dim)
+		var vs: PackedVector3Array = part[0]
+		var ns: PackedVector3Array = part[1]
+		for i in vs.size():
+			# crowns are lit from above: the foot of the model a little darker
+			var up := clampf((vs[i].y - box.position.y) / maxf(box.size.y, 0.01), 0.0, 1.0)
+			st.set_color(col.darkened(0.2 * (1.0 - up)))
+			st.set_normal((xf.basis * ns[i]).normalized())
+			st.add_vertex(xf * vs[i])
+	return true
+
+## The same, stood on the ground at (x, z) and scaled so it is `h` metres tall.
+static func plant(st: SurfaceTool, name: String, h: float, dim: float = 0.0, leaf = null, x: float = 0.0, z: float = 0.0, yaw: float = 0.0) -> bool:
+	if not _model_cache.has(name):
+		_model_cache[name] = _read_model(name)
+	if (_model_cache[name] as Array).is_empty():
+		return false
+	var box: AABB = _model_cache[name + "#box"]
+	var k := h / maxf(box.size.y, 0.01)
+	var mid := box.position + box.size / 2.0
+	var b := Basis(Vector3.UP, yaw).scaled(Vector3(k, k, k))
+	return model(st, name, Transform3D(b, Vector3(x, 0, z) - b * Vector3(mid.x, box.position.y, mid.z)), dim, leaf)
+
+static func _read_model(name: String) -> Array:
+	var path := MODELS + name + ".glb"
+	if not ResourceLoader.exists(path):
+		return []
+	var scene := load(path) as PackedScene
+	if scene == null:
+		return []
+	var root := scene.instantiate()
+	var parts: Array = []
+	var box := AABB()
+	var first := true
+	var todo: Array = [[root, Transform3D.IDENTITY]]
+	while not todo.is_empty():
+		var it: Array = todo.pop_back()
+		var node: Node = it[0]
+		var xf: Transform3D = it[1]
+		if node is Node3D:
+			xf = xf * (node as Node3D).transform
+		if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+			var mesh: Mesh = (node as MeshInstance3D).mesh
+			for si in mesh.get_surface_count():
+				var arr: Array = mesh.surface_get_arrays(si)
+				var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var norms = arr[Mesh.ARRAY_NORMAL]
+				var idx = arr[Mesh.ARRAY_INDEX]
+				var mat := mesh.surface_get_material(si)
+				var col := Color(0.6, 0.6, 0.6)
+				if mat is BaseMaterial3D:
+					col = (mat as BaseMaterial3D).albedo_color
+				var mname := (str(mat.resource_name) if mat != null else "").to_lower()
+				var kind := 0
+				if mname in ["green", "orange"]:
+					kind = 1
+				elif mname == "darkgreen":
+					kind = 2
+				elif mname == "lightorange":
+					kind = 3
+				elif mname == "snow":
+					col = Color("f4f8ff")
+				elif mname in ["wood", "coconuts"]:
+					col = Color("7a5230") if mname == "wood" else Color("5a3a22")
+				elif mname == "rock":
+					col = Color("8a8f96")
+				elif mname == "yellow":
+					col = Color("f0c83a")
+				elif mname == "cyan":
+					col = Color("e85a8a")    # the flowers' other colour: pink reads better than the pack's dark teal
+				elif mname == "white":
+					col = Color("efe9dc")
+				var vs := PackedVector3Array()
+				var ns := PackedVector3Array()
+				var count: int = idx.size() if idx != null and idx.size() > 0 else verts.size()
+				for i in count:
+					var vi: int = idx[i] if idx != null and idx.size() > 0 else i
+					var v: Vector3 = xf * verts[vi]
+					vs.append(v)
+					ns.append((xf.basis * (norms[vi] if norms != null and norms.size() > vi else Vector3.UP)).normalized())
+					if first:
+						box = AABB(v, Vector3.ZERO)
+						first = false
+					else:
+						box = box.expand(v)
+				parts.append([vs, ns, Color(col.r, col.g, col.b), kind])
+		for ch in node.get_children():
+			todo.append([ch, xf])
+	root.free()
+	_model_cache[name + "#box"] = box
+	return parts
 
 static func at(x: float, y: float, z: float) -> Transform3D:
 	return Transform3D(Basis.IDENTITY, Vector3(x, y, z))
@@ -250,15 +529,13 @@ func load_race(p_engine) -> void:
 			_sectors.append(_skinned(sp, "viral"))
 	_now = (pal as Dictionary).duplicate()
 	_apply_sky(_now)
+	_sky_cover()
 	_build_road()
 	_build_floor()
 	_build_scenery()
+	_build_backdrop()
 	for b in engine.boxes:
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3.ONE * 1.5
-		mi.mesh = bm
-		mi.material_override = _box_mat
+		var mi := _item_box(_box_mat)
 		mi.position = (b.pos as Vector3) + Vector3(0, 1.3, 0)
 		_root.add_child(mi)
 		box_nodes.append(mi)
@@ -306,13 +583,17 @@ func _apply_sky(p: Dictionary) -> void:
 	sky.sky_horizon_color = p.hz
 	sky.ground_horizon_color = p.hz
 	sky.ground_bottom_color = (p.hz as Color).darkened(0.3)
-	_env.ambient_light_color = (p.hz as Color).lerp(Color.WHITE, 0.6)
-	_env.ambient_light_energy = 0.4 if (track.theme in ["city", "lava"] or _voodoo() or float(p.sun_e) < 1.0) else 0.45
+	# (before the look pass, with colours read as linear: ambient 0.4 / 0.45, sun x 0.72)
+	var night: bool = track.theme in ["city", "lava"] or _voodoo() or float(p.sun_e) < 1.0
+	_env.ambient_light_color = (p.sky as Color).lerp(p.hz, 0.5).lerp(Color.WHITE, 0.55)
+	_env.ambient_light_energy = 0.62 if night else 0.55
 	_env.fog_light_color = p.fog
 	_env.fog_density = p.fog_d
 	_sun.light_color = p.sun
-	_sun.light_energy = float(p.sun_e) * 0.72
-	if _floor_mat != null and _floor_mat.albedo_texture == null:
+	_sun.light_energy = float(p.sun_e) * (1.0 if night else 0.92)
+	if not _sectors.is_empty():   # the Viral Lap: its stars fade out over the stretches by day
+		sky.sky_cover_modulate = Color.WHITE * clampf(1.0 - (p.sky as Color).get_luminance() * 5.0, 0.0, 1.0)
+	if _floor_mat != null and _floor_mat.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
 		_floor_mat.albedo_color = p.ground
 
 ## The ground colours at sample i: the track's own, or on the Viral Lap those of the stretch it is
@@ -330,6 +611,122 @@ func _pal_at(i: int) -> Dictionary:
 	var b: Dictionary = _sectors[(s0 + 1) % _sectors.size()]
 	return {"ground": (a.ground as Color).lerp(b.ground, u), "shoulder": (a.shoulder as Color).lerp(b.shoulder, u)}
 
+## Clouds by day, stars by night: a picture wrapped round the sky (added to its colours). Painted
+## once per kind and kept.
+func _sky_cover() -> void:
+	var sky: ProceduralSkyMaterial = _env.sky.sky_material
+	var night: bool = (pal.sky as Color).get_luminance() < 0.2
+	var key := "night" if night else "day"
+	if not _sky_cache.has(key):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 99
+		var img: Image
+		if night:
+			img = Image.create(1024, 512, false, Image.FORMAT_RGB8)
+			img.fill(Color.BLACK)
+			for i in 700:
+				var up := rng.randf()                      # how high: more stars overhead than at the rim
+				var y := int((1.0 - up) * 250.0)
+				var x := rng.randi_range(0, 1023)
+				var b := rng.randf_range(0.35, 1.0)
+				img.set_pixel(x, y, Color(b, b, b * rng.randf_range(0.8, 1.0)))
+				if b > 0.85:
+					img.set_pixel((x + 1) % 1024, y, Color(b, b, b) * 0.6)
+					img.set_pixel(x, mini(y + 1, 511), Color(b, b, b) * 0.6)
+		else:
+			# soft heaps of cloud, thicker towards the horizon: noise read on the sky's own sphere, so no seam
+			var noise := FastNoiseLite.new()
+			noise.seed = 7
+			noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+			noise.fractal_octaves = 4
+			noise.frequency = 1.0
+			img = Image.create(256, 128, false, Image.FORMAT_RGB8)
+			img.fill(Color.BLACK)
+			for y in 64:
+				var el := (0.5 - (y + 0.5) / 128.0) * PI    # 90 degrees at the top row, 0 at the horizon
+				var band := clampf(el / 0.14, 0.0, 1.0) * clampf((1.45 - el) / 0.5, 0.0, 1.0)
+				for x in 256:
+					var az := TAU * x / 256.0
+					var d := Vector3(cos(el) * cos(az), sin(el) * 2.6, cos(el) * sin(az))
+					var v := noise.get_noise_3dv(d * 1.7) * 0.5 + 0.5
+					var c := smoothstep(0.5, 0.74, v) * band
+					img.set_pixel(x, y, Color(c, c, c))
+		_sky_cache[key] = ImageTexture.create_from_image(img)
+	sky.sky_cover = _sky_cache[key]
+	sky.sky_cover_modulate = Color(0.9, 0.9, 1.0) if night else (pal.hz as Color).lerp(Color.WHITE, 0.6) * 0.5
+
+## Hills (or a skyline, or crags) all round, far off, in the haze: the land no longer ends in a ruler line.
+func _build_backdrop() -> void:
+	var theme := str(track.theme)
+	if theme in ["sky", "tropical"]:
+		return
+	var st := new_st()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 501 + int(track.index)
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for p in track.pos:
+		lo = lo.min(Vector2(p.x, p.z))
+		hi = hi.max(Vector2(p.x, p.z))
+	var mid := (lo + hi) / 2.0
+	var rad := (hi - lo).length() / 2.0 + 330.0
+	var base: Color = (pal.ground as Color).lerp(pal.hz, 0.35)
+	if theme in ["city", "newyork", "viral"]:
+		base = Color("1a1d33") if theme != "newyork" else Color("6a7080")
+	elif theme == "lava":
+		base = Color("1c100e")
+	elif theme in ["snow", "mountain"]:
+		base = Color("8fa3bd") if theme == "snow" else Color("5f7a66")
+	if _voodoo():
+		base = base.darkened(0.6).lerp(Color("2a0f3a"), 0.3)
+	var n := 40
+	for i in n:
+		var a := TAU * (i + rng.randf_range(-0.3, 0.3)) / n
+		var c := Vector3(mid.x + cos(a) * rad * rng.randf_range(0.95, 1.25), float(pal.floor) - 3.0, mid.y + sin(a) * rad * rng.randf_range(0.95, 1.25))
+		var col := base.darkened(rng.randf_range(0.0, 0.14))
+		if theme in ["city", "newyork", "viral"]:
+			var w := rng.randf_range(30.0, 60.0)
+			var h := rng.randf_range(50.0, 150.0)
+			box(st, Transform3D(Basis(Vector3.UP, -a), c + Vector3(0, h / 2.0, 0)), Vector3(w, h, w), col)
+		elif theme in ["lava", "mountain", "snow"]:
+			var h := rng.randf_range(90.0, 190.0)
+			cyl(st, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), c), h * rng.randf_range(0.7, 1.0), 0.0, h, col, 6)
+			if theme != "lava":
+				cyl(st, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), c + Vector3(0, h * 0.62, 0)), h * 0.3, 0.0, h * 0.385, Color("f4f8ff").darkened(0.5 if _voodoo() else 0.0), 6)
+		else:
+			var h := rng.randf_range(35.0, 80.0)
+			ball(st, Transform3D(Basis.from_scale(Vector3(rng.randf_range(1.8, 3.2), 1.0, rng.randf_range(1.8, 3.2))), c), h, col, 9, 4)
+	var mi := _mesh(st, _lit)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## An item box: a rounded crystal cube with a "?" on every side. `mat` colours it (the real ones
+## run through the rainbow; a Decoy Crate stays a touch too red).
+func _item_box(mat: StandardMaterial3D) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _box_mesh
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var core := MeshInstance3D.new()   # the white "?" marks, drawn over the see-through cube
+	core.mesh = _box_mesh.get_meta("marks")
+	core.material_override = _glow
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_child(core)
+	return mi
+
+func _make_box_mesh() -> ArrayMesh:
+	var st := new_st()
+	rbox(st, Transform3D.IDENTITY, Vector3.ONE * 1.55, Color(1, 1, 1, 1), 0.28)
+	var mesh := st.commit()
+	# a "?" from small blocks on each of the four upright sides (and a dot under it)
+	var q := new_st()
+	var strokes := [[-0.22, 0.38, 0.2, 0.14], [0.0, 0.5, 0.3, 0.14], [0.22, 0.36, 0.14, 0.3], [0.1, 0.14, 0.2, 0.14], [0.0, 0.0, 0.14, 0.24], [0.0, -0.4, 0.16, 0.16]]
+	for face in 4:
+		var b := Basis(Vector3.UP, face * PI / 2.0)
+		for sq in strokes:
+			box(q, Transform3D(b, b * Vector3(float(sq[0]), float(sq[1]) - 0.05, 0.79)), Vector3(float(sq[2]), float(sq[3]), 0.03), Color(0.6, 0.6, 0.6))   # x1.7 in the glow material: white, no flare
+	mesh.set_meta("marks", q.commit())
+	return mesh
+
 func _edge(i: int, d: float, lift: float = 0.0) -> Vector3:
 	var p := Tracks.at(track, i, d)
 	p.y += lift
@@ -344,6 +741,7 @@ func _build_road() -> void:
 	var road := new_st()
 	var lit := new_st()
 	var glow := new_st()
+	var gnd := new_st()    # shoulders and banks: their colour x the grain
 	for i in n:
 		var v0 := float(i) * float(track.step) / 8.0
 		var v1 := float(i + 1) * float(track.step) / 8.0
@@ -363,17 +761,29 @@ func _build_road() -> void:
 				if _voodoo():
 					kerb = Color("39ff14") if stripe else Color("140a1c")
 				quad(lit, _edge(i, s * half, 0.05), _edge(i, s * (half + 1.2), 0.05), _edge(i + 1, s * (half + 1.2), 0.05), _edge(i + 1, s * half, 0.05), kerb, Vector3.UP)
-				quad(lit, e0, _edge(i, s * limit), _edge(i + 1, s * limit), e1, gp.shoulder, Vector3.UP)
-				# tyre barrier, then the bank down to the land
+				# the shoulder: a worn strip beside the kerb, then its own colour
+				var worn: Color = (gp.shoulder as Color).lerp(pal.road, 0.35)
+				quad(gnd, _edge(i, s * (half + 1.2)), _edge(i, s * (half + 2.6)), _edge(i + 1, s * (half + 2.6)), _edge(i + 1, s * (half + 1.2)), worn, Vector3.UP)
+				quad(gnd, _edge(i, s * (half + 2.6)), _edge(i, s * limit), _edge(i + 1, s * limit), _edge(i + 1, s * (half + 2.6)), gp.shoulder, Vector3.UP)
+				# the barrier (red and white blocks with a pale cap, a dark foot), then the bank down to the land
+				# (before the look pass: one flat strip, tyre-black and white by turns)
 				var b0 := _edge(i, s * limit)
 				var b1 := _edge(i + 1, s * limit)
-				var tyre := Color("2b2b33") if stripe else Color("d9d9de")
-				quad(lit, b0, b1, b1 + Vector3(0, 1.0, 0), b0 + Vector3(0, 1.0, 0), tyre, Vector3(-track.right[i].x * s, 0, -track.right[i].y * s))
+				var c0 := _edge(i, s * (limit + 0.55))
+				var c1 := _edge(i + 1, s * (limit + 0.55))
+				var block := (Color("d8342a") if stripe else Color("f1f1f1")) if not _voodoo() else (Color("5a1a8a") if stripe else Color("15101c"))
+				var inward := Vector3(-track.right[i].x * s, 0, -track.right[i].y * s)
+				var up1 := Vector3(0, 1.0, 0)
+				var up0 := Vector3(0, 0.22, 0)
+				quad(lit, b0, b1, b1 + up0, b0 + up0, Color("23232b"), inward)
+				quad(lit, b0 + up0, b1 + up0, b1 + up1, b0 + up1, block, inward)
+				quad(lit, b0 + up1, b1 + up1, c1 + up1, c0 + up1, block.lightened(0.25), Vector3.UP)
+				quad(lit, c0, c1, c1 + up1, c0 + up1, block.darkened(0.3), -inward)
 				var o0 := _edge(i, s * (limit + 34.0))
 				var o1 := _edge(i + 1, s * (limit + 34.0))
 				o0.y = floor_y
 				o1.y = floor_y
-				quad(lit, b0, o0, o1, b1, gp.ground)
+				quad(gnd, c0, o0, o1, c1, gp.ground)
 			elif edge == "wall":
 				var w0 := _edge(i, s * (half + 0.3))
 				var w1 := _edge(i + 1, s * (half + 0.3))
@@ -439,27 +849,44 @@ func _build_road() -> void:
 	for z in track.mud:
 		var c := _edge(int(z.i), float(z.d), 0.05)
 		cyl(lit, Transform3D(Basis.IDENTITY, c - Vector3(0, 0.02, 0)), float(z.r), float(z.r) * 0.9, 0.03, pal.mud, 12)
-	# the road's own look: tarmac with white edge lines and a dashed middle
-	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	# the road's own look: grainy tarmac, darker where the wheels run, white edge lines and a dashed
+	# middle (before the look pass: a 64 x 64 picture of flat tarmac)
+	var tw := 128
+	var th := 256
+	var img := Image.create(tw, th, false, Image.FORMAT_RGB8)
 	var base: Color = pal.road
-	for y in 64:
-		for x in 64:
-			var c := base.darkened(0.06 * float((x * 7 + y * 13) % 5) / 4.0)
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 31
+	for y in th:
+		for x in tw:
+			var u := float(x) / (tw - 1)
+			var c := base.darkened(0.1 * rr.randf())
+			if rr.randf() < 0.03:
+				c = base.lightened(0.16)      # a pale stone in the tar
 			if track.theme == "tropical":   # planks
-				c = base.darkened(0.1 * float((y / 8 * 5 + x / 16) % 3) / 2.0 + (0.25 if y % 8 == 0 else 0.0))
-			elif x < 3 or x > 60 or ((x == 31 or x == 32) and y < 30):
-				c = Color("f2f2f2") if track.edge != "fall" else base.lightened(0.5)
+				c = base.darkened(0.1 * float((y / 32 * 5 + x / 32) % 3) / 2.0 + (0.3 if y % 32 < 2 else 0.0) + 0.05 * rr.randf())
+			else:
+				# two worn lanes
+				var lane := maxf(0.0, 1.0 - absf(absf(u - 0.5) - 0.2) / 0.11)
+				c = c.darkened(0.12 * lane)
+				var line: bool = u < 0.035 or u > 0.965 or (absf(u - 0.5) < 0.012 and y < th * 15 / 32)
+				if line and u > 0.012 and u < 0.988:
+					c = (Color("f2f2f2") if track.edge != "fall" else base.lightened(0.5)).darkened(0.08 * rr.randf())
 			img.set_pixel(x, y, c)
 	img.generate_mipmaps()
 	var road_mat := StandardMaterial3D.new()
 	road_mat.albedo_texture = ImageTexture.create_from_image(img)
-	road_mat.roughness = 1.0
+	road_mat.roughness = 0.85
+	road_mat.metallic_specular = 0.25    # a low sun glints off the tar
+	road_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	road_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_mesh(road, road_mat)
+	_mesh(road, road_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mesh(lit, _lit)
-	_mesh(glow, _glow)
+	_mesh(glow, _glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if edge == "grass":
+		_mesh(gnd, _ground).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not track.boosts.is_empty():
-		_mesh(pads, _pad_mat)
+		_mesh(pads, _pad_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## The land (or what lies under a road in the air): one big plane; lava and the cloud sea drift.
 func _build_floor() -> void:
@@ -470,6 +897,11 @@ func _build_floor() -> void:
 	_floor_mat = StandardMaterial3D.new()
 	_floor_mat.albedo_color = pal.ground
 	_floor_mat.roughness = 1.0
+	_floor_mat.albedo_texture = _grain          # the same grain as the banks, so the two meet unseen
+	_floor_mat.uv1_triplanar = true
+	_floor_mat.uv1_world_triplanar = true
+	_floor_mat.uv1_scale = Vector3.ONE * 0.085
+	_floor_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if track.theme in ["lava", "sky", "tropical"]:
 		var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
 		var hot: bool = track.theme == "lava"
@@ -486,10 +918,12 @@ func _build_floor() -> void:
 					c = Color("12061c").lerp(Color("39ff14") if hot else Color("5a2a8a"), w * (0.9 if hot else 0.6))
 				img.set_pixel(x, y, c)
 		img.generate_mipmaps()
-		_floor_mat.albedo_color = Color.WHITE
+		_floor_mat.albedo_color = Color.WHITE if quality == 0 or not hot else Color(1.5, 1.5, 1.5)   # lava glows
 		_floor_mat.albedo_texture = ImageTexture.create_from_image(img)
+		_floor_mat.uv1_triplanar = false
 		_floor_mat.uv1_scale = Vector3(40, 40, 1)
 		_floor_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.material_override = _floor_mat
 	mi.position.y = float(pal.floor) - (0.0 if track.edge != "fall" else 0.0)
 	_root.add_child(mi)
@@ -526,23 +960,33 @@ func _scatter(mesh_lit: SurfaceTool, mesh_glow: SurfaceTool, every: int, chance:
 			xfs.append(Transform3D(b, Vector3(p.x, y, p.z)))
 	_place(mesh_lit, mesh_glow, xfs)
 
-## One mesh (a lit part and / or a glowing part) at many places.
+## One mesh (a lit part and / or a glowing part) at many places. The places come in the order of the
+## lap, so they are cut into groups of neighbours: a group out of sight is not drawn at all.
+## (Before the look pass: one MultiMesh for all of them, always drawn whole.)
+const CHUNK := 40
 func _place(mesh_lit: SurfaceTool, mesh_glow: SurfaceTool, xfs: Array) -> void:
 	if xfs.is_empty():
 		return
 	for pair in [[mesh_lit, _lit], [mesh_glow, _glow]]:
 		if pair[0] == null:
 			continue
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = (pair[0] as SurfaceTool).commit()
-		mm.instance_count = xfs.size()
-		for i in xfs.size():
-			mm.set_instance_transform(i, xfs[i])
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.material_override = pair[1]
-		_root.add_child(mmi)
+		var mesh: ArrayMesh = (pair[0] as SurfaceTool).commit()
+		if mesh.get_surface_count() == 0:
+			continue
+		for c0 in range(0, xfs.size(), CHUNK):
+			var count := mini(CHUNK, xfs.size() - c0)
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mesh
+			mm.instance_count = count
+			for i in count:
+				mm.set_instance_transform(i, xfs[c0 + i])
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.material_override = pair[1]
+			# scenery throws shadows only where there is power to spare
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if quality == 2 and pair[1] == _lit else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_root.add_child(mmi)
 
 ## A gate across the road at each of `samples`: the mesh's x runs across the road, its origin sits
 ## on the centre line (`sink` lowers it: a tower whose feet stand below a raised road).
@@ -594,14 +1038,33 @@ func _build_scenery() -> void:
 		return
 	match str(track.theme):
 		"meadow":
+			# near the road: trees, bushes, rocks and flowers from the model library; further off the
+			# old ball-on-a-stick tree (few corners, and at that distance it reads the same)
 			var tree := new_st()
 			cyl(tree, at(0, 0, 0), 0.35, 0.25, 2.2, Color("7a5230").darkened(dim), 6)
 			ball(tree, at(0, 3.4, 0), 1.9, Color("2f8f3a").darkened(dim), 7, 4)
 			ball(tree, at(0.7, 4.3, 0.3), 1.2, Color("3fa648").darkened(dim), 6, 4)
-			_scatter(tree, null, 2, 0.75, 3.0, 60.0, 0.9, 2.0, "bank", rng)
+			ball(tree, at(-0.8, 3.9, -0.5), 1.3, Color("378f3f").darkened(dim), 6, 4)
+			var oak := new_st()
+			var birch := new_st()
+			if plant(oak, "CommonTree_3", 6.2, dim, Color("3f9f3f")) and plant(birch, "BirchTree_1", 6.8, dim, Color("58b04a")):
+				_scatter(oak, null, 3, 0.7, 3.0, 26.0, 0.8, 1.5, "bank", rng)
+				_scatter(birch, null, 5, 0.6, 3.0, 22.0, 0.8, 1.3, "bank", rng)
+				_scatter(tree, null, 2, 0.6, 26.0, 62.0, 1.0, 2.2, "bank", rng)
+			else:
+				_scatter(tree, null, 2, 0.75, 3.0, 60.0, 0.9, 2.0, "bank", rng)
 			var bush := new_st()
-			ball(bush, Transform3D(Basis.from_scale(Vector3(1.3, 0.8, 1.3)), Vector3(0, 0.5, 0)), 1.0, Color("58b04a").darkened(dim), 6, 3)
+			if not plant(bush, "Bush_1", 1.5, dim, Color("58b04a")):
+				ball(bush, Transform3D(Basis.from_scale(Vector3(1.3, 0.8, 1.3)), Vector3(0, 0.5, 0)), 1.0, Color("58b04a").darkened(dim), 6, 3)
 			_scatter(bush, null, 2, 0.5, 1.5, 30.0, 0.7, 1.6, "bank", rng)
+			var rock := new_st()
+			if plant(rock, "Rock_Moss_1", 1.3, dim, Color("58b04a")):
+				_scatter(rock, null, 5, 0.45, 1.2, 20.0, 0.6, 1.8, "bank", rng)
+			var flowers := new_st()
+			if plant(flowers, "Flowers", 0.7, dim, Color("58b04a")):
+				plant(flowers, "Flowers", 0.6, dim, Color("58b04a"), 1.2, 0.8, 2.0)
+				plant(flowers, "Grass", 0.6, dim, Color("6cc250"), -1.0, 0.5, 1.0)
+				_scatter(flowers, null, 2, 0.55, 0.9, 9.0, 0.8, 1.5, "bank", rng)
 			var stand := new_st()   # a little grandstand with a striped roof
 			box(stand, at(0, 1.5, 0), Vector3(9, 3, 4), Color("c9ced6").darkened(dim))
 			box(stand, at(0, 3.6, 0), Vector3(10, 0.3, 5), Color("e23b2e").darkened(dim))
@@ -611,7 +1074,18 @@ func _build_scenery() -> void:
 			cyl(pine, at(0, 0, 0), 0.3, 0.25, 1.4, Color("6a4a30").darkened(dim), 6)
 			for k in 3:
 				cyl(pine, at(0, 1.1 + k * 1.3, 0), 1.9 - k * 0.45, 0.0, 2.0, Color("2a6a4a").lerp(Color.WHITE, 0.15 + 0.2 * k).darkened(dim), 7)
-			_scatter(pine, null, 2, 0.75, 3.0, 60.0, 0.9, 2.0, "bank", rng)
+			var fir := new_st()
+			if plant(fir, "PineTree_Snow_2", 7.5, dim, Color("2f7a55")):
+				_scatter(fir, null, 3, 0.75, 3.0, 26.0, 0.8, 1.5, "bank", rng)
+				_scatter(pine, null, 2, 0.6, 26.0, 62.0, 1.0, 2.2, "bank", rng)
+				var srock := new_st()
+				plant(srock, "Rock_Snow_1", 1.6, dim)
+				_scatter(srock, null, 4, 0.5, 1.5, 24.0, 0.6, 2.0, "bank", rng)
+				var sbush := new_st()
+				plant(sbush, "Bush_Snow_1", 1.3, dim, Color("2f7a55"))
+				_scatter(sbush, null, 3, 0.45, 1.5, 18.0, 0.7, 1.5, "bank", rng)
+			else:
+				_scatter(pine, null, 2, 0.75, 3.0, 60.0, 0.9, 2.0, "bank", rng)
 			var snowman := new_st()
 			ball(snowman, at(0, 0.8, 0), 0.9, Color("f4f8ff").darkened(dim), 7, 4)
 			ball(snowman, at(0, 2.0, 0), 0.65, Color("f4f8ff").darkened(dim), 7, 4)
@@ -656,8 +1130,9 @@ func _build_scenery() -> void:
 			var isle := new_st()
 			ball(isle, Transform3D(Basis.from_scale(Vector3(1.0, 0.3, 1.0)), Vector3.ZERO), 6.0, Color("5fc45a").darkened(dim), 8, 4)
 			cyl(isle, Transform3D(Basis(Vector3.RIGHT, PI), Vector3(0, -0.4, 0)), 5.6, 0.0, 8.0, Color("8a6a4a").darkened(dim), 7)
-			cyl(isle, at(1.5, 1.0, 0), 0.3, 0.25, 2.0, Color("7a5230").darkened(dim), 5)
-			ball(isle, at(1.5, 4.0, 0), 1.6, Color("2f8f3a").darkened(dim), 6, 4)
+			if not plant(isle, "CommonTree_3", 6.5, dim, Color("3f9f3f"), 1.5, 0.0):
+				cyl(isle, at(1.5, 1.0, 0), 0.3, 0.25, 2.0, Color("7a5230").darkened(dim), 5)
+				ball(isle, at(1.5, 4.0, 0), 1.6, Color("2f8f3a").darkened(dim), 6, 4)
 			_scatter(isle, null, 8, 0.7, 14.0, 80.0, 0.8, 1.8, "air", rng)
 			var balloon := new_st()
 			ball(balloon, Transform3D(Basis.from_scale(Vector3(1.0, 1.2, 1.0)), Vector3(0, 5, 0)), 3.0, Color("ff5a5a").darkened(dim), 8, 5)
@@ -693,22 +1168,44 @@ func preview(car: String, col: Color) -> void:
 	sky.ground_bottom_color = Color("0a0d1f")
 	_env.fog_enabled = false
 	_env.ambient_light_color = Color.WHITE
-	_env.ambient_light_energy = 0.55
+	_env.ambient_light_energy = 0.5
 	_sun.light_color = Color.WHITE
-	_sun.light_energy = 1.0
+	_sun.light_energy = 1.25
+	# the showroom: a round stage with a lit rim and rings on its floor, a curved wall of panels
+	# behind it, two coloured lamps (before the look pass: a bare dark disc)
+	_env.glow_hdr_threshold = 1.0
+	_sun.rotation_degrees = Vector3(-48, 150, 0)
+	_sun.directional_shadow_max_distance = 30.0
 	var st := new_st()
-	cyl(st, at(0, -0.3, 0), 3.1, 3.1, 0.3, Color("171a2c"), 28)
+	cyl(st, at(0, -0.3, 0), 3.3, 3.3, 0.3, Color("20243a"), 36)
+	for k in 3:
+		cyl(st, at(0, -0.3, 0), 3.05 - k * 0.95, 3.05 - k * 0.95, 0.302 + k * 0.002, Color("2a2f4a") if k % 2 == 0 else Color("1a1d30"), 36)
+	cyl(st, at(0, -3.0, 0), 4.6, 3.6, 2.7, Color("11131f"), 36)
+	for k in 9:   # the wall
+		var b := Basis(Vector3.UP, PI + (k - 4) * 0.36)
+		box(st, Transform3D(b, b * Vector3(0, 2.2, -8.5)), Vector3(2.9, 9.0, 0.3), Color("191c2e") if k % 2 == 0 else Color("14172a"))
 	_mesh(st, _lit)
 	var rim := new_st()
-	cyl(rim, at(0, -0.32, 0), 3.25, 3.25, 0.26, _neon(), 28)
+	ring(rim, at(0, -0.02, 0), 3.32, 0.06, _neon(), 40, 5)
+	for k in 9:
+		var b := Basis(Vector3.UP, PI + (k - 4) * 0.36)
+		box(rim, Transform3D(b, b * Vector3(1.48, 2.2, -8.4)), Vector3(0.07, 9.0, 0.07), Color("ff3b30") if not _voodoo() else Color("5a1a8a"))
 	_mesh(rim, _glow)
+	for side in [-1.0, 1.0]:
+		var lamp := OmniLight3D.new()
+		lamp.position = Vector3(side * 5.0, 3.0, -1.5)
+		lamp.omni_range = 12.0
+		lamp.light_energy = 1.6
+		lamp.light_color = (Color("ff7a4a") if side < 0.0 else Color("5aa8ff")) if not _voodoo() else (Color("39ff14") if side < 0.0 else Color("b48cff"))
+		add_child(lamp)
 	_preview = KartView.new()
 	_preview.setup(self, 0)
 	_root.add_child(_preview)
 	var cam := Camera3D.new()
-	cam.fov = 38.0
+	cam.fov = 36.0
 	add_child(cam)
-	cam.look_at_from_position(Vector3(0, 3.1, -8.0), Vector3(0, 1.15, 0), Vector3.UP)
+	# cam.look_at_from_position(Vector3(0, 2.6, -8.6), Vector3(0, 1.0, 0), Vector3.UP)   (kart too small)
+	cam.look_at_from_position(Vector3(0, 2.3, -6.9), Vector3(0, 0.85, 0), Vector3.UP)
 	cam.make_current()
 
 func turn(dt: float) -> void:
@@ -764,10 +1261,12 @@ func update(dt: float) -> void:
 	for i in box_nodes.size():
 		var mi: MeshInstance3D = box_nodes[i]
 		mi.visible = float(engine.boxes[i].t) <= 0.0
-		mi.rotation = Vector3(clock * 1.3, clock * 1.9, 0)
+		# mi.rotation = Vector3(clock * 1.3, clock * 1.9, 0)   (it tumbled; now it turns and bobs, so the "?" reads)
+		mi.rotation = Vector3(0.18 * sin(clock * 2.0 + i), clock * 1.7 + i, 0.18 * cos(clock * 1.6 + i))
+		mi.position.y = float((engine.boxes[i].pos as Vector3).y) + 1.3 + 0.16 * sin(clock * 2.6 + i * 0.7)
 	_box_mat.albedo_color = Color.from_hsv(fmod(clock * 0.25, 1.0), 0.65, 1.0, 0.78)
 	_pad_mat.albedo_color = _neon().lerp(Color("ff5a1a") if not _voodoo() else Color("b48cff"), 0.5 + 0.5 * sin(clock * 9.0))
-	if _floor_mat != null and _floor_mat.albedo_texture != null:
+	if _floor_mat != null and _floor_mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
 		_floor_mat.uv1_offset = Vector3(clock * 0.02, clock * 0.013, 0)
 	if not _sectors.is_empty() and not cams.is_empty():
 		# the Viral Lap: the sky follows the stretch the first camera's kart is in
@@ -818,54 +1317,73 @@ func _make_obj(kind: int) -> Node3D:
 	var node := Node3D.new()
 	match kind:
 		Eng.SEEKER:
+			# a red rocket: white nose, a band, four swept fins, a nozzle and a two-colour flame
 			var st := new_st()
 			var nose := Basis(Vector3.RIGHT, -PI / 2.0)   # +Y -> -Z (forward)
-			cyl(st, Transform3D(nose, Vector3(0, 0, 0.7)), 0.32, 0.32, 1.1, Color("e23b2e"), 7)
-			cyl(st, Transform3D(nose, Vector3(0, 0, -0.4)), 0.32, 0.0, 0.7, Color("f4f4f4"), 7)
-			box(st, at(0, 0, 0.6), Vector3(1.2, 0.06, 0.4), Color("f4f4f4"))
-			box(st, at(0, 0, 0.6), Vector3(0.06, 1.2, 0.4), Color("f4f4f4"))
-			_mesh(st, _lit, node)
+			cyl(st, Transform3D(nose, Vector3(0, 0, 0.7)), 0.34, 0.34, 1.1, Color("e23b2e"), 12)
+			cyl(st, Transform3D(nose, Vector3(0, 0, -0.4)), 0.34, 0.2, 0.4, Color("f4f4f4"), 12)
+			ball(st, Transform3D(Basis.from_scale(Vector3(1, 1, 1.5)), Vector3(0, 0, -0.8)), 0.2, Color("f4f4f4"), 10, 5)
+			cyl(st, Transform3D(nose, Vector3(0, 0, 0.05)), 0.355, 0.355, 0.16, Color("ffd23f"), 12)
+			cyl(st, Transform3D(nose, Vector3(0, 0, 0.9)), 0.2, 0.28, 0.2, Color("2b2b33"), 10)
+			for k in 4:
+				var b := Basis(Vector3.BACK, k * PI / 2.0 + PI / 4.0)
+				box(st, Transform3D(b * Basis(Vector3.RIGHT, 0.35), b * Vector3(0, 0.5, 0.5)), Vector3(0.06, 0.55, 0.5), Color("f4f4f4"))
+			_mesh(st, _car, node)
 			var fl := new_st()
-			cyl(fl, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, 0, 0.7)), 0.26, 0.0, 1.4, Color("ffb02e"), 6)
-			_mesh(fl, _glow, node)
+			cyl(fl, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, 0, 0.9)), 0.26, 0.0, 1.6, Color("ff8a1a"), 8)
+			cyl(fl, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, 0, 0.88)), 0.14, 0.0, 1.0, Color("fff3b0"), 8)
+			_mesh(fl, _glow, node).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		Eng.BOUNCER:
+			# a spiked ball: orange shell, a dark belt with studs, a spike up and down
 			var st := new_st()
-			ball(st, Transform3D(Basis.from_scale(Vector3(1, 0.55, 1)), Vector3.ZERO), 0.95, Color("ff7a1a"), 8, 4)
-			cyl(st, at(0, -0.12, 0), 1.0, 1.0, 0.24, Color("1d1d24"), 10)
-			_mesh(st, _lit, node)
+			ball(st, Transform3D(Basis.from_scale(Vector3(1, 0.62, 1)), Vector3.ZERO), 0.95, Color("ff7a1a"), 12, 6)
+			cyl(st, at(0, -0.13, 0), 1.0, 1.0, 0.26, Color("1d1d24"), 14)
+			for k in 8:
+				var b := Basis(Vector3.UP, k * TAU / 8.0)
+				cyl(st, Transform3D(b * Basis(Vector3.FORWARD, PI / 2.0), b * Vector3(0.95, 0, 0)), 0.13, 0.0, 0.4, Color("c9ced6"), 6)
+			ball(st, at(0, 0.5, 0), 0.22, Color("ffd23f"), 8, 4)
+			_mesh(st, _car, node)
 		Eng.OIL:
+			# a slick: a black pool with a lobe, and a pale sheen on it
 			var st := new_st()
-			cyl(st, at(0, 0, 0), 1.7, 1.5, 0.03, Color("0c0c12"), 10)
-			cyl(st, at(0.5, 0.01, 0.4), 0.9, 0.8, 0.03, Color("1a1a2a"), 8)
-			_mesh(st, _lit, node)
+			cyl(st, at(0, 0, 0), 1.7, 1.5, 0.03, Color("0c0c12"), 16)
+			cyl(st, at(0.9, 0.0, 0.6), 1.0, 0.85, 0.03, Color("0c0c12"), 12)
+			cyl(st, at(-0.8, 0.0, -0.7), 0.7, 0.6, 0.03, Color("0c0c12"), 10)
+			cyl(st, Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 0.45)), Vector3(-0.3, 0.012, -0.3)), 0.8, 0.7, 0.03, Color("3a3a5a"), 12)
+			cyl(st, Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 0.4)), Vector3(0.7, 0.012, 0.5)), 0.4, 0.3, 0.03, Color("5a4a7a"), 10)
+			var oil := _mesh(st, _car, node)
+			oil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		Eng.DECOY:
-			var mi := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3.ONE * 1.5
-			mi.mesh = bm
 			var m := StandardMaterial3D.new()   # a touch too red, and it never changes colour: look twice
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.vertex_color_use_as_albedo = true
 			m.albedo_color = Color(1.0, 0.25, 0.35, 0.8)
-			mi.material_override = m
-			node.add_child(mi)
+			node.add_child(_item_box(m))
 		Eng.SKYFALL:
-			var ring := MeshInstance3D.new()
+			# the target ring on the road, and the bomb coming down: dark shell, red nose, tail fins
+			var ring_node := MeshInstance3D.new()
 			var tm := TorusMesh.new()
 			tm.inner_radius = 6.4
 			tm.outer_radius = 7.0
-			tm.rings = 24
+			tm.rings = 32
 			tm.ring_segments = 4
-			ring.mesh = tm
+			ring_node.mesh = tm
 			var m := StandardMaterial3D.new()
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m.albedo_color = Color("ff2a2a")
-			ring.material_override = m
-			node.add_child(ring)
+			m.albedo_color = Color("ff2a2a") if quality == 0 else Color(1.8, 0.3, 0.3)
+			ring_node.material_override = m
+			ring_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(ring_node)
 			var st := new_st()
-			ball(st, Transform3D(Basis.from_scale(Vector3(1, 1.5, 1)), Vector3.ZERO), 1.2, Color("2a2d44"), 8, 5)
-			cyl(st, at(0, 1.4, 0), 1.3, 0.2, 1.6, Color("e23b2e"), 4)
-			_mesh(st, _lit, node)
+			ball(st, Transform3D(Basis.from_scale(Vector3(1, 1.5, 1)), Vector3.ZERO), 1.2, Color("2a2d44"), 12, 7)
+			ball(st, Transform3D(Basis.from_scale(Vector3(1, 1.0, 1)), Vector3(0, -1.2, 0)), 0.75, Color("e23b2e"), 10, 5)
+			cyl(st, at(0, 1.5, 0), 0.5, 0.9, 1.0, Color("3a3d55"), 10)
+			for k in 4:
+				var b := Basis(Vector3.UP, k * PI / 2.0)
+				box(st, Transform3D(b, b * Vector3(0.9, 2.0, 0)), Vector3(1.0, 1.1, 0.08), Color("e23b2e"))
+			cyl(st, at(0, 0.2, 0), 1.23, 1.23, 0.3, Color("ffd23f"), 14)
+			_mesh(st, _car, node)
 	return node
 
 ## A flash where something went off.
@@ -890,12 +1408,44 @@ func blast(p: Vector2, y: float, radius: float = 7.0, col: Color = Color("ffb02e
 	tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.45)
 	tw.tween_callback(mi.queue_free)
 
+## A wheel of radius 1 (scaled per vehicle), its axle along x, the outside towards +x: a tyre with
+## rounded shoulders and a few tread blocks, a pale rim, five spokes and a cap, so its turning
+## shows. (Before the look pass: a black tube with a cross on it.)
 func _make_wheel() -> ArrayMesh:
 	var st := new_st()
-	var side := Basis(Vector3.FORWARD, PI / 2.0)   # the tube's axis along x
-	cyl(st, Transform3D(side, Vector3(-0.17, 0, 0)), 1.0, 1.0, 0.34, Color("1b1b22"), 10)
-	box(st, at(0, 0, 0), Vector3(0.36, 1.3, 0.3), Color("c9ced6"))
-	box(st, at(0, 0, 0), Vector3(0.36, 0.3, 1.3), Color("c9ced6"))
+	var tyre := Color("1b1b22")
+	var rim := Color("d5dae2")
+	# the profile, turned round the axle: [x, radius, colour]
+	var prof := [[-0.2, 0.0, tyre], [-0.2, 0.7, tyre], [-0.17, 0.92, tyre], [-0.1, 1.0, tyre], [0.1, 1.0, tyre], [0.17, 0.92, tyre],
+		[0.2, 0.72, tyre], [0.19, 0.66, rim], [0.12, 0.6, rim], [0.1, 0.56, Color("8a8f99")], [0.1, 0.0, Color("8a8f99")]]
+	var seg := 18
+	for i in prof.size() - 1:
+		var p0: Array = prof[i]
+		var p1: Array = prof[i + 1]
+		var slope := Vector2(float(p0[1]) - float(p1[1]), float(p1[0]) - float(p0[0])).normalized()   # the outward normal: (along x, along the radius)
+		for sg in seg:
+			var a0 := TAU * sg / seg
+			var a1 := TAU * (sg + 1) / seg
+			var q: Array = []
+			var nn: Array = []
+			var cc: Array = []
+			for c in [[p0, a0], [p0, a1], [p1, a1], [p1, a0]]:
+				var pp: Array = c[0]
+				var a: float = c[1]
+				q.append(Vector3(float(pp[0]), cos(a) * float(pp[1]), sin(a) * float(pp[1])))
+				nn.append(Vector3(slope.x, cos(a) * slope.y, sin(a) * slope.y))
+				cc.append(pp[2])
+			for k in [0, 1, 2, 0, 2, 3]:
+				st.set_color(cc[k])
+				st.set_normal(nn[k])
+				st.add_vertex(q[k])
+	for k in 5:   # spokes, and the tread: blocks across the tyre
+		var b := Basis(Vector3.RIGHT, k * TAU / 5.0)
+		box(st, Transform3D(b, b * Vector3(0.13, 0.3, 0)), Vector3(0.08, 0.56, 0.17), rim)
+	for k in 12:
+		var b := Basis(Vector3.RIGHT, k * TAU / 12.0)
+		box(st, Transform3D(b, b * Vector3(0, 0.995, 0)), Vector3(0.3, 0.05, 0.12), Color("2a2a33"))
+	ball(st, Transform3D(Basis.from_scale(Vector3(0.5, 1, 1)), Vector3(0.14, 0, 0)), 0.17, Color("e23b2e"), 8, 4)
 	return st.commit()
 
 ## One kart: a merged body, four wheels, flames, drift sparks, a shield bubble, a soft shadow.
@@ -970,13 +1520,17 @@ class KartView extends Node3D:
 		aura = _sphere(2.1, Color(1.0, 0.15, 0.1, 0.35))
 		shadow = MeshInstance3D.new()
 		var pm := PlaneMesh.new()
-		pm.size = shadow_size
+		pm.size = shadow_size * 1.35
 		shadow.mesh = pm
 		var sm := StandardMaterial3D.new()
 		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		sm.albedo_color = Color(0, 0, 0, 0.35)
+		# sm.albedo_color = Color(0, 0, 0, 0.35)   (a hard-edged dark rectangle)
+		# a soft dark spot: all of the shadow on the web, the dark under the floor where the sun casts real ones
+		sm.albedo_texture = world._blob
+		sm.albedo_color = Color(0, 0, 0, 0.75 if world.quality == 0 else 0.5)
 		shadow.material_override = sm
+		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		shadow.position.y = 0.09
 		add_child(shadow)
 
@@ -1024,28 +1578,31 @@ class KartView extends Node3D:
 		var spec: Dictionary = Cars.build(world, st, gl, str(look.car), look.col, world._voodoo())
 		hover = bool(spec.hover)
 		shadow_size = spec.shadow
-		world._mesh(st, world._lit, body)
-		world._mesh(gl, world._glow, body)
+		world._mesh(st, world._car, body)
+		world._mesh(gl, world._glow, body).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for w in spec.wheels:
 			var pivot := Node3D.new()
 			pivot.position = Vector3(w.x, w.y, w.z)
 			body.add_child(pivot)
 			var mi := MeshInstance3D.new()
 			mi.mesh = world._wheel_mesh
-			mi.material_override = world._lit
+			mi.material_override = world._car
 			var r: float = w.y
 			mi.scale = Vector3((1.0 if w.x > 0.0 else -1.0) * maxf(1.0, r / 0.42), r, r)
 			pivot.add_child(mi)
 			wheels.append(pivot)
 		for f in spec.flames:
-			var fst: SurfaceTool = world.new_st()
-			world.cyl(fst, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3.ZERO), 0.16, 0.0, 1.0, Color("ffd23f"), 6)
-			var fl: MeshInstance3D = world._mesh(fst, world._glow, body)
+			# a flame in two colours: orange round a pale core (it was one yellow cone)
+			var fl := MeshInstance3D.new()
+			fl.mesh = world._flame_mesh
+			fl.material_override = world._glow
+			fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			body.add_child(fl)
 			fl.position = f
 			fl.visible = false
 			flames.append(fl)
 		if shadow != null:
-			(shadow.mesh as PlaneMesh).size = shadow_size
+			(shadow.mesh as PlaneMesh).size = shadow_size * 1.35
 
 	## The Garage's turntable: no race, the vehicle just turns.
 	func turn(dt: float) -> void:
@@ -1070,6 +1627,7 @@ class KartView extends Node3D:
 		mi.material_override = m
 		mi.position.y = 0.8
 		mi.visible = false
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tilt.add_child(mi)
 		return mi
 
@@ -1116,7 +1674,8 @@ class KartView extends Node3D:
 		var fast: bool = k.boost_t > 0.0 or k.rage_t > 0.0
 		for fl in flames:
 			fl.visible = fast
-			fl.scale = Vector3(1, 1, 0.8 + 0.5 * sin(world.clock * 40.0 + id))
+			var flick: float = 0.8 + 0.5 * sin(world.clock * 40.0 + id)
+			fl.scale = Vector3(1.0 + 0.15 * sin(world.clock * 53.0 + id), 1.0 + 0.15 * cos(world.clock * 47.0), flick * (1.5 if k.rage_t > 0.0 else 1.0))
 		var lv: int = k.turbo_level()
 		for p in sparks:
 			p.emitting = k.drift != 0 and k.hop_t <= 0.0

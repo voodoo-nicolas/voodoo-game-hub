@@ -15,6 +15,7 @@ const CSEngine = preload("res://scripts/games/color_sort/color_sort_engine.gd")
 const FX = preload("res://scripts/games/color_sort/color_sort_fx.gd")
 const HELP = preload("res://scripts/games/color_sort/color_sort_help.gd")
 const HomeKit = preload("res://scripts/games/color_sort/home_kit.gd")
+const Extras = preload("res://scripts/games/color_sort/game_extras.gd")
 const SoundLib = preload("res://scripts/games/color_sort/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
 const LIB_SOUNDS := {"back": "ui/select", "invalid": "ui/wrong", "lose": "jingles/lose_failed", "powerup": "reward/powerup"}
@@ -88,7 +89,9 @@ const MOTES := 12
 var info = null  # GameInfo; null on apps without it, so guard every use
 var voodoo = null  # scripts/common/voodoo.gd (static drawing); null on old apps
 var _potion_cache := {}
+var helped := false   # a 💡 was used in this one: it sets no records, for anybody
 var home  # HomeKit: Landing + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: CSEngine
 var bg: ColorRect
 var skin: String = "classic"
@@ -108,6 +111,8 @@ var ended: bool = false           # failed (out of moves / time): the level is o
 var was_locked: Array = []        # to notice a padlock opening / a cork popping
 var last_sec: int = -1
 var hint_btn: Button
+var tool_box: MarginContainer
+var tool_row: GridContainer
 var hint_from: int = -2           # a hint being shown: pour hint_from -> hint_to
 var hint_to: int = -2
 var hint_t: float = 0.0
@@ -184,6 +189,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -203,6 +210,7 @@ func _build_ui() -> void:
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.add_theme_font_size_override("font_size", 30)
 	pause_btn.pressed.connect(_on_pause_home)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	var title := Label.new()
 	title.text = tr("🧪 Color Sort")
@@ -215,6 +223,7 @@ func _build_ui() -> void:
 	new_btn.custom_minimum_size = Vector2(76, 64)
 	new_btn.add_theme_font_size_override("font_size", 30)
 	new_btn.pressed.connect(_restart)
+	extras.bare([new_btn])
 	bar.add_child(new_btn)
 
 	status_label = Label.new()
@@ -246,9 +255,12 @@ func _build_ui() -> void:
 	bm.add_theme_constant_override("margin_left", 16)
 	bm.add_theme_constant_override("margin_right", 16)
 	root.add_child(bm)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+	var row := GridContainer.new()   # one row on a phone, two by two beside the vials in a wide window
+	row.columns = 4
+	row.add_theme_constant_override("h_separation", 10)
 	bm.add_child(row)
+	tool_box = bm
+	tool_row = row
 	undo_btn = _button(tr("↩ Undo"), _on_undo)
 	row.add_child(undo_btn)
 	hint_btn = _button(tr("💡 Hint"), _on_hint)
@@ -257,6 +269,8 @@ func _build_ui() -> void:
 	row.add_child(tube_btn)
 	reset_btn = _button(tr("⟲ Reset"), _on_reset)
 	row.add_child(reset_btn)
+	extras.bare([undo_btn, tube_btn, reset_btn])
+	extras.bare([hint_btn], HomeKit.GOLD)
 
 	end_dialog = UI.build_dialog(tr("Sorted!"), [
 		{"text": tr("Next puzzle"), "action": _next_puzzle},
@@ -295,6 +309,8 @@ func _build_ui() -> void:
 		"landing_colors": [Color("0a0a20"), Color("1c1440")],
 		"menu_color": Color("4ddcff"),
 		"help": HELP,
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"info": info,
 		"accent": HomeKit.CYAN,
 		"art": "res://games/color_sort/landing_bg.jpg",
@@ -309,11 +325,18 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "💡 Hint", "how": "Shows the next pour. The 💡 button spends hints you earned first, then these daily helps.", "action": _hint_now}],
+		"helps": [{"text": "💡 Hint", "how": "Shows the next pour. The 💡 button spends hints you earned first. A puzzle solved with this one wins no stars and sets no records.", "action": _help_hint}],
 		"board": "Total stars",
-		"board_note": "Stars earned on campaign levels.",
+		"board_note": "Stars earned on campaign levels, without a daily help.",
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "color_sort", "in_run": func(): return playing and not solved_shown and not ended, "hide": [table], "on_look": func(): table.queue_redraw()})
+	extras.tidy(end_dialog)
+	for d in [end_dialog, fail_dialog]:   # §19f: the level line rests under a result; unseen, so nothing jumps
+		d.visibility_changed.connect(func(): status_panel.modulate.a = 0.0 if end_dialog.visible or fail_dialog.visible else 1.0)
+	extras.tidy(fail_dialog)
+	extras.split(table, [status_panel, banner_label, tool_box], 0.5)
+	extras.fitted.connect(_on_fit)
 	if info:
 		add_child(info)
 
@@ -354,6 +377,7 @@ func _style_hud() -> void:
 
 ## The game's own pickers on the setup screens.
 func _add_options(box: VBoxContainer) -> void:
+	extras.options(box)
 	box.add_child(home.section(tr("Colors")))
 	box.add_child(home.choice_row(["Standard", "Color-blind safe"], 1 if opts.safe else 0, _on_pick_palette))
 	box.add_child(home.section(tr("Color-blind shapes")))
@@ -409,6 +433,7 @@ func _progress_score(d: Dictionary) -> int:
 # ---------- looks ----------
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	_lay_key = ""
 	_style_hud()
@@ -528,7 +553,7 @@ func _draw_lab(w: float, h: float, rects: Array) -> void:
 		lab_tried = true
 		if ResourceLoader.exists("res://games/color_sort/landing_bg.jpg"):
 			lab_tex = load("res://games/color_sort/landing_bg.jpg")
-	if lab_tex != null:
+	if lab_tex != null and extras.shown() == 0:
 		var ts: Vector2 = lab_tex.get_size()
 		var sc: float = maxf(w / ts.x, h / ts.y)
 		var sz: Vector2 = ts * sc
@@ -600,8 +625,9 @@ func _draw_table() -> void:
 	var kind: String = engine.rules.get("kind", "")
 	if kind != "":
 		c1 = c1.lerp(_kind_color(kind), 0.22)  # each special level has its own tint
-	table.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h), Vector2(0, h)]),
-		PackedColorArray([c1, c1, c2, c2]))
+	if extras.shown() == 0:   # a subscriber's background shows through
+		table.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h), Vector2(0, h)]),
+			PackedColorArray([c1, c1, c2, c2]))
 	for i in MOTES:
 		if p_life[i] > 0.0:
 			var a: float = minf(1.0, p_life[i] / 2.0) * 0.18
@@ -612,7 +638,8 @@ func _draw_table() -> void:
 		_draw_decor(lay, w, h)
 	else:
 		_draw_lab(w, h, rects)
-		_draw_atmo_classic(w, h, rects)
+		if extras.shown() == 0:
+			_draw_atmo_classic(w, h, rects)
 	_draw_vial_lights(rects, lay)
 	for p in engine.rules.get("blocked", []):
 		if int(p[0]) < rects.size() and int(p[1]) < rects.size():
@@ -1825,7 +1852,7 @@ func _on_hint() -> void:
 		elif engine.hint().is_empty():
 			_toast(tr("No hint found. Try undoing a move."))
 		else:
-			home.try_help(_hint_now)
+			home.try_help(_help_hint)
 			_render()
 		return
 	if not _hint_now():
@@ -1834,7 +1861,18 @@ func _on_hint() -> void:
 	if engine.level_no > 0:
 		progress.hints = int(progress.hints) - 1
 		_save_progress()
+	else:
+		helped = true   # a quick puzzle solved with a hint sets no "fewest moves"
 	_render()
+
+## The kit's help (one every 12 h, subscribers 5 a day): that puzzle then wins no stars and sets no
+## records. The hints earned by playing keep working as before: they are the same for everybody.
+func _help_hint() -> bool:
+	if not _hint_now():
+		return false
+	helped = true
+	_save_game()
+	return true
 
 ## 💡 shows the solver's next pour (callers pay for it).
 func _hint_now() -> bool:
@@ -1906,12 +1944,19 @@ func _on_solved() -> void:
 	_skin_sfx("stinger", "win")
 	var msg: String = tr("Moves: %d") % engine.moves
 	var buttons: Array = end_dialog.find_children("*", "Button", true, false)
-	if engine.level_no > 0 and timed:
+	if helped:   # one rule for everybody: it opens the next level, no stars and no records
+		if engine.level_no > 0:
+			var which := "timed_level" if timed else "level"
+			progress[which] = maxi(int(progress[which]), engine.level_no + 1)
+			_save_progress()
+			_sync_up()
+		msg += "\n" + tr("Solved with a hint: no records.")
+		if buttons.size() > 0:
+			buttons[0].text = tr("Next level") if engine.level_no > 0 else tr("Next puzzle")
+	elif engine.level_no > 0 and timed:
 		progress.timed_level = maxi(int(progress.timed_level), engine.level_no + 1)
 		_save_progress()
-		msg = tr("Beaten in time!") + "
-" + tr("Time left: %s") % _clock_text() + "
-" + msg
+		msg = tr("Beaten in time!") + "\n" + tr("Time left: %s") % _clock_text() + "\n" + msg
 		if info:
 			info.add("Timed levels beaten")
 			info.celebrate(tr("Sorted!"))
@@ -2140,6 +2185,7 @@ func _restart() -> void:
 
 func _begin_play() -> void:
 	playing = true
+	helped = false
 	solved_shown = false
 	ended = false
 	selected = -1
@@ -2184,6 +2230,7 @@ func _save_game() -> void:
 	var d: Dictionary = engine.to_dict()
 	d["elapsed"] = int(elapsed)
 	d["timed"] = timed
+	d["helped"] = helped
 	SaveUtil.write(SAVE_PATH, d)
 
 func _resume_text() -> String:
@@ -2204,6 +2251,8 @@ func _load_saved_game() -> void:
 	timed = bool(d.get("timed", false))
 	_begin_play()
 	elapsed = float(d.get("elapsed", 0))
+	helped = bool(d.get("helped", false))
+	_save_game()
 	_render()
 
 ## Skin sound: the Voodoo skin's own (cork pop, glug, stinger), else the library one.
@@ -2234,17 +2283,17 @@ func _open_level_select() -> void:
 	var parts: Array = home.card("📋 Level Select")
 	var body: VBoxContainer = parts[1]
 	var grid := GridContainer.new()
-	grid.columns = 5
+	grid.columns = 10 if extras.is_wide else 5
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	body.add_child(grid)
 	for n in range(1, _reached_level() + 1):
 		var b := Button.new()
-		var st := 0
-		b.text = str(n) if st == 0 else "%d
-%s" % [n, "★".repeat(st)]
+		var st := int(progress.best.get(str(n), {}).get("stars", 0))   # always 0 before 2026-12-25: no stars showed
+		b.text = str(n) if st == 0 else "%d\n%s" % [n, "★".repeat(st)]
 		b.custom_minimum_size = Vector2(0, 70)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		HomeKit.bare_button(b, HomeKit.BUTTON)   # §19f: bare numbers with their stars, no grid of boxes
 		b.pressed.connect(_pick_level.bind(n, parts[0]))
 		grid.add_child(b)
 	home.show_card(parts[0])
@@ -2261,6 +2310,33 @@ func _replay_level(n: int) -> void:
 	timed = false
 	_new_level(n)
 
-## hub.py contact-sheet: a typical game under the pause shot (tools/contact_sheet.gd).
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	tool_row.columns = 2 if wide else 4
+	tool_box.add_theme_constant_override("margin_bottom", 6 if low else 36)
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wide else TextServer.AUTOWRAP_OFF
+	status_label.custom_minimum_size.x = extras.side_width() - 60.0 if wide else 0.0
+	_lay_key = ""
+	table.queue_redraw()
+
+func _solve_all() -> void:
+	_on_solved()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
 func review_play() -> void:
 	home.play_now(_start_campaign)
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_level(1)
+	_solve_all()
+

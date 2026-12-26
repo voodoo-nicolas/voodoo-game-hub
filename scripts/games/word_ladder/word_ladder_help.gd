@@ -12,6 +12,8 @@ const HOW := [
 	"Par is the shortest ladder there is. A ladder is worth 100 points, minus 15 for every step beyond par and 25 for every hint.",
 	"↩ Undo takes back the last rung. 💡 Hint plays the next word of a shortest ladder from where you are. Skip shows the shortest ladder and moves on.",
 	"English words only. A round in progress is kept; Resume on the Landing carries on.",
+	"A ladder where you used a 💡 Hint counts for no badges, and its round sets no records.",
+	"Leave whenever you like: Resume carries on from there. The words are hidden while paused.",
 ]
 const TIPS := [
 	"Work from both ends: think of words that are close to the goal word too.",

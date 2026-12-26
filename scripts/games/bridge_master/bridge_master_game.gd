@@ -170,9 +170,9 @@ var _motes: CPUParticles2D
 var _dust: CPUParticles2D
 
 func _ready() -> void:
+	preload("res://scripts/games/bridge_master/bridge_master_i18n.gd").install(self)   # before the film: its Skip button is a word too
 	IntroFilm.maybe_play(self, "bridge_master", "res://games/bridge_master/intro.ogv")   # owner 2026-12-10: opened from the hub only
 	_road_load()
-	preload("res://scripts/games/bridge_master/bridge_master_i18n.gd").install(self)
 	Orientation.lock_landscape()
 	engine = E.new()
 	E.load_table()
@@ -189,8 +189,7 @@ func _ready() -> void:
 		grid_mode = "dots"
 	_build_ui()
 	_play_music()
-	_begin(_next_level())
-	started = false
+	_begin(_next_level(), false)   # only the picture behind the Landing: it used to overwrite the saved game
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -223,7 +222,7 @@ func _build_ui() -> void:
 	var pause_btn := Button.new()
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(68, 68)
-	LandingSlabs.dress(pause_btn, "bolt")
+	_bare([pause_btn])   # §19f: bare signs, only ▶ Test keeps a box
 	pause_btn.pressed.connect(_on_pause)
 	bar.add_child(pause_btn)
 	title_label = Label.new()
@@ -283,10 +282,8 @@ func _build_ui() -> void:
 	fit_btn.visible = false
 	bar.add_child(fit_btn)
 	bar.move_child(fit_btn, grid_btn.get_index())
-	LandingSlabs.dress(skip_btn, "bolt")
-	LandingSlabs.dress(clear_btn, "bolt")
-	LandingSlabs.dress(grid_btn, "bolt")
-	LandingSlabs.dress(fit_btn, "bolt")
+	_bare([skip_btn], HomeKit.GOLD)
+	_bare([clear_btn, grid_btn, fit_btn])
 
 	var bottom := MarginContainer.new()
 	bottom.add_theme_constant_override("margin_bottom", 14)
@@ -303,6 +300,7 @@ func _build_ui() -> void:
 	mat_bar = HBoxContainer.new()
 	mat_bar.add_theme_constant_override("separation", 6)
 	mat_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mat_bar.set_meta("game_pieces", true)   # the materials
 	bb.add_child(mat_bar)
 	erase_btn = Button.new()
 	erase_btn.text = "🗑"
@@ -323,8 +321,9 @@ func _build_ui() -> void:
 	test_btn.add_theme_font_size_override("font_size", 30)
 	test_btn.pressed.connect(_on_test)
 	bb.add_child(test_btn)
-	LandingSlabs.dress(erase_btn, "bolt")
-	LandingSlabs.dress(undo_btn, "bolt")
+	_bare([erase_btn, undo_btn])
+	erase_btn.add_theme_color_override("font_pressed_color", Color("ff5252"))
+	erase_btn.add_theme_color_override("font_hover_pressed_color", Color("ff5252"))
 	LandingSlabs.dress(test_btn, "go")
 
 	# Particles (sparks, splash, confetti) over the board, under the bars.
@@ -353,6 +352,10 @@ func _build_ui() -> void:
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"info": info,
 		"accent": ACCENT,
 		"subtitle": "Build it, then drive across.",
@@ -373,7 +376,7 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "⏭ Skip level", "how": "Opens the next level without building this one.", "action": _skip_now}],
+		"helps": [{"text": "⏭ Skip level", "how": "Opens the next level without building this one. The level you skip gives no stars until you build it.", "action": _skip_now}],
 		"board": BOARD,
 		"board_note": "The heaviest load one of your bridges carried in a Load Test.",
 	})
@@ -386,13 +389,21 @@ func _on_board_resized() -> void:
 	_layout()
 	board.queue_redraw()
 
+## Where the short messages show. Under the result card's badge banner on a phone, beside the card in a wide window
+## (they were printed over the banner).
+func _toast_place(over_card: bool) -> void:
+	var wide := size.x > size.y
+	toast_label.offset_top = 240 if over_card and not wide else 96
+	toast_label.offset_left = 40
+	toast_label.offset_right = -size.x * 0.76 if over_card and wide else -40.0
+
 func _hide_toast() -> void:
 	toast_t = 0.0
 	toast_label.visible = false
 
 func _toast(text: String, secs: float = 2.5) -> void:
 	# Over the result card in play; under the Landing / pause menu (they pause the fade).
-	toast_label.z_index = 0 if (home == null or home.is_home_visible()) else 10
+	toast_label.z_index = 10 if end_card and is_instance_valid(end_card) else 0   # (it covered RESUME when the pause came by itself)
 	toast_label.text = text
 	toast_t = secs
 	toast_label.visible = true
@@ -434,7 +445,7 @@ func _restart() -> void:
 	_stop_test()
 	_begin(cur_level)
 
-func _begin(n: int) -> void:
+func _begin(n: int, real := true) -> void:
 	cur_level = clampi(n, 1, E.LEVEL_COUNT)
 	if info and info.has_method("level_start"):  # [2026-12-16 audit] STANDARDS §6b: fails per level decide the win show
 		info.level_start(("daily-" if daily else "") + str(cur_level))
@@ -452,7 +463,8 @@ func _begin(n: int) -> void:
 	result_shown = false
 	erase = false
 	erase_btn.set_pressed_no_signal(false)
-	started = true
+	erase_btn.modulate = Color.WHITE
+	started = real
 	drag_on = false
 	_close_end()
 	_build_mat_bar()
@@ -552,10 +564,12 @@ func _pick_mat(k: String) -> void:
 	mat = k
 	erase = false
 	erase_btn.set_pressed_no_signal(false)
+	erase_btn.modulate = Color.WHITE
 	for key in mat_buttons:
 		(mat_buttons[key] as Button).set_pressed_no_signal(key == k)
 
 func _on_erase_toggled(on: bool) -> void:
+	erase_btn.modulate = Color(1.0, 0.45, 0.4) if on else Color.WHITE   # no box to light up any more
 	SoundLib.play(self, "rpg/metal_click", -8.0, "taps")
 	erase = on
 
@@ -1168,6 +1182,9 @@ func _show_card(title_text: String, stars_text: String, msg: String, buttons: Ar
 	(end_card as ColorRect).color = Color(0, 0, 0, 0.6)
 	end_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(end_card)
+	toast_label.z_index = 10
+	_toast_place(true)
+	test_btn.modulate.a = 0.0   # §19f: nothing to test under the card; unseen, so the bar does not jump
 	end_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
 	end_card.add_child(center)
@@ -1250,7 +1267,7 @@ func _show_card(title_text: String, stars_text: String, msg: String, buttons: Ar
 		if first:
 			LandingSlabs.dress(b, "go")
 		else:
-			LandingSlabs.dress(b, "wood")
+			_bare([b])   # one boxed button
 		first = false
 
 func _center_pivot(c: Control) -> void:
@@ -1263,6 +1280,9 @@ func _card_button(action: Callable) -> void:
 func _close_end() -> void:
 	if end_card and is_instance_valid(end_card):
 		end_card.queue_free()
+		toast_label.z_index = 0
+	_toast_place(false)
+	test_btn.modulate.a = 1.0
 	end_card = null
 
 # ---------- progress and the level map ----------
@@ -1361,6 +1381,7 @@ func _open_map(from_landing: bool) -> void:
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for side in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + side, 24)
+	margin.add_theme_constant_override("margin_right", 72)   # clear of the wide scroll bar
 	margin.add_theme_constant_override("margin_top", 28)
 	margin.add_theme_constant_override("margin_bottom", 40)
 	scroll.add_child(margin)
@@ -1373,11 +1394,13 @@ func _open_map(from_landing: bool) -> void:
 	var home_btn := HomeKit.neon_button(tr("🏠 Home"), HomeKit.BUTTON, 24, 60)
 	home_btn.custom_minimum_size.x = 170
 	home_btn.pressed.connect(_map_home)
+	_bare([home_btn])
 	bar.add_child(home_btn)
 	if not from_landing:
 		var back := HomeKit.neon_button(tr("‹ Back"), HomeKit.BUTTON, 24, 60)
 		back.custom_minimum_size.x = 150
 		back.pressed.connect(_map_back)
+		_bare([back])
 		bar.add_child(back)
 	var heading := Label.new()
 	heading.text = tr("Levels") + "   ★ %d / %d" % [_total_stars(), E.LEVEL_COUNT * 3] + "   🚗 %d ★" % _wallet()
@@ -1410,6 +1433,7 @@ func _open_map(from_landing: bool) -> void:
 			bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			bt.add_theme_font_size_override("font_size", 20)
 			bt.disabled = not open
+			_bare([bt])   # §19f: bare numbers with their stars, no grid of boxes
 			if stars == 3:
 				bt.add_theme_color_override("font_color", Color("ffd54f"))
 			bt.pressed.connect(_map_pick.bind(n))
@@ -1562,6 +1586,7 @@ func _open_objectives(from_landing: bool) -> void:
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for side in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + side, 24)
+	margin.add_theme_constant_override("margin_right", 72)   # clear of the wide scroll bar
 	margin.add_theme_constant_override("margin_top", 28)
 	margin.add_theme_constant_override("margin_bottom", 40)
 	scroll.add_child(margin)
@@ -1574,11 +1599,13 @@ func _open_objectives(from_landing: bool) -> void:
 	var home_btn := HomeKit.neon_button(tr("🏠 Home"), HomeKit.BUTTON, 24, 60)
 	home_btn.custom_minimum_size.x = 170
 	home_btn.pressed.connect(_obj_home)
+	_bare([home_btn])
 	bar.add_child(home_btn)
 	if not from_landing:
 		var back := HomeKit.neon_button(tr("‹ Back"), HomeKit.BUTTON, 24, 60)
 		back.custom_minimum_size.x = 150
 		back.pressed.connect(_obj_back)
+		_bare([back])
 		bar.add_child(back)
 	var heading := Label.new()
 	heading.text = tr("🎯 Objectives") + "   " + tr("🚗 Garage") + ": " + tr("%d ★ to spend") % _wallet()
@@ -1637,10 +1664,10 @@ func _obj_panel(title_text: String, text: String, goal: String, have: int, need:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("3a2414") if skin == "classic" else Color(0.06, 0.08, 0.18)
-	sb.set_corner_radius_all(14)
-	sb.set_border_width_all(3)
-	sb.border_color = Color("76ff03") if paid else Color(ACCENT, 0.5)
+	# §19f: rows on the page, with a line under each; no frames.
+	sb.bg_color = Color(0, 0, 0, 0)
+	sb.border_width_bottom = 2
+	sb.border_color = Color(Color("76ff03") if paid else ACCENT, 0.35)
 	sb.content_margin_left = 16
 	sb.content_margin_right = 16
 	sb.content_margin_top = 10
@@ -1924,9 +1951,14 @@ func _pling(i: int) -> void:
 # ---------- garage ----------
 
 ## The vehicle look in use: a GARAGE entry, or {} for the level's own vehicle.
+## The vehicles are looks only: free for subscribers while they subscribe; what was bought with stars
+## stays (money model, owner 2026-12-23).
+func _garage_has(id: String) -> bool:
+	return id in progress.garage.get("owned", []) or HomeKit.full_access()
+
 func _garage_pick() -> Dictionary:
 	var id := str(progress.garage.get("pick", ""))
-	if id == "" or not id in progress.garage.get("owned", []):
+	if id == "" or not _garage_has(id):
 		return {}
 	for g in GARAGE:
 		if g.id == id:
@@ -1964,6 +1996,7 @@ func _open_garage(from_landing: bool) -> void:
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for side in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + side, 24)
+	margin.add_theme_constant_override("margin_right", 72)   # clear of the wide scroll bar
 	margin.add_theme_constant_override("margin_top", 28)
 	margin.add_theme_constant_override("margin_bottom", 40)
 	scroll.add_child(margin)
@@ -1976,11 +2009,13 @@ func _open_garage(from_landing: bool) -> void:
 	var home_btn := HomeKit.neon_button(tr("🏠 Home"), HomeKit.BUTTON, 24, 60)
 	home_btn.custom_minimum_size.x = 170
 	home_btn.pressed.connect(_garage_home)
+	_bare([home_btn])
 	bar.add_child(home_btn)
 	if not from_landing:
 		var back := HomeKit.neon_button(tr("‹ Back"), HomeKit.BUTTON, 24, 60)
 		back.custom_minimum_size.x = 150
 		back.pressed.connect(_garage_back)
+		_bare([back])
 		bar.add_child(back)
 	var heading := Label.new()
 	heading.text = tr("🚗 Garage") + "   " + tr("%d ★ to spend") % _wallet()
@@ -1992,6 +2027,8 @@ func _open_garage(from_landing: bool) -> void:
 	note.text = tr("Stars come from the campaign and the 📅 Daily Bridge (double stars). A new look does not change the weight: the level's vehicle still crosses.")
 	note.add_theme_font_size_override("font_size", 20)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if HomeKit.full_access():
+		note.text = "★ " + tr("Everything here is yours while you subscribe.")
 	box.add_child(note)
 	var grid := GridContainer.new()
 	grid.columns = 3 if get_viewport_rect().size.x > 1100 else 2
@@ -2003,18 +2040,18 @@ func _open_garage(from_landing: bool) -> void:
 		grid.add_child(_garage_card(g))
 
 func _garage_card(g: Dictionary) -> Control:
-	var owned: Array = progress.garage.get("owned", [])
 	var pick := str(progress.garage.get("pick", ""))
 	var id := str(g.get("id", ""))
-	var has := g.is_empty() or id in owned
+	var has := g.is_empty() or _garage_has(id)
 	var in_use := (id == pick and has) or (g.is_empty() and _garage_pick().is_empty())
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("3a2414") if skin == "classic" else Color(0.06, 0.08, 0.18)
+	# §19f: pictures on the page; only the vehicle in use has a frame.
+	sb.bg_color = (Color("3a2414") if skin == "classic" else Color(0.06, 0.08, 0.18)) if in_use else Color(0, 0, 0, 0)
 	sb.set_corner_radius_all(14)
-	sb.set_border_width_all(3)
-	sb.border_color = Color("76ff03") if in_use else Color(ACCENT, 0.5)
+	sb.set_border_width_all(3 if in_use else 0)
+	sb.border_color = Color("76ff03")
 	sb.content_margin_left = 12
 	sb.content_margin_right = 12
 	sb.content_margin_top = 10
@@ -2043,16 +2080,16 @@ func _garage_card(g: Dictionary) -> Control:
 	if in_use:
 		b.text = tr("✔ In use")
 		b.disabled = true
-		LandingSlabs.dress(b, "wood")
+		_bare([b], HomeKit.LIME)
 	elif has:
 		b.text = tr("Use")
 		b.pressed.connect(_garage_use.bind(id))
-		LandingSlabs.dress(b, "go")
+		_bare([b], HomeKit.CYAN)
 	else:
 		b.text = tr("Buy · %d ★") % int(g.price)
 		b.disabled = _wallet() < int(g.price)
 		b.pressed.connect(_garage_buy.bind(id))
-		LandingSlabs.dress(b, "wood")
+		_bare([b], HomeKit.GOLD)
 	v.add_child(b)
 	return panel
 
@@ -2729,3 +2766,50 @@ func _motor(on: bool) -> void:
 
 func _exit_tree() -> void:
 	IntroFilm.note_exit(get_tree(), "bridge_master")
+
+## §19f: a bare sign or word with a dark edge, readable on the canyon picture.
+func _bare(buttons: Array, color: Color = Color.WHITE) -> void:
+	for b in buttons:
+		HomeKit.bare_button(b, color)
+		for st in ["font_color", "font_focus_color"]:
+			b.add_theme_color_override(st, color)
+		b.add_theme_color_override("font_disabled_color", Color(color, 0.45))
+		b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		b.add_theme_constant_override("outline_size", 8)
+
+## Tests: the bridge holds.
+func _solve_all() -> void:
+	_on_crossed()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_start_level.bind(12))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_start_level(1)
+	_solve_all()
+
+
+func review_levels() -> void:
+	_open_map(true)
+
+func review_garage() -> void:
+	_open_garage(true)
+
+func review_objectives() -> void:
+	_open_objectives(true)
+
+func review_close() -> void:
+	_close_map()
+	_close_garage()
+	_close_objectives()

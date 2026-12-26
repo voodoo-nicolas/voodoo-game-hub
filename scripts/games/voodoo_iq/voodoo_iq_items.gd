@@ -212,6 +212,9 @@ static func _mc(v: ItemView, opts: Array, cols: int, no_letter := false, min_h :
 			c.offset_right = -6
 			c.offset_top = 6
 			c.offset_bottom = -6
+			# a picture never asks for more than its button has (large text on a phone: it spilled out)
+			if c.custom_minimum_size.x > cw - c.offset_left - 6.0:
+				c.custom_minimum_size.x = maxf(0.0, cw - c.offset_left - 6.0)
 			b.add_child(c)
 			if not no_letter:
 				var k := Label.new()
@@ -361,7 +364,7 @@ static func _topview(v: ItemView, d: Dictionary) -> void:
 	for o in d.get("options", []):
 		var g: Array = o
 		opts.append(_canvas(func(ci, sz): Art.tv_grid(ci, g, Rect2(Vector2.ZERO, sz)), Vector2(90, 96)))
-	_mc(v, opts, 5, false, 130)
+	_mc(v, opts, 5 if (W - 40.0) / 5.0 >= 118.0 or opts.size() <= 4 else 3, false, 130)   # five in a row only where they stay readable
 
 static func _rotation(v: ItemView, d: Dictionary) -> void:
 	_prompt(v, T.t("q_rotation"), T.t("q_rotation_sub"))

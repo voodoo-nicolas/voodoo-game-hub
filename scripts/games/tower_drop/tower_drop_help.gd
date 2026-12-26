@@ -15,8 +15,8 @@ const HOW := [
 	"Drop again within a second for a combo: up to 5 points a floor.",
 	"🌀 Reloaded: the ball bounces on its own down a 3D screw-shaped pillar. Drag left or right to turn the pillar so a gap comes under the ball. Red spiked slabs are traps: landing on one costs a heart. Fall through three rings in a row and the ball smashes through the next slab. Reach the gold ring at the bottom to clear the level; each level is longer, with narrower gaps, more traps and, from level 3, rings that turn on their own.",
 	"🛒 Shop: earn coins in both modes (Classic 1 per 5 floors; Reloaded 1 per 4 rings, plus 5 + the level for clearing it). Buy ball skins, Jump Power (Reloaded bounces higher) and Ball Speed (the ball slides and the pillar turns faster).",
-	"❤ Extra heart, ⏫ Push back and 🛡 Shield help in a run (3 helps; one comes back 24 hours after the last use).",
-	"A run lasts a few minutes, so it isn't saved: ⏸ freezes it, and leaving to the Landing ends it. Reloaded remembers which level you are on; a level restarts from its top.",
+	"❤ Continue: when a run ends, carry on from the same floor with a heart, once a run. Your records stay as they were before it.",
+	"A run lasts a few minutes, so it isn't saved: ⏸ freezes it, and leaving to the Landing ends it, with its coins and floors kept. Reloaded remembers which level you are on; a level restarts from its top.",
 ]
 const TIPS := [
 	"Watch the trapdoor, not the ball: tap just before it slides under.",

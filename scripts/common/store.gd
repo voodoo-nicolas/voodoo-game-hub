@@ -110,6 +110,10 @@ func _ready() -> void:
 		var solo := Solo.new()
 		solo.name = Solo.NODE_NAME
 		add_child(solo)
+		# Google Play Games achievements, only in a build that carries them (play_games.gd).
+		var play_games: Node = load("res://scripts/common/play_games.gd").create(Solo.game_id())
+		if play_games != null:
+			add_child(play_games)
 		return
 	billing.prices_ready.connect(_on_prices)
 	billing.purchased.connect(_on_purchased)

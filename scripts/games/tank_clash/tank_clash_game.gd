@@ -148,6 +148,9 @@ func _cloud_score(d: Dictionary) -> int:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and started and home and not _is_online():
+			_on_pause()
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -180,6 +183,7 @@ func _build_ui() -> void:
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.position = Vector2(16, 24)
 	pause_btn.pressed.connect(_on_pause)
+	_bare(pause_btn, Color.WHITE)
 	add_child(pause_btn)
 	var wm := MarginContainer.new()
 	wm.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -207,6 +211,7 @@ func _build_ui() -> void:
 		nb.text = nd[0]
 		nb.custom_minimum_size = Vector2(64, 76)
 		nb.add_theme_font_size_override("font_size", 26)
+		_bare(nb, Color.WHITE)   # §19f: only FIRE keeps a box
 		nb.pressed.connect(_nudge.bind(int(nd[1]), int(nd[2])))
 		aim_row.add_child(nb)
 	fire_btn = Button.new()
@@ -230,6 +235,7 @@ func _build_ui() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.toggle_mode = true
 		b.add_theme_font_size_override("font_size", 20)
+		_bare(b, Color.WHITE)
 		b.pressed.connect(_on_weapon.bind(w))
 		weapon_row.add_child(b)
 		weapon_btns.append(b)
@@ -239,6 +245,7 @@ func _build_ui() -> void:
 	flare_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	flare_btn.toggle_mode = true
 	flare_btn.add_theme_font_size_override("font_size", 20)
+	_bare(flare_btn, Color.WHITE)
 	flare_btn.toggled.connect(_on_flare_toggled)
 	extras_row.add_child(flare_btn)
 	drone_btn = Button.new()
@@ -246,6 +253,7 @@ func _build_ui() -> void:
 	drone_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	drone_btn.toggle_mode = true
 	drone_btn.add_theme_font_size_override("font_size", 20)
+	_bare(drone_btn, Color.WHITE)
 	drone_btn.toggled.connect(_on_flare_toggled)
 	extras_row.add_child(drone_btn)
 	cover = ColorRect.new()
@@ -276,6 +284,10 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	end_dialog.visibility_changed.connect(func(): wm.visible = not end_dialog.visible)   # §19f: no FIRE button behind the result
+	var ends: Array = (end_dialog.get_meta("message_label") as Control).get_parent().get_children().filter(func(n): return n is Button)
+	for k in range(1, ends.size()):   # §19f: one box, the main step
+		_bare(ends[k], Color.WHITE)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	if ResourceLoader.exists(ONLINE_MATCH_PATH):
@@ -286,7 +298,7 @@ func _build_ui() -> void:
 		online.remote_new_game.connect(_on_remote_new_game)
 		add_child(online)
 	var modes: Array = [
-		{"text": "📜  " + tr("Contracts"), "sub": "8 rivals in a row", "key": "contracts", "action": _start_contract},
+		{"text": "📜  " + tr("Contracts"), "sub": "8 rivals in a row", "key": "contracts", "action": _start_newest},
 		{"text": "▶  " + tr("Easy"), "sub": "Vs CPU", "key": "easy", "action": _start_cpu.bind(0)},
 		{"text": "▶  " + tr("Normal"), "sub": "Vs CPU", "key": "normal", "action": _start_cpu.bind(1)},
 		{"text": "▶  " + tr("Hard"), "sub": "Vs CPU", "key": "hard", "action": _start_cpu.bind(2)},
@@ -302,6 +314,7 @@ func _build_ui() -> void:
 		"landing_style": Carousel,
 		"records": true,
 		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
 		"card_look": Callable(Carousel, "card_look"),
 		"pause_look": Callable(Carousel, "pause_look"),
 		"thread": Callable(Carousel, "thread"),
@@ -319,8 +332,9 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _again,
-		"helps": [{"text": "🎯 Spotter", "how": "Shows the whole path of your next shot, wind included.", "action": _help_spotter},
-			{"text": "🔧 Repair", "how": "Gives your tank back 40 armour.", "action": _help_repair}],
+		# No help: a duel against an opponent (money model, owner 2026-12-23). Until 2026-12-24:
+		# "helps": [{"text": "🎯 Spotter", "how": "Shows the whole path of your next shot, wind included.", "action": _help_spotter},
+		# {"text": "🔧 Repair", "how": "Gives your tank back 40 armour.", "action": _help_repair}],
 		"board": "Wins",
 	}
 	if online:
@@ -362,9 +376,37 @@ func _start_two() -> void:
 	mode = "2p"
 	_new_fight({})
 
+var pick := -1   # the contract chosen from the list; -1 = the newest
+
+## The list of contracts reached, with their stars: earlier ones can be fought again (until
+## 2026-12-25 only the newest could, so missing stars could never be earned).
+func _open_contracts() -> void:
+	var parts: Array = home.card(tr("Contracts"))
+	for i in clampi(int(progress.contract), 0, CONTRACTS.size() - 1) + 1:
+		var st := int(progress.stars.get(str(i), 0))
+		var b := Button.new()
+		b.text = "%d · %s   %s" % [i + 1, tr(CONTRACTS[i].place), "★".repeat(st) + "☆".repeat(3 - st)]
+		b.custom_minimum_size = Vector2(0, 64)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size", 24)
+		_bare(b, GOLD if i == int(progress.contract) else Color.WHITE)
+		b.pressed.connect(_pick_contract.bind(i, parts[0]))
+		(parts[1] as Control).add_child(b)
+	home.show_card(parts[0])
+
+func _pick_contract(i: int, c: Control) -> void:
+	home.close_card(c)
+	pick = i
+	home.play_now(_start_contract)
+
+func _start_newest() -> void:
+	pick = -1
+	_start_contract()
+
 func _start_contract() -> void:
 	mode = "contract"
-	contract = clampi(int(progress.contract), 0, CONTRACTS.size() - 1)
+	contract = clampi(int(progress.contract) if pick < 0 else mini(pick, int(progress.contract)), 0, CONTRACTS.size() - 1)
+	pick = contract   # Play again: the same one (a win moves on to the next)
 	var c: Dictionary = CONTRACTS[contract]
 	cpu_level = int(c.level)
 	_new_fight(_vs_cpu_opts({"dist": c.dist, "wind_max": c.wind, "style": c.style, "hp": [TcEngine.MAX_HP, int(c.hp)]}, cpu_level))
@@ -398,6 +440,15 @@ func _new_fight(opts: Dictionary) -> void:
 	_begin_turn()
 	if mode == "contract":
 		_banner(tr("Contract %d of 8") % (contract + 1) + "\n" + tr(CONTRACTS[contract].place))
+
+## A button as bare text (§19f).
+func _bare(b: Button, col: Color, line := false) -> void:
+	HomeKit.bare_button(b, col, line)
+	for key in ["font_color", "font_focus_color", "font_hover_color"]:
+		b.add_theme_color_override(key, col)
+	b.add_theme_color_override("font_disabled_color", Color(0.75, 0.75, 0.8, 0.5))
+	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	b.add_theme_constant_override("outline_size", 7)
 
 func _help_spotter() -> void:
 	spotter = true
@@ -453,9 +504,12 @@ func _refresh_weapons() -> void:
 		b.disabled = ammo == 0 or phase != "aim"
 		b.visible = not wpn.get("cluster", false) or int(engine.tanks[i].get("cluster", 0)) > 0
 		b.button_pressed = int(engine.tanks[i].weapon) == w
+		_bare(b, GOLD if b.button_pressed else Color.WHITE, b.button_pressed)   # the chosen shell: gold with a line
 	var fl: int = int(engine.tanks[i].get("flares", 0))
 	var up_now: bool = int(engine.tanks[i].get("flare_up", 0)) == 1
 	flare_btn.visible = fl > 0
+	_bare(flare_btn, GOLD if flare_btn.button_pressed else Color.WHITE, flare_btn.button_pressed)
+	_bare(drone_btn, GOLD if drone_btn.button_pressed else Color.WHITE, drone_btn.button_pressed)
 	flare_btn.text = "🎆 " + tr("Flare") + " ×%d" % fl
 	flare_btn.disabled = fl <= 0 or phase != "aim" or up_now
 	var dr: int = int(engine.tanks[i].get("drones", 0))
@@ -522,6 +576,7 @@ func _on_fire_btn() -> void:
 
 func _on_flare_toggled(_on: bool) -> void:
 	_sfx("tap")
+	_refresh_weapons()
 
 ## This phone's player fires: the flare (if ticked) goes up with the shot; online, the shot is sent first.
 func _local_fire() -> void:
@@ -692,17 +747,16 @@ func _fight_over() -> void:
 			info.add("Games played")
 			info.result("win" if won else "loss")
 			if won:
-				info.add("Wins")
+				# (info.result already counts "Wins" and "Losses": both were counted twice until 2026-12-25)
 				info.add("Wins (%s)" % LEVEL_NAMES[cpu_level])
 				if flawless:
 					info.add("Flawless wins")
-			else:
-				info.add("Losses")
 		if mode == "contract" and won:
 			var hp_k: float = float(engine.tanks[0].hp) / float(engine.tanks[0].get("max", TcEngine.MAX_HP))
 			var st := 3 if hp_k >= 0.9 else (2 if hp_k >= 0.5 else 1)
 			progress.stars[str(contract)] = maxi(st, int(progress.stars.get(str(contract), 0)))
-			progress.contract = mini(contract + 1, CONTRACTS.size() - 1)
+			progress.contract = maxi(int(progress.contract), mini(contract + 1, CONTRACTS.size() - 1))
+			pick = mini(contract + 1, CONTRACTS.size() - 1)
 			_write_progress()
 			msg += "\n" + tr("Contract %d of 8") % (contract + 1) + "  " + "★".repeat(st) + "☆".repeat(3 - st)
 			if info:
@@ -713,13 +767,25 @@ func _fight_over() -> void:
 				info.high("Contract stars", total)
 	if mode == "cpu" or mode == "contract":
 		msg += "\n" + _paid_text()
-	end_dialog.get_meta("message_label").text = msg
+	_card_text(end_dialog, msg)
 	var t := create_tween()
 	t.tween_interval(2.0)
-	t.tween_callback(_show_end)
+	t.tween_callback(_show_card.bind(end_dialog))
 
-func _show_end() -> void:
-	end_dialog.visible = true
+func _card_text(dlg: Control, msg: String) -> void:
+	var ml: Label = dlg.get_meta("message_label")
+	ml.text = msg
+	var low := size.y < 620.0   # a low window (large text): the card has to fit
+	ml.add_theme_font_size_override("font_size", 17 if low else 24)
+	for b in ml.get_parent().get_children():
+		if b is Button:
+			b.custom_minimum_size.y = 40 if low else 56
+			b.add_theme_font_size_override("font_size", 18 if low else 22)
+
+func _show_card(dlg: Control) -> void:
+	if not started:
+		dlg.visible = true
+
 
 func _banner(t: String) -> void:
 	banner = t
@@ -884,11 +950,31 @@ func _on_pause() -> void:
 func _go_home() -> void:
 	home.go_home()
 
-## Saved between turns (a shot in flight is replayed as not fired).
+## Saved at any moment: a shot in the air is flown to its end in the saved copy (until 2026-12-25
+## leaving with one in the air lost the fight, and leaving just after a hit gave a second shot).
 func _save_game() -> void:
-	if not started or engine.is_over() or phase in ["fly", "drone", "after"] or mode == "online":
+	if not started or mode == "online":
 		return
-	SaveUtil.write(SAVE_PATH, {"mode": mode, "level": cpu_level, "contract": contract, "engine": engine.to_dict()})
+	SaveUtil.write(SAVE_PATH, {"mode": mode, "level": cpu_level, "contract": contract, "engine": _settled_copy()})
+
+func _settled_copy() -> Dictionary:
+	if not phase in ["fly", "done", "drone", "after"]:
+		return engine.to_dict()
+	var c = TcEngine.new()
+	c.from_dict(engine.to_dict())
+	for i in 2:   # what a save leaves out while a shot is on its way
+		for k in ["flare_up", "uav_up"]:
+			c.tanks[i][k] = int(engine.tanks[i].get(k, 0))
+	if phase == "fly" and not engine.shot.is_empty():
+		c.shot = engine.shot.duplicate(true)
+		for n in 4000:
+			if c.shot.is_empty():
+				break
+			c.step(TcEngine.DT)
+	if phase != "after" and int(c.tanks[c.turn].get("uav_up", 0)) == 1 and int(c.tanks[1 - c.turn].hp) > 0:
+		c.drone_strike()
+	c.settle()
+	return c.to_dict()
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -916,6 +1002,10 @@ func _load_saved_game() -> void:
 	started = true
 	result_recorded = false
 	end_dialog.visible = false
+	pick = contract
+	if engine.is_over():   # the shot in the air ended the fight
+		_fight_over()
+		return
 	_begin_turn()
 
 func _who(i: int) -> String:
@@ -1074,9 +1164,23 @@ func _max_ups() -> Dictionary:
 func _stats_for(up: Dictionary) -> Dictionary:
 	return {"hp": TcEngine.MAX_HP + int(up.get("hull", 0)), "pow": 100 + int(up.get("gun", 0)),
 		"armor": int(up.get("armor", 0)), "extra": [int(up.get("heavy", 0)), int(up.get("dart", 0))],
-		"flares": int(up.get("flare", 0)), "paint": int(progress.get("paint", 0)),
+		"flares": int(up.get("flare", 0)), "paint": _worn("paint"),
 		"cluster": int(up.get("cluster", 0)), "uav": int(up.get("uav", 0)),
-		"graffiti": int(progress.get("graffiti", 0)), "flag": int(progress.get("flag", 0))}
+		"graffiti": _worn("graffiti"), "flag": _worn("flag")}
+
+## Paint, graffiti and flags are looks only: free for subscribers while they subscribe; upgrades
+## cost them 25% less (money model, owner 2026-12-23). What was bought with coins stays.
+func _has(id: String, cost: int) -> bool:
+	return cost == 0 or HomeKit.full_access() or (progress.get("owned", []) as Array).has(id)
+
+func _worn(kind: String) -> int:
+	var list: Array = TcWorld.PAINTS if kind == "paint" else (TcWorld.GRAFFITI if kind == "graffiti" else TcWorld.FLAGS)
+	var k := clampi(int(progress.get(kind, 0)), 0, list.size() - 1)
+	return k if _has(("" if kind == "paint" else kind.left(1) + "_") + str(list[k].id), int(list[k].cost)) else 0
+
+static func _cost(u: Dictionary, r: int) -> int:
+	var n: int = int(u.base) + int(u.step) * r
+	return int(round(n * 0.75)) if HomeKit.full_access() else n
 
 func _my_stats() -> Dictionary:
 	return _stats_for(progress.get("up", {}))
@@ -1096,6 +1200,7 @@ func _paid_text() -> String:
 
 var shop_body: VBoxContainer
 var shop_overlay: Control
+var shop_note: Label
 
 func _open_shop() -> void:
 	var parts: Array = home._overlay(tr("🛒 Shop"), GOLD, true)
@@ -1117,11 +1222,14 @@ func _fill_shop() -> void:
 	var how := HomeKit.label(tr("Win fights to earn coins: Easy 3, Normal 5, Hard 7, Expert 9, +2 flawless; online win 5; a loss 1."), 20, Color(1, 1, 1, 0.7))
 	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	shop_body.add_child(how)
+	shop_note = HomeKit.label(tr("Every paint, graffiti and flag is yours and upgrades cost 25% less while you subscribe.") if HomeKit.full_access() else "", 20, GOLD)
+	shop_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	shop_body.add_child(shop_note)
 	shop_body.add_child(HomeKit.label(tr("Paint").to_upper(), 22, Color(1, 1, 1, 0.55)))
 	for k in TcWorld.PAINTS.size():
 		var pt: Dictionary = TcWorld.PAINTS[k]
-		var owned: bool = int(pt.cost) == 0 or (progress.get("owned", []) as Array).has(str(pt.id))
-		var wearing: bool = int(progress.get("paint", 0)) == k
+		var owned: bool = _has(str(pt.id), int(pt.cost))
+		var wearing: bool = _worn("paint") == k
 		var btxt := tr("Wearing") if wearing else (tr("Wear") if owned else "%d 🪙" % int(pt.cost))
 		shop_body.add_child(_shop_row(tr(str(pt.name)), "", [pt.body, pt.trim], btxt, wearing, _buy_paint.bind(k)))
 	for kind in ["graffiti", "flag"]:
@@ -1129,8 +1237,8 @@ func _fill_shop() -> void:
 		shop_body.add_child(HomeKit.label(tr("Graffiti" if kind == "graffiti" else "Flag").to_upper(), 22, Color(1, 1, 1, 0.55)))
 		for k in list.size():
 			var it: Dictionary = list[k]
-			var own: bool = int(it.cost) == 0 or (progress.get("owned", []) as Array).has(kind.left(1) + "_" + str(it.id))
-			var on: bool = int(progress.get(kind, 0)) == k
+			var own: bool = _has(kind.left(1) + "_" + str(it.id), int(it.cost))
+			var on: bool = _worn(kind) == k
 			var bt := tr("Wearing") if on else (tr("Wear") if own else "%d 🪙" % int(it.cost))
 			var sw: Array = []
 			if kind == "graffiti":
@@ -1145,7 +1253,7 @@ func _fill_shop() -> void:
 	for u in UPGRADES:
 		var r := _up(u.id)
 		var maxed: bool = r >= int(u.max)
-		var cost: int = int(u.base) + int(u.step) * r
+		var cost: int = _cost(u, r)
 		shop_body.add_child(_shop_row(tr(str(u.name)) + "  %d/%d" % [r, int(u.max)], tr(str(u.how)), [], tr("MAX") if maxed else "%d 🪙" % cost, maxed, _buy_up.bind(str(u.id))))
 
 ## A row: swatch (paints), name + description, and the button. A price asks first
@@ -1153,7 +1261,7 @@ func _fill_shop() -> void:
 func _shop_row(title: String, desc: String, swatch: Array, btxt: String, off: bool, action: Callable) -> Control:
 	var panel := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(1, 1, 1, 0.05)
+	sb.bg_color = Color(1, 1, 1, 0.0)   # §19f: no plate behind the row
 	sb.set_corner_radius_all(10)
 	sb.content_margin_left = 14
 	sb.content_margin_right = 14
@@ -1189,6 +1297,8 @@ func _shop_row(title: String, desc: String, swatch: Array, btxt: String, off: bo
 	b.custom_minimum_size = Vector2(150, 60)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.disabled = off
+	_bare(b, HomeKit.LIME if off else (GOLD if btxt.ends_with("🪙") else Color.WHITE), off)
+	b.add_theme_color_override("font_disabled_color", HomeKit.LIME)
 	b.add_theme_font_size_override("font_size", 20)
 	b.pressed.connect(_on_shop_button.bind(b, btxt, action))
 	row.add_child(b)
@@ -1203,13 +1313,9 @@ func _on_shop_button(b: Button, btxt: String, action: Callable) -> void:
 
 func _spend(n: int) -> bool:
 	if int(progress.get("wallet", 0)) < n:
-		var d := AcceptDialog.new()
-		d.dialog_text = tr("Not enough coins yet: win a few fights.")
-		add_child(d)
-		d.confirmed.connect(d.queue_free)
-		d.canceled.connect(d.queue_free)
-		d.popup_centered()
 		_fill_shop()
+		if shop_note:
+			shop_note.text = tr("Not enough coins yet: win a few fights.")
 		return false
 	progress["wallet"] = int(progress.get("wallet", 0)) - n
 	return true
@@ -1217,7 +1323,7 @@ func _spend(n: int) -> bool:
 func _buy_paint(k: int) -> void:
 	var pt: Dictionary = TcWorld.PAINTS[k]
 	var owned: Array = progress.get("owned", [])
-	if int(pt.cost) > 0 and not owned.has(str(pt.id)):
+	if not _has(str(pt.id), int(pt.cost)):
 		if not _spend(int(pt.cost)):
 			return
 		owned.append(str(pt.id))
@@ -1236,7 +1342,7 @@ func _buy_look(kind: String, k: int) -> void:
 	var it: Dictionary = list[k]
 	var key: String = kind.left(1) + "_" + str(it.id)
 	var owned: Array = progress.get("owned", [])
-	if int(it.cost) > 0 and not owned.has(key):
+	if not _has(key, int(it.cost)):
 		if not _spend(int(it.cost)):
 			return
 		owned.append(key)
@@ -1254,7 +1360,7 @@ func _buy_up(id: String) -> void:
 		if u.id != id:
 			continue
 		var r := _up(id)
-		if r >= int(u.max) or not _spend(int(u.base) + int(u.step) * r):
+		if r >= int(u.max) or not _spend(_cost(u, r)):
 			return
 		var up: Dictionary = progress.get("up", {})
 		up[id] = r + 1
@@ -1283,3 +1389,14 @@ func _music(style: String) -> void:
 	var m = get_node_or_null("/root/Music")
 	if m:
 		m.play(style, self, 0, 1.5)
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_play() -> void:
+	home.play_now(_start_cpu.bind(1))
+
+func review_result() -> void:
+	started = true
+	engine.winner = 0
+	_fight_over()
+	_show_card(end_dialog)

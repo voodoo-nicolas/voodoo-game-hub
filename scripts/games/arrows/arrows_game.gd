@@ -15,6 +15,7 @@ const Engine_ = preload("res://scripts/games/arrows/arrows_engine.gd")
 const Gen = preload("res://scripts/games/arrows/arrows_generator.gd")
 const HELP = preload("res://scripts/games/arrows/arrows_help.gd")
 const HomeKit = preload("res://scripts/games/arrows/home_kit.gd")
+const Extras = preload("res://scripts/games/arrows/game_extras.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -47,6 +48,7 @@ const TAP_SLOP := 14.0     # px a finger may move and still tap
 
 var info = null  # GameInfo; null on apps without it
 var home  # HomeKit
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: Engine_
 var bg: ColorRect
 var tex_bg: TextureRect
@@ -131,6 +133,8 @@ func _build_ui() -> void:
 	tex_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tex_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(tex_bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -217,7 +221,8 @@ func _build_ui() -> void:
 	])
 	add_child(end_dialog)
 	fail_dialog = UI.build_dialog(tr("Out of hearts"), [
-		{"text": tr("❤ Extra heart"), "action": _on_extra_heart},
+		# One help per game (money model, 2026-12-25): the 💡 stays, the extra heart went.
+		# {"text": tr("❤ Extra heart"), "action": _on_extra_heart},
 		{"text": tr("⟲ Try again"), "action": _restart},
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
@@ -255,8 +260,14 @@ func _build_ui() -> void:
 		"title": HELP.TITLE,
 		"landing_art": true,
 		"landing_art_alpha": 0.85,
+		"compact": true,   # §19f (2026-12-25): Play, Levels and More instead of seven boxes
+		"art_only_title": true,   # the painted title is the title, in every window
 		"menu_color": Color("38b6ff"),
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"info": info,
 		"accent": HomeKit.CYAN,
 		"subtitle": "Clear the board. Tap an arrow only when its way out is free.",
@@ -268,13 +279,19 @@ func _build_ui() -> void:
 		"restart": _restart,
 		"options": _add_game_options,
 		"helps": [
-			{"text": "💡 Hint", "how": "Makes one arrow that can leave right now blink.", "action": _hint_now},
-			{"text": "❤ Extra heart", "how": "Gives back one lost heart (up to 3).", "action": _heart_now},
+			{"text": "💡 Hint", "how": "Makes one arrow that can leave right now blink. That board then sets no records and gives 2 stars at most.", "action": _hint_now},
+			# {"text": "❤ Extra heart", "how": "Gives back one lost heart (up to 3).", "action": _heart_now},
 		],
 		"board": "Puzzles solved",
-		"board_note": "Boards cleared in any mode.",
+		"board_note": "Boards cleared without a hint, in any mode.",
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "arrows", "in_run": func(): return playing, "hide": [board], "looks": [["Peach", Color("fff0e0"), Color("ffc9a4")], ["Mint", Color("e6fbf0"), Color("a8e6cf")]]})
+	extras.split(board, [feedback_label, row_margin], 0.45)
+	extras.art_beside("res://games/arrows/landing_owner.jpg")
+	extras.tidy(end_dialog)
+	extras.tidy(fail_dialog)
+	extras.tidy(time_dialog)
 	home.track_help_button(hint_btn, "💡 Hint")
 	if info:
 		add_child(info)
@@ -338,31 +355,13 @@ func _button(text: String, action: Callable) -> Button:
 	my_buttons.append(b)
 	return b
 
-## Bright view: solid navy buttons with white text (the neon theme is for the dark view).
+## §19f (2026-12-25): bare words, dark on the bright view (solid navy boxes before).
 func _style_buttons() -> void:
-	for b in my_buttons:
-		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
-			if skin == "classic":
-				var sb := StyleBoxFlat.new()
-				sb.bg_color = Color("2b3a8c").darkened(0.15 if st == "pressed" else 0.0).lightened(0.08 if st == "hover" else 0.0)
-				sb.set_corner_radius_all(18)
-				sb.border_color = INK
-				sb.set_border_width_all(2)
-				b.add_theme_stylebox_override(st, sb)
-			else:
-				b.remove_theme_stylebox_override(st)
-		for fc in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			if skin == "classic":
-				b.add_theme_color_override(fc, Color.WHITE)
-			else:
-				b.remove_theme_color_override(fc)
-		if skin == "classic":
-			b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.6))
-		else:
-			b.remove_theme_color_override("font_disabled_color")
+	extras.bare(my_buttons, INK if skin == "classic" else Color.WHITE)
 
 ## ⚙ Options → arrow colours.
 func _add_game_options(body: VBoxContainer) -> void:
+	extras.options(body)
 	body.add_child(home.section("Arrow colors"))
 	body.add_child(home.choice_row(["Ink", "Rainbow"], colors, _pick_colors))
 	body.add_child(HomeKit.label(tr("Rainbow gives every arrow its own colour. Red still means a wrong tap."), 22, HomeKit.DIM, true))
@@ -376,6 +375,7 @@ func _pick_colors(i: int) -> void:
 # ---------- looks ----------
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = PAPER if skin == "classic" else HomeKit.BG
@@ -850,6 +850,8 @@ func _on_solved() -> void:
 	_sfx("win")
 	SaveUtil.delete(SAVE_PATH)
 	var stars := clampi(engine.hearts, 1, 3)
+	if hints_used > 0:   # one rule for everybody: with a hint 2 stars at most, and no records
+		stars = mini(stars, 2)
 	var note := ""
 	match mode:
 		"classic":
@@ -864,20 +866,24 @@ func _on_solved() -> void:
 			note = tr("Daily streak: %d") % int(progress.daily_streak)
 	_save_progress()
 	if info:
-		info.add("Puzzles solved")
-		if engine.mistakes == 0:
+		if hints_used == 0:
+			info.add("Puzzles solved")
+		if engine.mistakes == 0 and hints_used == 0:
 			info.add("Perfect boards")
 		if mode == "classic":
 			info.high("Classic levels", _levels_done())
 			info.high("Classic stars", _total_stars())
 		if mode == "daily":
 			info.high("Daily streak", int(progress.daily_streak))
-		info.high("Most arrows cleared", engine.arrows.size())
+		if hints_used == 0:
+			info.high("Most arrows cleared", engine.arrows.size())
 		info.celebrate(tr("Cleared!"))
 	var t := int(elapsed)
 	var msg := tr("%d arrows   Time %d:%02d") % [engine.arrows.size(), t / 60, t % 60]
 	if note != "":
 		msg += "\n" + note
+	if hints_used > 0:
+		msg += "\n" + tr("Solved with a hint: no records.")
 	end_dialog.get_meta("message_label").text = msg
 	end_dialog.visible = true
 
@@ -885,7 +891,7 @@ func _on_failed() -> void:
 	_sfx("lose")
 	if info and info.has_method("fail"):
 		info.fail()  # [NEW 2026-12-02] a failed try of this level (STANDARDS §6b)
-	fail_dialog.get_meta("message_label").text = tr("%d arrows left. Use a ❤ help to keep going, or start the board again.") % engine.alive_count()
+	fail_dialog.get_meta("message_label").text = tr("%d arrows left. Start the board again.") % engine.alive_count()
 	fail_dialog.visible = true
 
 func _levels_done() -> int:
@@ -1039,9 +1045,9 @@ func _open_level_select() -> void:
 	for n in range(1, reached + 1):
 		var b := Button.new()
 		var st := int(progress.stars.get(str(n), 0))
-		b.text = str(n) if st == 0 else "%d
-%s" % [n, "★".repeat(st)]
+		b.text = str(n) if st == 0 else "%d\n%s" % [n, "★".repeat(st)]
 		b.custom_minimum_size = Vector2(0, 70)
+		extras.bare([b], HomeKit.GOLD if st > 0 else Color.WHITE)   # §19f: bare numbers
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_pick_level.bind(n, parts[0]))
 		grid.add_child(b)
@@ -1103,3 +1109,30 @@ func _buzz(ms: int) -> void:
 	var st = get_node_or_null("/root/Settings")
 	if st and st.has_method("buzz"):
 		st.buzz(ms)
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_start_level.bind(1))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_start_zen(0)
+	_solve_all()
+
+## Tests: every arrow gone at once.
+func _solve_all() -> void:
+	for a in engine.arrows:
+		a.alive = false
+	_on_solved()
+
+func review_levels() -> void:
+	_open_level_select()

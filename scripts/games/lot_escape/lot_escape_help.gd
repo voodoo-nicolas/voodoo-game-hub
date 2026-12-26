@@ -7,11 +7,13 @@ const TITLE := "Lot Escape"
 const GOAL := "Get your car (the one with the ★) out of the car park. Slide the other cars out of its way."
 const HOW := [
 	"Drag a car along its lane: cars only move forwards and backwards, never sideways. They stop at walls and other cars.",
-	"Clear the row in front of the red car. When the way is open it drives out of the exit on the right by itself.",
+	"Clear the way in front of your car. When it is open, the car drives out of the exit by itself.",
 	"Every slide counts as one move, however far the car goes. Par is the fewest moves that can solve the level: 3 ★ = par or one move over, 2 ★ = within half again (at least 3 spare moves), 1 ★ = out.",
 	"Stars earn coins (5 each, plus a first-clear bonus as big as the par). Spend them in the 🛒 Car Shop on cooler cars; your car always has a white ★ on its roof.",
 	"🔢 Levels lets you replay any level you have reached. Progress is saved on your account when you are signed in.",
 	"Stuck? ↶ Undo is free, and 💡 shows the next car to move.",
+	"A level solved with a 💡 Hint opens the next one, but earns no stars or coins and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The board is hidden while paused.",
 ]
 const TIPS := [
 	"Start by looking at which cars sit in the red car's row, then ask what blocks those cars.",

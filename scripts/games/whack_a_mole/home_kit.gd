@@ -2157,10 +2157,11 @@ func _badge(r: Dictionary) -> Control:
 	var secret: bool = bool(r.get("hidden", false)) and not r.unlocked
 	var panel := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(BUTTON, 0.12) if r.unlocked else Color(1, 1, 1, 0.03)
-	sb.border_color = Color(BUTTON, 0.8) if r.unlocked else Color(1, 1, 1, 0.1)
-	sb.set_border_width_all(2 if r.unlocked else 1)
-	sb.set_corner_radius_all(12)
+	# 2026-12-25 §19f: a plain row with a hairline under it (was a frame per badge: 4 boxes on a phone);
+	# an earned one is told by its colour, its own picture and the tick.
+	sb.draw_center = false
+	sb.border_color = Color(BUTTON, 0.8) if r.unlocked else Color(1, 1, 1, 0.12)
+	sb.border_width_bottom = 2 if r.unlocked else 1
 	for side in ["left", "right", "top", "bottom"]:
 		sb.set("content_margin_" + side, 12)
 	panel.add_theme_stylebox_override("panel", sb)

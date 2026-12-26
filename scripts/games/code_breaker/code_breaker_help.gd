@@ -11,7 +11,8 @@ const HOW := [
 	"○ means a peg is the right colour but in the wrong spot.",
 	"The markers don't tell you which peg they belong to — that's the puzzle.",
 	"Two players: the code master secretly picks the code and locks it, then hands the phone to the code breaker.",
-	"⏸ pauses and keeps the game; Resume on the Home screen picks it up.",
+	"A puzzle solved with a 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The puzzle is hidden while paused.",
 ]
 const TIPS := [
 	"Start with guesses like two colours in pairs (red, red, blue, blue) to find which colours are in the code.",

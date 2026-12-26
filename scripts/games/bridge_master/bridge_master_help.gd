@@ -17,7 +17,7 @@ const HOW := [
 	"Stars: 1 for crossing, 2 for a cheaper bridge, 3 for matching the engineer's bridge price or beating it.",
 	"After a crossing, 🏋 Load test sends the vehicle again with more weight each time until the bridge gives way. The heaviest load ranks you on the leaderboard.",
 	"Chapter after chapter: the gaps get wider, the vehicles heavier, and steel, cables and steel road open on the way. Some levels have a rock pillar in the river to build on.",
-	"⏭ Skip opens the next level. You hold up to 3 skips; one comes back 24 hours after the last one you used.",
+	"⏭ Skip opens the next level. The level you skip gives no stars until you build it.",
 	"Your bridge on each level is kept, so you can come back and build it cheaper.",
 	"📅 Daily Bridge: a new bridge every day. Its stars count double and go to the Garage; a better result later the same day pays the difference.",
 	"🚗 Garage: spend your stars on new vehicles, from a hot dog car to a tank, then pick the one you drive. Only the look changes: the level's vehicle still sets the weight.",

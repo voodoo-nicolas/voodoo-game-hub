@@ -10,9 +10,10 @@ const HOW := [
 	"Words in the crossword fill in green. Find them all to finish the level.",
 	"Other real words the letters make are bonus words (shown in gold). The top line counts them.",
 	"Words are at least three letters. Each letter on the wheel can be used once per word.",
-	"🔀 shuffles the wheel. 💡 Reveal a letter shows one hidden letter (3 helps; one comes back 24 hours after the last use).",
+	"🔀 shuffles the wheel. 💡 Reveal a letter shows one hidden letter.",
 	"The words follow the app language: English or Spanish (Spanish words are written without accents). Each language keeps its own progress.",
-	"⏸ pauses; Resume on the Landing carries on the same level.",
+	"A level where you used 💡 opens the next one, but it doesn't count on the board or for badges.",
+	"Leave whenever you like: Resume carries on from there. The letters are hidden while paused.",
 ]
 const TIPS := [
 	"Short words first: they give you letters for the long ones.",

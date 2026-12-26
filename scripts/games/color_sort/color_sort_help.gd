@@ -18,6 +18,8 @@ const HOW := [
 	"Stars: 3 for finishing within about 15% of the par (the fewest moves we know), 2 within 60%, otherwise 1.",
 	"Turn on Color names in ⚙ Options to see the name of a color when you pick it up, in your language or in English and Spanish.",
 	"A puzzle in progress is kept; Resume on the Landing carries on.",
+	"💡 Hint spends the hints you earned first, then your daily help. A puzzle solved with the daily help opens the next level, but wins no stars and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The board is hidden while paused.",
 ]
 const TIPS := [
 	"Free up an empty vial first: it is your most useful tool.",

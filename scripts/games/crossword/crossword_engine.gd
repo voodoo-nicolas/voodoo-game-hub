@@ -5,6 +5,9 @@ extends RefCounted
 
 const MAX_SIZE := 13
 const TARGET_WORDS := 12
+const EXPERT_WORDS := 20   # Expert (subscribers): as many as fit
+
+var target := TARGET_WORDS
 
 const CLUES_EN := [
 	"APPLE|Red or green fruit that keeps the doctor away", "PIANO|Instrument with black and white keys",
@@ -80,7 +83,8 @@ var solution: Dictionary = {}   # Vector2i -> letter
 var letters: Dictionary = {}    # player's letters
 var numbers: Dictionary = {}    # Vector2i -> clue number
 
-func new_puzzle(spanish: bool, rng_seed: int = -1) -> void:
+func new_puzzle(spanish: bool, rng_seed: int = -1, expert := false) -> void:
+	target = EXPERT_WORDS if expert else TARGET_WORDS   # a saved puzzle is only its seed: never change how a normal one is built
 	var rng := RandomNumberGenerator.new()
 	if rng_seed >= 0:
 		rng.seed = rng_seed
@@ -90,10 +94,10 @@ func new_puzzle(spanish: bool, rng_seed: int = -1) -> void:
 	var best: Array = []
 	for attempt in 12:
 		_shuffle(pool, rng)
-		var placed := _build(pool.slice(0, 26), rng)
+		var placed := _build(pool.slice(0, 70 if expert else 26), rng)
 		if placed.size() > best.size():
 			best = placed
-		if best.size() >= TARGET_WORDS:
+		if best.size() >= target:
 			break
 	_finalize(best)
 
@@ -117,7 +121,7 @@ func _build(pool: Array, rng: RandomNumberGenerator) -> Array:
 	_put(grid, first.answer, Vector2i(0, 0), true)
 	placed.append({"answer": first.answer, "clue": first.clue, "pos": Vector2i(0, 0), "across": true})
 	for it in items.slice(1):
-		if placed.size() >= TARGET_WORDS:
+		if placed.size() >= target:
 			break
 		var options: Array = []
 		var word: String = it.answer

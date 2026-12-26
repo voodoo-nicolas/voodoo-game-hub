@@ -13,6 +13,8 @@ const HOW := [
 	"Reach the far row and your piece is crowned a king, which can move and jump backwards too.",
 	"40 moves each with no captures and no ordinary piece moving is a draw.",
 	"Tap 🌐 Online on the Home screen to play a friend on another phone with a room code.",
+	"A game against the computer where you used the 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The board is hidden while paused.",
 ]
 const TIPS := [
 	"Keep your back row filled for as long as you can — it stops the other side from getting kings.",

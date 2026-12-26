@@ -13,6 +13,7 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 const MenuStyles = preload("res://scripts/games/water_flow/menu_styles.gd")  # old Landing styles, unused since the carousel menus
 const Carousel = preload("res://scripts/games/water_flow/water_flow_carousel.gd")  # the menus (stock tier, MENU_MAP.md)
 const HomeKit = preload("res://scripts/games/water_flow/home_kit.gd")
+const Extras = preload("res://scripts/games/water_flow/game_extras.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const SoundLib = preload("res://scripts/games/water_flow/sound_lib.gd")  # shared sound library (media/common/sfx)
 const HELP := preload("res://scripts/games/water_flow/water_flow_help.gd")
@@ -53,7 +54,9 @@ void fragment() {
 const LIQUID_TAGS := [Color("2f8fff"), Color("ff9a1f")]
 
 var info = null
+var helped := false   # a 💡 was used in this one: it sets no records, for anybody
 var home
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine
 var started := false
 var progress := {"level": 0, "stars": {}}
@@ -67,6 +70,8 @@ var field: Control
 var title_label: Label
 var ink_bar: ProgressBar
 var pour_btn: Button
+var help_btn: Button
+var tool_box: MarginContainer
 var end_dialog: Control
 var cloud: Node = null
 var water_vp: SubViewport
@@ -107,6 +112,8 @@ func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
 	add_child(HomeKit.backdrop())
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 6)
@@ -123,6 +130,7 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	var mid := VBoxContainer.new()
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -141,10 +149,17 @@ func _build_ui() -> void:
 	ink_bar.add_theme_stylebox_override("background", ink_bg)
 	_ink_fill(Color("e8f4ff"))
 	mid.add_child(ink_bar)
+	help_btn = Button.new()   # the help in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_guide))
+	extras.bare([help_btn], HomeKit.GOLD)
+	bar.add_child(help_btn)
 	var undo_btn := Button.new()
 	undo_btn.text = "↶"
 	undo_btn.custom_minimum_size = Vector2(76, 64)
 	undo_btn.pressed.connect(_undo)
+	extras.bare([undo_btn])
 	bar.add_child(undo_btn)
 	field = Control.new()
 	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -158,6 +173,7 @@ func _build_ui() -> void:
 	bm.add_theme_constant_override("margin_right", 16)
 	bm.add_theme_constant_override("margin_bottom", 28)
 	root.add_child(bm)
+	tool_box = bm
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	bm.add_child(row)
@@ -166,6 +182,7 @@ func _build_ui() -> void:
 	clear_btn.custom_minimum_size = Vector2(0, 76)
 	clear_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	clear_btn.pressed.connect(_clear)
+	extras.bare([clear_btn])   # only Pour keeps a box
 	row.add_child(clear_btn)
 	pour_btn = Button.new()
 	pour_btn.text = "💧 " + tr("Pour")
@@ -180,6 +197,8 @@ func _build_ui() -> void:
 		{"text": tr("🏠 %s Home") % tr(HELP.TITLE), "action": _go_home},
 	], true)
 	add_child(end_dialog)
+	# §19f: nothing to pour under the result; unseen, so nothing jumps.
+	end_dialog.visibility_changed.connect(func(): pour_btn.modulate.a = 0.0 if end_dialog.visible else 1.0)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	home = HomeKit.new({
@@ -197,6 +216,9 @@ func _build_ui() -> void:
 		"landing_colors": [Color("06141e"), Color("0c2a3a")],
 		"menu_color": Color("3dc8ff"),
 		"help": HELP,
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": Color("3dc8ff"),
 		"subtitle": "Draw the way. Pour. Fill the glass.",
@@ -208,10 +230,16 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _retry,
-		"helps": [{"text": "💡 Show a line", "how": "Draws a faint guide from the tap toward the glass that you can trace.", "action": _help_guide}],
+		"helps": [{"text": "💡 Show a line", "how": "Draws a faint guide from the tap toward the glass that you can trace. That level then wins no stars and sets no records.", "action": _help_guide}],
 		"board": "Levels solved",
+		"board_note": "Levels solved without a hint.",
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "water_flow", "in_run": func(): return started, "hide": [field]})
+	extras.tidy(end_dialog)
+	extras.split(field, [tool_box], 0.55)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(func(_w, low): tool_box.add_theme_constant_override("margin_bottom", 8 if low else 28))
 	if info:
 		add_child(info)
 	# var drawer := SettingsDrawer.new()  # retired floating drawer (STANDARDS): Options is on the Landing
@@ -245,6 +273,7 @@ func _start(i: int) -> void:
 	started = true
 	ended = false
 	guide = PackedVector2Array()
+	helped = false
 	star_t = -1.0
 	_cue_path = PackedVector2Array()
 	_full_played = false
@@ -254,7 +283,12 @@ func _start(i: int) -> void:
 	_update()
 
 func _retry() -> void:
+	var keep: bool = helped and not engine.won   # the line you were shown stays until the glass is full
 	_start(engine.level)
+	if keep:
+		helped = true
+		guide = _find_guide()
+		_update()
 
 func _next() -> void:
 	_start(mini(engine.level + 1, WfEngine.LEVELS.size() - 1))
@@ -282,9 +316,13 @@ func _pour() -> void:
 	_snd("impact/glass_light", -14.0)
 	_update()
 
-func _help_guide() -> void:
+func _help_guide() -> bool:
+	if not started or engine.pouring or not guide.is_empty():
+		return false
+	helped = true
 	guide = _find_guide()
 	field.queue_redraw()
+	return true
 
 ## [2026-12-12] A guide that keeps clear of the walls and glass: tap -> glass mouth by one downhill segment,
 ## else through one middle point (the cheapest clear one). Falls back to the old straight guess.
@@ -370,16 +408,20 @@ func _finish() -> void:
 	var msg: String
 	if engine.won:
 		_burst()
-		var st: int = engine.stars()
-		star_t = 0.0
+		var st: int = 0 if helped else engine.stars()
+		star_t = 0.0 if not helped else -1.0
 		star_n = st
 		_star_snd = 0
 		var key := str(engine.level)
-		progress.stars[key] = maxi(st, int(progress.stars.get(key, 0)))
+		if not helped:
+			progress.stars[key] = maxi(st, int(progress.stars.get(key, 0)))
 		progress.level = maxi(int(progress.level), mini(engine.level + 1, WfEngine.LEVELS.size() - 1))
 		_save_progress()
 		msg = (tr("Glass filled!") if engine.glasses().size() == 1 else tr("Every glass filled!")) + "\n" + "★".repeat(st) + "☆".repeat(3 - st)
-		if info:
+		if helped:   # one rule for everybody: it opens the next level, no stars and no records
+			msg = msg.split("\n")[0] + "\n" + tr("Solved with a hint: no records.")
+			_sfx("win")
+		elif info:
 			info.result("win")
 			if info.get("big_win"):  # STANDARDS §6b: the show only after more than 5 failed tries
 				_burst()
@@ -393,9 +435,9 @@ func _finish() -> void:
 			msg = tr("Not every glass is filled.")
 		else:
 			msg = tr("Not enough water in the glass.")
-		if info:
+		if info and not helped:
 			info.result("loss")
-	if info:
+	if info and not helped:
 		info.add("Games played")
 	end_dialog.get_meta("message_label").text = msg
 	var t := create_tween()
@@ -1076,8 +1118,7 @@ func _level_cell(i: int) -> Button:
 		second = "★".repeat(st) + "☆".repeat(3 - st)
 	elif open:
 		second = "▶"
-	b.text = "%d
-%s" % [i + 1, second]
+	b.text = "%d\n%s" % [i + 1, second]
 	b.add_theme_font_size_override("font_size", 24)
 	var sb := StyleBoxFlat.new()
 	sb.set_corner_radius_all(10)
@@ -1144,7 +1185,7 @@ func _save_game() -> void:
 		for p in l:
 			pts.append([p.x, p.y])
 		ls.append(pts)
-	SaveUtil.write(SAVE_PATH, {"level": engine.level, "lines": ls})
+	SaveUtil.write(SAVE_PATH, {"level": engine.level, "lines": ls, "helped": helped})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -1161,9 +1202,13 @@ func _load_saved_game() -> void:
 		for p in l:
 			pts.append(Vector2(float(p[0]), float(p[1])))
 		engine.add_line(pts)
+	if bool(d.get("helped", false)):
+		helped = true
+		guide = _find_guide()
 	_update()
 
 func _set_skin(name_: String) -> void:
+	extras.set_dark(name_ == "voodoo")
 	skin = name_
 	_skin_water()
 	if field:
@@ -1185,3 +1230,30 @@ func _music(style: String) -> void:
 	var m = get_node_or_null("/root/Music")
 	if m:
 		m.play(style, self, 0, 1.5)
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_start.bind(8))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_start(0)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	engine.won = true
+	engine.finished = true
+	_finish()
+
+func review_map() -> void:
+	home.go_screen("levels")

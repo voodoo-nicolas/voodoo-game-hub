@@ -192,6 +192,7 @@ func art_beside(path: String) -> void:
 
 var _art_path := ""
 var _art_fade: TextureRect
+var _art_gap: Control
 
 func _fit_art() -> void:
 	var left := 0.0
@@ -226,10 +227,20 @@ func _fit_art() -> void:
 		_art_fade.position = Vector2.ZERO
 		_art_fade.size = Vector2(left * 1.25, home.size.y)
 		if left == 0.0 and home.get("_art_title_gap") and home.get("_home_margin"):   # a phone: the menu starts under the painted title
+			# Our own gap: the kit sets its own one back to 0 on a compact Landing.
 			var g2: Control = home._art_title_gap
+			if _art_gap == null:
+				_art_gap = Control.new()
+				_art_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				g2.add_sibling(_art_gap)
+				g2.get_parent().sort_children.connect(_fit_art)
 			var bottom: float = t.position.y + float(home.cfg.get("art_title", [0.0, 0.0])[1]) * ts.y * k
-			var top: float = g2.global_position.y - home._home_margin.global_position.y
-			g2.custom_minimum_size.y = maxf(0.0, bottom + 6.0 - g2.get_parent().get_theme_constant("separation") - top)
+			var top: float = _art_gap.global_position.y - home._home_margin.global_position.y
+			var need: float = maxf(0.0, bottom + 6.0 - g2.get_parent().get_theme_constant("separation") - top)
+			if absf(_art_gap.custom_minimum_size.y - need) > 0.5:
+				_art_gap.custom_minimum_size.y = need
+		elif _art_gap:
+			_art_gap.custom_minimum_size.y = 0.0
 		return
 
 # ---------- buttons and cards (STANDARDS §19f) ----------
@@ -246,3 +257,9 @@ func bare(buttons: Array, color: Color = Color.WHITE) -> void:
 func tidy(dialog: Control) -> void:
 	var all := dialog.find_children("*", "Button", true, false)
 	bare(all.slice(1))
+
+## The Landing's "← Hub" without its box (it covered the picture).
+func bare_hub() -> void:
+	for b in home.find_children("*", "Button", true, false):
+		if (b as Button).text.begins_with("←"):
+			bare([b])

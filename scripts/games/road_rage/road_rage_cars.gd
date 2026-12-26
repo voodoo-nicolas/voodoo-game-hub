@@ -2,8 +2,10 @@ extends RefCounted
 
 ## Road Rage: the paints and the vehicles of the Garage. Every vehicle is looks only: all sixteen
 ## drive exactly alike (the race engine never sees which one a kart wears). Bodies are built in
-## code from boxes, tubes and balls with the world's helpers (road_rage_world.gd), front towards -z,
-## inside a kart's footprint (about 2 m wide, 3.6 m long) so nothing changes on the road.
+## code from rounded boxes, tubes and balls with the world's helpers (road_rage_world.gd), front
+## towards -z, inside a kart's footprint (about 2 m wide, 3.6 m long) so nothing changes on the road.
+## Look pass 2026-12-25: every box has rounded edges (`_b` -> the world's rbox), the kart and the
+## driver were rebuilt (nose cone, pods, seat, engine, steering wheel; helmet, visor, arms).
 ##
 ## Prices are in coins, the game's own play money: won by racing, never sold (road_rage_game.gd
 ## `_pay_out`). Names go through tr() where they are shown.
@@ -44,19 +46,46 @@ static func paint(i: int) -> Color:
 	return PAINTS[posmod(i, PAINTS.size())]
 
 static func _b(w, st: SurfaceTool, x: float, y: float, z: float, sx: float, sy: float, sz: float, col: Color) -> void:
-	w.box(st, w.at(x, y, z), Vector3(sx, sy, sz), col)
+	# w.box(st, w.at(x, y, z), Vector3(sx, sy, sz), col)   (sharp boxes, before the look pass)
+	w.rbox(st, w.at(x, y, z), Vector3(sx, sy, sz), col, clampf(minf(sx, minf(sy, sz)) * 0.24, 0.012, 0.16))
 
-## A driver from the waist up: body, head, visor (or a skull's face in Skull mode).
-static func _driver(w, st: SurfaceTool, x: float, y: float, z: float, col: Color, skull: bool, body: bool = true) -> void:
+## A driver from the waist up: a white race suit with pads in the vehicle's paint, arms reaching
+## for the wheel, a helmet in the paint with a dark visor and a white stripe (or a skull's bare
+## head in Skull mode). `y` = the seat; the head sits about 1 m above it. `body` false = head only
+## (the rest is inside the vehicle); `arms` false = hands out of sight.
+## (Before the look pass: a white tube, a ball, a dark block for a visor.)
+static func _driver(w, st: SurfaceTool, x: float, y: float, z: float, col: Color, skull: bool, body: bool = true, arms: bool = true) -> void:
+	var suit := Color("f1f1f1") if not skull else Color("2a2233")
 	if body:
-		w.cyl(st, w.at(x, y, z), 0.34, 0.3, 0.62, Color("f1f1f1"), 7)
-	w.ball(st, w.at(x, y + 0.95, z), 0.38, Color("efe8d2") if skull else col.lightened(0.1), 8, 5)
-	if skull:
+		w.rbox(st, w.at(x, y + 0.34, z + 0.04), Vector3(0.6, 0.72, 0.42), suit, 0.17)
+		w.rbox(st, w.at(x, y + 0.46, z - 0.165), Vector3(0.34, 0.26, 0.05), col, 0.02)
+		w.cyl(st, w.at(x, y + 0.68, z + 0.02), 0.13, 0.13, 0.14, DARK, 8)
 		for sx in [-1.0, 1.0]:
-			_b(w, st, x + sx * 0.15, y + 1.0, z - 0.35, 0.16, 0.16, 0.1, Color("0a0a0a"))
-		_b(w, st, x, y + 0.82, z - 0.37, 0.24, 0.07, 0.1, Color("0a0a0a"))
+			w.ball(st, w.at(x + sx * 0.33, y + 0.6, z + 0.03), 0.17, col, 6, 4)
+			if arms:
+				var elbow := Vector3(x + sx * 0.45, y + 0.3, z - 0.28)
+				var hand := Vector3(x + sx * 0.22, y + 0.44, z - 0.6)
+				w.rod(st, Vector3(x + sx * 0.36, y + 0.56, z), elbow, 0.1, suit, 6, 0.09)
+				w.rod(st, elbow, hand, 0.09, suit, 6, 0.08)
+				w.ball(st, w.at(elbow.x, elbow.y, elbow.z), 0.1, suit, 5, 3)
+				w.ball(st, w.at(hand.x, hand.y, hand.z), 0.12, DARK, 6, 4)
+	var hc := Vector3(x, y + 1.02, z)
+	if skull:
+		var bone := Color("efe8d2")
+		w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 1.08)), hc), 0.38, bone, 10, 6)
+		w.rbox(st, w.at(x, y + 0.76, z - 0.16), Vector3(0.4, 0.22, 0.34), bone.darkened(0.06), 0.07)
+		for sx in [-1.0, 1.0]:
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 1.15, 0.6)), hc + Vector3(sx * 0.15, 0.03, -0.35)), 0.11, Color("0a0a0a"), 6, 4)
+		w.rbox(st, w.at(x, y + 0.9, z - 0.4), Vector3(0.07, 0.1, 0.05), Color("0a0a0a"), 0.02)
+		for k in 4:   # teeth: dark gaps in the jaw
+			_b(w, st, x - 0.12 + k * 0.08, y + 0.74, z - 0.335, 0.015, 0.12, 0.02, Color("0a0a0a"))
 	else:
-		_b(w, st, x, y + 0.98, z - 0.29, 0.52, 0.2, 0.28, GLASS)
+		var helmet := col.lightened(0.06)
+		w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.96, 1.08)), hc), 0.38, helmet, 12, 7)
+		# the visor wraps the front; the stripe runs over the top from brow to neck; a chin bar under it
+		w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.5, 0.9)), hc + Vector3(0, 0.04, -0.14)), 0.345, GLASS, 10, 5)
+		w.ball(st, Transform3D(Basis.from_scale(Vector3(0.22, 0.975, 1.09)), hc + Vector3(0, 0.012, 0)), 0.385, Color("ffffff"), 8, 7)
+		w.rbox(st, w.at(x, y + 0.84, z - 0.3), Vector3(0.42, 0.14, 0.2), helmet.darkened(0.2), 0.06)
 
 ## Builds vehicle `id` into `st` (lit parts) and `glow` (parts that shine). Returns
 ## {"wheels": [Vector3(x, radius, z)...] (the first two steer), "flames": [Vector3...],
@@ -324,19 +353,39 @@ static func build(w, st: SurfaceTool, glow: SurfaceTool, id: String, col: Color,
 			hover = true
 			shadow = Vector2(2.6, 2.6)
 		_:
-			# the kart every driver starts with
-			_b(w, st, 0, 0.45, 0, 1.3, 0.3, 2.3, col)
-			_b(w, st, 0, 0.42, -1.3, 0.8, 0.22, 0.7, col.darkened(0.15))
-			_b(w, st, 0, 0.32, -1.68, 1.5, 0.14, 0.16, CHROME)
+			# the kart every driver starts with: a floor tray, a nose cone with a stripe, a front
+			# wing, pods with number discs, a bucket seat, the engine and two pipes behind it, a
+			# wing on two struts, a steering wheel the driver holds
+			# (before the look pass: nine sharp boxes)
+			_b(w, st, 0, 0.3, 0.05, 1.2, 0.12, 2.9, DARK)
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.62, 0.34, 0.83)), Vector3(0, 0.5, -1.0)), 0.9, col, 12, 6)
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.15, 0.348, 0.836)), Vector3(0, 0.5, -1.0)), 0.9, Color("ffffff"), 8, 6)
+			_b(w, st, 0, 0.27, -1.6, 1.7, 0.12, 0.28, shade)
 			for sx in [-1.0, 1.0]:
-				_b(w, st, sx * 0.85, 0.42, 0.1, 0.4, 0.26, 1.1, light)
-				_b(w, st, sx * 0.3, 0.75, 1.3, 0.16, 0.16, 0.4, DARK)
-				_b(w, st, sx * 0.5, 1.0, 1.15, 0.08, 0.5, 0.08, DARK)
-			_b(w, st, 0, 0.85, 0.6, 0.8, 0.8, 0.15, DARK)
-			_b(w, st, 0, 0.7, 0.98, 0.9, 0.45, 0.5, Color("8a8f99"))
-			_b(w, st, 0, 1.3, 1.2, 1.7, 0.08, 0.45, col)
-			_driver(w, st, 0, 0.6, 0.15, col, skull)
-			wheels = [Vector3(-0.82, 0.38, -0.95), Vector3(0.82, 0.38, -0.95), Vector3(-0.88, 0.42, 0.9), Vector3(0.88, 0.42, 0.9)]
-			flames = [Vector3(-0.3, 0.75, 1.5), Vector3(0.3, 0.75, 1.5)]
+				_b(w, st, sx * 0.83, 0.37, -1.6, 0.08, 0.32, 0.36, col)
+				w.rbox(st, w.at(sx * 0.8, 0.47, 0.12), Vector3(0.44, 0.32, 1.45), col, 0.13)
+				_b(w, st, sx * 0.8, 0.635, 0.12, 0.2, 0.03, 1.2, light)
+				w.cyl(st, Transform3D(Basis(Vector3.FORWARD, sx * PI / 2.0), Vector3(sx * 1.0, 0.47, 0.12)), 0.13, 0.13, 0.035, Color("ffffff"), 12)
+				_b(w, st, sx * 0.4, 0.62, 0.42, 0.08, 0.42, 0.55, DARK)
+				_b(w, st, sx * 0.17, 0.5, -0.22, 0.2, 0.2, 0.8, Color("f1f1f1") if not skull else Color("2a2233"))   # the legs
+				_b(w, st, sx * 0.17, 0.5, -0.66, 0.2, 0.24, 0.18, DARK)   # boots
+				w.rod(st, Vector3(sx * 0.3, 0.58, 1.3), Vector3(sx * 0.34, 0.74, 1.66), 0.08, CHROME, 8, 0.11)
+				_b(w, st, sx * 0.55, 1.0, 1.26, 0.07, 0.56, 0.3, DARK)
+				_b(w, st, sx * 0.88, 1.3, 1.28, 0.06, 0.28, 0.58, shade)
+				w.ball(glow, w.at(sx * 0.62, 0.42, 1.66), 0.07, Color("ff3a2a"), 5, 3)
+			w.rbox(st, Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0, 0.84, -0.6)), Vector3(0.62, 0.5, 0.1), col, 0.045)
+			w.rbox(st, Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0, 0.86, -0.66)), Vector3(0.34, 0.26, 0.03), Color("ffffff"), 0.012)
+			w.rbox(st, Transform3D(Basis(Vector3.RIGHT, -0.2), Vector3(0, 0.86, 0.64)), Vector3(0.8, 0.92, 0.14), DARK, 0.065)
+			_b(w, st, 0, 0.62, 1.1, 0.82, 0.46, 0.6, Color("8a8f99"))
+			_b(w, st, 0, 0.88, 1.08, 0.5, 0.1, 0.4, DARK)
+			w.cyl(st, w.at(-0.2, 0.9, 1.1), 0.15, 0.15, 0.2, CHROME, 10)
+			_b(w, st, 0, 0.4, 1.6, 1.5, 0.1, 0.12, CHROME)
+			_b(w, st, 0, 1.32, 1.28, 1.72, 0.07, 0.5, col)
+			_b(w, st, 0, 1.36, 1.28, 0.3, 0.02, 0.5, Color("ffffff"))
+			w.rod(st, Vector3(0, 0.55, -0.78), Vector3(0, 1.0, -0.46), 0.04, DARK, 6)
+			w.ring(st, Transform3D(Basis(Vector3.RIGHT, 0.62), Vector3(0, 1.02, -0.45)), 0.2, 0.035, DARK, 14, 5)
+			_driver(w, st, 0, 0.56, 0.3, col, skull)
+			wheels = [Vector3(-0.84, 0.36, -0.98), Vector3(0.84, 0.36, -0.98), Vector3(-0.9, 0.44, 0.92), Vector3(0.9, 0.44, 0.92)]
+			flames = [Vector3(-0.34, 0.76, 1.7), Vector3(0.34, 0.76, 1.7)]
 			shadow = Vector2(2.2, 3.0)
 	return {"wheels": wheels, "flames": flames, "hover": hover, "shadow": shadow}

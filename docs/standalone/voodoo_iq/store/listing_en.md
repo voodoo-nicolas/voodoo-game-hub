@@ -16,6 +16,7 @@ WHAT IS FREE
 • Your FULL result, free: the overall estimate, the likely range and every section. Nothing is hidden behind a payment.
 • Share your result as a picture through your phone's own share menu.
 • Practice, as often as you like: the same kinds of questions, with the right answer and the reason after each one.
+• 21 achievements to unlock.
 • No ads, ever.
 
 WHAT THE FULL VERSION ADDS

@@ -12,6 +12,7 @@ const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const MenuStyles = preload("res://scripts/games/maze_paint/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/maze_paint/home_kit.gd")
+const Extras = preload("res://scripts/games/maze_paint/game_extras.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/maze_paint/maze_paint_help.gd")
 const SAVE_PATH := "user://maze_paint_save.json"
@@ -24,7 +25,9 @@ const LIB_SOUNDS := {"invalid": "impact/soft_medium"}  # the ball bumps a wall; 
 const ROLL_SPEED := 22.0   # tiles per second
 
 var info = null
+var helped := false   # a 💡 was used in this one: it sets no records, for anybody
 var home
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine
 var started := false
 var mode := "campaign"      # campaign / daily
@@ -48,6 +51,8 @@ const BALL_R := 0.34             # ball radius in tiles
 const BALL_DOTS := [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, -1, 0)]
 
 var field: Control
+var help_btn: Button
+var hint_box: MarginContainer
 var title_label: Label
 var moves_label: Label
 var end_dialog: Control
@@ -74,6 +79,8 @@ func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
 	add_child(HomeKit.backdrop())
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 6)
@@ -114,6 +121,12 @@ func _build_ui() -> void:
 	undo_btn.tooltip_text = tr("Undo")
 	undo_btn.custom_minimum_size = Vector2(76, 64)
 	undo_btn.pressed.connect(_undo)
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_show))
+	bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 	bar.add_child(undo_btn)
 
 	field = Control.new()
@@ -132,6 +145,7 @@ func _build_ui() -> void:
 	hm.add_theme_constant_override("margin_bottom", 26)
 	hm.add_child(hint)
 	root.add_child(hm)
+	hint_box = hm
 
 	end_dialog = UI.build_dialog("", [
 		{"text": tr("Next level"), "action": _next_level},
@@ -150,6 +164,9 @@ func _build_ui() -> void:
 		"landing_colors": [Color("1a0d1f"), Color("2c1233")],
 		"menu_color": Color("ff5c8a"),
 		"help": HELP,
+		"records": true,
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": Color("ff5c8a"),
 		"subtitle": "Swipe, roll, paint every tile.",
@@ -165,8 +182,13 @@ func _build_ui() -> void:
 		"restart": _replay,
 		"helps": [{"text": "💡 Show the way", "how": "Starts the maze again and rolls the first three moves of a route that paints it all.", "action": _help_show}],
 		"board": "Mazes painted",
+		"board_note": "Mazes painted without a hint.",
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "maze_paint", "in_run": func(): return started and won_t < 0.0, "hide": [field]})
+	extras.tidy(end_dialog)
+	home.track_help_button(help_btn, "💡")
+	extras.fitted.connect(_on_fit)
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
@@ -268,6 +290,7 @@ func _start_level(lv: int) -> void:
 
 func _begin() -> void:
 	started = true
+	helped = false
 	won_t = -1.0
 	anim_t = 1.0
 	anim_path.clear()
@@ -360,9 +383,10 @@ func _undo() -> void:
 		_update()
 		field.queue_redraw()
 
-func _help_show() -> void:
-	if not started:
-		return
+func _help_show() -> bool:
+	if not started or won_t >= 0.0 or anim_t < 1.0:
+		return false
+	helped = true
 	engine.reset_paint()
 	shown_paint = engine.paint.duplicate()
 	anim_t = 1.0
@@ -370,8 +394,10 @@ func _help_show() -> void:
 		engine.roll(engine.solution[i])
 	shown_paint = engine.paint.duplicate()
 	_update()
+	last_bp = Vector2(engine.ball)
 	field.queue_redraw()
 	_check_win()
+	return true
 
 func _process(delta: float) -> void:
 	clock += delta
@@ -415,6 +441,14 @@ func _check_win() -> void:
 		_sfx("win")   # GameInfo plays it with the result
 	var st: int = engine.stars()
 	var msg := "★".repeat(st) + "☆".repeat(3 - st) + "\n" + tr("Moves %d · Par %d") % [engine.moves, engine.par]
+	if helped:   # one rule for everybody: it opens the next maze, no stars and no records
+		msg = tr("Moves %d · Par %d") % [engine.moves, engine.par] + "\n" + tr("Solved with a hint: no records.")
+		_sfx("win")
+		if mode == "campaign" and engine.level >= int(progress.level):
+			progress.level = mini(engine.level + 1, MpEngine.MAX_LEVEL)
+			_save_progress()
+		_end_soon(msg)
+		return
 	if info:
 		info.result("win")
 		info.add("Mazes painted")
@@ -446,6 +480,9 @@ func _check_win() -> void:
 				info.high("Daily streak", int(progress.streak))
 		msg += "\n" + tr("Daily streak: %d") % int(progress.streak)
 	_save_progress()
+	_end_soon(msg)
+
+func _end_soon(msg: String) -> void:
 	end_dialog.get_meta("message_label").text = msg
 	var t := create_tween()
 	t.tween_interval(1.0)
@@ -558,7 +595,7 @@ func _go_home() -> void:
 func _save_game() -> void:
 	if not started or won_t >= 0.0:
 		return
-	SaveUtil.write(SAVE_PATH, {"mode": mode, "engine": engine.to_dict()})
+	SaveUtil.write(SAVE_PATH, {"mode": mode, "engine": engine.to_dict(), "helped": helped})
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -574,8 +611,10 @@ func _load_saved_game() -> void:
 	mode = str(d.get("mode", "campaign"))
 	engine.from_dict(d.engine)
 	_begin()
+	helped = bool(d.get("helped", false))
 
 func _set_skin(name_: String) -> void:
+	extras.set_dark(name_ == "voodoo")
 	skin = name_
 	if field:
 		field.queue_redraw()
@@ -595,3 +634,34 @@ func _music(mood: String) -> void:
 	var m = get_node_or_null("/root/Music")
 	if m:
 		m.play(mood, self, 0, 1.5)
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(_wide: bool, low: bool) -> void:
+	hint_box.visible = not low
+	field.queue_redraw()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_start_campaign)
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_start_level(1)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	engine.reset_paint()
+	for d in engine.solution:
+		engine.roll(d)
+	shown_paint = engine.paint.duplicate()
+	_check_win()

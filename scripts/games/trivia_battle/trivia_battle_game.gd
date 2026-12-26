@@ -10,6 +10,7 @@ const MenuStyles = preload("res://scripts/games/trivia_battle/menu_styles.gd")
 const TBEngine = preload("res://scripts/games/trivia_battle/trivia_battle_engine.gd")
 const HELP = preload("res://scripts/games/trivia_battle/trivia_battle_help.gd")
 const HomeKit = preload("res://scripts/games/trivia_battle/home_kit.gd")
+const Extras = preload("res://scripts/games/trivia_battle/game_extras.gd")
 const SoundLib = preload("res://scripts/games/trivia_battle/sound_lib.gd")
 # Recorded sounds from the shared library (Dec-2026 audit); the rest stay on the Sfx autoload.
 const LIB_SOUNDS := {"buzzer": "ui/error_buzzer", "lose": "jingles/lose_failed", "win": "reward/accomplished", "pickup": "reward/coin_plingy"}
@@ -23,6 +24,7 @@ const TOPIC_IDS := ["mixed", "science", "nature", "history", "geography", "arts"
 
 var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit: Landing + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: TBEngine
 var bg: ColorRect
 var skin: String = "classic"
@@ -56,6 +58,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -75,6 +79,7 @@ func _build_ui() -> void:
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.add_theme_font_size_override("font_size", 30)
 	pause_btn.pressed.connect(_on_pause_home)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	var title := Label.new()
 	title.text = tr("🥊 Trivia Battle")
@@ -87,6 +92,7 @@ func _build_ui() -> void:
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.pressed.connect(_restart)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	var am := MarginContainer.new()
@@ -127,6 +133,10 @@ func _build_ui() -> void:
 		"landing_colors": [Color("100818"), Color("22102e")],
 		"menu_color": Color("ff3b4e"),
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.MAGENTA,
 		"subtitle": "Same question, one phone, first tap wins.",
@@ -138,6 +148,9 @@ func _build_ui() -> void:
 		"board": "none",
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "trivia_battle", "in_run": func(): return started and stage != "", "hide": [arena]})
+	extras.tidy(end_dialog)
+	extras.fitted.connect(func(_w, _l): arena.queue_redraw())
 	if info:
 		add_child(info)
 
@@ -154,7 +167,7 @@ func _add_options(box: VBoxContainer) -> void:
 		b.button_group = group
 		b.button_pressed = i == topic_pick
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		home.call("_style_toggle", b, HomeKit.BUTTON)
+		HomeKit.bare_button(b, HomeKit.BUTTON)   # §19f: words, the picked one coloured
 		b.pressed.connect(_set_topic.bind(i))
 		grid.add_child(b)
 	box.add_child(grid)
@@ -177,6 +190,7 @@ func _process(delta: float) -> void:
 # ---------- looks ----------
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -195,7 +209,10 @@ func _player_color(i: int) -> Color:
 
 # ---------- layout / hit testing ----------
 
+## A wide window (a computer): everybody looks the same way, so one question on top and the panels in a row.
 func _band_h() -> float:
+	if extras.is_wide:
+		return clampf(arena.size.y * 0.3, 110.0, 230.0)
 	return clampf(arena.size.y * 0.27, 230.0, 330.0)
 
 func _zones() -> Array:
@@ -204,6 +221,11 @@ func _zones() -> Array:
 	var zh: float = (H - _band_h()) / 2.0
 	var bottom_y: float = H - zh
 	var out: Array = []
+	if extras.is_wide:
+		var pw: float = W / engine.players
+		for i in engine.players:
+			out.append({"rect": Rect2(i * pw, _band_h(), pw, H - _band_h()).grow(-4.0), "rot": 0.0})
+		return out
 	match engine.players:
 		2:
 			out = [{"rect": Rect2(0, bottom_y, W, zh), "rot": 0.0}, {"rect": Rect2(0, 0, W, zh), "rot": PI}]
@@ -388,6 +410,9 @@ func _draw_arena() -> void:
 	arena.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var W: float = arena.size.x
 	var bh := _band_h()
+	if extras.is_wide:
+		_draw_band(Rect2(12.0, 4.0, W - 24.0, bh - 12.0))
+		return
 	var band := Rect2(0, (arena.size.y - bh) / 2.0, W, bh)
 	var half := Vector2(W - 24.0, bh / 2.0 - 8.0)
 	arena.draw_set_transform(band.get_center() + Vector2(0, bh / 4.0), 0.0, Vector2.ONE)
@@ -448,3 +473,20 @@ func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_game.bind(4))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_end_match()

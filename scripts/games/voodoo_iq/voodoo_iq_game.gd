@@ -530,7 +530,12 @@ func _show_home() -> void:
 	side.add_child(pick)
 
 	if not api.is_signed_in():
-		side.add_child(_label(tr("Playing as a guest: one free test, no account needed. Sign in to keep your scores and join the leaderboard."), 18, FG2, W))
+		var guest_line := tr("Playing as a guest: one free test, no account needed. Sign in to keep your scores and join the leaderboard.")
+		if Tier.full(self):
+			guest_line = tr("Sign in to keep your scores and join the leaderboard: ⚙ Options.")
+		elif Tier.free_used():
+			guest_line = tr("Practice stays free: as many tests as you like, with the answers and the reasons.")
+		side.add_child(_label(guest_line, 18, FG2, W))
 	side.add_child(_button(T.t("start").to_upper(), _start_from_setup, GOOD, Vector2(0, 84 if short else 104), 42))
 	side.add_child(_button(_options_summary() + "  ›", _show_options, FG2, Vector2(0, 56), 22))
 	var links := HBoxContainer.new()
@@ -594,6 +599,9 @@ func _landing_footer() -> Control:
 	if ver > 0:
 		bits.append("v%d" % ver)
 	var ym := str(game.get("added", "")).split("-")
+	if Tier.solo() != null:   # its own app: its own version, not the hub pack's number and date
+		bits = ["v" + str(Tier.solo().info().get("version", ""))]
+		ym = PackedStringArray()
 	if ym.size() >= 2 and int(ym[1]) in range(1, 13):
 		bits.append("%s %s" % [T.t("month_names").split(",")[int(ym[1]) - 1].strip_edges().substr(0, 3), ym[0]])
 	row.add_child(_label(" · ".join(bits), 17, Color(1, 1, 1, 0.55)))
@@ -705,8 +713,31 @@ func _show_options() -> void:
 		solo.instance().build_account(acc, {
 			"bare": func(b: Button) -> void: b.add_theme_color_override("font_color", ACCENT),
 			"text": func(l: Label) -> void: l.add_theme_color_override("font_color", FG)})
+		if api.is_guest():   # the free test's answers are on our server under a nameless guest
+			acc.add_child(_link(tr("Delete my test data"), _ask_forget_guest, ACCENT, 24))
 		box.add_child(_panel_of(acc))
 	box.add_child(_button("▶ " + T.t("start"), _start_from_setup, GOOD, Vector2(0, 80), 28))
+
+## A guest's answers and results, erased from the server and this phone (Play's Data safety: a way to
+## have the data deleted without an account).
+func _ask_forget_guest() -> void:
+	var box := _overlay()
+	box.add_child(_label(tr("Delete my test data"), 32, Color.WHITE, W - 80))
+	box.add_child(_label(tr("The answers and results of the tests you took as a guest are deleted from our server. This can't be undone. The full version, if you bought it, stays."), 22, FG, W - 80))
+	box.add_child(_button(tr("Delete"), func() -> void:
+		_close_overlays()
+		_busy(true, "delete-account")
+		api.call_fn("delete-account", {}, _on_guest_forgotten), GOOD, Vector2(0, 72), 26))
+	box.add_child(_link(tr("Cancel"), _close_overlays))
+
+func _on_guest_forgotten(ok: bool, _code: int, data: Dictionary) -> void:
+	_busy(false)
+	if not ok:
+		_toast(_error_text(data))
+		return
+	api.forget_guest()
+	_toast(tr("Your test data was deleted."))
+	_show_options()
 
 func _toggle_cant(sec: String) -> void:
 	cant[sec] = not (sec in _left_out())
@@ -2237,6 +2268,14 @@ func _iq_results(box: VBoxContainer, res: Dictionary) -> void:
 	if res.get("viq", null) is Dictionary:
 		box.add_child(_verify_list(res.viq))
 
+## "About the 73rd percentile": the text table only has "{p}th". Kept within 1-99 (nobody is above everyone).
+func _percentile_text(th: float) -> String:
+	var p := clampi(int(round(T.norm_cdf(th) * 100)), 1, 99)
+	var text: String = T.t("percentile", {"p": p})
+	if not (p in [11, 12, 13]):
+		text = text.replace("%dth" % p, "%d%s" % [p, {1: "st", 2: "nd", 3: "rd"}.get(p % 10, "th")])
+	return text
+
 func _score_card(sec: String, r: Dictionary, composite: bool) -> Control:
 	var col := ACCENT if composite else T.sec_color(sec)
 	var p := _panel(col)
@@ -2259,7 +2298,7 @@ func _score_card(sec: String, r: Dictionary, composite: bool) -> Control:
 	var facts := VBoxContainer.new()
 	facts.add_child(_label(T.t("range", {"lo": rg[0], "hi": rg[1]}), 22, FG, 0, HORIZONTAL_ALIGNMENT_LEFT))
 	facts.add_child(_label(T.band_label(T.iq(th)), 22, col, 0, HORIZONTAL_ALIGNMENT_LEFT))
-	facts.add_child(_label(T.t("percentile", {"p": int(round(T.norm_cdf(th) * 100))}), 18, FG2, minf(420.0, W - 240.0), HORIZONTAL_ALIGNMENT_LEFT))
+	facts.add_child(_label(_percentile_text(th), 18, FG2, minf(420.0, W - 240.0), HORIZONTAL_ALIGNMENT_LEFT))
 	line.add_child(facts)
 	p.add_child(line)
 	p.add_child(Art.canvas(func(ci, sz): Art.bell(ci, Rect2(Vector2.ZERO, sz), th, se, col, FG, FG2), Vector2(W - 40, (W - 40) * 230.0 / 640.0)))

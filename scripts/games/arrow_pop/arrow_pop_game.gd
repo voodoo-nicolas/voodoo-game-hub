@@ -16,6 +16,7 @@ const UI = preload("res://scripts/common/ui.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## Landing + pause menu + neon look, copied into this game's folder by `hub.py sync`.
 const HomeKit = preload("res://scripts/games/arrow_pop/home_kit.gd")
+const Extras = preload("res://scripts/games/arrow_pop/game_extras.gd")
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/arrow_pop/arrow_pop_help.gd")
@@ -36,7 +37,9 @@ const CLASSIC_BG := Color("cfe8f3")
 const CLASSIC_INK := Color("2b3a55")
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var helped := false   # a 💡 was used in this one: it sets no records, for anybody
 var home  # HomeKit
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine
 var level: int = 1
 var started := false
@@ -61,6 +64,7 @@ var bg: ColorRect
 var tex_bg: TextureRect
 var board: Control
 var level_label: Label
+var bar_btns: Array = []
 var hearts_label: Label
 var bar: HBoxContainer
 var win_dialog: Control
@@ -99,6 +103,8 @@ func _build_ui() -> void:
 	tex_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tex_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(tex_bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -117,6 +123,7 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	level_label = Label.new()
 	level_label.add_theme_font_size_override("font_size", 34)
@@ -127,7 +134,9 @@ func _build_ui() -> void:
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.pressed.connect(_restart)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
+	bar_btns = [pause_btn, restart_btn]
 
 	hearts_label = Label.new()
 	hearts_label.add_theme_font_size_override("font_size", 40)
@@ -182,6 +191,11 @@ func _build_ui() -> void:
 		"menu_color": Color("ff6b5e"),
 		"menu_font": true,
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.CYAN,
 		"subtitle": "Fire each arrow at its own colour. Never hit another colour.",
@@ -195,17 +209,21 @@ func _build_ui() -> void:
 		"restart": _restart,
 		"helps": [
 			{"text": "💡 Hint", "how": "Lights up an arrow that is free to fire right now.", "action": _help_hint},
-			{"text": "❤ Extra heart", "how": "Gives you one more heart on this level.", "action": _help_heart},
 		],
 		"board": "Total stars",
-		"board_note": "Stars earned on all levels.",
+		"board_note": "Stars earned on all levels, without a hint.",
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "arrow_pop", "in_run": func(): return started and not finished, "hide": [board], "on_look": _apply_colors})
+	extras.tidy(win_dialog)
+	extras.tidy(lose_dialog)
+	extras.fitted.connect(_on_fit)
 	if home.has_method("help_button"):
 		var hb: Button = home.help_button("💡", _help_hint)
 		hb.custom_minimum_size = Vector2(76, 64)
 		bar.add_child(hb)
 		bar.move_child(hb, 2)
+		extras.bare([hb], HomeKit.GOLD)
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
@@ -270,6 +288,7 @@ func _deal(n: int) -> void:
 	engine.load_level(level)
 	started = true
 	finished = false
+	helped = false
 	clock = level >= 4
 	time_left = _time_for()
 	flights.clear()
@@ -293,6 +312,10 @@ func _time_for() -> float:
 	var k := clampf(float(level - 4) / float(ApEngine.LEVEL_COUNT - 4), 0.0, 1.0)
 	return ceilf((10.0 + arrows * lerpf(2.6, 1.5, k)) / 5.0) * 5.0
 
+## Dark words on the light picture, light ones on Skull mode and the subscribers' backgrounds.
+func _ink() -> Color:
+	return CLASSIC_INK if skin == "classic" and extras.shown() == 0 else HomeKit.WHITE
+
 func _render_clock() -> void:
 	if time_label == null:
 		return
@@ -300,14 +323,14 @@ func _render_clock() -> void:
 	var t := int(ceil(maxf(time_left, 0.0)))
 	time_label.text = "⏱ %d:%02d" % [t / 60, t % 60]
 	var low := time_left <= 10.0
-	var ink: Color = CLASSIC_INK if skin == "classic" else HomeKit.WHITE
+	var ink := _ink()
 	time_label.add_theme_color_override("font_color", Color("e5484d") if low else ink)
 
 func _time_up() -> void:
 	time_left = 0.0
 	finished = true
 	SaveUtil.delete(SAVE_PATH)
-	if info:
+	if info and not helped:
 		info.result("loss")
 	_sfx("lose")
 	lose_dialog.get_meta("message_label").text = tr("Time's up!") + "\n" + tr("Level %d") % level
@@ -381,7 +404,14 @@ func _end_later(won: bool) -> void:
 func _finish(won: bool) -> void:
 	if not finished:
 		return
-	if won:
+	if won and helped:   # one rule for everybody: it opens the next level, no stars and no records
+		if level >= int(progress.level):
+			progress.level = mini(level + 1, ApEngine.LEVEL_COUNT)
+			_save_progress()
+		_sfx("win")
+		win_dialog.get_meta("message_label").text = tr("Level %d cleared!") % level + "\n" + tr("Solved with a hint: no records.")
+		win_dialog.visible = true
+	elif won:
 		var st: int = engine.stars()
 		var key := str(level)
 		var had: int = int(progress.best.get(key, 0))
@@ -407,7 +437,7 @@ func _finish(won: bool) -> void:
 		win_dialog.get_meta("message_label").text = msg
 		win_dialog.visible = true
 	else:
-		if info:
+		if info and not helped:
 			info.result("loss")
 		_sfx("lose")
 		lose_dialog.get_meta("message_label").text = tr("Out of hearts!") + "\n" + tr("Level %d") % level
@@ -485,6 +515,7 @@ func _pal(k: int) -> Color:
 	return CLASSIC_PAL[k % CLASSIC_PAL.size()] if skin == "classic" else NEON_PAL[k % NEON_PAL.size()]
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	_apply_colors()
 	if board:
@@ -499,7 +530,9 @@ func _apply_colors() -> void:
 			ch.visible = skin != "classic"
 	if tex_bg:
 		tex_bg.visible = skin == "classic"
-	var ink: Color = CLASSIC_INK if skin == "classic" else HomeKit.WHITE
+	var ink := _ink()
+	extras.bare(bar_btns, ink)
+	_render_clock()
 	for l in [level_label, hearts_label]:
 		if l:
 			l.add_theme_color_override("font_color", ink)
@@ -576,16 +609,16 @@ func _draw_board() -> void:
 func _draw_bubble(c: Vector2, r: float, k: int, a: float) -> void:
 	var base: Color = _pal(k)
 	if skin == "classic":
-		board.draw_circle(c + Vector2(0, r * 0.1), r, Color(base.darkened(0.45), 0.35 * a))
-		board.draw_circle(c, r, Color(base.darkened(0.12), a))
-		board.draw_circle(c - Vector2(r, r) * 0.1, r * 0.82, Color(base, a))
-		board.draw_circle(c - Vector2(r, r) * 0.2, r * 0.5, Color(base.lightened(0.18), a))
-		board.draw_circle(c - Vector2(r * 0.38, r * 0.42), r * 0.2, Color(1, 1, 1, 0.6 * a))
+		_dot(board, c + Vector2(0, r * 0.1), r, Color(base.darkened(0.45), 0.35 * a))
+		_dot(board, c, r, Color(base.darkened(0.12), a))
+		_dot(board, c - Vector2(r, r) * 0.1, r * 0.82, Color(base, a))
+		_dot(board, c - Vector2(r, r) * 0.2, r * 0.5, Color(base.lightened(0.18), a))
+		_dot(board, c - Vector2(r * 0.38, r * 0.42), r * 0.2, Color(1, 1, 1, 0.6 * a))
 	else:
-		board.draw_circle(c, r, Color(base, 0.18 * a))
+		_dot(board, c, r, Color(base, 0.18 * a))
 		board.draw_arc(c, r * 1.08, 0, TAU, 40, Color(base, 0.25 * a), r * 0.2)
 		board.draw_arc(c, r, 0, TAU, 40, Color(base, a), maxf(2.0, r * 0.12))
-		board.draw_circle(c - Vector2(r * 0.35, r * 0.4), r * 0.14, Color(1, 1, 1, 0.7 * a))
+		_dot(board, c - Vector2(r * 0.35, r * 0.4), r * 0.14, Color(1, 1, 1, 0.7 * a))
 	if progress.shapes:
 		_draw_mark(c, r * 0.32, k, Color(1, 1, 1, 0.9 * a) if skin == "classic" else Color(base.lightened(0.5), a))
 
@@ -689,13 +722,8 @@ func _level_cell(n: int) -> Button:
 		second = "▶"
 	b.text = "%d\n%s" % [n, second]
 	b.add_theme_font_size_override("font_size", 24)
-	var sb := StyleBoxFlat.new()
-	sb.set_corner_radius_all(10)
-	sb.set_border_width_all(3)
-	sb.border_color = HomeKit.CYAN if open else Color(1, 1, 1, 0.15)
-	sb.bg_color = Color(HomeKit.CYAN, 0.30) if n == int(progress.level) else (Color(0.1, 0.2, 0.35, 0.9) if done else Color(0.05, 0.08, 0.15, 0.9))
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		b.add_theme_stylebox_override(state, sb)
+	HomeKit.bare_button(b, HomeKit.BUTTON)   # §19f: bare numbers with their stars, no grid of boxes
+	b.add_theme_color_override("font_color", HomeKit.GOLD if n == int(progress.level) else Color.WHITE)
 	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.35))
 	b.disabled = not open
 	b.pressed.connect(_play_level.bind(n))
@@ -723,6 +751,7 @@ func _save_game() -> void:
 		return
 	var d: Dictionary = engine.to_dict()
 	d["time_left"] = time_left
+	d["helped"] = helped
 	SaveUtil.write(SAVE_PATH, d)
 
 func _resume_text() -> String:
@@ -737,6 +766,7 @@ func _load_saved_game() -> void:
 	if d is Dictionary and engine.from_dict(d):
 		level = engine.level_no
 		time_left = float(d.get("time_left", time_left))
+		helped = bool(d.get("helped", false))
 		_render()
 
 func _sfx(sound: String) -> void:
@@ -755,16 +785,57 @@ func _help_hint() -> bool:
 		free.erase(c)
 	if free.is_empty():
 		return false
+	helped = true
 	hint_cell = free[0]
 	hint_t = 3.0
 	board.queue_redraw()
 	return true
 
 ## ❤ help: one more heart on this level.
-func _help_heart() -> bool:
-	if not started or finished or engine.hearts >= ApEngine.MAX_HEARTS + 3:
-		return false
-	engine.hearts += 1  # stars still count the bumps
-	_sfx("powerup")
-	_render()
-	return true
+
+# A round dot drawn as a picture: each draw_circle is its own draw call and costs about 0.1 ms (CLAUDE.md, Gotchas).
+var _dot_tex: ImageTexture
+
+func _dot(cv: Control, c: Vector2, r: float, col: Color) -> void:
+	if _dot_tex == null:
+		var im := Image.create(128, 128, true, Image.FORMAT_RGBA8)
+		for y in 128:
+			for x in 128:
+				im.set_pixel(x, y, Color(1, 1, 1, clampf(63.0 - Vector2(x - 63.5, y - 63.5).length(), 0.0, 1.0)))
+		im.generate_mipmaps()
+		_dot_tex = ImageTexture.create_from_image(im)
+	cv.draw_texture_rect(_dot_tex, Rect2(c - Vector2(r, r) * 1.016, Vector2(r, r) * 2.032), false, col)
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(_wide: bool, low: bool) -> void:
+	hearts_label.add_theme_font_size_override("font_size", 24 if low else 40)
+	time_label.add_theme_font_size_override("font_size", 22 if low else 30)
+	board.queue_redraw()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_deal.bind(8))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_deal(1)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	for i in 400:
+		var free: Array = engine.free_arrows()
+		if free.is_empty():
+			break
+		engine.fire(free[0])
+	finished = true
+	_finish(true)

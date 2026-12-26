@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Google Play game services IDs. Save this file as res/values/games-ids.xml in your project.-->
+<resources>
+  <!--app_id-->
+  <string name="app_id" translatable="false">635190342219</string>
+  <!--package_name-->
+  <string name="package_name" translatable="false">com.viral.inkninja</string>
+  <!--achievement Off the Mark: Bosses-->
+  <string name="achievement_off_the_mark_bosses" translatable="false">CgkIy-Stor4SEAIQAg</string>
+  <!--achievement Getting Good: Bosses-->
+  <string name="achievement_getting_good_bosses" translatable="false">CgkIy-Stor4SEAIQFw</string>
+  <!--achievement Expert: Bosses-->
+  <string name="achievement_expert_bosses" translatable="false">CgkIy-Stor4SEAIQEQ</string>
+  <!--achievement Master: Bosses-->
+  <string name="achievement_master_bosses" translatable="false">CgkIy-Stor4SEAIQFQ</string>
+  <!--achievement Off the Mark: Ninjas-->
+  <string name="achievement_off_the_mark_ninjas" translatable="false">CgkIy-Stor4SEAIQDw</string>
+  <!--achievement Getting Good: Ninjas-->
+  <string name="achievement_getting_good_ninjas" translatable="false">CgkIy-Stor4SEAIQAw</string>
+  <!--achievement Expert: Ninjas-->
+  <string name="achievement_expert_ninjas" translatable="false">CgkIy-Stor4SEAIQBQ</string>
+  <!--achievement Master: Ninjas-->
+  <string name="achievement_master_ninjas" translatable="false">CgkIy-Stor4SEAIQCw</string>
+  <!--achievement First Steps-->
+  <string name="achievement_first_steps" translatable="false">CgkIy-Stor4SEAIQCQ</string>
+  <!--achievement Regular-->
+  <string name="achievement_regular" translatable="false">CgkIy-Stor4SEAIQBg</string>
+  <!--achievement Devotee-->
+  <string name="achievement_devotee" translatable="false">CgkIy-Stor4SEAIQDQ</string>
+  <!--achievement Addict-->
+  <string name="achievement_addict" translatable="false">CgkIy-Stor4SEAIQBA</string>
+  <!--achievement Record Breaker-->
+  <string name="achievement_record_breaker" translatable="false">CgkIy-Stor4SEAIQEw</string>
+  <!--achievement Always Improving-->
+  <string name="achievement_always_improving" translatable="false">CgkIy-Stor4SEAIQFA</string>
+  <!--achievement First Duel-->
+  <string name="achievement_first_duel" translatable="false">CgkIy-Stor4SEAIQBw</string>
+  <!--achievement Halfway Up the Mountain-->
+  <string name="achievement_halfway_up_the_mountain" translatable="false">CgkIy-Stor4SEAIQEA</string>
+  <!--achievement Master of Ink-->
+  <string name="achievement_master_of_ink" translatable="false">CgkIy-Stor4SEAIQFg</string>
+  <!--achievement Five Hundred Strokes-->
+  <string name="achievement_five_hundred_strokes" translatable="false">CgkIy-Stor4SEAIQEg</string>
+  <!--achievement Daily Discipline-->
+  <string name="achievement_daily_discipline" translatable="false">CgkIy-Stor4SEAIQDA</string>
+  <!--achievement A Month of Ink-->
+  <string name="achievement_a_month_of_ink" translatable="false">CgkIy-Stor4SEAIQDg</string>
+  <!--achievement Heart Carver-->
+  <string name="achievement_heart_carver" translatable="false">CgkIy-Stor4SEAIQCA</string>
+  <!--achievement Star Cutter-->
+  <string name="achievement_star_cutter" translatable="false">CgkIy-Stor4SEAIQCg</string>
+  <!--achievement Keeper of Secrets-->
+  <string name="achievement_keeper_of_secrets" translatable="false">CgkIy-Stor4SEAIQGA</string>
+  <!--achievement Rooftop Runner-->
+  <string name="achievement_rooftop_runner" translatable="false">CgkIy-Stor4SEAIQGQ</string>
+</resources>

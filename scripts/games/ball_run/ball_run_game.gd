@@ -98,6 +98,13 @@ var score_label: Label
 var coin_label: Label
 var end_dialog: Control
 var continue_btn: Button
+var again_btn: Button
+var help_btn: Button
+var shop_note: Label
+var saved := false            # the Shield help saved this run: records count up to there
+var clean_dist := 0
+var clean_score := 0
+var run_coins := 0            # coins this run has paid so far
 var resumed := false          # this run carried on from a checkpoint (Games played counts once)
 var gems_paid := 0            # gems already paid into the wallet this run (a checkpoint keeps the count)
 # First-meeting tips (owner 2026-12-12: "do you just avoid the ball? or jump the red?"):
@@ -125,8 +132,8 @@ var dev_taps := 0
 var dev_tap_t := 0.0
 
 func _ready() -> void:
-	IntroFilm.maybe_play(self, "ball_run", "res://games/ball_run/intro.ogv")   # owner 2026-12-10: opened from the hub only
 	preload("res://scripts/games/ball_run/ball_run_i18n.gd").install(self)
+	IntroFilm.maybe_play(self, "ball_run", "res://games/ball_run/intro.ogv")   # owner 2026-12-10: opened from the hub only
 	Orientation.lock_portrait()
 	engine = BrEngine.new()
 	engine.reset(1, diff)
@@ -181,7 +188,14 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
+	_bare(pause_btn, Color.WHITE)
 	bar.add_child(pause_btn)
+	help_btn = Button.new()   # 🛡 the one help
+	help_btn.custom_minimum_size = Vector2(84, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(_on_help)
+	_bare(help_btn, Color.WHITE)
+	bar.add_child(help_btn)
 	score_label = Label.new()
 	score_label.add_theme_font_size_override("font_size", 38)
 	score_label.add_theme_color_override("font_color", TEAL)
@@ -211,8 +225,12 @@ func _build_ui() -> void:
 	add_child(end_dialog)
 	for b in (end_dialog.get_meta("message_label") as Control).get_parent().get_children():
 		if b is Button:
-			continue_btn = b
-			break
+			if continue_btn == null:
+				continue_btn = b
+			elif again_btn == null:
+				again_btn = b
+			else:
+				_bare(b, Color.WHITE)   # §19f: one box, the main step
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -222,7 +240,8 @@ func _build_ui() -> void:
 		"art_title": [0.04, 0.155],
 		# Owner 2026-12-04: "ugly menu" -- a small side column like Ball Drop's, so the key art shows.
 		"compact": true,
-		"title": " ",
+		"title": HELP.TITLE,
+		"art_only_title": true,   # the painted title is the title, in every window
 		"title_colors": [TEAL, Color("7a6bff"), MAGENTA],
 		"landing_colors": [Color("05060f"), Color("0b1630")],
 		"menu_color": TEAL,
@@ -246,13 +265,21 @@ func _build_ui() -> void:
 			{"text": "🛒 " + tr("Shop"), "sub": "Balls and ball effects", "action": _open_shop, "card": true},
 		],
 		"restart": _new_run,
-		"helps": [
-			{"text": "🛡 Shield", "how": "Your next crash or fall is forgiven once: the ball hops back onto the road.", "action": _help_shield},
-			{"text": "🧲 Magnet", "how": "Pulls in every gem near you for 15 seconds.", "action": _help_magnet},
-		],
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"records": true,
+		# One help (money model, owner 2026-12-23). Until 2026-12-24 there was a second one: 🧲 Magnet, every gem near you for 15 seconds.
+		"daily_helps": true,
+		"helps": [{"text": "🛡 Shield", "how": "Your next crash or fall is forgiven once: the ball hops back onto the road. If it saves you, the metres and points from before it are the ones that count for your records.", "action": _help_shield}],
 		"board": "Best distance",
 	})
 	add_child(home)
+	home.resized.connect(_fit_art)
+	_fit_art.call_deferred()
+	for b in home.find_children("*", "Button", true, false):
+		if (b as Button).text.begins_with("←"):   # its box covered the painted title
+			_bare(b, Color.WHITE)
+	home.track_help_button(help_btn, "🛡")
 	if info:
 		add_child(info)
 	_build_dev_panel()
@@ -260,6 +287,71 @@ func _build_ui() -> void:
 	drawer.set("default_frac", 0.05)
 	add_child(drawer)
 	_update()
+
+## The title is painted at the top of the key art: in a wide window the kit's centred crop cut it
+## off and the menu column stood on it. There the picture hangs from the top edge beside the column.
+var art_fade: TextureRect
+
+func _fit_art() -> void:
+	var left := 0.0
+	if home.size.x > home.size.y * 1.2:
+		for b in home.find_children("*", "Button", true, false):
+			if (b as Button).text.begins_with("▶"):
+				left = (b as Control).get_global_rect().end.x - home.global_position.x
+				break
+	for t in home.find_children("*", "TextureRect", true, false):
+		var tex: Texture2D = (t as TextureRect).texture
+		if tex == null or tex.resource_path != ART:
+			continue
+		var ts := tex.get_size()
+		var w: float = home.size.x - left
+		var k: float = maxf(w / ts.x, home.size.y / ts.y)
+		t.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		t.position = Vector2(left + (w - ts.x * k) / 2.0, 0.0)
+		t.size = ts * k
+		if art_fade == null:
+			var g := Gradient.new()   # plain ground under the column, melting into the picture
+			g.set_color(0, HomeKit.BG)
+			g.set_color(1, Color(HomeKit.BG, 0.0))
+			g.add_point(0.8, HomeKit.BG)
+			var gt := GradientTexture2D.new()
+			gt.gradient = g
+			art_fade = TextureRect.new()
+			art_fade.texture = gt
+			art_fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			art_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			t.add_sibling(art_fade)
+		art_fade.visible = left > 0.0
+		art_fade.position = Vector2.ZERO
+		art_fade.size = Vector2(left * 1.25, home.size.y)
+		_hub_under_title(0.0 if left > 0.0 else 0.155 * ts.y * k)
+		return
+
+var _title_space: Control
+
+## On an upright phone "← Hub" was printed over the painted title: the column starts under the title there.
+func _hub_under_title(bottom: float) -> void:
+	if _title_space == null:
+		for b in home.find_children("*", "Button", true, false):
+			if (b as Button).text.begins_with("←"):
+				var box: Node = b.get_parent().get_parent()
+				_title_space = Control.new()
+				_title_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				box.add_child(_title_space)
+				box.move_child(_title_space, 0)
+				break
+	if _title_space:
+		_title_space.visible = bottom > 0.0
+		_title_space.custom_minimum_size.y = maxf(0.0, bottom - 24.0 - 16.0)   # the column's own margin and gap
+
+## A button as bare text (§19f), readable over the city.
+func _bare(b: Button, col: Color, line := false) -> void:
+	HomeKit.bare_button(b, col, line)
+	for key in ["font_color", "font_focus_color", "font_hover_color"]:
+		b.add_theme_color_override(key, col)
+	b.add_theme_color_override("font_disabled_color", Color(0.75, 0.75, 0.8, 0.5))
+	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	b.add_theme_constant_override("outline_size", 7)
 
 # ---------- flow ----------
 
@@ -275,6 +367,8 @@ func _new_run() -> void:
 	world.reset_road()
 	resumed = false
 	gems_paid = 0
+	run_coins = 0
+	saved = false
 	started = true
 	shield = false
 	lives = LIVES
@@ -309,13 +403,16 @@ func _continue_run() -> void:
 	_pop(tr("Checkpoint %d m") % int(engine.dist))
 	_update()
 
-func _help_shield() -> void:
+func _on_help() -> void:
+	home.try_help(_help_shield)
+
+## False = nothing spent (no run on, or one is up already).
+func _help_shield() -> bool:
+	if not started or engine.over or shield:
+		return false
 	shield = true
 	_pop(tr("🛡 Shield ready"))
-
-func _help_magnet() -> void:
-	engine.magnet_t = 15.0
-	_pop(tr("🧲 Magnet"))
+	return true
 
 func _update() -> void:
 	score_label.text = "%d m" % int(engine.dist) + ("  DEV" if engine.cheated else "")
@@ -345,28 +442,36 @@ func _process(delta: float) -> void:
 			_on_event(e)
 		_tick_tips()
 		if engine.over:
-			if shield:
-				shield = false
-				engine.revive()
-				world.snap_camera()
-				_lib("reward/powerup")
-				_flash(Color(0.4, 0.8, 1.0), 0.6)
-				_pop(tr("🛡 Saved!"))
-			elif lives > 1:
-				# Respawn right where it went wrong (owner 2026-12-09: "not progressing").
-				lives -= 1
-				engine.revive()
-				world.snap_camera()
-				shake = 0.8
-				_lib("impact/soft_heavy")
-				_flash(Color(1, 0.3, 0.2), 0.5)
-				_pop(tr("❤ Lives left: %d") % lives)
-			else:
-				_game_over()
+			_on_over()
 		_update()
 	world.tick(dt)
 	_tick_weather(dt)
 	field.queue_redraw()
+
+## The ball crashed or fell: the Shield, a life, or the end of the run.
+func _on_over() -> void:
+	if shield:
+		shield = false
+		if not saved:   # records count up to here (no help may raise a ranked result)
+			saved = true
+			clean_dist = int(engine.dist)
+			clean_score = engine.score()
+		engine.revive()
+		world.snap_camera()
+		_lib("reward/powerup")
+		_flash(Color(0.4, 0.8, 1.0), 0.6)
+		_pop(tr("🛡 Saved!"))
+	elif lives > 1:
+		# Respawn right where it went wrong (owner 2026-12-09: "not progressing").
+		lives -= 1
+		engine.revive()
+		world.snap_camera()
+		shake = 0.8
+		_lib("impact/soft_heavy")
+		_flash(Color(1, 0.3, 0.2), 0.5)
+		_pop(tr("❤ Lives left: %d") % lives)
+	else:
+		_game_over()
 
 func _on_event(e: String) -> void:
 	match e:
@@ -433,42 +538,88 @@ func _game_over() -> void:
 	_flash(Color(1, 0.3, 0.2), 0.6)
 	var d := int(engine.dist)
 	# _pay(engine.gems)
-	var fresh: int = maxi(0, engine.gems - gems_paid)   # a checkpoint restart keeps the gems paid before
-	if engine.cheated:
-		fresh = 0   # testing panel used: nothing is earned
-	_pay(fresh)
-	gems_paid = engine.gems
+	_bank()
+	last_reward = run_coins
 	var msg := tr("You rolled %d m") % d + "\n" + tr("Gems: %d") % engine.gems + " · " + tr("Gates: %d") % engine.gates_passed
 	if engine.cheated:
 		msg += "\n" + tr("Testing panel used: this run doesn't count.")
 	elif info:
 		if not resumed:
 			info.add("Games played")
+		if saved and not resumed:
+			msg += "\n" + tr("Saved by the Shield: %d m count for records.") % clean_dist
 		# info.add("Gems collected", engine.gems)
-		info.add("Gems collected", fresh)
+		# (gems are counted in _bank)
 		info.add("Gates passed", engine.gates_passed)
 		# info.high("Best score (%s)" % DIFF_NAMES[diff], engine.score())  # [2026-12-02] one mode now
 		# Owner 2026-12-12: "best distance is ONE life" -- a run that used Continue sets no records.
 		if resumed:
 			msg += "\n" + tr("Continued runs don't count for records.")
 		else:
-			info.high("Best score", engine.score())
-			if info.high("Best distance", d):
+			info.high("Best score", _rank_score())
+			if info.high("Best distance", _rank_dist()):
 				msg += "\n" + tr("New best!")
 				info.celebrate(tr("New best!"))
 			elif info.has_method("fail"):
 				info.fail()
 	msg += "\n" + tr("+%d 🪙 for the Shop (%d 🪙)") % [last_reward, int(progress.get("wallet", 0))]
-	end_dialog.get_meta("message_label").text = msg
+	var ml: Label = end_dialog.get_meta("message_label")
+	ml.text = msg
+	var low := size.y < 620.0   # a low window (large text): the card has to fit
+	ml.add_theme_font_size_override("font_size", 17 if low else 26)
+	for b in ml.get_parent().get_children():
+		if b is Button:
+			b.custom_minimum_size.y = 40 if low else 56
+			b.add_theme_font_size_override("font_size", 18 if low else 22)
 	if continue_btn:
 		continue_btn.visible = not engine.checkpoint.is_empty()
 		if continue_btn.visible:
 			continue_btn.text = "▶  " + tr("Continue from %d m") % int(engine.checkpoint.dist)
+			_bare(again_btn, Color.WHITE)
+		else:
+			for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+				again_btn.remove_theme_stylebox_override(st)
 	var t := create_tween()
 	t.tween_interval(0.9)
 	t.tween_callback(_show_end)
 
+func _rank_dist() -> int:
+	return clean_dist if saved else int(engine.dist)
+
+func _rank_score() -> int:
+	return clean_score if saved else engine.score()
+
+## Pays the gems not paid yet into the wallet.
+func _bank() -> void:
+	# a checkpoint restart keeps the gems paid before; testing panel used: nothing is earned
+	var fresh: int = 0 if engine.cheated else maxi(0, engine.gems - gems_paid)
+	_pay(fresh)
+	run_coins += fresh
+	gems_paid = maxi(gems_paid, engine.gems)
+	if info and fresh > 0:
+		info.add("Gems collected", fresh)
+
+## The kit calls this on pausing and leaving: a run ends when you leave, so what it has earned
+## is kept now (until 2026-12-24 its gems and distance were lost).
+func _save_game() -> void:
+	if not started or engine.over:
+		return
+	_bank()
+	if info and not engine.cheated and not resumed:
+		info.high("Best score", _rank_score())
+		info.high("Best distance", _rank_dist())
+	_update()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_save_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and started and not engine.over and home:
+			_on_pause()
+
 func _show_end() -> void:
+	if started:
+		return
 	end_dialog.visible = true
 
 # ---------- input ----------
@@ -792,9 +943,22 @@ func _save_progress() -> void:
 
 func _apply_ball() -> void:
 	if world:
-		var b: Dictionary = BALLS[clampi(int(progress.get("ball", 0)), 0, BALLS.size() - 1)]
+		var b: Dictionary = BALLS[_worn_ball()]
 		world.set_ball(b.a, b.b, b.get("rainbow", false), str(b.get("pattern", "")))
-		world.set_fx(str(EFFECTS[clampi(int(progress.get("fx", 0)), 0, EFFECTS.size() - 1)].id))
+		world.set_fx(str(EFFECTS[_worn_fx()].id))
+
+## Balls and effects are looks only: free for subscribers while they subscribe (money model, owner
+## 2026-12-23). What was bought with coins stays; the rest goes back to the first one when it ends.
+func _has(id: String, cost: int) -> bool:
+	return cost == 0 or HomeKit.full_access() or (progress.get("owned", []) as Array).has(id)
+
+func _worn_ball() -> int:
+	var k := clampi(int(progress.get("ball", 0)), 0, BALLS.size() - 1)
+	return k if _has(str(BALLS[k].id), int(BALLS[k].cost)) else 0
+
+func _worn_fx() -> int:
+	var k := clampi(int(progress.get("fx", 0)), 0, EFFECTS.size() - 1)
+	return k if _has("fx_" + str(EFFECTS[k].id), int(EFFECTS[k].cost)) else 0
 
 func _pay(n: int) -> void:
 	last_reward = maxi(0, n)
@@ -826,29 +990,33 @@ func _fill_shop() -> void:
 	var how := HomeKit.label(tr("Every gem you collect in a run is a coin for the Shop."), 20, Color(1, 1, 1, 0.7))
 	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	shop_body.add_child(how)
+	shop_note = HomeKit.label("", 20, HomeKit.GOLD)
+	shop_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	shop_body.add_child(shop_note)
+	if HomeKit.full_access():
+		shop_note.text = "★ " + tr("Everything here is yours while you subscribe.")
 	if skin == "voodoo":
 		var sk := HomeKit.label(tr("Skull Mode rolls a skull: your ball's colour shows again in Classic."), 18, Color(0.7, 1.0, 0.7, 0.8))
 		sk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		shop_body.add_child(sk)
 	# shop_body.add_child(HomeKit.label(tr("Balls").to_upper(), 22, Color(1, 1, 1, 0.55)))
 	# [2026-12-02] Three sections: colour balls, special balls, ball effects.
-	var owned_ids: Array = progress.get("owned", [])
 	for sec in [[tr("Colour balls"), false], [tr("Special balls"), true]]:
 		shop_body.add_child(HomeKit.label(str(sec[0]).to_upper(), 22, Color(1, 1, 1, 0.55)))
 		for k in BALLS.size():
 			var b: Dictionary = BALLS[k]
 			if (int(b.cost) == SPECIAL_PRICE) != sec[1]:
 				continue
-			var owned: bool = int(b.cost) == 0 or owned_ids.has(str(b.id))
-			var using: bool = int(progress.get("ball", 0)) == k
+			var owned: bool = _has(str(b.id), int(b.cost))
+			var using: bool = _worn_ball() == k
 			var btxt := tr("Using") if using else (tr("Use") if owned else "%d 🪙" % int(b.cost))
 			shop_body.add_child(_shop_row(tr(str(b.name)), [b.a, b.b, b.get("rainbow", false), str(b.get("pattern", "")), ""], btxt, using, _buy_ball.bind(k)))
 	shop_body.add_child(HomeKit.label(tr("Ball effects").to_upper(), 22, Color(1, 1, 1, 0.55)))
-	var cur: Dictionary = BALLS[clampi(int(progress.get("ball", 0)), 0, BALLS.size() - 1)]
+	var cur: Dictionary = BALLS[_worn_ball()]
 	for k in EFFECTS.size():
 		var e: Dictionary = EFFECTS[k]
-		var owned: bool = int(e.cost) == 0 or owned_ids.has("fx_" + str(e.id))
-		var using: bool = int(progress.get("fx", 0)) == k
+		var owned: bool = _has("fx_" + str(e.id), int(e.cost))
+		var using: bool = _worn_fx() == k
 		var btxt := tr("Using") if using else (tr("Use") if owned else "%d 🪙" % int(e.cost))
 		shop_body.add_child(_shop_row(tr(str(e.name)), [cur.a, cur.b, cur.get("rainbow", false), str(cur.get("pattern", "")), e], btxt, using, _buy_fx.bind(k)))
 
@@ -856,7 +1024,7 @@ func _fill_shop() -> void:
 func _shop_row(title: String, swatch: Array, btxt: String, off: bool, action: Callable) -> Control:
 	var panel := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(1, 1, 1, 0.05)
+	sb.bg_color = Color(1, 1, 1, 0.0)   # §19f: no plate behind the row
 	sb.set_corner_radius_all(10)
 	sb.content_margin_left = 14
 	sb.content_margin_right = 14
@@ -881,6 +1049,8 @@ func _shop_row(title: String, swatch: Array, btxt: String, off: bool, action: Ca
 	b.text = btxt
 	b.custom_minimum_size = Vector2(150, 60)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_bare(b, HomeKit.LIME if off else (HomeKit.GOLD if btxt.ends_with("🪙") else Color.WHITE), off)
+	b.add_theme_color_override("font_disabled_color", HomeKit.LIME)
 	b.disabled = off
 	b.add_theme_font_size_override("font_size", 20)
 	b.pressed.connect(_on_shop_button.bind(b, btxt, action))
@@ -960,15 +1130,10 @@ func _on_shop_button(b: Button, btxt: String, action: Callable) -> void:
 func _buy_ball(k: int) -> void:
 	var b: Dictionary = BALLS[k]
 	var owned: Array = progress.get("owned", [])
-	if int(b.cost) > 0 and not owned.has(str(b.id)):
+	if not _has(str(b.id), int(b.cost)):
 		if int(progress.get("wallet", 0)) < int(b.cost):
-			var d := AcceptDialog.new()
-			d.dialog_text = tr("Not enough coins yet: play a few more runs.")
-			add_child(d)
-			d.confirmed.connect(d.queue_free)
-			d.canceled.connect(d.queue_free)
-			d.popup_centered()
 			_fill_shop()
+			shop_note.text = tr("Not enough coins yet: play a few more runs.")
 			return
 		progress["wallet"] = int(progress.get("wallet", 0)) - int(b.cost)
 		owned.append(str(b.id))
@@ -984,15 +1149,10 @@ func _buy_fx(k: int) -> void:
 	var e: Dictionary = EFFECTS[k]
 	var key := "fx_" + str(e.id)
 	var owned: Array = progress.get("owned", [])
-	if int(e.cost) > 0 and not owned.has(key):
+	if not _has(key, int(e.cost)):
 		if int(progress.get("wallet", 0)) < int(e.cost):
-			var d := AcceptDialog.new()
-			d.dialog_text = tr("Not enough coins yet: play a few more runs.")
-			add_child(d)
-			d.confirmed.connect(d.queue_free)
-			d.canceled.connect(d.queue_free)
-			d.popup_centered()
 			_fill_shop()
+			shop_note.text = tr("Not enough coins yet: play a few more runs.")
 			return
 		progress["wallet"] = int(progress.get("wallet", 0)) - int(e.cost)
 		owned.append(key)
@@ -1045,3 +1205,14 @@ func _music(style: String) -> void:
 
 func _exit_tree() -> void:
 	IntroFilm.note_exit(get_tree(), "ball_run")
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_play() -> void:
+	home.play_now(_start.bind(1))
+
+func review_result() -> void:
+	engine.checkpoint = {"n": 2, "dist": 500.0, "base_speed": 14.0, "gems": 3, "gates": 0, "smashed": 0}
+	engine.over = true
+	_game_over()
+	_show_end()

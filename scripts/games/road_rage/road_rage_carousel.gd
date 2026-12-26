@@ -90,10 +90,29 @@ class Art:
 		for p in src:
 			pts.append(o + p * side)
 		var cols: Array = THEME_COLORS[str(Tracks.TRACKS[ti].theme)]
-		c.draw_polyline(pts, INK, width * 1.7)
-		c.draw_polyline(pts, cols[1], width * 1.25)
-		c.draw_polyline(pts, Color("4a4d5a"), width * 0.85)
-		c.draw_rect(Rect2(pts[0] - Vector2(width, width) * 0.6, Vector2(width, width) * 1.2), Color.WHITE)
+		# c.draw_polyline(pts, INK, width * 1.7)
+		# c.draw_polyline(pts, cols[1], width * 1.25)
+		# c.draw_polyline(pts, Color("4a4d5a"), width * 0.85)
+		# c.draw_rect(Rect2(pts[0] - Vector2(width, width) * 0.6, Vector2(width, width) * 1.2), Color.WHITE)
+		# the road with its kerb and a dashed middle, a shadow under it, a chequered start line
+		var drop := PackedVector2Array()
+		for p in pts:
+			drop.append(p + Vector2(0, width * 0.5))
+		c.draw_polyline(drop, Color(0, 0, 0, 0.35), width * 1.9, true)
+		c.draw_polyline(pts, INK, width * 1.9, true)
+		c.draw_polyline(pts, cols[1], width * 1.45, true)
+		c.draw_polyline(pts, Color("4a4d5a"), width * 1.0, true)
+		var dashes := PackedVector2Array()
+		for i in range(0, pts.size() - 2, 4):
+			dashes.append(pts[i])
+			dashes.append(pts[i + 1])
+		c.draw_multiline(dashes, Color(1, 1, 1, 0.75), maxf(1.0, width * 0.14))
+		var along := (pts[1] - pts[0]).normalized()
+		var across := Vector2(-along.y, along.x)
+		for k in 4:
+			for row in 2:
+				var q := pts[0] + across * (k - 2.0) * width * 0.25 + along * (row - 1.0) * width * 0.25
+				c.draw_colored_polygon(PackedVector2Array([q, q + across * width * 0.25, q + across * width * 0.25 + along * width * 0.25, q + along * width * 0.25]), Color.WHITE if (k + row) % 2 == 0 else INK)
 
 
 class FlagArt extends Control:
@@ -309,7 +328,12 @@ class TrackArt extends Control:
 		var cols: Array = THEME_COLORS[str(Tracks.TRACKS[track].theme)]
 		var side := minf(size.x, size.y)
 		var r := Rect2((size - Vector2(side, side)) / 2.0, Vector2(side, side))
-		draw_circle(size / 2.0, side * 0.5, Color(cols[0], 0.85))
+		# draw_circle(size / 2.0, side * 0.5, Color(cols[0], 0.85))
+		# a round badge in the track's own colours: a dark rim, the land, a paler ring of light inside it
+		draw_circle(size / 2.0, side * 0.5, INK)
+		draw_circle(size / 2.0, side * 0.475, cols[0])
+		draw_arc(size / 2.0, side * 0.44, 0.0, TAU, 48, Color(cols[1], 0.35), side * 0.02, true)
+		draw_arc(size / 2.0, side * 0.36, PI * 1.1, PI * 1.6, 16, Color(1, 1, 1, 0.12), side * 0.12, true)
 		Art.track_map(self, track, r.grow(-side * 0.1), side * 0.035)
 		# a dot doing laps
 		var pts: PackedVector2Array = Art.map_points(track)
@@ -318,7 +342,10 @@ class TrackArt extends Control:
 		var s2 := minf(inner.size.x, inner.size.y) - side * 0.07
 		var o := inner.position + (inner.size - Vector2(s2, s2)) / 2.0
 		var p := pts[int(fi)].lerp(pts[mini(int(fi) + 1, pts.size() - 1)], fi - int(fi))
-		draw_rect(Rect2(o + p * s2 - Vector2(side, side) * 0.025, Vector2(side, side) * 0.05), ACCENT)
+		# draw_rect(Rect2(o + p * s2 - Vector2(side, side) * 0.025, Vector2(side, side) * 0.05), ACCENT)
+		draw_circle(o + p * s2, side * 0.036, INK)
+		draw_circle(o + p * s2, side * 0.028, Color.WHITE)
+		draw_circle(o + p * s2, side * 0.019, ACCENT)
 
 ## The Garage's paints: a row of bare discs, the chosen one ringed. A tap picks.
 class Swatches extends Control:
@@ -348,20 +375,116 @@ class Swatches extends Control:
 				on_pick.call(i)
 			accept_event()
 
-## The Landing's Garage icon: a little car, drawn (no emoji to go missing on a phone).
+## The Landing's Garage button: your own kart from the side, in your paint, idling (it rocks on
+## its springs, the exhaust puffs), with the word under it. Drawn, so no emoji can go missing on
+## a phone. (Before the look pass: a white block car of four rectangles.)
 class CarIcon extends Control:
+	var col := Color("e5392f")
+	var label := ""
+	var t := 0.0
+
+	func _process(d: float) -> void:
+		if is_visible_in_tree():
+			t += d
+			queue_redraw()
+
+	func _poly(pts: PackedVector2Array, c: Color, ink: float = 0.07) -> void:
+		if ink > 0.0:
+			var loop := pts.duplicate()
+			loop.append(pts[0])
+			draw_polyline(loop, INK, ink, true)
+		draw_colored_polygon(pts, c)
+
 	func _draw() -> void:
 		var s := minf(size.x, size.y)
-		var o := size / 2.0
-		draw_rect(Rect2(o.x - s * 0.3, o.y - s * 0.04, s * 0.6, s * 0.16), Color.WHITE)
-		draw_rect(Rect2(o.x - s * 0.17, o.y - s * 0.19, s * 0.32, s * 0.17), Color.WHITE)
-		draw_rect(Rect2(o.x - s * 0.12, o.y - s * 0.15, s * 0.22, s * 0.1), INK)
-		for sx in [-1.0, 1.0]:
-			draw_circle(o + Vector2(sx * s * 0.17, s * 0.13), s * 0.09, Color.WHITE)
-			draw_circle(o + Vector2(sx * s * 0.17, s * 0.13), s * 0.04, INK)
+		if s < 8.0:
+			return
+		var k := s * 0.5
+		var o := size / 2.0 + Vector2(0, -s * (0.1 if label != "" else 0.0))
+		var rock := sin(t * 9.0) * 0.012
+		# the shadow on the ground, then puffs from the exhaust
+		draw_set_transform(o, 0.0, Vector2(k, k))
+		var sh := PackedVector2Array()
+		for i in 18:
+			sh.append(Vector2(cos(TAU * i / 18.0) * 0.95, 0.58 + sin(TAU * i / 18.0) * 0.08))
+		draw_colored_polygon(sh, Color(0, 0, 0, 0.4))
+		for i in 3:
+			var u := fmod(t * 0.9 + i / 3.0, 1.0)
+			draw_circle(Vector2(-1.0 - u * 0.4, 0.22 - u * 0.25), 0.06 + u * 0.1, Color(1, 1, 1, 0.5 * (1.0 - u)))
+		draw_set_transform(o + Vector2(0, rock * k), rock, Vector2(k, k))
+		# the wing on its strut, the body, the seat and the driver
+		draw_rect(Rect2(-0.8, -0.34, 0.07, 0.4), INK)
+		_poly(PackedVector2Array([Vector2(-1.0, -0.5), Vector2(-0.56, -0.46), Vector2(-0.56, -0.32), Vector2(-1.0, -0.34)]), col.darkened(0.2))
+		_poly(PackedVector2Array([Vector2(-0.5, -0.02), Vector2(-0.44, -0.42), Vector2(-0.3, -0.42), Vector2(-0.26, -0.02)]), Color("2b2b33"))
+		draw_circle(Vector2(-0.16, -0.5), 0.2, INK)
+		draw_circle(Vector2(-0.16, -0.5), 0.15, col.lightened(0.1))
+		_poly(PackedVector2Array([Vector2(-0.12, -0.58), Vector2(0.0, -0.56), Vector2(0.0, -0.44), Vector2(-0.1, -0.44)]), Color("14203a"), 0.0)
+		_poly(PackedVector2Array([Vector2(-0.3, -0.3), Vector2(-0.08, -0.36), Vector2(-0.04, -0.06), Vector2(-0.3, -0.04)]), Color("f1f1f1"), 0.05)
+		draw_line(Vector2(-0.1, -0.28), Vector2(0.22, -0.2), INK, 0.12, true)
+		draw_line(Vector2(-0.1, -0.28), Vector2(0.22, -0.2), Color("f1f1f1"), 0.07, true)
+		draw_line(Vector2(0.24, -0.32), Vector2(0.3, -0.1), INK, 0.07, true)
+		_poly(PackedVector2Array([Vector2(-0.92, 0.3), Vector2(-0.9, 0.02), Vector2(-0.5, -0.06), Vector2(0.2, -0.08), Vector2(0.62, 0.02), Vector2(0.98, 0.16), Vector2(0.98, 0.3)]), col)
+		_poly(PackedVector2Array([Vector2(-0.9, 0.2), Vector2(0.98, 0.2), Vector2(0.98, 0.3), Vector2(-0.92, 0.3)]), col.darkened(0.25), 0.0)
+		draw_line(Vector2(-0.8, 0.07), Vector2(0.6, 0.07), Color(1, 1, 1, 0.85), 0.05, true)
+		draw_circle(Vector2(-0.1, 0.12), 0.13, Color.WHITE)
+		draw_rect(Rect2(0.86, 0.17, 0.1, 0.08), GOLD)
+		# wheels: tyre, rim, spokes that turn slowly
+		for w in [[-0.56, 0.3], [0.58, 0.24]]:
+			var c := Vector2(w[0], 0.56 - float(w[1]))
+			var r: float = w[1]
+			draw_circle(c, r + 0.04, INK)
+			draw_circle(c, r, Color("2b2b33"))
+			draw_circle(c, r * 0.52, Color("d5dae2"))
+			for sp in 5:
+				var a := t * 2.0 + sp * TAU / 5.0
+				draw_line(c, c + Vector2(cos(a), sin(a)) * r * 0.5, Color("8a8f99"), 0.035)
+			draw_circle(c, r * 0.16, ACCENT)
+		draw_set_transform(Vector2.ZERO)
+		if label != "":
+			var font := get_theme_default_font()
+			var fs := int(clampf(s * 0.2, 13.0, 22.0))
+			var at := Vector2(0, size.y / 2.0 + s * 0.5 - 2.0)
+			draw_string_outline(font, at, label, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, 6, Color(0, 0, 0, 0.9))
+			draw_string(font, at, label, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color.WHITE)
+
+## The arrows beside the Garage's turntable and the track picture: a bold gold chevron with a
+## dark edge that nudges the way it points (before the look pass: the text glyphs ◀ ▶).
+class Chevron extends Control:
+	var dir := 1
+	var t := 0.0
+	var btn: Button
+
+	func _init(p_dir: int, p_btn: Button) -> void:
+		dir = p_dir
+		btn = p_btn
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(d: float) -> void:
+		if is_visible_in_tree():
+			t += d
+			queue_redraw()
+
+	func _draw() -> void:
+		var s := minf(size.x, size.y)
+		if s < 8.0:
+			return
+		var down: bool = btn != null and btn.button_pressed
+		var over: bool = btn != null and btn.is_hovered()
+		var o := size / 2.0 + Vector2(dir * (sin(t * 4.0) * s * 0.05 + (s * 0.06 if down else 0.0)), 0)
+		var k := s * (0.34 if not over else 0.38)
+		var pts := PackedVector2Array([o + Vector2(-dir * k * 0.45, -k), o + Vector2(dir * k * 0.55, 0), o + Vector2(-dir * k * 0.45, k)])
+		draw_polyline(pts, Color(0, 0, 0, 0.9), s * 0.26, true)
+		for p in pts:
+			draw_circle(p, s * 0.13, Color(0, 0, 0, 0.9))
+		var col := GOLD if not down else ACCENT
+		draw_polyline(pts, col, s * 0.15, true)
+		for p in pts:
+			draw_circle(p, s * 0.075, col)
+		draw_polyline(PackedVector2Array([pts[0] + Vector2(dir * s * 0.02, s * 0.03), pts[1] + Vector2(-dir * s * 0.05, 0)]), Color(1, 1, 1, 0.5), s * 0.035, true)
 
 class Menu extends Base:
 	var car_box: SubViewportContainer
+	var car_icon: CarIcon
 	var car_world = null          # the turntable's World (made when the Garage first opens)
 	var car_i := 0                # the vehicle on the turntable
 	var car_name: Label
@@ -429,7 +552,10 @@ class Menu extends Base:
 		icons.add_child(_bare(icon("🏆", kit.go_screen.bind("records"))))
 		icons.add_child(_bare(icon("⚙", kit.go_screen.bind("options"))))
 		var garage_btn := _bare(icon("", kit.go_screen.bind("garage")))
-		var car_icon := CarIcon.new()
+		garage_btn.name = "Garage"
+		garage_btn.custom_minimum_size = Vector2(132, 96)
+		car_icon = CarIcon.new()
+		car_icon.label = kit.tr("Garage").to_upper()
 		car_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		garage_btn.add_child(car_icon)
 		car_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -446,11 +572,14 @@ class Menu extends Base:
 		gar.add_child(car_box)
 		for d in [-1, 1]:
 			var a := Button.new()
-			a.text = "◀" if d < 0 else "▶"
+			# a.text = "◀" if d < 0 else "▶"   (a font glyph; now a drawn chevron)
+			a.tooltip_text = kit.tr("Previous") if d < 0 else kit.tr("Next")
 			a.focus_mode = Control.FOCUS_NONE
 			a.custom_minimum_size = Vector2(110, 110)
 			_bare(a)
-			a.add_theme_font_size_override("font_size", 64)
+			var chev := Chevron.new(d, a)
+			a.add_child(chev)
+			chev.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			kit.role(a, "nav")
 			a.pressed.connect(_step_car.bind(d))
 			gar.add_child(a)
@@ -503,11 +632,14 @@ class Menu extends Base:
 		trk.add_child(track_art)
 		for d in [-1, 1]:
 			var a := Button.new()
-			a.text = "◀" if d < 0 else "▶"
+			# a.text = "◀" if d < 0 else "▶"   (a font glyph; now a drawn chevron)
+			a.tooltip_text = kit.tr("Previous") if d < 0 else kit.tr("Next")
 			a.focus_mode = Control.FOCUS_NONE
 			a.custom_minimum_size = Vector2(110, 110)
 			_bare(a)
-			a.add_theme_font_size_override("font_size", 64)
+			var chev := Chevron.new(d, a)
+			a.add_child(chev)
+			chev.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			kit.role(a, "nav")
 			a.pressed.connect(_step_track.bind(d))
 			trk.add_child(a)
@@ -592,6 +724,9 @@ class Menu extends Base:
 			v.own_world_3d = true
 			v.msaa_3d = Viewport.MSAA_2X
 			v.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+			# menus are drawn larger than their own units on big windows: draw the 3D view at the
+			# screen's real size (one kart: cheap), or it shows as blocks
+			v.scaling_3d_scale = clampf(car_box.get_global_transform_with_canvas().get_scale().x * car_box.get_viewport().get_screen_transform().get_scale().x, 1.0, 2.0)
 			car_box.add_child(v)
 			car_world = World.new()
 			v.add_child(car_world)
@@ -650,6 +785,8 @@ class Menu extends Base:
 			b.text = "‹  " + kit.tr(str(g.SPEED_NAMES[int(g.prefs.speed)])).to_upper() + "  ›"
 
 	func refresh() -> void:
+		if car_icon != null and g != null:
+			car_icon.col = Cars.paint(int(g.prefs.color))
 		var resume := _can_resume()
 		play_btn.text = kit.tr("RESUME") if resume else kit.tr("PLAY")
 		var key := "resume_text" if resume else "play_sub"
@@ -707,7 +844,7 @@ class Menu extends Base:
 				play_btn.position.y = y
 				race_btn.position.y = y + real_ph + 10.0
 				duo_btn.position.y = y + real_ph + 10.0
-				icons.size = Vector2(344, 96)
+				icons.size = Vector2(392, 96)
 				icons.position = Vector2(r.position.x + r.size.x * 0.02, r.end.y - 96.0 - r.size.y * 0.03)
 			else:
 				y = r.end.y + 16.0

@@ -7,6 +7,7 @@ extends Control
 const MenuStyles = preload("res://scripts/games/box_pusher/menu_styles.gd")
 const BoxEngine = preload("res://scripts/games/box_pusher/box_pusher_engine.gd")
 const HomeKit = preload("res://scripts/games/box_pusher/home_kit.gd")
+const Extras = preload("res://scripts/games/box_pusher/game_extras.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -31,16 +32,22 @@ const COLOR_PLAYER := Color("29e6ff")
 var facing := Vector2.ZERO
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var help_btn: Button
 var home  # HomeKit: Home screen + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: BoxEngine
 var board: Control
 var level_label: Label
+var level_box: HBoxContainer
+var control_box: MarginContainer
 var stats_label: Label
 var prev_btn: Button
+var dpad: GridContainer
 var next_btn: Button
 var win_dialog: ColorRect
 var level: int = 1
 var unlocked: int = 1
+var run_moves := ""   # the steps of the saved level (0-3 = up, right, down, left)
 var swipe_start := Vector2.ZERO
 var swiping := false
 
@@ -58,13 +65,21 @@ func _ready() -> void:
 		cloud.setup("box_pusher", SAVE_PATH, _progress_score, _on_cloud_progress)
 		add_child(cloud)
 	_play_music()
+	var moves := str(data.get("moves", "")) if data != null else ""   # a level left half done (2026-12-25; it used to start again)
 	_load_level(level)
+	for c in moves:
+		engine.move(BoxEngine.DIRS[clampi(int(c), 0, 3)])
+	run_moves = moves
+	_write()
+	_refresh()
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -84,6 +99,7 @@ func _build_ui() -> void:
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
+	extras.bare([hub_btn])   # §19f: no boxes
 	bar.add_child(hub_btn)
 	var title := Label.new()
 	title.text = tr("📦 Box Pusher")
@@ -91,12 +107,20 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_skip))
+	bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 	var restart_btn := Button.new()
-	restart_btn.text = tr("↺ Start over")
+	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.add_theme_font_size_override("font_size", 26)
 	restart_btn.pressed.connect(_on_restart)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	var level_row := HBoxContainer.new()
@@ -108,6 +132,7 @@ func _build_ui() -> void:
 	prev_btn.custom_minimum_size = Vector2(70, 56)
 	prev_btn.add_theme_font_size_override("font_size", 28)
 	prev_btn.pressed.connect(_change_level.bind(-1))
+	extras.bare([prev_btn])
 	level_row.add_child(prev_btn)
 	level_label = Label.new()
 	level_label.add_theme_font_size_override("font_size", 30)
@@ -117,7 +142,9 @@ func _build_ui() -> void:
 	next_btn.custom_minimum_size = Vector2(70, 56)
 	next_btn.add_theme_font_size_override("font_size", 28)
 	next_btn.pressed.connect(_change_level.bind(1))
+	extras.bare([next_btn])
 	level_row.add_child(next_btn)
+	level_box = level_row
 
 	stats_label = Label.new()
 	stats_label.add_theme_font_size_override("font_size", 24)
@@ -151,7 +178,9 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	controls.add_child(spacer)
+	extras.bare([undo_btn])
 	controls.add_child(undo_btn)
+	control_box = cm
 
 	win_dialog = UI.build_dialog(tr("Level Complete!"), [
 		{"text": tr("Next Level"), "action": _change_level.bind(1)},
@@ -169,6 +198,8 @@ func _build_ui() -> void:
 func _build_dpad() -> Control:
 	var grid := GridContainer.new()
 	grid.columns = 3
+	grid.set_meta("game_pieces", true)
+	dpad = grid
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	var wide := get_viewport_rect().size.x > get_viewport_rect().size.y * 1.1
@@ -189,17 +220,56 @@ func _build_dpad() -> Control:
 			grid.add_child(gap)
 	return grid
 
+func _write() -> void:
+	SaveUtil.write(SAVE_PATH, {"unlocked": unlocked, "level": level, "moves": run_moves})
+
+## Called by the kit on the way home, and when the app is closed: the steps taken so far.
+func _save_game() -> void:
+	run_moves = ""
+	if not engine.is_solved():
+		for i in engine.history.size():
+			var to: Vector2i = engine.history[i + 1][0] if i + 1 < engine.history.size() else engine.player
+			run_moves += str(BoxEngine.DIRS.find(to - engine.history[i][0]))
+	_write()
+
+func _notification(what: int) -> void:
+	if (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED) and is_node_ready():
+		_save_game()
+
+func _unhandled_key_input(event: InputEvent) -> void:   # arrows on a computer
+	if event is InputEventKey and event.pressed and not home.visible:
+		var k: int = [KEY_UP, KEY_RIGHT, KEY_DOWN, KEY_LEFT].find(event.keycode)
+		if k >= 0:
+			_on_move(k)
+
 func _load_level(n: int) -> void:
 	level = n
 	engine.load_level(level)
 	win_dialog.visible = false
-	SaveUtil.write(SAVE_PATH, {"unlocked": unlocked, "level": level})
+	run_moves = ""
+	_write()
 	_refresh()
 
 func _change_level(delta: int) -> void:
 	var n := clampi(level + delta, 1, unlocked)
 	if n != level:
 		_load_level(n)
+
+func _on_solved() -> void:
+	if level == unlocked:
+		unlocked += 1
+	run_moves = ""
+	_write()
+	if cloud and is_instance_valid(cloud) and cloud.is_inside_tree():
+		cloud.saved()
+	_sfx("solved")
+	_refresh()
+	win_dialog.get_meta("message_label").text = tr("%d moves, %d pushes") % [engine.moves, engine.pushes]
+	if info:
+		info.add("Levels solved")
+		info.celebrate("Solved!")
+		info.high("Highest level unlocked", unlocked)
+	win_dialog.visible = true
 
 func _on_restart() -> void:
 	engine.restart()
@@ -219,19 +289,7 @@ func _on_move(dir_index: int) -> void:
 		if engine.pushes > pushes_before: _sfx("slide")
 		_refresh()
 		if engine.is_solved():
-			if level == unlocked:
-				unlocked += 1
-			SaveUtil.write(SAVE_PATH, {"unlocked": unlocked, "level": level})
-			if cloud and is_instance_valid(cloud) and cloud.is_inside_tree():
-				cloud.saved()
-			_sfx("solved")
-			_refresh()
-			win_dialog.get_meta("message_label").text = tr("%d moves, %d pushes") % [engine.moves, engine.pushes]
-			if info:
-				info.add("Levels solved")
-				info.celebrate("Solved!")
-				info.high("Highest level unlocked", unlocked)
-			win_dialog.visible = true
+			_on_solved()
 
 func _refresh() -> void:
 	level_label.text = tr("Level %d") % level
@@ -251,7 +309,7 @@ func _origin() -> Vector2:
 
 ## Keeps the goal rings pulsing.
 func _process(_delta: float) -> void:
-	if board and not engine.goals.is_empty():
+	if board and not _is_classic() and not engine.goals.is_empty():   # only the neon look moves
 		board.queue_redraw()
 
 ## Look (STANDARDS §9): "classic" = a warehouse floor with wooden crates (default); "voodoo" = the neon
@@ -260,6 +318,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -440,20 +499,30 @@ func _build_home() -> void:
 		"landing_colors": [Color("1a1006"), Color("4a3218")],
 		"menu_font": true,
 		"help": preload("res://scripts/games/box_pusher/box_pusher_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.GOLD,
 		"subtitle": "Push every box onto a goal. You can't pull!",
 		"logo": _draw_home_logo,
 		"modes": [{"text": "▶  Play", "sub": "Pick up at your latest level", "action": _play_latest}],
-		"can_resume": func(): return level > 1 or unlocked > 1,
-		"resume": func(): _load_level(level),
+		"can_resume": func(): return level > 1 or unlocked > 1 or run_moves != "",
+		"resume": _refresh,
 		"resume_text": func(): return tr("Level %d") % level,
 		"restart": _on_restart,
-		"helps": [{"text": "⏭ Skip level", "how": "Unlocks the next level and takes you there.", "action": _help_skip}],
+		"helps": [{"text": "⏭ Skip level", "how": "Unlocks the next level and takes you there. The skipped level does not count as solved.", "action": _help_skip}],
 		"board": "Levels solved",
-		"board_note": "Levels solved, all time.",
+		"board_note": "Levels solved, all time. Skipped levels do not count.",
 	})
 	add_child(home)
+	extras.split(board, [level_box, stats_label, control_box], 0.6)
+	extras.setup(self, home, {"id": "box_pusher", "in_run": func(): return not win_dialog.visible, "hide": [board]})
+	extras.tidy(win_dialog)
+	home.track_help_button(help_btn, "⏭")
+	extras.fitted.connect(_on_fit)
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -514,3 +583,38 @@ func _on_cloud_progress() -> void:
 		unlocked = maxi(unlocked, int(data.get("unlocked", 1)))
 		if is_inside_tree() and level_label:
 			_refresh()
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	var bs := (Vector2(54, 46) if low else Vector2(60, 56)) if wide else Vector2(76, 70)
+	for c in dpad.get_children():
+		c.custom_minimum_size = bs
+	control_box.add_theme_constant_override("margin_bottom", 6 if low else 30)
+	control_box.add_theme_constant_override("margin_left", 4 if wide else 24)
+	control_box.add_theme_constant_override("margin_right", 4 if wide else 24)
+	control_box.get_child(0).get_child(2).custom_minimum_size = Vector2(110, 60) if wide else Vector2(170, 80)
+	board.queue_redraw()
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_load_level.bind(6))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_load_level(level)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	engine.boxes = engine.goals.duplicate()
+	_refresh()
+	_on_solved()

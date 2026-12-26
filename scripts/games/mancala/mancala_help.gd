@@ -12,6 +12,8 @@ const HOW := [
 	"If your last seed lands in an empty pit on your side, you capture it and every seed in the pit directly opposite.",
 	"The game ends when one side is empty; the other player collects their remaining seeds.",
 	"Tap 🌐 Online on the Home screen to play a friend on another phone with a room code.",
+	"A game against the computer where you used the 💡 Hint sets no records and counts for no badges.",
+	"Leave whenever you like: Resume carries on from there. The board is hidden while paused.",
 ]
 const TIPS := [
 	"Look for a pit whose seed count reaches your store exactly — a free extra turn.",

@@ -6,7 +6,9 @@ extends Control
 ## Landing menu style: S3 Rail List (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/crossword/menu_styles.gd")
 const CWEngine = preload("res://scripts/games/crossword/crossword_engine.gd")
+const Daily = preload("res://scripts/games/crossword/crossword_daily.gd")   # the crossword of the day + the past days
 const HomeKit = preload("res://scripts/games/crossword/home_kit.gd")
+const Extras = preload("res://scripts/games/crossword/game_extras.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -26,10 +28,19 @@ const LIB_SOUNDS := {"key": "ui/click", "win": "reward/accomplished"}
 const SAVE_PATH := "user://crossword_save.json"
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var helped := false   # a 💡 was used in this one: it sets no records, for anybody
+var expert := false   # Expert: more words, no Check button (subscribers)
+var daily_day := ""   # the day being played ("" = no crossword of the day)
 var home  # HomeKit: Home screen + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: CWEngine
 var board: Control
 var clue_label: Label
+var title_label: Label
+var check_btn: Button
+var clue_box: MarginContainer
+var tool_row: HBoxContainer
+var key_box: MarginContainer
 var keyboard: VBoxContainer
 var win_dialog: ColorRect
 var cursor := Vector2i(-1, -1)
@@ -51,12 +62,17 @@ func _ready() -> void:
 	_build_ui()
 	_start_new_game()
 	started = false
+	var m = get_node_or_null("/root/Music")
+	if m:
+		m.play("calm", self, 2, 2.0)
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -76,6 +92,7 @@ func _build_ui() -> void:
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
+	extras.bare([hub_btn])   # §19f: no boxes
 	bar.add_child(hub_btn)
 	var title := Label.new()
 	title.text = tr("📝 Crossword")
@@ -86,8 +103,10 @@ func _build_ui() -> void:
 	var new_btn := Button.new()
 	new_btn.text = tr("New")
 	new_btn.add_theme_font_size_override("font_size", 26)
-	new_btn.pressed.connect(_start_new_game)
+	new_btn.pressed.connect(_next_puzzle)
+	extras.bare([new_btn])
 	bar.add_child(new_btn)
+	title_label = title
 
 	var clue_panel := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
@@ -99,14 +118,18 @@ func _build_ui() -> void:
 	sb.content_margin_right = 16
 	sb.content_margin_top = 10
 	sb.content_margin_bottom = 10
-	clue_panel.add_theme_stylebox_override("panel", sb)
+	clue_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())   # §19f: the clue is words, no frame
 	var cm := MarginContainer.new()
 	cm.add_theme_constant_override("margin_left", 16)
 	cm.add_theme_constant_override("margin_right", 16)
 	cm.add_child(clue_panel)
 	root.add_child(cm)
+	clue_box = cm
 	clue_label = Label.new()
-	clue_label.add_theme_font_size_override("font_size", 26)
+	clue_label.add_theme_font_size_override("font_size", 28)
+	clue_label.add_theme_color_override("font_color", HomeKit.GOLD)
+	clue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	clue_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	clue_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	clue_label.custom_minimum_size = Vector2(0, 70)
 	clue_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -124,13 +147,16 @@ func _build_ui() -> void:
 	tools.alignment = BoxContainer.ALIGNMENT_CENTER
 	tools.add_theme_constant_override("separation", 12)
 	root.add_child(tools)
+	tool_row = tools
 	tools.add_child(_tool_button("◀", _jump.bind(-1), 0.14))
-	tools.add_child(_tool_button(tr("Check"), _on_check, 0.3))
-	reveal_btn = _tool_button(tr("Reveal letter"), _on_reveal, 0.38)
+	check_btn = _tool_button(tr("Check"), _on_check, 0.36)
+	tools.add_child(check_btn)
+	reveal_btn = _tool_button("💡", _on_reveal, 0.24)
 	tools.add_child(reveal_btn)
 	tools.add_child(_tool_button("▶", _jump.bind(1), 0.14))
 
 	keyboard = VBoxContainer.new()
+	keyboard.set_meta("game_pieces", true)
 	keyboard.add_theme_constant_override("separation", 6)
 	var km := MarginContainer.new()
 	km.add_theme_constant_override("margin_bottom", 26)
@@ -138,19 +164,21 @@ func _build_ui() -> void:
 	km.add_theme_constant_override("margin_right", 6)
 	km.add_child(keyboard)
 	root.add_child(km)
+	key_box = km
 	var rows := ["QWERTYUIOP", "ASDFGHJKLÑ" if spanish else "ASDFGHJKL", "ZXCVBNM"]
 	for i in rows.size():
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_theme_constant_override("separation", 5)
 		keyboard.add_child(row)
+		row.set_meta("game_pieces", true)   # §19f: the counter looks at the direct parent
 		for ch in rows[i]:
 			row.add_child(_key(ch, ch))
 		if i == 2:
 			row.add_child(_key("⌫", ""))
 
 	win_dialog = UI.build_dialog(tr("Solved!"), [
-		{"text": tr("Next Puzzle"), "action": _start_new_game},
+		{"text": tr("Next Puzzle"), "action": _next_puzzle},
 		{"text": tr("🏠 %s Home") % tr(TITLE_FOR_HOME), "action": _go_home},
 	], true)
 	add_child(win_dialog)
@@ -166,7 +194,8 @@ func _tool_button(text: String, action: Callable, share: float = 0.25) -> Button
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(floor((get_viewport_rect().size.x - 60.0) * share), 64)
-	b.add_theme_font_size_override("font_size", 24)
+	b.add_theme_font_size_override("font_size", 26)
+	extras.bare([b])   # §19f: words, no boxes
 	b.pressed.connect(action)
 	return b
 
@@ -185,7 +214,10 @@ func _key(label: String, value: String) -> Button:
 func _start_new_game(p_seed: int = -1) -> void:
 	started = true
 	puzzle_seed = p_seed if p_seed >= 0 else randi() % 1000000000
-	engine.new_puzzle(spanish, puzzle_seed)
+	helped = false
+	engine.new_puzzle(spanish, puzzle_seed, expert)
+	title_label.text = tr("Expert") if expert else ((tr("Crossword of the day") if daily_day == Daily.date() else daily_day) if daily_day != "" else tr("📝 Crossword"))
+	check_btn.visible = not expert
 	if info:
 		info.start_clock()
 	win_dialog.visible = false
@@ -211,7 +243,7 @@ func _refresh() -> void:
 # ---------- input ----------
 
 func _on_key(value: String) -> void:
-	if win_dialog.visible or cursor.x < 0:
+	if not started or win_dialog.visible or cursor.x < 0:
 		return
 	var e = _current_entry()
 	if e == null:
@@ -229,20 +261,30 @@ func _on_key(value: String) -> void:
 		if cursor != end:
 			cursor += d
 		if engine.is_solved():
-			SaveUtil.delete(SAVE_PATH)
+			SaveUtil.delete(_save_path())
 			_sfx("win")
 			var secs := 0.0
 			var record := false
 			if info:
-				info.add("Puzzles solved")
 				info.celebrate("Solved!")
 				secs = info.stop_clock()
+			# A normal puzzle and today's own count for the records (free for everybody). Expert has its own
+			# counter; past days, a day solved before and puzzles with a hint count for nothing.
+			var counts: bool = daily_day == "" or (daily_day == Daily.date() and Daily.result(daily_day, spanish) < 0)
+			if daily_day != "":
+				Daily.mark(daily_day, spanish, maxi(1, int(secs)))
+			if info and not helped and expert:
+				info.add("Expert puzzles solved")
+			elif info and not helped and counts:
+				info.add("Puzzles solved")
 				record = info.low("Best time", secs)
 			win_dialog.get_meta("message_label").text = tr("Every word is right.")
 			if info:
 				win_dialog.get_meta("message_label").text += "\n" + tr("Time: %d:%02d") % [int(secs) / 60, int(secs) % 60]
 				if record:
 					win_dialog.get_meta("message_label").text += "  ·  " + tr("New best!")
+			if helped:
+				win_dialog.get_meta("message_label").text += "\n" + tr("Solved with a hint: no records.")
 			win_dialog.visible = true
 	_refresh()
 
@@ -281,6 +323,7 @@ func _on_reveal() -> void:
 func _reveal_now() -> bool:
 	if cursor.x < 0 or not started or engine.letters.get(cursor, "") == engine.solution[cursor]:
 		return false
+	helped = true
 	engine.letters[cursor] = engine.solution[cursor]
 	_on_key(engine.solution[cursor])
 	return true
@@ -298,6 +341,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -314,6 +358,8 @@ func _draw_board() -> void:
 		return
 	var g := _geom()
 	var cell: float = g.cell
+	if cell < 8.0:
+		return   # not laid out yet: text this small has a font size of 0
 	var e = _current_entry()
 	var word_cells: Array = []
 	if e != null:
@@ -378,21 +424,32 @@ func _build_home() -> void:
 		"title_colors": [Color("f5f5f5"), Color("3ee0ff"), Color("ffd23f")],
 		"landing_colors": [Color("050608"), Color("1a1e26")],
 		"help": preload("res://scripts/games/crossword/crossword_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.CYAN,
 		"subtitle": "Fill the grid from the clues.",
 		"logo": _draw_home_logo,
-		"modes": [{"text": "▶  New crossword", "sub": "About ten words", "action": _new_crossword}],
+		"modes": [{"text": "▶  New crossword", "sub": "About ten words", "action": _new_crossword},
+			{"text": "🎯  Expert", "sub": "More words, and no Check button", "action": _new_expert}],
+		"play": [{"text": "📅  Crossword of the day", "sub": "The same crossword for everybody", "action": _open_days, "card": true}],
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": func(): return tr("%d letters in") % int((SaveUtil.read(SAVE_PATH) if SaveUtil.read(SAVE_PATH) else {}).get("letters", []).size()),
-		"restart": _new_crossword,
+		"restart": _restart,
 		"helps": [{"text": "💡 Reveal letter", "how": "Fills the square under the cursor with its letter.", "action": _reveal_now}],
 		"board": "Puzzles solved",
-		"board_note": "Crosswords solved, all time.",
+		"board_note": "Crosswords solved without a hint, all time.",
 	})
 	add_child(home)
-	home.track_help_button(reveal_btn, "Reveal letter")
+	extras.split(board, [clue_box, tool_row, key_box], 0.95)
+	extras.setup(self, home, {"id": "crossword", "in_run": func(): return started and not win_dialog.visible, "hide": [board, clue_label]})
+	extras.tidy(win_dialog)
+	extras.fitted.connect(_on_fit)
+	home.track_help_button(reveal_btn, "💡")
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -414,8 +471,85 @@ func _draw_home_logo(c: Control) -> void:
 	HomeKit.glow_rect(c, Rect2(o + Vector2(4, 1) * k, Vector2(k, k)).grow(-1), HomeKit.GOLD, 2.0)
 
 func _new_crossword() -> void:
+	daily_day = ""
+	expert = false
 	SaveUtil.delete(SAVE_PATH)
 	_start_new_game()
+
+## "New" and "Next Puzzle": another one of the same kind; after a day's crossword, a normal one.
+func _next_puzzle() -> void:
+	daily_day = ""
+	_start_new_game()
+
+## Restart: the same grid, empty. A letter seen with the hint still counts as help.
+func _restart() -> void:
+	var h := helped
+	_start_new_game(puzzle_seed)
+	helped = h
+
+func _save_path() -> String:
+	return Daily.SAVE_PATH if daily_day != "" else SAVE_PATH
+
+## 🎯 Expert (subscribers): as many words as fit, no Check button.
+func _new_expert() -> void:
+	if not HomeKit.full_access():
+		home.show_home()
+		home.open_offer({}, _new_expert)
+		return
+	home.hide_home()
+	daily_day = ""
+	expert = true
+	SaveUtil.delete(SAVE_PATH)
+	_start_new_game()
+
+## 📅 Today's crossword (free) and, under it, the four weeks before it (subscribers), solved ones in green.
+func _open_days() -> void:
+	var parts: Array = home.card(tr("📅 Crossword of the day"))
+	var body: VBoxContainer = parts[1]
+	var today := Daily.date()
+	var r := Daily.result(today, spanish)
+	var go := HomeKit.neon_button(tr("Today") if r < 0 else tr("Today: solved in %s") % ("%d:%02d" % [r / 60, r % 60]), HomeKit.GO, 30, 96)
+	go.disabled = r >= 0
+	go.pressed.connect(_play_day.bind(today))
+	body.add_child(go)
+	if r >= 0:
+		body.add_child(HomeKit.label(tr("A new crossword comes at midnight."), 24, HomeKit.DIM, true))
+	if HomeKit.full_access() or home.can_offer():
+		body.add_child(home.section("Past days" if HomeKit.full_access() else "★ Past days"))
+		var grid := GridContainer.new()
+		grid.columns = 7
+		body.add_child(grid)
+		for back in range(Daily.ARCHIVE_DAYS, 0, -1):
+			var day := Daily.date(back)
+			var got := Daily.result(day, spanish) > 0
+			var b := HomeKit.neon_button(str(int(day.right(2))), HomeKit.BUTTON, 28, 84)
+			HomeKit.bare_button(b, HomeKit.GO if got else Color.WHITE)
+			b.add_theme_color_override("font_color", HomeKit.GO if got else Color(1, 1, 1, 0.85 if HomeKit.full_access() else 0.45))
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.pressed.connect(_play_day.bind(day))
+			grid.add_child(b)
+	home.show_card(parts[0])
+
+func _play_day(day: String) -> void:
+	if day != Daily.date() and not HomeKit.full_access():
+		home.open_offer({}, _play_day.bind(day))
+		return
+	home.play_now(_start_day.bind(day))
+
+func _start_day(day: String) -> void:
+	expert = false
+	daily_day = day
+	_start_new_game(Daily.seed_of(day))
+	var d = SaveUtil.read(Daily.SAVE_PATH)   # this day's crossword was left half done
+	if d is Dictionary and str(d.get("day", "")) == day and bool(d.get("spanish", false)) == spanish:
+		_put_back(d)
+
+func _put_back(d: Dictionary) -> void:
+	helped = bool(d.get("helped", false))
+	for t in d.get("letters", []):
+		engine.letters[Vector2i(int(t[0]), int(t[1]))] = str(t[2])
+	_set_secs(float(d.get("secs", 0.0)))
+	_refresh()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -429,7 +563,8 @@ func _save_game() -> void:
 	for cell in engine.letters:
 		if str(engine.letters[cell]) != "":
 			typed.append([cell.x, cell.y, engine.letters[cell]])
-	SaveUtil.write(SAVE_PATH, {"seed": puzzle_seed, "spanish": spanish, "letters": typed})
+	SaveUtil.write(_save_path(), {"seed": puzzle_seed, "spanish": spanish, "letters": typed,
+		"helped": helped, "expert": expert, "day": daily_day, "secs": _secs()})
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -437,10 +572,10 @@ func _load_saved_game() -> void:
 		_start_new_game()
 		return
 	spanish = bool(d.get("spanish", spanish))
+	daily_day = ""
+	expert = bool(d.get("expert", false))
 	_start_new_game(int(d.get("seed", -1)))
-	for t in d.get("letters", []):
-		engine.letters[Vector2i(int(t[0]), int(t[1]))] = str(t[2])
-	_refresh()
+	_put_back(d)
 
 func _sfx(sound: String) -> void:
 	if LIB_SOUNDS.has(sound):
@@ -449,3 +584,51 @@ func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	var sw: float = extras.side_width()
+	var kw: float = floorf((sw - 57.0) / 10.0)
+	for row in keyboard.get_children():
+		for b in row.get_children():
+			b.custom_minimum_size = Vector2(kw * (1.7 if b.text == "⌫" else 1.0), 46 if low else 76)
+			b.add_theme_font_size_override("font_size", int(minf(28.0, kw * 0.5)))
+	for b in tool_row.get_children():
+		b.custom_minimum_size = Vector2(floorf((sw - 90.0) * (0.36 if b == check_btn else (0.28 if b == reveal_btn else 0.14))), 50 if low else 64)
+		b.add_theme_font_size_override("font_size", 22 if wide else 26)
+	key_box.add_theme_constant_override("margin_bottom", 4 if low else 26)
+	clue_label.add_theme_font_size_override("font_size", 22 if low else 28)
+
+# The shared stopwatch, kept with the saved puzzle: Resume used to start it again at 0, so leaving and
+# coming back gave a false best time (2026-12-25).
+func _secs() -> float:
+	var v = info.get("_clock") if info else null
+	return float(v) if v != null else 0.0
+
+func _set_secs(v: float) -> void:
+	if info and info.get("_clock") != null:
+		info._clock = v
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_new_crossword)
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_new_crossword()
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	for c in engine.solution:
+		engine.letters[c] = engine.solution[c]
+	_on_key(engine.solution[cursor])

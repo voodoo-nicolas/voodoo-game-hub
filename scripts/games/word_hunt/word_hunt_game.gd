@@ -5,6 +5,7 @@ extends Control
 
 const WHEngine = preload("res://scripts/games/word_hunt/word_hunt_engine.gd")
 const HomeKit = preload("res://scripts/games/word_hunt/home_kit.gd")
+const Extras = preload("res://scripts/games/word_hunt/game_extras.gd")
 const MenuStyles = preload("res://scripts/games/word_hunt/menu_styles.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
@@ -25,13 +26,18 @@ const COLOR_TILE_SHOWN := Color("29e6ff")
 const COLOR_INK := Color.WHITE
 
 var info = null  # GameInfo; null on apps without it, so guard every use
+var help_btn: Button
+var helped := false   # a 💡 was used in this one: it sets no records, for anybody
 var home  # HomeKit: Home screen + pause menu
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine: WHEngine
 var board: Control
 var word_label: Label
 var info_label: Label
 var found_label: Label
 var tally_grid: GridContainer
+var tally_box: MarginContainer
+var found_scroll: ScrollContainer
 ## Word length -> how many words of that length are on this board.
 ## The last bucket (TALLY_MAX) also counts every longer word.
 var totals: Dictionary = {}
@@ -62,6 +68,9 @@ func _ready() -> void:
 		best = int(data.get("best", 0))
 	_build_ui()
 	engine.load_words()
+	var m = get_node_or_null("/root/Music")
+	if m:
+		m.play("calm", self, 0, 2.0)
 	_show_start()
 	start_dialog.visible = false  # the Home screen replaces it
 
@@ -70,6 +79,8 @@ func _build_ui() -> void:
 	theme = HomeKit.neon_theme()
 	bg = HomeKit.backdrop()
 	add_child(bg)
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -89,6 +100,7 @@ func _build_ui() -> void:
 	hub_btn.custom_minimum_size = Vector2(76, 64)
 	hub_btn.add_theme_font_size_override("font_size", 30)
 	hub_btn.pressed.connect(_on_pause_home)
+	extras.bare([hub_btn])   # §19f: no boxes
 	bar.add_child(hub_btn)
 	var title := Label.new()
 	title.text = tr("🔍 Word Hunt")
@@ -96,12 +108,20 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(title)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	help_btn = Button.new()   # 💡 in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_time))
+	bar.add_child(help_btn)
+	extras.bare([help_btn], HomeKit.GOLD)
 	var restart_btn := Button.new()
 	restart_btn.text = "↺"
 	restart_btn.custom_minimum_size = Vector2(76, 64)
 	restart_btn.add_theme_font_size_override("font_size", 30)
 	restart_btn.add_theme_font_size_override("font_size", 26)
 	restart_btn.pressed.connect(_show_start)
+	extras.bare([restart_btn])
 	bar.add_child(restart_btn)
 
 	info_label = Label.new()
@@ -129,6 +149,7 @@ func _build_ui() -> void:
 	tally_margin.add_theme_constant_override("margin_left", 24)
 	tally_margin.add_theme_constant_override("margin_right", 24)
 	root.add_child(tally_margin)
+	tally_box = tally_margin
 	tally_grid = GridContainer.new()
 	tally_grid.columns = 3
 	tally_grid.add_theme_constant_override("h_separation", 18)
@@ -159,6 +180,7 @@ func _build_ui() -> void:
 	missed_box.add_theme_constant_override("v_separation", 8)
 	list.add_child(missed_box)
 	root.add_child(scroll)
+	found_scroll = scroll
 
 	clock = Timer.new()
 	clock.wait_time = 0.25
@@ -243,6 +265,7 @@ func _update_tally() -> void:
 
 func _start_round() -> void:
 	time_left = ROUND_SECONDS
+	helped = false
 	running = true
 	clock.start()
 	_update_info()
@@ -274,10 +297,10 @@ func _end_round() -> void:
 	clock.stop()
 	dragging = false
 	path = []
-	if engine.score > best:
+	if engine.score > best and not helped:   # one rule for everybody: a round with extra time sets no records
 		best = engine.score
 		SaveUtil.write(BEST_PATH, {"best": best})
-	if info:
+	if info and not helped:
 		info.add("Rounds played")
 		info.best("Best score", best)
 		info.high("Most words found", engine.found.size())
@@ -286,6 +309,8 @@ func _end_round() -> void:
 	var msg := tr("Score: %d — %d of %d words found.") % [engine.score, engine.found.size(), all.size()]
 	if not missed.is_empty():
 		msg += "\n" + tr("Longest you missed:") + " " + ", ".join(PackedStringArray(missed.slice(0, 4))).to_upper()
+	if helped:
+		msg += "\n" + tr("Played with extra time: no records.")
 	end_dialog.get_meta("message_label").text = msg
 	end_dialog.visible = true
 	board.queue_redraw()
@@ -308,7 +333,7 @@ func _show_missed() -> void:
 	head.add_theme_font_size_override("font_size", 24)
 	head.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD
-	head.custom_minimum_size = Vector2(board.size.x - 60.0, 0)
+	head.custom_minimum_size = Vector2(found_scroll.size.x - 60.0, 0)
 	missed_box.add_child(head)
 	for w in missed:
 		var b := Button.new()
@@ -316,6 +341,7 @@ func _show_missed() -> void:
 		b.add_theme_font_size_override("font_size", 24)
 		b.custom_minimum_size = Vector2(0, 48)
 		b.pressed.connect(_show_path.bind(w))
+		extras.bare([b])   # §19f: words, no boxes
 		missed_box.add_child(b)
 	if not missed.is_empty():
 		_show_path(missed[0])
@@ -340,6 +366,7 @@ var skin: String = "classic"
 var bg: ColorRect
 
 func _set_skin(name: String) -> void:
+	extras.set_dark(name == "voodoo")
 	skin = "voodoo" if name == "voodoo" else "classic"
 	if bg:
 		bg.color = HomeKit.CLASSIC.table if skin == "classic" else HomeKit.BG
@@ -479,16 +506,27 @@ func _build_home() -> void:
 		"title_colors": [Color("29e6ff"), Color("ffffff")],
 		"landing_colors": [Color("061a24"), Color("0d3a4a")],
 		"help": preload("res://scripts/games/word_hunt/word_hunt_help.gd"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": HomeKit.CYAN,
 		"subtitle": "Drag across touching letters to make words. Three minutes!",
 		"logo": _draw_home_logo,
 		"modes": [{"text": "🔎  Play", "sub": "3-minute round (English words)", "action": _play_round}],
 		"restart": _play_round,
-		"helps": [{"text": "⏱ +20 seconds", "how": "Adds 20 seconds to the round.", "action": _help_time}],
-		"board_note": "Your best score in one round.",
+		"helps": [{"text": "⏱ +20 seconds", "how": "Adds 20 seconds to the round. That round then sets no records.", "action": _help_time}],
+		"board_note": "Your best score in one round without extra time.",
 	})
 	add_child(home)
+	extras.tidy(start_dialog)
+	extras.split(board, [info_label, word_label, tally_box, found_scroll], 0.85)
+	extras.setup(self, home, {"id": "word_hunt", "in_run": func(): return running, "hide": [board]})
+	extras.tidy(end_dialog)
+	home.track_help_button(help_btn, "⏱")
+	extras.fitted.connect(_on_fit)
 
 func _on_pause_home() -> void:
 	home.pause()
@@ -529,6 +567,35 @@ func _sfx(sound: String) -> void:
 func _help_time() -> bool:
 	if not running or time_left <= 0.0:
 		return false
+	helped = true
 	time_left += 20.0
 	_update_info()
 	return true
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(wide: bool, low: bool) -> void:
+	board.custom_minimum_size.y = 0.0 if wide else minf(560.0, size.x - 40.0)
+	board.size_flags_vertical = Control.SIZE_EXPAND_FILL if wide else Control.SIZE_FILL
+	word_label.add_theme_font_size_override("font_size", 30 if low else 40)
+	word_label.custom_minimum_size.y = 40 if low else 56
+	info_label.add_theme_font_size_override("font_size", 22 if wide else 26)
+	info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tally_grid.columns = 2 if wide else 3
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_play_round)
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_play_round()
+	_end_round()

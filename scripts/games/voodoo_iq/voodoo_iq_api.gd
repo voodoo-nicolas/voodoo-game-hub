@@ -49,6 +49,12 @@ func _guest_state() -> Dictionary:
 func has_guest() -> bool:
 	return not _guest_state().is_empty()
 
+## The guest was deleted on the server: the next test starts as a new one.
+func forget_guest() -> void:
+	_guest = {}
+	_guest_loaded = true
+	SaveUtil.write(GUEST_PATH, {})
+
 ## Playing as the guest right now: nobody signed in, and a guest session exists.
 func is_guest() -> bool:
 	return not is_signed_in() and has_guest()

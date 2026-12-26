@@ -3,16 +3,17 @@ extends RefCounted
 ## Sniper Shot: what lasts between duels. Coins earned, what was bought (and for how much), the Ladder,
 ## the daily crate. No nodes: headless-testable.
 ## The purse is worked out (earned - paid), so the copies of two devices merge without paying twice.
-## paid keys: "w:<woman>", "r:<rifle>", "g:<gear>:<level>". Coins are play money, never sold.
-## Hub subscribers: every woman is free to wear (looks only), rifles and gear cost a quarter less in coins.
+## paid keys: "w:<woman>", "r:<rifle>", "g:<gear>:<level>", "o:<outfit>". Coins are play money, never sold.
+## won: outfits that came out of the free crate. crate: coins the crate has given (part of earned).
+## Hub subscribers: every woman and outfit is free to wear (looks only), rifles and gear cost a quarter less in coins.
 
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Data = preload("res://scripts/games/sniper_shot/sniper_shot_data.gd")
 const PATH := "user://sniper_shot_progress.json"
 const SUB_PRICE := 0.75
-const CRATE_COINS := 75          # the free crate, once a day, always the same
 
 var data := {}
+var mem_only := false           # tests: never write the save file
 var sub_check := Callable()      # "is this player a subscriber right now?" (HomeKit.full_access)
 
 func _init() -> void:
@@ -23,7 +24,8 @@ func reload() -> void:
 	data = clean(d if d is Dictionary else {})
 
 func save() -> void:
-	SaveUtil.write(PATH, data)
+	if not mem_only:
+		SaveUtil.write(PATH, data)
 
 static func _price(key: String) -> int:
 	var p := key.split(":")
@@ -40,11 +42,29 @@ static func _price(key: String) -> int:
 			for g in Data.GEAR:
 				if g.id == p[1] and p.size() > 2 and int(p[2]) >= 1 and int(p[2]) <= g.prices.size():
 					return int(g.prices[int(p[2]) - 1])
+		"o":
+			for o in Data.OUTFITS:
+				if o.id == p[1]:
+					return int(o.price)
 	return 0
+
+static func _is_outfit(id: String) -> bool:
+	for o in Data.OUTFITS:
+		if o.id == id:
+			return true
+	return false
 
 static func clean(d: Dictionary) -> Dictionary:
 	var out := {"v": 1, "earned": maxi(0, int(d.get("earned", 0))), "paid": {}, "beaten": clampi(int(d.get("beaten", 0)), 0, Data.RIVALS.size()),
-		"day": str(d.get("day", "")), "woman": str(d.get("woman", "vega")), "rifle": str(d.get("rifle", "driftwood"))}
+		"day": str(d.get("day", "")), "woman": str(d.get("woman", "vega")), "rifle": str(d.get("rifle", "driftwood")),
+		"outfit": str(d.get("outfit", "")), "won": []}
+	var won = d.get("won", [])
+	if won is Array:
+		for o in won:
+			if _is_outfit(str(o)) and not out.won.has(str(o)):
+				out.won.append(str(o))
+	if not _is_outfit(out.outfit):
+		out.outfit = ""
 	var p = d.get("paid", {})
 	if p is Dictionary:
 		for k in p:
@@ -76,6 +96,14 @@ func has_woman(id: String) -> bool:
 func has_rifle(id: String) -> bool:
 	return int(Data.find(Data.RIFLES, id).price) == 0 or data.paid.has("r:" + id)
 
+## Hers for good (bought or won), whatever happens to a subscription.
+func owns_outfit(id: String) -> bool:
+	return data.paid.has("o:" + id) or data.won.has(id)
+
+## "" = her own clothes.
+func has_outfit(id: String) -> bool:
+	return id == "" or (_is_outfit(id) and (owns_outfit(id) or is_sub()))
+
 func gear(id: String) -> int:
 	var n := 0
 	while data.paid.has("g:%s:%d" % [id, n + 1]):
@@ -92,10 +120,14 @@ func cost(kind: String, id: String) -> int:
 			key = "r:" + id
 		"g":
 			key = "g:%s:%d" % [id, gear(id) + 1]
+		"o":
+			key = "o:" + id
+			if has_outfit(id):
+				return 0
 	if data.paid.has(key):
 		return 0
 	var full := _price(key)
-	return int(round(full * SUB_PRICE)) if kind != "w" and is_sub() else full
+	return int(round(full * SUB_PRICE)) if kind in ["r", "g"] and is_sub() else full
 
 func buy(kind: String, id: String) -> bool:
 	var c := cost(kind, id)
@@ -106,6 +138,8 @@ func buy(kind: String, id: String) -> bool:
 		data.woman = id
 	elif kind == "r":
 		data.rifle = id
+	elif kind == "o":
+		data.outfit = id
 	save()
 	return true
 
@@ -116,11 +150,34 @@ func woman() -> Dictionary:
 func rifle() -> Dictionary:
 	return Data.find(Data.RIFLES, str(data.rifle) if has_rifle(str(data.rifle)) else "driftwood")
 
+## The outfit she has on: "" = her own clothes (also when a subscription that lent it has ended).
+func outfit() -> String:
+	return str(data.outfit) if has_outfit(str(data.outfit)) else ""
+
+func kit() -> Dictionary:
+	var k := {}
+	for g in Data.GEAR:
+		k[g.id] = gear(g.id)
+	return k
+
+## How she looks in a duel: the woman, plus the outfit and gear that show on her and on her rifle.
+## with_kit false: an online duel, where gear is off.
+func look(with_kit: bool = true) -> Dictionary:
+	return dressed(woman(), outfit(), kit() if with_kit else {})
+
+static func dressed(w: Dictionary, p_outfit: String, p_kit: Dictionary = {}) -> Dictionary:
+	var l := w.duplicate()
+	l["outfit"] = p_outfit if _is_outfit(p_outfit) else ""
+	l["kit"] = p_kit
+	return l
+
 func choose(kind: String, id: String) -> void:
 	if kind == "w" and has_woman(id):
 		data.woman = id
 	elif kind == "r" and has_rifle(id):
 		data.rifle = id
+	elif kind == "o" and has_outfit(id):
+		data.outfit = id
 	save()
 
 func gear_bonus(id: String) -> float:
@@ -129,12 +186,33 @@ func gear_bonus(id: String) -> float:
 func crate_ready(today: String) -> bool:
 	return str(data.day) < today
 
-func open_crate(today: String) -> int:
+## Opens today's crate. roll: 0..1, pick: 0..1 (which outfit). Returns {} (not ready), {"coins": n} or
+## {"outfit": id}. The chances are Data.CRATE; an outfit is one she does not own yet.
+func open_crate(today: String, roll: float, pick: float = 0.0) -> Dictionary:
 	if not crate_ready(today):
-		return 0
+		return {}
 	data.day = today
-	earn(CRATE_COINS)
-	return CRATE_COINS
+	var at := clampf(roll, 0.0, 0.999999) * 100.0
+	for c in Data.CRATE:
+		at -= float(c.w)
+		if at >= 0.0:
+			continue
+		if c.has("coins"):
+			earn(int(c.coins))
+			return {"coins": int(c.coins)}
+		var free := []
+		for o in Data.OUTFITS:
+			if not owns_outfit(o.id):
+				free.append(o.id)
+		if free.is_empty():
+			earn(Data.CRATE_SPARE)
+			return {"coins": Data.CRATE_SPARE}
+		var id: String = free[mini(free.size() - 1, int(clampf(pick, 0.0, 1.0) * free.size()))]
+		data.won.append(id)
+		save()
+		return {"outfit": id}
+	earn(int(Data.CRATE[0].coins))
+	return {"coins": int(Data.CRATE[0].coins)}
 
 func can_afford_any() -> bool:
 	for w in Data.WOMEN:
@@ -146,6 +224,9 @@ func can_afford_any() -> bool:
 	for g in Data.GEAR:
 		var c := cost("g", g.id)
 		if c > 0 and coins() >= c:
+			return true
+	for o in Data.OUTFITS:
+		if not has_outfit(o.id) and coins() >= cost("o", o.id):
 			return true
 	return false
 
@@ -162,9 +243,13 @@ static func merge(a: Dictionary, b: Dictionary) -> Dictionary:
 	x.earned = maxi(int(x.earned), int(y.earned))
 	x.beaten = maxi(int(x.beaten), int(y.beaten))
 	x.day = maxi_str(str(x.day), str(y.day))
+	for o in y.won:
+		if not x.won.has(o):
+			x.won.append(o)
 	if a.is_empty():
 		x.woman = y.woman
 		x.rifle = y.rifle
+		x.outfit = y.outfit
 	return x
 
 static func maxi_str(a: String, b: String) -> String:

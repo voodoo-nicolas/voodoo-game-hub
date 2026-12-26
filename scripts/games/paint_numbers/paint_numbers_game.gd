@@ -17,6 +17,7 @@ const LIB_SOUNDS := {"place": "impact/soft_medium", "invalid": "ui/wrong"}
 const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [2026-12-16 audit] STANDARDS §18; APK-side, load() guarded
 const MenuStyles = preload("res://scripts/games/paint_numbers/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/paint_numbers/home_kit.gd")
+const Extras = preload("res://scripts/games/paint_numbers/game_extras.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/paint_numbers/paint_numbers_help.gd")
 const SAVE_PATH := "user://paint_numbers_save.json"
@@ -25,6 +26,7 @@ const PROGRESS_PATH := "user://paint_numbers_progress.json"
 var info = null
 var cloud: Node = null
 var home
+var extras  # Extras: subscriber backgrounds, focus pause, wide layout (game_extras.gd)
 var engine
 var started := false
 var current := 1
@@ -43,7 +45,11 @@ var thumbs := {}
 
 var field: Control
 var title_label: Label
-var palette_box: HBoxContainer
+var palette_box: HFlowContainer
+var palette_scroll: ScrollContainer
+var pal_margin: MarginContainer
+var help_btn: Button
+var helped := false   # the 🪣 was used in this picture: it earns no stars and sets no records, for anybody
 var end_dialog: Control
 var gallery: Control
 
@@ -84,6 +90,8 @@ func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
 	add_child(HomeKit.backdrop())
+	extras = Extras.new(HomeKit)
+	add_child(extras)
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 8)
@@ -99,15 +107,19 @@ func _build_ui() -> void:
 	pause_btn.text = "⏸"
 	pause_btn.custom_minimum_size = Vector2(76, 64)
 	pause_btn.pressed.connect(_on_pause)
+	extras.bare([pause_btn])   # §19f: no boxes
 	bar.add_child(pause_btn)
 	title_label = Label.new()
 	title_label.add_theme_font_size_override("font_size", 30)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.add_child(title_label)
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(76, 0)
-	bar.add_child(spacer)
+	help_btn = Button.new()   # the help in the bar (it was only in the pause menu)
+	help_btn.custom_minimum_size = Vector2(64, 64)
+	help_btn.add_theme_font_size_override("font_size", 26)
+	help_btn.pressed.connect(func(): home.try_help(_help_fill))
+	extras.bare([help_btn], HomeKit.GOLD)
+	bar.add_child(help_btn)
 	field = Control.new()
 	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	field.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -125,18 +137,26 @@ func _build_ui() -> void:
 		zbtn.custom_minimum_size = Vector2(60, 60)
 		zbtn.focus_mode = Control.FOCUS_NONE
 		zbtn.pressed.connect(_zoom_by.bind(float(z[1])))
+		extras.bare([zbtn])
+		zbtn.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))   # it lies over the pale squares
+		zbtn.add_theme_constant_override("outline_size", 10)
 		zb.add_child(zbtn)
 	var pm := MarginContainer.new()
 	pm.add_theme_constant_override("margin_left", 12)
 	pm.add_theme_constant_override("margin_right", 12)
 	pm.add_theme_constant_override("margin_bottom", 28)
 	root.add_child(pm)
+	pal_margin = pm
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, 92)
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	pm.add_child(scroll)
-	palette_box = HBoxContainer.new()
-	palette_box.add_theme_constant_override("separation", 8)
+	palette_scroll = scroll
+	palette_box = HFlowContainer.new()   # one row that scrolls on a phone, rows beside the picture in a wide window
+	palette_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	palette_box.set_meta("game_pieces", true)
+	palette_box.add_theme_constant_override("h_separation", 8)
+	palette_box.add_theme_constant_override("v_separation", 8)
 	scroll.add_child(palette_box)
 
 	end_dialog = UI.build_dialog("", [
@@ -155,6 +175,11 @@ func _build_ui() -> void:
 		"landing_colors": [Color("10141e"), Color("1e2638")],
 		"menu_color": Color("ff6fb5"),
 		"help": HELP,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
+		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
+		"options": func(body): extras.options(body),
 		"info": info,
 		"accent": Color("ff6fb5"),
 		"subtitle": "Pick a number, paint its squares, watch the picture appear.",
@@ -167,10 +192,16 @@ func _build_ui() -> void:
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
 		"restart": _restart,
-		"helps": [{"text": "🪣 Fill this colour", "how": "Paints every square of the number you have picked.", "action": _help_fill}],
+		"helps": [{"text": "🪣 Fill this colour", "how": "Paints every square of the number you have picked. That picture then earns no stars and sets no records.", "action": _help_fill}],
 		"board": "Pictures painted",
+		"board_note": "Pictures painted without the 🪣.",
 	})
 	add_child(home)
+	extras.setup(self, home, {"id": "paint_numbers", "in_run": func(): return started and won_t < 0.0, "hide": [field, palette_scroll]})
+	extras.tidy(end_dialog)
+	extras.split(field, [pal_margin], 0.62)
+	home.track_help_button(help_btn, "🪣")
+	extras.fitted.connect(_on_fit)
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
@@ -197,6 +228,7 @@ func _build_gallery() -> void:
 	home_btn.text = "🏠"
 	home_btn.custom_minimum_size = Vector2(76, 64)
 	home_btn.pressed.connect(_close_gallery)
+	extras.bare([home_btn])
 	hb.add_child(home_btn)
 	var t := Label.new()
 	t.text = tr("Gallery")
@@ -217,12 +249,14 @@ func _build_gallery() -> void:
 func _open_gallery() -> void:
 	move_child(gallery, get_child_count() - 1)   # above the Landing kit
 	var grid: GridContainer = gallery.get_meta("grid")
+	grid.columns = maxi(3, int((size.x - 20.0) / 215.0))
 	for c in grid.get_children():
 		c.queue_free()
 	for i in Pics.count():
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(200, 260)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		HomeKit.bare_button(b, HomeKit.BUTTON)   # §19f: the pictures, no grid of boxes
 		b.pressed.connect(_pick.bind(i))
 		var thumb := Control.new()
 		thumb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -292,6 +326,7 @@ func _start(i: int) -> void:
 
 func _begin() -> void:
 	started = true
+	helped = false
 	painting = false
 	pressing = false
 	zoom = 1.0
@@ -318,7 +353,9 @@ func _build_palette() -> void:
 		sw.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sw.draw.connect(_draw_swatch.bind(sw, n))
 		b.add_child(sw)
+		HomeKit.bare_button(b, HomeKit.BUTTON)
 		palette_box.add_child(b)
+	_fit_palette()
 
 func _draw_swatch(c: Control, n: int) -> void:
 	var col: Color = engine.colors[n - 1]
@@ -461,6 +498,7 @@ func _paint_at(p: Vector2) -> void:
 func _help_fill() -> bool:
 	if not started or engine.left_of(current) == 0:
 		return false
+	helped = true
 	engine.fill_all(current)
 	_update()
 	_check_done()
@@ -472,22 +510,24 @@ func _check_done() -> void:
 	won_t = 0.0
 	started = false
 	SaveUtil.delete(SAVE_PATH)
-	var st: int = engine.stars()
+	var st: int = 0 if helped else engine.stars()
 	progress.done[str(engine.index)] = maxi(st, int(progress.done.get(str(engine.index), 0)))
 	SaveUtil.write(PROGRESS_PATH, progress)
 	if cloud:
 		cloud.saved()
 		cloud.report_completion(progress.done.size(), Pics.count())
-	if info:
+	if helped:   # one rule for everybody: painted, but no stars and no records
+		_sfx("win")
+	elif info:
 		info.result("win")
 		info.add("Games played")
 		info.add("Pictures painted")
 		if engine.mistakes == 0:
 			info.add("Perfect pictures")
-		info.high("Gallery complete", progress.done.size())
+		info.high("Gallery complete", progress.done.values().filter(func(v): return int(v) > 0).size())
 	else:
 		_sfx("win")
-	end_dialog.get_meta("message_label").text = tr(engine.name()) + "\n" + "★".repeat(st) + "☆".repeat(3 - st) + "\n" + tr("Mistakes: %d") % engine.mistakes
+	end_dialog.get_meta("message_label").text = tr(engine.name()) + "\n" + "★".repeat(st) + "☆".repeat(3 - st) + "\n" + tr("Mistakes: %d") % engine.mistakes + ("\n" + tr("Painted with 🪣: no stars and no records.") if helped else "")
 	var t := create_tween()
 	t.tween_interval(1.2)
 	t.tween_callback(_show_end)
@@ -566,7 +606,9 @@ func _go_home() -> void:
 func _save_game() -> void:
 	if not started or won_t >= 0.0:
 		return
-	SaveUtil.write(SAVE_PATH, engine.to_dict())
+	var d: Dictionary = engine.to_dict()
+	d["helped"] = helped
+	SaveUtil.write(SAVE_PATH, d)
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -581,9 +623,11 @@ func _load_saved_game() -> void:
 		return
 	engine.from_dict(d)
 	_begin()
+	helped = bool(d.get("helped", false))
 
 ## The pictures keep their own colours in both skins (they are the point of the game).
 func _set_skin(name_: String) -> void:
+	extras.set_dark(name_ == "voodoo")
 	skin = name_
 
 func _current_skin() -> String:
@@ -601,3 +645,48 @@ func _music(style: String) -> void:
 	var m = get_node_or_null("/root/Music")
 	if m:
 		m.play(style, self, 0, 1.5)
+
+## Sizes for this window (game_extras.gd).
+func _on_fit(_wide: bool, low: bool) -> void:
+	pal_margin.add_theme_constant_override("margin_bottom", 8 if low else 28)
+	_fit_palette()
+	field.queue_redraw()
+
+func _fit_palette() -> void:
+	var n: int = engine.colors.size()
+	if extras.is_wide:
+		palette_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		palette_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		palette_box.custom_minimum_size.x = 0.0
+		var per := maxi(1, int((extras.side_width() - 24.0) / 92.0))
+		palette_scroll.custom_minimum_size.y = minf(ceilf(n / float(per)) * 92.0, size.y - 130.0)
+	else:
+		palette_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		palette_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		palette_box.custom_minimum_size.x = n * 92.0
+		palette_scroll.custom_minimum_size.y = 92.0
+
+# ---------- box-count hooks (tools/box_steps.json) ----------
+
+func review_records() -> void:
+	home.show_records()
+
+func review_options() -> void:
+	home._show_options()
+
+func review_play() -> void:
+	home.play_now(_start.bind(3))
+
+func review_pause() -> void:
+	home.pause()
+
+func review_result() -> void:
+	_start(0)
+	_solve_all()
+
+## Tests: the whole solution at once.
+func _solve_all() -> void:
+	for n in range(1, engine.colors.size() + 1):
+		engine.fill_all(n)
+	_update()
+	_check_done()

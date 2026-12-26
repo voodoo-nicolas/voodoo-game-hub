@@ -132,6 +132,12 @@ func _build_ui() -> void:
 		views.append(v)
 	world = World.new()
 	views[0].add_child(world)
+	# a big window draws the menus larger than their own units; a real graphics card draws the
+	# race at the screen's true size too (before: soft, drawn small and stretched)
+	if world.quality >= 2:
+		var zoom: float = get_viewport().get_screen_transform().get_scale().x * get_global_transform_with_canvas().get_scale().x
+		for v in views:
+			v.scaling_3d_scale = clampf(zoom, 1.0, 1.5)
 	views[1].world_3d = views[0].find_world_3d()
 	for i in 2:
 		var h := Hud.new()
@@ -1011,51 +1017,187 @@ func review_finish() -> void:
 	for k in engine.karts:
 		k.prog = float(engine.laps * int(engine.track.n) - 3)
 
+## Review: the Garage; every further call shows the next vehicle (RR_CAR = the id to start from,
+## RR_PAINT = a paint number).
+var _review_menu: Node = null
+func review_garage() -> void:
+	if _review_menu == null:
+		var todo: Array = [self]
+		while not todo.is_empty():
+			var n: Node = todo.pop_back()
+			if n.has_method("_refresh_garage"):
+				_review_menu = n
+				break
+			todo.append_array(n.get_children())
+		if OS.get_environment("RR_CAR") != "":
+			prefs.car = OS.get_environment("RR_CAR")
+		if OS.get_environment("RR_PAINT") != "":
+			prefs.color = int(OS.get_environment("RR_PAINT"))
+		home.go_screen("garage")
+	elif _review_menu != null:
+		_review_menu._step_car(1)
+
 # ---------- item pictures (HUD, How to Play) ----------
+
+## Redrawn 2026-12-25 (owner: "the icons for the power ups also need work"): every picture is
+## drawn in a square from -1 to 1 with a dark outline, shading and a highlight, then scaled into
+## `r`. (Before: two or three flat rectangles and circles each.)
+const ICON_INK := Color("14121c")
+
+static func _rr(x: float, y: float, w: float, h: float, rad: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for corner in 4:
+		var cx := x + (w - rad if corner in [0, 3] else rad)
+		var cy := y + (h - rad if corner in [0, 1] else rad)
+		for k in 5:
+			var a := corner * PI / 2.0 + k * PI / 8.0
+			pts.append(Vector2(cx + cos(a) * rad, cy + sin(a) * rad))
+	return pts
+
+static func _ell(cx: float, cy: float, rx: float, ry: float, n: int = 22) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for k in n:
+		pts.append(Vector2(cx + cos(TAU * k / n) * rx, cy + sin(TAU * k / n) * ry))
+	return pts
+
+## A filled shape with the dark outline round it.
+static func _shape(c: CanvasItem, pts: PackedVector2Array, col: Color, ink: float = 0.11) -> void:
+	if ink > 0.0:
+		var loop := pts.duplicate()
+		loop.append(pts[0])
+		c.draw_polyline(loop, ICON_INK, ink, true)
+	c.draw_colored_polygon(pts, col)
+
+static func _bottle(c: CanvasItem) -> void:
+	_shape(c, _rr(-0.2, -0.86, 0.4, 0.2, 0.06), Color("e23b2e"))
+	_shape(c, _rr(-0.13, -0.7, 0.26, 0.32, 0.05), Color("d5dae2"))
+	_shape(c, _rr(-0.32, -0.42, 0.64, 1.24, 0.2), Color("2f8fff"))
+	_shape(c, _rr(-0.32, 0.3, 0.64, 0.52, 0.2), Color("1f6fd9"), 0.0)
+	_shape(c, _rr(-0.23, -0.28, 0.1, 0.78, 0.045), Color(1, 1, 1, 0.55), 0.0)
+	_shape(c, PackedVector2Array([Vector2(0.1, -0.18), Vector2(-0.16, 0.2), Vector2(0.0, 0.2), Vector2(-0.1, 0.56), Vector2(0.2, 0.1), Vector2(0.05, 0.1)]), GOLD, 0.07)
 
 static func draw_item(c: CanvasItem, item: int, r: Rect2) -> void:
 	var o := r.get_center()
 	var s := minf(r.size.x, r.size.y) / 2.0
+	var sc := Vector2(s, s)
+	c.draw_set_transform(o, 0.0, sc)
 	match item:
-		Eng.NITRO, Eng.TRIPLE:
-			var n := 3 if item == Eng.TRIPLE else 1
-			for i in n:
-				var x := o.x + (i - (n - 1) / 2.0) * s * 0.6
-				c.draw_rect(Rect2(x - s * 0.22, o.y - s * 0.5, s * 0.44, s * 1.1), Color("3aa0ff"))
-				c.draw_rect(Rect2(x - s * 0.12, o.y - s * 0.72, s * 0.24, s * 0.22), Color("d9d9de"))
-				c.draw_rect(Rect2(x - s * 0.22, o.y - s * 0.1, s * 0.44, s * 0.22), GOLD)
+		Eng.NITRO:
+			# a nitro bottle, tipped over, with the wind behind it
+			for k in 3:
+				c.draw_line(Vector2(-0.95, -0.3 + k * 0.3), Vector2(-0.55 - 0.1 * (k % 2), -0.3 + k * 0.3), Color(1, 1, 1, 0.75), 0.07, true)
+			c.draw_set_transform(o + Vector2(0.12, 0.02) * s, 0.5, sc * 0.95)
+			_bottle(c)
+		Eng.TRIPLE:
+			for k in [0, 2, 1]:
+				c.draw_set_transform(o + Vector2((k - 1) * 0.5, 0.1 * absf(k - 1.0)) * s, (k - 1) * 0.32, sc * 0.72)
+				_bottle(c)
 		Eng.SEEKER:
-			c.draw_colored_polygon(PackedVector2Array([o + Vector2(-s * 0.7, s * 0.5), o + Vector2(-s * 0.35, s * 0.85), o + Vector2(s * 0.55, -s * 0.1), o + Vector2(s * 0.2, -s * 0.45)]), Color("e23b2e"))
-			c.draw_colored_polygon(PackedVector2Array([o + Vector2(s * 0.2, -s * 0.45), o + Vector2(s * 0.55, -s * 0.1), o + Vector2(s * 0.85, -s * 0.8)]), Color("f4f4f4"))
+			# a rocket on its way up and to the right, a ring of the target behind it
+			c.draw_arc(Vector2(0.3, -0.3), 0.5, 0.0, TAU, 24, Color(1, 1, 1, 0.5), 0.07, true)
+			c.draw_line(Vector2(0.3, -0.95), Vector2(0.3, -0.65), Color(1, 1, 1, 0.5), 0.07)
+			c.draw_line(Vector2(0.95, -0.3), Vector2(0.65, -0.3), Color(1, 1, 1, 0.5), 0.07)
+			c.draw_set_transform(o + Vector2(-0.08, 0.08) * s, PI / 4.0, sc * 0.92)
+			_shape(c, PackedVector2Array([Vector2(-0.2, 0.5), Vector2(0, 1.08), Vector2(0.2, 0.5)]), Color("ff8a1a"))
+			_shape(c, PackedVector2Array([Vector2(-0.1, 0.5), Vector2(0, 0.86), Vector2(0.1, 0.5)]), Color("fff3b0"), 0.0)
+			for sx in [-1.0, 1.0]:
+				_shape(c, PackedVector2Array([Vector2(sx * 0.2, 0.12), Vector2(sx * 0.56, 0.62), Vector2(sx * 0.2, 0.52)]), Color("f4f4f4"))
+			_shape(c, _rr(-0.24, -0.46, 0.48, 1.02, 0.08), Color("e23b2e"))
+			_shape(c, PackedVector2Array([Vector2(-0.24, -0.42), Vector2(-0.14, -0.78), Vector2(0, -1.0), Vector2(0.14, -0.78), Vector2(0.24, -0.42)]), Color("f4f4f4"))
+			c.draw_rect(Rect2(-0.24, 0.3, 0.48, 0.1), GOLD)
+			c.draw_circle(Vector2(0, -0.12), 0.15, ICON_INK)
+			c.draw_circle(Vector2(0, -0.12), 0.1, Color("7fd6ff"))
+			_shape(c, _rr(-0.17, -0.36, 0.07, 0.6, 0.03), Color(1, 1, 1, 0.45), 0.0)
 		Eng.BOUNCER:
-			c.draw_circle(o, s * 0.75, Color("ff7a1a"))
-			c.draw_rect(Rect2(o.x - s * 0.75, o.y - s * 0.14, s * 1.5, s * 0.28), Color("1d1d24"))
+			# a spiked ball with a studded belt, bouncing
+			c.draw_arc(Vector2(0, 0.98), 0.5, PI * 1.15, PI * 1.85, 10, Color(1, 1, 1, 0.6), 0.07, true)
+			c.draw_set_transform(o + Vector2(0, -0.08) * s, 0.0, sc * 0.94)
+			for k in 8:
+				var a := TAU * k / 8.0 + 0.39
+				var d := Vector2(cos(a), sin(a))
+				var side := Vector2(-d.y, d.x) * 0.16
+				_shape(c, PackedVector2Array([d * 0.55 + side, d * 0.98, d * 0.55 - side]), Color("d5dae2"), 0.09)
+			_shape(c, _ell(0, 0, 0.64, 0.64, 28), Color("ff7a1a"))
+			_shape(c, _ell(0, 0.14, 0.58, 0.46, 24), Color("e85f0a"), 0.0)
+			c.draw_rect(Rect2(-0.63, -0.13, 1.26, 0.26), Color("1d1d24"))
+			for k in 3:
+				c.draw_circle(Vector2((k - 1) * 0.36, 0), 0.07, GOLD)
+			c.draw_circle(Vector2(-0.24, -0.36), 0.12, Color(1, 1, 1, 0.65))
 		Eng.OIL:
-			c.draw_circle(o + Vector2(0, s * 0.2), s * 0.6, Color("0c0c12"))
-			c.draw_circle(o + Vector2(s * 0.4, s * 0.35), s * 0.38, Color("0c0c12"))
-			c.draw_circle(o + Vector2(-s * 0.2, s * 0.05), s * 0.14, Color("5a5a7a"))
+			# a drop falling into a slick, the sheen of oil on it
+			_shape(c, _ell(0.0, 0.42, 0.9, 0.42, 26), Color("23222e"), 0.0)
+			var rim := _ell(0.0, 0.42, 0.9, 0.42, 26)
+			rim.append(rim[0])
+			c.draw_polyline(rim, Color("8a7ad0"), 0.07, true)
+			c.draw_arc(Vector2(-0.2, 0.4), 0.42, PI * 1.05, PI * 1.6, 10, Color("3fd0c0"), 0.06, true)
+			c.draw_arc(Vector2(0.25, 0.48), 0.36, PI * 0.1, PI * 0.6, 10, Color("ff7ad0"), 0.06, true)
+			c.draw_circle(Vector2(0.38, 0.3), 0.07, Color(1, 1, 1, 0.7))
+			var drop := PackedVector2Array([Vector2(0, -0.95)])
+			for k in 13:
+				var a := PI * (-0.18 + 1.36 * k / 12.0)
+				drop.append(Vector2(cos(a) * 0.3, -0.3 + sin(a) * 0.3))
+			var loop := drop.duplicate()
+			loop.append(drop[0])
+			c.draw_polyline(loop, Color("8a7ad0"), 0.1, true)
+			c.draw_colored_polygon(drop, Color("23222e"))
+			c.draw_arc(Vector2(0, -0.32), 0.17, PI * 0.55, PI * 1.0, 8, Color(1, 1, 1, 0.75), 0.06, true)
 		Eng.DECOY:
-			c.draw_rect(Rect2(o - Vector2(s, s) * 0.62, Vector2(s, s) * 1.24), Color("e2334f"))
-			c.draw_rect(Rect2(o - Vector2(s, s) * 0.62, Vector2(s, s) * 1.24), Color.WHITE, false, 3.0)
-			c.draw_rect(Rect2(o.x - s * 0.08, o.y - s * 0.38, s * 0.16, s * 0.45), Color.WHITE)
-			c.draw_rect(Rect2(o.x - s * 0.08, o.y + s * 0.2, s * 0.16, s * 0.16), Color.WHITE)
+			# an item box gone bad: red, with horns and a "!"
+			for sx in [-1.0, 1.0]:
+				_shape(c, PackedVector2Array([Vector2(sx * 0.56, -0.44), Vector2(sx * 0.7, -0.96), Vector2(sx * 0.24, -0.56)]), Color("8a1a2a"))
+			_shape(c, _rr(-0.66, -0.6, 1.32, 1.3, 0.24), Color("e2334f"))
+			_shape(c, _rr(-0.66, 0.1, 1.32, 0.6, 0.24), Color("c22440"), 0.0)
+			_shape(c, _rr(-0.5, -0.48, 1.0, 0.22, 0.1), Color(1, 1, 1, 0.3), 0.0)
+			_shape(c, _rr(-0.11, -0.34, 0.22, 0.52, 0.09), Color.WHITE, 0.08)
+			c.draw_circle(Vector2(0, 0.42), 0.15, ICON_INK)
+			c.draw_circle(Vector2(0, 0.42), 0.11, Color.WHITE)
 		Eng.SHIELD:
-			c.draw_arc(o, s * 0.7, 0.0, TAU, 28, Color("6be3ff"), s * 0.16)
-			c.draw_circle(o + Vector2(-s * 0.25, -s * 0.25), s * 0.14, Color(1, 1, 1, 0.9))
+			# a bubble with a shield in it
+			c.draw_circle(Vector2.ZERO, 0.8, Color(0.42, 0.89, 1.0, 0.28))
+			c.draw_arc(Vector2.ZERO, 0.8, 0.0, TAU, 36, ICON_INK, 0.2, true)
+			c.draw_arc(Vector2.ZERO, 0.8, 0.0, TAU, 36, Color("6be3ff"), 0.12, true)
+			c.draw_arc(Vector2.ZERO, 0.62, PI * 1.08, PI * 1.5, 12, Color(1, 1, 1, 0.8), 0.07, true)
+			_shape(c, PackedVector2Array([Vector2(-0.32, -0.3), Vector2(0, -0.4), Vector2(0.32, -0.3), Vector2(0.3, 0.08), Vector2(0, 0.44), Vector2(-0.3, 0.08)]), Color.WHITE, 0.09)
+			_shape(c, PackedVector2Array([Vector2(0, -0.28), Vector2(0.21, -0.21), Vector2(0.2, 0.04), Vector2(0, 0.29)]), Color("2f8fff"), 0.0)
+			_shape(c, PackedVector2Array([Vector2(0, -0.28), Vector2(-0.21, -0.21), Vector2(-0.2, 0.04), Vector2(0, 0.29)]), Color("6be3ff"), 0.0)
 		Eng.RAGE:
-			var pts := PackedVector2Array()
-			for i in 16:
-				var a := TAU * i / 16.0 - PI / 2.0
-				pts.append(o + Vector2(cos(a), sin(a)) * s * (0.9 if i % 2 == 0 else 0.5))
-			c.draw_colored_polygon(pts, Color("ff2a1a"))
-			c.draw_rect(Rect2(o.x - s * 0.09, o.y - s * 0.4, s * 0.18, s * 0.5), Color.WHITE)
-			c.draw_rect(Rect2(o.x - s * 0.09, o.y + s * 0.2, s * 0.18, s * 0.18), Color.WHITE)
+			# a flame with a furious face
+			var flame := PackedVector2Array([Vector2(0, -1.0), Vector2(0.26, -0.5), Vector2(0.5, -0.74), Vector2(0.6, -0.22), Vector2(0.84, -0.34), Vector2(0.78, 0.4), Vector2(0.44, 0.86),
+				Vector2(-0.44, 0.86), Vector2(-0.78, 0.4), Vector2(-0.84, -0.34), Vector2(-0.6, -0.22), Vector2(-0.5, -0.74), Vector2(-0.26, -0.5)])
+			_shape(c, flame, Color("ff2a1a"))
+			var core := PackedVector2Array()
+			for v in flame:
+				core.append(Vector2(v.x * 0.64, v.y * 0.6 + 0.3))
+			_shape(c, core, Color("ff9a1a"), 0.0)
+			for sx in [-1.0, 1.0]:
+				_shape(c, PackedVector2Array([Vector2(sx * 0.46, 0.0), Vector2(sx * 0.08, 0.2), Vector2(sx * 0.1, 0.42), Vector2(sx * 0.44, 0.36)]), Color.WHITE, 0.07)
+				c.draw_circle(Vector2(sx * 0.22, 0.29), 0.07, ICON_INK)
+			_shape(c, _rr(-0.2, 0.56, 0.4, 0.12, 0.04), ICON_INK, 0.0)
 		Eng.STORM:
-			c.draw_colored_polygon(PackedVector2Array([o + Vector2(s * 0.2, -s * 0.9), o + Vector2(-s * 0.5, s * 0.1), o + Vector2(-s * 0.05, s * 0.1), o + Vector2(-s * 0.25, s * 0.9), o + Vector2(s * 0.5, -s * 0.15), o + Vector2(s * 0.05, -s * 0.15)]), GOLD)
+			# a thundercloud and its bolt
+			for pass_i in 2:
+				var grow := 0.09 if pass_i == 0 else 0.0
+				var col := ICON_INK if pass_i == 0 else Color("6a7190")
+				c.draw_circle(Vector2(-0.4, -0.3), 0.36 + grow, col)
+				c.draw_circle(Vector2(0.08, -0.48), 0.44 + grow, col)
+				c.draw_circle(Vector2(0.52, -0.26), 0.32 + grow, col)
+				c.draw_colored_polygon(_rr(-0.76 - grow, -0.3 - grow, 1.6 + grow * 2.0, 0.4 + grow * 2.0, 0.19), col)
+			c.draw_circle(Vector2(0.0, -0.58), 0.26, Color("8a92b5"))
+			c.draw_circle(Vector2(-0.42, -0.38), 0.2, Color("8a92b5"))
+			_shape(c, PackedVector2Array([Vector2(0.12, 0.0), Vector2(-0.3, 0.52), Vector2(-0.02, 0.52), Vector2(-0.2, 1.0), Vector2(0.4, 0.3), Vector2(0.1, 0.3), Vector2(0.34, 0.0)]), GOLD)
 		Eng.SKYFALL:
-			c.draw_circle(o + Vector2(0, s * 0.2), s * 0.55, Color("2a2d44"))
-			c.draw_colored_polygon(PackedVector2Array([o + Vector2(-s * 0.4, -s * 0.3), o + Vector2(s * 0.4, -s * 0.3), o + Vector2(0, -s * 0.9)]), Color("e23b2e"))
-			c.draw_rect(Rect2(o.x - s * 0.3, o.y + s * 0.1, s * 0.6, s * 0.14), Color("e23b2e"))
+			# a bomb coming down nose first on its target
+			c.draw_arc(Vector2(-0.42, 0.78), 0.4, PI * 1.05, PI * 1.95, 12, Color("ff3a2a"), 0.08, true)
+			for k in 3:
+				c.draw_line(Vector2(0.5 + k * 0.17, -0.95 + k * 0.16), Vector2(0.3 + k * 0.17, -0.6 + k * 0.16), Color(1, 1, 1, 0.7), 0.06, true)
+			c.draw_set_transform(o + Vector2(0.04, -0.06) * s, 0.5, sc * 0.9)
+			_shape(c, PackedVector2Array([Vector2(-0.36, -0.98), Vector2(0.36, -0.98), Vector2(0.2, -0.46), Vector2(-0.2, -0.46)]), Color("e23b2e"))
+			c.draw_rect(Rect2(-0.045, -0.98, 0.09, 0.5), ICON_INK)
+			_shape(c, _ell(0, 0.5, 0.27, 0.3, 16), Color("e23b2e"))
+			_shape(c, _ell(0, 0, 0.47, 0.62, 26), Color("3f4366"))
+			c.draw_rect(Rect2(-0.46, -0.14, 0.92, 0.15), GOLD)
+			_shape(c, _ell(-0.2, -0.22, 0.08, 0.26, 12), Color(1, 1, 1, 0.45), 0.0)
+	c.draw_set_transform(Vector2.ZERO)
 
 # ---------- the HUD of one player's view (bare text and shapes, one box: the item slot) ----------
 
@@ -1066,6 +1208,8 @@ class Hud extends Control:
 	var msg_col := Color.WHITE
 	var msg_t := 0.0
 	var flash := 0.0
+	var slot_pop := 0.0      # 1 the moment an item lands in the slot, runs down to 0
+	var slot_had := false
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1074,6 +1218,8 @@ class Hud extends Control:
 		msg = ""
 		msg_t = 0.0
 		flash = 0.0
+		slot_pop = 0.0
+		slot_had = false
 
 	func say(text: String, col: Color) -> void:
 		msg = text
@@ -1084,6 +1230,14 @@ class Hud extends Control:
 		if visible:
 			msg_t = maxf(0.0, msg_t - d)
 			flash = maxf(0.0, flash - d * 2.0)
+			slot_pop = maxf(0.0, slot_pop - d * 2.6)
+			var e = game.engine
+			if e != null and player < e.karts.size():
+				var k = e.kart(player)
+				var has: bool = k.item >= 0 and k.roul <= 0.0
+				if has and not slot_had:
+					slot_pop = 1.0
+				slot_had = has
 			queue_redraw()
 
 	func _text(at: Vector2, txt: String, fs: int, col: Color, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, w: float = -1.0) -> void:
@@ -1124,14 +1278,66 @@ class Hud extends Control:
 		if game.mode == "versus":
 			slot.position.x = s.x / 2.0 - side / 2.0
 			slot.position.y = top + 40.0 * u
-		draw_rect(slot, Color(0.05, 0.04, 0.1, 0.55))
-		draw_rect(slot, Color.WHITE if k.item >= 0 else Color(1, 1, 1, 0.45), false, 4.0)
+		# draw_rect(slot, Color(0.05, 0.04, 0.1, 0.55))
+		# draw_rect(slot, Color.WHITE if k.item >= 0 else Color(1, 1, 1, 0.45), false, 4.0)
+		# a rounded slot: dark glass, a gold rim once it holds something (it was a square with a white line)
+		# 2026-12-25 (owner): a chunky metal frame in the kart's colour, a faint "?" while empty,
+		# the item pops in and the frame glows. The slot before that (dark glass, thin rim):
+		# var frame: PackedVector2Array = game._rr(slot.position.x, slot.position.y, side, side, side * 0.22)
+		# draw_colored_polygon(frame, Color(0.05, 0.04, 0.1, 0.6))
+		# draw_colored_polygon(game._rr(slot.position.x + side * 0.08, slot.position.y + side * 0.06, side * 0.84, side * 0.3, side * 0.14), Color(1, 1, 1, 0.07))
+		# frame.append(frame[0])
+		# var held: bool = k.item >= 0 and k.roul <= 0.0
+		# draw_polyline(frame, GOLD if held else Color(1, 1, 1, 0.5), (5.0 if held else 3.5) * u, true)
+		# if k.roul > 0.0:
+		# game.draw_item(self, int(k.roul * 14.0) % Eng.ITEM_NAMES.size(), slot.grow(-13.0 * u))
+		# elif k.item >= 0:
+		# # the picture breathes a little, so a held item catches the eye
+		# game.draw_item(self, k.item, slot.grow((-13.0 + 2.0 * sin(game.world.clock * 5.0)) * u))
+		# if k.item == Eng.TRIPLE and k.item_n < 3:
+		# _text(slot.position + Vector2(6, side - 8), "x%d" % k.item_n, int(24 * u), GOLD)
+		var held: bool = k.item >= 0 and k.roul <= 0.0
+		var paint := Color("e23b2e")
+		if game.world.looks.has(player):
+			paint = game.world.looks[player].get("col", paint)
+		if paint.get_luminance() < 0.12:
+			paint = paint.lightened(0.18)   # the black paint still has to read as metal
+		var sx := slot.position.x
+		var sy := slot.position.y
+		if held or slot_pop > 0.0:   # the glow round the frame: steady while held, strong at the pick-up
+			var beat: float = 0.7 + 0.3 * sin(game.world.clock * 4.0) + slot_pop * 1.6
+			for ring in 3:
+				var g := (3.0 + ring * 4.5 + slot_pop * 6.0) * u
+				var halo: PackedVector2Array = game._rr(sx - g, sy - g, side + g * 2.0, side + g * 2.0, side * 0.24 + g)
+				halo.append(halo[0])
+				draw_polyline(halo, Color(paint.lightened(0.45), minf(0.9, (0.34 - ring * 0.1) * beat)), 5.0 * u, true)
+		draw_colored_polygon(game._rr(sx - 3.0 * u, sy - 3.0 * u, side + 6.0 * u, side + 8.0 * u, side * 0.25), Color(0.05, 0.04, 0.09))
+		draw_colored_polygon(game._rr(sx, sy, side, side, side * 0.22), paint.darkened(0.42))            # the frame's lower lip
+		draw_colored_polygon(game._rr(sx, sy, side, side * 0.93, side * 0.22), paint)                    # its face
+		draw_colored_polygon(game._rr(sx + side * 0.06, sy + side * 0.035, side * 0.88, side * 0.2, side * 0.09), Color(paint.lightened(0.55), 0.85))   # light along the top
+		draw_colored_polygon(game._rr(sx + side * 0.115, sy + side * 0.105, side * 0.77, side * 0.75, side * 0.15), paint.darkened(0.55))  # the bevel into the window
+		draw_colored_polygon(game._rr(sx + side * 0.145, sy + side * 0.14, side * 0.71, side * 0.69, side * 0.12), Color(0.07, 0.06, 0.13, 0.94))
+		draw_colored_polygon(game._rr(sx + side * 0.19, sy + side * 0.17, side * 0.62, side * 0.2, side * 0.09), Color(1, 1, 1, 0.07))
+		for bolt in 4:   # a bolt in each corner
+			var bp := Vector2(sx + side * (0.115 if bolt % 2 == 0 else 0.885), sy + side * (0.11 if bolt < 2 else 0.83))
+			draw_rect(Rect2(bp - Vector2.ONE * side * 0.035, Vector2.ONE * side * 0.07), paint.darkened(0.6))
+			draw_rect(Rect2(bp - Vector2.ONE * side * 0.035, Vector2.ONE * side * 0.04), paint.lightened(0.6))
+		var inner := Rect2(sx + side * 0.17, sy + side * 0.16, side * 0.66, side * 0.66)
 		if k.roul > 0.0:
-			game.draw_item(self, int(k.roul * 14.0) % Eng.ITEM_NAMES.size(), slot.grow(-12.0 * u))
+			game.draw_item(self, int(k.roul * 14.0) % Eng.ITEM_NAMES.size(), inner)
 		elif k.item >= 0:
-			game.draw_item(self, k.item, slot.grow(-12.0 * u))
+			# it pops in (small, past its size, back), then breathes a little so it catches the eye
+			var t := 1.0 - slot_pop
+			var grow := (0.35 + 0.65 * minf(t * 2.5, 1.0)) + 0.3 * sin(t * PI) if slot_pop > 0.0 else 1.0 + 0.03 * sin(game.world.clock * 5.0)
+			game.draw_item(self, k.item, inner.grow(inner.size.x * 0.5 * (grow - 1.0)))
+			if slot_pop > 0.0:
+				draw_colored_polygon(game._rr(sx + side * 0.145, sy + side * 0.14, side * 0.71, side * 0.69, side * 0.12), Color(1, 1, 1, slot_pop * slot_pop * 0.55))
 			if k.item == Eng.TRIPLE and k.item_n < 3:
 				_text(slot.position + Vector2(6, side - 8), "x%d" % k.item_n, int(24 * u), GOLD)
+		else:
+			var font := get_theme_default_font()
+			var fs := int(side * 0.56)
+			draw_string(font, Vector2(sx, sy + side * 0.5 + fs * 0.34), "?", HORIZONTAL_ALIGNMENT_CENTER, side, fs, Color(1, 1, 1, 0.2))
 		# place, bottom left (above the stick's reach in the corner: the middle-left edge)
 		if not e.time_trial:
 			_text(Vector2(22, s.y * 0.42), game.ordinal(k.place), int(64 * u), [GOLD, Color("dfe6ee"), Color("e0a060"), Color.WHITE, Color.WHITE, Color.WHITE][clampi(k.place - 1, 0, 5)])

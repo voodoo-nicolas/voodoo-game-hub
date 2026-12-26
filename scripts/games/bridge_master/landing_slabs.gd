@@ -267,10 +267,10 @@ class SlabLanding extends Control:
 		_slab("quick", "⚡", str(kit.tr("Quick Play")), Callable(kit, "_on_quick"))
 		for m in kit._solo:
 			var p: Array = split_glyph(str(m.get("text", "")))
-			_slab("mode", p[0], str(kit.tr(p[1])), Callable(kit, "_on_mode").bind(m), m)
+			_slab("mode", p[0], str(split_glyph(str(kit.tr(str(m.get("text", "")))))[1]), Callable(kit, "_on_mode").bind(m), m)
 		for it in kit.cfg.get("play", []):
 			var q: Array = split_glyph(str(it.get("text", "")))
-			_slab("play", q[0], str(kit.tr(q[1])), Callable(kit, "_on_play_item").bind(it), it)
+			_slab("play", q[0], str(split_glyph(str(kit.tr(str(it.get("text", "")))))[1]), Callable(kit, "_on_play_item").bind(it), it)
 		if not kit._multi.is_empty():
 			_slab("multi", "👥", str(kit.tr("Multiplayer")), Callable(kit, "_on_group").bind(true))
 		hub = _slab("hub", "←", str(kit.tr("Hub")), Callable(kit, "_on_hub_pressed"))
@@ -284,7 +284,8 @@ class SlabLanding extends Control:
 			b.add_theme_color_override(c, Color(0, 0, 0, 0))
 		var face := "go" if kind == "resume" else "wood"
 		for st in ["normal", "hover", "pressed", "focus"]:
-			b.add_theme_stylebox_override(st, _plank_box(face, st))
+			# §19f (2026-12-25): only Resume, Campaign and Daily keep a plank; the rest are pictures with their name.
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new() if kind in ["play", "hub", "quick"] else _plank_box(face, st))
 		b.pressed.connect(cb)
 		b.button_down.connect(_squash.bind(b, true))
 		b.button_up.connect(_squash.bind(b, false))
@@ -351,7 +352,8 @@ class SlabLanding extends Control:
 			for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 				b.add_theme_color_override(c, Color(0, 0, 0, 0))
 			for st in ["normal", "hover", "pressed", "focus"]:
-				b.add_theme_stylebox_override(st, _bolt_box(st))
+				# b.add_theme_stylebox_override(st, _bolt_box(st))  # was: a steel bolt round each sign (five boxes, §19f)
+				b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 			b.pressed.connect(it[1])
 			b.button_down.connect(_squash.bind(b, true))
 			b.button_up.connect(_squash.bind(b, false))
@@ -521,7 +523,7 @@ class SlabLanding extends Control:
 			b.size = Vector2(bs, bs)
 			b.pivot_offset = Vector2(bs, bs) * 0.5
 			b.position = Vector2(bx, row_y)
-			(bo.glyph as Label).add_theme_font_size_override("font_size", int(bs * 0.42))
+			(bo.glyph as Label).add_theme_font_size_override("font_size", int(bs * 0.6))   # 0.42 inside the bolt
 			var nl: Label = bo.name
 			var lw := bs + 30.0
 			nl.add_theme_font_size_override("font_size", fit_font(nl.text, lw - 4.0, 17, 11))
@@ -533,7 +535,8 @@ class SlabLanding extends Control:
 		var hub_w := clampf(W * 0.2, 190.0, 250.0)
 		var hub_h := clampf(H * 0.09, MIN_HIT, 70.0)
 		_size_slab(hub, Vector2(hub_w, hub_h))
-		(hub.slot as Control).position = Vector2(pad, H - pad - hub_h)
+		# On a phone the five signs take the whole bottom row and covered it: one row higher there.
+		(hub.slot as Control).position = Vector2(pad, H - pad - hub_h) if wide else Vector2(0.0, row_y - hub_h - 6.0)
 		# --- the planks: tapered, stacked; centre-left in landscape, centred in portrait ---
 		var shown: Array = slabs.filter(func(s): return s.kind != "hub" and s.shown)
 		for s in slabs:
@@ -541,7 +544,7 @@ class SlabLanding extends Control:
 		var full: Array = shown.filter(func(s): return s.kind != "play")
 		var tiles: Array = shown.filter(func(s): return s.kind == "play")
 		var area_top := top_end + H * 0.02
-		var area_bot := (row_y - 12.0) if not wide else (H - pad - hub_h - 14.0)
+		var area_bot := (row_y - hub_h - 14.0) if not wide else (H - pad - hub_h - 14.0)
 		var n := full.size()
 		var rows := float(n) + (1.3 if not tiles.is_empty() else 0.0)  # the tile row is 1.3 planks tall
 		if rows > 0.0:
@@ -594,7 +597,7 @@ class SlabLanding extends Control:
 		b.pivot_offset = sz * 0.5
 		var gl: Label = s.glyph
 		if s.kind == "play":  # square tile: glyph over name over detail
-			gl.add_theme_font_size_override("font_size", int(sz.y * 0.3))
+			gl.add_theme_font_size_override("font_size", int(sz.y * 0.4))   # 0.3 on the plank
 			var tn: Label = s.name
 			tn.add_theme_font_size_override("font_size", fit_font(tn.text, sz.x - 18.0, int(sz.y * 0.2), 12))
 			var td: Label = s.detail

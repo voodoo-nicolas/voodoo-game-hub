@@ -23,6 +23,7 @@ static func options(_kit, _body: VBoxContainer) -> void:
 
 static func card_look(overlay: Control, title_lbl: Label, nav: Button, color: Color = ACCENT) -> void:
 	Base.card_look(overlay, title_lbl, nav, color)
+	nav.autowrap_mode = TextServer.AUTOWRAP_OFF   # the Spanish word for Back broke in two
 	title_lbl.add_theme_font_size_override("font_size", 64)   # card_look fits its own title (kit skips it)
 	title_lbl.resized.connect(_fit_title.bind(title_lbl))
 
@@ -76,7 +77,7 @@ class Menu extends Base:
 		corner(bs, "←", kit.back_screen)
 		title(bs, kit.tr("Battle").to_upper())
 		var row := door_row(bs)
-		door(row, kit.tr("Contracts").to_upper(), Art.new("map"), _start.bind("contracts"))
+		door(row, kit.tr("Contracts").to_upper(), Art.new("map"), g._open_contracts)
 		door(row, kit.tr("Vs CPU").to_upper(), Art.new("cpu"), kit.go_screen.bind("rival"))
 		door(row, kit.tr("Friends").to_upper(), Art.new("friends"), kit.go_screen.bind("friends"))
 		# RIVAL: how good the computer is (one decision, four doors in two rows).
@@ -156,22 +157,30 @@ class Menu extends Base:
 		var colw := minf(s.x - pad * 2.0, 620.0)
 		var cx := (s.x - colw) / 2.0
 		var land: Control = screens["landing"]
-		play_btn.size = Vector2(colw, 132)
-		play_btn.position = Vector2(cx, s.y * 0.56)
+		var low := s.y < 620.0   # a low window (large text): lower buttons, so nothing runs off the bottom
+		var ph := 104.0 if low else 132.0
+		var py := s.y - ph - 78.0 - 30.0 if low else s.y * 0.56
+		var rh2 := 72.0 if low else 96.0
+		var by := py + ph + 18.0
+		play_btn.custom_minimum_size.y = ph
+		play_btn.size = Vector2(colw, ph)
+		play_btn.position = Vector2(cx, py)
 		var half := (colw - 16.0) / 2.0
 		var bt: Control = land.get_node("Battle")
-		bt.size = Vector2(half, 96)
-		bt.position = Vector2(cx, s.y * 0.56 + 150)
+		bt.custom_minimum_size.y = rh2
+		bt.size = Vector2(half, rh2)
+		bt.position = Vector2(cx, by)
 		var sh: Control = land.get_node("Shop")
-		sh.size = Vector2(half, 96)
-		sh.position = Vector2(cx + half + 16.0, s.y * 0.56 + 150)
+		sh.custom_minimum_size.y = rh2
+		sh.size = Vector2(half, rh2)
+		sh.position = Vector2(cx + half + 16.0, by)
 		var rec: Control = land.get_node("Records")
 		var opt: Control = land.get_node("Options")
-		var iy := maxf(s.y * 0.56 + 150 + sh.size.y + 30.0, s.y - 150)
+		var iy := maxf(by + sh.size.y + 30.0, s.y - 150)
 		if s.x > s.y * 1.2 and iy + 96.0 > s.y - 8.0:
 			# [Dec-2026 audit] wide, short window (PC 1540 x 720): the icon row ran off the bottom;
 			# the two icons sit either side of the Battle / Shop row instead.
-			var ry := s.y * 0.56 + 150   # same top as Battle / Shop (all 96 tall)
+			var ry := by - (96.0 - rh2) / 2.0   # level with Battle / Shop
 			rec.position = Vector2(cx - 96 - 24, ry)
 			opt.position = Vector2(cx + colw + 24, ry)
 		else:
