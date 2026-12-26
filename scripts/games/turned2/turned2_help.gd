@@ -1,0 +1,28 @@
+extends RefCounted
+
+## How to Play text and stats for GameInfo (scripts/common/game_info.gd).
+## Written from the 3D game's code (turned2_world.gd, turned2_hud.gd): the same slice as Turned 2D, Prologue
+## and Day 1. No learning hook: a gothic story has no natural one (STANDARDS §15).
+
+const ID := "turned2"
+const TITLE := "Turned"
+const GOAL := "1900. You wake up thirsty, with two marks on your neck. Find out what happened, and stay out of the sun."
+const HOW := [
+	"Hold the phone sideways. The stick (lower left) walks, all the way out runs. Drag anywhere else to look around. A says what it does: Examine, Read, Take, Talk, Go in.",
+	"On a computer: WASD or the arrows walk, the mouse looks, Shift runs, E does what the sign says, C sneaks, Tab opens the notebook, Esc pauses. A gamepad works too.",
+	"At first only A works. Follow what it says; the rest comes when you are ready to walk.",
+	"A golden light marks what you are looking for. The line at the top says what it is.",
+	"Search the bedroom for clues. Each one goes in the notebook. Look at yourself in the bathroom mirror.",
+	"Outside, the sun burns you: your Health (red bar) drops. Stand in the shade of an awning, a tree or a wall and it slowly comes back.",
+	"If Health runs out you wake in the nearest shade with half your Health back and a quarter of your Blood gone.",
+	"In the alley something new wakes up: Sneak. You walk slower and quieter, and people notice you later.",
+	"The game saves when you leave the house, in the alley, and every time you pause. Resume starts from there.",
+]
+const TIPS := [
+	"Plan your way from shade to shade. The shadows on the ground are real: if you stand in one, you are safe.",
+	"Inside a house the sun cannot reach you. Your own front door is always open.",
+	"A scarf on the piano stool hides the marks from people who do not already know.",
+	"Everyone in the street has something to say. Walk up to them.",
+	"If the picture is slow, choose a lower quality in Options, Picture.",
+]
+const STATS := ["Times died", "Clues found"]

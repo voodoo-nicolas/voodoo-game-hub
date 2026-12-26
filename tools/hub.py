@@ -1138,6 +1138,7 @@ def validate() -> tuple[list[str], list[str]]:
     warnings += w_dl
     master = json.loads(I18N_MASTER.read_text(encoding="utf-8")) if I18N_MASTER.is_file() else {}
     warnings += hub_lints.lint_untranslated(live, _display_literals, master)   # §11.2: the reader guesses, so a look
+    errors += hub_lints.lint_raw_files(live, (ROOT / "export_presets.cfg").read_text(encoding="utf-8"))   # a raw data file the PC build would leave out
     e_bx, w_bx = hub_lints.lint_box_reports(live, box_hash)   # §19f, counted by `hub.py boxes <id>`
     errors += e_bx
     warnings += w_bx
@@ -1327,6 +1328,7 @@ NO_CLOUD_SAVE = {
     "paddle_ball": "one short match to 7 points that resumes on the device; wins are synced stats",
     "snake": "best solo score already follows the account (Auth.reconcile_stat snake_best); the saved round is a quick resume",
     "turned": "OWNER TO DECIDE: one story save that 'New' deletes; the cloud keeps the copy with more progress, so it would bring back a story the player chose to restart. Kept on the device until a cloud rule for story saves exists",
+    "turned2": "OWNER TO DECIDE, same as turned: one story save that 'New story' deletes; kept on the device until a cloud rule for story saves exists",
     "sky_raider": "arcade runs in two looks (Reloaded, Classic), no levels or unlocks; only the run in progress is saved (Resume); best scores are kit stats (synced)",
     "star_runner": "endless arcade runs over five worlds, no levels or unlocks; only the run in progress is saved (Resume) and the look pick stays on the device; best score is a kit stat (synced)",
     "word_chain": "single games vs the computer or a friend, three open levels, no unlocks; only the game in progress is saved (Resume); wins and longest chain are kit stats (synced)",
@@ -1407,6 +1409,7 @@ NO_HELPS = {
     "reaction_test": "measures your reaction time: a help would fake it",
     "creation": "keeps its own 3 / 24 h pool (synced to the cloud, unlimited when bought), same rule",
     "turned": "story game: hints need story-aware writing (owner to decide)",
+    "turned2": "story game, same story as turned: golden markers already show the way; hints need story-aware writing (owner to decide)",
     "last_shift": "story game: hints need story-aware writing (owner to decide)",
     "party_spinner": "party game: nothing to help with",
     "truth_or_dare": "party game: nothing to help with",

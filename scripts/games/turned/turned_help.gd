@@ -5,7 +5,7 @@ extends RefCounted
 ## slice, Prologue and Day 1. No learning hook: a gothic story has no natural one (STANDARDS §15).
 
 const ID := "turned"
-const TITLE := "Turned"
+const TITLE := "TURNED 2D"   # renamed 2026-12-25 (owner): the 3D game (id turned2) is "Turned" now
 const GOAL := "1900. You wake up thirsty, with two marks on your neck. Find out what happened, and stay out of the sun."
 const HOW := [
 	"Hold the phone sideways. The stick (lower left) walks: push it any way you like. A (lower right) says what it does: Examine, Read, Take, Talk, Go in.",

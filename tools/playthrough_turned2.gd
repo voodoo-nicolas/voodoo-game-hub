@@ -1,0 +1,552 @@
+extends SceneTree
+
+## A player bot for Turned (3D, id turned2): begins a new story in the real game scene and plays to the vine-covered
+## house: walks round the furniture (a path search over the same bodies she bumps into), presses A, picks dialogue
+## options. Prints the state at every stage and stops at the first place it cannot go on ("STUCK").
+##   godot --headless --path . --script res://tools/playthrough_turned2.gd
+##   ... in a window with "-- <out_dir> [level] [from]" it also takes a picture at every stage.
+##   from: "street", "home", "harbor", "storeroom", "road": starts there with the flags the story would have (skips what is before)
+## The player's real save and choices are put back at the end.
+
+const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
+const Save = preload("res://scripts/games/turned2/turned2_save.gd")
+const Prefs = preload("res://scripts/games/turned2/turned2_prefs.gd")
+const Text = preload("res://scripts/games/turned2/turned2_text.gd")
+const DT := 1.0 / 30.0
+const CELL := 0.25
+
+var out := ""
+var game: Control
+var world: Node3D
+var hud: Control
+var stuck := false
+var lines := 0
+var _shot_n := 0
+var _free := {}
+var _free_area := ""
+var _people: Array = []          # [Vector2] people in the way (only once she has bumped into one)
+var _t0 := 0
+
+func _initialize() -> void:
+	_run()
+
+func _run() -> void:
+	# never on a real player's folder: it is signed in, and what a bot earns would go to the live server as awards
+	if FileAccess.file_exists("user://auth_session.json"):
+		print("REFUSED: this is a real user folder. Run with APPDATA set to an empty folder (as hub.py boxes does).")
+		quit(2)
+		return
+	_t0 = Time.get_ticks_msec()
+	var a := OS.get_cmdline_user_args()
+	out = a[0] if a.size() > 0 and a[0] != "-" else ""
+	Prefs.test_level = int(a[1]) if a.size() > 1 else 0
+	var from: String = a[2] if a.size() > 2 else ""
+	if out != "":
+		DirAccess.make_dir_recursive_absolute(out)
+	await process_frame
+	var backup := FileAccess.get_file_as_string(Save.PATH) if FileAccess.file_exists(Save.PATH) else ""
+	Save.clear()
+	game = load("res://scenes/games/turned2/turned2.tscn").instantiate()
+	print("scene loaded ", Time.get_ticks_msec() - _t0, " ms")
+	root.add_child(game)
+	print("scene up ", Time.get_ticks_msec() - _t0, " ms")
+	for i in 4:
+		await process_frame
+	await shot("landing")
+	print("landing up ", Time.get_ticks_msec() - _t0, " ms")
+	game.home.play_now(game._new_game)
+	print("play pressed ", Time.get_ticks_msec() - _t0, " ms")
+	while game.world == null:
+		await process_frame
+	print("world up ", Time.get_ticks_msec() - _t0, " ms")
+	world = game.world
+	hud = game.hud
+	world.sync_load = true
+	game.set_process(false)
+	world.set_process(false)
+	world.rig.set_process(false)
+	hud.set_process(false)
+	world.kit_up = false
+	await _play(from)
+	game.queue_free()
+	await process_frame
+	Save.clear()
+	if backup != "":
+		var f := FileAccess.open(Save.PATH, FileAccess.WRITE)
+		f.store_string(backup)
+		f.close()
+	print("\nPLAYTHROUGH ", "STOPPED (stuck)" if stuck else "REACHED THE END", ", %d spoken lines, %d s" % [lines, (Time.get_ticks_msec() - _t0) / 1000])
+	quit(1 if stuck else 0)
+
+# ---------------------------------------------------------------- helpers
+
+func note(msg: String) -> void:
+	print("  ", msg)
+
+func state(stage: String) -> void:
+	var e = world.engine
+	print("== %s | area=%s mode=%s | mission=%s | %s day %d | hp %d/%d blood %d | items=%s flags=%d journal=%d" % [
+		stage, world.area.id, world.mode, e.mission, world.clock.hour_text(), world.clock.day, int(e.hp), int(e.max_hp), int(e.blood), str(e.items), e.flags.size(), e.journal.size()])
+
+func fail(msg: String) -> void:
+	stuck = true
+	print("!! STUCK: ", msg, "  [she is at ", world.player.position, ", can do ", world._cand.get("id", "-"), ", follower ", world._fol_state, ", says '", hud.caption_text(), "']")
+	state("where it stopped")
+	await shot("stuck")
+
+func step(seconds: float) -> void:
+	for i in maxi(1, int(seconds / DT)):
+		world._process(DT)
+		hud._process(DT)
+
+## A real frame, so bodies of a new place are known to the physics and pictures are drawn.
+func settle() -> void:
+	await physics_frame
+	await physics_frame
+
+func shot(name: String) -> void:
+	if out == "" or DisplayServer.get_name() == "headless":
+		return
+	for i in 5:
+		if world != null:
+			step(DT)
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_jpg(out.path_join("%02d_%s.jpg" % [_shot_n, name]), 0.88)
+	_shot_n += 1
+
+func until(cond: Callable, limit_s: float = 10.0) -> bool:
+	var t := 0.0
+	while t < limit_s:
+		if cond.call():
+			return true
+		step(0.1)
+		t += 0.1
+		if int(t * 10.0) % 10 == 0:
+			await settle()
+	return cond.call()
+
+func in_play(area_id: String = "") -> bool:
+	return world.mode == "play" and (area_id == "" or world.area.id == area_id)
+
+func _is_free(c: Vector2i) -> bool:
+	if _free_area != world.area.id:
+		_free_area = world.area.id
+		_free = {}
+	if not _free.has(c):
+		var p := Vector3(c.x * CELL, 0, c.y * CELL)
+		p.y = world.area.ground(p)
+		_free[c] = world.area.bounds.has_point(p + Vector3(0, 0.5, 0)) and world.area.is_free(p, 0.29)
+	return _free[c]
+
+func path_to(p: Vector3, near: float) -> PackedVector3Array:
+	var s: Vector3 = world.player.position
+	var a := Vector2i(roundi(s.x / CELL), roundi(s.z / CELL))
+	var goal := Vector2(p.x, p.z)
+	var open := {a: 0.0}
+	var came := {a: a}
+	var cost := {a: 0.0}
+	var end := a
+	var found := false
+	var n := 0
+	while not open.is_empty() and n < 40000:
+		n += 1
+		var c: Vector2i = a
+		var best := INF
+		for k in open:
+			if open[k] < best:
+				best = open[k]
+				c = k
+		open.erase(c)
+		if (Vector2(c) * CELL).distance_to(goal) <= near:
+			end = c
+			found = true
+			break
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+			var q: Vector2i = c + d
+			var g: float = cost[c] + Vector2(d).length() * CELL
+			if g >= cost.get(q, INF) or not _is_free(q):
+				continue
+			var busy := false
+			for v in _people:
+				if (Vector2(q) * CELL).distance_to(v) < 0.75:
+					busy = true
+			if busy:
+				continue
+			if d.x != 0 and d.y != 0 and not (_is_free(c + Vector2i(d.x, 0)) and _is_free(c + Vector2i(0, d.y))):
+				continue
+			cost[q] = g
+			came[q] = c
+			open[q] = g + (Vector2(q) * CELL).distance_to(goal) * 1.05
+	var r := PackedVector3Array()
+	if not found:
+		return r
+	while end != a:
+		r.append(Vector3(end.x * CELL, 0, end.y * CELL))
+		end = came[end]
+	r.reverse()
+	return r
+
+## Walks there like a player: the stick pushed towards the next point of the way, seen from the camera.
+func walk(p: Vector3, near: float = 0.35, run: float = 0.0, limit_s: float = 90.0) -> bool:
+	await settle()
+	var way := path_to(p, near)
+	if way.is_empty():
+		if Vector2(world.player.position.x - p.x, world.player.position.z - p.z).length() <= near + 0.3:
+			return true
+		note("no way to %s from %s" % [str(p), str(world.player.position)])
+		var near_free := 0
+		for q in _free:
+			near_free += 1 if _free[q] else 0
+		note("  %d cells looked at, %d free; free here: %s" % [_free.size(), near_free, str(world.area.is_free(world.player.position, 0.29))])
+		return false
+	var i := 0
+	var t := 0.0
+	var mark: Vector3 = world.player.position
+	var still := 0.0
+	world.test_run = run
+	while i < way.size() and t < limit_s:
+		if world.mode != "play":
+			world.test_dir = Vector2.ZERO
+			return false
+		var d: Vector3 = way[i] - world.player.position
+		d.y = 0.0
+		if d.length() < (0.18 if i == way.size() - 1 else 0.3):
+			i += 1
+			continue
+		d = d.normalized()
+		var f := Vector3(sin(world.rig.yaw), 0, cos(world.rig.yaw))
+		var r := f.cross(Vector3.UP)
+		world.test_dir = Vector2(d.dot(r), -d.dot(f))
+		step(DT)
+		t += DT
+		if int(t / DT) % 20 == 0:
+			await settle()
+			if world.player.position.distance_to(mark) < 0.12:
+				still += DT * 20.0
+				if still > 1.0:                      # somebody is standing there: round them
+					still = 0.0
+					_people = []
+					for n in world._npcs + ([world._follower] if world._follower != null else []):
+						if n != null and n.visible:
+							_people.append(Vector2(n.position.x, n.position.z))
+					way = path_to(p, near)
+					_people = []
+					i = 0
+			else:
+				still = 0.0
+			mark = world.player.position
+	world.test_dir = Vector2.ZERO
+	step(0.1)
+	return i >= way.size()
+
+## Goes to a thing until A would do it, and does it.
+func use(iid: String, press := true, run: float = 0.0) -> bool:
+	var it: Dictionary = world.area.interact(iid)
+	if it.is_empty():
+		fail("there is no '%s' in %s" % [iid, world.area.id])
+		return false
+	if not await walk(it.pos, float(it.r) * 0.45, run):
+		if world.mode == "play":
+			await fail("could not walk to " + iid)
+		return false
+	world.player.face(it.mark)
+	step(0.15)
+	if str(world._cand.get("id", "")) != iid:
+		await fail("at '%s' A would do '%s'" % [iid, world._cand.get("id", "")])
+		return false
+	if press:
+		world.press_a()
+		step(0.15)
+	return true
+
+func talk(id: String) -> bool:
+	for n in world._npcs:
+		if n.id == id:
+			if not await walk(n.position, 1.1):
+				await fail("could not walk to " + id)
+				return false
+			world.player.face(n.position)
+			step(0.1)
+			world.press_a()
+			step(0.1)
+			return true
+	await fail("nobody called " + id)
+	return false
+
+func read(picks: Array = [], pictures: Array = []) -> void:
+	var guard := 0
+	var pick_i := 0
+	var line := 0
+	while world.mode == "dialogue" and guard < 90:
+		guard += 1
+		var v: Dictionary = world.dlg.view()
+		if v.is_empty():
+			break
+		if line in pictures:
+			step(0.6)
+			hud.dialogue_skip()
+			await shot("talk_%s_%d" % [world.dlg.scene_id, line])
+		line += 1
+		if str(v.get("kind", "")) == "choice":
+			var opts: Array = v.get("options", [])
+			if pick_i >= picks.size():
+				return
+			var want: String = str(Text.DIALOGUE.get(picks[pick_i], picks[pick_i]))
+			var idx := opts.find(want)
+			if idx < 0:
+				await fail("the option '%s' is not offered in %s" % [picks[pick_i], str(opts)])
+				return
+			world.dlg.selected = idx
+			pick_i += 1
+		lines += 1
+		hud.dialogue_skip()
+		world.press_a()
+		step(0.1)
+	step(0.1)
+
+# ---------------------------------------------------------------- the story
+
+func _play(from: String) -> void:
+	state("new story")
+	if from != "":
+		if not await _jump(from):
+			return
+	else:
+		if not await _morning():
+			return
+	if from in ["", "street"] and not await _town():
+		return
+	if from in ["", "street", "home"] and not await _home():
+		return
+	if from != "road" and not await _harbor():
+		return
+	await _road()
+
+func _jump(from: String) -> bool:
+	world.jump_to(from)
+	if not await until(func(): return in_play(world.CHAPTERS[from][0]) or world.mode == "dialogue", 8.0):
+		await fail("could not jump to " + from)
+		return false
+	state("jumped to " + from)
+	return true
+
+func _morning() -> bool:
+	step(T.f("prologue.black_s") + T.f("prologue.fade_in_s") * 0.6)
+	await shot("waking")
+	step(T.f("prologue.fade_in_s") * 0.4 + T.f("prologue.thirsty_s") + 0.5)
+	world.press_a()
+	step(1.5)
+	await shot("sitting")
+	step(T.f("prologue.sit_s") + T.f("prologue.sit_gap_s"))
+	world.press_a()
+	step(T.f("prologue.wipe_s") + T.f("prologue.felt_s") + T.f("prologue.unlock_gap_s") + 1.0)
+	if not world.engine.dpad:
+		await fail("the walk did not unlock (prologue at %s)" % world._pro)
+		return false
+	state("free in the bedroom")
+	await shot("bedroom")
+	if not await use("mirror"):
+		return false
+	step(1.8)
+	await shot("mirror")
+	step(3.4)
+	await shot("mirror_close")
+	world.press_a()
+	step(0.8)
+	await until(func(): return world.engine.has_flag("thought"), 14.0)
+	state("after the mirror")
+	if not world.engine.has_flag("thought"):
+		await fail("the thoughts after the mirror never came")
+		return false
+	if not await walk(Vector3(10.9, 0, 2.7)):
+		return false
+	step(0.2)
+	world.press_a()
+	step(3.0)
+	if not world.engine.has_flag("pockets"):
+		await fail("no pockets")
+		return false
+	if not await use("towel"):
+		return false
+	step(3.0)
+	if not await use("calendar"):
+		return false
+	step(3.0)
+	if not await use("coat"):
+		return false
+	await read(["coat_opt_wear", "coat_opt_right", "coat_opt_done"], [0, 4])
+	state("the coat is done")
+	if not world.engine.has_item("note"):
+		await fail("no note after the coat")
+		return false
+	if world._card_open():
+		await shot("card")
+		world.press_a()
+		step(0.2)
+	if not await use("stairs_down"):
+		return false
+	if not await until(func(): return in_play("house_down"), 6.0):
+		await fail("the stairs led nowhere")
+		return false
+	await shot("hall")
+	if not await use("front_door"):
+		return false
+	if not await until(func(): return in_play("street"), 8.0):
+		await fail("the front door led nowhere")
+		return false
+	state("in the street")
+	return true
+
+func _town() -> bool:
+	step(0.5)
+	await shot("street")
+	if not await use("bar_door", false, 1.0):
+		return false
+	await shot("pub_door")
+	state("at the pub door")
+	world.press_a()
+	if not await until(func(): return world.mode == "dialogue", 8.0):
+		await fail("nobody spoke in the pub")
+		return false
+	await read([], [0, 2, 4])
+	if not await until(func(): return in_play("street"), 10.0):
+		await fail("not thrown out")
+		return false
+	state("thrown out")
+	await until(func(): return world._follower != null, 8.0)
+	step(2.0)
+	if world._follower == null:
+		await fail("nobody followed")
+		return false
+	if not await walk(Vector3(44, 0, -2.6)):
+		await fail("could not walk west")
+		return false
+	step(1.0)
+	await shot("followed")
+	if not await walk(Vector3(31.9, 0, -6.4)) or not await walk(Vector3(31.6, 0, -12.5)):
+		await fail("could not go into the lane")
+		return false
+	await until(func(): return world._fol_state == "mouth", 25.0)
+	step(4.0)
+	await walk(world._follower.position, 2.6)
+	if not await until(func(): return str(world._cand.get("id", "")) == "grab_follower", 2.0):
+		await fail("he did not come to the corner")
+		return false
+	await shot("lane")
+	world.press_a()
+	step(0.4)
+	await read([], [0, 3])
+	if not await until(func(): return in_play("street"), 6.0):
+		await fail("the talk in the lane never ended")
+		return false
+	await shot("companion")
+	if not await use("house_door"):
+		return false
+	if not await until(func(): return in_play("house_down"), 10.0):
+		await fail("not home with the witness")
+		return false
+	state("home with the witness")
+	return true
+
+func _home() -> bool:
+	await shot("home_witness")
+	if not await use("stairs_up"):
+		return false
+	if not await until(func(): return in_play("house"), 6.0):
+		await fail("the stairs up led nowhere")
+		return false
+	if not await use("coat"):
+		return false
+	await read([], [0, 2])
+	if world._card_open():
+		world.press_a()
+		step(0.2)
+	if not world.engine.has_item("watch"):
+		await fail("no watch")
+		return false
+	if not await use("matches"):
+		return false
+	step(2.5)
+	if not await use("stairs_down"):
+		return false
+	if not await until(func(): return in_play("house_down"), 6.0):
+		await fail("the stairs down led nowhere")
+		return false
+	if not await use("scarf"):
+		return false
+	step(1.0)
+	if not await talk("witness"):
+		return false
+	if world.mode != "dialogue":
+		await fail("the witness said nothing")
+		return false
+	await read([], [0, 3])
+	if not await until(func(): return in_play("harbor"), 10.0):
+		await fail("did not reach the harbor")
+		return false
+	state("in the harbor")
+	return true
+
+func _harbor() -> bool:
+	step(1.0)
+	await shot("harbor")
+	if not await use("cigar_door", false, 1.0):
+		return false
+	await shot("cigar_door")
+	world.press_a()
+	if not await until(func(): return world.mode == "dialogue", 8.0):
+		await fail("nobody spoke in the shop")
+		return false
+	await read([], [0, 3])
+	if not await until(func(): return world.mode == "dialogue", 14.0):
+		await fail("no storeroom")
+		return false
+	state("the storeroom")
+	await shot("storeroom")
+	await read([], [1])
+	await until(func(): return in_play(), 4.0)
+	state("after the storeroom")
+	if not await talk("shopkeeper"):
+		return false
+	if world.mode != "dialogue":
+		await fail("the shopkeeper said nothing")
+		return false
+	await read([], [0, 3])
+	if not await until(func(): return in_play("night_road"), 12.0):
+		await fail("did not reach the night road")
+		return false
+	state("on the night road")
+	return true
+
+func _road() -> void:
+	step(1.0)
+	await shot("road")
+	var road: PackedVector3Array = world.area.paths["road"]
+	var stops := [20.0, 38.0, 55.0, 75.0, 91.0, 105.0, 118.0, 135.0, 150.0]
+	for x in stops:
+		var p: Vector3 = road[0]
+		for q in road:
+			if absf(q.x - x) < absf(p.x - x):
+				p = q
+		for tries in 6:
+			if await walk(p, 0.8):
+				break
+			if world.mode == "dialogue":
+				state("on the road, x %d" % int(x))
+				await read(["br_opt_see"], [0, 2])
+				await until(func(): return in_play(), 6.0)
+			else:
+				await until(func(): return in_play(), 4.0)
+		await shot("road_%d" % int(x))
+	state("at the end of the road")
+	if not await use("priest_door"):
+		return
+	await read([], [0, 2])
+	step(1.0)
+	await shot("ending_a")
+	step(5.0)
+	await shot("ending_b")
+	await until(func(): return in_play(), 14.0)
+	state("the end of what is built")
+	await shot("end")

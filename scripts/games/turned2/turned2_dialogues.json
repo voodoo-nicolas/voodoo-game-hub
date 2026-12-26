@@ -1,0 +1,694 @@
+{
+  "dev_demo": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "watcher",
+        "text": "dev_hello",
+        "next": "n2"
+      },
+      "n2": {
+        "type": "choice",
+        "speaker": "",
+        "text": "dev_ask",
+        "options": [
+          {
+            "text": "dev_opt_take",
+            "if": [
+              "!item:matches"
+            ],
+            "effects": [
+              "item:+matches",
+              "flag:dev_took"
+            ],
+            "next": "n3"
+          },
+          {
+            "text": "dev_opt_have",
+            "if": [
+              "item:matches"
+            ],
+            "next": "n4"
+          },
+          {
+            "text": "dev_opt_look",
+            "next": "n5"
+          }
+        ]
+      },
+      "n3": {
+        "speaker": "",
+        "text": "dev_took",
+        "next": "n4"
+      },
+      "n5": {
+        "speaker": "",
+        "text": "dev_quiet",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "watcher",
+        "text": "dev_end"
+      }
+    }
+  },
+  "coat": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "",
+        "text": "coat_smell",
+        "effects": [
+          "journal:coat"
+        ],
+        "next": "menu"
+      },
+      "menu": {
+        "type": "choice",
+        "speaker": "",
+        "text": "coat_whose",
+        "options": [
+          {
+            "text": "coat_opt_left",
+            "if": [
+              "!flag:coat_pocket_l",
+              "!flag:coat_right"
+            ],
+            "effects": [
+              "flag:coat_pocket_l",
+              "item:+matches",
+              "journal:matches"
+            ],
+            "next": "left"
+          },
+          {
+            "text": "coat_opt_right",
+            "if": [
+              "!flag:coat_right"
+            ],
+            "effects": [
+              "flag:coat_right",
+              "item:+note",
+              "journal:note",
+              "mission:go_bar"
+            ],
+            "next": "right"
+          },
+          {
+            "text": "coat_opt_wear",
+            "if": [
+              "!flag:coat_worn"
+            ],
+            "effects": [
+              "flag:coat_worn"
+            ],
+            "next": "wear"
+          },
+          {
+            "text": "coat_opt_done",
+            "next": "bye"
+          }
+        ]
+      },
+      "left": {
+        "speaker": "",
+        "text": "coat_left",
+        "next": "menu"
+      },
+      "right": {
+        "speaker": "",
+        "text": "coat_right",
+        "effects": [
+          "card:coat_pocket"
+        ],
+        "next": "right2"
+      },
+      "wear": {
+        "speaker": "",
+        "text": "coat_wear",
+        "next": "menu"
+      },
+      "bye": {
+        "type": "end"
+      },
+      "right2": {
+        "speaker": "",
+        "text": "coat_tear_thought",
+        "next": "menu"
+      }
+    }
+  },
+  "bar_shout": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "tavernkeep",
+        "text": "bar_shout",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "",
+        "text": "bar_afraid",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "you",
+        "text": "bar_ask",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "tavernkeep",
+        "text": "bar_home",
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "you",
+        "text": "bar_plead",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "tavernkeep",
+        "text": "bar_out",
+        "next": "n7"
+      },
+      "n7": {
+        "speaker": "",
+        "text": "bar_bolt",
+        "effects": [
+          "flag:bar_scene",
+          "flag:bar_thrown",
+          "journal:bar",
+          "mission:find_out",
+          "sfx:door",
+          "area:street:from_bar"
+        ]
+      }
+    }
+  },
+  "follower_grab": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "you",
+        "text": "fol_why",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "",
+        "text": "fol_stare",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "witness",
+        "text": "fol_really",
+        "effects": [
+          "flag:witness_met",
+          "journal:witness"
+        ],
+        "next": "s1"
+      },
+      "s1": {
+        "speaker": "witness",
+        "text": "w4_wed",
+        "next": "s2"
+      },
+      "s2": {
+        "speaker": "witness",
+        "text": "w4_closed",
+        "next": "s3"
+      },
+      "s3": {
+        "speaker": "witness",
+        "text": "w4_wait",
+        "next": "s4"
+      },
+      "s4": {
+        "speaker": "you",
+        "text": "w4_nothing",
+        "next": "s5"
+      },
+      "s5": {
+        "speaker": "witness",
+        "text": "w4_show",
+        "next": "s6"
+      },
+      "s6": {
+        "speaker": "",
+        "text": "w4_hand",
+        "next": "s7"
+      },
+      "s7": {
+        "speaker": "",
+        "text": "w4_pocket",
+        "next": "s8"
+      },
+      "s8": {
+        "speaker": "witness",
+        "text": "w4_same",
+        "effects": [
+          "journal:same_note"
+        ],
+        "next": "s9"
+      },
+      "s9": {
+        "speaker": "you",
+        "text": "w4_you",
+        "next": "s10"
+      },
+      "s10": {
+        "speaker": "witness",
+        "text": "w4_more",
+        "next": "s12"
+      },
+      "s13": {
+        "speaker": "witness",
+        "text": "w4_home",
+        "effects": [
+          "mission:go_home"
+        ]
+      },
+      "s12": {
+        "speaker": "you",
+        "text": "w4_only_note",
+        "next": "s13"
+      }
+    }
+  },
+  "witness_matches": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "you",
+        "text": "w4m_here",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "",
+        "text": "w4m_look",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "witness",
+        "text": "w4m_logo",
+        "effects": [
+          "journal:cigar"
+        ],
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "",
+        "text": "w4m_hide",
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "witness",
+        "text": "w4m_go",
+        "effects": [
+          "flag:matches_shown",
+          "mission:cigar",
+          "hour:22.5",
+          "area:harbor:from_city"
+        ]
+      }
+    }
+  },
+  "shop_visit": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "",
+        "text": "shop_bell",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "witness",
+        "text": "shop_w1",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "shopkeeper",
+        "text": "shop_o1",
+        "mood": "angry",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "witness",
+        "text": "shop_w2",
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "shopkeeper",
+        "text": "shop_o2",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "witness",
+        "text": "shop_w3",
+        "next": "n7"
+      },
+      "n7": {
+        "speaker": "shopkeeper",
+        "text": "shop_o3",
+        "next": "n8"
+      },
+      "n8": {
+        "speaker": "",
+        "text": "shop_dizzy",
+        "next": "n9"
+      },
+      "n9": {
+        "speaker": "you",
+        "text": "shop_y1",
+        "next": "n10"
+      },
+      "n10": {
+        "speaker": "witness",
+        "text": "shop_w4",
+        "next": "n11"
+      },
+      "n11": {
+        "speaker": "shopkeeper",
+        "text": "shop_o4",
+        "mood": "afraid",
+        "next": "n12"
+      },
+      "n12": {
+        "speaker": "",
+        "text": "shop_give",
+        "next": "n13"
+      },
+      "n13": {
+        "speaker": "",
+        "text": "shop_drink",
+        "effects": [
+          "sfx:cough",
+          "throb",
+          "hurt:0.35",
+          "flag:shop_scene",
+          "flag:blackout",
+          "flag:witness_gone",
+          "hold:2.5",
+          "hour:23.75",
+          "area:cigar_shop:storeroom"
+        ]
+      }
+    }
+  },
+  "storeroom_wake": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "",
+        "text": "sto_wake",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "",
+        "text": "sto_alone",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "shopkeeper",
+        "text": "sto_o1",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "",
+        "text": "sto_neck",
+        "effects": [
+          "cot:wake"
+        ],
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "",
+        "text": "sto_collar",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "shopkeeper",
+        "text": "sto_o2",
+        "mood": "afraid",
+        "next": "n7"
+      },
+      "n7": {
+        "speaker": "you",
+        "text": "sto_y1",
+        "next": "n8"
+      },
+      "n8": {
+        "speaker": "shopkeeper",
+        "text": "sto_o3",
+        "next": "n9"
+      },
+      "n9": {
+        "speaker": "you",
+        "text": "sto_y2",
+        "next": "n10"
+      },
+      "n10": {
+        "speaker": "",
+        "text": "sto_realize",
+        "next": "n11"
+      },
+      "n11": {
+        "speaker": "shopkeeper",
+        "text": "sto_o4",
+        "next": "n12"
+      },
+      "n12": {
+        "speaker": "shopkeeper",
+        "text": "sto_o5",
+        "mood": "afraid",
+        "effects": [
+          "flag:storeroom_scene",
+          "journal:shop",
+          "mission:priest"
+        ]
+      }
+    }
+  },
+  "watch_show": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "you",
+        "text": "w6_show",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "",
+        "text": "w6_take",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "",
+        "text": "w6_burn",
+        "effects": [
+          "sfx:break",
+          "throb",
+          "hurt:0.15",
+          "flag:watch_broken"
+        ],
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "",
+        "text": "w6_palm",
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "",
+        "text": "w6_pick",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "shopkeeper",
+        "text": "w6_o1",
+        "mood": "afraid",
+        "next": "n7"
+      },
+      "n7": {
+        "speaker": "shopkeeper",
+        "text": "w6_o2",
+        "effects": [
+          "item:-watch",
+          "flag:owner_has_watch",
+          "journal:watch_burn"
+        ],
+        "next": "n8"
+      },
+      "n8": {
+        "speaker": "shopkeeper",
+        "text": "w6_o3",
+        "effects": [
+          "flag:watch_shown",
+          "mission:to_priest",
+          "hold:1.5",
+          "hour:0.25",
+          "area:night_road:start"
+        ]
+      }
+    }
+  },
+  "road_priest": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "shopkeeper",
+        "text": "r1_o1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "shopkeeper",
+        "text": "r1_o2",
+        "effects": [
+          "journal:road"
+        ],
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "",
+        "text": "r1_sens"
+      }
+    }
+  },
+  "branch_arm": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "",
+        "text": "br_scrape",
+        "effects": [
+          "sfx:whoosh"
+        ],
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "",
+        "text": "br_smell",
+        "effects": [
+          "hunger:1",
+          "throb"
+        ],
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "shopkeeper",
+        "text": "br_o1",
+        "mood": "afraid",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "",
+        "text": "br_hide",
+        "next": "ch"
+      },
+      "ch": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "br_opt_see",
+            "effects": [
+              "flag:arm_asked"
+            ],
+            "next": "see1"
+          },
+          {
+            "text": "br_opt_still",
+            "next": "still"
+          }
+        ]
+      },
+      "see1": {
+        "speaker": "you",
+        "text": "br_y1",
+        "next": "see2"
+      },
+      "see2": {
+        "speaker": "shopkeeper",
+        "text": "br_o2",
+        "mood": "afraid",
+        "next": "see3"
+      },
+      "see3": {
+        "speaker": "",
+        "text": "br_back",
+        "next": "cloth"
+      },
+      "still": {
+        "speaker": "",
+        "text": "br_still",
+        "next": "cloth"
+      },
+      "cloth": {
+        "speaker": "",
+        "text": "br_cloth",
+        "effects": [
+          "hunger:0",
+          "journal:arm"
+        ],
+        "next": "end1"
+      },
+      "end1": {
+        "speaker": "shopkeeper",
+        "text": "br_o3",
+        "effects": [
+          "flag:owner_behind"
+        ]
+      }
+    }
+  },
+  "house_arrive": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "",
+        "text": "hs_see",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "",
+        "text": "hs_in",
+        "effects": [
+          "flag:house_reached",
+          "journal:house",
+          "mission:priest_in",
+          "to_be_continued"
+        ]
+      }
+    }
+  },
+  "coat_grab": {
+    "start": "g1",
+    "nodes": {
+      "g1": {
+        "speaker": "",
+        "text": "coat_grab",
+        "next": "g1b"
+      },
+      "g1b": {
+        "speaker": "",
+        "text": "coat_w1",
+        "next": "g2"
+      },
+      "g2": {
+        "speaker": "",
+        "text": "coat_w2",
+        "effects": [
+          "flag:coat_left",
+          "item:+watch",
+          "flag:watch_found",
+          "journal:watch",
+          "card:watch"
+        ],
+        "next": "g3"
+      },
+      "g3": {
+        "speaker": "",
+        "text": "coat_w3"
+      }
+    }
+  }
+}

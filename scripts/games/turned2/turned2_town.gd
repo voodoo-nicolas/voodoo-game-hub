@@ -1,0 +1,1275 @@
+extends RefCounted
+
+## Turned (3D): Vellmoor outdoors. "street" (her house, the bakery with the side lane, The Crooked Lantern,
+## the alley, the square with its fountain and church), "harbor" (the quay on the way to the cigar shop) and
+## "night_road" (the west gate, the forest path, the priest's house in its vines).
+## x runs along the way she walks, z runs south, metres. House fronts on the north side stand on NORTH.
+
+const Area = preload("res://scripts/games/turned2/turned2_area.gd")
+
+const NORTH := -5.8            # the line of the fronts
+const SOUTH := 5.8
+const KERB := 3.4              # half the width of the road
+const WALK := 0.14             # height of the pavement
+const IRON := Color(0.40, 0.42, 0.44)
+const BLACK := Color("191512")
+const GREEN := Color("1c3a30")
+const TEAL := Color("1d3b42")
+const WINE := Color("4a1a1c")
+
+var a: Area
+var b
+var k
+
+func plan(area: Area, id: String) -> void:
+	a = area
+	a.start(id, hash(id))
+	b = a.b
+	k = a.k
+	b.wet = 1.0
+	call("_" + id)
+	b.xf = Transform3D.IDENTITY
+
+# ---------------------------------------------------------------- shared pieces
+
+func _home() -> void:
+	b.xf = Transform3D.IDENTITY
+
+func _north(x: float, z: float = NORTH) -> void:
+	k.at(x, WALK, z)
+
+func _south(x: float, z: float = SOUTH) -> void:        # x = its left end as seen from the road, i.e. the east end
+	k.at(x, WALK, z, PI)
+
+func _ground(layer: String, x0: float, x1: float, z0: float, z1: float, y: float = 0.0, tint: Color = Color.WHITE, step: float = 9.0) -> void:
+	b.xf = Transform3D.IDENTITY
+	b.use(layer, tint)
+	var nx := maxi(1, roundi((x1 - x0) / step))
+	var nz := maxi(1, roundi((z1 - z0) / step))
+	for i in nx:
+		for j in nz:
+			var xa := lerpf(x0, x1, float(i) / nx)
+			var xb := lerpf(x0, x1, float(i + 1) / nx)
+			var za := lerpf(z0, z1, float(j) / nz)
+			var zb := lerpf(z0, z1, float(j + 1) / nz)
+			b.quad(Vector3(xa, y, zb), Vector3(xb, y, zb), Vector3(xb, y, za), Vector3(xa, y, za))
+
+## Pavement slabs with a kerb towards the road (side +1: the road is at +z).
+func _pavement(x0: float, x1: float, z_wall: float, side: float) -> void:
+	var z_kerb := z_wall + side * (absf(z_wall) - KERB)
+	_ground("flagstone", x0, x1, minf(z_wall, z_kerb), maxf(z_wall, z_kerb), WALK, Color(1.05, 1.03, 1.0))
+	a.floor_at(x0, z_wall - side * 1.0, x1, z_kerb + side * 0.2, WALK)
+	b.use("ashlar", Color(0.62, 0.62, 0.60))
+	var n := roundi((x1 - x0) / 1.25)
+	for i in n:
+		b.box(Vector3(x0 + (x1 - x0) * (i + 0.5) / n, WALK * 0.5 + 0.004, z_kerb + side * 0.10), Vector3((x1 - x0) / n - 0.012, WALK, 0.24), 0.022, Basis.IDENTITY, ["-y"])
+
+func _drain(x: float, z: float) -> void:
+	b.use("iron", Color(0.34, 0.35, 0.36))
+	b.box(Vector3(x, 0.008, z), Vector3(0.62, 0.02, 0.40), 0.0)
+	b.use("iron", Color(0.03, 0.03, 0.03))
+	for i in 7:
+		b.box(Vector3(x - 0.24 + i * 0.08, 0.0195, z), Vector3(0.035, 0.002, 0.30))
+
+func _litter(x0: float, x1: float, z0: float, z1: float, n: int) -> void:
+	for i in n:
+		k.fallen(Vector3(k.rng.randf_range(x0, x1), 0.0, k.rng.randf_range(z0, z1)), k.rng.randf_range(0.5, 1.0))
+
+func _fence_line(x0: float, x1: float, z: float, y: float = WALK) -> void:
+	k.railings(Vector3(x0, y, z), Vector3(x1, y, z))
+
+## A far row of plain blocks with lit windows, so that no street ends in nothing.
+func _far_row(x0: float, x1: float, z: float, yaw: float, tall: float, lit: float = 0.4) -> void:
+	var x := x0
+	var w0: float = b.wet
+	while x < x1 - 2.0:
+		var w: float = minf(k.rng.randf_range(6.0, 11.0), x1 - x)
+		var h: float = tall * k.rng.randf_range(0.75, 1.2)
+		k.at(x if yaw == 0.0 else x + w, 0, z, yaw)
+		var fl := int(h / 3.2)
+		var cols := maxi(2, int(w / 2.6))
+		var holes: Array = []
+		for f in fl:
+			for c in cols:
+				var cx := w / cols * (c + 0.5)
+				holes.append([cx - 0.45, cx + 0.45, 1.1 + f * 3.1, 2.7 + f * 3.1])
+		b.use(["brick_brown", "ashlar", "brick_red"][k.rng.randi() % 3], Color(0.7, 0.7, 0.7))
+		b.wall(Vector2(0, 0), Vector2(w, 0), 0, h, holes, 0.12)
+		var was: float = k.lit
+		k.lit = lit
+		for q in holes:
+			k.glass(Vector3(q[0], q[2], -0.10), Vector3(q[1], q[3], -0.10))
+		k.lit = was
+		b.wall(Vector2(w, 0), Vector2(w, -7), 0, h)
+		b.wall(Vector2(0, -7), Vector2(0, 0), 0, h)
+		b.use("slate")
+		var rh: float = k.rng.randf_range(1.8, 3.6)
+		b.quad(Vector3(-0.2, h, 0.25), Vector3(w + 0.2, h, 0.25), Vector3(w + 0.2, h + rh, -3.5), Vector3(-0.2, h + rh, -3.5))
+		b.use("brick_brown", Color(0.6, 0.6, 0.6))
+		b.poly([Vector3(w, h, 0.0), Vector3(w, h, -7), Vector3(w, h + rh, -3.5)])
+		b.poly([Vector3(0, h, -7), Vector3(0, h, 0.0), Vector3(0, h + rh, -3.5)])
+		if k.rng.randf() < 0.6:
+			k.chimney(w * 0.25, h + rh * 0.6, -3.0)
+		x += w
+	_home()
+	b.wet = w0
+
+func _stall(x: float, z: float, yaw: float, c1: Color, c2: Color, goods: Array) -> void:
+	k.at(x, WALK, z, yaw)
+	b.prop("Stall_Empty", Vector3.ZERO, 0.0, 1.0)
+	b.solid(Vector3(0, 0.6, 0), Vector3(1.9, 1.2, 0.95))
+	k.awning(-1.0, 1.0, 2.72, 1.05, c1, c2)
+	for i in goods.size():
+		b.prop(goods[i], Vector3(-0.60 + i * 0.62, 0.93, 0.05), 0.1 * (i - 1), 0.72)
+	_home()
+
+func _cart(x: float, z: float, yaw: float) -> void:
+	k.at(x, 0, z, yaw)
+	b.use("deck", Color(0.62, 0.50, 0.40))
+	b.box(Vector3(0, 0.78, 0), Vector3(1.9, 0.07, 1.0), 0.01)
+	for s in [-1.0, 1.0]:
+		b.box(Vector3(0, 0.98, s * 0.50), Vector3(1.9, 0.36, 0.04), 0.01)
+		_wheel(Vector3(-0.15, 0.52, s * 0.62), 0.52)
+		b.tube([Vector3(0.9, 0.76, s * 0.30), Vector3(2.3, 0.62, s * 0.28)], 0.035, 0.028, 6)
+	b.box(Vector3(-0.94, 0.98, 0), Vector3(0.04, 0.36, 1.0), 0.01)
+	b.prop("Barrel", Vector3(-0.45, 0.82, -0.05), 0.4, 0.85)
+	b.prop("Bag", Vector3(0.35, 0.82, 0.10), 1.2, 0.85)
+	b.solid(Vector3(0.2, 0.7, 0), Vector3(2.4, 1.4, 1.3))
+	_home()
+
+func _wheel(p: Vector3, r: float, wood: Color = Color(0.34, 0.24, 0.17)) -> void:
+	b.use("varnish", wood)
+	b.lathe(p - Vector3(0, 0, 0.035), [Vector2(r - 0.075, 0), Vector2(r, 0), Vector2(r, 0.07), Vector2(r - 0.075, 0.07), Vector2(r - 0.075, 0)], 22, Basis(Vector3(1, 0, 0), PI * 0.5))
+	for i in 10:
+		var t := TAU * i / 10.0
+		b.tube([p, p + Vector3(cos(t), sin(t), 0) * (r - 0.05)], 0.018, 0.015, 5)
+	b.use("iron", IRON)
+	b.lathe(p - Vector3(0, 0, 0.09), [Vector2(0.0, 0), Vector2(0.05, 0.01), Vector2(0.07, 0.05), Vector2(0.07, 0.13), Vector2(0.05, 0.17), Vector2(0, 0.18)], 12, Basis(Vector3(1, 0, 0), PI * 0.5))
+	b.lathe(p - Vector3(0, 0, 0.040), [Vector2(r, 0), Vector2(r + 0.014, 0), Vector2(r + 0.014, 0.08), Vector2(r, 0.08)], 22, Basis(Vector3(1, 0, 0), PI * 0.5))
+
+## The black carriage at the square; its horse is a model of its own (turned2_world.gd).
+func _carriage(x: float, z: float, yaw: float) -> void:
+	k.at(x, 0, z, yaw)
+	b.use("varnish", Color(0.045, 0.045, 0.055))
+	var side: Array = [Vector3(-0.72, 0.62, 0), Vector3(0.62, 0.62, 0), Vector3(0.92, 1.05, 0), Vector3(0.80, 1.95, 0), Vector3(-0.92, 1.95, 0), Vector3(-1.02, 1.05, 0)]
+	for s in [-1.0, 1.0]:
+		var pts: Array = []
+		for q in side:
+			pts.append(Vector3(q.x, q.y, s * (0.62 if q.y < 1.0 else 0.72)))
+		if s < 0.0:
+			pts.reverse()
+		b.poly(pts, Vector3(1, 0, 0))
+		k.glass(Vector3(-0.24 * s, 1.28, s * 0.728), Vector3(0.24 * s, 1.78, s * 0.728), 1.0, 0.6, 0.0)
+		b.use("iron", Color(2.0, 1.5, 0.7))
+		b.box(Vector3(0, 1.20, s * 0.722), Vector3(1.75, 0.020, 0.014))
+		b.box(Vector3(0.36, 1.08, s * 0.728), Vector3(0.09, 0.02, 0.03), 0.006)
+		b.use("varnish", Color(0.045, 0.045, 0.055))
+	for i in 5:
+		var p0: Vector3 = side[(i + 1) % 6]
+		var p1: Vector3 = side[(i + 2) % 6]
+		var w0 := 0.62 if p0.y < 1.0 else 0.72
+		var w1 := 0.62 if p1.y < 1.0 else 0.72
+		b.quad(Vector3(p0.x, p0.y, w0), Vector3(p0.x, p0.y, -w0), Vector3(p1.x, p1.y, -w1), Vector3(p1.x, p1.y, w1))
+	b.box(Vector3(-0.05, 2.0, 0), Vector3(1.95, 0.09, 1.60), 0.04)
+	b.box(Vector3(1.45, 1.10, 0), Vector3(0.55, 0.10, 1.10), 0.03)
+	b.box(Vector3(1.22, 1.34, 0), Vector3(0.09, 0.50, 1.10), 0.03)
+	b.box(Vector3(1.75, 0.82, 0), Vector3(0.50, 0.06, 1.0), 0.02, Basis(Vector3(0, 0, 1), 0.35))
+	for s in [-1.0, 1.0]:
+		_wheel(Vector3(-0.92, 0.58, s * 0.86), 0.58, Color(0.12, 0.04, 0.04))
+		_wheel(Vector3(1.35, 0.45, s * 0.86), 0.45, Color(0.12, 0.04, 0.04))
+		k.lantern(Vector3(0.98, 1.45, s * 0.80), 0.055, 0.08, 0.20)
+		b.use("varnish", Color(0.12, 0.05, 0.04))
+		b.tube([Vector3(1.6, 0.66, s * 0.30), Vector3(2.4, 0.80, s * 0.42), Vector3(4.2, 1.05, s * 0.42)], 0.032, 0.026, 7)
+	k.lamp(Vector3(1.0, 1.55, 0.95), 0.7, 4.5)
+	b.use("iron", IRON)
+	b.tube([Vector3(-0.92, 0.58, -0.8), Vector3(-0.92, 0.58, 0.8)], 0.03, 0.03, 7)
+	b.tube([Vector3(1.35, 0.45, -0.8), Vector3(1.35, 0.45, 0.8)], 0.03, 0.03, 7)
+	b.solid(Vector3(0.6, 1.0, 0), Vector3(3.4, 2.0, 1.9))
+	b.solid(Vector3(3.4, 0.8, 0), Vector3(2.4, 1.6, 0.9))
+	a.spot("horse", x + cos(yaw) * 3.35, z - sin(yaw) * 3.35, yaw + PI * 0.5)
+	_home()
+
+func _fountain(x: float, z: float) -> void:
+	k.at(x, 0, z)
+	b.use("flagstone")
+	b.lathe(Vector3.ZERO, [Vector2(3.6, 0), Vector2(3.6, 0.14), Vector2(3.1, 0.14), Vector2(3.1, 0.28), Vector2(2.6, 0.28)], 28)
+	b.use("ashlar", Color(0.80, 0.80, 0.78))
+	b.lathe(Vector3.ZERO, [Vector2(2.6, 0.28), Vector2(2.6, 0.36), Vector2(2.45, 0.42), Vector2(2.45, 0.78), Vector2(2.62, 0.84), Vector2(2.62, 0.92), Vector2(2.22, 0.92), Vector2(2.22, 0.30)], 28)
+	b.lathe(Vector3.ZERO, [Vector2(0.55, 0.25), Vector2(0.55, 0.45), Vector2(0.30, 0.60), Vector2(0.24, 1.20), Vector2(0.36, 1.40), Vector2(1.15, 1.72), Vector2(1.20, 1.80), Vector2(1.05, 1.80), Vector2(0.30, 1.60)], 22)
+	b.lathe(Vector3.ZERO, [Vector2(0.24, 1.55), Vector2(0.16, 1.80), Vector2(0.14, 2.20), Vector2(0.26, 2.32), Vector2(0.62, 2.46), Vector2(0.64, 2.52), Vector2(0.50, 2.52), Vector2(0.12, 2.42)], 18)
+	# a hooded figure with her hands closed, worn smooth by the rain
+	b.lathe(Vector3(0, 2.42, 0), [Vector2(0.20, 0), Vector2(0.23, 0.05), Vector2(0.17, 0.35), Vector2(0.15, 0.62), Vector2(0.19, 0.82), Vector2(0.17, 0.95), Vector2(0.075, 1.02), Vector2(0.115, 1.10), Vector2(0.12, 1.20), Vector2(0.075, 1.30), Vector2(0, 1.34)], 14)
+	for s in [-1.0, 1.0]:
+		b.tube([Vector3(s * 0.16, 3.26, 0.0), Vector3(s * 0.17, 3.08, 0.10), Vector3(s * 0.02, 3.10, 0.20)], 0.050, 0.035, 7)
+	var m: String = b.mat
+	b.mat = "water"
+	b.tint(Color.WHITE)
+	for q in [[2.24, 0.74], [1.08, 1.77], [0.52, 2.50]]:
+		b.lathe(Vector3(0, q[1], 0), [Vector2(q[0], 0), Vector2(0, 0.001)], 24)
+	b.mat = m
+	b.solid(Vector3(0, 0.6, 0), Vector3(5.0, 1.3, 3.4))
+	b.solid(Vector3(0, 0.6, 0), Vector3(3.4, 1.3, 5.0))
+	b.solid(Vector3(0, 0.6, 0), Vector3(4.4, 1.3, 4.4), PI * 0.25)
+	_home()
+
+## The old church: a nave with buttresses and pointed windows, and a square tower with a spire over the door.
+func _church(x: float, z: float) -> void:
+	k.at(x, 0, z)
+	var st := Color(0.66, 0.68, 0.70)
+	b.use("ashlar", st)
+	b.blocks_sun = true
+	b.wall(Vector2(-3.2, 0), Vector2(3.2, 0), 0, 19.0, [[2.2, 4.2, 0.45, 3.4], [2.35, 4.05, 6.4, 10.4], [1.5, 2.9, 13.6, 17.0], [3.5, 4.9, 13.6, 17.0]], 0.5)
+	b.wall(Vector2(3.2, 0), Vector2(3.2, -6.4), 0, 19.0, [[2.5, 3.9, 13.6, 17.0]], 0.4)
+	b.wall(Vector2(-3.2, -6.4), Vector2(-3.2, 0), 0, 19.0, [[2.5, 3.9, 13.6, 17.0]], 0.4)
+	b.wall(Vector2(3.2, -6.4), Vector2(-3.2, -6.4), 0, 19.0)
+	b.blocks_sun = false
+	for sx in [-1.0, 1.0]:                               # stepped buttresses at the corners
+		for q in [[0.0, 5.0, 1.0], [5.0, 10.5, 0.75], [10.5, 16.0, 0.5]]:
+			b.box(Vector3(sx * 3.25, (q[0] + q[1]) * 0.5, 0.18 + q[2] * 0.2), Vector3(0.9, q[1] - q[0], q[2] + 0.2), 0.05)
+			b.box(Vector3(sx * (3.25 + q[2] * 0.35), (q[0] + q[1]) * 0.5, -0.30), Vector3(q[2] + 0.2, q[1] - q[0], 0.9), 0.05)
+	for y in [5.2, 12.3, 18.8]:
+		b.sweep(Vector3(-3.3, y, 0), Vector3(3.3, y, 0), Vector3(0, 0, 1), [Vector2(0, 0), Vector2(0.12, 0.05), Vector2(0.22, 0.16), Vector2(0.22, 0.26), Vector2(0, 0.34)])
+	# the pointed doorway: arch over arch
+	for i in 4:
+		b.use("ashlar", st.lightened(0.05 * i))
+		var hw := 1.0 + i * 0.20
+		for s in [-1.0, 1.0]:
+			b.box(Vector3(s * (hw + 0.08), 1.65, 0.06 + i * 0.10), Vector3(0.18, 3.3, 0.22), 0.04)
+			var pts: Array = []
+			for j in 7:
+				var t := j / 6.0
+				pts.append(Vector3(s * (hw + 0.08) * cos(t * PI * 0.5) if j < 6 else 0.0, 3.3 + sin(t * PI * 0.5) * (1.35 + i * 0.20), 0.06 + i * 0.10))
+			b.tube(pts, 0.11, 0.11, 6)
+	b.use("varnish", Color(0.24, 0.13, 0.08))
+	for s in [-1.0, 1.0]:
+		b.box(Vector3(s * 0.48, 1.90, -0.34), Vector3(0.94, 2.95, 0.09), 0.012)
+		b.use("iron", IRON)
+		for y in [1.0, 2.0, 2.9]:
+			b.box(Vector3(s * 0.45, y, -0.285), Vector3(0.78, 0.07, 0.02), 0.004)
+		b.use("varnish", Color(0.24, 0.13, 0.08))
+	b.use("ashlar", st)
+	b.poly([Vector3(-1.0, 3.38, -0.32), Vector3(1.0, 3.38, -0.32), Vector3(0.72, 4.1, -0.32), Vector3(0, 4.65, -0.32), Vector3(-0.72, 4.1, -0.32)])
+	k.glass(Vector3(-0.85, 6.4, -0.45), Vector3(0.85, 10.4, -0.45), 1.0, 0.0, 0.0)
+	b.use("ashlar", st.lightened(0.08))
+	for i in 3:
+		b.box(Vector3(-0.42 + i * 0.42, 8.4, -0.40), Vector3(0.09, 4.0, 0.12), 0.02)
+	for i in 5:
+		b.box(Vector3(0, 6.9 + i * 0.75, -0.40), Vector3(1.7, 0.06, 0.10), 0.01)
+	b.use("deck", Color(0.45, 0.42, 0.38))
+	for q in [[-1.0, 0.0], [1.0, 0.0]]:
+		for i in 9:
+			b.box(Vector3(q[0], 13.8 + i * 0.38, -0.25), Vector3(1.45, 0.05, 0.30), 0.0, Basis(Vector3(1, 0, 0), 0.6))
+	# the spire and its corners
+	b.use("slate", Color(0.85, 0.88, 0.92))
+	b.lathe(Vector3(0, 19.1, -3.2), [Vector2(4.35, 0), Vector2(2.6, 3.2), Vector2(0.0, 15.0)], 8, Basis(Vector3.UP, PI * 0.125))
+	b.use("ashlar", st)
+	for sx in [-1.0, 1.0]:
+		for sz in [-0.1, -6.3]:
+			b.box(Vector3(sx * 3.05, 19.9, sz), Vector3(0.7, 1.7, 0.7), 0.05)
+			b.lathe(Vector3(sx * 3.05, 20.7, sz), [Vector2(0.48, 0), Vector2(0, 2.3)], 6)
+	b.use("iron", IRON)
+	b.tube([Vector3(0, 34.0, -3.2), Vector3(0, 35.8, -3.2)], 0.05, 0.04, 6)
+	b.box(Vector3(0, 35.2, -3.2), Vector3(0.9, 0.09, 0.09), 0.02)
+	# the clock on the tower
+	b.use("porcelain", Color(0.86, 0.82, 0.70))
+	# the nave behind, along +x
+	b.use("ashlar", st.darkened(0.06))
+	b.blocks_sun = true
+	var holes: Array = []
+	for i in 5:
+		holes.append([1.6 + i * 3.2, 3.0 + i * 3.2, 2.2, 7.2])
+	b.wall(Vector2(3.2, -0.6), Vector2(20.0, -0.6), 0, 9.0, holes, 0.4)
+	b.wall(Vector2(20.0, -0.6), Vector2(20.0, -9.0), 0, 9.0)
+	b.use("slate")
+	b.quad(Vector3(3.2, 9.0, -0.3), Vector3(20.3, 9.0, -0.3), Vector3(20.3, 14.5, -5.0), Vector3(3.2, 14.5, -5.0))
+	b.use("ashlar", st.darkened(0.06))
+	b.poly([Vector3(20.0, 9.0, -0.6), Vector3(20.0, 9.0, -9.0), Vector3(20.0, 14.3, -5.0)])
+	b.blocks_sun = false
+	for i in 5:
+		k.glass(Vector3(4.8 + i * 3.2, 2.2, -1.0), Vector3(6.2 + i * 3.2, 7.2, -1.0), 1.0, 0.0, 0.0)
+		b.use("ashlar", st)
+		b.box(Vector3(5.5 + i * 3.2, 4.7, -0.95), Vector3(0.08, 5.0, 0.10), 0.02)
+		for s in [-1.0, 1.0]:                            # the arch heads of the windows
+			b.poly([Vector3(5.5 + i * 3.2 + s * 0.71, 7.21, -0.62), Vector3(5.5 + i * 3.2 + s * 0.71, 5.6, -0.62), Vector3(5.5 + i * 3.2 + s * 0.55, 6.5, -0.62), Vector3(5.5 + i * 3.2, 7.21, -0.62)] if s > 0.0 else
+				[Vector3(5.5 + i * 3.2, 7.21, -0.62), Vector3(5.5 + i * 3.2 - 0.55, 6.5, -0.62), Vector3(5.5 + i * 3.2 - 0.71, 5.6, -0.62), Vector3(5.5 + i * 3.2 - 0.71, 7.21, -0.62)])
+	for i in 6:
+		b.box(Vector3(3.9 + i * 3.2, 3.2, -0.15), Vector3(0.7, 6.4, 0.9), 0.05)
+		b.box(Vector3(3.9 + i * 3.2, 6.7, -0.35), Vector3(0.6, 1.2, 0.5), 0.05)
+	b.use("flagstone")
+	for i in 3:
+		b.box(Vector3(0, 0.075 + i * 0.15, 0.9 - i * 0.32), Vector3(4.6 - i * 0.7, 0.15, 1.4), 0.02)
+	k.wall_lamp(Vector3(-1.9, 3.0, 0.1), 0.9, 6.0)
+	k.wall_lamp(Vector3(1.9, 3.0, 0.1), 0.9, 6.0)
+	b.solid(Vector3(0, 9, -3.2), Vector3(7.4, 18, 6.8))
+	b.solid(Vector3(11.6, 5, -4.8), Vector3(17, 10, 9))
+	_home()
+
+# ---------------------------------------------------------------- the street and the square
+
+func _street() -> void:
+	_ground("dirt", -60.0, 180.0, -70.0, 70.0, -0.09, Color(0.62, 0.62, 0.60), 60.0)   # yards behind the houses
+	_ground("cobble", -2.0, 88.0, -KERB, KERB)
+	_pavement(-2.0, 30.4, NORTH, 1.0)
+	_pavement(33.4, 73.0, NORTH, 1.0)
+	_pavement(76.4, 88.0, NORTH, 1.0)
+	_pavement(-2.0, 88.0, SOUTH, -1.0)
+	b.use("cobble")
+	for x in [[30.4, 33.4], [73.0, 76.4]]:
+		_ground("cobble", x[0], x[1], NORTH, -KERB, 0.0)
+	# north side
+	_north(-2.0)
+	k.house({"w": 6.0, "floors": 3, "layer": "brick_brown", "cols": 2, "door": -1, "roof": "parapet", "pipe": false})
+	_north(4.0)                                           # her house: dark red brick, three steps, a roofed porch
+	k.house({"w": 8.4, "floors": 3, "layer": "brick_red", "tint": Color(0.80, 0.72, 0.72), "cols": 3, "door": 1, "hood": "pediment", "door_paint": Color("2a1512"), "rise": 0.48, "lit": 0.25})
+	_fence_line(4.3, 6.7, -4.35)
+	_fence_line(9.7, 12.1, -4.35)
+	k.wall_lamp(Vector3(7.1, 2.55, NORTH + 0.05), 0.9, 6.0)
+	_north(12.4)
+	k.house({"w": 9.0, "floors": 3, "layer": "ashlar", "tint": Color(0.92, 0.94, 0.95), "cols": 3, "door": 2, "hood": "hood", "door_paint": Color("20343a"), "roof": "mansard", "rise": 0.32})
+	_fence_line(12.8, 18.6, -4.35)
+	_north(21.4)                                          # the bakery, on the corner of the side lane
+	k.house({"w": 9.0, "floors": 3, "layer": "brick_brown", "tint": Color(1.05, 0.98, 0.92), "cols": 3, "hood": "brick", "roof": "mansard",
+		"shop": {"name": "BAKERY", "paint": Color("1f4034"), "awning": [Color("7c1f22"), Color("d8ccb0")], "door": 6.4, "goods": "bread"}})
+	k.planter(Vector3(22.0, WALK, -4.9))
+	b.prop("FarmCrate_Apple", Vector3(29.4, WALK, -5.1), 0.1)
+	b.prop("Barrel_Apples", Vector3(23.4, WALK, -4.9), 0.3, 0.85)
+	_lane()
+	_north(33.4)
+	k.house({"w": 9.2, "floors": 3, "layer": "brick_red", "cols": 3, "door": 0, "hood": "hood", "door_paint": Color("20343a"), "roof": "parapet", "rise": 0.32, "shut": Color("223a34")})
+	_north(42.6)                                          # a shut-up shop between
+	k.house({"w": 8.4, "floors": 3, "layer": "plaster", "tint": Color(0.80, 0.78, 0.70), "cols": 3, "hood": "flat", "roof": "gable",
+		"shop": {"name": "APOTHECARY", "paint": TEAL, "door": 4.2, "goods": "bottles", "open": false}})
+	k.hanging_sign(43.2, 4.6, "", TEAL, Color("c9a35a"))
+	_pub(51.0)
+	_north(63.4)                                          # a tailor
+	k.house({"w": 9.6, "floors": 3, "layer": "ashlar", "tint": Color(0.86, 0.84, 0.80), "cols": 4, "hood": "pediment", "roof": "mansard",
+		"shop": {"name": "TAILOR", "paint": Color("23424a"), "awning": [Color("23525a"), Color("d8ccb0")], "door": 2.2, "goods": "cloth", "open": false}})
+	_alley()
+	_north(76.4)
+	k.house({"w": 9.6, "floors": 4, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "hood", "door_paint": WINE, "roof": "mansard", "rise": 0.32})
+	# south side, seen from the road: houses, shops, a garden with railings and big trees
+	_south(4.0)                                           # the corner by the arch
+	k.house({"w": 6.0, "floors": 3, "layer": "ashlar", "tint": Color(0.84, 0.82, 0.78), "cols": 2, "door": -1, "roof": "parapet", "pipe": false})
+	var sx := 4.0
+	for h in [{"w": 10.0, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "hood", "roof": "mansard", "rise": 0.32, "door_paint": GREEN},
+			{"w": 9.0, "layer": "brick_red", "cols": 3, "hood": "flat", "roof": "parapet", "shop": {"name": "BOOKS", "paint": Color("3a2a1c"), "awning": [Color("3a4a2c"), Color("d8ccb0")], "door": 4.5, "goods": "books"}},
+			{"w": 9.6, "layer": "ashlar", "tint": Color(0.9, 0.9, 0.88), "cols": 4, "door": 3, "hood": "pediment", "roof": "mansard", "rise": 0.32, "door_paint": BLACK}]:
+		sx += h.w
+		_south(sx)
+		h["floors"] = 3
+		k.house(h)
+	_garden(32.6, 50.0)
+	sx = 50.0
+	for h in [{"w": 9.0, "layer": "brick_red", "cols": 3, "door": 0, "hood": "brick", "roof": "gable", "rise": 0.32, "door_paint": Color("20343a"), "shut": Color("3a2420")},
+			{"w": 10.0, "layer": "brick_brown", "cols": 4, "hood": "hood", "roof": "mansard", "shop": {"name": "CLOCKS", "paint": Color("2a1c14"), "door": 5.0, "goods": "bottles", "open": false}},
+			{"w": 9.0, "layer": "ashlar", "cols": 3, "door": 1, "hood": "flat", "roof": "parapet", "rise": 0.32, "door_paint": WINE},
+			{"w": 8.0, "layer": "brick_red", "tint": Color(0.86, 0.8, 0.78), "cols": 3, "door": 2, "hood": "pediment", "roof": "mansard", "rise": 0.32}]:
+		sx += h.w
+		_south(sx)
+		h["floors"] = 3
+		k.house(h)
+	# the west end is closed by an arch between two houses
+	_west_arch(-2.0)
+	_square()
+	# the street's furniture
+	for x in [2.8, 19.8, 36.4, 49.6, 66.0, 84.0]:
+		k.gas_lamp(Vector3(x, WALK, -KERB - 0.35))
+	for x in [11.0, 27.6, 43.0, 58.0, 75.0]:
+		k.gas_lamp(Vector3(x, WALK, KERB + 0.35))
+	for x in [6.0, 17.5, 26.5, 38.8, 56.0, 70.0]:
+		_drain(x, -KERB + 0.25)
+		_drain(x + 5.0, KERB - 0.25)
+	k.tree(Vector3(1.0, WALK, 4.7), 7.4, 0.8)
+	k.tree(Vector3(63.0, WALK, 4.7), 6.8, 0.7)
+	k.bench(Vector3(16.4, WALK, 5.2), PI)
+	k.bench(Vector3(55.0, WALK, 5.2), PI)
+	_stall(29.0, 4.9, PI, Color("b8862f"), Color("dccfb0"), ["FarmCrate_Apple", "FarmCrate_Carrot", "FarmCrate_Apple"])
+	b.prop("Barrel_Apples", Vector3(27.5, WALK, 5.1), 0.2, 0.9)
+	b.prop("Crate_Wooden", Vector3(30.6, WALK, 5.2), 0.3, 0.8)
+	b.solid(Vector3(30.6, 0.4, 5.2), Vector3(0.75, 0.9, 0.75))
+	_cart(45.5, 2.5, PI)
+	b.prop("Barrel", Vector3(50.5, WALK, -5.2), 0.1)
+	b.prop("Barrel", Vector3(62.8, WALK, -5.2), 0.7)
+	b.prop("Crate_Wooden", Vector3(62.1, WALK, -5.25), 0.2, 0.8)
+	b.solid(Vector3(62.5, 0.6, -5.25), Vector3(1.4, 1.2, 0.7))
+	for i in 5:
+		if i != 2:
+			k.bollard(Vector3(87.2, 0.0, -3.0 + i * 1.5))
+	_litter(-1.0, 88.0, -3.3, 3.3, 46)
+	_litter(-1.0, 88.0, 3.0, 3.4, 40)
+	# the story
+	a.spawn("from_house", 8.2, -3.9, 0.35)
+	a.spawn("from_bar", 57.2, -4.2, 0.5)
+	a.spawn("from_bakery", 27.8, -4.5, 0.3)
+	a.use("house_door", 8.2, -4.35, "enter", 1.15, 1.6, Vector3(8.2, 2.0, NORTH + 0.05))
+	a.use("bakery_door", 27.8, -5.1, "enter", 1.0, 1.4, Vector3(27.8, 1.6, NORTH - 0.3))
+	a.use("bar_door", 57.2, -5.0, "enter", 1.05, 1.4, Vector3(57.2, 1.7, NORTH - 0.2))
+	a.use("alley_door", 74.7, -19.0, "look", 1.1, 1.4, Vector3(74.7, 1.5, -20.0))
+	a.trigger("lane", 30.6, -16.0, 33.2, -7.0)
+	a.trigger("alley", 73.0, -21.0, 76.4, -8.5)
+	a.spot("watcher", 69.2, -4.55, -PI * 0.55, WALK)
+	a.spot("vendor", 29.0, 5.45, PI, WALK)
+	a.spot("coachman", 97.2, -8.6, 0.4)
+	a.spot("lamplighter", 49.0, -4.3, 0.6, WALK)
+	a.spot("follower_exit", 62.6, -4.4, 0.0, WALK)
+	a.spot("follower_far", 74.6, -4.6, -PI * 0.5, WALK)
+	a.spot("lane_mouth", 31.9, -5.0, PI)
+	a.spot("lane_hide", 32.4, -8.6, 0.2)
+	a.paths["parasol"] = PackedVector3Array([Vector3(14.0, WALK, 4.5), Vector3(26.0, WALK, 4.3), Vector3(47.0, WALK, 4.5), Vector3(61.0, WALK, 4.3)])
+	a.paths["newspaper"] = PackedVector3Array([Vector3(35.0, WALK, -4.4), Vector3(48.0, WALK, -4.4)])
+	a.paths["gent"] = PackedVector3Array([Vector3(64.0, WALK, 4.4), Vector3(84.0, WALK, 4.5), Vector3(96.0, 0, 9.0), Vector3(84.0, WALK, 4.5)])
+	a.paths["maid"] = PackedVector3Array([Vector3(3.0, WALK, 4.3), Vector3(24.0, WALK, 4.5)])
+	a.paths["widow"] = PackedVector3Array([Vector3(104.0, 0, -13.0), Vector3(108.0, 0, -3.0), Vector3(118.0, 0, 4.0), Vector3(108.0, 0, -3.0)])
+	a.paths["dog"] = PackedVector3Array([Vector3(92.0, 0, 8.0), Vector3(101.0, 0, 11.0), Vector3(112.0, 0, 9.0), Vector3(101.0, 0, 7.0)])
+	a.bounds = AABB(Vector3(-1.5, -1, -21), Vector3(126, 12, 42))
+	a.look = {"fog": 0.0085, "mist": 0.020, "cover": 0.50, "wet": 0.75, "rain": 0.0, "leaves": 1.0, "wind": 1.0, "fog_low": 0.0, "sun": 1.0, "exposure": 1.0, "night_exposure": 1.45}
+
+## The Crooked Lantern: dark green front, bay window, a lantern hanging askew.
+func _pub(x: float) -> void:
+	_north(x)
+	k.house({"w": 12.4, "floors": 3, "layer": "brick_brown", "tint": Color(0.86, 0.78, 0.74), "cols": 4, "hood": "hood", "roof": "gable", "lit": 0.7,
+		"shop": {"name": "THE CROOKED LANTERN", "paint": Color("17332a"), "awning": [Color("1f4a38"), Color("d8ccb0")], "door": 6.2, "goods": "bottles", "gold": Color("e0b45c")}})
+	b.use("iron", IRON)
+	k.hanging_sign(1.0, 4.35, "", Color("17332a"), Color("e0b45c"))
+	b.tube([Vector3(11.4, 4.5, 0), Vector3(11.4, 4.5, 1.15)], 0.024, 0.02, 6)
+	b.tube([Vector3(11.4, 4.5, 1.05), Vector3(11.44, 4.22, 1.09)], 0.008, 0.008, 4)
+	var keep: Transform3D = b.xf
+	b.xf = keep * Transform3D(Basis(Vector3(0, 0, 1), 0.24), Vector3(11.40, 3.66, 1.08))
+	k.lantern(Vector3.ZERO, 0.17, 0.25, 0.46)
+	b.xf = keep
+	k.lamp(Vector3(11.3, 3.75, 1.25), 1.5, 8.5, Color("ff9a48"))
+	for s in [4.4, 8.0]:
+		k.wall_lamp(Vector3(s, 2.6, 0.16), 0.8, 5.5)
+	_home()
+
+func _lane() -> void:                                     # the side lane by the bakery: three metres wide, blind
+	b.use("cobble")
+	_ground("cobble", 30.4, 33.4, -17.5, NORTH, 0.0, Color(0.8, 0.8, 0.8))
+	b.use("brick_red", Color(0.62, 0.56, 0.56))
+	b.blocks_sun = true
+	b.wall(Vector2(30.4, -17.5), Vector2(33.4, -17.5), 0, 8.0)
+	b.blocks_sun = false
+	b.solid(Vector3(31.9, 3, -17.7), Vector3(3.4, 6, 0.4))
+	b.prop("Crate_Wooden", Vector3(30.95, 0, -13.5), 0.1)
+	b.prop("Crate_Wooden", Vector3(30.9, 0.86, -13.5), 0.4, 0.85)
+	b.prop("Barrel", Vector3(30.9, 0, -14.6), 0.4)
+	b.prop("Bucket_Wooden_1", Vector3(33.0, 0, -11.0), 0.4)
+	b.solid(Vector3(30.9, 0.8, -14.0), Vector3(0.9, 1.6, 2.0))
+	b.use("iron", IRON)
+	b.tube([Vector3(33.30, 0, -12.0), Vector3(33.30, 8.0, -12.0)], 0.05, 0.05, 7)
+	k.wall_lamp(Vector3(31.9, 3.0, -17.48), 0.55, 5.5)
+	k.ivy(30.6, 33.2, 0.2, 5.0, -17.44, 0.7)
+	b.use("cloth", Color(0.70, 0.68, 0.60))                # washing between the walls
+	b.tube([Vector3(30.4, 5.2, -10.5), Vector3(31.9, 5.02, -10.5), Vector3(33.4, 5.2, -10.5)], 0.007, 0.007, 4)
+	for i in 4:
+		var x := 30.8 + i * 0.58
+		b.use("cloth", [Color(0.72, 0.70, 0.62), Color(0.42, 0.47, 0.50), Color(0.70, 0.66, 0.56), Color(0.45, 0.28, 0.24)][i])
+		b.quad(Vector3(x, 4.35, -10.48), Vector3(x + 0.46, 4.38, -10.46), Vector3(x + 0.46, 5.06, -10.5), Vector3(x, 5.08, -10.5))
+		b.quad(Vector3(x + 0.46, 4.38, -10.47), Vector3(x, 4.35, -10.49), Vector3(x, 5.08, -10.51), Vector3(x + 0.46, 5.06, -10.51))
+
+func _alley() -> void:                                    # where something wakes
+	_ground("cobble", 73.0, 76.4, -20.5, NORTH, 0.0, Color(0.72, 0.74, 0.74))
+	b.use("brick_brown", Color(0.62, 0.58, 0.56))
+	b.blocks_sun = true
+	b.wall(Vector2(73.0, -20.5), Vector2(76.4, -20.5), 0, 9.0, [[1.15, 2.25, 0.0, 2.3]], 0.25)
+	b.wall(Vector2(73.0, -20.5), Vector2(73.0, -14.6), 0, 9.0)
+	b.wall(Vector2(76.4, -14.6), Vector2(76.4, -20.5), 0, 9.0)
+	b.blocks_sun = false
+	k.at(74.7, 0, -20.5)
+	k.door(0, 0, 1.10, 2.3, Color("1d1512"), -0.2, false)
+	_home()
+	b.solid(Vector3(74.7, 3, -20.7), Vector3(3.6, 6, 0.4))
+	b.solid(Vector3(72.8, 3, -17.5), Vector3(0.4, 6, 6.2))
+	b.solid(Vector3(76.6, 3, -17.5), Vector3(0.4, 6, 6.2))
+	# an arch across the mouth, a stair of iron, bins and old barrels
+	b.use("brick_brown", Color(0.72, 0.66, 0.62))
+	for i in 11:
+		var t := PI * i / 10.0
+		b.box(Vector3(74.7 + cos(t) * 1.62, 3.0 + sin(t) * 0.95, -8.0), Vector3(0.42, 0.40, 0.5), 0.0, Basis(Vector3(0, 0, 1), t))
+	b.wall(Vector2(73.0, -7.75), Vector2(76.4, -7.75), 4.0, 5.2)
+	b.wall(Vector2(76.4, -8.25), Vector2(73.0, -8.25), 4.0, 5.2)
+	b.prop("Barrel", Vector3(73.5, 0, -10.2), 0.3)
+	b.prop("Barrel", Vector3(73.45, 0, -11.0), 1.3, 0.95)
+	b.prop("Crate_Wooden", Vector3(75.9, 0, -13.0), 0.2, 0.9)
+	b.prop("Crate_Wooden", Vector3(75.85, 0.77, -13.0), 0.5, 0.75)
+	b.prop("Bag", Vector3(75.95, 0, -14.1), 0.8)
+	b.solid(Vector3(73.45, 0.45, -10.6), Vector3(0.8, 0.9, 1.6))
+	b.solid(Vector3(75.95, 0.7, -13.4), Vector3(0.9, 1.4, 1.9))
+	b.use("iron", IRON)
+	for i in 12:
+		b.box(Vector3(73.42, 2.4 + i * 0.22, -13.6 - i * 0.24), Vector3(0.75, 0.03, 0.22), 0.0)
+	b.tube([Vector3(73.80, 3.3, -13.5), Vector3(73.80, 5.9, -16.4)], 0.02, 0.02, 6)
+	b.tube([Vector3(76.30, 0, -9.6), Vector3(76.30, 9, -9.6)], 0.05, 0.05, 7)
+	k.wall_lamp(Vector3(74.7, 2.95, -20.45), 0.75, 6.5)
+	k.ivy(73.1, 74.0, 2.0, 7.0, -20.44, 0.9)
+	_litter(73.2, 76.2, -20.0, -7.0, 9)
+	b.prop("Rope_1", Vector3(75.4, 0.02, -16.2), 0.3)
+
+func _garden(x0: float, x1: float) -> void:               # the little park behind its railings
+	_ground("grass", x0, x1, SOUTH + 0.1, 22.0, WALK, Color(0.80, 0.80, 0.76))
+	_fence_line(x0 + 0.1, x1 - 0.1, SOUTH + 0.1)
+	b.use("ashlar", Color(0.70, 0.70, 0.68))
+	for x in [x0 + 0.1, (x0 + x1) * 0.5 - 1.2, (x0 + x1) * 0.5 + 1.2, x1 - 0.1]:
+		b.box(Vector3(x, 0.95, SOUTH + 0.1), Vector3(0.42, 1.7, 0.42), 0.03)
+		b.box(Vector3(x, 1.85, SOUTH + 0.1), Vector3(0.56, 0.12, 0.56), 0.03)
+		b.lathe(Vector3(x, 1.91, SOUTH + 0.1), [Vector2(0.10, 0), Vector2(0.20, 0.12), Vector2(0.20, 0.22), Vector2(0.09, 0.36), Vector2(0, 0.40)], 10)
+	k.tree(Vector3(x0 + 3.2, WALK, 8.6), 9.5, 1.0)
+	k.tree(Vector3(x0 + 9.0, WALK, 10.4), 11.0, 1.0)
+	k.tree(Vector3(x1 - 2.6, WALK, 8.2), 9.0, 0.9)
+	for i in 26:
+		k.grass(Vector3(k.rng.randf_range(x0 + 0.4, x1 - 0.4), WALK, k.rng.randf_range(6.3, 12.0)), k.rng.randf_range(0.35, 0.7), 3 if i % 4 else 4)
+	for i in 8:
+		k.leaf_ball(Vector3(x0 + 1.0 + i * 2.2, WALK + 0.45, 6.9), 0.55, 12, 1, Color(0.72, 0.85, 0.70), 0.34)
+	for i in 16:
+		k.fallen(Vector3(k.rng.randf_range(x0, x1), WALK, k.rng.randf_range(6.2, 11.0)), 0.9)
+	b.solid(Vector3((x0 + x1) * 0.5, 1.5, 22.0), Vector3(x1 - x0, 3, 0.4))
+	_far_row(x0 - 3.0, x1 + 3.0, 21.5, PI, 11.0, 0.5)
+
+func _west_arch(x: float) -> void:
+	var keep: Transform3D = b.xf
+	b.xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x, 0, 6.0))
+	b.use("ashlar", Color(0.74, 0.74, 0.72))
+	b.blocks_sun = true
+	b.wall(Vector2(0, 0), Vector2(12.0, 0), 0, 11.0, [[4.0, 8.0, 0.0, 4.4], [1.3, 2.4, 6.2, 8.2], [5.4, 6.6, 6.2, 8.2], [9.6, 10.7, 6.2, 8.2]], 0.8)
+	b.blocks_sun = false
+	for i in 13:
+		var t := PI * i / 12.0
+		b.box(Vector3(6.0 + cos(t) * 2.15, 3.1 + sin(t) * 1.45, 0.05), Vector3(0.42, 0.48, 0.30), 0.02, Basis(Vector3(0, 0, 1), t))
+	for q in [1.85, 6.0, 10.15]:
+		k.glass(Vector3(q - 0.55, 6.2, -0.4), Vector3(q + 0.55, 8.2, -0.4), 1.0)
+	b.sweep(Vector3(0, 10.6, 0), Vector3(12.0, 10.6, 0), Vector3(0, 0, 1), [Vector2(0, 0), Vector2(0.1, 0.05), Vector2(0.3, 0.25), Vector2(0.3, 0.42), Vector2(0, 0.5)])
+	b.use("iron", Color(0.34, 0.35, 0.37))                 # the gate in the arch, shut
+	for i in 24:
+		b.tube([Vector3(4.1 + i * 0.165, 0, -0.5), Vector3(4.1 + i * 0.165, 4.3, -0.5)], 0.016, 0.016, 5)
+	for y in [0.3, 1.8, 3.1]:
+		b.box(Vector3(6.0, y, -0.5), Vector3(4.0, 0.05, 0.05))
+	b.solid(Vector3(6.0, 3, -0.4), Vector3(12, 6, 0.9))
+	k.wall_lamp(Vector3(3.2, 2.7, 0.0), 0.9, 6.0)
+	k.wall_lamp(Vector3(8.8, 2.7, 0.0), 0.9, 6.0)
+	b.xf = keep
+	_ground("cobble", -14.0, -2.0, -3.0, 3.0)
+
+func _square() -> void:
+	_ground("cobble", 88.0, 125.0, -21.0, 21.0)
+	b.use("flagstone")
+	for i in 24:                                           # a ring of slabs round the fountain
+		var t := TAU * i / 24.0
+		var u := TAU * (i + 1) / 24.0
+		for r in [[4.2, 5.4]]:
+			b.quad(Vector3(105 + cos(u) * r[0], 0.006, sin(u) * r[0]), Vector3(105 + cos(t) * r[0], 0.006, sin(t) * r[0]), Vector3(105 + cos(t) * r[1], 0.006, sin(t) * r[1]), Vector3(105 + cos(u) * r[1], 0.006, sin(u) * r[1]))
+	_fountain(105.0, 0.0)
+	_church(104.0, -20.5)
+	# houses round the square
+	_north(88.0, -20.5)
+	k.house({"w": 9.0, "floors": 4, "layer": "ashlar", "cols": 3, "door": 1, "hood": "pediment", "roof": "mansard", "door_paint": GREEN, "rise": 0.32})
+	k.at(86.1, 0, -5.8, PI * 0.5)                          # the west side north of the street
+	b.xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(88.0, 0, -5.8))
+	k.house({"w": 14.7, "floors": 3, "layer": "brick_brown", "cols": 5, "door": 2, "hood": "hood", "roof": "mansard", "depth": 1.9, "rise": 0.32, "door_paint": Color("20343a")})
+	b.xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(88.0, 0, 20.5))
+	k.house({"w": 14.7, "floors": 3, "layer": "brick_red", "cols": 5, "hood": "flat", "roof": "parapet", "depth": 2.0,
+		"shop": {"name": "TEA ROOM", "paint": Color("3a2420"), "awning": [Color("6a3a24"), Color("dccfb0")], "door": 7.3, "goods": "bread"}})
+	for i in 4:
+		k.at(97.2 + i * 9.4, 0, 20.5, PI)
+		k.house([{"w": 9.2, "floors": 4, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "pediment", "roof": "mansard", "rise": 0.32},
+			{"w": 9.4, "floors": 3, "layer": "ashlar", "cols": 3, "hood": "hood", "roof": "mansard", "shop": {"name": "FLOWERS", "paint": Color("2c4438"), "awning": [Color("2f5a48"), Color("dccfb0")], "door": 4.7}},
+			{"w": 9.4, "floors": 4, "layer": "brick_red", "cols": 3, "door": 0, "hood": "brick", "roof": "gable", "rise": 0.32, "shut": Color("223a34")},
+			{"w": 9.4, "floors": 3, "layer": "brick_brown", "cols": 3, "door": 2, "hood": "flat", "roof": "parapet", "rise": 0.32}][i])
+	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(125.0, 0, -9.0))
+	k.house({"w": 10.0, "floors": 4, "layer": "ashlar", "cols": 4, "door": 1, "hood": "pediment", "roof": "mansard", "rise": 0.32})
+	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(125.0, 0, 1.0))
+	k.house({"w": 10.0, "floors": 3, "layer": "brick_red", "cols": 3, "door": 1, "hood": "hood", "roof": "mansard", "rise": 0.32})
+	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(125.0, 0, 11.0))
+	k.house({"w": 9.6, "floors": 4, "layer": "brick_brown", "cols": 3, "door": 0, "hood": "flat", "roof": "parapet", "rise": 0.32})
+	_home()
+	# the great tree on its round of earth
+	b.use("ashlar", Color(0.70, 0.70, 0.68))
+	b.lathe(Vector3(116.0, 0, 8.6), [Vector2(1.7, 0), Vector2(1.7, 0.42), Vector2(1.4, 0.42), Vector2(1.4, 0.30)], 20)
+	b.use("dirt", Color(0.7, 0.65, 0.6))
+	b.lathe(Vector3(116.0, 0.31, 8.6), [Vector2(1.42, 0), Vector2(0, 0.06)], 20)
+	b.solid(Vector3(116.0, 0.3, 8.6), Vector3(3.0, 0.7, 3.0))
+	k.tree(Vector3(116.0, 0.3, 8.6), 13.0, 1.0, Color(1.0, 0.92, 0.82), true, 3)
+	for i in 5:
+		k.grass(Vector3(116.0 + k.rng.randf_range(-1.1, 1.1), 0.34, 8.6 + k.rng.randf_range(-1.1, 1.1)), 0.5)
+	for p in [[98.0, -4.6], [98.0, 4.6], [112.0, -4.6], [112.0, 4.6]]:
+		k.gas_lamp(Vector3(p[0], 0, p[1]))
+	for q in [[105.0, 6.6, 0.0], [99.0, 0.0, PI * 0.5], [111.0, 0.0, -PI * 0.5], [116.0, 11.4, PI]]:
+		k.bench(Vector3(q[0], 0, q[1]), q[2])
+	_carriage(96.0, -10.6, 0.0)
+	_stall(100.5, 14.6, PI * 0.9, Color("2f5a48"), Color("dccfb0"), ["FarmCrate_Carrot", "FarmCrate_Apple", "FarmCrate_Empty"])
+	_stall(107.5, 15.0, PI, Color("7c1f22"), Color("dccfb0"), ["FarmCrate_Apple", "FarmCrate_Empty", "FarmCrate_Carrot"])
+	b.prop("Barrel_Apples", Vector3(102.4, 0, 14.6), 0.0)
+	_litter(89.0, 124.0, -14.0, 18.0, 60)
+	b.solid(Vector3(125.3, 2, 0), Vector3(0.6, 4, 42))
+	b.solid(Vector3(106.0, 2, 21.0), Vector3(40, 4, 1.0))
+	b.solid(Vector3(97.0, 2, -21.0), Vector3(20, 4, 1.0))
+
+# ---------------------------------------------------------------- the harbor at night
+
+func _harbor() -> void:
+	const L := 104.0
+	_ground("cobble", -4.0, L, -6.4, 4.4, 0.0, Color(0.92, 0.95, 0.95))
+	b.use("ashlar", Color(0.58, 0.60, 0.60))               # the edge of the quay
+	for i in 72:
+		b.box(Vector3(-4.0 + 1.5 * (i + 0.5), 0.02, 4.75), Vector3(1.48, 0.20, 0.72), 0.03)
+	b.quad(Vector3(-4, -3.0, 5.1), Vector3(L, -3.0, 5.1), Vector3(L, 0.05, 5.1), Vector3(-4, 0.05, 5.1))
+	b.solid(Vector3(L * 0.5, 1.0, 5.2), Vector3(L + 12, 2.2, 0.4))
+	b.mat = "water"
+	b.tint(Color.WHITE)
+	for i in 12:
+		for j in 8:
+			b.quad(Vector3(-30 + i * 14.0, -1.25, 5.1 + (j + 1) * 9.0), Vector3(-16 + i * 14.0, -1.25, 5.1 + (j + 1) * 9.0), Vector3(-16 + i * 14.0, -1.25, 5.1 + j * 9.0), Vector3(-30 + i * 14.0, -1.25, 5.1 + j * 9.0))
+	b.mat = "s"
+	for i in 17:                                            # mooring posts
+		var x := 1.0 + i * 6.0
+		b.use("iron", Color(0.36, 0.38, 0.40))
+		b.lathe(Vector3(x, 0.1, 4.55), [Vector2(0.17, 0), Vector2(0.17, 0.05), Vector2(0.11, 0.10), Vector2(0.10, 0.34), Vector2(0.19, 0.42), Vector2(0.19, 0.48), Vector2(0.10, 0.54), Vector2(0, 0.55)], 10)
+	# warehouses, customs house, sheds
+	_warehouse(-4.0, 15.0, 9.5, "brick_brown", "ROPE & TAR")
+	_warehouse(11.0, 12.0, 8.0, "brick_red", "")
+	_sheds(23.5, 34.0)
+	_customs(35.0)
+	_warehouse(50.0, 14.0, 10.0, "brick_brown", "GRAIN")
+	_warehouse(64.4, 12.0, 8.5, "brick_red", "SALT FISH")
+	_north(76.8, -6.4)
+	b.wet = 1.0
+	k.at(76.8, 0, -6.4)
+	k.house({"w": 8.4, "floors": 3, "layer": "ashlar", "tint": Color(0.75, 0.78, 0.78), "cols": 3, "door": 1, "hood": "flat", "roof": "gable", "lit": 0.4, "rise": 0.32})
+	k.at(85.4, 0, -6.4)                                     # the cigar shop
+	k.house({"w": 8.2, "floors": 2, "layer": "brick_brown", "tint": Color(0.92, 0.82, 0.76), "cols": 3, "hood": "hood", "roof": "mansard", "lit": 0.3,
+		"shop": {"name": "CIGARS", "paint": GREEN, "awning": [Color("7a4a1c"), Color("d8c8a0")], "door": 4.1, "goods": "cigars", "gold": Color("e6b04e")}})
+	k.hanging_sign(0.7, 4.2, "", GREEN, Color("e6b04e"))
+	k.wall_lamp(Vector3(2.7, 2.65, 0.16), 1.0, 6.5)
+	k.wall_lamp(Vector3(5.5, 2.65, 0.16), 1.0, 6.5)
+	k.at(93.8, 0, -6.4)
+	k.house({"w": 10.2, "floors": 3, "layer": "brick_red", "tint": Color(0.7, 0.66, 0.66), "cols": 3, "door": -1, "hood": "flat", "roof": "parapet", "lit": 0.2})
+	_home()
+	b.use("rubble", Color(0.7, 0.7, 0.7))
+	b.wall(Vector2(L, -6.4), Vector2(L, 5.0), 0, 5.0)
+	b.solid(Vector3(L + 0.2, 2, 0), Vector3(0.4, 5, 14))
+	b.wall(Vector2(-4.0, 5.0), Vector2(-4.0, -6.4), 0, 6.0)
+	b.solid(Vector3(-4.2, 2, 0), Vector3(0.4, 5, 14))
+	for x in [4.0, 17.0, 30.0, 44.0, 58.0, 71.0, 83.0, 96.0]:
+		k.gas_lamp(Vector3(x, 0, 3.2 if int(x) % 2 == 0 else -5.6), 1.1)
+	# what ships leave behind
+	var heaps := [[8.0, -4.9], [21.0, 3.0], [27.5, -4.6], [38.0, 3.1], [48.5, -5.0], [54.5, 3.0], [66.0, -5.0], [75.0, 3.0]]
+	for i in heaps.size():
+		var hx: float = heaps[i][0]
+		var hz: float = heaps[i][1]
+		match i % 4:
+			0:
+				b.prop("Crate_Wooden", Vector3(hx, 0, hz), 0.1, 1.1)
+				b.prop("Crate_Wooden", Vector3(hx + 1.0, 0, hz + 0.05), -0.1, 1.05)
+				b.prop("Crate_Wooden", Vector3(hx + 0.45, 0.96, hz), 0.35)
+				b.solid(Vector3(hx + 0.5, 0.9, hz), Vector3(2.0, 1.8, 1.0))
+			1:
+				for q in [[0.0, 0.0], [0.75, 0.05], [0.35, -0.65]]:
+					b.prop("Barrel", Vector3(hx + q[0], 0, hz + q[1]), q[0] * 3.0)
+				b.prop("Barrel", Vector3(hx + 0.38, 0.9, hz - 0.18), 0.4)
+				b.prop("Rope_2", Vector3(hx + 1.7, 0.02, hz), 0.3, 1.2)
+				b.solid(Vector3(hx + 0.4, 0.9, hz - 0.2), Vector3(1.6, 1.8, 1.4))
+			2:
+				_net(hx, hz)
+				b.prop("Bag", Vector3(hx + 1.4, 0, hz), 0.3)
+				b.prop("Bag", Vector3(hx + 1.9, 0, hz + 0.25), 1.3, 0.9)
+				b.solid(Vector3(hx + 0.6, 0.4, hz), Vector3(2.8, 0.8, 1.1))
+			3:
+				b.prop("Crate_Metal", Vector3(hx, 0, hz), 0.2)
+				b.prop("Chain_Coil", Vector3(hx + 1.2, 0, hz), 0.4)
+				b.prop("Rope_3", Vector3(hx - 1.2, 0.03, hz), 0.4)
+				b.solid(Vector3(hx, 0.5, hz), Vector3(1.0, 1.0, 1.0))
+	_cart(61.0, -3.4, 0.2)
+	_crane(26.0, 4.2)
+	_ship(12.0, 13.0, 0.05, 1.0)
+	_ship(52.0, 15.5, PI + 0.06, 1.15)
+	_ship(86.0, 14.0, 0.02, 0.9)
+	_boat(33.0, 7.0, 0.2)
+	_boat(36.5, 7.4, -0.15)
+	_boat(69.0, 7.1, 0.1)
+	_jetty(40.0, 43.0, 12.0)
+	_jetty(73.0, 75.6, 10.0)
+	_far_row(-40.0, 150.0, 78.0, PI, 13.0, 0.5)            # lights over the water
+	_litter(0.0, 100.0, -6.0, 4.0, 18)
+	a.spawn("from_city", 0.8, -1.0, PI * 0.5)
+	a.spawn("from_shop", 89.5, -4.6, 0.0)
+	a.use("cigar_door", 89.5, -5.6, "enter", 1.1, 1.5, Vector3(89.5, 1.7, -6.8))
+	a.trigger("sense1", 12.0, -7, 14.0, 6)
+	a.trigger("sense2", 31.0, -7, 33.0, 6)
+	a.trigger("sense3", 50.0, -7, 52.0, 6)
+	a.trigger("sense4", 69.0, -7, 71.0, 6)
+	a.spot("docker_0", 24.4, 2.6, -2.2)
+	a.spot("docker_1", 57.0, -4.8, 0.4)
+	a.bounds = AABB(Vector3(-3.5, -1, -6.2), Vector3(107, 8, 11))
+	a.look = {"fog": 0.030, "mist": 0.050, "cover": 0.52, "wet": 1.0, "rain": 0.55, "leaves": 0.0, "wind": 1.2, "fog_night": Color("213f4a"), "fog_low": 0.0, "exposure": 1.0, "night_exposure": 1.75, "moon": 1.4, "amb_out": 1.9}
+
+func _warehouse(x: float, w: float, h: float, layer: String, text: String) -> void:
+	k.at(x, 0, -6.4)
+	var n := int(w / 3.4)
+	var holes: Array = [[w * 0.5 - 1.5, w * 0.5 + 1.5, 0.0, 3.2]]
+	for i in n:
+		var cx := w / n * (i + 0.5)
+		holes.append([cx - 0.65, cx + 0.65, 4.9, 6.5])
+		if absf(cx - w * 0.5) > 2.4:
+			holes.append([cx - 0.65, cx + 0.65, 1.4, 2.9])
+	b.use(layer, Color(0.78, 0.74, 0.72))
+	b.blocks_sun = true
+	b.wall(Vector2(0, 0), Vector2(w, 0), 0, h, holes, 0.25)
+	b.wall(Vector2(w, 0), Vector2(w, -8), 0, h)
+	b.wall(Vector2(0, -8), Vector2(0, 0), 0, h)
+	b.poly([Vector3(0, h, 0), Vector3(w, h, 0), Vector3(w * 0.5, h + w * 0.26, 0)])
+	b.use("slate")
+	b.quad(Vector3(-0.3, h - 0.15, -8), Vector3(-0.3, h - 0.15, 0.3), Vector3(w * 0.5, h + w * 0.26 + 0.1, 0.3), Vector3(w * 0.5, h + w * 0.26 + 0.1, -8))
+	b.quad(Vector3(w + 0.3, h - 0.15, 0.3), Vector3(w + 0.3, h - 0.15, -8), Vector3(w * 0.5, h + w * 0.26 + 0.1, -8), Vector3(w * 0.5, h + w * 0.26 + 0.1, 0.3))
+	b.blocks_sun = false
+	k.lit = 0.3
+	for q in holes.slice(1):
+		k.glass(Vector3(q[0], q[2], -0.2), Vector3(q[1], q[3], -0.2), -1.0, 0.0, 0.0)
+		b.use("iron", IRON)
+		for j in 3:
+			b.box(Vector3(lerpf(q[0], q[1], (j + 1) / 4.0), (q[2] + q[3]) * 0.5, -0.18), Vector3(0.03, 1.6, 0.03))
+		b.box(Vector3((q[0] + q[1]) * 0.5, (q[2] + q[3]) * 0.5, -0.18), Vector3(1.3, 0.03, 0.03))
+		b.use("ashlar", Color(0.7, 0.7, 0.68))
+		b.box(Vector3((q[0] + q[1]) * 0.5, q[2] - 0.08, 0.04), Vector3(1.55, 0.14, 0.20), 0.02)
+	b.use("deck", Color(0.46, 0.38, 0.32))
+	for s in [-1.0, 1.0]:                                   # sliding doors with their cross beams
+		b.box(Vector3(w * 0.5 + s * 0.76, 1.6, -0.22), Vector3(1.50, 3.2, 0.08), 0.01)
+		b.box(Vector3(w * 0.5 + s * 0.76, 1.6, -0.17), Vector3(0.16, 3.4, 0.05), 0.0, Basis(Vector3(0, 0, 1), s * 0.42))
+	b.use("iron", IRON)
+	b.box(Vector3(w * 0.5, 3.32, 0.05), Vector3(3.6, 0.09, 0.10), 0.01)
+	b.use("varnish", Color(0.26, 0.18, 0.13))               # the hoist beam in the gable
+	b.box(Vector3(w * 0.5, h + 0.5, 0.7), Vector3(0.22, 0.24, 1.8), 0.02)
+	b.use("iron", IRON)
+	b.tube([Vector3(w * 0.5, h + 0.4, 1.4), Vector3(w * 0.5, h - 2.0, 1.4)], 0.012, 0.012, 5)
+	if text != "":
+		b.use("paintwood", Color(0.12, 0.15, 0.15))
+		b.box(Vector3(w * 0.5, 3.95, 0.04), Vector3(4.6, 0.62, 0.06), 0.01)
+		k.sign_text(text, Vector3(w * 0.5, 3.95, 0.075), 0.40, Color(0.80, 0.74, 0.60))
+	b.solid(Vector3(w * 0.5, 4, -4), Vector3(w, 8, 8))
+	_home()
+
+func _sheds(x0: float, x1: float) -> void:
+	var x := x0
+	var i := 0
+	while x < x1 - 1.0:
+		var w := 3.4
+		k.at(x, 0, -6.6 - 0.5 * (i % 2))
+		b.use("deck", [Color(0.42, 0.50, 0.50), Color(0.55, 0.44, 0.36), Color(0.40, 0.42, 0.38)][i % 3])
+		b.wall(Vector2(0, 0), Vector2(w, 0), 0, 3.0, [[w * 0.5 - 0.5, w * 0.5 + 0.5, 0, 2.1]], 0.1)
+		b.wall(Vector2(w, 0), Vector2(w, -4), 0, 3.0)
+		b.wall(Vector2(0, -4), Vector2(0, 0), 0, 3.0)
+		b.poly([Vector3(0, 3.0, 0), Vector3(w, 3.0, 0), Vector3(w * 0.5, 4.3, 0)])
+		b.box(Vector3(w * 0.5, 1.05, -0.12), Vector3(1.0, 2.1, 0.06), 0.01)
+		b.use("slate", Color(0.8, 0.8, 0.85))
+		b.quad(Vector3(-0.2, 2.85, -4), Vector3(-0.2, 2.85, 0.25), Vector3(w * 0.5, 4.38, 0.25), Vector3(w * 0.5, 4.38, -4))
+		b.quad(Vector3(w + 0.2, 2.85, 0.25), Vector3(w + 0.2, 2.85, -4), Vector3(w * 0.5, 4.38, -4), Vector3(w * 0.5, 4.38, 0.25))
+		b.solid(Vector3(w * 0.5, 1.5, -2), Vector3(w, 3, 4))
+		b.prop("Bucket_Wooden_1", Vector3(w - 0.4, 0, 0.35), 0.4)
+		x += w + 0.25
+		i += 1
+	_home()
+
+func _customs(x: float) -> void:                           # the stone customs house: arcade, columns, a clock
+	k.at(x, 0, -6.4)
+	var w := 14.4
+	var holes: Array = []
+	for i in 5:
+		holes.append([1.0 + i * 2.65, 2.7 + i * 2.65, 0.0, 3.3])
+		holes.append([1.2 + i * 2.65, 2.5 + i * 2.65, 5.0, 7.4])
+	b.use("ashlar", Color(0.80, 0.82, 0.82))
+	b.wall(Vector2(0, 0), Vector2(w, 0), 0, 9.0, holes, 0.5)
+	b.wall(Vector2(w, 0), Vector2(w, -8), 0, 9.0)
+	b.wall(Vector2(0, -8), Vector2(0, 0), 0, 9.0)
+	for i in 5:
+		k.glass(Vector3(1.0 + i * 2.65, 0.0, -0.45), Vector3(2.7 + i * 2.65, 3.3, -0.45), 0.0, 0.0, 0.0)
+		k.glass(Vector3(1.2 + i * 2.65, 5.0, -0.4), Vector3(2.5 + i * 2.65, 7.4, -0.4), 1.0 if i in [1, 3] else 0.0, 0.3, 0.0)
+		b.use("ashlar", Color(0.86, 0.87, 0.86))
+		k.surround(1.85 + i * 2.65, 5.0, 1.3, 2.4, "pediment", Color(0.62, 0.62, 0.60))
+	for i in 6:
+		b.use("ashlar", Color(0.86, 0.87, 0.86), 0.6)
+		b.lathe(Vector3(0.52 + i * 2.65, 0, 0.35), [Vector2(0.34, 0), Vector2(0.34, 0.25), Vector2(0.26, 0.32), Vector2(0.22, 3.6), Vector2(0.32, 3.78), Vector2(0.36, 3.95)], 14)
+		b.solid(Vector3(0.52 + i * 2.65, 1.5, 0.35), Vector3(0.6, 3, 0.6))
+	b.use("ashlar", Color(0.80, 0.82, 0.82))
+	b.box(Vector3(w * 0.5, 4.18, 0.30), Vector3(w + 0.2, 0.46, 0.85), 0.03)
+	b.sweep(Vector3(0, 8.7, 0), Vector3(w, 8.7, 0), Vector3(0, 0, 1), [Vector2(0, 0), Vector2(0.1, 0.05), Vector2(0.45, 0.3), Vector2(0.45, 0.5), Vector2(0, 0.6)])
+	b.poly([Vector3(w * 0.5 - 3.6, 9.2, 0.3), Vector3(w * 0.5 + 3.6, 9.2, 0.3), Vector3(w * 0.5, 11.0, 0.3)])
+	b.use("slate")
+	b.quad(Vector3(0, 9.2, 0.2), Vector3(w, 9.2, 0.2), Vector3(w, 11.6, -4), Vector3(0, 11.6, -4))
+	k.sign_text("CUSTOMS", Vector3(w * 0.5, 4.18, 0.735), 0.36, Color(0.16, 0.17, 0.18))
+	k.wall_lamp(Vector3(0.95, 2.6, 0.4), 0.9, 6.0)
+	k.wall_lamp(Vector3(w - 0.95, 2.6, 0.4), 0.9, 6.0)
+	b.solid(Vector3(w * 0.5, 4, -4), Vector3(w, 8, 8))
+	_home()
+
+func _net(x: float, z: float) -> void:
+	b.use("sack", Color(0.42, 0.46, 0.40))
+	b.lathe(Vector3(x, 0, z), [Vector2(0.75, 0), Vector2(0.70, 0.12), Vector2(0.50, 0.30), Vector2(0.26, 0.42), Vector2(0, 0.46)], 12)
+	b.use("varnish", Color(0.62, 0.34, 0.16))
+	for i in 7:
+		var t := i * 0.95
+		b.lathe(Vector3(x + cos(t) * 0.52, 0.22 + 0.04 * (i % 3), z + sin(t) * 0.5), [Vector2(0, 0), Vector2(0.06, 0.02), Vector2(0.075, 0.065), Vector2(0.05, 0.11), Vector2(0, 0.125)], 8)
+
+func _crane(x: float, z: float) -> void:
+	k.at(x, 0, z)
+	b.use("deck", Color(0.42, 0.36, 0.31))
+	b.box(Vector3(0, 0.4, -0.3), Vector3(1.6, 0.8, 1.2), 0.03)
+	b.tube([Vector3(0, 0.6, -0.3), Vector3(0, 6.6, -0.3)], 0.20, 0.15, 9)
+	b.tube([Vector3(0, 2.2, -0.3), Vector3(0.0, 7.6, 4.2)], 0.13, 0.09, 8)
+	b.use("iron", IRON)
+	b.tube([Vector3(0, 6.5, -0.3), Vector3(0, 7.55, 4.15)], 0.02, 0.02, 5)
+	b.tube([Vector3(0, 7.5, 4.15), Vector3(0, 2.4, 4.15)], 0.016, 0.016, 5)
+	b.tube([Vector3(0, 2.4, 4.15), Vector3(0.09, 2.22, 4.15), Vector3(0, 2.10, 4.15), Vector3(-0.09, 2.18, 4.15)], 0.022, 0.014, 6)
+	_wheel(Vector3(0.95, 1.0, -0.3), 0.42)
+	b.solid(Vector3(0, 1.0, -0.4), Vector3(1.8, 2.0, 1.2))
+	_home()
+
+## A sailing ship at the quay: lofted hull, deck, masts with furled sails, rigging, a lantern at the stern.
+func _ship(x: float, z: float, yaw: float, s: float) -> void:
+	b.xf = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), Vector3(x, -1.25, z))
+	var ln := 22.0
+	var ribs := 15
+	var ring := func(i: int) -> Array:
+		var t := float(i) / (ribs - 1)
+		var px := (t - 0.5) * ln
+		var beam := 2.9 * pow(maxf(0.0, sin(PI * clampf(t * 0.94 + 0.06, 0.0, 1.0))), 0.5) * (1.0 if t < 0.9 else 1.0)
+		var sheer := 2.5 + 1.5 * pow(absf(t - 0.45) * 2.0, 2.2)
+		var out: Array = []
+		for q in [[0.10, -1.4], [0.62, -0.7], [0.92, 0.4], [1.0, 1.4], [0.95, sheer]]:
+			out.append(Vector3(px, q[1], beam * q[0]))
+		return out
+	for i in ribs - 1:
+		var r0: Array = ring.call(i)
+		var r1: Array = ring.call(i + 1)
+		for j in 4:
+			b.use("deck", Color(0.15, 0.17, 0.18) if j < 3 else Color(0.46, 0.40, 0.32))
+			b.quad(r0[j], r1[j], r1[j + 1], r0[j + 1])
+			var m := Vector3(1, 1, -1)
+			b.quad(r1[j] * m, r0[j] * m, r0[j + 1] * m, r1[j + 1] * m)
+		b.use("deck", Color(0.70, 0.60, 0.50))
+		var y0: float = r0[4].y - 0.75
+		var y1: float = r1[4].y - 0.75
+		b.quad(Vector3(r0[4].x, y0, r0[4].z), Vector3(r1[4].x, y1, r1[4].z), Vector3(r1[4].x, y1, -r1[4].z), Vector3(r0[4].x, y0, -r0[4].z))
+		b.use("varnish", Color(0.30, 0.20, 0.13))
+		for sd in [1.0, -1.0]:
+			b.tube([Vector3(r0[4].x, r0[4].y + 0.04, r0[4].z * sd), Vector3(r1[4].x, r1[4].y + 0.04, r1[4].z * sd)], 0.07, 0.07, 6)
+	b.use("varnish", Color(0.32, 0.22, 0.15))
+	for q in [[-5.6, 13.0], [1.0, 15.5], [7.0, 12.0]]:
+		b.tube([Vector3(q[0], 1.0, 0), Vector3(q[0], q[1], 0)], 0.17, 0.08, 9)
+		for y in [0.46, 0.68, 0.86]:
+			var wd: float = 3.6 * (1.25 - y)
+			b.use("varnish", Color(0.32, 0.22, 0.15))
+			b.tube([Vector3(q[0] + 0.15, q[1] * y, -wd), Vector3(q[0] + 0.15, q[1] * y, wd)], 0.06, 0.05, 7)
+			b.use("cloth", Color(0.62, 0.60, 0.52))
+			for i in 7:
+				var z0 := -wd * 0.9 + wd * 1.8 * i / 7.0
+				b.tube([Vector3(q[0] + 0.19, q[1] * y - 0.12, z0), Vector3(q[0] + 0.22, q[1] * y - 0.20 - 0.05 * (i % 2), z0 + wd * 0.13), Vector3(q[0] + 0.19, q[1] * y - 0.12, z0 + wd * 0.257)], 0.11, 0.11, 6)
+		b.use("iron", Color(0.12, 0.12, 0.12))
+		for sd in [-1.0, 1.0]:
+			for d in [-1.4, -0.5, 0.5, 1.4]:
+				b.tube([Vector3(q[0], q[1] * 0.80, 0), Vector3(q[0] + d, 2.7, sd * 2.55)], 0.014, 0.014, 3)
+	b.use("varnish", Color(0.32, 0.22, 0.15))
+	b.tube([Vector3(9.8, 3.6, 0), Vector3(14.4, 5.4, 0)], 0.13, 0.06, 8)
+	b.use("iron", Color(0.12, 0.12, 0.12))
+	b.tube([Vector3(14.2, 5.35, 0), Vector3(7.0, 11.0, 0)], 0.014, 0.014, 3)
+	b.tube([Vector3(7.0, 11.4, 0), Vector3(1.0, 14.4, 0)], 0.014, 0.014, 3)
+	b.tube([Vector3(1.0, 14.0, 0), Vector3(-5.6, 12.0, 0)], 0.014, 0.014, 3)
+	b.use("deck", Color(0.40, 0.30, 0.22))
+	b.box(Vector3(-7.6, 3.1, 0), Vector3(3.6, 1.6, 3.2), 0.05)
+	k.lantern(Vector3(-10.2, 4.7, 0), 0.12, 0.18, 0.40)
+	k.lamp(Vector3(-10.2, 5.0, 0), 1.4, 9.0)
+	k.glass(Vector3(-8.6, 2.8, 1.62), Vector3(-7.8, 3.5, 1.62), 1.0, 0.0, 0.0)
+	k.glass(Vector3(-7.2, 2.8, 1.62), Vector3(-6.4, 3.5, 1.62), 1.0, 0.0, 0.0)
+	_home()
+
+func _boat(x: float, z: float, yaw: float) -> void:
+	b.xf = Transform3D(Basis(Vector3.UP, yaw), Vector3(x, -1.25, z))
+	b.use("deck", Color(0.40, 0.46, 0.46))
+	for i in 8:
+		var t0 := i / 8.0
+		var t1 := (i + 1) / 8.0
+		var w0 := 0.72 * pow(sin(PI * clampf(t0 * 0.85 + 0.15, 0.0, 1.0)), 0.6)
+		var w1 := 0.72 * pow(maxf(0.0, sin(PI * clampf(t1 * 0.85 + 0.15, 0.0, 1.0))), 0.6)
+		var x0 := (t0 - 0.5) * 3.8
+		var x1 := (t1 - 0.5) * 3.8
+		for s in [1.0, -1.0]:
+			var p := [Vector3(x0, -0.15, s * w0 * 0.55), Vector3(x1, -0.15, s * w1 * 0.55), Vector3(x1, 0.42 + 0.15 * t1 * t1, s * w1), Vector3(x0, 0.42 + 0.15 * t0 * t0, s * w0)]
+			b.quad(p[0], p[1], p[2], p[3])
+			b.quad(p[1], p[0], p[3], p[2])
+		b.quad(Vector3(x0, -0.02, w0 * 0.6), Vector3(x1, -0.02, w1 * 0.6), Vector3(x1, -0.02, -w1 * 0.6), Vector3(x0, -0.02, -w0 * 0.6))
+	b.use("varnish", Color(0.36, 0.25, 0.17))
+	for q in [-0.9, 0.2, 1.1]:
+		b.box(Vector3(q, 0.26, 0), Vector3(0.24, 0.04, 1.25), 0.008)
+	b.tube([Vector3(-1.6, 0.36, 0.2), Vector3(1.4, 0.40, 0.45)], 0.025, 0.025, 6)
+	_home()
+
+func _jetty(x0: float, x1: float, out: float) -> void:
+	b.use("deck", Color(0.60, 0.56, 0.50))
+	_ground("deck", x0, x1, 5.1, 5.1 + out, 0.06, Color(0.62, 0.58, 0.52), 3.0)
+	b.quad(Vector3(x0, -0.12, 5.1 + out), Vector3(x1, -0.12, 5.1 + out), Vector3(x1, 0.06, 5.1 + out), Vector3(x0, 0.06, 5.1 + out))
+	b.quad(Vector3(x1, -0.12, 5.1 + out), Vector3(x1, -0.12, 5.1), Vector3(x1, 0.06, 5.1), Vector3(x1, 0.06, 5.1 + out))
+	b.quad(Vector3(x0, -0.12, 5.1), Vector3(x0, -0.12, 5.1 + out), Vector3(x0, 0.06, 5.1 + out), Vector3(x0, 0.06, 5.1))
+	for i in 4:
+		for x in [x0 + 0.1, x1 - 0.1]:
+			b.use("bark", Color(0.6, 0.6, 0.6))
+			b.tube([Vector3(x, -3, 6.0 + i * out / 4.0), Vector3(x, 0.75, 6.0 + i * out / 4.0)], 0.15, 0.13, 8)
+	k.lantern(Vector3(x1 - 0.1, 0.75, 5.1 + out - 0.8), 0.10, 0.15, 0.32)
+	k.lamp(Vector3(x1 - 0.1, 1.0, 5.1 + out - 0.8), 1.0, 7.0)
+
+# ---------------------------------------------------------------- the night road
+
+## The way to the priest: x along the road; it wanders in z. The ground is a strip of cells that follows it.
+func _road_z(x: float) -> float:
+	if x < 46.0:
+		return 0.0
+	var t := x - 46.0
+	return smoothstep(0.0, 12.0, t) * (5.2 * sin(t * 0.062) + 1.9 * sin(t * 0.17 + 1.0) - 1.6)
+
+func _hill(x: float, d: float) -> float:                    # height beside the path (d = distance from its middle)
+	var away := maxf(0.0, absf(d) - 2.6)
+	return 0.32 * away * smoothstep(0.0, 5.0, away) + 0.28 * sin(x * 0.31 + d * 0.4) * smoothstep(0.0, 3.0, away) - 0.02 * smoothstep(1.4, 2.6, absf(d))
+
+## The height of the ground (turned2_area.gd asks; -99 = look in the list of floors).
+func height(x: float, z: float) -> float:
+	if a.id != "night_road" or x < 42.0:
+		return -99.0
+	if absf(x - 91.0) < 3.8:
+		return 0.08 + 0.22 * sin(PI * clampf((x - 87.4) / 7.13, 0.0, 1.0))
+	return maxf(0.0, _hill(x, z - _road_z(x)))
+
+func _night_road() -> void:
+	const GATE := 40.0
+	const END := 150.0
+	# the last street of the city: timber-framed houses
+	_ground("cobble", -5.0, GATE + 4.0, -3.6, 3.6)
+	for s in [-1.0, 1.0]:
+		_ground("flagstone", -5.0, GATE - 1.0, minf(s * 3.6, s * 5.6), maxf(s * 3.6, s * 5.6), 0.10, Color(0.85, 0.84, 0.80))
+		a.floor_at(-5.0, s * 3.6, GATE - 1.0, s * 6.6, 0.10)
+		b.use("ashlar", Color(0.55, 0.55, 0.53))
+		for i in 32:
+			b.box(Vector3(-5.0 + 1.25 * (i + 0.5), 0.05, s * 3.6), Vector3(1.23, 0.12, 0.2), 0.02)
+	var x := -5.0
+	for i in 6:
+		var w: float = [7.2, 6.4, 7.8, 6.8, 7.4, 7.0][i]
+		k.at(x, 0.1, -5.6)
+		_timber(w, i)
+		k.at(x + w, 0.1, 5.6, PI)
+		_timber(w, i + 3)
+		x += w
+	_home()
+	b.use("brick_brown", Color(0.6, 0.6, 0.6))
+	b.wall(Vector2(-5.0, 6.0), Vector2(-5.0, -6.0), 0, 7.0)
+	b.solid(Vector3(-5.2, 2, 0), Vector3(0.4, 5, 13))
+	for q in [[3.0, -3.9], [13.0, 3.9], [24.0, -3.9], [35.5, 3.9]]:
+		k.gas_lamp(Vector3(q[0], 0.1, q[1]))
+	b.prop("Barrel", Vector3(8.8, 0.1, -5.0), 0.3)
+	b.prop("Crate_Wooden", Vector3(17.6, 0.1, 4.9), 0.2, 0.9)
+	b.prop("Bucket_Wooden_1", Vector3(27.0, 0.1, -5.0), 0.2)
+	b.solid(Vector3(8.8, 0.5, -5.0), Vector3(0.7, 1, 0.7))
+	b.solid(Vector3(17.6, 0.5, 4.9), Vector3(0.9, 1, 0.9))
+	_litter(-4.0, GATE, -3.4, 3.4, 26)
+	_city_gate(GATE)
+	# the land outside
+	var cell := 2.4
+	var nx := int((END + 26.0 - GATE) / cell)
+	var pt := func(i: int, j: int) -> Vector3:
+		var px := GATE + 1.4 + i * cell
+		var d := (j - 11) * (1.3 + 0.16 * absf(j - 11))
+		var y := _hill(px, d) * smoothstep(0.0, 9.0, px - GATE) + 0.0
+		if absf(px - 91.0) < 4.2:                                # the bed of the stream
+			y -= 1.35 * smoothstep(4.2, 1.6, absf(px - 91.0)) * smoothstep(-0.2, 0.6, absf(d) - 0.9)
+		return Vector3(px, y, _road_z(px) + d)
+	for i in nx:
+		for j in 22:
+			var d := absf(j + 0.5 - 11.0) * (1.3 + 0.16 * absf(j + 0.5 - 11.0))
+			b.use("dirt" if d < 1.9 else ("leaves" if (d < 5.5 or (i + j) % 5 == 0) else "grass"), Color(0.62, 0.58, 0.54) if d < 1.9 else (Color(0.62, 0.56, 0.50) if d < 5.5 else Color(0.55, 0.60, 0.54)))
+			b.quad(pt.call(i, j + 1), pt.call(i + 1, j + 1), pt.call(i + 1, j), pt.call(i, j))
+	for i in nx / 2:                                              # a floor under her feet and walls of brambles at the sides
+		var px := GATE + 1.4 + (i + 0.5) * cell * 2.0
+		var zz := _road_z(px)
+		var yaw := -atan2(_road_z(px + 2.4) - _road_z(px - 2.4), 4.8)
+		for s in [-1.0, 1.0]:
+			b.solid(Vector3(px, 1.5, zz + s * 4.6), Vector3(5.4, 4.0, 0.5), yaw)
+	_forest(GATE + 6.0, END + 20.0)
+	_stream(91.0)
+	_shrine(76.0)
+	_stones(110.0)
+	_branch_tree(120.0)
+	_vine_house(END)
+	a.spawn("start", -2.0, 0.0, PI * 0.5)
+	a.spot("branch", 120.0, _road_z(120.0) + 0.9, PI * 0.5)
+	a.spot("house", END - 7.0, _road_z(END - 7.0), PI * 0.5)
+	a.use("priest_door", END, _road_z(END) - 4.4, "enter", 1.3, 1.5, Vector3(END, 1.7, _road_z(END) - 6.0))
+	for q in [["walk1", 6.0], ["walk2", 18.0], ["walk3", 28.0], ["gate", 37.0], ["branch", 118.5], ["house", 141.0]]:
+		var zz := _road_z(q[1])
+		a.trigger(q[0], q[1], zz - 7.0, q[1] + 2.0, zz + 7.0)
+	var path := PackedVector3Array()
+	for i in 80:
+		var px := lerpf(-2.0, END, i / 79.0)
+		path.append(Vector3(px, 0, _road_z(px) + (0.7 if px < GATE - 5.0 else 0.0)))
+	path.append(Vector3(END + 1.2, 0, _road_z(END) - 3.0))
+	a.paths["road"] = path
+	a.bounds = AABB(Vector3(-4.6, -3, -14), Vector3(END + 12, 10, 28))
+	a.look = {"fog": 0.034, "mist": 0.055, "cover": 0.44, "wet": 0.65, "rain": 0.0, "leaves": 1.2, "wind": 0.9, "fog_night": Color("1b3640"), "exposure": 1.0, "night_exposure": 2.1, "moon": 1.9, "amb_out": 2.3}
+
+func _timber(w: float, i: int) -> void:
+	var gh := 2.9
+	var fh := 2.7
+	var lime: Color = [Color(0.86, 0.80, 0.68), Color(0.78, 0.74, 0.66), Color(0.82, 0.72, 0.58)][i % 3]
+	b.use("rubble", Color(0.85, 0.85, 0.82))
+	var dx := w * (0.28 if i % 2 == 0 else 0.7)
+	var wx := w * (0.70 if i % 2 == 0 else 0.3)
+	b.blocks_sun = true
+	b.wall(Vector2(0, 0), Vector2(w, 0), 0, gh, [[dx - 0.5, dx + 0.5, 0, 2.2], [wx - 0.75, wx + 0.75, 1.0, 2.2]], 0.18)
+	b.use("plaster" if i % 3 == 1 else "limewash", lime)
+	var o := 0.45                                              # the upper floor leans out over the street
+	b.wall(Vector2(0, o), Vector2(w, o), gh, gh + fh, [[w * 0.28 - 0.5, w * 0.28 + 0.5, 0.75, 1.95], [w * 0.72 - 0.5, w * 0.72 + 0.5, 0.75, 1.95]], 0.12, 1.0)
+	b.wall(Vector2(w, 0), Vector2(w, -7), 0, gh + fh)
+	b.wall(Vector2(0, -7), Vector2(0, 0), 0, gh + fh)
+	b.wall(Vector2(w, o), Vector2(w, 0), gh, gh + fh)
+	b.wall(Vector2(0, 0), Vector2(0, o), gh, gh + fh)
+	var top := gh + fh
+	var rh := w * 0.52
+	b.poly([Vector3(0, top, o), Vector3(w, top, o), Vector3(w * 0.5, top + rh, o)])
+	b.use("slate", Color(0.9, 0.86, 0.84))
+	b.quad(Vector3(-0.35, top - 0.32, -7), Vector3(-0.35, top - 0.32, o + 0.45), Vector3(w * 0.5, top + rh + 0.12, o + 0.45), Vector3(w * 0.5, top + rh + 0.12, -7))
+	b.quad(Vector3(w + 0.35, top - 0.32, o + 0.45), Vector3(w + 0.35, top - 0.32, -7), Vector3(w * 0.5, top + rh + 0.12, -7), Vector3(w * 0.5, top + rh + 0.12, o + 0.45))
+	b.blocks_sun = false
+	var beam := Color(0.20, 0.14, 0.10)
+	b.use("varnish", beam)
+	b.box(Vector3(w * 0.5, gh - 0.02, o * 0.5), Vector3(w, 0.10, o + 0.10), 0.0)
+	b.box(Vector3(w * 0.5, gh + 0.10, o + 0.02), Vector3(w + 0.1, 0.24, 0.14), 0.02)
+	b.box(Vector3(w * 0.5, top - 0.10, o + 0.02), Vector3(w + 0.1, 0.22, 0.12), 0.02)
+	b.box(Vector3(w * 0.5, gh + 0.66, o + 0.02), Vector3(w, 0.13, 0.08), 0.01)
+	for j in 6:
+		var px := lerpf(0.10, w - 0.10, j / 5.0)
+		b.box(Vector3(px, gh + fh * 0.5, o + 0.02), Vector3(0.17, fh, 0.09), 0.015)
+		if j < 5 and j in [0, 2, 4]:
+			b.box(Vector3(px + w * 0.09, gh + 0.38, o + 0.018), Vector3(0.12, 0.72, 0.07), 0.01, Basis(Vector3(0, 0, 1), 0.9 if j == 0 else -0.9))
+	for s in [-1.0, 1.0]:
+		b.box(Vector3(w * 0.5 + s * w * 0.25, top + rh * 0.5, o + 0.40), Vector3(sqrt(rh * rh + w * w * 0.25) + 0.5, 0.24, 0.08), 0.02, Basis(Vector3(0, 0, 1), -s * atan2(rh, w * 0.5)))
+	b.box(Vector3(w * 0.5, top + rh * 0.36, o + 0.02), Vector3(w * 0.62, 0.15, 0.07), 0.01)
+	b.box(Vector3(w * 0.5, top + rh * 0.42, o + 0.02), Vector3(0.16, rh * 0.84, 0.07), 0.01)
+	for q in [w * 0.28, w * 0.72]:
+		k.sash(q, gh + 0.75, 1.0, 1.2, Color(0.34, 0.26, 0.20), o - 0.08, 3)
+		b.use("varnish", beam)
+		b.box(Vector3(q, gh + 0.70, o + 0.08), Vector3(1.2, 0.08, 0.20), 0.01)
+	k.sash(wx, 1.0, 1.5, 1.2, Color(0.34, 0.26, 0.20), -0.12, 4)
+	b.use("ashlar", Color(0.7, 0.7, 0.68))
+	b.box(Vector3(wx, 0.95, 0.05), Vector3(1.75, 0.12, 0.2), 0.02)
+	k.door(dx, 0, 1.0, 2.2, [Color("2a1a14"), Color("1c2f2c"), Color("3a1a16")][i % 3], -0.14, false)
+	b.use("varnish", beam)
+	b.box(Vector3(dx, 2.28, 0.05), Vector3(1.35, 0.18, 0.16), 0.02)
+	if i % 2 == 0:
+		k.chimney(w * 0.8, top + rh * 0.35, -3.0)
+	b.solid(Vector3(w * 0.5, 3, -3.5), Vector3(w, 6, 7))
+
+func _city_gate(x: float) -> void:                              # two towers, a pointed arch, plain dark-red banners
+	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(x, 0, -9.0))
+	var st := Color(0.66, 0.68, 0.70)
+	b.use("rubble", st)
+	b.wall(Vector2(0, 0), Vector2(18.0, 0), 0, 8.4, [[7.0, 11.0, 0.0, 4.6]], 1.4)
+	b.xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x + 1.4, 0, 9.0))
+	b.wall(Vector2(0, 0), Vector2(18.0, 0), 0, 8.4, [[7.0, 11.0, 0.0, 4.6]], 0.0)
+	_home()
+	b.quad(Vector3(x, 8.4, 9), Vector3(x + 1.4, 8.4, 9), Vector3(x + 1.4, 8.4, -9), Vector3(x, 8.4, -9))
+	for s in [-1.0, 1.0]:
+		b.use("rubble", st)
+		b.lathe(Vector3(x + 0.7, 0, s * 4.1), [Vector2(1.95, 0), Vector2(1.80, 0.5), Vector2(1.70, 9.6), Vector2(2.0, 10.3), Vector2(2.0, 11.3), Vector2(1.7, 11.3), Vector2(1.7, 10.6), Vector2(0, 10.6)], 18)
+		b.use("ashlar", st.lightened(0.08))
+		for i in 9:
+			var t := TAU * i / 9.0
+			b.box(Vector3(x + 0.7 + cos(t) * 1.85, 11.65, s * 4.1 + sin(t) * 1.85), Vector3(0.6, 0.75, 0.40), 0.04, Basis(Vector3.UP, -t + PI * 0.5))
+		b.solid(Vector3(x + 0.7, 3, s * 5.4), Vector3(3.6, 6, 6.2))
+		for f in [-1.0, 1.0]:                                      # torches and banners on both faces
+			k.glass(Vector3(x + 0.7 + f * 1.74, 6.4, s * 4.1 + f * 0.18), Vector3(x + 0.7 + f * 1.74, 7.6, s * 4.1 - f * 0.18), 1.0, 0.0, 0.0)
+			b.use("cloth", Color(0.20, 0.035, 0.04))
+			var bx: float = x + 0.7 + f * 1.90
+			for i in 6:
+				var z0: float = s * 4.1 - 0.55 + i * 0.183
+				var dz := 0.183
+				var bx0 := bx + 0.05 * sin(i * 1.5)
+				var bx1 := bx + 0.05 * sin((i + 1) * 1.5)
+				var lo := 2.9 + 0.35 * absf(i - 2.5) / 2.5
+				var lo1 := 2.9 + 0.35 * absf(i + 1 - 2.5) / 2.5
+				b.quad(Vector3(bx0, lo, z0), Vector3(bx1, lo1, z0 + dz), Vector3(bx1, 6.1, z0 + dz), Vector3(bx0, 6.1, z0))
+				b.quad(Vector3(bx1, lo1, z0 + dz), Vector3(bx0, lo, z0), Vector3(bx0, 6.1, z0), Vector3(bx1, 6.1, z0 + dz))
+			b.use("iron", IRON)
+			b.tube([Vector3(x + 0.7 + f * 1.45, 2.2, s * 2.55), Vector3(x + 0.7 + f * 1.75, 2.5, s * 2.45)], 0.03, 0.045, 7)
+			k.flame(Vector3(x + 0.7 + f * 1.78, 2.5, s * 2.44), 0.42)
+			k.lamp(Vector3(x + 0.7 + f * 1.9, 2.8, s * 2.35), 1.3, 8.0, Color("ff9440"), "fire")
+	b.use("ashlar", st.lightened(0.1))
+	for f in [-0.03, 1.43]:
+		for i in 13:
+			var t := PI * i / 12.0
+			b.box(Vector3(x + f, 3.0 + sin(t) * 2.1, cos(t) * 2.15), Vector3(0.18, 0.55, 0.50), 0.03, Basis(Vector3(1, 0, 0), -t + PI * 0.5))
+	b.use("iron", Color(0.30, 0.31, 0.33))                           # the portcullis, drawn up
+	for i in 11:
+		b.box(Vector3(x + 0.7, 4.6, -1.9 + i * 0.38), Vector3(0.07, 1.3, 0.07))
+		b.lathe(Vector3(x + 0.7, 3.95, -1.9 + i * 0.38), [Vector2(0.0, -0.22), Vector2(0.045, 0)], 5)
+	for y in [4.2, 4.7]:
+		b.box(Vector3(x + 0.7, y, 0), Vector3(0.05, 0.07, 4.0))
+	b.xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x + 1.42, 0, 9.0))
+	k.ivy(0.5, 5.0, 0.2, 6.5, 0.02, 0.6)
+	k.ivy(13.0, 17.5, 0.2, 7.5, 0.02, 0.6)
+	_home()
+
+func _forest(x0: float, x1: float) -> void:
+	var n := 0
+	var x := x0
+	while x < x1:
+		for s in [-1.0, 1.0]:
+			for ring in 3:
+				var px: float = x + k.rng.randf_range(-1.6, 1.6)
+				var d: float = s * ([5.2, 8.6, 13.0][ring] + k.rng.randf_range(-0.9, 1.6))
+				if absf(px - 91.0) < 3.4 and ring < 2:
+					continue
+				if px > 142.0 and px < 160.0 and s < 0.0 and ring < 2:
+					continue
+				var y := _hill(px, d)
+				var h: float = k.rng.randf_range(7.5, 12.5)
+				var bare: float = 0.0 if k.rng.randf() < 0.38 else k.rng.randf_range(0.5, 1.0)
+				k.tree(Vector3(px, y - 0.1, _road_z(px) + d), h, bare, Color(0.62, 0.66, 0.62), false, 1 if ring == 0 else 0)
+				n += 1
+			for i in 5:                                               # what grows by the path
+				var gx: float = x + k.rng.randf_range(-2.2, 2.2)
+				var gd: float = s * k.rng.randf_range(2.2, 6.5)
+				if absf(gx - 91.0) < 2.4:
+					continue
+				var p := Vector3(gx, _hill(gx, gd) - 0.04, _road_z(gx) + gd)
+				match i:
+					0, 1:
+						k.grass(p, k.rng.randf_range(0.5, 1.0), 4, Color(0.62, 0.72, 0.62))
+					2, 3:
+						k.grass(p, k.rng.randf_range(0.4, 0.8), 3, Color(0.62, 0.66, 0.58))
+					4:
+						if k.rng.randf() < 0.5:
+							k.leaf_ball(p + Vector3(0, 0.35, 0), 0.6, 10, 1, Color(0.50, 0.58, 0.48), 0.32)
+						else:
+							b.use("rubble", Color(0.75, 0.78, 0.76), 0.6)
+							var r: float = k.rng.randf_range(0.25, 0.6)
+							b.lathe(p - Vector3(0, 0.1, 0), [Vector2(r, 0), Vector2(r * 1.08, r * 0.35), Vector2(r * 0.7, r * 0.8), Vector2(0, r * 0.95)], 7, Basis(Vector3.UP, k.rng.randf() * 6.0))
+		_litter_path(x)
+		x += 4.3
+
+func _litter_path(x: float) -> void:
+	for i in 3:
+		var px: float = x + k.rng.randf_range(-2.0, 2.0)
+		k.fallen(Vector3(px, 0.0, _road_z(px) + k.rng.randf_range(-1.8, 1.8)), k.rng.randf_range(0.6, 1.1))
+
+func _stream(x: float) -> void:
+	b.mat = "water"
+	b.tint(Color.WHITE)
+	var z := _road_z(x)
+	for j in 10:
+		var z0 := z - 25.0 + j * 5.0
+		b.quad(Vector3(x - 3.2, -0.72, z0 + 5.0), Vector3(x + 3.2, -0.72, z0 + 5.0), Vector3(x + 3.2, -0.72, z0), Vector3(x - 3.2, -0.72, z0))
+	b.mat = "s"
+	# the wooden bridge
+	b.use("deck", Color(0.62, 0.54, 0.46))
+	for i in 24:                                                       # it bends with the road
+		var px := x - 3.6 + i * 0.31
+		var y := 0.05 + 0.22 * sin(PI * i / 23.0)
+		var bend := atan2(_road_z(px - 0.3) - _road_z(px + 0.3), 0.6)
+		b.box(Vector3(px, y, _road_z(px)), Vector3(0.30 / cos(bend) * 0.94, 0.06, 2.5), 0.008, Basis(Vector3.UP, bend + 0.02 * sin(i * 2.3)))
+		if i % 3 == 1:
+			b.solid(Vector3(px, 0.0, _road_z(px)), Vector3(1.0 / cos(bend), 0.25, 2.6), bend)
+	for s in [-1.0, 1.0]:
+		b.use("bark", Color(0.8, 0.75, 0.7))
+		var rail: Array = []
+		for i in 5:
+			var px := x - 3.4 + i * 1.7
+			var y := 0.05 + 0.22 * sin(PI * i / 4.0)
+			var bend := atan2(_road_z(px - 0.3) - _road_z(px + 0.3), 0.6)
+			var at: Vector3 = Vector3(px, 0, _road_z(px)) + Vector3(sin(bend), 0, cos(bend)) * s * 1.22
+			b.tube([at + Vector3(0, y - 0.4, 0), at + Vector3(0, y + 0.95, 0)], 0.055, 0.045, 7)
+			rail.append(at + Vector3(0, y + 0.92, 0))
+			if i > 0:
+				var a0: Vector3 = rail[i - 1]
+				var way: Vector3 = rail[i] - a0
+				b.solid((a0 + (rail[i] as Vector3)) * 0.5 - Vector3(0, 0.15, 0), Vector3(Vector2(way.x, way.z).length() + 0.1, 1.6, 0.12), atan2(-way.z, way.x))
+		b.tube(rail, 0.045, 0.045, 7)
+
+func _shrine(x: float) -> void:
+	var z := _road_z(x) - 3.1
+	b.use("rubble", Color(0.85, 0.87, 0.86), 0.7)
+	b.box(Vector3(x, 0.55, z), Vector3(0.85, 1.2, 0.65), 0.05)
+	b.use("ashlar", Color(0.75, 0.76, 0.74))
+	b.box(Vector3(x, 1.22, z), Vector3(1.05, 0.14, 0.85), 0.03)
+	for s in [-1.0, 1.0]:
+		b.box(Vector3(x + s * 0.36, 1.62, z), Vector3(0.12, 0.70, 0.60), 0.02)
+	b.box(Vector3(x, 1.62, z - 0.26), Vector3(0.62, 0.70, 0.08), 0.01)
+	b.use("slate")
+	b.quad(Vector3(x - 0.62, 1.92, z + 0.45), Vector3(x, 2.42, z + 0.45), Vector3(x, 2.42, z - 0.45), Vector3(x - 0.62, 1.92, z - 0.45))
+	b.quad(Vector3(x, 2.42, z + 0.45), Vector3(x + 0.62, 1.92, z + 0.45), Vector3(x + 0.62, 1.92, z - 0.45), Vector3(x, 2.42, z - 0.45))
+	b.use("ashlar", Color(0.75, 0.76, 0.74))
+	b.poly([Vector3(x - 0.45, 1.96, z + 0.32), Vector3(x + 0.45, 1.96, z + 0.32), Vector3(x, 2.33, z + 0.32)])
+	for q in [[-0.14, 0.16], [0.02, 0.22], [0.16, 0.11]]:
+		b.use("sack", Color(1.3, 1.2, 0.95))
+		b.lathe(Vector3(x + q[0], 1.29, z + 0.10), [Vector2(0.035, 0), Vector2(0.032, q[1]), Vector2(0, q[1] + 0.005)], 8)
+		k.flame(Vector3(x + q[0], 1.29 + q[1], z + 0.10), 0.07)
+	k.lamp(Vector3(x, 1.65, z + 0.45), 0.8, 5.5, Color("ffa54e"), "candle")
+	b.solid(Vector3(x, 1, z), Vector3(1.0, 2, 0.8))
+	k.ivy(x - 0.42, x + 0.42, 0.1, 1.1, z + 0.33, 1.2)
+
+func _stones(x: float) -> void:
+	var z := _road_z(x) + 6.2
+	for i in 7:
+		var t := TAU * i / 7.0 + 0.3
+		var p := Vector3(x + cos(t) * 3.4, 0, z + sin(t) * 2.9)
+		p.y = _hill(p.x, p.z - _road_z(p.x)) - 0.3
+		var h: float = k.rng.randf_range(1.5, 2.7)
+		b.use("rubble", Color(0.80, 0.84, 0.82), 1.6)
+		b.box(p + Vector3(0, h * 0.5, 0), Vector3(0.75, h, 0.42), 0.14, Basis(Vector3.UP, -t) * Basis(Vector3(0, 0, 1), k.rng.randf_range(-0.12, 0.12)))
+
+## The branch over the path that will cut the shopkeeper's arm.
+func _branch_tree(x: float) -> void:
+	var z := _road_z(x) - 3.6
+	var y := _hill(x, -3.6)
+	k.tree(Vector3(x, y - 0.1, z), 10.0, 0.0, Color.WHITE, false, 2)
+	b.use("bark", Color(0.95, 0.9, 0.86))
+	b.tube([Vector3(x, y + 1.9, z), Vector3(x + 0.1, 1.95, z + 1.4), Vector3(x - 0.1, 1.72, z + 2.8), Vector3(x + 0.15, 1.55, z + 4.0)], 0.12, 0.025, 7)
+	for q in [[1.6, 0.5, 0.35], [2.4, -0.45, 0.3], [3.1, 0.35, -0.3], [3.6, -0.3, 0.2]]:
+		b.tube([Vector3(x, 1.80 - q[0] * 0.06, z + q[0]), Vector3(x + q[1], 1.75 + q[2], z + q[0] + 0.5)], 0.03, 0.006, 5)
+	for i in 4:
+		k.card(Vector3(x + 0.2 * (i % 2), 1.75, z + 1.6 + i * 0.7), Vector3(0.45, 0.1, 0), Vector3(0, 0.1, 0.45), 2, Color(0.9, 0.9, 0.9), 0.5)
+
+func _vine_house(x: float) -> void:                              # a small stone house, buried in vines, a dim light in the window
+	var z := _road_z(x) - 6.0
+	b.use("dirt", Color(0.62, 0.58, 0.54))
+	b.quad(Vector3(x - 1.2, 0.012, z + 6.2), Vector3(x + 1.6, 0.012, z + 6.2), Vector3(x + 0.8, 0.012, z), Vector3(x - 0.8, 0.012, z))
+	k.at(x - 3.6, 0, z)
+	var w := 7.6
+	b.use("rubble", Color(0.95, 0.94, 0.90))
+	b.wall(Vector2(0, 0), Vector2(w, 0), 0, 2.9, [[3.05, 4.15, 0, 2.15], [0.9, 2.1, 0.95, 2.0], [5.3, 6.5, 0.95, 2.0]], 0.35)
+	b.wall(Vector2(w, 0), Vector2(w, -5.5), 0, 2.9)
+	b.wall(Vector2(0, -5.5), Vector2(0, 0), 0, 2.9)
+	b.poly([Vector3(w, 2.9, 0), Vector3(w, 2.9, -5.5), Vector3(w, 5.6, -2.75)])
+	b.poly([Vector3(0, 2.9, -5.5), Vector3(0, 2.9, 0), Vector3(0, 5.6, -2.75)])
+	b.use("slate", Color(0.75, 0.82, 0.74))
+	b.quad(Vector3(-0.35, 2.60, 0.42), Vector3(w + 0.35, 2.60, 0.42), Vector3(w + 0.35, 5.75, -2.75), Vector3(-0.35, 5.75, -2.75))
+	b.quad(Vector3(w + 0.35, 2.60, -5.92), Vector3(-0.35, 2.60, -5.92), Vector3(-0.35, 5.75, -2.75), Vector3(w + 0.35, 5.75, -2.75))
+	k.door(3.6, 0, 1.10, 2.15, Color("2c2018"), -0.30, false)
+	k.sash(1.5, 0.95, 1.2, 1.05, Color(0.34, 0.26, 0.20), -0.25, 3, false)
+	k.glass(Vector3(0.95, 1.0, -0.24), Vector3(2.05, 1.95, -0.24), 1.0, 0.5, 1.0)
+	k.sash(5.9, 0.95, 1.2, 1.05, Color(0.34, 0.26, 0.20), -0.25, 3, false)
+	k.glass(Vector3(5.35, 1.0, -0.24), Vector3(6.45, 1.95, -0.24), 0.0, 0.9, 0.0)
+	k.lamp(Vector3(1.5, 1.5, 0.6), 1.1, 6.0, Color("ffab55"), "oil")
+	b.use("rubble", Color(0.85, 0.85, 0.82))
+	b.box(Vector3(6.6, 5.4, -2.75), Vector3(0.9, 2.6, 0.9), 0.05)
+	k.smoke.append(b.xf * Vector3(6.6, 6.9, -2.75))
+	k.ivy(0.0, 2.9, 0.0, 3.0, 0.02, 1.5)
+	k.ivy(4.3, 7.6, 0.0, 3.0, 0.02, 1.5)
+	k.ivy(2.6, 4.7, 2.15, 3.0, 0.02, 2.0)
+	for i in 60:                                                    # and over the roof
+		var u: float = k.rng.randf()
+		var v: float = pow(k.rng.randf(), 1.4) * 0.8
+		var p := Vector3(u * w, lerpf(2.7, 5.7, v), lerpf(0.42, -2.75, v) + 0.08)
+		var s: float = k.rng.randf_range(0.24, 0.4)
+		k.card(p, Vector3(s, 0, 0).rotated(Vector3(0, 0, 1), k.rng.randf() * 6.0), Vector3(0, 0.7 * s, -0.7 * s), 1, Color(0.8, 0.86, 0.76), 0.3)
+	b.solid(Vector3(w * 0.5, 2, -2.75), Vector3(w, 4, 5.5))
+	b.use("rubble", Color(0.85, 0.85, 0.82))                          # a low garden wall
+	for s in [-1.0, 1.0]:
+		b.box(Vector3(3.6 + s * 3.6, 0.4, 3.0), Vector3(4.2, 0.9, 0.4), 0.06)
+		b.solid(Vector3(3.6 + s * 3.6, 0.6, 3.0), Vector3(4.2, 1.4, 0.4))
+	_home()
+	b.solid(Vector3(x + 9.0, 1.5, _road_z(x + 9.0)), Vector3(0.4, 4, 12))
+	for i in 14:
+		k.grass(Vector3(x - 3.4 + k.rng.randf() * 7.2, 0.0, z + 0.3 + k.rng.randf() * 0.7), k.rng.randf_range(0.5, 0.9), 4 if i % 2 else 3, Color(0.7, 0.8, 0.68))

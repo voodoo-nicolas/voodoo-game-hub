@@ -1,0 +1,2124 @@
+extends Node3D
+
+## Turned (3D): the story in the 3D world. It is the original's turned_world.gd (same beats, same flags, same
+## conditions, same dialogue data) played on foot: her house, Vellmoor's street, the bar, the harbor, the
+## cigar shop, the night road. Lives in a SubViewport (turned2_game.gd); the HUD is a Control over it.
+##
+## Modes: "prologue" (scripted waking, only A works), "play", "closeup" (the mirror), "transition" (fade, the
+## next place is built meanwhile), "dying", "dialogue" (a scene from turned2_dialogues.json: the clock and she
+## stand still, the camera frames whoever speaks).
+## Progressive rule: walking + A (prologue) -> sun and shade -> B sneak (alley). Nothing is shown before its moment.
+## Headless tests drive it through press_a(), press_b(), test_dir, sync_load and by calling _process().
+
+const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
+const Text = preload("res://scripts/games/turned2/turned2_text.gd")
+const Area = preload("res://scripts/games/turned2/turned2_area.gd")
+const Rooms = preload("res://scripts/games/turned2/turned2_rooms.gd")
+const Town = preload("res://scripts/games/turned2/turned2_town.gd")
+const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
+const Look = preload("res://scripts/games/turned2/turned2_look.gd")
+const Person = preload("res://scripts/games/turned2/turned2_person.gd")
+const Walker = preload("res://scripts/games/turned2/turned2_walker.gd")
+const Rig = preload("res://scripts/games/turned2/turned2_camera.gd")
+const Extras = preload("res://scripts/games/turned2/turned2_extras.gd")
+const HudScript = preload("res://scripts/games/turned2/turned2_hud.gd")
+const Engine_ = preload("res://scripts/games/turned2/turned2_engine.gd")
+const SunClock = preload("res://scripts/games/turned2/turned2_sun_clock.gd")
+const TSfx = preload("res://scripts/games/turned2/turned2_sfx.gd")
+const Save = preload("res://scripts/games/turned2/turned2_save.gd")
+const InputMapper = preload("res://scripts/games/turned2/turned2_input.gd")
+const DialogueScript = preload("res://scripts/games/turned2/turned2_dialogue.gd")
+const Cards = preload("res://scripts/games/turned2/turned2_cards.gd")
+
+const OUTDOOR := ["street", "harbor", "night_road"]
+const SIGN_FONT := "res://games/turned2/art/title.ttf"
+const SCARF := Color(0.30, 0.31, 0.33)       # grey wool (Text.INNER.scarf)
+
+signal pause_requested
+## A stat for GameInfo: "died", "clue".
+signal stat_event(kind: String)
+## The place that is being built behind the black screen ("" = done).
+signal loading(area_name: String)
+
+var hosted := false
+var kit_up := false           # the kit's Landing / pause menu is showing: the world stands still
+var discard := false          # this world is being replaced: do not save it
+var level := 1                # graphics 0..3 (turned2_look.gd)
+var sync_load := false        # tests: build places at once instead of on a thread
+var engine: Engine_ = Engine_.new()
+var clock: SunClock = SunClock.new()
+var dlg: DialogueScript = DialogueScript.new()
+var hud: HudScript = null
+var area: Area = null
+var player: Walker = null
+var mats: Mats = null
+var look: Look = null
+var rig: Rig = null
+var extras: Extras = null
+var lens: ShaderMaterial = null       # the screen shader on the SubViewportContainer
+var mode := "prologue"
+var test_dir := Vector2.ZERO  # tests push the player with this (x right, y back, from the camera)
+var test_run := 0.0
+var card_view: Control = null     # a zoom card (turned2_card_view.gd): the world stands still while one is open
+
+var _her_id := ""
+var _npcs: Array = []             # Walkers
+var _dbg_chapter := 0
+var _sun_mix := 0.0            # 0 shade ... 1 standing in the sun (eases)
+var _shade_t := 0.0
+var _shaded := true
+var _sky_t := 0.0
+var _t := 0.0
+var _burn_snd_t := 0.0
+var _burn_amt := 0.0
+var _beat_t := 0.0
+var _cand: Dictionary = {}     # what A would do now
+var _pending: Array = []       # [seconds_left, Callable] timed things (unpaused play only)
+var _reach_t := 0.0
+# building places
+var _thread: Thread = null
+var _plan: Area = null            # being planned
+var _plan_id := ""
+var _keep := {}                   # id -> Area, out of the tree, for the way back
+var _keep_order: Array = []
+# prologue
+var _pro := "black"
+var _pt := 0.0
+var _pro_flag := {}
+# close-up
+var _cu := "in"
+var _cu_t := 0.0
+# transition
+var _tr_phase := 0
+var _tr_t := 0.0
+var _tr_area := ""
+var _tr_spawn := ""
+var _tr_save := false
+var _tr_hour := -1.0           # a story hour to jump to while the screen is black (-1 = none)
+var _tr_hold := 0.0            # seconds to stay black after the new area is loaded (a blackout)
+# the man who follows you (scene 3), the witness beside you, the shopkeeper on the road
+var _follower: Walker = null
+var _fol_state := "off"        # off, exit, wait_far, tail, lane, mouth, flee, frozen, witness, leader, behind, companion
+var _marked: Array = []            # ids with a golden marker now (see _marked_ids)
+var _fol_trail: Array = []     # where the player has walked (the man walks the same way, lagging behind)
+var _fol_t := 0.0
+var _fol_steps := 0
+var _fol_still := 0.0
+var _fol_stuck := 0.0
+var _fol_side := 1.0
+var _fol_detour := 0.0
+var _fol_last_pp := Vector3.ZERO
+var _fol_quiet := false
+var _hunger := 0.0             # 0..1, eased towards the flag "hungry" (the blood on the forest path)
+var _hun_t := 0.0
+var _watch_t := 0.0            # the watch's tick
+var _bark_t := 6.0             # the next far-off dog
+# dying
+var _die_t := 0.0
+var _die_done := false
+# throb
+var _throb_t := -1.0
+var _throb := 0.0
+# dialogue
+var _dlg_dir_prev := 0
+var _dlg_area := ""            # an "area:" effect waits until the scene is over
+var _dlg_hour := -1.0          # so does an "hour:" one (-1 = none)
+var _dlg_hold := 0.0           # ... and "hold:" (seconds the screen stays black on the way)
+var _dlg_journal := 0
+var _dlg_items := 0
+var _dlg_who := "-"
+# lying down
+var _pose := "stand"            # "stand", "lying", "sitting" (bed and cot)
+var _pose_at := ""              # "bed" or "cot"
+
+func _ready() -> void:
+	InputMapper.ensure_actions()
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+	if mats == null:
+		mats = Mats.new()
+		mats.setup(level, Mats.load_arrays(Mats.size_for(level)))
+	look = Look.new()
+	add_child(look)
+	look.build(level, mats)
+	rig = Rig.new()
+	rig.world = self
+	add_child(rig)
+	extras = Extras.new()
+	extras.world = self
+	add_child(extras)
+
+func _exit_tree() -> void:
+	if _thread != null and _thread.is_started():
+		_thread.wait_to_finish()
+	_thread = null
+	if _plan != null and is_instance_valid(_plan) and not _plan.is_inside_tree():
+		_plan.free()
+	_plan = null
+	for id in _keep:
+		if is_instance_valid(_keep[id]):
+			_keep[id].free()
+	_keep.clear()
+
+func attach_hud(h: HudScript) -> void:
+	hud = h
+	hud.engine = engine
+	hud.world = self
+	hud.a_pressed.connect(press_a)
+	hud.b_pressed.connect(press_b)
+	hud.pause_pressed.connect(_request_pause)
+	hud.dialogue_option.connect(_on_dialogue_option)
+	hud.card_requested.connect(show_card)
+	hud.looked.connect(rig.look_by)
+
+## The zoom card's screen (turned2_card_view.gd).
+func attach_card_view(v: Control) -> void:
+	card_view = v
+
+func _card_open() -> bool:
+	return card_view != null and card_view.is_open
+
+## Opens a zoom card (turned2_cards.json) over everything; the world stands still until it is closed
+## (a tap, A or Esc). False if there is no such card.
+func show_card(id: String) -> bool:
+	if card_view == null or discard or not card_view.open(id):
+		return false
+	engine.set_flag(Cards.seen_flag(id))
+	if hud != null:
+		hud.release_inputs()
+	return true
+
+func _lens(n: String, v: Variant) -> void:
+	if lens != null:
+		lens.set_shader_parameter(n, v)
+
+# ---------------------------------------------------------------- starting
+
+## A new game: the prologue in the bed.
+func begin_new() -> void:
+	engine.reset()
+	clock = SunClock.new()
+	dlg.stop()
+	hud.hide_dialogue()
+	hud.engine = engine
+	_pro = "black"
+	_pt = 0.0
+	_pro_flag = {}
+	mode = "prologue"
+	_load_area("house")
+	_lie_down("bed")
+	for part in ["dpad", "a", "b", "bars", "mission", "menu"]:
+		hud.set_revealed(part, false)
+	engine.set_mission("wake")
+	hud.a_label = ""
+	hud.fade = 1.0
+	_lens("lids", 1.0)
+	_lens("blur", 1.0)
+	_update_sky(true)
+
+## Testing only (the bot, the menu pictures, F6 in a debug build): starts at a chapter as if all before it had been played.
+const CHAPTERS := {"bedroom": ["house", "bedside"], "street": ["street", "from_house"], "home": ["house_down", "from_street"],
+	"harbor": ["harbor", "from_city"], "storeroom": ["cigar_shop", "storeroom"], "road": ["night_road", "start"]}
+
+func jump_to(chapter: String) -> void:
+	_pro = "done"
+	hud.hide_dialogue()
+	dlg.stop()
+	for f in ["control", "mirror", "thought_started", "thought", "pockets"]:
+		engine.set_flag(f)
+	engine.dpad = true
+	engine.journal = ["neck", "pockets", "towel", "calendar", "coat", "note"]
+	engine.items = ["note"]
+	engine.set_mission("go_bar")
+	if chapter in ["home", "harbor", "storeroom", "road"]:
+		for f in ["bar_scene", "bar_thrown", "followed", "witness_met", "witness_home", "matches_home"]:
+			engine.set_flag(f)
+		_home_mission()
+	if chapter in ["harbor", "storeroom", "road"]:
+		for f in ["matches_shown", "watch_found", "scarf", "coat_left"]:
+			engine.set_flag(f)
+		engine.items = ["note", "matches", "watch"]
+		engine.set_mission("priest" if chapter == "road" else "cigar")
+		clock.skip_to(22.5)
+	if chapter == "storeroom":
+		for f in ["shop_scene", "blackout", "witness_gone"]:
+			engine.set_flag(f)
+	hud.fade = 1.0
+	_lens("lids", 0.0)
+	_lens("blur", 0.0)
+	if _pose != "stand":
+		_stand_up("bedside")
+	for p in ["dpad", "a", "mission", "menu"]:
+		hud.set_revealed(p, true)
+	mode = "play"
+	_go_area(CHAPTERS[chapter][0], CHAPTERS[chapter][1], false)
+
+## Continues from the autosave. Returns false (and does nothing) if there is none.
+func resume() -> bool:
+	var d := Save.read()
+	if d.is_empty():
+		return false
+	engine.from_dict(d["state"])
+	clock.from_dict(d.get("clock", {}))
+	hud.engine = engine
+	if not engine.has_flag("control"):
+		return false
+	mode = "play"
+	_pro = "done"
+	dlg.engine = engine
+	dlg.clock = clock
+	dlg.from_dict(d.get("dialogue", {}))
+	if dlg.active:
+		mode = "dialogue"
+		_dlg_journal = engine.journal.size()
+		_dlg_items = engine.items.size()
+	if engine.has_flag("mirror"):
+		engine.set_flag("thought_started")
+		engine.set_flag("thought")
+	_load_area(engine.area)
+	var at := Vector3(engine.pos.x, 0, engine.pos.y)
+	at.y = area.ground(at)
+	if not area.bounds.has_point(at + Vector3(0, 0.6, 0)):
+		at = area.spawns.values()[0][0]
+	player.put(at, engine.yaw)
+	_restore_hud()
+	if dlg.active:
+		hud.show_dialogue(dlg.view())
+	hud.fade = 0.0
+	_lens("lids", 0.0)
+	_lens("blur", 0.0)
+	rig.snap(player.yaw)
+	_update_sky(true)
+	_on_area_ready()
+	if dlg.active:
+		_stage(true)
+	return true
+
+func _restore_hud() -> void:
+	hud.set_revealed("dpad", engine.dpad)
+	hud.set_revealed("a", true)
+	hud.set_revealed("b", engine.has_button("b"))
+	hud.set_revealed("bars", engine.show_bars)
+	hud.set_revealed("mission", engine.mission != "" or engine.has_flag("mirror"))
+	hud.set_revealed("menu", not engine.journal.is_empty() or not engine.items.is_empty())
+
+# ---------------------------------------------------------------- places
+
+static func _planned(id: String, a: Area) -> void:
+	var plan: Object = (Town if id in OUTDOOR else Rooms).new()
+	plan.plan(a, id)
+	a.planner = plan
+
+## Starts planning a place on a thread (or finds it ready).
+func _begin_load(id: String) -> void:
+	if _keep.has(id) or (_plan != null and _plan_id == id):
+		return
+	_drop_plan()
+	_plan = Area.new()
+	_plan_id = id
+	if sync_load or OS.has_feature("web"):       # (no threads in a browser)
+		_planned(id, _plan)
+	else:
+		_thread = Thread.new()
+		_thread.start(_planned.bind(id, _plan))
+
+func _load_ready(id: String) -> bool:
+	return _keep.has(id) or (_plan_id == id and _plan != null and (_thread == null or not _thread.is_alive()))
+
+func _drop_plan() -> void:
+	if _thread != null:
+		_thread.wait_to_finish()
+		_thread = null
+	if _plan != null:
+		_plan.free()
+	_plan = null
+	_plan_id = ""
+
+func _take_plan(id: String) -> Area:
+	if _keep.has(id):
+		var k: Area = _keep[id]
+		_keep.erase(id)
+		_keep_order.erase(id)
+		return k
+	_begin_load(id)
+	if _thread != null:
+		_thread.wait_to_finish()
+		_thread = null
+	var a := _plan
+	_plan = null
+	_plan_id = ""
+	a.finish(mats, load(SIGN_FONT) if ResourceLoader.exists(SIGN_FONT) else ThemeDB.fallback_font, [70.0, 110.0, 0.0, 0.0][level])
+	return a
+
+func _load_area(id: String) -> void:
+	for n in _npcs:
+		n.queue_free()
+	_npcs = []
+	if _follower != null:
+		_follower.queue_free()
+	_follower = null
+	_fol_state = "off"
+	extras.clear()
+	if area != null and area.id != id:
+		remove_child(area)
+		_keep[area.id] = area
+		_keep_order.append(area.id)
+		while _keep_order.size() > [1, 2, 3, 4][level]:
+			var old: String = _keep_order.pop_front()
+			_keep[old].free()
+			_keep.erase(old)
+	if area == null or area.id != id:
+		area = _take_plan(id)
+		add_child(area)
+	engine.area = id
+	look.set_area(area.look)
+	look.set_lamps(area.lamps, [0, 1, 4, 8][level])
+	_make_her()
+	_fill_people()
+	extras.fill(area)
+	_apply_item_state()
+	_shaded = true
+	_shade_t = 0.0
+
+## Her figure, in the clothes of the place: the stranger's coat out of doors, as long as she has it on.
+func _make_her() -> void:
+	var want := "you_coat" if not area.id in ["house", "house_down"] and engine.journal.has("coat") and not engine.has_flag("coat_left") else "you"
+	if player == null or _her_id != want:
+		var at := Vector3.ZERO
+		var yw := 0.0
+		if player != null:
+			at = player.position
+			yw = player.yaw
+			player.queue_free()
+		player = Walker.new()
+		player.set_up(want, level, mats, area)
+		player.collision_layer = 0
+		player.collision_mask = Walker.L_WALL | Walker.L_PEOPLE
+		player.id = "you"
+		add_child(player)
+		player.put(at, yw)
+		player.who.skin.set_shader_parameter("marks", 1.0)
+		player.who.stepped.connect(_her_step)
+		_her_id = want
+	player.area = area
+	if engine.has_flag("scarf") and not player.who.wears("scarf"):
+		player.who.wear("scarf", SCARF, mats)
+	elif not engine.has_flag("scarf"):
+		player.who.take_off("scarf")
+	for mi in Person._find_meshes(player.who):
+		mi.layers = Rig.L_HER
+	_pose = "stand"
+	player.who.idle_clip = "Idle_Loop"
+	player.visible = true
+
+## Everyone who belongs to the place: [spot or path, figure, id, options].
+func _fill_people() -> void:
+	match area.id:
+		"street":
+			_someone("watcher", "watcher", "watcher", {"stare": true, "knows": 2, "clue": "watcher", "clip": "Idle_FoldArms_Loop"})
+			_someone("vendor", "vendor", "vendor", {})
+			_someone("coachman", "coachman", "coachman", {})
+			_someone("lamplighter", "lamplighter", "lamplighter", {"clip": "Idle_Rail_Loop"})
+			_someone("parasol", "parasol", "parasol", {})
+			_someone("newspaper", "newspaper", "newspaper", {})
+			if level > 0:
+				_someone("gent", "gent", "", {})
+				_someone("maid", "maid", "", {})
+				_someone("widow", "widow", "", {})
+		"bar":
+			_someone("keeper", "tavernkeep", "tavernkeep", {"stare": true, "knows": 2, "afraid": true})
+			_someone("patron_0", "patron1", "patron", {"afraid": true, "knows": 1, "sit": true})
+			_someone("patron_1", "patron2", "patron", {"afraid": true, "knows": 1, "sit": true})
+			_someone("patron_2", "docker", "patron", {"afraid": true, "knows": 1, "sit": true})
+			_someone("patron_3", "newspaper", "patron", {"afraid": true, "knows": 1})
+			_someone("patron_4", "gent", "patron", {"afraid": true, "knows": 1, "sit": true})
+		"cigar_shop":
+			_someone("keeper_stool" if engine.has_flag("blackout") else "keeper", "shopkeeper", "shopkeeper", {"stare": true, "knows": 2, "sit": engine.has_flag("blackout")})
+		"harbor":
+			_someone("docker_0", "docker", "", {"clip": "Fixing_Kneeling"})
+			_someone("docker_1", "docker", "", {})
+
+func _someone(at: String, glb: String, id: String, o: Dictionary) -> Walker:
+	var w := Walker.new()
+	w.set_up(glb, level, mats, area)
+	w.id = id
+	w.stare = bool(o.get("stare", false))
+	w.afraid = bool(o.get("afraid", false))
+	w.knows = int(o.get("knows", 0))
+	w.clue = str(o.get("clue", ""))
+	add_child(w)
+	if area.paths.has(at):
+		w.path = area.paths[at]
+		w.put(w.path[0], 0.0)
+		w.who.walk_clip = "Walk_Formal_Loop" if glb in ["gent", "parasol", "widow"] else "Walk_Loop"
+	else:
+		w.put(area.spots[at][0], area.spots[at][1])
+	if bool(o.get("sit", false)):
+		w.seated = true
+		w.who.play("Sitting_Idle_Loop", 0.0)
+	elif o.has("clip"):
+		w.stand(str(o.clip))
+	_npcs.append(w)
+	return w
+
+## Which clue items are taken (not drawn), from the engine's state.
+func _apply_item_state() -> void:
+	if area == null:
+		return
+	var show := {
+		"scarf": engine.has_flag("witness_home") and not engine.has_flag("scarf"),
+		"matches": engine.has_flag("matches_home") and not engine.has_item("matches"),
+		"coat": true,
+		"towel": true,
+	}
+	for n in area.things:
+		area.things[n].visible = bool(show.get(n, true))
+	_marked = ["?"]
+	_update_marks()
+
+## The golden markers: the things the current mission is about (owner 2026-11-03: wake up, the mirror,
+## then the towel and the coat, then at home the coat, the matches on the nightstand and the scarf).
+func _marked_ids() -> Array:
+	if not engine.has_flag("control"):
+		return []
+	var ids: Array = []
+	match engine.mission:
+		"mirror":
+			ids = ["mirror"]
+		"find_out":
+			if not engine.journal.has("towel"):
+				ids.append("towel")
+			if not engine.has_item("note"):
+				ids.append("coat")
+		"see_coat":
+			ids = ["coat"]
+		"get_matches":
+			ids = ["matches"]
+		"cover_neck":
+			ids = ["scarf"]
+	return ids
+
+## The way there, when the thing itself is in another place: which door or stairs to take from here.
+const WAYS := {
+	"house": {"up": [], "down": ["stairs_down"], "out": ["stairs_down"]},
+	"house_down": {"up": ["stairs_up"], "down": [], "out": ["front_door"]},
+}
+const ON_FLOOR := {"mirror": "up", "towel": "up", "coat": "up", "matches": "up", "scarf": "down"}
+
+func _way_ids() -> Array:
+	var ids := _marked_ids()
+	var here: Array = []
+	for i in ids:
+		if not area.interact(i).is_empty():
+			here.append(i)
+		elif ON_FLOOR.has(i):
+			if WAYS.has(area.id):
+				here.append_array(WAYS[area.id][ON_FLOOR[i]])
+			elif area.id == "street":
+				here.append("house_door")
+	match engine.mission:
+		"go_bar":
+			here.append_array(WAYS[area.id]["out"] if WAYS.has(area.id) else (["bar_door"] if area.id == "street" else []))
+		"go_home":
+			if area.id == "street":
+				here.append("house_door")
+		"cigar":
+			if area.id == "harbor":
+				here.append("cigar_door")
+		"to_priest", "priest_in":
+			if area.id == "night_road":
+				here.append("priest_door")
+	return here
+
+func _update_marks() -> void:
+	if area == null:
+		return
+	var ids := _way_ids()
+	if ids == _marked:
+		return
+	_marked = ids
+	var pts: Array = []
+	for i in ids:
+		var q := area.interact(i)
+		if not q.is_empty():
+			pts.append(q.mark)
+	extras.set_marks(pts)
+
+## At home with the witness: see the coat, take the matches, cover the marks, then show him.
+func _home_mission() -> void:
+	if not engine.has_flag("witness_home") or engine.has_flag("matches_shown"):
+		return
+	if not engine.has_flag("watch_found"):
+		engine.set_mission("see_coat")
+	elif not engine.has_item("matches"):
+		engine.set_mission("get_matches")
+	elif not engine.has_flag("scarf"):
+		engine.set_mission("cover_neck")
+	else:
+		engine.set_mission("show_matches")
+
+# ---------------------------------------------------------------- the sky
+
+## Where the sun stands: up in the east (+x), high in the south (+z), down in the west.
+func sun_dir() -> Vector3:
+	var k := (clock.hour - T.f("sun.sunrise_hour") + 0.4) / (T.f("sun.sunset_hour") - T.f("sun.sunrise_hour") + 0.8)
+	var a := clampf(k, -0.1, 1.1) * PI
+	return Vector3(cos(a) * 0.82, sin(a) * 0.84, 0.30 + 0.28 * sin(a)).normalized()
+
+func moon_dir() -> Vector3:
+	var a := clampf(clock.moon_progress(), 0.02, 0.98) * PI
+	return Vector3(cos(a) * 0.80, 0.24 + sin(a) * 0.62, 0.46).normalized()
+
+func _update_sky(now: bool = false) -> void:
+	_sky_t -= get_process_delta_time()
+	if _sky_t > 0.0 and not now:
+		return
+	_sky_t = [1.6, 0.8, 0.35, 0.25][level]
+	var h := clock.hour
+	var dusk := maxf(1.0 - absf(h - T.f("sun.sunset_hour") + 0.35) / 1.25, 1.0 - absf(h - T.f("sun.sunrise_hour") - 0.45) / 1.15)
+	look.set_time(clock.intensity(), clampf(dusk, 0.0, 1.0), clock.moon_level(), sun_dir(), moon_dir())
+
+# ---------------------------------------------------------------- input
+
+## Where she is pushed: x right, y back, as the camera sees it; and how hard (0..1).
+func _input_dir() -> Vector2:
+	var d := Input.get_vector("tn_left", "tn_right", "tn_up", "tn_down")
+	return (d + test_dir).limit_length(1.0)
+
+func _run_want(d: Vector2) -> float:
+	if test_run > 0.0:
+		return test_run
+	if Input.is_action_pressed("tn_run"):
+		return 1.0
+	if hud != null and hud.stick_run():
+		return smoothstep(0.82, 0.98, d.length())
+	return 0.0
+
+func _unhandled_input(event: InputEvent) -> void:
+	key_event(event)
+
+## The keyboard (the game hands events on: the world sits in a SubViewport).
+func key_event(event: InputEvent) -> bool:
+	if kit_up or discard or event.is_echo():
+		return false
+	if event.is_action_pressed("tn_pause"):
+		# used here: else the app's Settings also turns Esc into "back" and closes the pause menu again (app 0.53.0)
+		get_tree().root.set_input_as_handled()
+		if _card_open():
+			card_view.close()
+		elif hud != null and hud.menu_open:
+			hud.close_menu()
+		else:
+			_request_pause()
+	elif event.is_action_pressed("tn_menu"):
+		if hud != null:
+			hud.toggle_menu()
+	elif event.is_action_pressed("tn_a"):
+		press_a()
+	elif event.is_action_pressed("tn_b"):
+		press_b()
+	elif event.is_action_pressed("tn_debug_hurt") and OS.is_debug_build():
+		engine.hp = minf(engine.hp, 3.0)
+	elif event.is_action_pressed("tn_debug_jump") and OS.is_debug_build():
+		var all := CHAPTERS.keys()
+		_dbg_chapter = (_dbg_chapter + 1) % all.size()
+		jump_to(all[_dbg_chapter])
+	elif event.is_action_pressed("tn_debug_time") and OS.is_debug_build():
+		clock.advance_hours(1.0)
+		_update_sky(true)
+	else:
+		return false
+	return true
+
+func _request_pause() -> void:
+	if _card_open():
+		card_view.close()                  # Back / Pause first closes the card
+		return
+	if hosted and not kit_up:
+		pause_requested.emit()
+
+func _frozen() -> bool:
+	return kit_up or discard or hud == null or area == null or hud.menu_open or _card_open()
+
+## The mouse may steer the camera now (the game captures it on a PC).
+func wants_mouse() -> bool:
+	return not _frozen() and mode in ["play", "transition"]
+
+# ---------------------------------------------------------------- the frame
+
+func _process(delta: float) -> void:
+	if area == null:
+		return
+	if _frozen():
+		return
+	delta = minf(delta, 0.1)
+	_t += delta
+	if mode == "play" and (not area.indoor or T.b("sun.run_indoors")) and not _night_is_held():
+		clock.advance(delta)
+	_run_pending(delta)
+	match mode:
+		"prologue": _tick_prologue(delta)
+		"play": _tick_play(delta)
+		"closeup": _tick_closeup(delta)
+		"transition": _tick_transition(delta)
+		"dying": _tick_dying(delta)
+		"dialogue": _tick_dialogue(delta)
+		"ending": _tick_ending(delta)
+	_tick_storm(delta)
+	_tick_visuals(delta)
+
+## The story's night: on the night road, and from the house door on (until the priest's house is
+## written), time does not pass, so dawn cannot come and burn you while you read or wait.
+func _night_is_held() -> bool:
+	return area.id == "night_road" or engine.has_flag("house_reached")
+
+func _after(seconds: float, fn: Callable) -> void:
+	_pending.append([seconds, fn])
+
+func _run_pending(delta: float) -> void:
+	var keep: Array = []
+	var due: Array = []
+	for item in _pending:
+		item[0] -= delta
+		if item[0] <= 0.0:
+			due.append(item[1])
+		else:
+			keep.append(item)
+	_pending = keep
+	for fn in due:
+		(fn as Callable).call()
+
+func _tick_visuals(delta: float) -> void:
+	player.who.sneaking = engine.sneaking and _pose == "stand"
+	if _reach_t > 0.0:
+		_reach_t -= delta
+		if _reach_t <= 0.0:
+			player.who.reach("hand_r", null)
+	# throb: the heartbeat pulse of the screen and the camera
+	_throb = 0.0
+	if _throb_t >= 0.0:
+		_throb_t += delta
+		var ln := T.f("ui.throb_s")
+		var env := clampf(1.0 - _throb_t / ln, 0.0, 1.0)
+		var beat := 0.5 + 0.5 * sin(_throb_t * 9.0 - PI * 0.5)
+		_throb = env * (0.35 + 0.65 * beat)
+		rig.pulse = 0.03 * env * beat
+		if _throb_t >= ln:
+			_throb_t = -1.0
+			_throb = 0.0
+			rig.pulse = 0.0
+	_hunger = move_toward(_hunger, 1.0 if engine.has_flag("hungry") else 0.0, delta * 1.5)
+	if _hunger > 0.01:
+		_throb = maxf(_throb, _hunger * (0.4 + 0.25 * sin(_t * 7.0)))
+		_hun_t -= delta
+		if _hun_t <= 0.0:
+			_hun_t = 0.8
+			TSfx.play(self, "pulse", -10.0)
+	var glare := engine.has_flag("senses") and not area.indoor
+	look.sense = move_toward(look.sense, T.f("senses.see_k") if glare else 0.0, delta * 0.7)
+	_lens("throb", _throb)
+	_lens("hunger", _hunger)
+	_lens("sense", look.sense)
+	_lens("burn", _burn_amt)
+	_lens("clock", fmod(_t, 100.0))
+	player.who.burn(_burn_amt)
+	hud.throb = _throb
+	hud.burn = _burn_amt
+	hud.clock_text = clock.hour_text()
+	hud.clock_sun = clock.intensity()
+	hud.clock_moon = clock.moon_level()
+	_update_sky()
+	look.eye = player.position + Vector3(0, 2.5, 0) - Vector3(sin(rig.yaw), 0, cos(rig.yaw)) * 1.3
+	look.tick(delta, _lamp_hand())
+	extras.tick(delta)
+	rig.tick(delta)
+
+## Where the shopkeeper's oil lamp hangs (the light that walks with you on the night road).
+func _lamp_hand() -> Vector3:
+	if _follower != null and _follower.id == "owner":
+		return _follower.who.bone("hand_l") + Vector3(0, -0.22, 0)
+	return Vector3.INF
+
+# ---------------------------------------------------------------- lying down and getting up
+
+func _lie_down(at: String) -> void:
+	_pose = "lying"
+	player.who.frozen = false
+	_pose_at = at
+	var q: Array = area.spots.get(at + "_lie", area.spots.get(at, area.spawns.get(at)))
+	player.put(q[0], q[1])
+	player.collision_mask = 0
+	player.who.walk_at(0.0)
+	player.who.idle_clip = "LayToIdle"
+	player.who.play("LayToIdle", 0.0)
+	player.who.ap.seek(0.0, true)
+	player.who.ap.speed_scale = 0.0
+	player.who.frozen = true
+
+## Up on the edge of the bed (or the cot): behind a blink, so nothing slides.
+func _sit_up() -> void:
+	_pose = "sitting"
+	player.who.frozen = false
+	var q: Array = area.spots.get(_pose_at + "_sit", area.spots.get(_pose_at + "_lie"))
+	player.put(q[0], q[1])
+	player.who.idle_clip = "Sitting_Idle_Loop"
+	player.who.play("Sitting_Idle_Loop", 0.0)
+	player.who.ap.speed_scale = 1.0
+
+func _stand_up(spawn: String) -> void:
+	_pose = "stand"
+	player.who.frozen = false
+	player.collision_mask = Walker.L_WALL | Walker.L_PEOPLE
+	for h in ["hand_l", "hand_r"]:
+		player.who.reach(h, null, 0.2)
+	player.who.idle_clip = "Idle_Loop"
+	player.who.play("Idle_Loop", 0.0)
+	player.who.ap.speed_scale = 1.0
+	if area.spawns.has(spawn):                                   # a jump to a chapter from another room: _go_area places her
+		player.put(area.spawns[spawn][0], area.spawns[spawn][1])
+
+# ---------------------------------------------------------------- prologue (story bible section 10)
+
+func _set_pro(s: String) -> void:
+	_pro = s
+	_pt = 0.0
+
+func _tick_prologue(delta: float) -> void:
+	_pt += delta
+	var P := "prologue."
+	hud.a_active = false
+	var lids := 0.0
+	var blur := 0.0
+	match _pro:
+		"black":
+			hud.fade = 1.0
+			lids = 1.0
+			blur = 1.0
+			_heartbeat(delta)
+			if _pt >= T.f(P + "black_s"):
+				_set_pro("fade_in")
+				hud.fade = 0.0
+		"fade_in":
+			var ln := T.f(P + "fade_in_s")
+			var k := clampf(_pt / ln, 0.0, 1.0)
+			# the eyes open, close once more, and open
+			lids = clampf(1.0 - k * 2.4, 0.0, 1.0) if k < 0.38 else maxf(0.0, 0.75 * (1.0 - absf(k - 0.52) / 0.14))
+			lids = maxf(lids, 0.22 * (1.0 - k))
+			blur = 1.0 - k * 0.55
+			hud.fade = 0.0
+			_heartbeat(delta)
+			if _pt >= ln * 0.5 and not _pro_flag.has("thirsty"):
+				_pro_flag["thirsty"] = true
+				hud.say(Text.INNER["thirsty"])
+			if _pt >= ln:
+				_set_pro("thirsty")
+		"thirsty":
+			_heartbeat(delta)
+			blur = 0.45 * (0.7 + 0.3 * sin(_t * 1.9))
+			if _pt >= T.f(P + "thirsty_s"):
+				hud.reveal("a")
+				hud.reveal("mission")
+				_set_pro("wait_sit")
+		"wait_sit":
+			_heartbeat(delta)
+			blur = 0.35 * (0.7 + 0.3 * sin(_t * 1.9))
+			lids = maxf(0.0, 0.8 * (1.0 - absf(fmod(_t, 5.2) - 0.16) / 0.13))
+			hud.a_label = "sit"
+			hud.a_active = true
+		"sit":
+			var sit_s := T.f(P + "sit_s")
+			var k2 := _pt / sit_s
+			lids = clampf(1.0 - absf(k2 - 0.24) / 0.20, 0.0, 1.0)
+			blur = maxf(0.0, 0.5 - _pt * 0.25)
+			if k2 >= 0.24 and _pose == "lying":
+				_sit_up()
+				player.who.reach("hand_r", Vector3(-0.07, 1.26, 0.20), 0.7)       # her hand to her head
+			if _pt >= 0.3 and not _pro_flag.has("what"):
+				_pro_flag["what"] = true
+				hud.say(Text.INNER["achy"])
+			if _pt >= sit_s + 0.5 and not _pro_flag.has("fever"):
+				_pro_flag["fever"] = true
+				hud.say(Text.INNER["fever"])
+			if _pt >= sit_s + T.f(P + "sit_gap_s"):
+				player.who.reach("hand_r", null, 0.6)
+				_set_pro("wait_wipe")
+		"wait_wipe":
+			hud.a_label = "wipe"
+			hud.a_active = true
+		"wipe":
+			var wipe_s := T.f(P + "wipe_s")
+			var k3 := clampf(_pt / wipe_s, 0.0, 1.0)
+			# across the forehead and the cheek, then down to the neck, and there the hand stops
+			var way := [Vector3(-0.02, 1.27, 0.19), Vector3(0.05, 1.22, 0.17), Vector3(0.07, 1.10, 0.13), Vector3(0.075, 1.07, 0.11)]
+			var f := k3 * 3.0
+			player.who.reach("hand_r", (way[int(minf(f, 2.0))] as Vector3).lerp(way[int(minf(f, 2.0)) + 1], smoothstep(0.0, 1.0, f - floorf(minf(f, 2.0)))), 0.5)
+			if _pt >= wipe_s:
+				_set_pro("felt")
+		"felt":
+			if not _pro_flag.has("felt"):
+				_pro_flag["felt"] = true
+				_throb_t = 0.0
+				TSfx.play(self, "pulse", -4.0)
+				hud.say(Text.INNER["what_is_this"])
+			if _pt >= T.f(P + "felt_s"):
+				player.who.reach("hand_r", null, 0.5)
+				_set_pro("unlock")
+		"unlock":
+			if _pt >= T.f(P + "unlock_gap_s"):
+				_prologue_done()
+	_lens("lids", lids)
+	_lens("blur", blur)
+
+func _heartbeat(delta: float) -> void:
+	_beat_t -= delta
+	if _beat_t <= 0.0:
+		_beat_t = T.f("prologue.heartbeat_interval_s")
+		TSfx.play(self, "heartbeat", -8.0)
+
+func _prologue_done() -> void:
+	_stand_up("bedside")
+	rig.snap(player.yaw)
+	engine.dpad = true
+	engine.set_flag("control")
+	hud.reveal("dpad")
+	hud.say(Text.INNER["hint_move"] if not hud.on_keys() else Text.INNER["hint_move_keys"])
+	_after(T.f("prologue.thought_gap_s") + 0.6, _say_thought.bind("need_mirror"))
+	engine.set_mission("mirror")
+	_set_pro("done")
+	mode = "play"
+	_lens("lids", 0.0)
+	_lens("blur", 0.0)
+	_apply_item_state()
+
+## An inner line said a little later, only if the player is still just walking about.
+func _say_thought(key: String) -> void:
+	if mode == "play":
+		hud.say(Text.INNER[key])
+
+## The thoughts after the mirror: what happened, can't remember, figure it out; then the pockets can be checked.
+func _think_after_mirror() -> void:
+	if engine.has_flag("thought_started"):
+		return
+	engine.set_flag("thought_started")
+	var g := T.f("prologue.thought_gap_s")
+	_after(0.6, _say_thought.bind("what_happened"))
+	_after(0.6 + g, _say_thought.bind("cant_remember"))
+	_after(0.6 + g * 2.0, _say_thought.bind("figure_out"))
+	_after(0.6 + g * 2.0 + 2.2, _thoughts_done)
+
+func _thoughts_done() -> void:
+	engine.set_flag("thought")
+
+func _prologue_a() -> void:
+	match _pro:
+		"wait_sit":
+			TSfx.play(self, "whoosh", -6.0)
+			_set_pro("sit")
+			hud.a_label = ""
+		"wait_wipe":
+			TSfx.play(self, "breath", -4.0)
+			_set_pro("wipe")
+			hud.a_label = ""
+
+# ---------------------------------------------------------------- free play
+
+func _tick_play(delta: float) -> void:
+	var d := _input_dir()
+	# until you have seen yourself in the mirror you ache: slower, with a limp
+	var hobbling := not engine.has_flag("mirror")
+	player.who.hobble = move_toward(player.who.hobble, 1.0 if hobbling else 0.0, delta * 1.5)
+	var run := 0.0 if hobbling or engine.sneaking else _run_want(d)
+	var want := engine.speed(run) * (T.f("prologue.hobble_speed_mult") if hobbling else 1.0) * smoothstep(0.08, 0.7, d.length())
+	_walk(rig.to_world(d), want, delta)
+	engine.pos = Vector2(player.position.x, player.position.z)
+	engine.yaw = player.yaw
+	var exposed := not engine.has_flag("scarf")
+	for n in _npcs:
+		n.tick(delta, player, exposed)
+	engine.day = maxi(engine.day, int(clock.day))        # past midnight the sun is one level worse (bible section 8)
+	_tick_follower(delta)
+	_tick_senses(delta)
+	# sun (introduced once it burns: the bars appear out of doors from then on)
+	if _sun_hurts() and not engine.show_bars and not area.indoor:
+		engine.show_bars = true
+		hud.reveal("bars")
+	var intensity := clock.intensity()
+	_shade_t -= delta
+	if _shade_t <= 0.0:
+		_shade_t = 0.12
+		_shaded = area.in_shade(player.position, sun_dir())
+	var in_sun := not _shaded
+	_sun_mix = move_toward(_sun_mix, 1.0 if in_sun and not area.indoor else 0.0, 4.0 * delta)
+	if not _sun_hurts():
+		if in_sun and intensity > 0.0 and not area.indoor:
+			_sun_remark()
+		in_sun = false
+	var burning := in_sun and intensity > 0.0
+	_burn_amt = move_toward(_burn_amt, (0.35 + 0.25 * sin(_t * 9.0)) * (0.5 + 0.5 * minf(1.0, engine.sun_dps())) if burning else 0.0, delta * 2.0)
+	if burning:
+		_burn_snd_t -= delta
+		if _burn_snd_t <= 0.0:
+			_burn_snd_t = T.f("sun.burn_sound_interval_s")
+			TSfx.play(self, "burn", -8.0)
+		if not engine.burned_this_visit:
+			engine.burned_this_visit = true
+			if not engine.has_flag("sun_said"):
+				engine.set_flag("sun_said")
+				hud.say(Text.INNER["sun_first"])
+				_add_journal("sun")
+	elif engine.burned_this_visit and not engine.has_flag("shade_said") and _shaded:
+		engine.set_flag("shade_said")
+		hud.say(Text.INNER["shade_first"])
+	if engine.tick_health(delta, in_sun, intensity):
+		_start_dying()
+		return
+	# triggers
+	var trig := area.trigger_at(player.position)
+	if trig == "alley" and not engine.has_flag("alley"):
+		_enter_alley()
+	elif trig.begins_with("sense") and not engine.has_flag(trig):
+		_sense_beat(trig)
+	elif trig in ["walk1", "walk2", "walk3", "gate", "branch", "house"] and not engine.has_flag(trig):
+		_road_beat(trig)
+	if mode != "play":
+		return
+	_update_marks()
+	# what A would do
+	_cand = _nearest_interact()
+	hud.a_label = str(_cand.get("verb", ""))
+	hud.a_active = not _cand.is_empty()
+	hud.prompt_at = _prompt_point(_cand)
+	_glances()
+
+## Her feet: she turns into the way she is pushed and takes a moment to get going.
+func _walk(dir: Vector3, want: float, delta: float) -> void:
+	if want < 0.05:
+		_vel = move_toward(_vel, 0.0, T.f("player.accel") * 1.6 * delta)
+	else:
+		_vel = move_toward(_vel, want, T.f("player.accel") * delta)
+		_dir = dir
+		player.face_dir(dir, delta, T.f("player.turn_speed"))
+	if _vel > 0.03:
+		# (she walks where she looks once she has turned: no skating sideways)
+		var fwd := player.ahead().slerp(_dir, 0.65) if player.ahead().dot(_dir) > -0.95 else _dir
+		player.step(fwd.normalized() * _vel, delta)
+		player.who.walk_at(player.speed if player.speed > 0.15 else 0.0)
+	else:
+		player.stop()
+
+var _vel := 0.0
+var _dir := Vector3.FORWARD
+
+func halt() -> void:
+	_vel = 0.0
+	if player != null:
+		player.stop()
+
+func _her_step() -> void:
+	if mode != "play" and mode != "transition":
+		return
+	TSfx.play(self, area.step_sound(player.position), T.f("player.sneak_step_volume_db") if engine.sneaking else T.f("player.step_volume_db") + (3.0 if _vel > 3.2 else 0.0), randf_range(0.93, 1.07))
+
+## She looks at whatever she could touch, or at who is near.
+func _glances() -> void:
+	if not _cand.is_empty() and _cand.has("mark"):
+		player.who.look(_cand.mark)
+	elif _cand.has("npc"):
+		player.who.look(_cand.npc.who.head())
+	elif _vel < 0.2:
+		player.who.look(player.position + Vector3(0, 1.5, 0) + rig.ahead() * 4.0)
+	else:
+		player.who.look(Vector3.INF)
+
+func _prompt_point(c: Dictionary) -> Vector3:
+	if c.is_empty() or c.id == "pockets":
+		return Vector3.INF
+	if c.has("npc"):
+		return c.npc.position + Vector3(0, 1.30, 0)
+	if c.id == "grab_follower":
+		return _follower.position + Vector3(0, 1.30, 0)
+	return c.mark
+
+## On day 1 the light is only too bright (owner 2026-11-03): it burns from the cigar shop errand on.
+func _sun_hurts() -> bool:
+	return engine.has_flag("matches_shown")
+
+func _sun_remark() -> void:
+	if not engine.has_flag("bright_said") and not engine.has_flag("bar_scene"):
+		engine.set_flag("bright_said")
+		hud.say(Text.INNER["sun_bright"])
+	elif engine.has_flag("bar_scene") and not engine.has_flag("hot_said") and not hud.caption_busy():
+		engine.set_flag("hot_said")
+		hud.say(Text.INNER["sun_hot"])
+
+func _flat(v: Vector3) -> float:
+	return Vector2(v.x, v.z).length()
+
+func _nearest_interact() -> Dictionary:
+	var best: Dictionary = {}
+	var best_d := INF
+	var fwd := player.ahead()
+	for it in area.interacts:
+		var iid: String = it["id"]
+		if iid == "scarf" and (engine.has_flag("scarf") or not engine.has_flag("witness_home")):
+			continue
+		if iid == "matches" and (not engine.has_flag("matches_home") or engine.has_item("matches")):
+			continue
+		var d := _flat(player.position - it["pos"])
+		if d > float(it["r"]):
+			continue
+		var to: Vector3 = it["mark"] - player.position
+		to.y = 0.0
+		var score := d - (0.45 * fwd.dot(to.normalized()) if to.length() > 0.15 else 0.0) - (0.5 if iid in _marked else 0.0)
+		if score < best_d:
+			best = it
+			best_d = score
+			if iid == "coat" and _coat_ticking():
+				best = it.duplicate()
+				best["verb"] = "grab_coat"
+	for n in _npcs:
+		if n.id == "":
+			continue
+		var reach := T.f("interact.talk_m") + (1.0 if n.id == "tavernkeep" else 0.0)
+		var d2 := _flat(player.position - n.position)
+		var s2 := d2 - 0.45 * fwd.dot((n.position - player.position).normalized()) - 0.3
+		if d2 <= reach and s2 < best_d:
+			best = {"id": "npc:" + n.id, "verb": "talk", "npc": n}
+			best_d = s2
+	if _fol_state in ["mouth", "frozen"] and _follower != null and _flat(player.position - _follower.position) <= T.f("follower.grab_m"):
+		best = {"id": "grab_follower", "verb": "grab"}
+	# nothing to examine here: after the mirror's thoughts, A checks your pockets (once)
+	if best.is_empty() and engine.has_flag("thought") and not engine.has_flag("pockets") and area.indoor:
+		best = {"id": "pockets", "verb": "pockets"}
+	return best
+
+func press_a() -> void:
+	if _card_open():
+		card_view.close()
+		return
+	if _frozen():
+		return
+	match mode:
+		"prologue":
+			_prologue_a()
+		"closeup":
+			if _cu == "hold" and _cu_t >= T.f("prologue.closeup_min_s"):
+				_cu = "out"
+				_cu_t = 0.0
+		"play":
+			if not _cand.is_empty():
+				_interact(_cand)
+		"dialogue":
+			_dialogue_a()
+		"ending":
+			if _ending > 1.6:
+				_ending_over()
+
+func press_b() -> void:
+	if _frozen() or mode != "play" or not engine.has_button("b"):
+		return
+	var on: bool = engine.toggle_sneak()
+	TSfx.play(self, "whoosh", -10.0, 0.8 if on else 1.2)
+	hud.say(Text.INNER["sneak_on"] if on else Text.INNER["sneak_off"], "inner", "", 1.2)
+
+## Her hand goes out to the thing.
+func _touch(iid: String) -> void:
+	var it := area.interact(iid)
+	if it.is_empty():
+		return
+	player.face(it.mark)
+	var p: Vector3 = player.global_transform.affine_inverse() * (it.mark as Vector3)
+	if p.length() < 1.75 and p.z > 0.1:
+		player.who.reach("hand_r", p.limit_length(1.5) if p.y > 0.4 else Vector3(p.x, 0.6, p.z), T.f("interact.reach_s"))
+		_reach_t = 0.95
+
+func _interact(c: Dictionary) -> void:
+	var iid: String = c["id"]
+	if iid.begins_with("npc:"):
+		_talk(c["npc"])
+		return
+	halt()
+	_touch(iid)
+	match iid:
+		"towel", "calendar":
+			_clue(iid)
+		"coat":
+			start_dialogue("coat_grab" if _coat_ticking() else "coat")
+		"pockets":
+			engine.set_flag("pockets")
+			TSfx.play(self, "cloth", -6.0)
+			hud.say(Text.INNER["pockets_empty"])
+			_add_journal("pockets")
+			# (the mission stays "figure out what happened": the coat and the towel are marked)
+		"mirror":
+			_open_mirror()
+		"scarf":
+			engine.set_flag("scarf")
+			_make_her()
+			TSfx.play(self, "cloth", -4.0)
+			hud.say(Text.INNER["scarf"])
+			_home_mission()
+			_apply_item_state()
+		"front_door":
+			if not engine.has_flag("mirror"):
+				hud.say(Text.INNER["door_first"])
+			elif not engine.journal.has("coat"):
+				hud.say(Text.INNER["door_coat"])
+			elif not engine.has_item("note"):
+				hud.say(Text.INNER["door_note"])
+			else:
+				TSfx.play(self, "door", -4.0)
+				_go_area("street", "from_house", true)
+		"house_door":
+			if engine.has_flag("followed") and not engine.has_flag("witness_met"):
+				hud.say(Text.INNER["door_followed"], "inner", "", 6.0)
+				if engine.mission != "follower":
+					engine.set_mission("follower")
+				engine.set_flag("fol_h3")                # the hint about the lane is in the line itself
+			else:
+				TSfx.play(self, "door", -4.0)
+				if engine.has_flag("witness_met") and not engine.has_flag("witness_home"):
+					# home with the man from the bar: he waits in the hall, the coat is ticking upstairs
+					engine.set_flag("witness_home")
+					engine.set_flag("matches_home")
+					_home_mission()
+				_go_area("house_down", "from_street", false)
+		"grab_follower":
+			_fol_state = "caught"
+			player.face(_follower.position)
+			_follower.face(player.position)
+			_follower.stop()
+			_follower.who.look(player.who.head())
+			player.who.reach("hand_r", Vector3(-0.06, 1.28, 0.62), 0.25)
+			_reach_t = 1.6
+			start_dialogue("follower_grab")
+		"bar_door":
+			if engine.has_flag("bar_thrown"):
+				TSfx.play(self, "locked", -8.0)
+				hud.say(Text.INNER["bar_locked"])
+			else:
+				TSfx.play(self, "door", -4.0)
+				# (until 2026-11-03 the day jumped to dusk here when the pub was entered by day; the owner now
+				# wants the walk there in bright daylight, so it is open whenever you come)
+				_go_area("bar", "from_street", true)
+		"matches":
+			engine.add_item("matches")
+			TSfx.play(self, "pickup", -4.0)
+			hud.reveal("menu")
+			hud.say(Text.INNER["matches_take"])
+			_add_journal("matches")
+			_home_mission()
+			_apply_item_state()
+		"cigar_door":
+			TSfx.play(self, "door", -4.0)
+			_go_area("cigar_shop", "from_harbor", true)
+		"priest_door":
+			if engine.has_flag("house_reached"):
+				hud.say(Text.INNER["house_tbc"])
+			else:
+				start_dialogue("house_arrive")
+		"cigar_exit":
+			TSfx.play(self, "door", -4.0)
+			_go_area("harbor", "from_shop", true)
+		"bakery_door":
+			TSfx.play(self, "door", -4.0)
+			_go_area("bakery", "from_street", true)
+		"bakery_exit":
+			TSfx.play(self, "door", -4.0)
+			_go_area("street", "from_bakery", true)
+		"bar_exit":
+			TSfx.play(self, "door", -4.0)
+			_go_area("street", "from_bar", true)
+		"stairs_down":
+			TSfx.play(self, "creak", -10.0)
+			_go_area("house_down", "from_up", false)
+		"stairs_up":
+			TSfx.play(self, "creak", -10.0)
+			_go_area("house", "from_down", false)
+		"cellar_door":
+			TSfx.play(self, "locked", -8.0)
+			hud.say(Text.INNER["cellar_locked"])
+			_add_journal("cellar")
+		"alley_door":
+			TSfx.play(self, "locked", -8.0)
+			hud.say(Text.INNER["locked_end"])
+		_:
+			if Text.LOOKS.has(iid):
+				hud.say(Text.LOOKS[iid], "inner", "", maxf(3.0, float(Text.LOOKS[iid].length()) * 0.055))
+				if iid == "piano":
+					TSfx.play(self, "piano", -6.0)
+
+func _clue(id: String) -> void:
+	TSfx.play(self, "page" if id == "calendar" else "cloth", -4.0)
+	hud.say(Text.CLUES[id]["say"], "inner", "", maxf(3.4, float(Text.CLUES[id]["say"].length()) * 0.055))
+	if _add_journal(id):
+		stat_event.emit("clue")
+
+## Adds a Journal entry; the Menu button appears with the first one.
+func _add_journal(id: String) -> bool:
+	var added: bool = engine.add_journal(id)
+	if added:
+		hud.reveal("menu")
+		hud.note_added()
+		_apply_item_state()
+	return added
+
+func _talk(n: Walker) -> void:
+	halt()
+	player.face(n.position)
+	if n.id == "witness":
+		_talk_witness(n)
+		return
+	if n.id == "shopkeeper" and engine.has_flag("storeroom_scene") and not engine.has_flag("watch_shown"):
+		n.talk_to(player.position)
+		start_dialogue("watch_show")
+		return
+	var lines: Dictionary = Text.NPC_LINES.get(n.id, {})
+	var line: String = str(lines.get("all", lines.get("covered" if engine.has_flag("scarf") else "exposed", "")))
+	n.talk_to(player.position)
+	hud.say(line, "speech", Text.SPEAKERS.get(n.id, ""))
+	if n.knows >= 2 and n.clue != "":
+		_add_journal(n.clue)
+
+func _coat_ticking() -> bool:
+	return engine.has_flag("witness_home") and not engine.has_flag("watch_found")
+
+## The witness at your house: he waits until you have seen the coat again and have the matches.
+func _talk_witness(n: Walker) -> void:
+	n.talk_to(player.position)
+	if engine.has_flag("witness_home") and not engine.has_flag("matches_shown"):
+		if engine.has_item("matches") and engine.has_flag("watch_found") and engine.has_flag("scarf"):
+			start_dialogue("witness_matches")
+		else:
+			hud.say(Text.INNER["wit_wait"])
+	else:
+		hud.say(Text.NPC_LINES["witness"]["all"], "speech", Text.SPEAKERS["witness"])
+
+# ---------------------------------------------------------------- dialogue scenes
+
+## Starts a scene from turned2_dialogues.json (only from free play). The player and the clock
+## stand still until it ends; false if it cannot start.
+func start_dialogue(id: String) -> bool:
+	if mode != "play":
+		return false
+	dlg.engine = engine
+	dlg.clock = clock
+	_dlg_journal = engine.journal.size()
+	_dlg_items = engine.items.size()
+	_dlg_area = ""
+	if not dlg.start(id):
+		return false
+	mode = "dialogue"
+	halt()
+	_dlg_dir_prev = 0
+	_dlg_who = "-"
+	hud.prompt_at = Vector3.INF
+	hud.clear_caption()
+	_after_dialogue_step()
+	return true
+
+## Who is speaking, as a figure in the world (null = a thought, or nobody here).
+func speaker(id: String) -> Walker:
+	if id == "you" or id == "":
+		return player
+	for n in _npcs:
+		if n.id == id:
+			return n
+	if _follower != null and (_follower.id == id or (id == "shopkeeper" and _follower.id == "owner") or (id == "witness" and _follower.id == "follower")):
+		return _follower
+	return null
+
+## The one she is talking with in this scene.
+func partner() -> Walker:
+	for id in ["witness", "tavernkeep", "shopkeeper"]:
+		for n in dlg.scenes.get(dlg.scene_id, {}).get("nodes", {}).values():
+			if n is Dictionary and str(n.get("speaker", "")) == id:
+				var w := speaker(id)
+				if w != null and (id != "witness" or speaker("shopkeeper") == null or str(dlg.view().get("speaker", "")) == "witness"):
+					return w
+	return null
+
+## Points people and the camera at whoever speaks now.
+func _stage(cut: bool) -> void:
+	var v := dlg.view()
+	var spk := str(v.get("speaker", ""))
+	var key := spk + ("?" if str(v.get("kind", "")) == "choice" else "")
+	var changed := key != _dlg_who
+	_dlg_who = key
+	var w := speaker(spk)
+	var p := partner()
+	if spk != "" and w != null and w != player:
+		p = w
+	if p != null:
+		if _pose == "stand":
+			player.face(p.position)
+			player.who.look(p.who.head())
+		if not p.seated:
+			p.face(player.position)
+		p.who.look(player.who.head())
+	for n in _npcs + [_follower, player]:
+		if n == null or n.seated or (n == player and _pose != "stand"):
+			continue
+		var talking: bool = n == w and spk != ""
+		n.who.idle_clip = "Idle_Talking_Loop" if talking else (n._own if n._own != "" else "Idle_Loop")
+		n.who.walk_at(0.0)
+	if changed or cut:
+		rig.shot(spk, w, p)
+
+func _tick_dialogue(delta: float) -> void:
+	for n in _npcs:
+		if n != partner():
+			n.tick(delta, player, not engine.has_flag("scarf"))
+	# up / down move the highlight on a choice (an edge, so a held arrow moves one step)
+	var dy := Input.get_axis("tn_up", "tn_down") + test_dir.y
+	var sy := 0 if absf(dy) < 0.5 else int(signf(dy))
+	if sy != 0 and sy != _dlg_dir_prev:
+		dlg.move(sy)
+		hud.show_dialogue(dlg.view())
+	_dlg_dir_prev = sy
+	var v := dlg.view()
+	hud.a_label = "choose" if str(v.get("kind", "")) == "choice" and hud.dialogue_typed() else "continue"
+	hud.a_active = true
+
+func _dialogue_a() -> void:
+	if not dlg.active:
+		return
+	if not hud.dialogue_typed():
+		hud.dialogue_skip()           # the first A shows the whole line, the next one goes on
+		return
+	dlg.advance()
+	_after_dialogue_step()
+
+func _on_dialogue_option(i: int) -> void:
+	if mode != "dialogue" or not dlg.active:
+		return
+	if not hud.dialogue_typed():
+		hud.dialogue_skip()
+		return
+	dlg.choose(i)
+	_after_dialogue_step()
+
+## After a scene moved on: the effects meant for the world, new Journal lines and items, the end.
+func _after_dialogue_step() -> void:
+	for e in dlg.take_events():
+		var s := str(e)
+		if s.begins_with("hour:"):
+			_dlg_hour = s.substr(5).to_float()
+		elif s.begins_with("sfx:"):
+			TSfx.play(self, s.substr(4), -6.0)
+		elif s.begins_with("area:"):
+			_dlg_area = s.substr(5)
+			_begin_load(_dlg_area.get_slice(":", 0))       # the next place gets built while they talk
+		elif s.begins_with("hold:"):
+			_dlg_hold = s.substr(5).to_float()
+		elif s.begins_with("hurt:"):
+			engine.hp = maxf(1.0, engine.hp * (1.0 - s.substr(5).to_float()))
+		elif s == "throb":
+			_throb_t = 0.0
+		elif s.begins_with("hunger:"):
+			if s.substr(7).to_float() > 0.0:
+				engine.set_flag("hungry")
+			else:
+				engine.clear_flag("hungry")
+		elif s == "to_be_continued":
+			_ending = 0.0
+		elif s.begins_with("card:"):
+			show_card(s.substr(5))
+		elif s == "cot:wake":
+			_sit_up()
+			player.who.reach("hand_l", Vector3(0.075, 1.07, 0.11), 0.7)     # her hand to her neck
+			_after(2.6, player.who.reach.bind("hand_l", null, 0.6))
+	if engine.journal.size() > _dlg_journal:
+		hud.reveal("menu")
+		hud.note_added()
+		_apply_item_state()
+	if engine.items.size() > _dlg_items:
+		hud.reveal("menu")
+		TSfx.play(self, "pickup", -4.0)
+	_dlg_journal = engine.journal.size()
+	_dlg_items = engine.items.size()
+	extras.on_dialogue(dlg.scene_id, dlg.node_id if dlg.active else "")
+	if dlg.active:
+		hud.show_dialogue(dlg.view())
+		_stage(false)
+		return
+	hud.hide_dialogue()
+	hud.a_label = ""
+	if _pose != "stand" and _dlg_area == "":
+		_stand_up("storeroom")              # off the cot
+	for n in _npcs + [_follower]:
+		if n != null and not n.seated:
+			n.quiet()
+	player.who.idle_clip = "Idle_Loop"
+	player.who.look(Vector3.INF)
+	mode = "play"
+	rig.free_look()
+	if engine.has_flag("witness_met") and not engine.has_flag("witness_home") and area.id == "street" and _fol_state != "companion":
+		_walk_home_with_witness()                 # (scene 3: he walks home with you, then waits in your hall)
+	if _fol_state == "leader" or _fol_state == "behind":
+		_follower.who.idle_clip = "Idle_Lantern_Loop"
+	_home_mission()
+	if _ending >= 0.0:
+		_begin_ending()
+		return
+	var hour_to := _dlg_hour
+	_dlg_hour = -1.0
+	if _dlg_area != "":
+		var parts := _dlg_area.split(":")
+		_dlg_area = ""
+		_go_area(parts[0], parts[1] if parts.size() > 1 else "", true)
+		if hour_to >= 0.0:
+			_tr_hour = hour_to              # the clock jumps while the screen is black
+		_tr_hold = _dlg_hold
+		_dlg_hold = 0.0
+	elif hour_to >= 0.0:
+		clock.skip_to(hour_to)
+
+# ---------------------------------------------------------------- the man who follows you (scene 3)
+# He steps out of the bar and runs, then keeps a fixed distance behind you along your own trail,
+# so his footsteps start, slow down and stop exactly when yours do. If you wait round the corner of
+# the side lane he comes to the corner and A grabs him. In the open he keeps away.
+
+func _make_follower(at: Vector3, id: String = "follower", glb: String = "witness") -> void:
+	if _follower != null:
+		_follower.queue_free()
+	_follower = Walker.new()
+	_follower.set_up(glb, level, mats, area, false)
+	_follower.id = id
+	_follower.knows = 2
+	add_child(_follower)
+	at.y = area.ground(at)
+	_follower.put(at, 0.0)
+	_follower.face(player.position)
+	_follower.who.stepped.connect(_fol_stepped)
+	_fol_stuck = 0.0
+	_fol_detour = 0.0
+
+func _fol_stepped() -> void:
+	if _follower == null:
+		return
+	_fol_steps += 1
+	if _fol_quiet:
+		return
+	var far := clampf(_flat(player.position - _follower.position) / 1.9, 0.0, 12.0)
+	TSfx.play(self, area.step_sound(_follower.position), T.f("player.step_volume_db") + 2.0 - far, 0.85)
+
+func _follower_begin() -> void:
+	if area.id != "street" or engine.has_flag("followed") or mode != "play":
+		return
+	engine.set_flag("followed")
+	TSfx.play(self, "door", -8.0)
+	_make_follower(area.spawns["from_bar"][0] + Vector3(0, 0, -0.5))
+	_fol_state = "exit"
+	_fol_steps = 0
+	hud.say(Text.INNER["fol_door"])
+
+func _fol_begin_tail() -> void:
+	_fol_trail = [_follower.position, player.position]
+	_fol_state = "tail"
+	_fol_last_pp = player.position
+
+func _fol_record() -> void:
+	if _fol_trail.is_empty() or _flat(player.position - _fol_trail.back()) > 0.2:
+		_fol_trail.append(player.position)
+		if _fol_trail.size() > 300:
+			_fol_trail = _fol_trail.slice(100)
+
+## The point on your trail `lag` metres behind you.
+func _fol_target(lag: float) -> Vector3:
+	var acc := 0.0
+	var prev: Vector3 = player.position
+	var i := _fol_trail.size() - 1
+	while i >= 0:
+		var pt: Vector3 = _fol_trail[i]
+		var seg := _flat(prev - pt)
+		if acc + seg >= lag:
+			return prev.lerp(pt, (lag - acc) / maxf(seg, 0.001))
+		acc += seg
+		prev = pt
+		i -= 1
+	return _fol_trail[0] if not _fol_trail.is_empty() else player.position
+
+func _in_lane() -> bool:
+	return area.trigger_at(player.position) == "lane" and player.position.z < T.f("follower.lane_inside_z")
+
+## The shopkeeper on the night road: the person you walk with, with his oil lamp.
+func _make_owner(at: Vector3) -> void:
+	_make_follower(at, "owner", "owner")
+	_follower.who.idle_clip = "Idle_Lantern_Loop"
+	_follower.who.walk_clip = "Walk_Loop"
+	extras.lamp_for(_follower)
+
+## Metres along the road's path of the point nearest to `p`.
+func _road_s(p: Vector3) -> float:
+	var pts: PackedVector3Array = area.paths["road"]
+	var best_s := 0.0
+	var best_d := INF
+	var acc := 0.0
+	for i in pts.size() - 1:
+		var seg := pts[i + 1] - pts[i]
+		var t := clampf((p - pts[i]).dot(seg) / maxf(seg.length_squared(), 0.001), 0.0, 1.0)
+		var q := pts[i] + seg * t
+		if p.distance_to(q) < best_d:
+			best_d = p.distance_to(q)
+			best_s = acc + seg.length() * t
+		acc += seg.length()
+	return best_s
+
+func _road_point(s: float) -> Vector3:
+	var pts: PackedVector3Array = area.paths["road"]
+	var acc := 0.0
+	for i in pts.size() - 1:
+		var ln := pts[i].distance_to(pts[i + 1])
+		if s <= acc + ln:
+			return pts[i].lerp(pts[i + 1], (s - acc) / maxf(ln, 0.001))
+		acc += ln
+	return pts[pts.size() - 1]
+
+## The beats along the night road: the priest (told by the shopkeeper), the senses, the gate, the branch.
+func _road_beat(id: String) -> void:
+	engine.set_flag(id)
+	match id:
+		"walk1":
+			start_dialogue("road_priest")
+		"walk2":
+			hud.say(Text.INNER["road_sens2"])
+		"walk3":
+			hud.say(Text.INNER["road_sens3"])
+		"gate":
+			hud.say(Text.INNER["road_gate"])
+		"branch":
+			if _follower != null:
+				var q: Array = area.spots["branch"]
+				_follower.put(q[0] + Vector3(0, area.ground(q[0]), 0), q[1])    # under the branch, on the path
+			start_dialogue("branch_arm")
+		"house":
+			hud.say(Text.INNER["road_house"])
+
+func _fol_mouth() -> Vector3:
+	return area.spots["lane_mouth"][0]
+
+## Walks the man towards `p` (sliding along walls, stepping round what is in the way).
+func _fol_move_to(p: Vector3, speed: float, delta: float, quiet: bool = false) -> void:
+	_fol_quiet = quiet
+	var d := p - _follower.position
+	d.y = 0.0
+	if d.length() <= 0.10:
+		_follower.stop()
+		_follower.face(player.position, delta, 4.0)
+		return
+	var dir := d.normalized()
+	if _fol_detour > 0.0:
+		_fol_detour -= delta
+		dir = dir.rotated(Vector3.UP, _fol_side * 1.2)
+	var want := minf(d.length(), speed * delta)
+	_follower.face_dir(dir, delta, 9.0)
+	var gone := _follower.step(dir * want / delta, delta)
+	_follower.who.walk_at(gone / delta if gone > want * 0.2 else 0.0)
+	if gone < want * 0.35:
+		_fol_stuck += delta
+		if _fol_stuck > 0.3 and _fol_detour <= 0.0:
+			_fol_side = -_fol_side
+			_fol_detour = 0.55
+		if _fol_stuck > 2.4:
+			_fol_stuck = 0.0
+			# caught on a corner: on along your own trail, which is free
+			var best := _follower.position
+			for q in _fol_trail:
+				if _flat(q - _follower.position) < 2.6 and _flat(q - p) < _flat(best - p):
+					best = q
+			_follower.position = best
+	else:
+		_fol_stuck = maxf(0.0, _fol_stuck - delta * 0.6)
+
+## Who walks with you steps aside when you come into them (nobody blocks a lane or stands inside you).
+func _give_way(delta: float) -> void:
+	var d := _follower.position - player.position
+	d.y = 0.0
+	var ln := d.length()
+	if ln < 0.72:
+		var aside := (d / ln if ln > 0.05 else player.ahead().cross(Vector3.UP)) as Vector3
+		_follower.step(aside * (0.72 - ln) * 7.0, delta)
+
+## He never cuts a bend: at most this far from the middle of the road (the bridge has a rail).
+func _keep_to_road() -> void:
+	var mid := _road_point(_road_s(_follower.position))
+	var off := _follower.position - mid
+	off.y = 0.0
+	var far := T.f("road.owner_max_off_m")
+	if off.length() > far:
+		var to := off.limit_length(far)
+		_follower.position.x = mid.x + to.x
+		_follower.position.z = mid.z + to.z
+
+func _her_pace() -> float:
+	return maxf(player.speed, engine.speed())
+
+func _tick_follower(delta: float) -> void:
+	if _follower == null or _fol_state in ["off", "witness", "caught"]:
+		return
+	if _fol_state == "leader" and engine.has_flag("owner_behind"):
+		_fol_begin_tail()                       # after the branch he walks behind you
+		_fol_state = "behind"
+	var dist := _flat(player.position - _follower.position)
+	if player.position.distance_to(_fol_last_pp) < 0.002:
+		_fol_still += delta
+	else:
+		_fol_still = 0.0
+	_fol_last_pp = player.position
+	var eyes := player.who.head()
+	match _fol_state:
+		"exit":
+			var to: Vector3 = area.spots["follower_exit"][0]
+			_fol_move_to(to, T.f("follower.exit_run_speed"), delta)
+			if _flat(_follower.position - to) < 0.35:
+				_fol_state = "wait_far"
+		"wait_far":
+			_follower.stop()
+			_follower.face(player.position, delta, 5.0)
+			_follower.who.look(eyes)
+			if dist < T.f("follower.flee_m"):
+				_fol_freeze()
+			elif dist > T.f("follower.start_m") and not _in_lane():
+				_fol_begin_tail()
+		"tail":
+			_fol_record()
+			if _in_lane():
+				_fol_state = "lane"
+				if engine.mission != "follower":
+					engine.set_mission("follower")
+				return
+			if dist < T.f("follower.flee_m"):
+				_fol_freeze()
+				return
+			_fol_move_to(_fol_target(T.f("follower.lag_m")), _her_pace() * T.f("follower.speed_mult"), delta)
+			_follower_hints()
+		"lane":
+			if not _in_lane():
+				_fol_state = "wait_far"
+				return
+			_fol_move_to(_fol_mouth(), T.f("player.walk_speed") * 0.9, delta)
+			if _flat(_follower.position - _fol_mouth()) < 0.45:
+				_fol_state = "mouth"
+				_fol_t = 0.0
+		"frozen":
+			# caught out in the open: he stands and stares; walk up to him and grab him
+			_follower.stop()
+			_follower.face(player.position, delta, 5.0)
+			_follower.who.look(eyes)
+			if dist > T.f("follower.start_m"):
+				_fol_state = "wait_far"
+		"mouth":
+			# he stops at the corner, listens, then comes a few steps in: into your reach
+			_fol_t += delta
+			if _fol_t > 1.4 and dist > 1.7:
+				_fol_move_to(_fol_mouth() + Vector3(0, 0, -2.4), T.f("player.walk_speed") * 0.55, delta, true)
+			else:
+				_follower.stop()
+				_follower.face_dir(Vector3(0, 0, -1), delta, 6.0)
+			_follower.who.look(eyes)
+			if not _in_lane():
+				_fol_state = "flee"
+				_fol_t = 0.0
+		"leader":
+			# he walks ahead of you on his own side of the road, and hurries when you pass him
+			var her_s := _road_s(player.position)
+			var gap := _road_s(_follower.position) - her_s
+			var way := (_road_point(her_s + T.f("road.lead_m") + 0.6) - _road_point(her_s + T.f("road.lead_m"))).normalized()
+			var lead_to := _road_point(her_s + T.f("road.lead_m")) + way.cross(Vector3.UP) * T.f("road.owner_side_m")
+			if dist > T.f("road.lead_wait_m") and gap > 0.0:
+				lead_to = _follower.position            # too far ahead: wait for you
+			var hurry := 1.0 + clampf((T.f("road.lead_m") - gap) * 0.22, 0.0, 0.8)
+			_fol_move_to(lead_to, maxf(player.speed, 1.2) * T.f("road.owner_speed_mult") * hurry, delta, true)
+			_give_way(delta)
+			_keep_to_road()
+		"behind":
+			_fol_record()
+			_fol_move_to(_fol_target(T.f("road.behind_lag_m")), _her_pace() * T.f("follower.companion_speed_mult"), delta, true)
+			_give_way(delta)
+			_follower.who.look(eyes)
+		"companion":
+			_fol_record()
+			_fol_move_to(_fol_target(T.f("follower.companion_lag_m")), _her_pace() * T.f("follower.companion_speed_mult"), delta, true)
+			_give_way(delta)
+		"flee":
+			_fol_t += delta
+			var away := (_follower.position - player.position).normalized()
+			if away.length() < 0.1:
+				away = Vector3.RIGHT
+			_fol_move_to(_follower.position + away * 2.5, T.f("follower.exit_run_speed"), delta)
+			if _fol_t > 1.8:
+				_fol_state = "wait_far"
+
+func _fol_freeze() -> void:
+	_fol_state = "frozen"
+	if not engine.has_flag("fol_frozen"):
+		engine.set_flag("fol_frozen")
+		hud.say(Text.INNER["fol_frozen"])
+	if engine.mission != "follower":
+		engine.set_mission("follower")
+
+## The three thoughts while he follows: footsteps, "I stop, they stop", and the side lane.
+func _follower_hints() -> void:
+	if not engine.has_flag("fol_h1") and _fol_steps >= int(T.f("follower.first_hint_steps")):
+		engine.set_flag("fol_h1")
+		hud.say(Text.INNER["fol_steps"])
+	elif engine.has_flag("fol_h1") and not engine.has_flag("fol_h2") and _fol_still >= T.f("follower.still_hint_s") and not hud.caption_busy():
+		engine.set_flag("fol_h2")
+		engine.set_mission("follower")
+		hud.say(Text.INNER["fol_stop"])
+	elif engine.has_flag("fol_h2") and not engine.has_flag("fol_h3") and _flat(player.position - _fol_mouth()) < T.f("follower.lane_hint_m") and not hud.caption_busy():
+		engine.set_flag("fol_h3")
+		hud.say(Text.INNER["fol_lane"])
+
+## A free place for somebody who walks with her, a little behind.
+func _beside(m: float) -> Vector3:
+	for a in [PI, PI * 0.75, -PI * 0.75, PI * 0.5, -PI * 0.5, 0.0]:
+		var q := player.position + player.ahead().rotated(Vector3.UP, a) * m
+		if area.bounds.has_point(q + Vector3(0, 0.6, 0)) and area.is_free(q):
+			return q
+	return player.position
+
+## After the grab scene he walks with you, just behind, to your house (mission "Go home").
+func _walk_home_with_witness() -> void:
+	_make_follower(_follower.position if _follower != null else _beside(T.f("follower.companion_lag_m")))
+	_fol_begin_tail()
+	_fol_state = "companion"
+
+func _spawn_witness_at(spot: String) -> void:
+	if _follower != null:
+		_follower.queue_free()
+		_follower = null
+	var w := _someone(spot, "witness", "witness", {"stare": true, "knows": 2})
+	w.clue = ""
+	_fol_state = "witness"
+
+# ---------------------------------------------------------------- the watch and the senses (scene 4)
+
+## The coat's tick before you find the watch (louder close to the coat, upstairs), the watch's own tick
+## once you carry it (only you seem to hear it), the far-off dog, in the harbor.
+func _tick_senses(delta: float) -> void:
+	var ticking_coat := _coat_ticking() and area.id in ["house", "house_down"]
+	var ticking_watch := engine.has_item("watch") and not engine.has_flag("watch_broken")
+	if ticking_coat or ticking_watch:
+		_watch_t -= delta
+		if _watch_t <= 0.0:
+			_watch_t = T.f("senses.tick_interval_s")
+			if ticking_coat and area.id == "house_down":
+				TSfx.play(self, "tick", T.f("senses.tick_coat_db") - T.f("senses.tick_downstairs_db"))
+			elif ticking_coat:
+				var coat_at: Vector3 = area.interact("coat").get("pos", player.position)
+				TSfx.play(self, "tick", T.f("senses.tick_coat_db") - clampf(_flat(player.position - coat_at) / T.f("senses.tick_falloff_m"), 0.0, 14.0))
+			else:
+				TSfx.play(self, "tick", T.f("senses.tick_db"))
+	if engine.has_flag("senses") and area.id == "harbor":
+		_bark_t -= delta
+		if _bark_t <= 0.0:
+			_bark_t = randf_range(T.f("senses.bark_min_s"), T.f("senses.bark_max_s"))
+			TSfx.play(self, "bark", -12.0, randf_range(0.85, 1.1))
+
+## The four beats along the harbor street: lamps too bright, a dog, the smells, the thirst.
+func _sense_beat(id: String) -> void:
+	engine.set_flag(id)
+	var key: String = {"sense1": "sense_lamps", "sense2": "sense_dog", "sense3": "sense_smell", "sense4": "sense_thirst"}.get(id, "")
+	if key != "":
+		hud.say(Text.INNER[key])
+	if id == "sense2":
+		TSfx.play(self, "bark", -6.0)
+
+# ---------------------------------------------------------------- the mirror
+
+func _open_mirror() -> void:
+	mode = "closeup"
+	_cu = "in"
+	_cu_t = 0.0
+	halt()
+	hud.prompt_at = Vector3.INF
+	var q: Array = area.spots["mirror"]
+	player.put(q[0], q[1])
+	player.who.look(area.mirror.get("at", player.position + Vector3(0, 1.55, -1)))
+	player.who.reach("hand_l", Vector3(0.130, 1.375, 0.105), 0.9)          # the collar pulled aside
+	rig.at_mirror()
+	engine.set_flag("mirror")
+	TSfx.play(self, "pulse", -8.0)
+	_throb_t = 0.0
+	_add_journal("neck")
+	hud.say(Text.INNER["mirror"], "inner", "", 3.0)
+
+func _tick_closeup(delta: float) -> void:
+	_cu_t += delta
+	player.who.hobble = move_toward(player.who.hobble, 0.0, delta)
+	match _cu:
+		"in":
+			hud.closeup = clampf(_cu_t / 0.6, 0.0, 1.0)
+			if _cu_t >= 0.6:
+				_cu = "hold"
+				_cu_t = 0.0
+		"hold":
+			hud.closeup = 1.0
+			hud.a_label = "ok"
+			hud.a_active = true
+		"out":
+			hud.closeup = clampf(1.0 - _cu_t / 0.4, 0.0, 1.0)
+			if _cu_t >= 0.4:
+				hud.closeup = 0.0
+				mode = "play"
+				player.who.reach("hand_l", null, 0.5)
+				rig.free_look()
+				if engine.mission != "go_bar":
+					engine.set_mission("find_out")
+				hud.reveal("mission")
+				_apply_item_state()
+				_think_after_mirror()
+
+# ---------------------------------------------------------------- from one place to the next
+
+func _go_area(id: String, spawn: String, autosave: bool) -> void:
+	mode = "transition"
+	_tr_phase = 0
+	_tr_t = 0.0
+	_tr_area = id
+	_tr_spawn = spawn
+	_tr_save = autosave
+	_cand = {}
+	hud.a_label = ""
+	hud.prompt_at = Vector3.INF
+	halt()
+	_begin_load(id)
+
+func _tick_transition(delta: float) -> void:
+	_tr_t += delta
+	var half := 0.5
+	match _tr_phase:
+		0:
+			hud.fade = clampf(_tr_t / half, 0.0, 1.0)
+			if _tr_t >= half:
+				hud.fade = 1.0
+				_tr_phase = 1
+				_tr_t = 0.0
+		1:
+			if not _load_ready(_tr_area):
+				if _tr_t > 0.7:
+					hud.loading = minf(1.0, hud.loading + delta * 2.0)
+				return
+			_load_area(_tr_area)
+			var q: Array = area.spawns[_tr_spawn]
+			player.put(q[0] + Vector3(0, area.ground(q[0]), 0), q[1])
+			engine.pos = Vector2(player.position.x, player.position.z)
+			engine.yaw = player.yaw
+			if _tr_area == "street":
+				engine.burned_this_visit = false
+			if _tr_hour >= 0.0:
+				clock.skip_to(_tr_hour)
+				_tr_hour = -1.0
+			rig.snap(player.yaw)
+			_apply_item_state()
+			_sun_mix = 0.0
+			_update_sky(true)
+			_tr_phase = 2
+			_tr_t = 0.0
+			hud.loading = 0.0
+			if area.id == "cigar_shop" and engine.has_flag("blackout") and not engine.has_flag("storeroom_scene"):
+				_lie_down("cot")
+			hud.place(area.id)
+		2:
+			if _tr_hold > 0.0:
+				_tr_hold -= delta                 # a blackout: stay in the dark a while
+				_tr_t = 0.0
+				hud.fade = 1.0
+				return
+			hud.fade = clampf(1.0 - _tr_t / half, 0.0, 1.0)
+			if _tr_t >= half:
+				hud.fade = 0.0
+				mode = "play"
+				if _tr_save:
+					save_game()
+				_on_area_ready()
+
+# ---------------------------------------------------------------- where the story stops (scene 7 is not written yet)
+
+var _ending := -1.0
+
+## The camera leaves her at the door: up and back from the house in the vines, its one lit window, the wood.
+func _begin_ending() -> void:
+	mode = "ending"
+	_ending = 0.0
+	halt()
+	hud.prompt_at = Vector3.INF
+	hud.a_label = ""
+	var door: Vector3 = area.interact("priest_door").get("mark", player.position)
+	rig.away_from(door)
+	_after(2.4, hud.banner.bind(Text.BANNER_TBC, T.f("ui.ending_s") - 3.4))
+	TSfx.play(self, "owl", -10.0)
+
+func _tick_ending(delta: float) -> void:
+	_ending += delta
+	hud.closeup = smoothstep(0.0, 1.0, _ending)      # the film bars
+	if _ending > T.f("ui.ending_s"):
+		_ending_over()
+
+func _ending_over() -> void:
+	_ending = -1.0
+	hud.closeup = 0.0
+	mode = "play"
+	rig.free_look()
+	save_game()
+
+## Far off over the sea, on a wet night: a flash, and the thunder some seconds after it.
+var _storm_t := 14.0
+func _tick_storm(delta: float) -> void:
+	if area == null or area.id != "harbor" or look.night < 0.5:
+		return
+	_storm_t -= delta
+	if _storm_t <= 0.0:
+		_storm_t = randf_range(T.f("storm.min_s"), T.f("storm.max_s"))
+		look.lightning()
+		_after(0.16, look.lightning)
+		_after(randf_range(1.4, 3.2), TSfx.play.bind(self, "thunder", -9.0, randf_range(0.85, 1.05)))
+
+## Resumed in the storeroom scene: already sitting up once the scene has passed "cot:wake".
+func _cot_resume() -> void:
+	var nodes: Dictionary = dlg.scenes.get("storeroom_wake", {}).get("nodes", {})
+	var id := str(dlg.scenes.get("storeroom_wake", {}).get("start", ""))
+	var seen := 0
+	while id != "" and nodes.has(id) and seen < 50:
+		if "cot:wake" in nodes[id].get("effects", []):
+			_sit_up()
+			return
+		if id == dlg.node_id:
+			return
+		id = str(nodes[id].get("next", ""))
+		seen += 1
+
+## What happens on arriving somewhere (after the fade in, and on Resume): the bar's scene.
+func _on_area_ready() -> void:
+	if area.id == "bar" and not engine.has_flag("bar_scene"):
+		start_dialogue("bar_shout")
+	elif area.id == "house_down" and engine.has_flag("witness_home") and not engine.has_flag("matches_shown"):
+		_spawn_witness_at("witness")    # in the hall, by the stairs
+		if _coat_ticking() and not engine.has_flag("tick_said1"):
+			engine.set_flag("tick_said1")
+			hud.say(Text.INNER["tick_faint"])
+	elif area.id == "house" and _coat_ticking() and not engine.has_flag("tick_said2"):
+		engine.set_flag("tick_said2")
+		hud.say(Text.INNER["tick_louder"])
+	elif area.id == "cigar_shop":
+		if not engine.has_flag("shop_scene"):
+			_spawn_witness_at("witness_shop")
+			start_dialogue("shop_visit")
+		elif engine.has_flag("blackout") and not engine.has_flag("storeroom_scene"):
+			# she lies on the cot through the scene (owner's SL-03 / SL-04, DECISIONS B-26); "cot:wake" sits her up
+			_lie_down("cot")
+			if dlg.active and dlg.scene_id == "storeroom_wake":
+				_cot_resume()                     # Resume in the middle of the scene
+			else:
+				start_dialogue("storeroom_wake")
+	elif area.id == "bakery" and not engine.has_flag("bakery_seen"):
+		engine.set_flag("bakery_seen")
+		hud.say(Text.INNER["bakery_in"])
+	elif area.id == "night_road":
+		engine.set_flag("senses")
+		_make_owner(_road_point(_road_s(player.position) + T.f("road.lead_m")))
+		if engine.has_flag("owner_behind"):
+			_follower.position = _beside(T.f("road.behind_lag_m") * 0.5)
+			_fol_begin_tail()
+			_fol_state = "behind"
+		else:
+			_fol_state = "leader"
+	elif area.id == "harbor":
+		engine.set_flag("senses")
+		if engine.has_flag("matches_shown") and not engine.has_flag("witness_gone"):
+			_make_follower(_beside(T.f("follower.companion_lag_m")))
+			_fol_begin_tail()
+			_fol_state = "companion"
+	elif area.id == "street":
+		if engine.has_flag("witness_met") and engine.has_flag("witness_home"):
+			pass                                  # he is in the house
+		elif engine.has_flag("witness_met"):
+			_walk_home_with_witness()
+		elif engine.has_flag("followed"):
+			_make_follower(_beside(T.f("follower.lag_m") + 1.2))
+			_fol_begin_tail()
+		elif engine.has_flag("bar_thrown"):
+			if not engine.has_flag("hot_said") and clock.intensity() > 0.0:
+				engine.set_flag("hot_said")
+				hud.say(Text.INNER["sun_hot"])        # out of the pub into the daylight (owner 2026-11-03)
+			_after(T.f("follower.door_delay_s"), _follower_begin)
+	_plan_ahead()
+
+## The place she will most likely walk into next gets built while she looks round (only with cores to spare).
+func _plan_ahead() -> void:
+	if sync_load or OS.get_processor_count() < 6 or mode == "transition":
+		return
+	var next: String = {"house": "house_down", "house_down": "street", "street": "bar" if engine.mission == "go_bar" else "house_down", "harbor": "cigar_shop"}.get(area.id, "")
+	if next != "" and not _keep.has(next):
+		_begin_load(next)
+
+# ---------------------------------------------------------------- the alley: B unlocks
+
+func _enter_alley() -> void:
+	engine.set_flag("alley")
+	if engine.unlock_button("b"):
+		hud.reveal("b")
+		hud.banner(Text.BANNER_NEW)
+		TSfx.play(self, "unlock", -4.0)
+		_add_journal("alley")
+		_after(3.4, _say_alley_hint)
+	save_game()
+
+func _say_alley_hint() -> void:
+	if mode == "play":
+		hud.say(Text.INNER["alley_hint"])
+
+# ---------------------------------------------------------------- death by sun
+
+func _start_dying() -> void:
+	mode = "dying"
+	_die_t = 0.0
+	_die_done = false
+	halt()
+	player.who.play("Death01", 0.15)
+	_burn_amt = 0.0
+	TSfx.play(self, "death", -2.0)
+	hud.release_inputs()
+
+func _tick_dying(delta: float) -> void:
+	_die_t += delta
+	var total := T.f("death.fade_s")
+	var half := total * 0.5
+	if _die_t < half:
+		hud.fade = clampf(_die_t / half, 0.0, 1.0)
+		return
+	if not _die_done:
+		_die_done = true
+		_respawn()
+	hud.fade = clampf(1.0 - (_die_t - half) / half, 0.0, 1.0)
+	if _die_t >= total:
+		hud.fade = 0.0
+		mode = "play"
+
+## Back in the same place, moved to the nearest shade within 3 m (else the nearest shade anywhere nearby).
+func _respawn() -> void:
+	var spot := area.nearest_shade(player.position, T.f("death.shade_radius_m"), sun_dir())
+	if spot == Vector3.INF:
+		spot = area.nearest_shade(player.position, T.f("death.fallback_shade_radius_m"), sun_dir())
+	if spot != Vector3.INF:
+		spot.y = area.ground(spot)
+		player.put(spot, player.yaw)
+	engine.apply_death()
+	engine.pos = Vector2(player.position.x, player.position.z)
+	player.who.play("Idle_Loop", 0.0)
+	_shaded = true
+	_shade_t = 0.3
+	_sun_mix = 0.0
+	rig.snap(player.yaw)
+	stat_event.emit("died")
+	hud.say(Text.INNER["died_first"] if engine.deaths <= 1 else Text.INNER["died_again"])
+
+# ---------------------------------------------------------------- save
+
+func save_game() -> void:
+	if discard or mode == "transition" or mode == "dying" or not engine.has_flag("control"):
+		return
+	engine.pos = Vector2(player.position.x, player.position.z)
+	engine.yaw = player.yaw
+	Save.write(engine, clock, dlg)

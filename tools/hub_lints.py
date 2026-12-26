@@ -9,6 +9,7 @@ gives the STANDARDS section. `hub.py` `validate()` decides error or warning.
 """
 from __future__ import annotations
 
+import fnmatch
 import functools
 import json
 import re
@@ -510,6 +511,32 @@ def lint_untranslated(ids: list[str], literals, master: dict, root: Path = ROOT)
             out.append(f"{gid}: {len(missing)} string(s) not in tools/i18n/es.json ({show}) -- add the Spanish "
                        "(or null when it is not text the player reads), then `python tools/hub.py i18n` "
                        "(STANDARDS §11.2)")
+    return out
+
+
+# ------------------------------------------------------------------ raw data files in the PC build
+# Turned 3D, 2026-12-25: its two data bundles (.pak, .bin) were in the phone pack (which takes whole game folders) but not
+# in the PC build, whose preset exports "all resources" plus the kinds of raw file named in include_filter: PLAY hung there.
+RAW_FILE = re.compile(r'"res://(games/[^"%{}]+\.(?:pak|bin|dat|raw|csv|gz|txt|xml))"')
+
+
+def lint_raw_files(ids: list[str], presets: str, root: Path = ROOT, preset: str = "WindowsTest") -> list[str]:
+    """A raw data file a game's script names must match the include_filter of the PC build's preset."""
+    at = presets.find(f'name="{preset}"')
+    m = re.search(r'(?m)^include_filter="(.*)"', presets[at:]) if at >= 0 else None
+    if m is None:
+        return []
+    globs = [g.strip() for g in m.group(1).split(",") if g.strip()]
+    out = []
+    for gid in ids:
+        d = root / "scripts" / "games" / gid
+        if not d.is_dir():
+            continue
+        for f in _own_scripts(d):
+            for name in RAW_FILE.findall(f.read_text(encoding="utf-8")):
+                if (root / name).is_file() and not any(fnmatch.fnmatchcase(name, g) for g in globs):
+                    out.append(f"{gid}: {name} is not in the PC build -- Godot does not export that kind of file by itself: "
+                               f"add it to include_filter of the {preset} preset in export_presets.cfg (docs/claude/build-ship.md)")
     return out
 
 
