@@ -143,7 +143,13 @@ OPEN: whether the vampires are as unified as this sounds (one leader, or faction
 - **The hunter was her first food. The first one she turns into a vampire could be her sidekick** (the man at the bar). Both grow together, learning to be vampires together.
 - This replaces "she bites him once done needing him by day" (K-17) and the earlier "bar man = daytime buddy" for the Embrace path. On the Fight path he stays the human buddy.
 
-OPEN: whether she turns him willingly (he asks) or he forces the issue; whether the sidekick is weaker (modern blood) or has Lilith's blood too (he does: they are cousins), so he could become strong as well, a rival.
+**Settled (owner, later):**
+- She has the **choice** to turn her companion. Because she turns him days after she was turned, **he will never be as strong as her, so she leads.** (This settles the rival question: he is a follower.)
+- **Fight path, bait used, he is turned:** she can try to **cure him**. Maybe she loses him too.
+- **Cured endings:** do not make her pick one role. She **becomes all of them**: hunter, researcher and Society member.
+- **How the Society invites her (Fight, he dies anyway):** the hunter dies; she goes to the healer, who finds the blood thing; she goes to the church and does many things. Then the Society approaches: "we see what you are doing." Without noticing, she has **confirmed the herbs work**. She tried to save one of their members and failed, but tried. By then she has maybe killed a vampire or two. They would be honored to have her.
+
+OPEN: whether she turns him willingly (he asks) or he forces the issue; how many vampires she must have killed before the Society comes; whether the cure for him works at all.
 
 ## The man at the bar (new)
 
