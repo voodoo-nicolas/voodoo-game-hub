@@ -120,6 +120,22 @@ The hunter is the fork in the road. **Either way he dies.** Do you save a vampir
 
 OPEN: why the Old Man, who knows Lilith is real, does not tell her about the girl and the family tree; the next steps after the first charm; the exact list of endings.
 
+## Part 5: the vampires' plan and the endings (owner, 2026-12-26)
+
+**Endings (owner).** The main options: she goes vampire, or she does not. If she does not, she is cured and becomes a hunter, a researcher or a member of the Society, and she either uses the man at the bar as bait or does not. That is three main endings. Dying is game over and is not an ending worth designing ("no fun"). **[OPEN]** further variants (see `/mnt/project-files/turned/SIDE_QUESTS_STORY_DRAFT.md`, suggestions only).
+
+**Side quests (owner).** Enough main story; next is side quests, a lot of them. For the Fight path: finding the herbs for the treatment, for the remedy, for the cure; people who help you repair the cure; finding out more about the bloodline; how to lure and trap the vampire; deciding bait or not, or looking for somebody else with the same blood mutation. For the Embrace path: how to find the vampire who turned her; where the vampire is that the hunter attacked; how to tell him "we accept"; how to help him find and make vampires; why he chose them. Plus random city quests, people who need something from somebody else.
+
+**If she bites the hunter (Embrace).** She does not go to a healer; she walks out and goes home. Maybe a Devotee sees she has chosen the path of darkness and tells the vampire (B). Shortly after she gets a **visit** from B and others. They fill in blanks and teach her how to grow her vampirism. They want to watch whether the Lilith bloodline really makes stronger vampires.
+
+**What the modern vampires want (owner).**
+- Modern vampires are weak, few and far between, and not growing in number. Most of the old, feared vampires were hunted and the Society then waged a war against them; now they are all but gone, remnants of what a vampire is.
+- Humans do not even know they exist. They are tired of it: immortal but unknown and hiding, which is more punishment than gift.
+- B's idea is far-fetched and desperate: mix a vampire with the old Lilith blood and the true vampires, with the powers that were written about but never seen, come back. They would fight the humans, enslave them and turn them into food banks. **Vampires rule and humans obey.**
+- She (or anyone with Lilith's blood who becomes a real vampire) could be their messiah: the one who leads, defends and fights for them, creates other strong vampires, and unlocks the old powers. They know they will never be as strong as her; they do not want to become her, they want her to lead. People should hide from her, not she from them.
+
+OPEN: whether the vampires are as unified as this sounds (one leader, or factions); whether the Society's war is still running; the exact list of ending variants.
+
 ## The man at the bar (new)
 
 * He is human. Nothing in canon says he was bitten. He arrived late on Wednesday and saw her outside with "a couple of people" (Devotees). The tavernkeep saw the bite and the fight, which is why the room fears her and why he closed up.
