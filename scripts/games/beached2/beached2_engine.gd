@@ -1781,6 +1781,8 @@ func duration_of(kind: String, target: String) -> float:
 		return float(D.balance().get("power_nap", {}).get("minutes", 30)) * 60.0
 	if kind == "craft" and D.recipe(target).has("fixed_min"):      # the frond shelter: an hour, no speed-ups (owner 2026-12-16)
 		return float(D.recipe(target).fixed_min) * 60.0
+	if kind == "haul" and target == "crate":
+		return D.CRATE_SECS
 	var secs := _minutes(kind, target) * 60.0
 	var le: Dictionary = D.balance().get("low_energy", {})
 	if bars.energy < float(le.get("threshold", 20)):
@@ -2268,8 +2270,9 @@ func tut_event(name: String) -> void:
 func _check_tut() -> void:
 	while tut >= 0 and tut < D.TUT.size():
 		var st: Dictionary = D.TUT[tut]
+		var passed: bool = st.has("or") and req_have(str(st["or"])) > 0
 		for r in st.get("reqs", []):
-			if req_have(str(r[0])) < int(r[1]):
+			if not passed and req_have(str(r[0])) < int(r[1]):
 				return
 		# a step with a card waits for "Got it" (tut:ack counted per step)
 		if st.get("card", false):
@@ -2575,6 +2578,7 @@ func from_dict(d: Dictionary) -> bool:
 		# 	_complete_if_met()
 		quest = _next_quest(D.quest(str(quests_done[-1])))
 		_complete_if_met()
+	_check_tut()      # an island stuck on "Try A and B" with the crate already open moves on (2026-12-26)
 	return true
 
 ## A typed name made safe: trimmed, control characters dropped, 16 characters at most.

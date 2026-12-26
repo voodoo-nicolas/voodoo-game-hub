@@ -273,7 +273,7 @@ func test_queue_offline() -> void:
 		ok(e.enqueue("haul", id) == "", "haul " + id)
 	ok(e.enqueue("haul", "oar") != "", "4th action refused (max 3, owner 2026-11-19)")
 	var t0: float = e.t
-	near(float(e.queue[0].end) - t0, 21.0, 0.5, "haul ends 21 s later (absolute)")
+	near(float(e.queue[0].end) - t0, 5.0, 0.5, "haul of the crate ends 5 s later (absolute)")
 	# closed the app: 1 hour later everything is done, by timestamp
 	e.advance(t0 + 3600.0, false)
 	ok(e.queue.is_empty(), "offline: queue processed")
@@ -1109,7 +1109,8 @@ func test_m10_ux() -> void:
 	pe.xp["tinkering"] = 10000
 	ok(pe.project_visible(P.get_project("GP02")), "every material held shows the windmill")
 	# quick actions are quick
-	near(pe.duration_of("haul", "crate"), 21.0, 0.01, "haul is 21 s")
+	near(pe.duration_of("haul", "crate"), 5.0, 0.01, "the crate is 5 s")
+	near(pe.duration_of("haul", "planks"), 21.0, 0.01, "other salvage is 21 s")
 	near(pe.duration_of("pastime", "search_sand"), 10.2, 0.2, "search the sand is about 10 s")
 	var quick := 0
 	var PT = load("res://scripts/games/beached2/beached2_pastimes.gd")
@@ -1340,6 +1341,22 @@ func test_guided_opening() -> void:
 	e3.tut_event("walk")
 	var e4 = Engine_.new()
 	ok(e4.from_dict(e3.to_dict()) and e4.tut == 1 and e4.quest == "", "mid-opening round trip")
+	# straight to the crate, no A / B (owner 2026-12-26: "its not completing the mission and moving forward")
+	for walked in [true, false]:
+		var e5 = Engine_.new()
+		e5.reset(at(2026, 6, 21, 6, 30), 0, "south", 7)
+		e5.start_opening()
+		if walked:
+			e5.tut_event("walk")
+		e5.enqueue("haul", "crate")
+		e5.advance(e5.t + 4.0, true)
+		ok(e5.debris.has("crate"), "4 s: still opening the crate")
+		e5.advance(e5.t + 1.5, true)
+		ok(not e5.debris.has("crate") and str(e5.tut_step().id) == "bag", "the crate alone moves the mission on (%s)" % str(e5.tut_step().get("id")))
+		var stuck: Dictionary = e5.to_dict()
+		stuck["tut"] = 1
+		var e6 = Engine_.new()
+		ok(e6.from_dict(stuck) and str(e6.tut_step().id) == "bag", "a save stuck on A and B moves on")
 	# every step's text and every look spot
 	for st in D.TUT:
 		ok(D.MISSIONS.has(str(st.mission)), "step %s has a mission" % st.id)

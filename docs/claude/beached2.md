@@ -2,6 +2,8 @@
 
 Owner, 2026-12-13: "make it as a new game, hidden in dev mode in the hub, Beached 2; copy everything and replace everything you can with 3D models"; characters = the Quaternius ones that fit the animations and outfits; the island must be bigger than Beached's; look to aim for: Pixar-like (soft, warm, rounded). Started as a full copy of Beached (`wilson`, docs/claude/wilson.md) on 2026-12-13: **rules, quests, crafting, weather, HUD, panels, Pad controls, saves are Beached's code under new names** (`wilson_*` -> `beached2_*`, save `user://beached2_save.json`, its own cloud save and stats). Not published; manifest category `dev` (testers only), `board: none`.
 
+**2026-12-26 (owner): back in the In development category** (out of the hub banner too) until he says otherwise. The crate takes 5 s flat (`D.CRATE_SECS`); a TUT step's `"or"` stat also finishes it, so opening the crate finishes "Walk around" and "Try A and B" (a tap player never pressed A / B and the mission stuck there; stuck saves move on when loaded). With mouse and keyboard (`_mouse_mode`) steps use their `short_pc` / `long_pc` words, "press X / Y" reads E / Q (`_keys_text`), and the "A and B" step is "Look around: drag with the mouse" (a drag, or Space then C, finishes it).
+
 ## What changed against Beached
 | File (`scripts/games/beached2/`) | What |
 |---|---|
