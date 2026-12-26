@@ -38,7 +38,7 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
   - `turned.md`: TURNED 2D (id `turned`, was "Turned" until 2026-12-25; gothic vampire story game; the owner's story bible, brief and decisions are in `docs/turned/`; first slice = Prologue + Day 1; progressive-reveal rule)
   - `turned2.md`: Turned (id `turned2`, dev; the same story in 3D: world built in code, quality levels, asset tools, the bot)
   - `wilson.md`: Beached (castaway sim on the real clock: engine, sky, debug panel, tests; decisions in `docs/wilson/`)
-  - `beached2.md`: Beached (id `beached2`, Adventure; was "Beached 2" until 2026-12-23, the old flat game `wilson` is now "Beached 2D" in dev: Beached remade in 3D; island units, 3D world / castaway / models files, asset tools, what is not built)
+  - `beached2.md`: Beached (id `beached2`, back in dev since 2026-12-26, owner; was "Beached 2" until 2026-12-23, the old flat game `wilson` is now "Beached 2D" in dev: Beached remade in 3D; island units, 3D world / castaway / models files, asset tools, what is not built)
   - `the-runner.md`: The Runner (space smuggling: data file, engine, map / dock / Menu screens, 10,000-trip economy test; brief + decisions in `docs/runner/`)
   - `runner2.md`: The Runner (id `runner2`, in development since 2026-12-26; was "The Runner 2" until 2026-12-23, the old flat game `the_runner` is now "The Runner 2D" in dev: The Runner in 3D on foot; text-map places, walk view, baked sci-fi models, shop screens; story proposal in `docs/runner2/`)
   - `camera-hunter.md`: Camera Hunter (id `hue_hunt`: colour engine, room state machine, power-ups, Object rounds + ObjectJudge, shared CameraService; decisions in `docs/hue_hunt/`)

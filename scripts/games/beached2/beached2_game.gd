@@ -531,6 +531,11 @@ func _clear_play() -> void:
 		if n != null and is_instance_valid(n):
 			n.queue_free()
 	_rain = null
+	# a second new island in one sitting starts its opening afresh (its walk was never counted: 2026-12-26)
+	_tut_vis = {}
+	_tut_walked = 0.0
+	_tut_a = false
+	_walk_last = Vector2.INF
 	_queue_sig = ""
 	_sky_layer = null
 	_world_layer = null
@@ -1444,6 +1449,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		var key_btn := {KEY_SPACE: _pad_jump, KEY_C: _pad_back, KEY_E: _pad_use, KEY_Q: _pad_craft}
 		if key_btn.has(event.keycode) and started and not _panel and not home.is_home_visible():
 			key_btn[event.keycode].call()
+			if event.keycode == KEY_SPACE:      # jump and crouch count for the opening from these keys too
+				_tut_a = true
+			elif event.keycode == KEY_C and _tut_a:
+				engine.tut_event("ab")
 			get_viewport().set_input_as_handled()
 			return
 		var dir := {KEY_LEFT: Vector2(-80, 0), KEY_RIGHT: Vector2(80, 0), KEY_UP: Vector2(0, -50), KEY_DOWN: Vector2(0, 50)}
@@ -1480,6 +1489,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				tap_pos = d2[0]
 	elif event is InputEventMouseMotion and _drags.has(-1) and not _touch_seen:
 		_cam_drag(-1, event.position)
+		# with a mouse the "A and B" step is looking around (owner 2026-12-26)
+		if _drags[-1][2] and _mouse_mode() and str(engine.tut_step().get("id", "")) == "buttons":
+			engine.tut_event("ab")
 	if tap_pos == Vector2.INF:
 		return
 	event = InputEventMouseButton.new()
@@ -2307,11 +2319,31 @@ func _refresh_hud() -> void:
 	elif engine.quest != "":
 		_quest.text = "📜 " + tr(str(D.QUEST_SHORT.get(engine.quest, D.quest_name(D.quest(engine.quest)))))
 		if D.QUEST_HINTS.has(engine.quest):      # how to do it, under the goal (owner, 2026-11-20: "catch a fish... but what do I do?")
-			_quest.text += "\n" + tr(str(D.QUEST_HINTS[engine.quest]))
+			_quest.text += "\n" + _keys_text(tr(str(D.QUEST_HINTS[engine.quest])))
 	else:
 		_quest.text = "📜 " + tr("Tutorial done. The island is yours. Sadly.")
 	_refresh_queue()
 	_apply_tut()
+
+## A PC played with mouse and keyboard: no touch screen used, no controller plugged in.
+func _mouse_mode() -> bool:
+	return not _touch_seen and Input.get_connected_joypads().is_empty() \
+		and (OS.has_feature("pc") or not DisplayServer.is_touchscreen_available())
+
+## A step's words: with mouse and keyboard its own "_pc" line, or the same line with the keyboard's keys.
+func _step_text(st: Dictionary, key: String) -> String:
+	if _mouse_mode() and st.has(key + "_pc"):
+		return tr(str(st[key + "_pc"]))
+	return _keys_text(tr(str(st[key])))
+
+## "press X" -> "press E", "press Y" -> "press Q" (A / B / X / Y are the pad's names; English and Spanish).
+func _keys_text(s: String) -> String:
+	if not _mouse_mode():
+		return s
+	for pair in [["X", "E"], ["Y", "Q"]]:
+		for verb in ["ress ", "ulsa "]:
+			s = s.replace(verb + pair[0], verb + pair[1])
+	return s
 
 ## The opening's mission block: the title, then one line per step (counts where a step needs several).
 func mission_text(ms: Dictionary, with_hint := false, around := -1) -> String:
@@ -2334,12 +2366,12 @@ func mission_text(ms: Dictionary, with_hint := false, around := -1) -> String:
 			if i < lo or i > lo + 2 * around:
 				continue
 		var mark: String = {"done": "✔", "now": "•", "todo": "○"}.get(str(st.state), "○")
-		var line := "   %s %s" % [mark, tr(str(st.short))]
+		var line := "   %s %s" % [mark, _step_text(st, "short")]
 		if int(st.need) > 1 and str(st.state) != "todo":
 			line += "  %d/%d" % [mini(int(st.have), int(st.need)), int(st.need)]
 		lines.append(line)
 		if with_hint and str(st.state) == "now":
-			lines.append("      " + tr(str(st.long)))
+			lines.append("      " + _step_text(st, "long"))
 	return "\n".join(lines)
 
 ## The opening shows the HUD one part at a time: stick, then A + B, the bag, the craft button, each bar,
@@ -2380,7 +2412,7 @@ func _apply_tut() -> void:
 	var card: bool = not ts.is_empty() and ts.get("card", false)
 	_tut_card.visible = card and not _panel
 	if card:
-		_tut_card_label.text = tr(str(ts.long))
+		_tut_card_label.text = _step_text(ts, "long")
 
 ## A bar under 25 pulses, smoothly.
 func _pulse_bars() -> void:
@@ -3034,7 +3066,7 @@ func _open_journal() -> void:
 			var cq: Dictionary = D.quest(engine.quest)
 			var cl := Label.new()
 			cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			cl.text = "• %s: %s" % [tr(str(D.QUEST_SHORT.get(engine.quest, D.quest_name(cq)))), tr(D.QUEST_HINTS.get(engine.quest, ""))]
+			cl.text = "• %s: %s" % [tr(str(D.QUEST_SHORT.get(engine.quest, D.quest_name(cq)))), _keys_text(tr(D.QUEST_HINTS.get(engine.quest, "")))]
 			body.add_child(cl)
 		var done_q: Array = []
 		for tq in D.quests():

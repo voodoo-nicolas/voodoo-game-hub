@@ -303,6 +303,8 @@ const ACT := {
 	"plant": {"min": 0.3, "energy": 2.0},
 	"harvest": {"min": 0.3, "energy": 1.5},
 }
+## The wrecked crate is one of the first missions: 5 seconds flat (owner 2026-12-26; other salvage keeps "haul").
+const CRATE_SECS := 5.0
 ## Crafting: tier 1-2 recipes take this fraction of the design's minutes (tiers 3-4 keep theirs).
 const CRAFT_EARLY_MULT := 0.2
 ## What chopping a palm gives (CRAFTING.md: trunk from chopped palms).
@@ -627,12 +629,16 @@ const MISSIONS := {
 	"rest": {"title": "Sleep better"},
 	"shelter": {"title": "Make a shelter"},
 }
+## "or": a stat that also finishes the step. Walking and A / B are only practice: a player who taps straight to
+## the crate has moved on (owner 2026-12-26: the crate opened and the mission stayed on "Try A and B").
+## "short_pc" / "long_pc": the words with a mouse and keyboard (owner 2026-12-26: "maybe its gotta be to use the mouse?").
 const TUT := [
-	{"id": "walk", "mission": "wash_up", "short": "Walk around", "long": "Push the left stick (or WASD) to walk, or tap the sand. Shift or a double tap runs.",
-		"reqs": [["tut:walk", 1]], "show": ["a", "b", "bag", "craft", "pause"]},
-	{"id": "buttons", "mission": "wash_up", "short": "Try A and B", "long": "A jumps, B crouches. X uses what is close, Y opens crafting. Press A, then B.",
-		"reqs": [["tut:ab", 1]]},
-	{"id": "crate", "mission": "wash_up", "short": "Open the crate", "long": "Walk to the wrecked crate and press X, or tap it.",
+	{"id": "walk", "mission": "wash_up", "short": "Walk around", "short_pc": "Walk: click the sand, or W A S D", "long": "Push the left stick (or WASD) to walk, or tap the sand. Shift or a double tap runs.",
+		"reqs": [["tut:walk", 1]], "or": "ev:crate_opened", "show": ["a", "b", "bag", "craft", "pause"]},
+	{"id": "buttons", "mission": "wash_up", "short": "Try A and B", "short_pc": "Look around: drag with the mouse",
+		"long_pc": "Hold the left mouse button and drag to turn the view; the wheel goes nearer or further. Space jumps, C crouches, E uses what is close, Q opens crafting.", "long": "A jumps, B crouches. X uses what is close, Y opens crafting. Press A, then B.",
+		"reqs": [["tut:ab", 1]], "or": "ev:crate_opened"},
+	{"id": "crate", "mission": "wash_up", "short": "Open the crate", "short_pc": "Click the crate to open it", "long": "Walk to the wrecked crate and press X, or tap it.",
 		"reqs": [["ev:crate_opened", 1]], "objective": ["debris:crate"]},
 	{"id": "bag", "mission": "wash_up", "short": "Look in your bag", "long": "Tap the backpack, top right. Rope, a hook and a knife!",
 		"reqs": [["tut:bag", 1]], "done_say": "Rope, a hook, a knife. Okay. I can work with this."},
