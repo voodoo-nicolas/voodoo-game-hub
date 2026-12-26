@@ -5,6 +5,7 @@ extends SceneTree
 ## <what>: shield / shield_end / rage / rage_end / boost_end / drift / skull / two (split screen) / finish, set on the player's kart just before the picture.
 ## Also: cut<N> (just before shortcut N's bushes) / incut<N> (on it) / slip (in a slipstream) / coins (Coin Rush) / ko
 ## (Knockout, near a gate) / ghost (Time Trial with three ghosts).
+## car-<id> (your kart is that vehicle, with the astronaut in it).
 ## menu:<screen>[:<step>...] = a menu screen: cup:<number>, garage:<kind>:<number>, track:<mode>:<number>, modes, landing, result.
 ## bench:<track> instead of a picture = the average and the slowest frame over 6 seconds of racing (no frame limit).
 ## Run it with APPDATA on an empty folder: a race writes prefs and stats. RR_QUALITY=0..2 as in the game.
@@ -47,6 +48,10 @@ func _run(args: PackedStringArray) -> void:
 		for f in 12:
 			await process_frame
 		var k = game.engine.kart(0)
+		if what.begins_with("car-"):      # your kart is another vehicle, e.g. 2:9:car-bus
+			game.world.set_look(0, what.substr(4), Color("3aa0ff"), {"racer": "astronaut"})
+			for f in 6:
+				await process_frame
 		if what in ["shop", "fans", "stand"]:      # a close look from the road (no race in the picture)
 			var xf: Transform3D = game.world.get_meta(what)
 			var cam := Camera3D.new()

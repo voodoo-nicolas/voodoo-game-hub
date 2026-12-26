@@ -1388,9 +1388,9 @@ func preview(car: String, col: Color, more: Dictionary = {}) -> void:
 	sky.ground_bottom_color = Color("0a0d1f")
 	_env.fog_enabled = false
 	_env.ambient_light_color = Color.WHITE
-	_env.ambient_light_energy = 0.5
+	_env.ambient_light_energy = 0.42
 	_sun.light_color = Color.WHITE
-	_sun.light_energy = 1.25
+	_sun.light_energy = 1.0
 	# the showroom: a round stage with a lit rim and rings on its floor, a curved wall of panels
 	# behind it, two coloured lamps (before the look pass: a bare dark disc)
 	_env.glow_hdr_threshold = 1.0

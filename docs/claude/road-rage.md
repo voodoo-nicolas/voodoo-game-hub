@@ -162,7 +162,7 @@ All in `KartView` (`road_rage_world.gd`), driven by the kart's state each frame,
   slot, the Landing's Garage button (`CarIcon`: your kart in your paint, with the word), the arrows of the Garage
   and the track picker (`Chevron`), the Garage's showroom (`preview()`).
 - **Review**: `call:review_garage` opens the Garage (again = the next vehicle; `RR_CAR`, `RR_PAINT`).
-- **Not done**: no new music or sounds; the fifteen other vehicles were not redesigned one by one; themes
+- **Not done**: no new music or sounds; the fifteen other vehicles were not redesigned one by one (done 2026-12-26, see the end); themes
   without plants (city, lava, New York, most of the Viral Lap) changed only through light, shadows and shading.
 
 **Item slot (2026-12-25, owner):** `Hud._draw` in `road_rage_game.gd`: a chunky metal frame in the
@@ -240,3 +240,12 @@ Sharpness: the Garage view and, on quality 2, the race views set `scaling_3d_sca
 
 **Tests**: `test_road_rage.gd` (`--rules`, `--rest`, `--tracks=a-b`), `test_road_rage_flow.gd` (the game around the
 races), `test_road_rage_online.gd` (three phones). One after another on a busy PC: together they run into their time limit.
+
+## Vehicles, second look pass (2026-12-26, owner: "check the vehicles graphics")
+- `road_rage_bodies.gd` (new): the shapes. `loft` = a smooth body through cross-sections `[z, half width, bottom, top]`,
+  `stripe` on top of one, `slab` = a flat outline with a thickness (fins, wings, coffin), `lamp`, `tail`, `arch`
+  (mudguard), `cab` (open: roof on pillars), `cockpit`, `spring`, `licks` (flames), `grille`, `plate`, `track` (tank).
+- `road_rage_cars.gd`: all vehicles but the kart redrawn or finished (dragon, chariot, throne got details only). Every
+  one shows its racer: six used to hide it (pickup, hot rod, bus, monster truck, tank, saucer). A new vehicle must too.
+- Cost: 7,000-21,000 triangles with wheels and driver (the kart: 17,000). Computer drivers stay in plain karts.
+- Pictures: `shot_road_rage.gd` `<track>:<s>:car-<id>` = your kart is that vehicle, seen from behind in a race.
