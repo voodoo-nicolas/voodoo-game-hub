@@ -110,7 +110,15 @@ The hunter is the fork in the road. **Either way he dies.** Do you save a vampir
 
 **If she feeds (Embrace).** Falling on him is not the end of the game; it is the start of the Embrace path. The man at the bar is terrified, too terrified to run. He almost feels sorry for her, and does not know how to feel. Either way, she turns and says "Don't go", and he obeys. **This is her first charm**: the first time she convinces someone to do her will.
 
-OPEN: why the Old Man, who knows Lilith is real, does not tell her about the girl and the family tree (he may not know the girl's line survived); what nightshade does (poison to a human, medicine to the turning?); who scratched out the top of the family tree and when; the Embrace path's next steps after the first charm.
+**Settled later the same day (owner):**
+- **Nightshade** is poison to a human, and medicine for the turning. The hunter is giving up at this point, so it is the choice in his hands as much as hers.
+- **The family tree** may not be scratched out: maybe it is burnt, or just so old the top is illegible. Who damaged it does not matter. What matters: she and the man at the bar realize they are **related**, very distant cousins (the people lowest on the tree: one is her great-grandfather, the other is his great-great-grandmother, or similar).
+- **They both have the blood, and he is still being sought.** They want to turn him, and want to put her down, because she has already chosen not to be a vampire.
+- **The Society asks her to use him as bait** to find a vampire. He dislikes it and says: find somebody else with the same blood problem. Not using him extends the storyline. Using him as bait: maybe he is bitten, but she destroys the main vampire.
+- **Several endings.** In an open world, eventually she is either a hunting vampire or a hunter, a cured hunter.
+- **Embrace:** she bites the man at the bar later in the story, once she is done needing him as a daytime servant.
+
+OPEN: why the Old Man, who knows Lilith is real, does not tell her about the girl and the family tree; the next steps after the first charm; the exact list of endings.
 
 ## The man at the bar (new)
 
