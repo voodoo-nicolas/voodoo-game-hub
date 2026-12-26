@@ -62,6 +62,7 @@ var box_nodes: Array = []
 var cams: Array = []        # [{cam, kart, yaw, fov}]
 var _root: Node3D           # everything of the current track (freed on the next load)
 var _lit: StandardMaterial3D
+var crowd_mat: ShaderMaterial = null    # the spectators (Fx._cheer)
 var _glow: StandardMaterial3D
 var _pad_mat: StandardMaterial3D
 var _box_mat: StandardMaterial3D
@@ -1077,13 +1078,14 @@ func _scatter(mesh_lit: SurfaceTool, mesh_glow: SurfaceTool, every: int, chance:
 const CHUNK := 40
 const CHUNK_HEAVY := 10
 const THIN_FROM := 90
-func _place(mesh_lit: SurfaceTool, mesh_glow: SurfaceTool, xfs: Array) -> void:
+## A mesh is a SurfaceTool or a finished ArrayMesh.
+func _place(mesh_lit, mesh_glow, xfs: Array, mat: Material = null, plain: ArrayMesh = null, group: int = 1) -> void:
 	if xfs.is_empty():
 		return
 	for pair in [[mesh_lit, _lit], [mesh_glow, _glow]]:
 		if pair[0] == null:
 			continue
-		var mesh: ArrayMesh = (pair[0] as SurfaceTool).commit()
+		var mesh: ArrayMesh = pair[0] if pair[0] is ArrayMesh else (pair[0] as SurfaceTool).commit()
 		if mesh.get_surface_count() == 0:
 			continue
 		var tris := mesh.surface_get_array_len(0) / 3
@@ -1092,12 +1094,16 @@ func _place(mesh_lit: SurfaceTool, mesh_glow: SurfaceTool, xfs: Array) -> void:
 		# the mesh, a simpler one for the middle distance, a rough one for the far side of the track
 		var big := maxf(size.x, maxf(size.y, size.z))
 		var tiers: Array = [mesh]
-		if tris > THIN_FROM:
+		if plain != null and pair[1] == _lit:    # its own simple version (people, shops: thinning makes lumps of them)
+			tiers.append(plain)
+		elif tris > THIN_FROM and plain == null:
 			for cell in [minf(big / 9.0, 0.75), minf(big / 4.6, 2.2)]:
 				var simple := Fx.thin(mesh, cell)
 				if simple != null and simple.surface_get_array_len(0) < (tiers[-1] as ArrayMesh).surface_get_array_len(0) * 0.7:
 					tiers.append(simple)
 		var chunk := CHUNK_HEAVY if tiers.size() > 1 else CHUNK
+		if plain != null:
+			chunk = group        # few of them, far apart: each picks its own version by its own distance
 		var near_end: float = [22.0, 26.0, 85.0][quality]
 		var mid_end: float = [55.0, 70.0, 220.0][quality]
 		var gone: float = clampf(tall * [45.0, 55.0, 90.0][quality], 45.0, 2000.0) if tall < 9.0 and tiers.size() > 1 else 0.0
@@ -1121,7 +1127,7 @@ func _place(mesh_lit: SurfaceTool, mesh_glow: SurfaceTool, xfs: Array) -> void:
 					break
 				var mmi := MultiMeshInstance3D.new()
 				mmi.multimesh = mm
-				mmi.material_override = pair[1]
+				mmi.material_override = pair[1] if mat == null else mat
 				mmi.visibility_range_begin = from
 				mmi.visibility_range_end = to
 				from = to
@@ -1257,6 +1263,19 @@ func _own_scenery(theme: String, rng: RandomNumberGenerator, dim: float, i0: int
 					if _voodoo():
 						wc = Color("39ff14") if (fl + face) % 2 == 0 else Color("b48cff")
 					box(lights, Transform3D(b, b * Vector3(0, 1.6 + fl * 2.2, 5.03)), Vector3(8.0, 0.7, 0.05), wc)
+			# floors, a roof ledge, a tank, a mast with a lamp, and a tall sign down one corner
+			for fl in 5:
+				box(tower, at(0, 0.5 + fl * 2.2, 0), Vector3(10.3, 0.22, 10.3), Color("2c3154"))
+			box(tower, at(0, 10.2, 0), Vector3(10.6, 0.5, 10.6), Color("343a62"))
+			box(tower, at(-2.0, 10.9, 1.5), Vector3(3.0, 1.2, 2.4), Color("262b48"))
+			cyl(tower, at(2.4, 10.4, -1.8), 1.1, 1.1, 1.7, Color("3a3f60"), 8)
+			cyl(tower, at(0.4, 10.4, 0), 0.12, 0.04, 5.0, Color("4a5078"), 4)
+			ball(lights, at(0.4, 15.4, 0), 0.22, Color("ff3a4a"), 5, 3)
+			for face in 2:
+				var sb := Basis(Vector3.UP, face * PI)
+				box(tower, Transform3D(sb, sb * Vector3(5.6, 5.6, 4.2)), Vector3(1.3, 7.0, 0.3), Color("0f1226"))
+				for k in 5:
+					box(lights, Transform3D(sb, sb * Vector3(5.6, 3.2 + k * 1.2, 4.38)), Vector3(0.9, 0.8, 0.05), ([Color("ff3fa4"), Color("29d9ff")][face] as Color) if not _voodoo() else Color("39ff14"))
 			_scatter(tower, lights, 3, 0.8, 17.0, 90.0, 1.0, 2.2, "floor", rng, true, i0, i1)
 			var lamp := new_st()
 			var bulb := new_st()
@@ -1581,8 +1600,8 @@ func _make_obj(kind: int) -> Node3D:
 			# the target ring on the road, and the bomb coming down: dark shell, red nose, tail fins
 			var ring_node := MeshInstance3D.new()
 			var tm := TorusMesh.new()
-			tm.inner_radius = 6.4
-			tm.outer_radius = 7.0
+			tm.inner_radius = Eng.SKY_R - 0.45
+			tm.outer_radius = Eng.SKY_R
 			tm.rings = 32
 			tm.ring_segments = 4
 			ring_node.mesh = tm
@@ -1604,7 +1623,7 @@ func _make_obj(kind: int) -> Node3D:
 	return node
 
 ## A flash where something went off.
-func blast(p: Vector2, y: float, radius: float = 7.0, col: Color = Color("ffb02e")) -> void:
+func blast(p: Vector2, y: float, radius: float = Eng.SKY_R, col: Color = Color("ffb02e")) -> void:
 	var mi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 1.0

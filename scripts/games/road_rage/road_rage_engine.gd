@@ -44,6 +44,7 @@ const DRIFT_GRIP := 4.0
 const DRIFT_LEVELS := [1.0, 2.2, 3.6]    # seconds of charge for a blue / orange / purple mini-turbo
 const TURBO_TIME := [0.6, 1.1, 1.8]
 const KART_R := 1.25
+const SKY_R := 4.0                        # metres round a Skyfall that are hit (was 7: wider than half the road; owner 2026-12-26)
 const COUNT_FROM := -3.6                 # seconds before GO the race clock starts at
 const GP_POINTS := [10, 7, 5, 3, 2, 1]
 const NAMES := ["Blaze", "Volt", "Mint", "Skye", "Plum", "Ash"]
@@ -1049,7 +1050,7 @@ func _step_objs(dt: float) -> void:
 					o.dead = true
 					events.append(["blast", -1, [o.pos, o.y]])
 					for k in karts:
-						if not k.remote and k.id != o.owner and k.pos.distance_to(o.pos) < 7.0 and absf(k.y - float(o.y)) < 4.0:
+						if not k.remote and k.id != o.owner and k.pos.distance_to(o.pos) < SKY_R and absf(k.y - float(o.y)) < 4.0:
 							hit(k, "flip", o.owner)
 	var keep: Array = []
 	for o in objs:

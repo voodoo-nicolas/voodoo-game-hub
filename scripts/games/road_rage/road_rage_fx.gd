@@ -70,6 +70,7 @@ render_mode cull_disabled, diffuse_burley, specular_disabled;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 mask = vec3(1.0, 0.0, 0.0);
 uniform float strength = 0.5;
+uniform int kind = 0;          // 1 sand, 2 grass, 3 snow, 0 bare
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec2 at;
 void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
@@ -82,6 +83,37 @@ void fragment() {
 	col *= 1.0 + strength * (fine - 0.5) * 1.15;
 	float dry = big.g * 0.65 + mid.g * 0.35;
 	col = mix(col * vec3(0.78, 0.86, 0.84), col * vec3(1.16, 1.08, 0.9), smoothstep(0.25, 0.75, dry));
+	// close by: little stones in sand, flowers and blades in grass, glints in snow (owner 2026-12-26: more detail)
+	float px = max(fwidth(at.x), fwidth(at.y));
+	float near = 1.0 - smoothstep(0.02, 0.10, px);
+	if (kind > 0 && near > 0.0) {
+		vec2 cell = floor(at * 1.7);
+		vec2 in_cell = fract(at * 1.7) - 0.5;
+		vec3 r = fract(sin(vec3(dot(cell, vec2(12.99, 78.23)), dot(cell, vec2(39.35, 11.13)), dot(cell, vec2(73.16, 52.24)))) * 43758.5);
+		vec2 q = in_cell - (r.xy - 0.5) * 0.6;
+		float size = 0.05 + 0.09 * r.z;
+		if (kind == 2) {
+			// blades: short strokes leaning with the wind, then a flower here and there
+			float blade = smoothstep(0.55, 0.9, texture(detail, vec2(at.x * 1.9 + at.y * 0.5, at.y * 0.42)).r);
+			col *= 1.0 + near * (0.42 * blade - 0.12);
+			float petal = 1.0 - smoothstep(size * 0.8, size, length(q));
+			float on = step(0.80, fract(r.x * 7.3 + r.y * 3.1)) * smoothstep(0.35, 0.65, mid.g);
+			vec3 hue = r.z > 0.66 ? vec3(0.95, 0.80, 0.18) : (r.z > 0.33 ? vec3(0.95, 0.93, 0.95) : vec3(0.85, 0.28, 0.42));
+			col = mix(col, mix(hue, vec3(0.9, 0.6, 0.1), 1.0 - smoothstep(size * 0.2, size * 0.35, length(q))), petal * on * near);
+		} else if (kind == 1) {
+			float wave = sin(at.x * 5.0 + at.y * 2.1 + 5.0 * mid.g + 2.2 * sin(at.y * 0.8 + at.x * 0.3));
+			col *= 1.0 + near * 0.085 * wave;
+			float on = step(0.72, fract(r.x * 7.3 + r.y * 3.1));
+			float d1 = length(q * vec2(1.0, 1.4));
+			float d2 = length((q - vec2(0.03, 0.04)) * vec2(1.0, 1.4));
+			col *= 1.0 - 0.35 * near * on * (1.0 - smoothstep(size * 0.8, size * 1.2, d2));
+			col = mix(col, col * mix(vec3(0.62, 0.58, 0.55), vec3(1.16), r.z), near * on * (1.0 - smoothstep(size * 0.8, size, d1)));
+		} else {
+			float wave = sin(at.x * 1.7 + at.y * 0.9 + 6.0 * mid.g);
+			col *= 1.0 + near * 0.035 * wave;
+			col += near * 0.35 * step(0.9, fract(r.x * 7.3 + r.y * 3.1)) * (1.0 - smoothstep(0.02, 0.05, length(q)));
+		}
+	}
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
 }
@@ -159,6 +191,8 @@ static func ground_material(w, tint: Color) -> Material:
 	var sand: bool = theme in ["desert", "egypt", "rome", "snow"]
 	var bare: bool = theme in ["city", "newyork", "lava", "viral"]
 	m.set_shader_parameter("mask", Vector3(0, 0, 1) if sand else (Vector3(0.4, 0.3, 0.3) if bare else Vector3(1, 0, 0)))
+	if w.quality > 0:
+		m.set_shader_parameter("kind", 3 if theme == "snow" else (1 if theme in ["desert", "egypt"] else (2 if theme in ["meadow", "mountain", "france", "japan", "rome"] else 0)))
 	m.set_shader_parameter("strength", 0.16 if theme == "snow" else (0.15 if sand else (0.35 if bare else 0.75)))
 	return m
 
@@ -175,8 +209,21 @@ static func bubble_material(rage: bool) -> ShaderMaterial:
 
 ## The same shape with its corners pulled together into cells of `cell` metres: triangles that fall flat
 ## go. null when that saves too little to be worth a second mesh.
+## Shapes that take time to make (people, shops, the simpler versions of everything) are made once and kept: the next
+## race starts sooner. key = whatever decides how it looks. Emptied when it grows (a tour of every country).
+static var _kept := {}
+static func keep(key: String, make: Callable) -> Variant:
+	if not _kept.has(key):
+		if _kept.size() > 260:
+			_kept.clear()
+		_kept[key] = make.call()
+	return _kept[key]
+
 static func thin(mesh: ArrayMesh, cell: float) -> ArrayMesh:
 	var arr := mesh.surface_get_arrays(0)
+	return keep("thin|%d|%d|%d|%.3f" % [arr[Mesh.ARRAY_VERTEX].size(), hash(arr[Mesh.ARRAY_VERTEX]), hash(arr[Mesh.ARRAY_COLOR]), cell], _thin.bind(arr, cell))
+
+static func _thin(arr: Array, cell: float) -> ArrayMesh:
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var c: PackedColorArray = arr[Mesh.ARRAY_COLOR]
 	var nr: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
@@ -234,61 +281,152 @@ static func thin(mesh: ArrayMesh, cell: float) -> ArrayMesh:
 
 # ---------- the horizon ----------
 
-## Three rings of hills (or crags, or dunes), each further one paler, all of them sinking into the haze at
-## their foot. Colours are final (no light, no fog on them), so the far one is as clear as the near one.
+## The far hills, in layers like cut scenery (owner 2026-12-26: the old ones, shaded strip by strip, looked like
+## paper folded back and forth). Four rings, each a clean outline of its own; the further, the taller and the paler.
+## The slopes, the snow and its ragged edge are painted by the shader from one relief picture, so nothing folds.
+## In front of them a line of far trees where trees grow. Colours are final (no light, no fog on them).
+const HILL_SHADER := """
+shader_type spatial;
+render_mode unshaded, fog_disabled, cull_disabled, shadows_disabled;
+uniform sampler2D relief : filter_linear_mipmap, repeat_enable;
+uniform vec3 lit : source_color;
+uniform vec3 shade : source_color;
+uniform vec3 haze : source_color;
+uniform vec3 snow : source_color;
+uniform vec3 snow_shade : source_color;
+uniform float snow_from = 9.0;
+uniform float tall = 100.0;
+uniform float grain = 1.0;
+uniform float bands = 0.0;
+uniform float fade = 0.6;
+void fragment() {
+	// UV = metres round the ring, metres above the foot; UV2.x = the ridge's own height here
+	vec2 p = vec2(UV.x, UV.y * 0.62) / (tall * 1.9);
+	float under = (UV2.x - UV.y) / tall;
+	p.x += 0.10 * sin(UV.y / tall * 5.0 + UV.x / tall * 1.3) * under;
+	float h = texture(relief, p).r;
+	float h2 = texture(relief, p + vec2(0.022, 0.012)).r;
+	float f = texture(relief, p * 3.7).r;
+	float f2 = texture(relief, p * 3.7 + vec2(0.03, 0.02)).r;
+	float side = clamp(0.5 + ((h - h2) * 4.2 + (f - f2) * 1.3) * grain, 0.0, 1.0);
+	side = smoothstep(0.18, 0.82, side);
+	vec3 col = mix(shade, lit, side);
+	col *= 1.0 + bands * 0.10 * sin(UV.y * 0.42 + h * 5.0);
+	float up = UV.y / tall;
+	float s = smoothstep(-0.02, 0.05, up + (h - 0.5) * 0.55 + (f - 0.5) * 0.22 + (side - 0.5) * 0.16 - snow_from);
+	col = mix(col, mix(snow_shade, snow, side), s);
+	ALBEDO = mix(haze, col, mix(1.0 - fade, 1.0, smoothstep(0.0, 0.55, up)));
+}
+"""
+
+static var _relief: ImageTexture
+static func _relief_tex() -> ImageTexture:
+	if _relief == null:
+		var fn := FastNoiseLite.new()
+		fn.seed = 77
+		fn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		fn.frequency = 0.012
+		fn.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+		fn.fractal_octaves = 4
+		var img := fn.get_seamless_image(256, 256)
+		img.generate_mipmaps()
+		_relief = ImageTexture.create_from_image(img)
+	return _relief
+
+## One ring standing round `mid`: `hs` = the height at each of its points.
+static func _ring(w, mid: Vector2, r: float, foot: float, hs: PackedFloat32Array, mat: Material) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := hs.size()
+	for i in n + 1:
+		var a := TAU * i / n
+		var p := mid + Vector2(cos(a), sin(a)) * r
+		var h := hs[i % n]
+		for y in [0.0, h]:
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(a * r, y))
+			st.set_uv2(Vector2(h, 0.0))
+			st.add_vertex(Vector3(p.x, foot + y, p.y))
+	for i in n:
+		for q in [0, 1, 3, 0, 3, 2]:
+			st.add_index(i * 2 + q)
+	w._mesh(st, mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 static func ridges(w, mid: Vector2, rad: float, base: Color) -> void:
 	var theme := str(w.track.theme)
 	var sharp: bool = theme in ["mountain", "snow", "lava"]
+	var dry: bool = theme in ["desert", "egypt"]
 	var haze: Color = w.pal.hz
+	var dark := 0.5 if w._voodoo() else 0.0
 	var noise := FastNoiseLite.new()
 	noise.seed = 900 + int(w.track.index)
 	noise.frequency = 1.0
-	noise.fractal_octaves = 4 if sharp else 3
+	noise.fractal_octaves = 5 if sharp else 3
 	noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED if sharp else FastNoiseLite.FRACTAL_FBM
-	var st: SurfaceTool = w.new_st()
-	var n := 160
 	var foot: float = float(w.pal.floor) - 4.0
-	for layer in 3:                                    # the far ring first
-		var far := 2 - layer
-		var r := rad * (1.0 + 0.34 * far)
-		var tall := ([62.0, 100.0, 150.0] if not sharp else [110.0, 190.0, 260.0])[far] as float
-		if theme in ["desert", "egypt"]:
-			tall *= 0.5
-		var top := base.lerp(haze, 0.12 + 0.27 * far)
-		var low := top.lerp(haze, 0.55)
-		var hs: Array[float] = []
+	var n := 420
+	for layer in 4:                                    # the far ring first
+		var far := 3 - layer
+		var r := rad * (1.0 + 0.2 * far)
+		var tall := ([46.0, 92.0, 150.0, 215.0] if sharp else [30.0, 52.0, 80.0, 112.0])[far] as float
+		if dry:
+			tall *= 0.6
+		var hs := PackedFloat32Array()
+		hs.resize(n)
+		var wide := (2.2 if sharp else 1.7) + 0.7 * (3 - far)
 		for i in n:
 			var a := TAU * i / n
-			var v := noise.get_noise_3d(cos(a) * (2.6 + layer), layer * 7.7, sin(a) * (2.6 + layer)) * 0.5 + 0.5
-			hs.append(tall * (0.22 + 0.95 * v * v))
-		for i in n:
-			var j := (i + 1) % n
-			var d0 := Vector2(cos(TAU * i / n), sin(TAU * i / n))
-			var d1 := Vector2(cos(TAU * j / n), sin(TAU * j / n))
-			var p0 := mid + d0 * r
-			var p1 := mid + d1 * r
-			# a slope that faces the sun is lighter
-			var lean := clampf((hs[j] - hs[i]) / tall * 2.2, -1.0, 1.0)
-			var c := top.lightened(maxf(lean, 0.0) * 0.22).darkened(maxf(-lean, 0.0) * 0.2)
-			var rows := [[0.0, low], [0.45, low.lerp(c, 0.65)], [1.0, c]]
-			if theme in ["mountain", "snow"]:
-				var snow := Color("f4f8ff").lerp(haze, 0.1 + 0.2 * far).darkened((0.5 if w._voodoo() else 0.0) + maxf(-lean, 0.0) * 0.18)
-				rows = [[0.0, low], [0.45, low.lerp(c, 0.65)], [0.66, c], [0.7, snow], [1.0, snow]]
-			for k in rows.size() - 1:
-				var u0: float = rows[k][0]
-				var u1: float = rows[k + 1][0]
-				var corners := [[p0, hs[i] * u0, rows[k][1]], [p1, hs[j] * u0, rows[k][1]], [p1, hs[j] * u1, rows[k + 1][1]], [p0, hs[i] * u1, rows[k + 1][1]]]
-				for q in [0, 1, 2, 0, 2, 3]:
-					st.set_color(corners[q][2])
-					st.set_normal(Vector3.UP)
-					st.add_vertex(Vector3(corners[q][0].x, foot + corners[q][1], corners[q][0].y))
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.disable_fog = true
-	w._mesh(st, mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var v := clampf(noise.get_noise_3d(cos(a) * wide, layer * 7.7, sin(a) * wide) * 0.5 + 0.5, 0.0, 1.0)
+			hs[i] = tall * ((0.18 + 1.0 * v * v) if sharp else (0.3 + 0.8 * v * v))
+		var air := 0.06 + 0.23 * far                    # how much of the sky's haze lies before this ring
+		var top := base.lerp(haze, air)
+		var m := ShaderMaterial.new()
+		m.shader = _shader(HILL_SHADER)
+		m.set_shader_parameter("relief", _relief_tex())
+		m.set_shader_parameter("lit", top.lightened(0.16))
+		m.set_shader_parameter("shade", top.darkened(0.24 - 0.04 * far))
+		m.set_shader_parameter("haze", top.lerp(haze, 0.7))
+		m.set_shader_parameter("tall", tall)
+		m.set_shader_parameter("grain", 0.85 - 0.1 * far if sharp else 0.32)
+		m.set_shader_parameter("bands", 1.0 if theme in ["desert", "rome", "lava"] else 0.0)
+		if theme in ["snow", "mountain"]:
+			var white := Color("fbfdff").lerp(haze, 0.03 + 0.05 * far).lerp(w.pal.sky, 0.13 * far).darkened(dark)
+			m.set_shader_parameter("snow", white)
+			m.set_shader_parameter("snow_shade", white.lerp(Color("7f9cc6"), 0.42 - 0.06 * far).darkened(dark * 0.4))
+			m.set_shader_parameter("snow_from", (0.2 if theme == "snow" else 0.52) + 0.04 * far)
+		_ring(w, mid, r, foot, hs, m)
+	if theme in ["snow", "mountain", "meadow", "france", "japan"]:
+		_treeline(w, mid, rad * 0.9, foot, base, haze, theme, dark)
+
+## Far trees: a ragged line of firs, or of round tops, at the foot of the hills.
+static func _treeline(w, mid: Vector2, r: float, foot: float, base: Color, haze: Color, theme: String, dark: float) -> void:
+	var firs: bool = theme in ["snow", "mountain"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31 + int(w.track.index)
+	for row in 2:                                      # a paler row behind, a darker one before it
+		var hs := PackedFloat32Array()
+		var steps := 4
+		var trees := int(TAU * r / (9.0 if firs else 15.0))
+		for t in trees:
+			var clump := 0.55 + 0.45 * sin(t * 0.11 + row * 2.0) * sin(t * 0.037)
+			var h := (rng.randf_range(11.0, 21.0) if firs else rng.randf_range(9.0, 14.0)) * clump + 5.0 + (1 - row) * 5.0
+			for q in steps:
+				var u := float(q) / steps
+				hs.append(h * (0.5 + 0.5 * (1.0 - absf(u * 2.0 - 1.0))) if firs else h * (0.72 + 0.28 * sin(PI * u)))
+		var green: Color = {"snow": Color("4f7a78"), "mountain": Color("2f6a48"), "meadow": Color("3f8a3f"), "france": Color("5a8f45"), "japan": Color("e79ab8")}[theme]
+		var c := green.lerp(haze, 0.42 - 0.2 * row).darkened(dark)
+		var m := ShaderMaterial.new()
+		m.shader = _shader(HILL_SHADER)
+		m.set_shader_parameter("relief", _relief_tex())
+		m.set_shader_parameter("lit", c.lightened(0.12))
+		m.set_shader_parameter("shade", c.darkened(0.2))
+		m.set_shader_parameter("haze", c.lerp(haze, 0.45))
+		m.set_shader_parameter("tall", 24.0)
+		if theme == "snow":
+			m.set_shader_parameter("snow", Color("f4f8ff").lerp(haze, 0.2).darkened(dark))
+			m.set_shader_parameter("snow_shade", Color("b9cbe2").darkened(dark))
+			m.set_shader_parameter("snow_from", 0.75)
+		_ring(w, mid, r * (1.02 - 0.03 * row), foot, hs, m)
 
 # ---------- beside the road ----------
 
@@ -312,6 +450,11 @@ static func furniture(w) -> void:
 		if absf(bend) < 1.0 / 62.0:
 			continue
 		var out := -signf(bend)                       # + bends right, so the outside is the left
+		var mouth := false                             # nothing stands in the way in or out of a shortcut
+		for off in range(-3, 4):
+			mouth = mouth or w.extras.gaps.has(posmod(i + off, n) * 2 + (1 if out > 0.0 else 0))
+		if mouth:
+			continue
 		if on_grass and absf(bend) > 1.0 / 48.0:
 			var p: Vector3 = Tracks.at(tr, i, out * rail)
 			stacks.append(Transform3D(Basis(Vector3.UP, i * 1.7), p))
@@ -346,6 +489,8 @@ static func furniture(w) -> void:
 				w.quad(gl if w.is_night() else st, tail, tail + Vector3(0.42, 0, 0), tip + Vector3(0.42, 0, 0) * 0.62, tip - Vector3(0.16, 0, 0), arrow.darkened(0.35 if w.is_night() else 0.0), Vector3(0, 0, 1))
 		w._place(st, gl if w.is_night() else null, boards)
 	_lamps(w)
+	if tr.theme != "viral":
+		shops(w, dim)
 	if on_grass and tr.theme != "viral":
 		_stands(w, dim)
 
@@ -393,17 +538,12 @@ static func _stands(w, dim: float) -> void:
 		var x := -7.6 + k * 7.6
 		w.cyl(st, w.at(x, 7.0, -4.7), 0.06, 0.05, 2.4, Color("e9ecf2").darkened(dim), 5)
 		w.quad(st, Vector3(x, 9.4, -4.7), Vector3(x + 1.7, 9.1, -4.5), Vector3(x + 1.6, 8.3, -4.6), Vector3(x, 8.4, -4.7), [Color("ffd23f"), Color("3aa0ff"), Color("3ed6a0")][k].darkened(dim))
-	var shirts := [Color("e23b2e"), Color("ffd23f"), Color("3aa0ff"), Color("3ed6a0"), Color("f4f4f4"), Color("a35bd6"), Color("ff8a2a")]
-	var skins := [Color("f0c8a0"), Color("c68a5a"), Color("8a5a3a"), Color("e0b088")]
-	for row in 4:
-		for k in 15:
-			if rng.randf() < 0.16:
-				continue
-			var at := Vector3(-7.2 + k * 1.03 + rng.randf_range(-0.15, 0.15), 1.0 + row * 0.9, -row * 1.3 + 0.1)
-			w.box(st, Transform3D(Basis(Vector3.UP, rng.randf_range(-0.3, 0.3)), at + Vector3(0, 0.36, 0)), Vector3(0.52, 0.72, 0.34), shirts[rng.randi() % shirts.size()].darkened(dim))
-			w.box(st, Transform3D(Basis.IDENTITY, at + Vector3(0, 0.93, 0)), Vector3(0.34, 0.36, 0.34), skins[rng.randi() % skins.size()].darkened(dim))
-			if rng.randf() < 0.3:                    # an arm in the air
-				w.box(st, Transform3D(Basis(Vector3.BACK, rng.randf_range(-0.4, 0.4)), at + Vector3(0.32, 1.0, 0)), Vector3(0.13, 0.7, 0.13), skins[rng.randi() % skins.size()].darkened(dim))
+	# the front: a rail, and a banner along the steps
+	w.box(st, w.at(0, 1.75, 0.72), Vector3(16, 0.1, 0.1), Color("e9ecf2").darkened(dim))
+	for k in 9:
+		w.box(st, w.at(-8.0 + k * 2.0, 1.35, 0.72), Vector3(0.08, 0.85, 0.08), Color("c9ced6").darkened(dim))
+	for k in 8:
+		w.box(st, w.at(-7.0 + k * 2.0, 0.5, 0.69), Vector3(1.9, 0.75, 0.05), [Color("2a5fd0"), Color("ffd23f"), Color("e23b2e"), Color("f4f4f4")][k % 4].darkened(dim))
 	var xfs: Array = []
 	for i in [-14, -4, 9]:
 		for s in [-1.0, 1.0]:
@@ -415,6 +555,282 @@ static func _stands(w, dim: float) -> void:
 			p.y -= 1.2
 			xfs.append(Transform3D(Basis.looking_at(-to_road, Vector3.UP), p))
 	w._place(st, null, xfs)
+	# two half rows of seven people, each used in every second place: nobody sees it, and a race starts much sooner
+	# than with 52 different people (15 seats x 4 rows)
+	for half in 2:
+		var seats: Array = []
+		for xf in xfs:
+			for row in 4:
+				seats.append(xf * w.at(-3.75 + 7.5 * ((row + half) % 2) + 0.2 * (row % 3 - 1), 1.0 + row * 0.9, -row * 1.3 + 0.15))
+		var pair: Array = keep("row|%d|%.2f" % [half, dim], _people.bind(w, 7, 5 + half, dim, true))
+		w._place(pair[0], null, seats, _cheer(w), pair[1], 4)
+	if not xfs.is_empty():
+		w.set_meta("stand", xfs[0])
+	_fans(w, dim)
+
+## One spectator, about 1.5 m tall, facing +z: legs, a shirt with a stripe or a scarf, a round head with hair,
+## a cap or a hat, arms down, up, or holding a flag. (Before 2026-12-26: two boxes.)
+const SHIRTS := [Color("e23b2e"), Color("ffd23f"), Color("3aa0ff"), Color("3ed6a0"), Color("f4f4f4"), Color("a35bd6"), Color("ff8a2a"), Color("ff7ab0"), Color("2b3a67")]
+const SKINS := [Color("f0c8a0"), Color("c68a5a"), Color("8a5a3a"), Color("e0b088"), Color("5a3a28")]
+const HAIRS := [Color("2a1c14"), Color("5a3a20"), Color("d9b25a"), Color("9a3a20"), Color("8a8a90"), Color("15151c")]
+static func person(w, st: SurfaceTool, far: SurfaceTool, p: Vector3, rng: RandomNumberGenerator, dim: float, seated: bool = false) -> void:
+	var b := Basis(Vector3.UP, rng.randf_range(-0.35, 0.35)) * Basis.from_scale(Vector3.ONE * rng.randf_range(0.9, 1.1))
+	var shirt: Color = SHIRTS[rng.randi() % SHIRTS.size()].darkened(dim)
+	var skin: Color = SKINS[rng.randi() % SKINS.size()].darkened(dim)
+	var hair: Color = HAIRS[rng.randi() % HAIRS.size()].darkened(dim)
+	var pants: Color = [Color("2b3350"), Color("4a4d58"), Color("6a5a42"), Color("1f2430")][rng.randi() % 4].darkened(dim)
+	var hip := 0.05 if seated else 0.62
+	var put := func(v: Vector3, tilt: Basis = Basis.IDENTITY) -> Transform3D: return Transform3D(b * tilt, p + b * v)
+	# the far version: five plain blocks in the same colours
+	if far != null:
+		w.box(far, put.call(Vector3(0, hip * 0.5 + 0.02, 0.1 if seated else 0.0)), Vector3(0.4, maxf(hip, 0.2), 0.4 if seated else 0.22), pants)
+		w.box(far, put.call(Vector3(0, hip + 0.28, 0)), Vector3(0.5, 0.56, 0.32), shirt)
+		w.box(far, put.call(Vector3(0, hip + 0.74, 0.02)), Vector3(0.32, 0.3, 0.32), skin)
+		w.box(far, put.call(Vector3(0, hip + 0.93, -0.02)), Vector3(0.38, 0.14, 0.38), hair)
+	for sx in [-0.12, 0.12]:
+		if seated:      # knees forward, shins down
+			w.box(st, put.call(Vector3(sx, hip + 0.04, 0.2)), Vector3(0.17, 0.17, 0.46), pants)
+		else:
+			w.box(st, put.call(Vector3(sx, 0.31, 0)), Vector3(0.17, 0.62, 0.2), pants)
+			w.box(st, put.call(Vector3(sx, 0.05, 0.06)), Vector3(0.18, 0.1, 0.32), Color("e9e9ee").darkened(dim))
+	w.cyl(st, put.call(Vector3(0, hip, 0)), 0.2, 0.27, 0.56, shirt, 7)
+	w.box(st, put.call(Vector3(0, hip + 0.32, 0.2)), Vector3(0.36, 0.09, 0.08), SHIRTS[rng.randi() % SHIRTS.size()].darkened(dim))
+	w.ball(st, put.call(Vector3(0, hip + 0.78, 0)), 0.2, skin, 7, 5)
+	match rng.randi() % 4:
+		0:             # a cap with a peak
+			w.ball(st, put.call(Vector3(0, hip + 0.85, -0.01)), 0.21, shirt.darkened(0.15), 7, 4)
+			w.box(st, put.call(Vector3(0, hip + 0.87, 0.22)), Vector3(0.26, 0.04, 0.2), shirt.darkened(0.25))
+		1:             # a sun hat
+			w.cyl(st, put.call(Vector3(0, hip + 0.87, 0)), 0.34, 0.34, 0.04, Color("f0dfb0").darkened(dim), 8)
+			w.cyl(st, put.call(Vector3(0, hip + 0.89, 0)), 0.2, 0.17, 0.16, Color("e6cf94").darkened(dim), 7)
+		_:             # hair, short or long
+			w.ball(st, put.call(Vector3(0, hip + 0.84, -0.05)), 0.215, hair, 7, 4)
+			if rng.randf() < 0.5:
+				w.box(st, put.call(Vector3(0, hip + 0.66, -0.15)), Vector3(0.32, 0.34, 0.1), hair)
+	var pose := rng.randf()
+	for sx in [-1.0, 1.0]:
+		var up: bool = pose < 0.22 or (pose < 0.5 and sx > 0.0)
+		var tilt := Basis(Vector3.BACK, -sx * (rng.randf_range(0.15, 0.55) if up else PI - 0.3))
+		var shoulder := Vector3(sx * 0.27, hip + 0.5, 0)
+		w.box(st, put.call(shoulder + tilt * Vector3(0, 0.13, 0), tilt), Vector3(0.12, 0.28, 0.13), shirt)
+		w.box(st, put.call(shoulder + tilt * Vector3(0, 0.36, 0), tilt), Vector3(0.1, 0.22, 0.11), skin)
+		if up and far != null:
+			w.box(far, put.call(shoulder + tilt * Vector3(0, 0.24, 0), tilt), Vector3(0.13, 0.5, 0.13), skin)
+		if up and sx > 0.0 and pose > 0.38:       # a little flag
+			var hand := shoulder + tilt * Vector3(0, 0.45, 0)
+			w.box(st, put.call(hand + Vector3(0, 0.3, 0)), Vector3(0.03, 0.7, 0.03), Color("e9ecf2").darkened(dim))
+			w.box(st, put.call(hand + Vector3(0.24, 0.5, 0)), Vector3(0.46, 0.3, 0.02), SHIRTS[rng.randi() % SHIRTS.size()].darkened(dim))
+
+## The crowd's own look: lit like the scenery, and everybody hops at their own moment.
+const CHEER_SHADER := """
+shader_type spatial;
+render_mode cull_disabled, specular_disabled;
+void vertex() {
+	vec2 who = vec2(floor(VERTEX.x / 1.03 + 0.5), floor(VERTEX.z / 1.3 + 0.5)) + MODEL_MATRIX[3].xz * 0.37;
+	float r = fract(sin(dot(who, vec2(12.99, 78.23))) * 43758.5);
+	float jump = max(0.0, sin(TIME * (5.0 + 3.0 * r) + r * 40.0)) * step(0.45, fract(r * 7.7 + floor(TIME * 0.35 + r * 9.0) * 0.37));
+	VERTEX.y += 0.16 * jump;
+}
+void fragment() {
+	ALBEDO = pow(COLOR.rgb, vec3(2.2));
+	ROUGHNESS = 0.95;
+}
+"""
+static func _cheer(w) -> Material:
+	if w.crowd_mat == null:
+		w.crowd_mat = ShaderMaterial.new()
+		w.crowd_mat.shader = _shader(CHEER_SHADER)
+	return w.crowd_mat
+
+## `count` people side by side: [the mesh, its simple version for further off].
+static func _people(w, count: int, seed_: int, dim: float, seated: bool) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	var st: SurfaceTool = w.new_st()
+	var far: SurfaceTool = w.new_st()
+	for k in count:
+		var side := rng.randf_range(-0.12, 0.12)
+		person(w, st, far, Vector3((k - (count - 1) / 2.0) * 1.03 + side, 0, 0.0 if seated else side * 3.0), rng, dim, seated)
+	return [st.commit(), far.commit()]
+
+static func _shop_meshes(w, c: Array, v: int, dim: float, flat: bool) -> Array:
+	var st: SurfaceTool = w.new_st()
+	var glow: SurfaceTool = w.new_st()
+	var far: SurfaceTool = w.new_st()
+	var wall := (c[0] as Color).darkened(0.05 * (v / 2))
+	shop(w, st, glow, wall, c[1], c[2], v, dim, flat)
+	_shop_far(w, far, wall, c[1], c[2], dim, flat)
+	return [st.commit(), glow.commit(), far.commit()]
+
+## Little groups behind the barrier, all round the lap: more of them where there is something to see (the bends).
+static func _fans(w, dim: float) -> void:
+	var tr: Dictionary = w.track
+	var n: int = tr.n
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91 + int(tr.index)
+	var groups: Array = [[], [], []]
+	var last := -99
+	for i in range(18, n - 16):
+		var bend: float = tr.curv[i]
+		if i - last < (9 if absf(bend) > 1.0 / 60.0 else 26) or rng.randf() > 0.4:
+			continue
+		var s := -signf(bend) if absf(bend) > 1.0 / 60.0 else (1.0 if rng.randf() < 0.5 else -1.0)
+		var p: Vector3 = Tracks.at(tr, i, s * (float(tr.limit) + 2.6))
+		if not w._clear_of_road(Vector2(p.x, p.z), float(tr.limit) + 1.6) or w.extras.gaps.has(i * 2 + (1 if s > 0.0 else 0)):
+			continue
+		last = i
+		var to_road: Vector3 = Tracks.at(tr, i, 0.0) - p
+		to_road.y = 0.0
+		p.y -= 0.12
+		groups[rng.randi() % 3].append(Transform3D(Basis.looking_at(-to_road, Vector3.UP), p))
+	for g in 3:
+		var pair: Array = keep("fans|%d|%.2f" % [g, dim], _people.bind(w, 5 + g, 91 + g, dim, false))
+		w._place(pair[0], null, groups[g], _cheer(w), pair[1])
+		if not groups[g].is_empty():
+			w.set_meta("fans", groups[g][0])
+
+# ---------- shops and houses ----------
+
+## A small shop, its front to +z, about 7 m wide: a plinth, a striped awning, a window with goods in it, a door
+## with a step, a sign with a picture, upper windows with shutters and flower boxes, a ledge and a chimney.
+## `look`: 0 baker, 1 fruit, 2 garage, 3 café.
+static func shop(w, st: SurfaceTool, glow: SurfaceTool, wall: Color, trim: Color, roof: Color, look: int, dim: float, flat: bool = false) -> void:
+	var c := func(x: Color) -> Color: return x.darkened(dim)
+	var glass: Color = Color("ffe2a0") if w.is_night() else Color("4a6f8f")
+	var pane: SurfaceTool = glow if w.is_night() and glow != null else st
+	w.box(st, w.at(0, 2.9, 0), Vector3(7.0, 5.8, 5.0), c.call(wall))
+	w.box(st, w.at(0, 0.25, 0), Vector3(7.2, 0.5, 5.2), c.call(wall.darkened(0.35)))
+	w.box(st, w.at(0, 3.25, 0.05), Vector3(7.2, 0.18, 5.2), c.call(trim))
+	for sx in [-3.45, 3.45]:                         # corner stones
+		for k in 6:
+			w.box(st, w.at(sx, 0.95 + k * 0.85, 2.45), Vector3(0.5 if k % 2 == 0 else 0.32, 0.5, 0.2), c.call(wall.lightened(0.25)))
+	# the shop window: frame, glass, two shelves of goods
+	w.box(st, w.at(-1.1, 1.65, 2.52), Vector3(3.7, 2.2, 0.1), c.call(trim))
+	w.box(pane, w.at(-1.1, 1.65, 2.56), Vector3(3.4, 1.9, 0.08), glass if pane == glow else c.call(glass))
+	var goods: Array = [[Color("d99a4a"), Color("b5702a")], [Color("e23b2e"), Color("ff9a2e"), Color("6fc04a")], [Color("22222a"), Color("d8342a")], [Color("f4f4f4"), Color("7a4a2a")]][look % 4]
+	for shelf in 2:
+		w.box(st, w.at(-1.1, 0.95 + shelf * 0.8, 2.66), Vector3(3.3, 0.06, 0.2), c.call(Color("8a6a42")))
+		for k in 7:
+			w.ball(st, w.at(-2.5 + k * 0.47, 1.12 + shelf * 0.8, 2.68), 0.16, c.call(goods[(k + shelf) % goods.size()]), 6, 3)
+	# the door, with a step, a pane and a handle
+	w.box(st, w.at(2.1, 0.12, 2.9), Vector3(1.7, 0.24, 0.8), c.call(Color("9a9a9a")))
+	w.box(st, w.at(2.1, 1.45, 2.52), Vector3(1.4, 2.5, 0.1), c.call(trim))
+	w.box(st, w.at(2.1, 1.4, 2.57), Vector3(1.15, 2.3, 0.08), c.call(trim.darkened(0.3)))
+	w.box(pane, w.at(2.1, 1.85, 2.62), Vector3(0.75, 1.0, 0.05), glass if pane == glow else c.call(glass))
+	w.ball(st, w.at(1.68, 1.25, 2.68), 0.07, c.call(Color("ffd23f")), 5, 3)
+	# the awning: stripes, with a scalloped edge
+	var tilt := Basis(Vector3.RIGHT, 0.42)
+	for k in 10:
+		var col: Color = c.call(trim if k % 2 == 0 else Color("fbf6ea"))
+		w.box(st, Transform3D(tilt, Vector3(-3.0 + k * 0.66, 3.05, 3.15)), Vector3(0.66, 0.07, 1.6), col)
+		w.box(st, w.at(-3.0 + k * 0.66, 2.62, 3.86), Vector3(0.6, 0.3, 0.05), col)
+	# the sign over it
+	w.box(st, w.at(0, 3.85, 2.58), Vector3(4.6, 0.75, 0.14), c.call(Color("2a2430")))
+	w.box(st, w.at(0, 3.85, 2.66), Vector3(4.3, 0.5, 0.05), c.call(trim.lightened(0.1)))
+	for k in 5:
+		w.ball(st, w.at(-1.5 + k * 0.75, 3.85, 2.7), 0.17, c.call(goods[k % goods.size()]), 6, 3)
+	# upstairs: windows with shutters and flower boxes
+	for sx in [-2.0, 0.0, 2.0]:
+		w.box(st, w.at(sx, 5.0, 2.52), Vector3(1.0, 1.1, 0.08), c.call(Color("fbf6ea")))
+		w.box(pane, w.at(sx, 5.0, 2.56), Vector3(0.8, 0.9, 0.06), glass if pane == glow else c.call(glass))
+		w.box(st, w.at(sx, 5.0, 2.6), Vector3(0.06, 0.9, 0.04), c.call(Color("fbf6ea")))
+		for side in [-0.68, 0.68]:
+			w.box(st, w.at(sx + side, 5.0, 2.55), Vector3(0.3, 1.1, 0.07), c.call(trim))
+		w.box(st, w.at(sx, 4.36, 2.72), Vector3(1.1, 0.2, 0.3), c.call(Color("8a5a36")))
+		for k in 4:
+			w.ball(st, w.at(sx - 0.4 + k * 0.27, 4.54, 2.74), 0.13, c.call([Color("ff5a7a"), Color("ffd23f"), Color("5fae4a")][k % 3]), 5, 3)
+	if flat:                                         # a flat roof with a wall round it, a tank and a pipe
+		w.box(st, w.at(0, 6.0, 0), Vector3(7.4, 0.5, 5.4), c.call(roof))
+		w.box(st, w.at(0, 6.3, 0), Vector3(6.6, 0.1, 4.6), c.call(roof.darkened(0.3)))
+		w.cyl(st, w.at(-1.8, 6.3, -0.6), 0.7, 0.7, 1.2, c.call(Color("b9bfca")), 8)
+	else:                                            # a tiled roof: rows of tiles, a ridge, a chimney
+		for side in [-1.0, 1.0]:
+			for k in 5:
+				w.box(st, Transform3D(Basis(Vector3.RIGHT, side * 0.62), Vector3(0, 7.45 - k * 0.42, side * (0.35 + k * 0.59))), Vector3(7.8, 0.16, 0.82), c.call(roof.darkened(0.07 * (k % 2))))
+		for sx in [-3.45, 3.45]:                     # the gable ends
+			for k in 5:
+				w.box(st, w.at(sx, 6.0 + k * 0.34, 0), Vector3(0.1, 0.36, 4.7 - k * 0.95), c.call(wall.darkened(0.06)))
+		w.cyl(st, Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3(3.9, 7.62, 0)), 0.16, 0.16, 7.8, c.call(roof.darkened(0.25)), 6)
+		w.box(st, w.at(-2.2, 7.5, -1.0), Vector3(0.7, 1.9, 0.7), c.call(Color("9a5a42")))
+		w.box(st, w.at(-2.2, 8.5, -1.0), Vector3(0.9, 0.16, 0.9), c.call(Color("7a4432")))
+	# out in front: crates of goods, a menu board
+	for k in 2:
+		w.box(st, w.at(-2.6 + k * 1.1, 0.3, 4.1), Vector3(0.9, 0.6, 0.7), c.call(Color("9a7446")))
+		for q in 4:
+			w.ball(st, w.at(-2.85 + k * 1.1 + (q % 2) * 0.45, 0.66, 3.95 + (q / 2) * 0.3), 0.17, c.call(goods[(q + k) % goods.size()]), 5, 3)
+	w.box(st, Transform3D(Basis(Vector3.RIGHT, -0.2), Vector3(0.9, 0.55, 4.2)), Vector3(0.7, 1.1, 0.06), c.call(Color("2a3a30")))
+
+## The same shop from further off: the same shapes and colours, without the small things.
+static func _shop_far(w, st: SurfaceTool, wall: Color, trim: Color, roof: Color, dim: float, flat: bool) -> void:
+	var c := func(x: Color) -> Color: return x.darkened(dim)
+	var glass: Color = Color("ffe2a0") if w.is_night() else c.call(Color("4a6f8f"))
+	w.box(st, w.at(0, 2.9, 0), Vector3(7.0, 5.8, 5.0), c.call(wall))
+	w.box(st, w.at(-1.1, 1.65, 2.52), Vector3(3.7, 2.2, 0.1), c.call(trim))
+	w.box(st, w.at(-1.1, 1.65, 2.58), Vector3(3.4, 1.9, 0.08), glass)
+	w.box(st, w.at(2.1, 1.45, 2.54), Vector3(1.4, 2.5, 0.1), c.call(trim.darkened(0.2)))
+	for k in 10:
+		w.box(st, Transform3D(Basis(Vector3.RIGHT, 0.42), Vector3(-3.0 + k * 0.66, 3.05, 3.15)), Vector3(0.66, 0.07, 1.6), c.call(trim if k % 2 == 0 else Color("fbf6ea")))
+	w.box(st, w.at(0, 3.85, 2.58), Vector3(4.6, 0.75, 0.14), c.call(Color("2a2430")))
+	w.box(st, w.at(0, 3.85, 2.67), Vector3(4.3, 0.5, 0.05), c.call(trim.lightened(0.1)))
+	for sx in [-2.0, 0.0, 2.0]:
+		w.box(st, w.at(sx, 5.0, 2.54), Vector3(1.66, 1.1, 0.06), c.call(trim))
+		w.box(st, w.at(sx, 5.0, 2.58), Vector3(0.9, 1.0, 0.06), glass)
+		w.box(st, w.at(sx, 4.4, 2.72), Vector3(1.1, 0.3, 0.3), c.call(Color("c0506a")))
+	if flat:
+		w.box(st, w.at(0, 6.0, 0), Vector3(7.4, 0.5, 5.4), c.call(roof))
+		return
+	for side in [-1.0, 1.0]:
+		w.box(st, Transform3D(Basis(Vector3.RIGHT, side * 0.62), Vector3(0, 6.65, side * 1.5)), Vector3(7.8, 0.16, 3.7), c.call(roof))
+	for sx in [-3.45, 3.45]:
+		for k in 3:
+			w.box(st, w.at(sx, 6.1 + k * 0.55, 0), Vector3(0.1, 0.56, 4.2 - k * 1.5), c.call(wall.darkened(0.06)))
+	w.box(st, w.at(-2.2, 7.6, -1.0), Vector3(0.8, 2.0, 0.8), c.call(Color("9a5a42")))
+
+## Shops along the road for the tracks with people living beside them.
+static func shops(w, dim: float) -> void:
+	var tr: Dictionary = w.track
+	var all: Dictionary = {
+		"meadow": [[Color("f4e2c0"), Color("d8433a"), Color("b5502e")], [Color("dfe9f2"), Color("2f7ab5"), Color("6a4a3a")]],
+		"france": [[Color("f6ecd6"), Color("3a7ab5"), Color("c96a3a")], [Color("f2d9c4"), Color("4f8a5a"), Color("b5552e")]],
+		"japan": [[Color("f3ead8"), Color("b5322a"), Color("3a3a48")], [Color("e6d2b0"), Color("2a5a8a"), Color("4a4a58")]],
+		"rome": [[Color("f0dcb8"), Color("a5402e"), Color("c0683c")], [Color("e8c9a0"), Color("5a7a3a"), Color("b5603a")]],
+		"desert": [[Color("f0dcae"), Color("1fa39a"), Color("d9b87a")], [Color("e8c690"), Color("c0392b"), Color("cfa968")]],
+		"egypt": [[Color("ecd3a0"), Color("2a6ab5"), Color("d9b87a")], [Color("e0c08a"), Color("b5322a"), Color("cba666")]],
+		"mountain": [[Color("a06a40"), Color("3f7a4a"), Color("6a3a2e")], [Color("c9a070"), Color("b5322a"), Color("4a5a6a")]],
+		"snow": [[Color("9a6440"), Color("2f6fb0"), Color("eef4fb")], [Color("b5744a"), Color("c0392b"), Color("eef4fb")]],
+		"newyork": [[Color("a5553a"), Color("2f6a4a"), Color("7a7f8a")], [Color("c9b08a"), Color("b5322a"), Color("6a6f7a")]],
+		"city": [[Color("2a2d4a"), Color("ff3fa4"), Color("1c2038")], [Color("23304a"), Color("29d9ff"), Color("1c2038")]],
+	}
+	var stages: Array = tr.stages if not tr.stages.is_empty() else [str(tr.theme)]    # a tour: each country its own shops
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 400 + int(tr.index)
+	var n: int = tr.n
+	for v in maxi(4, stages.size()):
+		var s_i := v % stages.size()
+		var theme := str(stages[s_i])
+		var looks: Array = all.get(theme, [])
+		if looks.is_empty():
+			continue
+		var flat: bool = theme in ["desert", "egypt", "newyork", "city"]
+		var xfs: Array = []
+		for i in range(12 + (v % 4) * 9, n - 14, 36 if stages.size() == 1 else 16):
+			if rng.randf() < 0.25 or i * stages.size() / n != s_i:
+				continue
+			var s := 1.0 if rng.randf() < 0.5 else -1.0
+			var off := float(tr.limit) + rng.randf_range(8.0, 11.0)
+			var p: Vector3 = Tracks.at(tr, i, s * off)
+			if not w._clear_of_road(Vector2(p.x, p.z), float(tr.limit) + 6.5):
+				continue
+			var to_road: Vector3 = Tracks.at(tr, i, 0.0) - p
+			to_road.y = 0.0
+			p.y = lerpf(p.y, float(w.pal.floor), clampf((off - float(tr.limit)) / 34.0, 0.0, 1.0)) - 0.5
+			xfs.append(Transform3D(Basis.looking_at(-to_road, Vector3.UP), p))
+		if xfs.is_empty():
+			continue
+		var m: Array = keep("shop|%s|%d|%.2f|%s" % [theme, v, dim, w.is_night()], _shop_meshes.bind(w, looks[v % looks.size()], v, dim, flat))
+		w._place(m[0], m[1] if w.is_night() else null, xfs, null, m[2])
+		if not xfs.is_empty():
+			w.set_meta("shop", xfs[0])          # (for the picture tool)
 
 # ---------- the air ----------
 

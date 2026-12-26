@@ -204,6 +204,8 @@ class Revs:
 			# flat out it would hum one note for a whole straight: bends load it, hills too, and it hunts a little
 			var n: int = e.track.n
 			var climb: float = (e.track.pos[(k.idx + 2) % n].y - e.track.pos[k.idx].y) / (2.0 * float(e.track.step))
+			if k.br >= 0:       # on a shortcut the road's own hills are not under it
+				climb = 0.0
 			var ms := Time.get_ticks_msec() * 0.001
 			want -= 0.07 * absf(k.in_steer) + 0.5 * clampf(climb, -0.12, 0.12)
 			want += 0.018 * sin(ms * 2.3 + phase * 6.0) + 0.012 * sin(ms * 5.1 + phase * 11.0)

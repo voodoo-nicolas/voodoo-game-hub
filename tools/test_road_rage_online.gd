@@ -30,6 +30,12 @@ func _wait(sec: float) -> void:
 	while Time.get_ticks_msec() < until:
 		await process_frame
 
+## Waits in race time, not on the wall clock: a busy PC runs the race slower (at most a minute).
+func _race(g, t: float) -> void:
+	var until := Time.get_ticks_msec() + 60000
+	while g.engine.t < t and Time.get_ticks_msec() < until:
+		await process_frame
+
 func _run() -> void:
 	OS.set_environment("HUB_DEMO", "0")   # the full game: a demo player may not host or join
 	server = T.FakeServer.new()
@@ -146,7 +152,7 @@ func _run() -> void:
 	for g in games:
 		ok(g.engine.rule == "ko", "every phone runs the Knockout")
 	Engine.time_scale = 5.0
-	var until := Time.get_ticks_msec() + 70000
+	var until := Time.get_ticks_msec() + 170000      # about 60 s on a free PC
 	for g in games:
 		g.review_auto_mine()
 	while Time.get_ticks_msec() < until and not (games[0].engine.done and games[1].engine.done and games[2].engine.done):
@@ -158,12 +164,13 @@ func _run() -> void:
 	# the host's phone goes away in mid-race: the first guest drives the computer karts on
 	host.prefs.rule = "race"
 	host.on_next()
-	await _wait(5.0)
+	await _race(games[2], 1.5)
 	var before: float = games[2].engine.kart(4).prog
 	server.drop(host) if server.has_method("drop") else null
 	host.set_process(false)
 	host.tbl.lobby.room.leave()
 	await _wait(4.0)
+	await _race(games[2], 7.5)
 	ok(games[1]._adopted and not games[2]._adopted, "the first guest took over the computer karts (%s, %s)" % [games[1]._adopted, games[2]._adopted])
 	ok(games[2].engine.kart(4).prog > before + 15.0, "the computer karts race on without the host (%.0f -> %.0f)" % [before, games[2].engine.kart(4).prog])
 	print("ROAD RAGE ONLINE TEST: %s (%d failure(s))" % ["PASS" if fails == 0 else "FAIL", fails])

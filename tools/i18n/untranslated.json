@@ -375,6 +375,9 @@
  "?mode=link": [
   "scripts\\common\\auth.gd"
  ],
+ "ARS 12.499,00": [
+  "scripts\\common\\solo.gd"
+ ],
  "Abril": [
   "scripts\\account\\consent_screen.gd"
  ],

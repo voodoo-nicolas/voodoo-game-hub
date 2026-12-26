@@ -319,7 +319,7 @@ func _slip(dt: float) -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
 		var qm := BoxMesh.new()
-		qm.size = Vector3(0.028, 0.028, 1.0)
+		qm.size = Vector3(0.04, 0.04, 1.0)
 		mm.mesh = qm
 		mm.instance_count = STREAKS
 		var node := MultiMeshInstance3D.new()
@@ -363,10 +363,10 @@ func _slip(dt: float) -> void:
 			var ang := TAU * fposmod(seed_, 1.0)
 			# round the tail of the one, drawing in to the nose of the other
 			var wide := lerpf(1.0, 1.75, u)      # they part around the kart behind, or its own body would hide them
-			var len := lerpf(0.7, 1.7, fposmod(seed_ * 5.3, 1.0)) * (0.8 + 0.5 * charge)
+			var len := lerpf(1.4, 3.2, fposmod(seed_ * 5.3, 1.0)) * (0.8 + 0.5 * charge)
 			var p := a + dir * lerpf(1.4, far + 0.6, u) + side * cos(ang) * wide + Vector3(0, 0.95 + sin(ang) * lerpf(0.6, 0.85, u), 0)
 			s.mm.set_instance_transform(i, Transform3D(basis_.scaled_local(Vector3(1, 1, len)), p))
-			s.mm.set_instance_color(i, Color(0.85, 0.95, 1.0, sin(u * PI) * (0.28 + 0.27 * charge) * float(s.on)))
+			s.mm.set_instance_color(i, Color(0.85, 0.95, 1.0, sin(u * PI) * (0.42 + 0.33 * charge) * float(s.on)))
 
 func update(dt: float) -> void:
 	if w.engine == null:

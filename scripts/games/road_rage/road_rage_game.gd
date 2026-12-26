@@ -33,6 +33,8 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"
 ## Tables of 2-6 people over the internet. Not preloaded: older apps lack it (then no Online).
 const ONLINE_TABLE_PATH := "res://scripts/common/online_table.gd"
+const HIT_COINS := 5           # coins for a weapon hit on a rival; a slipstream pays one a second
+const NAME_MAX := 14
 const ONLINE_MAX := 4          # people in one race (message volume: see the notes)
 const NET_SEND_SEC := 0.2      # each phone tells the others where its karts are this often
 const HELP := preload("res://scripts/games/road_rage/road_rage_help.gd")
@@ -63,7 +65,7 @@ var pad = null            # the shared Pad (one player)
 ## an old save keeps its colour). "car" / "owned" / "coins": the Garage.
 var prefs := {"mode": "gp", "track": 0, "cup": 0, "speed": 1, "color": 0, "best": {}, "car": "kart", "owned": ["kart"], "coins": 0,
 	"racer": "racer", "trail": "none", "owned_racer": [], "owned_trail": [], "rule": "race", "ghosts": true,
-	"cups": {}, "rush": {}, "rush_best": 0, "feats": {}, "found": {}, "old_player": false}
+	"cups": {}, "rush": {}, "rush_best": 0, "feats": {}, "found": {}, "old_player": false, "name": ""}
 ## (2026-12-26) "cups": cup id -> best final place · "rush": cup id -> most coins in its Coin Rush · "found": hidden
 ## shortcuts driven ("track:number") · "feats": counters for the earned items · "old_player": had the game when it
 ## had four cups, all open: they stay open for them.
@@ -78,6 +80,8 @@ var net_looks := {}       # online: kart id -> [vehicle id, paint index] as the 
 var mode := "gp"          # gp / race / trial / versus / online
 var tbl = null            # OnlineTable; null on apps without it
 var my_id := 0            # the kart this phone drives (online: seat - 1)
+var race_coins := {"hits": 0, "slip": 0}      # earned on the road in this race, paid on the result card
+var slip_secs: Array = [0.0, 0.0]             # seconds in a slipstream not paid yet, per person on this device
 var net_state := {}       # online: the race everyone is in {"r" id, "track", "speed", "n" people}
 var _net_send := 0.0
 var track_i := 0
@@ -418,6 +422,8 @@ func _begin(p_mode: String, p_track: int, opts: Dictionary = {}) -> void:
 	track_i = p_track
 	race_opts = opts
 	helped = false
+	race_coins = {"hits": 0, "slip": 0}
+	slip_secs = [0.0, 0.0]
 	had = Unlocks.earned(prefs)
 	_hold = 0.0
 	_adopted = false
@@ -734,6 +740,8 @@ func _load_saved_game() -> void:
 	if d.get("snap") is Dictionary and int(d.snap.get("track", -1)) == track_i and engine.restore(d.snap):
 		_hold = 3.0
 		helped = bool(d.get("helped", false))
+		if d.get("race_coins") is Dictionary:
+			race_coins = {"hits": int(d.race_coins.get("hits", 0)), "slip": int(d.race_coins.get("slip", 0))}
 		for i in engine.coins.size():
 			if engine.coins[i].got:
 				world.extras.take_coin(i, true)
@@ -751,6 +759,7 @@ func _save_game() -> void:
 	var d := gp.duplicate(true)
 	if racing and engine.t > 0.0 and not engine.done:
 		d["snap"] = engine.snapshot()
+		d["race_coins"] = race_coins.duplicate()
 		d.snap["track"] = track_i
 		d["helped"] = helped
 	SaveUtil.write(SAVE_PATH, d)
@@ -794,13 +803,31 @@ func kart_color(id: int) -> Color:
 func kart_name(id: int) -> String:
 	if mode == "online":
 		if id == my_id:
-			return tr("You")
+			return my_name()
 		if engine.kart(id).human:
-			return str(tbl.name_of(id + 1))
+			var other := str(tbl.name_of(id + 1))
+			return other if not other.contains("@") else tr("Player %d") % (id + 1)   # nobody's email on a screen
 		return Eng.NAMES[id % Eng.NAMES.size()]
 	if engine.kart(id).human:
-		return tr("You") if mode != "versus" else tr("Player %d") % (id + 1)
+		return my_name() if id == 0 else tr("Player %d") % (id + 1)
 	return Eng.NAMES[id % Eng.NAMES.size()]
+
+## The player's name in the results (owner 2026-12-26; it said "You"): the one typed in Options, else the
+## account's, never an email address; "You" for a guest without a name.
+func my_name() -> String:
+	if str(prefs.name) != "":
+		return str(prefs.name)
+	var auth := get_node_or_null("/root/Auth")
+	if auth and auth.has_method("get_display_name") and auth.is_logged_in():
+		var n := str(auth.get_display_name()).strip_edges()
+		if n != "" and n != "Player" and not n.contains("@"):
+			return n
+	return tr("You")
+
+func _pick_name(txt: String) -> void:
+	txt = txt.strip_edges().left(NAME_MAX)
+	prefs.name = "" if txt.contains("@") else txt
+	save_prefs()
 
 # ---------- every frame ----------
 
@@ -824,6 +851,7 @@ func _process(delta: float) -> void:
 		if mode == "trial" and engine.t >= 0.0 and not engine.kart(0).finished:
 			ghosts.record(engine.kart(0), engine.t)
 		_events()
+		_slip_coins(dt / steps)
 	if mode == "online":
 		_net_frame(dt)
 	world.update(dt)
@@ -832,6 +860,18 @@ func _process(delta: float) -> void:
 		_tune_sharpness(delta)
 	if Input.is_action_just_pressed("pad_pause") if InputMap.has_action("pad_pause") else false:
 		_on_pause()
+
+## A coin for every second spent in a rival's slipstream.
+func _slip_coins(dt: float) -> void:
+	for p in (2 if mode == "versus" else 1):
+		var k = engine.kart(my_id if mode == "online" else p)
+		if not k.drafting or k.finished or engine.t < 0.0:
+			continue
+		slip_secs[p] += dt
+		if slip_secs[p] >= 1.0:
+			slip_secs[p] -= 1.0
+			race_coins.slip = int(race_coins.slip) + 1
+			SoundLib.play(self, "reward/coin_plingy", -12.0)
 
 func _tune_sharpness(delta: float) -> void:
 	_slow = lerpf(_slow, minf(delta, 0.15), 0.06)
@@ -983,7 +1023,8 @@ func _events() -> void:
 					SoundLib.play(self, "scifi/explosion_crunch", -5.0)
 				var by := int(ev[2])
 				if by >= 0 and by != who and is_mine(by) and (by < 2 or mode == "online"):
-					huds[0 if mode == "online" else by].say(tr("HIT!"), GO)
+					race_coins.hits = int(race_coins.hits) + HIT_COINS
+					huds[0 if mode == "online" else by].say(tr("HIT!") + "  +%d" % HIT_COINS, GO)
 					_sfx("hit")
 					_stat("Hits landed")
 			"shield_pop":
@@ -1138,6 +1179,8 @@ func _show_result() -> void:
 			var next_was := cup_i + 1 < Tracks.CUPS.size() and cup_open(cup_i + 1)
 			prefs.cups[str(Tracks.CUPS[cup_i].id)] = mini(cup_place(cup_i), rank)
 			save_prefs()
+			if cloud and cloud.has_method("report_completion"):
+				cloud.report_completion(range(Tracks.CUPS.size()).filter(func(i): return cup_place(i) <= 3).size(), Tracks.CUPS.size())
 			if cup_i + 1 < Tracks.CUPS.size() and not next_was and cup_open(cup_i + 1):
 				lines.append({"place": 0, "id": -1, "text": tr("%s is open") % tr(str(Tracks.CUPS[cup_i + 1].name))})
 			note = [tr("GOLD TROPHY!"), tr("SILVER TROPHY!"), tr("BRONZE TROPHY!")][rank - 1] if rank <= 3 else ""
@@ -1158,6 +1201,17 @@ func _finish_card(head: String, note: String, lines: Array, next_text: String, p
 			var kind := str(key).get_slice(":", 0)
 			lines.append({"place": 0, "id": -1, "gold": true, "text": "★ " + tr("New in the Garage: %s") % tr(str(Unlocks.item(kind, str(key).get_slice(":", 1)).name))})
 			_sfx("record")
+	# weapon hits and slipstream seconds (owner 2026-12-26)
+	var extra := int(race_coins.hits) + int(race_coins.slip)
+	if extra > 0:
+		var parts: Array = []
+		if int(race_coins.hits) > 0:
+			parts.append(tr("Hits +%d") % int(race_coins.hits))
+		if int(race_coins.slip) > 0:
+			parts.append(tr("Slipstream +%d") % int(race_coins.slip))
+		lines.append({"place": 0, "id": -1, "text": "   ".join(parts)})
+		pay += extra
+		race_coins = {"hits": 0, "slip": 0}
 	if pay > 0:
 		_earn(pay)
 		lines.append({"place": 0, "id": -1, "text": tr("+%d coins") % pay + "   (" + tr("%d coins") % coins() + ")"})
@@ -1173,7 +1227,7 @@ func _bonus_result() -> void:
 	prefs.rush_best = maxi(int(prefs.rush_best), got)
 	SaveUtil.delete(SAVE_PATH)
 	gp.race = int(c.tracks.size()) + 1        # the cup is done
-	var lines: Array = [{"place": 0, "id": -1, "text": tr("%d coins collected") % got}]
+	var lines: Array = [] if got > 0 else [{"place": 0, "id": -1, "text": tr("%d coins collected") % got}]
 	if old > 0:
 		lines.append({"place": 0, "id": -1, "text": tr("Best %s") % str(maxi(old, got))})
 	_stat("Bonus rounds")
@@ -1215,6 +1269,22 @@ func _on_pause() -> void:
 	home.pause()
 
 func _options(body: VBoxContainer) -> void:
+	body.add_child(home.section(tr("Your name")))
+	var nm := LineEdit.new()
+	nm.text = str(prefs.name)
+	nm.placeholder_text = my_name()
+	nm.max_length = NAME_MAX
+	nm.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nm.custom_minimum_size = Vector2(0, 64)
+	nm.add_theme_font_size_override("font_size", 26)
+	var line := StyleBoxFlat.new()       # a line to write on, no frame
+	line.bg_color = Color(0, 0, 0, 0)
+	line.border_width_bottom = 3
+	line.border_color = Color(1, 1, 1, 0.35)
+	for st in ["normal", "focus"]:
+		nm.add_theme_stylebox_override(st, line)
+	nm.text_changed.connect(_pick_name)
+	body.add_child(nm)
 	body.add_child(home.section(tr("Speed class")))
 	body.add_child(home.choice_row(SPEED_NAMES, int(prefs.speed), _pick.bind("speed")))
 	body.add_child(home.section(tr("Accelerate by itself")))
@@ -1282,6 +1352,51 @@ func _music(what: String, style: String, index: int = 0, fade: float = 1.5) -> v
 ## The computer drives every kart (yours too), so a shot shows a race in full swing.
 func review_play() -> void:
 	home.play_now(start_last)
+
+## Review: a menu screen by name ("cup", "track", "trial", "garage" ...).
+func review_screen(id: String) -> void:
+	if _review_menu == null:
+		var todo: Array = [self]
+		while not todo.is_empty() and _review_menu == null:
+			var n: Node = todo.pop_back()
+			if n.has_method("_refresh_garage"):
+				_review_menu = n
+			todo.append_array(n.get_children())
+	_review_menu.pick_mode = "trial" if id == "trial" else "race"
+	home.go_screen("track" if id == "trial" else id)
+
+func review_ko() -> void:
+	review_track(2, 12.0, {"rule": "ko"})
+
+func review_coins() -> void:
+	start_gp(0)
+	gp.race = 3
+	_gp_stage()
+	review_auto()
+
+## Review: the card after a cup's last race, and after its Coin Rush.
+func review_cup_over() -> void:
+	start_gp(0)
+	gp.race = 2
+	gp.points = [20, 14, 10, 6, 4, 2]
+	_gp_stage()
+	engine.t = 60.0
+	for i in 6:
+		var k = engine.kart(i)
+		k.finished = true
+		k.finish_time = 60.0 + i
+		k.place = i + 1
+	engine.finish_count = 6
+	engine._end_race()
+
+func review_bonus_over() -> void:
+	review_coins()
+	engine.time_left = 0.1
+	engine.t = 40.0
+
+func review_trial() -> void:
+	start("trial", 0)
+	engine.t = -0.2
 
 func review_auto() -> void:
 	if engine != null:
@@ -1563,77 +1678,7 @@ class Hud extends Control:
 		draw_string_outline(font, at, txt, align, w, fs, maxi(6, fs / 5), Color(0.06, 0.05, 0.1))
 		draw_string(font, at, txt, align, w, fs, col)
 
-	func _draw() -> void:
-		var e = game.engine
-		if e == null or player >= e.karts.size():
-			return
-		var k = e.kart(player)
-		var s := size
-		var u := clampf(minf(s.x / 900.0, s.y / 620.0), 0.6, 1.5)
-		var top := 30.0
-		# speed lines while boosting
-		if (k.boost_t > 0.0 or k.rage_t > 0.0) and k.fall_t <= 0.0:
-			var lines := PackedVector2Array()
-			var c := s / 2.0
-			for i in 18:
-				var a := TAU * i / 18.0 + sin(game.world.clock * 31.0 + i) * 0.2
-				var dir := Vector2(cos(a), sin(a))
-				lines.append(c + dir * s.length() * 0.38)
-				lines.append(c + dir * s.length() * 0.62)
-			var ebb := clampf(maxf(k.boost_t, k.rage_t) / 0.5, 0.0, 1.0)   # they thin out as the boost runs down
-			draw_multiline(lines, Color(1, 1, 1, 0.35 * ebb) if k.rage_t <= 0.0 else Color(1, 0.3, 0.2, 0.5 * ebb), 3.0)
-		if flash > 0.0:
-			draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 0.8, flash * 0.6))
-		# lap and clock
-		var lap := clampi(e.lap_of(k) + 1, 1, e.laps)
-		var rush: bool = e.rule == "coins"
-		if rush:
-			_text(Vector2(22, top + 40 * u), "%d" % e.coins_got, int(52 * u), GOLD)
-			_text(Vector2(22, top + 66 * u), tr("Coins"), int(20 * u), Color(1, 1, 1, 0.85))
-		else:
-			_text(Vector2(22, top + 34 * u), tr("LAP %d/%d") % [lap, e.laps], int(34 * u), Color.WHITE)
-		if e.rule == "ko" and not k.out:
-			# how many are still in, and a warning while you are the one who would go
-			var left: int = e.ko_alive()
-			_text(Vector2(22, top + 64 * u), tr("%d left") % left, int(22 * u), GOLD)
-			if k.place == left and left > 1 and e.t > 3.0:
-				_text(Vector2(0, s.y * 0.2), tr("LAST: you are about to be out!"), int(26 * u), Color(1.0, 0.35, 0.3, 0.65 + 0.35 * sin(game.world.clock * 9.0)), HORIZONTAL_ALIGNMENT_CENTER, s.x)
-		var clock: float = k.finish_time if k.finished else maxf(e.t, 0.0)
-		if rush:
-			clock = e.time_left
-		_text(Vector2(0, top + 34 * u), game.time_text(clock), int(30 * u), RED if rush and clock < 10.0 and fmod(clock, 1.0) > 0.5 else Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, s.x - 22)
-		if game.mode == "trial":      # who else is out there, in their ghost's color
-			var gy := top + 92 * u
-			for g in game.ghosts.of_cached(str(e.track.id)) if bool(game.prefs.ghosts) else []:
-				var who_: String = tr("Your ghost") if g.kind == "mine" else ((tr("World") if g.kind == "world" else tr("Dev team")) + " · " + str(g.name))
-				_text(Vector2(0, gy), who_ + "  " + game.time_text(int(g.ms) / 1000.0), int(17 * u), game.world.GHOST_COLORS[g.kind], HORIZONTAL_ALIGNMENT_RIGHT, s.x - 22)
-				gy += 22 * u
-		if game.mode == "trial" and game.best_time(game.track_i) > 0.0:
-			_text(Vector2(0, top + 66 * u), tr("Best %s") % game.time_text(game.best_time(game.track_i)), int(20 * u), GOLD, HORIZONTAL_ALIGNMENT_RIGHT, s.x - 22)
-		# the item slot (sits beside the pause bars: left of centre)
-		var side := 92.0 * u
-		var slot := Rect2(s.x / 2.0 - side - (60.0 if game.mode != "versus" else -8.0 - side * 0.0), top, side, side)
-		if game.mode == "versus":
-			slot.position.x = s.x / 2.0 - side / 2.0
-			slot.position.y = top + 40.0 * u
-		# draw_rect(slot, Color(0.05, 0.04, 0.1, 0.55))
-		# draw_rect(slot, Color.WHITE if k.item >= 0 else Color(1, 1, 1, 0.45), false, 4.0)
-		# a rounded slot: dark glass, a gold rim once it holds something (it was a square with a white line)
-		# 2026-12-25 (owner): a chunky metal frame in the kart's colour, a faint "?" while empty,
-		# the item pops in and the frame glows. The slot before that (dark glass, thin rim):
-		# var frame: PackedVector2Array = game._rr(slot.position.x, slot.position.y, side, side, side * 0.22)
-		# draw_colored_polygon(frame, Color(0.05, 0.04, 0.1, 0.6))
-		# draw_colored_polygon(game._rr(slot.position.x + side * 0.08, slot.position.y + side * 0.06, side * 0.84, side * 0.3, side * 0.14), Color(1, 1, 1, 0.07))
-		# frame.append(frame[0])
-		# var held: bool = k.item >= 0 and k.roul <= 0.0
-		# draw_polyline(frame, GOLD if held else Color(1, 1, 1, 0.5), (5.0 if held else 3.5) * u, true)
-		# if k.roul > 0.0:
-		# game.draw_item(self, int(k.roul * 14.0) % Eng.ITEM_NAMES.size(), slot.grow(-13.0 * u))
-		# elif k.item >= 0:
-		# # the picture breathes a little, so a held item catches the eye
-		# game.draw_item(self, k.item, slot.grow((-13.0 + 2.0 * sin(game.world.clock * 5.0)) * u))
-		# if k.item == Eng.TRIPLE and k.item_n < 3:
-		# _text(slot.position + Vector2(6, side - 8), "x%d" % k.item_n, int(24 * u), GOLD)
+	func _slot(k, slot: Rect2, side: float, u: float) -> void:
 		var held: bool = k.item >= 0 and k.roul <= 0.0
 		var paint := Color("e23b2e")
 		if game.world.looks.has(player):
@@ -1676,6 +1721,86 @@ class Hud extends Control:
 			var font := get_theme_default_font()
 			var fs := int(side * 0.56)
 			draw_string(font, Vector2(sx, sy + side * 0.5 + fs * 0.34), "?", HORIZONTAL_ALIGNMENT_CENTER, side, fs, Color(1, 1, 1, 0.2))
+
+	func _draw() -> void:
+		var e = game.engine
+		if e == null or player >= e.karts.size():
+			return
+		var k = e.kart(player)
+		var s := size
+		var u := clampf(minf(s.x / 900.0, s.y / 620.0), 0.6, 1.5)
+		var top := 30.0
+		# speed lines while boosting
+		if (k.boost_t > 0.0 or k.rage_t > 0.0) and k.fall_t <= 0.0:
+			var lines := PackedVector2Array()
+			var c := s / 2.0
+			for i in 18:
+				var a := TAU * i / 18.0 + sin(game.world.clock * 31.0 + i) * 0.2
+				var dir := Vector2(cos(a), sin(a))
+				lines.append(c + dir * s.length() * 0.38)
+				lines.append(c + dir * s.length() * 0.62)
+			var ebb := clampf(maxf(k.boost_t, k.rage_t) / 0.5, 0.0, 1.0)   # they thin out as the boost runs down
+			draw_multiline(lines, Color(1, 1, 1, 0.35 * ebb) if k.rage_t <= 0.0 else Color(1, 0.3, 0.2, 0.5 * ebb), 3.0)
+		if flash > 0.0:
+			draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 0.8, flash * 0.6))
+		# lap and clock
+		var lap := clampi(e.lap_of(k) + 1, 1, e.laps)
+		var rush: bool = e.rule == "coins"
+		if rush:
+			_text(Vector2(22, top + 40 * u), "%d" % e.coins_got, int(52 * u), GOLD)
+			_text(Vector2(22, top + 66 * u), tr("Coins"), int(20 * u), Color(1, 1, 1, 0.85))
+		else:
+			_text(Vector2(22, top + 34 * u), tr("LAP %d/%d") % [lap, e.laps], int(34 * u), Color.WHITE)
+		if e.rule == "ko" and not k.out:
+			# how many are still in, and a warning while you are the one who would go
+			var left: int = e.ko_alive()
+			_text(Vector2(22, top + 64 * u), tr("%d karts left") % left, int(22 * u), GOLD)
+			if k.place == left and left > 1 and e.t > 3.0:
+				_text(Vector2(0, s.y * 0.2), tr("LAST: you are about to be out!"), int(26 * u), Color(1.0, 0.35, 0.3, 0.65 + 0.35 * sin(game.world.clock * 9.0)), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		var got: int = int(game.race_coins.hits) + int(game.race_coins.slip)
+		if got > 0 and not rush:        # coins won on the road so far
+			var cy := top + (90.0 if e.rule == "ko" else 62.0) * u
+			draw_circle(Vector2(31, cy - 7.0 * u), 10.0 * u, GOLD.darkened(0.45))
+			draw_circle(Vector2(31, cy - 7.0 * u), 8.0 * u, GOLD)
+			_text(Vector2(31 + 16.0 * u, cy), "+%d" % got, int(22 * u), GOLD)
+		var clock: float = k.finish_time if k.finished else maxf(e.t, 0.0)
+		if rush:
+			clock = e.time_left
+		_text(Vector2(0, top + 34 * u), game.time_text(clock), int(30 * u), RED if rush and clock < 10.0 and fmod(clock, 1.0) > 0.5 else Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, s.x - 22)
+		if game.mode == "trial":      # who else is out there, in their ghost's color
+			var gy := top + 92 * u
+			for g in game.ghosts.of_cached(str(e.track.id)) if bool(game.prefs.ghosts) else []:
+				var who_: String = tr("Your ghost") if g.kind == "mine" else ((tr("World") if g.kind == "world" else tr("Dev team")) + " · " + str(g.name))
+				_text(Vector2(0, gy), who_ + "  " + game.time_text(int(g.ms) / 1000.0), int(17 * u), game.world.GHOST_COLORS[g.kind], HORIZONTAL_ALIGNMENT_RIGHT, s.x - 22)
+				gy += 22 * u
+		if game.mode == "trial" and game.best_time(game.track_i) > 0.0:
+			_text(Vector2(0, top + 66 * u), tr("Best %s") % game.time_text(game.best_time(game.track_i)), int(20 * u), GOLD, HORIZONTAL_ALIGNMENT_RIGHT, s.x - 22)
+		# the item slot (sits beside the pause bars: left of centre)
+		var side := 92.0 * u
+		var slot := Rect2(s.x / 2.0 - side - (60.0 if game.mode != "versus" else -8.0 - side * 0.0), top, side, side)
+		if game.mode == "versus":
+			slot.position.x = s.x / 2.0 - side / 2.0
+			slot.position.y = top + 40.0 * u
+		# draw_rect(slot, Color(0.05, 0.04, 0.1, 0.55))
+		# draw_rect(slot, Color.WHITE if k.item >= 0 else Color(1, 1, 1, 0.45), false, 4.0)
+		# a rounded slot: dark glass, a gold rim once it holds something (it was a square with a white line)
+		# 2026-12-25 (owner): a chunky metal frame in the kart's colour, a faint "?" while empty,
+		# the item pops in and the frame glows. The slot before that (dark glass, thin rim):
+		# var frame: PackedVector2Array = game._rr(slot.position.x, slot.position.y, side, side, side * 0.22)
+		# draw_colored_polygon(frame, Color(0.05, 0.04, 0.1, 0.6))
+		# draw_colored_polygon(game._rr(slot.position.x + side * 0.08, slot.position.y + side * 0.06, side * 0.84, side * 0.3, side * 0.14), Color(1, 1, 1, 0.07))
+		# frame.append(frame[0])
+		# var held: bool = k.item >= 0 and k.roul <= 0.0
+		# draw_polyline(frame, GOLD if held else Color(1, 1, 1, 0.5), (5.0 if held else 3.5) * u, true)
+		# if k.roul > 0.0:
+		# game.draw_item(self, int(k.roul * 14.0) % Eng.ITEM_NAMES.size(), slot.grow(-13.0 * u))
+		# elif k.item >= 0:
+		# # the picture breathes a little, so a held item catches the eye
+		# game.draw_item(self, k.item, slot.grow((-13.0 + 2.0 * sin(game.world.clock * 5.0)) * u))
+		# if k.item == Eng.TRIPLE and k.item_n < 3:
+		# _text(slot.position + Vector2(6, side - 8), "x%d" % k.item_n, int(24 * u), GOLD)
+		if not e.boxes.is_empty() or k.item >= 0:      # Coin Rush and Time Trial have no items: no slot
+			_slot(k, slot, side, u)
 		# place, bottom left (above the stick's reach in the corner: the middle-left edge)
 		if not e.time_trial and not k.out:
 			_text(Vector2(22, s.y * 0.42), game.ordinal(k.place), int(64 * u), [GOLD, Color("dfe6ee"), Color("e0a060"), Color.WHITE, Color.WHITE, Color.WHITE][clampi(k.place - 1, 0, 5)])
@@ -1860,30 +1985,50 @@ class ResultCard extends Control:
 	func _place() -> void:
 		if next_btn == null:
 			return
-		var w := minf(size.x * 0.34, 420.0)
-		next_btn.position = Vector2(size.x * 0.72 - w / 2.0, size.y * 0.52)
+		# upright: the list takes the full width, the buttons go under it; else list left, buttons right
+		var up := size.y > size.x
+		var w := minf(size.x * (0.62 if up else 0.34), 420.0)
+		var x := size.x * (0.5 if up else 0.72) - w / 2.0
+		var y := size.y * (0.76 if up else 0.52)
+		var fs := 38
+		while fs > 20 and get_theme_default_font().get_string_size(next_btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 48.0:
+			fs -= 1
+		next_btn.add_theme_font_size_override("font_size", fs)
+		next_btn.position = Vector2(x, y)
 		next_btn.size = Vector2(w, 96)
-		home_btn.position = Vector2(size.x * 0.72 - w / 2.0, size.y * 0.52 + 120.0)
+		home_btn.position = Vector2(x, y + 112.0)
 		home_btn.size = Vector2(w, 72)
+
+	## One line of text, made smaller until it fits.
+	func _text(at: Vector2, txt: String, w: float, fs: int, col: Color, al := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+		var font := get_theme_default_font()
+		while fs > 13 and font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
+			fs -= 1
+		draw_string(font, at, txt, al, w, fs, col)
 
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.03, 0.08, 0.72))
-		var font := get_theme_default_font()
+		var up := size.y > size.x
 		var u := clampf(size.y / 720.0, 0.6, 1.4)
 		var x0 := size.x * 0.08
-		draw_string(font, Vector2(x0, size.y * 0.16), head, HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.84, int(58 * u), GOLD)
+		var lw := size.x * (0.84 if up else 0.42)      # the list's width
+		_text(Vector2(x0, size.y * 0.16), head, size.x * 0.84, int(58 * u), GOLD)
 		if note != "":
-			draw_string(font, Vector2(size.x * 0.52, size.y * 0.4), note, HORIZONTAL_ALIGNMENT_CENTER, size.x * 0.4, int(40 * u), GOLD)
-		var row := minf(size.y * 0.105, minf(78.0, size.y * 0.7 / maxf(lines.size(), 1.0)))
+			if up:
+				_text(Vector2(x0, size.y * 0.22), note, lw, int(40 * u), GOLD)
+			else:
+				_text(Vector2(size.x * 0.52, size.y * 0.4), note, size.x * 0.4, int(40 * u), GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		var row := minf(size.y * 0.105, minf(78.0, size.y * (0.46 if up else 0.7) / maxf(lines.size(), 1.0)))
 		var y := size.y * 0.28
 		for l in lines:
 			var fs := int(row * 0.5)
 			if int(l.id) >= 0:
 				var mine: bool = game.is_mine(int(l.id))
-				draw_string(font, Vector2(x0, y), str(int(l.place)), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+				var col: Color = GOLD if mine else Color.WHITE
+				_text(Vector2(x0, y), str(int(l.place)), fs * 1.0, fs, Color.WHITE)
 				draw_rect(Rect2(x0 + fs * 1.1, y - fs * 0.75, fs * 0.8, fs * 0.8), game.kart_color(int(l.id)))
-				draw_string(font, Vector2(x0 + fs * 2.3, y), game.kart_name(int(l.id)), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.22, fs, GOLD if mine else Color.WHITE)
-				draw_string(font, Vector2(x0 + size.x * 0.26, y), str(l.text), HORIZONTAL_ALIGNMENT_RIGHT, size.x * 0.14, fs, GOLD if mine else Color.WHITE)
+				_text(Vector2(x0 + fs * 2.3, y), game.kart_name(int(l.id)), lw * 0.6 - fs * 2.3, fs, col)
+				_text(Vector2(x0 + lw * 0.62, y), str(l.text), lw * 0.38, fs, col, HORIZONTAL_ALIGNMENT_RIGHT)
 			else:
-				draw_string(font, Vector2(x0, y), str(l.text), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.44, fs if l.place == 0 and font.get_string_size(str(l.text), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x < size.x * 0.44 else int(fs * 0.76), GOLD if l.has("gold") else Color(1, 1, 1, 0.8))
+				_text(Vector2(x0, y), str(l.text), lw, fs, GOLD if l.has("gold") else Color(1, 1, 1, 0.8))
 			y += row

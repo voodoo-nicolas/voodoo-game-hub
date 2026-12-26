@@ -32,7 +32,7 @@ start). Everything is original: own item names and looks, own tracks, own driver
 - **Speed class** 0-2 (Easy / Normal / Hard) = top speed for everyone + the rivals' skill.
 - **The Figure-8** (Neon Overpass) crosses itself on a bridge: karts only search for their nearest sample close to
   the last one, and things only touch when their heights are within 2.5 m.
-- **Saving**: only a Grand Prix, between races (`user://road_rage_save.json`); picks and best times in
+- **Saving**: only a Grand Prix (since 2026-12-26 also in the middle of a race, see "Campaign") (`user://road_rage_save.json`); picks and best times in
   `user://road_rage_prefs.json`.
 
 ## Tests
@@ -203,3 +203,36 @@ Sharpness: the Garage view and, on quality 2, the race views set `scaling_3d_sca
   air per theme, headlamp pools at night, a red glow when braking, sparks along a barrier, confetti around the kart at the flag.
 - **Pictures and speed**: `tools/shot_road_rage.gd` (many tracks in one start; `bench:<track>` = frame times). On this PC
   always `--rendering-method forward_plus`, a hidden desktop, the dummy sound driver and an empty APPDATA.
+
+## Campaign, ghosts, earned things (2026-12-26, owner's list)
+- **Tracks**: 20 (`Tracks.TRACKS`); 14-19 are the tours, one 3.7-4.2 km lap driven twice (some change country on the
+  way: `stages`). `Tracks.CUTS` = hidden dirt roads (17), found by driving through the bushes / crates / snow at the
+  roadside; `prefs.found` draws a found one on the map. `tools/find_road_rage_cuts.gd` looks for new places for one.
+- **Cups**: `Tracks.CUPS` (10), each with its speed class, the rivals' skill, how often they take shortcuts, mirrored
+  tracks and Knockout races. Top 3 opens the next one; after every cup a **Coin Rush** (alone, 45 s, coins kept).
+- **Knockout** (`rule "ko"`): the last kart at each red gate is out. Online ONE phone judges (`ko_judge`) and its list
+  (`ko_log`) travels with every message: each phone deciding for itself gave a different order.
+- **Mid-race save**: `engine.snapshot()` / `restore()`; taken up again with a 3-2-1.
+- **Host leaves online**: the first person still there drives the computer's karts on (`adopt` / `release`).
+- **Ghosts** (`road_rage_ghosts.gd`): 5 points a second, packed; own best on the device, world best + dev team's best
+  from the server (`supabase/migrations/20261226000000_race_ghosts.sql`; until that has been run only the own ghost
+  shows). Time Trial has one speed for everybody (`TRIAL_CLASS`). A change to a track or to the driving needs a new
+  `VERSION` there, or old ghosts drive through walls.
+- **Earned things** (`road_rage_unlocks.gd`): vehicles, racers, colors, trails; `need` = a cup, a Coin Rush score or a
+  feat. Shown in the Garage with what they ask, never sold, not even open to subscribers. All looks only.
+- **Coins on the road** (owner): 5 for a weapon hit on a rival (`HIT_COINS`), 1 for each second in a slipstream;
+  `race_coins`, shown small under the lap, paid with the result.
+- **Name in the results**: `my_name()` = what is typed in Options > Your name, else the account's name, never an email.
+- **Skyfall** hits within `SKY_R` 4 m (was 7).
+
+## Scenery round (2026-12-26, owner: mountains "like a paper folded back and forth", more detail)
+- `Fx.ridges`: four rings, each with a clean outline; slopes, snow and its ragged edge come from `HILL_SHADER` and one
+  relief picture made at start. Before them `_treeline`. Never shade the rings strip by strip again: that was the paper.
+- `Fx.person` (legs, shirt, face, hair / cap / hat, arms, flags), in the stands and in groups round the lap (`_fans`);
+  `CHEER_SHADER` lets each hop at their own moment. `Fx.shop` / `shops`: shops by the road in each country's colours.
+- Both have their own simple far version (`plain` in `world._place`): `Fx.thin` turned people and shops into lumps.
+- Ground close by: blades and flowers, ripples and stones, glints in snow (`kind` in `GROUND_SHADER`; not on the web).
+- Close looks: `tools/shot_road_rage.gd` with `<track>:<secs>:shop`, `:fans`, `:stand`.
+
+**Tests**: `test_road_rage.gd` (`--rules`, `--rest`, `--tracks=a-b`), `test_road_rage_flow.gd` (the game around the
+races), `test_road_rage_online.gd` (three phones). One after another on a busy PC: together they run into their time limit.

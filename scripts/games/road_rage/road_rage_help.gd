@@ -11,18 +11,23 @@ const HOW := [
 	"⌨ On a computer: A / D or the arrows steer, W or Up is gas, S or Down brakes and reverses, Space drifts, E uses your item.",
 	"🚦 Rocket start: press GAS in the last beat before GO for a burst off the line. Hold it through the whole countdown and the wheels just spin.",
 	"↪ Drift: hold DRIFT while turning at speed. The kart hops and slides round the bend; steer into it for a tighter line. Sparks turn blue, then orange, then purple: let go for a mini-turbo, bigger for each colour.",
-	"💨 Slipstream: stay close behind another kart for a moment and the air pulls you past it.",
+	"💨 Slipstream: stay close behind another kart. Faint lines of air appear between you; hold on for a moment and they pull you past it. Every second in a slipstream also pays a coin.",
 	"🎁 Drive through the spinning boxes for an item. The further back you are, the stronger it is; the leader gets small defensive ones.",
 	"Nitro and Triple Nitro: bursts of speed. Seeker: a rocket that hunts the kart ahead. Bouncer: flies straight and bounces off barriers. Oil Slick and Decoy Crate: dropped behind you (the crate looks almost like a real box). Bubble Shield: stops one hit.",
 	"RAGE (back of the field): your kart drives itself flat out for a few seconds, nothing can hurt it and it knocks rivals aside. Storm: strikes every kart ahead of you and slows them. Skyfall: a shell lands on the leader.",
 	"Arrows on the road are boost pads. Grass, sand and snow beside the road slow you down; puddles of mud, sand or slush on it do too. A boost carries you through.",
-	"Fourteen tracks, each its own place: Frostbite Pass is icy, Neon Overpass and Skyline Dash have barriers right at the road's edge, Magma Keep, Stratos Loop and the boardwalks of Coconut Cays have no edges at all: drive off and you lose time being put back. Circus Maximus is a plain oval, four laps of it.",
+	"Every track is its own place: Frostbite Pass is icy, Neon Overpass and Skyline Dash have barriers right at the road's edge, Magma Keep, Stratos Loop and the boardwalks of Coconut Cays have no edges at all: drive off and you lose time being put back. The big tours (Silk Road, The Long Way and others) are one huge lap, driven twice.",
+	"🌿 Hidden shortcuts: some tracks have a dirt road behind the bushes, crates or snow at the roadside. Drive straight through to find it. A shortcut you have found is drawn on your map from then on.",
 	"⭐ Viral Lap (last race of the Heritage Cup, or pick it as a single race): eight stretches, each a nod to another game of the hub. Read the gantries.",
-	"🚗 Garage (the car on the Landing): pick your paint, and spend the coins you win on other vehicles, from a pickup to a rubber duck. Every race pays coins, more for a better place and a harder speed class; a cup trophy pays extra. All vehicles drive the same: they only look different. Coins are won by playing, never sold.",
-	"🏆 Grand Prix: a cup of three or four races. Points for each finish (10, 7, 5, 3, 2, 1); most points takes the trophy. A cup is saved between races: RESUME carries on.",
-	"🏁 Single Race: any track, against five rivals. ⏱ Time Trial: alone, with three nitros; your best time is kept for each track.",
+	"🚗 Garage (the car on the Landing): vehicles, racers, colors and trails. Some cost coins, which every race pays: more for a better place, a harder speed class or a later cup. Those with a ★ cannot be bought: win cups, find shortcuts, win Knockouts or beat your ghost, and they are yours. All vehicles drive the same: they only look different. Coins are won by playing, never sold.",
+	"🏆 Grand Prix: a series of cups, each harder than the last. Points for each finish (10, 7, 5, 3, 2, 1). Finish a cup in the top three to open the next one. A cup is saved, even in the middle of a race: RESUME carries on.",
+	"💥 Knockout: at every red gate the kart in last place is out. The last one left wins. You meet it in the cups, or pick it on the track screen for a single race.",
+	"🪙 Coin Rush: the bonus round after every cup. You are alone and have 45 seconds: grab all the coins you can, they are yours to keep. Red coins count five.",
+	"🏁 Single Race: any track, against five rivals.",
+	"⏱ Time Trial: alone, with three nitros, at the same speed for everybody. Your best run is kept and drives again as a blue ghost. Signed in, you also race the world's fastest run (gold) and the dev team's best (pink), once somebody has set them. Turn the ghosts off in Options.",
+	"💥 Every hit on a rival with an item pays 5 coins.",
 	"👥 Multiplayer > Same screen: the screen splits, left half Player 1, right half Player 2, with four rivals. Each half has ◀ ▶, DRIFT and ITEM; the karts accelerate by themselves. On a keyboard: Player 1 = W A S D, Left Shift, E; Player 2 = arrows, Right Shift, Enter.",
-	"🌐 Online: 2 to 4 people, each on their own phone. One hosts (picks the track and the speed class) and shares the 5-letter code; the others join with it. Computer drivers fill the grid. After a race the host starts the next track. The pause menu does not stop an online race.",
+	"🌐 Online: 2 to 4 people, each on their own phone. One hosts (picks the track and the speed class) and shares the 5-letter code; the others join with it. Computer drivers fill the grid; if the host drops out, the race goes on. After a race the host starts the next track. The pause menu does not stop an online race.",
 	"Speed class (Easy, Normal, Hard) sets how fast every kart is and how well the rivals drive: change it on the cup or track screen, or in Options.",
 	"🚀 Help: puts a Triple Nitro in your empty item slot.",
 ]
@@ -33,14 +38,16 @@ const TIPS := [
 	"A Decoy Crate never changes colour. The real boxes do.",
 	"Behind someone on a long straight? Tuck in and take the slipstream.",
 ]
-const STATS := ["Wins", "Races", "Podiums", "Cups won", "Mini-turbos", "Rocket starts", "Hits landed", "Time trials", "2-player races", "Online races", "Online wins", "Coins earned", "Vehicles owned"]
-const NO_TIER_BADGES := ["Coins earned", "Vehicles owned", "Time trials", "2-player races", "Online races", "Online wins", "Rocket starts", "Hits landed", "Mini-turbos", "Podiums"]
+const STATS := ["Wins", "Races", "Podiums", "Cups won", "Mini-turbos", "Rocket starts", "Hits landed", "Time trials", "2-player races", "Online races", "Online wins", "Coins earned", "Vehicles owned", "Knockouts won", "Shortcuts found", "Bonus rounds"]
+const NO_TIER_BADGES := ["Knockouts won", "Shortcuts found", "Bonus rounds", "Coins earned", "Vehicles owned", "Time trials", "2-player races", "Online races", "Online wins", "Rocket starts", "Hits landed", "Mini-turbos", "Podiums"]
 
 const ACHIEVEMENTS := [
 	{"id": "first_win", "icon": "🏁", "title": "Chequered Flag", "key": "Wins", "at": 1, "xp": 30},
 	{"id": "first_cup", "icon": "🏆", "title": "Cup Winner", "key": "Cups won", "at": 1, "xp": 60},
 	{"id": "drifter", "icon": "↪", "title": "Sideways", "key": "Mini-turbos", "at": 50, "xp": 40},
 	{"id": "launch", "icon": "🚦", "title": "Off the Line", "key": "Rocket starts", "at": 10, "xp": 30},
+	{"id": "survivor", "icon": "💥", "title": "Last One Standing", "key": "Knockouts won", "at": 1, "xp": 40},
+	{"id": "pathfinder", "icon": "🌿", "title": "Off the Map", "key": "Shortcuts found", "at": 8, "xp": 50},
 	{"id": "collector", "icon": "🚗", "title": "Collector", "key": "Vehicles owned", "at": 5, "xp": 40},
 ]
 

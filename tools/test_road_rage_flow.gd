@@ -181,5 +181,39 @@ func _run() -> void:
 	g.start_gp(1)
 	ok(not g.racing, "the demo stops at the second cup")
 	g.HomeKit.demo_test = -1
+	await _rewards()
 	print("ROAD RAGE FLOW TEST: ", "OK" if fails == 0 else "%d FAILED" % fails)
 	quit(1 if fails else 0)
+
+## A name in the results, coins for hits and for slipstream seconds, the smaller Skyfall ring.
+func _rewards() -> void:
+	g.prefs.name = ""
+	ok(not str(g.my_name()).contains("@"), "name: an email shows")
+	g._pick_name("someone@mail.com")
+	ok(str(g.prefs.name) == "", "name: an email was taken as a name")
+	g._pick_name("  nico ")
+	ok(g.my_name() == "nico", "name: typed name not used")
+	g.start("race", 0)
+	ok(g.kart_name(0) == "nico", "name: not in the results")
+	await _frames(2)
+	var e = g.engine
+	e.t = 5.0
+	g.race_coins = {"hits": 0, "slip": 0}
+	g.slip_secs = [0.0, 0.0]
+	var before: int = g.coins()
+	e.events.clear()
+	e.events.append(["flip", 2, 0])       # mine
+	e.events.append(["spin", 3, 1])       # a rival's: pays nothing
+	g._events()
+	ok(int(g.race_coins.hits) == g.HIT_COINS, "hits: %s" % [g.race_coins])
+	e.kart(0).drafting = true
+	for i in 126:                          # 2.1 seconds
+		g._slip_coins(1.0 / 60.0)
+	e.kart(0).drafting = false
+	g._slip_coins(1.0)
+	ok(int(g.race_coins.slip) == 2, "slipstream: %s" % [g.race_coins])
+	g._finish_card("", "", [], "", 100)
+	ok(g.coins() == before + 100 + g.HIT_COINS + 2, "rewards paid %d" % (g.coins() - before))
+	g._finish_card("", "", [], "", 0)
+	ok(g.coins() == before + 100 + g.HIT_COINS + 2, "rewards paid twice")
+	ok(e.SKY_R < 5.0, "Skyfall ring")

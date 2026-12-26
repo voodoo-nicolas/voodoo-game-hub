@@ -42,7 +42,7 @@ const TRAILS := [
 	{"id": "petals", "name": "Petals", "price": 800},
 	{"id": "sparks", "name": "Sparks", "price": 1200},
 	{"id": "coins", "name": "Coin Trail", "need": {"rush": 120}},
-	{"id": "fire", "name": "Fire", "need": {"feat": "ko", "n": 8}},
+	{"id": "fire", "name": "Flames", "need": {"feat": "ko", "n": 8}},
 	{"id": "ice", "name": "Ice Crystals", "need": {"cup": "fire"}},
 	{"id": "stars", "name": "Stars", "need": {"feat": "ghost", "n": 3}},
 	{"id": "rainbow", "name": "Rainbow", "need": {"feat": "cuts", "n": 12}},

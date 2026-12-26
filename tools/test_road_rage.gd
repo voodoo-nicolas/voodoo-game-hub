@@ -188,15 +188,25 @@ func _items() -> void:
 	_check(not e.hit(tail, "flip", 0), "RAGE: was hit while raging")
 	_run(e, 4.0)
 	_check(tail.prog - before > 4.0 * 33.0 / 2.0, "RAGE: covered only %.0f samples in 4 s" % (tail.prog - before))
-	var second = e.kart(e.results()[1])
-	second.safe_t = 0.0
-	second.item = Engine_.SEEKER
-	second.item_n = 1
-	e.kart(e.results()[0]).safe_t = 0.0
-	e.kart(e.results()[0]).shield_t = 0.0
-	e._use_item(second)
-	seen = _run(e, 6.0)
-	_check("flip" in seen, "Seeker: never reached the kart ahead")
+	# a Seeker may miss now and then (its target picks up a shield, or is hit by something else first: 45 of 48
+	# measured), so six races with fixed dice; at least four must be hits
+	var hits := 0
+	for sd in 6:
+		var r = Engine_.new()
+		r.setup(0, 0, 1, false, 6, 700 + sd, {"cuts": 0})
+		_run(r, 14.0)
+		var second = r.kart(r.results()[1])
+		var first = r.kart(r.results()[0])
+		second.safe_t = 0.0
+		second.item = Engine_.SEEKER
+		second.item_n = 1
+		first.safe_t = 0.0
+		first.shield_t = 0.0
+		r._use_item(second)
+		if "flip" in _run(r, 6.0):
+			hits += 1
+	print("  Seeker: %d of 6 hit" % hits)
+	_check(hits >= 4, "Seeker: only %d of 6 reached the kart ahead" % hits)
 
 # ---------- online: three phones, each its own engine, messages as JSON with a delay ----------
 

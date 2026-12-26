@@ -47,6 +47,21 @@ func _run(args: PackedStringArray) -> void:
 		for f in 12:
 			await process_frame
 		var k = game.engine.kart(0)
+		if what in ["shop", "fans", "stand"]:      # a close look from the road (no race in the picture)
+			var xf: Transform3D = game.world.get_meta(what)
+			var cam := Camera3D.new()
+			game.world.add_child(cam)
+			var back := {"shop": 13.0, "fans": 6.5, "stand": 13.0}[what] as float
+			cam.global_position = xf * Vector3(3.0, 0, back) + Vector3(0, 2.6, 0)
+			cam.look_at(xf.origin + Vector3(0, 2.6 if what != "fans" else 0.9, 0))
+			cam.fov = 60.0
+			cam.make_current()
+			game.home.hide_home()
+			for hud in game.huds:
+				hud.visible = false
+			for f in 10:
+				cam.make_current()
+				await process_frame
 		match what:
 			"shield":
 				k.shield_t = 8.0
@@ -180,13 +195,22 @@ func _menu(game, p: PackedStringArray, out: String) -> void:
 		if n.has_method("_refresh_garage"):
 			m = n
 		todo.append_array(n.get_children())
+	if p[1] == "over":        # the card after a cup's last race / after its Coin Rush (menu:over:bonus)
+		game.home.hide_home()
+		if p.size() > 2:
+			game.review_bonus_over()
+		else:
+			game.review_cup_over()
+		for f in 330:        # (the badge toast is gone by then)
+			await process_frame
 	if p.size() > 2 and p[1] == "track":
 		m.pick_mode = p[2]
 		if p.size() > 3:
 			game.prefs.track = int(p[3])
 	if p.size() > 2 and p[1] == "cup":
 		game.prefs.cup = int(p[2])
-	game.home.go_screen(p[1])
+	if p[1] != "over":
+		game.home.go_screen(p[1])
 	for f in 30:
 		await process_frame
 	if p.size() > 3 and p[1] == "garage":

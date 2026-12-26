@@ -881,6 +881,7 @@ class Menu extends Base:
 
 	func _pick_kind(kind: String) -> void:
 		car_kind = kind
+		layout_extra(size)
 		var all: Array = Unlocks.list(kind)
 		car_i = 0
 		for i in all.size():
@@ -930,6 +931,8 @@ class Menu extends Base:
 		var mine: bool = g.owns(car_kind, id)
 		var on_now: bool = mine and g.worn(car_kind) == id
 		need_lbl.text = ("★ " + g.need_text(it.need)) if it.has("need") and not mine else ""
+		need_lbl.clip_text = true
+		fit(need_lbl, 24, minf(size.x - 40.0, 1000.0))
 		if mine:
 			car_btn.disabled = on_now
 			car_btn.text = kit.tr("Chosen").to_upper() if on_now else kit.tr("Select").to_upper()
@@ -951,7 +954,7 @@ class Menu extends Base:
 		cup_art.cup = cup_pick
 		cup_art.open = is_open
 		cup_art.place = g.cup_place(cup_pick)
-		cup_name.text = kit.tr(str(c.name)) + "   %d / %d" % [cup_pick + 1, Tracks.CUPS.size()]
+		cup_name.text = kit.tr(str(c.name))
 		if is_open:
 			var bits: Array = [kit.tr("%d races") % (c.tracks as Array).size()]
 			if not (c.get("ko", []) as Array).is_empty():
@@ -960,6 +963,8 @@ class Menu extends Base:
 			cup_info.text = "  ·  ".join(PackedStringArray(bits))
 		else:
 			cup_info.text = "" if demo_lock else kit.tr("Finish in the top 3 of the %s") % kit.tr(str(Tracks.CUPS[cup_pick - 1].name))
+		cup_info.clip_text = true
+		fit(cup_info, 24, minf(size.x - 60.0, 900.0))
 		(starts["cup"] as Button).disabled = not is_open and not demo_lock
 		(starts["cup"] as Button).text = kit.tr("Full game").to_upper() if demo_lock else kit.tr("START")
 		var ti := clampi(int(g.prefs.track), 0, Tracks.count() - 1)
@@ -1074,22 +1079,24 @@ class Menu extends Base:
 			if th != null:
 				th.size = Vector2(72, 72)
 				th.position = Vector2(s.x - 72.0 - maxf(24.0, s.x * 0.03), maxf(24.0, s.y * 0.05))
-		var dw := minf(s.x - 220.0, 1000.0)
+		var dw := minf(s.x - (220.0 if wide else 28.0), 1000.0)   # upright: the full width, or the words turn tiny
 		for id in ["modes", "multi"]:
 			if not screens.has(id):
 				continue
 			var doors: Control = screens[id].get_node_or_null("Doors")
 			if doors != null:
 				doors.size = Vector2(dw, s.y * 0.38)
-				doors.position = Vector2((s.x - dw) / 2.0, s.y * 0.2)
+				doors.position = Vector2((s.x - dw) / 2.0, s.y * (0.29 if wide else 0.2))
 				for b in doors.get_children():
 					b.custom_minimum_size.y = s.y * 0.38
 		var sw := minf(s.x * 0.4, 520.0)
+		var bh2 := clampf(s.y * 0.17, 80.0, 104.0)      # big text on a low window: the words need the room
 		for id in ["cup", "track"]:
 			var st: Control = starts[id]
-			st.size = Vector2(sw, 104)
-			st.position = Vector2((s.x - sw) / 2.0, s.y - 104.0 - s.y * 0.05)
-		var by: float = starts["track"].position.y - 76.0
+			st.custom_minimum_size.y = bh2
+			st.size = Vector2(sw, bh2)
+			st.position = Vector2((s.x - sw) / 2.0, s.y - bh2 - s.y * 0.05)
+		var by: float = starts["track"].position.y - 70.0
 		var hw := minf(s.x * 0.5 - 24.0, 360.0)
 		speed_btns[0].size = Vector2(hw, 72)
 		speed_btns[0].position = Vector2(s.x / 2.0 - hw - 6.0, by)
@@ -1109,36 +1116,45 @@ class Menu extends Base:
 			cup_arrows[i].size = Vector2(110, 110)
 			cup_arrows[i].position = Vector2(s.x / 2.0 + (i * 2 - 1) * (minf(s.x / 2.0 - 62.0, cup_art.size.x / 2.0 + 60.0)) - 55.0, cy + cup_art.size.y * (0.5 if wide else 0.3) - 55.0)
 		# the Garage: turntable in the middle, arrows beside it, name, paints, the button
-		var kw := minf((s.x - 40.0) / 4.0, 220.0)
+		var kw := minf((s.x - (300.0 if wide else 40.0)) / 4.0, 220.0)      # wide: clear of the back arrow and the flag
 		for i in kind_btns.size():
 			kind_btns[i].size = Vector2(kw - 20.0, 52)
 			kind_btns[i].position = Vector2(s.x / 2.0 + (i - 2) * kw + 10.0, s.y * 0.155)
 			fit(kind_btns[i], 28, kw - 24.0)
-		var cs := Vector2(minf(s.x * 0.5, s.y * 0.72), s.y * 0.36)
+		# the paints need a row of their own: with them the turntable is lower and the words sit higher
+		var paints := car_kind == "color"
+		var ny := minf(s.y * (0.6 if not paints else 0.5), s.y - bh2 - s.y * 0.05 - (96.0 if not paints else 150.0))
+		var cs := Vector2(minf(s.x * 0.5, s.y * 0.72), minf(s.y * (0.36 if not paints else 0.26), ny - s.y * 0.235 - 4.0))
 		car_box.size = cs
 		car_box.position = Vector2((s.x - cs.x) / 2.0, s.y * 0.235)
 		for i in 2:
 			car_arrows[i].size = Vector2(110, 110)
 			car_arrows[i].position = Vector2(s.x / 2.0 + (i * 2 - 1) * (cs.x * 0.5 + 70.0) - 55.0, s.y * 0.235 + cs.y / 2.0 - 55.0)
 		car_name.size = Vector2(minf(s.x - 80.0, 900.0), 48)
-		car_name.position = Vector2((s.x - car_name.size.x) / 2.0, s.y * 0.6)
+		car_name.position = Vector2((s.x - car_name.size.x) / 2.0, ny)
 		need_lbl.size = Vector2(minf(s.x - 40.0, 1000.0), 36)
-		need_lbl.position = Vector2((s.x - need_lbl.size.x) / 2.0, s.y * 0.6 + 46.0)
+		need_lbl.position = Vector2((s.x - need_lbl.size.x) / 2.0, ny + 46.0)
 		car_coins.size = Vector2(320, 44)
 		car_coins.position = Vector2(s.x - 320.0 - 110.0 - maxf(24.0, s.x * 0.03), maxf(24.0, s.y * 0.05) + 14.0)
+		if not wide:      # upright the title fills the top: the coins sit over the button
+			car_coins.position = Vector2(s.x / 2.0 - 160.0, s.y - bh2 - s.y * 0.05 - 62.0)
+		car_coins.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if wide else HORIZONTAL_ALIGNMENT_CENTER
 		var sww := minf(s.x - 120.0, 760.0)
-		var sy := s.y * 0.6 + 82.0
+		var sy := ny + 88.0
 		swatches.row = 17 if wide else 9
 		sww = minf(s.x - 120.0, 1000.0 if wide else 760.0)
-		swatches.size = Vector2(sww, minf(130.0, s.y - 104.0 - s.y * 0.05 - 8.0 - sy))
+		swatches.size = Vector2(sww, minf(130.0, s.y - bh2 - s.y * 0.05 - 8.0 - sy))
 		swatches.position = Vector2((s.x - sww) / 2.0, sy)
-		car_btn.size = Vector2(sw, 104)
-		car_btn.position = Vector2((s.x - sw) / 2.0, s.y - 104.0 - s.y * 0.05)
-		var side := s.y * 0.4
+		car_btn.custom_minimum_size.y = bh2
+		car_btn.size = Vector2(sw, bh2)
+		car_btn.position = Vector2((s.x - sw) / 2.0, s.y - bh2 - s.y * 0.05)
+		var nh := maxf(48.0, track_name.get_combined_minimum_size().y)
+		# room for an arrow on each side, and for the name between the picture and the line above START
+		var side := minf(minf(s.y * 0.4, s.x - 200.0), maxf(90.0, by - s.y * 0.17 - nh - 4.0))
 		track_art.size = Vector2(side, side)
 		track_art.position = Vector2((s.x - side) / 2.0, s.y * 0.17)
 		for i in 2:
 			arrows[i].size = Vector2(110, 110)
-			arrows[i].position = Vector2(s.x / 2.0 + (i * 2 - 1) * (side * 0.5 + 100.0) - 55.0, s.y * 0.17 + side / 2.0 - 55.0)
+			arrows[i].position = Vector2(s.x / 2.0 + (i * 2 - 1) * minf(side * 0.5 + 100.0, s.x / 2.0 - 50.0) - 55.0, s.y * 0.17 + side / 2.0 - 55.0)
 		track_name.size = Vector2(minf(s.x - 80.0, 900.0), 48)
 		track_name.position = Vector2((s.x - track_name.size.x) / 2.0, s.y * 0.17 + side + 4.0)
