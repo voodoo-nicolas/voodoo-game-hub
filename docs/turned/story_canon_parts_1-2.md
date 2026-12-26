@@ -116,7 +116,7 @@ The hunter is the fork in the road. **Either way he dies.** Do you save a vampir
 - **They both have the blood, and he is still being sought.** They want to turn him, and want to put her down, because she has already chosen not to be a vampire.
 - **The Society asks her to use him as bait** to find a vampire. He dislikes it and says: find somebody else with the same blood problem. Not using him extends the storyline. Using him as bait: maybe he is bitten, but she destroys the main vampire.
 - **Several endings.** In an open world, eventually she is either a hunting vampire or a hunter, a cured hunter.
-- **Embrace:** she bites the man at the bar later in the story, once she is done needing him as a daytime servant.
+- **Embrace (replaced later the same day, see Part 5b):** the earlier idea that she bites the man at the bar once she is done needing him as a daytime servant is superseded: she needs no daytime servant.
 
 OPEN: why the Old Man, who knows Lilith is real, does not tell her about the girl and the family tree; the next steps after the first charm; the exact list of endings.
 
@@ -135,6 +135,15 @@ OPEN: why the Old Man, who knows Lilith is real, does not tell her about the gir
 - She (or anyone with Lilith's blood who becomes a real vampire) could be their messiah: the one who leads, defends and fights for them, creates other strong vampires, and unlocks the old powers. They know they will never be as strong as her; they do not want to become her, they want her to lead. People should hide from her, not she from them.
 
 OPEN: whether the vampires are as unified as this sounds (one leader, or factions); whether the Society's war is still running; the exact list of ending variants.
+
+## Part 5b: living as a vampire (owner, 2026-12-26, later)
+
+- If she embraces it, as a descendant of Lilith: **she feeds and the sun does not bother her. She walks in daylight and needs no day servant.** The sun hurts only when she is hungry, and the hungrier she is, the more it hurts.
+- As she grows stronger, **the man at the bar, who wants to be like her, becomes jealous of her powers and wants them too.** He is a regular man who does not want his boring life any more. She is the new messiah; he wants to be one too.
+- **The hunter was her first food. The first one she turns into a vampire could be her sidekick** (the man at the bar). Both grow together, learning to be vampires together.
+- This replaces "she bites him once done needing him by day" (K-17) and the earlier "bar man = daytime buddy" for the Embrace path. On the Fight path he stays the human buddy.
+
+OPEN: whether she turns him willingly (he asks) or he forces the issue; whether the sidekick is weaker (modern blood) or has Lilith's blood too (he does: they are cousins), so he could become strong as well, a rival.
 
 ## The man at the bar (new)
 
