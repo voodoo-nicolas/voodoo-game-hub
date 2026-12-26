@@ -725,7 +725,7 @@ func objective_text() -> String:
 		return ""
 	return ("★ " if str(q.get("kind", "")) == "main" else "◇ ") + UI.tr_s(str(q.title)) + ": " + what
 
-## The thing to walk to for that step, as a sign's use id ("" = none in this place): the walk marks it ★.
+## The thing to walk to for that step, as a use id ("" = none in this place): the walk marks it ★.
 func goal_use() -> String:
 	if engine == null or walk == null or not is_instance_valid(walk):
 		return ""
@@ -991,8 +991,7 @@ func _ship_info() -> Dictionary:
 		var cd: Dictionary = S.CREW.get(str(c.id), {})
 		who.append({"name": str(cd.get("name", "")), "race": str(cd.get("race", "terran"))})
 	return {"ship": engine.ship, "tier": engine.tier, "modules": engine.modules, "specials": engine.specials,
-		"fill": float(engine.used(engine.cargo)) / maxf(1.0, float(engine.cargo_cap())), "crew": who,
-		"hold_label": "📦  " + UI.tr_s("Marrow's crate") if engine.quest_state("K01") == "active" else ""}
+		"fill": float(engine.used(engine.cargo)) / maxf(1.0, float(engine.cargo_cap())), "crew": who}
 
 ## The story's on-foot business at this port right now: the sign's words, "" = none.
 const CAT_LINES := [

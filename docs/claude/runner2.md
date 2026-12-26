@@ -1,5 +1,12 @@
 # The Runner 2 (id `runner2`, dev category)
 
+## Free camera, no labels, all the walls (owner 2026-12-26; replaces what is said below about signs, chips and the fixed camera)
+- Back in the In development category (owner 2026-12-26).
+- **Camera** (`runner2_walk.gd` "the camera"): turns round the captain by drag (any finger or the mouse outside the Pad, through the walk's `_gui_input`), right stick or arrow keys (`pad_aim_*`). Walking and rolling are relative to it (`_heading`). `_cam_reach()` brings it in before a wall (`_wall_top`), the floor or a big prop (`_solid` boxes); under 0.75 m the captain is hidden. Levels with `"indoors": true` (the ship, your quarters) use `CAM_NEAR` 3.4 m and stay under the top of the walls; ports and fights `CAM_FAR` 11 m, where a wall behind the captain makes it rise and look over (`_lift_wanted`) instead of squeezing in. Touches also arrive as emulated mouse events: `_look_input` skips those, or the Pad's stick would turn the camera.
+- **Walls** on all four sides of every room (they used to be missing on the south side, and hidden when near the camera). No ceilings.
+- **No words over things, rooms or crew**: `Levels.USES`, `sign` and `label` are gone. The thing in reach has a gold ring at its foot (`_ring`); A, Enter or a tap on it uses it. The job's thing has a drawn gold star (`goal_mark()`), at the screen's edge when out of view. Bark lines and the objective line stay.
+- Test: `tools/shot_runner2.gd -- <dir> camera` (port: drags, tap, walking) and `-- <dir> camera aboard` (ships, quarters, a fight); both sweep every cell and angle and print how many views end in a wall (must be 0).
+
 The Runner copied (2026-12-15) and taken into 3D on foot: you walk your ship and the ports, and fight
 on foot. Rules, data, quests, 3D flight and dogfights are The Runner's files copied with the prefix
 `runner2_` (see `the-runner.md` for those). Save: `user://runner2_save.json`. Story proposal and the
@@ -180,10 +187,10 @@ the library but unused.
 - **World card** (flight): compact (name, two lines of description, faction + law, notes, fuel + days, raiders + scan, one framed button), 330 wide, so it ends above the Pad's buttons.
 - **Fights on foot, feedback only** (no number of the fight changed): the captain's bars moved top-left (they covered the enemies), numbers float up from every hit (`_pop`), the camera jolts on a hit / blast / kill (`_jolt`; off with Reduce motion), enemy shots, the captain being hit and a boss going down have their own sounds, footsteps while walking, a low crowd murmur in ports.
 - **Floor lines fixed**: the floor tiles are one strip of a shared trim sheet; with mipmaps the strips next to it bled in as thin red / teal lines along every row. `fit(..., flat)` gives floor tiles a copy of the material with `TEXTURE_FILTER_LINEAR` (`_floor_mats`).
-- **Port signs**: bare pale words with a heavy dark edge (readable over light walls), gold when in reach.
+- **Port signs** (gone since 2026-12-26): bare pale words with a heavy dark edge (readable over light walls), gold when in reach.
 - **Review hooks** (`review_play`, `review_desk`, `review_market`, ... in `runner2_game.gd`): open one screen each of a fresh test run for `python tools/hub.py boxes runner2` (steps in `tools/box_steps.json`). Run that command through the hidden-desktop runner.
 - **Round 2 (2026-12-23, same day)**:
-  - **The job's sign** (`goal_use()` in `runner2_game.gd`): the use id the tracked step needs here ("ship", "hold", "desk", "market", "story", "kessel", "airlock", "helm", "jobs"; "" = already where the job is). The walk asks twice a second (`_goal_id`), puts "★ " before that sign's words, keeps it gold from afar and leaves it at the screen's edge when it is out of the picture, so it shows the way.
+  - **The job's sign** (a star without words since 2026-12-26; `goal_use()` in `runner2_game.gd`): the use id the tracked step needs here ("ship", "hold", "desk", "market", "story", "kessel", "airlock", "helm", "jobs"; "" = already where the job is). The walk asks twice a second (`_goal_id`), puts "★ " before that sign's words, keeps it gold from afar and leaves it at the screen's edge when it is out of the picture, so it shows the way.
   - **Market note**: under each good, "▲ price · world" = where it stood highest among the ports the captain has docked at (`engine.seen_prices`), only when higher than here.
   - **Upright window** (`game.narrow()`: under 700 wide; a PC window dragged tall, phones play sideways): the status bar takes two rows (`_hud_row2`, `hud_height()` grows by 36), the shops' header wraps (HFlowContainer), the market is one column, the shipyard stacks picture over list. `_on_resized` rebuilds the bar and the open page when the window crosses that width.
   - **Engine hum** (`runner2_flight.gd` `_hum`): `scifi/space_engine_low` looped, `HUM_IDLE` to `HUM_FULL` dB and pitch 0.8 to 1.2 with speed; paused when the flight view is hidden or held.

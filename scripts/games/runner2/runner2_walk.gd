@@ -3,8 +3,9 @@ extends Control
 ## The Runner 2 on foot: the captain walks a place built in 3D from a small text map (runner2_levels.gd)
 ## with the owner's sci-fi kits (games/runner2/models, baked by tools/runner2_bake.gd): the ship's decks,
 ## a space port's concourse, and the fights aboard wrecks and stations.
-## The stick (or WASD / arrows) walks; near something usable its chip lights up: A, Enter or a tap uses it
-## (`used(id)`). In a fight (`fight` = true): hold A to shoot the nearest enemy in sight, B rolls clear
+## The stick (or WASD) walks. Things carry no words (owner 2026-12-26: "you should be able to SEE its a
+## fishtank"): the one in reach gets a gold ring at its foot, and A, Enter or a tap on it uses it
+## (`used(id)`); a gold star shows the way to what the current job needs. In a fight (`fight` = true): hold A to shoot the nearest enemy in sight, B rolls clear
 ## (no damage while rolling), green packs heal; `fight_over(won, info)` ends it.
 ## Fights, plan step 4 (owner 2026-12-16): the gun is in the captain's hand (runner2_arms.gd: four guns,
 ## X or Q changes gun), Y or G throws a grenade, standing close behind a crate or barrel is cover (shots
@@ -12,8 +13,10 @@ extends Control
 ## has a boss (ENEMIES with "boss": a health bar of its own and a heavy shot it aims first: a thin red
 ## line, then the shot; roll or be in cover).
 ## Collision is the grid itself (walls and props block a cell): no physics bodies.
-## The camera follows from above and behind, looking north; the near (south) walls are left out so
-## nothing hides the captain.
+## The camera goes round the captain wherever the player turns it (owner 2026-12-26): drag anywhere
+## outside the controller, the gamepad's right stick, or the arrow keys. Walking is relative to it. Every
+## room has all its walls; the camera comes in closer rather than go through one (_cam_reach). Aboard the
+## ship and in your quarters (_close) it stays near the captain, inside the room.
 
 signal used(id: String)
 signal fight_over(won: bool, info: Dictionary)
@@ -40,8 +43,18 @@ const RACE_LOOKS := {
 }
 const OWN_ANIMS := ["Robot", "Alien", "Alien_Helmet"]
 const REACH := 3.4               # how near "usable" is
-const CAM_OFF := Vector3(0.0, 7.4, 9.6)
-const CAM_AIM := Vector3(0.0, 1.0, -3.4)   # the camera looks a little ahead of the captain
+const CAM_EYE := 1.55            # the camera turns round this height on the captain
+const CAM_FAR := 11.0            # metres behind the captain in a port or a fight
+const CAM_NEAR := 3.4            # ... aboard the ship and in your quarters
+const CAM_PITCH := 0.5           # how far it looks down at first (radians)
+const CAM_PITCH_NEAR := 0.24
+const CAM_DRAG := 0.0062         # radians per pixel dragged (on a 720-high screen)
+const CAM_TURN := 2.6            # radians a second with the right stick / arrow keys
+const CAM_AHEAD := 3.2
+const CAM_ROOM := 7.0            # in a port or a fight: closer than this and it rises over the wall instead
+const CAM_SKIN := 0.35           # kept clear of walls and big things
+const TAP_PX := 14.0             # a touch that moves less than this is a tap, not a look
+const GOLD := Color("ffd76a")
 const ENEMIES := {
 	"robot": {"model": "Robot", "tall": 2.0, "hp": 46, "speed": 2.6, "range": 11.0, "dmg": 7, "cool": 1.3, "col": Color(1.0, 0.45, 0.2)},
 	"drone": {"model": "Ess_Enemy_EyeDrone", "tall": 1.1, "hp": 26, "speed": 3.6, "range": 9.0, "dmg": 5, "cool": 0.9, "col": Color(1.0, 0.25, 0.3), "fly": 1.5},
@@ -83,8 +96,8 @@ var _hero: Node3D
 var _hero_anim: AnimationPlayer
 var _hero_now := ""
 var _pos := Vector3.ZERO
-var _yaw := 0.0
-var _uses: Array = []            # {id, pos, chip}
+var _yaw := PI                   # the captain starts with their back to the camera
+var _uses: Array = []            # {id, pos, top}: top = how high its star floats
 var _near := -1
 var _walkers: Array = []         # {node, anim, pos, goal, wait}
 var _foes: Array = []
@@ -105,12 +118,21 @@ var _goal_cd := 0
 var _calm := false               # Reduce motion (Settings): no shake
 var _done := false
 var _t := 0.0
-var _chips: Control
 var _kills := 0
 var _lamps: Array = []
 var _world: Node3D = null
-var _walls: Array = []            # [node, z]: walls nearer the camera than the captain are hidden
-var _signs := {}
+var _solid: Array = []            # AABB of every big thing: the camera stays out of them
+var _wall_top := 4.0              # how high the walls stand (measured from the kit's pieces)
+var _close := false               # aboard or at home: the near camera, never above the walls
+var _cam_yaw := 0.0               # 0 = the camera south of the captain, looking north
+var _cam_pitch := CAM_PITCH
+var _cam_lift := 0.0              # looking down more than asked, to see over a wall behind the captain
+var _cam_d := CAM_FAR             # its distance now (walls bring it in)
+var _cam_at := Vector3.ZERO       # the point it turns round (follows the captain softly)
+var _look := -2                   # the finger turning the camera (-1 = the mouse, -2 = none)
+var _look_from := Vector2.ZERO
+var _look_moved := false
+var _ring: MeshInstance3D = null  # the gold ring at the foot of the thing in reach
 var _gun_node: Node3D = null      # the model in the captain's hand
 var _cover_at := {}               # Vector2i -> true: cells whose prop is cover in a fight
 var _cover := false               # the captain is covered from at least one enemy that sees them
@@ -125,7 +147,7 @@ static var _anims: AnimationLibrary = null
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	var settings := get_node_or_null("/root/Settings")
 	_calm = settings != null and bool(settings.get("reduce_motion"))
 	_vp = Space.viewport(self)
@@ -152,14 +174,15 @@ func _ready() -> void:
 	_cam.fov = 58.0
 	_cam.far = 400.0
 	_root.add_child(_cam)
-	_chips = Control.new()
-	_chips.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_chips)
+	_cam.near = 0.08
+	_close = level.get("indoors", false)
+	_cam_pitch = CAM_PITCH_NEAR if _close else CAM_PITCH
 	_build()
 	_backdrop()
-	_cam.position = _pos + CAM_OFF
-	_cam.look_at(_pos + CAM_AIM)
+	_cam_at = _pos + Vector3(0, CAM_EYE, 0)
+	_cam_lift = _lift_wanted()
+	_cam_d = _cam_reach()
+	_place_cam(1.0)
 	var hud := _Hud.new()
 	hud.view = self
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -178,8 +201,6 @@ func _ready() -> void:
 # ================================================================ models
 
 const POP_SECS := 0.8               # a floating number's life
-const SIGN_FAR := Color("e4f4ff")
-const SIGN_NEAR := Color("ffd76a")
 static var _floor_mats := {}     # a kit floor material -> its copy without mipmaps
 
 static func has_models() -> bool:
@@ -526,15 +547,16 @@ func _build() -> void:
 			var fl := fit(str(level.floor), CELL, false, true)
 			fl.position = at
 			_root.add_child(fl)
-			# walls on the far and side edges (the near edge stays open for the camera)
-			for edge in [[0, -1, -PI / 2.0], [-1, 0, 0.0], [1, 0, PI]]:
+			# a wall on every edge that has no floor beyond it
+			for edge in [[0, -1, -PI / 2.0], [-1, 0, 0.0], [1, 0, PI], [0, 1, PI / 2.0]]:
 				if not _open(x + int(edge[0]), y + int(edge[1])):
 					var w := wall(str(walls[wi % walls.size()]))
 					wi += 1
 					w.position = at
 					w.rotation.y = float(edge[2])
 					_root.add_child(w)
-					_walls.append([w, at.z - (CELL * 0.5 if int(edge[1]) != 0 else 0.0)])
+					if wi == 1:
+						_wall_top = maxf(2.4, _box_of(w).end.y)
 			if ch == "@":
 				_pos = at
 			elif legend.has(ch):
@@ -551,6 +573,16 @@ func _build() -> void:
 		dress(_hero, uniform)
 	_hero.position = _pos
 	_root.add_child(_hero)
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.94
+	tm.outer_radius = 1.0
+	tm.ring_segments = 6
+	_ring = MeshInstance3D.new()
+	_ring.mesh = tm
+	_ring.material_override = Space.glow_mat(GOLD, 1.6, false)
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring.visible = false
+	_root.add_child(_ring)
 	if not fight:
 		_add_walkers()
 	else:
@@ -596,20 +628,9 @@ func _place(ch: String, d: Dictionary, at: Vector3, cell: Vector2i) -> void:
 		_blocked[cell] = true
 		if fight and d.has("prop") and not d.has("npc"):
 			_cover_at[cell] = true
-	if d.has("sign") and not _signs.has(d.sign):
-		# the room's name, once, over the first thing that carries it
-		_signs[d.sign] = true
-		var lb := Label3D.new()
-		lb.text = UI.tr_s(str(d.sign)).to_upper()
-		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lb.no_depth_test = true
-		lb.font_size = 56
-		lb.pixel_size = 0.008
-		lb.outline_size = 14
-		lb.modulate = Color(level.glow).lerp(Color.WHITE, 0.6)
-		lb.outline_modulate = Color(0.02, 0.05, 0.1, 0.9)
-		lb.position = at + Vector3(0, 3.3, 0)
-		_root.add_child(lb)
+	var box := _box_of(node)
+	if d.get("block", true) and d.has("prop") and maxf(box.size.x, box.size.z) > 1.3:
+		_solid.append(box.grow(0.12))
 	if d.has("light"):
 		_lamp(at + Vector3(0, 2.6, 0.6), d.light, 8.0, 2.6)
 	if d.has("pickup"):
@@ -629,21 +650,18 @@ func _place(ch: String, d: Dictionary, at: Vector3, cell: Vector2i) -> void:
 		_root.add_child(who)
 	if d.has("use"):
 		var id := str(d.use)
-		var info: Array = Levels.USES.get(id, ["•", id])
-		var chip := Button.new()
-		chip.text = "%s  %s" % [info[0], str(d.label) if str(d.get("label", "")) != "" else UI.tr_s(str(info[1]))]
-		chip.focus_mode = Control.FOCUS_NONE
-		chip.add_theme_font_size_override("font_size", 22)
-		chip.custom_minimum_size = Vector2(0, 52)
-		# a sign is bare words (§19f): pale with a heavy dark edge so it reads over light walls too;
-		# the one in reach turns gold (_update_chips)
-		UI.style(chip, UI.c("accent"))
-		chip.add_theme_color_override("font_color", SIGN_FAR)
-		chip.add_theme_color_override("font_outline_color", Color(0.0, 0.03, 0.07, 0.95))
-		chip.add_theme_constant_override("outline_size", 9)
-		chip.pressed.connect(_chip_pressed.bind(_uses.size()))
-		_chips.add_child(chip)
-		_uses.append({"id": id, "pos": at, "chip": chip})
+		var tall := box.size.y if d.has("prop") else TALL
+		_uses.append({"id": id, "pos": at, "top": clampf(tall, 0.6, 3.4) + 0.5, "wide": clampf(maxf(box.size.x, box.size.z) * 0.5 + 0.25, 0.7, 1.9)})
+
+## The box round everything a node shows, in the room's own metres.
+static func _box_of(node: Node3D) -> AABB:
+	var out := AABB(node.position, Vector3.ZERO)
+	var first := true
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		out = b if first else out.merge(b)
+		first = false
+	return out
 
 ## A two-high bunk, made here (the kits have no bed): frame, two mattresses, pillows, a blanket each.
 func _bunk(along_wall: bool) -> Node3D:
@@ -780,6 +798,115 @@ func _stick() -> Vector2:
 		k = Vector2(float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A)), float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W)))
 	return k.limit_length(1.0)
 
+## The stick's push as a direction in the room: up = away from the camera.
+func _heading(m: Vector2) -> Vector3:
+	return Vector3(m.x, 0, m.y).rotated(Vector3.UP, _cam_yaw)
+
+# ---------------------------------------------------------------- the camera
+
+## The gamepad's right stick and the arrow keys (the Pad's "aim" actions).
+func _turn_cam(dt: float) -> void:
+	if not InputMap.has_action("pad_aim_left"):
+		return
+	var v := Input.get_vector("pad_aim_left", "pad_aim_right", "pad_aim_up", "pad_aim_down")
+	if v.length() > 0.05:
+		_look_by(v.x * CAM_TURN * dt, v.y * CAM_TURN * 0.6 * dt)
+
+func _look_by(dx: float, dy: float) -> void:
+	_cam_yaw = wrapf(_cam_yaw - dx, -PI, PI)
+	# aboard it stays under the top of the walls (_cam_reach); elsewhere it may go nearly overhead
+	_cam_pitch = clampf(_cam_pitch + dy, -0.25, 0.9 if _close else 1.35)
+
+func _cam_dir() -> Vector3:
+	var p := minf(_cam_pitch + _cam_lift, 1.35)
+	return Vector3(sin(_cam_yaw) * cos(p), sin(p), cos(_cam_yaw) * cos(p))
+
+## The least extra downward look that gives the camera room (0 aboard: it stays inside there).
+func _lift_wanted() -> float:
+	if _close:
+		return 0.0
+	var now := _cam_lift
+	var want := 0.0
+	_cam_lift = 0.0
+	while _cam_reach() < CAM_ROOM and _cam_pitch + _cam_lift < 1.3:
+		_cam_lift += 0.08
+	if _cam_reach() >= CAM_ROOM:
+		want = _cam_lift
+	_cam_lift = now
+	return want
+
+## How far back the camera can go before a wall, a big thing or the floor is in the way.
+func _cam_reach() -> float:
+	var far := CAM_NEAR if _close else CAM_FAR
+	var dir := _cam_dir()
+	var d := 0.05
+	while d < far:
+		if _cam_blocked(_cam_at + dir * d):
+			return maxf(0.05, d - 0.08)
+		d += 0.08
+	return far
+
+func _cam_blocked(p: Vector3) -> bool:
+	if p.y < 0.25 or _close and p.y > _wall_top - 0.3:
+		return true
+	if p.y < _wall_top + 0.6:
+		for o in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+			if not _open(int(floor((p.x + o.x * CAM_SKIN) / CELL)), int(floor((p.z + o.y * CAM_SKIN) / CELL))):
+				return true
+	for b in _solid:
+		# (standing under the parked ship's wing is standing inside its box: that box does not count then)
+		if (b as AABB).has_point(p) and not (b as AABB).has_point(_cam_at):
+			return true
+	return false
+
+func _place_cam(dt: float) -> void:
+	_cam_at = _cam_at.lerp(_pos + Vector3(0, CAM_EYE, 0), clampf(dt * 12.0, 0.0, 1.0))
+	_cam_lift = lerpf(_cam_lift, _lift_wanted(), clampf(dt * 7.0, 0.0, 1.0))
+	var reach := _cam_reach()
+	# in at once (never a frame inside a wall), out again softly
+	_cam_d = reach if reach < _cam_d else lerpf(_cam_d, reach, clampf(dt * 4.0, 0.0, 1.0))
+	_cam.position = _cam_at + _cam_dir() * _cam_d
+	# in the big places it looks a little past the captain, so what is ahead fills the picture
+	_cam.look_at(_cam_at if _close else _cam_at + Vector3(-sin(_cam_yaw), 0.0, -cos(_cam_yaw)) * CAM_AHEAD)
+	_hero.visible = _cam_d > 0.75      # squeezed against a wall: look past the captain, not through them
+
+## A finger or the mouse outside the controller: a drag turns the camera, a tap uses the thing tapped.
+## (A phone sends every touch as a mouse event too: those copies are skipped, or walking with the
+## controller's stick would turn the camera as well.)
+func _look_input(event: InputEvent) -> bool:
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return false
+	var at := Vector2.ZERO
+	var id := -1
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		id = event.index
+		at = event.position
+	elif event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] or event is InputEventMouseMotion:
+		at = event.position
+	else:
+		return false
+	if event is InputEventScreenDrag or event is InputEventMouseMotion:
+		if _look != id:
+			return false
+		if not _look_moved and at.distance_to(_look_from) < TAP_PX:
+			return true
+		_look_moved = true
+		var k := CAM_DRAG * 720.0 / maxf(320.0, minf(size.x, size.y))
+		_look_by(event.relative.x * k, event.relative.y * k)
+		return true
+	if event.pressed:
+		if _look == -2:
+			_look = id
+			_look_from = at
+			_look_moved = false
+		return true
+	if _look != id:
+		return false
+	_look = -2
+	if not _look_moved:
+		_tap(at)
+	return true
+
 func _fire_held() -> bool:
 	if pad != null and is_instance_valid(pad) and pad.visible and pad.is_down("a"):
 		return true
@@ -794,7 +921,8 @@ func _process(dt: float) -> void:
 	for l in _lamps:
 		(l[0] as OmniLight3D).light_energy = float(l[1]) * (0.92 + 0.08 * sin(_t * 2.3 + float(l[2])))
 	var move := _stick() if hp > 0.0 else Vector2.ZERO
-	var step := Vector3(move.x, 0, move.y) * SPEED * dt
+	_turn_cam(dt)
+	var step := _heading(move) * SPEED * dt
 	if _roll > 0.0:
 		_roll -= dt
 		step = _roll_dir * SPEED * 2.3 * dt
@@ -822,8 +950,6 @@ func _process(dt: float) -> void:
 	_bark_tick(dt)
 	if _world != null:
 		_world.rotate_y(dt * 0.01)
-	for w in _walls:
-		(w[0] as Node3D).visible = float(w[1]) < _pos.z + 1.0
 	for i in range(_beams.size() - 1, -1, -1):
 		var b: Dictionary = _beams[i]
 		b.t -= dt
@@ -841,9 +967,7 @@ func _process(dt: float) -> void:
 		_pops[i].t = float(_pops[i].t) + dt
 		if float(_pops[i].t) > POP_SECS:
 			_pops.remove_at(i)
-	var want := _pos + CAM_OFF
-	_cam.position = _cam.position.lerp(want, clampf(dt * 6.0, 0.0, 1.0))
-	_cam.look_at(_cam.position - CAM_OFF + CAM_AIM)
+	_place_cam(dt)
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - dt * 1.6)
 		_cam.h_offset = (randf() - 0.5) * _shake * 0.5
@@ -851,7 +975,7 @@ func _process(dt: float) -> void:
 		if _shake <= 0.0:
 			_cam.h_offset = 0.0
 			_cam.v_offset = 0.0
-	_update_chips()
+	_find_near()
 
 ## Port life: now and then a local the captain walks past says a line (words over their head, no
 ## tap, nothing to read through). One in four is worth hearing: a price, the heat, the job board.
@@ -916,7 +1040,7 @@ func _walker_tick(w: Dictionary, dt: float) -> void:
 
 # ================================================================ using things
 
-func _update_chips() -> void:
+func _find_near() -> void:
 	_goal_cd -= 1
 	if _goal_cd <= 0:
 		_goal_cd = 30          # twice a second is plenty
@@ -928,60 +1052,70 @@ func _update_chips() -> void:
 		if d < best:
 			best = d
 			_near = i
-	for i in _uses.size():
-		var u: Dictionary = _uses[i]
-		var chip: Button = u.chip
-		var p: Vector3 = (u.pos as Vector3) + Vector3(0, 3.1, 0)
-		if _cam.is_position_behind(p) or fight:
-			chip.visible = false
+	_ring.visible = _near >= 0 and not fight
+	if _ring.visible:
+		var u: Dictionary = _uses[_near]
+		_ring.position = (u.pos as Vector3) + Vector3(0, 0.06, 0)
+		var w: float = float(u.wide) * (1.0 + (0.0 if _calm else 0.04 * sin(_t * 5.0)))
+		_ring.scale = Vector3(w, 1.0, w)
+
+## Where the job's star goes on the screen: over the thing, or at the edge on the side to turn to.
+## {} = this place has nothing the job needs.
+func goal_mark() -> Dictionary:
+	if fight or _goal_id == "":
+		return {}
+	for u in _uses:
+		if str(u.id) != _goal_id:
 			continue
-		chip.visible = true
-		var on := i == _near
-		# the sign the current job needs: a star in front and gold from afar
-		var want: bool = str(u.id) == _goal_id
-		if chip.get_meta("want", false) != want:
-			chip.set_meta("want", want)
-			chip.text = ("★ " + chip.text) if want else chip.text.trim_prefix("★ ")
-			chip.set_meta("lit", not on)
-		if chip.get_meta("lit", false) != on:
-			chip.set_meta("lit", on)
-			chip.add_theme_color_override("font_color", SIGN_NEAR if on or want else SIGN_FAR)
-		chip.scale = Vector2.ONE * (1.12 + 0.04 * sin(_t * 5.0) if on else 0.86)
-		chip.pivot_offset = chip.size / 2.0
-		var s := _cam.unproject_position(p)
-		if (s.x < 40.0 or s.x > size.x - 40.0 or s.y < 40.0 or s.y > size.y - 20.0) and not want:
-			chip.visible = false          # off the picture: no sign stuck to the screen's edge
-			continue                      # (the job's own sign does stay at the edge: it shows the way)
-		chip.position = (s - chip.size / 2.0).clamp(Vector2(8, 100), size - chip.size - Vector2(8, 112))   # above the pause / menu buttons
-		chip.z_index = 1 if on else 0
+		var p: Vector3 = (u.pos as Vector3) + Vector3(0, float(u.top), 0)
+		var box := Rect2(Vector2(44, 120), size - Vector2(88, 260))      # clear of the status bar and the controller
+		var local := _cam.global_transform.affine_inverse() * p
+		if local.z < -0.1:
+			var s := _cam.unproject_position(p)
+			if box.has_point(s):
+				return {"at": s, "edge": false}
+		var dir := Vector2(local.x, -local.y)
+		if local.z > 0.0:
+			dir.y = absf(dir.y) + local.z      # behind the camera: low on the side to turn to
+		var c := box.get_center()
+		dir = dir.normalized() if dir.length() > 0.01 else Vector2.DOWN
+		var k := minf(box.size.x * 0.5 / maxf(absf(dir.x), 0.001), box.size.y * 0.5 / maxf(absf(dir.y), 0.001))
+		var at := c + dir * k
+		if at.y > size.y * 0.5:
+			at.x = clampf(at.x, size.x * 0.32, size.x * 0.68)      # between the stick and the buttons
+		return {"at": at, "edge": true}
+	return {}
 
 func near_id() -> String:
 	return str(_uses[_near].id) if _near >= 0 and not fight else ""
-
-func near_name() -> String:
-	var id := near_id()
-	return UI.tr_s(str(Levels.USES.get(id, ["", ""])[1])) if id != "" else ""
 
 func use_near() -> void:
 	if _near >= 0 and not fight and not paused:
 		used.emit(str(_uses[_near].id))
 
-func _chip_pressed(i: int) -> void:
-	if paused or fight or i >= _uses.size():
+## A tap uses the thing in reach when it lands on it (a far one does nothing: walk up to it).
+func _tap(at: Vector2) -> void:
+	if _near < 0 or fight or paused:
 		return
-	# a far chip walks nowhere: only the lit one (in reach) opens; a tap on another says how
-	if i == _near:
-		used.emit(str(_uses[i].id))
-	else:
-		_pulse(_uses[i].chip)
+	var u: Dictionary = _uses[_near]
+	var mid: Vector3 = (u.pos as Vector3) + Vector3(0, (float(u.top) - 0.5) * 0.5, 0)
+	if _cam.is_position_behind(mid):
+		return
+	var s := _cam.unproject_position(mid)
+	var side := _cam.unproject_position(mid + _cam.global_transform.basis.x * maxf(1.0, float(u.wide)))
+	if at.distance_to(s) < maxf(60.0, s.distance_to(side) * 1.2):
+		use_near()
 
-func _pulse(c: Control) -> void:
-	var tw := c.create_tween()
-	tw.tween_property(c, "modulate", Color(1.6, 1.6, 1.6, 1.0), 0.08)
-	tw.tween_property(c, "modulate", Color(1, 1, 1, 0.72), 0.2)
+## The picture itself takes the drags and taps the controller and the menus leave.
+func _gui_input(event: InputEvent) -> void:
+	if paused:
+		_look = -2
+	elif _look_input(event):
+		accept_event()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if paused or not is_visible_in_tree():
+		_look = -2
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ENTER or event.keycode == KEY_E:
@@ -1308,16 +1442,6 @@ func _add_allies() -> void:
 		var at := _slide(_pos, Vector3(side * 1.7, 0, 1.2), 0.4)
 		node.position = at
 		_root.add_child(node)
-		var lb := Label3D.new()
-		lb.text = str(who.get("name", ""))
-		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lb.no_depth_test = true
-		lb.font_size = 40
-		lb.pixel_size = 0.007
-		lb.outline_size = 10
-		lb.modulate = Color(0.6, 1.0, 0.7)
-		lb.position = Vector3(0, 2.25, 0)
-		node.add_child(lb)
 		_allies.append({"node": node, "anim": p[1], "pos": at, "cd": 0.5 + randf(), "side": side})
 
 ## A crew member in the fight: keeps to the captain's side and shoots what they can see. The enemy
@@ -1370,7 +1494,7 @@ func roll() -> void:
 	if not fight or _roll > 0.0 or hp <= 0.0:
 		return
 	var m := _stick()
-	_roll_dir = Vector3(m.x, 0, m.y).normalized() if m.length() > 0.1 else Vector3(sin(_yaw), 0, cos(_yaw))
+	_roll_dir = _heading(m).normalized() if m.length() > 0.1 else Vector3(sin(_yaw), 0, cos(_yaw))
 	_roll = 0.42
 
 func _end(won: bool) -> void:
@@ -1389,9 +1513,9 @@ class _Hud extends Control:
 	var view
 
 	func _process(_dt: float) -> void:
-		if view.fight or view._hurt > 0.0 or not view._pops.is_empty() or not view._bark.is_empty() or _had_bark:
+		if view.fight or view._hurt > 0.0 or not view._pops.is_empty() or not view._bark.is_empty() or view._goal_id != "" or _had_bark:
 			queue_redraw()
-		_had_bark = not view._bark.is_empty()
+		_had_bark = not view._bark.is_empty() or view._goal_id != ""
 
 	var _had_bark := false
 
@@ -1410,6 +1534,9 @@ class _Hud extends Control:
 				at.y = clampf(at.y, 120.0, size.y - 40.0)
 				draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, w, 19, 7, Color(0, 0, 0, 0.85 * a))
 				draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, w, 19, Color(0.86, 0.93, 1.0, a))
+		var g: Dictionary = view.goal_mark()
+		if not g.is_empty():
+			_star(g.at, 15.0, g.edge)
 		if not view.fight:
 			return
 		var s := size
@@ -1458,3 +1585,13 @@ class _Hud extends Control:
 	func _ink(f: Font, at: Vector2, text: String, fs: int, col: Color) -> void:
 		draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(0, 0, 0, 0.8))
 		draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+	## The job's star, drawn (no font has to carry it), with a dark edge so it reads over light walls.
+	func _star(at: Vector2, r: float, edge: bool) -> void:
+		var k: float = 1.0 if view._calm else 1.0 + 0.08 * sin(view._t * 4.0)
+		for pass_i in 2:
+			var pts := PackedVector2Array()
+			for i in 10:
+				var rr := (r + (4.0 if pass_i == 0 else 0.0)) * k * (1.0 if i % 2 == 0 else 0.45)
+				pts.append(at + Vector2.UP.rotated(TAU * i / 10.0) * rr)
+			draw_colored_polygon(pts, Color(0, 0.03, 0.07, 0.8) if pass_i == 0 else Color(view.GOLD, 0.8 if edge else 1.0))
