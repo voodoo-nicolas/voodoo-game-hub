@@ -422,17 +422,26 @@ func _garage() -> void:
 	for ti in Tracks.TOURS:
 		seen[int(ti)] = true
 	_check(seen.size() == Tracks.count(), "cups: %d of %d tracks are in a cup" % [seen.size(), Tracks.count()])
-	var Carousel = load("res://scripts/games/road_rage/road_rage_carousel.gd")
+	for cup in Tracks.CUPS:
+		for metal in ["gold", "silver", "bronze"]:
+			_pic("cup_%s_%s" % [cup.id, metal])
+	for kind in ["car", "racer"]:
+		for it in load("res://scripts/games/road_rage/road_rage_unlocks.gd").list(kind):
+			_pic("%s_%s" % [kind, it.id])
 	var names := {}
 	for t in Tracks.TRACKS:
 		_check(World.THEMES.has(str(t.theme)) or Themes.PALETTES.has(str(t.theme)), "track %s: no colours for theme %s" % [t.id, t.theme])
-		_check(Carousel.THEME_COLORS.has(str(t.theme)), "track %s: no menu colours for theme %s" % [t.id, t.theme])
+		_pic("track_" + str(t.id))
 		_check(not names.has(str(t.name)), "two tracks are called %s" % t.name)
 		names[str(t.name)] = true
 	_check(Themes.SECTORS.size() == 8, "the Viral Lap has %d stretches (8 gantries)" % Themes.SECTORS.size())
 	for sc in Themes.SECTORS:
 		for key in ["sky", "hz", "ground", "shoulder", "sun", "sun_e", "fog", "fog_d", "title", "key"]:
 			_check(sc.has(key), "Viral Lap stretch %s lacks %s" % [sc.get("key", "?"), key])
+
+## The menus show photos (tools/bake_road_rage.gd makes them): every track, vehicle, racer and trophy has its own.
+func _pic(id: String) -> void:
+	_check(ResourceLoader.exists("res://games/road_rage/pics/%s.webp" % id), "no menu picture " + id)
 
 ## What wears off sinks towards nothing before it ends, and is full until then.
 func _fading() -> void:

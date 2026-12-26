@@ -21,6 +21,7 @@ const Eng = preload("res://scripts/games/road_rage/road_rage_engine.gd")
 const Tracks = preload("res://scripts/games/road_rage/road_rage_tracks.gd")
 const World = preload("res://scripts/games/road_rage/road_rage_world.gd")
 const Hud = preload("res://scripts/games/road_rage/road_rage_hud.gd")
+const Result = preload("res://scripts/games/road_rage/road_rage_result.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -272,7 +273,7 @@ func _build_ui() -> void:
 	pause_btn.offset_right = 42
 	pause_btn.offset_top = 24
 	pause_btn.offset_bottom = 96
-	result = ResultCard.new()
+	result = Result.new()
 	result.game = self
 	result.visible = false
 	add_child(result)
@@ -1129,6 +1130,7 @@ func _show_result() -> void:
 	var head := tr(str(engine.track.name))
 	var next_text := tr("RACE AGAIN")
 	var note := ""
+	var trophy := ""
 	var pay := 0
 	if in_bonus():
 		_bonus_result()
@@ -1206,16 +1208,17 @@ func _show_result() -> void:
 				lines.append({"place": 0, "id": -1, "text": tr("%s is open") % tr(str(Tracks.CUPS[cup_i + 1].name))})
 			note = [tr("GOLD TROPHY!"), tr("SILVER TROPHY!"), tr("BRONZE TROPHY!")][rank - 1] if rank <= 3 else ""
 			if rank <= 3:
+				trophy = "cup_%s_%s" % [Tracks.CUPS[cup_i].id, ["gold", "silver", "bronze"][rank - 1]]
 				pay += int(round(int(COIN_TROPHY[rank - 1]) * (1.0 + 0.12 * cup_i)))
 			if rank == 1:
 				_stat("Cups won")
 			_sfx("win" if rank <= 3 else "draw")
 			next_text = tr("BONUS ROUND")      # a Coin Rush closes every cup
 			_save_game()
-	_finish_card(head, note, lines, next_text, pay)
+	_finish_card(head, note, lines, next_text, pay, trophy)
 
 ## Coins, and what this race has earned, at the foot of the card.
-func _finish_card(head: String, note: String, lines: Array, next_text: String, pay: int) -> void:
+func _finish_card(head: String, note: String, lines: Array, next_text: String, pay: int, trophy: String = "") -> void:
 	for key in Unlocks.earned(prefs):
 		if not had.has(key):
 			had.append(key)
@@ -1236,7 +1239,7 @@ func _finish_card(head: String, note: String, lines: Array, next_text: String, p
 	if pay > 0:
 		_earn(pay)
 		lines.append({"place": 0, "id": -1, "text": tr("+%d coins") % pay + "   (" + tr("%d coins") % coins() + ")"})
-	result.show_lines(head, note, lines, next_text)
+	result.show_lines(head, note, lines, next_text, trophy)
 	_layout_views()
 
 ## The Coin Rush after a cup: what was picked up is the player's to keep.
@@ -1708,102 +1711,4 @@ class TouchPad extends Control:
 			var fs := int(minf(r.size.y * 0.3, r.size.x * 0.24)) if word.length() > 1 else int(r.size.y * 0.5)
 			draw_string(font, r.position + Vector2(0, r.size.y / 2.0 + fs * 0.35), word, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, Color(1, 1, 1, 0.85))
 
-# ---------- the result card: bare rows, one green button ----------
-
-class ResultCard extends Control:
-	var game
-	var head := ""
-	var note := ""
-	var lines: Array = []
-	var next_btn: Button
-	var home_btn: Button
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_STOP
-
-	func _ready() -> void:
-		next_btn = Button.new()
-		next_btn.focus_mode = Control.FOCUS_NONE
-		next_btn.add_theme_font_size_override("font_size", 38)
-		for st in ["normal", "hover", "pressed", "focus"]:
-			var sb := StyleBoxFlat.new()
-			sb.bg_color = GO if st != "pressed" else GO.darkened(0.2)
-			sb.set_corner_radius_all(48)
-			next_btn.add_theme_stylebox_override(st, sb)
-		for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			next_btn.add_theme_color_override(key, INK)
-		next_btn.pressed.connect(game.on_next)
-		add_child(next_btn)
-		home_btn = Button.new()
-		home_btn.text = "🏠 " + tr("Home")
-		home_btn.focus_mode = Control.FOCUS_NONE
-		home_btn.add_theme_font_size_override("font_size", 30)
-		var none := StyleBoxEmpty.new()
-		for st in ["normal", "hover", "pressed", "focus"]:
-			home_btn.add_theme_stylebox_override(st, none)
-		home_btn.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-		home_btn.add_theme_constant_override("outline_size", 8)
-		home_btn.pressed.connect(game.on_result_home)
-		add_child(home_btn)
-		resized.connect(_place)
-
-	func show_lines(p_head: String, p_note: String, p_lines: Array, next_text: String) -> void:
-		head = p_head
-		note = p_note
-		lines = p_lines
-		next_btn.text = next_text
-		next_btn.visible = next_text != ""
-		visible = true
-		_place()
-		queue_redraw()
-
-	func _place() -> void:
-		if next_btn == null:
-			return
-		# upright: the list takes the full width, the buttons go under it; else list left, buttons right
-		var up := size.y > size.x
-		var w := minf(size.x * (0.62 if up else 0.34), 420.0)
-		var x := size.x * (0.5 if up else 0.72) - w / 2.0
-		var y := size.y * (0.76 if up else 0.52)
-		var fs := 38
-		while fs > 20 and get_theme_default_font().get_string_size(next_btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 48.0:
-			fs -= 1
-		next_btn.add_theme_font_size_override("font_size", fs)
-		next_btn.position = Vector2(x, y)
-		next_btn.size = Vector2(w, 96)
-		home_btn.position = Vector2(x, y + 112.0)
-		home_btn.size = Vector2(w, 72)
-
-	## One line of text, made smaller until it fits.
-	func _text(at: Vector2, txt: String, w: float, fs: int, col: Color, al := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-		var font := get_theme_default_font()
-		while fs > 13 and font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
-			fs -= 1
-		draw_string(font, at, txt, al, w, fs, col)
-
-	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.03, 0.08, 0.72))
-		var up := size.y > size.x
-		var u := clampf(size.y / 720.0, 0.6, 1.4)
-		var x0 := size.x * 0.08
-		var lw := size.x * (0.84 if up else 0.42)      # the list's width
-		_text(Vector2(x0, size.y * 0.16), head, size.x * 0.84, int(58 * u), GOLD)
-		if note != "":
-			if up:
-				_text(Vector2(x0, size.y * 0.22), note, lw, int(40 * u), GOLD)
-			else:
-				_text(Vector2(size.x * 0.52, size.y * 0.4), note, size.x * 0.4, int(40 * u), GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-		var row := minf(size.y * 0.105, minf(78.0, size.y * (0.46 if up else 0.7) / maxf(lines.size(), 1.0)))
-		var y := size.y * 0.28
-		for l in lines:
-			var fs := int(row * 0.5)
-			if int(l.id) >= 0:
-				var mine: bool = game.is_mine(int(l.id))
-				var col: Color = GOLD if mine else Color.WHITE
-				_text(Vector2(x0, y), str(int(l.place)), fs * 1.0, fs, Color.WHITE)
-				draw_rect(Rect2(x0 + fs * 1.1, y - fs * 0.75, fs * 0.8, fs * 0.8), game.kart_color(int(l.id)))
-				_text(Vector2(x0 + fs * 2.3, y), game.kart_name(int(l.id)), lw * 0.6 - fs * 2.3, fs, col)
-				_text(Vector2(x0 + lw * 0.62, y), str(l.text), lw * 0.38, fs, col, HORIZONTAL_ALIGNMENT_RIGHT)
-			else:
-				_text(Vector2(x0, y), str(l.text), lw, fs, GOLD if l.has("gold") else Color(1, 1, 1, 0.8))
-			y += row
+# (the result card: road_rage_result.gd since 2026-12-26)

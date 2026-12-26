@@ -1,15 +1,11 @@
 {
- "hash": "58bf2b5182f454cb",
+ "hash": "7206a50435ce8686",
  "date": "2026-12-26",
  "screens": [
   {
    "id": "landing",
-   "boxes": 3,
-   "names": [
-    "PLAY (Button)",
-    "RACES (Button)",
-    "MULTIPLAYER (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -20,26 +16,20 @@
   },
   {
    "id": "cup",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "trial_track",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "track",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -50,18 +40,14 @@
   },
   {
    "id": "garage",
-   "boxes": 1,
-   "names": [
-    "CHOSEN (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
-   "id": "garage_color",
-   "boxes": 1,
-   "names": [
-    "CHOSEN (Button)"
-   ],
+   "id": "shop",
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -96,30 +82,22 @@
   },
   {
    "id": "cup_over",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "BONUS ROUND (Button)",
-    "@PanelContainer@5135 (PanelContainer)"
+    "@PanelContainer@5915 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "bonus_over",
-   "boxes": 2,
-   "names": [
-    "DONE (Button)",
-    "@PanelContainer@7512 (PanelContainer)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 3,
-   "names": [
-    "PLAY (Button)",
-    "RACES (Button)",
-    "MULTIPLAYER (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -130,26 +108,20 @@
   },
   {
    "id": "cup",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "trial_track",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "track",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -160,18 +132,14 @@
   },
   {
    "id": "garage",
-   "boxes": 1,
-   "names": [
-    "CHOSEN (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
-   "id": "garage_color",
-   "boxes": 1,
-   "names": [
-    "CHOSEN (Button)"
-   ],
+   "id": "shop",
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -206,30 +174,24 @@
   },
   {
    "id": "cup_over",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "BONUS ROUND (Button)",
-    "@PanelContainer@5138 (PanelContainer)"
+    "@PanelContainer@5915 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "bonus_over",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "DONE (Button)",
-    "@PanelContainer@7515 (PanelContainer)"
+    "@PanelContainer@8310 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 3,
-   "names": [
-    "PLAY (Button)",
-    "RACES (Button)",
-    "MULTIPLAYER (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -240,26 +202,20 @@
   },
   {
    "id": "cup",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "trial_track",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "track",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -270,18 +226,14 @@
   },
   {
    "id": "garage",
-   "boxes": 1,
-   "names": [
-    "CHOSEN (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
-   "id": "garage_color",
-   "boxes": 1,
-   "names": [
-    "CHOSEN (Button)"
-   ],
+   "id": "shop",
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -316,19 +268,17 @@
   },
   {
    "id": "cup_over",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "BONUS ROUND (Button)",
-    "@PanelContainer@5140 (PanelContainer)"
+    "@PanelContainer@5917 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "bonus_over",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "DONE (Button)",
-    "@PanelContainer@7517 (PanelContainer)"
+    "@PanelContainer@8318 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

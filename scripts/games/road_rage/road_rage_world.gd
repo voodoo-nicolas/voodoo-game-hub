@@ -139,6 +139,7 @@ func _ready() -> void:
 	# _box_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	# _box_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_box_mat.vertex_color_use_as_albedo = true
+	_box_mat.cull_mode = BaseMaterial3D.CULL_DISABLED   # rbox() winds its faces both ways: without this the crate was hollow from two of its six sides
 	_box_mat.roughness = 0.3
 	_box_mat.metallic_specular = 0.7
 	_box_mat.emission_enabled = true
@@ -1449,10 +1450,12 @@ func preview(car: String, col: Color, more: Dictionary = {}) -> void:
 		box(st, Transform3D(b, b * Vector3(0, 2.2, -8.5)), Vector3(2.9, 9.0, 0.3), Color("191c2e") if k % 2 == 0 else Color("14172a"))
 	_mesh(st, _lit)
 	var rim := new_st()
-	ring(rim, at(0, -0.02, 0), 3.32, 0.06, _neon(), 40, 5)
+	# ring(rim, at(0, -0.02, 0), 3.32, 0.06, _neon(), 40, 5)   (glared yellow over half the screen once the stage filled it)
+	ring(rim, at(0, -0.02, 0), 3.32, 0.03, Color("16879f") if not _voodoo() else Color("2a8a12"), 48, 5)
+	ring(rim, at(0, 0.004, 0), 2.45, 0.014, Color("12566a") if not _voodoo() else Color("1c5a10"), 48, 4)
 	for k in 9:
 		var b := Basis(Vector3.UP, PI + (k - 4) * 0.36)
-		box(rim, Transform3D(b, b * Vector3(1.48, 2.2, -8.4)), Vector3(0.07, 9.0, 0.07), Color("ff3b30") if not _voodoo() else Color("5a1a8a"))
+		box(rim, Transform3D(b, b * Vector3(1.48, 2.2, -8.4)), Vector3(0.07, 9.0, 0.07), Color("9c2a20") if not _voodoo() else Color("5a1a8a"))
 	_mesh(rim, _glow)
 	for side in [-1.0, 1.0]:
 		var lamp := OmniLight3D.new()
@@ -1650,6 +1653,7 @@ func _make_obj(kind: int) -> Node3D:
 			var m := StandardMaterial3D.new()   # a touch too red, and it never changes colour: look twice
 			m.vertex_color_use_as_albedo = true
 			m.albedo_color = Color(0.9, 0.12, 0.2)
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 			m.emission_enabled = true
 			m.emission = m.albedo_color
 			m.emission_energy_multiplier = 0.35

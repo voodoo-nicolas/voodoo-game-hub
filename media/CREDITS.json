@@ -11320,6 +11320,17 @@
    "processed_by": "Claude Code"
   },
   {
+   "file": "games/road_rage/pics/",
+   "what": "menu pictures: track photos, vehicles, racers, trophies",
+   "source": "painted by code: tools/bake_road_rage.gd",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-26",
+   "processed_by": "Claude Code"
+  },
+  {
    "file": "games/hover_duel/models/",
    "what": "Thrust 3D ground marks: leafy trees, pines, rocks, cacti",
    "source": "Ultimate Nature (owner's copy D:/Dev/3d/quaternius/ultimatenature)",

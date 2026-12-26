@@ -1,11 +1,12 @@
 extends RefCounted
 
-## Road Rage's menus, on the shared base menu_carousel.gd (games/road_rage/MENU_MAP.md):
-## LANDING (PLAY, RACE, 2 PLAYERS, 🏆 ⚙) -> RACE (Grand Prix / Single Race / Time Trial) ->
-## CUP (the campaign's ten, one at a time, ◀ ▶) or TRACK (one track at a time) -> Start. 2 PLAYERS goes straight
-## to TRACK. GARAGE: vehicles, racers, colors and trails, one on the turntable at a time.
-## Records, Options, How to Play and Pause are the kit's own cards. Thread: a chequered flag.
-## All art is drawn in code: the road to the horizon, the tracks' own maps, a trophy, a stopwatch.
+## Road Rage's menus, on the shared base menu_carousel.gd (games/road_rage/MENU_MAP.md). Redrawn 2026-12-26 after the
+## owner's reference pictures ("make them look like a professional race would look"):
+## LANDING (PLAY, RACES, MULTIPLAYER, 🏆 ⚙, Garage) -> RACES (three photo panels) -> CHAMPIONSHIP (the shelf of ten
+## trophies, the cup's races as photo cards) or TRACK (a region's tracks as photo cards) -> START.
+## GARAGE: your kart on the turntable, four rows ‹ › through what you own -> SHOP: everything there is, as plates.
+## Records, Options, How to Play and Pause are the kit's own cards. Thread: the chequered flag.
+## Look: road_rage_style.gd · drawn parts: road_rage_tiles.gd · pictures: tools/bake_road_rage.gd.
 
 const Base = preload("res://scripts/games/road_rage/menu_carousel.gd")
 const Tracks = preload("res://scripts/games/road_rage/road_rage_tracks.gd")
@@ -13,17 +14,12 @@ const Unlocks = preload("res://scripts/games/road_rage/road_rage_unlocks.gd")
 const HomeKit = preload("res://scripts/games/road_rage/home_kit.gd")
 const Cars = preload("res://scripts/games/road_rage/road_rage_cars.gd")
 const World = preload("res://scripts/games/road_rage/road_rage_world.gd")   # the Garage's turntable
+const S = preload("res://scripts/games/road_rage/road_rage_style.gd")
+const T = preload("res://scripts/games/road_rage/road_rage_tiles.gd")
 const ACCENT := Color("ff3b30")
 const GOLD := Color("ffd23f")
 const INK := Color("14121c")
 const KARTS := [Color("e5392f"), Color("f5c518"), Color("3ed6a0"), Color("3aa0ff"), Color("a35bd6")]
-const THEME_COLORS := {"meadow": [Color("4f9b3a"), Color("ffd9a0")], "desert": [Color("d9b36a"), Color("f7e3b0")], "snow": [Color("dfeaf5"), Color("6fa8dc")],
-	"city": [Color("1d2038"), Color("ff3fa4")], "lava": [Color("7a1206"), Color("ffb02e")], "sky": [Color("8fc4f2"), Color("ffffff")],
-	"japan": [Color("ffb7d0"), Color("d8342a")], "rome": [Color("d8c48a"), Color("f6efe0")], "tropical": [Color("1fb5c9"), Color("f2dfa6")],
-	"mountain": [Color("5f8a52"), Color("f6f9ff")], "france": [Color("8a5fd0"), Color("ffe6c9")], "newyork": [Color("5a6a8a"), Color("ffd23f")],
-	"egypt": [Color("e0bf78"), Color("2a6ab5")], "viral": [Color("2a1650"), Color("39ff14")], "tour": [Color("3f6f8f"), Color("ffcf6a")]}
-const CUP_COLORS := [Color("c98a4a"), Color("ff5a3c"), Color("35c9a5"), Color("d8c48a"), Color("4aa3ff"), Color("b9a2ff"), Color("7a5cff"), Color("ff7a2e"), Color("e6e9f2"), Color("ffd23f")]
-
 static func build(kit, home: Control) -> Control:
 	var m := Menu.new(kit)
 	home.add_child(m)
@@ -52,8 +48,6 @@ static func draw_flag(c: CanvasItem, r: Rect2, t: float) -> void:
 
 ## Drawing shared by the art classes below (inner classes cannot call this script's own functions).
 class Art:
-	static var _maps := {}   # track index -> PackedVector2Array in 0..1
-
 	## A chequered flag on its pole, waving (t = seconds).
 	static func flag(c: CanvasItem, r: Rect2, t: float) -> void:
 		var side := minf(r.size.x, r.size.y)
@@ -66,58 +60,6 @@ class Art:
 				var wave := sin(t * 5.0 + col * 0.9) * side * 0.03
 				var cell := Rect2(pole + Vector2(col * cw, row * cw + wave + side * 0.03), Vector2(cw + 0.5, cw + 0.5))
 				c.draw_rect(cell, Color.WHITE if (row + col) % 2 == 0 else INK)
-
-	## A track's outline, fitted into 0..1 (cached).
-	static func map_points(ti: int) -> PackedVector2Array:
-		if _maps.has(ti):
-			return _maps[ti]
-		var t := Tracks.build(ti)
-		var lo := Vector2(INF, INF)
-		var hi := Vector2(-INF, -INF)
-		for p in t.pos:
-			lo = lo.min(Vector2(p.x, p.z))
-			hi = hi.max(Vector2(p.x, p.z))
-		var span := maxf(hi.x - lo.x, hi.y - lo.y)
-		var off := (Vector2(span, span) - (hi - lo)) / 2.0
-		var pts := PackedVector2Array()
-		for i in range(0, t.n, 3):
-			pts.append((Vector2(t.pos[i].x, t.pos[i].z) - lo + off) / span)
-		pts.append(pts[0])
-		_maps[ti] = pts
-		return pts
-
-	static func track_map(c: CanvasItem, ti: int, r: Rect2, width: float) -> void:
-		var side := minf(r.size.x, r.size.y) - width * 2.0
-		var o := r.position + (r.size - Vector2(side, side)) / 2.0
-		var src: PackedVector2Array = map_points(ti)
-		var pts := PackedVector2Array()
-		for p in src:
-			pts.append(o + p * side)
-		var cols: Array = THEME_COLORS[str(Tracks.TRACKS[ti].theme)]
-		# c.draw_polyline(pts, INK, width * 1.7)
-		# c.draw_polyline(pts, cols[1], width * 1.25)
-		# c.draw_polyline(pts, Color("4a4d5a"), width * 0.85)
-		# c.draw_rect(Rect2(pts[0] - Vector2(width, width) * 0.6, Vector2(width, width) * 1.2), Color.WHITE)
-		# the road with its kerb and a dashed middle, a shadow under it, a chequered start line
-		var drop := PackedVector2Array()
-		for p in pts:
-			drop.append(p + Vector2(0, width * 0.5))
-		c.draw_polyline(drop, Color(0, 0, 0, 0.35), width * 1.9, true)
-		c.draw_polyline(pts, INK, width * 1.9, true)
-		c.draw_polyline(pts, cols[1], width * 1.45, true)
-		c.draw_polyline(pts, Color("4a4d5a"), width * 1.0, true)
-		var dashes := PackedVector2Array()
-		for i in range(0, pts.size() - 2, 4):
-			dashes.append(pts[i])
-			dashes.append(pts[i + 1])
-		c.draw_multiline(dashes, Color(1, 1, 1, 0.75), maxf(1.0, width * 0.14))
-		var along := (pts[1] - pts[0]).normalized()
-		var across := Vector2(-along.y, along.x)
-		for k in 4:
-			for row in 2:
-				var q := pts[0] + across * (k - 2.0) * width * 0.25 + along * (row - 1.0) * width * 0.25
-				c.draw_colored_polygon(PackedVector2Array([q, q + across * width * 0.25, q + across * width * 0.25 + along * width * 0.25, q + along * width * 0.25]), Color.WHITE if (k + row) % 2 == 0 else INK)
-
 
 class FlagArt extends Control:
 	var t := 0.0
@@ -133,163 +75,6 @@ class FlagArt extends Control:
 	func _draw() -> void:
 		if size.x > 4.0:
 			Art.flag(self, Rect2(Vector2.ZERO, size), t)
-
-## Door pictures: "trophy", "clock", "flag" (cups: CupArt).
-class DoorArt extends Control:
-	var kind := "trophy"
-	var t := 0.0
-
-	func _init(p_kind: String) -> void:
-		kind = p_kind
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _process(d: float) -> void:
-		if is_visible_in_tree():
-			t += d
-			queue_redraw()
-
-	func _draw() -> void:
-		var s := minf(size.x, size.y)
-		if s < 8.0:
-			return
-		var o := size / 2.0
-		match kind:
-			"flag":
-				Art.flag(self, Rect2(o - Vector2(s, s) / 2.0, Vector2(s, s)), t)
-			"trophy":
-				var bob := sin(t * 2.0) * s * 0.02
-				var c := o + Vector2(0, bob)
-				draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.26, -s * 0.36), c + Vector2(s * 0.26, -s * 0.36), c + Vector2(s * 0.14, s * 0.06), c + Vector2(-s * 0.14, s * 0.06)]), GOLD)
-				draw_arc(c + Vector2(-s * 0.26, -s * 0.2), s * 0.1, PI * 0.5, PI * 1.5, 10, GOLD, s * 0.04)
-				draw_arc(c + Vector2(s * 0.26, -s * 0.2), s * 0.1, -PI * 0.5, PI * 0.5, 10, GOLD, s * 0.04)
-				draw_rect(Rect2(c.x - s * 0.04, c.y + s * 0.06, s * 0.08, s * 0.16), GOLD.darkened(0.2))
-				draw_rect(Rect2(c.x - s * 0.18, c.y + s * 0.22, s * 0.36, s * 0.1), GOLD.darkened(0.35))
-				draw_rect(Rect2(c.x - s * 0.2, c.y - s * 0.32, s * 0.08, s * 0.3), Color(1, 1, 1, 0.5))
-			"duo":
-				# two karts side by side: one screen, two players
-				for i in 2:
-					var c := o + Vector2((i - 0.5) * s * 0.5, sin(t * 3.0 + i * 2.0) * s * 0.03)
-					var col: Color = KARTS[i]
-					draw_rect(Rect2(c.x - s * 0.2, c.y + s * 0.02, s * 0.08, s * 0.2), INK)
-					draw_rect(Rect2(c.x + s * 0.12, c.y + s * 0.02, s * 0.08, s * 0.2), INK)
-					draw_rect(Rect2(c.x - s * 0.14, c.y - s * 0.04, s * 0.28, s * 0.2), col)
-					draw_rect(Rect2(c.x - s * 0.18, c.y - s * 0.16, s * 0.36, s * 0.05), col.darkened(0.2))
-					draw_circle(c + Vector2(0, -s * 0.2), s * 0.08, col.lightened(0.2))
-			"host", "join":
-				# the world, with a flag planted on it (host) or an arrow flying in (join)
-				var c := o + Vector2(0, s * 0.06)
-				var r := s * 0.28
-				draw_circle(c, r, Color("1d5fae"))
-				draw_arc(c, r, 0.0, TAU, 32, Color("9be8ff"), maxf(2.5, s * 0.025))
-				for k in [-0.5, 0.0, 0.5]:
-					draw_line(c + Vector2(-r * sqrt(1.0 - k * k), r * k), c + Vector2(r * sqrt(1.0 - k * k), r * k), Color("9be8ff", 0.6), maxf(1.5, s * 0.012))
-				var sw := absf(sin(t * 0.8))
-				draw_arc(c, r, -PI / 2.0, PI / 2.0, 16, Color("9be8ff", 0.6), maxf(1.5, s * 0.012))
-				draw_line(c + Vector2(r * (sw - 0.5), -r * 0.86), c + Vector2(r * (sw - 0.5), r * 0.86), Color("9be8ff", 0.6), maxf(1.5, s * 0.012))
-				if kind == "host":
-					Art.flag(self, Rect2(c + Vector2(-s * 0.16, -r - s * 0.34), Vector2(s * 0.4, s * 0.4)), t)
-				else:
-					var slide := fmod(t * 0.9, 1.0)
-					var tip := c + Vector2(-r * 0.3, -r * 0.5) + Vector2(-s * 0.3, -s * 0.3) * (1.0 - slide)
-					draw_line(tip + Vector2(-s * 0.16, -s * 0.16), tip, GOLD, maxf(3.0, s * 0.04))
-					draw_colored_polygon(PackedVector2Array([tip + Vector2(s * 0.04, s * 0.04), tip + Vector2(-s * 0.1, 0), tip + Vector2(0, -s * 0.1)]), GOLD)
-			"clock":
-				draw_circle(o, s * 0.34, INK)
-				draw_circle(o, s * 0.3, Color("f4f4f4"))
-				draw_rect(Rect2(o.x - s * 0.05, o.y - s * 0.44, s * 0.1, s * 0.1), Color("c9ced6"))
-				var a := t * 2.5 - PI / 2.0
-				draw_line(o, o + Vector2(cos(a), sin(a)) * s * 0.24, ACCENT, maxf(3.0, s * 0.03))
-				draw_line(o, o + Vector2(0, -s * 0.16), INK, maxf(3.0, s * 0.03))
-			_:
-				pass
-
-## One cup of the campaign, big: its trophy in its own metal, its tracks beside it, the medal won, or a lock.
-class CupArt extends Control:
-	var cup := 0
-	var place := 9
-	var open := true
-	var t := 0.0
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _process(d: float) -> void:
-		if is_visible_in_tree():
-			t += d
-			queue_redraw()
-
-	func _draw() -> void:
-		if size.y < 8.0:
-			return
-		var s := minf(size.y, size.x * 0.42)
-		var ids: Array = Tracks.CUPS[cup].tracks
-		var wide := size.x > size.y * 1.6
-		# the cup in the middle on a wide screen the maps left and right of it; upright, under it
-		var c := Vector2(size.x / 2.0, size.y * (0.5 if wide else 0.3))
-		var k := s * (0.9 if wide else 0.62)
-		var dim := 1.0 if open else 0.45
-		for i in ids.size():
-			var r: Rect2
-			if wide:
-				var side := -1.0 if i % 2 == 0 else 1.0
-				var rows := (ids.size() + 1) / 2
-				var row := i / 2
-				var h := size.y / rows
-				var w := (size.x - k) * 0.5
-				r = Rect2(Vector2(0.0 if side < 0.0 else size.x - w, row * h), Vector2(w, h)).grow(-6.0)
-			else:
-				var w := size.x / ids.size()
-				r = Rect2(Vector2(i * w, size.y * 0.62), Vector2(w, size.y * 0.36)).grow(-6.0)
-			r.position.y += sin(t * 1.6 + i) * 3.0
-			Art.track_map(self, int(ids[i]), r, maxf(2.5, minf(r.size.x, r.size.y) * 0.035))
-		var col: Color = CUP_COLORS[cup % CUP_COLORS.size()]
-		_trophy(c + Vector2(0, sin(t * 1.8) * k * 0.012), k, col.darkened(1.0 - dim), t)
-		if not open:
-			var o := c + Vector2(0, k * 0.02)
-			draw_arc(o + Vector2(0, -k * 0.05), k * 0.1, PI, TAU, 16, INK, k * 0.075)
-			draw_arc(o + Vector2(0, -k * 0.05), k * 0.1, PI, TAU, 16, Color.WHITE, k * 0.04)
-			draw_rect(Rect2(o + Vector2(-k * 0.16, -k * 0.06), Vector2(k * 0.32, k * 0.25)), INK)
-			draw_rect(Rect2(o + Vector2(-k * 0.14, -k * 0.04), Vector2(k * 0.28, k * 0.21)), Color.WHITE)
-			draw_circle(o + Vector2(0, k * 0.05), k * 0.035, INK)
-		elif place <= 3:
-			var m := c + Vector2(k * 0.3, k * 0.24)
-			var mc: Color = [GOLD, Color("dfe4ec"), Color("d08a4a")][place - 1]
-			draw_colored_polygon(PackedVector2Array([m + Vector2(-k * 0.09, -k * 0.24), m + Vector2(k * 0.09, -k * 0.24), m + Vector2(k * 0.04, 0), m + Vector2(-k * 0.04, 0)]), ACCENT)
-			draw_circle(m, k * 0.125, INK)
-			draw_circle(m, k * 0.11, mc)
-			var font := get_theme_default_font()
-			var fs := int(k * 0.14)
-			draw_string(font, m + Vector2(-k * 0.1, fs * 0.36), str(place), HORIZONTAL_ALIGNMENT_CENTER, k * 0.2, fs, INK)
-
-	func _trophy(c: Vector2, k: float, col: Color, time: float) -> void:
-		var lit := col.lightened(0.35)
-		var low := col.darkened(0.35)
-		for grow in [k * 0.022, 0.0]:           # a dark edge, then the metal
-			var a := INK if grow > 0.0 else col
-			for sx in [-1.0, 1.0]:
-				draw_arc(c + Vector2(sx * k * 0.24, -k * 0.2), k * 0.11, -PI * 0.55 if sx > 0 else PI * 0.45, PI * 0.55 if sx > 0 else PI * 1.55, 16, a if grow > 0.0 else low, k * 0.045 + grow * 2.0)
-			var bowl := PackedVector2Array()
-			for i in 15:
-				var u := i / 14.0
-				bowl.append(c + Vector2(-(k * 0.27 + grow) * sqrt(maxf(0.0, 1.0 - pow(u, 2.6))) - k * 0.035, lerpf(-k * 0.38 - grow, k * 0.08 + grow, u)))
-			for i in 15:
-				var u := 1.0 - i / 14.0
-				bowl.append(c + Vector2((k * 0.27 + grow) * sqrt(maxf(0.0, 1.0 - pow(u, 2.6))) + k * 0.035, lerpf(-k * 0.38 - grow, k * 0.08 + grow, u)))
-			draw_colored_polygon(bowl, a)
-			draw_rect(Rect2(c + Vector2(-k * 0.035 - grow, k * 0.06), Vector2(k * 0.07 + grow * 2.0, k * 0.16)), a if grow > 0.0 else low)
-			draw_rect(Rect2(c + Vector2(-k * 0.13 - grow, k * 0.2 - grow), Vector2(k * 0.26 + grow * 2.0, k * 0.06 + grow * 2.0)), a)
-			draw_rect(Rect2(c + Vector2(-k * 0.19 - grow, k * 0.26 - grow), Vector2(k * 0.38 + grow * 2.0, k * 0.11 + grow * 2.0)), a if grow > 0.0 else Color("3a2430"))
-		draw_rect(Rect2(c + Vector2(-k * 0.31, -k * 0.4), Vector2(k * 0.62, k * 0.045)), lit)
-		draw_rect(Rect2(c + Vector2(-k * 0.22, -k * 0.33), Vector2(k * 0.05, k * 0.26)), Color(1, 1, 1, 0.5))
-		draw_rect(Rect2(c + Vector2(-k * 0.15, -k * 0.33), Vector2(k * 0.02, k * 0.2)), Color(1, 1, 1, 0.3))
-		var star := PackedVector2Array()
-		for i in 10:
-			var a := -PI / 2.0 + TAU * i / 10.0
-			star.append(c + Vector2(k * 0.02, -k * 0.16) + Vector2(cos(a), sin(a)) * k * (0.1 if i % 2 == 0 else 0.045))
-		draw_colored_polygon(star, lit)
-		var gl := fmod(time * 0.5, 2.0)          # a glint runs over the rim
-		if gl < 1.0:
-			draw_circle(c + Vector2(lerpf(-k * 0.28, k * 0.28, gl), -k * 0.38), k * 0.03 * sin(gl * PI), Color.WHITE)
 
 ## The Landing picture: a road racing to the horizon at sunset, karts jostling on it.
 class RoadArt extends Control:
@@ -396,84 +181,6 @@ class RoadArt extends Control:
 		_kart(Vector2(w * (0.44 + 0.015 * sin(t * 1.7 + 1.0)), hz + h * 0.14), 0.7 * k, KARTS[2], 0.05)
 		_kart(Vector2(w * (0.6 + 0.02 * sin(t * 1.1 + 2.0)), hz + h * 0.22), 1.15 * k, KARTS[1], -0.04)
 		_kart(Vector2(w * (0.4 + 0.02 * sin(t * 0.9)), h * 0.84 + sin(t * 9.0) * 2.0), 2.3 * k, KARTS[0], 0.1 * sin(t * 0.9))
-
-## One track, big: its map, slowly breathing.
-class TrackArt extends Control:
-	var track := 0
-	var t := 0.0
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _process(d: float) -> void:
-		if is_visible_in_tree():
-			t += d
-			queue_redraw()
-
-	func _draw() -> void:
-		if size.x < 8.0:
-			return
-		var cols: Array = THEME_COLORS[str(Tracks.TRACKS[track].theme)]
-		var side := minf(size.x, size.y)
-		var r := Rect2((size - Vector2(side, side)) / 2.0, Vector2(side, side))
-		# draw_circle(size / 2.0, side * 0.5, Color(cols[0], 0.85))
-		# a round badge in the track's own colours: a dark rim, the land, a paler ring of light inside it
-		draw_circle(size / 2.0, side * 0.5, INK)
-		draw_circle(size / 2.0, side * 0.475, cols[0])
-		draw_arc(size / 2.0, side * 0.44, 0.0, TAU, 48, Color(cols[1], 0.35), side * 0.02, true)
-		draw_arc(size / 2.0, side * 0.36, PI * 1.1, PI * 1.6, 16, Color(1, 1, 1, 0.12), side * 0.12, true)
-		Art.track_map(self, track, r.grow(-side * 0.1), side * 0.035)
-		# a dot doing laps
-		var pts: PackedVector2Array = Art.map_points(track)
-		var fi := fmod(t * 0.12, 1.0) * (pts.size() - 1)
-		var inner := r.grow(-side * 0.1)
-		var s2 := minf(inner.size.x, inner.size.y) - side * 0.07
-		var o := inner.position + (inner.size - Vector2(s2, s2)) / 2.0
-		var p := pts[int(fi)].lerp(pts[mini(int(fi) + 1, pts.size() - 1)], fi - int(fi))
-		# draw_rect(Rect2(o + p * s2 - Vector2(side, side) * 0.025, Vector2(side, side) * 0.05), ACCENT)
-		draw_circle(o + p * s2, side * 0.036, INK)
-		draw_circle(o + p * s2, side * 0.028, Color.WHITE)
-		draw_circle(o + p * s2, side * 0.019, ACCENT)
-
-## The Garage's paints: bare discs in two rows, the chosen one ringed, a small lock on those still to earn. A tap picks.
-class Swatches extends Control:
-	var row := 9            # discs in a row
-	var pick := 0
-	var locked: Array = []
-	var on_pick: Callable
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_STOP
-
-	func _n() -> int:
-		return Unlocks.list("color").size()
-
-	func _cell() -> Vector2:
-		return Vector2(size.x / row, size.y / ceilf(_n() / float(row)))
-
-	func _draw() -> void:
-		var c := _cell()
-		var r := minf(c.x, c.y) * 0.36
-		for i in _n():
-			var o := Vector2((i % row + 0.5) * c.x, (i / row + 0.5) * c.y)
-			if i == pick:
-				draw_circle(o, r + 6.0, Color.WHITE)
-				draw_circle(o, r + 2.5, INK)
-			draw_circle(o, r, Unlocks.color(i))
-			if Unlocks.shines(i):
-				draw_arc(o, r * 0.62, PI * 1.05, PI * 1.55, 10, Color(1, 1, 1, 0.75), r * 0.2, true)
-			if i in locked:
-				draw_circle(o, r, Color(0, 0, 0, 0.35))
-				draw_arc(o + Vector2(0, -r * 0.1), r * 0.24, PI, TAU, 10, Color.WHITE, r * 0.12)
-				draw_rect(Rect2(o + Vector2(-r * 0.34, -r * 0.1), Vector2(r * 0.68, r * 0.52)), Color.WHITE)
-
-	func _gui_input(ev: InputEvent) -> void:
-		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-			var c := _cell()
-			var i := int(ev.position.y / c.y) * row + clampi(int(ev.position.x / c.x), 0, row - 1)
-			if i >= 0 and i < _n() and on_pick.is_valid():
-				on_pick.call(i)
-			accept_event()
 
 ## The Landing's Garage button: your own kart from the side, in your paint, idling (it rocks on
 ## its springs, the exhaust puffs), with the word under it. Drawn, so no emoji can go missing on
@@ -582,47 +289,108 @@ class Chevron extends Control:
 			draw_circle(p, s * 0.075, col)
 		draw_polyline(PackedVector2Array([pts[0] + Vector2(dir * s * 0.02, s * 0.03), pts[1] + Vector2(-dir * s * 0.05, 0)]), Color(1, 1, 1, 0.5), s * 0.035, true)
 
+## A name on a dark, rough-ended strip: bold leaning gold letters (the shop's and the cups').
+class NamePlate extends Control:
+	const S = preload("res://scripts/games/road_rage/road_rage_style.gd")
+	var word := ""
+	var skull := false
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func say(p: String) -> void:
+		word = p
+		queue_redraw()
+
+	func _draw() -> void:
+		if word == "" or size.y < 8.0:
+			return
+		var h := size.y
+		var fs := int(h * 0.66)
+		while fs > 14 and S.wide(self, word, fs) > size.x - h * 1.1:
+			fs -= 1
+		var w := minf(S.wide(self, word, fs) + h * 0.9, size.x - h * 0.2)
+		for k in 4:      # torn ends: four strips, none the same length
+			var y := h * (0.06 + k * 0.22)
+			var o := [0.0, 0.16, 0.05, 0.22][k] as float
+			S.fill(self, S.strip(Rect2(h * o * 0.6, y, w - h * [0.12, 0.0, 0.2, 0.06][k], h * 0.235)), Color(0.02, 0.03, 0.07, 0.88))
+		S.fill(self, S.strip(Rect2(0, h * 0.06, h * 0.09, h * 0.88)), S.RED)
+		S.text(self, Vector2(h * 0.42, h * 0.5 + fs * 0.34), word, fs, S.GOLD if not skull else Color("b8ff8a"))
+
 class Menu extends Base:
+	const BAR := 96.0             # height of the bar across the top
+	var stage: ColorRect          # what is behind the screens without a picture of their own
+	var bars := {}                # screen id -> [TopBar, BackButton]
 	var car_box: SubViewportContainer
 	var car_icon: CarIcon
 	var car_world = null          # the turntable's World (made when the Garage first opens)
-	var car_i := 0                # what is on the turntable: this item ...
+	var car_i := 0                # what is on the turntable in the shop: this item ...
 	var car_kind := "car"         # ... of this kind (Unlocks.KINDS)
 	var kind_btns: Array = []
 	var need_lbl: Label
-	var car_name: Label
-	var car_coins: Label
+	var car_name: NamePlate
 	var car_btn: Button
 	var car_arrows: Array = []
-	var swatches: Swatches
+	var plates                    # T.Plates
+	var wear                      # T.WearRows
+	var shop_btn: Button
 	var play_btn: Button
-	var play_sub: Label
 	var race_btn: Button
 	var duo_btn: Button
 	var icons: HBoxContainer
 	var hero: RoadArt
 	var title_lbl: Label
-	var cup_art: CupArt
-	var cup_name: Label
+	var shelf                     # T.Shelf
+	var cup_cards                 # T.RaceCards
+	var cup_name: NamePlate
 	var cup_info: Label
-	var cup_arrows: Array = []
 	var cup_pick := 0
 	var rule_btn: Button
 	var trial_info: RichTextLabel
 	var pick_mode := "race"
-	var track_art: TrackArt
-	var track_name: Label
+	var track_cards               # T.RaceCards
+	var painted: TextureRect
+	var track_name: Label         # the region
 	var arrows: Array = []
 	var speed_btns: Array = []
 	var starts := {}
 
 	func accent() -> Color:
-		return ACCENT
+		return S.accent(_skull())
+
+	func _skull() -> bool:
+		return g != null and str(g.skin) == "voodoo"
 
 	func thread_art() -> Control:
 		return FlagArt.new()
 
+	## A screen with the bar across its top: the way back, the screen's name, your coins.
+	func _framed(id: String, type: String, head: String, coins: bool = true) -> Control:
+		var scr := add_screen(id, type, null, false)
+		var bar = T.TopBar.new()
+		bar.head = head
+		bar.coins = 0 if coins else -1
+		scr.add_child(bar)
+		var back = T.BackButton.new()
+		back.word = kit.tr("Back").to_upper()
+		back.tooltip_text = kit.tr("Back")
+		back.pressed.connect(kit.back_screen)
+		kit.role(back, "nav")
+		scr.add_child(back)
+		bars[id] = [bar, back]
+		return scr
+
+	func _go(word: String, cb: Callable, tint: Color = S.GO) -> Button:
+		var b = S.RaceButton.make("go", kit.tr(word), cb)
+		b.name = "Go"
+		b.tint = tint
+		kit.role(b, "dominant")
+		return b
+
 	func build_screens() -> void:
+		stage = S.stage()
+		add_child(stage)
+		stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		hero = RoadArt.new()
 		hero.name = "Hero"
 		var land := add_screen("landing", "landing", hero, false)
@@ -630,28 +398,17 @@ class Menu extends Base:
 		_bare(corner(land, "←", kit._on_hub_pressed))
 		title_lbl = title(land, kit.tr("ROAD RAGE"))
 		title_lbl.add_theme_color_override("font_color", GOLD)
-		play_btn = go_button("PLAY", _on_play, 130)
+		play_btn = _go("PLAY", _on_play)
 		play_btn.name = "Play"
 		land.add_child(play_btn)
-		play_sub = kit.label("", 22, INK, false, true)
-		play_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		play_btn.add_child(play_sub)
-		play_sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-		play_sub.offset_top = -40
-		play_sub.offset_bottom = -8
-		race_btn = pill(kit.tr("Races").to_upper(), GOLD, 30, 84, false)
+		race_btn = S.RaceButton.make("side", kit.tr("Races").to_upper(), kit.go_screen.bind("modes"))
 		kit.role(race_btn, "primary")
-		race_btn.pressed.connect(kit.go_screen.bind("modes"))
 		land.add_child(race_btn)
 		# with online play in the app the second button opens the ways to race friends; without it
 		# (an older app) it stays the split screen it was
 		var online: bool = g.has_online()
-		duo_btn = pill(kit.tr("Multiplayer").to_upper() if online else kit.tr("2 PLAYERS"), GOLD, 30, 84, false)
+		duo_btn = S.RaceButton.make("side", kit.tr("Multiplayer").to_upper() if online else kit.tr("2 PLAYERS"), kit.go_screen.bind("multi") if online else _open_tracks.bind("versus"))
 		kit.role(duo_btn, "primary")
-		if online:
-			duo_btn.pressed.connect(kit.go_screen.bind("multi"))
-		else:
-			duo_btn.pressed.connect(_open_tracks.bind("versus"))
 		land.add_child(duo_btn)
 		icons = HBoxContainer.new()
 		icons.name = "Icons"
@@ -670,85 +427,76 @@ class Menu extends Base:
 		icons.add_child(garage_btn)
 		land.add_child(icons)
 
-		# GARAGE: one vehicle on a turntable, ◀ ▶ through all sixteen, the paints under it, one button
-		var gar := add_screen("garage", "setup")
-		_bare(corner(gar, "←", kit.back_screen))
-		title(gar, kit.tr("Garage").to_upper())
+		# the turntable stands behind both the Garage and the Shop
 		car_box = SubViewportContainer.new()
 		car_box.stretch = true
 		car_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		gar.add_child(car_box)
-		car_arrows = _arrow_pair(gar, _step_car)
-		for kind in Unlocks.KINDS:      # bare words, the chosen one gold and underlined
-			var kb := Button.new()
-			kb.text = kit.tr(str(Unlocks.KIND_NAMES[kind]))
-			kb.focus_mode = Control.FOCUS_NONE
-			_bare(kb)
-			kb.add_theme_font_size_override("font_size", 28)
+		car_box.visible = false
+		add_child(car_box)
+		move_child(car_box, stage.get_index() + 1)
+
+		# GARAGE: your kart, and four rows ‹ › through what you own
+		var gar := _framed("garage", "setup", kit.tr("Garage").to_upper())
+		wear = T.WearRows.new()
+		wear.on_step = _step_worn
+		gar.add_child(wear)
+		shop_btn = _go(kit.tr("Shop").to_upper(), kit.go_screen.bind("shop"), S.BLUE)
+		gar.add_child(shop_btn)
+
+		# SHOP: everything there is, a page of plates at a time; the picked thing on the turntable, one button
+		var shop := _framed("shop", "setup", kit.tr("Shop").to_upper())
+		for kind in Unlocks.KINDS:
+			var kb = S.RaceButton.make("bare", kit.tr(str(Unlocks.KIND_NAMES[kind])).to_upper(), _pick_kind.bind(kind))
 			kit.role(kb, "choice")
-			kb.pressed.connect(_pick_kind.bind(kind))
-			var bar := ColorRect.new()
-			bar.name = "Bar"
-			bar.color = GOLD
-			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			kb.add_child(bar)
-			bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-			bar.offset_top = -4
-			gar.add_child(kb)
+			shop.add_child(kb)
 			kind_btns.append(kb)
-		car_name = _line(gar, 34, Color.WHITE)
-		need_lbl = _line(gar, 24, GOLD)
-		car_coins = kit.label("", 30, GOLD, false, true)
-		car_coins.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		gar.add_child(car_coins)
-		swatches = Swatches.new()
-		swatches.on_pick = _pick_paint
-		gar.add_child(swatches)
-		car_btn = go_button("SELECT", _car_action, 104.0)
-		gar.add_child(car_btn)
+		plates = T.Plates.new()
+		plates.on_pick = _pick_item
+		plates.state = _item_state
+		shop.add_child(plates)
+		car_arrows = _arrow_pair(shop, _step_page)
+		car_name = NamePlate.new()
+		shop.add_child(car_name)
+		need_lbl = _line(shop, 24, Color.WHITE)
+		car_btn = _go("SELECT", _car_action)
+		shop.add_child(car_btn)
 
-		var modes := add_screen("modes", "modes")
-		_bare(corner(modes, "←", kit.back_screen))
-		title(modes, kit.tr("Races").to_upper())
-		var row := door_row(modes)
-		door(row, kit.tr("GRAND PRIX"), DoorArt.new("trophy"), kit.go_screen.bind("cup"))
-		door(row, kit.tr("SINGLE RACE"), DoorArt.new("flag"), _open_tracks.bind("race"))
-		door(row, kit.tr("TIME TRIAL"), DoorArt.new("clock"), _open_tracks.bind("trial"))
-
+		# RACES
+		var modes := _framed("modes", "modes", kit.tr("Races").to_upper(), false)
+		_panel(modes, kit.tr("Championship").to_upper(), ["cinder"], "cup", kit.go_screen.bind("cup"))
+		_panel(modes, kit.tr("Single Race").to_upper(), ["windmill"], "flag", _open_tracks.bind("race"))
+		_panel(modes, kit.tr("Time Trial").to_upper(), ["avalanche"], "clock", _open_tracks.bind("trial"))
 		if online:
-			var multi := add_screen("multi", "modes")
-			_bare(corner(multi, "←", kit.back_screen))
-			title(multi, kit.tr("Multiplayer").to_upper())
-			var mrow := door_row(multi)
-			door(mrow, kit.tr("SAME SCREEN"), DoorArt.new("duo"), _open_tracks.bind("versus"))
-			door(mrow, kit.tr("HOST ONLINE"), DoorArt.new("host"), _open_tracks.bind("online"))
-			door(mrow, kit.tr("JOIN ONLINE"), DoorArt.new("join"), Callable(g, "online_join"))
+			var multi := _framed("multi", "modes", kit.tr("Multiplayer").to_upper(), false)
+			_panel(multi, kit.tr("Same Screen").to_upper(), ["bamboo", "dunes"], "duo", _open_tracks.bind("versus"))
+			_panel(multi, kit.tr("Host Online").to_upper(), ["midnight"], "host", _open_tracks.bind("online"))
+			_panel(multi, kit.tr("Join Online").to_upper(), ["palmbay"], "join", Callable(g, "online_join"))
 
-		var cup := add_screen("cup", "setup")
-		_bare(corner(cup, "←", kit.back_screen))
-		title(cup, kit.tr("Cup").to_upper())
-		cup_art = CupArt.new()
-		cup.add_child(cup_art)
-		cup_arrows = _arrow_pair(cup, _step_cup)
-		cup_name = _line(cup, 36, Color.WHITE)
-		cup_info = _line(cup, 24, GOLD)
-		starts["cup"] = go_button("START", _start_cup)
+		# CHAMPIONSHIP: the shelf of trophies, the picked cup's races under it
+		var cup := _framed("cup", "setup", kit.tr("Championship").to_upper(), false)
+		shelf = T.Shelf.new()
+		shelf.on_pick = _pick_cup
+		cup.add_child(shelf)
+		cup_name = NamePlate.new()
+		cup.add_child(cup_name)
+		cup_info = _line(cup, 24, Color.WHITE)
+		cup_cards = T.RaceCards.new()
+		cup.add_child(cup_cards)
+		starts["cup"] = _go("START", _start_cup)
 		cup.add_child(starts["cup"])
 
-		var trk := add_screen("track", "setup")
-		_bare(corner(trk, "←", kit.back_screen))
-		title(trk, kit.tr("Track").to_upper())
-		track_art = TrackArt.new()
-		trk.add_child(track_art)
-		arrows = _arrow_pair(trk, _step_track)
-		track_name = _line(trk, 34, Color.WHITE)
-		track_name.clip_text = true
+		# TRACK: a region's tracks as cards, ‹ › to the next region
+		var trk := _framed("track", "setup", kit.tr("Track").to_upper(), false)
+		arrows = _arrow_pair(trk, _step_region)
+		track_name = _line(trk, 40, Color.WHITE)
+		track_name.name = "Region"
+		track_cards = T.RaceCards.new()
+		track_cards.on_pick = _pick_card
+		trk.add_child(track_cards)
 		trk.add_child(_speed_button())
-		rule_btn = _speed_button()
+		rule_btn = S.RaceButton.make("side", "", _step_rule)
 		rule_btn.name = "Rule"
-		speed_btns.erase(rule_btn)
-		rule_btn.pressed.disconnect(_step_speed)
-		rule_btn.pressed.connect(_step_rule)
+		kit.role(rule_btn, "choice")
 		trk.add_child(rule_btn)
 		trial_info = RichTextLabel.new()      # Time Trial: the times to beat, in their ghosts' colors
 		trial_info.bbcode_enabled = true
@@ -759,18 +507,27 @@ class Menu extends Base:
 		trial_info.add_theme_constant_override("outline_size", 8)
 		trk.add_child(trial_info)
 		g.ghosts.arrived.connect(_ghosts_in)
-		starts["track"] = go_button("START", _start_track)
+		starts["track"] = _go("START", _start_track)
 		trk.add_child(starts["track"])
+
+	func _panel(scr: Control, word: String, tracks: Array, sign_: String, cb: Callable) -> void:
+		var p = T.PicPanel.new()
+		p.word = word
+		p.tooltip_text = word
+		p.pics = tracks.map(func(id): return T.pic("track_" + id))
+		p.sign_ = sign_
+		p.pressed.connect(cb)
+		kit.role(p, "choice")
+		scr.add_child(p)
 
 	## ◀ ▶ beside a picture: bare, drawn chevrons.
 	func _arrow_pair(on: Control, step: Callable) -> Array:
 		var out: Array = []
 		for d in [-1, 1]:
 			var a := Button.new()
-			# a.text = "◀" if d < 0 else "▶"   (a font glyph; now a drawn chevron)
 			a.tooltip_text = kit.tr("Previous") if d < 0 else kit.tr("Next")
 			a.focus_mode = Control.FOCUS_NONE
-			a.custom_minimum_size = Vector2(110, 110)
+			a.custom_minimum_size = Vector2(96, 96)
 			_bare(a)
 			var chev := Chevron.new(d, a)
 			a.add_child(chev)
@@ -783,23 +540,20 @@ class Menu extends Base:
 
 	func _line(on: Control, fs: int, col: Color) -> Label:
 		var l: Label = kit.label("", fs, col, false, true)
+		l.add_theme_font_override("font", S.font(l))
 		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-		l.add_theme_constant_override("outline_size", 10)
+		l.add_theme_constant_override("outline_size", 8)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.clip_text = true
 		on.add_child(l)
 		return l
 
-	## Speed class: a bare word that steps Easy -> Normal -> Hard (remembered; also in Options).
+	## Speed class: a word that steps Easy -> Normal -> Hard (remembered; also in Options).
 	func _speed_button() -> Button:
-		var b := Button.new()
+		var b = S.RaceButton.make("side", "", _step_speed)
 		b.name = "Speed"
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(0, 72)
-		_bare(b)
-		b.add_theme_font_size_override("font_size", 30)
-		b.add_theme_color_override("font_color", GOLD)
 		kit.role(b, "choice")
-		b.pressed.connect(_step_speed)
 		speed_btns.append(b)
 		return b
 
@@ -827,12 +581,17 @@ class Menu extends Base:
 		pick_mode = mode
 		kit.go_screen("track")
 
-	func _step_cup(d: int) -> void:
-		cup_pick = posmod(cup_pick + d, Tracks.CUPS.size())
+	# ---------- cups and tracks ----------
+
+	func _pick_cup(i: int) -> void:
+		cup_pick = i
 		if g.cup_open(cup_pick):
 			g.prefs.cup = cup_pick
 			g.save_prefs()
 		_refresh_picks()
+
+	func _step_cup(d: int) -> void:
+		_pick_cup(posmod(cup_pick + d, Tracks.CUPS.size()))
 
 	func _step_rule() -> void:
 		g.prefs.rule = "ko" if str(g.prefs.rule) != "ko" else "race"
@@ -843,10 +602,37 @@ class Menu extends Base:
 		if track == str(Tracks.TRACKS[clampi(int(g.prefs.track), 0, Tracks.count() - 1)].id):
 			_refresh_picks()
 
-	func _step_track(d: int) -> void:
-		g.prefs.track = posmod(int(g.prefs.track) + d, Tracks.count())
+	## The groups the Track screen shows: each region with the tracks of its cup (same order as CUPS), then the long tours.
+	const REGIONS := [{"name": "Countryside"}, {"name": "Beach"}, {"name": "Desert"}, {"name": "Sakura"}, {"name": "Rome"},
+		{"name": "Snow"}, {"name": "City"}, {"name": "Lava"}, {"name": "The Sky"}]
+	static func groups() -> Array:
+		var out: Array = []
+		for i in REGIONS.size():
+			out.append({"name": REGIONS[i].name, "tracks": Tracks.CUPS[i].tracks})
+		out.append({"name": "Grand Tours", "tracks": Tracks.TOURS})
+		return out
+
+	func _group_of(ti: int) -> int:
+		var all := groups()
+		for i in all.size():
+			if ti in all[i].tracks:
+				return i
+		return 0
+
+	func _set_track(ti: int) -> void:
+		g.prefs.track = ti
 		g.save_prefs()
 		_refresh_picks()
+
+	func _step_track(d: int) -> void:
+		_set_track(posmod(int(g.prefs.track) + d, Tracks.count()))
+
+	func _step_region(d: int) -> void:
+		var all := groups()
+		_set_track(int(all[posmod(_group_of(int(g.prefs.track)) + d, all.size())].tracks[0]))
+
+	func _pick_card(i: int) -> void:
+		_set_track(int(groups()[_group_of(int(g.prefs.track))].tracks[i]))
 
 	func _step_speed() -> void:
 		g.prefs.speed = (int(g.prefs.speed) + 1) % 3
@@ -862,7 +648,65 @@ class Menu extends Base:
 			return
 		kit.play_now(Callable(g, "start").bind(pick_mode, int(g.prefs.track)))
 
-	# ---------- the Garage ----------
+	func _refresh_picks() -> void:
+		var c: Dictionary = Tracks.CUPS[cup_pick]
+		var demo_lock: bool = cup_pick > 0 and HomeKit.demo("road_rage")
+		var is_open: bool = g.cup_open(cup_pick) and not demo_lock
+		var cups: Array = []
+		for i in Tracks.CUPS.size():
+			cups.append({"id": Tracks.CUPS[i].id, "open": g.cup_open(i) and not (i > 0 and HomeKit.demo("road_rage")), "place": g.cup_place(i)})
+		shelf.show_cups(cups, cup_pick)
+		cup_name.say(kit.tr(str(c.name)).to_upper())
+		var place: int = g.cup_place(cup_pick)
+		if not is_open:
+			cup_info.text = "" if demo_lock else kit.tr("Finish in the top 3 of the %s") % kit.tr(str(Tracks.CUPS[cup_pick - 1].name))
+		else:
+			cup_info.text = kit.tr("Best: %s") % g.ordinal(place) if place < 9 else "%s  ·  %s" % [kit.tr("%d races") % (c.tracks as Array).size(), kit.tr("Coin Rush")]
+		fit(cup_info, 26, cup_info.size.x - 12.0)
+		cup_info.add_theme_color_override("font_color", S.GOLD if is_open and place < 9 else Color.WHITE)
+		var races: Array = []
+		for r in (c.tracks as Array).size():
+			var one: Dictionary = Tracks.race_of(cup_pick, r)
+			var bits: Array = [[kit.tr("%d laps") % int(one.laps), Color.WHITE]]
+			if one.ko:
+				bits.append([kit.tr("Knockout"), Color("ff8a70")])
+			var mir: bool = one.mirror
+			if mir:
+				bits.append([kit.tr("Mirrored"), Color("9be8ff")])
+			races.append({"track": int(c.tracks[r]), "name": kit.tr(str(Tracks.TRACKS[int(c.tracks[r])].name)), "tag": (kit.tr("Race %d") % (r + 1)).to_upper(), "mirror": mir, "bits": bits, "lock": not is_open})
+		cup_cards.show_races(races, -1)
+		(starts["cup"] as Button).disabled = not is_open and not demo_lock
+		starts["cup"].say(kit.tr("Full game").to_upper() if demo_lock else kit.tr("START"))
+		# ---- the Track screen
+		var ti := clampi(int(g.prefs.track), 0, Tracks.count() - 1)
+		var trial := pick_mode == "trial"
+		var group: Dictionary = groups()[_group_of(ti)]
+		track_name.text = kit.tr(str(group.name)).to_upper()
+		var cards: Array = []
+		for x in group.tracks:
+			var t: Dictionary = Tracks.TRACKS[int(x)]
+			var best: float = g.best_time(int(x))
+			cards.append({"track": int(x), "name": kit.tr(str(t.name)), "bits": [[kit.tr("%d laps") % int(t.laps), Color.WHITE]] if not trial else [], "best": g.time_text(best) if best > 0.0 else "", "lock": g._demo_locked(int(x))})
+		track_cards.show_races(cards, group.tracks.find(ti))
+		speed_btns[0].visible = not trial      # one speed for everybody there
+		rule_btn.visible = not trial
+		trial_info.visible = trial
+		rule_btn.say((kit.tr("Knockout") if str(g.prefs.rule) == "ko" else kit.tr("Laps")).to_upper(), kit.tr("Race type"))
+		if trial:
+			var tid := str(Tracks.TRACKS[ti].id)
+			g.ghosts.fetch(tid)
+			var parts: Array = []
+			var own: float = g.best_time(ti)
+			for kind in ["mine", "world", "dev"]:
+				var ms: int = g.ghosts.best_ms(tid, kind)
+				var secs: float = ms / 1000.0 if ms > 0 or kind != "mine" else own
+				if secs > 0.0:
+					parts.append("[color=#%s]%s  %s[/color]" % [(World.GHOST_COLORS[kind] as Color).to_html(false), {"mine": kit.tr("Your best"), "world": kit.tr("World"), "dev": kit.tr("Dev team")}[kind], g.time_text(secs)])
+			trial_info.text = "[center]" + ("     ".join(PackedStringArray(parts)) if not parts.is_empty() else kit.tr("No time yet: set the first one")) + "[/center]"
+		for b in speed_btns:
+			b.say(kit.tr(str(g.SPEED_NAMES[int(g.prefs.speed)])).to_upper(), kit.tr("Race speed"))
+
+	# ---------- the Garage and the Shop ----------
 
 	func _open_garage() -> void:
 		if car_world == null:
@@ -871,33 +715,110 @@ class Menu extends Base:
 			v.msaa_3d = Viewport.MSAA_2X
 			v.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 			# menus are drawn larger than their own units on big windows: draw the 3D view at the
-			# screen's real size (one kart: cheap), or it shows as blocks
-			v.scaling_3d_scale = clampf(car_box.get_global_transform_with_canvas().get_scale().x * car_box.get_viewport().get_screen_transform().get_scale().x, 1.0, 2.0)
+			# screen's real size, or it shows as blocks (weak built-in chips: at its own size)
+			var gpu := RenderingServer.get_video_adapter_name()
+			var weak: bool = "Intel" in gpu and ("UHD" in gpu or "HD Graphics" in gpu)
+			v.scaling_3d_scale = clampf(car_box.get_global_transform_with_canvas().get_scale().x * car_box.get_viewport().get_screen_transform().get_scale().x, 1.0, 1.0 if weak else 1.5)
 			car_box.add_child(v)
 			car_world = World.new()
 			v.add_child(car_world)
 			car_world.skin = str(g.skin)
-		_pick_kind("car")
+		_show_look({})
+		layout_extra(size)
+
+	## Puts a look on the turntable: what is worn, and over it what is being tried.
+	func _show_look(more: Dictionary) -> void:
+		if car_world != null:
+			var look: Dictionary = g.my_look(more)
+			car_world.preview(look.car, look.col, look)
+			_aim()
+
+	## The kart stands left in the Garage, right in the Shop; upright it stands in the upper part.
+	func _aim() -> void:
+		var cam: Camera3D = car_box.get_child(0).get_camera_3d() if car_box.get_child_count() > 0 else null
+		if cam == null:
+			return
+		var wide := size.x > size.y * 1.1
+		var shop := str(kit.current_screen()) == "shop"
+		var asp := size.x / maxf(size.y, 1.0)
+		cam.keep_aspect = Camera3D.KEEP_HEIGHT if wide else Camera3D.KEEP_WIDTH
+		cam.fov = (40.0 if not shop else 47.0) if wide else 40.0
+		var mid := 0.0
+		if not wide:      # the kart stands in the band between the bar and what is below it, all of it in sight
+			var low: float = (car_name.position.y if shop else wear.position.y) - 8.0
+			var band := maxf(low - BAR, 60.0) / size.y
+			mid = 1.0 - 2.0 * (BAR + (low - BAR) * 0.54) / size.y
+			cam.fov = maxf(40.0, rad_to_deg(2.0 * atan(1.75 * asp / band / 7.0)))
+		var half := 7.0 * tan(deg_to_rad(cam.fov / 2.0))      # half of what is seen at the kart, along the kept side
+		cam.h_offset = half * asp * (0.42 if not shop else -0.5) if wide else 0.0
+		cam.v_offset = half * -0.04 if wide else 0.0
+		cam.projection = Camera3D.PROJECTION_PERSPECTIVE if wide else Camera3D.PROJECTION_FRUSTUM
+		if not wide:      # the lens is shifted, not the camera: moved this far it would stand under the floor
+			cam.size = 2.0 * cam.near * tan(deg_to_rad(cam.fov / 2.0))
+			cam.frustum_offset = Vector2(0, -cam.size / asp / 2.0 * mid)
+
+	func _worn_refresh() -> void:
+		var names := {}
+		var ids := {}
+		for kind in Unlocks.KINDS:
+			var own := _owned(kind)
+			var id: String = g.worn(kind)
+			var at := maxi(0, own.find(id))
+			ids[kind] = id
+			names[kind] = [kit.tr(str(Unlocks.KIND_NAMES[kind])), _item_name(kind, id), own.size(), at]
+		wear.names = names
+		wear.ids = ids
+		wear.paint = g.paint_i()
+
+	func _item_name(kind: String, id: String) -> String:
+		var nm := str(Unlocks.item(kind, id).name)
+		return kit.tr(nm) if nm != "" else kit.tr("Paint %d") % (int(id.trim_prefix("p")) + 1)
+
+	func _owned(kind: String) -> Array:
+		var out: Array = []
+		for it in Unlocks.list(kind):
+			if g.owns(kind, str(it.id)):
+				out.append(str(it.id))
+		return out
+
+	func _step_worn(kind: String, d: int) -> void:
+		var own := _owned(kind)
+		if own.size() < 2:
+			return
+		g.choose(kind, own[posmod(own.find(g.worn(kind)) + d, own.size())])
+		_worn_refresh()
+		_show_look({})
 
 	func _pick_kind(kind: String) -> void:
 		car_kind = kind
-		layout_extra(size)
 		var all: Array = Unlocks.list(kind)
 		car_i = 0
 		for i in all.size():
 			if str(all[i].id) == g.worn(kind):
 				car_i = i
+		plates.kind = kind
+		plates.open_at(car_i)
 		_refresh_garage()
 
 	func _step_car(d: int) -> void:
 		car_i = posmod(car_i + d, Unlocks.list(car_kind).size())
+		plates.open_at(car_i)
 		_refresh_garage()
 
-	func _pick_paint(i: int) -> void:
+	func _step_page(d: int) -> void:
+		plates.page = posmod(plates.page + d, plates.pages())
+		plates.queue_redraw()
+
+	func _pick_item(i: int) -> void:
 		car_i = i
-		if g.owns("color", str(Unlocks.list("color")[i].id)):
-			g.choose("color", str(Unlocks.list("color")[i].id))
+		plates.pick = i
 		_refresh_garage()
+
+	func _item_state(i: int) -> String:
+		var it: Dictionary = Unlocks.list(car_kind)[i]
+		if g.owns(car_kind, str(it.id)):
+			return "worn" if g.worn(car_kind) == str(it.id) else "own"
+		return "earn" if it.has("need") else "buy"
 
 	## The one button: BUY (when it can be afforded), SELECT, or nothing to do. Something with a price that is out of
 	## reach opens the hub's offer: subscribers wear all of those (never what has to be earned).
@@ -914,106 +835,225 @@ class Menu extends Base:
 		var it: Dictionary = all[car_i]
 		var id := str(it.id)
 		for i in kind_btns.size():
-			var on: bool = Unlocks.KINDS[i] == car_kind
-			kind_btns[i].add_theme_color_override("font_color", GOLD if on else Color.WHITE)
-			kind_btns[i].get_node("Bar").visible = on
-		swatches.visible = car_kind == "color"
-		if swatches.visible:
-			swatches.pick = car_i
-			swatches.locked = range(all.size()).filter(func(i): return not g.owns("color", str(all[i].id)))
-			swatches.queue_redraw()
-		if car_world != null:
-			var look: Dictionary = g.my_look({car_kind: id})
-			car_world.preview(look.car, look.col, look)
-		car_coins.text = kit.tr("%d coins") % g.coins()
-		var nm: String = kit.tr(str(it.name)) if str(it.name) != "" else kit.tr("Color")
-		car_name.text = nm + "   %d / %d" % [car_i + 1, all.size()]
-		var mine: bool = g.owns(car_kind, id)
-		var on_now: bool = mine and g.worn(car_kind) == id
-		need_lbl.text = ("★ " + g.need_text(it.need)) if it.has("need") and not mine else ""
-		need_lbl.clip_text = true
-		fit(need_lbl, 24, minf(size.x - 40.0, 1000.0))
-		if mine:
-			car_btn.disabled = on_now
-			car_btn.text = kit.tr("Chosen").to_upper() if on_now else kit.tr("Select").to_upper()
-		elif it.has("need"):
-			car_btn.disabled = true
-			car_btn.text = kit.tr("Earn it").to_upper()
-		else:
-			car_btn.disabled = g.coins() < int(it.price) and not HomeKit.can_offer()
-			car_btn.text = kit.tr("BUY  %d") % int(it.price)
+			kind_btns[i].on = Unlocks.KINDS[i] == car_kind
+			kind_btns[i].queue_redraw()
+		if str(kit.current_screen()) == "shop":
+			_show_look({car_kind: id})
+		_worn_refresh()
+		for id_ in bars:
+			if bars[id_][0].coins >= 0:
+				bars[id_][0].coins = g.coins()
+				bars[id_][0].queue_redraw()
+		car_name.say(_item_name(car_kind, id).to_upper())
+		var st := _item_state(car_i)
+		var word: String = {"worn": kit.tr("In use"), "own": kit.tr("Select"), "earn": kit.tr("Earn it")}.get(st, kit.tr("Buy"))
+		car_btn.say(word.to_upper() if st != "buy" else "%s  %d" % [word.to_upper(), int(it.price)], "", "coin" if st == "buy" else "")
+		car_btn.disabled = st in ["worn", "earn"] or (st == "buy" and g.coins() < int(it.price) and not HomeKit.can_offer())
+		car_btn.tint = S.GO if st != "buy" else S.GOLD
+		car_btn.queue_redraw()
+		need_lbl.text = ("★ " + g.need_text(it.need)) if st == "earn" else (kit.tr("%d coins to go") % (int(it.price) - g.coins()) if st == "buy" and g.coins() < int(it.price) else "")
+		fit(need_lbl, 26, need_lbl.size.x - 12.0)
 
 	func _process(dt: float) -> void:
-		if car_world != null and car_box.is_visible_in_tree():
+		var id := str(kit.current_screen()) if kit != null else ""
+		var show: bool = id in ["garage", "shop"] and is_visible_in_tree()
+		car_box.visible = show
+		stage.visible = not show and id not in ["", "landing"]
+		if car_world != null and show:
 			car_world.turn(dt)
-
-	func _refresh_picks() -> void:
-		var c: Dictionary = Tracks.CUPS[cup_pick]
-		var demo_lock: bool = cup_pick > 0 and HomeKit.demo("road_rage")
-		var is_open: bool = g.cup_open(cup_pick) and not demo_lock
-		cup_art.cup = cup_pick
-		cup_art.open = is_open
-		cup_art.place = g.cup_place(cup_pick)
-		cup_name.text = kit.tr(str(c.name))
-		if is_open:
-			var bits: Array = [kit.tr("%d races") % (c.tracks as Array).size()]
-			if not (c.get("ko", []) as Array).is_empty():
-				bits.append(kit.tr("Knockout"))
-			bits.append(kit.tr("Coin Rush"))
-			cup_info.text = "  ·  ".join(PackedStringArray(bits))
-		else:
-			cup_info.text = "" if demo_lock else kit.tr("Finish in the top 3 of the %s") % kit.tr(str(Tracks.CUPS[cup_pick - 1].name))
-		cup_info.clip_text = true
-		fit(cup_info, 24, minf(size.x - 60.0, 900.0))
-		(starts["cup"] as Button).disabled = not is_open and not demo_lock
-		(starts["cup"] as Button).text = kit.tr("Full game").to_upper() if demo_lock else kit.tr("START")
-		var ti := clampi(int(g.prefs.track), 0, Tracks.count() - 1)
-		track_art.track = ti
-		var line: String = kit.tr(str(Tracks.TRACKS[ti].name))
-		var trial := pick_mode == "trial"
-		speed_btns[0].visible = not trial      # one speed for everybody there
-		rule_btn.visible = not trial
-		trial_info.visible = trial
-		rule_btn.text = "‹  " + (kit.tr("Knockout") if str(g.prefs.rule) == "ko" else kit.tr("Laps")).to_upper() + "  ›"
-		if trial:
-			var tid := str(Tracks.TRACKS[ti].id)
-			g.ghosts.fetch(tid)
-			var parts: Array = []
-			var own: float = g.best_time(ti)
-			for kind in ["mine", "world", "dev"]:
-				var ms: int = g.ghosts.best_ms(tid, kind)
-				var secs: float = ms / 1000.0 if ms > 0 or kind != "mine" else own
-				if secs > 0.0:
-					parts.append("[color=#%s]%s  %s[/color]" % [(World.GHOST_COLORS[kind] as Color).to_html(false), {"mine": kit.tr("Your best"), "world": kit.tr("World"), "dev": kit.tr("Dev team")}[kind], g.time_text(secs)])
-			trial_info.text = "[center]" + ("     ".join(PackedStringArray(parts)) if not parts.is_empty() else kit.tr("No time yet: set the first one")) + "[/center]"
-		track_name.text = line
-		for b in speed_btns:
-			b.text = "‹  " + kit.tr(str(g.SPEED_NAMES[int(g.prefs.speed)])).to_upper() + "  ›"
 
 	func refresh() -> void:
 		if car_icon != null and g != null:
 			car_icon.col = Unlocks.color(g.paint_i())
 		var resume := _can_resume()
-		play_btn.text = kit.tr("RESUME") if resume else kit.tr("PLAY")
 		var key := "resume_text" if resume else "play_sub"
-		play_sub.text = str(kit.cfg[key].call()) if kit.cfg.has(key) else ""
+		play_btn.say(kit.tr("RESUME") if resume else kit.tr("PLAY"), str(kit.cfg[key].call()) if kit.cfg.has(key) else "")
 
 	func on_screen(id: String) -> void:
 		super(id)
+		_dress()
 		if id == "landing":
 			refresh()
 		elif id == "garage":
 			_open_garage()
+			_refresh_garage()
+		elif id == "shop":
+			_open_garage()
+			_pick_kind(car_kind)
 		elif id == "cup" and g != null:
 			cup_pick = clampi(int(g.prefs.cup), 0, Tracks.CUPS.size() - 1)
 			_refresh_picks()
 		elif g != null:
 			_refresh_picks()
+		_refresh_garage()
+
+	## The skin's colours on every drawn part.
+	func _dress() -> void:
+		var sk := _skull()
+		var set_ = get_node_or_null("/root/Settings")
+		var still: bool = set_ != null and "reduce_motion" in set_ and set_.reduce_motion
+		S.tint_stage(stage, Color("2f66b8"), sk, still)
+		for part in [shelf, cup_cards, track_cards, plates, wear, race_btn, duo_btn, shop_btn, cup_name, car_name] + kind_btns + speed_btns + [rule_btn]:
+			part.skull = sk
+		for id in bars:
+			for x in bars[id]:
+				x.skull = sk
+				x.queue_redraw()
+		for id in ["modes", "multi"]:
+			if screens.has(id):
+				for c in screens[id].get_children():
+					if c is T.PicPanel:
+						c.skull = sk
+		shop_btn.tint = S.accent(sk)
 
 	func layout_extra(s: Vector2) -> void:
 		var wide := s.x > s.y * 1.1
+		car_box.position = Vector2.ZERO
+		car_box.size = s
 		hero.position = Vector2.ZERO
 		hero.size = s
+		_place_landing(s, wide)
+		for id in bars:
+			var bar = bars[id][0]
+			var back = bars[id][1]
+			bar.position = Vector2.ZERO
+			bar.size = Vector2(s.x, BAR)
+			back.position = Vector2.ZERO
+			back.word = kit.tr("Back").to_upper()
+			back.size = Vector2(212.0 if wide else 176.0, BAR)
+			if not wide and bar.tight(s.x, back.size.x - BAR * S.LEAN):      # a long title: the arrow alone says it
+				back.word = ""
+				back.size.x = 96.0
+			back.queue_redraw()
+			bar.back_w = back.size.x - BAR * S.LEAN
+			bar.place()
+		var m := 36.0 if wide else 20.0
+		var goh := clampf(s.y * 0.14, 98.0, 106.0)      # 48 dp at the least
+		var gow := minf(s.x - m * 2.0, 460.0 if wide else 680.0)
+		var foot := s.y - goh - (26.0 if wide else 34.0)       # where the big button stands
+		# ---- Races / Multiplayer: three slanted photos
+		for id in ["modes", "multi"]:
+			if not screens.has(id):
+				continue
+			var ps: Array = screens[id].get_children().filter(func(c): return c is T.PicPanel)
+			var top := BAR + 28.0
+			var room := Vector2(s.x - m * 2.0, s.y - top - 30.0)
+			for i in ps.size():
+				if wide:
+					var k: float = room.y * ps[i].lean
+					var w := (room.x - k - 18.0 * (ps.size() - 1)) / ps.size()
+					ps[i].position = Vector2(m + k / 2.0 + i * (w + 18.0), top)
+					ps[i].size = Vector2(w, room.y)
+				else:
+					var h := (room.y - 20.0 * (ps.size() - 1)) / ps.size()
+					ps[i].position = Vector2(m + h * ps[i].lean / 2.0, top + i * (h + 20.0))
+					ps[i].size = Vector2(room.x - h * ps[i].lean, h)
+		# ---- Championship
+		var st: Control = starts["cup"]
+		st.size = Vector2(gow, goh)
+		st.position = Vector2(s.x - gow - m if wide else (s.x - gow) / 2.0, foot)
+		shelf.position = Vector2(m, BAR + 26.0)
+		shelf.size = Vector2(s.x - m * 2.0, s.y * 0.27 if wide else s.y * 0.27)
+		var y: float = shelf.position.y + shelf.size.y + (16.0 if wide else 22.0)
+		if wide:      # the cup's name stands beside START, the cards have the middle
+			cup_cards.position = Vector2(m, y)
+			cup_cards.size = Vector2(s.x - m * 2.0, foot - y - 18.0)
+			cup_name.position = Vector2(m, foot)
+			cup_name.size = Vector2(s.x - gow - m * 3.0, goh * 0.6)
+			cup_info.position = Vector2(m + 18.0, foot + goh * 0.62)
+			cup_info.size = Vector2(s.x - gow - m * 3.0 - 18.0, goh * 0.38)
+		else:
+			cup_name.position = Vector2(m, y)
+			cup_name.size = Vector2(s.x - m * 2.0, 64.0)
+			cup_info.position = Vector2(m + 14.0, y + 66.0)
+			cup_info.size = Vector2(s.x - m * 2.0 - 14.0, 36.0)
+			cup_cards.position = Vector2(m, y + 112.0)
+			cup_cards.size = Vector2(s.x - m * 2.0, foot - y - 112.0 - 22.0)
+		cup_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		fit(cup_info, 26, cup_info.size.x - 12.0)
+		# ---- Track
+		var ry := BAR + 16.0
+		track_name.position = Vector2(m + 100.0, ry)
+		track_name.size = Vector2(s.x - (m + 100.0) * 2.0, 76.0)
+		fit(track_name, 46, track_name.size.x - 20.0)
+		var aw := minf(s.x / 2.0 - m - 48.0, 330.0)
+		for i in 2:
+			arrows[i].size = Vector2(96, 96)
+			arrows[i].position = Vector2(s.x / 2.0 + (i * 2 - 1) * aw - 48.0, ry - 10.0)
+		var opts: float = foot if wide else foot - 92.0
+		st = starts["track"]
+		st.size = Vector2(gow, goh)
+		st.position = Vector2(s.x - gow - m if wide else (s.x - gow) / 2.0, foot)
+		var ow := (s.x - gow - m * 3.0 - 16.0) / 2.0 if wide else (s.x - m * 2.0 - 12.0) / 2.0
+		var oh := goh if wide else 76.0
+		speed_btns[0].position = Vector2(m, opts)
+		speed_btns[0].size = Vector2(ow, oh)
+		rule_btn.position = Vector2(m + ow + (16.0 if wide else 12.0), opts)
+		rule_btn.size = Vector2(ow, oh)
+		trial_info.position = Vector2(m, opts + (goh / 2.0 - 20.0 if wide else 14.0))
+		trial_info.size = Vector2(ow * 2.0 + 12.0, oh - 14.0)
+		track_cards.position = Vector2(m, ry + 88.0)
+		track_cards.size = Vector2(s.x - m * 2.0, opts - ry - 88.0 - 22.0)
+		# ---- Garage
+		if wide:
+			var pw := clampf(s.x * 0.36, 400.0, 540.0)
+			wear.position = Vector2(s.x - pw - m, BAR + 34.0)
+			wear.size = Vector2(pw, foot - BAR - 34.0 - 26.0)
+			shop_btn.size = Vector2(pw, goh)
+			shop_btn.position = Vector2(s.x - pw - m, foot)
+		else:
+			wear.position = Vector2(m, s.y * 0.5)
+			wear.size = Vector2(s.x - m * 2.0, foot - s.y * 0.5 - 26.0)
+			shop_btn.size = Vector2(gow, goh)
+			shop_btn.position = Vector2((s.x - gow) / 2.0, foot)
+		# ---- Shop
+		var gw: float
+		var gx := m
+		var gy: float
+		var gh: float
+		if wide:
+			gw = s.x * 0.54 - m
+			gy = BAR + 104.0
+			gh = s.y - gy - 24.0
+			plates.cols = 4
+			plates.rows = 3
+			var rx := gx + gw + 40.0
+			var rw := s.x - rx - m
+			car_btn.size = Vector2(rw, goh)
+			car_btn.position = Vector2(rx, foot)
+			need_lbl.position = Vector2(rx, foot - 48.0)
+			need_lbl.size = Vector2(rw, 40.0)
+			car_name.position = Vector2(rx, foot - 48.0 - 72.0)
+			car_name.size = Vector2(rw, 66.0)
+		else:
+			gw = s.x - m * 2.0
+			gy = s.y * 0.45
+			gh = foot - gy - 18.0
+			plates.cols = 4
+			plates.rows = 3
+			car_btn.size = Vector2(gow, goh)
+			car_btn.position = Vector2((s.x - gow) / 2.0, foot)
+			car_name.position = Vector2(m, gy - 74.0 - 40.0 - 66.0)
+			car_name.size = Vector2(gw, 60.0)
+			need_lbl.position = Vector2(m, gy - 74.0 - 40.0)
+			need_lbl.size = Vector2(gw, 38.0)
+		var ox := minf(m, 30.0)          # the arrows stand a little outside the plates
+		var kw := (gw - (98.0 - ox) * 2.0) / 4.0
+		for i in kind_btns.size():
+			kind_btns[i].size = Vector2(kw, 98.0)
+			kind_btns[i].position = Vector2(gx + 98.0 - ox + i * kw, gy - 100.0)
+		for i in 2:
+			car_arrows[i].custom_minimum_size = Vector2(98, 98)
+			car_arrows[i].size = Vector2(98, 98)
+			car_arrows[i].position = Vector2(gx - ox if i == 0 else gx + gw - 98.0 + ox, gy - 100.0)
+		plates.position = Vector2(gx, gy)
+		plates.size = Vector2(gw, gh)
+		plates.place()
+		plates.open_at(car_i)
+		fit(need_lbl, 26, need_lbl.size.x - 12.0)
+		_aim()
+
+	func _place_landing(s: Vector2, wide: bool) -> void:
 		var cw := minf(s.x * 0.36, 480.0) if wide else minf(s.x - 48.0, 620.0)
 		var x := s.x - cw - s.x * 0.06 if wide else (s.x - cw) / 2.0
 		var y := s.y * 0.3 if wide else s.y * 0.5
@@ -1029,6 +1069,15 @@ class Menu extends Base:
 		icons.position = Vector2(x, y + 244.0)
 		icons.size = Vector2(cw, 96)
 		title_lbl.visible = hero.pic == null   # the picture carries its own title
+		if hero.pic != null:      # where the painted title is, for the layout check (nothing is drawn by this)
+			if painted == null:
+				painted = TextureRect.new()
+				painted.name = "TitleArt"
+				painted.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				title_lbl.get_parent().add_child(painted)
+			var pr: Rect2 = hero.pic_rect()
+			painted.position = pr.position + pr.size * Vector2(0.18, 0.08)
+			painted.size = pr.size * Vector2(0.65, 0.3)
 		if hero.pic != null:
 			# The owner's picture: its title and karts stay clear. On a wide screen the buttons sit over the
 			# empty road in its lower right corner, Records / Options in its lower left; upright, under it.
@@ -1038,7 +1087,7 @@ class Menu extends Base:
 				x = r.position.x + r.size.x * 0.685
 				y = r.position.y + r.size.y * 0.63
 				var ph := r.size.y * 0.17
-				var sh := r.size.y * 0.115
+				var sh := maxf(r.size.y * 0.115, 98.0)      # 48 dp at the least
 				play_btn.position = Vector2(x, y)
 				play_btn.size = Vector2(cw, ph)
 				race_btn.position = Vector2(x, y + ph + 10.0)
@@ -1061,100 +1110,11 @@ class Menu extends Base:
 				race_btn.position = Vector2(x, y + 148.0)
 				duo_btn.position = Vector2(x + cw / 2.0 + 8.0, y + 148.0)
 				icons.position = Vector2(x, y + 244.0)
-		# The second word is the longer one (MULTIPLAYER): it gets the wider share. A button is never
-		# narrower than its word plus 48 of padding, so the word is shrunk first, then the size set again.
-		var gap := 12.0
+		# The second word is the longer one (MULTIPLAYER): it gets the wider share.
+		var gap := 14.0
 		var rw := (cw - gap) * 0.4
 		var bh := race_btn.size.y
 		race_btn.position.x = x
-		duo_btn.position.x = x + rw + gap
-		fit(race_btn, 30, rw - 52.0)
-		fit(duo_btn, 30, cw - gap - rw - 52.0)
 		race_btn.size = Vector2(rw, bh)
+		duo_btn.position.x = x + rw + gap
 		duo_btn.size = Vector2(cw - gap - rw, bh)
-		# setup slides: doors / the track picture in the middle, the speed word, then START
-		# The flag sits in the top-right corner (as on the kit's cards): under the title it covered the doors on a wide screen.
-		for id in screens:
-			var th: Control = screens[id].get_node_or_null("Thread")
-			if th != null:
-				th.size = Vector2(72, 72)
-				th.position = Vector2(s.x - 72.0 - maxf(24.0, s.x * 0.03), maxf(24.0, s.y * 0.05))
-		var dw := minf(s.x - (220.0 if wide else 28.0), 1000.0)   # upright: the full width, or the words turn tiny
-		for id in ["modes", "multi"]:
-			if not screens.has(id):
-				continue
-			var doors: Control = screens[id].get_node_or_null("Doors")
-			if doors != null:
-				doors.size = Vector2(dw, s.y * 0.38)
-				doors.position = Vector2((s.x - dw) / 2.0, s.y * (0.29 if wide else 0.2))
-				for b in doors.get_children():
-					b.custom_minimum_size.y = s.y * 0.38
-		var sw := minf(s.x * 0.4, 520.0)
-		var bh2 := clampf(s.y * 0.17, 80.0, 104.0)      # big text on a low window: the words need the room
-		for id in ["cup", "track"]:
-			var st: Control = starts[id]
-			st.custom_minimum_size.y = bh2
-			st.size = Vector2(sw, bh2)
-			st.position = Vector2((s.x - sw) / 2.0, s.y - bh2 - s.y * 0.05)
-		var by: float = starts["track"].position.y - 70.0
-		var hw := minf(s.x * 0.5 - 24.0, 360.0)
-		speed_btns[0].size = Vector2(hw, 72)
-		speed_btns[0].position = Vector2(s.x / 2.0 - hw - 6.0, by)
-		rule_btn.size = Vector2(hw, 72)
-		rule_btn.position = Vector2(s.x / 2.0 + 6.0, by)
-		trial_info.size = Vector2(s.x - 40.0, 72)
-		trial_info.position = Vector2(20.0, by + 10.0)
-		# one cup: its picture, name, what is in it
-		var cy := s.y * 0.17
-		cup_art.size = Vector2(minf(s.x - (300.0 if wide else 40.0), 1050.0), by - 46.0 - cy)
-		cup_art.position = Vector2((s.x - cup_art.size.x) / 2.0, cy)
-		cup_name.size = Vector2(minf(s.x - 60.0, 900.0), 48)
-		cup_name.position = Vector2((s.x - cup_name.size.x) / 2.0, by - 34.0)
-		cup_info.size = Vector2(minf(s.x - 60.0, 900.0), 36)
-		cup_info.position = Vector2((s.x - cup_info.size.x) / 2.0, by + 20.0)
-		for i in 2:
-			cup_arrows[i].size = Vector2(110, 110)
-			cup_arrows[i].position = Vector2(s.x / 2.0 + (i * 2 - 1) * (minf(s.x / 2.0 - 62.0, cup_art.size.x / 2.0 + 60.0)) - 55.0, cy + cup_art.size.y * (0.5 if wide else 0.3) - 55.0)
-		# the Garage: turntable in the middle, arrows beside it, name, paints, the button
-		var kw := minf((s.x - (300.0 if wide else 40.0)) / 4.0, 220.0)      # wide: clear of the back arrow and the flag
-		for i in kind_btns.size():
-			kind_btns[i].size = Vector2(kw - 20.0, 52)
-			kind_btns[i].position = Vector2(s.x / 2.0 + (i - 2) * kw + 10.0, s.y * 0.155)
-			fit(kind_btns[i], 28, kw - 24.0)
-		# the paints need a row of their own: with them the turntable is lower and the words sit higher
-		var paints := car_kind == "color"
-		var ny := minf(s.y * (0.6 if not paints else 0.5), s.y - bh2 - s.y * 0.05 - (96.0 if not paints else 150.0))
-		var cs := Vector2(minf(s.x * 0.5, s.y * 0.72), minf(s.y * (0.36 if not paints else 0.26), ny - s.y * 0.235 - 4.0))
-		car_box.size = cs
-		car_box.position = Vector2((s.x - cs.x) / 2.0, s.y * 0.235)
-		for i in 2:
-			car_arrows[i].size = Vector2(110, 110)
-			car_arrows[i].position = Vector2(s.x / 2.0 + (i * 2 - 1) * (cs.x * 0.5 + 70.0) - 55.0, s.y * 0.235 + cs.y / 2.0 - 55.0)
-		car_name.size = Vector2(minf(s.x - 80.0, 900.0), 48)
-		car_name.position = Vector2((s.x - car_name.size.x) / 2.0, ny)
-		need_lbl.size = Vector2(minf(s.x - 40.0, 1000.0), 36)
-		need_lbl.position = Vector2((s.x - need_lbl.size.x) / 2.0, ny + 46.0)
-		car_coins.size = Vector2(320, 44)
-		car_coins.position = Vector2(s.x - 320.0 - 110.0 - maxf(24.0, s.x * 0.03), maxf(24.0, s.y * 0.05) + 14.0)
-		if not wide:      # upright the title fills the top: the coins sit over the button
-			car_coins.position = Vector2(s.x / 2.0 - 160.0, s.y - bh2 - s.y * 0.05 - 62.0)
-		car_coins.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if wide else HORIZONTAL_ALIGNMENT_CENTER
-		var sww := minf(s.x - 120.0, 760.0)
-		var sy := ny + 88.0
-		swatches.row = 17 if wide else 9
-		sww = minf(s.x - 120.0, 1000.0 if wide else 760.0)
-		swatches.size = Vector2(sww, minf(130.0, s.y - bh2 - s.y * 0.05 - 8.0 - sy))
-		swatches.position = Vector2((s.x - sww) / 2.0, sy)
-		car_btn.custom_minimum_size.y = bh2
-		car_btn.size = Vector2(sw, bh2)
-		car_btn.position = Vector2((s.x - sw) / 2.0, s.y - bh2 - s.y * 0.05)
-		var nh := maxf(48.0, track_name.get_combined_minimum_size().y)
-		# room for an arrow on each side, and for the name between the picture and the line above START
-		var side := minf(minf(s.y * 0.4, s.x - 200.0), maxf(90.0, by - s.y * 0.17 - nh - 4.0))
-		track_art.size = Vector2(side, side)
-		track_art.position = Vector2((s.x - side) / 2.0, s.y * 0.17)
-		for i in 2:
-			arrows[i].size = Vector2(110, 110)
-			arrows[i].position = Vector2(s.x / 2.0 + (i * 2 - 1) * minf(side * 0.5 + 100.0, s.x / 2.0 - 50.0) - 55.0, s.y * 0.17 + side / 2.0 - 55.0)
-		track_name.size = Vector2(minf(s.x - 80.0, 900.0), 48)
-		track_name.position = Vector2((s.x - track_name.size.x) / 2.0, s.y * 0.17 + side + 4.0)

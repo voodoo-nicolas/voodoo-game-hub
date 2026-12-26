@@ -6,7 +6,7 @@ extends SceneTree
 ## Also: cut<N> (just before shortcut N's bushes) / incut<N> (on it) / slip (in a slipstream) / coins (Coin Rush) / ko
 ## (Knockout, near a gate) / ghost (Time Trial with three ghosts).
 ## car-<id> (your kart is that vehicle, with the astronaut in it).
-## menu:<screen>[:<step>...] = a menu screen: cup:<number>, garage:<kind>:<number>, track:<mode>:<number>, modes, landing, result.
+## menu:<screen>[:<step>...] = a menu screen: cup:<number>, garage, shop:<kind>:<number>, track:<mode>:<number>, modes, landing, result.
 ## bench:<track> instead of a picture = the average and the slowest frame over 6 seconds of racing (no frame limit).
 ## Run it with APPDATA on an empty folder: a race writes prefs and stats. RR_QUALITY=0..2 as in the game.
 
@@ -252,11 +252,15 @@ func _menu(game, p: PackedStringArray, out: String) -> void:
 			game.prefs.track = int(p[3])
 	if p.size() > 2 and p[1] == "cup":
 		game.prefs.cup = int(p[2])
+		game.prefs.cups = {"rookie": 1, "rage": 2, "voyager": 3, "heritage": 1, "longhaul": 4} if p.size() > 3 else {}   # cup:4:won = some cups raced
+	game.prefs.coins = 850
+	if OS.has_environment("RR_SKULL"):
+		game._set_skin("voodoo")
 	if p[1] != "over":
 		game.home.go_screen(p[1])
 	for f in 30:
 		await process_frame
-	if p.size() > 3 and p[1] == "garage":
+	if p.size() > 3 and p[1] == "shop":
 		m._pick_kind(p[2])
 		m._step_car(int(p[3]) - m.car_i)
 	if p.size() > 2 and p[1] == "cup":

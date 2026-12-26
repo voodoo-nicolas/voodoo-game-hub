@@ -11,7 +11,9 @@ start). Everything is original: own item names and looks, own tracks, own driver
 | `road_rage_tracks.gd` | the 6 tracks as DATA (control points, width, edge kind, grip, pads, box rows, mud) + `build()` -> evenly spaced centre-line samples (2 m) shared by engine and world; `CUPS` |
 | `road_rage_engine.gd` | the race, pure logic: `setup(track, humans, speed_class, solo)`, `step(dt)`, `events`; karts (`Kart`), items, computer drivers, places |
 | `road_rage_world.gd` | 3D: road ribbon, kerbs, shoulders, barriers, banks, arch, pads, boxes, scenery per theme (MultiMesh), `KartView`, items on the road, chase cameras |
-| `road_rage_game.gd` | modes, input (Pad / keys / split-screen touch), `Hud`, `TouchPad`, `ResultCard`, sounds, saving, stats, kit cfg |
+| `road_rage_game.gd` | modes, input (Pad / keys / split-screen touch), `TouchPad`, sounds, saving, stats, kit cfg |
+| `road_rage_hud.gd` / `road_rage_result.gd` | what a player sees over the race / the card after it (2026-12-26) |
+| `road_rage_style.gd` / `road_rage_tiles.gd` | the look (letters, slanted strips, buttons, stage) / the drawn menu parts (2026-12-26) |
 | `road_rage_audio.gd` | engines, tyres, wind, gravel, boosts (2026-12-26, below) |
 | `road_rage_fx.gd` | shaders, horizon, trackside things, air, `fading()`, far-away meshes (2026-12-26, below) |
 | `road_rage_carousel.gd` | menus on `menu_carousel.gd` (map: `games/road_rage/MENU_MAP.md`) |
@@ -24,7 +26,7 @@ start). Everything is original: own item names and looks, own tracks, own driver
 - **Driving**: velocity is kept as a vector; sideways slide dies at `GRIP` x the track's grip (`DRIFT_GRIP` while
   drifting), so ice and drifts slide by themselves. Drift turn rate = `DRIFT_BASE +- DRIFT_RANGE` by steering;
   charge levels `DRIFT_LEVELS` -> `TURBO_TIME`. Slipstream: 1.4 s within 3-18 m behind a kart, in line.
-  Rocket start: throttle first pressed 0.15-0.9 s before GO; held more than 2.2 s = wheelspin.
+  The start: see "Round D" at the end (rev counter; before 2026-12-26: throttle 0.15-0.9 s before GO).
 - **Items** (`ITEM_ODDS`, rows leader / front / middle / back / last): Nitro, Triple Nitro, Seeker, Bouncer, Oil Slick,
   Decoy Crate, Bubble Shield, RAGE (autopilot, invincible, 1.5x speed), Storm (everyone ahead), Skyfall (the leader).
 - **Computer drivers**: aim at a point ahead on a wandering lane, brake for the tightest bend in sight, drift long
@@ -249,3 +251,30 @@ races), `test_road_rage_online.gd` (three phones). One after another on a busy P
   one shows its racer: six used to hide it (pickup, hot rod, bus, monster truck, tank, saucer). A new vehicle must too.
 - Cost: 7,000-21,000 triangles with wheels and driver (the kart: 17,000). Computer drivers stay in plain karts.
 - Pictures: `shot_road_rage.gd` `<track>:<s>:car-<id>` = your kart is that vehicle, seen from behind in a race.
+
+## Round D (2026-12-26, owner: checkpoints, revs, lights, "make them look like a professional race would look")
+Reference pictures: `D:/Dev/minigame art/road rage/` 1 shop, 2 garage, 3 race screen, 4 course selection. Used as
+direction only (no names, logos or art of the games they come from).
+- **Cups = regions** (`CUPS`, `"region"`): three races each, 2-4 laps, gentlest first (Countryside, Beach, Desert, Sakura,
+  Rome, Snow, City, Lava, Sky); the last, Grand Prix, has a track of every region (nine races, 2 laps). Nowhere to fall
+  off before the eighth cup (test). Cup ids are save keys and were kept. The long tours (`TOURS`) belong to no cup.
+  Eleven new tracks (ids 20-30). A cup race's laps come from `race_of()`.
+- **The road never lies under the ground** (`build()` clamps small dips, lifts the track for deep ones): that was the
+  short black stretch in the neon city.
+- **Crates**: `rbox()` winds its faces both ways, so any material on it needs `CULL_DISABLED`, or sides are missing.
+- **The start**: `Kart.rev` (0.12 idle .. 1) climbs with the throttle on the grid (`REV_UP` / `REV_DOWN`). In the yellow
+  (`REV_YELLOW` .. `REV_RED`) at GO = rocket start (event value 2 near the middle); touched the red at any moment =
+  `cooked`: the engine floods, 1.3 s without power. The computer still rolls dice. The needle follows the gears later
+  (`_needle`, `gear_of`), only for people's karts.
+- **Checkpoints**: `track.checks` (2-7 a lap), event `["check", id, [number, seconds behind the first one through]]`; blue
+  arches in the world, bars on the map, a floating marker, the gap on screen. Not in a Knockout (its red gates count).
+- **Coin Rush**: one lap against `coin_secs()` (30-90 s by length); it ends at the line.
+- **Race screen** (`road_rage_hud.gd`): strips in the upper corners, round map and rev counter in the lower ones; with
+  thumbs on the glass (`game.thumbs()`, or `RR_TOUCH=1` for pictures) the two dials move up to the sides. The rev counter
+  waits large in the middle on the grid and flies to its corner at GO. Three red lights one by one, then all green.
+- **Menus**: `games/road_rage/MENU_MAP.md`. `RaceButton.say()` sets a button's word (its `text` stays empty: tests that
+  look for a button's text will not find it). Garage and Shop share one turntable that fills the screen (`_aim()`
+  moves the camera so the kart stands beside the panels).
+- **Pictures** `games/road_rage/pics/`: made by `tools/bake_road_rage.gd` (tracks / cars / racers / cups). Run it again when
+  a track, vehicle or cup changes its look, or is added: a missing picture leaves a plain dark card.
+- **Shop shows no speed figures** although the reference has them: every vehicle drives the same.
