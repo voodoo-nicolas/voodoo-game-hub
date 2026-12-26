@@ -12,6 +12,8 @@ start). Everything is original: own item names and looks, own tracks, own driver
 | `road_rage_engine.gd` | the race, pure logic: `setup(track, humans, speed_class, solo)`, `step(dt)`, `events`; karts (`Kart`), items, computer drivers, places |
 | `road_rage_world.gd` | 3D: road ribbon, kerbs, shoulders, barriers, banks, arch, pads, boxes, scenery per theme (MultiMesh), `KartView`, items on the road, chase cameras |
 | `road_rage_game.gd` | modes, input (Pad / keys / split-screen touch), `Hud`, `TouchPad`, `ResultCard`, sounds, saving, stats, kit cfg |
+| `road_rage_audio.gd` | engines, tyres, wind, gravel, boosts (2026-12-26, below) |
+| `road_rage_fx.gd` | shaders, horizon, trackside things, air, `fading()`, far-away meshes (2026-12-26, below) |
 | `road_rage_carousel.gd` | menus on `menu_carousel.gd` (map: `games/road_rage/MENU_MAP.md`) |
 
 ## How it works
@@ -170,3 +172,34 @@ the pick-up, soft while held). Only the look: position and size are as before.
 Sharpness: the Garage view and, on quality 2, the race views set `scaling_3d_scale` to the menu zoom
 (the menus are drawn larger than their own units on big windows). Review runs of locked tracks need
 `HUB_DEMO=0`.
+
+## Car sounds (2026-12-26, owner: "whats missing is car noises ... revving of an engine, squealing tires")
+- **Made, not recorded**: `tools/road_rage_sounds.py` computes 15 files into `games/road_rage/sfx/` (the shared
+  library has no car sounds). `--check` measures loudness and every loop's seam. A loop's firing frequency there
+  = `REF` in `road_rage_audio.gd`: change both.
+- **`road_rage_audio.gd`** reads the karts every frame; the engine knows nothing about sound. `Revs` = revs from speed
+  through `GEARS`; on the grid the throttle revs freely, and with "Accelerate by itself" on the engine blips alone.
+  `Voice` (each person on this device) = four engine loops crossfaded by revs + one for a closed throttle + squeal +
+  gravel (off the road, mud, kerbs) + wind. `Rival` = 3D players on the kart, the 3 nearest within 55 m, own doppler.
+- Per vehicle `CAR_PITCH` (a tank growls, a saucer whines). Hovering vehicles and snow do not squeal.
+- Everything is on the SFX bus at the "game" volume. `tools/rec_road_rage.gd` records a race headless to a WAV.
+
+## Second look pass (2026-12-26, owner: "make the graphics better"; "when something wears off, it starts to fade")
+- **Speed first**: on the owner's PC (UHD 600) the scenery's triangles, not the pixels, took the time. `_place()` now
+  gives every mesh over `THIN_FROM` triangles up to two simpler versions for further off (`Fx.thin`, visibility ranges,
+  heavy ones in groups of `CHUNK_HEAVY`) and ends small things where they are a few dots tall. New scenery through
+  `_scatter` / `_place` gets this for free.
+- **Automatic sharpness**: on weak Intel chips `road_rage_game.gd` (`_tune`, `_tune_sharpness()`) starts the 3D picture
+  at 0.7 and moves it between 0.55 and 0.86 by the measured frame time. Other devices are not touched.
+- **Wearing off**: `Fx.fading(seconds left, span)` = full, then sinking and beating quicker. The shield uses its last
+  3 s (and plays `bubble_out`), RAGE its last 1.8 s (the kart shrinks back too), flames and speed lines the last 0.5 s,
+  oil and decoys the last 3 of their 90 s, a seeker or bouncer its last 0.7 s. The blink after a hit gets steadier.
+  Any new timed effect should use it.
+- **Shaders** (in `road_rage_fx.gd`, no files): road (lines worked out per pixel, glow of the rails on the tar at
+  night), ground (grass or sand detail by theme), bubble. Baked detail: `tools/road_rage_art.py` -> `games/road_rage/art/`
+  (their `.import` files have mipmaps on). A missing picture falls back to the old materials.
+- **New in the world**: hills in three hazy layers (`ridges`), painted clouds, a lower sun on five tracks, tyre stacks
+  and arrow boards on the outside of bends, grandstands with people, start lamps that follow the countdown, bits in the
+  air per theme, headlamp pools at night, a red glow when braking, sparks along a barrier, confetti around the kart at the flag.
+- **Pictures and speed**: `tools/shot_road_rage.gd` (many tracks in one start; `bench:<track>` = frame times). On this PC
+  always `--rendering-method forward_plus`, a hidden desktop, the dummy sound driver and an empty APPDATA.

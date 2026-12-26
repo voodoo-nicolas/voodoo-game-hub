@@ -17,6 +17,7 @@ const Tracks = preload("res://scripts/games/road_rage/road_rage_tracks.gd")
 const Eng = preload("res://scripts/games/road_rage/road_rage_engine.gd")
 const Cars = preload("res://scripts/games/road_rage/road_rage_cars.gd")       # paints and vehicles (looks only)
 const Themes = preload("res://scripts/games/road_rage/road_rage_themes.gd")   # round-3 tracks + the Viral Lap
+const Fx = preload("res://scripts/games/road_rage/road_rage_fx.gd")           # shaders, horizon, trackside, air, fading
 
 const KART_COLORS := [Color("e5392f"), Color("f5c518"), Color("3ed6a0"), Color("3aa0ff"), Color("a35bd6"), Color("9aa3ad")]
 const TURBO_COLORS := [Color("4fc3ff"), Color("ff9a2e"), Color("c86bff")]
@@ -61,13 +62,13 @@ var _lit: StandardMaterial3D
 var _glow: StandardMaterial3D
 var _pad_mat: StandardMaterial3D
 var _box_mat: StandardMaterial3D
-var _floor_mat: StandardMaterial3D
+var _floor_mat: Material          # a ground shader, or a drifting picture (lava, clouds, sea)
 var _wheel_mesh: ArrayMesh
 ## 2 = a PC with a real graphics card, 1 = phones and weak built-in chips, 0 = the web build.
 ## RR_QUALITY in the environment overrides it (review shots).
 var quality := 2
 var _car: StandardMaterial3D        # vehicles: the same vertex colours, with a shine
-var _ground: StandardMaterial3D     # shoulders, banks: vertex colour x a grain
+var _ground: Material                # shoulders, banks: vertex colour x a grain
 var _grain: ImageTexture
 var _blob: ImageTexture             # a soft round spot (shadows under karts, dust)
 var _box_mesh: ArrayMesh            # the item box
@@ -78,6 +79,9 @@ static var _sky_cache := {}         # "day" / "night" -> ImageTexture
 var _env: Environment
 var _sun: DirectionalLight3D
 var _obj_meshes := {}
+var start_lamps: Array = []   # the three lamps on the start arch (materials)
+var _air: CPUParticles3D = null
+var _atlas_before := -1       # the sun-shadow picture's size before this game made it smaller
 var _sectors: Array = []    # the Viral Lap: one palette per stretch (empty on every other track)
 var _now: Dictionary = {}   # the sky / light / fog showing now (eased towards the stretch the camera is in)
 
@@ -140,6 +144,14 @@ func _ready() -> void:
 		_env.glow_bloom = 0.0
 		_env.glow_hdr_threshold = 1.05
 		_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+		# only the brightest parts bloom, in fewer steps: a third of the cost on a weak chip
+		if quality == 1:
+			for lv in 7:
+				_env.set_glow_level(lv, 1.0 if lv in [2, 4] else 0.0)
+	# a little more depth and colour over the whole picture
+	_env.adjustment_enabled = true
+	_env.adjustment_contrast = 1.07
+	_env.adjustment_saturation = 1.16
 	we.environment = _env
 	add_child(we)
 	_sun = DirectionalLight3D.new()
@@ -153,6 +165,9 @@ func _ready() -> void:
 	_sun.shadow_opacity = 0.62
 	_sun.shadow_blur = 1.2
 	add_child(_sun)
+	if quality == 1:   # half the size: the shadows of six karts do not need more
+		_atlas_before = int(ProjectSettings.get_setting_with_override("rendering/lights_and_shadows/directional_shadow/size"))
+		RenderingServer.directional_shadow_atlas_set_size(2048, true)
 	_wheel_mesh = _make_wheel()
 	_box_mesh = _make_box_mesh()
 	var fst := new_st()
@@ -177,6 +192,15 @@ func _ready() -> void:
 	_puff_mesh.size = Vector2(1.0, 1.0)
 	_clod_mesh = BoxMesh.new()
 	_clod_mesh.size = Vector3.ONE * 0.1
+
+func _exit_tree() -> void:
+	if _atlas_before > 0:
+		RenderingServer.directional_shadow_atlas_set_size(_atlas_before, bool(ProjectSettings.get_setting_with_override("rendering/lights_and_shadows/directional_shadow/16_bits")))
+		_atlas_before = -1
+
+## Is it dark on this track (the lines, boards and headlamps change)?
+func is_night() -> bool:
+	return track.theme in ["city", "lava"] or _voodoo() or float(pal.sun_e) < 1.0
 
 ## The grain of grass, sand, snow and tarmac: a grey picture near white that tiles, laid over the
 ## ground's own colour (bigger blotches plus a fine speckle).
@@ -530,10 +554,15 @@ func load_race(p_engine) -> void:
 	_now = (pal as Dictionary).duplicate()
 	_apply_sky(_now)
 	_sky_cover()
+	var gm := Fx.ground_material(self, Color.WHITE)
+	if gm != null:
+		_ground = gm
 	_build_road()
 	_build_floor()
 	_build_scenery()
+	Fx.furniture(self)
 	_build_backdrop()
+	_air = Fx.air(self)
 	for b in engine.boxes:
 		var mi := _item_box(_box_mat)
 		mi.position = (b.pos as Vector3) + Vector3(0, 1.3, 0)
@@ -590,10 +619,17 @@ func _apply_sky(p: Dictionary) -> void:
 	_env.fog_light_color = p.fog
 	_env.fog_density = p.fog_d
 	_sun.light_color = p.sun
-	_sun.light_energy = float(p.sun_e) * (1.0 if night else 0.92)
+	# a lower sun by day: longer shadows, sides that catch the light (it stood at 52 degrees everywhere)
+	var high: float = {"meadow": 31.0, "desert": 33.0, "japan": 36.0, "france": 38.0, "newyork": 40.0}.get(str(track.theme), 46.0)
+	_sun.rotation_degrees.x = -high
+	_sun.light_energy = float(p.sun_e) * (1.0 if night else 0.92) * pow(sin(deg_to_rad(52.0)) / sin(deg_to_rad(high)), 0.6)
+	# by day nothing in the scene shines brighter than white, so a weak chip can skip the bloom
+	_env.glow_enabled = quality == 2 or (quality == 1 and (night or not _sectors.is_empty()))
 	if not _sectors.is_empty():   # the Viral Lap: its stars fade out over the stretches by day
 		sky.sky_cover_modulate = Color.WHITE * clampf(1.0 - (p.sky as Color).get_luminance() * 5.0, 0.0, 1.0)
-	if _floor_mat != null and _floor_mat.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
+	if _floor_mat is ShaderMaterial:
+		(_floor_mat as ShaderMaterial).set_shader_parameter("tint", p.ground)
+	elif _floor_mat != null and _floor_mat.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
 		_floor_mat.albedo_color = p.ground
 
 ## The ground colours at sample i: the track's own, or on the Viral Lap those of the stretch it is
@@ -617,6 +653,8 @@ func _sky_cover() -> void:
 	var sky: ProceduralSkyMaterial = _env.sky.sky_material
 	var night: bool = (pal.sky as Color).get_luminance() < 0.2
 	var key := "night" if night else "day"
+	if not night and not _sky_cache.has(key) and Fx.art("clouds") != null:
+		_sky_cache[key] = Fx.art("clouds")   # painted heaps (tools/road_rage_art.py); the noise below is the spare
 	if not _sky_cache.has(key):
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 99
@@ -653,7 +691,7 @@ func _sky_cover() -> void:
 					img.set_pixel(x, y, Color(c, c, c))
 		_sky_cache[key] = ImageTexture.create_from_image(img)
 	sky.sky_cover = _sky_cache[key]
-	sky.sky_cover_modulate = Color(0.9, 0.9, 1.0) if night else (pal.hz as Color).lerp(Color.WHITE, 0.6) * 0.5
+	sky.sky_cover_modulate = Color(0.9, 0.9, 1.0) if night else (pal.hz as Color).lerp(Color.WHITE, 0.6) * 0.62
 
 ## Hills (or a skyline, or crags) all round, far off, in the haze: the land no longer ends in a ruler line.
 func _build_backdrop() -> void:
@@ -679,6 +717,9 @@ func _build_backdrop() -> void:
 		base = Color("8fa3bd") if theme == "snow" else Color("5f7a66")
 	if _voodoo():
 		base = base.darkened(0.6).lerp(Color("2a0f3a"), 0.3)
+	if theme not in ["city", "newyork", "viral"]:
+		Fx.ridges(self, mid, rad, base)   # (before: 40 round hills or cones, one flat colour each)
+		return
 	var n := 40
 	for i in n:
 		var a := TAU * (i + rng.randf_range(-0.3, 0.3)) / n
@@ -698,6 +739,13 @@ func _build_backdrop() -> void:
 			ball(st, Transform3D(Basis.from_scale(Vector3(rng.randf_range(1.8, 3.2), 1.0, rng.randf_range(1.8, 3.2))), c), h, col, 9, 4)
 	var mi := _mesh(st, _lit)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if theme != "newyork":     # lights in the far windows
+		var win := new_st()
+		for i in 420:
+			var a := rng.randf() * TAU
+			var q := Vector3(mid.x + cos(a) * rad * 0.93, rng.randf_range(4.0, 70.0), mid.y + sin(a) * rad * 0.93)
+			box(win, Transform3D(Basis(Vector3.UP, -a), q), Vector3(0.4, rng.randf_range(1.0, 2.2), rng.randf_range(1.0, 3.0)), ([Color("ffd86b"), Color("6be3ff"), Color("ff6bd0")][i % 3] as Color).darkened(rng.randf_range(0.2, 0.6)))
+		_mesh(win, _glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## An item box: a rounded crystal cube with a "?" on every side. `mat` colours it (the real ones
 ## run through the rainbow; a Decoy Crate stays a touch too red).
@@ -849,39 +897,44 @@ func _build_road() -> void:
 	for z in track.mud:
 		var c := _edge(int(z.i), float(z.d), 0.05)
 		cyl(lit, Transform3D(Basis.IDENTITY, c - Vector3(0, 0.02, 0)), float(z.r), float(z.r) * 0.9, 0.03, pal.mud, 12)
-	# the road's own look: grainy tarmac, darker where the wheels run, white edge lines and a dashed
-	# middle (before the look pass: a 64 x 64 picture of flat tarmac)
-	var tw := 128
-	var th := 256
-	var img := Image.create(tw, th, false, Image.FORMAT_RGB8)
-	var base: Color = pal.road
-	var rr := RandomNumberGenerator.new()
-	rr.seed = 31
-	for y in th:
-		for x in tw:
-			var u := float(x) / (tw - 1)
-			var c := base.darkened(0.1 * rr.randf())
-			if rr.randf() < 0.03:
-				c = base.lightened(0.16)      # a pale stone in the tar
-			if track.theme == "tropical":   # planks
-				c = base.darkened(0.1 * float((y / 32 * 5 + x / 32) % 3) / 2.0 + (0.3 if y % 32 < 2 else 0.0) + 0.05 * rr.randf())
-			else:
-				# two worn lanes
-				var lane := maxf(0.0, 1.0 - absf(absf(u - 0.5) - 0.2) / 0.11)
-				c = c.darkened(0.12 * lane)
-				var line: bool = u < 0.035 or u > 0.965 or (absf(u - 0.5) < 0.012 and y < th * 15 / 32)
-				if line and u > 0.012 and u < 0.988:
-					c = (Color("f2f2f2") if track.edge != "fall" else base.lightened(0.5)).darkened(0.08 * rr.randf())
-			img.set_pixel(x, y, c)
-	img.generate_mipmaps()
-	var road_mat := StandardMaterial3D.new()
-	road_mat.albedo_texture = ImageTexture.create_from_image(img)
-	road_mat.roughness = 0.85
-	road_mat.metallic_specular = 0.25    # a low sun glints off the tar
-	road_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	road_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var road_mat: Material = Fx.road_material(self)   # 2026-12-26: a shader; the painted picture below is for planks
+	if road_mat == null:
+		# the road's own look: grainy tarmac, darker where the wheels run, white edge lines and a dashed
+		# middle (before the look pass: a 64 x 64 picture of flat tarmac)
+		var tw := 128
+		var th := 256
+		var img := Image.create(tw, th, false, Image.FORMAT_RGB8)
+		var base: Color = pal.road
+		var rr := RandomNumberGenerator.new()
+		rr.seed = 31
+		for y in th:
+			for x in tw:
+				var u := float(x) / (tw - 1)
+				var c := base.darkened(0.1 * rr.randf())
+				if rr.randf() < 0.03:
+					c = base.lightened(0.16)      # a pale stone in the tar
+				if track.theme == "tropical":   # planks
+					c = base.darkened(0.1 * float((y / 32 * 5 + x / 32) % 3) / 2.0 + (0.3 if y % 32 < 2 else 0.0) + 0.05 * rr.randf())
+				else:
+					# two worn lanes
+					var lane := maxf(0.0, 1.0 - absf(absf(u - 0.5) - 0.2) / 0.11)
+					c = c.darkened(0.12 * lane)
+					var line: bool = u < 0.035 or u > 0.965 or (absf(u - 0.5) < 0.012 and y < th * 15 / 32)
+					if line and u > 0.012 and u < 0.988:
+						c = (Color("f2f2f2") if track.edge != "fall" else base.lightened(0.5)).darkened(0.08 * rr.randf())
+				img.set_pixel(x, y, c)
+		img.generate_mipmaps()
+		var pic_mat := StandardMaterial3D.new()
+		pic_mat.albedo_texture = ImageTexture.create_from_image(img)
+		pic_mat.roughness = 0.85
+		pic_mat.metallic_specular = 0.25    # a low sun glints off the tar
+		pic_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		pic_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		road_mat = pic_mat
 	_mesh(road, road_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_mesh(lit, _lit)
+	var walls := _mesh(lit, _lit)
+	if quality < 2:   # drawing the whole lap's barriers into the shadow again is not worth it on a weak chip
+		walls.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mesh(glow, _glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if edge == "grass":
 		_mesh(gnd, _ground).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -894,6 +947,7 @@ func _build_floor() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(2400, 2400)
 	mi.mesh = pm
+	var ground_look := Fx.ground_material(self, pal.ground) if track.theme not in ["lava", "sky", "tropical"] else null
 	_floor_mat = StandardMaterial3D.new()
 	_floor_mat.albedo_color = pal.ground
 	_floor_mat.roughness = 1.0
@@ -924,6 +978,8 @@ func _build_floor() -> void:
 		_floor_mat.uv1_scale = Vector3(40, 40, 1)
 		_floor_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if ground_look != null:
+		_floor_mat = ground_look
 	mi.material_override = _floor_mat
 	mi.position.y = float(pal.floor) - (0.0 if track.edge != "fall" else 0.0)
 	_root.add_child(mi)
@@ -963,7 +1019,11 @@ func _scatter(mesh_lit: SurfaceTool, mesh_glow: SurfaceTool, every: int, chance:
 ## One mesh (a lit part and / or a glowing part) at many places. The places come in the order of the
 ## lap, so they are cut into groups of neighbours: a group out of sight is not drawn at all.
 ## (Before the look pass: one MultiMesh for all of them, always drawn whole.)
+## 2026-12-26: a heavy mesh (over THIN_FROM triangles) is cut into smaller groups and has a simpler
+## version for further off (Fx.thin), and small things end where they are only a few dots tall.
 const CHUNK := 40
+const CHUNK_HEAVY := 10
+const THIN_FROM := 90
 func _place(mesh_lit: SurfaceTool, mesh_glow: SurfaceTool, xfs: Array) -> void:
 	if xfs.is_empty():
 		return
@@ -973,20 +1033,48 @@ func _place(mesh_lit: SurfaceTool, mesh_glow: SurfaceTool, xfs: Array) -> void:
 		var mesh: ArrayMesh = (pair[0] as SurfaceTool).commit()
 		if mesh.get_surface_count() == 0:
 			continue
-		for c0 in range(0, xfs.size(), CHUNK):
-			var count := mini(CHUNK, xfs.size() - c0)
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = mesh
-			mm.instance_count = count
-			for i in count:
-				mm.set_instance_transform(i, xfs[c0 + i])
-			var mmi := MultiMeshInstance3D.new()
-			mmi.multimesh = mm
-			mmi.material_override = pair[1]
-			# scenery throws shadows only where there is power to spare
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if quality == 2 and pair[1] == _lit else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_root.add_child(mmi)
+		var tris := mesh.surface_get_array_len(0) / 3
+		var size := mesh.get_aabb().size
+		var tall := maxf(size.y, maxf(size.x, size.z) * 0.6)
+		# the mesh, a simpler one for the middle distance, a rough one for the far side of the track
+		var big := maxf(size.x, maxf(size.y, size.z))
+		var tiers: Array = [mesh]
+		if tris > THIN_FROM:
+			for cell in [minf(big / 9.0, 0.75), minf(big / 4.6, 2.2)]:
+				var simple := Fx.thin(mesh, cell)
+				if simple != null and simple.surface_get_array_len(0) < (tiers[-1] as ArrayMesh).surface_get_array_len(0) * 0.7:
+					tiers.append(simple)
+		var chunk := CHUNK_HEAVY if tiers.size() > 1 else CHUNK
+		var near_end: float = [22.0, 26.0, 85.0][quality]
+		var mid_end: float = [55.0, 70.0, 220.0][quality]
+		var gone: float = clampf(tall * [45.0, 55.0, 90.0][quality], 45.0, 2000.0) if tall < 9.0 and tiers.size() > 1 else 0.0
+		for c0 in range(0, xfs.size(), chunk):
+			var count := mini(chunk, xfs.size() - c0)
+			var from := 0.0
+			for tier in tiers.size():
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.mesh = tiers[tier]
+				mm.instance_count = count
+				for i in count:
+					mm.set_instance_transform(i, xfs[c0 + i])
+				# distances are measured to the middle of the group
+				var to := 0.0
+				if tier < tiers.size() - 1:
+					to = (near_end if tier == 0 else mid_end) + minf(mm.get_aabb().size.length() * 0.3, [12.0, 14.0, 30.0][quality])
+				elif gone > 0.0:
+					to = maxf(gone, near_end + 60.0)
+				if gone > 0.0 and from >= maxf(gone, near_end + 60.0):
+					break
+				var mmi := MultiMeshInstance3D.new()
+				mmi.multimesh = mm
+				mmi.material_override = pair[1]
+				mmi.visibility_range_begin = from
+				mmi.visibility_range_end = to
+				from = to
+				# scenery throws shadows only where there is power to spare
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if quality == 2 and pair[1] == _lit and tier == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_root.add_child(mmi)
 
 ## A gate across the road at each of `samples`: the mesh's x runs across the road, its origin sits
 ## on the centre line (`sink` lowers it: a tower whose feet stand below a raised road).
@@ -1266,7 +1354,7 @@ func update(dt: float) -> void:
 		mi.position.y = float((engine.boxes[i].pos as Vector3).y) + 1.3 + 0.16 * sin(clock * 2.6 + i * 0.7)
 	_box_mat.albedo_color = Color.from_hsv(fmod(clock * 0.25, 1.0), 0.65, 1.0, 0.78)
 	_pad_mat.albedo_color = _neon().lerp(Color("ff5a1a") if not _voodoo() else Color("b48cff"), 0.5 + 0.5 * sin(clock * 9.0))
-	if _floor_mat != null and _floor_mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+	if _floor_mat is StandardMaterial3D and _floor_mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
 		_floor_mat.uv1_offset = Vector3(clock * 0.02, clock * 0.013, 0)
 	if not _sectors.is_empty() and not cams.is_empty():
 		# the Viral Lap: the sky follows the stretch the first camera's kart is in
@@ -1306,12 +1394,28 @@ func update(dt: float) -> void:
 				node.rotation = Vector3(clock * 1.3, clock * 1.9, 0)
 			_:
 				node.position = Vector3(p.x, float(o.y) + 0.06, p.y)
+		# what is about to run out shrinks away over its last moments (it used to blink out)
+		var left := (90.0 if int(o.kind) in [Eng.OIL, Eng.DECOY] else 7.0) - float(o.t)
+		if int(o.kind) != Eng.SKYFALL:
+			var span := 3.0 if int(o.kind) in [Eng.OIL, Eng.DECOY] else 0.7
+			node.scale = Vector3.ONE * clampf(left / span, 0.05, 1.0)
 	for id in obj_nodes.keys():
 		if not seen.has(id):
 			obj_nodes[id].queue_free()
 			obj_nodes.erase(id)
 	for c in cams:
 		_place_camera(c, dt)
+	if _air != null and is_instance_valid(_air) and not cams.is_empty():
+		var cam: Camera3D = cams[0].cam
+		_air.position = cam.position - cam.basis.z * 20.0 + Vector3(0, 1.5, 0)
+	for i in start_lamps.size():
+		# red one by one with 3, 2, 1; all green from GO until the field has gone
+		var c := Color(0.16, 0.05, 0.05)
+		if engine.t >= 0.0 and engine.t < 6.0:
+			c = Color(0.25, 1.5, 0.4)
+		elif engine.t < 0.0 and engine.t >= -3.0 + i:
+			c = Color(1.7, 0.22, 0.16)
+		start_lamps[i].albedo_color = c
 
 func _make_obj(kind: int) -> Node3D:
 	var node := Node3D.new()
@@ -1458,6 +1562,11 @@ class KartView extends Node3D:
 	var sparks: Array = []
 	var bubble: MeshInstance3D
 	var aura: MeshInstance3D
+	var beam: MeshInstance3D = null
+	var brake_glow: MeshInstance3D = null
+	var bubble_in := 0.0      # the bubble blows up when it comes, 0..1
+	var rage_in := 0.0        # the same for RAGE; both sink back when they wear off
+	var scrape := 0.0         # seconds of sparks left after rubbing a barrier
 	var shadow: MeshInstance3D
 	var spark_mat: StandardMaterial3D
 	var spin := 0.0
@@ -1516,8 +1625,11 @@ class KartView extends Node3D:
 		dirt.material_override = dirt_mat
 		dirt.position = Vector3(0, 0.15, 1.2)
 		tilt.add_child(dirt)
-		bubble = _sphere(1.9, Color(0.4, 0.9, 1.0, 0.3))
-		aura = _sphere(2.1, Color(1.0, 0.15, 0.1, 0.35))
+		bubble = _sphere(1.9, Fx.bubble_material(false))
+		aura = _sphere(2.1, Fx.bubble_material(true))
+		if world.is_night() and world.track.theme != "viral":     # headlamps: a warm pool on the road in front
+			beam = _pool(Vector2(4.4, 8.5), Color(1.0, 0.88, 0.6, 0.26), -4.6)
+		brake_glow = _pool(Vector2(2.6, 2.4), Color(1.0, 0.12, 0.08, 0.7), 2.1)
 		shadow = MeshInstance3D.new()
 		var pm := PlaneMesh.new()
 		pm.size = shadow_size * 1.35
@@ -1533,6 +1645,24 @@ class KartView extends Node3D:
 		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		shadow.position.y = 0.09
 		add_child(shadow)
+
+	## Light lying on the road: a soft spot `z` metres behind (+) or in front (-) of the kart.
+	func _pool(size: Vector2, col: Color, z: float) -> MeshInstance3D:
+		var mi := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = size
+		mi.mesh = pm
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.albedo_texture = world._blob
+		m.albedo_color = col
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3(0, 0.11, z)
+		add_child(mi)
+		return mi
 
 	## A cloud of soft puffs behind the rear axle that grow and fade (dust, smoke).
 	func _puffs(amount: int, life: float, size0: float, size1: float, rise: float) -> CPUParticles3D:
@@ -1612,18 +1742,14 @@ class KartView extends Node3D:
 			wn.get_child(0).rotation.x = -spin
 		tilt.position.y = (0.45 + 0.12 * sin(world.clock * 2.4)) if hover else 0.0
 
-	func _sphere(r: float, col: Color) -> MeshInstance3D:
+	func _sphere(r: float, m: Material) -> MeshInstance3D:
 		var mi := MeshInstance3D.new()
 		var sm := SphereMesh.new()
 		sm.radius = r
 		sm.height = r * 2.0
-		sm.radial_segments = 12
-		sm.rings = 6
+		sm.radial_segments = 28      # (12 x 6: its outline showed corners)
+		sm.rings = 14
 		mi.mesh = sm
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = col
 		mi.material_override = m
 		mi.position.y = 0.8
 		mi.visible = false
@@ -1664,7 +1790,9 @@ class KartView extends Node3D:
 			lift += 0.45 + 0.12 * sin(world.clock * 2.4 + id)
 		tilt.position.y = lift
 		tilt.rotation = t_rot
-		tilt.scale = Vector3.ONE * (1.2 if k.rage_t > 0.0 else 1.0)
+		# RAGE grows the kart; over its last second and a half it shrinks back (it snapped)
+		rage_in = move_toward(rage_in, clampf(k.rage_t / 1.5, 0.0, 1.0), dt * 5.0)
+		tilt.scale = Vector3.ONE * (1.0 + 0.2 * rage_in)
 		shadow.visible = k.fall_t <= 0.0
 		spin += k.f * dt / 0.4
 		for i in wheels.size():
@@ -1675,10 +1803,13 @@ class KartView extends Node3D:
 		for fl in flames:
 			fl.visible = fast
 			var flick: float = 0.8 + 0.5 * sin(world.clock * 40.0 + id)
-			fl.scale = Vector3(1.0 + 0.15 * sin(world.clock * 53.0 + id), 1.0 + 0.15 * cos(world.clock * 47.0), flick * (1.5 if k.rage_t > 0.0 else 1.0))
+			# the flame burns down over the last half second of a boost (it used to stop dead)
+			var burn := clampf(maxf(k.boost_t, k.rage_t) / 0.5, 0.12, 1.0)
+			fl.scale = Vector3(1.0 + 0.15 * sin(world.clock * 53.0 + id), 1.0 + 0.15 * cos(world.clock * 47.0), flick * (1.5 if k.rage_t > 0.0 else 1.0)) * Vector3(sqrt(burn), sqrt(burn), burn)
 		var lv: int = k.turbo_level()
 		for p in sparks:
-			p.emitting = k.drift != 0 and k.hop_t <= 0.0
+			p.emitting = (k.drift != 0 and k.hop_t <= 0.0) or scrape > 0.0
+		scrape = maxf(0.0, scrape - dt)
 		spark_mat.albedo_color = TURBO_COLORS[lv - 1] if lv > 0 else Color("fff3c0")
 		# dust, smoke, clods, rubber
 		var moving: bool = absf(k.f) > 5.0 and k.fall_t <= 0.0 and k.flip_t <= 0.0 and not k.gone and not k.finished
@@ -1708,8 +1839,22 @@ class KartView extends Node3D:
 					world.lay_skid(Vector3(q.x, k.y + 0.05, q.y), heading, gone_by + 0.1)
 				skid_from = k.pos
 		skidding = lay
+		if beam != null:
+			beam.visible = k.fall_t <= 0.0 and k.flip_t <= 0.0
+		brake_glow.visible = k.in_brake and k.f > 2.0 and k.fall_t <= 0.0
+		# both glows fade before they end, beating quicker and quicker: you see it coming
 		bubble.visible = k.shield_t > 0.0
+		bubble_in = move_toward(bubble_in, 1.0, dt * 4.0) if bubble.visible else 0.0
+		if bubble.visible:
+			var m: ShaderMaterial = bubble.material_override
+			m.set_shader_parameter("life", Fx.fading(k.shield_t, 3.0) * bubble_in)
+			m.set_shader_parameter("t", world.clock)
+			bubble.scale = Vector3.ONE * (0.55 + 0.45 * bubble_in + 0.12 * sin(bubble_in * PI))
 		aura.visible = k.rage_t > 0.0
 		if aura.visible:
-			aura.scale = Vector3.ONE * (1.0 + 0.08 * sin(world.clock * 22.0))
-		tilt.visible = not (k.safe_t > 0.0 and k.spin_t <= 0.0 and k.flip_t <= 0.0 and int(world.clock * 14.0) % 2 == 0)
+			var m: ShaderMaterial = aura.material_override
+			m.set_shader_parameter("life", Fx.fading(k.rage_t, 1.8))
+			m.set_shader_parameter("t", world.clock)
+			aura.scale = Vector3.ONE * (1.0 + 0.05 * sin(world.clock * 22.0))
+		# safe after a hit: the kart blinks, and stays solid for longer and longer as that wears off
+		tilt.visible = not (k.safe_t > 0.0 and k.spin_t <= 0.0 and k.flip_t <= 0.0 and fmod(world.clock * 7.0, 1.0) < 0.5 * clampf(k.safe_t / 0.9, 0.15, 1.0))

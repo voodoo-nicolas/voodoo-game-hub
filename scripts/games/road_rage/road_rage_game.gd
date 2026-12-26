@@ -25,6 +25,7 @@ const Carousel = preload("res://scripts/games/road_rage/road_rage_carousel.gd")
 ## Home screen + pause menu, copied into this game's folder by `hub.py sync`.
 const HomeKit = preload("res://scripts/games/road_rage/home_kit.gd")
 const SoundLib = preload("res://scripts/games/road_rage/sound_lib.gd")
+const RaceAudio = preload("res://scripts/games/road_rage/road_rage_audio.gd")   # engines, tyres, boosts
 ## How to Play + stats. Not preloaded: older apps may not have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"
@@ -73,9 +74,15 @@ var huds: Array = []      # Hud x2
 var touch: Array = []     # TouchPad x2
 var pause_btn: Button
 var result: Control
-var engine_snd: AudioStreamPlayer
+var audio: RaceAudio      # engines and tyres (before 2026-12-26: engine_snd, one short hum)
 var use_prev := [false, false]
 var _over_tw: Tween
+## Weak built-in chips draw the 3D view smaller than the screen. How much smaller follows the frame time
+## (2026-12-26; it was a fixed 0.6): sharper when there is time to spare, softer when it gets slow.
+var _tune := false
+var _sharp := 0.7
+var _slow := 0.028       # the frame time lately, seconds
+var _tune_t := 0.0
 
 func _ready() -> void:
 	preload("res://scripts/games/road_rage/road_rage_i18n.gd").install(self)
@@ -126,7 +133,8 @@ func _build_ui() -> void:
 		if "Intel" in gpu and ("UHD" in gpu or "HD Graphics" in gpu):
 			v.msaa_3d = Viewport.MSAA_DISABLED
 			v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
-			v.scaling_3d_scale = 0.6
+			v.scaling_3d_scale = _sharp
+			_tune = true
 		vc.add_child(v)
 		boxes.append(vc)
 		views.append(v)
@@ -184,10 +192,10 @@ func _build_ui() -> void:
 	result.visible = false
 	add_child(result)
 	result.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	engine_snd = AudioStreamPlayer.new()
-	engine_snd.bus = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
-	engine_snd.stream = _engine_loop()
-	add_child(engine_snd)
+	audio = RaceAudio.new()
+	audio.game = self
+	add_child(audio)
+	views[0].audio_listener_enable_3d = true    # the chase camera hears the rivals pass
 	resized.connect(_layout_views)
 	_layout_views()
 
@@ -268,24 +276,6 @@ func _draw_pause() -> void:
 func _draw_home_logo(c: Control) -> void:
 	Carousel.draw_flag(c, Rect2(c.size / 2.0 - Vector2(60, 60), Vector2(120, 120)), 0.0)
 
-## The engine's hum: a short saw-ish loop, pitched by speed.
-func _engine_loop() -> AudioStreamWAV:
-	var rate := 22050
-	var n := 2205   # 0.1 s = 9 cycles of 90 Hz
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	for i in n:
-		var ph := fmod(float(i) * 90.0 / rate, 1.0)
-		var v := (ph * 2.0 - 1.0) * 0.5 + sin(ph * TAU * 2.0) * 0.25 + sin(ph * TAU * 0.5) * 0.25
-		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 9000.0))
-	var w := AudioStreamWAV.new()
-	w.format = AudioStreamWAV.FORMAT_16_BITS
-	w.mix_rate = rate
-	w.data = data
-	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	w.loop_end = n
-	return w
-
 # ---------- starting ----------
 
 func start_gp_last() -> void:
@@ -346,6 +336,7 @@ func _begin(p_mode: String, p_track: int) -> void:
 	world.add_camera(my_id, null).make_current()
 	if mode == "versus":
 		world.add_camera(1, views[1]).make_current()
+	audio.start([0, 1] if mode == "versus" else [my_id])
 	started = true
 	racing = true
 	over_shown = false
@@ -602,8 +593,8 @@ func kart_name(id: int) -> String:
 
 func _process(delta: float) -> void:
 	if not started or engine == null or home == null or home.is_home_visible():
-		if engine_snd.playing:
-			engine_snd.stop()
+		if audio.on:
+			audio.stop()
 		return
 	var dt := minf(delta, 0.05)
 	if mode == "online":
@@ -617,9 +608,27 @@ func _process(delta: float) -> void:
 	if mode == "online":
 		_net_frame(dt)
 	world.update(dt)
-	_engine_sound()
+	audio.frame(dt, over_shown)
+	if _tune:
+		_tune_sharpness(delta)
 	if Input.is_action_just_pressed("pad_pause") if InputMap.has_action("pad_pause") else false:
 		_on_pause()
+
+func _tune_sharpness(delta: float) -> void:
+	_slow = lerpf(_slow, minf(delta, 0.15), 0.06)
+	_tune_t += delta
+	if _tune_t < 2.5:
+		return
+	_tune_t = 0.0
+	var want := _sharp
+	if _slow > 0.037:
+		want = maxf(0.55, _sharp - 0.08)
+	elif _slow < 0.022:
+		want = minf(0.86, _sharp + 0.08)
+	if want != _sharp:
+		_sharp = want
+		for v in views:
+			v.scaling_3d_scale = want
 
 func _key(code: int) -> bool:
 	return Input.is_physical_key_pressed(code)
@@ -691,19 +700,6 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		else:
 			_left_shift = e.pressed
 
-func _engine_sound() -> void:
-	var k = engine.kart(my_id)
-	var s = get_node_or_null("/root/Settings")
-	var extra = s.group_db("game") if (s and s.has_method("group_db")) else 0.0
-	if extra == null or not racing or k.finished or get_node_or_null("/root/Sfx") == null:
-		if engine_snd.playing:
-			engine_snd.stop()
-		return
-	engine_snd.volume_db = -22.0 + float(extra)
-	engine_snd.pitch_scale = clampf(0.55 + 1.3 * absf(k.f) / k.top, 0.4, 2.6)
-	if not engine_snd.playing:
-		engine_snd.play()
-
 func _events() -> void:
 	for ev in engine.events:
 		var who := int(ev[1])
@@ -717,16 +713,15 @@ func _events() -> void:
 			"rocket":
 				if h:
 					h.say(tr("ROCKET START!"), GOLD)
-					_sfx("whoosh")
+					audio.nitro(0.8)
 					_stat("Rocket starts")
 			"burnout":
 				if h:
 					h.say(tr("WHEELSPIN!"), RED)
-					_sfx("invalid")
 			"turbo":
 				if h:
 					h.say([tr("MINI-TURBO!"), tr("SUPER TURBO!"), tr("ULTRA TURBO!")][int(ev[2]) - 1], World.TURBO_COLORS[int(ev[2]) - 1])
-					_sfx("whoosh")
+					audio.nitro(0.2 + 0.2 * int(ev[2]))
 					_stat("Mini-turbos")
 			"charge":
 				if h:
@@ -734,10 +729,10 @@ func _events() -> void:
 			"slip":
 				if h:
 					h.say(tr("SLIPSTREAM!"), Color("9be8ff"))
-					_sfx("whoosh")
+					audio.nitro(0.3)
 			"pad":
 				if h:
-					_sfx("whoosh")
+					audio.nitro(0.6)
 			"box":
 				if h:
 					SoundLib.play(self, "reward/coin_plingy", -6.0)
@@ -754,7 +749,13 @@ func _events() -> void:
 					if it in [Eng.SEEKER, Eng.BOUNCER, Eng.SKYFALL]:
 						SoundLib.play(self, "scifi/laser_small", -6.0)
 					elif it in [Eng.NITRO, Eng.TRIPLE]:
-						_sfx("whoosh")
+						audio.nitro(1.0)
+						audio.backfire(-6.0)
+					elif it == Eng.SHIELD:
+						audio.shot("bubble_on")
+					elif it == Eng.RAGE:
+						_sfx("powerup")
+						audio.nitro(1.0)
 					else:
 						_sfx("powerup")
 			"spin", "flip":
@@ -769,10 +770,16 @@ func _events() -> void:
 			"shield_pop":
 				if h:
 					h.say(tr("BLOCKED!"), Color("9be8ff"))
-					_sfx("pickup")
-			"wall", "bump":
-				if h:
-					SoundLib.play(self, "impact/metal_medium", -10.0)
+					audio.shot("bubble_pop")
+				var pk = engine.kart(who)
+				world.blast(pk.pos, pk.y + 0.4, 3.4, Color(0.5, 0.92, 1.0, 0.7))
+			"wall":
+				world.karts[who].scrape = 0.18
+				if h and audio.may_knock():
+					SoundLib.play(self, "impact/plate_heavy", -7.0)
+			"bump":
+				if h or (int(ev[2]) >= 0 and is_mine(int(ev[2]))):
+					SoundLib.play(self, "impact/metal_heavy", -8.0)
 			"fall":
 				if h:
 					_sfx("lose")
@@ -785,6 +792,8 @@ func _events() -> void:
 				if h:
 					h.say(tr("FINISH!"), GOLD)
 					_sfx("win" if engine.kart(who).place <= 3 else "draw")
+				if engine.kart(who).human and who < world.karts.size():
+					World.Fx.confetti(world, world.karts[who])
 			"left":
 				if mode == "online" and engine.kart(who).human:
 					huds[0].say(tr("%s left") % kart_name(who), RED)
@@ -1262,7 +1271,8 @@ class Hud extends Control:
 				var dir := Vector2(cos(a), sin(a))
 				lines.append(c + dir * s.length() * 0.38)
 				lines.append(c + dir * s.length() * 0.62)
-			draw_multiline(lines, Color(1, 1, 1, 0.35) if k.rage_t <= 0.0 else Color(1, 0.3, 0.2, 0.5), 3.0)
+			var ebb := clampf(maxf(k.boost_t, k.rage_t) / 0.5, 0.0, 1.0)   # they thin out as the boost runs down
+			draw_multiline(lines, Color(1, 1, 1, 0.35 * ebb) if k.rage_t <= 0.0 else Color(1, 0.3, 0.2, 0.5 * ebb), 3.0)
 		if flash > 0.0:
 			draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 0.8, flash * 0.6))
 		# lap and clock

@@ -20,17 +20,31 @@ func _check(ok: bool, what: String) -> void:
 
 func _initialize() -> void:
 	var geo_only := "--geo" in OS.get_cmdline_user_args()
-	for ti in Tracks.count():
+	# in parts, side by side: -- --tracks=0-6 / --tracks=7-13 / --rest (no argument = everything)
+	var first := 0
+	var last := Tracks.count() - 1
+	var rest := true
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--tracks="):
+			first = int(a.get_slice("=", 1).get_slice("-", 0))
+			last = mini(last, int(a.get_slice("=", 1).get_slice("-", 1)))
+			rest = false
+		elif a == "--rest":
+			last = -1
+	for ti in range(first, last + 1):
 		_geometry(ti)
 		for sc in (0 if geo_only else 3):
 			_race(ti, sc)
 	if geo_only:
 		quit(0)
 		return
-	_techniques()
-	_items()
-	_garage()
-	_online()
+	if rest:
+		_techniques()
+		_items()
+		_garage()
+		_online()
+		_fading()
+		_sounds()
 	print("ROAD RAGE TEST: ", "OK" if fails == 0 else "%d FAILED" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -332,3 +346,47 @@ func _garage() -> void:
 		for key in ["sky", "hz", "ground", "shoulder", "sun", "sun_e", "fog", "fog_d", "title", "key"]:
 			_check(sc.has(key), "Viral Lap stretch %s lacks %s" % [sc.get("key", "?"), key])
 
+## What wears off sinks towards nothing before it ends, and is full until then.
+func _fading() -> void:
+	var fx = load("res://scripts/games/road_rage/road_rage_fx.gd")
+	_check(fx.fading(8.0, 3.0) == 1.0 and fx.fading(3.0, 3.0) == 1.0, "a fresh bubble is not at full strength")
+	_check(fx.fading(0.0, 3.0) == 0.0, "a bubble that is over still shows")
+	var peak := 1.0
+	for step in 6:      # the strongest moment of each half second is weaker than the one before
+		var here := 0.0
+		for i in 60:
+			here = maxf(here, fx.fading(3.0 - step * 0.5 - (i + 1) / 120.0, 3.0))
+		_check(here < peak + 0.001 and here > 0.0, "the bubble does not sink steadily (part %d: %.2f after %.2f)" % [step, here, peak])
+		peak = here
+	_check(peak < 0.35, "the bubble is still strong in its last half second (%.2f)" % peak)
+
+## Every loop is there and loops; the revs rise through the gears and fall when the throttle closes.
+func _sounds() -> void:
+	var au = load("res://scripts/games/road_rage/road_rage_audio.gd")
+	for n in ["engine_idle", "engine_low", "engine_mid", "engine_high", "engine_off", "tyre_squeal", "gravel", "wind"]:
+		var st = au._load(n, true)
+		_check(st != null and st.loop and st.get_length() > 1.0, "no loop %s" % n)
+	for n in ["nitro", "backfire_1", "backfire_2", "backfire_3", "bubble_on", "bubble_out", "bubble_pop"]:
+		_check(au._load(n, false) != null, "no sound %s" % n)
+	var e := Engine_.new()
+	e.setup(0, 1, 1, true, 1, 5)
+	var k = e.kart(0)
+	var revs = au.Revs.new()
+	e.t = -2.0
+	k.in_gas = true
+	for i in 40:
+		revs.step(k, e, DT, false)
+	_check(revs.rpm > 0.7, "the throttle does not rev the engine on the grid (%.2f)" % revs.rpm)
+	k.in_gas = false
+	for i in 90:
+		revs.step(k, e, DT, false)
+	_check(revs.rpm < 0.1, "the engine does not fall back to idle (%.2f)" % revs.rpm)
+	e.t = 1.0
+	k.in_gas = true
+	var shifts := 0
+	for i in 400:
+		k.f = k.top * minf(i / 300.0, 1.0)
+		revs.step(k, e, DT, false)
+		shifts += int(revs.shifted)
+	_check(shifts == au.GEARS.size() - 2 and revs.gear == au.GEARS.size() - 2, "%d gear changes up to top speed" % shifts)
+	_check(revs.rpm > 0.8 and revs.load_ > 0.9, "not at full song at top speed (%.2f)" % revs.rpm)

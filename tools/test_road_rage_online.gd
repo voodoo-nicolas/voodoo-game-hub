@@ -31,6 +31,7 @@ func _wait(sec: float) -> void:
 		await process_frame
 
 func _run() -> void:
+	OS.set_environment("HUB_DEMO", "0")   # the full game: a demo player may not host or join
 	server = T.FakeServer.new()
 	root.add_child(server)
 	T.FakeRoom.server = server

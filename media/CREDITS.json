@@ -11298,6 +11298,28 @@
    "processed_by": "unchanged"
   },
   {
+   "file": "games/road_rage/sfx/",
+   "what": "Road Rage car sounds: engine (idle, low, mid, high, throttle closed), tyre squeal, gravel, wind, nitro, backfires, bubble (15 files, all computed, no recordings)",
+   "source": "made by code: tools/road_rage_sounds.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-26",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/road_rage/art/",
+   "what": "Road Rage detail pictures: tar, ground, a sky of clouds (3 files, painted by code)",
+   "source": "painted by code: tools/road_rage_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-26",
+   "processed_by": "Claude Code"
+  },
+  {
    "file": "games/hover_duel/models/",
    "what": "Thrust 3D ground marks: leafy trees, pines, rocks, cacti",
    "source": "Ultimate Nature (owner's copy D:/Dev/3d/quaternius/ultimatenature)",
