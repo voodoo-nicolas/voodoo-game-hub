@@ -1,5 +1,5 @@
 {
- "hash": "40f1f6f9f3197e88",
+ "hash": "16bb57995fee3f22",
  "date": "2026-12-26",
  "screens": [
   {
@@ -99,7 +99,7 @@
    "boxes": 2,
    "names": [
     "BONUS ROUND (Button)",
-    "@PanelContainer@2777 (PanelContainer)"
+    "@PanelContainer@5140 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -108,7 +108,7 @@
    "boxes": 2,
    "names": [
     "DONE (Button)",
-    "@PanelContainer@3778 (PanelContainer)"
+    "@PanelContainer@7518 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -209,7 +209,7 @@
    "boxes": 2,
    "names": [
     "BONUS ROUND (Button)",
-    "@PanelContainer@2788 (PanelContainer)"
+    "@PanelContainer@5137 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -218,7 +218,7 @@
    "boxes": 2,
    "names": [
     "DONE (Button)",
-    "@PanelContainer@3808 (PanelContainer)"
+    "@PanelContainer@7514 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -256,8 +256,10 @@
   },
   {
    "id": "track",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
    "run": "PC 1540x720"
   },
   {
@@ -317,15 +319,16 @@
    "boxes": 2,
    "names": [
     "BONUS ROUND (Button)",
-    "@PanelContainer@2795 (PanelContainer)"
+    "@PanelContainer@5146 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "bonus_over",
-   "boxes": 1,
+   "boxes": 2,
    "names": [
-    "DONE (Button)"
+    "DONE (Button)",
+    "@PanelContainer@7531 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }
