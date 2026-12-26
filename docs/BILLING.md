@@ -44,7 +44,7 @@ Play Console entry. Ids: `scripts/common/config.gd` `SOLO` (copy in `tools/hub.p
 | Play app (package) | Product id | Type | Price (owner) |
 |---|---|---|---|
 | Ink Ninja (`com.viral.inkninja`) | `inkninja_unlock` | in-app product, one-time, non-consumable | USD 3.99 |
-| IQ Test (`com.viral.iqtest`) | `iqtest_unlock` | in-app product, one-time, non-consumable | USD 4.99 (owner 2026-12-23) |
+| IQ Test (`com.viral.iqtest`) | `iqtest_unlock` | in-app product, one-time, non-consumable | USD 2.99 (owner 2026-12-26; was 4.99) |
 
 - The app shows the price Play reports; the number above lives in Play Console only.
 - The purchase is confirmed (acknowledged) from the app; nothing goes through `purchase-verify` and nothing is stored

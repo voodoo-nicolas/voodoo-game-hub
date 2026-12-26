@@ -11,7 +11,7 @@ from outside on 2026-12-26: anonymous sign-ins ON, all functions answer, the com
 | Model | one free test, then a ONE-TIME unlock |
 | Free | ONE complete scored test (all sections mixed) with its FULL result, no account; Practice without limit |
 | Full | scored tests without limit, scored one-section tests, the Speed Round |
-| Unlock | in-app product `iqtest_unlock`, bought once, **USD 4.99** (set in Play Console; the app shows Play's price) |
+| Unlock | in-app product `iqtest_unlock`, bought once, **USD 2.99** (owner 2026-12-26; was 4.99) (set in Play Console; the app shows Play's price) |
 | Hub subscribers and comp accounts | full version while subscribed / listed (sign in with the hub account) |
 | Helps | none: a hint would make the score meaningless (Practice shows the answers and reasons) |
 | Leaderboards | kept (owner: "keep boards, flag to chat") |
@@ -73,6 +73,9 @@ BEFORE the import -> OAuth consent screen (scopes `games`, `games_lite`), publis
 -> Achievements > Import `voodoo_iq_achievements.zip` -> Get resources (XML) ->
 `python tools/play_achievements.py ids voodoo_iq <file>`, the XML itself to `solo/voodoo_iq/games-ids.xml` ->
 `python tools/hub.py solo voodoo_iq` -> publish the Play Games project before the release goes out.
+Which Cloud project: a NEW empty one, not the one behind Google sign-in. That sign-in is a web login through Supabase
+(client in project number 686070866747, shared by every Viral app) and has nothing to do with Play Games. Ink Ninja
+has its own too (635190342219); one Cloud project serves one Play Games project.
 A build without the ids works the same and carries no Google Play Games library.
 
 ## Before it works (owner / chat)
@@ -146,7 +149,7 @@ questions).
 
 ## Play Console steps (chat, on the owner's word)
 1. Internal testing: upload the `.aab`. Then Monetize -> Products -> In-app products: create `iqtest_unlock`
-   (one-time), USD 4.99, activate (possible only after a bundle with the billing permission is uploaded).
+   (one-time), USD 2.99, activate (possible only after a bundle with the billing permission is uploaded).
 2. Licence testers; then closed testing (12 testers, 14 days) before production.
 3. Store listing from `store/`; Data safety from the answers above; App access = the reviewer account.
 
