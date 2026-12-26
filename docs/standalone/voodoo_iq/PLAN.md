@@ -1,8 +1,7 @@
 # IQ Test standalone (Google Play, `com.viral.iqtest`)
 
-State 2026-12-23: code and bundle built, **not uploaded** (chat does the Play Console steps on the owner's word).
-**Not phone-tested. The guest test was never run against the live server** (two switches are still off, see
-"Before it works"). Rules: STANDARDS §21, board line "HUB MONEY MODEL, FINAL". Game notes: `docs/claude/voodoo-iq.md`.
+State 2026-12-26: build 2 (replaces b1, which was never uploaded), **not uploaded**. **Not phone-tested.** Server side checked
+from outside on 2026-12-26: anonymous sign-ins ON, all functions answer, the comp-list table exists. See "What build 2 adds". Rules: STANDARDS §21, board line "HUB MONEY MODEL, FINAL". Game notes: `docs/claude/voodoo-iq.md`.
 
 ## Decisions (owner, 2026-12-23)
 | What | Value |
@@ -17,7 +16,8 @@ State 2026-12-23: code and bundle built, **not uploaded** (chat does the Play Co
 | Helps | none: a hint would make the score meaningless (Practice shows the answers and reasons) |
 | Leaderboards | kept (owner: "keep boards, flag to chat") |
 | Ads | none. One first-party door to the hub ("More games" on the home screen; repeated on the unlock screen) |
-| Version | 1.0.0, version code 1 |
+| Google Play achievements | the game's 21 badges, 980 points (owner 2026-12-26: "make sure it has the achievements") |
+| Version | 1.0.0, version code 2 |
 
 ## Go / no-go (skill §1)
 Content depth 4 (9 sections, dozens of question types, made fresh each test) · replay 4 (retests combine, section
@@ -50,7 +50,33 @@ and has no ads) · polish gap 4 · policy risk 4 (no health claims; store text s
 - A guest cannot rank. Signing in (Options -> Account) starts on that account; the guest's result is not moved.
 - Old guests can be cleared with `supabase/checks/iq_guest_cleanup.sql`.
 
+## What build 2 adds (2026-12-26)
+- **Google Play achievements** (same parts as Ink Ninja b3): `play_games/achievements.json` = the game's 21 badges with
+  the same points; import file `play_games/voodoo_iq_achievements.zip`; icons drawn by `tools/iq_ach_icons.gd`.
+  The shared bridge now also sends the badges a game pays itself (`CHALLENGES`: genius medals, Prepper, Fixer);
+  before, only the counter badges would have reached Google.
+- **Delete my account works inside the app** (type DELETE; same server function as the hub). The old button opened a
+  web page whose steps name the hub's Profile screen. **Delete my test data** does the same for a guest.
+- Google / Facebook sign-in: the web page's "Return to the app" button is no longer tied to the hub app
+  (`docs/auth-callback.html`; live once it is on master). With the hub installed too, Android asks which app.
+- **Credits & licences** in Options (engine MIT notice, sounds, fonts): shared, so Ink Ninja's next build gets it too.
+- The unlock button breaks its line instead of running off the screen (Spanish, long local prices); the five pictures of
+  a Top view question stay inside their buttons.
+- Signing out in Options shows at once; the home line no longer offers a free test that is used up or a game that is
+  bought; the home footer shows this app's version, not the hub pack's.
+
+## Google Play achievements: Play Console steps
+Order matters (learned with Ink Ninja): Grow users > Play Games Services > Setup and management > Configuration: link a
+new, empty Google Cloud project -> Edit properties > Manage translations: add Spanish (Latin America) `es-419` and save
+BEFORE the import -> OAuth consent screen (scopes `games`, `games_lite`), published -> Credentials: Android,
+`com.viral.iqtest`, SHA-1 of the app signing key (Play Console > App signing), a second one with the upload key's SHA-1
+-> Achievements > Import `voodoo_iq_achievements.zip` -> Get resources (XML) ->
+`python tools/play_achievements.py ids voodoo_iq <file>`, the XML itself to `solo/voodoo_iq/games-ids.xml` ->
+`python tools/hub.py solo voodoo_iq` -> publish the Play Games project before the release goes out.
+A build without the ids works the same and carries no Google Play Games library.
+
 ## Before it works (owner / chat)
+**Checked 2026-12-26: 1 is on; the table of 3 exists (whether the 33 addresses are loaded cannot be seen from outside).**
 1. **Supabase dashboard**, hub project: Authentication -> Sign In / Providers -> **Allow anonymous sign-ins: ON**.
    Without it the free test answers "Couldn't reach the server" for players with no account.
 2. **Deploy the functions** `session-start item-answer session-finish blitz-submit` (guest + exam code).
@@ -72,10 +98,8 @@ Two ways, both built:
    Needs "Before it works" steps 2-3 first.
 
 ## Sign-in on the phone
-Email + password works inside the app. Google / Facebook sign-in ends on the web page whose "Return to the app"
-link opens the HUB app (`com.viral.gamehub`), not this one: the player switches back by hand (the code is on the
-clipboard). Fixing it needs a second return link on `docs/auth-callback.html` and that page's address in the
-Supabase redirect list: not done. This matters for the comp list: the 33 comp addresses are Google accounts.
+Email + password works inside the app. Google / Facebook sign-in ends on a web page that copies a one-time code; its
+"Return to the app" button opens the Viral app on the phone and the code is read by itself. Not tried on a phone.
 
 ## History
 An earlier build the same day (branch `claude/ink-ninja-standalone-play-89a19e`, commit e7079cd0) had other free
@@ -86,6 +110,9 @@ questions).
 
 ## Data safety form (answers)
 - **Ads: none.** No advertising SDK, no analytics SDK, no crash-report SDK. No advertising ID.
+- **Google Play Games** (only in a build that carries the achievement ids): Google signs the player in by itself at the
+  start. Google lists for its library: gamer profile, achievements, analytics and diagnostics; encrypted in transit.
+  The app itself reads no player name or id.
 - **Collected without an account** (this differs from Ink Ninja): a random guest id, and App activity = the answers,
   timings and results of the tests taken (to make and mark the test). No name, no email, no device id.
 - **With the optional account** (the same Viral account as the hub): email address, display name, user ID;
@@ -95,10 +122,10 @@ questions).
 - Shown to other players on the leaderboards: nickname, age bracket, country, score. No chat, no messages.
 - Purchases: handled by Google Play. Purchase history is not sent to our server.
 - Not shared with third parties, not sold. Encrypted in transit (HTTPS).
-- Deletion: in the app (Options -> Account -> Delete my account) and at
+- Deletion: in the app (Options -> Account -> Delete my account, or Delete my test data for a guest) and at
   https://voodoo-nicolas.github.io/voodoo-game-hub/delete-account.html
-- Privacy policy: https://voodoo-nicolas.github.io/voodoo-game-hub/legal/privacy.html (the hub's; a line naming the
-  standalone games and the guest test should be added to the owner's legal text: proposed, not changed).
+- Privacy policy: https://voodoo-nicolas.github.io/voodoo-game-hub/legal/privacy.html (the hub's; it does not yet
+  name the standalone games, the guest test or Play Games: text ready in `privacy_addition.md`, owner to approve).
 
 ## For chat to double-check against the declared answers
 - **Player-to-player interaction "no"**: the leaderboards show other players' nicknames (free text, 2-18 characters)
@@ -113,7 +140,8 @@ questions).
 - `icon_512.png` and the launcher icons (`solo/voodoo_iq/launcher/`): a square cut of the brain from the owner's
   Landing picture, made by `tools/iq_icons.py` (the picture itself is untouched). **Owner OK needed.**
 - `feature_1024x500.png`: the owner's hub teaser picture scaled to the width (a thin strip off top and bottom).
-- `screenshots/`: real screens from the standalone build's code (question pictures from the earlier build, unchanged screens).
+- `screenshots/`: real screens of build 2, all 1080 wide, made by `tools/shot_solo_iq.gd` (`big` + an items file). The
+  leaderboard names and all scores in them are made up.
 - `listing_en.md`, `listing_es.md`: drafts; **the owner approves the text.**
 
 ## Play Console steps (chat, on the owner's word)
@@ -125,11 +153,12 @@ questions).
 ## Not done / not tested
 - Not phone-tested: the bundle was never installed. Real Play Billing (price, purchase, restore, refund) can only be
   tried from a Play test track; on the PC only test billing ran.
-- The guest sign-in and a guest's test against the live server: never run (anonymous sign-ins are off; functions
-  not deployed). Server logic is covered by a handler test.
+- The guest sign-in and a guest's test against the live server: never run. The switch is on and the functions answer
+  (checked 2026-12-26); `python tools/solo_run.py "" res://tools/test_iq_hub_demo.gd <out> live` runs one and deletes
+  that guest again (it makes a real guest on the server: ask the owner first).
 - The share sheet (Android code through JavaClassWrapper): never run on a phone. PC path (save to Pictures) not run
   either; the picture itself was rendered and checked.
 - Hub-subscriber / comp unlock: not tried live (SQL not run).
 - The intro film plays at every start of the app (as when opened from the hub); skippable. Not changed.
-- No adaptive-icon monochrome layer. No credits screen of its own.
+- No adaptive-icon monochrome layer.
 - The free-test count is per device, not per account.

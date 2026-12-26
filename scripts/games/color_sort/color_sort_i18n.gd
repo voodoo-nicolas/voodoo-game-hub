@@ -219,6 +219,7 @@ const STRINGS := {
 		"The big vial leaks a layer back every few pours.": "El frasco grande devuelve una capa cada pocos vertidos.",
 		"These controls are shared: they change every game that uses the shared controller.": "Estos controles son compartidos: cambian en todos los juegos que usan el mando compartido.",
 		"These settings are app-wide: they change every game.": "Estos ajustes son de toda la app: cambian en todos los juegos.",
+		"Time left: %s": "Tiempo restante: %s",
 		"Time's up!": "¡Se acabó el tiempo!",
 		"Timed levels beaten": "Niveles contrarreloj superados",
 		"Timer": "Cronómetro",

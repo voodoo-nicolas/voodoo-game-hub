@@ -422,6 +422,10 @@ static func report(game_id: String, c: Dictionary) -> bool:
 		if social != null:
 			social.toast("%s  %s: %s  +%d XP" % [str(c.get("icon", "🏅")), _tr("Achievement unlocked!"), _tr(str(c.get("title", id))), xp])
 			social.sync_awards()
+		# a standalone app with Google Play Games: the badge goes there too (play_games.gd)
+		var play_games = (loop as SceneTree).root.get_node_or_null("Store/PlayGames")
+		if play_games != null and play_games.has_method("push_challenges"):
+			play_games.push_challenges(game_id)
 	return true
 
 ## Everything earned so far as [{game, id, title, icon, xp, at}] (unix seconds):

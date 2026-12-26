@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Viral Gaming Hub sign-in</title>
+<title>Viral sign-in</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -35,9 +35,9 @@
     <p id="msg"></p>
     <textarea id="code" readonly style="display:none"></textarea>
     <button id="copy" style="display:none">Copy sign-in code</button>
-    <button id="back" style="display:none; margin-top:10px">Return to Viral Gaming Hub</button>
+    <button id="back" style="display:none; margin-top:10px">Return to the app</button>
     <p class="small" id="hint" style="display:none; margin-top:14px">
-      Then go back to Viral Gaming Hub. It signs you in by itself, or tap
+      Then go back to the app. It signs you in by itself, or tap
       <b>Paste sign-in code</b> on the Account screen. The code works once.
     </p>
   </div>
@@ -56,8 +56,10 @@
   // Android, Play build (2026-11-20): the app opens on viralgaminghub://signin (an exported alias,
   // addons/viral_signin_return); it then reads the copied code itself. Builds without the alias
   // land back here with ?copied=1 instead (no Play Store detour).
+  // 2026-12-26: no package name in the link, because every Viral app (the hub, Ink Ninja, IQ Test...)
+  // has the same alias: with one of them installed it opens, with several Android asks which one.
   const android = /Android/i.test(navigator.userAgent);
-  const backUrl = "intent://signin#Intent;scheme=viralgaminghub;package=com.viral.gamehub;S.browser_fallback_url="
+  const backUrl = "intent://signin#Intent;scheme=viralgaminghub;S.browser_fallback_url="
     + encodeURIComponent(location.origin + location.pathname + "?copied=1") + ";end";
   const showBack = () => {
     if (!android) return;
@@ -68,17 +70,17 @@
   if (copiedBack) {
     $("title").textContent = "Code copied";
     $("title").className = "ok";
-    $("msg").textContent = "Switch back to Viral Gaming Hub. It signs you in by itself.";
+    $("msg").textContent = "Switch back to the app. It signs you in by itself.";
   } else if (error) {
     $("title").textContent = "Sign-in didn't finish";
     $("title").className = "err";
     $("msg").textContent = error.replace(/\+/g, " ") + ". Go back to the app and try again.";
   } else if (linking) {
     $("title").textContent = "Account connected";
-    $("msg").textContent = "Your account is now linked. Go back to Viral Gaming Hub.";
+    $("msg").textContent = "Your account is now linked. Go back to the app.";
   } else if (refresh) {
     $("title").textContent = "Almost done";
-    $("msg").textContent = "Copy your sign-in code, then return to Viral Gaming Hub.";
+    $("msg").textContent = "Copy your sign-in code, then return to the app.";
     const code = "VGH1." + refresh;
     $("code").style.display = "block";
     $("code").value = code;

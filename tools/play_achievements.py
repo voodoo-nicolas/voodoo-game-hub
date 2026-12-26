@@ -48,6 +48,9 @@ def load(gid: str) -> list[dict]:
 
 def icon(gid: str, r: dict, n: int) -> bytes:
     """Paper, a brushed ink ring in the tier's colour, one of the game's own pictures inside."""
+    ready = folder(gid) / "icons" / f"{r['art']}_{r['ring']}.png"
+    if ready.is_file():   # drawn by the game's own tool (IQ Test: tools/iq_ach_icons.gd)
+        return ready.read_bytes()
     from PIL import Image, ImageDraw, ImageFilter
     rnd = random.Random(n)
     size = 1024

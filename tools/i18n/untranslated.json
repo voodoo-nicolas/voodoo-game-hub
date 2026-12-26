@@ -246,20 +246,11 @@
  "%s_job_%s_": [
   "scripts\\games\\wilson\\wilson_castaway.gd"
  ],
- "&referrer=": [
-  "scripts\\common\\solo.gd"
- ],
- "&utm_medium=solo": [
-  "scripts\\common\\solo.gd"
- ],
  "'%s' has no source": [
   "scripts\\games\\creation\\creation_engine.gd"
  ],
  "'%s' is unreachable from the starters": [
   "scripts\\games\\creation\\creation_engine.gd"
- ],
- ") % _clock_text() + ": [
-  "scripts\\games\\color_sort\\color_sort_game.gd"
  ],
  "*.jpg, *.jpeg, *.png, *.webp ; Images": [
   "scripts\\hub\\profile_screen.gd"
@@ -414,9 +405,6 @@
  "Bitstream Vera / Arev licence (free to use and redistribute)": [
   "scripts\\common\\third_party.gd"
  ],
- "Box": [
-  "scripts\\games\\death\\death_carousel.gd"
- ],
  "Build next:": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
@@ -424,6 +412,7 @@
   "scripts\\common\\game_teasers_arcade.gd"
  ],
  "CC-BY": [
+  "scripts\\common\\solo.gd",
   "scripts\\hub\\options_screen.gd"
  ],
  "CC......": [
@@ -456,12 +445,6 @@
  "CONTROLS\nTouch: drag to aim (the gun follows your finger), pinch to zoom, FIRE to shoot, TAG to mark.\nMouse: drag or the arrow keys / WASD to aim, wheel to zoom, left click or Enter to fire, T to tag, right click or Space to hold breath.\nController: sticks aim, RT or A fires, Y tags, LT / B / X holds breath, LB / RB zoom out / in, D-pad up / down zoom.\nOptions can flip the up / down direction.": [
   "scripts\\games\\red_mist\\red_mist_game.gd"
  ],
- "Cactus_2": [
-  "scripts\\games\\sniper_shot\\sniper_shot_world.gd"
- ],
- "Cactus_4": [
-  "scripts\\games\\sniper_shot\\sniper_shot_world.gd"
- ],
  "Casual game": [
   "scripts\\games\\chess\\chess_engine.gd",
   "scripts\\games\\chess\\chess_game.gd"
@@ -489,9 +472,6 @@
  ],
  "Create": [
   "scripts\\games\\death\\death_carousel.gd"
- ],
- "Crouch_Fwd_Loop": [
-  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
  ],
  "DEV (F9)": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
@@ -534,9 +514,6 @@
   "scripts\\games\\chess\\chess_engine.gd",
   "scripts\\games\\chess\\chess_game.gd"
  ],
- "Eyebrow": [
-  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
- ],
  "Febrero": [
   "scripts\\account\\consent_screen.gd"
  ],
@@ -577,17 +554,14 @@
  "Grow to size N": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
+ "Guessed it!": [
+  "scripts\\games\\sketch_it\\sketch_it_game.gd"
+ ],
  "HUB_CORE": [
   "scripts\\common\\boot.gd"
  ],
- "HUB_SOLO": [
-  "scripts\\common\\solo.gd"
- ],
  "Heal + 3 lives": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
- ],
- "Hit_Chest": [
-  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
  ],
  "Icon": [
   "scripts\\games\\death\\death_game.gd"
@@ -674,12 +648,6 @@
   "scripts\\games\\water_flow\\water_flow_carousel.gd",
   "scripts\\games\\death\\death_carousel.gd"
  ],
- "Pictures/IQ Test": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
- ],
- "PineTree_Snow_4": [
-  "scripts\\games\\sniper_shot\\sniper_shot_world.gd"
- ],
  "Portal": [
   "scripts\\games\\sky_hop\\sky_hop_world.gd"
  ],
@@ -752,8 +720,8 @@
  "Start-Process -FilePath $e -WorkingDirectory (Split-Path $e)": [
   "scripts\\common\\pc_updater.gd"
  ],
- "Store/": [
-  "scripts\\common\\solo.gd"
+ "Store/PlayGames": [
+  "scripts\\common\\achievements.gd"
  ],
  "Subtitle": [
   "scripts\\games\\tarot\\landing_styles.gd"
@@ -872,21 +840,6 @@
  "already registered": [
   "scripts\\common\\auth.gd"
  ],
- "android.content.ContentValues": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
- ],
- "android.intent.action.SEND": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
- ],
- "android.intent.extra.STREAM": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
- ],
- "android.intent.extra.TEXT": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
- ],
- "android.provider.MediaStore$Images$Media": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
- ],
  "at size 10 it says grow to size 11... there is no size 11": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
@@ -917,10 +870,6 @@
  "cccggcccccccccccccccBBByyyttccccccccciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
- "classic-%03d": [
-  "scripts\\games\\rectangles\\rectangles_game.gd",
-  "scripts\\games\\arrows\\arrows_generator.gd"
- ],
  "cliff_%s_l": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
  ],
@@ -929,10 +878,6 @@
  ],
  "core.v%d.pck": [
   "scripts\\common\\core_update.gd"
- ],
- "daily-%d": [
-  "scripts\\games\\rectangles\\rectangles_game.gd",
-  "scripts\\games\\arrows\\arrows_game.gd"
  ],
  "ddddddddddddhhhhaaaqqBBBCCCqqqqqqaaahhhddddddddddddddddddseeeeeeeeeeeesssssskfff": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -1000,6 +945,9 @@
  "fast, agile": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
+ "fewest moves": [
+  "scripts\\games\\color_sort\\color_sort_game.gd"
+ ],
  "fffffffccccccccccbbBBCCCCCibbiiibiiibbbqqfffffffffffffffffffffffffffffffffffffff": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
@@ -1041,6 +989,9 @@
  ],
  "free-tier item '%s' needs a paid-tier ingredient": [
   "scripts\\games\\creation\\creation_engine.gd"
+ ],
+ "games/%s/": [
+  "scripts\\common\\solo.gd"
  ],
  "get the day started": [
   "scripts\\games\\wilson\\wilson_engine.gd"
@@ -1198,12 +1149,6 @@
  "invalid login credentials": [
   "scripts\\common\\auth.gd"
  ],
- "iq-test-%d.png": [
-  "scripts\\games\\voodoo_iq\\voodoo_iq_tier.gd"
- ],
- "is this player a subscriber right now?": [
-  "scripts\\games\\sniper_shot\\sniper_shot_progress.gd"
- ],
  "item '%s' has unknown tier %s": [
   "scripts\\games\\creation\\creation_engine.gd"
  ],
@@ -1356,6 +1301,9 @@
  "oooollllkkkmmmeeeeeeeeeeeeeemmmmmmkkllliiiddddaaaassuqqqqqqssnBBaabddddffcjiiokk": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
+ "own work": [
+  "scripts\\common\\solo.gd"
+ ],
  "palm:C": [
   "scripts\\games\\wilson\\wilson_game.gd"
  ],
@@ -1464,15 +1412,6 @@
  "tap to remove": [
   "scripts\\games\\rectangles\\rectangles_game.gd"
  ],
- "tex/%s.webp": [
-  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
- ],
- "tex/%s_t.png": [
-  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
- ],
- "tex/hair%d.png": [
-  "scripts\\games\\sniper_shot\\sniper_shot_woman.gd"
- ],
  "the glow needs to attract more predators": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
@@ -1502,9 +1441,6 @@
  ],
  "unsupported pack (format %d, flags %d)": [
   "scripts\\common\\catalog.gd"
- ],
- "utm_source=": [
-  "scripts\\common\\solo.gd"
  ],
  "uummmmmmmmmmmmmmmpcAAAzzzzwwccccccccccpppppmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"

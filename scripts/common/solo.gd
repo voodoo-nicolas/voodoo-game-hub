@@ -279,6 +279,7 @@ func build_unlock(body: Control, opts: Dictionary = {}) -> Button:
 	main.custom_minimum_size = Vector2(0, 70)
 	main.add_theme_font_size_override("font_size", 28)
 	main.set_meta("menu_role", "dominant")
+	main.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # Spanish + a long local price ("ARS 12.499,00") is wider than a phone
 	_style(opts, "main", main)
 	main.pressed.connect(buy)
 	body.add_child(main)
@@ -382,7 +383,7 @@ func build_account(body: Control, opts: Dictionary = {}) -> void:
 	if auth.is_logged_in():
 		who.text = tr("Signed in as %s. Your progress is saved to your account.") % str(auth.display_name)
 		links.append([tr("Sign out"), auth.sign_out])
-		links.append([tr("Delete my account"), _open_delete_page])
+		links.append([tr("Delete my account"), _ask_delete])
 	else:
 		who.text = tr("Sign in to save your progress to the cloud and post scores. Free.")
 		links.append([tr("Sign in or create an account"), open_account])
@@ -392,6 +393,8 @@ func build_account(body: Control, opts: Dictionary = {}) -> void:
 	if play_games != null:
 		links.append([tr("Google Play achievements"), play_games.show_achievements])
 	links.append([tr("Privacy policy"), _open_privacy])
+	links.append([tr("Credits & licences"), _show_credits])
+	var mine: Array = []
 	for l in links:
 		var b := Button.new()
 		b.text = str(l[0])
@@ -402,6 +405,19 @@ func build_account(body: Control, opts: Dictionary = {}) -> void:
 		_style(opts, "bare", b)
 		b.pressed.connect(l[1])
 		body.add_child(b)
+		if auth.is_logged_in() and l[1] in [auth.sign_out, _ask_delete]:
+			mine.append(b)
+	# signed out (or the account deleted) with this section open: it must not go on saying "Signed in as"
+	var out := func() -> void:
+		if not is_instance_valid(who):
+			return
+		who.text = tr("You are signed out.")
+		for b in mine:
+			b.visible = false
+	auth.signed_out.connect(out)
+	body.tree_exiting.connect(func() -> void:
+		if auth.signed_out.is_connected(out):
+			auth.signed_out.disconnect(out))
 	_version_line(body, opts)
 
 ## The version, small, at the end of the account section. Seven taps on it show a code field
@@ -446,5 +462,156 @@ func _version_line(body: Control, opts: Dictionary) -> void:
 func _open_delete_page() -> void:
 	OS.shell_open(Config.DELETE_ACCOUNT_URL)
 
+# ---------- delete the account, inside the app (2026-12-26) ----------
+## The web page's steps name the hub's Profile screen, which a standalone app does not have, and
+## Google Play asks for a way inside the app. Same server function and rules as the hub's Profile.
+
+const DELETE_FN := "delete-account"
+const ACCOUNT_FILES := ["user://store.json", "user://awards_synced.json", "user://consent.json",
+		"user://online_room.json", "user://online_table.json", "user://social_prefs.json"]
+var _card: CanvasLayer = null
+
+func _ask_delete() -> void:
+	var box := _open_card(tr("Delete account?"))
+	_card_text(box, tr("This can't be undone. We delete everything stored online for this account: profile, friends and invites, scores and leaderboards, achievements, cloud progress, trials and purchase records, and your sign-in."))
+	_card_text(box, tr("It is the same account in every %s app. A %s subscription is NOT cancelled by this: cancel it in Google Play first.") % [Brand.DEVELOPER, Brand.NAME])
+	_card_text(box, tr("Type DELETE to confirm."))
+	var edit := LineEdit.new()
+	edit.custom_minimum_size = Vector2(0, 56)
+	edit.add_theme_font_size_override("font_size", 24)
+	box.add_child(edit)
+	var yes := _card_button(box, tr("Delete account"), _delete_account)
+	yes.add_theme_color_override("font_color", Color("#FF6B6B"))
+	yes.disabled = true
+	edit.text_changed.connect(func(t: String) -> void: yes.disabled = t.strip_edges().to_upper() != "DELETE")
+	_card_button(box, tr("Cancel"), _close_card)
+
+func _delete_account() -> void:
+	var auth := get_node_or_null("/root/Auth")
+	if auth == null or not auth.is_logged_in():
+		_close_card()
+		return
+	var box := _open_card(tr("Deleting your account..."))
+	_card_text(box, tr("Don't close the app."))
+	auth.fn_call(DELETE_FN, {}, _on_account_deleted)
+
+func _on_account_deleted(ok: bool, result: Variant, code: int) -> void:
+	if not ok or not (result is Dictionary and result.get("ok", false) == true):
+		var bad := _open_card(tr("Account not deleted"))
+		_card_text(bad, tr("No internet connection. Connect and try again.") if code == 0
+				else tr("The server couldn't delete your account (error %d). Try again; if it keeps failing, email %s.") % [code, Brand.CONTACT_EMAIL])
+		_card_button(bad, tr("Retry"), _delete_account)
+		_card_button(bad, tr("Cancel"), _close_card)
+		return
+	for f in ACCOUNT_FILES:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(f)
+	var auth := get_node("/root/Auth")
+	auth.forget_account(auth.user_id)   # also signs out
+	changed.emit()
+	var box := _open_card(tr("Account deleted"))
+	_card_text(box, tr("Your account and its online data were deleted."))
+	_card_button(box, tr("OK"), _close_card)
+
+## A plain card over whatever the game shows (each game has its own look; this belongs to none).
+func _open_card(title: String) -> VBoxContainer:
+	_close_card()
+	_card = CanvasLayer.new()
+	_card.layer = 120
+	add_child(_card)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.92)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_card.add_child(dim)
+	var mid := CenterContainer.new()
+	mid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.add_child(mid)
+	var box := VBoxContainer.new()
+	box.custom_minimum_size.x = minf(640.0, get_viewport().get_visible_rect().size.x - 60.0)
+	box.add_theme_constant_override("separation", 14)
+	mid.add_child(box)
+	_card_text(box, title, 30)
+	return box
+
+func _card_text(box: VBoxContainer, text: String, size := 21) -> void:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", Color.WHITE)
+	box.add_child(l)
+
+func _card_button(box: VBoxContainer, text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.flat = true
+	b.custom_minimum_size = Vector2(0, 60)
+	b.add_theme_font_size_override("font_size", 25)
+	b.add_theme_color_override("font_color", Color.WHITE)
+	b.pressed.connect(cb)
+	box.add_child(b)
+	return b
+
+func _close_card() -> void:
+	if _card != null and is_instance_valid(_card):
+		_card.queue_free()
+	_card = null
+
 func _open_privacy() -> void:
 	OS.shell_open(Config.PRIVACY_URL)
+
+# ---------- credits and licences (2026-12-26) ----------
+## The hub shows these in its Options; a standalone app has to carry them itself (the engine's MIT
+## notice, the fonts' licences, CC BY credits). Only what this app ships: other games are left out.
+func _show_credits() -> void:
+	var box := _open_card(tr("Credits & licences"))
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size.y = get_viewport().get_visible_rect().size.y * 0.62
+	box.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 10)
+	scroll.add_child(list)
+	_card_text(list, tr("Code and games: %s. Sounds and most art are made in code.") % Brand.DEVELOPER, 20)
+	for line in credit_lines():
+		_card_text(list, line, 17)
+	_card_text(list, tr("Third-party software and data"), 20)
+	# the engine; the other entries of third_party.gd are word lists of hub games and web fonts
+	var engine: Array = preload("res://scripts/common/third_party.gd").ITEMS[0]
+	_card_text(list, "%s — %s (%s)" % [engine[0], tr(engine[1]), engine[2]], 17)
+	var music: Node = get_node_or_null("/root/Music")
+	if music != null and music.get("library") != null and music.library.has_method("credits"):
+		for c in music.library.credits():
+			if str(c.text) != "":
+				_card_text(list, str(c.text) + ("" if str(c.url) == "" else " · " + str(c.url)), 17)
+	_card_text(list, tr("Godot Engine licence and notices"), 20)
+	_card_text(list, Engine.get_license_text(), 15)
+	for c in Engine.get_copyright_info():
+		for part in c.get("parts", []):
+			_card_text(list, "%s: %s (%s)" % [str(c.get("name", "")), "; ".join(part.get("copyright", [])), str(part.get("license", ""))], 15)
+	var texts := Engine.get_license_info()
+	for key in texts:
+		_card_text(list, "%s\n%s" % [str(key), str(texts[key])], 13)
+	_card_button(box, tr("Close"), _close_card)
+
+## The credited assets of this app that are not the studio's own, one line each.
+func credit_lines() -> Array:
+	var out: Array = []
+	var data = JSON.parse_string(FileAccess.get_file_as_string("res://media/CREDITS.json"))
+	for a in (data.get("assets", []) if data is Dictionary else []):
+		var file := str(a.get("file", ""))
+		var licence := str(a.get("licence", ""))
+		if licence in ["owner-proprietary", "own work"] or file.begins_with("supabase/"):
+			continue
+		if file.begins_with("games/") and not file.begins_with("games/%s/" % game_id()):
+			continue
+		var path := "res://" + file.trim_suffix("/")
+		if not (ResourceLoader.exists(path) or FileAccess.file_exists(path) or DirAccess.dir_exists_absolute(path)):
+			continue
+		var line := "%s — %s (%s)" % [str(a.get("what", file)), str(a.get("author", "")), licence]
+		if licence.to_upper().replace(" ", "-").begins_with("CC-BY") and str(a.get("url", "")) != "":
+			line += " · " + str(a.url)
+		out.append(line)
+	return out

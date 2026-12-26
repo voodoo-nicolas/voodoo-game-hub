@@ -296,7 +296,7 @@ STANDALONE = {
     "voodoo_iq": {
         "preset": "SoloIqTest", "package": "com.viral.iqtest", "title": "IQ Test",
         "product": "iqtest_unlock", "free_levels": 1,
-        "version_code": 1, "version_name": "1.0.0",
+        "version_code": 2, "version_name": "1.0.0",
         "permissions": ["internet", "vibrate"],
         "aab": "iqtest",
     },

@@ -62,6 +62,7 @@ func _apply_signed_in(ok: bool) -> void:
 		var stats = SaveUtil.read("user://stats_%s.json" % game)
 		if stats is Dictionary:
 			push(game, stats)
+		push_challenges(game)
 		if _show_after:
 			_plugin.showAchievements()
 	_show_after = false
@@ -72,7 +73,19 @@ func _apply_signed_in(ok: bool) -> void:
 func push(game_id: String, stats: Dictionary) -> void:
 	if not signed_in or game_id != game or not stats.get("_ach") is Dictionary:
 		return
-	for badge in stats._ach:
+	_send(stats._ach)
+
+## The badges a game pays itself (its CHALLENGES: IQ Test's genius medals, Prepper, Fixer) are kept
+## in a file of their own (Achievements.report writes it, then calls this).
+func push_challenges(game_id: String) -> void:
+	if not signed_in or game_id != game:
+		return
+	var d = SaveUtil.read("user://challenges_%s.json" % game)
+	if d is Dictionary and d.get("done") is Dictionary:
+		_send(d.done)
+
+func _send(earned: Dictionary) -> void:
+	for badge in earned:
 		var gid := str(ids.get(badge, ""))
 		if gid != "" and not _sent.has(badge):
 			_sent[badge] = true

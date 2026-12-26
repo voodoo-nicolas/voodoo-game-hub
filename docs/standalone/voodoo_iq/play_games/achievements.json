@@ -1,0 +1,233 @@
+[
+ {
+  "badge": "Tests taken_1",
+  "name": "First Steps: Tests",
+  "desc": "Take 1 test.",
+  "name_es": "Primeros pasos: tests",
+  "desc_es": "Haz 1 test.",
+  "points": 10,
+  "art": "tests",
+  "ring": "plain",
+  "hidden": false
+ },
+ {
+  "badge": "Tests taken_10",
+  "name": "Regular: Tests",
+  "desc": "Take 10 tests.",
+  "name_es": "Habitual: tests",
+  "desc_es": "Haz 10 tests.",
+  "points": 30,
+  "art": "tests",
+  "ring": "bronze",
+  "hidden": false
+ },
+ {
+  "badge": "Tests taken_50",
+  "name": "Devotee: Tests",
+  "desc": "Take 50 tests.",
+  "name_es": "Devoto: tests",
+  "desc_es": "Haz 50 tests.",
+  "points": 60,
+  "art": "tests",
+  "ring": "silver",
+  "hidden": false
+ },
+ {
+  "badge": "Tests taken_100",
+  "name": "Addict: Tests",
+  "desc": "Take 100 tests.",
+  "name_es": "Adicto: tests",
+  "desc_es": "Haz 100 tests.",
+  "points": 120,
+  "art": "tests",
+  "ring": "gold",
+  "hidden": false
+ },
+ {
+  "badge": "Blitz runs_1",
+  "name": "First Steps: Speed Round",
+  "desc": "Play 1 Speed Round.",
+  "name_es": "Primeros pasos: Relámpago",
+  "desc_es": "Juega 1 ronda Relámpago.",
+  "points": 10,
+  "art": "speed",
+  "ring": "plain",
+  "hidden": false
+ },
+ {
+  "badge": "Blitz runs_10",
+  "name": "Regular: Speed Round",
+  "desc": "Play 10 Speed Rounds.",
+  "name_es": "Habitual: Relámpago",
+  "desc_es": "Juega 10 rondas Relámpago.",
+  "points": 30,
+  "art": "speed",
+  "ring": "bronze",
+  "hidden": false
+ },
+ {
+  "badge": "Blitz runs_50",
+  "name": "Devotee: Speed Round",
+  "desc": "Play 50 Speed Rounds.",
+  "name_es": "Devoto: Relámpago",
+  "desc_es": "Juega 50 rondas Relámpago.",
+  "points": 60,
+  "art": "speed",
+  "ring": "silver",
+  "hidden": false
+ },
+ {
+  "badge": "Blitz runs_100",
+  "name": "Addict: Speed Round",
+  "desc": "Play 100 Speed Rounds.",
+  "name_es": "Adicto: Relámpago",
+  "desc_es": "Juega 100 rondas Relámpago.",
+  "points": 120,
+  "art": "speed",
+  "ring": "gold",
+  "hidden": false
+ },
+ {
+  "badge": "_records_1",
+  "name": "Record Breaker",
+  "desc": "Beat one of your own records.",
+  "name_es": "Rompe récords",
+  "desc_es": "Supera uno de tus récords.",
+  "points": 10,
+  "art": "records",
+  "ring": "bronze",
+  "hidden": false
+ },
+ {
+  "badge": "_records_10",
+  "name": "Always Improving",
+  "desc": "Beat your own records 10 times.",
+  "name_es": "Siempre mejorando",
+  "desc_es": "Supera tus récords 10 veces.",
+  "points": 30,
+  "art": "records",
+  "ring": "gold",
+  "hidden": false
+ },
+ {
+  "badge": "c_genius_LOG",
+  "name": "Logic Genius",
+  "desc": "Earn the 130+ genius medal in Logical-Mathematical (scored tests with a free account).",
+  "name_es": "Genio lógico",
+  "desc_es": "Gana la medalla de genio 130+ en Lógico-matemática (tests con puntaje y una cuenta gratis).",
+  "points": 40,
+  "art": "LOG",
+  "ring": "section",
+  "hidden": false
+ },
+ {
+  "badge": "c_genius_SPA",
+  "name": "Spatial Genius",
+  "desc": "Earn the 130+ genius medal in Spatial (scored tests with a free account).",
+  "name_es": "Genio espacial",
+  "desc_es": "Gana la medalla de genio 130+ en Espacial (tests con puntaje y una cuenta gratis).",
+  "points": 40,
+  "art": "SPA",
+  "ring": "section",
+  "hidden": false
+ },
+ {
+  "badge": "c_genius_LIN",
+  "name": "Linguistic Genius",
+  "desc": "Earn the 130+ genius medal in Linguistic (scored tests with a free account).",
+  "name_es": "Genio lingüístico",
+  "desc_es": "Gana la medalla de genio 130+ en Lingüística (tests con puntaje y una cuenta gratis).",
+  "points": 40,
+  "art": "LIN",
+  "ring": "section",
+  "hidden": false
+ },
+ {
+  "badge": "c_genius_MUS",
+  "name": "Musical Genius",
+  "desc": "Earn the 130+ genius medal in Musical (scored tests with a free account).",
+  "name_es": "Genio musical",
+  "desc_es": "Gana la medalla de genio 130+ en Musical (tests con puntaje y una cuenta gratis).",
+  "points": 40,
+  "art": "MUS",
+  "ring": "section",
+  "hidden": false
+ },
+ {
+  "badge": "c_genius_NAT",
+  "name": "Naturalist Genius",
+  "desc": "Earn the 130+ genius medal in Naturalist (scored tests with a free account).",
+  "name_es": "Genio naturalista",
+  "desc_es": "Gana la medalla de genio 130+ en Naturalista (tests con puntaje y una cuenta gratis).",
+  "points": 40,
+  "art": "NAT",
+  "ring": "section",
+  "hidden": false
+ },
+ {
+  "badge": "c_genius_KIN",
+  "name": "Kinesthetic Genius",
+  "desc": "Earn the 130+ genius medal in Bodily-Kinesthetic (scored tests with a free account).",
+  "name_es": "Genio kinestésico",
+  "desc_es": "Gana la medalla de genio 130+ en Corporal-kinestésica (tests con puntaje y una cuenta gratis).",
+  "points": 40,
+  "art": "KIN",
+  "ring": "section",
+  "hidden": false
+ },
+ {
+  "badge": "c_genius_INT",
+  "name": "Interpersonal Genius",
+  "desc": "Earn the 130+ genius medal in Interpersonal (scored tests with a free account).",
+  "name_es": "Genio interpersonal",
+  "desc_es": "Gana la medalla de genio 130+ en Interpersonal (tests con puntaje y una cuenta gratis).",
+  "points": 40,
+  "art": "INT",
+  "ring": "section",
+  "hidden": false
+ },
+ {
+  "badge": "c_genius_SELF",
+  "name": "Intrapersonal Genius",
+  "desc": "Earn the 130+ genius medal in Intrapersonal (scored tests with a free account).",
+  "name_es": "Genio intrapersonal",
+  "desc_es": "Gana la medalla de genio 130+ en Intrapersonal (tests con puntaje y una cuenta gratis).",
+  "points": 40,
+  "art": "SELF",
+  "ring": "section",
+  "hidden": false
+ },
+ {
+  "badge": "c_genius_EXI",
+  "name": "Existential Genius",
+  "desc": "Earn the 130+ genius medal in Existential (scored tests with a free account).",
+  "name_es": "Genio existencial",
+  "desc_es": "Gana la medalla de genio 130+ en Existencial (tests con puntaje y una cuenta gratis).",
+  "points": 40,
+  "art": "EXI",
+  "ring": "section",
+  "hidden": false
+ },
+ {
+  "badge": "c_prepper",
+  "name": "Prepper",
+  "desc": "Practice for 1 hour in all.",
+  "name_es": "Preparado",
+  "desc_es": "Practica 1 hora en total.",
+  "points": 60,
+  "art": "prepper",
+  "ring": "silver",
+  "hidden": false
+ },
+ {
+  "badge": "c_fixer",
+  "name": "Fixer",
+  "desc": "Flag a practice question that turns out to be wrong and gets fixed.",
+  "name_es": "Reparador",
+  "desc_es": "Marca una pregunta de práctica que resulte estar mal y se corrija.",
+  "points": 80,
+  "art": "fixer",
+  "ring": "gold",
+  "hidden": false
+ }
+]

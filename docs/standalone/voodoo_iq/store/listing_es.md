@@ -15,6 +15,7 @@ QUÉ ES GRATIS
 • Un test completo con puntaje, con todas las secciones mezcladas. Sin cuenta.
 • Tu resultado COMPLETO, gratis: la estimación general, el rango probable y cada sección. Nada queda escondido detrás de un pago.
 • Comparte tu resultado como imagen con el menú de compartir de tu teléfono.
+• 21 logros para desbloquear.
 • Práctica, todas las veces que quieras: el mismo tipo de preguntas, con la respuesta correcta y el porqué después de cada una.
 • Sin anuncios, nunca.
 

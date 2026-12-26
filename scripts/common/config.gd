@@ -89,7 +89,7 @@ const DELETE_ACCOUNT_URL := "https://" + GITHUB_OWNER + ".github.io/" + GITHUB_R
 const SOLO := {
 	"ink_ninja": {"package": "com.viral.inkninja", "title": "Ink Ninja", "scene": "res://scenes/games/ink_ninja/ink_ninja.tscn", "product": "inkninja_unlock", "free_levels": 4, "version": "1.1.0", "build": 3, "review": "6d05a97b82f7cd2fd5f9395631574fde92b80e533e7180b3aa8206bab5a87de5"},
 	# IQ Test: free_levels 1 = ONE free scored test (the game counts it itself: voodoo_iq_tier.gd).
-	"voodoo_iq": {"package": "com.viral.iqtest", "title": "IQ Test", "scene": "res://scenes/games/voodoo_iq/voodoo_iq.tscn", "product": "iqtest_unlock", "free_levels": 1, "version": "1.0.0", "build": 1, "review": "4a96727aa7e14d888b03f4bc773bdaf6ebb32a4b64a5a0db52ee6110074f4442"},
+	"voodoo_iq": {"package": "com.viral.iqtest", "title": "IQ Test", "scene": "res://scenes/games/voodoo_iq/voodoo_iq.tscn", "product": "iqtest_unlock", "free_levels": 1, "version": "1.0.0", "build": 2, "review": "4a96727aa7e14d888b03f4bc773bdaf6ebb32a4b64a5a0db52ee6110074f4442"},
 }
 ## Hub subscribers play every standalone free while subscribed (owner 2026-12-14): the app
 ## asks the hub's store_status for the signed-in account. false = ship without it.
