@@ -94,7 +94,9 @@ The beats stand as the owner wrote them (see "Superseded text" for the original 
 5. **The choice.** Her first kill could be a vampire hunter, which is as heavy as a first kill can be. She can use the herbs she gathered and the ones growing next to him to **heal him** (the Fight path), or she can go toward his neck and **bite him and embrace the darkness** (the Embrace path). This is the one-way door: the first bite or the first real dose of the fight closes the other path.
 6. Fight: the ingredient hunt continues toward the cure; the Society helps; the game ends with the cure. Embrace: the Society becomes her enemy, the countdown stops mattering, the game is open-ended, and she must find B and accept.
 
-If she bites him he dies: her first kill is a vampire hunter, the man who saved her. (Owner: he is badly injured and probably will not make it anyway.) OPEN: whether the herbs can truly save him if she heals him; where the herb grows and what it is; what the herb does for her.
+If she bites him he dies: her first kill is a vampire hunter, the man who saved her. (Owner: he is badly injured and probably will not make it anyway.) **How the scene plays (owner, 2026-12-26):** it is probably too late for the hunter. He does get the story out about the watch, but it is hard for her to listen: she has to look away from the blood. The camera focuses on the blood instead of his mouth, and the player must fight to turn the camera to his mouth and away from his wounds. If she stays looking at his wounds too long, before she knows it she is on top of him, feeding from his neck (the Embrace path starts by itself). The herbs grow right there, a couple of feet from him. They may give her a couple more hours, and may help him heal. They may be something as common as aloe vera. What is sure: they both need it to fight death. What is not sure is whether she wants to fight, or to feed.
+
+OPEN: exactly what the herb is and does; whether it truly saves him or only eases him.
 
 ## The man at the bar (new)
 
