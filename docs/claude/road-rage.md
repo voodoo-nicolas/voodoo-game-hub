@@ -278,3 +278,4 @@ direction only (no names, logos or art of the games they come from).
 - **Pictures** `games/road_rage/pics/`: made by `tools/bake_road_rage.gd` (tracks / cars / racers / cups). Run it again when
   a track, vehicle or cup changes its look, or is added: a missing picture leaves a plain dark card.
 - **Shop shows no speed figures** although the reference has them: every vehicle drives the same.
+- Pack v6 LIVE 2026-12-26 (rounds A-D: sounds, look, cups, ghosts, earned items, this round). Not hand-played, not phone-tested.
