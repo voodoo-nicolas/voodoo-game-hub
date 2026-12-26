@@ -13,10 +13,11 @@ Naming rule: the user never wants the name "Elias" (or variants) used anywhere. 
 |Label|Who|Status|
 |-|-|-|
 |**Player**|A young woman, unnamed. A descendant of Lilith's one un-turned daughter, so she carries Lilith's blood (the mutation). Bitten at the bar, turning.|Playable|
-|**Man at the bar** (the invited man, "the witness")|Human. Also a descendant of the same line (a distant relative), got the same note. Her buddy and the one she talks to: walks in daylight, goes where she cannot, helps while she hides from the sun. Vanishes at the cigar shop but leaves something behind that lets the shopkeeper trace him, so he rejoins the story.|Alive, human|
-|**Shopkeeper** (also **Harbor Man**)|One man: cigar merchant and ship captain, a member of the Society (the harbor arm). Takes her to the Old Man, leaves after Part 2 beat 4 and waits at the harbor. The owner wrote "harbor man (cigar shop owner)": one man (the old canon had two).|Alive|
+|**Man at the bar** (the invited man, "the witness")|Human. Also a descendant of the same line (a distant relative), got the same note. Her buddy and the one she talks to: walks in daylight, goes where she cannot, helps while she hides from the sun. In the cigar shop the shopkeeper sends him to look for the first ingredient of the dose (something to start giving her more time) and to come back, which is why he vanishes. He rejoins the story when he returns.|Alive, human|
+|**Shopkeeper** and **Harbor Man**|Cigar merchant and ship captain, both members of the Society (the harbor arm). Owner 2026-12-26: they may be one man or two brothers ("perhaps brothers, it's fine"): either way both are in the Society. The shopkeeper takes her to the Old Man, knows the dose needs a long list of ingredients, and leaves after Part 2 beat 4; the Harbor Man waits at the harbor.|Alive|
+|**The rescuer** (the coat owner, a hunter)|A Society hunter who had been chasing B and trying to work out how B picks people. He broke up the attack, rescued her, felt bad for her on the cold night and put his coat on her, and took her home. He was hurt himself and did not notice, nor did she. She finds him later, injured, and he tells her: "I'm the owner of the coat. I gave you the watch. This is the purpose of the watch." He explains she was being hunted. The watch's initials are his (a hunter's, never a vampire's).|Alive, hurt, found later|
 |**Old Man** (ex-priest)|Lives in the forest. Member of the Society (the old church side), banished by the modern church for arguing that vampires are real and for his experiments. Knows the change and holds the ORIGINAL recipe.|Alive|
-|**Lilith** (the old "Vamp A")|The first vampire, 1,000 years ago, the source of all vampires. Turned all her children except one little girl. Whereabouts, or her remains, OPEN.|OPEN|
+|**Lilith** (the old "Vamp A")|The first vampire, 1,000 years ago, the source of all vampires. Turned all her children except one little girl. Her remains are kept at a vampire sanctuary. Whether she is alive there is OPEN.|Remains at a sanctuary|
 |**B** (the research vampire)|A weak vampire, many generations down Lilith's line. Noticed vampires getting weaker, read every story, found Lilith, and hunts her descendants hoping their blood will make stronger vampires. Bit the player. Cannot touch silver, so he does NOT own the coat or the watch (the coat is a Society member's).|Alive, offstage until later parts|
 |**Devotees**|Humans who serve a vampire and want to be turned. They wrote the note for B and lured the player to the bar. The couple she talked to outside the bar on Wednesday were Devotees. The grey-coat Watcher in the first street is a Devotee.|Alive|
 |**The Society**|The old church: a small group inside the church that never forgot vampires are real, and watches and fights them. Members include the Old Man and the Harbor Man. It rescued the player on Wednesday. Not the same as the modern church.|Alive|
@@ -41,9 +42,9 @@ Naming rule: the user never wants the name "Elias" (or variants) used anywhere. 
 3. The girl's line stayed human but kept Lilith's blood: a rare mutation. The player and the man at the bar are two of her descendants.
 4. Vampires have grown weaker generation by generation. **B**, a weak vampire, notices. He reads the stories of the vampires before him, learns they come from Lilith, and reasons that Lilith's blood could make stronger vampires. He studies her family tree, finds the line of the un-turned girl, and hunts her descendants.
 5. **The note.** B, or a Devotee for him, writes the note and lures the player to the bar on Wednesday. The man at the bar got the same note.
-6. **The bite.** B attacks her outside the bar. While he is biting her neck the Society attacks him. B runs off, being weak.
-7. **The rescue.** Members of the Society grab her, rescue her and put a coat on her (`(confirm)`: the owner's words were "put the code on her"; read as "coat"). The coat is the Society's, a rescuer's, and the Society's silver watch is in its hidden pocket. The watch is the Society's.
-8. She wakes on Friday with a memory gap. (How and why she is alone at home is OPEN.)
+6. **The bite.** It was a cold night. B attacks her outside the bar. While he is biting her neck, a Society hunter (the rescuer), who has been chasing B, breaks it up. B runs off, being weak. She is injured and does not notice.
+7. **The rescue.** The rescuer, feeling bad for her, puts his coat on her (the owner's words were "put the code on her", read as "coat"). The silver watch is in the coat's hidden pocket: the Society gives watches to people who have been bitten. He takes her home. He is hurt too and does not notice.
+8. She wakes on Friday with a memory gap. The rescuer has gone, hurt. (She finds him later.)
 
 ## LOCKED: The Society, the churches and the Old Man
 
@@ -56,15 +57,15 @@ Naming rule: the user never wants the name "Elias" (or variants) used anywhere. 
 
 * A silver **stopwatch**, not a clock. It counts the time since her last dose. The button on top resets it, and she resets it each time she takes a dose of the anti-vampire medicine. She does not know this until someone tells her.
 * **Silver is the alarm.** When the dose wears off, the silver burns her hand. Even broken, the watch still burns: if it burns her hand, it is time for another dose. (This is the burn in scenes 4 and 6.)
-* A sigil is engraved on it. It belonged to the Society. The Harbor Man has the same kind of watch.
+* A sigil is engraved on it, and the **initials of a hunter** (the rescuer): never a vampire's. It belongs to the Society. Many watches exist: the Society gives one to each person who has been bitten, as a way to track your vampirism, stay alert and know when you need another dose. The Harbor Man has the same kind of watch.
 * The watch ticks, and only she seems to hear it. It broke when she dropped it (scene 6) and the ticking stopped.
-* Because of the silver, B cannot hold it. Nobody who is a vampire can be its owner.
+* Because of the silver, B cannot hold it. Nobody who is a vampire can be its owner. When it is broken the Society can replace it with another.
 
 ## LOCKED: Part 2 and the fight
 
-* The old man's recipe is the original and controls the thirst. The Harbor Man's dose is the Society's weaker version. A dose resets the watch and buys time: the first lasts days, later ones are shorter. Doses are scarce, so the countdown is how many she can find, not a fixed number of days. About three days are left at the start, two have passed, so about five in all `(owner unsure)`.
+* The old man's recipe is the original and controls the thirst. The Harbor Man's dose is the Society's weaker version. **Doses are not kept in stock:** a dose is made when it is needed, from a long list of ingredients, and taken at once. A dose does not expire. A dose resets the watch and gives her more time. How long a dose lasts is unknown. About three days are left at the start, two have passed, so about five in all `(owner unsure)`. The game is to be as long as possible.
 * **If she fights:** she can use the mutation to find other carriers and get ahead of the hunters and the Devotees who look for more candidates to turn. She may use a carrier as a lure to catch B. At the end she finds out whether her blood can make a cure.
-* **Replace the watch** `(confirm)`: the owner's words were "replace the lodge with one that does work"; read as "watch", since hers is broken (scene 6). If she fights, someone must replace the broken watch with one that works, so the doses can be counted again: the Old Man, the shopkeeper, or someone else. OPEN who. The broken watch still burns, but it no longer counts.
+* **Replace the watch** `(confirm)`: the owner's words were "replace the lodge with one that does work" and then "I don't know what the lodge is... I think the watch". Read as the watch: hers is broken (scene 6), and the Society has many and gives them to the bitten. If she fights, she gets a working one. OPEN who hands it to her.
 * **If she embraces:** she finds B and accepts. The Society becomes her enemy. The Devotees take her in.
 
 ## Part 2 storyline (written beats)
@@ -87,7 +88,7 @@ The beats stand as the owner wrote them (see "Superseded text" for the original 
 ## The man at the bar (new)
 
 * He is human. Nothing in canon says he was bitten. He arrived late on Wednesday and saw her outside with "a couple of people" (Devotees). The tavernkeep saw the bite and the fight, which is why the room fears her and why he closed up.
-* In scene 5 he vanishes from the cigar shop but leaves something behind (a copy of the note, his coat or a ring: OPEN which). The shopkeeper uses it to trace him, and he rejoins the story.
+* In scene 5 he vanishes from the cigar shop because the shopkeeper tells him to go and look for the first ingredient of the dose, something to start giving her more time, and to come back. The shopkeeper knew it was one of a long list. He rejoins the story when he returns.
 
 ## Gameplay hooks (kept and extended)
 
@@ -102,24 +103,22 @@ The beats stand as the owner wrote them (see "Superseded text" for the original 
 
 ## OPEN questions (ask the user before deciding)
 
-Answered by the 2026-12-26 story: how she is related to the first vampire (descendant of Lilith's daughter); why B wants her blood (to make stronger vampires); what the Harbor Man wants (to help, as the Society); what happens to the shopkeeper after he leaves (he waits at the harbor); who the "couple" outside the bar were (Devotees); why the tavernkeep closed up (he saw the bite).
+Answered by the 2026-12-26 story: how she is related to the first vampire (descendant of Lilith's daughter); why B wants her blood (to make stronger vampires); what the Harbor Man wants (to help, as the Society); what happens to the shopkeeper after he leaves (he goes to the harbor); who the "couple" outside the bar were (Devotees); why the tavernkeep closed up (he saw the bite); where Lilith's remains are (a vampire sanctuary); whose initials are on the watch (a hunter's, the rescuer's); who owned the coat (the rescuer); how she got home (the rescuer took her); where the man at the bar went (to find the first ingredient); how many doses and how long (none in stock; made as needed; no expiry; the length is unknown); game length (as long as possible).
 
 Still OPEN:
 
-1. **Where is Lilith**, or her remains? Dead, sealed, asleep? (The plan needs her blood.)
+1. **What is the vampire sanctuary**, who keeps Lilith's remains there, and is Lilith dead or sleeping?
 2. **What was the Old Man to B?** The personal relationship, the guilt, and whether he would do it again.
-3. **Did B consent to the Old Man's experiments?** How B came to be a vampire, and whether B was once a Society member (the old canon said yes).
+3. **Did B consent to the Old Man's experiments?** How B came to be a vampire.
 4. **Is the Old Man a vampire** himself or aged slowly through the recipe?
 5. **The blackout at the end of Part 2:** a dream or a new location?
-6. **What does each ending cost?** Cure: lose the powers, maybe the people, maybe doom B. Immortality: outlive everyone, maybe become B. Both costly.
+6. **What does each ending cost?** Cure: lose the powers, maybe the people, maybe doom B. Immortality: outlive everyone, maybe become B. Both costly. One ending or several.
 7. **Her own past**, and which relative she is closest to.
-8. **The watch's initials.** The old canon said they are B's (a member who vanished 50 to 60 years ago). With B a vampire who cannot touch silver, options: B's old Society watch, or a rescuer who vanished that night. The coat is a Society member's (the rescuer who put it on her): who he is, and whether he is the owner of the initials, is OPEN. Who sewed the note in is OPEN.
-9. **How she gets home** on Wednesday night and why the Society does not stay with her.
-10. **Who replaces the broken watch** if she fights (the Old Man, the shopkeeper or another), and where it comes from.
-11. **What the shopkeeper's trace is** (the thing the man at the bar leaves).
-12. **Dose rules:** how many, how long each lasts, where they come from.
-13. **Time of the meeting** (9 PM or 10 PM; the game uses 10 PM), names of the bar and the characters, and the Society's name.
-14. **Game length**, one ending or several, and the Old Man's herb list.
+8. **The shopkeeper and the Harbor Man:** one man or two brothers (owner: either is fine).
+9. **How the rescuer is found** later, how badly he is hurt, and what else he knows about how B picks people.
+10. **The ingredient list**: what is on it, where each comes from (the Old Man's herb list), and what the man at the bar finds first.
+11. **The Society's name,** its size, and whether the watch is only for the bitten.
+12. **Time of the meeting** (9 PM or 10 PM; the game uses 10 PM) and the names of the bar and the characters.
 
 ## Clue plan (seed these before the reveal)
 
