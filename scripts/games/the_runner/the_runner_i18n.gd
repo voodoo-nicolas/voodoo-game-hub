@@ -889,6 +889,7 @@ const STRINGS := {
 		"Pip's memory core shows a ship's log: Pip flew with Marrow once. The next waypoint is the Wreck of the Starlight.": "El núcleo de memoria de Pip muestra un diario de a bordo: Pip voló una vez con Marrow. El siguiente punto de ruta son los Restos del Luz Estelar.",
 		"Pip's rule: a ship needs a crew. Have one crew member aboard (Pip counts).": "La regla de Pip: una nave necesita tripulación. Ten un tripulante a bordo (Pip cuenta).",
 		"Pip, Halcyon and Tessa wire you into AUDITOR. You merge with the network, and the Ledger forgets your name.": "Pip, Halcyon y Tessa te conectan a AUDITOR. Te fundes con la red, y el Libro Mayor olvida tu nombre.",
+		"Pirate": "Pirata",
 		"Pirate Nest": "Nido pirata",
 		"Pirates may flee from you.": "Los piratas pueden huir de ti.",
 		"Plague Ship": "La nave de la plaga",

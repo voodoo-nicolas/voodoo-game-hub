@@ -453,6 +453,7 @@ const STRINGS := {
 		"Senses": "Sentidos",
 		"Sep": "Sep",
 		"Shadow skin": "Piel sombría",
+		"Shark": "Tiburón",
 		"Shell": "Obús",
 		"Shell shocked": "Caparazón roto",
 		"Shock and awe": "Descarga masiva",

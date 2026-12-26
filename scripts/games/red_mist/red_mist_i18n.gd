@@ -323,6 +323,7 @@ const STRINGS := {
 		"Wind %.1f m/s from the right.": "Viento de %.1f m/s desde la derecha.",
 		"Wind: off (Easy)": "Viento: no (Fácil)",
 		"Wins": "Victorias",
+		"World": "Mundo",
 		"You get one help in this game. It comes back 12 hours after you use it. Subscribers get 5 a day.": "Tienes una ayuda en este juego. Vuelve 12 horas después de usarla. Los suscriptores tienen 5 al día.",
 		"You hit a civilian.": "Le has dado a un civil.",
 		"You hit a civilian. Contract over.": "Le has dado a un civil. Contrato terminado.",

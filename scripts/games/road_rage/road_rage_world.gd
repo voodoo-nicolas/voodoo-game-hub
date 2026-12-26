@@ -1108,8 +1108,19 @@ func _place(mesh_lit, mesh_glow, xfs: Array, mat: Material = null, plain: ArrayM
 		var near_end: float = [22.0, 26.0, 85.0][quality]
 		var mid_end: float = [55.0, 70.0, 220.0][quality]
 		var gone: float = clampf(tall * [45.0, 55.0, 90.0][quality], 45.0, 2000.0) if tall < 9.0 and tiers.size() > 1 else 0.0
-		for c0 in range(0, xfs.size(), chunk):
-			var count := mini(chunk, xfs.size() - c0)
+		if gone == 0.0 and tiers.size() == 1 and tall < 14.0 and quality < 2:    # light things end too, further off
+			gone = clampf(tall * 40.0, 110.0, 420.0)
+		# a group ends after `chunk` things, or where it gets too long: on the tours ten trees may stand over 130 m,
+		# and the whole group is drawn at its nearest detail
+		var span := 55.0 if tiers.size() > 1 else 150.0
+		var starts: Array = [0]
+		for i in range(1, xfs.size()):
+			if i - int(starts[-1]) >= chunk or (group == 1 and xfs[i].origin.distance_to(xfs[starts[-1]].origin) > span):
+				starts.append(i)
+		starts.append(xfs.size())
+		for c1 in starts.size() - 1:
+			var c0: int = starts[c1]
+			var count: int = int(starts[c1 + 1]) - c0
 			var from := 0.0
 			for tier in tiers.size():
 				var mm := MultiMesh.new()

@@ -10,6 +10,7 @@ const STRINGS := {
 		"%d of %d right. Tap a question to see it again with the right answer.": "%d de %d correctas. Toca una pregunta para verla de nuevo con la respuesta correcta.",
 		"%d of %d sections": "%d de %d secciones",
 		"%d of %d unlocked": "%d de %d desbloqueados",
+		"%dth": "%d.º",
 		"A 130+ score with a wider ± still shows its number, just without the medal. Self needs 40+ questions instead of the hard ones; 9-Mind needs only the tight ±.": "Un puntaje de 130+ con un ± más amplio muestra igual su número, solo que sin la medalla. Self pide 40+ preguntas en vez de las difíciles; 9-Mind pide solo el ± ajustado.",
 		"A score is an estimate, not an exact number. Example: IQ 115 ±5.\n• We are 68% sure your real IQ is between 110 and 120 (115 ±5).\n• We are 95% sure it is between 105 and 125 (115 ±10).": "Un puntaje es una estimación, no un número exacto. Ejemplo: IQ 115 ±5.\n• Estamos 68% seguros de que tu IQ real está entre 110 y 120 (115 ±5).\n• Estamos 95% seguros de que está entre 105 y 125 (115 ±10).",
 		"A section you turn off is left out of the test and doesn't change your score.": "La sección que apagues queda afuera del test y no cambia tu puntaje.",

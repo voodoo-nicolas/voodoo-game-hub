@@ -596,6 +596,7 @@ const STRINGS := {
 		"Seven cards: tap the five that make the best hand.": "Siete cartas: toca las cinco que forman la mejor mano.",
 		"Sevens": "Sietes",
 		"Seventh street": "Séptima calle",
+		"Shark": "Tiburón",
 		"Short Deck": "Short Deck",
 		"Short Deck Hold'em": "Hold'em Short Deck",
 		"Showdown Winner": "Ganador de showdowns",

@@ -1,0 +1,333 @@
+{
+ "hash": "40f1f6f9f3197e88",
+ "date": "2026-12-26",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 3,
+   "names": [
+    "PLAY (Button)",
+    "RACES (Button)",
+    "MULTIPLAYER (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "modes",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "cup",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "trial_track",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "track",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "multi",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "garage",
+   "boxes": 1,
+   "names": [
+    "CHOSEN (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "garage_color",
+   "boxes": 1,
+   "names": [
+    "CHOSEN (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "knockout",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "cup_over",
+   "boxes": 2,
+   "names": [
+    "BONUS ROUND (Button)",
+    "@PanelContainer@2777 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "bonus_over",
+   "boxes": 2,
+   "names": [
+    "DONE (Button)",
+    "@PanelContainer@3778 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 3,
+   "names": [
+    "PLAY (Button)",
+    "RACES (Button)",
+    "MULTIPLAYER (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "modes",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "cup",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "trial_track",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "track",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "multi",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "garage",
+   "boxes": 1,
+   "names": [
+    "CHOSEN (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "garage_color",
+   "boxes": 1,
+   "names": [
+    "CHOSEN (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "knockout",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "cup_over",
+   "boxes": 2,
+   "names": [
+    "BONUS ROUND (Button)",
+    "@PanelContainer@2788 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "bonus_over",
+   "boxes": 2,
+   "names": [
+    "DONE (Button)",
+    "@PanelContainer@3808 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 3,
+   "names": [
+    "PLAY (Button)",
+    "RACES (Button)",
+    "MULTIPLAYER (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "modes",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "cup",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "trial_track",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "track",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "multi",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "garage",
+   "boxes": 1,
+   "names": [
+    "CHOSEN (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "garage_color",
+   "boxes": 1,
+   "names": [
+    "CHOSEN (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "knockout",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "cup_over",
+   "boxes": 2,
+   "names": [
+    "BONUS ROUND (Button)",
+    "@PanelContainer@2795 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "bonus_over",
+   "boxes": 1,
+   "names": [
+    "DONE (Button)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}

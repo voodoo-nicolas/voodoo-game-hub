@@ -19329,5 +19329,9 @@
  "💨 Slipstream: stay close behind another kart. Faint lines of air appear between you; hold on for a moment and they pull you past it. Every second in a slipstream also pays a coin.": "💨 Rebufo: quédate cerca, detrás de otro kart. Entre los dos aparecen líneas de aire tenues; aguanta un momento y te lanzarán hacia delante. Además, cada segundo en un rebufo da una moneda.",
  "💥 Every hit on a rival with an item pays 5 coins.": "💥 Cada golpe a un rival con un objeto da 5 monedas.",
  "Hits +%d": "Golpes +%d",
- "Slipstream +%d": "Rebufo +%d"
+ "Slipstream +%d": "Rebufo +%d",
+ "thin|%d|%d|%d|%.3f": null,
+ "row|%d|%.2f": null,
+ "fans|%d|%.2f": null,
+ "shop|%s|%d|%.2f|%s": null
 }

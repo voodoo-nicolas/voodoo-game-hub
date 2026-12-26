@@ -233,6 +233,8 @@ Sharpness: the Garage view and, on quality 2, the race views set `scaling_3d_sca
 - Both have their own simple far version (`plain` in `world._place`): `Fx.thin` turned people and shops into lumps.
 - New York has real towers and brick blocks (`_pane` = a window of two triangles). Buildings made of panes set `w.whole`
   so they are never simplified: the panes would vanish.
+- Speed of the tours: on phone quality every light thing has an end distance, and a group ends where it gets longer
+  than 55 m (heavy) / 150 m (light): ten sparse trees over 130 m used to be drawn whole at their nearest detail.
 - Ground close by: blades and flowers, ripples and stones, glints in snow (`kind` in `GROUND_SHADER`; not on the web).
 - Close looks: `tools/shot_road_rage.gd` with `<track>:<secs>:shop`, `:fans`, `:stand`.
 
