@@ -1439,9 +1439,6 @@
  "try X and X": [
   "scripts\\games\\creation\\creation_engine.gd"
  ],
- "turned2: no surface pictures (%s)": [
-  "scripts\\games\\turned2\\turned2_game.gd"
- ],
  "uCCCCCCyyyyyyyyyyywwwwwwwuuuuuuuuuuuuuuuuuuuuyyyyyyyyyyyyyyyyyyyyyyyywwwwwwwuuuu": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],

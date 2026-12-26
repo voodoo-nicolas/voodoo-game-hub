@@ -19340,5 +19340,6 @@
  "Sitting_Talking_Loop": null,
  "Sitting_Idle_Loop": null,
  "Walk_Formal_Loop": null,
- "Idle_Lantern_Loop": null
+ "Idle_Lantern_Loop": null,
+ "turned2: no surface pictures (%s)": null
 }
