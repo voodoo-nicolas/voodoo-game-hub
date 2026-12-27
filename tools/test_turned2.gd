@@ -45,6 +45,7 @@ func _run() -> void:
 		_test_tuning_keys()
 		_test_engine()
 		_test_dialogue_runner()
+		_test_light()
 	_test_words()
 	await _test_chapters()
 	print("turned2: %d checks, %d failed" % [checks, fails])
@@ -56,6 +57,17 @@ func _until(cond: Callable, frames: int = 900) -> bool:
 			return true
 		await process_frame
 	return false
+
+## The light worked out in advance still belongs to the places as they are built now (else: python tools/turned2_light.py <place>).
+func _test_light() -> void:
+	var dump = load("res://tools/turned2_light_dump.gd")
+	var air = load("res://scripts/games/turned2/turned2_air.gd")
+	for id in dump.PLACES:
+		for lv in [0, 2]:
+			var a: Dictionary = air.read(id, lv)
+			check(a.has("l") and a.has("s") and a.has("d") and a.has("e") == (lv == 2), "light of %s at level %d" % [id, lv])
+			if lv == 0 and not a.is_empty():
+				check(a.mark == dump.mark(id), "%s was changed after its light was worked out: python tools/turned2_light.py %s" % [id, id])
 
 ## The hub's Spanish file has every line of the story.
 func _test_words() -> void:

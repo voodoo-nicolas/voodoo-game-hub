@@ -47,6 +47,12 @@ func show_lines(p_head: String, p_note: String, p_lines: Array, next_text: Strin
 	_place()
 	queue_redraw()
 
+## The card once more from the start (it waited for the podium). The stage shows through behind it.
+func show_again() -> void:
+	visible = true
+	t = 0.0
+	queue_redraw()
+
 func _process(d: float) -> void:
 	if visible:
 		t += d
@@ -67,7 +73,7 @@ func _place() -> void:
 	home_btn.size = Vector2(w - 24.0, 72)
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.08, 0.78))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.08, 0.78 if game.podium == null else 0.5))
 	var tone: Color = S.accent(game.world._voodoo())
 	var u := clampf(size.y / 720.0, 0.6, 1.4) if not _up else clampf(size.x / 620.0, 0.6, 1.4)
 	# the head: a strip across the top with a chequered end

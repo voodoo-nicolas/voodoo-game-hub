@@ -11,7 +11,7 @@ extends Node
 const PATH := "user://road_rage_ghosts.json"
 const EVERY := 0.2
 const POINT := 14              # bytes in a point
-const VERSION := 1             # raise it when the tracks or the karts' speed change: old ghosts then no longer count
+const VERSION := 2             # raise it when the tracks or the karts' speed change: old ghosts then no longer count (2: the 25% longer laps)
 const KINDS := ["mine", "world", "dev"]
 
 var mine := {}                 # track id -> {"ms", "data" (text)}

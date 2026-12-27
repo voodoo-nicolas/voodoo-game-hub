@@ -948,6 +948,9 @@
  "emloiiffdaaasssppprrrpssvwgabbaagggppppppttAAhhhhhhhhhhhhbfcjoCAxeeeee..........": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
+ "fans|%s|%.2f": [
+  "scripts\\games\\road_rage\\road_rage_crowd.gd"
+ ],
  "fast, agile": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
@@ -1149,6 +1152,9 @@
  "in the menus": [
   "scripts\\hub\\hub.gd"
  ],
+ "insula%d": [
+  "scripts\\games\\road_rage\\road_rage_rome.gd"
+ ],
  "invalid format": [
   "scripts\\common\\auth.gd"
  ],
@@ -1256,6 +1262,9 @@
   "scripts\\games\\evolution\\evolution_boss.gd",
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
+ "make the laps 25% bigger": [
+  "scripts\\games\\road_rage\\road_rage_tracks.gd"
+ ],
  "mateIn1": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
  ],
@@ -1316,8 +1325,14 @@
  "password should be": [
   "scripts\\common\\auth.gd"
  ],
+ "peak|%s|%d|%.0f|%.0f|%.2f|%d": [
+  "scripts\\games\\road_rage\\road_rage_peaks.gd"
+ ],
  "pinch to zoom": [
   "scripts\\games\\sniper_hold\\sniper_hold_game.gd"
+ ],
+ "podium|%s|%d": [
+  "scripts\\games\\road_rage\\road_rage_podium.gd"
  ],
  "pppppppppnnnssssssnnppppppppnnnsssssAnnnnssssssnnnxxxxxxsdxxxxsxxxdppppppppppnns": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -1382,6 +1397,12 @@
  "road_paths = ": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
  ],
+ "rome|%s|%s": [
+  "scripts\\games\\road_rage\\road_rage_rome.gd"
+ ],
+ "row|%d|%.2f|%s": [
+  "scripts\\games\\road_rage\\road_rage_fx.gd"
+ ],
  "sea/%s.webp": [
   "scripts\\games\\wilson\\wilson_world.gd"
  ],
@@ -1390,6 +1411,9 @@
  ],
  "sea|%d|%s": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+ ],
+ "sight|%s|%.2f": [
+  "scripts\\games\\road_rage\\road_rage_sights.gd"
  ],
  "smotheredMate": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
@@ -1432,6 +1456,9 @@
  ],
  "the time limit is a bit short": [
   "scripts\\games\\evolution\\evolution_engine.gd"
+ ],
+ "toga%d": [
+  "scripts\\games\\road_rage\\road_rage_rome.gd"
  ],
  "trappedPiece": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"

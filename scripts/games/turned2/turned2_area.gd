@@ -23,6 +23,7 @@ var mirror := {}               # {"at": Vector3, "w", "h", "yaw"}
 var paths := {}                # name -> PackedVector3Array (a walk to follow)
 var bounds := AABB(Vector3(-5, -2, -5), Vector3(40, 10, 40))
 var lamps: Array = []
+var light := {}                # what turned2_air.gd read for this place (whoever plans it asks for it)
 var smoke: Array = []
 var signs: Array = []
 var tris := 0
