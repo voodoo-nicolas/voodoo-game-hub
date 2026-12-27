@@ -35,6 +35,8 @@ maker, race or rider is ever named.
 - **Training Ground** (course 15, `SCHOOL`): practice only; `lesson()` says what to do just before it is needed.
 - **Online**: Road Rage's way (docs/claude/road-rage.md "Online"): every phone runs the whole race, sends its own bikes 5 times a
   second, host rides the computer's; the first guest takes over if the host leaves.
+  Knockout: one phone judges (`_judge`, 0.35 s grace, by line-crossing time) and sends the list of who is out (`ko_log`).
+  The order on the result card is fixed at the end of the race; guests take the host's (`fin`).
 - **Money**: free tier (`"free": true`); help = "Full Nitro". Coins are won by playing, never sold. Bikes only look different.
 
 ## Tests (APPDATA on an empty folder)
