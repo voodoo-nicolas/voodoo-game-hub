@@ -768,18 +768,28 @@ func _wrap(font: Font, s: String, w: float, fs: int) -> PackedStringArray:
 		out.append(line)
 	return out
 
+## Where the pause and notebook buttons begin on a phone (words stay above them); the foot of the picture when there are none.
+func _pills_top() -> float:
+	var top := size.y
+	if pad != null and pad.visible and pad.modulate.a > 0.0 and pad.get("_placed") is Array:
+		for el in pad.get("_placed"):
+			if str(el.get("kind", "")) == "pill" and el.get("rect") is Rect2:
+				top = minf(top, (el["rect"] as Rect2).position.y)
+	return top
+
 func _draw_caption(k: float, m: Vector4) -> void:
 	var a := minf(smoothstep(0.0, 0.35, _cap.t), 1.0 - smoothstep(_cap.len - 0.45, _cap.len, _cap.t))
 	var fs := _fs(24)
 	var w := minf(size.x * 0.62, 860.0 * k)
 	var lines := _wrap(_body_font, _cap.text, w, fs)
 	var lh := fs * 1.34
-	var y := size.y - m.w - 34 * k - lh * (lines.size() - 1)
+	var foot := minf(size.y - m.w - 34 * k, _pills_top() - fs * 0.75)
+	var y := foot - lh * (lines.size() - 1)
 	var widest := 0.0
 	for s in lines:
 		widest = maxf(widest, _body_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	var top := y - fs * 1.15 - (fs * 1.0 if _cap.who != "" else 0.0)
-	_glow_strip(_art, Rect2(size.x * 0.5 - widest * 0.5 - 90 * k, top, widest + 180 * k, size.y - m.w - 34 * k + fs * 0.6 - top), 0.58 * a)
+	_glow_strip(_art, Rect2(size.x * 0.5 - widest * 0.5 - 90 * k, top, widest + 180 * k, foot + fs * 0.6 - top), 0.58 * a)
 	if _cap.who != "":
 		_text(_title_font, Vector2(size.x * 0.5 - w * 0.5, y - lh * 0.95), _cap.who, _fs(17), Color(GOLD, a), HORIZONTAL_ALIGNMENT_CENTER, w)
 	for s in lines:

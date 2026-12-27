@@ -401,6 +401,10 @@ func review_play() -> void:
 	_review = "street"
 	home.play_now(_new_game)
 
+## The world stands (its pictures are read on a thread: on a busy PC that takes a while).
+func review_ready() -> bool:
+	return world != null and is_instance_valid(world) and world.area != null and world.mode == "play"
+
 func review_talk() -> void:
 	review_close()
 	world._npcs.clear()
