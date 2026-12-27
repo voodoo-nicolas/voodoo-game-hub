@@ -16,6 +16,7 @@ const Prefs = preload("res://scripts/games/turned2/turned2_prefs.gd")
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 const Build = preload("res://scripts/games/turned2/turned2_mesh.gd")
 
+var only_new := false
 var fails := 0
 var checks := 0
 var game: Control
@@ -39,9 +40,11 @@ func _run() -> void:
 	for i in 3:
 		await process_frame
 	Prefs.test_level = 0
-	_test_tuning_keys()
-	_test_engine()
-	_test_dialogue_runner()
+	only_new = "new" in OS.get_cmdline_user_args()              # -- new: only the old man to the greenhouse
+	if not only_new:
+		_test_tuning_keys()
+		_test_engine()
+		_test_dialogue_runner()
 	_test_words()
 	await _test_chapters()
 	print("turned2: %d checks, %d failed" % [checks, fails])
@@ -64,6 +67,14 @@ func _test_words() -> void:
 				words.append(d[k])
 	for id in Text.ITEMS:
 		words += [Text.ITEMS[id]["name"], Text.ITEMS[id]["desc"]]
+	for d in [Text.LOOKS, Text.VERBS, Text.JOURNAL]:
+		for k in d:
+			if d[k] is String:
+				words.append(d[k])
+	for who in Text.NPC_LINES:
+		for k in Text.NPC_LINES[who]:
+			if Text.NPC_LINES[who][k] is String:
+				words.append(Text.NPC_LINES[who][k])
 	const SAME := ["Vellmoor"]                                   # a made-up name, the same in every language
 	var gone: Array = words.filter(func(w): return str(w) != "" and not es.has(w) and not w in SAME)
 	check(gone.is_empty(), "%d of %d lines have no Spanish, first: %s" % [gone.size(), words.size(), str(gone.slice(0, 3))])
@@ -79,7 +90,7 @@ func _test_chapters() -> void:
 	check(await _until(func(): return game.world != null, 3000), "the world comes up after PLAY")
 	world = game.world
 	world.sync_load = true
-	for c in world.CHAPTERS:
+	for c in ([] if only_new else world.CHAPTERS):
 		world.jump_to(c)
 		var place: String = world.CHAPTERS[c][0]
 		check(await _until(func(): return world.area.id == place and world.mode in ["play", "dialogue"]), "chapter %s starts in %s" % [c, place])
@@ -107,12 +118,128 @@ func _test_chapters() -> void:
 	await process_frame
 	check(game.hud._fs(27) > small * 1.3, "large text makes the words in play larger (%d, %d)" % [small, game.hud._fs(27)])
 	st.text_size = size_was
-	check(world._her_id == "you", "she has left the coat at home by the night road")
+	world.jump_to("greenhouse")
+	check(await _until(func(): return world.area.id == "greenhouse" and world.mode == "play"), "she is in the greenhouse")
+	check(world._her_id == "you_coat", "she still wears the stranger's coat in the greenhouse (he says so)")
+	if not "resume" in OS.get_cmdline_user_args():                # -- new gaze | -- new resume: one half each
+		await _test_gaze()
+	if not "gaze" in OS.get_cmdline_user_args():
+		await _test_act2_resume()
 	await _test_esc()
 	world.discard = true
 	game.queue_free()
 	await process_frame
 	Save.clear()
+
+# ---------------------------------------------------------------- the old man to the greenhouse (turned2_act2.gd, turned2_gaze.gd)
+
+func _listening() -> void:
+	world.jump_to("greenhouse")
+	for i in 90:
+		if world.mode != "play" or i < 4:
+			_step()
+	for i in 3:
+		await physics_frame
+	world.start_dialogue("hunter_meet")
+	_press(12)
+
+func _step() -> void:
+	world._process(1.0 / 30.0)
+	world.hud._process(1.0 / 30.0)
+
+## A, up to n times, while somebody speaks.
+func _press(n: int) -> void:
+	for i in n:
+		if world.mode != "dialogue":
+			return
+		world.hud.dialogue_skip()
+		world.press_a()
+		for j in 4:
+			_step()
+
+## Look at him and you hear him out; do nothing and the thirst decides. Both are for good.
+func _test_gaze() -> void:
+	const DT := 1.0 / 30.0
+	game.set_process(false)
+	world.set_process(false)
+	# somebody who notices late (0.4 s) and pulls back slowly hears him out too, and it is no walk in the park
+	await _listening()
+	var slow = world.act2.gaze
+	var late := 0.0
+	var pulls := false
+	var most := 0.0
+	var s := 0.0
+	while world.mode == "gaze" and s < 240.0:
+		var back: Vector2 = slow._angles(world.act2.mouth_at()) - slow.v
+		late = 0.0 if slow.on_face else late + DT
+		pulls = (pulls or late > 0.4) and back.length() > 0.04
+		if pulls:
+			slow.turn(back.limit_length(0.9 * DT))
+		if slow.asking:
+			slow.press()
+		if world.mode == "gaze":
+			_step()
+		most = maxf(most, slow.desire)
+		s += DT
+	check(world.engine.path == "fight", "a slow player can hear him out (%s after %.0f s, thirst up to %.2f)" % [world.engine.path, s, most])
+	check(most > 0.40, "a slow player feels the thirst (up to %.2f)" % most)
+	print("  slow player: %s after %.0f s, thirst up to %.2f" % [world.engine.path, s, most])
+	for way in ["fight", "embrace"]:
+		print("  %s begins at %d s" % [way, Time.get_ticks_msec() / 1000])
+		await _listening()
+		check(world.mode == "gaze", "%s: after his first words she listens" % way)
+		var g = world.act2.gaze
+		var t := 0.0
+		while world.mode == "gaze" and t < 200.0:
+			if way == "fight":
+				var want: Vector2 = g._angles(world.act2.mouth_at()) - g.v
+				if want.length() > 0.10:
+					g.turn(want.limit_length(1.1 * DT))
+				if g.asking:
+					g.press()
+			if world.mode == "gaze":
+				_step()
+			t += DT
+		check(world.engine.path == way, "%s: the path is saved (%s after %.0f s)" % [way, world.engine.path, t])
+		check((t > 35.0 and t < 100.0) if way == "fight" else (t > 6.0 and t < 40.0), "%s: it takes a fair time (%.0f s)" % [way, t])
+		world.engine.choose_path("embrace" if way == "fight" else "fight")
+		check(world.engine.path == way, "%s: the choice cannot be taken back" % way)
+		_press(40)
+		check(world.mode == "ending" or world._ending >= 0.0, "%s: ends on 'To be continued'" % way)
+		check(("aloe" in world.engine.ingredients) == (way == "fight"), "%s: the aloe is a dose only if she took it" % way)
+		check(world.engine.with_her == "witness", "%s: the man from the bar is still with her" % way)
+		var e := EngineScript.new()
+		e.from_dict(JSON.parse_string(JSON.stringify(world.engine.to_dict())))
+		check(e.path == way and e.ingredients == world.engine.ingredients and e.with_her == "witness", "%s: the save brings it back" % way)
+
+## Saved in the middle of each new scene: Resume comes back to the same line, with the same people there.
+func _test_act2_resume() -> void:
+	for q in [["priest", "old_man", 9], ["priest", "old_man", 14], ["list", "shop_list", 12], ["garlic", "home_garlic", 11], ["greenhouse", "hunter_meet", 2]]:
+		world.jump_to(q[0])
+		var there: String = world.CHAPTERS[q[0]][0]
+		for i in 120:
+			if not (world.area.id == there and world.mode in ["play", "dialogue"]):
+				_step()
+		if world.mode == "play":
+			world.start_dialogue(q[1])
+		var n := 0
+		while n < int(q[2]) and world.mode == "dialogue":
+			n += 1
+			_press(1)
+			if world._card_open():
+				world.press_a()
+		var line: String = world.dlg.node_id
+		check(world.mode == "dialogue" and world.dlg.scene_id == q[1], "%s: still talking after %d lines" % [q[1], n])
+		world.save_game()
+		var npcs: Array = world._npcs.filter(func(m): return is_instance_valid(m) and not m.is_queued_for_deletion()).map(func(m): return m.id)
+		check(world.resume(), "%s: resumes at line %s" % [q[1], line])
+		check(world.mode == "dialogue" and world.dlg.scene_id == q[1] and world.dlg.node_id == line, "%s: the same line after Resume (%s, %s)" % [q[1], line, world.dlg.node_id])
+		var again: Array = world._npcs.filter(func(m): return is_instance_valid(m) and not m.is_queued_for_deletion()).map(func(m): return m.id)
+		for id in npcs:
+			check(id in again or id == "shopkeeper", "%s: %s is there again after Resume" % [q[1], id])
+		print("  %s %d checked at %d s" % [q[1], q[2], Time.get_ticks_msec() / 1000])
+	game.set_process(true)
+	world.set_process(true)
 
 # ---------------------------------------------------------------- the rules (as in tools/test_turned.gd)
 

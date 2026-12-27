@@ -7,9 +7,12 @@ extends SceneTree
 const Area = preload("res://scripts/games/turned2/turned2_area.gd")
 const Rooms = preload("res://scripts/games/turned2/turned2_rooms.gd")
 const Town = preload("res://scripts/games/turned2/turned2_town.gd")
+const Act2Rooms = preload("res://scripts/games/turned2/turned2_act2_rooms.gd")
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 const CELL := 0.2
 const SPLIT := {"house_down": ["cellar"], "cigar_shop": []}
+## Closed on purpose: using this thing sets her down at that spawn (the bent rail of the park fence).
+const THROUGH := {"park_rail": "in_park", "park_rail_in": "out_park"}
 
 var fails := 0
 
@@ -24,14 +27,14 @@ func _run() -> void:
 		return
 	var ids: Array = Array(OS.get_cmdline_user_args())
 	if ids.is_empty():
-		ids = ["house", "house_down", "street", "bar", "bakery", "harbor", "cigar_shop", "night_road"]
+		ids = ["house", "house_down", "street", "bar", "bakery", "harbor", "cigar_shop", "night_road", "priest_house", "greenhouse"]
 	var mats := Mats.new()
 	mats.setup(0, [])
 	var hold := Node3D.new()
 	root.add_child(hold)
 	for id in ids:
 		var a := Area.new()
-		(Town if id in ["street", "harbor", "night_road"] else Rooms).new().plan(a, id)
+		(Town if id in ["street", "harbor", "night_road"] else (Act2Rooms if id in ["priest_house", "greenhouse"] else Rooms)).new().plan(a, id)
 		a.finish(mats, ThemeDB.fallback_font)
 		hold.add_child(a)
 		for i in 3:
@@ -45,6 +48,9 @@ func _run() -> void:
 				var bodies := _what(a, p)
 				_bad(id, "spawn '%s' %s stands in something: %s" % [s, str(p), bodies])
 			var seen := _flood(a, from)
+			for it in a.interacts:                                        # she can reach the gap: the other side counts too
+				if THROUGH.has(it.id) and _near(seen, it.pos, float(it.r) * 0.8):
+					seen.merge(_flood(a, _cell(a.spawns[THROUGH[it.id]][0])))
 			for it in a.interacts:
 				if not _near(seen, it.pos, float(it.r) * 0.8):
 					_bad(id, "from '%s' she cannot reach '%s' %s" % [s, it.id, str(it.pos)])

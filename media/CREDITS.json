@@ -13333,6 +13333,17 @@
    "ai_tool": "Google Gemini (owner's account)",
    "ai_plan": "plan not stated by the owner",
    "processed_by": "re-saved as WebP q84 (Claude Code)"
+  },
+  {
+   "file": "games/turned2/art/cards/CD-08.webp",
+   "what": "Turned (3D) zoom card: the old man's ingredient list, a folded page in small handwriting (self-made)",
+   "source": "self-made, painted in code (tools/turned2_list_card.py)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-26",
+   "processed_by": "tools/turned2_list_card.py"
   }
  ]
 }

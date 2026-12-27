@@ -149,6 +149,27 @@ void fragment() {
 }
 "
 
+## Greenhouse glass you can see through: thin, wavy, green with dirt. COLOR.r = which pane, UV = metres on it.
+const PANE := "shader_type spatial;
+render_mode cull_disabled, depth_draw_never, shadows_disabled, diffuse_lambert, specular_schlick_ggx;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform float night = 0.0;
+varying flat float v_r;
+void vertex() { v_r = COLOR.r; }
+void fragment() {
+	vec2 p = UV * 0.30 + vec2(v_r * 7.3, v_r * 3.1);
+	float n = texture(noise_tex, p).r;
+	float runs = texture(noise_tex, vec2(UV.x * 1.9 + v_r * 5.0, UV.y * 0.12)).g;      // where the rain ran down
+	float dirt = smoothstep(0.38, 0.78, n * 0.65 + runs * 0.45 + 0.12 * v_r);
+	vec3 moss = mix(vec3(0.13, 0.15, 0.11), vec3(0.24, 0.27, 0.24), runs);
+	ALBEDO = moss * (0.55 + 0.75 * dirt);
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4((n - 0.5) * 0.10, 0.0, (runs - 0.5) * 0.08, 0.0)).xyz);
+	ROUGHNESS = mix(0.08, 0.75, dirt);
+	SPECULAR = 0.55;
+	ALPHA = mix(0.10, 0.60, dirt);
+}
+"
+
 const LEAF := "shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled, depth_prepass_alpha;
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_disable;
@@ -408,7 +429,9 @@ func setup(lv: int, arrays: Array) -> void:
 	leaf.set_shader_parameter("tex", load(TEX + "leaves.webp"))
 	var water := make(WATER)
 	water.set_shader_parameter("noise_tex", noise)
-	by_kind = {"s": s, "glass": make(GLASS), "leaf": leaf, "flame": make(FLAME), "water": water}
+	var pane := make(PANE)
+	pane.set_shader_parameter("noise_tex", noise)
+	by_kind = {"s": s, "glass": make(GLASS), "leaf": leaf, "flame": make(FLAME), "water": water, "pane": pane}
 
 func make(code: String, defines: Array = []) -> ShaderMaterial:
 	var m := ShaderMaterial.new()

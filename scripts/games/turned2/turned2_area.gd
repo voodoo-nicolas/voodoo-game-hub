@@ -11,6 +11,7 @@ const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 
 var id := ""
 var indoor := false
+var close := false             # out of doors as far as light and sky go, but as narrow as a room (the greenhouse): the camera stays near
 var spawns := {}               # name -> [Vector3, yaw]
 var interacts: Array = []      # {"id", "pos", "r", "verb", "mark" (Vector3: where the golden light hangs)}
 var triggers: Array = []       # {"id", "box": AABB}
@@ -29,6 +30,7 @@ var b: Build
 var k: Kit
 var planner: Object = null    # the turned2_rooms.gd / turned2_town.gd that drew it (its height() is asked for the ground)
 var rugs: Array = []           # Rect2 in x and z: softer steps
+var lawns: Array = []          # Rect2 in x and z: grass underfoot, out of doors
 var floors: Array = []         # [Rect2 in x and z, height]: where the ground is not at 0
 var singles := {}              # name -> [Build, Transform3D]: pieces that become `things`
 
@@ -118,6 +120,9 @@ func step_sound(p: Vector3) -> String:
 		return "step_grass"
 	if id == "night_road" and p.x > 42.0:
 		return "step"
+	for r in lawns:
+		if (r as Rect2).has_point(Vector2(p.x, p.z)):
+			return "step_grass"
 	return "step_stone"
 
 func trigger_at(p: Vector3) -> String:

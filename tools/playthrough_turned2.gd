@@ -1,11 +1,14 @@
 extends SceneTree
 
-## A player bot for Turned (3D, id turned2): begins a new story in the real game scene and plays to the vine-covered
-## house: walks round the furniture (a path search over the same bodies she bumps into), presses A, picks dialogue
+## A player bot for Turned (3D, id turned2): begins a new story in the real game scene and plays to the end of what is
+## built (the greenhouse): walks round the furniture (a path search over the same bodies she bumps into), presses A, picks dialogue
 ## options. Prints the state at every stage and stops at the first place it cannot go on ("STUCK").
 ##   godot --headless --path . --script res://tools/playthrough_turned2.gd
-##   ... in a window with "-- <out_dir> [level] [from]" it also takes a picture at every stage.
-##   from: "street", "home", "harbor", "storeroom", "road": starts there with the flags the story would have (skips what is before)
+##   ... in a window with "-- <out_dir> [level] [from] [fight|feed]" it also takes a picture at every stage.
+##   from: "street", "home", "harbor", "storeroom", "road", "priest", "list", "garlic", "park", "greenhouse": starts there with the flags the story would have (skips what is before)
+##   a fifth word, "feed,ending,home": only pictures whose name has one of these in it (each picture costs seconds on a slow PC)
+##   a sixth word, a chapter: stops when that one is reached
+##   fight: she keeps her eyes on his face to the end (the default). feed: she never pulls the view back.
 ## The player's real save and choices are put back at the end.
 
 const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
@@ -21,6 +24,9 @@ var world: Node3D
 var hud: Control
 var stuck := false
 var lines := 0
+var ending := "fight"
+var only := PackedStringArray()
+var stop_at := ""
 var _shot_n := 0
 var _free := {}
 var _free_area := ""
@@ -40,7 +46,10 @@ func _run() -> void:
 	var a := OS.get_cmdline_user_args()
 	out = a[0] if a.size() > 0 and a[0] != "-" else ""
 	Prefs.test_level = int(a[1]) if a.size() > 1 else 0
-	var from: String = a[2] if a.size() > 2 else ""
+	var from: String = a[2] if a.size() > 2 and a[2] != "-" else ""
+	ending = a[3] if a.size() > 3 else "fight"
+	only = a[4].split(",") if a.size() > 4 and a[4] != "-" else PackedStringArray()
+	stop_at = a[5] if a.size() > 5 else ""
 	if out != "":
 		DirAccess.make_dir_recursive_absolute(out)
 	await process_frame
@@ -104,8 +113,16 @@ func settle() -> void:
 	await physics_frame
 	await physics_frame
 
-func shot(name: String) -> void:
+func _wanted(name: String) -> bool:
 	if out == "" or DisplayServer.get_name() == "headless":
+		return false
+	for w in only:
+		if w in name:
+			return true
+	return only.is_empty()
+
+func shot(name: String) -> void:
+	if not _wanted(name):
 		return
 	for i in 5:
 		if world != null:
@@ -280,12 +297,21 @@ func read(picks: Array = [], pictures: Array = []) -> void:
 	var line := 0
 	while world.mode == "dialogue" and guard < 90:
 		guard += 1
+		if world._card_open():
+			step(0.8)
+			await shot("card_%s_%d" % [world.dlg.scene_id, line])
+			world.press_a()
+			step(0.3)
+			continue
 		var v: Dictionary = world.dlg.view()
 		if v.is_empty():
 			break
 		if line in pictures:
 			step(0.6)
 			hud.dialogue_skip()
+			if _wanted("talk_%s_%d" % [world.dlg.scene_id, line]):
+				for i in 12:                                    # real frames: a hand needs its half second
+					await process_frame
 			await shot("talk_%s_%d" % [world.dlg.scene_id, line])
 		line += 1
 		if str(v.get("kind", "")) == "choice":
@@ -319,9 +345,20 @@ func _play(from: String) -> void:
 		return
 	if from in ["", "street", "home"] and not await _home():
 		return
-	if from != "road" and not await _harbor():
+	if from in ["", "street", "home", "harbor", "storeroom"] and not await _harbor():
 		return
-	await _road()
+	if from in ["", "street", "home", "harbor", "storeroom", "road"] and not await _road():
+		return
+	if from in ["", "street", "home", "harbor", "storeroom", "road", "priest"] and not await _priest():
+		return
+	if stop_at == "list" or not from in ["garlic", "park", "greenhouse"] and not await _list():
+		return
+	if stop_at == "garlic" or not from in ["park", "greenhouse"] and not await _garlic():
+		return
+	if stop_at == "park" or from != "greenhouse" and not await _park():
+		return
+	if stop_at != "greenhouse":
+		await _greenhouse()
 
 func _jump(from: String) -> bool:
 	world.jump_to(from)
@@ -519,7 +556,7 @@ func _harbor() -> bool:
 	state("on the night road")
 	return true
 
-func _road() -> void:
+func _road() -> bool:
 	step(1.0)
 	await shot("road")
 	var road: PackedVector3Array = world.area.paths["road"]
@@ -541,12 +578,210 @@ func _road() -> void:
 		await shot("road_%d" % int(x))
 	state("at the end of the road")
 	if not await use("priest_door"):
+		return false
+	await read([], [0, 1, 2, 3, 6])
+	if not await until(func(): return world.area.id == "priest_house" and world.mode == "dialogue", 12.0):
+		await fail("the old man did not let them in")
+		return false
+	state("with the old man")
+	return true
+
+func _priest() -> bool:
+	if world.mode != "dialogue":
+		await until(func(): return world.mode == "dialogue", 6.0)
+	await read(["s7_19"], [0, 2, 3, 5, 6, 8, 11, 12, 13, 15, 16, 17])
+	if not await until(func(): return in_play("priest_house"), 6.0) or not world.engine.has_flag("met_old_man"):
+		await fail("the talk with the old man did not end")
+		return false
+	step(4.5)
+	state("free in the old man's room")
+	await shot("priest_free")
+	for iid in ["ph_books", "ph_herbs", "ph_notes", "ph_wall", "ph_window", "ph_door"]:
+		if not await use(iid):
+			return false
+		step(0.4)
+		if hud.caption_text() == "":
+			await fail("nothing is said at " + iid)
+			return false
+		if iid == "ph_wall":
+			await shot("ph_wall")
+		step(3.4)
+	if not await talk("oldman"):
+		return false
+	if world.mode != "dialogue":
+		await fail("the old man said nothing")
+		return false
+	await read(["s7_25", "s7_30", "s7_34", "s7_39", "s7_43", "s7_50"], [0, 2, 9, 15, 24, 26])
+	if world.mode == "dialogue" and not world.engine.has_flag("slept_there"):
+		await fail("she did not go to bed: %s" % str(world.dlg.view()))
+		return false
+	if not await until(func(): return world.engine.has_flag("slept_there") and world.mode == "dialogue" and world.dlg.scene_id == "old_man_dusk", 14.0):
+		await fail("no dusk")
+		return false
+	state("dusk")
+	await read([], [0, 1, 3])
+	if not await until(func(): return in_play("harbor"), 12.0):
+		await fail("not back at the harbor")
+		return false
+	state("back at the harbor")
+	return true
+
+func _list() -> bool:
+	if world.area.id == "harbor":
+		step(1.0)
+		await shot("harbor_dusk")
+		if not await use("cigar_door"):
+			return false
+	if not await until(func(): return world.area.id == "cigar_shop" and world.mode == "dialogue", 10.0):
+		await fail("the shopkeeper did not speak")
+		return false
+	await read([], [0, 1, 2, 4, 9, 10])
+	step(0.8)
+	if world._card_open():
+		await shot("card_list")
+		world.press_a()
+		step(0.4)
+	await read([], [0, 4, 5, 9])
+	if not world.engine.has_item("list") or not world.engine.has_item("watch_cloth") or world.engine.mission != "home_list":
+		await fail("no list, watch or mission after the shop")
+		return false
+	state("the list")
+	if not await talk("shopkeeper"):
+		return false
+	step(3.5)
+	if not await use("cigar_exit"):
+		return false
+	if not await until(func(): return in_play("street"), 10.0):
+		await fail("not in the street")
+		return false
+	step(1.0)
+	await shot("street_late")
+	if not await use("house_door"):
+		return false
+	return true
+
+func _garlic() -> bool:
+	if not await until(func(): return world.area.id == "house_down" and world.mode == "dialogue", 10.0):
+		await fail("he is not waiting at home")
+		return false
+	state("he waits on the stairs")
+	await read(["s9_7" if ending == "fight" else "s9_11"], [0, 1, 3, 4, 6, 9, 10, 11, 12, 13])
+	step(0.8)
+	if world._card_open():
+		await shot("card_list_crossed")
+		world.press_a()
+		step(0.4)
+	await read([], [0, 1, 2, 4, 6])
+	if not "garlic" in world.engine.ingredients or world.engine.with_her != "witness":
+		await fail("no garlic, or he does not come along")
+		return false
+	state("the garlic")
+	await shot("home_after")
+	if not await use("front_door"):
+		return false
+	return true
+
+func _park() -> bool:
+	if not await until(func(): return in_play("street"), 10.0):
+		await fail("not in the street")
+		return false
+	step(1.5)
+	await shot("street_with_him")
+	if not await use("park_gate"):
+		return false
+	await read([], [0, 1])
+	if not await use("park_rail"):
+		return false
+	await read([], [0, 1, 3])
+	if not await until(func(): return in_play("street") and world.player.position.z > 6.2, 10.0):
+		await fail("not through the fence")
+		return false
+	state("in the park")
+	step(1.0)
+	await shot("park")
+	for p in [Vector3(36.4, 0, 12.6), Vector3(41.2, 0, 16.2)]:
+		if not await walk(p, 0.5):
+			await fail("could not walk to %s in the park" % str(p))
+			return false
+		step(0.4)
+		await shot("park_%d" % int(p.x))
+		step(5.0)
+	if not world.engine.has_flag("park_bench") or not world.engine.has_flag("park_drops"):
+		await fail("the bench or the drops said nothing")
+		return false
+	if not await use("greenhouse_door"):
+		return false
+	await read([], [0, 1, 3])
+	return true
+
+func _greenhouse() -> void:
+	if not await until(func(): return in_play("greenhouse"), 12.0):
+		await fail("not in the greenhouse")
 		return
-	await read([], [0, 2])
+	state("in the greenhouse")
+	step(1.0)
+	await shot("greenhouse")
+	for z in [6.0, 8.2, 9.9]:
+		if world.mode == "play" and not await walk(Vector3(3.5, 0, z), 0.5) and world.mode == "play":
+			await fail("could not walk to z %.1f in the greenhouse" % z)
+			return
+		step(0.5)
+		await shot("greenhouse_%d" % int(z))
+		if world.mode == "play":
+			await until(func(): return world.mode != "play", 5.5)
+	if world.mode != "dialogue":
+		await fail("he did not speak")
+		return
+	await read([], [0, 1, 2, 3])
+	if world.mode != "gaze":
+		await fail("she does not listen (mode %s)" % world.mode)
+		return
+	state("listening")
+	var g = world.act2.gaze
+	var t := 0.0
+	var next := 1.0
+	var said := {}
+	while world.mode == "gaze" and t < 150.0:
+		if ending == "fight":                                     # an ordinary player: pulls it back when it has slipped
+			var want: Vector2 = g._angles(world.act2.mouth_at()) - g.v
+			if want.length() > 0.10:
+				g.turn(want.limit_length(1.1 * DT))
+			if g.asking and world.hud.a_label == "aloe":
+				await shot("gaze_aloe")
+				world.press_a()
+		step(DT)
+		t += DT
+		if hud.caption_text() != "" and not said.has(hud.caption_text()):
+			said[hud.caption_text()] = true
+			note("%5.1f s  desire %.2f  %s" % [t, g.desire, hud.caption_text()])
+		if t > next and next < 60.0:
+			next = t + (9.0 if ending == "fight" else 2.0)
+			await shot("gaze_%d" % int(t))
+	state("after %.1f s of listening, desire %.2f" % [t, g.desire])
+	if world.engine.path != {"fight": "fight", "feed": "embrace"}[ending]:
+		await fail("the path is '%s'" % world.engine.path)
+		return
+	await read([], [0, 1, 2, 3, 5, 6, 8, 9, 10, 12])
 	step(1.0)
 	await shot("ending_a")
 	step(5.0)
 	await shot("ending_b")
-	await until(func(): return in_play(), 14.0)
+	if not await until(func(): return in_play(), 14.0):
+		await fail("the ending never gave her back")
+		return
 	state("the end of what is built")
 	await shot("end")
+	if not await use("greenhouse_exit") or not await until(func(): return in_play("street"), 10.0):
+		await fail("could not leave the greenhouse")
+		return
+	step(1.0)
+	await shot("park_after")
+	if not await use("park_rail_in") or not await until(func(): return in_play("street") and world.player.position.z < 5.8, 10.0):
+		await fail("could not leave the park")
+		return
+	if not await use("house_door") or not await until(func(): return in_play("house_down"), 10.0):
+		await fail("could not go home")
+		return
+	step(0.6)
+	note("at home: '%s'" % hud.caption_text())
+	await shot("home_end")

@@ -1,6 +1,6 @@
 # Turned (3D), phase 1: the script
 
-Draft 1, 2026-12-27. From the vine house door to the hunter, both outcomes. **Nothing is built from it until you approve the words.**
+Approved by the owner 2026-12-27, words, additions and fixes alike. From the vine house door to the hunter, both outcomes. The game takes its words from here (`python tools/turned2_script.py`, `--check` compares).
 
 **Your picks (2026-12-27):** she rests and leaves at dusk · garlic first, then aloe vera · the hunter lies in an abandoned greenhouse in the park on her street · no extra save before the choice.
 

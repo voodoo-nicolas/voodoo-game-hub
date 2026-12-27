@@ -30,7 +30,7 @@ class Part extends RefCounted:
 
 var xf := Transform3D.IDENTITY
 var cell := 26.0             # metres of a chunk; 0 = everything in one
-var mat := "s"               # which material the pieces go to: s surface, glass, leaf, flame, water
+var mat := "s"               # which material the pieces go to: s surface, glass, leaf, flame, water, pane
 var wet := 0.0               # 1 = the rain reaches it
 var blocks_sun := false      # the pieces are kept as sun blockers too
 var solids: Array = []       # [Transform3D, Vector3 size]
@@ -327,6 +327,31 @@ func lathe(at: Vector3, prof: Array, seg: int = 12, basis: Basis = Basis.IDENTIT
 			p.i.append_array(PackedInt32Array([a0, b0, b0 + 1, a0, b0 + 1, a0 + 1]))
 			tris += 2
 
+## A soft sheet (cloth): at(u, v) -> Vector3 with u, v 0..1 (u to the right, v away from the reader, seen from above); size in metres for the weave.
+func sheet(nu: int, nv: int, at: Callable, size: Vector2) -> void:
+	var p := _part(xf * (at.call(0.5, 0.5) as Vector3))
+	var k := p.v.size()
+	for j in nv + 1:
+		for i in nu + 1:
+			var u := float(i) / nu
+			var v := float(j) / nv
+			var c: Vector3 = xf * (at.call(u, v) as Vector3)
+			var du: Vector3 = xf * (at.call(u + 0.01, v) as Vector3) - xf * (at.call(u - 0.01, v) as Vector3)
+			var dv: Vector3 = xf * (at.call(u, v + 0.01) as Vector3) - xf * (at.call(u, v - 0.01) as Vector3)
+			var t := du.normalized()
+			p.v.append(c)
+			p.n.append(du.cross(dv).normalized())
+			p.t.append_array(PackedFloat32Array([t.x, t.y, t.z, 1.0]))
+			p.c.append(_tint)
+			p.u.append(Vector2(u * size.x, -v * size.y) / _m)
+			p.u2.append(Vector2(_layer, _flag))
+	for j in nv:
+		for i in nu:
+			var a := k + j * (nu + 1) + i
+			var d := a + nu + 1
+			p.i.append_array(PackedInt32Array([a, d, d + 1, a, d + 1, a + 1]))
+			tris += 2
+
 func _lathe_r(prof: Array) -> float:
 	var r := 0.0
 	for q in prof:
@@ -478,7 +503,7 @@ func finish(parent: Node3D, mats: Dictionary, far: float = 0.0) -> void:
 		mi.name = str(key).replace("|", "_").replace("-", "m")
 		mi.material_override = mats.get(kind)
 		mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
-		if kind in ["glass", "flame", "water"]:
+		if kind in ["glass", "flame", "water", "pane"]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		if far > 0.0:

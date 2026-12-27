@@ -6,6 +6,7 @@ extends RefCounted
 ## x runs along the way she walks, z runs south, metres. House fronts on the north side stand on NORTH.
 
 const Area = preload("res://scripts/games/turned2/turned2_area.gd")
+const Glass = preload("res://scripts/games/turned2/turned2_glasshouse.gd")
 
 const NORTH := -5.8            # the line of the fronts
 const SOUTH := 5.8
@@ -397,6 +398,7 @@ func _street() -> void:
 			k.bollard(Vector3(87.2, 0.0, -3.0 + i * 1.5))
 	_litter(-1.0, 88.0, -3.3, 3.3, 46)
 	_litter(-1.0, 88.0, 3.0, 3.4, 40)
+	_park(32.6, 50.0)
 	# the story
 	a.spawn("from_house", 8.2, -3.9, 0.35)
 	a.spawn("from_bar", 57.2, -4.2, 0.5)
@@ -421,7 +423,19 @@ func _street() -> void:
 	a.paths["maid"] = PackedVector3Array([Vector3(3.0, WALK, 4.3), Vector3(24.0, WALK, 4.5)])
 	a.paths["widow"] = PackedVector3Array([Vector3(104.0, 0, -13.0), Vector3(108.0, 0, -3.0), Vector3(118.0, 0, 4.0), Vector3(108.0, 0, -3.0)])
 	a.paths["dog"] = PackedVector3Array([Vector3(92.0, 0, 8.0), Vector3(101.0, 0, 11.0), Vector3(112.0, 0, 9.0), Vector3(101.0, 0, 7.0)])
-	a.bounds = AABB(Vector3(-1.5, -1, -21), Vector3(126, 12, 42))
+	a.spawn("from_harbor", 46.5, 1.2, -PI * 0.5)            # late, from the other end of the city
+	a.spawn("in_park", RAIL, 7.0, 0.0)
+	a.spawn("out_park", RAIL, 4.7, PI)
+	a.spawn("from_greenhouse", 41.3, 20.6, PI)
+	a.use("park_gate", 41.3, 4.95, "look", 1.15, 1.2, Vector3(41.3, 1.25, 5.8))
+	a.use("park_rail", RAIL, 4.95, "through", 1.05, 0.9, Vector3(RAIL, 0.95, 5.85))
+	a.use("park_rail_in", RAIL, 6.85, "through", 1.0, 0.9, Vector3(RAIL, 0.95, 6.0))
+	a.use("greenhouse_door", 41.4, 20.9, "enter", 1.2, 1.4, Vector3(41.7, 1.35, 21.95))
+	a.trigger("bench", 35.0, 10.6, 38.4, 14.2)
+	a.trigger("drops", 39.4, 14.0, 43.0, 18.2)
+	a.floor_at(32.6, SOUTH + 0.12, 50.0, 40.0, WALK)
+	a.lawns.append(Rect2(32.6, 6.0, 17.4, 34.0))
+	a.bounds = AABB(Vector3(-1.5, -1, -21), Vector3(126, 12, 61.5))
 	a.look = {"fog": 0.0085, "mist": 0.020, "cover": 0.50, "wet": 0.75, "rain": 0.0, "leaves": 1.0, "wind": 1.0, "fog_low": 0.0, "sun": 1.0, "exposure": 1.0, "night_exposure": 1.45}
 
 ## The Crooked Lantern: dark green front, bay window, a lantern hanging askew.
@@ -506,8 +520,10 @@ func _alley() -> void:                                    # where something wake
 	b.prop("Rope_1", Vector3(75.4, 0.02, -16.2), 0.3)
 
 func _garden(x0: float, x1: float) -> void:               # the little park behind its railings
-	_ground("grass", x0, x1, SOUTH + 0.1, 22.0, WALK, Color(0.80, 0.80, 0.76))
-	_fence_line(x0 + 0.1, x1 - 0.1, SOUTH + 0.1)
+	_ground("grass", x0, x1, SOUTH + 0.1, 40.0, WALK, Color(0.80, 0.80, 0.76))
+	_fence_line(x0 + 0.1, RAIL - 0.26, SOUTH + 0.1)
+	_fence_line(RAIL + 0.26, (x0 + x1) * 0.5 - 1.2, SOUTH + 0.1)
+	_fence_line((x0 + x1) * 0.5 + 1.2, x1 - 0.1, SOUTH + 0.1)
 	b.use("ashlar", Color(0.70, 0.70, 0.68))
 	for x in [x0 + 0.1, (x0 + x1) * 0.5 - 1.2, (x0 + x1) * 0.5 + 1.2, x1 - 0.1]:
 		b.box(Vector3(x, 0.95, SOUTH + 0.1), Vector3(0.42, 1.7, 0.42), 0.03)
@@ -522,8 +538,136 @@ func _garden(x0: float, x1: float) -> void:               # the little park behi
 		k.leaf_ball(Vector3(x0 + 1.0 + i * 2.2, WALK + 0.45, 6.9), 0.55, 12, 1, Color(0.72, 0.85, 0.70), 0.34)
 	for i in 16:
 		k.fallen(Vector3(k.rng.randf_range(x0, x1), WALK, k.rng.randf_range(6.2, 11.0)), 0.9)
-	b.solid(Vector3((x0 + x1) * 0.5, 1.5, 22.0), Vector3(x1 - x0, 3, 0.4))
-	_far_row(x0 - 3.0, x1 + 3.0, 21.5, PI, 11.0, 0.5)
+	b.solid(Vector3((x0 + x1) * 0.5, 1.5, 40.0), Vector3(x1 - x0, 3, 0.4))
+	_far_row(x0 - 3.0, x1 + 3.0, 41.5, PI, 11.0, 0.5)
+
+const RAIL := 34.6                                       # where a rail of the park fence is bent aside
+
+## A gravel path along some points.
+func _path(pts: Array, w: float, y: float) -> void:
+	var line: Array = []
+	for i in pts.size() - 1:
+		var p0: Vector2 = pts[maxi(0, i - 1)]
+		var p3: Vector2 = pts[mini(pts.size() - 1, i + 2)]
+		for j in 4:
+			line.append((pts[i] as Vector2).cubic_interpolate(pts[i + 1], p0, p3, j / 4.0))
+	line.append(pts.back())
+	b.use("gravel", Color(0.62, 0.58, 0.52))
+	for i in line.size() - 1:
+		var d0: Vector2 = ((line[i + 1] as Vector2) - line[maxi(0, i - 1)]).normalized().orthogonal() * w * 0.5
+		var d1: Vector2 = ((line[mini(line.size() - 1, i + 2)] as Vector2) - line[i]).normalized().orthogonal() * w * 0.5
+		var c := [line[i] + d0, line[i] - d0, line[i + 1] - d1, line[i + 1] + d1]
+		b.quad(Vector3(c[0].x, y, c[0].y), Vector3(c[1].x, y, c[1].y), Vector3(c[2].x, y, c[2].y), Vector3(c[3].x, y, c[3].y))
+
+## Behind the railings: a path in from the gate, another from the bent rail, a bench, and at the end the old greenhouse
+## that nobody has heated for years (turned2_glasshouse.gd). Its blood trail starts at the fence.
+func _park(x0: float, x1: float) -> void:
+	_home()
+	const Y := WALK
+	k.gas_lamp(Vector3(33.3, Y, KERB + 0.35))                # by the bent rail
+	var fence := SOUTH + 0.1
+	var mid := (x0 + x1) * 0.5
+	var iron := Color(0.36, 0.38, 0.40)
+	# the gate between its two stone posts, chained
+	b.use("ashlar", Color(0.55, 0.55, 0.53))
+	b.box(Vector3(mid, Y + 0.02, fence), Vector3(2.4, 0.08, 0.40), 0.012)
+	for s in [-1.0, 1.0]:
+		b.use("iron", iron)
+		for x in [0.03, 0.95]:
+			b.box(Vector3(mid + s * x, Y + 0.98, fence), Vector3(0.045, 1.80, 0.045), 0.006)
+		for y in [0.16, 0.86, 1.52]:
+			b.box(Vector3(mid + s * 0.49, Y + y, fence), Vector3(0.92, 0.035, 0.035), 0.0)
+		for i in 8:
+			var x: float = 0.13 + i * 0.105
+			var h := 1.70 + 0.34 * (1.0 - x / 0.95)          # higher towards the middle
+			b.lathe(Vector3(mid + s * x, Y + 0.14, fence), [Vector2(0.0095, 0), Vector2(0.0095, h - 0.14), Vector2(0.020, h - 0.11), Vector2(0, h + 0.02)], 5)
+		for i in 9:                                                 # a scroll in the lower panel
+			var t0 := i * 0.62
+			var t1 := (i + 1) * 0.62
+			b.tube([Vector3(mid + s * (0.49 + cos(t0) * (0.24 - i * 0.022)), Y + 0.51 + sin(t0) * (0.24 - i * 0.022), fence + 0.018), Vector3(mid + s * (0.49 + cos(t1) * (0.24 - (i + 1) * 0.022)), Y + 0.51 + sin(t1) * (0.24 - (i + 1) * 0.022), fence + 0.018)], 0.008, 0.008, 4)
+	for i in 15:                                                     # the chain, twice round, and the old lock
+		var t := TAU * i / 7.5
+		b.use("iron", Color(0.42, 0.33, 0.27))
+		b.lathe(Vector3(mid + cos(t) * 0.075, Y + 1.02 + (0.05 if i > 7 else 0.0), fence + sin(t) * 0.060), [Vector2(0.010, -0.018), Vector2(0.017, 0), Vector2(0.010, 0.018)], 6, Basis(Vector3.UP, t) * Basis(Vector3(1, 0, 0), PI * 0.5 * (i % 2)))
+	b.use("iron", Color(0.50, 0.40, 0.28))
+	b.box(Vector3(mid + 0.02, Y + 0.86, fence - 0.082), Vector3(0.085, 0.10, 0.035), 0.010)
+	b.tube([Vector3(mid - 0.008, Y + 0.90, fence - 0.082), Vector3(mid - 0.008, Y + 0.96, fence - 0.078), Vector3(mid + 0.048, Y + 0.96, fence - 0.078), Vector3(mid + 0.048, Y + 0.90, fence - 0.082)], 0.007, 0.007, 5)
+	b.solid(Vector3(mid, 1.0, fence), Vector3(2.4, 2.2, 0.2))
+	# the bent rail
+	b.use("ashlar", Color(0.55, 0.55, 0.53))
+	b.box(Vector3(RAIL, Y + 0.10, fence), Vector3(0.54, 0.20, 0.24), 0.02)
+	b.use("iron", iron)
+	for y in [0.32, 1.03]:
+		b.box(Vector3(RAIL, Y + y, fence), Vector3(0.54, 0.028, 0.028), 0.0)
+	for q in [[-0.25, -0.13], [0.25, 0.17]]:                          # two of them pushed apart
+		b.tube([Vector3(RAIL + q[0] * 0.55, Y + 0.20, fence), Vector3(RAIL + q[0] * 0.95, Y + 0.48, fence + q[1]), Vector3(RAIL + q[0] * 1.02, Y + 0.78, fence + q[1] * 1.1), Vector3(RAIL + q[0] * 0.70, Y + 1.03, fence), Vector3(RAIL + q[0] * 0.60, Y + 1.15, fence)], 0.011, 0.008, 6)
+	b.use("porcelain", Color(0.17, 0.008, 0.009))                    # where a hand has held on: four fingers, and what ran down
+	var on_rail := func(y: float) -> Vector3:
+		return Vector3(RAIL + lerpf(0.2375, 0.255, (y - 0.48) / 0.30), Y + y, fence + lerpf(0.170, 0.187, (y - 0.48) / 0.30))
+	for q in [[0.742, 0.026, 0.0], [0.712, 0.021, 0.9], [0.683, 0.023, 0.3], [0.656, 0.015, 1.4]]:
+		b.tube([on_rail.call(q[0]), on_rail.call(q[0] + q[1] * 0.5) + Vector3(0.0012 * sin(q[2]), 0, -0.0012), on_rail.call(q[0] + q[1])], 0.0128, 0.0126, 8)
+	for q in [[0.655, 0.505, -0.0085, -0.0075], [0.690, 0.590, 0.0020, -0.0110], [0.660, 0.560, -0.0110, -0.0010]]:
+		var o := Vector3(q[2], 0, q[3])
+		b.tube([on_rail.call(q[0]) + o, on_rail.call((q[0] + q[1]) * 0.5) + o * 1.05, on_rail.call(q[1]) + o], 0.0022, 0.0034, 5)
+	b.solid(Vector3(RAIL, 0.9, fence), Vector3(0.6, 1.8, 0.2))
+	# walls on both sides, and at the back
+	for q in [[Vector2(x0 + 0.12, 40.0), Vector2(x0 + 0.12, 6.0)], [Vector2(x1 - 0.12, 6.0), Vector2(x1 - 0.12, 40.0)], [Vector2(x1, 39.8), Vector2(x0, 39.8)]]:
+		b.use("brick_brown", Color(0.72, 0.68, 0.64))
+		b.wall(q[0], q[1], Y, Y + 2.3)
+		b.use("ashlar", Color(0.55, 0.55, 0.53))
+		var a0 := Vector3(q[0].x, Y + 2.35, q[0].y)
+		var a1 := Vector3(q[1].x, Y + 2.35, q[1].y)
+		b.box((a0 + a1) * 0.5, Vector3(absf(a1.x - a0.x) + 0.34, 0.12, absf(a1.z - a0.z) + 0.34), 0.02)
+		b.solid((a0 + a1) * 0.5 - Vector3(0, 1.2, 0), Vector3(absf(a1.x - a0.x) + 0.3, 2.6, absf(a1.z - a0.z) + 0.3))
+	# the two paths
+	_path([Vector2(mid, 6.1), Vector2(43.3, 8.8), Vector2(43.9, 11.8), Vector2(42.7, 15.2), Vector2(41.5, 18.2), Vector2(mid, 21.9)], 1.9, Y + 0.012)
+	var way := [Vector2(RAIL, 6.1), Vector2(33.95, 9.2), Vector2(35.2, 11.9), Vector2(38.0, 13.1), Vector2(40.6, 14.9), Vector2(41.7, 17.4)]
+	_path(way, 1.15, Y + 0.016)
+	# the bench, and the hand that held on to it
+	k.bench(Vector3(36.7, Y, 14.35), PI - 0.12)
+	k.gas_lamp(Vector3(38.9, Y, 14.75), 1.15)
+	var seat := Vector3(36.36, Y + 0.4805, 14.17)
+	k.splash(b, seat, 0.040, 2)
+	for i in 4:
+		b.use("porcelain", Color(0.125, 0.007, 0.008))
+		b.box(seat + Vector3(-0.036 + i * 0.024, 0.001, 0.062 + 0.010 * sin(i * 1.2)), Vector3(0.013, 0.0014, 0.060), 0.0, Basis(Vector3.UP, 0.12 * (i - 1.5)))
+	b.tube([seat + Vector3(-0.02, 0.0, -0.05), seat + Vector3(-0.03, -0.045, -0.062)], 0.012, 0.006, 5)
+	# drops: a step apart, then closer
+	var on := way + [Vector2(41.45, 19.4), Vector2(41.6, 21.4)]
+	var gone := 0.0
+	var next := 0.4
+	var n := 0
+	for i in on.size() - 1:
+		var ln: float = (on[i] as Vector2).distance_to(on[i + 1])
+		while next <= gone + ln:
+			var p: Vector2 = (on[i] as Vector2).cubic_interpolate(on[i + 1], on[maxi(0, i - 1)], on[mini(on.size() - 1, i + 2)], (next - gone) / ln)
+			k.splash(b, Vector3(p.x + 0.10 * sin(n * 2.1), Y + 0.021, p.y + 0.08 * cos(n * 1.7)), 0.030 + 0.012 * (n % 3) + 0.0012 * n, 2 + n % 3)
+			n += 1
+			next += lerpf(0.78, 0.36, smoothstep(6.0, 17.0, next))
+		gone += ln
+	# the greenhouse
+	b.xf = Transform3D(Basis.IDENTITY, Vector3(mid - Glass.W * 0.5, Y, 22.0))
+	Glass.frame(b, k, 1.25, true)
+	_home()
+	b.use("flagstone", Color(0.60, 0.61, 0.58))
+	b.box(Vector3(mid, Y + 0.02, 21.55), Vector3(1.9, 0.07, 0.75), 0.02)
+	b.use("dirt", Color(0.10, 0.10, 0.10))
+	b.quad(Vector3(mid - 3.4, Y + 0.02, 35.9), Vector3(mid + 3.4, Y + 0.02, 35.9), Vector3(mid + 3.4, Y + 0.02, 22.1), Vector3(mid - 3.4, Y + 0.02, 22.1))
+	b.solid(Vector3(mid, 1.3, 22.4), Vector3(1.6, 2.6, 0.5))
+	for q in [[-2.4, 26.0], [2.2, 28.5], [-2.2, 31.0], [2.3, 24.8]]:       # dead things against the glass
+		k.leaf_ball(Vector3(mid + q[0], Y + 1.2, q[1]), 0.8, 12, 2, Color(0.55, 0.48, 0.40), 0.5)
+	for q in [[34.7, 19.2, 9.5], [48.0, 17.0, 10.5], [35.2, 29.0, 11.0], [47.9, 28.4, 9.5], [36.4, 37.8, 10.0], [46.6, 37.9, 11.0]]:
+		k.tree(Vector3(q[0], Y, q[1]), q[2], 0.8)
+	for i in 54:
+		var g := Vector2(k.rng.randf_range(x0 + 0.5, x1 - 0.5), k.rng.randf_range(12.0, 38.5))
+		if absf(g.x - mid) < 4.0 and g.y > 20.5 or g.distance_to(Geometry2D.get_closest_point_to_segment(g, Vector2(35.2, 11.9), Vector2(41.7, 17.4))) < 1.0:
+			continue
+		k.grass(Vector3(g.x, Y, g.y), k.rng.randf_range(0.35, 0.8), 3 if i % 4 else 4)
+	for i in 10:
+		var hx: float = mid + (4.35 if i % 2 else -4.35)
+		k.leaf_ball(Vector3(hx, Y + 0.5, 23.0 + int(i / 2.0) * 2.7), 0.6, 12, 1, Color(0.66, 0.78, 0.64), 0.36)
+	for i in 30:
+		k.fallen(Vector3(k.rng.randf_range(x0 + 0.5, x1 - 0.5), Y + 0.014, k.rng.randf_range(7.0, 21.0)), 0.9)
 
 func _west_arch(x: float) -> void:
 	var keep: Transform3D = b.xf
@@ -691,6 +835,7 @@ func _harbor() -> void:
 	_litter(0.0, 100.0, -6.0, 4.0, 18)
 	a.spawn("from_city", 0.8, -1.0, PI * 0.5)
 	a.spawn("from_shop", 89.5, -4.6, 0.0)
+	a.spawn("from_forest", 71.5, -1.0, PI * 0.5)            # at dusk, back from the old man
 	a.use("cigar_door", 89.5, -5.6, "enter", 1.1, 1.5, Vector3(89.5, 1.7, -6.8))
 	a.trigger("sense1", 12.0, -7, 14.0, 6)
 	a.trigger("sense2", 31.0, -7, 33.0, 6)
@@ -1246,7 +1391,19 @@ func _vine_house(x: float) -> void:                              # a small stone
 	b.use("slate", Color(0.75, 0.82, 0.74))
 	b.quad(Vector3(-0.35, 2.60, 0.42), Vector3(w + 0.35, 2.60, 0.42), Vector3(w + 0.35, 5.75, -2.75), Vector3(-0.35, 5.75, -2.75))
 	b.quad(Vector3(w + 0.35, 2.60, -5.92), Vector3(-0.35, 2.60, -5.92), Vector3(-0.35, 5.75, -2.75), Vector3(w + 0.35, 5.75, -2.75))
-	k.door(3.6, 0, 1.10, 2.15, Color("2c2018"), -0.30, false)
+	var leaf: Array = a.single("vine_door", b.xf * Vector3(3.6, 0, 0))        # (gone when it opens: turned2_act2.gd)
+	leaf[1].door(0, 0, 1.10, 2.15, Color("2c2018"), -0.30, false)
+	leaf[0].solid(Vector3(0, 1.1, -0.2), Vector3(1.1, 2.2, 0.12))
+	b.use("limewash", Color(0.62, 0.52, 0.40))                                # what one sees of the room behind it
+	b.quad(Vector3(2.7, 0, -1.7), Vector3(4.5, 0, -1.7), Vector3(4.5, 2.3, -1.7), Vector3(2.7, 2.3, -1.7))
+	b.quad(Vector3(2.7, 0, -0.34), Vector3(2.7, 0, -1.7), Vector3(2.7, 2.3, -1.7), Vector3(2.7, 2.3, -0.34))
+	b.quad(Vector3(4.5, 0, -1.7), Vector3(4.5, 0, -0.34), Vector3(4.5, 2.3, -0.34), Vector3(4.5, 2.3, -1.7))
+	b.use("deck", Color(0.40, 0.32, 0.25))
+	b.quad(Vector3(2.7, 2.3, -1.7), Vector3(4.5, 2.3, -1.7), Vector3(4.5, 2.3, -0.34), Vector3(2.7, 2.3, -0.34))
+	b.use("floor", Color(0.60, 0.50, 0.42))
+	b.quad(Vector3(2.7, 0.01, 0.0), Vector3(4.5, 0.01, 0.0), Vector3(4.5, 0.01, -1.7), Vector3(2.7, 0.01, -1.7))
+	k.shelves(Vector3(3.6, 0, -1.69), 0.0, 1.7, 2.2, "books", 7, Color(0.22, 0.135, 0.09), 0.26)
+	a.spots["vine_doorway"] = [b.xf * Vector3(3.6, 0.02, -0.55), 0.0]
 	k.sash(1.5, 0.95, 1.2, 1.05, Color(0.34, 0.26, 0.20), -0.25, 3, false)
 	k.glass(Vector3(0.95, 1.0, -0.24), Vector3(2.05, 1.95, -0.24), 1.0, 0.5, 1.0)
 	k.sash(5.9, 0.95, 1.2, 1.05, Color(0.34, 0.26, 0.20), -0.25, 3, false)
@@ -1264,7 +1421,10 @@ func _vine_house(x: float) -> void:                              # a small stone
 		var p := Vector3(u * w, lerpf(2.7, 5.7, v), lerpf(0.42, -2.75, v) + 0.08)
 		var s: float = k.rng.randf_range(0.24, 0.4)
 		k.card(p, Vector3(s, 0, 0).rotated(Vector3(0, 0, 1), k.rng.randf() * 6.0), Vector3(0, 0.7 * s, -0.7 * s), 1, Color(0.8, 0.86, 0.76), 0.3)
-	b.solid(Vector3(w * 0.5, 2, -2.75), Vector3(w, 4, 5.5))
+	b.solid(Vector3(1.525, 2, -2.75), Vector3(3.05, 4, 5.5))
+	b.solid(Vector3(5.875, 2, -2.75), Vector3(3.45, 4, 5.5))
+	b.solid(Vector3(3.6, 2, -3.6), Vector3(1.1, 4, 3.8))
+	b.solid(Vector3(3.6, 3.1, -0.85), Vector3(1.1, 1.9, 1.7))
 	b.use("rubble", Color(0.85, 0.85, 0.82))                          # a low garden wall
 	for s in [-1.0, 1.0]:
 		b.box(Vector3(3.6 + s * 3.6, 0.4, 3.0), Vector3(4.2, 0.9, 0.4), 0.06)

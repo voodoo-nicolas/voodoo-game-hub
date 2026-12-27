@@ -46,6 +46,9 @@ func to_world(d: Vector2) -> Vector3:
 ## Turned by the player: a movement in screen units, and what made it ("mouse", "touch").
 func look_by(rel: Vector2, how: String) -> void:
 	var k := T.f("camera." + how) * speed
+	if world.mode == "gaze":                     # the view has a will of its own just then (turned2_gaze.gd)
+		world.act2.gaze.turn(Vector2(-rel.x * k, -rel.y * k * (-1.0 if invert_y else 1.0)))
+		return
 	_turn(-rel.x * k, -rel.y * k * (-1.0 if invert_y else 1.0))
 
 func _turn(dy: float, dp: float) -> void:
@@ -100,7 +103,7 @@ func _show_her(on: bool) -> void:
 
 func _follow(dt: float) -> void:
 	var p = world.player
-	var indoor: bool = world.area.indoor
+	var indoor: bool = world.area.indoor or world.area.close
 	var h := T.f("camera.height") * (0.74 if world.engine.sneaking else 1.0)
 	var want: Vector3 = p.position + Vector3(0, h, 0)
 	if _pivot == Vector3.INF or _pivot.distance_to(want) > 3.0:
@@ -200,7 +203,7 @@ func _play_shot(dt: float) -> void:
 	if from.distance_to(to) > 0.05:
 		cam.look_at_from_position(from, to)
 	cam.fov = lerpf(_shot.fov, _shot.get("fov_to", _shot.fov), smoothstep(0.0, 3.2, _shot.t))
-	_show_her(from.distance_to(world.player.who.head()) > 0.34)
+	_show_her(not _shot.has("hide") and from.distance_to(world.player.who.head()) > 0.34)
 
 ## A dialogue shot: spk "" = her thoughts, w = who speaks, p = whom she talks with (null = nobody).
 func shot(spk: String, w, p) -> void:
