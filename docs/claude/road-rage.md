@@ -295,3 +295,33 @@ direction only (no names, logos or art of the games they come from).
 - Pack v7 LIVE 2026-12-26 (this section and the rev counter on the right). Not phone-tested.
 - **Before an export after new pictures**: other worktrees share the import cache and can put their older pictures back.
   `touch` the changed webp files, export, then check that the pack holds the current ones.
+
+## Scenery, shortcuts and ceremony round (2026-12-27, owner's list)
+- **New files**: `road_rage_peaks.gd` (mountains: one ridge mesh, looks alp / polar / ice / ash / ink, and basalt), `road_rage_rome.gd`
+  (Rome and the aqueduct), `road_rage_sights.gd` (one great sight per country), `road_rage_tunnels.gd` (tunnels, city
+  blocks over the road, sewers), `road_rage_ads.gd` (billboards), `road_rage_crowd.gd` (spectators), `road_rage_podium.gd`
+  (the end of a cup), `road_rage_trophies.gd` (the ten trophies, also used by `tools/bake_road_rage.gd`).
+- **Mountains are never cones** (owner: "rounded spikes"): use `Peaks.strew()` / `Peaks.mesh()`.
+- **One great building per track**: `Rome.open_spot()` finds where most of the lap looks at it; `Sights.ALL` names it (wheel,
+  palace, ice castle, volcano, lighthouse, castle, fort, lady with a torch, sphinx, iron tower and chateau ...); Rome has the
+  arena. Never strew a famous building along the lap. The countryside's farms are `road_rage_farm.gd`.
+- **Aqueduct Run**: the road climbs onto the aqueduct (`Tracks.LIFTS`), and a second one crosses over the start stretch.
+- **Laps are 25% longer** (`SCALE` 1.5 -> 1.875), **73 shortcuts** (`CUTS`; kinds sewer, drain, cave, ice, tomb, lava) that
+  leave the road for good, and **tunnels** (`TUNNELS`). Because of that: `Tracks.VERSION` 2, a new ghost `VERSION`, best
+  times start again (`_best_key`), and online play asks for the same version (`NET_SHAPE`).
+  After a change to `CUTS` run `test_road_rage.gd -- --cuts=0-99`: it drives every one both ways.
+- **Billboards**: `games/road_rage/art/ads.webp`, made by `tools/road_rage_ads.py` (six logos, 18 live games; it stops when one of
+  them is in development or hidden). Every third board is a logo; two stand beside FINISH. Never a game rated older
+  than this one. `w.reserved` keeps scenery out of the line of sight. New live game worth showing: add it there, run it,
+  import, done.
+- **Coin Rush**: the coin worth five is big, gold, with a silver star and a halo (red looked like something to avoid).
+- **Podium** (`game._ceremony()`): after the last race of a cup, on the finish straight itself. Coins and saves are
+  written before it starts; a tap, key or Back ends it; the card then comes over it. Pictures:
+  `menu:podium:<cup>:<my place>:<tenths of a second>`.
+- **The FINISH arch and its lamps hang at 7.8 / 5.95 m**: lower, the chase camera went through the lamps where the road
+  climbs, and the screen was black for a moment (New York).
+- **Bends are gentler since the tracks grew**: the computer's limits for drifting were lowered with them (`_steer_ai`: 0.019 / 0.0095).
+- **Tests and pictures need an empty APPDATA each**: a folder that picture runs have used holds won cups, coins and a name,
+  and the flow and online tests then fail on them.
+- **More pictures**: `shot_road_rage.gd` `<track>:<secs>:` + `at<permille>`, `side<permille>`, `tun<n>`, `intun<n>`, `lift<n>`,
+  `landmark`, `arena` (the great sight), `ad`.

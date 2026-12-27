@@ -11374,8 +11374,8 @@
   },
   {
    "file": "games/road_rage/art/",
-   "what": "Road Rage detail pictures: tar, ground, a sky of clouds (3 files, painted by code)",
-   "source": "painted by code: tools/road_rage_art.py",
+   "what": "Road Rage pictures: tar, ground, a sky of clouds (painted by code), and ads.webp = the billboards in the game: the hub's own logos and shrunk copies of the hub's own game pictures",
+   "source": "painted by code: tools/road_rage_art.py; ads.webp put together by tools/road_rage_ads.py from media/hub/ and media/hub/game_art/ (owner art, credited there)",
    "author": "Viral (self-made)",
    "licence": "own work",
    "proof": "media/licenses/OWNER_GAME_ART.md",
