@@ -113,6 +113,8 @@ SSR, TAA), 3 Ultra (SSIL, FSR2, contact shadows, skin light). MSAA is never used
   2026-12-27 after the graphics pass (traced light, repainted stone), same PC with nothing else running (Landing 240 frames a second): street 26 (at 0.53 scale),
   home 25, harbor 29, night road 22, greenhouse 22. With another game running beside it (Landing 127, as in the older numbers): 12, 17, 17, 13, 14. **Read the
   Landing's number first**: it says how busy the PC was, and only runs with the same Landing number can be compared.
+  v4 (2026-12-27 evening): measured in turns with v3 inside the same PC build (the live pack laid over it), street and harbor are equal within the noise; the compass costs about 1.5 ms a frame
+  (its frame of rails and knobs is redrawn with the moving part: draw it once on a Control of its own if script time ever matters). The Landing is a painting now, so its number no longer compares with v3's.
 - **Marks on a body go on the skin picture (UV), never on a point in space**: Godot bends the body before the shader runs, so `VERTEX` is already posed and a
   mark placed at a resting point slides off as soon as she breathes (the bite marks were invisible for that reason). To follow a point of the body from code:
   `person.on_body(bone, resting_point)`; the mirror close-up aims at her marks with it on every frame (`_shot["aim"]`).
