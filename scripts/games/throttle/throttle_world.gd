@@ -976,6 +976,8 @@ class BikeView extends Node3D:
 			var k := 1 if out_foot > 0.0 else 0
 			var s := signf(out_foot)
 			peg[k] = (peg[k] as Vector3).lerp(Vector3(s * 0.52, 0.36, -0.46), absf(out_foot))
+		var legs := 0.0              # how far the front of the legs (knees, toes) is turned: + face down, - lying on the back
+		var knees := 0.4             # how far the knees point outwards
 		match trick:
 			0:      # no hands: both arms thrown wide
 				hip += Vector3(0, 0.12, 0.05) * u
@@ -985,11 +987,14 @@ class BikeView extends Node3D:
 			1:      # heels meet in front of the bars
 				hip += Vector3(0, 0.18, 0.02) * u
 				fwd_tilt -= 0.12 * u
-				peg[0] = (peg[0] as Vector3).lerp(Vector3(-0.05, 1.62, -0.52), u)
-				peg[1] = (peg[1] as Vector3).lerp(Vector3(0.05, 1.62, -0.52), u)
+				legs = -0.75 * u
+				knees = lerpf(0.4, 2.6, u)            # the legs go round the outside of the arms
+				peg[0] = (peg[0] as Vector3).lerp(Vector3(-0.07, 1.36, -0.60), u)
+				peg[1] = (peg[1] as Vector3).lerp(Vector3(0.07, 1.36, -0.60), u)
 			2:      # off the seat, flat out behind the bike
 				hip = hip.lerp(Vector3(0, 1.72, 0.42), u)
 				fwd_tilt = lerpf(fwd_tilt, 1.38, u)
+				legs = 1.5 * u
 				peg[0] = (peg[0] as Vector3).lerp(Vector3(-0.2, 1.95, 1.28), u)
 				peg[1] = (peg[1] as Vector3).lerp(Vector3(0.2, 1.88, 1.28), u)
 			3:
@@ -1004,6 +1009,7 @@ class BikeView extends Node3D:
 			8:      # standing on the hands over the bars
 				hip = hip.lerp(Vector3(0, 2.12, -0.2), u)
 				fwd_tilt = lerpf(fwd_tilt, 2.75, u)
+				legs = 2.9 * u
 				peg[0] = (peg[0] as Vector3).lerp(Vector3(-0.16, 2.96, 0.12), u)
 				peg[1] = (peg[1] as Vector3).lerp(Vector3(0.16, 2.9, 0.3), u)
 			9:      # the bike goes round under the rider: feet up out of its way
@@ -1029,6 +1035,7 @@ class BikeView extends Node3D:
 		parts.torso.transform = Transform3D(chest, hip)
 		var neck := hip + chest * Vector3(0, 0.665, -0.03)
 		parts.head.transform = Transform3D(Basis(Vector3.UP, -steer * 0.35) * Basis(Vector3.RIGHT, -0.1 - 0.12 * fore + (-0.12 * u if trick == 2 else 0.0)), neck)
+		var front := Basis(Vector3.RIGHT, -legs)
 		for k in 2:
 			var s := -1.0 if k == 0 else 1.0
 			var n := "L" if k == 0 else "R"
@@ -1037,9 +1044,9 @@ class BikeView extends Node3D:
 			parts["arm0" + n].transform = Bikes.along(a, j[0], Vector3(0, 0, -1))
 			parts["arm1" + n].transform = Bikes.along(j[0], j[1], Vector3(0, 0, -1))
 			var h: Vector3 = hip + Vector3(s * 0.1, 0.0, -0.02)
-			var q := Bikes.joint(h, (peg[k] as Vector3) + Vector3(0, 0.05, 0.03), Bikes.LEG[0], Bikes.LEG[1], Vector3(s * 0.4, 0.55, -1.0))
-			parts["leg0" + n].transform = Bikes.along(h, q[0], Vector3(0, 0.4, -1))
-			parts["leg1" + n].transform = Bikes.along(q[0], q[1], Vector3(0, 0.2, -1))
+			var q := Bikes.joint(h, (peg[k] as Vector3) + Vector3(0, 0.05, 0.03), Bikes.LEG[0], Bikes.LEG[1], front * Vector3(s * knees, 0.55, -1.0))
+			parts["leg0" + n].transform = Bikes.along(h, q[0], front * Vector3(0, 0.4, -1))
+			parts["leg1" + n].transform = Bikes.along(q[0], q[1], front * Vector3(0, 0.2, -1))
 
 	var _faded := 0.0
 	## 0 solid .. 1 as good as gone.
