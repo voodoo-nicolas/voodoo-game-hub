@@ -29,7 +29,7 @@
   "primary": 0,
   "shot": "01_modes",
   "small": [],
-  "title_frac": 0.121,
+  "title_frac": 0.156,
   "type": "modes",
   "vscroll": false
  },
@@ -46,7 +46,7 @@
   "primary": 0,
   "shot": "02_multi",
   "small": [],
-  "title_frac": 0.121,
+  "title_frac": 0.156,
   "type": "modes",
   "vscroll": false
  },
@@ -63,7 +63,7 @@
   "primary": 0,
   "shot": "03_cup",
   "small": [],
-  "title_frac": 0.121,
+  "title_frac": 0.15,
   "type": "setup",
   "vscroll": false
  },
@@ -80,7 +80,7 @@
   "primary": 0,
   "shot": "04_track",
   "small": [],
-  "title_frac": 0.121,
+  "title_frac": 0.089,
   "type": "setup",
   "vscroll": false
  },
@@ -97,7 +97,7 @@
   "primary": 0,
   "shot": "05_garage",
   "small": [],
-  "title_frac": 0.121,
+  "title_frac": 0.156,
   "type": "setup",
   "vscroll": false
  },
@@ -114,7 +114,7 @@
   "primary": 0,
   "shot": "06_shop",
   "small": [],
-  "title_frac": 0.121,
+  "title_frac": 0.156,
   "type": "setup",
   "vscroll": false
  },
