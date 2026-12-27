@@ -59,6 +59,10 @@ lights the street on every level, rooms have dark corners and warm pools, and no
 - A new material that should stand in this light: put a `//AIR` line in it and write IRRADIANCE and RADIANCE as SKIN does. **A varying cannot be an `out` argument** in `vertex()`:
   Godot then drops the whole shader (people went white-flat); use locals and copy.
 
+## The number on the Landing
+A build for the owner says "v4 test 1" on the Landing's bottom line, a published pack "v4": `PACK` and `TRY` in `turned2_carousel.gd`. **First thing for the next build: `PACK` + 1 (now 3,
+pack v3 is live since 2026-12-27), `TRY` = 1**; every further build before publishing: `TRY` + 1. Forget it and a test build shows the live game's number.
+
 ## The lens on Low
 The 3D picture is drawn at 0.42 to 0.70 of the screen and blown up; `LENS` `#define LOW` brings the edges back (`step_` = how large one drawn pixel is, set by
 `turned2_game.gd _lens_step()`). All levels: light a little warm, shade a little cool.
