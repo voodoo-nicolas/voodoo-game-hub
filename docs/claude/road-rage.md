@@ -292,3 +292,6 @@ direction only (no names, logos or art of the games they come from).
   coins a minute. Everything for sale costs 23,000: vehicles 17,000, racers 3,500, trails 2,500.
 - **Pirate** rebuilt (`Cars._pirate`, `_captain`, `Bodies.tricorn`); heads got rounder balls (their edges showed as teeth).
   Pictures: `tools/bake_road_rage.gd ... racers`.
+- Pack v7 LIVE 2026-12-26 (this section and the rev counter on the right). Not phone-tested.
+- **Before an export after new pictures**: other worktrees share the import cache and can put their older pictures back.
+  `touch` the changed webp files, export, then check that the pack holds the current ones.
