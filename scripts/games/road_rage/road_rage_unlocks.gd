@@ -7,7 +7,8 @@ extends RefCounted
 ##    achievements should unlock special items, visible, but not available in the store").
 ## A need: {"cup": id} = win that cup · {"rush": coins} = that many coins in one Coin Rush ·
 ## {"feat": key, "n": count} = a counter kept in the player's progress (FEATS names them).
-## Subscribers wear everything that has a price for as long as they subscribe; earned items stay earned, for all.
+## Subscribers take everything that has a price for nothing, for as long as they subscribe (each thing once, in the
+## Shop: the Garage shows only what was taken); earned items stay earned, for all.
 
 const Cars = preload("res://scripts/games/road_rage/road_rage_cars.gd")
 
@@ -66,6 +67,10 @@ static func list(kind: String) -> Array:
 		out.append({"id": "p%d" % i, "name": "", "col": Cars.PAINTS[i], "price": 0})
 	out.append_array(COLORS)
 	return out
+
+## What the Shop shows: everything but what everybody has from the start.
+static func wares(kind: String) -> Array:
+	return list(kind).filter(func(it): return it.has("need") or int(it.price) > 0)
 
 static func item(kind: String, id: String) -> Dictionary:
 	for it in list(kind):
