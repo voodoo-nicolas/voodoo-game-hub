@@ -916,7 +916,7 @@ func _build_road() -> void:
 				var o1 := _edge(i + 1, s * (limit + 34.0))
 				o0.y = floor_y
 				o1.y = floor_y
-				quad(gnd, c0, o0, o1, c1, gp.ground)
+				quad(gnd, b0 if gap else c0, o0, o1, b1 if gap else c1, gp.ground)      # (no barrier: the land starts right at the shoulder)
 			elif edge == "wall":
 				var w0 := _edge(i, s * (half + 0.3))
 				var w1 := _edge(i + 1, s * (half + 0.3))

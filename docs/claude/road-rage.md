@@ -329,3 +329,17 @@ direction only (no names, logos or art of the games they come from).
   and the flow and online tests then fail on them.
 - **More pictures**: `shot_road_rage.gd` `<track>:<secs>:` + `at<permille>`, `side<permille>`, `tun<n>`, `intun<n>`, `lift<n>`,
   `landmark`, `arena` (the great sight), `ad`.
+
+## Shortcut mouths and walls (2026-12-27, owner: "the texture is missing", "you can kinda get stuck there"; test v9.1)
+- **Ground at a mouth** (`extras._cut_road`, `_row`, `_past`, `_on_row`): a shortcut's surface is laid in half-metre rows, each cut off
+  at the line where the road's own ground ends (deck edge, or the shoulder's end on "grass"), at the road's height there and at its own
+  height 3 m further. Before, it began full width where its middle had left the road: the corner beside the road was a hole. A gap in the
+  barrier is made only on the side the shortcut leaves on (`md` at `a` / `b`; `s0` / `s1` = where it heads for, not always the same side).
+- **Heights**: `Tracks.cut` keeps a mouth level with road and shoulder; on steep roads the bank rule used to lift it up to 1.5 m.
+- On tracks without a shoulder the corner belongs to the shortcut (`_enter_cut`, `more`), so a kart is held there.
+- **Walls** (`engine._wall`, `_along`): the nose stops at a wall, not the kart's middle; a knock costs speed by how square it is; along the
+  wall it scrapes at half speed; a kart facing a wall is turned along it (with the race when it stands square). Before, a head-on kart had
+  no speed, so no steering, and stood in the barrier until it reversed. Same rule at every barrier and inside shortcuts.
+- **Tests**: `test_road_rage.gd -- --exits=a-b` (out of every shortcut across the road: moving again within 2.6 s, worst 1.5; nose at most
+  0.35 m in) and `test_road_rage_mouths.gd -- --tracks=a-b` (is there ground, and no step, on a grid over every mouth; a minute for all).
+  Pictures: `shot_road_rage.gd` specs `N:5:mouth0`, `N:5:mouthout0`. Run the first two after any change to `CUTS`.
