@@ -153,6 +153,14 @@
      "en": "A laurel leaf, still green. Four of them make a crown, and a crown makes a stronger heart.",
      "es": "Una hoja de laurel, a\u00fan verde. Cuatro hacen una corona, y una corona, un coraz\u00f3n m\u00e1s fuerte."
     }
+   },
+   {
+    "x": 4,
+    "y": 2,
+    "flag": "secret_b7",
+    "item": "obol",
+    "n": 20,
+    "show_if": "flag:lit_b7"
    }
   ],
   "signs": [
@@ -233,6 +241,12 @@
     "k": "pots",
     "x": 29,
     "y": 21
+   },
+   {
+    "k": "cold_brazier",
+    "x": 5,
+    "y": 2,
+    "flag": "lit_b7"
    }
   ]
  },
@@ -249,7 +263,7 @@
    "################################",
    "################################",
    "################################",
-   "################################",
+   "########################D#######",
    "####........#########.......####",
    "####........#########.......####",
    "####........#########..T....####",
@@ -289,6 +303,18 @@
     "to": "d0_r1",
     "tx": 12,
     "ty": 12
+   },
+   {
+    "x": 24,
+    "y": 3,
+    "to": "t0",
+    "tx": 12,
+    "ty": 11,
+    "req": "flag:boss_b00",
+    "msg": {
+     "en": "The sea booms inside. Poseidon tries only those who felled the Stone-Back Crab.",
+     "es": "El mar retumba dentro. Poseid\u00f3n solo pone a prueba a quien venci\u00f3 al Cangrejo Lomo de Piedra."
+    }
    }
   ],
   "npcs": [],
@@ -317,6 +343,14 @@
      "es": "Un trirreme diminuto con un ojo pintado, varado en la arena. \u00a1El de Melia!"
     },
     "show_if": "quest:s03=active"
+   },
+   {
+    "x": 26,
+    "y": 8,
+    "flag": "secret_b6",
+    "item": "obol",
+    "n": 30,
+    "show_if": "flag:lit_b6"
    }
   ],
   "signs": [
@@ -326,6 +360,14 @@
     "text": {
      "en": "Gull Cave. Mind the crabs.",
      "es": "Cueva de las Gaviotas. Cuidado con los cangrejos."
+    }
+   },
+   {
+    "x": 22,
+    "y": 4,
+    "text": {
+     "en": "Trial of Tides. Wave upon wave, until you fall. Five waves earn the bronze blade.",
+     "es": "Prueba de las Mareas. Ola tras ola, hasta caer. Cinco oleadas ganan la hoja de bronce."
     }
    }
   ],
@@ -354,6 +396,14 @@
     "id": "e01",
     "x": 16,
     "y": 24
+   }
+  ],
+  "props": [
+   {
+    "k": "cold_brazier",
+    "x": 26,
+    "y": 6,
+    "flag": "lit_b6"
    }
   ]
  },
@@ -427,6 +477,14 @@
     "item": "gaff",
     "n": 1,
     "flag": "d0_gaff"
+   },
+   {
+    "x": 21,
+    "y": 9,
+    "flag": "secret_d0_r1",
+    "item": "obol",
+    "n": 25,
+    "show_if": "flag:lit_d0_r1"
    }
   ],
   "npcs": [],
@@ -493,6 +551,37 @@
     "k": "pillar",
     "x": 21,
     "y": 11
+   },
+   {
+    "k": "cold_brazier",
+    "x": 20,
+    "y": 9,
+    "flag": "lit_d0_r1"
+   },
+   {
+    "k": "pillar",
+    "x": 15,
+    "y": 4
+   },
+   {
+    "k": "pillar",
+    "x": 18,
+    "y": 9
+   },
+   {
+    "k": "pillar",
+    "x": 8,
+    "y": 10
+   },
+   {
+    "k": "rubble",
+    "x": 9,
+    "y": 3
+   },
+   {
+    "k": "rubble",
+    "x": 15,
+    "y": 9
    }
   ]
  },
@@ -640,6 +729,46 @@
     "k": "rubble",
     "x": 16,
     "y": 3
+   },
+   {
+    "k": "pillar",
+    "x": 5,
+    "y": 5
+   },
+   {
+    "k": "pillar",
+    "x": 18,
+    "y": 5
+   },
+   {
+    "k": "pillar",
+    "x": 5,
+    "y": 8
+   },
+   {
+    "k": "pillar",
+    "x": 18,
+    "y": 8
+   },
+   {
+    "k": "pillar",
+    "x": 8,
+    "y": 2
+   },
+   {
+    "k": "pillar",
+    "x": 15,
+    "y": 2
+   },
+   {
+    "k": "rubble",
+    "x": 13,
+    "y": 9
+   },
+   {
+    "k": "rubble",
+    "x": 3,
+    "y": 6
    }
   ]
  },
@@ -820,6 +949,14 @@
      "es": "Un manojo de juncos del pantano, de los que quiere Nonna."
     },
     "show_if": "quest:s04=active"
+   },
+   {
+    "x": 29,
+    "y": 5,
+    "flag": "secret_c7",
+    "item": "obol",
+    "n": 40,
+    "show_if": "flag:lit_c7"
    }
   ],
   "signs": [
@@ -862,6 +999,14 @@
     "id": "e03",
     "x": 6,
     "y": 14
+   }
+  ],
+  "props": [
+   {
+    "k": "cold_brazier",
+    "x": 28,
+    "y": 5,
+    "flag": "lit_c7"
    }
   ]
  },
@@ -992,6 +1137,46 @@
     "k": "rubble",
     "x": 20,
     "y": 3
+   },
+   {
+    "k": "pillar",
+    "x": 5,
+    "y": 6
+   },
+   {
+    "k": "pillar",
+    "x": 18,
+    "y": 6
+   },
+   {
+    "k": "pillar",
+    "x": 9,
+    "y": 3
+   },
+   {
+    "k": "pillar",
+    "x": 14,
+    "y": 3
+   },
+   {
+    "k": "pillar",
+    "x": 9,
+    "y": 9
+   },
+   {
+    "k": "pillar",
+    "x": 14,
+    "y": 9
+   },
+   {
+    "k": "rubble",
+    "x": 4,
+    "y": 8
+   },
+   {
+    "k": "rubble",
+    "x": 16,
+    "y": 6
    }
   ]
  },
@@ -1130,6 +1315,36 @@
    {
     "k": "rubble",
     "x": 15,
+    "y": 11
+   },
+   {
+    "k": "pillar",
+    "x": 6,
+    "y": 3
+   },
+   {
+    "k": "pillar",
+    "x": 17,
+    "y": 3
+   },
+   {
+    "k": "pillar",
+    "x": 9,
+    "y": 9
+   },
+   {
+    "k": "pillar",
+    "x": 14,
+    "y": 10
+   },
+   {
+    "k": "rubble",
+    "x": 20,
+    "y": 3
+   },
+   {
+    "k": "rubble",
+    "x": 7,
     "y": 11
    }
   ]
@@ -1429,6 +1644,121 @@
     "k": "barrel",
     "x": 1,
     "y": 8
+   }
+  ]
+ },
+ "t0": {
+  "name": {
+   "en": "Trial of Tides",
+   "es": "Prueba de las Mareas"
+  },
+  "kind": "dungeon",
+  "w": 24,
+  "h": 14,
+  "rows": [
+   "########################",
+   "#FFFFFFFFFFFFFFFFFFFFFF#",
+   "#FFFFFFFFFFFFFFFFFFFFFF#",
+   "#FFFFFFFFFFFFFFFFFFFFFF#",
+   "#FFFFFFFFFFFFFFFFFFFFFF#",
+   "#FFFFFFFFFFFFFFFFFFFFFF#",
+   "#FFFFFFFFFFFFFFFFFFFFFF#",
+   "#FFFFFFFFFFFFFFFFFFFFFF#",
+   "#FFFFFFFFFFFFFFFFFFFFFF#",
+   "#FFFFFFFFFFFFFFFFFFFFFF#",
+   "#FFFFFFFFFFFFFFFFFFFFFF#",
+   "#FFFFFFFFFFFFFFFFFFFFFF#",
+   "#FFFFFFFFFFFFFFFFFFFFFF#",
+   "############D###########"
+  ],
+  "doors": [
+   {
+    "x": 12,
+    "y": 13,
+    "to": "b6",
+    "tx": 24,
+    "ty": 4
+   }
+  ],
+  "chests": [],
+  "npcs": [],
+  "signs": [],
+  "blocks": [],
+  "plates": [],
+  "gates": [],
+  "enemies": [],
+  "trial": true,
+  "dark": false,
+  "props": [
+   {
+    "k": "brazier",
+    "x": 2,
+    "y": 1
+   },
+   {
+    "k": "brazier",
+    "x": 21,
+    "y": 1
+   },
+   {
+    "k": "brazier",
+    "x": 2,
+    "y": 12
+   },
+   {
+    "k": "brazier",
+    "x": 21,
+    "y": 12
+   },
+   {
+    "k": "pillar",
+    "x": 6,
+    "y": 4
+   },
+   {
+    "k": "pillar",
+    "x": 17,
+    "y": 4
+   },
+   {
+    "k": "pillar",
+    "x": 6,
+    "y": 9
+   },
+   {
+    "k": "pillar",
+    "x": 17,
+    "y": 9
+   },
+   {
+    "k": "brazier",
+    "x": 9,
+    "y": 1
+   },
+   {
+    "k": "brazier",
+    "x": 14,
+    "y": 1
+   },
+   {
+    "k": "brazier",
+    "x": 1,
+    "y": 6
+   },
+   {
+    "k": "brazier",
+    "x": 22,
+    "y": 6
+   },
+   {
+    "k": "brazier",
+    "x": 9,
+    "y": 12
+   },
+   {
+    "k": "brazier",
+    "x": 14,
+    "y": 12
    }
   ]
  }

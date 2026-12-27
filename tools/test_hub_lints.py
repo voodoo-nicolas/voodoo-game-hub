@@ -376,6 +376,18 @@ class RawFiles(unittest.TestCase):
     def test_listed_is_fine(self):
         self.assertEqual(L.lint_raw_files(["foo"], self.PRESETS.format("scripts/games/*/*.json, games/*.pak"), self.repo()), [])
 
+    def test_names_put_together_are_found(self):
+        root = make_repo({"scripts/games/foo/foo_air.gd": 'const DIR := "res://games/foo/light/"\nvar f := FileAccess.open(DIR + id + ".bin", FileAccess.READ)\n',
+                          "scripts/games/foo/foo_map.gd": 'var p := "res://games/foo/maps/%s.dat" % id\nconst M := "res://games/foo/models/"\n',
+                          "scripts/games/foo/foo_man.gd": 'const M := "res://games/foo/models/"\nvar e := ".bin"\n',
+                          "games/foo/light/street.bin": "x", "games/foo/maps/one.dat": "x", "games/foo/maps/notes.md": "x",
+                          "games/foo/models/man.gltf": "x", "games/foo/models/man.bin": "x"})
+        out = L.lint_raw_files(["foo"], self.PRESETS.format("scripts/games/*/*.json"), root)
+        self.assertEqual(len(out), 2, out)
+        self.assertIn("games/foo/light/street.bin", out[0])
+        self.assertIn("games/foo/maps/one.dat", out[1])
+        self.assertEqual(L.lint_raw_files(["foo"], self.PRESETS.format("games/*/light/*.bin, games/*/maps/*"), root), [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

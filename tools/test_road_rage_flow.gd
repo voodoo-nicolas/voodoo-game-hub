@@ -103,6 +103,12 @@ func _run() -> void:
 	ok(g.owns("color", "gold") and not g.owns("racer", "knight"), "Gold is earned with it, the Knight is not")
 	var lines: String = str(g.result.lines)
 	ok("★" in lines, "the card names what is new (%s)" % lines)
+	# the ceremony: the podium first, the card after it, and Back or a tap ends it
+	ok(g.podium != null and not g.podium.over and not g.result.visible, "the podium comes before the card")
+	ok(int(g.podium.ids[0]) == 0 and g.podium._blocks.size() == 3, "the winner of the cup stands first (%s)" % [g.podium.ids])
+	await _frames(20)
+	g._on_pause()
+	ok(g.podium.over and g.result.visible, "Back during the ceremony brings the card")
 	# out between the cup and its bonus: it is still there
 	g._save_game()
 	await _new_game()
@@ -113,6 +119,7 @@ func _run() -> void:
 	ok(g.engine.coins_got > 5 and int(g.prefs.rush["rookie"]) == g.engine.coins_got and g.coins() == purse + g.engine.coins_got, "the coins picked up are kept (%d, %d -> %d)" % [g.engine.coins_got, purse, g.coins()])
 	ok(not FileAccess.file_exists(g.SAVE_PATH), "the cup is over: nothing to resume")
 	print("  Coin Rush, computer driving: %d coins of %d" % [g.engine.coins_got, g.engine.coins.size()])
+	ok(g.podium == null, "no ceremony after the bonus round")
 	g.on_next()
 	ok(int(g.gp.cup) == 1 and int(g.gp.race) == 0, "NEXT CUP starts the second cup")
 	# every cup and every race can be started, with its own rule and direction

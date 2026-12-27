@@ -29,7 +29,12 @@ var journal: Array = []             # ids: clue ids and turned_text JOURNAL ids,
 var flags: Dictionary = {}          # one-shot story flags
 var items: Array = []               # ids of the things carried (turned_text ITEMS), in the order picked up
 var sneaking := false
+var path := ""                      # "" undecided, "fight" or "embrace": what she did in the greenhouse. Written once (choose_path)
+var ingredients: Array = []         # what of the old man's list she has taken: "garlic", "aloe"
+var with_her := ""                  # who walks with her: "" nobody, "witness" the man from the bar
 var burned_this_visit := false      # for the "it burns" line once
+
+const PATHS := ["fight", "embrace"]
 
 var _since_damage := 99.0
 
@@ -56,6 +61,9 @@ func reset() -> void:
 	journal = []
 	flags = {}
 	items = []
+	path = ""
+	ingredients = []
+	with_her = ""
 	sneaking = false
 	burned_this_visit = false
 	_since_damage = 99.0
@@ -169,6 +177,20 @@ func add_journal(id: String) -> bool:
 func set_mission(id: String) -> void:
 	mission = id
 
+## The one choice that is never taken back: false when it is already made (or no such path).
+func choose_path(p: String) -> bool:
+	if path != "" or not p in PATHS:
+		return false
+	path = p
+	return true
+
+## Something from the old man's list, taken: it holds the thirst back a little. False when she has had it already.
+func take_ingredient(id: String) -> bool:
+	if id in ingredients:
+		return false
+	ingredients.append(id)
+	return true
+
 # ---------------------------------------------------------------- save
 
 func to_dict() -> Dictionary:
@@ -178,6 +200,7 @@ func to_dict() -> Dictionary:
 		"feeds_today": feeds_today, "deaths": deaths, "buttons": buttons.duplicate(),
 		"dpad": dpad, "show_bars": show_bars, "mission": mission, "journal": journal.duplicate(),
 		"flags": flags.duplicate(), "items": items.duplicate(), "sneaking": sneaking,
+		"path": path, "ingredients": ingredients.duplicate(), "with_her": with_her,
 	}
 
 func from_dict(d: Dictionary) -> void:
@@ -203,3 +226,8 @@ func from_dict(d: Dictionary) -> void:
 	flags = (d.get("flags", {}) as Dictionary).duplicate()
 	items = (d.get("items", []) as Array).duplicate()
 	sneaking = bool(d.get("sneaking", false)) and has_button("b")
+	path = str(d.get("path", ""))                                  # (a save from before phase 1 has none of these)
+	if not path in PATHS:
+		path = ""
+	ingredients = (d.get("ingredients", []) as Array).duplicate()
+	with_her = str(d.get("with_her", ""))

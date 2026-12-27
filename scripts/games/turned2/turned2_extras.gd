@@ -122,6 +122,28 @@ const ACTS := {
 	"branch_arm:see3": [["shopkeeper", "back"]],
 	"branch_arm:cloth": [["shopkeeper", "cover"]],
 	"branch_arm:end1": [["shopkeeper", "rest"]],
+	"old_man:m1": [["oldman", "lift", "lamp"]],
+	"old_man:m2": [["oldman", "drop"]],
+	"old_man:w1": [["shopkeeper", "ask"]],
+	"old_man:w2": [["shopkeeper", "rest"]],
+	"old_man:w3": [["oldman", "touch"]],
+	"old_man:w4": [["oldman", "rest"]],
+	"old_man:b5": [["oldman", "ask"]],
+	"old_man:b6": [["oldman", "rest"]],
+	"old_man_talk:q2": [["you", "neck"]],
+	"old_man_talk:q3": [["you", "rest"]],
+	"shop_list:n10": [["shopkeeper", "give", "page"]],
+	"shop_list:n11": [["shopkeeper", "drop"], ["you", "read", "page"]],
+	"shop_list:n12": [["you", "drop"]],
+	"shop_list:n15": [["shopkeeper", "give", "bundle"]],
+	"shop_list:n16": [["shopkeeper", "drop"]],
+	"home_garlic:n4": [["witness", "show", "garlic"]],
+	"home_garlic:n6": [["witness", "show", "garlic"]],
+	"home_garlic:g1": [["witness", "drop"], ["you", "drink", "clove"], ["", "burn"]],
+	"home_garlic:g2": [["you", "drop"]],
+	"home_garlic:g7": [["you", "read", "page"]],
+	"home_garlic:g8": [["you", "show", "page"]],
+	"home_garlic:g9": [["you", "drop"]],
 }
 
 const POINTS := {
@@ -129,6 +151,7 @@ const POINTS := {
 	"read": Vector3(-0.05, 1.20, 0.30), "collar": Vector3(-0.06, 1.30, 0.56), "brow": Vector3(-0.05, 1.56, 0.15),
 	"pocket": Vector3(-0.22, 0.95, 0.08), "drink": Vector3(-0.02, 1.44, 0.16), "palm": Vector3(-0.10, 1.14, 0.30),
 	"cover": Vector3(0.16, 1.05, 0.24), "touch": Vector3(-0.10, 1.05, 0.50),
+	"lift": Vector3(-0.10, 1.66, 0.46),
 }
 
 const AMBIENCE := {
@@ -140,6 +163,8 @@ const AMBIENCE := {
 	"cigar_shop": [["rain", -29.0], ["clock", -24.0]],
 	"harbor": [["rain", -16.0], ["water", -17.0]],
 	"night_road": [["wind", -18.0], ["leaves", -24.0]],
+	"priest_house": [["fire", -17.0], ["wind", -27.0]],
+	"greenhouse": [["wind", -23.0], ["leaves", -27.0]],
 }
 
 var world                            # turned2_world.gd
@@ -241,6 +266,10 @@ func _make_mirror(m: Dictionary) -> void:
 	mi.rotation.y = m.get("yaw", 0.0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_here.add_child(mi)
+
+## A thing or a light that goes when she leaves the place.
+func put(n: Node3D) -> void:
+	_here.add_child(n)
 
 func _tick_mirror() -> void:
 	if _mirror == null:
@@ -428,7 +457,7 @@ func _tube(r0: float, r1: float, h: float) -> CylinderMesh:
 	c.radial_segments = 20
 	return c
 
-## A small thing to hold: note, matchbox, watch, glass, lamp.
+## A small thing to hold: note, matchbox, watch, glass, lamp, page, bundle, garlic, clove, leaf; bandage and bandage_wet go on a forearm.
 func thing(what: String) -> Node3D:
 	var n := Node3D.new()
 	n.name = what.capitalize()
@@ -452,6 +481,21 @@ func thing(what: String) -> Node3D:
 			_part(n, _tube(0.004, 0.004, 0.008), silver, Vector3(0, 0.05, 0.001), Vector3(PI * 0.5, 0, 0))
 			for i in 9:
 				_part(n, _box(Vector3(0.0035, 0.0018, 0.006)), silver, Vector3(0.004 * sin(i * 1.3), 0.048 - i * 0.0062, -0.006 - 0.0015 * i), Vector3(0, 0, i * 1.57))
+		"watch_back":                                                  # lying on its face in the cloth: the silver back, its ring, the chain
+			var silver := _mat(Color(0.84, 0.87, 0.94), 0.27, 0.82)
+			var worn := _mat(Color(0.50, 0.52, 0.58), 0.40, 0.8)
+			_part(n, _tube(0.0250, 0.0250, 0.008), silver, Vector3(0, 0.005, 0))
+			_part(n, _tube(0.0232, 0.0250, 0.002), silver, Vector3(0, 0.010, 0))
+			_part(n, _tube(0.0186, 0.0186, 0.0004), worn, Vector3(0, 0.0112, 0))
+			_part(n, _tube(0.0180, 0.0180, 0.0005), silver, Vector3(0, 0.0113, 0))
+			_part(n, _tube(0.0045, 0.0045, 0.008), silver, Vector3(0, 0.005, -0.029), Vector3(PI * 0.5, 0, 0))
+			for i in 15:
+				var ring := TorusMesh.new()
+				ring.inner_radius = 0.0012
+				ring.outer_radius = 0.0025
+				ring.rings = 12
+				ring.ring_segments = 6
+				_part(n, ring, silver, Vector3(0.004 * sin(i * 1.3) - 0.003 - i * 0.0032, 0.0040, -0.037 + 0.0029 * i), Vector3(0.9 if i % 2 == 0 else -0.5, i * 0.5, 0))
 		"glass":
 			_part(n, _tube(0.027, 0.034, 0.10), _mat(Color(0.82, 0.92, 0.95, 0.28), 0.06), Vector3(0, 0.05, 0.03))
 			_part(n, _tube(0.025, 0.030, 0.062), _mat(Color(0.62, 0.78, 0.84, 0.45), 0.02), Vector3(0, 0.036, 0.03))
@@ -475,6 +519,48 @@ func thing(what: String) -> Node3D:
 			for i in 7:
 				var a2 := PI * (i / 6.0)
 				_part(n, _box(Vector3(0.012, 0.004, 0.004)), tin, Vector3(cos(a2) * 0.045, -0.095 + sin(a2) * 0.085, 0), Vector3(0, 0, a2 + PI * 0.5))
+		"page":                                                 # the old man's list: written small, all the way down
+			var sheet := _mat(Color(0.84, 0.78, 0.63), 0.95)
+			var pen := _mat(Color(0.15, 0.11, 0.09), 0.9)
+			_part(n, _box(Vector3(0.150, 0.0012, 0.205)), sheet, Vector3(0, 0.05, 0.05))
+			for i in 13:
+				_part(n, _box(Vector3(0.118 - 0.016 * ((i * 7) % 4), 0.0004, 0.0026)), pen, Vector3(-0.004, 0.0509, -0.036 + i * 0.0135))
+		"bundle":
+			var rag := _mat(Color(0.55, 0.50, 0.41), 0.98)
+			var lump := SphereMesh.new()
+			lump.radius = 0.044
+			lump.height = 0.062
+			_part(n, lump, rag, Vector3(0, 0.055, 0.03))
+			_part(n, _tube(0.012, 0.024, 0.034), rag, Vector3(0, 0.094, 0.03))
+			_part(n, _tube(0.0135, 0.0135, 0.007), _mat(Color(0.34, 0.27, 0.18), 1.0), Vector3(0, 0.081, 0.03))
+		"garlic":
+			var wrap := _mat(Color(0.50, 0.38, 0.24), 0.95)
+			_part(n, _tube(0.030, 0.082, 0.050), wrap, Vector3(0, 0.050, 0.03))
+			for i in 3:
+				var bulb := SphereMesh.new()
+				bulb.radius = 0.027
+				bulb.height = 0.047
+				var a3 := i * TAU / 3.0
+				_part(n, bulb, _mat(Color(0.90, 0.86, 0.79), 0.6), Vector3(cos(a3) * 0.030, 0.088, 0.03 + sin(a3) * 0.030))
+				_part(n, _tube(0.007, 0.003, 0.030), _mat(Color(0.72, 0.64, 0.50), 0.9), Vector3(cos(a3) * 0.030, 0.121, 0.03 + sin(a3) * 0.030))
+		"clove":
+			var clove := SphereMesh.new()
+			clove.radius = 0.009
+			clove.height = 0.026
+			_part(n, clove, _mat(Color(0.92, 0.88, 0.80), 0.5), Vector3(0, 0.09, 0.02))
+		"leaf":
+			_part(n, _tube(0.011, 0.0015, 0.115), _mat(Color(0.20, 0.30, 0.21), 0.35), Vector3(0.02, 0.09, 0.02), Vector3(0.5, 0, 0.9))
+		"bandage", "bandage_wet":
+			var linen := _mat(Color(0.74, 0.70, 0.62), 0.95)
+			for i in 5:
+				_part(n, _tube(0.0545 - 0.0015 * (i % 2), 0.0555 - 0.0015 * ((i + 1) % 2), 0.032), linen, Vector3(0, 0.075 + i * 0.026, 0), Vector3(0.10 * (i % 2) - 0.05, 0, 0.07))
+			var wet: bool = what == "bandage_wet"
+			var stain := SphereMesh.new()
+			stain.radius = 0.040 if wet else 0.026
+			stain.height = stain.radius * 2.0
+			var red := _mat(Color(0.20, 0.010, 0.012) if wet else Color(0.17, 0.05, 0.035), 0.12 if wet else 0.9)
+			for q in [[0.115, 0.0, 1.0], [0.150, 0.5, 0.7], [0.085, -0.6, 0.6]]:
+				_part(n, stain, red, Vector3(sin(q[1]) * 0.030, q[0], cos(q[1]) * 0.030))
 	for c in n.get_children():
 		if c is MeshInstance3D and what != "lamp":
 			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if world.level == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -495,7 +581,7 @@ func lamp_for(w) -> void:
 func on_dialogue(scene: String, node: String) -> void:
 	if node == "":
 		_dizzy_to = 0.0
-		for w in [world.player, world.speaker("witness"), world.speaker("shopkeeper")]:
+		for w in [world.player, world.speaker("witness"), world.speaker("shopkeeper"), world.speaker("oldman")]:
 			if w != null:
 				_rest(w)
 		return
@@ -547,12 +633,19 @@ func _act(w, act: String, what) -> void:
 			var tw := create_tween()
 			tw.tween_property(w, "position", Vector3(to.x, world.area.ground(to), to.z), 0.9).set_trans(Tween.TRANS_SINE)
 			w.who.reach("hand_r", POINTS.cover, 0.3)
-		"show", "give", "read":
-			w.who.reach("hand_r", POINTS[act], 0.5)
+		"neck":
+			w.who.reach("hand_l", Vector3(0.075, 1.07, 0.11) if world._pose == "sitting" else Vector3(0.105, 1.39, 0.12), 0.6)
+		"show", "give", "read", "lift":
+			w.who.reach("hand_r", point(w, act), 0.5)
 			if what != null:
 				w.who.hold("hand_r", thing(what))
 		_:
-			w.who.reach("hand_r", POINTS[act], 0.45)
+			w.who.reach("hand_r", point(w, act), 0.45)
+
+## Where a hand goes, seen from the one it belongs to: lower for somebody who sits.
+func point(w, act: String) -> Vector3:
+	var sits: bool = w.seated or w == world.player and world._pose == "sitting"
+	return POINTS[act] + (Vector3(0, -0.32, 0.06) if sits else Vector3.ZERO)
 
 func _fall(what: String, from: Vector3) -> void:
 	var n := thing(what)
@@ -593,6 +686,8 @@ func _tick_far(dt: float) -> void:
 		return
 	_call_t = randf_range(16.0, 38.0)
 	match world.area.id:
+		"greenhouse":
+			TSfx.play(self, "creak", -22.0, randf_range(1.2, 1.5))
 		"night_road":
 			TSfx.play(self, "owl", -20.0, randf_range(0.92, 1.05))
 		"harbor":

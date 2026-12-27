@@ -36,6 +36,7 @@ var tap: bool = false
 const UiTheme := preload("res://scripts/games/hesperia/game/ui_theme.gd")
 const Sounds := preload("res://scripts/games/hesperia/hesperia_sounds.gd")
 const TITLE_BG := preload("res://scripts/games/hesperia/game/title_bg.gd")
+const MAP_VIEW := preload("res://scripts/games/hesperia/game/map_view.gd")
 var title_bg: Control = null     # animated backdrop, survives _clear() while on title / new-game
 var shown_mode: String = ""      # panel pop-in plays once per opened screen, not on every rebuild
 var line_done: bool = false      # dialogue: line fully typed and no choices -> draw the advance arrow
@@ -145,8 +146,10 @@ func _dialogue_panel(h: float, portrait: Texture2D = null) -> void:
 	row.add_child(vbox)
 	dlg_text_w = DLG_W - 16.0 - 48.0
 
+var plain_talk: bool = false   # 3D view: the speaker stands in the world as a model, so no pixel portrait beside the words
+
 func _portrait_of(who: String) -> Texture2D:
-	if who == "":
+	if who == "" or plain_talk:
 		return null
 	if who == "hero":
 		var base := "hero_m" if WorldState.male else "hero_f"
@@ -345,6 +348,8 @@ func _first_button(n: Node) -> Button:
 
 func _process(dt: float) -> void:
 	ui_t += dt
+	if (mode == "menu" or mode == "shop") and panel != null and is_instance_valid(panel) and panel.modulate.a >= 0.99:
+		_fit_panel()
 	if mode == "dialogue" or mode == "text":
 		var nch := choices_box != null and choices_box.get_child_count() > 0
 		line_done = text_label != null and text_label.visible_characters >= text_label.text.length() and not nch
@@ -388,7 +393,7 @@ func _process(dt: float) -> void:
 func open_shop() -> void:
 	get_tree().paused = true
 	mode = "shop"
-	_mk_panel(Rect2(52, 12, 280, 192))
+	_mk_panel(Rect2((get_viewport_rect().size.x - 280.0) * 0.5, 12, 280, 192))   # centred: the view can be wider than 384
 	_backdrop()
 	_header(Data.tr_ui("shop_title"), str(WorldState.item_count("obol")), true)
 	for s in Data.shop["stock"]:
@@ -422,12 +427,13 @@ func open_menu() -> void:
 	_build_menu()
 
 func _build_menu() -> void:
-	_mk_panel(Rect2(40, 6, 304, 204))
+	var mw := clampf(304.0 * maxf(1.0, Prefs.text_scale * 0.85), 304.0, get_viewport_rect().size.x - 12.0)   # big text: a wider panel
+	_mk_panel(Rect2((get_viewport_rect().size.x - mw) * 0.5, 6, mw, 204))   # centred: the view can be wider than 384
 	_backdrop()
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 4)
 	vbox.add_child(tabs)
-	for t in [["items", "tab_items"], ["quests", "tab_quests"], ["options", "tab_options"]]:
+	for t in [["items", "tab_items"], ["quests", "tab_quests"], ["map", "tab_map"], ["options", "tab_options"]]:
 		var b := _btn(Data.tr_ui(t[1]), _set_tab.bind(t[0]), tabs)
 		_tab_style(b, tab == t[0])
 	match tab:
@@ -453,9 +459,17 @@ func _build_menu() -> void:
 						var eb := _btn(slot.to_upper(), _equip.bind(id, slot), row)
 						eb.alignment = HORIZONTAL_ALIGNMENT_CENTER
 						eb.custom_minimum_size = Vector2(34, ROW_H - 4.0)
-						if on:      # worn in this slot: a filled gold key
-							eb.add_theme_stylebox_override("normal", _fill_box(UiTheme.BRONZE))
-							eb.add_theme_color_override("font_color", Color(0.1, 0.06, 0.03))
+						# if on:      # worn in this slot: a filled gold key
+						# 	eb.add_theme_stylebox_override("normal", _fill_box(UiTheme.BRONZE))
+						# 	eb.add_theme_color_override("font_color", Color(0.1, 0.06, 0.03))
+						# 2026-12-27 (19f): worn in this slot = a gold letter with a gold line under it, no box
+						eb.add_theme_color_override("font_color", UiTheme.GOLD if on else UiTheme.DIM)
+						if on:
+							var ub := StyleBoxFlat.new()
+							ub.bg_color = Color(0, 0, 0, 0)
+							ub.border_color = UiTheme.GOLD
+							ub.border_width_bottom = 2
+							eb.add_theme_stylebox_override("normal", ub)
 			if not any:
 				_lbl(Data.tr_ui("empty"), 9, Color(0.7, 0.7, 0.7))
 		"quests":
@@ -469,15 +483,41 @@ func _build_menu() -> void:
 				any2 = true
 			if not any2:
 				_lbl(Data.tr_ui("no_quests"), 9, Color(0.7, 0.7, 0.7))
+			var sec: Array = WorldState.secrets()
+			_spacer()
+			_lbl("%s %d%%   ·   %s %d / %d" % [Data.tr_ui("chapter"), WorldState.completion(), Data.tr_ui("secrets"), int(sec[0]), int(sec[1])], 8, UiTheme.BRONZE.lerp(UiTheme.GOLD, 0.4), false)
+		"map":
+			var mp := Control.new()
+			mp.set_script(MAP_VIEW)
+			mp.custom_minimum_size = Vector2(288, 140)
+			mp.here_map = WorldState.area
+			mp.here_pos = WorldState.pos
+			vbox.add_child(mp)
 		"options":
 			_row(Data.tr_ui("language"), "", _toggle_lang)   # the label already names the language
 			_row(Data.tr_ui("text_size"), "%.1f" % Prefs.text_scale, _cycle_scale)
-			_row("Touch", Prefs.touch_mode, _cycle_touch)
-			_row("3D", "on" if Prefs.view3d else "off", _toggle_3d)
+			_row(Data.tr_ui("opt_touch"), Data.tr_ui("sw_" + Prefs.touch_mode), _cycle_touch)
+			_row("3D", Data.tr_ui("sw_on" if Prefs.view3d else "sw_off"), _toggle_3d)
 			_row(Data.tr_ui("save"), "", func(): emit_signal("save_requested"))
 			_row(Data.tr_ui("quit_title"), "", func(): close(); emit_signal("quit_to_title_requested"))
 	_spacer()
 	_primary(Data.tr_ui("resume"), func(): emit_signal("resume_requested"); close())
+
+## Big text can make a panel taller than the screen: it is then scaled down as a whole until it fits (STANDARDS 8).
+func _fit_panel() -> void:
+	if panel == null or not is_instance_valid(panel):
+		return
+	var vs := get_viewport_rect().size
+	var need := panel.get_combined_minimum_size()
+	# called every frame from _process once the pop-in is over (its tween owns scale and position until then);
+	# wrapped lines only know their height after the first layout, so one call when the panel is built is too early
+	var sz := Vector2(maxf(panel.size.x, need.x), maxf(panel.size.y, need.y))
+	var k := minf(1.0, minf((vs.x - 8.0) / sz.x, (vs.y - 8.0) / sz.y))
+	if k >= 1.0:
+		return
+	panel.pivot_offset = Vector2.ZERO
+	panel.scale = Vector2(k, k)
+	panel.position = Vector2((vs.x - sz.x * k) * 0.5, maxf(4.0, (vs.y - sz.y * k) * 0.5))
 
 # ---- menu / shop pieces (2026-12-12 redesign: tall rows a thumb can hit, value on the right, one gold main button)
 const ROW_H := 24.0
@@ -583,8 +623,10 @@ func _tab_style(b: Button, on: bool) -> void:
 	b.add_theme_font_size_override("font_size", Prefs.fs(10))
 	b.disabled = on
 	b.add_theme_color_override("font_disabled_color", UiTheme.GOLD)
+	b.add_theme_color_override("font_color", UiTheme.DIM.lerp(UiTheme.TEXT, 0.5))
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.8, 0.6, 0.3, 0.14)
+	# sb.bg_color = Color(0.8, 0.6, 0.3, 0.14)
+	sb.bg_color = Color(0, 0, 0, 0)       # 2026-12-27 (19f): the open tab is gold with a gold line under it, no fill
 	sb.border_color = UiTheme.GOLD
 	sb.border_width_bottom = 2
 	b.add_theme_stylebox_override("disabled", sb)

@@ -557,14 +557,14 @@ func _drive(k: Kart, dt: float) -> void:
 		k.offroad = absf(k.d) > half and track.edge == "grass"
 		if near & 8 and absf(k.d) > half * 0.97 and k.rage_t <= 0.0 and _enter_cut(k):
 			pass    # it slipped into a hidden shortcut
-		elif track.edge == "fall":
+		elif track.edge == "fall" and track.walled[best] == 0:
 			if absf(k.d) > half + 0.9 and k.rage_t <= 0.0:
 				_fall(k)
 				return
 			if k.rage_t > 0.0:
 				_clamp_side(k, sp, sdir, sright, half, rel)
-		elif absf(k.d) > float(track.limit):
-			_clamp_side(k, sp, sdir, sright, float(track.limit), rel)
+		elif absf(k.d) > float(track.lims[best]):      # (lims: tunnels and bridges are narrower than the open road)
+			_clamp_side(k, sp, sdir, sright, float(track.lims[best]), rel)
 			if absf(k.f) > 8.0:
 				events.append(["wall", k.id, 0])
 			k.vel *= 0.82
@@ -1085,9 +1085,9 @@ func _step_objs(dt: float) -> void:
 				var sr: Vector2 = track.right[best]
 				var d := ((o.pos as Vector2) - Vector2(sp.x, sp.z)).dot(sr)
 				o.y = sp.y
-				var edge: float = float(track.half) if track.edge != "grass" else float(track.limit)
+				var edge: float = float(track.half) if track.edge != "grass" else float(track.lims[best])
 				if absf(d) > edge:
-					if track.edge == "fall":
+					if track.edge == "fall" and track.walled[best] == 0:
 						o.dead = true
 					else:
 						var out: float = (o.vel as Vector2).dot(sr) * signf(d)
@@ -1200,7 +1200,7 @@ func release(first: int) -> void:
 const _KEPT := ["t", "finish_count", "ko_next", "coins_got", "time_left"]
 
 func snapshot() -> Dictionary:
-	var out := {"karts": [], "boxes": [], "got": [], "ko": ko_log.duplicate(true), "firsts": []}
+	var out := {"karts": [], "boxes": [], "got": [], "ko": ko_log.duplicate(true), "firsts": [], "shape": Tracks.VERSION}
 	for c in check_first:
 		out.firsts.append([c, check_first[c]])
 	for key in _KEPT:
@@ -1221,6 +1221,8 @@ func snapshot() -> Dictionary:
 
 ## Puts a race kept by snapshot() back (after the same setup()). False, and nothing changed, when it does not fit.
 func restore(d: Dictionary) -> bool:
+	if int(d.get("shape", 1)) != Tracks.VERSION:     # half a race on a lap of another length: it starts again
+		return false
 	if not d.get("karts") is Array or (d.karts as Array).size() != karts.size() or not d.get("boxes") is Array or (d.boxes as Array).size() != boxes.size():
 		return false
 	for key in _KEPT:
@@ -1532,15 +1534,15 @@ func _steer_ai(k: Kart, dt: float, n: int, half: float) -> void:
 		safe *= 1.25
 	k.in_gas = k.f < safe
 	k.in_brake = k.f > safe * 1.2
-	# drift through long bends (the better drivers)
+	# drift through long bends (the better drivers; the limits went down by a fifth with the bigger tracks of 2026-12-27)
 	var bend := sum / 8.0
 	if k.br >= 0 or k.plan >= 0:
 		k.in_drift = false
 	elif k.drift == 0:
-		k.in_drift = speed_class > 0 and absf(bend) > 0.024 and signf(bend) == signf(k.in_steer) and absf(k.in_steer) > 0.3 and absf(k.d) < half - 2.0
+		k.in_drift = speed_class > 0 and absf(bend) > 0.019 and signf(bend) == signf(k.in_steer) and absf(k.in_steer) > 0.3 and absf(k.d) < half - 2.0
 	else:
 		var here: float = track.curv[posmod(k.idx + 3, n)]
-		k.in_drift = absf(here) > 0.012 and signf(here) == float(k.drift) and absf(k.d) < half - 1.0
+		k.in_drift = absf(here) > 0.0095 and signf(here) == float(k.drift) and absf(k.d) < half - 1.0
 	# items
 	if k.item >= 0 and k.rage_t <= 0.0:
 		k.use_t -= dt

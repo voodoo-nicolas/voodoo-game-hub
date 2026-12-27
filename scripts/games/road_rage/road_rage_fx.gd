@@ -11,6 +11,7 @@ extends RefCounted
 
 const ART := "res://games/road_rage/art/"
 const Tracks = preload("res://scripts/games/road_rage/road_rage_tracks.gd")
+const Crowd = preload("res://scripts/games/road_rage/road_rage_crowd.gd")       # the spectators
 
 static func art(name: String) -> Texture2D:
 	var path := ART + name + ".webp"
@@ -41,6 +42,7 @@ uniform float edge_glow = 0.0;
 uniform float width = 15.0;
 uniform float gloss = 0.25;
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
+// COLOR: white under the sky; in a tunnel alpha goes to 0 and rgb is the light of the lamps (halved)
 void fragment() {
 	vec2 m = vec2((UV.x - 0.5) * width, UV.y * 8.0);
 	vec3 d = texture(detail, m * 0.2).rgb;
@@ -57,10 +59,11 @@ void fragment() {
 	float cut = fwidth(UV.y) + 0.004;
 	line = max(line, (1.0 - smoothstep(0.15, 0.15 + soft, e)) * smoothstep(0.0, cut, along) * (1.0 - smoothstep(0.46, 0.46 + cut, along)));
 	line *= 0.72 + 0.28 * d.r;
-	ALBEDO = mix(col, paint, line);
+	col = mix(col, paint, line);
+	ALBEDO = col * COLOR.a;
 	ROUGHNESS = mix(0.95 - gloss, 0.5, 0.4 * lane);
 	SPECULAR = gloss;
-	EMISSION = edge_glow * (edge_l * exp(-(half_w + m.x) * 0.55) + edge_r * exp(-(half_w - m.x) * 0.55)) * (0.55 + 0.45 * d.r);
+	EMISSION = edge_glow * (edge_l * exp(-(half_w + m.x) * 0.55) + edge_r * exp(-(half_w - m.x) * 0.55)) * (0.55 + 0.45 * d.r) + col * COLOR.rgb * 2.0 * (1.0 - COLOR.a);
 }
 """
 
@@ -447,7 +450,7 @@ static func furniture(w) -> void:
 	var last_board := -99
 	for i in range(8, n - 8):
 		var bend: float = tr.curv[i]
-		if absf(bend) < 1.0 / 62.0:
+		if absf(bend) < 1.0 / 62.0 or Tracks.built_over(tr, i, Tracks.TAPER):
 			continue
 		var out := -signf(bend)                       # + bends right, so the outside is the left
 		var mouth := false                             # nothing stands in the way in or out of a shortcut
@@ -500,7 +503,7 @@ static func _lamps(w) -> void:
 	var tr: Dictionary = w.track
 	var d: Vector2 = tr.dir[0]
 	var b := Basis.looking_at(Vector3(d.x, 0, d.y), Vector3.UP)
-	var p: Vector3 = tr.pos[0] + Vector3(0, 4.75, 0)
+	var p: Vector3 = tr.pos[0] + Vector3(0, 5.95, 0)
 	var st: SurfaceTool = w.new_st()
 	w.box(st, Transform3D(b, p), Vector3(6.6, 1.9, 0.3), Color("16161d"))
 	w.box(st, Transform3D(b, p + b * Vector3(0, 0, 0.02)), Vector3(6.3, 1.6, 0.3), Color("262630"))
@@ -565,96 +568,13 @@ static func _stands(w, dim: float) -> void:
 		for xf in xfs:
 			for row in 4:
 				seats.append(xf * w.at(-3.75 + 7.5 * ((row + half) % 2) + 0.2 * (row % 3 - 1), 1.0 + row * 0.9, -row * 1.3 + 0.15))
-		var pair: Array = keep("row|%d|%.2f" % [half, dim], _people.bind(w, 7, 5 + half, dim, true))
-		w._place(pair[0], null, seats, _cheer(w), pair[1], 4)
+		var pair: Array = keep("row|%d|%.2f|%s" % [half, dim, w.theme_at(0)], Crowd.row.bind(w, 7, 5 + half, dim, true, w.theme_at(0)))
+		w._place(pair[0], null, seats, Crowd.cheer(w), pair[1], 4)
 	if not xfs.is_empty():
 		w.set_meta("stand", xfs[0])
-	_fans(w, dim)
+	Crowd.fans(w, dim)
 
-## One spectator, about 1.5 m tall, facing +z: legs, a shirt with a stripe or a scarf, a round head with hair,
-## a cap or a hat, arms down, up, or holding a flag. (Before 2026-12-26: two boxes.)
-const SHIRTS := [Color("e23b2e"), Color("ffd23f"), Color("3aa0ff"), Color("3ed6a0"), Color("f4f4f4"), Color("a35bd6"), Color("ff8a2a"), Color("ff7ab0"), Color("2b3a67")]
-const SKINS := [Color("f0c8a0"), Color("c68a5a"), Color("8a5a3a"), Color("e0b088"), Color("5a3a28")]
-const HAIRS := [Color("2a1c14"), Color("5a3a20"), Color("d9b25a"), Color("9a3a20"), Color("8a8a90"), Color("15151c")]
-static func person(w, st: SurfaceTool, far: SurfaceTool, p: Vector3, rng: RandomNumberGenerator, dim: float, seated: bool = false) -> void:
-	var b := Basis(Vector3.UP, rng.randf_range(-0.35, 0.35)) * Basis.from_scale(Vector3.ONE * rng.randf_range(0.9, 1.1))
-	var shirt: Color = SHIRTS[rng.randi() % SHIRTS.size()].darkened(dim)
-	var skin: Color = SKINS[rng.randi() % SKINS.size()].darkened(dim)
-	var hair: Color = HAIRS[rng.randi() % HAIRS.size()].darkened(dim)
-	var pants: Color = [Color("2b3350"), Color("4a4d58"), Color("6a5a42"), Color("1f2430")][rng.randi() % 4].darkened(dim)
-	var hip := 0.05 if seated else 0.62
-	var put := func(v: Vector3, tilt: Basis = Basis.IDENTITY) -> Transform3D: return Transform3D(b * tilt, p + b * v)
-	# the far version: five plain blocks in the same colours
-	if far != null:
-		w.box(far, put.call(Vector3(0, hip * 0.5 + 0.02, 0.1 if seated else 0.0)), Vector3(0.4, maxf(hip, 0.2), 0.4 if seated else 0.22), pants)
-		w.box(far, put.call(Vector3(0, hip + 0.28, 0)), Vector3(0.5, 0.56, 0.32), shirt)
-		w.box(far, put.call(Vector3(0, hip + 0.74, 0.02)), Vector3(0.32, 0.3, 0.32), skin)
-		w.box(far, put.call(Vector3(0, hip + 0.93, -0.02)), Vector3(0.38, 0.14, 0.38), hair)
-	for sx in [-0.12, 0.12]:
-		if seated:      # knees forward, shins down
-			w.box(st, put.call(Vector3(sx, hip + 0.04, 0.2)), Vector3(0.17, 0.17, 0.46), pants)
-		else:
-			w.box(st, put.call(Vector3(sx, 0.31, 0)), Vector3(0.17, 0.62, 0.2), pants)
-			w.box(st, put.call(Vector3(sx, 0.05, 0.06)), Vector3(0.18, 0.1, 0.32), Color("e9e9ee").darkened(dim))
-	w.cyl(st, put.call(Vector3(0, hip, 0)), 0.2, 0.27, 0.56, shirt, 7)
-	w.box(st, put.call(Vector3(0, hip + 0.32, 0.2)), Vector3(0.36, 0.09, 0.08), SHIRTS[rng.randi() % SHIRTS.size()].darkened(dim))
-	w.ball(st, put.call(Vector3(0, hip + 0.78, 0)), 0.2, skin, 7, 5)
-	match rng.randi() % 4:
-		0:             # a cap with a peak
-			w.ball(st, put.call(Vector3(0, hip + 0.85, -0.01)), 0.21, shirt.darkened(0.15), 7, 4)
-			w.box(st, put.call(Vector3(0, hip + 0.87, 0.22)), Vector3(0.26, 0.04, 0.2), shirt.darkened(0.25))
-		1:             # a sun hat
-			w.cyl(st, put.call(Vector3(0, hip + 0.87, 0)), 0.34, 0.34, 0.04, Color("f0dfb0").darkened(dim), 8)
-			w.cyl(st, put.call(Vector3(0, hip + 0.89, 0)), 0.2, 0.17, 0.16, Color("e6cf94").darkened(dim), 7)
-		_:             # hair, short or long
-			w.ball(st, put.call(Vector3(0, hip + 0.84, -0.05)), 0.215, hair, 7, 4)
-			if rng.randf() < 0.5:
-				w.box(st, put.call(Vector3(0, hip + 0.66, -0.15)), Vector3(0.32, 0.34, 0.1), hair)
-	var pose := rng.randf()
-	for sx in [-1.0, 1.0]:
-		var up: bool = pose < 0.22 or (pose < 0.5 and sx > 0.0)
-		var tilt := Basis(Vector3.BACK, -sx * (rng.randf_range(0.15, 0.55) if up else PI - 0.3))
-		var shoulder := Vector3(sx * 0.27, hip + 0.5, 0)
-		w.box(st, put.call(shoulder + tilt * Vector3(0, 0.13, 0), tilt), Vector3(0.12, 0.28, 0.13), shirt)
-		w.box(st, put.call(shoulder + tilt * Vector3(0, 0.36, 0), tilt), Vector3(0.1, 0.22, 0.11), skin)
-		if up and far != null:
-			w.box(far, put.call(shoulder + tilt * Vector3(0, 0.24, 0), tilt), Vector3(0.13, 0.5, 0.13), skin)
-		if up and sx > 0.0 and pose > 0.38:       # a little flag
-			var hand := shoulder + tilt * Vector3(0, 0.45, 0)
-			w.box(st, put.call(hand + Vector3(0, 0.3, 0)), Vector3(0.03, 0.7, 0.03), Color("e9ecf2").darkened(dim))
-			w.box(st, put.call(hand + Vector3(0.24, 0.5, 0)), Vector3(0.46, 0.3, 0.02), SHIRTS[rng.randi() % SHIRTS.size()].darkened(dim))
-
-## The crowd's own look: lit like the scenery, and everybody hops at their own moment.
-const CHEER_SHADER := """
-shader_type spatial;
-render_mode cull_disabled, specular_disabled;
-void vertex() {
-	vec2 who = vec2(floor(VERTEX.x / 1.03 + 0.5), floor(VERTEX.z / 1.3 + 0.5)) + MODEL_MATRIX[3].xz * 0.37;
-	float r = fract(sin(dot(who, vec2(12.99, 78.23))) * 43758.5);
-	float jump = max(0.0, sin(TIME * (5.0 + 3.0 * r) + r * 40.0)) * step(0.45, fract(r * 7.7 + floor(TIME * 0.35 + r * 9.0) * 0.37));
-	VERTEX.y += 0.16 * jump;
-}
-void fragment() {
-	ALBEDO = pow(COLOR.rgb, vec3(2.2));
-	ROUGHNESS = 0.95;
-}
-"""
-static func _cheer(w) -> Material:
-	if w.crowd_mat == null:
-		w.crowd_mat = ShaderMaterial.new()
-		w.crowd_mat.shader = _shader(CHEER_SHADER)
-	return w.crowd_mat
-
-## `count` people side by side: [the mesh, its simple version for further off].
-static func _people(w, count: int, seed_: int, dim: float, seated: bool) -> Array:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_
-	var st: SurfaceTool = w.new_st()
-	var far: SurfaceTool = w.new_st()
-	for k in count:
-		var side := rng.randf_range(-0.12, 0.12)
-		person(w, st, far, Vector3((k - (count - 1) / 2.0) * 1.03 + side, 0, 0.0 if seated else side * 3.0), rng, dim, seated)
-	return [st.commit(), far.commit()]
+## (The spectators are in road_rage_crowd.gd since 2026-12-27.)
 
 static func _shop_meshes(w, c: Array, v: int, dim: float, flat: bool) -> Array:
 	var st: SurfaceTool = w.new_st()
@@ -664,33 +584,6 @@ static func _shop_meshes(w, c: Array, v: int, dim: float, flat: bool) -> Array:
 	shop(w, st, glow, wall, c[1], c[2], v, dim, flat)
 	_shop_far(w, far, wall, c[1], c[2], dim, flat)
 	return [st.commit(), glow.commit(), far.commit()]
-
-## Little groups behind the barrier, all round the lap: more of them where there is something to see (the bends).
-static func _fans(w, dim: float) -> void:
-	var tr: Dictionary = w.track
-	var n: int = tr.n
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 91 + int(tr.index)
-	var groups: Array = [[], [], []]
-	var last := -99
-	for i in range(18, n - 16):
-		var bend: float = tr.curv[i]
-		if i - last < (9 if absf(bend) > 1.0 / 60.0 else 26) or rng.randf() > 0.4:
-			continue
-		var s := -signf(bend) if absf(bend) > 1.0 / 60.0 else (1.0 if rng.randf() < 0.5 else -1.0)
-		var p: Vector3 = Tracks.at(tr, i, s * (float(tr.limit) + 2.6))
-		if not w._clear_of_road(Vector2(p.x, p.z), float(tr.limit) + 1.6) or w.extras.gaps.has(i * 2 + (1 if s > 0.0 else 0)):
-			continue
-		last = i
-		var to_road: Vector3 = Tracks.at(tr, i, 0.0) - p
-		to_road.y = 0.0
-		p.y -= 0.12
-		groups[rng.randi() % 3].append(Transform3D(Basis.looking_at(-to_road, Vector3.UP), p))
-	for g in 3:
-		var pair: Array = keep("fans|%d|%.2f" % [g, dim], _people.bind(w, 5 + g, 91 + g, dim, false))
-		w._place(pair[0], null, groups[g], _cheer(w), pair[1])
-		if not groups[g].is_empty():
-			w.set_meta("fans", groups[g][0])
 
 # ---------- shops and houses ----------
 
@@ -818,7 +711,7 @@ static func shops(w, dim: float) -> void:
 		var flat: bool = theme in ["desert", "egypt", "newyork", "city"]
 		var xfs: Array = []
 		for i in range(12 + (v % 4) * 9, n - 14, 36 if stages.size() == 1 else 16):
-			if rng.randf() < 0.25 or i * stages.size() / n != s_i:
+			if rng.randf() < 0.25 or i * stages.size() / n != s_i or Tracks.built_over(tr, i, Tracks.TAPER):
 				continue
 			var s := 1.0 if rng.randf() < 0.5 else -1.0
 			var off := float(tr.limit) + rng.randf_range(8.0, 11.0)

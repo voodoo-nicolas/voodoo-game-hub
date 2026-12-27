@@ -17,6 +17,7 @@ const METRES := {"cobble": 2.0, "flagstone": 2.4, "brick_red": 2.0, "brick_brown
 	"varnish": 1.2, "ivy": 1.6, "porcelain": 1.0, "books": 1.0, "sack": 0.6, "leaves": 1.4, "gravel": 2.0, "limewash": 3.0, "paintings": 1.0}
 const GRAINED := ["floor", "deck", "paintwood", "varnish", "bark"]
 const METAL := ["iron", "trim_metal"]
+const Air = preload("res://scripts/games/turned2/turned2_air.gd")
 const PROPS := "res://games/turned2/props.bin"
 
 class Part extends RefCounted:
@@ -27,10 +28,18 @@ class Part extends RefCounted:
 	var u := PackedVector2Array()
 	var u2 := PackedVector2Array()
 	var i := PackedInt32Array()
+	var l1 := PackedInt32Array()     # the same pieces in fewer triangles, for further off: never more than NEAR1 metres wrong
+	var l2 := PackedInt32Array()     # ... and NEAR2
+
+## Two thirds of a street's triangles are thinner than 3 cm (the rounded edges of bars, sills, steps): nobody sees them from a few
+## metres away, but a small graphics chip pays for each one three times (depth, shadow, picture). So every piece here writes itself
+## three times: in full, simple, and simplest. Godot picks by how large the error would look on the screen (mesh_lod_threshold).
+const NEAR1 := 0.016
+const NEAR2 := 0.060
 
 var xf := Transform3D.IDENTITY
-var cell := 26.0             # metres of a chunk; 0 = everything in one
-var mat := "s"               # which material the pieces go to: s surface, glass, leaf, flame, water
+var cell := 13.0             # metres of a chunk; 0 = everything in one
+var mat := "s"               # which material the pieces go to: s surface, glass, leaf, flame, water, pane
 var wet := 0.0               # 1 = the rain reaches it
 var blocks_sun := false      # the pieces are kept as sun blockers too
 var solids: Array = []       # [Transform3D, Vector3 size]
@@ -110,7 +119,10 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, uv: Array = [], shade_
 	else:
 		for q in 4:
 			p.u.append(uv[q])
-	p.i.append_array(PackedInt32Array([k, k + 3, k + 2, k, k + 2, k + 1]))
+	var ix := PackedInt32Array([k, k + 3, k + 2, k, k + 2, k + 1])
+	p.i.append_array(ix)
+	p.l1.append_array(ix)
+	p.l2.append_array(ix)
 	tris += 2
 	if blocks_sun:
 		sun_faces.append_array(PackedVector3Array([a, d, c, a, c, b]))
@@ -139,7 +151,10 @@ func poly(pts: Array, along: Vector3 = Vector3.ZERO) -> void:
 		p.u.append(Vector2(q.dot(t), -q.dot(bt)) / _m)
 		p.u2.append(Vector2(_layer, _flag))
 	for i in range(1, w.size() - 1):
-		p.i.append_array(PackedInt32Array([k, k + i + 1, k + i]))
+		var ix := PackedInt32Array([k, k + i + 1, k + i])
+		p.i.append_array(ix)
+		p.l1.append_array(ix)
+		p.l2.append_array(ix)
 		tris += 1
 		if blocks_sun:
 			sun_faces.append_array(PackedVector3Array([w[0], w[i + 1], w[i]]))
@@ -183,6 +198,9 @@ func _soft_box(at: Vector3, h: Vector3, r: float, basis: Basis, low: float) -> v
 	var o := xf * at
 	var p := _part(o)
 	var k := p.v.size()
+	var from := p.i.size()
+	var plain := PackedVector3Array()          # the same box with sharp edges, for further off
+	var plain_u := PackedVector2Array()
 	var lens := [h.x, h.y, h.z]
 	# three vertices on every corner, each with the pure normal of its own face
 	for i in 8:
@@ -211,6 +229,9 @@ func _soft_box(at: Vector3, h: Vector3, r: float, basis: Basis, low: float) -> v
 			p.c.append(Color(_tint.r, _tint.g, _tint.b, low if s.y < 0.0 else 1.0))
 			p.u.append(Vector2(q.dot(t) + o.x * 0.37 + o.z * 0.21, -q.dot(bt) + o.y * 0.13 + o.z * 0.17) / _m)
 			p.u2.append(Vector2(_layer, _flag))
+			var e := s * h
+			plain.append(o + bw * e)
+			plain_u.append(Vector2(e.dot(t) + o.x * 0.37 + o.z * 0.21, -e.dot(bt) + o.y * 0.13 + o.z * 0.17) / _m)
 	for ax in 3:
 		var a1 := 1 << ((ax + 1) % 3)
 		var a2 := 1 << ((ax + 2) % 3)
@@ -220,6 +241,7 @@ func _soft_box(at: Vector3, h: Vector3, r: float, basis: Basis, low: float) -> v
 			if s == 0:
 				q.reverse()
 			_tri4(p, k + q[0] * 3 + ax, k + q[1] * 3 + ax, k + q[2] * 3 + ax, k + q[3] * 3 + ax)
+	var faces := p.i.slice(from)
 	# the twelve soft edges and the eight corners
 	for ax in 3:
 		var u := (ax + 1) % 3
@@ -239,6 +261,21 @@ func _soft_box(at: Vector3, h: Vector3, r: float, basis: Basis, low: float) -> v
 		else:
 			p.i.append_array(PackedInt32Array([k + i * 3, k + i * 3 + 1, k + i * 3 + 2]))
 		tris += 1
+	if r > NEAR2:
+		p.l1.append_array(p.i.slice(from))
+		p.l2.append_array(p.i.slice(from))
+		return
+	p.n.append_array(p.n.slice(k, k + 24))
+	p.t.append_array(p.t.slice(k * 4, k * 4 + 96))
+	p.c.append_array(p.c.slice(k, k + 24))
+	p.u2.append_array(p.u2.slice(k, k + 24))
+	p.v.append_array(plain)
+	p.u.append_array(plain_u)
+	for i in faces.size():
+		faces[i] += 24
+	p.l1.append_array(faces if r <= NEAR1 * 1.5 else p.i.slice(from))
+	if maxf(h.x, maxf(h.y, h.z)) * 2.0 > NEAR2:
+		p.l2.append_array(faces)
 
 func _tri4(p: Part, a: int, b: int, c: int, d: int) -> void:
 	p.i.append_array(PackedInt32Array([a, c, b, a, d, c]))
@@ -293,6 +330,45 @@ func wall(a: Vector2, b: Vector2, y0: float, y1: float, holes: Array = [], revea
 
 # ---------------------------------------------------------------- round and drawn-out pieces
 
+## Which of the points 0..seg of a round are enough: `turn` radians of radius r, no more than `off` metres wrong.
+static func _round(r: float, seg: int, turn: float, off: float) -> PackedInt32Array:
+	var n := 3 if turn > 6.2 else 1
+	while n < seg and r * (1.0 - cos(turn / n * 0.5)) > off:
+		n += 1
+	var out := PackedInt32Array()
+	for q in n + 1:
+		out.append(roundi(float(q * seg) / n))
+	return out
+
+## Which rows of a profile are enough.
+static func _rows(prof: Array, off: float) -> PackedInt32Array:
+	var out := PackedInt32Array([0])
+	var a := 0
+	while a < prof.size() - 1:
+		var b := prof.size() - 1
+		while b > a + 1:
+			var ok := true
+			for q in range(a + 1, b):
+				if (prof[q] as Vector2).distance_to(Geometry2D.get_closest_point_to_segment(prof[q], prof[a], prof[b])) > off:
+					ok = false
+					break
+			if ok:
+				break
+			b -= 1
+		out.append(b)
+		a = b
+	return out
+
+## The net between chosen rows and points of a round piece whose vertices start at k, `wide` in a row.
+static func _net(into: PackedInt32Array, k: int, wide: int, rows: PackedInt32Array, pts: PackedInt32Array, flip: bool) -> void:
+	for j in rows.size() - 1:
+		for i in pts.size() - 1:
+			var a := k + rows[j] * wide + pts[i]
+			var b := k + rows[j] * wide + pts[i + 1]
+			var c := k + rows[j + 1] * wide + pts[i + 1]
+			var d := k + rows[j + 1] * wide + pts[i]
+			into.append_array(PackedInt32Array([a, b, c, a, c, d]) if flip else PackedInt32Array([a, d, c, a, c, b]))
+
 ## Turned on a lathe: prof = [Vector2(radius, height), ...] from the bottom up, round the y axis at `at`.
 func lathe(at: Vector3, prof: Array, seg: int = 12, basis: Basis = Basis.IDENTITY, from: float = 0.0, to: float = TAU) -> void:
 	var rows: Array = []
@@ -326,6 +402,42 @@ func lathe(at: Vector3, prof: Array, seg: int = 12, basis: Basis = Basis.IDENTIT
 			var b0 := a0 + seg + 1
 			p.i.append_array(PackedInt32Array([a0, b0, b0 + 1, a0, b0 + 1, a0 + 1]))
 			tris += 2
+	var big := _lathe_r(prof)
+	_net(p.l1, k, seg + 1, _rows(prof, NEAR1), _round(big, seg, to - from, NEAR1), false)
+	if big * 2.0 > NEAR2 or absf((prof[m - 1] as Vector2).y - (prof[0] as Vector2).y) > NEAR2:
+		_net(p.l2, k, seg + 1, _rows(prof, NEAR2), _round(big, seg, to - from, NEAR2), false)
+
+## A soft sheet (cloth): at(u, v) -> Vector3 with u, v 0..1 (u to the right, v away from the reader, seen from above); size in metres for the weave.
+func sheet(nu: int, nv: int, at: Callable, size: Vector2) -> void:
+	var p := _part(xf * (at.call(0.5, 0.5) as Vector3))
+	var k := p.v.size()
+	for j in nv + 1:
+		for i in nu + 1:
+			var u := float(i) / nu
+			var v := float(j) / nv
+			var c: Vector3 = xf * (at.call(u, v) as Vector3)
+			var du: Vector3 = xf * (at.call(u + 0.01, v) as Vector3) - xf * (at.call(u - 0.01, v) as Vector3)
+			var dv: Vector3 = xf * (at.call(u, v + 0.01) as Vector3) - xf * (at.call(u, v - 0.01) as Vector3)
+			var t := du.normalized()
+			p.v.append(c)
+			p.n.append(du.cross(dv).normalized())
+			p.t.append_array(PackedFloat32Array([t.x, t.y, t.z, 1.0]))
+			p.c.append(_tint)
+			p.u.append(Vector2(u * size.x, -v * size.y) / _m)
+			p.u2.append(Vector2(_layer, _flag))
+	for j in nv:
+		for i in nu:
+			var a := k + j * (nu + 1) + i
+			var d := a + nu + 1
+			p.i.append_array(PackedInt32Array([a, d, d + 1, a, d + 1, a + 1]))
+			tris += 2
+	var few := func(n: int, by: int) -> PackedInt32Array:
+		var out := PackedInt32Array()
+		for q in ceili(float(n) / by) + 1:
+			out.append(mini(n, q * by))
+		return out
+	_net(p.l1, k, nu + 1, few.call(nv, 1), few.call(nu, 1), false)
+	_net(p.l2, k, nu + 1, few.call(nv, 2), few.call(nu, 2), false)
 
 func _lathe_r(prof: Array) -> float:
 	var r := 0.0
@@ -368,6 +480,9 @@ func tube(path: Array, r0: float, r1: float = -1.0, seg: int = 7) -> void:
 			var b0 := a0 + seg + 1
 			p.i.append_array(PackedInt32Array([a0, a0 + 1, b0 + 1, a0, b0 + 1, b0]))
 			tris += 2
+	var all := PackedInt32Array(range(n))
+	_net(p.l1, k, seg + 1, all, _round(maxf(r0, r1), seg, TAU, NEAR1), true)
+	_net(p.l2, k, seg + 1, all, _round(maxf(r0, r1), seg, TAU, NEAR2), true)
 
 ## A moulding: the profile (Vector2(out, up), from the bottom up) drawn from a to b; `out` is the side it sticks out to.
 func sweep(a: Vector3, b: Vector3, out: Vector3, prof: Array, ends: bool = true) -> void:
@@ -441,8 +556,16 @@ func prop(name: String, at: Vector3, yaw: float = 0.0, scale: float = 1.0, t: Co
 		var ly := a[o4 + i]
 		p.u2.append(Vector2(ly, wet + (2.0 if ly == 29.0 else 0.0)))
 	for i in ix.size():
-		p.i.append(ix[i] + k)
+		ix[i] += k
+	p.i.append_array(ix)
 	tris += ix.size() / 3
+	for q in 2:                                  # its simpler versions (tools/turned2_prop_lods.gd)
+		var l: Array = h.get("l%d" % (q + 1), [])
+		if not l.is_empty():
+			ix = _raw.slice(_base + int(l[0]), _base + int(l[0]) + int(l[1]) * 4).to_int32_array()
+			for i in ix.size():
+				ix[i] += k
+		(p.l1 if q == 0 else p.l2).append_array(ix)
 
 # ---------------------------------------------------------------- bodies and the end
 
@@ -471,14 +594,20 @@ func finish(parent: Node3D, mats: Dictionary, far: float = 0.0) -> void:
 		arr[Mesh.ARRAY_TEX_UV2] = p.u2
 		arr[Mesh.ARRAY_INDEX] = p.i
 		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var simple := {}
+		if p.l1.size() > 0 and p.l1.size() < p.i.size() * 0.85:
+			simple[NEAR1] = p.l1
+		if p.l2.size() > 0 and p.l2.size() < p.i.size() * 0.75:
+			simple[NEAR2] = p.l2
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], simple)
 		var mi := MeshInstance3D.new()
 		mi.mesh = m
 		var kind := str(key).get_slice("|", 0)
 		mi.name = str(key).replace("|", "_").replace("-", "m")
 		mi.material_override = mats.get(kind)
 		mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
-		if kind in ["glass", "flame", "water"]:
+		mi.layers = Air.LAYER
+		if kind in ["glass", "flame", "water", "pane"]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		if far > 0.0:

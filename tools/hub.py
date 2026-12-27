@@ -41,6 +41,7 @@ install path, then PATH.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -2672,6 +2673,66 @@ def godot() -> str:
     raise ToolError("Godot not found -- set the GODOT environment variable to the console .exe")
 
 
+IMPORTED_AS = re.compile(r"\.godot/imported/([^\"]+-[0-9a-f]{32})\.")
+
+
+def stale_imports() -> list[Path]:
+    """Source files of this checkout whose copy in the shared import cache was made from another version:
+    all checkouts write to the same file names, so another branch's --import replaces a changed picture by
+    its own, and Godot does not notice (2026-12-27: a Throttle build with the old pictures in it)."""
+    memo_path = ROOT / ".godot" / "source_md5.json"      # hashes by size and time, so only changed files are read again
+    try:
+        memo = json.loads(memo_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        memo = {}
+    fresh, bad, ignored = {}, [], {}
+
+    def is_ignored(folder: Path) -> bool:                 # a .gdignore here or above: Godot never imports it
+        if folder == ROOT:
+            return False
+        if folder not in ignored:
+            ignored[folder] = (folder / ".gdignore").is_file() or is_ignored(folder.parent)
+        return ignored[folder]
+
+    for top in ("assets", "games", "media", "scenes", "scripts"):
+        for note in (ROOT / top).rglob("*.import"):
+            src = note.with_suffix("")
+            if is_ignored(note.parent):
+                continue
+            m = IMPORTED_AS.search(note.read_text(encoding="utf-8", errors="replace"))
+            if not m or not src.is_file():
+                continue
+            st, key = src.stat(), src.relative_to(ROOT).as_posix()
+            known = memo.get(key)
+            if not known or known[:2] != [st.st_size, st.st_mtime_ns]:
+                known = [st.st_size, st.st_mtime_ns, hashlib.md5(src.read_bytes()).hexdigest()]
+            fresh[key] = known
+            made_from = ROOT / ".godot" / "imported" / (m[1] + ".md5")
+            try:
+                if known[2] not in made_from.read_text(encoding="utf-8", errors="replace"):
+                    bad.append(src)
+            except OSError:
+                bad.append(src)
+    memo_path.write_text(json.dumps(fresh), encoding="utf-8")
+    return bad
+
+
+def freshen_imports(env: dict | None = None) -> None:
+    """Before an export, with the lock held: imports again what another checkout replaced."""
+    bad = stale_imports()
+    if not bad:
+        return
+    print(f"  {len(bad)} imported files came from another checkout: importing them again")
+    for src in bad:
+        os.utime(src)            # a new time makes Godot compare the file itself
+    subprocess.run([godot(), "--headless", "--path", str(ROOT), "--import"], capture_output=True,
+                   env={**os.environ, **(env or {})})
+    bad = stale_imports()
+    if bad:
+        raise ToolError(f"{len(bad)} files would go into the build in another checkout's version, first: "
+                        + ", ".join(b.relative_to(ROOT).as_posix() for b in bad[:5]))
+
+
 def run_godot(*args: str, timeout: int | None = 300, env: dict | None = None) -> tuple[int, str]:
     """Runs Godot headless on this checkout, on the shared import cache, one run at a time.
     An --import gets no time limit: cut short, its work would be lost (2026-12-01)."""
@@ -2679,6 +2740,8 @@ def run_godot(*args: str, timeout: int | None = 300, env: dict | None = None) ->
     if "--import" in args:
         timeout = None
     with GodotLock():
+        if any(a.startswith("--export") for a in args):
+            freshen_imports(env)
         proc = subprocess.run([godot(), "--headless", "--path", str(ROOT), *args],
                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
                               env={**os.environ, **(env or {})})
@@ -2692,6 +2755,7 @@ def run_android_export(kind: str, preset: str, out: Path, env: dict | None = Non
     ensure_cache()
     log_path = out.with_suffix(".log")
     with GodotLock():
+        freshen_imports(env)
         started = time.time()
         with open(log_path, "wb") as fh:   # a file, not a pipe: a Gradle daemon keeps a pipe open
             proc = subprocess.Popen([godot(), "--headless", "--path", str(ROOT), kind, preset, str(out)],
@@ -3452,6 +3516,7 @@ def cmd_web(args) -> None:
 # ---- translations
 
 I18N_MASTER = ROOT / "tools/i18n/es.json"
+I18N_GAMES = ROOT / "tools/i18n/es_games.json"        # {game id: {English: Spanish}}: a line whose Spanish differs in one game
 COMMON_STRINGS_GD = ROOT / "scripts/common/strings_es.gd"
 _LITERAL_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
 # Obviously-not-UI literals: paths, identifiers, theme keys, formats with no words.
@@ -3525,6 +3590,7 @@ def cmd_i18n(_args) -> None:
     scripts/common/strings_es.gd from it, and lists any text in the code that
     the master file doesn't know yet."""
     master: dict = json.loads(I18N_MASTER.read_text(encoding="utf-8")) if I18N_MASTER.is_file() else {}
+    own: dict = json.loads(I18N_GAMES.read_text(encoding="utf-8")) if I18N_GAMES.is_file() else {}
     missing: dict[str, list[str]] = {}
     caps = _caps_words(master)
 
@@ -3557,6 +3623,8 @@ def cmd_i18n(_args) -> None:
         # Shared dialog/online text the game shows, so it's translated even on
         # older apps whose common strings predate it.
         strings.update({k: master[k] for k in COMMON_IN_GAMES if master.get(k)})
+        # The same English line can need other Spanish in one game (who speaks is a woman there): es_games.json
+        strings.update({k: v for k, v in own.get(gid, {}).items() if k in strings})
         _write_strings_gd(game_dir / f"{gid}_i18n.gd",
                           "## Generated by `python tools/hub.py i18n` from tools/i18n/es.json -- edit there.",
                           strings, with_install=True)

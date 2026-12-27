@@ -373,6 +373,7 @@ class Menu extends Base:
 	var duo_btn: Button
 	var icons: HBoxContainer
 	var hero: RoadArt
+	var version_lbl: Label
 	var title_lbl: Label
 	var shelf                     # T.Shelf
 	var cup_cards                 # T.RaceCards
@@ -470,6 +471,18 @@ class Menu extends Base:
 		front.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		icons.add_child(shop_door)
 		land.add_child(icons)
+		version_lbl = Label.new()
+		version_lbl.name = "Version"
+		version_lbl.text = "TEST v" + str(g.BUILD)
+		var cat = g.get_node_or_null("/root/Catalog")
+		version_lbl.visible = cat != null and cat.has_method("get_game") and int(cat.get_game("road_rage").get("version", 0)) < int(float(g.BUILD))
+		version_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		version_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		version_lbl.add_theme_font_size_override("font_size", 20)
+		version_lbl.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
+		version_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+		version_lbl.add_theme_constant_override("outline_size", 5)
+		land.add_child(version_lbl)
 
 		# the turntable stands behind both the Garage and the Shop
 		car_box = SubViewportContainer.new()
@@ -1114,6 +1127,8 @@ class Menu extends Base:
 		var y := s.y * 0.3 if wide else s.y * 0.5
 		title_lbl.position = Vector2(130.0, 22.0)
 		title_lbl.size = Vector2(s.x - 260.0, s.y * 0.17)
+		version_lbl.position = Vector2(s.x - 136.0, 16.0)
+		version_lbl.size = Vector2(120.0, 28.0)
 		fit(title_lbl, int(s.y * 0.14), title_lbl.size.x)
 		play_btn.position = Vector2(x, y)
 		play_btn.size = Vector2(cw, 130)

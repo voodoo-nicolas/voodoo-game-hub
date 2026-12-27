@@ -15,7 +15,10 @@ extends RefCounted
 ## saves; the track is Oasis Bazaar since round 3 (Arabic look).
 
 const STEP := 2.0
-const SCALE := 1.5       # the control points below are drawn small; the road is this much bigger
+const SCALE := 1.875     # the control points below are drawn small; the road is this much bigger (1.5 until 2026-12-27: "make the laps 25% bigger")
+## Goes up when the shape or the length of the laps changes: times, ghosts and half-driven races of an older shape do
+## not fit any more (road_rage_ghosts.gd VERSION, the game's best times, saved races, online races).
+const VERSION := 2
 const SHOULDER := 7.0   # the slow strip between the road and the barrier ("grass" edges)
 
 const TRACKS := [
@@ -157,7 +160,7 @@ const TRACKS := [
 		"pts": [[86, -0.4, 2.5], [103.3, -1.2, 2.5], [120.6, -2, 2.5], [138, -2.7, 2.5], [155.3, -3.5, 2.5], [172.6, -4.3, 2.5], [190, -5, 2.4], [207.3, -5.7, 2.4], [222.8, 0.8, 2.4], [228.5, 16.8, 2.3], [229.8, 34.1, 2.2], [231.1, 51.4, 2.1], [230.4, 68.6, 2.0], [218.3, 80.3, 1.9], [201.1, 82.4, 1.7], [183.8, 83.7, 1.6], [166.5, 85, 1.4], [150.2, 89.9, 1.2], [142.8, 105.1, 1.0], [142.2, 122.4, 0.8], [141.7, 139.8, 0.7], [141.1, 157.1, 0.5], [140.5, 174.5, 0.4], [132.4, 189.2, 0.4], [115.9, 193.3, 0.4], [98.6, 193.3, 0.4], [81.2, 193.3, 0.4], [63.9, 193.3, 0.4], [47.3, 189.5, 0.4], [39, 174.8, 0.4], [37.8, 157.5, 0.4], [36.7, 140.2, 0.5], [35.6, 122.9, 0.6], [34.5, 105.6, 0.8], [27.3, 90.3, 1.0], [11.1, 85.2, 1.2], [-6.3, 84, 1.4], [-23.6, 82.9, 1.6], [-40.9, 81.7, 1.7], [-57.8, 78.6, 1.9], [-67.8, 65, 2.0], [-69.6, 47.8, 2.2], [-71.2, 30.5, 2.3], [-67.5, 14, 2.3], [-52.7, 5.9, 2.4], [-35.4, 5, 2.4], [-18.1, 4.2, 2.5], [-0.7, 3.4, 2.5], [16.6, 2.7, 2.5], [33.9, 1.9, 2.5], [51.3, 1.1, 2.5], [68.6, 0.4, 2.5]],
 		"boosts": [[0.203, 0.0], [0.588, 0.2], [0.873, -0.2]],
 		"boxes": [0.098, 0.282, 0.494, 0.702, 0.898],
-		"mud": [[0.332, 0.24, 3.5], [0.752, -0.24, 3.5]]},
+		"mud": [[0.332, 0.24, 3.5], [0.455, -0.24, 3.5]]},
 	{"id": "sevenhills", "name": "Seven Hills", "theme": "rome", "width": 16.0, "edge": "grass", "grip": 1.0, "laps": 2,
 		"pts": [[139.3, -24.2, 6.0], [155.9, -19.8, 5.4], [172.4, -15.1, 4.2], [186.8, -6, 2.8], [198.7, 6.5, 1.9], [210.4, 19, 1.7], [222.2, 31.5, 2.3], [227.6, 47.3, 3.3], [219.9, 62.4, 4.1], [210, 76.4, 4.4], [200.2, 90.6, 3.8], [198.8, 107.1, 2.7], [207.8, 121.7, 1.5], [217.3, 136, 0.6], [225.1, 151.2, 0.5], [219.9, 166.9, 1.2], [205.5, 176.2, 2.3], [190.6, 184.9, 3.3], [175.8, 193.6, 3.7], [160.8, 202, 3.3], [144.2, 201.2, 2.4], [129.3, 192.7, 1.3], [114.5, 184, 0.6], [99.6, 175.3, 0.7], [84.8, 166.7, 1.6], [74.1, 153.9, 2.8], [73.3, 136.7, 4.0], [73.3, 119.5, 4.5], [73.3, 102.4, 4.3], [69.4, 86, 3.5], [54.6, 78.3, 2.5], [37.5, 76.7, 2.0], [20.4, 75.2, 2.2], [3.6, 76.7, 3.1], [-6.9, 89.8, 4.4], [-13.5, 105.7, 5.7], [-20.1, 121.6, 6.3], [-26.9, 137.3, 6.0], [-40, 147.5, 5.3], [-56.6, 144.4, 4.3], [-72.7, 138.2, 3.7], [-88.7, 132, 3.8], [-104.7, 125.8, 4.7], [-116.2, 113.8, 5.9], [-115.4, 96.9, 7.0], [-112, 80, 7.5], [-108.6, 63.1, 7.2], [-105.3, 46.3, 6.3], [-101.5, 29.5, 5.2], [-89.5, 18.1, 4.4], [-72.7, 14.5, 4.4], [-55.8, 11.2, 5.1], [-39, 7.8, 6.2], [-22.1, 4.4, 7.1], [-5.3, 1, 7.4], [10.7, -5.3, 7.0], [26, -13, 5.8], [41.4, -20.7, 4.5], [56.8, -28.4, 3.6], [72.4, -35.5, 3.5], [89.4, -37, 4.0], [106.1, -33.1, 5.0], [122.7, -28.6, 5.8]],
 		"boosts": [[0.189, 0.0], [0.423, 0.2], [0.637, -0.2], [0.919, 0.0]],
@@ -183,33 +186,84 @@ const TRACKS := [
 ## Hidden shortcuts (owner 2026-12-26): track id -> [leaves the road at (lap fraction), comes back at, how far it
 ## runs on before bending in, the same at its far end]. Found by tools/find_road_rage_cuts.gd, which checks each one
 ## is drivable and touches no other stretch. build() turns them into side roads ("cuts").
+## 2026-12-27 (owner: "more of them, longer ones that really go off the path"): the long ones have two more fields: the
+## points they wind through [x, z] (drawn small, as the tracks) and what they go through on the way: "" open country,
+## "sewer" (a concrete pipe; from a raised city road it dives under the streets), "drain" (a Roman one, brick), "cave",
+## "ice", "tomb" (cut sandstone), "lava" (a lava tube). Found by a random search: bends no tighter than 17 m, clear of
+## every other stretch, of the tunnels and of each other.
 const CUTS := {
-	"speedway": [[0.1501, 0.3968, 1.15, 1.15]],
-	"canyon": [[0.3581, 0.5333, 1.15, 1.15]],
-	"frost": [[0.5531, 0.7054, 1.15, 1.15]],
-	"magma": [[0.6242, 0.7736, 1.15, 1.15]],
-	"japan": [[0.5294, 0.7227, 1.15, 1.15]],
-	"mountain": [[0.3916, 0.5681, 1.15, 1.15]],
-	"egypt": [[0.5441, 0.7203, 1.15, 1.15]],
-	"france": [[0.5019, 0.6768, 1.15, 1.15]],
-	"viral": [[0.4056, 0.5333, 1.15, 1.15]],
-	"grandtour": [[0.5168, 0.6004, 1.0, 1.0]],
-	"silkroad": [[0.23, 0.3114, 1.0, 1.0], [0.6554, 0.7367, 1.0, 1.0]],
-	"cinder": [[0.013, 0.1018, 1.0, 1.0], [0.3467, 0.4355, 1.0, 1.0], [0.6089, 0.6977, 1.0, 1.0]],
-	"longway": [[0.2102, 0.278, 1.0, 1.0], [0.7563, 0.8242, 1.0, 1.0]],
-	"windmill": [[0.2888, 0.4549, 1.15, 1.15]],
-	"palmbay": [[0.1157, 0.2314, 1.15, 1.15]],
-	"lagoon": [[0.7078, 0.8571, 1.15, 1.15]],
-	"dunes": [[0.3668, 0.4824, 1.15, 1.15]],
-	"lantern": [[0.4609, 0.5609, 1.15, 1.15]],
-	"tropical": [[0.4589, 0.6348, 1.15, 1.15]],
-	"bamboo": [[0.6233, 0.7302, 1.15, 1.15]],
-	"aqueduct": [[0.4741, 0.6104, 1.15, 1.15]],
-	"sevenhills": [[0.1778, 0.2914, 1.15, 1.15]],
-	"avalanche": [[0.7723, 0.8861, 1.15, 1.15]],
-	"obsidian": [[0.5975, 0.7139, 1.15, 1.15]],
+	"speedway": [[0.1501, 0.3968, 1.15, 1.15], [0.5353, 0.9122, 0.76, 1.14, [[-0.2, 74.9], [-43.2, 52.1]], ""]],
+	"canyon": [[0.3581, 0.5333, 1.15, 1.15], [0.4756, 0.7241, 0.98, 1.12, [[-38.1, 107.8]], ""]],
+	"frost": [[0.5531, 0.7054, 1.15, 1.15], [0.077, 0.2905, 0.75, 1.04, [[79.2, -4.8], [122.4, -5]], "ice"]],
+	"magma": [[0.6242, 0.7736, 1.15, 1.15], [0.1933, 0.5395, 0.63, 1.19, [[113.1, 82], [81.5, 136.3]], "lava"]],
+	"japan": [[0.5294, 0.7227, 1.15, 1.15], [0.2286, 0.4874, 0.94, 0.78, [[-52.7, 78.2], [-58.2, 19.2]], "cave"]],
+	"mountain": [[0.3916, 0.5681, 1.15, 1.15], [0.0476, 0.341, 1.05, 1.07, [[30.8, 26.6], [-6.6, 35.5]], "cave"], [0.6206, 0.7972, 0.95, 1.07, [[-20.1, -61], [-0.7, -82.5]], ""]],
+	"egypt": [[0.5441, 0.7203, 1.15, 1.15], [0.1194, 0.4349, 0.75, 1.02, [[25.7, 38.5], [-2.3, 89.2]], "tomb"]],
+	"france": [[0.5019, 0.6768, 1.15, 1.15], [0.4073, 0.7629, 1.16, 0.77, [[-4.8, -14]], ""]],
+	"viral": [[0.4056, 0.5333, 1.15, 1.15], [0.0967, 0.3667, 0.71, 1.19, [[-27.1, 38.4]], "sewer"]],
+	"grandtour": [[0.5168, 0.6004, 1.0, 1.0], [0.8491, 0.9547, 0.8, 1.02, [[-214.4, 211.5], [-259.5, 193.6]], "ice"], [0.3487, 0.4592, 0.97, 1.05, [[303.9, -188.5]], ""]],
+	"silkroad": [[0.23, 0.3114, 1.0, 1.0], [0.6554, 0.7367, 1.0, 1.0], [0.8121, 0.9255, 0.73, 1.2, [[-45.7, -249.9], [18.8, -301.1]], "cave"]],
+	"cinder": [[0.013, 0.1018, 1.0, 1.0], [0.3467, 0.4355, 1.0, 1.0], [0.6089, 0.6977, 1.0, 1.0], [0.0659, 0.1877, 0.72, 0.84, [[276.3, -36.4], [318.2, 18.9]], "lava"], [0.8856, 0.9705, 0.65, 0.87, [[-36.3, -256.9], [-12.9, -192.2]], ""]],
+	"longway": [[0.2102, 0.278, 1.0, 1.0], [0.7563, 0.8242, 1.0, 1.0], [0.5357, 0.6287, 0.75, 0.88, [[-415.6, -51.7]], "cave"], [0.4179, 0.5036, 0.73, 0.83, [[-330.1, 140.8]], ""]],
+	"windmill": [[0.2888, 0.4549, 1.15, 1.15], [0.3223, 0.698, 1.11, 0.75, [[71.6, 43.4], [0.6, 82.2]], ""], [0.0636, 0.2471, 0.87, 1.18, [[167.7, 17.3]], ""]],
+	"palmbay": [[0.1157, 0.2314, 1.15, 1.15], [0.2578, 0.5196, 0.64, 0.84, [[124.9, 149]], "cave"]],
+	"lagoon": [[0.7078, 0.8571, 1.15, 1.15], [0.2497, 0.5527, 0.85, 0.73, [[144.7, 185.5], [56.6, 183.8]], "cave"]],
+	"dunes": [[0.3668, 0.4824, 1.15, 1.15], [0.5065, 0.7085, 1.12, 0.74, [[47.1, 184.4]], "tomb"], [0.0422, 0.2523, 1.01, 0.94, [[142.3, 32.4], [210.9, -9.5]], ""]],
+	"lantern": [[0.4609, 0.5609, 1.15, 1.15], [0.7374, 0.9513, 0.96, 0.9, [[-5.8, 114.9]], "cave"]],
+	"tropical": [[0.4589, 0.6348, 1.15, 1.15], [0.4227, 0.7014, 1.04, 0.89, [[-92.2, 1.4]], "cave"]],
+	"bamboo": [[0.6233, 0.7302, 1.15, 1.15], [0.0409, 0.2602, 0.87, 0.89, [[198.9, -80.7]], ""], [0.6459, 0.8792, 0.84, 0.67, [[52, 27.2], [-54.9, 55.7]], "cave"]],
+	"aqueduct": [[0.4741, 0.6104, 1.15, 1.15], [0.2109, 0.4052, 0.78, 0.61, [[221.2, 104.9]], "drain"]],
+	"sevenhills": [[0.1778, 0.2914, 1.15, 1.15], [0.6897, 0.8251, 0.85, 1.08, [[-57.4, 58.1]], ""], [0.5138, 0.6413, 0.69, 0.93, [[-27, 91.3]], "drain"]],
+	"avalanche": [[0.7723, 0.8861, 1.15, 1.15], [0.1899, 0.4491, 1.14, 0.77, [[258.9, 14.6], [175.4, 49]], "ice"], [0.5272, 0.6775, 1.16, 0.96, [[100.4, 113.1]], ""]],
+	"obsidian": [[0.5975, 0.7139, 1.15, 1.15], [0.5035, 0.7609, 1.09, 1.19, [[44.4, 204.3], [8.4, 133.4]], "lava"]],
+	"overpass": [[0.1877, 0.3959, 0.99, 1.09, [[58.1, 12.7]], "sewer"], [0.4535, 0.6431, 1.03, 0.8, [[55.7, -17.2]], "sewer"]],
+	"newyork": [[0.1517, 0.5418, 1.06, 0.96, [[15.6, 17.4], [-84, 21]], "sewer"]],
+	"rome": [[0.4914, 0.9227, 0.94, 0.84, [[-79.6, -16.8], [33.2, -19.2]], "drain"]],
+	"stratos": [[0.2414, 0.5421, 1.13, 1.19, [[121.7, 69.4], [57.7, 69.8]], ""], [0.6449, 0.8847, 0.81, 0.66, [[-59.3, 85.8]], ""]],
+	"cloudline": [[0.712, 0.8035, 1.14, 0.97, [[-62.8, -227.3]], ""], [0.5841, 0.6745, 1.18, 0.82, [[-246.2, -150], [-289.3, -229]], ""]],
+	"halo": [[0.3978, 0.6708, 0.77, 1.07, [[72.7, 248.6]], ""]],
+	"midnight": [[0.4364, 0.5395, 1.12, 0.89, [[344.9, -74.3], [353.9, -7.6]], "sewer"], [0.8268, 0.9311, 1.02, 0.92, [[-203.2, 228.4]], "sewer"], [0.1447, 0.2559, 0.82, 1.03, [[-56.2, -266.5]], "sewer"]],
 }
 const CUT_HALF := 3.7    # half the width of a side road
+
+## Tunnels (owner 2026-12-27: "I haven't seen any driving through tunnels"): track id -> [from, to] as lap fractions, on
+## gentle bends with room for a hill on top. What each looks like comes from its theme (road_rage_tunnels.gd).
+const TUNNELS := {
+	"speedway": [[0.6809, 0.8094]],
+	"canyon": [[0.1067, 0.1982]],
+	"frost": [[0.7994, 0.8957]],
+	"overpass": [[0.7175, 0.8067]],
+	"japan": [[0.8101, 0.9109]],
+	"mountain": [[0.8326, 0.9247]],
+	"newyork": [[0.7028, 0.7957]],
+	"rome": [[0.2027, 0.3058]],
+	"egypt": [[0.7504, 0.8423]],
+	"france": [[0.0699, 0.1611]],
+	"viral": [[0.86, 0.9267]],
+	"windmill": [[0.8584, 0.9451]],
+	"palmbay": [[0.8036, 0.864]],
+	"lagoon": [[0.8921, 0.9545]],
+	"dunes": [[0.9025, 0.9628]],
+	"lantern": [[0.593, 0.6452]],
+	"bamboo": [[0.9201, 0.9647]],
+		"sevenhills": [[0.8636, 0.9229]],
+	"avalanche": [[0.9041, 0.9634]],
+	"tropical": [[0.8178, 0.9096]],
+	"obsidian": [[0.8977, 0.9585]],
+	"cinder": [[0.2315, 0.2661], [0.502, 0.5366]],
+	"midnight": [[0.7653, 0.7979], [0.2877, 0.3203], [0.6642, 0.6968], [0.0399, 0.0725]],
+	"grandtour": [[0.7251, 0.7577], [0.2439, 0.2765], [0.0139, 0.0465]],
+	"silkroad": [[0.1879, 0.2197], [0.41, 0.4417], [0.954, 0.9857], [0.5353, 0.567]],
+	"longway": [[0.1754, 0.2019], [0.722, 0.7485], [0.3607, 0.3872]],
+}
+## Stretches where the road climbs onto a structure and runs along its top: [from, to, how high (m), ramp (m)].
+const LIFTS := {
+	"aqueduct": [[0.64, 0.972, 17.0, 120.0]],
+}
+const WALL_IN := 1.5      # how far past the road's edge a tunnel's wall stands (less on the tracks without a shoulder)
+const WALL_ON := 2.4      # the same for the parapets of a lifted stretch
+const TAPER := 12         # samples over which the shoulder narrows before both
+
 
 ## The campaign: ten cups. Since 2026-12-26 (owner) every cup is one region: three races of two to four laps in the same
 ## part of the world, the gentle regions first; the two where you can fall off the road come late, and the Grand Prix
@@ -265,6 +319,7 @@ static func build(index: int, mirror: bool = false) -> Dictionary:
 	if low < 0.0:
 		for i in dense.size():
 			dense[i].y = maxf(dense[i].y, 0.0) if low > -0.6 else dense[i].y - low
+	_lift(dense, LIFTS.get(str(def.id), []))
 	# lengths in the x-z plane (heights are gentle), then even steps
 	var total := 0.0
 	var acc: Array[float] = [0.0]
@@ -301,6 +356,7 @@ static func build(index: int, mirror: bool = false) -> Dictionary:
 	var half: float = float(def.width) / 2.0
 	t["half"] = half
 	t["limit"] = half + (SHOULDER if def.edge == "grass" else 0.3)
+	_narrow(t, def)
 	var boosts: Array = []
 	for b in def.boosts:
 		boosts.append({"i": int(float(b[0]) * n) % n, "d": float(b[1]) * float(def.width) * flip})
@@ -321,6 +377,49 @@ static func build(index: int, mirror: bool = false) -> Dictionary:
 		t.cuts.append(cut(t, c))
 	return t
 
+## Raises a stretch of the dense centre line, eased in and out over its ramps.
+static func _lift(dense: Array[Vector3], lifts: Array) -> void:
+	if lifts.is_empty():
+		return
+	var acc := PackedFloat32Array([0.0])
+	for i in dense.size():
+		var a := dense[i]
+		var b := dense[(i + 1) % dense.size()]
+		acc.append(acc[i] + Vector2(b.x - a.x, b.z - a.z).length())
+	var total := acc[dense.size()]
+	for l in lifts:
+		for i in dense.size():
+			var into := acc[i] - float(l[0]) * total
+			var left := float(l[1]) * total - acc[i]
+			if into > 0.0 and left > 0.0:
+				dense[i].y += float(l[2]) * smoothstep(0.0, float(l[3]), into) * smoothstep(0.0, float(l[3]), left)
+
+## "tunnels" [{a, b (samples)}], "lifts" [{a, b}], and "lims": how far from the middle a kart can go, per sample
+## (the shoulder narrows to the walls of a tunnel and to the parapets of a lifted stretch); "walled": 1 where a wall
+## stands even on the tracks you can fall off.
+static func _narrow(t: Dictionary, def: Dictionary) -> void:
+	var n: int = t.n
+	var lims := PackedFloat32Array()
+	lims.resize(n)
+	lims.fill(float(t.limit))
+	var walled := PackedByteArray()
+	walled.resize(n)
+	t["tunnels"] = []
+	t["lifts"] = []
+	for kind in ["tunnels", "lifts"]:
+		for q in (TUNNELS if kind == "tunnels" else LIFTS).get(str(def.id), []):
+			var a := int(float(q[0]) * n)
+			var b := int(float(q[1]) * n)
+			t[kind].append({"a": a, "b": b, "line": _thin(t.pos, a, b + 1)})
+			var room: float = float(t.half) + ((WALL_IN if kind == "tunnels" else WALL_ON) if def.edge == "grass" else 0.3)
+			for i in range(a - TAPER, b + TAPER + 1):
+				var u := clampf(maxf(a - i, i - b) / float(TAPER), 0.0, 1.0)
+				lims[posmod(i, n)] = minf(lims[posmod(i, n)], lerpf(room, float(t.limit), u))
+				if i >= a and i <= b:
+					walled[posmod(i, n)] = 1
+	t["lims"] = lims
+	t["walled"] = walled
+
 ## Checkpoints of a lap as samples: every 330 m or so, never on a boost pad, an item row or a shortcut.
 static func _checks(t: Dictionary, def: Dictionary) -> Array:
 	var n: int = t.n
@@ -330,7 +429,7 @@ static func _checks(t: Dictionary, def: Dictionary) -> Array:
 		var want := int(float(c + 1) * n / (many + 1))
 		var best := want
 		var best_s := -INF
-		for off in range(-30, 31, 2):
+		for off in range(-80, 81, 2):       # (30 either way before there were tunnels to keep clear of)
 			var i := want + off
 			var s := -absf(off) * 0.1 - absf(float(t.curv[i])) * 150.0    # a straight piece reads best
 			for f in def.boxes:
@@ -341,7 +440,11 @@ static func _checks(t: Dictionary, def: Dictionary) -> Array:
 					s -= 30.0
 			for q in CUTS.get(str(def.id), []):
 				if i > float(q[0]) * n - 12.0 and i < float(q[1]) * n + 12.0:
-					s -= 60.0
+					# (the long ones cover half a lap: there it is only their ends that must stay clear)
+					s -= 60.0 if q.size() < 5 or absf(i - float(q[0]) * n) < 30.0 or absf(i - float(q[1]) * n) < 30.0 else 0.0
+			for q in TUNNELS.get(str(def.id), []) + LIFTS.get(str(def.id), []):
+				if i > float(q[0]) * n - 14.0 and i < float(q[1]) * n + 14.0:
+					s -= 90.0
 			if s > best_s:
 				best_s = s
 				best = i
@@ -357,36 +460,52 @@ static func cut(t: Dictionary, c: Array) -> Dictionary:
 	var i1 := int(float(c[1]) * n)
 	var p0: Vector3 = t.pos[i0]
 	var p1: Vector3 = t.pos[i1]
-	var go := Vector2(p1.x - p0.x, p1.z - p0.z)
-	var s0 := signf(go.dot(t.right[i0]))
-	var s1 := signf(-go.dot(t.right[i1]))
+	var flip := -1.0 if bool(t.mirror) else 1.0
+	var via: Array[Vector2] = []
+	for q in (c[4] if c.size() > 4 else []):
+		via.append(Vector2(float(q[0]) * SCALE, float(q[1]) * SCALE * flip))
+	var kind: String = str(c[5]) if c.size() > 5 else ""
+	var first: Vector2 = via[0] if not via.is_empty() else Vector2(p1.x, p1.z)
+	var last: Vector2 = via[-1] if not via.is_empty() else Vector2(p0.x, p0.z)
+	var s0 := signf((first - Vector2(p0.x, p0.z)).dot(t.right[i0]))
+	var s1 := signf((last - Vector2(p1.x, p1.z)).dot(t.right[i1]))
 	p0 = at(t, i0, s0 * float(t.half) * 0.55)
 	p1 = at(t, i1, s1 * float(t.half) * 0.55)
-	var a := Vector2(p0.x, p0.z)
-	var b := Vector2(p1.x, p1.z)
-	var chord := a.distance_to(b)
-	var ta: Vector2 = t.dir[i0] * chord * float(c[2])
-	var tb: Vector2 = t.dir[i1] * chord * float(c[3])
+	# through its points, a curve from each to the next; at both ends it runs along with the road
+	var knots: Array[Vector2] = [Vector2(p0.x, p0.z)]
+	knots.append_array(via)
+	knots.append(Vector2(p1.x, p1.z))
+	var tang: Array[Vector2] = []
+	for k in knots.size():
+		if k == 0:
+			tang.append(t.dir[i0] * knots[0].distance_to(knots[1]) * float(c[2]))
+		elif k == knots.size() - 1:
+			tang.append(t.dir[i1] * knots[k].distance_to(knots[k - 1]) * float(c[3]))
+		else:
+			tang.append((knots[k + 1] - knots[k - 1]) * 0.5)
 	var dense: Array[Vector2] = []
-	for j in 121:
-		var u := j / 120.0
-		var u2 := u * u
-		var u3 := u2 * u
-		dense.append(a * (2.0 * u3 - 3.0 * u2 + 1.0) + ta * (u3 - 2.0 * u2 + u) + b * (3.0 * u2 - 2.0 * u3) + tb * (u3 - u2))
+	var per := 120 if via.is_empty() else 60
+	for k in knots.size() - 1:
+		for j in range(0 if k == 0 else 1, per + 1):
+			var u := j / float(per)
+			var u2 := u * u
+			var u3 := u2 * u
+			dense.append(knots[k] * (2.0 * u3 - 3.0 * u2 + 1.0) + tang[k] * (u3 - 2.0 * u2 + u) + knots[k + 1] * (3.0 * u2 - 2.0 * u3) + tang[k + 1] * (u3 - u2))
+	var many := dense.size() - 1
 	var acc: Array[float] = [0.0]
-	for j in 120:
+	for j in many:
 		acc.append(acc[j] + dense[j].distance_to(dense[j + 1]))
-	var length: float = acc[120]
+	var length: float = acc[many]
 	var cn := maxi(8, int(round(length / STEP)) + 1)
 	var step := length / (cn - 1)
 	var flat := PackedVector2Array()
 	var k := 0
 	for j in cn:
 		var want := minf(j * step, length)
-		while k < 119 and acc[k + 1] < want:
+		while k < many - 1 and acc[k + 1] < want:
 			k += 1
 		flat.append(dense[k].lerp(dense[k + 1], clampf((want - acc[k]) / maxf(acc[k + 1] - acc[k], 0.0001), 0.0, 1.0)))
-	var out := {"i0": i0, "i1": i1, "span": i1 - i0, "n": cn, "step": step, "length": length, "half": CUT_HALF, "s0": s0, "s1": s1}
+	var out := {"i0": i0, "i1": i1, "span": i1 - i0, "n": cn, "step": step, "length": length, "half": CUT_HALF, "s0": s0, "s1": s1, "kind": kind}
 	var pos := PackedVector3Array()
 	var dir := PackedVector2Array()
 	var right := PackedVector2Array()
@@ -397,6 +516,8 @@ static func cut(t: Dictionary, c: Array) -> Dictionary:
 		var d := (flat[mini(j + 1, cn - 1)] - flat[maxi(j - 1, 0)]).normalized()
 		dir.append(d)
 		right.append(Vector2(-d.y, d.x))
+	# how low it runs: a sewer dives from a raised street to the ground, everything else goes evenly from end to end
+	var ground := 0.5 if t.edge == "wall" and not via.is_empty() else INF
 	for j in cn:
 		curv.append(dir[maxi(j - 1, 0)].angle_to(dir[mini(j + 1, cn - 1)]) / (2.0 * step))
 		# the main road near the two mouths
@@ -414,14 +535,19 @@ static func cut(t: Dictionary, c: Array) -> Dictionary:
 		var side := (flat[j] - Vector2(mp.x, mp.z)).dot(t.right[best])
 		var u := smoothstep(0.0, 1.0, float(j) / (cn - 1))
 		var y := lerpf(p0.y, p1.y, u)
+		if ground < y:
+			y = lerpf(y, ground, smoothstep(10.0, 105.0, minf(j, cn - 1 - j) * step))
 		var over := absf(side) - float(t.half)
 		y = lerpf(mp.y, y, clampf(over / 12.0, 0.0, 1.0))    # level with the road where they meet
 		if t.edge == "grass":     # never under the bank of the road it leaves
-			for i in range(i0 - 8, i1 + 9, 2):
+			var i := i0 - 8 if via.is_empty() else 0
+			var end := i1 + 9 if via.is_empty() else n      # (a long one also comes past other stretches)
+			while i < end:
 				var q: Vector3 = t.pos[posmod(i, n)]
 				var far := Vector2(q.x, q.z).distance_to(flat[j]) - CUT_HALF - float(t.limit)
-				if far > 0.0 and far < 34.0:
+				if far > 0.0 and far < 34.0 and not _on_lift(t, posmod(i, n)):
 					y = maxf(y, lerpf(q.y, -0.6, far / 34.0) + 0.25 * clampf(far / 4.0, 0.0, 1.0))
+				i += maxi(2, int((far - 34.0) / 2.1))
 		pos.append(Vector3(flat[j].x, y, flat[j].y))
 		if sqrt(best_d) > float(t.limit) + CUT_HALF + 1.0:
 			best = -1
@@ -445,7 +571,43 @@ static func cut(t: Dictionary, c: Array) -> Dictionary:
 	out["a"] = ca
 	out["b"] = cb
 	out["pad"] = (ca + cb) / 2
+	# the stretch under a roof: its middle, well clear of both mouths
+	out["c0"] = 0
+	out["c1"] = 0
+	if kind != "":
+		out["c0"] = ca + maxi(16, int((cb - ca) * 0.24))
+		out["c1"] = mini(cb - maxi(16, int((cb - ca) * 0.24)), int(out.c0) + 90)
+	out["roof"] = _thin(pos, int(out.c0), int(out.c1))
 	return out
+
+## Every third point from a up to b (what has to stay clear of a tunnel measures to these).
+static func _thin(line: PackedVector3Array, a: int, b: int) -> PackedVector3Array:
+	var few := PackedVector3Array()
+	for i in range(a, b, 3):
+		few.append(line[i])
+	return few
+
+static func _on_lift(t: Dictionary, i: int) -> bool:
+	for l in t.lifts:
+		if i >= int(l.a) and i <= int(l.b):
+			return true
+	return false
+
+## The tunnel sample i lies in (with `more` samples on both sides), or -1.
+static func tunnel_at(t: Dictionary, i: int, more: int = 0) -> int:
+	for k in t.tunnels.size():
+		if i >= int(t.tunnels[k].a) - more and i <= int(t.tunnels[k].b) + more:
+			return k
+	return -1
+
+## No bank, no barrier and nothing beside the road here: a tunnel or a lifted stretch (samples a - more .. b + more).
+static func built_over(t: Dictionary, i: int, more: int = 0) -> bool:
+	if tunnel_at(t, i, more) >= 0:
+		return true
+	for l in t.lifts:
+		if i >= int(l.a) - more and i <= int(l.b) + more:
+			return true
+	return false
 
 ## The next cut mouth ahead: which one, or -1 (used by the computer drivers).
 static func cut_after(t: Dictionary, idx: int, within: int) -> int:

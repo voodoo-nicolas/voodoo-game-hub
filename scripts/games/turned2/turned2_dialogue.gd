@@ -13,11 +13,15 @@ extends RefCounted
 ##   end     {"effects": [...]}                             (the scene is over)
 ## A node with no "next" ends the scene. "if" is a list, all must hold:
 ##   flag:x  !flag:x  item:x  !item:x  journal:x  !journal:x  mission:x  hour>=19.5  hour<6  day>=2
+##   path:fight  path:embrace  dose:garlic (she has taken it)  with:witness (he walks beside her)
 ## "effects" are applied when the node is shown (an option's when it is chosen):
 ##   flag:x  unflag:x  item:+x  item:-x  journal:x  mission:x
+##   path:fight | path:embrace (for good: the first one stands)  dose:garlic (taken from the list)
+##   with:witness (he walks beside her from now on; "with:" = nobody)
 ## Anything else ("hour:21.5" = clock.skip_to, "area:street:spawn", "sfx:name", "scene:<id>" = a painting of
 ## turned_scenes.json once the scene is over, "card:<id>" = a zoom card of turned_cards.json now) is left in
-## `events` for the world. A line may have "mood": "neutral" | "afraid" | "angry" | "tired" (which of the speaker's
+## `events` for the world. "stage:<name>" moves people and things about (turned2_act2.gd): it must also be right when it
+## is done at once, because Resume in the middle of a scene does all of them again. A line may have "mood": "neutral" | "afraid" | "angry" | "tired" (which of the speaker's
 ## busts the box shows in Scene mode).
 ## Text ids missing from Text.DIALOGUE show as "TODO <id>" (the owner's rule: mark missing text).
 
@@ -183,6 +187,12 @@ func _holds_one(c: String) -> bool:
 		r = engine != null and (c.substr(8) in engine.journal)
 	elif c.begins_with("mission:"):
 		r = engine != null and engine.mission == c.substr(8)
+	elif c.begins_with("path:"):
+		r = engine != null and engine.path == c.substr(5)
+	elif c.begins_with("dose:"):
+		r = engine != null and (c.substr(5) in engine.ingredients)
+	elif c.begins_with("with:"):
+		r = engine != null and engine.with_her == c.substr(5)
 	elif c.begins_with("hour>=") or c.begins_with("hour<") or c.begins_with("day>="):
 		r = _clock_holds(c)
 	return r != neg
@@ -217,6 +227,15 @@ func apply(effects: Variant) -> void:
 		elif s.begins_with("mission:"):
 			if engine != null:
 				engine.set_mission(s.substr(8))
+		elif s.begins_with("path:"):
+			if engine != null:
+				engine.choose_path(s.substr(5))
+		elif s.begins_with("dose:"):
+			if engine != null:
+				engine.take_ingredient(s.substr(5))
+		elif s.begins_with("with:"):
+			if engine != null:
+				engine.with_her = s.substr(5)
 		else:
 			events.append(s)
 
@@ -247,8 +266,9 @@ func from_dict(d: Dictionary) -> void:
 
 # ---------------------------------------------------------------- checking the data (tests)
 
-const _COND_PREFIXES := ["flag:", "item:", "journal:", "mission:", "hour>=", "hour<", "day>="]
-const _EFFECT_PREFIXES := ["flag:", "unflag:", "item:+", "item:-", "journal:", "mission:", "hour:", "area:", "sfx:", "scene:", "card:", "hold:", "hurt:", "throb", "hunger:", "to_be_continued", "cot:"]
+const _COND_PREFIXES := ["flag:", "item:", "journal:", "mission:", "hour>=", "hour<", "day>=", "path:", "dose:", "with:"]
+const _EFFECT_PREFIXES := ["flag:", "unflag:", "item:+", "item:-", "journal:", "mission:", "hour:", "area:", "sfx:", "scene:", "card:", "hold:", "hurt:", "throb", "hunger:", "to_be_continued", "cot:",
+	"path:", "dose:", "with:", "stage:"]
 const MOODS := ["neutral", "afraid", "angry", "tired"]
 
 ## Problems in a set of scenes (empty = fine): unknown targets, text ids without text,

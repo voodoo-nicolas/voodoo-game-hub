@@ -6,8 +6,75 @@ extends RefCounted
 ## the size of the pictures and which costly parts of a shader are compiled in at all.
 
 const Build = preload("res://scripts/games/turned2/turned2_mesh.gd")
+const Air = preload("res://scripts/games/turned2/turned2_air.gd")
 const PAK := "res://games/turned2/tex/surfaces.pak"
 const TEX := "res://games/turned2/tex/"
+
+## Light out of the grid of the place (turned2_air.gd). Put in front of every shader that says AIR.
+## air(where, ...) = colour and side of the lamps' light and of the sky's; facing(side, normal) = how much of it a surface gets.
+const AIR_CODE := "shader_type spatial;        // (taken off again where it is put in: turned2_mats.gd shader())
+uniform sampler3D air_l : filter_linear, repeat_disable;
+uniform sampler3D air_s : filter_linear, repeat_disable;
+uniform sampler3D air_d : filter_linear, repeat_disable;
+#ifdef REAL
+uniform sampler3D air_e : filter_linear, repeat_disable;
+#endif
+uniform float air_on = 0.0;
+uniform vec3 air_lo = vec3(0.0);
+uniform vec3 air_size = vec3(1.0);
+uniform float air_off = 0.3;
+uniform vec3 lamp_k = vec3(1.0);
+uniform vec3 sky_k = vec3(1.0);
+uniform vec3 base_k = vec3(0.0);
+uniform float roofed = 0.0;
+uniform float air_open = 1.0;
+void air(vec3 w, out vec3 l, out vec3 ld, out vec3 s, out vec3 sd) {
+	vec3 q = ((w - air_lo) / air_size).xzy;
+	vec4 a = textureLod(air_l, q, 0.0);
+	vec4 b = textureLod(air_s, q, 0.0);
+	vec4 c = textureLod(air_d, q, 0.0);
+	l = a.rgb * a.rgb * lamp_k;
+	l = mix(l, vec3(dot(l, vec3(0.30, 0.59, 0.11))), 0.24);         // light thrown back twice by a warm wall is pure orange; the eye sees less of it
+	s = b.rgb * b.rgb * sky_k;
+#ifdef REAL
+	ld = vec3(a.a, textureLod(air_e, q, 0.0).rg) * 2.0 - 1.0;
+#else
+	ld = vec3(a.a, b.a, c.a) * 2.0 - 1.0;
+#endif
+	sd = c.rgb * 2.0 - 1.0;
+}
+float facing(vec3 d, vec3 n) {
+	float k = min(length(d), 0.97);
+	float q = 0.5 + 0.5 * dot(d, n) / max(length(d), 0.001);
+	float p = 1.0 + 2.0 * k;
+	float a = (1.0 - k) / (1.0 + k);
+	return a + (1.0 - a) * (p + 1.0) * pow(max(q, 0.001), p);
+}
+// a narrow light from one side, on what is smooth
+float glint(vec3 d, vec3 n, vec3 v, float rough) {
+	float k = length(d);
+	vec3 h = normalize(d / max(k, 0.001) + v);
+	float al = max(rough * rough, 0.03);
+	float c = max(dot(n, h), 0.0);
+	float dd = c * c * (al * al - 1.0) + 1.0;
+	return min(al * al / (dd * dd), 10.0) * k * k * smoothstep(0.0, 0.25, dot(d, n));
+}
+// the lamps mirrored in wet stone and water, drawn out towards the eye as they are at night
+uniform vec4 shine_at[6];
+uniform vec4 shine_c[6];
+vec3 shine(vec3 w, vec3 r, float rough) {
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < 6; i++) {
+		vec3 v = shine_at[i].xyz - w;
+		float t = max(dot(v, r), 0.0);
+		vec3 o = v - r * t;
+		o.y *= 0.40;
+		float wide = shine_at[i].w + t * (0.03 + rough * rough * 0.85);
+		sum += shine_c[i].rgb * exp(-dot(o, o) / (wide * wide)) * 0.30 / (wide * wide + 0.05) * step(0.05, t);
+	}
+	return sum / (1.0 + dot(sum, vec3(0.33)) * 0.55);
+}
+"
 
 const SURFACE := "shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
@@ -17,13 +84,17 @@ uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float wet = 0.0;
 uniform float rain = 0.0;
 uniform float clock = 0.0;
+//AIR
+uniform vec4 folk[4];
 varying flat vec2 v_id;
 varying vec3 v_world;
+varying vec3 v_out;
 varying float v_up;
 void vertex() {
 	v_id = UV2;
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_up = (MODEL_NORMAL_MATRIX * NORMAL).y;
+	v_out = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	v_up = v_out.y;
 }
 #ifdef RIPPLES
 vec2 ripple(vec2 p, float t) {
@@ -88,7 +159,49 @@ void fragment() {
 	SPECULAR = 0.5;
 	AO = b.w * COLOR.a;
 	AO_LIGHT_AFFECT = 0.45;
+	if (air_on > 0.5) {
+		vec3 l; vec3 ld; vec3 s; vec3 sd;
+		vec3 eye_n = normalize(TANGENT * n.x + BINORMAL * n.y + NORMAL * n.z);
+		vec3 wn = (INV_VIEW_MATRIX * vec4(eye_n, 0.0)).xyz;
+		air(v_world + v_out * air_off, l, ld, s, sd);
+		// where somebody stands, the ground gets less: a soft dark patch away from the light
+		float under = 1.0;
+		if (flat_ > 0.5) {
+			for (int i = 0; i < 4; i++) {
+				vec3 d = v_world - folk[i].xyz;
+				d.xz += (ld.xz * 0.8 + sd.xz * 0.2) * 0.35;
+				under *= 1.0 - folk[i].w * smoothstep(0.62, 0.06, length(d.xz)) * smoothstep(0.5, 0.1, abs(d.y));
+			}
+		}
+		IRRADIANCE = vec4((l * facing(ld, wn) + s * facing(sd, wn) + base_k * (0.72 + 0.28 * wn.y)) * under, 1.0);
+		vec3 r = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, wn);
+		float open_ = smoothstep(0.08, 0.48, facing(sd, r) * dot(s, vec3(0.33)) / max(dot(sky_k, vec3(0.33)), 0.0001) * air_open);
+		RADIANCE = vec4((l * facing(ld, r) + s * facing(sd, r) * roofed) * mix(0.16, 0.42, rough) * a.a + base_k * 0.35, max(roofed, 1.0 - open_));
+		vec3 to_eye = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+		vec3 glow = s * roofed * glint(sd, wn, to_eye, rough);         // the window in it
+#ifndef REAL
+		glow += l * glint(ld, wn, to_eye, rough) * (1.0 - w * flat_);  // no real lamp shines on this level
+		if (max(w, roofed * 0.6 * smoothstep(0.55, 0.30, rough)) * flat_ > 0.05) {
+			EMISSION += shine(v_world, r, rough) * mix(0.25, 1.0, max(pool, 1.0 - rough)) * max(w, roofed * 0.35 * smoothstep(0.55, 0.30, rough)) * under;
+		}
+#endif
+		EMISSION += glow * mix(vec3(0.05), col * 1.2, metal) * AO * under;
+	}
 }
+#ifndef REAL
+// Sun, moon and flashes, worked out cheaply: Godot's own formula costs a small chip a fifth of the whole frame, and looks the same here.
+void light() {
+	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	vec3 e = LIGHT_COLOR * (ATTENUATION * nl);
+	DIFFUSE_LIGHT += e * 0.3183;
+	vec3 h = normalize(LIGHT + VIEW);
+	float al = max(ROUGHNESS * ROUGHNESS, 0.02);
+	float c = clamp(dot(NORMAL, h), 0.0, 1.0);
+	float lh = clamp(dot(LIGHT, h), 0.0, 1.0);
+	float dd = c * c * (al * al - 1.0) + 1.0;
+	SPECULAR_LIGHT += e * mix(vec3(0.04), ALBEDO, METALLIC) * (0.0796 * al * al / (dd * dd * max(0.1, lh * lh) * (ROUGHNESS + 0.5)));
+}
+#endif
 "
 
 ## A window: glass over a room that is not there. UV 0..1 over the pane, UV2 = its size in metres,
@@ -98,10 +211,18 @@ render_mode diffuse_lambert, specular_schlick_ggx;
 uniform float night = 0.0;
 uniform float glow = 1.0;
 uniform float wet = 0.0;
+//AIR
 varying flat vec2 v_size;
 varying flat vec4 v_c;
+varying vec3 v_world;
+varying vec3 v_out;
 float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
-void vertex() { v_size = UV2; v_c = COLOR; }
+void vertex() {
+	v_size = UV2;
+	v_c = COLOR;
+	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_out = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+}
 void fragment() {
 	vec2 p = vec2(UV.x, 1.0 - UV.y) * v_size;
 	vec3 vd = -vec3(dot(VIEW, TANGENT), dot(VIEW, BINORMAL), dot(VIEW, NORMAL));
@@ -146,6 +267,42 @@ void fragment() {
 	ROUGHNESS = 0.06 + 0.10 * wet;
 	METALLIC = 0.0;
 	SPECULAR = 0.85;
+	if (air_on > 0.5) {
+		vec3 l; vec3 ld; vec3 s; vec3 sd;
+		air(v_world + v_out * air_off, l, ld, s, sd);
+		vec3 wr = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, v_out);
+		IRRADIANCE = vec4(l * facing(ld, v_out) + s * facing(sd, v_out) + base_k, 1.0);
+		RADIANCE = vec4(l * facing(ld, wr) + s * 0.5, 1.0 - smoothstep(0.08, 0.48, facing(sd, wr) * dot(s, vec3(0.33)) / max(dot(sky_k, vec3(0.33)), 0.0001) * air_open));
+	}
+}
+"
+
+## Greenhouse glass you can see through: thin, wavy, green with dirt. COLOR.r = which pane, UV = metres on it.
+const PANE := "shader_type spatial;
+render_mode cull_disabled, depth_draw_never, shadows_disabled, diffuse_lambert, specular_schlick_ggx;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform float night = 0.0;
+//AIR
+varying flat float v_r;
+varying vec3 v_e;
+void vertex() {
+	v_r = COLOR.r;
+	vec3 l; vec3 ld; vec3 s; vec3 sd;
+	air((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, l, ld, s, sd);
+	v_e = (l + s) * 1.6 + base_k;
+}
+void fragment() {
+	vec2 p = UV * 0.30 + vec2(v_r * 7.3, v_r * 3.1);
+	float n = texture(noise_tex, p).r;
+	float runs = texture(noise_tex, vec2(UV.x * 1.9 + v_r * 5.0, UV.y * 0.12)).g;      // where the rain ran down
+	float dirt = smoothstep(0.38, 0.78, n * 0.65 + runs * 0.45 + 0.12 * v_r);
+	vec3 moss = mix(vec3(0.13, 0.15, 0.11), vec3(0.24, 0.27, 0.24), runs);
+	ALBEDO = moss * (0.55 + 0.75 * dirt);
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4((n - 0.5) * 0.10, 0.0, (runs - 0.5) * 0.08, 0.0)).xyz);
+	ROUGHNESS = mix(0.08, 0.75, dirt);
+	SPECULAR = 0.55;
+	ALPHA = mix(0.10, 0.60, dirt);
+	if (air_on > 0.5) { IRRADIANCE = vec4(v_e, 1.0); }
 }
 "
 
@@ -155,7 +312,9 @@ uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform float wind = 1.0;
 uniform float clock = 0.0;
 uniform float wet = 0.0;
+//AIR
 varying vec3 v_tint;
+varying vec3 v_e;
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float k = COLOR.a;
@@ -164,6 +323,9 @@ void vertex() {
 	VERTEX.z += s * 0.030 * k * wind;
 	VERTEX.y += sin(clock * 2.9 + w.z * 2.0) * 0.018 * k * wind;
 	v_tint = pow(COLOR.rgb, vec3(2.2));
+	vec3 l; vec3 ld; vec3 s2; vec3 sd;
+	air(w, l, ld, s2, sd);
+	v_e = l * mix(facing(ld, vec3(0.0, 1.0, 0.0)), 1.6, 0.6) + s2 * facing(sd, vec3(0.0, 1.0, 0.0)) + base_k;
 }
 void fragment() {
 	vec4 c = texture(tex, UV);
@@ -173,6 +335,7 @@ void fragment() {
 	ROUGHNESS = 0.9;
 	BACKLIGHT = c.rgb * v_tint * 0.55;
 	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.55));
+	if (air_on > 0.5) { IRRADIANCE = vec4(v_e, 1.0); }
 }
 "
 
@@ -199,6 +362,7 @@ render_mode diffuse_lambert, specular_schlick_ggx;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float clock = 0.0;
 uniform vec3 deep : source_color = vec3(0.010, 0.030, 0.034);
+//AIR
 varying vec3 v_w;
 float wave(vec2 p) {
 	return texture(noise_tex, p * 0.031 + clock * vec2(0.010, 0.004)).b * 0.6 + texture(noise_tex, p * 0.083 - clock * vec2(0.013, 0.017)).b * 0.3
@@ -216,6 +380,10 @@ void fragment() {
 	ALBEDO = deep + vec3(0.03, 0.05, 0.05) * smoothstep(0.62, 0.80, h);
 	ROUGHNESS = 0.05;
 	SPECULAR = 0.6;
+	if (air_on > 0.5) {
+		vec3 r = reflect(normalize(v_w - (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz), normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.55)));
+		EMISSION = shine(v_w, r, 0.10) * 0.8;
+	}
 }
 "
 
@@ -228,8 +396,19 @@ uniform float clock = 0.0;
 uniform float wind = 0.3;
 uniform float wet = 0.0;
 uniform float burn = 0.0;
+//AIR
+varying vec3 v_l;
+varying vec3 v_ld;
+varying vec3 v_s;
+varying vec3 v_sd;
 varying vec4 v_c;
 void vertex() {
+	{
+		vec3 at_ = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + normalize(MODEL_NORMAL_MATRIX * NORMAL) * 0.14;
+		vec3 l; vec3 ld; vec3 s; vec3 sd;
+		air(at_, l, ld, s, sd);
+		v_l = l; v_ld = ld; v_s = s; v_sd = sd;
+	}
 	v_c = COLOR;
 	float k = COLOR.r * COLOR.r;
 	VERTEX += (lag * k + vec3(sin(clock * 1.9 + VERTEX.y * 5.0 + VERTEX.x * 6.0), 0.0, cos(clock * 1.6 + VERTEX.x * 7.0)) * 0.012 * wind * k);
@@ -244,10 +423,16 @@ void fragment() {
 	vec2 thread = UV2 * 3400.0;
 	vec2 wide = fwidth(thread);
 	weave = vec2(cos(thread.x), cos(thread.y)) * 0.16 * near * (1.0 - smoothstep(0.7, 1.8, max(wide.x, wide.y)));      // too fine to see: gone, not a shimmer
-	vec3 n = normalize(vec3(-hx * 2.6 + weave.x, hy * 2.6 + weave.y, 1.0));
+	// what hangs (skirt, coat tails) falls in folds: deeper towards the hem, dark between them
+	float hang = smoothstep(0.02, 0.55, v_c.r);
+	float round_ = UV.x * 6.4114;
+	float ph = round_ * 13.0 + 1.5 * sin(round_ * 3.0 + 0.7) + 0.9 * sin(round_ * 5.0 + 2.1);
+	float fold = 0.5 + 0.5 * sin(ph);
+	vec3 n = normalize(vec3(-hx * 2.6 + weave.x - cos(ph) * 0.62 * hang, hy * 2.6 + weave.y, 1.0));
 	vec3 nn = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL = normalize(TANGENT * n.x + BINORMAL * n.y + nn * n.z);
 	ALBEDO = s.rgb * mix(1.0, 0.62, wet) * (1.0 - 0.20 * smoothstep(0.45, 0.80, dot(s.rgb, vec3(0.33))));      // white linen keeps its folds in the light
+	ALBEDO *= 1.0 - 0.55 * hang * (1.0 - fold) * (1.0 - fold);
 	METALLIC = v_c.g * 0.9;
 	ROUGHNESS = clamp(v_c.b - wet * 0.3, 0.1, 1.0);
 	SPECULAR = 0.35;
@@ -256,6 +441,12 @@ void fragment() {
 	RIM = 0.22 * (1.0 - v_c.g) * (1.0 - smoothstep(0.15, 0.55, dot(s.rgb, vec3(0.33))));      // dark wool only
 	RIM_TINT = 0.7;
 	EMISSION = vec3(1.0, 0.35, 0.10) * burn * f * 2.0;
+	if (air_on > 0.5) {
+		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k, 1.0);
+		vec3 wr = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, wn);
+		RADIANCE = vec4((v_l * facing(v_ld, wr) + v_s * facing(v_sd, wr) + base_k) * mix(0.30, 1.0, v_c.g), 1.0);      // wool gives no mirror light back: with it dark cloth is pale grey
+	}
 }
 "
 
@@ -267,6 +458,19 @@ uniform vec3 tone : source_color = vec3(1.0);
 uniform float pale = 0.0;
 uniform float marks = 0.0;
 uniform float burn = 0.0;
+//AIR
+varying vec3 v_l;
+varying vec3 v_ld;
+varying vec3 v_s;
+varying vec3 v_sd;
+void vertex() {
+	{
+		vec3 at_ = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + normalize(MODEL_NORMAL_MATRIX * NORMAL) * 0.14;
+		vec3 l; vec3 ld; vec3 s; vec3 sd;
+		air(at_, l, ld, s, sd);
+		v_l = l; v_ld = ld; v_s = s; v_sd = sd;
+	}
+}
 void fragment() {
 	vec3 c = texture(tex, UV).rgb * tone;
 	float g = dot(c, vec3(0.3, 0.55, 0.15));
@@ -297,6 +501,14 @@ void fragment() {
 #endif
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	EMISSION = vec3(1.0, 0.3, 0.08) * burn * f * 2.5;
+	vec3 bump = texture(nrm, UV).rgb * 2.0 - 1.0;
+	vec3 skin_n = normalize(NORMAL + (TANGENT * bump.x + BINORMAL * bump.y) * 0.7);
+	if (air_on > 0.5) {
+		vec3 wn = (INV_VIEW_MATRIX * vec4(skin_n, 0.0)).xyz;
+		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k, 1.0);
+		vec3 wr = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, wn);
+		RADIANCE = vec4(v_l * facing(v_ld, wr) + v_s * facing(v_sd, wr) + base_k, 1.0);
+	}
 }
 "
 
@@ -309,10 +521,21 @@ uniform vec3 lag = vec3(0.0);
 uniform float clock = 0.0;
 uniform float wind = 0.3;
 uniform float puff = 0.0;
+//AIR
+varying vec3 v_l;
+varying vec3 v_ld;
+varying vec3 v_s;
+varying vec3 v_sd;
 varying float v_k;
 float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
 float n1(float x) { float i = floor(x); float f = fract(x); return mix(h1(i), h1(i + 1.0), f * f * (3.0 - 2.0 * f)); }
 void vertex() {
+	{
+		vec3 at_ = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + normalize(MODEL_NORMAL_MATRIX * NORMAL) * 0.14;
+		vec3 l; vec3 ld; vec3 s; vec3 sd;
+		air(at_, l, ld, s, sd);
+		v_l = l; v_ld = ld; v_s = s; v_sd = sd;
+	}
 	v_k = COLOR.r;
 	float k = COLOR.r * smoothstep(1.55, 1.15, VERTEX.y);
 	VERTEX.xz += normalize(VERTEX.xz + vec2(1e-4)) * puff * COLOR.r * smoothstep(1.52, 1.42, VERTEX.y);
@@ -337,12 +560,54 @@ void fragment() {
 	RIM = 0.14;
 	RIM_TINT = 0.8;
 	BACKLIGHT = tone * 0.5;
+	if (air_on > 0.5) {
+		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k, 1.0);
+		vec3 wr = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, wn);
+		RADIANCE = vec4(v_l * facing(v_ld, wr) + v_s * facing(v_sd, wr) + base_k, 1.0);
+	}
+}
+"
+
+const EYE := "shader_type spatial;
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+//AIR
+varying vec3 v_l;
+varying vec3 v_ld;
+varying vec3 v_s;
+varying vec3 v_sd;
+void vertex() {
+	{
+		vec3 at_ = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + normalize(MODEL_NORMAL_MATRIX * NORMAL) * 0.14;
+		vec3 l; vec3 ld; vec3 s; vec3 sd;
+		air(at_, l, ld, s, sd);
+		v_l = l; v_ld = ld; v_s = s; v_sd = sd;
+	}
+}
+void fragment() {
+	ALBEDO = texture(tex, UV).rgb;
+	ROUGHNESS = 0.08;
+	SPECULAR = 0.7;
+	if (air_on > 0.5) {
+		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k, 1.0);
+		vec3 wr = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, wn);
+		RADIANCE = vec4(v_l * facing(v_ld, wr) + v_s * facing(v_sd, wr) + base_k, 1.0);
+	}
+#ifndef REAL
+	if (air_on > 0.5) {      // the spark of the nearest lamp in them
+		vec3 h = normalize((VIEW_MATRIX * vec4(normalize(v_ld + vec3(0.0, 0.05, 0.0)), 0.0)).xyz + VIEW);
+		EMISSION = v_l * pow(max(dot(NORMAL, h), 0.0), 260.0) * 3.0;
+	}
+#endif
 }
 "
 
 var level := 2
 var by_kind := {}            # material keys of turned2_mesh.gd -> Material
 var noise: Texture2D
+var real: Array = []           # ["REAL"] on the levels with real lamps on walls and people
+var _air := {}
 var _all: Array[ShaderMaterial] = []
 static var _shaders := {}
 static var _arrays := {}     # picture size -> [Texture2DArray, Texture2DArray]
@@ -355,11 +620,13 @@ static func shader(code: String, defines: Array = []) -> Shader:
 		for d in defines:
 			head += "#define %s\n" % d
 		var cut := code.find("\n") + 1
-		s.code = code.substr(0, cut) + head + code.substr(cut)
+		s.code = (code.substr(0, cut) + head + code.substr(cut)).replace("//AIR\n", AIR_CODE.substr(AIR_CODE.find("\n") + 1))
 		_shaders[key] = s
 	return _shaders[key]
 
 static func size_for(lv: int) -> int:
+	if lv <= 0:                              # a weak PC has the memory for sharper walls, a weak phone has not
+		return 512 if RenderingServer.has_method("get_current_rendering_method") and str(RenderingServer.call("get_current_rendering_method")) == "forward_plus" else 256
 	return [256, 512, 1024, 1024][clampi(lv, 0, 3)]
 
 ## Unpacks the pictures for the level. Slow (a second or two), so turned2_world.gd runs it on a thread.
@@ -394,6 +661,7 @@ static func load_arrays(px: int) -> Array:
 func setup(lv: int, arrays: Array) -> void:
 	level = lv
 	noise = load(TEX + "noise.webp")
+	real = [] if Air.whole(lv) else ["REAL"]
 	var d: Array = []
 	if lv >= 3:
 		d.append("PARALLAX")
@@ -408,13 +676,24 @@ func setup(lv: int, arrays: Array) -> void:
 	leaf.set_shader_parameter("tex", load(TEX + "leaves.webp"))
 	var water := make(WATER)
 	water.set_shader_parameter("noise_tex", noise)
-	by_kind = {"s": s, "glass": make(GLASS), "leaf": leaf, "flame": make(FLAME), "water": water}
+	var pane := make(PANE)
+	pane.set_shader_parameter("noise_tex", noise)
+	by_kind = {"s": s, "glass": make(GLASS), "leaf": leaf, "flame": make(FLAME), "water": water, "pane": pane}
 
 func make(code: String, defines: Array = []) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = shader(code, defines)
+	var lit := "//AIR" in code
+	m.shader = shader(code, defines + real if lit else defines)
 	_all.append(m)
+	if lit:                                  # somebody who comes in later stands in the same light
+		for k in _air:
+			m.set_shader_parameter(k, _air[k])
 	return m
+
+## Values of the light grid: kept, for materials that are made later.
+func put_air(name: String, v: Variant) -> void:
+	_air[name] = v
+	put(name, v)
 
 ## Sets a value on every material that has it (wet, night, clock...).
 func put(name: String, v: Variant) -> void:

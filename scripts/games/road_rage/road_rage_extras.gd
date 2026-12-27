@@ -14,6 +14,9 @@ var w                        # the world (road_rage_world.gd)
 var gaps := {}               # sample * 2 + (1 = right side): no barrier here
 var covers: Array = []       # {node, pos, t (seconds until it is back), burst}
 var coin_mm: Array = []      # [MultiMesh, first index] per group of coins
+var star_mm: MultiMesh = null    # the big coins
+var halo_mm: MultiMesh = null
+var stars := {}                  # coin -> its number in those two
 var coin_mat: ShaderMaterial
 var coins_shown := {}
 var gate: Node3D = null
@@ -44,6 +47,7 @@ func prepare(world) -> void:
 func build() -> void:
 	for c in w.track.cuts:
 		_cut_road(c)
+		w.Tunnels.over_cut(w, c)
 		_cover(c, true)
 		_cover(c, false)
 	if not w.engine.coins.is_empty():
@@ -103,18 +107,20 @@ func _dirt(i: int) -> Color:
 	match _theme_at(i):
 		"snow": return Color("c9d9ea").darkened(0.45 if w._voodoo() else 0.0)
 		"lava": return Color("4a3a36")
+		"sky": return Color.from_hsv(fposmod(i * 0.013, 1.0), 0.42, 1.0).darkened(0.4 if w._voodoo() else 0.0)     # a bridge of rainbow
+		"city": return Color("3c4164")
+		"newyork": return Color("7c7f88")
 	return (p.shoulder as Color).lerp(w.pal.mud if w.track.theme != "viral" else Color("6a6258"), 0.55)
 
 ## The theme of the stretch sample i lies in.
 func _theme_at(i: int) -> String:
-	var tr: Dictionary = w.track
-	if tr.stages.is_empty():
-		return str(tr.theme)
-	return str(tr.stages[w.Themes.sector_of(i, int(tr.n), tr.stages.size())])
+	return w.theme_at(i)
 
 func _cut_road(c: Dictionary) -> void:
 	var tr: Dictionary = w.track
 	var grass: bool = tr.edge == "grass"
+	var street: bool = tr.edge == "wall"       # a concrete ramp between the houses, down into the sewers
+	var sky: bool = tr.theme == "sky"
 	var gnd: SurfaceTool = w.new_st()
 	var lit: SurfaceTool = w.new_st()
 	var glow: SurfaceTool = w.new_st()
@@ -152,12 +158,32 @@ func _cut_road(c: Dictionary) -> void:
 				if j % 3 == 0:
 					w.cyl(lit, w.at(r0.x, r0.y - 0.3, r0.z), 0.16, 0.14, 1.25, wood, 6)
 				w.quad(lit, r0 + Vector3(0, 0.55, 0), r1 + Vector3(0, 0.55, 0), r1 + Vector3(0, 0.8, 0), r0 + Vector3(0, 0.8, 0), wood.lightened(0.12))
+			elif street:
+				if j >= int(c.c0) and j < int(c.c1):
+					continue
+				var grey := dirt.lightened(0.12)
+				var up := Vector3(0, 0.75, 0)
+				w.quad(lit, e0, e1, e1 + up, e0 + up, grey)
+				w.quad(glow if w.is_night() else lit, e0 + up, e1 + up, e1 + up * 1.25, e0 + up * 1.25, Color("ffb02e") * 0.7 if w.is_night() else (Color("ffd23f") if (j / 2) % 2 == 0 else Color("2a2a30")))
+				var low := minf(e0.y, e1.y) - floor_y
+				var skirt := Vector3(0, low if low < 3.0 else 0.9, 0)
+				w.quad(lit, e0, e1, e1 - skirt, e0 - skirt, grey.darkened(0.35))
+			elif sky:
+				w.quad(lit, e0, e1, e1 - Vector3(0, 0.8, 0), e0 - Vector3(0, 0.8, 0), dirt.lightened(0.4))
+				w.quad(glow, P.call(j, s * (half - 0.3), 0.09), e0 + Vector3(0, 0.03, 0), e1 + Vector3(0, 0.03, 0), P.call(j + 1, s * (half - 0.3), 0.09), Color(0.6, 0.6, 0.6) if not w._voodoo() else Color("39ff14"), Vector3.UP)
 			else:
 				# a bridge of rock in the air: a rough side, embers along the rim so you see where it ends
 				w.quad(lit, e0, e1, e1 - Vector3(0, 1.1 + 0.5 * ((j * 7) % 3), 0), e0 - Vector3(0, 1.1 + 0.5 * (((j - 1) * 7) % 3), 0), Color("2a1f1d"))
 				if j % 2 == 0:
 					w.quad(glow, P.call(j, s * (half - 0.3), 0.09), e0 + Vector3(0, 0.03, 0), e1 + Vector3(0, 0.03, 0), P.call(j + 1, s * (half - 0.3), 0.09), Color("ff7a1a") if not w._voodoo() else Color("39ff14"), Vector3.UP)
-		if not grass and j % 9 == 4:
+		if sky and j % 7 == 3:       # it lies on little clouds
+			for s in [-1.0, 1.0]:
+				w.ball(lit, Transform3D(Basis.from_scale(Vector3(1.0, 0.55, 1.0)), (P.call(j, s * 2.4, 0.0) as Vector3) - Vector3(0, 2.1, 0)), 2.6 + 0.6 * ((j / 7) % 2), Color("f7fbff").darkened(0.45 if w._voodoo() else 0.0), 7, 4)
+		elif street:
+			var p: Vector3 = P.call(j, 0.0, 0.0)
+			if j % 8 == 4 and p.y - floor_y > 3.0 and w._clear_line(tr.pos, float(tr.step), Vector2(p.x, p.z), float(tr.half) + 2.0):
+				w.cyl(lit, w.at(p.x, floor_y, p.z), 0.8, 0.8, p.y - floor_y - 0.8, dirt.darkened(0.25), 8)
+		elif not grass and j % 9 == 4:
 			var p: Vector3 = P.call(j, 0.0, 0.0)
 			w.cyl(lit, w.at(p.x, floor_y, p.z), 2.6, 1.6, p.y - floor_y - 1.0, Color("2a1c1a"), 6)
 	# its boost pad
@@ -200,7 +226,10 @@ func _cover(c: Dictionary, first: bool) -> void:
 			"lava":
 				bits = Color("ff7a1a")
 				w.cyl(st, Transform3D(Basis(Vector3.UP, yaw), Vector3(x, -0.2, z)), h * 0.55, h * 0.12, h * 0.95, Color("3a2622").darkened(0.08 * (k % 3)), 5)
-			"viral":
+			"sky":
+				bits = Color("ffffff")
+				w.ball(st, Transform3D(Basis.from_scale(Vector3(1.3, 0.9, 1.0)), Vector3(x, 0.8 + 0.3 * (k % 2), z)), h * 0.6, Color("ffffff").darkened(dim + 0.03 * (k % 3)), 8, 5)
+			"viral", "city", "newyork":
 				bits = Color("c98a4a")
 				w.rbox(st, Transform3D(Basis(Vector3.UP, yaw * 0.1), Vector3(x, h * 0.4, z)), Vector3(1.6, h * 0.8, 1.5), [Color("c98a4a"), Color("b0763a"), Color("d9a05a")][k % 3].darkened(dim), 0.08)
 			"desert", "egypt", "rome", "tropical":
@@ -307,8 +336,10 @@ void fragment() {
 		for i in mm.instance_count:
 			var c: Dictionary = all[c0 + i]
 			var big: bool = int(c.v) > 1
-			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * (1.5 if big else 1.0)), (c.pos as Vector3) + Vector3(0, 1.25 if big else 0.95, 0)))
-			mm.set_instance_color(i, Color("ff4a6a") if big else Color("ffc926"))
+			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * (0.001 if big else 1.0)), (c.pos as Vector3) + Vector3(0, 0.95, 0)))
+			mm.set_instance_color(i, Color("ffc926"))       # (the big ones were red until 2026-12-27: they looked like something to avoid)
+			if big:
+				stars[c0 + i] = stars.size()
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.material_override = coin_mat
@@ -316,15 +347,85 @@ void fragment() {
 		add_child(node)
 		coin_mm.append(mm)
 
+	_star_coins(all)
+
+## The ones worth five: twice as big, deep gold with a silver star and beads round the rim, in a halo of light.
+func _star_coins(all: Array) -> void:
+	if stars.is_empty():
+		return
+	var st: SurfaceTool = w.new_st()
+	var gold := Color("ffb400")
+	var pale := Color("ffe88a")
+	for s: float in [-1.0, 1.0]:
+		var turn := Basis(Vector3.RIGHT, s * PI / 2.0)
+		w.cyl(st, Transform3D(turn, Vector3(0, 0, -s * 0.13)), 1.0, 1.0, 0.26, gold, 26)
+		w.cyl(st, Transform3D(turn, Vector3(0, 0, s * 0.13)), 0.76, 0.74, 0.02, Color("d98a00"), 24)
+		var z := s * 0.17
+		for k in 10:           # a star of ten facets
+			var a0 := PI / 2.0 + TAU * k / 10.0
+			var a1 := PI / 2.0 + TAU * (k + 1) / 10.0
+			var r0 := 0.68 if k % 2 == 0 else 0.3
+			var r1 := 0.3 if k % 2 == 0 else 0.68
+			var p0 := Vector3(cos(a0) * r0, sin(a0) * r0, z)
+			var p1 := Vector3(cos(a1) * r1, sin(a1) * r1, z)
+			var tip := Vector3(0, 0, z + s * 0.12)
+			w.quad(st, p0, p1, tip, tip, Color("ffffff") if k % 2 == 0 else Color("d6dde8"), Vector3(0, 0, s))
+		for k in 16:
+			var a := TAU * k / 16.0
+			w.ball(st, w.at(cos(a) * 0.88, sin(a) * 0.88, s * 0.14), 0.06, pale, 5, 3)
+	star_mm = MultiMesh.new()
+	star_mm.transform_format = MultiMesh.TRANSFORM_3D
+	star_mm.use_colors = true
+	star_mm.mesh = st.commit()
+	star_mm.instance_count = stars.size()
+	var halo := MultiMesh.new()          # the light round it: a disc that always looks at the camera
+	halo.transform_format = MultiMesh.TRANSFORM_3D
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 4.6
+	halo.mesh = q
+	halo.instance_count = stars.size()
+	for ci in stars:
+		var p: Vector3 = (all[ci].pos as Vector3) + Vector3(0, 1.45, 0)
+		star_mm.set_instance_transform(stars[ci], Transform3D(Basis.from_scale(Vector3.ONE * 1.25), p))
+		star_mm.set_instance_color(stars[ci], Color.WHITE)
+		halo.set_instance_transform(stars[ci], Transform3D(Basis.IDENTITY, p))
+	halo_mm = halo
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]) * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0), vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+}
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	float a = atan(p.y, p.x);
+	float rays = 0.55 + 0.45 * sin(a * 9.0 + TIME * 1.6) * sin(a * 5.0 - TIME * 1.1);
+	float g = pow(clamp(1.0 - r, 0.0, 1.0), 2.0) * (0.45 + 0.75 * rays) * (0.85 + 0.15 * sin(TIME * 5.0));
+	ALBEDO = vec3(1.0, 0.74, 0.22) * g;
+}
+"""
+	var hm := ShaderMaterial.new()
+	hm.shader = sh
+	for pair in [[star_mm, coin_mat], [halo, hm]]:
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = pair[0]
+		node.material_override = pair[1]
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+
 ## Coin `ci` has been taken: gone, with a wink of light.
 func take_coin(ci: int, quiet: bool = false) -> void:
 	var g := ci / COINS_A_GROUP
 	if g < coin_mm.size():
 		coin_mm[g].set_instance_transform(ci % COINS_A_GROUP, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -50, 0)))
+		if stars.has(ci) and star_mm != null:
+			for mm in [star_mm, halo_mm]:
+				mm.set_instance_transform(stars[ci], Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -50, 0)))
 		if quiet:
 			return
 		var c: Dictionary = w.engine.coins[ci]
-		w.blast(Vector2(c.pos.x, c.pos.z), float(c.pos.y) + 0.6, 0.55 if int(c.v) == 1 else 1.2, Color(1.0, 0.85, 0.3, 0.45) if int(c.v) == 1 else Color(1.0, 0.35, 0.5, 0.8))
+		w.blast(Vector2(c.pos.x, c.pos.z), float(c.pos.y) + 0.6, 0.55 if int(c.v) == 1 else 1.5, Color(1.0, 0.85, 0.3, 0.45) if int(c.v) == 1 else Color(1.0, 0.92, 0.55, 0.85))
 
 # ---------- Knockout ----------
 

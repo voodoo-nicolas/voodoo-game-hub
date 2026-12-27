@@ -36,6 +36,7 @@ var grade_rect: ColorRect
 var hurt_amt: float = 0.0
 var light_base: float = 0.0
 var vt: float = 0.0
+var _banner_last: String = ""
 var world3d = null             # the 3D view of the current area (world3d.gd); null = 2D
 
 func _ready() -> void:
@@ -72,6 +73,7 @@ func _ready() -> void:
 	add_child(layer)
 	hud = HUD.new()
 	hud.visible = false
+	hud.game = self
 	layer.add_child(hud)
 	touch = TOUCH.new()
 	layer.add_child(touch)
@@ -240,6 +242,12 @@ func _load_area(id: String, pos: Vector2) -> void:
 	player.dead = false
 	WorldState.area = id
 	WorldState.pos = pos
+	var first := not WorldState.has_flag("seen_" + id)
+	if first:
+		WorldState.set_flag("seen_" + id)
+	if id != _banner_last and not prologue_running:      # the place name fades in when you arrive somewhere new
+		hud.show_area(Data.loc(area.def.get("name", "")))
+	_banner_last = id
 	_apply_view()
 	_cam_snap()
 	_apply_grade()
@@ -255,6 +263,7 @@ func _apply_view() -> void:
 	var on: bool = Prefs.view3d and W3D.available() and W3D.supports(area.def)
 	Art3.capture_on = on
 	Art3.captured.clear()
+	ui.plain_talk = on
 	world.modulate.a = 0.0 if on else 1.0
 	area.lite = on
 	area.npc3d = false
@@ -274,10 +283,14 @@ func _on_read(t) -> void:
 func _on_boss_won(bid: String) -> void:
 	WorldState.bus.emit_signal("toast", Data.tr_ui("boss_down"))
 	Sounds.music(self, "lively")
+	WorldState.bus.emit_signal("stat", "Bosses beaten", 1)
 	if bid == "b01":
 		await get_tree().create_timer(2.5, false).timeout
 		if in_game:
-			ui.show_text(Data.ui["slice_end"])
+			# the chapter's closing words, then how much of it you have seen (a reason to stay: secrets, the Trial)
+			var sec: Array = WorldState.secrets()
+			var sum := "%s %d%%   ·   %s %d / %d   ·   %s %d" % [Data.tr_ui("chapter"), WorldState.completion(), Data.tr_ui("secrets"), int(sec[0]), int(sec[1]), Data.tr_ui("trial_best"), int(WorldState.records.get("trial", 0))]
+			ui.show_text(Data.loc(Data.ui["slice_end"]) + "\n" + sum)
 
 ## Where the hero lands after crossing an edge: the straight-across spot, or the nearest walkable one along
 ## the new map's edge (up to 6 tiles away). (-1, -1) if there is none.
@@ -372,6 +385,9 @@ func _process(dt: float) -> void:
 	WorldState.pos = player.position
 	WorldState.area = area.map_id
 	_cam_follow()
+	hud.wave_text = ""
+	if area.trial and area.wave > 0:
+		hud.wave_text = "%s %d   ·   %s %d" % [Data.tr_ui("wave"), area.wave, Data.tr_ui("trial_best"), int(WorldState.records.get("trial", 0))]
 	if world3d != null:
 		world3d.tick(dt)
 	_update_fx(dt)
@@ -387,11 +403,12 @@ func _cam_axis(p: float, view: float, size: float) -> float:
 
 func _cam_follow() -> void:
 	var sz: Vector2 = area.pixel_size()
-	var c := Vector2(_cam_axis(player.position.x, 384.0 / CAM_ZOOM, sz.x), _cam_axis(player.position.y, 216.0 / CAM_ZOOM, sz.y))
+	var vw := get_viewport().get_visible_rect().size.x      # 384 units, or wider when the 3D view fills the screen
+	var c := Vector2(_cam_axis(player.position.x, vw / CAM_ZOOM, sz.x), _cam_axis(player.position.y, 216.0 / CAM_ZOOM, sz.y))
 	if area.shake_t > 0.0:
 		c += Vector2(randf_range(-2, 2), randf_range(-2, 2))
 	# snap to whole screen pixels: no shimmer or 1-px seams between tiles while the camera glides
-	var px := float(get_viewport().size.x) / 384.0 * CAM_ZOOM
+	var px := float(get_viewport().size.x) / maxf(1.0, vw) * CAM_ZOOM
 	if px > 0.0:
 		c = (c * px).round() / px
 	camera.position = c
