@@ -741,6 +741,8 @@ func _on_remote_event(event: String, _from: int, p: Dictionary) -> void:
 		"k":
 			if p.get("s") is Array:
 				engine.net_apply(p.s)
+			if p.get("o") is Array:
+				engine.net_ko(p.o)
 			# that person's bike, rider and paint ride along
 			var id := _from - 1
 			if id >= 0 and id != my_id and id < engine.bikes.size() and engine.bike(id).human and p.get("l") is Array and p.l.size() == 4:
@@ -791,7 +793,7 @@ func _net_frame(dt: float) -> void:
 	_net_send -= dt
 	if _net_send <= 0.0:
 		_net_send = NET_SEND_SEC
-		tbl.send_event("k", {"r": int(net_state.get("r", 0)), "s": engine.net_pack(), "l": [worn("bike"), worn("rider"), worn("color"), worn("trail")]})
+		tbl.send_event("k", {"r": int(net_state.get("r", 0)), "s": engine.net_pack(), "o": engine.ko_log, "l": [worn("bike"), worn("rider"), worn("color"), worn("trail")]})
 
 ## Is this bike ridden on this phone by a person?
 func is_mine(id: int) -> bool:
@@ -1306,7 +1308,7 @@ func _options(body: VBoxContainer) -> void:
 		nm.add_theme_stylebox_override(st, line)
 	nm.text_changed.connect(_pick_name)
 	body.add_child(nm)
-	body.add_child(home.section(tr("Speed class")))
+	body.add_child(home.section(tr("Race speed")))
 	body.add_child(home.choice_row(SPEED_NAMES, int(prefs.speed), _pick_speed))
 	body.add_child(home.section(tr("Accelerate by itself")))
 	body.add_child(home.choice_row(["On", "Off"], 0 if bool(prefs.auto_gas) else 1, _pick_flag.bind("auto_gas")))
@@ -1374,6 +1376,9 @@ func _music(what: String, style: String, index: int = 0, fade: float = 1.5) -> v
 
 func review_play() -> void:
 	home.play_now(start_last)
+
+func review_skull() -> void:
+	home._on_skin_pick(1)
 
 var _review_menu: Node = null
 

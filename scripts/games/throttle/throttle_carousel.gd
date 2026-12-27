@@ -62,6 +62,8 @@ class WheelArt extends Control:
 ## the owner's picture, whole.
 class Hero extends Control:
 	var t := 0.0
+	var skull := false
+	var night := 0.0              # Skull mode: the canyon at night (only this picture, never the owner's)
 	var owner_pic: Texture2D = null
 	var pic: Texture2D = null
 
@@ -76,6 +78,7 @@ class Hero extends Control:
 	func _process(d: float) -> void:
 		if is_visible_in_tree():
 			t += d
+			night = move_toward(night, 1.0 if skull else 0.0, d * 2.5)
 			queue_redraw()
 
 	func _draw() -> void:
@@ -91,7 +94,7 @@ class Hero extends Control:
 		var full := Rect2(Vector2.ZERO, size)
 		if not wide:
 			full.size.y = size.y * 0.62
-		T.photo(self, pic, PackedVector2Array([full.position, Vector2(full.end.x, 0), full.end, Vector2(0, full.end.y)]), Color.WHITE, 1.045 + 0.02 * sin(t * 0.25), 0.5 + 0.01 * sin(t * 0.31), 0.5 if wide else 0.68)
+		T.photo(self, pic, PackedVector2Array([full.position, Vector2(full.end.x, 0), full.end, Vector2(0, full.end.y)]), Color.WHITE.lerp(Color(0.36, 0.5, 0.56), night), 1.045 + 0.02 * sin(t * 0.25), 0.5 + 0.01 * sin(t * 0.31), 0.5 if wide else 0.68)
 		var dark := Color(0.075, 0.04, 0.025, 0.93)
 		if wide:      # the side the words stand on
 			draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x * 0.6, 0), Vector2(size.x * 0.44, size.y), Vector2(0, size.y)]), PackedColorArray([Color(dark, 0.7), Color(dark, 0.0), Color(dark, 0.0), dark]))
@@ -130,7 +133,7 @@ class Name extends Label:
 		var u := 1.0 - pow(1.0 - clampf(t / 1.1, 0.0, 1.0), 3.0)
 		S.tread(self, Rect2(0, y, w * u, fs * 0.2), Color(S.accent(skull), 0.95))
 		if u < 1.0:
-			T.wheel(self, Vector2(w * u, y - fs * 0.12), fs * 0.24, w * u / (fs * 0.24), S.accent(skull))
+			T.wheel(self, Vector2((w + fs * 0.26) * u, y - fs * 0.12), fs * 0.24, w * u / (fs * 0.24), S.accent(skull))
 
 ## The Garage's door on the Landing: the bike you ride.
 class BikeIcon extends Control:
@@ -246,6 +249,7 @@ class Menu extends Base:
 	func accent() -> Color:
 		return S.accent(_skull())
 
+	var _dressed := false
 	func _skull() -> bool:
 		return g != null and str(g.skin) == "voodoo"
 
@@ -436,6 +440,9 @@ class Menu extends Base:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.clip_text = true
+		var air := StyleBoxEmpty.new()      # the letters lean: the last one needs room beyond its own width
+		air.content_margin_right = 14.0
+		l.add_theme_stylebox_override("normal", air)
 		on.add_child(l)
 		return l
 
@@ -530,17 +537,17 @@ class Menu extends Base:
 			cups.append({"id": Tracks.CUPS[i].id, "open": g.cup_open(i) and not (i > 0 and demo), "place": g.cup_place(i)})
 		mountain.show_cups(cups, cup_pick)
 		cup_name.text = kit.tr(str(c.name)).to_upper()
-		fit(cup_name, 44, cup_name.size.x - 12.0)
+		fit(cup_name, 44, cup_name.size.x - 26.0)
 		var place: int = g.cup_place(cup_pick)
 		if not is_open:
 			cup_info.text = "" if demo_lock else kit.tr("Finish in the top 3 of the %s") % kit.tr(str(Tracks.CUPS[cup_pick - 1].name))
 		else:
-			cup_info.text = kit.tr("Best: %s") % g.ordinal(place) if place < 9 else kit.tr("%d races") % (c.tracks as Array).size()
-		fit(cup_info, 26, cup_info.size.x - 12.0)
+			cup_info.text = kit.tr("Best: %s") % g.ordinal(place) if place < 9 else ""
+		fit(cup_info, 26, cup_info.size.x - 26.0)
 		var races: Array = []
 		for r in (c.tracks as Array).size():
 			var one: Dictionary = Tracks.race_of(cup_pick, r)
-			var bits: Array = [[kit.tr("%d laps") % int(one.laps), Color.WHITE]]
+			var bits: Array = []
 			if one.mirror:
 				bits.append([kit.tr("Mirrored"), S.SKY])
 			races.append({"track": int(one.track), "name": kit.tr(str(Tracks.TRACKS[int(one.track)].name)), "tag": str(r + 1), "mirror": one.mirror, "bits": bits, "lock": not is_open})
@@ -556,7 +563,7 @@ class Menu extends Base:
 		for x in group.tracks:
 			var tr_: Dictionary = Tracks.TRACKS[int(x)]
 			var best: float = g.best_time(int(x))
-			cards.append({"track": int(x), "name": kit.tr(str(tr_.name)), "bits": [[kit.tr("%d laps") % int(tr_.laps), Color.WHITE]] if not practice else ([[g.time_text(best), GOLD]] if best > 0.0 else []),
+			cards.append({"track": int(x), "name": kit.tr(str(tr_.name)), "bits": [[g.time_text(best), GOLD]] if practice and best > 0.0 else [],
 				"medal": int(g.prefs.medals.get(str(tr_.id), 0)) if practice else 0, "lock": g._demo_locked(int(x))})
 		course_cards.show_races(cards, group.tracks.find(ti))
 		speed_btn.visible = not practice      # one speed for everybody there, or lap times could not be compared
@@ -566,8 +573,13 @@ class Menu extends Base:
 			medal_info.times = [g.time_text(Tracks.medal_time(ti, 1)), g.time_text(Tracks.medal_time(ti, 2)), g.time_text(Tracks.medal_time(ti, 3))]
 			medal_info.have = int(g.prefs.medals.get(str(Tracks.TRACKS[ti].id), 0))
 			medal_info.queue_redraw()
-		rule_btn.say((kit.tr("Knockout") if str(g.prefs.rule) == "ko" else kit.tr("Laps")).to_upper(), kit.tr("Race type"))
-		speed_btn.say(kit.tr(str(g.SPEED_NAMES[int(g.prefs.speed)])).to_upper(), kit.tr("Race speed"))
+		rule_btn.say((kit.tr("Knockout") if str(g.prefs.rule) == "ko" else kit.tr("Laps")).to_upper(), "", "flag")
+		speed_btn.say(kit.tr(str(g.SPEED_NAMES[int(g.prefs.speed)])).to_upper(), "", "speed")
+		speed_btn.fs_max = 200
+		rule_btn.fs_max = 200
+		var same: int = mini(speed_btn.fits(), rule_btn.fits())      # two words in a row: one size
+		speed_btn.fs_max = same
+		rule_btn.fs_max = same
 
 	# ---------- the Garage ----------
 
@@ -685,7 +697,7 @@ class Menu extends Base:
 		for a in r.arrows:
 			a.visible = r.plates.pages() > 1
 		r.title.text = kit.tr(str(it.name)).to_upper()
-		fit(r.title, 48, r.title.size.x - 12.0)
+		fit(r.title, 48, r.title.size.x - 26.0)
 		var st := _item_state(item_i)
 		if not r.plates.shop:
 			r.need.text = kit.tr("%d of %d") % [all.size(), Unlocks.list(kind).size()]
@@ -700,7 +712,7 @@ class Menu extends Base:
 				"own": r.need.text = kit.tr("In your garage")
 				"free": r.need.text = kit.tr("Free with your subscription")
 				_: r.need.text = kit.tr("%d coins to go") % (int(it.price) - g.coins()) if g.coins() < int(it.price) else ""
-		fit(r.need, 26, r.need.size.x - 12.0)
+		fit(r.need, 26, r.need.size.x - 26.0)
 
 	## F9 in the Garage or the Shop: a subscriber sees both as a free player does, and pays with coins (F9 again: back).
 	## It can only take something away, so it needs no lock.
@@ -720,6 +732,8 @@ class Menu extends Base:
 		stage.visible = not show and id not in ["", "landing"]
 		if stand != null and show:
 			stand.turn(dt)
+		if _dressed != _skull():      # the badge on the Landing: at once, not at the next screen
+			_dress()
 
 	func refresh() -> void:
 		if bike_icon != null and g != null:
@@ -751,11 +765,13 @@ class Menu extends Base:
 	## The skin's colours on every drawn part.
 	func _dress() -> void:
 		var sk := _skull()
+		_dressed = sk
 		var set_ = get_node_or_null("/root/Settings")
 		var still: bool = set_ != null and "reduce_motion" in set_ and set_.reduce_motion
 		S.tint_stage(stage, sk, still)
-		for part in [mountain, cup_cards, course_cards, ride_btn, duo_btn, speed_btn, rule_btn, title_lbl, racks.garage.plates, racks.shop.plates] + racks.garage.kinds + racks.shop.kinds:
+		for part in [hero, mountain, cup_cards, course_cards, ride_btn, duo_btn, speed_btn, rule_btn, title_lbl, racks.garage.plates, racks.shop.plates] + racks.garage.kinds + racks.shop.kinds:
 			part.skull = sk
+			part.queue_redraw()
 		for id in heads:
 			for x in heads[id]:
 				x.skull = sk
@@ -777,9 +793,13 @@ class Menu extends Base:
 			back.position = Vector2(0, 8)
 			back.size = Vector2(128.0 if wide else 104.0, HEAD)
 			h.back_w = back.size.x
+			h.big = 0.8
 			h.position = Vector2(0, 8)
 			h.size = Vector2(s.x, HEAD)
 			h.place()
+			while id == "track" and wide and h.big > 0.45 and h.end_x() > s.x - 36.0 - 196.0 - 250.0:      # the region stands beside it
+				h.big -= 0.03
+				h.place()
 		var m := 36.0 if wide else 20.0
 		var goh := clampf(s.y * 0.14, 98.0, 108.0)      # 48 dp at the least
 		var gow := minf(s.x - m * 2.0, 460.0 if wide else 680.0)
@@ -828,6 +848,8 @@ class Menu extends Base:
 			arrows[i].position = Vector2(rx if i == 0 else rx + rw - 98.0, ry)
 		var opts: float = foot if wide else foot - 118.0
 		st = starts["track"]
+		if wide and s.y < 600.0:      # large text: the two choices need the width more than START does
+			gow = minf(gow, s.x * 0.36)
 		st.size = Vector2(gow, goh)
 		st.position = Vector2(s.x - gow - m if wide else (s.x - gow) / 2.0, foot)
 		var ow := (s.x - gow - m * 3.0 - 16.0) / 2.0 if wide else (s.x - m * 2.0 - 12.0) / 2.0

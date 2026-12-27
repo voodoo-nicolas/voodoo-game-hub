@@ -143,6 +143,7 @@ class Head extends Control:
 	var coins := -1
 	var skull := false
 	var back_w := 128.0
+	var big := 0.8           # height of the letters, of the head's
 	var lbl := Label.new()
 	var t := 9.0             # since the screen came in: the wheel rolls along behind the name
 
@@ -165,7 +166,7 @@ class Head extends Control:
 		var h := size.y
 		var f: Font = S.title_font(self)
 		var room := size.x - back_w - 20.0 - (h * 1.3) - (0.0 if coins < 0 else 180.0)
-		var fs := int(h * 0.62)
+		var fs := int(h * big)
 		while fs > 16 and f.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
 			fs -= 1
 		lbl.text = head
@@ -263,11 +264,11 @@ class Band extends Button:
 		# the photo fills the right part, so that more of its height shows: a rider needs his head
 		var dark := Color(0.06, 0.035, 0.02)
 		S.fill(self, S.torn(r, deep), dark)
-		var from := r.size.x * 0.4
+		var from := r.size.x * 0.45
 		var pic := Rect2(from, 0, r.size.x - from, size.y)
 		T.photo(self, tex, S.torn(pic, deep), Color.WHITE if not is_pressed() else Color(0.75, 0.75, 0.75), 1.0 + 0.02 * (1.0 + sin(t * 0.3)) + hot * 0.05, cy, 0.5)
 		# dark earth under the word, into the photo
-		draw_polygon(PackedVector2Array([Vector2(from - 2.0, 0), Vector2(from + pic.size.x * 0.5, 0), Vector2(from + pic.size.x * 0.34, size.y), Vector2(from - 2.0, size.y)]), PackedColorArray([dark, Color(dark, 0.0), Color(dark, 0.0), dark]))
+		draw_polygon(PackedVector2Array([Vector2(from - 2.0, 0), Vector2(from + pic.size.x * 0.6, 0), Vector2(from + pic.size.x * 0.44, size.y), Vector2(from - 2.0, size.y)]), PackedColorArray([dark, Color(dark, 0.0), Color(dark, 0.0), dark]))
 		draw_rect(Rect2(0, 0, 9.0 + hot * 8.0, size.y), tone if hot < 0.5 else S.GOLD)
 		var m := minf(size.y * 0.34, 70.0)
 		_mark(Vector2(44.0 + m, size.y * 0.5), m, tone)

@@ -283,6 +283,7 @@ func step(dt: float) -> void:
 		_ride(b, dt)
 		_where(b, dt)
 	_bumps()
+	_judge()
 	_rank()
 	if rule != "free":
 		_ending(dt)
@@ -729,29 +730,61 @@ func _lap(b: Bike) -> void:
 		events.append(["lap", b.id, [b.laps_done.size(), secs, best]])
 		return
 	var finished := b.laps_done.size() >= laps
-	if rule == "ko" and not finished and ko_judge:
-		# the last one still riding to come over the line goes home
-		var riding: Array = bikes.filter(func(o): return not o.out)
-		var through: int = riding.filter(func(o): return o.laps_done.size() >= b.laps_done.size()).size()
-		if through >= riding.size() - 1 and riding.size() > 2:
-			for o in riding:
-				if o.laps_done.size() < b.laps_done.size():
-					_knock(o)
 	if finished:
 		_finish(b)
 	else:
 		events.append(["lap", b.id, [b.laps_done.size(), secs, best]])
 
-func _knock(b: Bike) -> void:
+## Knockout: each lap the last one still riding to come over the line goes home, until two are left for the last
+## laps. Online the judge waits a moment, so a rival whose message is still on its way is not put out unjustly.
+func _judge() -> void:
+	if rule != "ko" or not ko_judge or done:
+		return
+	var riding: Array = bikes.filter(func(o): return not o.out and not o.gone)
+	var lap_no := out_count + 1
+	if riding.size() <= 2 or lap_no >= laps:
+		return
+	var home_n: int = riding.filter(func(o): return o.laps_done.size() >= lap_no).size()
+	if home_n < riding.size() - 1:
+		return
+	if ko_seen_t < 0.0:
+		ko_seen_t = t
+	if t < ko_seen_t + (KO_WAIT if net else 0.0):
+		return
+	ko_seen_t = -1.0
+	var last: Bike = null
+	for o in riding:
+		if last == null or _line_t(o, lap_no) > _line_t(last, lap_no):
+			last = o
+	_knock(last, t)
+
+func _line_t(b: Bike, lap_no: int) -> float:
+	return b.lap_t0 if b.laps_done.size() >= lap_no else INF
+
+const KO_WAIT := 0.35
+var ko_seen_t := -1.0
+var ko_log: Array = []      # who went home and when: [[id, time], ...]; online the judge's phone tells the others
+
+## Another phone's word on who is out.
+func net_ko(list: Array) -> void:
+	for i in range(ko_log.size(), mini(list.size(), bikes.size() - 1)):
+		var m = list[i]
+		if not (m is Array) or m.size() < 2 or int(m[0]) < 0 or int(m[0]) >= bikes.size() or bikes[int(m[0])].out:
+			return
+		_knock(bikes[int(m[0])], float(m[1]))
+
+func _knock(b: Bike, at: float) -> void:
 	b.out = true
 	out_count += 1
 	b.place = bikes.size() - out_count + 1
-	b.finish_time = t
+	b.finish_time = at
+	ko_log.append([b.id, snappedf(at, 0.01)])
 	events.append(["knocked", b.id, b.place])
 
 func _finish(b: Bike) -> void:
 	b.finished = true
-	b.finish_time = t
+	if not done:      # after the end the time worked out for it stands
+		b.finish_time = t
 	finish_count += 1
 	events.append(["finish", b.id, finish_count])
 
@@ -759,6 +792,8 @@ func lap_of(b: Bike) -> int:
 	return clampi(b.laps_done.size(), 0, laps)
 
 func _rank() -> void:
+	if done:      # the order of the result card does not move any more
+		return
 	var order: Array = bikes.filter(func(b): return not b.out)
 	order.sort_custom(_before)
 	for i in order.size():
@@ -811,6 +846,10 @@ func _end_race() -> void:
 		if not b.finished and not b.out:
 			var left: float = float(laps * int(track.n)) - b.prog
 			b.finish_time = t + maxf(left, 0.0) * float(track.step) / (b.top * 0.78)
+	var order: Array = bikes.filter(func(b): return not b.out)
+	order.sort_custom(func(a, b): return b.gone if a.gone != b.gone else (a.finish_time < b.finish_time or (a.finish_time == b.finish_time and a.id < b.id)))
+	for i in order.size():
+		order[i].place = i + 1
 	events.append(["over", -1, 0])
 
 # ---------- bikes against bikes ----------
@@ -926,9 +965,9 @@ func net_pack() -> Array:
 	var out: Array = []
 	for id in owned:
 		var b: Bike = bikes[id]
-		var bits := (1 if b.air else 0) | (2 if b.crash_t > 0.0 else 0) | (4 if b.boosting else 0) | (8 if b.finished else 0) | (16 if b.out else 0) | (32 if b.in_gas else 0)
+		var bits := (1 if b.air else 0) | (2 if b.crash_t > 0.0 else 0) | (4 if b.boosting else 0) | (8 if b.finished else 0) | (32 if b.in_gas else 0)
 		out.append([id, snappedf(b.pos.x, 0.01), snappedf(b.pos.y, 0.01), snappedf(b.y, 0.01), snappedf(wrapf(b.a, -PI, PI), 0.001), snappedf(b.vel.x, 0.01), snappedf(b.vel.y, 0.01),
-			snappedf(b.vy, 0.01), snappedf(b.pitch, 0.01), b.lap, bits, b.trick, snappedf(b.trick_t, 0.01), b.laps_done.size(), snappedf(b.finish_time, 0.001), snappedf(b.slide * b.slide_dir, 0.01), snappedf(b.in_steer, 0.01), snappedf(b.trick_dir, 1.0)])
+			snappedf(b.vy, 0.01), snappedf(b.pitch, 0.01), b.lap, bits, b.trick, snappedf(b.trick_t, 0.01), b.laps_done.size(), snappedf(b.finish_time, 0.001), snappedf(b.slide * b.slide_dir, 0.01), snappedf(b.in_steer, 0.01), snappedf(b.trick_dir, 1.0), snappedf(b.lap_t0, 0.001)])
 	return out
 
 func net_apply(list: Array) -> void:
@@ -963,6 +1002,7 @@ func net_apply(list: Array) -> void:
 		b.in_gas = bits & 32 != 0
 		b.trick = clampi(int(m[11]), -1, TRICKS.size() - 1)
 		b.trick_t = float(m[12])
+		b.lap_t0 = float(m[18]) if m.size() > 18 else t
 		while b.laps_done.size() < clampi(int(m[13]), 0, 99):
 			b.laps_done.append(0.0)
 		b.slide = absf(float(m[15]))
@@ -972,8 +1012,6 @@ func net_apply(list: Array) -> void:
 		if bits & 8 and not b.finished:
 			_finish(b)
 			b.finish_time = float(m[14])
-		if bits & 16 and not b.out:
-			_knock(b)
 
 func _remote(b: Bike, dt: float) -> void:
 	b.n_age += dt

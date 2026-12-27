@@ -11,12 +11,12 @@ New game: no old menus. Every action and where it lives:
 | Play / resume a saved cup | LANDING: PLAY (reads RESUME + "Canyon Cup  Race 2/3" when a cup is saved; else the last mode) |
 | Championship (six cups) | LANDING > RIDE > CHAMPIONSHIP > tap a trophy on the mountain > START |
 | Single Race | LANDING > RIDE > SINGLE RACE > COURSE (◀ ▶ region, tap a card) > START |
-| Knockout | the "Race type" button on COURSE |
+| Knockout | the flag button on COURSE (LAPS / KNOCKOUT) |
 | Practice (ghost, medals, Training Ground) | LANDING > RIDE > PRACTICE > COURSE (your best and the next medal's time) > START |
 | 2 people, one screen | LANDING > MULTIPLAYER > SAME SCREEN > COURSE > START |
 | Online: host a table | LANDING > MULTIPLAYER > HOST ONLINE > COURSE > START > the shared table lobby |
 | Online: join by code | LANDING > MULTIPLAYER > JOIN ONLINE > the shared table lobby |
-| Race speed (Easy / Normal / Hard) | COURSE: the "Race speed" button (steps on a tap); also Options. A cup sets its own |
+| Race speed (Easy / Normal / Hard) | COURSE: the speedometer button (steps on a tap); also Options. A cup sets its own |
 | Accelerate by itself, balance help, ghost, your name | Options |
 | Wear what you own (Garage) | LANDING: the bike > GARAGE (tap a thing: it is on) |
 | Get something new (Shop) | LANDING: the stall > SHOP (one button: BUY n / GET IT / EARN IT / ALREADY YOURS) |

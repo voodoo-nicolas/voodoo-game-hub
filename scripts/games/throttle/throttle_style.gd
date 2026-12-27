@@ -189,9 +189,30 @@ class RaceButton extends Button:
 				draw_rect(Rect2(8.0, s.y - 5.0, s.x - deep - 8.0, 5.0), edge if not on else S.GOLD)
 			_words(Rect2(16.0, 0, s.x - deep - 24.0, s.y), fs, Color.WHITE if not disabled else Color(1, 1, 1, 0.45), 3.0)
 		else:
-			_words(Rect2(0, 0, s.x, s.y), fs, (S.accent(skull) if hot or down else Color.WHITE) if not disabled else Color(1, 1, 1, 0.4), -1.0)
+			_words(Rect2(0, 0, s.x, s.y), fs, (S.GOLD if on else (S.accent(skull) if hot or down else Color.WHITE)) if not disabled else Color(1, 1, 1, 0.4), -1.0)
 			if on:
 				S.tread(self, Rect2(s.x * 0.14, s.y - 15.0, s.x * 0.72, 14.0), S.accent(skull))
+
+	## The size of letter its word gets (kind "side").
+	func fits() -> int:
+		var fs := mini(fs_max, int(size.y * (0.5 if sub == "" else 0.39)))
+		var room := size.x - minf(size.y * 0.32, size.x * 0.08) - 32.0
+		while fs > 12 and S.wide(self, word, fs) + (0.0 if glyph == "" else 1.15) * fs > room:
+			fs -= 1
+		return fs
+
+	## A speedometer (how fast) or a chequered flag (what kind of race) in front of the word.
+	func _sign(at: Vector2, r: float, col: Color) -> void:
+		if glyph == "speed":
+			draw_arc(at + Vector2(0, r * 0.25), r * 0.8, PI * 0.95, PI * 2.05, 20, col, r * 0.2, true)
+			draw_line(at + Vector2(0, r * 0.25), at + Vector2(r * 0.42, -r * 0.24), S.GOLD, r * 0.2, true)
+			draw_circle(at + Vector2(0, r * 0.25), r * 0.17, S.GOLD)
+		else:
+			draw_line(at + Vector2(-r * 0.75, -r * 0.8), at + Vector2(-r * 0.75, r * 0.85), col, r * 0.16)
+			for row in 3:
+				for c in 4:
+					if (row + c) % 2 == 0:
+						draw_rect(Rect2(at + Vector2(-r * 0.67 + c * r * 0.38, -r * 0.8 + row * r * 0.36), Vector2(r * 0.38, r * 0.36)), col)
 
 	func _words(r: Rect2, fs: int, col: Color, edge: float) -> void:
 		var gk := 1.05 if glyph == "coin" else (1.15 if glyph != "" else 0.0)
@@ -206,6 +227,8 @@ class RaceButton extends Button:
 			S.text(self, Vector2(r.position.x, r.position.y + r.size.y * 0.85), sub, int(r.size.y * 0.21), Color(col, 0.85), r.size.x, HORIZONTAL_ALIGNMENT_CENTER, edge)
 		if glyph == "coin":
 			S.coin(self, Vector2(x + fs * 0.42, y - fs * 0.34), fs * 0.42)
+		elif glyph in ["speed", "flag"]:
+			_sign(Vector2(x + fs * 0.45, y - fs * 0.34), fs * 0.5, col)
 		elif glyph != "":
 			draw_string(get_theme_default_font(), Vector2(x, y), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 		S.text(self, Vector2(x + gw, y), word, fs, col, -1.0, HORIZONTAL_ALIGNMENT_LEFT, edge)

@@ -19623,5 +19623,22 @@
  "Motocross grew out of cross-country 'scrambles' held in Britain in the 1920s.": "El motocross nació de las carreras campo a través llamadas 'scrambles', celebradas en Gran Bretaña en los años 1920.",
  "The 'holeshot' is the lead into the first bend. It matters because passing on a narrow, rough track is hard.": "El 'holeshot' es llegar primero a la primera curva. Importa porque adelantar en una pista estrecha y bacheada es difícil.",
  "Knobbly tyres bite because their blocks sink into soft ground and push against it.": "Los neumáticos de tacos agarran porque sus tacos se hunden en el suelo blando y empujan contra él.",
- "Landing on a downhill slope is softer than landing on the flat: the ground falls away with you, so the bike stops falling more slowly.": "Aterrizar en una bajada es más suave que en llano: el suelo cae contigo, así que la moto se frena de forma más gradual."
+ "Landing on a downhill slope is softer than landing on the flat: the ground falls away with you, so the bike stops falling more slowly.": "Aterrizar en una bajada es más suave que en llano: el suelo cae contigo, así que la moto se frena de forma más gradual.",
+ "Moxie": null,
+ "THR_TOUCH": null,
+ "Rusty": null,
+ "(tricks %d)": "(trucos %d)",
+ "THR_TRACK": null,
+ "THR_SECS": null,
+ " + COMMON + ": null,
+ "#define LIGHT\n": null,
+ "#define MIDDLE\nrender_mode": null,
+ "Cactus_3": null,
+ "BirchTree_Dead_Snow_1": null,
+ "seats|%d": null,
+ "Bike": "Moto",
+ "Rider": "Piloto",
+ "THR_QUALITY": null,
+ "bike|": null,
+ "rider|%s|%s": null
 }

@@ -117,7 +117,7 @@ def land():
     dirt_ = band(rng.standard_normal(n), lambda f: bump(f, 480, 330)); dirt_ /= np.abs(dirt_).max()
     rattle = band(rng.standard_normal(n), lambda f: bump(f, 2300, 800)); rattle /= np.abs(rattle).max()
     second = np.where(t > 0.045, np.exp(-(t - 0.045) * 22), 0)
-    x = thud + 0.6 * dirt_ * np.exp(-t * 20) + 0.4 * dirt_ * second + 0.16 * rattle * np.exp(-t * 26) * (0.5 + 0.5 * np.sin(2 * np.pi * 31 * t))
+    x = thud + 1.1 * dirt_ * np.exp(-t * 20) + 0.7 * dirt_ * second + 0.32 * rattle * np.exp(-t * 26) * (0.5 + 0.5 * np.sin(2 * np.pi * 31 * t))
     return fade(norm(x, -16), 0.001, 0.15)
 
 

@@ -34,7 +34,7 @@ const TIPS := [
 	"Ride round a puddle of mud, even if the way is longer.",
 ]
 const STATS := ["Wins", "Races", "Podiums", "Cups won", "Tricks landed", "Flips landed", "Best jump (points)", "Lap medals", "Practice laps", "Holeshots", "Rocket starts", "Clean wins", "Knockouts won", "2-player races", "Online races", "Online wins", "Coins earned", "Bikes bought"]
-const NO_TIER_BADGES := ["Podiums", "Flips landed", "Best jump (points)", "Lap medals", "Practice laps", "Holeshots", "Rocket starts", "Clean wins", "Knockouts won", "2-player races", "Online races", "Online wins", "Coins earned", "Bikes bought"]
+const NO_TIER_BADGES := ["Tricks landed", "Podiums", "Flips landed", "Best jump (points)", "Lap medals", "Practice laps", "Holeshots", "Rocket starts", "Clean wins", "Knockouts won", "2-player races", "Online races", "Online wins", "Coins earned", "Bikes bought"]
 
 const ACHIEVEMENTS := [
 	{"id": "first_win", "icon": "🏁", "title": "First Across", "key": "Wins", "at": 1, "xp": 30},
