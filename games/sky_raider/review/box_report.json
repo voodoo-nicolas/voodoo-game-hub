@@ -1,6 +1,6 @@
 {
- "hash": "aa87da37bcbc9341",
- "date": "2026-12-23",
+ "hash": "a08959bfc55215b8",
+ "date": "2026-12-26",
  "screens": [
   {
    "id": "landing",
@@ -40,16 +40,16 @@
   },
   {
    "id": "play",
-   "boxes": 1,
-   "names": [
-    "@PanelContainer@427 (PanelContainer)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "pause",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@447 (PanelContainer)"
+   ],
    "run": "phone 405x720"
   },
   {
@@ -62,9 +62,9 @@
    "id": "over",
    "boxes": 3,
    "names": [
-    "@PanelContainer@85 (PanelContainer)",
+    "@PanelContainer@84 (PanelContainer)",
     "CONTINUE  ❤ 1 (Button)",
-    "@PanelContainer@456 (PanelContainer)"
+    "@PanelContainer@463 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -72,9 +72,9 @@
    "id": "over_out",
    "boxes": 3,
    "names": [
-    "@PanelContainer@85 (PanelContainer)",
+    "@PanelContainer@84 (PanelContainer)",
     "Play Again (Button)",
-    "@PanelContainer@456 (PanelContainer)"
+    "@PanelContainer@463 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -114,33 +114,29 @@
    "id": "play",
    "boxes": 1,
    "names": [
-    "@PanelContainer@423 (PanelContainer)"
+    "@PanelContainer@447 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "pause",
-   "boxes": 1,
-   "names": [
-    "@PanelContainer@423 (PanelContainer)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "play_classic",
-   "boxes": 1,
-   "names": [
-    "@PanelContainer@430 (PanelContainer)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "over",
    "boxes": 3,
    "names": [
-    "@PanelContainer@85 (PanelContainer)",
+    "@PanelContainer@84 (PanelContainer)",
     "CONTINUE  ❤ 1 (Button)",
-    "@PanelContainer@440 (PanelContainer)"
+    "@PanelContainer@456 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -148,9 +144,9 @@
    "id": "over_out",
    "boxes": 3,
    "names": [
-    "@PanelContainer@85 (PanelContainer)",
+    "@PanelContainer@84 (PanelContainer)",
     "Play Again (Button)",
-    "@PanelContainer@440 (PanelContainer)"
+    "@PanelContainer@456 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -190,14 +186,16 @@
    "id": "play",
    "boxes": 1,
    "names": [
-    "@PanelContainer@418 (PanelContainer)"
+    "@PanelContainer@432 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "pause",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@432 (PanelContainer)"
+   ],
    "run": "PC 1540x720"
   },
   {
@@ -210,9 +208,9 @@
    "id": "over",
    "boxes": 3,
    "names": [
-    "@PanelContainer@85 (PanelContainer)",
+    "@PanelContainer@84 (PanelContainer)",
     "CONTINUE  ❤ 1 (Button)",
-    "@PanelContainer@448 (PanelContainer)"
+    "@PanelContainer@456 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
@@ -220,9 +218,9 @@
    "id": "over_out",
    "boxes": 3,
    "names": [
-    "@PanelContainer@85 (PanelContainer)",
+    "@PanelContainer@84 (PanelContainer)",
     "Play Again (Button)",
-    "@PanelContainer@448 (PanelContainer)"
+    "@PanelContainer@456 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

@@ -80,7 +80,7 @@ static func _driver(w, st: SurfaceTool, x: float, y: float, z: float, col: Color
 		w.rbox(st, w.at(x, y + 0.46, z - 0.165), Vector3(0.34, 0.26, 0.05), col, 0.02)
 		w.cyl(st, w.at(x, y + 0.68, z + 0.02), 0.13, 0.13, 0.14, DARK, 8)
 		for sx in [-1.0, 1.0]:
-			w.ball(st, w.at(x + sx * 0.33, y + 0.6, z + 0.03), 0.17, col, 6, 4)
+			w.ball(st, w.at(x + sx * 0.33, y + 0.6, z + 0.03), 0.17, col, 14, 8)
 			if arms:
 				var elbow := Vector3(x + sx * 0.45, y + 0.3, z - 0.28)
 				var hand := Vector3(x + sx * 0.22, y + 0.44, z - 0.6)
@@ -88,10 +88,12 @@ static func _driver(w, st: SurfaceTool, x: float, y: float, z: float, col: Color
 				w.rod(st, elbow, hand, 0.09, suit, 6, 0.08)
 				w.ball(st, w.at(elbow.x, elbow.y, elbow.z), 0.1, suit, 5, 3)
 				w.ball(st, w.at(hand.x, hand.y, hand.z), 0.12, DARK, 6, 4)
+		if _who == "pirate" and not skull:
+			_captain(w, st, Vector3(x, y, z))
 	var hc := Vector3(x, y + 1.02, z)
 	if skull:
 		var bone := Color("efe8d2")
-		w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 1.08)), hc), 0.38, bone, 10, 6)
+		w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 1.08)), hc), 0.38, bone, 18, 11)
 		w.rbox(st, w.at(x, y + 0.76, z - 0.16), Vector3(0.4, 0.22, 0.34), bone.darkened(0.06), 0.07)
 		for sx in [-1.0, 1.0]:
 			w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 1.15, 0.6)), hc + Vector3(sx * 0.15, 0.03, -0.35)), 0.11, Color("0a0a0a"), 6, 4)
@@ -102,10 +104,10 @@ static func _driver(w, st: SurfaceTool, x: float, y: float, z: float, col: Color
 		_head(w, st, hc, col, suit)
 	else:
 		var helmet := col.lightened(0.06)
-		w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.96, 1.08)), hc), 0.38, helmet, 12, 7)
+		w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.96, 1.08)), hc), 0.38, helmet, 20, 12)
 		# the visor wraps the front; the stripe runs over the top from brow to neck; a chin bar under it
-		w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.5, 0.9)), hc + Vector3(0, 0.04, -0.14)), 0.345, GLASS, 10, 5)
-		w.ball(st, Transform3D(Basis.from_scale(Vector3(0.22, 0.975, 1.09)), hc + Vector3(0, 0.012, 0)), 0.385, Color("ffffff"), 8, 7)
+		w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.5, 0.9)), hc + Vector3(0, 0.04, -0.14)), 0.345, GLASS, 20, 10)
+		w.ball(st, Transform3D(Basis.from_scale(Vector3(0.22, 0.975, 1.09)), hc + Vector3(0, 0.012, 0)), 0.385, Color("ffffff"), 10, 14)
 		w.rbox(st, w.at(x, y + 0.84, z - 0.3), Vector3(0.42, 0.14, 0.2), helmet.darkened(0.2), 0.06)
 
 ## The head of a racer who is not in a helmet; `h` = its middle, it looks towards -z.
@@ -123,7 +125,7 @@ static func _head(w, st: SurfaceTool, h: Vector3, col: Color, suit: Color) -> vo
 			w.cyl(st, w.at(h.x, h.y + 0.28, h.z), 0.025, 0.025, 0.24, DARK, 5)
 			w.ball(st, w.at(h.x, h.y + 0.56, h.z), 0.08, Color("ff4a3a"), 7, 4)
 		"panda":
-			w.ball(st, Transform3D(Basis.from_scale(Vector3(1.08, 0.98, 1.0)), h), 0.39, Color("f6f6f2"), 12, 7)
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(1.08, 0.98, 1.0)), h), 0.39, Color("f6f6f2"), 20, 12)
 			for sx in [-1.0, 1.0]:
 				w.ball(st, w.at(h.x + sx * 0.29, h.y + 0.3, h.z), 0.14, ink, 8, 5)
 				w.ball(st, Transform3D(Basis(Vector3.BACK, sx * 0.5).scaled(Vector3(0.75, 1.0, 0.5)), h + Vector3(sx * 0.16, 0.06, -0.33)), 0.13, ink, 8, 5)
@@ -131,24 +133,16 @@ static func _head(w, st: SurfaceTool, h: Vector3, col: Color, suit: Color) -> vo
 			w.ball(st, Transform3D(Basis.from_scale(Vector3(1.2, 0.8, 0.8)), h + Vector3(0, -0.13, -0.34)), 0.13, Color("ffffff"), 8, 5)
 			w.ball(st, w.at(h.x, h.y - 0.08, h.z - 0.45), 0.05, ink, 6, 4)
 		"alien":
-			w.ball(st, Transform3D(Basis.from_scale(Vector3(1.05, 1.15, 1.0)), h + Vector3(0, 0.08, 0)), 0.38, Color("7fe04a"), 12, 7)
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(1.05, 1.15, 1.0)), h + Vector3(0, 0.08, 0)), 0.38, Color("7fe04a"), 20, 12)
 			for sx in [-1.0, 1.0]:
 				w.ball(st, Transform3D(Basis(Vector3.BACK, sx * -0.5).scaled(Vector3(0.7, 1.15, 0.5)), h + Vector3(sx * 0.16, 0.06, -0.32)), 0.15, ink, 9, 5)
 				w.ball(st, w.at(h.x + sx * 0.12, h.y + 0.13, h.z - 0.39), 0.035, Color.WHITE, 6, 3)
 				w.rod(st, h + Vector3(sx * 0.12, 0.45, 0), h + Vector3(sx * 0.26, 0.78, 0), 0.025, Color("5ab032"), 5)
 				w.ball(st, w.at(h.x + sx * 0.26, h.y + 0.8, h.z), 0.07, Color("ff6bd0"), 7, 4)
-		"pirate":
-			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.94, 1.0, 0.96)), h), 0.36, skin, 12, 7)
-			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.95, 0.75, 0.8)), h + Vector3(0, -0.2, -0.1)), 0.31, Color("4a2a16"), 9, 5)   # beard
-			w.ball(st, w.at(h.x - 0.13, h.y + 0.05, h.z - 0.33), 0.05, ink, 6, 4)
-			w.rbox(st, w.at(h.x + 0.14, h.y + 0.05, h.z - 0.33), Vector3(0.17, 0.14, 0.05), ink, 0.02)
-			w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.7, 1.0)), h + Vector3(0, 0.22, 0.02)), 0.38, Color("23232e"), 10, 5)
-			for sx in [-1.0, 1.0]:      # the brim, turned up in front
-				w.box(st, Transform3D(Basis(Vector3.UP, sx * 0.55) * Basis(Vector3.RIGHT, -0.35), h + Vector3(sx * 0.25, 0.32, -0.22)), Vector3(0.62, 0.34, 0.07), Color("23232e"))
-			w.box(st, Transform3D(Basis(Vector3.RIGHT, 0.1), h + Vector3(0, 0.3, 0.38)), Vector3(0.8, 0.3, 0.07), Color("23232e"))
-			w.ball(st, w.at(h.x, h.y + 0.34, h.z - 0.4), 0.08, Color("f4f0e0"), 7, 4)
+		"pirate":      # (rebuilt 2026-12-26 at the owner's wish: the hat was two boards, the beard a lump)
+			_pirate(w, st, h)
 		"knight":
-			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.95, 1.1, 1.0)), h), 0.38, Color("c3cad6"), 12, 7)
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.95, 1.1, 1.0)), h), 0.38, Color("c3cad6"), 20, 12)
 			w.rbox(st, w.at(h.x, h.y - 0.1, h.z - 0.24), Vector3(0.5, 0.36, 0.3), Color("aab2c0"), 0.09)
 			w.rbox(st, w.at(h.x, h.y + 0.09, h.z - 0.36), Vector3(0.48, 0.07, 0.08), ink, 0.02)
 			for k in 3:
@@ -156,23 +150,23 @@ static func _head(w, st: SurfaceTool, h: Vector3, col: Color, suit: Color) -> vo
 			for k in 5:                  # the plume
 				w.ball(st, w.at(h.x, h.y + 0.44 - k * 0.035 * k, h.z - 0.12 + k * 0.13), 0.14 - 0.012 * k, col, 7, 4)
 		"astronaut":
-			w.ball(st, w.at(h.x, h.y + 0.02, h.z), 0.45, Color("f4f6fa"), 14, 8)
-			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.95, 0.8, 0.8)), h + Vector3(0, 0.03, -0.17)), 0.37, Color("d98a1a"), 12, 7)
-			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.5, 0.25, 0.3)), h + Vector3(-0.1, 0.17, -0.42)), 0.13, Color("fff0c0"), 7, 4)
+			w.ball(st, w.at(h.x, h.y + 0.02, h.z), 0.45, Color("f4f6fa"), 22, 14)
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.84, 0.72, 0.8)), h + Vector3(0, 0.03, -0.215)), 0.37, Color("d98a1a"), 24, 14)
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.5, 0.25, 0.3)), h + Vector3(-0.1, 0.15, -0.46)), 0.13, Color("fff0c0"), 7, 4)
 			for sx in [-1.0, 1.0]:
 				w.rbox(st, w.at(h.x + sx * 0.44, h.y, h.z), Vector3(0.1, 0.24, 0.24), col, 0.04)
 			w.rbox(st, w.at(h.x, h.y - 0.6, h.z + 0.32), Vector3(0.6, 0.66, 0.2), Color("dfe4ec"), 0.07)
 		"ninja":
-			w.ball(st, h_at(h), 0.38, Color("1b1b27"), 12, 7)
-			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.92, 0.32, 0.7)), h + Vector3(0, 0.05, -0.14)), 0.37, skin, 10, 5)
+			w.ball(st, h_at(h), 0.38, Color("1b1b27"), 22, 14)
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.92, 0.32, 0.7)), h + Vector3(0, 0.05, -0.14)), 0.37, skin, 24, 10)
 			for sx in [-1.0, 1.0]:
 				w.ball(st, w.at(h.x + sx * 0.13, h.y + 0.05, h.z - 0.39), 0.045, ink, 6, 4)
 			w.ring(st, w.at(h.x, h.y + 0.19, h.z), 0.35, 0.06, col, 16, 5)
 			for sx in [-1.0, 1.0]:       # the ends of the band fly behind
 				w.box(st, Transform3D(Basis(Vector3.UP, sx * 0.3) * Basis(Vector3.RIGHT, 0.25), h + Vector3(sx * 0.1, 0.13, 0.6)), Vector3(0.1, 0.025, 0.5), col)
 		"king":
-			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.95, 1.0, 0.96)), h), 0.36, skin, 12, 7)
-			w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.9, 0.8)), h + Vector3(0, -0.21, -0.1)), 0.31, Color("f0eee8"), 9, 5)
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.95, 1.0, 0.96)), h), 0.36, skin, 20, 12)
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.9, 0.8)), h + Vector3(0, -0.21, -0.1)), 0.31, Color("f0eee8"), 18, 10)
 			for sx in [-1.0, 1.0]:
 				w.ball(st, w.at(h.x + sx * 0.13, h.y + 0.05, h.z - 0.33), 0.045, ink, 6, 4)
 			w.cyl(st, w.at(h.x, h.y + 0.17, h.z), 0.34, 0.38, 0.2, GOLD, 14)
@@ -180,7 +174,73 @@ static func _head(w, st: SurfaceTool, h: Vector3, col: Color, suit: Color) -> vo
 				var a := TAU * k / 7.0
 				w.cyl(st, w.at(h.x + cos(a) * 0.35, h.y + 0.35, h.z + sin(a) * 0.35), 0.09, 0.0, 0.24, GOLD, 5)
 				w.ball(st, w.at(h.x + cos(a) * 0.35, h.y + 0.6, h.z + sin(a) * 0.35), 0.045, Color("e23b2e") if k % 2 == 0 else Color("3aa0ff"), 5, 3)
-			w.ball(st, w.at(h.x, h.y + 0.34, h.z), 0.27, Color("8a1530"), 9, 5)
+			w.ball(st, w.at(h.x, h.y + 0.34, h.z), 0.27, Color("8a1530"), 16, 8)
+
+## The pirate captain: a three-cornered hat with a gold edge and the skull and crossbones, a red scarf under it, an
+## eye patch, a braided beard, an earring.
+static func _pirate(w, st: SurfaceTool, h: Vector3) -> void:
+	var skin := Color("e2a878")
+	var ink := Color("0c0c12")
+	var felt := Color("2a2438")
+	var hair := Color("3a1f10")
+	var bone := Color("f6f1e2")
+	var red := Color("c9252b")
+	w.ball(st, Transform3D(Basis.from_scale(Vector3(0.95, 1.0, 0.96)), h), 0.36, skin, 20, 12)
+	w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 0.8)), h + Vector3(0, -0.1, 0.13)), 0.34, hair, 14, 8)
+	w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.42, 1.0)), h + Vector3(0, 0.17, 0)), 0.38, red, 20, 8)      # the scarf
+	for sx in [-1.0, 1.0]:      # its two ends behind
+		B.slab(st, [h + Vector3(0.04 * sx, 0.12, 0.38), h + Vector3(0.16 * sx, 0.1, 0.4), h + Vector3(0.24 * sx, -0.24, 0.5), h + Vector3(0.1 * sx, -0.2, 0.5)], Vector3(0, 0.004, 0.012), red)
+		w.ball(st, w.at(h.x + sx * 0.345, h.y - 0.05, h.z), 0.07, skin, 8, 5)
+	w.ring(st, Transform3D(Basis(Vector3.BACK, PI / 2.0), h + Vector3(-0.38, -0.17, -0.01)), 0.05, 0.014, GOLD, 12, 5)
+	# the face: one eye, a patch on its strap, brows, a nose
+	w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 1.1, 0.5)), h + Vector3(-0.13, 0.02, -0.315)), 0.07, Color.WHITE, 12, 7)
+	w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 1.1, 0.5)), h + Vector3(-0.125, 0.015, -0.345)), 0.036, ink, 10, 5)
+	w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 0.4)), h + Vector3(0.135, 0.02, -0.325)), 0.1, ink, 14, 7)
+	w.ring(st, Transform3D(Basis(Vector3.BACK, 0.36), h + Vector3(0, -0.02, 0)), 0.352, 0.014, ink, 24, 4)
+	w.rbox(st, Transform3D(Basis(Vector3.BACK, 0.22), h + Vector3(-0.14, 0.115, -0.33)), Vector3(0.17, 0.04, 0.05), hair, 0.015)
+	w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.85, 1.1)), h + Vector3(0.0, -0.07, -0.36)), 0.07, skin.lerp(Color("d0604a"), 0.3), 10, 6)
+	# the beard: round the jaw, a moustache of two wings, three braids with gold beads
+	w.ball(st, Transform3D(Basis.from_scale(Vector3(1.04, 0.72, 0.86)), h + Vector3(0, -0.23, -0.07)), 0.34, hair, 18, 9)
+	for sx in [-1.0, 1.0]:
+		w.ball(st, Transform3D(Basis(Vector3.BACK, sx * -0.4) * Basis.from_scale(Vector3(1.9, 0.72, 0.7)), h + Vector3(sx * 0.105, -0.155, -0.355)), 0.068, hair.lightened(0.1), 12, 6)
+		w.rod(st, h + Vector3(sx * 0.2, -0.19, -0.35), h + Vector3(sx * 0.29, -0.13, -0.33), 0.036, hair.lightened(0.1), 7, 0.01)
+	for k in [-1.0, 0.0, 1.0]:
+		var top := h + Vector3(k * 0.13, -0.36, -0.27 + 0.05 * absf(k))
+		var tip := top + Vector3(k * 0.03, -0.18 + 0.04 * absf(k), -0.03)
+		w.rod(st, top, tip, 0.075, hair, 8, 0.03)
+		w.ball(st, w.at(tip.x, tip.y + 0.02, tip.z), 0.036, GOLD, 8, 5)
+	# the hat: a round crown, the brim turned up on three sides with its corners at the ears and behind
+	w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.86, 1.0)), h + Vector3(0, 0.24, 0.02)), 0.36, felt, 20, 10)
+	B.tricorn(w, st, h + Vector3(0, 0.17, 0.02), felt, GOLD)
+	# the skull and crossbones on the front
+	var m := h + Vector3(0, 0.4, -0.475)
+	for sx in [-1.0, 1.0]:
+		w.rod(st, m + Vector3(sx * -0.14, -0.1, 0.0), m + Vector3(sx * 0.14, 0.06, 0.0), 0.02, bone, 6)
+		for e in [Vector3(sx * -0.14, -0.1, 0), Vector3(sx * 0.14, 0.06, 0)]:
+			w.ball(st, w.at(m.x + e.x, m.y + e.y, m.z), 0.032, bone, 7, 4)
+	w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.95, 0.55)), m + Vector3(0, 0.02, -0.015)), 0.09, bone, 14, 8)
+	w.rbox(st, w.at(m.x, m.y - 0.07, m.z - 0.02), Vector3(0.09, 0.06, 0.05), bone, 0.015)
+	for sx in [-1.0, 1.0]:
+		w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 1.1, 0.5)), m + Vector3(sx * 0.036, 0.015, -0.058)), 0.024, ink, 8, 4)
+
+## What the captain wears below the beard: a frilled collar, gold on the coat, and a parrot on one shoulder.
+static func _captain(w, st: SurfaceTool, o: Vector3) -> void:
+	var white := Color("f4f0e6")
+	for k in 3:
+		w.ball(st, Transform3D(Basis.from_scale(Vector3(1.5 - k * 0.3, 0.7, 0.6)), o + Vector3(0, 0.62 - k * 0.07, -0.19 - k * 0.012)), 0.085, white, 10, 6)
+	for sx in [-1.0, 1.0]:
+		w.rbox(st, w.at(o.x + sx * 0.2, o.y + 0.38, o.z - 0.18), Vector3(0.03, 0.46, 0.03), GOLD, 0.01)
+		w.cyl(st, w.at(o.x + sx * 0.34, o.y + 0.7, o.z + 0.03), 0.17, 0.12, 0.05, GOLD, 14)
+	var p := o + Vector3(-0.4, 0.88, 0.05)
+	var green := Color("1fae54")
+	w.ball(st, Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis.from_scale(Vector3(0.85, 1.3, 0.95)), p), 0.11, green, 12, 8)
+	w.ball(st, w.at(p.x, p.y + 0.17, p.z - 0.05), 0.085, Color("e4362c"), 12, 7)
+	w.rod(st, p + Vector3(0, 0.17, -0.12), p + Vector3(0, 0.12, -0.19), 0.036, Color("ffc21e"), 7, 0.008)
+	w.rod(st, p + Vector3(0, -0.08, 0.06), p + Vector3(0, -0.3, 0.2), 0.05, Color("2b6be0"), 6, 0.02)
+	for sx in [-1.0, 1.0]:
+		w.ball(st, w.at(p.x + sx * 0.055, p.y + 0.19, p.z - 0.105), 0.022, Color.WHITE, 7, 4)
+		w.ball(st, w.at(p.x + sx * 0.062, p.y + 0.19, p.z - 0.123), 0.012, Color("0c0c12"), 6, 3)
+		w.ball(st, Transform3D(Basis(Vector3.RIGHT, 0.45) * Basis.from_scale(Vector3(0.35, 1.2, 0.8)), p + Vector3(sx * 0.09, -0.01, 0.03)), 0.09, Color("2b6be0"), 9, 6)
 
 static func h_at(h: Vector3) -> Transform3D:
 	return Transform3D(Basis.IDENTITY, h)

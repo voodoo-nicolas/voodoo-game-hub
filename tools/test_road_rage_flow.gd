@@ -42,6 +42,15 @@ func _drive(place: int = 0) -> void:
 			g.engine.kart(ids[i]).finished = true
 	g._show_result()
 
+func _menu_of(at: Node) -> Node:
+	var todo: Array = [at]
+	while not todo.is_empty():
+		var n: Node = todo.pop_back()
+		if n.has_method("_refresh_garage"):
+			return n
+		todo.append_array(n.get_children())
+	return null
+
 func _new_game() -> void:
 	if g != null:
 		g.queue_free()
@@ -122,9 +131,26 @@ func _run() -> void:
 	ok(g.buy("racer", "robot") and g.worn("racer") == "robot" and g.coins() == 100, "a racer is bought with coins")
 	ok(not g.buy("racer", "king") and not g.buy("trail", "rainbow") and not g.buy("car", "dragon"), "earned items are not for sale")
 	g.HomeKit.access_test = 1
-	ok(g.owns("trail", "sparks") and g.owns("car", "saucer") and not g.owns("racer", "king") and not g.owns("trail", "rainbow"), "a subscriber wears what has a price, never what must be earned")
-	g.choose("trail", "sparks")
-	ok(g.worn("trail") == "sparks", "a subscriber wears it")
+	ok(not g.owns("trail", "sparks") and not g.owns("car", "saucer"), "a subscriber's Garage has only what was taken from the Shop")
+	var before: int = g.coins()
+	ok(g.buy("trail", "sparks") and g.worn("trail") == "sparks" and g.coins() == before, "a subscriber takes it for nothing and wears it")
+	ok(g.owns("trail", "sparks") and not g.owns("car", "saucer") and not g.buy("racer", "king") and not g.buy("trail", "rainbow"), "one thing taken is one thing owned; earned things are not given away")
+	var kind_menu = _menu_of(g)
+	ok(kind_menu != null, "the menu is there")
+	if kind_menu != null:
+		ok(kind_menu._owned("car") == ["kart"] and kind_menu._owned("trail") == ["none", "sparks"], "the Garage lists what is owned (%s, %s)" % [kind_menu._owned("car"), kind_menu._owned("trail")])
+		for door in ["Garage", "Shop"]:
+			ok(kind_menu.screens["landing"].find_child(door, true, false) != null, "the Landing has a door to the %s" % door)
+		ok(kind_menu.screens["garage"].find_child("Go", true, false) == null, "no shop inside the Garage")
+	for kind in Unlocks.KINDS:
+		ok(Unlocks.wares(kind).all(func(it): return it.has("need") or int(it.price) > 0) and not Unlocks.wares(kind).is_empty(), "the Shop shows only what there is to get (%s)" % kind)
+	# a subscriber's choice from before the Shop had to be asked stays theirs
+	g.prefs.car = "duck"
+	g._check_prefs()
+	ok(g.owns("car", "duck") and g.worn("car") == "duck", "what was worn before is kept")
+	g.prefs.car = "kart"
+	var mg: Dictionary = g._merge_progress({"got": ["car:duck"]}, {"got": ["trail:sparks"]})
+	ok(mg.got.size() == 2, "two devices: everything taken is kept")
 	g.HomeKit.access_test = 0
 	ok(g.worn("trail") == "none" and g.worn("racer") == "robot", "the subscription ends: back to what is their own (%s, %s)" % [g.worn("trail"), g.worn("racer")])
 	# Time Trial: the run is kept and drives again exactly
