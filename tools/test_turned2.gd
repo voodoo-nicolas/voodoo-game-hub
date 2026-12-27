@@ -124,6 +124,7 @@ func _test_chapters() -> void:
 	if not "resume" in OS.get_cmdline_user_args():                # -- new gaze | -- new resume: one half each
 		await _test_gaze()
 	if not "gaze" in OS.get_cmdline_user_args():
+		_test_v1_save()
 		await _test_act2_resume()
 	await _test_esc()
 	world.discard = true
@@ -211,6 +212,36 @@ func _test_gaze() -> void:
 		var e := EngineScript.new()
 		e.from_dict(JSON.parse_string(JSON.stringify(world.engine.to_dict())))
 		check(e.path == way and e.ingredients == world.engine.ingredients and e.with_her == "witness", "%s: the save brings it back" % way)
+
+## A story played to the end of pack v1 (the door of the house in the vines, "To be continued"): the next pack opens that door.
+func _test_v1_save() -> void:
+	world.jump_to("road")
+	for i in 120:                                                 # (the test moves the time by hand here)
+		if not (world.area.id == "night_road" and world.mode in ["play", "dialogue"]):
+			_step()
+	check(world.area.id == "night_road", "v1 save: on the night road")
+	var e: RefCounted = world.engine
+	for f in ["walk1", "walk2", "walk3", "gate", "branch", "house", "house_reached"]:
+		e.set_flag(f)
+	e.add_journal("house")
+	e.set_mission("priest_in")
+	var door: Dictionary = world.area.interact("priest_door")
+	e.pos = Vector2(door["pos"].x, door["pos"].z)
+	world.player.position = Vector3(e.pos.x, world.player.position.y, e.pos.y)
+	world.save_game()
+	var d: Dictionary = Save.read()
+	for k in ["path", "ingredients", "with_her"]:                 # pack v1 did not know these
+		d["state"].erase(k)
+	d.erase("dialogue")
+	Save.SaveUtil.write(Save.PATH, d)
+	check(world.resume(), "v1 save: a finished story of pack v1 resumes")
+	check(world.area.id == "night_road" and world.mode == "play" and "priest_door" in world._way_ids(), "v1 save: at the door, and the door is marked")
+	world._interact(world.area.interact("priest_door"))
+	_press(12)                                                   # what she says at the door
+	for i in 240:
+		if not (world.area.id == "priest_house" and world.mode in ["play", "dialogue"]):
+			_step()
+	check(world.area.id == "priest_house" and world.mode in ["play", "dialogue"], "v1 save: the door leads into the new part (%s, %s)" % [world.area.id, world.mode])
 
 ## Saved in the middle of each new scene: Resume comes back to the same line, with the same people there.
 func _test_act2_resume() -> void:
