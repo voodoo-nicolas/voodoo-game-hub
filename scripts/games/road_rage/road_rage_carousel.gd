@@ -4,7 +4,7 @@ extends RefCounted
 ## owner's reference pictures ("make them look like a professional race would look"):
 ## LANDING (PLAY, RACES, MULTIPLAYER, 🏆 ⚙, Garage) -> RACES (three photo panels) -> CHAMPIONSHIP (the shelf of ten
 ## trophies, the cup's races as photo cards) or TRACK (a region's tracks as photo cards) -> START.
-## GARAGE: your kart on the turntable, four rows ‹ › through what you own -> SHOP: everything there is, as plates.
+## GARAGE: your kart on the turntable, four rows ‹ › through what you own. SHOP (its own button on the Landing): what there is to get, as plates.
 ## Records, Options, How to Play and Pause are the kit's own cards. Thread: the chequered flag.
 ## Look: road_rage_style.gd · drawn parts: road_rage_tiles.gd · pictures: tools/bake_road_rage.gd.
 
@@ -254,6 +254,41 @@ class CarIcon extends Control:
 			draw_string_outline(font, at, label, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, 6, Color(0, 0, 0, 0.9))
 			draw_string(font, at, label, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color.WHITE)
 
+## The Landing's Shop button: a little store front with a striped awning and a coin on its window.
+class ShopIcon extends Control:
+	var label := ""
+
+	func _draw() -> void:
+		var s := minf(size.x, size.y)
+		if s < 8.0:
+			return
+		var k := s * 0.5
+		draw_set_transform(size / 2.0 + Vector2(0, -s * (0.1 if label != "" else 0.0)), 0.0, Vector2(k, k))
+		draw_rect(Rect2(-0.84, -0.34, 1.68, 0.96), INK)
+		draw_rect(Rect2(-0.77, -0.3, 1.54, 0.85), Color("f3e3c3"))
+		draw_rect(Rect2(-0.66, -0.06, 0.8, 0.5), INK)
+		draw_rect(Rect2(-0.61, -0.01, 0.7, 0.4), Color("8fdcff"))
+		draw_rect(Rect2(0.24, -0.06, 0.42, 0.61), INK)
+		draw_rect(Rect2(0.29, -0.01, 0.32, 0.56), Color("3a6fd0"))
+		draw_circle(Vector2(0.54, 0.29), 0.035, GOLD)
+		S.coin(self, Vector2(-0.26, 0.19), 0.2)
+		# the awning: five stripes, each with a round end
+		draw_rect(Rect2(-0.97, -0.8, 1.94, 0.56), INK)
+		for i in 5:
+			draw_circle(Vector2(-0.72 + i * 0.36, -0.24), 0.23, INK)
+		for i in 5:
+			var c := Color("e5392f") if i % 2 == 0 else Color("fbfbfb")
+			draw_circle(Vector2(-0.72 + i * 0.36, -0.24), 0.175, c)
+			draw_rect(Rect2(-0.9 + i * 0.36, -0.74, 0.36, 0.5), c)
+		draw_rect(Rect2(-0.9, -0.74, 1.8, 0.09), Color(1, 1, 1, 0.3))
+		draw_set_transform(Vector2.ZERO)
+		if label != "":
+			var font := get_theme_default_font()
+			var fs := int(clampf(s * 0.2, 13.0, 22.0))
+			var at := Vector2(0, size.y / 2.0 + s * 0.5 - 2.0)
+			draw_string_outline(font, at, label, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, 6, Color(0, 0, 0, 0.9))
+			draw_string(font, at, label, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color.WHITE)
+
 ## The arrows beside the Garage's turntable and the track picture: a bold gold chevron with a
 ## dark edge that nudges the way it points (before the look pass: the text glyphs ◀ ▶).
 class Chevron extends Control:
@@ -333,7 +368,6 @@ class Menu extends Base:
 	var car_arrows: Array = []
 	var plates                    # T.Plates
 	var wear                      # T.WearRows
-	var shop_btn: Button
 	var play_btn: Button
 	var race_btn: Button
 	var duo_btn: Button
@@ -425,6 +459,16 @@ class Menu extends Base:
 		garage_btn.add_child(car_icon)
 		car_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		icons.add_child(garage_btn)
+		# the Shop has its own door (owner 2026-12-26: "the store is NOT the garage")
+		var shop_door := _bare(icon("", kit.go_screen.bind("shop")))
+		shop_door.name = "Shop"
+		shop_door.custom_minimum_size = Vector2(132, 96)
+		var front := ShopIcon.new()
+		front.label = kit.tr("Shop").to_upper()
+		front.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shop_door.add_child(front)
+		front.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		icons.add_child(shop_door)
 		land.add_child(icons)
 
 		# the turntable stands behind both the Garage and the Shop
@@ -440,10 +484,8 @@ class Menu extends Base:
 		wear = T.WearRows.new()
 		wear.on_step = _step_worn
 		gar.add_child(wear)
-		shop_btn = _go(kit.tr("Shop").to_upper(), kit.go_screen.bind("shop"), S.BLUE)
-		gar.add_child(shop_btn)
 
-		# SHOP: everything there is, a page of plates at a time; the picked thing on the turntable, one button
+		# SHOP: everything there is to get, a page of plates at a time; the picked thing on the turntable, one button
 		var shop := _framed("shop", "setup", kit.tr("Shop").to_upper())
 		for kind in Unlocks.KINDS:
 			var kb = S.RaceButton.make("bare", kit.tr(str(Unlocks.KIND_NAMES[kind])).to_upper(), _pick_kind.bind(kind))
@@ -791,17 +833,18 @@ class Menu extends Base:
 
 	func _pick_kind(kind: String) -> void:
 		car_kind = kind
-		var all: Array = Unlocks.list(kind)
+		var all: Array = Unlocks.wares(kind)
 		car_i = 0
-		for i in all.size():
-			if str(all[i].id) == g.worn(kind):
+		for i in all.size():      # opens at the first thing that can be got and is not theirs yet
+			if all[i].has("price") and not g.owns(kind, str(all[i].id)):
 				car_i = i
+				break
 		plates.kind = kind
 		plates.open_at(car_i)
 		_refresh_garage()
 
 	func _step_car(d: int) -> void:
-		car_i = posmod(car_i + d, Unlocks.list(car_kind).size())
+		car_i = posmod(car_i + d, Unlocks.wares(car_kind).size())
 		plates.open_at(car_i)
 		_refresh_garage()
 
@@ -815,23 +858,21 @@ class Menu extends Base:
 		_refresh_garage()
 
 	func _item_state(i: int) -> String:
-		var it: Dictionary = Unlocks.list(car_kind)[i]
+		var it: Dictionary = Unlocks.wares(car_kind)[i]
 		if g.owns(car_kind, str(it.id)):
-			return "worn" if g.worn(car_kind) == str(it.id) else "own"
-		return "earn" if it.has("need") else "buy"
+			return "own"
+		return "earn" if it.has("need") else ("free" if HomeKit.full_access() else "buy")
 
-	## The one button: BUY (when it can be afforded), SELECT, or nothing to do. Something with a price that is out of
-	## reach opens the hub's offer: subscribers wear all of those (never what has to be earned).
+	## The one button: BUY (when it can be afforded), GET IT (a subscriber), or nothing to do. Something with a price that
+	## is out of reach opens the hub's offer. What is theirs already is changed in the Garage, not here.
 	func _car_action() -> void:
-		var id := str(Unlocks.list(car_kind)[car_i].id)
-		if g.owns(car_kind, id):
-			g.choose(car_kind, id)
-		elif not g.buy(car_kind, id):
+		var id := str(Unlocks.wares(car_kind)[car_i].id)
+		if not g.owns(car_kind, id) and not g.buy(car_kind, id):
 			kit.open_help_offer()
 		_refresh_garage()
 
 	func _refresh_garage() -> void:
-		var all: Array = Unlocks.list(car_kind)
+		var all: Array = Unlocks.wares(car_kind)
 		var it: Dictionary = all[car_i]
 		var id := str(it.id)
 		for i in kind_btns.size():
@@ -846,13 +887,28 @@ class Menu extends Base:
 				bars[id_][0].queue_redraw()
 		car_name.say(_item_name(car_kind, id).to_upper())
 		var st := _item_state(car_i)
-		var word: String = {"worn": kit.tr("In use"), "own": kit.tr("Select"), "earn": kit.tr("Earn it")}.get(st, kit.tr("Buy"))
+		var word: String = {"own": kit.tr("Already yours"), "free": kit.tr("Get it"), "earn": kit.tr("Earn it")}.get(st, kit.tr("Buy"))
 		car_btn.say(word.to_upper() if st != "buy" else "%s  %d" % [word.to_upper(), int(it.price)], "", "coin" if st == "buy" else "")
-		car_btn.disabled = st in ["worn", "earn"] or (st == "buy" and g.coins() < int(it.price) and not HomeKit.can_offer())
+		car_btn.disabled = st in ["own", "earn"] or (st == "buy" and g.coins() < int(it.price) and not HomeKit.can_offer())
 		car_btn.tint = S.GO if st != "buy" else S.GOLD
 		car_btn.queue_redraw()
-		need_lbl.text = ("★ " + g.need_text(it.need)) if st == "earn" else (kit.tr("%d coins to go") % (int(it.price) - g.coins()) if st == "buy" and g.coins() < int(it.price) else "")
+		match st:
+			"earn": need_lbl.text = "★ " + g.need_text(it.need)
+			"own": need_lbl.text = kit.tr("In your garage")
+			"free": need_lbl.text = kit.tr("Free with your subscription")
+			_: need_lbl.text = kit.tr("%d coins to go") % (int(it.price) - g.coins()) if g.coins() < int(it.price) else ""
 		fit(need_lbl, 26, need_lbl.size.x - 12.0)
+
+	## F9 in the Garage or the Shop: a subscriber sees both as a free player does, and pays with coins (F9 again: back).
+	## It can only take something away, so it needs no lock. (owner 2026-12-26: "how do i tell if the prices are ok?")
+	func _unhandled_key_input(e: InputEvent) -> void:
+		if not (e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F9) or str(kit.current_screen()) not in ["garage", "shop"]:
+			return
+		HomeKit.access_test = -1 if HomeKit.access_test == 0 else 0
+		for id in ["garage", "shop"]:
+			bars[id][0].head = kit.tr("Garage" if id == "garage" else "Shop").to_upper() + (" · " + kit.tr("Free player").to_upper() if HomeKit.access_test == 0 else "")
+		_pick_kind(car_kind)
+		_show_look({} if str(kit.current_screen()) == "garage" else {car_kind: str(Unlocks.wares(car_kind)[car_i].id)})
 
 	func _process(dt: float) -> void:
 		var id := str(kit.current_screen()) if kit != null else ""
@@ -893,7 +949,7 @@ class Menu extends Base:
 		var set_ = get_node_or_null("/root/Settings")
 		var still: bool = set_ != null and "reduce_motion" in set_ and set_.reduce_motion
 		S.tint_stage(stage, Color("2f66b8"), sk, still)
-		for part in [shelf, cup_cards, track_cards, plates, wear, race_btn, duo_btn, shop_btn, cup_name, car_name] + kind_btns + speed_btns + [rule_btn]:
+		for part in [shelf, cup_cards, track_cards, plates, wear, race_btn, duo_btn, cup_name, car_name] + kind_btns + speed_btns + [rule_btn]:
 			part.skull = sk
 		for id in bars:
 			for x in bars[id]:
@@ -904,7 +960,6 @@ class Menu extends Base:
 				for c in screens[id].get_children():
 					if c is T.PicPanel:
 						c.skull = sk
-		shop_btn.tint = S.accent(sk)
 
 	func layout_extra(s: Vector2) -> void:
 		var wide := s.x > s.y * 1.1
@@ -998,14 +1053,10 @@ class Menu extends Base:
 		if wide:
 			var pw := clampf(s.x * 0.36, 400.0, 540.0)
 			wear.position = Vector2(s.x - pw - m, BAR + 34.0)
-			wear.size = Vector2(pw, foot - BAR - 34.0 - 26.0)
-			shop_btn.size = Vector2(pw, goh)
-			shop_btn.position = Vector2(s.x - pw - m, foot)
+			wear.size = Vector2(pw, s.y - BAR - 34.0 * 2.0)
 		else:
 			wear.position = Vector2(m, s.y * 0.5)
-			wear.size = Vector2(s.x - m * 2.0, foot - s.y * 0.5 - 26.0)
-			shop_btn.size = Vector2(gow, goh)
-			shop_btn.position = Vector2((s.x - gow) / 2.0, foot)
+			wear.size = Vector2(s.x - m * 2.0, s.y * 0.5 - 40.0)
 		# ---- Shop
 		var gw: float
 		var gx := m
@@ -1054,6 +1105,10 @@ class Menu extends Base:
 		_aim()
 
 	func _place_landing(s: Vector2, wide: bool) -> void:
+		# wide: the four stand close together, left of the front kart in the owner's picture (each 48 dp at the least)
+		icons.add_theme_constant_override("separation", 0 if wide else 20)
+		for i in icons.get_child_count():
+			icons.get_child(i).custom_minimum_size = Vector2(98, 96) if wide else Vector2(112.0 if i < 2 else 132.0, 96)
 		var cw := minf(s.x * 0.36, 480.0) if wide else minf(s.x - 48.0, 620.0)
 		var x := s.x - cw - s.x * 0.06 if wide else (s.x - cw) / 2.0
 		var y := s.y * 0.3 if wide else s.y * 0.5

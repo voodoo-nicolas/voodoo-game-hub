@@ -271,7 +271,7 @@ direction only (no names, logos or art of the games they come from).
 - **Coin Rush**: one lap against `coin_secs()` (30-90 s by length); it ends at the line.
 - **Race screen** (`road_rage_hud.gd`): strips in the upper corners, round map and rev counter in the lower ones; with
   thumbs on the glass (`game.thumbs()`, or `RR_TOUCH=1` for pictures) the two dials move up to the sides. The rev counter
-  waits large in the middle on the grid and flies to its corner at GO. Three red lights one by one, then all green.
+  is on the right (map on the left), larger until GO. Three red lights one by one, then all green.
 - **Menus**: `games/road_rage/MENU_MAP.md`. `RaceButton.say()` sets a button's word (its `text` stays empty: tests that
   look for a button's text will not find it). Garage and Shop share one turntable that fills the screen (`_aim()`
   moves the camera so the kart stands beside the panels).
@@ -279,3 +279,16 @@ direction only (no names, logos or art of the games they come from).
   a track, vehicle or cup changes its look, or is added: a missing picture leaves a plain dark card.
 - **Shop shows no speed figures** although the reference has them: every vehicle drives the same.
 - Pack v6 LIVE 2026-12-26 (rounds A-D: sounds, look, cups, ghosts, earned items, this round). Not hand-played, not phone-tested.
+
+## Garage and Shop apart (2026-12-26, owner: "the store is NOT the garage")
+- **Garage** = `g.owns()` only. **Shop** has its own button on the Landing (`ShopIcon`) and lists `Unlocks.wares(kind)`:
+  what has a price or a need. Before, a subscriber "owned" everything with a price, so their Garage was full.
+- **Subscribers** take a priced thing for nothing, one by one, in the Shop: `buy()` notes it in `prefs.got` ("kind:id").
+  When the subscription ends those lock again; what was bought with coins stays. What they wore before this change
+  counts as taken (`_check_prefs`). Taken things do not count for the Collector badge (vehicles bought).
+- **F9** in the Garage or the Shop: a subscriber sees them as a free player and pays with coins (F9 again: back).
+- **Prices** (measured 2026-12-26 from the computer's race times, estimates for hits and slipstreams): a cup takes about
+  8 minutes and pays about 470 (Countryside) to 790 (Sky) when won, about 60% of that for third places: 60-100
+  coins a minute. Everything for sale costs 23,000: vehicles 17,000, racers 3,500, trails 2,500.
+- **Pirate** rebuilt (`Cars._pirate`, `_captain`, `Bodies.tricorn`); heads got rounder balls (their edges showed as teeth).
+  Pictures: `tools/bake_road_rage.gd ... racers`.

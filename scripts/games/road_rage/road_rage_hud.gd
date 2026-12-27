@@ -438,16 +438,17 @@ func _draw() -> void:
 		mr = 62.0 * u
 		rr = 64.0 * u
 		var up: bool = s.y > s.x
-		map_c = Vector2(s.x - mr - 18.0, maxf(s.y * (0.25 if up else 0.36), top + h1 * 1.24 + h2 + 24.0 + mr))
-		rev_c = Vector2(rr + 18.0, maxf(s.y * (0.25 if up else 0.36), y + 14.0 + rr))
+		map_c = Vector2(mr + 18.0, maxf(s.y * (0.25 if up else 0.36), y + 14.0 + mr))
+		rev_c = Vector2(s.x - rr - 18.0, maxf(s.y * (0.25 if up else 0.36), top + h1 * 1.24 + h2 + 24.0 + rr))
 	_chart(map_c, mr, e, tone)
-	# on the grid the rev counter is the thing to watch: it waits in the middle, large, and flies to its corner at GO
+	# on the grid the rev counter is the thing to watch: it is larger until GO, on the right where it stays
+	# (it waited in the middle until 2026-12-26; owner: it covers the car)
 	var fly := smoothstep(0.5, 1.15, e.t)
 	var grid_r := 98.0 * u
-	var grid_c := Vector2(s.x / 2.0, s.y - grid_r - (16.0 if not (thumbs and s.y > s.x) else s.y * 0.34))
+	var grid_c := Vector2(s.x - grid_r - 18.0, s.y - 22.0 - grid_r if not thumbs else rev_c.y - rr + grid_r)      # grows out of its corner
 	_revs(grid_c.lerp(rev_c, fly), lerpf(grid_r, rr, fly), k, e, e.t < 0.0, tone)
 	if e.t < 0.0 and e.t > -3.4 and int(game.prefs.get("starts", 0)) < 4 and not k.cooked:      # the first few races say what to do with it
-		_text(Vector2(0, grid_c.y - grid_r - 14.0), tr("Keep the needle in the yellow"), int(22 * tx), GOLD, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_text(Vector2(s.x * 0.4, grid_c.y - grid_r - 14.0 if not thumbs else grid_c.y + grid_r + 30.0 * tx), tr("Keep the needle in the yellow"), int(22 * tx), GOLD, HORIZONTAL_ALIGNMENT_RIGHT, s.x * 0.6 - 18.0)
 	# drift charge
 	if k.drift != 0:
 		var bw := 200.0 * u

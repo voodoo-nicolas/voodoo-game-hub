@@ -18,7 +18,8 @@ pictures: shop, garage, race screen, course selection). On the shared `menu_caro
 | Online: join by code | LANDING > MULTIPLAYER > JOIN ONLINE > the shared table lobby |
 | Speed class (Easy / Normal / Hard) | TRACK: the "Race speed" button (steps on a tap); also Options. A cup sets its own |
 | Accelerate by itself | Options |
-| Paint, vehicles, coins (Garage) | LANDING: the car icon > GARAGE (four rows ‹ › through what you own) > SHOP (plates by kind, ◀ ▶ pages; one button: BUY n / SELECT / IN USE / EARN IT) |
+| Wear what you own (Garage) | LANDING: the car icon > GARAGE (four rows ‹ › through what you own, nothing else) |
+| Get something new (Shop) | LANDING: the store front > SHOP (plates by kind, ◀ ▶ pages; one button: BUY n / GET IT (subscriber) / EARN IT / ALREADY YOURS) |
 | Skull mode (Voodoo) | Options (kit), badge on the Landing |
 | Leaderboard, achievements, stats | LANDING: 🏆 (kit Records, three tabs) |
 | How to Play | first play; Pause ❓; Records |
@@ -26,7 +27,7 @@ pictures: shop, garage, race screen, course selection). On the shared `menu_caro
 | Restart race, Home | Pause |
 
 ## Screens
-- **LANDING**: hero = the owner's picture (title painted in), a slow sweep of light. PLAY, RACES, MULTIPLAYER (2 PLAYERS on an app without online tables), 🏆 ⚙, ←.
+- **LANDING**: hero = the owner's picture (title painted in), a slow sweep of light. PLAY, RACES, MULTIPLAYER (2 PLAYERS on an app without online tables), 🏆 ⚙ GARAGE SHOP (bare drawings), ←.
 - Every sub-screen: a bar across the top (BACK in light blue, the name leaning in white over a red line, coins).
 - **RACES** (modes): 3 slanted photo panels: Championship (the big cup), Single Race (flag), Time Trial (stopwatch).
 - **MULTIPLAYER** (modes): 3 slanted photo panels: same screen, host online, join online.
@@ -34,8 +35,8 @@ pictures: shop, garage, race screen, course selection). On the shared `menu_caro
   while closed), the picked cup's races as photo cards with the track drawn over them, its name and best place, START.
 - **TRACK** (setup): one region at a time, its tracks as photo cards (white frame = picked), race speed, race type, START;
   in Time Trial the times to beat stand where the two buttons are.
-- **GARAGE** (setup): your kart on the lit turntable over the whole screen, a panel of four rows, SHOP.
-- **SHOP** (setup): twelve plates a page (gold corners = picked), the thing on the turntable, its name on a strip, one button.
+- **GARAGE** (setup): your kart on the lit turntable over the whole screen, a panel of four rows; they change things at once, no button. No way to the Shop from here (owner: "the store is NOT the garage").
+- **SHOP** (setup): what there is to get (nothing everybody has from the start), twelve plates a page (gold corners = picked), the thing on the turntable, its name on a strip, one button.
 - Thread: the chequered flag (tail of every big button, result card, kit cards).
 - Landing layout: the carousel Landing (PLAY right, the owner's picture full screen).
 
