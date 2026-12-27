@@ -690,6 +690,38 @@ func lesson(b) -> String:
 		return tr("In a bend: hold %s and steer. The back slides out and you turn faster.") % _word_of("trick")
 	return ""
 
+## What a slope, a stream or a boulder field asks of you, said the first few times one comes.
+const HINT_TIMES := 5
+var _hint := ""
+var _hint_kind := ""
+
+func warn(b) -> String:
+	if b.crash_t > 0.0 or b.air or b.finished:
+		return ""
+	var tr_: Dictionary = engine.track
+	var n: int = tr_.n
+	var kind := ""
+	var near := posmod(b.idx + 24, n)
+	if tr_.run[b.idx] > 0.0 or tr_.run[near] > 0.0:
+		kind = "run"
+	elif tr_.climb[b.idx] > 0.0 or tr_.climb[posmod(b.idx + 12, n)] > 0.0:
+		kind = "climb"
+	elif tr_.flow[b.idx] != 0.0 or tr_.flow[posmod(b.idx + 18, n)] != 0.0:
+		kind = "flow"
+	elif tr_.rattle[b.idx] > 0.6:
+		kind = "rocks"
+	if kind != _hint_kind:
+		_hint_kind = kind
+		_hint = ""
+		if kind != "":
+			var key := "hint_" + kind
+			var seen := int(prefs.get(key, 0))
+			if seen < HINT_TIMES:
+				prefs[key] = seen + 1
+				_hint = {"run": tr("Steep way down: BRAKE, or the bike shakes you off."), "climb": tr("Climb: %s, or the front wheel comes up.") % _word_of("fwd"),
+					"flow": tr("The current pushes you aside: steer against it."), "rocks": tr("Rocks: %s and ease off, they shake you less.") % _word_of("back")}[kind]
+	return _hint
+
 # ---------- online (2 to 4 people, one phone each) ----------
 # The host picks the course and the speed class, opens a table (OnlineTable: code, seats, Start) and tells everyone
 # the race {"r", "track", "speed", "n", "k"}; a new "r" starts that race on every phone. Seat n rides bike n - 1; the
@@ -1119,16 +1151,21 @@ func _events() -> void:
 					var hit := float(ev[2][0])
 					audio.shot("land", clampf(-18.0 + hit * 1.2, -18.0, -1.0), clampf(1.15 - hit * 0.02, 0.7, 1.15))
 					world.shake(who, clampf((hit - 6.0) * 0.05, 0.0, 0.7))
+					var on = engine.bike(who)
+					if hit > 9.0 and on.surf in [Tracks.ROCK, Tracks.ASH, Tracks.GRAVEL] or on.rattle > 0.5:
+						world.light.sparks(Vector3(on.pos.x, on.y, on.pos.y), Vector3(on.vel.x, 0, on.vel.y))
 					if bool(ev[2][1]) and float(ev[2][2]) > 0.9 and h.trick_t <= 0.0:
 						h.say_split(tr("CLEAN LANDING") + "   %.1f s" % float(ev[2][2]), GO)
 			"trick":
 				if h:
 					var names: Array = (ev[2][0] as Array).map(func(i): return tr(str(Eng.TRICKS[int(i)][0])))
 					h.say_trick(names, int(ev[2][1]))
+					var on = engine.bike(who)
+					world.light.ring(Vector3(on.pos.x, on.y, on.pos.y), Color(1.0, 0.78, 0.25), clampf(0.7 + int(ev[2][1]) / 900.0, 0.7, 1.8))
 					SoundLib.play(self, "reward/powerup", -7.0)
 					_feat("tricks", names.size())
 					_stat("Tricks landed", names.size())
-					var flips: int = (ev[2][0] as Array).filter(func(i): return int(i) in [Eng.BACKFLIP, Eng.FRONTFLIP]).size()
+					var flips: int = (ev[2][0] as Array).filter(func(i): return int(i) in [Eng.BACKFLIP, Eng.FRONTFLIP, Eng.ROLL, Eng.DOUBLE]).size()
 					if flips > 0:
 						_stat("Flips landed", flips)
 					if info and info.has_method("high"):
@@ -1139,7 +1176,7 @@ func _events() -> void:
 					SoundLib.play(self, "reward/coin_plingy", -8.0)
 			"crash":
 				if h:
-					h.say({"lava": tr("TOO HOT!"), "trick": tr("NOT FINISHED!"), "nose": tr("NOSE FIRST!"), "back": tr("TOO FAR BACK!")}.get(str(ev[2]), tr("OUCH!")), RED)
+					h.say({"lava": tr("TOO HOT!"), "gorge": tr("INTO THE GORGE!"), "wobble": tr("TOO FAST DOWNHILL!"), "trick": tr("NOT FINISHED!"), "nose": tr("NOSE FIRST!"), "back": tr("TOO FAR BACK!")}.get(str(ev[2]), tr("OUCH!")), RED)
 					audio.shot("crash", -2.0)
 					world.shake(who, 0.9)
 			"edge":

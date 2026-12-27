@@ -16,6 +16,7 @@ maker, race or rider is ever named.
 | `throttle_scenery.gd` / `throttle_shapes.gd` | trees, rocks, banners, hay, fans by theme / mesh helpers |
 | `throttle_plants.gd` | firs, trees, bushes, palms, ferns, grass and boulders built in code: flat cards with one grey leaf picture (`art/leaves.webp`), three levels of detail, one shared material with wind |
 | `throttle_bikes.gd` | 8 bikes, 9 riders, paints; round pieces (helmet, body, limbs, plastics, engine) are sculpted by `tools/throttle_models.py` into `models/parts.bin`, the rest is built in code |
+| `throttle_light.gd` | everything that is light: a MOOD per course (dawn, golden, dusk, storm, aurora, fire, show), sun glare, shafts, lanterns, headlight, northern lights, lightning, arena spots, landing rings, sparks |
 | `throttle_fx.gd` / `throttle_audio.gd` | sky, air, confetti / engines, dirt, mud, water, wind |
 | `throttle_game.gd` | modes, input (Pad, keys, split-screen touch), saving, stats, online, reviews |
 | `throttle_hud.gd` / `throttle_result.gd` | race screen / card after it |
@@ -27,13 +28,21 @@ maker, race or rider is ever named.
   ground when the ground falls away faster than it does.
 - **Jumps**: stick back at the lip = higher, forward = lower. In the air the stick tips the bike; `_land()` compares its angle with
   the ground's: flat = push and nitro, off = lost speed, far off = a crash (the rider tumbles, back on in under 2 s).
-- **Tricks** (`TRICKS`): slide button in the air, plus a direction. Unfinished at the landing = a crash. Points fill the nitro.
-- **Features** (`feat_h`): roll, table, mega, double, whoops, drop, step, gap, rocks, log, stream, lava. `build()` moves each to the
-  straightest free spot near where it is written. Streams are `FORD` deep: over the axles, under the engine.
+- **In the air gravity is `G_AIR` (12), on the ground `G` (14.5)**: big jumps last about 2 s, time for a double flip.
+- **Tricks** (`TRICKS`, 13): slide button in the air, plus a direction (back / forward flips, sideways whip, back + side Barrel Roll, forward + side
+  Tailwhip, none = the next of `PLAIN` there is time for). `MORE`: pressed again early, a Backflip becomes a double, a Whip a Full Spin.
+  Unfinished at the landing = a crash. Points fill the nitro. All poses in one go: `look_throttle.gd ... tricks`.
+- **Features** (`feat_h`): roll, table, mega, double, kicker, ledge, drop, cliff (one-way only: everything after it lies lower), gorge, lava, stream,
+  river, garden (boulder field), whoops, rocks, log. Sizes grow by `GROWN`. `build()` moves each to the straightest free spot near where it is
+  written; a jump with no stretch straight enough becomes a shorter one. Each kind of ground in pictures: `look_throttle.gd ... feat:16 river,run`.
+- **Per metre** (owner 2026-12-27: "long downhill runs where you have to control the bike ... uphill climbs ... water that pushes you to the side ...
+  rocky stretches that shake the rider"): `tr.run` (long steep down: faster than `safe_share` builds `wobble`, at 1 you are thrown; braking and
+  leaning back settle it), `tr.climb` (lean forward, or the front wheel lifts and speed goes; back + gas = over backwards), `tr.flow` (m/s
+  sideways in water), `tr.rattle` (rocks: shaken steering). `warn()` in `throttle_game.gd` explains each the first 5 times.
 - **One-way courses** (pack v2, owner 2026-12-27: "it can be a one way, point a to point b race ... in the wilderness, more rugged
   terrain, tighter tracks"): `Tracks.one_way(ti)`; `tr.way`, `tr.fin` = the finish sample, `tr.end` = where the trail stops. One run instead
   of laps, checkpoints "n / 5", "m to go". The land is still a closed ring; the piece from `end` back to the start is never drawn or ridden.
-  Knockout there: four go out at checkpoints, the last two ride to the finish. Drawn by `tools/throttle_routes.py`.
+  Knockout there: four go out at checkpoints, the last two ride to the finish. Written by `tools/throttle_routes.py --write` as lists of set pieces (climb, run, gorge, river ...).
 - **Tight trails**: `tr.tight` courses are 4.6-6.2 m wide (`hw` per metre), with cut banks and marker stakes instead of tape.
 - **`GEO`**: raise it when a course changes shape: saved races of another `GEO` are refused, best times reset once, and online track numbers
   carry `NET_GEO` so an old phone says "newer version" instead of racing on other ground.
@@ -53,6 +62,10 @@ maker, race or rider is ever named.
 - **Weak graphics (quality 1: phones, the owner's Intel UHD 600)**: light bike and rider models in races (the fine ones only in Garage and
   Shop), shadows thrown by a rough copy (`stand_in`), far plants of a few cards. `tools/probe_throttle.gd` says what each part of the picture
   costs; `tools/look_throttle.gd ... ride:15 20 fps weak` = a frame's time. 2026-12-27 on the UHD 600: v1 25-28 ms, v2 about 32 ms on the fullest course.
+- **Light** (owner: "more lighting effects"): additive quads and one spotlight, cheap enough for quality 1; cloud shadows are computed per corner of the
+  land. No light may cost a full-screen pass there: glow stays off at dusk. Old and new timed side by side on the busy PC: no slower.
+- **Land over the trail**: the land's grid is 6-7 m coarse; `_clear()` lowers it until no face stands above the trail (`roof()`). A strip of grass
+  across the trail = that failed.
 - Skull mode lifts dark earth colours to a floor (`_palette`), or brown country goes black.
 
 ## Tests (APPDATA on an empty folder)

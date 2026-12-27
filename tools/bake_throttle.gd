@@ -14,16 +14,16 @@ const Tracks = preload("res://scripts/games/throttle/throttle_tracks.gd")
 ## What each photo shows: [the kind of place, how far through it the leader is (0..1), the side the camera stands on,
 ## metres before the bike, metres beside it, camera height against the bike, trick (-1 none), how far into it].
 const SHOTS := {
-	"hero": ["table", 0.55, 1.0, 3.7, 2.0, -0.45, 2, 0.35],
+	"hero": ["mega", 0.5, 1.0, 3.7, 2.0, -0.45, 2, 0.35],
 	"pinewood": ["table", 0.55, 1.0, 3.6, 2.4, -0.3, 3, 0.12], "creekside": ["stream", 0.26, -1.0, 4.2, 2.3, 0.7, -1, 0.0],
-	"timberline": ["drop", 0.5, -1.0, 3.4, 2.8, 0.1, 0, 0.3], "dunes": ["table", 0.5, -1.0, 3.6, 2.4, -0.3, 2, 0.35],
-	"redrock": ["drop", 0.6, 1.0, 3.6, 2.6, -0.2, 0, 0.3], "oldmine": ["gap", 0.5, -1.0, 3.6, 2.4, 0.3, 3, 0.14],
-	"monsoon": ["mud", 0.5, 1.0, 4.2, 2.2, 0.35, -1, 0.0], "riverrun": ["stream", 0.5, 1.0, 4.2, 2.6, 0.45, -1, 0.0],
+	"timberline": ["mega", 0.5, -1.0, 3.4, 2.8, 0.1, 6, 0.28], "dunes": ["table", 0.5, -1.0, 3.6, 2.4, -0.3, 2, 0.35],
+	"redrock": ["gorge", 0.5, 1.0, 3.6, 2.6, 0.1, 0, 0.3], "oldmine": ["mega", 0.5, -1.0, 3.6, 2.4, 0.0, 3, 0.2],
+	"monsoon": ["mud", 0.5, 1.0, 4.2, 2.2, 0.35, -1, 0.0], "riverrun": ["river", 0.5, 1.0, 4.2, 2.6, 0.45, -1, 0.0],
 	"fernfalls": ["table", 0.5, -1.0, 3.6, 2.2, -0.2, 1, 0.34], "glacier": ["stream", 0.5, -1.0, 4.4, 2.0, 0.6, -1, 0.0],
-	"whiteout": ["table", 0.55, 1.0, 3.4, 2.7, 0.0, 3, 0.13], "frostpeak": ["drop", 0.45, -1.0, 3.6, 2.4, 0.2, 2, 0.35],
-	"blackcone": ["lava", 0.45, 1.0, 3.8, 2.6, 0.5, -1, 0.0], "emberline": ["table", 0.5, -1.0, 3.6, 2.6, -0.1, 0, 0.3],
-	"elkpass": ["table", 0.55, 1.0, 3.6, 2.4, 0.1, 3, 0.13], "wolfcreek": ["stream", 0.5, -1.0, 4.2, 2.3, 0.5, -1, 0.0],
-	"brokenridge": ["drop", 0.5, 1.0, 3.6, 2.6, 0.1, -1, 0.0],
+	"whiteout": ["table", 0.55, 1.0, 3.4, 2.7, 0.0, 3, 0.13], "frostpeak": ["cliff", 0.4, -1.0, 3.6, 2.6, 0.1, 8, 0.45],
+	"blackcone": ["lava", 0.45, 1.0, 3.8, 2.6, 0.5, -1, 0.0], "emberline": ["mega", 0.5, -1.0, 3.6, 2.6, -0.1, 7, 0.33],
+	"elkpass": ["mega", 0.55, 1.0, 3.6, 2.4, 0.1, 3, 0.2], "wolfcreek": ["river", 0.45, -1.0, 4.2, 2.3, 0.5, -1, 0.0],
+	"brokenridge": ["cliff", 0.4, 1.0, 3.6, 2.8, 0.1, 9, 0.24],
 	"arena": ["mega", 0.5, 1.0, 3.6, 2.4, -0.3, 4, 0.72], "school": ["table", 0.5, 1.0, 3.8, 2.4, -0.1, -1, 0.0],
 }
 
@@ -76,7 +76,7 @@ func _course(ti: int, name: String, w: int, h: int) -> void:
 	var n: int = tr.n
 	var sh: Array = SHOTS[name.trim_prefix("track_")]
 	var best: Dictionary = {}
-	for want in [[sh[0]], ["mega", "table", "double", "gap", "drop", "step"]]:
+	for want in [[sh[0]], ["mega", "table", "double", "drop"]]:
 		for f in tr.feats:
 			if str(f.kind) in want and (best.is_empty() or float(f.size) > float(best.size)):
 				best = f
@@ -90,10 +90,10 @@ func _course(ti: int, name: String, w: int, h: int) -> void:
 			if run > top and i >= run:
 				top = run
 				best = {"kind": "mud", "i": i - run + 1, "n": run, "size": 1.0}
-	var flies: bool = not str(best.kind) in ["mud", "stream", "rocks", "roll", "log", "whoops"]
+	var flies: bool = not str(best.kind) in ["mud", "stream", "river", "garden", "rocks", "roll", "log", "whoops"]
 	var i0: int = posmod(int(best.i) + int(int(best.n) * float(sh[1])), n)
 	e.t = 4.0
-	var spots := [[0, 0.0, 1.5], [-5, sh[2] * -2.1, 1.0], [-10, sh[2] * 0.9, 0.0], [-14, sh[2] * -1.2, 0.0], [-19, sh[2] * 1.4, 0.0], [-23, sh[2] * -2.2, 0.0]]
+	var spots := [[0, 0.0, 1.5], [-5, sh[2] * -2.1, 1.0], [-10, sh[2] * 0.9, 0.4], [-14, sh[2] * -1.2, 0.0], [-19, sh[2] * 1.4, 0.0], [-23, sh[2] * -2.2, 0.0]]
 	for z in 6:
 		var b = e.bike(z)
 		var i := posmod(i0 + int(spots[z][0]), n)
@@ -102,7 +102,10 @@ func _course(ti: int, name: String, w: int, h: int) -> void:
 		b.s = i
 		b.d = float(spots[z][1])
 		b.pos = Vector2(at.x, at.z)
-		b.y = at.y + (float(spots[z][2]) if flies else 0.0)
+		var stand := at.y
+		if best.kind in ["gorge", "lava"]:      # over the hole, not in it
+			stand = maxf(stand, Tracks.at(tr, int(best.i) + 9, 0.0).y)
+		b.y = stand + (float(spots[z][2]) * (1.5 if best.kind in ["mega", "cliff", "gorge"] else 1.0) if flies else 0.0)
 		b.a = (tr.dir[i] as Vector2).angle() + [0.0, 0.05, -0.04, 0.03, -0.05, 0.04][z]
 		b.f = 22.0
 		b.vel = Vector2.from_angle(b.a) * 22.0

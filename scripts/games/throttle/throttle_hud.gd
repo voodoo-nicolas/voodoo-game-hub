@@ -170,8 +170,8 @@ func _chart(c: Vector2, r: float, e, tone: Color) -> void:
 	draw_polyline(pts, Color(0, 0, 0, 0.6), 8.0 * u, true)
 	draw_polyline(pts, Color("e0a468"), 4.0 * u, true)
 	for f in tr_.feats:      # water and lava on the way
-		if f.kind in ["stream", "lava"]:
-			_bar(tr_, posmod(int(f.i) + int(f.n) / 2, int(tr_.n)), c, r, u * 0.8, Color("4aa8ff") if f.kind == "stream" else Color("ff5a1a"))
+		if f.kind in ["stream", "lava", "river", "gorge"]:
+			_bar(tr_, posmod(int(f.i) + int(f.n) / 2, int(tr_.n)), c, r, u * 0.8, Color("4aa8ff") if f.kind in ["stream", "river"] else Color("ff5a1a"))
 	var b = e.bike(player)
 	var per: int = tr_.checks.size() + 1
 	for i in tr_.checks.size():
@@ -374,7 +374,9 @@ func _draw() -> void:
 		_text(Vector2(0, s.y * 0.46), str(int(ceil(game._hold))), int(130 * u), GOLD, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 		return
 	# ---- the training ground talks to you
-	var hint: String = game.lesson(b) if e.track.school and e.t > 0.6 else ""
+	var hint: String = ""
+	if e.t > 0.6:
+		hint = game.lesson(b) if e.track.school else (game.warn(b) if game.mode != "versus" else "")
 	if hint != "":
 		var fs := int(26 * u)
 		var hw := minf(S.wide(self, hint, fs) + 70.0, s.x * 0.92)
@@ -382,7 +384,15 @@ func _draw() -> void:
 		S.fill(self, S.torn(Rect2(s.x / 2.0 - hw / 2.0, hy, hw, fs * 1.9), 16.0), Color(0.09, 0.055, 0.035, 0.85))
 		draw_rect(Rect2(s.x / 2.0 - hw / 2.0, hy, 6.0, fs * 1.9), tone)
 		_text(Vector2(s.x / 2.0 - hw / 2.0 + 14.0, hy + fs * 1.3), hint, fs, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, hw - 34.0)
-	if b.wrong_t > 1.0 and int(clock * 4.0) % 2 == 0:
+	if b.wobble > 0.14 and b.crash_t <= 0.0 and e.track.run[b.idx] > 0.0:      # it is running away with you
+		var a := clampf((float(b.wobble) - 0.14) * 4.0, 0.0, 1.0)
+		var jig := Vector2(sin(clock * 41.0), cos(clock * 37.0)) * 5.0 * float(b.wobble)
+		var bw := 230.0 * u
+		var by := s.y * 0.2
+		_text(Vector2(0, by) + jig, tr("BRAKE!"), int(50 * u), Color(RED, a), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		draw_rect(Rect2(s.x / 2.0 - bw / 2.0, by + 12.0 * u, bw, 9.0 * u), Color(0, 0, 0, 0.5 * a))
+		draw_rect(Rect2(s.x / 2.0 - bw / 2.0, by + 12.0 * u, bw * b.wobble, 9.0 * u), Color(GOLD.lerp(RED, b.wobble), a))
+	elif b.wrong_t > 1.0 and int(clock * 4.0) % 2 == 0:
 		_text(Vector2(0, s.y * 0.5), tr("WRONG WAY"), int(60 * u), RED, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	elif msg_t > 0.0:
 		_text(Vector2(0, s.y * 0.52), msg, int(46 * u), Color(msg_col, clampf(msg_t * 2.0, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, s.x)

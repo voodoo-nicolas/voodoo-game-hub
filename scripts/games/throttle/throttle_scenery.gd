@@ -37,6 +37,8 @@ func build(world) -> void:
 	if tr.way:
 		_gate(int(tr.fin), "FINISH", false)
 	_jumps()
+	_boulders()
+	_slopes()
 	_bends()
 	if tr.tight:
 		_ribbons()
@@ -327,10 +329,10 @@ func _van(st: SurfaceTool, col: Color, plain: bool = false) -> void:
 func _jumps() -> void:
 	var sets := {}
 	for f in tr.feats:
-		var col: Color = {"mega": Color("ff3a2e"), "double": Color("ff3a2e"), "table": Color("ff9a1e"), "drop": Color("ff9a1e"), "ledge": Color("ff3a2e"), "stream": Color("2f9aff"), "lava": Color("ff3a2e")}.get(f.kind, Color("ffd21e"))
-		if tr.tight and f.kind in ["rocks", "log", "roll", "whoops"]:
+		var col: Color = {"mega": Color("ff3a2e"), "double": Color("ff3a2e"), "table": Color("ff9a1e"), "drop": Color("ff9a1e"), "ledge": Color("ff3a2e"), "cliff": Color("ff3a2e"), "gorge": Color("ff3a2e"), "river": Color("2f9aff"), "stream": Color("2f9aff"), "lava": Color("ff3a2e")}.get(f.kind, Color("ffd21e"))
+		if tr.tight and f.kind in ["rocks", "log", "roll", "whoops", "garden"]:
 			continue                              # out here nobody plants a flag for that
-		var lip: float = {"table": 9.0, "mega": 13.0, "double": 8.0, "drop": 22.0, "stream": 1.0, "lava": 9.0, "kicker": 6.0, "ledge": 5.0}.get(f.kind, 1.0)
+		var lip: float = {"table": 10.0, "mega": 16.0, "double": 8.0, "drop": 22.0, "stream": 1.0, "river": 1.0, "lava": 9.0, "gorge": 10.5, "cliff": 9.0, "kicker": 7.0, "ledge": 5.0}.get(f.kind, 1.0)
 		var i := int(f.i) + int(lip / float(tr.step))
 		for s in [-1.0, 1.0]:
 			var xf := _frame(i, s * (float(tr.hw[posmod(i, int(tr.n))]) + 1.0))
@@ -342,6 +344,66 @@ func _jumps() -> void:
 		var st: SurfaceTool = w.new_st()
 		_feather(st, col)
 		w._place(st, null, sets[col], null, null, 1)
+
+## Stones lying loose in a boulder field, on the trail itself: they show why it shakes there. Big ones crowd its edges.
+func _boulders() -> void:
+	var small: Array = [[], []]
+	var large: Array = []
+	for f in tr.feats:
+		if f.kind not in ["garden", "rocks"]:
+			continue
+		var field: bool = f.kind == "garden"
+		for k in int(int(f.n) * (3.4 if field else 1.6) * (1.0 if w.quality > 0 else 0.6)):
+			var i := int(f.i) + rng.randi_range(1, maxi(int(f.n) - 2, 2))
+			var j := posmod(i, int(tr.n))
+			var hw: float = float(tr.hw[j]) + 0.8
+			var d := rng.randf_range(-hw, hw)
+			var big := rng.randf_range(0.7, 1.5) + 0.9 * smoothstep(0.3, 1.0, absf(d) / hw) * rng.randf()      # the middle is worn clear
+			var p := Tracks.at(tr, i, d)
+			small[k % 2].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.3, 0.3)) * Basis.from_scale(Vector3(big, big * 0.8, big * rng.randf_range(0.8, 1.2))), p - Vector3(0, 0.05 * big, 0)))
+		if field:
+			for k in int(int(f.n) * 0.7):
+				var i := int(f.i) + rng.randi_range(1, maxi(int(f.n) - 2, 2))
+				var j := posmod(i, int(tr.n))
+				var big := rng.randf_range(0.7, 1.7)
+				var d := (float(tr.lim[j]) + 0.55 * big + rng.randf_range(0.0, 2.4)) * (1.0 if k % 2 == 0 else -1.0)
+				var c: Vector3 = tr.pos[j]
+				var rt: Vector2 = tr.right[j]
+				var x := c.x + rt.x * d
+				var z := c.z + rt.y * d
+				if l.away(x, z) < float(tr.limit) + 0.4 * big:      # it would lie on another stretch
+					continue
+				large.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * big), Vector3(x, maxf(l.height(x, z), Tracks.ground(tr, i, signf(d) * float(tr.lim[j])) - 0.5) + 0.1 * big, z)))
+	var a: Color = (w.pal.rock1 as Color).darkened(dim)
+	var b: Color = (w.pal.rock2 as Color).darkened(dim)
+	for k in 2:
+		w._place(Plants.rock(61 + k * 9, 0.42, a, b, 0.7, 1), null, small[k], w._stone_mat, Plants.rock(61 + k * 9, 0.42, a, b, 0.7, 0), 12)
+	w._place(Plants.rock(83, 1.0, a, b, 0.85), null, large, w._stone_mat, Plants.rock(83, 1.0, a, b, 0.85, 1), 8)
+
+## A warning sign where a long steep way down begins, another where a climb does.
+func _slopes() -> void:
+	var signs: Array = [[], []]
+	for which in 2:
+		var list: PackedFloat32Array = tr.run if which == 0 else tr.climb
+		for i in range(10, int(tr.n)):
+			if list[i] > 0.0 and list[i - 1] <= 0.0:
+				for s in [-1.0, 1.0]:
+					var at_ := i - 14
+					var xf := _frame(at_, s * (float(tr.lim[posmod(at_, int(tr.n))]) + 0.5))
+					signs[which].append(xf)
+	for which in 2:
+		var st: SurfaceTool = w.new_st()
+		var red := Color("e5322a").darkened(dim * 0.5)
+		var pale := Color("fff4d8").darkened(dim * 0.5)
+		w.rod(st, Vector3(0, -0.6, 0), Vector3(0, 2.0, 0), 0.05, Color("6b4a2c").darkened(dim), 5)
+		for q in [[1.0, 0.0, red if which == 0 else Color("1f6fd8").darkened(dim * 0.5)], [0.76, 0.012, pale]]:
+			var k: float = q[0]
+			var z: float = 0.06 + float(q[1])
+			w.quad(st, Vector3(-0.86 * k, 2.5 - 0.72 * k, z), Vector3(0.86 * k, 2.5 - 0.72 * k, z), Vector3(0.02, 2.5 + 0.86 * k, z), Vector3(-0.02, 2.5 + 0.86 * k, z), q[2], Vector3.BACK)
+		# the slope itself, black on white: falling to the right, or rising
+		var up := 1.0 if which == 1 else -1.0
+		w.quad(st, Vector3(-0.42, 2.0, 0.085), Vector3(0.42, 2.0, 0.085), Vector3(0.42, 2.0 + (0.52 if up > 0.0 else 0.03), 0.085), Vector3(-0.42, 2.0 + (0.52 if up < 0.0 else 0.03), 0.085), Color("17181d"), Vector3.BACK)
+		w._place(st, null, signs[which], null, null, 1)
 
 func _feather(st: SurfaceTool, col: Color) -> void:
 	w.rod(st, Vector3(0, -0.5, 0), Vector3(0, 3.6, 0), 0.035, Color("dfe4ea").darkened(dim), 5, 0.018)
@@ -483,7 +545,7 @@ func _fans() -> void:
 	for f in tr.feats:
 		if tr.tight and rng.randf() > (0.0 if tr.theme == "wild" else 0.35):
 			continue
-		if f.kind in ["table", "mega", "double", "drop", "stream", "ledge"]:
+		if f.kind in ["table", "mega", "double", "drop", "stream", "ledge", "cliff", "gorge", "river"]:
 			for k in range(4, int(f.n), 7):
 				near_jump[posmod(int(f.i) + k, n)] = 1
 	for i in n:

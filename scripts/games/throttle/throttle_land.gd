@@ -37,8 +37,16 @@ uniform int kind = 0;            // what grows: 1 sand, 2 grass, 3 snow, 0 bare
 uniform float glow = 0.0;        // cracks of fire in the ground
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D stones : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float clouds = 0.0;      // how dark the shadows are that the clouds draw over the land
 varying vec3 at;
 varying vec3 up;
+varying float shade;
+
+float overcast(vec2 p) {         // asked per corner, not per dot: it costs next to nothing
+	if (clouds <= 0.0) return 1.0;
+	float c = textureLod(detail, p * 0.0021 + vec2(TIME * 0.0042, TIME * 0.0017), 3.0).g;
+	return 1.0 - clouds * smoothstep(0.47, 0.60, c);
+}
 
 vec3 country(vec2 p, float y, vec3 nrm, float dirty, float px, out float fire) {
 	vec3 big = texture(detail, p * 0.0093).rgb;
@@ -89,10 +97,10 @@ const LAND_SHADER := """
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
 """ + COMMON + """
-void vertex() { at = VERTEX; up = NORMAL; }
+void vertex() { at = VERTEX; up = NORMAL; shade = overcast(at.xz); }
 void fragment() {
 	float fire;
-	ALBEDO = country(at.xz, at.y, normalize(up), COLOR.r, max(fwidth(at.x), fwidth(at.z)), fire) * COLOR.g;
+	ALBEDO = country(at.xz, at.y, normalize(up), COLOR.r, max(fwidth(at.x), fwidth(at.z)), fire) * (COLOR.g * shade);
 	EMISSION = vec3(2.4, 0.55, 0.06) * fire;
 	ROUGHNESS = 1.0;
 }
@@ -111,7 +119,7 @@ varying float half_w;              // half the trail's width here (it changes al
 uniform int count = 100;
 uniform float shine = 1.0;
 uniform sampler2D what : filter_nearest, repeat_disable;
-void vertex() { at = VERTEX; up = NORMAL; half_w = UV2.y; }
+void vertex() { at = VERTEX; up = NORMAL; half_w = UV2.y; shade = overcast(at.xz); }
 
 vec3 made_of(int k, vec2 m, vec2 p, vec3 d, vec3 s, vec3 soft, float fres, out float rough, out float gloss) {
 	rough = 0.95; gloss = 0.1;
@@ -191,7 +199,7 @@ void fragment() {
 	col = mix(col, mix(rock2, rock1, clamp(0.5 + (s.r - 0.5) * 1.6 + (soft.g - 0.5), 0.0, 1.0)), cliff * 0.85);
 	// a cheap relief: the grain lit from one side
 	float bump = texture(stones, p * 0.31 + vec2(0.006, 0.004)).r - s.r;
-	col *= 1.0 + bump * 0.9 * close;
+	col *= (1.0 + bump * 0.9 * close) * shade;
 #ifdef MIDDLE
 	ALBEDO = col;
 	ROUGHNESS = rough;
@@ -202,7 +210,7 @@ void fragment() {
 	float beside = smoothstep(-0.2, 0.7, edge);
 	float fire;
 	vec3 land = country(p, at.y, normalize(up), COLOR.r, max(fwidth(at.x), fwidth(at.z)), fire);
-	ALBEDO = mix(col, land * (1.0 - 0.3 * wet), beside);
+	ALBEDO = mix(col, land * ((1.0 - 0.3 * wet) * shade), beside);
 	EMISSION = vec3(2.4, 0.55, 0.06) * fire * beside;
 	ROUGHNESS = mix(rough, 1.0, beside);
 	SPECULAR = gloss * shine * (1.0 - beside);
@@ -232,15 +240,18 @@ void fragment() {
 	float fres = pow(1.0 - clamp(view.y, 0.0, 1.0), 3.0);
 	float bank = min(UV.x, 1.0 - UV.x);
 	float edge = 1.0 - smoothstep(0.0, 0.10 + 0.08 * w, bank);
-	float streak = smoothstep(0.60, 0.72, w) * COLOR.r;
-	vec3 col = mix(deep, shallow, clamp(w * 1.2 - 0.2 + edge * 0.5, 0.0, 1.0));
-	col = mix(col, sky_col, 0.18 + 0.6 * fres);
+	float fine = texture(detail, vec2(UV.x * 7.0, UV.y * 0.30 - TIME * 0.42 * flow) + vec2(a * 0.5, 0.0)).g;
+	float streak = smoothstep(0.58, 0.72, w) * smoothstep(0.50, 0.66, fine) * COLOR.r * 0.6;
+	vec3 col = mix(deep, shallow, clamp(w * 0.8 + (fine - 0.5) * 0.7 + edge * 0.5, 0.0, 1.0));
+	col = mix(col, sky_col, 0.12 + 0.5 * fres);
 	float foam = clamp(edge * smoothstep(0.35, 0.6, w) * step(0.01, flow) + streak, 0.0, 1.0);
-	float glint = smoothstep(0.70, 0.78, w) * 0.35;
+	float glint = smoothstep(0.64, 0.72, fine) * smoothstep(0.50, 0.60, b) * (0.12 + 0.55 * fres);      // the sun in it
 	ALBEDO = mix(col + glint, vec3(0.93, 0.97, 1.0), foam) * light;
 	ALPHA = clamp(clear_ + 0.25 * fres + 0.4 * foam, 0.0, 1.0) * COLOR.a;
-	ROUGHNESS = 0.08; SPECULAR = 0.6;
+	ROUGHNESS = 0.16; SPECULAR = 0.6;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
+	// the ripples break the mirrored sun into glitter
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4((fine - 0.5) * 0.55, 0.0, (b - 0.5) * 0.55, 0.0)).xyz);
 }
 """
 
@@ -446,7 +457,7 @@ func _heights() -> void:
 			var calm := smoothstep(20.0, 60.0, m) * (1.0 - smoothstep(float(tr.fin) - 40.0, float(tr.fin), m))
 			bank[i] = clampf(v * 1.7, -1.0, 1.0) * (4.6 if tr.theme == "wild" else 3.4) * calm * (-1.0 if tr.mirror else 1.0)
 		for f in tr.feats:                       # not beside the water: the bed has to find its way out
-			if f.kind in ["stream", "lava"]:
+			if f.kind in ["stream", "lava", "river", "gorge"]:
 				for k in range(-30, int(f.n) + 31):
 					var j := posmod(int(f.i) + k, n)
 					bank[j] *= clampf((absf(k - f.n * 0.5) - f.n * 0.5) / 30.0, 0.0, 1.0)
@@ -529,13 +540,13 @@ func inside(x: float, z: float, by: float = 6.0) -> bool:
 ## A stream crosses the trail level, then finds its own way out over the land on both sides, in a bed dug into it.
 func _streams() -> void:
 	for f in tr.feats:
-		if f.kind != "stream" and f.kind != "lava":
+		if f.kind not in ["stream", "lava", "river", "gorge"]:
 			continue
 		var i: int = f.mid
 		var c: Vector3 = tr.pos[i]
 		var rt: Vector2 = tr.right[i]
 		var td: Vector2 = tr.dir[i]
-		var cross := 13.6 if f.kind == "stream" else 4.6
+		var cross: float = {"stream": 13.6, "lava": 4.6, "river": 23.0, "gorge": 6.4}[f.kind]
 		var arms: Array = []
 		for s in [-1.0, 1.0]:
 			var pts: Array[Vector3] = []
@@ -560,7 +571,7 @@ func _streams() -> void:
 					if sea > -900.0:
 						level = maxf(level, sea)
 			arms.append([pts, wid])
-		streams.append({"arms": arms, "hot": f.kind == "lava", "i": i, "dir": td})
+		streams.append({"arms": arms, "hot": f.kind == "lava", "i": i, "dir": td, "flow": float(f.get("flow", 1.0))})
 		# dig the bed
 		for arm in arms:
 			for k in arm[0].size():
@@ -591,8 +602,9 @@ func facing(x: float, z: float) -> Vector3:
 ## The grid is coarse beside a narrow trail: where a face of it would stand above the trail, its corners go down.
 func _clear() -> void:
 	var n: int = tr.n
-	for pass_i in 2:
-		for i in range(0, n, 2):
+	for pass_i in 4:
+		var moved := 0
+		for i in range(pass_i % 2, n, 1 if tr.tight else 2):
 			var c: Vector3 = tr.pos[i]
 			var rt: Vector2 = tr.right[i]
 			var li: float = float(tr.lim[i])
@@ -600,12 +612,30 @@ func _clear() -> void:
 				var d := li * (k - 2) / 2.0 * 1.04
 				var x := c.x + rt.x * d
 				var z := c.z + rt.y * d
-				var over := height(x, z) - Tracks.ground(tr, i, clampf(d, -li, li)) + 0.12
+				var over := roof(x, z) - Tracks.ground(tr, i, clampf(d, -li, li)) + 0.16
 				if over <= 0.0:
 					continue
+				moved += 1
 				var j := int((z - z0) / cell) * nx + int((x - x0) / cell)
 				for q in [j, j + 1, j + nx, j + nx + 1]:
 					hs[q] -= over
+		if moved == 0:
+			break
+
+## The higher of the two ways a square of the grid can be folded into two faces.
+func roof(x: float, z: float) -> float:
+	var fx := (x - x0) / cell
+	var fz := (z - z0) / cell
+	var j := int(fz) * nx + int(fx)
+	var u := fx - int(fx)
+	var v := fz - int(fz)
+	var a := hs[j]
+	var b := hs[j + 1]
+	var c := hs[j + nx]
+	var d := hs[j + nx + 1]
+	var one := a + u * (b - a) + v * (d - b) if u > v else a + v * (c - a) + u * (d - c)
+	var two := a + u * (b - a) + v * (c - a) if u + v < 1.0 else d + (1.0 - u) * (c - d) + (1.0 - v) * (b - d)
+	return maxf(one, two)
 
 # ---------- meshes ----------
 
@@ -764,7 +794,7 @@ func _waters() -> void:
 	else:
 		water_mat.set_shader_parameter("deep", p.water)
 		water_mat.set_shader_parameter("shallow", (p.water as Color).lerp(Color("d8f4f0"), 0.35))
-		water_mat.set_shader_parameter("sky_col", (p.sky as Color).lerp(p.hz, 0.45))
+		water_mat.set_shader_parameter("sky_col", (p.sky as Color).lerp(p.hz, 0.28))
 		water_mat.set_shader_parameter("light", 0.45 if w._voodoo() else 1.0)
 	for st in streams:
 		var v := PackedVector3Array()
@@ -791,7 +821,7 @@ func _waters() -> void:
 				var q := Vector2(c.x, c.z) + sd * (float(u) * 2.0 - 1.0) * half
 				v.append(Vector3(q.x, c.y - (0.5 if end == 0 else 0.0), q.y))
 				nn.append(Vector3.UP)
-				uv.append(Vector2(u, k * 4.0))
+				uv.append(Vector2(u, (k if float(st.flow) >= 0.0 else line.size() - k) * 4.0))      # it runs the way it pushes the bikes
 				cc.append(Color(0.25 + 0.75 * fast, 0, 0, 0.0 if end == 0 else 1.0))
 		for k in line.size() - 1:
 			for u in 3:

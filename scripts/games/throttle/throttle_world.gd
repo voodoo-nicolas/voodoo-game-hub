@@ -12,6 +12,7 @@ const Land = preload("res://scripts/games/throttle/throttle_land.gd")
 const Scenery = preload("res://scripts/games/throttle/throttle_scenery.gd")
 const Fx = preload("res://scripts/games/throttle/throttle_fx.gd")
 const Plants = preload("res://scripts/games/throttle/throttle_plants.gd")
+const Light = preload("res://scripts/games/throttle/throttle_light.gd")
 const Ghosts = preload("res://scripts/games/throttle/throttle_ghosts.gd")
 
 ## g1, g2 = what grows or lies on the flat; rock on the steep; trail = the course's own earth. kind: 1 sand, 2 grass, 3 snow, 0 bare.
@@ -51,6 +52,7 @@ var pal: Dictionary = {}
 var skin := "classic"
 var looks := {}             # bike id -> {"bike", "col", "rider", "shine", "trail"}; the game fills it
 var land
+var light                   # throttle_light.gd: glare, shafts, lanterns, storm
 var bikes: Array = []       # BikeView
 var ghosts: Array = []
 var ghost_looks: Array = []
@@ -216,6 +218,10 @@ func _exit_tree() -> void:
 func is_night() -> bool:
 	return track.has("theme") and (track.theme in ["arena", "volcano"] or _voodoo())
 
+## Headlights on: night, dusk, a storm.
+func is_dark() -> bool:
+	return is_night() or (track.has("theme") and Light.is_dark(track))
+
 func _voodoo() -> bool:
 	return skin == "voodoo"
 
@@ -257,6 +263,8 @@ func _palette(theme: String) -> Dictionary:
 	var p: Dictionary = (THEMES[theme] as Dictionary).duplicate()
 	if theme == "snow":
 		p.snow = Color("e2ebf5")
+	if not _voodoo() and track.has("id"):
+		Light.paint(p, track)
 	if _voodoo():
 		p.sky = Color("07040f")
 		p.hz = Color("35124a") if theme != "volcano" else Color("123a12")
@@ -283,13 +291,14 @@ func _apply_sky(p: Dictionary) -> void:
 	sky.ground_bottom_color = (p.hz as Color).darkened(0.3)
 	var night := is_night()
 	_env.ambient_light_color = (p.sky as Color).lerp(p.hz, 0.5).lerp(Color.WHITE, 0.5)
-	_env.ambient_light_energy = 0.95 if _voodoo() else 0.7 if night else 0.56
+	_env.ambient_light_energy = 0.95 if _voodoo() else float(Light.MOODS[Light.mood_of(track)].get("amb", 0.7 if night else 0.56))
+	_env.background_energy_multiplier = 1.0
 	_env.fog_light_color = p.fog
 	_env.fog_density = p.fog_d
 	_sun.light_color = p.sun
 	_sun.rotation_degrees = Vector3(-float(p.high), 35.0 + 40.0 * (int(track.index) % 3), 0)
 	_sun.light_energy = float(p.sun_e)
-	_env.glow_enabled = quality == 2 or (quality == 1 and night)
+	_env.glow_enabled = quality == 2 or (quality == 1 and (night or Light.mood_of(track) in ["aurora", "fire", "show"]))
 	_env.glow_hdr_threshold = 1.05
 
 
@@ -323,6 +332,8 @@ func load_race(p_engine) -> void:
 	_stone_mat = Fx.stone_material(self)
 	var sc := Scenery.new()
 	sc.build(self)
+	light = Light.new()
+	light.setup(self)
 	_air = Fx.air(self)
 	_skids = MultiMesh.new()
 	_skids.transform_format = MultiMesh.TRANSFORM_3D
@@ -659,7 +670,8 @@ func _place_camera(c: Dictionary, dt: float, snap: bool = false) -> void:
 		cam.position = flat
 		c.at = (c.at as Vector3).lerp(look, clampf(dt * 11.0, 0.0, 1.0))
 	c.shake = move_toward(float(c.shake), 0.0, dt * 2.4)
-	var k := float(c.shake) * float(c.shake) * 0.22
+	var trouble: float = maxf(float(c.shake), maxf(b.wobble * 0.62, b.rattle * 0.46) if b.crash_t <= 0.0 else 0.0)      # losing it downhill, rocks
+	var k := trouble * trouble * 0.22
 	cam.look_at(c.at + Vector3(sin(clock * 47.0), sin(clock * 61.0), cos(clock * 53.0)) * k * 3.0)
 	cam.rotation.z += -0.05 * b.in_steer * clampf(b.f / b.top, 0.0, 1.0)
 	c.fov = lerpf(float(c.fov), 62.0 + 9.0 * clampf(b.f / b.top, 0.0, 1.1) + (11.0 if b.boosting or b.kick_t > 0.3 else 0.0), clampf(dt * 4.0, 0.0, 1.0))
@@ -697,9 +709,10 @@ func update(dt: float) -> void:
 		_place_camera(c, dt)
 	if cams.size() == 1:
 		_clear_view()
+	light.update(dt)
 	if _air != null and is_instance_valid(_air) and not cams.is_empty():
 		var cam: Camera3D = cams[0].cam
-		_air.position = cam.position - cam.basis.z * 18.0 + Vector3(0, 1.5, 0)
+		_air.position = cam.position - cam.basis.z * (18.0 if not _air.has_meta("high") else 12.0) + Vector3(0, float(_air.get_meta("high", 1.5)), 0)
 	for i in start_lamps.size():
 		var c := Color(0.16, 0.05, 0.05)
 		if engine.t >= 0.0 and engine.t < 6.0:
@@ -746,6 +759,7 @@ class BikeView extends Node3D:
 	var skid_from := Vector2.ZERO
 	var skidding := false
 	var crash_dir := 1.0
+	var glare: MeshInstance3D = null  # the light the burning nitro throws
 
 	func setup(p_world, p_id: int) -> void:
 		world = p_world
@@ -785,7 +799,12 @@ class BikeView extends Node3D:
 		clods.material_override = clod_mat
 		clods.position = Vector3(0, 0.12, 0.85)
 		add_child(clods)
-		if world.is_night():
+		if world.engine != null and not ghost:
+			glare = world.light._quad(Vector2(1.7, 1.7), world.light._add_mat("pool", Color(1.0, 0.5, 0.16)), self)
+			(glare.material_override as StandardMaterial3D).billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			glare.position = Vector3(0, 0.75, 1.0)
+			glare.visible = false
+		if world.engine != null and world.is_dark():
 			beam = MeshInstance3D.new()
 			var bm := PlaneMesh.new()
 			bm.size = Vector2(3.6, 8.0)
@@ -975,6 +994,25 @@ class BikeView extends Node3D:
 				peg[1] = (peg[1] as Vector3).lerp(Vector3(0.2, 1.88, 1.28), u)
 			3:
 				hip += Vector3(-dir * 0.12, 0.08, 0.0) * u
+			6:      # one leg swung right over to the other side
+				hip += Vector3(-0.16, 0.2, 0.04) * u
+				peg[1] = (peg[1] as Vector3).lerp(Vector3(-0.86, 1.12, -0.18), u)
+			7:      # both feet off, legs straight out to the sides
+				hip += Vector3(0, 0.16, 0.05) * u
+				peg[0] = (peg[0] as Vector3).lerp(Vector3(-1.0, 1.22, 0.1), u)
+				peg[1] = (peg[1] as Vector3).lerp(Vector3(1.0, 1.22, 0.1), u)
+			8:      # standing on the hands over the bars
+				hip = hip.lerp(Vector3(0, 2.12, -0.2), u)
+				fwd_tilt = lerpf(fwd_tilt, 2.75, u)
+				peg[0] = (peg[0] as Vector3).lerp(Vector3(-0.16, 2.96, 0.12), u)
+				peg[1] = (peg[1] as Vector3).lerp(Vector3(0.16, 2.9, 0.3), u)
+			9:      # the bike goes round under the rider: feet up out of its way
+				hip += Vector3(0, 0.34, 0.1) * u
+				peg[0] = (peg[0] as Vector3).lerp(Vector3(-0.3, 1.3, 0.34), u)
+				peg[1] = (peg[1] as Vector3).lerp(Vector3(0.3, 1.3, 0.34), u)
+			10, 11, 12:
+				hip += Vector3(0, 0.02, 0.02) * u
+				fwd_tilt += 0.1 * u
 			4, 5:   # tucked in for the flip
 				hip += Vector3(0, 0.02, 0.02) * u
 				fwd_tilt += 0.12 * u * (1.0 if trick == 5 else -0.6)
@@ -1045,7 +1083,16 @@ class BikeView extends Node3D:
 		shift = lerpf(shift, b.in_lean * 0.9 + (0.35 if b.in_brake else 0.0) - 0.5 * b.wheelie, ease_.call(9.0))
 		foot = lerpf(foot, clampf(b.in_steer * 1.2 + slide, -1.0, 1.0) if not b.air and quick > 0.3 and (absf(b.in_steer) > 0.75 or b.slide > 0.4) else 0.0, ease_.call(9.0))
 		rotation = Vector3(0, -b.a - PI / 2.0, 0)
-		var rot := Basis(Vector3.BACK, bank - lean) * Basis(Vector3.RIGHT, b.pitch)
+		# too fast down a slope the bars slap from side to side; over rocks everything jumps about
+		var slap: float = b.wobble * b.wobble
+		var jolt: float = b.rattle if not b.air else 0.0
+		var c1: float = world.clock
+		steer += (sin(c1 * 39.0) * slap * 1.1 + sin(c1 * 27.0 + id) * jolt * 0.35) * clampf(dt * 60.0, 0.0, 1.0)
+		var shaken := sin(c1 * 33.0 + id) * slap * 0.17 + sin(c1 * 24.0 + id * 2.0) * jolt * 0.075
+		var nod := sin(c1 * 29.0 + id * 1.3) * jolt * 0.07
+		if jolt > 0.3 or slap > 0.2:
+			stand = lerpf(stand, 1.0, ease_.call(8.0))
+		var rot := Basis(Vector3.BACK, bank - lean + shaken) * Basis(Vector3.RIGHT, b.pitch + nod)
 		var off := Vector3.ZERO
 		var u := 0.0
 		if b.trick >= 0:
@@ -1053,15 +1100,28 @@ class BikeView extends Node3D:
 			u = smoothstep(0.0, 0.75, u)
 			match b.trick:
 				3:      # the whip: the tail swings out, the bike lies down, and back
-					rot = Basis(Vector3.UP, 1.15 * u * b.trick_dir) * Basis(Vector3.BACK, 0.95 * u * b.trick_dir) * rot
-				4, 5:
-					rot = rot * Basis(Vector3.RIGHT, b.flip_angle())
+					rot = Basis(Vector3.UP, b.turned() * b.trick_dir) * Basis(Vector3.BACK, 0.95 * u * b.trick_dir) * rot
+				4, 12:
+					rot = rot * Basis(Vector3.RIGHT, b.turned())
+				5:
+					rot = rot * Basis(Vector3.RIGHT, -b.turned())
+				10:     # over sideways, like a barrel
+					rot = Basis(Vector3.RIGHT, b.pitch) * Basis(Vector3.BACK, -b.turned() * b.trick_dir)
+				11:     # once round, lying down in the middle of it
+					rot = Basis(Vector3.UP, b.turned() * b.trick_dir) * Basis(Vector3.BACK, 0.75 * u * b.trick_dir) * rot
 		elif b.slide > 0.0:
 			rot = Basis(Vector3.UP, -0.55 * slide) * rot
 		var lift := MID
 		# down: the bike slides on its side, the rider rolls on ahead
-		rider.position = Vector3.ZERO
+		rider.position = Vector3(sin(c1 * 41.0 + id) * jolt * 0.035, absf(sin(c1 * 26.0 + id)) * jolt * 0.085, 0)
 		rider.rotation = Vector3.ZERO
+		var under := Transform3D.IDENTITY          # the tailwhip: the frame goes round the steering head, rider and bars stay
+		if b.trick == 9:
+			var q := Basis(Vector3.UP, -b.turned() * b.trick_dir)
+			under = Transform3D(q, Bikes.HEAD - q * Bikes.HEAD)
+			rot = rot * q.inverse()
+			off = -(rot * (under.origin - Vector3(0, MID, 0)) + rot * q * Vector3(0, MID, 0))
+			rider.transform = under
 		if b.crash_t > 0.0:
 			var c: float = Eng.CRASH_T - b.crash_t
 			var fall := smoothstep(0.0, 0.35, c)
@@ -1069,6 +1129,8 @@ class BikeView extends Node3D:
 			lift = lerpf(MID, 0.34, fall) + maxf(0.0, sin(minf(c, 0.6) / 0.6 * PI)) * 0.7
 			if b.crash_kind == "lava":
 				lift -= c * 1.4
+			elif b.crash_kind == "gorge":
+				lift -= minf(c, 1.0) * 1.2
 			var roll := minf(c, 1.0)
 			var inv := rot.inverse()
 			rider.basis = inv * Basis(Vector3.RIGHT, -roll * 8.6)
@@ -1082,9 +1144,9 @@ class BikeView extends Node3D:
 		turnp.position = Vector3(0, lift, 0) + off
 		if not b.air and b.crash_t <= 0.0:       # on the ground the wheels stay on it, whatever the lean
 			turnp.position = rot * Vector3(0, MID, 0)
-		sink.position.y = -sag * 0.75
-		bars.basis = Basis(STEM, -(steer + slide * -0.9) * 0.42)
-		low.basis = bars.basis
+		sink.position.y = -sag * 0.75 + absf(sin(c1 * 31.0 + id)) * jolt * 0.045
+		bars.basis = under.basis * Basis(STEM, -(steer + slide * -0.9) * 0.42)
+		low.transform = Transform3D(bars.basis, under * (Bikes.FRONT) - Vector3(0, MID, 0))
 		pose(stand, shift, clampf(-lean * 0.7, -1.0, 1.0), foot, b.trick, u, b.trick_dir)
 		spin += b.f * dt / Bikes.R
 		wheels[0].rotation.x = -spin
@@ -1092,6 +1154,9 @@ class BikeView extends Node3D:
 		for fl in flames:
 			fl.visible = b.boosting or b.kick_t > 0.3
 			fl.scale = Vector3(1, 1, 0.8 + 0.5 * sin(world.clock * 40.0 + id))
+		if glare != null:
+			glare.visible = b.boosting or b.kick_t > 0.3
+			glare.scale = Vector3.ONE * (1.0 + 0.22 * sin(world.clock * 34.0 + id))
 		if ghost:
 			dust.emitting = false
 			clods.emitting = false

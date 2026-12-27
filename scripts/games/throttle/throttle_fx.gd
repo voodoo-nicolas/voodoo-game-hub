@@ -380,12 +380,42 @@ static func _people(w, count: int, seed_: int, dim: float, seated: bool) -> Arra
 # ---------- the air ----------
 
 ## Bits that drift round the first camera; null for a track with clear air.
+## Rain: thin streaks that fall past the camera.
+static func _rain(w) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = 420 if w.quality == 2 else 240
+	p.lifetime = 0.55
+	p.preprocess = 0.5
+	p.local_coords = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(15, 3, 17)
+	p.direction = Vector3(0.12, -1, 0)
+	p.spread = 1.5
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 24.0
+	p.initial_velocity_max = 30.0
+	var q := QuadMesh.new()
+	q.size = Vector2(0.026, 1.3)
+	p.mesh = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.86, 0.92, 0.97, 0.34)
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	p.material_override = m
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.set_meta("high", 9.0)
+	w._root.add_child(p)
+	return p
+
 static func air(w) -> CPUParticles3D:
 	var kinds := {
 		"snow": [Color(1, 1, 1, 0.95), 0.12, -3.0, 170], "volcano": [Color(1.6, 0.6, 0.15), 0.12, 1.8, 100], "desert": [Color("ffe0b0", 0.5), 0.1, 0.0, 70],
 		"forest": [Color("fff6c8", 0.75), 0.08, 0.1, 50], "jungle": [Color("d8f0a0", 0.8), 0.09, 0.2, 60], "arena": [Color("fff0d0", 0.35), 0.1, 0.1, 50],
 	}
 	var theme := str(w.track.theme)
+	if bool(w.light.mood.get("storm", false)) and not w._voodoo():
+		return _rain(w)
 	if w._voodoo():
 		kinds[theme] = [Color(0.4, 1.5, 0.3, 0.9), 0.12, 0.5, 70]
 	if not kinds.has(theme):

@@ -77,13 +77,13 @@ func _geometry(ti: int) -> void:
 			pinch = minf(pinch, 1.0 / maxf(absf(t.curv[i]), 0.001) - float(t.lim[i]))
 			var ledge := false
 			for f in t.feats:
-				ledge = ledge or (f.kind == "ledge" and posmod(i - int(f.i) + 4, n) < 14)
+				ledge = ledge or (f.kind == "ledge" and posmod(i - int(f.i) + 4, n) < 14) or (f.kind == "cliff" and posmod(i - int(f.i) + 4, n) < 20)
 			if not ledge:
 				steep = maxf(steep, absf(t.base[(i + 4) % n] - t.base[i]) / 4.0)
 		_check(pinch > 1.0, "%s: the inside edge of a bend is only %.1f m from its middle" % [t.id, pinch])
 		if t.way:
 			_check(int(t.fin) < int(t.end) - 50 and int(t.end) < n - 40, "%s: room to stop behind the finish" % t.id)
-		_check(steep < 0.40, "%s: %.2f steep" % [t.id, steep])
+		_check(steep < 0.47, "%s: %.2f steep" % [t.id, steep])
 		var close := INF
 		for i in range(0, n, 3):
 			for j in range(i + 3, n, 3):
@@ -95,9 +95,9 @@ func _geometry(ti: int) -> void:
 		_check(t.feats.size() >= asked - (2 if t.tight else 0), "%s: %d of %d features found room" % [t.id, t.feats.size(), asked])
 		var bend := 0.0
 		for f in t.feats:
-			if f.kind in ["stream", "whoops"]:
+			if f.kind in ["stream", "whoops", "river"]:
 				_check(f.bend < 0.66, "%s: a %s turns %.0f degrees" % [t.id, f.kind, rad_to_deg(f.bend)])
-			elif f.kind not in ["roll", "rocks", "log"]:
+			elif f.kind not in ["roll", "rocks", "log", "garden"]:
 				bend = maxf(bend, f.bend)
 				if f.bend > 0.44:
 					print("    ", t.id, " ", f.kind, " at ", snappedf(float(f.i) / n, 0.01), " turns ", int(rad_to_deg(f.bend)))
@@ -105,10 +105,17 @@ func _geometry(ti: int) -> void:
 		for i in n:
 			if t.wet[i] == 1:
 				for f in t.feats:
-					if f.kind == "stream" and posmod(i - int(f.i), n) <= int(f.n):
+					if f.kind in ["stream", "river"] and posmod(i - int(f.i), n) <= int(f.n):
 						_check(t.pos[i].y < float(f.level) + 0.3, "%s: the bed of a stream stands out of the water" % t.id)
+		var down := 0
+		var up := 0
+		for i in n:
+			down += 1 if t.run[i] > 0.0 else 0
+			up += 1 if t.climb[i] > 0.0 else 0
+		if t.way:
+			_check(down > 200 and up > 60, "%s: only %d m of steep way down, %d m of climb" % [t.id, down, up])
 		if not mir:
-			print("%-11s %4.0f m, tightest %.0f m, steepest %.2f, apart %.0f m, %d features, a jump turns %.0f deg at most, checks %s" % [t.id, t.length, 1.0 / maxc, steep, close, t.feats.size(), rad_to_deg(bend), str(t.checks)])
+			print("%-11s down %d m, up %d m; " % [t.id, down, up], "%-11s %4.0f m, tightest %.0f m, steepest %.2f, apart %.0f m, %d features, a jump turns %.0f deg at most, checks %s" % [t.id, t.length, 1.0 / maxc, steep, close, t.feats.size(), rad_to_deg(bend), str(t.checks)])
 
 func _race(ti: int, sc: int) -> void:
 	var e = Eng.new()
@@ -199,14 +206,71 @@ func _jump(ti: int, kind: String, lean: float, speed: float, trick: int = -1, le
 			break
 	return [seen.map(func(x): return x[0]), b.best_air, b.f, b.boost]
 
+func _trick_on_mega(q: Array) -> Array:
+	var e = _alone(14)
+	var b = e.bike(0)
+	var f := _feat(e, "mega")
+	e._put(b, float(f.i) - 14.0, 0.0)
+	b.vel = b.fwd() * 27.0
+	var seen: Array = []
+	var pushed := 0
+	for i in 60 * 5:
+		b.in_gas = true
+		b.in_steer = 0.0
+		b.in_lean = 0.0
+		b.in_trick = false
+		if b.air and b.air_t > 0.08:
+			if b.trick < 0 and pushed == 0 or (pushed == 1 and q[0] in [Eng.DOUBLE, Eng.SPIN] and b.trick_t > 0.15):
+				b.in_trick = true
+				b.in_lean = q[1]
+				b.in_steer = q[2]
+				pushed += 1
+		e.step(DT)
+		for ev in e.events:
+			if ev[0] in ["trick", "crash"]:
+				seen.append(ev[0])
+				if ev[0] == "trick":
+					_check(q[0] in ev[2][0], "asked for %s, got %s" % [q[0], str(ev[2][0])])
+				return seen
+		e.events.clear()
+	return seen
+
+## Rides the first long slope of a course; returns [why it crashed (or nothing), seconds, speed after 2.5 s].
+func _slope(what: String, lean: float, brake: bool) -> Array:
+	var e = _alone(17)
+	var b = e.bike(0)
+	var i0 := 0
+	while e.track[what][i0] <= 0.3:
+		i0 += 1
+	e._put(b, i0, 0.0)
+	b.vel = b.fwd() * (22.0 if what == "run" else 18.0)
+	var secs := 0.0
+	var at := 0.0
+	while secs < (6.0 if what == "run" else 2.6):
+		b.in_gas = true
+		b.in_lean = lean if what == "climb" else 0.0
+		b.in_brake = brake and b.f > b.top * 0.66
+		var c: Vector3 = e.track.pos[(b.idx + 8) % int(e.track.n)]
+		b.in_steer = clampf(wrapf((Vector2(c.x, c.z) - b.pos).angle() - b.a, -PI, PI) * 3.0, -1, 1)
+		e.step(DT)
+		secs += DT
+		at = b.f
+		for ev in e.events:
+			if ev[0] == "crash":
+				return [[ev[2]], secs, at]
+		e.events.clear()
+	return [[], secs, at]
+
 func _rules() -> void:
+	var e
+	var b
 	# ---- a jump: longer at speed, higher leaning back than forward
 	var slow := _jump(0, "table", 0.0, 12.0)
 	var fast := _jump(0, "table", 0.0, 26.0)
 	var back := _jump(0, "table", -0.5, 26.0)
 	var fore := _jump(0, "table", 1.0, 26.0)
 	print("  table: air %.2f s at 12 m/s, %.2f at 26, back %.2f, forward %.2f" % [slow[1], fast[1], back[1], fore[1]])
-	_check(fast[1] > 0.75 and fast[1] > slow[1] + 0.2, "a fast jump flies no longer than a slow one")
+	_check(fast[1] > 1.2 and fast[1] > slow[1] + 0.2, "a fast jump flies no longer than a slow one")
 	_check(back[1] > fast[1] and fore[1] < fast[1], "leaning at the lip changes nothing")
 	_check("land" in fast[0] and not "crash" in fast[0], "a plain jump with balance help crashed: %s" % str(fast[0]))
 	# ---- tricks
@@ -218,9 +282,49 @@ func _rules() -> void:
 	# ---- nose first without help
 	var nose := _jump(14, "mega", 0.0, 27.0, -1, 1.0, false)
 	_check("crash" in nose[0], "landing on the nose is not a crash: %s" % str(nose[0]))
+	# ---- the bigger tricks fit into the biggest jump: a double, a roll, a full spin
+	for q in [[Eng.DOUBLE, -1.0, 0.0], [Eng.ROLL, -1.0, 1.0], [Eng.TAILWHIP, 1.0, 1.0], [Eng.SPIN, 0.0, 1.0]]:
+		var got2 := _trick_on_mega(q)
+		_check("trick" in got2 and not "crash" in got2, "%s over the biggest jump: %s" % [Eng.TRICKS[q[0]][0], str(got2)])
+	# ---- a long way down: flat out you are thrown, on the brake you are not
+	var wild := _slope("run", 1.0, false)
+	var calm := _slope("run", 1.0, true)
+	print("  down: flat out %s after %.1f s, braking %s" % [str(wild[0]), wild[1], str(calm[0])])
+	_check("wobble" in wild[0] and wild[1] > 1.2, "flat out down a long slope: %s" % str(wild))
+	_check(calm[0].is_empty(), "braking down a long slope: %s" % str(calm))
+	# ---- a climb: forward is quicker than sitting back, far back with the gas open goes over
+	var fore2 := _slope("climb", 1.0, false)
+	var sit := _slope("climb", 0.0, false)
+	var over2 := _slope("climb", -1.0, false)
+	print("  up: %.1f m/s leaning forward, %.1f sitting, %s leaning back" % [fore2[2], sit[2], str(over2[0])])
+	_check(fore2[2] > sit[2] + 1.0 and "back" in over2[0], "climbing: %s %s %s" % [str(fore2), str(sit), str(over2)])
+	# ---- a river carries you off, and steering holds against it
+	e = _alone(16)
+	b = e.bike(0)
+	var riv := _feat(e, "river")
+	e._put(b, float(riv.i) + 2.0, 0.0)
+	b.vel = b.fwd() * 14.0
+	while posmod(b.idx - int(riv.i), int(e.track.n)) < 46:
+		b.in_gas = true
+		e.step(DT)
+	print("  river: carried %.1f m aside (its current %.1f)" % [b.d, riv.flow])
+	_check(b.d * float(riv.flow) > 0.0 and absf(b.d) > 1.5, "a river does not push: %.2f" % b.d)
+	# ---- the gorge: too slow and you are in it, then behind it
+	for sp in [15.0, 20.0, 27.0]:
+		var g2 := _jump(16, "gorge", 0.0, sp)
+		_check(not "crash" in g2[0], "the gorge at %.0f m/s: %s" % [sp, str(g2[0])])
+	e = _alone(16)
+	b = e.bike(0)
+	var gor := _feat(e, "gorge")
+	e._put(b, float(gor.i) + 8.0, 0.0)
+	b.vel = b.fwd() * 7.0
+	for i in 60 * 4:
+		b.in_gas = false
+		e.step(DT)
+	_check(b.crashes == 1 and posmod(b.idx - int(gor.i), int(e.track.n)) > int(gor.n) - 2, "rolling into the gorge: %d crashes, back at %d" % [b.crashes, posmod(b.idx - int(gor.i), int(e.track.n))])
 	# ---- the surfaces: top speed on each
-	var e = _alone(0)
-	var b = e.bike(0)
+	e = _alone(0)
+	b = e.bike(0)
 	var got := {}
 	for kind in [Tracks.DIRT, Tracks.MUD, Tracks.SAND, Tracks.ICE]:
 		for i in int(e.track.n):

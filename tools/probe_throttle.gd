@@ -11,7 +11,7 @@ func ms(n := 30) -> float:
 func _go():
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0
 	w = World.new(); root.add_child(w); await process_frame
-	var e = Eng.new(); e.setup(15,1,1,false,6,3)
+	var e = Eng.new(); e.setup(int(OS.get_cmdline_user_args()[0]) if OS.get_cmdline_user_args().size() > 0 and OS.get_cmdline_user_args()[0].is_valid_int() else 15,1,1,false,6,3)
 	w.load_race(e); w.add_camera(0).make_current()
 	root.msaa_3d = Viewport.MSAA_DISABLED; root.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA; root.scaling_3d_scale = 0.7
 	e.t = -0.02
@@ -24,6 +24,11 @@ func _go():
 	print("PROBE all ", await ms(40), " cpu ", RenderingServer.viewport_get_measured_render_time_cpu(vp), " gpu ", RenderingServer.viewport_get_measured_render_time_gpu(vp))
 	var prim := func(): return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 	print("PROBE quality ", w.quality, " tris ", prim.call())
+	var t0 := Time.get_ticks_usec()
+	for i in 120: e.step(1.0/60.0); e.events.clear()
+	var t1 := Time.get_ticks_usec()
+	for i in 60: w.update(1.0/60.0)
+	print("PROBE one step ", (t1 - t0) / 120000.0, " ms, one world update ", (Time.get_ticks_usec() - t1) / 60000.0, " ms")
 	if OS.get_cmdline_user_args().has("quick"): quit(); return
 	var groups := {}
 	var todo := [w]

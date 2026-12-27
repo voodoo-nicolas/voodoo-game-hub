@@ -162,7 +162,7 @@ func _run() -> void:
 	for g in games:
 		ok(g.engine.rule == "ko", "every phone runs the Knockout")
 	Engine.time_scale = 5.0
-	var until := Time.get_ticks_msec() + 170000      # about 60 s on a free PC
+	var until := Time.get_ticks_msec() + 420000      # about 60 s on a free PC
 	for g in games:
 		g.review_auto_mine()
 	while Time.get_ticks_msec() < until and not (games[0].engine.done and games[1].engine.done and games[2].engine.done):

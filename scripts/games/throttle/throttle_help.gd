@@ -12,10 +12,14 @@ const HOW := [
 	"🚦 The start: hold GAS on the grid and bring the needle into the yellow. Keep it there until the green light for a rocket start. Touch the red and the back wheel only spins.",
 	"⛰ Jumps: pull the stick back at the edge to fly high and far. Push it forward to stay low, which is quicker over small ones. The little picture at the top shows your bike against the ground below: green means the wheels will meet it flat.",
 	"🛬 Land with the bike level with the ground, going downhill if you can. A clean landing gives a push; land on your nose or your back wheel and you come off.",
-	"🌀 Tricks: press SLIDE in the air. By itself it takes your hands or feet off the bike; with the stick back it is a backflip, forward a front flip, sideways a whip. Finish the trick before you land. Every trick fills the nitro.",
+	"🌀 Tricks, 13 of them: press SLIDE in the air. By itself: whichever of six there is time for, from a Can-Can to a Handstand on the bars. Stick back: Backflip. Forward: Frontflip. Sideways: Whip. Back and sideways: Barrel Roll. Forward and sideways: Tailwhip, the bike goes round under you.",
+	"🔥 Press SLIDE again early in a Backflip and it becomes a Double Backflip; early in a Whip, a Full Spin. They need a big jump. Finish the trick before you land. Every trick fills the nitro.",
+	"⬇ Long ways down: a sign with a falling slope warns you. Too fast and the bike starts to shake; if the bar fills, it throws you off. Brake, lean back, and let it settle.",
+	"⬆ Climbs: lean forward, or the front wheel comes up and the speed is gone. Lean far back with the gas open and you go over backwards. Come in fast and keep some nitro for it.",
+	"🌊 Streams and rivers push you to the side: steer against the current. Rocks shake the bike and spoil your steering: lean back and ease off. A gorge has to be jumped, like lava.",
 	"↪ Bends: hold SLIDE and steer. The back wheel swings out and the bike turns much tighter.",
 	"💨 Nitro: hold NITRO for speed while the tank lasts. Tricks and clean landings fill it.",
-	"🟤 The ground matters. Mud and deep sand are slow and slippery, streams pull you back, ice hardly lets you turn, and the grass beside the trail costs speed. Look for the dry line. Lava has to be jumped.",
+	"🟤 The ground matters. Mud and deep sand are slow and slippery, ice hardly lets you turn, and the grass beside the trail costs speed. Look for the dry line.",
 	"🧭 Two sorts of course. Some are laps. Others go one way, from A to B, up and over the mountains on a narrow trail: no second lap to make up for a mistake. The top corner shows how many metres are left.",
 	"🏆 Championship: seven cups, from the forest to the volcano, each quicker than the last. The Wilderness Cup is open from the start: three narrow trails, all from A to B. Points for each finish (10, 7, 5, 3, 2, 1). Finish a cup in the top three to open the next one and put its trophy on the mountain. A cup is saved, even in the middle of a race: RESUME carries on.",
 	"🏁 Single Race: any course, against five rivals. Race type Knockout: each lap the last one over the line is out; from A to B it is the last one at each checkpoint.",
@@ -33,6 +37,8 @@ const TIPS := [
 	"One trick finished beats two that are not.",
 	"Save the nitro for a climb or for soft ground.",
 	"Ride round a puddle of mud, even if the way is longer.",
+	"Brake before the way down, not on it: a bike that already shakes stops badly.",
+	"On a big jump, start the trick at once. The second press for a double comes early too.",
 ]
 const STATS := ["Wins", "Races", "Podiums", "Cups won", "Tricks landed", "Flips landed", "Best jump (points)", "Lap medals", "Practice laps", "Holeshots", "Rocket starts", "Clean wins", "Knockouts won", "2-player races", "Online races", "Online wins", "Coins earned", "Bikes bought"]
 const NO_TIER_BADGES := ["Tricks landed", "Podiums", "Flips landed", "Best jump (points)", "Lap medals", "Practice laps", "Holeshots", "Rocket starts", "Clean wins", "Knockouts won", "2-player races", "Online races", "Online wins", "Coins earned", "Bikes bought"]
@@ -54,4 +60,5 @@ const FACTS := [
 	"The 'holeshot' is the lead into the first bend. It matters because passing on a narrow, rough track is hard.",
 	"Knobbly tyres bite because their blocks sink into soft ground and push against it.",
 	"Landing on a downhill slope is softer than landing on the flat: the ground falls away with you, so the bike stops falling more slowly.",
+	"When a motorbike gets too fast for the ground, the bars can start to flap from side to side by themselves. Riders call it a tank slapper.",
 ]

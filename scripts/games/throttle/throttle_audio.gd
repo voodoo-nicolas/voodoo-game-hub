@@ -15,6 +15,7 @@ const FIRE_IDLE := 16.0
 const FIRE_TOP := 90.0
 const LOOPS := ["engine_idle", "engine_low", "engine_mid", "engine_high", "engine_off", "dirt", "mud", "water", "wind"]
 const Tracks = preload("res://scripts/games/throttle/throttle_tracks.gd")
+const SoundLib = preload("res://scripts/games/throttle/sound_lib.gd")
 const NEAR_MAX := 3
 const NEAR_FAR := 55.0     # metres: further than this a rival is not heard
 const OWN_DB := -9.0
@@ -70,8 +71,13 @@ func start(mine: Array) -> void:
 			rivals.append(r)
 	on = true
 
+var _storm: AudioStreamPlayer = null      # rain and thunder, on the course that has them
+
 func stop() -> void:
 	on = false
+	if _storm != null and is_instance_valid(_storm):
+		_storm.queue_free()
+	_storm = null
 	for v in voices:
 		v.silence()
 	for r in rivals:
@@ -88,6 +94,8 @@ func frame(dt: float, ending: bool = false) -> void:
 	if voices.is_empty():
 		return
 	on = true
+	if _storm == null and game.world.light != null and bool(game.world.light.mood.get("storm", false)):
+		_storm = SoundLib.loop(self, "weather/thunder_rain", -9.0)
 	hush = move_toward(hush, 1.0 if ending else 0.0, dt * 0.7)
 	if hush >= 1.0:
 		for v in voices:
