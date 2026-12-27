@@ -128,6 +128,7 @@ class Show extends SubViewportContainer:
 
 	func _plan_it() -> void:
 		Town.new().plan(_plan, "street")
+		_plan.light = Mats.Air.read("street", _lv)
 
 	func _exit_tree() -> void:
 		if _job != null and _job.is_started():
@@ -154,6 +155,7 @@ class Show extends SubViewportContainer:
 		area.finish(mats, load(TITLE_FONT))
 		view.add_child(area)
 		look.set_area(area.look)
+		look.set_light(area.light)
 		look.set_lamps(area.lamps, [0, 1, 3, 6][_lv])
 		look.set_time(0.0, 0.0, 1.0, Vector3(0.4, -0.5, 0.3).normalized(), Vector3(-0.35, 0.45, 0.8).normalized())
 		her = Person.new()
@@ -204,6 +206,7 @@ class Show extends SubViewportContainer:
 		t += dt
 		modulate.a = move_toward(modulate.a, 1.0, dt * 1.2)
 		look.eye = AT + Vector3(-0.6, 2.5, 1.4) if not tower else TOWER_FROM + Vector3(0, 1.4, -1.0)
+		look.stand([AT])
 		look.tick(dt)
 		_frame()
 		material.set_shader_parameter("clock", fmod(t, 100.0))

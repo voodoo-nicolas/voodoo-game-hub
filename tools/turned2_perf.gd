@@ -3,6 +3,7 @@ extends SceneTree
 ## Turned (3D): frames per second of the real game in each place, the camera turning slowly while she walks on the spot.
 ##   ... --script res://tools/turned2_perf.gd -- [level 0-3] [chapter ...]     (needs a window; vsync is switched off)
 ##   with "why" as the second word: each chapter again with one thing switched off at a time, to see what costs what
+##   ("why:traced,as it is" = only the tests with one of these in the name)
 
 const Prefs = preload("res://scripts/games/turned2/turned2_prefs.gd")
 const Save = preload("res://scripts/games/turned2/turned2_save.gd")
@@ -12,6 +13,7 @@ var _t_draw := 0
 var _us_script := 0
 var _us_draw := 0
 var _why := false
+var _only: PackedStringArray = []
 
 func _initialize() -> void:
 	_run()
@@ -24,7 +26,9 @@ func _run() -> void:
 		return
 	var a := OS.get_cmdline_user_args()
 	Prefs.test_level = int(a[0]) if a.size() > 0 else 0
-	_why = a.size() > 1 and a[1] == "why"
+	_why = a.size() > 1 and a[1].begins_with("why")
+	if _why and ":" in a[1]:
+		_only = a[1].get_slice(":", 1).split(",")
 	process_frame.connect(func(): _t_frame = Time.get_ticks_usec())
 	RenderingServer.frame_pre_draw.connect(func(): _t_draw = Time.get_ticks_usec(); _us_script += _t_draw - _t_frame)
 	RenderingServer.frame_post_draw.connect(func(): _us_draw += Time.get_ticks_usec() - _t_draw)
@@ -77,6 +81,9 @@ func _ask_why(game) -> void:
 	var lens = game._box.material
 	var meshes: Array = v.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.material_override == null)
 	var tests := [
+		["without the traced light", func(on):
+			w.look.set_light(w.area.light if on else {})
+			w.look.set_lamps(w.area.lamps, [0, 1, 4, 8][w.level])],
 		["no shadows", func(on): for l in lights: l.shadow_enabled = on],
 		["no lamps", func(on): for l in spots: l.omni_range = ranges[l] if on else 0.01],
 		["half the lamps", func(on): for l in half: l.omni_range = ranges[l] if on else 0.01],
@@ -101,6 +108,8 @@ func _ask_why(game) -> void:
 		["as it is, again", func(_on): pass],
 	]
 	for t in tests:
+		if not _only.is_empty() and not Array(_only).any(func(q): return q in t[0]):
+			continue
 		t[1].call(false)
 		await _measure("  " + t[0], w, 1.6, v)
 		t[1].call(true)

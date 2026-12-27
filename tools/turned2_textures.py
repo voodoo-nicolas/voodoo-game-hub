@@ -120,79 +120,134 @@ def grain(seed, along="x", fine=1.0):
 # ------------------------------------------------------------------ the layers: -> colour, height, roughness, depth (m of relief per tile)
 
 def cobble():
-    d, a, b, u, v = blocks(17, 11, None, 0.012, 0.16, 0.012, 1)
-    top = ss(0, 0.017, d)
-    h = top * (0.62 + 0.25 * a) + 0.10 * (noise(1.5, 2, 6) - 0.5) + 0.12 * top * (1 - ((u - 0.5) ** 2 + (v - 0.5) ** 2) * 1.6)
-    c = mix(flat("#6f6d6a"), flat("#54575c"), a)
-    c = mix(c, flat("#7d6f60"), ss(0.80, 0.95, b))
-    c *= (0.72 + 0.5 * noise(1.2, 3, 8))[..., None]
-    c = mix(flat("#2b2925") * (0.7 + 0.6 * noise(0.8, 4, 20))[..., None], c, top)
-    c = mix(c, flat("#3d4430"), (1 - top) * ss(0.55, 0.75, noise(2, 5, 2, 40)) * 0.55)
+    """Street setts: worn round by wheels, each a slightly different stone, sand and moss in the joints."""
+    d, a, b, u, v = blocks(17, 11, None, 0.009, 0.16, 0.012, 1)
+    f, g = noise(0.6, 7, 60), noise(1.05, 8, 14, 300)
+    d2 = d + 0.006 * (g - 0.5)
+    top = ss(0, 0.012, d2)
+    dome = 1 - ((u - 0.5) ** 2 + (v - 0.5) ** 2) * 1.6
+    h = top * (0.56 + 0.22 * a) + 0.10 * (noise(1.5, 2, 6) - 0.5) + 0.15 * top * dome + 0.10 * (g - 0.5) * top
+    c = mix(flat("#87827a"), flat("#6b6c6e"), a)
+    c = mix(c, flat("#93806a"), ss(0.78, 0.95, b))
+    c = mix(c, flat("#5a5654"), ss(0.16, 0.04, b))
+    c = c * ((0.60 + 0.34 * noise(1.2, 3, 8) + 0.26 * g + 0.12 * f) * (0.80 + 0.22 * dome))[..., None]
+    pit = ss(0.27, 0.16, noise(0.9, 9, 40, 380)) * top
+    c = mix(c, c * 0.55, pit * 0.7)
+    c = mix(flat("#453f36") * (0.6 + 0.6 * noise(0.8, 4, 20))[..., None], c, top)
+    c = mix(c, flat("#474d34"), (1 - top) * ss(0.55, 0.75, noise(2, 5, 2, 40)) * 0.55)
     return c, h, 0.86 - 0.22 * top * noise(1.4, 6, 4), 0.030
 
 
 def flagstone():
-    d, a, b, u, v = blocks(6, (3, 4), None, 0.006, 0.12, 0.004, 11)
-    top = ss(0, 0.007, d)
-    n = noise(1.7, 12, 3)
-    h = top * (0.7 + 0.10 * a) + 0.14 * (n - 0.5) + 0.05 * (noise(0.9, 13, 30) - 0.5)
-    c = mix(flat("#87837b"), flat("#6c6e70"), a) * (0.78 + 0.42 * n)[..., None] * (0.9 + 0.2 * noise(0.7, 14, 40))[..., None]
-    c = mix(flat("#35322d"), c, top)
-    crack = ss(0.012, 0.0, np.abs(noise(2.0, 15, 2, 60) - 0.5)) * (b > 0.6)
-    return mix(c, c * 0.45, crack), h - crack * 0.2, 0.84 - 0.12 * n, 0.012
+    d, a, b, u, v = blocks(6, (3, 4), None, 0.005, 0.12, 0.004, 11)
+    n, f, g = noise(1.7, 12, 3), noise(0.7, 13, 40), noise(1.1, 16, 12)
+    d2 = d + 0.010 * (noise(1.3, 17, 12, 200) - 0.5) * (0.4 + b)                  # worn, broken edges
+    top = ss(0, 0.0045, d2)
+    worn = ss(0.0, 0.05, d2)
+    h = top * (0.62 + 0.14 * a + 0.10 * worn) + 0.16 * (n - 0.5) + 0.10 * (g - 0.5) + 0.05 * (f - 0.5)
+    c = mix(mix(flat("#8e887c"), flat("#75736e"), a), flat("#7f7565"), ss(0.7, 0.9, b)) * (0.66 + 0.38 * n + 0.22 * g + 0.14 * f)[..., None]
+    pit = ss(0.30, 0.18, noise(0.9, 18, 30, 300))
+    c = mix(c, c * 0.55, pit * 0.7)
+    c = mix(flat("#3a362f") * (0.7 + 0.6 * f)[..., None], c, top)
+    crack = ss(0.008, 0.0, np.abs(noise(2.0, 15, 2, 60) - 0.5)) * (b > 0.7) * top
+    return mix(c, c * 0.42, crack), h - crack * 0.2 - pit * 0.06, 0.84 - 0.14 * n + 0.08 * pit, 0.014
 
 
-def brick(c1, c2, c3, mortar, seed):
-    d, a, b, u, v = blocks(26, 8, 0.5, 0.0050, 0.0, 0.0022, seed)
-    top = ss(0, 0.0042, d + 0.0022 * (noise(1.0, seed + 1, 30) - 0.5))
-    n = noise(1.5, seed + 2, 4)
-    f = noise(0.6, seed + 3, 60)
-    c = mix(flat(c1), flat(c2), a)
-    c = mix(c, flat(c3), ss(0.84, 0.95, b))
-    c = c * (0.70 + 0.35 * n + 0.28 * f)[..., None]
-    m = flat(mortar) * (0.75 + 0.5 * f)[..., None]
-    soot = ss(0.45, 0.85, noise(2.2, seed + 4, 1, 12))
-    c = mix(m, c, top)
-    c = mix(c, c * 0.62, soot * 0.6)
-    h = top * (0.7 + 0.14 * a) + 0.10 * (f - 0.5) + 0.05 * (n - 0.5)
-    return c, h, 0.90 - 0.10 * a, 0.012
+def drip(seed, long=0.07):
+    """What the rain leaves on a wall: thin runs that go DOWN (x changes fast, y slowly)."""
+    v = noise(1.35, seed, 2, 320, 1.0, 1.0)
+    f = np.fft.rfft2(np.random.default_rng(seed).standard_normal((N, N)))
+    ky = np.fft.fftfreq(N, 1 / N)[:, None] / long
+    kx = np.fft.rfftfreq(N, 1 / N)[None, :]
+    k = np.sqrt(kx * kx + ky * ky)
+    v = np.fft.irfft2(f * np.where((k >= 3) & (k <= 420), 1 / np.maximum(k, 1e-6) ** 1.25, 0), s=(N, N))
+    return np.clip(0.5 + v / (v.std() * 5.0), 0, 1)
+
+
+def brick(c1, c2, c3, c4, mortar, seed):
+    """Hand-made brick in lime mortar: no two the same colour, corners knocked off, soot from a hundred chimneys."""
+    d, a, b, u, v = blocks(26, 8, 0.5, 0.0044, 0.0, 0.0030, seed)
+    f, n, m = noise(0.55, seed + 3, 60), noise(1.5, seed + 2, 4), noise(1.0, seed + 1, 25, 260)
+    d2 = d + 0.0060 * (m - 0.5) + 0.0016 * (f - 0.5)
+    top = ss(0, 0.0036, d2)
+    c = mix(flat(c1), flat(c2), ss(0.15, 0.75, a))
+    c = mix(c, flat(c3), ss(0.80, 0.90, b))
+    c = mix(c, flat(c4), ss(0.20, 0.10, b))
+    fire = noise(1.2, seed + 6, 10, 120)                                                # burnt darker on one side
+    c = c * (0.62 + 0.30 * n + 0.26 * f + 0.28 * m)[..., None]
+    c = mix(c, c * rgb("#8c7a78") * 1.1, ss(0.52, 0.75, fire + 0.25 * (u - 0.5)) * 0.55)
+    pit = ss(0.26, 0.16, noise(0.8, seed + 7, 60, 400)) * top
+    c = mix(c, c * 0.50, pit * 0.8)
+    mo = flat(mortar) * (0.62 + 0.40 * f + 0.34 * m)[..., None]
+    c = mix(mo, c, top)
+    soot = np.clip(ss(0.48, 0.85, noise(2.2, seed + 4, 1, 12)) * 0.75 + ss(0.56, 0.86, drip(seed + 5)) * 0.35, 0, 1)
+    c = mix(c, c * rgb("#4d4a48") * 1.3, soot * 0.62)
+    lime = ss(0.74, 0.90, noise(1.9, seed + 8, 2, 60)) * ss(0.35, 0.65, m)              # salts coming out
+    c = mix(c, flat("#b9b0a2"), lime * 0.22)
+    h = top * (0.60 + 0.20 * a) + 0.12 * (f - 0.5) * (0.6 + top) + 0.16 * (m - 0.5) * top - 0.16 * pit
+    return c, h, 0.92 - 0.12 * a * top, 0.013
 
 
 def ashlar():
-    d, a, b, u, v = blocks(8, (4, 5), None, 0.004, 0.0, 0.0012, 41)
-    top = ss(0, 0.006, d)
-    n, f = noise(1.7, 42, 3), noise(0.7, 43, 50)
-    c = mix(flat("#8d8880"), flat("#77767a"), a) * (0.72 + 0.36 * n + 0.18 * f)[..., None]
-    streak = noise(1.4, 44, 2, 300, 1.0, 0.06)
-    c = mix(c, c * 0.62, ss(0.52, 0.85, streak))
-    c = mix(flat("#3c3a36"), c, top)
-    return c, top * (0.72 + 0.10 * a) + 0.16 * (n - 0.5) + 0.07 * (f - 0.5), 0.88 - 0.05 * n, 0.018
+    """Dressed stone: every block sawn from another bed, its edge worked with a chisel, black where the rain does not wash it."""
+    d, a, b, u, v = blocks(8, (4, 5), None, 0.0030, 0.0, 0.0010, 41)
+    n, f, g = noise(1.7, 42, 3), noise(0.55, 43, 70), noise(1.05, 45, 14, 300)
+    d2 = d + 0.0044 * (g - 0.5) + 0.0010 * (f - 0.5)
+    top = ss(0, 0.0034, d2)
+    rim = ss(0.017, 0.013, d) * top                                                      # the chiselled border
+    c = mix(flat("#938a7b"), flat("#7d776e"), ss(0.1, 0.8, a))
+    c = mix(c, flat("#a2967f"), ss(0.78, 0.95, b))
+    c = mix(c, flat("#6f6b65"), ss(0.22, 0.08, b))
+    bed = noise(1.5, 46, 3, 200, 0.35, 1.0)                                              # faint layers of the quarry
+    bed = bed[(Y * N).astype(int) - 0, ((X * N).astype(int) + (a * 911).astype(int)) % N]
+    c = c * (0.66 + 0.24 * n + 0.22 * g + 0.12 * f + 0.16 * (bed - 0.5))[..., None]
+    c = mix(c, c * 1.12, rim * 0.6)
+    pit = ss(0.27, 0.15, noise(0.85, 47, 40, 380)) * top
+    c = mix(c, c * 0.52, pit * 0.8)
+    c = mix(flat("#4d483f") * (0.6 + 0.5 * f + 0.3 * g)[..., None], c, top)
+    runs = drip(44)
+    soot = np.clip(ss(0.50, 0.86, runs) * 0.55 + ss(0.52, 0.80, noise(2.1, 48, 1, 14)) * 0.45, 0, 1)
+    c = mix(c, c * rgb("#56524f") * 1.25, soot * 0.72)
+    c = mix(c, c * 0.72, ss(0.10, 0.0, v) * top * 0.6)                                   # under the joint above
+    tool = 0.5 + 0.5 * np.sin(X * N * 0.42 + 9 * g)
+    return c, top * (0.66 + 0.10 * a) + 0.10 * (n - 0.5) + 0.20 * (g - 0.5) * top + 0.07 * (f - 0.5) - 0.12 * pit + 0.02 * tool * rim, 0.90 - 0.06 * n, 0.016
 
 
 def rubble():
     f1, e, r = cells(90, 51, 0.8)
-    w = noise(1.4, 52, 8)
-    top = ss(0.006, 0.030, e + 0.010 * (w - 0.5))
-    n = noise(1.5, 53, 6)
-    c = mix(flat("#7c776c"), flat("#5b5d5c"), r) * (0.65 + 0.6 * n)[..., None]
-    c = mix(flat("#4c473e") * (0.8 + 0.4 * w)[..., None], c, top)
-    moss = ss(0.58, 0.75, noise(2.0, 54, 2, 60))
-    c = mix(c, flat("#46502f") * (0.7 + 0.6 * n)[..., None], moss * 0.65)
-    return c, top * (0.55 + 0.35 * r) + 0.22 * (n - 0.5), 0.92 - 0.0 * n, 0.045
+    w, n, f, g = noise(1.4, 52, 8), noise(1.5, 53, 6), noise(0.6, 55, 60), noise(1.05, 56, 16, 300)
+    e2 = e + 0.016 * (w - 0.5) + 0.010 * (g - 0.5)
+    top = ss(0.008, 0.022, e2)
+    dome = ss(0.0, 0.075, e2)
+    c = mix(mix(flat("#857d6e"), flat("#67645f"), r), flat("#776a58"), ss(0.75, 0.9, (r * 7.3) % 1)) * (0.52 + 0.34 * n + 0.34 * g + 0.20 * f)[..., None]
+    pit = ss(0.27, 0.15, noise(0.9, 57, 30, 380)) * top
+    c = mix(c, c * 0.5, pit * 0.7)
+    c = mix(flat("#4a453b") * (0.6 + 0.5 * w + 0.4 * f)[..., None], c, top)
+    moss = ss(0.56, 0.72, noise(2.0, 54, 2, 60) + 0.10 * (g - 0.5) + 0.06 * (1 - top))
+    c = mix(c, mix(flat("#363b24"), flat("#565a38"), g) * (0.6 + 0.7 * f)[..., None], moss * 0.55)
+    return c, top * (0.36 + 0.24 * r) + 0.30 * dome + 0.22 * (g - 0.5) + 0.12 * (n - 0.5) - 0.10 * pit + 0.06 * moss * f, 0.93, 0.050
+
+
+def damp(seed, lo=0.60):
+    """Old water marks: cloudy patches with a darker rim where they dried."""
+    q = noise(2.1, seed, 1, 90)
+    return ss(lo, lo + 0.10, q) * 0.45 + ss(0.030, 0.0, np.abs(q - lo - 0.02)) * 0.55
 
 
 def plaster():
-    n, m = noise(2.0, 61, 1, 80), noise(1.0, 62, 10)
-    c = flat("#c9bfa8") * (0.80 + 0.22 * n + 0.10 * m)[..., None]
-    fall = ss(0.70, 0.74, noise(1.7, 63, 2))
-    d, a, b, u, v = blocks(26, 8, 0.5, 0.0055, 0.0, 0.002, 64)
-    br = mix(flat("#5d564c"), flat("#7a4635") * (0.7 + 0.5 * a)[..., None], ss(0, 0.004, d))
-    c = mix(c, br * (0.6 + 0.5 * m)[..., None], fall)
-    stain = ss(0.50, 0.85, noise(1.6, 65, 1, 200, 1.0, 0.08))
-    c = mix(c, c * rgb("#8f7f63") * 1.3, stain * 0.7)
-    crack = ss(0.006, 0.0, np.abs(noise(1.9, 66, 2, 90) - 0.5)) * ss(0.4, 0.6, n)
+    n, m, f = noise(2.0, 61, 1, 80), noise(1.0, 62, 10), noise(0.6, 67, 60)
+    c = flat("#c9bfa8") * (0.76 + 0.22 * n + 0.12 * m + 0.05 * f)[..., None]
+    q = noise(1.7, 63, 2)
+    fall = ss(0.735, 0.755, q)
+    d, a, b, u, v = blocks(26, 8, 0.5, 0.0055, 0.0, 0.003, 64)
+    br = mix(flat("#6b6357"), mix(flat("#6d4436"), flat("#7f5a45"), a) * (0.6 + 0.3 * m + 0.3 * f)[..., None], ss(0, 0.004, d + 0.004 * (m - 0.5)))
+    c = mix(c, c * rgb("#84745a") * 1.25, np.clip(damp(65, 0.58), 0, 1) * 0.55)
+    c = mix(c, c * rgb("#847762") * 1.25, ss(0.60, 0.88, drip(68)) * 0.45)
+    c = mix(c, br, fall)
+    c = mix(c, c * 0.55, ss(0.030, 0.0, np.abs(q - 0.745)) * 0.5)                         # the broken edge
+    crack = ss(0.005, 0.0, np.abs(noise(1.9, 66, 2, 90) - 0.5)) * ss(0.45, 0.6, n)
     c = mix(c, c * 0.5, crack)
-    return c, 0.70 + 0.10 * (n - 0.5) + 0.06 * (m - 0.5) - 0.35 * fall + 0.12 * fall * ss(0, 0.004, d) - 0.2 * crack, 0.92 - 0.0 * n, 0.014
+    return c, 0.70 + 0.10 * (n - 0.5) + 0.08 * (m - 0.5) + 0.03 * (f - 0.5) - 0.35 * fall + 0.12 * fall * ss(0, 0.004, d) - 0.2 * crack, 0.92 - 0.0 * n, 0.014
 
 
 def planks(c1, c2, seed, rows, wear, gapc="#0d0a08", rough=0.62, cols=2, relief=0.006, nails=True):
@@ -460,14 +515,15 @@ LIB = "D:/dev/3d/quaternius/fantasypropsmegakit/Exports/glTF/"
 
 
 def limewash():
-    """Plaster that somebody still whitens now and then: brush marks, hair cracks, a little damp, no holes."""
-    n, m, w = noise(2.0, 71, 1, 60), noise(1.0, 72, 10), noise(1.3, 73, 3, 300, 1.0, 0.25)
-    c = flat("#cfc6b1") * (0.86 + 0.14 * n + 0.06 * m + 0.06 * (w - 0.5))[..., None]
-    stain = ss(0.60, 0.92, noise(1.7, 75, 1, 160, 1.0, 0.12))
-    c = mix(c, c * rgb("#a3906c") * 1.25, stain * 0.45)
-    crack = ss(0.0035, 0.0, np.abs(noise(1.9, 76, 2, 80) - 0.5)) * ss(0.50, 0.66, noise(2.0, 77, 1, 30))
+    """Plaster that somebody still whitens now and then: soft clouds of smoke, hair cracks, an old water mark, no holes. Walls and
+    ceilings share it, so nothing in it runs one way."""
+    n, m, f = noise(2.0, 71, 1, 60), noise(1.0, 72, 10), noise(0.6, 73, 60)
+    c = flat("#cfc6b1") * (0.82 + 0.16 * n + 0.08 * m + 0.04 * f)[..., None]
+    c = mix(c, c * rgb("#a8987a") * 1.22, np.clip(damp(75, 0.66), 0, 1) * 0.40)
+    c = mix(c, c * rgb("#93897a") * 1.2, ss(0.50, 0.85, noise(2.3, 78, 1, 10)) * 0.40)
+    crack = ss(0.0030, 0.0, np.abs(noise(1.9, 76, 2, 80) - 0.5)) * ss(0.52, 0.66, noise(2.0, 77, 1, 30))
     c = mix(c, c * 0.62, crack * 0.8)
-    return c, 0.70 + 0.12 * (n - 0.5) + 0.05 * (m - 0.5) + 0.05 * (w - 0.5) - 0.12 * crack, 0.90, 0.006
+    return c, 0.70 + 0.12 * (n - 0.5) + 0.08 * (m - 0.5) + 0.03 * (f - 0.5) - 0.12 * crack, 0.90, 0.007
 
 
 def paintings():
@@ -502,8 +558,8 @@ def trim(name):
 
 
 LAYERS = [
-    ("cobble", cobble), ("flagstone", flagstone), ("brick_red", lambda: brick("#7d3f30", "#93503a", "#4a2a26", "#8b8272", 21)),
-    ("brick_brown", lambda: brick("#5f4637", "#73563f", "#3a2c28", "#6f675b", 31)), ("ashlar", ashlar), ("rubble", rubble), ("plaster", plaster),
+    ("cobble", cobble), ("flagstone", flagstone), ("brick_red", lambda: brick("#74463b", "#875848", "#4b3532", "#93694f", "#968b7a", 21)),
+    ("brick_brown", lambda: brick("#76624c", "#8a7458", "#4d4038", "#7a5642", "#8b8171", 31)), ("ashlar", ashlar), ("rubble", rubble), ("plaster", plaster),
     ("floor", lambda: planks("#3a2415", "#6b4527", 71, 12, 0.35, rough=0.46, relief=0.004)),
     ("deck", lambda: planks("#4b443b", "#7a7062", 81, 9, 0.8, rough=0.85, relief=0.014)),
     ("paintwood", paintwood), ("slate", slate), ("damask", damask), ("checker", checker), ("flowerpaper", flowerpaper),
@@ -532,7 +588,8 @@ def bake(name, fn):
     gy = (np.roll(hn, -1, 0) - np.roll(hn, 1, 0)) * 0.5 * s
     ln = np.sqrt(gx * gx + gy * gy + 1)
     nx, ny = -gx / ln, gy / ln                                     # OpenGL style, y up
-    ao = np.clip(1 - 2.4 * np.clip(blur(hn, 9) - hn, 0, 1) - 1.0 * np.clip(blur(hn, 28) - hn, 0, 1), 0.15, 1)
+    real = np.clip(depth * (hi - lo) / 0.010, 0.05, 1)             # a crack of 1 cm is dark; the grain of paper is not
+    ao = np.clip(1 - (2.4 * np.clip(blur(hn, 9) - hn, 0, 1) + 1.0 * np.clip(blur(hn, 28) - hn, 0, 1)) * real, 0.15, 1)
     A = np.dstack([np.clip(c, 0, 1), hn])
     B = np.dstack([nx * 0.5 + 0.5, ny * 0.5 + 0.5, np.clip(np.broadcast_to(r, (N, N)), 0.03, 1), ao])
     return [webp(A, 84), webp(B, 86)]

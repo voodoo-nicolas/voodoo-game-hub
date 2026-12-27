@@ -347,10 +347,11 @@ func _restore_hud() -> void:
 
 # ---------------------------------------------------------------- places
 
-static func _planned(id: String, a: Area) -> void:
+static func _planned(id: String, a: Area, lv: int) -> void:
 	var plan: Object = (Town if id in OUTDOOR else (Act2Rooms if id in Act2.PLACES else Rooms)).new()
 	plan.plan(a, id)
 	a.planner = plan
+	a.light = Mats.Air.read(id, lv)
 
 ## Starts planning a place on a thread (or finds it ready).
 func _begin_load(id: String) -> void:
@@ -360,10 +361,10 @@ func _begin_load(id: String) -> void:
 	_plan = Area.new()
 	_plan_id = id
 	if sync_load or OS.has_feature("web"):       # (no threads in a browser)
-		_planned(id, _plan)
+		_planned(id, _plan, level)
 	else:
 		_thread = Thread.new()
-		_thread.start(_planned.bind(id, _plan))
+		_thread.start(_planned.bind(id, _plan, level))
 
 func _load_ready(id: String) -> bool:
 	return _keep.has(id) or (_plan_id == id and _plan != null and (_thread == null or not _thread.is_alive()))
@@ -416,6 +417,7 @@ func _load_area(id: String) -> void:
 		add_child(area)
 	engine.area = id
 	look.set_area(area.look)
+	look.set_light(area.light)
 	look.set_lamps(area.lamps, [0, 1, 4, 8][level])
 	_make_her()
 	_fill_people()
@@ -788,6 +790,11 @@ func _tick_visuals(delta: float) -> void:
 	hud.clock_moon = clock.moon_level()
 	_update_sky()
 	look.eye = player.position + Vector3(0, 2.5, 0) - Vector3(sin(rig.yaw), 0, cos(rig.yaw)) * 1.3
+	var feet: Array = [player.position]
+	for w in _npcs + [_follower]:
+		if w != null and feet.size() < 4 and is_instance_valid(w) and w.visible and w.position.distance_squared_to(player.position) < 90.0:
+			feet.append(w.position)
+	look.stand(feet)
 	look.tick(delta, _lamp_hand())
 	extras.tick(delta)
 	rig.tick(delta)

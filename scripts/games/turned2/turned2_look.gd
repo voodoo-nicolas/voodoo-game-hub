@@ -10,6 +10,8 @@ extends Node3D
 
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 
+const Air = preload("res://scripts/games/turned2/turned2_air.gd")
+
 const NAMES := ["Low", "Medium", "High", "Ultra"]
 
 const SKY := "shader_type sky;
@@ -181,6 +183,7 @@ uniform float blur = 0.0;
 uniform float lids = 0.0;
 uniform float black = 0.0;
 uniform float cold = 0.0;
+uniform float step_ = 1.0;         // one drawn pixel of the 3D picture, in pixels of the screen
 void fragment() {
 	vec2 c = UV - 0.5;
 	float r2 = dot(c, c);
@@ -189,6 +192,16 @@ void fragment() {
 	if (burn > 0.01) { uv += vec2(sin(UV.y * 60.0 + clock * 9.0), cos(UV.x * 50.0 + clock * 7.0)) * 0.0016 * burn * smoothstep(0.02, 0.25, r2); }
 #ifdef LOW
 	vec3 col = texture(TEXTURE, uv).rgb;
+	// the picture is drawn small and blown up: this brings the edges back, never past what stands next to them
+	vec2 e = TEXTURE_PIXEL_SIZE * step_;
+	vec3 s1 = texture(TEXTURE, uv + vec2(e.x, e.y * 0.35)).rgb;
+	vec3 s2 = texture(TEXTURE, uv - vec2(e.x, e.y * 0.35)).rgb;
+	vec3 s3 = texture(TEXTURE, uv + vec2(-e.x * 0.35, e.y)).rgb;
+	vec3 s4 = texture(TEXTURE, uv - vec2(-e.x * 0.35, e.y)).rgb;
+	vec3 lo = min(min(s1, s2), min(s3, s4));
+	vec3 hi = max(max(s1, s2), max(s3, s4));
+	vec3 room = (hi - lo) * 0.18;
+	col = clamp(col + (col * 4.0 - s1 - s2 - s3 - s4) * 0.30, min(lo, col) - room, max(hi, col) + room);
 	// a small glow: a few looks round about, a different few for every pixel (the film's grain hides them)
 	float an = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) * 6.2831;
 	vec2 q1 = vec2(cos(an), sin(an) * 1.6);
@@ -220,8 +233,10 @@ void fragment() {
 	col = mix(col, col * vec3(1.5, 0.85, 0.6) + vec3(0.55, 0.16, 0.02) * smoothstep(0.08, 0.45, r2), burn * 0.8);
 	float n = fract(sin(dot(floor(FRAGCOORD.xy), vec2(12.9898, 78.233)) + clock * 61.0) * 43758.5453) - 0.5;
 	col += n * grain * (1.0 - 0.5 * g);
+	// warm where the light falls, cool in the shade
+	col *= mix(vec3(0.965, 1.0, 1.055), vec3(1.045, 1.0, 0.935), smoothstep(0.06, 0.60, g));
 	// eyelids
-	float open_ = mix(0.62, 0.0, lids) * (1.0 - 1.15 * c.x * c.x);
+	float open_ = mix(0.80, 0.0, lids) * (1.0 - 1.15 * c.x * c.x);
 	col *= smoothstep(open_ + 0.05, open_ - 0.05, abs(c.y) - 0.0) * (1.0 - black);
 	COLOR = vec4(col, 1.0);
 }
@@ -471,12 +486,75 @@ func _drift(name_: String, n: int, u: Dictionary, add: bool) -> void:
 	add_child(mi)
 	_drifts[name_] = [mi, mat]
 
+## The light of the place that was worked out in advance (turned2_air.gd read()); {} = there is none: the plain way.
+var air := {}
+func set_light(a: Dictionary) -> void:
+	air = a
+	mats.put_air("air_on", 0.0 if a.is_empty() else 1.0)
+	if a.is_empty():
+		return
+	for k in ["l", "s", "d", "e"]:
+		if a.has(k):
+			mats.put_air("air_" + k, a[k])
+	mats.put_air("air_lo", a.lo)
+	mats.put_air("air_size", a.size)
+	mats.put_air("air_off", float(a.cell) * 0.62)
+	mats.put_air("roofed", 1.0 if indoor else 0.0)
+	mats.put_air("air_open", float(a.sky))
+	_air_now()
+
+## How strong lamps and sky are at this moment.
+var _sky_c := Vector3.ONE
+var _base_c := Vector3.ZERO
+func _air_now() -> void:
+	if air.is_empty():
+		return
+	var k := float(_cfg.get("lamps", 1.5 if indoor else 2.4)) * (1.0 + sense * 0.9) * (0.985 + 0.015 * sin(clock * 8.0) * sin(clock * 3.3))
+	if not indoor and _gas:
+		k *= clampf(night * 1.4, 0.0, 1.0)
+	mats.put_air("lamp_k", Vector3(0.92, 1.0, 1.24) * k * float(air.lamp))        # the eye takes some of the orange out of lamplight
+	mats.put_air("sky_k", (_sky_c + Vector3(0.55, 0.65, 0.8) * bolt * 0.5) * float(air.sky))
+	mats.put_air("base_k", _base_c)
+
+## The six lamps nearest to her: what wet stone and water mirror.
+func _shine() -> void:
+	var by: Array = []
+	for l in lamps:
+		if l.kind != "day" and l.kind != "moon":
+			by.append([l.light.position.distance_squared_to(eye), l])
+	by.sort_custom(func(a, b): return a[0] < b[0])
+	var at := PackedVector4Array()
+	var c := PackedVector4Array()
+	for i in 6:
+		if i < by.size():
+			var o: OmniLight3D = by[i][1].light
+			var e: Color = o.light_color.srgb_to_linear() * float(by[i][1].energy) * (clampf(night * 1.4, 0.0, 1.0) if by[i][1].kind == "gas" and not indoor else 1.0)
+			at.append(Vector4(o.position.x, o.position.y, o.position.z, 0.10))
+			c.append(Vector4(e.r, e.g, e.b, 0) * smoothstep(1500.0, 700.0, float(by[i][0])))
+		else:
+			at.append(Vector4(0, -500, 0, 1))
+			c.append(Vector4.ZERO)
+	mats.put_air("shine_at", at)
+	mats.put_air("shine_c", c)
+
+## Who stands on the ground near her (feet), for the soft dark patch under them.
+func stand(feet: Array) -> void:
+	var v := PackedVector4Array()
+	for i in 4:
+		v.append(Vector4(feet[i].x, feet[i].y, feet[i].z, 0.72) if i < feet.size() else Vector4(0, -500, 0, 0))
+	mats.put_air("folk", v)
+
 ## Real lights for the list a turned2_kit.gd made. shadows: how many of them may throw shadows.
+var _gas := false
+const REAL_OUT := 2.1            # levels 2 and 3: a street lamp against the sky's light of the grid (its glow in the fog stays as it was)
 func set_lamps(list: Array, shadows: int) -> void:
 	for c in _lamp_root.get_children():
 		c.queue_free()
 	lamps.clear()
 	_lamp_wait = -999.0
+	_gas = list.any(func(q): return q.kind == "gas")
+	var grid := not air.is_empty()
+	var whole: bool = grid and air.whole
 	var i := 0
 	for d in list:
 		var o := OmniLight3D.new()
@@ -487,10 +565,14 @@ func set_lamps(list: Array, shadows: int) -> void:
 		o.light_energy = d.energy
 		o.light_specular = 0.7
 		o.light_size = 0.06 if level >= 3 and forward else 0.0
-		o.shadow_enabled = i < shadows and bool(d.get("shadow", true))
+		o.shadow_enabled = i < shadows and bool(d.get("shadow", true)) and (not whole or d.kind == "hand")
+		if whole and d.kind != "hand":           # walls and people have its light from the grid; it is here for signs and small things
+			o.light_cull_mask = 0xFFFFF & ~(Air.LAYER | 1 << 1)
+		elif grid and d.kind == "day":           # (the grid knows better how a window lights a room)
+			o.light_cull_mask = 0xFFFFF & ~(Air.LAYER | 1 << 1)
 		o.shadow_bias = 0.06
 		o.shadow_blur = 1.3
-		o.light_volumetric_fog_energy = float(d.get("fog", 1.0))
+		o.light_volumetric_fog_energy = float(d.get("fog", 1.0)) / (REAL_OUT if grid and not whole and not indoor and d.kind == "gas" else 1.0)
 		o.distance_fade_enabled = not indoor
 		o.distance_fade_begin = [20.0, 28.0, 42.0, 70.0][level]
 		o.distance_fade_length = 8.0
@@ -541,8 +623,8 @@ func set_time(day: float, dusk: float, moon_k: float, sun_dir: Vector3, moon_dir
 	mats.put("night", clampf(1.0 - day * 1.1 + dusk * 0.6, 0.0, 1.0))
 	var se := maxf(day, dusk * 0.6) * float(_cfg.get("sun", 1.0))
 	sun.visible = se > 0.02 and sun_dir.y > 0.02
-	sun.light_energy = se * 2.1
-	sun.light_color = Color("ffe6c4").lerp(Color("ff9a4c"), dusk)
+	sun.light_energy = se * 3.5
+	sun.light_color = Color("ffdcae").lerp(Color("ff9a4c"), dusk)
 	if sun.visible:
 		sun.look_at_from_position(sun_dir * 10.0, Vector3.ZERO, Vector3.UP if absf(sun_dir.y) < 0.98 else Vector3.RIGHT)
 	moon.visible = not sun.visible
@@ -565,21 +647,34 @@ func set_time(day: float, dusk: float, moon_k: float, sun_dir: Vector3, moon_dir
 			env.volumetric_fog_density = float(_cfg.get("mist", 0.012))
 			env.volumetric_fog_albedo = Color(0.9, 0.88, 0.84)
 	else:
-		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY if air.is_empty() else Environment.AMBIENT_SOURCE_COLOR      # (the grid has the sky's light in it)
 		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 		env.ambient_light_sky_contribution = 0.55
 		env.ambient_light_color = Color("27404c").lerp(Color("93a7a8"), dayf)
 		env.ambient_light_energy = lerpf(float(_cfg.get("amb_out", 1.6)), 1.65, dayf)
-		var fc: Color = (_cfg.get("fog_night", Color("16313a")) as Color).lerp(_cfg.get("fog_day", Color("8fa3a5")), dayf)
-		env.fog_light_color = fc.lerp(Color("a8765c"), dusk * 0.42)
+		var fc: Color = (_cfg.get("fog_night", Color("16313a")) as Color).lerp(_cfg.get("fog_day", Color("a3aaa4")), dayf)
+		env.fog_light_color = fc.lerp(Color("b58f78"), dusk * 0.40)
 		env.fog_light_energy = lerpf(0.55, 0.85, dayf)
-		env.fog_density = fog_base * lerpf(1.35, 1.0, dayf)
+		env.fog_sun_scatter = lerpf(0.055, 0.022, dusk)      # the low sun stands in the street: much of it in the fog is brown soup
+		env.fog_density = fog_base * lerpf(1.35, 1.0, dayf) * (1.0 - 0.45 * dusk * minf(1.0, day * 2.5))
 		if forward and level >= 2:
 			# at night only the lamps light the air: the sky's own light in it would turn the whole street to milk
 			env.volumetric_fog_density = float(_cfg.get("mist", 0.018)) * lerpf(0.42, 0.75, dayf)
 			env.volumetric_fog_albedo = Color(0.82, 0.90, 0.94)
 			env.volumetric_fog_ambient_inject = lerpf(0.02, 0.12, dayf)
 			env.fog_density *= 0.75
+	# what the grid's numbers are worth now: the sky's colour (outside), the windows' daylight (inside)
+	if indoor:
+		_sky_c = Vector3(0.98, 1.0, 0.98) * dayf * float(_cfg.get("window", 1.45))
+		var am := (_cfg.get("ambient_night", Color("33404c")) as Color).lerp(_cfg.get("ambient", Color("8f9a9a")), dayf).srgb_to_linear()
+		_base_c = Vector3(am.r, am.g, am.b) * lerpf(0.50, 0.34, dayf)
+	else:
+		_sky_c = (Vector3(0.044, 0.076, 0.104) * float(_cfg.get("amb_out", 1.6))).lerp(Vector3(1.10, 1.17, 1.24), day)
+		_sky_c = _sky_c.lerp(Vector3(0.56, 0.42, 0.42), dusk * 0.7)
+		if not air.is_empty() and not air.whole:
+			_sky_c *= lerpf(0.62, 1.0, dayf)                # (fog lit by lamps and moon already lifts the night on these levels)
+		_base_c = _sky_c * lerpf(0.34, 0.07, dayf)          # no corner is ink
+	_air_now()
 	env.fog_height = float(_cfg.get("fog_height", 0.0))
 	env.fog_height_density = float(_cfg.get("fog_low", 0.0))
 	env.tonemap_exposure = float(_cfg.get("exposure", 1.0)) * lerpf(float(_cfg.get("night_exposure", 1.25)), 1.0, dayf) * (1.0 if indoor else 1.0 + 0.62 * dusk * minf(1.0, day * 2.5))      # the low sun leaves the streets in shade: the eye opens
@@ -595,9 +690,10 @@ func lightning() -> void:
 ## Every lamp costs time on every wall it reaches. On the lower levels only the few that matter most where she stands are
 ## lit; the others fade out, and back in as she comes near.
 var _lamp_wait := 0.0
+var _shine_wait := 0.0
 var _lamp_eye := Vector3.INF
 func _choose_lamps(delta: float) -> void:
-	var most: int = [4, 9, 99, 99][level]
+	var most: int = 3 if not air.is_empty() and air.whole else [4, 9, 99, 99][level]
 	if lamps.size() <= most:
 		return
 	_lamp_wait -= delta
@@ -656,9 +752,15 @@ func tick(delta: float, hand: Vector3 = Vector3.INF) -> void:
 	var dark := clampf(night * 1.4, 0.0, 1.0)
 	mats.put("glow", glow_k * (1.0 + sense * 0.6))
 	fill.position = eye
-	fill.light_energy = (0.10 if indoor else 0.34) * (0.25 + 0.75 * dark) * (1.0 + sense)
+	fill.light_energy = (0.10 if indoor else 0.34) * (1.0 if air.is_empty() else 0.45) * (0.25 + 0.75 * dark) * (1.0 + sense)
 	fill.visible = level > 0 or not indoor and dark > 0.05
 	_choose_lamps(delta)
+	_air_now()
+	_shine_wait -= delta
+	if _shine_wait <= 0.0:
+		_shine_wait = 0.3
+		_shine()
+	var real_out: bool = not indoor and not air.is_empty() and not air.whole
 	for l in lamps:
 		var o: OmniLight3D = l.light
 		var k: float = l.energy
@@ -681,5 +783,5 @@ func tick(delta: float, hand: Vector3 = Vector3.INF) -> void:
 			if l.halo:
 				l.halo.position = hand
 		k *= l.on
-		o.light_energy = k * (1.0 + sense * 0.9)
+		o.light_energy = k * (1.0 + sense * 0.9) * (REAL_OUT if real_out and l.kind == "gas" else 1.0)
 		o.visible = k > 0.01

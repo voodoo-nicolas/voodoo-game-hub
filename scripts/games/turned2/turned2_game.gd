@@ -208,6 +208,7 @@ func _make_stage() -> void:
 	_view = SubViewport.new()
 	Look.setup_view(_view, level)
 	_most_scale = maxf(_view.scaling_3d_scale, 0.70)
+	_lens_step()
 	_ms.clear()
 	_calm = 3.0
 	_view.audio_listener_enable_3d = true
@@ -351,10 +352,16 @@ func _watch_speed(delta: float) -> void:
 	var least: float = [0.42, 0.55, 0.60, 0.60][level]
 	if mid > SLOW_MS and k > least + 0.01:
 		_view.scaling_3d_scale = maxf(least, k * clampf(sqrt(SLOW_MS * 0.9 / mid), 0.80, 0.96))
+		_lens_step()
 		_calm = 0.6
 	elif mid < FAST_MS and k < _most_scale - 0.01:
 		_view.scaling_3d_scale = minf(_most_scale, k * 1.06)
+		_lens_step()
 		_calm = 2.5
+
+## Tells the lens how large one drawn pixel is, for its sharpening.
+func _lens_step() -> void:
+	(_box.material as ShaderMaterial).set_shader_parameter("step_", clampf(1.0 / _view.scaling_3d_scale, 1.0, 2.5))
 
 func _notification(what: int) -> void:
 	# The window or app lost focus mid-game: the pause menu (it saves too).
