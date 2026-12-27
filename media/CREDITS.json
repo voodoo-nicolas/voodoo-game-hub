@@ -13392,8 +13392,52 @@
    "processed_by": "tools/last_shift2_anims.gd"
   },
   {
-   "file": "games/last_shift2/people/z_*.scn",
-   "what": "Last Shift 3D: five Mixamo zombies (Yaku J Ignite, Zombiegirl W Kurniawan, Copzombie L Actisdato, Romero, Parasite L Starkie) as the infected nobody knows; ship inside the game only, never committed (.gitignore, PRIVATE_FILES in tools/hub.py)",
+   "file": "games/last_shift2/people/z_yaku.scn",
+   "what": "Last Shift 3D: the Mixamo zombie \"Yaku J Ignite\", one of the infected nobody knows; ships inside the game only, never committed (.gitignore, PRIVATE_FILES in tools/hub.py)",
+   "source": "Mixamo, downloaded with the owner's Adobe account (D:/Dev/3d/mixamo). NOT in the repo: the converted files exist only on the owner's PC and inside the exported pack",
+   "author": "Adobe (Mixamo)",
+   "licence": "Mixamo terms: royalty-free use inside games; the characters may not be redistributed as files",
+   "proof": "media/licenses/models/mixamo_terms.txt",
+   "url": "https://www.mixamo.com",
+   "date": "2026-12-27",
+   "processed_by": "tools/last_shift2_zombies.gd: moved onto the bones of the game's own people, pictures shrunk, cyan eyes added"
+  },
+  {
+   "file": "games/last_shift2/people/z_girl.scn",
+   "what": "Last Shift 3D: the Mixamo zombie \"Zombiegirl W Kurniawan\", one of the infected nobody knows; ships inside the game only, never committed (.gitignore, PRIVATE_FILES in tools/hub.py)",
+   "source": "Mixamo, downloaded with the owner's Adobe account (D:/Dev/3d/mixamo). NOT in the repo: the converted files exist only on the owner's PC and inside the exported pack",
+   "author": "Adobe (Mixamo)",
+   "licence": "Mixamo terms: royalty-free use inside games; the characters may not be redistributed as files",
+   "proof": "media/licenses/models/mixamo_terms.txt",
+   "url": "https://www.mixamo.com",
+   "date": "2026-12-27",
+   "processed_by": "tools/last_shift2_zombies.gd: moved onto the bones of the game's own people, pictures shrunk, cyan eyes added"
+  },
+  {
+   "file": "games/last_shift2/people/z_cop.scn",
+   "what": "Last Shift 3D: the Mixamo zombie \"Copzombie L Actisdato\", one of the infected nobody knows; ships inside the game only, never committed (.gitignore, PRIVATE_FILES in tools/hub.py)",
+   "source": "Mixamo, downloaded with the owner's Adobe account (D:/Dev/3d/mixamo). NOT in the repo: the converted files exist only on the owner's PC and inside the exported pack",
+   "author": "Adobe (Mixamo)",
+   "licence": "Mixamo terms: royalty-free use inside games; the characters may not be redistributed as files",
+   "proof": "media/licenses/models/mixamo_terms.txt",
+   "url": "https://www.mixamo.com",
+   "date": "2026-12-27",
+   "processed_by": "tools/last_shift2_zombies.gd: moved onto the bones of the game's own people, pictures shrunk, cyan eyes added"
+  },
+  {
+   "file": "games/last_shift2/people/z_romero.scn",
+   "what": "Last Shift 3D: the Mixamo zombie \"Romero\", one of the infected nobody knows; ships inside the game only, never committed (.gitignore, PRIVATE_FILES in tools/hub.py)",
+   "source": "Mixamo, downloaded with the owner's Adobe account (D:/Dev/3d/mixamo). NOT in the repo: the converted files exist only on the owner's PC and inside the exported pack",
+   "author": "Adobe (Mixamo)",
+   "licence": "Mixamo terms: royalty-free use inside games; the characters may not be redistributed as files",
+   "proof": "media/licenses/models/mixamo_terms.txt",
+   "url": "https://www.mixamo.com",
+   "date": "2026-12-27",
+   "processed_by": "tools/last_shift2_zombies.gd: moved onto the bones of the game's own people, pictures shrunk, cyan eyes added"
+  },
+  {
+   "file": "games/last_shift2/people/z_parasite.scn",
+   "what": "Last Shift 3D: the Mixamo zombie \"Parasite L Starkie\", one of the infected nobody knows; ships inside the game only, never committed (.gitignore, PRIVATE_FILES in tools/hub.py)",
    "source": "Mixamo, downloaded with the owner's Adobe account (D:/Dev/3d/mixamo). NOT in the repo: the converted files exist only on the owner's PC and inside the exported pack",
    "author": "Adobe (Mixamo)",
    "licence": "Mixamo terms: royalty-free use inside games; the characters may not be redistributed as files",
