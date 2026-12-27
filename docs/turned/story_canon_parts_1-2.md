@@ -153,6 +153,8 @@ OPEN: whether the vampires are as unified as this sounds (one leader, or faction
 
 **Feeding is a crime (owner, 2026-12-27):** feeding is attacking someone. She has to do it **and not get noticed**.
 
+**Feeding without killing (owner, 2026-12-27):** a vampire can feed without killing, but it is not easy.
+
 OPEN: whether she turns him willingly (he asks) or he forces the issue; how many vampires she must have killed before the Society comes; whether the cure for him works at all.
 
 ## The man at the bar (new)
