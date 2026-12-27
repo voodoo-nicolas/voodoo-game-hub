@@ -25,12 +25,12 @@ In development (`"category": "dev"`, testers only), and so is the 2D game (owner
   `turned2_scene_text.gd`, `turned2_cards.gd/json`, `turned2_dialogues.json`, `turned2_npcs.json`: rules and words, from the 2D game.
   Every number is in `turned2_tuning.json` (metres and seconds).
 - **World building, all in code**: `turned2_mesh.gd` (batched builder: `use(surface, tint)`, `quad/box/wall/lathe/tube/sweep/prop`, `solid`;
-  `sheet` = a smooth cloth or patch from a function; one mesh per material and 26 m cell, so a whole town is few draw calls), `turned2_kit.gd` (architecture and furniture: house fronts, shop
+  `sheet` = a smooth cloth or patch from a function; one mesh per material and 13 m cell, so a whole town is few draw calls), `turned2_kit.gd` (architecture and furniture: house fronts, shop
   fronts, windows, awnings, lamps, trees, pictures ...), `turned2_rooms.gd` (house, house_down, bar, cigar_shop, bakery), `turned2_town.gd` (street + square,
   harbor, night_road), `turned2_area.gd` (what a place is: spawns, things to use, triggers, spots, lamps, sun shade).
   A place is planned on a thread (`plan`), then `finish()` makes it on the main thread.
 - `turned2_mats.gd`: shaders (surface array material, interior-mapped window glass, leaves, flame, water, cloth, skin, hair) and the picture file
-  `surfaces.pak` (34 layers of 1024 px, two webp each; unpacked to `Texture2DArray` at 256 / 512 / 1024 by quality).
+  `surfaces.pak` (34 layers of 1024 px, two webp each; unpacked to `Texture2DArray` at 256 (phones on Low) / 512 (Medium, and PCs on Low) / 1024).
 - `turned2_look.gd`: sky, sun, moon, fog, lamps (nearest N lit), rain, leaves, lightning, the screen lens (`LENS`: vignette, grain, hunger, throb, burn, eyelids).
 - `turned2_person.gd` (a dressed skeleton: clips, look-at, reach, sway of skirts), `turned2_walker.gd` (a body that walks), `turned2_camera.gd` (over the
   shoulder / through her eyes, dialogue shots, the mirror), `turned2_extras.gd` (ambience, golden markers, the real mirror, held things).
@@ -38,12 +38,45 @@ In development (`"category": "dev"`, testers only), and so is the 2D game (owner
 - The end of what is written: `_begin_ending()` (mode `ending`; picture: `act2.ending()`): the camera leaves the two of them in the greenhouse, "To be continued...", then play goes on.
 - `turned2_carousel.gd` over `menu_carousel.gd`: the Landing (live 3D street by night) and "New story". Map: `games/turned2/MENU_MAP.md`.
 
+## Light worked out in advance (2026-12-27)
+The light of every place is traced on the PC and shipped (`games/turned2/light/<place>.bin`, about 5 MB in all): for a grid of points (0.16 to 0.6 m) how much
+light comes from lamps and lit windows and how much from the sky, from which side, with shadows and what walls and floors throw back. So every lamp of a street
+lights the street on every level, rooms have dark corners and warm pools, and no real lamp shines on walls on levels 0-1 (that is faster too).
+- **After ANY change to a place's walls, furniture or lamps: `python tools/turned2_light.py <place>`** (`--quick` = few rays, a look in between; all ten places in full
+  about 25 minutes on one core). `tools/test_turned2.gd` fails when a place has other triangles or lamps than its light file ("was changed after its light was worked out").
+- Parts: `turned2_light_dump.gd` (the shape of a place), `turned2_light.cs` (the ray tracer, built with Windows' own C# compiler), `turned2_light.py` (runs both and packs).
+- In the game: `turned2_air.gd` reads the file on the planning thread, `turned2_look.gd set_light()` hands it to the materials (after `set_area`, before `set_lamps`),
+  `_air_now()` says how strong lamps and sky are now, `set_time` sets `_sky_c` (outside: the sky's colour; inside: daylight through the windows) and `_base_c` (no corner is ink).
+  Shaders: the `//AIR` line in `turned2_mats.gd` (`air()`, `facing()`, `glint()` = a narrow gleam, `shine()` = lamps mirrored in wet stone).
+- Levels 0-1 ("whole"): all lamplight from the grid; `light()` in SURFACE is a cheap formula for sun, moon and flashes. Levels 2-3 (`#define REAL`): real lamps with sharp
+  shadows, the grid adds bounce, sky and window light. What is lit by the grid is on layer `Air.LAYER`; real lamps leave that layer out on levels 0-1.
+- **Lamplight is made less orange on purpose** (`lamp_k` and the `mix` in `air()`): light thrown back twice by a warm wall comes out pure orange, and faces with it.
+- **High and Ultra outside**: real street lamps burn `REAL_OUT` times stronger and the grid's sky 0.62 times weaker by night, or the harbor is blue milk.
+- **By day the sunny side of a street lights the shaded side** (`set_time`: `low`, `back`): the grid knows the sky and the lamps, not the sun (it moves), so without this the
+  shade is brown soup, worst at 07:00, the first thing a player sees outdoors.
+- **Cloth gives almost no mirror light back** (`CLOTH`, RADIANCE x 0.30): with it dark wool under a lamp is pale grey. What hangs (COLOR.r) gets its folds in the shader: the
+  mesh has too few points for them.
+- A new material that should stand in this light: put a `//AIR` line in it and write IRRADIANCE and RADIANCE as SKIN does. **A varying cannot be an `out` argument** in `vertex()`:
+  Godot then drops the whole shader (people went white-flat); use locals and copy.
+
+## The number on the Landing
+A build for the owner says "v4 test 1" on the Landing's bottom line, a published pack "v4": `PACK` and `TRY` in `turned2_carousel.gd`. **First thing for the next build: `PACK` + 1 (now 3,
+pack v3 is live since 2026-12-27), `TRY` = 1**; every further build before publishing: `TRY` + 1. Forget it and a test build shows the live game's number.
+
+## The lens on Low
+The 3D picture is drawn at 0.42 to 0.70 of the screen and blown up; `LENS` `#define LOW` brings the edges back (`step_` = how large one drawn pixel is, set by
+`turned2_game.gd _lens_step()`). All levels: light a little warm, shade a little cool.
+
+## Simple versions for distance
+Every piece `turned2_mesh.gd` makes writes itself three times: in full, `l1` (at most 1.6 cm wrong) and `l2` (6 cm); Godot picks by size on the screen. Two thirds of a street's
+triangles were rounded edges under 3 cm. Props get theirs from `tools/turned2_prop_lods.gd` (run it after `turned2_props.py`). A new kind of piece must fill `p.l1` and `p.l2` too,
+or it is gone from a few metres away.
+
 **No Skull mode**: the game has one gothic look of its own (like Stonewater and Last Shift); a neon skin would mean painting every surface of the
 town again. Owner to say if he wants one.
 
 ## Picture quality (Options > Picture)
-Auto picks by the graphics chip (`turned2_look.gd auto_level`). 0 Low (weak chips and phones: 0.58-0.70 render scale, no lamp shadows, the 4 lamps that
-matter most, no Godot glow: `LENS` `#define LOW` has a small one, flames get a painted halo), 1 Medium, 2 High (PC renderer: SSAO, SSIL, volumetric fog,
+Auto picks by the graphics chip (`turned2_look.gd auto_level`). 0 Low (weak chips and phones: 0.58-0.70 render scale, no real lamps on walls, no Godot glow: `LENS` `#define LOW` has a small one, flames get a painted halo), 1 Medium, 2 High (PC renderer: SSAO, SSIL, volumetric fog,
 SSR, TAA), 3 Ultra (SSIL, FSR2, contact shadows, skin light). MSAA is never used on Adreno.
 - **No SDFGI**: tried on Ultra (2026-12-25, UHD 600): all ambient light went black and only the sky's shine stayed, with every option. Look at a picture
   before switching it on again.
@@ -60,6 +93,9 @@ SSR, TAA), 3 Ultra (SSIL, FSR2, contact shadows, skin light). MSAA is never used
   thing off at a time. Scripts cost 3-5 ms; the rest is light per pixel. Owner's PC (UHD 600, 1280x720, busy) on level 0, 2026-12-25: bedroom 12,
   street 16, home 16, harbor 18, night road 14 frames a second at 0.42 scale (before the dome, the lamp choice and the cheap glow: 7-11); Stonewater runs 9-13 there.
   2026-12-27, same PC: street 13, park 14, greenhouse 17, old man's room 18.
+  2026-12-27 after the graphics pass (traced light, repainted stone), same PC with nothing else running (Landing 240 frames a second): street 26 (at 0.53 scale),
+  home 25, harbor 29, night road 22, greenhouse 22. With another game running beside it (Landing 127, as in the older numbers): 12, 17, 17, 13, 14. **Read the
+  Landing's number first**: it says how busy the PC was, and only runs with the same Landing number can be compared.
 - **Marks on a body go on the skin picture (UV), never on a point in space**: Godot bends the body before the shader runs, so `VERTEX` is already posed and a
   mark placed at a resting point slides off as soon as she breathes (the bite marks were invisible for that reason). To follow a point of the body from code:
   `person.on_body(bone, resting_point)`; the mirror close-up aims at her marks with it on every frame (`_shot["aim"]`).
@@ -82,6 +118,9 @@ All the scripts below stop with REFUSED when they find `user://auth_session.json
 - Words in play follow Options > Text size through `hud._fs()` (`_read_text_size`); after changing a line, answer or notebook entry look at it upright, in Spanish, at 1.4.
 - `tools/reach_turned2.gd`: can everything be reached on foot, from every spawn. The park is closed on purpose: `THROUGH` names the things that set her
   down on the other side (the bent rail). A new place goes into its list.
+- `tools/turned2_play_shots.gd`: pictures of real play, HUD and all: `-- <out dir> <level> <scale, 0 = the game's own> [chapter[:turns] ...]`. Look at these, not only at the
+  bench: the bench has no lens, no dusk and draws at full size. **After a look change compare with the live pack, same moments, several hours of the day, four directions**
+  (run the script with the live `.pck` laid over the PC build by `ProjectSettings.load_resource_pack`): only side by side did the dull morning and the pale skirt show.
 - `tools/turned2_bench.gd`: pictures of places (`area:<id>:<shot numbers>`), people, props at a quality level.
 - A test window needs `--rendering-method forward_plus --audio-driver Dummy` on this PC. `Prefs.test_level` >= 0 keeps tests off the player's choices.
 

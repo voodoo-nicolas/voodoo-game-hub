@@ -20,6 +20,11 @@ const Themes = preload("res://scripts/games/road_rage/road_rage_themes.gd")   # 
 const Fx = preload("res://scripts/games/road_rage/road_rage_fx.gd")           # shaders, horizon, trackside, air, fading
 
 const Ghosts = preload("res://scripts/games/road_rage/road_rage_ghosts.gd")   # Time Trial: old runs that drive again
+const Tunnels = preload("res://scripts/games/road_rage/road_rage_tunnels.gd")   # everything you drive through
+const Peaks = preload("res://scripts/games/road_rage/road_rage_peaks.gd")       # mountains
+const Sights = preload("res://scripts/games/road_rage/road_rage_sights.gd")     # one great sight per country
+const Farm = preload("res://scripts/games/road_rage/road_rage_farm.gd")         # barns, mills, cows...
+const Ads = preload("res://scripts/games/road_rage/road_rage_ads.gd")           # billboards
 const Extras = preload("res://scripts/games/road_rage/road_rage_extras.gd")   # shortcuts, coins, checkpoints, slipstream, ghosts, trails
 
 const KART_COLORS := [Color("e5392f"), Color("f5c518"), Color("3ed6a0"), Color("3aa0ff"), Color("a35bd6"), Color("9aa3ad")]
@@ -78,6 +83,7 @@ var _grain: ImageTexture
 var _blob: ImageTexture             # a soft round spot (shadows under karts, dust)
 var _box_mesh: ArrayMesh            # the item box
 var _flame_mesh: ArrayMesh
+const LONG_LAP := 1125       # samples: from here on a lap is built in pieces, on a bigger floor (900 before the longer laps)
 const MODELS := "res://games/road_rage/models/"
 static var _model_cache := {}       # model name -> [[PackedVector3Array, PackedVector3Array, Color, bool leaf]...]
 static var _sky_cache := {}         # "day" / "night" -> ImageTexture
@@ -89,6 +95,9 @@ var _air: CPUParticles3D = null
 var _atlas_before := -1       # the sun-shadow picture's size before this game made it smaller
 var _sectors: Array = []    # the Viral Lap: one palette per stretch (empty on every other track)
 var extras: Node3D = null    # Extras, one per track
+var portals: Array = []      # the mouths of the tunnels: {xf (its middle, +z looks at whoever comes), wall, i, into}
+var reserved: Array = []     # places kept free of scenery: [Vector2, metres]
+var _span := [0, -1]         # the stretch whose scenery is being built (a long lap goes through several countries)
 var _now: Dictionary = {}   # the sky / light / fog showing now (eased towards the stretch the camera is in)
 
 func _ready() -> void:
@@ -576,6 +585,8 @@ func load_race(p_engine) -> void:
 	if not track.stages.is_empty():
 		for key in ["sky", "hz", "ground", "shoulder", "sun", "sun_e", "fog", "fog_d"]:
 			pal[key] = _sectors[0][key]
+	portals.clear()
+	reserved.clear()
 	extras = Extras.new()
 	extras.name = "Extras"
 	extras.prepare(self)
@@ -589,6 +600,9 @@ func load_race(p_engine) -> void:
 		_ground = gm
 	_build_road()
 	_build_floor()
+	Tunnels.build(self)
+	_build_sights()
+	Ads.build(self)
 	_build_scenery()
 	Fx.furniture(self)
 	_build_backdrop()
@@ -662,6 +676,12 @@ func _apply_sky(p: Dictionary) -> void:
 		(_floor_mat as ShaderMaterial).set_shader_parameter("tint", p.ground)
 	elif _floor_mat != null and _floor_mat.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
 		_floor_mat.albedo_color = p.ground
+
+## The theme of the stretch sample i lies in.
+func theme_at(i: int) -> String:
+	if track.stages.is_empty():
+		return str(track.theme)
+	return str(track.stages[Themes.sector_of(i, int(track.n), track.stages.size())])
 
 ## The ground colours at sample i: the track's own, or on the Viral Lap those of the stretch it is
 ## in, blended over a few samples where two stretches meet.
@@ -827,12 +847,15 @@ func _build_road() -> void:
 	var limit: float = track.limit
 	var edge: String = track.edge
 	var floor_y: float = pal.floor
+	var light: Array = []      # what the lamps of the tunnels do to the road (white = the sun does it)
+	for i in n:
+		light.append(Tunnels.road_light(self, i))
 	var road := new_st()
 	var lit := new_st()
 	var glow := new_st()
 	var gnd := new_st()    # shoulders and banks: their colour x the grain
 	var pieces: Array = []    # a long lap is cut into pieces, so what is out of sight is not drawn
-	var piece := n if n < 900 else 160
+	var piece := n if n < LONG_LAP else 160
 	for i in n:
 		if i > 0 and i % piece == 0 and n - i > piece / 3:
 			pieces.append([road, lit, glow, gnd])
@@ -845,11 +868,20 @@ func _build_road() -> void:
 		var corners := [_edge(i, -half, 0.03), _edge(i, half, 0.03), _edge(i + 1, half, 0.03), _edge(i + 1, -half, 0.03)]
 		var uvs := [Vector2(0, v0), Vector2(1, v0), Vector2(1, v1), Vector2(0, v1)]
 		for k in [0, 1, 2, 0, 2, 3]:
+			road.set_color(light[i if k < 2 else (i + 1) % n])
 			road.set_uv(uvs[k])
 			road.set_normal(Vector3.UP)
 			road.add_vertex(corners[k])
 		var stripe := (i / 2) % 2 == 0
 		var gp: Dictionary = _pal_at(i)
+		var tun := Tracks.tunnel_at(track, i)
+		if tun >= 0 and i < int(track.tunnels[tun].b):     # a tunnel brings its own walls (road_rage_tunnels.gd)
+			if edge != "grass":        # the deck it stands on
+				quad(lit, _edge(i, -half - 2.0, -0.05), _edge(i, half + 2.0, -0.05), _edge(i + 1, half + 2.0, -0.05), _edge(i + 1, -half - 2.0, -0.05), Color("15151c"), Vector3.UP)
+			continue
+		var lim0: float = track.lims[i]        # (the shoulder narrows towards a tunnel or a bridge)
+		var lim1: float = track.lims[(i + 1) % n]
+		var lifted := Tracks._on_lift(track, i)
 		for s in [-1.0, 1.0]:
 			var e0 := _edge(i, s * half)
 			var e1 := _edge(i + 1, s * half)
@@ -861,14 +893,16 @@ func _build_road() -> void:
 				quad(lit, _edge(i, s * half, 0.05), _edge(i, s * (half + 1.2), 0.05), _edge(i + 1, s * (half + 1.2), 0.05), _edge(i + 1, s * half, 0.05), kerb, Vector3.UP)
 				# the shoulder: a worn strip beside the kerb, then its own colour
 				var worn: Color = (gp.shoulder as Color).lerp(pal.road, 0.35)
-				quad(gnd, _edge(i, s * (half + 1.2)), _edge(i, s * (half + 2.6)), _edge(i + 1, s * (half + 2.6)), _edge(i + 1, s * (half + 1.2)), worn, Vector3.UP)
-				quad(gnd, _edge(i, s * (half + 2.6)), _edge(i, s * limit), _edge(i + 1, s * limit), _edge(i + 1, s * (half + 2.6)), gp.shoulder, Vector3.UP)
+				quad(gnd, _edge(i, s * (half + 1.2)), _edge(i, s * minf(half + 2.6, lim0)), _edge(i + 1, s * minf(half + 2.6, lim1)), _edge(i + 1, s * (half + 1.2)), worn, Vector3.UP)
+				if lifted:                 # a bridge: its parapets and what stands under it are in road_rage_rome.gd
+					continue
+				quad(gnd, _edge(i, s * minf(half + 2.6, lim0)), _edge(i, s * lim0), _edge(i + 1, s * lim1), _edge(i + 1, s * minf(half + 2.6, lim1)), gp.shoulder, Vector3.UP)
 				# the barrier (red and white blocks with a pale cap, a dark foot), then the bank down to the land
 				# (before the look pass: one flat strip, tyre-black and white by turns)
-				var b0 := _edge(i, s * limit)
-				var b1 := _edge(i + 1, s * limit)
-				var c0 := _edge(i, s * (limit + 0.55))
-				var c1 := _edge(i + 1, s * (limit + 0.55))
+				var b0 := _edge(i, s * lim0)
+				var b1 := _edge(i + 1, s * lim1)
+				var c0 := _edge(i, s * (lim0 + 0.55))
+				var c1 := _edge(i + 1, s * (lim1 + 0.55))
 				var block := (Color("d8342a") if stripe else Color("f1f1f1")) if not _voodoo() else (Color("5a1a8a") if stripe else Color("15101c"))
 				var inward := Vector3(-track.right[i].x * s, 0, -track.right[i].y * s)
 				var up1 := Vector3(0, 1.0, 0)
@@ -888,14 +922,16 @@ func _build_road() -> void:
 				var w1 := _edge(i + 1, s * (half + 0.3))
 				var inward := Vector3(-track.right[i].x * s, 0, -track.right[i].y * s)
 				var day: bool = track.theme == "newyork"   # concrete and a yellow rail, not neon
-				quad(lit, w0, w1, w1 + Vector3(0, 1.1, 0), w0 + Vector3(0, 1.1, 0), Color("9a9da6") if day else Color("2a2d44"), inward)
+				if not gap:
+					quad(lit, w0, w1, w1 + Vector3(0, 1.1, 0), w0 + Vector3(0, 1.1, 0), Color("9a9da6") if day else Color("2a2d44"), inward)
 				var neon := (Color("ff3fa4") if s < 0.0 else Color("29d9ff")) if not _voodoo() else Color("39ff14")
 				if day and not _voodoo():
 					neon = Color("ffd23f")
-				quad(glow, w0 + Vector3(0, 1.1, 0), w1 + Vector3(0, 1.1, 0), w1 + Vector3(0, 1.35, 0), w0 + Vector3(0, 1.35, 0), neon)
+				if not gap:
+					quad(glow, w0 + Vector3(0, 1.1, 0), w1 + Vector3(0, 1.1, 0), w1 + Vector3(0, 1.35, 0), w0 + Vector3(0, 1.35, 0), neon)
 				if e0.y > 0.4 or e1.y > 0.4:   # the bridge: a skirt under the deck, a pillar now and then
 					quad(lit, w0, w1, w1 - Vector3(0, 1.0, 0), w0 - Vector3(0, 1.0, 0), Color("23263a"))
-					if i % 8 == 0 and e0.y > 2.5 and (day or absf(e0.y - 8.0) > 1.0):
+					if i % 8 == 0 and e0.y > 2.5 and (day or absf(e0.y - 8.0) > 1.0) and _clear_of_cuts(Vector2(e0.x, e0.z), 6.5):
 						cyl(lit, at(e0.x, floor_y, e0.z), 0.7, 0.7, e0.y - floor_y - 0.9, Color("30344e"), 6)
 			else:
 				var lip := Color("ff7a1a") if track.theme == "lava" else Color("ffffff")
@@ -927,8 +963,8 @@ func _build_road() -> void:
 	var pl := _edge(0, -post_d)
 	var pr := _edge(0, post_d)
 	for p in [pl, pr]:
-		cyl(lit, at(p.x, p.y, p.z), 0.35, 0.35, 6.5, Color("d9d9de"), 6)
-	var mid := (pl + pr) / 2.0 + Vector3(0, 6.6, 0)
+		cyl(lit, at(p.x, p.y, p.z), 0.35, 0.35, 7.7, Color("d9d9de"), 6)
+	var mid := (pl + pr) / 2.0 + Vector3(0, 7.8, 0)      # (6.6 until 2026-12-27: where the road climbs, the chase camera went through the lamps)
 	var across := Basis.looking_at(Vector3(track.dir[0].x, 0, track.dir[0].y), Vector3.UP)
 	box(lit, Transform3D(across, mid), Vector3(post_d * 2.0 + 0.8, 1.3, 0.5), Color("e23b2e") if not _voodoo() else Color("5a1a8a"))
 	box(glow, Transform3D(across, mid + Vector3(0, -0.75, 0)), Vector3(post_d * 2.0 + 0.8, 0.16, 0.56), _neon())
@@ -1030,7 +1066,7 @@ func _word(text: String, xf: Transform3D, high: float, col: Color = Color.WHITE)
 func _build_floor() -> void:
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(2400, 2400) if int(track.n) < 900 else Vector2(5200, 5200)
+	pm.size = Vector2(2400, 2400) if int(track.n) < LONG_LAP else Vector2(5200, 5200)
 	mi.mesh = pm
 	var ground_look := Fx.ground_material(self, pal.ground) if track.theme not in ["lava", "sky", "tropical"] else null
 	_floor_mat = StandardMaterial3D.new()
@@ -1060,7 +1096,7 @@ func _build_floor() -> void:
 		_floor_mat.albedo_color = Color.WHITE if quality == 0 or not hot else Color(1.5, 1.5, 1.5)   # lava glows
 		_floor_mat.albedo_texture = ImageTexture.create_from_image(img)
 		_floor_mat.uv1_triplanar = false
-		_floor_mat.uv1_scale = Vector3(40, 40, 1) if int(track.n) < 900 else Vector3(86, 86, 1)
+		_floor_mat.uv1_scale = Vector3(40, 40, 1) if int(track.n) < LONG_LAP else Vector3(86, 86, 1)
 		_floor_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if ground_look != null:
@@ -1078,7 +1114,22 @@ func _clear_of_road(p: Vector2, need: float) -> bool:
 	if not _clear_line(track.pos, float(track.step), p, need):
 		return false
 	for c in track.cuts:
-		if not _clear_line(c.pos, float(c.step), p, clampf(need - float(track.limit), 0.5, 7.0) + float(c.half)):
+		if not _clear_line(c.pos, float(c.step), p, clampf(need - float(track.limit), 0.5, 14.0 if track.edge == "wall" else 7.0) + float(c.half)):
+			return false
+		if int(c.c1) > int(c.c0) and not _clear_line(c.roof, float(c.step) * 3.0, p, float(c.half) + 12.0):
+			return false       # the hill over its roof
+	for q in reserved:
+		if p.distance_squared_to(q[0]) < float(q[1]) * float(q[1]):
+			return false
+	for q in track.tunnels:
+		if not _clear_line(q.line, float(track.step) * 3.0, p, float(track.limit) + (32.0 if track.edge == "grass" else 12.0)):
+			return false       # ...and the ones over the tunnels
+	return true
+
+## Is p at least `need` metres from the middle of every shortcut?
+func _clear_of_cuts(p: Vector2, need: float) -> bool:
+	for c in track.cuts:
+		if not _clear_line(c.pos, float(c.step), p, need):
 			return false
 	return true
 
@@ -1091,12 +1142,16 @@ static func _clear_line(line: PackedVector3Array, step: float, p: Vector2, need:
 		i += maxi(1, int((d - need) / (step * 1.05)))
 	return true
 
-func _scatter(mesh_lit: SurfaceTool, mesh_glow: SurfaceTool, every: int, chance: float, near: float, far: float, scale_lo: float, scale_hi: float, mode: String, rng: RandomNumberGenerator, stretch: bool = false, i0: int = 0, i1: int = -1) -> void:
+func _scatter(mesh_lit, mesh_glow, every: int, chance: float, near: float, far: float, scale_lo: float, scale_hi: float, mode: String, rng: RandomNumberGenerator, stretch: bool = false, i0: int = 0, i1: int = -1) -> void:
 	var xfs: Array = []
 	var limit: float = track.limit
-	if i1 < 0:
-		i1 = int(track.n) - 1
+	if i1 < 0:      # the stretch being built (before 2026-12-27 a stretch of a tour strewed its things along the whole lap)
+		i0 = int(_span[0])
+		i1 = int(_span[1]) if int(_span[1]) >= 0 else int(track.n) - 1
 	for i in range(i0, i1 + 1, every):
+		if Tracks.tunnel_at(track, i) >= 0:
+			continue
+		var lifted := Tracks._on_lift(track, i)
 		for s in [-1.0, 1.0]:
 			if rng.randf() > chance:
 				continue
@@ -1106,7 +1161,7 @@ func _scatter(mesh_lit: SurfaceTool, mesh_glow: SurfaceTool, every: int, chance:
 				continue
 			var y: float = pal.floor
 			if mode == "bank":
-				y = lerpf(p.y, float(pal.floor), clampf((off - limit) / 34.0, 0.0, 1.0)) - 0.1
+				y = lerpf(p.y, float(pal.floor), clampf((off - limit) / 34.0, 0.0, 1.0)) - 0.1 if not lifted else float(pal.floor)
 			elif mode == "air":
 				y = p.y + rng.randf_range(-14.0, 10.0)
 			var sc := rng.randf_range(scale_lo, scale_hi)
@@ -1153,7 +1208,9 @@ func _place(mesh_lit, mesh_glow, xfs: Array, mat: Material = null, plain: ArrayM
 		var mid_end: float = [55.0, 70.0, 220.0][quality]
 		var gone: float = clampf(tall * [45.0, 55.0, 90.0][quality], 45.0, 2000.0) if tall < 9.0 and tiers.size() > 1 else 0.0
 		if gone == 0.0 and tiers.size() == 1 and tall < 14.0 and quality < 2:    # light things end too, further off
-			gone = clampf(tall * 40.0, 110.0, 420.0)
+			gone = clampf(tall * (40.0 if tris < 400 else 26.0), 110.0, 420.0)
+		elif gone == 0.0 and tiers.size() > 1 and tall < 16.0 and quality < 2:      # houses, barns, trees: gone in the haze
+			gone = tall * 30.0
 		# a group ends after `chunk` things, or where it gets too long: on the tours ten trees may stand over 130 m,
 		# and the whole group is drawn at its nearest detail
 		var span := 55.0 if tiers.size() > 1 else 150.0
@@ -1197,6 +1254,8 @@ func _gates(mesh_lit: SurfaceTool, mesh_glow: SurfaceTool, samples: Array, sink:
 	var xfs: Array = []
 	for i in samples:
 		var si := posmod(int(i), int(track.n))
+		while Tracks.built_over(track, si, 9):      # not in a tunnel, not on a bridge
+			si = posmod(si + 5, int(track.n))
 		if si < 6 or si > int(track.n) - 6:
 			continue   # the start arch stands there
 		var d: Vector2 = track.dir[si]
@@ -1233,6 +1292,16 @@ func _sign(i: int, text: String) -> void:
 	lbl.transform = xf * Transform3D(Basis.IDENTITY, Vector3(0, 8.2, 0.23))
 	_root.add_child(lbl)
 
+## One great sight per country first, so that everything else keeps clear of it (road_rage_sights.gd).
+func _build_sights() -> void:
+	if not track.stages.is_empty():
+		for st_i in track.stages.size():
+			_span = Themes.sector_range(st_i, int(track.n), track.stages.size())
+			Sights.build(self, str(track.stages[st_i]))
+		_span = [0, -1]
+	else:
+		Sights.build(self, str(track.theme))
+
 func _build_scenery() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77 + int(track.index)
@@ -1240,8 +1309,10 @@ func _build_scenery() -> void:
 	if not track.stages.is_empty():
 		for st_i in track.stages.size():
 			var r: Array = Themes.sector_range(st_i, int(track.n), track.stages.size())
+			_span = r
 			if not Themes.build(self, str(track.stages[st_i]), rng, dim, r[0], r[1]):
 				_own_scenery(str(track.stages[st_i]), rng, dim, r[0], r[1])
+		_span = [0, -1]
 		return
 	if Themes.build(self, str(track.theme), rng, dim):
 		return
@@ -1278,10 +1349,7 @@ func _own_scenery(theme: String, rng: RandomNumberGenerator, dim: float, i0: int
 				plant(flowers, "Flowers", 0.6, dim, Color("58b04a"), 1.2, 0.8, 2.0)
 				plant(flowers, "Grass", 0.6, dim, Color("6cc250"), -1.0, 0.5, 1.0)
 				_scatter(flowers, null, 2, 0.55, 0.9, 9.0, 0.8, 1.5, "bank", rng, false, i0, i1)
-			var stand := new_st()   # a little grandstand with a striped roof
-			box(stand, at(0, 1.5, 0), Vector3(9, 3, 4), Color("c9ced6").darkened(dim))
-			box(stand, at(0, 3.6, 0), Vector3(10, 0.3, 5), Color("e23b2e").darkened(dim))
-			_scatter(stand, null, 24, 0.5, 6.0, 9.0, 1.0, 1.2, "bank", rng, false, i0, i1)
+			Farm.scenery(self, rng, dim, i0, i1)      # (until 2026-12-27: a striped box as a little grandstand)
 		"snow":
 			var pine := new_st()
 			cyl(pine, at(0, 0, 0), 0.3, 0.25, 1.4, Color("6a4a30").darkened(dim), 6)
@@ -1305,9 +1373,9 @@ func _own_scenery(theme: String, rng: RandomNumberGenerator, dim: float, i0: int
 			ball(snowman, at(0, 2.9, 0), 0.45, Color("f4f8ff").darkened(dim), 7, 4)
 			cyl(snowman, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, 2.9, 0.4)), 0.1, 0.0, 0.5, Color("ff8a2a"), 5)
 			_scatter(snowman, null, 6, 0.4, 2.0, 6.0, 0.9, 1.3, "bank", rng, false, i0, i1)
-			var berg := new_st()
-			cyl(berg, at(0, -1, 0), 5.0, 0.0, 9.0, Color("bcd9f2").darkened(dim), 5)
-			_scatter(berg, null, 8, 0.6, 30.0, 100.0, 1.0, 3.0, "floor", rng, false, i0, i1)
+			# shards of ice near the road, whole mountains behind (until 2026-12-27: cones)
+			Peaks.strew(self, "ice", 7.0, 9.0, 11, 0.6, 16.0, 60.0, 0.7, 1.5, dim, rng, 2, 11)
+			Peaks.strew(self, "polar", 58.0, 62.0, 19, 0.8, 34.0, 150.0, 0.75, 1.5, dim, rng, 3)
 		"city":
 			var tower := new_st()
 			var lights := new_st()
@@ -1339,10 +1407,10 @@ func _own_scenery(theme: String, rng: RandomNumberGenerator, dim: float, i0: int
 			ball(bulb, at(0, 6.2, 0), 0.5, Color("fff2b0") if not _voodoo() else Color("39ff14"), 6, 3)
 			_scatter(lamp, bulb, 7, 1.0, 1.6, 1.7, 1.0, 1.0, "bank", rng, false, i0, i1)
 		"lava":
-			var spire := new_st()
-			cyl(spire, at(0, -1, 0), 4.0, 0.3, 22.0, Color("2a1c1a"), 6)
-			cyl(spire, at(2.5, -1, 1.5), 2.2, 0.2, 11.0, Color("3a2622"), 5)
-			_scatter(spire, null, 3, 0.65, 8.0, 90.0, 0.6, 2.2, "floor", rng, false, i0, i1)
+			for k in 3:      # stands of basalt columns, and crags of ash behind (until 2026-12-27: cones)
+				var stand := Peaks.basalt(self, k, dim)
+				_scatter(stand[0], stand[1], 10 + k, 0.55, 8.0, 60.0, 0.6, 1.5, "floor", rng, false, i0, i1)
+			Peaks.strew(self, "ash", 34.0, 46.0, 15, 0.7, 14.0, 110.0, 0.7, 1.5, dim, rng, 3)
 			var gem := new_st()
 			cyl(gem, at(0, 0, 0), 0.0001, 1.0, 1.6, Color("ff9a2e") if not _voodoo() else Color("39ff14"), 4)
 			cyl(gem, at(0, 1.6, 0), 1.0, 0.0, 2.2, Color("ffd23f") if not _voodoo() else Color("b8ff6b"), 4)
@@ -1485,7 +1553,7 @@ func turn(dt: float) -> void:
 func add_camera(kart_id: int, parent: Node = null) -> Camera3D:
 	var cam := Camera3D.new()
 	cam.fov = 68.0
-	cam.far = 900.0 if int(track.n) < 900 else 1500.0
+	cam.far = 900.0 if int(track.n) < LONG_LAP else 1500.0
 	(parent if parent != null else self).add_child(cam)
 	var k = engine.kart(kart_id)
 	cams.append({"cam": cam, "kart": kart_id, "yaw": k.a, "fov": 68.0, "orbit": 0.0})

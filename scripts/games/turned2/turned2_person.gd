@@ -74,10 +74,9 @@ func set_up(p_id: String, lv: int, mats: Mats) -> void:
 	hair.set_shader_parameter("tone", HAIR.get(id, Color(0.15, 0.09, 0.055)))
 	cloth = mats.make(Mats.CLOTH)
 	cloth.set_shader_parameter("sheet", load(DIR + id + ".webp") if ResourceLoader.exists(DIR + id + ".webp") else null)
-	var eye := StandardMaterial3D.new()
-	eye.albedo_texture = load(DIR + "tex/eye.webp")
-	eye.roughness = 0.08
-	eye.metallic_specular = 0.7
+	var eye := mats.make(Mats.EYE)
+	eye.set_shader_parameter("tex", load(DIR + "tex/eye.webp"))
+	_lv = lv
 	_dress(body, {"skin": skin, "hair": hair, "cloth": cloth, "eyes": eye})
 	_root.scale = Vector3.ONE * float(TALL.get(id, 1.0))
 	ap = AnimationPlayer.new()
@@ -92,12 +91,15 @@ func set_up(p_id: String, lv: int, mats: Mats) -> void:
 	play(idle_clip, 0.0)
 	ap.seek(randf() * 2.0, true)
 
+var _lv := 2                   # the picture level she or he was made for
 func _dress(mi: MeshInstance3D, by: Dictionary) -> void:
 	for i in mi.mesh.get_surface_count():
 		var m := mi.mesh.surface_get_material(i)
 		var n: String = str(mi.mesh.get("surface_%d/name" % i)) if m == null else m.resource_name
 		mi.set_surface_override_material(i, by.get(n, by.cloth))
 	mi.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
+	mi.layers = Mats.Air.LAYER
+	mi.lod_bias = [0.6, 0.8, 1.0, 1.0][clampi(_lv, 0, 3)]
 	mi.extra_cull_margin = 0.6
 
 ## true: only the shadow is drawn (the camera stands in this person).

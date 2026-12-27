@@ -96,8 +96,15 @@ static func met(need: Dictionary, p: Dictionary) -> bool:
 static func count(feat: String, p: Dictionary) -> int:
 	match feat:
 		"cuts": return (p.get("found", {}) as Dictionary).size()
-		"bests": return (p.get("best", {}) as Dictionary).size()
+		"bests": return bests(p)
 	return int((p.get("feats", {}) as Dictionary).get(feat, 0))
+
+## On how many tracks there is a best time (of any shape of the laps: "frost" and "frost/2" are one track).
+static func bests(p: Dictionary) -> int:
+	var ids := {}
+	for key in (p.get("best", {}) as Dictionary):
+		ids[str(key).get_slice("/", 0)] = true
+	return ids.size()
 
 ## Everything earned so far, as "kind:id".
 static func earned(p: Dictionary) -> Array:

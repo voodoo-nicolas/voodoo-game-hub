@@ -9,8 +9,9 @@ New game: no old menus. Every action and where it lives:
 | Action | Where |
 |---|---|
 | Play / resume a saved cup | LANDING: PLAY (reads RESUME + "Canyon Cup  Race 2/3" when a cup is saved; else the last mode) |
-| Championship (six cups) | LANDING > RIDE > CHAMPIONSHIP > tap a trophy on the mountain > START |
+| Championship (seven cups) | LANDING > RIDE > CHAMPIONSHIP > tap a trophy on the mountain > START |
 | Single Race | LANDING > RIDE > SINGLE RACE > COURSE (◀ ▶ region, tap a card) > START |
+| One-way races (A to B) | COURSE: their cards say "A to B" and draw an open line with an end flag; region WILDERNESS and the tight tours of the other regions |
 | Knockout | the flag button on COURSE (LAPS / KNOCKOUT) |
 | Practice (ghost, medals, Training Ground) | LANDING > RIDE > PRACTICE > COURSE (your best and the next medal's time) > START |
 | 2 people, one screen | LANDING > MULTIPLAYER > SAME SCREEN > COURSE > START |
@@ -31,7 +32,7 @@ New game: no old menus. Every action and where it lives:
   MULTIPLAYER, 🏆 ⚙ GARAGE SHOP (bare drawings), ←.
 - **RIDE** (modes): three torn photo bands across the whole screen: Championship, Single Race, Practice.
 - **MULTIPLAYER** (modes): three torn photo bands: same screen, host online, join online.
-- **CHAMPIONSHIP** (cup): one mountain, a trail climbs it past six trophies (dark with a lock while closed); the picked
+- **CHAMPIONSHIP** (cup): one mountain, a trail climbs it past seven trophies (dark with a lock while closed); the picked
   cup's courses as photos, START.
 - **COURSE** (setup): a region's courses as photo cards, each with its own hills drawn at the foot (the climb of the
   lap, start to finish), race speed, race type, START; in Practice the times to beat stand where the two buttons are.

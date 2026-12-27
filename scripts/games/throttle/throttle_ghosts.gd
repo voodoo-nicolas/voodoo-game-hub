@@ -9,7 +9,7 @@ const Tracks = preload("res://scripts/games/throttle/throttle_tracks.gd")
 const PATH := "user://throttle_ghosts.json"
 const EVERY := 0.1
 const POINT := 14              # bytes in a point
-const VERSION := 1             # raise it when the courses or the bikes' speed change: old ghosts then no longer count
+const VERSION := 2             # raise it when the courses or the bikes' speed change: old ghosts then no longer count
 
 var mine := {}                 # course id -> {"ms", "data" (text)}
 var _rec := PackedByteArray()
@@ -39,6 +39,8 @@ func begin() -> void:
 
 ## `secs` = time since the lap began.
 func record(b, secs: float) -> void:
+	if b.again_t > 0.0:      # over the finish of a one-way course, rolling out
+		return
 	while secs >= _next:
 		_next += EVERY
 		_add(b)

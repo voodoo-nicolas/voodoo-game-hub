@@ -5,6 +5,8 @@ extends SceneTree
 ## <what>: shield / shield_end / rage / rage_end / boost_end / drift / skull / two (split screen) / finish, set on the player's kart just before the picture.
 ## Also: cut<N> (just before shortcut N's bushes) / incut<N> (on it) / slip (in a slipstream) / coins (Coin Rush) / ko
 ## (Knockout, near a gate) / ghost (Time Trial with three ghosts).
+## at<permille> (your kart at that part of the lap) / tun<N> (10 samples before tunnel N) / intun<N> (inside it) / lift<N>
+## (on bridge N) / landmark (before Rome's great aqueduct) / side<permille> (from beside and above the road, no race).
 ## car-<id> (your kart is that vehicle, with the astronaut in it).
 ## menu:<screen>[:<step>...] = a menu screen: cup:<number>, garage, shop:<kind>:<number>, track:<mode>:<number>, modes, landing, result.
 ## bench:<track> instead of a picture = the average and the slowest frame over 6 seconds of racing (no frame limit).
@@ -43,7 +45,7 @@ func _run(args: PackedStringArray) -> void:
 			continue
 		var what := p[2] if p.size() > 2 else ""
 		var began := Time.get_ticks_msec()
-		game.review_track(int(p[0]), float(p[1]), {"rule": {"coins": "coins", "ko": "ko"}.get(what, "race")})
+		game.review_track(int(p[0]), float(p[1]), {"rule": {"coins": "coins", "gold": "coins", "ko": "ko"}.get(what, "race")})
 		began = Time.get_ticks_msec() - began
 		for f in 12:
 			await process_frame
@@ -110,7 +112,27 @@ func _run(args: PackedStringArray) -> void:
 				game.review_finish()
 				for f in 25:
 					await process_frame
-		if what.begins_with("check"):      # 30 m before checkpoint <n> (check0 = before the finish line)
+		var spot := _spot(game, what)
+		if spot >= 0 and what.begins_with("side"):
+			var tk: Dictionary = game.engine.track
+			var cam := Camera3D.new()
+			game.world.add_child(cam)
+			var d: Vector2 = tk.dir[spot]
+			var r: Vector2 = tk.right[spot]
+			cam.global_position = tk.pos[spot] + Vector3(r.x, 0, r.y) * 34.0 - Vector3(d.x, 0, d.y) * 26.0 + Vector3(0, 17, 0)
+			cam.look_at(tk.pos[spot] + Vector3(d.x, 0, d.y) * 22.0)
+			cam.fov = 65.0
+			cam.far = 900.0
+			for hud in game.huds:
+				hud.visible = false
+			for f in 6:
+				cam.make_current()
+				await process_frame
+		elif spot >= 0:
+			_put(game, k, spot)
+			for f in 3:
+				await process_frame
+		elif what.begins_with("check"):      # 30 m before checkpoint <n> (check0 = before the finish line)
 			var tr: Dictionary = game.engine.track
 			var c := int(what.trim_prefix("check"))
 			var at: int = posmod((int(tr.checks[c - 1]) if c > 0 else 0) - 15, int(tr.n))
@@ -133,7 +155,11 @@ func _run(args: PackedStringArray) -> void:
 			for f in 2:
 				await process_frame
 		elif what.begins_with("cut") or what.begins_with("incut"):
-			var c: Dictionary = game.engine.track.cuts[int(what.trim_prefix("in").trim_prefix("cut"))]
+			var cut_no := int(what.trim_prefix("in").trim_prefix("cut"))
+			if cut_no >= game.engine.track.cuts.size():
+				print("no such shortcut: ", p)
+				continue
+			var c: Dictionary = game.engine.track.cuts[cut_no]
 			var at: int = posmod(int(c.i0) - 9, int(game.engine.track.n))
 			var sp: Vector3 = game.engine.track.pos[at]
 			var lap := floorf(k.prog / float(game.engine.track.n))
@@ -207,6 +233,46 @@ func _run(args: PackedStringArray) -> void:
 		print("SHOT ", name, "  made in ", began, " ms  fps ", Engine.get_frames_per_second(), "  draw calls ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "  tris ", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	quit(0)
 
+## The sample a picture is taken at, or -1.
+func _spot(game, what: String) -> int:
+	var tr: Dictionary = game.engine.track
+	var n := int(tr.n)
+	if what == "landmark":
+		return posmod(int(game.world.get_meta("landmark", 0)) - 30, n)
+	if what == "arena":
+		return int(game.world.get_meta("arena", 0))
+	if what == "gold":        # before the first coin worth five (Coin Rush)
+		for c in game.engine.coins:
+			if int(c.v) > 1:
+				var near := 0
+				for j in n:
+					if tr.pos[j].distance_squared_to(c.pos) < tr.pos[near].distance_squared_to(c.pos):
+						near = j
+				return posmod(near - 9, n)
+	if what == "ad":
+		return posmod(int(game.world.get_meta("ad", 0)) - 14, n)
+	for q in [["intun", "tunnels", 0.5], ["tun", "tunnels", -1.0], ["lift", "lifts", 0.4]]:
+		if what.begins_with(q[0]):
+			var l: Array = tr[q[1]]
+			var i := int(what.trim_prefix(q[0]))
+			if i >= l.size():
+				return -1
+			return posmod(int(l[i].a) - 13, n) if q[2] < 0.0 else int(lerpf(l[i].a, l[i].b, q[2]))
+	for q in ["at", "side"]:
+		if what.begins_with(q) and what.trim_prefix(q).is_valid_int():
+			return posmod(int(what.trim_prefix(q)) * n / 1000, n)
+	return -1
+
+func _put(game, k, at: int) -> void:
+	var tr: Dictionary = game.engine.track
+	k.pos = Vector2(tr.pos[at].x, tr.pos[at].z)
+	k.idx = at
+	k.prog = floorf(k.prog / float(tr.n)) * float(tr.n) + at
+	k.a = (tr.dir[at] as Vector2).angle()
+	k.vel = (tr.dir[at] as Vector2) * 20.0
+	k.br = -1
+	game.world.snap_cameras()
+
 func _bench(game, track: int) -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
@@ -246,6 +312,13 @@ func _menu(game, p: PackedStringArray, out: String) -> void:
 			game.review_cup_over()
 		for f in 330:        # (the badge toast is gone by then)
 			await process_frame
+	if p[1] == "podium":      # menu:podium:<cup>:<my place 1-4>:<tenths of a second>
+		game.home.hide_home()
+		game.review_cup_over(int(p[2]), int(p[3]))
+		var until := Time.get_ticks_msec() + 60000
+		while (game.podium == null or game.podium.t < int(p[4]) / 10.0) and Time.get_ticks_msec() < until:
+			await process_frame
+		print("SHOT podium at ", game.podium.t if game.podium != null else -1.0)
 	if p.size() > 2 and p[1] == "track":
 		m.pick_mode = p[2]
 		if p.size() > 3:
@@ -256,9 +329,9 @@ func _menu(game, p: PackedStringArray, out: String) -> void:
 	game.prefs.coins = 850
 	if OS.has_environment("RR_SKULL"):
 		game._set_skin("voodoo")
-	if p[1] != "over":
+	if not p[1] in ["over", "podium"]:
 		game.home.go_screen(p[1])
-	for f in 30:
+	for f in (30 if p[1] != "podium" else 0):
 		await process_frame
 	if p.size() > 3 and p[1] == "shop":
 		m._pick_kind(p[2])
@@ -266,7 +339,7 @@ func _menu(game, p: PackedStringArray, out: String) -> void:
 	if p.size() > 2 and p[1] == "cup":
 		m.cup_pick = int(p[2])
 		m._refresh_picks()
-	for f in 40:
+	for f in (40 if p[1] != "podium" else 1):
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var name := "menu_" + "_".join(p.slice(1)) + ".png"

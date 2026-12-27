@@ -10,6 +10,8 @@ extends RefCounted
 ## hub (SECTORS): the world blends sky, light, fog and ground from one to the next as you drive, and
 ## a gantry with the game's name stands where each begins.
 
+const Rome = preload("res://scripts/games/road_rage/road_rage_rome.gd")
+
 const PALETTES := {
 	# Oasis Bazaar (the old desert track): late gold light, teal sky, pale sand
 	"desert": {"sky": Color("1f7f9a"), "hz": Color("ffc98a"), "ground": Color("e2bd7a"), "shoulder": Color("efd096"), "road": Color("7a6a5c"),
@@ -97,7 +99,8 @@ static func frame(w, st: SurfaceTool, hw: float, h: float, post: Vector3, beam_h
 static func _gate_samples(w, count: int, phase: float = 0.5, i0: int = 0, i1: int = -1) -> Array:
 	var n: int = w.track.n
 	if i1 < 0:
-		i1 = n - 1
+		i0 = int(w._span[0])
+		i1 = int(w._span[1]) if int(w._span[1]) >= 0 else n - 1
 	var out: Array = []
 	for k in count:
 		out.append(i0 + int((k + phase) * (i1 - i0 + 1) / count))
@@ -242,45 +245,7 @@ static func build(w, theme: String, rng: RandomNumberGenerator, dim: float, i0: 
 			w.box(torii, w.at(0, 8.9, 0), Vector3(1.0, 1.2, 0.5), red)
 			w._gates(torii, null, _gate_samples(w, 5, 0.3))
 		"rome":
-			var column: SurfaceTool = w.new_st()
-			w.box(column, w.at(0, 0.3, 0), Vector3(1.6, 0.6, 1.6), Color("ece4d2").darkened(dim))
-			w.cyl(column, w.at(0, 0.6, 0), 0.55, 0.48, 6.4, Color("f6efe0").darkened(dim), 10)
-			w.box(column, w.at(0, 7.2, 0), Vector3(1.5, 0.5, 1.5), Color("ece4d2").darkened(dim))
-			w._scatter(column, null, 4, 0.6, 2.2, 5.0, 0.9, 1.2, "bank", rng)
-			var ruin: SurfaceTool = w.new_st()   # three arches of an old aqueduct
-			for k in 4:
-				w.box(ruin, w.at(k * 4.6 - 6.9, 4.0, 0), Vector3(1.4, 8.0, 2.0), Color("d9c9a8").darkened(dim))
-			w.box(ruin, w.at(0, 8.8, 0), Vector3(15.6, 1.6, 2.2), Color("cdbb96").darkened(dim))
-			for k in 3:
-				w.box(ruin, w.at(k * 4.6 - 4.6, 7.4, 0), Vector3(3.2, 1.2, 2.0), Color("d9c9a8").darkened(dim))
-			w._scatter(ruin, null, 14, 0.75, 9.0, 50.0, 0.8, 1.6, "bank", rng)
-			var cypress: SurfaceTool = w.new_st()
-			w.cyl(cypress, w.at(0, 0, 0), 0.2, 0.2, 1.0, Color("5a4030").darkened(dim), 5)
-			w.cyl(cypress, w.at(0, 0.8, 0), 0.95, 0.0, 7.5, Color("23583a").darkened(dim), 7)
-			w._scatter(cypress, null, 2, 0.6, 3.0, 55.0, 0.8, 1.6, "bank", rng)
-			var arena: SurfaceTool = w.new_st()   # a great round arena, far off
-			w.cyl(arena, w.at(0, 0, 0), 22.0, 22.0, 13.0, Color("e2d2ae").darkened(dim), 20)
-			w.cyl(arena, w.at(0, 13.0, 0), 22.6, 22.6, 1.0, Color("cdbb96").darkened(dim), 20)
-			for k in 20:
-				var b := Basis(Vector3.UP, (k + 0.5) * TAU / 20.0)
-				for row in 2:
-					w.box(arena, Transform3D(b, b * Vector3(0, 3.2 + row * 5.4, 21.8)), Vector3(3.6, 3.6, 0.4), Color("6a5a48").darkened(dim))
-			w._scatter(arena, null, 60, 1.0, 55.0, 90.0, 1.0, 1.5, "floor", rng)
-			var statue: SurfaceTool = w.new_st()
-			w.box(statue, w.at(0, 1.0, 0), Vector3(1.6, 2.0, 1.6), Color("ece4d2").darkened(dim))
-			w.cyl(statue, w.at(0, 2.0, 0), 0.5, 0.35, 2.2, Color("f6efe0").darkened(dim), 7)
-			w.ball(statue, w.at(0, 4.6, 0), 0.42, Color("f6efe0").darkened(dim), 7, 4)
-			w.box(statue, Transform3D(Basis(Vector3.FORWARD, 0.9), Vector3(0.7, 4.2, 0)), Vector3(0.22, 1.5, 0.22), Color("f6efe0").darkened(dim))
-			w._scatter(statue, null, 11, 0.6, 2.4, 4.0, 0.9, 1.2, "bank", rng)
-			# triumphal arches over the road
-			var arch: SurfaceTool = w.new_st()
-			frame(w, arch, hw, 9.0, Vector3(3.4, 0, 3.2), 3.6, Color("f1e8d4").darkened(dim), Color("e6dabf").darkened(dim))
-			w.box(arch, w.at(0, 12.9, 0), Vector3(hw * 2.0 + 7.6, 0.6, 3.8), Color("cdbb96").darkened(dim))
-			w.box(arch, w.at(0, 10.8, 1.8), Vector3(hw * 1.5, 1.6, 0.12), Color("b5322a").darkened(dim))
-			for sx in [-1.0, 1.0]:
-				w.cyl(arch, w.at(sx * (hw + 0.2), 0, 1.9), 0.4, 0.36, 9.0, Color("ffffff").darkened(dim), 8)
-				w.box(arch, w.at(sx * (hw - 1.2), 8.2, 0), Vector3(2.4, 1.6, 3.0), Color("e6dabf").darkened(dim))
-			w._gates(arch, null, _gate_samples(w, 4, 0.5))
+			Rome.scenery(w, rng, dim)      # (until 2026-12-27: columns, a little ruin, a plain statue and an arena every 60 samples)
 		"tropical":
 			var isle: SurfaceTool = w.new_st()
 			w.ball(isle, Transform3D(Basis.from_scale(Vector3(1.0, 0.16, 1.0)), Vector3.ZERO), 7.0, Color("f2dfa6").darkened(dim), 10, 4)
@@ -331,11 +296,7 @@ static func build(w, theme: String, rng: RandomNumberGenerator, dim: float, i0: 
 				w.ball(boulder, Transform3D(Basis.from_scale(Vector3(1.3, 0.9, 1.0)), Vector3(0, 0.5, 0)), 1.4, Color("8a8f96").darkened(dim), 6, 3)
 				w.ball(boulder, Transform3D(Basis.from_scale(Vector3(0.9, 0.7, 1.0)), Vector3(1.2, 0.3, 0.6)), 0.9, Color("7a7f86").darkened(dim), 5, 3)
 			w._scatter(boulder, null, 2, 0.5, 1.5, 36.0, 0.6, 2.4, "bank", rng)
-			var peak: SurfaceTool = w.new_st()
-			w.cyl(peak, w.at(0, -4, 0), 34.0, 0.0, 62.0, Color("6a7280").darkened(dim), 7)
-			w.cyl(peak, w.at(0, 35.0, 0), 12.8, 0.0, 23.4, Color("f6f9ff").darkened(dim), 7)
-			w.cyl(peak, w.at(16.0, -4, 9.0), 22.0, 0.0, 36.0, Color("5f6875").darkened(dim), 6)
-			w._scatter(peak, null, 16, 0.85, 75.0, 170.0, 0.8, 1.7, "floor", rng)
+			w.Peaks.strew(w, "alp", 66.0, 78.0, 17, 0.85, 40.0, 150.0, 0.75, 1.5, dim, rng, 4)      # (until 2026-12-27: cones)
 			var cabin: SurfaceTool = w.new_st()
 			w.box(cabin, w.at(0, 1.3, 0), Vector3(5.0, 2.6, 4.0), Color("8a5a36").darkened(dim))
 			w.box(cabin, Transform3D(Basis(Vector3.FORWARD, 0.6), Vector3(-1.45, 3.4, 0)), Vector3(3.8, 0.3, 4.6), Color("b5322a").darkened(dim))
@@ -377,17 +338,7 @@ static func build(w, theme: String, rng: RandomNumberGenerator, dim: float, i0: 
 				var b := Basis(Vector3.BACK, k * PI / 2.0 + 0.4)
 				w.box(mill, Transform3D(b, Vector3(0, 7.2, 1.9) + b * Vector3(0, 2.8, 0)), Vector3(1.1, 5.0, 0.1), Color("fff6e0").darkened(dim))
 			w._scatter(mill, null, 30, 0.8, 12.0, 40.0, 0.9, 1.3, "bank", rng)
-			var iron: SurfaceTool = w.new_st()   # a tall lattice tower on the skyline
-			var steel := Color("5a4a42").darkened(dim)
-			for sx in [-1.0, 1.0]:
-				for sz in [-1.0, 1.0]:
-					w.box(iron, Transform3D(Basis(Vector3.FORWARD, sx * 0.32) * Basis(Vector3.RIGHT, -sz * 0.32), Vector3(sx * 6.5, 7.5, sz * 6.5)), Vector3(1.6, 17.0, 1.6), steel)
-			w.box(iron, w.at(0, 15.0, 0), Vector3(10.0, 1.2, 10.0), steel)
-			w.cyl(iron, Transform3D(Basis(Vector3.UP, PI / 4.0), Vector3(0, 15.6, 0)), 5.6, 2.4, 16.0, steel, 4)
-			w.box(iron, w.at(0, 31.8, 0), Vector3(5.0, 0.9, 5.0), steel)
-			w.cyl(iron, Transform3D(Basis(Vector3.UP, PI / 4.0), Vector3(0, 32.2, 0)), 2.2, 0.3, 24.0, steel, 4)
-			w.cyl(iron, w.at(0, 56.0, 0), 0.2, 0.0, 6.0, steel, 4)
-			w._scatter(iron, null, 90, 1.0, 60.0, 110.0, 1.0, 1.3, "floor", rng)
+			# (the tall iron tower stood here every 90 samples until 2026-12-27; now there is one: road_rage_sights.gd)
 			var posy: SurfaceTool = w.new_st()
 			if w.plant(posy, "Flowers", 0.7, dim, Color("9cc264")):
 				w.plant(posy, "Wheat", 1.0, dim, null, 1.1, 0.5, 1.0)
@@ -459,28 +410,16 @@ static func build(w, theme: String, rng: RandomNumberGenerator, dim: float, i0: 
 				w.cyl(brick, w.at(2.0, 14.4, 0), 1.6, 0.0, 1.0, Color("5a4030").darkened(dim), 8)
 				w._scatter(brick, null, 13, 0.7, 12.0, 60.0, 0.9, 1.4, "floor", rng)
 			w.whole = false
-			var board: SurfaceTool = w.new_st()
-			var ad: SurfaceTool = w.new_st()
-			for sx in [-1.0, 1.0]:
-				w.cyl(board, w.at(sx * 2.4, 0, 0), 0.22, 0.22, 16.0, Color("3a3d4d"), 5)
-			w.box(board, w.at(0, 19.0, 0), Vector3(8.4, 6.4, 0.4), Color("2a2d3a"))
-			w.box(ad, w.at(0, 19.0, 0.23), Vector3(7.8, 5.8, 0.05), Color("ffd23f") if not voodoo else Color("5a1a8a"))
-			w.box(ad, w.at(0, 19.0, 0.27), Vector3(5.0, 1.2, 0.05), Color("e23b2e") if not voodoo else Color("39ff14"))
-			w._scatter(board, ad, 13, 0.7, 2.5, 6.0, 1.0, 1.2, "floor", rng)
-			# a bridge tower stands over the road: two stone legs, two pointed openings, cables
-			var bridge: SurfaceTool = w.new_st()
-			var stone := Color("b59a82").darkened(dim)
-			frame(w, bridge, hw, 17.0, Vector3(3.2, 0, 3.0), 3.0, stone, stone)
-			w.box(bridge, w.at(0, 8.0, 0), Vector3(1.6, 17.0, 3.0), stone)
-			for sx in [-1.0, 1.0]:
-				w.cyl(bridge, Transform3D(Basis(Vector3.UP, PI / 4.0), Vector3(sx * hw * 0.52, 13.5, 0)), hw * 0.62, 0.0, 3.6, stone, 4)
-				for k in 4:
-					w.box(bridge, Transform3D(Basis(Vector3.RIGHT, 0.55 + k * 0.12), Vector3(sx * (hw + 1.6), 11.0, -8.0 - k * 2.0)), Vector3(0.14, 0.14, 22.0 + k * 4.0), Color("3a3d4d"))
-			w._gates(bridge, null, _gate_samples(w, 2, 0.25), -11.0)
+			# (2026-12-27: the yellow boards with a red line are now real ones, road_rage_ads.gd; the bridge tower over the
+			# road, whose middle leg you drove through, is gone)
 		"egypt":
 			var pyramid: SurfaceTool = w.new_st()
-			w.cyl(pyramid, Transform3D(Basis(Vector3.UP, PI / 4.0), Vector3(0, -1, 0)), 34.0, 0.0, 42.0, Color("e6c57a").darkened(dim), 4)
-			w.cyl(pyramid, Transform3D(Basis(Vector3.UP, PI / 4.0), Vector3(0, 35.0, 0)), 4.9, 0.0, 6.1, Color("fff0b0").darkened(dim), 4)
+			for k in 15:              # built in courses of stone (one smooth cone until 2026-12-27), the top still in its white casing
+				var side := 49.0 * (1.0 - k / 17.5)
+				w.box(pyramid, w.at(0, k * 2.4 + 0.2, 0), Vector3(side, 2.42, side), (Color("e6c57a") if k % 2 == 0 else Color("dab768")).darkened(dim))
+			w.cyl(pyramid, Transform3D(Basis(Vector3.UP, PI / 4.0), Vector3(0, 35.0, 0)), 6.6, 0.0, 7.6, Color("fff6d8").darkened(dim), 4)
+			w.box(pyramid, w.at(0, 3.0, 24.4), Vector3(5.0, 7.0, 3.0), Color("cfa95c").darkened(dim))
+			w.box(pyramid, w.at(0, 2.2, 25.95), Vector3(2.2, 4.6, 0.1), Color("2a1c18"))
 			w._scatter(pyramid, null, 22, 0.85, 60.0, 150.0, 0.7, 1.6, "floor", rng)
 			var obelisk: SurfaceTool = w.new_st()
 			var tip: SurfaceTool = w.new_st()
@@ -562,10 +501,7 @@ static func build(w, theme: String, rng: RandomNumberGenerator, dim: float, i0: 
 			for k in 6:
 				w.cyl(reed, Transform3D(Basis(Vector3.FORWARD, 0.1 * (k - 2.5)), Vector3(k * 0.35 - 0.9, 0, cos(k * 1.7) * 0.4)), 0.07, 0.03, 3.0 + (k % 3) * 0.8, ink, 4)
 			w._scatter(reed, null, 2, 0.5, 1.5, 22.0, 0.8, 1.5, "bank", rng, false, i0, i1)
-			var crag: SurfaceTool = w.new_st()
-			w.cyl(crag, w.at(0, -2, 0), 9.0, 1.5, 34.0, Color("4a4852"), 5)
-			w.cyl(crag, w.at(7.0, -2, 3.0), 6.0, 1.0, 20.0, Color("6a6872"), 5)
-			w._scatter(crag, null, 9, 0.8, 45.0, 120.0, 0.8, 1.8, "floor", rng, false, i0, i1)
+			w.Peaks.strew(w, "ink", 26.0, 38.0, 12, 0.8, 32.0, 100.0, 0.7, 1.5, dim, rng, 3, 15)
 			var lantern: SurfaceTool = w.new_st()
 			var glow: SurfaceTool = w.new_st()
 			w.cyl(lantern, w.at(0, 0, 0), 0.1, 0.1, 3.4, ink, 4)

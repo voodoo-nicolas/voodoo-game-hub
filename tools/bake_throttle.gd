@@ -1,10 +1,10 @@
 extends SceneTree
 
 ## Throttle's menu pictures, made with the game itself (self-made, no outside art): a photo of every course, the
-## Landing's big one, a cut-out of every bike and rider, and the six trophies in gold, silver and bronze. Written as
+## Landing's big one, a cut-out of every bike and rider, and the seven trophies in gold, silver and bronze. Written as
 ## webp to <out_dir> (games/throttle/pics/). Run it again after a course, a bike or a cup changed its look:
 ##   godot --path . --rendering-method forward_plus --audio-driver Dummy --resolution 1280x720 --script res://tools/bake_throttle.gd -- <out_dir> <what> ...
-## <what>: tracks[:<from>-<to>] | hero | bikes | riders | cups. APPDATA on an empty folder, as for shot_throttle.gd.
+## <what>: tracks[:<from>-<to>] | hero | bikes | riders | cups[:<id>]. APPDATA on an empty folder, as for shot_throttle.gd.
 
 const World = preload("res://scripts/games/throttle/throttle_world.gd")
 const Eng = preload("res://scripts/games/throttle/throttle_engine.gd")
@@ -14,14 +14,16 @@ const Tracks = preload("res://scripts/games/throttle/throttle_tracks.gd")
 ## What each photo shows: [the kind of place, how far through it the leader is (0..1), the side the camera stands on,
 ## metres before the bike, metres beside it, camera height against the bike, trick (-1 none), how far into it].
 const SHOTS := {
-	"hero": ["table", 0.55, 1.0, 3.7, 2.0, -0.45, 2, 0.35],
+	"hero": ["mega", 0.5, 1.0, 3.7, 2.0, 0.0, 2, 0.35],
 	"pinewood": ["table", 0.55, 1.0, 3.6, 2.4, -0.3, 3, 0.12], "creekside": ["stream", 0.26, -1.0, 4.2, 2.3, 0.7, -1, 0.0],
-	"timberline": ["drop", 0.5, -1.0, 3.4, 2.8, 0.1, 0, 0.3], "dunes": ["table", 0.5, -1.0, 3.6, 2.4, -0.3, 2, 0.35],
-	"redrock": ["mega", 0.55, 1.0, 3.6, 2.6, -0.2, 0, 0.3], "oldmine": ["gap", 0.5, -1.0, 3.6, 2.4, 0.3, 3, 0.14],
-	"monsoon": ["mud", 0.5, 1.0, 4.2, 2.2, 0.35, -1, 0.0], "riverrun": ["stream", 0.5, 1.0, 4.2, 2.6, 0.45, -1, 0.0],
+	"timberline": ["mega", 0.5, -1.0, 3.4, 2.8, 0.1, 6, 0.28], "dunes": ["table", 0.5, -1.0, 3.6, 2.4, -0.3, 2, 0.35],
+	"redrock": ["gorge", 0.5, 1.0, 3.6, 2.6, 0.1, 0, 0.3], "oldmine": ["mega", 0.5, -1.0, 3.6, 2.4, 0.0, 3, 0.2],
+	"monsoon": ["mud", 0.5, 1.0, 4.2, 2.2, 0.35, -1, 0.0], "riverrun": ["river", 0.5, 1.0, 4.2, 2.6, 0.45, -1, 0.0],
 	"fernfalls": ["table", 0.5, -1.0, 3.6, 2.2, -0.2, 1, 0.34], "glacier": ["stream", 0.5, -1.0, 4.4, 2.0, 0.6, -1, 0.0],
-	"whiteout": ["table", 0.55, 1.0, 3.4, 2.7, 0.0, 3, 0.13], "frostpeak": ["drop", 0.45, -1.0, 3.6, 2.4, 0.2, 2, 0.35],
-	"blackcone": ["lava", 0.45, 1.0, 3.8, 2.6, 0.5, -1, 0.0], "emberline": ["mega", 0.5, -1.0, 3.6, 2.6, -0.1, 0, 0.3],
+	"whiteout": ["table", 0.55, 1.0, 3.4, 2.7, 0.0, 3, 0.13], "frostpeak": ["cliff", 0.4, -1.0, 3.6, 2.6, 0.1, 8, 0.45],
+	"blackcone": ["lava", 0.45, 1.0, 3.8, 2.6, 0.5, -1, 0.0], "emberline": ["mega", 0.5, -1.0, 3.6, 2.6, -0.1, 7, 0.33],
+	"elkpass": ["mega", 0.55, 1.0, 3.6, 2.4, 0.1, 3, 0.2], "wolfcreek": ["river", 0.45, -1.0, 4.2, 2.3, 0.5, -1, 0.0],
+	"brokenridge": ["cliff", 0.4, 1.0, 3.6, 2.8, 0.1, 9, 0.24],
 	"arena": ["mega", 0.5, 1.0, 3.6, 2.4, -0.3, 4, 0.72], "school": ["table", 0.5, 1.0, 3.8, 2.4, -0.1, -1, 0.0],
 }
 
@@ -55,7 +57,7 @@ func _run(args: PackedStringArray) -> void:
 			"bikes", "riders":
 				await _wearables(p[0])
 			"cups":
-				await _cups()
+				await _cups(p[1] if p.size() > 1 else "")
 	quit(0)
 
 ## A picture with a jump in it: the biggest feature that throws a bike up; else a bend.
@@ -74,7 +76,7 @@ func _course(ti: int, name: String, w: int, h: int) -> void:
 	var n: int = tr.n
 	var sh: Array = SHOTS[name.trim_prefix("track_")]
 	var best: Dictionary = {}
-	for want in [[sh[0]], ["mega", "table", "double", "gap", "drop", "step"]]:
+	for want in [[sh[0]], ["mega", "table", "double", "drop"]]:
 		for f in tr.feats:
 			if str(f.kind) in want and (best.is_empty() or float(f.size) > float(best.size)):
 				best = f
@@ -88,10 +90,10 @@ func _course(ti: int, name: String, w: int, h: int) -> void:
 			if run > top and i >= run:
 				top = run
 				best = {"kind": "mud", "i": i - run + 1, "n": run, "size": 1.0}
-	var flies: bool = not str(best.kind) in ["mud", "stream", "rocks", "roll", "log", "whoops"]
+	var flies: bool = not str(best.kind) in ["mud", "stream", "river", "garden", "rocks", "roll", "log", "whoops"]
 	var i0: int = posmod(int(best.i) + int(int(best.n) * float(sh[1])), n)
 	e.t = 4.0
-	var spots := [[0, 0.0, 1.5], [-5, sh[2] * -2.1, 1.0], [-10, sh[2] * 0.9, 0.0], [-14, sh[2] * -1.2, 0.0], [-19, sh[2] * 1.4, 0.0], [-23, sh[2] * -2.2, 0.0]]
+	var spots := [[0, 0.0, 1.5], [-5, sh[2] * -2.1, 1.0], [-10, sh[2] * 0.9, 0.4], [-14, sh[2] * -1.2, 0.0], [-19, sh[2] * 1.4, 0.0], [-23, sh[2] * -2.2, 0.0]]
 	for z in 6:
 		var b = e.bike(z)
 		var i := posmod(i0 + int(spots[z][0]), n)
@@ -100,7 +102,10 @@ func _course(ti: int, name: String, w: int, h: int) -> void:
 		b.s = i
 		b.d = float(spots[z][1])
 		b.pos = Vector2(at.x, at.z)
-		b.y = at.y + (float(spots[z][2]) if flies else 0.0)
+		var stand := at.y
+		if best.kind in ["gorge", "lava"]:      # over the hole, not in it
+			stand = maxf(stand, Tracks.at(tr, int(best.i) + 9, 0.0).y)
+		b.y = stand + (float(spots[z][2]) * (1.5 if best.kind in ["mega", "cliff", "gorge"] else 1.0) if flies else 0.0)
 		b.a = (tr.dir[i] as Vector2).angle() + [0.0, 0.05, -0.04, 0.03, -0.05, 0.04][z]
 		b.f = 22.0
 		b.vel = Vector2.from_angle(b.a) * 22.0
@@ -296,6 +301,22 @@ func _trophy(id: String) -> void:
 			_handles(0.62, 0.16, 0.34, 0.055, 0.68, 0.46)
 			for k in 3:
 				_lathe([[0.46 - k * 0.11, 0.72 + k * 0.28], [0.06, 1.12 + k * 0.28]], 24, 8, 0.1)
+		"wilderness":     # antlers over a rough bowl, a star between them: north
+			_lathe(FOOT)
+			_lathe([[0.1, 0.0], [0.34, 0.07], [0.6, 0.3], [0.66, 0.56], [0.7, 0.64], [0.58, 0.64], [0.0, 0.5]], 48, 7, 0.05)
+			for s in [-1.0, 1.0]:
+				var beam: Array = []
+				for i in 15:
+					var u := i / 14.0
+					beam.append(Vector3(s * (0.2 + 0.72 * sin(u * 2.3)), 0.58 + 1.22 * u, -0.05 * sin(u * PI)))
+				_tube(beam, 0.055)
+				_ball(beam[-1], 0.05)
+				for q in [[3, 0.14, 0.46], [6, 0.12, 0.42], [9, 0.02, 0.38], [12, -0.12, 0.26]]:
+					var a: Vector3 = beam[q[0]]
+					var tip := a + Vector3(s * float(q[1]) * -1.4, float(q[2]), 0)
+					_tube([a, a.lerp(tip, 0.5) + Vector3(s * 0.05, -0.03, 0), tip], 0.036, 8)
+					_ball(tip, 0.034)
+			_plate(_star(4, 0.27, 0.08, Vector2(0, 1.5)), 0.0, 0.1)
 		"canyon":         # desert: mesas on a dish, a wheel in front of the sun
 			_lathe(FOOT)
 			_lathe([[0.1, 0.0], [0.4, 0.06], [0.8, 0.26], [0.9, 0.42], [0.9, 0.5], [0.0, 0.46]])
@@ -349,7 +370,7 @@ func _wheel(c: Vector2, r: float, deep: float) -> void:
 		_tube([Vector3(c.x - d.x * r * 0.8, c.y - d.y * r * 0.8, 0), Vector3(c.x + d.x * r * 0.8, c.y + d.y * r * 0.8, 0)], r * 0.028, 6)
 	_ball(Vector3(c.x, c.y, 0), r * 0.18)
 
-func _cups() -> void:
+func _cups(only: String = "") -> void:
 	var v := _studio(560, 640)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
@@ -388,6 +409,8 @@ void sky() {
 	cam.make_current()
 	var metals := {"gold": Color(1.0, 0.68, 0.16), "silver": Color(0.82, 0.86, 0.92), "bronze": Color(0.84, 0.44, 0.2)}
 	for c in Tracks.CUPS:
+		if only != "" and only != str(c.id):
+			continue
 		_st = SurfaceTool.new()
 		_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_st.set_smooth_group(0)

@@ -8,6 +8,9 @@ extends RefCounted
 ##  - the rider leans: back at the lip = higher, forward = lower and quicker ("scrub"). In the air leaning turns the bike's
 ##    nose; land with the wheels along the ground = clean, nose first or on the back wheel's far side = crash.
 ##  - tricks in the air fill the nitro, but have to be finished before the ground comes.
+##  - a long steep way down runs away with the bike: over the safe speed it starts to shake, and whoever does not brake is
+##    thrown off. A steep way up lifts the front wheel unless the rider leans forward. Streams carry you sideways, rocks
+##    shake bike and rider ("run", "climb", "flow", "rattle" in throttle_tracks.gd).
 ##  - the ground is mud, sand, water, ice, gravel...: each has its own grip and top speed; bends have banks to lean on.
 ##
 ## Units: metres, seconds. pos = Vector2(x, z); forward = (cos a, sin a); a growing turns right; pitch + = nose up.
@@ -20,6 +23,8 @@ const AI_SKILL := [0.86, 0.94, 1.0]
 const NAMES := ["You", "Dusty", "Ridge", "Moxie", "Flint", "Juno"]
 const GP_POINTS := [10, 7, 5, 3, 2, 1]
 const G := 14.5
+const LIP_MAX := 13.5                  # m/s upwards off a lip; what goes beyond counts only a third
+const G_AIR := 12.0                    # once it flies it hangs a little longer: time for a trick
 const ACC := 13.0
 const BRAKE := 24.0
 const LAT := 27.0                       # sideways hold on good dirt, m/s2: how tight a bend can be taken at a speed
@@ -33,9 +38,15 @@ const BOOST_TOP := 1.2
 const CRASH_T := 1.75
 const LATE_T := 45.0                    # seconds the other people get once the first of them is home
 
-enum {NO_HANDS, HEEL_CLICK, SUPERSEAT, WHIP, BACKFLIP, FRONTFLIP}
-## name, seconds, points
-const TRICKS := [["No-Hander", 0.62, 100], ["Heel Clicker", 0.68, 130], ["Flying Seat", 0.78, 180], ["Whip", 0.66, 150], ["Backflip", 0.95, 300], ["Frontflip", 1.02, 380]]
+enum {NO_HANDS, HEEL_CLICK, SUPERSEAT, WHIP, BACKFLIP, FRONTFLIP, CAN_CAN, FEET_UP, HANDSTAND, TAILWHIP, ROLL, SPIN, DOUBLE}
+## name, seconds, points (new ones go at the end: online the number is sent)
+const TRICKS := [["No-Hander", 0.62, 100], ["Heel Clicker", 0.68, 130], ["Flying Seat", 0.78, 180], ["Whip", 0.66, 150], ["Backflip", 0.95, 300], ["Frontflip", 1.02, 380],
+	["Can-Can", 0.58, 110], ["Look, No Feet", 0.74, 170], ["Handstand", 1.0, 280], ["Tailwhip", 0.9, 330], ["Barrel Roll", 1.02, 360], ["Full Spin", 0.98, 340], ["Double Backflip", 1.55, 800]]
+## With the stick in the middle: the next of these that there is time for.
+const PLAIN := [CAN_CAN, HANDSTAND, NO_HANDS, SUPERSEAT, HEEL_CLICK, FEET_UP]
+## Pressing again early in one of these makes it a bigger one.
+const MORE := {BACKFLIP: DOUBLE, WHIP: SPIN}
+const TURNS := {WHIP: 0.0, BACKFLIP: 1.0, FRONTFLIP: 1.0, TAILWHIP: 1.0, ROLL: 1.0, SPIN: 1.0, DOUBLE: 2.0}      # times round
 
 class Bike:
 	var id := 0
@@ -49,6 +60,8 @@ class Bike:
 	var s := 0.0                 # place along the lap, samples (0..n)
 	var idx := 0
 	var d := 0.0                 # metres right of the middle
+	var check_t := 0.0           # when it passed the last checkpoint
+	var again_t := 0.0           # practice on a one-way course: seconds until it is back at the gate
 	var lap := -1                # laps finished; -1 = has not reached the line yet
 	var prog := 0.0              # lap * n + s
 	var place := 1
@@ -73,6 +86,10 @@ class Bike:
 	var trick_dir := 1.0
 	var done_tricks: Array = []  # finished in this jump
 	var last_neutral := -1
+	var wobble := 0.0            # 0..1: too fast downhill, the bars shake; at 1 the rider is thrown
+	var rattle := 0.0            # 0..1: rocks under the wheels right now
+	var loop_t := 0.0            # leaning back on a climb with the gas open: over it goes
+	var drift := 0.0             # metres a second the water is carrying it (+ = right)
 	var assist := true
 	# on the ground
 	var surf := 0
@@ -127,11 +144,14 @@ class Bike:
 	func fwd() -> Vector2:
 		return Vector2(cos(a), sin(a))
 
-	func flip_angle() -> float:
-		if trick == 4 or trick == 5:
-			var u := clampf(trick_t / float(TRICKS[trick][1]), 0.0, 1.0)
-			return TAU * (u * u * (3.0 - 2.0 * u)) * (1.0 if trick == 4 else -1.0)
-		return 0.0
+	## How far round a flip, a roll or a spin is (radians, never negative).
+	func turned() -> float:
+		if trick < 0 or not TURNS.has(trick):
+			return 0.0
+		var u := clampf(trick_t / float(TRICKS[trick][1]), 0.0, 1.0)
+		if trick == WHIP:            # out and back
+			return 1.15 * smoothstep(0.0, 0.75, sin(PI * u))
+		return TAU * float(TURNS[trick]) * (u * u * (3.0 - 2.0 * u))
 
 var track: Dictionary
 var bikes: Array = []
@@ -167,7 +187,7 @@ func setup(track_i: int, humans: int, p_class: int, solo: bool, n_bikes: int = 6
 		rng.seed = seed_
 	var n_ := maxi(humans, 1) if solo else n_bikes
 	if rule == "ko":
-		laps = n_ - 1
+		laps = 1 if track.way else n_ - 1
 	var top: float = opts.get("top", TOPS[speed_class])
 	var skill: float = opts.get("skill", AI_SKILL[speed_class])
 	_plan(top)
@@ -189,7 +209,7 @@ func setup(track_i: int, humans: int, p_class: int, solo: bool, n_bikes: int = 6
 		order = [2, 3, 1, 4, 0, 5]      # which slot each bike takes
 	for i in n_:
 		var b: Bike = bikes[i]
-		var room: float = float(track.width) - 2.4
+		var room: float = float(track.hw[posmod(-7, int(track.n))]) * 2.0 - 2.4
 		var lane := 0.0 if n_ == 1 else lerpf(-room / 2.0, room / 2.0, float(order[i]) / (n_ - 1))
 		_put(b, -7.0, lane)
 		b.lap = -1
@@ -203,20 +223,19 @@ func bike(id: int) -> Bike:
 ## The computer's plan of the course: the line through the bends, and a speed for every metre of it.
 func _plan(top: float) -> void:
 	var n: int = track.n
-	var half: float = track.half
 	line.resize(n)
 	vmax.resize(n)
 	for i in n:
 		var c: float = track.curv[i]
-		line[i] = signf(c) * clampf(absf(c) * 34.0, 0.0, 1.0) * half * 0.5
+		line[i] = signf(c) * clampf(absf(c) * 34.0, 0.0, 1.0) * float(track.hw[i]) * 0.5
 	for pass_i in 6:
 		_soften(line, 8)
 	for i in n:                    # round the mud, the deep sand and the ice where there is room
 		for look in [0, 8, 16]:
 			var j := (i + int(look)) % n
 			if track.kind[j] in [Tracks.MUD, Tracks.SAND, Tracks.ICE] and line[i] > track.from[j] - 0.9 and line[i] < track.to[j] + 0.9:
-				var left: float = track.from[j] + half
-				var right: float = half - track.to[j]
+				var left: float = track.from[j] + track.hw[j]
+				var right: float = track.hw[j] - track.to[j]
 				if maxf(left, right) > 2.0:
 					line[i] = track.from[j] - minf(left * 0.5, 1.6) if left > right else track.to[j] + minf(right * 0.5, 1.6)
 	for pass_i in 3:
@@ -225,6 +244,8 @@ func _plan(top: float) -> void:
 		var c := absf(track.curv[i])
 		var hold := LAT * 0.94 * (1.0 + 0.22 * clampf(absf(track.berm[i]), 0.0, 1.0)) * float(Tracks.SURF[Tracks.surface(track, i, line[i])].grip)
 		vmax[i] = minf(top * 1.3, sqrt(hold / maxf(c, 0.004)))
+		if track.run[i] > 0.0:      # down a long steep way they hold it back
+			vmax[i] = minf(vmax[i], top * Tracks.safe_share(track.run[i]) * 1.0)
 	for pass_i in 2:                # it has to be slow enough before the bend, not in it
 		for k in range(n - 1, -1, -1):
 			var after := vmax[(k + 1) % n]
@@ -278,7 +299,15 @@ func step(dt: float) -> void:
 		if b.remote:
 			_remote(b, dt)
 			continue
-		if not b.human or b.finished:
+		if b.again_t > 0.0:            # over the finish in practice: it rolls out, then stands at the gate again
+			b.again_t -= dt
+			if b.again_t <= 0.0:
+				_put(b, float(track.n) - 7.0, 0.0)      # still the same lap: the count goes on over the gate
+				b.crash_t = 0.0
+				b.lap_t0 = t
+				b.boost = maxf(b.boost, 0.35)
+				events.append(["again", b.id, 0])
+		if not b.human or b.finished or b.again_t > 0.0:
 			_think(b, dt)
 		_ride(b, dt)
 		_where(b, dt)
@@ -333,6 +362,9 @@ func _ride(b: Bike, dt: float) -> void:
 	b.stun_t = maxf(0.0, b.stun_t - dt)
 	b.squat = lerpf(b.squat, 0.0, 1.0 - exp(-7.0 * dt))
 	if b.crash_t > 0.0:
+		b.wobble = 0.0
+		b.rattle = 0.0
+		b.drift = 0.0
 		_tumble(b, dt)
 		return
 	var fw := b.fwd()
@@ -360,7 +392,7 @@ func _ride(b: Bike, dt: float) -> void:
 	b.pos += b.vel * dt
 	_locate(b)
 	var g := Tracks.ground(track, b.s, b.d)
-	var fall := b.vy - G * dt
+	var fall := b.vy - (G_AIR if b.air else G) * dt
 	var y_free := b.y + (b.vy + fall) * 0.5 * dt
 	if b.air:
 		b.air_t += dt
@@ -381,6 +413,8 @@ func _ride(b: Bike, dt: float) -> void:
 			# leaning back at the lip pops the bike up, forward keeps it low and quick
 			if fall > 1.5:
 				fall *= 1.0 - 0.17 * b.in_lean
+			if fall > LIP_MAX:              # flat out with nitro at Hard: still meant to come down on the landing
+				fall = LIP_MAX + (fall - LIP_MAX) * 0.3
 			b.y = maxf(y_free, g)
 			b.vy = fall
 		else:
@@ -402,10 +436,10 @@ func _ride(b: Bike, dt: float) -> void:
 func _drive(b: Bike, dt: float, fw: Vector2, side: Vector2, lat: float) -> void:
 	var was_surf := b.surf
 	b.surf = Tracks.surface(track, b.idx, b.d)
-	b.rough = absf(b.d) > float(track.half) + 0.6
+	b.rough = absf(b.d) > float(track.hw[b.idx]) + 0.6
 	b.grade = _grade(b)
-	if b.surf == Tracks.LAVA:
-		_crash(b, "lava")
+	if b.surf in [Tracks.LAVA, Tracks.GORGE]:
+		_crash(b, "lava" if b.surf == Tracks.LAVA else "gorge")
 		return
 	if b.surf == Tracks.WATER and was_surf != Tracks.WATER and b.f > 5.0:
 		events.append(["splash", b.id, b.f])
@@ -414,13 +448,22 @@ func _drive(b: Bike, dt: float, fw: Vector2, side: Vector2, lat: float) -> void:
 	var grip := float(s.grip) * (0.6 if b.stun_t > 0.0 else 1.0)
 	var banked := 0.0
 	if track.berm[b.idx] != 0.0:        # up on the bank of a bend the wheels have something to push against
-		banked = clampf(b.d * signf(track.berm[b.idx]) / float(track.half), 0.0, 1.0) * clampf(absf(track.berm[b.idx]), 0.0, 1.0)
+		banked = clampf(b.d * signf(track.berm[b.idx]) / float(track.hw[b.idx]), 0.0, 1.0) * clampf(absf(track.berm[b.idx]), 0.0, 1.0)
 	grip *= 1.0 + 0.42 * banked
 	# ---- speed
 	var top := b.top * float(s.top)
 	if b.boosting or b.kick_t > 0.0:
 		top = b.top * maxf(float(s.top), 0.86) * BOOST_TOP
-	top *= 1.0 - 0.55 * clampf(b.grade, -0.18, 0.5)
+	var slope := b.grade                         # the face of a jump takes less out of it than a hill: it is short, and the run-up counts
+	if track.lift[b.idx] > 0.0 and slope > 0.0:
+		slope *= 0.35
+	top *= 1.0 - 0.55 * clampf(slope, -0.18, 0.5)
+	# along the trail: which way is it steep here, for this bike?
+	var ahead := (track.dir[b.idx] as Vector2).dot(fw)
+	var run: float = track.run[b.idx] if ahead > 0.3 and not b.rough else 0.0
+	var climb: float = track.climb[b.idx] if ahead > 0.3 else 0.0
+	var fore := b.in_lean > 0.25                 # weight over the front wheel
+	top *= (1.0 + 0.3 * run) * (1.0 - (0.10 if fore else 0.3) * climb)
 	if not b.human:
 		top *= _band(b)
 	var gas := b.in_gas and b.stall_t <= 0.0
@@ -429,6 +472,7 @@ func _drive(b: Bike, dt: float, fw: Vector2, side: Vector2, lat: float) -> void:
 	elif gas:
 		if b.f < top:
 			var pull := ACC * (1.9 if b.boosting or b.kick_t > 0.0 else 1.0) * (0.55 + 0.45 * float(s.grip))
+			pull *= 1.0 if climb <= 0.0 or fore else 1.0 - 0.3 * climb
 			b.f += pull * maxf(0.06, 1.0 - pow(maxf(b.f, 0.0) / top, 2.4)) * dt
 		else:
 			b.f = move_toward(b.f, top, 6.5 * float(s.drag) * dt)
@@ -436,7 +480,25 @@ func _drive(b: Bike, dt: float, fw: Vector2, side: Vector2, lat: float) -> void:
 		b.f = move_toward(b.f, 0.0, 3.2 * float(s.drag) * dt)
 		if b.f > top:
 			b.f = move_toward(b.f, top, 6.5 * float(s.drag) * dt)
-	b.f -= G * 0.36 * clampf(b.grade, -0.45, 0.45) * dt * (1.0 if absf(b.f) > 1.0 or gas else 0.0)
+	b.f -= G * (0.36 + 0.55 * run) * clampf(slope, -0.45, 0.45) * dt * (1.0 if absf(b.f) > 1.0 or gas else 0.0)
+	# ---- too fast down a long slope: it starts to shake, more and more. Braking stops it, leaning back helps
+	var want_rattle: float = float(track.rattle[b.idx]) * clampf(b.f / 14.0, 0.0, 1.15) * (0.6 if b.in_lean < -0.25 else 1.0) if not b.rough else 0.3 * clampf(b.f / 14.0, 0.0, 1.0)
+	b.rattle = move_toward(b.rattle, want_rattle, dt * 6.0)
+	var over := b.f / (b.top * Tracks.safe_share(run) * (1.09 if b.in_lean < -0.25 else 1.0)) - 1.0 if run > 0.0 else -1.0
+	if over > 0.03 and not b.finished:
+		b.wobble += (0.14 + over * 1.75) * (1.3 if b.rattle > 0.4 else 1.0) * (0.35 if b.in_brake else 1.0) * [0.6, 1.0, 1.15][clampi(speed_class, 0, 2)] * dt
+	elif b.rattle > 0.5 and b.f > b.top * 0.92:            # flat out over the rocks: it shakes hard, but never throws you alone
+		b.wobble = move_toward(b.wobble, 0.72, dt * 0.55)
+	else:
+		b.wobble = maxf(0.0, b.wobble - dt * (1.7 if b.in_brake else 0.85))
+	if b.wobble >= 1.0:
+		_crash(b, "wobble")
+		return
+	b.f -= 1.8 * b.rattle * dt
+	b.a += (sin(t * 23.0 + b.id * 2.0) * b.wobble * b.wobble * 1.15 + (sin(t * 17.3 + b.id) + sin(t * 29.0 + b.id * 1.7)) * b.rattle * 0.26) * dt
+	# ---- the water of a stream takes the bike along: steer against it
+	b.drift = move_toward(b.drift, float(track.flow[b.idx]), dt * 9.0)
+	b.pos += (track.right[b.idx] as Vector2) * b.drift * dt
 	# ---- the slide: the back wheel hangs out, the bike comes round quicker and loses a little speed
 	var want_slide: bool = b.in_trick and absf(b.in_steer) > 0.25 and b.f > 9.0
 	if want_slide and b.slide < 0.1:
@@ -458,7 +520,13 @@ func _drive(b: Bike, dt: float, fw: Vector2, side: Vector2, lat: float) -> void:
 	b.vel = fw * b.f + side * lat
 	# ---- the front wheel: up with the throttle when leaning back
 	var up := b.in_lean < -0.55 and gas and b.f > 5.0 and b.stall_t <= 0.0
-	b.wheelie = move_toward(b.wheelie, 1.0 if up else 0.0, dt * (2.4 if up else 4.0))
+	var rise := 1.0 if up else (climb * 0.55 if gas and not fore and b.f > 4.0 else 0.0)      # uphill it comes up by itself
+	b.wheelie = move_toward(b.wheelie, rise, dt * (2.4 if rise > b.wheelie else 4.0))
+	b.loop_t = b.loop_t + dt * climb if up and climb > 0.2 else maxf(0.0, b.loop_t - dt * 2.0)
+	if b.loop_t > 0.85:                          # leaning back on a steep climb with the gas open
+		b.loop_t = 0.0
+		_crash(b, "back")
+		return
 	if b.wheelie > 0.6:
 		b.wheelie_t += dt
 		_fill(b, 0.045 * dt)
@@ -475,6 +543,8 @@ func _fly(b: Bike, dt: float, edge: bool) -> void:
 		if b.trick_t >= float(TRICKS[b.trick][1]):
 			b.done_tricks.append(b.trick)
 			b.trick = -1
+		elif edge and MORE.has(b.trick) and b.trick_t < 0.6 * float(TRICKS[b.trick][1]):
+			_more(b, int(MORE[b.trick]))
 	elif edge and b.air_t > 0.06:
 		_start_trick(b, _which(b))
 	# the nose: the rider's lean turns it; with balance help it follows the flight by itself
@@ -488,14 +558,28 @@ func _fly(b: Bike, dt: float, edge: bool) -> void:
 	b.pitch = clampf(b.pitch, -1.5, 1.6)
 
 func _which(b: Bike) -> int:
+	var side := absf(b.in_steer) > 0.4
 	if b.in_lean < -0.4:
-		return BACKFLIP
+		return ROLL if side else BACKFLIP
 	if b.in_lean > 0.4:
-		return FRONTFLIP
-	if absf(b.in_steer) > 0.4:
+		return TAILWHIP if side else FRONTFLIP
+	if side:
 		return WHIP
-	b.last_neutral = (b.last_neutral + 1) % 3
-	return [NO_HANDS, HEEL_CLICK, SUPERSEAT][b.last_neutral]
+	var left := time_to_ground(b)
+	for k in PLAIN.size():              # the next one there is time for; none: the quickest
+		b.last_neutral = (b.last_neutral + 1) % PLAIN.size()
+		if float(TRICKS[PLAIN[b.last_neutral]][1]) < left * 0.9:
+			return PLAIN[b.last_neutral]
+	return CAN_CAN
+
+## A flip becomes a double, a whip a full spin: it goes on from where it is, never with a jerk.
+func _more(b: Bike, which: int) -> void:
+	var was := b.turned()
+	b.trick = which
+	b.trick_t = 0.0
+	while b.turned() < was and b.trick_t < 1.0:
+		b.trick_t += 0.01
+	events.append(["trick_go", b.id, which])
 
 func _start_trick(b: Bike, which: int) -> void:
 	b.trick = which
@@ -514,7 +598,7 @@ func time_to_ground(b: Bike) -> float:
 	var secs := 0.0
 	while secs < 3.0:
 		secs += 0.06
-		vy -= G * 0.06
+		vy -= G_AIR * 0.06
 		y += vy * 0.06
 		s += ds * 0.06
 		if y <= Tracks.ground(track, s, b.d):
@@ -526,8 +610,8 @@ func _land(b: Bike, g: float) -> void:
 	b.y = g
 	b.surf = Tracks.surface(track, b.idx, b.d)
 	b.grade = _grade(b)
-	if b.surf == Tracks.LAVA:
-		_crash(b, "lava")
+	if b.surf in [Tracks.LAVA, Tracks.GORGE]:
+		_crash(b, "lava" if b.surf == Tracks.LAVA else "gorge")
 		return
 	var under := b.grade * b.f                       # how the ground itself falls away under the bike
 	var hit := maxf(0.0, under - b.vy)
@@ -581,7 +665,7 @@ func _fill(b: Bike, by: float) -> void:
 		events.append(["full", b.id, 0])
 
 func _crash(b: Bike, why: String) -> void:
-	if b.crash_t > 0.0 or (b.safe_t > 0.0 and why not in ["lava"]):
+	if b.crash_t > 0.0 or (b.safe_t > 0.0 and why not in ["lava", "gorge"]):
 		return
 	b.crash_t = CRASH_T
 	b.crash_kind = why
@@ -596,13 +680,13 @@ func _crash(b: Bike, why: String) -> void:
 
 func _tumble(b: Bike, dt: float) -> void:
 	b.crash_t -= dt
-	if b.crash_kind == "lava":
+	if b.crash_kind in ["lava", "gorge"]:
 		b.vel = Vector2.ZERO
 	b.vel *= exp(-2.6 * dt)
 	b.f = b.vel.length()
 	b.pos += b.vel * dt
 	_locate(b)
-	var lim: float = float(track.limit) - 0.5
+	var lim: float = float(track.lim[b.idx]) - 0.5
 	if absf(b.d) > lim:
 		var r: Vector2 = track.right[b.idx]
 		b.pos -= r * (absf(b.d) - lim) * signf(b.d)
@@ -622,12 +706,13 @@ func _back(b: Bike) -> void:
 	var n: int = track.n
 	var at := b.s
 	for f in track.feats:
-		if f.kind == "lava" and fposmod(b.s - float(f.i) + 4.0, float(n)) < float(f.n) + 2.0:
+		if f.kind in ["lava", "gorge"] and fposmod(b.s - float(f.i) + 4.0, float(n)) < float(f.n) + 2.0:
 			at = fposmod(float(f.i + int(f.n)) + 4.0, float(n))
 	var lap_was := b.lap
 	if at < b.s - n / 2.0:
 		lap_was += 1
-	_put(b, at, clampf(b.d, -float(track.half) * 0.6, float(track.half) * 0.6))
+	var room: float = float(track.hw[int(at) % n]) * 0.6
+	_put(b, at, clampf(b.d, -room, room))
 	b.lap = lap_was
 	b.f = 9.0
 	b.vel = b.fwd() * 9.0
@@ -637,7 +722,13 @@ func _back(b: Bike) -> void:
 
 ## The end of the rideable ground: bushes, straw bales, snow walls. They stop you, softly.
 func _edges(b: Bike) -> void:
-	var lim: float = track.limit
+	if track.way:              # nobody rides off the end of a one-way course, or backwards out of the start
+		var td: Vector2 = track.dir[b.idx]
+		var going := b.vel.dot(td)
+		if (b.idx >= int(track.end) - 4 and b.idx < int(track.end) and going > 0.0) or (b.idx >= int(track.end) and b.idx < int(track.end) + 3 and going < 0.0):
+			b.vel -= td * going
+			b.f = 0.0
+	var lim: float = track.lim[b.idx]
 	if absf(b.d) <= lim or b.crash_t > 0.0:
 		return
 	var r: Vector2 = track.right[b.idx] * signf(b.d)
@@ -659,15 +750,22 @@ func _edges(b: Bike) -> void:
 
 func _locate(b: Bike) -> void:
 	var n: int = track.n
+	var pos: PackedVector3Array = track.pos
 	var best := b.idx
-	var bd := INF
-	for k in range(-4, 7):
-		var j := posmod(b.idx + k, n)
-		var p: Vector3 = track.pos[j]
-		var dd := (p.x - b.pos.x) * (p.x - b.pos.x) + (p.z - b.pos.y) * (p.z - b.pos.y)
-		if dd < bd:
-			bd = dd
-			best = j
+	var bx := b.pos.x
+	var bz := b.pos.y
+	var bd := (pos[best].x - bx) * (pos[best].x - bx) + (pos[best].z - bz) * (pos[best].z - bz)
+	for way in [1, -1]:          # walk along the trail while it gets nearer (6 forward, 4 back at most)
+		for k in range(1, 7 if way == 1 else 5):
+			var j := posmod(b.idx + k * way, n)
+			var dx := pos[j].x - bx
+			var dz := pos[j].z - bz
+			var dd := dx * dx + dz * dz
+			if dd < bd:
+				bd = dd
+				best = j
+			elif k > 1:
+				break
 	if bd > 900.0:      # lost it (thrown far, or a jump in the net): look everywhere
 		for j in range(0, n, 2):
 			var p: Vector3 = track.pos[j]
@@ -713,8 +811,9 @@ func _where(b: Bike, dt: float) -> void:
 					events.append(["holeshot", b.id, 0])
 			events.append(["check", b.id, [next_c, t - float(first_at[key])]])
 			b.check += 1
+			b.check_t = t
 	else:
-		var goal := float((b.check / (per + 1) + 1) * n)
+		var goal := float((b.check / (per + 1)) * n + int(track.fin))
 		if b.prog >= goal:
 			b.check += 1
 			_lap(b)
@@ -728,6 +827,8 @@ func _lap(b: Bike) -> void:
 		b.best_lap = secs
 	if rule == "free":
 		events.append(["lap", b.id, [b.laps_done.size(), secs, best]])
+		if track.way:
+			b.again_t = AGAIN_T
 		return
 	var finished := b.laps_done.size() >= laps
 	if finished:
@@ -742,9 +843,9 @@ func _judge() -> void:
 		return
 	var riding: Array = bikes.filter(func(o): return not o.out and not o.gone)
 	var lap_no := out_count + 1
-	if riding.size() <= 2 or lap_no >= laps:
+	if riding.size() <= 2 or lap_no >= rounds():
 		return
-	var home_n: int = riding.filter(func(o): return o.laps_done.size() >= lap_no).size()
+	var home_n: int = riding.filter(func(o): return _rounds_of(o) >= lap_no).size()
 	if home_n < riding.size() - 1:
 		return
 	if ko_seen_t < 0.0:
@@ -759,9 +860,19 @@ func _judge() -> void:
 	_knock(last, t)
 
 func _line_t(b: Bike, lap_no: int) -> float:
+	if track.way:
+		return b.check_t if b.check >= lap_no else INF
 	return b.lap_t0 if b.laps_done.size() >= lap_no else INF
 
+## Knockout counts laps; on a one-way course every checkpoint is where the last one goes out.
+func rounds() -> int:
+	return int(track.checks.size()) + 1 if track.way else laps
+
+func _rounds_of(b: Bike) -> int:
+	return b.check if track.way else b.laps_done.size()
+
 const KO_WAIT := 0.35
+const AGAIN_T := 2.4
 var ko_seen_t := -1.0
 var ko_log: Array = []      # who went home and when: [[id, time], ...]; online the judge's phone tells the others
 
@@ -844,7 +955,7 @@ func _end_race() -> void:
 	# whoever is still out there gets the time they are on the way to
 	for b in bikes:
 		if not b.finished and not b.out:
-			var left: float = float(laps * int(track.n)) - b.prog
+			var left: float = float((laps - 1) * int(track.n) + int(track.fin)) - b.prog
 			b.finish_time = t + maxf(left, 0.0) * float(track.step) / (b.top * 0.78)
 	var order: Array = bikes.filter(func(b): return not b.out)
 	order.sort_custom(func(a, b): return b.gone if a.gone != b.gone else (a.finish_time < b.finish_time or (a.finish_time == b.finish_time and a.id < b.id)))
@@ -910,7 +1021,8 @@ func _think(b: Bike, dt: float) -> void:
 	b.off = move_toward(b.off, b.off_to, dt * 0.7)
 	var look := 5.0 + b.f * 0.42
 	var ti := posmod(int(b.s + look / float(track.step)), n)
-	var want_d := clampf(line[ti] + b.off * (0.5 if absf(track.curv[ti]) > 0.02 else 1.0), -float(track.half) + 0.8, float(track.half) - 0.8)
+	var room: float = float(track.hw[ti])
+	var want_d := clampf(line[ti] + b.off * (0.5 if absf(track.curv[ti]) > 0.02 else 1.0) * minf(room / 4.5, 1.0), -room + 0.8, room - 0.8)
 	# go round whoever is right in front
 	for o in bikes:
 		if o.id == b.id or o.out or o.gone:
@@ -918,15 +1030,20 @@ func _think(b: Bike, dt: float) -> void:
 		var ahead: float = o.prog - b.prog
 		if ahead > 0.0 and ahead < 9.0 and absf(o.d - b.d) < 1.7 and b.f > o.f - 0.5:
 			want_d += 1.9 * (1.0 if o.d < 0.0 or (absf(o.d) < 0.5 and b.id % 2 == 0) else -1.0)
-	want_d = clampf(want_d, -float(track.half) + 0.5, float(track.half) - 0.5)
+	want_d = clampf(want_d, -room + 0.5, room - 0.5)
 	var c: Vector3 = track.pos[ti]
 	var goal: Vector2 = Vector2(c.x, c.z) + (track.right[ti] as Vector2) * want_d
 	var turn := wrapf((goal - b.pos).angle() - b.a, -PI, PI)
 	b.in_steer = clampf(turn * 3.4, -1.0, 1.0)
 	var dare: float = vmax[(b.idx + 3) % n] * (0.93 + 0.07 * b.skill)
+	var home: bool = track.way and (b.finished or b.again_t > 0.0)
+	if home:                          # past the finish of a one-way course: roll out and stop before the end, each on its side
+		dare = minf(dare, sqrt(2.0 * 9.0 * maxf(float(track.end) - 14.0 - b.id * 5.0 - b.s, 0.0)))
 	b.in_gas = b.f < dare
 	b.in_brake = b.f > dare + 2.2 and not b.air
-	b.in_lean = 0.0
+	b.in_lean = 0.8 if track.climb[b.idx] > 0.0 and not b.air else 0.0
+	if track.run[b.idx] > 0.0 and not home:       # the slope pushes: the brake comes in sooner
+		b.in_brake = b.f > dare + 0.6 and not b.air
 	var straight: bool = vmax[(b.idx + 30) % n] > b.top * 1.02 and vmax[(b.idx + 8) % n] > b.top * 1.1
 	b.in_boost = not b.finished and b.boost > (0.0 if b.boosting else 0.45) and straight and not b.air and (b.place > 1 or b.boost > 0.9)
 	b.in_trick = false
@@ -935,17 +1052,19 @@ func _think(b: Bike, dt: float) -> void:
 			var left := time_to_ground(b)
 			if rng.randf() < b.nerve * dt * 9.0:
 				var pick := -1
-				if left > 1.0:
-					pick = BACKFLIP if rng.randf() < 0.7 else FRONTFLIP
-				elif left > 0.7:
-					pick = [WHIP, NO_HANDS, HEEL_CLICK, SUPERSEAT][rng.randi() % 4]
+				if left > 1.75 and rng.randf() < 0.3:
+					pick = DOUBLE
+				elif left > 1.2:
+					pick = [BACKFLIP, BACKFLIP, FRONTFLIP, ROLL, TAILWHIP, SPIN, HANDSTAND][rng.randi() % 7]
+				elif left > 0.86:
+					pick = [WHIP, NO_HANDS, HEEL_CLICK, SUPERSEAT, FEET_UP, CAN_CAN][rng.randi() % 6]
 				if pick >= 0:
 					b.trick_dir = 1.0 if rng.randf() < 0.5 else -1.0
 					_start_trick(b, pick)
 	elif absf(turn) > 0.5 and b.f > 12.0:
 		b.in_trick = true            # late for the bend: hang the back out
 	# stuck against something: back up, or be put back
-	b.stuck_t = b.stuck_t + dt if b.f < 1.5 and t > 2.0 and b.crash_t <= 0.0 and b.stall_t <= 0.0 else 0.0
+	b.stuck_t = b.stuck_t + dt if not home and b.f < 1.5 and t > 2.0 and b.crash_t <= 0.0 and b.stall_t <= 0.0 else 0.0
 	if b.stuck_t > 2.0:
 		b.stuck_t = 0.0
 		_back(b)
@@ -967,7 +1086,7 @@ func net_pack() -> Array:
 		var b: Bike = bikes[id]
 		var bits := (1 if b.air else 0) | (2 if b.crash_t > 0.0 else 0) | (4 if b.boosting else 0) | (8 if b.finished else 0) | (32 if b.in_gas else 0)
 		out.append([id, snappedf(b.pos.x, 0.01), snappedf(b.pos.y, 0.01), snappedf(b.y, 0.01), snappedf(wrapf(b.a, -PI, PI), 0.001), snappedf(b.vel.x, 0.01), snappedf(b.vel.y, 0.01),
-			snappedf(b.vy, 0.01), snappedf(b.pitch, 0.01), b.lap, bits, b.trick, snappedf(b.trick_t, 0.01), b.laps_done.size(), snappedf(b.finish_time, 0.001), snappedf(b.slide * b.slide_dir, 0.01), snappedf(b.in_steer, 0.01), snappedf(b.trick_dir, 1.0), snappedf(b.lap_t0, 0.001)])
+			snappedf(b.vy, 0.01), snappedf(b.pitch, 0.01), b.lap, bits, b.trick, snappedf(b.trick_t, 0.01), b.laps_done.size(), snappedf(b.finish_time, 0.001), snappedf(b.slide * b.slide_dir, 0.01), snappedf(b.in_steer, 0.01), snappedf(b.trick_dir, 1.0), snappedf(b.lap_t0, 0.001), b.check, snappedf(b.check_t, 0.001)])
 	return out
 
 func net_apply(list: Array) -> void:
@@ -1003,6 +1122,9 @@ func net_apply(list: Array) -> void:
 		b.trick = clampi(int(m[11]), -1, TRICKS.size() - 1)
 		b.trick_t = float(m[12])
 		b.lap_t0 = float(m[18]) if m.size() > 18 else t
+		if m.size() > 20:
+			b.check = clampi(int(m[19]), 0, 999)
+			b.check_t = float(m[20])
 		while b.laps_done.size() < clampi(int(m[13]), 0, 99):
 			b.laps_done.append(0.0)
 		b.slide = absf(float(m[15]))
@@ -1032,9 +1154,9 @@ func _remote(b: Bike, dt: float) -> void:
 	b.prog = float(lap_was * int(track.n)) + b.s
 	var g := Tracks.ground(track, b.s, b.d)
 	b.surf = Tracks.surface(track, b.idx, b.d)
-	b.rough = absf(b.d) > float(track.half) + 0.6
+	b.rough = absf(b.d) > float(track.hw[b.idx]) + 0.6
 	if b.air:
-		b.vy -= G * dt
+		b.vy -= G_AIR * dt
 		b.y = maxf(g, lerpf(b.y + b.vy * dt, maxf(g, b.n_y + b.vy * ahead), 1.0 - exp(-5.0 * dt)))
 	else:
 		b.y = lerpf(b.y, g, 1.0 - exp(-16.0 * dt))
@@ -1072,7 +1194,13 @@ func net_leave(id: int) -> void:
 
 # ---------- kept and taken up again (a cup, in the middle of a race) ----------
 
-const KEEP := ["y", "vy", "a", "s", "d", "lap", "prog", "boost", "check", "lap_t0", "laps_done", "best_lap", "finished", "finish_time", "out", "place", "tricks_n", "trick_pts", "crashes", "best_air", "f", "skill", "nerve"]
+const KEEP := ["y", "vy", "a", "s", "d", "lap", "prog", "boost", "check", "check_t", "lap_t0", "laps_done", "best_lap", "finished", "finish_time", "out", "place", "tricks_n", "trick_pts", "crashes", "best_air", "f", "skill", "nerve"]
+
+## Metres still to ride on a one-way course.
+func to_go(b) -> float:
+	if b.finished or b.again_t > 0.0:
+		return 0.0
+	return clampf(float(track.fin) - (b.s if b.s < float(track.end) else b.s - float(track.n)), 0.0, float(track.n)) * float(track.step)
 
 func snapshot() -> Dictionary:
 	var list: Array = []
@@ -1081,11 +1209,11 @@ func snapshot() -> Dictionary:
 		for k in KEEP:
 			one[k] = b.get(k)
 		list.append(one)
-	return {"t": t, "bikes": list, "finish_count": finish_count, "out_count": out_count, "laps": laps, "rule": rule, "holeshot": holeshot}
+	return {"t": t, "bikes": list, "finish_count": finish_count, "out_count": out_count, "laps": laps, "rule": rule, "holeshot": holeshot, "geo": Tracks.GEO}
 
 func restore(d: Dictionary) -> bool:
 	var list = d.get("bikes")
-	if not list is Array or list.size() != bikes.size() or str(d.get("rule", "")) != rule or int(d.get("laps", 0)) != laps:
+	if not list is Array or list.size() != bikes.size() or str(d.get("rule", "")) != rule or int(d.get("laps", 0)) != laps or int(d.get("geo", 1)) != Tracks.GEO:
 		return false
 	t = float(d.t)
 	finish_count = int(d.get("finish_count", 0))

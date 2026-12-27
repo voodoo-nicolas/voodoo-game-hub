@@ -150,12 +150,14 @@ func _chart(c: Vector2, r: float, e, tone: Color) -> void:
 		var lo := Vector2(INF, INF)
 		var hi := Vector2(-INF, -INF)
 		_map = PackedVector2Array()
-		for i in range(0, tr_.n, 5):
+		for k in range(0, tr_.n, 5):
+			var i := posmod(int(tr_.end) + k, int(tr_.n)) if tr_.way else k      # one way: from its beginning to its end
 			var p := Vector2(tr_.pos[i].x, tr_.pos[i].z)
 			lo = lo.min(p)
 			hi = hi.max(p)
 			_map.append(p)
-		_map.append(_map[0])
+		if not tr_.way:
+			_map.append(_map[0])
 		_map_lo = (lo + hi) / 2.0
 		_map_span = 1.0
 		for p in _map:
@@ -168,15 +170,18 @@ func _chart(c: Vector2, r: float, e, tone: Color) -> void:
 	draw_polyline(pts, Color(0, 0, 0, 0.6), 8.0 * u, true)
 	draw_polyline(pts, Color("e0a468"), 4.0 * u, true)
 	for f in tr_.feats:      # water and lava on the way
-		if f.kind in ["stream", "lava"]:
-			_bar(tr_, posmod(int(f.i) + int(f.n) / 2, int(tr_.n)), c, r, u * 0.8, Color("4aa8ff") if f.kind == "stream" else Color("ff5a1a"))
+		if f.kind in ["stream", "lava", "river", "gorge"]:
+			_bar(tr_, posmod(int(f.i) + int(f.n) / 2, int(tr_.n)), c, r, u * 0.8, Color("4aa8ff") if f.kind in ["stream", "river"] else Color("ff5a1a"))
 	var b = e.bike(player)
 	var per: int = tr_.checks.size() + 1
 	for i in tr_.checks.size():
 		_bar(tr_, int(tr_.checks[i]), c, r, u, Color.WHITE if b.check % per <= i else Color(1, 1, 1, 0.35))
 	_bar(tr_, 0, c, r, u * 1.25, Color.WHITE)
-	var p0 := _map_at(Vector2(tr_.pos[0].x, tr_.pos[0].z), c, r)
-	var side: Vector2 = tr_.right[0]
+	var at_end: int = posmod(int(tr_.fin), int(tr_.n))
+	if at_end != 0:
+		_bar(tr_, at_end, c, r, u * 1.25, Color.WHITE)
+	var p0 := _map_at(Vector2(tr_.pos[at_end].x, tr_.pos[at_end].z), c, r)
+	var side: Vector2 = tr_.right[at_end]
 	for q in 3:
 		draw_rect(Rect2(p0 + side * (q - 1) * 4.4 * u - Vector2.ONE * 1.3 * u, Vector2.ONE * 2.6 * u), Color("14121c"))
 	for g in game.world.ghosts:
@@ -274,7 +279,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0, top, 6.0, h1), tone)
 	var now: float = b.finish_time if b.finished else maxf(e.t, 0.0)
 	if practice:
-		now = maxf(e.t - b.lap_t0, 0.0)
+		now = maxf(e.t - b.lap_t0, 0.0) if b.again_t <= 0.0 else float(b.laps_done[-1])
 		_text(Vector2(x, top + h1 * 0.72), game.time_text(now), int(44 * u), Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, wide - 40.0 * u)
 	elif not b.out:
 		var place: String = game.ordinal(b.place)
@@ -288,7 +293,9 @@ func _draw() -> void:
 	S.fill(self, S.torn(Rect2(0, y, wide * 0.88, h2), h2 * 0.5), DARK)
 	var row := ""
 	if practice:
-		row = tr("LAP %d") % (b.laps_done.size() + 1)
+		row = (tr("RUN %d") if e.track.way else tr("LAP %d")) % maxi(b.laps_done.size() + (1 if b.again_t <= 0.0 else 0), 1)
+	elif e.track.way:
+		row = (tr("%d m to go") % (int(e.to_go(b) / 10.0) * 10)) + "   " + game.time_text(now)
 	else:
 		row = (tr("LAP %d/%d") % [mini(e.lap_of(b) + 1, e.laps), e.laps]) + "   " + game.time_text(now)
 	_text(Vector2(x, y + h2 * 0.75), row, int(21 * u), Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, wide * 0.88 - 34.0 * u)
@@ -358,7 +365,7 @@ func _draw() -> void:
 		_text(Vector2(s.x / 2.0 - sw / 2.0 + 10.0, sy + fs * 1.16), split, fs, Color(split_col, a), HORIZONTAL_ALIGNMENT_CENTER, sw - 24.0)
 	_lights(e, u)
 	if e.t < 0.0 and game._hold <= 0.0:      # where, and what kind of race this is
-		var kind := tr("KNOCKOUT: the last one over the line each lap is out") if e.rule == "ko" else ""
+		var kind := (tr("KNOCKOUT: the last one at each checkpoint is out") if e.track.way else tr("KNOCKOUT: the last one over the line each lap is out")) if e.rule == "ko" else (tr("One way, from A to B") if e.track.way else "")
 		var ly := maxf(s.y * 0.2, 104.0 + 25.0 * u * 1.6) + 25.0 * u * 1.55 + 36.0 * u
 		_text(Vector2(0, ly), tr(str(e.track.name)).to_upper(), int(32 * u), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 		if kind != "":
@@ -367,15 +374,28 @@ func _draw() -> void:
 		_text(Vector2(0, s.y * 0.46), str(int(ceil(game._hold))), int(130 * u), GOLD, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 		return
 	# ---- the training ground talks to you
-	var hint: String = game.lesson(b) if e.track.school and e.t > 0.6 else ""
+	var hint: String = ""
+	if e.t > 0.6:
+		hint = game.lesson(b) if e.track.school else (game.warn(b) if game.mode != "versus" else "")
 	if hint != "":
 		var fs := int(26 * u)
 		var hw := minf(S.wide(self, hint, fs) + 70.0, s.x * 0.92)
+		if not thumbs and hw > s.x * 0.54:                 # clear of the nitro tube on the right
+			fs = int(fs * s.x * 0.54 / hw)
+			hw = s.x * 0.54
 		var hy := s.y * (0.6 if thumbs else 0.74)
 		S.fill(self, S.torn(Rect2(s.x / 2.0 - hw / 2.0, hy, hw, fs * 1.9), 16.0), Color(0.09, 0.055, 0.035, 0.85))
 		draw_rect(Rect2(s.x / 2.0 - hw / 2.0, hy, 6.0, fs * 1.9), tone)
 		_text(Vector2(s.x / 2.0 - hw / 2.0 + 14.0, hy + fs * 1.3), hint, fs, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, hw - 34.0)
-	if b.wrong_t > 1.0 and int(clock * 4.0) % 2 == 0:
+	if b.wobble > 0.14 and b.crash_t <= 0.0 and e.track.run[b.idx] > 0.0:      # it is running away with you
+		var a := clampf((float(b.wobble) - 0.14) * 4.0, 0.0, 1.0)
+		var jig := Vector2(sin(clock * 41.0), cos(clock * 37.0)) * 5.0 * float(b.wobble)
+		var bw := 230.0 * u
+		var by := s.y * 0.4
+		_text(Vector2(0, by) + jig, tr("BRAKE!"), int(50 * u), Color(RED, a), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		draw_rect(Rect2(s.x / 2.0 - bw / 2.0, by + 12.0 * u, bw, 9.0 * u), Color(0, 0, 0, 0.5 * a))
+		draw_rect(Rect2(s.x / 2.0 - bw / 2.0, by + 12.0 * u, bw * b.wobble, 9.0 * u), Color(GOLD.lerp(RED, b.wobble), a))
+	elif b.wrong_t > 1.0 and int(clock * 4.0) % 2 == 0:
 		_text(Vector2(0, s.y * 0.5), tr("WRONG WAY"), int(60 * u), RED, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	elif msg_t > 0.0:
 		_text(Vector2(0, s.y * 0.52), msg, int(46 * u), Color(msg_col, clampf(msg_t * 2.0, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, s.x)
