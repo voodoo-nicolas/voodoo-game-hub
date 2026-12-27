@@ -4,7 +4,7 @@ Written 2026-12-26/27 from a long design chat with the owner ("Sir"). Read this 
 
 ## 0. How to read this file (important)
 Every line is tagged. Build only what is tagged **SIR** or **BUILT**. Treat the rest as proposals.
-- **SIR** = the owner decided it (also in `docs/turned/story_canon_parts_1-2.md` and `docs/turned/DECISIONS.md` K-1 to K-20; if they differ, Sir's later message wins, see section 3).
+- **SIR** = the owner decided it (also in `docs/turned/story_canon_parts_1-2.md` and `docs/turned/DECISIONS.md` K-1 to K-21; if they differ, Sir's later message wins, see section 3).
 - **BUILT** = exists in code today.
 - **SUGGESTION** = an idea of mine (Claude, in the chat). Not decided. Do not build as fact; propose it to Sir first.
 - **OPEN** = Sir has not decided. Ask, or build the choice so either answer works.
