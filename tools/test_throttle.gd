@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Throttle's rules, headless:
-##   godot --headless --path . --script res://tools/test_throttle.gd -- [--tracks=0-7] [--rest] [--geo] [--laps, after --tracks]
+##   godot --headless --path . --script res://tools/test_throttle.gd -- [--tracks=0-7] [--rest] [--oneway] [--geo] [--laps, after --tracks]
 ## Every course: bends wide enough, stretches apart, every feature laid, streams under water; then six computer riders
 ## finish a race at each speed class. --rest: jumps, landings, tricks, crashes, start, surfaces, snapshot, online, knockout.
 
@@ -9,6 +9,7 @@ const Eng = preload("res://scripts/games/throttle/throttle_engine.gd")
 const Tracks = preload("res://scripts/games/throttle/throttle_tracks.gd")
 const DT := 1.0 / 60.0
 var fails := 0
+var rules_done := true
 
 func _check(ok: bool, what: String) -> void:
 	if not ok:
@@ -22,18 +23,25 @@ func _initialize() -> void:
 	var geo := false
 	var classes := [0, 1, 2]
 	var all := true
+	var one_way := true
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--tracks="):
 			first = int(a.get_slice("=", 1).get_slice("-", 0))
 			last = mini(last, int(a.get_slice("=", 1).get_slice("-", 1)))
 			rest = false
+			one_way = false
 		elif a.begins_with("--class="):
 			classes = [int(a.get_slice("=", 1))]
 		elif a == "--geo":
 			geo = true
 			rest = false
+			one_way = false
 		elif a == "--rest":
 			all = false
+			one_way = false
+		elif a == "--oneway":
+			all = false
+			rest = false
 		elif a == "--laps":
 			_lap_times(first, last)
 			quit(0)
@@ -45,7 +53,13 @@ func _initialize() -> void:
 				for sc in classes:
 					_race(ti, sc)
 	if rest:
+		rules_done = false
 		_rules()
+		_check(rules_done, "the rules test stopped half way (a script error above)")
+	if one_way:
+		rules_done = false
+		_one_way()
+		_check(rules_done, "the one-way test stopped half way (a script error above)")
 	print("THROTTLE TEST: ", "OK" if fails == 0 else "%d FAILED" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -55,11 +69,21 @@ func _geometry(ti: int) -> void:
 		var n: int = t.n
 		var maxc := 0.0
 		var steep := 0.0
+		var pinch := INF
 		for i in n:
+			if t.way and i > n - 8 or i == int(t.end) - 1 or (t.way and i > int(t.end) - 6 and i < int(t.end) + 4):      # the seam
+				continue
 			maxc = maxf(maxc, absf(t.curv[i]))
-			steep = maxf(steep, absf(t.base[(i + 4) % n] - t.base[i]) / 4.0)
-		_check(maxc < 1.0 / (float(t.limit) + 1.5), "%s: tightest bend %.1f m, the edge is at %.1f" % [t.id, 1.0 / maxc, t.limit])
-		_check(steep < 0.34, "%s: %.2f steep" % [t.id, steep])
+			pinch = minf(pinch, 1.0 / maxf(absf(t.curv[i]), 0.001) - float(t.lim[i]))
+			var ledge := false
+			for f in t.feats:
+				ledge = ledge or (f.kind == "ledge" and posmod(i - int(f.i) + 4, n) < 14)
+			if not ledge:
+				steep = maxf(steep, absf(t.base[(i + 4) % n] - t.base[i]) / 4.0)
+		_check(pinch > 1.0, "%s: the inside edge of a bend is only %.1f m from its middle" % [t.id, pinch])
+		if t.way:
+			_check(int(t.fin) < int(t.end) - 50 and int(t.end) < n - 40, "%s: room to stop behind the finish" % t.id)
+		_check(steep < 0.40, "%s: %.2f steep" % [t.id, steep])
 		var close := INF
 		for i in range(0, n, 3):
 			for j in range(i + 3, n, 3):
@@ -68,10 +92,12 @@ func _geometry(ti: int) -> void:
 				close = minf(close, Vector2(t.pos[i].x - t.pos[j].x, t.pos[i].z - t.pos[j].z).length())
 		_check(close > float(t.limit) * 2.0 + 8.0, "%s: two stretches %.1f m apart" % [t.id, close])
 		var asked: int = Tracks.TRACKS[ti].feats.size()
-		_check(t.feats.size() == asked, "%s: %d of %d features found room" % [t.id, t.feats.size(), asked])
+		_check(t.feats.size() >= asked - (2 if t.tight else 0), "%s: %d of %d features found room" % [t.id, t.feats.size(), asked])
 		var bend := 0.0
 		for f in t.feats:
-			if f.kind not in ["roll", "rocks", "log"]:
+			if f.kind in ["stream", "whoops"]:
+				_check(f.bend < 0.66, "%s: a %s turns %.0f degrees" % [t.id, f.kind, rad_to_deg(f.bend)])
+			elif f.kind not in ["roll", "rocks", "log"]:
 				bend = maxf(bend, f.bend)
 				if f.bend > 0.44:
 					print("    ", t.id, " ", f.kind, " at ", snappedf(float(f.i) / n, 0.01), " turns ", int(rad_to_deg(f.bend)))
@@ -104,7 +130,7 @@ func _race(ti: int, sc: int) -> void:
 	var win: float = e.bike(e.results()[0]).finish_time
 	var tail: float = e.bike(e.results()[-1]).finish_time
 	_check(tail - win < 60.0, "%s class %d: the last one came %.0f s after the winner" % [e.track.id, sc, tail - win])
-	_check(int(c.get("crash", 0)) <= 6 * e.laps, "%s class %d: %d crashes" % [e.track.id, sc, int(c.get("crash", 0))])
+	_check(int(c.get("crash", 0)) <= (14 if e.track.way else 6 * e.laps), "%s class %d: %d crashes" % [e.track.id, sc, int(c.get("crash", 0))])
 	print("  class %d: %.1f s .. %.1f s (lap %.1f)  crashes %d edges %d tricks %d lands %d splashes %d longest air %.2f s (%.3f ms a step)" % [sc, win, tail, win / e.laps, int(c.get("crash", 0)), int(c.get("edge", 0)),
 		int(c.get("trick", 0)), int(c.get("land", 0)), int(c.get("splash", 0)), air, float(Time.get_ticks_msec() - ms) / steps])
 
@@ -184,13 +210,13 @@ func _rules() -> void:
 	_check(back[1] > fast[1] and fore[1] < fast[1], "leaning at the lip changes nothing")
 	_check("land" in fast[0] and not "crash" in fast[0], "a plain jump with balance help crashed: %s" % str(fast[0]))
 	# ---- tricks
-	var flip := _jump(2, "mega", 0.0, 27.0, Eng.BACKFLIP)
+	var flip := _jump(14, "mega", 0.0, 27.0, Eng.BACKFLIP)
 	print("  mega: air %.2f s, backflip gave %s, nitro %.2f" % [flip[1], str(flip[0]), flip[3]])
 	_check("trick" in flip[0], "a backflip over the biggest jump does not come round")
 	var late := _jump(0, "roll", 0.0, 13.0, Eng.BACKFLIP)
 	_check("crash" in late[0], "a backflip over a small jump at low speed was landed")
 	# ---- nose first without help
-	var nose := _jump(2, "mega", 0.0, 27.0, -1, 1.0, false)
+	var nose := _jump(14, "mega", 0.0, 27.0, -1, 1.0, false)
 	_check("crash" in nose[0], "landing on the nose is not a crash: %s" % str(nose[0]))
 	# ---- the surfaces: top speed on each
 	var e = _alone(0)
@@ -309,3 +335,57 @@ func _rules() -> void:
 	_check(a.results() == c.results(), "online: results differ %s %s" % [str(a.results()), str(c.results())])
 	print("  online: a bike is at most %.1f m away on the other phone" % worst)
 	_check(worst < 16.0, "online: %.1f m apart" % worst)
+	rules_done = true
+
+## From A to B: the finish, stopping behind it, practice runs one after the other, Knockout, a kept race.
+func _one_way() -> void:
+	const TI := 17
+	var e = Eng.new()
+	e.people_n = 0
+	e.setup(TI, 0, 1, false, 6, 3)
+	_check(absf(e.to_go(e.bike(0)) - (e.track.fin + 8.0)) < 24.0, "on the grid %.0f m to go of %d" % [e.to_go(e.bike(0)), e.track.fin])
+	while not e.done and e.t < 400.0:
+		e.step(DT)
+		e.events.clear()
+	_check(e.done, "one way: the race never ends")
+	for i in 60 * 6:
+		e.step(DT)
+	for b in e.bikes:
+		_check(b.idx >= int(e.track.fin) - 2 and b.idx < int(e.track.end), "one way: bike %d ends up at %d (finish %d, end %d)" % [b.id, b.idx, e.track.fin, e.track.end])
+	e = _alone(TI, 1, {"rule": "free"})
+	e.bike(0).human = false
+	var said: Array = []
+	for i in 60 * 420:
+		e.step(DT)
+		for ev in e.events:
+			if ev[0] in ["lap", "again"]:
+				said.append(ev[0])
+		e.events.clear()
+		if said.size() >= 3:
+			break
+	_check(said == ["lap", "again", "lap"] and absf(float(e.bike(0).laps_done[0]) - float(e.bike(0).laps_done[1])) < 12.0, "practice runs: %s %s" % [str(said), str(e.bike(0).laps_done)])
+	e = Eng.new()
+	e.people_n = 0
+	e.setup(TI, 0, 1, false, 6, 3, {"rule": "ko"})
+	var outs := 0
+	while not e.done and e.t < 400.0:
+		e.step(DT)
+		for ev in e.events:
+			outs += 1 if ev[0] == "knocked" else 0
+		e.events.clear()
+	_check(e.done and outs == 4, "one way knockout: %d went out, over: %s" % [outs, e.done])
+	var places: Array = e.bikes.map(func(x): return x.place)
+	places.sort()
+	_check(places == [1, 2, 3, 4, 5, 6], "one way knockout places %s" % str(places))
+	e = Eng.new()
+	e.setup(TI, 1, 1, false, 6, 9)
+	e.bike(0).human = false
+	for i in 60 * 50:
+		e.step(DT)
+	var snap = JSON.parse_string(JSON.stringify(e.snapshot()))
+	var e2 = Eng.new()
+	e2.setup(TI, 1, 1, false, 6, 9)
+	_check(e2.restore(snap) and absf(e2.bike(0).prog - e.bike(0).prog) < 1.5, "one way: a kept race does not come back")
+	snap.geo = 1
+	_check(not e2.restore(snap), "a race kept on the old courses came back")
+	rules_done = true

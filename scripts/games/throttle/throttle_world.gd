@@ -11,6 +11,7 @@ const Bikes = preload("res://scripts/games/throttle/throttle_bikes.gd")
 const Land = preload("res://scripts/games/throttle/throttle_land.gd")
 const Scenery = preload("res://scripts/games/throttle/throttle_scenery.gd")
 const Fx = preload("res://scripts/games/throttle/throttle_fx.gd")
+const Plants = preload("res://scripts/games/throttle/throttle_plants.gd")
 const Ghosts = preload("res://scripts/games/throttle/throttle_ghosts.gd")
 
 ## g1, g2 = what grows or lies on the flat; rock on the steep; trail = the course's own earth. kind: 1 sand, 2 grass, 3 snow, 0 bare.
@@ -30,6 +31,9 @@ const THEMES := {
 	"volcano": {"sky": Color("1c0c10"), "hz": Color("8a3014"), "sun": Color("ffb88a"), "sun_e": 1.05, "high": 34.0, "fog": Color("5a2414"), "fog_d": 0.0026,
 		"g1": Color("3a3234"), "g2": Color("574b4a"), "rock1": Color("5c4c4a"), "rock2": Color("2b2326"), "dirt": Color("5d4a44"), "snow": Color("f4f8ff"), "snow_from": 9999.0,
 		"bands": 0.35, "kind": 0, "glow": 1.0, "trail": Color("9a8074"), "mud": Color("2a2020"), "sand": Color("7a6a60"), "water": Color("ff5a1a")},
+	"wild": {"sky": Color("2f6fb4"), "hz": Color("f6d9ae"), "sun": Color("ffdfae"), "sun_e": 1.42, "high": 24.0, "fog": Color("d9cdb8"), "fog_d": 0.0021,
+		"g1": Color("6b6a2a"), "g2": Color("a8853a"), "rock1": Color("8e8f94"), "rock2": Color("53555c"), "dirt": Color("6d4c30"), "snow": Color("f2f6ff"), "snow_from": 9999.0,
+		"bands": 0.12, "kind": 2, "glow": 0.0, "trail": Color("93693f"), "mud": Color("3c2718"), "sand": Color("b99a62"), "water": Color("245a68")},
 	"arena": {"sky": Color("060918"), "hz": Color("1c2550"), "sun": Color("f0f3ff"), "sun_e": 1.15, "high": 58.0, "fog": Color("1a2348"), "fog_d": 0.0012,
 		"g1": Color("5c4632"), "g2": Color("6b5038"), "rock1": Color("8a6a4a"), "rock2": Color("5a4030"), "dirt": Color("664a32"), "snow": Color("f4f8ff"), "snow_from": 9999.0,
 		"bands": 0.0, "kind": 0, "glow": 0.0, "trail": Color("bd8550"), "mud": Color("40281a"), "sand": Color("d8ac6c"), "water": Color("1f6f86")},
@@ -60,11 +64,14 @@ var _preview: BikeView = null
 var _root: Node3D
 var _lit: StandardMaterial3D
 var _car: StandardMaterial3D
+var _cloth: StandardMaterial3D
 var _shine: StandardMaterial3D
 var _glow: StandardMaterial3D
 var _puff_mat: StandardMaterial3D
 var _puff_mesh: QuadMesh
-var _clod_mesh: BoxMesh
+var _clod_mesh: ArrayMesh
+var _leaf_mat: ShaderMaterial
+var _stone_mat: ShaderMaterial
 var _flame_mesh: ArrayMesh
 var _blob: ImageTexture
 var _env: Environment
@@ -96,6 +103,9 @@ func _ready() -> void:
 		_car.rim_enabled = true
 		_car.rim = 0.3
 		_car.rim_tint = 0.4
+	_cloth = _car.duplicate()
+	_cloth.roughness = 0.72
+	_cloth.metallic_specular = 0.22
 	_shine = _car.duplicate()
 	_shine.roughness = 0.16
 	_shine.metallic_specular = 1.0
@@ -160,15 +170,43 @@ func _ready() -> void:
 	_puff_mat = StandardMaterial3D.new()
 	_puff_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_puff_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_puff_mat.albedo_texture = _blob
+	var cloud := FastNoiseLite.new()
+	cloud.seed = 12
+	cloud.frequency = 0.045
+	cloud.fractal_octaves = 3
+	var smoke := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var q := Vector2(x - 31.5, y - 31.5) / 31.5
+			var v := cloud.get_noise_2d(x, y) * 0.5 + 0.5
+			var soft := clampf(1.0 - q.length() * (1.0 + 0.5 * v), 0.0, 1.0)
+			var lit := clampf(0.86 - 0.16 * q.y + 0.25 * (v - 0.5), 0.0, 1.0)      # lighter on top
+			smoke.set_pixel(x, y, Color(lit, lit, lit, soft * soft * (3.0 - 2.0 * soft) * (0.45 + 0.75 * v)))
+	smoke.generate_mipmaps()
+	_puff_mat.albedo_texture = ImageTexture.create_from_image(smoke)
 	_puff_mat.vertex_color_use_as_albedo = true
 	_puff_mat.vertex_color_is_srgb = true
 	_puff_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	_puff_mat.billboard_keep_scale = true
 	_puff_mesh = QuadMesh.new()
 	_puff_mesh.size = Vector2(1.0, 1.0)
-	_clod_mesh = BoxMesh.new()
-	_clod_mesh.size = Vector3.ONE * 0.09
+	# a lump of earth: a few flat faces, no two alike
+	var lump := new_st()
+	var lr := RandomNumberGenerator.new()
+	lr.seed = 4
+	var ico: Array = [Vector3(0, 1, 0), Vector3(0.9, 0.3, 0), Vector3(0.2, 0.3, 0.9), Vector3(-0.8, 0.35, 0.4), Vector3(-0.6, 0.2, -0.8), Vector3(0.4, 0.4, -0.8), Vector3(0.1, -0.7, 0.1)]
+	for k in ico.size():
+		ico[k] = (ico[k] as Vector3) * lr.randf_range(0.7, 1.25) * 0.062
+	for k in 5:
+		var a: Vector3 = ico[1 + k]
+		var b: Vector3 = ico[1 + (k + 1) % 5]
+		for tri in [[ico[0], a, b], [ico[6], b, a]]:
+			var nrm := ((tri[1] - tri[0]) as Vector3).cross(tri[2] - tri[0]).normalized()
+			for q in tri:
+				lump.set_normal(nrm if nrm.dot(q) > 0.0 else -nrm)
+				lump.set_color(Color.WHITE)
+				lump.add_vertex(q)
+	_clod_mesh = lump.commit()
 
 func _exit_tree() -> void:
 	if _atlas_before > 0:
@@ -193,7 +231,7 @@ func set_skin(name_: String) -> void:
 
 func _mesh(st: SurfaceTool, mat: Material, parent: Node = null) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
+	mi.mesh = Fx.sunny(st.commit())
 	mi.material_override = mat
 	(parent if parent != null else _root).add_child(mi)
 	return mi
@@ -223,10 +261,15 @@ func _palette(theme: String) -> Dictionary:
 		p.sky = Color("07040f")
 		p.hz = Color("35124a") if theme != "volcano" else Color("123a12")
 		p.sun = Color("b9a0ff")
-		p.sun_e = 1.0
+		p.sun_e = 1.3
 		p.fog = Color("1e0c2c")
 		for key in ["g1", "g2", "rock1", "rock2", "dirt", "trail", "sand", "snow"]:
-			p[key] = (p[key] as Color).darkened(0.42).lerp(Color("4a2a78"), 0.3)
+			var c: Color = (p[key] as Color).darkened(0.42).lerp(Color("4a2a78"), 0.3)
+			var least := 0.34 if key in ["trail", "dirt", "sand"] else 0.23      # earth-coloured country went black: the trail must show
+			var bright: float = maxf(c.r, maxf(c.g, c.b)) * 0.6 + (c.r + c.g + c.b) * 0.4 / 3.0
+			if bright < least:
+				c = Color(c.r * least / bright, c.g * least / bright, c.b * least / bright)
+			p[key] = c
 		p.water = Color("1a5a3a")
 		if float(p.glow) > 0.0:
 			p.glow = 0.5
@@ -240,7 +283,7 @@ func _apply_sky(p: Dictionary) -> void:
 	sky.ground_bottom_color = (p.hz as Color).darkened(0.3)
 	var night := is_night()
 	_env.ambient_light_color = (p.sky as Color).lerp(p.hz, 0.5).lerp(Color.WHITE, 0.5)
-	_env.ambient_light_energy = 0.7 if night else 0.56
+	_env.ambient_light_energy = 0.95 if _voodoo() else 0.7 if night else 0.56
 	_env.fog_light_color = p.fog
 	_env.fog_density = p.fog_d
 	_sun.light_color = p.sun
@@ -276,6 +319,8 @@ func load_race(p_engine) -> void:
 		if track.theme == "snow" and not _voodoo():
 			base = Color("8296b4")
 		Fx.ridges(self, land.mid, float(land.span) + 205.0, base)
+	_leaf_mat = Plants.material(0.42 if _voodoo() else 0.0)
+	_stone_mat = Fx.stone_material(self)
 	var sc := Scenery.new()
 	sc.build(self)
 	_air = Fx.air(self)
@@ -374,13 +419,13 @@ func _sky_cover() -> void:
 ## One mesh (a lit part and / or a glowing part) at many places. The places come in the order of the lap, so they are cut
 ## into groups of neighbours: a group out of sight is not drawn at all. A heavy mesh gets simpler versions for further off
 ## (Fx.thin), and small things end where they are only a few dots tall.
-func _place(mesh_lit, mesh_glow, xfs: Array, mat: Material = null, plain: ArrayMesh = null, group: int = 1) -> void:
+func _place(mesh_lit, mesh_glow, xfs: Array, mat: Material = null, plain = null, group: int = 1, shade: bool = false) -> void:
 	if xfs.is_empty():
 		return
 	for pair in [[mesh_lit, _lit], [mesh_glow, _glow]]:
 		if pair[0] == null:
 			continue
-		var mesh: ArrayMesh = pair[0] if pair[0] is ArrayMesh else (pair[0] as SurfaceTool).commit()
+		var mesh: ArrayMesh = pair[0] if pair[0] is ArrayMesh else Fx.sunny((pair[0] as SurfaceTool).commit())
 		if mesh.get_surface_count() == 0:
 			continue
 		var tris := mesh.surface_get_array_len(0) / 3
@@ -390,7 +435,10 @@ func _place(mesh_lit, mesh_glow, xfs: Array, mat: Material = null, plain: ArrayM
 		var big := maxf(size.x, maxf(size.y, size.z))
 		var tiers: Array = [mesh]
 		if plain != null and pair[1] == _lit:    # its own simple version (people, shops: thinning makes lumps of them)
-			tiers.append(plain)
+			if plain is Array:                   # one for the middle distance, one for the far side
+				tiers.append_array(plain)
+			else:
+				tiers.append(plain)
 		elif tris > THIN_FROM and plain == null and not whole:
 			for cell in [minf(big / 9.0, 0.75), minf(big / 4.6, 2.2)]:
 				var simple := Fx.thin(mesh, cell)
@@ -438,7 +486,7 @@ func _place(mesh_lit, mesh_glow, xfs: Array, mat: Material = null, plain: ArrayM
 				mmi.visibility_range_end = to
 				from = to
 				# scenery throws shadows only where there is power to spare
-				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if quality == 2 and pair[1] == _lit and tier == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if pair[1] == _lit and tier == 0 and (quality == 2 or shade) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				_root.add_child(mmi)
 
 ## A gate across the road at each of `samples`: the mesh's x runs across the road, its origin sits
@@ -592,8 +640,8 @@ func _place_camera(c: Dictionary, dt: float, snap: bool = false) -> void:
 	var fwd := Vector3(cos(float(c.yaw)), 0, sin(float(c.yaw)))
 	var ds: float = (track.dir[b.idx] as Vector2).dot(Vector2(fwd.x, fwd.z)) / float(track.step)
 	# the slope ahead tilts the view: down a face you look down it
-	var ahead := Tracks.ground(track, b.s + ds * 13.0, clampf(b.d, -float(track.half), float(track.half)))
-	var behind := Tracks.ground(track, b.s - ds * 5.0, clampf(b.d, -float(track.half), float(track.half)))
+	var ahead := Tracks.ground(track, b.s + ds * 13.0, clampf(b.d, -float(track.hw[b.idx]), float(track.hw[b.idx])))
+	var behind := Tracks.ground(track, b.s - ds * 5.0, clampf(b.d, -float(track.hw[b.idx]), float(track.hw[b.idx])))
 	var tilt := clampf((ahead - behind) / 18.0, -0.4, 0.4)
 	var up := 2.55 - tilt * 3.0 + (0.5 if b.air else 0.0)
 	var want := p - fwd * (5.3 + 0.7 * clampf(b.f / b.top, 0.0, 1.2)) + Vector3(0, maxf(up - 0.15, 1.7), 0)
@@ -681,6 +729,7 @@ class BikeView extends Node3D:
 	var trail: CPUParticles3D = null
 	var trail_kind := "none"
 	var shadow: MeshInstance3D
+	var stand_in := false            # its pieces throw the shadow of a rougher copy
 	var beam: MeshInstance3D = null
 	var dust: CPUParticles3D
 	var clods: CPUParticles3D
@@ -721,11 +770,18 @@ class BikeView extends Node3D:
 		clods.initial_velocity_min = 4.0
 		clods.initial_velocity_max = 9.5
 		clods.gravity = Vector3(0, -17, 0)
-		clods.scale_amount_min = 0.5
+		clods.scale_amount_min = 0.35
 		clods.scale_amount_max = 1.5
+		clods.angle_min = -180.0
+		clods.angle_max = 180.0
+		clods.angular_velocity_min = -500.0
+		clods.angular_velocity_max = 500.0
 		clods.mesh = world._clod_mesh
 		clod_mat = StandardMaterial3D.new()
 		clod_mat.roughness = 1.0
+		clod_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER      # one that flies at the camera fades
+		clod_mat.distance_fade_min_distance = 1.6
+		clod_mat.distance_fade_max_distance = 3.2
 		clods.material_override = clod_mat
 		clods.position = Vector3(0, 0.12, 0.85)
 		add_child(clods)
@@ -785,6 +841,10 @@ class BikeView extends Node3D:
 		fade.set_color(0, Color(1, 1, 1, 0.6))
 		fade.set_color(1, Color(1, 1, 1, 0.0))
 		p.color_ramp = fade
+		p.angle_min = -180.0
+		p.angle_max = 180.0
+		p.angular_velocity_min = -40.0
+		p.angular_velocity_max = 40.0
 		p.mesh = world._puff_mesh
 		p.material_override = world._puff_mat
 		p.position = Vector3(0, 0.2, 0.85)
@@ -797,6 +857,15 @@ class BikeView extends Node3D:
 		mi.material_override = mat
 		if ghost:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif stand_in and mesh is ArrayMesh and mesh.get_surface_count() > 0 and world.quality > 0:
+			var rough := Fx.thin(mesh, 0.085)          # a blurred shadow needs no detail
+			if rough != null:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var sh := MeshInstance3D.new()
+				sh.mesh = rough
+				sh.material_override = world._car
+				sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				mi.add_child(sh)
 		parent.add_child(mi)
 		return mi
 
@@ -809,13 +878,15 @@ class BikeView extends Node3D:
 		flames.clear()
 		parts.clear()
 		var look: Dictionary = world.look_of(id)
-		var fine: bool = world.quality == 2
+		# the finer models only where they are seen close: in the Shop and the Garage, everywhere on a strong device
+		var fine: bool = world.quality == 2 or world.engine == null
+		stand_in = not fine
 		var skull: bool = world._voodoo()
 		var key := "%s|%s|%s|%s" % [look.bike, (look.col as Color).to_html(), skull, fine]
 		var b: Dictionary = Fx.keep("bike|" + key, Bikes.build.bind(str(look.bike), look.col, skull, fine))
-		var r: Dictionary = Fx.keep("rider|%s|%s" % [look.rider, (look.col as Color).to_html()], Bikes.rider.bind(str(look.rider), look.col))
+		var r: Dictionary = Fx.keep("rider|%s|%s|%s" % [look.rider, (look.col as Color).to_html(), fine], Bikes.rider.bind(str(look.rider), look.col, fine))
 		var paint: Material = world._shine if bool(look.get("shine", false)) or look.bike == "gold" else world._car
-		var cloth: Material = world._car
+		var cloth: Material = world._cloth
 		if ghost:
 			ghost_mat = Fx.ghost_material(look.col)
 			paint = ghost_mat
@@ -851,7 +922,7 @@ class BikeView extends Node3D:
 		rider = Node3D.new()
 		base.add_child(rider)
 		parts.torso = _piece(r.torso, rider, cloth)
-		parts.head = _piece(r.head, rider, cloth)
+		parts.head = _piece(r.head, rider, world._car if not ghost else cloth)
 		for s in ["L", "R"]:
 			for q in ["arm0", "arm1", "leg0", "leg1"]:
 				parts[q + s] = _piece(r[q], rider, cloth)

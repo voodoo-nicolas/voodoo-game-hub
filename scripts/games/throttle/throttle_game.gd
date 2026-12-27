@@ -131,6 +131,8 @@ func _take_prefs(d: Dictionary) -> void:
 func _check_prefs() -> void:
 	if not prefs.has("auto_gas"):
 		prefs["auto_gas"] = DisplayServer.is_touchscreen_available()
+	if int(prefs.get("geo", 1)) < Tracks.GEO:      # other courses since: the old lap times cannot be beaten or compared
+		_to_new_courses(prefs)
 	prefs.track = clampi(int(prefs.track), 0, Tracks.count() - 1)
 	prefs.cup = clampi(int(prefs.cup), 0, Tracks.CUPS.size() - 1)
 	prefs.speed = clampi(int(prefs.speed), 0, 2)
@@ -159,6 +161,12 @@ func _progress_score(d: Dictionary) -> int:
 ## Two copies of the progress into one: everything won or bought on either device. The settings, and the coins (or what
 ## was spent on one device would come back), are those of the copy that is further.
 func _merge_progress(a: Dictionary, b: Dictionary) -> Dictionary:
+	if int(a.get("geo", 1)) != int(b.get("geo", 1)):      # one of them has times from the old courses
+		var old: Dictionary = (a if int(a.get("geo", 1)) < int(b.get("geo", 1)) else b).duplicate(true)
+		if old.get("geo", 1) != a.get("geo", 1):
+			b = _to_new_courses(old)
+		else:
+			a = _to_new_courses(old)
 	var out: Dictionary = (a if _progress_score(a) >= _progress_score(b) else b).duplicate(true)
 	for d in [a, b]:
 		for key in ["cups", "best", "medals"]:         # the lowest: a place, a time, a medal
@@ -177,6 +185,15 @@ func _merge_progress(a: Dictionary, b: Dictionary) -> Dictionary:
 				if not (out[key] as Array).has(id):
 					out[key].append(id)
 	return out
+
+func _to_new_courses(d: Dictionary) -> Dictionary:
+	d["best"] = {}
+	if int(d.get("track", 0)) == 15:      # that was the Training Ground
+		d["track"] = Tracks.SCHOOL
+	if int(d.get("cup", 0)) >= 1:         # the Wilderness Cup came in after the first
+		d["cup"] = int(d.cup) + 1
+	d["geo"] = Tracks.GEO
+	return d
 
 ## The account's copy is in the file now: read it (a race under way goes on as it is).
 func _on_cloud_progress() -> void:
@@ -383,7 +400,8 @@ func _demo_card() -> void:
 
 ## May this cup be raced? The first one always; the next once you were in the top three of the one before.
 func cup_open(i: int) -> bool:
-	return i <= 0 or cup_place(i - 1) <= 3 or cup_place(i) < 9
+	var key := Tracks.key_cup(i)
+	return key < 0 or cup_place(key) <= 3 or cup_place(i) < 9
 
 ## Best final place in a cup (9 = not finished yet).
 func cup_place(i: int) -> int:
@@ -395,7 +413,7 @@ func start_cup(i: int) -> void:
 		_demo_card()
 		return
 	while not cup_open(i):
-		i -= 1
+		i = Tracks.key_cup(i)
 	prefs.cup = i
 	cup = {"cup": i, "race": 0, "points": [0, 0, 0, 0, 0, 0]}
 	_cup_stage()
@@ -678,6 +696,10 @@ func lesson(b) -> String:
 # host's phone also rides the computer's bikes. While racing each phone sends its bikes every NET_SEND_SEC ("k"). At
 # the end the host's order counts ("fin"). Nothing is stored.
 
+## Added to the course's number on the way: the courses changed shape (Tracks.GEO), and a phone with the old ones
+## then says "newer version" instead of riding through the trees.
+const NET_GEO := (Tracks.GEO - 1) * 100
+
 func online_host(p_track: int) -> void:
 	if tbl == null:
 		return
@@ -713,7 +735,7 @@ func _on_table_started(my_player: int) -> void:
 
 ## Host: a new race for the whole table.
 func _net_new_race(p_track: int) -> void:
-	net_state = {"r": int(Time.get_unix_time_from_system()) % 100000000, "track": p_track, "speed": int(prefs.speed), "n": clampi(tbl.players().size(), 2, ONLINE_MAX), "k": 1 if str(prefs.rule) == "ko" else 0}
+	net_state = {"r": int(Time.get_unix_time_from_system()) % 100000000, "track": p_track + NET_GEO, "speed": int(prefs.speed), "n": clampi(tbl.players().size(), 2, ONLINE_MAX), "k": 1 if str(prefs.rule) == "ko" else 0}
 	_begin("online", p_track)
 	tbl.push_state()
 
@@ -722,13 +744,14 @@ func _on_remote_state(st: Dictionary) -> void:
 		return
 	if my_id >= clampi(int(st.get("n", 2)), 2, ONLINE_MAX):
 		return   # no bike for this seat
-	if int(st.get("track", 0)) >= Tracks.races() or int(st.get("track", 0)) < 0:   # the host's game has courses this one does not know
+	var ti := int(st.get("track", 0)) - NET_GEO
+	if ti >= Tracks.races() or ti < 0:   # the host's game has courses this one does not know, or the ones from before
 		home.hide_home()
-		result.show_lines(tr("Multiplayer"), tr("The host has a newer version. Update the game."), [], "")
+		result.show_lines(tr("Multiplayer"), tr("The host has a newer version. Update the game.") if ti >= 0 else tr("The host has an older version. Ask them to update the game."), [], "")
 		return
-	net_state = {"r": int(st.r), "track": int(st.get("track", 0)), "speed": clampi(int(st.get("speed", 1)), 0, 2), "n": clampi(int(st.get("n", 2)), 2, ONLINE_MAX), "k": int(st.get("k", 0))}
+	net_state = {"r": int(st.r), "track": ti + NET_GEO, "speed": clampi(int(st.get("speed", 1)), 0, 2), "n": clampi(int(st.get("n", 2)), 2, ONLINE_MAX), "k": int(st.get("k", 0))}
 	home.hide_home()
-	_begin("online", int(net_state.track))
+	_begin("online", ti)
 
 ## A guest before the host's race has arrived: the result card says so.
 func _net_wait_screen() -> void:
@@ -808,7 +831,7 @@ func _load_saved_game() -> void:
 	if not (d is Dictionary) or not d.has("points"):
 		start_cup_last()
 		return
-	var ci := clampi(int(d.get("cup", 0)), 0, Tracks.CUPS.size() - 1)
+	var ci := _saved_cup(d)
 	if ci > 0 and HomeKit.demo("throttle"):
 		_demo_card()
 		return
@@ -832,17 +855,25 @@ func _save_game() -> void:
 	if int(cup.race) >= Tracks.CUPS[int(cup.cup)].tracks.size():
 		return
 	var d := cup.duplicate(true)
+	d["cid"] = str(Tracks.CUPS[int(cup.cup)].id)
 	if racing and engine.t > 0.0 and not engine.done:
 		d["snap"] = engine.snapshot()
 		d.snap["track"] = track_i
 		d["helped"] = helped
 	SaveUtil.write(SAVE_PATH, d)
 
+## Which cup a save is about: by its name (saves from before the Wilderness Cup only have the number).
+func _saved_cup(d: Dictionary) -> int:
+	if d.has("cid"):
+		return Tracks.cup_index(str(d.cid))
+	var i := int(d.get("cup", 0))
+	return clampi(i + 1 if i >= 1 else 0, 0, Tracks.CUPS.size() - 1)
+
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
 	if not (d is Dictionary):
 		return ""
-	var c: Dictionary = Tracks.CUPS[clampi(int(d.get("cup", 0)), 0, Tracks.CUPS.size() - 1)]
+	var c: Dictionary = Tracks.CUPS[_saved_cup(d)]
 	return tr(str(c.name)) + "  " + tr("Race %d/%d") % [int(d.get("race", 0)) + 1, c.tracks.size()]
 
 func _play_text() -> String:
@@ -1069,6 +1100,14 @@ func _events() -> void:
 					var word := (tr("Checkpoint %d") % (int(ev[2][0]) + 1)).to_upper()
 					h.say_split(word + "   " + (time_text(engine.t) if gap <= 0.0 else "+%.2f" % gap), GOLD if gap <= 0.0 else Color("ff8a70"))
 					_sfx("tick")
+					if engine.track.way and int(ev[2][0]) == engine.track.checks.size() - 1:
+						h.say(tr("FINAL STRETCH!"), GOLD)
+			"again":
+				if h:                           # practice, one way: back at the gate for another run
+					ghosts.begin()
+					for g in world.ghosts:
+						g.t0 = engine.t
+					world.snap_cameras()
 			"splash":
 				if h:
 					audio.shot("splash", clampf(-14.0 + float(ev[2]) * 0.5, -14.0, 0.0))
@@ -1223,13 +1262,14 @@ func _show_result() -> void:
 			head = tr(str(c.name))
 			var rank := ids.find(0) + 1
 			var ci := int(cup.cup)
-			var next_was := ci + 1 < Tracks.CUPS.size() and cup_open(ci + 1)
+			var shut := range(Tracks.CUPS.size()).filter(func(i): return not cup_open(i))
 			prefs.cups[str(c.id)] = mini(cup_place(ci), rank)
 			save_prefs()
 			if cloud and cloud.has_method("report_completion"):
 				cloud.report_completion(range(Tracks.CUPS.size()).filter(func(i): return cup_place(i) <= 3).size(), Tracks.CUPS.size())
-			if ci + 1 < Tracks.CUPS.size() and not next_was and cup_open(ci + 1):
-				lines.append({"place": 0, "id": -1, "text": tr("%s is open") % tr(str(Tracks.CUPS[ci + 1].name))})
+			for i in shut:
+				if cup_open(i):
+					lines.append({"place": 0, "id": -1, "text": tr("%s is open") % tr(str(Tracks.CUPS[i].name))})
 			note = [tr("GOLD TROPHY!"), tr("SILVER TROPHY!"), tr("BRONZE TROPHY!")][rank - 1] if rank <= 3 else ""
 			if rank <= 3:
 				trophy = "cup_%s_%s" % [c.id, ["gold", "silver", "bronze"][rank - 1]]

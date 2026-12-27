@@ -9,12 +9,13 @@ maker, race or rider is ever named.
 ## Files (`scripts/games/throttle/`)
 | File | What |
 |---|---|
-| `throttle_tracks.gd` | 16 courses as DATA (control points with heights, features, surfaces, theme) + `build()`; `SURF` (11 grounds), `CUPS` (6), `GOLD` medal times; ground height everywhere: `ground / at / surface / spread` |
+| `throttle_tracks.gd` | 19 courses as DATA: 11 laps, 8 one-way (A to B) (control points with heights, features, surfaces, theme) + `build()`; `SURF` (11 grounds), `CUPS` (7), `GOLD` medal times; ground height everywhere: `ground / at / surface / spread` |
 | `throttle_engine.gd` | the race, pure logic, no nodes: jumps, landing, tricks, nitro, surfaces, crashes, computer riders, Knockout, practice, online messages, `snapshot / restore` |
 | `throttle_world.gd` | the 3D scene, `BikeView` (springs, lean, rider poses and tricks, dust / clods / spray), cameras, `quality` |
 | `throttle_land.gd` | the trail and the land round it: a height field with a shader that knows metre by metre what the ground is; water, lava |
 | `throttle_scenery.gd` / `throttle_shapes.gd` | trees, rocks, banners, hay, fans by theme / mesh helpers |
-| `throttle_bikes.gd` | 8 bikes, 9 riders, paints, all built in code |
+| `throttle_plants.gd` | firs, trees, bushes, palms, ferns, grass and boulders built in code: flat cards with one grey leaf picture (`art/leaves.webp`), three levels of detail, one shared material with wind |
+| `throttle_bikes.gd` | 8 bikes, 9 riders, paints; round pieces (helmet, body, limbs, plastics, engine) are sculpted by `tools/throttle_models.py` into `models/parts.bin`, the rest is built in code |
 | `throttle_fx.gd` / `throttle_audio.gd` | sky, air, confetti / engines, dirt, mud, water, wind |
 | `throttle_game.gd` | modes, input (Pad, keys, split-screen touch), saving, stats, online, reviews |
 | `throttle_hud.gd` / `throttle_result.gd` | race screen / card after it |
@@ -29,26 +30,42 @@ maker, race or rider is ever named.
 - **Tricks** (`TRICKS`): slide button in the air, plus a direction. Unfinished at the landing = a crash. Points fill the nitro.
 - **Features** (`feat_h`): roll, table, mega, double, whoops, drop, step, gap, rocks, log, stream, lava. `build()` moves each to the
   straightest free spot near where it is written. Streams are `FORD` deep: over the axles, under the engine.
+- **One-way courses** (pack v2, owner 2026-12-27: "it can be a one way, point a to point b race ... in the wilderness, more rugged
+  terrain, tighter tracks"): `Tracks.one_way(ti)`; `tr.way`, `tr.fin` = the finish sample, `tr.end` = where the trail stops. One run instead
+  of laps, checkpoints "n / 5", "m to go". The land is still a closed ring; the piece from `end` back to the start is never drawn or ridden.
+  Knockout there: four go out at checkpoints, the last two ride to the finish. Drawn by `tools/throttle_routes.py`.
+- **Tight trails**: `tr.tight` courses are 4.6-6.2 m wide (`hw` per metre), with cut banks and marker stakes instead of tape.
+- **`GEO`**: raise it when a course changes shape: saved races of another `GEO` are refused, best times reset once, and online track numbers
+  carry `NET_GEO` so an old phone says "newer version" instead of racing on other ground.
 - **Surfaces**: `SURF` grip / top speed / drag; some cover only part of the width, so there is a dry line to find.
 - **Practice** always runs at class 1, or lap times could not be compared. `GOLD` = the computer's best lap plus 2%
-  (`test_throttle.gd -- --tracks=0-15 --laps`): **measure again after any change to a course or to the physics**.
-- **Training Ground** (course 15, `SCHOOL`): practice only; `lesson()` says what to do just before it is needed.
+  (`test_throttle.gd -- --tracks=0-18 --laps`): **measure again after any change to a course or to the physics**.
+- **Training Ground** (the last course, `SCHOOL`): practice only; `lesson()` says what to do just before it is needed.
 - **Online**: Road Rage's way (docs/claude/road-rage.md "Online"): every phone runs the whole race, sends its own bikes 5 times a
   second, host rides the computer's; the first guest takes over if the host leaves.
   Knockout: one phone judges (`_judge`, 0.35 s grace, by line-crossing time) and sends the list of who is out (`ko_log`).
   The order on the result card is fixed at the end of the race; guests take the host's (`fin`).
 - **Money**: free tier (`"free": true`); help = "Full Nitro". Coins are won by playing, never sold. Bikes only look different.
 
+## Look (pack v2)
+- **Triangles must face the light**: the renderer turns the normal of a face laid the wrong way round, so it is lit from behind. In v1 the
+  whole trail lay upside down and never got any sun. `Fx.sunny(mesh)` lays faces right; use it for every mesh made by hand.
+- **Weak graphics (quality 1: phones, the owner's Intel UHD 600)**: light bike and rider models in races (the fine ones only in Garage and
+  Shop), shadows thrown by a rough copy (`stand_in`), far plants of a few cards. `tools/probe_throttle.gd` says what each part of the picture
+  costs; `tools/look_throttle.gd ... ride:15 20 fps weak` = a frame's time. 2026-12-27 on the UHD 600: v1 25-28 ms, v2 about 32 ms on the fullest course.
+- Skull mode lifts dark earth colours to a floor (`_palette`), or brown country goes black.
+
 ## Tests (APPDATA on an empty folder)
-- `tools/test_throttle.gd`: `--geo` (courses), `--rest` (rules), `--tracks=a-b` (full races), `--laps`.
+- `tools/test_throttle.gd`: `--geo` (courses), `--rest` (rules), `--oneway` (A to B races), `--class=0..2`, `--tracks=a-b` (full races), `--laps`.
 - `tools/test_throttle_flow.gd`: cups, resume, practice, shop, sync. `tools/test_throttle_online.gd`: three phones.
-- Pictures: `tools/shot_throttle.gd`; menus `hub.py contact-sheet throttle`. Env: `THR_QUALITY=0..2`, `THR_TOUCH=1`,
+- Pictures: `tools/shot_throttle.gd`; races at given seconds and close-ups of riders `tools/look_throttle.gd`; menus `hub.py contact-sheet throttle`. Env: `THR_QUALITY=0..2`, `THR_TOUCH=1`,
   `THR_TRACK`, `THR_SECS`.
 - Menu pictures `games/throttle/pics/` are photos of the game: `tools/bake_throttle.gd` (run again when a course, bike or
-  trophy changes). Sounds: `tools/throttle_sounds.py`. Detail pictures: `tools/throttle_art.py`.
+  trophy changes). Sounds: `tools/throttle_sounds.py`. Detail pictures: `tools/throttle_art.py`, leaves `tools/throttle_leaves.py`.
 
 ## Not built
 - Hub tile and preview pictures and a painted Landing (prompts ready in `games/throttle/ART_REQUESTS.md`); until then the
   Landing is a photo of the game.
 - World-best ghosts (Road Rage has them; they need a server table), hidden shortcuts, a second gamepad for player 2.
+- 18 of the old scenery models in `games/throttle/models/` are no longer used (the plants replaced them); still in the pack.
 - Not hand-played, not phone-tested.

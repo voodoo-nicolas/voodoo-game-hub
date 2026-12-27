@@ -11329,6 +11329,28 @@
    "processed_by": "Claude Code"
   },
   {
+   "file": "games/throttle/art/leaves.webp",
+   "what": "Throttle plants: one grey picture with a fir branch, a spray of leaves, a frond and bark (textures only, shrunk, colour removed)",
+   "source": "Ultimate Stylized Nature (owner's copy D:/dev/3d/quaternius/ultimatestylizednature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_ultimatestylizednature_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatestylizednature.html",
+   "date": "2026-12-27",
+   "processed_by": "tools/throttle_leaves.py"
+  },
+  {
+   "file": "games/throttle/models/parts.bin",
+   "what": "Throttle: sculpted parts of riders and bikes (helmet, body, limbs, plastics, engine)",
+   "source": "made by code: tools/throttle_models.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-27",
+   "processed_by": "Claude Code"
+  },
+  {
    "file": "games/throttle/art/",
    "what": "Throttle detail pictures: trail, ground, a sky of clouds (3 files, painted by code)",
    "source": "painted by code: tools/throttle_art.py",

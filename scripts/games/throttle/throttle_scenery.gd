@@ -7,6 +7,7 @@ extends RefCounted
 
 const Tracks = preload("res://scripts/games/throttle/throttle_tracks.gd")
 const Fx = preload("res://scripts/games/throttle/throttle_fx.gd")
+const Plants = preload("res://scripts/games/throttle/throttle_plants.gd")
 
 var w
 var l
@@ -29,10 +30,18 @@ func build(world) -> void:
 		"snow": _snow()
 		"volcano": _volcano()
 		"arena": _arena()
+		"wild": _wild()
+	if tr.theme not in ["wild", "arena"]:
+		_stones(2, 0.42, 420, -1.8, 5.0, 0.4, 1.7, 2.4, 0.6)
 	_start()
+	if tr.way:
+		_gate(int(tr.fin), "FINISH", false)
 	_jumps()
 	_bends()
-	_tape()
+	if tr.tight:
+		_ribbons()
+	else:
+		_tape()
 	_checks()
 	if tr.theme != "arena":
 		_fans()
@@ -45,12 +54,12 @@ func _spots(count: int, near: float, far_: float, lo: float, hi: float, steep: f
 	var n: int = tr.n
 	var limit: float = tr.limit
 	var tries := 0
-	count = int(count * many)
+	count = int(count * many * (clampf(n / 1500.0, 1.0, 1.7) if opts.get("long", true) else 1.0))
 	while got.size() < count and tries < count * 6:
 		tries += 1
 		var i := rng.randi() % n
 		var u := rng.randf()
-		var off := limit + lerpf(near, far_, u * u if opts.get("close", true) else u)
+		var off := float(tr.lim[i]) + lerpf(near, far_, u * u if opts.get("close", true) else u)
 		var s := -1.0 if rng.randf() < 0.5 else 1.0
 		var c: Vector3 = tr.pos[i]
 		var rt: Vector2 = tr.right[i]
@@ -67,6 +76,28 @@ func _spots(count: int, near: float, far_: float, lo: float, hi: float, steep: f
 	got.sort_custom(func(a, b): return a[0] < b[0])
 	return got.map(func(q): return q[1])
 
+## Plants of our own making (throttle_plants.gd): `make` gives the mesh for a seed and a fullness; `kinds` different ones.
+func _grow(make: Callable, kinds: int, count: int, near: float, far_: float, lo: float, hi: float, steep: float = 0.7, opts: Dictionary = {}) -> void:
+	for k in kinds:
+		var full: ArrayMesh = make.call(11 + k * 7, 1.0)
+		var light = [make.call(11 + k * 7, 0.45), make.call(11 + k * 7, 0.1)] if opts.get("far", true) else null
+		w._place(full, null, _spots(count / kinds, near, far_, lo, hi, steep, opts), w._leaf_mat, light, 10, bool(opts.get("shade", false)))
+
+## Grass along the edge of the trail, thick where the camera is.
+func _meadow(count: int, h: float, col: Color, blooms: Array = [], far_: float = 11.0) -> void:
+	var kinds := 3
+	for k in kinds:
+		var mesh := Plants.grass(31 + k, h, 1.0, [9, 15, 20][w.quality], col.lightened(0.05 * (k - 1)), blooms[k % blooms.size()] if k < blooms.size() else null)
+		w._place(mesh, null, _spots(count / kinds, -1.8 if tr.tight else -2.6, far_, 0.75, 1.5, 0.95, {"sink": 0.02}), w._leaf_mat)
+
+## Boulders, `kinds` different shapes, `h` metres big.
+func _stones(kinds: int, h: float, count: int, near: float, far_: float, lo: float, hi: float, steep: float = 1.4, flat_: float = 0.8) -> void:
+	for k in kinds:
+		var sd := 5 + k * 13 + int(h * 3.0)
+		var a: Color = (w.pal.rock1 as Color).darkened(dim)
+		var b: Color = (w.pal.rock2 as Color).darkened(dim)
+		w._place(Plants.rock(sd, h, a, b, flat_), null, _spots(count / kinds, near, far_, lo, hi, steep, {"sink": h * 0.22}), w._stone_mat, Plants.rock(sd, h, a, b, flat_, 1), 10)
+
 func _put(names: Array, h: float, count: int, near: float, far_: float, lo: float, hi: float, steep: float = 0.6, leaf = null, opts: Dictionary = {}) -> void:
 	for name in names:
 		var st: SurfaceTool = w.new_st()
@@ -75,28 +106,61 @@ func _put(names: Array, h: float, count: int, near: float, far_: float, lo: floa
 
 # ---------- the countries ----------
 
+func _firs(leaf: Color, trunk: Color, h: float, wide: float, snow: float = 0.0) -> Callable:
+	return func(sd: int, full: float) -> ArrayMesh: return Plants.fir(sd, h, wide, leaf, trunk, full, snow)
+
+func _trees(leaf: Color, trunk: Color, h: float, slim: bool = false) -> Callable:
+	return func(sd: int, full: float) -> ArrayMesh: return Plants.tree(sd, h, leaf, trunk, full, slim)
+
+func _shrubs(leaf: Color, h: float) -> Callable:
+	return func(sd: int, full: float) -> ArrayMesh: return Plants.bush(sd, h, leaf, full)
+
+func _ferns(leaf: Color, h: float) -> Callable:
+	return func(sd: int, full: float) -> ArrayMesh: return Plants.fern(sd, h, leaf, full)
+
 func _forest() -> void:
-	var stone: Color = (w.pal.rock1 as Color).lightened(0.12)
-	var fir := Color("2f7a45")
-	_put(["PineTree_1", "PineTree_3"], 9.0, 620, 1.5, 95.0, 0.7, 1.5, 0.75, fir)
-	_put(["PineTree_3"], 13.0, 120, 6.0, 110.0, 0.9, 1.4, 0.8, fir.darkened(0.12))
-	_put(["BirchTree_1", "CommonTree_2"], 7.5, 150, 2.0, 60.0, 0.8, 1.3, 0.45, Color("7fb23c"))
-	_put(["Bush_1", "Plant_1"], 1.3, 260, 0.4, 26.0, 0.6, 1.3, 0.7, Color("4a9a3c"))
-	_put(["Grass", "Flowers"], 0.6, 460, -1.6, 14.0, 0.7, 1.4, 0.7, Color("6fae3e"), {"sink": 0.05})
-	_put(["Rock_Moss_3", "Rock_2"], 1.8, 130, 0.8, 60.0, 0.5, 2.6, 1.2, stone, {"sink": 0.5})
-	_put(["TreeStump", "WoodLog"], 0.9, 50, 0.8, 30.0, 0.8, 1.3, 0.4)
+	var bark := Color("6a4a32")
+	_grow(_firs(Color("2f7440"), bark, 11.0, 2.7), 2, 640, 2.1, 95.0, 0.7, 1.5, 0.8, {"shade": true})
+	_grow(_firs(Color("235c3a"), bark, 15.0, 3.1), 2, 260, 4.0, 110.0, 0.8, 1.4, 0.85)
+	_grow(_trees(Color("86b53c"), Color("d9d4c8"), 8.5, true), 1, 110, 1.6, 55.0, 0.8, 1.3, 0.5)
+	_grow(_trees(Color("5f9a36"), bark, 8.5), 1, 110, 2.4, 60.0, 0.8, 1.4, 0.5)
+	_grow(_shrubs(Color("4f9a3a"), 1.3), 2, 260, 0.4, 24.0, 0.6, 1.4, 0.8)
+	_grow(_ferns(Color("5aa63e"), 0.8), 1, 240, 0.1, 16.0, 0.6, 1.3, 0.8)
+	_meadow(3600, 0.42, Color("6fa03a"), [Color("f4f0e0"), Color("ffd23f"), Color("b48ae0")])
+	_stones(3, 1.8, 190, 0.5, 50.0, 0.3, 2.4)
+	_put(["TreeStump", "WoodLog"], 0.9, 70, 0.8, 30.0, 0.8, 1.3, 0.5)
 	_logpiles()
 	if tr.index != Tracks.SCHOOL:
 		_arches("wood")
 	_cabin(0.38, Color("7a4e2c"), Color("8a3a2a"), false)
 
+## Late autumn high in the north: golden larches between dark firs, red bushes, grey granite. No people, hardly a sign.
+func _wild() -> void:
+	var bark := Color("5f4a3a")
+	_grow(_firs(Color("28563a"), bark, 13.0, 2.5), 2, 620, 2.0, 95.0, 0.7, 1.5, 0.95, {"shade": true})
+	_grow(_firs(Color("d79a2c"), bark, 11.0, 2.4), 2, 420, 1.8, 90.0, 0.7, 1.4, 0.9, {"shade": true})
+	_grow(_trees(Color("e0b23a"), Color("e2ddd2"), 8.0, true), 1, 150, 1.2, 50.0, 0.8, 1.3, 0.7)
+	_grow(_shrubs(Color("a8402a"), 1.1), 1, 220, 0.2, 26.0, 0.5, 1.4, 1.0)
+	_grow(_shrubs(Color("b98a30"), 1.2), 1, 160, 0.2, 26.0, 0.5, 1.3, 1.0)
+	_grow(_ferns(Color("b8823a"), 0.75), 1, 260, 0.0, 14.0, 0.6, 1.3, 0.9)
+	_meadow(4200, 0.5, Color("b0984a"), [Color("e8d9a0")])
+	_stones(3, 2.4, 460, 0.3, 60.0, 0.25, 2.6, 2.4)
+	_stones(2, 6.5, 80, 4.0, 80.0, 0.6, 1.7, 2.4, 1.1)
+	_stones(2, 0.5, 700, -1.6, 5.0, 0.4, 1.6, 2.4, 0.6)
+	_put(["TreeStump", "WoodLog"], 0.9, 100, 0.5, 24.0, 0.8, 1.4, 0.7)
+	_put(["CommonTree_Dead_2"], 6.5, 40, 1.4, 50.0, 0.7, 1.3, 0.8)
+	_arches("wood")
+	_cabin(0.52, Color("6a4830"), Color("4a4f45"), false)
+
 func _desert() -> void:
-	var stone: Color = (w.pal.rock1 as Color).lightened(0.12)
-	_put(["Cactus_1", "Cactus_3"], 4.2, 170, 1.2, 80.0, 0.6, 1.4, 0.5, Color("5f9a45"))
-	_put(["Rock_2", "Rock_5"], 2.6, 220, 0.8, 85.0, 0.4, 2.8, 1.4, stone, {"sink": 0.5})
-	_put(["Grass"], 0.6, 260, -1.4, 30.0, 0.6, 1.3, 0.6, Color("c9a24a"), {"sink": 0.05})
-	_put(["Bush_1"], 1.0, 110, 0.6, 40.0, 0.6, 1.2, 0.6, Color("a08a3c"))
-	_put(["CommonTree_Dead_2"], 5.0, 26, 3.0, 50.0, 0.7, 1.2, 0.4)
+	_put(["Cactus_1", "Cactus_3"], 4.2, 190, 0.9, 80.0, 0.6, 1.4, 0.6, Color("5f9a45"))
+	_stones(3, 2.6, 380, 0.4, 85.0, 0.25, 2.6, 1.8)
+	_stones(3, 1.3, 460, -0.6, 20.0, 0.4, 2.2, 2.4, 0.75)
+	_stones(2, 6.0, 90, 5.0, 60.0, 0.7, 1.9, 2.4, 1.0)
+	_grow(_shrubs(Color("a8964a"), 0.9), 2, 420, 0.0, 34.0, 0.5, 1.4, 1.0)
+	_grow(_ferns(Color("b9a24e"), 0.7), 1, 200, 0.0, 16.0, 0.6, 1.3, 1.0)
+	_meadow(1500, 0.45, Color("d0ac58"), [], 20.0)
+	_put(["CommonTree_Dead_2"], 5.0, 40, 2.0, 50.0, 0.7, 1.2, 0.5)
 	if tr.id != "dunes":
 		_arches("rock")
 	if tr.id == "oldmine":
@@ -104,30 +168,30 @@ func _desert() -> void:
 	_pillars()
 
 func _jungle() -> void:
-	var stone: Color = (w.pal.rock1 as Color).lightened(0.12)
-	_put(["PalmTree_1", "PalmTree_3"], 9.0, 260, 1.6, 70.0, 0.7, 1.4, 0.7, Color("3f9a3a"))
-	_put(["Willow_2", "CommonTree_2"], 11.0, 260, 3.0, 90.0, 0.8, 1.5, 0.75, Color("2f7f38"))
-	_put(["Plant_1", "Plant_3"], 1.7, 420, -0.4, 26.0, 0.6, 1.6, 0.8, Color("45a83c"))
-	_put(["Bush_1"], 1.7, 200, 0.6, 40.0, 0.7, 1.5, 0.8, Color("2f8a3a"))
-	_put(["Grass", "Flowers"], 0.7, 380, -1.5, 14.0, 0.8, 1.5, 0.7, Color("5fae3a"), {"sink": 0.05})
-	_put(["Rock_Moss_3"], 2.4, 130, 0.8, 60.0, 0.5, 2.4, 1.3, stone, {"sink": 0.5})
+	var palms := func(sd: int, full: float) -> ArrayMesh: return Plants.palm(sd, 10.0, Color("4fa83c"), Color("8a6c4a"), full)
+	_grow(palms, 3, 380, 1.0, 70.0, 0.7, 1.35, 0.85, {"shade": true})
+	_grow(_trees(Color("3a8a38"), Color("5a4634"), 13.0), 2, 330, 2.6, 90.0, 0.8, 1.5, 0.85)
+	_grow(_ferns(Color("52b040"), 1.2), 2, 620, -0.3, 26.0, 0.6, 1.5, 0.95)
+	_grow(_shrubs(Color("2f8f3c"), 1.7), 2, 320, 0.4, 40.0, 0.7, 1.5, 0.95)
+	_meadow(2800, 0.5, Color("5fae3a"), [Color("ff6a8a"), Color("ffd23f")])
+	_stones(3, 2.4, 170, 0.5, 60.0, 0.35, 2.2, 1.6)
 	_arches("wood")
 	_temple()
 
 func _snow() -> void:
-	var stone: Color = (w.pal.rock1 as Color).lightened(0.12)
-	_put(["PineTree_Snow_1", "PineTree_Snow_3"], 9.0, 520, 1.6, 95.0, 0.7, 1.5, 0.75, Color("2f6a5a"))
-	_put(["PineTree_1"], 8.0, 110, 2.0, 80.0, 0.7, 1.3, 0.7, Color("2f6a5a"))
+	var bark := Color("5a463a")
+	_grow(_firs(Color("2c6450"), bark, 11.0, 2.8, 0.85), 2, 560, 2.5, 95.0, 0.7, 1.5, 0.85, {"shade": true})
+	_grow(_firs(Color("26584a"), bark, 13.0, 2.7, 0.35), 2, 260, 2.8, 90.0, 0.7, 1.3, 0.85)
 	_put(["BirchTree_Dead_Snow_1"], 6.0, 60, 2.0, 50.0, 0.7, 1.2, 0.5)
-	_put(["Rock_Snow_2"], 2.4, 160, 0.8, 80.0, 0.5, 2.8, 1.4, stone, {"sink": 0.5})
-	_put(["Bush_Snow_1", "WoodLog_Snow"], 1.1, 120, 0.6, 30.0, 0.6, 1.2, 0.6, Color("4a7a60"))
+	_stones(3, 2.4, 260, 0.4, 80.0, 0.3, 2.6, 1.8)
+	_put(["Bush_Snow_1", "WoodLog_Snow"], 1.1, 150, 0.4, 30.0, 0.6, 1.2, 0.7, Color("4a7a60"))
+	_meadow(700, 0.38, Color("b8a878"), [], 8.0)
 	_arches("ice")
 	_cabin(0.3, Color("6a4428"), Color("f2f6fb"), true)
 	_cabin(0.72, Color("7a5030"), Color("f2f6fb"), true)
 
 func _volcano() -> void:
-	var stone: Color = (w.pal.rock1 as Color).lightened(0.12)
-	_put(["Rock_2", "Rock_5"], 2.6, 260, 0.8, 90.0, 0.4, 3.0, 1.6, stone, {"sink": 0.5})
+	_stones(3, 2.6, 460, 0.4, 90.0, 0.25, 2.9, 2.0)
 	_put(["CommonTree_Dead_2"], 6.0, 130, 1.8, 70.0, 0.6, 1.3, 0.6)
 	_spires()
 	_arches("rock")
@@ -142,9 +206,13 @@ func _frame(i: int, d: float = 0.0, lift: float = 0.0) -> Transform3D:
 
 ## The start: a blown-up arch over the line, a chequered strip on the ground, tents and vans in the paddock.
 func _start() -> void:
+	_gate(0, "THROTTLE", true)
+	_paddock()
+
+func _gate(i0: int, text: String, lamps: bool) -> void:
 	var st: SurfaceTool = w.new_st()
 	var gl: SurfaceTool = w.new_st()
-	var hw: float = float(tr.limit) + 0.4
+	var hw: float = float(tr.lim[i0]) + 0.4
 	var hi := 7.6
 	var c1 := Color("ff5a1a") if not w._voodoo() else Color("5a1a8a")
 	var c2 := Color("1d1f27")
@@ -161,12 +229,12 @@ func _start() -> void:
 	w.rbox(st, w.at(0, hi - 1.9, 0), Vector3(hw * 1.25, 1.9, 0.5), c2, 0.2)
 	w.box(gl, w.at(0, hi - 0.92, 0), Vector3(hw * 1.2, 0.09, 0.54), w._neon() * 0.62)
 	w.box(gl, w.at(0, hi - 2.88, 0), Vector3(hw * 1.2, 0.09, 0.54), w._neon() * 0.62)
-	var xf := _frame(0)
+	var xf := _frame(i0)
 	w._mesh(st, w._lit).transform = xf
 	w._mesh(gl, w._glow).transform = xf
-	w.word("THROTTLE", xf * w.at(0, hi - 1.9, 0.3), 1.5, Color.WHITE)
+	w.word(w.tr(text), xf * w.at(0, hi - 1.9, 0.3), 1.5, Color.WHITE)
 	# the lamps of the gate
-	for k in 3:
+	for k in 3 if lamps else 0:
 		var m: StandardMaterial3D = w._glow.duplicate()
 		m.vertex_color_use_as_albedo = false
 		m.albedo_color = Color(0.16, 0.05, 0.05)
@@ -178,17 +246,19 @@ func _start() -> void:
 		w.start_lamps.append(m)
 	var ch: SurfaceTool = w.new_st()
 	var cols := 14
-	var cw: float = float(tr.width) / cols
+	var cw: float = float(tr.hw[i0]) * 2.0 / cols
 	for a in cols:
 		for b in 2:
-			var d0: float = -float(tr.half) + a * cw
+			var d0: float = -float(tr.hw[i0]) + a * cw
 			var z := b * 0.7
 			var q := []
 			for p in [[d0, z], [d0 + cw, z], [d0 + cw, z + 0.7], [d0, z + 0.7]]:
-				q.append(Tracks.at(tr, float(p[1]) / float(tr.step), float(p[0])) + Vector3(0, 0.035, 0))
+				q.append(Tracks.at(tr, i0 + float(p[1]) / float(tr.step), float(p[0])) + Vector3(0, 0.035, 0))
 			w.quad(ch, q[0], q[1], q[2], q[3], Color("f4f4f4") if (a + b) % 2 == 0 else Color("16171c"), Vector3.UP)
 	w._mesh(ch, w._lit).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# the paddock
+
+## Tents and vans round the start.
+func _paddock() -> void:
 	if tr.theme == "arena":
 		return
 	var spots: Array = []
@@ -196,7 +266,7 @@ func _start() -> void:
 		for s in [-1.0, 1.0]:
 			var c: Vector3 = tr.pos[posmod(i, int(tr.n))]
 			var rt: Vector2 = tr.right[posmod(i, int(tr.n))]
-			var off: float = float(tr.limit) + 8.5 + rng.randf() * 3.0
+			var off: float = float(tr.lim[posmod(i, int(tr.n))]) + 8.5 + rng.randf() * 3.0
 			var x: float = c.x + rt.x * s * off
 			var z: float = c.z + rt.y * s * off
 			if l.inside(x, z) and l.away(x, z) > float(tr.limit) + 6.0 and l.slope(x, z) < 0.35 and l.height(x, z) > l.sea + 0.5:
@@ -216,7 +286,7 @@ func _start() -> void:
 		for k in spots.size():
 			if k % 4 == v:
 				mine.append(spots[k])
-		w._place(t, null, mine, null, far.commit())
+		w._place(t, null, mine, null, Fx.sunny(far.commit()))
 
 func _tent(st: SurfaceTool, col: Color, plain: bool = false) -> void:
 	var c := col.darkened(dim)
@@ -257,11 +327,13 @@ func _van(st: SurfaceTool, col: Color, plain: bool = false) -> void:
 func _jumps() -> void:
 	var sets := {}
 	for f in tr.feats:
-		var col: Color = {"mega": Color("ff3a2e"), "double": Color("ff3a2e"), "table": Color("ff9a1e"), "drop": Color("ff9a1e"), "stream": Color("2f9aff"), "lava": Color("ff3a2e")}.get(f.kind, Color("ffd21e"))
-		var lip: float = {"table": 9.0, "mega": 13.0, "double": 8.0, "drop": 22.0, "stream": 1.0, "lava": 9.0}.get(f.kind, 1.0)
+		var col: Color = {"mega": Color("ff3a2e"), "double": Color("ff3a2e"), "table": Color("ff9a1e"), "drop": Color("ff9a1e"), "ledge": Color("ff3a2e"), "stream": Color("2f9aff"), "lava": Color("ff3a2e")}.get(f.kind, Color("ffd21e"))
+		if tr.tight and f.kind in ["rocks", "log", "roll", "whoops"]:
+			continue                              # out here nobody plants a flag for that
+		var lip: float = {"table": 9.0, "mega": 13.0, "double": 8.0, "drop": 22.0, "stream": 1.0, "lava": 9.0, "kicker": 6.0, "ledge": 5.0}.get(f.kind, 1.0)
 		var i := int(f.i) + int(lip / float(tr.step))
 		for s in [-1.0, 1.0]:
-			var xf := _frame(i, s * (float(tr.half) + 1.0))
+			var xf := _frame(i, s * (float(tr.hw[posmod(i, int(tr.n))]) + 1.0))
 			xf.basis = xf.basis * Basis(Vector3.UP, 0.0 if s > 0.0 else PI)
 			if not sets.has(col):
 				sets[col] = []
@@ -289,18 +361,18 @@ func _bends() -> void:
 	var last := -99
 	for i in range(6, int(tr.n) - 6):
 		var c: float = tr.curv[i]
-		if absf(c) < 1.0 / 46.0 or tr.open[i] == 1:
+		if absf(c) < (1.0 / 17.0 if tr.tight else 1.0 / 46.0) or tr.open[i] == 1:
 			continue
 		var out := -signf(c)
-		if i % 2 == 0:
-			var xf := _frame(i, out * (float(tr.limit) + 0.5), 0.0)
+		if i % 2 == 0 and not tr.tight:
+			var xf := _frame(i, out * (float(tr.lim[i]) + 0.5), 0.0)
 			xf.basis = xf.basis * Basis(Vector3.UP, rng.randf_range(-0.12, 0.12))
 			bales.append(xf)
 			if rng.randf() < 0.3:
 				bales.append(Transform3D(xf.basis * Basis(Vector3.UP, rng.randf_range(-0.3, 0.3)), xf.origin + Vector3(0, 0.78, 0)))
-		if i - last > 11:
+		if i - last > (16 if tr.tight else 11):
 			last = i
-			var q := _frame(i, out * (float(tr.limit) + 1.9))
+			var q := _frame(i, out * (float(tr.lim[i]) + 1.9))
 			var td: Vector2 = tr.dir[i]
 			var rt: Vector2 = tr.right[i]
 			var look := Vector3(td.x - rt.x * out * 0.9, 0, td.y - rt.y * out * 0.9).normalized()
@@ -333,7 +405,6 @@ func _tape() -> void:
 	var n: int = tr.n
 	var st: SurfaceTool = w.new_st()
 	var count := 0
-	var edge: float = float(tr.limit) + 0.15
 	var tint := [Color("e5322a").darkened(dim), Color("f6f6f6").darkened(dim)] if tr.theme != "snow" else [Color("ff7a14").darkened(dim), Color("23252c")]
 	var flush := func() -> void:
 		if count > 0:
@@ -351,8 +422,8 @@ func _tape() -> void:
 					continue                              # the bales stand there
 				if fposmod(sin(floor(i / 40.0) * 12.99 + s * 3.0) * 43758.5, 1.0) < 0.3 and tr.lift[i] == 0.0:
 					continue                              # a gap: people cross here
-				var a := Tracks.at(tr, i, s * edge)
-				var b := Tracks.at(tr, j, s * edge)
+				var a := Tracks.at(tr, i, s * (float(tr.lim[i]) + 0.15))
+				var b := Tracks.at(tr, j, s * (float(tr.lim[j]) + 0.15))
 				w.rod(st, a - Vector3(0, 0.4, 0), a + Vector3(0, 1.0, 0), 0.035, Color("e8e2d0").darkened(dim), 4)
 				var sag := (a + b) / 2.0 + Vector3(0, 0.76, 0)
 				for part in [[a + Vector3(0, 0.88, 0), sag, 0], [sag, b + Vector3(0, 0.88, 0), 1]]:
@@ -365,11 +436,30 @@ func _tape() -> void:
 				count += 1
 			flush.call()
 
+## Out in the wild the way is marked by a ribbon on a stake now and then, and the odd paint mark on a stone.
+func _ribbons() -> void:
+	var xfs: Array = []
+	var i := 30
+	while i < int(tr.fin):
+		if tr.open[i] == 0:
+			var bend: float = tr.curv[i]
+			var s := -signf(bend) if absf(bend) > 0.02 else (1.0 if rng.randf() < 0.5 else -1.0)
+			var xf := _frame(i, s * (float(tr.lim[i]) - 0.2))
+			xf.basis = xf.basis * Basis(Vector3.UP, rng.randf_range(-0.5, 0.5)) * Basis(Vector3.BACK, rng.randf_range(-0.1, 0.1))
+			xfs.append(xf)
+		i += rng.randi_range(14, 26)
+	var st: SurfaceTool = w.new_st()
+	var tint := Color("ff6a14") if tr.theme != "volcano" else Color("4fe0ff")
+	w.rod(st, Vector3(0, -0.4, 0), Vector3(0.03, 1.15, 0), 0.03, Color("8a6a48").darkened(dim), 5)
+	w.quad(st, Vector3(0.03, 1.05, 0), Vector3(0.42, 0.98, 0.10), Vector3(0.40, 0.90, 0.12), Vector3(0.03, 0.96, 0), tint.darkened(dim * 0.5), Vector3(0, 0.3, 1))
+	w.quad(st, Vector3(0.03, 1.0, 0), Vector3(0.24, 0.70, -0.06), Vector3(0.17, 0.66, -0.06), Vector3(0.0, 0.93, 0), tint.darkened(0.12 + dim * 0.5), Vector3(0, 0.3, 1))
+	w._place(st, null, xfs)
+
 ## A cloth banner over the trail at each checkpoint.
 func _checks() -> void:
 	for k in tr.checks.size():
 		var xf := _frame(int(tr.checks[k]))
-		var hw: float = float(tr.limit) + 0.3
+		var hw: float = float(tr.lim[int(tr.checks[k])]) + 0.3
 		var st: SurfaceTool = w.new_st()
 		for sx in [-hw, hw]:
 			w.rod(st, Vector3(sx, -1.0, 0), Vector3(sx, 7.2, 0), 0.13, Color("d9dee6").darkened(dim), 8)
@@ -383,7 +473,7 @@ func _checks() -> void:
 				w.quad(st, prev, p, p - Vector3(0, 1.35, 0), prev - Vector3(0, 1.35, 0), cloth.lightened(0.06 * (q % 2)).darkened(dim * 0.5), Vector3(0, 0.3, 1))
 			prev = p
 		w._mesh(st, w._lit).transform = xf
-		w.word("%d / 3" % (k + 1), xf * w.at(0, 5.85, 0.3), 0.95, Color.WHITE)
+		w.word("%d / %d" % [k + 1, tr.checks.size()], xf * w.at(0, 5.85, 0.3), 0.95, Color.WHITE)
 
 func _fans() -> void:
 	var groups: Array = [[], [], []]
@@ -391,12 +481,14 @@ func _fans() -> void:
 	var near_jump := PackedByteArray()
 	near_jump.resize(n)
 	for f in tr.feats:
-		if f.kind in ["table", "mega", "double", "drop", "stream"]:
+		if tr.tight and rng.randf() > (0.0 if tr.theme == "wild" else 0.35):
+			continue
+		if f.kind in ["table", "mega", "double", "drop", "stream", "ledge"]:
 			for k in range(4, int(f.n), 7):
 				near_jump[posmod(int(f.i) + k, n)] = 1
 	for i in n:
 		var bend: float = tr.curv[i]
-		var want := near_jump[i] == 1 or (absf(bend) > 1.0 / 50.0 and i % 13 == 0) or (i < 50 or i > n - 50) and i % 8 == 0
+		var want: bool = near_jump[i] == 1 or (absf(bend) > 1.0 / 50.0 and i % 13 == 0 and not tr.tight) or (i < 50 or i > n - 50 or (tr.way and absi(i - int(tr.fin)) < 34)) and i % 8 == 0
 		if not want:
 			continue
 		for s in [-1.0, 1.0]:
@@ -404,7 +496,7 @@ func _fans() -> void:
 				continue
 			var c: Vector3 = tr.pos[i]
 			var rt: Vector2 = tr.right[i]
-			var off: float = float(tr.limit) + 2.7
+			var off: float = float(tr.lim[i]) + 2.7
 			var x: float = c.x + rt.x * s * off
 			var z: float = c.z + rt.y * s * off
 			if l.away(x, z) < float(tr.limit) + 1.8 or l.slope(x, z) > 0.55 or l.height(x, z) < l.sea + 0.3 or l._read(l.damp, x, z) > 0.2:
@@ -421,7 +513,7 @@ func _fans() -> void:
 func _arches(kind: String) -> void:
 	var n: int = tr.n
 	for u in [0.18, 0.62]:
-		var i := int(u * n)
+		var i := int(u * int(tr.fin))
 		var tries := 0
 		while tries < 160 and not _plain(i):
 			i = (i + 2) % n
@@ -429,7 +521,7 @@ func _arches(kind: String) -> void:
 		if tries >= 160:
 			continue
 		var st: SurfaceTool = w.new_st()
-		var hw: float = float(tr.limit) + 3.2
+		var hw: float = float(tr.lim[i]) + 3.2
 		var r2 := RandomNumberGenerator.new()
 		r2.seed = i
 		if kind == "wood":
@@ -475,13 +567,13 @@ func _plain(i: int) -> bool:
 	for c in tr.checks:
 		if absi(int(c) - i) < 26:
 			return false
-	return i > 40 and i < int(tr.n) - 40
+	return i > 40 and i < int(tr.fin) - 40
 
 # ---------- landmarks ----------
 
 func _near(u: float, off: float, flat: float = 0.35) -> Vector3:
 	for k in 60:
-		var i := posmod(int(u * tr.n) + k * 7, int(tr.n))
+		var i := posmod(int(u * tr.fin) + k * 7, int(tr.n))
 		for s in [1.0, -1.0]:
 			var c: Vector3 = tr.pos[i]
 			var rt: Vector2 = tr.right[i]

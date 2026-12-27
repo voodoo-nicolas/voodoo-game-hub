@@ -20,6 +20,7 @@ const LAY := {
 	"jungle": {"hills": 9.0, "rough": 0.014, "peaks": 40.0, "mesa": 0.0, "sea": 2.2},
 	"snow": {"hills": 10.0, "rough": 0.011, "peaks": 85.0, "mesa": 0.0, "sea": 1.6},
 	"volcano": {"hills": 9.0, "rough": 0.018, "peaks": 45.0, "mesa": 0.0, "sea": 2.0},
+	"wild": {"hills": 15.0, "rough": 0.014, "peaks": 120.0, "mesa": 0.0, "sea": 1.8},
 	"arena": {"hills": 0.0, "rough": 0.01, "peaks": 0.0, "mesa": 0.0, "sea": 0.0},
 }
 
@@ -106,11 +107,11 @@ uniform vec3 sky_col : source_color;
 uniform vec3 mud_col : source_color;
 uniform vec3 sand_col : source_color;
 uniform int base_kind = 0;
-uniform float half_w = 5.5;
+varying float half_w;              // half the trail's width here (it changes along the way)
 uniform int count = 100;
 uniform float shine = 1.0;
 uniform sampler2D what : filter_nearest, repeat_disable;
-void vertex() { at = VERTEX; up = NORMAL; }
+void vertex() { at = VERTEX; up = NORMAL; half_w = UV2.y; }
 
 vec3 made_of(int k, vec2 m, vec2 p, vec3 d, vec3 s, vec3 soft, float fres, out float rough, out float gloss) {
 	rough = 0.95; gloss = 0.1;
@@ -122,7 +123,15 @@ vec3 made_of(int k, vec2 m, vec2 p, vec3 d, vec3 s, vec3 soft, float fres, out f
 	}
 	if (k == 3) return sand_col * (0.86 + 0.2 * d.b) * (1.0 + 0.09 * sin(m.y * 5.2 + 3.0 * soft.g + m.x * 0.7));
 	if (k == 1) return mix(vec3(0.30, 0.29, 0.28), vec3(0.52, 0.50, 0.47), s.g) * (0.55 + 0.75 * s.g);
-	if (k == 8) { rough = 0.8; return mix(rock2, rock1, s.b) * (0.7 + 0.5 * d.g) * (1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.05, abs(soft.g - 0.5)))); }
+	if (k == 8) {                              // bare rock: worn plates, one above the other, dark in the joints
+		rough = 0.85;
+		float q = soft.g * 7.0 + soft.b * 3.0 + d.r * 0.5;
+		float plate = fract(sin(floor(q) * 12.9898) * 43758.5);
+		float joint = smoothstep(0.02, 0.16, fract(q));
+		float lit = 1.0 - smoothstep(0.16, 0.5, fract(q));
+		vec3 c = mix(rock2, rock1, 0.45 + 0.4 * plate) * vec3(1.08, 1.0, 0.90);
+		return mix(c, base_col, 0.16 + 0.22 * d.b) * (0.74 + 0.34 * s.r + 0.16 * lit) * mix(0.42, 1.0, joint);
+	}
 	if (k == 7) {                              // ice: blue, polished, cracked
 		rough = 0.08; gloss = 0.8;
 		float crack = 1.0 - smoothstep(0.0, 0.018, abs(soft.g - 0.5));
@@ -177,6 +186,9 @@ void fragment() {
 	// damp near the streams
 	float wet = mix(w0.a, w1.a, u);
 	col *= 1.0 - 0.42 * wet; rough = mix(rough, 0.35, wet * 0.8); gloss = mix(gloss, 0.5, wet);
+	// where the trail itself is steep the rock shows: ledges, the faces of jumps
+	float cliff = smoothstep(0.24, 0.42, 1.0 - normalize(up).y);
+	col = mix(col, mix(rock2, rock1, clamp(0.5 + (s.r - 0.5) * 1.6 + (soft.g - 0.5), 0.0, 1.0)), cliff * 0.85);
 	// a cheap relief: the grain lit from one side
 	float bump = texture(stones, p * 0.31 + vec2(0.006, 0.004)).r - s.r;
 	col *= 1.0 + bump * 0.9 * close;
@@ -189,7 +201,7 @@ void fragment() {
 	float edge = abs(m.x) - half_w + (soft.g - 0.5) * 1.8 + (s.r - 0.5) * 0.5;
 	float beside = smoothstep(-0.2, 0.7, edge);
 	float fire;
-	vec3 land = country(p, at.y, normalize(up), clamp(1.0 - (abs(m.x) - half_w) / 7.5, 0.0, 1.0) * 0.85, max(fwidth(at.x), fwidth(at.z)), fire);
+	vec3 land = country(p, at.y, normalize(up), COLOR.r, max(fwidth(at.x), fwidth(at.z)), fire);
 	ALBEDO = mix(col, land * (1.0 - 0.3 * wet), beside);
 	EMISSION = vec3(2.4, 0.55, 0.06) * fire * beside;
 	ROUGHNESS = mix(rough, 1.0, beside);
@@ -228,6 +240,7 @@ void fragment() {
 	ALBEDO = mix(col + glint, vec3(0.93, 0.97, 1.0), foam) * light;
 	ALPHA = clamp(clear_ + 0.25 * fres + 0.4 * foam, 0.0, 1.0) * COLOR.a;
 	ROUGHNESS = 0.08; SPECULAR = 0.6;
+	if (!FRONT_FACING) NORMAL = -NORMAL;
 }
 """
 
@@ -278,10 +291,11 @@ func build(world) -> void:
 	w = world
 	tr = w.track
 	lay = LAY[tr.theme]
-	cell = 6.0 if w.quality == 2 else 8.0
+	cell = 6.0 if w.quality == 2 else (7.0 if tr.tight else 8.0)
 	_materials()
 	_heights()
 	_streams()
+	_clear()
 	_terrain()
 	_trail()
 	_waters()
@@ -311,7 +325,6 @@ func _materials() -> void:
 	trail_mat.set_shader_parameter("sand_col", p.sand)
 	trail_mat.set_shader_parameter("sky_col", (p.sky as Color).lerp(p.hz, 0.5))
 	trail_mat.set_shader_parameter("base_kind", 6 if tr.main == Tracks.SNOW else 0)
-	trail_mat.set_shader_parameter("half_w", float(tr.half))
 	trail_mat.set_shader_parameter("count", int(tr.n))
 	trail_mat.set_shader_parameter("shine", 1.0 if w.quality > 0 else 0.6)
 	# metre by metre: what lies on the trail, from where to where, and how damp it is
@@ -384,7 +397,7 @@ func _heights() -> void:
 				continue
 			var b: Vector3 = tr.pos[j]
 			best = minf(best, (a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z))
-		reach.append(clampf(sqrt(best) * 0.5 - 1.0, float(tr.limit) + 7.0, SURE - 2.0))
+		reach.append(clampf(sqrt(best) * 0.5 - 1.0, float(tr.lim[i]) + 7.0, SURE - 2.0))
 	# --- the open country: the heights of the trail, spread out (on a coarse grid), plus hills
 	var cs := cell * 4.0
 	var mx := int(ceil(nx / 4.0)) + 2
@@ -423,6 +436,20 @@ func _heights() -> void:
 	crag.frequency = 0.0075
 	crag.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	crag.fractal_octaves = 4
+	# --- the trail is cut into the side of the hill: up on one hand, down on the other, changing over as it goes
+	var bank := PackedFloat32Array()
+	bank.resize(n)
+	if tr.tight:
+		for i in n:
+			var m := float(i)
+			var v := sin(m * 0.0161 + float(tr.index)) + 0.55 * sin(m * 0.037 + float(tr.index) * 2.0)
+			var calm := smoothstep(20.0, 60.0, m) * (1.0 - smoothstep(float(tr.fin) - 40.0, float(tr.fin), m))
+			bank[i] = clampf(v * 1.7, -1.0, 1.0) * (4.6 if tr.theme == "wild" else 3.4) * calm * (-1.0 if tr.mirror else 1.0)
+		for f in tr.feats:                       # not beside the water: the bed has to find its way out
+			if f.kind in ["stream", "lava"]:
+				for k in range(-30, int(f.n) + 31):
+					var j := posmod(int(f.i) + k, n)
+					bank[j] *= clampf((absf(k - f.n * 0.5) - f.n * 0.5) / 30.0, 0.0, 1.0)
 	hs.resize(nx * nz)
 	damp.resize(nx * nz)
 	var limit: float = tr.limit
@@ -457,15 +484,22 @@ func _heights() -> void:
 				var rt: Vector2 = tr.right[i]
 				var d := (x - p.x) * rt.x + (z - p.z) * rt.y
 				var e := sqrt(far[j])
-				far[j] = e
-				var g := Tracks.ground(tr, i, clampf(d, -limit, limit))
-				if e < limit - 1.5:
+				var li: float = tr.lim[i]
+				far[j] = e - li + limit         # everybody asks "how far from the edge": as if the trail were equally wide
+				var g := Tracks.ground(tr, i, clampf(d, -li, li))
+				if e < li - 1.0:
 					h = g - 0.9
 				else:
-					h = lerpf(g - 0.12, open_h, smoothstep(limit + 0.5, limit + maxf(reach[mini(i / rs, reach.size() - 1)] - limit, 8.0), e))
+					var to: float = reach[mini(i / rs, reach.size() - 1)]
+					h = lerpf(g - 0.12, open_h, smoothstep(li + 0.5, li + maxf(to - li, 8.0), e))
+					if bank[i] != 0.0:           # cut into the hill on one side, a drop on the other
+						h += bank[i] * signf(d) * smoothstep(li + 0.3, li + 6.5, e) * (1.0 - smoothstep(to * 0.55, to * 0.95, e))
 			else:
 				far[j] = maxf(gone_m, SURE)
 			hs[j] = h
+	if tr.theme == "wild":                       # snow on the tops around, never on the trail
+		for m in [land_mat, trail_mat, middle_mat]:
+			m.set_shader_parameter("snow_from", high + 26.0)
 
 func height(x: float, z: float) -> float:
 	return _read(hs, x, z)
@@ -512,11 +546,11 @@ func _streams() -> void:
 			var m := 0.0
 			while m < 96.0:
 				pts.append(Vector3(q.x, level, q.y))
-				wid.append(lerpf(cross, 5.2, smoothstep(float(tr.limit), float(tr.limit) + 24.0, m)))
+				wid.append(lerpf(cross, 5.2, smoothstep(float(tr.lim[i]), float(tr.lim[i]) + 24.0, m)))
 				head = (rt * s).rotated(0.55 * sin(m * 0.05 + i) * smoothstep(10.0, 40.0, m))
 				q += head * 4.0
 				m += 4.0
-				if m > float(tr.limit) + 6.0:
+				if m > float(tr.lim[i]) + 6.0:
 					if not inside(q.x, q.y, 16.0):
 						break
 					if m > 26.0 and away(q.x, q.y) < float(tr.limit) + 7.0:      # another stretch of the trail: it goes to ground here
@@ -550,6 +584,29 @@ func _streams() -> void:
 						hs[j] = minf(hs[j], lerpf(bed, hs[j], t)) if hs[j] > bed else lerpf(bed, hs[j], t)
 						damp[j] = maxf(damp[j], 1.0 - smoothstep(half, half + 7.0, e))
 
+## Which way the country's surface looks.
+func facing(x: float, z: float) -> Vector3:
+	return Vector3(height(x - cell, z) - height(x + cell, z), cell * 2.0, height(x, z - cell) - height(x, z + cell)).normalized()
+
+## The grid is coarse beside a narrow trail: where a face of it would stand above the trail, its corners go down.
+func _clear() -> void:
+	var n: int = tr.n
+	for pass_i in 2:
+		for i in range(0, n, 2):
+			var c: Vector3 = tr.pos[i]
+			var rt: Vector2 = tr.right[i]
+			var li: float = float(tr.lim[i])
+			for k in 5:
+				var d := li * (k - 2) / 2.0 * 1.04
+				var x := c.x + rt.x * d
+				var z := c.z + rt.y * d
+				var over := height(x, z) - Tracks.ground(tr, i, clampf(d, -li, li)) + 0.12
+				if over <= 0.0:
+					continue
+				var j := int((z - z0) / cell) * nx + int((x - x0) / cell)
+				for q in [j, j + 1, j + nx, j + nx + 1]:
+					hs[q] -= over
+
 # ---------- meshes ----------
 
 func _terrain() -> void:
@@ -573,7 +630,7 @@ func _terrain() -> void:
 			var d := hs[u1 + gx]
 			nr[j] = Vector3(a - b, cell * 2.0, c - d).normalized()
 			vs[j] = Vector3(x0 + gx * cell, hs[j], z0 + gz * cell)
-			var dirty := maxf(1.0 - smoothstep(limit - 1.0, limit + 9.0, far[j]), damp[j] * 0.8)
+			var dirty := maxf(1.0 - smoothstep(limit - 1.0, limit + (0.0 if tr.tight else 9.0), far[j]), damp[j] * 0.8)
 			if arena:
 				dirty = 1.0
 			var hollow := clampf(((a + b + c + d) * 0.25 - hs[j]) / cell, -0.5, 0.5)
@@ -627,15 +684,11 @@ func _add(v: PackedVector3Array, nn: PackedVector3Array, cc: PackedColorArray, u
 
 func _trail() -> void:
 	var n: int = tr.n
-	var half: float = tr.half
-	var limit: float = tr.limit
-	var lanes: Array = [-limit - 3.6, -limit - 0.2, -half - 1.9, -half - 0.4, -half + 1.4, -half * 0.5, -half * 0.22]
-	var back := lanes.duplicate()
-	back.reverse()
-	lanes.append(0.0)
-	for d in back:
-		lanes.append(-float(d))
-	var nl := lanes.size()
+	# across: from the edge of the country to the edge of the trail to its middle; written as [share of the half width,
+	# share of the rough beside it, metres more], because the trail is not equally wide everywhere
+	var lanes: Array = [[1, 1, 3.6], [1, 1, 0.1], [1, 0.45, 0.0], [1, 0, 0.35], [1, 0, -0.9], [0.55, 0, 0.0], [0.26, 0, 0.0], [0, 0, 0]]
+	var nl := lanes.size() * 2 - 1
+	var worn := 1.1 if tr.tight else 7.5          # metres beside the trail where the earth is bare
 	# a row every metre where the ground is shaped, every second (third on a phone) where it is plain
 	var rows := PackedInt32Array()
 	var skip := 2 if w.quality == 2 else 3
@@ -644,7 +697,7 @@ func _trail() -> void:
 		rows.append(i)
 		var shaped := false
 		for k in skip:
-			shaped = shaped or tr.lift[(i + k) % n] != 0.0
+			shaped = shaped or tr.lift[(i + k) % n] != 0.0 or absf(tr.base[(i + k + 1) % n] - tr.base[(i + k) % n]) > 0.45
 		i += 1 if shaped else skip
 	rows.append(n)
 	var per := 40
@@ -662,8 +715,11 @@ func _trail() -> void:
 			var c: Vector3 = tr.pos[s]
 			var rt: Vector2 = tr.right[s]
 			var td: Vector2 = tr.dir[s]
+			var half: float = tr.hw[s]
+			var limit: float = tr.lim[s]
 			for l in nl:
-				var d: float = lanes[l]
+				var la: Array = lanes[l if l < lanes.size() else nl - 1 - l]
+				var d: float = (half * float(la[0]) + (limit - half) * float(la[1]) + float(la[2])) * (-1.0 if l < lanes.size() else 1.0)
 				var x := c.x + rt.x * d
 				var z := c.z + rt.y * d
 				var y := Tracks.ground(tr, s, clampf(d, -limit, limit))
@@ -673,15 +729,22 @@ func _trail() -> void:
 				# the ground's own slope, along and across
 				var gs := (Tracks.ground(tr, s + 0.6, d) - Tracks.ground(tr, s - 0.6, d)) / 1.2
 				var gd := (Tracks.ground(tr, s, d + 0.4) - Tracks.ground(tr, s, d - 0.4)) / 0.8
-				nn.append(Vector3(-gs * td.x - gd * rt.x, 1.0, -gs * td.y - gd * rt.y).normalized())
+				var own := Vector3(-gs * td.x - gd * rt.x, 1.0, -gs * td.y - gd * rt.y).normalized()
+				var rim: float = [1.0, 1.0, 0.6, 0.25][mini(l, nl - 1 - l)] if mini(l, nl - 1 - l) < 4 else 0.0
+				if rim > 0.0:                  # towards the edge it takes the light as the country beside it does: no seam
+					var out_: float = signf(d) * 2.0
+					own = own.lerp(facing(x + rt.x * out_, z + rt.y * out_), rim).normalized()
+				nn.append(own)
 				uv.append(Vector2(d, rows[r] * float(tr.step)))
-				uv2.append(Vector2(rows[r], 0.0))
-				cc.append(Color(clampf(1.0 - (absf(d) - half) / 7.5, 0.0, 1.0) * 0.85, 1.0 - 0.3 * wet, 0.0))
+				uv2.append(Vector2(rows[r], half))
+				cc.append(Color(clampf(1.0 - (absf(d) - half) / worn, 0.0, 1.0) * 0.85, 1.0 - 0.3 * wet, 0.0))
 		for r in r1 - r0:
+			if tr.way and rows[r0 + r] < int(tr.end) and rows[r0 + r + 1] >= int(tr.end):
+				continue                       # the seam of a one-way course: no trail from its end back to its start
 			for l in nl - 1:
 				var j := r * nl + l
 				var which := 2 if l < 2 or l > nl - 4 else (1 if l < 4 or l > nl - 6 else 0)
-				idx[which].append_array([j, j + 1, j + nl + 1, j, j + nl + 1, j + nl])
+				idx[which].append_array([j, j + nl + 1, j + 1, j, j + nl, j + nl + 1])      # facing up, or the sun never reaches it
 		for k in 3:
 			_add(v, nn, cc, uv, uv2, idx[k], [middle_mat, trail_mat, land_mat][k], w.quality == 2 and k < 2)
 

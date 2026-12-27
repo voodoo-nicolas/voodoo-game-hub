@@ -38,12 +38,80 @@ static func _shader(code: String) -> Shader:
 ## Shapes that take time to make (people, shops, the simpler versions of everything) are made once and kept: the next
 ## race starts sooner. key = whatever decides how it looks. Emptied when it grows (a tour of every country).
 static var _kept := {}
+const STONE_SHADER := """
+shader_type spatial;
+render_mode cull_disabled, diffuse_lambert, specular_disabled;
+uniform sampler2D stones : filter_linear_mipmap, repeat_enable;
+uniform sampler2D detail : filter_linear_mipmap, repeat_enable;
+uniform vec3 cover : source_color;            // moss, sand or snow that lies on top
+uniform float much = 0.5;
+varying vec3 at;
+varying vec3 up;
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	up = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+void fragment() {
+	vec2 q = abs(up.x) > abs(up.z) ? at.zy : at.xy;
+	vec2 flat_ = mix(q, at.xz, step(0.6, up.y));
+	vec3 a = texture(detail, flat_ * vec2(0.16, 0.42)).rgb;       // layers lying in the rock
+	vec3 b = texture(detail, at.xz * 0.11 + q * 0.13).rgb;
+	float crack = 1.0 - smoothstep(0.0, 0.035, abs(b.g - 0.5));
+	float grain = texture(stones, flat_ * 1.7).b;
+	vec3 col = COLOR.rgb * (0.72 + 0.55 * a.g + 0.3 * (grain - 0.5)) * (1.0 - 0.38 * crack);
+	float top = smoothstep(0.35, 0.75, up.y + (b.r - 0.5) * 0.7) * much;
+	ALBEDO = mix(col, cover * (0.7 + 0.5 * b.r), top);
+	ROUGHNESS = 1.0;
+}
+"""
+
+## Rock with grain in it, and what the country lays on top of it.
+static func stone_material(w) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = _shader(STONE_SHADER)
+	m.set_shader_parameter("stones", art("trail"))
+	m.set_shader_parameter("detail", art("ground"))
+	var t := str(w.track.theme)
+	m.set_shader_parameter("cover", w.pal.snow if t == "snow" else (w.pal.sand if t == "desert" else (w.pal.dirt if t in ["volcano", "arena"] else (w.pal.g1 as Color).lightened(0.05))))
+	m.set_shader_parameter("much", {"snow": 0.95, "forest": 0.6, "jungle": 0.8, "wild": 0.45, "desert": 0.25}.get(t, 0.2))
+	return m
+
 static func keep(key: String, make: Callable) -> Variant:
 	if not _kept.has(key):
 		if _kept.size() > 260:
 			_kept.clear()
 		_kept[key] = make.call()
 	return _kept[key]
+
+## Faces laid the wrong way round get their light from behind (the renderer turns their normals): lay them right.
+static func sunny(mesh: ArrayMesh) -> ArrayMesh:
+	if mesh == null or mesh.get_surface_count() == 0:
+		return mesh
+	var arr := mesh.surface_get_arrays(0)
+	if arr[Mesh.ARRAY_NORMAL] == null:
+		return mesh
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var ix := PackedInt32Array()
+	if arr[Mesh.ARRAY_INDEX] != null:
+		ix = arr[Mesh.ARRAY_INDEX]
+	if ix.is_empty():
+		ix = PackedInt32Array(range(v.size()))
+	var turned := false
+	for t in range(0, ix.size(), 3):
+		var a := ix[t]
+		var b := ix[t + 1]
+		var c := ix[t + 2]
+		if (v[c] - v[a]).cross(v[b] - v[a]).dot(n[a] + n[b] + n[c]) < 0.0:
+			ix[t + 1] = c
+			ix[t + 2] = b
+			turned = true
+	if not turned:
+		return mesh
+	arr[Mesh.ARRAY_INDEX] = ix
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return out
 
 static func thin(mesh: ArrayMesh, cell: float) -> ArrayMesh:
 	var arr := mesh.surface_get_arrays(0)
@@ -289,6 +357,7 @@ void vertex() {
 void fragment() {
 	ALBEDO = pow(COLOR.rgb, vec3(2.2));
 	ROUGHNESS = 0.95;
+	if (!FRONT_FACING) NORMAL = -NORMAL;      // the light goes by the normals given, whichever way a face was laid
 }
 """
 static func _cheer(w) -> Material:
@@ -306,7 +375,7 @@ static func _people(w, count: int, seed_: int, dim: float, seated: bool) -> Arra
 	for k in count:
 		var side := rng.randf_range(-0.12, 0.12)
 		person(w, st, far, Vector3((k - (count - 1) / 2.0) * 1.03 + side, 0, 0.0 if seated else side * 3.0), rng, dim, seated)
-	return [st.commit(), far.commit()]
+	return [sunny(st.commit()), sunny(far.commit())]
 
 # ---------- the air ----------
 

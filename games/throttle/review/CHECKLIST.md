@@ -1,6 +1,6 @@
 # Throttle: menu checklist (menu-redesign skill §7)
 
-Shot by `hub.py contact-sheet throttle`, 2026-12-27, landscape only (the game is landscape), text 1.0 and 1.4.
+Shot by `hub.py contact-sheet throttle`, 2026-12-27 (again the same day for pack v2: seven cups, one-way courses, new pictures; no screen changed its layout), landscape only (the game is landscape), text 1.0 and 1.4.
 
 | Screen | Title height (1.0 / 1.4) | Dominant | Choices | Clipped | Overlaps | Under 48 dp | Scrolls |
 |---|---|---|---|---|---|---|---|

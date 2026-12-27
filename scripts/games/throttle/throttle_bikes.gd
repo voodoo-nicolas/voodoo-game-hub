@@ -1,12 +1,15 @@
 extends RefCounted
 
-## Throttle: the bikes and the riders, modelled in code (the 3D library has no motorcycle).
+## Throttle: the bikes and the riders, our own models (the 3D library has no motorcycle). The frame, forks, wheels and all
+## the small things are built here; what is round and curved (riders, helmet, plastics, engine) is sculpted by
+## tools/throttle_models.py and kept in models/parts.bin, whose corners carry a SLOT number that is painted here.
 ## A bike is a few meshes that move against each other: body (sinks on its springs), fork and bars (turn), two wheels
 ## (roll). A rider is a body, a head and eight limb pieces that BikeView (throttle_world.gd) poses every frame, so he
 ## stands up over a jump, puts a foot out in a slide and lets go of the bars for a trick.
 ## Local space: forward = -z, up = +y, metres, origin on the ground between the wheels.
 
 const S3 = preload("res://scripts/games/throttle/throttle_shapes.gd")
+const Fx = preload("res://scripts/games/throttle/throttle_fx.gd")
 
 const R := 0.36                                   # wheel radius
 const FRONT := Vector3(0, R, -0.80)
@@ -70,6 +73,81 @@ static func info(list: Array, id: String) -> Dictionary:
 static func paint(i: int) -> Color:
 	return GRID[posmod(i, GRID.size())]
 
+# ---------- the sculpted parts (tools/throttle_models.py) ----------
+
+enum {MAIN, SECOND, INK, METAL, SKIN, LENS, TRIM, LEGS, BOOT, GLOVE, ARMS, SEAT, PLATE}
+const PARTS := "res://games/throttle/models/parts.bin"
+static var _parts := {}
+
+static func _load_parts() -> void:
+	var b := FileAccess.get_file_as_bytes(PARTS)
+	if b.size() < 8 or b.slice(0, 4).get_string_from_ascii() != "THRP":
+		push_error("Throttle: models/parts.bin is missing")
+		_parts = {"": []}
+		return
+	var len_ := b.decode_u32(4)
+	var head: Dictionary = JSON.parse_string(b.slice(8, 8 + len_).get_string_from_utf8())
+	var corners := 0
+	for k in head:
+		corners += int(head[k][1])
+	var at := 8 + len_
+	var idx_at := at + corners * 10
+	for k in head:
+		var h: Array = head[k]
+		var n := int(h[1])
+		var v := PackedVector3Array()
+		var nn := PackedVector3Array()
+		var sl := PackedByteArray()
+		v.resize(n)
+		nn.resize(n)
+		sl.resize(n)
+		var q := at + int(h[0]) * 10
+		var scale_ := float(h[4])
+		for i in n:
+			v[i] = Vector3(b.decode_s16(q), b.decode_s16(q + 2), b.decode_s16(q + 4)) * scale_
+			nn[i] = Vector3(b.decode_s8(q + 6), b.decode_s8(q + 7), b.decode_s8(q + 8)) / 127.0
+			sl[i] = b.decode_u8(q + 9)
+			q += 10
+		var idx := PackedInt32Array()
+		idx.resize(int(h[3]))
+		q = idx_at + int(h[2]) * 2
+		for i in idx.size():
+			idx[i] = b.decode_u16(q + i * 2)
+		_parts[k] = [v, nn, sl, idx]
+
+## Adds sculpted part `name` to `mesh` as one more surface. `cols` = a colour per slot; `fine` false = the light version.
+## The colour is darker on what faces down and in the folds, so it has shape in any light.
+static func part(mesh: ArrayMesh, name: String, cols: Dictionary, fine: bool = true, move: Vector3 = Vector3.ZERO) -> void:
+	if _parts.is_empty():
+		_load_parts()
+	var p: Array = _parts.get(name if fine else name + "~", [])
+	if p.is_empty():
+		return
+	var pal := PackedColorArray()
+	for k in 13:
+		pal.append(cols.get(k, DARK))
+	var src: PackedVector3Array = p[0]
+	var nn: PackedVector3Array = p[1]
+	var sl: PackedByteArray = p[2]
+	var c := PackedColorArray()
+	c.resize(src.size())
+	for i in src.size():
+		var col := pal[sl[i]]
+		var up := nn[i].y
+		c[i] = col.darkened(-0.3 * up) if up < 0.0 else col.lightened(0.05 * up)
+	var v := src
+	if move != Vector3.ZERO:
+		v = src.duplicate()
+		for i in v.size():
+			v[i] += move
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = nn
+	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_INDEX] = p[3]
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+
 ## A flat panel with four corners and a little thickness.
 ## Which strokes make each digit: top, upper left, upper right, middle, lower left, lower right, foot.
 const STROKES := ["1110111", "0010010", "1011101", "1011011", "0111010", "1101011", "1101111", "1010010", "1111111", "1111011"]
@@ -123,6 +201,7 @@ static func build(kind: String, col: Color, skull: bool, fine: bool) -> Dictiona
 	var metal := STEEL
 	var fork := Color("d7a93a")
 	var plate := Color("f7f7f4")
+	var more: Array = []          # sculpted parts of the body
 	match kind:
 		"retro":
 			second = Color("f1e3c0"); frame = Color("20222a"); seat = Color("6b3e22"); fork = Color("c9d0d8")
@@ -154,21 +233,8 @@ static func build(kind: String, col: Color, skull: bool, fine: bool) -> Dictiona
 			S3.box(gl, S3.at(0, 0.48 + k * 0.1, -0.03), Vector3(0.262, 0.022, 0.3), Color("22d8ff") if not skull else Color("39ff14"))
 		S3.cyl(st, _rot(Vector3.BACK, PI / 2.0, Vector3(0.15, 0.42, 0.18)), 0.1, 0.1, 0.3, metal, 12)
 	else:
-		S3.rbox(st, S3.at(0, 0.50, 0.03), Vector3(0.25, 0.27, 0.42), metal.darkened(0.35), 0.06)
-		S3.cyl(st, _rot(Vector3.BACK, PI / 2.0, Vector3(0.145, 0.49, 0.09)), 0.115, 0.115, 0.29, metal.darkened(0.15), 14)
-		S3.cyl(st, _rot(Vector3.BACK, PI / 2.0, Vector3(0.135, 0.50, -0.1)), 0.08, 0.08, 0.27, metal.darkened(0.05), 12)
-		var tilt := Basis(Vector3.RIGHT, 0.2)
-		S3.box(st, Transform3D(tilt, Vector3(0, 0.74, -0.10)), Vector3(0.15, 0.28, 0.17), metal.darkened(0.3))
-		for k in 5:
-			S3.box(st, Transform3D(tilt, Vector3(0, 0.655 + k * 0.045, -0.085 - k * 0.009)), Vector3(0.2, 0.016, 0.22), metal)
-		# the exhaust: out of the front of the head, round, and up along the side to its can
-		var pipe := metal.lightened(0.1) if kind != "retro" else Color("dfe5ec")
-		var pts := [Vector3(0.03, 0.78, -0.19), Vector3(0.11, 0.66, -0.30), Vector3(0.15, 0.50, -0.24), Vector3(0.165, 0.58, 0.0), Vector3(0.165, 0.76, 0.26)]
-		for k in pts.size() - 1:
-			S3.rod(st, pts[k], pts[k + 1], 0.026, Color("b88a5a") if k < 2 else pipe, 7)
-			S3.ball(st, Transform3D(Basis.IDENTITY, pts[k + 1]), 0.026, pipe, 5, 3)
-		S3.rod(st, Vector3(0.17, 0.76, 0.26), Vector3(0.185, 0.93, 0.78), 0.052, pipe, 10)
-		S3.rod(st, Vector3(0.185, 0.93, 0.78), Vector3(0.187, 0.945, 0.83), 0.056, DARK, 10)
+		more.append("engine")
+		more.append("exhaust")
 	S3.rbox(st, _rot(Vector3.RIGHT, -0.08, Vector3(0, 0.335, -0.03)), Vector3(0.24, 0.03, 0.5), Color("3a3e47"), 0.012)   # skid plate
 	# ---- tank, shrouds, seat, tail
 	if kind == "retro":
@@ -181,23 +247,13 @@ static func build(kind: String, col: Color, skull: bool, fine: bool) -> Dictiona
 		panel(st, Vector3(-0.1, 0.99, 0.6), Vector3(0.1, 0.99, 0.6), Vector3(0.1, 0.94, 1.0), Vector3(-0.1, 0.94, 1.0), col, 0.02)
 		S3.box(gl, S3.at(0, 0.95, 1.02), Vector3(0.12, 0.06, 0.02), Color("c81a10"))
 	else:
-		S3.rbox(st, _rot(Vector3.RIGHT, 0.1, Vector3(0, 1.02, -0.17)), Vector3(0.23, 0.17, 0.42), col, 0.06)
-		S3.cyl(st, S3.at(0, 1.10, -0.2), 0.035, 0.03, 0.035, DARK, 8)
+		more.append_array(["shrouds", "panels", "seat", "fender_r"])
+		S3.cyl(st, S3.at(0, 1.10, -0.2), 0.035, 0.03, 0.045, DARK, 10)
 		for sx in [-1.0, 1.0]:
-			# the shroud: a sharp wing over the radiator, with a stripe
-			panel(st, Vector3(sx * 0.12, 1.07, 0.0), Vector3(sx * 0.205, 1.05, -0.42), Vector3(sx * 0.215, 0.90, -0.50), Vector3(sx * 0.14, 0.84, -0.02), col, 0.022)
-			panel(st, Vector3(sx * 0.14, 0.84, -0.02), Vector3(sx * 0.215, 0.90, -0.50), Vector3(sx * 0.185, 0.66, -0.33), Vector3(sx * 0.145, 0.68, -0.12), second, 0.022)
-			panel(st, Vector3(sx * 0.158, 0.955, -0.06), Vector3(sx * 0.226, 0.985, -0.44), Vector3(sx * 0.228, 0.945, -0.46), Vector3(sx * 0.168, 0.90, -0.06), second, 0.01)
-			S3.box(st, S3.at(sx * 0.11, 0.82, -0.31), Vector3(0.09, 0.3, 0.05), DARK)
-			# side plate with a number on it
-			panel(st, Vector3(sx * 0.125, 1.0, 0.18), Vector3(sx * 0.15, 1.0, 0.60), Vector3(sx * 0.165, 0.80, 0.52), Vector3(sx * 0.15, 0.68, 0.22), plate, 0.02)
-			panel(st, Vector3(sx * 0.125, 1.03, 0.14), Vector3(sx * 0.145, 1.04, 0.80), Vector3(sx * 0.152, 0.99, 0.72), Vector3(sx * 0.14, 0.97, 0.18), col, 0.022)
-			digits(st, Transform3D(Basis(Vector3.UP, sx * PI / 2.0 + sx * 0.06), Vector3(sx * 0.172, 0.87, 0.385)), number_of(col), 0.13, DARK)
-		S3.rbox(st, _rot(Vector3.RIGHT, 0.03, Vector3(0, 1.07, 0.30)), Vector3(0.18, 0.09, 0.78), seat, 0.035)
-		S3.box(st, _rot(Vector3.RIGHT, 0.03, Vector3(0, 1.075, 0.30)), Vector3(0.186, 0.02, 0.6), col.darkened(0.1))
-		# the tail: long, kicked up
-		panel(st, Vector3(-0.09, 1.06, 0.62), Vector3(0.09, 1.06, 0.62), Vector3(0.075, 1.17, 1.12), Vector3(-0.075, 1.17, 1.12), col, 0.03)
-		panel(st, Vector3(-0.05, 1.085, 0.66), Vector3(0.05, 1.085, 0.66), Vector3(0.03, 1.19, 1.1), Vector3(-0.03, 1.19, 1.1), second, 0.012)
+			S3.box(st, S3.at(sx * 0.13, 0.84, -0.33), Vector3(0.075, 0.3, 0.045), DARK)          # radiator
+			for k in 6:
+				S3.box(st, S3.at(sx * 0.13, 0.72 + k * 0.045, -0.356), Vector3(0.07, 0.012, 0.008), metal.darkened(0.2))
+			digits(st, Transform3D(Basis(Vector3.UP, sx * PI / 2.0 + sx * 0.03), Vector3(sx * 0.176, 0.905, 0.42)), number_of(col), 0.125, DARK)
 	match kind:
 		"ranger":                                 # a rack with a tent roll and a pan, a lamp
 			for sx in [-0.12, 0.12]:
@@ -233,9 +289,8 @@ static func build(kind: String, col: Color, skull: bool, fine: bool) -> Dictiona
 		S3.rod(up, Vector3(sx * 0.15, 0.2, 0.03), Vector3(sx * 0.28, 0.215, 0.075), 0.015, metal, 6)
 		S3.rod(up, Vector3(sx * 0.28, 0.215, 0.075), Vector3(sx * 0.43, 0.225, 0.115), 0.024, RUBBER, 7)
 		S3.rod(up, Vector3(sx * 0.27, 0.225, 0.04), Vector3(sx * 0.41, 0.225, 0.055), 0.008, metal, 4)
-		if kind != "retro":
-			panel(up, Vector3(sx * 0.25, 0.27, 0.0), Vector3(sx * 0.42, 0.27, 0.035), Vector3(sx * 0.42, 0.17, 0.02), Vector3(sx * 0.27, 0.16, -0.02), col, 0.016)
 	S3.rbox(up, S3.at(0, 0.21, 0.03), Vector3(0.2, 0.055, 0.055), col, 0.02)
+	var front := false
 	match kind:
 		"retro", "ranger":
 			S3.cyl(up, _rot(Vector3.RIGHT, -PI / 2.0, Vector3(0, 0.03, -0.09)), 0.1, 0.085, 0.09, metal if kind == "retro" else col, 14)
@@ -258,23 +313,18 @@ static func build(kind: String, col: Color, skull: bool, fine: bool) -> Dictiona
 				S3.ball(up, S3.at(sx, 0.12, -0.13), 0.05, Color("fffbe8"), 8, 6)
 				S3.ball(up, S3.at(sx * 1.12, 0.125, -0.165), 0.022, DARK, 6, 4)
 		_:
-			var b := Basis(Vector3.RIGHT, -0.32)
-			S3.rbox(up, Transform3D(b, Vector3(0, 0.03, -0.12)), Vector3(0.23, 0.25, 0.03), plate, 0.014)
-			S3.box(up, Transform3D(b, Vector3(0, 0.155, -0.165)), Vector3(0.23, 0.03, 0.05), col)
-			digits(up, Transform3D(b * Basis(Vector3.UP, PI), Vector3(0, 0.02, -0.14)), number_of(col), 0.14, DARK)
+			front = true
+			digits(up, Transform3D(Basis(Vector3.RIGHT, -0.10) * Basis(Vector3.UP, PI), Vector3(0, 0.02, -0.150)), number_of(col), 0.125, DARK)
 	# ---- the lower fork with its mudguard (origin at the front axle)
 	for sx in [-1.0, 1.0]:
 		S3.rod(low, Vector3(sx * 0.105, 0.42, 0.21), Vector3(sx * 0.1, 0.0, 0.0), 0.024, metal, 7)
-		if kind != "retro":
-			panel(low, Vector3(sx * 0.135, 0.34, 0.14), Vector3(sx * 0.135, 0.32, 0.21), Vector3(sx * 0.125, 0.0, 0.05), Vector3(sx * 0.125, 0.0, -0.03), second, 0.018)
 	S3.rod(low, Vector3(-0.13, 0, 0), Vector3(0.13, 0, 0), 0.025, metal, 7)
-	var hoop := [Vector3(0, 0.35, 0.34), Vector3(0, 0.46, 0.14), Vector3(0, 0.49, -0.12), Vector3(0, 0.45, -0.42)]
 	if kind == "retro":
-		hoop = [Vector3(0, 0.24, 0.32), Vector3(0, 0.38, 0.14), Vector3(0, 0.40, -0.06), Vector3(0, 0.33, -0.25)]
-	for k in 3:
-		var wa: float = [0.075, 0.09, 0.085, 0.05][k]
-		var wb: float = [0.075, 0.09, 0.085, 0.05][k + 1]
-		panel(low, hoop[k] - Vector3(wa, 0, 0), hoop[k] + Vector3(wa, 0, 0), hoop[k + 1] + Vector3(wb, 0, 0), hoop[k + 1] - Vector3(wb, 0, 0), col, 0.022)
+		var hoop := [Vector3(0, 0.24, 0.32), Vector3(0, 0.38, 0.14), Vector3(0, 0.40, -0.06), Vector3(0, 0.33, -0.25)]
+		for k in 3:
+			var wa: float = [0.075, 0.09, 0.085, 0.05][k]
+			var wb: float = [0.075, 0.09, 0.085, 0.05][k + 1]
+			panel(low, hoop[k] - Vector3(wa, 0, 0), hoop[k] + Vector3(wa, 0, 0), hoop[k + 1] + Vector3(wb, 0, 0), hoop[k + 1] - Vector3(wb, 0, 0), col, 0.022)
 	# ---- the swingarm with chain and disc (origin at the rear axle)
 	for sx in [-1.0, 1.0]:
 		S3.rod(arm, Vector3(sx * 0.1, 0, 0), Vector3(sx * 0.1, 0.09, -0.46), 0.03, metal, 6)
@@ -283,7 +333,20 @@ static func build(kind: String, col: Color, skull: bool, fine: bool) -> Dictiona
 	S3.rod(arm, Vector3(-0.125, -0.065, 0.0), Vector3(-0.125, 0.05, -0.5), 0.012, Color("c79a3a"), 4)
 	S3.ring(arm, _rot(Vector3.BACK, PI / 2.0, Vector3(-0.125, 0, 0)), 0.068, 0.012, Color("c79a3a"), 14, 4)
 	S3.rod(arm, Vector3(0, 0.12, -0.36), Vector3(0, 0.5, -0.42), 0.035, Color("e8d23a") if kind != "retro" else metal, 8)
-	return {"body": st.commit(), "glow": gl.commit(), "bars": up.commit(), "low": low.commit(), "arm": arm.commit(), "wheel": wheel(col if kind in ["volt", "jet", "dino"] else (Color("ffd75a") if kind == "gold" else Color("2b2e36")), fine),
+	var body: ArrayMesh = Fx.sunny(st.commit())
+	var bars: ArrayMesh = Fx.sunny(up.commit())
+	var lows: ArrayMesh = Fx.sunny(low.commit())
+	var paint_ := {MAIN: col, SECOND: second, INK: DARK, METAL: metal.darkened(0.08), TRIM: Color("23252c") if second.get_luminance() > 0.4 else col.lightened(0.35), SEAT: seat, PLATE: plate}
+	var mech := {METAL: metal.darkened(0.16), PLATE: metal.lightened(0.12) if kind != "retro" else Color("dfe5ec"), INK: Color("33363e")}
+	for q in more:
+		part(body, q, mech if q in ["engine", "exhaust"] else paint_, fine)
+	if kind != "retro":
+		part(lows, "fender_f", paint_, fine)
+		part(lows, "guards", paint_, fine)
+		part(bars, "handguards", paint_, fine)
+	if front:
+		part(bars, "nplate", paint_, fine)
+	return {"body": body, "glow": gl.commit(), "bars": bars, "low": lows, "arm": Fx.sunny(arm.commit()), "wheel": wheel(col if kind in ["volt", "jet", "dino"] else (Color("ffd75a") if kind == "gold" else Color("2b2e36")), fine),
 		"flames": [Vector3(-0.2, 1.1, 1.05), Vector3(0.2, 1.1, 1.05)] if kind == "jet" else [Vector3(0.187, 0.95, 0.84)]}
 
 ## A wheel standing on its axle (x): a knobbly tyre, a rim, crossed spokes, hub and disc.
@@ -305,7 +368,7 @@ static func wheel(rim: Color, fine: bool) -> ArrayMesh:
 		S3.rod(st, Vector3(sx, cos(a + 0.35) * 0.035, sin(a + 0.35) * 0.035), Vector3(0, cos(a) * (R - 0.13), sin(a) * (R - 0.13)), 0.0055, Color("cfd6de"), 3)
 	S3.cyl(st, Transform3D(lie, Vector3(0.055, 0, 0)), 0.04, 0.04, 0.11, STEEL, 10)
 	S3.ring(st, Transform3D(lie, Vector3(0.062, 0, 0)), 0.095, 0.012, STEEL.lightened(0.15), 14, 4)
-	return st.commit()
+	return Fx.sunny(st.commit())
 
 # ---------- riders ----------
 
@@ -331,63 +394,55 @@ static func outfit(kind: String, col: Color) -> Dictionary:
 			return {"top": Color("f2b41c"), "arm": Color("ffffff"), "legs": Color("ffffff"), "stripe": Color("f2b41c"), "boot": Color("f2b41c"), "glove": Color("f2b41c"), "head": "helmet", "helmet": Color("ffcf3a"), "trim": Color("ffffff")}
 	return {"top": col, "arm": second, "legs": Color("2a2d3a") if second.get_luminance() > 0.5 else Color("e8e9ee"), "stripe": col, "boot": Color("f0f0f0"), "glove": Color("22242b"), "head": "helmet", "helmet": col, "trim": second}
 
-## A limb along +y from its joint: `len` long, thicker at the joint, with a stripe / pad on its front (-z).
-static func _limb(len_: float, r0: float, r1: float, col: Color, extra: Callable = Callable()) -> ArrayMesh:
+## A bone of the skeleton along +y from its joint.
+static func _bone(len_: float, r0: float, r1: float, col: Color, extra: Callable = Callable()) -> ArrayMesh:
 	var st := S3.new_st()
-	S3.cyl(st, S3.at(0, 0, 0), r0, r1, len_, col, 9)
+	S3.cyl(st, S3.at(0, 0, 0), r0 * 0.6, r1 * 0.6, len_, col, 9)
 	S3.ball(st, S3.at(0, 0, 0), r0, col, 8, 5)
 	S3.ball(st, S3.at(0, len_, 0), r1, col, 8, 5)
 	if extra.is_valid():
 		extra.call(st)
-	return st.commit()
+	return Fx.sunny(st.commit())
 
 ## {torso, head, arm0, arm1, leg0, leg1}: torso from the hips (origin) up to the shoulders (+y), its front is -z.
-static func rider(kind: String, col: Color) -> Dictionary:
+static func rider(kind: String, col: Color, fine: bool = true) -> Dictionary:
 	var o := outfit(kind, col)
-	var k: float = o.get("thin", 1.0)
-	var t := S3.new_st()
-	# hips, belly, chest, shoulders: rounded blocks that overlap
 	if kind == "bones":
-		S3.rbox(t, S3.at(0, 0.02, 0), Vector3(0.24, 0.13, 0.15), o.arm, 0.05)
-		S3.rod(t, Vector3(0, 0.05, 0.02), Vector3(0, 0.5, 0.03), 0.03, o.arm, 6)
-		for r in 5:
-			S3.ring(t, Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 0.72)), Vector3(0, 0.2 + r * 0.065, 0)), 0.125 + 0.02 * sin(r * 0.8), 0.014, o.arm, 14, 5)
-		S3.rod(t, Vector3(-0.19, 0.48, 0.01), Vector3(0.19, 0.48, 0.01), 0.028, o.arm, 6)
-		S3.box(t, S3.at(0, 0.34, -0.1), Vector3(0.05, 0.26, 0.02), o.arm)
-	else:
-		S3.rbox(t, S3.at(0, 0.02, 0.0), Vector3(0.31, 0.2, 0.23), o.legs, 0.08)
-		S3.rbox(t, S3.at(0, 0.09, 0.0), Vector3(0.32, 0.05, 0.24), (o.stripe as Color).darkened(0.1), 0.02)
-		S3.rbox(t, S3.at(0, 0.2, 0.0), Vector3(0.31, 0.26, 0.22), o.top, 0.09)
-		S3.rbox(t, S3.at(0, 0.38, 0.0), Vector3(0.39, 0.28, 0.25), o.top, 0.1)
-		# a stripe down the chest and a number on the back
-		S3.rbox(t, S3.at(0, 0.36, -0.115), Vector3(0.12, 0.2, 0.035), o.trim if o.trim != o.top else o.stripe, 0.014)
-		var num: Color = Color("ffffff") if (o.top as Color).get_luminance() < 0.6 else Color("22242b")
-		digits(t, S3.at(0, 0.37, 0.127), number_of(col), 0.17, num)
-		for sx in [-1.0, 1.0]:
-			S3.ball(t, S3.at(sx * 0.2, 0.46, 0), 0.085, o.arm, 9, 6)
-	S3.cyl(t, S3.at(0, 0.48, -0.005), 0.06, 0.055, 0.1, o.get("skin", (o.helmet as Color).darkened(0.35)), 8)
+		return _skeleton(o, col, fine)
+	var c := {MAIN: o.top, ARMS: o.arm, LEGS: o.legs, TRIM: o.stripe, SECOND: o.get("vest", o.trim), INK: Color("23252c"), GLOVE: o.glove, BOOT: o.boot, METAL: STEEL, SKIN: o.get("skin", Color("e6b48c"))}
+	var t := S3.new_st()
+	var back: Color = c[SECOND]
+	digits(t, Transform3D(Basis(Vector3.RIGHT, -0.05), Vector3(0, 0.375, 0.143)), number_of(col), 0.15, Color("ffffff") if back.get_luminance() < 0.6 else Color("22242b"))
 	if kind == "astro":
-		S3.rbox(t, S3.at(0, 0.32, 0.2), Vector3(0.3, 0.36, 0.17), Color("d4dbe4"), 0.05)
-		S3.box(t, S3.at(0, 0.3, 0.29), Vector3(0.16, 0.12, 0.012), o.stripe)
+		S3.rbox(t, S3.at(0, 0.34, 0.23), Vector3(0.3, 0.36, 0.17), Color("d4dbe4"), 0.05)
+		S3.box(t, S3.at(0, 0.32, 0.32), Vector3(0.16, 0.12, 0.012), o.stripe)
 	if kind == "dino":
 		for q in 4:
-			panel(t, Vector3(0, 0.1 + q * 0.12, 0.1), Vector3(0, 0.16 + q * 0.12, 0.2), Vector3(0, 0.22 + q * 0.12, 0.1), Vector3(0, 0.1 + q * 0.12, 0.1), o.trim, 0.03)
-	var stripe: Color = o.stripe
-	return {"torso": t.commit(), "head": _head(str(o.head), o),
-		"arm0": _limb(ARM[0], 0.062 * k, 0.05 * k, o.arm),
-		"arm1": _limb(ARM[1], 0.05 * k, 0.04 * k, o.arm, func(st: SurfaceTool): S3.rbox(st, S3.at(0, ARM[1] + 0.02, 0), Vector3(0.085, 0.12, 0.095), o.glove, 0.03)),
-		"leg0": _limb(LEG[0], 0.095 * k, 0.07 * k, o.legs, func(st: SurfaceTool):
-			if k > 0.9:
-				S3.rbox(st, S3.at(0, LEG[0] * 0.45, -0.075), Vector3(0.09, 0.3, 0.03), stripe, 0.014)),
-		"leg1": _limb(LEG[1], 0.07 * k, 0.055 * k, o.legs, func(st: SurfaceTool):
-			S3.rbox(st, S3.at(0, 0.0, -0.05), Vector3(0.12, 0.13, 0.07), stripe, 0.03)          # knee guard
-			S3.rbox(st, S3.at(0, 0.27, 0.0), Vector3(0.125, 0.3, 0.14), o.boot, 0.04)             # the boot
-			S3.rbox(st, S3.at(0, 0.425, -0.075), Vector3(0.12, 0.09, 0.28), o.boot, 0.035)
-			S3.box(st, S3.at(0, 0.472, -0.075), Vector3(0.122, 0.022, 0.285), DARK)
-			for q in 3:
-				S3.box(st, S3.at(0, 0.19 + q * 0.07, -0.072), Vector3(0.128, 0.018, 0.012), stripe))}
+			panel(t, Vector3(0, 0.1 + q * 0.12, 0.12), Vector3(0, 0.16 + q * 0.12, 0.25), Vector3(0, 0.22 + q * 0.12, 0.12), Vector3(0, 0.1 + q * 0.12, 0.12), o.trim, 0.03)
+	var out := {"torso": t.commit(), "head": _head(str(o.head), o, fine)}
+	part(out.torso, "torso", c, fine)
+	for k in ["arm0", "arm1", "leg0", "leg1"]:
+		out[k] = ArrayMesh.new()
+		part(out[k], k, c, fine)
+	return out
 
-static func _head(kind: String, o: Dictionary) -> ArrayMesh:
+static func _skeleton(o: Dictionary, _col: Color, fine: bool) -> Dictionary:
+	var t := S3.new_st()
+	S3.rbox(t, S3.at(0, 0.02, 0), Vector3(0.24, 0.13, 0.15), o.arm, 0.05)
+	S3.rod(t, Vector3(0, 0.05, 0.02), Vector3(0, 0.6, 0.03), 0.03, o.arm, 6)
+	for r in 5:
+		S3.ring(t, Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 0.72)), Vector3(0, 0.2 + r * 0.065, 0)), 0.125 + 0.02 * sin(r * 0.8), 0.014, o.arm, 14, 5)
+	S3.rod(t, Vector3(-0.19, 0.48, 0.01), Vector3(0.19, 0.48, 0.01), 0.028, o.arm, 6)
+	S3.box(t, S3.at(0, 0.34, -0.1), Vector3(0.05, 0.26, 0.02), o.arm)
+	return {"torso": t.commit(), "head": _head(str(o.head), o, fine),
+		"arm0": _bone(ARM[0], 0.040, 0.034, o.arm),
+		"arm1": _bone(ARM[1], 0.034, 0.026, o.arm, func(st: SurfaceTool): S3.rbox(st, S3.at(0, ARM[1] + 0.0, 0), Vector3(0.08, 0.09, 0.07), o.glove, 0.03)),
+		"leg0": _bone(LEG[0], 0.054, 0.046, o.legs),
+		"leg1": _bone(LEG[1], 0.046, 0.036, o.legs, func(st: SurfaceTool):
+			S3.rbox(st, S3.at(0, 0.33, 0.0), Vector3(0.115, 0.2, 0.13), o.boot, 0.04)
+			S3.rbox(st, S3.at(0, 0.425, -0.075), Vector3(0.11, 0.08, 0.27), o.boot, 0.035))}
+
+static func _head(kind: String, o: Dictionary, fine: bool = true) -> ArrayMesh:
 	var st := S3.new_st()
 	var c: Color = o.helmet
 	var trim: Color = o.trim
@@ -395,7 +450,10 @@ static func _head(kind: String, o: Dictionary) -> ArrayMesh:
 	match kind:
 		"hat":
 			S3.ball(st, S3.at(0, 0.0, 0), 0.125, skin, 12, 8)
-			S3.ball(st, S3.at(0, -0.055, -0.075), 0.07, Color("6b4326"), 9, 5)                    # beard
+			S3.ball(st, S3.at(0, -0.018, -0.128), 0.021, skin.darkened(0.06), 7, 5)               # nose, moustache, a red scarf
+			for sx in [-0.03, 0.03]:
+				S3.ball(st, Transform3D(Basis(Vector3.BACK, signf(sx) * -0.35).scaled(Vector3(1.0, 0.42, 0.5)), Vector3(sx, -0.046, -0.117)), 0.036, Color("5a3a22"), 8, 5)
+			S3.cyl(st, S3.at(0, -0.175, -0.01), 0.125, 0.085, 0.085, Color("d8382a"), 14)
 			S3.rbox(st, S3.at(0, 0.02, -0.105), Vector3(0.21, 0.065, 0.05), Color("2a2d36"), 0.02)  # goggles
 			S3.box(st, S3.at(0, 0.022, -0.133), Vector3(0.17, 0.04, 0.01), Color("ffb23a"))
 			S3.cyl(st, S3.at(0, 0.075, 0), 0.225, 0.235, 0.022, c, 18)
@@ -450,22 +508,14 @@ static func _head(kind: String, o: Dictionary) -> ArrayMesh:
 			for k in 7:                                       # a mohawk
 				S3.box(st, Transform3D(Basis(Vector3.RIGHT, -0.5 + k * 0.27), Vector3(0, 0.17 - absf(k - 2) * 0.022, -0.09 + k * 0.045)), Vector3(0.03, 0.11, 0.05), trim)
 		_:
-			# a motocross helmet: shell, long chin, peak, goggles in the opening
-			S3.ball(st, Transform3D(Basis.from_scale(Vector3(0.95, 1.0, 1.1)), Vector3(0, 0.03, 0.01)), 0.158, c, 16, 11)
-			S3.rbox(st, _rot(Vector3.RIGHT, -0.18, Vector3(0, -0.075, -0.125)), Vector3(0.17, 0.09, 0.19), c, 0.045)
-			S3.rbox(st, _rot(Vector3.RIGHT, -0.18, Vector3(0, -0.075, -0.215)), Vector3(0.1, 0.05, 0.03), DARK, 0.012)
-			S3.rbox(st, S3.at(0, 0.02, -0.105), Vector3(0.262, 0.1, 0.12), Color("1a1c22"), 0.035)
-			S3.rbox(st, S3.at(0, 0.022, -0.155), Vector3(0.2, 0.078, 0.04), trim, 0.025)
-			S3.rbox(st, S3.at(0, 0.022, -0.17), Vector3(0.17, 0.055, 0.03), Color("ff9a2a") if trim.b > 0.4 else Color("5ac8ff"), 0.02)
-			var pk := Basis(Vector3.RIGHT, 0.2)
-			panel(st, pk * Vector3(-0.115, 0.115, -0.05), pk * Vector3(0.115, 0.115, -0.05), pk * Vector3(0.085, 0.135, -0.30), pk * Vector3(-0.085, 0.135, -0.30), trim, 0.018)
-			panel(st, pk * Vector3(-0.04, 0.13, -0.05), pk * Vector3(0.04, 0.13, -0.05), pk * Vector3(0.03, 0.15, -0.29), pk * Vector3(-0.03, 0.15, -0.29), c, 0.016)
-			for sx in [-1.0, 1.0]:                            # a flash along each side
-				panel(st, Vector3(sx * 0.151, 0.09, -0.02), Vector3(sx * 0.12, 0.10, 0.12), Vector3(sx * 0.13, 0.0, 0.12), Vector3(sx * 0.154, 0.03, -0.02), trim, 0.012)
+			# an off-road helmet with goggles, sculpted (tools/throttle_models.py helmet())
 			if kind == "pony":
-				for k in 5:
-					S3.ball(st, S3.at(0.012 * sin(k * 1.3), -0.03 - k * 0.055, 0.17 + k * 0.035), 0.05 - k * 0.006, Color("c9722a"), 8, 5)
-	return st.commit()
+				for k in 7:
+					S3.ball(st, S3.at(0.012 * sin(k * 1.3), -0.055 - k * 0.04, 0.165 + k * 0.022), 0.045 - absf(k - 2.0) * 0.005, Color("b8632a").lightened(0.05 * (k % 2)), 8, 5)
+			var m: ArrayMesh = st.commit()
+			part(m, "helmet", {MAIN: c, SECOND: trim if trim.get_luminance() > 0.12 else Color("f4f5f7"), INK: Color("1a1c22"), LENS: Color("ffa62e") if c.b > c.r else Color("4fc3ff"), TRIM: trim.darkened(0.1)}, fine)
+			return m
+	return Fx.sunny(st.commit())
 
 # ---------- posing ----------
 
