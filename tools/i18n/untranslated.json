@@ -735,6 +735,9 @@
  "TEST 1.99": [
   "scripts\\common\\store_billing.gd"
  ],
+ "THR_AT": [
+  "scripts\\games\\throttle\\throttle_game.gd"
+ ],
  "Tank: add me": [
   "scripts\\games\\evolution\\evolution_game.gd"
  ],
