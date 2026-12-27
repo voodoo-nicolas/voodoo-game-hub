@@ -121,7 +121,16 @@ static func build(w) -> void:
 		if made == 0:
 			w.set_meta("ad", i)
 		made += 1
-	_strips(w, pics)
+		if made % 3 == 0:      # three boards to a mesh: what lies behind you or far off is not drawn
+			_flush(w, mat, pics, st, gl)
+			pics = w.new_st()
+			st = w.new_st()
+			gl = w.new_st()
+	_flush(w, mat, pics, st, gl)
+	pics = w.new_st()
+	st = w.new_st()
+	gl = w.new_st()
+	_strips(w, mat)
 	# two logos beside FINISH
 	if tr.theme != "sky":
 		var d0: Vector2 = tr.dir[0]
@@ -140,9 +149,25 @@ static func build(w) -> void:
 		xf.origin += Vector3(0, 1.3, 0) + xf.basis.z * 0.75
 		w.box(st, xf, Vector3(6.5, 3.8, 0.3), Color("23232b"))
 		poster(pics, Transform3D(xf.basis, xf.origin + xf.basis.z * 0.17), 6.1, [0, 3, 5, 1][int(q.i) % 4])
-	w._mesh(pics, mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	w._mesh(st, w._lit)
-	w._mesh(gl, w._glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_flush(w, mat, pics, st, gl)
+		pics = w.new_st()
+		st = w.new_st()
+		gl = w.new_st()
+	_flush(w, mat, pics, st, gl)
+
+static func _flush(w, mat: Material, pics: SurfaceTool, st: SurfaceTool, gl: SurfaceTool) -> void:
+	for q in [[pics, mat], [st, w._lit], [gl, w._glow]]:
+		var mesh: ArrayMesh = (q[0] as SurfaceTool).commit()
+		if mesh == null or mesh.get_surface_count() == 0:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = q[1]
+		if q[1] != w._lit or w.quality < 2:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if w.quality < 2:
+			mi.visibility_range_end = mesh.get_aabb().size.length() * 0.5 + (420.0 if q[1] != w._lit else 300.0)
+		w._root.add_child(mi)
 
 static func _posts(w, st: SurfaceTool, gl: SurfaceTool, xf: Transform3D, wide: float, h: float, foot: float, theme: String, night: bool, neon: Color) -> void:
 	var c := _frame(w, theme)
@@ -190,7 +215,7 @@ static func _balloons(w, st: SurfaceTool, xf: Transform3D, wide: float, h: float
 		w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 1.2, 1.0)), o + Vector3(0, up + 1.5, 0)), 1.5, (cols[k] as Color).darkened(0.4 if w._voodoo() else 0.0), 10, 7)
 
 ## Low boards along the track: both sides of the start, and the outside of the long bends.
-static func _strips(w, st: SurfaceTool) -> void:
+static func _strips(w, mat: Material) -> void:
 	var tr: Dictionary = w.track
 	if tr.edge == "fall":
 		return
@@ -209,6 +234,7 @@ static func _strips(w, st: SurfaceTool) -> void:
 	var y0 := 1296.0 / SHEET.y
 	for r in runs:
 		var s: float = r[2]
+		var st: SurfaceTool = w.new_st()
 		for i in range(r[0], r[1]):
 			var j := posmod(i, n)
 			if Tracks.built_over(tr, j, 3) or w.extras.gaps.has(j * 2 + (1 if s > 0.0 else 0)) or w.extras.gaps.has(posmod(j + 1, n) * 2 + (1 if s > 0.0 else 0)):
@@ -232,3 +258,4 @@ static func _strips(w, st: SurfaceTool) -> void:
 				st.set_uv(uv[k])
 				st.set_normal(nrm)
 				st.add_vertex(ps[k])
+		_flush(w, mat, st, w.new_st(), w.new_st())

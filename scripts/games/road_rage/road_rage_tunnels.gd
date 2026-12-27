@@ -189,8 +189,8 @@ static func lining(w, P: Callable, a: int, b: int, wall: float, vh: float, crown
 					_q(st, [put.call(i + e, v0, -0.32), put.call(i + e, v0, 0.0), put.call(i + e, v1, 0.0), put.call(i + e, v1, -0.32)], [dk, dk, dk, dk], uv)
 		if posmod(i, LAMP_EVERY) == 0 and i > a + 1 and i < b - 1:
 			_lamp(w, st, glow, put, i, prof, wall, vh, crown, sty)
-	w._mesh(st, _material(w, int(sty.kind))).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	w._mesh(glow, w._glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mesh(w, st, _material(w, int(sty.kind))).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mesh(w, glow, w._glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 static func _lamp(w, st: SurfaceTool, glow: SurfaceTool, put: Callable, i: int, prof: Array, wall: float, vh: float, crown: float, sty: Dictionary) -> void:
 	var lc: Color = sty.lamp
@@ -292,7 +292,7 @@ static func hill(w, P: Callable, a: int, b: int, wall: float, vh: float, crown: 
 					st.set_normal(n)
 					st.add_vertex(q[v])
 	# (its shadow falls on the karts inside: they stand in the dark)
-	w._mesh(st, w._ground)
+	_mesh(w, st, w._ground)
 	portal(w, P, a, -1.0, wall, vh, crown, sty, reach, base, rocky)
 	portal(w, P, b, 1.0, wall, vh, crown, sty, reach, base, rocky)
 
@@ -350,7 +350,7 @@ static func portal(w, P: Callable, i: int, out: float, wall: float, vh: float, c
 	for s: float in [-1.0, 1.0]:
 		for k in 3:
 			w.box(st, Transform3D(b, at.call(s * (wall + 0.35), vh * (k + 0.5) / 3.0, 0.42)), Vector3(1.05, vh / 3.0 * 0.96, 0.6), face.lightened(0.12 - 0.08 * (k % 2)))
-	w._mesh(st, w._lit)
+	_mesh(w, st, w._lit)
 	if big:
 		w.portals.append({"xf": Transform3D(b, at.call(0.0, crown + (float(top.call(0.0)) - crown) * 0.5, 0.36)), "wall": wall, "i": i, "into": out < 0.0})
 
@@ -412,8 +412,8 @@ static func block(w, a: int, b: int, wall: float, crown: float, sty: Dictionary,
 					var hx := fb * Vector3(0.85, 0, 0)
 					w.quad(gl if night else st, o - hx - Vector3(0, 0.85, 0), o + hx - Vector3(0, 0.85, 0), o + hx + Vector3(0, 0.85, 0), o - hx + Vector3(0, 0.85, 0), wc.darkened(dim), fb * Vector3.BACK)
 		i += int(ln / 2.0) + 1
-	w._mesh(st, w._lit)
-	w._mesh(gl, w._glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mesh(w, st, w._lit)
+	_mesh(w, gl, w._glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var base := func(_i: int, _d: float) -> float: return (P.call(_i, 0.0) as Vector3).y - 0.5
 	portal(w, P, a, -1.0, wall, VH, crown, sty, 2.0, base, false)
 	portal(w, P, b, 1.0, wall, VH, crown, sty, 2.0, base, false)
@@ -468,7 +468,7 @@ static func _pyramid(w, P: Callable, a: int, b: int, crown: float) -> void:
 	for s: float in [-1.0, 1.0]:      # its foot on both sides of the road
 		var wide := 31.0 * 0.86 - 13.0
 		w.box(st, xf * Transform3D(Basis.IDENTITY, Vector3(s * (13.0 + wide / 2.0), -5.5, 0)), Vector3(wide, 11.0, 63.0), Color("dfbd72").darkened(dim))
-	w._mesh(st, w._lit)
+	_mesh(w, st, w._lit)
 
 ## Trees on the hill (the theme's own), so it belongs to the land round it.
 static func _wood(w, P: Callable, a: int, b: int, wall: float, crown: float, sty: Dictionary, reach: float, base: Callable, theme: String) -> void:
@@ -542,8 +542,8 @@ static func over_cut(w, c: Dictionary) -> void:
 						var o1 := Vector3(0, sin(e1), 0) * float(pipe[2]) + (p1 - p0).normalized().cross(Vector3.UP) * cos(e1) * float(pipe[2])
 						var sh := pc.darkened(0.3 - 0.3 * sin(e0))
 						_q(st, [p0 + o0, p1 + o0, p1 + o1, p0 + o1], [sh, sh, sh, sh], [Vector2.ZERO, Vector2(2, 0), Vector2(2, 0.3), Vector2(0, 0.3)])
-	w._mesh(st, _material(w, 0 if int(sty.kind) in [0, 3] else (5 if int(sty.kind) in [1, 5] else int(sty.kind)))).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	w._mesh(wet, w._glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mesh(w, st, _material(w, 0 if int(sty.kind) in [0, 3] else (5 if int(sty.kind) in [1, 5] else int(sty.kind)))).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mesh(w, wet, w._glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# over it
 	var floor_y: float = w.pal.floor
 	var base := func(j: int, d: float) -> float:
@@ -563,3 +563,10 @@ static func over_cut(w, c: Dictionary) -> void:
 			return (Color("7a7e88") if not w.is_night() else Color("2c3050")).darkened(0.3 if w._voodoo() else 0.0)
 		return w._pal_at(posmod(int(c.i0) + int(round(float(j) / (int(c.n) - 1) * int(c.span))), int(tr.n))).ground
 	hill(w, P, a, b, wall, vh, crown, sty, reach, base, ground, theme in ROCKY, theme == "snow" or theme == "mountain")
+
+## A mesh of its own; on phones and weak PCs it is not drawn from the other side of the track.
+static func _mesh(w, st: SurfaceTool, mat: Material) -> MeshInstance3D:
+	var mi: MeshInstance3D = w._mesh(st, mat)
+	if w.quality < 2 and mi.mesh != null:
+		mi.visibility_range_end = mi.mesh.get_aabb().size.length() * 0.5 + 380.0
+	return mi

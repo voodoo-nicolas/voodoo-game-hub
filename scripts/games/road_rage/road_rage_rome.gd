@@ -91,7 +91,7 @@ static func arcade(w, line: PackedVector3Array, wide: float, foot: float, free: 
 			_bay(w, st, p, q, s2, wide, y, 1.2, 1.35, col, seg)
 		else:
 			_bay(w, st, p, q, s2, wide, foot, 1.3, 1.35, col, seg)
-	w._mesh(st, w._lit)
+	_mesh(w, st, w._lit)
 
 ## The stretch of road that runs along the top of an aqueduct: arches under it, parapets with little lamps, a channel
 ## of running water along both sides.
@@ -157,8 +157,8 @@ static func aqueduct(w) -> void:
 					w.box(st, w.at(p.x, p.y + 0.6, p.z), Vector3(0.6, 1.2, 0.6), PALE.darkened(dim))
 					w.cyl(st, w.at(p.x, p.y + 1.2, p.z), 0.25, 0.55, 0.4, Color("8a5a2a").darkened(dim), 8)
 					w.ball(gl, Transform3D(Basis.from_scale(Vector3(0.8, 1.4, 0.8)), p + Vector3(0, 1.85, 0)), 0.36, Color("ff9a2e") * 0.7 if dim == 0.0 else Color("39ff14") * 0.7, 6, 4)
-		w._mesh(st, w._lit)
-		w._mesh(gl, w._glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_mesh(w, st, w._lit)
+		_mesh(w, gl, w._glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## A free-standing aqueduct, straight through the land and over the road at sample `i`.
 static func landmark(w, i: int, high: float = 27.0) -> void:
@@ -181,8 +181,8 @@ static func landmark(w, i: int, high: float = 27.0) -> void:
 	for s: float in [-1.0, 1.0]:
 		w.box(st, Transform3D(bs, Vector3(c.x, y + 1.3, c.z) + bs.z * s * 2.2), Vector3(far, 1.7, 0.7), col.lightened(0.1))
 	w.box(gl, Transform3D(bs, Vector3(c.x, y + 1.5, c.z)), Vector3(far, 0.2, 3.6), Color("2f9fd0") * 0.6)
-	w._mesh(st, w._lit)
-	w._mesh(gl, w._glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mesh(w, st, w._lit)
+	_mesh(w, gl, w._glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # ---------- the great arena: one per track ----------
 
@@ -588,3 +588,10 @@ static func _near_check(tr: Dictionary, i: int) -> bool:
 		if absi(int(c.i0) - i) < 16 or absi(int(c.i1) - i) < 16:
 			return true
 	return i < 14 or i > int(tr.n) - 20
+
+## A mesh of its own; on phones and weak PCs it is not drawn from the other side of the track.
+static func _mesh(w, st: SurfaceTool, mat: Material) -> MeshInstance3D:
+	var mi: MeshInstance3D = w._mesh(st, mat)
+	if w.quality < 2 and mi.mesh != null:
+		mi.visibility_range_end = mi.mesh.get_aabb().size.length() * 0.5 + 380.0
+	return mi
