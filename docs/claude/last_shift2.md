@@ -2,7 +2,7 @@
 
 Owner 2026-12-26: "LAST SHIFT....3d. Take a look at the game, copy it, and create a 3d version. put it in the IN DEV category. check mixamo or
 sketchfab for new models to use.... use the animations we already have." The flat game keeps id `last_shift` and is untouched.
-Same story, rooms, puzzles, enemies, loot, achievements and words. `"category": "dev"`, no pack published, nothing of it in the app.
+Same story, rooms, puzzles, enemies, loot, achievements and words. `"category": "dev"`; pack v1 published 2026-12-27 (owner), nothing of it in the app itself.
 
 ## How it works: the flat game runs, the 3D view draws it
 `last_shift2_world.gd` is the 2D game's world (rooms from ASCII, 2D physics, A*, enemies, quests, saves), with its drawing taken out and `actors`
