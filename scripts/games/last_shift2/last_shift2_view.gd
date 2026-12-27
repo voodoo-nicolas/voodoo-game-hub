@@ -54,6 +54,7 @@ var _dyn_t := 0.0
 var _slots: Array = []          # the few real lights that wander to the nearest lamps
 var _cands: Array = []          # [Vector3, Color or null (= the room's), energy, range, is_ceiling]
 var _torch: SpotLight3D
+var _near: OmniLight3D           # what the torch gives back: whoever stands beside him can be seen
 var _bang: OmniLight3D
 var _sun: DirectionalLight3D
 var _dome: MeshInstance3D
@@ -236,6 +237,14 @@ func _build_air() -> void:
 	_torch.shadow_bias = 0.05
 	_torch.light_volumetric_fog_energy = 1.4
 	add_child(_torch)
+	_near = OmniLight3D.new()
+	_near.light_color = Color(1.0, 0.80, 0.70)
+	_near.omni_range = 5.5
+	_near.omni_attenuation = 0.8
+	_near.light_specular = 0.2
+	_near.light_volumetric_fog_energy = 0.0
+	_near.visible = false
+	add_child(_near)
 	_bang = OmniLight3D.new()
 	_bang.light_color = Color(1.0, 0.80, 0.45)
 	_bang.omni_range = 9.0
@@ -459,6 +468,8 @@ func update_look() -> void:
 	var torch: bool = world.state.alarm and not out and not world.nash.in_locker
 	_torch.light_energy = move_toward(_torch.light_energy, 3.0 if torch else 0.0, 0.3)
 	_torch.visible = _torch.light_energy > 0.01
+	_near.visible = _torch.visible
+	_near.light_energy = _torch.light_energy * 0.34
 
 func _wander_lights(dt: float) -> void:
 	if _cands.is_empty():
@@ -725,6 +736,7 @@ func _nash(dt: float, u: float) -> void:
 	# the torch: on his shoulder, pointing where the camera looks
 	var d := camera.ahead()
 	_torch.look_at_from_position(nash_at + Vector3(0, 1.45, 0) + d * 0.35 + d.cross(Vector3.UP).normalized() * 0.16, nash_at + Vector3(0, 1.45, 0) + d * 6.0 + Vector3(0, -0.3, 0))
+	_near.position = nash_at + Vector3(0, 2.3, 0) - Vector3(d.x, 0, d.z) * 0.9
 	var near := Vector3.INF
 	var bd := 5.0
 	for e in _who.values():
