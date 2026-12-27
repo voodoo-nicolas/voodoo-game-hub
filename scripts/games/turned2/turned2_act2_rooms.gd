@@ -126,6 +126,7 @@ func _priest_house() -> void:
 	for i in 22:
 		k.grass(Vector3(k.rng.randf_range(-1.0, 8.0), -0.03, k.rng.randf_range(5.8, 11.0)), k.rng.randf_range(0.4, 0.8), 3 + i % 2, Color(0.6, 0.7, 0.6))
 	a.spawn("door", 3.30, 4.10, PI)
+	a.spawn("bedside", 4.06, 1.50, 0.1)                      # where she gets up (the story file: "area:priest_house:bedside")
 	a.spot("oldman", 3.86, 3.02, 0.0)
 	a.spot("oldman_dusk", 4.05, 3.35, PI)
 	a.spot("oldman_door", 3.86, 4.45, PI)

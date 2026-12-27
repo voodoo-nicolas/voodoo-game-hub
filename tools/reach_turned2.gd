@@ -39,6 +39,9 @@ func _run() -> void:
 		hold.add_child(a)
 		for i in 3:
 			await physics_frame
+		for s in _story_places(id):
+			if not a.spawns.has(s):
+				_bad(id, "the story file sends her to '%s', which is not there" % s)
 		for s in a.spawns:
 			if s in ["bed", "witness", "witness_shop", "keeper_stool"]:
 				continue
@@ -64,6 +67,14 @@ func _run() -> void:
 		await process_frame
 	print("REACH ", "OK" if fails == 0 else "%d FAULTS" % fails)
 	quit(1 if fails else 0)
+
+## The spawns of a place that the scenes name ("area:<id>:<spawn>" in the dialogue file).
+func _story_places(id: String) -> Array:
+	var got := {}
+	var re := RegEx.create_from_string("\"area:%s:([a-z0-9_]+)\"" % id)
+	for m in re.search_all(FileAccess.get_file_as_string("res://scripts/games/turned2/turned2_dialogues.json")):
+		got[m.get_string(1)] = true
+	return got.keys()
 
 func _bad(id: String, msg: String) -> void:
 	fails += 1
