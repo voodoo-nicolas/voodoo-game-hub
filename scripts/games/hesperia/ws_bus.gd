@@ -4,4 +4,6 @@ extends RefCounted
 signal changed
 signal toast(text)
 signal quest_changed(id)
+signal stat(key, n)        # a number for Records (the hub adds it to the game's stats)
+signal best(key, value)    # a best-so-far for Records
 signal saved   # the save file was just written (the hub mirrors it to the account: cloud progress)

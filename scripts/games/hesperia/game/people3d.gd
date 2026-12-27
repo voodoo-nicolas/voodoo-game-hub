@@ -10,7 +10,8 @@ extends Node3D
 ##           "idle": animation name}.
 
 const DIR := "res://games/hesperia/models/toons/"
-const TALL := 2.2              # world units from feet to the top of the head of a grown-up (size 1.0)
+# const TALL := 2.2            # until 2026-12-27: taller than a door
+const TALL := 1.75             # world units from feet to the top of the head of a grown-up (size 1.0)
 const HAIR_COL := {"brown": Color(0.42, 0.25, 0.12), "black": Color(0.13, 0.12, 0.15), "blonde": Color(0.9, 0.74, 0.36),
 	"orange": Color(0.85, 0.42, 0.14), "white": Color(0.9, 0.9, 0.88)}
 const SKIN := [Color(0.98, 0.8, 0.64), Color(0.9, 0.68, 0.5), Color(0.78, 0.56, 0.4), Color(0.62, 0.43, 0.3), Color(0.47, 0.32, 0.23)]

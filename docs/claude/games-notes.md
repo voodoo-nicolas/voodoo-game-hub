@@ -213,3 +213,16 @@ No helps (head-to-head). Two players on one phone keep the score bar's colours.
 - Bolts never turn; nuts spin on and off; a drag turns the table.
 - Tier perks: 💡 Hint only; a hinted level opens the next one but earns no stars (board = Total stars). Subscriber looks: Brushed / Candy nuts.
 - Tests: `tools/test_bolt_towers.gd -- k/n` (every level, rules only), `tools/test_bolt_towers_play.gd` (the real scene; throwaway APPDATA). Textures: `python tools/bolt_towers_art.py`.
+
+## Hesperia (`hesperia`, dev; audit + polish pass 2026-12-27)
+- Two layers: the flat rules (`game/area.gd`, 16 px tiles, `games/hesperia/data/slice_maps.json`) and the 3D picture over them (`game/world3d.gd`). A new thing needs both: rules + flat drawing in `area.gd`, model or mesh in `world3d.gd`.
+- Screen fit (`hesperia_game.gd` `_fit`): in 3D the view fills the window (384 to 520 units wide, 216 high); the flat view keeps whole steps of 384x216. Panels are centred by the view width, never by 384.
+- `game/guide.gd`: where a quest step is (from its `ev`: enter / item / flag / kill; a flag falls back to the person whose talk sets it) and the way there across maps. Feeds the gold HUD arrow, the gold "!" over people (`world3d.gd`) and the Map tab (`game/map_view.gd`, one pixel per tile; unseen maps stay dark; a map is seen by flag `seen_<map>`).
+- Box-free HUD (19f): hearts, magic line, obols, X / Y items and the quest text are drawn bare with outlines (`hud.gd`); the old plated draw is kept as a comment. In-game menu = one panel + RESUME; tabs and equip keys are gold text with a line under them.
+- Spinning strike (`player.gd`): hold A after a swing for 0.6 s, let go; source `"spin"` goes through crab shells, does sword damage + 1. Bosses treat `"spin"` as a sword blow.
+- Secrets: prop `cold_brazier` with a `flag`; any fire (`attack(..., "fire")`) lights it; a chest with `show_if: flag:<that>` and a flag starting `secret_` counts in `WorldState.secrets()` and the chapter percentage. Rewards are obols only (the eight laurel leaves stay as they are).
+- Trial of Tides (map `t0`, `"trial": true`; door on the cliffs' north-east ledge, open after boss `b00`): waves from `TRIAL_POOL` in `area.gd`, each cleared wave pays obols and a heart, best wave in `WorldState.records["trial"]` (saved) and the kit stat "Best trial wave"; wave 5 gives the Bronze Xiphos (`WorldState.sword_damage()` = 2).
+- A door tile alone in a cliff is built as a cave mouth in 3D; a closed door pushes you back to its open side (any row).
+- Stats reach the kit through `ws_bus.gd` `stat` / `best` (the engine files never load hub code).
+- Tools: `tools/shot_hesperia_tour.gd` (every area + every panel; args `es`, `big`, `female`), tests `test_hesperia.gd`, `test_hesperia_flow.gd`, `test_hesperia_polish.gd` (real nodes: arrow, spin, secret, trial). Box steps call `review_*` in `hesperia_game.gd`; a review run never writes the save.
+- Not built: Skull look, sounds of its own for the spin and the trial (they reuse block / gate / quest), a 3D portrait in the dialogue (in 3D the pixel portrait is simply left out), the standalone copy at `D:/Dev/Hesperia` is behind the hub copy.
