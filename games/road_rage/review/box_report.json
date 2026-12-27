@@ -82,14 +82,18 @@
   },
   {
    "id": "cup_over",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@8223 (PanelContainer)"
+   ],
    "run": "phone 405x720"
   },
   {
    "id": "bonus_over",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@11841 (PanelContainer)"
+   ],
    "run": "phone 405x720"
   },
   {
@@ -172,8 +176,10 @@
   },
   {
    "id": "cup_over",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@8247 (PanelContainer)"
+   ],
    "run": "landscape 1280x720"
   },
   {
@@ -262,8 +268,10 @@
   },
   {
    "id": "cup_over",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@8246 (PanelContainer)"
+   ],
    "run": "PC 1540x720"
   },
   {
