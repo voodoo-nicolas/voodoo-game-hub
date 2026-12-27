@@ -6,6 +6,7 @@ const STRINGS := {
 	"es": {
 		"%d of %d unlocked": "%d de %d desbloqueados",
 		"%d ways to play": "%d formas de jugar",
+		"A yellow edge means solid: steer around it. One you crash into goes dark and can't hurt you again.": "Un borde amarillo indica que es sólido: esquívalo. Si chocas con uno, se apaga y ya no puede hacerte daño.",
 		"Ace Pilot": "As del aire",
 		"After about a minute the battleship arrives. Each one is tougher than the last: more armour, faster guns, and new attacks each time its armour passes a mark on its bar — streams, spirals, walls of bullets with one gap, escorts. When a red line blinks, get off it: the battleship slides over and fires a laser down it. Sink it to clear the stage.": "Al minuto más o menos llega el acorazado. Cada uno es más duro que el anterior: más blindaje, armas más rápidas y ataques nuevos cada vez que su blindaje pasa una marca de su barra: ráfagas, espirales, muros de balas con un solo hueco, escoltas. Cuando parpadea una línea roja, sal de ella: el acorazado se pone encima y dispara un láser por ella. Húndelo para superar la etapa.",
 		"Ages %d+": "Desde %d años",
@@ -29,6 +30,7 @@ const STRINGS := {
 		"Choose how to play": "Elige cómo jugar",
 		"Classic": "Clásico",
 		"Classic: the game's traditional colours. Voodoo: neon on black, with skulls.": "Clásico: los colores tradicionales del juego. Vudú: neón sobre negro, con calaveras.",
+		"Colours tell you what is what. Red hurts: planes, guns, lasers, and bullets, which have a pale middle. Green is good: fly into it. Your fighter and its shots are blue.": "Los colores te dicen qué es cada cosa. El rojo hace daño: aviones, cañones, láseres y balas, que tienen el centro claro. El verde es bueno: vuela hacia él. Tu caza y sus disparos son azules.",
 		"Couldn't load the leaderboard. Check your connection and try again.": "No se pudo cargar la clasificación. Revisa tu conexión e inténtalo de nuevo.",
 		"Darts swoop down in lines (100). Gunships stop and fire spreads (300). Turrets on the islands aim at you (250). Big bombers fire rings of bullets (900).": "Los dardos bajan en fila (100). Las cañoneras se detienen y disparan en abanico (300). Las torretas de las islas te apuntan (250). Los grandes bombarderos disparan anillos de balas (900).",
 		"Dec": "Dic",
@@ -115,7 +117,6 @@ const STRINGS := {
 		"Stay low on the screen — you have more time to see bullets coming.": "Quédate abajo en la pantalla: tienes más tiempo para ver venir las balas.",
 		"Take off": "Despegar",
 		"Text & button size": "Tamaño del texto y botones",
-		"The purple asteroids are solid rock: steer around them. One you crash into goes dark and can't hurt you again.": "Los asteroides morados son roca sólida: esquívalos. El que chocas se apaga y ya no puede hacerte daño.",
 		"These controls are shared: they change every game that uses the shared controller.": "Estos controles son compartidos: cambian en todos los juegos que usan el mando compartido.",
 		"These settings are app-wide: they change every game.": "Estos ajustes son de toda la app: cambian en todos los juegos.",
 		"Top": "Top",

@@ -85,6 +85,39 @@ static func stripe(st: SurfaceTool, secs: Array, wide: float, col: Color, x: flo
 			st.set_normal(n)
 			st.add_vertex(v)
 
+## The brim of a three-cornered hat round `o`: turned up high in front and at both sides behind, its corners (left,
+## right, back) reaching out and low. Two skins with a gold cord along the edge.
+static func tricorn(w, st: SurfaceTool, o: Vector3, col: Color, edge: Color) -> void:
+	var seg := 48
+	var rows: Array = []        # [share of the way out][step round] -> point
+	for q in 6:
+		var u := q / 5.0
+		var line := PackedVector3Array()
+		for s in seg:
+			var a := TAU * s / seg
+			var f := pow(0.5 + 0.5 * cos(3.0 * (a - PI / 2.0)), 1.6)      # 1 at a corner, 0 in the middle of a side
+			var r := lerpf(0.34, lerpf(0.47, 0.74, f), sin(u * PI / 2.0))
+			var y := lerpf(0.4, 0.2, f) * u * u - 0.05 * sin(u * PI)
+			line.append(o + Vector3(cos(a) * r, y, sin(a) * r))
+		rows.append(line)
+	for side in [1.0, -1.0]:
+		for q in 5:
+			for s in seg:
+				var t := (s + 1) % seg
+				for c in [[q, s], [q, t], [q + 1, t], [q, s], [q + 1, t], [q + 1, s]]:
+					var du: Vector3 = rows[c[0]][(c[1] + 1) % seg] - rows[c[0]][posmod(c[1] - 1, seg)]
+					var dv: Vector3 = rows[mini(c[0] + 1, 5)][c[1]] - rows[maxi(c[0] - 1, 0)][c[1]]
+					var n := du.cross(dv).normalized()
+					var p: Vector3 = rows[c[0]][c[1]]
+					if n.dot(Vector3(p.x - o.x, -0.5, p.z - o.z)) < 0.0:
+						n = -n
+					n *= side
+					st.set_color(_shade(col, n) if side > 0.0 else col.darkened(0.25))
+					st.set_normal(n)
+					st.add_vertex(p + n * 0.012)
+	for s in seg:
+		w.rod(st, rows[5][s], rows[5][(s + 1) % seg], 0.022, edge, 6, 0.022)
+
 ## A flat shape with a thickness: the outline `pts` (its corners all bulge outwards), `off` = half the thickness.
 static func slab(st: SurfaceTool, pts: Array, off: Vector3, col: Color) -> void:
 	var mid := Vector3.ZERO

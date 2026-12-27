@@ -66,11 +66,11 @@ var pad = null            # the shared Pad (one player)
 ## "color": the player's paint (index into Cars.PAINTS; the first six are the old kart colours, so
 ## an old save keeps its colour). "car" / "owned" / "coins": the Garage.
 var prefs := {"mode": "gp", "track": 0, "cup": 0, "speed": 1, "color": 0, "best": {}, "car": "kart", "owned": ["kart"], "coins": 0,
-	"racer": "racer", "trail": "none", "owned_racer": [], "owned_trail": [], "rule": "race", "ghosts": true,
+	"racer": "racer", "trail": "none", "owned_racer": [], "owned_trail": [], "got": [], "rule": "race", "ghosts": true,
 	"cups": {}, "rush": {}, "rush_best": 0, "feats": {}, "found": {}, "old_player": false, "name": "", "starts": 0}
 ## (2026-12-26) "cups": cup id -> best final place · "rush": cup id -> most coins in its Coin Rush · "found": hidden
 ## shortcuts driven ("track:number") · "feats": counters for the earned items · "old_player": had the game when it
-## had four cups, all open: they stay open for them.
+## had four cups, all open: they stay open for them. · "got" ("kind:id"): what a subscriber took from the Shop for nothing.
 var cloud = null
 var ghosts: Ghosts
 var race_opts := {}       # what this race was started with (engine.setup's opts)
@@ -139,9 +139,13 @@ func _check_prefs() -> void:
 	for key in ["cups", "rush", "feats", "found", "best"]:
 		if not prefs.get(key) is Dictionary:
 			prefs[key] = {}
-	for key in ["owned", "owned_racer", "owned_trail"]:
+	for key in ["owned", "owned_racer", "owned_trail", "got"]:
 		if not prefs.get(key) is Array:
 			prefs[key] = []
+	for kind in ["car", "racer", "trail"]:      # worn since before the Shop had to be asked: it counts as taken
+		var it: Dictionary = Unlocks.item(kind, str(prefs[kind]))
+		if int(it.get("price", 0)) > 0 and not bought(kind, str(it.id)) and not _took(kind, str(it.id)):
+			prefs.got.append("%s:%s" % [kind, it.id])
 
 # ---------- progress on the account ----------
 
@@ -168,7 +172,7 @@ func _merge_progress(a: Dictionary, b: Dictionary) -> Dictionary:
 				if not out.has(key):
 					out[key] = {}
 				out[key][id] = maxi(int(out[key].get(id, 0)), int(d[key][id]))
-		for key in ["owned", "owned_racer", "owned_trail"]:
+		for key in ["owned", "owned_racer", "owned_trail", "got"]:
 			for id in (d.get(key, []) as Array):
 				if not out.has(key):
 					out[key] = []
@@ -484,12 +488,15 @@ func _begin(p_mode: String, p_track: int, opts: Dictionary = {}) -> void:
 func coins() -> int:
 	return int(prefs.coins)
 
-## May the player wear this? Free, bought, earned, or (what has a price) for as long as they subscribe.
+## Is this the player's? Free, bought, earned, or taken from the Shop by a subscriber (for as long as they subscribe).
 func owns(kind: String, id: String) -> bool:
 	var it: Dictionary = Unlocks.item(kind, id)
 	if it.has("need"):
 		return Unlocks.met(it.need, prefs)
-	return int(it.price) == 0 or bought(kind, id) or HomeKit.full_access()
+	return int(it.price) == 0 or bought(kind, id) or (_took(kind, id) and HomeKit.full_access())
+
+func _took(kind: String, id: String) -> bool:
+	return (prefs.got as Array).has("%s:%s" % [kind, id])
 
 func bought(kind: String, id: String) -> bool:
 	return kind != "color" and (prefs["owned" if kind == "car" else "owned_" + kind] as Array).has(id)
@@ -499,10 +506,18 @@ func worn(kind: String) -> String:
 	var id := str(prefs[kind]) if kind != "color" else str(Unlocks.list("color")[int(prefs.color)].id)
 	return id if owns(kind, id) else str(Unlocks.list(kind)[0].id)
 
-## Buys something with coins. False when it costs more than the player has, or cannot be bought.
+## Buys something with coins (a subscriber takes it for nothing). False when it costs more than the player has, or
+## cannot be bought.
 func buy(kind: String, id: String) -> bool:
 	var it: Dictionary = Unlocks.item(kind, id)
-	if owns(kind, id) or it.has("need") or coins() < int(it.price):
+	if owns(kind, id) or it.has("need"):
+		return false
+	if HomeKit.full_access():
+		prefs.got.append("%s:%s" % [kind, id])
+		choose(kind, id)
+		_sfx("win")
+		return true
+	if coins() < int(it.price):
 		return false
 	prefs.coins = coins() - int(it.price)
 	prefs["owned" if kind == "car" else "owned_" + kind].append(id)
@@ -1493,7 +1508,7 @@ func review_garage() -> void:
 			prefs.color = int(OS.get_environment("RR_PAINT"))
 		home.go_screen("garage")
 	elif _review_menu != null:
-		_review_menu._step_car(1)
+		_review_menu._step_worn("car", 1)
 
 # ---------- item pictures (HUD, How to Play) ----------
 

@@ -472,7 +472,7 @@ class Shelf extends Tiles:
 
 # ---------- the shop's plates ----------
 
-## One page of things to wear, as rounded plates in rows. items: Unlocks.list(kind); state(i) -> "worn" / "own" / "buy" / "earn".
+## One page of things to wear, as rounded plates in rows. items: Unlocks.wares(kind); state(i) -> "own" / "buy" / "free" (to a subscriber) / "earn".
 class Plates extends Tiles:
 	const T = preload("res://scripts/games/road_rage/road_rage_tiles.gd")
 	var kind := "car"
@@ -500,7 +500,7 @@ class Plates extends Tiles:
 		return cols * rows
 
 	func pages() -> int:
-		return ceili(Unlocks.list(kind).size() / float(per()))
+		return ceili(Unlocks.wares(kind).size() / float(per()))
 
 	func open_at(i: int) -> void:
 		pick = i
@@ -518,14 +518,14 @@ class Plates extends Tiles:
 		if p.y > size.y - 28.0:
 			return -1
 		var i := super(p)
-		return i if i >= 0 and page * per() + i < Unlocks.list(kind).size() else -1
+		return i if i >= 0 and page * per() + i < Unlocks.wares(kind).size() else -1
 
 	func picked(i: int, _at: Vector2) -> void:
 		on_pick.call(page * per() + i)
 
 	func _draw() -> void:
 		var tone: Color = S.accent(skull)
-		var all: Array = Unlocks.list(kind)
+		var all: Array = Unlocks.wares(kind)
 		for c in cells.size():
 			var i := page * per() + c
 			var r: Rect2 = cells[c]
@@ -544,16 +544,14 @@ class Plates extends Tiles:
 			for sx in [0.0, 1.0]:      # the plate's two screws
 				draw_circle(Vector2(lerpf(r.position.x + 14.0, r.end.x - 14.0, sx), r.position.y + 13.0), 2.6, Color(1, 1, 1, 0.4))
 			var foot := clampf(r.size.y * 0.24, 22.0, 34.0)
-			_thing(all[i], i, Rect2(r.position + Vector2(8, 8), r.size - Vector2(16, 10 + foot)), st)
+			_thing(all[i], Rect2(r.position + Vector2(8, 8), r.size - Vector2(16, 10 + foot)), st)
 			var fs := int(foot * 0.62)
 			var y := r.end.y - foot * 0.36
 			match st:
-				"worn":
-					S.text(self, Vector2(r.position.x + 6.0, y), tr("In use").to_upper(), fs, S.GO, r.size.x - 12.0, HORIZONTAL_ALIGNMENT_CENTER, 3)
 				"own":
 					var c0 := Vector2(r.get_center().x, y - fs * 0.35)
 					draw_polyline(PackedVector2Array([c0 + Vector2(-9, 0), c0 + Vector2(-2, 7), c0 + Vector2(11, -8)]), S.GO, 4.0, true)
-				"buy":
+				"buy", "free":      # a subscriber sees the price too
 					var price := str(int(all[i].price))
 					var w := S.wide(self, price, fs) + fs * 1.1
 					S.coin(self, Vector2(r.get_center().x - w / 2.0 + fs * 0.4, y - fs * 0.35), fs * 0.42)
@@ -575,7 +573,7 @@ class Plates extends Tiles:
 			p.append(c + Vector2.from_angle(-PI / 2.0 + TAU * i / 10.0) * r * (1.0 if i % 2 == 0 else 0.45))
 		draw_colored_polygon(p, col)
 
-	func _thing(it: Dictionary, i: int, r: Rect2, st: String) -> void:
+	func _thing(it: Dictionary, r: Rect2, st: String) -> void:
 		var tint := Color.WHITE if st != "earn" else Color(0.5, 0.55, 0.66)
 		match kind:
 			"car", "racer":
@@ -583,13 +581,13 @@ class Plates extends Tiles:
 			"color":
 				var c := r.get_center()
 				var q := minf(r.size.x, r.size.y) * 0.4
-				var col: Color = Unlocks.color(i)
+				var col: Color = it.col
 				# a splash of paint in a round pot
 				draw_circle(c + Vector2(0, 3), q * 1.12, Color(0, 0, 0, 0.45))
 				draw_circle(c, q * 1.1, Color("cfd8e6") if st != "earn" else Color("6a7486"))
 				draw_circle(c, q * 0.95, col.darkened(0.25))
 				draw_circle(c + Vector2(0, q * 0.06), q * 0.86, col)
-				draw_arc(c, q * 0.62, PI * 1.05, PI * 1.5, 12, Color(1, 1, 1, 0.75 if Unlocks.shines(i) else 0.35), q * 0.18, true)
+				draw_arc(c, q * 0.62, PI * 1.05, PI * 1.5, 12, Color(1, 1, 1, 0.75 if it.get("shine", false) else 0.35), q * 0.18, true)
 				if st == "earn":
 					draw_circle(c, q * 1.1, Color(0.04, 0.06, 0.12, 0.45))
 			"trail":
