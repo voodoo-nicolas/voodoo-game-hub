@@ -448,7 +448,10 @@ func _draw() -> void:
 	var grid_c := Vector2(s.x - grid_r - 18.0, s.y - 22.0 - grid_r if not thumbs else rev_c.y - rr + grid_r)      # grows out of its corner
 	_revs(grid_c.lerp(rev_c, fly), lerpf(grid_r, rr, fly), k, e, e.t < 0.0, tone)
 	if e.t < 0.0 and e.t > -3.4 and int(game.prefs.get("starts", 0)) < 4 and not k.cooked:      # the first few races say what to do with it
-		_text(Vector2(s.x * 0.4, grid_c.y - grid_r - 14.0 if not thumbs else grid_c.y + grid_r + 30.0 * tx), tr("Keep the needle in the yellow"), int(22 * tx), GOLD, HORIZONTAL_ALIGNMENT_RIGHT, s.x * 0.6 - 18.0)
+		if thumbs and s.x > s.y:      # a phone held sideways: between the stick and the buttons
+			_text(Vector2(s.x * 0.28, s.y * 0.85), tr("Keep the needle in the yellow"), int(22 * tx), GOLD, HORIZONTAL_ALIGNMENT_CENTER, s.x * 0.44)
+		else:
+			_text(Vector2(s.x * 0.4, grid_c.y - grid_r - 14.0 if not thumbs else grid_c.y + grid_r + 30.0 * tx), tr("Keep the needle in the yellow"), int(22 * tx), GOLD, HORIZONTAL_ALIGNMENT_RIGHT, s.x * 0.6 - 18.0)
 	# drift charge
 	if k.drift != 0:
 		var bw := 200.0 * u
