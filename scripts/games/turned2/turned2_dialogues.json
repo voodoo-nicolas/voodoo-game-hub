@@ -641,21 +641,58 @@
     }
   },
   "house_arrive": {
-    "start": "n1",
+    "start": "n0",
     "nodes": {
+      "n0": {
+        "type": "branch",
+        "if": [
+          "flag:house_reached"
+        ],
+        "then": "d1",
+        "else": "n1"
+      },
       "n1": {
         "speaker": "",
         "text": "hs_see",
-        "next": "n2"
+        "next": "d1"
       },
-      "n2": {
+      "d1": {
         "speaker": "",
-        "text": "hs_in",
+        "text": "s7_1",
         "effects": [
           "flag:house_reached",
           "journal:house",
           "mission:priest_in",
-          "to_be_continued"
+          "stage:door_open"
+        ],
+        "next": "d2"
+      },
+      "d2": {
+        "speaker": "",
+        "text": "s7_2",
+        "next": "d3"
+      },
+      "d3": {
+        "speaker": "oldman",
+        "text": "s7_3",
+        "next": "d4"
+      },
+      "d4": {
+        "speaker": "shopkeeper",
+        "text": "s7_4",
+        "next": "d5"
+      },
+      "d5": {
+        "speaker": "oldman",
+        "text": "s7_5",
+        "next": "d6"
+      },
+      "d6": {
+        "speaker": "",
+        "text": "hs_in",
+        "effects": [
+          "hold:0.6",
+          "area:priest_house:door"
         ]
       }
     }
@@ -688,6 +725,962 @@
       "g3": {
         "speaker": "",
         "text": "coat_w3"
+      }
+    }
+  },
+  "old_man": {
+    "start": "m1",
+    "nodes": {
+      "m1": {
+        "speaker": "",
+        "text": "s7_6",
+        "next": "m2"
+      },
+      "m2": {
+        "speaker": "oldman",
+        "text": "s7_7",
+        "next": "m3"
+      },
+      "m3": {
+        "speaker": "",
+        "text": "s7_8",
+        "effects": [
+          "stage:collar"
+        ],
+        "next": "m4"
+      },
+      "m4": {
+        "speaker": "oldman",
+        "text": "s7_9",
+        "next": "w1"
+      },
+      "w1": {
+        "speaker": "shopkeeper",
+        "text": "s7_10",
+        "effects": [
+          "stage:collar_back"
+        ],
+        "next": "w2"
+      },
+      "w2": {
+        "speaker": "",
+        "text": "s7_11",
+        "effects": [
+          "stage:bundle_open"
+        ],
+        "next": "w3"
+      },
+      "w3": {
+        "speaker": "",
+        "text": "s7_12",
+        "next": "w4"
+      },
+      "w4": {
+        "speaker": "oldman",
+        "text": "s7_13",
+        "next": "w5"
+      },
+      "w5": {
+        "speaker": "shopkeeper",
+        "text": "s7_14",
+        "next": "b1"
+      },
+      "b1": {
+        "speaker": "",
+        "text": "s7_15",
+        "effects": [
+          "stage:arm_wet"
+        ],
+        "next": "b2"
+      },
+      "b2": {
+        "speaker": "",
+        "text": "s7_16",
+        "effects": [
+          "hunger:1",
+          "throb"
+        ],
+        "next": "b3"
+      },
+      "b3": {
+        "type": "choice",
+        "options": [
+          {
+            "text": "s7_17",
+            "next": "b4a"
+          },
+          {
+            "text": "s7_19",
+            "next": "b4b"
+          }
+        ]
+      },
+      "b4a": {
+        "speaker": "",
+        "text": "s7_18",
+        "effects": [
+          "stage:look_stove"
+        ],
+        "next": "b5"
+      },
+      "b4b": {
+        "speaker": "",
+        "text": "s7_20",
+        "effects": [
+          "stage:drip",
+          "throb"
+        ],
+        "next": "b5"
+      },
+      "b5": {
+        "speaker": "oldman",
+        "text": "s7_21",
+        "next": "b6"
+      },
+      "b6": {
+        "speaker": "shopkeeper",
+        "text": "s7_22",
+        "next": "b7"
+      },
+      "b7": {
+        "speaker": "",
+        "text": "s7_23",
+        "effects": [
+          "stage:leave",
+          "hunger:0",
+          "flag:met_old_man",
+          "mission:old_man"
+        ]
+      }
+    }
+  },
+  "old_man_talk": {
+    "start": "t1",
+    "nodes": {
+      "t1": {
+        "speaker": "oldman",
+        "text": "s7_24",
+        "if": [
+          "!flag:asked_what",
+          "!flag:asked_who",
+          "!flag:asked_mark",
+          "!flag:asked_here"
+        ],
+        "next": "hub"
+      },
+      "hub": {
+        "type": "choice",
+        "options": [
+          {
+            "text": "s7_25",
+            "if": [
+              "!flag:asked_what"
+            ],
+            "effects": [
+              "flag:asked_what"
+            ],
+            "next": "q1"
+          },
+          {
+            "text": "s7_30",
+            "if": [
+              "!flag:asked_who"
+            ],
+            "effects": [
+              "flag:asked_who"
+            ],
+            "next": "r1"
+          },
+          {
+            "text": "s7_34",
+            "if": [
+              "!flag:asked_mark"
+            ],
+            "effects": [
+              "flag:asked_mark"
+            ],
+            "next": "k1"
+          },
+          {
+            "text": "s7_39",
+            "if": [
+              "!flag:asked_here"
+            ],
+            "effects": [
+              "flag:asked_here"
+            ],
+            "next": "h1"
+          },
+          {
+            "text": "s7_43",
+            "if": [
+              "flag:asked_what",
+              "!flag:asked_stop"
+            ],
+            "effects": [
+              "flag:asked_stop"
+            ],
+            "next": "p1"
+          },
+          {
+            "text": "s7_50",
+            "if": [
+              "flag:asked_stop"
+            ],
+            "next": "z1"
+          }
+        ]
+      },
+      "q1": {
+        "speaker": "oldman",
+        "text": "s7_26",
+        "effects": [
+          "journal:old_man"
+        ],
+        "next": "q2"
+      },
+      "q2": {
+        "speaker": "",
+        "text": "s7_27",
+        "next": "q3"
+      },
+      "q3": {
+        "speaker": "oldman",
+        "text": "s7_28",
+        "next": "q4"
+      },
+      "q4": {
+        "speaker": "oldman",
+        "text": "s7_29",
+        "next": "hub"
+      },
+      "r1": {
+        "speaker": "oldman",
+        "text": "s7_31",
+        "next": "r2"
+      },
+      "r2": {
+        "speaker": "oldman",
+        "text": "s7_32",
+        "next": "r3"
+      },
+      "r3": {
+        "speaker": "oldman",
+        "text": "s7_33",
+        "next": "hub"
+      },
+      "k1": {
+        "speaker": "oldman",
+        "text": "s7_35",
+        "effects": [
+          "journal:society"
+        ],
+        "next": "k2"
+      },
+      "k2": {
+        "speaker": "oldman",
+        "text": "s7_36",
+        "next": "k3"
+      },
+      "k3": {
+        "speaker": "you",
+        "text": "s7_37",
+        "next": "k4"
+      },
+      "k4": {
+        "speaker": "oldman",
+        "text": "s7_38",
+        "next": "hub"
+      },
+      "h1": {
+        "speaker": "oldman",
+        "text": "s7_40",
+        "next": "h2"
+      },
+      "h2": {
+        "speaker": "oldman",
+        "text": "s7_41",
+        "next": "h3"
+      },
+      "h3": {
+        "speaker": "oldman",
+        "text": "s7_42",
+        "next": "hub"
+      },
+      "p1": {
+        "speaker": "oldman",
+        "text": "s7_44",
+        "effects": [
+          "journal:dose"
+        ],
+        "next": "p2"
+      },
+      "p2": {
+        "speaker": "you",
+        "text": "s7_45",
+        "next": "p3"
+      },
+      "p3": {
+        "speaker": "oldman",
+        "text": "s7_46",
+        "next": "p4"
+      },
+      "p4": {
+        "speaker": "you",
+        "text": "s7_47",
+        "next": "p5"
+      },
+      "p5": {
+        "speaker": "oldman",
+        "text": "s7_48",
+        "next": "p6"
+      },
+      "p6": {
+        "speaker": "oldman",
+        "text": "s7_49",
+        "next": "hub"
+      },
+      "z1": {
+        "speaker": "oldman",
+        "text": "s7_51",
+        "next": "z2"
+      },
+      "z2": {
+        "speaker": "",
+        "text": "s7_52",
+        "effects": [
+          "stage:to_bed",
+          "flag:slept_there",
+          "hold:2.2",
+          "hour:18.5",
+          "area:priest_house:bedside"
+        ]
+      }
+    }
+  },
+  "old_man_dusk": {
+    "start": "d1",
+    "nodes": {
+      "d1": {
+        "speaker": "oldman",
+        "text": "s7_53",
+        "next": "d2"
+      },
+      "d2": {
+        "speaker": "oldman",
+        "text": "s7_54",
+        "next": "d3"
+      },
+      "d3": {
+        "speaker": "you",
+        "text": "s7_55",
+        "next": "d4"
+      },
+      "d4": {
+        "speaker": "",
+        "text": "s7_56",
+        "effects": [
+          "stage:door",
+          "flag:left_old_man",
+          "mission:to_shop",
+          "hold:1.6",
+          "area:harbor:from_forest"
+        ]
+      }
+    }
+  },
+  "shop_list": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "",
+        "text": "s8_1",
+        "effects": [
+          "sfx:bell"
+        ],
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "",
+        "text": "s8_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "shopkeeper",
+        "text": "s8_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "you",
+        "text": "s8_4",
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "shopkeeper",
+        "text": "s8_5",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "you",
+        "text": "s8_6",
+        "next": "n7"
+      },
+      "n7": {
+        "speaker": "shopkeeper",
+        "text": "s8_7",
+        "next": "n8"
+      },
+      "n8": {
+        "speaker": "shopkeeper",
+        "text": "s8_8",
+        "effects": [
+          "journal:society"
+        ],
+        "next": "n9"
+      },
+      "n9": {
+        "speaker": "you",
+        "text": "s8_9",
+        "next": "n10"
+      },
+      "n10": {
+        "speaker": "",
+        "text": "s8_10",
+        "effects": [
+          "item:+list",
+          "journal:list",
+          "card:list"
+        ],
+        "next": "n11"
+      },
+      "n11": {
+        "speaker": "you",
+        "text": "s8_11",
+        "next": "n12"
+      },
+      "n12": {
+        "speaker": "shopkeeper",
+        "text": "s8_12",
+        "next": "n13"
+      },
+      "n13": {
+        "speaker": "you",
+        "text": "s8_13",
+        "next": "n14"
+      },
+      "n14": {
+        "speaker": "shopkeeper",
+        "text": "s8_14",
+        "next": "n15"
+      },
+      "n15": {
+        "speaker": "",
+        "text": "s8_15",
+        "effects": [
+          "item:+watch_cloth"
+        ],
+        "next": "n16"
+      },
+      "n16": {
+        "speaker": "shopkeeper",
+        "text": "s8_16",
+        "next": "n17"
+      },
+      "n17": {
+        "speaker": "you",
+        "text": "s8_17",
+        "next": "n18"
+      },
+      "n18": {
+        "speaker": "shopkeeper",
+        "text": "s8_18",
+        "next": "n19"
+      },
+      "n19": {
+        "speaker": "",
+        "text": "s8_19",
+        "next": "n20"
+      },
+      "n20": {
+        "speaker": "you",
+        "text": "s8_20",
+        "next": "n21"
+      },
+      "n21": {
+        "speaker": "shopkeeper",
+        "text": "s8_21",
+        "effects": [
+          "flag:list_got",
+          "mission:home_list",
+          "hour:20.5"
+        ]
+      }
+    }
+  },
+  "home_garlic": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "witness",
+        "text": "s9_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "you",
+        "text": "s9_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "witness",
+        "text": "s9_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "",
+        "text": "s9_4",
+        "effects": [
+          "throb"
+        ],
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "",
+        "text": "s9_5",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "witness",
+        "text": "s9_6",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "options": [
+          {
+            "text": "s9_7",
+            "effects": [
+              "flag:told_truth"
+            ],
+            "next": "a1"
+          },
+          {
+            "text": "s9_11",
+            "effects": [
+              "flag:said_ill"
+            ],
+            "next": "i1"
+          }
+        ]
+      },
+      "a1": {
+        "speaker": "you",
+        "text": "s9_8",
+        "next": "a2"
+      },
+      "a2": {
+        "speaker": "",
+        "text": "s9_9",
+        "next": "a3"
+      },
+      "a3": {
+        "speaker": "witness",
+        "text": "s9_10",
+        "next": "g1"
+      },
+      "i1": {
+        "speaker": "you",
+        "text": "s9_12",
+        "next": "i2"
+      },
+      "i2": {
+        "speaker": "witness",
+        "text": "s9_13",
+        "next": "i3"
+      },
+      "i3": {
+        "speaker": "witness",
+        "text": "s9_14",
+        "next": "g1"
+      },
+      "g1": {
+        "speaker": "",
+        "text": "s9_15",
+        "effects": [
+          "hurt:0.12",
+          "throb",
+          "sfx:burn"
+        ],
+        "next": "g2"
+      },
+      "g2": {
+        "speaker": "",
+        "text": "s9_16",
+        "effects": [
+          "dose:garlic",
+          "journal:garlic",
+          "flag:list_crossed"
+        ],
+        "next": "g3"
+      },
+      "g3": {
+        "speaker": "witness",
+        "text": "s9_17",
+        "next": "g4"
+      },
+      "g4": {
+        "speaker": "you",
+        "text": "s9_18",
+        "next": "g5"
+      },
+      "g5": {
+        "speaker": "you",
+        "text": "s9_19",
+        "next": "g6"
+      },
+      "g6": {
+        "speaker": "witness",
+        "text": "s9_20",
+        "next": "g7"
+      },
+      "g7": {
+        "speaker": "",
+        "text": "s9_21",
+        "effects": [
+          "card:list_crossed"
+        ],
+        "next": "g8"
+      },
+      "g8": {
+        "speaker": "you",
+        "text": "s9_22",
+        "next": "g9"
+      },
+      "g9": {
+        "speaker": "witness",
+        "text": "s9_23",
+        "next": "g10"
+      },
+      "g10": {
+        "speaker": "witness",
+        "text": "s9_24",
+        "next": "g11"
+      },
+      "g11": {
+        "speaker": "witness",
+        "text": "s9_25",
+        "effects": [
+          "stage:he_stands"
+        ],
+        "next": "g12"
+      },
+      "g12": {
+        "speaker": "you",
+        "text": "s9_26",
+        "next": "g13"
+      },
+      "g13": {
+        "speaker": "witness",
+        "text": "s9_27",
+        "effects": [
+          "with:witness",
+          "mission:greenhouse",
+          "hour:22"
+        ]
+      }
+    }
+  },
+  "park_gate": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "",
+        "text": "s10_1",
+        "effects": [
+          "flag:gate_seen",
+          "sfx:locked"
+        ],
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "witness",
+        "text": "s10_2"
+      }
+    }
+  },
+  "park_rail": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "",
+        "text": "s10_3",
+        "effects": [
+          "throb",
+          "flag:blood_smelled"
+        ],
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "witness",
+        "text": "s10_4",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "you",
+        "text": "s10_5",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "",
+        "text": "s10_6",
+        "effects": [
+          "flag:rail_found",
+          "mission:blood",
+          "area:street:in_park"
+        ]
+      }
+    }
+  },
+  "greenhouse_door": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "",
+        "text": "s10_9",
+        "effects": [
+          "hunger:1",
+          "throb"
+        ],
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "witness",
+        "text": "s10_10",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "you",
+        "text": "s10_11",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "",
+        "text": "s10_12",
+        "effects": [
+          "flag:greenhouse_in",
+          "area:greenhouse:door"
+        ]
+      }
+    }
+  },
+  "hunter_meet": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "wounded",
+        "text": "s11_4",
+        "effects": [
+          "stage:kneel"
+        ],
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "you",
+        "text": "s11_5",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "wounded",
+        "text": "s11_6",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "you",
+        "text": "s11_7",
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "wounded",
+        "text": "s11_8",
+        "effects": [
+          "flag:met_hunter",
+          "mission:listen",
+          "stage:gaze"
+        ]
+      }
+    }
+  },
+  "hunter_fight": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "",
+        "text": "s12A_1",
+        "effects": [
+          "path:fight",
+          "stage:press",
+          "item:+aloe",
+          "hunger:0"
+        ],
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "wounded",
+        "text": "s12A_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "",
+        "text": "s12A_3",
+        "effects": [
+          "stage:chew",
+          "dose:aloe"
+        ],
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "you",
+        "text": "s12A_4",
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "hunter",
+        "text": "s12A_5",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "hunter",
+        "text": "s12A_6",
+        "next": "n7"
+      },
+      "n7": {
+        "speaker": "you",
+        "text": "s12A_7",
+        "next": "n8"
+      },
+      "n8": {
+        "speaker": "hunter",
+        "text": "s12A_8",
+        "next": "n9"
+      },
+      "n9": {
+        "speaker": "",
+        "text": "s12A_9",
+        "effects": [
+          "stage:dies"
+        ],
+        "next": "n10"
+      },
+      "n10": {
+        "speaker": "witness",
+        "text": "s12A_10",
+        "effects": [
+          "stage:he_comes"
+        ],
+        "next": "n11"
+      },
+      "n11": {
+        "speaker": "you",
+        "text": "s12A_11",
+        "next": "n12"
+      },
+      "n12": {
+        "speaker": "",
+        "text": "s12A_12",
+        "effects": [
+          "journal:hunter"
+        ],
+        "next": "n13"
+      },
+      "n13": {
+        "speaker": "you",
+        "text": "s12A_13",
+        "effects": [
+          "mission:rest_of_list",
+          "stage:get_up",
+          "to_be_continued"
+        ]
+      }
+    }
+  },
+  "hunter_feed": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "",
+        "text": "s12B_1",
+        "effects": [
+          "path:embrace",
+          "stage:red"
+        ],
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "",
+        "text": "s12B_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "",
+        "text": "s12B_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "",
+        "text": "s12B_4",
+        "effects": [
+          "stage:dies"
+        ],
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "",
+        "text": "s12B_5",
+        "effects": [
+          "hunger:0",
+          "journal:hunter_fed"
+        ],
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "",
+        "text": "s12B_6",
+        "effects": [
+          "stage:back"
+        ],
+        "next": "n7"
+      },
+      "n7": {
+        "speaker": "",
+        "text": "s12B_7",
+        "next": "n8"
+      },
+      "n8": {
+        "speaker": "you",
+        "text": "s12B_8",
+        "next": "n9"
+      },
+      "n9": {
+        "speaker": "",
+        "text": "s12B_9",
+        "effects": [
+          "throb"
+        ],
+        "next": "n10"
+      },
+      "n10": {
+        "speaker": "witness",
+        "text": "s12B_10",
+        "next": "n11"
+      },
+      "n11": {
+        "speaker": "",
+        "text": "s12B_11",
+        "effects": [
+          "journal:dont_go",
+          "mission:home_fed",
+          "stage:get_up",
+          "to_be_continued"
+        ]
       }
     }
   }

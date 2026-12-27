@@ -37,6 +37,7 @@ var a_label := "":
 var a_active := false
 var prompt_at := Vector3.INF          # where the thing is that A would use (INF = no prompt in the picture)
 var fade := 0.0
+var fade_color := Color.BLACK        # (red for a moment, turned2_act2.gd)
 var loading := 0.0
 var throb := 0.0
 var burn := 0.0
@@ -357,7 +358,7 @@ func _tap(p: Vector2) -> void:
 					return
 			return
 		a_pressed.emit()
-	elif world.mode in ["prologue", "closeup", "ending"]:
+	elif world.mode in ["prologue", "closeup", "ending", "gaze"]:
 		a_pressed.emit()
 	elif _prompt.visible and Rect2(_prompt.position - Vector2(120, 44) * _k(), Vector2(240, 88) * _k()).has_point(p):
 		a_pressed.emit()
@@ -419,7 +420,7 @@ func _process(dt: float) -> void:
 	if clock_text != _plain.get("clock", ""):
 		_plain["clock"] = clock_text
 		_dirty = true
-	_black.color.a = clampf(fade, 0.0, 1.0)
+	_black.color = Color(fade_color, clampf(fade, 0.0, 1.0))
 	_black.visible = fade > 0.001
 	if pad != null:
 		var verb := tr(Text.VERBS.get(a_label, a_label)) if a_label != "" else ""

@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Turned (3D): a test bench for the building kit, the materials and the people (needs a window, not --headless).
 ##   godot --path . --audio-driver Dummy --rendering-method forward_plus --resolution 1280x720 \
-##     --script res://tools/turned2_bench.gd -- <out_dir> <level 0-3> [what: street people props room all]
+##     --script res://tools/turned2_bench.gd -- <out_dir> <level 0-3> [what: area:<id>[:<shots>] people props cards all]
 
 const Build = preload("res://scripts/games/turned2/turned2_mesh.gd")
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
@@ -12,6 +12,7 @@ const Person = preload("res://scripts/games/turned2/turned2_person.gd")
 const Area = preload("res://scripts/games/turned2/turned2_area.gd")
 const Rooms = preload("res://scripts/games/turned2/turned2_rooms.gd")
 const Town = preload("res://scripts/games/turned2/turned2_town.gd")
+const Act2Rooms = preload("res://scripts/games/turned2/turned2_act2_rooms.gd")
 
 var out := ""
 var level := 1
@@ -60,14 +61,21 @@ func _run(what: Array) -> void:
 
 ## A place of the game, from the spots a player would stand in. "area:<id>[:<shot numbers>]"
 const SHOTS := {
+	"priest_house": [["in", Vector3(3.4, 1.62, 4.7), Vector3(3.0, 1.1, 1.0), 72], ["west", Vector3(5.6, 1.6, 3.9), Vector3(0.6, 1.0, 2.6), 72], ["bed", Vector3(1.2, 1.6, 2.4), Vector3(6.0, 0.9, 1.2), 72],
+		["table", Vector3(3.2, 1.45, 3.3), Vector3(2.4, 0.7, 2.1), 50], ["wall", Vector3(3.4, 1.5, 3.0), Vector3(6.4, 1.4, 3.7), 60], ["door", Vector3(3.6, 1.6, 1.6), Vector3(3.1, 1.2, 5.2), 66], ["roof", Vector3(4.4, 1.3, 3.6), Vector3(4.2, 2.3, 1.6), 60]],
+	"greenhouse": [["in", Vector3(3.5, 1.62, 0.9), Vector3(3.5, 1.4, 9.0), 72], ["mid", Vector3(3.5, 1.62, 6.4), Vector3(3.4, 0.6, 12.0), 66], ["him", Vector3(4.6, 1.3, 10.2), Vector3(3.2, 0.4, 11.9), 60],
+		["aloe", Vector3(3.5, 0.9, 11.5), Vector3(3.14, 0.35, 12.5), 44], ["back", Vector3(3.8, 1.6, 12.9), Vector3(3.4, 1.6, 0.5), 72], ["up", Vector3(3.5, 1.4, 5.0), Vector3(3.5, 4.4, 9.5), 72]],
 	"house": [["bed", Vector3(5.2, 1.6, 4.8), Vector3(1.2, 0.8, 1.2), 72], ["window", Vector3(0.6, 1.6, 4.6), Vector3(4.6, 1.2, 0.6), 72], ["landing", Vector3(6.2, 1.6, 4.7), Vector3(9.0, 1.0, 1.0), 72], ["bath", Vector3(10.2, 1.6, 4.8), Vector3(12.8, 1.0, 1.0), 72]],
-	"house_down": [["parlour", Vector3(5.6, 1.6, 5.6), Vector3(1.4, 0.9, 1.2), 72], ["parlour2", Vector3(0.5, 1.6, 0.8), Vector3(4.6, 0.9, 4.6), 72], ["hall", Vector3(8.2, 1.6, 5.6), Vector3(8.2, 1.2, 0.5), 72], ["kitchen", Vector3(10.7, 1.6, 5.5), Vector3(14.6, 0.9, 1.0), 72]],
+	"house_down": [["parlour", Vector3(5.6, 1.6, 5.6), Vector3(1.4, 0.9, 1.2), 72], ["parlour2", Vector3(0.5, 1.6, 0.8), Vector3(4.6, 0.9, 4.6), 72], ["hall", Vector3(8.2, 1.6, 5.6), Vector3(8.2, 1.2, 0.5), 72], ["kitchen", Vector3(10.7, 1.6, 5.5), Vector3(14.6, 0.9, 1.0), 72], ["stairs", Vector3(8.0, 1.6, 4.2), Vector3(9.3, 0.9, 1.0), 60]],
 	"bar": [["door", Vector3(1.0, 1.65, 6.8), Vector3(8.0, 1.0, 1.5), 72], ["counter", Vector3(9.0, 1.6, 5.2), Vector3(4.0, 1.2, 0.6), 66]],
 	"cigar_shop": [["shop", Vector3(1.0, 1.65, 5.6), Vector3(6.0, 1.0, 1.0), 72], ["store", Vector3(9.4, 1.6, 4.8), Vector3(12.0, 0.8, 1.2), 72]],
 	"bakery": [["shop", Vector3(1.0, 1.65, 5.4), Vector3(5.5, 1.0, 0.8), 72]],
-	"street": [["home", Vector3(1.0, 1.75, 1.2), Vector3(12.0, 2.4, -4.6), 66], ["bakery", Vector3(20.0, 1.7, 1.5), Vector3(28.0, 1.8, -5.0), 66], ["lane", Vector3(31.9, 1.7, -4.6), Vector3(31.9, 1.4, -14.0), 66], ["pub", Vector3(50.5, 1.7, 1.6), Vector3(58.0, 2.0, -5.0), 66], ["alley", Vector3(74.7, 1.7, -4.6), Vector3(74.7, 1.6, -18.0), 66], ["south", Vector3(24.0, 1.7, -2.0), Vector3(42.0, 2.6, 6.0), 66], ["square", Vector3(90.0, 1.9, 3.5), Vector3(106.0, 4.0, -8.0), 72], ["square2", Vector3(119.0, 1.9, 12.5), Vector3(98.0, 3.0, -4.0), 72], ["over", Vector3(-16.0, 34.0, 34.0), Vector3(48.0, 0.0, -4.0), 60]],
+	"street": [["home", Vector3(1.0, 1.75, 1.2), Vector3(12.0, 2.4, -4.6), 66], ["bakery", Vector3(20.0, 1.7, 1.5), Vector3(28.0, 1.8, -5.0), 66], ["lane", Vector3(31.9, 1.7, -4.6), Vector3(31.9, 1.4, -14.0), 66], ["pub", Vector3(50.5, 1.7, 1.6), Vector3(58.0, 2.0, -5.0), 66], ["alley", Vector3(74.7, 1.7, -4.6), Vector3(74.7, 1.6, -18.0), 66], ["south", Vector3(24.0, 1.7, -2.0), Vector3(42.0, 2.6, 6.0), 66], ["square", Vector3(90.0, 1.9, 3.5), Vector3(106.0, 4.0, -8.0), 72], ["square2", Vector3(119.0, 1.9, 12.5), Vector3(98.0, 3.0, -4.0), 72], ["over", Vector3(-16.0, 34.0, 34.0), Vector3(48.0, 0.0, -4.0), 60],
+		["pk_over", Vector3(41, 34, 8), Vector3(41, 0, 25), 60], ["pk_gate", Vector3(39.3, 1.72, 2.6), Vector3(41.6, 1.3, 6.0), 60], ["pk_rail", Vector3(35.9, 1.45, 4.0), Vector3(34.6, 0.75, 5.9), 44], ["pk_in", Vector3(34.4, 1.75, 6.9), Vector3(38.5, 1.2, 14.0), 72],
+		["pk_bench", Vector3(35.6, 1.55, 12.2), Vector3(36.6, 0.5, 14.3), 50], ["pk_house", Vector3(40.0, 1.75, 13.8), Vector3(41.4, 1.8, 22.0), 62], ["pk_door", Vector3(40.4, 1.7, 18.6), Vector3(41.4, 1.3, 22.0), 60], ["pk_back", Vector3(41.3, 1.7, 20.4), Vector3(38.5, 1.6, 6.0), 72]],
 	"harbor": [["quay", Vector3(1.0, 1.7, 0.8), Vector3(14.0, 1.8, 0.0), 66], ["ships", Vector3(20.0, 1.7, -2.0), Vector3(30.0, 2.6, 10.0), 66], ["customs", Vector3(32.0, 1.7, 2.6), Vector3(44.0, 3.0, -6.0), 66], ["shop", Vector3(83.0, 1.7, 1.0), Vector3(90.0, 1.8, -6.0), 66], ["over", Vector3(-10.0, 26.0, 30.0), Vector3(40.0, 0.0, -2.0), 60]],
-	"night_road": [["houses", Vector3(-3.0, 1.7, 1.0), Vector3(14.0, 2.4, -1.5), 66], ["gate", Vector3(28.0, 1.7, 0.8), Vector3(41.0, 4.4, 0.0), 66], ["forest", Vector3(54.0, 1.8, 0.0), Vector3(66.0, 1.6, 1.0), 66], ["bridge", Vector3(82.0, 1.9, 2.0), Vector3(92.0, 0.6, 3.0), 66], ["branch", Vector3(113.0, 1.8, 1.0), Vector3(121.0, 1.6, -1.0), 66], ["house", Vector3(143.0, 1.8, 0.5), Vector3(150.0, 1.8, -6.0), 66], ["over", Vector3(30.0, 30.0, 34.0), Vector3(90.0, 0.0, 0.0), 60]],
+	"night_road": [["houses", Vector3(-3.0, 1.7, 1.0), Vector3(14.0, 2.4, -1.5), 66], ["gate", Vector3(28.0, 1.7, 0.8), Vector3(41.0, 4.4, 0.0), 66], ["forest", Vector3(54.0, 1.8, 0.0), Vector3(66.0, 1.6, 1.0), 66], ["bridge", Vector3(82.0, 1.9, 2.0), Vector3(92.0, 0.6, 3.0), 66], ["branch", Vector3(113.0, 1.8, 1.0), Vector3(121.0, 1.6, -1.0), 66], ["house", Vector3(143.0, 1.8, 0.5), Vector3(150.0, 1.8, -6.0), 66], ["over", Vector3(30.0, 30.0, 34.0), Vector3(90.0, 0.0, 0.0), 60], ["vine", Vector3(148.5, 1.8, 0.0), Vector3(150.0, 1.4, -6.0), 60],
+		["walk", Vector3(9.0, 1.7, 0.9), Vector3(24.0, 2.6, -1.2), 66], ["back", Vector3(12.0, 1.7, 0.4), Vector3(-5.0, 2.8, 0.2), 66], ["north", Vector3(5.6, 1.7, 2.6), Vector3(5.2, 3.0, -5.6), 72], ["south", Vector3(29.6, 1.7, -2.6), Vector3(30.6, 3.0, 5.6), 72], ["row", Vector3(18.0, 15.0, 15.0), Vector3(20.0, 2.0, -3.0), 66]],
 }
 
 ## Her in the bed and on its edge, as the prologue shows it: from the side and through the game's own camera.
@@ -106,7 +114,7 @@ func _area(spec: String) -> void:
 	var only := spec.get_slice(":", 1).split(",", false) if ":" in spec else PackedStringArray()
 	var t := Time.get_ticks_msec()
 	var a := Area.new()
-	var plan: Object = (Town if id in ["street", "harbor", "night_road"] else Rooms).new()
+	var plan: Object = (Town if id in ["street", "harbor", "night_road"] else (Act2Rooms if id in ["priest_house", "greenhouse"] else Rooms)).new()
 	plan.plan(a, id)
 	var t1 := Time.get_ticks_msec()
 	a.finish(mats, load("res://games/turned2/art/title.ttf") if ResourceLoader.exists("res://games/turned2/art/title.ttf") else ThemeDB.fallback_font)
@@ -115,7 +123,7 @@ func _area(spec: String) -> void:
 	look.set_area(a.look)
 	look.set_lamps(a.lamps, [0, 1, 4, 8][level])
 	var night := Vector3(-0.4, 0.55, 0.6).normalized()
-	for time in (["day", "night"] if id == "street" else (["night"] if id in ["harbor", "night_road"] else ["day"])):
+	for time in (["day", "night"] if id == "street" else (["night"] if id in ["harbor", "night_road", "priest_house", "greenhouse"] else ["day"])):
 		if time == "day":
 			look.set_time(1.0, 0.0, 0.0, Vector3(-0.55, 0.60, 0.58).normalized(), night)
 		else:
@@ -193,7 +201,7 @@ func _people() -> void:
 	look.set_area({"cover": 0.5})
 	look.set_time(1.0, 0.0, 0.0, Vector3(-0.45, 0.55, 0.7).normalized(), Vector3.UP)
 	look.set_lamps([], 0)
-	var ids := ["you", "you_coat", "watcher", "vendor", "newspaper", "coachman", "lamplighter", "tavernkeep", "witness", "shopkeeper", "owner", "patron1", "patron2", "gent", "docker", "parasol", "maid", "widow"]
+	var ids := ["you", "you_coat", "watcher", "vendor", "newspaper", "coachman", "lamplighter", "tavernkeep", "witness", "shopkeeper", "owner", "patron1", "patron2", "gent", "docker", "parasol", "maid", "widow", "oldman", "hunter"]
 	var ps := {}
 	for i in ids.size():
 		var p := Person.new()
@@ -237,3 +245,23 @@ func _props() -> void:
 	look.set_time(1.0, 0.0, 0.0, Vector3(-0.45, 0.75, 0.5).normalized(), Vector3.UP)
 	look.set_lamps([], 0)
 	await shoot("props", Vector3(0, 7.5, 8.5), Vector3(0, 0, -1.5), 60)
+
+## Every zoom card, in English and in Spanish: do the words fit and are they in the game's own letters?
+func _cards() -> void:
+	var h: Object = load("res://scripts/games/turned2/turned2_hud.gd").new()
+	root.add_child(h)
+	load("res://scripts/games/turned2/turned2_i18n.gd").install(h)
+	var v: Control = load("res://scripts/games/turned2/turned2_card_view.gd").new()
+	root.add_child(v)
+	v.title_font = h.title_font()
+	v.book_font = h.body_font()
+	h.visible = false
+	for lang in ["en", "es"]:
+		TranslationServer.set_locale(lang)
+		for id in ["coat_pocket", "matches", "note", "watch", "watch_broken", "list", "list_crossed"]:
+			v.open(id)
+			for i in 45:
+				await process_frame
+			root.get_texture().get_image().save_jpg(out + "/card_%s_%s.jpg" % [id, lang], 0.9)
+			v.close()
+	TranslationServer.set_locale("en")

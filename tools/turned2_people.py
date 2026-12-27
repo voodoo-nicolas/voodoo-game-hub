@@ -859,6 +859,24 @@ class Sheet:
         m = np.clip(k * 1.4 - 0.75 + (n[s] - 0.5) * 1.1, 0, 1) * amount
         self.col[s] = self.col[s] * (1 - m[..., None]) + rgb(c) * m[..., None]
 
+    def blood(self, x, y, rx, ry, seed, run=0.0):
+        """A soaked patch round (x, y) in sheet metres, dark in the middle, with a ragged edge; run = how far it has run down."""
+        s = self.rect(max(0.0, x - rx * 1.7), max(0.0, y - ry * 1.7), rx * 3.4, ry * 3.4 + run)
+        shape = self.h[s].shape
+        yy, xx = np.mgrid[0:shape[0], 0:shape[1]] / self.k
+        xx, yy = xx + max(0.0, x - rx * 1.7) - x, yy + max(0.0, y - ry * 1.7) - y
+        n = fbm(shape, seed, 5, 4)
+        fine = fbm(shape, seed + 1, 4, 14, (3.0, 0.5))
+        yy = np.where(yy > 0, yy * ry / (ry + run * np.clip(fine * 1.9 - 0.45, 0, 1)), yy)
+        d = np.hypot(xx / rx, yy / ry) + (n - 0.5) * 1.1
+        m = np.clip((1.0 - d) / 0.16, 0, 1)
+        deep = np.clip((0.75 - d) / 0.6, 0, 1)
+        c = rgb("#5c0b08") * (1 - deep[..., None]) + rgb("#1f0303") * deep[..., None]
+        tex = 0.75 + 0.5 * self.col[s].mean(2, keepdims=True)
+        m = m * 0.94
+        self.col[s] = self.col[s] * (1 - m[..., None]) + np.clip(c * tex, 0, 1) * m[..., None]
+        self.h[s] = self.h[s] * (1 - 0.35 * m) + 0.30 * m
+
     def save(self, path):
         a = np.clip(self.h, 0, 1)
         im = np.dstack([np.clip(self.col, 0, 1), a])
@@ -1196,6 +1214,30 @@ def shawl(b, cl, sw):
          np.broadcast_to(np.array([0.2, 0, 0.97, 1.0]), (m, n, 4)), closed=False, flip=True)
 
 
+def wear_and_tear(s, o):
+    """What life did to the clothes: a coat worn pale along its seams, a shirt and waistcoat soaked in blood."""
+    if o.get("worn"):
+        for m in (1, -1):
+            s.line([T(m * 0.25, 0.84), T(m * 0.25, 1.36)], 0.007, -1.5, -0.03)
+            s.line([T(m * 0.43, 0.84), T(m * 0.41, 1.44)], 0.006, -1.2, -0.03)
+            s.line([T(m * 0.085, 1.33), T(m * 0.060, 1.50)], 0.006, -1.6, -0.03)
+        s.line([T(0.012, 1.24), T(0.012, 0.84)], 0.006, -1.5, -0.03)
+        s.line([(1.02 + 0.10, 0.175), (1.02 + 0.24, 0.175)], 0.030, -0.55, -0.02)          # the elbows
+        for y in (1.578, 1.584):
+            s.line([(0.0, y), (1.6, y)], 0.006, -1.4, -0.03)                               # the hem of the tails
+        s.line([(1.02 + 0.545, 0.0), (1.02 + 0.545, 0.36)], 0.008, -1.4, -0.03)            # the cuffs
+    if o.get("blood"):
+        s.blood(*T(-0.085, 1.13), 0.135, 0.120, 5, 0.18)
+        s.blood(*T(0.060, 1.30), 0.050, 0.045, 9, 0.12)
+        s.blood(1.17 - 0.05, 0.37 + 0.22, 0.060, 0.070, 13, 0.08)
+        s.blood(1.02 + 0.30, 0.17, 0.085, 0.10, 17)
+        s.blood(1.02 + 0.09, 0.10, 0.045, 0.05, 21)
+        s.blood(0.22, 0.75 + 0.12, 0.13, 0.10, 25, 0.0)
+        s.blood(0.48, 0.75 + 0.36, 0.07, 0.05, 29, 0.0)
+        for a in ([(-0.150, 1.185), (-0.105, 1.120), (-0.060, 1.075)], [(-0.120, 1.205), (-0.070, 1.140), (-0.020, 1.105)], [(0.030, 1.325), (0.075, 1.290)]):
+            s.line([T(*q) for q in a], 0.011, 0.80, 0.22)                                  # where the cloth is torn open
+
+
 PEOPLE = {
     # the player: cream blouse open at the neck, brown waistcoat, dark skirt, long auburn hair
     "you": {"sex": "Female", "px": 2048, "open_neck": True, "shirt": "#d9cdb2", "vest": "#4a3524", "vest_pat": "herring", "vest2": "#5b4430", "skirt": "#2b2623", "skirt_pat": "wool",
@@ -1215,6 +1257,11 @@ PEOPLE = {
     "witness": {"sex": "Male", "jacket": "#33352f", "coat_pat": "herring", "coat2": "#44463d", "vest": "#26231f", "trousers": "#2a2826", "hat": "cap", "hat_col": "#33352f", "cravat": "#4a4f58"},
     "shopkeeper": {"sex": "Male", "vest": "#3d3020", "vest_pat": "check", "vest2": "#6b5430", "trousers": "#2b2724", "cravat": "#5a1f1a", "chain": True, "hair": ["Hair_Buzzed", "Hair_Beard"], "shirt": "#d9d0bb"},
     "owner": {"sex": "Male", "coat": "#463728", "coat_pat": "tweed", "coat2": "#5b4935", "vest": "#3d3020", "trousers": "#2b2724", "cravat": "#5a1f1a", "hem": 0.42, "hair": ["Hair_Buzzed", "Hair_Beard"]},
+    # phase 1: the priest who was sent away (black, buttoned, long out of use) and the vampire hunter as she finds him
+    "oldman": {"sex": "Male", "coat": "#1d1a1c", "coat_pat": "wool", "lapel": "#161416", "vest": "#1a181a", "trousers": "#1e1c1e", "cravat": "", "shirt": "#b9b2a2", "hem": 0.24, "worn": True,
+               "button": "#2a2628", "shoes": "#1a1512", "hair": ["Hair_SimpleParted", "Hair_Beard"]},
+    "hunter": {"sex": "Male", "px": 2048, "vest": "#2f2a26", "vest_pat": "tweed", "vest2": "#463c33", "trousers": "#29272a", "cravat": "", "shirt": "#cfc6b0", "blood": True, "chain": False,
+               "button": "#6b5a3a", "shoes": "#1c1410", "hair": ["Hair_SimpleParted", "Hair_Beard"]},
     "patron1": {"sex": "Male", "vest": "#39414a", "vest_pat": "tweed", "trousers": "#2c2926", "hat": "cap", "hat_col": "#3b3a34", "cravat": "#6d5a34", "rolled": True, "shirt": "#a99d84"},
     "patron2": {"sex": "Male", "jacket": "#4b2b28", "coat_pat": "wool", "vest": "#2a2320", "trousers": "#28252a", "hat": "bowler", "hat_col": "#241c18", "cravat": "#26303f"},
     "gent": {"sex": "Male", "coat": "#2b2b33", "coat_pat": "herring", "coat2": "#373742", "vest": "#5a5140", "trousers": "#3b3b40", "trouser_pat": "stripe", "trouser2": "#56565c", "hat": "top",
@@ -1241,6 +1288,7 @@ def build(lib, pid, bodies):
     sh = Sheet(o.get("px", 1024), abs(hash(pid)) % 1000 if False else sum(map(ord, pid)) % 997)
     cl, _, shown = dress(b, o, sh)
     sh.grime(0.55 if pid in ("vendor", "docker", "lamplighter") else 0.35)
+    wear_and_tear(sh, o)
     sh.save(os.path.join(OUT, pid + ".webp"))
     # the skin that shows: head, neck, hands (and forearms when the sleeves are rolled)
     s = b.skin

@@ -5,7 +5,7 @@ extends Node3D
 ## cigar shop, the night road. Lives in a SubViewport (turned2_game.gd); the HUD is a Control over it.
 ##
 ## Modes: "prologue" (scripted waking, only A works), "play", "closeup" (the mirror), "transition" (fade, the
-## next place is built meanwhile), "dying", "dialogue" (a scene from turned2_dialogues.json: the clock and she
+## next place is built meanwhile), "dying", "gaze" (she listens to the wounded man: turned2_gaze.gd), "dialogue" (a scene from turned2_dialogues.json: the clock and she
 ## stand still, the camera frames whoever speaks).
 ## Progressive rule: walking + A (prologue) -> sun and shade -> B sneak (alley). Nothing is shown before its moment.
 ## Headless tests drive it through press_a(), press_b(), test_dir, sync_load and by calling _process().
@@ -29,6 +29,8 @@ const Save = preload("res://scripts/games/turned2/turned2_save.gd")
 const InputMapper = preload("res://scripts/games/turned2/turned2_input.gd")
 const DialogueScript = preload("res://scripts/games/turned2/turned2_dialogue.gd")
 const Cards = preload("res://scripts/games/turned2/turned2_cards.gd")
+const Act2 = preload("res://scripts/games/turned2/turned2_act2.gd")
+const Act2Rooms = preload("res://scripts/games/turned2/turned2_act2_rooms.gd")
 
 const OUTDOOR := ["street", "harbor", "night_road"]
 const SIGN_FONT := "res://games/turned2/art/title.ttf"
@@ -55,6 +57,7 @@ var mats: Mats = null
 var look: Look = null
 var rig: Rig = null
 var extras: Extras = null
+var act2: Act2 = null                 # the story from the house in the vines on
 var lens: ShaderMaterial = null       # the screen shader on the SubViewportContainer
 var mode := "prologue"
 var test_dir := Vector2.ZERO  # tests push the player with this (x right, y back, from the camera)
@@ -146,6 +149,7 @@ func _ready() -> void:
 	extras = Extras.new()
 	extras.world = self
 	add_child(extras)
+	act2 = Act2.new(self)
 
 func _exit_tree() -> void:
 	if _thread != null and _thread.is_started():
@@ -173,6 +177,9 @@ func attach_hud(h: HudScript) -> void:
 ## The zoom card's screen (turned2_card_view.gd).
 func attach_card_view(v: Control) -> void:
 	card_view = v
+	if hud != null:
+		card_view.title_font = hud.title_font()
+		card_view.book_font = hud.body_font()
 
 func _card_open() -> bool:
 	return card_view != null and card_view.is_open
@@ -217,9 +224,14 @@ func begin_new() -> void:
 
 ## Testing only (the bot, the menu pictures, F6 in a debug build): starts at a chapter as if all before it had been played.
 const CHAPTERS := {"bedroom": ["house", "bedside"], "street": ["street", "from_house"], "home": ["house_down", "from_street"],
-	"harbor": ["harbor", "from_city"], "storeroom": ["cigar_shop", "storeroom"], "road": ["night_road", "start"]}
+	"harbor": ["harbor", "from_city"], "storeroom": ["cigar_shop", "storeroom"], "road": ["night_road", "start"],
+	"priest": ["priest_house", "door"], "list": ["cigar_shop", "from_harbor"], "garlic": ["house_down", "from_street"], "park": ["street", "from_house"], "greenhouse": ["greenhouse", "door"]}
+const LATE := ["priest", "list", "garlic", "park", "greenhouse"]        # in their order
 
 func jump_to(chapter: String) -> void:
+	engine.reset()                        # nothing is left of the chapter she was in
+	_ending = -1.0
+	hud.closeup = 0.0
 	_pro = "done"
 	hud.hide_dialogue()
 	dlg.stop()
@@ -229,11 +241,11 @@ func jump_to(chapter: String) -> void:
 	engine.journal = ["neck", "pockets", "towel", "calendar", "coat", "note"]
 	engine.items = ["note"]
 	engine.set_mission("go_bar")
-	if chapter in ["home", "harbor", "storeroom", "road"]:
+	if chapter in ["home", "harbor", "storeroom", "road"] + LATE:
 		for f in ["bar_scene", "bar_thrown", "followed", "witness_met", "witness_home", "matches_home"]:
 			engine.set_flag(f)
 		_home_mission()
-	if chapter in ["harbor", "storeroom", "road"]:
+	if chapter in ["harbor", "storeroom", "road"] + LATE:
 		for f in ["matches_shown", "watch_found", "scarf", "coat_left"]:
 			engine.set_flag(f)
 		engine.items = ["note", "matches", "watch"]
@@ -242,6 +254,8 @@ func jump_to(chapter: String) -> void:
 	if chapter == "storeroom":
 		for f in ["shop_scene", "blackout", "witness_gone"]:
 			engine.set_flag(f)
+	if chapter in LATE:
+		_jump_late(LATE.find(chapter))
 	hud.fade = 1.0
 	_lens("lids", 0.0)
 	_lens("blur", 0.0)
@@ -251,6 +265,35 @@ func jump_to(chapter: String) -> void:
 		hud.set_revealed(p, true)
 	mode = "play"
 	_go_area(CHAPTERS[chapter][0], CHAPTERS[chapter][1], false)
+
+## As if everything up to the house in the vines (0), the list (1), her hall (2), the park (3) or the greenhouse (4) were over.
+func _jump_late(n: int) -> void:
+	for f in ["shop_scene", "blackout", "witness_gone", "storeroom_scene", "watch_shown", "watch_broken", "senses", "sense1", "sense2", "sense3", "sense4",
+			"walk1", "walk2", "walk3", "gate", "branch", "owner_behind", "house", "house_reached"]:
+		engine.set_flag(f)
+	engine.items = ["note", "matches"]
+	engine.show_bars = true
+	for j in ["cigar", "matches", "watch", "shop", "watch_burn", "road", "arm", "house"]:
+		engine.add_journal(j)
+	engine.set_mission("priest_in")
+	var steps := [["met_old_man", "slept_there", "left_old_man"], ["list_got"], ["list_crossed", "told_truth"], ["gate_seen", "blood_smelled", "rail_found", "park_bench", "park_drops", "greenhouse_in"]]
+	for i in n:
+		for f in steps[i]:
+			engine.set_flag(f)
+	if n >= 1:
+		engine.set_mission("to_shop")
+		clock.skip_to(18.6)
+	if n >= 2:
+		engine.items.append_array(["list", "watch_cloth"])
+		engine.set_mission("home_list")
+		clock.skip_to(20.5)
+	if n >= 3:
+		engine.take_ingredient("garlic")
+		engine.with_her = "witness"
+		engine.set_mission("greenhouse" if n == 3 else "blood")
+		clock.skip_to(22.0)
+	if n >= 4:
+		engine.set_flag("hungry")
 
 ## Continues from the autosave. Returns false (and does nothing) if there is none.
 func resume() -> bool:
@@ -290,6 +333,7 @@ func resume() -> bool:
 	_update_sky(true)
 	_on_area_ready()
 	if dlg.active:
+		act2.replay()
 		_stage(true)
 	return true
 
@@ -304,7 +348,7 @@ func _restore_hud() -> void:
 # ---------------------------------------------------------------- places
 
 static func _planned(id: String, a: Area) -> void:
-	var plan: Object = (Town if id in OUTDOOR else Rooms).new()
+	var plan: Object = (Town if id in OUTDOOR else (Act2Rooms if id in Act2.PLACES else Rooms)).new()
 	plan.plan(a, id)
 	a.planner = plan
 
@@ -358,6 +402,7 @@ func _load_area(id: String) -> void:
 	_follower = null
 	_fol_state = "off"
 	extras.clear()
+	act2.clear()
 	if area != null and area.id != id:
 		remove_child(area)
 		_keep[area.id] = area
@@ -379,9 +424,10 @@ func _load_area(id: String) -> void:
 	_shaded = true
 	_shade_t = 0.0
 
-## Her figure, in the clothes of the place: the stranger's coat out of doors, as long as she has it on.
+## Her figure, in the clothes of the place: the stranger's coat everywhere but at home, from the moment she has found it
+## ("You are still wearing it", hunter_meet).
 func _make_her() -> void:
-	var want := "you_coat" if not area.id in ["house", "house_down"] and engine.journal.has("coat") and not engine.has_flag("coat_left") else "you"
+	var want := "you_coat" if not area.id in ["house", "house_down"] and engine.journal.has("coat") else "you"
 	if player == null or _her_id != want:
 		var at := Vector3.ZERO
 		var yw := 0.0
@@ -406,12 +452,16 @@ func _make_her() -> void:
 		player.who.take_off("scarf")
 	for mi in Person._find_meshes(player.who):
 		mi.layers = Rig.L_HER
+	if _pose != "stand":
+		_stand_up("")
 	_pose = "stand"
 	player.who.idle_clip = "Idle_Loop"
 	player.visible = true
 
 ## Everyone who belongs to the place: [spot or path, figure, id, options].
 func _fill_people() -> void:
+	if act2.people():
+		return
 	match area.id:
 		"street":
 			_someone("watcher", "watcher", "watcher", {"stare": true, "knows": 2, "clue": "watcher", "clip": "Idle_FoldArms_Loop"})
@@ -472,6 +522,7 @@ func _apply_item_state() -> void:
 	}
 	for n in area.things:
 		area.things[n].visible = bool(show.get(n, true))
+	act2.things()
 	_marked = ["?"]
 	_update_marks()
 
@@ -527,6 +578,7 @@ func _way_ids() -> Array:
 		"to_priest", "priest_in":
 			if area.id == "night_road":
 				here.append("priest_door")
+	here.append_array(act2.ways())
 	return here
 
 func _update_marks() -> void:
@@ -538,6 +590,11 @@ func _update_marks() -> void:
 	_marked = ids
 	var pts: Array = []
 	for i in ids:
+		if str(i).begins_with("npc:"):
+			var w := speaker(str(i).substr(4))
+			if w != null:
+				pts.append(w.position + Vector3(0, 1.62 if w.seated else 2.02, 0))
+			continue
 		var q := area.interact(i)
 		if not q.is_empty():
 			pts.append(q.mark)
@@ -641,7 +698,7 @@ func _frozen() -> bool:
 
 ## The mouse may steer the camera now (the game captures it on a PC).
 func wants_mouse() -> bool:
-	return not _frozen() and mode in ["play", "transition"]
+	return not _frozen() and mode in ["play", "transition", "gaze"]
 
 # ---------------------------------------------------------------- the frame
 
@@ -663,11 +720,13 @@ func _process(delta: float) -> void:
 		"dying": _tick_dying(delta)
 		"dialogue": _tick_dialogue(delta)
 		"ending": _tick_ending(delta)
+		"gaze": act2.gaze.tick(delta)
+	act2.tick(delta)
 	_tick_storm(delta)
 	_tick_visuals(delta)
 
-## The story's night: on the night road, and from the house door on (until the priest's house is
-## written), time does not pass, so dawn cannot come and burn you while you read or wait.
+## The story's night: on the night road, and from the house in the vines on, time does not pass by itself (the scenes
+## say how late it is), so dawn cannot come and burn you while you read or wait.
 func _night_is_held() -> bool:
 	return area.id == "night_road" or engine.has_flag("house_reached")
 
@@ -706,11 +765,12 @@ func _tick_visuals(delta: float) -> void:
 			_throb_t = -1.0
 			_throb = 0.0
 			rig.pulse = 0.0
-	_hunger = move_toward(_hunger, 1.0 if engine.has_flag("hungry") else 0.0, delta * 1.5)
+	var gazing: bool = mode == "gaze"
+	_hunger = move_toward(_hunger, 0.25 + 0.75 * act2.gaze.desire if gazing else (1.0 if engine.has_flag("hungry") else 0.0), delta * 1.5)
 	if _hunger > 0.01:
 		_throb = maxf(_throb, _hunger * (0.4 + 0.25 * sin(_t * 7.0)))
 		_hun_t -= delta
-		if _hun_t <= 0.0:
+		if _hun_t <= 0.0 and not gazing:
 			_hun_t = 0.8
 			TSfx.play(self, "pulse", -10.0)
 	var glare := engine.has_flag("senses") and not area.indoor
@@ -979,6 +1039,8 @@ func _tick_play(delta: float) -> void:
 		_sense_beat(trig)
 	elif trig in ["walk1", "walk2", "walk3", "gate", "branch", "house"] and not engine.has_flag(trig):
 		_road_beat(trig)
+	elif trig != "":
+		act2.trigger(trig)
 	if mode != "play":
 		return
 	_update_marks()
@@ -1061,7 +1123,7 @@ func _nearest_interact() -> Dictionary:
 		var iid: String = it["id"]
 		if iid == "scarf" and (engine.has_flag("scarf") or not engine.has_flag("witness_home")):
 			continue
-		if iid == "matches" and (not engine.has_flag("matches_home") or engine.has_item("matches")):
+		if iid == "matches" and (not engine.has_flag("matches_home") or engine.has_item("matches")) or act2.hidden(iid):
 			continue
 		var d := _flat(player.position - it["pos"])
 		if d > float(it["r"]):
@@ -1076,7 +1138,7 @@ func _nearest_interact() -> Dictionary:
 				best = it.duplicate()
 				best["verb"] = "grab_coat"
 	for n in _npcs:
-		if n.id == "":
+		if n.id == "" or act2.mute(n):
 			continue
 		var reach := T.f("interact.talk_m") + (1.0 if n.id == "tavernkeep" else 0.0)
 		var d2 := _flat(player.position - n.position)
@@ -1086,6 +1148,9 @@ func _nearest_interact() -> Dictionary:
 			best_d = s2
 	if _fol_state in ["mouth", "frozen"] and _follower != null and _flat(player.position - _follower.position) <= T.f("follower.grab_m"):
 		best = {"id": "grab_follower", "verb": "grab"}
+	if best.is_empty() and _fol_state == "companion" and engine.with_her == "witness" and _flat(player.position - _follower.position) <= T.f("interact.talk_m") \
+			and fwd.dot((_follower.position - player.position).normalized()) > 0.5:      # she has turned round to him
+		best = {"id": "npc:witness", "verb": "talk", "npc": _follower}
 	# nothing to examine here: after the mirror's thoughts, A checks your pockets (once)
 	if best.is_empty() and engine.has_flag("thought") and not engine.has_flag("pockets") and area.indoor:
 		best = {"id": "pockets", "verb": "pockets"}
@@ -1109,6 +1174,8 @@ func press_a() -> void:
 				_interact(_cand)
 		"dialogue":
 			_dialogue_a()
+		"gaze":
+			act2.gaze.press()
 		"ending":
 			if _ending > 1.6:
 				_ending_over()
@@ -1138,6 +1205,8 @@ func _interact(c: Dictionary) -> void:
 		return
 	halt()
 	_touch(iid)
+	if act2.interact(iid):
+		return
 	match iid:
 		"towel", "calendar":
 			_clue(iid)
@@ -1211,11 +1280,6 @@ func _interact(c: Dictionary) -> void:
 		"cigar_door":
 			TSfx.play(self, "door", -4.0)
 			_go_area("cigar_shop", "from_harbor", true)
-		"priest_door":
-			if engine.has_flag("house_reached"):
-				hud.say(Text.INNER["house_tbc"])
-			else:
-				start_dialogue("house_arrive")
 		"cigar_exit":
 			TSfx.play(self, "door", -4.0)
 			_go_area("harbor", "from_shop", true)
@@ -1265,6 +1329,8 @@ func _add_journal(id: String) -> bool:
 func _talk(n: Walker) -> void:
 	halt()
 	player.face(n.position)
+	if act2.talk(n):
+		return
 	if n.id == "witness":
 		_talk_witness(n)
 		return
@@ -1309,6 +1375,7 @@ func start_dialogue(id: String) -> bool:
 		return false
 	mode = "dialogue"
 	halt()
+	act2.before_scene(id)
 	_dlg_dir_prev = 0
 	_dlg_who = "-"
 	hud.prompt_at = Vector3.INF
@@ -1320,6 +1387,8 @@ func start_dialogue(id: String) -> bool:
 func speaker(id: String) -> Walker:
 	if id == "you" or id == "":
 		return player
+	if id == "hunter":                                    # the wounded man, once he has said what he is
+		id = "wounded"
 	for n in _npcs:
 		if n.id == id:
 			return n
@@ -1329,7 +1398,7 @@ func speaker(id: String) -> Walker:
 
 ## The one she is talking with in this scene.
 func partner() -> Walker:
-	for id in ["witness", "tavernkeep", "shopkeeper"]:
+	for id in ["oldman", "wounded", "witness", "tavernkeep", "shopkeeper"]:
 		for n in dlg.scenes.get(dlg.scene_id, {}).get("nodes", {}).values():
 			if n is Dictionary and str(n.get("speaker", "")) == id:
 				var w := speaker(id)
@@ -1361,7 +1430,8 @@ func _stage(cut: bool) -> void:
 		var talking: bool = n == w and spk != ""
 		n.who.idle_clip = "Idle_Talking_Loop" if talking else (n._own if n._own != "" else "Idle_Loop")
 		n.who.walk_at(0.0)
-	if changed or cut:
+	var own: bool = act2.picture != ""
+	if not act2.shot(dlg.scene_id, dlg.node_id, spk) and (changed or cut or own):
 		rig.shot(spk, w, p)
 
 func _tick_dialogue(delta: float) -> void:
@@ -1423,6 +1493,8 @@ func _after_dialogue_step() -> void:
 			_ending = 0.0
 		elif s.begins_with("card:"):
 			show_card(s.substr(5))
+		elif s.begins_with("stage:"):
+			act2.stage(s.substr(6))
 		elif s == "cot:wake":
 			_sit_up()
 			player.who.reach("hand_l", Vector3(0.075, 1.07, 0.11), 0.7)     # her hand to her neck
@@ -1443,7 +1515,7 @@ func _after_dialogue_step() -> void:
 		return
 	hud.hide_dialogue()
 	hud.a_label = ""
-	if _pose != "stand" and _dlg_area == "":
+	if _pose != "stand" and _dlg_area == "" and not act2.keeps_pose():
 		_stand_up("storeroom")              # off the cot
 	for n in _npcs + [_follower]:
 		if n != null and not n.seated:
@@ -1457,6 +1529,7 @@ func _after_dialogue_step() -> void:
 	if _fol_state == "leader" or _fol_state == "behind":
 		_follower.who.idle_clip = "Idle_Lantern_Loop"
 	_home_mission()
+	act2.after_scene(dlg.scene_id)
 	if _ending >= 0.0:
 		_begin_ending()
 		return
@@ -1934,7 +2007,7 @@ func _tick_transition(delta: float) -> void:
 					save_game()
 				_on_area_ready()
 
-# ---------------------------------------------------------------- where the story stops (scene 7 is not written yet)
+# ---------------------------------------------------------------- where the story stops (turned2_act2.gd ending(): the greenhouse)
 
 var _ending := -1.0
 
@@ -1945,8 +2018,8 @@ func _begin_ending() -> void:
 	halt()
 	hud.prompt_at = Vector3.INF
 	hud.a_label = ""
-	var door: Vector3 = area.interact("priest_door").get("mark", player.position)
-	rig.away_from(door)
+	if not act2.ending():
+		rig.away_from(area.interact("priest_door").get("mark", player.position))
 	_after(2.4, hud.banner.bind(Text.BANNER_TBC, T.f("ui.ending_s") - 3.4))
 	TSfx.play(self, "owl", -10.0)
 
@@ -1991,7 +2064,9 @@ func _cot_resume() -> void:
 
 ## What happens on arriving somewhere (after the fade in, and on Resume): the bar's scene.
 func _on_area_ready() -> void:
-	if area.id == "bar" and not engine.has_flag("bar_scene"):
+	if act2.ready():
+		pass
+	elif area.id == "bar" and not engine.has_flag("bar_scene"):
 		start_dialogue("bar_shout")
 	elif area.id == "house_down" and engine.has_flag("witness_home") and not engine.has_flag("matches_shown"):
 		_spawn_witness_at("witness")    # in the hall, by the stairs
@@ -2050,6 +2125,8 @@ func _plan_ahead() -> void:
 	if sync_load or OS.get_processor_count() < 6 or mode == "transition":
 		return
 	var next: String = {"house": "house_down", "house_down": "street", "street": "bar" if engine.mission == "go_bar" else "house_down", "harbor": "cigar_shop"}.get(area.id, "")
+	if act2.next_place() != "":
+		next = act2.next_place()
 	if next != "" and not _keep.has(next):
 		_begin_load(next)
 

@@ -649,6 +649,26 @@ func _branch(p: Vector3, d: Vector3, ln: float, r: float, depth: int, leaves: fl
 		var nd := (d + Vector3(rng.randfn(), rng.randfn() * 0.5 + 0.15, rng.randfn()).normalized() * 0.85).normalized()
 		_branch(path[rng.randi_range(2, 3)], nd, ln * rng.randf_range(0.55, 0.78), r * 0.55, depth - 1, leaves, tint, h)
 
+## Wet blood on the ground: a dark, shining patch with small ones round it. q: the builder to draw into.
+func splash(q, p: Vector3, r: float, drops: int) -> void:
+	q.use("porcelain", Color(0.115, 0.006, 0.007))
+	var own := RandomNumberGenerator.new()                  # (not the kit's: nothing else in the place moves for it)
+	own.seed = int(absf(p.x * 131.0 + p.z * 977.0) * 10.0) + drops
+	for d in drops + 1:
+		var rr := r if d == 0 else r * own.randf_range(0.10, 0.30)
+		var t := own.randf() * TAU
+		var at := p + (Vector3.ZERO if d == 0 else Vector3(cos(t), 0, sin(t)) * r * own.randf_range(1.15, 2.1)) + Vector3(0, 0.0012 * d, 0)
+		var pts: Array = []
+		var seg := 20 if d == 0 else 9
+		for i in seg:
+			var u := -TAU * i / seg
+			pts.append(at + Vector3(cos(u), 0, sin(u)) * rr * (1.0 + (0.13 if d == 0 else 0.05) * sin(u * 3.0 + p.x * 5.0) + (0.07 if d == 0 else 0.02) * sin(u * 5.0 + 1.0 + d)))
+		if d > 0:
+			q.poly(pts)
+			continue
+		for i in seg:                                       # (from the middle: its edge goes in and out)
+			q.poly([at, pts[i], pts[(i + 1) % seg]])
+
 ## Ivy over a wall patch (a, b along the wall, both on the front plane z = 0).
 func ivy(x0: float, x1: float, y0: float, y1: float, z: float = 0.03, dense: float = 1.0) -> void:
 	var n := int((x1 - x0) * (y1 - y0) * 7.0 * dense)

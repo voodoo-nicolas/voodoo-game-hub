@@ -64,6 +64,16 @@ const CARDS := {
 	},
 	"watch": {"title": "Silver pocket watch", "caption": "It ticks, warm and humming."},
 	"watch_broken": {"title": "Broken watch", "caption": "The glass is cracked. It has stopped ticking."},
+	"list": {
+		"title": "The list",
+		"caption": "The hand is small and neat.",
+		"text": "Garlic\nAloe vera\nKalanchoe\nCactus, more than one kind\nSanta Lucia\nNightshade\nover the page",
+	},
+	"list_crossed": {
+		"title": "The list",
+		"caption": "The hand is small and neat.",
+		"text": "Garlic\nAloe vera\nKalanchoe\nCactus, more than one kind\nSanta Lucia\nNightshade\nover the page",
+	},
 }
 
 const UI := {

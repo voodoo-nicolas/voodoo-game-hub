@@ -12,9 +12,12 @@ const DIR := "res://games/turned2/people/"
 const WOMEN := ["you", "you_coat", "parasol", "maid", "widow"]
 const HAIR := {"you": Color(0.30, 0.142, 0.078), "you_coat": Color(0.30, 0.142, 0.078), "tavernkeep": Color(0.20, 0.10, 0.05), "vendor": Color(0.16, 0.10, 0.06),
 	"coachman": Color(0.12, 0.10, 0.09), "shopkeeper": Color(0.30, 0.28, 0.26), "owner": Color(0.30, 0.28, 0.26), "docker": Color(0.09, 0.07, 0.06),
-	"parasol": Color(0.32, 0.20, 0.09), "maid": Color(0.14, 0.09, 0.06), "widow": Color(0.18, 0.17, 0.17), "witness": Color(0.13, 0.085, 0.05), "patron1": Color(0.17, 0.12, 0.07)}
-const TONE := {"docker": Color(0.86, 0.80, 0.76), "vendor": Color(0.98, 0.90, 0.86), "coachman": Color(0.97, 0.88, 0.84), "tavernkeep": Color(1.0, 0.89, 0.85)}
-const TALL := {"you": 0.965, "you_coat": 0.965, "newspaper": 0.985, "witness": 0.97, "shopkeeper": 0.96, "owner": 0.96, "maid": 0.95, "widow": 0.94, "parasol": 0.98, "docker": 1.03, "coachman": 1.02}
+	"parasol": Color(0.32, 0.20, 0.09), "maid": Color(0.14, 0.09, 0.06), "widow": Color(0.18, 0.17, 0.17), "witness": Color(0.13, 0.085, 0.05), "patron1": Color(0.17, 0.12, 0.07),
+	"oldman": Color(0.62, 0.61, 0.58), "hunter": Color(0.10, 0.065, 0.04)}
+const TONE := {"docker": Color(0.86, 0.80, 0.76), "vendor": Color(0.98, 0.90, 0.86), "coachman": Color(0.97, 0.88, 0.84), "tavernkeep": Color(1.0, 0.89, 0.85),
+	"oldman": Color(0.97, 0.93, 0.89), "hunter": Color(0.90, 0.90, 0.90)}
+const TALL := {"you": 0.965, "you_coat": 0.965, "newspaper": 0.985, "witness": 0.97, "shopkeeper": 0.96, "owner": 0.96, "maid": 0.95, "widow": 0.94, "parasol": 0.98, "docker": 1.03, "coachman": 1.02,
+	"oldman": 0.985, "hunter": 1.02}
 
 signal stepped
 
@@ -145,6 +148,13 @@ func play(c: String, blend: float = 0.25, pace: float = 1.0) -> void:
 	ap.play(c, blend, pace)
 
 var frozen := false              # lying still: nothing starts her clip again
+# somebody hurt, on his back against something (the wounded man)
+var propped := 0.0               # 0 flat ... 1 half sitting
+var gasp := 0.0                  # 1 he fights for breath, 0 he has stopped
+var nod := Vector3.ZERO          # how his head hangs: x forward, y to his left, z aside
+var nod_to := Vector3.ZERO
+var real := {}                   # bone -> its pose with all that added (for bone() and on_body())
+var _gasp_t := 0.0
 
 ## Walks (or stands) at this many metres per second.
 func walk_at(v: float) -> void:
@@ -204,6 +214,8 @@ func burn(k: float) -> void:
 ## A bone's place in the world.
 func bone(b: String) -> Vector3:
 	var i := skel.find_bone(b)
+	if real.has(b):
+		return skel.global_transform * (real[b] as Transform3D).origin
 	return skel.global_transform * skel.get_bone_global_pose(i).origin if i >= 0 else global_position + Vector3(0, 1.4, 0)
 
 ## Where a point of the resting body (as in the .glb) is right now, carried by one bone.
@@ -211,7 +223,7 @@ func on_body(b: String, rest: Vector3) -> Vector3:
 	var i := skel.find_bone(b)
 	if i < 0:
 		return global_position + rest
-	return skel.global_transform * (skel.get_bone_global_pose(i) * (skel.get_bone_global_rest(i).affine_inverse() * rest))
+	return skel.global_transform * ((real[b] if real.has(b) else skel.get_bone_global_pose(i)) * (skel.get_bone_global_rest(i).affine_inverse() * rest))
 
 func head() -> Vector3:
 	return bone("Head") + Vector3(0, 0.08, 0)
@@ -238,11 +250,14 @@ func _process(dt: float) -> void:
 		var r: Dictionary = _reach[h]
 		r.k = move_toward(r.k, r.want, dt * float(r.get("rate", 2.5)))
 		r.at = (r.at as Vector3).lerp(r.get("to", r.at), clampf(dt * 7.0, 0.0, 1.0))
+	if propped > 0.0:
+		_gasp_t += dt
+		nod = nod.lerp(nod_to, clampf(dt * 1.6, 0.0, 1.0))
 	# turn the head
 	var yaw := 0.0
 	var pitch := 0.0
 	var on := 0.0
-	if _look != Vector3.INF:
+	if _look != Vector3.INF and propped <= 0.0:
 		var d := global_basis.inverse() * (_look - (p + Vector3(0, 1.55, 0)))
 		yaw = atan2(d.x, d.z)
 		pitch = -atan2(d.y, Vector2(d.x, d.z).length())
@@ -295,10 +310,20 @@ class Pose extends SkeletonModifier3D:
 			_turn(s, "pelvis", Vector3(0.05, 0, sin(t) * 0.09) * who.hobble)
 			_turn(s, "spine_02", Vector3(0.16, 0, -sin(t) * 0.05) * who.hobble)
 			_turn(s, "Head", Vector3(0.14, 0, 0) * who.hobble)
+		if who.propped > 0.01:
+			var br: float = sin(who._gasp_t * 2.9) * 0.040 * who.gasp
+			_turn(s, "spine_01", Vector3(0.44 + br * 0.5, 0, 0) * who.propped)
+			_turn(s, "spine_02", Vector3(0.26 + br, 0, 0) * who.propped)
+			_turn(s, "spine_03", Vector3(0.12 - br * 0.5, 0, 0) * who.propped)
+			_turn(s, "neck_01", who.nod * 0.4)
+			_turn(s, "Head", who.nod * 0.6)
 		for h in who._reach:
 			var r: Dictionary = who._reach[h]
 			if r.k > 0.005:
 				_arm(s, str(h), r)
+		if who.propped > 0.01:
+			for b in ["Head", "spine_02", "spine_03", "hand_r", "hand_l"]:
+				who.real[b] = s.get_bone_global_pose(s.find_bone(b))
 
 	## Turns a bone round the figure's own axes (x = nod, y = left/right, z = lean).
 	func _turn(s: Skeleton3D, bone: String, e: Vector3) -> void:
