@@ -537,7 +537,7 @@ func _drive(k: Kart, dt: float) -> void:
 	var old_lap := lap_of(k)
 	var near: int = 0       # bit 1 = mud close, 2 = a pad, 4 = a box row, 8 = a cut's mouth
 	if k.br >= 0:
-		if not _on_cut(k):
+		if not _on_cut(k, dt):
 			return
 	else:
 		var best := _nearest(k.idx, k.pos)
@@ -563,11 +563,14 @@ func _drive(k: Kart, dt: float) -> void:
 				return
 			if k.rage_t > 0.0:
 				_clamp_side(k, sp, sdir, sright, half, rel)
-		elif absf(k.d) > float(track.lims[best]):      # (lims: tunnels and bridges are narrower than the open road)
-			_clamp_side(k, sp, sdir, sright, float(track.lims[best]), rel)
-			if absf(k.f) > 8.0:
-				events.append(["wall", k.id, 0])
-			k.vel *= 0.82
+		elif absf(k.d) > float(track.lims[best]) - NOSE - 0.8:      # (lims: tunnels and bridges are narrower than the open road)
+			var room := float(track.lims[best])
+			if not (near & 8) or not _by_mouth(k):
+				room -= NOSE * absf(fwd.dot(sright))
+			if absf(k.d) > room:
+				_wall(k, sp, sdir, sright, room, rel, maxv, dt)
+			elif absf(k.d) > room - 0.8 and fwd.dot(sright) * signf(k.d) > 0.3:
+				_along(k, sdir, sright, dt)      # it bounced off a hand's breadth: still facing the wall, keep turning
 	# pads, mud, boxes
 	k.mud = false
 	if near & 1:
@@ -663,13 +666,18 @@ func _enter_cut(k: Kart) -> bool:
 			continue
 		var best := -1
 		var best_d := INF
-		for j in range(int(c.a) - 2, int(c.b) + 3):
+		# (without a shoulder the ground beside the road, before its middle has left it, is the shortcut's own)
+		var more := 0 if track.edge == "grass" or absf(k.d) < float(track.half) else 14
+		for j in range(maxi(0, int(c.a) - 2 - more), mini(int(c.n), int(c.b) + 3 + more)):
 			var q: Vector3 = c.pos[clampi(j, 0, int(c.n) - 1)]
 			var dd := Vector2(q.x, q.z).distance_squared_to(k.pos)
 			if dd < best_d:
 				best_d = dd
 				best = clampi(j, 0, int(c.n) - 1)
 		if best_d > (CUT_IN * CUT_IN) or int(c.m[best]) < 0:
+			continue
+		# running wide past its far end, on the shoulder and with the race, is not taking it
+		if best > int(c.n) / 2 and track.edge == "grass" and absf(k.d) < float(track.limit) - 0.5 and k.vel.dot(track.dir[k.idx]) > 0.0:
 			continue
 		k.br = ci
 		k.bi = best
@@ -706,7 +714,7 @@ func _cut_find(k: Kart, c: Dictionary) -> void:
 	k.y = Tracks.at_cut(c, best + clampf(rel.dot(c.dir[best]) / float(c.step), -1.0, 1.0), 0.0).y
 
 ## One step on a cut. False when the kart fell off it.
-func _on_cut(k: Kart) -> bool:
+func _on_cut(k: Kart, dt: float) -> bool:
 	var c: Dictionary = track.cuts[k.br]
 	_cut_find(k, c)
 	k.offroad = false
@@ -737,10 +745,7 @@ func _on_cut(k: Kart) -> bool:
 				return false
 		else:
 			var sp: Vector3 = c.pos[k.bi]
-			_clamp_side(k, sp, c.dir[k.bi], c.right[k.bi], float(c.half), k.pos - Vector2(sp.x, sp.z))
-			if absf(k.f) > 8.0:
-				events.append(["wall", k.id, 0])
-			k.vel *= 0.9
+			_wall(k, sp, c.dir[k.bi], c.right[k.bi], float(c.half), k.pos - Vector2(sp.x, sp.z), k.top * k.speed_mul * k.skill, dt)
 	if absi(k.bi - int(c.pad)) <= 1:
 		if k.boost_t < 0.5:
 			events.append(["pad", k.id, 0])
@@ -860,6 +865,46 @@ func _clamp_side(k: Kart, sp: Vector3, sdir: Vector2, sright: Vector2, limit: fl
 	if out > 0.0:
 		k.vel -= sright * (s * out * 1.4)
 	k.d = s * limit
+
+const NOSE := 1.4      # metres from a kart's middle to its nose: it stops at a wall, not the middle
+
+## Against a wall (owner 2026-12-27: "you can kinda get stuck there, clipping into the far side"). Until then a kart that
+## met it head on stood there for good: no speed, so no steering, and the wall took 18% of its speed every frame. Now the
+## knock costs what it was worth, along the wall it scrapes at about half speed, and the nose is turned along the wall:
+## the way it points, or with the race when it stands square to it.
+func _wall(k: Kart, sp: Vector3, sdir: Vector2, sright: Vector2, room: float, rel: Vector2, maxv: float, dt: float) -> void:
+	var s := signf(k.d)
+	var hit := k.vel.dot(sright) * s
+	_clamp_side(k, sp, sdir, sright, room, rel)
+	if hit > 1.5 and absf(k.f) > 8.0:
+		events.append(["wall", k.id, 0])
+	if hit > 0.0:
+		k.vel *= 1.0 - 0.5 * clampf(hit / 22.0, 0.0, 1.0)
+	var slow := maxv * 0.5
+	if k.vel.length() > slow:
+		k.vel = k.vel.normalized() * maxf(slow, k.vel.length() - 34.0 * dt)
+	_along(k, sdir, sright, dt)
+
+## Turns the nose along the wall the kart is at.
+func _along(k: Kart, sdir: Vector2, sright: Vector2, dt: float) -> void:
+	var s := signf(k.d)
+	var fwd := Vector2.from_angle(k.a)
+	var into := fwd.dot(sright) * s
+	if into > -0.04 and not k.in_brake and k.spin_t <= 0.0 and k.flip_t <= 0.0:
+		var along := fwd.dot(sdir)
+		var way := sdir * (signf(along) if absf(along) > 0.35 else 1.0) - sright * (s * 0.08)
+		k.a = rotate_toward(k.a, way.angle(), (1.2 + 3.0 * clampf(into, 0.0, 1.0)) * dt)
+
+## Is this kart where a shortcut opens in the barrier? (There it may stick its nose through.)
+func _by_mouth(k: Kart) -> bool:
+	for c in track.cuts:
+		for j in int(c.n):
+			if int(c.m[j]) < 0:
+				continue
+			var q: Vector3 = c.pos[j]
+			if Vector2(q.x, q.z).distance_squared_to(k.pos) < 30.0:
+				return true
+	return false
 
 ## Laps finished so far (0 on the first lap).
 func lap_of(k: Kart) -> int:

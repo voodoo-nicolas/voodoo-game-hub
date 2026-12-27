@@ -38,6 +38,10 @@ func _initialize() -> void:
 			last = -1
 			rest = false
 			_cuts(int(a.get_slice("=", 1).get_slice("-", 0)), int(a.get_slice("=", 1).get_slice("-", 1)))
+		elif a.begins_with("--exits="):     # out of a shortcut and straight across the road into the far side
+			last = -1
+			rest = false
+			_exits(int(a.get_slice("=", 1).get_slice("-", 0)), int(a.get_slice("=", 1).get_slice("-", 1)))
 		elif a == "--modes":
 			last = -1
 			rest = false
@@ -54,6 +58,7 @@ func _initialize() -> void:
 	if rest and not "--rest" in OS.get_cmdline_user_args():
 		_cuts()
 		_modes()
+		_exits()
 	if rest:
 		_techniques()
 		_items()
@@ -583,6 +588,110 @@ func _cuts(from: int = 0, to: int = 999) -> void:
 				_check(times[0] < times[1] - 0.4, "%s cut %d saves nothing (%.1f s against %.1f s)" % [probe.id, ci, times[0], times[1]])
 				if not mirror:
 					print("  cut %-9s %d: %.1f s instead of %.1f s" % [probe.id, ci, times[0], times[1]])
+
+## Beside the road, where the edge of a shortcut has left it but its middle has not: there is ground, so it must hold.
+func _corners(ti: int, mirror: bool) -> void:
+	var e = Engine_.new()
+	e.setup(ti, 0, 1, true, 1, 7, {"mirror": mirror})
+	e.t = 0.0
+	var k = e.kart(0)
+	var tr: Dictionary = e.track
+	var spots := 0
+	for ci in tr.cuts.size():
+		var c: Dictionary = tr.cuts[ci]
+		for j in int(c.n):
+			if int(c.m[j]) < 0 or absf(c.md[j]) > float(tr.half) + 3.0:
+				continue
+			for d in [-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0]:
+				var p := Tracks.at_cut(c, j, d)
+				var m: int = c.m[j]
+				var near := INF
+				for i in range(int(c.m[j]) - 5, int(c.m[j]) + 6):
+					var q: Vector3 = tr.pos[posmod(i, int(tr.n))]
+					if Vector2(q.x - p.x, q.z - p.z).length() < near:
+						near = Vector2(q.x - p.x, q.z - p.z).length()
+						m = posmod(i, int(tr.n))
+				if near < float(tr.half) + 0.3 or m < int(c.i0) + 1 or m > int(c.i1) - 1:
+					continue
+				spots += 1
+				k.br = -1
+				k.fall_t = 0.0
+				k.pos = Vector2(p.x, p.z)
+				k.vel = Vector2.ZERO
+				k.idx = m
+				k.prog = float(m)
+				k.a = (c.dir[j] as Vector2).angle()
+				k.in_gas = false
+				for step in 4:
+					e.step(DT)
+				_check(k.fall_t <= 0.0 and k.pos.distance_to(Vector2(p.x, p.z)) < 0.6, "%s%s cut %d sample %d of %d, %.0f across: the ground beside the road does not hold" % [tr.id, " (mirror)" if mirror else "", ci, j, c.n, d])
+				e.events.clear()
+	print("  corners %s%s: %d spots tried" % [tr.id, " (mirror)" if mirror else "", spots])
+
+## Out of every shortcut and straight on across the road into the barrier on its far side (owner 2026-12-27: "you can
+## kinda get stuck there, clipping into the far side"). Only the gas is held; then with the wheel turned the right way,
+## and turned the wrong way. The kart has to be under way again soon, and its nose must not stand in the barrier.
+func _exits(from: int = 0, to: int = 999) -> void:
+	for ti in range(from, mini(to + 1, Tracks.count())):
+		for mirror in [false, true]:
+			var probe := Tracks.build(ti, mirror)
+			if probe.edge != "grass":
+				_corners(ti, mirror)
+			if probe.edge == "fall":       # nothing to stand against there: you fall off and come back
+				continue
+			for ci in probe.cuts.size():
+				var worst := 0.0
+				var deep := 0.0
+				var met := 0
+				var slowest := ""
+				for angle in [0.0, 0.5, 1.0]:       # 0 = as the shortcut runs, 1 = square across the road
+					for hands in ["off", "right way", "wrong way"]:
+						var e = Engine_.new()
+						e.setup(ti, 1, 1, true, 1, 7, {"mirror": mirror})
+						e.t = 0.0
+						var k = e.kart(0)
+						var c: Dictionary = e.track.cuts[ci]
+						var i1 := int(c.i1)
+						var side := signf(c.md[int(c.b)])       # the side of the road it comes in from
+						var p := Tracks.at(e.track, i1, side * float(e.track.half) * 0.9)
+						var square: float = (-(e.track.right[i1] as Vector2) * side).angle()
+						k.pos = Vector2(p.x, p.z)
+						k.idx = i1
+						k.prog = float(i1)
+						k.a = lerp_angle((c.dir[int(c.b)] as Vector2).angle(), square, angle)
+						k.vel = Vector2.from_angle(k.a) * 24.0
+						k.in_gas = true
+						var hit := -1.0
+						var free := -1.0
+						for step in 60 * 8:
+							e.step(DT)
+							e.events.clear()
+							# against the far side (the "wall" event comes only at speed)
+							var there: float = float(e.track.lims[k.idx]) - 1.5 * absf(Vector2.from_angle(k.a).dot(e.track.right[k.idx])) - 1.0
+							if hit < 0.0 and k.br < 0 and k.d * -side > there:
+								hit = e.t
+							var road: Vector2 = e.road_dir(k)
+							var off := wrapf(road.angle() - k.a, -PI, PI)
+							if hit >= 0.0 and hands != "off":
+								k.in_steer = clampf(off * 3.0, -1.0, 1.0) * (1.0 if hands == "right way" or e.t > hit + 1.0 else -1.0)
+							if k.br < 0:
+								deep = maxf(deep, absf(k.d) + 1.5 * absf(Vector2.from_angle(k.a).dot(e.track.right[k.idx])) - float(e.track.lims[k.idx]))
+							if hit >= 0.0 and e.t > hit + 0.3 and k.vel.dot(road) > 10.0:
+								free = e.t
+								break
+							if hit < 0.0 and e.t > 4.0:
+								break       # it never met the far side
+						if hit >= 0.0:
+							var took := (free - hit) if free >= 0.0 else 99.0
+							if took > worst:
+								slowest = "%s, angle %.1f" % [hands, angle]
+							worst = maxf(worst, took)
+							met += 1
+				var name := "%s%s cut %d" % [probe.id, " (mirror)" if mirror else "", ci]
+				_check(worst < 2.6, "%s: stuck in the far side for %.1f s" % [name, worst])
+				_check(deep < 0.35, "%s: the nose %.1f m deep in the barrier" % [name, deep])
+				if not mirror:
+					print("  exit %-9s %d: met the far side %d of 9 times, under way again after %.1f s at worst (%s), nose %.1f m in" % [probe.id, ci, met, worst, slowest, deep])
 
 func _modes() -> void:
 	# Knockout: one kart out at each of the five checkpoints, the one left wins, places 1-6 each once

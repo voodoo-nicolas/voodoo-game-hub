@@ -537,7 +537,7 @@ static func cut(t: Dictionary, c: Array) -> Dictionary:
 		var y := lerpf(p0.y, p1.y, u)
 		if ground < y:
 			y = lerpf(y, ground, smoothstep(10.0, 105.0, minf(j, cn - 1 - j) * step))
-		var over := absf(side) - float(t.half)
+		var over := absf(side) - (float(t.limit) if t.edge == "grass" else float(t.half))      # (the shoulder lies as high as the road)
 		y = lerpf(mp.y, y, clampf(over / 12.0, 0.0, 1.0))    # level with the road where they meet
 		if t.edge == "grass":     # never under the bank of the road it leaves
 			var i := i0 - 8 if via.is_empty() else 0
@@ -548,6 +548,7 @@ static func cut(t: Dictionary, c: Array) -> Dictionary:
 				if far > 0.0 and far < 34.0 and not _on_lift(t, posmod(i, n)):
 					y = maxf(y, lerpf(q.y, -0.6, far / 34.0) + 0.25 * clampf(far / 4.0, 0.0, 1.0))
 				i += maxi(2, int((far - 34.0) / 2.1))
+			y = lerpf(mp.y, y, clampf(over / 6.0, 0.0, 1.0))      # (on a steep road the bank behind lifted its mouth 1.5 m off the ground)
 		pos.append(Vector3(flat[j].x, y, flat[j].y))
 		if sqrt(best_d) > float(t.limit) + CUT_HALF + 1.0:
 			best = -1
