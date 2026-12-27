@@ -321,6 +321,10 @@ direction only (no names, logos or art of the games they come from).
 - **The FINISH arch and its lamps hang at 7.8 / 5.95 m**: lower, the chase camera went through the lamps where the road
   climbs, and the screen was black for a moment (New York).
 - **Bends are gentler since the tracks grew**: the computer's limits for drifting were lowered with them (`_steer_ai`: 0.019 / 0.0095).
+- **`BUILD` in `road_rage_game.gd`** (8.1): the number of the build being tested, in the Landing's corner while it is newer than
+  the published pack. Raise it with every build handed to the owner.
+- **Box count**: run it as a subscriber (`HUB_SUB=1 python tools/hub.py boxes road_rage`); without that Knockout and the cup
+  cards are locked and the count sees the hub's subscribe card.
 - **Tests and pictures need an empty APPDATA each**: a folder that picture runs have used holds won cups, coins and a name,
   and the flow and online tests then fail on them.
 - **More pictures**: `shot_road_rage.gd` `<track>:<secs>:` + `at<permille>`, `side<permille>`, `tun<n>`, `intun<n>`, `lift<n>`,

@@ -26,6 +26,10 @@ const Result = preload("res://scripts/games/road_rage/road_rage_result.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+## The build being tested: next pack number, then a count of the builds made for it. The Landing shows it in the
+## corner only while it is newer than the published pack (whose number the footer shows). Raise it with every
+## build handed over (owner 2026-12-27: a version number on everything).
+const BUILD := "8.1"
 const Carousel = preload("res://scripts/games/road_rage/road_rage_carousel.gd")
 ## Home screen + pause menu, copied into this game's folder by `hub.py sync`.
 const HomeKit = preload("res://scripts/games/road_rage/home_kit.gd")
