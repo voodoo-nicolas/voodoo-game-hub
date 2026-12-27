@@ -121,6 +121,7 @@ func _area(spec: String) -> void:
 	stage.add_child(a)
 	print("AREA ", id, ": planned ", t1 - t, " ms, made ", Time.get_ticks_msec() - t1, " ms, ", a.tris, " triangles, ", a.lamps.size(), " lamps")
 	look.set_area(a.look)
+	look.set_light(Mats.Air.read(id, level))
 	look.set_lamps(a.lamps, [0, 1, 4, 8][level])
 	var night := Vector3(-0.4, 0.55, 0.6).normalized()
 	for time in (["day", "night"] if id == "street" else (["night"] if id in ["harbor", "night_road", "priest_house", "greenhouse"] else ["day"])):

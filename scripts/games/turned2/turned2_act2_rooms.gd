@@ -338,17 +338,35 @@ func _dead_palm(p: Vector3, h: float) -> void:
 		var y: float = h * 0.62 * i / 7.0
 		b.lathe(p + Vector3(0, y, 0) + lean * pow(i / 7.0 * 4.0, 2.0) / 8.0, [Vector2(0.075, 0), Vector2(0.095, 0.05), Vector2(0.07, 0.07)], 7)
 	var top: Vector3 = path[4]
-	for i in 11:                                                       # the fronds have dried and hang
-		var t: float = TAU * i / 11.0 + k.rng.randf() * 0.4
-		var d := Vector3(cos(t), 0, sin(t))
-		var ln: float = h * k.rng.randf_range(0.30, 0.46)
-		var mid := top + d * ln * 0.45 + Vector3(0, ln * 0.22, 0)
-		var end := top + d * ln * 0.80 - Vector3(0, ln * k.rng.randf_range(0.25, 0.75), 0)
-		b.use("bark", Color(0.66, 0.55, 0.38))
-		b.tube([top, mid, end], 0.011, 0.004, 4)
-		var side := d.cross(Vector3.UP).normalized()
-		k.card((top + mid) * 0.5, side * ln * 0.17, (mid - top) * 0.55, 4, Color(0.70, 0.56, 0.36), 0.15)
-		k.card((mid + end) * 0.5, side * ln * 0.20, (end - mid) * 0.55, 4, Color(0.66, 0.52, 0.34), 0.25)
+	for i in 13:                                                       # the fronds have dried and hang
+		var t: float = TAU * i / 13.0 + k.rng.randf() * 0.4
+		_dry_frond(top, Vector3(cos(t), 0, sin(t)), h * k.rng.randf_range(0.34, 0.52), k.rng.randf_range(0.5, 1.5))
+
+## One dead palm leaf: a thin rib that bends over, its leaflets hanging down on both sides (the middle frond of the fern picture).
+func _dry_frond(from: Vector3, d: Vector3, ln: float, droop: float) -> void:
+	var side := d.cross(Vector3.UP).normalized()
+	var way: Array = []
+	for q in 6:
+		var x := q / 5.0
+		way.append(from + d * ln * (x * 0.92 - 0.30 * x * x * droop * 0.6) + Vector3(0, ln * (0.55 * x - 0.95 * droop * x * x), 0))
+	b.use("bark", Color(0.62, 0.50, 0.34))
+	b.tube(way, 0.012, 0.003, 4)
+	var cell: Rect2 = k.cell_uv(4)
+	var was: String = b.mat
+	b.mat = "leaf"
+	var shade: float = k.rng.randf_range(0.62, 1.0)
+	b.tint(Color(0.74 * shade, 0.60 * shade, 0.44 * shade))
+	for q in 5:
+		var y0 := cell.position.y + cell.size.y * lerpf(0.66, 0.19, q / 5.0)
+		var y1 := cell.position.y + cell.size.y * lerpf(0.66, 0.19, (q + 1) / 5.0)
+		for s in [-1.0, 1.0]:
+			var w: Vector3 = (side * float(s) * 0.62 + Vector3.DOWN * 0.78) * ln * 0.20
+			var w0 := w * sin(PI * lerpf(0.22, 0.92, q / 5.0))
+			var w1 := w * sin(PI * lerpf(0.22, 0.92, (q + 1) / 5.0))
+			var mid := cell.position.x + cell.size.x * 0.515
+			var out := mid + cell.size.x * 0.085 * float(s)
+			b.quad(way[q], way[q] + w0, way[q + 1] + w1, way[q + 1], [Vector2(mid, y0), Vector2(out, y0), Vector2(out, y1), Vector2(mid, y1)], 0.15, 0.15)
+	b.mat = was
 
 func _creeper(x: float, z: float) -> void:
 	b.use("bark", Color(0.48, 0.42, 0.36))

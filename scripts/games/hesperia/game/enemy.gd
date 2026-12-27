@@ -63,10 +63,15 @@ func _process(dt: float) -> void:
 				if t <= 0.0:
 					state = "idle"
 					t = 1.5 + randf()
+			elif state == "wind":                # it rears up before it dives: time to step aside or raise the shield
+				if t <= 0.0:
+					state = "swoop"
+					t = 0.7
 			elif aggro and t <= 0.0:
-				state = "swoop"
+				state = "wind"
 				dir = to_p.normalized()
-				t = 0.7
+				t = 0.38
+				area.burst(position + Vector2(0, -8), Color(1.0, 0.95, 0.6), 6, 26.0, 0.35, -30.0, 1.5)
 			else:
 				_wander(dt, 0.3)
 		"side":
@@ -151,6 +156,9 @@ func _draw() -> void:
 		Fx.shadow(self, Vector2(0, sz * 0.5 - 1.0), sz * 0.55, 0.3)
 	if kb.length() > 1.0 and flash <= 0.0:
 		mod = Color(1.4, 1.2, 1.2)
+	if state == "wind":
+		mod = Color(1.6, 1.5, 1.0)
+		lift += Vector2(0, -3)
 	if not Art.anim(self, id + "_move", lift, Time.get_ticks_msec() / 1000.0 + float(get_instance_id() % 7) * 0.13, side, -1, mod, float(style["size"]) * 0.5):
 		Art.actor(self, id, Vector2.ZERO, float(style["size"]), col, facing)
 	if style["shell"]:

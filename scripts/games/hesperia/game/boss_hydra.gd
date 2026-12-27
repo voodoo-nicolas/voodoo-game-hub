@@ -79,7 +79,7 @@ func hit_rect(r: Rect2, dir_v: Vector2i, dmg: int, src: String) -> bool:
 				# fire on a live head: scorches but does not sever
 				flash[i] = 0.1
 				any = true
-		elif src == "sword":
+		elif src == "sword" or src == "spin":
 			if eng.sword_hit(i):
 				flash[i] = 0.2
 				any = true

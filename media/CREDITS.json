@@ -13253,6 +13253,17 @@
    "processed_by": "tools/turned2_textures.py"
   },
   {
+   "file": "games/turned2/light/",
+   "what": "Turned (3D): the light of every place, worked out in advance by a ray tracer of our own (self-made)",
+   "source": "self-made (tools/turned2_light.py, tools/turned2_light.cs)",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-27",
+   "processed_by": "tools/turned2_light.py"
+  },
+  {
    "file": "games/turned2/tex/",
    "what": "Turned (3D): noise, leaves and moon pictures, drawn in code (self-made)",
    "source": "self-made (tools/turned2_decals.py)",

@@ -19,6 +19,10 @@ const TITLE_FONT := "res://games/turned2/art/title.ttf"
 const GOLD := Color("d9a860")
 const PAPER := Color("f1e8d6")
 const INK := Color("06080c")
+## The number on the Landing's bottom line. PACK = the pack this code is published as; TRY = the build the owner tries before that
+## (raise TRY with every build handed over, PACK after every publish). Once the pack is out the line says its number alone.
+const PACK := 3
+const TRY := 1
 
 static func build(kit, home: Control) -> Control:
 	var m := Menu.new(kit)
@@ -128,6 +132,7 @@ class Show extends SubViewportContainer:
 
 	func _plan_it() -> void:
 		Town.new().plan(_plan, "street")
+		_plan.light = Mats.Air.read("street", _lv)
 
 	func _exit_tree() -> void:
 		if _job != null and _job.is_started():
@@ -154,6 +159,7 @@ class Show extends SubViewportContainer:
 		area.finish(mats, load(TITLE_FONT))
 		view.add_child(area)
 		look.set_area(area.look)
+		look.set_light(area.light)
 		look.set_lamps(area.lamps, [0, 1, 3, 6][_lv])
 		look.set_time(0.0, 0.0, 1.0, Vector3(0.4, -0.5, 0.3).normalized(), Vector3(-0.35, 0.45, 0.8).normalized())
 		her = Person.new()
@@ -204,6 +210,7 @@ class Show extends SubViewportContainer:
 		t += dt
 		modulate.a = move_toward(modulate.a, 1.0, dt * 1.2)
 		look.eye = AT + Vector3(-0.6, 2.5, 1.4) if not tower else TOWER_FROM + Vector3(0, 1.4, -1.0)
+		look.stand([AT])
 		look.tick(dt)
 		_frame()
 		material.set_shader_parameter("clock", fmod(t, 100.0))
@@ -316,6 +323,7 @@ class Menu extends Base:
 			foot = kit.make_footer()
 			foot.name = "Footer"
 			land.add_child(foot)
+			_number_the_build()
 
 		var again := add_screen("again", "setup", still)
 		corner(again, "‹", kit.back_screen)
@@ -337,6 +345,20 @@ class Menu extends Base:
 
 	func _on_begin() -> void:
 		kit.play_now(kit.cfg.modes[0].action)
+
+	func _number_the_build() -> void:
+		var line = foot.get_node_or_null("FooterText")
+		var catalog = kit.get_node_or_null("/root/Catalog")
+		if line == null or catalog == null:
+			return
+		if maxi(int(catalog.local_version("turned2")), int(catalog.get_game("turned2").get("version", 0))) >= PACK:
+			return
+		var parts: Array = []
+		for part in str(line.text).split(" · "):
+			if not (part.begins_with("v") and part.substr(1).is_valid_int()):
+				parts.append(part)
+		parts.insert(mini(1, parts.size()), "v%d test %d" % [PACK, TRY])
+		line.text = " · ".join(parts)
 
 	func refresh() -> void:
 		if play_btn == null:

@@ -406,5 +406,61 @@
  "laurel_heart": {
   "en": "Laurel crown! +1 heart",
   "es": "¡Corona de laurel! +1 corazón"
+ },
+ "tab_map": {
+  "en": "Map",
+  "es": "Mapa"
+ },
+ "chapter": {
+  "en": "Chapter",
+  "es": "Capítulo"
+ },
+ "secrets": {
+  "en": "Secrets",
+  "es": "Secretos"
+ },
+ "secret_found": {
+  "en": "A secret!",
+  "es": "¡Un secreto!"
+ },
+ "wave": {
+  "en": "Wave",
+  "es": "Oleada"
+ },
+ "trial_best": {
+  "en": "Best wave",
+  "es": "Mejor oleada"
+ },
+ "trial_over": {
+  "en": "The tide takes you. Waves cleared:",
+  "es": "La marea te lleva. Oleadas superadas:"
+ },
+ "spin_hint": {
+  "en": "Hold A, then let go: a spinning strike",
+  "es": "Mantén A y suelta: un golpe giratorio"
+ },
+ "name.xiphos": {
+  "en": "Bronze Xiphos",
+  "es": "Xifos de Bronce"
+ },
+ "wave_clear": {
+  "en": "Wave cleared",
+  "es": "Oleada superada"
+ },
+ "opt_touch": {
+  "en": "Touch buttons",
+  "es": "Botones táctiles"
+ },
+ "sw_on": {
+  "en": "on",
+  "es": "sí"
+ },
+ "sw_off": {
+  "en": "off",
+  "es": "no"
+ },
+ "sw_auto": {
+  "en": "auto",
+  "es": "auto"
  }
 }

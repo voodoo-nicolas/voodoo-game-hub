@@ -32,6 +32,8 @@ maker, race or rider is ever named.
 - **Tricks** (`TRICKS`, 13): slide button in the air, plus a direction (back / forward flips, sideways whip, back + side Barrel Roll, forward + side
   Tailwhip, none = the next of `PLAIN` there is time for). `MORE`: pressed again early, a Backflip becomes a double, a Whip a Full Spin.
   Unfinished at the landing = a crash. Points fill the nitro. All poses in one go: `look_throttle.gd ... tricks`.
+  A pose that turns the body (lying flat, handstand, legs up) also sets `legs` in `BikeView.pose()`: it turns knees and toes with the
+  body. Without it the feet point at the front wheel whatever the body does (owner 2026-12-27: "his feet are backwards").
 - **Features** (`feat_h`): roll, table, mega, double, kicker, ledge, drop, cliff (one-way only: everything after it lies lower), gorge, lava, stream,
   river, garden (boulder field), whoops, rocks, log. Sizes grow by `GROWN`. `build()` moves each to the straightest free spot near where it is
   written; a jump with no stretch straight enough becomes a shorter one. Each kind of ground in pictures: `look_throttle.gd ... feat:16 river,run`.
