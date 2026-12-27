@@ -149,6 +149,8 @@ OPEN: whether the vampires are as unified as this sounds (one leader, or faction
 - **Cured endings:** do not make her pick one role. She **becomes all of them**: hunter, researcher and Society member.
 - **How the Society invites her (Fight, he dies anyway):** the hunter dies; she goes to the healer, who finds the blood thing; she goes to the church and does many things. Then the Society approaches: "we see what you are doing." Without noticing, she has **confirmed the herbs work**. She tried to save one of their members and failed, but tried. By then she has maybe killed a vampire or two. They would be honored to have her.
 
+**What Embrace costs (owner, later):** embracing means she **has to feed**; if she does not, she is **weak**. Also, **she does not know what being a vampire even means**: she learns it as the player does.
+
 OPEN: whether she turns him willingly (he asks) or he forces the issue; how many vampires she must have killed before the Society comes; whether the cure for him works at all.
 
 ## The man at the bar (new)
