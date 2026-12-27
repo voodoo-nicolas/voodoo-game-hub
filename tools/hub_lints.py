@@ -518,6 +518,23 @@ def lint_untranslated(ids: list[str], literals, master: dict, root: Path = ROOT)
 # Turned 3D, 2026-12-25: its two data bundles (.pak, .bin) were in the phone pack (which takes whole game folders) but not
 # in the PC build, whose preset exports "all resources" plus the kinds of raw file named in include_filter: PLAY hung there.
 RAW_FILE = re.compile(r'"res://(games/[^"%{}]+\.(?:pak|bin|dat|raw|csv|gz|txt|xml))"')
+# Turned 3D, 2026-12-27: the light files are named from pieces (a folder + the place + ".bin"), so the rule above missed them.
+RAW_FOLDER = re.compile(r'"res://(games/[^"%{}]+/)"')
+RAW_ENDING = re.compile(r'"(?:%s)?\.(pak|bin|dat|raw|csv|gz|txt|xml)"')
+RAW_PATTERN = re.compile(r'"res://(games/[^"{}]*%[sd][^"{}]*\.(?:pak|bin|dat|raw|csv|gz|txt|xml))"')
+
+
+def _raw_files_named(code: str, root: Path) -> list[str]:
+    """Every raw data file a script names: whole, as a pattern ("res://games/x/%s.bin"), or as a folder + an ending."""
+    names = [n for n in RAW_FILE.findall(code) if (root / n).is_file()]
+    globs = [re.sub(r"%[sd]", "*", p) for p in RAW_PATTERN.findall(code)]
+    globs += [folder + "*." + end for folder in RAW_FOLDER.findall(code) for end in set(RAW_ENDING.findall(code))]
+    for g in globs:
+        for f in sorted(root.glob(g)):
+            if f.suffix == ".bin" and any(f.parent.glob("*.gltf")):
+                continue   # the data half of a glTF model: Godot imports it with the model
+            names.append(f.relative_to(root).as_posix())
+    return sorted(set(names))
 
 
 def lint_raw_files(ids: list[str], presets: str, root: Path = ROOT, preset: str = "WindowsTest") -> list[str]:
@@ -533,8 +550,8 @@ def lint_raw_files(ids: list[str], presets: str, root: Path = ROOT, preset: str 
         if not d.is_dir():
             continue
         for f in _own_scripts(d):
-            for name in RAW_FILE.findall(f.read_text(encoding="utf-8")):
-                if (root / name).is_file() and not any(fnmatch.fnmatchcase(name, g) for g in globs):
+            for name in _raw_files_named(f.read_text(encoding="utf-8"), root):
+                if not any(fnmatch.fnmatchcase(name, g) for g in globs):
                     out.append(f"{gid}: {name} is not in the PC build -- Godot does not export that kind of file by itself: "
                                f"add it to include_filter of the {preset} preset in export_presets.cfg (docs/claude/build-ship.md)")
     return out
