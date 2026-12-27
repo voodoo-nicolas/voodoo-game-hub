@@ -634,6 +634,10 @@ func set_time(day: float, dusk: float, moon_k: float, sun_dir: Vector3, moon_dir
 		var md := moon_dir if moon_k > 0.02 else Vector3(0.3, 0.8, 0.35).normalized()
 		moon.look_at_from_position(md * 10.0, Vector3.ZERO, Vector3.UP)
 	var dayf := maxf(day, dusk * 0.4)
+	# the sun lights one side of a street, and that side throws its light back into the shade: most of all when it stands low, morning
+	# and late afternoon (the traced grid knows the sky and the lamps, not the sun: it moves)
+	var low := (1.0 - smoothstep(0.35, 0.75, sun_dir.y)) * day
+	var back := lerpf(0.75, 1.0, low) * day
 	if indoor:
 		env.background_mode = Environment.BG_SKY if dome == null else Environment.BG_COLOR
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -653,9 +657,9 @@ func set_time(day: float, dusk: float, moon_k: float, sun_dir: Vector3, moon_dir
 		env.ambient_light_color = Color("27404c").lerp(Color("93a7a8"), dayf)
 		env.ambient_light_energy = lerpf(float(_cfg.get("amb_out", 1.6)), 1.65, dayf)
 		var fc: Color = (_cfg.get("fog_night", Color("16313a")) as Color).lerp(_cfg.get("fog_day", Color("a3aaa4")), dayf)
-		env.fog_light_color = fc.lerp(Color("b58f78"), dusk * 0.40)
+		env.fog_light_color = fc.lerp(Color("b58f78"), dusk * 0.40).lerp(Color("aab2b6"), back * 0.55)
 		env.fog_light_energy = lerpf(0.55, 0.85, dayf)
-		env.fog_sun_scatter = lerpf(0.055, 0.022, dusk)      # the low sun stands in the street: much of it in the fog is brown soup
+		env.fog_sun_scatter = lerpf(0.055, 0.022, maxf(dusk, low))      # the low sun stands in the street: much of it in the fog is brown soup
 		env.fog_density = fog_base * lerpf(1.35, 1.0, dayf) * (1.0 - 0.45 * dusk * minf(1.0, day * 2.5))
 		if forward and level >= 2:
 			# at night only the lamps light the air: the sky's own light in it would turn the whole street to milk
@@ -673,11 +677,12 @@ func set_time(day: float, dusk: float, moon_k: float, sun_dir: Vector3, moon_dir
 		_sky_c = _sky_c.lerp(Vector3(0.56, 0.42, 0.42), dusk * 0.7)
 		if not air.is_empty() and not air.whole:
 			_sky_c *= lerpf(0.62, 1.0, dayf)                # (fog lit by lamps and moon already lifts the night on these levels)
-		_base_c = _sky_c * lerpf(0.34, 0.07, dayf)          # no corner is ink
+		_sky_c *= 1.0 + 0.90 * back
+		_base_c = _sky_c * lerpf(0.34, 0.07 + 0.04 * back, dayf)          # no corner is ink
 	_air_now()
 	env.fog_height = float(_cfg.get("fog_height", 0.0))
 	env.fog_height_density = float(_cfg.get("fog_low", 0.0))
-	env.tonemap_exposure = float(_cfg.get("exposure", 1.0)) * lerpf(float(_cfg.get("night_exposure", 1.25)), 1.0, dayf) * (1.0 if indoor else 1.0 + 0.62 * dusk * minf(1.0, day * 2.5))      # the low sun leaves the streets in shade: the eye opens
+	env.tonemap_exposure = float(_cfg.get("exposure", 1.0)) * lerpf(float(_cfg.get("night_exposure", 1.25)), 1.0, dayf) * (1.0 if indoor else 1.0 + 0.62 * maxf(dusk * minf(1.0, day * 2.5), maxf(low * 0.55, back * 0.24)))      # the low sun leaves the streets in shade: the eye opens
 
 ## Where the faint light of the dark hangs: above and a little on the camera's side of her (the world sets it).
 var eye := Vector3.ZERO

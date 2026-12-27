@@ -423,10 +423,16 @@ void fragment() {
 	vec2 thread = UV2 * 3400.0;
 	vec2 wide = fwidth(thread);
 	weave = vec2(cos(thread.x), cos(thread.y)) * 0.16 * near * (1.0 - smoothstep(0.7, 1.8, max(wide.x, wide.y)));      // too fine to see: gone, not a shimmer
-	vec3 n = normalize(vec3(-hx * 2.6 + weave.x, hy * 2.6 + weave.y, 1.0));
+	// what hangs (skirt, coat tails) falls in folds: deeper towards the hem, dark between them
+	float hang = smoothstep(0.02, 0.55, v_c.r);
+	float round_ = UV.x * 6.4114;
+	float ph = round_ * 13.0 + 1.5 * sin(round_ * 3.0 + 0.7) + 0.9 * sin(round_ * 5.0 + 2.1);
+	float fold = 0.5 + 0.5 * sin(ph);
+	vec3 n = normalize(vec3(-hx * 2.6 + weave.x - cos(ph) * 0.62 * hang, hy * 2.6 + weave.y, 1.0));
 	vec3 nn = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL = normalize(TANGENT * n.x + BINORMAL * n.y + nn * n.z);
 	ALBEDO = s.rgb * mix(1.0, 0.62, wet) * (1.0 - 0.20 * smoothstep(0.45, 0.80, dot(s.rgb, vec3(0.33))));      // white linen keeps its folds in the light
+	ALBEDO *= 1.0 - 0.55 * hang * (1.0 - fold) * (1.0 - fold);
 	METALLIC = v_c.g * 0.9;
 	ROUGHNESS = clamp(v_c.b - wet * 0.3, 0.1, 1.0);
 	SPECULAR = 0.35;
@@ -439,7 +445,7 @@ void fragment() {
 		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k, 1.0);
 		vec3 wr = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, wn);
-		RADIANCE = vec4(v_l * facing(v_ld, wr) + v_s * facing(v_sd, wr) + base_k, 1.0);
+		RADIANCE = vec4((v_l * facing(v_ld, wr) + v_s * facing(v_sd, wr) + base_k) * mix(0.30, 1.0, v_c.g), 1.0);      // wool gives no mirror light back: with it dark cloth is pale grey
 	}
 }
 "
