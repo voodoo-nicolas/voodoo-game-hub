@@ -27,17 +27,22 @@ const ROCK := Color("ff8a3a")   # Reloaded: its Landing buttons
 
 const DIFF_NAMES := ["Easy", "Normal", "Hard"]
 const PLAYER := Color("29e6ff")
-const DART := Color("ff2bd6")
-const GUNSHIP := Color("ff4f9a")
-const TURRET := Color("9b4dff")
-const BOMBER := Color("ffae2b")
+## The colour code (owner 2026-12-26: "hard to tell what is what, and what to avoid"), the same in Classic
+## and RELOADED; nothing in the scenery may use these colours:
+##   red = hurts you (planes, turrets, bullets, laser) · yellow edge = solid, steer round it
+##   green = grab it · cyan / white = you and your shots · dim blue / violet = scenery.
+## Until then: planes green, bullets the pink of the signs, turrets and rocks both purple.
+const DART := Color("ff3b30")      # the laser and the battleship's guns
+const TURRET := Color("ff3b30")
+const BOMBER := Color("ffae2b")    # the bomb button
 const SHOT := Color("5ad8ff")
-const BULLET := Color("ff4f9a")
-const LAND := Color("9b7aff")   # asteroids (was the island rim)
-const ENEMY_GREEN := Color("7dff3a")
-const ENEMY_RED := Color("ff3b3b")
-## Each stage's battleship has its own colour (it gets tougher every time).
-const BOSS_COLORS := [Color("ffae2b"), Color("ff2bd6"), Color("9b4dff"), Color("ff3b3b"), Color("29e6ff"), Color("7dff3a")]
+const BULLET := Color("ff2418")
+const LAND := Color("ffd21f")      # solid rock: its edge
+const GOOD := Color("3dff7a")      # P, B, 1UP
+const ENEMY_RED := Color("ff4a3a")
+const BLAST := Color("b9d4ff")     # explosions: pale, never the red of a bullet
+## Each stage's battleship has its own colour (it gets tougher every time). No cyan (you) or green (pick-ups).
+const BOSS_COLORS := [Color("ff8a2b"), Color("ff3b8a"), Color("ff5a3c"), Color("ff3b3b"), Color("ff6ad0"), Color("ffae2b")]
 const STEER := 1.3
 const PAUSE_AFTER := 2.0
 
@@ -398,14 +403,21 @@ func _on_bomb() -> void:
 		flash_t = 0.4
 		if reloaded:
 			rl.boom(0.7)
-			_streak(engine.pos, 1.6, BOMBER)
+			_streak(engine.pos, 1.6, BLAST)
 		for i in 70:
-			sparks.append([engine.pos, Vector2.RIGHT.rotated(randf() * TAU) * randf_range(200, 900), randf_range(0.4, 1.0), BOMBER if i % 2 else HomeKit.WHITE])
+			sparks.append([engine.pos, Vector2.RIGHT.rotated(randf() * TAU) * randf_range(200, 900), randf_range(0.4, 1.0), BLAST if i % 2 else HomeKit.WHITE])
 		if info:
 			info.add("Bombs used")
 		_update_hud()
 
 func _process(delta: float) -> void:
+	_advance(delta)
+	# The 3D picture is set up after the step, so it shows the same moment as the bullets drawn over it
+	# (it used to run first and trailed them by a frame).
+	if started and reloaded:
+		rl.tick(minf(delta, 0.05), sparks, anim_t, _boss_color())
+
+func _advance(delta: float) -> void:
 	anim_t += delta
 	_pad_tick()
 	if not started:
@@ -417,7 +429,6 @@ func _process(delta: float) -> void:
 	if rf:
 		rf.visible = not reloaded
 	if reloaded:
-		rl.tick(delta, sparks, anim_t, _boss_color())
 		for st in streaks:
 			st[1] -= delta
 		streaks = streaks.filter(func(st): return st[1] > 0.0)
@@ -486,7 +497,7 @@ func _process(delta: float) -> void:
 			"boss_phase":
 				_sfx("buzzer")
 				flash_t = 0.2
-				_burst(boss_p, _boss_color(), 50)
+				_burst(boss_p, BLAST, 50)
 			"laser":
 				SoundLib.play(self, "scifi/laser_large")
 			"boss_down":
@@ -495,7 +506,7 @@ func _process(delta: float) -> void:
 				if reloaded:
 					rl.boom(0.9)
 					_streak(boss_p, 3.0, _boss_color())
-				_burst(boss_p, _boss_color(), 120)
+				_burst(boss_p, BLAST, 120)
 				_music("play", "lively", engine.stage, 2.0)  # the next stage's track
 				if info:
 					info.add("Battleships sunk")
@@ -511,10 +522,10 @@ func _process(delta: float) -> void:
 	if "kill" in ev or "big_kill" in ev:
 		for o in before:
 			if not engine.enemies.has(o):
-				_burst(o.p, _enemy_color(o.kind), 30 if o.kind == "bomber" else 16)
-				_burst(o.p, BOMBER, 14 if o.kind == "bomber" else 8)   # orange fireball
-				if reloaded:
-					_streak(o.p, 1.4 if o.kind == "bomber" else 0.7, BOMBER)
+				# Pale and short (until 2026-12-26: the plane's colour + an orange fireball, which hid the bullets behind it).
+				_burst(o.p, BLAST, 26 if o.kind == "bomber" else 14)
+				if reloaded and o.kind == "bomber":
+					_streak(o.p, 1.0, BLAST)
 	if not ev.is_empty():
 		_update_hud()
 	field.queue_redraw()
@@ -618,7 +629,7 @@ func _geom() -> Dictionary:
 	return {"k": k, "o": o}
 
 func _enemy_color(kind: String) -> Color:
-	return {"dart": ENEMY_GREEN, "gunship": Color("c8ff3a"), "turret": TURRET, "bomber": BOMBER}.get(kind, ENEMY_GREEN)
+	return {"dart": Color("ff5a3c"), "gunship": Color("ff4a5a"), "turret": TURRET, "bomber": Color("ff6a2b")}.get(kind, ENEMY_RED)
 
 func _draw_field() -> void:
 	var g := _geom()
@@ -638,11 +649,11 @@ func _draw_space(c: CanvasItem, k: float, s: Vector2) -> void:
 		var nh := s.y * 1.6
 		var noff := fmod(engine.scrolled * k * 0.15, nh)
 		for j in 3:
-			c.draw_texture_rect(nebula, Rect2(Vector2(0, noff + (j - 1) * nh), Vector2(s.x, nh)), false, Color(1, 1, 1, 0.5))
+			c.draw_texture_rect(nebula, Rect2(Vector2(0, noff + (j - 1) * nh), Vector2(s.x, nh)), false, Color(0.45, 0.5, 0.9, 0.22))
 	for st in stars:
 		var sy := fmod(st[1] * s.y + engine.scrolled * k * st[2] * 0.6, s.y)
 		var sz: float = 1.0 + st[2] * 1.6
-		c.draw_rect(Rect2(Vector2(st[0] * s.x, sy), Vector2(sz, sz)), Color(1, 1, 1, 0.3 + st[2] * 0.5))
+		c.draw_rect(Rect2(Vector2(st[0] * s.x, sy), Vector2(sz, sz)), Color(0.55, 0.65, 1.0, 0.15 + st[2] * 0.25))
 
 func _draw_play(c: CanvasItem, g: Dictionary) -> void:
 	var k: float = g.k
@@ -658,39 +669,37 @@ func _draw_play(c: CanvasItem, g: Dictionary) -> void:
 		var pts := PackedVector2Array()
 		for p in isl.pts:
 			pts.append(o + (isl.p + p) * k)
-		c.draw_colored_polygon(pts, Color(0.04, 0.03, 0.08) if crashed else Color(0.1, 0.07, 0.2))
-		HomeKit.glow_polyline(c, pts, Color(LAND, 0.25 if crashed else 0.9), 2.0, true)
+		c.draw_colored_polygon(pts, Color(0.04, 0.04, 0.06) if crashed else Color(0.17, 0.15, 0.13))
+		if crashed:
+			HomeKit.glow_polyline(c, pts, Color(0.5, 0.5, 0.6, 0.3), 2.0, true)
+		else:
+			HomeKit.glow_polyline(c, pts, LAND, 4.0, true)
 		for ring in [0.66, 0.33]:
 			var inner := PackedVector2Array()
 			for p in isl.pts:
 				inner.append(o + (isl.p + p * ring) * k)
 			inner.append(inner[0])
-			c.draw_polyline(inner, Color(LAND, 0.1 if crashed else 0.3), 1.0, true)
+			c.draw_polyline(inner, Color(LAND, 0.05 if crashed else 0.16), 1.0, true)
+	# (Until 2026-12-26 each pick-up was a glowing ring in its own colour, drawn here.)
 	for it in engine.items:
-		var p: Vector2 = o + it.p * k
-		var col: Color = SHOT if it.kind == "P" else (BOMBER if it.kind == "B" else PLAYER)
-		HomeKit.glow_circle(c, p, 18.0 * k, col, 2.0, 0.25 + 0.1 * sin(anim_t * 8.0))
-		var label: String = {"P": "P", "B": "B", "1": "1UP"}[it.kind]
-		HomeKit.glow_text(c, p, label, int((22 if label.length() == 1 else 15) * k), col)
+		_draw_item(c, o + it.p * k, 30.0 * k, it.kind)
 	for e in engine.enemies:
 		_draw_enemy(c, o + e.p * k, k, e)
 	if not engine.boss.is_empty():
 		_draw_boss(c, o + engine.boss.p * k, k, engine.boss)
 	for sh in engine.shots:
 		var p: Vector2 = o + sh.p * k
-		HomeKit.glow_line(c, p, p - (sh.v as Vector2).normalized() * 18.0 * k, SHOT, 2.0)
-	if engine.state != "dead" and (engine.invuln <= 0.0 or fmod(anim_t, 0.16) < 0.09):
-		_draw_player(c, o + engine.pos * k, k)
-	for b in engine.bullets:
-		var p: Vector2 = o + b.p * k
-		c.draw_circle(p, 7.0 * k, Color(BULLET, 0.35))
-		c.draw_circle(p, 4.5 * k, BULLET)
-		c.draw_circle(p, 2.2 * k, HomeKit.WHITE)
+		HomeKit.glow_line(c, p, p - (sh.v as Vector2).normalized() * 18.0 * k, Color(SHOT, 0.6), 2.0)
 	for sp in sparks:
 		var p: Vector2 = o + sp[0] * k
-		c.draw_line(p, p - sp[1] * 0.03 * k, Color(sp[3], clampf(sp[2] * 2.0, 0.0, 1.0)), 2.0)
+		c.draw_line(p, p - sp[1] * 0.03 * k, Color(sp[3], clampf(sp[2] * 2.0, 0.0, 1.0) * 0.7), 2.0)
+	if engine.state != "dead" and (engine.invuln <= 0.0 or fmod(anim_t, 0.16) < 0.09):
+		_draw_player(c, o + engine.pos * k, k)
+	# Bullets last: nothing ever covers one.
+	for b in engine.bullets:
+		_draw_bullet(c, o + b.p * k, BULLET_R * k)
 	if flash_t > 0.0:
-		c.draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, flash_t * 0.35))
+		c.draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, flash_t * 0.2))
 	_draw_boss_bar(c, s)
 	if banner_t > 0.0:
 		HomeKit.glow_text(c, Vector2(s.x / 2.0, s.y * 0.4), banner, int(clampf(s.x / 15.0, 24, 46)), HomeKit.WHITE)
@@ -712,37 +721,88 @@ func _draw_reloaded_overlay(c: CanvasItem, k: float, s: Vector2) -> void:
 	if rl.ship.visible:
 		var ep: Vector2 = rl.screen(engine.pos + Vector2(0, 30))
 		var w := (70.0 + 16.0 * sin(anim_t * 30.0)) * k
-		c.draw_line(ep - Vector2(w, 0), ep + Vector2(w, 0), Color(0.55, 0.95, 1.0, 0.16), 5.0 * k)
-		c.draw_line(ep - Vector2(w * 0.6, 0), ep + Vector2(w * 0.6, 0), Color(1, 1, 1, 0.3), 1.5)
+		c.draw_line(ep - Vector2(w, 0), ep + Vector2(w, 0), Color(0.55, 0.95, 1.0, 0.12), 5.0 * k)
 	for st in streaks:
 		var sp: Vector2 = rl.screen(st[0])
 		var a: float = st[1] / 0.5
 		var w: float = 220.0 * st[2] * k * (1.2 - a * 0.4)
-		c.draw_line(sp - Vector2(w, 0), sp + Vector2(w, 0), Color(st[3], 0.3 * a), 7.0 * k * st[2])
-		c.draw_line(sp - Vector2(w * 0.7, 0), sp + Vector2(w * 0.7, 0), Color(1, 1, 1, 0.5 * a), 2.0)
+		c.draw_line(sp - Vector2(w, 0), sp + Vector2(w, 0), Color(st[3], 0.15 * a), 7.0 * k * st[2])
+		c.draw_line(sp - Vector2(w * 0.7, 0), sp + Vector2(w * 0.7, 0), Color(1, 1, 1, 0.25 * a), 2.0)
+	# Pick-ups, the hit dot and the bullets are drawn here, sharp and on top of the (stretched, softer) 3D
+	# picture, at the exact spot the engine tests. Bullets last: nothing ever covers one.
+	for it in engine.items:
+		var u: float = rl.unit_px(it.p)
+		if u > 0.0:
+			_draw_item(c, rl.screen(it.p), maxf(30.0 * u, 15.0 * k), it.kind)
+	if rl.ship.visible:
+		_draw_hit_dot(c, rl.screen(engine.pos), rl.unit_px(engine.pos))
+	for b in engine.bullets:
+		var u: float = rl.unit_px(b.p)
+		if u > 0.0:
+			_draw_bullet(c, rl.screen(b.p), maxf(BULLET_R * u, 6.5 * k))
 	if flash_t > 0.0:
-		c.draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, flash_t * 0.35))
+		c.draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, flash_t * 0.2))
 	_draw_boss_bar(c, s)
 	if banner_t > 0.0:
 		HomeKit.glow_text(c, Vector2(s.x / 2.0, s.y * 0.3), banner, int(clampf(s.x / 15.0, 24, 46)), HomeKit.WHITE)
+
+## Half the size of a bullet's picture, engine units: dark rim, red ring, near-white middle. The rim makes it
+## stand out on bright things, the middle on dark ones. (The part that hits is 5 units.)
+const BULLET_R := 12.0
+const BULLET_LAYERS := [[1.0, Color("120006")], [0.84, BULLET], [0.46, Color("fff3c4")]]
+var _bullet_tex: ImageTexture
+
+## A baked disc: one cheap textured square per bullet (each draw_circle costs ~80 us, CLAUDE.md gotcha).
+func _draw_bullet(c: CanvasItem, p: Vector2, r: float) -> void:
+	if _bullet_tex == null:
+		var n := 64
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var d := Vector2(x + 0.5 - n / 2.0, y + 0.5 - n / 2.0).length()
+				var col := Color(BULLET_LAYERS[0][1], 0.0)
+				for l in BULLET_LAYERS:
+					var over: Color = l[1]
+					var a := clampf(n / 2.0 * float(l[0]) - d, 0.0, 1.0)
+					col = Color(over, a) if col.a <= 0.0 else Color(col.lerp(over, a), maxf(col.a, a))
+				img.set_pixel(x, y, col)
+		img.generate_mipmaps()
+		_bullet_tex = ImageTexture.create_from_image(img)
+	c.draw_texture_rect(_bullet_tex, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false)
+
+## A pick-up: a green coin with its letter, the only green thing in the sky.
+func _draw_item(c: CanvasItem, p: Vector2, r: float, kind: String) -> void:
+	var beat := 1.0 + 0.08 * sin(anim_t * 8.0)
+	c.draw_circle(p, r * 1.45 * beat, Color(GOOD, 0.22))
+	c.draw_circle(p, r * 1.1, HomeKit.WHITE)
+	c.draw_circle(p, r, Color("0b7a35"))
+	var text := "1UP" if kind == "1" else kind
+	var fs := int(r * (1.35 if text.length() == 1 else 0.85))
+	var font := ThemeDB.fallback_font
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	c.draw_string(font, p + Vector2(-w / 2.0, font.get_ascent(fs) - font.get_height(fs) / 2.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, HomeKit.WHITE)
+
+## The only part of the fighter that can be hit: a white dot in a dark ring.
+func _draw_hit_dot(c: CanvasItem, p: Vector2, k: float) -> void:
+	c.draw_circle(p, 9.5 * k, Color(0.0, 0.05, 0.12, 0.85))
+	c.draw_circle(p, 6.5 * k, HomeKit.WHITE)
 
 func _draw_player(c: CanvasItem, p: Vector2, k: float) -> void:
 	var pts := PackedVector2Array()
 	for v in [Vector2(0, -30), Vector2(7, -10), Vector2(28, 8), Vector2(28, 14), Vector2(8, 10), Vector2(10, 24), Vector2(0, 20),
 			Vector2(-10, 24), Vector2(-8, 10), Vector2(-28, 14), Vector2(-28, 8), Vector2(-7, -10)]:
 		pts.append(p + v * k)
-	c.draw_colored_polygon(pts, Color("2a1260"))
-	HomeKit.glow_polyline(c, pts, PLAYER, 2.0, true)
-	# Orange wing trim and big glowing twin engines, like the Landing picture.
+	c.draw_colored_polygon(pts, Color("0f5f8a"))
+	HomeKit.glow_polyline(c, pts, PLAYER, 2.5, true)
+	# White wing trim (orange until 2026-12-26) and big glowing twin engines, like the Landing picture.
 	for sd in [-1.0, 1.0]:
-		c.draw_line(p + Vector2(sd * 7, -10) * k, p + Vector2(sd * 28, 8) * k, BOMBER, 2.0)
+		c.draw_line(p + Vector2(sd * 7, -10) * k, p + Vector2(sd * 28, 8) * k, HomeKit.WHITE, 2.0)
 		var eng := p + Vector2(sd * 5, 22) * k
-		c.draw_circle(eng, 6.0 * k, Color(HomeKit.PINK, 0.5))
-		HomeKit.glow_line(c, eng, eng + Vector2(0, randf_range(14, 28)) * k, BOMBER, 3.0)
+		c.draw_circle(eng, 6.0 * k, Color(PLAYER, 0.5))
+		HomeKit.glow_line(c, eng, eng + Vector2(0, randf_range(14, 28)) * k, PLAYER, 3.0)
 		c.draw_circle(eng, 3.0 * k, HomeKit.WHITE)
 	# The hitbox: only this dot counts for bullets.
-	c.draw_circle(p, 4.0 * k, HomeKit.WHITE)
-	c.draw_arc(p, SrEngine.PLAYER_HIT * k, 0, TAU, 20, Color(1, 1, 1, 0.35), 1.0)
+	_draw_hit_dot(c, p, k)
 
 func _make_nebula() -> void:
 	var noise := FastNoiseLite.new()
@@ -786,21 +846,22 @@ func _draw_enemy(c: CanvasItem, p: Vector2, k: float, e: Dictionary) -> void:
 			for v in [Vector2(0, 46), Vector2(-16, 26), Vector2(-70, 14), Vector2(-74, -4), Vector2(-18, -6), Vector2(-12, -40),
 					Vector2(12, -40), Vector2(18, -6), Vector2(74, -4), Vector2(70, 14), Vector2(16, 26)]:
 				pts.append(p + v * k)
-	c.draw_colored_polygon(pts, Color(col.darkened(0.7), 0.8))
-	HomeKit.glow_polyline(c, pts, col, 2.0, true)
+	# A solid red body with a pale edge (until 2026-12-26 a see-through dark one with a thin green line).
+	c.draw_colored_polygon(pts, col.darkened(0.25))
+	HomeKit.glow_polyline(c, pts, col.lerp(HomeKit.WHITE, 0.45), 2.0, true)
 	if e.kind != "turret":
-		# Red inner trim and an orange exhaust streaming up behind it.
+		# Dark inner trim and an exhaust streaming up behind it.
 		var inner := PackedVector2Array()
 		for q in pts:
 			inner.append(p + (q - p) * 0.55)
-		c.draw_polyline(PackedVector2Array(inner) + PackedVector2Array([inner[0]]), Color(ENEMY_RED, 0.8), 1.2)
+		c.draw_polyline(PackedVector2Array(inner) + PackedVector2Array([inner[0]]), Color(0.2, 0.0, 0.02, 0.8), 2.0)
 		var back: float = {"dart": 14.0, "gunship": 24.0, "bomber": 38.0}.get(e.kind, 14.0)
-		HomeKit.glow_line(c, p + Vector2(0, -back) * k, p + Vector2(0, -back - randf_range(14, 30)) * k, BOMBER, 3.0)
+		HomeKit.glow_line(c, p + Vector2(0, -back) * k, p + Vector2(0, -back - randf_range(8, 16)) * k, Color(ENEMY_RED, 0.5), 2.0)
 	if e.kind == "turret":
-		HomeKit.glow_circle(c, p, 9.0 * k, col, 1.5)
+		c.draw_circle(p, 9.0 * k, Color(0.2, 0.0, 0.02))
 	elif e.kind == "bomber":
 		for sd in [-1.0, 1.0]:
-			c.draw_circle(p + Vector2(sd * 40, 4) * k, 5 * k, Color(BULLET, 0.8))
+			c.draw_circle(p + Vector2(sd * 40, 4) * k, 6 * k, Color(0.2, 0.0, 0.02))
 
 func _boss_color() -> Color:
 	return BOSS_COLORS[(engine.stage - 1) % BOSS_COLORS.size()]
@@ -814,7 +875,7 @@ func _draw_boss(c: CanvasItem, p: Vector2, k: float, b: Dictionary) -> void:
 			# Where the beam will come down (the ship slides there first).
 			if fmod(anim_t, 0.2) < 0.13:
 				var lx: float = p.x + (lz.x - b.p.x) * k
-				c.draw_line(Vector2(lx, p.y + 40 * k), Vector2(lx, field.size.y), Color(DART, 0.7), 2.0)
+				c.draw_line(Vector2(lx, p.y + 40 * k), Vector2(lx, field.size.y), DART, 5.0)
 		else:
 			var w := SrEngine.LASER_HALF * 2.0 * k
 			c.draw_line(p + Vector2(0, 40) * k, bottom, Color(DART, 0.35), w * 1.6)
@@ -825,7 +886,7 @@ func _draw_boss(c: CanvasItem, p: Vector2, k: float, b: Dictionary) -> void:
 	for v in [Vector2(0, 70), Vector2(-40, 50), Vector2(-130, 30), Vector2(-150, -10), Vector2(-120, -50), Vector2(-50, -60),
 			Vector2(0, -80), Vector2(50, -60), Vector2(120, -50), Vector2(150, -10), Vector2(130, 30), Vector2(40, 50)]:
 		hull.append(p + v * k)
-	c.draw_colored_polygon(hull, Color(0.12, 0.05, 0.02, 0.9))
+	c.draw_colored_polygon(hull, Color(0.13, 0.02, 0.05))   # dark, so its red guns and core stand out
 	HomeKit.glow_polyline(c, hull, col, 2.5, true)
 	var deck := PackedVector2Array()
 	for v in [Vector2(-90, -20), Vector2(90, -20), Vector2(70, 20), Vector2(-70, 20)]:
