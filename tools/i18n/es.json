@@ -19852,5 +19852,6 @@
  "Rider": "Piloto",
  "THR_QUALITY": null,
  "bike|": null,
- "rider|%s|%s": null
+ "rider|%s|%s": null,
+ "v%d test %d": null
 }
