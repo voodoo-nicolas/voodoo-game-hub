@@ -29,7 +29,12 @@ and tested there; a look is changed in the view. Tests of rules set `World.no_vi
 ## Assets, all remade by tools
 `tools/last_shift2_textures.py` (22 surfaces), `last_shift2_people.py` (Quaternius bodies in work clothes, 14 people + vest, riot gear, 2 hats),
 `last_shift2_skins.py`, `last_shift2_anims.gd` (`anims.res` CC0, committed; **`mixamo.res` is private**: .gitignore, `PRIVATE_FILES`, store beside the import
-cache; without it the clips of `STAND_IN` play). The infected are the same people: the skin / cloth / eye shaders make them sick (cyan eyes: only them).
+cache; without it the clips of `STAND_IN` play). The infected who have a name or clothes we know (Dwayne, Gary, the cook, party hats, whoever turns in front of Nash) are the same people: the skin / cloth / eye
+shaders make them sick (cyan eyes: only them).
+**Strangers are Mixamo zombies** (owner signed in, 2026-12-27): `people/z_{yaku,romero,cop,girl,parasite}.scn`, about 1 MB each, private like the clips. `tools/last_shift2_zombies.gd`
+turns the FBX in `D:/dev/3d/mixamo` into one file on OUR bones (same names and turns, their joint places), so every clip fits; eyes are two added balls (`EYES` shader).
+`View.zombie_of()` picks: walker = yaku / romero / cop, screamer = girl, crawler = parasite; without the files the game's own people stand in. `Person.vary()` changes size and tint.
+Tried and left out: Warzombie (World War uniform with an eagle).
 
 ## Tests
 `tools/test_last_shift2_{engine,rooms,inventory,flow,pad,touch}.gd` (the 2D game's), `test_last_shift2_view.gd` (every room built in 3D, camera, targets, bodies).
@@ -46,6 +51,4 @@ A picks every usable thing, and its front can be walked up to).
 - The 2D `_draw` code is still in the prop / walker / guard scripts (hidden, never runs); it can go once nothing is compared with the 2D game any more.
 
 ## Open
-- New models from Mixamo / Sketchfab: both sites ask for a sign-in before a download (2026-12-26 signed out). Good candidates on Mixamo: Copzombie, Yaku J Ignite,
-  Romero, Zombiegirl, Warzombie, Parasite, Prisoner, Swat Guy (private like the clips). Sketchfab: CC0 / CC BY only, never NC / ND.
 - Not played through by hand, not tried on a phone. Tile and hero are the 2D game's (owner art).

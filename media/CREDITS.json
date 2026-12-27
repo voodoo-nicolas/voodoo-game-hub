@@ -13390,6 +13390,17 @@
    "url": "https://www.mixamo.com",
    "date": "2026-12-26",
    "processed_by": "tools/last_shift2_anims.gd"
+  },
+  {
+   "file": "games/last_shift2/people/z_*.scn",
+   "what": "Last Shift 3D: five Mixamo zombies (Yaku J Ignite, Zombiegirl W Kurniawan, Copzombie L Actisdato, Romero, Parasite L Starkie) as the infected nobody knows; ship inside the game only, never committed (.gitignore, PRIVATE_FILES in tools/hub.py)",
+   "source": "Mixamo, downloaded with the owner's Adobe account (D:/Dev/3d/mixamo). NOT in the repo: the converted files exist only on the owner's PC and inside the exported pack",
+   "author": "Adobe (Mixamo)",
+   "licence": "Mixamo terms: royalty-free use inside games; the characters may not be redistributed as files",
+   "proof": "media/licenses/models/mixamo_terms.txt",
+   "url": "https://www.mixamo.com",
+   "date": "2026-12-27",
+   "processed_by": "tools/last_shift2_zombies.gd: moved onto the bones of the game's own people, pictures shrunk, cyan eyes added"
   }
  ]
 }

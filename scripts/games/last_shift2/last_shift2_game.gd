@@ -76,6 +76,7 @@ func _warm() -> void:
 
 func _exit_tree() -> void:
 	load(VIEW).warm_end()
+	load(VIEW).forget()
 
 ## Which copy has more progress: achievements unlocked, then exits ever used.
 func _cloud_score(d: Dictionary) -> int:

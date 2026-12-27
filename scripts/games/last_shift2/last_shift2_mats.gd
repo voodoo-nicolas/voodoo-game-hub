@@ -389,6 +389,43 @@ void fragment() {
 }
 "
 
+## The Mixamo zombies (people/z_*.scn): their own pictures, plus what the game does to a body. CUT: hair and rags.
+const ROT := "shader_type spatial;
+#ifdef CUT
+render_mode cull_disabled, diffuse_burley;
+#else
+render_mode diffuse_burley;
+#endif
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D nrm : hint_normal, filter_linear_mipmap;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform vec3 tone : source_color = vec3(1.0);
+uniform float gore = 0.0;
+uniform float frost = 0.0;
+uniform float hit = 0.0;
+uniform float burn = 0.0;
+void fragment() {
+	vec4 s = texture(tex, UV);
+	vec3 c = s.rgb * tone * 1.15;
+	vec3 q = texture(noise_tex, UV * 2.3).rgb;
+	float bl = smoothstep(1.06 - gore * 0.42, 1.14 - gore * 0.42, q.r + 0.35 * texture(noise_tex, UV * 7.0).b) * clamp(gore * 8.0, 0.0, 1.0);
+	c = mix(c, vec3(0.036, 0.0024, 0.0028), bl * 0.9);
+	c = mix(c, vec3(0.78, 0.86, 0.97), frost * (0.35 + 0.4 * smoothstep(0.4, 0.7, q.b)));
+	c = mix(c, vec3(0.75, 0.18, 0.08), burn * 0.45);
+	ALBEDO = c;
+	NORMAL_MAP = texture(nrm, UV).rgb;
+	NORMAL_MAP_DEPTH = 0.9;
+	ROUGHNESS = clamp(0.72 - bl * 0.4 - 0.15 * smoothstep(0.02, 0.12, c.r - c.g * 1.8), 0.1, 1.0);
+	SPECULAR = 0.35;
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+	EMISSION = vec3(1.0, 0.85, 0.8) * hit * (0.12 + f);
+#ifdef CUT
+	ALPHA = s.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.42;
+#endif
+}
+"
+
 ## Eyes; the infected have a cyan light in theirs (cyan = infected, the art rule), brighter while they wind up.
 const EYES := "shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx;

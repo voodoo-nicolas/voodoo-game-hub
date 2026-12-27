@@ -108,6 +108,10 @@ static func warm() -> void:
 			if ResourceLoader.exists("res://games/last_shift2/people/" + f):
 				ResourceLoader.load_threaded_request("res://games/last_shift2/people/" + f)
 
+## The game is left: give the zombies' memory back.
+static func forget() -> void:
+	Person.forget()
+
 static func warm_end() -> void:
 	if _warming >= 0:
 		WorkerThreadPool.wait_for_task_completion(_warming)
@@ -381,7 +385,13 @@ func _lay_down(d: Dictionary, yaw: float) -> void:
 		who = dress_of(str(d.shirt), d.id)
 	else:
 		who = "office" if d.get("look", "") == "office" else CROWD[absi(hash(d.id)) % CROWD.size()]
+	if d.get("look", "") == "zombie" and not d.has("shirt"):
+		var z := zombie_of("walker", d.id)
+		if z != "":
+			who = z
 	var p := _person(who)
+	if who.begins_with("z_"):
+		p.vary(hash(d.id))
 	p.position = Vector3(c.x, 0, c.y)
 	_still.append(p)
 	if d.kind == "npc_dwayne":
@@ -399,6 +409,20 @@ func _lay_down(d: Dictionary, yaw: float) -> void:
 	p.rest_at(["Death01", "M_Die", "M_FallFlat"][absi(hash(d.id)) % 3])
 	var pool := float(d.get("pool", 18)) * PX * 2.6
 	bits.blood(Vector3(c.x, 0, c.y), Vector3.UP, yaw, pool, pool, 3 + absi(hash(d.id)) % 2, 0.35)
+
+## The infected nobody knew: Mixamo zombies, when this build has them ("" = the game's own people).
+## Those who turned in front of Nash, Dwayne, Gary, the cook and the party hats keep their own bodies.
+const STRANGERS := ["yaku", "romero", "cop", "yaku", "romero"]
+static func zombie_of(kind: String, id: String) -> String:
+	var z := ""
+	match kind:
+		"screamer":
+			z = "girl"
+		"crawler":
+			z = "parasite"
+		"walker":
+			z = STRANGERS[absi(hash(id)) % STRANGERS.size()]
+	return "z_" + z if z != "" and Person.has_zombie(z) else ""
 
 static func dress_of(shirt: String, id: String) -> String:
 	shirt = shirt.trim_prefix("#").to_lower().left(6)
@@ -526,8 +550,14 @@ func _record(n: Node2D) -> Dictionary:
 		id = "shooter"
 	elif n is Npc:
 		id = n.look
+	if n is Walker and not n._hat and n._shirt.a <= 0.0:
+		var z := zombie_of(n.kind, n.id)
+		if z != "":
+			id = z
 	var p := _person(id)
 	r.p = p
+	if id.begins_with("z_"):
+		p.vary(hash(n.id))
 	if n is Walker:
 		p.infect(1.0, 0.45 + 0.4 * float(absi(hash(n.id)) % 10) / 10.0)
 		p.idle_clip = "M_Sway" if absi(hash(n.id)) % 2 else "Zombie_Idle_Loop"

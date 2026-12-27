@@ -2599,7 +2599,7 @@ _cache_ready = False
 ## every Godot run brings it into the checkout (the newer file wins, so a rebake reaches the store), and a
 ## build that would ship the game without it stops.
 PRIVATE_FILES = {"beached2": ["games/beached2/models/mix/mixamo.res"],
-    "last_shift2": ["games/last_shift2/people/mixamo.res"]}
+    "last_shift2": ["games/last_shift2/people/" + f for f in ("mixamo.res", "z_yaku.scn", "z_girl.scn", "z_cop.scn", "z_romero.scn", "z_parasite.scn")]}
 
 
 def private_store() -> Path:

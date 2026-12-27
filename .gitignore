@@ -22,6 +22,7 @@ games/beached2/models/mix/mixamo.res
 
 # Last Shift 3D: the same Mixamo clips, put on its own people (same rule)
 games/last_shift2/people/mixamo.res
+games/last_shift2/people/z_*.scn
 
 # The Play Games plugin's Gradle output (the .aar itself is in addons/)
 tools/play_games_plugin/build/

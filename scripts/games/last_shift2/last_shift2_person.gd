@@ -13,12 +13,15 @@ const HAIR := {"nash": Color(0.075, 0.050, 0.038), "dwayne": Color(0.05, 0.04, 0
 	"tech": Color(0.035, 0.03, 0.028), "cleaner": Color(0.10, 0.065, 0.045), "office": Color(0.27, 0.15, 0.06), "office2": Color(0.03, 0.026, 0.022), "office3": Color(0.32, 0.20, 0.09),
 	"worker": Color(0.12, 0.085, 0.05), "visitor": Color(0.42, 0.35, 0.22), "cook": Color(0.09, 0.07, 0.05), "gary": Color(0.40, 0.27, 0.10)}
 const TONE := {"dwayne": Color(0.56, 0.42, 0.34), "tech": Color(0.68, 0.52, 0.42), "office2": Color(0.60, 0.46, 0.38), "cleaner": Color(0.84, 0.72, 0.63), "cook": Color(0.95, 0.84, 0.78), "coworker": Color(0.88, 0.77, 0.68)}
-const TALL := {"nash": 1.0, "dwayne": 1.05, "guard": 1.03, "cleaner": 0.95, "office2": 0.96, "office3": 0.98, "tech": 0.98, "gary": 1.02, "cook": 1.0}
+const TALL := {"nash": 1.0, "dwayne": 1.05, "guard": 1.03, "cleaner": 0.95, "office2": 0.96, "office3": 0.98, "tech": 0.98, "gary": 1.02, "cook": 1.0,
+	"z_cop": 0.94, "z_romero": 1.08, "z_parasite": 1.04}
 const STAND_IN := {"M_Shamble": "Zombie_Walk_Fwd_Loop", "M_Sway": "Zombie_Idle_Loop", "M_BruteIdle": "Zombie_Idle_Loop", "M_Crawl": "Crouch_Fwd_Loop", "M_HurtRun": "Jog_Fwd_Loop", "M_Run": "Jog_Fwd_Loop",
 	"M_Die": "Death01", "M_FallFlat": "Death01", "M_Smash": "Sword_Attack", "M_Hit": "Hit_Chest", "M_Lie": "Death01", "M_Seizure": "Death01", "M_Breathe": "Idle_Loop", "M_Idle": "Idle_No_Loop",
 	"M_Walk": "Walk_Loop", "M_Think": "Idle_FoldArms_Loop", "M_Argue": "Idle_Talking_Loop", "M_Lid": "Interact", "M_PickUp": "PickUp_Table", "M_Defeated": "Crouch_Idle_Loop", "M_Sit": "Sitting_Idle_Loop"}
 
 signal stepped
+
+var rot: Array[ShaderMaterial] = []      # a Mixamo zombie: everything but its eyes
 
 var id := ""
 var level := 1
@@ -55,10 +58,22 @@ var breathe := 1.0
 static var _lib: AnimationLibrary
 static var _lib2: AnimationLibrary
 
+static var _kept := {}         # zombies read once stay in memory until the game is left (the next room opens faster)
+static func forget() -> void:
+	_kept.clear()
+
+## The Mixamo zombie of this name is in the build (they are not in the repo: tools/last_shift2_zombies.gd).
+static func has_zombie(z: String) -> bool:
+	return ResourceLoader.exists(DIR + "z_" + z + ".scn")
+
 func set_up(p_id: String, lv: int, mats: Mats) -> void:
 	id = p_id
 	level = lv
 	name = id.capitalize().replace(" ", "")
+	if id.begins_with("z_"):
+		_set_up_zombie(mats)
+		_set_up_clips()
+		return
 	_root = (load(DIR + id + ".glb") as PackedScene).instantiate()
 	add_child(_root)
 	skel = _find_skel(_root)
@@ -82,6 +97,45 @@ func set_up(p_id: String, lv: int, mats: Mats) -> void:
 	eyes.set_shader_parameter("tex", load(DIR + "tex/eye.webp"))
 	_dress(body, {"skin": skin, "hair": hair, "cloth": cloth, "eyes": eyes})
 	_root.scale = Vector3.ONE * float(TALL.get(id, 1.0))
+	_set_up_clips()
+
+func _set_up_zombie(mats: Mats) -> void:
+	if not _kept.has(id):
+		_kept[id] = load(DIR + id + ".scn")
+	_root = (_kept[id] as PackedScene).instantiate()
+	add_child(_root)
+	_root.scale = Vector3.ONE * float(TALL.get(id, 1.0))
+	skel = _find_skel(_root)
+	body = _find_meshes(_root)[0]
+	eyes = mats.make(Mats.EYES)
+	eyes.set_shader_parameter("tex", load(DIR + "tex/eye.webp"))
+	for i in body.mesh.get_surface_count():
+		var kind: String = (body.mesh as ArrayMesh).surface_get_name(i)
+		if kind == "eyes":
+			body.set_surface_override_material(i, eyes)
+			continue
+		var was: BaseMaterial3D = body.mesh.surface_get_material(i)
+		var m := mats.make(Mats.ROT, ["CUT"] if kind == "cut" else [])
+		m.set_shader_parameter("tex", was.albedo_texture)
+		m.set_shader_parameter("nrm", was.normal_texture)
+		m.set_shader_parameter("noise_tex", mats.noise)
+		body.set_surface_override_material(i, m)
+		rot.append(m)
+	skin = rot[0]
+	hair = rot[0]
+	cloth = rot[0]
+	body.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
+	body.extra_cull_margin = 0.6
+
+## Two of the same zombie in a room are not twins: size and tint by a number of their own.
+func vary(n: int) -> void:
+	var a := absi(n)
+	_root.scale = Vector3.ONE * float(TALL.get(id, 1.0)) * (0.95 + 0.10 * float(a % 11) / 10.0)
+	var t: Color = [Color(1, 1, 1), Color(0.80, 0.86, 0.80), Color(1.0, 0.90, 0.82), Color(0.78, 0.80, 0.90)][(a / 11) % 4]
+	for m in rot:
+		m.set_shader_parameter("tone", t)
+
+func _set_up_clips() -> void:
 	ap = AnimationPlayer.new()
 	_root.add_child(ap)
 	ap.root_node = ap.get_path_to(skel.get_parent())
@@ -196,6 +250,10 @@ var acting := 0.0                # seconds a single act still runs (walk_at wait
 
 ## One of them: grey skin, lit eyes, blood on the mouth and the clothes.
 func infect(k: float, gore: float = 0.6) -> void:
+	if not rot.is_empty():               # it came that way
+		eyes.set_shader_parameter("sick", k)
+		bleed(gore * k * 0.5)
+		return
 	skin.set_shader_parameter("sick", k)
 	skin.set_shader_parameter("gore", gore * k)
 	eyes.set_shader_parameter("sick", k)
@@ -203,11 +261,11 @@ func infect(k: float, gore: float = 0.6) -> void:
 	cloth.set_shader_parameter("dirt", k)
 
 func bleed(k: float) -> void:
-	skin.set_shader_parameter("gore", k)
-	cloth.set_shader_parameter("gore", k)
+	for m in rot if not rot.is_empty() else [skin, cloth]:
+		m.set_shader_parameter("gore", k)
 
 func shine(name_: String, v: float) -> void:
-	for m in [skin, cloth]:
+	for m in rot if not rot.is_empty() else [skin, cloth]:
 		m.set_shader_parameter(name_, v)
 
 func far_out(m: float) -> void:
