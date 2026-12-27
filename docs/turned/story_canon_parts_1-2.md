@@ -151,6 +151,8 @@ OPEN: whether the vampires are as unified as this sounds (one leader, or faction
 
 **What Embrace costs (owner, later):** embracing means she **has to feed**; if she does not, she is **weak**. Also, **she does not know what being a vampire even means**: she learns it as the player does.
 
+**Feeding is a crime (owner, 2026-12-27):** feeding is attacking someone. She has to do it **and not get noticed**.
+
 OPEN: whether she turns him willingly (he asks) or he forces the issue; how many vampires she must have killed before the Society comes; whether the cure for him works at all.
 
 ## The man at the bar (new)
