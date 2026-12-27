@@ -596,13 +596,16 @@ func _place_camera(c: Dictionary, dt: float, snap: bool = false) -> void:
 	var behind := Tracks.ground(track, b.s - ds * 5.0, clampf(b.d, -float(track.half), float(track.half)))
 	var tilt := clampf((ahead - behind) / 18.0, -0.4, 0.4)
 	var up := 2.55 - tilt * 3.0 + (0.5 if b.air else 0.0)
-	var want := p - fwd * 6.1 + Vector3(0, maxf(up, 1.7), 0)
+	var want := p - fwd * (5.3 + 0.7 * clampf(b.f / b.top, 0.0, 1.2)) + Vector3(0, maxf(up - 0.15, 1.7), 0)
 	want.y = maxf(want.y, _floor_at(want) + 1.15)
 	var look := p + fwd * 6.0 + Vector3(0, 0.75 + tilt * 6.5, 0)
 	if snap:
 		cam.position = want
 		c.at = look
 	else:
+		# most of the bike's own way first, or the camera falls metres behind at speed
+		cam.position += Vector3(b.vel.x, 0, b.vel.y) * dt * 0.85
+		c.at += Vector3(b.vel.x, 0, b.vel.y) * dt * 0.85
 		var flat := cam.position.lerp(want, clampf(dt * 10.0, 0.0, 1.0))
 		flat.y = lerpf(cam.position.y, want.y, clampf(dt * (4.5 if b.air else 7.0), 0.0, 1.0))
 		cam.position = flat
@@ -611,8 +614,23 @@ func _place_camera(c: Dictionary, dt: float, snap: bool = false) -> void:
 	var k := float(c.shake) * float(c.shake) * 0.22
 	cam.look_at(c.at + Vector3(sin(clock * 47.0), sin(clock * 61.0), cos(clock * 53.0)) * k * 3.0)
 	cam.rotation.z += -0.05 * b.in_steer * clampf(b.f / b.top, 0.0, 1.0)
-	c.fov = lerpf(float(c.fov), 66.0 + 9.0 * clampf(b.f / b.top, 0.0, 1.1) + (11.0 if b.boosting or b.kick_t > 0.3 else 0.0), clampf(dt * 4.0, 0.0, 1.0))
+	c.fov = lerpf(float(c.fov), 62.0 + 9.0 * clampf(b.f / b.top, 0.0, 1.1) + (11.0 if b.boosting or b.kick_t > 0.3 else 0.0), clampf(dt * 4.0, 0.0, 1.0))
 	cam.fov = c.fov
+
+## A rival who rides between the camera and the bike it follows fades away: nobody may cover your own bike.
+func _clear_view() -> void:
+	var cam: Camera3D = cams[0].cam
+	for v in bikes:
+		if v.id == int(cams[0].bike):
+			v.fade(0.0)
+			continue
+		var to: Vector3 = v.position + Vector3(0, 0.9, 0) - cam.position
+		var deep := -to.dot(cam.global_basis.z)      # metres in front of the lens
+		var k := clampf((4.6 - deep) / 1.6, 0.0, 1.0) if deep > -1.5 else 0.0
+		if quality == 0:      # the web's renderer cannot fade
+			v.visible = v.visible and k < 0.6
+		else:
+			v.fade(k)
 
 func _floor_at(p: Vector3) -> float:
 	return land.height(p.x, p.z) if land != null else -999.0
@@ -629,6 +647,8 @@ func update(dt: float) -> void:
 		_show_ghosts(dt)
 	for c in cams:
 		_place_camera(c, dt)
+	if cams.size() == 1:
+		_clear_view()
 	if _air != null and is_instance_valid(_air) and not cams.is_empty():
 		var cam: Camera3D = cams[0].cam
 		_air.position = cam.position - cam.basis.z * 18.0 + Vector3(0, 1.5, 0)
@@ -912,10 +932,19 @@ class BikeView extends Node3D:
 			parts["leg0" + n].transform = Bikes.along(h, q[0], Vector3(0, 0.4, -1))
 			parts["leg1" + n].transform = Bikes.along(q[0], q[1], Vector3(0, 0.2, -1))
 
+	var _faded := 0.0
+	## 0 solid .. 1 as good as gone.
+	func fade(k: float) -> void:
+		if absf(k - _faded) < 0.02 and (k > 0.0 or _faded == 0.0):
+			return
+		_faded = k
+		for c in find_children("*", "MeshInstance3D", true, false):
+			(c as GeometryInstance3D).transparency = k * 0.88
+
 	func turn(dt: float) -> void:
 		if trail != null:
 			trail.emitting = true
-		rotation.y += dt * 0.7
+		rotation.y = 0.85 + 0.6 * sin(world.clock * 0.55)      # turns from side to side, never its back
 		steer = 0.35 * sin(world.clock * 0.9)
 		bars.basis = Basis(STEM, -steer * 0.42)
 		low.basis = bars.basis

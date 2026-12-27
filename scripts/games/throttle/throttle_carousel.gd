@@ -335,7 +335,7 @@ class Menu extends Base:
 
 		# ---- RIDE, MULTIPLAYER
 		_framed("modes", "modes", kit.tr("Ride").to_upper())
-		_band("modes", kit.tr("Championship").to_upper(), "timberline", "cup", kit.go_screen.bind("cup"))
+		_band("modes", kit.tr("Championship").to_upper(), "pinewood", "cup", kit.go_screen.bind("cup"))
 		_band("modes", kit.tr("Single Race").to_upper(), "dunes", "flag", _open_courses.bind("race"))
 		_band("modes", kit.tr("Practice").to_upper(), "school", "clock", _open_courses.bind("practice"))
 		if online:
@@ -601,10 +601,11 @@ class Menu extends Base:
 			return
 		var wide := size.x > size.y * 1.1
 		cam.keep_aspect = Camera3D.KEEP_HEIGHT if wide else Camera3D.KEEP_WIDTH
-		cam.fov = 40.0 if wide else 46.0
+		var low := wide and size.y < 600.0      # large text: the strip takes more of the height
+		cam.fov = (56.0 if low else 45.0) if wide else 46.0
 		var half := 5.5 * tan(deg_to_rad(cam.fov / 2.0))
-		cam.h_offset = half * size.x / maxf(size.y, 1.0) * -0.22 if wide else 0.0
-		cam.v_offset = half * -0.3 if wide else half * -0.45
+		cam.h_offset = half * size.x / maxf(size.y, 1.0) * 0.04 if wide else 0.0
+		cam.v_offset = half * (-0.2 if low else -0.26) if wide else half * -0.45
 
 	## The rack on the screen now (null: neither the Garage nor the Shop is).
 	func _rack():
@@ -797,8 +798,8 @@ class Menu extends Base:
 		st.size = Vector2(gow, goh)
 		st.position = Vector2(s.x - gow - m if wide else (s.x - gow) / 2.0, foot)
 		mountain.position = Vector2(0, HEAD - (34.0 if wide else -10.0))
-		mountain.size = Vector2(s.x, s.y * 0.43 if wide else s.y * 0.28)
-		var y: float = mountain.position.y + mountain.size.y + 18.0
+		mountain.size = Vector2(s.x, s.y * (0.43 if s.y > 600.0 else 0.36) if wide else s.y * 0.28)      # large text: the races need the room
+		var y: float = mountain.position.y + mountain.size.y + (18.0 if s.y > 600.0 else 8.0)
 		if wide:
 			cup_cards.position = Vector2(m, y)
 			cup_cards.size = Vector2(s.x - m * 2.0, foot - y - 20.0)
@@ -816,7 +817,7 @@ class Menu extends Base:
 		cup_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		cup_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		# ---- Course: ‹ region › at the right of the head on a wide screen
-		var rw := minf(s.x * 0.5, 560.0) if wide else s.x - m * 2.0
+		var rw := minf(minf(s.x * 0.5, 560.0), s.x - m - heads["track"][0].end_x() - 6.0) if wide else s.x - m * 2.0
 		var rx := s.x - rw - m if wide else m
 		var ry := 12.0 if wide else top
 		region.position = Vector2(rx + 98.0, ry)
@@ -851,9 +852,11 @@ class Menu extends Base:
 			r.plates.size = Vector2(s.x - px * 2.0, ph)
 			r.plates.position = Vector2(px, s.y - ph - 16.0 if wide else (foot if shop else s.y - 24.0) - ph - 20.0)
 			var ky: float = r.plates.position.y - 104.0
-			var kw := minf((s.x - m * 2.0) / 4.0, 180.0) if wide else (s.x - m * 2.0) / 4.0
+			var aw := minf(s.x * 0.36, 400.0)
+			var kw := minf((s.x - m * 2.0 - aw - 18.0) / 4.0, 180.0) if wide else (s.x - m * 2.0) / 4.0
 			for i in r.kinds.size():
 				r.kinds[i].size = Vector2(kw, 98.0)
+				r.kinds[i].fs_max = int(kw * 0.215)
 				r.kinds[i].position = Vector2(m + i * kw, ky)
 			for i in 2:
 				r.arrows[i].size = Vector2(98, 98)
@@ -866,7 +869,7 @@ class Menu extends Base:
 				var nx := s.x - nw - m
 				var ny := ky - 14.0 if shop else ky + 88.0
 				if shop:
-					r.act.size = Vector2(minf(nw, 400.0), goh)
+					r.act.size = Vector2(aw, goh)
 					r.act.position = Vector2(s.x - m - r.act.size.x, ny)
 				r.need.position = Vector2(nx, ny - 48.0)
 				r.need.size = Vector2(nw, 40.0)
@@ -898,9 +901,12 @@ class Menu extends Base:
 		title_lbl.add_theme_constant_override("outline_size", int(fs * 0.16))
 		title_lbl.size = Vector2(room, fs * 1.25)
 		title_lbl.position = Vector2(x if wide else 30.0, s.y * 0.17 if wide else s.y * 0.1)
-		var ph := clampf(s.y * 0.17, 110.0, 130.0)
+		var low := wide and s.y < 600.0
+		if low:      # large text: the name stands beside the arrow, not under it
+			title_lbl.position = Vector2(x + 76.0, 94.0 - title_lbl.size.y / 2.0)
+		var ph := clampf(s.y * 0.17, 100.0 if low else 110.0, 130.0)
 		var sh := 98.0
-		var y := s.y - ph - sh - 100.0 - 62.0 if wide else s.y * 0.6
+		var y := s.y - ph - sh - 100.0 - (30.0 if low else 62.0) if wide else s.y * 0.6
 		play_btn.position = Vector2(x, y)
 		play_btn.size = Vector2(cw, ph)
 		var rw := (cw - 14.0) * 0.4      # MULTIPLAYER is the longer word: it gets the wider share
@@ -908,7 +914,7 @@ class Menu extends Base:
 		ride_btn.size = Vector2(rw, sh)
 		duo_btn.position = Vector2(x + rw + 14.0, y + ph + 16.0)
 		duo_btn.size = Vector2(cw - 14.0 - rw, sh)
-		icons.position = Vector2(x, y + ph + sh + 28.0)
+		icons.position = Vector2(x, y + ph + sh + (22.0 if low else 28.0))
 		icons.size = Vector2(cw, 100)
 
 ## Practice: the three lap times to beat, the won ones ticked.

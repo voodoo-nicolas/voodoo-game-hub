@@ -166,6 +166,9 @@ static func _ease(t: float) -> float:
 	t = clampf(t, 0.0, 1.0)
 	return 0.5 - 0.5 * cos(PI * t)
 
+## How deep a stream is where the bikes cross it: over the axles, under the engine (metres).
+const FORD := 0.36
+
 static func feat_h(kind: String, size: float, s: float) -> float:
 	match kind:
 		"roll":
@@ -217,7 +220,7 @@ static func feat_h(kind: String, size: float, s: float) -> float:
 
 ## Under water (or lava) at `s` metres into a stream / lava gap?
 static func feat_wet(kind: String, s: float) -> bool:
-	return (kind == "stream" and s > 3.4 and s < 28.6) or (kind == "lava" and s > 9.8 and s < 17.2)
+	return (kind == "stream" and s > 3.7 and s < 27.8) or (kind == "lava" and s > 9.8 and s < 17.2)
 
 # ---------- building ----------
 
@@ -331,7 +334,7 @@ static func build(index: int, mirror: bool = false) -> Dictionary:
 	for f in feats:
 		if f.kind in ["stream", "lava"]:
 			var mid: float = (16.0 if f.kind == "stream" else 13.5) / gap
-			var level := base[posmod(int(f.i + mid), n)] - (0.55 if f.kind == "stream" else 0.7)
+			var level := base[posmod(int(f.i + mid), n)] - (1.15 * float(f.size) - FORD if f.kind == "stream" else 0.7)
 			f["mid"] = posmod(int(f.i + mid), n)
 			f["level"] = level
 			for k in range(int(f.n) + 1):

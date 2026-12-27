@@ -157,6 +157,10 @@ class Head extends Control:
 	func _wide() -> float:
 		return S.title_font(self).get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, lbl.get_theme_font_size("font_size")).x
 
+	## Where the name and its wheel end.
+	func end_x() -> float:
+		return back_w + 20.0 + _wide() + size.y * 0.3 * 2.9
+
 	func place() -> void:
 		var h := size.y
 		var f: Font = S.title_font(self)
@@ -223,7 +227,7 @@ class Band extends Button:
 	var sign_ := ""               # cup / flag / clock / duo / host / join
 	var skull := false
 	var reach := 0.9              # how much of its width it fills when nobody points at it
-	var cy := 0.5                 # which height of the photo it shows
+	var cy := 0.4                 # which height of the photo it shows
 	var t := 0.0
 	var hot := 0.0
 	var slid := 0.0               # it is swiped on when the screen opens
@@ -256,10 +260,14 @@ class Band extends Button:
 		var deep := minf(size.y * 0.55, r.size.x * 0.3)
 		var tone: Color = S.accent(skull)
 		S.fill(self, S.torn(Rect2(r.position + Vector2(0, 7), r.size + Vector2(5, 0)), deep), Color(0, 0, 0, 0.5))
-		T.photo(self, tex, S.torn(r, deep), Color.WHITE if not is_pressed() else Color(0.75, 0.75, 0.75), 1.05 + 0.03 * sin(t * 0.3) + hot * 0.05, cy, 0.62)
-		# dark earth under the word
-		var dark := Color(0.06, 0.035, 0.02, 0.94)
-		draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(r.size.x * 0.66, 0), Vector2(r.size.x * 0.5, size.y), Vector2(0, size.y)]), PackedColorArray([dark, Color(dark, 0.0), Color(dark, 0.0), dark]))
+		# the photo fills the right part, so that more of its height shows: a rider needs his head
+		var dark := Color(0.06, 0.035, 0.02)
+		S.fill(self, S.torn(r, deep), dark)
+		var from := r.size.x * 0.4
+		var pic := Rect2(from, 0, r.size.x - from, size.y)
+		T.photo(self, tex, S.torn(pic, deep), Color.WHITE if not is_pressed() else Color(0.75, 0.75, 0.75), 1.0 + 0.02 * (1.0 + sin(t * 0.3)) + hot * 0.05, cy, 0.5)
+		# dark earth under the word, into the photo
+		draw_polygon(PackedVector2Array([Vector2(from - 2.0, 0), Vector2(from + pic.size.x * 0.5, 0), Vector2(from + pic.size.x * 0.34, size.y), Vector2(from - 2.0, size.y)]), PackedColorArray([dark, Color(dark, 0.0), Color(dark, 0.0), dark]))
 		draw_rect(Rect2(0, 0, 9.0 + hot * 8.0, size.y), tone if hot < 0.5 else S.GOLD)
 		var m := minf(size.y * 0.34, 70.0)
 		_mark(Vector2(44.0 + m, size.y * 0.5), m, tone)
@@ -590,14 +598,14 @@ class Plates extends Tiles:
 			var r: Rect2 = cells[c]
 			var there := i < all.size()
 			var on := there and i == pick
-			var st := str(state.call(i)) if there else ""
-			_plate.bg_color = Color(0.1, 0.065, 0.045, 0.82 if there else 0.25) if not on else Color(0.3, 0.17, 0.08, 0.95)
-			if over == c and not on:
-				_plate.bg_color = _plate.bg_color.lightened(0.1)
-			_plate.border_color = Color(tone, 0.55 if there else 0.12) if not on else S.GOLD
-			draw_style_box(_plate, r)
 			if not there:
 				continue
+			var st := str(state.call(i))
+			_plate.bg_color = Color(0.1, 0.065, 0.045, 0.82) if not on else Color(0.3, 0.17, 0.08, 0.95)
+			if over == c and not on:
+				_plate.bg_color = _plate.bg_color.lightened(0.1)
+			_plate.border_color = Color(tone, 0.55) if not on else S.GOLD
+			draw_style_box(_plate, r)
 			var foot := clampf(r.size.y * 0.24, 22.0, 34.0)
 			_thing(all[i], i, Rect2(r.position + Vector2(8, 8), r.size - Vector2(16, 10 + foot)), st)
 			var fs := int(foot * 0.62)

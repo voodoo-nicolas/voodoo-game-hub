@@ -11287,6 +11287,70 @@
    "processed_by": "FBX converted to .glb with Godot 4.7.2 (FBXDocument -> GLTFDocument)"
   },
   {
+   "file": "games/throttle/fonts/title.ttf",
+   "what": "Throttle: title and menu font",
+   "source": "Google Fonts: Black Ops One",
+   "author": "James Grieshaber, Eben Sorkin",
+   "licence": "OFL-1.1",
+   "proof": "media/licenses/fonts/blackopsone-OFL.txt",
+   "url": "https://github.com/google/fonts/tree/main/ofl/blackopsone",
+   "date": "2026-12-26"
+  },
+  {
+   "file": "games/throttle/fonts/race.ttf",
+   "what": "Throttle: race screen font",
+   "source": "Google Fonts: Russo One",
+   "author": "Jovanny Lemonad",
+   "licence": "OFL-1.1",
+   "proof": "media/licenses/fonts/russoone-OFL.txt",
+   "url": "https://github.com/google/fonts/tree/main/ofl/russoone",
+   "date": "2026-12-26"
+  },
+  {
+   "file": "games/throttle/models/",
+   "what": "Throttle 3D scenery beside the trails: trees, pines, palms, rocks, bushes, cacti, flowers, grass (26 models; baked into the game's own meshes, colours replaced in code)",
+   "source": "Ultimate Nature (owner's copy D:/Dev/3d/quaternius/ultimatenature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatenature.html",
+   "date": "2026-12-26",
+   "processed_by": "unchanged"
+  },
+  {
+   "file": "games/throttle/sfx/",
+   "what": "Throttle bike sounds: engine (idle, low, mid, high, throttle closed), dirt, mud, water, wind, nitro, backfires, splash, landing, crash, brush (18 files, all computed, no recordings)",
+   "source": "made by code: tools/throttle_sounds.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-26",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/throttle/art/",
+   "what": "Throttle detail pictures: trail, ground, a sky of clouds (3 files, painted by code)",
+   "source": "painted by code: tools/throttle_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-26",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/throttle/pics/",
+   "what": "Throttle menu pictures: course photos, bikes, riders, trophies, the Landing scene",
+   "source": "taken in the game by code: tools/bake_throttle.gd",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-26",
+   "processed_by": "Claude Code"
+  },
+  {
    "file": "games/road_rage/models/",
    "what": "Road Rage 3D scenery near the road: a leafy tree, a birch, pines (plain, snowy), two palms, rocks (plain, mossy, snowy), bushes, cacti, flowers, grass, a plant, wheat (19 models; baked into the game's own meshes, colours replaced in code)",
    "source": "Ultimate Nature (owner's copy D:/Dev/3d/quaternius/ultimatenature)",

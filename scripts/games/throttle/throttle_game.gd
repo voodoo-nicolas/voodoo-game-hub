@@ -118,7 +118,7 @@ func _ready() -> void:
 	ghosts = Ghosts.new()
 	add_child(ghosts)
 	_build_ui()
-	_music("prepare", "rock", 0)
+	_music("prepare", "techno", 0)
 	if ResourceLoader.exists(CLOUD_SAVE):
 		cloud = load(CLOUD_SAVE).new()
 		cloud.setup("throttle", PREFS_PATH, _progress_score, _on_cloud_progress, _merge_progress)
@@ -478,7 +478,7 @@ func _begin(p_mode: String, p_track: int, opts: Dictionary = {}) -> void:
 	for h in huds:
 		h.reset()
 	_layout_views()
-	_music("play", "rock", track_i % 4)
+	_music("play", "techno", track_i % 4)
 	if info and info.has_method("level_start"):
 		info.level_start("race")
 
@@ -1485,7 +1485,7 @@ class TouchPad extends Control:
 				fingers.erase(e.index)
 			queue_redraw()
 		elif e is InputEventScreenDrag and fingers.has(e.index) and fingers[e.index] in ["left", "right"]:
-			var local := (e.position - global_position) / size
+			var local: Vector2 = (e.position - global_position) / size
 			fingers[e.index] = "left" if local.x < 0.2 else "right"
 			var dy: float = (e.position.y - (from[e.index] as Vector2).y) / maxf(size.y * 0.1, 1.0)
 			pull = clampf(dy, -1.0, 1.0) if absf(dy) > 0.35 else 0.0

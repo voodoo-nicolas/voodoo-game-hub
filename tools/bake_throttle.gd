@@ -11,6 +11,20 @@ const Eng = preload("res://scripts/games/throttle/throttle_engine.gd")
 const Bikes = preload("res://scripts/games/throttle/throttle_bikes.gd")
 const Tracks = preload("res://scripts/games/throttle/throttle_tracks.gd")
 
+## What each photo shows: [the kind of place, how far through it the leader is (0..1), the side the camera stands on,
+## metres before the bike, metres beside it, camera height against the bike, trick (-1 none), how far into it].
+const SHOTS := {
+	"hero": ["table", 0.55, 1.0, 3.7, 2.0, -0.45, 2, 0.35],
+	"pinewood": ["table", 0.55, 1.0, 3.6, 2.4, -0.3, 3, 0.12], "creekside": ["stream", 0.26, -1.0, 4.2, 2.3, 0.7, -1, 0.0],
+	"timberline": ["drop", 0.5, -1.0, 3.4, 2.8, 0.1, 0, 0.3], "dunes": ["table", 0.5, -1.0, 3.6, 2.4, -0.3, 2, 0.35],
+	"redrock": ["mega", 0.55, 1.0, 3.6, 2.6, -0.2, 0, 0.3], "oldmine": ["gap", 0.5, -1.0, 3.6, 2.4, 0.3, 3, 0.14],
+	"monsoon": ["mud", 0.5, 1.0, 4.2, 2.2, 0.35, -1, 0.0], "riverrun": ["stream", 0.5, 1.0, 4.2, 2.6, 0.45, -1, 0.0],
+	"fernfalls": ["table", 0.5, -1.0, 3.6, 2.2, -0.2, 1, 0.34], "glacier": ["stream", 0.5, -1.0, 4.4, 2.0, 0.6, -1, 0.0],
+	"whiteout": ["table", 0.55, 1.0, 3.4, 2.7, 0.0, 3, 0.13], "frostpeak": ["drop", 0.45, -1.0, 3.6, 2.4, 0.2, 2, 0.35],
+	"blackcone": ["lava", 0.45, 1.0, 3.8, 2.6, 0.5, -1, 0.0], "emberline": ["mega", 0.5, -1.0, 3.6, 2.6, -0.1, 0, 0.3],
+	"arena": ["mega", 0.5, 1.0, 3.6, 2.4, -0.3, 4, 0.72], "school": ["table", 0.5, 1.0, 3.8, 2.4, -0.1, -1, 0.0],
+}
+
 var out := ""
 
 func _initialize() -> void:
@@ -58,14 +72,26 @@ func _course(ti: int, name: String, w: int, h: int) -> void:
 	world.load_race(e)
 	var tr: Dictionary = e.track
 	var n: int = tr.n
+	var sh: Array = SHOTS[name.trim_prefix("track_")]
 	var best: Dictionary = {}
-	for f in tr.feats:
-		if str(f.kind) in ["mega", "table", "double", "gap", "stream", "lava", "drop", "step"] and (best.is_empty() or float(f.size) > float(best.size)):
-			if not hero or str(f.kind) in ["mega", "table"]:
+	for want in [[sh[0]], ["mega", "table", "double", "gap", "drop", "step"]]:
+		for f in tr.feats:
+			if str(f.kind) in want and (best.is_empty() or float(f.size) > float(best.size)):
 				best = f
-	var i0: int = posmod(int(best.i) + int(int(best.n) * 0.62), n) if not best.is_empty() else int(n * 0.1)
+		if not best.is_empty():
+			break
+	if str(sh[0]) == "mud":      # the longest wallow
+		var run := 0
+		var top := 0
+		for i in n * 2:
+			run = run + 1 if tr.kind[i % n] == Tracks.MUD else 0
+			if run > top and i >= run:
+				top = run
+				best = {"kind": "mud", "i": i - run + 1, "n": run, "size": 1.0}
+	var flies: bool = not str(best.kind) in ["mud", "stream", "rocks", "roll", "log", "whoops"]
+	var i0: int = posmod(int(best.i) + int(int(best.n) * float(sh[1])), n)
 	e.t = 4.0
-	var spots := [[0, -0.6, 3.0], [-7, 1.9, 1.5], [-15, -1.8, 0.0], [-20, 1.2, 0.0], [-27, -0.6, 0.0], [-31, 1.6, 0.0]]
+	var spots := [[0, 0.0, 1.5], [-5, sh[2] * -2.1, 1.0], [-10, sh[2] * 0.9, 0.0], [-14, sh[2] * -1.2, 0.0], [-19, sh[2] * 1.4, 0.0], [-23, sh[2] * -2.2, 0.0]]
 	for z in 6:
 		var b = e.bike(z)
 		var i := posmod(i0 + int(spots[z][0]), n)
@@ -74,18 +100,18 @@ func _course(ti: int, name: String, w: int, h: int) -> void:
 		b.s = i
 		b.d = float(spots[z][1])
 		b.pos = Vector2(at.x, at.z)
-		b.y = at.y + float(spots[z][2]) * (1.0 if not best.is_empty() else 0.0)
+		b.y = at.y + (float(spots[z][2]) if flies else 0.0)
 		b.a = (tr.dir[i] as Vector2).angle() + [0.0, 0.05, -0.04, 0.03, -0.05, 0.04][z]
 		b.f = 22.0
 		b.vel = Vector2.from_angle(b.a) * 22.0
 		b.air = b.y > at.y + 0.3
 		b.air_t = 0.6
 		b.in_gas = true
-		b.pitch = 0.24 if z == 0 else (0.12 if b.air else atan(b.grade))
-		if z == 0 and b.air:      # a whip for the photographer
-			b.trick = 3
-			b.trick_t = 0.34
-			b.trick_dir = -1.0
+		b.pitch = 0.2 if b.air else atan(b.grade)
+		if z == 0 and b.air and int(sh[6]) >= 0:
+			b.trick = int(sh[6])
+			b.trick_t = float(sh[7])
+			b.trick_dir = -float(sh[2])
 	for f in 8:
 		world.update(0.05)
 	var cam := Camera3D.new()
@@ -93,16 +119,14 @@ func _course(ti: int, name: String, w: int, h: int) -> void:
 	var lead := Vector3(e.bike(0).pos.x, e.bike(0).y, e.bike(0).pos.y)
 	var side: Vector2 = tr.right[i0]
 	var on: Vector2 = tr.dir[i0]
-	var eye := lead + Vector3(on.x, 0, on.y) * (5.6 if not hero else 5.0) + Vector3(side.x, 0, side.y) * (3.4 if not hero else 3.0)
-	var floor_y: float = maxf(world._floor_at(eye), Tracks.at(tr, posmod(i0 + 5, n), 0.0).y)
-	eye.y = maxf(floor_y + 0.9, lead.y - 1.4)
+	var eye := lead + Vector3(on.x, 0, on.y) * float(sh[3]) + Vector3(side.x, 0, side.y) * float(sh[2]) * float(sh[4])
+	eye.y = maxf(maxf(world._floor_at(eye), Tracks.at(tr, posmod(i0 + 4, n), 0.0).y) + 0.55, lead.y + 0.9 + float(sh[5]))
 	cam.global_position = eye
-	var back := Vector3(on.x, 0, on.y) * -4.0
-	var aim := lead + back * 0.6 + Vector3(0, 0.5 if not hero else 0.8, 0)
+	var aim := lead + Vector3(on.x, 0, on.y) * -1.2 + Vector3(0, 0.75, 0)
 	if hero:      # the bike stands right of the middle: the words have the left
-		aim += Vector3(side.x, 0, side.y) * 2.3
+		aim += Vector3(side.x, 0, side.y) * 1.5
 	cam.look_at(aim)
-	cam.fov = 58.0
+	cam.fov = 56.0
 	cam.far = 1400.0
 	root.size = Vector2i(1280, 800 if not hero else 720)
 	for f in 5:

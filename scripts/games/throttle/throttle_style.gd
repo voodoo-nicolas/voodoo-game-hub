@@ -129,6 +129,7 @@ class RaceButton extends Button:
 	var skull := false
 	var t := 0.0
 	var on := false         # picked
+	var fs_max := 200      # words that stand in a row share one size
 
 	static func make(p_kind: String, p_word: String, cb: Callable) -> RaceButton:
 		var b := RaceButton.new()
@@ -163,7 +164,7 @@ class RaceButton extends Button:
 		var down := button_pressed or is_pressed()
 		var hot := is_hovered() and not disabled
 		var r := Rect2(0, 0, s.x, s.y)
-		var fs := int(s.y * (0.5 if sub == "" else 0.39))
+		var fs := mini(fs_max, int(s.y * (0.5 if sub == "" else 0.39)))
 		if kind == "go":
 			var base := tint if not disabled else Color("4a4039")
 			if down:
