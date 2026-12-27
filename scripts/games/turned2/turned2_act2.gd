@@ -47,6 +47,7 @@ func chosen() -> bool:
 
 ## A place has been built (or come back to): nothing of the last one is left.
 func clear() -> void:
+	_sq = []
 	_door_open = false
 	_bundle = ""
 	_drop = false
@@ -78,12 +79,13 @@ func people() -> bool:
 			var s = world._someone("keeper", "shopkeeper", "shopkeeper", {"stare": true, "knows": 2})
 			s.who.hold("lowerarm_l", world.extras.thing("bandage"))
 			return true
-		"house_down":
+		"house":
+			var y: float = world.area.low
 			if has("list_got"):                                  # he has put a lamp on the floor by the stairs
 				var l: Node3D = world.extras.thing("lamp")
-				l.position = Vector3(8.98, 0.31, 1.62)
+				l.position = Vector3(8.72, y + 0.31, 1.86)
 				world.extras.put(l)
-				_light(Vector3(8.86, 0.62, 1.86), Color(1.0, 0.68, 0.36), 2.0, 5.5)
+				_light(Vector3(8.64, y + 0.62, 2.10), Color(1.0, 0.68, 0.36), 2.0, 5.5)
 			if has("list_got") and world.engine.with_her != "witness":
 				world._someone("stairs_sit", "witness", "witness", {"sit": true, "knows": 2})
 				return true
@@ -93,7 +95,8 @@ func people() -> bool:
 		"street":
 			if not has("list_got"):
 				return false
-			_light(Vector3(34.30, 1.45, 5.30), Color(1.0, 0.78, 0.54), 2.2, 1.9)      # the street lamp on the bent rail
+			_rail_light = _light(Vector3(34.30, 1.45, 5.30), Color(1.0, 0.78, 0.54), 2.2, 1.9)      # the street lamp on the bent rail
+			_rail_light.light_cull_mask &= ~world.Rig.L_HER             # (she stands half a metre from it: her scarf and hair would glare)
 			if world.level > 0:                                  # late: only a few who hurry home
 				world._someone("gent", "gent", "", {})
 				world._someone("widow", "widow", "", {})
@@ -165,15 +168,13 @@ func ready() -> bool:
 			if has("left_old_man") and not has("list_got"):
 				world.start_dialogue("shop_list")
 			return has("met_old_man")
-		"house_down":
+		"house":
 			if has("list_got") and not "garlic" in e.ingredients:
 				world.start_dialogue("home_garlic")
 				return true
 			if chosen() and not has("tbc_said"):
 				e.set_flag("tbc_said")
 				world.hud.say(Text.INNER["house_tbc"])
-			return has("list_got")
-		"house":
 			return has("list_got")
 		"street":
 			_with_him()
@@ -302,9 +303,68 @@ func interact(iid: String) -> bool:
 			return false
 	return true
 
+## Between the two bent bars, in sight, without a fade (owner 2026-12-27: loading only at front doors). She ducks and steps
+## over the plinth; when the man is with her he comes after her.
+var _sq: Array = []                   # [who, the points still to come, seconds to wait]
+
 func _through(spawn: String) -> void:
+	var to: Vector3 = world.area.spawns[spawn][0]
+	var side := signf(to.z - FENCE)
 	TSfx.play(world, "cloth", -8.0)
-	world._go_area("street", spawn, true)
+	world.halt()
+	world._cand = {}
+	world.hud.a_label = ""
+	world.mode = "squeeze"
+	if is_instance_valid(_rail_light):
+		_rail_light.visible = false          # (not in his face either)
+	var gap := [Vector3(to.x, 0, FENCE - side * 0.55), Vector3(to.x, 0, FENCE + side * 0.55)]
+	_sq = [[world.player, gap + [Vector3(to.x, 0, to.z)], 0.0]]
+	if world.engine.with_her == "witness" and world._follower != null:
+		_sq.append([world._follower, gap + [Vector3(to.x + 0.95, 0, FENCE + side * 0.95)], 1.5])
+
+func ducking(w) -> bool:
+	return not _sq.is_empty() and absf(w.position.z - FENCE) < 0.55 and w.speed > 0.0
+
+func tick_squeeze(dt: float) -> void:
+	var busy := false
+	for q in _sq:
+		var w = q[0]
+		if q[2] > 0.0 or q[1].is_empty():
+			busy = busy or q[2] > 0.0
+			q[2] -= dt
+			w.stop()
+			continue
+		busy = true
+		var d := Vector3(q[1][0].x - w.position.x, 0, q[1][0].z - w.position.z)
+		var off := absf(w.position.z - FENCE)
+		var v := lerpf(0.8, 1.5, smoothstep(0.25, 0.8, off)) if d.length() < 2.0 else 3.0
+		var s := minf(v * dt, d.length())
+		if d.length() > 0.05:
+			w.face_dir(d.normalized(), dt, 9.0)
+		w.position += d.normalized() * s
+		w.position.y = world.area.ground(w.position) + 0.15 * exp(-pow(off / 0.22, 2.0))
+		w.speed = v
+		w.who.walk_at(v)
+		if w != world.player:
+			w.who.sneaking = ducking(w)
+		if d.length() - s < 0.03:
+			q[1].pop_front()
+	if busy:
+		return
+	_sq = []
+	if is_instance_valid(_rail_light):
+		_rail_light.visible = true
+	var e = world.engine
+	e.pos = Vector2(world.player.position.x, world.player.position.z)
+	e.yaw = world.player.yaw
+	world.mode = "play"
+	if e.with_her == "witness":
+		if world._follower == null:
+			_with_him()
+		else:
+			world._fol_begin_tail()
+			world._fol_state = "companion"
+	world.save_game()
 
 ## Somebody she talks to in free play. True: said.
 func talk(n) -> bool:
@@ -339,11 +399,11 @@ func ways() -> Array:
 		"greenhouse":
 			if at == "street":
 				return ["park_rail"] if has("gate_seen") else ["park_gate"]
-			return world.WAYS[at]["out"] if world.WAYS.has(at) else []
+			return world.way_out()
 		"blood":
 			if at == "street":
 				return ["greenhouse_door"] if in_park else ["park_rail"]
-			return world.WAYS[at]["out"] if world.WAYS.has(at) else []
+			return world.way_out()
 		"home_fed":
 			if at == "street":
 				return ["park_rail_in"] if in_park else ["house_door"]
@@ -475,7 +535,7 @@ func stage(n: String, now: bool = false) -> void:
 			h.who.reach("hand_r", null, 0.6)
 		"chew":
 			p.who.hold("hand_r", world.extras.thing("leaf"))
-			p.who.reach("hand_r", p.global_transform.affine_inverse() * p.who.on_body("Head", Vector3(-0.02, 1.44, 0.16)), 0.8)
+			p.who.touch_self("mouth", 0.8)
 			world._after(2.6, _hands_down)
 		"dies":
 			_hands_down()
@@ -554,7 +614,9 @@ func _shut_door() -> void:
 	things()
 	TSfx.play(world, "door_close", -4.0)
 
-func _light(at: Vector3, c: Color, energy: float, reach: float) -> void:
+var _rail_light: OmniLight3D
+
+func _light(at: Vector3, c: Color, energy: float, reach: float) -> OmniLight3D:
 	var o := OmniLight3D.new()
 	o.position = at
 	o.light_color = c
@@ -563,6 +625,7 @@ func _light(at: Vector3, c: Color, energy: float, reach: float) -> void:
 	o.omni_attenuation = 1.2
 	o.shadow_enabled = world.level >= 2
 	world.extras.put(o)
+	return o
 
 ## On her knees beside him.
 func _kneel() -> void:

@@ -14,6 +14,8 @@ const LAMP := Color("ffb866")
 
 var b: Build
 var rng := RandomNumberGenerator.new()
+var rooms: Array = []          # [Rect2, y, h, xf] of every room() made here ...
+var walls: Array = []          # ... and [a, c, y, h, holes, xf] of its walls: shade() makes the outer ones thick for the sun
 var lamps: Array = []          # {"pos", "color", "energy", "range", "flicker", "kind"}: turned2_look.gd makes the lights
 var signs: Array = []          # {"text", "xf", "size", "color"}
 var rugs: Array = []           # where carpets lie (Rect2 in x and z)
@@ -161,7 +163,7 @@ func stoop(x: float, w: float, rise: float, n: int = 3, rails: bool = true) -> v
 		b.box(Vector3(x, st * (i + 0.5), d * 0.5), Vector3(w, st, d), 0.02)
 	var run := tr * n + 0.35
 	var a := atan2(rise, tr * n)
-	b.solids.append([b.xf * Transform3D(Basis(Vector3(1, 0, 0), a), Vector3(x, rise * 0.5 - 0.10, 0.35 + tr * n * 0.5)), Vector3(w, 0.2, sqrt(rise * rise + tr * tr * n * n))])
+	b.solids.append([b.xf * Transform3D(Basis(Vector3(1, 0, 0), a), Vector3(x, rise * 0.5 - 0.10, 0.35 + tr * n * 0.5)), Vector3(w, 0.2, sqrt(rise * rise + tr * tr * n * n)), false])
 	b.solid(Vector3(x, rise * 0.5, 0.17), Vector3(w, rise, 0.36))
 	if rails:
 		b.use("iron", Color(0.55, 0.55, 0.58))
@@ -554,7 +556,7 @@ func railings(a: Vector3, c: Vector3, h: float = 1.15, solid: bool = true) -> vo
 		var r := 0.020 if big else 0.0095
 		b.lathe(p + Vector3(0, 0.2, 0), [Vector2(r, 0), Vector2(r, h - 0.2), Vector2(r * 2.1, h - 0.17), Vector2(0, h - 0.03 if not big else h + 0.02)], 5 if not big else 7)
 	if solid:
-		b.solid((a + c) * 0.5 + Vector3(0, 0.8, 0), Vector3(ln, 1.6, 0.2), yaw)
+		b.solid((a + c) * 0.5 + Vector3(0, 0.8, 0), Vector3(ln, 1.6, 0.2), yaw, true)
 
 func bollard(p: Vector3) -> void:
 	b.use("iron", Color(0.40, 0.42, 0.44))
@@ -713,6 +715,7 @@ func room(x0: float, z0: float, x1: float, z1: float, y: float, h: float, holes:
 	var low: Array = o.get("low", ["varnish", Color(0.36, 0.24, 0.15)])
 	var wood: Color = o.get("wood", Color(0.34, 0.22, 0.14))
 	var t: float = o.get("thick", 0.14)
+	rooms.append([Rect2(x0, z0, x1 - x0, z1 - z0), y, h, b.xf])
 	for k in sides:
 		if k in str(o.get("skip", "")):
 			continue
@@ -721,6 +724,7 @@ func room(x0: float, z0: float, x1: float, z1: float, y: float, h: float, holes:
 		var ln := a.distance_to(c)
 		var d := (c - a) / ln
 		var hs: Array = holes.get(k, [])
+		walls.append([a, c, y, h, hs, b.xf])
 		if dado > 0.0:
 			var lo: Array = []
 			var hi: Array = []
@@ -767,6 +771,59 @@ func room(x0: float, z0: float, x1: float, z1: float, y: float, h: float, holes:
 	if o.has("ceiling"):
 		b.use(o.ceiling[0], o.ceiling[1])
 		b.quad(Vector3(x0, y + h, z0), Vector3(x1, y + h, z0), Vector3(x1, y + h, z1), Vector3(x0, y + h, z1))
+		b.solid(Vector3((x0 + x1) * 0.5, y + h + 0.06, (z0 + z1) * 0.5), Vector3(x1 - x0, 0.12, z1 - z0))      # (the camera stays in the room)
+
+## A second skin 9 cm behind every wall with nothing but the street behind it. It is never seen and only throws shadow: a wall is one
+## thin sheet, and right behind a thin sheet the sun leaves a bright line along the skirting and in the corners. null = no such wall.
+func shade() -> ArrayMesh:
+	var v := PackedVector3Array()
+	for w in walls:
+		var a: Vector2 = w[0]
+		var ln: float = a.distance_to(w[1])
+		var d: Vector2 = ((w[1] as Vector2) - a) / ln
+		var out := Vector2(d.y, -d.x) * 0.09
+		var cuts := [0.0, ln]
+		for q in w[4]:
+			cuts += [clampf(q[0], 0.0, ln), clampf(q[1], 0.0, ln)]
+		cuts.sort()
+		for i in cuts.size() - 1:
+			var s0: float = cuts[i]
+			var s1: float = cuts[i + 1]
+			if s1 - s0 < 0.01:
+				continue
+			var mid := (s0 + s1) * 0.5
+			if _in_a_room(w[5] * Vector3(a.x + d.x * mid + out.x, w[2] + 0.5, a.y + d.y * mid + out.y)):
+				continue
+			var ys := [[w[2], w[2] + w[3]]]
+			for q in w[4]:
+				if q[0] < mid and q[1] > mid:
+					ys = [[w[2], w[2] + q[2]], [w[2] + q[3], w[2] + w[3]]]
+			# (round the corners it reaches out as far as it stands off)
+			var e0 := s0 - (0.09 if i == 0 else 0.0)
+			var e1 := s1 + (0.09 if i == cuts.size() - 2 else 0.0)
+			var p := a + d * e0 + out
+			var r := a + d * e1 + out
+			for y in ys:
+				if y[1] - y[0] < 0.01:
+					continue
+				var c := [Vector3(p.x, y[0], p.y), Vector3(r.x, y[0], r.y), Vector3(r.x, y[1], r.y), Vector3(p.x, y[1], p.y)]
+				for n in [0, 1, 2, 0, 2, 3]:
+					v.append(w[5] * (c[n] as Vector3))
+	if v.is_empty():
+		return null
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+func _in_a_room(p: Vector3) -> bool:
+	for r in rooms:
+		var q: Vector3 = (r[3] as Transform3D).affine_inverse() * p
+		if (r[0] as Rect2).has_point(Vector2(q.x, q.z)) and q.y > float(r[1]) and q.y < float(r[1]) + float(r[2]):
+			return true
+	return false
 
 func _wall_solids(a: Vector2, c: Vector2, y: float, h: float, hs: Array) -> void:
 	var ln := a.distance_to(c)

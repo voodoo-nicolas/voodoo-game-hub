@@ -13306,15 +13306,17 @@
    "date": "2026-12-25"
   },
   {
-   "file": "games/turned2/art/landing.webp",
-   "what": "Turned (3D): still of the Landing's own 3D shot (lowest picture level, and while it loads)",
-   "source": "rendered from the game (tools/turned2_still.gd)",
-   "author": "Viral",
+   "file": "games/turned2/landing_bg.jpg",
+   "what": "Turned (3D) Landing background: the same file as Turned 2D (a neck with two bite marks in front of a gothic city at night: the mirror moment)",
+   "source": "reference/art/games/turned_landing_src.webp (portrait original, cropped to landscape and mirrored)",
+   "author": "Viral (owner)",
    "licence": "owner-proprietary",
    "proof": "media/licenses/OWNER_GAME_ART.md",
    "url": "",
-   "date": "2026-12-25",
-   "processed_by": "tools/turned2_still.gd"
+   "date": "2026-10-23",
+   "ai_tool": "AI-generated for the owner (tool not recorded; owner to confirm)",
+   "ai_plan": "plan not stated by the owner",
+   "processed_by": "cropped 1024x576, mirrored, re-saved as JPEG q86 (Claude Code)"
   },
   {
    "file": "games/turned2/art/again.webp",

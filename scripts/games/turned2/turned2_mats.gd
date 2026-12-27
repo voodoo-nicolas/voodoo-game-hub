@@ -45,7 +45,7 @@ void air(vec3 w, out vec3 l, out vec3 ld, out vec3 s, out vec3 sd) {
 }
 float facing(vec3 d, vec3 n) {
 	float k = min(length(d), 0.97);
-	float q = 0.5 + 0.5 * dot(d, n) / max(length(d), 0.001);
+	float q = min(0.5 + 0.5 * dot(d, n) / max(length(d), 0.001), 1.0);
 	float p = 1.0 + 2.0 * k;
 	float a = (1.0 - k) / (1.0 + k);
 	return a + (1.0 - a) * (p + 1.0) * pow(max(q, 0.001), p);
@@ -553,7 +553,8 @@ void fragment() {
 	nm.x = clamp(nm.x + (st - 0.5) * 0.45, 0.0, 1.0);
 	NORMAL_MAP = nm;
 	vec3 nn = FRONT_FACING ? NORMAL : -NORMAL;
-	NORMAL = nn;
+	// on strands thinner than a pixel the direction is guessed past the edge and comes out too long: white dots at the tips
+	NORMAL = nn / max(length(nn), 0.05);
 	ROUGHNESS = 0.72 - 0.16 * g;
 	SPECULAR = 0.16 + 0.16 * g;
 	ANISOTROPY = -0.6;

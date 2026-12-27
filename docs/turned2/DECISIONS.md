@@ -15,3 +15,14 @@ The story itself and its canon: `docs/turned/` (HANDOFF_STORY_GROWTH.md wins ove
 - **P1-10** Looking away from the blood (balance, `gaze.*` in the tuning file): somebody who pulls the view back within about a second hears him out in 50 to 85 s; the thirst never settles completely and settles less with every line; doing nothing ends in the feeding after about 18 s. What he has said is kept: Resume goes on at the same line.
 - **P1-11** In the greenhouse the man from the bar comes in behind her and stays behind her until the wounded man speaks. The thoughts wait until the name of the place has gone.
 - **P1-12** The city gate at the end of the houses comes from the owner's own painting (`city_gate_night_2`, SC-21, PL-14) and stays. The timber houses in front of it were mine; the owner had them rebuilt (2026-12-27): twelve brick and stone town houses from the same builder as her street, three floors on the city's side, two in front of the gate so that it stays the biggest thing in view, and the arch from her street behind her. Picture: `games/turned2/review/way_out_of_town.jpg`.
+
+## Before phase 2: the owner played v3 (2026-12-27)
+- **P2-1** She walks at a brisk 1.7 m/s and runs (4.2 m/s) only while the run button is held. Before, WASD always ran.
+- **P2-2** The camera goes only where the player turns it, in every scene, with zoom. The automatic swing behind her back is gone.
+- **P2-3** The Landing has the owner's own painting again, the same file as TURNED 2D. My 3D street was put there without asking; it is kept in `reference/art/games/turned2_landing_3d_still.webp` and used nowhere.
+- **P2-4** Waking, in his order: "I'm so thirsty.", "My body aches.", "I feel a little sick.", she rubs her eyes (palm to her face; the hand was the wrong way round), feels her neck, "Ouch!", "I need to look in a mirror." The fever line and "What is this?" are gone in the 3D game.
+- **P2-5** Nothing in the house can be used before the mirror; after it the towel, the coat, the wardrobe and the rest.
+- **P2-6** "It fits too well, almost as if it was made for me" is out (it was a hint of the old canon: the coat is the hunter's, so it cannot fit). The wardrobe line says plainly that these are her own clothes and her own coat is missing.
+- **P2-7** Her house is one place: she walks up and down the stairs, no button, no fade. Loading only at front doors. (The story still fades where it jumps: into the night road, and from the old man's back to the harbor. Through the bent rail of the park she now steps in sight, no fade.)
+- **P2-8** A compass like Stonewater's, with a gold mark for the goal.
+- **P2-9** Phase 2 script: `PHASE2_SCRIPT.md`, draft 1, waits for his OK. Nothing of it is built.

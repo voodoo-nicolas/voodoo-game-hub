@@ -156,7 +156,6 @@ const POINTS := {
 
 const AMBIENCE := {
 	"house": [["wind", -23.0]],              # no clock and no fire: hers have both stopped
-	"house_down": [["wind", -27.0]],
 	"street": [["wind", -21.0]],
 	"bar": [["fire", -20.0], ["chatter", -17.0]],
 	"bakery": [["fire", -20.0]],
@@ -634,7 +633,7 @@ func _act(w, act: String, what) -> void:
 			tw.tween_property(w, "position", Vector3(to.x, world.area.ground(to), to.z), 0.9).set_trans(Tween.TRANS_SINE)
 			w.who.reach("hand_r", POINTS.cover, 0.3)
 		"neck":
-			w.who.reach("hand_l", Vector3(0.075, 1.07, 0.11) if world._pose == "sitting" else Vector3(0.105, 1.39, 0.12), 0.6)
+			w.who.touch_self("neck_l", 0.6)
 		"show", "give", "read", "lift":
 			w.who.reach("hand_r", point(w, act), 0.5)
 			if what != null:
@@ -664,7 +663,7 @@ func tick(dt: float) -> void:
 	for m in _marks:
 		var p: Vector3 = m[2] + Vector3(0, 0.03 * sin(world._t * 1.7), 0)
 		m[0].position = p
-		m[0].visible = world.mode in ["play", "transition"]
+		m[0].visible = world.mode in ["play", "transition", "squeeze"]
 		if m[1] != null:
 			m[1].position = p
 			m[1].visible = m[0].visible
@@ -692,7 +691,7 @@ func _tick_far(dt: float) -> void:
 			TSfx.play(self, "owl", -20.0, randf_range(0.92, 1.05))
 		"harbor":
 			TSfx.play(self, "bell_far", -24.0)
-		"house", "house_down":
+		"house":
 			TSfx.play(self, "creak", -26.0, randf_range(0.7, 0.9))
 		"street":
 			if world.clock.intensity() > 0.2:

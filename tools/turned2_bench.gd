@@ -65,8 +65,9 @@ const SHOTS := {
 		["table", Vector3(3.2, 1.45, 3.3), Vector3(2.4, 0.7, 2.1), 50], ["wall", Vector3(3.4, 1.5, 3.0), Vector3(6.4, 1.4, 3.7), 60], ["door", Vector3(3.6, 1.6, 1.6), Vector3(3.1, 1.2, 5.2), 66], ["roof", Vector3(4.4, 1.3, 3.6), Vector3(4.2, 2.3, 1.6), 60]],
 	"greenhouse": [["in", Vector3(3.5, 1.62, 0.9), Vector3(3.5, 1.4, 9.0), 72], ["mid", Vector3(3.5, 1.62, 6.4), Vector3(3.4, 0.6, 12.0), 66], ["him", Vector3(4.6, 1.3, 10.2), Vector3(3.2, 0.4, 11.9), 60],
 		["aloe", Vector3(3.5, 0.9, 11.5), Vector3(3.14, 0.35, 12.5), 44], ["back", Vector3(3.8, 1.6, 12.9), Vector3(3.4, 1.6, 0.5), 72], ["up", Vector3(3.5, 1.4, 5.0), Vector3(3.5, 4.4, 9.5), 72]],
-	"house": [["bed", Vector3(5.2, 1.6, 4.8), Vector3(1.2, 0.8, 1.2), 72], ["window", Vector3(0.6, 1.6, 4.6), Vector3(4.6, 1.2, 0.6), 72], ["landing", Vector3(6.2, 1.6, 4.7), Vector3(9.0, 1.0, 1.0), 72], ["bath", Vector3(10.2, 1.6, 4.8), Vector3(12.8, 1.0, 1.0), 72]],
-	"house_down": [["parlour", Vector3(5.6, 1.6, 5.6), Vector3(1.4, 0.9, 1.2), 72], ["parlour2", Vector3(0.5, 1.6, 0.8), Vector3(4.6, 0.9, 4.6), 72], ["hall", Vector3(8.2, 1.6, 5.6), Vector3(8.2, 1.2, 0.5), 72], ["kitchen", Vector3(10.7, 1.6, 5.5), Vector3(14.6, 0.9, 1.0), 72], ["stairs", Vector3(8.0, 1.6, 4.2), Vector3(9.3, 0.9, 1.0), 60]],
+	"house": [["bed", Vector3(5.2, 1.6, 4.8), Vector3(1.2, 0.8, 1.2), 72], ["window", Vector3(0.6, 1.6, 4.6), Vector3(4.6, 1.2, 0.6), 72], ["landing", Vector3(6.2, 1.6, 4.7), Vector3(9.0, 1.0, 1.0), 72], ["bath", Vector3(10.2, 1.6, 4.8), Vector3(12.8, 1.0, 1.0), 72],
+		["parlour", Vector3(5.6, -1.84, 5.6), Vector3(1.4, -2.54, 1.2), 72], ["parlour2", Vector3(0.5, -1.84, 0.8), Vector3(4.6, -2.54, 4.6), 72], ["hall", Vector3(8.2, -1.84, 5.6), Vector3(8.2, -2.24, 0.5), 72], ["kitchen", Vector3(10.7, -1.84, 5.5), Vector3(14.6, -2.54, 1.0), 72], ["stairs", Vector3(8.0, -1.84, 4.2), Vector3(9.3, -2.54, 1.0), 66],
+		["up", Vector3(7.0, -1.74, 4.6), Vector3(8.6, -1.74, 0.4), 66], ["foot", Vector3(8.6, -1.84, 3.4), Vector3(9.5, -2.44, 0.6), 66], ["corner", Vector3(9.5, -1.0, 0.6), Vector3(6.4, 0.9, 0.7), 66], ["top", Vector3(5.6, 1.7, 0.75), Vector3(9.4, -1.6, 0.65), 66], ["over", Vector3(6.3, 1.7, 2.6), Vector3(9.0, -2.0, 0.6), 66]],
 	"bar": [["door", Vector3(1.0, 1.65, 6.8), Vector3(8.0, 1.0, 1.5), 72], ["counter", Vector3(9.0, 1.6, 5.2), Vector3(4.0, 1.2, 0.6), 66]],
 	"cigar_shop": [["shop", Vector3(1.0, 1.65, 5.6), Vector3(6.0, 1.0, 1.0), 72], ["store", Vector3(9.4, 1.6, 4.8), Vector3(12.0, 0.8, 1.2), 72]],
 	"bakery": [["shop", Vector3(1.0, 1.65, 5.4), Vector3(5.5, 1.0, 0.8), 72]],
@@ -116,6 +117,7 @@ func _area(spec: String) -> void:
 	var a := Area.new()
 	var plan: Object = (Town if id in ["street", "harbor", "night_road"] else (Act2Rooms if id in ["priest_house", "greenhouse"] else Rooms)).new()
 	plan.plan(a, id)
+	a.planner = plan
 	var t1 := Time.get_ticks_msec()
 	a.finish(mats, load("res://games/turned2/art/title.ttf") if ResourceLoader.exists("res://games/turned2/art/title.ttf") else ThemeDB.fallback_font)
 	stage.add_child(a)
@@ -132,6 +134,7 @@ func _area(spec: String) -> void:
 		var i := 0
 		for q in SHOTS[id]:
 			if only.is_empty() or str(i) in only:
+				a.seen_from(q[1])
 				await shoot(id + "_" + time + "_" + str(q[0]), q[1], q[2], q[3], 6)
 				print("   draws ", RenderingServer.viewport_get_render_info(view.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.viewport_get_render_info(view.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
 			i += 1
@@ -193,6 +196,27 @@ func _street() -> void:
 	await shoot("street_day", Vector3(-5.0, 2.2, 7.4), Vector3(4.0, 2.6, -4.0), 66)
 	look.set_time(0.4, 1.0, 0.0, Vector3(0.93, 0.16, 0.30).normalized(), night)
 	await shoot("street_dusk", Vector3(-9.0, 1.7, 1.4), Vector3(10.0, 2.2, -2.0), 62)
+
+## Her hands on her face and her neck, sitting on the bed: [name, hand, where (rest body: bone + point), palm, fingers].
+func _hands() -> void:
+	look.set_area({"indoor": true, "ambient": Color("b8b4a8"), "amb": 0.9})
+	look.set_lamps([], 0)
+	look.set_time(1.0, 0.0, 0.0, Vector3(-0.35, 0.60, 0.78).normalized(), Vector3(0, 1, 0))
+	var her := Person.new()
+	stage.add_child(her)
+	her.set_up("you", level, mats)
+	her.idle_clip = "Sitting_Idle_Loop"
+	her.play("Sitting_Idle_Loop", 0.0)
+	for i in 4:
+		await process_frame
+	for q in Person.FACE_AND_NECK:
+		her.touch_self(q, 0.05)
+		for i in 40:
+			await process_frame
+		var h := her.head()
+		await shoot("hand_" + q + "_front", h + Vector3(0.12, 0.02, 1.05), h + Vector3(0, -0.10, 0), 44.0, 3)
+		await shoot("hand_" + q + "_side", h + Vector3(0.95, 0.05, 0.42), h + Vector3(0, -0.10, 0), 44.0, 3)
+		await shoot("hand_" + q + "_right", h + Vector3(-0.85, 0.05, 0.60), h + Vector3(0, -0.10, 0), 44.0, 3)
 
 func _people() -> void:
 	var b := Build.new()

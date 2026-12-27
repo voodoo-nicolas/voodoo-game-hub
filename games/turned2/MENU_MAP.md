@@ -14,8 +14,8 @@ New game, so there is no old menu: the table lists every action and where it liv
 | Restart, Home | Pause |
 
 ## Screens
-- **LANDING**: hero = her, by night, in front of The Crooked Lantern: the street of the game itself, live 3D (a still of the
-  same shot on the lowest picture level and while it loads). Title, PLAY, NEW STORY, 🏆 ⚙, ←.
+- **LANDING**: hero = the owner's painting (the neck with the two marks before the gothic city at night), the same file as in
+  Turned 2D, never drawn over (owner 2026-12-27). The words stand on the left, over the dark city. Title, PLAY, NEW STORY, 🏆 ⚙, ←.
 - **NEW STORY** (setup): hero = the church tower over the roofs, from the same street (`again.webp`, live 3D on the higher
   picture levels). One question, one button: the saved story will be lost, BEGIN.
 - **Notebook** (in play): two pages; what does not fit is on the next leaf (‹ ›, a swipe, the wheel, ← →); nothing scrolls.

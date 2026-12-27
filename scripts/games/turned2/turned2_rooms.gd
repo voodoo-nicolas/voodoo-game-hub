@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Turned (3D): the insides. Her house (upstairs "house", ground floor "house_down"), The Crooked Lantern
+## Turned (3D): the insides. Her house ("house": upstairs at 0, the ground floor at LOW under it, one place), The Crooked Lantern
 ## ("bar"), the cigar shop with its storeroom ("cigar_shop") and the bakery ("bakery").
 ## The plans follow the owner's paintings of the original (games/turned/art/scenes): the same furniture in
 ## the same rooms, at real sizes. x runs east, z runs south (towards the street), metres.
@@ -300,8 +300,133 @@ func _stove(x: float, z: float, yaw: float, h: float) -> void:     # a small cas
 
 # ---------------------------------------------------------------- her house, upstairs
 
+## Her house is one place (owner 2026-12-27: "the only loading should be the front door of places"): upstairs at height 0, the
+## ground floor LOW metres under it, and stairs she walks on between them.
+const LOW := -3.44
+const RISE := 0.215                    # 16 steps: four from the hall up to a corner landing, twelve along the north wall
+const TREAD := 0.225
+const STAIR_X := 9.0                   # where the long flight begins (it climbs west), and the west side of the four steps
+
 func _house() -> void:
+	_upstairs()
+	a.rugs_low = k.rugs.size()
+	a.low = LOW
+	a.lift = LOW
+	b.xf = Transform3D(Basis.IDENTITY, Vector3(0, LOW, 0))
+	_house_down()
+	b.xf = Transform3D.IDENTITY
+	a.lift = 0.0
+	b.group = "land"
+	_stairs()
+	b.group = "out"
+	b.use("slate", Color(0.75, 0.78, 0.82))                          # the lead roof of the deeper ground floor, under her windows
+	b.box(Vector3(7.8, -0.10, 5.76), Vector3(16.0, 0.16, 0.84))
+	_outlook(7.2, 6.2, 0.45 - LOW)
+	b.group = ""
+	a.stairs = Rect2(6.42, 0.0, 3.58, 1.30)
+	a.stair_ways = [Vector3(6.50, 1.05, 0.80), Vector3(9.50, LOW + 1.05, 2.00)]
+	a.bounds = AABB(Vector3(0, LOW - 1.0, 0), Vector3(15.6, 4.0 - LOW + 1.0, 6.0))
+
+## How high she stands: a floor, or the slope of the stairs.
+func floor_height(p: Vector3) -> float:
+	var under := p.y < LOW * 0.5
+	if p.z < 1.30 and p.x > 6.40 and p.x < 10.0:                      # the long flight and its corner landing
+		return LOW + RISE * clampf(5.0 + (STAIR_X - TREAD * 0.5 - p.x) / TREAD, 4.0, 16.0)
+	if p.x > STAIR_X - 0.10 and p.x < 10.0 and p.z < 2.20 and under:       # the four steps
+		return LOW + RISE * clampf(1.0 + (1.90 - p.z) / 0.24, 0.0, 4.0)
+	return LOW if under else 0.0
+
+## Which parts can be seen from a camera at c: a floor hides the rooms on its other side.
+func in_view(g: String, c: Vector3) -> bool:
+	match g:
+		"up":
+			return c.y > -1.0
+		"down":
+			return c.y < 0.0 or (c.x > 5.7 and c.z < 3.6)
+	return true
+
+## From the hall up to her landing. The corner landing leaves room for the cellar door beside the lowest step.
+func _stairs() -> void:
+	var oak := Color(0.30, 0.19, 0.12)
+	var side := Color(0.25, 0.15, 0.10)
+	var paint := Color(0.62, 0.58, 0.50)
+	var red := Color(0.27, 0.05, 0.06)
+	var e := 10.0
+	var mx := (STAIR_X + e) * 0.5
+	for i in 4:                                                      # north, up to the corner
+		var z: float = 2.02 - i * 0.24
+		var y: float = LOW + RISE * (i + 1)
+		var deep := 0.24 if i < 3 else 1.30
+		b.use("varnish", oak)
+		b.box(Vector3(mx, y - 0.018, z - deep * 0.5 + 0.015), Vector3(e - STAIR_X, 0.036, deep + 0.03), 0.008)
+		b.use("paintwood", paint)
+		b.box(Vector3(mx, y - RISE * 0.5 - 0.018, z - 0.01), Vector3(e - STAIR_X, RISE, 0.02))
+		b.use("cloth", red)
+		b.box(Vector3(mx, y + 0.005, z - deep * 0.5 + 0.018), Vector3(0.62, 0.010, deep + 0.036))
+		b.box(Vector3(mx, y - RISE * 0.5, z + 0.004), Vector3(0.62, RISE, 0.010))
+		b.use("varnish", side)
+		b.quad(Vector3(STAIR_X, LOW, z - minf(deep, 0.24)), Vector3(STAIR_X, LOW, z), Vector3(STAIR_X, y, z), Vector3(STAIR_X, y, z - minf(deep, 0.24)))
+	for j in 12:                                                     # west, up to her floor
+		var x := STAIR_X - j * TREAD
+		var y := LOW + RISE * (5 + j)
+		b.use("paintwood", paint)
+		b.box(Vector3(x - 0.01, y - RISE * 0.5 - 0.018, 0.64), Vector3(0.02, RISE, 1.24))
+		b.use("cloth", red)
+		b.box(Vector3(x + 0.004, y - RISE * 0.5, 0.62), Vector3(0.010, RISE, 0.72))
+		if j == 11:
+			break                                                    # (the last riser ends at her floor)
+		b.use("varnish", oak)
+		b.box(Vector3(x - TREAD * 0.5 + 0.012, y - 0.018, 0.65), Vector3(TREAD + 0.03, 0.036, 1.30), 0.008)
+		b.use("cloth", red)
+		b.box(Vector3(x - TREAD * 0.5 + 0.012, y + 0.005, 0.62), Vector3(TREAD + 0.03, 0.010, 0.72))
+		b.use("varnish", side)
+		b.quad(Vector3(x - TREAD, LOW, 1.28), Vector3(x, LOW, 1.28), Vector3(x, y, 1.28), Vector3(x - TREAD, y, 1.28))
+		if y < -1.05:                                                # (further up the floor above ends the banister)
+			b.lathe(Vector3(x - 0.10, y, 1.22), [Vector2(0.016, 0), Vector2(0.011, 0.1), Vector2(0.021, 0.36), Vector2(0.011, 0.66), Vector2(0.015, 0.84)], 6)
+	b.use("varnish", side)                                           # under the last steps, down to the hall floor
+	b.quad(Vector3(6.28, LOW, 1.28), Vector3(STAIR_X - 11 * TREAD, LOW, 1.28), Vector3(STAIR_X - 11 * TREAD, -0.24, 1.28), Vector3(6.28, -0.24, 1.28))
+	# panels on the side of the stairs, their tops cut along the slope
+	for i in 5:
+		var x0 := 6.44 + i * 0.50
+		var x1 := x0 + 0.40
+		var tops: Array = []
+		for x in [x0, x1]:
+			tops.append(minf(LOW + RISE * (4.5 + (STAIR_X - x) / TREAD) - 0.24, -0.46))
+		b.use("varnish", Color(0.20, 0.12, 0.08))
+		b.quad(Vector3(x0, LOW + 0.26, 1.286), Vector3(x1, LOW + 0.26, 1.286), Vector3(x1, tops[1], 1.286), Vector3(x0, tops[0], 1.286))
+		b.use("varnish", Color(0.33, 0.20, 0.13))
+		b.tube([Vector3(x0, LOW + 0.26, 1.285), Vector3(x1, LOW + 0.26, 1.285), Vector3(x1, tops[1], 1.285), Vector3(x0, tops[0], 1.285), Vector3(x0, LOW + 0.26, 1.285)], 0.013, 0.013, 6)
+	b.box(Vector3(7.64, LOW + 0.08, 1.29), Vector3(2.72, 0.16, 0.03), 0.008)
+	# a gaslight over the corner, for the stairs and the back of the hall
+	b.use("iron", BRASS)
+	var at := Vector3(9.30, LOW + 2.45, 0.0)
+	b.lathe(at, [Vector2(0.06, 0), Vector2(0.05, 0.015), Vector2(0.02, 0.03), Vector2(0, 0.03)], 10, Basis(Vector3(1, 0, 0), PI * 0.5))
+	b.tube([at, at + Vector3(0, -0.02, 0.10), at + Vector3(0, 0.06, 0.13)], 0.011, 0.011, 6)
+	b.lathe(at + Vector3(0, 0.06, 0.13), [Vector2(0.02, 0), Vector2(0.045, 0.02), Vector2(0.0, 0.03)], 9)
+	k.flame(at + Vector3(0, 0.08, 0.13), 0.09)
+	k.lamp(at + Vector3(0, 0.12, 0.30), 0.80, 5.0, Color("ffc27c"), "gaslight")
+	# handrails and the two posts
+	b.use("varnish", DARKWOOD)
+	var from := Vector3(STAIR_X - 0.02, LOW + RISE * 5 + 0.86, 1.22)
+	var to := Vector3(STAIR_X - 1.62, LOW + RISE * 5 + 0.86 + 1.60 * RISE / TREAD, 1.22)
+	b.tube([from, to], 0.034, 0.034, 8)
+	b.tube([Vector3(STAIR_X, LOW + RISE * 4 + 0.92, 1.30), Vector3(STAIR_X, LOW + RISE + 0.92, 2.00)], 0.032, 0.032, 8)
+	for i in 3:
+		b.lathe(Vector3(STAIR_X + 0.02, LOW + RISE * (i + 1), 1.92 - i * 0.24), [Vector2(0.016, 0), Vector2(0.011, 0.1), Vector2(0.021, 0.36), Vector2(0.011, 0.66), Vector2(0.015, 0.90)], 6)
+	for q in [[1.24, RISE * 4 + 1.10], [2.04, 1.22]]:
+		b.box(Vector3(STAIR_X - 0.01, LOW + q[1] * 0.5, q[0]), Vector3(0.12, q[1], 0.12), 0.012)
+		b.lathe(Vector3(STAIR_X - 0.01, LOW + q[1], q[0]), [Vector2(0.07, 0), Vector2(0.07, 0.02), Vector2(0.035, 0.05), Vector2(0.065, 0.11), Vector2(0.0, 0.18)], 10)
+	# the edge of the floor above, all round the hole
+	b.box(Vector3((6.52 + 9.60) * 0.5, -0.12, 1.31), Vector3(9.60 - 6.52, 0.26, 0.05), 0.01)
+	b.box(Vector3(9.615, -0.12, 0.65), Vector3(0.05, 0.26, 1.30), 0.01)
+	# what she bumps into: the banister rises with the steps, so the camera can look over it
+	b.solid(Vector3(STAIR_X - 0.01, LOW + 0.85, 1.66), Vector3(0.08, 1.7, 0.78))
+	for q in [[8.45, 1.10, 2.10], [7.60, 0.60, 2.75], [6.82, 0.98, 3.30]]:
+		b.solid(Vector3(q[0], LOW + q[2] * 0.5, 1.27), Vector3(q[1], q[2], 0.08))
+
+func _upstairs() -> void:
 	const H := 3.0
+	b.group = "up"
 	var plaster := Color(0.92, 0.88, 0.80)
 	# the bedroom
 	var bed := [0.0, 0.0, 5.6, 5.2]
@@ -356,32 +481,18 @@ func _house() -> void:
 	mb[0].box(Vector3(0, 0.011, 0), Vector3(0.066, 0.022, 0.042), 0.002)
 	mb[0].use("sack", Color(1.4, 1.3, 1.05))
 	mb[0].box(Vector3(0, 0.0225, 0), Vector3(0.050, 0.002, 0.028))
-	# the landing, with the stairs going down along its north wall
+	# the landing, with the stairs going down along its north wall (_stairs)
+	b.group = "land"
 	var land := [5.88, 0.0, 9.60, 5.2]
 	var lop := {"up": ["damask", Color(0.40, 0.45, 0.42)], "low": ["varnish", Color(0.27, 0.165, 0.11)], "wood": DARKWOOD, "ceiling": ["limewash", plaster]}
 	_room(land, H, [{"s": "w", "u": 1.8, "w": 0.95, "h": 2.15, "k": "open"}, {"s": "e", "u": 3.4, "w": 0.95, "h": 2.15, "k": "door", "open": 1.7, "hinge": -1.0},
 		{"s": "s", "u": 1.86, "w": 1.10, "y": 0.72, "h": 1.75, "k": "window", "drapes": Color(0.10, 0.17, 0.15), "open": 0.72}], lop)
 	b.use("floor", Color(0.92, 0.84, 0.78))
 	b.quad(Vector3(5.88, 0, 5.2), Vector3(9.60, 0, 5.2), Vector3(9.60, 0, 1.30), Vector3(5.88, 0, 1.30))
-	b.quad(Vector3(5.88, 0, 1.30), Vector3(6.70, 0, 1.30), Vector3(6.70, 0, 0), Vector3(5.88, 0, 0))
-	for i in 13:
-		b.use("varnish", Color(0.30, 0.19, 0.12))
-		b.box(Vector3(6.82 + i * 0.225, -0.23 * (i + 1), 0.65), Vector3(0.27, 0.035, 1.28), 0.008)
-		b.use("paintwood", Color(0.30, 0.28, 0.25))
-		b.box(Vector3(6.715 + i * 0.225, -0.23 * (i + 0.5), 0.65), Vector3(0.02, 0.23, 1.28))
-		b.use("cloth", Color(0.27, 0.05, 0.06))
-		b.box(Vector3(6.82 + i * 0.225, -0.23 * (i + 1) + 0.022, 0.65), Vector3(0.275, 0.010, 0.74))
-	b.use("damask", Color(0.30, 0.34, 0.32))
-	b.wall(Vector2(6.70, 1.30), Vector2(9.60, 1.30), -3.3, -0.02)
-	b.wall(Vector2(9.60, 1.30), Vector2(6.70, 1.30), -3.3, -0.02)
-	b.wall(Vector2(5.88, 0.0), Vector2(9.60, 0.0), -3.3, 0.0)
-	b.wall(Vector2(9.60, 0.0), Vector2(9.60, 1.30), -3.3, 0.0)
-	b.use("varnish", DARKWOOD)
-	b.box(Vector3(8.15, -0.06, 1.30), Vector3(2.92, 0.14, 0.10), 0.01)
-	b.box(Vector3(6.70, -0.06, 0.65), Vector3(0.08, 0.13, 1.30), 0.01)
-	_balusters(Vector3(6.74, 0, 1.30), Vector3(9.56, 0, 1.30), 0.92)
-	b.solid(Vector3(8.15, 0.6, 1.30), Vector3(2.9, 1.2, 0.12))
-	b.solid(Vector3(8.15, 0.6, 0.62), Vector3(2.7, 1.2, 1.2))          # you go down through the fade, not on foot
+	b.quad(Vector3(5.88, 0, 1.30), Vector3(6.525, 0, 1.30), Vector3(6.525, 0, 0), Vector3(5.88, 0, 0))
+	_balusters(Vector3(6.66, 0, 1.30), Vector3(9.56, 0, 1.30), 0.92)
+	b.solid(Vector3(8.12, 0.6, 1.30), Vector3(2.96, 1.2, 0.10))
+	b.group = "land"
 	k.rug(7.7, 3.3, 2.4, 1.15, 0.0, "rug_red")
 	_table(9.28, 2.35, 0.80, 0.36, 0.80, WALNUT, -PI * 0.5, 1)
 	k.oil_lamp(Vector3(9.30, 0.80, 2.18), 0.75, 5.5)
@@ -391,15 +502,14 @@ func _house() -> void:
 	_globe(9.12, 4.72)
 	k.picture(Vector3(8.0, 1.85, 0.0), 0.95, 0.62, 0.0, 4)
 	# the bathroom
+	b.group = "up"
 	var bath := [9.88, 0.0, 13.4, 5.2]
 	_room(bath, H, [{"s": "w", "u": 1.8, "w": 0.95, "h": 2.15, "k": "open"},
 		{"s": "s", "u": 1.55, "w": 0.95, "y": 1.05, "h": 1.40, "k": "window", "lace": 1}],
 		{"up": ["plaster", Color(0.70, 0.76, 0.72)], "low": ["paintwood", Color(0.30, 0.40, 0.37)], "dado": 1.25, "wood": Color(0.75, 0.72, 0.64), "floor": ["checker", Color.WHITE], "ceiling": ["limewash", plaster]})
 	_bathroom()
-	_outlook(6.6, 5.4, 4.1)
 	a.spawn("bed", 1.15, 2.0, 0.0)
 	a.spawn("bedside", 1.30, 3.35, 0.6)
-	a.spawn("from_down", 6.35, 1.0, 0.0)
 	a.use("coat", 4.0, 3.55, "look", 1.15, 1.0, Vector3(4.0, 1.15, 3.80))
 	a.use("matches", 0.75, 3.55, "take", 0.95, 0.8, Vector3(0.44, 0.80, 3.20))
 	a.use("calendar", 5.1, 2.05, "look", 0.8, 1.6)
@@ -409,7 +519,6 @@ func _house() -> void:
 	a.use("bookshelf", 6.55, 4.55, "look", 0.7, 1.2)
 	a.use("globe", 8.75, 4.35, "look", 0.7, 1.0, Vector3(9.12, 1.0, 4.72))
 	a.use("portrait", 8.8, 2.45, "look", 0.7, 1.6)
-	a.use("stairs_down", 6.35, 1.15, "down", 0.85, 1.0, Vector3(6.9, 0.7, 0.65))
 	a.use("mirror", 11.0, 0.95, "look", 0.9, 1.5, Vector3(11.0, 1.62, 0.22))
 	a.use("cabinet", 12.0, 0.85, "look", 0.55, 1.6)
 	a.use("toilet", 12.6, 1.45, "look", 0.65, 0.6)
@@ -420,7 +529,6 @@ func _house() -> void:
 	a.spots["bed_sit"] = [Vector3(1.45, 0.16, 2.78), 0.0]
 	a.spots["bed_cam_lie"] = [Vector3(0.50, 0.90, 2.0), Vector3(3.0, 1.75, 2.75), 74.0]
 	a.spots["bed_cam_sit"] = [Vector3(3.05, 1.15, 4.35), Vector3(1.35, 0.98, 2.75), 46.0]
-	a.bounds = AABB(Vector3(0, -1, 0), Vector3(13.4, 4, 5.2))
 	a.look = {"indoor": true, "ambient": Color("93a09c"), "amb": 0.52, "ambient_night": Color("2c3a46"), "amb_night": 0.34, "dust": 1.0, "mist": 0.020, "cover": 0.42, "sun": 1.5, "exposure": 1.05}
 
 func _balusters(p: Vector3, q: Vector3, h: float) -> void:
@@ -590,6 +698,7 @@ func _bathroom() -> void:
 
 func _house_down() -> void:
 	const H := 3.2
+	b.group = "down"
 	var plaster := Color(0.92, 0.88, 0.80)
 	var parlour := [0.0, 0.0, 6.0, 6.0]
 	_room(parlour, H, [
@@ -616,33 +725,19 @@ func _house_down() -> void:
 	_table(0.42, 5.35, 0.62, 0.62, 0.70, WALNUT)
 	k.oil_lamp(Vector3(0.42, 0.70, 5.35), 0.7, 5.0)
 	k.planter(Vector3(5.55, 0, 5.45))
-	# the hall
+	# the hall (its ceiling has the hole of the stairs, and its north wall goes up into it)
+	b.group = "hall"
 	var hall := [6.28, 0.0, 10.0, 6.0]
 	_room(hall, H, [{"s": "w", "u": 2.3, "w": 1.35, "h": 2.35, "k": "open"}, {"s": "s", "u": 1.86, "w": 1.12, "h": 2.60, "k": "front", "paint": Color("2a1512")},
-		{"s": "e", "u": 4.35, "w": 1.20, "h": 2.30, "k": "open"}, {"s": "e", "u": 2.35, "w": 0.90, "h": 2.05, "k": "door"}],
-		{"up": ["damask", Color(0.36, 0.42, 0.40)], "low": ["varnish", Color(0.25, 0.15, 0.10)], "wood": DARKWOOD, "floor": ["checker", Color(0.80, 0.80, 0.78)], "ceiling": ["limewash", plaster]})
-	# stairs up along the north wall, from the east end to the west
-	for i in 15:
-		var x := 9.78 - i * 0.215
-		var y := 0.213 * (i + 1)
-		b.use("varnish", Color(0.30, 0.19, 0.12))
-		var wide := 0.18 if i < 2 else 0.0                    # the lowest two come out past the banister, as they did then
-		b.box(Vector3(x - 0.12, y - 0.017, 0.62 + wide * 0.5), Vector3(0.27, 0.035, 1.22 + wide), 0.008)
-		b.use("paintwood", Color(0.62, 0.58, 0.50))
-		b.box(Vector3(x, y - 0.12, 0.62 + wide * 0.5), Vector3(0.02, 0.20, 1.18 + wide))
-		b.use("cloth", Color(0.27, 0.05, 0.06))
-		b.box(Vector3(x - 0.12, y + 0.006, 0.62), Vector3(0.275, 0.010, 0.72))
-		b.box(Vector3(x + 0.012, y - 0.11, 0.62), Vector3(0.010, 0.215, 0.72))
-		b.use("varnish", Color(0.25, 0.15, 0.10))
-		b.quad(Vector3(x - 0.215, 0, 1.22 + wide), Vector3(x, 0, 1.22 + wide), Vector3(x, y, 1.22 + wide), Vector3(x - 0.215, y, 1.22 + wide))
-		if i > 2:
-			b.lathe(Vector3(x - 0.10, y, 1.17), [Vector2(0.016, 0), Vector2(0.011, 0.1), Vector2(0.021, 0.36), Vector2(0.011, 0.66), Vector2(0.015, 0.80)], 6)
-	b.use("varnish", DARKWOOD)
-	b.box(Vector3(7.865, 2.902, 1.17), Vector3(3.533, 0.07, 0.08), 0.022, Basis(Vector3(0, 0, 1), -atan2(0.213, 0.215)))
-	b.box(Vector3(9.14, 0.86, 1.17), Vector3(0.13, 1.72, 0.13), 0.014)
-	b.lathe(Vector3(9.14, 1.72, 1.17), [Vector2(0.075, 0), Vector2(0.075, 0.02), Vector2(0.035, 0.05), Vector2(0.07, 0.12), Vector2(0.0, 0.20)], 10)
-	b.solid(Vector3(7.75, 1.0, 0.62), Vector3(2.9, 2.0, 1.25))
-	b.solid(Vector3(9.6, 0.6, 0.55), Vector3(0.9, 1.2, 1.1))
+		{"s": "e", "u": 4.35, "w": 1.20, "h": 2.30, "k": "open"}, {"s": "e", "u": 2.72, "w": 0.90, "h": 2.05, "k": "door"}],
+		{"up": ["damask", Color(0.36, 0.42, 0.40)], "low": ["varnish", Color(0.25, 0.15, 0.10)], "wood": DARKWOOD, "floor": ["checker", Color(0.80, 0.80, 0.78)], "skip": "n"})
+	b.use("damask", Color(0.38, 0.435, 0.41))
+	b.wall(Vector2(6.28, 0), Vector2(10.0, 0), 0.0, -LOW)
+	b.solid(Vector3(8.14, 1.75, -0.07), Vector3(3.8, 3.5, 0.14))
+	b.use("limewash", plaster)
+	for q in [[6.28, 1.30, 10.0, 6.0], [9.60, 0.0, 10.0, 1.30], [6.28, 0.0, 6.52, 1.30]]:
+		b.quad(Vector3(q[0], H, q[1]), Vector3(q[2], H, q[1]), Vector3(q[2], H, q[3]), Vector3(q[0], H, q[3]))
+	b.solid(Vector3(8.14, H + 0.06, 3.70), Vector3(3.72, 0.12, 4.60))
 	k.rug(8.14, 4.0, 1.05, 2.9, 0.0, "rug_red")
 	_frame_clock(6.28, 5.35, PI * 0.5)
 	_table(6.50, 2.55, 0.90, 0.34, 0.82, WALNUT, PI * 0.5, 2)
@@ -658,7 +753,7 @@ func _house_down() -> void:
 		b.tube([Vector3(9.60 + i * 0.05, 0.1, 5.65), Vector3(9.56 + i * 0.09, 0.88, 5.60 + i * 0.05)], 0.016, 0.012, 6)
 	_hanging(8.14, H, 3.7, 0.55, 1.15, 7.5)
 	# the cellar door: bars of iron and an old lock
-	var cd := Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(10.0, 0, 2.35))
+	var cd := Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(10.0, 0, 2.72))
 	var keep: Transform3D = b.xf
 	b.xf = keep * cd
 	b.use("iron", Color(0.36, 0.34, 0.33))
@@ -668,6 +763,7 @@ func _house_down() -> void:
 	b.tube([Vector3(-0.34, 1.12, 0.0), Vector3(-0.34, 1.24, 0.0), Vector3(-0.22, 1.24, 0.0), Vector3(-0.22, 1.12, 0.0)], 0.014, 0.014, 6)
 	b.xf = keep
 	# the kitchen
+	b.group = "down"
 	var kit := [10.28, 0.0, 15.6, 6.0]
 	_room(kit, H, [{"s": "w", "u": 1.65, "w": 1.20, "h": 2.30, "k": "open"}, {"s": "s", "u": 2.5, "w": 1.35, "y": 1.0, "h": 1.45, "k": "window", "lace": 1}],
 		{"up": ["limewash", Color(0.86, 0.82, 0.70)], "low": ["paintwood", Color(0.36, 0.42, 0.36)], "dado": 1.1, "wood": Color(0.42, 0.33, 0.24), "floor": ["flagstone", Color(0.95, 0.90, 0.84)], "ceiling": ["limewash", Color(0.86, 0.82, 0.74)]})
@@ -704,15 +800,13 @@ func _house_down() -> void:
 		b.use("iron", Color(2.0, 0.95, 0.5) if i % 2 == 0 else IRON)
 		b.tube([Vector3(px, 2.45, 4.3), Vector3(px, 2.22, 4.3)], 0.006, 0.006, 4)
 		b.lathe(Vector3(px, 2.05, 4.3), [Vector2(0.0, 0), Vector2(0.10 + 0.012 * i, 0.0), Vector2(0.115 + 0.012 * i, 0.07)], 14, Basis(Vector3(1, 0, 0), PI * 0.5))
-	_outlook(7.8, 6.2, 0.45)
 	var sc: Array = a.single("scarf", Vector3(2.35, 0.50, 1.02), 0.0)
 	_folded_scarf(sc[0])
 	a.spawn("from_street", 8.14, 5.0, PI)
-	a.spawn("from_up", 8.75, 1.95, 0.2)
 	a.spawn("witness", 7.25, 3.9, 1.1)
 	a.spot("witness", 7.15, 3.75, 0.9)
-	a.spot("stairs_sit", 9.44, 1.36, 0.0, -0.02)
-	a.spot("stairs_stand", 9.15, 2.10, -0.35)
+	a.spot("stairs_sit", 9.50, 1.50, 0.0, RISE - 0.02)              # on the third step, his feet on the first
+	a.spot("stairs_stand", 9.10, 2.42, -0.35)
 	a.spot("garlic", 8.55, 2.95, 2.6)
 	a.use("fireplace", 0.95, 2.9, "look", 0.8, 0.5, Vector3(0.45, 0.45, 2.9))
 	a.use("piano", 3.05, 0.95, "look", 0.7, 1.1)
@@ -720,14 +814,11 @@ func _house_down() -> void:
 	a.use("parlour_books", 4.75, 0.85, "look", 0.8, 1.4)
 	a.use("front_door", 8.14, 5.45, "door", 0.95, 1.4, Vector3(8.14, 1.4, 5.85))
 	a.use("clock", 6.95, 5.3, "look", 0.7, 1.8)
-	a.use("stairs_up", 9.35, 1.55, "up", 0.85, 1.0, Vector3(9.55, 0.9, 0.7))
-	a.use("cellar_door", 9.55, 2.55, "door", 0.7, 1.2, Vector3(9.9, 1.2, 2.35))
+	a.use("cellar_door", 9.50, 2.80, "door", 0.7, 1.2, Vector3(9.9, 1.2, 2.72))
 	a.use("pantry", 14.5, 1.0, "look", 0.8, 1.3)
 	a.use("shelves", 12.15, 0.85, "look", 0.8, 1.5)
 	a.use("stove", 14.65, 2.7, "look", 0.8, 0.9)
 	a.use("table", 11.85, 3.45, "look", 0.85, 1.0, Vector3(12.30, 0.98, 3.25))
-	a.bounds = AABB(Vector3(0, -1, 0), Vector3(15.6, 4, 6))
-	a.look = {"indoor": true, "ambient": Color("8d9a98"), "amb": 0.46, "ambient_night": Color("2a3742"), "amb_night": 0.32, "dust": 1.0, "mist": 0.020, "cover": 0.42, "sun": 1.5, "exposure": 1.08}
 
 func _piano(x: float, z: float) -> void:
 	b.use("varnish", Color(0.13, 0.075, 0.05))

@@ -32,6 +32,7 @@ var _free := {}
 var _free_area := ""
 var _people: Array = []          # [Vector2] people in the way (only once she has bumped into one)
 var _t0 := 0
+var lost := PackedStringArray()   # mission and place where the compass had nothing to show
 
 func _initialize() -> void:
 	_run()
@@ -146,19 +147,28 @@ func until(cond: Callable, limit_s: float = 10.0) -> bool:
 func in_play(area_id: String = "") -> bool:
 	return world.mode == "play" and (area_id == "" or world.area.id == area_id)
 
-func _is_free(c: Vector2i) -> bool:
+## A cell is x, z and the floor (0, or -1 for the ground floor of her house).
+func _cell(p: Vector3) -> Vector3i:
+	return Vector3i(roundi(p.x / CELL), roundi(p.z / CELL), -1 if world.area.below(p) else 0)
+
+func _at(c: Vector3i) -> Vector3:
+	var p := Vector3(c.x * CELL, world.area.low if c.z < 0 else 0.0, c.y * CELL)
+	p.y = world.area.ground(p)
+	return p
+
+func _is_free(c: Vector3i) -> bool:
 	if _free_area != world.area.id:
 		_free_area = world.area.id
 		_free = {}
 	if not _free.has(c):
-		var p := Vector3(c.x * CELL, 0, c.y * CELL)
-		p.y = world.area.ground(p)
+		var p := _at(c)
 		_free[c] = world.area.bounds.has_point(p + Vector3(0, 0.5, 0)) and world.area.is_free(p, 0.29)
 	return _free[c]
 
 func path_to(p: Vector3, near: float) -> PackedVector3Array:
 	var s: Vector3 = world.player.position
-	var a := Vector2i(roundi(s.x / CELL), roundi(s.z / CELL))
+	var a := _cell(s)
+	var floor_ := -1 if world.area.below(p) else 0
 	var goal := Vector2(p.x, p.z)
 	var open := {a: 0.0}
 	var came := {a: a}
@@ -168,33 +178,37 @@ func path_to(p: Vector3, near: float) -> PackedVector3Array:
 	var n := 0
 	while not open.is_empty() and n < 40000:
 		n += 1
-		var c: Vector2i = a
+		var c: Vector3i = a
 		var best := INF
 		for k in open:
 			if open[k] < best:
 				best = open[k]
 				c = k
 		open.erase(c)
-		if (Vector2(c) * CELL).distance_to(goal) <= near:
+		if c.z == floor_ and (Vector2(c.x, c.y) * CELL).distance_to(goal) <= near:
 			end = c
 			found = true
 			break
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
-			var q: Vector2i = c + d
+			var next := _at(c) + Vector3(d.x, 0, d.y) * CELL
+			next.y = world.area.ground(next)
+			if absf(next.y - _at(c).y) > 0.6:
+				continue
+			var q := _cell(next)
 			var g: float = cost[c] + Vector2(d).length() * CELL
 			if g >= cost.get(q, INF) or not _is_free(q):
 				continue
 			var busy := false
 			for v in _people:
-				if (Vector2(q) * CELL).distance_to(v) < 0.75:
+				if (Vector2(q.x, q.y) * CELL).distance_to(v) < 0.75:
 					busy = true
 			if busy:
 				continue
-			if d.x != 0 and d.y != 0 and not (_is_free(c + Vector2i(d.x, 0)) and _is_free(c + Vector2i(0, d.y))):
+			if d.x != 0 and d.y != 0 and not (_is_free(c + Vector3i(d.x, 0, 0)) and _is_free(c + Vector3i(0, d.y, 0))):
 				continue
 			cost[q] = g
 			came[q] = c
-			open[q] = g + (Vector2(q) * CELL).distance_to(goal) * 1.05
+			open[q] = g + (Vector2(q.x, q.y) * CELL).distance_to(goal) * 1.05
 	var r := PackedVector3Array()
 	if not found:
 		return r
@@ -207,6 +221,11 @@ func path_to(p: Vector3, near: float) -> PackedVector3Array:
 ## Walks there like a player: the stick pushed towards the next point of the way, seen from the camera.
 func walk(p: Vector3, near: float = 0.35, run: float = 0.0, limit_s: float = 90.0) -> bool:
 	await settle()
+	if world.goal_points().is_empty():                         # the compass must always know where the story goes on
+		var k := "%s in %s" % [world.engine.mission, world.area.id]
+		if not k in lost:
+			lost.append(k)
+			note("NO GOAL on the compass: " + k)
 	var way := path_to(p, near)
 	if way.is_empty():
 		if Vector2(world.player.position.x - p.x, world.player.position.z - p.z).length() <= near + 0.3:
@@ -421,10 +440,8 @@ func _morning() -> bool:
 		await shot("card")
 		world.press_a()
 		step(0.2)
-	if not await use("stairs_down"):
-		return false
-	if not await until(func(): return in_play("house_down"), 6.0):
-		await fail("the stairs led nowhere")
+	if not await walk(Vector3(8.2, world.area.low, 3.4)):        # down the stairs, no button and no fade
+		await fail("could not walk down the stairs")
 		return false
 	await shot("hall")
 	if not await use("front_door"):
@@ -480,7 +497,7 @@ func _town() -> bool:
 	await shot("companion")
 	if not await use("house_door"):
 		return false
-	if not await until(func(): return in_play("house_down"), 10.0):
+	if not await until(func(): return in_play("house"), 10.0):
 		await fail("not home with the witness")
 		return false
 	state("home with the witness")
@@ -488,11 +505,6 @@ func _town() -> bool:
 
 func _home() -> bool:
 	await shot("home_witness")
-	if not await use("stairs_up"):
-		return false
-	if not await until(func(): return in_play("house"), 6.0):
-		await fail("the stairs up led nowhere")
-		return false
 	if not await use("coat"):
 		return false
 	await read([], [0, 2])
@@ -505,11 +517,6 @@ func _home() -> bool:
 	if not await use("matches"):
 		return false
 	step(2.5)
-	if not await use("stairs_down"):
-		return false
-	if not await until(func(): return in_play("house_down"), 6.0):
-		await fail("the stairs down led nowhere")
-		return false
 	if not await use("scarf"):
 		return false
 	step(1.0)
@@ -661,7 +668,7 @@ func _list() -> bool:
 	return true
 
 func _garlic() -> bool:
-	if not await until(func(): return world.area.id == "house_down" and world.mode == "dialogue", 10.0):
+	if not await until(func(): return world.area.id == "house" and world.mode == "dialogue", 10.0):
 		await fail("he is not waiting at home")
 		return false
 	state("he waits on the stairs")
@@ -779,7 +786,7 @@ func _greenhouse() -> void:
 	if not await use("park_rail_in") or not await until(func(): return in_play("street") and world.player.position.z < 5.8, 10.0):
 		await fail("could not leave the park")
 		return
-	if not await use("house_door") or not await until(func(): return in_play("house_down"), 10.0):
+	if not await use("house_door") or not await until(func(): return in_play("house"), 10.0):
 		await fail("could not go home")
 		return
 	step(0.6)

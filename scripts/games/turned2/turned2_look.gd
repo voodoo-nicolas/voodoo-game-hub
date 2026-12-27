@@ -444,6 +444,9 @@ func set_area(cfg: Dictionary) -> void:
 	fog_base = float(cfg.get("fog", 0.012))
 	for l in [sun, moon]:
 		l.directional_shadow_max_distance = ([28.0, 42.0, 70.0, 90.0][level]) * (0.45 if indoor and level < 2 else (0.8 if level == 0 else 1.0))
+		# indoors the walls are thin: a shadow that begins too far behind them leaves a bright line along every skirting
+		l.shadow_bias = 0.02 if indoor else 0.05
+		l.shadow_normal_bias = 0.35 if indoor else 1.6
 	rain = float(cfg.get("rain", 0.0))
 	wet = float(cfg.get("wet", 0.0))
 	mats.put("wet", wet)

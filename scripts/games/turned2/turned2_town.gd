@@ -593,7 +593,7 @@ func _park(x0: float, x1: float) -> void:
 	b.use("iron", Color(0.50, 0.40, 0.28))
 	b.box(Vector3(mid + 0.02, Y + 0.86, fence - 0.082), Vector3(0.085, 0.10, 0.035), 0.010)
 	b.tube([Vector3(mid - 0.008, Y + 0.90, fence - 0.082), Vector3(mid - 0.008, Y + 0.96, fence - 0.078), Vector3(mid + 0.048, Y + 0.96, fence - 0.078), Vector3(mid + 0.048, Y + 0.90, fence - 0.082)], 0.007, 0.007, 5)
-	b.solid(Vector3(mid, 1.0, fence), Vector3(2.4, 2.2, 0.2))
+	b.solid(Vector3(mid, 1.0, fence), Vector3(2.4, 2.2, 0.2), 0.0, true)
 	# the bent rail
 	b.use("ashlar", Color(0.55, 0.55, 0.53))
 	b.box(Vector3(RAIL, Y + 0.10, fence), Vector3(0.54, 0.20, 0.24), 0.02)
@@ -610,7 +610,7 @@ func _park(x0: float, x1: float) -> void:
 	for q in [[0.655, 0.505, -0.0085, -0.0075], [0.690, 0.590, 0.0020, -0.0110], [0.660, 0.560, -0.0110, -0.0010]]:
 		var o := Vector3(q[2], 0, q[3])
 		b.tube([on_rail.call(q[0]) + o, on_rail.call((q[0] + q[1]) * 0.5) + o * 1.05, on_rail.call(q[1]) + o], 0.0022, 0.0034, 5)
-	b.solid(Vector3(RAIL, 0.9, fence), Vector3(0.6, 1.8, 0.2))
+	b.solid(Vector3(RAIL, 0.9, fence), Vector3(0.6, 1.8, 0.2), 0.0, true)
 	# walls on both sides, and at the back
 	for q in [[Vector2(x0 + 0.12, 40.0), Vector2(x0 + 0.12, 6.0)], [Vector2(x1 - 0.12, 6.0), Vector2(x1 - 0.12, 40.0)], [Vector2(x1, 39.8), Vector2(x0, 39.8)]]:
 		b.use("brick_brown", Color(0.72, 0.68, 0.64))

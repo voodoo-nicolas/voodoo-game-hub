@@ -16,7 +16,7 @@ const Prefs = preload("res://scripts/games/turned2/turned2_prefs.gd")
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 const Build = preload("res://scripts/games/turned2/turned2_mesh.gd")
 
-var only_new := false
+var parts := PackedStringArray()  # -- base | first | second | gaze | resume: only these parts (they can run at the same time); none = all
 var fails := 0
 var checks := 0
 var game: Control
@@ -40,16 +40,20 @@ func _run() -> void:
 	for i in 3:
 		await process_frame
 	Prefs.test_level = 0
-	only_new = "new" in OS.get_cmdline_user_args()              # -- new: only the old man to the greenhouse
-	if not only_new:
+	parts = OS.get_cmdline_user_args()
+	if _part("base"):
 		_test_tuning_keys()
 		_test_engine()
 		_test_dialogue_runner()
 		_test_light()
-	_test_words()
-	await _test_chapters()
+		_test_words()
+	if _part("first") or _part("second") or _part("gaze") or _part("resume"):
+		await _test_chapters()
 	print("turned2: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
+
+func _part(p: String) -> bool:
+	return parts.is_empty() or p in parts
 
 func _until(cond: Callable, frames: int = 900) -> bool:
 	for i in frames:
@@ -72,6 +76,7 @@ func _test_light() -> void:
 ## The hub's Spanish file has every line of the story.
 func _test_words() -> void:
 	var es: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/i18n/es.json"))
+	es.merge(JSON.parse_string(FileAccess.get_file_as_string("res://tools/i18n/es_games.json")).turned2)      # this game's own
 	var words: Array = []
 	for d in [Text.DIALOGUE, Text.INNER, Text.MISSIONS, Text.SPEAKERS, Text.PLACES]:
 		for k in d:
@@ -102,13 +107,20 @@ func _test_chapters() -> void:
 	check(await _until(func(): return game.world != null, 3000), "the world comes up after PLAY")
 	world = game.world
 	world.sync_load = true
-	for c in ([] if only_new else world.CHAPTERS):
+	if _part("first"):
+		_test_before_mirror()
+	var all: Array = world.CHAPTERS.keys()
+	for i in all.size():
+		if not _part("first" if i * 2 < all.size() else "second"):
+			continue
+		var c: String = all[i]
 		world.jump_to(c)
 		var place: String = world.CHAPTERS[c][0]
 		check(await _until(func(): return world.area.id == place and world.mode in ["play", "dialogue"]), "chapter %s starts in %s" % [c, place])
-		for i in 4:
+		for n in 4:
 			await physics_frame
 		check(world.area.is_free(world.player.position, 0.27), "chapter %s: she stands free" % c)
+		check(not world.goal_points().is_empty(), "chapter %s: the compass has a goal" % c)
 		check(world.engine.mission != "", "chapter %s has a mission" % c)
 		world.engine.pos = Vector2(world.player.position.x, world.player.position.z)
 		world.save_game()
@@ -118,6 +130,46 @@ func _test_chapters() -> void:
 		check(world.area.id == was[0] and world.engine.mission == was[1] and world.engine.items == was[2] and world.engine.flags.size() >= was[3],
 			"chapter %s: the same place, mission and things after Resume" % c)
 		check(Vector2(at.x - world.player.position.x, at.z - world.player.position.z).length() < 0.6, "chapter %s: the same spot after Resume" % c)
+	if _part("first"):
+		await _test_text_size()
+	if _part("gaze") or _part("resume"):
+		world.jump_to("greenhouse")
+		check(await _until(func(): return world.area.id == "greenhouse" and world.mode == "play"), "she is in the greenhouse")
+		check(world._her_id == "you_coat", "she still wears the stranger's coat in the greenhouse (he says so)")
+	if _part("gaze"):
+		await _test_gaze()
+	if _part("resume"):
+		_test_v1_save()
+		await _test_act2_resume()
+		await _test_esc()
+	world.discard = true
+	game.queue_free()
+	await process_frame
+	Save.clear()
+
+## Owner 2026-12-27: until she has seen herself in the mirror nothing in the house can be used but the mirror.
+## And she walks unless the run button is held.
+func _test_before_mirror() -> void:
+	world.jump_to("bedroom")
+	world.engine.flags.erase("mirror")
+	world.mode = "play"
+	var usable := PackedStringArray()
+	for it in world.area.interacts:
+		world.player.put(it.pos, 0.0)
+		world.player.face(it.mark)
+		for n in 3:
+			world._process(1.0 / 30.0)
+		var c := str(world._cand.get("id", ""))
+		if c != "" and not c in usable:
+			usable.append(c)
+	check(usable == PackedStringArray(["mirror"]), "before the mirror only the mirror can be used: %s" % str(usable))
+	check(world._run_want() == 0.0, "she walks by herself")
+	Input.action_press("tn_run")
+	check(world._run_want() == 1.0, "she runs while the button is held")
+	Input.action_release("tn_run")
+	check(world._run_want() == 0.0, "she walks again when it is let go")
+
+func _test_text_size() -> void:
 	# Options > Text size reaches the words of the game, and the clothes follow the story in a chapter jump
 	var st := root.get_node("Settings")
 	var size_was: int = st.text_size
@@ -130,19 +182,6 @@ func _test_chapters() -> void:
 	await process_frame
 	check(game.hud._fs(27) > small * 1.3, "large text makes the words in play larger (%d, %d)" % [small, game.hud._fs(27)])
 	st.text_size = size_was
-	world.jump_to("greenhouse")
-	check(await _until(func(): return world.area.id == "greenhouse" and world.mode == "play"), "she is in the greenhouse")
-	check(world._her_id == "you_coat", "she still wears the stranger's coat in the greenhouse (he says so)")
-	if not "resume" in OS.get_cmdline_user_args():                # -- new gaze | -- new resume: one half each
-		await _test_gaze()
-	if not "gaze" in OS.get_cmdline_user_args():
-		_test_v1_save()
-		await _test_act2_resume()
-	await _test_esc()
-	world.discard = true
-	game.queue_free()
-	await process_frame
-	Save.clear()
 
 # ---------------------------------------------------------------- the old man to the greenhouse (turned2_act2.gd, turned2_gaze.gd)
 

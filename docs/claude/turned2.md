@@ -26,7 +26,7 @@ In development (`"category": "dev"`, testers only), and so is the 2D game (owner
   Every number is in `turned2_tuning.json` (metres and seconds).
 - **World building, all in code**: `turned2_mesh.gd` (batched builder: `use(surface, tint)`, `quad/box/wall/lathe/tube/sweep/prop`, `solid`;
   `sheet` = a smooth cloth or patch from a function; one mesh per material and 13 m cell, so a whole town is few draw calls), `turned2_kit.gd` (architecture and furniture: house fronts, shop
-  fronts, windows, awnings, lamps, trees, pictures ...), `turned2_rooms.gd` (house, house_down, bar, cigar_shop, bakery), `turned2_town.gd` (street + square,
+  fronts, windows, awnings, lamps, trees, pictures ...), `turned2_rooms.gd` (house, bar, cigar_shop, bakery), `turned2_town.gd` (street + square,
   harbor, night_road), `turned2_area.gd` (what a place is: spawns, things to use, triggers, spots, lamps, sun shade).
   A place is planned on a thread (`plan`), then `finish()` makes it on the main thread.
 - `turned2_mats.gd`: shaders (surface array material, interior-mapped window glass, leaves, flame, water, cloth, skin, hair) and the picture file
@@ -36,7 +36,24 @@ In development (`"category": "dev"`, testers only), and so is the 2D game (owner
   shoulder / through her eyes, dialogue shots, the mirror), `turned2_extras.gd` (ambience, golden markers, the real mirror, held things).
 - `turned2_hud.gd`, `turned2_journal.gd`, `turned2_card_view.gd` (cards in the game's own letters: title, book, slanted hand), `turned2_input.gd` (tn_* actions), `turned2_prefs.gd` (`user://turned2_prefs.json`).
 - The end of what is written: `_begin_ending()` (mode `ending`; picture: `act2.ending()`): the camera leaves the two of them in the greenhouse, "To be continued...", then play goes on.
-- `turned2_carousel.gd` over `menu_carousel.gd`: the Landing (live 3D street by night) and "New story". Map: `games/turned2/MENU_MAP.md`.
+- `turned2_carousel.gd` over `menu_carousel.gd`: the Landing (**the owner's painting `games/turned2/landing_bg.jpg`, the same as in TURNED 2D: never replace it, never draw over the neck or the
+  moon**; I once put a 3D street there and he had it taken back, 2026-12-27) and "New story" (live 3D church tower). Map: `games/turned2/MENU_MAP.md`.
+
+## Moving about (owner 2026-12-27)
+- **She walks; she runs only while Run is held** (`tn_run`: Shift, pad X / LB / left stick pressed, the Run button on a phone). `_run_want()`; speeds `player.walk_speed`, `player.run_speed`.
+- **The camera is the player's** (`turned2_camera.gd`): it never swings back by itself. Mouse, drag or right stick turn it in every mode, also in bed, in a dialogue and at the mirror
+  (there `_peek` looks about from the shot's own place and is forgotten at the next cut). Wheel / two fingers / right stick pressed = nearer and further (`zoom`, kept while the app runs).
+  After a scene it goes back to the view the player had, unless she was moved.
+- **Her house is one place, `house`, with stairs she walks.** The ground floor lies at `Rooms.LOW` (-3.44 m); `area.low / lift / below(p) / same_floor(p, q)` know the floors, `Rooms.floor_height()` the
+  steps, `area.seen_from()` hides the rooms of the other floor. A y in the house's code is counted from the floor of that storey (`a.lift`). Old saves with `house_down` are read as `house`.
+  Fades are only left at front doors and where the story jumps. Through the bent rail of the park she steps in sight (mode `squeeze`, `turned2_act2.gd tick_squeeze`), the man after her.
+- **Sunlight indoors**: a wall is one thin sheet, and right behind a thin sheet the sun leaves a bright line. `turned2_kit.gd shade()` hangs a second, unseen skin 9 cm behind every outer wall that only throws shadow
+  (not in the traced light, so no retrace); `room()` notes the walls by itself. In a people shader make `NORMAL` one long before using it: on hair thinner than a pixel it comes out longer and the reflection turns into white dots.
+- **Until flag `mirror` nothing but the mirror can be used** (`_nearest_interact`).
+- **The compass** (`turned2_hud.gd _draw_compass`, as in Stonewater): a gold mark for every `world.goal_points()`: what the golden lights mark, else `_further()` (whom to ask, which door leads on).
+  A goal on the other floor lies at the stairs, with a small arrow up or down. **A new mission or place needs its goal in `_way_ids()` or `_further()`**: the bot prints "NO GOAL on the compass" and
+  the test fails when there is none.
+- `player.who.touch_self("eyes" | "cheek" | "neck" | ...)`: her palm on her own face (`FACE_AND_NECK`: bone, place, where the palm and the fingers point). A plain `reach()` moves only the wrist.
 
 ## Light worked out in advance (2026-12-27)
 The light of every place is traced on the PC and shipped (`games/turned2/light/<place>.bin`, about 5 MB in all): for a grid of points (0.16 to 0.6 m) how much
@@ -60,8 +77,8 @@ lights the street on every level, rooms have dark corners and warm pools, and no
   Godot then drops the whole shader (people went white-flat); use locals and copy.
 
 ## The number on the Landing
-A build for the owner says "v4 test 1" on the Landing's bottom line, a published pack "v4": `PACK` and `TRY` in `turned2_carousel.gd`. **First thing for the next build: `PACK` + 1 (now 3,
-pack v3 is live since 2026-12-27), `TRY` = 1**; every further build before publishing: `TRY` + 1. Forget it and a test build shows the live game's number.
+A build for the owner says "v4 test 1" on the Landing's bottom line, a published pack "v4": `PACK` and `TRY` in `turned2_carousel.gd`. **First thing for the next build after a publish: `PACK` + 1, `TRY` = 1** (now 4 / 1;
+pack v3 is live since 2026-12-27); every further build before publishing: `TRY` + 1. Forget it and a test build shows the live game's number.
 
 ## The lens on Low
 The 3D picture is drawn at 0.42 to 0.70 of the screen and blown up; `LENS` `#define LOW` brings the edges back (`step_` = how large one drawn pixel is, set by
@@ -104,13 +121,13 @@ SSR, TAA), 3 Ultra (SSIL, FSR2, contact shadows, skin light). MSAA is never used
 `tools/turned2_textures.py` (surfaces, painted in numpy; layer "paintings" = cuts of the owner's Turned 2D paintings, for the frames on the walls),
 `turned2_decals.py`, `turned2_list_card.py` (zoom card CD-08), `turned2_people.py` (Quaternius bodies dressed in clothes of 1900: `shell()` lifts the cloth off the body, `throat()` + `clip()` cut a clean
 neckline, `ribbon()` sews collar or frill to the cut edge), `turned2_skins.py`, `turned2_props.py` (Fantasy Props MegaKit),
-`turned2_anims.gd` (29 clips), `turned2_audio.py` (own loops), `turned2_still.gd` (the Landing's still). Needs the 3D library `D:/dev/3d`.
+`turned2_anims.gd` (29 clips), `turned2_audio.py` (own loops), `turned2_still.gd` (the still behind "New story"). Needs the 3D library `D:/dev/3d`.
 
 ## Tests
 **Never on the player's real user folder**: it is signed in, and stats a bot earns go to the live server as awards (it happened once, 2026-12-25:
 `turned2 | Clues found_1` on the owner's account). Set `APPDATA` to an empty folder holding `Godot/app_userdata/Voodoo`, as `hub.py boxes` does.
 All the scripts below stop with REFUSED when they find `user://auth_session.json`.
-- `tools/test_turned2.gd` (headless): tuning keys, the rules (same checks as `test_turned.gd`), every chapter starts / saves / resumes, Spanish for every line, the look-away scene with a slow, a good and an idle player. `-- new gaze` / `-- new resume` = only those halves (1.5 min each).
+- `tools/test_turned2.gd` (headless): tuning keys, the rules (same checks as `test_turned.gd`), every chapter starts / saves / resumes, Spanish for every line, the look-away scene with a slow, a good and an idle player. `-- base | first | second | gaze | resume` = only these parts: run three or four side by side (80 s each).
 - `tools/turned2_script.py --check`: the game shows exactly the approved words. Without `--check` it writes them from the script into `turned2_text.gd`.
 - Spanish that has to differ from TURNED 2D (she is a woman here): `tools/i18n/es_games.json`, `{game id: {English: Spanish}}`.
 - `tools/playthrough_turned2.gd`: a player bot, waking to the greenhouse through the real input paths. STUCK = a soft lock. `-- <out dir or -> <level> [chapter or -] [fight|feed]` in a window = pictures too; a fifth word (`feed,ending`) = only pictures with one of these in the name. Headless with `-` it is the quickest check of the whole story. Its clock runs faster than the

@@ -40,9 +40,11 @@ const NEAR2 := 0.060
 var xf := Transform3D.IDENTITY
 var cell := 13.0             # metres of a chunk; 0 = everything in one
 var mat := "s"               # which material the pieces go to: s surface, glass, leaf, flame, water, pane
+var group := ""              # pieces of one group are meshes of their own (a storey that can be left out of the picture)
 var wet := 0.0               # 1 = the rain reaches it
 var blocks_sun := false      # the pieces are kept as sun blockers too
-var solids: Array = []       # [Transform3D, Vector3 size]
+const L_NO_VIEW := 16         # what the camera behind her cannot see through (railings it can)
+var solids: Array = []       # [Transform3D, Vector3 size, true = bars: they stop her, not the camera]
 var sun_faces := PackedVector3Array()
 var tris := 0
 var _parts := {}             # "mat|x|z" -> Part
@@ -68,6 +70,8 @@ func tint(c: Color) -> void:
 
 func _part(at: Vector3) -> Part:
 	var key := mat + "|0|0" if cell <= 0.0 else "%s|%d|%d" % [mat, floori(at.x / cell), floori(at.z / cell)]
+	if group != "":
+		key += "|" + group
 	var p: Part = _parts.get(key)
 	if p == null:
 		p = Part.new()
@@ -570,8 +574,8 @@ func prop(name: String, at: Vector3, yaw: float = 0.0, scale: float = 1.0, t: Co
 # ---------------------------------------------------------------- bodies and the end
 
 ## A box that stops people and the camera (its middle, its size).
-func solid(at: Vector3, size: Vector3, yaw: float = 0.0) -> void:
-	solids.append([xf * Transform3D(Basis(Vector3.UP, yaw), at), size])
+func solid(at: Vector3, size: Vector3, yaw: float = 0.0, bars: bool = false) -> void:
+	solids.append([xf * Transform3D(Basis(Vector3.UP, yaw), at), size, bars])
 
 ## Box that is seen and stops you.
 func block(at: Vector3, size: Vector3, bevel: float = 0.0, yaw: float = 0.0) -> void:
@@ -603,6 +607,8 @@ func finish(parent: Node3D, mats: Dictionary, far: float = 0.0) -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = m
 		var kind := str(key).get_slice("|", 0)
+		if str(key).get_slice_count("|") > 3:
+			mi.set_meta("group", str(key).get_slice("|", 3))
 		mi.name = str(key).replace("|", "_").replace("-", "m")
 		mi.material_override = mats.get(kind)
 		mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
@@ -615,10 +621,13 @@ func finish(parent: Node3D, mats: Dictionary, far: float = 0.0) -> void:
 		parent.add_child(mi)
 	_parts = {}
 	if not solids.is_empty():
-		var body := StaticBody3D.new()
-		body.name = "Solids"
-		body.collision_layer = 1
-		body.collision_mask = 0
+		var bodies: Array = []
+		for bars in [false, true]:
+			var body := StaticBody3D.new()
+			body.name = "Bars" if bars else "Solids"
+			body.collision_layer = 1 if bars else 1 | L_NO_VIEW
+			body.collision_mask = 0
+			bodies.append(body)
 		var shapes := {}
 		for s in solids:
 			var size: Vector3 = s[1]
@@ -630,8 +639,12 @@ func finish(parent: Node3D, mats: Dictionary, far: float = 0.0) -> void:
 			var cs := CollisionShape3D.new()
 			cs.shape = shapes[key]
 			cs.transform = s[0]
-			body.add_child(cs)
-		parent.add_child(body)
+			bodies[1 if s[2] else 0].add_child(cs)
+		for body in bodies:
+			if body.get_child_count() > 0:
+				parent.add_child(body)
+			else:
+				body.free()
 		solids = []
 	if not sun_faces.is_empty():
 		var sb := StaticBody3D.new()

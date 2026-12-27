@@ -19917,5 +19917,18 @@
  "Rocks: hold %s and ease off, they shake you less.": "Rocas: mantén %s y afloja, te sacuden menos.",
  "Gorge": "Barranco",
  "light|": null,
- "THR_AT": null
+ "THR_AT": null,
+ "I'm so thirsty.": "Tengo mucha sed.",
+ "My body aches.": "Me duele todo el cuerpo.",
+ "I feel a little sick.": "Me siento un poco mal.",
+ "I need to look in a mirror.": "Tengo que mirarme en un espejo.",
+ "Hold the Run button to run.": "Mantén pulsado el botón Correr para correr.",
+ "Hold Shift to run.": "Mantén pulsada la tecla Mayús para correr.",
+ "Hold X to run.": "Mantén pulsado X para correr.",
+ "My clothes, just as I left them. Only my own coat is missing.": "Mi ropa, tal como la dejé. Solo falta mi abrigo.",
+ "A stranger's coat on my chair. Heavy wool, and it smells of smoke and rain.": "El abrigo de un desconocido en mi silla. Lana gruesa, y huele a humo y a lluvia.",
+ "It is heavy, and it is warm. It will do.": "Pesa y abriga. Servirá.",
+ "Hold the phone sideways. The stick (lower left) walks; hold the Run button to run. Drag anywhere else to turn the view, two fingers bring it nearer or further. A says what it does: Examine, Read, Take, Talk, Go in.": "Sujeta el teléfono en horizontal. La palanca (abajo a la izquierda) camina; mantén pulsado el botón Correr para correr. Arrastra en cualquier otro sitio para girar la vista; con dos dedos la acercas o la alejas. A dice lo que hace: Examinar, Leer, Coger, Hablar, Entrar.",
+ "On a computer: WASD or the arrows walk, Shift held down runs, the mouse turns the view and its wheel brings it nearer, E does what the sign says, C sneaks, Tab opens the notebook, Esc pauses. A gamepad works too: hold X to run.": "En un ordenador: WASD o las flechas caminan, Mayús pulsada corre, el ratón gira la vista y su rueda la acerca, E hace lo que dice el cartel, C es sigilo, Tab abre la libreta y Esc pausa. También funciona un mando: mantén pulsado X para correr.",
+ "A golden light marks what you are looking for, and the line at the top says what it is. The compass shows which way: walk towards the gold mark.": "Una luz dorada marca lo que buscas, y la línea de arriba dice qué es. La brújula muestra hacia dónde: camina hacia la marca dorada."
 }

@@ -17,6 +17,8 @@ signal dialogue_option(index: int)
 signal card_requested(id: String)
 ## The camera is turned: how far, and with what ("mouse", "touch").
 signal looked(rel: Vector2, how: String)
+## The camera comes nearer (-) or goes further off (+); 0 = the next of its three distances.
+signal zoomed(steps: float)
 
 const GOLD := Color("d9a860")
 const GOLD_DIM := Color("9c8258")
@@ -24,7 +26,7 @@ const PAPER := Color("f1e8d6")
 const THOUGHT := Color("d5dbe6")
 const INK := Color(0.030, 0.026, 0.024)
 const BLOOD := Color("b3292b")
-const PAD_PARTS := {"dpad": "move", "a": "a", "b": "b", "menu": "info"}
+const PAD_PARTS := {"dpad": "move", "a": "a", "b": "b", "run": "x", "menu": "info"}
 const TITLE_FONT := "res://games/turned2/art/cinzel.ttf"
 
 var engine: Engine_ = null
@@ -51,8 +53,8 @@ var pad: Control = null
 var pad_on_pc := false                # "On-screen controls" in Options
 var text_scale := 1.0
 
-var _rv := {"dpad": 0.0, "a": 0.0, "b": 0.0, "bars": 0.0, "mission": 0.0, "menu": 0.0, "pause": 1.0}
-var _rv_target := {"dpad": false, "a": false, "b": false, "bars": false, "mission": false, "menu": false, "pause": true}
+var _rv := {"dpad": 0.0, "a": 0.0, "b": 0.0, "run": 0.0, "bars": 0.0, "mission": 0.0, "menu": 0.0, "pause": 1.0}
+var _rv_target := {"dpad": false, "a": false, "b": false, "run": false, "bars": false, "mission": false, "menu": false, "pause": true}
 var _touch_seen := false
 var _drags := {}                      # finger -> [where it went down, where it is, moved]
 var _dirty := true
@@ -60,6 +62,7 @@ var _clock := 0.0
 var _hp := 1.0
 var _blood := 1.0
 var _mission := ""
+var _mission_h := 0.0                 # how much its second line takes
 var _mission_t := 99.0                # seconds since the line changed
 var _note_t := 0.0
 var _cap := {}                        # {"text", "kind", "who", "t", "len"}
@@ -75,6 +78,8 @@ var _dlg_k := 0.0                     # film bars 0..1
 var _choice_rects: Array = []
 var _black: ColorRect
 var _art: Control                     # the drawing (only redrawn when something changed)
+var _dial: Control                    # the compass (redrawn while the view turns)
+var _dial_now: Array = []             # what it showed last: the heading and where the goals lie
 var _prompt: Control
 var _journal: Control
 var _title_font: Font
@@ -100,6 +105,11 @@ func _ready() -> void:
 	_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_art.draw.connect(_draw_all)
 	add_child(_art)
+	_dial = Control.new()
+	_dial.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dial.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_dial.draw.connect(_draw_compass)
+	add_child(_dial)
 	_journal = Journal.new()
 	_journal.hud = self
 	_journal.visible = false
@@ -136,9 +146,10 @@ func use_pad(p: Control) -> void:
 	pad.set_map({
 		"move": ["tn_left", "tn_right", "tn_up", "tn_down"],
 		"a": ["tn_a"], "b": ["tn_b"], "pause": ["tn_pause"], "info": ["tn_menu"],
+		"x": ["tn_run"], "lb": ["tn_run"], "ls": ["tn_run"],      # held: she runs (on a gamepad also LB, or the stick pressed in)
 	})
 	pad.set_state("info", {"icon": "menu"})
-	for part in ["x", "y", "aim"]:
+	for part in ["y", "aim"]:
 		pad.set_hidden(part, true)           # (the free right half of the screen turns the camera)
 	for n in PAD_PARTS:
 		pad.set_hidden(PAD_PARTS[n], not _rv_target.get(n, false))
@@ -150,6 +161,7 @@ func _on_pad_button(id: String) -> void:
 		"b": b_pressed.emit()
 		"pause": pause_pressed.emit()
 		"info": toggle_menu()
+		"rs": zoomed.emit(0.0)
 
 ## "keys", "touch" or "gamepad": how the player is playing now.
 func hands() -> String:
@@ -161,10 +173,6 @@ func hands() -> String:
 
 func on_keys() -> bool:
 	return hands() == "keys"
-
-## The pad's stick runs when it is pushed all the way.
-func stick_run() -> bool:
-	return pad != null and pad.get_vector("move").length() > 0.8 or hands() == "gamepad"
 
 func look_stick() -> Vector2:
 	if hands() != "gamepad" or menu_open:
@@ -316,7 +324,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag and _drags.has(event.index):
 		var d2: Array = _drags[event.index]
 		if d2[2] or event.position.distance_to(d2[0]) > 12.0:
-			if d2[2]:
+			if d2[2] and _drags.size() == 2:             # two fingers: nearer and further
+				var other: Vector2 = _drags[_drags.keys().filter(func(q): return q != event.index)[0]][1]
+				zoomed.emit(((d2[1] as Vector2).distance_to(other) - event.position.distance_to(other)) * _per_px() / 45.0)
+			elif d2[2]:
 				looked.emit((event.position - d2[1]) * _per_px(), "touch")
 			d2[2] = true
 			d2[1] = event.position
@@ -332,6 +343,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					looked.emit((event.position - d3[1]) * _per_px(), "touch")
 				d3[2] = true
 				d3[1] = event.position
+	elif event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if event.pressed:
+			zoomed.emit(-1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			if mouse_look():
@@ -426,9 +440,11 @@ func _process(dt: float) -> void:
 		var verb := tr(Text.VERBS.get(a_label, a_label)) if a_label != "" else ""
 		pad.set_state("a", {"sub": verb, "enabled": a_active and a_label != "", "ring": a_active and a_label != "" and _dlg.is_empty()})
 		pad.set_state("b", {"ring": engine != null and engine.sneaking})
+		pad.set_state("x", {"sub": tr(Text.VERBS["run"])})
 		pad.visible = visible and not menu_open and closeup <= 0.4
 		pad.modulate.a = 1.0 if hands() != "keys" or pad_on_pc else 0.0
 	_place_prompt()
+	_tick_compass()
 	if _dirty:
 		_dirty = false
 		_art.queue_redraw()
@@ -470,12 +486,15 @@ func _place_prompt() -> void:
 	var where := Vector2(size.x * 0.5, size.y * 0.72)
 	if on and prompt_at != Vector3.INF and world != null and world.rig != null:
 		var cam: Camera3D = world.rig.cam
-		if cam.is_position_behind(prompt_at):
-			where = Vector2(size.x * 0.5, size.y * 0.66)
-		else:
+		var off := cam.is_position_behind(prompt_at)
+		if not off:
 			var vs := Vector2(world.get_viewport().get_visible_rect().size)
 			where = cam.unproject_position(prompt_at) * size / vs
-		var m := _safe() + Vector4(110, 90, 110, 130) * _k()
+			off = where.x < -size.x * 0.12 or where.x > size.x * 1.12
+		if off:                                                  # out of the picture: under her, not in a corner
+			where = Vector2(size.x * 0.5, size.y * 0.66)
+		var m := _safe() + Vector4(110, (175.0 if size.y > size.x else 112.0), 110, 130) * _k()
+		m.y += _mission_h
 		where = where.clamp(Vector2(m.x, m.y), size - Vector2(m.z, m.w))
 	elif on and world != null and world.mode == "closeup":
 		where = Vector2(size.x * 0.5, size.y * 0.86)
@@ -579,18 +598,26 @@ func _draw_mission(k: float, m: Vector4) -> void:
 	var fs := _fs(25)
 	var t := _mission_t
 	var slide := (1.0 - smoothstep(0.0, 0.7, t)) * 26.0 * k
+	# (as wide as the compass leaves it; a long one takes two lines)
+	var room := size.x * 0.55 if size.y > size.x else size.x * 0.5 - _compass_w() * 0.5 - m.x - 60 * k
+	var lines := _wrap(_body_font, s, room, fs)
+	var lh := fs * 1.28
+	var longest := 0.0
+	for q in lines:
+		longest = maxf(longest, _body_font.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	_mission_h = lh * (lines.size() - 1)
 	a *= smoothstep(0.0, 0.7, t) * lerpf(1.0, 0.62, smoothstep(5.0, 8.0, t))
 	var at := Vector2(m.x + 24 * k - slide, m.y + 26 * k)
 	# a breath of dark in the corner, so the line reads on a white wall too
-	var sw := minf(_body_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + at.x + 150 * k, size.x * 0.7)
-	var sh := at.y + 34 * k
+	var sw := minf(longest + at.x + 150 * k, size.x * 0.7)
+	var sh := at.y + 34 * k + _mission_h
 	_art.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(sw, 0), Vector2(0, sh)]), PackedColorArray([Color(INK, 0.62 * a), Color(INK, 0.0), Color(INK, 0.0)]))
-	_glow_strip(_art, Rect2(0, at.y - 22 * k, sw, 32 * k), 0.34 * a)
+	_glow_strip(_art, Rect2(0, at.y - 22 * k, sw, 32 * k + _mission_h), 0.34 * a)
 	_diamond(_art, at + Vector2(-13 * k, -7 * k), (6.0 + 5.0 * maxf(0.0, 1.0 - absf(t - 0.6) / 0.5)) * k, Color(GOLD, a))
-	_text(_body_font, at, s, fs, Color(PAPER, a), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.55)
+	for i in lines.size():
+		_text(_body_font, at + Vector2(0, i * lh), lines[i], fs, Color(PAPER, a))
 	if t < 5.0:
-		var w := _body_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		_art.draw_rect(Rect2(at.x, at.y + 9 * k, w * smoothstep(0.3, 1.4, t), 1.5 * k), Color(GOLD, a * (1.0 - smoothstep(3.5, 5.0, t))))
+		_art.draw_rect(Rect2(at.x, at.y + 9 * k + _mission_h, longest * smoothstep(0.3, 1.4, t), 1.5 * k), Color(GOLD, a * (1.0 - smoothstep(3.5, 5.0, t))))
 
 ## Top right: the sun or the moon with the hour, and on a PC the two keys.
 func _draw_corner(k: float, m: Vector4) -> void:
@@ -609,8 +636,6 @@ func _draw_corner(k: float, m: Vector4) -> void:
 			_art.draw_rect(r, Color(GOLD_DIM, 0.8 * q[1]), false, 1.2 * k)
 			_art.draw_string(_title_font, Vector2(r.position.x + 7 * k, y + kf * 0.36), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, kf, Color(PAPER, 0.85 * q[1]).lerp(INK, hot))
 			x -= w + 8 * k
-	else:
-		x = size.x * 0.5 + 44 * k
 	if _rv["mission"] <= 0.0 or clock_text == "":
 		return
 	var fs := _fs(20)
@@ -632,7 +657,7 @@ func _draw_bars(k: float, m: Vector4) -> void:
 	var a: float = _rv["bars"]
 	if a <= 0.0 or engine == null:
 		return
-	var y := m.y + 52 * k
+	var y := m.y + 52 * k + _mission_h
 	for q in [["health", _hp / engine.max_hp, BLOOD], ["blood", _blood / engine.max_blood, Color("7f1d3a")]]:
 		var x := m.x + 24 * k
 		var w := 190.0 * k
@@ -641,6 +666,93 @@ func _draw_bars(k: float, m: Vector4) -> void:
 		_art.draw_rect(Rect2(x, y, w * clampf(q[1], 0.0, 1.0), 2 * k), Color(1, 0.8, 0.7, 0.25 * a))
 		_text(_body_font, Vector2(x + w + 10 * k, y + 9 * k), tr(Text.UI[q[0]]), _fs(16), Color(PAPER, 0.85 * a))
 		y += 20 * k
+
+# ---------------------------------------------------------------- the compass
+
+## A strip of brass at the top that turns with the view, as in Stonewater (owner 2026-12-27: "she should have something like that,
+## and the quest goal should appear as a blip"): N E S W, and a gold mark for where the story goes on. The mark grows as she
+## comes near, waits at the strip's end when the way is behind her, and points up or down when it is on another floor.
+const SPAN := PI * 0.5                # what the strip shows to each side of straight ahead
+
+func _compass_w() -> float:
+	return minf(420.0 * _k(), size.x * (0.62 if size.y > size.x else 0.36))
+
+func compass_on() -> bool:
+	return _rv["mission"] > 0.0 and _dlg.is_empty() and closeup <= 0.0 and not menu_open and world != null and world.mode in ["play", "transition", "squeeze"] and fade < 0.9
+
+func _tick_compass() -> void:
+	_dial.visible = compass_on()
+	if not _dial.visible:
+		_dial_now = []
+		return
+	var now: Array = [snappedf(world.rig.yaw, 0.004), size, _rv["mission"], text_scale]
+	for p in world.goal_points():
+		now.append(snapped(p - world.player.position, Vector3(0.05, 0.5, 0.05)))
+	if now != _dial_now or now.size() > 4 and Engine.get_process_frames() % 3 == 0:         # (the mark breathes)
+		_dial_now = now
+		_dial.queue_redraw()
+
+func _draw_compass() -> void:
+	if world == null or world.rig == null or _dial_now.is_empty():
+		return
+	var k := _k()
+	var m := _safe()
+	var a: float = _rv["mission"]
+	var w := _compass_w()
+	var c := Vector2(size.x * 0.5, m.y + (112.0 if size.y > size.x else 20.0) * k)
+	var hh := 15.5 * k
+	var half := w * 0.5 - 14.0 * k
+	_glow_strip(_dial, Rect2(c.x - w * 0.5 - 30 * k, c.y - hh, w + 60 * k, hh * 2.0), 0.74 * a)
+	# the brass: two thin rails that fade out towards the ends, and a knob at each end
+	var none := Color(GOLD_DIM, 0.0)
+	var brass := Color(GOLD_DIM, 0.95 * a)
+	for s in [-1.0, 1.0]:
+		for y in [-hh, hh]:
+			var y0: float = c.y + y
+			_dial.draw_polygon(PackedVector2Array([Vector2(c.x, y0 - 0.8 * k), Vector2(c.x + s * w * 0.5, y0 - 0.3 * k), Vector2(c.x + s * w * 0.5, y0 + 0.3 * k), Vector2(c.x, y0 + 0.8 * k)]),
+				PackedColorArray([brass, Color(GOLD_DIM, 0.35 * a), Color(GOLD_DIM, 0.35 * a), brass]))
+		_diamond(_dial, Vector2(c.x + s * (w * 0.5 + 6 * k), c.y), 4.5 * k, brass)
+	# every 15 degrees a tick, the four winds as letters. North is -z; the way the view looks is in the middle
+	var ticks := PackedVector2Array()
+	var fs := int(round(21.0 * k * minf(text_scale, 1.2)))
+	for i in 24:
+		var rel := _bearing(Vector3(sin(i * PI / 12.0), 0, -cos(i * PI / 12.0)))
+		if absf(rel) > SPAN * 0.96:
+			continue
+		var x := c.x + rel / SPAN * half
+		if i % 6 == 0:
+			var s: String = tr(Text.WINDS[i / 6])
+			var tw := _title_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			_dial.draw_string(_title_font, Vector2(x - tw * 0.5, c.y + fs * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(PAPER, a * clampf((1.0 - absf(rel) / SPAN) * 4.0, 0.0, 0.95)))
+		else:
+			var ln := (5.5 if i % 3 == 0 else 3.0) * k
+			ticks.append(Vector2(x, c.y - ln))
+			ticks.append(Vector2(x, c.y + ln))
+	if ticks.size() > 1:
+		_dial.draw_multiline(ticks, Color(PAPER, 0.5 * a), 1.3 * k)
+	_dial.draw_colored_polygon(PackedVector2Array([Vector2(c.x - 4.5 * k, c.y + hh + 6 * k), Vector2(c.x + 4.5 * k, c.y + hh + 6 * k), Vector2(c.x, c.y + hh - 1 * k)]), Color(PAPER, 0.8 * a))
+	for p in world.goal_points():
+		var d: Vector3 = p - world.player.position
+		var far := Vector2(d.x, d.z).length()
+		var rel := _bearing(d) if far > 0.6 else 0.0
+		var x := c.x + clampf(rel, -SPAN, SPAN) / SPAN * half
+		var r := lerpf(12.0, 8.5, smoothstep(3.0, 45.0, far)) * k
+		var beat := 0.5 + 0.5 * sin(_clock * 3.2)
+		_dial.draw_circle(Vector2(x, c.y), r * (1.5 + 0.5 * beat), Color(GOLD, (0.10 + 0.14 * beat) * a))
+		_diamond(_dial, Vector2(x, c.y), r + 1.8 * k, Color(INK, 0.9 * a))
+		_diamond(_dial, Vector2(x, c.y), r, Color(GOLD.lightened(0.25), a))
+		if absf(rel) > SPAN:                                        # behind her: turn this way
+			var s := signf(rel)
+			_dial.draw_colored_polygon(PackedVector2Array([Vector2(x + s * (r + 3 * k), c.y - 6 * k), Vector2(x + s * (r + 12 * k), c.y), Vector2(x + s * (r + 3 * k), c.y + 6 * k)]), Color(GOLD.lightened(0.25), a))
+		var up: int = world.goal_floor(p)
+		if up != 0:
+			var y := c.y - up * (hh + 9 * k)
+			_dial.draw_colored_polygon(PackedVector2Array([Vector2(x - 6 * k, y + up * 4 * k), Vector2(x + 6 * k, y + up * 4 * k), Vector2(x, y - up * 5 * k)]), Color(GOLD.lightened(0.25), a))
+
+## How far a direction lies to the right (+) or left (-) of the way the view looks.
+func _bearing(d: Vector3) -> float:
+	var f := Vector3(sin(world.rig.yaw), 0, cos(world.rig.yaw))
+	return atan2(d.dot(f.cross(Vector3.UP)), d.dot(f))
 
 func _wrap(font: Font, s: String, w: float, fs: int) -> PackedStringArray:
 	var out := PackedStringArray()

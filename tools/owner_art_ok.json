@@ -1,4 +1,6 @@
 {
  "_readme": "STANDARDS 9.1 (owner hard rule 2026-12-21): the owner's landing art, thumbnails (tile.webp) and teaser pictures (hero.webp) are never removed, replaced, redrawn, moved or re-cropped. `hub.py check` fails when one differs from origin/master. Only when the OWNER asked for the change, list the path here (or \"manifest:<id>.tile_art\" / \"manifest:<id>.hero_art\") with the owner's words and the date. Remove the entry once the change is on master.",
- "approved": {}
+ "approved": {
+  "games/turned2/art/landing.webp": "owner 2026-12-27: \"i dont know why you changed my landing screen art\" (this was Claude's own 3D still, not the owner's; the owner's painting games/turned2/landing_bg.jpg is back in its place; the still is kept in reference/art/games/turned2_landing_3d_still.webp)"
+ }
 }

@@ -30,7 +30,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 OUT = os.path.join(ROOT, "games", "turned2", "light")
 TMP = os.path.join(tempfile.gettempdir(), "turned2_light")
 CSC = r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-PLACES = ["street", "house", "house_down", "bar", "cigar_shop", "bakery", "harbor", "night_road", "priest_house", "greenhouse"]
+PLACES = ["street", "house", "bar", "cigar_shop", "bakery", "harbor", "night_road", "priest_house", "greenhouse"]
 CELL = {"street": 0.6, "harbor": 0.5, "night_road": 0.6, "greenhouse": 0.25, "priest_house": 0.16}      # metres between two points; rooms 0.2
 BOX = {"street": [(-8, -0.9, -23), (128, 13, 42)], "harbor": [(-6, -1.6, -9), (107, 9, 12)], "night_road": [(-13, -2.4, -15), (None, 10, 15)]}
 REACH = 1.30          # a lamp's light is followed this much further than the real lamp reaches: it ends softly
@@ -98,7 +98,7 @@ def main():
         cell = CELL.get(i, 0.2)
         lo, hi = [list(q) for q in BOX.get(i, [None, None])] if i in BOX else ([v - 0.3 for v in m["lo"]], [v + 0.3 for v in m["hi"]])
         if i not in BOX:
-            lo[1] = -0.35
+            lo[1] = m["lo"][1] + 0.65                                # (the lowest floor is 1 m over the bottom of the box)
         hi = [v if v is not None else w + 1 for v, w in zip(hi, m["hi"])]
         n = [int(np.ceil((h - l) / cell / 2)) * 2 for l, h in zip(lo, hi)]
         with open(os.path.join(TMP, i + ".lamps"), "w") as f:

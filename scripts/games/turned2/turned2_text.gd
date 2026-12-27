@@ -8,15 +8,18 @@ extends RefCounted
 
 ## Inner text (what the player thinks) and short spoken lines.
 const INNER := {
-	"thirsty": "I'm thirsty.",
+	"thirsty": "I'm so thirsty.",
 	"what_happened": "What happened last night?",
-	"achy": "Ugh. Everything aches.",
-	"fever": "Like a fever. But I'm not sick.",
-	"what_is_this": "What is this?",
+	"achy": "My body aches.",
+	"sick": "I feel a little sick.",
+	"ouch": "Ouch!",
 	"mirror": "What is going on?",
 	"hint_move": "Use the stick to walk. Drag to look around.",
 	"hint_move_keys": "Walk with the arrows or WASD. Look around with the mouse.",
-	"need_mirror": "I need a mirror.",
+	"hint_run": "Hold the Run button to run.",
+	"hint_run_keys": "Hold Shift to run.",
+	"hint_run_pad": "Hold X to run.",
+	"need_mirror": "I need to look in a mirror.",
 	"cant_remember": "I can't remember.",
 	"figure_out": "I need to figure this out.",
 	"pockets_empty": "Nothing. No keys, no coins. Where is my coat?",
@@ -65,7 +68,7 @@ const INNER := {
 ## What a piece of furniture says when you Examine it (id of the interact -> line). Placeholders written for
 ## the house (docs/turned/DECISIONS.md); a few are hints the story can use later.
 const LOOKS := {
-	"wardrobe": "My clothes, in a row. Dark coats, nothing bright. I never noticed that before.",
+	"wardrobe": "My clothes, just as I left them. Only my own coat is missing.",
 	"portrait": "A stern portrait in a black frame. Family, I think. I can't remember the name.",
 	"toilet": "Cold porcelain, a chain that sticks. Nothing here.",
 	"washstand": "A jug and a bowl, still half full. The water is cold as a cellar.",
@@ -110,7 +113,7 @@ const CLUES := {
 	"coat": {
 		"verb": "Look",
 		"say": "This isn't my coat.",
-		"journal": "A stranger's coat on my chair. Heavy wool, and it smells of smoke and rain. It fits me too well.",
+		"journal": "A stranger's coat on my chair. Heavy wool, and it smells of smoke and rain.",
 	},
 	"calendar": {
 		"verb": "Look",
@@ -188,7 +191,9 @@ const MISSIONS := {
 }
 
 ## What the A button says (translated by the HUD when drawn).
+const WINDS := ["N", "E", "S", "W"]
 const VERBS := {
+	"run": "Run",
 	"sit": "Sit up",
 	"wipe": "Wipe face",
 	"look": "Examine",
@@ -345,7 +350,7 @@ const DIALOGUE := {
 	"coat_inner": "The inside pocket is sewn shut with crude stitches. Someone did not want it opened by accident.",
 	"coat_tear": "I tear the stitches open. A note, folded small. \"Meet me at The Crooked Lantern. Wednesday. 10 PM. Come alone.\"",
 	"coat_tear_thought": "Wednesday. It is Friday. Whatever happened, it happened there.",
-	"coat_wear": "It fits. Too well, as if it was made for me.",
+	"coat_wear": "It is heavy, and it is warm. It will do.",
 	# the bar (scene 2, ends with the start of scene 3)
 	"bar_shout": "YOU! You've got nerve coming back after Wednesday night! We don't need more trouble.",
 	"bar_afraid": "Every head in the room turns to me. Nobody is angry. They stare at me, and they are afraid.",

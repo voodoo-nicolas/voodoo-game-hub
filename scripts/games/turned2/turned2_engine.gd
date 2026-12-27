@@ -9,6 +9,7 @@ const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
 
 ## Journal and mission texts are ids; the words live in turned_text.gd.
 var area := "house"                 # "house" | "street"
+var below := false                 # on the ground floor of a house with two
 var pos := Vector2.ZERO            # x and z of where she stands, metres
 var yaw := 0.0                      # which way she looks
 var hp := 0.0
@@ -43,6 +44,7 @@ func _init() -> void:
 
 func reset() -> void:
 	area = "house"
+	below = false
 	pos = Vector2.ZERO
 	max_hp = T.f("stats.max_hp")
 	hp = max_hp
@@ -195,7 +197,7 @@ func take_ingredient(id: String) -> bool:
 
 func to_dict() -> Dictionary:
 	return {
-		"area": area, "pos": [pos.x, pos.y], "yaw": yaw, "hp": hp, "max_hp": max_hp, "blood": blood,
+		"area": area, "below": below, "pos": [pos.x, pos.y], "yaw": yaw, "hp": hp, "max_hp": max_hp, "blood": blood,
 		"xp": xp, "level": level, "day": day, "tolerance_bonus": tolerance_bonus,
 		"feeds_today": feeds_today, "deaths": deaths, "buttons": buttons.duplicate(),
 		"dpad": dpad, "show_bars": show_bars, "mission": mission, "journal": journal.duplicate(),
@@ -206,6 +208,10 @@ func to_dict() -> Dictionary:
 func from_dict(d: Dictionary) -> void:
 	reset()
 	area = str(d.get("area", "house"))
+	below = bool(d.get("below", false))
+	if area == "house_down":                                       # (a save from before her house was one place, up to pack v3)
+		area = "house"
+		below = true
 	var p: Array = d.get("pos", [0.0, 0.0])
 	pos = Vector2(float(p[0]), float(p[1])) if p.size() >= 2 else Vector2.ZERO
 	yaw = float(d.get("yaw", 0.0))

@@ -1,7 +1,9 @@
 extends Node3D
 
-## Turned (3D): the camera. Over her shoulder in free play (drag, mouse or right stick turns it, walls push it in),
-## and shots of its own for the prologue, the dialogues (it cuts to whoever speaks) and the mirror.
+## Turned (3D): the camera. In free play it floats round her and goes only where the player turns it (owner 2026-12-27: "a free
+## floating camera, that i can turn when i want"): mouse, drag or right stick turn it, wheel / pinch / right stick pressed bring it
+## nearer or further, walls push it in. In the prologue, the dialogues (it cuts to whoever speaks) and at the mirror it has places
+## of its own, and there too the player can look round.
 
 const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
 const L_HER := 1 << 1            # she alone is drawn on this layer, so that a camera inside her head can leave her out (the mirror sees her)
@@ -18,7 +20,9 @@ var eyes := false                # the player's choice: see through her eyes
 var _dist := 2.0
 var _pivot := Vector3.INF
 var _mode := "follow"            # follow, shot, mirror
-var _idle := 9.0                 # seconds since the player last turned the camera
+var _peek := Vector2.ZERO        # how far the player has turned a shot away from its picture (left / right, up / down)
+var _before: Array = []          # yaw, pitch and where she stood when the shots began: it goes back to that view
+static var zoom := 1.0           # the player's own distance (kept while the app runs)
 var _shot := {}                  # {"from", "to", "fov", "t"}
 var _shot_n := 0
 var _hidden := false
@@ -51,10 +55,24 @@ func look_by(rel: Vector2, how: String) -> void:
 		return
 	_turn(-rel.x * k, -rel.y * k * (-1.0 if invert_y else 1.0))
 
+## Nearer (-1), further (1), or the next of three distances (0).
+func zoom_by(steps: float) -> void:
+	if steps == 0.0:
+		zoom = 1.6 if zoom < 1.3 and zoom >= 0.95 else (0.6 if zoom >= 1.3 else 1.0)
+	else:
+		zoom = clampf(zoom * pow(1.12, steps), T.f("camera.zoom_min"), T.f("camera.zoom_max"))
+
+## Is the camera turned round her (true), or does it look about from where a shot has put it?
+func _floats() -> bool:
+	return _mode == "follow" and (world.mode != "prologue" or world._pose != "lying")
+
 func _turn(dy: float, dp: float) -> void:
+	if not _floats():
+		var most := deg_to_rad(80.0 if world.mode == "prologue" else clampf(cam.fov * 1.3, 14.0, 65.0))
+		_peek = Vector2(clampf(_peek.x + dy, -most, most), clampf(_peek.y + dp, -most * 0.6, most * 0.6))
+		return
 	yaw = wrapf(yaw + dy, -PI, PI)
 	pitch = clampf(pitch + dp, deg_to_rad(T.f("camera.pitch_min_deg")), deg_to_rad(T.f("camera.pitch_max_deg")))
-	_idle = 0.0
 
 func snap(p_yaw: float) -> void:
 	yaw = p_yaw
@@ -62,29 +80,37 @@ func snap(p_yaw: float) -> void:
 	_pivot = Vector3.INF
 	_dist = 1.2
 	_mode = "follow"
-	_idle = 9.0
+	_peek = Vector2.ZERO
+	_before = []
 	if world.player != null and world.area != null:
 		_follow(0.016)
 
 func free_look() -> void:
 	if _mode != "follow":
 		_mode = "follow"
-		yaw = world.player.yaw
-		pitch = -0.08
+		_peek = Vector2.ZERO
+		if _before.size() == 3 and (_before[2] as Vector3).distance_to(world.player.position) < 0.9:
+			yaw = _before[0]                         # the view the player had chosen
+			pitch = _before[1]
+		else:
+			yaw = world.player.yaw
+			pitch = -0.08
 		_pivot = Vector3.INF
 		_dist = 1.4
 
 func tick(dt: float) -> void:
-	if world.mode == "prologue":
-		_bed(dt)
-	elif _mode == "follow":
-		_idle += dt
+	if world.mode != "gaze":
 		var j: Vector2 = world.hud.look_stick()
 		if j.length() > 0.12:
 			_turn(-j.x * T.f("camera.joy") * dt * speed, -j.y * T.f("camera.joy") * 0.7 * dt * speed * (-1.0 if invert_y else 1.0))
+	if world.mode == "prologue":
+		_bed(dt)
+	elif _mode == "follow":
 		_follow(dt)
 	else:
 		_play_shot(dt)
+	if _peek != Vector2.ZERO and not _floats():
+		cam.basis = Basis(Vector3.UP, _peek.x) * cam.basis * Basis(Vector3.RIGHT, _peek.y)
 	_make_way()
 	# while she chooses, the picture hangs lower, so the answers do not lie over the face
 	_low = lerpf(_low, 1.0 if _mode == "shot" and world.hud.choosing() and not _shot.has("fixed") else 0.0, 1.0 - exp(-4.0 * dt))
@@ -109,12 +135,6 @@ func _follow(dt: float) -> void:
 	if _pivot == Vector3.INF or _pivot.distance_to(want) > 3.0:
 		_pivot = want
 	_pivot = _pivot.lerp(want, 1.0 - exp(-T.f("camera.follow") * dt))
-	# with no hand on the camera it swings round behind her, slowly
-	if _idle > 1.4 and p.speed > 0.5 and not world.hud.mouse_look():
-		var off := angle_difference(yaw, p.yaw)
-		if absf(off) < 2.3:
-			yaw = wrapf(yaw + off * dt * 0.85, -PI, PI)
-		pitch = lerpf(pitch, -0.08, dt * 0.5)
 	var d := ahead()
 	var r := d.cross(Vector3.UP).normalized()
 	var fov := T.f("camera.fov_indoor" if indoor else "camera.fov")
@@ -124,14 +144,17 @@ func _follow(dt: float) -> void:
 		cam.look_at_from_position(_pivot + Vector3(0, bob, 0) + p.ahead() * 0.10, _pivot + Vector3(0, bob, 0) + d * 5.0)
 		cam.fov = fov + 6.0
 		return
-	var full := T.f("camera.dist_indoor" if indoor else "camera.dist")
-	var side: Vector3 = _pivot + r * _reach(_pivot, r, T.f("camera.shoulder"))
+	var full := T.f("camera.dist_indoor" if indoor else "camera.dist") * zoom
+	# near her it looks past her shoulder; from further off she stands in the middle
+	var beside := T.f("camera.shoulder") * clampf(1.6 - zoom * 0.7, 0.0, 1.0)
+	var side: Vector3 = _pivot + r * _reach(_pivot, r, beside) if beside > 0.01 else _pivot
 	var room := _reach(side, -d + Vector3(0, 0.06, 0), full)
 	_dist = minf(room, lerpf(_dist, room, 1.0 - exp(-4.0 * dt)))
 	var at := side - d * _dist + Vector3(0, 0.06 * _dist, 0)
 	_show_her(_dist > 0.62)
 	if _dist <= 0.62:
 		at = _pivot + r * 0.05 + p.ahead() * 0.05
+	at.y = maxf(at.y, world.area.ground(Vector3(at.x, p.position.y, at.z)) + 0.16)           # (looking up at her or at the roofs: not from under the street)
 	cam.look_at_from_position(at, at + d)
 	var run := clampf((p.speed - 2.2) / 2.0, 0.0, 1.0)
 	cam.fov = lerpf(cam.fov, fov + run * 5.0, 1.0 - exp(-5.0 * dt))
@@ -152,7 +175,7 @@ func _reach(a: Vector3, dir: Vector3, ln: float) -> float:
 	q.shape = s
 	q.transform = Transform3D(Basis.IDENTITY, a)
 	q.motion = dir.normalized() * ln
-	q.collision_mask = 3
+	q.collision_mask = 2 | 16              # (Build.L_NO_VIEW: she stops at railings, the camera looks through them)
 	var hit := get_world_3d().direct_space_state.cast_motion(q)
 	return ln * hit[0] if hit.size() == 2 else ln
 
@@ -163,6 +186,7 @@ func _clear(a: Vector3, b: Vector3) -> bool:
 
 # ---------------------------------------------------------------- shots
 
+var _sat := false
 var _subject = null            # the Person in the picture; when they get up or sit down, the camera goes with them
 var _args: Array = []
 var _sub_at := Vector3.ZERO
@@ -172,6 +196,9 @@ var _sub_still := 0.0
 
 func _cut(from: Vector3, to: Vector3, fov: float, push: float = 0.10) -> void:
 	_subject = null
+	if _mode == "follow":
+		_before = [yaw, pitch, world.player.position]
+	_peek = Vector2.ZERO
 	_shot = {"from": from, "to": to, "fov": fov, "t": 0.0, "push": push}
 	_mode = "shot"
 	_play_shot(0.0)
@@ -313,8 +340,20 @@ func _bed(dt: float) -> void:
 		cam.fov = 66.0
 		return
 	var sway := Vector3(sin(world._t * 0.8) * 0.010, sin(world._t * 1.3) * 0.008, 0)
-	_show_her(world._pose != "lying")
-	cam.look_at_from_position(q[0] + sway, q[1])
 	cam.fov = q[2]
-	if world._pose != "lying":
-		cam.position += (q[1] - q[0]).normalized() * minf(world._pt * 0.03, 0.15)
+	if world._pose == "lying":                                   # through her own eyes
+		_show_her(false)
+		cam.look_at_from_position(q[0] + sway, q[1])
+		_sat = false
+		return
+	# on the edge of the bed: it floats round her
+	var d: Vector3 = (q[1] as Vector3) - (q[0] as Vector3)
+	if not _sat:
+		_sat = true
+		_peek = Vector2.ZERO
+		yaw = atan2(d.x, d.z)
+		pitch = asin(d.normalized().y)
+	var a := ahead()
+	var far := _reach(q[1], -a, (d.length() - 0.05) * zoom)
+	_show_her(far > 0.55)
+	cam.look_at_from_position((q[1] as Vector3) - a * maxf(far, 0.3) + sway, (q[1] as Vector3) + sway)
