@@ -1,5 +1,5 @@
 {
- "hash": "91d3f8ccfcad975e",
+ "hash": "a2ef1188238e2f5e",
  "date": "2026-12-27",
  "screens": [
   {
@@ -70,7 +70,7 @@
    "id": "landing_resume",
    "boxes": 2,
    "names": [
-    "▶  Resume   ·   Normal   ·   0:25 (Button)",
+    "▶  Resume   ·   Normal   ·   0:24 (Button)",
     "🌙 New night (Button)"
    ],
    "run": "phone 405x720"
@@ -151,7 +151,7 @@
    "id": "landing_resume",
    "boxes": 2,
    "names": [
-    "▶  Resume   ·   Normal   ·   0:31 (Button)",
+    "▶  Resume   ·   Normal   ·   0:39 (Button)",
     "🌙 New night (Button)"
    ],
    "run": "landscape 1280x720"
@@ -232,7 +232,7 @@
    "id": "landing_resume",
    "boxes": 2,
    "names": [
-    "▶  Resume   ·   Normal   ·   0:30 (Button)",
+    "▶  Resume   ·   Normal   ·   0:43 (Button)",
     "🌙 New night (Button)"
    ],
    "run": "PC 1540x720"

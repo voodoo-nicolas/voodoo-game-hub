@@ -327,6 +327,24 @@ func _spawn_world() -> void:
 	world.pause_requested.connect(_on_world_pause)
 	world.menu_requested.connect(_on_world_menu)
 	_view.add_child(world)
+	_cover_first_frames(_holder)
+
+## A new viewport shows whatever the graphics chip had in that memory until the world is first drawn
+## (seen 2026-12-27: scrambled hub art on the first frame). Black until it has drawn, then a short fade.
+func _cover_first_frames(holder: Control) -> void:
+	var cover := ColorRect.new()
+	cover.name = "FirstFrames"
+	cover.color = Color.BLACK
+	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.add_child(cover)
+	for i in 3:
+		await get_tree().process_frame
+		if not is_instance_valid(cover):
+			return                             # left again at once
+	var tw := cover.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(cover, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(cover.queue_free)
 
 ## The world's viewport: as big as this Control (canvas units = its 2D coordinates; at least
 ## MIN_VIEW_HEIGHT high), rendered at the screen's pixel density (k pixels per canvas unit) and
