@@ -1387,6 +1387,7 @@ NO_SKULL_MODE = {
     "trace_it": "owner 2026-12-18: \"Exempt it\" (a learn-to-draw camera tool with one neon look)",
     "voodoo_iq": "owner 2026-12-22: \"Exempt it\" (a test with one look of its own)",
     "last_shift": "owner 2026-12-23: \"Exempt it\" (a 16+ horror story game with one fire-lit look of its own)",
+    "last_shift2": "the same game as last_shift (owner 2026-12-23: \"Exempt it\"), in 3D",
 }
 
 NO_HELPS = {
@@ -1411,6 +1412,7 @@ NO_HELPS = {
     "turned": "story game: hints need story-aware writing (owner to decide)",
     "turned2": "story game, same story as turned: golden markers already show the way; hints need story-aware writing (owner to decide)",
     "last_shift": "story game: hints need story-aware writing (owner to decide)",
+    "last_shift2": "story game, same story as last_shift: hints need story-aware writing (owner to decide)",
     "party_spinner": "party game: nothing to help with",
     "truth_or_dare": "party game: nothing to help with",
     "fortune_ball": "party game: nothing to help with",
@@ -2596,7 +2598,8 @@ _cache_ready = False
 ## the cartoon stand-in. One copy now lives beside the shared import cache (<code>/.godot-shared/private/...);
 ## every Godot run brings it into the checkout (the newer file wins, so a rebake reaches the store), and a
 ## build that would ship the game without it stops.
-PRIVATE_FILES = {"beached2": ["games/beached2/models/mix/mixamo.res"]}
+PRIVATE_FILES = {"beached2": ["games/beached2/models/mix/mixamo.res"],
+    "last_shift2": ["games/last_shift2/people/mixamo.res"]}
 
 
 def private_store() -> Path:

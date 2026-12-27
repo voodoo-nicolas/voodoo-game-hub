@@ -13333,6 +13333,63 @@
    "ai_tool": "Google Gemini (owner's account)",
    "ai_plan": "plan not stated by the owner",
    "processed_by": "re-saved as WebP q84 (Claude Code)"
+  },
+  {
+   "file": "games/last_shift2/landing_bg.jpg",
+   "what": "Last Shift 3D Landing background (same picture as games/last_shift/landing_bg.jpg)",
+   "source": "copy of games/last_shift/landing_bg.jpg (reference/art/games/last_shift_key_art_src.jpg)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-26",
+   "ai_tool": "AI-generated for the owner (tool not recorded; owner to confirm)",
+   "ai_plan": "plan not stated by the owner",
+   "processed_by": "plain copy (Claude Code)"
+  },
+  {
+   "file": "games/last_shift2/people/",
+   "what": "Last Shift 3D: the people and the infected: Quaternius' base bodies, heads, hair, skin and eye pictures; their work clothes, vest, riot gear and hats are made in code and painted by the tool (self-made)",
+   "source": "Universal Base Characters [Standard] (free tier), owner's copy D:/dev/3d/quaternius/universalbasecharacters",
+   "author": "Quaternius (bodies); Viral (clothes)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.itch.io/universal-base-characters",
+   "date": "2026-12-26",
+   "processed_by": "tools/last_shift2_people.py, tools/last_shift2_skins.py"
+  },
+  {
+   "file": "games/last_shift2/people/anims.res",
+   "what": "Last Shift 3D: 36 animation clips (idle, walk, run, zombie walk and scratch, punches, pistol, hits, death ...)",
+   "source": "Universal Animation Library 1 + 2 [Standard] (free tier), owner's copies D:/dev/3d/quaternius/universalanimationlibrary, universalanimationlibrary2",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.itch.io/universal-animation-library",
+   "date": "2026-12-26",
+   "processed_by": "tools/last_shift2_anims.gd"
+  },
+  {
+   "file": "games/last_shift2/tex/",
+   "what": "Last Shift 3D: 22 seamless surfaces (surfaces.pak: concrete, vinyl, carpet, tiles, block wall, metal ...), noise, blood and puff pictures, all painted in code (self-made); leaves.webp = copy of games/turned2/tex/leaves.webp (self-made)",
+   "source": "self-made (tools/last_shift2_textures.py; leaves: tools/turned2_decals.py)",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-26",
+   "processed_by": "tools/last_shift2_textures.py"
+  },
+  {
+   "file": "games/last_shift2/people/mixamo.res",
+   "what": "Last Shift 3D: 21 Mixamo motions (shamble, sway, crawl, injured run, smash, falls, lying, panic ...) carried over to the game's own people; ships inside the game only, never committed (.gitignore, PRIVATE_FILES in tools/hub.py)",
+   "source": "Mixamo, downloaded by the owner with his Adobe account (D:/Dev/3d/mixamo). NOT in the repo: the baked file exists only on the owner's PC and inside the exported pack",
+   "author": "Adobe (Mixamo)",
+   "licence": "Mixamo terms: royalty-free use inside games; the clips may not be redistributed as files",
+   "proof": "media/licenses/models/mixamo_terms.txt",
+   "url": "https://www.mixamo.com",
+   "date": "2026-12-26",
+   "processed_by": "tools/last_shift2_anims.gd"
   }
  ]
 }
