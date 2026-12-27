@@ -342,6 +342,6 @@
     "digit_danger": {"version": 1, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/digit_danger.pck", "scene": "res://scenes/games/digit_danger/digit_danger.tscn", "updated": "2026-12-24"},
     "turned2": {"version": 3, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/turned2.pck", "scene": "res://scenes/games/turned2/turned2.tscn", "updated": "2026-12-27"},
     "throttle": {"version": 3, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/throttle.pck", "scene": "res://scenes/games/throttle/throttle.tscn", "updated": "2026-12-27"},
-    "last_shift2": {"version": 1, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/last_shift2.pck", "scene": "res://scenes/games/last_shift2/last_shift2.tscn"}
+    "last_shift2": {"version": 1, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/last_shift2.pck", "scene": "res://scenes/games/last_shift2/last_shift2.tscn", "updated": "2026-12-27"}
   }
 }
