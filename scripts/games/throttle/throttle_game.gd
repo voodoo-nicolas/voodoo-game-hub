@@ -718,8 +718,8 @@ func warn(b) -> String:
 			var seen := int(prefs.get(key, 0))
 			if seen < HINT_TIMES:
 				prefs[key] = seen + 1
-				_hint = {"run": tr("Steep way down: BRAKE, or the bike shakes you off."), "climb": tr("Climb: %s, or the front wheel comes up.") % _word_of("fwd"),
-					"flow": tr("The current pushes you aside: steer against it."), "rocks": tr("Rocks: %s and ease off, they shake you less.") % _word_of("back")}[kind]
+				_hint = {"run": tr("Steep way down: BRAKE, or the bike shakes you off."), "climb": tr("Climb: hold %s, or the front wheel comes up.") % _word_of("fwd"),
+					"flow": tr("The current pushes you aside: steer against it."), "rocks": tr("Rocks: hold %s and ease off, they shake you less.") % _word_of("back")}[kind]
 	return _hint
 
 # ---------- online (2 to 4 people, one phone each) ----------
@@ -1499,6 +1499,21 @@ func review_track(p_mode: String = "race", i: int = 0, secs: float = 0.0, opts: 
 
 func review_env() -> void:
 	review_track("race", int(OS.get_environment("THR_TRACK")), float(OS.get_environment("THR_SECS")))
+
+## Review: on course THR_TRACK, where THR_AT begins ("run", "climb", "flow", "rattle"); on a way down already shaking.
+func review_at() -> void:
+	review_track("race", int(OS.get_environment("THR_TRACK")), 1.0)
+	var what := OS.get_environment("THR_AT")
+	var b = engine.bike(0)
+	var i := 0
+	while i < int(engine.track.n) - 1 and absf(engine.track[what][i]) < 0.4:
+		i += 1
+	engine._put(b, i + 6.0, 0.0)
+	b.vel = b.fwd() * 20.0
+	for k in 24:
+		b.wobble = 0.6 if what == "run" else 0.0
+		engine.step(1.0 / 60.0)
+		world.update(1.0 / 60.0)
 
 func review_versus() -> void:
 	review_track("versus", track_i, 8.0)

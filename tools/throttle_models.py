@@ -352,16 +352,17 @@ def put(name, *ms, rough=0.044):
 
 def helmet():
     """An off-road helmet: a round shell, a short chin guard swept round the jaw, goggles that fill the opening, one broad
-    curved peak. (No long chin, no dark tip, no split peak: with those it looked like a dog's head.)"""
+    curved peak. (No long chin, no dark tip or mouth on it, no striped or strongly arched peak: with those it looked like a
+    dog's head, from below above all. Look at it from there too.)"""
     def shell(P):
         M = mirror(P)
         d = egg(P, (0, 0.045, 0.018), (0.134, 0.150, 0.162))
         d = melt(d, egg(P, (0, -0.02, 0.05), (0.122, 0.105, 0.125)), 0.04)              # down over the ears
         # the jaw: from below the ears round to the chin, low and short
-        g = np.minimum(cap(M, (0.108, -0.052, -0.01), (0.083, -0.083, -0.098), 0.034, 0.027), cap(M, (0.083, -0.083, -0.098), (0.0, -0.088, -0.142), 0.027, 0.031))
+        g = np.minimum(cap(M, (0.108, -0.052, -0.01), (0.083, -0.076, -0.098), 0.036, 0.034), cap(M, (0.083, -0.076, -0.098), (0.0, -0.078, -0.136), 0.034, 0.038))
         d = melt(d, g, 0.035)
         # the opening for the face, and the neck
-        d = carve(d, box(P, (0, 0.012, -0.15), (0.098, 0.057, 0.10), 0.035), 0.012)
+        d = carve(d, box(P, (0, 0.021, -0.15), (0.100, 0.049, 0.10), 0.035), 0.012)
         d = carve(d, egg(P, (0, -0.145, 0.0), (0.088, 0.10, 0.10)), 0.012)
         return d
 
@@ -371,7 +372,6 @@ def helmet():
         # a broad flash that runs back from the temple, a stripe over the crown
         s[(y > 0.0 + (z + 0.02) * 0.45) & (y < 0.055 + (z + 0.02) * 0.25) & (z > -0.02)] = SECOND
         s[(x < 0.026) & (y > 0.06)] = SECOND
-        s[(y < -0.045) & (z < -0.05) & (x < 0.05)] = SECOND
         return s
 
     top = solid(shell, (-0.15, -0.14, -0.19), (0.15, 0.2, 0.19), 0.0105, paint)
@@ -382,16 +382,14 @@ def helmet():
 
     def frame(P):
         d = np.abs(egg(P, (0, 0.018, 0.0), (0.114, 0.13, 0.146))) - 0.011
-        m = box(P, (0, 0.018, -0.13), (0.095, 0.05, 0.08), 0.03)
-        nose = egg(P, (0, -0.035, -0.15), (0.02, 0.022, 0.05))
-        return carve(np.maximum(d, m), nose, 0.006)
+        m = box(P, (0, 0.021, -0.13), (0.098, 0.049, 0.08), 0.03)
+        return np.maximum(d, m)
     rim = solid(frame, (-0.11, -0.04, -0.17), (0.11, 0.08, -0.03), 0.0105, DARK)
 
     def lens(P):
         d = np.abs(egg(P, (0, 0.020, 0.0), (0.121, 0.13, 0.153))) - 0.008
-        m = box(P, (0, 0.022, -0.13), (0.083, 0.037, 0.08), 0.026)
-        nose = egg(P, (0, -0.032, -0.155), (0.026, 0.026, 0.05))
-        return carve(np.maximum(d, m), nose, 0.006)
+        m = box(P, (0, 0.022, -0.13), (0.087, 0.038, 0.08), 0.026)
+        return np.maximum(d, m)
     glass = solid(lens, (-0.1, -0.03, -0.17), (0.1, 0.07, -0.05), 0.0095, LENS)
     # the strap round the back
     band = []
@@ -400,11 +398,11 @@ def helmet():
         for h in (-0.016, 0.016):
             rows.append([(s * 0.108, 0.018 + h, -0.075), (s * 0.139, 0.022 + h, -0.015), (s * 0.135, 0.028 + h, 0.06), (s * 0.095, 0.034 + h, 0.138), (0, 0.038 + h, 0.183)])
         band.append(plate(rows, 0.007, TRIM, 14, 2))
-    # the peak: broad, one piece, arched from side to side, tipped up a little
-    rows = [[(-0.112, 0.082, -0.088), (-0.075, 0.150, -0.078), (0, 0.174, -0.072), (0.075, 0.150, -0.078), (0.112, 0.082, -0.088)],
-            [(-0.116, 0.098, -0.150), (-0.070, 0.163, -0.152), (0, 0.184, -0.152), (0.070, 0.163, -0.152), (0.116, 0.098, -0.150)],
-            [(-0.098, 0.130, -0.215), (-0.058, 0.176, -0.232), (0, 0.190, -0.238), (0.058, 0.176, -0.232), (0.098, 0.130, -0.215)]]
-    peak = plate(rows, 0.010, lambda u, w: SECOND if abs(u - 0.5) < 0.17 else MAIN, 20, 8)
+    # the peak: a short, broad, nearly flat brim of one colour that points forward, not up
+    rows = [[(-0.106, 0.104, -0.078), (-0.066, 0.148, -0.082), (0, 0.163, -0.080), (0.066, 0.148, -0.082), (0.106, 0.104, -0.078)],
+            [(-0.110, 0.112, -0.135), (-0.064, 0.146, -0.150), (0, 0.157, -0.152), (0.064, 0.146, -0.150), (0.110, 0.112, -0.135)],
+            [(-0.088, 0.120, -0.180), (-0.050, 0.142, -0.202), (0, 0.149, -0.208), (0.050, 0.142, -0.202), (0.088, 0.120, -0.180)]]
+    peak = plate(rows, 0.010, MAIN, 20, 8)
     # slits in the jaw
     vents = [tube([(s * 0.062, -0.078 + k * 0.016, -0.131 + k * 0.001), (s * 0.090, -0.070 + k * 0.016, -0.092)], 0.0045, DARK, 5) for s in (-1, 1) for k in range(2)]
     put("helmet", top, inner, rim, glass, *band, peak, *vents)

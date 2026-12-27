@@ -98,7 +98,7 @@ func _close(args: PackedStringArray) -> void:
 		w.preview(q[1], Color(q[2]), {"rider": q[0]})
 		w._preview.pose(0.0, 0.1, 0.0, 0.0, -1, 0.0, 1.0)
 		var k := 0
-		var views := [[Vector3(-3.0, 1.7, -3.0), Vector3(0, 0.95, 0), 34.0], [Vector3(-4.2, 1.2, 0.0), Vector3(0, 0.95, 0), 34.0], [Vector3(0.5, 2.6, 5.0), Vector3(0, 1.0, 0), 34.0], [Vector3(-1.3, 1.9, -1.7), Vector3(0, 1.66, -0.1), 26.0]]
+		var views := [[Vector3(-3.0, 1.7, -3.0), Vector3(0, 0.95, 0), 34.0], [Vector3(-4.2, 1.2, 0.0), Vector3(0, 0.95, 0), 34.0], [Vector3(0.5, 2.6, 5.0), Vector3(0, 1.0, 0), 34.0], [Vector3(-1.3, 1.9, -1.7), Vector3(0, 1.66, -0.1), 26.0], [Vector3(-0.9, 0.7, -1.9), Vector3(0, 1.62, -0.1), 26.0], [Vector3(0.0, 1.5, -2.2), Vector3(0, 1.62, -0.1), 26.0]]
 		w._preview.rotation.y = 0.0
 		for v in views:
 			cam.fov = v[2]

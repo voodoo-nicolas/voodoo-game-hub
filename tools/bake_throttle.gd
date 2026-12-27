@@ -14,7 +14,7 @@ const Tracks = preload("res://scripts/games/throttle/throttle_tracks.gd")
 ## What each photo shows: [the kind of place, how far through it the leader is (0..1), the side the camera stands on,
 ## metres before the bike, metres beside it, camera height against the bike, trick (-1 none), how far into it].
 const SHOTS := {
-	"hero": ["mega", 0.5, 1.0, 3.7, 2.0, -0.45, 2, 0.35],
+	"hero": ["mega", 0.5, 1.0, 3.7, 2.0, 0.0, 2, 0.35],
 	"pinewood": ["table", 0.55, 1.0, 3.6, 2.4, -0.3, 3, 0.12], "creekside": ["stream", 0.26, -1.0, 4.2, 2.3, 0.7, -1, 0.0],
 	"timberline": ["mega", 0.5, -1.0, 3.4, 2.8, 0.1, 6, 0.28], "dunes": ["table", 0.5, -1.0, 3.6, 2.4, -0.3, 2, 0.35],
 	"redrock": ["gorge", 0.5, 1.0, 3.6, 2.6, 0.1, 0, 0.3], "oldmine": ["mega", 0.5, -1.0, 3.6, 2.4, 0.0, 3, 0.2],

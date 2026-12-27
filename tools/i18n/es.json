@@ -19680,9 +19680,9 @@
  "TOO FAST DOWNHILL!": "¡DEMASIADO RÁPIDO!",
  "BRAKE!": "¡FRENA!",
  "Steep way down: BRAKE, or the bike shakes you off.": "Bajada fuerte: FRENA, o la moto te tira.",
- "Climb: %s, or the front wheel comes up.": "Subida: %s, o se levanta la rueda delantera.",
+ "Climb: hold %s, or the front wheel comes up.": "Subida: mantén %s, o se levanta la rueda delantera.",
  "The current pushes you aside: steer against it.": "La corriente te empuja: gira en contra.",
- "Rocks: %s and ease off, they shake you less.": "Rocas: %s y afloja, te sacuden menos.",
+ "Rocks: hold %s and ease off, they shake you less.": "Rocas: mantén %s y afloja, te sacuden menos.",
  "Gorge": "Barranco",
  "light|": null
 }

@@ -380,6 +380,9 @@ func _draw() -> void:
 	if hint != "":
 		var fs := int(26 * u)
 		var hw := minf(S.wide(self, hint, fs) + 70.0, s.x * 0.92)
+		if not thumbs and hw > s.x * 0.54:                 # clear of the nitro tube on the right
+			fs = int(fs * s.x * 0.54 / hw)
+			hw = s.x * 0.54
 		var hy := s.y * (0.6 if thumbs else 0.74)
 		S.fill(self, S.torn(Rect2(s.x / 2.0 - hw / 2.0, hy, hw, fs * 1.9), 16.0), Color(0.09, 0.055, 0.035, 0.85))
 		draw_rect(Rect2(s.x / 2.0 - hw / 2.0, hy, 6.0, fs * 1.9), tone)
@@ -388,7 +391,7 @@ func _draw() -> void:
 		var a := clampf((float(b.wobble) - 0.14) * 4.0, 0.0, 1.0)
 		var jig := Vector2(sin(clock * 41.0), cos(clock * 37.0)) * 5.0 * float(b.wobble)
 		var bw := 230.0 * u
-		var by := s.y * 0.2
+		var by := s.y * 0.4
 		_text(Vector2(0, by) + jig, tr("BRAKE!"), int(50 * u), Color(RED, a), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 		draw_rect(Rect2(s.x / 2.0 - bw / 2.0, by + 12.0 * u, bw, 9.0 * u), Color(0, 0, 0, 0.5 * a))
 		draw_rect(Rect2(s.x / 2.0 - bw / 2.0, by + 12.0 * u, bw * b.wobble, 9.0 * u), Color(GOLD.lerp(RED, b.wobble), a))

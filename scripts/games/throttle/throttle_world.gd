@@ -1028,7 +1028,7 @@ class BikeView extends Node3D:
 				sh += pull * 0.7
 		parts.torso.transform = Transform3D(chest, hip)
 		var neck := hip + chest * Vector3(0, 0.665, -0.03)
-		parts.head.transform = Transform3D(Basis(Vector3.UP, -steer * 0.35) * Basis(Vector3.RIGHT, -0.1 - 0.12 * fore + (0.35 * u if trick == 2 else 0.0)), neck)
+		parts.head.transform = Transform3D(Basis(Vector3.UP, -steer * 0.35) * Basis(Vector3.RIGHT, -0.1 - 0.12 * fore + (-0.12 * u if trick == 2 else 0.0)), neck)
 		for k in 2:
 			var s := -1.0 if k == 0 else 1.0
 			var n := "L" if k == 0 else "R"
