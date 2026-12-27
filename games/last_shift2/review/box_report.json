@@ -1,6 +1,6 @@
 {
- "hash": "5891e33601b121aa",
- "date": "2026-12-26",
+ "hash": "91d3f8ccfcad975e",
+ "date": "2026-12-27",
  "screens": [
   {
    "id": "landing",
@@ -70,7 +70,7 @@
    "id": "landing_resume",
    "boxes": 2,
    "names": [
-    "▶  Resume   ·   Normal   ·   0:55 (Button)",
+    "▶  Resume   ·   Normal   ·   0:25 (Button)",
     "🌙 New night (Button)"
    ],
    "run": "phone 405x720"
@@ -125,7 +125,7 @@
    "id": "note",
    "boxes": 1,
    "names": [
-    "@Panel@327 (Panel)"
+    "@Panel@328 (Panel)"
    ],
    "run": "landscape 1280x720"
   },
@@ -146,93 +146,93 @@
    "boxes": 0,
    "names": [],
    "run": "landscape 1280x720"
-  },
-  {
-   "id": "landing_resume",
-   "boxes": 2,
-   "names": [
-    "▶  Resume   ·   Normal   ·   0:28 (Button)",
-    "🌙 New night (Button)"
-   ],
-   "run": "landscape 1280x720"
-  },
-  {
-   "id": "over",
-   "boxes": 0,
-   "names": [],
-   "run": "landscape 1280x720"
-  },
-  {
-   "id": "landing",
-   "boxes": 1,
-   "names": [
-    "🌙 New night (Button)"
-   ],
-   "run": "PC 1540x720"
-  },
-  {
-   "id": "howto",
-   "boxes": 0,
-   "names": [],
-   "run": "PC 1540x720"
-  },
-  {
-   "id": "records",
-   "boxes": 0,
-   "names": [],
-   "run": "PC 1540x720"
-  },
-  {
-   "id": "options",
-   "boxes": 0,
-   "names": [],
-   "run": "PC 1540x720"
-  },
-  {
-   "id": "new_night",
-   "boxes": 1,
-   "names": [
-    "▶  Start (Button)"
-   ],
-   "run": "PC 1540x720"
-  },
-  {
-   "id": "play",
-   "boxes": 0,
-   "names": [],
-   "run": "PC 1540x720"
-  },
-  {
-   "id": "note",
-   "boxes": 1,
-   "names": [
-    "@Panel@323 (Panel)"
-   ],
-   "run": "PC 1540x720"
-  },
-  {
-   "id": "bag",
-   "boxes": 0,
-   "names": [],
-   "run": "PC 1540x720"
-  },
-  {
-   "id": "map",
-   "boxes": 0,
-   "names": [],
-   "run": "PC 1540x720"
-  },
-  {
-   "id": "pause",
-   "boxes": 0,
-   "names": [],
-   "run": "PC 1540x720"
   },
   {
    "id": "landing_resume",
    "boxes": 2,
    "names": [
     "▶  Resume   ·   Normal   ·   0:31 (Button)",
+    "🌙 New night (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "over",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "🌙 New night (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "howto",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "new_night",
+   "boxes": 1,
+   "names": [
+    "▶  Start (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "note",
+   "boxes": 1,
+   "names": [
+    "@Panel@328 (Panel)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "bag",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "map",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "landing_resume",
+   "boxes": 2,
+   "names": [
+    "▶  Resume   ·   Normal   ·   0:30 (Button)",
     "🌙 New night (Button)"
    ],
    "run": "PC 1540x720"
