@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Throttle, the game around the races (headless, a minute or two): the six cups and what opens them, a race kept in
+## Throttle, the game around the races (headless, a minute or two): the seven cups and what opens them, a race kept in
 ## the middle and taken up again, practice laps with medals and a ghost, what is earned and what is bought, the demo,
 ## a subscriber, two devices' progress put together.
 ##   godot --headless --path . --script res://tools/test_throttle_flow.gd
@@ -68,8 +68,8 @@ func _run() -> void:
 	await _new_game()
 	var Tracks = g.Tracks
 	var Unlocks = g.Unlocks
-	# a new player: the first cup only
-	ok(g.cup_open(0) and not g.cup_open(1), "a new player starts with the first cup only")
+	# a new player: the first cup and the Wilderness Cup (index 1, open to everybody); the others wait for the one before
+	ok(g.cup_open(0) and g.cup_open(1) and range(2, 7).all(func(i): return not g.cup_open(i)), "a new player starts with the first cup and the Wilderness Cup")
 	g.start_cup(5)
 	ok(g.cup.is_empty() or int(g.cup.cup) == 0, "a closed cup does not start")
 	g.start_cup(0)
@@ -98,7 +98,7 @@ func _run() -> void:
 		if r < races - 1:
 			ok(FileAccess.file_exists(g.SAVE_PATH), "the cup is kept between races")
 			g.on_next()
-	ok(g.cup_place(0) == 1 and g.cup_open(1) and not g.cup_open(2), "winning the first cup opens the second")
+	ok(g.cup_place(0) == 1 and g.cup_open(2) and not g.cup_open(3), "winning the first cup opens the Canyon Cup")
 	ok(not FileAccess.file_exists(g.SAVE_PATH), "the cup is over: nothing to resume")
 	ok(g.result.visible, "the card shows")
 	g.on_next()
@@ -111,7 +111,10 @@ func _run() -> void:
 			var want: Dictionary = Tracks.race_of(c, r)
 			ok(g.track_i == int(want.track) and bool(g.engine.track.mirror) == bool(want.mirror) and g.engine.laps == int(want.laps), "cup %d race %d" % [c, r])
 	g.prefs.cups = {"backwoods": 1, "canyon": 5}
-	ok(g.cup_open(1) and not g.cup_open(2), "fifth place does not open the next cup")
+	ok(g.cup_open(2) and not g.cup_open(3), "fifth place does not open the next cup")
+	g.prefs.cups = {"wilderness": 1}
+	ok(not g.cup_open(2), "the Wilderness Cup does not open the Canyon Cup")
+	g.prefs.cups = {"backwoods": 1, "canyon": 5}
 	# single race and Knockout
 	g.prefs.rule = "ko"
 	g.start("race", 4)

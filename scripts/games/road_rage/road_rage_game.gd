@@ -21,10 +21,15 @@ const Eng = preload("res://scripts/games/road_rage/road_rage_engine.gd")
 const Tracks = preload("res://scripts/games/road_rage/road_rage_tracks.gd")
 const World = preload("res://scripts/games/road_rage/road_rage_world.gd")
 const Hud = preload("res://scripts/games/road_rage/road_rage_hud.gd")
+const Podium = preload("res://scripts/games/road_rage/road_rage_podium.gd")
 const Result = preload("res://scripts/games/road_rage/road_rage_result.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
+## The build being tested: next pack number, then a count of the builds made for it. The Landing shows it in the
+## corner only while it is newer than the published pack (whose number the footer shows). Raise it with every
+## build handed over (owner 2026-12-27: a version number on everything).
+const BUILD := "8.1"
 const Carousel = preload("res://scripts/games/road_rage/road_rage_carousel.gd")
 ## Home screen + pause menu, copied into this game's folder by `hub.py sync`.
 const HomeKit = preload("res://scripts/games/road_rage/home_kit.gd")
@@ -91,6 +96,7 @@ var gp := {}              # {"cup", "race", "points": [6], "speed"}
 var started := false
 var racing := false
 var over_shown := false
+var podium: Podium = null  # the ceremony after a cup's last race
 var skin := "classic"
 var views: Array = []     # SubViewport x2
 var boxes: Array = []     # SubViewportContainer x2
@@ -155,7 +161,7 @@ func _progress_score(d: Dictionary) -> int:
 	for c in (d.get("cups", {}) as Dictionary).values():
 		n += 100 * maxi(0, 5 - int(c))
 	n += 20 * ((d.get("owned", []) as Array).size() + (d.get("owned_racer", []) as Array).size() + (d.get("owned_trail", []) as Array).size())
-	return n + 10 * ((d.get("found", {}) as Dictionary).size() + (d.get("best", {}) as Dictionary).size()) + int(d.get("coins", 0)) / 100
+	return n + 10 * ((d.get("found", {}) as Dictionary).size() + Unlocks.bests(d)) + int(d.get("coins", 0)) / 100
 
 ## Two copies of the progress into one: everything won, found or bought on either device. The settings, and the
 ## coins (or what was spent on one device would come back), are those of the copy that is further.
@@ -473,6 +479,7 @@ func _begin(p_mode: String, p_track: int, opts: Dictionary = {}) -> void:
 	racing = true
 	over_shown = false
 	result.visible = false
+	_end_podium()
 	if _over_tw and _over_tw.is_valid():
 		_over_tw.kill()
 	for h in huds:
@@ -653,9 +660,13 @@ func _on_table_started(my_player: int) -> void:
 	elif net_state.is_empty():
 		_net_wait_screen()
 
+## Added to a track's number on the wire: a phone with laps of another shape sees at once that it cannot join (one
+## from before 2026-12-27 finds a track it does not have, and says the host is newer).
+const NET_SHAPE := 1000 * (Tracks.VERSION - 1)
+
 ## Host: a new race for the whole table.
 func _net_new_race(p_track: int) -> void:
-	net_state = {"r": int(Time.get_unix_time_from_system()) % 100000000, "track": p_track, "speed": int(prefs.speed), "n": clampi(tbl.players().size(), 2, ONLINE_MAX), "k": 1 if str(prefs.rule) == "ko" else 0}
+	net_state = {"r": int(Time.get_unix_time_from_system()) % 100000000, "track": p_track + NET_SHAPE, "speed": int(prefs.speed), "n": clampi(tbl.players().size(), 2, ONLINE_MAX), "k": 1 if str(prefs.rule) == "ko" else 0}
 	_begin("online", p_track)
 	tbl.push_state()
 
@@ -664,13 +675,18 @@ func _on_remote_state(st: Dictionary) -> void:
 		return
 	if my_id >= clampi(int(st.get("n", 2)), 2, ONLINE_MAX):
 		return   # no kart for this seat
-	if int(st.get("track", 0)) >= Tracks.count():   # the host's game has tracks this one does not know
+	var ti := int(st.get("track", 0)) - NET_SHAPE
+	if ti >= Tracks.count():   # the host's game has tracks this one does not know
 		home.hide_home()
 		result.show_lines(tr("Multiplayer"), tr("The host has a newer version. Update the game."), [], "")
 		return
-	net_state = {"r": int(st.r), "track": clampi(int(st.get("track", 0)), 0, Tracks.count() - 1), "speed": clampi(int(st.get("speed", 1)), 0, 2), "n": clampi(int(st.get("n", 2)), 2, ONLINE_MAX), "k": int(st.get("k", 0))}
+	if ti < 0:                 # ...or still drives the shorter laps
+		home.hide_home()
+		result.show_lines(tr("Multiplayer"), tr("The host has an older version. Ask them to update the game."), [], "")
+		return
+	net_state = {"r": int(st.r), "track": ti + NET_SHAPE, "speed": clampi(int(st.get("speed", 1)), 0, 2), "n": clampi(int(st.get("n", 2)), 2, ONLINE_MAX), "k": int(st.get("k", 0))}
 	home.hide_home()
-	_begin("online", int(net_state.track))
+	_begin("online", ti)
 
 ## A guest before the host's race has arrived: the result card says so.
 func _net_wait_screen() -> void:
@@ -811,7 +827,11 @@ func start_last() -> void:
 		start(str(prefs.mode), -1)
 
 func best_time(ti: int) -> float:
-	return float((prefs.best as Dictionary).get(str(Tracks.TRACKS[ti].id), 0.0))
+	return float((prefs.best as Dictionary).get(_best_key(ti), 0.0))
+
+## Best times belong to one shape of the laps (Tracks.VERSION); those of older, shorter laps stay in the save.
+func _best_key(ti: int) -> String:
+	return "%s/%d" % [Tracks.TRACKS[ti].id, Tracks.VERSION]
 
 static func time_text(secs: float) -> String:
 	return "%d:%05.2f" % [int(secs / 60.0), fmod(secs, 60.0)]
@@ -1158,7 +1178,7 @@ func _show_result() -> void:
 		if ghosts.finish(tid, me, secs) and was > 0:
 			_feat("ghost")
 		if old <= 0.0 or secs < old:
-			prefs.best[str(engine.track.id)] = secs
+			prefs.best[_best_key(track_i)] = secs
 			save_prefs()
 			note = tr("NEW BEST!")
 			_sfx("record")
@@ -1231,6 +1251,30 @@ func _show_result() -> void:
 			next_text = tr("BONUS ROUND")      # a Coin Rush closes every cup
 			_save_game()
 	_finish_card(head, note, lines, next_text, pay, trophy)
+	if mode == "gp" and int(gp.race) == Tracks.CUPS[int(gp.cup)].tracks.size():
+		_ceremony()
+
+## The cup is over: the podium first, the card (already filled in, everything saved) after it.
+func _ceremony() -> void:
+	_end_podium()
+	var c: Dictionary = Tracks.CUPS[int(gp.cup)]
+	var ids := [0, 1, 2, 3, 4, 5]
+	ids.sort_custom(func(a, b): return int(gp.points[a]) > int(gp.points[b]) or (int(gp.points[a]) == int(gp.points[b]) and a < b))
+	var rank := int(gp.get("rank", 6))
+	result.visible = false
+	podium = Podium.new()
+	add_child(podium)
+	move_child(podium, result.get_index())
+	var said: String = [tr("YOU WIN THE CUP!"), tr("SECOND PLACE!"), tr("THIRD PLACE!")][rank - 1] if rank <= 3 else tr("%s WINS THE CUP!") % kart_name(ids[0]).to_upper()
+	podium.start(self, ids, tr(str(c.name)), said, str(c.id), rank - 1 if rank <= 3 else 0, _ceremony_over)
+
+func _ceremony_over() -> void:
+	result.show_again()
+
+func _end_podium() -> void:
+	if podium != null and is_instance_valid(podium):
+		podium.leave()
+	podium = null
 
 ## Coins, and what this race has earned, at the foot of the card.
 func _finish_card(head: String, note: String, lines: Array, next_text: String, pay: int, trophy: String = "") -> void:
@@ -1295,11 +1339,15 @@ func on_next() -> void:
 	_begin(mode, track_i, race_opts)
 
 func on_result_home() -> void:
+	_end_podium()
 	home.go_home()
 
 # ---------- pause, options, helps, skins ----------
 
 func _on_pause() -> void:
+	if podium != null and not podium.over:
+		podium.finish()
+		return
 	if not started or result.visible:
 		return
 	if pad != null and pad.has_method("release_all"):
@@ -1414,10 +1462,12 @@ func review_coins() -> void:
 	review_auto()
 
 ## Review: the card after a cup's last race, and after its Coin Rush.
-func review_cup_over() -> void:
-	start_gp(0)
-	gp.race = 2
+func review_cup_over(cup: int = 0, place: int = 1) -> void:
+	start_gp(cup)
+	gp.race = Tracks.CUPS[cup].tracks.size() - 1
 	gp.points = [20, 14, 10, 6, 4, 2]
+	if place > 1:
+		gp.points = [[0, 75, 45, 20][mini(place, 4) - 1], 90, 60, 30, 10, 1]
 	_gp_stage()
 	engine.t = 60.0
 	for i in 6:

@@ -34,6 +34,14 @@ func _initialize() -> void:
 			rest = false
 			_cuts()
 			_modes()
+		elif a.begins_with("--cuts="):     # the shortcuts of some tracks only
+			last = -1
+			rest = false
+			_cuts(int(a.get_slice("=", 1).get_slice("-", 0)), int(a.get_slice("=", 1).get_slice("-", 1)))
+		elif a == "--modes":
+			last = -1
+			rest = false
+			_modes()
 		elif a == "--rest":
 			last = -1
 	for ti in range(first, last + 1):
@@ -83,7 +91,44 @@ func _geometry(ti: int) -> void:
 				continue
 			closest = minf(closest, Vector2(a.x - b.x, a.z - b.z).length())
 	_check(closest > reach * 2.0, "%s: two stretches come within %.1f m (need %.1f)" % [t.id, closest, reach * 2.0])
+	_walls(t)
 	print("%-9s %4d samples, %4.0f m, tightest bend %.0f m at %.2f, nearest other stretch %.0f m" % [t.id, n, t.length, 1.0 / maxc, float(at) / n, closest])
+
+## Tunnels and lifted stretches: a hill needs room, no checkpoint or shortcut in the way, and a wall that holds a kart
+## which steers straight into it, on the tracks you can fall off too.
+func _walls(t: Dictionary) -> void:
+	for kind in ["tunnels", "lifts"]:
+		for q in t[kind]:
+			_check(int(q.b) - int(q.a) >= 40 and int(q.a) > 25 and int(q.b) < int(t.n) - 20, "%s: a %s at %d-%d" % [t.id, kind, q.a, q.b])
+			for c in t.checks:
+				_check(int(c) < int(q.a) - 4 or int(c) > int(q.b) + 4 or kind == "lifts", "%s: checkpoint at %d in a %s" % [t.id, c, kind])
+			for c in t.cuts:
+				for m in [c.i0, c.i1]:
+					_check(int(m) < int(q.a) - 10 or int(m) > int(q.b) + 10, "%s: a shortcut's mouth at %d in a %s" % [t.id, m, kind])
+			var near := INF       # everything else keeps clear of the hill over a tunnel
+			if kind == "tunnels":
+				for i in range(int(q.a), int(q.b) + 1, 4):
+					var p: Vector3 = t.pos[i]
+					for j in range(0, int(t.n), 3):
+						if j < int(q.a) - 25 or j > int(q.b) + 25:
+							near = minf(near, Vector2(p.x - t.pos[j].x, p.z - t.pos[j].z).length() - float(t.half) * 2.0)
+				_check(near > 12.0, "%s: another stretch %.0f m from a tunnel" % [t.id, near])
+			for side in [-1.0, 1.0]:
+				var e = Engine_.new()
+				e.setup(int(t.index), 1, 1, true, 1, 1)
+				e.t = 0.0
+				var k = e.kart(0)
+				var i: int = (int(q.a) + int(q.b)) / 2
+				k.pos = Vector2(t.pos[i].x, t.pos[i].z)
+				k.idx = i
+				k.prog = float(i)
+				k.a = (t.dir[i] as Vector2).angle() + side * 0.5
+				k.in_gas = true
+				var out := 0.0
+				for step in 90:
+					e.step(DT)
+					out = maxf(out, absf(k.d) - float(t.lims[k.idx]))
+				_check(k.fall_t <= 0.0 and out < 0.05, "%s: got %.1f m through a wall at %d" % [t.id, out, i])
 
 func _race(ti: int, sc: int) -> void:
 	var e = Engine_.new()
@@ -91,7 +136,7 @@ func _race(ti: int, sc: int) -> void:
 	var counts := {}
 	var steps := 0
 	var ms := Time.get_ticks_msec()
-	while not e.done and steps < 60 * 500:
+	while not e.done and steps < 60 * 660:      # (The Long Way on Easy: 9 minutes)
 		e.step(DT)
 		steps += 1
 		for ev in e.events:
@@ -492,8 +537,8 @@ func _sounds() -> void:
 
 ## Every hidden shortcut: a driver who means to take it gets in, comes out at the far end ahead of one who stays on
 ## the road, never loses or gains a lap; the same on the mirror image.
-func _cuts() -> void:
-	for ti in Tracks.count():
+func _cuts(from: int = 0, to: int = 999) -> void:
+	for ti in range(from, mini(to + 1, Tracks.count())):
 		for mirror in [false, true]:
 			var probe := Tracks.build(ti, mirror)
 			for ci in probe.cuts.size():

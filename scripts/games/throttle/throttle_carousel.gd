@@ -485,7 +485,7 @@ class Menu extends Base:
 
 	## The regions the Course screen shows. The Training Ground is for practice only.
 	func groups() -> Array:
-		return [{"name": "Forest", "tracks": [0, 1, 2]}, {"name": "Desert", "tracks": [3, 4, 5]}, {"name": "Jungle", "tracks": [6, 7, 8]},
+		return [{"name": "Forest", "tracks": [0, 1, 2]}, {"name": "Wilderness", "tracks": [15, 16, 17]}, {"name": "Desert", "tracks": [3, 4, 5]}, {"name": "Jungle", "tracks": [6, 7, 8]},
 			{"name": "Snow", "tracks": [9, 10, 11]}, {"name": "Volcano", "tracks": [12, 13]},
 			{"name": "Arena", "tracks": [14, Tracks.SCHOOL] if pick_mode == "practice" else [14]}]
 
@@ -540,7 +540,7 @@ class Menu extends Base:
 		fit(cup_name, 44, cup_name.size.x - 26.0)
 		var place: int = g.cup_place(cup_pick)
 		if not is_open:
-			cup_info.text = "" if demo_lock else kit.tr("Finish in the top 3 of the %s") % kit.tr(str(Tracks.CUPS[cup_pick - 1].name))
+			cup_info.text = "" if demo_lock else kit.tr("Finish in the top 3 of the %s") % kit.tr(str(Tracks.CUPS[Tracks.key_cup(cup_pick)].name))
 		else:
 			cup_info.text = kit.tr("Best: %s") % g.ordinal(place) if place < 9 else ""
 		fit(cup_info, 26, cup_info.size.x - 26.0)
@@ -550,6 +550,8 @@ class Menu extends Base:
 			var bits: Array = []
 			if one.mirror:
 				bits.append([kit.tr("Mirrored"), S.SKY])
+			elif Tracks.one_way(int(one.track)):
+				bits.append([kit.tr("A to B"), S.SKY])
 			races.append({"track": int(one.track), "name": kit.tr(str(Tracks.TRACKS[int(one.track)].name)), "tag": str(r + 1), "mirror": one.mirror, "bits": bits, "lock": not is_open})
 		cup_cards.show_races(races, -1)
 		(starts["cup"] as Button).disabled = not is_open and not demo_lock
@@ -563,7 +565,7 @@ class Menu extends Base:
 		for x in group.tracks:
 			var tr_: Dictionary = Tracks.TRACKS[int(x)]
 			var best: float = g.best_time(int(x))
-			cards.append({"track": int(x), "name": kit.tr(str(tr_.name)), "bits": [[g.time_text(best), GOLD]] if practice and best > 0.0 else [],
+			cards.append({"track": int(x), "name": kit.tr(str(tr_.name)), "bits": ([[g.time_text(best), GOLD]] if best > 0.0 else []) if practice else ([[kit.tr("A to B"), S.SKY]] if Tracks.one_way(int(x)) else []),
 				"medal": int(g.prefs.medals.get(str(tr_.id), 0)) if practice else 0, "lock": g._demo_locked(int(x))})
 		course_cards.show_races(cards, group.tracks.find(ti))
 		speed_btn.visible = not practice      # one speed for everybody there, or lap times could not be compared
@@ -573,7 +575,7 @@ class Menu extends Base:
 			medal_info.times = [g.time_text(Tracks.medal_time(ti, 1)), g.time_text(Tracks.medal_time(ti, 2)), g.time_text(Tracks.medal_time(ti, 3))]
 			medal_info.have = int(g.prefs.medals.get(str(Tracks.TRACKS[ti].id), 0))
 			medal_info.queue_redraw()
-		rule_btn.say((kit.tr("Knockout") if str(g.prefs.rule) == "ko" else kit.tr("Laps")).to_upper(), "", "flag")
+		rule_btn.say((kit.tr("Knockout") if str(g.prefs.rule) == "ko" else (kit.tr("A to B") if Tracks.one_way(ti) else kit.tr("Laps"))).to_upper(), "", "flag")
 		speed_btn.say(kit.tr(str(g.SPEED_NAMES[int(g.prefs.speed)])).to_upper(), "", "speed")
 		speed_btn.fs_max = 200
 		rule_btn.fs_max = 200

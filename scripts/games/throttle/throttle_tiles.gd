@@ -31,9 +31,10 @@ static func map_points(ti: int) -> PackedVector2Array:
 	var span := maxf(hi.x - lo.x, hi.y - lo.y)
 	var off := (Vector2(span, span) - (hi - lo)) / 2.0
 	var pts := PackedVector2Array()
-	for i in range(0, t.n, 3 if t.n < 900 else 8):
-		pts.append((Vector2(t.pos[i].x, t.pos[i].z) - lo + off) / span)
-	pts.append(pts[0])
+	for k in range(0, int(t.fin) if t.way else int(t.n), 3 if t.n < 900 else 8):
+		pts.append((Vector2(t.pos[k].x, t.pos[k].z) - lo + off) / span)
+	if not t.way:
+		pts.append(pts[0])
 	_maps[ti] = pts
 	return pts
 
@@ -46,7 +47,7 @@ static func hills(ti: int) -> PackedFloat32Array:
 	var lo := INF
 	var hi := -INF
 	for i in 120:
-		var k := int(i * int(t.n) / 120.0)
+		var k := int(i * (int(t.fin) if t.way else int(t.n)) / 120.0) % int(t.n)
 		var h: float = t.base[k] + t.lift[k] * 1.6
 		out.append(h)
 		lo = minf(lo, h)
@@ -94,6 +95,14 @@ static func outline_of(c: CanvasItem, ti: int, r: Rect2, w: float, mirror: bool 
 	c.draw_polyline(pts, col, w, true)
 	var d := (pts[1] - pts[0]).normalized()
 	var n := Vector2(-d.y, d.x)
+	if Tracks.one_way(ti):                 # a dot where it starts, a flag where it ends
+		c.draw_circle(pts[0], w * 1.7, Color(0.05, 0.03, 0.02, 0.8 * col.a))
+		c.draw_circle(pts[0], w * 1.15, S.ORANGE)
+		var e := pts[-1]
+		c.draw_line(e, e - Vector2(0, w * 5.5), Color(0.05, 0.03, 0.02, col.a), w * 1.6)
+		c.draw_line(e, e - Vector2(0, w * 5.5), col, w * 0.7)
+		c.draw_colored_polygon(PackedVector2Array([e - Vector2(0, w * 5.8), e + Vector2(w * 3.6, -w * 4.4), e - Vector2(0, w * 3.0)]), S.ORANGE)
+		return
 	c.draw_line(pts[0] - n * w * 1.9, pts[0] + n * w * 1.9, S.ORANGE, w * 1.1)
 
 ## The four bold corners round what is picked (gold).
