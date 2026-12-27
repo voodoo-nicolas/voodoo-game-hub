@@ -52,6 +52,10 @@ lights the street on every level, rooms have dark corners and warm pools, and no
   shadows, the grid adds bounce, sky and window light. What is lit by the grid is on layer `Air.LAYER`; real lamps leave that layer out on levels 0-1.
 - **Lamplight is made less orange on purpose** (`lamp_k` and the `mix` in `air()`): light thrown back twice by a warm wall comes out pure orange, and faces with it.
 - **High and Ultra outside**: real street lamps burn `REAL_OUT` times stronger and the grid's sky 0.62 times weaker by night, or the harbor is blue milk.
+- **By day the sunny side of a street lights the shaded side** (`set_time`: `low`, `back`): the grid knows the sky and the lamps, not the sun (it moves), so without this the
+  shade is brown soup, worst at 07:00, the first thing a player sees outdoors.
+- **Cloth gives almost no mirror light back** (`CLOTH`, RADIANCE x 0.30): with it dark wool under a lamp is pale grey. What hangs (COLOR.r) gets its folds in the shader: the
+  mesh has too few points for them.
 - A new material that should stand in this light: put a `//AIR` line in it and write IRRADIANCE and RADIANCE as SKIN does. **A varying cannot be an `out` argument** in `vertex()`:
   Godot then drops the whole shader (people went white-flat); use locals and copy.
 
@@ -85,6 +89,9 @@ SSR, TAA), 3 Ultra (SSIL, FSR2, contact shadows, skin light). MSAA is never used
   thing off at a time. Scripts cost 3-5 ms; the rest is light per pixel. Owner's PC (UHD 600, 1280x720, busy) on level 0, 2026-12-25: bedroom 12,
   street 16, home 16, harbor 18, night road 14 frames a second at 0.42 scale (before the dome, the lamp choice and the cheap glow: 7-11); Stonewater runs 9-13 there.
   2026-12-27, same PC: street 13, park 14, greenhouse 17, old man's room 18.
+  2026-12-27 after the graphics pass (traced light, repainted stone), same PC with nothing else running (Landing 240 frames a second): street 26 (at 0.53 scale),
+  home 25, harbor 29, night road 22, greenhouse 22. With another game running beside it (Landing 127, as in the older numbers): 12, 17, 17, 13, 14. **Read the
+  Landing's number first**: it says how busy the PC was, and only runs with the same Landing number can be compared.
 - **Marks on a body go on the skin picture (UV), never on a point in space**: Godot bends the body before the shader runs, so `VERTEX` is already posed and a
   mark placed at a resting point slides off as soon as she breathes (the bite marks were invisible for that reason). To follow a point of the body from code:
   `person.on_body(bone, resting_point)`; the mirror close-up aims at her marks with it on every frame (`_shot["aim"]`).
@@ -108,7 +115,8 @@ All the scripts below stop with REFUSED when they find `user://auth_session.json
 - `tools/reach_turned2.gd`: can everything be reached on foot, from every spawn. The park is closed on purpose: `THROUGH` names the things that set her
   down on the other side (the bent rail). A new place goes into its list.
 - `tools/turned2_play_shots.gd`: pictures of real play, HUD and all: `-- <out dir> <level> <scale, 0 = the game's own> [chapter[:turns] ...]`. Look at these, not only at the
-  bench: the bench has no lens, no dusk and draws at full size.
+  bench: the bench has no lens, no dusk and draws at full size. **After a look change compare with the live pack, same moments, several hours of the day, four directions**
+  (run the script with the live `.pck` laid over the PC build by `ProjectSettings.load_resource_pack`): only side by side did the dull morning and the pale skirt show.
 - `tools/turned2_bench.gd`: pictures of places (`area:<id>:<shot numbers>`), people, props at a quality level.
 - A test window needs `--rendering-method forward_plus --audio-driver Dummy` on this PC. `Prefs.test_level` >= 0 keeps tests off the player's choices.
 
