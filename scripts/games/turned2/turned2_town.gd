@@ -17,6 +17,7 @@ const BLACK := Color("191512")
 const GREEN := Color("1c3a30")
 const TEAL := Color("1d3b42")
 const WINE := Color("4a1a1c")
+const FOREST_SEED := -9171804944533414014   # where the dice stand when the forest is planted: the houses before it may change, the trees stay
 
 var a: Area
 var b
@@ -691,7 +692,7 @@ func _west_arch(x: float) -> void:
 	k.wall_lamp(Vector3(3.2, 2.7, 0.0), 0.9, 6.0)
 	k.wall_lamp(Vector3(8.8, 2.7, 0.0), 0.9, 6.0)
 	b.xf = keep
-	_ground("cobble", -14.0, -2.0, -3.0, 3.0)
+	_ground("cobble", x - 12.0, x, -3.0, 3.0)
 
 func _square() -> void:
 	_ground("cobble", 88.0, 125.0, -21.0, 21.0)
@@ -1082,7 +1083,6 @@ func height(x: float, z: float) -> float:
 func _night_road() -> void:
 	const GATE := 40.0
 	const END := 150.0
-	# the last street of the city: timber-framed houses
 	_ground("cobble", -5.0, GATE + 4.0, -3.6, 3.6)
 	for s in [-1.0, 1.0]:
 		_ground("flagstone", -5.0, GATE - 1.0, minf(s * 3.6, s * 5.6), maxf(s * 3.6, s * 5.6), 0.10, Color(0.85, 0.84, 0.80))
@@ -1090,18 +1090,7 @@ func _night_road() -> void:
 		b.use("ashlar", Color(0.55, 0.55, 0.53))
 		for i in 32:
 			b.box(Vector3(-5.0 + 1.25 * (i + 0.5), 0.05, s * 3.6), Vector3(1.23, 0.12, 0.2), 0.02)
-	var x := -5.0
-	for i in 6:
-		var w: float = [7.2, 6.4, 7.8, 6.8, 7.4, 7.0][i]
-		k.at(x, 0.1, -5.6)
-		_timber(w, i)
-		k.at(x + w, 0.1, 5.6, PI)
-		_timber(w, i + 3)
-		x += w
-	_home()
-	b.use("brick_brown", Color(0.6, 0.6, 0.6))
-	b.wall(Vector2(-5.0, 6.0), Vector2(-5.0, -6.0), 0, 7.0)
-	b.solid(Vector3(-5.2, 2, 0), Vector3(0.4, 5, 13))
+	_last_houses(-5.0)
 	for q in [[3.0, -3.9], [13.0, 3.9], [24.0, -3.9], [35.5, 3.9]]:
 		k.gas_lamp(Vector3(q[0], 0.1, q[1]))
 	b.prop("Barrel", Vector3(8.8, 0.1, -5.0), 0.3)
@@ -1154,57 +1143,42 @@ func _night_road() -> void:
 	a.bounds = AABB(Vector3(-4.6, -3, -14), Vector3(END + 12, 10, 28))
 	a.look = {"fog": 0.034, "mist": 0.055, "cover": 0.44, "wet": 0.65, "rain": 0.0, "leaves": 1.2, "wind": 0.9, "fog_night": Color("1b3640"), "exposure": 1.0, "night_exposure": 2.1, "moon": 1.9, "amb_out": 2.3}
 
-func _timber(w: float, i: int) -> void:
-	var gh := 2.9
-	var fh := 2.7
-	var lime: Color = [Color(0.86, 0.80, 0.68), Color(0.78, 0.74, 0.66), Color(0.82, 0.72, 0.58)][i % 3]
-	b.use("rubble", Color(0.85, 0.85, 0.82))
-	var dx := w * (0.28 if i % 2 == 0 else 0.7)
-	var wx := w * (0.70 if i % 2 == 0 else 0.3)
-	b.blocks_sun = true
-	b.wall(Vector2(0, 0), Vector2(w, 0), 0, gh, [[dx - 0.5, dx + 0.5, 0, 2.2], [wx - 0.75, wx + 0.75, 1.0, 2.2]], 0.18)
-	b.use("plaster" if i % 3 == 1 else "limewash", lime)
-	var o := 0.45                                              # the upper floor leans out over the street
-	b.wall(Vector2(0, o), Vector2(w, o), gh, gh + fh, [[w * 0.28 - 0.5, w * 0.28 + 0.5, 0.75, 1.95], [w * 0.72 - 0.5, w * 0.72 + 0.5, 0.75, 1.95]], 0.12, 1.0)
-	b.wall(Vector2(w, 0), Vector2(w, -7), 0, gh + fh)
-	b.wall(Vector2(0, -7), Vector2(0, 0), 0, gh + fh)
-	b.wall(Vector2(w, o), Vector2(w, 0), gh, gh + fh)
-	b.wall(Vector2(0, 0), Vector2(0, o), gh, gh + fh)
-	var top := gh + fh
-	var rh := w * 0.52
-	b.poly([Vector3(0, top, o), Vector3(w, top, o), Vector3(w * 0.5, top + rh, o)])
-	b.use("slate", Color(0.9, 0.86, 0.84))
-	b.quad(Vector3(-0.35, top - 0.32, -7), Vector3(-0.35, top - 0.32, o + 0.45), Vector3(w * 0.5, top + rh + 0.12, o + 0.45), Vector3(w * 0.5, top + rh + 0.12, -7))
-	b.quad(Vector3(w + 0.35, top - 0.32, o + 0.45), Vector3(w + 0.35, top - 0.32, -7), Vector3(w * 0.5, top + rh + 0.12, -7), Vector3(w * 0.5, top + rh + 0.12, o + 0.45))
-	b.blocks_sun = false
-	var beam := Color(0.20, 0.14, 0.10)
-	b.use("varnish", beam)
-	b.box(Vector3(w * 0.5, gh - 0.02, o * 0.5), Vector3(w, 0.10, o + 0.10), 0.0)
-	b.box(Vector3(w * 0.5, gh + 0.10, o + 0.02), Vector3(w + 0.1, 0.24, 0.14), 0.02)
-	b.box(Vector3(w * 0.5, top - 0.10, o + 0.02), Vector3(w + 0.1, 0.22, 0.12), 0.02)
-	b.box(Vector3(w * 0.5, gh + 0.66, o + 0.02), Vector3(w, 0.13, 0.08), 0.01)
-	for j in 6:
-		var px := lerpf(0.10, w - 0.10, j / 5.0)
-		b.box(Vector3(px, gh + fh * 0.5, o + 0.02), Vector3(0.17, fh, 0.09), 0.015)
-		if j < 5 and j in [0, 2, 4]:
-			b.box(Vector3(px + w * 0.09, gh + 0.38, o + 0.018), Vector3(0.12, 0.72, 0.07), 0.01, Basis(Vector3(0, 0, 1), 0.9 if j == 0 else -0.9))
-	for s in [-1.0, 1.0]:
-		b.box(Vector3(w * 0.5 + s * w * 0.25, top + rh * 0.5, o + 0.40), Vector3(sqrt(rh * rh + w * w * 0.25) + 0.5, 0.24, 0.08), 0.02, Basis(Vector3(0, 0, 1), -s * atan2(rh, w * 0.5)))
-	b.box(Vector3(w * 0.5, top + rh * 0.36, o + 0.02), Vector3(w * 0.62, 0.15, 0.07), 0.01)
-	b.box(Vector3(w * 0.5, top + rh * 0.42, o + 0.02), Vector3(0.16, rh * 0.84, 0.07), 0.01)
-	for q in [w * 0.28, w * 0.72]:
-		k.sash(q, gh + 0.75, 1.0, 1.2, Color(0.34, 0.26, 0.20), o - 0.08, 3)
-		b.use("varnish", beam)
-		b.box(Vector3(q, gh + 0.70, o + 0.08), Vector3(1.2, 0.08, 0.20), 0.01)
-	k.sash(wx, 1.0, 1.5, 1.2, Color(0.34, 0.26, 0.20), -0.12, 4)
-	b.use("ashlar", Color(0.7, 0.7, 0.68))
-	b.box(Vector3(wx, 0.95, 0.05), Vector3(1.75, 0.12, 0.2), 0.02)
-	k.door(dx, 0, 1.0, 2.2, [Color("2a1a14"), Color("1c2f2c"), Color("3a1a16")][i % 3], -0.14, false)
-	b.use("varnish", beam)
-	b.box(Vector3(dx, 2.28, 0.05), Vector3(1.35, 0.18, 0.16), 0.02)
-	if i % 2 == 0:
-		k.chimney(w * 0.8, top + rh * 0.35, -3.0)
-	b.solid(Vector3(w * 0.5, 3, -3.5), Vector3(w, 6, 7))
+## The last street of the city: brick and stone town houses, tall on the city's side, low in front of the gate.
+func _last_houses(x0: float) -> void:
+	const SOOT := Color("b9ae9b")
+	var north := [
+		{"w": 7.2, "floors": 3, "layer": "brick_brown", "tint": Color(0.95, 0.88, 0.84), "cols": 3, "door": 0, "hood": "hood", "roof": "mansard", "door_paint": GREEN},
+		{"w": 6.4, "floors": 3, "layer": "ashlar", "tint": Color(0.84, 0.83, 0.80), "cols": 2, "door": 1, "hood": "flat", "roof": "parapet", "door_paint": BLACK},
+		{"w": 7.8, "floors": 3, "layer": "brick_red", "tint": Color(0.84, 0.76, 0.75), "cols": 3, "door": 2, "hood": "brick", "roof": "mansard", "door_paint": Color("20343a")},
+		{"w": 6.8, "floors": 2, "layer": "brick_brown", "cols": 2, "door": 0, "hood": "hood", "roof": "mansard", "door_paint": WINE},
+		{"w": 7.4, "floors": 2, "layer": "brick_red", "cols": 3, "door": 2, "hood": "flat", "roof": "gable", "door_paint": GREEN, "shut": Color("223a34")},
+		{"w": 7.0, "floors": 2, "layer": "ashlar", "tint": Color(0.88, 0.87, 0.83), "cols": 3, "door": 1, "hood": "pediment", "roof": "parapet", "door_paint": Color("20343a")}]
+	var south := [
+		{"w": 7.2, "floors": 3, "layer": "ashlar", "tint": Color(0.86, 0.85, 0.82), "cols": 3, "door": 1, "hood": "hood", "roof": "parapet", "door_paint": WINE},
+		{"w": 6.4, "floors": 3, "layer": "brick_red", "cols": 2, "door": 0, "hood": "flat", "roof": "mansard", "door_paint": BLACK, "shut": Color("3a2420")},
+		{"w": 7.8, "floors": 2, "layer": "brick_brown", "tint": Color(1.05, 0.98, 0.92), "cols": 3, "door": 1, "hood": "brick", "roof": "gable", "door_paint": GREEN},
+		{"w": 6.8, "floors": 2, "layer": "ashlar", "tint": Color(0.82, 0.81, 0.78), "cols": 2, "door": 0, "hood": "flat", "roof": "mansard", "door_paint": Color("20343a")},
+		{"w": 7.4, "floors": 2, "layer": "brick_red", "tint": Color(0.86, 0.80, 0.78), "cols": 3, "door": 0, "hood": "hood", "roof": "parapet", "door_paint": BLACK},
+		{"w": 7.0, "floors": 2, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "flat", "roof": "mansard", "door_paint": WINE}]
+	var x := x0
+	for i in 6:
+		for h in [north[i], south[i]]:
+			h.merge({"stone": SOOT, "rise": 0.32, "depth": 8.0})
+		k.at(x, 0.1, -5.6)
+		k.house(north[i])
+		x += north[i].w
+		k.at(x, 0.1, 5.6, PI)
+		k.house(south[i])
+	_home()
+	for s in [-1.0, 1.0]:                                      # garden walls from the last houses to the towers
+		var ends := [Vector2(x, s * 5.5), Vector2(x + 1.7, s * 5.5)]
+		b.use("brick_brown", Color(0.85, 0.80, 0.78))
+		b.wall(ends[0] if s < 0.0 else ends[1], ends[1] if s < 0.0 else ends[0], 0.0, 2.5)
+		b.use("ashlar", SOOT)
+		b.box(Vector3(x + 0.85, 2.55, s * 5.6), Vector3(1.7, 0.12, 0.40), 0.02)
+		b.solid(Vector3(x + 0.85, 1.3, s * 5.7), Vector3(1.7, 2.6, 0.4))
+	_west_arch(x0)                                             # the way she came
+	k.rng.state = FOREST_SEED
 
 func _city_gate(x: float) -> void:                              # two towers, a pointed arch, plain dark-red banners
 	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(x, 0, -9.0))
