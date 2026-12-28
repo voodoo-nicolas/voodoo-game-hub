@@ -8,6 +8,7 @@ extends RefCounted
 const Tracks = preload("res://scripts/games/throttle/throttle_tracks.gd")
 const Fx = preload("res://scripts/games/throttle/throttle_fx.gd")
 const Plants = preload("res://scripts/games/throttle/throttle_plants.gd")
+const Light = preload("res://scripts/games/throttle/throttle_light.gd")
 
 var w
 var l
@@ -214,6 +215,8 @@ func _desert() -> void:
 	_stones(2, 6.0, 90, 5.0, 60.0, 0.7, 1.9, 2.4, 1.0)
 	_grow(_shrubs(Color("a8964a"), 0.9), 2, 420, 0.0, 34.0, 0.5, 1.4, 1.0)
 	_grow(_ferns(Color("b9a24e"), 0.7), 1, 200, 0.0, 16.0, 0.6, 1.3, 1.0)
+	for k in 2:           # yucca: stiff grey-green blades in a ball
+		w._place(Plants.grass(71 + k, 1.25, 0.95, [10, 14, 18][w.quality], Color("7d9a62").darkened(dim)), null, _spots(110, 0.5, 45.0, 0.7, 1.5, 0.8, {"sink": 0.05}), w._leaf_mat)
 	_meadow(1500, 0.45, Color("d0ac58"), [], 20.0)
 	_put(["CommonTree_Dead_2"], 5.0, 40, 2.0, 50.0, 0.7, 1.2, 0.5)
 	if tr.id != "dunes":
@@ -798,20 +801,68 @@ func _closest(p: Vector3) -> int:
 	return best
 
 ## Tall thin towers of banded rock.
+## Rock turned on a lathe: `rings` = [height, radius, colour of the bed above it] from the foot up. Fluted and dented by
+## its seed so that no two sides are alike; closed with a flat top.
+func _lathe(rings: Array, seg: int, seed_: int, dent: float = 0.15) -> ArrayMesh:
+	var r2 := RandomNumberGenerator.new()
+	r2.seed = seed_
+	var ph := [r2.randf() * TAU, r2.randf() * TAU, r2.randf() * TAU]
+	var lean := Vector2(r2.randf_range(-0.05, 0.05), r2.randf_range(-0.05, 0.05))
+	var n := rings.size()
+	var pts: Array = []
+	for q in rings:
+		var row := PackedVector3Array()
+		var y: float = q[0]
+		var jit := r2.randf_range(-0.04, 0.04)
+		for s in seg:
+			var a := TAU * s / seg
+			var k := 1.0 + jit + dent * (0.55 * sin(a * 3.0 + ph[0] + y * 0.13) + 0.3 * sin(a * 5.0 + ph[1] - y * 0.21) + 0.15 * sin(a * 9.0 + ph[2]))
+			row.append(Vector3(cos(a) * float(q[1]) * k + lean.x * y, y, sin(a) * float(q[1]) * k + lean.y * y))
+		pts.append(row)
+	var st: SurfaceTool = w.new_st()
+	for i in n - 1:
+		for s in seg:
+			var s1 := (s + 1) % seg
+			for c in [[i, s], [i, s1], [i + 1, s1], [i, s], [i + 1, s1], [i + 1, s]]:
+				var ri: int = c[0]
+				var si: int = c[1]
+				var around: Vector3 = pts[ri][(si + 1) % seg] - pts[ri][(si + seg - 1) % seg]
+				var rise: Vector3 = pts[mini(ri + 1, n - 1)][si] - pts[maxi(ri - 1, 0)][si]
+				st.set_color(rings[i][2])
+				st.set_normal(rise.cross(around).normalized())
+				st.add_vertex(pts[ri][si])
+	var top := Vector3(lean.x, 1.0, lean.y) * float(rings[n - 1][0])
+	for s in seg:
+		for v in [top, pts[n - 1][(s + 1) % seg], pts[n - 1][s]]:
+			st.set_color((rings[n - 1][2] as Color).lightened(0.1))
+			st.set_normal(Vector3.UP)
+			st.add_vertex(v)
+	return st.commit()
+
+## The desert's towers of rock: a wide foot of fallen stone, a waist the wind has eaten, a harder cap left hanging over
+## it. The beds lie in the same order in every one, as they would.
 func _pillars() -> void:
-	for v in 2:
-		var st: SurfaceTool = w.new_st()
-		var r2 := RandomNumberGenerator.new()
-		r2.seed = 5 + v
-		var y := -2.0
-		var r := 4.4
-		for k in 9:
-			var h := r2.randf_range(1.5, 3.2)
-			var nr := r * r2.randf_range(0.82, 1.06)
-			w.cyl(st, Transform3D(Basis(Vector3.UP, r2.randf()), Vector3(r2.randf_range(-0.3, 0.3), y, r2.randf_range(-0.3, 0.3))), r, nr, h, (w.pal.rock1 as Color).lerp(w.pal.rock2, 0.5 + 0.5 * sin(k * 2.1)).darkened(dim), 9)
-			y += h
-			r = nr
-		w._place(st, null, _spots(14, 12.0, 90.0, 0.7, 1.6, 0.8, {"close": false}))
+	var r1: Color = (w.pal.rock1 as Color).darkened(dim + 0.1)
+	var r2c: Color = (w.pal.rock2 as Color).darkened(dim)
+	var beds: Array = [r1, r2c, r1.lerp((w.pal.g2 as Color).darkened(dim), 0.22).darkened(0.08), r2c.darkened(0.2), r1.darkened(0.1)]
+	var order := [1, 0, 3, 0, 1, 2, 0, 4, 1, 0, 3, 2, 0, 1, 4, 0, 2]
+	# how many, radius of the foot, height, the waist and the cap as shares of the foot, how near the trail
+	var kinds := [[7, 6.2, 25.0, 0.5, 0.66, 16.0], [6, 4.4, 33.0, 0.42, 0.56, 14.0], [6, 12.5, 16.0, 0.8, 0.86, 30.0], [6, 7.6, 20.0, 0.45, 0.76, 18.0]]
+	for v in kinds.size():
+		var kind: Array = kinds[v]
+		var rr := RandomNumberGenerator.new()
+		rr.seed = 5 + v
+		var rings: Array = []
+		var steps := 16
+		var y := -2.5
+		for k in steps + 1:
+			var u := k / float(steps)
+			var r := lerpf(1.0, float(kind[3]), smoothstep(0.08, 0.72, u)) + 0.4 * (1.0 - smoothstep(0.0, 0.16, u))
+			if u > 0.78:
+				r = lerpf(r, float(kind[4]), smoothstep(0.78, 0.84, u)) * (1.0 - 0.3 * smoothstep(0.93, 1.0, u))
+			rings.append([y, float(kind[1]) * r * rr.randf_range(0.93, 1.07), beds[order[k]]])
+			y += (float(kind[2]) + 2.5) / steps * rr.randf_range(0.6, 1.4)
+		w._place(_lathe(rings, 13, 40 + v), null, _spots(int(kind[0]), float(kind[5]), 95.0, 0.7, 1.45, 0.8, {"close": false}), w._stone_mat, _lathe(rings, 7, 40 + v), 10)
 
 func _spires() -> void:
 	var st: SurfaceTool = w.new_st()
@@ -922,6 +973,7 @@ func _arena() -> void:
 	var gl: SurfaceTool = w.new_st()
 	var rows := 11
 	var seats: Array = []
+	var cr: SurfaceTool = w.new_st()
 	for side in 4:
 		var b := Basis(Vector3.UP, side * PI / 2.0)           # +z of the side looks into the ring
 		var along := half.x if side % 2 == 0 else half.y
@@ -935,6 +987,14 @@ func _arena() -> void:
 			w.box(st, Transform3D(b, c + b * Vector3((k - (ads - 1) / 2.0) * 12.0, 1.25, 0.58)), Vector3(10.5, 1.3, 0.05), [Color("ff5a1a"), Color("1766d8"), Color("f4f4f4"), Color("ffc81e")][k % 4].darkened(0.25))
 		for r in rows:
 			w.box(st, Transform3D(b, c + b * Vector3(0, 1.2 + r * 0.85, -1.2 - r * 1.35)), Vector3(len_, 1.7 + r * 1.7, 1.4), [Color("2a3048"), Color("232840")][r % 2])
+			if r > 0:       # the house is full: people painted on the step behind each row (Fx.CROWD)
+				var ry := 2.05 + (r - 1) * 1.7
+				var cq := [[-len_ / 2.0, 0.0], [len_ / 2.0, 0.0], [len_ / 2.0, 1.0], [-len_ / 2.0, 1.0]]
+				for e in [0, 1, 2, 0, 2, 3]:
+					cr.set_uv(Vector2(float(cq[e][0]) + len_ / 2.0, float(cq[e][1])))
+					cr.set_uv2(Vector2(r + side * 13.0, 0.0))
+					cr.set_normal(b * Vector3(0, 0, 1))
+					cr.add_vertex(c + b * Vector3(float(cq[e][0]), ry + 1.7 * float(cq[e][1]), -0.46 - r * 1.35))
 			var shown := r % 2 == 0 if w.quality == 2 else r % 4 == 0
 			if shown:
 				for x in range(int(-along + 2), int(along), 7):
@@ -950,6 +1010,11 @@ func _arena() -> void:
 		w.word("THROTTLE", Transform3D(b, c + b * Vector3(0, top + 3.6, -rows * 1.35 + 6.4)), 2.6, Color("ffb52e"))
 	w._mesh(st, w._lit)
 	w._mesh(gl, w._glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var crowd := MeshInstance3D.new()
+	crowd.mesh = cr.commit()
+	crowd.material_override = Fx.crowd_material(dim)
+	crowd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	w._root.add_child(crowd)
 	for g in 3:
 		var pair: Array = Fx.keep("seats|%d" % g, Fx._people.bind(w, 6, 191 + g, 0.12, false))
 		var mine: Array = []
@@ -972,6 +1037,34 @@ func _arena() -> void:
 		w.rbox(cube, w.at(0, 1.5, 0), Vector3(3.2, 3.2, 3.2), c3.darkened(dim * 0.5), 0.5)
 		w.rbox(cube, w.at(0, 1.5, 0), Vector3(3.3, 0.7, 3.3), Color("f4f4f4").darkened(dim * 0.5), 0.12)
 		w._place(cube, null, _spots(9, 4.0, 30.0, 0.8, 1.2, 9.0, {"close": false, "sink": 0.0}))
+	# feather flags along the course, towers of lamps on the infield
+	for c4 in [Color("ff5a1a"), Color("1f7bff"), Color("ffd23f")]:
+		var fl: SurfaceTool = w.new_st()
+		_feather(fl, c4)
+		w._place(fl, null, _spots(16, 1.6, 6.0, 0.9, 1.2, 9.0, {"sink": 0.0}))
+	var tw: SurfaceTool = w.new_st()
+	var tg: SurfaceTool = w.new_st()
+	var steel := Color("5a627c").darkened(dim)
+	var legs := [Vector3(-0.45, 0, -0.45), Vector3(0.45, 0, -0.45), Vector3(0.45, 0, 0.45), Vector3(-0.45, 0, 0.45)]
+	for f in 4:
+		w.rod(tw, legs[f] + Vector3(0, -0.3, 0), legs[f] + Vector3(0, 11.0, 0), 0.06, steel, 5)
+		for k in 8:
+			w.rod(tw, legs[f] + Vector3(0, 0.4 + k * 1.3, 0), legs[(f + 1) % 4] + Vector3(0, 1.7 + k * 1.3, 0), 0.035, steel, 4)
+	w.box(tw, w.at(0, 11.25, 0), Vector3(3.6, 0.3, 0.5), Color("2a3048").darkened(dim))
+	for a in 4:
+		for s in [-1.0, 1.0]:
+			w.ball(tg, Transform3D(Basis.from_scale(Vector3(1, 1, 0.5)), Vector3(-1.2 + a * 0.8, 11.25, s * 0.3)), 0.3, Color(1.0, 0.96, 0.85), 8, 5)
+	w._place(tw, tg, _spots(7, 9.0, 34.0, 1.0, 1.0, 9.0, {"close": false, "sink": 0.0}))
+	var flare_mat := StandardMaterial3D.new()        # the glare of the big lamps
+	flare_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flare_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	flare_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	flare_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	flare_mat.albedo_texture = Light._glare("sun")
+	flare_mat.albedo_color = Color(1.0, 0.95, 0.84) * (1.5 if not w._voodoo() else 0.5)
+	flare_mat.disable_fog = true
+	var flare_mesh := QuadMesh.new()
+	flare_mesh.size = Vector2(46.0, 46.0)
 	# floodlights in the corners
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
@@ -986,3 +1079,9 @@ func _arena() -> void:
 			var look := Transform3D(Basis.looking_at(Vector3(sx, 0.35, sz).normalized(), Vector3.UP), p)
 			w._mesh(t, w._lit).transform = look
 			w._mesh(g, w._glow).transform = look
+			var flare := MeshInstance3D.new()
+			flare.mesh = flare_mesh
+			flare.material_override = flare_mat
+			flare.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			flare.position = look * Vector3(0, 36.0, 1.2)
+			w._root.add_child(flare)

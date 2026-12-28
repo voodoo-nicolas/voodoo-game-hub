@@ -21,7 +21,7 @@ const THEMES := {
 		"g1": Color("3f7f2c"), "g2": Color("6f9c38"), "rock1": Color("968d80"), "rock2": Color("625b52"), "dirt": Color("7d5835"), "snow": Color("f4f8ff"), "snow_from": 9999.0,
 		"bands": 0.0, "kind": 2, "glow": 0.0, "trail": Color("b07e4e"), "mud": Color("4b301b"), "sand": Color("cfa765"), "water": Color("1f6f86")},
 	"desert": {"sky": Color("2f8fd6"), "hz": Color("f9d9a2"), "sun": Color("ffedcc"), "sun_e": 1.45, "high": 33.0, "fog": Color("f3cf9c"), "fog_d": 0.0015,
-		"g1": Color("cf8a48"), "g2": Color("e0a862"), "rock1": Color("c8643a"), "rock2": Color("8f3f28"), "dirt": Color("b96f3c"), "snow": Color("f4f8ff"), "snow_from": 9999.0,
+		"g1": Color("d8a460"), "g2": Color("edca8e"), "rock1": Color("c8643a"), "rock2": Color("8f3f28"), "dirt": Color("b96f3c"), "snow": Color("f4f8ff"), "snow_from": 9999.0,
 		"bands": 1.0, "kind": 1, "glow": 0.0, "trail": Color("cc8450"), "mud": Color("6a3a20"), "sand": Color("ecc07a"), "water": Color("2a8f8c")},
 	"jungle": {"sky": Color("5a9cc4"), "hz": Color("dcebd0"), "sun": Color("fff3d0"), "sun_e": 1.2, "high": 42.0, "fog": Color("cfe2c4"), "fog_d": 0.0042,
 		"g1": Color("28702a"), "g2": Color("4f9232"), "rock1": Color("77806a"), "rock2": Color("474f42"), "dirt": Color("5f3f24"), "snow": Color("f4f8ff"), "snow_from": 9999.0,
@@ -36,7 +36,7 @@ const THEMES := {
 		"g1": Color("6b6a2a"), "g2": Color("a8853a"), "rock1": Color("8e8f94"), "rock2": Color("53555c"), "dirt": Color("6d4c30"), "snow": Color("f2f6ff"), "snow_from": 9999.0,
 		"bands": 0.12, "kind": 2, "glow": 0.0, "trail": Color("93693f"), "mud": Color("3c2718"), "sand": Color("b99a62"), "water": Color("245a68")},
 	"arena": {"sky": Color("060918"), "hz": Color("1c2550"), "sun": Color("f0f3ff"), "sun_e": 1.15, "high": 58.0, "fog": Color("1a2348"), "fog_d": 0.0012,
-		"g1": Color("5c4632"), "g2": Color("6b5038"), "rock1": Color("8a6a4a"), "rock2": Color("5a4030"), "dirt": Color("664a32"), "snow": Color("f4f8ff"), "snow_from": 9999.0,
+		"g1": Color("7a5c40"), "g2": Color("90704c"), "rock1": Color("8a6a4a"), "rock2": Color("5a4030"), "dirt": Color("7a5a3c"), "snow": Color("f4f8ff"), "snow_from": 9999.0,
 		"bands": 0.0, "kind": 0, "glow": 0.0, "trail": Color("bd8550"), "mud": Color("40281a"), "sand": Color("d8ac6c"), "water": Color("1f6f86")},
 }
 const GHOST := 100          # ids from here on belong to ghosts

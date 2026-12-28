@@ -123,7 +123,7 @@ maker, race or rider is ever named.
 - 18 of the old scenery models in `games/throttle/models/` are no longer used (the plants replaced them); still in the pack.
 - Not hand-played, not phone-tested.
 
-## After pack v4: far mountains and river banks (2026-12-28, not published)
+## Pack v5: far mountains and river banks (2026-12-28)
 
 - **The ground draws its own haze** (`haze()` in `throttle_land.gd` COMMON, written to `FOG` by the land and trail shaders; uniforms `fog_col`, `fog_far`, `fog_d` from the palette). The plain fog painted every far slope in one flat colour, so nothing drawn on a mountain showed. The ground's haze matches the plain fog close by, never goes past 56 %, and turns towards the sky's colour with distance. Trees and scenery keep the plain fog.
 - **Far slopes**: trees on them as colour (`WOODS` per country, uniforms `wood`, `wooded`, `wood_top` = tree line; only where vertex alpha says "far from the trail": alpha = 1 - far), long gullies down the rock that are still readable a kilometre off, a sharper snow line. The backdrop rings (`HILL_SHADER` in `throttle_fx.gd`) have woods up their foot (`wood`, `wood_to`).
@@ -131,3 +131,11 @@ maker, race or rider is ever named.
 - Review pictures: `look_throttle.gd -- <out> land:<courses> [far] [water] [weak]` (four views of the horizon from 16 m above a third of the way round, then each water from its bank).
 - Lava (same day): its banks and the ends of a stream cool to a dark crust with a torn edge (`tear`, `tail` in `LAVA_SHADER`), and on quality 1 and 2 it reads the depth picture as the water does. Where a bank in front hides the lava, the straight line left is the bank's own outline.
 - Not done: the ground grid beside the water is as coarse as before (6-8 m), only hidden better; frame cost on quality 1 measured about 5 % up on this PC in a hidden window, not on the owner's PC or a phone.
+
+## After pack v5: desert and arena (owner 2026-12-28 "make the desert and arena look better", not published)
+- **Desert towers** (`scenery._pillars`, new `_lathe`): four shapes turned on a lathe (wide foot, eaten waist, overhanging cap), fluted by their seed, one colour per bed of stone in the same order in every tower, drawn with the stone material. Replaces the stacks of plain tins. `_lathe(rings, seg, seed)` is free for other countries.
+- **Desert ground** (`land.COMMON`, only where `bands` >= 0.9): sand lies further up the foot of every wall, the walls get level beds with a paler and a darker one, dunes get wind lines read from further off. Palette `g1`/`g2` paler so the red rock stands out. Yucca (`Plants.grass`, stiff blades) among the cacti.
+- **Arena crowd** (`Fx.CROWD`, `Fx.crowd_material`): one flat face on the step behind each row of the stands, people painted by the shader (two rows deep, some bobbing, camera flashes, one flat colour when far). One mesh and one draw call for all four stands; the modelled people on some rows stay.
+- **Arena lights**: glare on the four big lamp banks (`Light._glare("sun")`, billboard), eight searchlights on the roofs that sweep the sky (`Light.SWEEP`, not on quality 0), seven lamp towers and feather flags on the infield. The floor is lighter, raked and watered in patches (`groom` uniform, arena only).
+- Checked on courses 3, 4, 5, 19, 20 (desert) and 14, 26 (arena) at quality 2, on 4 / 14 at quality 1 and 3 / 14 at quality 0, and in Skull mode. Frame time at quality 1 "weak" in a hidden window: no difference outside the noise (45-79 ms new, 36-92 ms old).
+- Not done: the cacti are still the library models; no fireworks; the stands' roof and walls are as before.

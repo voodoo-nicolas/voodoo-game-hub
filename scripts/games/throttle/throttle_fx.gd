@@ -65,6 +65,52 @@ void fragment() {
 }
 """
 
+## A full house for the price of one flat face: people painted on the step behind each row of an arena's stand. Each
+## is a head and shoulders in their own colours, some bob up and down, now and then a camera flashes.
+## UV.x = metres along the stand, UV.y = 0 at the seat .. 1 at the next row's feet, UV2.x = which row.
+const CROWD := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+uniform vec3 seat : source_color = vec3(0.07, 0.08, 0.14);
+uniform float lit = 0.8;
+float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// one row of people: xy = where on the step (metres along, metres up), row = which row. rgb + how much of them is there
+vec4 folk(vec2 at, float row, float shade) {
+	float cell = at.x / 0.56;
+	vec2 key = vec2(floor(cell), row);
+	float who = h1(key);
+	float up = 0.09 * step(0.45, h1(key + 9.0)) * max(0.0, sin(TIME * (2.5 + 3.0 * h1(key + 3.1)) + who * 40.0));
+	vec2 m = vec2((fract(cell) - 0.5) * 0.56, at.y - up - 0.1 * (h1(key + 4.4) - 0.5));
+	float body = (1.0 - smoothstep(0.24, 0.29, abs(m.x) + max(m.y - 0.6, 0.0) * 0.7)) * (1.0 - smoothstep(0.84, 0.88, m.y));
+	float head = 1.0 - smoothstep(0.115, 0.14, length(m - vec2(0.0, 1.0)));
+	vec3 shirt = 0.5 + 0.45 * cos(6.2832 * (h1(key + 1.7) + vec3(0.0, 0.33, 0.67)));
+	shirt = mix(shirt, vec3(0.55, 0.52, 0.5), 0.45);                // a crowd is mostly ordinary coats
+	shirt = mix(shirt, vec3(h1(key + 5.3) > 0.5 ? 0.85 : 0.1), step(0.55, h1(key + 7.9)));
+	vec3 skin = mix(vec3(0.9, 0.7, 0.55), vec3(0.4, 0.26, 0.18), h1(key + 2.3));
+	vec3 hair = mix(vec3(0.08, 0.06, 0.05), vec3(0.6, 0.45, 0.2), step(0.7, h1(key + 6.1)) * h1(key + 8.2));
+	skin = mix(skin, hair, step(1.04, m.y) * step(0.3, h1(key + 11.0)));       // hair, or a cap in the colour of the shirt
+	float here = step(who, 0.95);
+	float flash = step(0.9988, h1(key + floor(TIME * 7.0) * 0.371)) * here * (1.0 - smoothstep(0.0, 0.3, length(m - vec2(0.0, 0.95))));
+	return vec4(mix(shirt, skin, head) * shade + vec3(2.6, 2.6, 2.3) * flash, max(body, head) * here + flash);
+}
+void fragment() {
+	vec2 at = vec2(UV.x, UV.y * 1.7);
+	vec4 back = folk(at + vec2(0.28, -0.42), UV2.x + 0.5, lit * 0.62);     // the row behind looks over their shoulders
+	vec4 front = folk(at, UV2.x, lit);
+	vec3 col = mix(seat, back.rgb, min(back.a, 1.0));
+	col = mix(col, front.rgb, min(front.a, 1.0));
+	// far off a person is smaller than a dot: the stand goes over into the colour of them all
+	float far = smoothstep(0.3, 1.1, fwidth(at.x / 0.56));
+	ALBEDO = mix(col, mix(seat, vec3(0.42, 0.39, 0.4) * lit, 0.75), far);
+}
+"""
+
+static func crowd_material(dim: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = _shader(CROWD)
+	m.set_shader_parameter("lit", 0.62 * (1.0 - dim))
+	return m
+
 ## Rock with grain in it, and what the country lays on top of it.
 static func stone_material(w) -> ShaderMaterial:
 	var m := ShaderMaterial.new()

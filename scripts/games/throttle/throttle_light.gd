@@ -304,6 +304,60 @@ func _show() -> void:
 		m.distance_fade_min_distance = 5.0
 		m.distance_fade_max_distance = 16.0
 		_many(bm, m, beams[q], 160.0)
+	# searchlights on the roofs of the stands
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for p in tr.pos:
+		lo = lo.min(Vector2(p.x, p.z))
+		hi = hi.max(Vector2(p.x, p.z))
+	var mid := (lo + hi) / 2.0
+	var half := (hi - lo) / 2.0 + Vector2(38.0, 38.0)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for turn in 2:                       # two faces crossed: seen from any side
+		var side := Vector3(3.5, 0, 0) if turn == 0 else Vector3(0, 0, 3.5)
+		for e in [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]:
+			st.set_uv(Vector2(0.5 + 0.5 * e[0], 0.3 + 0.7 * e[1]))
+			st.add_vertex(side * float(e[0]) * (1.0 + 2.2 * e[1]) + Vector3(0, 140.0 * e[1], 0))
+	var beam := st.commit()
+	var nth := 0
+	for sx in [-1.0, 0.0, 1.0] if w.quality > 0 else []:
+		for sz in [-1.0, 0.0, 1.0]:
+			if sx == 0.0 and sz == 0.0:
+				continue
+			var sm := ShaderMaterial.new()
+			sm.shader = Fx._shader(SWEEP)
+			sm.set_shader_parameter("tint", Color(tints[nth % 3], 0.13))
+			sm.set_shader_parameter("phase", nth * 1.9)
+			sm.set_shader_parameter("glare", _glare("shaft"))
+			var mi := MeshInstance3D.new()
+			mi.mesh = beam
+			mi.material_override = sm
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.extra_cull_margin = 150.0
+			mi.position = Vector3(mid.x + sx * half.x, float(tr.base[0]) + 27.0, mid.y + sz * half.y)
+			w._root.add_child(mi)
+			nth += 1
+
+## A searchlight on the roof of the arena: a beam that swings slowly over the sky, each to its own beat.
+const SWEEP := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_add, depth_draw_never, fog_disabled, shadows_disabled;
+uniform vec4 tint : source_color;
+uniform float phase = 0.0;
+uniform sampler2D glare : filter_linear_mipmap, repeat_disable;
+void vertex() {
+	float a = 0.5 * sin(TIME * 0.31 + phase);
+	float b = 0.4 * sin(TIME * 0.23 + phase * 1.7 + 1.0);
+	vec3 v = VERTEX;
+	v = vec3(v.x * cos(a) - v.y * sin(a), v.x * sin(a) + v.y * cos(a), v.z);
+	VERTEX = vec3(v.x, v.y * cos(b) - v.z * sin(b), v.y * sin(b) + v.z * cos(b));
+}
+void fragment() {
+	ALBEDO = tint.rgb;
+	ALPHA = texture(glare, UV).r * tint.a;
+}
+"""
 
 const AURORA := """
 shader_type spatial;

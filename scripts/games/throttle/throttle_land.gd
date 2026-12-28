@@ -38,6 +38,7 @@ uniform float snow_from = 9999.0;
 uniform float bands = 0.0;
 uniform int kind = 0;            // what grows: 1 sand, 2 grass, 3 snow, 0 bare
 uniform float glow = 0.0;        // cracks of fire in the ground
+uniform float groom = 0.0;       // an arena floor: raked and watered
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D stones : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 wood : source_color = vec3(0.1, 0.25, 0.14);      // the far slopes, where trees stand on them
@@ -80,11 +81,17 @@ vec3 country(vec2 p, float y, vec3 nrm, float dirty, float px, out float fire) {
 		col *= 1.0 + near * (0.4 * blade - 0.1);
 	} else if (kind == 1) {
 		col *= 0.88 + 0.24 * d.b;
-		col *= 1.0 + near * 0.07 * sin(p.x * 4.1 + p.y * 2.3 + 5.0 * mid.g + 2.0 * sin(p.y * 0.7));
+		col *= 1.0 + near * 0.1 * sin(p.x * 4.1 + p.y * 2.3 + 5.0 * mid.g + 2.0 * sin(p.y * 0.7));
+		// the lines the wind draws over the dunes, read from further off than the ripples
+		col *= 1.0 + 0.075 * (1.0 - smoothstep(0.12, 0.7, px)) * sin(p.x * 0.52 + p.y * 0.83 + 7.0 * big.g + 1.5 * sin(p.y * 0.11));
 	} else if (kind == 3) {
 		col *= 0.93 + 0.12 * d.b;
 	} else {
 		col *= 0.66 + 0.62 * s.r;
+		if (groom > 0.0) {      // raked in long lines, darker where the water cart went
+			col *= 1.0 + groom * near * 0.1 * sin((p.x * 0.96 + p.y * 0.28) * 6.5 + 2.5 * mid.g);
+			col *= 1.0 - groom * 0.34 * smoothstep(0.4, 0.62, big.r * 0.55 + mid.r * 0.45);
+		}
 	}
 	// bare earth: beside the trail, and in worn patches
 	float bare = clamp(dirty * 1.25 + (mid.g - 0.55) * 0.9 - (1.0 - s.b) * 0.3, 0.0, 1.0) * step(0.001, dirty + 0.0);
@@ -100,10 +107,17 @@ vec3 country(vec2 p, float y, vec3 nrm, float dirty, float px, out float fire) {
 	float gully = smoothstep(0.36, 0.64, texture(stones, vec2((p.x + p.y) * 0.031 + big.g * 0.3, y * 0.0045 + (p.x - p.y) * 0.004)).r * 0.6 + texture(detail, vec2((p.x - p.y) * 0.013, y * 0.003)).g * 0.4);
 	float rib = texture(detail, vec2((p.x - p.y) * 0.0043, (p.x + p.y) * 0.0043 + y * 0.011)).g;
 	float off = smoothstep(0.05, 0.5, px);      // far off the fine grain is gone: the streaks carry the rock
-	float steep = smoothstep(0.2, 0.33, slope + (side2.g - 0.5) * 0.16 + (gully - 0.5) * 0.14 * off);
+	float table = step(0.9, bands);             // table land: sand lies up the foot of every wall
+	float steep = smoothstep(0.2 + 0.1 * table, 0.33 + 0.13 * table, slope + (side2.g - 0.5) * 0.16 + (gully - 0.5) * 0.14 * off);
 	vec3 rock = mix(rock2, rock1, clamp(0.5 + (side.r - 0.5) * 1.4 + (side2.g - 0.5) * 1.2, 0.0, 1.0));
 	rock *= mix(1.0, 0.56 + 0.72 * gully + 0.4 * (rib - 0.5), 0.3 + 0.7 * off);
 	rock *= 1.0 + bands * 0.17 * sin(y * 1.15 + side2.g * 3.0) + bands * 0.09 * sin(y * 3.7 + side2.r * 2.0);
+	if (table > 0.5) {          // beds of stone lying level: a pale one every so often, a dark one under it
+		float lay = y * 0.5 + side2.g * 1.8 + big.g * 2.4;
+		rock *= 1.0 + 0.2 * sin(lay * 2.3 + 1.0) * sin(lay * 0.9);
+		rock = mix(rock, mix(g2, rock1, 0.35), 0.5 * smoothstep(0.62, 0.85, sin(lay * 0.61 + 0.7)));
+		rock *= 1.0 - 0.3 * smoothstep(0.7, 0.9, sin(lay * 0.61 - 0.5));
+	}
 	if (wooded > 0.0) {         // trees on the far slopes: dark, ragged at the top, thinning out as it steepens
 		float stand = wooded * forest_k * smoothstep(0.30, 0.48, mid.g * 0.45 + big.r * 0.55 + 0.12 * gully) * (1.0 - smoothstep(0.5, 0.72, slope));
 		stand *= 1.0 - smoothstep(-9.0, 5.0, y - wood_top + (big.g - 0.5) * 30.0 + (gully - 0.5) * 12.0);
@@ -424,6 +438,7 @@ func _materials() -> void:
 		m.set_shader_parameter("bands", float(p.bands))
 		m.set_shader_parameter("kind", int(p.kind))
 		m.set_shader_parameter("glow", float(p.glow))
+		m.set_shader_parameter("groom", 1.0 if tr.theme == "arena" else 0.0)
 		m.set_shader_parameter("fog_col", p.fog)
 		m.set_shader_parameter("fog_far", (p.fog as Color).lerp(p.sky, 0.6).lerp(p.hz, 0.25))
 		m.set_shader_parameter("fog_d", float(p.fog_d))
