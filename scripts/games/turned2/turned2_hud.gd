@@ -137,7 +137,7 @@ func title_font() -> Font:
 
 func _exit_tree() -> void:
 	release_inputs()
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if Input.mouse_mode in [Input.MOUSE_MODE_CAPTURED, Input.MOUSE_MODE_HIDDEN]:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _touch_up() -> void:
@@ -152,21 +152,79 @@ func use_pad(p: Control) -> void:
 		"a": ["tn_a"], "b": ["tn_b"], "pause": ["tn_pause"], "info": ["tn_menu"],
 		"x": ["tn_run"], "lb": ["tn_run"], "ls": ["tn_run"],      # held: she runs (on a gamepad also LB, or the stick pressed in)
 	})
+	if "joy_map" in pad:
+		pad.joy_map = {"y": "map"}           # (Y is hidden on the screen, and a hidden part takes nothing from a gamepad either)
 	pad.set_state("info", {"icon": "menu"})
 	for part in ["y", "aim"]:
 		pad.set_hidden(part, true)           # (the free right half of the screen turns the camera)
 	for n in PAD_PARTS:
 		pad.set_hidden(PAD_PARTS[n], not _rv_target.get(n, false))
 	pad.button_pressed.connect(_on_pad_button)
+	# PLAY was pressed with the gamepad: it is one from the first moment, not only from the next button on
+	var c := _pointer()
+	if c != null and c.active() and pad.has_method("_set_joy"):
+		pad._joy_dev = c._dev
+		pad._set_joy(true)
+
+## The app's gamepad pointer (scripts/common/gamepad_cursor.gd), which works its menus; null on an app without one.
+func _pointer() -> Node:
+	var s := get_node_or_null("/root/Settings")
+	for c in s.get_children() if s != null else []:
+		if c.has_method("active") and c.has_method("_gamepad_owned_elsewhere"):
+			return c
+	return null
 
 func _on_pad_button(id: String) -> void:
+	if menu_open and hands() == "gamepad" and not world._card_open():
+		_journal.button(id)
+		return
 	match id:
 		"a": a_pressed.emit()
 		"b": b_pressed.emit()
-		"pause": pause_pressed.emit()
+		"pause":
+			var c := _pointer()
+			if c != null and "_back_down" in c:
+				c._back_down = true          # (app 0.53.0: the pointer took a Start still held for its own "back" and closed the menu again)
+			pause_pressed.emit()
 		"info": toggle_menu()
-		"y": toggle_map()
+		"y", "map": toggle_map()
 		"rs": zoomed.emit(0.0)
+
+const JOY_IDS := [[JOY_BUTTON_A, "a"], [JOY_BUTTON_B, "b"], [JOY_BUTTON_X, "x"], [JOY_BUTTON_Y, "map"], [JOY_BUTTON_START, "pause"],
+	[JOY_BUTTON_BACK, "info"], [JOY_BUTTON_LEFT_SHOULDER, "lb"], [JOY_BUTTON_LEFT_STICK, "ls"], [JOY_BUTTON_RIGHT_STICK, "rs"]]
+
+## Back from the pause menu: the button that closed it is still down, and must not also sneak, or pause again, in the game.
+func swallow_held() -> void:
+	if pad == null or not is_instance_valid(pad) or not pad.get("_joy_block") is Dictionary:
+		return
+	for q in JOY_IDS:
+		if Input.is_joy_button_pressed(pad._joy_dev, q[0]):
+			pad._joy_block[q[1]] = true
+
+var _joy_ms := 0                      # when the gamepad last did something
+var _mouse_way := 0.0
+
+## Who puts the gamepad down and takes the keyboard or the mouse is followed at once, not only at the next click.
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion and absf(event.axis_value) >= 0.2:
+		_joy_ms = Time.get_ticks_msec()
+		_mouse_way = 0.0
+		return
+	if hands() != "gamepad" or not pad.has_method("_set_joy") or event.has_meta("gamepad_cursor"):
+		return
+	var other := false
+	if event is InputEventKey:
+		other = event.pressed and not event.echo
+	elif event is InputEventScreenTouch or event is InputEventMouseButton:
+		other = event.pressed
+	elif event is InputEventMouseMotion and not _touch_seen and Time.get_ticks_msec() - _joy_ms > 500:      # (hiding the arrow moves it too)
+		_mouse_way += event.relative.length()
+		other = _mouse_way > 40.0
+	if other:
+		_mouse_way = 0.0
+		pad._set_joy(false)
+		if menu_open or closeup > 0.4:
+			pad.visible = false                # (the buttons of the screen lie under the notebook: this click is not for them)
 
 ## "keys", "touch" or "gamepad": how the player is playing now.
 func hands() -> String:
@@ -180,7 +238,10 @@ func on_keys() -> bool:
 	return hands() == "keys"
 
 func look_stick() -> Vector2:
-	if hands() != "gamepad" or menu_open:
+	return Vector2.ZERO if menu_open else right_stick()
+
+func right_stick() -> Vector2:
+	if hands() != "gamepad":
 		return Vector2.ZERO
 	var d: int = pad.get("_joy_dev") if pad.get("_joy_dev") != null else 0
 	var v := Vector2(Input.get_joy_axis(d, JOY_AXIS_RIGHT_X), Input.get_joy_axis(d, JOY_AXIS_RIGHT_Y))
@@ -399,12 +460,14 @@ func _tap(p: Vector2) -> void:
 		a_pressed.emit()
 
 func _tick_mouse() -> void:
-	var want: bool = capture_ok and world != null and world.wants_mouse() and hands() == "keys" and get_window().has_focus()
-	if want != mouse_look():
-		if want:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var to := Input.MOUSE_MODE_VISIBLE
+	if capture_ok and world != null and not world.kit_up and get_window().has_focus():
+		if hands() == "gamepad":
+			to = Input.MOUSE_MODE_HIDDEN       # no arrow stands in the picture
+		elif hands() == "keys" and world.wants_mouse():
+			to = Input.MOUSE_MODE_CAPTURED
+	if Input.mouse_mode != to and (to != Input.MOUSE_MODE_VISIBLE or Input.mouse_mode in [Input.MOUSE_MODE_CAPTURED, Input.MOUSE_MODE_HIDDEN]):
+		Input.mouse_mode = to
 
 # ---------------------------------------------------------------- the frame
 
@@ -462,7 +525,11 @@ func _process(dt: float) -> void:
 		pad.set_state("a", {"sub": verb, "enabled": a_active and a_label != "", "ring": a_active and a_label != "" and _dlg.is_empty()})
 		pad.set_state("b", {"ring": engine != null and engine.sneaking})
 		pad.set_state("x", {"sub": tr(Text.VERBS["run"])})
-		pad.visible = visible and not menu_open and closeup <= 0.4
+		# a gamepad's buttons are never drawn, and it keeps them in the notebook and before the mirror (else the app's pointer comes)
+		pad.visible = visible and (hands() == "gamepad" or not menu_open and closeup <= 0.4)
+		if _plain.get("hands", "") != hands():
+			_plain["hands"] = hands()
+			_dirty = true
 		pad.modulate.a = 1.0 if hands() != "keys" or pad_on_pc else 0.0
 	_place_prompt()
 	_tick_compass()
@@ -644,19 +711,21 @@ func _draw_mission(k: float, m: Vector4) -> void:
 	if t < 5.0:
 		_art.draw_rect(Rect2(at.x, at.y + 9 * k + _mission_h, longest * smoothstep(0.3, 1.4, t), 1.5 * k), Color(GOLD, a * (1.0 - smoothstep(3.5, 5.0, t))))
 
-## Top right: the sun or the moon with the hour, and on a PC the two keys.
+## Top right: the sun or the moon with the hour, and the keys (or the buttons of a gamepad) for the menu, the notebook and the map.
 func _draw_corner(k: float, m: Vector4) -> void:
-	var keys := hands() == "keys" and not pad_on_pc
+	var by_pad := hands() == "gamepad"
+	var keys := by_pad or hands() == "keys" and not pad_on_pc
 	var x := size.x - m.z - 6 * k
 	var y := m.y + 18 * k
 	if keys:
-		for q in [["Esc", 1.0], ["Tab", _rv["menu"]], ["M", _rv["menu"] if _journal.has_map() else 0.0]]:
+		var names: Array = ["Start", "View", "Y"] if by_pad else ["Esc", "Tab", "M"]
+		for q in [[names[0], 1.0], [names[1], _rv["menu"]], [names[2], _rv["menu"] if _journal.has_map() else 0.0]]:
 			if q[1] <= 0.0:
 				continue
 			var kf := _fs(16)
 			var w := _title_font.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, kf).x + 14 * k
 			var r := Rect2(x - w, y - 12 * k, w, 24 * k)
-			var hot: float = clampf(_note_t, 0.0, 1.0) if q[0] == "Tab" else 0.0
+			var hot: float = clampf(_note_t, 0.0, 1.0) if q[0] == names[1] else 0.0
 			_art.draw_rect(r, Color(INK, 0.55).lerp(GOLD, hot * (0.6 + 0.4 * sin(_clock * 6.0))))
 			_art.draw_rect(r, Color(GOLD_DIM, 0.8 * q[1]), false, 1.2 * k)
 			_art.draw_string(_title_font, Vector2(r.position.x + 7 * k, y + kf * 0.36), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, kf, Color(PAPER, 0.85 * q[1]).lerp(INK, hot))
@@ -825,7 +894,7 @@ func _wrap(font: Font, s: String, w: float, fs: int) -> PackedStringArray:
 ## Where the pause and notebook buttons begin on a phone (words stay above them); the foot of the picture when there are none.
 func _pills_top() -> float:
 	var top := size.y
-	if pad != null and pad.visible and pad.modulate.a > 0.0 and pad.get("_placed") is Array:
+	if pad != null and pad.visible and pad.modulate.a > 0.0 and hands() != "gamepad" and pad.get("_placed") is Array:
 		for el in pad.get("_placed"):
 			if str(el.get("kind", "")) == "pill" and el.get("rect") is Rect2:
 				top = minf(top, (el["rect"] as Rect2).position.y)

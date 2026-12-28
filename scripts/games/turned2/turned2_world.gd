@@ -1225,7 +1225,7 @@ func _prologue_done() -> void:
 	engine.dpad = true
 	engine.set_flag("control")
 	hud.reveal("dpad")
-	hud.say(Text.INNER["hint_move"] if not hud.on_keys() else Text.INNER["hint_move_keys"])
+	hud.say(Text.INNER[{"keys": "hint_move_keys", "gamepad": "hint_move_pad"}.get(hud.hands(), "hint_move")])
 	engine.set_mission("mirror")
 	_set_pro("done")
 	mode = "play"
@@ -1483,6 +1483,9 @@ func press_a() -> void:
 				_ending_over()
 
 func press_b() -> void:
+	if _card_open():
+		card_view.close()
+		return
 	if mode == "plate" and not _frozen():
 		act2.city.errands.plate.stop()
 		return

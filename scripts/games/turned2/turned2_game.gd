@@ -332,9 +332,11 @@ func _process(delta: float) -> void:
 		if up:
 			hud.release_inputs()                 # nothing stays pressed under the pause menu
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		elif _rebuild:
-			_start("resume")                     # the kit saved when the pause opened
-			return
+		else:
+			hud.swallow_held()
+			if _rebuild:
+				_start("resume")                 # the kit saved when the pause opened
+				return
 	world.kit_up = up
 	if up:
 		_count_now()

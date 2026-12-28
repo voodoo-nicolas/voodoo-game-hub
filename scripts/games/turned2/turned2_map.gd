@@ -198,6 +198,18 @@ func _go(at: Vector2, z: float) -> void:
 		at[i] = SHEET[i] * 0.5 if half[i] * 2.0 >= SHEET[i] else clampf(at[i], half[i], SHEET[i] - half[i])
 	_mid_to = at
 
+## A gamepad: the left stick moves the sheet, the right one (y) brings it nearer or takes it away. From the whole sheet it comes to her.
+var _hers := true
+func steer(v: Vector2, away: float, dt: float) -> void:
+	if _to <= 1.05:
+		_hers = true
+	if v.length() > 0.1 and _to > 1.05:
+		_hers = false
+		_go(_mid_to + v * 620.0 * dt / (_fit() * _to), _to)
+	if away != 0.0:
+		var h := her()
+		_go(sheet(h[0], h[1]) if _hers and h[0] != "" else _mid_to, _to * pow(4.0, -away * dt))
+
 func nudge(d: Vector2) -> void:
 	if _to > 1.05:
 		_go(_mid_to + d * 260.0 / _to, _to)

@@ -29,6 +29,11 @@ var _tabs := {}                       # "story", "city" (errands and finds), "ma
 var _at := "story"                    # the double page that is open
 var _map: Control
 var _t := 0.0
+var _pics: Array = []                 # the pictures of her things: a gamepad picks one of them
+var _pick := -1
+var _dir_was := Vector2.ZERO          # which way the stick was pushed, and how long until that counts again
+var _dir_wait := 0.0
+var _pad_was := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -97,6 +102,72 @@ func turn(page: Control, by: int) -> void:
 		page.set_meta("at", at)
 		_show_leaf(page)
 
+## One leaf on or back through the whole double page: the right side first, then the left one.
+func leaf(by: int) -> void:
+	for p in [_right, _left] if by > 0 else [_left, _right]:
+		var at := int(p.get_meta("at"))
+		if at + by >= 0 and at + by < (p.get_meta("starts") as Array).size():
+			turn(p, by)
+			return
+
+# ---------------------------------------------------------------- a gamepad (the shared Pad hands its buttons on: turned2_hud.gd)
+
+func button(id: String) -> void:
+	match id:
+		"b", "info", "pause": _shut()
+		"map": hud.toggle_map()
+		"lb": _next_tab(-1)
+		"rb": _next_tab(1)
+		"a":
+			if on_map():
+				_map.toggle()
+			elif _pick >= 0 and _pick < _pics.size():
+				(_pics[_pick] as BaseButton).pressed.emit()
+
+func _next_tab(by: int) -> void:
+	var there: Array = ["story", "city", "map"].filter(func(t): return t == "story" or (has_city() if t == "city" else has_map()))
+	show_page(there[posmod(there.find(_at) + by, there.size())])
+
+## The sticks: over the map they move it and bring it nearer; in the pages left and right turn a leaf, up and down pick one of her things.
+func _sticks(dt: float) -> void:
+	var by_pad: bool = hud.hands() == "gamepad"
+	if by_pad != _pad_was:
+		_pad_was = by_pad
+		queue_redraw()
+	if not by_pad or hud.world == null or hud.world._card_open():
+		return
+	var v := Input.get_vector("tn_left", "tn_right", "tn_up", "tn_down")
+	if on_map():
+		_map.steer(v, hud.right_stick().y, dt)
+		return
+	var d := Vector2.ZERO
+	if v.length() > 0.5:
+		d = Vector2(signf(v.x), 0) if absf(v.x) >= absf(v.y) else Vector2(0, signf(v.y))
+	_dir_wait -= dt
+	if d == _dir_was and (d == Vector2.ZERO or _dir_wait > 0.0):
+		return
+	_dir_wait = 0.42 if d != _dir_was else 0.16
+	_dir_was = d
+	if d.x != 0.0:
+		leaf(int(d.x))
+	elif d.y != 0.0:
+		if _pics.is_empty():
+			turn(_left, int(d.y))
+		else:
+			_pick_at(clampi(_pick + int(d.y), 0, _pics.size() - 1))
+
+## The gold frame goes round this picture, and the leaf it is on is turned up.
+func _pick_at(i: int) -> void:
+	_pick = i
+	var row: Control = (_pics[i] as Control).get_parent()
+	var starts: Array = _left.get_meta("starts")
+	var on := 0
+	for s in starts.size():
+		if row.position.y >= starts[s] - 0.5:
+			on = s
+	turn(_left, on - int(_left.get_meta("at")))
+	queue_redraw()
+
 ## Which entries stand on which leaf: whole ones only, none cut in the middle.
 func _leaves(page: Control) -> void:
 	var v: Control = page.get_child(0) if page.get_child_count() > 0 else null
@@ -131,6 +202,7 @@ func _show_leaf(page: Control) -> void:
 	parts[0].disabled = at == 0
 	parts[1].text = "%d / %d" % [at + 1, starts.size()]
 	parts[2].disabled = at == starts.size() - 1
+	queue_redraw()
 
 func _shut() -> void:
 	hud.close_menu()
@@ -169,7 +241,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	for a in [["ui_left", -1], ["ui_right", 1], ["ui_page_up", -1], ["ui_page_down", 1]]:
 		if event.is_action_pressed(a[0]):
-			turn(_right if (_right.get_meta("starts") as Array).size() > 1 else _left, a[1])
+			leaf(a[1])
 			get_viewport().set_input_as_handled()
 			return
 
@@ -209,6 +281,8 @@ func close() -> void:
 	visible = false
 
 func _process(dt: float) -> void:
+	if visible:
+		_sticks(dt)
 	if visible and not on_map():
 		_leaves(_left)
 		_leaves(_right)
@@ -304,6 +378,8 @@ func _fill() -> void:
 	var e = hud.engine
 	var head: Font = hud.title_font()
 	var body: Font = hud.body_font()
+	_pics.clear()
+	_pick = -1
 	if _at == "map":
 		return
 	if _at == "city":
@@ -398,6 +474,7 @@ func _item(l: VBoxContainer, id: String, e, body: Font) -> void:
 			b.tooltip_text = tr(SceneText.UI["items_look"])
 			b.pressed.connect(hud.card_requested.emit.bind(card_id))
 			row.add_child(b)
+			_pics.append(b)
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(v)
@@ -440,3 +517,11 @@ func _draw() -> void:
 	for i in 26:
 		var p := b.position + Vector2(r.randf(), r.randf()) * b.size
 		draw_rect(Rect2(p, Vector2.ONE * r.randf_range(1.0, 3.0) * k), Color(0.35, 0.22, 0.10, r.randf_range(0.10, 0.28)))
+	if hud.hands() != "gamepad":
+		return
+	if _pick >= 0 and _pick < _pics.size() and is_instance_valid(_pics[_pick]) and (_pics[_pick] as Control).get_parent().modulate.a > 0.5:
+		var f: Rect2 = get_global_transform().affine_inverse() * (_pics[_pick] as Control).get_global_rect()
+		draw_rect(f.grow(5 * k), RED, false, 2.5 * k)
+	var s := tr(Text.UI["pad_map" if on_map() else ("pad_book_item" if _pick >= 0 else "pad_book")])       # what the buttons do, under the book
+	var fs: int = hud._fs(17)
+	draw_string(hud.body_font(), Vector2(0, minf(b.end.y + 40 * k, size.y - 8 * k)), s, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color("d9a860", 0.9))

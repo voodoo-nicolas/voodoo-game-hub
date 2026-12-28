@@ -119,6 +119,16 @@ or it is gone from a few metres away.
 **No Skull mode**: the game has one gothic look of its own (like Stonewater and Last Shift); a neon skin would mean painting every surface of the
 town again. Owner to say if he wants one.
 
+## Gamepad (owner 2026-12-28: "make sure turned is going to work with the gamepad")
+The shared Pad (`docs/claude/pad.md`) reads the controller; `turned2_hud.gd use_pad` says what its buttons are. Left stick / D-pad walk and choose an answer, right stick
+looks (pressed in: nearer / further), A = the sign, B sneak (closes a card), X / LB / left stick pressed in = run, Y map, View notebook, Start pause. In the notebook LB / RB
+change the pages, left / right turn a leaf, up / down pick one of her things (gold frame) and A opens it, over the map the sticks move and zoom it, B closes (`turned2_journal.gd button`, `_sticks`).
+- **A part of the Pad that is hidden on the screen takes nothing from the gamepad either**: Y goes to the id `map` by `joy_map`, not to the hidden `y`.
+- While a gamepad plays, the Pad stays "visible" (it draws nothing) in the notebook and before the mirror, else the app's pointer takes over there and B opens the pause menu.
+- `swallow_held()`: the button that closed the pause menu does not also sneak. `_back_down` in `_on_pad_button`: app 0.53.0 closed the pause menu again while Start was held (fixed in the app, `docs/NEXT_APP_RELEASE.md`).
+- `_input`: a key, a click or 40 px of the mouse and the game is back on keyboard and mouse; the arrow is hidden while a gamepad plays. The corner shows Start / View / Y instead of Esc / Tab / M.
+- Test: `tools/test_turned2_pad.gd` (faked Xbox controller from PLAY to every scene with its own way of playing, 87 checks). Not tried with a real controller by me; no vibration.
+
 ## Picture quality (Options > Picture)
 Auto picks by the graphics chip (`turned2_look.gd auto_level`). 0 Low (weak chips and phones: 0.58-0.70 render scale, no real lamps on walls, no Godot glow: `LENS` `#define LOW` has a small one, flames get a painted halo), 1 Medium, 2 High (PC renderer: SSAO, SSIL, volumetric fog,
 SSR, TAA), 3 Ultra (SSIL, FSR2, contact shadows, skin light). MSAA is never used on Adreno.

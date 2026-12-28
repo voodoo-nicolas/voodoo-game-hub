@@ -19431,6 +19431,11 @@
  "The harbor": "El puerto",
  "The night road": "El camino de noche",
  "Use the stick to walk. Drag to look around.": "Usa el joystick para andar. Arrastra para mirar alrededor.",
+ "The left stick walks. The right stick looks around.": "El joystick izquierdo camina. El derecho mira alrededor.",
+ "LB / RB: pages     B: close": "LB / RB: páginas     B: cerrar",
+ "A: look at it     LB / RB: pages     B: close": "A: mirarlo     LB / RB: páginas     B: cerrar",
+ "A: nearer     Right stick: zoom     LB / RB: pages     B: close": "A: acercar     Joystick derecho: zoom     LB / RB: páginas     B: cerrar",
+ "With a gamepad: the left stick walks, the right stick turns the view and comes nearer when you press it in. A does what the sign says, B sneaks, hold X or LB to run. Y opens the map, View the notebook, Start pauses. In the notebook LB and RB change the pages and B closes it.": "Con un mando: el joystick izquierdo camina y el derecho gira la vista, y la acerca si lo pulsas. A hace lo que dice el cartel, B es para ir con sigilo, mantén X o LB para correr. Y abre el mapa, View el cuaderno, Start pausa. En el cuaderno, LB y RB cambian las páginas y B lo cierra.",
  "Walk with the arrows or WASD. Look around with the mouse.": "Camina con las flechas o WASD. Mira alrededor con el ratón.",
  "Area_": null,
  "Begin the story": "Empezar la historia",
@@ -21419,6 +21424,6 @@
  "PUBLIC LIBRARY": null,
  "FREE TO ALL": null,
  "CHEMICAL INSTITUTE": null,
- "On a computer: WASD or the arrows walk, Shift held down runs, the mouse turns the view and its wheel brings it nearer, E does what the sign says, C sneaks, Tab opens the notebook, M the map, Esc pauses. A gamepad works too: hold X to run, Y opens the map.": "En un ordenador: WASD o las flechas para caminar, Mayús pulsada para correr, el ratón gira la vista y su rueda la acerca, E hace lo que dice el cartel, C para ir con sigilo, Tab abre el cuaderno, M el mapa, Esc pausa. También funciona un mando: mantén X para correr, Y abre el mapa.",
+ "On a computer: WASD or the arrows walk, Shift held down runs, the mouse turns the view and its wheel brings it nearer, E does what the sign says, C sneaks, Tab opens the notebook, M the map, Esc pauses.": "En un ordenador: WASD o las flechas para caminar, Mayús pulsada para correr, el ratón gira la vista y su rueda la acerca, E hace lo que dice el cartel, C para ir con sigilo, Tab abre el cuaderno, M el mapa y Esc pausa.",
  "A golden light marks what you are looking for, and the line at the top says what it is. The compass shows which way: walk towards the gold mark. Tap the compass (M on a computer) to see the map of the city.": "Una luz dorada marca lo que buscas, y la línea de arriba dice qué es. La brújula muestra hacia dónde: camina hacia la marca dorada. Toca la brújula (M en un ordenador) para ver el mapa de la ciudad."
 }

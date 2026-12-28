@@ -16,6 +16,7 @@ const INNER := {
 	"mirror": "What is going on?",
 	"hint_move": "Use the stick to walk. Drag to look around.",
 	"hint_move_keys": "Walk with the arrows or WASD. Look around with the mouse.",
+	"hint_move_pad": "The left stick walks. The right stick looks around.",
 	"hint_run": "Hold the Run button to run.",
 	"hint_run_keys": "Hold Shift to run.",
 	"hint_run_pad": "Hold X to run.",
@@ -665,6 +666,9 @@ const SPEAKERS := {
 
 ## HUD and menu words.
 const UI := {
+	"pad_book": "LB / RB: pages     B: close",
+	"pad_book_item": "A: look at it     LB / RB: pages     B: close",
+	"pad_map": "A: nearer     Right stick: zoom     LB / RB: pages     B: close",
 	"missions": "Missions",
 	"health": "Health",
 	"blood": "Blood",
