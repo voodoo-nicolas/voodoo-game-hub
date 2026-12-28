@@ -336,6 +336,9 @@ uniform vec3 hot : source_color = vec3(1.0, 0.72, 0.18);
 uniform vec3 warm : source_color = vec3(0.95, 0.24, 0.03);
 uniform vec3 crust : source_color = vec3(0.13, 0.05, 0.04);
 uniform float power = 1.5;
+#ifdef SOFT
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
+#endif
 varying vec3 at;
 void vertex() { at = VERTEX; }
 void fragment() {
@@ -344,8 +347,27 @@ void fragment() {
 	float b = texture(detail, q * 2.1 - vec2(TIME * 0.009, TIME * 0.005)).b;
 	float h = a * 0.6 + b * 0.4;
 	float skin = smoothstep(0.42, 0.56, h);
+	// at the banks it has cooled to a dark crust with a ragged edge, and that crust runs out into the ground
+	float tear = texture(detail, at.xz * 0.13).r * 0.6 + texture(detail, at.zx * 0.41).g * 0.4;
+	float bank = min(UV.x, 1.0 - UV.x) + (tear - 0.5) * 0.3 + (b - 0.5) * 0.1;
+	float tail = COLOR.a + (tear - 0.5) * 0.5;      // where the stream ends it cools and breaks up the same way
+	skin = max(skin, max(1.0 - smoothstep(0.08, 0.27, bank), 1.0 - smoothstep(0.45, 0.95, tail)));
+	float soft = smoothstep(0.01, 0.06, bank) * smoothstep(0.2, 0.45, tail);
+#ifdef SOFT
+	float dz = textureLod(depth_tex, SCREEN_UV, 0.0).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec4 behind = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, dz) * 2.0 - 1.0, 1.0);
+#else
+	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, dz, 1.0);
+#endif
+	vec3 view = normalize(CAMERA_POSITION_WORLD - at);
+	float gap = max((VERTEX.z - behind.z / behind.w) * (0.35 + 0.65 * clamp(view.y, 0.0, 1.0)), 0.0) + (a - 0.5) * 0.25;
+	skin = max(skin, 1.0 - smoothstep(0.12, 0.55, gap));
+	soft *= smoothstep(0.0, 0.14, gap);
+#endif
 	vec3 col = mix(mix(hot, warm, smoothstep(0.25, 0.45, h)), crust, skin);
 	ALBEDO = col * mix(power, 0.8, skin);
+	ALPHA = soft;
 }
 """
 
@@ -866,7 +888,8 @@ func _waters() -> void:
 	var detail: Texture2D = Fx.art("ground")
 	var hot: bool = tr.theme == "volcano"
 	water_mat = ShaderMaterial.new()
-	water_mat.shader = Fx._shader(LAVA_SHADER if hot else (WATER_SHADER.replace("render_mode", "#define SOFT\nrender_mode") if w.quality > 0 else WATER_SHADER))
+	var water_code := LAVA_SHADER if hot else WATER_SHADER
+	water_mat.shader = Fx._shader(water_code.replace("render_mode", "#define SOFT\nrender_mode") if w.quality > 0 else water_code)
 	water_mat.set_shader_parameter("detail", detail)
 	if hot:
 		water_mat.set_shader_parameter("power", 1.5 if w.quality > 0 else 1.0)
