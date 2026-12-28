@@ -139,3 +139,11 @@ maker, race or rider is ever named.
 - **Arena lights**: glare on the four big lamp banks (`Light._glare("sun")`, billboard), eight searchlights on the roofs that sweep the sky (`Light.SWEEP`, not on quality 0), seven lamp towers and feather flags on the infield. The floor is lighter, raked and watered in patches (`groom` uniform, arena only).
 - Checked on courses 3, 4, 5, 19, 20 (desert) and 14, 26 (arena) at quality 2, on 4 / 14 at quality 1 and 3 / 14 at quality 0, and in Skull mode. Frame time at quality 1 "weak" in a hidden window: no difference outside the noise (45-79 ms new, 36-92 ms old).
 - Not done: the cacti are still the library models; no fireworks; the stands' roof and walls are as before.
+
+## After pack v6: snow and jungle (owner 2026-12-28 "make the snow and jungle look better", not published)
+- **Jungle plants** (`throttle_plants.gd`): `giant` (24 m trunk on board roots, flat crown, lianas hanging out of it: long frond cards that sway) and `broad` (big leaves on the forest floor). `scenery._jungle` grows 170 giants and 420 broad plants on top of the palms and trees, more ferns, the ordinary trees closer to the trail.
+- **Jungle ground** (`land.COMMON`, `litter` uniform, jungle only): brown fallen leaves in drifts and darker hollows between the grass; grass colours darker; haze thinner (`fog_d` 0.0042 -> 0.0031) so the forest is seen, not a green fog.
+- **Snow ground** (kind 3): lines of wind-combed drifts, blue shade in patches, a glitter of crystals close by.
+- **Snow scenery** (`scenery._snow`): snowdrifts beside the trail (flattened balls), clusters of blue ice shards, 20 snowmen; more and bigger flakes in the air (`Fx.air`).
+- Checked on courses 9, 10, 11, 23 (snow) and 6, 7, 8, 22 (jungle) at quality 2, 9 / 7 at quality 1, 10 / 6 at quality 0, and in Skull mode. Frame time at quality 1 "weak" in a hidden window: inside the noise (jungle 44-59 ms new, 47-48 old; snow 51-70 new, 52-63 old).
+- Not done: the far jungle hills are still plain green; no mist on the jungle floor; the firs are as before.

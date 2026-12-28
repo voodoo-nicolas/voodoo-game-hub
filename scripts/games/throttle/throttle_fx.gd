@@ -467,7 +467,7 @@ static func _rain(w) -> CPUParticles3D:
 
 static func air(w) -> CPUParticles3D:
 	var kinds := {
-		"snow": [Color(1, 1, 1, 0.95), 0.12, -3.0, 170], "volcano": [Color(1.6, 0.6, 0.15), 0.12, 1.8, 100], "desert": [Color("ffe0b0", 0.5), 0.1, 0.0, 70],
+		"snow": [Color(1, 1, 1, 0.95), 0.14, -3.0, 260], "volcano": [Color(1.6, 0.6, 0.15), 0.12, 1.8, 100], "desert": [Color("ffe0b0", 0.5), 0.1, 0.0, 70],
 		"forest": [Color("fff6c8", 0.75), 0.08, 0.1, 50], "jungle": [Color("d8f0a0", 0.8), 0.09, 0.2, 60], "arena": [Color("fff0d0", 0.35), 0.1, 0.1, 50],
 	}
 	var theme := str(w.track.theme)

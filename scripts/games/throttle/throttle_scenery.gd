@@ -228,8 +228,13 @@ func _desert() -> void:
 func _jungle() -> void:
 	var palms := func(sd: int, full: float) -> ArrayMesh: return Plants.palm(sd, 10.0, Color("4fa83c"), Color("8a6c4a"), full)
 	_grow(palms, 3, 380, 1.0, 70.0, 0.7, 1.35, 0.85, {"shade": true})
-	_grow(_trees(Color("3a8a38"), Color("5a4634"), 13.0), 2, 330, 2.6, 90.0, 0.8, 1.5, 0.85)
-	_grow(_ferns(Color("52b040"), 1.2), 2, 620, -0.3, 26.0, 0.6, 1.5, 0.95)
+	_grow(_trees(Color("3a8a38"), Color("5a4634"), 13.0), 2, 380, 2.6, 75.0, 0.8, 1.5, 0.85)
+	# the giants that stand over the rest, lianas hanging from them; big-leaved plants on the floor
+	var giants := func(sd: int, full: float) -> ArrayMesh: return Plants.giant(sd, 24.0, Color("2f7a34"), Color("6a5540"), full)
+	_grow(giants, 3, 170, 3.2, 55.0, 0.75, 1.3, 0.85, {"shade": true})
+	var broads := func(sd: int, full: float) -> ArrayMesh: return Plants.broad(sd, 2.3, Color("3f9a3c"), full)
+	_grow(broads, 2, 420, 0.3, 24.0, 0.6, 1.4, 0.95)
+	_grow(_ferns(Color("52b040"), 1.2), 2, 760, -0.3, 26.0, 0.6, 1.5, 0.95)
 	_grow(_shrubs(Color("2f8f3c"), 1.7), 2, 320, 0.4, 40.0, 0.7, 1.5, 0.95)
 	_meadow(2800, 0.5, Color("5fae3a"), [Color("ff6a8a"), Color("ffd23f")])
 	_stones(3, 2.4, 170, 0.5, 60.0, 0.35, 2.2, 1.6)
@@ -245,6 +250,33 @@ func _snow() -> void:
 	_put(["Bush_Snow_1", "WoodLog_Snow"], 1.1, 150, 0.4, 30.0, 0.6, 1.2, 0.7, Color("4a7a60"))
 	_meadow(700, 0.38, Color("b8a878"), [], 8.0)
 	_arches("ice")
+	# drifts beside the trail, blue ice standing out of the snow, a snowman here and there
+	var drift: SurfaceTool = w.new_st()
+	var white: Color = (w.pal.g2 as Color).darkened(dim)
+	for q in [[0.0, 0.0, 2.2, 0.85], [1.8, 0.6, 1.5, 0.6], [-1.6, 0.9, 1.3, 0.5]]:
+		w.ball(drift, Transform3D(Basis.from_scale(Vector3(1.0, float(q[3]) / float(q[2]), 0.75)), Vector3(q[0], 0, q[1])), q[2], white, 12, 6)
+	w._place(drift, null, _spots(340, 0.6, 18.0, 0.7, 1.8, 0.9, {"sink": 0.0}))
+	var ice: SurfaceTool = w.new_st()
+	var r3 := RandomNumberGenerator.new()
+	r3.seed = 21
+	for k in 6:
+		var an := k * 1.05 + r3.randf()
+		var out := 0.0 if k == 0 else r3.randf_range(0.6, 1.3)
+		w.cyl(ice, Transform3D(Basis.from_euler(Vector3(r3.randf_range(-0.35, 0.35), an, r3.randf_range(-0.35, 0.35))), Vector3(cos(an) * out, -0.4, sin(an) * out)), r3.randf_range(0.3, 0.5), 0.04, r3.randf_range(1.2, 3.4) * (1.3 if k == 0 else 1.0), Color("9fd4f2").lerp(Color("e8f6ff"), r3.randf()).darkened(dim), 5)
+	w._place(ice, null, _spots(150, 1.5, 45.0, 0.8, 2.3, 0.9))
+	var man: SurfaceTool = w.new_st()
+	var coal := Color("1d1f27")
+	for q in [[0.5, 0.55], [1.25, 0.4], [1.82, 0.27]]:
+		w.ball(man, w.at(0, q[0], 0), q[1], Color("f2f6fb").darkened(dim), 12, 8)
+	w.cyl(man, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, 1.82, 0.24)), 0.055, 0.0, 0.3, Color("ff8a1e").darkened(dim), 6)
+	w.cyl(man, w.at(0, 2.02, 0), 0.3, 0.3, 0.04, coal, 10)
+	w.cyl(man, w.at(0, 2.05, 0), 0.19, 0.19, 0.3, coal, 10)
+	for s in [-1.0, 1.0]:
+		w.rod(man, Vector3(s * 0.33, 1.3, 0), Vector3(s * 0.95, 1.7, 0.05), 0.025, Color("5a463a"), 4)
+		w.ball(man, w.at(s * 0.1, 1.9, 0.235), 0.035, coal, 6, 4)
+	for k in 3:
+		w.ball(man, w.at(0, 1.05 + k * 0.2, 0.37 - absf(k - 1) * 0.03), 0.04, coal, 6, 4)
+	w._place(man, null, _spots(20, 2.0, 7.0, 0.9, 1.15, 0.5, {"sink": 0.0, "close": false}))
 	_cabin(0.3, Color("6a4428"), Color("f2f6fb"), true)
 	_cabin(0.72, Color("7a5030"), Color("f2f6fb"), true)
 

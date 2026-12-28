@@ -39,6 +39,7 @@ uniform float bands = 0.0;
 uniform int kind = 0;            // what grows: 1 sand, 2 grass, 3 snow, 0 bare
 uniform float glow = 0.0;        // cracks of fire in the ground
 uniform float groom = 0.0;       // an arena floor: raked and watered
+uniform float litter = 0.0;      // fallen leaves between the grass (jungle)
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D stones : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 wood : source_color = vec3(0.1, 0.25, 0.14);      // the far slopes, where trees stand on them
@@ -79,6 +80,11 @@ vec3 country(vec2 p, float y, vec3 nrm, float dirty, float px, out float fire) {
 		col *= 0.62 + 0.72 * d.r;
 		float blade = smoothstep(0.55, 0.9, texture(detail, vec2(p.x * 1.9 + p.y * 0.5, p.y * 0.42)).r);
 		col *= 1.0 + near * (0.4 * blade - 0.1);
+		if (litter > 0.0) {     // the floor of a forest: brown leaves lying in drifts, moss-dark hollows
+			float fall = smoothstep(0.5, 0.7, mid.r * 0.55 + d.g * 0.45 + (big.b - 0.5) * 0.3);
+			col = mix(col, dirt * (0.75 + 0.5 * s.g), litter * 0.55 * fall);
+			col *= 1.0 - litter * 0.22 * smoothstep(0.4, 0.7, big.r);
+		}
 	} else if (kind == 1) {
 		col *= 0.88 + 0.24 * d.b;
 		col *= 1.0 + near * 0.1 * sin(p.x * 4.1 + p.y * 2.3 + 5.0 * mid.g + 2.0 * sin(p.y * 0.7));
@@ -86,6 +92,10 @@ vec3 country(vec2 p, float y, vec3 nrm, float dirty, float px, out float fire) {
 		col *= 1.0 + 0.075 * (1.0 - smoothstep(0.12, 0.7, px)) * sin(p.x * 0.52 + p.y * 0.83 + 7.0 * big.g + 1.5 * sin(p.y * 0.11));
 	} else if (kind == 3) {
 		col *= 0.93 + 0.12 * d.b;
+		// drifts the wind has combed, blue where they lie in their own lee, a glitter of crystals close by
+		col *= 1.0 + 0.1 * (1.0 - smoothstep(0.15, 0.9, px)) * sin(p.x * 0.9 + p.y * 0.35 + 6.0 * mid.g + 1.6 * sin(p.y * 0.19));
+		col = mix(col, col * vec3(0.72, 0.85, 1.0), 0.6 * smoothstep(0.38, 0.62, big.r * 0.5 + mid.r * 0.5));
+		col += 0.4 * near * step(0.9, s.r) * step(0.55, texture(detail, p * 1.3 + 0.31).g);
 	} else {
 		col *= 0.66 + 0.62 * s.r;
 		if (groom > 0.0) {      // raked in long lines, darker where the water cart went
@@ -439,6 +449,7 @@ func _materials() -> void:
 		m.set_shader_parameter("kind", int(p.kind))
 		m.set_shader_parameter("glow", float(p.glow))
 		m.set_shader_parameter("groom", 1.0 if tr.theme == "arena" else 0.0)
+		m.set_shader_parameter("litter", 1.0 if tr.theme == "jungle" else 0.0)
 		m.set_shader_parameter("fog_col", p.fog)
 		m.set_shader_parameter("fog_far", (p.fog as Color).lerp(p.sky, 0.6).lerp(p.hz, 0.25))
 		m.set_shader_parameter("fog_d", float(p.fog_d))
