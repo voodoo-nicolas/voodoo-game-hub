@@ -22,6 +22,9 @@ const DECEL := 1300.0
 const NUDGE := 6.0            ## corner assist: slide round a corner when this close to clearing it
 const Sounds := preload("res://scripts/games/hesperia/hesperia_sounds.gd")
 const INVULN := 0.9
+const CHARGE_TIME := 0.6      ## hold A this long after a swing: the spinning strike is ready
+const SPIN_TIME := 0.34
+const SPIN_REACH := 23.0
 
 var area                      # Area node (set by main)
 var facing: Vector2i = Vector2i(0, 1)
@@ -37,6 +40,9 @@ var moving: bool = false      # drives walk animation
 var anim_t: float = 0.0
 var dust_t: float = 0.0       # walk dust puffs + footsteps
 var vel: Vector2 = Vector2.ZERO
+var charging: bool = false    # A is still held after a swing
+var charge: float = 0.0
+var spin_t: float = 0.0       # spinning strike under way (3D: the hero turns a full circle)
 
 func _ready() -> void:
 	z_index = 5
@@ -62,10 +68,15 @@ func _process(dt: float) -> void:
 		sword_t -= dt
 	if item_t > 0.0:
 		item_t -= dt
+	if spin_t > 0.0:
+		spin_t -= dt
 	shielding = (not frozen) and has_shield() and Input.is_action_pressed("btn_b")
 	if frozen:
+		charging = false
+		charge = 0.0
 		queue_redraw()
 		return
+	_charge(dt)
 	# knockback decays
 	if vel_kb.length() > 1.0:
 		_move(vel_kb * dt)
@@ -79,7 +90,7 @@ func _process(dt: float) -> void:
 				facing = Vector2i(int(signf(d.x)), 0)
 			else:
 				facing = Vector2i(0, int(signf(d.y)))
-		var sp: float = SPEED * area.speed_at(position) * (0.55 if shielding else 1.0)
+		var sp: float = SPEED * area.speed_at(position) * (0.55 if shielding else 1.0) * (0.6 if charge > 0.25 else 1.0)
 		want = d.normalized() * sp * minf(1.0, d.length() * 1.15)
 	vel = vel.move_toward(want, (ACCEL if want != Vector2.ZERO else DECEL) * dt)
 	var moved := Vector2.ZERO
@@ -140,8 +151,45 @@ func _press_a() -> void:
 		sword_t = SWORD_TIME
 		Sounds.swing(self)
 		var r := sword_rect()
-		area.attack(r, facing, 1, "sword")
+		if area.attack(r, facing, WorldState.sword_damage(), "sword"):
+			area.shake(0.05)                 # a landed blow is felt
 		area.burst(r.get_center(), Color(1, 1, 0.9), 2, 25.0, 0.15, 0.0, 1.0)
+		charging = true
+		charge = 0.0
+
+## Keep A held after a swing: the blade gathers light, and letting go strikes all round (through shells too).
+func _charge(dt: float) -> void:
+	if not charging:
+		return
+	if not has_sword() or shielding:
+		charging = false
+		charge = 0.0
+		return
+	if Input.is_action_pressed("btn_a"):
+		var was := charge
+		charge += dt
+		if charge > 0.25 and charge < CHARGE_TIME and randf() < dt * 22.0:
+			area.burst(position + Vector2(facing) * 9.0 + Vector2(0, -4), Color(1.0, 0.9, 0.55), 1, 14.0, 0.3, -20.0, 1.0)
+		if was < CHARGE_TIME and charge >= CHARGE_TIME:
+			area.burst(position + Vector2(0, -4), Color(1.0, 0.95, 0.7), 10, 40.0, 0.3, 0.0, 1.5)
+			area.ring(position, Color(1.0, 0.9, 0.5), 12.0, 0.25)
+			Sounds.block(self)
+		return
+	charging = false
+	if charge >= CHARGE_TIME and sword_t <= 0.0:
+		_spin()
+	charge = 0.0
+
+func _spin() -> void:
+	spin_t = SPIN_TIME
+	sword_t = SPIN_TIME
+	Sounds.swing(self)
+	var rr := SPIN_REACH + (reach() - CLUB_REACH)
+	if area.attack(Rect2(position - Vector2(rr, rr), Vector2(rr, rr) * 2.0), facing, WorldState.sword_damage() + 1, "spin"):
+		area.shake(0.12)
+	area.ring(position, Color(1.0, 0.92, 0.6), rr, 0.3)
+	for k in 10:
+		area.burst(position + Vector2.from_angle(TAU * float(k) / 10.0) * rr * 0.8, Color(1.0, 0.92, 0.6), 2, 30.0, 0.3, 0.0, 1.5)
 
 func sword_rect() -> Rect2:
 	var f := Vector2(facing)
@@ -212,7 +260,7 @@ func _draw() -> void:
 	var hb := base if WorldState.hair == "brown" else base + "_" + WorldState.hair   # hair colour strips
 	var side := "left" if facing.x < 0 else ("right" if facing.x > 0 else "")
 	var drew := false
-	if sword_t > 0.0:
+	if sword_t > 0.0 and spin_t <= 0.0:
 		var fr := clampi(int((1.0 - sword_t / SWORD_TIME) * 4.0), 0, 3)
 		var at := "_attack_side" if facing.x != 0 else ("_attack_up" if facing.y < 0 else "_attack")
 		for k in [hb + at, base + at, hb + "_attack", base + "_attack"]:
@@ -234,7 +282,11 @@ func _draw() -> void:
 		draw_circle(o, 4.5, Color(0.75, 0.6, 0.35))
 		draw_arc(o, 3.0, 0.0, TAU, 10, Color(0.6, 0.45, 0.25), 1.0)
 		draw_circle(o, 1.5, Color(0.95, 0.8, 0.45))
-	if sword_t > 0.0:
+	if spin_t > 0.0:
+		var sk := 1.0 - spin_t / SPIN_TIME
+		var sa := Vector2(facing).angle() + sk * TAU
+		draw_arc(Vector2(0, -3), SPIN_REACH * 0.8, sa - 2.4, sa, 16, Color(1.0, 0.88, 0.5, 0.6 * (1.0 - sk * 0.5)), 4.0)
+	elif sword_t > 0.0:
 		# slash arc sweeping across the facing direction (hitbox unchanged: sword_rect())
 		var k := 1.0 - sword_t / SWORD_TIME
 		var ang := Vector2(facing).angle()

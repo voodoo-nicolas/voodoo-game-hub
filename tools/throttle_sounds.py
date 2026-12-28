@@ -1,5 +1,6 @@
 """Throttle's bike sounds, made from scratch (numpy; no recordings): a big single-cylinder engine at five states,
-dirt under the tyres, mud, water, wind, and the splash, whoosh, thump, crash, brush, nitro and backfire. Writes
+dirt under the tyres, mud, water, wind, a skidding wheel, the clatter over rocks, the crowd at the fence, and the splash,
+whoosh, thump, crash, brush, thud, nitro, backfire, the crowd's cheer, the start lights and the checkpoint chime. Writes
 games/throttle/sfx/*.ogg (mono, 32 kHz).
 
     python tools/throttle_sounds.py            all of them
@@ -145,6 +146,109 @@ def brush():
     return fade(norm(x, -19), 0.003, 0.15)
 
 
+def _voices(n, count, lo, hi, wobble):
+    """Many throats at once: each a band of noise shaped like an open vowel, coming and going on its own. Loops."""
+    x = np.zeros(n)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    for _ in range(count):
+        pitch = rng.uniform(lo, hi)
+        v = np.fft.irfft(np.fft.rfft(rng.standard_normal(n)) * (bump(f, pitch, pitch * 0.16) + 0.7 * bump(f, pitch * 1.75, pitch * 0.22) + 0.3 * bump(f, pitch * 3.6, pitch * 0.5)), n)
+        x += v / np.sqrt(np.mean(v ** 2)) * (0.55 + 0.45 * slow(n, wobble)) ** 2 * rng.uniform(0.4, 1.0)
+    return x
+
+
+def _claps(n, a_second, seed_gain=1.0):
+    x = np.zeros(n)
+    for _ in range(int(n / SR * a_second)):
+        m = int(SR * rng.uniform(0.006, 0.014))
+        x[(rng.integers(n) + np.arange(m)) % n] += rng.standard_normal(m) * np.exp(-np.arange(m) / (m * 0.28)) * rng.uniform(0.3, 1.0)
+    return band(x, lambda f: bump(f, 1500, 700) + 0.5 * bump(f, 3200, 1200)) * seed_gain
+
+
+def crowd(secs, rms):
+    """People along the fence: a murmur of many voices, a few hands clapping, a shout now and then."""
+    n = int(secs * SR)
+    talk = _voices(n, 46, 380, 900, 3.0)
+    claps = _claps(n, 9)
+    x = talk / np.sqrt(np.mean(talk ** 2)) + 0.35 * claps / np.sqrt(np.mean(claps ** 2) + 1e-9)
+    return norm(band(x, lambda f: highpass(f, 180) * lowpass(f, 5200)), rms)
+
+
+def cheer():
+    """They saw that: the crowd rises, whistles over it, and settles again."""
+    n = int(2.6 * SR)
+    u = np.arange(n) / n
+    swell = np.minimum(u * 7, 1) ** 1.5 * np.exp(-np.maximum(u - 0.3, 0) * 3.4)
+    roar = _voices(n, 60, 520, 1250, 5.0)
+    roar = roar / np.sqrt(np.mean(roar ** 2))
+    claps = _claps(n, 60)
+    claps = claps / np.sqrt(np.mean(claps ** 2))
+    t = np.arange(n) / SR
+    whistle = np.zeros(n)
+    for at, f0, f1 in ((0.18, 1900, 2700), (0.62, 2300, 3100), (1.05, 2000, 2500)):
+        m = int(0.42 * SR)
+        tt = np.arange(m) / SR
+        note = np.sin(2 * np.pi * np.cumsum(f0 + (f1 - f0) * (tt / tt[-1]) ** 0.6 + 26 * np.sin(2 * np.pi * 7 * tt)) / SR) * np.sin(np.pi * np.arange(m) / m) ** 0.7
+        whistle[int(at * SR):int(at * SR) + m] += note
+    x = (roar * (0.75 + 0.25 * np.sin(2 * np.pi * 0.9 * t + 1.0)) + 0.6 * claps + 0.2 * whistle) * swell
+    return fade(norm(band(x, lambda f: highpass(f, 200) * lowpass(f, 6500)), -17), 0.01, 0.5)
+
+
+def beep(hz, secs):
+    """The start lights: a horn-like note with a little edge, the last one higher and longer."""
+    n = int(secs * SR)
+    t = np.arange(n) / SR
+    x = np.sin(2 * np.pi * hz * t) + 0.32 * np.sin(2 * np.pi * hz * 2 * t) + 0.16 * np.sin(2 * np.pi * hz * 3 * t + 0.5)
+    return fade(norm(x * np.minimum(t * 300, 1), -18), 0.002, min(0.08, secs * 0.4))
+
+
+def chime():
+    """A checkpoint: two bright notes, the second a fourth above the first."""
+    n = int(0.62 * SR)
+    t = np.arange(n) / SR
+    x = np.zeros(n)
+    for at, hz in ((0.0, 1175.0), (0.11, 1568.0)):
+        u = np.maximum(t - at, 0)
+        x += (t >= at) * (np.sin(2 * np.pi * hz * u) + 0.4 * np.sin(2 * np.pi * hz * 2.01 * u) + 0.2 * np.sin(2 * np.pi * hz * 3.02 * u)) * np.exp(-u * 9) * np.minimum(u * 500, 1)
+    return fade(norm(x, -20), 0.001, 0.2)
+
+
+def skid(secs, rms):
+    """A locked or sliding back wheel ploughing loose ground: a hoarse scrape with the knobs chattering in it."""
+    n = int(secs * SR)
+    x = band(rng.standard_normal(n), lambda f: bump(f, 620, 380) + 0.7 * bump(f, 1500, 700) + 0.25 * bump(f, 3300, 1300))
+    t = np.arange(n) / SR
+    chatter = 0.6 + 0.4 * np.abs(np.sin(2 * np.pi * round(38 * secs) / secs / 2 * t))
+    x = x * chatter * (0.7 + 0.3 * slow(n, 9))
+    stones = _claps(n, 40)
+    return norm(x / np.sqrt(np.mean(x ** 2)) + 0.3 * stones / np.sqrt(np.mean(stones ** 2)), rms)
+
+
+def rattle(secs, rms):
+    """Rocks under the wheels: the whole bike clatters, plastics, chain and spokes."""
+    n = int(secs * SR)
+    x = np.zeros(n)
+    for _ in range(int(secs * 34)):
+        m = int(SR * rng.uniform(0.02, 0.05))
+        t = np.arange(m) / SR
+        hz = rng.choice((410, 730, 1180, 1900, 2700)) * rng.uniform(0.93, 1.07)
+        knock = (np.sin(2 * np.pi * hz * t) + 0.5 * rng.standard_normal(m)) * np.exp(-t * rng.uniform(70, 150))
+        x[(rng.integers(n) + np.arange(m)) % n] += knock * rng.uniform(0.3, 1.0)
+    low = band(rng.standard_normal(n), lambda f: bump(f, 95, 45)) * (0.6 + 0.4 * slow(n, 14))
+    return norm(band(x, lambda f: highpass(f, 250) * lowpass(f, 5200)) / np.sqrt(np.mean(x ** 2)) + 0.5 * low / np.sqrt(np.mean(low ** 2)), rms)
+
+
+def thud():
+    """Into the logs, rocks or snow wall at the edge: a dull blow and what it shakes loose."""
+    n = int(0.42 * SR)
+    t = np.arange(n) / SR
+    blow = np.sin(2 * np.pi * np.cumsum(52 + 120 * np.exp(-t * 42)) / SR) * np.exp(-t * 17)
+    crunch = band(rng.standard_normal(n), lambda f: bump(f, 380, 260) + 0.4 * bump(f, 1300, 600)); crunch /= np.abs(crunch).max()
+    bits = _claps(n, 70); bits /= np.abs(bits).max() + 1e-9
+    x = blow + 0.9 * crunch * np.exp(-t * 24) + 0.3 * bits * np.minimum(t * 30, 1) * np.exp(-t * 9)
+    return fade(norm(x, -16), 0.001, 0.15)
+
+
 LOOPS = {
     # firing frequency = REF in throttle_audio.gd
     "engine_idle": lambda: thumper(16, 2.5, 0.1, 0.17, -19),
@@ -159,22 +263,26 @@ LOOPS = {
 }
 SHOTS = {"nitro": rr.nitro, "backfire_1": lambda: rr.backfire(0), "backfire_2": lambda: rr.backfire(1), "backfire_3": lambda: rr.backfire(2),
          "splash": splash, "whoosh": whoosh, "land": land, "crash": crash, "brush": brush}
+# pack v4. Made after the ones above, so those come out the same as before (they share one stream of random numbers).
+LOOPS_2 = {"crowd": lambda: crowd(4.0, -22), "skid": lambda: skid(1.5, -19), "rattle": lambda: rattle(1.6, -20)}
+SHOTS_2 = {"cheer": cheer, "beep": lambda: beep(660.0, 0.2), "beep_go": lambda: beep(1320.0, 0.7), "chime": chime, "thud": thud}
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     bad = 0
-    for name, make in {**LOOPS, **SHOTS}.items():
+    shots = {**SHOTS, **SHOTS_2}
+    for name, make in {**LOOPS, **SHOTS, **LOOPS_2, **SHOTS_2}.items():
         x = make()
         rr.write(name, x)
         if "--check" in sys.argv:
             y = rr.read(name)
             step = np.abs(np.diff(y))
             seam = abs(y[0] - y[-1])
-            ok = (abs(len(y) - len(x)) <= 128 if name in SHOTS else len(y) == len(x)) and (name in SHOTS or seam <= np.percentile(step, 99.9) * 1.3) and np.abs(y).max() < 0.999
+            ok = (abs(len(y) - len(x)) <= 128 if name in shots else len(y) == len(x)) and (name in shots or seam <= np.percentile(step, 99.9) * 1.3) and np.abs(y).max() < 0.999
             bad += not ok
             spec = np.abs(np.fft.rfft(y)) ** 2
             f = np.fft.rfftfreq(len(y), 1 / SR)
             print(f"{'ok ' if ok else 'BAD'} {name:12s} {len(y) / SR:4.2f} s  rms {20 * np.log10(np.sqrt(np.mean(y ** 2))):5.1f} dB  peak {np.abs(y).max():.2f}  over 300 Hz {100 * spec[f > 300].sum() / spec.sum():.0f}%"
-                  + (f"  seam {seam:.4f} (biggest normal step {np.percentile(step, 99.9):.4f})" if name in LOOPS else ""))
+                  + (f"  seam {seam:.4f} (biggest normal step {np.percentile(step, 99.9):.4f})" if name not in shots else ""))
     print("written:", sum(p.stat().st_size for p in OUT.glob("*.ogg")) // 1024, "KB", "" if not bad else f"{bad} BAD")
     sys.exit(1 if bad else 0)

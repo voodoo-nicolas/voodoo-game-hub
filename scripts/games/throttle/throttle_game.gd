@@ -118,11 +118,37 @@ func _ready() -> void:
 	ghosts = Ghosts.new()
 	add_child(ghosts)
 	_build_ui()
+	_test_build_name()
 	_music("prepare", "techno", 0)
 	if ResourceLoader.exists(CLOUD_SAVE):
 		cloud = load(CLOUD_SAVE).new()
 		cloud.setup("throttle", PREFS_PATH, _progress_score, _on_cloud_progress, _merge_progress)
 		add_child(cloud)
+
+## A test build names itself: the first line of VERSION.txt beside the program, small in a corner (owner 2026-12-27: a
+## visible version number on every build). Phones and the hub have no such file and show nothing.
+func _test_build_name() -> void:
+	if OS.has_feature("mobile") or OS.has_feature("web") or OS.has_feature("editor"):
+		return
+	var path := OS.get_executable_path().get_base_dir().path_join("VERSION.txt")
+	if not FileAccess.file_exists(path):
+		return
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 90
+	add_child(layer)
+	var l := Label.new()
+	l.text = f.get_line().strip_edges().left(60)
+	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	l.add_theme_constant_override("outline_size", 3)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	l.position += Vector2(8, -6)
+	layer.add_child(l)
 
 func _take_prefs(d: Dictionary) -> void:
 	for key in d:
@@ -423,7 +449,7 @@ func start_cup(i: int) -> void:
 func _cup_stage() -> void:
 	var c: Dictionary = Tracks.CUPS[int(cup.cup)]
 	var r := Tracks.race_of(int(cup.cup), int(cup.race))
-	_begin("cup", int(r.track), {"mirror": r.mirror, "laps": r.laps, "top": c.top, "skill": c.skill})
+	_begin("cup", int(r.track), {"mirror": r.mirror, "laps": r.laps, "top": r.top, "skill": r.skill})
 
 ## p_track -1 = the course picked last.
 func start(p_mode: String, p_track: int) -> void:
@@ -497,6 +523,8 @@ func _begin(p_mode: String, p_track: int, opts: Dictionary = {}) -> void:
 		h.reset()
 	_layout_views()
 	_music("play", "techno", track_i % 4)
+	if mode != "practice":
+		SoundLib.play(self, "voice/ready", -5.0)
 	if info and info.has_method("level_start"):
 		info.level_start("race")
 
@@ -1105,9 +1133,12 @@ func _events() -> void:
 		var h: Hud = (huds[0] if mode == "online" else huds[who]) if mine else null
 		match str(ev[0]):
 			"count":
-				_sfx("tick")
+				audio.shot("beep", -6.0)
 			"go":
-				_sfx("notify")
+				audio.shot("beep_go", -5.0)
+				SoundLib.play(self, "impact/metal_heavy", -7.0)       # the gate falls
+				if engine.rule != "free":
+					audio.shot("cheer", -10.0)
 				prefs["starts"] = mini(int(prefs.get("starts", 0)) + 1, 99)
 			"redline":
 				if h:
@@ -1131,7 +1162,7 @@ func _events() -> void:
 					var gap := float(ev[2][1])
 					var word := (tr("Checkpoint %d") % (int(ev[2][0]) + 1)).to_upper()
 					h.say_split(word + "   " + (time_text(engine.t) if gap <= 0.0 else "+%.2f" % gap), GOLD if gap <= 0.0 else Color("ff8a70"))
-					_sfx("tick")
+					audio.shot("chime", -7.0)
 					if engine.track.way and int(ev[2][0]) == engine.track.checks.size() - 1:
 						h.say(tr("FINAL STRETCH!"), GOLD)
 			"again":
@@ -1163,6 +1194,8 @@ func _events() -> void:
 					var on = engine.bike(who)
 					world.light.ring(Vector3(on.pos.x, on.y, on.pos.y), Color(1.0, 0.78, 0.25), clampf(0.7 + int(ev[2][1]) / 900.0, 0.7, 1.8))
 					SoundLib.play(self, "reward/powerup", -7.0)
+					if int(ev[2][1]) >= 500 and engine.rule != "free":      # the fence saw that
+						audio.shot("cheer", clampf(-17.0 + int(ev[2][1]) / 150.0, -17.0, -7.0), randf_range(0.95, 1.08))
 					_feat("tricks", names.size())
 					_stat("Tricks landed", names.size())
 					var flips: int = (ev[2][0] as Array).filter(func(i): return int(i) in [Eng.BACKFLIP, Eng.FRONTFLIP, Eng.ROLL, Eng.DOUBLE]).size()
@@ -1182,6 +1215,9 @@ func _events() -> void:
 			"edge":
 				if h and audio.may_knock():
 					audio.shot("brush", clampf(-14.0 + float(ev[2]), -14.0, -3.0))
+					if float(ev[2]) > 5.0:              # the bumper at the edge is felt, not only heard
+						world.shake(who, clampf(float(ev[2]) / 30.0, 0.15, 0.5))
+						audio.shot("thud", clampf(-13.0 + float(ev[2]) * 0.5, -13.0, -2.0), randf_range(0.9, 1.1))
 			"bump":
 				if h or is_mine(int(ev[2])):
 					if audio.may_knock():
@@ -1193,11 +1229,18 @@ func _events() -> void:
 					else:
 						var lap := int(ev[2][0]) + 1
 						h.say(tr("FINAL LAP!") if lap == engine.laps else tr("LAP %d/%d") % [lap, engine.laps], GOLD)
-						_sfx("notify")
+						if lap == engine.laps:
+							SoundLib.play(self, "impact/bell_heavy", -4.0)
+						else:
+							_sfx("notify")
 			"finish":
 				if h:
 					h.say(tr("FINISH!"), GOLD)
 					_sfx("win" if engine.bike(who).place <= 3 else "draw")
+					if engine.rule != "free":
+						audio.shot("cheer", -4.0 if engine.bike(who).place <= 3 else -12.0)
+						if engine.bike(who).place == 1:
+							SoundLib.play(self, "voice/winner", -4.0)
 				if mine and who < world.bikes.size():
 					World.Fx.confetti(world, world.bikes[who])
 			"left":

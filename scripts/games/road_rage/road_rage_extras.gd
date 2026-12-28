@@ -37,12 +37,29 @@ func prepare(world) -> void:
 				continue
 			for off in range(-3, 4):
 				var at_i := posmod(i + off, int(tr.n))
-				for s in [-1.0, 1.0]:
+				for s in [signf(c.md[int(c.a)] if j < int(c.n) / 2 else c.md[int(c.b)])]:      # only on the side it leaves on
 					var a := Tracks.at(tr, at_i, s * edge)
 					var b := Tracks.at(tr, at_i + 1, s * edge)
 					var mid := Vector2(a.x + b.x, a.z + b.z) / 2.0
-					if mid.distance_to(Vector2(c.pos[j].x, c.pos[j].z)) < float(c.half) + 0.9:
+					if mid.distance_to(Vector2(c.pos[j].x, c.pos[j].z)) < float(c.half) + (1.5 if tr.edge == "grass" else 0.9):
 						gaps[at_i * 2 + (1 if s > 0.0 else 0)] = true
+
+## Is this point of the road's wall line inside the width of a shortcut's mouth? (owner 2026-12-28: "where they meet
+## the track, there's a gap there that needs to be filled in": the wall used to be left out by whole 2 m pieces of the
+## road, so beside the ramp it ended up to 3 m early and one looked through the corner into the dark under the street.)
+func in_mouth(p: Vector3) -> bool:
+	var q := Vector2(p.x, p.z)
+	var reach: float = float(w.track.limit) + 12.0
+	for c in w.track.cuts:
+		var lim: float = (float(c.half) - 0.1) * (float(c.half) - 0.1)
+		for j in int(c.n) - 1:
+			if int(c.m[j]) < 0 or absf(c.md[j]) > reach:
+				continue
+			var a := Vector2(c.pos[j].x, c.pos[j].z)
+			var b := Vector2(c.pos[j + 1].x, c.pos[j + 1].z)
+			if Geometry2D.get_closest_point_to_segment(q, a, b).distance_squared_to(q) < lim:
+				return true
+	return false
 
 func build() -> void:
 	for c in w.track.cuts:
@@ -126,36 +143,57 @@ func _cut_road(c: Dictionary) -> void:
 	var glow: SurfaceTool = w.new_st()
 	var half: float = c.half
 	var floor_y: float = w.pal.floor
-	var clear_at: float = float(tr.limit) + 0.6 if grass else float(tr.half) + 0.4
-	for j in range(maxi(0, int(c.a) - 3), mini(int(c.n) - 1, int(c.b) + 3)):
+	# Its ground starts exactly at the line where the road's own ground ends, and at that height (owner 2026-12-27: "where
+	# they meet the actual track, sometimes there the texture is missing": it used to start, full width and square, where
+	# its MIDDLE had left the road, so the corner between the two was a hole). Near a mouth it is laid in short rows, each
+	# cut off at that line; "o" = how far each end of a row is past it, "lo".."hi" = the part of the row that is drawn.
+	var rows: Array = []
+	for j in range(0, int(c.n)):
+		var parts := 4 if _near_mouth(c, j) and j < int(c.n) - 1 else 1
+		for z in parts:
+			rows.append(_row(c, j + z / float(parts), j, z == 0))
+	for r in rows.size() - 1:
+		var A: Dictionary = rows[r]
+		var B: Dictionary = rows[r + 1]
+		var j: int = A.j
 		var i := posmod(int(c.i0) + int(round(float(j) / (int(c.n) - 1) * int(c.span))), int(tr.n))
 		var dirt := _dirt(i).darkened(0.05 * (j % 2))
-		var over := absf(c.md[j]) > clear_at or int(c.m[j]) < 0
-		var P := func(q: float, d: float, up: float) -> Vector3: return Tracks.at_cut(c, q, d) + Vector3(0, up, 0)
-		if not over:
+		var over: bool = float(A.o[0]) + float(A.o[1]) > 0.0       # its middle is past the line
+		var P := func(row: Dictionary, d: float, up: float) -> Vector3: return _on_row(c, row, d) + Vector3(0, up, 0)
+		if not over and grass and absf(c.md[j]) > float(tr.half) + 1.4:
 			# on the shoulder of the road: two worn wheel tracks that lead into the bushes, nothing more
-			if grass and absf(c.md[j]) > float(tr.half) + 1.4:
-				for s in [-0.95, 0.95]:
-					w.quad(gnd, P.call(j, s - 0.28, 0.05), P.call(j, s + 0.28, 0.05), P.call(j + 1, s + 0.28, 0.05), P.call(j + 1, s - 0.28, 0.05), dirt.darkened(0.12), Vector3.UP)
+			for s in [-0.95, 0.95]:
+				w.quad(gnd, P.call(A, s - 0.28, 0.05), P.call(A, s + 0.28, 0.05), P.call(B, s + 0.28, 0.05), P.call(B, s - 0.28, 0.05), dirt.darkened(0.12), Vector3.UP)
+		if A.lo >= A.hi and B.lo >= B.hi:
 			continue
-		w.quad(gnd, P.call(j, -half, 0.06), P.call(j, -1.4, 0.06), P.call(j + 1, -1.4, 0.06), P.call(j + 1, -half, 0.06), dirt, Vector3.UP)
-		w.quad(gnd, P.call(j, -1.4, 0.06), P.call(j, 1.4, 0.06), P.call(j + 1, 1.4, 0.06), P.call(j + 1, -1.4, 0.06), dirt.lightened(0.08), Vector3.UP)
-		w.quad(gnd, P.call(j, 1.4, 0.06), P.call(j, half, 0.06), P.call(j + 1, half, 0.06), P.call(j + 1, 1.4, 0.06), dirt, Vector3.UP)
+		var a_lo: float = A.lo if A.lo < A.hi else (half if B.hi >= half else -half)      # an empty row: the corner that comes out first
+		var a_hi: float = A.hi if A.lo < A.hi else a_lo
+		var b_lo: float = B.lo if B.lo < B.hi else (half if A.hi >= half else -half)
+		var b_hi: float = B.hi if B.lo < B.hi else b_lo
+		for band in [[-half, -1.4, 0.0], [-1.4, 1.4, 0.08], [1.4, half, 0.0]]:
+			var x0 := clampf(band[0], a_lo, a_hi)
+			var x1 := clampf(band[1], a_lo, a_hi)
+			var z0 := clampf(band[0], b_lo, b_hi)
+			var z1 := clampf(band[1], b_lo, b_hi)
+			if x1 - x0 > 0.001 or z1 - z0 > 0.001:
+				w.quad(gnd, P.call(A, x0, 0.06), P.call(A, x1, 0.06), P.call(B, z1, 0.06), P.call(B, z0, 0.06), dirt.lightened(band[2]), Vector3.UP)
 		for s in [-1.0, 1.0]:
-			var e0: Vector3 = P.call(j, s * half, 0.06)
-			var e1: Vector3 = P.call(j + 1, s * half, 0.06)
+			if float(A.o[0 if s < 0.0 else 1]) < 0.0 or float(B.o[0 if s < 0.0 else 1]) < 0.0:
+				continue       # this side is still on the road: no fence there
+			var e0: Vector3 = P.call(A, s * half, 0.06)
+			var e1: Vector3 = P.call(B, s * half, 0.06)
 			if grass:
 				# the land comes up to it on both sides
-				var o0: Vector3 = P.call(j, s * (half + 11.0), 0.0)
-				var o1: Vector3 = P.call(j + 1, s * (half + 11.0), 0.0)
+				var o0: Vector3 = P.call(A, s * (half + 11.0), 0.0)
+				var o1: Vector3 = P.call(B, s * (half + 11.0), 0.0)
 				o0.y = floor_y
 				o1.y = floor_y
 				w.quad(gnd, e0, o0, o1, e1, w._pal_at(i).ground)
 				# a low fence of logs
-				var r0: Vector3 = P.call(j, s * (half + 0.35), 0.0)
-				var r1: Vector3 = P.call(j + 1, s * (half + 0.35), 0.0)
+				var r0: Vector3 = P.call(A, s * (half + 0.35), 0.0)
+				var r1: Vector3 = P.call(B, s * (half + 0.35), 0.0)
 				var wood := (Color("8a6238") if _theme_at(i) != "snow" else Color("7a6a5c")).darkened(0.45 if w._voodoo() else 0.0)
-				if j % 3 == 0:
+				if j % 3 == 0 and A.whole:
 					w.cyl(lit, w.at(r0.x, r0.y - 0.3, r0.z), 0.16, 0.14, 1.25, wood, 6)
 				w.quad(lit, r0 + Vector3(0, 0.55, 0), r1 + Vector3(0, 0.55, 0), r1 + Vector3(0, 0.8, 0), r0 + Vector3(0, 0.8, 0), wood.lightened(0.12))
 			elif street:
@@ -170,21 +208,25 @@ func _cut_road(c: Dictionary) -> void:
 				w.quad(lit, e0, e1, e1 - skirt, e0 - skirt, grey.darkened(0.35))
 			elif sky:
 				w.quad(lit, e0, e1, e1 - Vector3(0, 0.8, 0), e0 - Vector3(0, 0.8, 0), dirt.lightened(0.4))
-				w.quad(glow, P.call(j, s * (half - 0.3), 0.09), e0 + Vector3(0, 0.03, 0), e1 + Vector3(0, 0.03, 0), P.call(j + 1, s * (half - 0.3), 0.09), Color(0.6, 0.6, 0.6) if not w._voodoo() else Color("39ff14"), Vector3.UP)
+				w.quad(glow, P.call(A, s * (half - 0.3), 0.09), e0 + Vector3(0, 0.03, 0), e1 + Vector3(0, 0.03, 0), P.call(B, s * (half - 0.3), 0.09), Color(0.6, 0.6, 0.6) if not w._voodoo() else Color("39ff14"), Vector3.UP)
 			else:
 				# a bridge of rock in the air: a rough side, embers along the rim so you see where it ends
 				w.quad(lit, e0, e1, e1 - Vector3(0, 1.1 + 0.5 * ((j * 7) % 3), 0), e0 - Vector3(0, 1.1 + 0.5 * (((j - 1) * 7) % 3), 0), Color("2a1f1d"))
 				if j % 2 == 0:
-					w.quad(glow, P.call(j, s * (half - 0.3), 0.09), e0 + Vector3(0, 0.03, 0), e1 + Vector3(0, 0.03, 0), P.call(j + 1, s * (half - 0.3), 0.09), Color("ff7a1a") if not w._voodoo() else Color("39ff14"), Vector3.UP)
+					w.quad(glow, P.call(A, s * (half - 0.3), 0.09), e0 + Vector3(0, 0.03, 0), e1 + Vector3(0, 0.03, 0), P.call(B, s * (half - 0.3), 0.09), Color("ff7a1a") if not w._voodoo() else Color("39ff14"), Vector3.UP)
+		if not over or not A.whole:
+			continue
 		if sky and j % 7 == 3:       # it lies on little clouds
 			for s in [-1.0, 1.0]:
-				w.ball(lit, Transform3D(Basis.from_scale(Vector3(1.0, 0.55, 1.0)), (P.call(j, s * 2.4, 0.0) as Vector3) - Vector3(0, 2.1, 0)), 2.6 + 0.6 * ((j / 7) % 2), Color("f7fbff").darkened(0.45 if w._voodoo() else 0.0), 7, 4)
+				w.ball(lit, Transform3D(Basis.from_scale(Vector3(1.0, 0.55, 1.0)), (P.call(A, s * 2.4, 0.0) as Vector3) - Vector3(0, 2.1, 0)), 2.6 + 0.6 * ((j / 7) % 2), Color("f7fbff").darkened(0.45 if w._voodoo() else 0.0), 7, 4)
 		elif street:
-			var p: Vector3 = P.call(j, 0.0, 0.0)
+			if w.is_night() and j % 2 == 0 and (j < int(c.c0) or j >= int(c.c1)):      # a dashed line of light down its middle
+				w.quad(glow, P.call(A, -0.13, 0.09), P.call(A, 0.13, 0.09), P.call(B, 0.13, 0.09), P.call(B, -0.13, 0.09), w._neon() * 0.55, Vector3.UP)
+			var p: Vector3 = P.call(A, 0.0, 0.0)
 			if j % 8 == 4 and p.y - floor_y > 3.0 and w._clear_line(tr.pos, float(tr.step), Vector2(p.x, p.z), float(tr.half) + 2.0):
 				w.cyl(lit, w.at(p.x, floor_y, p.z), 0.8, 0.8, p.y - floor_y - 0.8, dirt.darkened(0.25), 8)
 		elif not grass and j % 9 == 4:
-			var p: Vector3 = P.call(j, 0.0, 0.0)
+			var p: Vector3 = P.call(A, 0.0, 0.0)
 			w.cyl(lit, w.at(p.x, floor_y, p.z), 2.6, 1.6, p.y - floor_y - 1.0, Color("2a1c1a"), 6)
 	# its boost pad
 	for k in 3:
@@ -198,6 +240,60 @@ func _cut_road(c: Dictionary) -> void:
 	w._mesh(gnd, w._ground if grass else w._lit, self).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	w._mesh(lit, w._lit, self).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	w._mesh(glow, w._glow, self).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## Does the road's own ground reach in under the shortcut at sample j (or nearly)?
+func _near_mouth(c: Dictionary, j: int) -> bool:
+	var line: float = float(w.track.limit) if w.track.edge == "grass" else float(w.track.half)
+	return int(c.m[j]) >= 0 and absf(c.md[j]) < line + float(c.half) + 3.0
+
+## One row across a shortcut at q (samples): how far its two ends are past the road's edge, and what of it is drawn.
+func _row(c: Dictionary, q: float, j: int, whole: bool) -> Dictionary:
+	var half: float = c.half
+	var row := {"q": q, "j": j, "whole": whole, "near": _near_mouth(c, j), "o": [99.0, 99.0], "lo": -half, "hi": half}
+	if not row.near:
+		return row
+	for side in 2:
+		row.o[side] = _past(c, j, Tracks.at_cut(c, q, half * (side * 2 - 1)))[0]
+	var o0: float = row.o[0]
+	var o1: float = row.o[1]
+	if o0 < 0.0 and o1 < 0.0:
+		row.hi = -half
+	elif o0 < 0.0:
+		row.lo = lerpf(-half, half, o0 / (o0 - o1))
+	elif o1 < 0.0:
+		row.hi = lerpf(-half, half, o0 / (o0 - o1))
+	return row
+
+## [metres past the edge of the road's own ground, height of the road there] for a point near a mouth.
+func _past(c: Dictionary, j: int, p: Vector3) -> Array:
+	var tr: Dictionary = w.track
+	var n: int = tr.n
+	var best := int(c.m[j])
+	var best_d := INF
+	for i in range(int(c.m[j]) - 5, int(c.m[j]) + 6):
+		var at: Vector3 = tr.pos[posmod(i, n)]
+		var d := Vector2(at.x - p.x, at.z - p.z).length_squared()
+		if d < best_d:
+			best_d = d
+			best = i
+	var m: Vector3 = tr.pos[posmod(best, n)]
+	var u := clampf(Vector2(p.x - m.x, p.z - m.z).dot(tr.dir[posmod(best, n)]) / float(tr.step), -1.0, 1.0)
+	var fi := best + u
+	var mid := Tracks.at(tr, fi, 0.0)
+	var one := Tracks.at(tr, fi, 1.0)
+	var off := Vector2(p.x - mid.x, p.z - mid.z).dot(Vector2(one.x - mid.x, one.z - mid.z))
+	var s := signf(c.md[int(c.a)] if j < int(c.n) / 2 else c.md[int(c.b)])     # the side it leaves on (s0 is where it heads for)
+	var i0 := int(floor(fi))
+	var line: float = lerpf(tr.lims[posmod(i0, n)], tr.lims[posmod(i0 + 1, n)], fi - i0) if tr.edge == "grass" else float(tr.half)
+	return [off * s - line + 0.1, mid.y]       # (a hand's breadth under each other, so no slit is left)
+
+## A point of a row. At the edge of the road it lies at the road's height, three metres on at its own.
+func _on_row(c: Dictionary, row: Dictionary, d: float) -> Vector3:
+	var p := Tracks.at_cut(c, row.q, d)
+	if row.near:
+		var past := _past(c, row.j, p)
+		p.y = lerpf(past[1], p.y, clampf(float(past[0]) / 3.0, 0.0, 1.0))
+	return p
 
 ## What hides a mouth of a shortcut: a clump the size of the gap, right behind the line of the barrier.
 func _cover(c: Dictionary, first: bool) -> void:

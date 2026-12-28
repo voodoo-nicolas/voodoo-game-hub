@@ -35,9 +35,14 @@ const COLORS := {
 }
 const SOLID := ["#", "T", "H", "~"]
 const WALL_UP := 10            # px a house front rises above its bottom tile row (drawn over the roof)
+const TRIAL_POOL := ["e08", "e02", "e04", "e01", "e07", "e03"]   # Trial of Tides: who comes, wave by wave
 const PROP_WALK := ["rug", "rubble"]   # props you can walk over; every other prop in a map's "props" list is solid
 
 var map_id: String = ""
+var trial: bool = false        # the Trial of Tides (map flag "trial"): waves until you fall
+var wave: int = 0
+var wave_wait: float = 2.5
+var wave_paid: bool = true
 var def: Dictionary = {}
 var w: int = 0
 var h: int = 0
@@ -105,6 +110,7 @@ func setup(id: String, p) -> void:
 		en.setup(e["id"], self, p)
 	if def.has("boss"):
 		_spawn_boss()
+	trial = bool(def.get("trial", false))
 	if def.has("enter"):
 		WorldState.notify_event("enter:" + String(def["enter"]))
 
@@ -264,6 +270,8 @@ func _process(dt: float) -> void:
 	t_anim += dt
 	if shake_t > 0.0:
 		shake_t -= dt
+	if trial:
+		_trial_tick(dt)
 	# plates
 	for pl in def.get("plates", []):
 		var tl := Vector2i(int(pl["x"]), int(pl["y"]))
@@ -393,11 +401,79 @@ func shake(sec: float) -> void:
 ## Run a hit rect against everything hittable. Returns true if anything was hit.
 func attack(r: Rect2, dir_v: Vector2i, dmg: int, src: String) -> bool:
 	var hit := false
+	if src == "fire":
+		_light_cold(r)
 	for n in get_children():
 		if n.is_in_group("hittable") and is_instance_valid(n) and not n.is_queued_for_deletion():
 			if n.hit_rect(r, dir_v, dmg, src):
 				hit = true
 	return hit
+
+## Cold braziers (prop "cold_brazier" with a "flag"): any fire lights them for good. A hidden chest may wait on
+## that flag ("show_if": "flag:..."); chests whose own flag starts with "secret_" count as secrets.
+func _light_cold(r: Rect2) -> void:
+	for pr in def.get("props", []):
+		if String(pr["k"]) != "cold_brazier" or WorldState.has_flag(String(pr.get("flag", ""))):
+			continue
+		if not r.grow(5.0).intersects(Rect2(Vector2(pr["x"], pr["y"]) * T, Vector2(T, T))):
+			continue
+		WorldState.set_flag(String(pr["flag"]))
+		var c := tile_center(Vector2i(int(pr["x"]), int(pr["y"])))
+		flame_fx(c + Vector2(0, -6))
+		ring(c, Color(1.0, 0.8, 0.4), 24.0, 0.5)
+		shake(0.15)
+		Sounds.gate(self)
+		WorldState.bus.emit_signal("toast", Data.tr_ui("secret_found"))
+		for ch in def.get("chests", []):
+			if String(ch.get("show_if", "")).contains(String(pr["flag"])):
+				burst(tile_center(Vector2i(int(ch["x"]), int(ch["y"]))), Color(1.0, 0.92, 0.6), 18, 50.0, 0.7, -20.0, 2.0)
+
+## Trial of Tides: when the room is empty the next wave rises; each cleared wave pays obols and a heart.
+func _trial_tick(dt: float) -> void:
+	if player == null or player.dead:
+		return
+	for n in get_children():
+		if n.is_in_group("hittable") and not n.is_queued_for_deletion():
+			return
+	var mid := Vector2(w * T * 0.5, h * T * 0.5)
+	if not wave_paid:
+		wave_paid = true
+		WorldState.add_item("obol", 4 + wave * 2)
+		drops.append({"pos": mid, "kind": "heart", "ttl": 12.0})
+		ring(mid, Color(0.5, 0.85, 1.0), 40.0, 0.6)
+		Sounds.quest(self)
+		if wave > int(WorldState.records.get("trial", 0)):
+			WorldState.records["trial"] = wave
+			WorldState.bus.emit_signal("best", "Best trial wave", wave)
+		if wave >= 5 and not WorldState.has_flag("trial_prize"):
+			WorldState.set_flag("trial_prize")
+			WorldState.add_item("xiphos")
+			WorldState.bus.emit_signal("toast", "%s %s" % [Data.tr_ui("got_item"), Data.name_of("xiphos")])
+	wave_wait -= dt
+	if wave_wait > 0.0:
+		return
+	wave += 1
+	wave_paid = false
+	wave_wait = 2.2
+	var count := mini(2 + wave, 8)
+	for i in count:
+		var eid: String = TRIAL_POOL[(i + wave) % mini(TRIAL_POOL.size(), 1 + wave)]
+		var ang := TAU * float(i) / float(count) + float(wave) * 0.7
+		var pos := mid
+		for shrink in [1.0, 0.75, 0.5, 0.3]:
+			pos = mid + Vector2(cos(ang) * 130.0, sin(ang) * 68.0) * shrink
+			if pos.distance_to(player.position) < 44.0:
+				pos = mid - (pos - mid)
+			if not blocked(Rect2(pos - Vector2(7, 7), Vector2(14, 14)), null):
+				break
+		var en := Node2D.new()
+		en.set_script(ENEMY)
+		add_child(en)
+		en.position = pos
+		en.setup(eid, self, player)
+		burst(pos, Color(0.5, 0.85, 1.0), 10, 40.0, 0.5, -20.0, 2.0)
+	shake(0.2)
+	Sounds.gate(self)
 
 func enemy_died(e) -> void:
 	var roll := randf()
@@ -455,6 +531,8 @@ func interact(p) -> bool:
 
 func _open_chest(c: Dictionary) -> void:
 	WorldState.set_flag(c.get("flag", "chest_" + str(c["x"]) + "_" + str(c["y"])))
+	if String(c.get("flag", "")).begins_with("secret_"):
+		WorldState.bus.emit_signal("stat", "Secrets found", 1)
 	if c.has("item"):
 		WorldState.add_item(c["item"], int(c.get("n", 1)))
 		var nm := Data.name_of(c["item"])
@@ -479,7 +557,9 @@ func check_player_tile(p) -> void:
 			continue
 		if d.has("req") and not Cond.eval(d["req"], WorldState):
 			_door_msg(d)
-			p.position += Vector2(0, 14) if tl.y == 4 or tl.y == 0 else Vector2(0, -14)
+			# p.position += Vector2(0, 14) if tl.y == 4 or tl.y == 0 else Vector2(0, -14)
+			# 2026-12-27: step back to the open side, whatever row the door is in (the Trial's door is in row 3)
+			p.position += Vector2(0, 14) if not SOLID.has(tile_at(tl.x, tl.y + 1)) else Vector2(0, -14)
 			return
 		if d.has("locked"):
 			var fl := "door_%s_%d_%d" % [map_id, int(d["x"]), int(d["y"])]
@@ -891,6 +971,17 @@ func _draw_prop(pr: Dictionary) -> void:
 				draw_rect(Rect2(o + Vector2(k, -6), Vector2(1, 18)), Color(0.56, 0.54, 0.52))
 			draw_rect(Rect2(o + Vector2(4, -6), Vector2(1, 18)), Color(0.86, 0.84, 0.8))
 			Fx.bevel(self, Rect2(o + Vector2(2, -9), Vector2(12, 3)), Color(0.74, 0.72, 0.68), 0.3, 0.45)   # capital
+		"cold_brazier":
+			Fx.shadow(self, o + Vector2(8, 15), 5.0, 0.35)
+			draw_rect(Rect2(o + Vector2(7, 8), Vector2(2, 7)), Color(0.4, 0.4, 0.44))
+			draw_rect(Rect2(o + Vector2(5, 14), Vector2(6, 1)), Color(0.4, 0.4, 0.44))
+			Fx.bevel(self, Rect2(o + Vector2(3, 5), Vector2(10, 4)), Color(0.45, 0.47, 0.52), 0.35, 0.4)
+			if WorldState.has_flag(String(pr.get("flag", ""))):
+				for k in 3:
+					var ch := 3.0 + 3.0 * absf(sin(t_anim * 8.0 + float(k) * 2.1 + float(pr["x"])))
+					draw_rect(Rect2(o + Vector2(5 + k * 2, 5 - ch), Vector2(2, ch)), Color(0.45, 0.8 + 0.08 * k, 1.0))
+			else:
+				draw_rect(Rect2(o + Vector2(5, 4), Vector2(6, 1)), Color(0.2, 0.2, 0.22))     # dead coals
 		"brazier":
 			Fx.shadow(self, o + Vector2(8, 15), 5.0, 0.35)
 			draw_rect(Rect2(o + Vector2(7, 8), Vector2(2, 7)), Color(0.45, 0.32, 0.18))

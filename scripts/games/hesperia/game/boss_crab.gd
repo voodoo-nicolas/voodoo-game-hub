@@ -73,7 +73,7 @@ func hit_rect(r: Rect2, dir_v: Vector2i, dmg: int, src: String) -> bool:
 	if not r.intersects(get_rect()):
 		return false
 	var amount := 0
-	if dir_v == -facing and src == "sword":
+	if dir_v == -facing and (src == "sword" or src == "spin"):
 		area.flame_fx(position)              # clink
 		WorldState.bus.emit_signal("toast", Data.tr_ui("hint_crab"))
 		return true

@@ -29,6 +29,7 @@ Covers every `media/CREDITS.json` entry whose `proof` is this file.
   standalone prototype (`D:/Dev/claudius_prequel/assets/art/key_art.jpg`).
   Shipped as the Landing background of Last Shift
   (`games/last_shift/landing_bg.jpg`), re-saved as JPEG quality 84.
+  Also the Landing background of Last Shift 3D (`games/last_shift2/landing_bg.jpg`, a copy).
   AI-generated for the owner; **the tool and plan were not recorded -- owner to
   confirm** (if it is not ChatGPT, the terms quoted above may not apply).
   Fictional character, no real person or company.

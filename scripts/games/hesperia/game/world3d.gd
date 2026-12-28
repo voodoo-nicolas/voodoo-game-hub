@@ -19,11 +19,13 @@ const WorldState = preload("res://scripts/games/hesperia/world_state.gd")
 const GROUND := preload("res://scripts/games/hesperia/game/ground.gd")
 const People := preload("res://scripts/games/hesperia/game/people3d.gd")
 const Creatures := preload("res://scripts/games/hesperia/game/creatures3d.gd")
+const Guide := preload("res://scripts/games/hesperia/game/guide.gd")
 const MODELS := "res://games/hesperia/models/"
 const T := 16.0
 const S := 1.0 / 16.0          # metres per world px
 const RES := 2                 # land mesh vertices per tile
 const WALL_H := 2.5
+const HOUSE_H := 3.3            # outdoor houses (rooms and caves keep WALL_H)
 const PITCH := deg_to_rad(45.0)
 const CAM_DIST := 15.5
 const SPRITE_TALL := 1.0 / 0.7071   # upright sprites are seen from 45 degrees above: stretched so they look as drawn
@@ -58,6 +60,9 @@ var _focus := Vector3.ZERO
 var _t := 0.0
 var _hero                      # people3d.gd person for the player; null = the hero stays a sprite
 var _npcs: Array = []          # [npc def, person, Label3D talk mark]
+var _mark_t := 0.0             # the "!" over people with something for you is worked out twice a second
+var _marks := {}
+var _cold: Array = []          # cold braziers: [flag, Vector3, lit yet]
 var _bats := {}                # enemy instance id -> [enemy, Node3D model] for every monster shown as a model
 var _picks := {"heart": [], "obol": []}   # pooled heart / coin models for drops
 var _boss3d                    # creatures3d.gd model of the area's boss (crab or Hydra)
@@ -356,13 +361,28 @@ func _build_houses() -> void:
 	var door := _new_st()
 	var glow := _new_st()
 	var blue := _new_st()
+	var dark := _new_st()
+	var rock := _new_st()
 	for r: Rect2i in _house_rects():
+		if r.size == Vector2i(1, 1) and _tile(r.position.x - 1, r.position.y) == "#" and _tile(r.position.x + 1, r.position.y) == "#":
+			var mx := float(r.position.x) + 0.5
+			var mz := float(r.end.y) - 0.05
+			var my := ground_y(Vector2(r.get_center()) * T) - 0.1
+			_box(dark, Vector3(mx - 0.5, my, mz - 0.7), Vector3(mx + 0.5, my + 1.7, mz))
+			_box(rock, Vector3(mx - 0.78, my, mz - 0.5), Vector3(mx - 0.48, my + 1.95, mz + 0.14))
+			_box(rock, Vector3(mx + 0.48, my, mz - 0.5), Vector3(mx + 0.78, my + 1.95, mz + 0.14))
+			_box(rock, Vector3(mx - 0.9, my + 1.7, mz - 0.5), Vector3(mx + 0.9, my + 2.12, mz + 0.2))
+			_put("Environment_Rock_2", Vector3(mx - 1.2, my, mz + 0.1), 0.6, Vector3(1.1, 0, 0))
+			_put("Environment_Rock_4", Vector3(mx + 1.25, my, mz + 0.05), 2.3, Vector3(1.2, 0, 0))
+			continue
 		var x0 := float(r.position.x) + 0.1
 		var x1 := float(r.end.x) - 0.1
 		var z0 := float(r.position.y) + 0.35       # the back wall stands in from the footprint: room to walk behind
 		var z1 := float(r.end.y) - 0.1
 		var y0 := ground_y(Vector2(r.get_center()) * T) - 0.1
-		var top := y0 + WALL_H
+		# var top := y0 + WALL_H
+		var top := y0 + HOUSE_H     # 2026-12-27 (owner: people looked huge beside the houses): taller houses, doors a head above the hero
+		var hs := HOUSE_H / 2.5      # door and window heights were written for 2.5 m walls
 		_box(plaster, Vector3(x0, y0, z0), Vector3(x1, top, z1))
 		_box(wood, Vector3(x0 - 0.03, y0, z0 - 0.03), Vector3(x1 + 0.03, y0 + 0.28, z1 + 0.03))     # dark footing
 		# gable roof, ridge east-west
@@ -387,18 +407,20 @@ func _build_houses() -> void:
 			var c: String = area.rows[by][tx]
 			var cx := float(tx) + 0.5
 			if c == "D":
-				_quad(door, Vector3(cx - 0.42, y0 + 1.55, fz), Vector3(cx + 0.42, y0 + 1.55, fz), Vector3(cx + 0.42, y0 + 0.1, fz), Vector3(cx - 0.42, y0 + 0.1, fz), Vector3(0, 0, 1))
-				_box(wood, Vector3(cx - 0.52, y0 + 0.1, z1), Vector3(cx - 0.42, y0 + 2.05, z1 + 0.06))
-				_box(wood, Vector3(cx + 0.42, y0 + 0.1, z1), Vector3(cx + 0.52, y0 + 2.05, z1 + 0.06))
-				_box(wood, Vector3(cx - 0.52, y0 + 1.55, z1), Vector3(cx + 0.52, y0 + 1.65, z1 + 0.06))
-				_box(wood, Vector3(cx - 0.52, y0 + 1.97, z1), Vector3(cx + 0.52, y0 + 2.05, z1 + 0.06))
-				_quad(glow, Vector3(cx - 0.42, y0 + 1.97, fz), Vector3(cx + 0.42, y0 + 1.97, fz), Vector3(cx + 0.42, y0 + 1.65, fz), Vector3(cx - 0.42, y0 + 1.65, fz), Vector3(0, 0, 1))
+				_quad(door, Vector3(cx - 0.42, y0 + 1.55 * hs, fz), Vector3(cx + 0.42, y0 + 1.55 * hs, fz), Vector3(cx + 0.42, y0 + 0.1 * hs, fz), Vector3(cx - 0.42, y0 + 0.1 * hs, fz), Vector3(0, 0, 1))
+				_box(wood, Vector3(cx - 0.52, y0 + 0.1 * hs, z1), Vector3(cx - 0.42, y0 + 2.05 * hs, z1 + 0.06))
+				_box(wood, Vector3(cx + 0.42, y0 + 0.1 * hs, z1), Vector3(cx + 0.52, y0 + 2.05 * hs, z1 + 0.06))
+				_box(wood, Vector3(cx - 0.52, y0 + 1.55 * hs, z1), Vector3(cx + 0.52, y0 + 1.65 * hs, z1 + 0.06))
+				_box(wood, Vector3(cx - 0.52, y0 + 1.97 * hs, z1), Vector3(cx + 0.52, y0 + 2.05 * hs, z1 + 0.06))
+				_quad(glow, Vector3(cx - 0.42, y0 + 1.97 * hs, fz), Vector3(cx + 0.42, y0 + 1.97 * hs, fz), Vector3(cx + 0.42, y0 + 1.65 * hs, fz), Vector3(cx - 0.42, y0 + 1.65 * hs, fz), Vector3(0, 0, 1))
 			elif (tx + by) % 3 == 1:
-				_quad(glow, Vector3(cx - 0.22, y0 + 1.75, fz), Vector3(cx + 0.22, y0 + 1.75, fz), Vector3(cx + 0.22, y0 + 1.05, fz), Vector3(cx - 0.22, y0 + 1.05, fz), Vector3(0, 0, 1))
-				_box(wood, Vector3(cx - 0.03, y0 + 1.05, z1), Vector3(cx + 0.03, y0 + 1.75, z1 + 0.03))
-				_box(wood, Vector3(cx - 0.3, y0 + 0.97, z1), Vector3(cx + 0.3, y0 + 1.05, z1 + 0.1))
-				_box(blue, Vector3(cx - 0.46, y0 + 1.03, z1), Vector3(cx - 0.24, y0 + 1.77, z1 + 0.05))
-				_box(blue, Vector3(cx + 0.24, y0 + 1.03, z1), Vector3(cx + 0.46, y0 + 1.77, z1 + 0.05))
+				_quad(glow, Vector3(cx - 0.22, y0 + 1.75 * hs, fz), Vector3(cx + 0.22, y0 + 1.75 * hs, fz), Vector3(cx + 0.22, y0 + 1.05 * hs, fz), Vector3(cx - 0.22, y0 + 1.05 * hs, fz), Vector3(0, 0, 1))
+				_box(wood, Vector3(cx - 0.03, y0 + 1.05 * hs, z1), Vector3(cx + 0.03, y0 + 1.75 * hs, z1 + 0.03))
+				_box(wood, Vector3(cx - 0.3, y0 + 0.97 * hs, z1), Vector3(cx + 0.3, y0 + 1.05 * hs, z1 + 0.1))
+				_box(blue, Vector3(cx - 0.46, y0 + 1.03 * hs, z1), Vector3(cx - 0.24, y0 + 1.77 * hs, z1 + 0.05))
+				_box(blue, Vector3(cx + 0.24, y0 + 1.03 * hs, z1), Vector3(cx + 0.46, y0 + 1.77 * hs, z1 + 0.05))
+	_commit(dark, _mat(Color(0.03, 0.03, 0.05)), false)
+	_commit(rock, _mat(Color(0.47, 0.44, 0.40)))
 	_commit(plaster, _mat(Color(0.90, 0.85, 0.72)))
 	var rm := _mat(Color.WHITE, area._roof())
 	rm.texture_repeat = true
@@ -705,6 +727,9 @@ func _build_props() -> void:
 					bl.omni_range = 6.0
 					bl.position = c + Vector3(0, 1.0, 0)
 					add_child(bl)
+			"cold_brazier":
+				_put("dungeon/Woodfire", c, x, Vector3(0.75, 0, 0))
+				_cold.append([String(pr.get("flag", "")), c, false])
 			"pillar":
 				_put("dungeon/Column", c, 0.0, Vector3(0.9, 0, 0))
 			"rubble":
@@ -1008,6 +1033,11 @@ func _yaw_of(d: Vector2) -> float:
 	return atan2(d.x, d.y)
 
 func _sync_people(dt: float) -> void:
+	_mark_t -= dt
+	if _mark_t <= 0.0:
+		_mark_t = 0.5
+		for e in _npcs:
+			_marks[String(e[0]["id"])] = Guide.npc_mark(String(e[0]["id"]), WorldState)
 	if _hero != null:
 		var p = player
 		var blink: bool = p.invuln > 0.0 and int(p.invuln * 20.0) % 2 == 0 and not p.dead
@@ -1038,7 +1068,10 @@ func _sync_people(dt: float) -> void:
 				_hero.loop("jog", clampf(p.vel.length() / 62.0, 0.55, 1.15))
 		else:
 			_hero.loop("shield" if p.shielding else "idle")
-		_hero.tick(dt, _yaw_of(dir))
+		if p.spin_t > 0.0:                       # the spinning strike: one full turn
+			_hero.face_now(_yaw_of(Vector2(p.facing)) + (1.0 - p.spin_t / p.SPIN_TIME) * TAU)
+		else:
+			_hero.tick(dt, _yaw_of(dir))
 	for e in _npcs:
 		var n: Dictionary = e[0]
 		var who = e[1]
@@ -1050,9 +1083,14 @@ func _sync_people(dt: float) -> void:
 		who.loop("talk" if near else String(look.get("idle", "idle")))
 		who.tick(dt, _yaw_of(player.position - c) if shown and c.distance_to(player.position) < 56.0 else 0.0, 5.0)
 		var mark: Label3D = e[2]
-		mark.visible = near
-		if near:
-			mark.position = who.position + Vector3(0.0, who.top + 0.15 + 0.04 * sin(_t * 5.0), 0.0)
+		var bang: bool = shown and not near and bool(_marks.get(String(n["id"]), false))
+		mark.visible = near or bang
+		if mark.visible:
+			var want_text := "!" if bang else "..."
+			if mark.text != want_text:
+				mark.text = want_text
+				mark.modulate = Color(1.0, 0.84, 0.3) if bang else Color(1.0, 0.96, 0.85)
+			mark.position = who.position + Vector3(0.0, who.top + (0.3 + 0.1 * absf(sin(_t * 3.0)) if bang else 0.15 + 0.04 * sin(_t * 5.0)), 0.0)
 	# monsters that have a kit model (MONSTERS); the rest stay sprites
 	for c in area.get_children():
 		if c is Node2D and c.get("style") != null and MONSTERS.has(String(c.get("id"))) and not _bats.has(c.get_instance_id()):
@@ -1084,7 +1122,7 @@ func _sync_people(dt: float) -> void:
 			model.get_meta("made").animate(dt, step.length() > 0.002)
 		elif step.length() > 0.004 and en.kb.length() <= 1.0:
 			model.rotation.y = lerp_angle(model.rotation.y, _yaw_of(step), clampf(dt * 8.0, 0.0, 1.0))
-		var ap: AnimationPlayer = model.get_meta("ap", null)
+		var ap: AnimationPlayer = model.get_meta("ap") if model.has_meta("ap") else null   # (a null default still logs an error)
 		if ap != null and model.has_meta("move"):
 			var want: String = model.get_meta("move") if step.length() > 0.002 or not model.has_meta("idle") else model.get_meta("idle")
 			if ap.current_animation != want:
@@ -1235,6 +1273,16 @@ var _pick_n := {}
 ## Chests, sparkling finds, dropped hearts / coins, enemy bolts and hit sparks.
 func _sync_things() -> void:
 	var n := 0
+	for cb in _cold:                              # a cold brazier takes flame the moment its flag is set
+		if not cb[2] and WorldState.has_flag(cb[0]):
+			cb[2] = true
+			_flame(cb[1] + Vector3(0, 0.55, 0), 0.45)
+			var cl := OmniLight3D.new()
+			cl.light_color = Color(0.5, 0.8, 1.0)
+			cl.light_energy = 2.2
+			cl.omni_range = 5.0
+			cl.position = cb[1] + Vector3(0, 1.0, 0)
+			add_child(cl)
 	var chests: Array = area.def.get("chests", [])
 	for i in chests.size():
 		var c: Dictionary = chests[i]
@@ -1307,6 +1355,8 @@ func _sync_things() -> void:
 
 func _camera(dt: float) -> void:
 	var want := to3(player.position, 0.8)
+	if not outdoor:                               # rooms: do not look far past the south wall into the dark
+		want.z = minf(want.z, float(area.h) - 3.5)
 	_focus = _focus.lerp(want, clampf(dt * 7.0, 0.0, 1.0))
 	var shake := Vector3.ZERO
 	if area.shake_t > 0.0:
@@ -1317,6 +1367,8 @@ func _camera(dt: float) -> void:
 func snap() -> void:
 	if player != null and cam != null:
 		_focus = to3(player.position, 0.8)
+		if not outdoor:
+			_focus.z = minf(_focus.z, float(area.h) - 3.5)
 		_camera(0.0)
 
 ## Where a world-px point is on screen, in the game's 384x216 units (for the light and the closing iris).

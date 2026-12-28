@@ -625,6 +625,31 @@ static func trail(c: CanvasItem, id: String, r: Rect2, t: float, dim: bool) -> v
 					for k in 10:
 						st.append(p + Vector2.from_angle(TAU * k / 10.0 + t) * s * (1.2 if k % 2 == 0 else 0.5))
 					c.draw_colored_polygon(st, Color(1.0, 0.95, 0.5, q))
+				"hearts":
+					c.draw_circle(p + Vector2(-s * 0.45, -s * 0.2), s * 0.55, Color(1.0, 0.35, 0.52, q))
+					c.draw_circle(p + Vector2(s * 0.45, -s * 0.2), s * 0.55, Color(1.0, 0.35, 0.52, q))
+					c.draw_colored_polygon(PackedVector2Array([p + Vector2(-s * 0.95, 0), p + Vector2(s * 0.95, 0), p + Vector2(0, s * 1.1)]), Color(1.0, 0.35, 0.52, q))
+				"snow":
+					for k in 3:
+						var d := Vector2.from_angle(PI * k / 3.0 + t * 0.6 + i) * s
+						c.draw_line(p - d, p + d, Color(1.0, 1.0, 1.0, q), 2.5)
+				"bolts":
+					c.draw_polyline(PackedVector2Array([p + Vector2(-s * 0.2, -s * 1.3), p + Vector2(s * 0.5, -s * 0.2), p + Vector2(-s * 0.3, -s * 0.1), p + Vector2(s * 0.3, s * 1.3)]), Color(0.65, 0.82, 1.0, q), 3.0)
+				"notes":
+					var nc := Color.from_hsv(fmod(0.14 + i * 0.21, 1.0), 0.7, 1.0, q)
+					c.draw_circle(p + Vector2(-s * 0.3, s * 0.5), s * 0.5, nc)
+					c.draw_line(p + Vector2(s * 0.15, s * 0.5), p + Vector2(s * 0.15, -s * 1.1), nc, 2.5)
+					c.draw_line(p + Vector2(s * 0.15, -s * 1.1), p + Vector2(s * 0.9, -s * 0.6), nc, 3.5)
+				"leaves":
+					var lc: Color = [Color(0.89, 0.23, 0.12, q), Color(1.0, 0.6, 0.12, q), Color(0.95, 0.78, 0.12, q)][i % 3]
+					var ld := Vector2.from_angle(i * 1.3 + t) * s
+					c.draw_colored_polygon(PackedVector2Array([p - ld, p + ld.orthogonal() * 0.45, p + ld, p - ld.orthogonal() * 0.45]), lc)
+				"golddust":
+					c.draw_circle(p, s * 0.4, Color(1.0, 0.84, 0.25, q))
+					c.draw_circle(p + Vector2(s * 0.9, -s * 0.7), s * 0.22, Color(1.0, 0.95, 0.7, q))
+					c.draw_circle(p + Vector2(-s * 0.6, s * 0.8), s * 0.26, Color(0.85, 0.6, 0.08, q))
+				"aurora":
+					c.draw_line(p + Vector2(0, -s * 2.0), p + Vector2(0, s * 1.2), Color.from_hsv(0.42 + 0.3 * u, 0.7, 1.0, q * 0.7), wr * 0.32)
 				"rainbow":
 					for k in 5:
 						c.draw_line(p + Vector2(-s * 2.2, (k - 2) * wr * 0.22), p + Vector2(s, (k - 2) * wr * 0.22), Color.from_hsv(k / 6.0, 0.8, 1.0, q * 0.8), wr * 0.2)

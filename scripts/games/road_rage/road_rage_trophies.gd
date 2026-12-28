@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Road Rage's ten trophies as 3D shapes (until 2026-12-27 inside tools/bake_road_rage.gd, which paints the menu pictures
+## Road Rage's trophies (ten, and three more since 2026-12-28) as 3D shapes (until 2026-12-27 inside tools/bake_road_rage.gd, which paints the menu pictures
 ## from them and still does): each region's cup has its own shape and its own sign. The podium shows them for real.
 
 static var _kept := {}
@@ -194,3 +194,40 @@ func _trophy(id: String) -> void:
 			_plate(_star(5, 0.3, 0.13, Vector2(0, 0.8)), -0.86, 0.07)
 			for s in [-1.0, 1.0]:
 				_ball(Vector3(s * 1.2, 0.9, 0), 0.08)
+		"alpine":      # mountains: three peaks over a bowl, an eagle's wings spread above them
+			_lathe(FOOT)
+			_lathe([[0.1, 0.0], [0.32, 0.08], [0.7, 0.3], [0.8, 0.46], [0.8, 0.52], [0.0, 0.46]], 48, 10, 0.04)
+			_plate(PackedVector2Array([Vector2(-0.78, 0.5), Vector2(-0.5, 0.98), Vector2(-0.34, 0.8), Vector2(0.0, 1.42), Vector2(0.3, 0.86), Vector2(0.5, 1.08), Vector2(0.78, 0.5)]), 0.0, 0.3)
+			for s in [-1.0, 1.0]:
+				for i in 3:
+					var y := 1.62 + i * 0.07
+					_plate(PackedVector2Array([Vector2(s * 0.06, y - 0.1), Vector2(s * (0.92 - i * 0.2), y + 0.24 - i * 0.05), Vector2(s * (0.86 - i * 0.2), y + 0.08 - i * 0.05), Vector2(s * 0.1, y - 0.2)]), 0.0, 0.07)
+			_ball(Vector3(0, 1.6, 0), 0.11)
+		"marathon":    # the marathons: a wheel on a column, a laurel round it
+			_lathe([[0.56, -0.78], [0.56, -0.7], [0.36, -0.64], [0.18, -0.5], [0.12, -0.1], [0.2, 0.0], [0.2, 0.06], [0.0, 0.06]])
+			var rim: Array = []
+			for i in 33:
+				var a := TAU * i / 32.0
+				rim.append(Vector3(cos(a) * 0.62, 0.84 + sin(a) * 0.62, 0))
+			_tube(rim, 0.1, 12)
+			for k in 6:
+				var a := PI * k / 6.0
+				_tube([Vector3(cos(a) * 0.6, 0.84 + sin(a) * 0.6, 0), Vector3(-cos(a) * 0.6, 0.84 - sin(a) * 0.6, 0)], 0.03, 8)
+			_ball(Vector3(0, 0.84, 0), 0.15)
+			for s in [-1.0, 1.0]:
+				for i in 8:
+					var a: float = -1.2 + i * 0.3
+					var c := Vector2(s * cos(a) * 0.98, 0.84 + sin(a) * 0.98)
+					var d := Vector2(-s * sin(a), cos(a)).rotated(-s * 0.5)
+					var n := Vector2(-d.y, d.x)
+					_plate(PackedVector2Array([c - d * 0.15, c + n * 0.07, c + d * 0.16, c - n * 0.07]), 0.0, 0.05)
+		"legend":      # the Legends Cup: a tall fluted urn, a crown of points on its rim, a great star standing over it
+			_lathe([[0.74, -0.86], [0.74, -0.76], [0.52, -0.68], [0.22, -0.52], [0.13, -0.3], [0.22, -0.22], [0.22, -0.14], [0.13, -0.06], [0.13, 0.02]], 48, 8, 0.05)
+			_lathe([[0.13, 0.0], [0.3, 0.08], [0.62, 0.34], [0.78, 0.7], [0.82, 1.0], [0.9, 1.06], [0.9, 1.12], [0.8, 1.12], [0.7, 0.8], [0.0, 0.56]], 48, 20, 0.035)
+			for k in 10:
+				var a := TAU * k / 10.0
+				_tube([Vector3(cos(a) * 0.85, 1.1, sin(a) * 0.85), Vector3(cos(a) * 0.9, 1.36, sin(a) * 0.9)], 0.05, 6)
+				_ball(Vector3(cos(a) * 0.9, 1.4, sin(a) * 0.9), 0.07)
+			_tube([Vector3(0, 0.6, 0), Vector3(0, 1.5, 0)], 0.07)
+			_plate(_star(5, 0.56, 0.24, Vector2(0, 1.92)), 0.0, 0.16)
+			_handles(1.02, 0.2, 0.5, 0.06, 0.82, 0.5)

@@ -33,6 +33,8 @@ static var play_seconds: float = 0.0
 ## Which journey this is on this account: +1 on every New journey (set by hesperia_game.gd, never reset by
 ## new_state). Cloud progress compares it first, so a deliberate fresh start outranks the old, longer save.
 static var journey: int = 0
+## Bests that are kept with the journey (2026-12-27): "trial" = furthest wave of the Trial of Tides.
+static var records: Dictionary = {}
 static var quests := QuestEngine.new()
 const LAUREL_PER_HEART := 4
 
@@ -59,9 +61,43 @@ static func new_state() -> void:
 	equipped_x = ""
 	equipped_y = ""
 	play_seconds = 0.0
+	records = {}
 	quests = QuestEngine.new()
 	quests.defs = Data.quest_defs
 	bus.emit_signal("changed")
+
+## Sword damage: Father's gaff and the club do 1, the Bronze Xiphos (prize of the Trial of Tides) 2.
+static func sword_damage() -> int:
+	return 2 if item_count("xiphos") > 0 else 1
+
+## Hidden finds of the slice (lit braziers, burnt brambles): [found, all]. Flags that start with "secret_".
+static func secrets() -> Array:
+	var all := 0
+	var found := 0
+	for mid in Data.maps.keys():
+		for c in Data.maps[mid].get("chests", []):
+			if String(c.get("flag", "")).begins_with("secret_"):
+				all += 1
+				if has_flag(String(c["flag"])):
+					found += 1
+	return [found, all]
+
+## How much of the slice is done, 0-100: quests, laurel leaves, secrets and the two bosses.
+static func completion() -> int:
+	var got := 0
+	var all := 0
+	for qid in Data.quest_defs.keys():
+		all += 1
+		if quest_state(qid) == "done":
+			got += 1
+	var sc := secrets()
+	got += int(sc[0])
+	all += int(sc[1])
+	for b in ["boss_b00", "boss_b01"]:
+		all += 1
+		if has_flag(b):
+			got += 1
+	return int(round(100.0 * float(got) / float(maxi(1, all))))
 
 # -- flags / items -------------------------------------------------------------------------------
 static func has_flag(f: String) -> bool:
@@ -151,6 +187,7 @@ static func _pay_rewards() -> void:
 			max_magic += int(r["max_magic"])
 			magic = max_magic
 		bus.emit_signal("toast", "%s: %s" % [Data.tr_ui("quest_done"), Data.name_of(q["id"])])
+		bus.emit_signal("stat", "Quests finished", 1)
 		bus.emit_signal("quest_changed", q["id"])
 		for n in quests.defs.get(q["id"], {}).get("next", []):
 			start_quest(n)
@@ -180,6 +217,7 @@ static func to_dict() -> Dictionary:
 		"renown": renown, "gilding": gilding, "world": world, "area": area,
 		"pos": [pos.x, pos.y], "respawn_area": respawn_area, "respawn_pos": [respawn_pos.x, respawn_pos.y],
 		"eq_x": equipped_x, "eq_y": equipped_y, "play": play_seconds, "quests": quests.to_dict(), "journey": journey,
+		"records": records,
 	}
 
 static func from_dict(d: Dictionary) -> void:
@@ -203,6 +241,7 @@ static func from_dict(d: Dictionary) -> void:
 	equipped_y = d.get("eq_y", "")
 	play_seconds = float(d.get("play", 0.0))
 	journey = int(d.get("journey", 0))
+	records = d.get("records", {}) if d.get("records") is Dictionary else {}   # saves from before the Trial
 	quests = QuestEngine.new()
 	quests.defs = Data.quest_defs
 	quests.from_dict(d["quests"])

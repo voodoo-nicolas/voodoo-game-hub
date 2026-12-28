@@ -32,6 +32,7 @@ const SAVE_PATH := "user://hesperia_save.json"
 const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # STANDARDS §18; APK-side, load() guarded
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const VIEW := Vector2i(384, 216)
+const MAX_W := 520            # widest view in units (a 21.6:9 phone); wider screens get side bars
 const ACCENT := Color("e8b44a")
 
 var info = null
@@ -41,6 +42,7 @@ var box: SubViewportContainer
 var view: SubViewport
 var game = null          # Hesperia main.gd (Node2D) inside the SubViewport
 var cloud = null         # cloud progress (cloud_save.gd): the journey follows the account
+var units: Vector2i = VIEW   # the game's layout size right now (see _fit)
 
 func _ready() -> void:
 	Orientation.lock_landscape()
@@ -86,9 +88,14 @@ func _ready() -> void:
 		"modes": [{"text": "🏛 New journey", "sub": "The raid on Halcyon Cove", "action": new_journey}],
 		"save_path": SAVE_PATH,
 		"resume": continue_journey,
-		"restart": new_journey,
+		# "restart": new_journey,   # 2026-12-27: no Restart in the pause menu of a story game (one slip would
+		#                           # start the journey over); New journey stays on the Landing.
 		"board": "none",
+		"records": true,            # one RECORDS screen (Achievements, Stats)
+		"pause": "carousel",        # STANDARDS 6 + 19f: RESUME keeps the only box,
+		"pause_plain": true,        # the rest are bare glowing words
 		"quick_with_save": false,
+		"options": _add_options,   # View: 3D / Flat, also reachable before a journey starts
 	})
 	add_child(home)
 	if info:
@@ -101,6 +108,18 @@ func _ready() -> void:
 		add_child(cloud)
 	if not WorldState.bus.saved.is_connected(_on_saved):
 		WorldState.bus.saved.connect(_on_saved)
+	if not WorldState.bus.stat.is_connected(_on_stat):
+		WorldState.bus.stat.connect(_on_stat)
+		WorldState.bus.best.connect(_on_best)
+
+## Stats for RECORDS (the game engine only names them; GameInfo lives on the hub side).
+func _on_stat(key: String, n: int) -> void:
+	if info:
+		info.add(key, n)
+
+func _on_best(key: String, value: int) -> void:
+	if info and info.has_method("best"):
+		info.best(key, value)
 
 # ================================================================ cloud progress (STANDARDS §18)
 
@@ -146,20 +165,30 @@ func _fit() -> void:
 	if cs <= 0.0:
 		cs = 1.0
 	var phys := size * cs
-	var k := maxi(1, mini(int(phys.x / VIEW.x), int(phys.y / VIEW.y)))
-	var s := Vector2(VIEW * k)
+	# var k := maxi(1, mini(int(phys.x / VIEW.x), int(phys.y / VIEW.y)))
+	# var s := Vector2(VIEW * k)
+	# 2026-12-27: the 3D view and the smooth text no longer need whole-number pixels, and the whole-number picture
+	# sat in a black frame (64 px all round at 1280x720, a quarter of a wide phone left black). In 3D the game
+	# now fills the screen: still 216 units high, as wide as the screen (384 to 520 units), any scale. The flat
+	# 2D view (Options > 3D off) keeps the whole-number 384x216 picture its pixel art needs.
+	var k := float(maxi(1, mini(int(phys.x / VIEW.x), int(phys.y / VIEW.y))))
+	units = VIEW
+	if Prefs.view3d:
+		units = Vector2i(clampi(int(round(float(VIEW.y) * phys.x / maxf(1.0, phys.y))), VIEW.x, MAX_W), VIEW.y)
+		k = minf(phys.x / float(units.x), phys.y / float(units.y))
+	var s := (Vector2(units) * k).round()
 	# Render the SubViewport at full screen resolution (VIEW * k) with a 2D override of VIEW: UI and HUD still
 	# lay out in 384x216, but the 4/3 camera zoom now lands each game pixel on 5-7 screen pixels instead of
 	# 1-2 (the old 384x216 buffer made every 3rd pixel row/column double: wobbly tiles and seams while scrolling).
 	box.stretch_shrink = 1
 	box.size = s
-	view.size_2d_override = VIEW
+	view.size_2d_override = units
 	view.size_2d_override_stretch = true
 	box.scale = Vector2.ONE / cs
 	# Text: glyphs are rasterised for the real screen size (k screen pixels per UI unit), not blown up from a
 	# 216-line picture (Godot 4.5+; older engines keep their automatic value).
 	if "oversampling_override" in view:
-		view.set("oversampling_override", float(k))
+		view.set("oversampling_override", k)
 	box.position = ((phys - s) * 0.5).floor() / cs
 
 func _draw_home_logo(c: Control) -> void:
@@ -181,6 +210,8 @@ func _spawn() -> void:
 	if pad != null:
 		Prefs.touch_mode = "off"      # the Pad replaces Hesperia's own on-screen buttons
 	game.ui.quit_to_title_requested.connect(_on_quit_to_title)
+	game.ui.language_changed.connect(_fit)     # Options > 3D on / off changes how the picture is fitted
+	_fit()
 	home.hide_home()
 
 ## New journey: two full-screen hub slides (hesperia_create.gd; not the 384x216 game UI, too small to tap /
@@ -208,11 +239,14 @@ func _arm_back(c: Control) -> void:
 	s.set_meta("nav", true)
 	s.set_meta("temporary", true)
 	home.add_child(s)
-	s.tree_exiting.connect(_on_back_sentinel.bind(c))
+	# the slides' instance id, not the node: when the slides are freed first, a bound freed node made Godot log
+	# "Cannot convert argument 1 from Object to Object" on every New journey (2026-12-27)
+	s.tree_exiting.connect(_on_back_sentinel.bind(c.get_instance_id()))
 	c.tree_exiting.connect(s.queue_free)
 
-func _on_back_sentinel(c: Control) -> void:
-	if not is_instance_valid(c) or c.is_queued_for_deletion() or not is_inside_tree() or not home.is_inside_tree():
+func _on_back_sentinel(cid: int) -> void:
+	var c: Control = instance_from_id(cid) as Control
+	if c == null or not is_instance_valid(c) or c.is_queued_for_deletion() or not is_inside_tree() or not home.is_inside_tree():
 		return
 	c._back()
 	if is_instance_valid(c) and not c.is_queued_for_deletion():
@@ -240,8 +274,66 @@ func continue_journey() -> void:
 func _on_quit_to_title() -> void:
 	home.show_home()
 
+## The game's own row in the kit's Options (the same switch as Options > 3D inside the game).
+func _add_options(body: Control) -> void:
+	Prefs.load_prefs()
+	body.add_child(home.section("View"))
+	body.add_child(home.choice_row(["3D", "Flat"], 0 if Prefs.view3d else 1, _pick_view))
+
+func _pick_view(i: int) -> void:
+	Prefs.view3d = i == 0
+	Prefs.save_prefs()
+	if game != null and is_instance_valid(game):
+		game._on_prefs_changed()
+	_fit()
+
+# ---- screen review (tools/box_steps.json, STANDARDS 19f): `hub.py boxes hesperia` calls these to open each
+# in-game screen. A review run never writes the save file.
+var _review := false
+
+func review_play() -> void:
+	_review = true
+	_spawn()
+	game.ui.hair_pick = "brown"
+	game.ui._leave_title()
+	game._on_new_game("Ione", false)
+	game.ui.close()
+	game.prologue_running = false
+	game.area.fire_overlay = false
+	game.player.cant_die = false
+	WorldState.set_flag("prologue_done")
+	for it in ["gaff", "torch", "wicker"]:
+		WorldState.add_item(it)
+	WorldState.start_quest("s02")
+	game._load_area("b7", Vector2(256, 300))
+
+func review_close() -> void:
+	if game != null and is_instance_valid(game):
+		game.ui.close()
+
+func review_talk() -> void:
+	review_close()
+	game.ui.start_dialogue("iolaus")
+
+func review_menu(tab: String = "items") -> void:
+	review_close()
+	game.ui.tab = tab
+	game.ui.open_menu()
+
+func review_shop() -> void:
+	review_close()
+	game.ui.open_shop()
+
+func review_trial() -> void:
+	review_close()
+	game._load_area("t0", Vector2(200, 150))
+	game.area.wave_wait = 0.3            # the first wave at once, and a hero who outlives a slow test machine
+	game.player.cant_die = true
+
 ## Called by the kit before pause / leaving.
 func _save_game() -> void:
+	if _review:
+		return
 	if game != null and is_instance_valid(game) and game.in_game and not game.prologue_running:
 		WorldState.save_game()
 
@@ -281,6 +373,8 @@ func _process(_dt: float) -> void:
 		var talking: bool = game.ui.is_open()
 		pad.modulate.a = move_toward(pad.modulate.a, 0.22 if talking else 1.0, _dt * 5.0)
 		pad.set_hidden("x", WorldState.equipped_x == "")
+		pad.set_hidden("pause", talking)      # no pause / menu keys over a panel (19f: the panel's own boxes only)
+		pad.set_hidden("info", talking)
 		pad.set_hidden("y", WorldState.equipped_y == "")
 
 func _notification(what: int) -> void:

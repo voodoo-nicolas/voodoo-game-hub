@@ -23,6 +23,8 @@ func _go() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args[1].begins_with("ride:"):
 		await _ride(args)
+	elif args[1].begins_with("start:"):
+		await _start(args)
 	elif args[1] == "tricks":
 		await _tricks(args)
 	elif args[1].begins_with("feat:"):
@@ -64,6 +66,7 @@ func _ride(args: PackedStringArray) -> void:
 					e.bike(0).human = false
 				e.step(1.0 / 60.0)
 				e.events.clear()
+			w.snap_cameras()
 			for q in 40:       # let the camera settle; dust needs drawn frames, a few of them
 				e.step(1.0 / 60.0)
 				e.events.clear()
@@ -84,6 +87,32 @@ func _ride(args: PackedStringArray) -> void:
 			var p: Vector3 = tr.pos[int(tr.fin) / 3]
 			cam.look_at_from_position(p + Vector3(-90, 95, 120), p, Vector3.UP)
 			await _shot("%s/ride_%s_top.png" % [args[0], ti])
+
+## The first seconds as the player sees them, frame by frame: "start:3 5 6" = course 3, 5 seconds, a picture every 6 frames.
+## For anything that flickers while the gate is still up.
+func _start(args: PackedStringArray) -> void:
+	var w := World.new()
+	root.add_child(w)
+	await process_frame
+	var e = Eng.new()
+	e.setup(int(args[1].get_slice(":", 1)), 1, 1, false, 6, 3)
+	w.looks = {}
+	var kinds := [["ridge", "racer", "ff7a14"], ["volt", "comet", "1f7bff"], ["ranger", "robot", "35c04a"], ["ridge", "cowboy", "e5322a"], ["retro", "ninja", "f2c21e"], ["ridge", "racer", "9a4be0"]]
+	for i in 6:
+		w.looks[i] = {"bike": kinds[i][0], "rider": kinds[i][1], "col": Color(kinds[i][2]), "shine": false, "trail": "none"}
+	w.load_race(e)
+	w.add_camera(0).make_current()
+	var every := int(args[3]) if args.size() > 3 else 6
+	for f in int(float(args[2]) * 60.0):
+		if e.t > 0.2:
+			e.bike(0).human = false
+		e.step(1.0 / 60.0)
+		e.events.clear()
+		w.update(1.0 / 60.0)
+		if f % every == 0:
+			await _shot("%s/start_%03d.png" % [args[0], f])
+		else:
+			await process_frame
 
 func _close(args: PackedStringArray) -> void:
 	var out := args[0]

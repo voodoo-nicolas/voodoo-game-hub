@@ -7,7 +7,7 @@ pictures: shop, garage, race screen, course selection). On the shared `menu_caro
 | Action | Where |
 |---|---|
 | Play / resume a saved cup | LANDING: PLAY (reads RESUME + "Countryside Cup  Race 2/3" when a cup is saved; else the last mode) |
-| Championship (ten cups) | LANDING > RACES > CHAMPIONSHIP > tap a trophy > START |
+| Championship (thirteen cups) | LANDING > RACES > CHAMPIONSHIP > tap a trophy > START |
 | Single Race | LANDING > RACES > SINGLE RACE > TRACK (◀ ▶ region, tap a card) > START |
 | Time Trial | LANDING > RACES > TIME TRIAL > TRACK (your best, the world's, the dev team's) > START |
 | Knockout | the "Race type" button on TRACK (Laps / Knockout); some cup races |
@@ -31,7 +31,7 @@ pictures: shop, garage, race screen, course selection). On the shared `menu_caro
 - Every sub-screen: a bar across the top (BACK in light blue, the name leaning in white over a red line, coins).
 - **RACES** (modes): 3 slanted photo panels: Championship (the big cup), Single Race (flag), Time Trial (stopwatch).
 - **MULTIPLAYER** (modes): 3 slanted photo panels: same screen, host online, join online.
-- **CHAMPIONSHIP** (cup, setup): the shelf of ten trophies (one shape a region; gold / silver / bronze once won, dark with a lock
+- **CHAMPIONSHIP** (cup, setup): the shelf of thirteen trophies (one shape a region; gold / silver / bronze once won, dark with a lock
   while closed), the picked cup's races as photo cards with the track drawn over them, its name and best place, START.
 - **TRACK** (setup): one region at a time, its tracks as photo cards (white frame = picked), race speed, race type, START;
   in Time Trial the times to beat stand where the two buttons are.
