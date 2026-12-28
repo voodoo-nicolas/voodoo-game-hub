@@ -106,6 +106,7 @@ class Bike:
 	var crash_t := 0.0
 	var crash_kind := ""
 	var safe_t := 0.0
+	var back_t := 0.0              # just put back on the trail after a crash: the view shows it (a race taken up again does not)
 	var stun_t := 0.0
 	var wrong_t := 0.0
 	var wet_t := 0.0             # splashing
@@ -357,6 +358,7 @@ func _grade(b: Bike) -> float:
 
 func _ride(b: Bike, dt: float) -> void:
 	b.safe_t = maxf(0.0, b.safe_t - dt)
+	b.back_t = maxf(0.0, b.back_t - dt)
 	b.kick_t = maxf(0.0, b.kick_t - dt)
 	b.stall_t = maxf(0.0, b.stall_t - dt)
 	b.stun_t = maxf(0.0, b.stun_t - dt)
@@ -717,6 +719,7 @@ func _back(b: Bike) -> void:
 	b.f = 9.0
 	b.vel = b.fwd() * 9.0
 	b.safe_t = 1.8
+	b.back_t = 1.8
 	b.crash_kind = ""
 	events.append(["back", b.id, 0])
 

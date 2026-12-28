@@ -76,6 +76,15 @@ maker, race or rider is ever named.
 - **Land over the trail**: the land's grid is 6-7 m coarse; `_clear()` lowers it until no face stands above the trail (`roof()`). A strip of grass
   across the trail = that failed.
 - Skull mode lifts dark earth colours to a floor (`_palette`), or brown country goes black.
+- **Nothing may flash** (owner 2026-12-28: "a little flashing of the players when the game started"). Three causes, all gone:
+  a race taken up again set the after-crash blink on all six for 4.5 s (the blink now runs on `back_t`, set only by `_back()`, and is a
+  soft pulse); `_clear_view()` turned every rival within 4.6 m of the lens into a see-through ghost and back (now only one within arm's
+  reach of the line from the lens to your bike, or at the lens, and over a moment: `hide_k`); the camera began the countdown looking
+  at the world's middle (`c.at` was never set while it circled) and jerked round (`c.ease` swings it in). Check a start frame by
+  frame: `look_throttle.gd ... start:0 4.3 1`, then compare neighbours.
+- Roost: many small lumps with a little light of their own (seen from behind they are in their own shade and were grey specks).
+  Puddles in mud have a dark wet rim and mirror less sky (they read as snow patches). Water fades out at the ribbon's edge.
+- A test build shows the first line of a `VERSION.txt` beside the program in the bottom left corner (`_test_build_name`).
 
 ## Tests (APPDATA on an empty folder)
 - `tools/test_throttle.gd`: `--geo` (courses), `--rest` (rules), `--oneway` (A to B races), `--class=0..2`, `--tracks=a-b` (full races), `--laps`.
