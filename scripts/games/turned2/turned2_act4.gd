@@ -64,9 +64,17 @@ func people() -> bool:
 	city.fill()
 	return r
 
+func runs_inside() -> bool:
+	return roams() and world.area.id != "house"
+
+func title() -> String:
+	return city.folk.title() if roams() else super()
+
 func _people() -> bool:
 	if not part3():
 		return super.people()
+	if city.folk.mine(world.area.id):                          # they have hours now, and homes to go to (turned2_folk.gd)
+		return true
 	var a = world.area
 	match a.id:
 		"house":
@@ -285,7 +293,7 @@ func _ready() -> bool:
 			world.engine.set_flag("day_after")
 			_say.append("sY_41")
 		return true
-	if a == "harbor":
+	if a == "harbor" or city.folk.mine(a):
 		return true
 	return super.ready()
 
@@ -383,6 +391,8 @@ func verb_for(iid: String) -> String:
 func mute(n) -> bool:
 	if city.mute(n):
 		return true
+	if n.has_meta("pid"):
+		return false
 	if n.id == "hurt":
 		return not has("saved_fourth")
 	return super(n)

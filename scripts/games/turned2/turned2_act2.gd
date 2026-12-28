@@ -266,6 +266,14 @@ func hidden(iid: String) -> bool:
 	return false
 
 ## Nobody talks to a dead man.
+## Does the clock run on indoors as well? (turned2_act4.gd: while people come and go by it)
+func runs_inside() -> bool:
+	return false
+
+## What the place she has come to is called (a key of Text.PLACES).
+func title() -> String:
+	return world.area.id
+
 func mute(n) -> bool:
 	return n.id == "wounded"
 

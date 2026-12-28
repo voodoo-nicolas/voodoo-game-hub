@@ -11,10 +11,15 @@ const Town = preload("res://scripts/games/turned2/turned2_town.gd")
 const Works = preload("res://scripts/games/turned2/turned2_works.gd")
 const Tunnels = preload("res://scripts/games/turned2/turned2_tunnels.gd")
 const Folk = preload("res://scripts/games/turned2/turned2_folk.gd")
+const Data = preload("res://scripts/games/turned2/turned2_folk_data.gd")
+const Finds = preload("res://scripts/games/turned2/turned2_finds.gd")
 const OUT := "res://games/turned2/ways.json"
 const CELL := 0.25
 const BODY := 0.30                      # how near a wall somebody's middle may come
-const SHUT := ["market_shut", "bridge_shut", "gatehouse_shut"]
+const SHUT := ["market_shut", "bridge_shut", "gatehouse_shut", "park_gate_shut"]
+
+var spots := {}                         # "city" / "harbor" -> name -> [Vector2, yaw]
+var paths := {}                         # the old rounds: name -> [Vector2]
 
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
@@ -25,27 +30,99 @@ func _initialize() -> void:
 	if a.size() > 1 and a[0] == "map":
 		for id in maps:
 			picture(maps[id], a[1].replace(".png", "_%s.png" % id))
-	var out := {}
+	var need: Dictionary = Folk.needed()
+	var out := {"nodes": {}, "ways": {}, "rounds": {}}
 	var bad := 0
-	for q in Folk.needed():                                 # [key, from, to, "city" or "harbor"]
-		var way := search(maps[q[3]], q[1], q[2])
-		if way.is_empty():
+	var on := {}                                            # node -> which map
+	for r in need.rounds:
+		var pts: Array = Data.ROUNDS.get(r, paths.get(r, []))
+		var ring := PackedVector2Array()
+		for i in pts.size():
+			if pts.size() < 2:
+				break
+			var w := search(maps.city, pts[i], pts[(i + 1) % pts.size()], true)
+			if w.is_empty():
+				bad += 1
+				print("NO ROUND ", r, " ", pts[i], " -> ", pts[(i + 1) % pts.size()])
+			ring.append_array(w.slice(0 if i == 0 else 1))
+		if ring.is_empty():
 			bad += 1
-			print("NO WAY ", q[0], " ", q[1], " -> ", q[2])
+			print("NO ROUND ", r)
 			continue
-		var flat: Array = []
-		for p in way:
-			flat.append(snappedf(p.x, 0.01))
-			flat.append(snappedf(p.y, 0.01))
-		out[q[0]] = flat
+		out.rounds[r] = _flat(ring)
+		out.nodes["walk:" + str(r)] = [snappedf(ring[0].x, 0.01), snappedf(ring[0].y, 0.01), 0.0, 0]
+		on["walk:" + str(r)] = "city"
+	for n in need.nodes:
+		if out.nodes.has(n):
+			continue
+		var q := _node(n, maps)
+		if q.is_empty():
+			bad += 1
+			print("NO PLACE ", n)
+			continue
+		out.nodes[n] = [snappedf(q[0].x, 0.01), snappedf(q[0].y, 0.01), snappedf(q[1], 0.001), 1 if q[2] == "harbor" else 0]
+		on[n] = q[2]
+	var far := 0.0
+	for k in need.ways:
+		var x: String = need.ways[k][0]
+		var y: String = need.ways[k][1]
+		if not on.has(x) or not on.has(y):
+			continue
+		if on[x] != on[y]:
+			bad += 1
+			print("ACROSS THE WATER ", k)
+			continue
+		var w := search(maps[on[x]], _at(out, x), _at(out, y), false)
+		if w.is_empty():
+			bad += 1
+			print("NO WAY ", k, " ", _at(out, x), " -> ", _at(out, y))
+			continue
+		out.ways[k] = _flat(w)
+		var ln := Folk.length(Folk.measured(w))
+		far += ln
+		if ln > 130.0:
+			print("LONG ", k, " ", roundi(ln), " m")
 	var f := FileAccess.open(OUT, FileAccess.WRITE)
 	f.store_string(JSON.stringify(out))
 	f.close()
-	print("WAYS ", out.size(), " written, ", bad, " missing, ", Time.get_ticks_msec() - t, " ms")
+	print("WAYS %d ways, %d rounds, %d places, %d m in all, %d missing, %d ms" % [out.ways.size(), out.rounds.size(), out.nodes.size(), far, bad, Time.get_ticks_msec() - t])
 	quit(1 if bad > 0 else 0)
 
+static func _at(out: Dictionary, n: String) -> Vector2:
+	return Vector2(out.nodes[n][0], out.nodes[n][1])
+
+static func _flat(w: PackedVector2Array) -> Array:
+	var flat: Array = []
+	for p in w:
+		flat.append(snappedf(p.x, 0.01))
+		flat.append(snappedf(p.y, 0.01))
+	return flat
+
+## [point, which way one looks there, "city" | "harbor"]: a front door (the way in), a place before one, a spot.
+func _node(n: String, maps: Dictionary) -> Array:
+	for m in ["city", "harbor"]:
+		var d: Dictionary = spots[m]
+		if n.begins_with("front:"):
+			var q: Array = d.get("d/" + n.substr(6), [])
+			if q.is_empty():
+				continue
+			var into := Vector2(sin(q[1]), cos(q[1]))
+			var side := Vector2(into.y, -into.x)
+			for r in [1.05, 1.35, 0.8, 1.7]:
+				for s in [1.0, -1.0]:
+					for o in [0.75, 1.0, 1.3]:
+						var p: Vector2 = q[0] - into * o + side * s * r
+						if not (maps[m].g as AStarGrid2D).is_point_solid(cell(maps[m], p)):
+							return [p, wrapf(q[1] + PI, -PI, PI), m]
+			return [q[0] - into * 0.9, wrapf(q[1] + PI, -PI, PI), m]
+		if d.has("d/" + n):
+			return [d["d/" + n][0], wrapf(d["d/" + n][1], -PI, PI), m]
+		if d.has(n):
+			return [d[n][0], d[n][1], m]
+	return []
+
 ## {"g": AStarGrid2D, "at": corner, "n": size}: the streets of the city (both places in one) or the harbour.
-static func grid(id: String) -> Dictionary:
+func grid(id: String) -> Dictionary:
 	var lo := Vector2(-52.0, -21.5) if id == "city" else Vector2(-3.5, -6.5)
 	var hi := Vector2(127.0, 96.0) if id == "city" else Vector2(104.0, 11.0)
 	var n := Vector2i(((hi - lo) / CELL).ceil())
@@ -53,9 +130,19 @@ static func grid(id: String) -> Dictionary:
 	block.resize(n.x * n.y)
 	var road := PackedByteArray()
 	road.resize(n.x * n.y)
+	spots[id] = {}
+	if id == "city":
+		for d in Data.DOORS:
+			spots[id]["d/" + str(d)] = [Vector2(Data.DOORS[d][0], Data.DOORS[d][1]), Data.DOORS[d][2]]
+		for p in Data.POSTS:
+			spots[id][p] = [Vector2(Data.POSTS[p][0], Data.POSTS[p][1]), Data.POSTS[p][2]]
+	for w in Finds.YAWS:
+		if (Finds.WHERE[w][0] == "harbor") == (id == "harbor"):
+			spots[id][w] = [Vector2(Finds.WHERE[w][1].x, Finds.WHERE[w][1].z), Finds.YAWS[w]]
 	for q in ([["street", Town], ["works", Works]] if id == "city" else [["harbor", Town]]):
 		var ar := Area.new()
-		q[1].new().plan(ar, q[0])
+		var pl = q[1].new()
+		pl.plan(ar, q[0])
 		var solids: Array = ar.b.solids.duplicate()
 		for s in ar.singles:
 			if not s in SHUT:
@@ -64,9 +151,11 @@ static func grid(id: String) -> Dictionary:
 		for s in solids:
 			_mark(block, n, lo, s, str(q[0]) if id == "city" else "")
 		if id == "city":
+			for w in ([[Vector3(-26.55, 0.5, 13.18), Vector3(1.3, 1.0, 0.6)], [Vector3(-19.2, 0.5, 36.75), Vector3(0.8, 1.2, 0.8)]] if q[0] == "street" else []):
+				_mark(block, n, lo, [Transform3D(Basis.IDENTITY, w[0]), w[1]], "street")      # the toy maker's table, the camera (turned2_errands.gd)
 			for i in n.x * n.y:                              # nothing to walk on there (yards, the canal)
 				var p := lo + Vector2(i % n.x + 0.5, i / n.x + 0.5) * CELL
-				if Tunnels.side(p.x, p.y) == q[0] and (not ar.bounds.has_point(Vector3(p.x, 0.5, p.y)) or ar.ground(Vector3(p.x, 0, p.y)) < -0.3):
+				if Tunnels.side(p.x, p.y) == q[0] and (not ar.bounds.has_point(Vector3(p.x, 0.5, p.y)) and not (p.x > -3.4 and p.x < 16.5 and p.y > 41.0) or ar.ground(Vector3(p.x, 0, p.y)) < -0.3):
 					block[i] = 1
 				if Tunnels.side(p.x, p.y) == q[0] and _carriage(p):
 					road[i] = 1
@@ -75,6 +164,14 @@ static func grid(id: String) -> Dictionary:
 				var p := lo + Vector2(i % n.x + 0.5, i / n.x + 0.5) * CELL
 				if not ar.bounds.has_point(Vector3(p.x, 0.5, p.y)):
 					block[i] = 1
+		for d in pl.k.doors:
+			spots[id]["d/" + str(d)] = [Vector2(pl.k.doors[d][0].x, pl.k.doors[d][0].z), pl.k.doors[d][1]]
+		for w in ar.spots:
+			if not spots[id].has(w):
+				spots[id][w] = [Vector2(ar.spots[w][0].x, ar.spots[w][0].z), ar.spots[w][1]]
+		for w in ar.paths:
+			if id == "city" and not paths.has(w):
+				paths[w] = Array(ar.paths[w]).map(func(p): return Vector2(p.x, p.z))
 		ar.free()
 	# how far it is to the next wall, in cells (two passes, 3-4 chamfer)
 	var far := PackedInt32Array()
@@ -84,7 +181,7 @@ static func grid(id: String) -> Dictionary:
 	for turn in 2:
 		for j in range(n.y) if turn == 0 else range(n.y - 1, -1, -1):
 			for i in range(n.x) if turn == 0 else range(n.x - 1, -1, -1):
-				var c := j * n.x + i
+				var c: int = j * n.x + i
 				for d in ([[-1, 0, 3], [0, -1, 3], [-1, -1, 4], [1, -1, 4]] if turn == 0 else [[1, 0, 3], [0, 1, 3], [1, 1, 4], [-1, 1, 4]]):
 					var x: int = i + d[0]
 					var y: int = j + d[1]
@@ -152,7 +249,8 @@ static func free_near(m: Dictionary, p: Vector2, reach: int = 9) -> Vector2i:
 				best = q
 	return best
 
-static func search(m: Dictionary, a: Vector2, z: Vector2) -> PackedVector2Array:
+## on_ground: it begins and ends on free ground, not at the very points (the rounds).
+static func search(m: Dictionary, a: Vector2, z: Vector2, on_ground: bool) -> PackedVector2Array:
 	var g: AStarGrid2D = m.g
 	var ca := free_near(m, a)
 	var cz := free_near(m, z)
@@ -161,10 +259,11 @@ static func search(m: Dictionary, a: Vector2, z: Vector2) -> PackedVector2Array:
 	var ids := g.get_id_path(ca, cz)
 	if ids.is_empty():
 		return PackedVector2Array()
-	var way := PackedVector2Array([a])
+	var way := PackedVector2Array() if on_ground else PackedVector2Array([a])
 	for c in ids:
 		way.append((m.at as Vector2) + (Vector2(c) + Vector2(0.5, 0.5)) * CELL)
-	way.append(z)
+	if not on_ground:
+		way.append(z)
 	return _straight(m, way)
 
 ## Fewer corners: from every point straight on to the furthest one that costs no more than the way itself.

@@ -971,7 +971,7 @@ func _process(delta: float) -> void:
 		return
 	delta = minf(delta, 0.1)
 	_t += delta
-	if mode == "play" and (not area.indoor or T.b("sun.run_indoors")) and not _night_is_held():
+	if mode == "play" and (not area.indoor or T.b("sun.run_indoors") or act2.runs_inside()) and not _night_is_held():
 		clock.advance(delta)
 	_run_pending(delta)
 	match mode:
@@ -2307,7 +2307,7 @@ func _tick_transition(delta: float) -> void:
 			if area.id == "cigar_shop" and engine.has_flag("blackout") and not engine.has_flag("storeroom_scene"):
 				_lie_down("cot")
 			act2.arrive()
-			hud.place(area.id)
+			hud.place(act2.title())
 		2:
 			if _tr_hold > 0.0:
 				_tr_hold -= delta                 # a blackout: stay in the dark a while

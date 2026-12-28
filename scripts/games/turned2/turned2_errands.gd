@@ -93,7 +93,8 @@ func fill() -> void:
 	if id == "street" and open:
 		if quest("stone").begins_with("done"):
 			world.area.spots["mourner"] = _by_stone("hands")
-		city._come(MOURNER)
+		if not city.folk.on():
+			city._come(MOURNER)
 		for k in Finds.STONES:
 			city._use("stone_" + str(k), Vector3(Finds.STONES[k], 0, -17.30), "read", 1.05, 0.85)
 		for k in Finds.PLATES:
@@ -105,7 +106,8 @@ func fill() -> void:
 		for w in world._npcs:                                   # (the others have gone home: they have families)
 			if w.id == "":
 				w.set_meta("when", "day")
-		city._come(DOCKER)
+		if not city.folk.on():
+			city._come(DOCKER)
 		var who = world.speaker("docker")
 		if who != null:
 			city._show(who, city._on_duty("night"))
@@ -738,6 +740,8 @@ func tick(dt: float) -> void:
 	_tick_crate(dt, night)
 
 func _harbour_hours() -> void:
+	if city.folk.on():
+		return
 	for w in world._npcs:
 		if not w.has_meta("when"):
 			continue

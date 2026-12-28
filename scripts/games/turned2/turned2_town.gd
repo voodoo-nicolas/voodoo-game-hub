@@ -900,31 +900,10 @@ func _park(x0: float, x1: float) -> void:
 	var fence := SOUTH + 0.1
 	var mid := (x0 + x1) * 0.5
 	var iron := Color(0.36, 0.38, 0.40)
-	# the gate between its two stone posts, chained
+	# the gate between its two stone posts: chained, until the gardener comes to work (part 3 over)
 	b.use("ashlar", Color(0.55, 0.55, 0.53))
 	b.box(Vector3(mid, Y + 0.02, fence), Vector3(2.4, 0.08, 0.40), 0.012)
-	for s in [-1.0, 1.0]:
-		b.use("iron", iron)
-		for x in [0.03, 0.95]:
-			b.box(Vector3(mid + s * x, Y + 0.98, fence), Vector3(0.045, 1.80, 0.045), 0.006)
-		for y in [0.16, 0.86, 1.52]:
-			b.box(Vector3(mid + s * 0.49, Y + y, fence), Vector3(0.92, 0.035, 0.035), 0.0)
-		for i in 8:
-			var x: float = 0.13 + i * 0.105
-			var h := 1.70 + 0.34 * (1.0 - x / 0.95)          # higher towards the middle
-			b.lathe(Vector3(mid + s * x, Y + 0.14, fence), [Vector2(0.0095, 0), Vector2(0.0095, h - 0.14), Vector2(0.020, h - 0.11), Vector2(0, h + 0.02)], 5)
-		for i in 9:                                                 # a scroll in the lower panel
-			var t0 := i * 0.62
-			var t1 := (i + 1) * 0.62
-			b.tube([Vector3(mid + s * (0.49 + cos(t0) * (0.24 - i * 0.022)), Y + 0.51 + sin(t0) * (0.24 - i * 0.022), fence + 0.018), Vector3(mid + s * (0.49 + cos(t1) * (0.24 - (i + 1) * 0.022)), Y + 0.51 + sin(t1) * (0.24 - (i + 1) * 0.022), fence + 0.018)], 0.008, 0.008, 4)
-	for i in 15:                                                     # the chain, twice round, and the old lock
-		var t := TAU * i / 7.5
-		b.use("iron", Color(0.42, 0.33, 0.27))
-		b.lathe(Vector3(mid + cos(t) * 0.075, Y + 1.02 + (0.05 if i > 7 else 0.0), fence + sin(t) * 0.060), [Vector2(0.010, -0.018), Vector2(0.017, 0), Vector2(0.010, 0.018)], 6, Basis(Vector3.UP, t) * Basis(Vector3(1, 0, 0), PI * 0.5 * (i % 2)))
-	b.use("iron", Color(0.50, 0.40, 0.28))
-	b.box(Vector3(mid + 0.02, Y + 0.86, fence - 0.082), Vector3(0.085, 0.10, 0.035), 0.010)
-	b.tube([Vector3(mid - 0.008, Y + 0.90, fence - 0.082), Vector3(mid - 0.008, Y + 0.96, fence - 0.078), Vector3(mid + 0.048, Y + 0.96, fence - 0.078), Vector3(mid + 0.048, Y + 0.90, fence - 0.082)], 0.007, 0.007, 5)
-	b.solid(Vector3(mid, 1.0, fence), Vector3(2.4, 2.2, 0.2), 0.0, true)
+	_park_gate(Vector3(mid, Y, fence), iron)
 	# the bent rail
 	b.use("ashlar", Color(0.55, 0.55, 0.53))
 	b.box(Vector3(RAIL, Y + 0.10, fence), Vector3(0.54, 0.20, 0.24), 0.02)
@@ -1098,6 +1077,39 @@ func _square() -> void:
 	b.solid(Vector3(102.95, 2, 21.0), Vector3(33.9, 4, 1.0))
 	b.solid(Vector3(125.2, 2, 21.0), Vector3(2.6, 4, 1.0))
 	b.solid(Vector3(97.0, 2, -21.0), Vector3(20, 4, 1.0))
+
+## The two leaves of the park gate, "park_gate_shut" with the chain and "park_gate_open" (turned2_city.gd).
+func _park_gate(at: Vector3, iron: Color) -> void:
+	for n in ["park_gate_shut", "park_gate_open"]:
+		var g = a.single(n, at)[0]
+		for s in [-1.0, 1.0]:
+			g.xf = Transform3D.IDENTITY
+			if n == "park_gate_open":                            # folded back into the park on their hinges
+				g.xf = Transform3D(Basis(Vector3.UP, -s * PI * 0.47), Vector3(s * 0.97, 0, 0)) * Transform3D(Basis.IDENTITY, Vector3(-s * 0.97, 0, 0))
+			g.use("iron", iron)
+			for x in [0.03, 0.95]:
+				g.box(Vector3(s * x, 0.98, 0), Vector3(0.045, 1.80, 0.045), 0.006)
+			for y in [0.16, 0.86, 1.52]:
+				g.box(Vector3(s * 0.49, y, 0), Vector3(0.92, 0.035, 0.035), 0.0)
+			for i in 8:
+				var x: float = 0.13 + i * 0.105
+				var h := 1.70 + 0.34 * (1.0 - x / 0.95)          # higher towards the middle
+				g.lathe(Vector3(s * x, 0.14, 0), [Vector2(0.0095, 0), Vector2(0.0095, h - 0.14), Vector2(0.020, h - 0.11), Vector2(0, h + 0.02)], 5)
+			for i in 9:                                                 # a scroll in the lower panel
+				var t0 := i * 0.62
+				var t1 := (i + 1) * 0.62
+				g.tube([Vector3(s * (0.49 + cos(t0) * (0.24 - i * 0.022)), 0.51 + sin(t0) * (0.24 - i * 0.022), 0.018), Vector3(s * (0.49 + cos(t1) * (0.24 - (i + 1) * 0.022)), 0.51 + sin(t1) * (0.24 - (i + 1) * 0.022), 0.018)], 0.008, 0.008, 4)
+		g.xf = Transform3D.IDENTITY
+		if n == "park_gate_open":
+			continue
+		for i in 15:                                                     # the chain, twice round, and the old lock
+			var t := TAU * i / 7.5
+			g.use("iron", Color(0.42, 0.33, 0.27))
+			g.lathe(Vector3(cos(t) * 0.075, 1.02 + (0.05 if i > 7 else 0.0), sin(t) * 0.060), [Vector2(0.010, -0.018), Vector2(0.017, 0), Vector2(0.010, 0.018)], 6, Basis(Vector3.UP, t) * Basis(Vector3(1, 0, 0), PI * 0.5 * (i % 2)))
+		g.use("iron", Color(0.50, 0.40, 0.28))
+		g.box(Vector3(0.02, 0.86, -0.082), Vector3(0.085, 0.10, 0.035), 0.010)
+		g.tube([Vector3(-0.008, 0.90, -0.082), Vector3(-0.008, 0.96, -0.078), Vector3(0.048, 0.96, -0.078), Vector3(0.048, 0.90, -0.082)], 0.007, 0.007, 5)
+		g.solid(Vector3(0, 1.0 - at.y, 0), Vector3(2.4, 2.2, 0.2), 0.0, true)
 
 ## Two leaves of iron, 3 m high: "<name>_open" folded back, "<name>_shut" (turned2_city.gd shows the one or the other).
 func _iron_gate(what: String, at: Vector3) -> void:

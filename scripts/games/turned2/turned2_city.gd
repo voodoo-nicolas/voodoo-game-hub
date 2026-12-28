@@ -17,6 +17,7 @@ const Market = preload("res://scripts/games/turned2/turned2_market.gd")
 const Extras = preload("res://scripts/games/turned2/turned2_extras.gd")
 const Finds = preload("res://scripts/games/turned2/turned2_finds.gd")
 const Errands = preload("res://scripts/games/turned2/turned2_errands.gd")
+const Folk = preload("res://scripts/games/turned2/turned2_folk.gd")
 const People := "res://games/turned2/people/"
 
 const LAMPS := ["lamp_shops", "lamp_cabs", "lamp_quay"]
@@ -102,6 +103,7 @@ const PIGEONS := [Vector3(-33.6, 0, 19.0), Vector3(-34.5, 0, 18.4), Vector3(-32.
 var world                             # turned2_world.gd
 var act                               # turned2_act4.gd
 var errands                           # turned2_errands.gd
+var folk                              # turned2_folk.gd: everybody's homes and hours, once she may go where she likes
 
 var _todo: Array = []                 # people of the market who are still to come
 var _todo_t := 0.0
@@ -125,6 +127,7 @@ func _init(p_world, p_act) -> void:
 	world = p_world
 	act = p_act
 	errands = Errands.new(p_world, self)
+	folk = Folk.new(p_world, self)
 
 func has(f: String) -> bool:
 	return world.engine.has_flag(f)
@@ -158,6 +161,7 @@ func clear() -> void:
 	_organ = null
 	_organ_id = ""
 	errands.clear()
+	folk.clear()
 
 ## A place has been built (or come back to). The people of her street are there already.
 func fill() -> void:
@@ -170,10 +174,11 @@ func fill() -> void:
 	if id == "harbor" and has("part3_over"):
 		world._someone("cabman", "coachman", "cabman", {})
 	if id == "street" and open():
-		_todo = FOLK.duplicate()
-		_todo.append_array(errands.folk())
-		if world.level > 0:
-			_todo.append_array(FOLK_MORE)
+		if not folk.on():
+			_todo = FOLK.duplicate()
+			_todo.append_array(errands.folk())
+			if world.level > 0:
+				_todo.append_array(FOLK_MORE)
 		for n in world._npcs:                                   # the one lamplighter: by day in her street, after dark on the market
 			if n.id == "lamplighter" and not n.has_meta("when"):
 				n.set_meta("when", "day")
@@ -183,9 +188,11 @@ func fill() -> void:
 	if id in ["street", "harbor"]:
 		_put_finds(id)
 		errands.fill()
+	folk.fill()
 
 ## While the screen is still black, or at once on Resume: whoever stands on the market is there before she looks.
 func arrive() -> void:
+	folk.arrive()
 	if world.area.id == "street" and not _todo.is_empty() and market_side(world.player.position):
 		while not _todo.is_empty():
 			_come(_todo.pop_front())
@@ -250,6 +257,8 @@ func _show(w, on: bool) -> void:
 ## Whoever cannot be seen costs nothing: the other side of the bend, too far away, not their hour. Nobody comes or goes
 ## while she looks at the place, unless it takes too long.
 func _cull(now: bool = false) -> void:
+	if folk.on():
+		return
 	var far: float = [26.0, 42.0, 60.0, 60.0][world.level]
 	for w in world._npcs:
 		if not w.has_meta("when"):
@@ -276,7 +285,7 @@ func shown() -> Dictionary:
 	var on := open()
 	var s := {"market_open": on, "market_shut": not on}
 	var ways: bool = act.ways_open()
-	for g in ["bridge", "gatehouse"]:
+	for g in ["bridge", "gatehouse", "park_gate"]:
 		s[g + "_open"] = ways
 		s[g + "_shut"] = not ways
 	for l in LAMPS:
@@ -417,7 +426,10 @@ func _pressed(petal: Color, count: int, middle: Color) -> Node3D:
 
 ## 1 = she cannot touch it now, 0 = she can, -1 = none of mine.
 func hidden(iid: String) -> int:
-	var q: int = errands.hidden(iid)
+	var q: int = folk.hidden(iid)
+	if q >= 0:
+		return q
+	q = errands.hidden(iid)
 	if q >= 0:
 		return q
 	match iid:
@@ -445,6 +457,8 @@ func hidden(iid: String) -> int:
 	return -1
 
 func interact(iid: String) -> bool:
+	if folk.interact(iid):
+		return true
 	if errands.interact(iid):
 		return true
 	var e = world.engine
@@ -454,7 +468,7 @@ func interact(iid: String) -> bool:
 			_say_line("sY_21")
 		"bridge_gate", "gatehouse_gate":
 			TSfx.play(world, "locked", -8.0)
-			_say_line("sY_21")
+			_say_line("sH_16")
 		"notice_board":
 			if quest("letters") == "":
 				world.start_dialogue("q_letters")
@@ -761,7 +775,7 @@ func _tick_duke(dt: float) -> void:
 		n.position.y = world.area.ground(n.position)
 		_trail = [her]
 	if not _duke.follow:
-		n.visible = _seen_side(n.position) and n.position.distance_to(her) < 45.0
+		n.visible = _seen_side(n.position) and n.position.distance_to(her) < 45.0 and (quest("duke") != "done" or not folk.on() or folk.at_post("boy"))      # (he goes home with the boy)
 		if n.position.distance_to(her) < 5.0 and quest("duke") != "done":
 			_turn_beast(her - n.position, dt)
 		return
@@ -896,7 +910,7 @@ func _tune() -> String:
 func _tick_organ(dt: float) -> void:
 	var g: Vector3 = world.area.spots["grinder"][0]
 	var d: float = g.distance_to(world.player.position)
-	var near: bool = d < 26.0 and market_side(world.player.position)
+	var near: bool = d < 26.0 and market_side(world.player.position) and (not folk.on() or folk.at_post("grinder"))
 	if near and (_organ == null or not is_instance_valid(_organ) or _organ_id != _tune()):
 		if _organ != null and is_instance_valid(_organ):
 			_organ.queue_free()
@@ -923,7 +937,7 @@ func _tick_organ(dt: float) -> void:
 # ---------------------------------------------------------------- talking
 
 func talk(n) -> bool:
-	if errands.talk(n):
+	if folk.talk(n) or errands.talk(n):
 		return true
 	var go: String = quest("letters")
 	match n.id:
@@ -1009,6 +1023,7 @@ func _before(w, m: float = 1.25) -> void:
 		world.player.put(to, w._home + PI)
 
 func before_scene(id: String) -> void:
+	folk.cast(id)
 	errands.before_scene(id)
 	match id:
 		"q_flour_boy":
@@ -1028,6 +1043,7 @@ func before_scene(id: String) -> void:
 				world.player.face(d)
 
 func after_scene(id: String) -> void:
+	folk.scene_over()
 	errands.after_scene(id)
 	match id:
 		"q_letters", "q_letter_grinder", "q_letter_flowers", "q_letter_tower":
@@ -1061,7 +1077,10 @@ func stage(n: String, now: bool) -> bool:
 			_light_lamp("lamp_quay")
 		"bench_goes":
 			var m = world.speaker("bench_man")
-			if m != null:
+			if m != null and folk.on():
+				if now:
+					_show(m, false)                          # (he walks to the bench under the next lamp by himself)
+			elif m != null:
 				m.seated = false
 				m.who.propped = 0.0
 				m.who.gasp = 0.0
@@ -1100,7 +1119,9 @@ func stage(n: String, now: bool) -> bool:
 			world.engine.set_quest("organ", "done")
 		"thief_goes":
 			var t = world.speaker("thief")
-			if t != null:
+			if t != null and folk.on():
+				folk._pinned.erase("thief")                  # home, by himself
+			elif t != null:
 				t.set_meta("when", "never")
 				if now:
 					_show(t, false)
@@ -1110,7 +1131,7 @@ func stage(n: String, now: bool) -> bool:
 					t._target = 1
 					t._wait = 0.0
 		"ring_dealer":
-			var w = world.speaker("dealer")
+			var w = folk.fetch("dealer") if folk.on() else world.speaker("dealer")
 			if w == null:
 				return true
 			_show(w, true)
@@ -1194,8 +1215,8 @@ func points() -> Array:
 
 ## Which quarter a point of a place belongs to.
 static func quarter(place: String, p: Vector2) -> String:
-	if place == "harbor":
-		return "harbor"
+	if place in ["harbor", "works"]:
+		return place
 	if p.x < -8.0 and p.y > 5.3 or p.x < -12.5:
 		return "market"
 	if Rect2(30.0, 7.4, 21.0, 36.0).has_point(p):
@@ -1260,19 +1281,21 @@ func found_in(q: String) -> Vector2i:
 func tick(dt: float) -> void:
 	if world.area == null:
 		return
+	world.clock.day_s = 24.0 * Folk.HOUR if folk.on() else 0.0
+	folk.tick(dt)
 	errands.tick(dt)
 	_been -= dt
 	if _been <= 0.0 and world.player != null and world.mode in ["play", "dialogue"]:
 		_been = 0.5
 		var here: String = world.area.id
-		if here in ["street", "harbor"]:
+		if here in ["street", "works", "harbor"]:
 			here = quarter(here, Vector2(world.player.position.x, world.player.position.z))
 		if not has("been_" + here):
 			world.engine.set_flag("been_" + here)
 	if world.mode in ["play", "still"] and not _lines.is_empty() and not world.hud.caption_busy() and act._say.is_empty():
 		var q: Array = _lines.pop_front()
 		world.hud.say(q[0], "inner", "", maxf(3.4, float(world.tr(q[0]).length()) * 0.058))
-	if not world.area.id in ["street", "harbor"]:
+	if not world.area.id in ["street", "works", "harbor"]:
 		return
 	if _glint != null:
 		_glint.set_shader_parameter("clock", fmod(world._t, 628.0))

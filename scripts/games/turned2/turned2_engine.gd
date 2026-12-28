@@ -36,6 +36,7 @@ var quests := {}                    # the errands of the city: id -> how far she
 var found: Array = []               # what she has found lying about: "flower:<id>", "cutting:<id>", "cat:<n>", in that order
 var dose_day := 0                   # the day of her last dose (phase 3, FIGHT); 0 = none yet
 var with_her := ""                  # who walks with her: "" nobody, "witness" the man from the bar
+var visit := ""                     # the front door of the home she is in (many households share a floor plan: turned2_folk.gd)
 var burned_this_visit := false      # for the "it burns" line once
 var draining := 0.0                 # Blood that goes just now, per second (only on the road of the thirst, out of doors by day)
 
@@ -70,6 +71,7 @@ func reset() -> void:
 	path = ""
 	ingredients = []
 	with_her = ""
+	visit = ""
 	quests = {}
 	found = []
 	dose_day = 0
@@ -251,7 +253,7 @@ func to_dict() -> Dictionary:
 		"feeds_today": feeds_today, "deaths": deaths, "buttons": buttons.duplicate(),
 		"dpad": dpad, "show_bars": show_bars, "mission": mission, "journal": journal.duplicate(),
 		"flags": flags.duplicate(), "items": items.duplicate(), "sneaking": sneaking,
-		"path": path, "ingredients": ingredients.duplicate(), "with_her": with_her,
+		"path": path, "ingredients": ingredients.duplicate(), "with_her": with_her, "visit": visit,
 		"quests": quests.duplicate(), "found": found.duplicate(), "dose_day": dose_day,
 	}
 
@@ -287,6 +289,7 @@ func from_dict(d: Dictionary) -> void:
 		path = ""
 	ingredients = (d.get("ingredients", []) as Array).duplicate()
 	with_her = str(d.get("with_her", ""))
+	visit = str(d.get("visit", ""))
 	quests = (d.get("quests", {}) as Dictionary).duplicate()       # (nor has one from before the city these)
 	found = (d.get("found", []) as Array).duplicate()
 	dose_day = int(d.get("dose_day", 0))

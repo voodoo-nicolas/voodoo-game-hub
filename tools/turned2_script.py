@@ -71,8 +71,36 @@ for _i, _f in enumerate(CUTTINGS):
 for _l, _k, _all in (("P", "pages", PAGES), ("M", "moths", MOTHS), ("S", "soldiers", SOLDIERS)):
     for _i, _f in enumerate(_all):
         SMALL["%s.%d" % (_l, _i + 1)] = (_k, _f)
+# the people of the city (H.40 on): what they say on their way, at work (w_) and at home (h_), and what their houses are called
+for _i, _k in enumerate("""
+    way_work_0 way_work_1 way_work_2 way_home_0 way_home_1 way_home_2 way_home_late way_church_0 way_church_1 way_bar way_visit pew_0 pew_1 pew_2 queue
+""".split()):
+    SMALL["H.%d" % (40 + _i)] = ("again", _k)
+for _i, _k in enumerate("""
+    h_mk_baker w_bakeress h_bakeress w_rentier h_rentier w_hatter h_hatter h_newspaper h_paper_boy w_editor h_editor w_tea h_tea w_bookseller
+    h_bookseller h_mk_books h_toymaker h_manager h_vendor w_gardener h_gardener w_shopper h_shopper w_pawnbroker h_pawnbroker w_healer h_healer w_maid
+    h_maid w_nanny h_nanny w_tavernkeep h_tavernkeep w_seamstress h_seamstress w_tailor h_tailor w_drinker h_drinker w_clockmaker h_clockmaker
+    h_coachman w_lodger h_lodger w_clerk h_clerk w_tearoom h_tearoom h_mourner w_gent h_gent w_governess h_governess w_widow h_widow w_florist
+    h_florist w_postman h_postman w_constable h_constable h_grinder h_flowers h_photographer h_lamplighter h_boy h_boy_lost h_reader w_messenger
+    h_messenger h_dealer h_cabman h_watchman w_bench_man h_bench_man w_thief h_thief w_gatekeeper h_gatekeeper w_overseer h_overseer w_weaver h_weaver
+    w_weaver_b h_weaver_b w_weaver_c h_weaver_c w_founder h_founder h_founder_b w_match_girl h_match_girl h_match_girl_b w_founders_wife
+    h_founders_wife w_porter h_porter h_grandmother w_tea_pensioner h_tea_pensioner w_librarian h_librarian w_scholar h_scholar w_chemist h_chemist
+    w_assistant h_assistant w_doctor h_doctor w_nurse h_nurse w_nurse_n h_nurse_n w_patient w_patient_b w_walker_out h_walker_out w_walker_wife
+    h_walker_wife w_violinist h_violinist w_colonel h_colonel w_student h_student w_devotee h_devotee w_devotee_e w_devotee_b h_devotee_b w_devotee_b_e
+    w_devotee_c h_devotee_c h_devotee_d w_parasol h_parasol w_thin h_thin w_grey h_grey w_soldier h_soldier w_silver h_silver h_crate_man w_docker_a
+    h_docker_a w_docker_b h_docker_b
+""".split()):
+    SMALL["H.%d" % (100 + _i)] = ("again", _k)
+for _i, _k in enumerate("""
+    library institute sanatorium mill hunter_home vampires research devotees works home:st_n2 home:st_n4 home:st_n7 home:st_s1 home:st_s3 home:st_s4
+    home:st_s6 home:st_s7 home:sq_n home:sq_w home:sq_s1 home:sq_s3 home:sq_e1 home:sq_e2 home:sq_e3 home:mk_e1 home:mk_e3 home:sh_flour home:ml_h1
+    home:ml_h2 home:ml_h3 home:ml_lodge home:ml_t1 home:ml_t2 home:ml_t3 home:ml_t4 home:ml_t5 home:hs_a home:hs_b home:hs_c home:hs_d home:hs_e
+    home:hs_f home:hs_f2 home:hs_g home:hb_1
+""".split()):
+    SMALL["H.%d" % (300 + _i)] = ("places", _k)
 FINDS = ("pressed", "cuttings", "pages", "moths", "soldiers")
 LABELS = {}                                # number -> what stands before the colon ("Ivy")
+WHO = {}                                   # number -> who says it ("Baker's wife", without ", at work")
 NAMES = {"list": "The list", "aloe": "Aloe leaf", "watch_cloth": "The watch, in its cloth", "watch_new": "The new watch"}
 # the list is not crossed out until she has taken the first thing on it: [flag] -> the whole line, before it only the first sentence
 LATER = {"list": "list_crossed"}
@@ -92,6 +120,9 @@ def lines():
         lab = re.match(r"\*([^*]+):\* ", t)
         if lab:
             LABELS[n] = lab[1]
+        who = re.match(r"\*\*([^*\[,]+)(, at (work|home))?:\*\* ", t)
+        if who:
+            WHO[n] = who[1]
         for rx in (r"\*\*\[ (.*) \]\*\*$", r"\*\*[^*]+:\*\* (.*)$", r"\*[^*]+:\* (.*)$", r"\*(.*)\*$"):
             q = re.match(rx, t)
             if q:
@@ -122,9 +153,10 @@ def entry(kind, key, t):
     return "\t%s: %s,\n" % (gd(key), gd(t))
 
 
-def blocks():
+def blocks(src):
     ls = lines()
-    b = {k: [] for k in ("dialogue", "missions", "journal", "things", "again", "names", "looks", "quests", "errands") + FINDS}
+    known = src[src.index("const SPEAKERS"):src.index("\t# >>> script: names")]      # (who has had a name from the start)
+    b = {k: [] for k in ("dialogue", "missions", "journal", "things", "again", "names", "looks", "quests", "errands", "places") + FINDS}
     for n, t in ls.items():
         if n in SMALL:
             kind, key = SMALL[n]
@@ -137,6 +169,11 @@ def blocks():
             b["looks"].append((LOOK_AT[n], t))
         else:
             b["dialogue"].append(("s" + n.replace(".", "_"), t))
+    for n, (kind, key) in SMALL.items():       # the city's people have their name from the script as well
+        if n in WHO and re.match(r"[wh]_", key):
+            who = re.sub(r"_(e|lost)$", "", key[2:])
+            if who not in dict(b["names"]) and '"%s":' % who not in known:
+                b["names"].append((who, WHO[n]))
     return b
 
 
@@ -144,7 +181,7 @@ def main():
     src = open(GD, encoding="utf-8").read()
     new = src
     total = 0
-    for name, items in blocks().items():
+    for name, items in blocks(src).items():
         rx = re.compile(r"(\t# >>> script: %s\n).*?(\t# <<< script: %s\n)" % (name, name), re.S)
         if not rx.search(new):
             sys.exit("turned2_text.gd has no block '%s'" % name)

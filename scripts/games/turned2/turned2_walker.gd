@@ -22,6 +22,7 @@ var seated := false
 var goes := false              # sent somewhere: he does not stop because she is near (they would block each other for good)
 var clue := ""                  # a journal line you get by talking to him
 var path := PackedVector3Array()
+var lead := Callable()           # somebody else moves the feet: turned2_folk.gd (walker, dt, her, does her neck show)
 var _target := 1
 var _wait := 0.0
 var _talk := 0.0
@@ -124,6 +125,9 @@ func tick(dt: float, her: Node3D, exposed: bool) -> void:
 			who.walk_at(0.0)
 		if _talk <= 0.0:
 			quiet()
+		return
+	if lead.is_valid():
+		lead.call(self, dt, her, exposed)
 		return
 	var eyes: Vector3 = her.position + Vector3(0, 1.48, 0)
 	if afraid or (stare and d < T.f("npc.stare_range_m")):

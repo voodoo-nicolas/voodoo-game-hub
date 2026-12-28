@@ -586,3 +586,253 @@ The owner asked on 2026-12-28 for a better city, more quests and collectibles, a
 - `Y.70` *The churchyard stones, when nobody has asked:* The names are gone. What is carved over them has stayed.
 - `Y.71` *Looked at a moth again:* She is still going round. It must be a very interesting lamp.
 - `Y.72` *Her shelf at home, the first find:* I put it where I can see it from the bed.
+
+### The people of the city (test 5)
+
+Everybody has a home, a place of work, hours, and somewhere they go besides (turned2_folk_data.gd is the register). All of these are my picks; strike what you do not like.
+
+- `H.1` *A place that is shut:* Shut. The card in the window says from %s to %s.
+- `H.2` *The same, on a Sunday:* Shut. It is Sunday, and the whole city is pretending to rest.
+- `H.3` *Nobody at home, they are at work:* Nobody at home. They have work to go to.
+- `H.4` *Everybody asleep:* Nothing stirs. They are asleep in there.
+- `H.5` *Out walking:* Nobody comes to the door. Somebody has taken a coat and gone out.
+- `H.6` *A house where nobody lives any more:* Nobody has opened this door for a long time.
+- `H.7` *At church:* Nobody. They will be at church.
+- `H.8` *A shopkeeper, closing:* We are shutting now, miss. Mind the step.
+- `H.9` *Somebody at home who has to go to work:* I have to be off now. Come, I will see you to the door.
+- `H.10` *Somebody at home who goes to bed:* It is late, miss. This house goes to bed now.
+- `H.11` *Before the church, on the road of the three:* Not today.
+- `H.12` *The foundry door:* Heat comes through the door, and a hammer that never misses a beat. They would not hear me.
+- `H.13` *The door of the match works:* It smells of sulfur. A hundred hands at work in there, and not one voice.
+- `H.14` *A factory, shut:* The gate is shut. The fires are banked until the morning.
+- `H.15` *Somebody asleep in a chair:* Asleep. The breath goes in and out like a small tide.
+- `H.16` *The covered way, while the story still needs her:* The gate is shut. A card hangs on it: "Works Road. Closed until further notice."
+- `H.17` *The hunter's house, he is asleep:* He is asleep. He has earned it.
+- `H.18` *The hunter's house, on the road of the three, he is out:* The lamp is out, and so is he. It is an old lock.
+- `H.19` *The same, he is at home:* There is light behind the shutter, and the sound of somebody cleaning something with a cloth. I had better not knock.
+- `H.20` *The house of the three, by night, on the hunter's road:* Candles behind the shutters. They are awake. Not tonight.
+- `H.21` *The same by day, and somebody guards the door:* A woman in black stands by the door and does not blink. Not while she is there.
+- `H.22` *The same by day, and nobody guards it:* Nobody by the door. The key is under the pot, where everybody keeps it.
+- `H.23` *The house where they do their research, by night, on the hunter's road:* Locked, and there is light under the door. Somebody is reading figures aloud.
+- `H.24` *The same, by day:* Locked. But the cellar window has been left off its hook, because of the smell.
+- `H.25` *The same, on the road of the three:* The lock knows me by now.
+- `H.26` *The house of the three, when dusk comes and she should not be in there:* The light under the shutter has gone grey. They will be up soon. Out, now.
+
+On their way, and where several of them say the same:
+
+- `H.40` **Somebody on the way to work:** Cannot stop, miss. I am expected.
+- `H.41` **Somebody on the way to work:** If I am late again, they will name the hour after me.
+- `H.42` **Somebody on the way to work:** Good morning, or whatever it is. One goes when one has to go.
+- `H.43` **Somebody on the way home:** Home, miss. My feet have been there for an hour already.
+- `H.44` **Somebody on the way home:** That was today. I would not have paid money for it.
+- `H.45` **Somebody on the way home:** There is soup waiting for me. Do not take it personally.
+- `H.46` **Somebody on the way home in the dark:** Home. And you should go home too, at this hour.
+- `H.47` **Somebody on the way to church:** I am going to church. There is always room at the back.
+- `H.48` **Somebody on the way to church:** It is not that I have done anything. But one likes to be seen there.
+- `H.49` **Somebody on the way to the Crooked Lantern:** Only to sit where it is warm. They have a good stove.
+- `H.50` **Somebody on the way to a visit:** I am expected for tea. One does not keep tea waiting.
+- `H.51` **Somebody in church:** Not now, miss. I am in the middle of something with somebody who does not answer quickly.
+- `H.52` **Somebody in church:** Move up, there is room. There is always room.
+- `H.53` **Somebody in church:** I come for the quiet. What the others come for, I have never asked.
+- `H.54` **Somebody in the bakery:** I was here first, miss. By about one minute.
+
+At work and at home:
+
+- `H.100` **Baker, at home:** Up at three, bread at four, the market at eight. Now I am sitting, and nobody is to say the word oven.
+- `H.101` **Baker's wife, at work:** The white one is from today, the brown one is from today, and the one you are looking at is my breakfast.
+- `H.102` **Baker's wife, at home:** He smells of bread even on a Sunday. One gets used to it. One even gets to like it.
+- `H.103` **Gentleman of leisure, at work:** Twice round the market before luncheon. My doctor counts the steps, and I count the doctor.
+- `H.104` **Gentleman of leisure, at home:** Come in, come in. Nobody ever climbs these stairs for pleasure.
+- `H.105` **Milliner, at work:** A hat should arrive a moment before the person under it. That one would arrive the day before.
+- `H.106` **Milliner, at home:** At home I wear no hat. You must not tell anybody.
+- `H.107` **Man with a newspaper, at home:** I am reading it once more from the beginning. It is not better the second time.
+- `H.108` **Paper boy, at home:** Are you a visitor? We never have one. I have to be out by seven.
+- `H.109` **Editor, at work:** Is it true? Then it can go on page four.
+- `H.110` **Editor, at home:** There is no news here, thank goodness. The office opens at eight.
+- `H.111` **Tea merchant, at work:** One for the nerves, one for the morning, and one for visitors, so that they do not stay.
+- `H.112` **Tea merchant, at home:** Sit down, please, and tell me nothing until the water boils.
+- `H.113` **Bookseller, at work:** New books, miss. The old ones are sold on the market, where people know better.
+- `H.114` **Bookseller, at home:** These are the ones that I did not have the heart to sell.
+- `H.115` **Bookseller, at home:** At home I do not read. A baker does not dream of flour either.
+- `H.116` **Toy maker, at home:** This one goes on the shelf when his paint is dry. From nine I am on the market with the others.
+- `H.117` **Stage manager, at home:** By day I sleep, and by night I whisper. You will find me at the theater from seven.
+- `H.118` **Baker, at home:** I say good morning four hundred times a day. At home I do not say it once.
+- `H.119` **Gardener, at work:** They lean towards the light. I turn the pots a little every day, and they never notice.
+- `H.120` **Gardener, at home:** Soil on the stairs again. I tell them that it is clean dirt, and they hand me the broom.
+- `H.121` **Lady with a list, at work:** Three shops, and not one lemon. What is the world coming to?
+- `H.122` **Lady with a list, at home:** I have put everything away. Now I only need to remember where.
+- `H.123` **Pawnbroker, at work:** I keep things for people until they can afford to remember them.
+- `H.124` **Pawnbroker, at home:** No business at home. From nine, please, and with the thing in your hand.
+- `H.125` **Healer, at work:** Something for sleep, or something against it? I have both, and they look alike.
+- `H.126` **Healer, at home:** Sit down. You look as if somebody had drawn you in pencil. I am in my shop from eight.
+- `H.127` **Maid, at work:** She wants the newspaper ironed, so that the news does not come off on her gloves.
+- `H.128` **Maid, at home:** This is my own half hour. I spend it in a chair that I need not dust.
+- `H.129` **Nursemaid, at work:** The children are with their grandmother today. I walk the round all the same.
+- `H.130` **Nursemaid, at home:** Quiet, is it not? One can hear oneself get older.
+- `H.131` **Tavernkeep, at work:** Keep your scarf up and your hands on the table, and we two will get along.
+- `H.132` **Tavernkeep, at home:** I sleep until noon, miss. The house opens at five, and then I stand until three.
+- `H.133` **Seamstress, at work:** I sew all day. In here my hands may lie down.
+- `H.134` **Seamstress, at home:** My own mending is always the last on the pile.
+- `H.135` **Tailor, at work:** Shoulders tell me everything. Yours have been carrying something.
+- `H.136` **Tailor, at home:** Do not look at my elbows. The tailor's own coat is always the worst in the street.
+- `H.137` **Man without a trade, at work:** I had a trade once. Now I have a bench, and it is the better company.
+- `H.138` **Man without a trade, at home:** It is not much. But it has a door, and that is the main thing about a room.
+- `H.139` **Clockmaker, at work:** The tower is four minutes fast. I have written to them about it, every spring, for eleven years.
+- `H.140` **Clockmaker, at home:** You hear them? Eleven clocks, and no two agree. I could not sleep without the argument.
+- `H.141` **Coachman, at home:** She has had her bran, and I have had my soup. From six we stand on the corner again.
+- `H.142` **Lodger, at work:** My room has one chair and no fire. The street has company.
+- `H.143` **Lodger, at home:** You have found me at home. It does not happen often. It is not a good chair.
+- `H.144` **Clerk, at work:** The doors are open until eight. So, I am sorry to say, is the roof.
+- `H.145` **Clerk, at home:** The church keys hang on that nail. I look at them all evening. It is a habit, not a doubt.
+- `H.146` **Lady of the tea room, at work:** Scones until four. After four, only what people say about each other.
+- `H.147` **Lady of the tea room, at home:** At home I drink water. You would too.
+- `H.148` **Widow, at home:** That is his chair. Sit in it, please. It should not get out of the habit.
+- `H.149` **Gentleman, at work:** Good day. I walk here so that people may see that I have nothing to do.
+- `H.150` **Gentleman, at home:** I was just about to go out. I am always just about to go out.
+- `H.151` **Governess, at work:** My pupils have a cold, and I have the afternoon. It is a fair exchange.
+- `H.152` **Governess, at home:** In this room nobody is corrected. It is my only rule.
+- `H.153` **Lady in black, at work:** Nine times round the square make a mile, and a mile makes a morning.
+- `H.154` **Lady in black, at home:** The curtains stay shut until spring. Then we shall see.
+- `H.155` **Florist, at work:** Roses for the living, lilies for the others. Nobody mixes them up twice.
+- `H.156` **Florist, at home:** There are no flowers in this house. One has to be able to stop.
+- `H.157` **Postman, at work:** Nothing for your door today, miss. They say it is the cheapest kind of news.
+- `H.158` **Postman, at home:** I bring letters to the whole street. Nobody has ever sent one here.
+- `H.159` **Constable, at work:** Move along, miss. Or stand still, if you like. Only do it under a lamp.
+- `H.160` **Constable, at home:** The boots are off, miss. Whatever it is, the other one is on the beat.
+- `H.161` **Organ-grinder, at home:** The organ sleeps downstairs. Stairs are the only thing that she cannot manage.
+- `H.162` **Flower seller, at home:** The ones that nobody bought stand here. So I have the finest room in the house.
+- `H.163` **Photographer, at home:** Not that curtain, please! There is a bridal couple behind it, and they are not dry yet.
+- `H.164` **Lamplighter, at home:** At home I leave the lamp off. It is a holiday for both of us.
+- `H.165` **Boy, at home:** He may sleep at the foot of the bed. That was the condition. His, not mine.
+- `H.166` **Boy, at home:** That is his blanket. Nobody is allowed to fold it.
+- `H.167` **Woman with the paper, at home:** I save the last page for the evening. It is only the ships, but they all have somewhere to go.
+- `H.168` **Messenger, at work:** Four letters, one parcel, and a song that I am not to sing in the street.
+- `H.169` **Messenger, at home:** Fourteen streets a day. And at home they send me up to the neighbor, because it is only one floor.
+- `H.170` **Grain dealer, at home:** I live above the flour. In winter I am white when I come home, and in summer too.
+- `H.171` **Cabman, at home:** He has it by day and I have it by night. In eleven years that bed has never once been cold.
+- `H.172` **Night-watchman, at home:** All night I am awake for other people. Now the street is awake for me.
+- `H.173` **Man on the bench, at work:** I like it here when the looms are running. It sounds like rain that one need not mind.
+- `H.174` **Man on the bench, at home:** There is a bed for me here, behind the stove. I still go to the bench. But now I go because I like it.
+- `H.175` **Small thief, at work:** This sack has a hole, and I am paid to sew it up. Honest work. It is very slow.
+- `H.176` **Small thief, at home:** Grandmother says that I am to ask whether you want tea. We have water.
+- `H.177` **Gatekeeper, at work:** In by seven, out by six. I only open. What goes on behind me is none of my business.
+- `H.178` **Gatekeeper, at home:** This is my gate too. Only smaller, and with curtains.
+- `H.179` **Overseer, at work:** Six hundred spindles, and I can hear the one that is wrong.
+- `H.180` **Overseer, at home:** It is so quiet here that I can hear my own watch. I do not care for it.
+- `H.181` **Weaver, at work:** One learns to read lips in here. That is why we all laugh at the same time.
+- `H.182` **Weaver, at home:** Speak up, please. I stand between two looms from seven to six.
+- `H.183` **Young weaver, at work:** At home I go on hearing the looms until ten. After ten I hear that they have stopped.
+- `H.184` **Young weaver, at home:** We take turns at the stove. Today I am the one who is warm.
+- `H.185` **Old weaver, at work:** Thirty years at this loom. It limps on the left, and so do I.
+- `H.186` **Old weaver, at home:** My mother wove, and I weave, and the cat is called Shuttle.
+- `H.187` **Foundryman, at work:** Bread, an onion, and air that no furnace has breathed first.
+- `H.188` **Foundryman, at home:** I wash twice, and still the towel knows what I do for a living.
+- `H.189` **Foundryman, at home:** The cup is not hot, miss. I only hold it like that.
+- `H.190` **Match girl, at work:** Twelve hours of little sticks. At night I dream that I am one of them, and somebody is looking for a light.
+- `H.191` **Match girl, at home:** We do not light matches at home. We know how they are made.
+- `H.192` **Match girl, at home:** She sings when she thinks that I am asleep. I let her think so.
+- `H.193` **Foundryman's wife, at work:** He eats at noon sharp. If the whistle goes and there is no basket, he looks at the gate like a dog.
+- `H.194` **Foundryman's wife, at home:** Mind the line, it is all his shirts. I have been washing the foundry out of them since Monday.
+- `H.195` **Porter, at work:** Mind your toes. She pulls to the left when she is empty.
+- `H.196` **Porter, at home:** The barrow stays on the stairs. She is the only one in this house who never complains.
+- `H.197` **Grandmother, at home:** Come closer, child. I only see what is near. It has its advantages.
+- `H.198` **Pensioner, at work:** I was at the mill for forty years. Now I sit here and watch it get on without me.
+- `H.199` **Pensioner, at home:** The kettle has a chair of its own here. We are two old gentlemen.
+- `H.200` **Librarian, at work:** You may read whatever you like. You may only not be heard doing it.
+- `H.201` **Librarian, at home:** At home I fold down the corners. Now you know the worst about me.
+- `H.202` **Scholar, at work:** I came in for one footnote. That was in March.
+- `H.203` **Scholar, at home:** My book is nearly finished. It has been nearly finished since I had hair.
+- `H.204` **Chemist, at work:** Please do not touch the blue one. Nor the one that was blue this morning.
+- `H.205` **Chemist, at home:** I cook as well. It is the same thing, except that one is allowed to eat it.
+- `H.206` **Assistant, at work:** I wash the glasses. One day I shall be allowed to make them dirty.
+- `H.207` **Assistant, at home:** My hands smell of vinegar until Sunday. Then they smell of soap, and then it is Monday.
+- `H.208` **Doctor, at work:** Air, broth, and nobody who asks how they slept. It is nearly all that I can do, and it is not little.
+- `H.209` **Doctor, at home:** If it bleeds, sit down. If it only hurts, sit down as well, and we will have tea.
+- `H.210` **Nurse, at work:** Softly, please. Two of them have only just found the way to sleep.
+- `H.211` **Nurse, at home:** Twelve hours on my feet, and now I am sitting. Please do not ask me for a glass of water.
+- `H.212` **Night nurse, at work:** At night they ask me what the time is. I always say that it is nearly morning.
+- `H.213` **Night nurse, at home:** The night is mine and the day is hers. We leave each other notes by the kettle.
+- `H.214` **Patient, at work:** They put my chair where the sun comes in. It is the best medicine that I have had.
+- `H.215` **Patient, at work:** I count the chimneys. Yesterday there were nine. One of them must have got better.
+- `H.216` **Husband, at work:** We have walked round this square ever since we were married. We have nearly got to the end of it.
+- `H.217` **Husband, at home:** My left shoe lets the rain in. Otherwise we are very well.
+- `H.218` **Wife, at work:** He talks about the weather, and I agree with it. It has held us together for nineteen years.
+- `H.219` **Wife, at home:** He is telling me about the square again. I was there.
+- `H.220` **Second violin, at work:** The second violin does the same work as the first. He is only thanked later.
+- `H.221` **Second violin, at home:** From the ninth bar on it is really quite good. The neighbors only ever hear the first eight.
+- `H.222` **Colonel, at work:** In my day we stood straighter. In my day, of course, we were younger.
+- `H.223` **Colonel, at home:** Sit where you can see the door. I always do.
+- `H.224` **Student, at work:** I have an examination on Thursday. I have been having it for three years.
+- `H.225` **Student, at home:** Everything on this bed is in order. Please do not sit on the Romans.
+- `H.226` **Woman by the door, at work:** Nobody is at home. Nobody is ever at home. Good day.
+- `H.227` **Woman by the door, at home:** We look after some people who cannot go out by day. Somebody must.
+- `H.228` **Woman by the door, at work:** They are asleep, miss. Go in softly.
+- `H.229` **Doorkeeper, at work:** This is a private house, miss. It has private evenings.
+- `H.230` **Doorkeeper, at home:** There is always a lamp lit here. It is not for us.
+- `H.231` **Doorkeeper, at work:** They are at work downstairs. Mind the third step, it tells on people.
+- `H.232` **Quiet reader, at work:** I look things up for other people. I do not ask what for. That was the condition.
+- `H.233` **Quiet reader, at home:** I was never expected anywhere before. Now I am.
+- `H.234` **Quiet maid, at home:** They say please and thank you. You would be surprised how few people do.
+- `H.235` **Woman with a parasol, at work:** You see? The evening has the better light. Nobody squints.
+- `H.236` **Woman with a parasol, at home:** Shut the door, dear. The evening is still a little bright.
+- `H.237` **Thin gentleman, at work:** Do not mind the notes. I write everything down. At my age there is so much of it.
+- `H.238` **Thin gentleman, at home:** Every visitor goes into the notebook. You are page eleven.
+- `H.239` **Woman in grey, at work:** Sit, if you like. It is only counting. One gets fond of it.
+- `H.240` **Woman in grey, at home:** This is the good chair. It faces the wall.
+- `H.241` **Old soldier, at work:** Every night the same round. It is not because of the enemy any more. It is because of the legs.
+- `H.242` **Old soldier, at home:** I do not sleep well by day. The birds are so loud about it.
+- `H.243` **Man with the silver watch, at work:** You walk too loudly for somebody who has nothing to hide. Good. Keep it that way.
+- `H.244` **Man with the silver watch, at home:** There are two beds. I still make both of them.
+- `H.245` **Docker, at home:** By night I watch crates, and by day I watch the ceiling. The ceiling is the easier post.
+- `H.246` **Docker, at work:** It is always the same plank. I think that it likes the attention.
+- `H.247` **Docker, at home:** Three of us and one window. We take turns at looking out.
+- `H.248` **Docker, at work:** Coal in, coal out. The ships change. The coal never does.
+- `H.249` **Docker, at home:** At home I do not carry anything. Not even a tune.
+
+What the houses are called:
+
+- `H.300` *House:* The library
+- `H.301` *House:* The chemical institute
+- `H.302` *House:* The sanatorium
+- `H.303` *House:* The weaving mill
+- `H.304` *House:* The house with two beds
+- `H.305` *House:* The shuttered house
+- `H.306` *House:* The cellar with the lamp
+- `H.307` *House:* The house of the doorkeepers
+- `H.308` *House:* The works quarter
+- `H.309` *House:* The editor's house
+- `H.310` *House:* The baker's house
+- `H.311` *House:* The clockmaker's house
+- `H.312` *House:* The bookseller's house
+- `H.313` *House:* The gardener's house
+- `H.314` *House:* The healer's house
+- `H.315` *House:* The tavernkeep's house
+- `H.316` *House:* The tailor's house
+- `H.317` *House:* The clerk's house
+- `H.318` *House:* Over the tea room
+- `H.319` *House:* Over the flower shop
+- `H.320` *House:* The constables' lodgings
+- `H.321` *House:* The widow's house
+- `H.322` *House:* A gentleman's house
+- `H.323` *House:* The house with the curtains shut
+- `H.324` *House:* The flower seller's house
+- `H.325` *House:* The lamplighter's house
+- `H.326` *House:* Over the flour
+- `H.327` *House:* The cabmen's house
+- `H.328` *House:* The old weaver's house
+- `H.329` *House:* The overseer's house
+- `H.330` *House:* The gate lodge
+- `H.331` *House:* Mill Street, number one
+- `H.332` *House:* Mill Street, number two
+- `H.333` *House:* Mill Street, number three
+- `H.334` *House:* Mill Street, number four
+- `H.335` *House:* Mill Street, number five
+- `H.336` *House:* The librarian's house
+- `H.337` *House:* The chemist's house
+- `H.338` *House:* The doctor's house
+- `H.339` *House:* The nurses' house
+- `H.340` *House:* A married couple's house
+- `H.341` *House:* Rooms with a lamp in the window
+- `H.342` *House:* The student's lodgings
+- `H.343` *House:* The colonel's house
+- `H.344` *House:* The dockers' house
