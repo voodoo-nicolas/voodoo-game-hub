@@ -33,6 +33,7 @@ func build(world) -> void:
 		"wild": _wild()
 	if tr.theme not in ["wild", "arena"]:
 		_stones(2, 0.42, 420, -1.8, 5.0, 0.4, 1.7, 2.4, 0.6)
+	_shore()
 	_start()
 	if tr.way:
 		_gate(int(tr.fin), "FINISH", false)
@@ -106,6 +107,57 @@ func _put(names: Array, h: float, count: int, near: float, far_: float, lo: floa
 		var st: SurfaceTool = w.new_st()
 		if w.plant(st, name, h, dim, (leaf as Color).lightened(0.0) if leaf != null else null):
 			w._place(st, null, _spots(count / names.size(), near, far_, lo, hi, steep, opts))
+
+## Along both banks of every stream: stones half in the water, pebbles above them, reeds where anything grows. They
+## break the straight line the water draws against the coarse ground.
+func _shore() -> void:
+	var hot: bool = tr.theme == "volcano"
+	var a: Color = (w.pal.rock1 as Color).lightened(0.0 if hot else 0.22).darkened(dim)
+	var b: Color = (w.pal.rock2 as Color).lightened(0.0 if hot else 0.1).darkened(dim)
+	var big: Array = []
+	var small: Array = []
+	var reeds: Array = []
+	var r := RandomNumberGenerator.new()
+	r.seed = 510 + int(tr.index)
+	for st in l.streams:
+		for arm in st.arms:
+			var pts: Array = arm[0]
+			for k in range(1, pts.size() - 1):
+				var p: Vector3 = pts[k]
+				var f := Vector2(pts[k + 1].x - pts[k - 1].x, pts[k + 1].z - pts[k - 1].z).normalized()
+				var sd := Vector2(-f.y, f.x)
+				var half: float = arm[1][k]
+				for s in [-1.0, 1.0]:
+					for q in (5 if w.quality > 0 else 3):
+						var along := r.randf_range(-2.0, 2.0)
+						var out_ := half + r.randf_range(-1.4, 1.5)
+						var x: float = p.x + f.x * along + sd.x * s * out_
+						var z: float = p.z + f.y * along + sd.y * s * out_
+						if not l.inside(x, z, 8.0) or l.away(x, z) < float(tr.limit) + 1.6:
+							continue
+						var y: float = l.height(x, z)
+						if y > p.y + 1.3 or y < p.y - 1.2:
+							continue
+						var roll := r.randf()
+						var turn := Basis(Vector3.UP, r.randf() * TAU)
+						if roll < 0.4:
+							var k1 := r.randf_range(0.6, 1.9)
+							big.append(Transform3D(turn.scaled(Vector3(k1, k1 * r.randf_range(0.6, 0.95), k1)), Vector3(x, maxf(y, p.y - 0.35) - 0.08 * k1, z)))
+						elif roll < 0.72:
+							var k2 := r.randf_range(0.5, 1.6)
+							small.append(Transform3D(turn.scaled(Vector3(k2, k2 * 0.7, k2)), Vector3(x, maxf(y, p.y - 0.25) - 0.05, z)))
+						elif not hot and y > p.y - 0.3 and y < p.y + 0.7:
+							var k3 := r.randf_range(0.8, 1.5)
+							reeds.append(Transform3D(turn.scaled(Vector3(k3, k3, k3)), Vector3(x, maxf(y, p.y - 0.15) - 0.03, z)))
+	for kind in 2:
+		var some := big.filter(func(t): return (int(absf(t.origin.x) * 7.0) + kind) % 2 == 0)
+		if not some.is_empty():
+			w._place(Plants.rock(61 + kind * 9, 1.5, a, b, 0.7), null, some, w._stone_mat, Plants.rock(61 + kind * 9, 1.5, a, b, 0.7, 1), 10)
+	if not small.is_empty():
+		w._place(Plants.rock(83, 0.42, a.lightened(0.1), b, 0.6, 1), null, small, w._stone_mat)
+	if not reeds.is_empty():
+		var leaf: Color = {"snow": Color("a89a6a"), "wild": Color("a88f42"), "desert": Color("8f9a4a"), "jungle": Color("3f9a3a")}.get(str(tr.theme), Color("5f8f3a"))
+		w._place(Plants.grass(47, 1.15, 0.55, [7, 10, 14][w.quality], leaf.darkened(dim)), null, reeds, w._leaf_mat)
 
 # ---------- the countries ----------
 

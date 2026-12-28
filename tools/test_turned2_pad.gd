@@ -451,5 +451,35 @@ func _hands() -> void:
 		Input.flush_buffered_events()
 		await process_frame
 	check(hud.hands() == "keys", "the mouse moved: keyboard and mouse (%s)" % hud.hands())
+	# the mouse reaches the game at all: the game's own Control once stopped every movement and click of it (owner 2026-12-28,
+	# "how do you turn the camera?"). Without a window nothing lies under a mouse, so that fault does not show here: look for
+	# whatever would stop it in a window, then walk the same road with the button held.
+	var mid: Vector2 = root.get_visible_rect().size * 0.5
+	var stops := ""
+	for n in [game] + game.find_children("*", "Control", true, false):
+		var c := n as Control
+		if c.is_visible_in_tree() and c.mouse_filter == Control.MOUSE_FILTER_STOP and c.get_global_rect().has_point(mid):
+			stops += " " + str(c.name)
+	check(stops == "", "nothing over the picture stops the mouse while she walks (%s )" % stops)
+	var yaw: float = world.rig.yaw
+	for i in 8:
+		var e: InputEvent
+		if i == 0 or i == 7:
+			var b := InputEventMouseButton.new()
+			b.button_index = MOUSE_BUTTON_LEFT
+			b.pressed = i == 0
+			b.button_mask = MOUSE_BUTTON_MASK_LEFT if i == 0 else 0
+			e = b
+		else:
+			var m2 := InputEventMouseMotion.new()
+			m2.relative = Vector2(30, 0)
+			m2.button_mask = MOUSE_BUTTON_MASK_LEFT
+			e = m2
+		e.position = Vector2(500 + mini(i, 6) * 30, 300)
+		e.global_position = e.position
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		await process_frame
+	check(absf(wrapf(world.rig.yaw - yaw, -PI, PI)) > 0.1, "the mouse turns the view (%.3f)" % wrapf(world.rig.yaw - yaw, -PI, PI))
 	await _tap(JOY_BUTTON_LEFT_SHOULDER)
 	check(hud.hands() == "gamepad", "a button: the gamepad again")

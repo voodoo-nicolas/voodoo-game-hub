@@ -776,7 +776,7 @@ static var _dome_shader: Shader = null
 func _make_dome(m: Mats) -> MeshInstance3D:
 	if _dome_shader == null:
 		_dome_shader = Shader.new()
-		_dome_shader.code = SKY.replace("shader_type sky;", "shader_type spatial;\nrender_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;\nvarying vec3 v_dir;") \
+		_dome_shader.code = SKY.replace("\r", "").replace("shader_type sky;", "shader_type spatial;\nrender_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;\nvarying vec3 v_dir;") \
 			.replace("void sky() {\n\tvec3 d = EYEDIR;", "void vertex() {\n\tv_dir = VERTEX;\n\tPOSITION = PROJECTION_MATRIX * vec4(mat3(VIEW_MATRIX) * VERTEX * 40.0, 1.0);\n\tPOSITION.z = POSITION.w * 0.000002;\n}\nvoid fragment() {\n\tvec3 d = normalize(v_dir);") \
 			.replace(" && !AT_CUBEMAP_PASS", "").replace("COLOR = c * (1.0 - indoor);", "ALBEDO = c * (1.0 - indoor);")
 	var mat := ShaderMaterial.new()

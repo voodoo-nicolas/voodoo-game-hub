@@ -24,6 +24,9 @@ const LAY := {
 	"arena": {"hills": 0.0, "rough": 0.01, "peaks": 0.0, "mesa": 0.0, "sea": 0.0},
 }
 
+## theme -> what stands on the far slopes, and how thickly
+const WOODS := {"forest": [Color("234f30"), 0.95], "wild": [Color("3b5a34"), 0.85], "jungle": [Color("226a34"), 1.0], "snow": [Color("3d5f5a"), 0.7]}
+
 const COMMON := """
 uniform vec3 g1 : source_color;
 uniform vec3 g2 : source_color;
@@ -37,10 +40,25 @@ uniform int kind = 0;            // what grows: 1 sand, 2 grass, 3 snow, 0 bare
 uniform float glow = 0.0;        // cracks of fire in the ground
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D stones : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 wood : source_color = vec3(0.1, 0.25, 0.14);      // the far slopes, where trees stand on them
+uniform float wooded = 0.0;      // how thickly (0 = none grow here)
+uniform float wood_top = 9999.0; // and up to what height
 uniform float clouds = 0.0;      // how dark the shadows are that the clouds draw over the land
 varying vec3 at;
 varying vec3 up;
 varying float shade;
+varying float forest_k;
+uniform vec3 fog_col : source_color = vec3(0.8);
+uniform vec3 fog_far : source_color = vec3(0.6, 0.7, 0.85);
+uniform float fog_d = 0.0;
+
+// The ground draws its own haze: the same as everything else close by, but it never swallows the far slopes whole
+// (the plain fog turned every mountain into one flat patch of its own colour), and it goes bluer with distance.
+vec4 haze(float d) {
+	float f = 1.0 - exp(-d * fog_d);
+	float g = 0.56 * (1.0 - exp(-f / 0.56));
+	return vec4(mix(fog_col, fog_far, smoothstep(0.15, 0.6, f) * 0.55), g);
+}
 
 float overcast(vec2 p) {         // asked per corner, not per dot: it costs next to nothing
 	if (clouds <= 0.0) return 1.0;
@@ -78,11 +96,23 @@ vec3 country(vec2 p, float y, vec3 nrm, float dirty, float px, out float fire) {
 #else
 	vec3 side2 = texture(detail, vec2((p.x - p.y) * 0.021, y * 0.05)).rgb;
 #endif
-	float steep = smoothstep(0.2, 0.36, slope + (side2.g - 0.5) * 0.16);
+	// gullies: long streaks down the face, big enough to be read from a kilometre off
+	float gully = smoothstep(0.36, 0.64, texture(stones, vec2((p.x + p.y) * 0.031 + big.g * 0.3, y * 0.0045 + (p.x - p.y) * 0.004)).r * 0.6 + texture(detail, vec2((p.x - p.y) * 0.013, y * 0.003)).g * 0.4);
+	float rib = texture(detail, vec2((p.x - p.y) * 0.0043, (p.x + p.y) * 0.0043 + y * 0.011)).g;
+	float off = smoothstep(0.05, 0.5, px);      // far off the fine grain is gone: the streaks carry the rock
+	float steep = smoothstep(0.2, 0.33, slope + (side2.g - 0.5) * 0.16 + (gully - 0.5) * 0.14 * off);
 	vec3 rock = mix(rock2, rock1, clamp(0.5 + (side.r - 0.5) * 1.4 + (side2.g - 0.5) * 1.2, 0.0, 1.0));
+	rock *= mix(1.0, 0.56 + 0.72 * gully + 0.4 * (rib - 0.5), 0.3 + 0.7 * off);
 	rock *= 1.0 + bands * 0.17 * sin(y * 1.15 + side2.g * 3.0) + bands * 0.09 * sin(y * 3.7 + side2.r * 2.0);
+	if (wooded > 0.0) {         // trees on the far slopes: dark, ragged at the top, thinning out as it steepens
+		float stand = wooded * forest_k * smoothstep(0.30, 0.48, mid.g * 0.45 + big.r * 0.55 + 0.12 * gully) * (1.0 - smoothstep(0.5, 0.72, slope));
+		stand *= 1.0 - smoothstep(-9.0, 5.0, y - wood_top + (big.g - 0.5) * 30.0 + (gully - 0.5) * 12.0);
+		float tops = 0.66 + 0.62 * texture(detail, p * 0.061).r;
+		col = mix(col, wood * tops, stand);
+		steep *= 1.0 - 0.92 * stand;
+	}
 	col = mix(col, rock, steep);
-	float white = smoothstep(-2.0, 3.0, y - snow_from + (big.g - 0.5) * 16.0) * (1.0 - smoothstep(0.32, 0.5, slope));
+	float white = smoothstep(-1.2, 1.6, y - snow_from + (big.g - 0.5) * 16.0 + (gully - 0.5) * 9.0) * (1.0 - smoothstep(0.3, 0.44, slope + (gully - 0.5) * 0.1));
 	col = mix(col, snow * (0.94 + 0.1 * d.b), white);
 	fire = 0.0;
 	if (glow > 0.0) {
@@ -97,10 +127,23 @@ const LAND_SHADER := """
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
 """ + COMMON + """
-void vertex() { at = VERTEX; up = NORMAL; shade = overcast(at.xz); }
+void vertex() { at = VERTEX; up = NORMAL; shade = overcast(at.xz); forest_k = 1.0 - COLOR.a; }
 void fragment() {
 	float fire;
-	ALBEDO = country(at.xz, at.y, normalize(up), COLOR.r, max(fwidth(at.x), fwidth(at.z)), fire) * (COLOR.g * shade);
+	vec3 col = country(at.xz, at.y, normalize(up), COLOR.r, max(fwidth(at.x), fwidth(at.z)), fire);
+	if (COLOR.b > 0.01) {       // the shore: shingle up the bank, dark and wet at the water
+		vec3 pb = texture(stones, at.xz * 0.36).rgb;
+		vec3 pb2 = texture(stones, at.zx * 0.93 + 0.37).rgb;
+		float sh = COLOR.b + (pb.b - 0.5) * 0.34 + (pb2.r - 0.5) * 0.12;
+		vec3 pale = mix(rock1, vec3(0.66, 0.64, 0.6), 0.55);
+		vec3 shingle = mix(mix(rock2, pale, 0.35), pale, smoothstep(0.3, 0.6, pb.r)) * (0.72 + 0.8 * pb2.g);
+		float bar = texture(detail, at.xz * 0.037).g;      // bars of gravel, sand between them, the old ground showing through
+		shingle = mix(shingle, mix(dirt, pale, 0.45) * (0.9 + 0.25 * pb.g), smoothstep(0.42, 0.58, bar) * 0.75);
+		col = mix(col, shingle, smoothstep(0.42, 0.68, sh + (bar - 0.5) * 0.3) * (kind == 3 ? 0.5 : 0.9));
+		col *= 1.0 - 0.36 * smoothstep(0.84, 0.97, sh);
+	}
+	ALBEDO = col * (COLOR.g * shade);
+	FOG = haze(length(VERTEX));
 	EMISSION = vec3(2.4, 0.55, 0.06) * fire;
 	ROUGHNESS = 1.0;
 }
@@ -119,7 +162,7 @@ varying float half_w;              // half the trail's width here (it changes al
 uniform int count = 100;
 uniform float shine = 1.0;
 uniform sampler2D what : filter_nearest, repeat_disable;
-void vertex() { at = VERTEX; up = NORMAL; half_w = UV2.y; shade = overcast(at.xz); }
+void vertex() { at = VERTEX; up = NORMAL; half_w = UV2.y; shade = overcast(at.xz); forest_k = 0.0; }
 
 vec3 made_of(int k, vec2 m, vec2 p, vec3 d, vec3 s, vec3 soft, float fres, out float rough, out float gloss) {
 	rough = 0.95; gloss = 0.1;
@@ -211,6 +254,7 @@ void fragment() {
 #ifdef MIDDLE
 	ALBEDO = col;
 	ROUGHNESS = rough;
+	FOG = haze(length(VERTEX));
 	SPECULAR = gloss * shine;
 #else
 	// and beside the trail the country itself
@@ -222,6 +266,7 @@ void fragment() {
 	ALBEDO = mix(col, land * ((1.0 - 0.3 * wet) * shade), beside);
 	EMISSION = vec3(2.4, 0.55, 0.06) * fire * beside;
 	ROUGHNESS = mix(rough, 1.0, beside);
+	FOG = haze(length(VERTEX));
 	SPECULAR = gloss * shine * (1.0 - beside);
 #endif
 }
@@ -237,6 +282,9 @@ uniform float flow = 1.0;
 uniform float clear_ = 0.72;
 uniform float light = 1.0;
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
+#ifdef SOFT
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
+#endif
 varying vec3 at;
 void vertex() { at = VERTEX; VERTEX.y += 0.05 * sin(TIME * 2.0 + VERTEX.x * 0.8 + VERTEX.z * 0.6); }
 void fragment() {
@@ -254,9 +302,25 @@ void fragment() {
 	vec3 col = mix(deep, shallow, clamp(w * 0.8 + (fine - 0.5) * 0.4 + edge * 0.5, 0.0, 1.0));      // 0.7 striped it like a zebra
 	col = mix(col, sky_col, 0.12 + 0.5 * fres);
 	float foam = clamp(edge * smoothstep(0.35, 0.6, w) * step(0.01, flow) + streak, 0.0, 1.0);
+	float soft = 1.0;
+#ifdef SOFT
+	// how much water lies before the ground behind this dot: thin at the shore, where it clears, laps and foams
+	float dz = textureLod(depth_tex, SCREEN_UV, 0.0).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec4 behind = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, dz) * 2.0 - 1.0, 1.0);
+#else
+	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, dz, 1.0);
+#endif
+	float gap = max((VERTEX.z - behind.z / behind.w) * (0.35 + 0.65 * clamp(view.y, 0.0, 1.0)), 0.0);
+	float lap = 0.5 + 0.5 * sin(TIME * 1.7 + at.x * 0.9 + at.z * 0.7 + a * 6.0);
+	soft = smoothstep(0.0, 0.10 + 0.05 * lap, gap);
+	float rim = (1.0 - smoothstep(0.10, 0.34 + 0.22 * lap, gap)) * smoothstep(0.30, 0.62, w + 0.25 * lap);
+	foam = clamp(foam + 0.85 * rim, 0.0, 1.0);
+	col = mix(col, shallow * 1.12, 0.6 * (1.0 - smoothstep(0.0, 1.1, gap)));
+#endif
 	float glint = smoothstep(0.64, 0.72, fine) * smoothstep(0.50, 0.60, b) * (0.12 + 0.55 * fres);      // the sun in it
 	ALBEDO = mix(col + glint, vec3(0.93, 0.97, 1.0), foam) * light;
-	ALPHA = clamp(clear_ + 0.25 * fres + 0.4 * foam, 0.0, 1.0) * COLOR.a * mix(1.0, smoothstep(0.0, 0.035, bank), step(0.01, flow));      // no hard edge where the ribbon ends on the bank
+	ALPHA = clamp(clear_ + 0.25 * fres + 0.4 * foam, 0.0, 1.0) * COLOR.a * soft * mix(1.0, smoothstep(0.0, 0.035, bank), step(0.01, flow));      // no hard edge where the ribbon ends on the bank
 	ROUGHNESS = 0.16; SPECULAR = 0.6;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	// the ripples break the mirrored sun into glitter
@@ -272,6 +336,9 @@ uniform vec3 hot : source_color = vec3(1.0, 0.72, 0.18);
 uniform vec3 warm : source_color = vec3(0.95, 0.24, 0.03);
 uniform vec3 crust : source_color = vec3(0.13, 0.05, 0.04);
 uniform float power = 1.5;
+#ifdef SOFT
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
+#endif
 varying vec3 at;
 void vertex() { at = VERTEX; }
 void fragment() {
@@ -280,8 +347,27 @@ void fragment() {
 	float b = texture(detail, q * 2.1 - vec2(TIME * 0.009, TIME * 0.005)).b;
 	float h = a * 0.6 + b * 0.4;
 	float skin = smoothstep(0.42, 0.56, h);
+	// at the banks it has cooled to a dark crust with a ragged edge, and that crust runs out into the ground
+	float tear = texture(detail, at.xz * 0.13).r * 0.6 + texture(detail, at.zx * 0.41).g * 0.4;
+	float bank = min(UV.x, 1.0 - UV.x) + (tear - 0.5) * 0.3 + (b - 0.5) * 0.1;
+	float tail = COLOR.a + (tear - 0.5) * 0.5;      // where the stream ends it cools and breaks up the same way
+	skin = max(skin, max(1.0 - smoothstep(0.08, 0.27, bank), 1.0 - smoothstep(0.45, 0.95, tail)));
+	float soft = smoothstep(0.01, 0.06, bank) * smoothstep(0.2, 0.45, tail);
+#ifdef SOFT
+	float dz = textureLod(depth_tex, SCREEN_UV, 0.0).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec4 behind = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, dz) * 2.0 - 1.0, 1.0);
+#else
+	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, dz, 1.0);
+#endif
+	vec3 view = normalize(CAMERA_POSITION_WORLD - at);
+	float gap = max((VERTEX.z - behind.z / behind.w) * (0.35 + 0.65 * clamp(view.y, 0.0, 1.0)), 0.0) + (a - 0.5) * 0.25;
+	skin = max(skin, 1.0 - smoothstep(0.12, 0.55, gap));
+	soft *= smoothstep(0.0, 0.14, gap);
+#endif
 	vec3 col = mix(mix(hot, warm, smoothstep(0.25, 0.45, h)), crust, skin);
 	ALBEDO = col * mix(power, 0.8, skin);
+	ALPHA = soft;
 }
 """
 
@@ -338,6 +424,13 @@ func _materials() -> void:
 		m.set_shader_parameter("bands", float(p.bands))
 		m.set_shader_parameter("kind", int(p.kind))
 		m.set_shader_parameter("glow", float(p.glow))
+		m.set_shader_parameter("fog_col", p.fog)
+		m.set_shader_parameter("fog_far", (p.fog as Color).lerp(p.sky, 0.6).lerp(p.hz, 0.25))
+		m.set_shader_parameter("fog_d", float(p.fog_d))
+		var woods: Array = WOODS.get(str(tr.theme), [])
+		if not woods.is_empty():
+			m.set_shader_parameter("wood", (woods[0] as Color).darkened(0.4 if w._voodoo() else 0.0))
+			m.set_shader_parameter("wooded", float(woods[1]))
 		m.set_shader_parameter("detail", detail)
 		m.set_shader_parameter("stones", stones)
 	trail_mat.set_shader_parameter("base_col", p.trail)
@@ -517,6 +610,8 @@ func _heights() -> void:
 			else:
 				far[j] = maxf(gone_m, SURE)
 			hs[j] = h
+	for m in [land_mat, trail_mat, middle_mat]:      # the tree line on the mountains around
+		m.set_shader_parameter("wood_top", high + 6.0 + float(lay.peaks) * 0.3)
 	if tr.theme == "wild":                       # snow on the tops around, never on the trail
 		for m in [land_mat, trail_mat, middle_mat]:
 			m.set_shader_parameter("snow_from", high + 26.0)
@@ -602,7 +697,8 @@ func _streams() -> void:
 						var bed := p.y - 1.5 + 1.9 * smoothstep(half * 0.55, half + 3.0, e)
 						var t := smoothstep(half + 2.0, r, e)
 						hs[j] = minf(hs[j], lerpf(bed, hs[j], t)) if hs[j] > bed else lerpf(bed, hs[j], t)
-						damp[j] = maxf(damp[j], 1.0 - smoothstep(half, half + 7.0, e))
+						# wet where the ground lies at the water's own height, not across the whole width of the bed
+						damp[j] = maxf(damp[j], (1.0 - smoothstep(-0.15, 1.25, hs[j] - p.y)) * (1.0 - smoothstep(half + 1.0, half + 7.0, e)))
 
 ## Which way the country's surface looks.
 func facing(x: float, z: float) -> Vector3:
@@ -669,11 +765,11 @@ func _terrain() -> void:
 			var d := hs[u1 + gx]
 			nr[j] = Vector3(a - b, cell * 2.0, c - d).normalized()
 			vs[j] = Vector3(x0 + gx * cell, hs[j], z0 + gz * cell)
-			var dirty := maxf(1.0 - smoothstep(limit - 1.0, limit + (0.0 if tr.tight else 9.0), far[j]), damp[j] * 0.8)
+			var dirty := maxf(1.0 - smoothstep(limit - 1.0, limit + (0.0 if tr.tight else 9.0), far[j]), damp[j] * 0.45)
 			if arena:
 				dirty = 1.0
 			var hollow := clampf(((a + b + c + d) * 0.25 - hs[j]) / cell, -0.5, 0.5)
-			cl[j] = Color(dirty, clampf(1.0 - hollow * 0.8, 0.72, 1.12), 0.0)
+			cl[j] = Color(dirty, clampf(1.0 - hollow * 0.8, 0.72, 1.12), damp[j], 1.0 - smoothstep(70.0, 135.0, far[j]))
 	var size := 20
 	for bz in range(0, nz - 1, size):
 		for bx in range(0, nx - 1, size):
@@ -792,7 +888,8 @@ func _waters() -> void:
 	var detail: Texture2D = Fx.art("ground")
 	var hot: bool = tr.theme == "volcano"
 	water_mat = ShaderMaterial.new()
-	water_mat.shader = Fx._shader(LAVA_SHADER if hot else WATER_SHADER)
+	var water_code := LAVA_SHADER if hot else WATER_SHADER
+	water_mat.shader = Fx._shader(water_code.replace("render_mode", "#define SOFT\nrender_mode") if w.quality > 0 else water_code)
 	water_mat.set_shader_parameter("detail", detail)
 	if hot:
 		water_mat.set_shader_parameter("power", 1.5 if w.quality > 0 else 1.0)
