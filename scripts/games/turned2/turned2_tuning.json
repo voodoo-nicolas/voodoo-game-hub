@@ -137,6 +137,32 @@
     "seconds_per_char": 0.05,
     "lost_s": 1.7
   },
+  "hunger": {
+    "drain_per_s": 0.75,
+    "drain_low_per_s": 0.45,
+    "low_frac": 0.25,
+    "sun_dps": 3.0
+  },
+  "lesson": {
+    "sees_m": 14.0,
+    "sees_deg": 60.0,
+    "hears_m": 9.0,
+    "away_m": 18.0
+  },
+  "feed": {
+    "fov": 46.0,
+    "fov_near": 34.0,
+    "stick": 1.0,
+    "pull_min": 0.10,
+    "pull_max": 0.62,
+    "wave_s": 2.6,
+    "away_rad": 0.62,
+    "hold_s": 0.7,
+    "press_rad": 0.17,
+    "can_stop_s": 3.4,
+    "too_late_s": 12.5,
+    "full_s": 8.0
+  },
   "ui": {
     "reveal_s": 0.7,
     "ending_s": 11.0,

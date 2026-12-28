@@ -144,6 +144,22 @@ const ACTS := {
 	"home_garlic:g7": [["you", "read", "page"]],
 	"home_garlic:g8": [["you", "show", "page"]],
 	"home_garlic:g9": [["you", "drop"]],
+	"healer:n9": [["you", "give", "page"]],
+	"healer:n10": [["you", "rest"]],
+	"healer:n13": [["healer", "ask"]],
+	"healer:n17": [["healer", "rest"]],
+	"healer:n21": [["healer", "ask"]],
+	"healer:n31": [["healer", "rest"]],
+	"healer:n34": [["you", "drink", "leaf"], ["", "burn"]],
+	"healer:n35": [["you", "read", "page"]],
+	"healer:n36": [["you", "drop"]],
+	"clerk_again:n24": [["clerk", "ask"]],
+	"visit:n4": [["thin", "ask"]],
+	"visit:n5": [["thin", "rest"]],
+	"visit:n30": [["thin", "ask"]],
+	"visit:n34": [["thin", "rest"]],
+	"lesson:n1": [["thin", "ask"]],
+	"lesson:n2": [["thin", "rest"]],
 }
 
 const POINTS := {
@@ -164,6 +180,8 @@ const AMBIENCE := {
 	"night_road": [["wind", -18.0], ["leaves", -24.0]],
 	"priest_house": [["fire", -17.0], ["wind", -27.0]],
 	"greenhouse": [["wind", -23.0], ["leaves", -27.0]],
+	"apothecary": [["fire", -21.0], ["clock", -25.0]],
+	"church": [["wind", -26.0]],
 }
 
 var world                            # turned2_world.gd
@@ -456,11 +474,51 @@ func _tube(r0: float, r1: float, h: float) -> CylinderMesh:
 	c.radial_segments = 20
 	return c
 
+## An open parasol: eight ribs, the silk a little slack between them, a pale edge. It stands on its handle (0 = where the hand is).
+func _parasol(n: Node3D) -> void:
+	const R := 0.50
+	var silk := _mat(Color(0.30, 0.13, 0.20), 0.80)
+	var edge := _mat(Color(0.74, 0.66, 0.54), 0.90)
+	silk.cull_mode = BaseMaterial3D.CULL_DISABLED
+	edge.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var seg := 48
+	var at := func(i: int, r: float) -> Vector3:
+		var a := TAU * i / seg
+		var slack := absf(sin(a * 4.0))
+		var q := r / R
+		return Vector3(cos(a) * r * (1.0 - 0.055 * slack * q), 0.93 - 0.19 * pow(q, 1.8) - 0.018 * slack * q, sin(a) * r * (1.0 - 0.055 * slack * q))
+	for part in [[silk, [0.0, 0.10, 0.20, 0.30, 0.40, 0.465]], [edge, [0.465, 0.50]]]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var rings: Array = part[1]
+		for j in rings.size() - 1:
+			for i in seg:
+				var q := [at.call(i, rings[j]), at.call(i + 1, rings[j]), at.call(i + 1, rings[j + 1]), at.call(i, rings[j + 1])]
+				for t in [0, 1, 2, 0, 2, 3]:
+					st.add_vertex(q[t])
+		st.index()
+		st.generate_normals()
+		_part(n, st.commit(), part[0], Vector3.ZERO)
+	var cane := _mat(Color(0.24, 0.14, 0.08), 0.5)
+	_part(n, _tube(0.0085, 0.0075, 1.30), cane, Vector3(0, 0.33, 0))
+	_part(n, _tube(0.013, 0.011, 0.16), _mat(Color(0.80, 0.76, 0.66), 0.4), Vector3(0, -0.03, 0))
+	_part(n, _tube(0.004, 0.002, 0.05), _mat(Color(0.75, 0.60, 0.32), 0.35, 1.0), Vector3(0, 1.0, 0))
+
+## The lady carries hers over her right shoulder, in the sun and at night.
+func carry_parasol(w) -> void:
+	var n := thing("parasol")
+	n.position = Vector3(-0.17, 1.16, 0.22)
+	n.rotation = Vector3(-0.24, 0.0, 0.05)
+	w.add_child(n)
+	w.who.reach("hand_r", Vector3(-0.17, 1.13, 0.20), 0.01)
+
 ## A small thing to hold: note, matchbox, watch, glass, lamp, page, bundle, garlic, clove, leaf; bandage and bandage_wet go on a forearm.
 func thing(what: String) -> Node3D:
 	var n := Node3D.new()
 	n.name = what.capitalize()
 	match what:
+		"parasol":
+			_parasol(n)
 		"note":
 			var paper := _mat(Color(0.80, 0.73, 0.58), 0.95)
 			var ink := _mat(Color(0.13, 0.10, 0.09), 0.9)
@@ -524,6 +582,11 @@ func thing(what: String) -> Node3D:
 			_part(n, _box(Vector3(0.150, 0.0012, 0.205)), sheet, Vector3(0, 0.05, 0.05))
 			for i in 13:
 				_part(n, _box(Vector3(0.118 - 0.016 * ((i * 7) % 4), 0.0004, 0.0026)), pen, Vector3(-0.004, 0.0509, -0.036 + i * 0.0135))
+		"notebook":                                             # the thin gentleman's, and his pencil
+			_part(n, _box(Vector3(0.085, 0.010, 0.125)), _mat(Color(0.17, 0.10, 0.07), 0.6), Vector3(0, 0.046, 0.04))
+			_part(n, _box(Vector3(0.080, 0.006, 0.120)), _mat(Color(0.82, 0.77, 0.64), 0.95), Vector3(0, 0.053, 0.04))
+			for i in 6:
+				_part(n, _box(Vector3(0.056 - 0.010 * (i % 3), 0.0004, 0.0024)), _mat(Color(0.16, 0.13, 0.12), 0.9), Vector3(-0.003, 0.0563, 0.0 + i * 0.013))
 		"bundle":
 			var rag := _mat(Color(0.55, 0.50, 0.41), 0.98)
 			var lump := SphereMesh.new()
@@ -580,7 +643,7 @@ func lamp_for(w) -> void:
 func on_dialogue(scene: String, node: String) -> void:
 	if node == "":
 		_dizzy_to = 0.0
-		for w in [world.player, world.speaker("witness"), world.speaker("shopkeeper"), world.speaker("oldman")]:
+		for w in [world.player, world.speaker("witness"), world.speaker("shopkeeper"), world.speaker("oldman"), world.speaker("healer"), world.speaker("clerk"), world.speaker("thin")]:
 			if w != null:
 				_rest(w)
 		return
@@ -687,6 +750,10 @@ func _tick_far(dt: float) -> void:
 	match world.area.id:
 		"greenhouse":
 			TSfx.play(self, "creak", -22.0, randf_range(1.2, 1.5))
+		"church":
+			TSfx.play(self, "creak", -20.0, randf_range(0.5, 0.65))
+		"apothecary":
+			TSfx.play(self, "creak", -27.0, randf_range(1.1, 1.3))
 		"night_road":
 			TSfx.play(self, "owl", -20.0, randf_range(0.92, 1.05))
 		"harbor":

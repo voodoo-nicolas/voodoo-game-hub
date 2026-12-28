@@ -3,7 +3,7 @@
     python tools/turned2_script.py            writes the words into scripts/games/turned2/turned2_text.gd
     python tools/turned2_script.py --check    only says whether the game's words are the script's
 
-The words live in docs/turned2/PHASE1_SCRIPT.md, one numbered line each (`9.6`). In the game the line has the
+The words live in docs/turned2/PHASE1_SCRIPT.md and PHASE2_SCRIPT.md, one numbered line each (`9.6`, `13A.6`). In the game the line has the
 same number: text id "s9_6". To change a line: change it in the script, run this, put its Spanish into
 tools/i18n/es.json, `python tools/hub.py i18n`. The blocks between the >>> and <<< marks belong to this tool.
 """
@@ -12,7 +12,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DOC = os.path.join(ROOT, "docs", "turned2", "PHASE1_SCRIPT.md")
+DOCS = [os.path.join(ROOT, "docs", "turned2", "PHASE%d_SCRIPT.md" % n) for n in (1, 2)]
 GD = os.path.join(ROOT, "scripts", "games", "turned2", "turned2_text.gd")
 
 # the "Small words" of the script -> which list of the game, and the id there
@@ -25,17 +25,27 @@ SMALL = {
     "W.19": ("things", "list"), "W.20": ("things", "aloe"), "W.21": ("things", "watch_cloth"),
     "W.22": ("again", "oldman"), "W.23": ("again", "shopkeeper_later"), "W.24": ("again", "witness_later"),
     "W.25": ("names", "oldman"), "W.26": ("names", "wounded"), "W.27": ("names", "hunter"),
+    # phase 2
+    "X.1": ("missions", "healer"), "X.2": ("missions", "church"), "X.3": ("missions", "tree"), "X.4": ("missions", "name"),
+    "X.5": ("missions", "lock_door"), "X.6": ("missions", "home_fed"), "X.7": ("missions", "noon"), "X.8": ("missions", "shade_home"),
+    "X.9": ("missions", "knock"), "X.10": ("missions", "bench"),
+    "X.11": ("journal", "healer"), "X.12": ("journal", "two_drops"), "X.13": ("journal", "cousins"), "X.14": ("journal", "lilith"),
+    "X.15": ("journal", "parasol_woman"), "X.16": ("journal", "noon"), "X.17": ("journal", "the_three"),
+    "X.18": ("journal", "stopped"), "X.19": ("journal", "not_stopped"),
+    "X.20": ("again", "healer"), "X.21": ("again", "clerk"), "X.22": ("again", "witness_cousin"), "X.23": ("again", "witness_here"),
 }
 NAMES = {"list": "The list", "aloe": "Aloe leaf", "watch_cloth": "The watch, in its cloth"}
 # the list is not crossed out until she has taken the first thing on it: [flag] -> the whole line, before it only the first sentence
 LATER = {"list": "list_crossed"}
+# ... and what it says further on (not in the script: which lines are still open follows from what the healer gave)
+FURTHER = {"list": [("list_five", "The old man's list, folded twice. Santa Lucia is still open, and whatever is over the page.")]}
 LOOK_AT = {"7.57": "ph_books", "7.58": "ph_herbs", "7.59": "ph_notes", "7.60": "ph_wall", "7.61": "ph_window"}
 
 
 def lines():
     """{number: words} of every numbered line."""
     out = {}
-    for raw in open(DOC, encoding="utf-8"):
+    for raw in [q for d in DOCS for q in open(d, encoding="utf-8")]:
         m = re.match(r"\s*- `([\dA-Z.]+)` (.*)$", raw.rstrip())
         if not m:
             continue
@@ -62,7 +72,8 @@ def entry(kind, key, t):
         first = t if key not in LATER else t[:t.index(". ") + 1]
         out = "\t%s: {\n\t\t\"name\": %s,\n\t\t\"desc\": %s,\n" % (gd(key), gd(NAMES[key]), gd(first))
         if key in LATER:
-            out += "\t\t\"variants\": [[%s, %s]],\n" % (gd(LATER[key]), gd(t))
+            more = FURTHER.get(key, []) + [(LATER[key], t)]
+            out += "\t\t\"variants\": [%s],\n" % ", ".join("[%s, %s]" % (gd(f), gd(s)) for f, s in more)
         return out + "\t},\n"
     return "\t%s: %s,\n" % (gd(key), gd(t))
 
@@ -73,7 +84,11 @@ def blocks():
     for n, t in ls.items():
         if n in SMALL:
             kind, key = SMALL[n]
-            b[kind].append((key, t))
+            was = dict(b[kind]).get(key)
+            if was is None:
+                b[kind].append((key, t))
+            elif was != t:
+                sys.exit("%s says something else than the line that already is %s" % (n, key))
         elif n in LOOK_AT:
             b["looks"].append((LOOK_AT[n], t))
         else:

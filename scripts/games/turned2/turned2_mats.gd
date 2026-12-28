@@ -414,6 +414,7 @@ void vertex() {
 	VERTEX += (lag * k + vec3(sin(clock * 1.9 + VERTEX.y * 5.0 + VERTEX.x * 6.0), 0.0, cos(clock * 1.6 + VERTEX.x * 7.0)) * 0.012 * wind * k);
 }
 void fragment() {
+	//SOUND
 	vec4 s = texture(sheet, UV);
 	vec2 px = 1.0 / vec2(textureSize(sheet, 0));
 	float hx = texture(sheet, UV + vec2(px.x, 0.0)).a - texture(sheet, UV - vec2(px.x, 0.0)).a;
@@ -429,7 +430,7 @@ void fragment() {
 	float ph = round_ * 13.0 + 1.5 * sin(round_ * 3.0 + 0.7) + 0.9 * sin(round_ * 5.0 + 2.1);
 	float fold = 0.5 + 0.5 * sin(ph);
 	vec3 n = normalize(vec3(-hx * 2.6 + weave.x - cos(ph) * 0.62 * hang, hy * 2.6 + weave.y, 1.0));
-	vec3 nn = FRONT_FACING ? NORMAL : -NORMAL;
+	vec3 nn = NORMAL;      // (Godot has already turned it to the side we see; turned twice, a skirt was lit by the lamp behind it)
 	NORMAL = normalize(TANGENT * n.x + BINORMAL * n.y + nn * n.z);
 	ALBEDO = s.rgb * mix(1.0, 0.62, wet) * (1.0 - 0.20 * smoothstep(0.45, 0.80, dot(s.rgb, vec3(0.33))));      // white linen keeps its folds in the light
 	ALBEDO *= 1.0 - 0.55 * hang * (1.0 - fold) * (1.0 - fold);
@@ -446,6 +447,43 @@ void fragment() {
 		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k, 1.0);
 		vec3 wr = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, wn);
 		RADIANCE = vec4((v_l * facing(v_ld, wr) + v_s * facing(v_sd, wr) + base_k) * mix(0.30, 1.0, v_c.g), 1.0);      // wool gives no mirror light back: with it dark cloth is pale grey
+	}
+}
+"
+
+## The family tree in the church: a painting under old varnish. Its alpha is no hole: 0.5 = nothing, 1 = the way from the two
+## names up to where they are one; trace 0..1 lets that way light up from below (tools/turned2_tree.py).
+const PICTURE := "shader_type spatial;
+render_mode diffuse_burley;
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float trace = 0.0;
+uniform float clock = 0.0;
+//AIR
+varying vec3 v_l;
+varying vec3 v_ld;
+varying vec3 v_s;
+varying vec3 v_sd;
+void vertex() {
+	vec3 at_ = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + normalize(MODEL_NORMAL_MATRIX * NORMAL) * 0.22;
+	vec3 l; vec3 ld; vec3 s; vec3 sd;
+	air(at_, l, ld, s, sd);
+	v_l = l; v_ld = ld; v_s = s; v_sd = sd;
+}
+void fragment() {
+	vec4 c = texture(tex, UV);
+	ALBEDO = c.rgb;
+	ROUGHNESS = 0.42;
+	SPECULAR = 0.35;
+	float up = 1.0 - UV.y;
+	float way = clamp((c.a - 0.5) * 2.0, 0.0, 1.0) * smoothstep(0.03, -0.03, up - trace * 1.06 + 0.03);
+	float head = exp(-pow((up - trace) * 16.0, 2.0)) * step(trace, 0.985);
+	way *= smoothstep(0.02, 0.40, dot(c.rgb, vec3(0.33))) * (UV.y < 0.165 ? 0.16 : 1.0);      // the burnt name at the top stays black
+	EMISSION = vec3(1.0, 0.56, 0.17) * way * (0.42 + 0.06 * sin(clock * 1.7) + 1.3 * head);
+	if (air_on > 0.5) {
+		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k, 1.0);
+		vec3 wr = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, wn);
+		RADIANCE = vec4(v_l * facing(v_ld, wr) + v_s * facing(v_sd, wr) + base_k, 1.0);
 	}
 }
 "
@@ -472,6 +510,7 @@ void vertex() {
 	}
 }
 void fragment() {
+	//SOUND
 	vec3 c = texture(tex, UV).rgb * tone;
 	float g = dot(c, vec3(0.3, 0.55, 0.15));
 	c = mix(c, vec3(g) * vec3(1.04, 0.97, 0.98) * 1.10, pale);
@@ -542,6 +581,7 @@ void vertex() {
 	VERTEX += (lag * 0.4 + vec3(sin(clock * 2.1 + VERTEX.y * 9.0), 0.0, cos(clock * 1.7 + VERTEX.x * 11.0)) * 0.010 * wind) * k;
 }
 void fragment() {
+	//SOUND
 	vec3 t = texture(tex, UV).rgb;
 	float g = dot(t, vec3(0.33));
 	g = smoothstep(0.16, 0.42, g);                 // the strands
@@ -549,12 +589,19 @@ void fragment() {
 	float fine = 1.0 - smoothstep(0.35, 1.1, fwidth(sx));
 	float st = mix(0.5, n1(sx), fine) * 0.6 + n1(UV.x * 70.0 + 9.0) * 0.4;      // single hairs, and locks of them
 	ALBEDO = tone * (0.30 + g * 0.55 + st * st * 1.35);
-	vec3 nm = texture(nrm, UV).rgb;
-	nm.x = clamp(nm.x + (st - 0.5) * 0.45, 0.0, 1.0);
-	NORMAL_MAP = nm;
-	vec3 nn = FRONT_FACING ? NORMAL : -NORMAL;
-	// on strands thinner than a pixel the direction is guessed past the edge and comes out too long: white dots at the tips
-	NORMAL = nn / max(length(nn), 0.05);
+	// The shine of hair needs three directions square to each other. At the tip of a strand they run together, and then every lamp
+	// made a white-hot dot there; so they are put square here, and the fine strands are pressed in by hand instead of by NORMAL_MAP.
+	vec3 n0 = NORMAL / max(length(NORMAL), 0.05);
+	vec3 t0 = TANGENT - n0 * dot(n0, TANGENT);
+	t0 = dot(t0, t0) > 1e-3 ? normalize(t0) : normalize(cross(n0, vec3(0.31, 0.90, 0.30)));
+	vec3 b0 = cross(n0, t0);
+	b0 *= dot(b0, BINORMAL) < 0.0 ? -1.0 : 1.0;
+	vec2 nm = texture(nrm, UV).rg * 2.0 - 1.0;
+	nm.x = clamp(nm.x + (st - 0.5) * 0.90, -0.88, 0.88);
+	vec3 n1 = normalize(t0 * nm.x + b0 * nm.y + n0 * sqrt(max(0.12, 1.0 - dot(nm, nm))));
+	NORMAL = n1;
+	TANGENT = normalize(t0 - n1 * dot(n1, t0));
+	BINORMAL = normalize(b0 - n1 * dot(n1, b0) - TANGENT * dot(TANGENT, b0));
 	ROUGHNESS = 0.72 - 0.16 * g;
 	SPECULAR = 0.16 + 0.16 * g;
 	ANISOTROPY = -0.6;
@@ -562,7 +609,7 @@ void fragment() {
 	RIM_TINT = 0.8;
 	BACKLIGHT = tone * 0.5;
 	if (air_on > 0.5) {
-		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		vec3 wn = (INV_VIEW_MATRIX * vec4(n0, 0.0)).xyz;
 		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k, 1.0);
 		vec3 wr = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, wn);
 		RADIANCE = vec4(v_l * facing(v_ld, wr) + v_s * facing(v_sd, wr) + base_k, 1.0);
@@ -586,6 +633,7 @@ void vertex() {
 	}
 }
 void fragment() {
+	//SOUND
 	ALBEDO = texture(tex, UV).rgb;
 	ROUGHNESS = 0.08;
 	SPECULAR = 0.7;
@@ -613,6 +661,18 @@ var _all: Array[ShaderMaterial] = []
 static var _shaders := {}
 static var _arrays := {}     # picture size -> [Texture2DArray, Texture2DArray]
 
+## Between two points whose directions are opposite there is a pixel with none. Dividing by its length gives "not a number", and the glow
+## makes a white ball as big as a face out of that one pixel.
+const SOUND := "shader_type spatial;
+	if (!(dot(NORMAL, NORMAL) > 1e-6)) NORMAL = VIEW;
+	if (!(dot(TANGENT, TANGENT) > 1e-6) || !(dot(BINORMAL, BINORMAL) > 1e-6)) {
+		TANGENT = normalize(cross(NORMAL, abs(NORMAL.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+		BINORMAL = cross(NORMAL, TANGENT);
+	}
+	TANGENT = normalize(TANGENT);      // (too short, at the edge of a strand, the shine of a lamp becomes a white dot)
+	BINORMAL = normalize(BINORMAL);
+"
+
 static func shader(code: String, defines: Array = []) -> Shader:
 	var key := str(hash(code)) + ",".join(PackedStringArray(defines))
 	if not _shaders.has(key):
@@ -621,7 +681,7 @@ static func shader(code: String, defines: Array = []) -> Shader:
 		for d in defines:
 			head += "#define %s\n" % d
 		var cut := code.find("\n") + 1
-		s.code = (code.substr(0, cut) + head + code.substr(cut)).replace("//AIR\n", AIR_CODE.substr(AIR_CODE.find("\n") + 1))
+		s.code = (code.substr(0, cut) + head + code.substr(cut)).replace("//AIR\n", AIR_CODE.substr(AIR_CODE.find("\n") + 1)).replace("//SOUND\n", SOUND.substr(SOUND.find("\n") + 1))
 		_shaders[key] = s
 	return _shaders[key]
 

@@ -3,7 +3,7 @@ extends RefCounted
 ## Placeholder sounds for Turned, synthesized in code (final audio comes later, from the audio plan).
 ## Played through the hub's Sfx autoload when it is there (so the app's sound settings apply),
 ## else on a small player of our own. Names: heartbeat, pulse, breath, pickup, unlock, burn,
-## step, door, whoosh, death.
+## step, door, whoosh, death, knock.
 
 const RATE := 22050
 ## [Dec-2026 audit] Plain effects play recorded takes from the shared sound library (media/common/sfx,
@@ -184,6 +184,20 @@ static func _samples(name: String) -> PackedFloat32Array:
 				var u := fposmod(t, 0.22)
 				lp += (rng.randf_range(-1.0, 1.0) - lp) * 0.25
 				a[i] = lp * exp(-u * 20.0) * (1.0 if t < 0.44 else 0.0) * 0.7
+			return a
+		"knock":
+			# three knocks on an oak door
+			var a := _buf(1.7)
+			var lp := 0.0
+			for i in a.size():
+				var t := float(i) / RATE
+				lp += (rng.randf_range(-1.0, 1.0) - lp) * 0.20
+				var v := 0.0
+				for at in [0.0, 0.52, 1.04]:
+					var x := t - float(at)
+					if x > 0.0:
+						v += sin(TAU * (96.0 + 60.0 * exp(-x * 60.0)) * x) * exp(-x * 24.0) * 0.75 + lp * exp(-x * 90.0) * 0.7 + sin(TAU * 211.0 * x) * exp(-x * 34.0) * 0.18
+				a[i] = v
 			return a
 		"tick":
 			# a watch: a dry click with a small ring

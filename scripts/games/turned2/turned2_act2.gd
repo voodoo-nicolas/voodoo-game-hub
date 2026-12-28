@@ -172,9 +172,6 @@ func ready() -> bool:
 			if has("list_got") and not "garlic" in e.ingredients:
 				world.start_dialogue("home_garlic")
 				return true
-			if chosen() and not has("tbc_said"):
-				e.set_flag("tbc_said")
-				world.hud.say(Text.INNER["house_tbc"])
 			return has("list_got")
 		"street":
 			_with_him()
@@ -234,10 +231,19 @@ func trigger(id: String) -> void:
 			if id == "gh4" and _say.is_empty() and not world.hud.caption_busy():
 				world.start_dialogue("hunter_meet")
 
+## A thought of the queue is being said (turned2_act3.gd: what it changes).
+func _said(_id: String) -> void:
+	pass
+
+## How strong the thirst is on the screen (0..1), -1 = it has nothing to say just now.
+func want() -> float:
+	return 0.25 + 0.75 * gaze.desire if world.mode == "gaze" else -1.0
+
 func tick(delta: float) -> void:
 	if world.mode == "play" and not _say.is_empty() and not world.hud.caption_busy() and world.hud._place_t > 5.0:      # (after the name of the place)
 		var id: String = _say.pop_front()
 		world.hud.say(Text.DIALOGUE[id])
+		_said(id)
 	if _dark != _dark_to:
 		_dark = move_toward(_dark, _dark_to, delta * _dark_rate)
 		world.hud.fade = _dark

@@ -9,7 +9,7 @@ extends RefCounted
 ## {"cards": {"note": {"art": "CD-03", "kind": "paper", "ink": "dark", "text_rect": [x, y, w, h]}},
 ##  "items": {"watch": [{"when": ["flag:watch_broken"], "card": "watch_broken"}, {"card": "watch"}]}}
 ## `art` names a file res://games/turned2/art/cards/<art>.webp|jpg|png (1024 x 1024); none = a drawn
-## placeholder. `text_rect` is a fraction of the picture, `strike` crosses out so many lines from the top. `items` says which card an item in the
+## placeholder. `text_rect` is a fraction of the picture, `strike` crosses out so many lines from the top, or the lines of a list ([0, 2] = the first and the third). `items` says which card an item in the
 ## menu's Items tab opens (a string, or a list whose first entry with a holding `when` wins).
 
 const T = preload("res://scripts/games/turned2/turned2_tuning.gd")

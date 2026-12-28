@@ -1271,6 +1271,17 @@ PEOPLE = {
                 "band": "#6d2a50", "band2": "#e8dcc8", "button": "#c9a15b", "hair": ["Hair_Buns"]},
     "maid": {"sex": "Female", "vest": "#37414a", "vest_pat": "plain", "skirt": "#3a3f45", "skirt_pat": "wool", "apron": "#d6cebb", "hat": "bonnet", "hat_col": "#d6cebb", "hair": ["Hair_Buns"], "shirt": "#8c97a0"},
     "widow": {"sex": "Female", "jacket": "#1b191d", "coat_pat": "wool", "vest": "#2a272b", "skirt": "#19171a", "skirt_pat": "wool", "shawl": "#5b5a5c", "hair": ["Hair_Buns"], "hat": "bonnet", "hat_col": "#1c1a1d", "shirt": "#6f6a66"},
+    # phase 2: the apothecary, the church's clerk, the three who come to call (clothes of the 1860s, brushed too often), the night watchman and the man with the silver watch
+    "healer": {"sex": "Female", "vest": "#24352f", "vest_pat": "tweed", "vest2": "#31463e", "skirt": "#3b3028", "skirt_pat": "wool", "apron": "#a99c80", "rolled": True, "shirt": "#b9ad92", "button": "#8d6f3c", "hair": ["Hair_Buns"]},
+    "clerk": {"sex": "Male", "coat": "#17161a", "coat_pat": "wool", "lapel": "#121114", "vest": "#1b1a1d", "trousers": "#1c1b1e", "cravat": "#e2dccb", "shirt": "#d6cfbc", "hem": 0.50, "worn": True, "button": "#232024", "hair": ["Hair_SimpleParted"]},
+    "thin": {"sex": "Male", "coat": "#2b3a34", "coat_pat": "herring", "coat2": "#34463f", "lapel": "#1d2824", "vest": "#7b6f55", "trousers": "#645b4b", "trouser_pat": "check", "trouser2": "#514937", "cravat": "#d8d0bb", "hem": 0.34, "double": True,
+             "worn": True, "velvet": True, "button": "#6f6248", "hair": ["Hair_SimpleParted"]},
+    "grey": {"sex": "Female", "jacket": "#63666b", "coat_pat": "wool", "lapel": "#4c4e53", "vest": "#8a8a88", "skirt": "#55585d", "skirt_pat": "stripe", "skirt2": "#616469", "shawl": "#83858a", "shirt": "#a9a69e", "button": "#9a9da2", "hair": ["Hair_Buns"]},
+    "soldier": {"sex": "Male", "coat": "#5a2320", "coat_pat": "wool", "lapel": "#2a2a33", "vest": "#2a2a33", "trousers": "#2b2d36", "cravat": "#1b1b20", "hem": 0.52, "double": True, "worn": True, "velvet": True, "button": "#b99a55",
+                "hair": ["Hair_Buzzed", "Hair_Beard"]},
+    "nightwatch": {"sex": "Male", "coat": "#232a35", "coat_pat": "wool", "lapel": "#1a2028", "vest": "#2f2b28", "trousers": "#24252a", "cravat": "", "shirt": "#c2b9a4", "hem": 0.40, "hat": "cap", "hat_col": "#1a1f27", "button": "#a98a4e", "hair": ["Hair_Buzzed"]},
+    "silver": {"sex": "Male", "coat": "#121316", "coat_pat": "wool", "lapel": "#0d0d10", "vest": "#24262b", "trousers": "#17171a", "cravat": "#cfd2d4", "hem": 0.32, "double": True, "velvet": True, "hat": "top", "hat_col": "#0d0d0f", "band": "#3b3d42",
+               "button": "#b9bdc2", "chain": True},
 }
 
 

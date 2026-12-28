@@ -69,6 +69,10 @@ func _room(r: Array, h: float, feats: Array, o: Dictionary) -> void:
 				_threshold(p, f.w, yaw, wood)
 			"front":
 				k.casing(p, f.w, f.h, yaw, wood)
+				if f.has("loose"):                                          # the door is a piece of its own (her house: it opens)
+					b.solid(p + Basis(Vector3.UP, yaw) * Vector3(0, f.h * 0.5, -0.1), Vector3(f.w, f.h, 0.15) if absf(cos(yaw)) > 0.5 else Vector3(0.15, f.h, f.w))
+					_threshold(p, f.w, yaw, wood)
+					continue
 				var keep2: Transform3D = b.xf
 				b.xf = keep2 * Transform3D(Basis(Vector3.UP, yaw), p)
 				k.door(0, 0, f.w, f.h, f.get("paint", Color("3a1416")), -0.10)
@@ -103,7 +107,7 @@ func _lace(w: float, h: float) -> void:
 	b.tube([Vector3(-w * 0.5, h * 0.5, 0.01), Vector3(w * 0.5, h * 0.5, 0.01)], 0.006, 0.006, 5)
 
 ## What stands across the street: real house fronts, seen through the windows. drop = how high up we are.
-func _outlook(x: float, z: float, drop: float) -> void:
+func _outlook(x: float, z: float, drop: float, near: bool = false) -> void:
 	var keep: Transform3D = b.xf
 	var w := b.wet as float
 	b.wet = 0.6
@@ -114,6 +118,19 @@ func _outlook(x: float, z: float, drop: float) -> void:
 	b.xf = keep
 	b.use("cobble")
 	b.quad(Vector3(x - 14, -drop, z + 9.2), Vector3(x + 14, -drop, z + 9.2), Vector3(x + 14, -drop, z + 1.6), Vector3(x - 14, -drop, z + 1.6))
+	if near:                                                          # seen from the open door too: the pavement over there
+		b.use("flagstone", Color(1.05, 1.03, 1.0))
+		b.quad(Vector3(x - 14, 0.14 - drop, z + 11.8), Vector3(x + 14, 0.14 - drop, z + 11.8), Vector3(x + 14, 0.14 - drop, z + 9.2), Vector3(x - 14, 0.14 - drop, z + 9.2))
+		b.use("ashlar", Color(0.62, 0.63, 0.65))
+		b.quad(Vector3(x - 14, 0.14 - drop, z + 9.2), Vector3(x + 14, 0.14 - drop, z + 9.2), Vector3(x + 14, -drop, z + 9.2), Vector3(x - 14, -drop, z + 9.2))
+		b.use("flagstone", Color(1.05, 1.03, 1.0))                       # ... and on her side, and what closes the street at both ends
+		b.quad(Vector3(x - 14, 0.14 - drop, z + 1.62), Vector3(x + 14, 0.14 - drop, z + 1.62), Vector3(x + 14, 0.14 - drop, z), Vector3(x - 14, 0.14 - drop, z))
+		b.use("ashlar", Color(0.62, 0.63, 0.65))
+		b.quad(Vector3(x + 14, 0.14 - drop, z + 1.62), Vector3(x - 14, 0.14 - drop, z + 1.62), Vector3(x - 14, -drop, z + 1.62), Vector3(x + 14, -drop, z + 1.62))
+		for s in [-1.0, 1.0]:
+			b.xf = Transform3D(Basis(Vector3.UP, -s * PI * 0.5), Vector3(x + s * 14.0, -drop, z + (0.0 if s > 0.0 else 12.0)))
+			k.house({"w": 12.0, "floors": 4, "layer": "brick_brown", "hood": "flat", "door": 1, "depth": 4.0, "roof": "parapet", "lit": 0.45})
+		b.xf = keep
 	k.gas_lamp(Vector3(x + 2.4, -drop, z + 8.6))
 	k.tree(Vector3(x - 5.0, -drop, z + 8.8), 6.0, 0.7, Color.WHITE, false, 1)
 	b.solids = b.solids.filter(func(s): return (s[0] as Transform3D).origin.z < z + 0.6)
@@ -321,7 +338,14 @@ func _house() -> void:
 	b.group = "out"
 	b.use("slate", Color(0.75, 0.78, 0.82))                          # the lead roof of the deeper ground floor, under her windows
 	b.box(Vector3(7.8, -0.10, 5.76), Vector3(16.0, 0.16, 0.84))
-	_outlook(7.2, 6.2, 0.45 - LOW)
+	_outlook(7.2, 6.2, 0.45 - LOW, true)
+	# her own step, for when the door stands open
+	b.xf = Transform3D(Basis.IDENTITY, Vector3(8.14, LOW - 0.45, 6.14))
+	b.use("flagstone", Color(1.05, 1.02, 0.98))
+	b.box(Vector3(0, 0.215, 0.62), Vector3(2.5, 0.45, 1.36), 0.02)
+	for i in 2:
+		b.box(Vector3(0, 0.15 * (2 - i) - 0.075, 1.30 + 0.30 * (i + 0.5)), Vector3(2.5, 0.15, 0.30), 0.02)
+	b.xf = Transform3D.IDENTITY
 	b.group = ""
 	a.stairs = Rect2(6.42, 0.0, 3.58, 1.30)
 	a.stair_ways = [Vector3(6.50, 1.05, 0.80), Vector3(9.50, LOW + 1.05, 2.00)]
@@ -344,6 +368,75 @@ func in_view(g: String, c: Vector3) -> bool:
 		"down":
 			return c.y < 0.0 or (c.x > 5.7 and c.z < 3.6)
 	return true
+
+## Her front door, seen from the hall (z towards the hall): the frame, the light over it, and the leaf, shut or swung in.
+func _front_door(q, w: float, h: float, open: bool, paint: Color) -> void:
+	var dh := h - 0.46
+	q.use("paintwood", paint)
+	for s in [-1.0, 1.0]:
+		q.box(Vector3(s * (w * 0.5 - 0.03), h * 0.5, -0.07), Vector3(0.07, h, 0.12), 0.008)
+	q.box(Vector3(0, dh + 0.035, -0.08), Vector3(w, 0.07, 0.11), 0.008)
+	q.use("porcelain", Color(0.10, 0.12, 0.15))                       # the fanlight: night, or a grey day, behind old glass
+	q.quad(Vector3(-w * 0.5 + 0.06, dh + 0.07, -0.10), Vector3(w * 0.5 - 0.06, dh + 0.07, -0.10), Vector3(w * 0.5 - 0.06, h - 0.02, -0.10), Vector3(-w * 0.5 + 0.06, h - 0.02, -0.10))
+	q.use("paintwood", Color("cfc4aa"))
+	for i in range(1, 6):
+		var t := PI * float(i) / 6.0
+		q.box(Vector3(cos(t) * w * 0.2, dh + 0.07 + sin(t) * 0.17, -0.086), Vector3(0.016, 0.36, 0.016), 0.0, Basis(Vector3(0, 0, 1), t - PI * 0.5))
+	var hinge := Vector3(w * 0.5 - 0.06, 0, -0.10)
+	q.xf = Transform3D(Basis(Vector3.UP, 1.75 if open else 0.0), hinge) * Transform3D(Basis.IDENTITY, -hinge)
+	for f in [1.0, -1.0]:                                             # both sides of the leaf
+		q.use("paintwood", paint)
+		if f > 0.0:
+			q.box(Vector3(0, dh * 0.5, -0.10), Vector3(w - 0.12, dh, 0.06), 0.006)
+		for col in [-1.0, 1.0]:
+			for r in [[0.10, 0.34], [0.42, 0.62], [0.68, 0.94]]:
+				q.box(Vector3(col * (w - 0.12) * 0.225, (r[0] + r[1]) * 0.5 * dh, -0.10 + f * 0.034), Vector3((w - 0.12) * 0.33, (r[1] - r[0]) * dh, 0.030), 0.014)
+		q.use("iron", Color(2.6, 1.9, 0.85))
+		q.lathe(Vector3(-(w - 0.12) * 0.39, dh * 0.46, -0.10 + f * 0.03), [Vector2(0.012, 0), Vector2(0.012, 0.03), Vector2(0.030, 0.045), Vector2(0.026, 0.068), Vector2(0, 0.075)], 10, Basis(Vector3(1, 0, 0), PI * 0.5 * f))
+	q.use("iron", Color(0.30, 0.29, 0.28))                            # the lock on the inside, and its key
+	q.box(Vector3(-(w - 0.12) * 0.37, dh * 0.53, -0.056), Vector3(0.15, 0.11, 0.035), 0.008)
+	q.tube([Vector3(-(w - 0.12) * 0.37, dh * 0.53, -0.04), Vector3(-(w - 0.12) * 0.37, dh * 0.53, 0.012)], 0.006, 0.006, 5)
+	q.box(Vector3(-(w - 0.12) * 0.37, dh * 0.53, 0.022), Vector3(0.010, 0.032, 0.022), 0.004)
+	q.xf = Transform3D.IDENTITY
+
+## The back of a picture: bare boards, two battens, the cord, and brown writing that the damp has half eaten.
+func _back_of_a_picture(q, kit, w: float, h: float) -> void:
+	for i in 4:
+		q.use("deck", Color(0.86, 0.72, 0.54).darkened(0.08 * (i % 2)))
+		q.box(Vector3(-w * 0.5 + w * (i + 0.5) / 4.0, 0, 0.035), Vector3(w / 4.0 - 0.004, h + 0.06, 0.03), 0.003)
+	q.use("varnish", Color(0.24, 0.16, 0.10))
+	for s in [-1.0, 1.0]:
+		q.box(Vector3(s * (w * 0.5 + 0.03), 0, 0.03), Vector3(0.07, h + 0.16, 0.06), 0.008)
+		q.box(Vector3(0, s * (h * 0.5 + 0.03), 0.03), Vector3(w + 0.13, 0.07, 0.06), 0.008)
+		q.box(Vector3(0, s * h * 0.36, 0.058), Vector3(w, 0.05, 0.018), 0.004)
+	q.use("sack", Color(0.85, 0.72, 0.52))
+	q.tube([Vector3(-w * 0.40, h * 0.40, 0.07), Vector3(0, h * 0.47, 0.075), Vector3(w * 0.40, h * 0.40, 0.07)], 0.004, 0.004, 5)
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 1812
+	q.use("sack", Color(0.20, 0.11, 0.06))
+	for i in 9:                                                       # nine lines of a small brown hand
+		var x := -w * 0.40
+		var y := h * 0.26 - i * 0.052
+		var stop := w * (0.40 if i % 3 != 2 else 0.12)
+		while x < stop:
+			var ln := rr.randf_range(0.02, 0.07)
+			if rr.randf() < 0.84 - 0.05 * i:
+				var pts: Array = []
+				for j in 7:
+					pts.append(Vector3(x + ln * j / 6.0, y + (0.007 if j % 2 else -0.004) + rr.randf_range(-0.003, 0.003), 0.0512))
+				q.tube(pts, 0.0011, 0.0011, 3)
+			x += ln + 0.014
+	kit.sign_text("I T", Vector3(w * 0.10, -h * 0.285, 0.0525), 0.062, Color(0.22, 0.11, 0.05))
+	for i in 4:                                                       # and the damp: blots, darker at the rim
+		var at := Vector3(-w * 0.30 + i * 0.105, -h * (0.17 + 0.05 * (i % 2)), 0.0506 + 0.0002 * i)
+		for ring in 2:
+			var blot: Array = []
+			for j in 13:
+				var t := TAU * j / 13.0
+				var far := (0.062 - 0.011 * i) * (1.0 - 0.13 * ring) * (1.0 + 0.16 * sin(t * 2.0 + i * 1.7) + 0.09 * sin(t * 5.0 + i))
+				blot.append(at + Vector3(cos(t) * far * 1.25, sin(t) * far, 0.0001 * ring))
+			q.use("limewash", Color(0.30, 0.17, 0.09) if ring == 0 else Color(0.40, 0.25, 0.14))
+			q.poly(blot, Vector3(1, 0, 0))
 
 ## From the hall up to her landing. The corner landing leaves room for the cellar door beside the lowest step.
 func _stairs() -> void:
@@ -445,6 +538,8 @@ func _upstairs() -> void:
 	b.box(Vector3(4.18, 0.768, 4.78), Vector3(0.46, 0.006, 0.32), 0.0, Basis(Vector3.UP, 0.06))
 	b.prop("Book_Stack_1", Vector3(4.55, 0.76, 4.80), 0.4)
 	b.prop("CandleStick", Vector3(3.62, 0.76, 4.82), 1.0, 0.8)
+	k.flame(Vector3(3.62, 0.89, 4.82), 0.045)                 # (it burns: without it the door side of the room is black in the evening)
+	k.lamp(Vector3(3.66, 1.06, 4.70), 0.55, 5.0, Color("ffa54e"), "candle")
 	k.bottle(Vector3(4.44, 0.76, 4.62), 0.30)
 	_chair(4.0, 4.02, 0.10)
 	var coat: Array = a.single("coat", Vector3(4.0, 0, 4.02), 0.10)
@@ -497,7 +592,7 @@ func _upstairs() -> void:
 	_table(9.28, 2.35, 0.80, 0.36, 0.80, WALNUT, -PI * 0.5, 1)
 	k.oil_lamp(Vector3(9.30, 0.80, 2.18), 0.75, 5.5)
 	b.prop("Vase_4", Vector3(9.30, 0.80, 2.62), 0.0, 0.55, POT)
-	k.picture(Vector3(9.60, 1.72, 2.35), 0.52, 0.68, -PI * 0.5, 5)
+	k.picture(Vector3(9.60, 1.72, 2.35), 0.52, 0.68, -PI * 0.5, 3)
 	k.shelves(Vector3(5.88, 0, 4.55), PI * 0.5, 0.95, 1.85, "books", 4, DARKWOOD, 0.28, 0.42)
 	_globe(9.12, 4.72)
 	k.picture(Vector3(8.0, 1.85, 0.0), 0.95, 0.62, 0.0, 4)
@@ -518,13 +613,16 @@ func _upstairs() -> void:
 	a.use("desk", 4.75, 4.15, "look", 0.6, 0.9)
 	a.use("bookshelf", 6.55, 4.55, "look", 0.7, 1.2)
 	a.use("globe", 8.75, 4.35, "look", 0.7, 1.0, Vector3(9.12, 1.0, 4.72))
-	a.use("portrait", 8.8, 2.45, "look", 0.7, 1.6)
 	a.use("mirror", 11.0, 0.95, "look", 0.9, 1.5, Vector3(11.0, 1.62, 0.22))
 	a.use("cabinet", 12.0, 0.85, "look", 0.55, 1.6)
 	a.use("toilet", 12.6, 1.45, "look", 0.65, 0.6)
 	a.use("towel", 10.65, 4.45, "look", 0.8, 0.9, Vector3(10.30, 0.98, 4.72))
 	a.use("bath", 12.15, 3.6, "look", 0.8, 0.7)
 	a.spot("mirror", 11.0, 0.80, PI)
+	a.spot("noon_he", 4.55, 3.40, -PI * 0.5)                 # in her bedroom door
+	a.spot("noon_door", 5.75, 3.40, PI * 0.5)
+	a.spot("noon_landing", 7.75, 4.62, 0.0)                  # ... and then out of her way, at the window of the landing
+	a.spot("noon_window", 2.35, 4.05, 0.0)
 	a.spots["bed_lie"] = [Vector3(1.15, 0.60, 2.0), PI * 0.5]
 	a.spots["bed_sit"] = [Vector3(1.45, 0.16, 2.78), 0.0]
 	a.spots["bed_cam_lie"] = [Vector3(0.50, 0.90, 2.0), Vector3(3.0, 1.75, 2.75), 74.0]
@@ -728,7 +826,7 @@ func _house_down() -> void:
 	# the hall (its ceiling has the hole of the stairs, and its north wall goes up into it)
 	b.group = "hall"
 	var hall := [6.28, 0.0, 10.0, 6.0]
-	_room(hall, H, [{"s": "w", "u": 2.3, "w": 1.35, "h": 2.35, "k": "open"}, {"s": "s", "u": 1.86, "w": 1.12, "h": 2.60, "k": "front", "paint": Color("2a1512")},
+	_room(hall, H, [{"s": "w", "u": 2.3, "w": 1.35, "h": 2.35, "k": "open"}, {"s": "s", "u": 1.86, "w": 1.12, "h": 2.60, "k": "front", "loose": 1},
 		{"s": "e", "u": 4.35, "w": 1.20, "h": 2.30, "k": "open"}, {"s": "e", "u": 2.72, "w": 0.90, "h": 2.05, "k": "door"}],
 		{"up": ["damask", Color(0.36, 0.42, 0.40)], "low": ["varnish", Color(0.25, 0.15, 0.10)], "wood": DARKWOOD, "floor": ["checker", Color(0.80, 0.80, 0.78)], "skip": "n"})
 	b.use("damask", Color(0.38, 0.435, 0.41))
@@ -741,12 +839,18 @@ func _house_down() -> void:
 	k.rug(8.14, 4.0, 1.05, 2.9, 0.0, "rug_red")
 	_frame_clock(6.28, 5.35, PI * 0.5)
 	_table(6.50, 2.55, 0.90, 0.34, 0.82, WALNUT, PI * 0.5, 2)
-	b.prop("Vase_4", Vector3(6.50, 0.82, 2.80), 0.0, 0.7, POT)
-	k.leaf_ball(Vector3(6.50, 1.25, 2.80), 0.20, 9, 2, Color(0.8, 0.7, 0.6), 0.26)
-	k.picture(Vector3(6.28, 1.80, 2.55), 0.60, 0.80, PI * 0.5, 5)
-	b.prop("Peg_Rack", Vector3(9.20, 1.75, 6.0), PI)
+	b.prop("Vase_4", Vector3(6.50, 0.82, 2.24), 0.0, 0.7, POT)
+	k.leaf_ball(Vector3(6.50, 1.17, 2.22), 0.13, 7, 2, Color(0.8, 0.7, 0.6), 0.18)
+	var great: Array = a.single("portrait_front", Vector3(6.28, 1.80, 2.55), PI * 0.5)      # her great-grandfather: he can be turned round
+	great[1].picture(Vector3.ZERO, 0.60, 0.80, 0.0, 5)
+	great = a.single("portrait_back", Vector3(6.28, 1.80, 2.55), PI * 0.5)
+	_back_of_a_picture(great[0], great[1], 0.60, 0.80)
+	for q in ["front_shut", "front_open"]:
+		var d: Array = a.single(q, Vector3(8.14, 0, 6.0), PI)
+		_front_door(d[0], 1.12, 2.60, q == "front_open", Color("2a1512"))
+	b.prop("Peg_Rack", Vector3(9.38, 1.75, 6.0), PI, 1.0, Color(0.40, 0.33, 0.30))      # dark, like the door
 	b.use("cloth", Color(0.10, 0.10, 0.12))
-	b.lathe(Vector3(9.35, 1.22, 5.88), [Vector2(0.13, -0.62), Vector2(0.11, -0.3), Vector2(0.09, 0.2), Vector2(0.05, 0.42), Vector2(0.0, 0.46)], 9)
+	b.lathe(Vector3(9.45, 1.22, 5.88), [Vector2(0.13, -0.62), Vector2(0.11, -0.3), Vector2(0.09, 0.2), Vector2(0.05, 0.42), Vector2(0.0, 0.46)], 9)
 	b.prop("Bucket_Metal", Vector3(9.65, 0, 5.65), 0.4, 0.9)
 	b.use("varnish", DARKWOOD)
 	for i in 3:
@@ -814,6 +918,22 @@ func _house_down() -> void:
 	a.use("parlour_books", 4.75, 0.85, "look", 0.8, 1.4)
 	a.use("front_door", 8.14, 5.45, "door", 0.95, 1.4, Vector3(8.14, 1.4, 5.85))
 	a.use("clock", 6.95, 5.3, "look", 0.7, 1.8)
+	a.use("portrait", 7.18, 2.55, "look", 0.75, 1.5, Vector3(6.36, 1.80, 2.55))
+	# the visit: three on the step, a parasol on the pavement, and where they sit afterwards
+	a.spot("visit_thin", 8.10, 6.78, PI)
+	a.spot("visit_grey", 7.60, 7.26, PI - 0.25)
+	a.spot("visit_soldier", 8.66, 7.22, PI + 0.25)
+	a.spot("visit_parasol", 9.55, 8.75, PI + 0.30, -0.45)
+	a.spot("at_the_door", 8.14, 4.85, 0.0)
+	a.spots["thin_sit"] = [Vector3(1.75, LOW - 0.02, 1.75), 0.9]
+	a.spots["grey_sit"] = [Vector3(4.35, LOW - 0.02, 4.55), PI]
+	a.spot("soldier_stand", 1.05, 4.55, 1.35)
+	a.spot("parlour_you", 3.35, 2.05, -1.35)
+	a.spawn("parlour", 3.75, 2.35, -1.45)
+	a.spot("door_he_tries", 8.14, 5.40, 0.0)
+	a.spot("at_portrait", 7.05, 2.55, -PI * 0.5)
+	a.spot("lilith_he", 7.55, 3.55, -2.7)
+	a.spot("silver", 9.15, 14.35, PI + 0.35, -0.45)            # across the road, under the lamp
 	a.use("cellar_door", 9.50, 2.80, "door", 0.7, 1.2, Vector3(9.9, 1.2, 2.72))
 	a.use("pantry", 14.5, 1.0, "look", 0.8, 1.3)
 	a.use("shelves", 12.15, 0.85, "look", 0.8, 1.5)

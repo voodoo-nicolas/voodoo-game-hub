@@ -13275,6 +13275,17 @@
    "processed_by": "tools/turned2_decals.py"
   },
   {
+   "file": "games/turned2/tex/family_tree.webp",
+   "what": "Turned (3D): the painted family tree in the church (branches, name plates, the burnt name), drawn in code (self-made)",
+   "source": "self-made (tools/turned2_tree.py)",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-27",
+   "processed_by": "tools/turned2_tree.py"
+  },
+  {
    "file": "games/turned2/audio/",
    "what": "Turned (3D): the sounds of the places (wind, water, rain, thunder, fire, clock, leaves, owl, horse, far bell, piano), made in code (self-made)",
    "source": "self-made (tools/turned2_audio.py)",

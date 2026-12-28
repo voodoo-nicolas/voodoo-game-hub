@@ -64,8 +64,9 @@ func trigger(tid: String, x0: float, z0: float, x1: float, z1: float) -> void:
 func single(n: String, at: Vector3, yaw: float = 0.0) -> Array:
 	var nb := Build.new()
 	nb.cell = 0.0
-	singles[n] = [nb, Transform3D(Basis(Vector3.UP, yaw), at + Vector3(0, lift, 0))]
-	return [nb, Kit.new(nb, hash(n))]
+	var nk := Kit.new(nb, hash(n))
+	singles[n] = [nb, Transform3D(Basis(Vector3.UP, yaw), at + Vector3(0, lift, 0)), nk]
+	return [nb, nk]
 
 func finish(mats: Mats, sign_font: Font, far: float = 0.0) -> void:
 	name = "Area_" + id
@@ -82,6 +83,7 @@ func finish(mats: Mats, sign_font: Font, far: float = 0.0) -> void:
 		h.transform = singles[n][1]
 		add_child(h)
 		(singles[n][0] as Build).finish(h, mats.by_kind)
+		_write(h, singles[n][2], sign_font)
 		things[n] = h
 	singles.clear()
 	if indoor:
@@ -100,7 +102,12 @@ func finish(mats: Mats, sign_font: Font, far: float = 0.0) -> void:
 	lamps.append_array(k.lamps)
 	smoke = k.smoke
 	rugs = k.rugs
-	for s in k.signs:
+	_write(self, k, sign_font)
+	b = null
+	k = null
+
+func _write(on: Node3D, kit, sign_font: Font) -> void:
+	for s in kit.signs:
 		var l := Label3D.new()
 		l.text = tr(s.text)
 		l.font = sign_font
@@ -113,9 +120,7 @@ func finish(mats: Mats, sign_font: Font, far: float = 0.0) -> void:
 		l.double_sided = false
 		l.transform = s.xf
 		l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		add_child(l)
-	b = null
-	k = null
+		on.add_child(l)
 
 func floor_at(x0: float, z0: float, x1: float, z1: float, y: float) -> void:
 	floors.append([Rect2(minf(x0, x1), minf(z0, z1), absf(x1 - x0), absf(z1 - z0)), y])

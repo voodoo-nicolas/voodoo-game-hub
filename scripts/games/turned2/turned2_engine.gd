@@ -34,6 +34,7 @@ var path := ""                      # "" undecided, "fight" or "embrace": what s
 var ingredients: Array = []         # what of the old man's list she has taken: "garlic", "aloe"
 var with_her := ""                  # who walks with her: "" nobody, "witness" the man from the bar
 var burned_this_visit := false      # for the "it burns" line once
+var draining := 0.0                 # Blood that goes just now, per second (only on the road of the thirst, out of doors by day)
 
 const PATHS := ["fight", "embrace"]
 
@@ -68,6 +69,7 @@ func reset() -> void:
 	with_her = ""
 	sneaking = false
 	burned_this_visit = false
+	draining = 0.0
 	_since_damage = 99.0
 
 # ---------------------------------------------------------------- sun
@@ -81,6 +83,8 @@ func effective_level() -> int:
 
 ## HP lost per second in direct sun at full strength.
 func sun_dps() -> float:
+	if path == "embrace":                     # who has fed walks in the sun; the emptier she is, the more it remembers her (decision P2-16)
+		return T.f("hunger.sun_dps") * clampf((0.5 - blood / maxf(1.0, max_blood)) / 0.5, 0.0, 1.0)
 	var table := T.arr("sun.dps_by_level")
 	if table.is_empty():
 		return 0.0
@@ -98,7 +102,7 @@ func tick_health(delta: float, in_sun: bool, sun: float) -> bool:
 		_since_damage += delta
 		if _since_damage >= T.f("sun.regen_delay_s") and hp < max_hp:
 			hp = minf(max_hp, hp + T.f("sun.regen_per_s") * delta)
-	blood = maxf(0.0, blood - T.f("stats.blood_drain_per_s") * delta)
+	blood = maxf(0.0, blood - (T.f("stats.blood_drain_per_s") + draining) * delta)
 	return false
 
 ## Death by sun (CLAUDE.md section 6): half the Health comes back, a quarter of the Blood is lost,

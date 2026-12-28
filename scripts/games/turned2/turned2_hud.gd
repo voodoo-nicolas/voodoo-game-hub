@@ -71,6 +71,7 @@ var _banner_t := 0.0
 var _banner_len := 1.0
 var _place := ""
 var _place_t := 99.0
+var _cap_box := Rect2()          # where the line that is being said stands in this picture
 var _dlg := {}                        # the line or question on screen (translated)
 var _raw := {}
 var _dlg_n := 0.0
@@ -372,7 +373,7 @@ func _tap(p: Vector2) -> void:
 					return
 			return
 		a_pressed.emit()
-	elif world.mode in ["prologue", "closeup", "ending", "gaze"]:
+	elif world.mode in ["prologue", "closeup", "ending", "gaze", "feed"]:
 		a_pressed.emit()
 	elif _prompt.visible and Rect2(_prompt.position - Vector2(120, 44) * _k(), Vector2(240, 88) * _k()).has_point(p):
 		a_pressed.emit()
@@ -572,6 +573,7 @@ func _draw_all() -> void:
 		_draw_mission(k, m)
 		_draw_corner(k, m)
 		_draw_bars(k, m)
+	_cap_box = Rect2()
 	if not _dlg.is_empty():
 		_draw_dialogue(k, m)
 	elif not _cap.is_empty():
@@ -579,9 +581,12 @@ func _draw_all() -> void:
 	if _place_t < 5.0 and _dlg.is_empty():
 		var a := smoothstep(0.5, 1.6, _place_t) * (1.0 - smoothstep(3.8, 5.0, _place_t))
 		var fs := _fs(38)
-		_text(_title_font, Vector2(m.x + 6 * k, size.y - m.w - 34 * k), _place, fs, Color(PAPER, a))
 		var w := _title_font.get_string_size(_place, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		_art.draw_rect(Rect2(m.x + 6 * k, size.y - m.w - 20 * k, w * smoothstep(0.7, 2.2, _place_t), 1.5 * k), Color(GOLD, a))
+		var foot := size.y - m.w
+		if _cap_box.size.x > 0.0 and m.x + 6 * k + w + 20 * k > _cap_box.position.x:      # on a narrow screen the words reach this far: above them
+			foot = minf(foot, _cap_box.position.y - 6 * k)
+		_text(_title_font, Vector2(m.x + 6 * k, foot - 34 * k), _place, fs, Color(PAPER, a))
+		_art.draw_rect(Rect2(m.x + 6 * k, foot - 20 * k, w * smoothstep(0.7, 2.2, _place_t), 1.5 * k), Color(GOLD, a))
 	if _banner_t > 0.0:
 		_draw_banner(k)
 	if loading > 0.0:
@@ -789,6 +794,7 @@ func _draw_caption(k: float, m: Vector4) -> void:
 	for s in lines:
 		widest = maxf(widest, _body_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	var top := y - fs * 1.15 - (fs * 1.0 if _cap.who != "" else 0.0)
+	_cap_box = Rect2(size.x * 0.5 - widest * 0.5, top, widest, foot + fs * 0.6 - top)
 	_glow_strip(_art, Rect2(size.x * 0.5 - widest * 0.5 - 90 * k, top, widest + 180 * k, foot + fs * 0.6 - top), 0.58 * a)
 	if _cap.who != "":
 		_text(_title_font, Vector2(size.x * 0.5 - w * 0.5, y - lh * 0.95), _cap.who, _fs(17), Color(GOLD, a), HORIZONTAL_ALIGNMENT_CENTER, w)

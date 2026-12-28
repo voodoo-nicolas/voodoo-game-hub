@@ -8,6 +8,7 @@ const Area = preload("res://scripts/games/turned2/turned2_area.gd")
 const Rooms = preload("res://scripts/games/turned2/turned2_rooms.gd")
 const Town = preload("res://scripts/games/turned2/turned2_town.gd")
 const Act2Rooms = preload("res://scripts/games/turned2/turned2_act2_rooms.gd")
+const Act3Rooms = preload("res://scripts/games/turned2/turned2_act3_rooms.gd")
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 const CELL := 0.2
 ## Closed on purpose: using this thing sets her down at that spawn (the bent rail of the park fence).
@@ -26,14 +27,14 @@ func _run() -> void:
 		return
 	var ids: Array = Array(OS.get_cmdline_user_args())
 	if ids.is_empty():
-		ids = ["house", "street", "bar", "bakery", "harbor", "cigar_shop", "night_road", "priest_house", "greenhouse"]
+		ids = ["house", "street", "bar", "bakery", "harbor", "cigar_shop", "night_road", "priest_house", "greenhouse", "apothecary", "church"]
 	var mats := Mats.new()
 	mats.setup(0, [])
 	var hold := Node3D.new()
 	root.add_child(hold)
 	for id in ids:
 		var a := Area.new()
-		var plan: Object = (Town if id in ["street", "harbor", "night_road"] else (Act2Rooms if id in ["priest_house", "greenhouse"] else Rooms)).new()
+		var plan: Object = (Town if id in ["street", "harbor", "night_road"] else (Act2Rooms if id in ["priest_house", "greenhouse"] else (Act3Rooms if id in ["apothecary", "church"] else Rooms))).new()
 		plan.plan(a, id)
 		if a.low < 0.0:
 			a.planner = plan
@@ -46,6 +47,7 @@ func _run() -> void:
 		for s in _story_places(id):
 			if not a.spawns.has(s):
 				_bad(id, "the story file sends her to '%s', which is not there" % s)
+		var walks: Array = []
 		for s in a.spawns:
 			if s in ["bed", "witness", "witness_shop", "keeper_stool"]:
 				continue
@@ -54,7 +56,14 @@ func _run() -> void:
 			if not _free(a, from):
 				var bodies := _what(a, p)
 				_bad(id, "spawn '%s' %s stands in something: %s" % [s, str(p), bodies])
-			var seen := _flood(a, from)
+			var seen: Dictionary = {}                                     # (a walk that already came past here is the same walk)
+			for old in walks:
+				if old.has(from):
+					seen = old
+			if seen.is_empty():
+				seen = _flood(a, from)
+				walks.append(seen)
+			seen = seen.duplicate()
 			for it in a.interacts:                                        # she can reach the gap: the other side counts too
 				if THROUGH.has(it.id) and _near(seen, it.pos, float(it.r) * 0.8):
 					seen.merge(_flood(a, _cell(a.spawns[THROUGH[it.id]][0])))

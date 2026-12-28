@@ -18,6 +18,7 @@ const Prefs = preload("res://scripts/games/turned2/turned2_prefs.gd")
 const InputMapper = preload("res://scripts/games/turned2/turned2_input.gd")
 const WorldScript = preload("res://scripts/games/turned2/turned2_world.gd")
 const HudScript = preload("res://scripts/games/turned2/turned2_hud.gd")
+const Inset = preload("res://scripts/games/turned2/turned2_inset.gd")
 const CardViewScript = preload("res://scripts/games/turned2/turned2_card_view.gd")
 const Look = preload("res://scripts/games/turned2/turned2_look.gd")
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
@@ -36,6 +37,7 @@ var world: WorldScript = null
 var hud: Control = null
 var pad: Control = null
 var card_view: Control = null
+var inset: Control = null             # the microscope and the name (turned2_inset.gd)
 var _holder: Control = null
 var _box: SubViewportContainer = null
 var _view: SubViewport = null
@@ -213,6 +215,8 @@ func _make_stage() -> void:
 	_calm = 3.0
 	_view.audio_listener_enable_3d = true
 	_box.add_child(_view)
+	inset = Inset.new()
+	_holder.add_child(inset)                     # over the world, under the HUD
 	hud = HudScript.new()
 	add_child(hud)
 	move_child(hud, 1)                           # over the world, under the kit
@@ -246,6 +250,8 @@ func _spawn_world() -> void:
 	_view.add_child(world)
 	world.attach_hud(hud)
 	world.attach_card_view(card_view)
+	inset.font = hud.title_font()
+	world.act2.inset = inset
 	_apply_prefs()
 	if how == "new" or not world.resume():
 		world.begin_new()
@@ -284,6 +290,7 @@ func _discard_world() -> void:
 			n.queue_free()
 	hud = null
 	pad = null
+	inset = null
 	card_view = null
 	_holder = null
 	_box = null
@@ -425,9 +432,28 @@ func review_notes() -> void:
 	review_close()
 	hud.open_menu("journal")
 
+## The first lesson, and in it the view while she feeds (one button on it).
+func review_lesson() -> void:
+	review_close()
+	world.jump_to("lesson")
+
+func review_lesson_ready() -> bool:
+	return world.area != null and world.area.id == "street" and world.mode in ["dialogue", "play"] and world.act2.who("sleeper") != null
+
+func review_feed() -> void:
+	review_close()
+	world.player.put(Vector3(98.2, 0, 0.1), PI * 0.5)
+	world.act2.feed.begin()
+
 func review_close() -> void:
 	hud.close_menu()
 	card_view.close()
+	if world.mode == "feed":
+		world.act2.feed.stop()
+		hud.a_label = ""
+		hud.clear_caption()
+		world.mode = "play"
+		world.rig.free_look()
 	if world.mode == "dialogue":
 		world.dlg.stop()
 		hud.hide_dialogue()

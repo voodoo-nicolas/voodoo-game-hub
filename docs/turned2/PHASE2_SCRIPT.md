@@ -1,6 +1,6 @@
 # Turned (3D), phase 2: the script
 
-DRAFT 1, 2026-12-27. Waiting for the owner's OK. Nothing of this is built yet.
+APPROVED by the owner on 2026-12-27 ("Use your picks"): all seven picks below, and everything in "What I made up" stays. The game's words come from this file: `python tools/turned2_script.py`.
 
 Phase 1 ended at the hunter. From there the story has two roads, and this script has the next stretch of both:
 
@@ -9,9 +9,7 @@ Phase 1 ended at the hunter. From there the story has two roads, and this script
 
 **How to read it:** every line has a number. To change one, say for example "13A.6: ..." or "cut 15B.12". *Slanted* = her thoughts, shown without a name. ★ = what the line says comes from your story notes. The rest is mine.
 
-## Questions, with my picks
-
-You can answer "OK, use your picks", or change any of them.
+## Questions, with my picks (all approved)
 
 1. **Who is the healer?** My pick: a woman who keeps the apothecary on her own street. The shop already stands there with its door shut.
 2. **Which church?** My pick: the one at the end of her street. The family tree hangs in its book room.
@@ -88,7 +86,7 @@ You can answer "OK, use your picks", or change any of them.
 ### What she gives
 
 - `13A.34` *Kalanchoe. It is sour, and it makes my teeth ache. The thirst steps back.* ★
-- `13A.35` *Three lines crossed out. Two still open, and whatever is over the page.*
+- `13A.35` *Three more lines crossed out. One still open, and whatever is over the page.*
 - `13A.36` **HEALER:** Santa Lucia I do not have. Nobody has, this winter. When your eyes get worse, come back all the same. ★
 
 ## Scene 14A. The church (Sunday evening)

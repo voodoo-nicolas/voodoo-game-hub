@@ -16,7 +16,7 @@ const Prefs = preload("res://scripts/games/turned2/turned2_prefs.gd")
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 const Build = preload("res://scripts/games/turned2/turned2_mesh.gd")
 
-var parts := PackedStringArray()  # -- base | first | second | gaze | resume: only these parts (they can run at the same time); none = all
+var parts := PackedStringArray()  # -- base | first | second | gaze | resume | old | name | noon | saved | feed: only these parts (they can run at the same time); none = all
 var fails := 0
 var checks := 0
 var game: Control
@@ -47,7 +47,7 @@ func _run() -> void:
 		_test_dialogue_runner()
 		_test_light()
 		_test_words()
-	if _part("first") or _part("second") or _part("gaze") or _part("resume"):
+	if parts.is_empty() or parts != PackedStringArray(["base"]):
 		await _test_chapters()
 	print("turned2: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -142,6 +142,12 @@ func _test_chapters() -> void:
 		_test_v1_save()
 		await _test_act2_resume()
 		await _test_esc()
+	game.set_process(false)
+	world.set_process(false)
+	for q in [["old", _test_old], ["name", _test_name], ["noon", _test_noon], ["saved", _test_saved], ["feed", _test_feed]]:
+		if _part(q[0]):
+			await q[1].call()
+			print("  %s done at %d s" % [q[0], Time.get_ticks_msec() / 1000])
 	world.discard = true
 	game.queue_free()
 	await process_frame
@@ -257,7 +263,8 @@ func _test_gaze() -> void:
 		world.engine.choose_path("embrace" if way == "fight" else "fight")
 		check(world.engine.path == way, "%s: the choice cannot be taken back" % way)
 		_press(40)
-		check(world.mode == "ending" or world._ending >= 0.0, "%s: ends on 'To be continued'" % way)
+		check(world.mode == "play" and world._ending < 0.0, "%s: the story goes on, no 'To be continued' here any more (%s)" % [way, world.mode])
+		check(world.engine.mission == ("rest_of_list" if way == "fight" else "home_fed"), "%s: the next mission (%s)" % [way, world.engine.mission])
 		check(("aloe" in world.engine.ingredients) == (way == "fight"), "%s: the aloe is a dose only if she took it" % way)
 		check(world.engine.with_her == "witness", "%s: the man from the bar is still with her" % way)
 		var e := EngineScript.new()
@@ -293,6 +300,223 @@ func _test_v1_save() -> void:
 		if not (world.area.id == "priest_house" and world.mode in ["play", "dialogue"]):
 			_step()
 	check(world.area.id == "priest_house" and world.mode in ["play", "dialogue"], "v1 save: the door leads into the new part (%s, %s)" % [world.area.id, world.mode])
+
+# ---------------------------------------------------------------- phase 2: both roads after the greenhouse (turned2_act3.gd, turned2_feed.gd)
+
+## Runs the world by hand until something is so (or the seconds are over).
+func _wait(cond: Callable, seconds: float = 20.0) -> bool:
+	var t := 0.0
+	while t < seconds:
+		if cond.call():
+			return true
+		_step()
+		t += 1.0 / 30.0
+		if world.mode == "transition":
+			await process_frame
+	return cond.call()
+
+func _go(place: String, spawn: String) -> void:
+	world._go_area(place, spawn, false)
+	await _wait(func(): return world.area.id == place and world.mode in ["play", "dialogue"], 12.0)
+
+func _start(chapter: String) -> void:
+	world.jump_to(chapter)
+	await _wait(func(): return world.area.id == world.CHAPTERS[chapter][0] and world.mode in ["play", "dialogue"], 12.0)
+
+## Everything of a scene, to its end.
+func _hear(scene: String) -> void:
+	check(world.mode == "dialogue" and world.dlg.scene_id == scene, "%s is being said (%s %s)" % [scene, world.mode, world.dlg.scene_id if world.mode == "dialogue" else ""])
+	var n := 0
+	while world.mode == "dialogue" and world.dlg.scene_id == scene and n < 120:
+		n += 1
+		_press(1)
+		if world._card_open():
+			world.press_a()
+
+func _npc_ids() -> Array:
+	return world._npcs.filter(func(m): return is_instance_valid(m) and not m.is_queued_for_deletion()).map(func(m): return m.id)
+
+func _test_old() -> void:
+	var e: RefCounted = world.engine
+	# a story that ended after the greenhouse in pack v2 or v3 goes on, wherever it was saved
+	for way in ["fight", "embrace"]:
+		for place in [["house", "from_street"], ["street", "from_greenhouse"], ["greenhouse", "door"]]:
+			world.jump_to("greenhouse")
+			await _wait(func(): return world.area.id == "greenhouse" and world.mode == "play", 12.0)
+			e = world.engine
+			for f in ["gh1", "gh2", "gh3", "met_hunter", "tbc_said"]:
+				e.set_flag(f)
+			e.choose_path(way)
+			if way == "fight":
+				e.take_ingredient("aloe")
+			e.set_mission("rest_of_list" if way == "fight" else "home_fed")
+			await _go(place[0], place[1])
+			e.clear_flag("home_talk")                            # (pack v3 had nothing to say there: the save without the scene that has just begun)
+			world.save_game()
+			var d: Dictionary = Save.read()
+			check(d["state"].mission == e.mission, "old %s save in %s: written" % [way, place[0]])
+			d.erase("dialogue")
+			Save.SaveUtil.write(Save.PATH, d)
+			check(world.resume(), "old %s save in %s: resumes" % [way, place[0]])
+			e = world.engine
+			check(e.path == way, "old %s save in %s: the same road" % [way, place[0]])
+			await _wait(func(): return world.mode in ["play", "dialogue"], 8.0)
+			if way == "embrace" and place[0] == "house":
+				check(await _wait(func(): return world.mode == "dialogue", 6.0), "old embrace save in the house: he speaks to her (mission '%s', caption '%s', waiting %s)" % [e.mission, world.hud.caption_text(), str(world.act2._say)])
+				_hear("home_talk")
+				check(e.mission == "noon" or world.mode == "transition", "old embrace save in the house: the day after")
+				check(e.with_her == "", "old embrace save in the house: from now on he stays at home")
+			else:
+				check(not world.act2.ways().is_empty() or not world.act2.further().is_empty(), "old %s save in %s: something shows the way" % [way, place[0]])
+				if way == "fight" and place[0] == "house":
+					world._interact(world.area.interact("front_door"))
+					await _wait(func(): return world.area.id == "street" and world.mode == "play", 12.0)
+					world.player.put(Vector3(40.0, world.area.ground(Vector3(40, 0, 0)), 0.0), 0.0)
+					check(await _wait(func(): return world.mode == "dialogue", 30.0), "old fight save: the light in the shop is seen from her street")
+					_hear("street_light")
+					check(e.mission == "healer", "old fight save: on to the healer (%s)" % e.mission)
+
+func _test_name() -> void:
+	var e: RefCounted = world.engine
+	# the name: two letters here, two there, in any order; only with all six does she say it
+	for order in [["old_stone", "portrait_back"], ["portrait_back", "old_stone"]]:
+		await _start("name")
+		e = world.engine
+		check(world.act2.known_letters() == [0, 5], "the tree gave the first letter and the last (%s)" % str(world.act2.known_letters()))
+		for q in order:
+			if q == "portrait_back":
+				await _go("house", "from_street")
+			elif world.area.id != "street":
+				await _go("street", "from_house")
+			world.start_dialogue(q)
+			_hear(q)
+			if q == order[0]:
+				check(world.act2.known_letters() == ([0, 1, 2, 5] if q == "old_stone" else [0, 3, 4, 5]), "%s first: its two letters (%s)" % [q, str(world.act2.known_letters())])
+				check(not e.has_flag("lilith"), "%s first: no name yet" % q)
+		check(await _wait(func(): return world.mode == "dialogue", 12.0), "%s, then %s: she says the name" % order)
+		_hear("lilith")
+		check(e.mission == "lock_door", "the name is known: home, and the door locked (%s)" % e.mission)
+
+func _test_noon() -> void:
+	var e: RefCounted = world.engine
+	# the sun on the other road: nothing while she is full, and never more than 3 a second
+	e = EngineScript.new()
+	e.choose_path("embrace")
+	e.blood = e.max_blood
+	check(e.sun_dps() == 0.0, "embrace: full of blood, the sun does nothing (%.2f)" % e.sun_dps())
+	e.blood = e.max_blood * 0.5
+	check(e.sun_dps() == 0.0, "embrace: half full, still nothing")
+	e.blood = 0.0
+	check(absf(e.sun_dps() - T.f("hunger.sun_dps")) < 0.01, "embrace: empty, %.1f a second (%.2f)" % [T.f("hunger.sun_dps"), e.sun_dps()])
+	# noon: the blood goes down by itself, and with half of it the day is over
+	await _start("noon")
+	e = world.engine
+	_hear("noon")
+	var him = world.act2.who("witness")
+	await _wait(func(): return him.position.distance_to(world.area.spots["noon_landing"][0]) < 0.4, 12.0)
+	check(him.position.distance_to(world.area.spots["noon_landing"][0]) < 0.4, "noon: he goes out of her doorway (%s)" % str(him.position))
+	await _go("street", "from_house")
+	world.player.put(Vector3(95.0, world.area.ground(Vector3(95, 0, 3)), 3.0), 0.0)
+	var from: float = e.blood
+	await _wait(func(): return false, 6.0)
+	check(e.blood < from - 2.0 and e.hp >= e.max_hp - 0.1, "noon: blood goes down, health does not (%.0f to %.0f, health %.0f)" % [from, e.blood, e.hp])
+	var t0 := 0.0
+	while e.mission == "noon" and t0 < 120.0:
+		_step()
+		t0 += 1.0 / 30.0
+	check(e.mission == "shade_home" and t0 > 20.0 and t0 < 110.0, "noon: after a walk of %.0f s she has to go home (%s)" % [t0 + 6.0, e.mission])
+	check(e.hp > e.max_hp * 0.5, "noon: and there is time for it (health %.0f)" % e.hp)
+	for i in 600:                                                # she dawdles for 20 s
+		_step()
+	check(e.blood >= e.max_blood * T.f("hunger.low_frac") - 1.0, "noon: the blood stops at the last quarter (%.0f)" % e.blood)
+
+func _test_saved() -> void:
+	# saved in the middle of each scene of phase 2: the same line and the same people after Resume
+	for q in [["midnight", "apothecary", "from_street", "healer", 9], ["midnight", "apothecary", "from_street", "healer", 19], ["church", "church", "door", "clerk", 3], ["name", "house", "from_street", "portrait_back", 3],
+			["walk_home", "house", "from_street", "home_talk", 4], ["visit", "house", "from_street", "visit", 3], ["visit", "house", "from_street", "visit", 10], ["lesson", "street", "lesson", "lesson", 1]]:
+		await _start(q[0])
+		if world.area.id != q[1]:
+			await _go(q[1], q[2])
+		await _wait(func(): return world.mode == "dialogue", 1.5)
+		if world.mode == "play":
+			world.start_dialogue(q[3])
+		var n := 0
+		while n < int(q[4]) and world.mode == "dialogue":
+			n += 1
+			_press(1)
+			if world._card_open():
+				world.press_a()
+		var line: String = world.dlg.node_id
+		check(world.mode == "dialogue" and world.dlg.scene_id == q[3], "%s: still talking after %d lines (%s)" % [q[3], n, world.mode])
+		world.save_game()
+		var npcs := _npc_ids()
+		check(world.resume(), "%s: resumes at line %s" % [q[3], line])
+		check(world.mode == "dialogue" and world.dlg.scene_id == q[3] and world.dlg.node_id == line, "%s: the same line after Resume (%s, %s)" % [q[3], line, world.dlg.node_id])
+		var again := _npc_ids()
+		for id in npcs:
+			check(id in again, "%s, line %s: %s is there again after Resume (%s)" % [q[3], line, id, str(again)])
+
+## The man on the bench: she can be seen; torn away in time he lives, too late he does not, and that is for good.
+func _test_feed() -> void:
+	const DT := 1.0 / 30.0
+	for way in ["seen", "late", "slow", "arrows", "button"]:
+		await _start("lesson")
+		var e: RefCounted = world.engine
+		await _wait(func(): return world.mode == "dialogue", 6.0)
+		_hear("lesson")
+		check(e.has_button("b"), "lesson: she can sneak")
+		var l = world.act2.who("lamplighter")
+		var s = world.act2.who("sleeper")
+		check(l != null and s != null, "lesson: the lamplighter and the sleeping man are there")
+		world.player.put(Vector3(98.2, 0, 0.1), PI * 0.5)
+		e.sneaking = false
+		check(world.act2.mute(s), "lesson: nothing to do for somebody who walks up to him")
+		e.sneaking = true
+		check(not world.act2.mute(s), "lesson: from behind, and quietly, she can")
+		if way == "seen":
+			l.put(Vector3(99.5, 0, -5.0), atan2(-1.3, 5.0))
+			check(world.act2.watched(), "seen: the lamplighter looks this way")
+			world.act2.talk(s)
+			_hear("lesson_seen")
+			check(e.has_flag("lesson_wary") and not e.has_flag("first_lives") and not e.has_flag("first_dies"), "seen: he shouts, and nothing has happened")
+			check(world.act2.mute(s), "seen: not now")
+			world.player.put(Vector3(76.0, 0, 0.1), PI * 0.5)
+			await _wait(func(): return not e.has_flag("lesson_wary"), 6.0)
+			check(not e.has_flag("lesson_wary"), "seen: from far enough away it is forgotten, she can try again")
+			continue
+		l.put(Vector3(109.5, 0, 5.4), PI * 0.5)
+		check(not world.act2.watched(), "%s: nobody looks" % way)
+		e.blood = e.max_blood * 0.4
+		world.act2.talk(s)
+		check(world.mode == "feed", "%s: she feeds (%s)" % [way, world.mode])
+		var g = world.act2.feed
+		var t := 0.0
+		while world.mode == "feed" and t < 40.0:
+			if way == "slow" and t > 6.0:                         # somebody who needs a while, and turns slowly
+				g.turn(Vector2(0.9, 0.5).normalized() * 1.0 * DT)
+			if way == "arrows":
+				g.turn(Vector2(-1.2, 0.3) * DT)
+			if way == "button" and int(t * 30.0) % 8 == 0:
+				g.press()
+			if world.mode == "feed":
+				_step()
+			t += DT
+		var lives: bool = way != "late"
+		print("  %s: %s after %.1f s" % [way, world.dlg.scene_id, t])
+		check(world.mode == "dialogue" and world.dlg.scene_id == ("fed_lives" if lives else "fed_dies"), "%s: %s (%s after %.1f s)" % [way, "he lives" if lives else "too late", world.dlg.scene_id, t])
+		check(t > (3.0 if lives else 9.0) and t < 16.0, "%s: a fair time (%.1f s)" % [way, t])
+		check(e.blood > e.max_blood * 0.6, "%s: she has fed (%.0f)" % [way, e.blood])
+		var scene: String = world.dlg.scene_id
+		world.save_game()
+		check(world.resume() and world.mode == "dialogue" and world.dlg.scene_id == scene, "%s: it stays so after Resume" % way)
+		e = world.engine
+		_hear(scene)
+		check(e.has_flag("first_lives") == lives and e.has_flag("first_dies") != lives, "%s: the game remembers it" % way)
+		check(await _wait(func(): return world.area.id == "house" and world.mode == "dialogue", 14.0), "%s: home afterwards" % way)
+		_hear("lesson_home")
+		check(world.mode == "ending" or world._ending >= 0.0, "%s: 'To be continued'" % way)
+		await _wait(func(): return world.mode == "play", 20.0)
+		check(world.mode == "play" and e.has_flag("part2_over"), "%s: and she can walk about her house" % way)
 
 ## Saved in the middle of each new scene: Resume comes back to the same line, with the same people there.
 func _test_act2_resume() -> void:

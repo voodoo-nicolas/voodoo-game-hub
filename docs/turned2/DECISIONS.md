@@ -25,4 +25,16 @@ The story itself and its canon: `docs/turned/` (HANDOFF_STORY_GROWTH.md wins ove
 - **P2-6** "It fits too well, almost as if it was made for me" is out (it was a hint of the old canon: the coat is the hunter's, so it cannot fit). The wardrobe line says plainly that these are her own clothes and her own coat is missing.
 - **P2-7** Her house is one place: she walks up and down the stairs, no button, no fade. Loading only at front doors. (The story still fades where it jumps: into the night road, and from the old man's back to the harbor. Through the bent rail of the park she now steps in sight, no fade.)
 - **P2-8** A compass like Stonewater's, with a gold mark for the goal.
-- **P2-9** Phase 2 script: `PHASE2_SCRIPT.md`, draft 1, waits for his OK. Nothing of it is built.
+- **P2-9** Phase 2 script: `PHASE2_SCRIPT.md`, approved 2026-12-27.
+
+## Phase 2: both roads (owner 2026-12-27: "Use your picks")
+- **P2-10** The words are `PHASE2_SCRIPT.md`; nothing else may be shown. The eight things I made up stay.
+- **P2-11** The healer is a woman who keeps the apothecary on the player's own street.
+- **P2-12** The church is the one at the end of her street; the family tree hangs in its book room.
+- **P2-13** The missing name: two letters on the oldest stone in the churchyard (I. L.), two on the back of the portrait in her own hall (I. T.), in any order.
+- **P2-14** First visit: he bit her, he wrote the note, they are few and weak. *Why her* stays closed; he only says that he has an idea.
+- **P2-15** Feeding without killing is the hunter's struggle turned round: the view is pulled to the neck and the player tears it away in time (he lives) or too late (he dies). The game remembers which.
+- **P2-16** Seen while feeding: he shouts, she has to get away and tries again. No police, no hunters yet.
+- **P2-17** No hunger bar. The Blood bar goes down through the day, only on EMBRACE; the emptier it is, the more the sun hurts.
+- **P2-18** Line 13A.35 counted wrong in the approved script; it now says "Three more lines crossed out. One still open, and whatever is over the page." (garlic, aloe, kalanchoe, cactus and nightshade are crossed out, Santa Lucia is open). Told the owner.
+- **P2-19** While nobody speaks the man from the bar is never in her way: after the noon scene he goes from her bedroom door to the landing window, and he sits on the stairs only while a scene needs it (they are one metre wide).

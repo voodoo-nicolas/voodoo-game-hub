@@ -1,14 +1,16 @@
 extends SceneTree
 
 ## A player bot for Turned (3D, id turned2): begins a new story in the real game scene and plays to the end of what is
-## built (the greenhouse): walks round the furniture (a path search over the same bodies she bumps into), presses A, picks dialogue
+## built (phase 2: the locked door on the one road, the stairs at home on the other): walks round the furniture (a path search over the same bodies she bumps into), presses A, picks dialogue
 ## options. Prints the state at every stage and stops at the first place it cannot go on ("STUCK").
 ##   godot --headless --path . --script res://tools/playthrough_turned2.gd
 ##   ... in a window with "-- <out_dir> [level] [from] [fight|feed]" it also takes a picture at every stage.
-##   from: "street", "home", "harbor", "storeroom", "road", "priest", "list", "garlic", "park", "greenhouse": starts there with the flags the story would have (skips what is before)
+##   from: "street", "home", "harbor", "storeroom", "road", "priest", "list", "garlic", "park", "greenhouse", or a chapter of phase 2
+##   ("midnight", "church", "name" with fight; "walk_home", "noon", "visit", "lesson" with feed): starts there with the flags the story would have (skips what is before)
 ##   a fifth word, "feed,ending,home": only pictures whose name has one of these in it (each picture costs seconds on a slow PC)
 ##   a sixth word, a chapter: stops when that one is reached
-##   fight: she keeps her eyes on his face to the end (the default). feed: she never pulls the view back.
+##   fight: she keeps her eyes on his face to the end (the default). feed: she never pulls the view back, and stops in time on the
+##   bench. feed2: the same road, and she does not stop.
 ## The player's real save and choices are put back at the end.
 
 const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
@@ -221,7 +223,7 @@ func path_to(p: Vector3, near: float) -> PackedVector3Array:
 ## Walks there like a player: the stick pushed towards the next point of the way, seen from the camera.
 func walk(p: Vector3, near: float = 0.35, run: float = 0.0, limit_s: float = 90.0) -> bool:
 	await settle()
-	if world.goal_points().is_empty():                         # the compass must always know where the story goes on
+	if world.goal_points().is_empty() and world.engine.mission != "":      # the compass must always know where the story goes on
 		var k := "%s in %s" % [world.engine.mission, world.area.id]
 		if not k in lost:
 			lost.append(k)
@@ -310,11 +312,11 @@ func talk(id: String) -> bool:
 	await fail("nobody called " + id)
 	return false
 
-func read(picks: Array = [], pictures: Array = []) -> void:
+func read(picks: Array = [], pictures: Array = [], one: String = "") -> void:
 	var guard := 0
 	var pick_i := 0
 	var line := 0
-	while world.mode == "dialogue" and guard < 90:
+	while world.mode == "dialogue" and guard < 90 and (one == "" or world.dlg.scene_id == one):
 		guard += 1
 		if world._card_open():
 			step(0.8)
@@ -360,6 +362,9 @@ func _play(from: String) -> void:
 	else:
 		if not await _morning():
 			return
+	if from in AFTER:
+		await _after(from)
+		return
 	if from in ["", "street"] and not await _town():
 		return
 	if from in ["", "street", "home"] and not await _home():
@@ -376,8 +381,16 @@ func _play(from: String) -> void:
 		return
 	if stop_at == "park" or from != "greenhouse" and not await _park():
 		return
-	if stop_at != "greenhouse":
-		await _greenhouse()
+	if stop_at == "greenhouse":
+		return
+	if from in AFTER:
+		await _after(from)
+		return
+	await _greenhouse()
+	if not stuck and stop_at != "after":
+		await _after("midnight" if ending == "fight" else "walk_home")
+
+const AFTER := ["midnight", "church", "name", "walk_home", "noon", "visit", "lesson"]
 
 func _jump(from: String) -> bool:
 	world.jump_to(from)
@@ -765,30 +778,199 @@ func _greenhouse() -> void:
 			next = t + (9.0 if ending == "fight" else 2.0)
 			await shot("gaze_%d" % int(t))
 	state("after %.1f s of listening, desire %.2f" % [t, g.desire])
-	if world.engine.path != {"fight": "fight", "feed": "embrace"}[ending]:
+	if world.engine.path != {"fight": "fight", "feed": "embrace", "feed2": "embrace"}[ending]:
 		await fail("the path is '%s'" % world.engine.path)
 		return
 	await read([], [0, 1, 2, 3, 5, 6, 8, 9, 10, 12])
-	step(1.0)
-	await shot("ending_a")
-	step(5.0)
-	await shot("ending_b")
 	if not await until(func(): return in_play(), 14.0):
-		await fail("the ending never gave her back")
+		await fail("the greenhouse never gave her back")
 		return
-	state("the end of what is built")
-	await shot("end")
+	state("the way back")
 	if not await use("greenhouse_exit") or not await until(func(): return in_play("street"), 10.0):
 		await fail("could not leave the greenhouse")
 		return
 	step(1.0)
 	await shot("park_after")
-	if not await use("park_rail_in") or not await until(func(): return in_play("street") and world.player.position.z < 5.8, 10.0):
+	if not await use("park_rail_in") or not await until(func(): return world.area.id == "street" and world.mode in ["play", "dialogue"] and world.player.position.z < 5.8, 10.0):
 		await fail("could not leave the park")
 		return
-	if not await use("house_door") or not await until(func(): return in_play("house"), 10.0):
-		await fail("could not go home")
+	state("back on her street")
+
+# ---------------------------------------------------------------- phase 2 (docs/turned2/PHASE2_SCRIPT.md)
+
+## Waits for a scene that begins by itself, and hears it out.
+func _scene(id: String, picks: Array = [], pictures: Array = [], limit_s: float = 14.0) -> bool:
+	if not await until(func(): return world.mode == "dialogue" and world.dlg.scene_id == id, limit_s):
+		await fail("'%s' did not begin (%s, scene %s)" % [id, world.mode, world.dlg.scene_id])
+		return false
+	await read(picks, pictures, id)
+	step(0.2)
+	if world._card_open():
+		await shot("card_" + id)
+		world.press_a()
+		step(0.3)
+		await read([], pictures, id)
+	if world.mode == "dialogue" and world.dlg.scene_id == id:
+		await fail("'%s' did not end: %s" % [id, str(world.dlg.view())])
+		return false
+	state(id)
+	return true
+
+func _there(place: String, limit_s: float = 14.0) -> bool:
+	if await until(func(): return world.area.id == place and world.mode in ["play", "dialogue"], limit_s):
+		return true
+	await fail("not in " + place)
+	return false
+
+func _after(from: String) -> void:
+	var to: Array = AFTER.slice(0, 3) if ending == "fight" else AFTER.slice(3)
+	for c in to.slice(maxi(0, to.find(from))):
+		if stop_at == c:
+			return
+		if not await call("_" + c):
+			if not stuck:
+				await fail("'%s' broke off" % c)
+			return
+	if not await until(func(): return in_play("house"), 20.0):
+		await fail("the ending never gave her back")
 		return
-	step(0.6)
+	step(3.0)
+	state("the end of what is built")
 	note("at home: '%s'" % hud.caption_text())
 	await shot("home_end")
+	for iid in ["mirror", "front_door"]:                      # nobody sits in her way on the stairs
+		if not await walk(world.area.interact(iid).pos, 0.4):
+			await fail("cannot get about her house any more: " + iid)
+			return
+	note("up the stairs and down again")
+	if not world.engine.has_flag("part2_over"):
+		await fail("the story is not over")
+
+func _midnight() -> bool:
+	if not world.engine.has_flag("light_seen") or world.mode == "dialogue":      # (the chapter "midnight" begins at the shop's door)
+		if world.mode == "play":
+			await walk(world.area.interact("house_door").pos, 0.6)
+		if not await _scene("street_light", [], [0, 2]):
+			return false
+	if not await use("apothecary_door") or not await _there("apothecary"):
+		return false
+	if not await _scene("healer", ["s13A_11"], [0, 4, 12, 18, 22, 26]):
+		return false
+	if world.engine.ingredients.size() < 5:
+		await fail("not five things crossed out: %s" % str(world.engine.ingredients))
+		return false
+	return await _there("house")
+
+func _church() -> bool:
+	if world.area.id == "house":                              # (the chapter "church" begins on her street)
+		if not await until(func(): return in_play("house"), 10.0) or not await use("front_door") or not await _there("street"):
+			return false
+	if not await use("church_door"):
+		return false
+	if not await _scene("church_door", [], [0]) or not await _there("church") or not await _scene("clerk", [], [0, 3]):
+		return false
+	if not await use("family_tree") or not await _scene("family_tree", [], [0, 4, 9]) or not await _scene("clerk_again", [], [0]):
+		return false
+	return await _there("street")
+
+func _name() -> bool:
+	if not await until(func(): return in_play("street"), 10.0) or not await use("old_stone") or not await _scene("old_stone", [], [0, 3]):
+		return false
+	if not await use("house_door") or not await _there("house"):
+		return false
+	if not await use("portrait") or not await _scene("portrait_back", [], [1, 3]) or not await _scene("lilith", [], [0, 3, 6]):
+		return false
+	if not await use("front_door") or not await _scene("lock_door", [], [0]):
+		return false
+	return true
+
+func _walk_home() -> bool:
+	if world.area.id == "street" and world.player.position.z > 6.0:      # (the chapter begins in the park)
+		if not await use("park_rail_in") or not await until(func(): return world.area.id == "street" and world.mode in ["play", "dialogue"] and world.player.position.z < 5.8, 10.0):
+			await fail("could not leave the park")
+			return false
+	step(3.0)
+	for tries in 3:                                          # the woman with the parasol speaks on the way
+		if world.mode == "play" and world.engine.has_flag("parasol_met"):
+			break
+		if world.mode == "play":
+			await walk(world.area.interact("house_door").pos, 0.6)
+		if world.mode == "dialogue":
+			if not await _scene("parasol_lamp", [], [0, 3]):
+				return false
+			await until(func(): return in_play(), 6.0)
+	if not world.engine.has_flag("parasol_met"):
+		await fail("she did not meet the woman with the parasol")
+		return false
+	if not await use("house_door") or not await _there("house"):
+		return false
+	if not await _scene("home_talk", ["s13B_9"], [0, 4, 9]):
+		return false
+	return await _there("house")
+
+func _noon() -> bool:
+	if not await _scene("noon", [], [0, 3]):
+		return false
+	if not await until(func(): return in_play("house"), 8.0) or not await use("front_door") or not await _there("street"):
+		return false
+	var t := 0.0
+	for x in [60.0, 84.0, 60.0, 84.0, 60.0]:                  # up and down in the sun, until it is enough
+		if world.engine.mission != "noon":
+			break
+		await walk(Vector3(x, 0, 2.0), 0.8)
+	while world.engine.mission == "noon" and t < 60.0:
+		step(0.5)
+		t += 0.5
+	if world.engine.mission != "shade_home":
+		await fail("the sun never sent her home (blood %d)" % int(world.engine.blood))
+		return false
+	state("the sun")
+	await shot("sun")
+	if not await use("house_door") or not await _there("house"):
+		return false
+	return true
+
+func _visit() -> bool:
+	if not await until(func(): return in_play("house"), 10.0):
+		return false
+	step(3.0)
+	if not await use("front_door"):
+		return false
+	if not await _scene("visit", ["s15B_10", "s15B_16", "s15B_20", "s15B_25", "s15B_29"], [0, 2, 5, 9, 16, 24, 29]):
+		return false
+	return await _there("street")
+
+func _lesson() -> bool:
+	if not await _scene("lesson", [], [0, 2]):
+		return false
+	world.engine.sneaking = true
+	var t := 0.0
+	while world.mode == "play" and t < 60.0:                  # waits for the lamplighter's back, then up to the bench
+		var s = world.act2.who("sleeper")
+		if world.player.position.distance_to(world.area.spots["feed"][0]) > 0.5:
+			await walk(world.area.spots["feed"][0], 0.3)
+		world.player.face(s.position)
+		step(0.2)
+		t += 0.2
+		if str(world._cand.get("id", "")) == "npc:sleeper" and not world.act2.watched():
+			world.press_a()
+			step(0.1)
+	if world.mode == "dialogue":
+		await fail("she was seen, or somebody spoke: " + world.dlg.scene_id)
+		return false
+	if world.mode != "feed":
+		await fail("she could not feed (mode %s, A does '%s')" % [world.mode, world._cand.get("id", "")])
+		return false
+	state("feeding")
+	t = 0.0
+	while world.mode == "feed" and t < 30.0:
+		if ending == "feed" and t > 5.0:
+			world.act2.feed.turn(Vector2(0.9, 0.5) * DT)
+		step(DT)
+		t += DT
+		if absf(t - 3.0) < DT * 0.5 or absf(t - 9.0) < DT * 0.5:
+			await shot("feed_%d" % int(t))
+	note("%.1f s of feeding, then %s" % [t, world.dlg.scene_id])
+	if not await _scene("fed_lives" if ending == "feed" else "fed_dies", [], [0, 1, 3]) or not await _there("house"):
+		return false
+	return await _scene("lesson_home", [], [0, 4])

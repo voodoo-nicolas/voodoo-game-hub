@@ -8,11 +8,11 @@ extends SceneTree
 
 const Area = preload("res://scripts/games/turned2/turned2_area.gd")
 const PLACES := {"street": "Town", "harbor": "Town", "night_road": "Town", "priest_house": "Act2", "greenhouse": "Act2",
-	"house": "Rooms", "bar": "Rooms", "cigar_shop": "Rooms", "bakery": "Rooms"}
+	"house": "Rooms", "bar": "Rooms", "cigar_shop": "Rooms", "bakery": "Rooms", "apothecary": "Act3", "church": "Act3"}
 const PLAN := {"Town": preload("res://scripts/games/turned2/turned2_town.gd"), "Rooms": preload("res://scripts/games/turned2/turned2_rooms.gd"),
-	"Act2": preload("res://scripts/games/turned2/turned2_act2_rooms.gd")}
+	"Act2": preload("res://scripts/games/turned2/turned2_act2_rooms.gd"), "Act3": preload("res://scripts/games/turned2/turned2_act3_rooms.gd")}
 const KINDS := {"s": 0, "leaf": 1, "glass": 2, "pane": 3, "water": 4}
-const KEPT := ["vine_door"]            # a loose piece that stands there while the place is played in; the others come and go
+const KEPT := ["vine_door", "front_shut"]            # a loose piece that stands there while the place is played in; the others come and go
 
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()

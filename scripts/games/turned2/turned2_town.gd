@@ -73,6 +73,167 @@ func _drain(x: float, z: float) -> void:
 	for i in 7:
 		b.box(Vector3(x - 0.24 + i * 0.08, 0.0195, z), Vector3(0.035, 0.002, 0.30))
 
+## The old graves east of the church, behind their railings: the further in, the older, and the more they lean.
+func _churchyard() -> void:
+	_home()
+	_ground("grass", 108.6, 124.6, -20.35, -12.5, 0.025, Color(0.52, 0.56, 0.46), 4.0)
+	# the gravel, from the gate to the last stone
+	b.use("gravel", Color(0.72, 0.70, 0.66))
+	var way := [Vector2(110.6, -11.6), Vector2(110.7, -14.0), Vector2(112.6, -15.8), Vector2(115.8, -16.3), Vector2(119.0, -16.2), Vector2(122.9, -16.5)]
+	for i in way.size() - 1:
+		for j in 4:
+			var p: Vector2 = way[i].lerp(way[i + 1], j / 4.0)
+			var q: Vector2 = way[i].lerp(way[i + 1], (j + 1) / 4.0)
+			var n := (q - p).orthogonal().normalized() * 0.62
+			b.quad(Vector3(p.x - n.x, 0.034, p.y - n.y), Vector3(q.x - n.x, 0.034, q.y - n.y), Vector3(q.x + n.x, 0.034, q.y + n.y), Vector3(p.x + n.x, 0.034, p.y + n.y))
+	k.railings(Vector3(108.5, 0, -12.5), Vector3(109.7, 0, -12.5))
+	k.railings(Vector3(111.5, 0, -12.5), Vector3(124.5, 0, -12.5))
+	k.railings(Vector3(108.5, 0, -20.0), Vector3(108.5, 0, -12.5))
+	b.use("ashlar", Color(0.66, 0.68, 0.70))                 # two posts, and a gate that no longer shuts
+	for x in [109.65, 111.55]:
+		b.box(Vector3(x, 0.85, -12.5), Vector3(0.34, 1.70, 0.34), 0.03)
+		b.lathe(Vector3(x, 1.70, -12.5), [Vector2(0.25, 0), Vector2(0.25, 0.05), Vector2(0.10, 0.12), Vector2(0.17, 0.26), Vector2(0.12, 0.40), Vector2(0, 0.44)], 10)
+		b.solid(Vector3(x, 0.9, -12.5), Vector3(0.36, 1.8, 0.36))
+	b.use("iron", IRON)
+	var hinge := Vector3(111.36, 0.10, -12.5)
+	var leaf := Vector3(-0.42, 0, -1.42)
+	for y in [0.18, 1.12]:
+		b.tube([hinge + Vector3(0, y, 0), hinge + leaf + Vector3(0, y - 0.05, 0)], 0.016, 0.016, 5)
+	for i in 10:
+		var q := hinge + leaf * (i + 0.5) / 10.0
+		b.lathe(q, [Vector2(0.0095, 0.10), Vector2(0.0095, 1.22), Vector2(0.020, 1.25), Vector2(0, 1.38)], 5)
+	b.solid(hinge + leaf * 0.5 + Vector3(0, 0.7, 0), Vector3(0.08, 1.4, 1.45), atan2(leaf.x, leaf.z), true)
+	# the wall at the far end, and ivy on it
+	b.use("brick_brown", Color(0.72, 0.68, 0.64))
+	b.blocks_sun = true
+	b.wall(Vector2(124.7, -21.0), Vector2(124.7, -9.0), 0, 2.7)
+	b.blocks_sun = false
+	b.use("ashlar", Color(0.60, 0.61, 0.62))
+	b.box(Vector3(124.72, 2.75, -15.0), Vector3(0.36, 0.12, 12.0), 0.03)
+	b.solid(Vector3(124.8, 1.4, -15.0), Vector3(0.3, 2.8, 12.0))
+	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(124.68, 0, -21.0))
+	k.ivy(0.4, 11.6, 0.0, 2.6, 0.03, 0.8)
+	_home()
+	var rr := RandomNumberGenerator.new()                    # (dice of their own: nothing else in the street moves)
+	rr.seed = 1644
+	for q in [[112.6, -13.7, 0], [114.4, -13.6, 3], [116.3, -13.8, 1], [118.3, -13.7, 2], [120.2, -13.9, 0], [122.2, -13.8, 1],
+			[109.6, -15.0, 1], [109.7, -17.0, 0], [111.0, -18.3, 2], [113.0, -18.2, 1], [114.9, -18.6, 0], [116.9, -18.3, 1], [118.9, -18.7, 3], [120.7, -18.4, 0], [122.4, -19.0, 1]]:
+		var old: float = clampf((q[0] - 109.0) / 14.0, 0.0, 1.0)
+		_grave(q[0], q[1], q[2], old, rr)
+	_oldest_stone(123.62, -16.6)
+	k.tree(Vector3(109.6, 0, -19.0), 7.5, 1.0, Color(0.42, 0.52, 0.42), true, 2)      # a yew by the church wall
+	for i in 60:
+		k.grass(Vector3(rr.randf_range(109.0, 124.2), 0.03, rr.randf_range(-19.9, -12.9)), rr.randf_range(0.25, 0.55), 3, Color(0.62, 0.66, 0.52))
+	for i in 40:
+		k.fallen(Vector3(rr.randf_range(109.0, 124.2), 0.035, rr.randf_range(-19.9, -12.9)), rr.randf_range(0.5, 1.0))
+	k.gas_lamp(Vector3(107.9, 0, -11.9), 0.8)
+
+## A gravestone: 0 round head, 1 a pointed head, 2 a cross, 3 a table tomb. old 0 .. 1: how far it leans and sinks.
+func _grave(x: float, z: float, kind: int, old: float, rr: RandomNumberGenerator) -> void:
+	var lean := Basis(Vector3(1, 0, 0), rr.randf_range(-0.05, 0.16) * (0.25 + 1.3 * old)) * Basis(Vector3(0, 0, 1), rr.randf_range(-0.14, 0.14) * (0.2 + 1.3 * old))
+	var keep: Transform3D = b.xf
+	b.xf = Transform3D(Basis(Vector3.UP, rr.randf_range(-0.12, 0.12)) * lean, Vector3(x, -0.04 - 0.16 * old, z))
+	var c := Color(0.62, 0.65, 0.63).lerp(Color(0.44, 0.49, 0.40), old) * rr.randf_range(0.85, 1.12)
+	c.a = 1.0
+	b.use("ashlar", c, 0.7)
+	var h: float = rr.randf_range(0.95, 1.25) - 0.15 * old
+	var w: float = rr.randf_range(0.62, 0.78)
+	match kind:
+		0, 1:
+			_slab(w, h, 0.13, 1 if kind == 1 else 0)
+			b.box(Vector3(0, 0.05, 0), Vector3(w + 0.16, 0.14, 0.30), 0.02)
+			b.use("ashlar", c.darkened(0.45), 0.7)              # what is left of the writing
+			for i in 4:
+				var ln: float = w * rr.randf_range(0.35, 0.68)
+				b.box(Vector3(rr.randf_range(-0.02, 0.02), h * 0.66 - i * 0.10, 0.0655), Vector3(ln, 0.018, 0.002))
+		2:
+			b.box(Vector3(0, 0.12, 0), Vector3(0.70, 0.26, 0.42), 0.03)
+			b.box(Vector3(0, 0.80, 0), Vector3(0.17, 1.25, 0.14), 0.025)
+			b.box(Vector3(0, 1.08, 0), Vector3(0.66, 0.17, 0.13), 0.025)
+		3:
+			b.box(Vector3(0, 0.32, 0.2), Vector3(0.80, 0.66, 1.50), 0.03)
+			b.box(Vector3(0, 0.70, 0.2), Vector3(0.98, 0.10, 1.70), 0.03)
+	b.xf = keep
+	b.solid(Vector3(x, 0.5, z + (0.2 if kind == 3 else 0.0)), Vector3(0.95 if kind == 3 else 0.72, 1.0, 1.65 if kind == 3 else 0.30))
+
+## An upright slab: round or pointed at the top, its front at +z.
+func _slab(w: float, h: float, d: float, head: int) -> void:
+	var pts: Array = [Vector2(-w * 0.5, 0), Vector2(w * 0.5, 0)]
+	var n := 10
+	for i in n + 1:
+		var t := PI * i / n
+		if head == 0:
+			pts.append(Vector2(cos(t) * w * 0.5, h - w * 0.5 + sin(t) * w * 0.5))
+		else:
+			var s := cos(t)
+			pts.append(Vector2(s * w * 0.5, h - w * 0.62 + (1.0 - pow(absf(s), 1.7)) * w * 0.62))
+	var front: Array = []
+	var back: Array = []
+	for q in pts:
+		front.append(Vector3(q.x, q.y, d * 0.5))
+		back.push_front(Vector3(q.x, q.y, -d * 0.5))
+	b.poly(front, Vector3(1, 0, 0))
+	b.poly(back, Vector3(1, 0, 0))
+	for i in pts.size():
+		var p: Vector2 = pts[i]
+		var q: Vector2 = pts[(i + 1) % pts.size()]
+		if p.distance_to(q) > 0.001 and i > 0:
+			b.quad(Vector3(p.x, p.y, d * 0.5), Vector3(p.x, p.y, -d * 0.5), Vector3(q.x, q.y, -d * 0.5), Vector3(q.x, q.y, d * 0.5))
+
+## The last one: a woman with her children round her, cut in the stone; every face is broken but one. It faces west, down the path.
+func _oldest_stone(x: float, z: float) -> void:
+	var keep: Transform3D = b.xf
+	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5) * Basis(Vector3(1, 0, 0), -0.09) * Basis(Vector3(0, 0, 1), 0.045), Vector3(x, -0.10, z))
+	var c := Color(0.47, 0.51, 0.44)
+	b.use("limewash", c, 0.6)
+	_slab(1.62, 2.15, 0.30, 0)
+	b.box(Vector3(0, 0.10, 0.02), Vector3(1.86, 0.30, 0.52), 0.05)
+	b.use("limewash", c.darkened(0.32), 0.6)                    # the hollow the figures stand in
+	b.lathe(Vector3(0, 1.32, 0.151), [Vector2(0.66, 0), Vector2(0, 0.001)], 24, Basis(Vector3(1, 0, 0), PI * 0.5))
+	b.box(Vector3(0, 0.98, 0.1515), Vector3(1.32, 0.70, 0.003))
+	b.use("limewash", c.lightened(0.12), 0.6)
+	b.box(Vector3(0, 0.62, 0.19), Vector3(1.40, 0.07, 0.10), 0.02)
+	var folk := [[0.0, 0.655, 1.0, true, 0.0], [-0.26, 0.655, 0.56, true, 0.08], [0.25, 0.655, 0.62, true, -0.08], [-0.44, 0.655, 0.44, true, 0.12], [0.11, 0.655, 0.40, true, 0.0], [-0.12, 0.655, 0.36, true, 0.05]]
+	for q in folk:
+		_figure(Vector3(q[0], q[1], 0.17), q[2], q[3], q[4])
+	_figure(Vector3(0.55, 0.655, 0.17), 0.40, false, -0.02)
+	b.use("limewash", c.lightened(0.12), 0.6)
+	for s in [-1.0, 1.0]:                                     # her arms, round all of them
+		b.tube([Vector3(s * 0.10, 1.40, 0.20), Vector3(s * 0.22, 1.27, 0.235), Vector3(s * 0.33, 1.10, 0.225)], 0.042, 0.030, 6)
+	b.use("limewash", c.darkened(0.10), 0.6)                    # the band where the name was
+	b.box(Vector3(0, 0.45, 0.156), Vector3(1.18, 0.19, 0.02), 0.006)
+	k.sign_text("I  L", Vector3(-0.14, 0.45, 0.170), 0.125, Color(0.10, 0.11, 0.09))
+	b.use("limewash", c.darkened(0.42), 0.6)
+	for i in 5:                                               # the rest is chisel marks
+		b.box(Vector3(0.10 + i * 0.095, 0.45 + 0.018 * (i % 2), 0.1675), Vector3(0.012, 0.11, 0.002), 0.0, Basis(Vector3(0, 0, 1), 0.5 - 0.25 * (i % 3)))
+	b.box(Vector3(-0.44, 0.45, 0.1675), Vector3(0.012, 0.12, 0.002), 0.0, Basis(Vector3(0, 0, 1), -0.4))
+	b.xf = keep
+	b.solid(Vector3(x + 0.05, 1.0, z), Vector3(0.5, 2.2, 1.75))
+	# somebody still brings a light: a grave lantern on the ground before it
+	k.lantern(Vector3(x - 0.62, 0.05, z + 0.52), 0.055, 0.075, 0.17)
+	k.lamp(Vector3(x - 0.66, 0.26, z + 0.50), 0.85, 5.0, Color("ffa54e"), "candle")
+	for i in 9:
+		k.grass(Vector3(x - 0.42, 0.03, z - 0.8 + i * 0.2), 0.34, 3, Color(0.6, 0.66, 0.5))
+
+## A figure in low relief, `s` tall of a grown one (1.02 m). broken = somebody took a hammer to the face.
+func _figure(p: Vector3, s: float, broken: bool, turn: float) -> void:
+	var flat := Basis(Vector3(0, 0, 1), turn) * Basis.from_scale(Vector3(1.0, 1.0, 0.42))
+	b.use("limewash", Color(0.60, 0.64, 0.56), 0.6)
+	b.lathe(p, [Vector2(0.17 * s, 0), Vector2(0.185 * s, 0.03 * s), Vector2(0.135 * s, 0.40 * s), Vector2(0.105 * s, 0.55 * s), Vector2(0.135 * s, 0.72 * s), Vector2(0.115 * s, 0.79 * s), Vector2(0.045 * s, 0.835 * s), Vector2(0.045 * s, 0.86 * s)], 14, flat)
+	for i in 3:                                               # the folds of the gown
+		b.tube([p + Vector3((i - 1) * 0.095 * s, 0.02, 0.070 * s), p + Vector3((i - 1) * 0.05 * s, 0.50 * s, 0.050 * s)], 0.014 * s, 0.006 * s, 5)
+	var hd := p + Vector3(-turn * 0.93 * s, 0.945 * s, 0.0)
+	b.lathe(hd, [Vector2(0, -0.095 * s), Vector2(0.050 * s, -0.080 * s), Vector2(0.074 * s, -0.01 * s), Vector2(0.066 * s, 0.055 * s), Vector2(0, 0.095 * s)], 12, Basis.from_scale(Vector3(1, 1, 0.55)))
+	if broken:
+		b.use("limewash", Color(0.80, 0.82, 0.76), 0.35)
+		for i in 5:
+			var t := i * 2.4 + p.x * 9.0
+			b.box(hd + Vector3(cos(t) * 0.026 * s, sin(t) * 0.034 * s, 0.026 * s), Vector3(0.062, 0.050, 0.030) * s, 0.0, Basis(Vector3(cos(t), sin(t), 0.6).normalized(), t * 1.7))
+	else:                                                     # (a nose, a plait: it is a very small face)
+		b.box(hd + Vector3(0.030 * s, -0.004 * s, 0.040 * s), Vector3(0.014, 0.030, 0.022) * s, 0.004)
+		b.tube([hd + Vector3(-0.055 * s, 0.03 * s, 0.02 * s), hd + Vector3(-0.095 * s, -0.07 * s, 0.03 * s), hd + Vector3(-0.085 * s, -0.19 * s, 0.03 * s)], 0.024 * s, 0.010 * s, 6)
+		b.tube([p + Vector3(0.06 * s, 0.68 * s, 0.05 * s), p + Vector3(0.17 * s, 0.52 * s, 0.05 * s)], 0.030 * s, 0.022 * s, 6)
+
 func _litter(x0: float, x1: float, z0: float, z1: float, n: int) -> void:
 	for i in n:
 		k.fallen(Vector3(k.rng.randf_range(x0, x1), 0.0, k.rng.randf_range(z0, z1)), k.rng.randf_range(0.5, 1.0))
@@ -338,9 +499,9 @@ func _street() -> void:
 	_lane()
 	_north(33.4)
 	k.house({"w": 9.2, "floors": 3, "layer": "brick_red", "cols": 3, "door": 0, "hood": "hood", "door_paint": Color("20343a"), "roof": "parapet", "rise": 0.32, "shut": Color("223a34")})
-	_north(42.6)                                          # a shut-up shop between
+	_north(42.6)                                          # the apothecary: her door is shut, and there is always a light (phase 2)
 	k.house({"w": 8.4, "floors": 3, "layer": "plaster", "tint": Color(0.80, 0.78, 0.70), "cols": 3, "hood": "flat", "roof": "gable",
-		"shop": {"name": "APOTHECARY", "paint": TEAL, "door": 4.2, "goods": "bottles", "open": false}})
+		"shop": {"name": "APOTHECARY", "paint": TEAL, "door": 4.2, "goods": "bottles"}})
 	k.hanging_sign(43.2, 4.6, "", TEAL, Color("c9a35a"))
 	_pub(51.0)
 	_north(63.4)                                          # a tailor
@@ -400,6 +561,8 @@ func _street() -> void:
 	_litter(-1.0, 88.0, -3.3, 3.3, 46)
 	_litter(-1.0, 88.0, 3.0, 3.4, 40)
 	_park(32.6, 50.0)
+	_churchyard()
+	k.lamp(Vector3(46.8, 1.95, NORTH + 0.75), 0.55, 4.5, Color("ffc58a"), "oil")      # what falls out of the apothecary's window
 	# the story
 	a.spawn("from_house", 8.2, -3.9, 0.35)
 	a.spawn("from_bar", 57.2, -4.2, 0.5)
@@ -433,6 +596,29 @@ func _street() -> void:
 	a.use("park_rail_in", RAIL, 6.85, "through", 1.0, 0.9, Vector3(RAIL, 0.95, 6.0))
 	a.use("greenhouse_door", 41.4, 20.9, "enter", 1.2, 1.4, Vector3(41.7, 1.35, 21.95))
 	a.trigger("bench", 35.0, 10.6, 38.4, 14.2)
+	# phase 2: the apothecary's door, the church, the stones behind it, the square at midnight
+	a.spawn("from_apothecary", 46.8, -4.25, 0.5)
+	a.spawn("from_church", 104.0, -17.6, 0.35)
+	a.spawn("lesson", 91.2, -1.4, PI * 0.5)
+	a.spawn("lesson_again", 78.5, 0.6, PI * 0.5)
+	a.use("apothecary_door", 46.8, -4.95, "enter", 1.05, 1.4, Vector3(46.8, 1.6, NORTH - 0.35))
+	a.use("church_door", 104.0, -18.75, "enter", 1.35, 1.7, Vector3(104.0, 1.9, -20.7))
+	a.use("old_stone", 122.75, -16.6, "look", 1.15, 1.2, Vector3(123.4, 1.25, -16.6))
+	a.trigger("yard", 109.4, -19.8, 124.4, -12.9)
+	a.spot("yard_witness", 121.7, -15.5, PI * 0.62)
+	a.spot("lit_window", 36.0, -1.2, PI * 0.5)
+	a.spot("parasol_night", 18.2, -4.55, PI * 0.45, WALK)
+	a.spot("sleeper", 99.06, 0.0, PI * 0.5)                 # on the bench, his back to the street she comes from
+	a.spot("feed", 98.35, 0.12, PI * 0.5)
+	a.spot("teacher", 92.3, -2.5, PI * 0.42)
+	a.spot("teacher_near", 97.0, -0.62, PI * 0.42)
+	a.spot("in_the_sun", 98.0, 3.2, 0.0)
+	a.spot("at_stone", 122.62, -16.6, PI * 0.5)
+	a.paths["lamps"] = PackedVector3Array([Vector3(101.6, 0, 5.7), Vector3(111.6, 0, 5.4), Vector3(111.8, 0, -5.4), Vector3(101.6, 0, -5.7)])
+	a.paths["parasol_noon"] = PackedVector3Array([Vector3(24.0, WALK, 4.4), Vector3(36.0, WALK, 4.3), Vector3(60.0, WALK, 4.4), Vector3(36.0, WALK, 4.3)])
+	for q in [[0.15, -18.90], [0.30, -19.22], [0.45, -19.54]]:
+		a.floor_at(101.7, -20.4, 106.3, q[1], q[0])
+	a.lawns.append(Rect2(108.6, -20.0, 15.9, 7.4))
 	a.trigger("drops", 39.4, 14.0, 43.0, 18.2)
 	a.floor_at(32.6, SOUTH + 0.12, 50.0, 40.0, WALK)
 	a.lawns.append(Rect2(32.6, 6.0, 17.4, 34.0))
