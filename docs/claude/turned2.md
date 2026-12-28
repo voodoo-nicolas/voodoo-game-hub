@@ -127,6 +127,8 @@ SSR, TAA), 3 Ultra (SSIL, FSR2, contact shadows, skin light). MSAA is never used
   Landing's number first**: it says how busy the PC was, and only runs with the same Landing number can be compared.
   v4 (2026-12-27 evening): measured in turns with v3 inside the same PC build (the live pack laid over it), street and harbor are equal within the noise; the compass costs about 1.5 ms a frame
   (its frame of rails and knobs is redrawn with the moving part: draw it once on a Control of its own if script time ever matters). The Landing is a painting now, so its number no longer compares with v3's.
+  v4 test 2 (2026-12-28, two other sessions busy beside it): at the fixed size 0.42 (`-- 0 "why:as it is" street`) 75-90 ms a frame, v3 93-115; church and apothecary cost what the street costs.
+  **Without `why` the number depends on how far the automatic size has come in the 4 seconds** (0.58 or 0.46): compare only equal sizes. `_watch_speed` now steps down after 0.9 s instead of 24 frames.
 - **Marks on a body go on the skin picture (UV), never on a point in space**: Godot bends the body before the shader runs, so `VERTEX` is already posed and a
   mark placed at a resting point slides off as soon as she breathes (the bite marks were invisible for that reason). To follow a point of the body from code:
   `person.on_body(bone, resting_point)`; the mirror close-up aims at her marks with it on every frame (`_shot["aim"]`).

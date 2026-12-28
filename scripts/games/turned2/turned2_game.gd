@@ -340,6 +340,7 @@ const SLOW_MS := 38.0
 const FAST_MS := 21.0
 var watch := false                 # tools/turned2_perf.gd: also at a test level
 var _ms: Array = []
+var _ms_sum := 0.0
 var _most_scale := 1.0
 var _calm := 0.0
 func _watch_speed(delta: float) -> void:
@@ -348,12 +349,15 @@ func _watch_speed(delta: float) -> void:
 	_calm -= delta
 	if _calm > 0.0 or world.mode == "transition":
 		_ms.clear()
+		_ms_sum = 0.0
 		return
 	_ms.append(delta * 1000.0)
-	if _ms.size() < 24:
+	_ms_sum += delta * 1000.0
+	if _ms.size() < 24 and (_ms.size() < 8 or _ms_sum < 900.0):      # on a slow PC 24 pictures are seconds: help sooner
 		return
 	_ms.sort()
-	var mid: float = _ms[12]
+	var mid: float = _ms[_ms.size() / 2]
+	_ms_sum = 0.0
 	_ms.clear()
 	var k := _view.scaling_3d_scale
 	var least: float = [0.42, 0.55, 0.60, 0.60][level]
