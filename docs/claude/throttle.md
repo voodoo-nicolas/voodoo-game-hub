@@ -132,7 +132,7 @@ maker, race or rider is ever named.
 - Lava (same day): its banks and the ends of a stream cool to a dark crust with a torn edge (`tear`, `tail` in `LAVA_SHADER`), and on quality 1 and 2 it reads the depth picture as the water does. Where a bank in front hides the lava, the straight line left is the bank's own outline.
 - Not done: the ground grid beside the water is as coarse as before (6-8 m), only hidden better; frame cost on quality 1 measured about 5 % up on this PC in a hidden window, not on the owner's PC or a phone.
 
-## After pack v5: desert and arena (owner 2026-12-28 "make the desert and arena look better", not published)
+## Pack v6: desert and arena (owner 2026-12-28 "make the desert and arena look better")
 - **Desert towers** (`scenery._pillars`, new `_lathe`): four shapes turned on a lathe (wide foot, eaten waist, overhanging cap), fluted by their seed, one colour per bed of stone in the same order in every tower, drawn with the stone material. Replaces the stacks of plain tins. `_lathe(rings, seg, seed)` is free for other countries.
 - **Desert ground** (`land.COMMON`, only where `bands` >= 0.9): sand lies further up the foot of every wall, the walls get level beds with a paler and a darker one, dunes get wind lines read from further off. Palette `g1`/`g2` paler so the red rock stands out. Yucca (`Plants.grass`, stiff blades) among the cacti.
 - **Arena crowd** (`Fx.CROWD`, `Fx.crowd_material`): one flat face on the step behind each row of the stands, people painted by the shader (two rows deep, some bobbing, camera flashes, one flat colour when far). One mesh and one draw call for all four stands; the modelled people on some rows stay.
