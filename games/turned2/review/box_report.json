@@ -1,5 +1,5 @@
 {
- "hash": "c6921b3cb4b51d12",
+ "hash": "ee0ffd8e8afb27e2",
  "date": "2026-12-28",
  "screens": [
   {
@@ -53,6 +53,12 @@
    "run": "phone 405x720"
   },
   {
+   "id": "city",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
    "id": "feed",
    "boxes": 0,
    "names": [],
@@ -131,6 +137,12 @@
    "run": "landscape 1280x720"
   },
   {
+   "id": "city",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
    "id": "feed",
    "boxes": 0,
    "names": [],
@@ -204,6 +216,12 @@
   },
   {
    "id": "notes",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "city",
    "boxes": 0,
    "names": [],
    "run": "PC 1540x720"
