@@ -4,6 +4,7 @@
   "store": {"enabled": true, "trial_days": 3, "promos": true},
   "featured": ["ink_ninja", "hover_duel", "bridge_master"],
   "starter": ["solitaire", "sudoku", "chess", "g2048", "wordle", "connect4"],
+  "core": [{"version": 4, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/core-v4.pck", "sha256": "3d66308ebc8a216d711b6a3f0cc4a8d2ef9fc040533354091a841740cfaf10ed", "size": 937992, "min_build": 78, "max_build": 78, "testers": false}],
   "categories": [
     {"name": "Puzzle & Board", "icon": "🧩", "name_es": "Puzzles y tablero", "games": [
       {"id": "chess", "desc": "Full chess against the computer, a friend on the same phone or someone online. Solve puzzles, play one move at a time with friends, and learn from the first moves to checkmate.", "desc_es": "Ajedrez completo contra la máquina, con un amigo en el mismo móvil o en línea. Resuelve problemas, juega por turnos con amigos y aprende desde los primeros movimientos hasta el jaque mate.", "tile_art": "res://media/hub/game_art/chess/tile.webp", "hero_art": "res://media/hub/game_art/chess/hero.webp", "family": "Board classics", "title": "Chess", "icon": "♟️", "title_es": "Ajedrez", "modes": "online,local,cpu", "board": "Wins", "skins": "classic,voodoo", "learn": ["logic"], "content": {"min_age": 3, "descriptors": ["online_interaction"], "notes": ""}, "category": "board", "tags": ["multiplayer", "online", "offline"], "added": "2026-09-30", "free": true},
