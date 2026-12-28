@@ -19918,6 +19918,7 @@
  "row|%d|%.2f|%s": null,
  "peak|%s|%d|%.0f|%.0f|%.2f|%d": null,
  "podium|%s|%d": null,
+ "neon|%d|%s": null,
  "rome|%s|%s": null,
  "toga%d": null,
  "insula%d": null,

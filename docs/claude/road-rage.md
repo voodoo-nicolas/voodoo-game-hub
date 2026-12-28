@@ -355,3 +355,21 @@ direction only (no names, logos or art of the games they come from).
   whistles; computed, its own random numbers). Nobody has listened to it yet (measured only: loudness, loop seam, 250-4000 Hz).
 - `road_rage_sounds.py <name> ...` makes only the files named: a full run changes every file's bytes when the encoder was updated.
 - Pictures: `shot_road_rage.gd` specs `N:5:mouthnear0`, `N:5:mouthnearout0` = a mouth from close by and low (the file is named `mouth0`).
+
+## The neon city rebuilt (2026-12-28, owner: "go over the graphics. make it better"; test v9.3)
+A round of pictures across the tracks showed the neon city (Neon Overpass, Midnight Express) far behind the rest: black boxes
+with four glowing bars over empty dark ground. Only that theme was changed.
+- **`road_rage_neon.gd`** (new): the land beside the road is a city on a grid, blocks of `CELL` 46 m with 9 m streets. A block
+  within `REACH` 135 m that is clear of road, shortcuts and reserved places gets one great tower (taller further from the road)
+  or up to four buildings; four kinds (`_building`). Turned only by quarter turns, so they stand square to the streets.
+- **Windows cost no triangles**: `TOWER_SHADER` works them out per pixel from the wall's own position (2.05 x 2.9 m in the
+  world, whatever the building's scale): lit and dark ones, whole lit floors, shop fronts with a sign band on the street floor,
+  far off the average glow instead of dots. A wall colour with alpha 0 carries no windows (ledges, roofs, masts): `_p()`.
+  Neon edges, roof signs and beacons are a second small mesh in the world's glow material. Skull mode: green and violet.
+- **Streets on the ground**: `GROUND_SHADER` kind 4 (same 46 m grid: change both together): kerb lamps, a dashed middle line,
+  car lights that drive (white one way, red the other), paving on the blocks. Not on the web build (quality 0), as kinds 1-3.
+- City ramps have a dashed line of light down the middle (`extras._cut_road`, outside the sewer).
+- Cost: Neon Overpass 45 ms a frame against 47 ms on Skyline Dash in the same run on this PC (`bench:3`, `bench:9`); about
+  137,000 triangles, as before.
+- Not changed: the Viral Lap's Ball Run stretch (theme "viral", its own bars), the far skyline ring, every other track.
+- Menu pictures of the two tracks rebaked (`tools/bake_road_rage.gd ... tracks:3-3 tracks:16-16`).

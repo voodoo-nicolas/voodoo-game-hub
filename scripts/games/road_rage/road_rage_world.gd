@@ -24,6 +24,7 @@ const Tunnels = preload("res://scripts/games/road_rage/road_rage_tunnels.gd")   
 const Peaks = preload("res://scripts/games/road_rage/road_rage_peaks.gd")       # mountains
 const Sights = preload("res://scripts/games/road_rage/road_rage_sights.gd")     # one great sight per country
 const Farm = preload("res://scripts/games/road_rage/road_rage_farm.gd")         # barns, mills, cows...
+const Neon = preload("res://scripts/games/road_rage/road_rage_neon.gd")      # the neon city's buildings
 const Ads = preload("res://scripts/games/road_rage/road_rage_ads.gd")           # billboards
 const Extras = preload("res://scripts/games/road_rage/road_rage_extras.gd")   # shortcuts, coins, checkpoints, slipstream, ghosts, trails
 
@@ -1386,30 +1387,9 @@ func _own_scenery(theme: String, rng: RandomNumberGenerator, dim: float, i0: int
 			Peaks.strew(self, "ice", 7.0, 9.0, 11, 0.6, 16.0, 60.0, 0.7, 1.5, dim, rng, 2, 11)
 			Peaks.strew(self, "polar", 58.0, 62.0, 19, 0.8, 34.0, 150.0, 0.75, 1.5, dim, rng, 3)
 		"city":
-			var tower := new_st()
-			var lights := new_st()
-			box(tower, at(0, 5, 0), Vector3(10, 10, 10), Color("1c2038"))
-			for fl in 4:
-				for face in 4:
-					var b := Basis(Vector3.UP, face * PI / 2.0)
-					var wc: Color = [Color("ffd86b"), Color("6be3ff"), Color("ff6bd0"), Color("b8ff6b")][(fl + face) % 4]
-					if _voodoo():
-						wc = Color("39ff14") if (fl + face) % 2 == 0 else Color("b48cff")
-					box(lights, Transform3D(b, b * Vector3(0, 1.6 + fl * 2.2, 5.03)), Vector3(8.0, 0.7, 0.05), wc)
-			# floors, a roof ledge, a tank, a mast with a lamp, and a tall sign down one corner
-			for fl in 5:
-				box(tower, at(0, 0.5 + fl * 2.2, 0), Vector3(10.3, 0.22, 10.3), Color("2c3154"))
-			box(tower, at(0, 10.2, 0), Vector3(10.6, 0.5, 10.6), Color("343a62"))
-			box(tower, at(-2.0, 10.9, 1.5), Vector3(3.0, 1.2, 2.4), Color("262b48"))
-			cyl(tower, at(2.4, 10.4, -1.8), 1.1, 1.1, 1.7, Color("3a3f60"), 8)
-			cyl(tower, at(0.4, 10.4, 0), 0.12, 0.04, 5.0, Color("4a5078"), 4)
-			ball(lights, at(0.4, 15.4, 0), 0.22, Color("ff3a4a"), 5, 3)
-			for face in 2:
-				var sb := Basis(Vector3.UP, face * PI)
-				box(tower, Transform3D(sb, sb * Vector3(5.6, 5.6, 4.2)), Vector3(1.3, 7.0, 0.3), Color("0f1226"))
-				for k in 5:
-					box(lights, Transform3D(sb, sb * Vector3(5.6, 3.2 + k * 1.2, 4.38)), Vector3(0.9, 0.8, 0.05), ([Color("ff3fa4"), Color("29d9ff")][face] as Color) if not _voodoo() else Color("39ff14"))
-			_scatter(tower, lights, 3, 0.8, 17.0, 90.0, 1.0, 2.2, "floor", rng, true, i0, i1)
+			# blocks of buildings on a street grid, windows and shop fronts worked out per pixel (road_rage_neon.gd).
+			# (until 2026-12-28: one dark 10 m box with four glowing bars, strewn at random and stretched)
+			Neon.scenery(self, rng, i0, i1)
 			var lamp := new_st()
 			var bulb := new_st()
 			cyl(lamp, at(0, 0, 0), 0.15, 0.12, 6.0, Color("3a3d55"), 5)

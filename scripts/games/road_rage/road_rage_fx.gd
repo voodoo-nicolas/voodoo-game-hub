@@ -73,7 +73,7 @@ render_mode cull_disabled, diffuse_burley, specular_disabled;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 mask = vec3(1.0, 0.0, 0.0);
 uniform float strength = 0.5;
-uniform int kind = 0;          // 1 sand, 2 grass, 3 snow, 0 bare
+uniform int kind = 0;          // 1 sand, 2 grass, 3 snow, 4 city streets, 0 bare
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec2 at;
 void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
@@ -111,11 +111,38 @@ void fragment() {
 			float d2 = length((q - vec2(0.03, 0.04)) * vec2(1.0, 1.4));
 			col *= 1.0 - 0.35 * near * on * (1.0 - smoothstep(size * 0.8, size * 1.2, d2));
 			col = mix(col, col * mix(vec3(0.62, 0.58, 0.55), vec3(1.16), r.z), near * on * (1.0 - smoothstep(size * 0.8, size, d1)));
-		} else {
+		} else if (kind == 3) {
 			float wave = sin(at.x * 1.7 + at.y * 0.9 + 6.0 * mid.g);
 			col *= 1.0 + near * 0.035 * wave;
 			col += near * 0.35 * step(0.9, fract(r.x * 7.3 + r.y * 3.1)) * (1.0 - smoothstep(0.02, 0.05, length(q)));
 		}
+	}
+	if (kind == 4) {
+		// the neon city (2026-12-28): streets between blocks of 46 m (the grid road_rage_neon.gd builds on), with lamps
+		// along the kerbs, a dashed middle line and the lights of cars: white one way, red the other
+		vec2 c = (fract(at / 46.0) - 0.5) * 46.0;
+		vec2 a = abs(c);
+		float street = smoothstep(18.3, 18.7, max(a.x, a.y));
+		float fine_ = 1.0 - smoothstep(0.25, 1.1, px);            // far off the small lights melt into a faint glow
+		col = mix(col * 1.35, col * 0.7, street);
+		col *= 1.0 - 0.25 * (1.0 - street) * step(0.93, max(fract(at.x / 4.6), fract(at.y / 4.6))) * near;      // paving slabs
+		bool along_x = a.y > a.x;
+		float s = along_x ? at.x : at.y;
+		float o = (along_x ? a.y : a.x) - 23.0;                   // across: -4.5 at the kerb, 0 in the middle
+		float side = along_x ? sign(c.y) : sign(c.x);
+		float id = along_x ? floor(at.y / 46.0 + 0.5) : floor(at.x / 46.0 + 0.5) + 31.0;
+		vec3 glow = vec3(0.0);
+		glow += vec3(0.5, 0.45, 0.3) * 0.22 * step(0.5, fract(s / 6.0)) * (1.0 - smoothstep(0.07, 0.2, abs(o)));
+		vec2 lamp = vec2((fract(s / 15.333) - 0.5) * 15.333, o + 4.1);
+		glow += vec3(1.0, 0.72, 0.38) * 0.3 * exp(-dot(lamp, lamp) / 7.0);
+		float r1 = fract(sin(id * 12.9898) * 43758.5453);
+		float run = s * side - TIME * (8.0 + 6.0 * r1) + r1 * 90.0;
+		float car = floor(run / 24.0);
+		float there = step(0.4, fract(sin(car * 78.233 + id * 3.7) * 43758.5453));
+		float body = 1.0 - smoothstep(0.3, 2.8, fract(run / 24.0) * 24.0);
+		float lane = 1.0 - smoothstep(0.35, 0.8, abs(o + 2.2));
+		glow += (side > 0.0 ? vec3(1.0, 0.95, 0.75) : vec3(1.0, 0.12, 0.08)) * 0.9 * body * lane * there;
+		EMISSION = street * (glow * fine_ + vec3(0.16, 0.10, 0.24) * 0.12 * (1.0 - fine_));
 	}
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
@@ -195,7 +222,7 @@ static func ground_material(w, tint: Color) -> Material:
 	var bare: bool = theme in ["city", "newyork", "lava", "viral"]
 	m.set_shader_parameter("mask", Vector3(0, 0, 1) if sand else (Vector3(0.4, 0.3, 0.3) if bare else Vector3(1, 0, 0)))
 	if w.quality > 0:
-		m.set_shader_parameter("kind", 3 if theme == "snow" else (1 if theme in ["desert", "egypt", "tropical"] else (2 if theme in ["meadow", "mountain", "france", "japan", "rome"] else 0)))
+		m.set_shader_parameter("kind", 4 if theme == "city" else 3 if theme == "snow" else (1 if theme in ["desert", "egypt", "tropical"] else (2 if theme in ["meadow", "mountain", "france", "japan", "rome"] else 0)))
 	m.set_shader_parameter("strength", 0.16 if theme == "snow" else (0.15 if sand else (0.35 if bare else 0.75)))
 	return m
 
