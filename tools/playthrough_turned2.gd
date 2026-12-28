@@ -1087,7 +1087,7 @@ func _roam() -> bool:
 	if not await use("notice_board") or not await _scene("q_letters", [], [0]):
 		return false
 	for q in [["grinder", "q_letter_grinder"], ["flowers", "q_letter_flowers"]]:
-		if not await _meet(q[0]) or not await _scene(q[1], [], [0]):
+		if not await _in_hours(q[0]) or not await _meet(q[0]) or not await _scene(q[1], [], [0]):
 			return false
 	if not await use("tower_door") or not await _scene("q_letter_tower", ["sQ1_14"], [0]):
 		return false
@@ -1106,6 +1106,53 @@ func _roam() -> bool:
 	state("two finds")
 	if not await use("house_door") or not await _there("house") or not await until(func(): return in_play("house"), 8.0):
 		return false
+	return true
+
+## People have hours: whoever has gone home is there again tomorrow. She sleeps in her own bed until then, as a player would.
+func _in_hours(id: String) -> bool:
+	var folk = world.act2.city.folk
+	if folk.at_post(id) and not await walk(world.area.spots[id][0], 2.2):      # (they may leave while she is on her way)
+		await fail("cannot walk to where %s stands" % id)
+		return false
+	if folk.at_post(id):
+		return true
+	state("%s has gone home" % id)
+	if not await use("house_door") or not await _there("house") or not await until(func(): return in_play("house"), 8.0):
+		return false
+	step(1.0)
+	if not await use("bed") or not await _scene("bed", ["sY_38"]):
+		return false
+	if not await until(func(): return in_play("house"), 16.0) or absf(world.clock.hour - 8.0) > 0.5:
+		await fail("she does not wake at eight (%.2f)" % world.clock.hour)
+		return false
+	step(1.0)
+	state("a new day")
+	if world.engine.dose_due() and world.act2.fight():           # the door reminds her once; she does as it says
+		if not await use("front_door"):
+			return false
+		step(1.0)
+		if world.area.id != "house" or world.mode != "play" or not await use("table"):
+			await fail("the door does not remind her of the dose")
+			return false
+		step(3.0)
+		if world.engine.dose_due():
+			await fail("the dose is still due")
+			return false
+		state("the dose")
+	if not await use("front_door") or not await _there("street") or not await until(func(): return in_play("street"), 8.0):
+		return false
+	if not await walk(world.area.spots[id][0], 2.2):
+		await fail("cannot walk to where %s stands" % id)
+		return false
+	for i in 200:                                                # (60 s are an hour)
+		if folk.at_post(id):
+			break
+		step(2.0)
+		await process_frame
+	if not folk.at_post(id):
+		await fail("%s does not come to work (%.2f)" % [id, world.clock.hour])
+		return false
+	step(1.0)
 	return true
 
 func _roam_fed() -> bool:
