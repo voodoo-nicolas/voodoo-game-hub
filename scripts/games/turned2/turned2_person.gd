@@ -9,15 +9,21 @@ extends Node3D
 
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 const DIR := "res://games/turned2/people/"
-const WOMEN := ["you", "you_coat", "parasol", "maid", "widow"]
+const WOMEN := ["you", "you_coat", "parasol", "maid", "widow", "healer", "grey", "flowers", "washer"]
 const HAIR := {"you": Color(0.30, 0.142, 0.078), "you_coat": Color(0.30, 0.142, 0.078), "tavernkeep": Color(0.20, 0.10, 0.05), "vendor": Color(0.16, 0.10, 0.06),
 	"coachman": Color(0.12, 0.10, 0.09), "shopkeeper": Color(0.30, 0.28, 0.26), "owner": Color(0.30, 0.28, 0.26), "docker": Color(0.09, 0.07, 0.06),
 	"parasol": Color(0.32, 0.20, 0.09), "maid": Color(0.14, 0.09, 0.06), "widow": Color(0.18, 0.17, 0.17), "witness": Color(0.13, 0.085, 0.05), "patron1": Color(0.17, 0.12, 0.07),
-	"oldman": Color(0.62, 0.61, 0.58), "hunter": Color(0.10, 0.065, 0.04)}
+	"oldman": Color(0.62, 0.61, 0.58), "hunter": Color(0.10, 0.065, 0.04),
+	"healer": Color(0.33, 0.28, 0.24), "clerk": Color(0.42, 0.40, 0.37), "thin": Color(0.36, 0.31, 0.24), "grey": Color(0.60, 0.60, 0.60), "soldier": Color(0.52, 0.51, 0.49),
+	"nightwatch": Color(0.24, 0.17, 0.11), "silver": Color(0.09, 0.08, 0.08),
+	"boy": Color(0.36, 0.22, 0.10), "grinder": Color(0.50, 0.48, 0.45), "flowers": Color(0.40, 0.18, 0.08), "baker": Color(0.30, 0.19, 0.10), "washer": Color(0.30, 0.22, 0.13)}
 const TONE := {"docker": Color(0.86, 0.80, 0.76), "vendor": Color(0.98, 0.90, 0.86), "coachman": Color(0.97, 0.88, 0.84), "tavernkeep": Color(1.0, 0.89, 0.85),
-	"oldman": Color(0.97, 0.93, 0.89), "hunter": Color(0.90, 0.90, 0.90)}
+	"oldman": Color(0.97, 0.93, 0.89), "hunter": Color(0.90, 0.90, 0.90), "healer": Color(0.96, 0.88, 0.83), "clerk": Color(0.98, 0.93, 0.88), "nightwatch": Color(0.99, 0.90, 0.85), "grinder": Color(0.90, 0.82, 0.76), "flowers": Color(1.0, 0.90, 0.86), "baker": Color(1.0, 0.90, 0.86)}
+const PALE := {"watcher": 0.35, "thin": 0.60, "grey": 0.66, "soldier": 0.55, "silver": 0.18}      # how little blood there is in a face
+const BUILT := {"thin": 0.93, "grey": 0.94, "clerk": 0.96}                                       # narrower than the others
 const TALL := {"you": 0.965, "you_coat": 0.965, "newspaper": 0.985, "witness": 0.97, "shopkeeper": 0.96, "owner": 0.96, "maid": 0.95, "widow": 0.94, "parasol": 0.98, "docker": 1.03, "coachman": 1.02,
-	"oldman": 0.985, "hunter": 1.02}
+	"oldman": 0.985, "hunter": 1.02, "healer": 0.955, "clerk": 0.965, "thin": 1.02, "grey": 0.955, "soldier": 0.99, "nightwatch": 0.98,
+	"boy": 0.74, "grinder": 0.95, "flowers": 0.95, "baker": 0.99, "washer": 0.96}
 
 signal stepped
 
@@ -66,7 +72,7 @@ func set_up(p_id: String, lv: int, mats: Mats) -> void:
 	skin.set_shader_parameter("tex", load(DIR + "tex/skin_%s.webp" % ("f" if fem else "m")))
 	skin.set_shader_parameter("nrm", load(DIR + "tex/skin_%s_n.webp" % ("f" if fem else "m")))
 	skin.set_shader_parameter("tone", TONE.get(id, Color(1.0, 0.94, 0.91)))
-	skin.set_shader_parameter("pale", 0.62 if id.begins_with("you") else (0.35 if id == "watcher" else 0.05))
+	skin.set_shader_parameter("pale", 0.62 if id.begins_with("you") else float(PALE.get(id, 0.05)))
 	hair = mats.make(Mats.HAIR)
 	hair.set_shader_parameter("tex", load(DIR + "tex/%s.webp" % h))
 	hair.set_shader_parameter("nrm", load(DIR + "tex/%s_n.webp" % h))
@@ -78,7 +84,7 @@ func set_up(p_id: String, lv: int, mats: Mats) -> void:
 	eye.set_shader_parameter("tex", load(DIR + "tex/eye.webp"))
 	_lv = lv
 	_dress(body, {"skin": skin, "hair": hair, "cloth": cloth, "eyes": eye})
-	_root.scale = Vector3.ONE * float(TALL.get(id, 1.0))
+	_root.scale = Vector3(float(BUILT.get(id, 1.0)), 1.0, float(BUILT.get(id, 1.0))) * float(TALL.get(id, 1.0))
 	ap = AnimationPlayer.new()
 	_root.add_child(ap)
 	ap.root_node = ap.get_path_to(skel.get_parent())
@@ -90,6 +96,27 @@ func set_up(p_id: String, lv: int, mats: Mats) -> void:
 	skel.add_child(_mod)
 	play(idle_clip, 0.0)
 	ap.seek(randf() * 2.0, true)
+	_thrift = lv <= 1 and not id.begins_with("you")
+	if _thrift:
+		ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+
+## On the two low levels somebody far off moves in fewer pictures a second, and somebody not to be seen not at all: seven people in a
+## market cost a slow PC a fifth of its time.
+var _thrift := false
+var _due := 0.0
+var _far := false                # too far for a shadow of their own (level 0)
+func _move_on(dt: float, p: Vector3) -> void:
+	_due += dt
+	var cam := get_viewport().get_camera_3d()
+	var d := 0.0 if cam == null else p.distance_to(cam.global_position)
+	if d < 10.0 or _due > (0.045 if d < 18.0 else 0.085):
+		ap.advance(_due)
+		_due = 0.0
+	if level == 0 and _far != (d > (12.0 if _far else 13.5)):
+		_far = not _far
+		if not ghosted:
+			for mi in _find_meshes(_root):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if _far else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 var _lv := 2                   # the picture level she or he was made for
 func _dress(mi: MeshInstance3D, by: Dictionary) -> void:
@@ -153,6 +180,7 @@ var frozen := false              # lying still: nothing starts her clip again
 # somebody hurt, on his back against something (the wounded man)
 var propped := 0.0               # 0 flat ... 1 half sitting
 var gasp := 0.0                  # 1 he fights for breath, 0 he has stopped
+var gasp_rate := 2.9             # how fast (radians a second; somebody who sleeps: 1.25)
 var nod := Vector3.ZERO          # how his head hangs: x forward, y to his left, z aside
 var nod_to := Vector3.ZERO
 var real := {}                   # bone -> its pose with all that added (for bone() and on_body())
@@ -195,8 +223,9 @@ func drop(hand: String) -> void:
 		held[hand].queue_free()
 		held.erase(hand)
 
-## The hand goes to a point in the person's own space (k 0..1 eased in; null lets go).
-func reach(hand: String, at: Variant, time: float = 0.45) -> void:
+## The hand goes to a point in the person's own space (k 0..1 eased in; null lets go). With `palm` (the way the open
+## hand looks) and `fingers` (the way they point) it is the palm that comes to lie there, turned like that.
+func reach(hand: String, at: Variant, time: float = 0.45, palm := Vector3.ZERO, fingers := Vector3.ZERO) -> void:
 	if at == null:
 		if _reach.has(hand):
 			_reach[hand].want = 0.0
@@ -205,9 +234,33 @@ func reach(hand: String, at: Variant, time: float = 0.45) -> void:
 	if r.k < 0.02:
 		r.at = at
 	r.to = at
+	if palm != Vector3.ZERO:
+		var fresh: bool = r.k < 0.02 or not r.has("palm")
+		r.palm_to = palm.normalized()
+		r.fingers_to = (fingers - palm * fingers.dot(palm) / palm.length_squared()).normalized()
+		if fresh:
+			r.palm = r.palm_to
+			r.fingers = r.fingers_to
+	else:
+		r.erase("palm")
 	r.want = 1.0
 	r.rate = 1.0 / maxf(time, 0.05)
 	_reach[hand] = r
+
+## Her own face and neck: [hand, bone, the point on the resting body, the way the palm looks, the way the fingers point].
+const FACE_AND_NECK := {
+	"brow": ["hand_r", "Head", Vector3(-0.030, 1.700, 0.100), Vector3(0.15, -0.10, -1.0), Vector3(0.80, 0.60, 0.0)],
+	"eyes": ["hand_r", "Head", Vector3(-0.028, 1.650, 0.108), Vector3(0.12, 0.0, -1.0), Vector3(0.62, 0.78, 0.0)],
+	"eyes2": ["hand_r", "Head", Vector3(-0.004, 1.628, 0.116), Vector3(0.05, 0.10, -1.0), Vector3(0.55, 0.83, 0.0)],
+	"cheek": ["hand_r", "Head", Vector3(-0.062, 1.590, 0.070), Vector3(0.62, 0.05, -0.78), Vector3(0.22, 0.95, 0.10)],
+	"mouth": ["hand_r", "Head", Vector3(0.004, 1.578, 0.106), Vector3(0.05, 0.0, -1.0), Vector3(0.84, 0.54, 0.0)],
+	"neck": ["hand_r", "neck_01", Vector3(0.050, 1.486, 0.026), Vector3(-0.52, 0.05, -0.85), Vector3(0.80, 0.34, -0.48)],
+	"neck_l": ["hand_l", "neck_01", Vector3(0.078, 1.492, 0.010), Vector3(-0.86, 0.0, -0.50), Vector3(-0.22, 0.72, -0.62)],
+}
+
+func touch_self(what: String, time: float = 0.45) -> void:
+	var w: Array = FACE_AND_NECK[what]
+	reach(w[0], global_transform.affine_inverse() * on_body(w[1], w[2]), time, w[3], w[4])
 
 func burn(k: float) -> void:
 	for m in [skin, cloth]:
@@ -234,6 +287,11 @@ func _process(dt: float) -> void:
 	if skel == null or dt <= 0.0:
 		return
 	var p := global_position
+	if _thrift:
+		if not is_visible_in_tree():
+			_last = p
+			return
+		_move_on(dt, p)
 	if _last == Vector3.INF or p.distance_squared_to(_last) > 9.0:
 		_last = p
 	var v := (p - _last) / dt
@@ -252,9 +310,14 @@ func _process(dt: float) -> void:
 		var r: Dictionary = _reach[h]
 		r.k = move_toward(r.k, r.want, dt * float(r.get("rate", 2.5)))
 		r.at = (r.at as Vector3).lerp(r.get("to", r.at), clampf(dt * 7.0, 0.0, 1.0))
+		if r.has("palm"):
+			r.palm = (r.palm as Vector3).lerp(r.palm_to, clampf(dt * 7.0, 0.0, 1.0)).normalized()
+			r.fingers = (r.fingers as Vector3).lerp(r.fingers_to, clampf(dt * 7.0, 0.0, 1.0)).normalized()
 	if propped > 0.0:
 		_gasp_t += dt
 		nod = nod.lerp(nod_to, clampf(dt * 1.6, 0.0, 1.0))
+	elif nod != nod_to:                                      # somebody who stands and bows, or nods
+		nod = nod.lerp(nod_to, clampf(dt * 3.0, 0.0, 1.0)) if nod.distance_to(nod_to) > 0.004 else nod_to
 	# turn the head
 	var yaw := 0.0
 	var pitch := 0.0
@@ -313,18 +376,22 @@ class Pose extends SkeletonModifier3D:
 			_turn(s, "spine_02", Vector3(0.16, 0, -sin(t) * 0.05) * who.hobble)
 			_turn(s, "Head", Vector3(0.14, 0, 0) * who.hobble)
 		if who.propped > 0.01:
-			var br: float = sin(who._gasp_t * 2.9) * 0.040 * who.gasp
+			var br: float = sin(who._gasp_t * who.gasp_rate) * 0.040 * who.gasp
 			_turn(s, "spine_01", Vector3(0.44 + br * 0.5, 0, 0) * who.propped)
 			_turn(s, "spine_02", Vector3(0.26 + br, 0, 0) * who.propped)
 			_turn(s, "spine_03", Vector3(0.12 - br * 0.5, 0, 0) * who.propped)
 			_turn(s, "neck_01", who.nod * 0.4)
 			_turn(s, "Head", who.nod * 0.6)
+		elif who.nod != Vector3.ZERO:
+			_turn(s, "spine_02", who.nod * 0.45)
+			_turn(s, "neck_01", who.nod * 0.30)
+			_turn(s, "Head", who.nod * 0.45)
 		for h in who._reach:
 			var r: Dictionary = who._reach[h]
 			if r.k > 0.005:
 				_arm(s, str(h), r)
 		if who.propped > 0.01:
-			for b in ["Head", "spine_02", "spine_03", "hand_r", "hand_l"]:
+			for b in ["Head", "neck_01", "spine_02", "spine_03", "hand_r", "hand_l"]:
 				who.real[b] = s.get_bone_global_pose(s.find_bone(b))
 
 	## Turns a bone round the figure's own axes (x = nod, y = left/right, z = lean).
@@ -351,6 +418,9 @@ class Pose extends SkeletonModifier3D:
 		var sc: float = who._root.scale.x
 		var aim: Vector3 = (r.at as Vector3) / sc
 		var kk: float = smoothstep(0.0, 1.0, r.k)
+		if r.has("palm"):                                   # the wrist: behind the palm, a little off the skin
+			var span := gc.origin.distance_to(s.get_bone_global_pose(s.find_bone("middle_01" + side)).origin)
+			aim -= (r.fingers as Vector3) * span * 0.85 + (r.palm as Vector3) * 0.022
 		var t := gc.origin.lerp(aim, kk)
 		var l1 := ga.origin.distance_to(gb.origin)
 		var l2 := gb.origin.distance_to(gc.origin)
@@ -371,3 +441,27 @@ class Pose extends SkeletonModifier3D:
 		var q2 := Quaternion((gc.origin - gb.origin).normalized(), (end - gb.origin).normalized())
 		gb.basis = Basis(q2) * gb.basis
 		s.set_bone_global_pose(b, gb)
+		if not r.has("palm"):
+			return
+		# the hand turns; the forearm takes half of the twist, as arms do
+		var q3 := _to_palm(s, c, side, r)
+		var axis := (end - el).normalized()
+		var twist := wrapf(2.0 * atan2(Vector3(q3.x, q3.y, q3.z).dot(axis), q3.w), -PI, PI)
+		gb.basis = Basis(axis, twist * 0.5 * kk) * gb.basis
+		s.set_bone_global_pose(b, gb)
+		q3 = _to_palm(s, c, side, r)
+		gc = s.get_bone_global_pose(c)
+		gc.basis = Basis(Quaternion.IDENTITY.slerp(q3, kk)) * gc.basis
+		s.set_bone_global_pose(c, gc)
+
+	## The turn from how the hand is held now to how it should be.
+	func _to_palm(s: Skeleton3D, c: int, side: String, r: Dictionary) -> Quaternion:
+		var o := s.get_bone_global_pose(c).origin
+		var f := (s.get_bone_global_pose(s.find_bone("middle_01" + side)).origin - o).normalized()
+		var t := s.get_bone_global_pose(s.find_bone("index_01" + side)).origin - s.get_bone_global_pose(s.find_bone("pinky_01" + side)).origin
+		var n := (t.cross(f) if side == "_r" else f.cross(t)).normalized()
+		var now := Basis(f, n, f.cross(n))
+		var fd: Vector3 = r.fingers
+		var nd: Vector3 = (r.palm as Vector3) - fd * fd.dot(r.palm)
+		nd = nd.normalized()
+		return Quaternion((Basis(fd, nd, fd.cross(nd)) * now.inverse()).orthonormalized())

@@ -6,12 +6,16 @@
     "watch": {"art": "CD-05", "kind": "object"},
     "watch_broken": {"art": "CD-07", "kind": "object"},
     "list": {"art": "CD-08", "kind": "paper", "ink": "dark", "text_rect": [0.24, 0.16, 0.52, 0.62], "text_angle": -3.0},
-    "list_crossed": {"art": "CD-08", "kind": "paper", "ink": "dark", "text_rect": [0.24, 0.16, 0.52, 0.62], "text_angle": -3.0, "strike": 1}
+    "list_crossed": {"art": "CD-08", "kind": "paper", "ink": "dark", "text_rect": [0.24, 0.16, 0.52, 0.62], "text_angle": -3.0, "strike": 1},
+    "list_two": {"art": "CD-08", "kind": "paper", "ink": "dark", "text_rect": [0.24, 0.16, 0.52, 0.62], "text_angle": -3.0, "strike": [0, 1]},
+    "list_five": {"art": "CD-08", "kind": "paper", "ink": "dark", "text_rect": [0.24, 0.16, 0.52, 0.62], "text_angle": -3.0, "strike": [0, 1, 2, 3, 5]}
   },
   "items": {
     "matches": "matches",
     "note": "note",
     "list": [
+      {"when": ["flag:list_five"], "card": "list_five"},
+      {"when": ["dose:aloe"], "card": "list_two"},
       {"when": ["flag:list_crossed"], "card": "list_crossed"},
       {"card": "list"}
     ],

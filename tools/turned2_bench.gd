@@ -65,12 +65,15 @@ const SHOTS := {
 		["table", Vector3(3.2, 1.45, 3.3), Vector3(2.4, 0.7, 2.1), 50], ["wall", Vector3(3.4, 1.5, 3.0), Vector3(6.4, 1.4, 3.7), 60], ["door", Vector3(3.6, 1.6, 1.6), Vector3(3.1, 1.2, 5.2), 66], ["roof", Vector3(4.4, 1.3, 3.6), Vector3(4.2, 2.3, 1.6), 60]],
 	"greenhouse": [["in", Vector3(3.5, 1.62, 0.9), Vector3(3.5, 1.4, 9.0), 72], ["mid", Vector3(3.5, 1.62, 6.4), Vector3(3.4, 0.6, 12.0), 66], ["him", Vector3(4.6, 1.3, 10.2), Vector3(3.2, 0.4, 11.9), 60],
 		["aloe", Vector3(3.5, 0.9, 11.5), Vector3(3.14, 0.35, 12.5), 44], ["back", Vector3(3.8, 1.6, 12.9), Vector3(3.4, 1.6, 0.5), 72], ["up", Vector3(3.5, 1.4, 5.0), Vector3(3.5, 4.4, 9.5), 72]],
-	"house": [["bed", Vector3(5.2, 1.6, 4.8), Vector3(1.2, 0.8, 1.2), 72], ["window", Vector3(0.6, 1.6, 4.6), Vector3(4.6, 1.2, 0.6), 72], ["landing", Vector3(6.2, 1.6, 4.7), Vector3(9.0, 1.0, 1.0), 72], ["bath", Vector3(10.2, 1.6, 4.8), Vector3(12.8, 1.0, 1.0), 72]],
-	"house_down": [["parlour", Vector3(5.6, 1.6, 5.6), Vector3(1.4, 0.9, 1.2), 72], ["parlour2", Vector3(0.5, 1.6, 0.8), Vector3(4.6, 0.9, 4.6), 72], ["hall", Vector3(8.2, 1.6, 5.6), Vector3(8.2, 1.2, 0.5), 72], ["kitchen", Vector3(10.7, 1.6, 5.5), Vector3(14.6, 0.9, 1.0), 72], ["stairs", Vector3(8.0, 1.6, 4.2), Vector3(9.3, 0.9, 1.0), 60]],
+	"house": [["bed", Vector3(5.2, 1.6, 4.8), Vector3(1.2, 0.8, 1.2), 72], ["window", Vector3(0.6, 1.6, 4.6), Vector3(4.6, 1.2, 0.6), 72], ["landing", Vector3(6.2, 1.6, 4.7), Vector3(9.0, 1.0, 1.0), 72], ["bath", Vector3(10.2, 1.6, 4.8), Vector3(12.8, 1.0, 1.0), 72],
+		["parlour", Vector3(5.6, -1.84, 5.6), Vector3(1.4, -2.54, 1.2), 72], ["parlour2", Vector3(0.5, -1.84, 0.8), Vector3(4.6, -2.54, 4.6), 72], ["hall", Vector3(8.2, -1.84, 5.6), Vector3(8.2, -2.24, 0.5), 72], ["kitchen", Vector3(10.7, -1.84, 5.5), Vector3(14.6, -2.54, 1.0), 72], ["stairs", Vector3(8.0, -1.84, 4.2), Vector3(9.3, -2.54, 1.0), 66],
+		["up", Vector3(7.0, -1.74, 4.6), Vector3(8.6, -1.74, 0.4), 66], ["foot", Vector3(8.6, -1.84, 3.4), Vector3(9.5, -2.44, 0.6), 66], ["corner", Vector3(9.5, -1.0, 0.6), Vector3(6.4, 0.9, 0.7), 66], ["top", Vector3(5.6, 1.7, 0.75), Vector3(9.4, -1.6, 0.65), 66], ["over", Vector3(6.3, 1.7, 2.6), Vector3(9.0, -2.0, 0.6), 66]],
 	"bar": [["door", Vector3(1.0, 1.65, 6.8), Vector3(8.0, 1.0, 1.5), 72], ["counter", Vector3(9.0, 1.6, 5.2), Vector3(4.0, 1.2, 0.6), 66]],
 	"cigar_shop": [["shop", Vector3(1.0, 1.65, 5.6), Vector3(6.0, 1.0, 1.0), 72], ["store", Vector3(9.4, 1.6, 4.8), Vector3(12.0, 0.8, 1.2), 72]],
 	"bakery": [["shop", Vector3(1.0, 1.65, 5.4), Vector3(5.5, 1.0, 0.8), 72]],
 	"street": [["home", Vector3(1.0, 1.75, 1.2), Vector3(12.0, 2.4, -4.6), 66], ["bakery", Vector3(20.0, 1.7, 1.5), Vector3(28.0, 1.8, -5.0), 66], ["lane", Vector3(31.9, 1.7, -4.6), Vector3(31.9, 1.4, -14.0), 66], ["pub", Vector3(50.5, 1.7, 1.6), Vector3(58.0, 2.0, -5.0), 66], ["alley", Vector3(74.7, 1.7, -4.6), Vector3(74.7, 1.6, -18.0), 66], ["south", Vector3(24.0, 1.7, -2.0), Vector3(42.0, 2.6, 6.0), 66], ["square", Vector3(90.0, 1.9, 3.5), Vector3(106.0, 4.0, -8.0), 72], ["square2", Vector3(119.0, 1.9, 12.5), Vector3(98.0, 3.0, -4.0), 72], ["over", Vector3(-16.0, 34.0, 34.0), Vector3(48.0, 0.0, -4.0), 60],
+		["mk_over", Vector3(-7, 34, 58), Vector3(-30, 0, 24), 62], ["mk_arch", Vector3(5.0, 1.75, 0.6), Vector3(-3.0, 2.6, 0.0), 66], ["mk_bend", Vector3(-4.0, 1.7, 0.2), Vector3(-12.0, 1.8, 0.6), 72], ["mk_out", Vector3(-10.0, 1.7, 4.0), Vector3(-12.0, 2.4, 16.0), 72],
+		["mk_in", Vector3(-10.5, 1.75, 14.6), Vector3(-34.0, 4.6, 26.0), 72], ["mk_hall", Vector3(-13.6, 1.75, 26.4), Vector3(-30.0, 2.4, 26.6), 72], ["mk_tower", Vector3(-31.5, 1.8, 35.4), Vector3(-44.0, 9.0, 24.0), 72], ["mk_theatre", Vector3(-38.0, 1.8, 36.8), Vector3(-52.0, 4.0, 34.4), 66], ["mk_quay", Vector3(-44.0, 1.8, 39.6), Vector3(-14.0, 1.4, 45.0), 66], ["mk_north", Vector3(-22.0, 1.75, 20.4), Vector3(-36.0, 3.6, 12.0), 70], ["mk_cab", Vector3(-15.0, 1.75, 38.0), Vector3(-5.0, 3.0, 26.0), 70],
 		["pk_over", Vector3(41, 34, 8), Vector3(41, 0, 25), 60], ["pk_gate", Vector3(39.3, 1.72, 2.6), Vector3(41.6, 1.3, 6.0), 60], ["pk_rail", Vector3(35.9, 1.45, 4.0), Vector3(34.6, 0.75, 5.9), 44], ["pk_in", Vector3(34.4, 1.75, 6.9), Vector3(38.5, 1.2, 14.0), 72],
 		["pk_bench", Vector3(35.6, 1.55, 12.2), Vector3(36.6, 0.5, 14.3), 50], ["pk_house", Vector3(40.0, 1.75, 13.8), Vector3(41.4, 1.8, 22.0), 62], ["pk_door", Vector3(40.4, 1.7, 18.6), Vector3(41.4, 1.3, 22.0), 60], ["pk_back", Vector3(41.3, 1.7, 20.4), Vector3(38.5, 1.6, 6.0), 72]],
 	"harbor": [["quay", Vector3(1.0, 1.7, 0.8), Vector3(14.0, 1.8, 0.0), 66], ["ships", Vector3(20.0, 1.7, -2.0), Vector3(30.0, 2.6, 10.0), 66], ["customs", Vector3(32.0, 1.7, 2.6), Vector3(44.0, 3.0, -6.0), 66], ["shop", Vector3(83.0, 1.7, 1.0), Vector3(90.0, 1.8, -6.0), 66], ["over", Vector3(-10.0, 26.0, 30.0), Vector3(40.0, 0.0, -2.0), 60]],
@@ -116,6 +119,7 @@ func _area(spec: String) -> void:
 	var a := Area.new()
 	var plan: Object = (Town if id in ["street", "harbor", "night_road"] else (Act2Rooms if id in ["priest_house", "greenhouse"] else Rooms)).new()
 	plan.plan(a, id)
+	a.planner = plan
 	var t1 := Time.get_ticks_msec()
 	a.finish(mats, load("res://games/turned2/art/title.ttf") if ResourceLoader.exists("res://games/turned2/art/title.ttf") else ThemeDB.fallback_font)
 	stage.add_child(a)
@@ -132,6 +136,7 @@ func _area(spec: String) -> void:
 		var i := 0
 		for q in SHOTS[id]:
 			if only.is_empty() or str(i) in only:
+				a.seen_from(q[1])
 				await shoot(id + "_" + time + "_" + str(q[0]), q[1], q[2], q[3], 6)
 				print("   draws ", RenderingServer.viewport_get_render_info(view.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.viewport_get_render_info(view.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
 			i += 1
@@ -194,6 +199,27 @@ func _street() -> void:
 	look.set_time(0.4, 1.0, 0.0, Vector3(0.93, 0.16, 0.30).normalized(), night)
 	await shoot("street_dusk", Vector3(-9.0, 1.7, 1.4), Vector3(10.0, 2.2, -2.0), 62)
 
+## Her hands on her face and her neck, sitting on the bed: [name, hand, where (rest body: bone + point), palm, fingers].
+func _hands() -> void:
+	look.set_area({"indoor": true, "ambient": Color("b8b4a8"), "amb": 0.9})
+	look.set_lamps([], 0)
+	look.set_time(1.0, 0.0, 0.0, Vector3(-0.35, 0.60, 0.78).normalized(), Vector3(0, 1, 0))
+	var her := Person.new()
+	stage.add_child(her)
+	her.set_up("you", level, mats)
+	her.idle_clip = "Sitting_Idle_Loop"
+	her.play("Sitting_Idle_Loop", 0.0)
+	for i in 4:
+		await process_frame
+	for q in Person.FACE_AND_NECK:
+		her.touch_self(q, 0.05)
+		for i in 40:
+			await process_frame
+		var h := her.head()
+		await shoot("hand_" + q + "_front", h + Vector3(0.12, 0.02, 1.05), h + Vector3(0, -0.10, 0), 44.0, 3)
+		await shoot("hand_" + q + "_side", h + Vector3(0.95, 0.05, 0.42), h + Vector3(0, -0.10, 0), 44.0, 3)
+		await shoot("hand_" + q + "_right", h + Vector3(-0.85, 0.05, 0.60), h + Vector3(0, -0.10, 0), 44.0, 3)
+
 func _people() -> void:
 	var b := Build.new()
 	b.use("flagstone")
@@ -202,17 +228,24 @@ func _people() -> void:
 	look.set_area({"cover": 0.5})
 	look.set_time(1.0, 0.0, 0.0, Vector3(-0.45, 0.55, 0.7).normalized(), Vector3.UP)
 	look.set_lamps([], 0)
-	var ids := ["you", "you_coat", "watcher", "vendor", "newspaper", "coachman", "lamplighter", "tavernkeep", "witness", "shopkeeper", "owner", "patron1", "patron2", "gent", "docker", "parasol", "maid", "widow", "oldman", "hunter"]
+	var ids := ["you", "you_coat", "watcher", "vendor", "newspaper", "coachman", "lamplighter", "tavernkeep", "witness", "shopkeeper", "owner", "patron1", "patron2", "gent", "docker", "parasol", "maid", "widow", "oldman", "hunter", "boy", "grinder", "flowers", "baker", "washer"]
 	var ps := {}
 	for i in ids.size():
 		var p := Person.new()
 		stage.add_child(p)
 		p.set_up(ids[i], level, mats)
-		p.position = Vector3((i % 9 - 4) * 0.95, 0, -2.6 if i >= 9 else 0.0)
+		p.position = Vector3((i % 9 - 4) * 0.95, 0, -2.6 * (i / 9))
 		ps[ids[i]] = p
 	ps["you"].wear("scarf", Color(0.36, 0.05, 0.07), mats)
 	ps["you"].skin.set_shader_parameter("marks", 1.0)
 	await shoot("people", Vector3(0, 1.7, 5.4), Vector3(0, 1.0, -0.4), 60)
+	ps["watcher"].idle_clip = "Idle_FoldArms_Loop"
+	ps["vendor"].idle_clip = "Idle_Talking_Loop"
+	ps["lamplighter"].idle_clip = "Idle_Lantern_Loop"
+	for q in ["watcher", "vendor", "lamplighter"]:
+		ps[q].walk_at(0.0)
+	await shoot("people_men", Vector3(-0.4, 1.45, 3.3), Vector3(-0.4, 0.95, 0), 62, 30)
+	await shoot("people_side", Vector3(5.4, 1.45, 0.9), Vector3(-0.4, 0.95, -0.2), 50, 4)
 	await shoot("you_face", Vector3(-3.5, 1.62, 0.85), Vector3(-3.8, 1.50, 0), 34)
 	ps["you"].take_off("scarf")
 	ps["you"].reach("hand_l", Vector3(0.10, 1.42, 0.10))

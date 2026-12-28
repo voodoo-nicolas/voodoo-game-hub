@@ -7,12 +7,14 @@ extends SceneTree
 ## <place>.json: its box and its lamps.
 
 const Area = preload("res://scripts/games/turned2/turned2_area.gd")
-const PLACES := {"street": "Town", "harbor": "Town", "night_road": "Town", "priest_house": "Act2", "greenhouse": "Act2",
-	"house": "Rooms", "house_down": "Rooms", "bar": "Rooms", "cigar_shop": "Rooms", "bakery": "Rooms"}
-const PLAN := {"Town": preload("res://scripts/games/turned2/turned2_town.gd"), "Rooms": preload("res://scripts/games/turned2/turned2_rooms.gd"),
-	"Act2": preload("res://scripts/games/turned2/turned2_act2_rooms.gd")}
+const PLACES := {"street": "Town", "works": "Works", "harbor": "Town", "night_road": "Town", "priest_house": "Act2", "greenhouse": "Act2",
+	"house": "Rooms", "bar": "Rooms", "cigar_shop": "Rooms", "bakery": "Rooms", "apothecary": "Act3", "church": "Act3",
+	"library": "Act4", "institute": "Act4", "sanatorium": "Act4", "mill": "Act4", "hunter_home": "Act4", "vampires": "Act4", "research": "Act4", "devotees": "Act4", "home_a": "Act4", "home_b": "Act4", "home_c": "Act4"}
+const PLAN := {"Town": preload("res://scripts/games/turned2/turned2_town.gd"), "Works": preload("res://scripts/games/turned2/turned2_works.gd"), "Rooms": preload("res://scripts/games/turned2/turned2_rooms.gd"),
+	"Act2": preload("res://scripts/games/turned2/turned2_act2_rooms.gd"), "Act3": preload("res://scripts/games/turned2/turned2_act3_rooms.gd"),
+	"Act4": preload("res://scripts/games/turned2/turned2_act4_rooms.gd")}
 const KINDS := {"s": 0, "leaf": 1, "glass": 2, "pane": 3, "water": 4}
-const KEPT := ["vine_door"]            # a loose piece that stands there while the place is played in; the others come and go
+const KEPT := ["vine_door", "front_shut"]            # a loose piece that stands there while the place is played in; the others come and go
 
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
@@ -37,6 +39,8 @@ func _initialize() -> void:
 		f.close()
 		var lamps: Array = []
 		for l in ar.k.lamps:
+			if l.get("later", false):                                # (a lamp somebody may light: not in the picture yet)
+				continue
 			var p: Vector3 = l.pos
 			var c: Color = l.color.srgb_to_linear()
 			lamps.append({"pos": [p.x, p.y, p.z], "color": [c.r, c.g, c.b], "energy": l.energy, "range": l.range, "kind": l.kind})
@@ -62,7 +66,7 @@ static func mark(id: String) -> int:
 		for key in b._parts:
 			if KINDS.has(str(key).get_slice("|", 0)):
 				tris += b._parts[key].i.size() / 3
-	var out := tris * 31 + ar.k.lamps.size()
+	var out := tris * 31 + ar.k.lamps.filter(func(l): return not l.get("later", false)).size()
 	ar.free()
 	return out
 

@@ -29,11 +29,15 @@ const Save = preload("res://scripts/games/turned2/turned2_save.gd")
 const InputMapper = preload("res://scripts/games/turned2/turned2_input.gd")
 const DialogueScript = preload("res://scripts/games/turned2/turned2_dialogue.gd")
 const Cards = preload("res://scripts/games/turned2/turned2_cards.gd")
-const Act2 = preload("res://scripts/games/turned2/turned2_act2.gd")
+const Works = preload("res://scripts/games/turned2/turned2_works.gd")
+const Tunnels = preload("res://scripts/games/turned2/turned2_tunnels.gd")
 const Act2Rooms = preload("res://scripts/games/turned2/turned2_act2_rooms.gd")
+const Act4 = preload("res://scripts/games/turned2/turned2_act4.gd")
+const Act3Rooms = preload("res://scripts/games/turned2/turned2_act3_rooms.gd")
+const Act4Rooms = preload("res://scripts/games/turned2/turned2_act4_rooms.gd")
 
-const OUTDOOR := ["street", "harbor", "night_road"]
-const SIGN_FONT := "res://games/turned2/art/title.ttf"
+const OUTDOOR := ["street", "harbor", "night_road", "works"]
+const SIGN_FONT := "res://games/turned2/art/cinzel.ttf"      # (title.ttf until v4 test 3: pretty, and nobody could read a shop by it)
 const SCARF := Color(0.30, 0.31, 0.33)       # grey wool (Text.INNER.scarf)
 
 signal pause_requested
@@ -57,7 +61,7 @@ var mats: Mats = null
 var look: Look = null
 var rig: Rig = null
 var extras: Extras = null
-var act2: Act2 = null                 # the story from the house in the vines on
+var act2: Act4 = null                 # the story from the house in the vines on (turned2_act4.gd on top of act3 on top of act2)
 var lens: ShaderMaterial = null       # the screen shader on the SubViewportContainer
 var mode := "prologue"
 var test_dir := Vector2.ZERO  # tests push the player with this (x right, y back, from the camera)
@@ -79,9 +83,8 @@ var _cand: Dictionary = {}     # what A would do now
 var _pending: Array = []       # [seconds_left, Callable] timed things (unpaused play only)
 var _reach_t := 0.0
 # building places
-var _thread: Thread = null
-var _plan: Area = null            # being planned
-var _plan_id := ""
+var _plans := {}                  # id -> {"area": Area, "thread": Thread or null}: being planned, one place out of doors and one inside at most
+var _late: Array = []             # plans nobody wants any more, whose threads are still at work
 var _keep := {}                   # id -> Area, out of the tree, for the way back
 var _keep_order: Array = []
 # prologue
@@ -103,6 +106,7 @@ var _tr_hold := 0.0            # seconds to stay black after the new area is loa
 var _follower: Walker = null
 var _fol_state := "off"        # off, exit, wait_far, tail, lane, mouth, flee, frozen, witness, leader, behind, companion
 var _marked: Array = []            # ids with a golden marker now (see _marked_ids)
+var _marked_low := false           # ... seen from the ground floor
 var _fol_trail: Array = []     # where the player has walked (the man walks the same way, lagging behind)
 var _fol_t := 0.0
 var _fol_steps := 0
@@ -149,15 +153,10 @@ func _ready() -> void:
 	extras = Extras.new()
 	extras.world = self
 	add_child(extras)
-	act2 = Act2.new(self)
+	act2 = Act4.new(self)
 
 func _exit_tree() -> void:
-	if _thread != null and _thread.is_started():
-		_thread.wait_to_finish()
-	_thread = null
-	if _plan != null and is_instance_valid(_plan) and not _plan.is_inside_tree():
-		_plan.free()
-	_plan = null
+	_sweep(true)
 	for id in _keep:
 		if is_instance_valid(_keep[id]):
 			_keep[id].free()
@@ -173,6 +172,7 @@ func attach_hud(h: HudScript) -> void:
 	hud.dialogue_option.connect(_on_dialogue_option)
 	hud.card_requested.connect(show_card)
 	hud.looked.connect(rig.look_by)
+	hud.zoomed.connect(rig.zoom_by)
 
 ## The zoom card's screen (turned2_card_view.gd).
 func attach_card_view(v: Control) -> void:
@@ -213,7 +213,7 @@ func begin_new() -> void:
 	mode = "prologue"
 	_load_area("house")
 	_lie_down("bed")
-	for part in ["dpad", "a", "b", "bars", "mission", "menu"]:
+	for part in ["dpad", "a", "b", "run", "bars", "mission", "menu"]:
 		hud.set_revealed(part, false)
 	engine.set_mission("wake")
 	hud.a_label = ""
@@ -223,10 +223,18 @@ func begin_new() -> void:
 	_update_sky(true)
 
 ## Testing only (the bot, the menu pictures, F6 in a debug build): starts at a chapter as if all before it had been played.
-const CHAPTERS := {"bedroom": ["house", "bedside"], "street": ["street", "from_house"], "home": ["house_down", "from_street"],
+const CHAPTERS := {"bedroom": ["house", "bedside"], "street": ["street", "from_house"], "home": ["house", "from_street"],
 	"harbor": ["harbor", "from_city"], "storeroom": ["cigar_shop", "storeroom"], "road": ["night_road", "start"],
-	"priest": ["priest_house", "door"], "list": ["cigar_shop", "from_harbor"], "garlic": ["house_down", "from_street"], "park": ["street", "from_house"], "greenhouse": ["greenhouse", "door"]}
+	"priest": ["priest_house", "door"], "list": ["cigar_shop", "from_harbor"], "garlic": ["house", "from_street"], "park": ["street", "from_house"], "greenhouse": ["greenhouse", "door"],
+	"midnight": ["street", "from_apothecary"], "church": ["street", "from_house"], "name": ["street", "from_church"],
+	"walk_home": ["street", "from_greenhouse"], "noon": ["house", "bedside"], "visit": ["house", "from_street"], "lesson": ["street", "lesson"],
+	"monday": ["house", "parlour"], "dawn": ["street", "by_chain"], "tuesday": ["street", "from_house"], "roam": ["street", "market"],
+	"fourth": ["house", "bedside"], "trail": ["street", "from_passage"], "accept": ["street", "from_passage"], "roam_fed": ["street", "market"]}
 const LATE := ["priest", "list", "garlic", "park", "greenhouse"]        # in their order
+const FIGHT := ["midnight", "church", "name"]                          # phase 2, one road ...
+const EMBRACE := ["walk_home", "noon", "visit", "lesson"]               # ... and the other
+const FIGHT3 := ["monday", "dawn", "tuesday", "roam"]                   # phase 3, again one road ... ("roam": the story lets her go)
+const EMBRACE3 := ["fourth", "trail", "accept", "roam_fed"]             # ... and the other
 
 func jump_to(chapter: String) -> void:
 	engine.reset()                        # nothing is left of the chapter she was in
@@ -241,11 +249,12 @@ func jump_to(chapter: String) -> void:
 	engine.journal = ["neck", "pockets", "towel", "calendar", "coat", "note"]
 	engine.items = ["note"]
 	engine.set_mission("go_bar")
-	if chapter in ["home", "harbor", "storeroom", "road"] + LATE:
+	var after: Array = FIGHT + EMBRACE + FIGHT3 + EMBRACE3
+	if chapter in ["home", "harbor", "storeroom", "road"] + LATE + after:
 		for f in ["bar_scene", "bar_thrown", "followed", "witness_met", "witness_home", "matches_home"]:
 			engine.set_flag(f)
 		_home_mission()
-	if chapter in ["harbor", "storeroom", "road"] + LATE:
+	if chapter in ["harbor", "storeroom", "road"] + LATE + after:
 		for f in ["matches_shown", "watch_found", "scarf", "coat_left"]:
 			engine.set_flag(f)
 		engine.items = ["note", "matches", "watch"]
@@ -256,12 +265,17 @@ func jump_to(chapter: String) -> void:
 			engine.set_flag(f)
 	if chapter in LATE:
 		_jump_late(LATE.find(chapter))
+	elif chapter in after:
+		_jump_late(LATE.size())
+		_jump_after(chapter)
+		if chapter in FIGHT3 + EMBRACE3:
+			_jump_third(chapter)
 	hud.fade = 1.0
 	_lens("lids", 0.0)
 	_lens("blur", 0.0)
 	if _pose != "stand":
 		_stand_up("bedside")
-	for p in ["dpad", "a", "mission", "menu"]:
+	for p in ["dpad", "a", "run", "mission", "menu"]:
 		hud.set_revealed(p, true)
 	mode = "play"
 	_go_area(CHAPTERS[chapter][0], CHAPTERS[chapter][1], false)
@@ -277,7 +291,7 @@ func _jump_late(n: int) -> void:
 		engine.add_journal(j)
 	engine.set_mission("priest_in")
 	var steps := [["met_old_man", "slept_there", "left_old_man"], ["list_got"], ["list_crossed", "told_truth"], ["gate_seen", "blood_smelled", "rail_found", "park_bench", "park_drops", "greenhouse_in"]]
-	for i in n:
+	for i in mini(n, steps.size()):
 		for f in steps[i]:
 			engine.set_flag(f)
 	if n >= 1:
@@ -294,6 +308,119 @@ func _jump_late(n: int) -> void:
 		clock.skip_to(22.0)
 	if n >= 4:
 		engine.set_flag("hungry")
+
+## ... and as if she had chosen in the greenhouse, and lived through what comes before this chapter on that road.
+func _jump_after(chapter: String) -> void:
+	var good := chapter in FIGHT + FIGHT3
+	engine.clear_flag("hungry")
+	for f in ["gh1", "gh2", "gh3", "met_hunter", "left_greenhouse"]:
+		engine.set_flag(f)
+	engine.choose_path("fight" if good else "embrace")
+	for j in ["coat_his", "watch_why"] + ([] if good else ["dont_go"]):
+		engine.add_journal(j)
+	var n := FIGHT.find(chapter) if good else EMBRACE.find(chapter)
+	if n < 0:                                                 # (phase 3: all of them)
+		n = 9
+	if good:
+		engine.take_ingredient("aloe")
+		engine.set_flag("light_seen")
+		engine.set_mission("healer")
+		clock.skip_to(23.5)
+		if n >= 1:
+			for i in ["kalanchoe", "cactus", "nightshade"]:
+				engine.take_ingredient(i)
+			for f in ["list_five", "healed"]:
+				engine.set_flag(f)
+			for j in ["healer", "two_drops"]:
+				engine.add_journal(j)
+			engine.set_mission("church")
+			clock.skip_to(19.0)
+		if n >= 2:
+			for f in ["church_door", "clerk_met", "tree_read", "clerk_done"]:
+				engine.set_flag(f)
+			engine.add_journal("cousins")
+			engine.set_mission("name")
+			clock.skip_to(20.0)
+		return
+	engine.blood = engine.max_blood
+	engine.set_mission("home_fed")
+	clock.skip_to(1.0)
+	if n >= 1:
+		for f in ["parasol_met", "home_talk"]:
+			engine.set_flag(f)
+		engine.with_her = ""
+		engine.set_mission("noon")
+		clock.skip_to(12.0)
+	if n >= 2:
+		for f in ["noon_woke", "noon1", "noon2", "noon3"]:
+			engine.set_flag(f)
+		engine.add_journal("noon")
+		engine.blood = engine.max_blood * 0.42
+		engine.set_mission("knock")
+		clock.skip_to(21.0)
+	if n >= 3:
+		for f in ["visited", "taught"]:
+			engine.set_flag(f)
+		for j in ["parasol_woman", "the_three"]:
+			engine.add_journal(j)
+		engine.set_mission("bench")
+		clock.skip_to(23.5)
+
+## ... and phase 2 on that road, and what comes before this chapter of phase 3.
+func _jump_third(chapter: String) -> void:
+	var good := chapter in FIGHT3
+	var n := FIGHT3.find(chapter) if good else EMBRACE3.find(chapter)
+	for f in ["part2_over", "tbc2_said", "part3", "seen:market"] + (["letters_il", "letters_it", "lilith"] if good else ["lesson", "first_lives", "lesson_home"]):
+		engine.set_flag(f)
+	engine.set_mission("knock3")
+	if good:
+		engine.with_her = ""
+		engine.add_journal("lilith")
+	else:
+		engine.blood = engine.max_blood * 0.8
+		engine.unlock_button("b")
+		engine.set_flag("alley")
+	clock.skip_to(19.5 if good else 20.5)
+	if n == 0:
+		return
+	engine.set_flag("knocked3")
+	if good:
+		for f in ["met_silver", "said_cost", "dose_ready"]:
+			engine.set_flag(f)
+		for j in ["invitation", "new_watch"]:
+			engine.add_journal(j)
+		engine.add_item("watch_new")
+		engine.day = maxi(engine.day, int(clock.day))
+		engine.take_dose()
+		engine.with_her = "witness"
+		engine.set_mission("first_light")
+		clock.skip_to(22.0)
+		if n >= 2:
+			for f in ["lucia_waited", "lucia_seen"]:
+				engine.set_flag(f)
+			engine.take_ingredient("lucia")
+			engine.add_journal("lucia")
+			engine.set_mission("clock_nine")
+			clock.skip_to(20.6)
+		if n >= 3:
+			engine.add_journal("bait")
+	else:
+		engine.set_flag("asked_fourth")
+		engine.set_mission("blood3")
+		if n >= 2:
+			for f in ["blood3_0", "blood3_1", "blood3_2", "found_fourth", "saved_fourth"]:
+				engine.set_flag(f)
+			engine.add_journal("fourth")
+			engine.set_mission("clock3")
+		if n >= 3:
+			for j in ["accepted", "why_me"]:
+				engine.add_journal(j)
+	if n >= 3:
+		for f in ["clock_met", "part3_over", "tbc3_said"]:
+			engine.set_flag(f)
+		engine.with_her = ""
+		engine.set_mission("")
+		clock.skip_to(22.0)
 
 ## Continues from the autosave. Returns false (and does nothing) if there is none.
 func resume() -> bool:
@@ -312,13 +439,14 @@ func resume() -> bool:
 	dlg.from_dict(d.get("dialogue", {}))
 	if dlg.active:
 		mode = "dialogue"
+		_dlg_id = dlg.scene_id
 		_dlg_journal = engine.journal.size()
 		_dlg_items = engine.items.size()
 	if engine.has_flag("mirror"):
 		engine.set_flag("thought_started")
 		engine.set_flag("thought")
 	_load_area(engine.area)
-	var at := Vector3(engine.pos.x, 0, engine.pos.y)
+	var at := Vector3(engine.pos.x, area.low if engine.below else 0.0, engine.pos.y)
 	at.y = area.ground(at)
 	if not area.bounds.has_point(at + Vector3(0, 0.6, 0)):
 		at = area.spawns.values()[0][0]
@@ -341,6 +469,7 @@ func _restore_hud() -> void:
 	hud.set_revealed("dpad", engine.dpad)
 	hud.set_revealed("a", true)
 	hud.set_revealed("b", engine.has_button("b"))
+	hud.set_revealed("run", engine.has_flag("mirror"))
 	hud.set_revealed("bars", engine.show_bars)
 	hud.set_revealed("mission", engine.mission != "" or engine.has_flag("mirror"))
 	hud.set_revealed("menu", not engine.journal.is_empty() or not engine.items.is_empty())
@@ -348,35 +477,54 @@ func _restore_hud() -> void:
 # ---------------------------------------------------------------- places
 
 static func _planned(id: String, a: Area, lv: int) -> void:
-	var plan: Object = (Town if id in OUTDOOR else (Act2Rooms if id in Act2.PLACES else Rooms)).new()
+	var plan: Object = (Works if id == "works" else (Town if id in OUTDOOR else (Act2Rooms if id in Act4.PLACES else (Act3Rooms if id in Act4.MORE else (Act4Rooms if id in Act4.NEW_ROOMS else Rooms))))).new()
 	plan.plan(a, id)
 	a.planner = plan
 	a.light = Mats.Air.read(id, lv)
 
 ## Starts planning a place on a thread (or finds it ready).
 func _begin_load(id: String) -> void:
-	if _keep.has(id) or (_plan != null and _plan_id == id):
+	if _keep.has(id) or _plans.has(id):
 		return
-	_drop_plan()
-	_plan = Area.new()
-	_plan_id = id
+	for other in _plans.keys():                             # (somebody at a door must not have to wait for the quarter behind it)
+		if (other in OUTDOOR) == (id in OUTDOOR):
+			_drop_plan(other)
+	var p := {"area": Area.new(), "thread": null}
+	_plans[id] = p
 	if sync_load or OS.has_feature("web"):       # (no threads in a browser)
-		_planned(id, _plan, level)
+		_planned(id, p.area, level)
 	else:
-		_thread = Thread.new()
-		_thread.start(_planned.bind(id, _plan, level))
+		Town.Area.Build._load_props()             # (two threads must not read them at once)
+		p.thread = Thread.new()
+		p.thread.start(_planned.bind(id, p.area, level), Thread.PRIORITY_LOW if id in OUTDOOR and mode != "transition" else Thread.PRIORITY_NORMAL)
+
+func _planned_yet(id: String) -> bool:
+	return _plans.has(id) and (_plans[id].thread == null or not _plans[id].thread.is_alive())
 
 func _load_ready(id: String) -> bool:
-	return _keep.has(id) or (_plan_id == id and _plan != null and (_thread == null or not _thread.is_alive()))
+	return _keep.has(id) or _planned_yet(id)
 
-func _drop_plan() -> void:
-	if _thread != null:
-		_thread.wait_to_finish()
-		_thread = null
-	if _plan != null:
-		_plan.free()
-	_plan = null
-	_plan_id = ""
+func _drop_plan(id: String) -> void:
+	if _plans.has(id):
+		_late.append(_plans[id])
+		_plans.erase(id)
+
+## Plans that came to nothing go as soon as their threads are through.
+func _sweep(all: bool = false) -> void:
+	if all:
+		for id in _plans.keys():
+			_drop_plan(id)
+	for p in _late.duplicate():
+		if p.thread != null and p.thread.is_alive() and not all:
+			continue
+		if p.thread != null:
+			p.thread.wait_to_finish()
+		if is_instance_valid(p.area) and not p.area.is_inside_tree():
+			p.area.free()
+		_late.erase(p)
+
+func _sign_font() -> Font:
+	return load(SIGN_FONT) if ResourceLoader.exists(SIGN_FONT) else ThemeDB.fallback_font
 
 func _take_plan(id: String) -> Area:
 	if _keep.has(id):
@@ -385,14 +533,62 @@ func _take_plan(id: String) -> Area:
 		_keep_order.erase(id)
 		return k
 	_begin_load(id)
-	if _thread != null:
-		_thread.wait_to_finish()
-		_thread = null
-	var a := _plan
-	_plan = null
-	_plan_id = ""
-	a.finish(mats, load(SIGN_FONT) if ResourceLoader.exists(SIGN_FONT) else ThemeDB.fallback_font, [70.0, 110.0, 0.0, 0.0][level])
-	return a
+	var p: Dictionary = _plans[id]
+	if p.thread != null:
+		p.thread.wait_to_finish()
+	_plans.erase(id)
+	p.area.finish(mats, _sign_font(), [70.0, 110.0, 0.0, 0.0][level])
+	return p.area
+
+## The covered ways between the old streets and the new quarter (turned2_tunnels.gd). While she walks towards one the place
+## at its other end is planned on a thread, then made a few milliseconds a frame; in the middle of the way it takes this
+## one's stead: no black screen, and she does not even slow down.
+const NEXT_DOOR := {"street": "works", "works": "street"}
+
+func _tick_ways() -> void:
+	if not _late.is_empty():
+		_sweep()
+	if not NEXT_DOOR.has(area.id) or not act2.ways_open():
+		return
+	var other: String = NEXT_DOOR[area.id]
+	if not _keep.has(other):
+		if Tunnels.away(player.position) > T.f("world.ahead_m"):
+			return
+		_begin_load(other)
+		if _planned_yet(other):
+			var p: Dictionary = _plans[other]
+			if p.thread != null:
+				p.thread.wait_to_finish()
+				p.thread = null
+			var until := Time.get_ticks_usec() + int([3000, 4000, 5000, 6000][level] if Tunnels.away(player.position) > 14.0 else 14000)
+			while Time.get_ticks_usec() < until:
+				if p.area.finish_some(mats, _sign_font(), [70.0, 110.0, 0.0, 0.0][level]):
+					_plans.erase(other)
+					_store(p.area)
+					break
+	if mode == "play" and Tunnels.owner(player.position) == other:
+		if _keep.has(other):
+			_change_quarter(other)
+		else:                                               # (she was faster than the machine: the old way, behind a black screen)
+			_go_area(other, "", true)
+
+func _change_quarter(id: String) -> void:
+	var v := _vel
+	_load_area(id)
+	_vel = v
+	player.position.y = area.ground(player.position)
+	_update_sky(true)
+	act2.arrive()
+	_on_area_ready()
+	save_game()
+
+func _store(a: Area) -> void:
+	_keep[a.id] = a
+	_keep_order.append(a.id)
+	while _keep_order.size() > [1, 2, 3, 4][level]:
+		var old: String = _keep_order.pop_front()
+		_keep[old].free()
+		_keep.erase(old)
 
 func _load_area(id: String) -> void:
 	for n in _npcs:
@@ -405,14 +601,12 @@ func _load_area(id: String) -> void:
 	extras.clear()
 	act2.clear()
 	if area != null and area.id != id:
+		var next := _take_plan(id)
 		remove_child(area)
-		_keep[area.id] = area
-		_keep_order.append(area.id)
-		while _keep_order.size() > [1, 2, 3, 4][level]:
-			var old: String = _keep_order.pop_front()
-			_keep[old].free()
-			_keep.erase(old)
-	if area == null or area.id != id:
+		_store(area)
+		area = next
+		add_child(area)
+	elif area == null:
 		area = _take_plan(id)
 		add_child(area)
 	engine.area = id
@@ -429,7 +623,7 @@ func _load_area(id: String) -> void:
 ## Her figure, in the clothes of the place: the stranger's coat everywhere but at home, from the moment she has found it
 ## ("You are still wearing it", hunter_meet).
 func _make_her() -> void:
-	var want := "you_coat" if not area.id in ["house", "house_down"] and engine.journal.has("coat") else "you"
+	var want := "you_coat" if area.id != "house" and engine.journal.has("coat") else "you"
 	if player == null or _her_id != want:
 		var at := Vector3.ZERO
 		var yw := 0.0
@@ -510,6 +704,8 @@ func _someone(at: String, glb: String, id: String, o: Dictionary) -> Walker:
 	elif o.has("clip"):
 		w.stand(str(o.clip))
 	_npcs.append(w)
+	if glb == "parasol":
+		extras.carry_parasol(w)
 	return w
 
 ## Which clue items are taken (not drawn), from the engine's state.
@@ -550,12 +746,9 @@ func _marked_ids() -> Array:
 			ids = ["scarf"]
 	return ids
 
-## The way there, when the thing itself is in another place: which door or stairs to take from here.
-const WAYS := {
-	"house": {"up": [], "down": ["stairs_down"], "out": ["stairs_down"]},
-	"house_down": {"up": ["stairs_up"], "down": [], "out": ["front_door"]},
-}
-const ON_FLOOR := {"mirror": "up", "towel": "up", "coat": "up", "matches": "up", "scarf": "down"}
+## The way out of the place she is in, when the story goes on outside.
+func way_out() -> Array:
+	return ["front_door"] if area.id == "house" else []
 
 func _way_ids() -> Array:
 	var ids := _marked_ids()
@@ -563,14 +756,11 @@ func _way_ids() -> Array:
 	for i in ids:
 		if not area.interact(i).is_empty():
 			here.append(i)
-		elif ON_FLOOR.has(i):
-			if WAYS.has(area.id):
-				here.append_array(WAYS[area.id][ON_FLOOR[i]])
-			elif area.id == "street":
-				here.append("house_door")
+		elif area.id == "street":                             # (they are all in her house)
+			here.append("house_door")
 	match engine.mission:
 		"go_bar":
-			here.append_array(WAYS[area.id]["out"] if WAYS.has(area.id) else (["bar_door"] if area.id == "street" else []))
+			here.append_array(["bar_door"] if area.id == "street" else way_out())
 		"go_home":
 			if area.id == "street":
 				here.append("house_door")
@@ -579,28 +769,96 @@ func _way_ids() -> Array:
 				here.append("cigar_door")
 		"to_priest", "priest_in":
 			if area.id == "night_road":
-				here.append("priest_door")
+				here.append("npc:owner" if _led() else "priest_door")
 	here.append_array(act2.ways())
 	return here
+
+## On the night road: he walks ahead and she follows his lantern, until they stand before the house.
+func _led() -> bool:
+	return _fol_state == "leader" and not engine.has_flag("house_reached")
 
 func _update_marks() -> void:
 	if area == null:
 		return
 	var ids := _way_ids()
-	if ids == _marked:
+	var under := area.below(player.position)
+	if ids == _marked and under == _marked_low:
 		return
 	_marked = ids
+	_marked_low = under
+	extras.set_marks(_places_of(ids))
+
+## Where these are, seen from where she stands: what is on the other floor lies at the stairs.
+func _places_of(ids: Array) -> Array:
+	var under := area.below(player.position)
 	var pts: Array = []
 	for i in ids:
-		if str(i).begins_with("npc:"):
-			var w := speaker(str(i).substr(4))
-			if w != null:
-				pts.append(w.position + Vector3(0, 1.62 if w.seated else 2.02, 0))
+		var p := _place_of(i)
+		if p == Vector3.INF:
 			continue
-		var q := area.interact(i)
-		if not q.is_empty():
-			pts.append(q.mark)
-	extras.set_marks(pts)
+		if area.below(p) != under:
+			p = area.stair_ways[1 if under else 0]
+		if not p in pts:
+			pts.append(p)
+	return pts
+
+## Where the story goes on, for the compass: what is marked, or else the way there.
+func goal_points() -> Array:
+	if area == null or player == null or not engine.has_flag("control"):
+		return []
+	var pts := _places_of(_way_ids())
+	return pts if not pts.is_empty() else _places_of(_further())
+
+## The errands of the city, for the compass (silver, and smaller).
+func side_points() -> Array:
+	return act2.city.points() if area != null and player != null and mode in ["play", "transition"] else []
+
+## Is that goal the stairs? 1 = up them, -1 = down.
+func goal_floor(p: Vector3) -> int:
+	var at: int = area.stair_ways.find(p)
+	return 0 if at < 0 else (-1 if at == 0 else 1)
+
+## What the golden lights do not show but the compass does: whom to ask, where to wait, which door leads on.
+func _further() -> Array:
+	var goal: String = engine.mission
+	if act2.chosen():
+		return act2.further()
+	match area.id:
+		"house":
+			if goal in ["show_matches", "home_list", "home_fed", "rest_of_list"]:
+				return ["npc:witness"]
+			return ["front_door"] if goal in ["cigar", "go_home", "follower"] else []
+		"street":
+			if goal == "follower":
+				return ["npc:follower"] if _fol_state in ["mouth", "frozen"] else ["lane"]
+			return ["house_door"] if goal in ["cigar", "show_matches", "rest_of_list", "find_out"] else []
+		"bar":
+			return ["npc:tavernkeep"] if goal == "go_bar" else ["bar_exit"]
+		"bakery":
+			return ["bakery_exit"]
+		"harbor":
+			return ["cigar_door"]
+		"night_road":
+			return ["npc:owner"] if _led() else ["priest_door"]
+		"cigar_shop":
+			return ["cigar_exit"] if goal in ["to_priest", "home_list"] else ["npc:shopkeeper"]
+		"priest_house":
+			return ["ph_door"] if goal in ["to_shop", "home_list"] else ["npc:oldman"]
+		"greenhouse":
+			return ["greenhouse_exit"] if goal in ["rest_of_list", "home_fed"] else ["npc:wounded"]
+	return []
+
+## Where the light hangs for a thing or a person ("npc:<id>") of this place. INF = not here.
+func _place_of(i: String) -> Vector3:
+	if i.begins_with("npc:"):
+		var w := speaker(i.substr(4))
+		return w.position + Vector3(0, 1.62 if w.seated else 2.02, 0) if w != null else Vector3.INF
+	if i.begins_with("at:"):                                 # a place with no light over it
+		var q: Array = area.spots.get(i.substr(3), area.spawns.get(i.substr(3), []))
+		return q[0] if not q.is_empty() else Vector3.INF
+	if i == "lane":                                          # round the corner of the side lane
+		return area.spots["lane_hide"][0] if area.spots.has("lane_hide") else Vector3.INF
+	return area.interact(i).get("mark", Vector3.INF)
 
 ## At home with the witness: see the coat, take the matches, cover the marks, then show him.
 func _home_mission() -> void:
@@ -634,6 +892,7 @@ func _update_sky(now: bool = false) -> void:
 	_sky_t = [1.6, 0.8, 0.35, 0.25][level]
 	var h := clock.hour
 	var dusk := maxf(1.0 - absf(h - T.f("sun.sunset_hour") + 0.35) / 1.25, 1.0 - absf(h - T.f("sun.sunrise_hour") - 0.45) / 1.15)
+	look.lens = lens
 	look.set_time(clock.intensity(), clampf(dusk, 0.0, 1.0), clock.moon_level(), sun_dir(), moon_dir())
 
 # ---------------------------------------------------------------- input
@@ -643,14 +902,11 @@ func _input_dir() -> Vector2:
 	var d := Input.get_vector("tn_left", "tn_right", "tn_up", "tn_down")
 	return (d + test_dir).limit_length(1.0)
 
-func _run_want(d: Vector2) -> float:
+## She walks, briskly; she runs only while the run button is held (owner 2026-12-27).
+func _run_want() -> float:
 	if test_run > 0.0:
 		return test_run
-	if Input.is_action_pressed("tn_run"):
-		return 1.0
-	if hud != null and hud.stick_run():
-		return smoothstep(0.82, 0.98, d.length())
-	return 0.0
+	return 1.0 if Input.is_action_pressed("tn_run") else 0.0
 
 func _unhandled_input(event: InputEvent) -> void:
 	key_event(event)
@@ -671,6 +927,9 @@ func key_event(event: InputEvent) -> bool:
 	elif event.is_action_pressed("tn_menu"):
 		if hud != null:
 			hud.toggle_menu()
+	elif event.is_action_pressed("tn_map"):
+		if hud != null:
+			hud.toggle_map()
 	elif event.is_action_pressed("tn_a"):
 		press_a()
 	elif event.is_action_pressed("tn_b"):
@@ -679,7 +938,8 @@ func key_event(event: InputEvent) -> bool:
 		engine.hp = minf(engine.hp, 3.0)
 	elif event.is_action_pressed("tn_debug_jump") and OS.is_debug_build():
 		var all := CHAPTERS.keys()
-		_dbg_chapter = (_dbg_chapter + 1) % all.size()
+		var back: bool = event is InputEventKey and event.shift_pressed      # Shift+F6: backwards, so the newest chapters are near
+		_dbg_chapter = posmod(_dbg_chapter + (-1 if back else 1), all.size())
 		jump_to(all[_dbg_chapter])
 	elif event.is_action_pressed("tn_debug_time") and OS.is_debug_build():
 		clock.advance_hours(1.0)
@@ -700,7 +960,7 @@ func _frozen() -> bool:
 
 ## The mouse may steer the camera now (the game captures it on a PC).
 func wants_mouse() -> bool:
-	return not _frozen() and mode in ["play", "transition", "gaze"]
+	return not _frozen() and (mode in ["play", "transition", "squeeze", "gaze", "feed", "plate", "still", "prologue", "closeup"] or mode == "dialogue" and not hud.choosing())
 
 # ---------------------------------------------------------------- the frame
 
@@ -711,7 +971,7 @@ func _process(delta: float) -> void:
 		return
 	delta = minf(delta, 0.1)
 	_t += delta
-	if mode == "play" and (not area.indoor or T.b("sun.run_indoors")) and not _night_is_held():
+	if mode == "play" and (not area.indoor or T.b("sun.run_indoors") or act2.runs_inside()) and not _night_is_held():
 		clock.advance(delta)
 	_run_pending(delta)
 	match mode:
@@ -719,18 +979,24 @@ func _process(delta: float) -> void:
 		"play": _tick_play(delta)
 		"closeup": _tick_closeup(delta)
 		"transition": _tick_transition(delta)
+		"squeeze": act2.tick_squeeze(delta)
 		"dying": _tick_dying(delta)
 		"dialogue": _tick_dialogue(delta)
 		"ending": _tick_ending(delta)
 		"gaze": act2.gaze.tick(delta)
+		"feed": act2.feed.tick(delta)
+		"plate": act2.city.errands.plate.tick(delta)
+		"still": act2.city.errands.tick_still(delta)
 	act2.tick(delta)
 	_tick_storm(delta)
 	_tick_visuals(delta)
+	_tick_ways()
 
 ## The story's night: on the night road, and from the house in the vines on, time does not pass by itself (the scenes
-## say how late it is), so dawn cannot come and burn you while you read or wait.
+## say how late it is), so dawn cannot come and burn you while you read or wait. Once the story lets her go where she
+## likes, the clock runs again.
 func _night_is_held() -> bool:
-	return area.id == "night_road" or engine.has_flag("house_reached")
+	return area.id == "night_road" or engine.has_flag("house_reached") and not act2.time_runs()
 
 func _after(seconds: float, fn: Callable) -> void:
 	_pending.append([seconds, fn])
@@ -746,10 +1012,11 @@ func _run_pending(delta: float) -> void:
 			keep.append(item)
 	_pending = keep
 	for fn in due:
-		(fn as Callable).call()
+		if (fn as Callable).is_valid():                       # (she may have left the place, and they with it)
+			(fn as Callable).call()
 
 func _tick_visuals(delta: float) -> void:
-	player.who.sneaking = engine.sneaking and _pose == "stand"
+	player.who.sneaking = engine.sneaking and _pose == "stand" or mode == "squeeze" and act2.ducking(player)
 	if _reach_t > 0.0:
 		_reach_t -= delta
 		if _reach_t <= 0.0:
@@ -767,8 +1034,9 @@ func _tick_visuals(delta: float) -> void:
 			_throb_t = -1.0
 			_throb = 0.0
 			rig.pulse = 0.0
-	var gazing: bool = mode == "gaze"
-	_hunger = move_toward(_hunger, 0.25 + 0.75 * act2.gaze.desire if gazing else (1.0 if engine.has_flag("hungry") else 0.0), delta * 1.5)
+	var want_k: float = act2.want()                          # (she looks at what she wants: -1 = nothing to say)
+	var gazing: bool = want_k >= 0.0
+	_hunger = move_toward(_hunger, want_k if gazing else (1.0 if engine.has_flag("hungry") else 0.0), delta * 1.5)
 	if _hunger > 0.01:
 		_throb = maxf(_throb, _hunger * (0.4 + 0.25 * sin(_t * 7.0)))
 		_hun_t -= delta
@@ -786,6 +1054,7 @@ func _tick_visuals(delta: float) -> void:
 	hud.throb = _throb
 	hud.burn = _burn_amt
 	hud.clock_text = clock.hour_text()
+	hud.wanted = act2.chosen() and act2.city.bite.wanted()
 	hud.clock_sun = clock.intensity()
 	hud.clock_moon = clock.moon_level()
 	_update_sky()
@@ -798,6 +1067,10 @@ func _tick_visuals(delta: float) -> void:
 	look.tick(delta, _lamp_hand())
 	extras.tick(delta)
 	rig.tick(delta)
+	for w in _npcs:                                        # nobody stands in the picture with his back to her
+		if w.visible:
+			w.who.visible = mode != "play" or _flat(w.position - rig.cam.position) > 0.62
+	area.seen_from(rig.cam.position)
 
 ## Where the shopkeeper's oil lamp hangs (the light that walks with you on the night road).
 func _lamp_hand() -> Vector3:
@@ -881,6 +1154,9 @@ func _tick_prologue(delta: float) -> void:
 		"thirsty":
 			_heartbeat(delta)
 			blur = 0.45 * (0.7 + 0.3 * sin(_t * 1.9))
+			if _pt >= 1.0 and not _pro_flag.has("achy"):
+				_pro_flag["achy"] = true
+				hud.say(Text.INNER["achy"])
 			if _pt >= T.f(P + "thirsty_s"):
 				hud.reveal("a")
 				hud.reveal("mission")
@@ -898,13 +1174,10 @@ func _tick_prologue(delta: float) -> void:
 			blur = maxf(0.0, 0.5 - _pt * 0.25)
 			if k2 >= 0.24 and _pose == "lying":
 				_sit_up()
-				player.who.reach("hand_r", Vector3(-0.07, 1.26, 0.20), 0.7)       # her hand to her head
-			if _pt >= 0.3 and not _pro_flag.has("what"):
-				_pro_flag["what"] = true
-				hud.say(Text.INNER["achy"])
-			if _pt >= sit_s + 0.5 and not _pro_flag.has("fever"):
-				_pro_flag["fever"] = true
-				hud.say(Text.INNER["fever"])
+				player.who.touch_self("brow", 0.7)
+			if _pt >= 0.6 and not _pro_flag.has("sick"):
+				_pro_flag["sick"] = true
+				hud.say(Text.INNER["sick"])
 			if _pt >= sit_s + T.f(P + "sit_gap_s"):
 				player.who.reach("hand_r", null, 0.6)
 				_set_pro("wait_wipe")
@@ -914,22 +1187,27 @@ func _tick_prologue(delta: float) -> void:
 		"wipe":
 			var wipe_s := T.f(P + "wipe_s")
 			var k3 := clampf(_pt / wipe_s, 0.0, 1.0)
-			# across the forehead and the cheek, then down to the neck, and there the hand stops
-			var way := [Vector3(-0.02, 1.27, 0.19), Vector3(0.05, 1.22, 0.17), Vector3(0.07, 1.10, 0.13), Vector3(0.075, 1.07, 0.11)]
-			var f := k3 * 3.0
-			player.who.reach("hand_r", (way[int(minf(f, 2.0))] as Vector3).lerp(way[int(minf(f, 2.0)) + 1], smoothstep(0.0, 1.0, f - floorf(minf(f, 2.0)))), 0.5)
+			# she rubs her eyes, wipes down her cheek, and then the hand finds her neck
+			player.who.touch_self("eyes" if k3 < 0.58 and fmod(_pt, 0.52) < 0.26 else ("eyes2" if k3 < 0.58 else ("cheek" if k3 < 0.76 else "neck")), 0.4)
 			if _pt >= wipe_s:
 				_set_pro("felt")
 		"felt":
 			if not _pro_flag.has("felt"):
 				_pro_flag["felt"] = true
 				_throb_t = 0.0
+				rig.shake = 0.6
 				TSfx.play(self, "pulse", -4.0)
-				hud.say(Text.INNER["what_is_this"])
+				player.who.reach("hand_r", player.global_transform.affine_inverse() * player.who.on_body("neck_01", Vector3(-0.05, 1.45, 0.24)), 0.2)      # it flinches away
+				hud.say(Text.INNER["ouch"])
+			if _pt >= 1.0 and not _pro_flag.has("again"):
+				_pro_flag["again"] = true
+				player.who.touch_self("neck", 0.6)
 			if _pt >= T.f(P + "felt_s"):
-				player.who.reach("hand_r", null, 0.5)
 				_set_pro("unlock")
 		"unlock":
+			if not _pro_flag.has("need"):
+				_pro_flag["need"] = true
+				hud.say(Text.INNER["need_mirror"])
 			if _pt >= T.f(P + "unlock_gap_s"):
 				_prologue_done()
 	_lens("lids", lids)
@@ -947,8 +1225,7 @@ func _prologue_done() -> void:
 	engine.dpad = true
 	engine.set_flag("control")
 	hud.reveal("dpad")
-	hud.say(Text.INNER["hint_move"] if not hud.on_keys() else Text.INNER["hint_move_keys"])
-	_after(T.f("prologue.thought_gap_s") + 0.6, _say_thought.bind("need_mirror"))
+	hud.say(Text.INNER[{"keys": "hint_move_keys", "gamepad": "hint_move_pad"}.get(hud.hands(), "hint_move")])
 	engine.set_mission("mirror")
 	_set_pro("done")
 	mode = "play"
@@ -993,14 +1270,16 @@ func _tick_play(delta: float) -> void:
 	# until you have seen yourself in the mirror you ache: slower, with a limp
 	var hobbling := not engine.has_flag("mirror")
 	player.who.hobble = move_toward(player.who.hobble, 1.0 if hobbling else 0.0, delta * 1.5)
-	var run := 0.0 if hobbling or engine.sneaking else _run_want(d)
+	var run := 0.0 if hobbling or engine.sneaking else _run_want()
 	var want := engine.speed(run) * (T.f("prologue.hobble_speed_mult") if hobbling else 1.0) * smoothstep(0.08, 0.7, d.length())
 	_walk(rig.to_world(d), want, delta)
 	engine.pos = Vector2(player.position.x, player.position.z)
+	engine.below = area.below(player.position)
 	engine.yaw = player.yaw
 	var exposed := not engine.has_flag("scarf")
 	for n in _npcs:
-		n.tick(delta, player, exposed)
+		if n.visible:
+			n.tick(delta, player, exposed)
 	engine.day = maxi(engine.day, int(clock.day))        # past midnight the sun is one level worse (bible section 8)
 	_tick_follower(delta)
 	_tick_senses(delta)
@@ -1016,7 +1295,7 @@ func _tick_play(delta: float) -> void:
 	var in_sun := not _shaded
 	_sun_mix = move_toward(_sun_mix, 1.0 if in_sun and not area.indoor else 0.0, 4.0 * delta)
 	if not _sun_hurts():
-		if in_sun and intensity > 0.0 and not area.indoor:
+		if in_sun and intensity > 0.0 and not area.indoor and engine.path == "":
 			_sun_remark()
 		in_sun = false
 	var burning := in_sun and intensity > 0.0
@@ -1083,7 +1362,7 @@ func halt() -> void:
 		player.stop()
 
 func _her_step() -> void:
-	if mode != "play" and mode != "transition":
+	if not mode in ["play", "transition", "squeeze"]:
 		return
 	TSfx.play(self, area.step_sound(player.position), T.f("player.sneak_step_volume_db") if engine.sneaking else T.f("player.step_volume_db") + (3.0 if _vel > 3.2 else 0.0), randf_range(0.93, 1.07))
 
@@ -1109,7 +1388,7 @@ func _prompt_point(c: Dictionary) -> Vector3:
 
 ## On day 1 the light is only too bright (owner 2026-11-03): it burns from the cigar shop errand on.
 func _sun_hurts() -> bool:
-	return engine.has_flag("matches_shown")
+	return engine.has_flag("matches_shown") and engine.sun_dps() > 0.0
 
 func _sun_remark() -> void:
 	if not engine.has_flag("bright_said") and not engine.has_flag("bar_scene"):
@@ -1126,14 +1405,16 @@ func _nearest_interact() -> Dictionary:
 	var best: Dictionary = {}
 	var best_d := INF
 	var fwd := player.ahead()
-	for it in area.interacts:
+	for it in area.interacts + area.extra:
 		var iid: String = it["id"]
+		var d := _flat(player.position - it["pos"])                  # (first, because it costs nothing: the city has two hundred things)
+		if d > float(it["r"]) or not area.same_floor(player.position, it["pos"]):
+			continue
 		if iid == "scarf" and (engine.has_flag("scarf") or not engine.has_flag("witness_home")):
 			continue
 		if iid == "matches" and (not engine.has_flag("matches_home") or engine.has_item("matches")) or act2.hidden(iid):
 			continue
-		var d := _flat(player.position - it["pos"])
-		if d > float(it["r"]):
+		if iid != "mirror" and not engine.has_flag("mirror"):       # until she has seen herself nothing else matters (owner 2026-12-27)
 			continue
 		var to: Vector3 = it["mark"] - player.position
 		to.y = 0.0
@@ -1145,7 +1426,7 @@ func _nearest_interact() -> Dictionary:
 				best = it.duplicate()
 				best["verb"] = "grab_coat"
 	for n in _npcs:
-		if n.id == "" or act2.mute(n):
+		if n.id == "" or not engine.has_flag("mirror") or act2.mute(n) or not area.same_floor(player.position, n.position):
 			continue
 		var reach := T.f("interact.talk_m") + (1.0 if n.id == "tavernkeep" else 0.0)
 		var d2 := _flat(player.position - n.position)
@@ -1161,6 +1442,14 @@ func _nearest_interact() -> Dictionary:
 	# nothing to examine here: after the mirror's thoughts, A checks your pockets (once)
 	if best.is_empty() and engine.has_flag("thought") and not engine.has_flag("pockets") and area.indoor:
 		best = {"id": "pockets", "verb": "pockets"}
+	if best.has("npc") and act2.chosen():
+		var bite: String = act2.city.bite.verb(best.npc)            # from behind, on the other road (turned2_bite.gd)
+		if bite != "":
+			best["verb"] = bite
+	var other: String = act2.verb_for(best.get("id", ""))
+	if other != "":
+		best = best.duplicate()
+		best["verb"] = other
 	return best
 
 func press_a() -> void:
@@ -1183,11 +1472,23 @@ func press_a() -> void:
 			_dialogue_a()
 		"gaze":
 			act2.gaze.press()
+		"feed":
+			act2.feed.press()
+		"plate":
+			act2.city.errands.plate.press()
+		"still":
+			act2.city.errands.still_over()
 		"ending":
 			if _ending > 1.6:
 				_ending_over()
 
 func press_b() -> void:
+	if _card_open():
+		card_view.close()
+		return
+	if mode == "plate" and not _frozen():
+		act2.city.errands.plate.stop()
+		return
 	if _frozen() or mode != "play" or not engine.has_button("b"):
 		return
 	var on: bool = engine.toggle_sneak()
@@ -1208,6 +1509,9 @@ func _touch(iid: String) -> void:
 func _interact(c: Dictionary) -> void:
 	var iid: String = c["id"]
 	if iid.begins_with("npc:"):
+		if str(c.get("verb", "")).begins_with("feed") and c["npc"].has_meta("pid"):
+			act2.city.bite.begin(c["npc"])
+			return
 		_talk(c["npc"])
 		return
 	halt()
@@ -1257,7 +1561,7 @@ func _interact(c: Dictionary) -> void:
 					engine.set_flag("witness_home")
 					engine.set_flag("matches_home")
 					_home_mission()
-				_go_area("house_down", "from_street", false)
+				_go_area("house", "from_street", false)
 		"grab_follower":
 			_fol_state = "caught"
 			player.face(_follower.position)
@@ -1299,12 +1603,6 @@ func _interact(c: Dictionary) -> void:
 		"bar_exit":
 			TSfx.play(self, "door", -4.0)
 			_go_area("street", "from_bar", true)
-		"stairs_down":
-			TSfx.play(self, "creak", -10.0)
-			_go_area("house_down", "from_up", false)
-		"stairs_up":
-			TSfx.play(self, "creak", -10.0)
-			_go_area("house", "from_down", false)
 		"cellar_door":
 			TSfx.play(self, "locked", -8.0)
 			hud.say(Text.INNER["cellar_locked"])
@@ -1370,6 +1668,7 @@ func _talk_witness(n: Walker) -> void:
 
 ## Starts a scene from turned2_dialogues.json (only from free play). The player and the clock
 ## stand still until it ends; false if it cannot start.
+var _dlg_id := ""                  # the scene that is being said; `dlg` has already forgotten it when after_scene() needs it
 func start_dialogue(id: String) -> bool:
 	if mode != "play":
 		return false
@@ -1381,6 +1680,7 @@ func start_dialogue(id: String) -> bool:
 	if not dlg.start(id):
 		return false
 	mode = "dialogue"
+	_dlg_id = id
 	halt()
 	act2.before_scene(id)
 	_dlg_dir_prev = 0
@@ -1396,16 +1696,22 @@ func speaker(id: String) -> Walker:
 		return player
 	if id == "hunter":                                    # the wounded man, once he has said what he is
 		id = "wounded"
+	var other: Walker = null                              # (two of a kind: the one who is there now)
 	for n in _npcs:
 		if n.id == id:
-			return n
+			if n.visible:
+				return n
+			other = n
+	if other != null:
+		return other
 	if _follower != null and (_follower.id == id or (id == "shopkeeper" and _follower.id == "owner") or (id == "witness" and _follower.id == "follower")):
 		return _follower
 	return null
 
 ## The one she is talking with in this scene.
 func partner() -> Walker:
-	for id in ["oldman", "wounded", "witness", "tavernkeep", "shopkeeper"]:
+	for id in ["healer", "clerk", "thin", "grey", "soldier", "lamplighter", "oldman", "wounded", "silver", "hurt", "parasol", "witness", "tavernkeep", "shopkeeper",
+			"grinder", "flowers", "boy", "thief", "dealer", "cabman", "bench_man", "toymaker", "photographer", "mourner", "manager", "docker", "watchman"]:
 		for n in dlg.scenes.get(dlg.scene_id, {}).get("nodes", {}).values():
 			if n is Dictionary and str(n.get("speaker", "")) == id:
 				var w := speaker(id)
@@ -1442,8 +1748,9 @@ func _stage(cut: bool) -> void:
 		rig.shot(spk, w, p)
 
 func _tick_dialogue(delta: float) -> void:
+	var with := partner()
 	for n in _npcs:
-		if n != partner():
+		if n != with and n.visible:
 			n.tick(delta, player, not engine.has_flag("scarf"))
 	# up / down move the highlight on a choice (an edge, so a held arrow moves one step)
 	var dy := Input.get_axis("tn_up", "tn_down") + test_dir.y
@@ -1502,10 +1809,12 @@ func _after_dialogue_step() -> void:
 			show_card(s.substr(5))
 		elif s.begins_with("stage:"):
 			act2.stage(s.substr(6))
+		elif s.begins_with("quest:") or s.begins_with("found:"):
+			act2.city.noted()
 		elif s == "cot:wake":
 			_sit_up()
-			player.who.reach("hand_l", Vector3(0.075, 1.07, 0.11), 0.7)     # her hand to her neck
-			_after(2.6, player.who.reach.bind("hand_l", null, 0.6))
+			player.who.touch_self("neck", 0.7)                              # her hand to her neck
+			_after(2.6, player.who.reach.bind("hand_r", null, 0.6))
 	if engine.journal.size() > _dlg_journal:
 		hud.reveal("menu")
 		hud.note_added()
@@ -1536,7 +1845,7 @@ func _after_dialogue_step() -> void:
 	if _fol_state == "leader" or _fol_state == "behind":
 		_follower.who.idle_clip = "Idle_Lantern_Loop"
 	_home_mission()
-	act2.after_scene(dlg.scene_id)
+	act2.after_scene(_dlg_id)
 	if _ending >= 0.0:
 		_begin_ending()
 		return
@@ -1545,6 +1854,9 @@ func _after_dialogue_step() -> void:
 	if _dlg_area != "":
 		var parts := _dlg_area.split(":")
 		_dlg_area = ""
+		if area.id == parts[0] and parts.size() > 1 and parts[1] in ["in_park", "out_park"]:
+			act2._through(parts[1])         # through the bent rail: the same street, no fade
+			return
 		_go_area(parts[0], parts[1] if parts.size() > 1 else "", true)
 		if hour_to >= 0.0:
 			_tr_hour = hour_to              # the clock jumps while the screen is black
@@ -1818,7 +2130,7 @@ func _tick_follower(delta: float) -> void:
 			_follower.who.look(eyes)
 		"companion":
 			_fol_record()
-			_fol_move_to(_fol_target(T.f("follower.companion_lag_m")), _her_pace() * T.f("follower.companion_speed_mult"), delta, true)
+			_fol_move_to(_fol_target(T.f("follower.companion_lag_m") * act2.lag()), _her_pace() * T.f("follower.companion_speed_mult"), delta, true)
 			_give_way(delta)
 		"flee":
 			_fol_t += delta
@@ -1877,13 +2189,17 @@ func _spawn_witness_at(spot: String) -> void:
 ## The coat's tick before you find the watch (louder close to the coat, upstairs), the watch's own tick
 ## once you carry it (only you seem to hear it), the far-off dog, in the harbor.
 func _tick_senses(delta: float) -> void:
-	var ticking_coat := _coat_ticking() and area.id in ["house", "house_down"]
+	var ticking_coat := _coat_ticking() and area.id == "house"
+	var under := area.below(player.position)
+	if ticking_coat and not under and engine.has_flag("tick_said1") and not engine.has_flag("tick_said2"):
+		engine.set_flag("tick_said2")
+		hud.say(Text.INNER["tick_louder"])
 	var ticking_watch := engine.has_item("watch") and not engine.has_flag("watch_broken")
 	if ticking_coat or ticking_watch:
 		_watch_t -= delta
 		if _watch_t <= 0.0:
 			_watch_t = T.f("senses.tick_interval_s")
-			if ticking_coat and area.id == "house_down":
+			if ticking_coat and under:
 				TSfx.play(self, "tick", T.f("senses.tick_coat_db") - T.f("senses.tick_downstairs_db"))
 			elif ticking_coat:
 				var coat_at: Vector3 = area.interact("coat").get("pos", player.position)
@@ -1947,6 +2263,7 @@ func _tick_closeup(delta: float) -> void:
 				if engine.mission != "go_bar":
 					engine.set_mission("find_out")
 				hud.reveal("mission")
+				hud.reveal("run")
 				_apply_item_state()
 				_think_after_mirror()
 
@@ -1981,9 +2298,10 @@ func _tick_transition(delta: float) -> void:
 					hud.loading = minf(1.0, hud.loading + delta * 2.0)
 				return
 			_load_area(_tr_area)
-			var q: Array = area.spawns[_tr_spawn]
-			player.put(q[0] + Vector3(0, area.ground(q[0]), 0), q[1])
+			var q: Array = area.spawns.get(_tr_spawn, [player.position, player.yaw])      # ("" = where she stands: in the covered way)
+			player.put(Vector3(q[0].x, area.ground(q[0]) + (0.0 if area.low < 0.0 else q[0].y), q[0].z), q[1])
 			engine.pos = Vector2(player.position.x, player.position.z)
+			engine.below = area.below(player.position)
 			engine.yaw = player.yaw
 			if _tr_area == "street":
 				engine.burned_this_visit = false
@@ -1999,7 +2317,8 @@ func _tick_transition(delta: float) -> void:
 			hud.loading = 0.0
 			if area.id == "cigar_shop" and engine.has_flag("blackout") and not engine.has_flag("storeroom_scene"):
 				_lie_down("cot")
-			hud.place(area.id)
+			act2.arrive()
+			hud.place(act2.title())
 		2:
 			if _tr_hold > 0.0:
 				_tr_hold -= delta                 # a blackout: stay in the dark a while
@@ -2040,6 +2359,7 @@ func _ending_over() -> void:
 	_ending = -1.0
 	hud.closeup = 0.0
 	mode = "play"
+	act2.after_ending()
 	rig.free_look()
 	save_game()
 
@@ -2075,14 +2395,11 @@ func _on_area_ready() -> void:
 		pass
 	elif area.id == "bar" and not engine.has_flag("bar_scene"):
 		start_dialogue("bar_shout")
-	elif area.id == "house_down" and engine.has_flag("witness_home") and not engine.has_flag("matches_shown"):
+	elif area.id == "house" and engine.has_flag("witness_home") and not engine.has_flag("matches_shown"):
 		_spawn_witness_at("witness")    # in the hall, by the stairs
 		if _coat_ticking() and not engine.has_flag("tick_said1"):
 			engine.set_flag("tick_said1")
 			hud.say(Text.INNER["tick_faint"])
-	elif area.id == "house" and _coat_ticking() and not engine.has_flag("tick_said2"):
-		engine.set_flag("tick_said2")
-		hud.say(Text.INNER["tick_louder"])
 	elif area.id == "cigar_shop":
 		if not engine.has_flag("shop_scene"):
 			_spawn_witness_at("witness_shop")
@@ -2125,16 +2442,28 @@ func _on_area_ready() -> void:
 				engine.set_flag("hot_said")
 				hud.say(Text.INNER["sun_hot"])        # out of the pub into the daylight (owner 2026-11-03)
 			_after(T.f("follower.door_delay_s"), _follower_begin)
+	if not area.indoor and not engine.has_flag("hint_run"):
+		_after(6.0, _hint_run)
 	_plan_ahead()
+
+## Out of doors for the first time: how she runs.
+func _hint_run() -> void:
+	if mode != "play" or area.indoor or engine.has_flag("hint_run"):
+		return
+	if hud.caption_busy():
+		_after(1.5, _hint_run)
+		return
+	engine.set_flag("hint_run")
+	hud.say(Text.INNER[{"keys": "hint_run_keys", "gamepad": "hint_run_pad"}.get(hud.hands(), "hint_run")])
 
 ## The place she will most likely walk into next gets built while she looks round (only with cores to spare).
 func _plan_ahead() -> void:
 	if sync_load or OS.get_processor_count() < 6 or mode == "transition":
 		return
-	var next: String = {"house": "house_down", "house_down": "street", "street": "bar" if engine.mission == "go_bar" else "house_down", "harbor": "cigar_shop"}.get(area.id, "")
+	var next: String = {"house": "street", "street": "bar" if engine.mission == "go_bar" else "house", "harbor": "cigar_shop"}.get(area.id, "")
 	if act2.next_place() != "":
 		next = act2.next_place()
-	if next != "" and not _keep.has(next):
+	if next != "" and not _keep.has(next) and not (next in OUTDOOR and not _plans.is_empty()):
 		_begin_load(next)
 
 # ---------------------------------------------------------------- the alley: B unlocks
@@ -2201,7 +2530,7 @@ func _respawn() -> void:
 # ---------------------------------------------------------------- save
 
 func save_game() -> void:
-	if discard or mode == "transition" or mode == "dying" or not engine.has_flag("control"):
+	if discard or mode in ["transition", "squeeze"] or mode == "dying" or not engine.has_flag("control"):
 		return
 	engine.pos = Vector2(player.position.x, player.position.z)
 	engine.yaw = player.yaw

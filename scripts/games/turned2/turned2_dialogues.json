@@ -1596,8 +1596,7 @@
         "text": "s12A_13",
         "effects": [
           "mission:rest_of_list",
-          "stage:get_up",
-          "to_be_continued"
+          "stage:get_up"
         ]
       }
     }
@@ -1678,8 +1677,3706 @@
         "effects": [
           "journal:dont_go",
           "mission:home_fed",
-          "stage:get_up",
+          "stage:get_up"
+        ]
+      }
+    }
+  },
+  "street_light": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "",
+        "text": "s13A_1",
+        "effects": [
+          "flag:light_seen"
+        ],
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "witness",
+        "text": "s13A_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "witness",
+        "text": "s13A_3",
+        "effects": [
+          "mission:healer"
+        ],
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "you",
+        "text": "s13A_4"
+      }
+    }
+  },
+  "healer": {
+    "start": "n5",
+    "nodes": {
+      "n5": {
+        "speaker": "healer",
+        "text": "s13A_5",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "",
+        "text": "s13A_6",
+        "effects": [
+          "stage:lamp_out"
+        ],
+        "next": "n7"
+      },
+      "n7": {
+        "speaker": "healer",
+        "text": "s13A_7",
+        "next": "n8"
+      },
+      "n8": {
+        "speaker": "you",
+        "text": "s13A_8",
+        "next": "n9"
+      },
+      "n9": {
+        "speaker": "",
+        "text": "s13A_9",
+        "effects": [
+          "stage:list_down"
+        ],
+        "next": "n10"
+      },
+      "n10": {
+        "speaker": "healer",
+        "text": "s13A_10",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "options": [
+          {
+            "text": "s13A_11",
+            "effects": [
+              "flag:healer_truth"
+            ],
+            "next": "n12"
+          },
+          {
+            "text": "s13A_14",
+            "effects": [
+              "flag:healer_quiet"
+            ],
+            "next": "n15"
+          }
+        ]
+      },
+      "n12": {
+        "speaker": "you",
+        "text": "s13A_12",
+        "next": "n13"
+      },
+      "n13": {
+        "speaker": "healer",
+        "text": "s13A_13",
+        "next": "n17"
+      },
+      "n15": {
+        "speaker": "",
+        "text": "s13A_15",
+        "next": "n16"
+      },
+      "n16": {
+        "speaker": "healer",
+        "text": "s13A_16",
+        "next": "n17"
+      },
+      "n17": {
+        "speaker": "healer",
+        "text": "s13A_17",
+        "effects": [
+          "stage:list_away"
+        ],
+        "next": "n18"
+      },
+      "n18": {
+        "speaker": "healer",
+        "text": "s13A_18",
+        "next": "n19"
+      },
+      "n19": {
+        "speaker": "witness",
+        "text": "s13A_19",
+        "next": "n20"
+      },
+      "n20": {
+        "speaker": "healer",
+        "text": "s13A_20",
+        "effects": [
+          "journal:healer"
+        ],
+        "next": "n21"
+      },
+      "n21": {
+        "speaker": "healer",
+        "text": "s13A_21",
+        "next": "n22"
+      },
+      "n22": {
+        "speaker": "",
+        "text": "s13A_22",
+        "effects": [
+          "stage:prick_her",
+          "throb"
+        ],
+        "next": "n23"
+      },
+      "n23": {
+        "speaker": "healer",
+        "text": "s13A_23",
+        "effects": [
+          "stage:prick_him"
+        ],
+        "next": "n24"
+      },
+      "n24": {
+        "speaker": "",
+        "text": "s13A_24",
+        "next": "n25"
+      },
+      "n25": {
+        "speaker": "healer",
+        "text": "s13A_25",
+        "effects": [
+          "stage:scope"
+        ],
+        "next": "n26"
+      },
+      "n26": {
+        "speaker": "",
+        "text": "s13A_26",
+        "next": "n27"
+      },
+      "n27": {
+        "speaker": "healer",
+        "text": "s13A_27",
+        "next": "n28"
+      },
+      "n28": {
+        "speaker": "healer",
+        "text": "s13A_28",
+        "effects": [
+          "stage:scope_off"
+        ],
+        "next": "n29"
+      },
+      "n29": {
+        "speaker": "witness",
+        "text": "s13A_29",
+        "next": "n30"
+      },
+      "n30": {
+        "speaker": "healer",
+        "text": "s13A_30",
+        "effects": [
+          "journal:two_drops"
+        ],
+        "next": "n31"
+      },
+      "n31": {
+        "speaker": "healer",
+        "text": "s13A_31",
+        "next": "n32"
+      },
+      "n32": {
+        "speaker": "you",
+        "text": "s13A_32",
+        "next": "n33"
+      },
+      "n33": {
+        "speaker": "healer",
+        "text": "s13A_33",
+        "next": "n34"
+      },
+      "n34": {
+        "speaker": "",
+        "text": "s13A_34",
+        "effects": [
+          "dose:kalanchoe",
+          "dose:cactus",
+          "dose:nightshade",
+          "flag:list_five",
+          "flag:healed"
+        ],
+        "next": "n35"
+      },
+      "n35": {
+        "speaker": "",
+        "text": "s13A_35",
+        "effects": [
+          "card:list_five"
+        ],
+        "next": "n36"
+      },
+      "n36": {
+        "speaker": "healer",
+        "text": "s13A_36",
+        "effects": [
+          "mission:church",
+          "hold:2.4",
+          "hour:19",
+          "area:house:bedside"
+        ]
+      }
+    }
+  },
+  "church_door": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "",
+        "text": "s14A_1",
+        "effects": [
+          "flag:church_door"
+        ],
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "witness",
+        "text": "s14A_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "you",
+        "text": "s14A_3",
+        "effects": [
+          "area:church:door"
+        ]
+      }
+    }
+  },
+  "clerk": {
+    "start": "n4",
+    "nodes": {
+      "n4": {
+        "speaker": "clerk",
+        "text": "s14A_4",
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "you",
+        "text": "s14A_5",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "clerk",
+        "text": "s14A_6",
+        "next": "n7"
+      },
+      "n7": {
+        "speaker": "",
+        "text": "s14A_7",
+        "next": "n8"
+      },
+      "n8": {
+        "speaker": "clerk",
+        "text": "s14A_8",
+        "effects": [
+          "mission:tree",
+          "flag:clerk_met",
+          "stage:clerk_points"
+        ]
+      }
+    }
+  },
+  "family_tree": {
+    "start": "n9",
+    "nodes": {
+      "n9": {
+        "speaker": "",
+        "text": "s14A_9",
+        "next": "n10"
+      },
+      "n10": {
+        "speaker": "",
+        "text": "s14A_10",
+        "next": "n11"
+      },
+      "n11": {
+        "speaker": "",
+        "text": "s14A_11",
+        "next": "n12"
+      },
+      "n12": {
+        "speaker": "witness",
+        "text": "s14A_12",
+        "next": "n13"
+      },
+      "n13": {
+        "speaker": "",
+        "text": "s14A_13",
+        "effects": [
+          "stage:two_fingers"
+        ],
+        "next": "n14"
+      },
+      "n14": {
+        "speaker": "you",
+        "text": "s14A_14",
+        "effects": [
+          "stage:hands_off"
+        ],
+        "next": "n15"
+      },
+      "n15": {
+        "speaker": "witness",
+        "text": "s14A_15",
+        "next": "n16"
+      },
+      "n16": {
+        "speaker": "you",
+        "text": "s14A_16",
+        "effects": [
+          "journal:cousins"
+        ],
+        "next": "n17"
+      },
+      "n17": {
+        "speaker": "",
+        "text": "s14A_17",
+        "next": "n18"
+      },
+      "n18": {
+        "speaker": "",
+        "text": "s14A_18",
+        "effects": [
+          "flag:tree_read",
+          "stage:letters",
+          "stage:clerk_comes"
+        ]
+      }
+    }
+  },
+  "clerk_again": {
+    "start": "n19",
+    "nodes": {
+      "n19": {
+        "speaker": "you",
+        "text": "s14A_19",
+        "next": "n20"
+      },
+      "n20": {
+        "speaker": "clerk",
+        "text": "s14A_20",
+        "next": "n21"
+      },
+      "n21": {
+        "speaker": "you",
+        "text": "s14A_21",
+        "next": "n22"
+      },
+      "n22": {
+        "speaker": "clerk",
+        "text": "s14A_22",
+        "next": "n23"
+      },
+      "n23": {
+        "speaker": "",
+        "text": "s14A_23",
+        "next": "n24"
+      },
+      "n24": {
+        "speaker": "clerk",
+        "text": "s14A_24",
+        "effects": [
+          "flag:clerk_done",
+          "mission:name",
+          "hour:20",
+          "area:street:from_church"
+        ]
+      }
+    }
+  },
+  "old_stone": {
+    "start": "n2",
+    "nodes": {
+      "n2": {
+        "speaker": "",
+        "text": "s15A_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "",
+        "text": "s15A_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "witness",
+        "text": "s15A_4",
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "you",
+        "text": "s15A_5",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "",
+        "text": "s15A_6",
+        "effects": [
+          "flag:letters_il",
+          "stage:letters"
+        ]
+      }
+    }
+  },
+  "portrait_back": {
+    "start": "n7",
+    "nodes": {
+      "n7": {
+        "speaker": "",
+        "text": "s15A_7",
+        "next": "n8"
+      },
+      "n8": {
+        "speaker": "",
+        "text": "s15A_8",
+        "effects": [
+          "stage:portrait_turned"
+        ],
+        "next": "n9"
+      },
+      "n9": {
+        "speaker": "",
+        "text": "s15A_9",
+        "next": "n10"
+      },
+      "n10": {
+        "speaker": "",
+        "text": "s15A_10",
+        "next": "n11"
+      },
+      "n11": {
+        "speaker": "",
+        "text": "s15A_11",
+        "effects": [
+          "flag:letters_it",
+          "stage:letters"
+        ]
+      }
+    }
+  },
+  "lilith": {
+    "start": "n12",
+    "nodes": {
+      "n12": {
+        "speaker": "",
+        "text": "s15A_12",
+        "effects": [
+          "flag:lilith",
+          "stage:letters_all"
+        ],
+        "next": "n13"
+      },
+      "n13": {
+        "speaker": "you",
+        "text": "s15A_13",
+        "next": "n14"
+      },
+      "n14": {
+        "speaker": "",
+        "text": "s15A_14",
+        "next": "n15"
+      },
+      "n15": {
+        "speaker": "witness",
+        "text": "s15A_15",
+        "next": "n16"
+      },
+      "n16": {
+        "speaker": "you",
+        "text": "s15A_16",
+        "effects": [
+          "journal:lilith",
+          "stage:letters_away"
+        ],
+        "next": "n17"
+      },
+      "n17": {
+        "speaker": "witness",
+        "text": "s15A_17",
+        "next": "n18"
+      },
+      "n18": {
+        "speaker": "you",
+        "text": "s15A_18",
+        "effects": [
+          "mission:lock_door"
+        ]
+      }
+    }
+  },
+  "lock_door": {
+    "start": "n19",
+    "nodes": {
+      "n19": {
+        "speaker": "",
+        "text": "s15A_19",
+        "effects": [
+          "stage:he_locks",
+          "flag:part2_over",
           "to_be_continued"
+        ]
+      }
+    }
+  },
+  "parasol_lamp": {
+    "start": "n3",
+    "nodes": {
+      "n3": {
+        "speaker": "",
+        "text": "s13B_3",
+        "effects": [
+          "flag:parasol_met"
+        ],
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "",
+        "text": "s13B_4",
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "",
+        "text": "s13B_5",
+        "effects": [
+          "stage:curtsy"
+        ],
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "",
+        "text": "s13B_6",
+        "effects": [
+          "stage:gone"
+        ]
+      }
+    }
+  },
+  "home_talk": {
+    "start": "n7",
+    "nodes": {
+      "n7": {
+        "speaker": "you",
+        "text": "s13B_7",
+        "effects": [
+          "flag:home_talk"
+        ],
+        "next": "n8"
+      },
+      "n8": {
+        "speaker": "",
+        "text": "s13B_8",
+        "effects": [
+          "stage:he_sits",
+          "throb"
+        ],
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "options": [
+          {
+            "text": "s13B_9",
+            "effects": [
+              "flag:let_go"
+            ],
+            "next": "n10"
+          },
+          {
+            "text": "s13B_14",
+            "effects": [
+              "flag:kept_him"
+            ],
+            "next": "n15"
+          }
+        ]
+      },
+      "n10": {
+        "speaker": "",
+        "text": "s13B_10",
+        "next": "n11"
+      },
+      "n11": {
+        "speaker": "",
+        "text": "s13B_11",
+        "effects": [
+          "stage:he_at_door"
+        ],
+        "next": "n12"
+      },
+      "n12": {
+        "speaker": "witness",
+        "text": "s13B_12",
+        "next": "n13"
+      },
+      "n13": {
+        "speaker": "",
+        "text": "s13B_13",
+        "effects": [
+          "stage:he_sits"
+        ],
+        "next": "n18"
+      },
+      "n15": {
+        "speaker": "",
+        "text": "s13B_15",
+        "effects": [
+          "throb"
+        ],
+        "next": "n16"
+      },
+      "n16": {
+        "speaker": "witness",
+        "text": "s13B_16",
+        "next": "n17"
+      },
+      "n17": {
+        "speaker": "",
+        "text": "s13B_17",
+        "next": "n18"
+      },
+      "n18": {
+        "speaker": "witness",
+        "text": "s13B_18",
+        "next": "n19"
+      },
+      "n19": {
+        "speaker": "",
+        "text": "s13B_19",
+        "next": "n20"
+      },
+      "n20": {
+        "speaker": "you",
+        "text": "s13B_20",
+        "effects": [
+          "mission:noon",
+          "hold:2.4",
+          "hour:12",
+          "area:house:bedside"
+        ]
+      }
+    }
+  },
+  "noon": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "",
+        "text": "s14B_1",
+        "effects": [
+          "flag:noon_woke"
+        ],
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "",
+        "text": "s14B_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "witness",
+        "text": "s14B_3",
+        "effects": [
+          "stage:noon_up"
+        ],
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "you",
+        "text": "s14B_4"
+      }
+    }
+  },
+  "visit": {
+    "start": "n2",
+    "nodes": {
+      "n2": {
+        "speaker": "",
+        "text": "s15B_2",
+        "effects": [
+          "flag:visited",
+          "stage:door_wide"
+        ],
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "",
+        "text": "s15B_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "thin",
+        "text": "s15B_4",
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "",
+        "text": "s15B_5",
+        "effects": [
+          "stage:to_neck",
+          "throb"
+        ],
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "you",
+        "text": "s15B_6",
+        "effects": [
+          "stage:hands_off"
+        ],
+        "next": "n7"
+      },
+      "n7": {
+        "speaker": "thin",
+        "text": "s15B_7",
+        "next": "n8"
+      },
+      "n8": {
+        "speaker": "thin",
+        "text": "s15B_8",
+        "next": "n9"
+      },
+      "n9": {
+        "speaker": "",
+        "text": "s15B_9",
+        "effects": [
+          "journal:parasol_woman"
+        ],
+        "next": "sit"
+      },
+      "sit": {
+        "type": "do",
+        "effects": [
+          "stage:parlour"
+        ],
+        "next": "hub"
+      },
+      "hub": {
+        "type": "choice",
+        "options": [
+          {
+            "text": "s15B_10",
+            "if": [
+              "!flag:asked_p2_10"
+            ],
+            "effects": [
+              "flag:asked_p2_10"
+            ],
+            "next": "n11"
+          },
+          {
+            "text": "s15B_16",
+            "if": [
+              "!flag:asked_p2_16"
+            ],
+            "effects": [
+              "flag:asked_p2_16"
+            ],
+            "next": "n17"
+          },
+          {
+            "text": "s15B_20",
+            "if": [
+              "!flag:asked_p2_20"
+            ],
+            "effects": [
+              "flag:asked_p2_20"
+            ],
+            "next": "n21"
+          },
+          {
+            "text": "s15B_25",
+            "if": [
+              "!flag:asked_p2_25"
+            ],
+            "effects": [
+              "flag:asked_p2_25"
+            ],
+            "next": "n26"
+          },
+          {
+            "text": "s15B_29",
+            "next": "n30"
+          }
+        ]
+      },
+      "n11": {
+        "speaker": "thin",
+        "text": "s15B_11",
+        "next": "n12"
+      },
+      "n12": {
+        "speaker": "grey",
+        "text": "s15B_12",
+        "next": "n13"
+      },
+      "n13": {
+        "speaker": "thin",
+        "text": "s15B_13",
+        "next": "n14"
+      },
+      "n14": {
+        "speaker": "you",
+        "text": "s15B_14",
+        "next": "n15"
+      },
+      "n15": {
+        "speaker": "thin",
+        "text": "s15B_15",
+        "next": "hub"
+      },
+      "n17": {
+        "speaker": "soldier",
+        "text": "s15B_17",
+        "next": "n18"
+      },
+      "n18": {
+        "speaker": "soldier",
+        "text": "s15B_18",
+        "next": "n19"
+      },
+      "n19": {
+        "speaker": "grey",
+        "text": "s15B_19",
+        "effects": [
+          "journal:the_three"
+        ],
+        "next": "hub"
+      },
+      "n21": {
+        "speaker": "",
+        "text": "s15B_21",
+        "next": "n22"
+      },
+      "n22": {
+        "speaker": "soldier",
+        "text": "s15B_22",
+        "next": "n23"
+      },
+      "n23": {
+        "speaker": "soldier",
+        "text": "s15B_23",
+        "next": "n24"
+      },
+      "n24": {
+        "speaker": "",
+        "text": "s15B_24",
+        "next": "hub"
+      },
+      "n26": {
+        "speaker": "thin",
+        "text": "s15B_26",
+        "next": "n27"
+      },
+      "n27": {
+        "speaker": "you",
+        "text": "s15B_27",
+        "next": "n28"
+      },
+      "n28": {
+        "speaker": "thin",
+        "text": "s15B_28",
+        "next": "hub"
+      },
+      "n30": {
+        "speaker": "thin",
+        "text": "s15B_30",
+        "effects": [
+          "journal:the_three"
+        ],
+        "next": "n31"
+      },
+      "n31": {
+        "speaker": "thin",
+        "text": "s15B_31",
+        "next": "n32"
+      },
+      "n32": {
+        "speaker": "you",
+        "text": "s15B_32",
+        "next": "n33"
+      },
+      "n33": {
+        "speaker": "thin",
+        "text": "s15B_33",
+        "next": "n34"
+      },
+      "n34": {
+        "speaker": "",
+        "text": "s15B_34",
+        "effects": [
+          "mission:bench",
+          "flag:taught",
+          "hold:1.8",
+          "hour:23.5",
+          "area:street:lesson"
+        ]
+      }
+    }
+  },
+  "lesson": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "thin",
+        "text": "s16B_1",
+        "effects": [
+          "flag:lesson"
+        ],
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "thin",
+        "text": "s16B_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "",
+        "text": "s16B_3"
+      }
+    }
+  },
+  "lesson_seen": {
+    "start": "n4",
+    "nodes": {
+      "n4": {
+        "speaker": "lamplighter",
+        "text": "s16B_4",
+        "effects": [
+          "stage:seen"
+        ],
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "",
+        "text": "s16B_5",
+        "effects": [
+          "flag:lesson_wary"
+        ]
+      }
+    }
+  },
+  "fed_lives": {
+    "start": "n10",
+    "nodes": {
+      "n10": {
+        "speaker": "",
+        "text": "s16B_10",
+        "effects": [
+          "flag:first_lives",
+          "hunger:0",
+          "stage:torn"
+        ],
+        "next": "n11"
+      },
+      "n11": {
+        "speaker": "",
+        "text": "s16B_11",
+        "next": "n12"
+      },
+      "n12": {
+        "speaker": "thin",
+        "text": "s16B_12",
+        "effects": [
+          "journal:stopped",
+          "stage:gent_comes"
+        ],
+        "next": "n13"
+      },
+      "n13": {
+        "speaker": "",
+        "text": "s16B_13",
+        "effects": [
+          "stage:gent_writes",
+          "hold:2.0",
+          "hour:0.5",
+          "area:house:from_street"
+        ]
+      }
+    }
+  },
+  "fed_dies": {
+    "start": "n14",
+    "nodes": {
+      "n14": {
+        "speaker": "",
+        "text": "s16B_14",
+        "effects": [
+          "flag:first_dies",
+          "hunger:0",
+          "stage:gone_quiet"
+        ],
+        "next": "n15"
+      },
+      "n15": {
+        "speaker": "",
+        "text": "s16B_15",
+        "effects": [
+          "stage:close_coat"
+        ],
+        "next": "n16"
+      },
+      "n16": {
+        "speaker": "thin",
+        "text": "s16B_16",
+        "effects": [
+          "journal:not_stopped",
+          "stage:gent_comes"
+        ],
+        "next": "n17"
+      },
+      "n17": {
+        "speaker": "",
+        "text": "s16B_17",
+        "effects": [
+          "stage:hands_off",
+          "hold:2.0",
+          "hour:0.5",
+          "area:house:from_street"
+        ]
+      }
+    }
+  },
+  "lesson_home": {
+    "start": "n18",
+    "nodes": {
+      "n18": {
+        "speaker": "",
+        "text": "s16B_18",
+        "effects": [
+          "flag:lesson_home"
+        ],
+        "next": "n19"
+      },
+      "n19": {
+        "speaker": "witness",
+        "text": "s16B_19",
+        "next": "n20"
+      },
+      "n20": {
+        "speaker": "you",
+        "text": "s16B_20",
+        "next": "n21"
+      },
+      "n21": {
+        "speaker": "witness",
+        "text": "s16B_21",
+        "next": "n22"
+      },
+      "n22": {
+        "speaker": "",
+        "text": "s16B_22",
+        "effects": [
+          "flag:part2_over",
+          "to_be_continued"
+        ]
+      }
+    }
+  },
+  "q_letters": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "",
+        "text": "sQ1_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "",
+        "text": "sQ1_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "",
+        "text": "sQ1_3",
+        "effects": [
+          "quest:letters:go",
+          "sfx:page"
+        ]
+      }
+    }
+  },
+  "q_letter_grinder": {
+    "start": "n4",
+    "nodes": {
+      "n4": {
+        "speaker": "grinder",
+        "text": "sQ1_4",
+        "effects": [
+          "flag:l_grinder"
+        ],
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "",
+        "text": "sQ1_5",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "grinder",
+        "text": "sQ1_6",
+        "next": "n7"
+      },
+      "n7": {
+        "speaker": "you",
+        "text": "sQ1_7",
+        "next": "n8"
+      },
+      "n8": {
+        "speaker": "grinder",
+        "text": "sQ1_8"
+      }
+    }
+  },
+  "q_letter_flowers": {
+    "start": "n9",
+    "nodes": {
+      "n9": {
+        "speaker": "flowers",
+        "text": "sQ1_9",
+        "effects": [
+          "flag:l_flowers"
+        ],
+        "next": "n10"
+      },
+      "n10": {
+        "speaker": "flowers",
+        "text": "sQ1_10",
+        "next": "n11"
+      },
+      "n11": {
+        "speaker": "you",
+        "text": "sQ1_11",
+        "next": "n12"
+      },
+      "n12": {
+        "speaker": "flowers",
+        "text": "sQ1_12"
+      }
+    }
+  },
+  "q_letter_tower": {
+    "start": "n13",
+    "nodes": {
+      "n13": {
+        "speaker": "",
+        "text": "sQ1_13",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ1_14",
+            "effects": [
+              "flag:l_read"
+            ],
+            "next": "n15"
+          },
+          {
+            "text": "sQ1_17",
+            "effects": [
+              "sfx:cloth"
+            ],
+            "next": "n18"
+          }
+        ]
+      },
+      "n15": {
+        "speaker": "",
+        "text": "sQ1_15",
+        "effects": [
+          "sfx:page"
+        ],
+        "next": "n16"
+      },
+      "n16": {
+        "speaker": "",
+        "text": "sQ1_16",
+        "effects": [
+          "sfx:cloth"
+        ],
+        "next": "d1"
+      },
+      "n18": {
+        "speaker": "",
+        "text": "sQ1_18",
+        "next": "d1"
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "flag:l_tower"
+        ]
+      }
+    }
+  },
+  "q_lamps": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "lamplighter",
+        "text": "sQ2_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "lamplighter",
+        "text": "sQ2_2",
+        "effects": [
+          "quest:lamps:go"
+        ]
+      }
+    }
+  },
+  "q_lamp_quay": {
+    "start": "n5",
+    "nodes": {
+      "n5": {
+        "speaker": "",
+        "text": "sQ2_5",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "bench_man",
+        "text": "sQ2_6",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ2_7",
+            "effects": [
+              "flag:lamp_quay"
+            ],
+            "next": "n8"
+          },
+          {
+            "text": "sQ2_10",
+            "effects": [
+              "flag:lamp_left"
+            ],
+            "next": "n11"
+          }
+        ]
+      },
+      "n8": {
+        "speaker": "bench_man",
+        "text": "sQ2_8",
+        "effects": [
+          "stage:quay_lit"
+        ],
+        "next": "n9"
+      },
+      "n9": {
+        "speaker": "",
+        "text": "sQ2_9",
+        "effects": [
+          "stage:bench_goes"
+        ]
+      },
+      "n11": {
+        "speaker": "bench_man",
+        "text": "sQ2_11"
+      }
+    }
+  },
+  "q_lamps_back": {
+    "start": "b1",
+    "nodes": {
+      "b1": {
+        "type": "branch",
+        "if": [
+          "flag:lamp_quay"
+        ],
+        "then": "n12",
+        "else": "n13"
+      },
+      "n12": {
+        "speaker": "lamplighter",
+        "text": "sQ2_12",
+        "effects": [
+          "quest:lamps:done"
+        ]
+      },
+      "n13": {
+        "speaker": "lamplighter",
+        "text": "sQ2_13",
+        "next": "n14"
+      },
+      "n14": {
+        "speaker": "you",
+        "text": "sQ2_14",
+        "next": "n15"
+      },
+      "n15": {
+        "speaker": "lamplighter",
+        "text": "sQ2_15",
+        "effects": [
+          "quest:lamps:done_dark"
+        ]
+      }
+    }
+  },
+  "q_duke": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "boy",
+        "text": "sQ3_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "you",
+        "text": "sQ3_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "boy",
+        "text": "sQ3_3",
+        "effects": [
+          "quest:duke:go"
+        ]
+      }
+    }
+  },
+  "q_duke_found": {
+    "start": "n4",
+    "nodes": {
+      "n4": {
+        "speaker": "",
+        "text": "sQ3_4",
+        "next": "b1"
+      },
+      "b1": {
+        "type": "branch",
+        "if": [
+          "path:fight"
+        ],
+        "then": "n6",
+        "else": "b2"
+      },
+      "n6": {
+        "speaker": "",
+        "text": "sQ3_6",
+        "effects": [
+          "stage:duke_leans"
+        ],
+        "next": "d1"
+      },
+      "b2": {
+        "type": "branch",
+        "if": [
+          "path:embrace"
+        ],
+        "then": "n7",
+        "else": "n5"
+      },
+      "n7": {
+        "speaker": "",
+        "text": "sQ3_7",
+        "effects": [
+          "stage:duke_stares"
+        ],
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ3_8",
+            "effects": [
+              "flag:duke_waited"
+            ],
+            "next": "n9"
+          },
+          {
+            "text": "sQ3_10",
+            "effects": [
+              "flag:duke_called"
+            ],
+            "next": "n11"
+          }
+        ]
+      },
+      "n9": {
+        "speaker": "",
+        "text": "sQ3_9",
+        "effects": [
+          "stage:duke_comes"
+        ],
+        "next": "d1"
+      },
+      "n11": {
+        "speaker": "",
+        "text": "sQ3_11",
+        "effects": [
+          "stage:duke_comes"
+        ],
+        "next": "d1"
+      },
+      "n5": {
+        "speaker": "",
+        "text": "sQ3_5",
+        "effects": [
+          "stage:duke_comes"
+        ],
+        "next": "d1"
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "quest:duke:then"
+        ]
+      }
+    }
+  },
+  "q_duke_home": {
+    "start": "n12",
+    "nodes": {
+      "n12": {
+        "speaker": "boy",
+        "text": "sQ3_12",
+        "effects": [
+          "stage:duke_home"
+        ],
+        "next": "n13"
+      },
+      "n13": {
+        "speaker": "boy",
+        "text": "sQ3_13",
+        "next": "n14"
+      },
+      "n14": {
+        "speaker": "",
+        "text": "sQ3_14",
+        "effects": [
+          "quest:duke:done",
+          "found:flower:daisy"
+        ]
+      }
+    }
+  },
+  "q_organ": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "grinder",
+        "text": "sQ4_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "you",
+        "text": "sQ4_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "grinder",
+        "text": "sQ4_3",
+        "effects": [
+          "quest:organ:go"
+        ]
+      }
+    }
+  },
+  "q_organ_back": {
+    "start": "n7",
+    "nodes": {
+      "n7": {
+        "speaker": "grinder",
+        "text": "sQ4_7",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ4_8",
+            "effects": [
+              "flag:tune_waves"
+            ],
+            "next": "n9"
+          },
+          {
+            "text": "sQ4_10",
+            "effects": [
+              "flag:tune_lullaby"
+            ],
+            "next": "n11"
+          }
+        ]
+      },
+      "n9": {
+        "speaker": "grinder",
+        "text": "sQ4_9",
+        "effects": [
+          "stage:organ_plays"
+        ],
+        "next": "b1"
+      },
+      "n11": {
+        "speaker": "grinder",
+        "text": "sQ4_11",
+        "effects": [
+          "stage:organ_plays"
+        ],
+        "next": "b1"
+      },
+      "b1": {
+        "type": "branch",
+        "if": [
+          "path:fight"
+        ],
+        "then": "n13",
+        "else": "b2"
+      },
+      "n13": {
+        "speaker": "",
+        "text": "sQ4_13",
+        "next": "d1"
+      },
+      "b2": {
+        "type": "branch",
+        "if": [
+          "path:embrace"
+        ],
+        "then": "n14",
+        "else": "n12"
+      },
+      "n14": {
+        "speaker": "",
+        "text": "sQ4_14",
+        "next": "d1"
+      },
+      "n12": {
+        "speaker": "",
+        "text": "sQ4_12",
+        "next": "d1"
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "quest:organ:done"
+        ]
+      }
+    }
+  },
+  "q_flour": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "dealer",
+        "text": "sQ5_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "dealer",
+        "text": "sQ5_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "",
+        "text": "sQ5_3",
+        "effects": [
+          "quest:flour:go"
+        ]
+      }
+    }
+  },
+  "q_flour_boy": {
+    "start": "n4",
+    "nodes": {
+      "n4": {
+        "speaker": "",
+        "text": "sQ5_4",
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "thief",
+        "text": "sQ5_5",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ5_6",
+            "effects": [
+              "flag:flour_let"
+            ],
+            "next": "n7"
+          },
+          {
+            "text": "sQ5_8",
+            "effects": [
+              "flag:flour_brought"
+            ],
+            "next": "n9"
+          }
+        ]
+      },
+      "n7": {
+        "speaker": "you",
+        "text": "sQ5_7",
+        "effects": [
+          "stage:thief_goes"
+        ],
+        "next": "d1"
+      },
+      "n9": {
+        "speaker": "you",
+        "text": "sQ5_9",
+        "next": "d2"
+      },
+      "d2": {
+        "type": "do",
+        "effects": [
+          "stage:ring_dealer"
+        ],
+        "next": "d1"
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "quest:flour:then"
+        ],
+        "next": "b1"
+      },
+      "b1": {
+        "type": "branch",
+        "if": [
+          "flag:flour_brought"
+        ],
+        "then": "n18",
+        "else": ""
+      },
+      "n18": {
+        "speaker": "dealer",
+        "text": "sQ5_18",
+        "next": "n19"
+      },
+      "n19": {
+        "speaker": "dealer",
+        "text": "sQ5_19",
+        "next": "n20"
+      },
+      "n20": {
+        "speaker": "",
+        "text": "sQ5_20",
+        "effects": [
+          "quest:flour:done"
+        ]
+      }
+    }
+  },
+  "q_flour_dealer": {
+    "start": "n10",
+    "nodes": {
+      "n10": {
+        "speaker": "dealer",
+        "text": "sQ5_10",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ5_11",
+            "effects": [
+              "flag:flour_rats"
+            ],
+            "next": "n12"
+          },
+          {
+            "text": "sQ5_14",
+            "effects": [
+              "flag:flour_told"
+            ],
+            "next": "n15"
+          }
+        ]
+      },
+      "n12": {
+        "speaker": "dealer",
+        "text": "sQ5_12",
+        "next": "n13"
+      },
+      "n13": {
+        "speaker": "dealer",
+        "text": "sQ5_13",
+        "next": "n20"
+      },
+      "n15": {
+        "speaker": "dealer",
+        "text": "sQ5_15",
+        "next": "n16"
+      },
+      "n16": {
+        "speaker": "you",
+        "text": "sQ5_16",
+        "next": "n17"
+      },
+      "n17": {
+        "speaker": "dealer",
+        "text": "sQ5_17",
+        "next": "n20"
+      },
+      "n20": {
+        "speaker": "",
+        "text": "sQ5_20",
+        "effects": [
+          "quest:flour:done"
+        ]
+      }
+    }
+  },
+  "q_flowers_all": {
+    "start": "n13",
+    "nodes": {
+      "n13": {
+        "speaker": "flowers",
+        "text": "sF_13",
+        "effects": [
+          "flag:flowers_told"
+        ],
+        "next": "n14"
+      },
+      "n14": {
+        "speaker": "flowers",
+        "text": "sF_14",
+        "next": "n15"
+      },
+      "n15": {
+        "speaker": "flowers",
+        "text": "sF_15"
+      }
+    }
+  },
+  "cab": {
+    "start": "n2",
+    "nodes": {
+      "n2": {
+        "speaker": "cabman",
+        "text": "sC_2",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sC_3",
+            "if": [
+              "!flag:at_harbor"
+            ],
+            "next": "n6"
+          },
+          {
+            "text": "sC_4",
+            "if": [
+              "flag:at_harbor"
+            ],
+            "next": "n6b"
+          },
+          {
+            "text": "sC_5"
+          }
+        ]
+      },
+      "n6": {
+        "speaker": "cabman",
+        "text": "sC_6",
+        "effects": [
+          "sfx:horse",
+          "hold:1.6",
+          "area:harbor:from_cab"
+        ]
+      },
+      "n6b": {
+        "speaker": "cabman",
+        "text": "sC_6",
+        "effects": [
+          "sfx:horse",
+          "hold:1.6",
+          "area:street:from_cab"
+        ]
+      }
+    }
+  },
+  "bed": {
+    "start": "c1",
+    "nodes": {
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "text": "sY_36",
+        "options": [
+          {
+            "text": "sY_37",
+            "if": [
+              "hour<19"
+            ],
+            "effects": [
+              "hour:20.0",
+              "hold:1.6",
+              "stage:slept",
+              "area:house:bedside"
+            ]
+          },
+          {
+            "text": "sY_38",
+            "effects": [
+              "hour:8.0",
+              "hold:1.6",
+              "stage:slept",
+              "area:house:bedside"
+            ]
+          },
+          {
+            "text": "sY_39"
+          }
+        ]
+      }
+    }
+  },
+  "p3_silver": {
+    "start": "n2",
+    "nodes": {
+      "n2": {
+        "speaker": "silver",
+        "text": "s17A_2",
+        "effects": [
+          "flag:met_silver",
+          "stage:p3_door"
+        ],
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "you",
+        "text": "s17A_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "silver",
+        "text": "s17A_4",
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "witness",
+        "text": "s17A_5",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "silver",
+        "text": "s17A_6",
+        "next": "n7"
+      },
+      "n7": {
+        "speaker": "silver",
+        "text": "s17A_7",
+        "next": "n8"
+      },
+      "n8": {
+        "speaker": "",
+        "text": "s17A_8",
+        "effects": [
+          "stage:p3_hat"
+        ],
+        "next": "n9"
+      },
+      "n9": {
+        "speaker": "silver",
+        "text": "s17A_9",
+        "effects": [
+          "journal:invitation"
+        ],
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "s17A_10",
+            "effects": [
+              "flag:said_died"
+            ],
+            "next": "n11"
+          },
+          {
+            "text": "s17A_12",
+            "effects": [
+              "flag:said_cost"
+            ],
+            "next": "n13"
+          }
+        ]
+      },
+      "n11": {
+        "speaker": "silver",
+        "text": "s17A_11",
+        "next": "n14"
+      },
+      "n13": {
+        "speaker": "silver",
+        "text": "s17A_13",
+        "next": "n14"
+      },
+      "n14": {
+        "speaker": "",
+        "text": "s17A_14",
+        "effects": [
+          "item:+watch_new",
+          "stage:p3_watch"
+        ],
+        "next": "n15"
+      },
+      "n15": {
+        "speaker": "silver",
+        "text": "s17A_15",
+        "effects": [
+          "journal:new_watch"
+        ],
+        "next": "n16"
+      },
+      "n16": {
+        "speaker": "silver",
+        "text": "s17A_16",
+        "next": "n17"
+      },
+      "n17": {
+        "speaker": "witness",
+        "text": "s17A_17",
+        "effects": [
+          "stage:p3_door_shut",
+          "mission:dose3"
+        ]
+      }
+    }
+  },
+  "p3_dose": {
+    "start": "n18",
+    "nodes": {
+      "n18": {
+        "speaker": "",
+        "text": "s17A_18",
+        "effects": [
+          "stage:p3_table"
+        ],
+        "next": "n19"
+      },
+      "n19": {
+        "speaker": "witness",
+        "text": "s17A_19",
+        "next": "n20"
+      },
+      "n20": {
+        "speaker": "you",
+        "text": "s17A_20",
+        "effects": [
+          "drink",
+          "stage:p3_drinks"
+        ],
+        "next": "n21"
+      },
+      "n21": {
+        "speaker": "",
+        "text": "s17A_21",
+        "effects": [
+          "sfx:tick",
+          "stage:p3_press"
+        ],
+        "next": "n22"
+      },
+      "n22": {
+        "speaker": "witness",
+        "text": "s17A_22",
+        "effects": [
+          "stage:p3_rest"
+        ],
+        "next": "n23"
+      },
+      "n23": {
+        "speaker": "you",
+        "text": "s17A_23",
+        "next": "n24"
+      },
+      "n24": {
+        "speaker": "witness",
+        "text": "s17A_24",
+        "effects": [
+          "with:witness",
+          "mission:ask_flower"
+        ]
+      }
+    }
+  },
+  "p3_flower": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "flowers",
+        "text": "s18A_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "flowers",
+        "text": "s18A_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "you",
+        "text": "s18A_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "flowers",
+        "text": "s18A_4",
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "",
+        "text": "s18A_5",
+        "effects": [
+          "mission:first_light"
+        ]
+      }
+    }
+  },
+  "p3_wait": {
+    "start": "n6",
+    "nodes": {
+      "n6": {
+        "speaker": "",
+        "text": "s18A_6",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "s18A_7",
+            "next": "n9"
+          },
+          {
+            "text": "s18A_8"
+          }
+        ]
+      },
+      "n9": {
+        "speaker": "witness",
+        "text": "s18A_9",
+        "effects": [
+          "flag:lucia_waited",
+          "hour:6.0",
+          "hold:2.4",
+          "area:street:by_chain"
+        ]
+      }
+    }
+  },
+  "p3_dawn": {
+    "start": "n10",
+    "nodes": {
+      "n10": {
+        "speaker": "",
+        "text": "s18A_10",
+        "effects": [
+          "flag:lucia_seen"
+        ],
+        "next": "n11"
+      },
+      "n11": {
+        "speaker": "",
+        "text": "s18A_11",
+        "effects": [
+          "stage:p3_blue"
+        ],
+        "next": "n12"
+      },
+      "n12": {
+        "speaker": "",
+        "text": "s18A_12",
+        "effects": [
+          "dose:lucia",
+          "stage:p3_drops"
+        ],
+        "next": "n13"
+      },
+      "n13": {
+        "speaker": "",
+        "text": "s18A_13",
+        "effects": [
+          "stage:p3_far"
+        ],
+        "next": "n14"
+      },
+      "n14": {
+        "speaker": "witness",
+        "text": "s18A_14",
+        "effects": [
+          "journal:lucia",
+          "stage:p3_coat"
+        ],
+        "next": "n15"
+      },
+      "n15": {
+        "speaker": "",
+        "text": "s18A_15",
+        "effects": [
+          "mission:home_sun"
+        ]
+      }
+    }
+  },
+  "p3_clock": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "",
+        "text": "s19A_1",
+        "effects": [
+          "flag:clock_met",
+          "stage:p3_nine"
+        ],
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "silver",
+        "text": "s19A_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "silver",
+        "text": "s19A_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "",
+        "text": "s19A_4",
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "witness",
+        "text": "s19A_5",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "silver",
+        "text": "s19A_6",
+        "next": "n7"
+      },
+      "n7": {
+        "speaker": "witness",
+        "text": "s19A_7",
+        "next": "n8"
+      },
+      "n8": {
+        "speaker": "witness",
+        "text": "s19A_8",
+        "next": "n9"
+      },
+      "n9": {
+        "speaker": "silver",
+        "text": "s19A_9",
+        "effects": [
+          "journal:bait"
+        ],
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "s19A_10",
+            "effects": [
+              "flag:bait_no"
+            ],
+            "next": "n11"
+          },
+          {
+            "text": "s19A_14",
+            "effects": [
+              "flag:bait_maybe"
+            ],
+            "next": "n15"
+          }
+        ]
+      },
+      "n11": {
+        "speaker": "you",
+        "text": "s19A_11",
+        "next": "n12"
+      },
+      "n12": {
+        "speaker": "silver",
+        "text": "s19A_12",
+        "next": "n13"
+      },
+      "n13": {
+        "speaker": "",
+        "text": "s19A_13",
+        "next": "n18"
+      },
+      "n15": {
+        "speaker": "you",
+        "text": "s19A_15",
+        "next": "n16"
+      },
+      "n16": {
+        "speaker": "",
+        "text": "s19A_16",
+        "next": "n17"
+      },
+      "n17": {
+        "speaker": "silver",
+        "text": "s19A_17",
+        "next": "n18"
+      },
+      "n18": {
+        "speaker": "",
+        "text": "s19A_18",
+        "effects": [
+          "sfx:bell_far",
+          "with:",
+          "flag:part3_over",
+          "to_be_continued"
+        ]
+      }
+    }
+  },
+  "p3_parasol": {
+    "start": "n2",
+    "nodes": {
+      "n2": {
+        "speaker": "parasol",
+        "text": "s17B_2",
+        "effects": [
+          "flag:asked_fourth",
+          "stage:p3_door"
+        ],
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "you",
+        "text": "s17B_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "parasol",
+        "text": "s17B_4",
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "parasol",
+        "text": "s17B_5",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "parasol",
+        "text": "s17B_6",
+        "next": "n7"
+      },
+      "n7": {
+        "speaker": "you",
+        "text": "s17B_7",
+        "next": "n8"
+      },
+      "n8": {
+        "speaker": "parasol",
+        "text": "s17B_8",
+        "next": "n9"
+      },
+      "n9": {
+        "speaker": "witness",
+        "text": "s17B_9",
+        "next": "n10"
+      },
+      "n10": {
+        "speaker": "you",
+        "text": "s17B_10",
+        "effects": [
+          "stage:p3_door_shut",
+          "mission:blood3"
+        ]
+      }
+    }
+  },
+  "p3_hurt": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "hurt",
+        "text": "s18B_1",
+        "effects": [
+          "flag:found_fourth"
+        ],
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "you",
+        "text": "s18B_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "hurt",
+        "text": "s18B_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "",
+        "text": "s18B_4",
+        "effects": [
+          "stage:p3_kneel"
+        ],
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "hurt",
+        "text": "s18B_5",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "hurt",
+        "text": "s18B_6",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "s18B_7",
+            "effects": [
+              "flag:saved_fourth"
+            ],
+            "next": "n8"
+          },
+          {
+            "text": "s18B_13",
+            "effects": [
+              "flag:ended_fourth"
+            ],
+            "next": "n14"
+          }
+        ]
+      },
+      "n8": {
+        "speaker": "",
+        "text": "s18B_8",
+        "effects": [
+          "stage:p3_pull",
+          "sfx:burn"
+        ],
+        "next": "n9"
+      },
+      "n9": {
+        "speaker": "",
+        "text": "s18B_9",
+        "effects": [
+          "stage:p3_better"
+        ],
+        "next": "n10"
+      },
+      "n10": {
+        "speaker": "hurt",
+        "text": "s18B_10",
+        "next": "n11"
+      },
+      "n11": {
+        "speaker": "you",
+        "text": "s18B_11",
+        "next": "n12"
+      },
+      "n12": {
+        "speaker": "hurt",
+        "text": "s18B_12",
+        "effects": [
+          "journal:fourth",
+          "stage:p3_up"
+        ],
+        "next": "d1"
+      },
+      "n14": {
+        "speaker": "",
+        "text": "s18B_14",
+        "effects": [
+          "stage:p3_push"
+        ],
+        "next": "n15"
+      },
+      "n15": {
+        "speaker": "hurt",
+        "text": "s18B_15",
+        "next": "n16"
+      },
+      "n16": {
+        "speaker": "",
+        "text": "s18B_16",
+        "effects": [
+          "stage:p3_ash"
+        ],
+        "next": "n17"
+      },
+      "n17": {
+        "speaker": "",
+        "text": "s18B_17",
+        "effects": [
+          "journal:fourth",
+          "stage:p3_up"
+        ],
+        "next": "d1"
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "mission:clock3"
+        ]
+      }
+    }
+  },
+  "p3_accept": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "",
+        "text": "s19B_1",
+        "effects": [
+          "flag:clock_met"
+        ],
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "thin",
+        "text": "s19B_2",
+        "if": [
+          "flag:saved_fourth"
+        ],
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "thin",
+        "text": "s19B_3",
+        "if": [
+          "!flag:saved_fourth"
+        ],
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "thin",
+        "text": "s19B_4",
+        "effects": [
+          "journal:accepted"
+        ],
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "you",
+        "text": "s19B_5",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "thin",
+        "text": "s19B_6",
+        "next": "n7"
+      },
+      "n7": {
+        "speaker": "you",
+        "text": "s19B_7",
+        "next": "n8"
+      },
+      "n8": {
+        "speaker": "thin",
+        "text": "s19B_8",
+        "next": "n9"
+      },
+      "n9": {
+        "speaker": "thin",
+        "text": "s19B_9",
+        "next": "n10"
+      },
+      "n10": {
+        "speaker": "thin",
+        "text": "s19B_10",
+        "effects": [
+          "journal:why_me"
+        ],
+        "next": "n11"
+      },
+      "n11": {
+        "speaker": "you",
+        "text": "s19B_11",
+        "next": "n12"
+      },
+      "n12": {
+        "speaker": "thin",
+        "text": "s19B_12",
+        "next": "n13"
+      },
+      "n13": {
+        "speaker": "",
+        "text": "s19B_13",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "s19B_14",
+            "effects": [
+              "flag:taught_by_him"
+            ],
+            "next": "n15"
+          },
+          {
+            "text": "s19B_16",
+            "effects": [
+              "flag:leads_them"
+            ],
+            "next": "n17"
+          }
+        ]
+      },
+      "n15": {
+        "speaker": "thin",
+        "text": "s19B_15",
+        "next": "n18"
+      },
+      "n17": {
+        "speaker": "",
+        "text": "s19B_17",
+        "effects": [
+          "stage:p3_bows"
+        ],
+        "next": "n18"
+      },
+      "n18": {
+        "speaker": "",
+        "text": "s19B_18",
+        "effects": [
+          "sfx:tick",
+          "stage:p3_clicks"
+        ],
+        "next": "n19"
+      },
+      "n19": {
+        "speaker": "thin",
+        "text": "s19B_19",
+        "effects": [
+          "flag:part3_over",
+          "to_be_continued"
+        ]
+      }
+    }
+  },
+  "q_soldiers": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "toymaker",
+        "text": "sQ6_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "you",
+        "text": "sQ6_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "toymaker",
+        "text": "sQ6_3",
+        "effects": [
+          "quest:soldiers:go"
+        ]
+      }
+    }
+  },
+  "q_soldiers_back": {
+    "start": "n4",
+    "nodes": {
+      "n4": {
+        "speaker": "toymaker",
+        "text": "sQ6_4",
+        "effects": [
+          "stage:row"
+        ],
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "",
+        "text": "sQ6_5",
+        "effects": [
+          "stage:row_falls"
+        ],
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "toymaker",
+        "text": "sQ6_6",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ6_7",
+            "effects": [
+              "flag:kept_drummer"
+            ],
+            "next": "n8"
+          },
+          {
+            "text": "sQ6_9",
+            "effects": [
+              "flag:kept_bent"
+            ],
+            "next": "n10"
+          }
+        ]
+      },
+      "n8": {
+        "speaker": "toymaker",
+        "text": "sQ6_8",
+        "next": "b1"
+      },
+      "n10": {
+        "speaker": "toymaker",
+        "text": "sQ6_10",
+        "next": "b1"
+      },
+      "b1": {
+        "type": "branch",
+        "if": [
+          "path:fight"
+        ],
+        "then": "n12",
+        "else": "b2"
+      },
+      "n12": {
+        "speaker": "",
+        "text": "sQ6_12",
+        "next": "d1"
+      },
+      "b2": {
+        "type": "branch",
+        "if": [
+          "path:embrace"
+        ],
+        "then": "n13",
+        "else": "n11"
+      },
+      "n13": {
+        "speaker": "",
+        "text": "sQ6_13",
+        "next": "d1"
+      },
+      "n11": {
+        "speaker": "",
+        "text": "sQ6_11",
+        "next": "d1"
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "quest:soldiers:done"
+        ]
+      }
+    }
+  },
+  "q_plates": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "photographer",
+        "text": "sQ7_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "you",
+        "text": "sQ7_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "photographer",
+        "text": "sQ7_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "photographer",
+        "text": "sQ7_4",
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "photographer",
+        "text": "sQ7_5",
+        "effects": [
+          "quest:plates:go",
+          "stage:takes_camera"
+        ]
+      }
+    }
+  },
+  "q_plates_back": {
+    "start": "n14",
+    "nodes": {
+      "n14": {
+        "speaker": "photographer",
+        "text": "sQ7_14",
+        "effects": [
+          "stage:gives_camera"
+        ],
+        "next": "n15"
+      },
+      "n15": {
+        "speaker": "photographer",
+        "text": "sQ7_15",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ7_16",
+            "effects": [
+              "flag:portrait"
+            ],
+            "next": "d1"
+          },
+          {
+            "text": "sQ7_20",
+            "effects": [
+              "flag:no_portrait"
+            ],
+            "next": "n21"
+          }
+        ]
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "stage:portrait"
+        ],
+        "next": "b1"
+      },
+      "b1": {
+        "type": "branch",
+        "if": [
+          "path:fight"
+        ],
+        "then": "n18",
+        "else": "b2"
+      },
+      "n18": {
+        "speaker": "photographer",
+        "text": "sQ7_18",
+        "next": "n22"
+      },
+      "b2": {
+        "type": "branch",
+        "if": [
+          "path:embrace"
+        ],
+        "then": "n19",
+        "else": "n17"
+      },
+      "n19": {
+        "speaker": "photographer",
+        "text": "sQ7_19",
+        "next": "n22"
+      },
+      "n17": {
+        "speaker": "photographer",
+        "text": "sQ7_17",
+        "next": "n22"
+      },
+      "n21": {
+        "speaker": "photographer",
+        "text": "sQ7_21",
+        "next": "n22"
+      },
+      "n22": {
+        "speaker": "",
+        "text": "sQ7_22",
+        "effects": [
+          "quest:plates:done"
+        ]
+      }
+    }
+  },
+  "q_stone": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "mourner",
+        "text": "sQ8_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "you",
+        "text": "sQ8_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "mourner",
+        "text": "sQ8_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "mourner",
+        "text": "sQ8_4",
+        "effects": [
+          "quest:stone:go"
+        ]
+      }
+    }
+  },
+  "q_stone_column": {
+    "start": "n5",
+    "nodes": {
+      "n5": {
+        "speaker": "",
+        "text": "sQ8_5",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ8_10",
+            "next": "n12"
+          },
+          {
+            "text": "sQ8_11"
+          }
+        ]
+      },
+      "n12": {
+        "speaker": "mourner",
+        "text": "sQ8_12",
+        "effects": [
+          "stage:widow_comes"
+        ]
+      }
+    }
+  },
+  "q_stone_anchor": {
+    "start": "n7",
+    "nodes": {
+      "n7": {
+        "speaker": "",
+        "text": "sQ8_7",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ8_10",
+            "next": "n13"
+          },
+          {
+            "text": "sQ8_11"
+          }
+        ]
+      },
+      "n13": {
+        "speaker": "mourner",
+        "text": "sQ8_13",
+        "effects": [
+          "stage:widow_comes"
+        ]
+      }
+    }
+  },
+  "q_stone_ship": {
+    "start": "n8",
+    "nodes": {
+      "n8": {
+        "speaker": "",
+        "text": "sQ8_8",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ8_10",
+            "next": "n14"
+          },
+          {
+            "text": "sQ8_11"
+          }
+        ]
+      },
+      "n14": {
+        "speaker": "mourner",
+        "text": "sQ8_14",
+        "effects": [
+          "stage:widow_comes"
+        ]
+      }
+    }
+  },
+  "q_stone_hands": {
+    "start": "n9",
+    "nodes": {
+      "n9": {
+        "speaker": "",
+        "text": "sQ8_9",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ8_10",
+            "next": "n15"
+          },
+          {
+            "text": "sQ8_11"
+          }
+        ]
+      },
+      "n15": {
+        "speaker": "mourner",
+        "text": "sQ8_15",
+        "effects": [
+          "stage:widow_comes"
+        ],
+        "next": "n16"
+      },
+      "n16": {
+        "speaker": "mourner",
+        "text": "sQ8_16",
+        "next": "b1"
+      },
+      "b1": {
+        "type": "branch",
+        "if": [
+          "path:fight"
+        ],
+        "then": "n18",
+        "else": "b2"
+      },
+      "n18": {
+        "speaker": "",
+        "text": "sQ8_18",
+        "next": "d1"
+      },
+      "b2": {
+        "type": "branch",
+        "if": [
+          "path:embrace"
+        ],
+        "then": "n19",
+        "else": "n17"
+      },
+      "n19": {
+        "speaker": "",
+        "text": "sQ8_19",
+        "next": "d1"
+      },
+      "n17": {
+        "speaker": "",
+        "text": "sQ8_17",
+        "next": "d1"
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "quest:stone:done"
+        ]
+      }
+    }
+  },
+  "q_prompter": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "manager",
+        "text": "sQ9_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "you",
+        "text": "sQ9_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "manager",
+        "text": "sQ9_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "manager",
+        "text": "sQ9_4",
+        "effects": [
+          "quest:prompter:go"
+        ],
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ9_5",
+            "next": "n8"
+          },
+          {
+            "text": "sQ9_6",
+            "next": "n7"
+          }
+        ]
+      },
+      "n8": {
+        "speaker": "",
+        "text": "sQ9_8",
+        "effects": [
+          "stage:box_in"
+        ],
+        "next": "n9"
+      },
+      "n9": {
+        "speaker": "harrow",
+        "text": "sQ9_9",
+        "next": "c2"
+      },
+      "c2": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ9_10",
+            "effects": [
+              "flag:said_grey"
+            ],
+            "next": "n15"
+          },
+          {
+            "text": "sQ9_11",
+            "next": "n12"
+          },
+          {
+            "text": "sQ9_13",
+            "next": "n14"
+          }
+        ]
+      },
+      "n12": {
+        "speaker": "harrow",
+        "text": "sQ9_12",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "n15"
+      },
+      "n14": {
+        "speaker": "harrow",
+        "text": "sQ9_14",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "n15"
+      },
+      "n15": {
+        "speaker": "lady",
+        "text": "sQ9_15",
+        "next": "c3"
+      },
+      "c3": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ9_16",
+            "next": "n17"
+          },
+          {
+            "text": "sQ9_18",
+            "effects": [
+              "flag:said_late"
+            ],
+            "next": "n21"
+          },
+          {
+            "text": "sQ9_19",
+            "next": "n20"
+          }
+        ]
+      },
+      "n17": {
+        "speaker": "lady",
+        "text": "sQ9_17",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "n21"
+      },
+      "n20": {
+        "speaker": "lady",
+        "text": "sQ9_20",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "n21"
+      },
+      "n21": {
+        "speaker": "locksmith",
+        "text": "sQ9_21",
+        "next": "c4"
+      },
+      "c4": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ9_22",
+            "next": "n23"
+          },
+          {
+            "text": "sQ9_24",
+            "next": "n25"
+          },
+          {
+            "text": "sQ9_26",
+            "effects": [
+              "flag:said_asked"
+            ],
+            "next": "b1"
+          }
+        ]
+      },
+      "n23": {
+        "speaker": "locksmith",
+        "text": "sQ9_23",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "b1"
+      },
+      "n25": {
+        "speaker": "locksmith",
+        "text": "sQ9_25",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "b1"
+      },
+      "b1": {
+        "type": "branch",
+        "if": [
+          "flag:said_grey",
+          "flag:said_late",
+          "flag:said_asked"
+        ],
+        "then": "n27",
+        "else": "n28"
+      },
+      "n27": {
+        "speaker": "",
+        "text": "sQ9_27",
+        "effects": [
+          "stage:applause"
+        ],
+        "next": "n29"
+      },
+      "n29": {
+        "speaker": "manager",
+        "text": "sQ9_29",
+        "effects": [
+          "stage:box_out"
+        ],
+        "next": "d1"
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "quest:prompter:done"
+        ],
+        "next": "n31"
+      },
+      "n28": {
+        "speaker": "",
+        "text": "sQ9_28",
+        "effects": [
+          "stage:applause"
+        ],
+        "next": "n30"
+      },
+      "n30": {
+        "speaker": "manager",
+        "text": "sQ9_30",
+        "effects": [
+          "stage:box_out"
+        ],
+        "next": "d2"
+      },
+      "d2": {
+        "type": "do",
+        "effects": [
+          "quest:prompter:done_funny"
+        ],
+        "next": "n31"
+      },
+      "n31": {
+        "speaker": "manager",
+        "text": "sQ9_31",
+        "effects": [
+          "found:page:last",
+          "sfx:page"
+        ]
+      },
+      "n7": {
+        "speaker": "manager",
+        "text": "sQ9_7"
+      }
+    }
+  },
+  "q_prompter_again": {
+    "start": "n3",
+    "nodes": {
+      "n3": {
+        "speaker": "manager",
+        "text": "sQ9_3",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ9_5",
+            "next": "n8"
+          },
+          {
+            "text": "sQ9_6",
+            "next": "n7"
+          }
+        ]
+      },
+      "n8": {
+        "speaker": "",
+        "text": "sQ9_8",
+        "effects": [
+          "stage:box_in"
+        ],
+        "next": "n9"
+      },
+      "n9": {
+        "speaker": "harrow",
+        "text": "sQ9_9",
+        "next": "c2"
+      },
+      "c2": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ9_10",
+            "effects": [
+              "flag:said_grey"
+            ],
+            "next": "n15"
+          },
+          {
+            "text": "sQ9_11",
+            "next": "n12"
+          },
+          {
+            "text": "sQ9_13",
+            "next": "n14"
+          }
+        ]
+      },
+      "n12": {
+        "speaker": "harrow",
+        "text": "sQ9_12",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "n15"
+      },
+      "n14": {
+        "speaker": "harrow",
+        "text": "sQ9_14",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "n15"
+      },
+      "n15": {
+        "speaker": "lady",
+        "text": "sQ9_15",
+        "next": "c3"
+      },
+      "c3": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ9_16",
+            "next": "n17"
+          },
+          {
+            "text": "sQ9_18",
+            "effects": [
+              "flag:said_late"
+            ],
+            "next": "n21"
+          },
+          {
+            "text": "sQ9_19",
+            "next": "n20"
+          }
+        ]
+      },
+      "n17": {
+        "speaker": "lady",
+        "text": "sQ9_17",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "n21"
+      },
+      "n20": {
+        "speaker": "lady",
+        "text": "sQ9_20",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "n21"
+      },
+      "n21": {
+        "speaker": "locksmith",
+        "text": "sQ9_21",
+        "next": "c4"
+      },
+      "c4": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ9_22",
+            "next": "n23"
+          },
+          {
+            "text": "sQ9_24",
+            "next": "n25"
+          },
+          {
+            "text": "sQ9_26",
+            "effects": [
+              "flag:said_asked"
+            ],
+            "next": "b1"
+          }
+        ]
+      },
+      "n23": {
+        "speaker": "locksmith",
+        "text": "sQ9_23",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "b1"
+      },
+      "n25": {
+        "speaker": "locksmith",
+        "text": "sQ9_25",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "b1"
+      },
+      "b1": {
+        "type": "branch",
+        "if": [
+          "flag:said_grey",
+          "flag:said_late",
+          "flag:said_asked"
+        ],
+        "then": "n27",
+        "else": "n28"
+      },
+      "n27": {
+        "speaker": "",
+        "text": "sQ9_27",
+        "effects": [
+          "stage:applause"
+        ],
+        "next": "n29"
+      },
+      "n29": {
+        "speaker": "manager",
+        "text": "sQ9_29",
+        "effects": [
+          "stage:box_out"
+        ],
+        "next": "d1"
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "quest:prompter:done"
+        ],
+        "next": "n31"
+      },
+      "n28": {
+        "speaker": "",
+        "text": "sQ9_28",
+        "effects": [
+          "stage:applause"
+        ],
+        "next": "n30"
+      },
+      "n30": {
+        "speaker": "manager",
+        "text": "sQ9_30",
+        "effects": [
+          "stage:box_out"
+        ],
+        "next": "d2"
+      },
+      "d2": {
+        "type": "do",
+        "effects": [
+          "quest:prompter:done_funny"
+        ],
+        "next": "n31"
+      },
+      "n31": {
+        "speaker": "manager",
+        "text": "sQ9_31",
+        "effects": [
+          "found:page:last",
+          "sfx:page"
+        ]
+      },
+      "n7": {
+        "speaker": "manager",
+        "text": "sQ9_7"
+      }
+    }
+  },
+  "q_crate": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "docker",
+        "text": "sQ10_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "docker",
+        "text": "sQ10_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "you",
+        "text": "sQ10_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "docker",
+        "text": "sQ10_4",
+        "effects": [
+          "quest:crate:go"
+        ],
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "",
+        "text": "sQ10_5",
+        "if": [
+          "path:embrace"
+        ]
+      }
+    }
+  },
+  "q_crate_ticks": {
+    "start": "n10",
+    "nodes": {
+      "n10": {
+        "speaker": "",
+        "text": "sQ10_10",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ10_11",
+            "effects": [
+              "flag:crate_opened"
+            ],
+            "next": "n12"
+          },
+          {
+            "text": "sQ10_13",
+            "effects": [
+              "flag:crate_carried"
+            ],
+            "next": "n14"
+          }
+        ]
+      },
+      "n12": {
+        "speaker": "",
+        "text": "sQ10_12",
+        "effects": [
+          "stage:cuckoo"
+        ],
+        "next": "d1"
+      },
+      "n14": {
+        "speaker": "docker",
+        "text": "sQ10_14",
+        "effects": [
+          "stage:to_docker"
+        ],
+        "next": "n15"
+      },
+      "n15": {
+        "speaker": "",
+        "text": "sQ10_15",
+        "effects": [
+          "stage:cuckoo"
+        ],
+        "next": "d1"
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "stage:docker_near"
+        ],
+        "next": "n16"
+      },
+      "n16": {
+        "speaker": "docker",
+        "text": "sQ10_16",
+        "next": "n17"
+      },
+      "n17": {
+        "speaker": "docker",
+        "text": "sQ10_17",
+        "next": "n18"
+      },
+      "n18": {
+        "speaker": "you",
+        "text": "sQ10_18",
+        "effects": [
+          "quest:crate:done"
+        ]
+      }
+    }
+  },
+  "q_moths": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "watchman",
+        "text": "sQ11_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "you",
+        "text": "sQ11_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "watchman",
+        "text": "sQ11_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "watchman",
+        "text": "sQ11_4",
+        "effects": [
+          "quest:moths:go"
+        ]
+      }
+    }
+  },
+  "q_moths_back": {
+    "start": "n5",
+    "nodes": {
+      "n5": {
+        "speaker": "",
+        "text": "sQ11_5",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "you",
+        "text": "sQ11_6",
+        "next": "n7"
+      },
+      "n7": {
+        "speaker": "watchman",
+        "text": "sQ11_7",
+        "next": "b1"
+      },
+      "b1": {
+        "type": "branch",
+        "if": [
+          "path:fight"
+        ],
+        "then": "n9",
+        "else": "b2"
+      },
+      "n9": {
+        "speaker": "",
+        "text": "sQ11_9",
+        "next": "d1"
+      },
+      "b2": {
+        "type": "branch",
+        "if": [
+          "path:embrace"
+        ],
+        "then": "n10",
+        "else": "n8"
+      },
+      "n10": {
+        "speaker": "",
+        "text": "sQ11_10",
+        "next": "d1"
+      },
+      "n8": {
+        "speaker": "",
+        "text": "sQ11_8",
+        "next": "d1"
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "quest:moths:done"
         ]
       }
     }

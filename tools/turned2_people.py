@@ -92,7 +92,8 @@ def smoothstep(a, b, x):
 class Body:
     """The welded base body: positions, faces, dense weights, and a smoothed copy without muscles."""
 
-    def __init__(self, lib, sex):
+    def __init__(self, lib, sex, child=False):
+        self.child = child
         d = lib + "/quaternius/universalbasecharacters/Base Characters/Godot - UE/"
         self.sex = sex
         self.g = Gltf(d + "Superhero_%s_FullBody.gltf" % sex)
@@ -103,6 +104,14 @@ class Body:
         ib = self.g.acc(sk["inverseBindMatrices"]).reshape(-1, 4, 4)
         self.rest = {n: np.linalg.inv(ib[i].T)[:3, 3] for i, n in enumerate(self.bones)}
         self.parts = self.g.parts()
+        self.turn = {n: np.linalg.inv(ib[i].T)[:3, :3] for i, n in enumerate(self.bones)}
+        if sex == "Male":
+            if child:
+                self.IN = 0.052
+            self.slim()
+        if child:
+            for part in self.parts:
+                part["p"] = self.big_head(part["p"], dense(part["j"], part["w"], self.nb)[:, self.bi["Head"]])
         self.skin = max(self.parts, key=lambda x: len(x["p"]))
         s = self.skin
         key = np.round(s["p"], 4)
@@ -122,6 +131,80 @@ class Body:
         self.neck = g("neck")
         self.leg = g("thigh", "calf", "foot", "ball")
         self.sm = self.smooth(14)
+
+    # The library's man is a superhero: shoulders 42 cm apart, arms as thick as a leg. Vellmoor is full of clerks and
+    # carters, so he is brought down to a man's measures: the shoulder joints 3.4 cm further in, arms, chest, neck and
+    # thighs thinner. Skeleton and skin move together, so every clip still fits.
+    IN = 0.034
+    MAN = [(0.93, 1.0, 1.0), (1.05, 1.0, 0.97), (1.15, 0.97, 0.97), (1.25, 0.92, 0.94), (1.35, 0.86, 0.90), (1.43, 0.83, 0.88), (1.50, 0.84, 0.88), (1.56, 0.88, 0.90), (1.62, 1.0, 1.0)]
+
+    def slim(self):
+        ys, kx, kz = (np.array([m[i] for m in self.MAN]) for i in range(3))
+        up, lo, ha = (self.rest[n + "_l"] for n in ("upperarm", "lowerarm", "hand"))
+        th, ca, fo = (self.rest[n + "_l"] for n in ("thigh", "calf", "foot"))
+
+        def shape(p, w):
+            is_arm = w[:, [i for i, n in enumerate(self.bones) if n.startswith(("upperarm", "lowerarm"))]].sum(1)
+            is_hand = w[:, [i for i, n in enumerate(self.bones) if n.startswith(("hand", "index", "middle", "ring", "pinky", "thumb"))]].sum(1)
+            is_leg = w[:, [i for i, n in enumerate(self.bones) if n.startswith(("thigh", "calf"))]].sum(1)
+            is_head = w[:, self.bi["Head"]]
+            q, x = p.copy(), np.abs(p[:, 0])
+            # the trunk: narrower and flatter about its own middle
+            mid = -0.018
+            tx = p.copy()
+            tx[:, 0] *= np.interp(p[:, 1], ys, kx)
+            tx[:, 2] = mid + (p[:, 2] - mid) * np.interp(p[:, 1], ys, kz)
+            tx[:, 1] -= 0.014 * smoothstep(0.05, 0.10, x) * smoothstep(1.44, 1.52, p[:, 1])       # the bull neck
+            tx = p + (tx - p) * (1 - is_head)[:, None]
+            # the arms: thinner about the bone, and nearer
+            ay = np.interp(x, [up[0], lo[0], ha[0]], [up[1], lo[1], ha[1]])
+            az = np.interp(x, [up[0], lo[0], ha[0]], [up[2], lo[2], ha[2]])
+            r = np.interp(x, [up[0] - 0.03, up[0] + 0.06, lo[0], lo[0] + 0.07, ha[0] - 0.03, ha[0] + 0.02], [0.82, 0.76, 0.78, 0.76, 0.86, 0.93])
+            ar = np.stack([p[:, 0] - np.sign(p[:, 0]) * self.IN, ay + (p[:, 1] - ay) * r, az + (p[:, 2] - az) * r], 1)
+            k = np.clip(is_arm + is_hand, 0, 1)[:, None]
+            q = tx * (1 - k) + ar * k
+            # the thighs
+            lx = np.sign(p[:, 0]) * th[0]
+            lz = np.interp(p[:, 1], [fo[1], ca[1], th[1]], [fo[2], ca[2], th[2]])
+            t = np.interp(p[:, 1], [0.12, 0.35, 0.55, 0.75, 0.90, 0.97], [1.0, 0.92, 0.92, 0.90, 0.95, 1.0])[:, None]
+            leg = np.stack([lx + (q[:, 0] - lx) * t[:, 0], q[:, 1], lz + (q[:, 2] - lz) * t[:, 0]], 1)
+            return q + (leg - q) * np.clip(is_leg, 0, 1)[:, None]
+
+        for part in self.parts:
+            part["p"] = shape(part["p"], dense(part["j"], part["w"], self.nb))
+            if len(part["p"]) > 3000:
+                part["n"] = part["n"] / np.maximum(np.linalg.norm(part["n"], axis=1, keepdims=True), 1e-9)
+        for n in self.bones:
+            if n.endswith(("_l", "_r")) and n.split("_")[0] in ("upperarm", "lowerarm", "hand", "index", "middle", "ring", "pinky", "thumb"):
+                self.rest[n] = self.rest[n] - np.array([self.IN if n.endswith("_l") else -self.IN, 0, 0])
+
+    def big_head(self, p, w):
+        """A child's head is large for its body (the whole figure is made smaller in turned2_person.gd TALL)."""
+        h = self.rest["Head"]
+        k = np.asarray(w)[:, None]
+        thin = p * np.array([0.93, 1.0, 0.93])                    # ... and the body under it slight
+        return thin * (1 - k) + (h + (p - h) * 1.20) * k
+
+    def skeleton(self):
+        """The bones' own offsets and the skin's matrices as they are now (slim() moves joints): name -> translation, (n, 16)."""
+        src = self.g.j
+        joints = src["skins"][0]["joints"]
+        up = {}
+        for n in joints:
+            for c in src["nodes"][n].get("children", []):
+                up[c] = n
+        at, ibm = {}, []
+        for i, n in enumerate(joints):
+            name = src["nodes"][n]["name"]
+            if n in up and up[n] in joints:
+                pn = src["nodes"][up[n]]["name"]
+                at[name] = (np.linalg.inv(self.turn[pn]) @ (self.rest[name] - self.rest[pn])).tolist()
+            else:
+                at[name] = src["nodes"][n].get("translation", [0, 0, 0])
+            m = np.eye(4)
+            m[:3, :3], m[:3, 3] = self.turn[name], self.rest[name]
+            ibm.append(np.linalg.inv(m).T.reshape(16))
+        return at, np.array(ibm)
 
     def smooth(self, it):
         p = self.p.copy()
@@ -583,6 +666,14 @@ def hats(b, out, kind, sw, band_sw):
         w[..., b.bi["Head"]] = 1
         loft(out, np.array(rows), w, np.broadcast_to(swatch(sw, 1), (6, 17, 2)), np.zeros((6, 17, 2)),
              np.broadcast_to(np.array([0, 0, 0.9, 1.0]), (6, 17, 4)), closed=False)
+    elif kind == "helmet":        # a constable's: tall, ribbed on top, a small brim, a plate in front
+        lathe_hat(b, out, [(0.0, 0.142), (0.012, 0.140), (0.016, 0.122), (0.034, 0.114), (0.070, 0.092), (0.094, 0.050), (0.103, 0.0), (0.105, -0.040), (0.1065, -0.041), (0.1075, -0.060),
+                           (0.109, -0.062), (0.128, -0.080), (0.134, -0.084), (0.130, -0.086), (0.106, -0.072), (0.098, -0.076)],
+                  sw, band=(-0.061, -0.0405, band_sw, 0.106, 0.108), rough=0.72, tilt=-0.05)
+        top = b.p[b.head > 0.9][:, 1].max()
+        hz = b.rest["Head"][2] + 0.012
+        for r in (0.020, 0.013):
+            blob(b, out, np.array([0.0, top + 0.008, hz + 0.119 + (0.020 - r)]), r, band_sw + 1, "Head")
     elif kind == "lady":          # a wide straw or felt hat of 1900 with a ribbon and feathers
         lathe_hat(b, out, [(0.0, 0.082), (0.060, 0.080), (0.090, 0.066), (0.098, 0.035), (0.099, 0.018), (0.1005, 0.017), (0.102, -0.012), (0.104, -0.016),
                            (0.160, -0.010), (0.215, 0.006), (0.225, 0.014), (0.222, 0.017), (0.160, -0.004), (0.095, -0.020)],
@@ -670,6 +761,8 @@ def hair_part(lib, name, b):
     p = g.parts()[0]
     remap = np.array([b.bi[n] for n in names])
     p["j"] = remap[p["j"]]
+    if b.child:
+        p["p"] = b.big_head(p["p"], np.ones(len(p["p"])))
     return p
 
 
@@ -937,6 +1030,8 @@ def write_glb(path, b, surfaces):
     src = b.g.j
     joints = src["skins"][0]["joints"]
     nodes = []
+    at_, ibm = b.skeleton()
+    ibm = ibm.astype("f4")
     idx = {n: i for i, n in enumerate(joints)}
     for n in joints:
         nd = src["nodes"][n]
@@ -944,11 +1039,11 @@ def write_glb(path, b, surfaces):
         for k in ("translation", "rotation"):
             if k in nd:
                 q[k] = nd[k]
+        q["translation"] = at_[nd["name"]]
         ch = [idx[c] for c in nd.get("children", []) if c in idx]
         if ch:
             q["children"] = ch
         nodes.append(q)
-    ibm = b.g.acc(src["skins"][0]["inverseBindMatrices"]).astype("f4").reshape(-1, 16)
     prims, mats = [], []
     for s in surfaces:
         j, w = s["j"], s["w"]
@@ -1271,15 +1366,42 @@ PEOPLE = {
                 "band": "#6d2a50", "band2": "#e8dcc8", "button": "#c9a15b", "hair": ["Hair_Buns"]},
     "maid": {"sex": "Female", "vest": "#37414a", "vest_pat": "plain", "skirt": "#3a3f45", "skirt_pat": "wool", "apron": "#d6cebb", "hat": "bonnet", "hat_col": "#d6cebb", "hair": ["Hair_Buns"], "shirt": "#8c97a0"},
     "widow": {"sex": "Female", "jacket": "#1b191d", "coat_pat": "wool", "vest": "#2a272b", "skirt": "#19171a", "skirt_pat": "wool", "shawl": "#5b5a5c", "hair": ["Hair_Buns"], "hat": "bonnet", "hat_col": "#1c1a1d", "shirt": "#6f6a66"},
+    # phase 2: the apothecary, the church's clerk, the three who come to call (clothes of the 1860s, brushed too often), the night watchman and the man with the silver watch
+    "healer": {"sex": "Female", "vest": "#24352f", "vest_pat": "tweed", "vest2": "#31463e", "skirt": "#3b3028", "skirt_pat": "wool", "apron": "#a99c80", "rolled": True, "shirt": "#b9ad92", "button": "#8d6f3c", "hair": ["Hair_Buns"]},
+    "clerk": {"sex": "Male", "coat": "#17161a", "coat_pat": "wool", "lapel": "#121114", "vest": "#1b1a1d", "trousers": "#1c1b1e", "cravat": "#e2dccb", "shirt": "#d6cfbc", "hem": 0.50, "worn": True, "button": "#232024", "hair": ["Hair_SimpleParted"]},
+    "thin": {"sex": "Male", "coat": "#2b3a34", "coat_pat": "herring", "coat2": "#34463f", "lapel": "#1d2824", "vest": "#7b6f55", "trousers": "#645b4b", "trouser_pat": "check", "trouser2": "#514937", "cravat": "#d8d0bb", "hem": 0.34, "double": True,
+             "worn": True, "velvet": True, "button": "#6f6248", "hair": ["Hair_SimpleParted"]},
+    "grey": {"sex": "Female", "jacket": "#63666b", "coat_pat": "wool", "lapel": "#4c4e53", "vest": "#8a8a88", "skirt": "#55585d", "skirt_pat": "stripe", "skirt2": "#616469", "shawl": "#83858a", "shirt": "#a9a69e", "button": "#9a9da2", "hair": ["Hair_Buns"]},
+    "soldier": {"sex": "Male", "coat": "#5a2320", "coat_pat": "wool", "lapel": "#2a2a33", "vest": "#2a2a33", "trousers": "#2b2d36", "cravat": "#1b1b20", "hem": 0.52, "double": True, "worn": True, "velvet": True, "button": "#b99a55",
+                "hair": ["Hair_Buzzed", "Hair_Beard"]},
+    "nightwatch": {"sex": "Male", "coat": "#232a35", "coat_pat": "wool", "lapel": "#1a2028", "vest": "#2f2b28", "trousers": "#24252a", "cravat": "", "shirt": "#c2b9a4", "hem": 0.40, "hat": "cap", "hat_col": "#1a1f27", "button": "#a98a4e", "hair": ["Hair_Buzzed"]},
+    "silver": {"sex": "Male", "coat": "#121316", "coat_pat": "wool", "lapel": "#0d0d10", "vest": "#24262b", "trousers": "#17171a", "cravat": "#cfd2d4", "hem": 0.32, "double": True, "velvet": True, "hat": "top", "hat_col": "#0d0d0f", "band": "#3b3d42",
+               "button": "#b9bdc2", "chain": True},
+    # v4 test 3: the market quarter
+    "boy": {"sex": "Male", "child": True, "rolled": True, "vest": "#4b3f31", "vest_pat": "tweed", "vest2": "#5b4d3b", "trousers": "#3a332b", "trouser_pat": "check", "trouser2": "#463d32", "cravat": "", "shirt": "#a89a80", "hat": "cap", "hat_col": "#44392c",
+            "worn": True, "hair": ["Hair_SimpleParted"]},
+    "grinder": {"sex": "Male", "jacket": "#5a2a22", "coat_pat": "wool", "lapel": "#3a1b17", "vest": "#2f4a40", "vest_pat": "stripe", "vest2": "#3d5f52", "trousers": "#2f2a26", "hat": "bowler", "hat_col": "#2a211a", "cravat": "#b9862f", "worn": True, "chain": True,
+                "button": "#b08d4a", "hair": ["Hair_Buzzed", "Hair_Beard"]},
+    "flowers": {"sex": "Female", "vest": "#5a3440", "vest_pat": "tweed", "vest2": "#6b404d", "skirt": "#43503f", "skirt_pat": "stripe", "skirt2": "#4e5d49", "apron": "#cdbf9f", "shawl": "#7a3b36", "hat": "bonnet", "hat_col": "#a98a5a", "shirt": "#c9bda3", "hair": ["Hair_Buns"]},
+    "baker": {"sex": "Male", "rolled": True, "vest": "#cfc6b2", "trousers": "#4a4640", "trouser_pat": "check", "trouser2": "#59544c", "apron": "#e2dac8", "hat": "cap", "hat_col": "#e6dfcf", "cravat": "", "shirt": "#ddd5c3", "hair": ["Hair_Buzzed", "Hair_Beard"]},
+    "washer": {"sex": "Female", "vest": "#3f4a55", "vest_pat": "plain", "skirt": "#5a4a3a", "skirt_pat": "wool", "apron": "#b8b09c", "rolled": True, "shawl": "#6e6a5a", "hat": "bonnet", "hat_col": "#c9c0aa", "shirt": "#9aa0a0", "hair": ["Hair_Buns"]},
+    # v4 test 5: the new quarter
+    "nurse": {"sex": "Female", "vest": "#8fa0ac", "vest_pat": "stripe", "vest2": "#a4b3bd", "skirt": "#7d8e9a", "skirt_pat": "stripe", "skirt2": "#8c9ca8", "apron": "#ece8dc", "hat": "bonnet", "hat_col": "#ece8dc", "shirt": "#dcd8ca", "hair": ["Hair_Buns"]},
+    "doctor": {"sex": "Male", "coat": "#d5d0c0", "coat_pat": "plain", "lapel": "#c6c0ae", "vest": "#3a3a40", "trousers": "#2f2e33", "trouser_pat": "stripe", "trouser2": "#3b3a40", "cravat": "#23303c", "hem": 0.44, "chain": True, "button": "#b9b2a0", "hair": ["Hair_SimpleParted", "Hair_Beard"]},
+    "chemist": {"sex": "Female", "vest": "#3b3540", "vest_pat": "tweed", "vest2": "#4a4350", "skirt": "#2c2a30", "skirt_pat": "wool", "apron": "#6b4a30", "rolled": True, "shirt": "#d2ccba", "button": "#8d6f3c", "hair": ["Hair_Buns"]},
+    "librarian": {"sex": "Male", "jacket": "#4e3a2c", "coat_pat": "tweed", "coat2": "#5f4938", "lapel": "#3c2c20", "vest": "#5b6046", "vest_pat": "check", "vest2": "#6a7052", "trousers": "#38332e", "cravat": "#7a2b26", "chain": True, "worn": True, "button": "#8d6f3c", "hair": ["Hair_SimpleParted"]},
+    "constable": {"sex": "Male", "coat": "#161d2c", "coat_pat": "wool", "lapel": "#121826", "vest": "#161d2c", "trousers": "#161a24", "cravat": "", "hem": 0.50, "double": True, "hat": "helmet", "hat_col": "#121826", "band": "#0c0f18", "button": "#c4c0b0", "band2": "#c9c6ba", "hair": ["Hair_Beard"]},
+    "foundryman": {"sex": "Male", "rolled": True, "vest": "#3a3028", "vest_pat": "wool", "trousers": "#2a2624", "apron": "#5a3c26", "hat": "cap", "hat_col": "#2a2420", "cravat": "#8a2f22", "shirt": "#7c7466", "worn": True, "hair": ["Hair_Buzzed", "Hair_Beard"]},
 }
 
 
 def build(lib, pid, bodies):
     o = PEOPLE[pid]
     sex = o["sex"]
-    if sex not in bodies:
-        bodies[sex] = Body(lib, sex)
-    b = bodies[sex]
+    who = (sex, bool(o.get("child")))
+    if who not in bodies:
+        bodies[who] = Body(lib, sex, who[1])
+    b = bodies[who]
     if o.get("only") == "scarf":
         cl = Piece()
         scarf(b, cl, 0)

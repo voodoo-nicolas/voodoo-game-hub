@@ -1,13 +1,17 @@
 extends Control
 
 ## Turned (3D): her notebook, open over the world. Left page: what to do now and what she carries. Right page:
-## what she has found out, the newest first. No tabs and nothing scrolls: what does not fit is on the next leaf
-## (‹ › under the page, a swipe, the wheel, ← →).
+## what she has found out, the newest first. Two more double pages: the city (errands and finds) and the map
+## (turned2_map.gd). Nothing scrolls: what does not fit is on the next leaf (‹ › under the page, a swipe, the wheel, ← →).
 
 const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
 const Text = preload("res://scripts/games/turned2/turned2_text.gd")
 const SceneText = preload("res://scripts/games/turned2/turned2_scene_text.gd")
 const Cards = preload("res://scripts/games/turned2/turned2_cards.gd")
+const City = preload("res://scripts/games/turned2/turned2_city.gd")
+const MapView = preload("res://scripts/games/turned2/turned2_map.gd")
+const Plate = preload("res://scripts/games/turned2/turned2_plate.gd")
+const TSfx = preload("res://scripts/games/turned2/turned2_sfx.gd")
 
 const PAGE := Color("d9c9a6")
 const PAGE_EDGE := Color("a88f63")
@@ -21,7 +25,15 @@ var _right: Control
 var _turn := {}                       # page -> its "‹ 1 / 3 ›" row
 var _held := Vector2.INF
 var _close: Button
+var _tabs := {}                       # "story", "city" (errands and finds), "map" -> its button over the book
+var _at := "story"                    # the double page that is open
+var _map: Control
 var _t := 0.0
+var _pics: Array = []                 # the pictures of her things: a gamepad picks one of them
+var _pick := -1
+var _dir_was := Vector2.ZERO          # which way the stick was pushed, and how long until that counts again
+var _dir_wait := 0.0
+var _pad_was := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -36,6 +48,17 @@ func _ready() -> void:
 	for s in ["font_color", "font_hover_color", "font_pressed_color"]:
 		_close.add_theme_color_override(s, Color("d9a860"))
 	add_child(_close)
+	_map = MapView.new()
+	_map.hud = hud
+	_map.visible = false
+	add_child(_map)
+	for id in ["story", "city", "map"]:
+		var t := Button.new()
+		t.flat = true
+		t.focus_mode = Control.FOCUS_NONE
+		t.pressed.connect(show_page.bind(id))
+		add_child(t)
+		_tabs[id] = t
 	resized.connect(_lay_out)
 
 func _page() -> Control:
@@ -79,6 +102,72 @@ func turn(page: Control, by: int) -> void:
 		page.set_meta("at", at)
 		_show_leaf(page)
 
+## One leaf on or back through the whole double page: the right side first, then the left one.
+func leaf(by: int) -> void:
+	for p in [_right, _left] if by > 0 else [_left, _right]:
+		var at := int(p.get_meta("at"))
+		if at + by >= 0 and at + by < (p.get_meta("starts") as Array).size():
+			turn(p, by)
+			return
+
+# ---------------------------------------------------------------- a gamepad (the shared Pad hands its buttons on: turned2_hud.gd)
+
+func button(id: String) -> void:
+	match id:
+		"b", "info", "pause": _shut()
+		"map": hud.toggle_map()
+		"lb": _next_tab(-1)
+		"rb": _next_tab(1)
+		"a":
+			if on_map():
+				_map.toggle()
+			elif _pick >= 0 and _pick < _pics.size():
+				(_pics[_pick] as BaseButton).pressed.emit()
+
+func _next_tab(by: int) -> void:
+	var there: Array = ["story", "city", "map"].filter(func(t): return t == "story" or (has_city() if t == "city" else has_map()))
+	show_page(there[posmod(there.find(_at) + by, there.size())])
+
+## The sticks: over the map they move it and bring it nearer; in the pages left and right turn a leaf, up and down pick one of her things.
+func _sticks(dt: float) -> void:
+	var by_pad: bool = hud.hands() == "gamepad"
+	if by_pad != _pad_was:
+		_pad_was = by_pad
+		queue_redraw()
+	if not by_pad or hud.world == null or hud.world._card_open():
+		return
+	var v := Input.get_vector("tn_left", "tn_right", "tn_up", "tn_down")
+	if on_map():
+		_map.steer(v, hud.right_stick().y, dt)
+		return
+	var d := Vector2.ZERO
+	if v.length() > 0.5:
+		d = Vector2(signf(v.x), 0) if absf(v.x) >= absf(v.y) else Vector2(0, signf(v.y))
+	_dir_wait -= dt
+	if d == _dir_was and (d == Vector2.ZERO or _dir_wait > 0.0):
+		return
+	_dir_wait = 0.42 if d != _dir_was else 0.16
+	_dir_was = d
+	if d.x != 0.0:
+		leaf(int(d.x))
+	elif d.y != 0.0:
+		if _pics.is_empty():
+			turn(_left, int(d.y))
+		else:
+			_pick_at(clampi(_pick + int(d.y), 0, _pics.size() - 1))
+
+## The gold frame goes round this picture, and the leaf it is on is turned up.
+func _pick_at(i: int) -> void:
+	_pick = i
+	var row: Control = (_pics[i] as Control).get_parent()
+	var starts: Array = _left.get_meta("starts")
+	var on := 0
+	for s in starts.size():
+		if row.position.y >= starts[s] - 0.5:
+			on = s
+	turn(_left, on - int(_left.get_meta("at")))
+	queue_redraw()
+
 ## Which entries stand on which leaf: whole ones only, none cut in the middle.
 func _leaves(page: Control) -> void:
 	var v: Control = page.get_child(0) if page.get_child_count() > 0 else null
@@ -113,6 +202,7 @@ func _show_leaf(page: Control) -> void:
 	parts[0].disabled = at == 0
 	parts[1].text = "%d / %d" % [at + 1, starts.size()]
 	parts[2].disabled = at == starts.size() - 1
+	queue_redraw()
 
 func _shut() -> void:
 	hud.close_menu()
@@ -139,15 +229,48 @@ func _gui_input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
+	if on_map():
+		for a in [["ui_left", Vector2.LEFT], ["ui_right", Vector2.RIGHT], ["ui_up", Vector2.UP], ["ui_down", Vector2.DOWN]]:
+			if event.is_action_pressed(a[0], true):
+				_map.nudge(a[1])
+				get_viewport().set_input_as_handled()
+				return
+		if event.is_action_pressed("ui_accept") or event.is_action_pressed("tn_a"):
+			_map.toggle()
+			get_viewport().set_input_as_handled()
+		return
 	for a in [["ui_left", -1], ["ui_right", 1], ["ui_page_up", -1], ["ui_page_down", 1]]:
 		if event.is_action_pressed(a[0]):
-			turn(_right if (_right.get_meta("starts") as Array).size() > 1 else _left, a[1])
+			leaf(a[1])
 			get_viewport().set_input_as_handled()
 			return
 
-func open(_tab: String) -> void:
+## Turns to a double page: "story", "city" or "map".
+func show_page(id: String) -> void:
+	if id == _at or (id == "city" and not has_city()) or (id == "map" and not has_map()):
+		return
+	_at = id
+	_fill()
+	_lay_out()
+	for p in [_left, _right]:
+		p.set_meta("at", 0)
+		p.set_meta("shown", false)
+	TSfx.play(self, "page", -6.0)
+
+func has_city() -> bool:
+	return hud.engine != null and not (hud.engine.quests.is_empty() and hud.engine.found.is_empty())
+
+## There is a map once she has been out of doors.
+func has_map() -> bool:
+	return hud.engine != null and (hud.engine.has_flag("been_street") or hud.engine.path != "" or hud.engine.has_flag("bar_scene"))
+
+func on_map() -> bool:
+	return visible and _at == "map"
+
+func open(tab: String) -> void:
 	visible = true
 	_t = 0.0
+	_at = "city" if tab == "city" and has_city() else ("map" if tab == "map" and has_map() else "story")
 	_fill()
 	_lay_out()
 	for p in [_left, _right]:
@@ -159,6 +282,8 @@ func close() -> void:
 
 func _process(dt: float) -> void:
 	if visible:
+		_sticks(dt)
+	if visible and not on_map():
 		_leaves(_left)
 		_leaves(_right)
 	if visible and _t < 1.0:
@@ -184,7 +309,16 @@ func _lay_out() -> void:
 	_left.size = half - pad * Vector2(1.85, 2.0)
 	_right.position = b.position + Vector2(half.x, 0) + pad * Vector2(0.85, 1.0)
 	_right.size = half - pad * Vector2(1.85, 2.0)
+	_map.visible = on_map()
+	_map.position = b.position + Vector2(10, 8) * k
+	_map.size = b.size - Vector2(20, 16) * k
+	if on_map():
+		_map.open()
 	for p in [_left, _right]:
+		p.visible = not on_map()
+		if on_map():
+			_turn[p][0].visible = false
+			continue
 		if p.get_child_count() > 0:
 			(p.get_child(0) as Control).custom_minimum_size.x = p.size.x
 		var row: Control = _turn[p][0]
@@ -200,6 +334,23 @@ func _lay_out() -> void:
 	_close.add_theme_font_size_override("font_size", hud._fs(24))
 	_close.size = Vector2(56, 56) * k
 	_close.position = Vector2(minf(b.end.x + 4 * k, size.x - 60 * k), maxf(b.position.y - 30 * k, 6.0))
+	# the pages of the notebook, over the book from the right: the open one bright, the others dim
+	var x := b.end.x - 24 * k
+	for id in ["map", "city", "story"]:
+		var t: Button = _tabs[id]
+		t.visible = has_city() and id == "city" or has_map() and id == "map" or id == "story" and (has_city() or has_map())
+		if not t.visible:
+			continue
+		t.text = tr(Text.UI[id])
+		for s in ["font_color", "font_hover_color", "font_pressed_color"]:
+			t.add_theme_color_override(s, Color("f0c478") if id == _at else Color("d9a860", 0.55))
+		t.add_theme_font_override("font", hud.title_font())
+		t.add_theme_font_size_override("font_size", hud._fs(20))
+		t.size = Vector2.ZERO
+		t.size = t.get_combined_minimum_size().max(Vector2(96, 48) * k)
+		x -= t.size.x
+		t.position = Vector2(x, maxf(b.position.y - 13 * k - t.size.y, 4.0))
+		x -= 6 * k
 	queue_redraw()
 
 func _label(s: String, px: float, col: Color, font: Font) -> Label:
@@ -227,6 +378,13 @@ func _fill() -> void:
 	var e = hud.engine
 	var head: Font = hud.title_font()
 	var body: Font = hud.body_font()
+	_pics.clear()
+	_pick = -1
+	if _at == "map":
+		return
+	if _at == "city":
+		_fill_city(e, head, body)
+		return
 	var l := _list(_left)
 	l.add_child(_label(tr(Text.UI["missions"]), 25, RED, head))
 	l.add_child(_label(tr(Text.MISSIONS.get(e.mission, Text.UI["no_mission"])), 23, INK, body))
@@ -251,6 +409,53 @@ func _fill() -> void:
 			line.custom_minimum_size.y = maxf(1.0, _k())
 			r.add_child(line)
 
+## The city: on the left who has asked her for what, on the right what she has found lying about.
+func _fill_city(e, head: Font, body: Font) -> void:
+	var l := _list(_left)
+	l.add_child(_label(tr(Text.UI["errands"]), 25, RED, head))
+	if e.quests.is_empty():
+		l.add_child(_label(tr(Text.UI["errands_none"]), 20, Color(INK, 0.7), body))
+	for over in [false, true]:                                  # what is still to be done stands first
+		for id in Text.QUESTS:
+			var at: String = e.quest(id)
+			if at == "" or e.quest_done(id) != over:
+				continue
+			l.add_child(_label(("✓  " if over else "") + tr(Text.QUESTS[id]), 21, Color(INK, 0.62) if over else INK, head))
+			l.add_child(_label(tr(Text.ERRANDS.get(id + ":" + at, "")), 18, Color(INK, 0.62 if over else 0.9), body))
+			if not over and hud.world != null and hud.world.act2 != null:
+				for q in hud.world.act2.city.hours_of(id + ":" + at):          # when they are at their place today
+					l.add_child(_label("%s: %s - %s" % [tr(str(Text.SPEAKERS.get(q[0], ""))), clock(q[1]), clock(q[2])], 17, RED, body))
+	var r := _list(_right)
+	r.add_child(_label(tr(Text.UI["found"]), 25, RED, head))
+	for q in [["flower", "flowers", Text.PRESSED], ["cutting", "cuttings", Text.CUTTINGS], ["cat", "cats", {}],
+			["page", "pages", Text.PAGES], ["moth", "moths", Text.MOTHS], ["soldier", "soldiers", Text.SOLDIERS]]:
+		var most: int = City.total(q[0])
+		r.add_child(_label("%s  %d / %d" % [tr(Text.UI[q[1]]), e.found_of(q[0]), most], 21, INK, head))
+		for i in range(e.found.size() - 1, -1, -1):
+			var it: Dictionary = q[2].get(str(e.found[i]).get_slice(":", 1), {}) if str(e.found[i]).begins_with(q[0] + ":") else {}
+			if not it.is_empty():
+				r.add_child(_label("%s. %s" % [tr(str(it.name)), tr(str(it.text))], 18, Color(INK, 0.86), body))
+	var taken: Array = ["tower", "barge", "church"].filter(func(p): return e.has_flag("plate_" + p)) if e.quest_done("plates") else []
+	if e.has_flag("portrait") and e.quest_done("plates"):
+		taken.append("portrait")
+	if not taken.is_empty():                                    # what the photographer gave her
+		r.add_child(_label(tr(Text.UI["plates"]), 21, INK, head))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", int(10 * _k()))
+		for p in taken:
+			var t := TextureRect.new()
+			t.texture = Plate.picture(p)
+			t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			t.custom_minimum_size = Vector2(72 if p == "portrait" else 122, 92) * _k()
+			t.modulate = Plate.SEPIA
+			row.add_child(t)
+		r.add_child(row)
+
+static func clock(h: float) -> String:
+	var m := roundi(h * 60.0) % 1440
+	return "%d:%02d" % [m / 60, m % 60]
+
 func _item(l: VBoxContainer, id: String, e, body: Font) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", int(12 * _k()))
@@ -269,6 +474,7 @@ func _item(l: VBoxContainer, id: String, e, body: Font) -> void:
 			b.tooltip_text = tr(SceneText.UI["items_look"])
 			b.pressed.connect(hud.card_requested.emit.bind(card_id))
 			row.add_child(b)
+			_pics.append(b)
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(v)
@@ -299,7 +505,7 @@ func _draw() -> void:
 	for i in 4:                                       # the leaves under the open ones
 		draw_rect(b.grow_individual((6 - i * 2) * k, 0, (6 - i * 2) * k, (6 - i * 2) * k), PAGE_EDGE.lerp(PAGE, i * 0.25))
 	var mid := b.get_center().x
-	var g := PAGE.darkened(0.42)
+	var g := PAGE.darkened(0.42 if _at != "map" else 0.16)        # (a map is drawn over the fold: it must stay readable)
 	var e := PAGE.darkened(0.10)
 	for s in [-1.0, 1.0]:
 		var out := b.position.x if s < 0 else b.end.x
@@ -311,3 +517,11 @@ func _draw() -> void:
 	for i in 26:
 		var p := b.position + Vector2(r.randf(), r.randf()) * b.size
 		draw_rect(Rect2(p, Vector2.ONE * r.randf_range(1.0, 3.0) * k), Color(0.35, 0.22, 0.10, r.randf_range(0.10, 0.28)))
+	if hud.hands() != "gamepad":
+		return
+	if _pick >= 0 and _pick < _pics.size() and is_instance_valid(_pics[_pick]) and (_pics[_pick] as Control).get_parent().modulate.a > 0.5:
+		var f: Rect2 = get_global_transform().affine_inverse() * (_pics[_pick] as Control).get_global_rect()
+		draw_rect(f.grow(5 * k), RED, false, 2.5 * k)
+	var s := tr(Text.UI["pad_map" if on_map() else ("pad_book_item" if _pick >= 0 else "pad_book")])       # what the buttons do, under the book
+	var fs: int = hud._fs(17)
+	draw_string(hud.body_font(), Vector2(0, minf(b.end.y + 40 * k, size.y - 8 * k)), s, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color("d9a860", 0.9))

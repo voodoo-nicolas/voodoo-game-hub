@@ -1,6 +1,6 @@
 {
- "hash": "28858a57eb6b61d6",
- "date": "2026-12-27",
+ "hash": "29efc495a15a5fac",
+ "date": "2026-12-28",
  "screens": [
   {
    "id": "landing",
@@ -53,6 +53,24 @@
    "run": "phone 405x720"
   },
   {
+   "id": "city",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "map",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "feed",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
    "id": "pause",
    "boxes": 0,
    "names": [],
@@ -125,6 +143,24 @@
    "run": "landscape 1280x720"
   },
   {
+   "id": "city",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "map",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "feed",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
    "id": "pause",
    "boxes": 0,
    "names": [],
@@ -192,6 +228,24 @@
   },
   {
    "id": "notes",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "city",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "map",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "feed",
    "boxes": 0,
    "names": [],
    "run": "PC 1540x720"

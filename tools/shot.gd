@@ -16,6 +16,7 @@ extends SceneTree
 ##         back          the Android back / Esc request (during play: opens the pause menu, rule N4)
 ##         scale         print the content scale and canvas size
 ##         close_info    close GameInfo's first-play card if it's open
+##         until:<method> let the game run until this method of the scene returns true, 90 s at most (a world that is being built)
 ##         call:<method> call a method of the scene without arguments (e.g. a result screen: call:_game_over)
 ##         tap:<x>,<y>   a mouse click at that fraction of the window (0..1)
 ##         kit:setup_solo / kit:setup_multi   open the Landing kit's "Choose how to play" screen for the
@@ -115,6 +116,12 @@ func _run(scene: String, steps: Array) -> void:
 				gi.close()
 			for i in 4:
 				await process_frame
+		elif step.begins_with("until:"):
+			var t0 := Time.get_ticks_msec()
+			while not (current_scene.has_method(step.substr(6)) and bool(current_scene.call(step.substr(6)))) and Time.get_ticks_msec() - t0 < 90000:
+				await process_frame
+			if Time.get_ticks_msec() - t0 >= 90000:
+				print("STEP FAILED: ", step, " did not come true in 90 s")
 		elif step.begins_with("call:"):
 			# "call:_end_match,0" passes values too (2026-12-24), so a result screen is reached with its real text.
 			var bits := arg.split(",")

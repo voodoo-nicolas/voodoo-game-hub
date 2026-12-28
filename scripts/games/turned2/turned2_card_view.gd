@@ -225,15 +225,25 @@ func _draw_card_text(lay: Dictionary, txt: String, k: float, a: float) -> void:
 	var lines_h := _wrapped_height(font, txt, r.size.x, fs)
 	var y := r.position.y + (r.size.y - lines_h) * 0.5 + fs
 	font.draw_multiline_string(get_canvas_item(), Vector2(r.position.x, y), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, -1, Color(ink, a))
-	# "strike": so many lines from the top are crossed out, by hand (the list, once she has taken the first thing on it)
-	var lh := font.get_height(fs)
-	for i in int(_card.get("strike", 0)):
-		var w := font.get_string_size(txt.get_slice("\n", i), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5 + fs * 0.35
-		var mid := Vector2(r.get_center().x, y - fs * 0.30 + lh * i)
-		var line := PackedVector2Array()
-		for j in 9:
-			line.append(mid + Vector2(lerpf(-w, w, j / 8.0), fs * (0.10 - 0.20 * j / 8.0 + 0.035 * sin(j * 2.1))))
-		draw_polyline(line, Color(ink, 0.85 * a), maxf(1.5, fs * 0.075))
+	# "strike": so many lines from the top, or these lines, are crossed out by hand (the list, once she has taken the first thing on it)
+	var out: Variant = _card.get("strike", 0)
+	var gone: Array = (out if out is Array else range(int(out))).map(func(i): return int(i))
+	if not gone.is_empty():
+		var at := y - fs * 0.30                                  # a long line of the list is broken in two, and both halves are crossed out
+		var part := 0
+		for one in txt.split("\n"):
+			var para := TextParagraph.new()
+			para.add_string(one, font, fs)
+			para.width = r.size.x
+			for q in maxi(1, para.get_line_count()):
+				if part in gone:
+					var w := para.get_line_width(q) * 0.5 + fs * 0.35
+					var line := PackedVector2Array()
+					for j in 9:
+						line.append(Vector2(r.get_center().x, at) + Vector2(lerpf(-w, w, j / 8.0), fs * (0.10 - 0.20 * j / 8.0 + 0.035 * sin(j * 2.1 + q))))
+					draw_polyline(line, Color(ink, 0.85 * a), maxf(1.5, fs * 0.075))
+				at += para.get_line_size(q).y
+			part += 1
 	if ang != 0.0:
 		draw_set_transform_matrix(_base_xf)
 

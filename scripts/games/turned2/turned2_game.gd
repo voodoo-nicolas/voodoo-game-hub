@@ -18,8 +18,10 @@ const Prefs = preload("res://scripts/games/turned2/turned2_prefs.gd")
 const InputMapper = preload("res://scripts/games/turned2/turned2_input.gd")
 const WorldScript = preload("res://scripts/games/turned2/turned2_world.gd")
 const HudScript = preload("res://scripts/games/turned2/turned2_hud.gd")
+const Inset = preload("res://scripts/games/turned2/turned2_inset.gd")
 const CardViewScript = preload("res://scripts/games/turned2/turned2_card_view.gd")
 const Look = preload("res://scripts/games/turned2/turned2_look.gd")
+const Glow = preload("res://scripts/games/turned2/turned2_glow.gd")
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 const Style = preload("res://scripts/games/turned2/turned2_carousel.gd")
 const Text = preload("res://scripts/games/turned2/turned2_text.gd")
@@ -36,9 +38,11 @@ var world: WorldScript = null
 var hud: Control = null
 var pad: Control = null
 var card_view: Control = null
+var inset: Control = null             # the microscope and the name (turned2_inset.gd)
 var _holder: Control = null
 var _box: SubViewportContainer = null
 var _view: SubViewport = null
+var _glow = null                   # turned2_glow.gd, level Low only
 var _kit_was_up := true
 var _reader: Thread = null
 var _no_pictures := false           # the file is missing or broken: play goes on with plain surfaces, never waits for ever
@@ -183,6 +187,7 @@ func _start(how: String) -> void:
 	_discard_world()
 	if how == "new":
 		Save.clear()
+		preload("res://scripts/games/turned2/turned2_plate.gd").forget()
 	Style.asleep(home, true)                     # the Landing's own 3D picture lets go of its memory
 	_make_stage()
 	_wanted = how
@@ -213,6 +218,13 @@ func _make_stage() -> void:
 	_calm = 3.0
 	_view.audio_listener_enable_3d = true
 	_box.add_child(_view)
+	_glow = null
+	if level == 0 and DisplayServer.get_name() != "headless":
+		_glow = Glow.new()
+		_holder.add_child(_glow)
+		_glow.of(_view, lens)
+	inset = Inset.new()
+	_holder.add_child(inset)                     # over the world, under the HUD
 	hud = HudScript.new()
 	add_child(hud)
 	move_child(hud, 1)                           # over the world, under the kit
@@ -246,6 +258,8 @@ func _spawn_world() -> void:
 	_view.add_child(world)
 	world.attach_hud(hud)
 	world.attach_card_view(card_view)
+	inset.font = hud.title_font()
+	world.act2.inset = inset
 	_apply_prefs()
 	if how == "new" or not world.resume():
 		world.begin_new()
@@ -266,6 +280,8 @@ func _fit_world() -> void:
 	if vis.y > 0.0 and win.y > 0.0:
 		k = clampf(win.y / vis.y, 0.5, 4.0)
 	_view.size = Vector2i((units * k).round())
+	if _glow != null and is_instance_valid(_glow):
+		_glow.fit(_view.size)
 	_box.scale = Vector2(1.0 / k, 1.0 / k)
 	_box.position = Vector2.ZERO
 	_box.size = units * k
@@ -284,6 +300,7 @@ func _discard_world() -> void:
 			n.queue_free()
 	hud = null
 	pad = null
+	inset = null
 	card_view = null
 	_holder = null
 	_box = null
@@ -315,9 +332,11 @@ func _process(delta: float) -> void:
 		if up:
 			hud.release_inputs()                 # nothing stays pressed under the pause menu
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		elif _rebuild:
-			_start("resume")                     # the kit saved when the pause opened
-			return
+		else:
+			hud.swallow_held()
+			if _rebuild:
+				_start("resume")                 # the kit saved when the pause opened
+				return
 	world.kit_up = up
 	if up:
 		_count_now()
@@ -333,6 +352,7 @@ const SLOW_MS := 38.0
 const FAST_MS := 21.0
 var watch := false                 # tools/turned2_perf.gd: also at a test level
 var _ms: Array = []
+var _ms_sum := 0.0
 var _most_scale := 1.0
 var _calm := 0.0
 func _watch_speed(delta: float) -> void:
@@ -341,12 +361,15 @@ func _watch_speed(delta: float) -> void:
 	_calm -= delta
 	if _calm > 0.0 or world.mode == "transition":
 		_ms.clear()
+		_ms_sum = 0.0
 		return
 	_ms.append(delta * 1000.0)
-	if _ms.size() < 24:
+	_ms_sum += delta * 1000.0
+	if _ms.size() < 24 and (_ms.size() < 8 or _ms_sum < 900.0):      # on a slow PC 24 pictures are seconds: help sooner
 		return
 	_ms.sort()
-	var mid: float = _ms[12]
+	var mid: float = _ms[_ms.size() / 2]
+	_ms_sum = 0.0
 	_ms.clear()
 	var k := _view.scaling_3d_scale
 	var least: float = [0.42, 0.55, 0.60, 0.60][level]
@@ -401,6 +424,10 @@ func review_play() -> void:
 	_review = "street"
 	home.play_now(_new_game)
 
+## The world stands (its pictures are read on a thread: on a busy PC that takes a while).
+func review_ready() -> bool:
+	return world != null and is_instance_valid(world) and world.area != null and world.mode == "play"
+
 func review_talk() -> void:
 	review_close()
 	world._npcs.clear()
@@ -421,9 +448,45 @@ func review_notes() -> void:
 	review_close()
 	hud.open_menu("journal")
 
+## The notebook's page of the city, with errands on it and a few finds.
+func review_city() -> void:
+	review_close()
+	for q in [["letters", "done"], ["lamps", "go"], ["duke", "then"], ["organ", "go"], ["flour", "go"]]:
+		world.engine.set_quest(q[0], q[1])
+	for f in ["flower:ivy", "flower:violet", "cutting:airship", "cutting:pavement", "cat:1", "cat:3"]:
+		world.engine.add_found(f)
+	hud.open_menu("city")
+
+## The notebook's map, with the same errands on it.
+func review_map() -> void:
+	review_city()
+	hud.close_menu()
+	world.engine.set_quest("soldiers", "go")
+	world.engine.set_flag("part3_over")
+	hud.open_menu("map")
+
+## The first lesson, and in it the view while she feeds (one button on it).
+func review_lesson() -> void:
+	review_close()
+	world.jump_to("lesson")
+
+func review_lesson_ready() -> bool:
+	return world.area != null and world.area.id == "street" and world.mode in ["dialogue", "play"] and world.act2.who("sleeper") != null
+
+func review_feed() -> void:
+	review_close()
+	world.player.put(Vector3(98.2, 0, 0.1), PI * 0.5)
+	world.act2.feed.begin()
+
 func review_close() -> void:
 	hud.close_menu()
 	card_view.close()
+	if world.mode == "feed":
+		world.act2.feed.stop()
+		hud.a_label = ""
+		hud.clear_caption()
+		world.mode = "play"
+		world.rig.free_look()
 	if world.mode == "dialogue":
 		world.dlg.stop()
 		hud.hide_dialogue()

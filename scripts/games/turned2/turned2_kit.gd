@@ -14,11 +14,16 @@ const LAMP := Color("ffb866")
 
 var b: Build
 var rng := RandomNumberGenerator.new()
+var rooms: Array = []          # [Rect2, y, h, xf] of every room() made here ...
+var walls: Array = []          # ... and [a, c, y, h, holes, xf] of its walls: shade() makes the outer ones thick for the sun
 var lamps: Array = []          # {"pos", "color", "energy", "range", "flicker", "kind"}: turned2_look.gd makes the lights
 var signs: Array = []          # {"text", "xf", "size", "color"}
 var rugs: Array = []           # where carpets lie (Rect2 in x and z)
 var smoke: Array = []          # chimneys that smoke (Vector3)
 var lit := 0.35                # how many windows have a lamp behind them
+
+## The front doors of the houses that have a name (o.who): name -> [where one stands before it, the way in (yaw), the middle of the door].
+var doors := {}
 
 func _init(builder: Build, seed_: int = 7) -> void:
 	b = builder
@@ -40,7 +45,7 @@ func flame(p: Vector3, h: float = 0.12) -> void:
 	b.mat = m
 
 func sign_text(text: String, p: Vector3, height: float, color: Color, yaw: float = 0.0) -> void:
-	signs.append({"text": text, "xf": b.xf * Transform3D(Basis(Vector3.UP, yaw), p), "size": height, "color": color})
+	signs.append({"text": text, "xf": b.xf * Transform3D(Basis(Vector3.UP, yaw), p), "size": height, "color": color, "group": b.group})
 
 # ---------------------------------------------------------------- windows and doors
 
@@ -161,7 +166,7 @@ func stoop(x: float, w: float, rise: float, n: int = 3, rails: bool = true) -> v
 		b.box(Vector3(x, st * (i + 0.5), d * 0.5), Vector3(w, st, d), 0.02)
 	var run := tr * n + 0.35
 	var a := atan2(rise, tr * n)
-	b.solids.append([b.xf * Transform3D(Basis(Vector3(1, 0, 0), a), Vector3(x, rise * 0.5 - 0.10, 0.35 + tr * n * 0.5)), Vector3(w, 0.2, sqrt(rise * rise + tr * tr * n * n))])
+	b.solids.append([b.xf * Transform3D(Basis(Vector3(1, 0, 0), a), Vector3(x, rise * 0.5 - 0.10, 0.35 + tr * n * 0.5)), Vector3(w, 0.2, sqrt(rise * rise + tr * tr * n * n)), false])
 	b.solid(Vector3(x, rise * 0.5, 0.17), Vector3(w, rise, 0.36))
 	if rails:
 		b.use("iron", Color(0.55, 0.55, 0.58))
@@ -242,11 +247,15 @@ func house(o: Dictionary) -> void:
 			porch(dx, rise, 1.12, 2.65, stone)
 			if rise > 0.05:
 				stoop(dx, 1.9, rise, maxi(2, roundi(rise / 0.16)))
+			if o.has("who"):
+				door_of(o.who, dx, 0.75 + 0.30 * maxi(2, roundi(rise / 0.16)) if rise > 0.05 else 0.75, rise)
 		b.use("ashlar", stone.darkened(0.2))
 		if dcol < 0:
 			b.sweep(Vector3(0, base - 0.12, 0), Vector3(w, base - 0.12, 0), Vector3(0, 0, 1), [Vector2(0, -0.6), Vector2(0.07, -0.6), Vector2(0.07, 0.06), Vector2(0.03, 0.12), Vector2(0, 0.12)], false)
 	else:
 		shopfront(w, gh, shop, o)
+		if o.has("who"):
+			door_of(o.who, shop.get("door", w * 0.5), 0.55, 0.0)
 	# string course, corner stones, cornice
 	b.use("ashlar", stone)
 	b.sweep(Vector3(0, gh - 0.08, 0), Vector3(w, gh - 0.08, 0), Vector3(0, 0, 1), [Vector2(0, 0), Vector2(0.06, 0), Vector2(0.11, 0.06), Vector2(0.11, 0.14), Vector2(0, 0.20)], false)
@@ -276,6 +285,11 @@ func house(o: Dictionary) -> void:
 			b.box(Vector3(w - 0.16, 0.6 + i * (top - 1.4) / 3.0, 0.07), Vector3(0.15, 0.05, 0.13))
 	lit = was
 
+## Notes a door: its middle x, how far out one stands, how high its sill is.
+func door_of(who: String, x: float, out: float, rise: float) -> void:
+	var f := b.xf.basis * Vector3(0, 0, 1)
+	doors[who] = [b.xf * Vector3(x, 0, out), atan2(-f.x, -f.z), b.xf * Vector3(x, rise + 1.45, -0.05)]
+
 func _roof(kind: String, w: float, d: float, y: float, layer: String, tint: Color, stone: Color, paint: Color) -> void:
 	match kind:
 		"mansard":
@@ -291,6 +305,14 @@ func _roof(kind: String, w: float, d: float, y: float, layer: String, tint: Colo
 			var n := maxi(1, int(w / 3.4))
 			for i in n:
 				_dormer(w * (i + 0.5) / n, y + 0.35, paint)
+		"ridge":                                              # plain slates, the ridge along the street: a row of small houses
+			var hr := d * 0.36
+			b.use("slate")
+			b.quad(Vector3(0, y - 0.05, 0.32), Vector3(w, y - 0.05, 0.32), Vector3(w, y + hr, -d * 0.5), Vector3(0, y + hr, -d * 0.5))
+			b.quad(Vector3(w, y - 0.05, -d - 0.2), Vector3(0, y - 0.05, -d - 0.2), Vector3(0, y + hr, -d * 0.5), Vector3(w, y + hr, -d * 0.5))
+			b.use(layer, tint.darkened(0.15))
+			b.poly([Vector3(w, y - 0.26, 0.0), Vector3(w, y - 0.26, -d), Vector3(w, y + hr - 0.05, -d * 0.5)])
+			b.poly([Vector3(0, y - 0.26, -d), Vector3(0, y - 0.26, 0.0), Vector3(0, y + hr - 0.05, -d * 0.5)])
 		"gable":
 			var h2 := w * 0.42
 			b.use(layer, tint)
@@ -362,7 +384,8 @@ func shopfront(w: float, gh: float, s: Dictionary, o: Dictionary) -> void:
 	b.sweep(Vector3(0, top + 0.68, 0.15), Vector3(w, top + 0.68, 0.15), Vector3(0, 0, 1), [Vector2(-0.3, 0), Vector2(0.03, 0), Vector2(0.10, 0.07), Vector2(0.22, 0.10), Vector2(0.22, 0.15), Vector2(-0.3, 0.19)])
 	b.box(Vector3(w * 0.5, top + 0.35, 0.165), Vector3(w - 0.9, 0.46, 0.02), 0.008)
 	if str(s.get("name", "")) != "":
-		sign_text(str(s.name), Vector3(w * 0.5, top + 0.35, 0.185), 0.34, gold)
+		var pale: bool = paint.get_luminance() > 0.42 and gold.get_luminance() > 0.42      # gold on cream cannot be read
+		sign_text(str(s.name), Vector3(w * 0.5, top + 0.35, 0.185), 0.34, Color(0.23, 0.075, 0.045) if pale else gold)
 	var posts: Array[float] = [0.0, w]
 	posts.append(dx - 0.62)
 	posts.append(dx + 0.62)
@@ -503,31 +526,72 @@ func hanging_sign(x: float, y: float, text: String, paint: Color, gold: Color) -
 	b.use("paintwood", gold)
 	for q in [[0.0, 0.34, 0.86, 0.03], [0.0, -0.34, 0.86, 0.03]]:
 		b.box(Vector3(x, y - 0.50 + q[1], 0.75), Vector3(0.062, 0.03, 0.86), 0.004)
-	if text != "":
+	if text.begins_with("@"):
+		_emblem(text.substr(1), Vector3(x, y - 0.50, 0.75))
+	elif text != "":
 		sign_text(text, Vector3(x + 0.036, y - 0.50, 0.75), 0.13, gold, PI * 0.5)
 		sign_text(text, Vector3(x - 0.036, y - 0.50, 0.75), 0.13, gold, -PI * 0.5)
+
+## For whoever cannot read: what the house sells, in gold on both sides of the board that hangs out over the pavement.
+func _emblem(what: String, c: Vector3) -> void:
+	for s in [-1.0, 1.0]:
+		var o := c + Vector3(s * 0.030, 0, 0)
+		var at := func(u: float, v: float) -> Vector3: return o + Vector3(0, v, u)
+		match what:
+			"lantern":                                               # it hangs crooked, as over the door
+				b.tube([at.call(-0.02, 0.27), at.call(0.05, 0.22), at.call(0.02, 0.15)], 0.012, 0.012, 5)
+				b.box(at.call(0.02, 0.13), Vector3(0.016, 0.035, 0.20), 0.0, Basis(Vector3.RIGHT, 0.2))
+				b.box(at.call(-0.055, -0.15), Vector3(0.016, 0.035, 0.24), 0.0, Basis(Vector3.RIGHT, 0.2))
+				for u in [-0.09, 0.09]:
+					b.tube([at.call(0.02 + u, 0.13 - u * 0.2), at.call(-0.055 + u * 1.15, -0.15 - u * 0.2)], 0.011, 0.011, 5)
+				b.lathe(at.call(-0.02, -0.03), [Vector2(0, -0.075), Vector2(0.040, -0.03), Vector2(0.026, 0.02), Vector2(0, 0.095)], 8, Basis.from_scale(Vector3(0.3, 1, 1)))
+			"pipe":
+				b.tube([at.call(0.30, 0.10), at.call(0.12, 0.05), at.call(-0.06, -0.10), at.call(-0.17, -0.13)], 0.016, 0.028, 6)
+				b.box(at.call(-0.20, -0.03), Vector3(0.018, 0.21, 0.13), 0.006, Basis(Vector3.RIGHT, 0.10))
+				b.box(at.call(-0.21, 0.085), Vector3(0.022, 0.030, 0.155), 0.004, Basis(Vector3.RIGHT, 0.10))
+				b.tube([at.call(-0.21, 0.13), at.call(-0.15, 0.18), at.call(-0.22, 0.22), at.call(-0.14, 0.28)], 0.010, 0.004, 5)
+			"scissors":
+				for k_ in [-1.0, 1.0]:
+					b.tube([at.call(k_ * 0.16, 0.27), at.call(-k_ * 0.055, -0.06)], 0.010, 0.020, 5)
+					var ring: Array = []
+					for i in 11:
+						var a := TAU * i / 10.0
+						ring.append(at.call(-k_ * 0.105 + cos(a) * 0.062, -0.155 + sin(a) * 0.085))
+					b.tube(ring, 0.014, 0.014, 5)
+			"loaf":                                                   # a plaited loaf, and an ear of wheat over it
+				for i in 5:
+					b.lathe(at.call(-0.20 + i * 0.10, -0.12 + 0.035 * (1.0 - absf(i - 2.0) * 0.6)), [Vector2(0, -0.10), Vector2(0.075, -0.05), Vector2(0.085, 0.03), Vector2(0, 0.10)], 8, Basis(Vector3.RIGHT, 0.45) * Basis.from_scale(Vector3(0.22, 1, 1)))
+				b.tube([at.call(-0.22, 0.10), at.call(0.24, 0.22)], 0.008, 0.008, 4)
+				for i in 6:
+					for k_ in [-1.0, 1.0]:
+						b.tube([at.call(-0.02 + i * 0.045, 0.152 + i * 0.012), at.call(0.025 + i * 0.045, 0.165 + i * 0.012 + k_ * 0.045)], 0.012, 0.004, 5)
 
 # ---------------------------------------------------------------- the street's furniture
 
 ## A cast-iron gas lamp, 3.4 m high; gives its light to turned2_look.gd.
-func gas_lamp(p: Vector3, energy: float = 1.0) -> void:
+## With an id it is a lamp that has gone out: its flame is a piece of its own, its light is not in the traced grid.
+func gas_lamp(p: Vector3, energy: float = 1.0, id: String = "") -> void:
 	b.use("iron", Color(0.42, 0.46, 0.45))
 	b.lathe(p, [Vector2(0.20, 0), Vector2(0.20, 0.10), Vector2(0.14, 0.16), Vector2(0.13, 0.55), Vector2(0.16, 0.60), Vector2(0.09, 0.68), Vector2(0.06, 0.80), Vector2(0.048, 2.3), Vector2(0.075, 2.36),
 		Vector2(0.045, 2.42), Vector2(0.040, 2.80), Vector2(0.10, 2.88), Vector2(0.14, 2.92)], 10)
 	b.tube([p + Vector3(-0.32, 2.52, 0), p + Vector3(0.32, 2.52, 0)], 0.016, 0.016, 6)
-	lantern(p + Vector3(0, 2.92, 0), 0.17, 0.27, 0.44)
+	lantern(p + Vector3(0, 2.92, 0), 0.17, 0.27, 0.44, id == "")
 	b.solid(p + Vector3(0, 1.5, 0), Vector3(0.3, 3.0, 0.3))
 	lamp(p + Vector3(0, 3.12, 0), 1.25 * energy, 9.0)
+	if id != "":
+		lamps[-1]["id"] = id
+		lamps[-1]["later"] = true
 
 ## Four panes leaning outwards, a hat and a flame: r0 below, r1 above.
-func lantern(p: Vector3, r0: float, r1: float, h: float, open: bool = false) -> void:
+func lantern(p: Vector3, r0: float, r1: float, h: float, lit_: bool = true) -> void:
 	b.use("iron", Color(0.42, 0.46, 0.45))
 	for i in 4:
 		var a := PI * 0.25 + PI * 0.5 * i
 		var d := Vector3(cos(a), 0, sin(a))
 		b.tube([p + d * r0, p + d * r1 + Vector3(0, h, 0)], 0.012, 0.012, 4)
 	b.lathe(p + Vector3(0, h, 0), [Vector2(r1 * 1.12, 0), Vector2(r1 * 1.12, 0.03), Vector2(r1 * 0.55, h * 0.32), Vector2(r1 * 0.35, h * 0.36), Vector2(r1 * 0.35, h * 0.46), Vector2(0.03, h * 0.54), Vector2(0.03, h * 0.62), Vector2(0, h * 0.66)], 8, Basis(Vector3.UP, PI * 0.125))
-	flame(p + Vector3(0, h * 0.18, 0), h * 0.42)
+	if lit_:
+		flame(p + Vector3(0, h * 0.18, 0), h * 0.42)
 
 ## A lantern on a wall arm, on the front plane.
 func wall_lamp(p: Vector3, energy: float = 0.8, range_: float = 6.0) -> void:
@@ -554,7 +618,7 @@ func railings(a: Vector3, c: Vector3, h: float = 1.15, solid: bool = true) -> vo
 		var r := 0.020 if big else 0.0095
 		b.lathe(p + Vector3(0, 0.2, 0), [Vector2(r, 0), Vector2(r, h - 0.2), Vector2(r * 2.1, h - 0.17), Vector2(0, h - 0.03 if not big else h + 0.02)], 5 if not big else 7)
 	if solid:
-		b.solid((a + c) * 0.5 + Vector3(0, 0.8, 0), Vector3(ln, 1.6, 0.2), yaw)
+		b.solid((a + c) * 0.5 + Vector3(0, 0.8, 0), Vector3(ln, 1.6, 0.2), yaw, true)
 
 func bollard(p: Vector3) -> void:
 	b.use("iron", Color(0.40, 0.42, 0.44))
@@ -577,10 +641,16 @@ func bench(p: Vector3, yaw: float) -> void:
 	b.solid(Vector3(0, 0.45, -0.05), Vector3(1.7, 0.9, 0.55))
 	b.xf = o
 
-func planter(p: Vector3) -> void:
+## gap: the plant leaves the earth in front (+z) free, as if somebody stood in it.
+func planter(p: Vector3, gap: bool = false) -> void:
 	b.use("ashlar", STONE.darkened(0.15), 0.6)
 	b.lathe(p, [Vector2(0.24, 0), Vector2(0.24, 0.08), Vector2(0.16, 0.14), Vector2(0.20, 0.22), Vector2(0.33, 0.50), Vector2(0.36, 0.52), Vector2(0.36, 0.58), Vector2(0.29, 0.58), Vector2(0.28, 0.50), Vector2(0, 0.50)], 12)
-	leaf_ball(p + Vector3(0, 0.82, 0), 0.34, 14, 1, Color(0.75, 0.85, 0.7), 0.34)
+	if gap:
+		b.use("dirt", Color(0.62, 0.52, 0.44))
+		b.lathe(p + Vector3(0, 0.50, 0), [Vector2(0.285, 0), Vector2(0, 0.03)], 14)
+		leaf_ball(p + Vector3(-0.02, 0.92, -0.12), 0.24, 11, 1, Color(0.75, 0.85, 0.7), 0.28)
+	else:
+		leaf_ball(p + Vector3(0, 0.82, 0), 0.34, 14, 1, Color(0.75, 0.85, 0.7), 0.34)
 	b.solid(p + Vector3(0, 0.4, 0), Vector3(0.6, 0.8, 0.6))
 
 # ---------------------------------------------------------------- green things
@@ -713,6 +783,7 @@ func room(x0: float, z0: float, x1: float, z1: float, y: float, h: float, holes:
 	var low: Array = o.get("low", ["varnish", Color(0.36, 0.24, 0.15)])
 	var wood: Color = o.get("wood", Color(0.34, 0.22, 0.14))
 	var t: float = o.get("thick", 0.14)
+	rooms.append([Rect2(x0, z0, x1 - x0, z1 - z0), y, h, b.xf])
 	for k in sides:
 		if k in str(o.get("skip", "")):
 			continue
@@ -721,6 +792,7 @@ func room(x0: float, z0: float, x1: float, z1: float, y: float, h: float, holes:
 		var ln := a.distance_to(c)
 		var d := (c - a) / ln
 		var hs: Array = holes.get(k, [])
+		walls.append([a, c, y, h, hs, b.xf])
 		if dado > 0.0:
 			var lo: Array = []
 			var hi: Array = []
@@ -767,6 +839,59 @@ func room(x0: float, z0: float, x1: float, z1: float, y: float, h: float, holes:
 	if o.has("ceiling"):
 		b.use(o.ceiling[0], o.ceiling[1])
 		b.quad(Vector3(x0, y + h, z0), Vector3(x1, y + h, z0), Vector3(x1, y + h, z1), Vector3(x0, y + h, z1))
+		b.solid(Vector3((x0 + x1) * 0.5, y + h + 0.06, (z0 + z1) * 0.5), Vector3(x1 - x0, 0.12, z1 - z0))      # (the camera stays in the room)
+
+## A second skin 9 cm behind every wall with nothing but the street behind it. It is never seen and only throws shadow: a wall is one
+## thin sheet, and right behind a thin sheet the sun leaves a bright line along the skirting and in the corners. null = no such wall.
+func shade() -> ArrayMesh:
+	var v := PackedVector3Array()
+	for w in walls:
+		var a: Vector2 = w[0]
+		var ln: float = a.distance_to(w[1])
+		var d: Vector2 = ((w[1] as Vector2) - a) / ln
+		var out := Vector2(d.y, -d.x) * 0.09
+		var cuts := [0.0, ln]
+		for q in w[4]:
+			cuts += [clampf(q[0], 0.0, ln), clampf(q[1], 0.0, ln)]
+		cuts.sort()
+		for i in cuts.size() - 1:
+			var s0: float = cuts[i]
+			var s1: float = cuts[i + 1]
+			if s1 - s0 < 0.01:
+				continue
+			var mid := (s0 + s1) * 0.5
+			if _in_a_room(w[5] * Vector3(a.x + d.x * mid + out.x, w[2] + 0.5, a.y + d.y * mid + out.y)):
+				continue
+			var ys := [[w[2], w[2] + w[3]]]
+			for q in w[4]:
+				if q[0] < mid and q[1] > mid:
+					ys = [[w[2], w[2] + q[2]], [w[2] + q[3], w[2] + w[3]]]
+			# (round the corners it reaches out as far as it stands off)
+			var e0 := s0 - (0.09 if i == 0 else 0.0)
+			var e1 := s1 + (0.09 if i == cuts.size() - 2 else 0.0)
+			var p := a + d * e0 + out
+			var r := a + d * e1 + out
+			for y in ys:
+				if y[1] - y[0] < 0.01:
+					continue
+				var c := [Vector3(p.x, y[0], p.y), Vector3(r.x, y[0], r.y), Vector3(r.x, y[1], r.y), Vector3(p.x, y[1], p.y)]
+				for n in [0, 1, 2, 0, 2, 3]:
+					v.append(w[5] * (c[n] as Vector3))
+	if v.is_empty():
+		return null
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+func _in_a_room(p: Vector3) -> bool:
+	for r in rooms:
+		var q: Vector3 = (r[3] as Transform3D).affine_inverse() * p
+		if (r[0] as Rect2).has_point(Vector2(q.x, q.z)) and q.y > float(r[1]) and q.y < float(r[1]) + float(r[2]):
+			return true
+	return false
 
 func _wall_solids(a: Vector2, c: Vector2, y: float, h: float, hs: Array) -> void:
 	var ln := a.distance_to(c)

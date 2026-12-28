@@ -2,6 +2,7 @@ extends SceneTree
 
 ## Turned (3D): frames per second of the real game in each place, the camera turning slowly while she walks on the spot.
 ##   ... --script res://tools/turned2_perf.gd -- [level 0-3] [chapter ...]     (needs a window; vsync is switched off)
+##   "roam@street:market:23.0" = the chapter, then this place, door and hour
 ##   with "why" as the second word: each chapter again with one thing switched off at a time, to see what costs what
 ##   ("why:traced,as it is" = only the tests with one of these in the name)
 
@@ -43,17 +44,27 @@ func _run() -> void:
 	game.home.play_now(game._new_game)
 	while game.world == null:
 		await process_frame
-	for c in chapters:
+	for c0 in chapters:
+		var c: String = str(c0).get_slice("@", 0)
 		game.world.jump_to(c)
 		var t := 0
 		while not (game.world.mode in ["play", "dialogue"] and game.world.area.id == game.world.CHAPTERS[c][0]) and t < 2000:
 			t += 1
 			await process_frame
+		if "@" in c0:                                             # "roam@street:market:23.0" = that chapter, then this place, door and hour
+			var to: PackedStringArray = str(c0).get_slice("@", 1).split(":")
+			game.world._go_area(to[0], to[1], true)
+			for i in 200:
+				await process_frame
+				if i > 20 and game.world.mode == "play":
+					break
+			if to.size() > 2:
+				game.world.clock.hour = float(to[2])
 		game.watch = not _why
 		RenderingServer.viewport_set_measure_render_time(game._view.get_viewport_rid(), true)
 		if _why:
 			game._view.scaling_3d_scale = 0.42
-		await _measure(c, game.world, 2.5 if _why else 4.0, game._view)
+		await _measure(c0, game.world, 2.5 if _why else 4.0, game._view)
 		if _why:
 			await _ask_why(game)
 	game.world.discard = true
@@ -92,6 +103,8 @@ func _ask_why(game) -> void:
 		["no lamps, reflections", func(on): env.reflected_light_source = Environment.REFLECTION_SOURCE_BG if on else Environment.REFLECTION_SOURCE_DISABLED; for l in spots: l.omni_range = ranges[l] if on else 0.01],
 		["no people", func(on): for p in people: p.get_parent().visible = on],
 		["no glow", func(on): env.glow_enabled = on],
+		["no mist", func(on): w.extras._mist.map(func(m): m[0].scale = Vector3.ONE if on else Vector3.ONE * 0.001)],
+		["no market", func(on): for q in v.find_children("mk*", "Node3D", true, false): q.visible = on],
 		["no fog", func(on): env.fog_enabled = on],
 		["small picture", func(on): v.scaling_3d_scale = v.scaling_3d_scale * (2.0 if on else 0.5)],
 		["no light at all", func(on): v.debug_draw = Viewport.DEBUG_DRAW_DISABLED if on else Viewport.DEBUG_DRAW_UNSHADED],
@@ -99,6 +112,9 @@ func _ask_why(game) -> void:
 		["no light, grey", func(on): v.debug_draw = Viewport.DEBUG_DRAW_DISABLED if on else Viewport.DEBUG_DRAW_UNSHADED; for m in meshes: m.material_override = null if on else plain],
 		["no FXAA", func(on): v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if on else Viewport.SCREEN_SPACE_AA_DISABLED],
 		["no sky dome", func(on): w.look.dome.visible = on],
+		["no far city", func(on): w.look._sky_put("city", 1.0 if on else 0.0)],
+		["no flocks", func(on): w.extras._flocks.map(func(q): q[0].scale = Vector3.ONE if on else Vector3.ZERO; q[0].custom_aabb = AABB(q[0].custom_aabb.position, q[0].custom_aabb.size) if on else AABB(Vector3(0, -900, 0), Vector3.ONE))],
+		["no glass", func(on): w.mats.by_kind["glass"].set_shader_parameter("air_on", 1.0 if on else 0.0)],
 		["no window view", func(on): game._box.visible = on],
 		["mirror and extras off", func(on): w.extras.visible = on; w.extras.set_process(on)],
 		["shaded without textures", func(on): v.debug_draw = Viewport.DEBUG_DRAW_DISABLED if on else Viewport.DEBUG_DRAW_LIGHTING],

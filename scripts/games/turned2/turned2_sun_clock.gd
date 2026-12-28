@@ -15,6 +15,7 @@ static var instance: RefCounted = null
 
 var day := 1
 var hour := 7.0
+var day_s := 0.0                  # another length of the day than sun.day_length_s (turned2_folk.gd: while she roams)
 
 func _init() -> void:
 	hour = T.f("sun.start_hour")
@@ -23,7 +24,7 @@ func _init() -> void:
 func advance(delta: float) -> void:
 	if T.b("sun.freeze_clock"):
 		return
-	advance_hours(delta * 24.0 / maxf(T.f("sun.day_length_s"), 1.0))
+	advance_hours(delta * 24.0 / maxf(day_s if day_s > 0.0 else T.f("sun.day_length_s"), 1.0))
 
 ## Moves the clock on by game hours (the clock itself, the F9 debug key and story jumps).
 func advance_hours(h: float) -> void:

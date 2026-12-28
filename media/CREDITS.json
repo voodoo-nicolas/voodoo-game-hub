@@ -13232,7 +13232,7 @@
   },
   {
    "file": "games/turned2/beasts/",
-   "what": "Turned (3D): the cab horse and the street dog (Horse, Husky) with their animations",
+   "what": "Turned (3D): the cab horse and the dogs of the city (Horse, Husky, Shiba Inu) with their animations",
    "source": "Ultimate Animated Animals, owner's copy D:/dev/3d/quaternius/ultimateanimatedanimals",
    "author": "Quaternius",
    "licence": "CC0 1.0",
@@ -13264,6 +13264,17 @@
    "processed_by": "tools/turned2_textures.py"
   },
   {
+   "file": "games/turned2/ways.json",
+   "what": "Turned (3D): the ways the people of the city walk, worked out from the city itself (self-made)",
+   "source": "self-made (tools/turned2_ways.gd)",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-28",
+   "processed_by": "tools/turned2_ways.gd"
+  },
+  {
    "file": "games/turned2/light/",
    "what": "Turned (3D): the light of every place, worked out in advance by a ray tracer of our own (self-made)",
    "source": "self-made (tools/turned2_light.py, tools/turned2_light.cs)",
@@ -13286,8 +13297,52 @@
    "processed_by": "tools/turned2_decals.py"
   },
   {
+   "file": "games/turned2/tex/family_tree.webp",
+   "what": "Turned (3D): the painted family tree in the church (branches, name plates, the burnt name), drawn in code (self-made)",
+   "source": "self-made (tools/turned2_tree.py)",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-27",
+   "processed_by": "tools/turned2_tree.py"
+  },
+  {
+   "file": "games/turned2/tex/map.webp",
+   "what": "Turned (3D): the map in her notebook, an engraving drawn from the 3D city itself (self-made)",
+   "source": "self-made (tools/turned2_map.py)",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-28",
+   "processed_by": "tools/turned2_map.py"
+  },
+  {
+   "file": "games/turned2/tex/moths.webp",
+   "what": "Turned (3D): the eight moths, seen from above, drawn in code (self-made)",
+   "source": "self-made (tools/turned2_moths.py)",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-28",
+   "processed_by": "tools/turned2_moths.py"
+  },
+  {
+   "file": "games/turned2/tex/skyline.webp",
+   "what": "Turned (3D): the far side of the city along the horizon (roofs, dome, spires, factory smoke), drawn in code (self-made)",
+   "source": "self-made (tools/turned2_skyline.py)",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-28",
+   "processed_by": "tools/turned2_skyline.py"
+  },
+  {
    "file": "games/turned2/audio/",
-   "what": "Turned (3D): the sounds of the places (wind, water, rain, thunder, fire, clock, leaves, owl, horse, far bell, piano), made in code (self-made)",
+   "what": "Turned (3D): the sounds of the places (wind, water, rain, thunder, fire, clock, leaves, owl, horse, far bell, piano, cats, pigeons, laughter, applause, a cuckoo clock, a camera shutter) and the barrel organ, made in code (self-made). The organ plays \"Sobre las olas\" (Juventino Rosas, 1888) and the \"Wiegenlied\" op. 49 no. 4 (Johannes Brahms, 1868): both compositions are in the public domain, the recording is our own",
    "source": "self-made (tools/turned2_audio.py)",
    "author": "Viral",
    "licence": "owner-proprietary",
@@ -13317,15 +13372,17 @@
    "date": "2026-12-25"
   },
   {
-   "file": "games/turned2/art/landing.webp",
-   "what": "Turned (3D): still of the Landing's own 3D shot (lowest picture level, and while it loads)",
-   "source": "rendered from the game (tools/turned2_still.gd)",
-   "author": "Viral",
+   "file": "games/turned2/landing_bg.jpg",
+   "what": "Turned (3D) Landing background: the same file as Turned 2D (a neck with two bite marks in front of a gothic city at night: the mirror moment)",
+   "source": "reference/art/games/turned_landing_src.webp (portrait original, cropped to landscape and mirrored)",
+   "author": "Viral (owner)",
    "licence": "owner-proprietary",
    "proof": "media/licenses/OWNER_GAME_ART.md",
    "url": "",
-   "date": "2026-12-25",
-   "processed_by": "tools/turned2_still.gd"
+   "date": "2026-10-23",
+   "ai_tool": "AI-generated for the owner (tool not recorded; owner to confirm)",
+   "ai_plan": "plan not stated by the owner",
+   "processed_by": "cropped 1024x576, mirrored, re-saved as JPEG q86 (Claude Code)"
   },
   {
    "file": "games/turned2/art/again.webp",
