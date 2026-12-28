@@ -49,3 +49,16 @@ The story itself and its canon: `docs/turned/` (HANDOFF_STORY_GROWTH.md wins ove
 - **P3-7** The dose has no timer on the screen: the watch in her notebook ticks, and she says it once when it has run out.
 - **P3-8** Organ tunes: "Sobre las olas" (Juventino Rosas, 1888) and Brahms' lullaby (1868), both public domain, played by our own code.
 - **P3-9** In the free city the compass shows, with nothing begun, the nearest person who has an errand for her.
+
+## The bigger city (owner 2026-12-28: "Grow the city more ...", his list of places, homes, hours, animals and strangers)
+All of it is my pick until he has played it; the words are the lines `H.n` in `CITY_SCRIPT.md`, any of them can be struck out.
+- **P4-1** Church, apothecary and greenhouse stood already; they now have people who work there, with homes and hours. New: library, chemical institute, sanatorium, weaving mill, foundry and match works (the last two from outside), the works quarter with its dwellings.
+- **P4-2** The new quarter lies behind two covered ways off her street and the square: no loading, only at front doors.
+- **P4-3** 90 people, 39 front doors with somebody behind each. Everybody has a home, a way to work that they really walk, and other business (church on Sunday, a visit, the bar, the bench). The tavernkeep works at night. Nine shops and the bakery, apothecary, bar open and shut at different hours.
+- **P4-4** The hunter's home is the house the two hunters shared. The house of the three (vampires), the cellar where they do their research, and the house of the devotees have no name on them; what lies there hints and settles nothing.
+- **P4-5** In the free city only: while the story runs, everybody stands where the story needs them, and the new quarter is shut.
+- **P4-6** Feeding on strangers, on the road of the three only: from behind and unseen, or asleep in a house that has let her in before. In time they live and remember a dizzy spell; too late they are dead for good. Never a child, never anybody the story or an errand needs.
+- **P4-7** Seen: wanted for a day. A constable who gets hold of her costs 30 % of her Blood and three hours; no prison, no game over.
+- **P4-8** On that road the Blood now falls while she roams, about half a bar in a day and a night. On the hunter's road nothing changes.
+- **P4-9** Animals: dogs, cats and rats; on the hunter's road a dog can be stroked, on the other they all know what she is, and a rat holds the thirst back a little.
+- **P4-10** Not decided, on purpose: whether a vampire needs to be asked in, what the deaths mean for the ending, the size and name of the Society.

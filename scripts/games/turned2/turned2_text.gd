@@ -674,7 +674,7 @@ const UI := {
 	"menu": "Menu",
 	"journal": "Journal",
 	"journal_empty": "Nothing here yet.",
-	"wanted": "Wanted",
+	"wanted": "Wanted!",
 	"quest_log": "Quest log",
 	"close": "Close",
 	"no_mission": "Nothing yet",

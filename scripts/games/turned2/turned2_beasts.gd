@@ -5,7 +5,7 @@ extends RefCounted
 ## dark the rats along the walls. Horses, the dog of the harbor and the dog Duke are older (turned2_extras.gd, turned2_city.gd).
 ## On the hunter's road a dog likes to be stroked. On the road of the three dogs and cats keep away from her, and only the
 ## rats do not: one of them holds the thirst back a little.
-## Dogs are Quaternius models (games/turned2/beasts); cats on their feet and rats are put together here out of balls.
+## Dogs are Quaternius models (games/turned2/beasts); cats on their feet and rats are shaped here, ring by ring (_loft).
 
 const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
 const Text = preload("res://scripts/games/turned2/turned2_text.gd")
@@ -22,7 +22,7 @@ const DOGS := [
 	{"f": "Shiba", "tall": 0.42, "dye": Color(1.5, 1.45, 1.38), "with": "gent"},
 ]
 ## Cats that go somewhere: a round, metres a second, the fur.
-const CATS := [["mk_quay", 0.62, Color(0.05, 0.045, 0.045)], ["widow", 0.70, Color(0.34, 0.21, 0.11)], ["garden", 0.58, Color(0.30, 0.30, 0.31)], ["mill_street", 0.66, Color(0.62, 0.58, 0.52)]]
+const CATS := [["mk_quay", 0.62, Color(0.05, 0.045, 0.045)], ["widow", 0.70, Color(0.34, 0.21, 0.11)], ["garden", 0.58, Color(0.30, 0.30, 0.31)], ["mill_street", 0.66, Color(0.40, 0.37, 0.33)]]
 ## Where the rats run, along the walls: [from, to].
 const RATS := {
 	"street": [[Vector2(33.3, -6.4), Vector2(33.3, -14.7)], [Vector2(76.05, -6.4), Vector2(76.05, -12.2)], [Vector2(-35.2, 41.55), Vector2(-26.7, 41.55)], [Vector2(-35.7, 12.3), Vector2(-42.2, 12.3)], [Vector2(-8.2, 3.0), Vector2(-8.2, 10.8)], [Vector2(42.8, 5.55), Vector2(51.3, 5.55)]],
@@ -84,6 +84,65 @@ func _dog(q: Dictionary) -> Dictionary:
 
 var _ball: SphereMesh = null
 
+## A smooth body out of rings that lie one behind the other in the plane x = 0: [y, z, half its width, half its height, how light].
+static func _loft(rings: Array, belly: float = 1.0) -> ArrayMesh:
+	const N := 12
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in rings.size():
+		var q: Array = rings[i]
+		var a: Array = rings[maxi(i - 1, 0)]
+		var b: Array = rings[mini(i + 1, rings.size() - 1)]
+		var along := Vector3(0, b[0] - a[0], b[1] - a[1]).normalized()
+		var up := along.cross(Vector3.RIGHT)
+		for j in N + 1:
+			var t := TAU * j / N
+			var d := Vector3.RIGHT * cos(t) * float(q[2]) + up * sin(t) * float(q[3])
+			var c := float(q[4]) if q.size() > 4 else 1.0
+			c = lerpf(c, belly, smoothstep(0.35, 0.95, -d.normalized().y)) if belly != 1.0 else c
+			st.set_color(Color(c, c, c))
+			st.set_uv(Vector2(float(j) / N, float(i)))
+			st.add_vertex(Vector3(0, q[0], q[1]) + d)
+	for i in rings.size() - 1:
+		for j in N:
+			var k := i * (N + 1) + j
+			for v in [k, k + 1, k + N + 1, k + 1, k + N + 2, k + N + 1]:
+				st.add_index(v)
+	st.generate_normals()
+	return st.commit()
+
+static var _shapes := {}
+static func _shape(id: String) -> ArrayMesh:
+	if _shapes.has(id):
+		return _shapes[id]
+	var m: ArrayMesh = null
+	match id:
+		"cat":
+			m = _loft([[0.216, -0.205, 0.004, 0.004], [0.217, -0.196, 0.030, 0.034], [0.215, -0.170, 0.047, 0.056, 0.72], [0.211, -0.130, 0.054, 0.064], [0.207, -0.095, 0.054, 0.063, 0.72],
+				[0.204, -0.055, 0.053, 0.061], [0.202, -0.015, 0.051, 0.060, 0.72], [0.203, 0.030, 0.050, 0.062], [0.208, 0.075, 0.049, 0.063, 0.75], [0.219, 0.112, 0.044, 0.058],
+				[0.240, 0.142, 0.035, 0.046, 0.8], [0.262, 0.165, 0.029, 0.036], [0.280, 0.185, 0.022, 0.026]], 1.5)
+		"cat_head":
+			m = _loft([[0.002, -0.044, 0.004, 0.004], [0.004, -0.036, 0.027, 0.025], [0.005, -0.018, 0.040, 0.035, 0.8], [0.003, 0.004, 0.044, 0.037], [0.000, 0.024, 0.038, 0.031], [-0.006, 0.040, 0.025, 0.021, 1.2],
+				[-0.010, 0.053, 0.018, 0.015, 1.4], [-0.011, 0.061, 0.010, 0.009, 1.4], [-0.011, 0.064, 0.002, 0.002, 1.0]], 1.4)
+		"cat_tail":
+			m = _loft([[-0.004, 0.012, 0.012, 0.012], [0.000, -0.012, 0.0155, 0.0155], [0.010, -0.046, 0.0150, 0.0150, 0.72], [0.036, -0.078, 0.0145, 0.0145], [0.076, -0.100, 0.0140, 0.0140, 0.72], [0.118, -0.108, 0.0135, 0.0135],
+				[0.158, -0.103, 0.0130, 0.0130, 0.72], [0.190, -0.086, 0.0120, 0.0120], [0.210, -0.066, 0.0095, 0.0095, 0.6], [0.217, -0.055, 0.0020, 0.0020, 0.6]])
+		"cat_fore":
+			m = _loft([[0.030, 0.000, 0.004, 0.006], [0.020, 0.000, 0.016, 0.026], [-0.010, 0.000, 0.021, 0.034], [-0.050, -0.002, 0.018, 0.026, 0.8], [-0.090, -0.004, 0.0140, 0.0170], [-0.130, -0.002, 0.0112, 0.0125, 0.8],
+				[-0.160, 0.002, 0.0115, 0.0130, 1.2], [-0.174, 0.010, 0.0145, 0.0190, 1.5], [-0.184, 0.013, 0.0130, 0.0190, 1.5], [-0.186, 0.013, 0.0020, 0.0030, 1.5]])
+		"cat_hind":
+			m = _loft([[0.036, 0.004, 0.004, 0.008], [0.026, 0.004, 0.019, 0.040], [0.000, 0.004, 0.026, 0.052], [-0.040, 0.007, 0.024, 0.043, 0.75], [-0.075, 0.000, 0.0175, 0.0270], [-0.105, -0.018, 0.0122, 0.0165, 0.8],
+				[-0.130, -0.026, 0.0108, 0.0125], [-0.158, -0.018, 0.0112, 0.0125, 1.2], [-0.174, -0.006, 0.0145, 0.0200, 1.5], [-0.184, 0.000, 0.0130, 0.0210, 1.5], [-0.186, 0.000, 0.0020, 0.0030, 1.5]])
+		"rat":
+			m = _loft([[0.026, -0.092, 0.003, 0.003], [0.029, -0.084, 0.016, 0.017], [0.034, -0.062, 0.028, 0.029], [0.037, -0.030, 0.032, 0.033], [0.036, 0.002, 0.030, 0.031], [0.035, 0.030, 0.025, 0.026], [0.037, 0.052, 0.020, 0.021],
+				[0.039, 0.068, 0.016, 0.017]], 1.5)
+		"rat_head":
+			m = _loft([[0.000, -0.020, 0.016, 0.017], [0.001, -0.006, 0.0180, 0.0175], [0.000, 0.010, 0.0155, 0.0150], [-0.003, 0.025, 0.0110, 0.0105], [-0.006, 0.038, 0.0065, 0.0060, 1.3], [-0.007, 0.044, 0.0015, 0.0015, 1.3]], 1.4)
+		"rat_tail":
+			m = _loft([[0.002, 0.010, 0.0060, 0.0060], [-0.004, -0.010, 0.0052, 0.0052], [-0.014, -0.034, 0.0045, 0.0045], [-0.020, -0.066, 0.0038, 0.0038], [-0.0215, -0.100, 0.0030, 0.0030], [-0.0215, -0.134, 0.0022, 0.0022], [-0.0220, -0.160, 0.0008, 0.0008]])
+	_shapes[id] = m
+	return m
+
 ## Something small on four feet, facing +z. Rat: long and low; cat: on its legs.
 func _small(rat: bool, fur: Color) -> Dictionary:
 	var x = world.extras
@@ -93,13 +152,14 @@ func _small(rat: bool, fur: Color) -> Dictionary:
 		_ball.rings = 7
 	var n := Node3D.new()
 	var m: StandardMaterial3D = x._mat(fur, 0.92)
+	m.vertex_color_use_as_albedo = true
 	m.rim_enabled = true
-	m.rim = 0.45
+	m.rim = 0.45 if fur.v < 0.35 else 0.2
 	m.rim_tint = 0.5
-	var bare: StandardMaterial3D = x._mat(Color(0.52, 0.36, 0.33) if rat else fur.lerp(Color(0.8, 0.76, 0.70), 0.4), 0.8)
-	var put := func(to: Node3D, mat: Material, p: Vector3, s: Vector3, turn := Vector3.ZERO) -> MeshInstance3D:
+	var bare: StandardMaterial3D = x._mat(Color(0.46, 0.30, 0.27), 0.8)
+	var put := func(to: Node3D, mesh: Mesh, mat: Material, p: Vector3, s := Vector3.ONE, turn := Vector3.ZERO) -> MeshInstance3D:
 		var mi := MeshInstance3D.new()
-		mi.mesh = _ball
+		mi.mesh = mesh
 		mi.material_override = mat
 		mi.transform = Transform3D(Basis.from_euler(turn) * Basis.from_scale(s), p)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if world.level > 1 and not rat else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -110,48 +170,41 @@ func _small(rat: bool, fur: Color) -> Dictionary:
 	var head := Node3D.new()
 	n.add_child(tail)
 	n.add_child(head)
+	var black: StandardMaterial3D = x._mat(Color(0.01, 0.01, 0.01), 0.1)
 	if rat:
-		put.call(n, m, Vector3(0, 0.038, -0.020), Vector3(0.066, 0.064, 0.125))
-		put.call(n, m, Vector3(0, 0.036, 0.040), Vector3(0.050, 0.050, 0.080))
-		head.position = Vector3(0, 0.040, 0.085)
-		put.call(head, m, Vector3.ZERO, Vector3(0.036, 0.035, 0.058), Vector3(0.15, 0, 0))
-		put.call(head, bare, Vector3(0, -0.004, 0.028), Vector3(0.010, 0.009, 0.012))
+		put.call(n, _shape("rat"), m, Vector3.ZERO)
+		head.position = Vector3(0, 0.039, 0.080)
+		put.call(head, _shape("rat_head"), m, Vector3.ZERO)
+		put.call(head, _ball, bare, Vector3(0, -0.006, 0.043), Vector3(0.006, 0.005, 0.005))
 		for s in [-1.0, 1.0]:
-			put.call(head, bare, Vector3(s * 0.014, 0.018, -0.010), Vector3(0.018, 0.020, 0.006))
-			put.call(head, x._mat(Color(0.01, 0.01, 0.01), 0.1), Vector3(s * 0.012, 0.006, 0.014), Vector3.ONE * 0.007)
-			for z in [-0.045, 0.045]:
-				legs.append(put.call(n, bare, Vector3(s * 0.024, 0.008, z), Vector3(0.012, 0.016, 0.024)))
-		tail.position = Vector3(0, 0.026, -0.080)
-		for i in 9:
-			put.call(tail, bare, Vector3(0.012 * sin(i * 0.7), -0.014 * minf(1.0, i / 4.0), -0.016 * i), Vector3(0.010 - i * 0.0008, 0.010 - i * 0.0008, 0.022))
+			put.call(head, _ball, bare, Vector3(s * 0.013, 0.017, -0.006), Vector3(0.016, 0.018, 0.005), Vector3(0, s * 0.5, 0))
+			put.call(head, _ball, black, Vector3(s * 0.0125, 0.006, 0.014), Vector3.ONE * 0.0065)
+			for z in [-0.055, 0.045]:
+				legs.append(put.call(n, _ball, bare, Vector3(s * 0.022, 0.005, z + 0.006), Vector3(0.010, 0.010, 0.024)))
+		tail.position = Vector3(0, 0.026, -0.088)
+		put.call(tail, _shape("rat_tail"), bare, Vector3.ZERO)
 	else:
-		put.call(n, m, Vector3(0, 0.205, -0.085), Vector3(0.105, 0.125, 0.190))
-		put.call(n, m, Vector3(0, 0.205, 0.030), Vector3(0.100, 0.118, 0.220))
-		put.call(n, m, Vector3(0, 0.240, 0.125), Vector3(0.076, 0.095, 0.120), Vector3(-0.6, 0, 0))
-		head.position = Vector3(0, 0.290, 0.185)
-		put.call(head, m, Vector3.ZERO, Vector3(0.100, 0.088, 0.096))
-		put.call(head, bare, Vector3(0, -0.018, 0.040), Vector3(0.046, 0.032, 0.036))
+		put.call(n, _shape("cat"), m, Vector3.ZERO)
+		head.position = Vector3(0, 0.290, 0.192)
+		put.call(head, _shape("cat_head"), m, Vector3.ZERO)
+		put.call(head, _ball, bare, Vector3(0, -0.006, 0.0625), Vector3(0.009, 0.006, 0.005))
 		var ear: CylinderMesh = x._tube(0.5, 0.02, 1.0)
 		var glow: StandardMaterial3D = x._mat(Color(0.62, 0.66, 0.16), 0.15)
 		glow.emission_enabled = true
 		glow.emission = Color(0.50, 0.62, 0.12)
 		glow.emission_energy_multiplier = 0.5
 		for s in [-1.0, 1.0]:
-			var e: MeshInstance3D = put.call(head, m, Vector3(s * 0.030, 0.050, -0.004), Vector3(0.038, 0.048, 0.020), Vector3(0, 0, -s * 0.24))
-			e.mesh = ear
-			put.call(head, glow, Vector3(s * 0.021, 0.008, 0.041), Vector3(0.016, 0.014, 0.010))
-			for z in [-0.125, 0.105]:
+			put.call(head, ear, m, Vector3(s * 0.026, 0.046, -0.010), Vector3(0.034, 0.040, 0.016), Vector3(-0.10, s * 0.35, -s * 0.26))
+			put.call(head, _ball, glow, Vector3(s * 0.0205, 0.008, 0.0325), Vector3(0.015, 0.013, 0.009), Vector3(0, s * 0.45, 0))
+			put.call(head, _ball, black, Vector3(s * 0.0218, 0.008, 0.0362), Vector3(0.004, 0.011, 0.004), Vector3(0, s * 0.45, 0))
+			for z in [-0.135, 0.100]:
 				var leg := Node3D.new()
-				leg.position = Vector3(s * 0.036, 0.185, z)
+				leg.position = Vector3(s * 0.030, 0.186, z)
 				n.add_child(leg)
-				put.call(leg, m, Vector3(0, -0.060, 0), Vector3(0.044, 0.150, 0.056))
-				put.call(leg, m, Vector3(0, -0.130, 0.004), Vector3(0.030, 0.095, 0.032))
-				put.call(leg, bare, Vector3(0, -0.174, 0.012), Vector3(0.034, 0.022, 0.048))
+				put.call(leg, _shape("cat_hind" if z < 0.0 else "cat_fore"), m, Vector3.ZERO)
 				legs.append(leg)
-		tail.position = Vector3(0, 0.235, -0.165)
-		for i in 10:
-			var u := i / 9.0
-			put.call(tail, m, Vector3(0, 0.165 * u * u + 0.02 * u, -0.105 * sin(u * 1.9)), Vector3.ONE * lerpf(0.034, 0.025, u))
+		tail.position = Vector3(0, 0.222, -0.192)
+		put.call(tail, _shape("cat_tail"), m, Vector3.ZERO)
 	x.put(n)
 	return {"node": n, "legs": legs, "tail": tail, "head": head}
 

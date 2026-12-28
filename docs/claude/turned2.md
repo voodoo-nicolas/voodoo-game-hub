@@ -30,6 +30,15 @@ In development (`"category": "dev"`, testers only), and so is the 2D game (owner
 - `turned2_market.gd`: the Market Quarter behind the passage (square, hall, clock tower, theatre, shops, quay and canal), built from the same kit as her street; `in_view(group, camera)` hides what cannot be seen from the
   other side of the bend: **check it after moving anything there** (once the whole market vanished near the grain shop). The people come one by one while she walks through the passage.
 - `turned2_feed.gd` (mode `feed`): the look-away struggle turned round. The view is pulled to his neck (`feed.*` in the tuning file); kept away for `hold_s` = `fed_lives`, `too_late_s` over = `fed_dies`.
+- **The folk** (owner 2026-12-28: homes, hours, walks for everybody; runs only when she roams, `act4.roams()`). `turned2_folk_data.gd` = the register: `PEOPLE` (90: figure, dye, home, stops by hour on workdays `w`, Sundays `s`,
+  every other day `o`, sleep `z`, `shop`, `road`, `bite`), `HOMES` (39 front doors -> floor plan), `PLACES` (chairs), `ROOMS` (rooms with opening hours), `POSTS`. `turned2_folk.gd` = the engine: `state(pid)` says from the clock alone what
+  somebody does (at / way / home), so nothing has to be simulated; the nearest `CROWD` get a figure and walk the way (`games/turned2/ways.json`, made by `python tools/hub.py godot -- --headless --script tools/turned2_ways.gd`:
+  **run it again after changing a stop, a door or anything solid**). Day 1 = Friday, 3 = Sunday; an hour lasts a minute. Whoever a scene needs is `_pinned`. `_closing()` shows her out when the house goes to bed or the wrong people come home.
+- `turned2_bite.gd` (embrace, roaming): feeding on whoever has `"bite"` in the register (24 adults, never a child, nobody the story knows). From behind, unheard, or asleep at home; `verb()` = "feed" / "feed_seen". Witness -> `engine.wanted` for a day,
+  constables look for her and run; caught = home, less Blood, hours gone. Dead = `dead:<pid>` for good. The Blood falls about half a bar a day (`bite.blood_per_hour`). Numbers: `bite.*` in the tuning file.
+- `turned2_beasts.gd`: strays and dogs with their people, cats on their way (shaped in code, `_loft`), rats after dark (`RATS` = strips along walls, tested free). Fight road: dogs can be stroked. Embrace: dogs growl, cats run, a rat gives a little Blood.
+- `turned2_tunnels.gd`: the two covered ways to the works quarter (`works`, no loading; both places share the same metres, `side(x, z)` says which one). `turned2_works.gd` builds it, `turned2_act4_rooms.gd` its eleven rooms.
+- `turned2_map.gd` + `tools/turned2_map.py`: the map (drawn from the city's own plan: **redraw, then import, after moving houses**).
 - `turned2_inset.gd`: pictures laid over a scene (the two drops under the microscope, the name card with its missing letters).
 - **Hunger** (embrace only, `hunger.*`, `engine.draining`): no bar of its own, the Blood bar goes down at noon and stops at `low_frac`; the emptier, the more the sun hurts (`sun_dps`: nothing above half, 3 a second when empty).
 - `turned2_act3_rooms.gd` (apothecary, church), the churchyard and the square by night: `turned2_town.gd`.
@@ -155,6 +164,7 @@ All the scripts below stop with REFUSED when they find `user://auth_session.json
 - `tools/test_turned2.gd` (headless): tuning keys, the rules (same checks as `test_turned.gd`), every chapter starts / saves / resumes, Spanish for every line, the look-away scene with a slow, a good and an idle player. `old` = saves of v3 going on, `name` = the letters in any order, `noon` = the day after, `saved` = Resume in every phase 2 scene;
   `feed` = seen, too late, slow, arrows, the button. `-- base | first | second | gaze | resume | old | name | noon | saved | feed` = only these parts: run two side by side.
 - `tools/test_turned2_city.gd` (headless): the city and phase 3. `-- errands | finds | roam | fight | embrace | resume3`, two side by side, each about a minute.
+- `tools/test_turned2_folk.gd` (headless): `-- register | town | doors | special | bite | beasts`; the register part takes seconds and finds a changed hour that no longer fits.
 - `tools/turned2_perf.gd -- 0 "why:as it is" "roam@street:market:23.0"` = speed at that place, door and hour. Market on Low, 0.42, PC busy (2026-12-28): 37-60 ms a frame, her street 31-54 in the same run.
 - `tools/turned2_script.py --check`: the game shows exactly the approved words. Without `--check` it writes them from the script into `turned2_text.gd`.
 - Spanish that has to differ from TURNED 2D (she is a woman here): `tools/i18n/es_games.json`, `{game id: {English: Spanish}}`.
@@ -173,6 +183,6 @@ All the scripts below stop with REFUSED when they find `user://auth_session.json
 New lines go into `tools/i18n/es.json`. `es_games.json` only overrides a line that is already there: a line that stands only in it never reaches the game (335 did, 2026-12-28; `hub.py check turned2` says so).
 
 ## Not built
-What is over the page of the list, whether the bait is used, whether the man from the bar is turned, the Society's house; feeding whenever she likes, fights, police or hunters after her. No helps, no cloud save (owner to decide, as for `turned`).
+What is over the page of the list, whether the bait is used, whether the man from the bar is turned, the Society's house; fights, hunters after her; whether a vampire needs to be asked in (open: she only enters a sleeping house that has let her in before). No helps, no cloud save (owner to decide, as for `turned`).
 
 **Esc on a PC**: `turned2_world.gd key_event()` marks the key as used on the ROOT viewport (the world sits in a SubViewport), else the app's `Settings` turns the same press into "back" and closes the pause menu at once. Do not add `turned2` to `ESC_OWN_GAMES`: with the pause menu or the Landing up, `Settings` does the "back".

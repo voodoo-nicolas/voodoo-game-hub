@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Turned (3D): the people of the city (turned2_folk_data.gd, turned2_folk.gd).
-##   python tools/hub.py godot -- --headless --script tools/test_turned2_folk.gd [-- register|town|doors|bite|beasts]
+##   python tools/hub.py godot -- --headless --script tools/test_turned2_folk.gd [-- register|town|doors|special|bite|beasts]
 ## register: everybody has a home, a figure, words for every hour, and ways that are still the ways of the map; nobody sits on
 ## somebody's lap, nobody is at work in their sleep.  town: a day in every quarter.  doors: every home, shop and house she can go into.
 
@@ -43,6 +43,8 @@ func _run() -> void:
 			await _town()
 		if only in ["", "doors"]:
 			await _doors()
+		if only in ["", "special"]:
+			await _special()
 		if only in ["", "bite"]:
 			await _bite()
 		if only in ["", "beasts"]:
@@ -271,6 +273,7 @@ func _doors() -> void:
 		if not ok(w.area.id == r, "%s does not let her in" % r):
 			continue
 		ok(not seen().is_empty(), "%s: nobody in it" % r)
+		_things(r)
 		for p in w._npcs:
 			if p.visible:
 				_says(p, r)
@@ -536,3 +539,50 @@ func _beasts() -> void:
 					w._interact({"id": "dog:%d" % d.k, "verb": "pet"})
 					ok(w.hud.caption_busy() and b.hidden("dog:%d" % d.k) == 1, "%s: nothing comes of it" % id)
 		print("   %s: %s" % [chapter, met.keys()])
+
+## Whatever can be touched in a room has something to say, and in both languages.
+func _things(where: String) -> void:
+	for q in w.area.interacts:
+		if q.id.ends_with("_exit") or q.id in ["ward_bed"]:
+			continue
+		w.hud.clear_caption()
+		w._interact(q)
+		if w.mode == "play":
+			ok(w.hud.caption_busy(), "%s: %s says nothing" % [where, q.id])
+
+## [door, hour, does she get in, an hour at which she has to be out again (-1: she may stay)] on the two roads.
+func _special() -> void:
+	for road in [["roam", [["hs_hunter", 9.0, false, -1.0], ["hs_hunter", 17.0, true, -1.0], ["hs_vampires", 12.6, true, 18.6], ["hs_vampires", 10.0, false, -1.0], ["hs_vampires", 22.0, false, -1.0], ["hs_devotees", 6.0, true, -1.0],
+			["research", 11.0, true, 20.1], ["research", 23.0, false, -1.0]]],
+			["roam_fed", [["hs_hunter", 22.0, true, 4.3], ["hs_hunter", 12.0, false, -1.0], ["hs_vampires", 23.0, true, -1.0], ["hs_devotees", 6.0, true, -1.0], ["research", 23.0, true, -1.0]]]]:
+		await jump(road[0])
+		w.engine.tolerance_bonus = 9000.0
+		for q in road[1]:
+			var d: String = q[0]
+			var room: String = "research" if d == "research" else Data.HOMES[d]
+			var node: String = Data.ROOMS["research"][0] if d == "research" else d
+			var street: String = folk().house_in(node)
+			w.clock.day = 5
+			await area(street, "from_research" if d == "research" else "at_" + d, q[1])
+			w.clock.hour = q[1]
+			w._interact({"id": "research_door", "verb": "enter"} if d == "research" else {"id": "home:" + d, "verb": "knock"})
+			await go(3.0)
+			await settle()
+			if not ok((w.area.id == room) == q[2], "%s: %s at %.1f h: she is in %s (%s)" % [road[0], d, q[1], w.area.id, w.hud._cap]):
+				continue
+			if not q[2]:
+				ok(w.hud.caption_busy(), "%s: %s at %.1f h: not a word" % [road[0], d, q[1]])
+				continue
+			_things(room)
+			for r in w._npcs:
+				if r.visible and r.has_meta("pid"):
+					_says(r, d)
+			if q[3] >= 0.0:
+				w.hud.clear_caption()
+				w.clock.hour = q[3]
+				await go(1.0)
+				ok(w.hud.caption_busy(), "%s: %s: nothing warns her" % [road[0], d])
+				await go(5.0)
+				await settle()
+				ok(w.area.id == street, "%s: %s: she stays (%s)" % [road[0], d, w.area.id])
+	print("   the houses with a story of their own have been gone through")

@@ -13221,7 +13221,7 @@
   },
   {
    "file": "games/turned2/beasts/",
-   "what": "Turned (3D): the cab horse and the street dog (Horse, Husky) with their animations",
+   "what": "Turned (3D): the cab horse and the dogs of the city (Horse, Husky, Shiba Inu) with their animations",
    "source": "Ultimate Animated Animals, owner's copy D:/dev/3d/quaternius/ultimateanimatedanimals",
    "author": "Quaternius",
    "licence": "CC0 1.0",
@@ -13251,6 +13251,17 @@
    "url": "",
    "date": "2026-12-25",
    "processed_by": "tools/turned2_textures.py"
+  },
+  {
+   "file": "games/turned2/ways.json",
+   "what": "Turned (3D): the ways the people of the city walk, worked out from the city itself (self-made)",
+   "source": "self-made (tools/turned2_ways.gd)",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-28",
+   "processed_by": "tools/turned2_ways.gd"
   },
   {
    "file": "games/turned2/light/",

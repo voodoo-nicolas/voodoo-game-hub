@@ -5,6 +5,7 @@ extends "res://tools/test_turned2.gd"
 ##   -- errands | errands2 | finds | finds2 | map | resume4 | roam | fight | embrace | resume3: only these parts (they can run at the same time); none = all
 ##   APPDATA=<empty folder> godot --headless --path . --audio-driver Dummy --script res://tools/test_turned2_city.gd
 
+const Folk = preload("res://scripts/games/turned2/turned2_folk.gd")
 const City = preload("res://scripts/games/turned2/turned2_city.gd")
 const Finds = preload("res://scripts/games/turned2/turned2_finds.gd")
 const MapView = preload("res://scripts/games/turned2/turned2_map.gd")
@@ -34,11 +35,43 @@ func _test_chapters() -> void:
 func _some(seconds: float) -> void:
 	await _wait(func(): return false, seconds)
 
+## Everybody has hours now (turned2_folk.gd): the clock goes on until somebody is at the place where the errands know them, and she
+## goes there. False: nobody sees them.
+func _find(id: String) -> bool:
+	var f = world.act2.city.folk
+	if not f.on() or not world.area.id in ["street", "works", "harbor"] or not Folk.Data.PEOPLE.has(id) or f._pinned.has(id):
+		var w0 = world.speaker(id)
+		return w0 != null and w0.visible
+	var now = world.speaker(id)                                    # (the cabman of the night has the same name)
+	if now != null and now.visible and f.at_post(now.get_meta("pid", id)):
+		return true
+	var was: float = world.clock.day * 24.0 + world.clock.hour
+	for i in 24 * 6:
+		var t := was + i * 0.5
+		world.clock.day = int(t / 24.0)
+		world.clock.hour = fmod(t, 24.0)
+		if f.at_post(id) and (i == 0 or f.state(id).left > 0.6):
+			break
+	var at: Array = f.find(id)
+	if at[0] != world.area.id:
+		return false
+	for k in 40:                                                   # near enough to be seen, not on their feet
+		var q: Vector3 = at[1] + Vector3(sin(k * 0.7), 0, cos(k * 0.7)) * (1.7 + 0.1 * k)
+		q.y = world.area.ground(q)
+		if world.area.is_free(q, 0.3):
+			world.player.put(q, 0.0)
+			break
+	f.arrive()
+	await _some(0.3)
+	var w = world.speaker(id)
+	return w != null and w.visible
+
 ## She stands before somebody or something, looks at it, and presses A: what is offered must be this.
 func _use(id: String, at := Vector3.INF) -> bool:
 	var p := at
 	var look := at
 	if id.begins_with("npc:"):
+		await _find(id.substr(4))
 		var w = world.speaker(id.substr(4))
 		if w == null:
 			check(false, "%s is there (%s)" % [id, str(_npc_ids())])
@@ -102,9 +135,9 @@ func _test_errands() -> void:
 		check(world.hud.caption_busy(), "... and she says so")
 	await _market(17.0)
 	var e = world.engine
-	var ids := _npc_ids()
 	for id in ["grinder", "flowers", "cabman", "boy", "dealer", "mk_baker", "mk_books", "paper_boy", "reader"]:
-		check(id in ids, "%s is on the market (%s)" % [id, str(ids)])
+		check(await _find(id), "%s is on the market (%s)" % [id, str(_npc_ids())])
+	world.clock.hour = 17.0
 	# the letters
 	check(await _use("notice_board"), "the notice board")
 	_hear("q_letters")
@@ -141,7 +174,8 @@ func _test_errands() -> void:
 	world.player.put(at + Vector3(-1.5, 0, 1.2), 0.0)
 	world.act2.city._duke.node.position = at + Vector3(-3, 0, 1)
 	await _some(5.0)
-	check("boy" in _npc_ids(), "duke: the boy is by the pump")
+	check(await _find("boy"), "duke: the boy is by the pump")
+	world.act2.city._duke.node.position = at + Vector3(-3, 0, 1)
 	await _use("npc:boy")
 	_hear("q_duke_home")
 	check(e.quest("duke") == "done" and "flower:daisy" in e.found, "duke: home, and a daisy for her")
@@ -151,11 +185,11 @@ func _test_errands() -> void:
 		e = world.engine
 		await _use("npc:dealer")
 		_hear("q_flour")
-		check(e.quest("flour") == "go" and not world.speaker("thief").visible, "flour: nobody at the sacks by day")
+		check(e.quest("flour") == "go" and (world.speaker("thief") == null or not world.speaker("thief").visible), "flour: nobody at the sacks by day")
 		world.clock.hour = 21.0
 		await _some(10.0)
 		await _go("street", "market")
-		check(world.speaker("thief") != null and world.act2.city._on_duty("thief"), "flour: somebody at the sacks after dark")
+		check(await _find("thief") and world.act2.city.dark(), "flour: somebody at the sacks after dark")
 		world.player.put(world.area.spots["flour_boy"][0] + Vector3(-1.6, 0, 1.0), 0.0)
 		await _some(0.6)
 		await _use("npc:thief")
@@ -174,14 +208,14 @@ func _test_errands() -> void:
 		if way == 0:
 			world.player.put(world.area.spots["grain_dealer"][0] + Vector3(-1.8, 0, 0.4), 0.0)
 			await _some(10.0)
-			check(world.speaker("dealer").visible, "flour: the dealer waits for her")
+			check(await _find("dealer"), "flour: the dealer waits for her")
 			await _use("npc:dealer")
 			_hear("q_flour_dealer")
 			check(e.quest("flour") == "done", "flour: done (%s)" % e.quest("flour"))
 	# the lamps
 	await _market(21.5)
 	e = world.engine
-	check(world.speaker("lamplighter") != null and world.speaker("lamplighter").position.x < -10.0, "lamps: he is on the market after dark")
+	check(await _find("lamplighter") and world.speaker("lamplighter").position.x < -10.0, "lamps: he is on the market after dark")
 	world.player.put(world.area.spots["mk_lamplighter"][0] + Vector3(1.4, 0, 1.4), 0.0)
 	await _some(0.6)
 	await _use("npc:lamplighter")
@@ -192,7 +226,7 @@ func _test_errands() -> void:
 		check(e.has_flag(l) and world.look.burning.has(l) and world.area.things[l].visible, "%s burns" % l)
 	world.player.put(world.area.spots["bench_quay"][0] + Vector3(-1.6, 0, -1.6), 0.0)
 	await _some(0.6)
-	check(world.speaker("bench_man") != null and world.speaker("bench_man").visible, "lamps: a man sleeps under the third")
+	check(await _find("bench_man"), "lamps: a man sleeps under the third")
 	await _use("lamp_quay")
 	_hear("q_lamp_quay")
 	check(e.quest("lamps") == "then", "lamps: all three seen to (%s)" % e.quest("lamps"))
@@ -242,9 +276,9 @@ func _test_errands2() -> void:
 	var e = world.engine
 	var city = world.act2.city
 	var er = city.errands
-	var ids := _npc_ids()
 	for id in ["toymaker", "photographer", "mourner", "manager", "watchman"]:
-		check(id in ids, "%s has a place in the street (%s)" % [id, str(ids)])
+		check(await _find(id), "%s has a place in the street (%s)" % [id, str(_npc_ids())])
+	world.clock.hour = 11.0
 	await _use("npc:toymaker")
 	_hear("q_soldiers")
 	check(e.quest("soldiers") == "go" and city.points().size() == 1, "soldiers: she looks for them (%s, %s)" % [e.quest("soldiers"), str(city.points())])
@@ -338,7 +372,7 @@ func _test_errands2() -> void:
 		e.set_flag("part3_over")
 		await _go("harbor", "from_cab")
 		await _some(0.6)
-		check(world.speaker("docker") != null and world.speaker("docker").visible, "crate: he is on the quay after dark")
+		check(await _find("crate_man") or await _find("docker"), "crate: he is on the quay after dark")
 		await _use("npc:docker")
 		_hear("q_crate")
 		check(e.quest("crate") == "go", "crate: she listens")
@@ -470,6 +504,14 @@ func _test_map() -> void:
 
 # ---------------------------------------------------------------- a Resume in the middle of the new scenes
 
+## Whoever is there for the scene's sake: those who speak in it, and those who are nobody of the city's people.
+func _cast_ids(scene: String) -> Array:
+	var say := {}
+	for n in world.dlg.scenes.get(scene, {}).get("nodes", {}).values():
+		if n is Dictionary:
+			say[str(n.get("speaker", ""))] = true
+	return world._npcs.filter(func(m): return is_instance_valid(m) and not m.is_queued_for_deletion() and (say.has(m.id) and m.visible or not m.has_meta("pid"))).map(func(m): return m.id)
+
 func _test_resume4() -> void:
 	for q in [["q_soldiers_back", "street", "market", 11.0, 3, 0], ["q_plates_back", "street", "market", 11.0, 3, 0], ["q_stone_hands", "street", "from_church", 11.0, 3, 0], ["q_prompter", "street", "market", 21.5, 7, 0],
 			["q_prompter", "street", "market", 21.5, 13, 1], ["q_crate_ticks", "harbor", "from_cab", 21.5, 3, 0], ["q_crate_ticks", "harbor", "from_cab", 21.5, 4, 1], ["q_moths_back", "street", "market", 22.0, 3, 0]]:
@@ -494,12 +536,12 @@ func _test_resume4() -> void:
 		var line: String = world.dlg.node_id
 		check(world.mode == "dialogue" and world.dlg.scene_id == q[0], "%s: still talking after %d lines" % [q[0], n])
 		world.save_game()
-		var npcs := _npc_ids()
+		var npcs := _cast_ids(q[0])
 		var stage: bool = world.act2.city.errands.on_stage
 		check(world.resume(), "%s: resumes at line %s" % [q[0], line])
 		check(world.mode == "dialogue" and world.dlg.scene_id == q[0] and world.dlg.node_id == line, "%s: the same line after Resume (%s, %s)" % [q[0], line, world.dlg.node_id])
 		check(world.act2.city.errands.on_stage == stage, "%s, line %s: the stage is as it was (%s)" % [q[0], line, str(stage)])
-		var again := _npc_ids()
+		var again := _cast_ids(q[0])
 		for id in npcs:
 			check(id == "" or id in again, "%s, line %s: %s is there again after Resume (%s)" % [q[0], line, id, str(again)])
 		for id in again:
@@ -516,7 +558,7 @@ func _test_finds() -> void:
 	var cats := 0
 	await _start("roam")
 	var e = world.engine
-	for place in [["street", "market"], ["harbor", "from_city"]]:
+	for place in [["street", "market"], ["harbor", "from_city"], ["works", "square"]]:
 		await _go(place[0], place[1])
 		world.act2.city._cats.map(func(c): c.say = 999.0)
 		for it in world.area.extra.duplicate():
@@ -528,7 +570,7 @@ func _test_finds() -> void:
 			flowers += int(id.begins_with("flower:"))
 			cuttings += int(id.begins_with("cutting:"))
 			cats += int(id.begins_with("cat:"))
-	check(flowers == 11 and cuttings == 8 and cats == 7, "%d flowers, %d cuttings, %d cats lie about" % [flowers, cuttings, cats])
+	check(flowers == 11 and cuttings == 8 and cats == 10, "%d flowers, %d cuttings, %d cats lie about" % [flowers, cuttings, cats])
 	check(e.found_of("cutting") == City.total("cutting") and e.found_of("cat") == City.total("cat"), "all cuttings and cats: %d, %d" % [e.found_of("cutting"), e.found_of("cat")])
 	for id in City.FLOWERS["street"].keys() + City.FLOWERS["harbor"].keys():
 		check(Text.PRESSED.has(id), "flower %s has words" % id)

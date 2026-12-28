@@ -456,6 +456,8 @@ func interact(iid: String) -> bool:
 	return true
 
 func talk(n) -> bool:
+	if roams() and city.folk.talk(n):                          # at home, at work, on the way: their own words
+		return true
 	if part3():
 		match n.id:
 			"silver":
