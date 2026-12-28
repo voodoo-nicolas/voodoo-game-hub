@@ -23,6 +23,8 @@ func _go() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args[1].begins_with("ride:"):
 		await _ride(args)
+	elif args[1].begins_with("land:"):
+		await _land(args)
 	elif args[1].begins_with("start:"):
 		await _start(args)
 	elif args[1] == "tricks":
@@ -218,3 +220,47 @@ func _feats(args: PackedStringArray) -> void:
 				step += 1
 			print("SHOT ", kind, " ", k, ": ", posmod(b.idx - at, n), " m on, ", snappedf(b.f, 0.1), " m/s, step ", step, " crash ", b.crash_kind)
 			await _shot("%s/feat_%d_%s_%d.png" % [args[0], ti, kind, k])
+
+## The country itself, nobody riding: "land:16" = from above the start to the four winds (the far mountains), then each
+## water from its bank, looking at the crossing and away down the stream.
+func _land(args: PackedStringArray) -> void:
+	var w := World.new()
+	root.add_child(w)
+	await process_frame
+	for ti in args[1].get_slice(":", 1).split(","):
+		var e = _alone(int(ti), w, "weak" in args)
+		var cam := Camera3D.new()
+		cam.fov = 62.0
+		cam.far = 3000.0
+		root.add_child(cam)
+		cam.make_current()
+		for q in 6:
+			w.update(1.0 / 60.0)
+			await process_frame
+		var tr: Dictionary = e.track
+		var p: Vector3 = tr.pos[int(tr.n) / 3]
+		if "far" in args or args.size() < 3:
+			for k in 4:
+				var a := k * PI * 0.5 + 0.4
+				var at := p + Vector3(0, 16.0, 0)
+				cam.look_at_from_position(at, at + Vector3(cos(a), 0.06, sin(a)) * 10.0)
+				await _shot("%s/land_%s_far%d.png" % [args[0], ti, k])
+		if "water" in args or args.size() < 3:
+			var k := 0
+			for st in w.land.streams:
+				if k >= 3:
+					break
+				var pts: Array = st.arms[k % 2][0]
+				if pts.size() < 9:
+					continue
+				var a: Vector3 = pts[5]
+				var b: Vector3 = pts[1]
+				var side := Vector3(-(b.z - a.z), 0, b.x - a.x).normalized()
+				cam.look_at_from_position(a + side * 7.0 + Vector3(0, 2.6, 0), b + Vector3(0, 0.3, 0))
+				await _shot("%s/land_%s_water%d_in.png" % [args[0], ti, k])
+				var c: Vector3 = pts[3]
+				var d: Vector3 = pts[mini(12, pts.size() - 1)]
+				cam.look_at_from_position(c + side * 3.0 + Vector3(0, 1.9, 0), d + Vector3(0, 0.2, 0))
+				await _shot("%s/land_%s_water%d_out.png" % [args[0], ti, k])
+				k += 1
+		cam.queue_free()

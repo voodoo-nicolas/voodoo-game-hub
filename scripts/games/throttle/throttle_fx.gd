@@ -193,6 +193,8 @@ uniform float tall = 100.0;
 uniform float grain = 1.0;
 uniform float bands = 0.0;
 uniform float fade = 0.6;
+uniform vec3 wood : source_color = vec3(0.1, 0.25, 0.14);
+uniform float wood_to = 0.0;     // trees up to this share of the height (0 = none)
 void fragment() {
 	// UV = metres round the ring, metres above the foot; UV2.x = the ridge's own height here
 	vec2 p = vec2(UV.x, UV.y * 0.62) / (tall * 1.9);
@@ -207,6 +209,11 @@ void fragment() {
 	vec3 col = mix(shade, lit, side);
 	col *= 1.0 + bands * 0.10 * sin(UV.y * 0.42 + h * 5.0);
 	float up = UV.y / tall;
+	if (wood_to > 0.0) {         // woods up the foot of it, ragged where they end, thin where it is steep
+		float edge_ = wood_to * (0.6 + 0.8 * h) + (f - 0.5) * 0.16;
+		float grow = (1.0 - smoothstep(edge_ - 0.06, edge_ + 0.03, UV.y / max(UV2.x, 1.0))) * (0.55 + 0.45 * smoothstep(0.25, 0.6, f2 + (side - 0.5) * 0.3));
+		col = mix(col, wood * (0.74 + 0.4 * side) * (0.86 + 0.28 * f), grow);
+	}
 	float s = smoothstep(-0.02, 0.05, up + (h - 0.5) * 0.55 + (f - 0.5) * 0.22 + (side - 0.5) * 0.16 - snow_from);
 	col = mix(col, mix(snow_shade, snow, side), s);
 	ALBEDO = mix(haze, col, mix(1.0 - fade, 1.0, smoothstep(0.0, 0.55, up)));
@@ -289,6 +296,10 @@ static func ridges(w, mid: Vector2, rad: float, base: Color) -> void:
 			m.set_shader_parameter("snow", white)
 			m.set_shader_parameter("snow_shade", white.lerp(Color("7f9cc6"), 0.42 - 0.06 * far).darkened(dark * 0.4))
 			m.set_shader_parameter("snow_from", (0.2 if theme == "snow" else 0.62) + 0.04 * far)
+		if theme in ["forest", "wild", "jungle", "snow"]:
+			var leafy: Color = {"forest": Color("234f30"), "wild": Color("3b5a34"), "jungle": Color("226a34"), "snow": Color("3d5f5a")}[theme]
+			m.set_shader_parameter("wood", leafy.darkened(dark * 0.8).lerp(haze, air * 0.42).lerp(w.pal.sky, air * 0.3))
+			m.set_shader_parameter("wood_to", [0.86, 0.72, 0.58, 0.46][far] * (0.7 if theme == "snow" else 1.0))
 		_ring(w, mid, r, foot, hs, m)
 
 # ---------- people ----------

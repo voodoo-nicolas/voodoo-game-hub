@@ -122,3 +122,11 @@ maker, race or rider is ever named.
 - World-best ghosts (Road Rage has them; they need a server table), hidden shortcuts, a second gamepad for player 2.
 - 18 of the old scenery models in `games/throttle/models/` are no longer used (the plants replaced them); still in the pack.
 - Not hand-played, not phone-tested.
+
+## After pack v4: far mountains and river banks (2026-12-28, not published)
+
+- **The ground draws its own haze** (`haze()` in `throttle_land.gd` COMMON, written to `FOG` by the land and trail shaders; uniforms `fog_col`, `fog_far`, `fog_d` from the palette). The plain fog painted every far slope in one flat colour, so nothing drawn on a mountain showed. The ground's haze matches the plain fog close by, never goes past 56 %, and turns towards the sky's colour with distance. Trees and scenery keep the plain fog.
+- **Far slopes**: trees on them as colour (`WOODS` per country, uniforms `wood`, `wooded`, `wood_top` = tree line; only where vertex alpha says "far from the trail": alpha = 1 - far), long gullies down the rock that are still readable a kilometre off, a sharper snow line. The backdrop rings (`HILL_SHADER` in `throttle_fx.gd`) have woods up their foot (`wood`, `wood_to`).
+- **Banks**: `damp` now means "ground at the water's own height" (was: the whole width of the bed) and goes to the land shader in vertex blue: pale gravel bars, sand between them, dark and wet at the water. `Scenery._shore()` puts stones, pebbles and reeds along both banks of every stream (not on the trail). The water reads the depth picture on quality 1 and 2 (`#define SOFT`): it fades out where it is thin, laps, and foams along the true shoreline, so the straight edges the coarse ground cut into it are gone. Quality 0 keeps the old edge.
+- Review pictures: `look_throttle.gd -- <out> land:<courses> [far] [water] [weak]` (four views of the horizon from 16 m above a third of the way round, then each water from its bank).
+- Not done: lava still ends in straight edges (its shader has no soft edge); the ground grid beside the water is as coarse as before (6-8 m), only hidden better; frame cost on quality 1 measured about 5 % up on this PC in a hidden window, not on the owner's PC or a phone.
