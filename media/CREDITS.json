@@ -13286,8 +13286,41 @@
    "processed_by": "tools/turned2_tree.py"
   },
   {
+   "file": "games/turned2/tex/map.webp",
+   "what": "Turned (3D): the map in her notebook, an engraving drawn from the 3D city itself (self-made)",
+   "source": "self-made (tools/turned2_map.py)",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-28",
+   "processed_by": "tools/turned2_map.py"
+  },
+  {
+   "file": "games/turned2/tex/moths.webp",
+   "what": "Turned (3D): the eight moths, seen from above, drawn in code (self-made)",
+   "source": "self-made (tools/turned2_moths.py)",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-28",
+   "processed_by": "tools/turned2_moths.py"
+  },
+  {
+   "file": "games/turned2/tex/skyline.webp",
+   "what": "Turned (3D): the far side of the city along the horizon (roofs, dome, spires, factory smoke), drawn in code (self-made)",
+   "source": "self-made (tools/turned2_skyline.py)",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-28",
+   "processed_by": "tools/turned2_skyline.py"
+  },
+  {
    "file": "games/turned2/audio/",
-   "what": "Turned (3D): the sounds of the places (wind, water, rain, thunder, fire, clock, leaves, owl, horse, far bell, piano, cats, pigeons) and the barrel organ, made in code (self-made). The organ plays \"Sobre las olas\" (Juventino Rosas, 1888) and the \"Wiegenlied\" op. 49 no. 4 (Johannes Brahms, 1868): both compositions are in the public domain, the recording is our own",
+   "what": "Turned (3D): the sounds of the places (wind, water, rain, thunder, fire, clock, leaves, owl, horse, far bell, piano, cats, pigeons, laughter, applause, a cuckoo clock, a camera shutter) and the barrel organ, made in code (self-made). The organ plays \"Sobre las olas\" (Juventino Rosas, 1888) and the \"Wiegenlied\" op. 49 no. 4 (Johannes Brahms, 1868): both compositions are in the public domain, the recording is our own",
    "source": "self-made (tools/turned2_audio.py)",
    "author": "Viral",
    "licence": "owner-proprietary",

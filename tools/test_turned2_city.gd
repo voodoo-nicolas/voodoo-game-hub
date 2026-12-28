@@ -257,7 +257,7 @@ func _test_errands2() -> void:
 	await _go("street", "market")
 	await _use("npc:toymaker")
 	_hear("q_soldiers_back")
-	check(e.quest("soldiers") == "done" and (e.has_flag("kept_drummer") or e.has_flag("kept_bent")) and er._row.size() == 9, "soldiers: home, and one is hers (%d on the table)" % er._row.size())
+	check(e.quest("soldiers") == "done" and (e.has_flag("kept_drummer") or e.has_flag("kept_bent")) and er._row.filter(func(n): return n.visible).size() == 9, "soldiers: home, and one is hers (%d on the table)" % er._row.filter(func(n): return n.visible).size())
 	# the plates
 	await _use("npc:photographer")
 	_hear("q_plates")
@@ -277,7 +277,7 @@ func _test_errands2() -> void:
 		world.press_a()
 		await _some(3.0)
 		check(er.plate.left > 0.0, "plate %s: the shutter is open" % k)
-		world.rig.look_by(Vector2(0.06, 0.0))
+		er.plate.turn(Vector2(0.05, 0.0))
 		_step()
 		check(er.plate.left < 0.0 and not e.has_flag("plate_" + str(k)), "plate %s: she moved, so it is not taken" % k)
 		await _some(0.5)
@@ -472,8 +472,8 @@ func _test_map() -> void:
 # ---------------------------------------------------------------- a Resume in the middle of the new scenes
 
 func _test_resume4() -> void:
-	for q in [["q_soldiers_back", "street", "market", 11.0, 3, 0], ["q_plates_back", "street", "market", 11.0, 6, 0], ["q_stone_hands", "street", "from_church", 11.0, 5, 0], ["q_prompter", "street", "market", 21.5, 7, 0],
-			["q_prompter", "street", "market", 21.5, 14, 1], ["q_crate_ticks", "harbor", "from_cab", 21.5, 3, 0], ["q_crate_ticks", "harbor", "from_cab", 21.5, 4, 1], ["q_moths_back", "street", "market", 22.0, 3, 0]]:
+	for q in [["q_soldiers_back", "street", "market", 11.0, 3, 0], ["q_plates_back", "street", "market", 11.0, 3, 0], ["q_stone_hands", "street", "from_church", 11.0, 3, 0], ["q_prompter", "street", "market", 21.5, 7, 0],
+			["q_prompter", "street", "market", 21.5, 13, 1], ["q_crate_ticks", "harbor", "from_cab", 21.5, 3, 0], ["q_crate_ticks", "harbor", "from_cab", 21.5, 4, 1], ["q_moths_back", "street", "market", 22.0, 3, 0]]:
 		await _start("roam")
 		world.engine.set_flag("part3_over")
 		world.clock.hour = q[3]
@@ -488,7 +488,7 @@ func _test_resume4() -> void:
 			n += 1
 			if str(world.dlg.view().get("kind", "")) == "choice":
 				world.hud.dialogue_skip()
-				world._on_dialogue_option(int(q[5]))
+				world._on_dialogue_option(0 if world.dlg.node_id == "c1" and q[0] == "q_prompter" else int(q[5]))      # (c1: is she ready?)
 				_step()
 			else:
 				_press(1)
