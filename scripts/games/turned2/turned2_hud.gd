@@ -22,6 +22,7 @@ signal zoomed(steps: float)
 
 const GOLD := Color("d9a860")
 const GOLD_DIM := Color("9c8258")
+const SILVER := Color("c3ccd6")
 const PAPER := Color("f1e8d6")
 const THOUGHT := Color("d5dbe6")
 const INK := Color(0.030, 0.026, 0.024)
@@ -693,6 +694,8 @@ func _tick_compass() -> void:
 	var now: Array = [snappedf(world.rig.yaw, 0.004), size, _rv["mission"], text_scale]
 	for p in world.goal_points():
 		now.append(snapped(p - world.player.position, Vector3(0.05, 0.5, 0.05)))
+	for p in world.side_points():
+		now.append(snapped(p - world.player.position, Vector3(0.05, 0.5, 0.05)))
 	if now != _dial_now or now.size() > 4 and Engine.get_process_frames() % 3 == 0:         # (the mark breathes)
 		_dial_now = now
 		_dial.queue_redraw()
@@ -736,6 +739,13 @@ func _draw_compass() -> void:
 	if ticks.size() > 1:
 		_dial.draw_multiline(ticks, Color(PAPER, 0.5 * a), 1.3 * k)
 	_dial.draw_colored_polygon(PackedVector2Array([Vector2(c.x - 4.5 * k, c.y + hh + 6 * k), Vector2(c.x + 4.5 * k, c.y + hh + 6 * k), Vector2(c.x, c.y + hh - 1 * k)]), Color(PAPER, 0.8 * a))
+	for p in world.side_points():                                   # the errands: silver, small, and they do not beat
+		var d: Vector3 = p - world.player.position
+		var far := Vector2(d.x, d.z).length()
+		var x := c.x + clampf(_bearing(d) if far > 0.6 else 0.0, -SPAN, SPAN) / SPAN * half
+		var r := lerpf(8.0, 5.5, smoothstep(3.0, 45.0, far)) * k
+		_diamond(_dial, Vector2(x, c.y), r + 1.6 * k, Color(INK, 0.9 * a))
+		_diamond(_dial, Vector2(x, c.y), r, Color(SILVER, 0.92 * a))
 	for p in world.goal_points():
 		var d: Vector3 = p - world.player.position
 		var far := Vector2(d.x, d.z).length()

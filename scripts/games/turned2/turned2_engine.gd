@@ -32,6 +32,9 @@ var items: Array = []               # ids of the things carried (turned_text ITE
 var sneaking := false
 var path := ""                      # "" undecided, "fight" or "embrace": what she did in the greenhouse. Written once (choose_path)
 var ingredients: Array = []         # what of the old man's list she has taken: "garlic", "aloe"
+var quests := {}                    # the errands of the city: id -> how far she is ("go", "then", "done", "done_dark")
+var found: Array = []               # what she has found lying about: "flower:<id>", "cutting:<id>", "cat:<n>", in that order
+var dose_day := 0                   # the day of her last dose (phase 3, FIGHT); 0 = none yet
 var with_her := ""                  # who walks with her: "" nobody, "witness" the man from the bar
 var burned_this_visit := false      # for the "it burns" line once
 var draining := 0.0                 # Blood that goes just now, per second (only on the road of the thirst, out of doors by day)
@@ -67,6 +70,9 @@ func reset() -> void:
 	path = ""
 	ingredients = []
 	with_her = ""
+	quests = {}
+	found = []
+	dose_day = 0
 	sneaking = false
 	burned_this_visit = false
 	draining = 0.0
@@ -197,6 +203,43 @@ func take_ingredient(id: String) -> bool:
 	ingredients.append(id)
 	return true
 
+## An errand moves on. False when it was there already.
+func set_quest(id: String, at: String) -> bool:
+	if quests.get(id, "") == at:
+		return false
+	quests[id] = at
+	return true
+
+## How far an errand is: "" = nobody has asked her yet.
+func quest(id: String) -> String:
+	return str(quests.get(id, ""))
+
+func quest_done(id: String) -> bool:
+	return quest(id).begins_with("done")
+
+## Something she has found: false if she had it already.
+func add_found(id: String) -> bool:
+	if id in found:
+		return false
+	found.append(id)
+	return true
+
+func found_of(kind: String) -> int:
+	var n := 0
+	for f in found:
+		if str(f).begins_with(kind + ":"):
+			n += 1
+	return n
+
+## A dose out of the old man's list (phase 3): for some days the sun knows less about her.
+func take_dose() -> void:
+	dose_day = day
+	tolerance_bonus = float(vampirism_level())
+
+## The watch: a dose lasts until the day after next.
+func dose_due() -> bool:
+	return dose_day > 0 and day >= dose_day + 2
+
 # ---------------------------------------------------------------- save
 
 func to_dict() -> Dictionary:
@@ -207,6 +250,7 @@ func to_dict() -> Dictionary:
 		"dpad": dpad, "show_bars": show_bars, "mission": mission, "journal": journal.duplicate(),
 		"flags": flags.duplicate(), "items": items.duplicate(), "sneaking": sneaking,
 		"path": path, "ingredients": ingredients.duplicate(), "with_her": with_her,
+		"quests": quests.duplicate(), "found": found.duplicate(), "dose_day": dose_day,
 	}
 
 func from_dict(d: Dictionary) -> void:
@@ -241,3 +285,6 @@ func from_dict(d: Dictionary) -> void:
 		path = ""
 	ingredients = (d.get("ingredients", []) as Array).duplicate()
 	with_her = str(d.get("with_her", ""))
+	quests = (d.get("quests", {}) as Dictionary).duplicate()       # (nor has one from before the city these)
+	found = (d.get("found", []) as Array).duplicate()
+	dose_day = int(d.get("dose_day", 0))

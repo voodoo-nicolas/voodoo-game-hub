@@ -14,6 +14,7 @@ var indoor := false
 var close := false             # out of doors as far as light and sky go, but as narrow as a room (the greenhouse): the camera stays near
 var spawns := {}               # name -> [Vector3, yaw]
 var interacts: Array = []      # {"id", "pos", "r", "verb", "mark" (Vector3: where the golden light hangs)}
+var extra: Array = []          # the same, for what is only there now and then (turned2_city.gd puts it in and takes it out)
 var triggers: Array = []       # {"id", "box": AABB}
 var spots := {}                # named points of the story and the people: name -> [Vector3, yaw]
 var people: Array = []         # standing or strolling townsfolk: {"id" of turned2_npcs.json or "", "who", "at", "yaw", "clip", "path"}
@@ -188,6 +189,9 @@ func trigger_at(p: Vector3) -> String:
 
 func interact(iid: String) -> Dictionary:
 	for q in interacts:
+		if q.id == iid:
+			return q
+	for q in extra:
 		if q.id == iid:
 			return q
 	return {}

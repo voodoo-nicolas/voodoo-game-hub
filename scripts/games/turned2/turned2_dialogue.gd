@@ -14,10 +14,12 @@ extends RefCounted
 ## A node with no "next" ends the scene. "if" is a list, all must hold:
 ##   flag:x  !flag:x  item:x  !item:x  journal:x  !journal:x  mission:x  hour>=19.5  hour<6  day>=2
 ##   path:fight  path:embrace  dose:garlic (she has taken it)  with:witness (he walks beside her)
+##   quest:lamps:then (an errand of the city is at this point)  found:flower:daisy
 ## "effects" are applied when the node is shown (an option's when it is chosen):
 ##   flag:x  unflag:x  item:+x  item:-x  journal:x  mission:x
 ##   path:fight | path:embrace (for good: the first one stands)  dose:garlic (taken from the list)
 ##   with:witness (he walks beside her from now on; "with:" = nobody)
+##   quest:lamps:then (the errand moves on)  found:flower:daisy (into her collection)  drink (a dose: turned2_engine.gd take_dose)
 ## Anything else ("hour:21.5" = clock.skip_to, "area:street:spawn", "sfx:name", "scene:<id>" = a painting of
 ## turned_scenes.json once the scene is over, "card:<id>" = a zoom card of turned_cards.json now) is left in
 ## `events` for the world. "stage:<name>" moves people and things about (turned2_act2.gd): it must also be right when it
@@ -193,6 +195,10 @@ func _holds_one(c: String) -> bool:
 		r = engine != null and (c.substr(5) in engine.ingredients)
 	elif c.begins_with("with:"):
 		r = engine != null and engine.with_her == c.substr(5)
+	elif c.begins_with("quest:"):
+		r = engine != null and engine.quest(c.get_slice(":", 1)) == c.get_slice(":", 2)
+	elif c.begins_with("found:"):
+		r = engine != null and (c.substr(6) in engine.found)
 	elif c.begins_with("hour>=") or c.begins_with("hour<") or c.begins_with("day>="):
 		r = _clock_holds(c)
 	return r != neg
@@ -236,6 +242,17 @@ func apply(effects: Variant) -> void:
 		elif s.begins_with("with:"):
 			if engine != null:
 				engine.with_her = s.substr(5)
+		elif s.begins_with("quest:"):
+			if engine != null:
+				engine.set_quest(s.get_slice(":", 1), s.get_slice(":", 2))
+			events.append(s)                     # (the world shows that the notebook has something new)
+		elif s.begins_with("found:"):
+			if engine != null:
+				engine.add_found(s.substr(6))
+			events.append(s)
+		elif s == "drink":
+			if engine != null:
+				engine.take_dose()
 		else:
 			events.append(s)
 
@@ -266,9 +283,9 @@ func from_dict(d: Dictionary) -> void:
 
 # ---------------------------------------------------------------- checking the data (tests)
 
-const _COND_PREFIXES := ["flag:", "item:", "journal:", "mission:", "hour>=", "hour<", "day>=", "path:", "dose:", "with:"]
+const _COND_PREFIXES := ["flag:", "item:", "journal:", "mission:", "hour>=", "hour<", "day>=", "path:", "dose:", "with:", "quest:", "found:"]
 const _EFFECT_PREFIXES := ["flag:", "unflag:", "item:+", "item:-", "journal:", "mission:", "hour:", "area:", "sfx:", "scene:", "card:", "hold:", "hurt:", "throb", "hunger:", "to_be_continued", "cot:",
-	"path:", "dose:", "with:", "stage:"]
+	"path:", "dose:", "with:", "stage:", "quest:", "found:", "drink"]
 const MOODS := ["neutral", "afraid", "angry", "tired"]
 
 ## Problems in a set of scenes (empty = fine): unknown targets, text ids without text,

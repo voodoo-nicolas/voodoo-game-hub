@@ -222,11 +222,15 @@ func fill(area) -> void:
 	if area.id == "street":
 		if area.spots.has("horse"):
 			_beast("Horse", 2.05, area.spots["horse"][0], area.spots["horse"][1], PackedVector3Array())
-		if area.paths.has("dog"):
+		if area.spots.has("horse2"):                        # the cab's
+			_beast("Horse", 2.05, area.spots["horse2"][0], area.spots["horse2"][1], PackedVector3Array())
+		if area.paths.has("dog") and not world.act2.city.duke_away():
 			_beast("Husky", 0.74, area.paths["dog"][0], 0.0, area.paths["dog"])
-	if world.level > 0:
-		for p in area.smoke:
-			_chimney(p)
+	if area.id == "harbor" and area.spots.has("horse2"):
+		_beast("Horse", 2.05, area.spots["horse2"][0], area.spots["horse2"][1], PackedVector3Array())
+	for i in area.smoke.size():
+		if world.level > 0 or i % 3 == 0:
+			_chimney(area.smoke[i])
 	for q in AMBIENCE.get(area.id, []):
 		_loops.append(TSfx.loop(_here, q[0], q[1]))
 
@@ -386,6 +390,12 @@ func _beast_clip(b: Dictionary, want: String) -> void:
 
 func _tick_beasts(dt: float) -> void:
 	for b in _beasts:
+		var on: bool = world.act2.city.seen_from_here((b.node as Node3D).position, 60.0)
+		if on != (b.node as Node3D).visible:
+			b.node.visible = on
+			b.node.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+		if not on and b.path.size() < 2:
+			continue
 		if b.wait > 0.0:
 			b.wait -= dt
 			continue
@@ -413,7 +423,7 @@ static func _meshes(n: Node) -> Array:
 
 func _chimney(p: Vector3) -> void:
 	var c := CPUParticles3D.new()
-	c.amount = 9
+	c.amount = 9 if world.level > 0 else 5
 	c.lifetime = 6.0
 	c.preprocess = 6.0
 	c.direction = Vector3(0.5, 1, 0.1)
@@ -643,7 +653,8 @@ func lamp_for(w) -> void:
 func on_dialogue(scene: String, node: String) -> void:
 	if node == "":
 		_dizzy_to = 0.0
-		for w in [world.player, world.speaker("witness"), world.speaker("shopkeeper"), world.speaker("oldman"), world.speaker("healer"), world.speaker("clerk"), world.speaker("thin")]:
+		for id in ["you", "witness", "shopkeeper", "oldman", "healer", "clerk", "thin", "silver", "hurt", "grinder", "flowers", "boy", "thief", "dealer", "lamplighter"]:
+			var w = world.speaker(id)
 			if w != null:
 				_rest(w)
 		return

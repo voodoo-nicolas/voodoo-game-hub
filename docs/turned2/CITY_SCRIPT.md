@@ -114,8 +114,8 @@ The owner asked on 2026-12-28 for a better city, more quests and collectibles. *
 - `Q4.2` **YOU:** What was it?
 - `Q4.3` **ORGAN-GRINDER:** That is what I would like to know. I only know the ends.
 - `Q4.4` *A long stiff card full of small square holes. If I hold it up, I can see the clock through a waltz.*
-- `Q4.5` *The second leaf. Somebody has walked on it. There is half a heel in the music.*
-- `Q4.6` *The last one, folded round the railing. One more gust and the canal would have played it.*
+- `Q4.5` *One of the leaves. Somebody has walked on it. There is half a heel in the music.*
+- `Q4.6` *A leaf, folded round the railing. One more gust and the canal would have played it.*
 
 ### Back at the organ
 
@@ -204,12 +204,12 @@ The owner asked on 2026-12-28 for a better city, more quests and collectibles. *
 - `N.0` *A piece of the Courier, torn out along a ruler. Somebody was collecting these.*
 - `N.1` *The hand:* A professor in Germany has photographed the bones of his wife's hand while she was still using it. She is said to have looked at the picture and answered: I have seen my death.
 - `N.2` *Across the water:* Mr. Marconi has sent a message from France to England through the air, with no wire. The air has not commented.
-- `N.3` *Eighteen minutes:* Count Zeppelin's ship, one hundred and twenty-eight metres long and filled with gas, flew over Lake Constance for eighteen minutes. Then it came down, which was also intended.
+- `N.3` *Eighteen minutes:* Count Zeppelin's ship, one hundred and twenty-eight metres long and filled with gas, flew over Lake Constance for eighteen minutes. Then it came down, a little sooner than intended.
 - `N.4` *Under Paris:* Paris has opened a railway that runs beneath the streets. Travellers report that it is warm, quick, and that nobody looks at anybody.
 - `N.5` *The moving pavement:* At the Paris exhibition the pavement moves and the public stands still. It has two speeds. Most accidents happen on the way from the one to the other.
 - `N.6` *A dollar:* An American firm sells a camera for one dollar, with which children may take pictures. The age of the unrecorded embarrassment is over.
 - `N.7` *It shines:* Madame Curie of Paris has found a metal that shines in the dark all by itself. Those who carry it in a pocket complain of sore skin. Nobody knows why.
-- `N.8` *Gas or electric?* The council has voted on the new electric light, seven for and seven against. The chairman, asked for his vote, could not find the paper in the dark.
+- `N.8` *Gas or electric:* The council has voted on the new electric light, seven for and seven against. The chairman, asked for his vote, could not find the paper in the dark.
 - `N.9` *Eight of them. I put them in order. Every one is about somebody who would not leave a thing alone.*
 
 ---
@@ -279,3 +279,9 @@ The owner asked on 2026-12-28 for a better city, more quests and collectibles. *
 - `Y.33` **LAMPLIGHTER:** Come back when it is dark. By day they are only posts.
 - `Y.34` *The cigar shop:* The blind is down, and there is no light behind it.
 - `Y.35` **MAN ON THE BENCH:** Good night, miss.
+- `Y.36` *Her bed, once the story lets her:* My bed. The one thing in this house that never asks me anything.
+- `Y.37` **[ Sleep until it is dark ]**
+- `Y.38` **[ Sleep until it is light ]**
+- `Y.39` **[ Not now ]**
+- `Y.40` *Duke, on the way:* He trots behind me and leaves a trail of wax.
+- `Y.41` *Her own street, by day, at the end of part three:* The street goes on as if nothing had happened. I suppose that is what streets are for.

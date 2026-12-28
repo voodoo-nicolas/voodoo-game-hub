@@ -8,6 +8,8 @@ const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
 const Text = preload("res://scripts/games/turned2/turned2_text.gd")
 const SceneText = preload("res://scripts/games/turned2/turned2_scene_text.gd")
 const Cards = preload("res://scripts/games/turned2/turned2_cards.gd")
+const City = preload("res://scripts/games/turned2/turned2_city.gd")
+const TSfx = preload("res://scripts/games/turned2/turned2_sfx.gd")
 
 const PAGE := Color("d9c9a6")
 const PAGE_EDGE := Color("a88f63")
@@ -21,6 +23,8 @@ var _right: Control
 var _turn := {}                       # page -> its "‹ 1 / 3 ›" row
 var _held := Vector2.INF
 var _close: Button
+var _other: Button                    # to the other double page: the story, or the city (errands and finds)
+var _city := false
 var _t := 0.0
 
 func _ready() -> void:
@@ -36,6 +40,14 @@ func _ready() -> void:
 	for s in ["font_color", "font_hover_color", "font_pressed_color"]:
 		_close.add_theme_color_override(s, Color("d9a860"))
 	add_child(_close)
+	_other = Button.new()
+	_other.flat = true
+	_other.focus_mode = Control.FOCUS_NONE
+	_other.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_other.pressed.connect(show_city.bind(-1))
+	for s in ["font_color", "font_hover_color", "font_pressed_color"]:
+		_other.add_theme_color_override(s, Color("d9a860"))
+	add_child(_other)
 	resized.connect(_lay_out)
 
 func _page() -> Control:
@@ -145,9 +157,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 
-func open(_tab: String) -> void:
+## Turns to the double page of the city (1), of the story (0), or to the other one (-1).
+func show_city(on: int) -> void:
+	_city = not _city if on < 0 else on == 1
+	_fill()
+	_lay_out()
+	for p in [_left, _right]:
+		p.set_meta("at", 0)
+		p.set_meta("shown", false)
+	TSfx.play(self, "page", -6.0)
+
+func has_city() -> bool:
+	return hud.engine != null and not (hud.engine.quests.is_empty() and hud.engine.found.is_empty())
+
+func open(tab: String) -> void:
 	visible = true
 	_t = 0.0
+	_city = tab == "city" and has_city()
 	_fill()
 	_lay_out()
 	for p in [_left, _right]:
@@ -200,6 +226,12 @@ func _lay_out() -> void:
 	_close.add_theme_font_size_override("font_size", hud._fs(24))
 	_close.size = Vector2(56, 56) * k
 	_close.position = Vector2(minf(b.end.x + 4 * k, size.x - 60 * k), maxf(b.position.y - 30 * k, 6.0))
+	_other.visible = has_city()
+	_other.text = "‹  " + tr(Text.UI["story"]) if _city else tr(Text.UI["city"]) + "  ›"
+	_other.add_theme_font_override("font", hud.title_font())
+	_other.add_theme_font_size_override("font_size", hud._fs(20))
+	_other.size = _other.get_combined_minimum_size().max(Vector2(120, 48) * k)
+	_other.position = Vector2(b.end.x - 24 * k - _other.size.x, maxf(b.position.y - 13 * k - _other.size.y, 4.0))
 	queue_redraw()
 
 func _label(s: String, px: float, col: Color, font: Font) -> Label:
@@ -227,6 +259,9 @@ func _fill() -> void:
 	var e = hud.engine
 	var head: Font = hud.title_font()
 	var body: Font = hud.body_font()
+	if _city:
+		_fill_city(e, head, body)
+		return
 	var l := _list(_left)
 	l.add_child(_label(tr(Text.UI["missions"]), 25, RED, head))
 	l.add_child(_label(tr(Text.MISSIONS.get(e.mission, Text.UI["no_mission"])), 23, INK, body))
@@ -250,6 +285,29 @@ func _fill() -> void:
 			line.color = Color(INK, 0.16)
 			line.custom_minimum_size.y = maxf(1.0, _k())
 			r.add_child(line)
+
+## The city: on the left who has asked her for what, on the right what she has found lying about.
+func _fill_city(e, head: Font, body: Font) -> void:
+	var l := _list(_left)
+	l.add_child(_label(tr(Text.UI["errands"]), 25, RED, head))
+	if e.quests.is_empty():
+		l.add_child(_label(tr(Text.UI["errands_none"]), 20, Color(INK, 0.7), body))
+	for over in [false, true]:                                  # what is still to be done stands first
+		for id in Text.QUESTS:
+			var at: String = e.quest(id)
+			if at == "" or e.quest_done(id) != over:
+				continue
+			l.add_child(_label(tr(Text.QUESTS[id]) + ("  ✓" if over else ""), 21, Color(INK, 0.62) if over else INK, head))
+			l.add_child(_label(tr(Text.ERRANDS.get(id + ":" + at, "")), 18, Color(INK, 0.62 if over else 0.9), body))
+	var r := _list(_right)
+	r.add_child(_label(tr(Text.UI["found"]), 25, RED, head))
+	for q in [["flower", "flowers", Text.PRESSED], ["cutting", "cuttings", Text.CUTTINGS], ["cat", "cats", {}]]:
+		var most: int = City.total(q[0])
+		r.add_child(_label("%s  %d / %d" % [tr(Text.UI[q[1]]), e.found_of(q[0]), most], 21, INK, head))
+		for i in range(e.found.size() - 1, -1, -1):
+			var it: Dictionary = q[2].get(str(e.found[i]).get_slice(":", 1), {}) if str(e.found[i]).begins_with(q[0] + ":") else {}
+			if not it.is_empty():
+				r.add_child(_label("%s. %s" % [tr(str(it.name)), tr(str(it.text))], 18, Color(INK, 0.86), body))
 
 func _item(l: VBoxContainer, id: String, e, body: Font) -> void:
 	var row := HBoxContainer.new()

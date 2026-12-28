@@ -3,7 +3,7 @@
     python tools/turned2_script.py            writes the words into scripts/games/turned2/turned2_text.gd
     python tools/turned2_script.py --check    only says whether the game's words are the script's
 
-The words live in docs/turned2/PHASE1_SCRIPT.md and PHASE2_SCRIPT.md, one numbered line each (`9.6`, `13A.6`). In the game the line has the
+The words live in docs/turned2/PHASE1_SCRIPT.md, PHASE2_, PHASE3_ and CITY_SCRIPT.md (the errands), one numbered line each (`9.6`, `13A.6`, `Q3.4`). In the game the line has the
 same number: text id "s9_6". To change a line: change it in the script, run this, put its Spanish into
 tools/i18n/es.json, `python tools/hub.py i18n`. The blocks between the >>> and <<< marks belong to this tool.
 """
@@ -12,7 +12,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DOCS = [os.path.join(ROOT, "docs", "turned2", "PHASE%d_SCRIPT.md" % n) for n in (1, 2)]
+DOCS = [os.path.join(ROOT, "docs", "turned2", n + "_SCRIPT.md") for n in ("PHASE1", "PHASE2", "CITY", "PHASE3")]
 GD = os.path.join(ROOT, "scripts", "games", "turned2", "turned2_text.gd")
 
 # the "Small words" of the script -> which list of the game, and the id there
@@ -33,8 +33,33 @@ SMALL = {
     "X.15": ("journal", "parasol_woman"), "X.16": ("journal", "noon"), "X.17": ("journal", "the_three"),
     "X.18": ("journal", "stopped"), "X.19": ("journal", "not_stopped"),
     "X.20": ("again", "healer"), "X.21": ("again", "clerk"), "X.22": ("again", "witness_cousin"), "X.23": ("again", "witness_here"),
+    # phase 3
+    "Z.2": ("missions", "knock3"), "Z.3": ("missions", "dose3"), "Z.4": ("missions", "ask_flower"), "Z.5": ("missions", "first_light"),
+    "Z.6": ("missions", "home_sun"), "Z.7": ("missions", "clock_nine"), "Z.8": ("missions", "blood3"), "Z.9": ("missions", "water3"),
+    "Z.10": ("missions", "clock3"),
+    "Z.11": ("journal", "invitation"), "Z.12": ("journal", "new_watch"), "Z.13": ("journal", "lucia"), "Z.14": ("journal", "bait"),
+    "Z.15": ("journal", "fourth"), "Z.16": ("journal", "accepted"), "Z.17": ("journal", "why_me"),
+    "Z.18": ("things", "watch_new"),
+    "Z.19": ("again", "silver"), "Z.20": ("again", "witness_else"), "Z.21": ("again", "witness_night"), "Z.22": ("again", "hurt"),
+    "Z.23": ("names", "silver"), "Z.24": ("names", "hurt"),
+    # the city: the errands' titles, what the notebook says about them, and what people there say again
+    "Y.1": ("quests", "letters"), "Y.2": ("quests", "lamps"), "Y.3": ("quests", "duke"), "Y.4": ("quests", "organ"), "Y.5": ("quests", "flour"),
+    "Y.6": ("errands", "letters:go"), "Y.7": ("errands", "letters:done"), "Y.8": ("errands", "lamps:go"), "Y.9": ("errands", "lamps:then"),
+    "Y.10": ("errands", "lamps:done"), "Y.11": ("errands", "lamps:done_dark"), "Y.12": ("errands", "duke:go"), "Y.13": ("errands", "duke:then"),
+    "Y.14": ("errands", "duke:done"), "Y.15": ("errands", "organ:go"), "Y.16": ("errands", "organ:then"), "Y.17": ("errands", "organ:done"),
+    "Y.18": ("errands", "flour:go"), "Y.19": ("errands", "flour:then"), "Y.20": ("errands", "flour:done"),
+    "Y.22": ("again", "grinder"), "Y.23": ("again", "flowers"), "Y.24": ("again", "lamplighter_market"), "Y.25": ("again", "boy"),
+    "Y.26": ("again", "dealer"), "Y.27": ("again", "mk_baker"), "Y.28": ("again", "mk_books"), "Y.29": ("again", "paper_boy"),
+    "Y.30": ("again", "reader"), "Y.33": ("again", "lamplighter_day"), "Y.35": ("again", "bench_man"),
 }
-NAMES = {"list": "The list", "aloe": "Aloe leaf", "watch_cloth": "The watch, in its cloth"}
+FLOWERS = ["ivy", "rosemary", "pansy", "violet", "forget", "lavender", "foxglove", "snowdrop", "daisy", "marigold", "chrysanthemum", "poppy"]
+CUTTINGS = ["hand", "wireless", "airship", "paris", "pavement", "camera", "radium", "electric"]
+for _i, _f in enumerate(FLOWERS):
+    SMALL["F.%d" % (_i + 1)] = ("pressed", _f)
+for _i, _f in enumerate(CUTTINGS):
+    SMALL["N.%d" % (_i + 1)] = ("cuttings", _f)
+LABELS = {}                                # number -> what stands before the colon ("Ivy")
+NAMES = {"list": "The list", "aloe": "Aloe leaf", "watch_cloth": "The watch, in its cloth", "watch_new": "The new watch"}
 # the list is not crossed out until she has taken the first thing on it: [flag] -> the whole line, before it only the first sentence
 LATER = {"list": "list_crossed"}
 # ... and what it says further on (not in the script: which lines are still open follows from what the healer gave)
@@ -50,6 +75,9 @@ def lines():
         if not m:
             continue
         n, t = m[1], m[2].replace(" ★", "").strip()
+        lab = re.match(r"\*([^*]+):\* ", t)
+        if lab:
+            LABELS[n] = lab[1]
         for rx in (r"\*\*\[ (.*) \]\*\*$", r"\*\*[^*]+:\*\* (.*)$", r"\*[^*]+:\* (.*)$", r"\*(.*)\*$"):
             q = re.match(rx, t)
             if q:
@@ -75,12 +103,14 @@ def entry(kind, key, t):
             more = FURTHER.get(key, []) + [(LATER[key], t)]
             out += "\t\t\"variants\": [%s],\n" % ", ".join("[%s, %s]" % (gd(f), gd(s)) for f, s in more)
         return out + "\t},\n"
+    if kind in ("pressed", "cuttings"):
+        return "\t%s: {\"name\": %s, \"text\": %s},\n" % (gd(key), gd(LABELS[next(n for n, q in SMALL.items() if q == (kind, key))]), gd(t))
     return "\t%s: %s,\n" % (gd(key), gd(t))
 
 
 def blocks():
     ls = lines()
-    b = {k: [] for k in ("dialogue", "missions", "journal", "things", "again", "names", "looks")}
+    b = {k: [] for k in ("dialogue", "missions", "journal", "things", "again", "names", "looks", "quests", "errands", "pressed", "cuttings")}
     for n, t in ls.items():
         if n in SMALL:
             kind, key = SMALL[n]

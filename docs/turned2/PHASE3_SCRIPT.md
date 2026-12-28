@@ -196,6 +196,7 @@ Written 2026-12-28 after the owner's "keep working on the story". **Not approved
 ### Between the parts
 
 - `Z.1` *The card between part 2 and part 3:* Monday evening
+- `Z.27` *FIGHT, the card before the last scene:* Tuesday evening
 
 ### Missions (the one line at the top)
 

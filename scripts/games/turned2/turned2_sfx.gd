@@ -18,7 +18,8 @@ const RECORDED := {
 }
 ## The sounds of the places, made by tools/turned2_audio.py (our own).
 const OWN_DIR := "res://games/turned2/audio/"
-const OWN := ["wind", "leaves", "fire", "rain", "water", "clock", "owl", "bell_far", "horse", "thunder", "piano"]
+const OWN := ["wind", "leaves", "fire", "rain", "water", "clock", "owl", "bell_far", "horse", "thunder", "piano",
+	"organ_waves", "organ_lullaby", "organ_broken", "coo", "wings", "meow", "hiss", "purr"]
 
 static var _streams := {}
 

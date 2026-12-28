@@ -256,6 +256,7 @@ var clock := 0.0
 var indoor := false
 var night := 0.0
 var sense := 0.0
+var clear_eyes := 0.0               # Santa Lucia (phase 3): the night stands open for her, 0..1
 var glow_k := 1.0
 var rain := 0.0
 var wet := 0.0
@@ -685,7 +686,7 @@ func set_time(day: float, dusk: float, moon_k: float, sun_dir: Vector3, moon_dir
 	_air_now()
 	env.fog_height = float(_cfg.get("fog_height", 0.0))
 	env.fog_height_density = float(_cfg.get("fog_low", 0.0))
-	env.tonemap_exposure = float(_cfg.get("exposure", 1.0)) * lerpf(float(_cfg.get("night_exposure", 1.25)), 1.0, dayf) * (1.0 if indoor else 1.0 + 0.62 * maxf(dusk * minf(1.0, day * 2.5), maxf(low * 0.55, back * 0.24)))      # the low sun leaves the streets in shade: the eye opens
+	env.tonemap_exposure = float(_cfg.get("exposure", 1.0)) * lerpf(float(_cfg.get("night_exposure", 1.25)) * (1.0 + 0.22 * clear_eyes), 1.0, dayf) * (1.0 if indoor else 1.0 + 0.62 * maxf(dusk * minf(1.0, day * 2.5), maxf(low * 0.55, back * 0.24)))      # the low sun leaves the streets in shade: the eye opens
 
 ## Where the faint light of the dark hangs: above and a little on the camera's side of her (the world sets it).
 var eye := Vector3.ZERO

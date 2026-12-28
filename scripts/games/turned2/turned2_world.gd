@@ -30,7 +30,7 @@ const InputMapper = preload("res://scripts/games/turned2/turned2_input.gd")
 const DialogueScript = preload("res://scripts/games/turned2/turned2_dialogue.gd")
 const Cards = preload("res://scripts/games/turned2/turned2_cards.gd")
 const Act2Rooms = preload("res://scripts/games/turned2/turned2_act2_rooms.gd")
-const Act3 = preload("res://scripts/games/turned2/turned2_act3.gd")
+const Act4 = preload("res://scripts/games/turned2/turned2_act4.gd")
 const Act3Rooms = preload("res://scripts/games/turned2/turned2_act3_rooms.gd")
 
 const OUTDOOR := ["street", "harbor", "night_road"]
@@ -58,7 +58,7 @@ var mats: Mats = null
 var look: Look = null
 var rig: Rig = null
 var extras: Extras = null
-var act2: Act3 = null                 # the story from the house in the vines on (turned2_act3.gd on top of turned2_act2.gd)
+var act2: Act4 = null                 # the story from the house in the vines on (turned2_act4.gd on top of act3 on top of act2)
 var lens: ShaderMaterial = null       # the screen shader on the SubViewportContainer
 var mode := "prologue"
 var test_dir := Vector2.ZERO  # tests push the player with this (x right, y back, from the camera)
@@ -151,7 +151,7 @@ func _ready() -> void:
 	extras = Extras.new()
 	extras.world = self
 	add_child(extras)
-	act2 = Act3.new(self)
+	act2 = Act4.new(self)
 
 func _exit_tree() -> void:
 	if _thread != null and _thread.is_started():
@@ -415,7 +415,7 @@ func _restore_hud() -> void:
 # ---------------------------------------------------------------- places
 
 static func _planned(id: String, a: Area, lv: int) -> void:
-	var plan: Object = (Town if id in OUTDOOR else (Act2Rooms if id in Act3.PLACES else (Act3Rooms if id in Act3.MORE else Rooms))).new()
+	var plan: Object = (Town if id in OUTDOOR else (Act2Rooms if id in Act4.PLACES else (Act3Rooms if id in Act4.MORE else Rooms))).new()
 	plan.plan(a, id)
 	a.planner = plan
 	a.light = Mats.Air.read(id, lv)
@@ -682,6 +682,10 @@ func goal_points() -> Array:
 	var pts := _places_of(_way_ids())
 	return pts if not pts.is_empty() else _places_of(_further())
 
+## The errands of the city, for the compass (silver, and smaller).
+func side_points() -> Array:
+	return act2.city.points() if area != null and player != null and mode in ["play", "transition"] else []
+
 ## Is that goal the stairs? 1 = up them, -1 = down.
 func goal_floor(p: Vector3) -> int:
 	var at: int = area.stair_ways.find(p)
@@ -854,9 +858,10 @@ func _process(delta: float) -> void:
 	_tick_visuals(delta)
 
 ## The story's night: on the night road, and from the house in the vines on, time does not pass by itself (the scenes
-## say how late it is), so dawn cannot come and burn you while you read or wait.
+## say how late it is), so dawn cannot come and burn you while you read or wait. Once the story lets her go where she
+## likes, the clock runs again.
 func _night_is_held() -> bool:
-	return area.id == "night_road" or engine.has_flag("house_reached")
+	return area.id == "night_road" or engine.has_flag("house_reached") and not act2.time_runs()
 
 func _after(seconds: float, fn: Callable) -> void:
 	_pending.append([seconds, fn])
@@ -1133,7 +1138,8 @@ func _tick_play(delta: float) -> void:
 	engine.yaw = player.yaw
 	var exposed := not engine.has_flag("scarf")
 	for n in _npcs:
-		n.tick(delta, player, exposed)
+		if n.visible:
+			n.tick(delta, player, exposed)
 	engine.day = maxi(engine.day, int(clock.day))        # past midnight the sun is one level worse (bible section 8)
 	_tick_follower(delta)
 	_tick_senses(delta)
@@ -1259,7 +1265,7 @@ func _nearest_interact() -> Dictionary:
 	var best: Dictionary = {}
 	var best_d := INF
 	var fwd := player.ahead()
-	for it in area.interacts:
+	for it in area.interacts + area.extra:
 		var iid: String = it["id"]
 		if iid == "scarf" and (engine.has_flag("scarf") or not engine.has_flag("witness_home")):
 			continue
@@ -1542,7 +1548,8 @@ func speaker(id: String) -> Walker:
 
 ## The one she is talking with in this scene.
 func partner() -> Walker:
-	for id in ["healer", "clerk", "thin", "grey", "soldier", "lamplighter", "oldman", "wounded", "witness", "tavernkeep", "shopkeeper"]:
+	for id in ["healer", "clerk", "thin", "grey", "soldier", "lamplighter", "oldman", "wounded", "witness", "tavernkeep", "shopkeeper",
+			"silver", "hurt", "parasol", "grinder", "flowers", "boy", "thief", "dealer", "cabman", "bench_man"]:
 		for n in dlg.scenes.get(dlg.scene_id, {}).get("nodes", {}).values():
 			if n is Dictionary and str(n.get("speaker", "")) == id:
 				var w := speaker(id)
@@ -1579,8 +1586,9 @@ func _stage(cut: bool) -> void:
 		rig.shot(spk, w, p)
 
 func _tick_dialogue(delta: float) -> void:
+	var with := partner()
 	for n in _npcs:
-		if n != partner():
+		if n != with and n.visible:
 			n.tick(delta, player, not engine.has_flag("scarf"))
 	# up / down move the highlight on a choice (an edge, so a held arrow moves one step)
 	var dy := Input.get_axis("tn_up", "tn_down") + test_dir.y
@@ -1639,6 +1647,8 @@ func _after_dialogue_step() -> void:
 			show_card(s.substr(5))
 		elif s.begins_with("stage:"):
 			act2.stage(s.substr(6))
+		elif s.begins_with("quest:") or s.begins_with("found:"):
+			act2.city.noted()
 		elif s == "cot:wake":
 			_sit_up()
 			player.who.touch_self("neck", 0.7)                              # her hand to her neck
