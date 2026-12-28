@@ -124,10 +124,12 @@ void vertex() { at = VERTEX; up = NORMAL; half_w = UV2.y; shade = overcast(at.xz
 vec3 made_of(int k, vec2 m, vec2 p, vec3 d, vec3 s, vec3 soft, float fres, out float rough, out float gloss) {
 	rough = 0.95; gloss = 0.1;
 	if (k == 2) {                              // mud: dark, wet, with standing water in it
-		float pool = smoothstep(0.52, 0.66, soft.g + (s.b - 0.5) * 0.25);
-		vec3 c = mud_col * (0.62 + 0.6 * s.r);
-		rough = mix(0.42, 0.06, pool); gloss = mix(0.5, 0.9, pool);
-		return mix(c, mix(mud_col * 0.45, sky_col, 0.25 + 0.6 * fres), pool);
+		float lie = soft.g * 0.7 + d.g * 0.3 + (s.b - 0.5) * 0.12;
+		float pool = smoothstep(0.56, 0.64, lie);             // puddles: fewer, with a dark wet rim (they read as snow patches before)
+		float rim = smoothstep(0.46, 0.56, lie) * (1.0 - pool);
+		vec3 c = mud_col * (0.62 + 0.6 * s.r) * (1.0 - 0.38 * rim);
+		rough = mix(mix(0.42, 0.2, rim), 0.05, pool); gloss = mix(0.5, 0.9, pool);
+		return mix(c, mix(mud_col * 0.34, sky_col * 0.8, 0.08 + 0.5 * fres * fres), pool);
 	}
 	if (k == 3) return sand_col * (0.86 + 0.2 * d.b) * (1.0 + 0.09 * sin(m.y * 5.2 + 3.0 * soft.g + m.x * 0.7));
 	if (k == 1) return mix(vec3(0.30, 0.29, 0.28), vec3(0.52, 0.50, 0.47), s.g) * (0.55 + 0.75 * s.g);
@@ -190,7 +192,13 @@ void fragment() {
 		col = mix(col, c2, amount); rough = mix(rough, r2, amount); gloss = mix(gloss, g2_, amount);
 	}
 	float soft_ground = (over == 7 || over == 8) ? 1.0 - amount : 1.0;
-	col *= 1.0 - (0.30 * rut * (0.55 + 0.45 * knob) - 0.10 * lip) * worn * soft_ground;
+	col *= 1.0 - (0.40 * rut * (0.5 + 0.5 * knob) - 0.16 * lip) * worn * soft_ground;
+	// up close the ground has grain: grit, and pebbles lying on it (it was a soft smear under the wheels before)
+	vec3 fine = texture(stones, p * 1.37 + vec2(0.37, 0.11)).rgb;
+	float near_k = close * soft_ground * (1.0 - 0.8 * mix(w0.a, w1.a, u));
+	col *= 1.0 + (fine.r - 0.5) * 0.34 * near_k;
+	float pebble = smoothstep(0.71, 0.78, fine.g * 0.6 + d.r * 0.4) * near_k * (1.0 - rut);
+	col = mix(col, mix(rock2, rock1, fine.b) * 1.15, pebble * 0.55);
 	// damp near the streams
 	float wet = mix(w0.a, w1.a, u);
 	col *= 1.0 - 0.42 * wet; rough = mix(rough, 0.35, wet * 0.8); gloss = mix(gloss, 0.5, wet);
@@ -207,7 +215,8 @@ void fragment() {
 #else
 	// and beside the trail the country itself
 	float edge = abs(m.x) - half_w + (soft.g - 0.5) * 1.8 + (s.r - 0.5) * 0.5;
-	float beside = smoothstep(-0.2, 0.7, edge);
+	float beside = smoothstep(-0.1, 0.45, edge);
+	col *= 1.0 - 0.22 * smoothstep(-0.9, -0.1, edge) * (1.0 - beside);      // the verge: darker, damp earth under the grass's edge
 	float fire;
 	vec3 land = country(p, at.y, normalize(up), COLOR.r, max(fwidth(at.x), fwidth(at.z)), fire);
 	ALBEDO = mix(col, land * ((1.0 - 0.3 * wet) * shade), beside);
@@ -242,12 +251,12 @@ void fragment() {
 	float edge = 1.0 - smoothstep(0.0, 0.10 + 0.08 * w, bank);
 	float fine = texture(detail, vec2(UV.x * 7.0, UV.y * 0.30 - TIME * 0.42 * flow) + vec2(a * 0.5, 0.0)).g;
 	float streak = smoothstep(0.58, 0.72, w) * smoothstep(0.50, 0.66, fine) * COLOR.r * 0.6;
-	vec3 col = mix(deep, shallow, clamp(w * 0.8 + (fine - 0.5) * 0.7 + edge * 0.5, 0.0, 1.0));
+	vec3 col = mix(deep, shallow, clamp(w * 0.8 + (fine - 0.5) * 0.4 + edge * 0.5, 0.0, 1.0));      // 0.7 striped it like a zebra
 	col = mix(col, sky_col, 0.12 + 0.5 * fres);
 	float foam = clamp(edge * smoothstep(0.35, 0.6, w) * step(0.01, flow) + streak, 0.0, 1.0);
 	float glint = smoothstep(0.64, 0.72, fine) * smoothstep(0.50, 0.60, b) * (0.12 + 0.55 * fres);      // the sun in it
 	ALBEDO = mix(col + glint, vec3(0.93, 0.97, 1.0), foam) * light;
-	ALPHA = clamp(clear_ + 0.25 * fres + 0.4 * foam, 0.0, 1.0) * COLOR.a;
+	ALPHA = clamp(clear_ + 0.25 * fres + 0.4 * foam, 0.0, 1.0) * COLOR.a * mix(1.0, smoothstep(0.0, 0.035, bank), step(0.01, flow));      // no hard edge where the ribbon ends on the bank
 	ROUGHNESS = 0.16; SPECULAR = 0.6;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	// the ripples break the mirrored sun into glitter

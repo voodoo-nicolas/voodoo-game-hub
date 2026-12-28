@@ -9,7 +9,7 @@ maker, race or rider is ever named.
 ## Files (`scripts/games/throttle/`)
 | File | What |
 |---|---|
-| `throttle_tracks.gd` | 19 courses as DATA: 11 laps, 8 one-way (A to B) (control points with heights, features, surfaces, theme) + `build()`; `SURF` (11 grounds), `CUPS` (7), `GOLD` medal times; ground height everywhere: `ground / at / surface / spread` |
+| `throttle_tracks.gd` | 29 courses as DATA: 17 laps, 12 one-way (A to B) (control points with heights, features, surfaces, theme) + `build()`; `SURF` (11 grounds), `CUPS` (10), `GOLD` medal times; ground height everywhere: `ground / at / surface / spread` |
 | `throttle_engine.gd` | the race, pure logic, no nodes: jumps, landing, tricks, nitro, surfaces, crashes, computer riders, Knockout, practice, online messages, `snapshot / restore` |
 | `throttle_world.gd` | the 3D scene, `BikeView` (springs, lean, rider poses and tricks, dust / clods / spray), cameras, `quality` |
 | `throttle_land.gd` | the trail and the land round it: a height field with a shader that knows metre by metre what the ground is; water, lava |
@@ -34,6 +34,9 @@ maker, race or rider is ever named.
   Unfinished at the landing = a crash. Points fill the nitro. All poses in one go: `look_throttle.gd ... tricks`.
   A pose that turns the body (lying flat, handstand, legs up) also sets `legs` in `BikeView.pose()`: it turns knees and toes with the
   body. Without it the feet point at the front wheel whatever the body does (owner 2026-12-27: "his feet are backwards").
+  **Ankles** (owner again 2026-12-27, of the Flying Seat on the Landing: "his FEET ARE BACKWARDS"): a boot fixed square to the shin can
+  only stick up or hang down when the legs lie flat. The foot is its own piece (`foot`, turning at `Bikes.ANKLE`): on the bike the sole
+  lies level on the peg whatever the shin does, in a trick `point` in `pose()` says how far the toes point (1.15 = in line with the leg).
 - **Features** (`feat_h`): roll, table, mega, double, kicker, ledge, drop, cliff (one-way only: everything after it lies lower), gorge, lava, stream,
   river, garden (boulder field), whoops, rocks, log. Sizes grow by `GROWN`. `build()` moves each to the straightest free spot near where it is
   written; a jump with no stretch straight enough becomes a shorter one. Each kind of ground in pictures: `look_throttle.gd ... feat:16 river,run`.
@@ -45,6 +48,10 @@ maker, race or rider is ever named.
   terrain, tighter tracks"): `Tracks.one_way(ti)`; `tr.way`, `tr.fin` = the finish sample, `tr.end` = where the trail stops. One run instead
   of laps, checkpoints "n / 5", "m to go". The land is still a closed ring; the piece from `end` back to the start is never drawn or ridden.
   Knockout there: four go out at checkpoints, the last two ride to the finish. Written by `tools/throttle_routes.py --write` as lists of set pieces (climb, run, gorge, river ...).
+- **The edge** (owner 2026-12-27: "the tracks have an invisible wall. either make it so i keep going off the track, or add in bumpers"):
+  the engine stops a bike at `tr.lim` (`_edges`); `throttle_scenery.gd _bumpers()` lays something to see there along both sides of every
+  course: logs, rocks (desert, volcano), a snow wall, painted blocks (arena). Riding on over open country is not built: beyond `lim` the
+  engine knows no ground, trees or other stretches of the trail.
 - **Tight trails**: `tr.tight` courses are 4.6-6.2 m wide (`hw` per metre), with cut banks and marker stakes instead of tape.
 - **`GEO`**: raise it when a course changes shape: saved races of another `GEO` are refused, best times reset once, and online track numbers
   carry `NET_GEO` so an old phone says "newer version" instead of racing on other ground.
@@ -69,6 +76,37 @@ maker, race or rider is ever named.
 - **Land over the trail**: the land's grid is 6-7 m coarse; `_clear()` lowers it until no face stands above the trail (`roof()`). A strip of grass
   across the trail = that failed.
 - Skull mode lifts dark earth colours to a floor (`_palette`), or brown country goes black.
+- **Nothing may flash** (owner 2026-12-28: "a little flashing of the players when the game started"). Three causes, all gone:
+  a race taken up again set the after-crash blink on all six for 4.5 s (the blink now runs on `back_t`, set only by `_back()`, and is a
+  soft pulse); `_clear_view()` turned every rival within 4.6 m of the lens into a see-through ghost and back (now only one within arm's
+  reach of the line from the lens to your bike, or at the lens, and over a moment: `hide_k`); the camera began the countdown looking
+  at the world's middle (`c.at` was never set while it circled) and jerked round (`c.ease` swings it in). Check a start frame by
+  frame: `look_throttle.gd ... start:0 4.3 1`, then compare neighbours.
+- Roost: many small lumps with a little light of their own (seen from behind they are in their own shade and were grey specks).
+  Puddles in mud have a dark wet rim and mirror less sky (they read as snow patches). Water fades out at the ribbon's edge.
+- A test build shows the first line of a `VERSION.txt` beside the program in the bottom left corner (`_test_build_name`).
+
+## Pack v4: more races, rising difficulty, sounds (owner 2026-12-28)
+- **Ten more courses** (index 18-27; the Training Ground moved to the end, `SCHOOL := 28`, so the old numbers, saved races and
+  online track numbers stay valid and `GEO` did not rise). Laps: Sawmill Hollow, Scorpion Flats, Orchid Basin, Polar Lights,
+  Caldera Ring, Floodlight Finals (second arena). One-way: Sidewinder Wash, Vine Drop, Icefall Chute, Ashfall Run (in
+  `tools/throttle_routes.py COURSES`). New lap rings were drafted as a wobbly circle (several sine lobes on the radius),
+  started on the straightest stretch, then checked with `--geo` (stretches at least 48 m apart). A new course needs: the
+  entry, a `GOLD` time (`--tracks=a-b --laps`, + 2%), a mood in `throttle_light.gd MOOD_OF` if not "day", its index in
+  the carousel's `groups()`, a line in `tools/bake_throttle.gd SHOTS` and its photo, EN + ES name.
+- **Ten cups**: Backwoods, Wilderness (open), Canyon, Pioneer, Monsoon, Rapids, Summit, Inferno, Aurora (4 races),
+  Masters (6, mirrored). A new cup needs its trophy in `bake_throttle.gd _trophy()` (three pictures).
+- **Harder as you go**: a cup's `top` / `skill` are those of its FIRST race; `Tracks.cup_race()` adds `RISE` (0.4 m/s,
+  0.01 skill; a cup may carry its own `"rise"`) for every race after it, and each cup starts above the one before
+  (22.0 / 0.84 at the first race of all, 30.5 / 1.02 at the last). `top` moves every bike, the player's too: later races
+  are faster for everybody and the rivals make fewer mistakes.
+- **Sounds** (all computed, `tools/throttle_sounds.py`; the new ones are made AFTER the old so the old files come out
+  byte for byte the same): loops `skid` (back wheel sliding or locked), `rattle` (rocks, from `b.rattle`), `crowd`
+  (near the start and finish, everywhere in an arena: `crowd_near()`); shots `beep` / `beep_go` (start lights), `chime`
+  (checkpoint), `thud` (bumper), `cheer` (the gate drops, a trick worth 500+, the finish). From the library: the gate
+  `impact/metal_heavy`, final lap `impact/bell_heavy`, `voice/ready` before a race, `voice/winner` on a win.
+- **Look**: trail up close has grit and pebbles (a second, finer read of the stones picture), deeper ruts with a
+  brighter lip, a sharper and darker verge where the grass begins.
 
 ## Tests (APPDATA on an empty folder)
 - `tools/test_throttle.gd`: `--geo` (courses), `--rest` (rules), `--oneway` (A to B races), `--class=0..2`, `--tracks=a-b` (full races), `--laps`.

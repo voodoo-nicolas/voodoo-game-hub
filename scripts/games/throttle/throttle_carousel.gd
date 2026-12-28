@@ -485,9 +485,9 @@ class Menu extends Base:
 
 	## The regions the Course screen shows. The Training Ground is for practice only.
 	func groups() -> Array:
-		return [{"name": "Forest", "tracks": [0, 1, 2]}, {"name": "Wilderness", "tracks": [15, 16, 17]}, {"name": "Desert", "tracks": [3, 4, 5]}, {"name": "Jungle", "tracks": [6, 7, 8]},
-			{"name": "Snow", "tracks": [9, 10, 11]}, {"name": "Volcano", "tracks": [12, 13]},
-			{"name": "Arena", "tracks": [14, Tracks.SCHOOL] if pick_mode == "practice" else [14]}]
+		return [{"name": "Forest", "tracks": [0, 1, 2, 18]}, {"name": "Wilderness", "tracks": [15, 16, 17]}, {"name": "Desert", "tracks": [3, 4, 5, 19, 20]}, {"name": "Jungle", "tracks": [6, 7, 8, 22, 21]},
+			{"name": "Snow", "tracks": [9, 10, 11, 23, 24]}, {"name": "Volcano", "tracks": [12, 13, 25, 27]},
+			{"name": "Arena", "tracks": [14, 26, Tracks.SCHOOL] if pick_mode == "practice" else [14, 26]}]
 
 	func _group_of(ti: int) -> int:
 		var all := groups()

@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Throttle's menu pictures, made with the game itself (self-made, no outside art): a photo of every course, the
-## Landing's big one, a cut-out of every bike and rider, and the seven trophies in gold, silver and bronze. Written as
+## Landing's big one, a cut-out of every bike and rider, and the ten trophies in gold, silver and bronze. Written as
 ## webp to <out_dir> (games/throttle/pics/). Run it again after a course, a bike or a cup changed its look:
 ##   godot --path . --rendering-method forward_plus --audio-driver Dummy --resolution 1280x720 --script res://tools/bake_throttle.gd -- <out_dir> <what> ...
 ## <what>: tracks[:<from>-<to>] | hero | bikes | riders | cups[:<id>]. APPDATA on an empty folder, as for shot_throttle.gd.
@@ -14,7 +14,7 @@ const Tracks = preload("res://scripts/games/throttle/throttle_tracks.gd")
 ## What each photo shows: [the kind of place, how far through it the leader is (0..1), the side the camera stands on,
 ## metres before the bike, metres beside it, camera height against the bike, trick (-1 none), how far into it].
 const SHOTS := {
-	"hero": ["mega", 0.5, 1.0, 3.7, 2.0, 0.0, 2, 0.35],
+	"hero": ["mega", 0.5, 1.0, 2.5, 3.5, 0.0, 2, 0.35],
 	"pinewood": ["table", 0.55, 1.0, 3.6, 2.4, -0.3, 3, 0.12], "creekside": ["stream", 0.26, -1.0, 4.2, 2.3, 0.7, -1, 0.0],
 	"timberline": ["mega", 0.5, -1.0, 3.4, 2.8, 0.1, 6, 0.28], "dunes": ["table", 0.5, -1.0, 3.6, 2.4, -0.3, 2, 0.35],
 	"redrock": ["gorge", 0.5, 1.0, 3.6, 2.6, 0.1, 0, 0.3], "oldmine": ["mega", 0.5, -1.0, 3.6, 2.4, 0.0, 3, 0.2],
@@ -24,6 +24,11 @@ const SHOTS := {
 	"blackcone": ["lava", 0.45, 1.0, 3.8, 2.6, 0.5, -1, 0.0], "emberline": ["mega", 0.5, -1.0, 3.6, 2.6, -0.1, 7, 0.33],
 	"elkpass": ["mega", 0.55, 1.0, 3.6, 2.4, 0.1, 3, 0.2], "wolfcreek": ["river", 0.45, -1.0, 4.2, 2.3, 0.5, -1, 0.0],
 	"brokenridge": ["cliff", 0.4, 1.0, 3.6, 2.8, 0.1, 9, 0.24],
+	"sawmill": ["mega", 0.5, 1.0, 3.6, 2.5, -0.1, 5, 0.3], "scorpion": ["table", 0.5, -1.0, 3.6, 2.4, -0.3, 1, 0.34],
+	"sidewinder": ["cliff", 0.4, 1.0, 3.6, 2.7, 0.1, 6, 0.28], "vinedrop": ["river", 0.5, -1.0, 4.2, 2.5, 0.45, -1, 0.0],
+	"orchid": ["stream", 0.3, 1.0, 4.2, 2.3, 0.6, -1, 0.0], "polar": ["mega", 0.5, -1.0, 3.5, 2.6, 0.0, 2, 0.35],
+	"icefall": ["cliff", 0.4, -1.0, 3.6, 2.7, 0.1, 9, 0.24], "caldera": ["lava", 0.45, -1.0, 3.8, 2.6, 0.5, -1, 0.0],
+	"stadium": ["mega", 0.5, -1.0, 3.6, 2.5, -0.3, 7, 0.33], "ashfall": ["mega", 0.5, 1.0, 3.6, 2.6, -0.1, 3, 0.2],
 	"arena": ["mega", 0.5, 1.0, 3.6, 2.4, -0.3, 4, 0.72], "school": ["table", 0.5, 1.0, 3.8, 2.4, -0.1, -1, 0.0],
 }
 
@@ -345,6 +350,33 @@ func _trophy(id: String) -> void:
 			_plate(PackedVector2Array([Vector2(-0.18, 0.98), Vector2(-0.3, 1.26), Vector2(-0.18, 1.42), Vector2(-0.12, 1.3), Vector2(0.02, 1.8), Vector2(0.12, 1.36), Vector2(0.2, 1.5), Vector2(0.3, 1.22), Vector2(0.18, 0.98)]), 0.0, 0.18)
 			for b in [[-0.52, 1.36, 0.07], [0.54, 1.44, 0.08], [0.4, 1.78, 0.055]]:
 				_ball(Vector3(b[0], b[1], 0), b[2])
+		"pioneer":        # the new ground: a saw blade standing in a bowl, an axe head over it
+			_lathe(FOOT)
+			_lathe([[0.1, 0.0], [0.32, 0.08], [0.62, 0.3], [0.7, 0.5], [0.7, 0.58], [0.0, 0.5]])
+			_plate(_star(14, 0.56, 0.44, Vector2(0, 1.1)), 0.0, 0.08)
+			_ball(Vector3(0, 1.1, 0), 0.15)
+			_plate(_star(4, 0.2, 0.07, Vector2(0, 1.82)), 0.0, 0.08)
+		"rapids":         # white water: three waves breaking over a wide dish, drops above
+			_lathe(FOOT)
+			_lathe([[0.1, 0.0], [0.4, 0.07], [0.78, 0.26], [0.86, 0.42], [0.86, 0.5], [0.0, 0.44]], 48, 10, 0.04)
+			for k in 3:
+				var wave := PackedVector2Array()
+				var x0: float = -0.78 + k * 0.42
+				for i in 13:
+					var a: float = i / 12.0
+					wave.append(Vector2(x0 + 0.62 * a + 0.2 * sin(a * PI) * a, 0.48 + (0.72 - k * 0.1) * sin(a * PI) * (0.5 + 0.5 * a)))
+				wave.append(Vector2(x0 + 0.5, 0.48))
+				_plate(wave, 0.06 * k - 0.06, 0.07)
+			for b in [[-0.3, 1.36, 0.075], [0.16, 1.56, 0.09], [0.56, 1.3, 0.06]]:
+				_ball(Vector3(b[0], b[1], 0), b[2])
+		"aurora":         # the northern lights: curtains of light rising from a slim chalice, a star over them
+			_lathe(FOOT)
+			_lathe([[0.1, 0.0], [0.22, 0.1], [0.4, 0.36], [0.5, 0.56], [0.5, 0.64], [0.0, 0.56]])
+			for k in 5:
+				var x: float = (k - 2) * 0.24
+				var tall: float = 0.62 - absf(k - 2) * 0.13
+				_plate(PackedVector2Array([Vector2(x - 0.09, 0.6), Vector2(x - 0.12 + 0.05 * k, 0.6 + tall), Vector2(x + 0.02 * k, 0.72 + tall), Vector2(x + 0.09, 0.6)]), 0.03 * (k % 2), 0.05)
+			_plate(_star(8, 0.24, 0.08, Vector2(0, 1.66)), 0.0, 0.1)
 		"masters":        # the big one: a wheel with wings on a tall lidded foot
 			_lathe([[0.7, -0.86], [0.7, -0.76], [0.5, -0.68], [0.2, -0.5], [0.12, -0.28], [0.2, -0.2], [0.2, -0.12], [0.12, -0.04], [0.12, 0.1], [0.3, 0.2], [0.3, 0.26], [0.0, 0.26]])
 			_wheel(Vector2(0, 0.92), 0.62, 0.2)

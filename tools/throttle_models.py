@@ -520,28 +520,43 @@ def limbs():
         return np.maximum(d, box(P, (0, 0.03, -0.08), (0.056, 0.095, 0.062), 0.03))
     cup = solid(knee, (-0.09, -0.09, -0.11), (0.09, 0.14, 0.0), 0.0135, SECOND)
 
+    # the boot is two pieces: the shaft stays on the shin, the foot turns at the ankle (ANKLE in throttle_bikes.gd), so the
+    # toes can point where the pose needs them (owner 2026-12-27: "his feet are backwards")
+    AY = 0.40
+
     def boot(P):
         d = cap(P, (0, 0.155, 0.008), (0, 0.40, 0.012), 0.072, 0.054)
         d = melt(d, box(P, (0, 0.27, -0.028), (0.044, 0.115, 0.040), 0.02), 0.02)                    # shin plate
-        foot = box(P, (0, 0.425, -0.075), (0.050, 0.042, 0.135), 0.03)
-        d = melt(d, foot, 0.035)
-        d = melt(d, egg(P, (0, 0.415, -0.17), (0.049, 0.040, 0.052)), 0.012)
         return np.maximum(d, P[:, 1] - 0.456)
 
     def pb(V, N):
         s = np.full(len(V), BOOT)
         s[(V[:, 1] > 0.17) & (V[:, 1] < 0.385) & (V[:, 2] < -0.045)] = TRIM
-        s[(V[:, 2] < -0.168) & (V[:, 1] > 0.405)] = DARK
         s[V[:, 1] < 0.108] = DARK
         return s
-    shoe = solid(boot, (-0.09, 0.07, -0.23), (0.09, 0.46, 0.1), 0.0125, pb)
-    sole = solid(lambda P: box(P, (0, 0.460, -0.075), (0.052, 0.013, 0.150), 0.008), (-0.06, 0.44, -0.23), (0.06, 0.48, 0.09), 0.0135, DARK)
+    shoe = solid(boot, (-0.09, 0.07, -0.09), (0.09, 0.46, 0.1), 0.0125, pb)
     buckles = []
     for k in range(3):
         y = 0.19 + k * 0.068
         for s in (-1, 1):
             buckles.append(solid(lambda P, y=y, s=s: box(P, (s * 0.064, y, -0.012), (0.010, 0.012, 0.036), 0.005), (s * 0.064 - 0.012, y - 0.014, -0.05), (s * 0.064 + 0.012, y + 0.014, 0.03), 0.0095, METAL))
-    put("leg1", shin, cup, shoe, sole, *buckles)
+    put("leg1", shin, cup, shoe, *buckles)
+
+    # ---- the foot, from the ankle (origin): heel, a long square toe with a dark cap, a thick sole with a heel block
+    def foot(P):
+        d = egg(P, (0, 0.012, 0.012), (0.058, 0.050, 0.060))                                         # ankle and heel
+        d = melt(d, box(P, (0, 0.425 - AY, -0.085), (0.050, 0.040, 0.145), 0.03), 0.035)
+        d = melt(d, egg(P, (0, 0.415 - AY, -0.20), (0.050, 0.040, 0.056)), 0.012)
+        return np.maximum(d, P[:, 1] - (0.456 - AY))
+
+    def pf2(V, N):
+        s = np.full(len(V), BOOT)
+        s[(V[:, 2] < -0.19) & (V[:, 1] > 0.0)] = DARK
+        return s
+    toe = solid(foot, (-0.08, -0.06, -0.27), (0.08, 0.06, 0.09), 0.0125, pf2)
+    sole = solid(lambda P: box(P, (0, 0.462 - AY, -0.09), (0.053, 0.014, 0.165), 0.008), (-0.06, 0.04, -0.27), (0.06, 0.08, 0.09), 0.0135, DARK)
+    heel = solid(lambda P: box(P, (0, 0.480 - AY, 0.035), (0.050, 0.014, 0.040), 0.006), (-0.06, 0.06, -0.01), (0.06, 0.10, 0.08), 0.0135, DARK)
+    put("foot", toe, sole, heel)
 
 
 # ---------- the bike's plastics ----------

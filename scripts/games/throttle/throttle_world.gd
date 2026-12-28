@@ -616,7 +616,7 @@ func add_camera(bike_id: int, parent: Node = null) -> Camera3D:
 	cam.fov = 68.0
 	cam.far = 1400.0
 	(parent if parent != null else self).add_child(cam)
-	cams.append({"cam": cam, "bike": bike_id, "yaw": engine.bike(bike_id).a, "fov": 68.0, "orbit": 0.0, "shake": 0.0, "at": Vector3.ZERO})
+	cams.append({"cam": cam, "bike": bike_id, "yaw": engine.bike(bike_id).a, "fov": 68.0, "orbit": 0.0, "shake": 0.0, "at": Vector3.ZERO, "ease": 1.0})
 	_place_camera(cams[-1], 1.0, true)
 	return cam
 
@@ -642,8 +642,13 @@ func _place_camera(c: Dictionary, dt: float, snap: bool = false) -> void:
 		var want := p + Vector3(cos(ang) * 6.0, 2.3, sin(ang) * 6.0)
 		want.y = maxf(want.y, _floor_at(want) + 1.0)
 		cam.position = want if snap else cam.position.lerp(want, clampf(dt * 3.0, 0.0, 1.0))
-		cam.look_at(p + Vector3(0, 0.9, 0))
+		c.at = p + Vector3(0, 0.9, 0)          # or the view behind the bike begins by looking at wherever this was left
+		c.yaw = b.a
+		c.ease = 0.0
+		cam.look_at(c.at)
 		return
+	c.ease = minf(1.0, float(c.ease) + dt / 1.1) if not snap else 1.0      # swings in behind the bike, does not jump there
+	var quick_k := float(c.ease) * float(c.ease)
 	# it follows where the bike goes, not every wobble of where it points
 	var heading: float = b.vel.angle() if b.f > 6.0 else b.a
 	heading = lerp_angle(b.a, heading, 0.6)
@@ -665,10 +670,10 @@ func _place_camera(c: Dictionary, dt: float, snap: bool = false) -> void:
 		# most of the bike's own way first, or the camera falls metres behind at speed
 		cam.position += Vector3(b.vel.x, 0, b.vel.y) * dt * 0.85
 		c.at += Vector3(b.vel.x, 0, b.vel.y) * dt * 0.85
-		var flat := cam.position.lerp(want, clampf(dt * 10.0, 0.0, 1.0))
-		flat.y = lerpf(cam.position.y, want.y, clampf(dt * (4.5 if b.air else 7.0), 0.0, 1.0))
+		var flat := cam.position.lerp(want, clampf(dt * lerpf(2.6, 10.0, quick_k), 0.0, 1.0))
+		flat.y = lerpf(cam.position.y, want.y, clampf(dt * (4.5 if b.air else 7.0) * lerpf(0.4, 1.0, quick_k), 0.0, 1.0))
 		cam.position = flat
-		c.at = (c.at as Vector3).lerp(look, clampf(dt * 11.0, 0.0, 1.0))
+		c.at = (c.at as Vector3).lerp(look, clampf(dt * lerpf(3.0, 11.0, quick_k), 0.0, 1.0))
 	c.shake = move_toward(float(c.shake), 0.0, dt * 2.4)
 	var trouble: float = maxf(float(c.shake), maxf(b.wobble * 0.62, b.rattle * 0.46) if b.crash_t <= 0.0 else 0.0)      # losing it downhill, rocks
 	var k := trouble * trouble * 0.22
@@ -677,20 +682,33 @@ func _place_camera(c: Dictionary, dt: float, snap: bool = false) -> void:
 	c.fov = lerpf(float(c.fov), 62.0 + 9.0 * clampf(b.f / b.top, 0.0, 1.1) + (11.0 if b.boosting or b.kick_t > 0.3 else 0.0), clampf(dt * 4.0, 0.0, 1.0))
 	cam.fov = c.fov
 
-## A rival who rides between the camera and the bike it follows fades away: nobody may cover your own bike.
-func _clear_view() -> void:
+## A rival who rides between the camera and the bike it follows fades away: nobody may cover your own bike. Only one who
+## really is in the way (within arm's reach of the line from the lens to your bike) or about to fill the lens, and over a
+## moment, not at once: any rival within 4.6 m used to turn into a see-through ghost and back, which flickered through
+## every start and every overtake (owner 2026-12-28: "flashing of the players when the game started").
+func _clear_view(dt: float) -> void:
 	var cam: Camera3D = cams[0].cam
+	var mine = engine.bike(int(cams[0].bike))
+	var eye := cam.position
+	var line := Vector3(mine.pos.x, mine.y + 0.9, mine.pos.y) - eye
+	var far := maxf(line.length(), 0.1)
+	line /= far
 	for v in bikes:
 		if v.id == int(cams[0].bike):
-			v.fade(0.0)
+			v.fade(v.pulse if quality > 0 else 0.0)
 			continue
-		var to: Vector3 = v.position + Vector3(0, 0.9, 0) - cam.position
-		var deep := -to.dot(cam.global_basis.z)      # metres in front of the lens
-		var k := clampf((4.6 - deep) / 1.6, 0.0, 1.0) if deep > -1.5 else 0.0
+		var to: Vector3 = v.position + Vector3(0, 0.9, 0) - eye
+		var along := to.dot(line)
+		var off := (to - line * along).length()
+		var k := 0.0
+		if along > -1.0 and along < far - 1.2:
+			k = clampf((1.15 - off) / 0.5, 0.0, 1.0)                                 # in the way
+		k = maxf(k, clampf((2.2 - to.length()) / 0.7, 0.0, 1.0))      # at the lens
+		v.hide_k = move_toward(v.hide_k, k, dt * 5.0)
 		if quality == 0:      # the web's renderer cannot fade
-			v.visible = v.visible and k < 0.6
+			v.visible = v.visible and v.hide_k < 0.6
 		else:
-			v.fade(k)
+			v.fade(maxf(v.hide_k * 1.14, v.pulse))
 
 func _floor_at(p: Vector3) -> float:
 	return land.height(p.x, p.z) if land != null else -999.0
@@ -708,7 +726,10 @@ func update(dt: float) -> void:
 	for c in cams:
 		_place_camera(c, dt)
 	if cams.size() == 1:
-		_clear_view()
+		_clear_view(dt)
+	elif quality > 0:
+		for v in bikes:
+			v.fade(v.pulse)
 	light.update(dt)
 	if _air != null and is_instance_valid(_air) and not cams.is_empty():
 		var cam: Camera3D = cams[0].cam
@@ -768,24 +789,24 @@ class BikeView extends Node3D:
 		turnp.position.y = MID
 		add_child(turnp)
 		build()
-		dust = _puffs(20 if world.quality == 2 else 12, 0.95, 0.55, 2.5, 1.1)
+		dust = _puffs(26 if world.quality == 2 else 14, 1.05, 0.55, 2.7, 1.1)
 		spray = _puffs(18 if world.quality == 2 else 10, 0.5, 0.35, 1.2, -9.0)
 		spray.direction = Vector3(0, 1.0, 0.25)
 		spray.spread = 55.0
 		spray.initial_velocity_min = 3.0
 		spray.initial_velocity_max = 7.0
 		clods = CPUParticles3D.new()
-		clods.amount = 18 if world.quality == 2 else 10
-		clods.lifetime = 0.6
+		clods.amount = 30 if world.quality == 2 else 16      # a roost: many small lumps in an arc, not a few big ones
+		clods.lifetime = 0.7
 		clods.emitting = false
 		clods.local_coords = false
 		clods.direction = Vector3(0, 0.9, 1)
-		clods.spread = 20.0
-		clods.initial_velocity_min = 4.0
-		clods.initial_velocity_max = 9.5
+		clods.spread = 13.0
+		clods.initial_velocity_min = 5.0
+		clods.initial_velocity_max = 10.5
 		clods.gravity = Vector3(0, -17, 0)
-		clods.scale_amount_min = 0.35
-		clods.scale_amount_max = 1.5
+		clods.scale_amount_min = 0.3
+		clods.scale_amount_max = 1.05
 		clods.angle_min = -180.0
 		clods.angle_max = 180.0
 		clods.angular_velocity_min = -500.0
@@ -793,6 +814,7 @@ class BikeView extends Node3D:
 		clods.mesh = world._clod_mesh
 		clod_mat = StandardMaterial3D.new()
 		clod_mat.roughness = 1.0
+		clod_mat.emission_enabled = true           # seen from behind they are in their own shade: grey specks without it
 		clod_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER      # one that flies at the camera fades
 		clod_mat.distance_fade_min_distance = 1.6
 		clod_mat.distance_fade_max_distance = 3.2
@@ -821,13 +843,13 @@ class BikeView extends Node3D:
 			add_child(beam)
 		shadow = MeshInstance3D.new()
 		var pm := PlaneMesh.new()
-		pm.size = Vector2(1.25, 2.7)
+		pm.size = Vector2(1.5, 3.0)
 		shadow.mesh = pm
 		var sm := StandardMaterial3D.new()
 		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		sm.albedo_texture = world._blob
-		sm.albedo_color = Color(0, 0, 0, 0.75 if world.quality == 0 else 0.5)
+		sm.albedo_color = Color(0, 0, 0, 0.8 if world.quality == 0 else 0.66)
 		shadow.material_override = sm
 		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		shadow.top_level = true
@@ -943,7 +965,7 @@ class BikeView extends Node3D:
 		parts.torso = _piece(r.torso, rider, cloth)
 		parts.head = _piece(r.head, rider, world._car if not ghost else cloth)
 		for s in ["L", "R"]:
-			for q in ["arm0", "arm1", "leg0", "leg1"]:
+			for q in ["arm0", "arm1", "leg0", "leg1", "foot"]:
 				parts[q + s] = _piece(r[q], rider, cloth)
 		_trail(str(look.get("trail", "none")))
 		pose(0.0, 0.0, 0.0, 0.0, -1, 0.0, 1.0)
@@ -978,6 +1000,7 @@ class BikeView extends Node3D:
 			peg[k] = (peg[k] as Vector3).lerp(Vector3(s * 0.52, 0.36, -0.46), absf(out_foot))
 		var legs := 0.0              # how far the front of the legs (knees, toes) is turned: + face down, - lying on the back
 		var knees := 0.4             # how far the knees point outwards
+		var point := -1.0            # toes pointed in a trick: the ankle's angle (0 = square to the shin, 1.3 = in line with the leg)
 		match trick:
 			0:      # no hands: both arms thrown wide
 				hip += Vector3(0, 0.12, 0.05) * u
@@ -988,6 +1011,7 @@ class BikeView extends Node3D:
 				hip += Vector3(0, 0.18, 0.02) * u
 				fwd_tilt -= 0.12 * u
 				legs = -0.75 * u
+				point = 0.45
 				knees = lerpf(0.4, 2.6, u)            # the legs go round the outside of the arms
 				peg[0] = (peg[0] as Vector3).lerp(Vector3(-0.07, 1.36, -0.60), u)
 				peg[1] = (peg[1] as Vector3).lerp(Vector3(0.07, 1.36, -0.60), u)
@@ -995,6 +1019,7 @@ class BikeView extends Node3D:
 				hip = hip.lerp(Vector3(0, 1.72, 0.42), u)
 				fwd_tilt = lerpf(fwd_tilt, 1.38, u)
 				legs = 1.5 * u
+				point = 1.15             # flying: the toes trail behind, they do not hang down
 				peg[0] = (peg[0] as Vector3).lerp(Vector3(-0.2, 1.95, 1.28), u)
 				peg[1] = (peg[1] as Vector3).lerp(Vector3(0.2, 1.88, 1.28), u)
 			3:
@@ -1002,20 +1027,24 @@ class BikeView extends Node3D:
 			6:      # one leg swung right over to the other side
 				hip += Vector3(-0.16, 0.2, 0.04) * u
 				peg[1] = (peg[1] as Vector3).lerp(Vector3(-0.86, 1.12, -0.18), u)
+				point = 0.7
 			7:      # both feet off, legs straight out to the sides
 				hip += Vector3(0, 0.16, 0.05) * u
 				peg[0] = (peg[0] as Vector3).lerp(Vector3(-1.0, 1.22, 0.1), u)
 				peg[1] = (peg[1] as Vector3).lerp(Vector3(1.0, 1.22, 0.1), u)
+				point = 0.9
 			8:      # standing on the hands over the bars
 				hip = hip.lerp(Vector3(0, 2.12, -0.2), u)
 				fwd_tilt = lerpf(fwd_tilt, 2.75, u)
 				legs = 2.9 * u
+				point = 1.2
 				peg[0] = (peg[0] as Vector3).lerp(Vector3(-0.16, 2.96, 0.12), u)
 				peg[1] = (peg[1] as Vector3).lerp(Vector3(0.16, 2.9, 0.3), u)
 			9:      # the bike goes round under the rider: feet up out of its way
 				hip += Vector3(0, 0.34, 0.1) * u
 				peg[0] = (peg[0] as Vector3).lerp(Vector3(-0.3, 1.3, 0.34), u)
 				peg[1] = (peg[1] as Vector3).lerp(Vector3(0.3, 1.3, 0.34), u)
+				point = 0.5
 			10, 11, 12:
 				hip += Vector3(0, 0.02, 0.02) * u
 				fwd_tilt += 0.1 * u
@@ -1046,16 +1075,25 @@ class BikeView extends Node3D:
 			var h: Vector3 = hip + Vector3(s * 0.1, 0.0, -0.02)
 			var q := Bikes.joint(h, (peg[k] as Vector3) + Vector3(0, 0.05, 0.03), Bikes.LEG[0], Bikes.LEG[1], front * Vector3(s * knees, 0.55, -1.0))
 			parts["leg0" + n].transform = Bikes.along(h, q[0], front * Vector3(0, 0.4, -1))
-			parts["leg1" + n].transform = Bikes.along(q[0], q[1], front * Vector3(0, 0.2, -1))
+			var shin := Bikes.along(q[0], q[1], front * Vector3(0, 0.2, -1))
+			parts["leg1" + n].transform = shin
+			# the ankle: on the bike the sole lies level on the peg whatever the shin does; in a trick the toes point
+			var level := front * Vector3(0, -0.08, -1)
+			var bend := clampf(atan2(level.dot(shin.basis.y), -level.dot(shin.basis.z)), -0.7, 1.1)
+			if point >= 0.0:
+				bend = lerpf(bend, point, u)
+			parts["foot" + n].transform = shin * Transform3D(Basis(Vector3.RIGHT, bend), Vector3(0, Bikes.ANKLE, 0))
 
 	var _faded := 0.0
+	var hide_k := 0.0               # how far it is faded for standing in the camera's way
+	var pulse := 0.0                # how far it is faded because it has just been put back
 	## 0 solid .. 1 as good as gone.
 	func fade(k: float) -> void:
 		if absf(k - _faded) < 0.02 and (k > 0.0 or _faded == 0.0):
 			return
 		_faded = k
 		for c in find_children("*", "MeshInstance3D", true, false):
-			(c as GeometryInstance3D).transparency = k * 0.88
+			(c as GeometryInstance3D).transparency = minf(k * 0.88, 1.0)
 
 	func turn(dt: float) -> void:
 		if trail != null:
@@ -1174,7 +1212,7 @@ class BikeView extends Node3D:
 		# the shadow lies on the ground under it, smaller the higher it flies
 		var g := Tracks.ground(tr, b.s, b.d)
 		var high: float = maxf(b.y - g, 0.0)
-		shadow.global_transform = Transform3D(Basis(Vector3.UP, -b.a - PI / 2.0) * Basis(Vector3.RIGHT, atan(b.grade) if not b.air else 0.0) * Basis.from_scale(Vector3.ONE * clampf(1.0 - high * 0.07, 0.4, 1.0)), Vector3(b.pos.x, g + 0.07, b.pos.y))
+		shadow.global_transform = Transform3D(Basis(Vector3.UP, -b.a - PI / 2.0) * Basis(Vector3.RIGHT, atan(b.grade) if not b.air else 0.0) * Basis.from_scale(Vector3.ONE * clampf(1.0 - high * 0.07, 0.4, 1.0)), Vector3(b.pos.x, (g if b.air else maxf(g, b.y)) + 0.07, b.pos.y))
 		if beam != null:
 			beam.visible = not b.air and b.crash_t <= 0.0
 			beam.rotation.x = b.pitch
@@ -1183,12 +1221,13 @@ class BikeView extends Node3D:
 		var wetp: bool = b.surf == Tracks.WATER
 		var col: Color = world.dust_of(b.surf)
 		dust.emitting = down and moving and not wetp and b.surf != Tracks.MUD and (b.f > 9.0 or b.in_gas)
-		dust.color = Color(col, 0.85 if b.slide > 0.3 or b.rough or b.surf in [Tracks.SAND, Tracks.SNOW, Tracks.ASH] else 0.5)
+		dust.color = Color(col, 0.9 if b.slide > 0.3 or b.rough or b.surf in [Tracks.SAND, Tracks.SNOW, Tracks.ASH] else (0.72 if b.in_gas else 0.5))
 		if world.engine.t < 0.6 and world.engine.t > -3.0 and b.in_gas and b.f < 6.0:
 			dust.emitting = true
 		clods.emitting = down and moving and not wetp and b.surf != Tracks.ICE and (b.in_gas or b.slide > 0.3)
 		if clods.emitting:
-			clod_mat.albedo_color = col.darkened(0.32)
+			clod_mat.albedo_color = col.darkened(0.3)
+			clod_mat.emission = col.darkened(0.62)
 		spray.emitting = b.wet_t > 0.3 and moving and down
 		spray.color = Color("e4f4ff")
 		if trail != null:
@@ -1205,4 +1244,8 @@ class BikeView extends Node3D:
 				world.lay_skid(Vector3(q.x, b.y + 0.04, q.y), heading, atan(b.grade), gone_by + 0.1)
 				skid_from = b.pos
 		skidding = lay
-		turnp.visible = not (b.safe_t > 0.0 and b.crash_t <= 0.0 and fmod(world.clock * 7.0, 1.0) < 0.45 * clampf(b.safe_t, 0.2, 1.0))
+		# back on the trail after a crash: it comes and goes softly for a moment (nothing can hit it yet). Only then: a race
+		# taken up again made all six flash for four seconds (owner 2026-12-28: "a little flashing of the players").
+		var back: float = b.back_t if b.crash_t <= 0.0 else 0.0
+		pulse = (0.5 - 0.5 * cos(world.clock * 22.0)) * 0.62 * clampf(back * 1.6, 0.0, 1.0)
+		turnp.visible = not (world.quality == 0 and back > 0.0 and fmod(world.clock * 5.0, 1.0) < 0.3)      # the web's renderer cannot fade
