@@ -11385,7 +11385,7 @@
   },
   {
    "file": "games/road_rage/sfx/",
-   "what": "Road Rage car sounds: engine (idle, low, mid, high, throttle closed), tyre squeal, gravel, wind, nitro, backfires, bubble (15 files, all computed, no recordings)",
+   "what": "Road Rage car sounds: engine (idle, low, mid, high, throttle closed), tyre squeal, gravel, wind, nitro, backfires, bubble, the crowd cheering at the podium (16 files, all computed, no recordings)",
    "source": "made by code: tools/road_rage_sounds.py",
    "author": "Viral (self-made)",
    "licence": "own work",

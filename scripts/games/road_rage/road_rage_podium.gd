@@ -48,7 +48,24 @@ func start(p_game, p_ids: Array, p_title: String, p_word: String, cup: String, m
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build(cup, metal)
-	_chatter = SoundLib.loop(self, "ambient/crowd_chatter", 2.0)
+	_chatter = _cheer()
+
+## The crowd: Road Rage's own cheering, made by tools/road_rage_sounds.py. Until 2026-12-28 the library's
+## "ambient/crowd_chatter" played here, a recording of people talking in a bar (owner: "strange audio of people talking?").
+func _cheer() -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.bus = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
+	add_child(player)
+	var stream: AudioStream = game.audio._load("crowd_cheer", true) if game.audio != null else null
+	var settings = get_node_or_null("/root/Settings")
+	var extra = settings.group_db("game") if settings and settings.has_method("group_db") else 0.0
+	if stream == null or extra == null:        # an older pack's files, or sound effects switched off
+		return player
+	player.stream = stream
+	player.volume_db = -40.0
+	player.play()
+	create_tween().tween_property(player, "volume_db", -3.0 + float(extra), 0.5)
+	return player
 
 func _build(cup: String, metal: int) -> void:
 	var w = game.world

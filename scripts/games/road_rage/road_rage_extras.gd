@@ -44,6 +44,23 @@ func prepare(world) -> void:
 					if mid.distance_to(Vector2(c.pos[j].x, c.pos[j].z)) < float(c.half) + (1.5 if tr.edge == "grass" else 0.9):
 						gaps[at_i * 2 + (1 if s > 0.0 else 0)] = true
 
+## Is this point of the road's wall line inside the width of a shortcut's mouth? (owner 2026-12-28: "where they meet
+## the track, there's a gap there that needs to be filled in": the wall used to be left out by whole 2 m pieces of the
+## road, so beside the ramp it ended up to 3 m early and one looked through the corner into the dark under the street.)
+func in_mouth(p: Vector3) -> bool:
+	var q := Vector2(p.x, p.z)
+	var reach: float = float(w.track.limit) + 12.0
+	for c in w.track.cuts:
+		var lim: float = (float(c.half) - 0.1) * (float(c.half) - 0.1)
+		for j in int(c.n) - 1:
+			if int(c.m[j]) < 0 or absf(c.md[j]) > reach:
+				continue
+			var a := Vector2(c.pos[j].x, c.pos[j].z)
+			var b := Vector2(c.pos[j + 1].x, c.pos[j + 1].z)
+			if Geometry2D.get_closest_point_to_segment(q, a, b).distance_squared_to(q) < lim:
+				return true
+	return false
+
 func build() -> void:
 	for c in w.track.cuts:
 		_cut_road(c)

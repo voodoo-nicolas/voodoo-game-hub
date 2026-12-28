@@ -343,3 +343,15 @@ direction only (no names, logos or art of the games they come from).
 - **Tests**: `test_road_rage.gd -- --exits=a-b` (out of every shortcut across the road: moving again within 2.6 s, worst 1.5; nose at most
   0.35 m in) and `test_road_rage_mouths.gd -- --tracks=a-b` (is there ground, and no step, on a grid over every mouth; a minute for all).
   Pictures: `shot_road_rage.gd` specs `N:5:mouth0`, `N:5:mouthout0`. Run the first two after any change to `CUTS`.
+
+## Wall at a mouth, the podium's crowd (2026-12-28, owner: neon city "there's a gap there that needs to be filled in"; "strange audio of people talking?"; test v9.2)
+- **Wall beside a ramp** ("wall" edge: Neon Overpass, Skyline Dash, Midnight Express): the road's wall was left out by whole 2 m pieces
+  (`extras.gaps`), so it ended up to 3 m before the ramp's own fence began and one saw through the corner into the dark under the street.
+  In a gap piece `_build_road` now lays the wall in 25 cm bits and leaves out only those inside the ramp's width (`extras.in_mouth()`).
+  `gaps` itself is unchanged (billboards, spectators and lamps still keep clear by whole pieces). "grass" tracks: not changed, the land
+  lies behind their barrier.
+- **Podium sound**: `ambient/crowd_chatter` in the shared library is a recording of people talking in a bar: never use it for a cheering
+  crowd. The podium plays Road Rage's own `crowd_cheer` (`tools/road_rage_sounds.py crowd_cheer`: ninety drifting voices, claps,
+  whistles; computed, its own random numbers). Nobody has listened to it yet (measured only: loudness, loop seam, 250-4000 Hz).
+- `road_rage_sounds.py <name> ...` makes only the files named: a full run changes every file's bytes when the encoder was updated.
+- Pictures: `shot_road_rage.gd` specs `N:5:mouthnear0`, `N:5:mouthnearout0` = a mouth from close by and low (the file is named `mouth0`).

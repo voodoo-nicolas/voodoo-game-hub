@@ -929,6 +929,15 @@ func _build_road() -> void:
 					neon = Color("ffd23f")
 				if not gap:
 					quad(glow, w0 + Vector3(0, 1.1, 0), w1 + Vector3(0, 1.1, 0), w1 + Vector3(0, 1.35, 0), w0 + Vector3(0, 1.35, 0), neon)
+				else:
+					# a shortcut leaves here: the wall goes on right up to both sides of its ramp (in pieces of 25 cm)
+					for k in 8:
+						if extras.in_mouth(Tracks.at(track, i + (k + 0.5) / 8.0, s * (half + 0.3))):
+							continue
+						var p0 := Tracks.at(track, i + k / 8.0, s * (half + 0.3))
+						var p1 := Tracks.at(track, i + (k + 1) / 8.0, s * (half + 0.3))
+						quad(lit, p0, p1, p1 + Vector3(0, 1.1, 0), p0 + Vector3(0, 1.1, 0), Color("9a9da6") if day else Color("2a2d44"), inward)
+						quad(glow, p0 + Vector3(0, 1.1, 0), p1 + Vector3(0, 1.1, 0), p1 + Vector3(0, 1.35, 0), p0 + Vector3(0, 1.35, 0), neon)
 				if e0.y > 0.4 or e1.y > 0.4:   # the bridge: a skirt under the deck, a pillar now and then
 					quad(lit, w0, w1, w1 - Vector3(0, 1.0, 0), w0 - Vector3(0, 1.0, 0), Color("23263a"))
 					if i % 8 == 0 and e0.y > 2.5 and (day or absf(e0.y - 8.0) > 1.0) and _clear_of_cuts(Vector2(e0.x, e0.z), 6.5):
