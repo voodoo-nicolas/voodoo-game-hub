@@ -228,4 +228,11 @@ func _sea_depth(rows: Array, w: int, h: int) -> PackedFloat32Array:
 				queue.append(q)
 	for k in d.size():
 		d[k] = clampf((d[k] - 0.5) / 4.5, 0.0, 1.0)
+	# graphics pass 2026-12-28: the sea is deep at the rim of the map whatever lies near, so the open water
+	# the 3D view lays beyond the map (world3d.gd, the same deep colour) joins it without a line
+	for y in h:
+		for x in w:
+			if rows[y][x] == "~":
+				var rim := float(mini(mini(x, y), mini(w - 1 - x, h - 1 - y)))
+				d[y * w + x] = maxf(d[y * w + x], 1.0 - rim / 3.0)
 	return d

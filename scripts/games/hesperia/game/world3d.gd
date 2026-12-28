@@ -21,6 +21,7 @@ const People := preload("res://scripts/games/hesperia/game/people3d.gd")
 const Creatures := preload("res://scripts/games/hesperia/game/creatures3d.gd")
 const Guide := preload("res://scripts/games/hesperia/game/guide.gd")
 const MODELS := "res://games/hesperia/models/"
+const SHADERS := "res://games/hesperia/shaders/"   # graphics pass 2026-12-28: flame, water, roof, plaster, planks, grass
 const T := 16.0
 const S := 1.0 / 16.0          # metres per world px
 const RES := 2                 # land mesh vertices per tile
@@ -39,6 +40,12 @@ var _locks: Array = []         # Node3D bars over the boss room's door while the
 var _plates: Array = []        # [MeshInstance3D, flag]
 var _blocks: Array = []        # Node3D per push block, same order as area.blocks
 var _flames: Array = []        # MeshInstance3D flames that flicker
+var _pools: Array = []         # soft pools of light on floors and walls (torches, hearth, windows): [node, size, flickers]
+var _pool_mesh: QuadMesh
+var _pool_mats := {}
+var _flame_mesh: QuadMesh
+var _flame_mat: ShaderMaterial
+var _shade := Vector3.ZERO     # x..y = heights a wall's vertex colour runs over, z = how dark its foot is (0 = off)
 var _portal: MeshInstance3D
 var _lamp: OmniLight3D
 var cam: Camera3D
@@ -135,40 +142,77 @@ func _light() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	# env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	# graphics pass 2026-12-28: a film curve (bright plaster and sand keep their detail), bloom on fire, lamps
+	# and sunlit white, haze with distance, and soft contact shade where the PC renderer offers it
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 1.5
+	env.tonemap_exposure = 0.98
+	env.glow_enabled = true
+	env.glow_intensity = 0.32
+	env.glow_bloom = 0.02
+	env.glow_hdr_threshold = 1.3
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		env.ssao_enabled = true
+		env.ssao_radius = 0.7
+		env.ssao_intensity = 1.6
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_sun_scatter = 0.0
+	env.fog_sky_affect = 0.0
 	var sun := DirectionalLight3D.new()
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 34.0
+	sun.shadow_bias = 0.06
+	sun.shadow_blur = 1.4
 	if outdoor:
 		env.background_color = Color(0.10, 0.30, 0.46) if not area.marsh else Color(0.16, 0.22, 0.2)
 		sun.shadow_opacity = 0.6
-		env.ambient_light_color = Color(0.74, 0.80, 0.92)
-		env.ambient_light_energy = 0.9
-		sun.light_color = Color(1.0, 0.95, 0.84)
-		sun.light_energy = 0.9 if not area.marsh else 0.8
+		# env.ambient_light_color = Color(0.74, 0.80, 0.92)
+		# env.ambient_light_energy = 0.9
+		env.ambient_light_color = Color(0.66, 0.76, 0.95) if not area.marsh else Color(0.66, 0.78, 0.74)
+		env.ambient_light_energy = 0.74
+		sun.light_color = Color(1.0, 0.93, 0.78)
+		# sun.light_energy = 0.9 if not area.marsh else 0.8
+		sun.light_energy = 1.0 if not area.marsh else 0.85
 		sun.rotation_degrees = Vector3(-52.0, -38.0, 0.0)
-		sun.shadow_enabled = true
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-		sun.directional_shadow_max_distance = 34.0
-		sun.shadow_bias = 0.06
+		env.fog_light_color = Color(0.72, 0.86, 0.96) if not area.marsh else Color(0.62, 0.72, 0.62)
+		env.fog_density = 0.4 if not area.marsh else 0.5
+		env.fog_depth_begin = 17.0 if not area.marsh else 13.0
+		env.fog_depth_end = 46.0 if not area.marsh else 36.0
 	elif dungeon:
 		var dark: bool = bool(area.def.get("dark", false))
 		env.background_color = Color(0.02, 0.02, 0.03)
-		env.ambient_light_color = Color(0.62, 0.68, 0.85)
-		env.ambient_light_energy = 0.3 if dark else 1.0
-		sun.light_color = Color(0.85, 0.88, 1.0)
-		sun.light_energy = 0.15 if dark else 0.6
+		# env.ambient_light_color = Color(0.62, 0.68, 0.85)
+		# env.ambient_light_energy = 0.3 if dark else 1.0
+		env.ambient_light_color = Color(0.50, 0.58, 0.86)
+		env.ambient_light_energy = 0.28 if dark else 0.8
+		sun.light_color = Color(0.80, 0.86, 1.0)
+		sun.light_energy = 0.15 if dark else 0.55
 		sun.rotation_degrees = Vector3(-58.0, -24.0, 0.0)
+		sun.shadow_opacity = 0.75
 		_lamp = OmniLight3D.new()            # the hero's own light
-		_lamp.light_color = Color(1.0, 0.8, 0.55)
-		_lamp.light_energy = 3.0 if dark else 1.2
-		_lamp.omni_range = 6.0 if dark else 7.0
+		_lamp.light_color = Color(1.0, 0.78, 0.5)
+		# _lamp.light_energy = 3.0 if dark else 1.2
+		# _lamp.omni_range = 6.0 if dark else 7.0
+		_lamp.light_energy = 3.0 if dark else 1.7
+		_lamp.omni_range = 6.0 if dark else 8.0
 		add_child(_lamp)
+		env.fog_light_color = Color(0.03, 0.04, 0.08)
+		env.fog_density = 0.8
+		env.fog_depth_begin = 19.0
+		env.fog_depth_end = 34.0
 	else:
 		env.background_color = Color(0.05, 0.04, 0.05)
 		env.ambient_light_color = Color(1.0, 0.86, 0.68)
 		env.ambient_light_energy = 0.55
 		sun.light_color = Color(1.0, 0.9, 0.75)
-		sun.light_energy = 0.55
+		sun.light_energy = 0.6
 		sun.rotation_degrees = Vector3(-62.0, -20.0, 0.0)
+		sun.shadow_opacity = 0.55
+		env.fog_enabled = false
 	we.environment = env
 	add_child(we)
 	add_child(sun)
@@ -261,12 +305,72 @@ func _build_land() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(area.w + 120.0, area.h + 120.0)
 	far.mesh = pm
-	var fm := StandardMaterial3D.new()
-	fm.albedo_color = Color(0.08, 0.27, 0.42) if not area.marsh else Color(0.14, 0.2, 0.17)
-	fm.roughness = 1.0
+	# var fm := StandardMaterial3D.new()
+	# fm.albedo_color = Color(0.08, 0.27, 0.42) if not area.marsh else Color(0.14, 0.2, 0.17)
+	# fm.roughness = 1.0
+	# far.material_override = fm
+	# far.position = Vector3(area.w * 0.5, -0.45, area.h * 0.5)
+	# graphics pass 2026-12-28: moving water in the colour of the map's own deep sea, at its level, so the
+	# edge of the map no longer shows as a straight line across the sea
+	var fm := ShaderMaterial.new()
+	fm.shader = load(SHADERS + "water.gdshader")
+	if area.marsh:
+		fm.set_shader_parameter("deep", Color(0.17, 0.33, 0.33))
+		fm.set_shader_parameter("pale", Color(0.24, 0.42, 0.40))
+		fm.set_shader_parameter("lines", 0.5)
+	else:
+		fm.set_shader_parameter("deep", Color(0.055, 0.28, 0.60))
+		fm.set_shader_parameter("lines", 0.0)
+		fm.set_shader_parameter("patches", 0.04)
 	far.material_override = fm
-	far.position = Vector3(area.w * 0.5, -0.45, area.h * 0.5)
+	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	far.position = Vector3(area.w * 0.5, -0.3, area.h * 0.5)
 	add_child(far)
+	_build_tufts()
+
+## Tufts of grass standing on the open meadows: three blades each, all in one draw call, swaying (grass.gdshader).
+func _build_tufts() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for b in 5:
+		var a := TAU * b / 5.0 + 0.4
+		var foot := Vector3(cos(a), 0.0, sin(a)) * 0.045
+		var side := Vector3(-sin(a), 0.0, cos(a)) * 0.02
+		var tip := foot * 2.8 + Vector3(0.0, 0.15 + 0.03 * (b % 3), 0.0)
+		st.set_uv(Vector2(0, 0)); st.add_vertex(foot - side)
+		st.set_uv(Vector2(1, 0)); st.add_vertex(foot + side)
+		st.set_uv(Vector2(0.5, 1)); st.add_vertex(tip)
+	var blade := st.commit()
+	var gm := ShaderMaterial.new()
+	gm.shader = load(SHADERS + "grass.gdshader")
+	var list: Array = []
+	for y in area.h:
+		for x in area.w:
+			if area.rows[y][x] != "." or _near(x, y, ",~mM#=HD", 1):
+				continue
+			for k in 5:
+				if _h(x, y, 40 + k) < 0.25:
+					continue
+				var p := Vector2((x + _h(x, y, 50 + k)) * T, (y + _h(x, y, 60 + k)) * T)
+				var sc := 0.8 + _h(x, y, 70 + k) * 0.9
+				list.append([Transform3D(Basis(Vector3.UP, _h(x, y, 80 + k) * TAU).scaled(Vector3(sc, sc * (0.8 + _h(x, y, 90 + k) * 0.6), sc)), to3(p)), _h(x, y, 100 + k)])
+	if list.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = blade
+	mm.instance_count = list.size()
+	var c0 := Color(0.30, 0.56, 0.24) if not area.marsh else Color(0.30, 0.36, 0.18)
+	var c1 := Color(0.50, 0.72, 0.30) if not area.marsh else Color(0.46, 0.48, 0.24)
+	for i in list.size():
+		mm.set_instance_transform(i, list[i][0])
+		mm.set_instance_color(i, c0.lerp(c1, float(list[i][1])).srgb_to_linear())
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = gm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
 
 # ---------------------------------------------------------------- mesh helpers
 
@@ -275,9 +379,56 @@ func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, ua: V
 	if (b - a).cross(c - a).dot(n) > 0.0:
 		var tv := b; b = c; c = tv
 		var tu := ub; ub = uc; uc = tu
-	st.set_normal(n); st.set_uv(ua); st.add_vertex(a)
-	st.set_normal(n); st.set_uv(ub); st.add_vertex(b)
-	st.set_normal(n); st.set_uv(uc); st.add_vertex(c)
+	st.set_color(_vc(a.y)); st.set_normal(n); st.set_uv(ua); st.add_vertex(a)
+	st.set_color(_vc(b.y)); st.set_normal(n); st.set_uv(ub); st.add_vertex(b)
+	st.set_color(_vc(c.y)); st.set_normal(n); st.set_uv(uc); st.add_vertex(c)
+
+## Vertex colour of a wall point: white, or darker towards the wall's foot while `_shade` is set (the plaster
+## shader and `_mat(..., true)` multiply by it), so buildings sit on the ground.
+func _vc(y: float) -> Color:
+	if _shade.z <= 0.0 or _shade.y <= _shade.x:
+		return Color.WHITE
+	var k := lerpf(1.0 - _shade.z, 1.0, clampf((y - _shade.x) / (_shade.y - _shade.x), 0.0, 1.0))
+	return Color(k, k, k)
+
+func _plaster(col: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load(SHADERS + "plaster.gdshader")
+	m.set_shader_parameter("base", col)
+	return m
+
+func _shader_mat(file: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load(SHADERS + file)
+	return m
+
+## A soft pool of light: on the floor (flat) or on a wall facing south (upright). Additive, no real light:
+## the phone renderer lights a mesh with 8 lamps at most, and a cave has more torches than that.
+func _pool(pos: Vector3, size: float, col: Color, upright := false, flickers := true) -> void:
+	if _pool_mesh == null:
+		_pool_mesh = QuadMesh.new()
+		_pool_mesh.size = Vector2(1, 1)
+		_pool_mesh.orientation = PlaneMesh.FACE_Y
+	var key := col.to_html()
+	if not _pool_mats.has(key):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.albedo_color = col
+		m.albedo_texture = _blob()
+		m.disable_fog = true
+		_pool_mats[key] = m
+	var mi := MeshInstance3D.new()
+	mi.mesh = _pool_mesh
+	mi.material_override = _pool_mats[key]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = pos
+	if upright:
+		mi.rotation.x = PI * 0.5
+	mi.scale = Vector3(size, 1.0, size)
+	add_child(mi)
+	_pools.append([mi, size, flickers])
 
 ## Quad a-b-c-d (around its edge), uv rect mapped a=(0,0) b=(1,0) c=(1,1) d=(0,1).
 func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, uv := Rect2(0, 0, 1, 1)) -> void:
@@ -297,9 +448,10 @@ func _box(st: SurfaceTool, lo: Vector3, hi: Vector3, tile: float = 1.0) -> void:
 	_quad(st, Vector3(lo.x, hi.y, lo.z), Vector3(lo.x, hi.y, hi.z), Vector3(lo.x, lo.y, hi.z), Vector3(lo.x, lo.y, lo.z), Vector3(-1, 0, 0), Rect2(0, 0, sz, sy))
 	_quad(st, Vector3(lo.x, hi.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3(hi.x, hi.y, hi.z), Vector3(lo.x, hi.y, hi.z), Vector3(0, 1, 0), Rect2(0, 0, sx, sz))
 
-func _mat(col: Color, tex: Texture2D = null, glow: float = 0.0) -> StandardMaterial3D:
+func _mat(col: Color, tex: Texture2D = null, glow: float = 0.0, shaded := false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
+	m.vertex_color_use_as_albedo = shaded      # walls built while `_shade` is set are darker at the foot
 	m.roughness = 1.0
 	m.metallic_specular = 0.0
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -355,14 +507,23 @@ func _house_rects() -> Array:
 	return out
 
 func _build_houses() -> void:
+	# graphics pass 2026-12-28 (owner: "make the graphics better"): whitewashed island houses. Mottled plaster
+	# that darkens at its foot, a stone footing, clay pantiles with eave boards and ridge caps, a blue plank
+	# door with a step and a lamp, dark windows with blue shutters and a flower box. The old plain build
+	# (pixel roof picture, door picture, yellow window quads) is in git history: pack v17.
 	var plaster := _new_st()
 	var roof := _new_st()
 	var wood := _new_st()
-	var door := _new_st()
 	var glow := _new_st()
 	var blue := _new_st()
 	var dark := _new_st()
 	var rock := _new_st()
+	var stone := _new_st()
+	var clay := _new_st()
+	var pane := _new_st()
+	var leaf := _new_st()
+	var bloom := _new_st()
+	var brass := _new_st()
 	for r: Rect2i in _house_rects():
 		if r.size == Vector2i(1, 1) and _tile(r.position.x - 1, r.position.y) == "#" and _tile(r.position.x + 1, r.position.y) == "#":
 			var mx := float(r.position.x) + 0.5
@@ -383,10 +544,12 @@ func _build_houses() -> void:
 		# var top := y0 + WALL_H
 		var top := y0 + HOUSE_H     # 2026-12-27 (owner: people looked huge beside the houses): taller houses, doors a head above the hero
 		var hs := HOUSE_H / 2.5      # door and window heights were written for 2.5 m walls
+		_shade = Vector3(y0, top, 0.3)
 		_box(plaster, Vector3(x0, y0, z0), Vector3(x1, top, z1))
-		_box(wood, Vector3(x0 - 0.03, y0, z0 - 0.03), Vector3(x1 + 0.03, y0 + 0.28, z1 + 0.03))     # dark footing
+		_shade = Vector3.ZERO
+		_box(stone, Vector3(x0 - 0.05, y0, z0 - 0.05), Vector3(x1 + 0.05, y0 + 0.36, z1 + 0.05))     # stone footing
 		# gable roof, ridge east-west
-		var ov := 0.28
+		var ov := 0.32
 		var zc := (z0 + z1) * 0.5
 		var ridge := top + maxf(0.9, (z1 - z0) * 0.34)
 		var eave := top - 0.12
@@ -398,38 +561,78 @@ func _build_houses() -> void:
 		for gx in [x0, x1]:                                                  # plaster gable ends
 			var n := Vector3(-1 if gx == x0 else 1, 0, 0)
 			_tri(plaster, Vector3(gx, top, z0), Vector3(gx, top, z1), Vector3(gx, ridge - 0.06, zc), n, Vector2.ZERO, Vector2(1, 0), Vector2(0.5, 1))
-		_box(wood, Vector3(x0 - ov, ridge - 0.05, zc - 0.07), Vector3(x1 + ov, ridge + 0.08, zc + 0.07))   # ridge beam
+		_box(clay, Vector3(x0 - ov - 0.02, ridge - 0.05, zc - 0.11), Vector3(x1 + ov + 0.02, ridge + 0.09, zc + 0.11))   # ridge caps
+		_box(wood, Vector3(x0 - ov, eave - 0.13, z1 + ov - 0.08), Vector3(x1 + ov, eave + 0.0, z1 + ov + 0.02))     # eave boards: the roof has an edge
+		_box(wood, Vector3(x0 - ov, eave - 0.13, z0 - ov - 0.02), Vector3(x1 + ov, eave + 0.0, z0 - ov + 0.08))
+		for bx in range(int(ceil(x0)), int(floor(x1)) + 1):                                              # rafter ends under the front eave
+			_box(wood, Vector3(bx - 0.05, eave - 0.2, z1 - 0.02), Vector3(bx + 0.05, eave - 0.08, z1 + ov - 0.06))
 		_box(plaster, Vector3(x0 + 0.9, top, zc - 0.65), Vector3(x0 + 1.25, ridge + 0.3, zc - 0.3))        # chimney
-		# south front: door art on the D tiles, shuttered lit windows on the wall tiles
+		_box(stone, Vector3(x0 + 0.84, ridge + 0.3, zc - 0.71), Vector3(x0 + 1.31, ridge + 0.4, zc - 0.24))
+		_box(dark, Vector3(x0 + 0.95, ridge + 0.4, zc - 0.6), Vector3(x0 + 1.2, ridge + 0.41, zc - 0.35))
+		# south front: a plank door on the D tiles, shuttered windows on the wall tiles
 		var fz := z1 + 0.012
 		var by := r.end.y - 1
 		for tx in range(r.position.x, r.end.x):
 			var c: String = area.rows[by][tx]
 			var cx := float(tx) + 0.5
 			if c == "D":
-				_quad(door, Vector3(cx - 0.42, y0 + 1.55 * hs, fz), Vector3(cx + 0.42, y0 + 1.55 * hs, fz), Vector3(cx + 0.42, y0 + 0.1 * hs, fz), Vector3(cx - 0.42, y0 + 0.1 * hs, fz), Vector3(0, 0, 1))
-				_box(wood, Vector3(cx - 0.52, y0 + 0.1 * hs, z1), Vector3(cx - 0.42, y0 + 2.05 * hs, z1 + 0.06))
-				_box(wood, Vector3(cx + 0.42, y0 + 0.1 * hs, z1), Vector3(cx + 0.52, y0 + 2.05 * hs, z1 + 0.06))
-				_box(wood, Vector3(cx - 0.52, y0 + 1.55 * hs, z1), Vector3(cx + 0.52, y0 + 1.65 * hs, z1 + 0.06))
-				_box(wood, Vector3(cx - 0.52, y0 + 1.97 * hs, z1), Vector3(cx + 0.52, y0 + 2.05 * hs, z1 + 0.06))
-				_quad(glow, Vector3(cx - 0.42, y0 + 1.97 * hs, fz), Vector3(cx + 0.42, y0 + 1.97 * hs, fz), Vector3(cx + 0.42, y0 + 1.65 * hs, fz), Vector3(cx - 0.42, y0 + 1.65 * hs, fz), Vector3(0, 0, 1))
+				var d0 := y0 + 0.1 * hs
+				var d1 := y0 + 1.55 * hs
+				_box(wood, Vector3(cx - 0.42, d0, z1 - 0.02), Vector3(cx + 0.42, d1, z1 + 0.03))          # the door leaf
+				for o in [-0.21, 0.0, 0.21]:
+					_box(dark, Vector3(cx + o - 0.012, d0 + 0.03, z1 + 0.03), Vector3(cx + o + 0.012, d1 - 0.03, z1 + 0.036))
+				for hy in [d0 + 0.3, d1 - 0.3]:
+					_box(dark, Vector3(cx - 0.4, hy - 0.04, z1 + 0.03), Vector3(cx + 0.4, hy + 0.04, z1 + 0.045))   # iron straps
+				_box(brass, Vector3(cx + 0.27, (d0 + d1) * 0.5 - 0.05, z1 + 0.03), Vector3(cx + 0.34, (d0 + d1) * 0.5 + 0.05, z1 + 0.09))
+				_box(blue, Vector3(cx - 0.54, d0, z1), Vector3(cx - 0.42, y0 + 2.05 * hs, z1 + 0.07))        # blue frame
+				_box(blue, Vector3(cx + 0.42, d0, z1), Vector3(cx + 0.54, y0 + 2.05 * hs, z1 + 0.07))
+				_box(blue, Vector3(cx - 0.54, d1, z1), Vector3(cx + 0.54, y0 + 1.65 * hs, z1 + 0.07))
+				_box(blue, Vector3(cx - 0.54, y0 + 1.97 * hs, z1), Vector3(cx + 0.54, y0 + 2.05 * hs, z1 + 0.07))
+				_quad(pane, Vector3(cx - 0.42, y0 + 1.97 * hs, fz), Vector3(cx + 0.42, y0 + 1.97 * hs, fz), Vector3(cx + 0.42, y0 + 1.65 * hs, fz), Vector3(cx - 0.42, y0 + 1.65 * hs, fz), Vector3(0, 0, 1))
+				_box(stone, Vector3(cx - 0.66, y0, z1), Vector3(cx + 0.66, y0 + 0.2, z1 + 0.42))             # door step
+				var lx := cx + 0.78 if cx + 0.95 < x1 else cx - 0.78                                         # a lamp beside the door
+				_box(dark, Vector3(lx - 0.03, y0 + 1.72 * hs, z1), Vector3(lx + 0.03, y0 + 1.76 * hs, z1 + 0.2))
+				_box(dark, Vector3(lx - 0.08, y0 + 1.68 * hs, z1 + 0.1), Vector3(lx + 0.08, y0 + 1.71 * hs, z1 + 0.26))
+				_box(glow, Vector3(lx - 0.06, y0 + 1.5 * hs, z1 + 0.12), Vector3(lx + 0.06, y0 + 1.68 * hs, z1 + 0.24))
+				_box(dark, Vector3(lx - 0.07, y0 + 1.47 * hs, z1 + 0.11), Vector3(lx + 0.07, y0 + 1.5 * hs, z1 + 0.25))
 			elif (tx + by) % 3 == 1:
-				_quad(glow, Vector3(cx - 0.22, y0 + 1.75 * hs, fz), Vector3(cx + 0.22, y0 + 1.75 * hs, fz), Vector3(cx + 0.22, y0 + 1.05 * hs, fz), Vector3(cx - 0.22, y0 + 1.05 * hs, fz), Vector3(0, 0, 1))
-				_box(wood, Vector3(cx - 0.03, y0 + 1.05 * hs, z1), Vector3(cx + 0.03, y0 + 1.75 * hs, z1 + 0.03))
-				_box(wood, Vector3(cx - 0.3, y0 + 0.97 * hs, z1), Vector3(cx + 0.3, y0 + 1.05 * hs, z1 + 0.1))
-				_box(blue, Vector3(cx - 0.46, y0 + 1.03 * hs, z1), Vector3(cx - 0.24, y0 + 1.77 * hs, z1 + 0.05))
-				_box(blue, Vector3(cx + 0.24, y0 + 1.03 * hs, z1), Vector3(cx + 0.46, y0 + 1.77 * hs, z1 + 0.05))
-	_commit(dark, _mat(Color(0.03, 0.03, 0.05)), false)
+				var w0 := y0 + 1.05 * hs
+				var w1 := y0 + 1.75 * hs
+				_quad(pane, Vector3(cx - 0.22, w1, fz), Vector3(cx + 0.22, w1, fz), Vector3(cx + 0.22, w0, fz), Vector3(cx - 0.22, w0, fz), Vector3(0, 0, 1))
+				_box(blue, Vector3(cx - 0.02, w0, z1), Vector3(cx + 0.02, w1, z1 + 0.03))                    # glazing bars
+				_box(blue, Vector3(cx - 0.22, (w0 + w1) * 0.5 - 0.02, z1), Vector3(cx + 0.22, (w0 + w1) * 0.5 + 0.02, z1 + 0.03))
+				_box(blue, Vector3(cx - 0.25, w1, z1), Vector3(cx + 0.25, w1 + 0.05, z1 + 0.05))
+				_box(stone, Vector3(cx - 0.3, w0 - 0.07, z1), Vector3(cx + 0.3, w0, z1 + 0.1))                 # sill
+				_box(blue, Vector3(cx - 0.48, w0 - 0.02, z1), Vector3(cx - 0.25, w1 + 0.02, z1 + 0.05))      # open shutters
+				_box(blue, Vector3(cx + 0.25, w0 - 0.02, z1), Vector3(cx + 0.48, w1 + 0.02, z1 + 0.05))
+				for sx in [-0.365, 0.365]:
+					_box(dark, Vector3(cx + sx - 0.09, (w0 + w1) * 0.5 - 0.012, z1 + 0.05), Vector3(cx + sx + 0.09, (w0 + w1) * 0.5 + 0.012, z1 + 0.056))
+				# flower box under the window
+				_box(wood, Vector3(cx - 0.32, w0 - 0.27, z1), Vector3(cx + 0.32, w0 - 0.09, z1 + 0.2))
+				_box(leaf, Vector3(cx - 0.3, w0 - 0.09, z1 + 0.01), Vector3(cx + 0.3, w0 + 0.02, z1 + 0.19))
+				for f in 4:
+					var fx := cx - 0.23 + 0.155 * f
+					var fy := w0 + 0.02 + 0.04 * _h(tx, by, 20 + f)
+					_box(bloom if (tx + f) % 2 == 0 else glow, Vector3(fx - 0.05, fy - 0.02, z1 + 0.06), Vector3(fx + 0.05, fy + 0.07, z1 + 0.16))
+	_commit(dark, _mat(Color(0.05, 0.05, 0.07)), false)
 	_commit(rock, _mat(Color(0.47, 0.44, 0.40)))
-	_commit(plaster, _mat(Color(0.90, 0.85, 0.72)))
-	var rm := _mat(Color.WHITE, area._roof())
-	rm.texture_repeat = true
-	_commit(roof, rm)
+	# _commit(plaster, _mat(Color(0.90, 0.85, 0.72)))
+	_commit(plaster, _plaster(Color(0.95, 0.92, 0.84)))
+	# var rm := _mat(Color.WHITE, area._roof())
+	# rm.texture_repeat = true
+	# _commit(roof, rm)
+	_commit(roof, _shader_mat("roof.gdshader"))
+	_commit(clay, _mat(Color(0.74, 0.38, 0.24)))
+	_commit(stone, _mat(Color(0.66, 0.62, 0.56)))
 	_commit(wood, _mat(Color(0.40, 0.27, 0.16)))
-	var dm := _mat(Color.WHITE, Art.tex("tile_door"))
-	_commit(door, dm, false)
-	_commit(glow, _mat(Color(1.0, 0.76, 0.36), null, 1.3), false)
-	_commit(blue, _mat(Color(0.28, 0.44, 0.62)))
+	# var dm := _mat(Color.WHITE, Art.tex("tile_door"))
+	# _commit(door, dm, false)
+	_commit(pane, _mat(Color(0.13, 0.17, 0.25)), false)
+	_commit(glow, _mat(Color(1.0, 0.78, 0.36), null, 1.6), false)
+	_commit(blue, _mat(Color(0.20, 0.42, 0.68)))
+	_commit(leaf, _mat(Color(0.25, 0.50, 0.22)), false)
+	_commit(bloom, _mat(Color(0.90, 0.25, 0.32)), false)
+	_commit(brass, _mat(Color(0.80, 0.62, 0.25)), false)
 
 # ---------------------------------------------------------------- trees, rocks, boards
 
@@ -485,19 +688,51 @@ func _build_boards() -> void:
 			if _tile(x + 1, y) != "=":
 				_quad(deck, Vector3(x + 1, top, y + 1), Vector3(x + 1, top, y), Vector3(x + 1, top - 0.22, y), Vector3(x + 1, top - 0.22, y + 1), Vector3(1, 0, 0), Rect2(u.position, Vector2(0.25, 0.06)))
 	if any:
-		_commit(deck, _mat(Color.WHITE, area._planks()))
+		# _commit(deck, _mat(Color.WHITE, area._planks()))
+		_commit(deck, _shader_mat("planks.gdshader"))
 
 # ---------------------------------------------------------------- rooms (inn, shop)
 
+func _room_floor(x: int, y: int) -> bool:
+	return x >= 0 and y >= 0 and x < area.w and y < area.h and not "#H".contains(area.rows[y][x])
+
 func _build_room() -> void:
+	# graphics pass 2026-12-28: the wall nearest the camera is built low (it used to hide a third of the
+	# floor), walls get a timber top and a skirting, daylight windows in the far wall, a fire in the hearth
 	var floor_st := _new_st()
 	var wall := _new_st()
 	var dark := _new_st()
+	var cap := _new_st()
+	var sky := _new_st()
+	var frame := _new_st()
+	var taken := {}                                  # tiles in front of the far wall that furniture stands on
+	for pr in area.def.get("props", []):
+		if ["shelf", "hearth", "bed", "counter"].has(String(pr["k"])):
+			for xx in range(int(pr["x"]), int(pr["x"]) + int(pr.get("w", 1))):
+				for yy in range(int(pr["y"]), int(pr["y"]) + int(pr.get("h", 1))):
+					taken[Vector2i(xx, yy)] = true
 	for y in area.h:
 		for x in area.w:
 			var c: String = area.rows[y][x]
 			if "#H".contains(c):
-				_box(wall, Vector3(x, 0, y), Vector3(x + 1, 1.7, y + 1))
+				# _box(wall, Vector3(x, 0, y), Vector3(x + 1, 1.7, y + 1))
+				var low: bool = _room_floor(x, y - 1) or _room_floor(x, y - 2)
+				var wh := 0.55 if low else 1.9
+				_shade = Vector3(0.0, wh, 0.32)
+				_box(wall, Vector3(x, 0, y), Vector3(x + 1, wh, y + 1))
+				_shade = Vector3.ZERO
+				if not low:
+					_box(cap, Vector3(x - 0.03, wh, y - 0.03), Vector3(x + 1.03, wh + 0.1, y + 1.03))
+				if not low and _room_floor(x, y + 1):
+					_box(cap, Vector3(x, 0.0, y + 1.0), Vector3(x + 1, 0.16, y + 1.04))                  # skirting
+					if x % 3 == 1 and not taken.has(Vector2i(x, y + 1)):
+						var wz: float = y + 1.0
+						_box(frame, Vector3(x + 0.12, 0.84, wz), Vector3(x + 0.88, 1.6, wz + 0.04))
+						_quad(sky, Vector3(x + 0.18, 1.54, wz + 0.045), Vector3(x + 0.82, 1.54, wz + 0.045), Vector3(x + 0.82, 0.9, wz + 0.045), Vector3(x + 0.18, 0.9, wz + 0.045), Vector3(0, 0, 1))
+						_box(frame, Vector3(x + 0.48, 0.9, wz + 0.04), Vector3(x + 0.52, 1.54, wz + 0.06))
+						_box(frame, Vector3(x + 0.18, 1.2, wz + 0.04), Vector3(x + 0.82, 1.24, wz + 0.06))
+						_box(frame, Vector3(x + 0.08, 0.78, wz), Vector3(x + 0.92, 0.84, wz + 0.1))
+						_pool(Vector3(x + 0.5, 0.02, wz + 1.25), 2.3, Color(1.0, 0.95, 0.8, 0.14), false, false)   # daylight on the floor
 			else:
 				_quad(floor_st, Vector3(x, 0, y), Vector3(x + 1, 0, y), Vector3(x + 1, 0, y + 1), Vector3(x, 0, y + 1), Vector3.UP)
 				if c == "D":
@@ -505,7 +740,11 @@ func _build_room() -> void:
 	_commit(floor_st, _mat(Color(1.0, 0.84, 0.66), Art.tex("tile_floor")))
 	# (2026-12-12: the dungeon wall picture made the inn a dark brick box; homes and shops get warm plaster)
 	# var wt := Art.tex("tile_dwall")
-	_commit(wall, _mat(Color(0.86, 0.79, 0.66)))
+	# _commit(wall, _mat(Color(0.86, 0.79, 0.66)))
+	_commit(wall, _plaster(Color(0.90, 0.83, 0.70)))
+	_commit(cap, _mat(Color(0.40, 0.31, 0.23)))
+	_commit(frame, _mat(Color(0.33, 0.22, 0.14)))
+	_commit(sky, _mat(Color(0.78, 0.90, 1.0), null, 1.5), false)
 	_commit(dark, _mat(Color(0.35, 0.24, 0.15)))
 	for pr in area.def.get("props", []):
 		if String(pr["k"]) == "hearth":
@@ -537,16 +776,24 @@ func _wall_run(a: float, n: int, fixed: float, yaw: float) -> void:
 		k += 2 if wide else 1
 
 func _flame(pos: Vector3, size: float) -> void:
+	# graphics pass 2026-12-28: a flame drawn by flame.gdshader on a quad that faces the camera (was an orange ball)
+	if _flame_mesh == null:
+		_flame_mesh = QuadMesh.new()
+		_flame_mesh.size = Vector2(2.6, 2.0)
+		_flame_mesh.center_offset = Vector3(0.0, 0.6, 0.0)
+		_flame_mat = _shader_mat("flame.gdshader")
 	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.5
-	sm.height = 1.0
-	sm.radial_segments = 8
-	sm.rings = 4
-	mi.mesh = sm
-	var m := _mat(Color(1.0, 0.62, 0.18), null, 2.2)
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mi.material_override = m
+	# var sm := SphereMesh.new()
+	# sm.radius = 0.5
+	# sm.height = 1.0
+	# sm.radial_segments = 8
+	# sm.rings = 4
+	# mi.mesh = sm
+	# var m := _mat(Color(1.0, 0.62, 0.18), null, 2.2)
+	# m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# mi.material_override = m
+	mi.mesh = _flame_mesh
+	mi.material_override = _flame_mat
 	mi.position = pos
 	mi.scale = Vector3(size * 0.7, size, size * 0.7)
 	mi.set_meta("size", size)
@@ -559,6 +806,7 @@ func _build_dungeon() -> void:
 	var has_floor: bool = not (_model("dungeon/Floor_Modular")["parts"] as Array).is_empty()
 	var stone := _new_st()
 	var low := _new_st()
+	var cap := _new_st()
 	var water := _new_st()
 	var deck := _new_st()
 	var plain := _new_st()
@@ -567,7 +815,10 @@ func _build_dungeon() -> void:
 			var c: String = area.rows[y][x]
 			if c == "#":
 				if _low(x, y):
+					_shade = Vector3(0.0, 0.55, 0.4)
 					_box(low, Vector3(x, 0, y), Vector3(x + 1, 0.55, y + 1))
+					_shade = Vector3.ZERO
+					_box(cap, Vector3(x - 0.03, 0.55, y - 0.03), Vector3(x + 1.03, 0.63, y + 1.03))     # a paler coping stone
 				else:
 					_box(stone, Vector3(x, 0, y), Vector3(x + 1, 2.0, y + 1))
 			elif c == "m" or c == "~":
@@ -611,7 +862,10 @@ func _build_dungeon() -> void:
 						var tx := x + i
 						if tx % 4 == 2:
 							_put_xf("dungeon/Torch", Transform3D(Basis().scaled(Vector3.ONE * 0.8), Vector3(tx + 0.5, 1.15, y + 1.0 + 0.22)))
-							_flame(Vector3(tx + 0.5, 1.82, y + 1.0 + 0.2), 0.22)
+							# _flame(Vector3(tx + 0.5, 1.82, y + 1.0 + 0.2), 0.22)
+							_flame(Vector3(tx + 0.5, 1.82, y + 1.0 + 0.2), 0.3)
+							_pool(Vector3(tx + 0.5, 1.75, y + 1.0 + 0.16), 2.6, Color(1.0, 0.55, 0.2, 0.3), true)      # the wall behind the torch
+							_pool(Vector3(tx + 0.5, 0.03, y + 1.0 + 1.3), 3.4, Color(1.0, 0.58, 0.25, 0.14))           # and the floor under it
 						elif tx % 8 == 4:
 							_put_xf("dungeon/Banner_wall", Transform3D(Basis().scaled(Vector3.ONE * 0.5), Vector3(tx + 0.5, 1.9, y + 1.0 + 0.28)))
 				x += maxi(n, 1)
@@ -630,10 +884,20 @@ func _build_dungeon() -> void:
 		if int(d["y"]) == 0:
 			_put_xf("dungeon/Arch", Transform3D(Basis().scaled(Vector3.ONE * 0.5), Vector3(float(d["x"]) + 0.5, 0.0, 0.76)))
 	_commit(stone, _mat(Color(0.17, 0.15, 0.15)))
-	_commit(low, _mat(Color(0.36, 0.29, 0.22)))
-	var wm := _mat(Color(0.05, 0.2, 0.24), null, 0.25)
+	# _commit(low, _mat(Color(0.36, 0.29, 0.22)))
+	_commit(low, _mat(Color(0.12, 0.12, 0.155), null, 0.0, true))       # was brown: the same cool stone as the cave, darker at its foot
+	_commit(cap, _mat(Color(0.17, 0.17, 0.215)))
+	# var wm := _mat(Color(0.05, 0.2, 0.24), null, 0.25)
+	var wm := _shader_mat("water.gdshader")
+	wm.set_shader_parameter("deep", Color(0.03, 0.17, 0.24))
+	wm.set_shader_parameter("pale", Color(0.10, 0.42, 0.46))
+	wm.set_shader_parameter("glow", 0.2)
+	wm.set_shader_parameter("lines", 0.22)
+	wm.set_shader_parameter("patches", 0.2)
+	wm.set_shader_parameter("size", 2.2)
 	_commit(water, wm, false)
-	_commit(deck, _mat(Color.WHITE, area._planks()), false)
+	# _commit(deck, _mat(Color.WHITE, area._planks()), false)
+	_commit(deck, _shader_mat("planks.gdshader"), false)
 	_commit(plain, _mat(Color(0.3, 0.3, 0.33)))
 	# pieces that change while you play
 	for g in area.def.get("gates", []):
@@ -666,6 +930,7 @@ func _build_props() -> void:
 	var misc := _new_st()
 	var stone := _new_st()
 	var rug := _new_st()
+	var soot := _new_st()
 	for pr in area.def.get("props", []):
 		var k := String(pr["k"])
 		var pw := float(pr.get("w", 1))
@@ -702,6 +967,11 @@ func _build_props() -> void:
 			"hearth":
 				_box(stone, Vector3(x + 0.1, c.y, y + 0.05), Vector3(x + pw - 0.1, c.y + 1.3, y + 0.55))
 				_put("Cauldron", c + Vector3(0, 0, 0.35), 0.0, Vector3(0.7, 0, 0))
+				# graphics pass 2026-12-28: a mantel, a dark firebox and a fire under the pot
+				_box(stone, Vector3(x + 0.02, c.y + 1.3, y + 0.02), Vector3(x + pw - 0.02, c.y + 1.42, y + 0.63))
+				_box(soot, Vector3(c.x - 0.55, c.y, y + 0.55), Vector3(c.x + 0.55, c.y + 0.85, y + 0.56))
+				_flame(Vector3(c.x, c.y + 0.22, y + 0.72), 0.5)
+				_pool(Vector3(c.x, 0.03, y + 1.7), 4.2, Color(1.0, 0.55, 0.22, 0.26))
 			"well":
 				for i in 10:
 					var a0 := TAU * i / 10.0
@@ -719,7 +989,9 @@ func _build_props() -> void:
 				_box(misc, Vector3(x, c.y + 0.5, y + 0.47), Vector3(x + pw, c.y + 0.58, y + 0.53))
 			"brazier":
 				_put("dungeon/Woodfire", c, x, Vector3(0.75, 0, 0))
-				_flame(c + Vector3(0, 0.55, 0), 0.4)
+				# _flame(c + Vector3(0, 0.55, 0), 0.4)
+				_flame(c + Vector3(0, 0.4, 0), 0.42)
+				_pool(c + Vector3(0, 0.04, 0), 4.0, Color(1.0, 0.56, 0.22, 0.2))
 				if dungeon:
 					var bl := OmniLight3D.new()
 					bl.light_color = Color(1.0, 0.6, 0.28)
@@ -747,6 +1019,7 @@ func _build_props() -> void:
 	_commit(misc, _mat(Color(0.55, 0.38, 0.22)))
 	_commit(stone, _mat(Color(0.62, 0.6, 0.58)))
 	_commit(rug, _mat(Color(0.62, 0.2, 0.18)), false)
+	_commit(soot, _mat(Color(0.06, 0.05, 0.05)), false)
 
 # ---------------------------------------------------------------- kit models
 
@@ -856,12 +1129,14 @@ func _spawn(name: String, pos: Vector3, yaw: float, fit: Vector3) -> Node3D:
 		mi.mesh = part[0]
 		mi.transform = xf * (part[1] as Transform3D)
 		holder.add_child(mi)
-	var glow := OmniLight3D.new()                  # a dark bat in a dark cave: a faint light so it can be seen coming
-	glow.light_color = Color(0.75, 0.6, 1.0)
-	glow.light_energy = 0.9
-	glow.omni_range = 1.6
-	glow.position = Vector3(0.0, 0.5, 0.5)
-	holder.add_child(glow)
+	# 2026-12-28: this purple lamp was meant for the bats only (_monster has it); here it hung one on every
+	# chest, gate, push block, heart and coin, and the phone renderer lights a mesh with 8 lamps at most
+	# var glow := OmniLight3D.new()                  # a dark bat in a dark cave: a faint light so it can be seen coming
+	# glow.light_color = Color(0.75, 0.6, 1.0)
+	# glow.light_energy = 0.9
+	# glow.omni_range = 1.6
+	# glow.position = Vector3(0.0, 0.5, 0.5)
+	# holder.add_child(glow)
 	add_child(holder)
 	return holder
 
@@ -889,6 +1164,10 @@ func tick(dt: float) -> void:
 	for fl in _flames:
 		var fs: float = float(fl.get_meta("size")) * (0.85 + 0.2 * sin(_t * 11.0 + fl.position.x * 3.0) + 0.08 * sin(_t * 23.0 + fl.position.z))
 		fl.scale = Vector3(fs * 0.7, fs, fs * 0.7)
+	for pl in _pools:
+		if pl[2]:
+			var ps: float = float(pl[1]) * (0.94 + 0.05 * sin(_t * 9.0 + pl[0].position.x * 2.0) + 0.03 * sin(_t * 17.0 + pl[0].position.z))
+			pl[0].scale = Vector3(ps, 1.0, ps)
 	_camera(dt)
 
 ## Gates, the boss door, plates, push blocks and the portal follow area.gd.
@@ -1276,7 +1555,8 @@ func _sync_things() -> void:
 	for cb in _cold:                              # a cold brazier takes flame the moment its flag is set
 		if not cb[2] and WorldState.has_flag(cb[0]):
 			cb[2] = true
-			_flame(cb[1] + Vector3(0, 0.55, 0), 0.45)
+			_flame(cb[1] + Vector3(0, 0.42, 0), 0.5)
+			_pool(cb[1] + Vector3(0, 0.04, 0), 4.0, Color(0.4, 0.75, 1.0, 0.28))
 			var cl := OmniLight3D.new()
 			cl.light_color = Color(0.5, 0.8, 1.0)
 			cl.light_energy = 2.2

@@ -1,6 +1,6 @@
 {
- "hash": "6c7cfc945a9f76bf",
- "date": "2026-12-27",
+ "hash": "20031d4b46949ba3",
+ "date": "2026-12-28",
  "screens": [
   {
    "id": "landing",
@@ -36,7 +36,7 @@
    "id": "talk",
    "boxes": 1,
    "names": [
-    "@PanelContainer@610 (PanelContainer)"
+    "@PanelContainer@621 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -44,7 +44,7 @@
    "id": "menu_items",
    "boxes": 2,
    "names": [
-    "@PanelContainer@619 (PanelContainer)",
+    "@PanelContainer@628 (PanelContainer)",
     "Resume (Button)"
    ],
    "run": "phone 405x720"
@@ -53,7 +53,7 @@
    "id": "menu_quests",
    "boxes": 2,
    "names": [
-    "@PanelContainer@638 (PanelContainer)",
+    "@PanelContainer@647 (PanelContainer)",
     "Resume (Button)"
    ],
    "run": "phone 405x720"
@@ -62,7 +62,7 @@
    "id": "menu_map",
    "boxes": 2,
    "names": [
-    "@PanelContainer@655 (PanelContainer)",
+    "@PanelContainer@664 (PanelContainer)",
     "Resume (Button)"
    ],
    "run": "phone 405x720"
@@ -71,7 +71,7 @@
    "id": "menu_options",
    "boxes": 2,
    "names": [
-    "@PanelContainer@666 (PanelContainer)",
+    "@PanelContainer@675 (PanelContainer)",
     "Resume (Button)"
    ],
    "run": "phone 405x720"
@@ -80,7 +80,7 @@
    "id": "shop",
    "boxes": 2,
    "names": [
-    "@PanelContainer@685 (PanelContainer)",
+    "@PanelContainer@694 (PanelContainer)",
     "Close (Button)"
    ],
    "run": "phone 405x720"
@@ -127,7 +127,7 @@
    "id": "talk",
    "boxes": 1,
    "names": [
-    "@PanelContainer@610 (PanelContainer)"
+    "@PanelContainer@621 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -135,7 +135,7 @@
    "id": "menu_items",
    "boxes": 2,
    "names": [
-    "@PanelContainer@619 (PanelContainer)",
+    "@PanelContainer@628 (PanelContainer)",
     "Resume (Button)"
    ],
    "run": "landscape 1280x720"
@@ -144,7 +144,7 @@
    "id": "menu_quests",
    "boxes": 2,
    "names": [
-    "@PanelContainer@638 (PanelContainer)",
+    "@PanelContainer@647 (PanelContainer)",
     "Resume (Button)"
    ],
    "run": "landscape 1280x720"
@@ -153,7 +153,7 @@
    "id": "menu_map",
    "boxes": 2,
    "names": [
-    "@PanelContainer@655 (PanelContainer)",
+    "@PanelContainer@664 (PanelContainer)",
     "Resume (Button)"
    ],
    "run": "landscape 1280x720"
@@ -162,7 +162,7 @@
    "id": "menu_options",
    "boxes": 2,
    "names": [
-    "@PanelContainer@666 (PanelContainer)",
+    "@PanelContainer@675 (PanelContainer)",
     "Resume (Button)"
    ],
    "run": "landscape 1280x720"
@@ -171,7 +171,7 @@
    "id": "shop",
    "boxes": 2,
    "names": [
-    "@PanelContainer@685 (PanelContainer)",
+    "@PanelContainer@694 (PanelContainer)",
     "Close (Button)"
    ],
    "run": "landscape 1280x720"
@@ -218,7 +218,7 @@
    "id": "talk",
    "boxes": 1,
    "names": [
-    "@PanelContainer@610 (PanelContainer)"
+    "@PanelContainer@621 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
@@ -226,7 +226,7 @@
    "id": "menu_items",
    "boxes": 2,
    "names": [
-    "@PanelContainer@621 (PanelContainer)",
+    "@PanelContainer@630 (PanelContainer)",
     "Resume (Button)"
    ],
    "run": "PC 1540x720"
@@ -235,7 +235,7 @@
    "id": "menu_quests",
    "boxes": 2,
    "names": [
-    "@PanelContainer@640 (PanelContainer)",
+    "@PanelContainer@649 (PanelContainer)",
     "Resume (Button)"
    ],
    "run": "PC 1540x720"
@@ -244,7 +244,7 @@
    "id": "menu_map",
    "boxes": 2,
    "names": [
-    "@PanelContainer@657 (PanelContainer)",
+    "@PanelContainer@666 (PanelContainer)",
     "Resume (Button)"
    ],
    "run": "PC 1540x720"
@@ -253,7 +253,7 @@
    "id": "menu_options",
    "boxes": 2,
    "names": [
-    "@PanelContainer@668 (PanelContainer)",
+    "@PanelContainer@677 (PanelContainer)",
     "Resume (Button)"
    ],
    "run": "PC 1540x720"
@@ -262,7 +262,7 @@
    "id": "shop",
    "boxes": 2,
    "names": [
-    "@PanelContainer@687 (PanelContainer)",
+    "@PanelContainer@696 (PanelContainer)",
     "Close (Button)"
    ],
    "run": "PC 1540x720"
