@@ -665,6 +665,8 @@ class Menu extends Base:
 		for i in REGIONS.size():
 			out.append({"name": REGIONS[i].name, "tracks": Tracks.CUPS[i].tracks})
 		out.append({"name": "Grand Tours", "tracks": Tracks.TOURS})
+		out.append({"name": "Mountains", "tracks": Tracks.CUPS[10].tracks})      # the second season (2026-12-28)
+		out.append({"name": "Marathons", "tracks": Tracks.CUPS[11].tracks})
 		return out
 
 	func _group_of(ti: int) -> int:
@@ -690,7 +692,7 @@ class Menu extends Base:
 		_set_track(int(groups()[_group_of(int(g.prefs.track))].tracks[i]))
 
 	func _step_speed() -> void:
-		g.prefs.speed = (int(g.prefs.speed) + 1) % 3
+		g.prefs.speed = (int(g.prefs.speed) + 1) % (3 if pick_mode == "online" else g.SPEED_NAMES.size())
 		g.save_prefs()
 		_refresh_picks()
 
@@ -759,7 +761,7 @@ class Menu extends Base:
 					parts.append("[color=#%s]%s  %s[/color]" % [(World.GHOST_COLORS[kind] as Color).to_html(false), {"mine": kit.tr("Your best"), "world": kit.tr("World"), "dev": kit.tr("Dev team")}[kind], g.time_text(secs)])
 			trial_info.text = "[center]" + ("     ".join(PackedStringArray(parts)) if not parts.is_empty() else kit.tr("No time yet: set the first one")) + "[/center]"
 		for b in speed_btns:
-			b.say(kit.tr(str(g.SPEED_NAMES[int(g.prefs.speed)])).to_upper(), kit.tr("Race speed"))
+			b.say(kit.tr(str(g.SPEED_NAMES[mini(int(g.prefs.speed), 2 if pick_mode == "online" else 3)])).to_upper(), kit.tr("Race speed"))
 
 	# ---------- the Garage and the Shop ----------
 

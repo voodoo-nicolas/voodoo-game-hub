@@ -3,7 +3,7 @@ extends Control
 ## Road Rage: 3D kart racing with items. Six karts, held sideways.
 ## The race itself is road_rage_engine.gd (pure logic); road_rage_world.gd shows it in a
 ## SubViewport; this script owns the modes, the controls, the HUD, sounds, saving and stats.
-## Modes: Grand Prix (the campaign: ten cups, each harder than the last; races for points, some of them
+## Modes: Grand Prix (the campaign: thirteen cups, each harder than the last; races for points, some of them
 ## Knockout, then a Coin Rush), Single Race, Time Trial (alone, three nitros, at one speed for everyone; your
 ## best run, the world's and the dev team's drive along as ghosts), 2 Players (split screen, one device) and Online (2 to 4
 ## people, each on their own phone, the other karts driven by the host's computer drivers; the
@@ -29,7 +29,7 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## The build being tested: next pack number, then a count of the builds made for it. The Landing shows it in the
 ## corner only while it is newer than the published pack (whose number the footer shows). Raise it with every
 ## build handed over (owner 2026-12-27: a version number on everything).
-const BUILD := "9.3"
+const BUILD := "9.4"
 const Carousel = preload("res://scripts/games/road_rage/road_rage_carousel.gd")
 ## Home screen + pause menu, copied into this game's folder by `hub.py sync`.
 const HomeKit = preload("res://scripts/games/road_rage/home_kit.gd")
@@ -55,7 +55,10 @@ const RED := Color("ff3b30")
 const GOLD := Color("ffd23f")
 const GO := Color("2bd46a")
 const INK := Color("14121c")
-const SPEED_NAMES := ["Easy", "Normal", "Hard"]
+const SPEED_NAMES := ["Easy", "Normal", "Hard", "Extreme"]
+## Extreme (2026-12-28, owner: "harder races"): a single race or a race for two at the Legends Cup's pace. The race engine
+## knows three classes: this one is Hard with a higher top speed and sharper rivals. Never online (old phones know three).
+const EXTREME := {"top": 37.0, "skill": 1.035, "cuts": 0.7}
 const Cars = preload("res://scripts/games/road_rage/road_rage_cars.gd")
 ## Coins for a finish, by place (times COIN_CLASS for the speed class). Coins are play money: won
 ## here, spent in the Garage on vehicles that only look different. Never sold.
@@ -429,7 +432,10 @@ func in_bonus() -> bool:
 func start(p_mode: String, p_track: int) -> void:
 	if p_track >= 0:
 		prefs.track = clampi(p_track, 0, Tracks.count() - 1)
-	_begin(p_mode, int(prefs.track), {"rule": str(prefs.rule)} if p_mode in ["race", "versus"] else {})
+	var opts := {"rule": str(prefs.rule)} if p_mode in ["race", "versus"] else {}
+	if p_mode in ["race", "versus"] and int(prefs.speed) >= 3:
+		opts.merge(EXTREME)
+	_begin(p_mode, int(prefs.track), opts)
 
 func _begin(p_mode: String, p_track: int, opts: Dictionary = {}) -> void:
 	if p_mode != "online" and _demo_locked(p_track):
@@ -636,7 +642,7 @@ func online_host(p_track: int) -> void:
 	prefs.track = clampi(p_track, 0, Tracks.count() - 1)
 	save_prefs()
 	net_state = {}
-	tbl.host_table(ONLINE_MAX, tr(str(Tracks.TRACKS[int(prefs.track)].name)) + " · " + tr(SPEED_NAMES[int(prefs.speed)]))
+	tbl.host_table(ONLINE_MAX, tr(str(Tracks.TRACKS[int(prefs.track)].name)) + " · " + tr(SPEED_NAMES[mini(int(prefs.speed), 2)]))
 
 func online_join() -> void:
 	if HomeKit.demo("road_rage"):
@@ -666,7 +672,7 @@ const NET_SHAPE := 1000 * (Tracks.VERSION - 1)
 
 ## Host: a new race for the whole table.
 func _net_new_race(p_track: int) -> void:
-	net_state = {"r": int(Time.get_unix_time_from_system()) % 100000000, "track": p_track + NET_SHAPE, "speed": int(prefs.speed), "n": clampi(tbl.players().size(), 2, ONLINE_MAX), "k": 1 if str(prefs.rule) == "ko" else 0}
+	net_state = {"r": int(Time.get_unix_time_from_system()) % 100000000, "track": p_track + NET_SHAPE, "speed": mini(int(prefs.speed), 2), "n": clampi(tbl.players().size(), 2, ONLINE_MAX), "k": 1 if str(prefs.rule) == "ko" else 0}
 	_begin("online", p_track)
 	tbl.push_state()
 

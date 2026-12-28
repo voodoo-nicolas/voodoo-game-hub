@@ -746,10 +746,15 @@ func _modes() -> void:
 		for r in c.tracks.size():
 			_check(int(Tracks.race_of(i, r).track) < Tracks.count(), "%s race %d: no such track" % [c.id, r])
 		# one region a cup, three races, two to four laps; nowhere to fall off before the eighth cup; then all regions
-		if i < Tracks.CUPS.size() - 1:
+		# (since 2026-12-28 a second season follows the Grand Prix: two more cups of three, and the Legends Cup of five long races)
+		if str(c.id) not in ["crown", "legend"]:
 			_check(c.tracks.size() == 3, "%s has %d races" % [c.id, c.tracks.size()])
 			for ti in c.tracks:
 				_check(i >= 7 or str(Tracks.TRACKS[ti].edge) != "fall", "%s: you can fall off %s" % [c.id, Tracks.TRACKS[ti].id])
+		elif str(c.id) == "legend":
+			_check(i == Tracks.CUPS.size() - 1 and c.tracks.size() == 5, "the Legends Cup is the last one, of five races")
+			for ti in c.tracks:
+				_check(bool(Tracks.TRACKS[ti].get("long", false)), "Legends Cup: %s is not a long track" % Tracks.TRACKS[ti].id)
 		else:
 			for j in i:
 				_check(c.tracks.any(func(ti): return ti in Tracks.CUPS[j].tracks), "the Grand Prix has no race of the %s" % Tracks.CUPS[j].id)

@@ -24,7 +24,8 @@ const Tunnels = preload("res://scripts/games/road_rage/road_rage_tunnels.gd")   
 const Peaks = preload("res://scripts/games/road_rage/road_rage_peaks.gd")       # mountains
 const Sights = preload("res://scripts/games/road_rage/road_rage_sights.gd")     # one great sight per country
 const Farm = preload("res://scripts/games/road_rage/road_rage_farm.gd")         # barns, mills, cows...
-const Neon = preload("res://scripts/games/road_rage/road_rage_neon.gd")      # the neon city's buildings
+const Neon = preload("res://scripts/games/road_rage/road_rage_neon.gd")
+const Plants = preload("res://scripts/games/road_rage/road_rage_plants.gd")      # firs (Throttle's)
 const Ads = preload("res://scripts/games/road_rage/road_rage_ads.gd")           # billboards
 const Extras = preload("res://scripts/games/road_rage/road_rage_extras.gd")   # shortcuts, coins, checkpoints, slipstream, ghosts, trails
 
@@ -1177,7 +1178,7 @@ func _scatter(mesh_lit, mesh_glow, every: int, chance: float, near: float, far: 
 			var sc := rng.randf_range(scale_lo, scale_hi)
 			var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * (rng.randf_range(0.6, 2.6) if stretch else 1.0), sc))
 			xfs.append(Transform3D(b, Vector3(p.x, y, p.z)))
-	_place(mesh_lit, mesh_glow, xfs)
+	_place(mesh_lit, mesh_glow, xfs, scatter_mat)
 
 ## One mesh (a lit part and / or a glowing part) at many places. The places come in the order of the
 ## lap, so they are cut into groups of neighbours: a group out of sight is not drawn at all.
@@ -1189,6 +1190,7 @@ const CHUNK_HEAVY := 10
 const THIN_FROM := 90
 ## A mesh is a SurfaceTool or a finished ArrayMesh. `whole` = no simpler versions (flat window panes vanish in them).
 var whole := false
+var scatter_mat: Material = null      # what _scatter's things wear instead of the world's own material (mountains: road_rage_peaks.gd)
 func _place(mesh_lit, mesh_glow, xfs: Array, mat: Material = null, plain: ArrayMesh = null, group: int = 1) -> void:
 	if xfs.is_empty():
 		return
@@ -1366,16 +1368,18 @@ func _own_scenery(theme: String, rng: RandomNumberGenerator, dim: float, i0: int
 			for k in 3:
 				cyl(pine, at(0, 1.1 + k * 1.3, 0), 1.9 - k * 0.45, 0.0, 2.0, Color("2a6a4a").lerp(Color.WHITE, 0.15 + 0.2 * k).darkened(dim), 7)
 			var fir := new_st()
+			var own_firs: bool = Plants.firs(self, rng, dim, Color("2f6e58"), 0.75, i0, i1)      # (2026-12-28: Throttle's firs)
 			if plant(fir, "PineTree_Snow_2", 7.5, dim, Color("2f7a55")):
-				_scatter(fir, null, 3, 0.75, 3.0, 26.0, 0.8, 1.5, "bank", rng, false, i0, i1)
-				_scatter(pine, null, 2, 0.6, 26.0, 62.0, 1.0, 2.2, "bank", rng, false, i0, i1)
+				if not own_firs:
+					_scatter(fir, null, 3, 0.75, 3.0, 26.0, 0.8, 1.5, "bank", rng, false, i0, i1)
+					_scatter(pine, null, 2, 0.6, 26.0, 62.0, 1.0, 2.2, "bank", rng, false, i0, i1)
 				var srock := new_st()
 				plant(srock, "Rock_Snow_1", 1.6, dim)
 				_scatter(srock, null, 4, 0.5, 1.5, 24.0, 0.6, 2.0, "bank", rng, false, i0, i1)
 				var sbush := new_st()
 				plant(sbush, "Bush_Snow_1", 1.3, dim, Color("2f7a55"))
 				_scatter(sbush, null, 3, 0.45, 1.5, 18.0, 0.7, 1.5, "bank", rng, false, i0, i1)
-			else:
+			elif not own_firs:
 				_scatter(pine, null, 2, 0.75, 3.0, 60.0, 0.9, 2.0, "bank", rng, false, i0, i1)
 			var snowman := new_st()
 			ball(snowman, at(0, 0.8, 0), 0.9, Color("f4f8ff").darkened(dim), 7, 4)

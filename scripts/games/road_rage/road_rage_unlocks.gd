@@ -21,11 +21,18 @@ const RACERS := [
 	{"id": "panda", "name": "Panda", "price": 700},
 	{"id": "alien", "name": "Alien", "price": 1000},
 	{"id": "pirate", "name": "Pirate", "price": 1400},
+	{"id": "chef", "name": "Chef", "price": 1800},            # (2026-12-28, owner: 'Add more to the shop')
+	{"id": "wizard", "name": "Sorcerer", "price": 2200},
+	{"id": "cowboy", "name": "Rodeo Rider", "price": 2600},
+	{"id": "diver", "name": "Deep-Sea Diver", "price": 3000},
 	{"id": "knight", "name": "Knight", "need": {"cup": "longhaul"}},
 	{"id": "astronaut", "name": "Astronaut", "need": {"cup": "champion"}},
 	{"id": "ninja", "name": "Ninja", "need": {"feat": "cuts", "n": 6}},
 	{"id": "skeleton", "name": "Skeleton", "need": {"cup": "fire"}},
 	{"id": "king", "name": "King", "need": {"cup": "crown"}},
+	{"id": "yeti", "name": "Yeti", "need": {"cup": "alpine"}},
+	{"id": "champion", "name": "Champion", "need": {"cup": "marathon"}},
+	{"id": "legend", "name": "Legend", "need": {"cup": "legend"}},
 ]
 
 ## The colors past the twelve paints are earned; "shine" gives them a polish the paints lack.
@@ -35,6 +42,9 @@ const COLORS := [
 	{"id": "toxic", "name": "Toxic Green", "col": Color("5cff2e"), "shine": true, "need": {"feat": "bests", "n": 5}},
 	{"id": "ruby", "name": "Ruby", "col": Color("b3122f"), "shine": true, "need": {"cup": "voyager"}},
 	{"id": "midnight", "name": "Midnight Blue", "col": Color("1b2a86"), "shine": true, "need": {"cup": "night"}},
+	{"id": "glacier", "name": "Glacier", "col": Color("9fe3ff"), "shine": true, "need": {"cup": "alpine"}},
+	{"id": "copper", "name": "Copper", "col": Color("b4572a"), "shine": true, "need": {"cup": "marathon"}},
+	{"id": "royal", "name": "Royal Purple", "col": Color("6a1fd0"), "shine": true, "need": {"cup": "legend"}},
 ]
 
 const TRAILS := [
@@ -42,11 +52,18 @@ const TRAILS := [
 	{"id": "bubbles", "name": "Bubbles", "price": 500},
 	{"id": "petals", "name": "Petals", "price": 800},
 	{"id": "sparks", "name": "Sparks", "price": 1200},
+	{"id": "hearts", "name": "Hearts", "price": 1500},
+	{"id": "snow", "name": "Snowflakes", "price": 1800},
+	{"id": "bolts", "name": "Lightning", "price": 2200},
+	{"id": "notes", "name": "Music Notes", "price": 2600},
 	{"id": "coins", "name": "Coin Trail", "need": {"rush": 90}},
 	{"id": "fire", "name": "Flames", "need": {"feat": "ko", "n": 8}},
 	{"id": "ice", "name": "Ice Crystals", "need": {"cup": "mirror"}},
 	{"id": "stars", "name": "Stars", "need": {"feat": "ghost", "n": 3}},
 	{"id": "rainbow", "name": "Rainbow", "need": {"feat": "cuts", "n": 12}},
+	{"id": "leaves", "name": "Autumn Leaves", "need": {"cup": "alpine"}},
+	{"id": "golddust", "name": "Gold Dust", "need": {"cup": "marathon"}},
+	{"id": "aurora", "name": "Northern Lights", "need": {"cup": "legend"}},
 ]
 
 ## The counters behind {"feat": ...}, as the player reads them.

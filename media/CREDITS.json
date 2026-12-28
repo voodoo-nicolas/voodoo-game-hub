@@ -11340,6 +11340,17 @@
    "processed_by": "tools/throttle_leaves.py"
   },
   {
+   "file": "games/road_rage/art/leaves.webp",
+   "what": "Road Rage firs: a copy of games/throttle/art/leaves.webp (one grey picture with a fir branch, a spray of leaves, a frond and bark; textures only, shrunk, colour removed)",
+   "source": "Ultimate Stylized Nature (owner's copy D:/dev/3d/quaternius/ultimatestylizednature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_ultimatestylizednature_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatestylizednature.html",
+   "date": "2026-12-28",
+   "processed_by": "tools/throttle_leaves.py"
+  },
+  {
    "file": "games/throttle/models/parts.bin",
    "what": "Throttle: sculpted parts of riders and bikes (helmet, body, limbs, plastics, engine)",
    "source": "made by code: tools/throttle_models.py",

@@ -289,7 +289,8 @@ direction only (no names, logos or art of the games they come from).
 - **F9** in the Garage or the Shop: a subscriber sees them as a free player and pays with coins (F9 again: back).
 - **Prices** (measured 2026-12-26 from the computer's race times, estimates for hits and slipstreams): a cup takes about
   8 minutes and pays about 470 (Countryside) to 790 (Sky) when won, about 60% of that for third places: 60-100
-  coins a minute. Everything for sale costs 23,000: vehicles 17,000, racers 3,500, trails 2,500.
+  coins a minute. Everything for sale costs 53,900 since 2026-12-28 (round 5): vehicles 30,200, racers 13,100, trails 10,600
+  (until then 23,000: vehicles 17,000, racers 3,500, trails 2,500).
 - **Pirate** rebuilt (`Cars._pirate`, `_captain`, `Bodies.tricorn`); heads got rounder balls (their edges showed as teeth).
   Pictures: `tools/bake_road_rage.gd ... racers`.
 - Pack v7 LIVE 2026-12-26 (this section and the rev counter on the right). Not phone-tested.
@@ -300,7 +301,7 @@ direction only (no names, logos or art of the games they come from).
 - **New files**: `road_rage_peaks.gd` (mountains: one ridge mesh, looks alp / polar / ice / ash / ink, and basalt), `road_rage_rome.gd`
   (Rome and the aqueduct), `road_rage_sights.gd` (one great sight per country), `road_rage_tunnels.gd` (tunnels, city
   blocks over the road, sewers), `road_rage_ads.gd` (billboards), `road_rage_crowd.gd` (spectators), `road_rage_podium.gd`
-  (the end of a cup), `road_rage_trophies.gd` (the ten trophies, also used by `tools/bake_road_rage.gd`).
+  (the end of a cup), `road_rage_trophies.gd` (the trophies, thirteen since 2026-12-28, also used by `tools/bake_road_rage.gd`).
 - **Mountains are never cones** (owner: "rounded spikes"): use `Peaks.strew()` / `Peaks.mesh()`.
 - **One great building per track**: `Rome.open_spot()` finds where most of the lap looks at it; `Sights.ALL` names it (wheel,
   palace, ice castle, volcano, lighthouse, castle, fort, lady with a torch, sphinx, iron tower and chateau ...); Rome has the
@@ -373,3 +374,23 @@ with four glowing bars over empty dark ground. Only that theme was changed.
   137,000 triangles, as before.
 - Not changed: the Viral Lap's Ball Run stretch (theme "viral", its own bars), the far skyline ring, every other track.
 - Menu pictures of the two tracks rebaked (`tools/bake_road_rage.gd ... tracks:3-3 tracks:16-16`).
+
+## Round 5: longer and harder races, Throttle's mountains, a bigger shop (2026-12-28, owner: "Add more races. Longer and harder races ... The game throttle did really well with the graphics for mountains ... make this one better. Add more to the shop"; test v9.4)
+- **Six tracks** (37 now; indices 31-36, appended, so no old track, best time or ghost changes; `Tracks.VERSION` untouched):
+  Switchback Ridge 2.4 km and Thunder Gorge 3.0 km (mountain, 13-14 m wide, hairpins), and four marathons of about
+  5 km a lap, two laps: Summit (mountain), Blizzard (snow, grip 0.6), Scorpion Trail (egypt), Typhoon Coast (tropical).
+  Shapes come from a scratch generator (polygon corners rounded to chosen radii, hairpin zones, a point every 18 m: the
+  game's Catmull-Rom swings out when points are unevenly spaced). They have **no shortcuts and no tunnels** yet.
+- **Three cups after the Grand Prix** (13 now): Mountain Cup (class 2, top 36), Marathon Cup (the three marathons 34-36,
+  top 37), Legends Cup (five races on long tracks at three laps, two mirrored, one Knockout, top 38, skill 1.045). The
+  computer's winning times at class 2: 3.6 to 5.3 minutes a race on the new tracks. Trophies in `road_rage_trophies.gd`.
+  "crown" keeps its place and its rule (a race of every earlier cup); the test now wants "legend" last.
+- **Extreme** speed (Single Race and 2 Players only): `Game.EXTREME` = top 37, skill 1.035, cuts 0.7 passed as options over
+  class 2. Never sent online (older packs clamp the class to 0-2): the online table shows and sends Hard.
+- **Mountains**: `Peaks.strew` on quality 1-2 builds a finer mesh with smooth normals and wears `Peaks.material()`
+  (`Peaks.SHADER`: rock in layers, gullies and a ragged snow line from the relief picture, scree and grass at the foot).
+  It goes through `world.scatter_mat`, which `_scatter` hands to `_place`. Quality 0 (web) keeps the facets.
+- **Firs**: `road_rage_plants.gd` is a copy of Throttle's fir (cards with `art/leaves.webp`, a copy of Throttle's
+  picture, CC0 Quaternius, credited); mountain and snow tracks on quality 1-2. A fix in one file is made by hand in the other.
+- **Shop**: 7 racers (Chef, Sorcerer, Rodeo Rider, Deep-Sea Diver for coins; Yeti, Champion, Legend earned by the new cups),
+  5 vehicles (Bumper Car, Steam Engine, Longship for coins; Snow Plow and Golden Comet earned), 7 trails, 3 earned colours.

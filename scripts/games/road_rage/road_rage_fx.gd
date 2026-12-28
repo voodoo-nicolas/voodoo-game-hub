@@ -937,6 +937,79 @@ static func trail(w, kind: String) -> CPUParticles3D:
 			p.mesh = st.commit()
 			p.lifetime = 1.2
 			set_ramp.call([Color("fffbe0"), Color("ffd23f"), Color("ff8ad0")])
+		"hearts":
+			var st: SurfaceTool = w.new_st()
+			for sx in [-1.0, 1.0]:
+				w.ball(st, Transform3D(Basis.from_scale(Vector3(1, 1, 0.5)), Vector3(sx * 0.085, 0.06, 0)), 0.1, Color.WHITE, 8, 4)
+			w.quad(st, Vector3(-0.175, 0.03, 0), Vector3(0, -0.2, 0), Vector3(0.175, 0.03, 0), Vector3(0, 0.08, 0), Color.WHITE, Vector3.BACK)
+			p.mesh = st.commit()
+			p.gravity = Vector3(0, 1.6, 0)
+			p.angular_velocity_min = -40.0
+			p.angular_velocity_max = 40.0
+			p.lifetime = 1.1
+			set_ramp.call([Color("ff4f7a"), Color("ff9ac0")])
+		"snow":
+			var st: SurfaceTool = w.new_st()
+			for k in 3:
+				var d := Vector3(cos(PI * k / 3.0), sin(PI * k / 3.0), 0) * 0.17
+				var n := Vector3(-d.y, d.x, 0).normalized() * 0.022
+				w.quad(st, -d - n, d - n, d + n, -d + n, Color.WHITE, Vector3.BACK)
+			p.mesh = st.commit()
+			p.gravity = Vector3(0, -1.0, 0)
+			p.lifetime = 1.4
+			set_ramp.call([Color("ffffff"), Color("bfe6ff")])
+		"bolts":
+			var st: SurfaceTool = w.new_st()
+			var zz: Array = [Vector3(-0.03, 0.22, 0), Vector3(0.07, 0.04, 0), Vector3(-0.04, 0.02, 0), Vector3(0.04, -0.22, 0)]
+			for k in 3:
+				var a: Vector3 = zz[k]
+				var b: Vector3 = zz[k + 1]
+				w.quad(st, a - Vector3(0.04, 0, 0), a + Vector3(0.04, 0, 0), b + Vector3(0.04, 0, 0), b - Vector3(0.04, 0, 0), Color.WHITE, Vector3.BACK)
+			p.mesh = st.commit()
+			p.initial_velocity_max = 5.0
+			p.spread = 40.0
+			p.lifetime = 0.5
+			set_ramp.call([Color("ffffff"), Color("8fd0ff"), Color("5a6bff")])
+		"notes":
+			var st: SurfaceTool = w.new_st()
+			w.ball(st, Transform3D(Basis(Vector3.BACK, 0.4).scaled(Vector3(1.25, 0.9, 0.5)), Vector3(-0.05, -0.12, 0)), 0.085, Color.WHITE, 8, 4)
+			w.quad(st, Vector3(0.03, -0.1, 0), Vector3(0.065, -0.1, 0), Vector3(0.065, 0.2, 0), Vector3(0.03, 0.2, 0), Color.WHITE, Vector3.BACK)
+			w.quad(st, Vector3(0.065, 0.2, 0), Vector3(0.18, 0.1, 0), Vector3(0.18, 0.03, 0), Vector3(0.065, 0.12, 0), Color.WHITE, Vector3.BACK)
+			p.mesh = st.commit()
+			p.gravity = Vector3(0, 1.8, 0)
+			p.angular_velocity_min = -30.0
+			p.angular_velocity_max = 30.0
+			p.lifetime = 1.2
+			set_ramp.call([Color("ffe14a"), Color("4ae0c8"), Color("b25bff")])
+		"leaves":
+			bm.size = Vector3(0.26, 0.02, 0.14)
+			p.gravity = Vector3(0, -1.6, 0)
+			p.lifetime = 1.4
+			set_ramp.call([Color.WHITE, Color.WHITE])
+			var fall := Gradient.new()
+			fall.offsets = PackedFloat32Array([0.0, 0.35, 0.7, 1.0])
+			fall.colors = PackedColorArray([Color("e23b1e"), Color("ff9a1e"), Color("f2c81e"), Color("9a4a14")])
+			p.color_initial_ramp = fall
+		"golddust":
+			bm.size = Vector3.ONE * 0.07
+			p.amount = p.amount * 2
+			p.initial_velocity_max = 3.4
+			p.spread = 35.0
+			p.gravity = Vector3(0, -1.5, 0)
+			p.lifetime = 1.3
+			set_ramp.call([Color("fff6c8"), Color("ffcf2e"), Color("c88a0a")])
+		"aurora":
+			bm.size = Vector3(0.1, 0.9, 0.34)
+			p.spread = 3.0
+			p.angular_velocity_min = 0.0
+			p.angular_velocity_max = 0.0
+			p.gravity = Vector3(0, 0.8, 0)
+			p.lifetime = 1.1
+			set_ramp.call([Color(1, 1, 1, 1), Color(1, 1, 1, 0.6)])
+			var sky := Gradient.new()
+			sky.offsets = PackedFloat32Array([0.0, 0.4, 0.75, 1.0])
+			sky.colors = PackedColorArray([Color("3dffa8"), Color("38e0d0"), Color("5a8bff"), Color("b25bff")])
+			p.color_initial_ramp = sky
 		"rainbow":
 			bm.size = Vector3(0.22, 0.07, 0.5)
 			p.spread = 4.0
