@@ -872,7 +872,8 @@ func key_event(event: InputEvent) -> bool:
 		engine.hp = minf(engine.hp, 3.0)
 	elif event.is_action_pressed("tn_debug_jump") and OS.is_debug_build():
 		var all := CHAPTERS.keys()
-		_dbg_chapter = (_dbg_chapter + 1) % all.size()
+		var back: bool = event is InputEventKey and event.shift_pressed      # Shift+F6: backwards, so the newest chapters are near
+		_dbg_chapter = posmod(_dbg_chapter + (-1 if back else 1), all.size())
 		jump_to(all[_dbg_chapter])
 	elif event.is_action_pressed("tn_debug_time") and OS.is_debug_build():
 		clock.advance_hours(1.0)

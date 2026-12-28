@@ -14,7 +14,7 @@ In development (`"category": "dev"`, testers only), and so is the 2D game (owner
   card view + Pad), starts / resumes / drops the world. `review_*()` = the menu pictures (`tools/box_steps.json`).
 - `turned2_world.gd`: the story. Modes `prologue` / `play` / `closeup` (mirror) / `transition` / `dialogue` / `dying`; missions, golden markers,
   the follower, the witness, the shopkeeper on the road, triggers, saves. Ported beat by beat from `turned_world.gd` (same flags, same
-  dialogue file). `jump_to(chapter)` (`bedroom street home harbor storeroom road priest list garlic park greenhouse`, then `midnight church name` on the one road and `walk_home noon visit lesson` on the other; F6 in debug builds) starts as if all before had been played.
+  dialogue file). `jump_to(chapter)` (`bedroom street home harbor storeroom road priest list garlic park greenhouse`, then `midnight church name` on the one road and `walk_home noon visit lesson` on the other; F6 in debug builds, Shift+F6 = backwards) starts as if all before had been played.
 - `turned2_act2.gd` (`world.act2`): the story from the vine house on: who stands where (`people`), what a thing does (`interact`, `hidden`), where the
   light hangs (`ways`), scenes on arrival (`ready`), pictures of their own (`SHOTS` / `_picture`), and the `stage:<name>` effects of the dialogue file
   (`stage`). Every stage works at once and twice: Resume in the middle of a scene finds the way from its first line to the saved one and plays the stages
