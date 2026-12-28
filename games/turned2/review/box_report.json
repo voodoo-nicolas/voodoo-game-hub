@@ -1,5 +1,5 @@
 {
- "hash": "734b1e3dccc26e10",
+ "hash": "79c9a4b8123c3b09",
  "date": "2026-12-28",
  "screens": [
   {
@@ -59,6 +59,12 @@
    "run": "phone 405x720"
   },
   {
+   "id": "map",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
    "id": "feed",
    "boxes": 0,
    "names": [],
@@ -143,6 +149,12 @@
    "run": "landscape 1280x720"
   },
   {
+   "id": "map",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
    "id": "feed",
    "boxes": 0,
    "names": [],
@@ -222,6 +234,12 @@
   },
   {
    "id": "city",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "map",
    "boxes": 0,
    "names": [],
    "run": "PC 1540x720"
