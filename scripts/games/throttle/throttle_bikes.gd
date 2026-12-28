@@ -20,6 +20,7 @@ const PEG := Vector3(0.21, 0.45, 0.14)            # a foot
 const HIP := Vector3(0, 1.2, 0.27)                # sitting
 const ARM := [0.31, 0.30]
 const LEG := [0.44, 0.45]
+const ANKLE := 0.40                               # down the shin: where the foot turns (tools/throttle_models.py AY)
 
 ## Looks only: every bike rides the same.
 const BIKES := [
@@ -404,7 +405,14 @@ static func _bone(len_: float, r0: float, r1: float, col: Color, extra: Callable
 		extra.call(st)
 	return Fx.sunny(st.commit())
 
-## {torso, head, arm0, arm1, leg0, leg1}: torso from the hips (origin) up to the shoulders (+y), its front is -z.
+## A plain boot's foot, from the ankle (the skeleton's; the others are sculpted).
+static func _foot(col: Color) -> ArrayMesh:
+	var st := S3.new_st()
+	S3.rbox(st, S3.at(0, 0.425 - ANKLE, -0.085), Vector3(0.11, 0.08, 0.29), col, 0.035)
+	S3.rbox(st, S3.at(0, 0.47 - ANKLE, -0.085), Vector3(0.112, 0.03, 0.3), col.darkened(0.35), 0.012)
+	return Fx.sunny(st.commit())
+
+## {torso, head, arm0, arm1, leg0, leg1, foot}: torso from the hips (origin) up to the shoulders (+y), its front is -z.
 static func rider(kind: String, col: Color, fine: bool = true) -> Dictionary:
 	var o := outfit(kind, col)
 	if kind == "bones":
@@ -421,7 +429,7 @@ static func rider(kind: String, col: Color, fine: bool = true) -> Dictionary:
 			panel(t, Vector3(0, 0.1 + q * 0.12, 0.12), Vector3(0, 0.16 + q * 0.12, 0.25), Vector3(0, 0.22 + q * 0.12, 0.12), Vector3(0, 0.1 + q * 0.12, 0.12), o.trim, 0.03)
 	var out := {"torso": t.commit(), "head": _head(str(o.head), o, fine)}
 	part(out.torso, "torso", c, fine)
-	for k in ["arm0", "arm1", "leg0", "leg1"]:
+	for k in ["arm0", "arm1", "leg0", "leg1", "foot"]:
 		out[k] = ArrayMesh.new()
 		part(out[k], k, c, fine)
 	return out
@@ -439,8 +447,8 @@ static func _skeleton(o: Dictionary, _col: Color, fine: bool) -> Dictionary:
 		"arm1": _bone(ARM[1], 0.034, 0.026, o.arm, func(st: SurfaceTool): S3.rbox(st, S3.at(0, ARM[1] + 0.0, 0), Vector3(0.08, 0.09, 0.07), o.glove, 0.03)),
 		"leg0": _bone(LEG[0], 0.054, 0.046, o.legs),
 		"leg1": _bone(LEG[1], 0.046, 0.036, o.legs, func(st: SurfaceTool):
-			S3.rbox(st, S3.at(0, 0.33, 0.0), Vector3(0.115, 0.2, 0.13), o.boot, 0.04)
-			S3.rbox(st, S3.at(0, 0.425, -0.075), Vector3(0.11, 0.08, 0.27), o.boot, 0.035))}
+			S3.rbox(st, S3.at(0, 0.33, 0.0), Vector3(0.115, 0.2, 0.13), o.boot, 0.04)),
+		"foot": _foot(o.boot)}
 
 static func _head(kind: String, o: Dictionary, fine: bool = true) -> ArrayMesh:
 	var st := S3.new_st()

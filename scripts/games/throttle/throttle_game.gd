@@ -1182,6 +1182,8 @@ func _events() -> void:
 			"edge":
 				if h and audio.may_knock():
 					audio.shot("brush", clampf(-14.0 + float(ev[2]), -14.0, -3.0))
+					if float(ev[2]) > 5.0:              # the bumper at the edge is felt, not only heard
+						world.shake(who, clampf(float(ev[2]) / 30.0, 0.15, 0.5))
 			"bump":
 				if h or is_mine(int(ev[2])):
 					if audio.may_knock():

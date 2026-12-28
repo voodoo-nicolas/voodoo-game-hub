@@ -34,6 +34,9 @@ maker, race or rider is ever named.
   Unfinished at the landing = a crash. Points fill the nitro. All poses in one go: `look_throttle.gd ... tricks`.
   A pose that turns the body (lying flat, handstand, legs up) also sets `legs` in `BikeView.pose()`: it turns knees and toes with the
   body. Without it the feet point at the front wheel whatever the body does (owner 2026-12-27: "his feet are backwards").
+  **Ankles** (owner again 2026-12-27, of the Flying Seat on the Landing: "his FEET ARE BACKWARDS"): a boot fixed square to the shin can
+  only stick up or hang down when the legs lie flat. The foot is its own piece (`foot`, turning at `Bikes.ANKLE`): on the bike the sole
+  lies level on the peg whatever the shin does, in a trick `point` in `pose()` says how far the toes point (1.15 = in line with the leg).
 - **Features** (`feat_h`): roll, table, mega, double, kicker, ledge, drop, cliff (one-way only: everything after it lies lower), gorge, lava, stream,
   river, garden (boulder field), whoops, rocks, log. Sizes grow by `GROWN`. `build()` moves each to the straightest free spot near where it is
   written; a jump with no stretch straight enough becomes a shorter one. Each kind of ground in pictures: `look_throttle.gd ... feat:16 river,run`.
@@ -45,6 +48,10 @@ maker, race or rider is ever named.
   terrain, tighter tracks"): `Tracks.one_way(ti)`; `tr.way`, `tr.fin` = the finish sample, `tr.end` = where the trail stops. One run instead
   of laps, checkpoints "n / 5", "m to go". The land is still a closed ring; the piece from `end` back to the start is never drawn or ridden.
   Knockout there: four go out at checkpoints, the last two ride to the finish. Written by `tools/throttle_routes.py --write` as lists of set pieces (climb, run, gorge, river ...).
+- **The edge** (owner 2026-12-27: "the tracks have an invisible wall. either make it so i keep going off the track, or add in bumpers"):
+  the engine stops a bike at `tr.lim` (`_edges`); `throttle_scenery.gd _bumpers()` lays something to see there along both sides of every
+  course: logs, rocks (desert, volcano), a snow wall, painted blocks (arena). Riding on over open country is not built: beyond `lim` the
+  engine knows no ground, trees or other stretches of the trail.
 - **Tight trails**: `tr.tight` courses are 4.6-6.2 m wide (`hw` per metre), with cut banks and marker stakes instead of tape.
 - **`GEO`**: raise it when a course changes shape: saved races of another `GEO` are refused, best times reset once, and online track numbers
   carry `NET_GEO` so an old phone says "newer version" instead of racing on other ground.

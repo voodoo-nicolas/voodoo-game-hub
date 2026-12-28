@@ -40,6 +40,7 @@ func build(world) -> void:
 	_boulders()
 	_slopes()
 	_bends()
+	_bumpers()
 	if tr.tight:
 		_ribbons()
 	else:
@@ -461,6 +462,55 @@ func _bends() -> void:
 		for y in [[1.55, 0.3], [1.55, -0.3]]:
 			w.quad(bd, Vector3(x + 0.38, y[0], 0.045), Vector3(x + 0.1, y[0] + y[1], 0.045), Vector3(x - 0.16, y[0] + y[1], 0.045), Vector3(x + 0.12, y[0], 0.045), Color("17181d"), Vector3.BACK)
 	w._place(bd, null, boards)
+
+## Where the rideable ground ends there is something to see and to bounce off, all the way along both sides: logs in the
+## woods, rocks in the desert and on the volcano, a snow wall, painted blocks in the arena (owner 2026-12-27: "the tracks have an
+## invisible wall. either make it so i keep going off the track, or add in bumpers or something"). The engine stops a bike at
+## `lim` (throttle_engine.gd _edges); these lie just outside it.
+func _bumpers() -> void:
+	const L := 4.0
+	var n: int = tr.n
+	var sets: Array = [[], []]
+	for s in [-1.0, 1.0]:
+		for i in range(0, n, 4):
+			if tr.way and i >= int(tr.end) and i < n - Tracks.RUN_UP:
+				continue                              # never drawn, never ridden
+			var j := (i + 4) % n
+			if tr.open[i] == 1 or tr.open[j] == 1:
+				continue                              # a stream or a gap runs out through here
+			var bend: float = tr.curv[i]
+			if not tr.tight and absf(bend) >= 1.0 / 46.0 and signf(bend) == -s:
+				continue                              # the straw bales stand there
+			var a := Tracks.at(tr, i, s * (float(tr.lim[i]) + 0.6))
+			var b := Tracks.at(tr, j, s * (float(tr.lim[j]) + 0.6))
+			var z := (b - a).normalized()
+			var x := Vector3.UP.cross(z).normalized()
+			var long := a.distance_to(b)
+			if long < 0.5 or long > 9.0:
+				continue
+			sets[(i / 4 + (0 if s < 0.0 else 1)) % 2].append(Transform3D(Basis(x, z.cross(x), z * (long + 0.12) / L), (a + b) / 2.0))
+	for k in 2:
+		var st: SurfaceTool = w.new_st()
+		match str(tr.theme):
+			"snow":
+				w.rbox(st, w.at(0, 0.3 + 0.05 * k, 0), Vector3(0.95, 0.72 + 0.1 * k, L), Color("eef4fb").darkened(dim), 0.26)
+			"arena":
+				w.rbox(st, w.at(0, 0.34, 0), Vector3(0.5, 0.68, L - 0.06), [Color("e5322a"), Color("f2f2f2")][k].darkened(dim), 0.08)
+			"desert", "volcano":
+				var c0: Color = (w.pal.rock1 as Color).darkened(dim)
+				var c1: Color = (w.pal.rock2 as Color).darkened(dim)
+				for q in 3:
+					var big := [0.50, 0.40, 0.56, 0.44, 0.52, 0.46][q + k * 3] as float
+					var bs := Basis(Vector3.UP, q * 1.9 + k) * Basis.from_scale(Vector3(1.0, 0.74, 1.25))
+					w.ball(st, Transform3D(bs, Vector3(0.08 * (q - 1) * (1 - 2 * k), big * 0.42, (q - 1) * 1.32)), big, c0 if (q + k) % 2 == 0 else c1, 7, 4)
+			_:
+				var bark := Color("7a5636").darkened(dim + 0.07 * k)
+				var r := 0.27 - 0.03 * k
+				w.rod(st, Vector3(0, r * 0.82, -L / 2.0 + 0.05), Vector3(0, r * 0.82, L / 2.0 - 0.05), r, bark, 8)
+				for sz in [-1.0, 1.0]:
+					w.cyl(st, Transform3D(Basis(Vector3.RIGHT, PI / 2.0 * sz), Vector3(0, r * 0.82, sz * (L / 2.0 - 0.05))), r * 0.93, r * 0.93, 0.02, Color("d9b27a").darkened(dim), 8)
+				w.rod(st, Vector3(0.12, r * 1.3, 0.5 - k), Vector3(0.34, r * 2.3, 0.62 - k), 0.05, bark.darkened(0.1), 4, 0.02)      # the stub of a branch
+		w._place(st, null, sets[k])
 
 ## Red and white tape on stakes along the trail: on the outside of bends and beside the jumps.
 func _tape() -> void:

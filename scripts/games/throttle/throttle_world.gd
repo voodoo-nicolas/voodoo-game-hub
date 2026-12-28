@@ -943,7 +943,7 @@ class BikeView extends Node3D:
 		parts.torso = _piece(r.torso, rider, cloth)
 		parts.head = _piece(r.head, rider, world._car if not ghost else cloth)
 		for s in ["L", "R"]:
-			for q in ["arm0", "arm1", "leg0", "leg1"]:
+			for q in ["arm0", "arm1", "leg0", "leg1", "foot"]:
 				parts[q + s] = _piece(r[q], rider, cloth)
 		_trail(str(look.get("trail", "none")))
 		pose(0.0, 0.0, 0.0, 0.0, -1, 0.0, 1.0)
@@ -978,6 +978,7 @@ class BikeView extends Node3D:
 			peg[k] = (peg[k] as Vector3).lerp(Vector3(s * 0.52, 0.36, -0.46), absf(out_foot))
 		var legs := 0.0              # how far the front of the legs (knees, toes) is turned: + face down, - lying on the back
 		var knees := 0.4             # how far the knees point outwards
+		var point := -1.0            # toes pointed in a trick: the ankle's angle (0 = square to the shin, 1.3 = in line with the leg)
 		match trick:
 			0:      # no hands: both arms thrown wide
 				hip += Vector3(0, 0.12, 0.05) * u
@@ -988,6 +989,7 @@ class BikeView extends Node3D:
 				hip += Vector3(0, 0.18, 0.02) * u
 				fwd_tilt -= 0.12 * u
 				legs = -0.75 * u
+				point = 0.45
 				knees = lerpf(0.4, 2.6, u)            # the legs go round the outside of the arms
 				peg[0] = (peg[0] as Vector3).lerp(Vector3(-0.07, 1.36, -0.60), u)
 				peg[1] = (peg[1] as Vector3).lerp(Vector3(0.07, 1.36, -0.60), u)
@@ -995,6 +997,7 @@ class BikeView extends Node3D:
 				hip = hip.lerp(Vector3(0, 1.72, 0.42), u)
 				fwd_tilt = lerpf(fwd_tilt, 1.38, u)
 				legs = 1.5 * u
+				point = 1.15             # flying: the toes trail behind, they do not hang down
 				peg[0] = (peg[0] as Vector3).lerp(Vector3(-0.2, 1.95, 1.28), u)
 				peg[1] = (peg[1] as Vector3).lerp(Vector3(0.2, 1.88, 1.28), u)
 			3:
@@ -1002,20 +1005,24 @@ class BikeView extends Node3D:
 			6:      # one leg swung right over to the other side
 				hip += Vector3(-0.16, 0.2, 0.04) * u
 				peg[1] = (peg[1] as Vector3).lerp(Vector3(-0.86, 1.12, -0.18), u)
+				point = 0.7
 			7:      # both feet off, legs straight out to the sides
 				hip += Vector3(0, 0.16, 0.05) * u
 				peg[0] = (peg[0] as Vector3).lerp(Vector3(-1.0, 1.22, 0.1), u)
 				peg[1] = (peg[1] as Vector3).lerp(Vector3(1.0, 1.22, 0.1), u)
+				point = 0.9
 			8:      # standing on the hands over the bars
 				hip = hip.lerp(Vector3(0, 2.12, -0.2), u)
 				fwd_tilt = lerpf(fwd_tilt, 2.75, u)
 				legs = 2.9 * u
+				point = 1.2
 				peg[0] = (peg[0] as Vector3).lerp(Vector3(-0.16, 2.96, 0.12), u)
 				peg[1] = (peg[1] as Vector3).lerp(Vector3(0.16, 2.9, 0.3), u)
 			9:      # the bike goes round under the rider: feet up out of its way
 				hip += Vector3(0, 0.34, 0.1) * u
 				peg[0] = (peg[0] as Vector3).lerp(Vector3(-0.3, 1.3, 0.34), u)
 				peg[1] = (peg[1] as Vector3).lerp(Vector3(0.3, 1.3, 0.34), u)
+				point = 0.5
 			10, 11, 12:
 				hip += Vector3(0, 0.02, 0.02) * u
 				fwd_tilt += 0.1 * u
@@ -1046,7 +1053,14 @@ class BikeView extends Node3D:
 			var h: Vector3 = hip + Vector3(s * 0.1, 0.0, -0.02)
 			var q := Bikes.joint(h, (peg[k] as Vector3) + Vector3(0, 0.05, 0.03), Bikes.LEG[0], Bikes.LEG[1], front * Vector3(s * knees, 0.55, -1.0))
 			parts["leg0" + n].transform = Bikes.along(h, q[0], front * Vector3(0, 0.4, -1))
-			parts["leg1" + n].transform = Bikes.along(q[0], q[1], front * Vector3(0, 0.2, -1))
+			var shin := Bikes.along(q[0], q[1], front * Vector3(0, 0.2, -1))
+			parts["leg1" + n].transform = shin
+			# the ankle: on the bike the sole lies level on the peg whatever the shin does; in a trick the toes point
+			var level := front * Vector3(0, -0.08, -1)
+			var bend := clampf(atan2(level.dot(shin.basis.y), -level.dot(shin.basis.z)), -0.7, 1.1)
+			if point >= 0.0:
+				bend = lerpf(bend, point, u)
+			parts["foot" + n].transform = shin * Transform3D(Basis(Vector3.RIGHT, bend), Vector3(0, Bikes.ANKLE, 0))
 
 	var _faded := 0.0
 	## 0 solid .. 1 as good as gone.
