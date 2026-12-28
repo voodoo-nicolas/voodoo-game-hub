@@ -523,7 +523,7 @@ func _air_now() -> void:
 func _shine() -> void:
 	var by: Array = []
 	for l in lamps:
-		if l.kind != "day" and l.kind != "moon":
+		if l.kind != "day" and l.kind != "moon" and (not l.later or burning.has(l.id)):
 			by.append([l.light.position.distance_squared_to(eye), l])
 	by.sort_custom(func(a, b): return a[0] < b[0])
 	var at := PackedVector4Array()
@@ -569,7 +569,7 @@ func set_lamps(list: Array, shadows: int) -> void:
 		o.light_specular = 0.7
 		o.light_size = 0.06 if level >= 3 and forward else 0.0
 		o.shadow_enabled = i < shadows and bool(d.get("shadow", true)) and (not whole or d.kind == "hand")
-		if whole and d.kind != "hand":           # walls and people have its light from the grid; it is here for signs and small things
+		if whole and d.kind != "hand" and not d.get("later", false):           # walls and people have its light from the grid; it is here for signs and small things
 			o.light_cull_mask = 0xFFFFF & ~(Air.LAYER | 1 << 1)
 		elif grid and d.kind == "day":           # (the grid knows better how a window lights a room)
 			o.light_cull_mask = 0xFFFFF & ~(Air.LAYER | 1 << 1)
@@ -595,7 +595,7 @@ func set_lamps(list: Array, shadows: int) -> void:
 			# (the colour rides in the mesh: one small mesh for every lamp colour)
 			halo.mesh = _halo_mesh(d.color * 0.16)
 			_lamp_root.add_child(halo)
-		lamps.append({"light": o, "energy": float(d.energy), "kind": str(d.kind), "seed": i * 1.7, "halo": halo, "night": bool(d.get("night", false)), "id": str(d.get("id", "")), "on": 1.0, "want": 1.0})
+		lamps.append({"light": o, "energy": float(d.energy), "kind": str(d.kind), "seed": i * 1.7, "halo": halo, "night": bool(d.get("night", false)), "id": str(d.get("id", "")), "on": 1.0, "want": 1.0, "later": bool(d.get("later", false))})
 		i += 1
 
 static func _halo_mesh(c: Color) -> ArrayMesh:
@@ -697,6 +697,7 @@ func lightning() -> void:
 
 ## Every lamp costs time on every wall it reaches. On the lower levels only the few that matter most where she stands are
 ## lit; the others fade out, and back in as she comes near.
+var burning := {}                 # the ids of the lamps that were out and have been lit (turned2_city.gd)
 var _lamp_wait := 0.0
 var _shine_wait := 0.0
 var _lamp_eye := Vector3.INF
@@ -711,9 +712,9 @@ func _choose_lamps(delta: float) -> void:
 		_lamp_wait = 0.25
 		var by: Array = []
 		for l in lamps:
-			var off: bool = l.night and night < 0.02 or l.kind == "day" and night > 0.98
+			var off: bool = l.night and night < 0.02 or l.kind == "day" and night > 0.98 or l.later and not burning.has(l.id)
 			var d: float = (l.light as OmniLight3D).position.distance_to(eye)
-			by.append([-1.0 if off else (99.0 if l.kind == "hand" else float(l.energy) * l.light.omni_range / (2.0 + d * d * 0.35)) + (0.02 if l.want > 0.5 else 0.0), l])
+			by.append([-1.0 if off else (99.0 if l.kind == "hand" or l.later and d < 24.0 else float(l.energy) * l.light.omni_range / (2.0 + d * d * 0.35)) + (0.02 if l.want > 0.5 else 0.0), l])
 		by.sort_custom(func(a, b): return a[0] > b[0])
 		for i in by.size():
 			by[i][1].want = 1.0 if i < most and by[i][0] > 0.0 else 0.0
@@ -771,7 +772,7 @@ func tick(delta: float, hand: Vector3 = Vector3.INF) -> void:
 	var real_out: bool = not indoor and not air.is_empty() and not air.whole
 	for l in lamps:
 		var o: OmniLight3D = l.light
-		var k: float = l.energy
+		var k: float = l.energy if not l.later or burning.has(l.id) else 0.0
 		var s: float = l.seed
 		match l.kind:
 			"fire":
@@ -785,7 +786,7 @@ func tick(delta: float, hand: Vector3 = Vector3.INF) -> void:
 		if l.night or not indoor and l.kind == "gas":
 			k *= dark
 			if l.halo:
-				l.halo.visible = dark > 0.05
+				l.halo.visible = dark > 0.05 and k > 0.0
 		if l.kind == "hand" and hand != Vector3.INF:
 			o.position = hand
 			if l.halo:

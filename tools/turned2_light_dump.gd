@@ -37,6 +37,8 @@ func _initialize() -> void:
 		f.close()
 		var lamps: Array = []
 		for l in ar.k.lamps:
+			if l.get("later", false):                                # (a lamp somebody may light: not in the picture yet)
+				continue
 			var p: Vector3 = l.pos
 			var c: Color = l.color.srgb_to_linear()
 			lamps.append({"pos": [p.x, p.y, p.z], "color": [c.r, c.g, c.b], "energy": l.energy, "range": l.range, "kind": l.kind})
@@ -62,7 +64,7 @@ static func mark(id: String) -> int:
 		for key in b._parts:
 			if KINDS.has(str(key).get_slice("|", 0)):
 				tris += b._parts[key].i.size() / 3
-	var out := tris * 31 + ar.k.lamps.size()
+	var out := tris * 31 + ar.k.lamps.filter(func(l): return not l.get("later", false)).size()
 	ar.free()
 	return out
 

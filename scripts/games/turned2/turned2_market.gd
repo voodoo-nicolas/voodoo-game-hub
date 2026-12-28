@@ -74,7 +74,22 @@ func _passage() -> void:
 	_home()
 	t._ground("cobble", -12.2, -2.0, -2.1, 2.1, 0.0, Color(0.86, 0.86, 0.86))
 	t._ground("cobble", -12.2, -7.8, 2.1, TOP, 0.0, Color(0.86, 0.86, 0.86))
-	t._arch(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-2.0, 0, 6.0)), "open", true)
+	t._arch(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-2.0, 0, 6.0)), "", true)
+	for n in ["market_open", "market_shut"]:               # its two leaves: folded back, or shut (turned2_city.gd)
+		var g = a.single(n, Vector3(-2.5, 0, 0), PI * 0.5)[0]
+		g.use("iron", Color(0.34, 0.35, 0.37))
+		for s in [-1.0, 1.0]:
+			for i in 11:
+				var u := 0.06 + i * 0.185
+				var top := 4.25 - 0.95 * pow(u / 2.0, 2.0) if n == "market_open" else 3.1 + 1.15 * sqrt(maxf(0.0, 1.0 - pow((2.0 - u) / 2.05, 2.0)))
+				var p := Vector3(s * 1.92, 0.05, -0.1 - u) if n == "market_open" else Vector3(s * (2.0 - u), 0.05, 0)
+				g.tube([p, Vector3(p.x, top, p.z)], 0.016, 0.016, 5)
+				g.lathe(Vector3(p.x, top, p.z), [Vector2(0.03, 0), Vector2(0.03, 0.03), Vector2(0, 0.14)], 5)
+			for y in [0.3, 1.5, 2.9]:
+				g.box(Vector3(s * 1.92, y, -1.05) if n == "market_open" else Vector3(s * 0.98, y, 0), Vector3(0.05, 0.06, 1.9) if n == "market_open" else Vector3(1.94, 0.06, 0.05), 0.0)
+		if n == "market_shut":
+			g.box(Vector3(0, 1.32, 0.05), Vector3(0.30, 0.42, 0.10), 0.02)
+			g.solid(Vector3(0, 2, 0), Vector3(4.0, 4.0, 0.3))
 	t._arch(Transform3D(Basis.IDENTITY, Vector3(-16.0, 0, TOP)), "", true)
 	var h := 4.45
 	b.use("brick_brown", Color(0.82, 0.76, 0.70))
@@ -219,6 +234,29 @@ func _oriel(x: float, y: float, w: float, paint: Color) -> void:
 		b.box(Vector3(x + s * (w * 0.5 - 0.35), y - 0.16, 0.22), Vector3(0.18, 0.32, 0.44), 0.04)
 		b.box(Vector3(x + s * (w * 0.5 - 0.35), y - 0.40, 0.11), Vector3(0.18, 0.24, 0.22), 0.04)
 
+## Washing on a line between two walls.
+func washing(p0: Vector3, p1: Vector3) -> void:
+	var line: Array = []
+	for i in 9:
+		var u := i / 8.0
+		line.append(p0.lerp(p1, u) - Vector3(0, 0.22 * sin(u * PI), 0))
+	b.use("cloth", Color(0.34, 0.30, 0.24))
+	b.tube(line, 0.007, 0.007, 4)
+	var ln := p0.distance_to(p1)
+	var d := (p1 - p0) / ln
+	var x := 0.35
+	while x < ln - 0.5:
+		var w := rr.randf_range(0.36, 0.72)
+		var h := rr.randf_range(0.5, 1.05)
+		var q := p0 + d * x - Vector3(0, 0.22 * sin(x / ln * PI), 0)
+		var e := p0 + d * minf(x + w, ln - 0.2) - Vector3(0, 0.22 * sin(minf(x + w, ln - 0.2) / ln * PI), 0)
+		var sway := Vector3(-d.z, 0, d.x) * rr.randf_range(-0.10, 0.10)
+		b.use("cloth", [Color(0.80, 0.78, 0.72), Color(0.72, 0.68, 0.58), Color(0.42, 0.48, 0.56), Color(0.62, 0.44, 0.40)][rr.randi() % 4])
+		var lo := Vector3(0, h, 0) - sway
+		b.quad(q - lo, e - lo, e, q)
+		b.quad(e - lo, q - lo, q, e)
+		x += w + rr.randf_range(0.10, 0.30)
+
 ## A narrow stone balcony along a front, on brackets, with an iron rail.
 func _balcony(x0: float, x1: float, y: float) -> void:
 	b.use("ashlar", Kit.STONE)
@@ -292,7 +330,12 @@ func _theatre() -> void:                                   # 14.4 m: an arcade, 
 	b.box(Vector3(w * 0.5, 10.50, 0.54), Vector3(0.30, 0.07, 0.03), 0.0)
 	b.use("slate")
 	b.quad(Vector3(0, 9.7, 0.2), Vector3(w, 9.7, 0.2), Vector3(w, 12.4, -4), Vector3(0, 12.4, -4))
-	k.sign_text("THEATRE ROYAL", Vector3(w * 0.5, 4.26, 0.83), 0.44, Color(0.36, 0.09, 0.08))
+	b.use("paintwood", Color(0.13, 0.035, 0.035))
+	b.box(Vector3(w * 0.5, 4.26, 0.84), Vector3(7.4, 0.86, 0.08), 0.02)
+	b.use("iron", Color(2.6, 1.9, 0.85))
+	for y in [3.87, 4.65]:
+		b.box(Vector3(w * 0.5, y, 0.89), Vector3(7.3, 0.035, 0.02), 0.0)
+	k.sign_text("THEATRE ROYAL", Vector3(w * 0.5, 4.26, 0.90), 0.62, Color(1.0, 0.80, 0.42))
 	for i in 5:                                             # a row of gas jets along the lintel
 		k.lantern(Vector3(1.85 + i * 2.65, 3.50, 0.70), 0.08, 0.12, 0.24)
 		k.lamp(Vector3(1.85 + i * 2.65, 3.45, 0.95), 0.75, 5.5)
@@ -404,6 +447,11 @@ func _tower() -> void:
 		k.surround(0.0, 5.7, 0.7, 2.2, "hood", Kit.STONE)
 		b.use("varnish", Color(0.22, 0.12, 0.08))
 		b.box(Vector3(0, 2.35, -0.40), Vector3(1.30, 2.75, 0.08), 0.012)
+		if f == 0:
+			b.use("iron", Color(2.4, 1.8, 0.85))
+			b.box(Vector3(0, 2.02, -0.35), Vector3(0.36, 0.12, 0.02), 0.008)
+			b.use("cloth", Color(0.02, 0.02, 0.02))
+			b.box(Vector3(0, 2.02, -0.338), Vector3(0.26, 0.026, 0.004), 0.0)
 		b.xf = Transform3D(Basis(Vector3.UP, f * PI * 0.5), c)
 		b.use("ashlar", st.lightened(0.06))
 		for y in [4.3, 13.1]:
@@ -610,13 +658,17 @@ func _flower_stall(x: float, z: float) -> void:
 	_home()
 
 func _furniture() -> void:
-	for q in [[-46.0, 15.0], [-28.4, 15.0], [-17.6, 14.6], [-6.6, 24.4], [-6.6, 34.6], [-49.0, 34.4], [-36.0, 40.2], [-20.6, 40.2], [-10.0, 40.2]]:
+	for q in [[-46.0, 15.0], [-17.6, 14.6], [-6.6, 24.4], [-49.0, 34.4], [-20.6, 40.2], [-10.0, 40.2]]:
 		k.gas_lamp(Vector3(q[0], 0, q[1]))
-	for q in [[-32.0, 39.6, PI], [-16.0, 39.6, PI], [-13.2, 22.0, PI * 0.5], [-42.6, 21.2, PI]]:
+	for q in [["lamp_shops", -28.4, 15.0], ["lamp_cabs", -6.6, 34.6], ["lamp_quay", -36.0, 40.2]]:        # these three have gone out (turned2_city.gd)
+		var p := Vector3(q[1], 0, q[2])
+		k.gas_lamp(p, 1.0, q[0])
+		a.single(q[0], p + Vector3(0, 3.0, 0))[1].flame(Vector3.ZERO, 0.185)
+	for q in [[-33.4, 39.6, PI], [-16.0, 39.6, PI], [-13.2, 22.0, PI * 0.5], [-42.6, 21.2, PI]]:
 		k.bench(Vector3(q[0], 0.01, q[1]), q[2])
 	k.tree(Vector3(-28.0, 0, 38.6), 7.6, 0.85, Color(1.0, 0.94, 0.80))
 	k.tree(Vector3(-8.4, 0, 38.8), 8.2, 0.85, Color(1.0, 0.90, 0.76))
-	k.tree(Vector3(-47.4, 0, 38.4), 7.8, 0.8, Color(1.0, 0.92, 0.80))
+	k.tree(Vector3(-48.4, 0, 27.6), 7.8, 0.8, Color(1.0, 0.92, 0.80))
 	# the pump and its trough
 	k.at(-37.6, 0, 16.4)
 	b.use("iron", Color(0.20, 0.32, 0.30))
@@ -703,6 +755,16 @@ func _story() -> void:
 	a.spot("paper_boy", -14.6, 14.4, 0.6)
 	a.spot("by_pump", -36.4, 17.6, -PI * 0.7)
 	a.spot("window_shopper", -29.4, 13.1, PI)
+	a.spot("mk_lamplighter", -26.6, 16.4, 0.5)
+	a.spot("bench_quay", -33.4, 39.6, PI)
+	a.spot("bench_read", -16.0, 39.6, PI)
+	a.spot("grain_dealer", -5.2, 28.6, -PI * 0.5)
+	a.spot("flour_boy", -5.7, 22.6, 0.3)
+	a.spot("under_clock", -39.4, 28.6, PI * 0.4)
+	a.spot("by_rail", -26.2, 41.35, PI)
+	a.use("tower_door", TOWER.x, 28.6, "look", 1.2, 1.5, Vector3(TOWER.x, 2.02, 27.0))
+	a.use("market_gate", -1.2, 0.0, "look", 1.5, 1.5, Vector3(-2.4, 1.5, 0.0))
+	a.spawn("from_cab", -12.6, 33.0, -PI * 0.5)
 	a.paths["mk_round"] = PackedVector3Array([Vector3(-37.4, 0, 19.6), Vector3(-13.6, 0, 19.8), Vector3(-13.8, 0, 33.6), Vector3(-36.6, 0, 34.8)])
 	a.paths["mk_quay"] = PackedVector3Array([Vector3(-46.0, 0, 40.9), Vector3(-26.0, 0, 41.0), Vector3(-7.4, 0, 40.9), Vector3(-26.0, 0, 41.2)])
 	a.paths["mk_shops"] = PackedVector3Array([Vector3(-13.2, 0, 15.6), Vector3(-26.0, 0, 15.8), Vector3(-41.0, 0, 15.7), Vector3(-26.0, 0, 15.4)])

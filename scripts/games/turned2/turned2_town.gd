@@ -476,6 +476,7 @@ func in_view(group: String, c: Vector3) -> bool:
 
 func _street() -> void:
 	b.group = "st"
+	var mq := Market.new(self)                              # (its bay windows, balconies and washing are for this street too)
 	_ground("dirt", -60.0, 180.0, -70.0, 70.0, -0.09, Color(0.62, 0.62, 0.60), 60.0)   # yards behind the houses
 	_ground("cobble", -2.0, 88.0, -KERB, KERB)
 	_pavement(-2.0, 30.4, NORTH, 1.0)
@@ -495,6 +496,7 @@ func _street() -> void:
 	k.wall_lamp(Vector3(7.1, 2.55, NORTH + 0.05), 0.9, 6.0)
 	_north(12.4)
 	k.house({"w": 9.0, "floors": 3, "layer": "ashlar", "tint": Color(0.92, 0.94, 0.95), "cols": 3, "door": 2, "hood": "hood", "door_paint": Color("20343a"), "roof": "mansard", "rise": 0.32})
+	mq._oriel(4.5, 4.35, 2.5, Color("d8ccb0"))
 	_fence_line(12.8, 18.6, -4.35)
 	_north(21.4)                                          # the bakery, on the corner of the side lane
 	k.house({"w": 9.0, "floors": 3, "layer": "brick_brown", "tint": Color(1.05, 0.98, 0.92), "cols": 3, "hood": "brick", "roof": "mansard",
@@ -513,9 +515,11 @@ func _street() -> void:
 	_north(63.4)                                          # a tailor
 	k.house({"w": 9.6, "floors": 3, "layer": "ashlar", "tint": Color(0.86, 0.84, 0.80), "cols": 4, "hood": "pediment", "roof": "mansard",
 		"shop": {"name": "TAILOR", "paint": Color("23424a"), "awning": [Color("23525a"), Color("d8ccb0")], "door": 2.2, "goods": "cloth", "open": false}})
+	mq._balcony(0.7, 8.9, 3.86)
 	_alley()
 	_north(76.4)
 	k.house({"w": 9.6, "floors": 4, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "hood", "door_paint": WINE, "roof": "mansard", "rise": 0.32})
+	mq._oriel(4.8, 4.35, 2.6, Color("c9c4b4"))
 	# south side, seen from the road: houses, shops, a garden with railings and big trees
 	_south(4.0)                                           # the corner by the arch
 	k.house({"w": 6.0, "floors": 3, "layer": "ashlar", "tint": Color(0.84, 0.82, 0.78), "cols": 2, "door": -1, "roof": "parapet", "pipe": false})
@@ -527,6 +531,8 @@ func _street() -> void:
 		_south(sx)
 		h["floors"] = 3
 		k.house(h)
+		if h.get("shop", {}).get("name", "") == "BOOKS":
+			mq._oriel(4.5, 4.35, 2.6, Color("d8ccb0"))
 	_garden(32.6, 50.0)
 	sx = 50.0
 	for h in [{"w": 9.0, "layer": "brick_red", "cols": 3, "door": 0, "hood": "brick", "roof": "gable", "rise": 0.32, "door_paint": Color("20343a"), "shut": Color("3a2420")},
@@ -537,6 +543,12 @@ func _street() -> void:
 		_south(sx)
 		h["floors"] = 3
 		k.house(h)
+		if h.get("shop", {}).get("name", "") == "CLOCKS":
+			mq._balcony(0.8, 9.2, 3.86)
+	_home()
+	mq.washing(Vector3(30.4, 6.3, -9.2), Vector3(33.4, 6.4, -9.0))      # over the lane and the alley
+	mq.washing(Vector3(30.4, 8.6, -11.4), Vector3(33.4, 8.3, -11.6))
+	mq.washing(Vector3(73.0, 6.8, -10.6), Vector3(76.4, 7.0, -10.4))
 	# at the west end an arch between two houses: through it to the market (turned2_market.gd)
 	_square()
 	# the street's furniture
@@ -628,7 +640,7 @@ func _street() -> void:
 	a.floor_at(32.6, SOUTH + 0.12, 50.0, 40.0, WALK)
 	a.lawns.append(Rect2(32.6, 6.0, 17.4, 34.0))
 	b.group = ""
-	Market.new(self).build()
+	mq.build()
 	a.bounds = AABB(Vector3(-51.5, -1, -21), Vector3(176, 12, 62.8))
 	a.look = {"fog": 0.0085, "mist": 0.020, "cover": 0.50, "wet": 0.75, "rain": 0.0, "leaves": 1.0, "wind": 1.0, "fog_low": 0.0, "sun": 1.0, "exposure": 1.0, "night_exposure": 1.45}
 
@@ -1031,6 +1043,8 @@ func _harbor() -> void:
 				b.prop("Rope_3", Vector3(hx - 1.2, 0.03, hz), 0.4)
 				b.solid(Vector3(hx, 0.5, hz), Vector3(1.0, 1.0, 1.0))
 	_cart(61.0, -3.4, 0.2)
+	_carriage(0.5, -4.7, 0.0, "horse2")                      # the cab to the market
+	_home()
 	_crane(26.0, 4.2)
 	_ship(12.0, 13.0, 0.05, 1.0)
 	_ship(52.0, 15.5, PI + 0.06, 1.15)
@@ -1044,6 +1058,8 @@ func _harbor() -> void:
 	_litter(0.0, 100.0, -6.0, 4.0, 18)
 	a.spawn("from_city", 0.8, -1.0, PI * 0.5)
 	a.spawn("from_shop", 89.5, -4.6, 0.0)
+	a.spawn("from_cab", 2.2, -2.4, PI * 0.4)
+	a.spot("cabman", 2.5, -3.3, 0.7)
 	a.spawn("from_forest", 71.5, -1.0, PI * 0.5)            # at dusk, back from the old man
 	a.use("cigar_door", 89.5, -5.6, "enter", 1.1, 1.5, Vector3(89.5, 1.7, -6.8))
 	a.trigger("sense1", 12.0, -7, 14.0, 6)

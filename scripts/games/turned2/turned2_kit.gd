@@ -512,24 +512,29 @@ func hanging_sign(x: float, y: float, text: String, paint: Color, gold: Color) -
 # ---------------------------------------------------------------- the street's furniture
 
 ## A cast-iron gas lamp, 3.4 m high; gives its light to turned2_look.gd.
-func gas_lamp(p: Vector3, energy: float = 1.0) -> void:
+## With an id it is a lamp that has gone out: its flame is a piece of its own, its light is not in the traced grid.
+func gas_lamp(p: Vector3, energy: float = 1.0, id: String = "") -> void:
 	b.use("iron", Color(0.42, 0.46, 0.45))
 	b.lathe(p, [Vector2(0.20, 0), Vector2(0.20, 0.10), Vector2(0.14, 0.16), Vector2(0.13, 0.55), Vector2(0.16, 0.60), Vector2(0.09, 0.68), Vector2(0.06, 0.80), Vector2(0.048, 2.3), Vector2(0.075, 2.36),
 		Vector2(0.045, 2.42), Vector2(0.040, 2.80), Vector2(0.10, 2.88), Vector2(0.14, 2.92)], 10)
 	b.tube([p + Vector3(-0.32, 2.52, 0), p + Vector3(0.32, 2.52, 0)], 0.016, 0.016, 6)
-	lantern(p + Vector3(0, 2.92, 0), 0.17, 0.27, 0.44)
+	lantern(p + Vector3(0, 2.92, 0), 0.17, 0.27, 0.44, id == "")
 	b.solid(p + Vector3(0, 1.5, 0), Vector3(0.3, 3.0, 0.3))
 	lamp(p + Vector3(0, 3.12, 0), 1.25 * energy, 9.0)
+	if id != "":
+		lamps[-1]["id"] = id
+		lamps[-1]["later"] = true
 
 ## Four panes leaning outwards, a hat and a flame: r0 below, r1 above.
-func lantern(p: Vector3, r0: float, r1: float, h: float, open: bool = false) -> void:
+func lantern(p: Vector3, r0: float, r1: float, h: float, lit_: bool = true) -> void:
 	b.use("iron", Color(0.42, 0.46, 0.45))
 	for i in 4:
 		var a := PI * 0.25 + PI * 0.5 * i
 		var d := Vector3(cos(a), 0, sin(a))
 		b.tube([p + d * r0, p + d * r1 + Vector3(0, h, 0)], 0.012, 0.012, 4)
 	b.lathe(p + Vector3(0, h, 0), [Vector2(r1 * 1.12, 0), Vector2(r1 * 1.12, 0.03), Vector2(r1 * 0.55, h * 0.32), Vector2(r1 * 0.35, h * 0.36), Vector2(r1 * 0.35, h * 0.46), Vector2(0.03, h * 0.54), Vector2(0.03, h * 0.62), Vector2(0, h * 0.66)], 8, Basis(Vector3.UP, PI * 0.125))
-	flame(p + Vector3(0, h * 0.18, 0), h * 0.42)
+	if lit_:
+		flame(p + Vector3(0, h * 0.18, 0), h * 0.42)
 
 ## A lantern on a wall arm, on the front plane.
 func wall_lamp(p: Vector3, energy: float = 0.8, range_: float = 6.0) -> void:
