@@ -1335,7 +1335,7 @@ func _harbor() -> void:
 	a.spot("docker_0", 24.4, 2.6, -2.2)
 	a.spot("docker_1", 57.0, -4.8, 0.4)
 	a.bounds = AABB(Vector3(-3.5, -1, -6.2), Vector3(107, 8, 11))
-	a.look = {"fog": 0.030, "mist": 0.050, "cover": 0.52, "wet": 1.0, "rain": 0.55, "leaves": 0.0, "wind": 1.2, "fog_night": Color("213f4a"), "fog_low": 0.0, "exposure": 1.0, "night_exposure": 1.75, "moon": 1.4, "amb_out": 1.9}
+	a.look = {"fog": 0.030, "fog_day_k": 0.36, "mist": 0.050, "cover": 0.52, "wet": 1.0, "rain": 0.55, "leaves": 0.0, "wind": 1.2, "fog_night": Color("213f4a"), "fog_low": 0.0, "exposure": 1.0, "night_exposure": 1.75, "moon": 1.4, "amb_out": 1.9}
 
 func _warehouse(x: float, w: float, h: float, layer: String, text: String) -> void:
 	k.at(x, 0, -6.4)

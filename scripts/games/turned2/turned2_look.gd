@@ -709,10 +709,10 @@ func set_time(day: float, dusk: float, moon_k: float, sun_dir: Vector3, moon_dir
 		env.fog_light_color = fc.lerp(Color("b58f78"), dusk * 0.40).lerp(Color("aab2b6"), back * 0.55)
 		env.fog_light_energy = lerpf(0.55, 0.85, dayf)
 		env.fog_sun_scatter = lerpf(0.055, 0.022, maxf(dusk, low))      # the low sun stands in the street: much of it in the fog is brown soup
-		env.fog_density = fog_base * lerpf(1.35, 1.0, dayf) * (1.0 - 0.45 * dusk * minf(1.0, day * 2.5))
+		env.fog_density = fog_base * lerpf(1.35, float(_cfg.get("fog_day_k", 1.0)), dayf) * (1.0 - 0.45 * dusk * minf(1.0, day * 2.5))
 		if forward and level >= 2:
 			# at night only the lamps light the air: the sky's own light in it would turn the whole street to milk
-			env.volumetric_fog_density = float(_cfg.get("mist", 0.018)) * lerpf(0.42, 0.75, dayf)
+			env.volumetric_fog_density = float(_cfg.get("mist", 0.018)) * lerpf(0.42, 0.75 * float(_cfg.get("fog_day_k", 1.0)), dayf)
 			env.volumetric_fog_albedo = Color(0.82, 0.90, 0.94)
 			env.volumetric_fog_ambient_inject = lerpf(0.02, 0.12, dayf)
 			env.fog_density *= 0.75
