@@ -7,7 +7,9 @@ extends SceneTree
 ## It writes the game's own user:// saves, so it backs them up first and puts them back.
 
 const SCENE := "res://scenes/games/wolf_pack/wolf_pack.tscn"
-const FILES := ["user://wolf_pack_save.json", "user://wolf_pack_campaign.json"]
+# const FILES := ["user://wolf_pack_save.json", "user://wolf_pack_campaign.json"]
+# 2026-12-29: the open world is started below, so its save and the game's stats are kept safe too.
+const FILES := ["user://wolf_pack_save.json", "user://wolf_pack_campaign.json", "user://wolf_pack_world.json", "user://stats_wolf_pack.json"]
 
 var fails := 0
 
@@ -125,6 +127,57 @@ func _run() -> void:
 	for _i in 120:
 		await process_frame
 	check(g.engine.time > 0.5 and not g.engine.over, "finale map runs")
+	# The Saltwind Shore in the open world (2026-12-29): its sounds and what its badges count.
+	g._new_world()
+	for _i in 30:
+		await process_frame
+	var t = g.engine.terrain
+	check(g.started and g.engine.free and int(t.shore_rows) > 0, "the open world runs, with its shore")
+	for sname in ["surf", "marsh", "gull_1", "gull_2", "gull_3", "seal_bark"]:
+		check(g._sea_stream(sname, sname in ["surf", "marsh"]) != null, "sea sound %s loads" % sname)
+	var beach := Vector2.ZERO
+	for yy in range(int(t.shore_y0), int(t.gh)):
+		for xx in range(0, int(t.gw), 3):
+			var bp: Vector2 = Vector2(xx, yy) * float(t.CELL)
+			var bc: float = t.coast_at(bp)
+			if beach == Vector2.ZERO and bc > -0.05 and bc < -0.02 and not t.is_sea(bp):
+				beach = bp
+	check(beach != Vector2.ZERO, "a spot on the beach")
+	check(g.sea_near(beach) > 0.9 and g.sea_near(g.engine.den) == 0.0, "the surf is loud on the beach (%.2f) and silent at the den (%.2f)" % [g.sea_near(beach), g.sea_near(g.engine.den)])
+	g.engine.hero.p = beach
+	for _i in 30:
+		await process_frame
+	check(g._sea_snd != null and g._sea_snd.playing and g._sea_snd.volume_db > -59.0, "the surf plays on the beach")
+	g.engine.hero.p = g.engine.den
+	var gone := false
+	for _i in 900:
+		await process_frame
+		if g._sea_snd == null:
+			gone = true
+			break
+	check(gone, "the surf fades out and stops back at the den")
+	var rg: Dictionary = g.engine.region("shore")
+	var took := 0
+	for fd in g.engine.finds:
+		if took < 12 and (rg.rect as Rect2).has_point(fd.p):
+			fd.got = true
+			took += 1
+	g.engine.kills_by["moose"] = 1
+	for pl in g.engine.places:
+		if str(pl.kind) == "lighthouse":
+			pl.found = true
+	g._shore_stats()
+	var st: Dictionary = g.info.stats
+	check(int(st.get("Shore things found", 0)) == 12 and int(st.get("Moose caught", 0)) == 1 and int(st.get("Lighthouse reached", 0)) == 1,
+		"shore stats counted (%s / %s / %s)" % [str(st.get("Shore things found")), str(st.get("Moose caught")), str(st.get("Lighthouse reached"))])
+	var help = load("res://scripts/games/wolf_pack/wolf_pack_help.gd")
+	var ids: Array = []
+	for a in help.ACHIEVEMENTS:
+		ids.append(str(a.id))
+		if str(a.id) in ["salt_wind", "lighthouse", "beachcomber", "marsh_king"]:
+			check(str(a.key) in help.STATS and str(a.key) in help.NO_TIER_BADGES, "badge %s counts a listed stat with no tier badges of its own" % str(a.id))
+	check("salt_wind" in ids and "lighthouse" in ids and "beachcomber" in ids and "marsh_king" in ids, "the four shore badges are listed")
+	check(g.engine.regions.size() == 5, "five lands to open (Salt on the Wind asks for all five): %d" % g.engine.regions.size())
 	# Put the user's own saves back.
 	for f in FILES:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))

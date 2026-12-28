@@ -501,8 +501,8 @@ Full notes: `docs/wolf_pack/OVERHAUL.md` section 8. Test: `tools/test_wolf_shore
   seven gulls over the nearest waterline by day (`_tick_gulls`). Finds twinkle (`TWINKLE_SHADER`).
 - Shot tool look spots: beach, sea, dunes, marsh, bar, shorepass, light, hut, wreck, seal, crab, moose, shell,
   glass, amber, crystal, relic, tooth.
-- NOT built: no new badges (the 1000 points are untouched: a shore badge needs a re-split, ask first); no new
-  music or sounds (the sea is silent); seals and crabs are land animals only (nothing swims); no tide; the gulls
+- NOT built (in this round; badges and sea sounds came on 2026-12-29, see the next section): no new badges; no new
+  music or sounds; seals and crabs are land animals only (nothing swims); no tide; the gulls
   are scenery (they do not land or scare). Published as pack v29 the same day (built on the second PC, see below).
 - Speed on the older lands (weak Intel UHD 600, Low/Near, 2 old + 3 new runs, back to back): median frame 51 ms
   old, 54 ms new, "gpu" 32.5 vs 34.2 ms; the same code differs by +-15 ms from run to run, so no slowdown is proven
@@ -512,3 +512,33 @@ Full notes: `docs/wolf_pack/OVERHAUL.md` section 8. Test: `tools/test_wolf_shore
   the upload: every tracked file of the game is in the pack, the scene boots from the mounted pack, the five test
   suites pass on the merged master. Not checked: a phone, the PC build's overlay download, the web build (not
   re-published: it needs the private Beached / Last Shift files that are not on that PC).
+
+## Shore badges and sea sounds (2026-12-29; branch `claude/stonewater-shore-badges-sounds`, not published;
+## owner: "add shore badges and sea sounds")
+- **Badges** (`wolf_pack_help.gd`, 50 points, the total stays exactly 1000): Salt on the Wind (Lands opened 5) 10,
+  Lighthouse Keeper (Lighthouse reached 1) 10, Beachcomber (Shore things found 12) 15, The Marsh King (Moose
+  caught 1) 15. Paid for by Far Wanderer 35 -> 25, The Whole Tale 40 -> 30, Home Sweet Den 40 -> 30, Every Kind
+  25 -> 15, Tale Gatherer 30 -> 25, Keeper of Secrets 30 -> 25 (each line in the file says what it gave).
+  A badge's points are stored when it is earned (`achievements.gd` keeps the value with the unlock), so a player
+  who already has one of those six keeps its old points; with the new badges such a player can pass 1000.
+- New stats "Shore things found", "Moose caught", "Lighthouse reached" (in `STATS` and `NO_TIER_BADGES`). The game's
+  `_shore_stats()` counts them from the land itself (finds inside the shore region, `kills_by.moose`, the
+  lighthouse place found), on every find, kill and discovery and when the land loads, so a wolf that was there
+  under pack v29 gets them without doing it again.
+- **Sounds** are computed, not recorded: `tools/wolf_pack_sounds.py` (numpy + ffmpeg, the helpers of
+  `road_rage_sounds.py`; `--check` measures loudness and each loop's seam) writes `games/wolf_pack/sfx/`:
+  `surf` (24 s loop, five waves), `marsh` (12 s loop: reeds, lapping, drips), `gull_1..3`, `seal_bark`. 314 KB.
+  The shared library has no sea sounds; if another game needs them, move these there.
+- The game plays them in `_update_sea_sound`: surf by `sea_near(p)` (1 at the waterline, 0 at `coast_at` -0.6,
+  about 250 m inland, and anywhere north of the shore), -34 to -9 dB; marsh by `salt_at` above 0.25; a gull cry
+  every 6-15 s while wild3d's flock is up (`_gull_on`); a seal's bark every 4-9 s with a live seal within 1400 px.
+  All on the SFX bus at the "game" volume (silent when the player turned game sounds off). An older pack without
+  the files plays nothing (`ResourceLoader.exists`).
+- Test: `tools/test_wolf_pack_game.gd` now starts the open world too: the six sounds load, the surf plays on the
+  beach and stops back at the den, the three stats count, the four badges are listed. Its backup list now covers
+  the world save and the stats file.
+- NOT done: nobody has listened to the sounds (made on a PC session with no ears: loudness, seams and pitch were
+  measured, the timbre was not judged). Listen before publishing; the mix levels are the constants in
+  `_update_sea_sound`. No sound for the lighthouse, crabs or moose; the sea does not get louder in a storm.
+- `tools/i18n/es.json` on master holds two keys twice ("Table_Large", "Vase_2", both null, not Stonewater's): a
+  load-and-dump rewrite would drop one of each, so new keys were appended as text.
