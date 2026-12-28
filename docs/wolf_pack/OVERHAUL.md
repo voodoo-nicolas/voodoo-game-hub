@@ -219,3 +219,43 @@ Not asked for by name: these are the flaws the round-2 pictures and a simulated 
 - Not seen in a picture: the charge warning itself (the staged run never got a charge; the simulated chases do).
 - Help: the paw (not "the wolf's head") opens the menu; three new tips (rival warnings, the leader, hop and jump).
 - Tests: `test_wolf_feel.gd` gained the kick rule and the rest after a charge.
+
+## 8. The Saltwind Shore (2026-12-28, owner: "make the map bigger / more items / more collectibles / more quests /
+## graphics better, three times / then polish it")
+Branch `claude/stonewater-bigger-world`; not published.
+
+**Bigger map.** A sixth land, 3072 units deep, under Millbrook: salt marsh, dunes, a beach, the sea, two islands, a
+sand bar that leads to the lighthouse island. 27% of the band is sea; of the dry part 29% is sand and 36% marsh.
+Every older cell, place and find is bit-identical (proved by `tools/test_wolf_shore.gd`, which builds both worlds),
+so old saves keep their discoveries.
+
+**More items.** Four den things (Grey Driftwood, Sailcloth, Fishing Net, Shells: 12 in all), three sites
+(lighthouse, fisher's hut, wreck), a sea cave, moose (the biggest prey), seals, shore crabs, the Saltfang Pack.
+
+**More collectibles.** Finds 133 -> 214: shells, sea glass, relics, teeth, amber, crystals, on the shore and
+scattered over the older lands (never on an older find's spot). Each kind has its own model and a twinkle that
+shows from a distance.
+
+**More quests.** Tasks w11-w16 with nine new stage kinds. Counted stages show their progress, "(2/3)".
+
+**Look, pass 1: coast and water.** Sand with wind ripples and broad tone changes, a wet band along the tide line,
+a weed line, salt marsh ground, a sea with swell, surf and foam that goes from turquoise shallows to deep blue,
+open sea to the horizon past the map edge.
+
+**Look, pass 2: sky and light.** Cloud shadows drift over all the land. A new sky: clouds lit from the sun's side
+with dark cores and a silver rim, high cirrus, stars of several sizes and tints, star dust, the Milky Way, a moon
+with seas and a halo, haze glow at the horizon. The lighthouse beam turns from dusk to dawn.
+
+**Look, pass 3: detail.** Marram grass and low bushes on the dunes, bleached driftwood and stones on the beach,
+rushes, tussocks and sea lavender in the marsh, new animal and site models, the twinkling finds, gulls wheeling
+over the waterline.
+
+**Polish.** The sea is salt (no drinking; one banner says so; the "drink" stage never points at it). No willows on
+the beach, no reeds in the sea. A real bug found on the way: a reload in the
+middle of a counted stage ("find three things") asked for all of them again.
+
+**Measured.** `test_wolf_shore`, `test_wolf_pack` (all 16 tasks played through), `test_wolf_life`, `test_wolf_feel`,
+`test_wolf_pack_game`: 0 failed. Box count 0 on all 24 screens. Frame time on the older lands: no difference
+outside the run-to-run noise (see `docs/claude/stonewater.md`).
+
+**Not done.** Badges for the shore (needs a re-split of the 1000 points), sea sounds, swimming animals, a tide.

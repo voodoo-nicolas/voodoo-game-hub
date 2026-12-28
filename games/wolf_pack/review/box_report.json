@@ -1,6 +1,6 @@
 {
- "hash": "669e54e5eb8eb427",
- "date": "2026-12-23",
+ "hash": "840ee17398b589ad",
+ "date": "2026-12-28",
  "screens": [
   {
    "id": "landing",
@@ -16,18 +16,14 @@
   },
   {
    "id": "play",
-   "boxes": 1,
-   "names": [
-    "@Button@40 (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "menu",
-   "boxes": 1,
-   "names": [
-    "@Button@40 (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -44,10 +40,8 @@
   },
   {
    "id": "wheel",
-   "boxes": 1,
-   "names": [
-    "@Button@40 (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -70,18 +64,14 @@
   },
   {
    "id": "play",
-   "boxes": 1,
-   "names": [
-    "@Button@40 (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "menu",
-   "boxes": 1,
-   "names": [
-    "@Button@40 (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -98,10 +88,8 @@
   },
   {
    "id": "wheel",
-   "boxes": 1,
-   "names": [
-    "@Button@40 (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -124,18 +112,14 @@
   },
   {
    "id": "play",
-   "boxes": 1,
-   "names": [
-    "@Button@40 (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "menu",
-   "boxes": 1,
-   "names": [
-    "@Button@40 (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -152,10 +136,8 @@
   },
   {
    "id": "wheel",
-   "boxes": 1,
-   "names": [
-    "@Button@40 (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {

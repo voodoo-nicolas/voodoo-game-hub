@@ -87,6 +87,42 @@ func _look_spot(name: String) -> Array:
 		"snow":
 			at = t.dry_spot(Vector2(5900, 1500) * k)
 			stare = at + Vector2(-800, -3000)
+		# 2026-12-28 (the Saltwind Shore): look_beach (on the sand, along the surf), look_sea (from the beach, out to
+		# sea), look_dunes (from the dunes down to the water), look_marsh (the salt marsh), look_bar (the sand bar and
+		# its island), look_shorepass (the gap in the dune wall, from Millbrook's side).
+		"beach", "sea", "dunes", "marsh", "bar", "shorepass":
+			if int(t.shore_rows) > 0:
+				var want: float = {"beach": -0.035, "sea": -0.02, "dunes": -0.2, "marsh": -0.6, "bar": -0.03, "shorepass": -2.0}[name]
+				var x3: float = {"beach": 6300.0, "sea": 4600.0, "dunes": 6900.0, "marsh": 5200.0, "bar": 1500.0, "shorepass": 6900.0}[name] * k
+				var y3: float = float(t.shore_y0) * t.CELL
+				while y3 < t.world.y - 300.0 and float(t.coast_at(Vector2(x3, y3))) < want:
+					y3 += 40.0
+				at = Vector2(x3, y3)
+				if name == "marsh":
+					at = t.dry_spot(Vector2(x3, (float(t.shore_y0) + 0.2 * float(t.shore_rows)) * t.CELL))
+				stare = at + {"beach": Vector2(3000, 260), "sea": Vector2(-600, 3000), "dunes": Vector2(900, 3000), "marsh": Vector2(-2600, 900), "bar": Vector2(0, 3000), "shorepass": Vector2(0, 3000)}[name]
+				if name == "shorepass":
+					at = t.dry_spot(Vector2(x3, y3 - 1500.0))
+		# look_light / look_hut / look_wreck: the shore's three sites, from the land side; look_seal / look_crab /
+		# look_moose: the first of that kind; look_shell / look_glass / look_amber / look_crystal / look_relic /
+		# look_tooth: the first thing of that kind lying about.
+		"light", "hut", "wreck":
+			for pl in e.places:
+				if str(pl.id) == "site_" + name:
+					stare = pl.p
+					at = t.dry_spot((pl.p as Vector2) + (Vector2(-900, -1100) if name != "wreck" else Vector2(700, -900)))
+		"seal", "crab", "moose":
+			for a in e.herd:
+				if str(a.sp) == name and a.alive:
+					stare = a.p
+					at = t.dry_spot((a.p as Vector2) + Vector2(240, -260) * (2.0 if name == "moose" else 1.0))
+					break
+		"shell", "glass", "amber", "crystal", "relic", "tooth":
+			for fd in e.finds:
+				if str(fd.kind) == name and not bool(fd.got):
+					stare = fd.p
+					at = (fd.p as Vector2) + Vector2(110, -150)
+					break
 		"snowline", "band":
 			# Up a line north from the valley until the first snow lies; stand a little before it, looking along it.
 			var x2: float = 4300.0 * k
@@ -282,7 +318,8 @@ func _run() -> void:
 						th.state = 2
 					stare = game.engine.den
 					at = game.engine.den + Vector2(300, 420)
-				for sp2 in ["sheep", "cow", "boar", "muskox", "caribou", "chicken"]:
+				# for sp2 in ["sheep", "cow", "boar", "muskox", "caribou", "chicken"]:
+				for sp2 in ["sheep", "cow", "boar", "muskox", "caribou", "chicken", "moose", "seal", "crab"]:   # 2026-12-28: + the shore's
 					if parts[3] == sp2:
 						for hh in game.engine.herd:
 							if str(hh.sp) == sp2:

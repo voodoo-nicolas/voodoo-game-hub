@@ -22,6 +22,7 @@ const CLIFF_SLOPE := 0.1
 var gw: int = 0
 var gh: int = 0
 var world := Vector2.ZERO
+var base := Vector2.ZERO            # the size the recipe's fractions are of (2026-12-28: the land without the shore)
 var height := PackedFloat32Array()   # 0..1, terraced
 var water := PackedFloat32Array()    # 0 dry .. 1 deep
 var trail := PackedFloat32Array()    # 0..1 dirt trail
@@ -41,6 +42,11 @@ var peak_trail: Array = []           # the spiral trail, foot to summit (world p
 var north_rows: int = 0              # grid rows added on top of the old land (the North); 0 on every other map
 var east_cols: int = 0               # grid columns added right of the old land (the Greymane Steppe)
 var south_rows: int = 0              # grid rows added under the old land (Millbrook)
+var shore_rows: int = 0              # grid rows added under Millbrook, the whole width (the Saltwind Shore, 2026-12-28)
+var shore_y0: int = 0                # its first row
+var shore_s := PackedFloat32Array()  # per shore cell: how far out to sea (> 0) or inland (< 0), in parts of the band's depth
+var sand := PackedFloat32Array()     # 0..1 sand lying here (beach, dunes, islands); empty on maps without a shore
+var salt := PackedFloat32Array()     # 0..1 salt marsh (the shore's wet heath)
 var core_gw: int = 0                 # the old land's grid size (it never changes, so its noise and shape do not either)
 var core_gh: int = 0
 var frozen := false                  # water is ice: walkable, slippery
@@ -64,7 +70,11 @@ const KNOBS := {
 ## and herds decide where the flat ground, the meadow and the trail go; the rest comes from the
 ## seed and the type's knobs. Positions are fractions of the map, like the old VALLEY recipe.
 static func recipe_for(map_d: Dictionary) -> Dictionary:
-	var size := Vector2(float(map_d.w), float(map_d.h))
+	# var size := Vector2(float(map_d.w), float(map_d.h))
+	# 2026-12-28: every fraction in a recipe is of the land WITHOUT the shore ("base"), so a spot of the older lands
+	# comes back as exactly the number it was before the shore was added (x / old * old, not x / new * new: the
+	# last bits differed, and a lake edge or a fishing pool moved with them). The shore's own spots go past 1 in y.
+	var size := Vector2(float(map_d.w), float(map_d.h) - float(map_d.get("shore", 0.0)))
 	var kn: Dictionary = KNOBS.get(str(map_d.get("type", "hills")), KNOBS.hills)
 	var r := RandomNumberGenerator.new()
 	r.seed = int(map_d.seed) * 977 + 31
@@ -89,8 +99,13 @@ static func recipe_for(map_d: Dictionary) -> Dictionary:
 	# The Greymane Steppe (east) and Millbrook (south) were added the same way (2026-12-16, second round).
 	var east: float = float(map_d.get("east", 0.0))
 	var south: float = float(map_d.get("south", 0.0))
+	# The Saltwind Shore (2026-12-28, owner: "make the map bigger"): `shore` map px under Millbrook, the whole width.
+	var shore: float = float(map_d.get("shore", 0.0))
 	var core := Rect2(0.0, north / size.y, (size.x - east) / size.x, (size.y - north - south) / size.y)
 	var core_size := Vector2(size.x - east, size.y - north - south)
+	# (2026-12-28, a few hours: the shore was taken off here while `size` still held it)
+	# var core := Rect2(0.0, north / size.y, (size.x - east) / size.x, (size.y - north - south - shore) / size.y)
+	# var core_size := Vector2(size.x - east, size.y - north - south - shore)
 	var den_c := den - Vector2(0, north)
 	var lm_c := lm - Vector2(0, north)
 	# Rivers: from a random point on one edge to a point on another, with bends; they keep
@@ -131,7 +146,7 @@ static func recipe_for(map_d: Dictionary) -> Dictionary:
 	if (sl.get("river", []) as Array).size() > 1:
 		rivers.append({"pts": (sl.river as Array).map(func(q5): return (q5 as Vector2) / size), "w": 1.3, "fixed": true})
 	var out := {"seed": int(map_d.seed), "den": den / size, "landmark": lm / size, "meadow": meadow / size, "rivers": rivers,
-		"lakes": lk, "trail": trail_pts, "knobs": kn, "ridge": map_d.get("ridge", {}), "tilt_dir": Vector2.from_angle(r.randf() * TAU)}
+		"base": size, "lakes": lk, "trail": trail_pts, "knobs": kn, "ridge": map_d.get("ridge", {}), "tilt_dir": Vector2.from_angle(r.randf() * TAU)}
 	if north > 0.0:
 		var nd: Dictionary = map_d.get("north_land", {})
 		var nt: Array = []
@@ -158,6 +173,23 @@ static func recipe_for(map_d: Dictionary) -> Dictionary:
 			fields.append(Rect2((fr as Rect2).position / size, (fr as Rect2).size / size))
 		out["south"] = {"frac": south / size.y, "pass_x": float(sl.get("pass_x", 0.5)), "road": roads, "fields": fields,
 			"flat": (sl.get("flat", []) as Array).map(func(q9): return (q9 as Vector2) / size)}
+	if shore > 0.0:
+		var hl: Dictionary = map_d.get("shore_land", {})
+		var trails: Array = []
+		for tr0 in hl.get("trails", []):
+			trails.append((tr0 as Array).map(func(q12): return (q12 as Vector2) / size))
+		var bars: Array = []
+		for br0 in hl.get("bars", []):
+			bars.append((br0 as Array).map(func(q13): return (q13 as Vector2) / size))
+		var isles: Array = []
+		for is0 in hl.get("isles", []):
+			isles.append({"c": (is0.c as Vector2) / size, "r": (is0.r as Vector2) / size, "top": float(is0.get("top", 0.0))})
+		out["shore"] = {"frac": shore / size.y, "pass_x": float(hl.get("pass_x", 0.5)), "trails": trails, "bars": bars, "isles": isles,
+			"head_x": float(hl.get("head_x", -1.0)), "bay_x": float(hl.get("bay_x", -1.0)),
+			"flat": (hl.get("flat", []) as Array).map(func(q14): return (q14 as Vector2) / size),
+			"hill": (hl.get("hill", []) as Array).map(func(q15): return (q15 as Vector2) / size)}
+		if (hl.get("creek", []) as Array).size() > 1:
+			rivers.append({"pts": (hl.creek as Array).map(func(q16): return (q16 as Vector2) / size), "w": 0.9, "fixed": true})
 	return out
 
 static func _auto_river(r: RandomNumberGenerator, size: Vector2, den: Vector2, lm: Vector2, w: float) -> Dictionary:
@@ -192,7 +224,7 @@ static var _cache := {}
 
 ## Built maps are kept (one per recipe seed, type and size): building one takes a moment.
 static func get_map(map_d: Dictionary):
-	var key := "%d_%s_%d_%d_%d_%d_%d" % [int(map_d.seed), str(map_d.get("type", "")), int(map_d.w), int(map_d.h), int(map_d.get("north", 0.0)), int(map_d.get("east", 0.0)), int(map_d.get("south", 0.0))]
+	var key := "%d_%s_%d_%d_%d_%d_%d_%d" % [int(map_d.seed), str(map_d.get("type", "")), int(map_d.w), int(map_d.h), int(map_d.get("north", 0.0)), int(map_d.get("east", 0.0)), int(map_d.get("south", 0.0)), int(map_d.get("shore", 0.0))]
 	if not _cache.has(key):
 		if _cache.size() > 6:
 			_cache.clear()
@@ -203,6 +235,8 @@ static func get_map(map_d: Dictionary):
 
 func build(size: Vector2, recipe: Dictionary) -> void:
 	world = size
+	base = recipe.get("base", size)   # what the recipe's fractions are of (the land without the shore)
+	var fs: Vector2 = base
 	var kn: Dictionary = recipe.knobs
 	snowy = bool(kn.get("snow", false))
 	frozen = bool(kn.get("frozen", false))
@@ -225,13 +259,28 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 	# The North: whole grid rows on top of the old land. The noise is shifted by as many rows, so every old
 	# cell reads the same noise it always did; `fc` below is a cell's place in the old land's fractions.
 	var nrec: Dictionary = recipe.get("north", {})
-	north_rows = int(round(float(nrec.get("frac", 0.0)) * size.y / CELL))
+	north_rows = int(round(float(nrec.get("frac", 0.0)) * fs.y / CELL))
 	var erec: Dictionary = recipe.get("east", {})
 	var srec: Dictionary = recipe.get("south", {})
-	east_cols = int(round(float(erec.get("frac", 0.0)) * size.x / CELL))
-	south_rows = int(round(float(srec.get("frac", 0.0)) * size.y / CELL))
+	east_cols = int(round(float(erec.get("frac", 0.0)) * fs.x / CELL))
+	south_rows = int(round(float(srec.get("frac", 0.0)) * fs.y / CELL))
+	var hrec: Dictionary = recipe.get("shore", {})
+	shore_rows = int(round(float(hrec.get("frac", 0.0)) * fs.y / CELL))
 	core_gw = gw - east_cols
-	core_gh = gh - north_rows - south_rows
+	# core_gh = gh - north_rows - south_rows
+	core_gh = gh - north_rows - south_rows - shore_rows
+	shore_y0 = north_rows + core_gh + south_rows
+	shore_s = PackedFloat32Array()
+	sand = PackedFloat32Array()
+	salt = PackedFloat32Array()
+	var smooth := PackedFloat32Array()   # the shore's heights before the ledges are cut (dunes and beach have none)
+	if shore_rows > 0:
+		shore_s.resize((gh - shore_y0) * gw)
+		smooth.resize((gh - shore_y0) * gw)
+		sand.resize(n)
+		sand.fill(0.0)
+		salt.resize(n)
+		salt.fill(0.0)
 	_noise_rows = north_rows
 	falls.clear()
 	lakes.clear()
@@ -242,13 +291,13 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 	var mid := _noise(sd + 1, 0.04, 3)
 	var ramp := _noise(sd + 2, 0.03, 2)
 	var woods := _noise(sd + 3, 0.035, 4)
-	var den: Vector2 = recipe.den * size
-	var lm: Vector2 = recipe.landmark * size
-	var meadow: Vector2 = recipe.meadow * size
+	var den: Vector2 = recipe.den * fs
+	var lm: Vector2 = recipe.landmark * fs
+	var meadow: Vector2 = recipe.meadow * fs
 	var tilt: Vector2 = recipe.tilt_dir
 	var tilt_k: float = float(kn.tilt)
 	var core_hf: float = float(core_gh)
-	var outer: bool = north_rows > 0 or east_cols > 0 or south_rows > 0
+	var outer: bool = north_rows > 0 or east_cols > 0 or south_rows > 0 or shore_rows > 0
 	var bigs := _noise(sd + 21, 0.05, 3) if outer else PackedFloat32Array()
 	# A ridge across the map with one pass through it (the open world's border of a region): {x, gap} in
 	# fractions of the map. West of it the woods are thicker.
@@ -272,6 +321,14 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 				var rgy: float = (f.y - ridge_gap) / 0.045
 				hv = lerpf(hv, 0.92, exp(-rdx * rdx) * (1.0 - exp(-rgy * rgy)))
 				hv = lerpf(hv, 0.42, exp(-rdx * rdx * 0.25) * exp(-rgy * rgy))
+			if shore_rows > 0 and y >= shore_y0:
+				# The shore runs under Millbrook AND under the steppe: it is asked first.
+				var j0 := (y - shore_y0) * gw + x
+				shore_s[j0] = _coast(x, y, i, p, big, mid, bigs, hrec)
+				var edge: float = _east_height(hv, f, i, big, mid, bigs, erec, p) if x >= core_gw else _south_height(hv, f, i, big, mid, srec, p)
+				height[i] = clampf(_shore_height(edge, shore_s[j0], x, y, i, p, big, mid, bigs, hrec), 0.0, 1.2)
+				smooth[j0] = height[i]
+				continue
 			if x >= core_gw:
 				height[i] = clampf(_east_height(hv, f, i, big, mid, bigs, erec, p), 0.0, 2.4)
 				continue
@@ -286,32 +343,38 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 	# 2. Trail mask first: the trail ramps through the ledges instead of cliffing.
 	var tr_pts: Array = []
 	for q in recipe.trail:
-		tr_pts.append((q as Vector2) * size)
+		tr_pts.append((q as Vector2) * fs)
 	_stamp_line(_wiggle(tr_pts, sd + 9, 80.0 * K), 1.6, trail)
 	if north_rows > 0:
 		var nt_pts: Array = []
 		for q in nrec.get("trail", []):
-			nt_pts.append((q as Vector2) * size)
+			nt_pts.append((q as Vector2) * fs)
 		if nt_pts.size() > 1:
 			_stamp_line(_wiggle(nt_pts, sd + 19, 60.0 * K), 1.9, trail)
 		# The great mountain's trail: a spiral round and up, from the foot on the side of the pass to the summit.
 		if peak.x >= 0.0:
 			peak_trail = _peak_spiral(float((nrec.peak as Dictionary).get("turn0", 0.6)))
 			_stamp_line(peak_trail, 2.2, trail)
-			var tp: Array = (nrec.get("trail_peak", []) as Array).map(func(q11): return (q11 as Vector2) * size)
+			var tp: Array = (nrec.get("trail_peak", []) as Array).map(func(q11): return (q11 as Vector2) * fs)
 			if tp.size() > 1:
 				_stamp_line(_wiggle(tp, sd + 29, 40.0 * K), 1.7, trail)   # from the Frost Cave to the mountain's foot
 	if east_cols > 0:
-		var et_pts: Array = (erec.get("trail", []) as Array).map(func(q): return (q as Vector2) * size)
+		var et_pts: Array = (erec.get("trail", []) as Array).map(func(q): return (q as Vector2) * fs)
 		if et_pts.size() > 1:
 			_stamp_line(_wiggle(et_pts, sd + 23, 70.0 * K), 1.7, trail)
 	# Millbrook's road (2026-12-16): people made it, so it runs nearly straight and wide.
 	var ri := 0
 	for rd in srec.get("road", []):
-		var rd_pts: Array = (rd as Array).map(func(q): return (q as Vector2) * size)
+		var rd_pts: Array = (rd as Array).map(func(q): return (q as Vector2) * fs)
 		if rd_pts.size() > 1:
 			_stamp_line(_wiggle(rd_pts, sd + 31 + ri, 14.0 * K), 2.1, trail)
 		ri += 1
+	var hi2 := 0
+	for tr1 in hrec.get("trails", []):
+		var ht_pts: Array = (tr1 as Array).map(func(q): return (q as Vector2) * fs)
+		if ht_pts.size() > 1:
+			_stamp_line(_wiggle(ht_pts, sd + 41 + hi2, 26.0 * K), 1.7, trail)
+		hi2 += 1
 	_mark_sheer()
 	# 3. Terraces: sharp ledges, soft ramps where the ramp noise is low or on the trail.
 	var cliff_k: float = float(kn.cliff)
@@ -322,11 +385,18 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 		var sharp := smoothstep(0.46, 0.54, fr)
 		var cl := smoothstep(0.44 - 0.12 * cliff_k, 0.52 - 0.08 * cliff_k, ramp[i]) * (1.0 - trail[i])
 		height[i] = (k + lerpf(fr, sharp, cl)) / tiers
+	# The shore keeps its smooth shape (sand does not stand in ledges); its first rows ease out of Millbrook's.
+	if shore_rows > 0:
+		for y in range(shore_y0, gh):
+			var ease := smoothstep(0.0, 5.0, float(y - shore_y0))
+			for x in gw:
+				var i := y * gw + x
+				height[i] = lerpf(height[i], smooth[(y - shore_y0) * gw + x], ease)
 	# 4. Lakes, then rivers carved downhill.
 	var level := 1.0 / tiers
 	for lk in recipe.lakes:
-		var lc: Vector2 = lk.c * size
-		var rr: Vector2 = lk.r * size
+		var lc: Vector2 = lk.c * fs
+		var rr: Vector2 = lk.r * fs
 		lakes.append({"c": lc, "r": rr})
 		if lake_c == Vector2.ZERO:
 			lake_c = lc
@@ -343,8 +413,32 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 	for rv in recipe.rivers:
 		var pts: Array = []
 		for q in rv.pts:
-			pts.append((q as Vector2) * size)
+			pts.append((q as Vector2) * fs)
 		_carve_river(_wiggle(pts, sd + pts.size(), (30.0 if rv.get("fixed", false) else 140.0) * K), float(rv.w), level)
+	# The sea (2026-12-28): one flat bed past the shore line, so its sheet lies level; deeper the further out. A bar
+	# of sand is shallow all the way (a wolf wades it to the island). Sand and salt marsh for the ground's colours.
+	if shore_rows > 0:
+		var bar := PackedFloat32Array()
+		bar.resize(n)
+		bar.fill(0.0)
+		for br in hrec.get("bars", []):
+			var b_pts: Array = (br as Array).map(func(q): return (q as Vector2) * fs)
+			if b_pts.size() > 1:
+				_stamp_line(_wiggle(b_pts, sd + 47, 10.0 * K), 2.4, bar)
+		for y in range(shore_y0, gh):
+			var tt := float(y - shore_y0 + 1) / float(shore_rows)
+			for x in gw:
+				var i := y * gw + x
+				var s0: float = shore_s[(y - shore_y0) * gw + x]
+				if s0 > 0.0:
+					height[i] = level - 0.02
+					water[i] = maxf(water[i], clampf(0.1 + s0 / 0.05, 0.1, 1.0))
+					if bar[i] > 0.25:
+						water[i] = minf(water[i], 0.2)
+					sand[i] = 1.0
+				else:
+					sand[i] = smoothstep(-0.34, -0.2, s0) * (1.0 - clampf(water[i] * 4.0, 0.0, 1.0))
+					salt[i] = smoothstep(0.03, 0.1, tt) * (1.0 - smoothstep(-0.34, -0.2, s0))
 	# 5. Fords: where the trail crosses water it is shallow.
 	for i in n:
 		if trail[i] > 0.5 and water[i] > 0.0:
@@ -363,7 +457,13 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 			fo *= smoothstep(500.0, 900.0, p.distance_to(den))
 			fo *= smoothstep(900.0, 1700.0, p.distance_to(meadow)) * 0.85 + 0.15
 			fo *= smoothstep(350.0, 600.0, p.distance_to(lm))
-			if x >= core_gw:
+			if shore_rows > 0 and y >= shore_y0:
+				# The shore: none on the sand, pine and birch stands on the back of the dunes, clumps out in the marsh.
+				var s1: float = shore_s[(y - shore_y0) * gw + x]
+				fo *= 0.75 * smoothstep(-0.24, -0.36, s1) * (0.25 + 0.75 * smoothstep(0.42, 0.62, big[i]))
+				for q in hrec.get("flat", []):
+					fo *= smoothstep(300.0 * K * 0.5, 560.0 * K * 0.5, p.distance_to((q as Vector2) * fs))
+			elif x >= core_gw:
 				# The steppe: open grass, a few stands, more up in its snowy north. No cover for a hunter.
 				fo *= (0.55 if y < north_rows else 0.16) * (1.0 - smoothstep(1.1, 1.5, height[i]))
 			elif y >= north_rows + core_gh:
@@ -371,10 +471,10 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 				var fx := float(x) / core_gw
 				fo *= 0.3 + 0.9 * smoothstep(0.36, 0.14, fx)
 				for fr in srec.get("fields", []):
-					if (Rect2((fr as Rect2).position * size, (fr as Rect2).size * size)).grow(260.0).has_point(p):
+					if (Rect2((fr as Rect2).position * fs, (fr as Rect2).size * fs)).grow(260.0).has_point(p):
 						fo = 0.0
 				for q in srec.get("flat", []):
-					fo *= smoothstep(300.0 * K * 0.5, 560.0 * K * 0.5, p.distance_to((q as Vector2) * size))
+					fo *= smoothstep(300.0 * K * 0.5, 560.0 * K * 0.5, p.distance_to((q as Vector2) * fs))
 			elif y < north_rows:
 				# The North: thin pine stands in the snow, none on the bare peaks.
 				fo *= 0.6 * (1.0 - smoothstep(1.1, 1.5, height[i]))
@@ -401,8 +501,8 @@ func _north_height(hv: float, f: Vector2, i: int, big: PackedFloat32Array, mid: 
 	var pk: Dictionary = nrec.get("peak", {})
 	if not pk.is_empty():
 		if peak.x < 0.0:
-			peak = (pk.c as Vector2) * world
-			peak_r = (pk.r as Vector2).x * world.x
+			peak = (pk.c as Vector2) * base
+			peak_r = (pk.r as Vector2).x * base.x
 		var d: float = p.distance_to(peak) / peak_r
 		if d < 1.3:
 			# Steep near the top, easing out into a wide foot; a little crag noise, less of it high up.
@@ -453,7 +553,7 @@ func _north_base(hv: float, f: Vector2, i: int, big: PackedFloat32Array, mid: Pa
 	var nf := -f.y
 	var upland: float = 0.6 + (big[i] - 0.5) * 0.55 + mid[i] * 0.12 + smoothstep(0.3, 0.55, nf) * 1.05 + maxf(0.0, bigs[i] - 0.58) * 1.6
 	for q in nrec.get("flat", []):
-		var c: Vector2 = (q as Vector2) * world
+		var c: Vector2 = (q as Vector2) * base
 		upland = lerpf(upland, 0.72, exp(-p.distance_squared_to(c) / (420.0 * K * 420.0 * K)))
 	var h := lerpf(hv, upland, smoothstep(0.0, 0.05, nf))
 	var wall := exp(-pow((nf - 0.042) / 0.02, 2.0))
@@ -470,7 +570,7 @@ func _east_height(hv: float, f: Vector2, i: int, big: PackedFloat32Array, mid: P
 	if f.y < 0.0:
 		steppe += smoothstep(0.0, -0.35, f.y) * 1.0 + maxf(0.0, bigs[i] - 0.55) * 1.3
 	for q in erec.get("flat", []):
-		var c: Vector2 = (q as Vector2) * world
+		var c: Vector2 = (q as Vector2) * base
 		steppe = lerpf(steppe, 0.44, exp(-p.distance_squared_to(c) / (420.0 * K * 420.0 * K)))
 	var h := lerpf(hv, steppe, smoothstep(0.0, 0.05, ef))
 	var wall := exp(-pow((ef - 0.03) / 0.017, 2.0))
@@ -485,10 +585,10 @@ func _south_height(hv: float, f: Vector2, i: int, big: PackedFloat32Array, mid: 
 	var sf := f.y - 1.0
 	var farm: float = 0.3 + (big[i] - 0.5) * 0.14 + mid[i] * 0.04 + smoothstep(0.38, 0.05, f.x) * 0.22 * big[i]
 	for q in srec.get("flat", []):
-		var c: Vector2 = (q as Vector2) * world
+		var c: Vector2 = (q as Vector2) * base
 		farm = lerpf(farm, 0.3, exp(-p.distance_squared_to(c) / (380.0 * K * 380.0 * K)))
 	for fr in srec.get("fields", []):
-		if (Rect2((fr as Rect2).position * world, (fr as Rect2).size * world)).grow(200.0).has_point(p):
+		if (Rect2((fr as Rect2).position * base, (fr as Rect2).size * base)).grow(200.0).has_point(p):
 			farm = 0.3
 	var h := lerpf(hv, farm, smoothstep(0.0, 0.05, sf))
 	var wall := exp(-pow((sf - 0.035) / 0.016, 2.0))
@@ -496,6 +596,114 @@ func _south_height(hv: float, f: Vector2, i: int, big: PackedFloat32Array, mid: 
 	h = lerpf(h, 0.95 + big[i] * 0.25, wall * (1.0 - gap))
 	h = lerpf(h, 0.36, wall * gap)
 	return h
+
+## The Saltwind Shore (2026-12-28): where a cell lies against the shore line, in parts of the band's depth: above 0
+## out to sea, below 0 inland. The line wanders with the big noise, a headland (head_x) pushes it out, a bay (bay_x)
+## pulls it in, and each island is a patch of "inland" out in the water. x fractions are of the whole width.
+func _coast(x: int, y: int, i: int, p: Vector2, big: PackedFloat32Array, mid: PackedFloat32Array, bigs: PackedFloat32Array, hrec: Dictionary) -> float:
+	var tt := float(y - shore_y0 + 1) / float(maxi(1, shore_rows))
+	var u := float(x) / float(maxi(1, gw - 1))
+	var line: float = 0.7 + (big[i] - 0.5) * 0.22 + (bigs[i] - 0.5) * 0.05
+	var hx: float = float(hrec.get("head_x", -1.0))
+	if hx >= 0.0:
+		line += 0.2 * exp(-pow((u - hx) / 0.045, 2.0))
+	var bx: float = float(hrec.get("bay_x", -1.0))
+	if bx >= 0.0:
+		line -= 0.14 * exp(-pow((u - bx) / 0.08, 2.0))
+	var s: float = tt - line
+	for isl in hrec.get("isles", []):
+		var c: Vector2 = (isl.c as Vector2) * base
+		var r: float = (isl.r as Vector2).x * base.x
+		var d: float = p.distance_to(c) / r + (mid[i] - 0.5) * 0.35
+		if d < 1.0:
+			s = minf(s, (d - 1.0) * 0.14)
+	return s
+
+## The shore's height: Millbrook's (or the steppe's) own ground at the seam, a line of dunes behind it with one gap
+## (pass_x), salt marsh barely above the tide, a belt of dunes, the beach, then the sea bed (set flat later).
+func _shore_height(edge: float, s: float, x: int, y: int, i: int, p: Vector2, big: PackedFloat32Array, mid: PackedFloat32Array, bigs: PackedFloat32Array, hrec: Dictionary) -> float:
+	var tt := float(y - shore_y0 + 1) / float(maxi(1, shore_rows))
+	var u := float(x) / float(maxi(1, gw - 1))
+	var lvl := STEP   # the tide line (one ledge up, like every lake)
+	var marsh: float = lvl + 0.03 + (big[i] - 0.5) * 0.04 + (mid[i] - 0.5) * 0.03
+	var ridge: float = 1.0 - absf(bigs[i] * 2.0 - 1.0)
+	var belt: float = smoothstep(-0.06, -0.13, s) * smoothstep(-0.36, -0.22, s)
+	var h: float = marsh + belt * (0.05 + 0.17 * ridge * ridge)
+	# The beach: a slow rise from the tide line.
+	h = lerpf(lvl + 0.0025 + clampf(-s, 0.0, 0.08) * 0.45, h, smoothstep(-0.03, -0.09, s))
+	for isl in hrec.get("isles", []):
+		var c: Vector2 = (isl.c as Vector2) * base
+		var r: float = (isl.r as Vector2).x * base.x
+		var d: float = p.distance_to(c) / r
+		if d < 1.0:
+			h += float(isl.get("top", 0.0)) * pow(1.0 - d, 1.6)
+	for q in hrec.get("hill", []):
+		h += 0.2 * exp(-p.distance_squared_to((q as Vector2) * base) / (300.0 * K * 300.0 * K))
+	for q in hrec.get("flat", []):
+		var fc: Vector2 = (q as Vector2) * base
+		h = lerpf(h, maxf(lvl + 0.04, h - 0.02), exp(-p.distance_squared_to(fc) / (260.0 * K * 260.0 * K)) * 0.6)
+	if s > 0.0:
+		h = lvl - 0.02
+	h = lerpf(edge, h, smoothstep(0.0, 0.05, tt))
+	var wall := exp(-pow((tt - 0.045) / 0.02, 2.0))
+	var gap := exp(-pow((u - float(hrec.get("pass_x", 0.5))) / 0.024, 2.0))
+	h = lerpf(h, 0.5 + big[i] * 0.22, wall * (1.0 - gap))
+	h = lerpf(h, 0.3, wall * gap)
+	return h
+
+func sand_at(p: Vector2) -> float:
+	return sample(sand, p) if sand.size() == gw * gh else 0.0
+
+func salt_at(p: Vector2) -> float:
+	return sample(salt, p) if salt.size() == gw * gh else 0.0
+
+## Above 0 = out at sea off the shore, below = inland of its line; -1 for every spot north of the shore.
+func coast_at(p: Vector2) -> float:
+	if shore_rows <= 0 or p.y < float(shore_y0) * CELL:
+		return -1.0
+	var x := clampi(int(round(p.x / CELL)), 0, gw - 1)
+	var y := clampi(int(round(p.y / CELL)), shore_y0, gh - 1)
+	return shore_s[(y - shore_y0) * gw + x]
+
+## Sea water (salt: a wolf cannot drink it), as against a lake, a river, a marsh pool.
+func is_sea(p: Vector2) -> bool:
+	return shore_rows > 0 and coast_at(p) > -0.012 and water_at(p) > 0.06
+
+## The nearest water a wolf can drink: wet_spot, but never the sea.
+func fresh_spot(p: Vector2, deep: float = 0.12) -> Vector2:
+	if shore_rows <= 0:
+		return wet_spot(p, deep)
+	var best := p
+	var bd := 1e18
+	for y in gh:
+		for x in gw:
+			if water[y * gw + x] >= deep:
+				if y >= shore_y0 and shore_s[(y - shore_y0) * gw + x] > -0.012:
+					continue
+				var q := Vector2(x, y) * CELL
+				var d := q.distance_squared_to(p)
+				if d < bd:
+					bd = d
+					best = q
+	return best
+
+## r sand, g salt marsh (the ground's second picture; null on maps without a shore).
+func coast_image() -> Image:
+	if sand.size() != gw * gh:
+		return null
+	# var img := Image.create(gw, gh, false, Image.FORMAT_RG8)
+	# b = how wet the sand is: 1 in the sea and at its edge, 0 from about 12 m up the beach (the dark band the
+	# last wave leaves).
+	var img := Image.create(gw, gh, false, Image.FORMAT_RGB8)
+	for y in range(shore_y0 - 2, gh):
+		for x in gw:
+			var i := y * gw + x
+			# img.set_pixel(x, y, Color(sand[i], salt[i], 0.0))
+			var wet := 0.0
+			if y >= shore_y0:
+				wet = smoothstep(-0.03, -0.004, shore_s[(y - shore_y0) * gw + x])
+			img.set_pixel(x, y, Color(sand[i], salt[i], wet))
+	return img
 
 func _noise(sd: int, freq: float, octaves: int) -> PackedFloat32Array:
 	var nz := FastNoiseLite.new()
@@ -768,6 +976,10 @@ func map_color(p: Vector2) -> Color:
 	var h := height_at(p)
 	#var c := Color(0.36, 0.5, 0.2).lerp(Color(0.5, 0.52, 0.46), smoothstep(0.75, 1.0, h))
 	var c := (Color(0.5, 0.47, 0.2) if autumn else Color(0.36, 0.5, 0.2)).lerp(Color(0.5, 0.52, 0.46), smoothstep(0.75, 1.0, h))
+	# The shore: pale sand, grey-green salt marsh.
+	var sd0: float = sand_at(p)
+	if sd0 > 0.0 or salt_at(p) > 0.0:
+		c = c.lerp(Color(0.46, 0.47, 0.3), salt_at(p) * 0.7).lerp(Color(0.8, 0.74, 0.54), sd0)
 	var sn: float = 1.0 if snowy else snow_at(p)
 	if sn > 0.0:
 		c = c.lerp(Color(0.82, 0.88, 0.94).lerp(Color(0.62, 0.68, 0.76), smoothstep(0.5, 1.0, minf(h, 1.0))), sn)
