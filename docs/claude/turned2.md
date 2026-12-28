@@ -5,8 +5,8 @@ The old flat game keeps id `turned` and is now called **"TURNED 2D"** (ids, save
 `docs/turned/story_bible.md` + `docs/turned/DECISIONS.md` rule both up to the house in the vines. The player is a young woman, "you", never named.
 From there on this game goes its own way into a full open world (owner 2026-12-26): `docs/turned/HANDOFF_STORY_GROWTH.md` (build only what is tagged SIR or
 BUILT; ask before SUGGESTION or OPEN), `docs/turned2/PHASE1_SCRIPT.md` (the approved words, scenes 7 to 12), `docs/turned2/PHASE2_SCRIPT.md` (scenes 13 to 16, both roads),
-`docs/turned2/DECISIONS.md` (P1-n, P2-n).
-**Everything has to look like an old Victorian city** (owner). The story now stops at the locked door (fight) or on the stairs at home after the lesson (embrace). `Vellmoor` is still a placeholder town name.
+`docs/turned2/PHASE3_SCRIPT.md` (17 to 19, both roads) and `docs/turned2/CITY_SCRIPT.md` (errands and finds; both 2026-12-28, not yet approved by the owner), `docs/turned2/DECISIONS.md` (P1-n, P2-n, P3-n).
+**Everything has to look like an old Victorian city** (owner). The story now stops after the question under the clock (fight) or after "we accept" (embrace); after that she walks the city freely (`act2.roams()`, chapters `roam` / `roam_fed`). `Vellmoor` is still a placeholder town name.
 In development (`"category": "dev"`, testers only), and so is the 2D game (owner 2026-12-26). Nothing of it is in the app: pack only (`min_build` none).
 
 ## Files (`scripts/games/turned2/`)
@@ -23,6 +23,12 @@ In development (`"category": "dev"`, testers only), and so is the 2D game (owner
   a line counts only while she looks at his face (`heard_1`..`heard_9`), `desire` 1 = `hunter_feed`, all heard + A = `hunter_fight`. `engine.path` is set once.
 - `turned2_act3.gd` (extends act2, is what `world.act2` really holds): phase 2, both roads after the greenhouse. `_due()` = the scene whose moment has come (it waits while a thought
   is being said), `watched()` / `_square()` = the lamplighter who hears and sees, `_noon()` = the Blood that goes down in the sun, `known_letters()` = the name L I L I T H put together in any order.
+- `turned2_act4.gd` (extends act3, is what `world.act2` really holds now): phase 3. Fight: `monday dawn tuesday roam`; embrace: `fourth trail accept roam_fed` (chapters). The dose (`engine.take_dose`, `dose_due()`:
+  a fresh one stops the sun, an old one lets it burn again), the fourth vampire (`_put_hurt`, silver on his spine bone `_silver_in`, `_empty` = his clothes sink down with nobody in them), pictures `SHOTS4`, who is not drawn in them `HIDES4`.
+- `turned2_city.gd` (`world.act2.city`): the living city. Who is on the market and when (`FOLK`, `FOLK_MORE` from Medium up), the five errands (`engine.quest(id)`: "" / go / then / done), 12 pressed flowers, 8 cuttings,
+  7 cats (`engine.found`), the cab to the harbor, the bed (sleep till evening or morning), Duke the dog, pigeons, the organ. `points()` = the silver marks on the compass; with nothing begun it shows the nearest person who has an errand.
+- `turned2_market.gd`: the Market Quarter behind the passage (square, hall, clock tower, theatre, shops, quay and canal), built from the same kit as her street; `in_view(group, camera)` hides what cannot be seen from the
+  other side of the bend: **check it after moving anything there** (once the whole market vanished near the grain shop). The people come one by one while she walks through the passage.
 - `turned2_feed.gd` (mode `feed`): the look-away struggle turned round. The view is pulled to his neck (`feed.*` in the tuning file); kept away for `hold_s` = `fed_lives`, `too_late_s` over = `fed_dies`.
 - `turned2_inset.gd`: pictures laid over a scene (the two drops under the microscope, the name card with its missing letters).
 - **Hunger** (embrace only, `hunger.*`, `engine.draining`): no bar of its own, the Blood bar goes down at noon and stops at `low_frac`; the emptier, the more the sun hurts (`sun_dps`: nothing above half, 3 a second when empty).
@@ -139,18 +145,23 @@ SSR, TAA), 3 Ultra (SSIL, FSR2, contact shadows, skin light). MSAA is never used
 neckline, `ribbon()` sews collar or frill to the cut edge), `turned2_skins.py`, `turned2_props.py` (Fantasy Props MegaKit),
 `turned2_anims.gd` (29 clips), `turned2_audio.py` (own loops), `turned2_still.gd` (the still behind "New story"). Needs the 3D library `D:/dev/3d`.
 
+## Water mist
+`extras.gd` `WATERS` / `MIST`: one to three flat sheets of moving noise over the canal and the harbor (1 on Low), thickest at first light, thin by day. Costs about a millisecond on the UHD 600.
+
 ## Tests
 **Never on the player's real user folder**: it is signed in, and stats a bot earns go to the live server as awards (it happened once, 2026-12-25:
 `turned2 | Clues found_1` on the owner's account). Set `APPDATA` to an empty folder holding `Godot/app_userdata/Voodoo`, as `hub.py boxes` does.
 All the scripts below stop with REFUSED when they find `user://auth_session.json`.
 - `tools/test_turned2.gd` (headless): tuning keys, the rules (same checks as `test_turned.gd`), every chapter starts / saves / resumes, Spanish for every line, the look-away scene with a slow, a good and an idle player. `old` = saves of v3 going on, `name` = the letters in any order, `noon` = the day after, `saved` = Resume in every phase 2 scene;
   `feed` = seen, too late, slow, arrows, the button. `-- base | first | second | gaze | resume | old | name | noon | saved | feed` = only these parts: run two side by side.
+- `tools/test_turned2_city.gd` (headless): the city and phase 3. `-- errands | finds | roam | fight | embrace | resume3`, two side by side, each about a minute.
+- `tools/turned2_perf.gd -- 0 "why:as it is" "roam@street:market:23.0"` = speed at that place, door and hour. Market on Low, 0.42, PC busy (2026-12-28): 37-60 ms a frame, her street 31-54 in the same run.
 - `tools/turned2_script.py --check`: the game shows exactly the approved words. Without `--check` it writes them from the script into `turned2_text.gd`.
 - Spanish that has to differ from TURNED 2D (she is a woman here): `tools/i18n/es_games.json`, `{game id: {English: Spanish}}`.
 - `tools/playthrough_turned2.gd`: a player bot, from waking to the end of either road through the real input paths. STUCK = a soft lock. `-- <out dir or -> <level> [chapter or -] [fight|feed|feed2]` (feed2 = she does not stop) in a window = pictures too; a fifth word (`feed,ending`) = only pictures with one of these in the name. Headless with `-` it is the quickest check of the whole story. Its clock runs faster than the
   bodies' animations, so a picture taken while somebody sits down or stands up can be framed wrong: check such a moment at normal speed before touching the camera.
 - Words in play follow Options > Text size through `hud._fs()` (`_read_text_size`); after changing a line, answer or notebook entry look at it upright, in Spanish, at 1.4.
-- `tools/reach_turned2.gd`: can everything be reached on foot, from every spawn. The park is closed on purpose: `THROUGH` names the things that set her
+- `tools/reach_turned2.gd`: can everything (finds, lamps, the blood trail too) be reached on foot, from every spawn. `-- house harbor street` = only these; the street takes two minutes. The park is closed on purpose: `THROUGH` names the things that set her
   down on the other side (the bent rail). A new place goes into its list.
 - `tools/turned2_play_shots.gd`: pictures of real play, HUD and all: `-- <out dir> <level> <scale, 0 = the game's own> [chapter[:turns] ...]`. Look at these, not only at the
   bench: the bench has no lens, no dusk and draws at full size. **After a look change compare with the live pack, same moments, several hours of the day, four directions**
@@ -158,7 +169,10 @@ All the scripts below stop with REFUSED when they find `user://auth_session.json
 - `tools/turned2_bench.gd`: pictures of places (`area:<id>:<shot numbers>`), people, props at a quality level.
 - A test window needs `--rendering-method forward_plus --audio-driver Dummy` on this PC. `Prefs.test_level` >= 0 keeps tests off the player's choices.
 
+## Spanish
+New lines go into `tools/i18n/es.json`. `es_games.json` only overrides a line that is already there: a line that stands only in it never reaches the game (335 did, 2026-12-28; `hub.py check turned2` says so).
+
 ## Not built
-Anything after the locked door / the first lesson: the last ingredient (Santa Lucia) and what is over the page, the city beyond the built streets, side quests, feeding whenever she likes, fights, a dose timer. No helps, no cloud save (owner to decide, as for `turned`).
+What is over the page of the list, whether the bait is used, whether the man from the bar is turned, the Society's house; feeding whenever she likes, fights, police or hunters after her. No helps, no cloud save (owner to decide, as for `turned`).
 
 **Esc on a PC**: `turned2_world.gd key_event()` marks the key as used on the ROOT viewport (the world sits in a SubViewport), else the app's `Settings` turns the same press into "back" and closes the pause menu at once. Do not add `turned2` to `ESC_OWN_GAMES`: with the pause menu or the Landing up, `Settings` does the "back".

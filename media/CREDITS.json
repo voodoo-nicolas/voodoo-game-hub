@@ -13287,7 +13287,7 @@
   },
   {
    "file": "games/turned2/audio/",
-   "what": "Turned (3D): the sounds of the places (wind, water, rain, thunder, fire, clock, leaves, owl, horse, far bell, piano), made in code (self-made)",
+   "what": "Turned (3D): the sounds of the places (wind, water, rain, thunder, fire, clock, leaves, owl, horse, far bell, piano, cats, pigeons) and the barrel organ, made in code (self-made). The organ plays \"Sobre las olas\" (Juventino Rosas, 1888) and the \"Wiegenlied\" op. 49 no. 4 (Johannes Brahms, 1868): both compositions are in the public domain, the recording is our own",
    "source": "self-made (tools/turned2_audio.py)",
    "author": "Viral",
    "licence": "owner-proprietary",

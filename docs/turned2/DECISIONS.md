@@ -38,3 +38,14 @@ The story itself and its canon: `docs/turned/` (HANDOFF_STORY_GROWTH.md wins ove
 - **P2-17** No hunger bar. The Blood bar goes down through the day, only on EMBRACE; the emptier it is, the more the sun hurts.
 - **P2-18** Line 13A.35 counted wrong in the approved script; it now says "Three more lines crossed out. One still open, and whatever is over the page." (garlic, aloe, kalanchoe, cactus and nightshade are crossed out, Santa Lucia is open). Told the owner.
 - **P2-19** While nobody speaks the man from the bar is never in her way: after the noon scene he goes from her bedroom door to the landing window, and he sits on the stairs only while a scene needs it (they are one metre wide).
+
+## Phase 3 and the city (owner 2026-12-28: "make the graphics better. keep working on the story, and make the city better. add more quests, collectibles, etc")
+- **P3-1** This lifts "no side quests yet, and no full city yet". Everything below is my pick until he has played it; nothing is published before his yes.
+- **P3-2** Phase 3 (`PHASE3_SCRIPT.md`) uses only beats marked SIR; no OPEN point is decided. What I made up stands at the top of the script, eight points to keep or cut.
+- **P3-3** The Market Quarter lies behind the passage at the end of her own street: no loading. It is open on her first walks and again from phase 3 on; while the story runs by night the gate is shut.
+- **P3-4** Five errands (letters, lamps, Duke, the organ's lost notes, the flour thief). None is needed for the story and none decides anything in it. No money, no rewards that make her stronger.
+- **P3-5** 27 things to find: 12 pressed flowers (one is the boy's daisy), 8 cuttings from the Courier (true things of about 1900), 7 cats. No counter on the screen, only in the notebook.
+- **P3-6** After phase 3 the clock runs again and she goes where she likes; bed = sleep till evening or morning; the cab goes to the harbor and back.
+- **P3-7** The dose has no timer on the screen: the watch in her notebook ticks, and she says it once when it has run out.
+- **P3-8** Organ tunes: "Sobre las olas" (Juventino Rosas, 1888) and Brahms' lullaby (1868), both public domain, played by our own code.
+- **P3-9** In the free city the compass shows, with nothing begun, the nearest person who has an errand for her.

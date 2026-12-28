@@ -436,6 +436,15 @@ func review_notes() -> void:
 	review_close()
 	hud.open_menu("journal")
 
+## The notebook's page of the city, with errands on it and a few finds.
+func review_city() -> void:
+	review_close()
+	for q in [["letters", "done"], ["lamps", "go"], ["duke", "then"], ["organ", "go"], ["flour", "go"]]:
+		world.engine.set_quest(q[0], q[1])
+	for f in ["flower:ivy", "flower:violet", "cutting:airship", "cutting:pavement", "cat:1", "cat:3"]:
+		world.engine.add_found(f)
+	hud.open_menu("city")
+
 ## The first lesson, and in it the view while she feeds (one button on it).
 func review_lesson() -> void:
 	review_close()
