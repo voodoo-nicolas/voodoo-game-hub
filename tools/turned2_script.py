@@ -51,13 +51,27 @@ SMALL = {
     "Y.22": ("again", "grinder"), "Y.23": ("again", "flowers"), "Y.24": ("again", "lamplighter_market"), "Y.25": ("again", "boy"),
     "Y.26": ("again", "dealer"), "Y.27": ("again", "mk_baker"), "Y.28": ("again", "mk_books"), "Y.29": ("again", "paper_boy"),
     "Y.30": ("again", "reader"), "Y.33": ("again", "lamplighter_day"), "Y.35": ("again", "bench_man"),
+    "Y.42": ("quests", "soldiers"), "Y.43": ("quests", "plates"), "Y.44": ("quests", "stone"), "Y.45": ("quests", "prompter"), "Y.46": ("quests", "crate"),
+    "Y.47": ("quests", "moths"), "Y.48": ("errands", "soldiers:go"), "Y.49": ("errands", "soldiers:then"), "Y.50": ("errands", "soldiers:done"),
+    "Y.51": ("errands", "plates:go"), "Y.52": ("errands", "plates:then"), "Y.53": ("errands", "plates:done"), "Y.54": ("errands", "stone:go"),
+    "Y.55": ("errands", "stone:done"), "Y.56": ("errands", "prompter:go"), "Y.57": ("errands", "prompter:done"), "Y.58": ("errands", "prompter:done_funny"),
+    "Y.59": ("errands", "crate:go"), "Y.60": ("errands", "crate:done"), "Y.61": ("errands", "moths:go"), "Y.62": ("errands", "moths:then"),
+    "Y.63": ("errands", "moths:done"), "Y.64": ("again", "toymaker"), "Y.65": ("again", "photographer"), "Y.66": ("again", "mourner"),
+    "Y.67": ("again", "manager"), "Y.68": ("again", "docker"), "Y.69": ("again", "watchman"),
 }
 FLOWERS = ["ivy", "rosemary", "pansy", "violet", "forget", "lavender", "foxglove", "snowdrop", "daisy", "marigold", "chrysanthemum", "poppy"]
 CUTTINGS = ["hand", "wireless", "airship", "paris", "pavement", "camera", "radium", "electric"]
+PAGES = ["stair", "candle", "answer", "household", "portrait", "steps", "locksmith", "thirtieth", "door", "last"]
+MOTHS = ["hawk", "peppered", "tiger", "swallow", "brass", "clothes", "silver_y", "old_lady"]
+SOLDIERS = ["sentry", "deserter", "bather", "scholar", "mountaineer", "quartermaster", "believer", "gardener", "sailor"]
 for _i, _f in enumerate(FLOWERS):
     SMALL["F.%d" % (_i + 1)] = ("pressed", _f)
 for _i, _f in enumerate(CUTTINGS):
     SMALL["N.%d" % (_i + 1)] = ("cuttings", _f)
+for _l, _k, _all in (("P", "pages", PAGES), ("M", "moths", MOTHS), ("S", "soldiers", SOLDIERS)):
+    for _i, _f in enumerate(_all):
+        SMALL["%s.%d" % (_l, _i + 1)] = (_k, _f)
+FINDS = ("pressed", "cuttings", "pages", "moths", "soldiers")
 LABELS = {}                                # number -> what stands before the colon ("Ivy")
 NAMES = {"list": "The list", "aloe": "Aloe leaf", "watch_cloth": "The watch, in its cloth", "watch_new": "The new watch"}
 # the list is not crossed out until she has taken the first thing on it: [flag] -> the whole line, before it only the first sentence
@@ -103,14 +117,14 @@ def entry(kind, key, t):
             more = FURTHER.get(key, []) + [(LATER[key], t)]
             out += "\t\t\"variants\": [%s],\n" % ", ".join("[%s, %s]" % (gd(f), gd(s)) for f, s in more)
         return out + "\t},\n"
-    if kind in ("pressed", "cuttings"):
+    if kind in FINDS:
         return "\t%s: {\"name\": %s, \"text\": %s},\n" % (gd(key), gd(LABELS[next(n for n, q in SMALL.items() if q == (kind, key))]), gd(t))
     return "\t%s: %s,\n" % (gd(key), gd(t))
 
 
 def blocks():
     ls = lines()
-    b = {k: [] for k in ("dialogue", "missions", "journal", "things", "again", "names", "looks", "quests", "errands", "pressed", "cuttings")}
+    b = {k: [] for k in ("dialogue", "missions", "journal", "things", "again", "names", "looks", "quests", "errands") + FINDS}
     for n, t in ls.items():
         if n in SMALL:
             kind, key = SMALL[n]

@@ -136,6 +136,43 @@ S["q_flour_dealer"] = [L("Q5.10", "dealer"), C(
     O("Q5.11", [L("Q5.12", "dealer"), L("Q5.13", "dealer")], "flag:flour_rats"),
     O("Q5.14", [L("Q5.15", "dealer"), L("Q5.16", "you"), L("Q5.17", "dealer")], "flag:flour_told")), L("Q5.20", "", "quest:flour:done")]
 S["q_flowers_all"] = [L("F.13", "flowers", "flag:flowers_told"), L("F.14", "flowers"), L("F.15", "flowers")]
+# the six errands of test 4 (turned2_errands.gd)
+S["q_soldiers"] = [L("Q6.1", "toymaker"), L("Q6.2", "you"), L("Q6.3", "toymaker", "quest:soldiers:go")]
+S["q_soldiers_back"] = [L("Q6.4", "toymaker", "stage:row"), L("Q6.5", "", "stage:row_falls"), L("Q6.6", "toymaker"), C(
+    O("Q6.7", [L("Q6.8", "toymaker")], "flag:kept_drummer"),
+    O("Q6.9", [L("Q6.10", "toymaker")], "flag:kept_bent")),
+    B(FIGHT, [L("Q6.12")], [B(EMBRACE, [L("Q6.13")], [L("Q6.11")])]), D("quest:soldiers:done")]
+S["q_plates"] = [L("Q7.1", "photographer"), L("Q7.2", "you"), L("Q7.3", "photographer"), L("Q7.4", "photographer"), L("Q7.5", "photographer", "quest:plates:go", "stage:takes_camera")]
+S["q_plates_back"] = [L("Q7.14", "photographer", "stage:gives_camera"), L("Q7.15", "photographer"), C(
+    O("Q7.16", [D("stage:portrait"), B(FIGHT, [L("Q7.18", "photographer")], [B(EMBRACE, [L("Q7.19", "photographer")], [L("Q7.17", "photographer")])])], "flag:portrait"),
+    O("Q7.20", [L("Q7.21", "photographer")], "flag:no_portrait")), L("Q7.22", "", "quest:plates:done")]
+S["q_stone"] = [L("Q8.1", "mourner"), L("Q8.2", "you"), L("Q8.3", "mourner"), L("Q8.4", "mourner", "quest:stone:go")]
+for _s, _n, _no in (("column", "Q8.5", "Q8.12"), ("anchor", "Q8.7", "Q8.13"), ("ship", "Q8.8", "Q8.14")):
+    S["q_stone_" + _s] = [L(_n), C(O("Q8.10", [L(_no, "mourner", "stage:widow_comes")]), O("Q8.11", []))]
+S["q_stone_hands"] = [L("Q8.9"), C(
+    O("Q8.10", [L("Q8.15", "mourner", "stage:widow_comes"), L("Q8.16", "mourner"), B(FIGHT, [L("Q8.18")], [B(EMBRACE, [L("Q8.19")], [L("Q8.17")])]), D("quest:stone:done")]),
+    O("Q8.11", []))]
+_ready = [L("Q9.8", "", "stage:box_in"), L("Q9.9", "harrow"), C(
+    O("Q9.10", [], "flag:said_grey"), O("Q9.11", [L("Q9.12", "harrow", "stage:laugh")]), O("Q9.13", [L("Q9.14", "harrow", "stage:laugh")])),
+    L("Q9.15", "lady"), C(
+    O("Q9.16", [L("Q9.17", "lady", "stage:laugh")]), O("Q9.18", [], "flag:said_late"), O("Q9.19", [L("Q9.20", "lady", "stage:laugh")])),
+    L("Q9.21", "locksmith"), C(
+    O("Q9.22", [L("Q9.23", "locksmith", "stage:laugh")]), O("Q9.24", [L("Q9.25", "locksmith", "stage:laugh")]), O("Q9.26", [], "flag:said_asked")),
+    B(["flag:said_grey", "flag:said_late", "flag:said_asked"],
+      [L("Q9.27", "", "stage:applause"), L("Q9.29", "manager", "stage:box_out"), D("quest:prompter:done")],
+      [L("Q9.28", "", "stage:applause"), L("Q9.30", "manager", "stage:box_out"), D("quest:prompter:done_funny")]),
+    L("Q9.31", "manager", "found:page:last", "sfx:page")]
+_ask = C(O("Q9.5", _ready), O("Q9.6", [L("Q9.7", "manager")]))
+S["q_prompter"] = [L("Q9.1", "manager"), L("Q9.2", "you"), L("Q9.3", "manager"), L("Q9.4", "manager", "quest:prompter:go"), _ask]
+S["q_prompter_again"] = [L("Q9.3", "manager"), _ask]
+S["q_crate"] = [L("Q10.1", "docker"), L("Q10.2", "docker"), L("Q10.3", "you"), L("Q10.4", "docker", "quest:crate:go"), L("Q10.5", when=EMBRACE)]
+S["q_crate_ticks"] = [L("Q10.10"), C(
+    O("Q10.11", [L("Q10.12", "", "stage:cuckoo")], "flag:crate_opened"),
+    O("Q10.13", [L("Q10.14", "docker", "stage:to_docker"), L("Q10.15", "", "stage:cuckoo")], "flag:crate_carried")),
+    D("stage:docker_near"), L("Q10.16", "docker"), L("Q10.17", "docker"), L("Q10.18", "you", "quest:crate:done")]
+S["q_moths"] = [L("Q11.1", "watchman"), L("Q11.2", "you"), L("Q11.3", "watchman"), L("Q11.4", "watchman", "quest:moths:go")]
+S["q_moths_back"] = [L("Q11.5"), L("Q11.6", "you"), L("Q11.7", "watchman"),
+    B(FIGHT, [L("Q11.9")], [B(EMBRACE, [L("Q11.10")], [L("Q11.8")])]), D("quest:moths:done")]
 S["cab"] = [L("C.2", "cabman"), C(
     O("C.3", [L("C.6", "cabman", "sfx:horse", "hold:1.6", "area:harbor:from_cab")], when=["!flag:at_harbor"]),
     O("C.4", [L("C.6", "cabman", "sfx:horse", "hold:1.6", "area:street:from_cab")], when=["flag:at_harbor"]),

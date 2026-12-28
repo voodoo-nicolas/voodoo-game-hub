@@ -4287,5 +4287,1098 @@
         ]
       }
     }
+  },
+  "q_soldiers": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "toymaker",
+        "text": "sQ6_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "you",
+        "text": "sQ6_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "toymaker",
+        "text": "sQ6_3",
+        "effects": [
+          "quest:soldiers:go"
+        ]
+      }
+    }
+  },
+  "q_soldiers_back": {
+    "start": "n4",
+    "nodes": {
+      "n4": {
+        "speaker": "toymaker",
+        "text": "sQ6_4",
+        "effects": [
+          "stage:row"
+        ],
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "",
+        "text": "sQ6_5",
+        "effects": [
+          "stage:row_falls"
+        ],
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "toymaker",
+        "text": "sQ6_6",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ6_7",
+            "effects": [
+              "flag:kept_drummer"
+            ],
+            "next": "n8"
+          },
+          {
+            "text": "sQ6_9",
+            "effects": [
+              "flag:kept_bent"
+            ],
+            "next": "n10"
+          }
+        ]
+      },
+      "n8": {
+        "speaker": "toymaker",
+        "text": "sQ6_8",
+        "next": "b1"
+      },
+      "n10": {
+        "speaker": "toymaker",
+        "text": "sQ6_10",
+        "next": "b1"
+      },
+      "b1": {
+        "type": "branch",
+        "if": [
+          "path:fight"
+        ],
+        "then": "n12",
+        "else": "b2"
+      },
+      "n12": {
+        "speaker": "",
+        "text": "sQ6_12",
+        "next": "d1"
+      },
+      "b2": {
+        "type": "branch",
+        "if": [
+          "path:embrace"
+        ],
+        "then": "n13",
+        "else": "n11"
+      },
+      "n13": {
+        "speaker": "",
+        "text": "sQ6_13",
+        "next": "d1"
+      },
+      "n11": {
+        "speaker": "",
+        "text": "sQ6_11",
+        "next": "d1"
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "quest:soldiers:done"
+        ]
+      }
+    }
+  },
+  "q_plates": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "photographer",
+        "text": "sQ7_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "you",
+        "text": "sQ7_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "photographer",
+        "text": "sQ7_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "photographer",
+        "text": "sQ7_4",
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "photographer",
+        "text": "sQ7_5",
+        "effects": [
+          "quest:plates:go",
+          "stage:takes_camera"
+        ]
+      }
+    }
+  },
+  "q_plates_back": {
+    "start": "n14",
+    "nodes": {
+      "n14": {
+        "speaker": "photographer",
+        "text": "sQ7_14",
+        "effects": [
+          "stage:gives_camera"
+        ],
+        "next": "n15"
+      },
+      "n15": {
+        "speaker": "photographer",
+        "text": "sQ7_15",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ7_16",
+            "effects": [
+              "flag:portrait"
+            ],
+            "next": "d1"
+          },
+          {
+            "text": "sQ7_20",
+            "effects": [
+              "flag:no_portrait"
+            ],
+            "next": "n21"
+          }
+        ]
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "stage:portrait"
+        ],
+        "next": "b1"
+      },
+      "b1": {
+        "type": "branch",
+        "if": [
+          "path:fight"
+        ],
+        "then": "n18",
+        "else": "b2"
+      },
+      "n18": {
+        "speaker": "photographer",
+        "text": "sQ7_18",
+        "next": "n22"
+      },
+      "b2": {
+        "type": "branch",
+        "if": [
+          "path:embrace"
+        ],
+        "then": "n19",
+        "else": "n17"
+      },
+      "n19": {
+        "speaker": "photographer",
+        "text": "sQ7_19",
+        "next": "n22"
+      },
+      "n17": {
+        "speaker": "photographer",
+        "text": "sQ7_17",
+        "next": "n22"
+      },
+      "n21": {
+        "speaker": "photographer",
+        "text": "sQ7_21",
+        "next": "n22"
+      },
+      "n22": {
+        "speaker": "",
+        "text": "sQ7_22",
+        "effects": [
+          "quest:plates:done"
+        ]
+      }
+    }
+  },
+  "q_stone": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "mourner",
+        "text": "sQ8_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "you",
+        "text": "sQ8_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "mourner",
+        "text": "sQ8_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "mourner",
+        "text": "sQ8_4",
+        "effects": [
+          "quest:stone:go"
+        ]
+      }
+    }
+  },
+  "q_stone_column": {
+    "start": "n5",
+    "nodes": {
+      "n5": {
+        "speaker": "",
+        "text": "sQ8_5",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ8_10",
+            "next": "n12"
+          },
+          {
+            "text": "sQ8_11"
+          }
+        ]
+      },
+      "n12": {
+        "speaker": "mourner",
+        "text": "sQ8_12",
+        "effects": [
+          "stage:widow_comes"
+        ]
+      }
+    }
+  },
+  "q_stone_anchor": {
+    "start": "n7",
+    "nodes": {
+      "n7": {
+        "speaker": "",
+        "text": "sQ8_7",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ8_10",
+            "next": "n13"
+          },
+          {
+            "text": "sQ8_11"
+          }
+        ]
+      },
+      "n13": {
+        "speaker": "mourner",
+        "text": "sQ8_13",
+        "effects": [
+          "stage:widow_comes"
+        ]
+      }
+    }
+  },
+  "q_stone_ship": {
+    "start": "n8",
+    "nodes": {
+      "n8": {
+        "speaker": "",
+        "text": "sQ8_8",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ8_10",
+            "next": "n14"
+          },
+          {
+            "text": "sQ8_11"
+          }
+        ]
+      },
+      "n14": {
+        "speaker": "mourner",
+        "text": "sQ8_14",
+        "effects": [
+          "stage:widow_comes"
+        ]
+      }
+    }
+  },
+  "q_stone_hands": {
+    "start": "n9",
+    "nodes": {
+      "n9": {
+        "speaker": "",
+        "text": "sQ8_9",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ8_10",
+            "next": "n15"
+          },
+          {
+            "text": "sQ8_11"
+          }
+        ]
+      },
+      "n15": {
+        "speaker": "mourner",
+        "text": "sQ8_15",
+        "effects": [
+          "stage:widow_comes"
+        ],
+        "next": "n16"
+      },
+      "n16": {
+        "speaker": "mourner",
+        "text": "sQ8_16",
+        "next": "b1"
+      },
+      "b1": {
+        "type": "branch",
+        "if": [
+          "path:fight"
+        ],
+        "then": "n18",
+        "else": "b2"
+      },
+      "n18": {
+        "speaker": "",
+        "text": "sQ8_18",
+        "next": "d1"
+      },
+      "b2": {
+        "type": "branch",
+        "if": [
+          "path:embrace"
+        ],
+        "then": "n19",
+        "else": "n17"
+      },
+      "n19": {
+        "speaker": "",
+        "text": "sQ8_19",
+        "next": "d1"
+      },
+      "n17": {
+        "speaker": "",
+        "text": "sQ8_17",
+        "next": "d1"
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "quest:stone:done"
+        ]
+      }
+    }
+  },
+  "q_prompter": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "manager",
+        "text": "sQ9_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "you",
+        "text": "sQ9_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "manager",
+        "text": "sQ9_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "manager",
+        "text": "sQ9_4",
+        "effects": [
+          "quest:prompter:go"
+        ],
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ9_5",
+            "next": "n8"
+          },
+          {
+            "text": "sQ9_6",
+            "next": "n7"
+          }
+        ]
+      },
+      "n8": {
+        "speaker": "",
+        "text": "sQ9_8",
+        "effects": [
+          "stage:box_in"
+        ],
+        "next": "n9"
+      },
+      "n9": {
+        "speaker": "harrow",
+        "text": "sQ9_9",
+        "next": "c2"
+      },
+      "c2": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ9_10",
+            "effects": [
+              "flag:said_grey"
+            ],
+            "next": "n15"
+          },
+          {
+            "text": "sQ9_11",
+            "next": "n12"
+          },
+          {
+            "text": "sQ9_13",
+            "next": "n14"
+          }
+        ]
+      },
+      "n12": {
+        "speaker": "harrow",
+        "text": "sQ9_12",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "n15"
+      },
+      "n14": {
+        "speaker": "harrow",
+        "text": "sQ9_14",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "n15"
+      },
+      "n15": {
+        "speaker": "lady",
+        "text": "sQ9_15",
+        "next": "c3"
+      },
+      "c3": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ9_16",
+            "next": "n17"
+          },
+          {
+            "text": "sQ9_18",
+            "effects": [
+              "flag:said_late"
+            ],
+            "next": "n21"
+          },
+          {
+            "text": "sQ9_19",
+            "next": "n20"
+          }
+        ]
+      },
+      "n17": {
+        "speaker": "lady",
+        "text": "sQ9_17",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "n21"
+      },
+      "n20": {
+        "speaker": "lady",
+        "text": "sQ9_20",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "n21"
+      },
+      "n21": {
+        "speaker": "locksmith",
+        "text": "sQ9_21",
+        "next": "c4"
+      },
+      "c4": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ9_22",
+            "next": "n23"
+          },
+          {
+            "text": "sQ9_24",
+            "next": "n25"
+          },
+          {
+            "text": "sQ9_26",
+            "effects": [
+              "flag:said_asked"
+            ],
+            "next": "b1"
+          }
+        ]
+      },
+      "n23": {
+        "speaker": "locksmith",
+        "text": "sQ9_23",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "b1"
+      },
+      "n25": {
+        "speaker": "locksmith",
+        "text": "sQ9_25",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "b1"
+      },
+      "b1": {
+        "type": "branch",
+        "if": [
+          "flag:said_grey",
+          "flag:said_late",
+          "flag:said_asked"
+        ],
+        "then": "n27",
+        "else": "n28"
+      },
+      "n27": {
+        "speaker": "",
+        "text": "sQ9_27",
+        "effects": [
+          "stage:applause"
+        ],
+        "next": "n29"
+      },
+      "n29": {
+        "speaker": "manager",
+        "text": "sQ9_29",
+        "effects": [
+          "stage:box_out"
+        ],
+        "next": "d1"
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "quest:prompter:done"
+        ],
+        "next": "n31"
+      },
+      "n28": {
+        "speaker": "",
+        "text": "sQ9_28",
+        "effects": [
+          "stage:applause"
+        ],
+        "next": "n30"
+      },
+      "n30": {
+        "speaker": "manager",
+        "text": "sQ9_30",
+        "effects": [
+          "stage:box_out"
+        ],
+        "next": "d2"
+      },
+      "d2": {
+        "type": "do",
+        "effects": [
+          "quest:prompter:done_funny"
+        ],
+        "next": "n31"
+      },
+      "n31": {
+        "speaker": "manager",
+        "text": "sQ9_31",
+        "effects": [
+          "found:page:last",
+          "sfx:page"
+        ]
+      },
+      "n7": {
+        "speaker": "manager",
+        "text": "sQ9_7"
+      }
+    }
+  },
+  "q_prompter_again": {
+    "start": "n3",
+    "nodes": {
+      "n3": {
+        "speaker": "manager",
+        "text": "sQ9_3",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ9_5",
+            "next": "n8"
+          },
+          {
+            "text": "sQ9_6",
+            "next": "n7"
+          }
+        ]
+      },
+      "n8": {
+        "speaker": "",
+        "text": "sQ9_8",
+        "effects": [
+          "stage:box_in"
+        ],
+        "next": "n9"
+      },
+      "n9": {
+        "speaker": "harrow",
+        "text": "sQ9_9",
+        "next": "c2"
+      },
+      "c2": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ9_10",
+            "effects": [
+              "flag:said_grey"
+            ],
+            "next": "n15"
+          },
+          {
+            "text": "sQ9_11",
+            "next": "n12"
+          },
+          {
+            "text": "sQ9_13",
+            "next": "n14"
+          }
+        ]
+      },
+      "n12": {
+        "speaker": "harrow",
+        "text": "sQ9_12",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "n15"
+      },
+      "n14": {
+        "speaker": "harrow",
+        "text": "sQ9_14",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "n15"
+      },
+      "n15": {
+        "speaker": "lady",
+        "text": "sQ9_15",
+        "next": "c3"
+      },
+      "c3": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ9_16",
+            "next": "n17"
+          },
+          {
+            "text": "sQ9_18",
+            "effects": [
+              "flag:said_late"
+            ],
+            "next": "n21"
+          },
+          {
+            "text": "sQ9_19",
+            "next": "n20"
+          }
+        ]
+      },
+      "n17": {
+        "speaker": "lady",
+        "text": "sQ9_17",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "n21"
+      },
+      "n20": {
+        "speaker": "lady",
+        "text": "sQ9_20",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "n21"
+      },
+      "n21": {
+        "speaker": "locksmith",
+        "text": "sQ9_21",
+        "next": "c4"
+      },
+      "c4": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ9_22",
+            "next": "n23"
+          },
+          {
+            "text": "sQ9_24",
+            "next": "n25"
+          },
+          {
+            "text": "sQ9_26",
+            "effects": [
+              "flag:said_asked"
+            ],
+            "next": "b1"
+          }
+        ]
+      },
+      "n23": {
+        "speaker": "locksmith",
+        "text": "sQ9_23",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "b1"
+      },
+      "n25": {
+        "speaker": "locksmith",
+        "text": "sQ9_25",
+        "effects": [
+          "stage:laugh"
+        ],
+        "next": "b1"
+      },
+      "b1": {
+        "type": "branch",
+        "if": [
+          "flag:said_grey",
+          "flag:said_late",
+          "flag:said_asked"
+        ],
+        "then": "n27",
+        "else": "n28"
+      },
+      "n27": {
+        "speaker": "",
+        "text": "sQ9_27",
+        "effects": [
+          "stage:applause"
+        ],
+        "next": "n29"
+      },
+      "n29": {
+        "speaker": "manager",
+        "text": "sQ9_29",
+        "effects": [
+          "stage:box_out"
+        ],
+        "next": "d1"
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "quest:prompter:done"
+        ],
+        "next": "n31"
+      },
+      "n28": {
+        "speaker": "",
+        "text": "sQ9_28",
+        "effects": [
+          "stage:applause"
+        ],
+        "next": "n30"
+      },
+      "n30": {
+        "speaker": "manager",
+        "text": "sQ9_30",
+        "effects": [
+          "stage:box_out"
+        ],
+        "next": "d2"
+      },
+      "d2": {
+        "type": "do",
+        "effects": [
+          "quest:prompter:done_funny"
+        ],
+        "next": "n31"
+      },
+      "n31": {
+        "speaker": "manager",
+        "text": "sQ9_31",
+        "effects": [
+          "found:page:last",
+          "sfx:page"
+        ]
+      },
+      "n7": {
+        "speaker": "manager",
+        "text": "sQ9_7"
+      }
+    }
+  },
+  "q_crate": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "docker",
+        "text": "sQ10_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "docker",
+        "text": "sQ10_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "you",
+        "text": "sQ10_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "docker",
+        "text": "sQ10_4",
+        "effects": [
+          "quest:crate:go"
+        ],
+        "next": "n5"
+      },
+      "n5": {
+        "speaker": "",
+        "text": "sQ10_5",
+        "if": [
+          "path:embrace"
+        ]
+      }
+    }
+  },
+  "q_crate_ticks": {
+    "start": "n10",
+    "nodes": {
+      "n10": {
+        "speaker": "",
+        "text": "sQ10_10",
+        "next": "c1"
+      },
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "options": [
+          {
+            "text": "sQ10_11",
+            "effects": [
+              "flag:crate_opened"
+            ],
+            "next": "n12"
+          },
+          {
+            "text": "sQ10_13",
+            "effects": [
+              "flag:crate_carried"
+            ],
+            "next": "n14"
+          }
+        ]
+      },
+      "n12": {
+        "speaker": "",
+        "text": "sQ10_12",
+        "effects": [
+          "stage:cuckoo"
+        ],
+        "next": "d1"
+      },
+      "n14": {
+        "speaker": "docker",
+        "text": "sQ10_14",
+        "effects": [
+          "stage:to_docker"
+        ],
+        "next": "n15"
+      },
+      "n15": {
+        "speaker": "",
+        "text": "sQ10_15",
+        "effects": [
+          "stage:cuckoo"
+        ],
+        "next": "d1"
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "stage:docker_near"
+        ],
+        "next": "n16"
+      },
+      "n16": {
+        "speaker": "docker",
+        "text": "sQ10_16",
+        "next": "n17"
+      },
+      "n17": {
+        "speaker": "docker",
+        "text": "sQ10_17",
+        "next": "n18"
+      },
+      "n18": {
+        "speaker": "you",
+        "text": "sQ10_18",
+        "effects": [
+          "quest:crate:done"
+        ]
+      }
+    }
+  },
+  "q_moths": {
+    "start": "n1",
+    "nodes": {
+      "n1": {
+        "speaker": "watchman",
+        "text": "sQ11_1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "you",
+        "text": "sQ11_2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "watchman",
+        "text": "sQ11_3",
+        "next": "n4"
+      },
+      "n4": {
+        "speaker": "watchman",
+        "text": "sQ11_4",
+        "effects": [
+          "quest:moths:go"
+        ]
+      }
+    }
+  },
+  "q_moths_back": {
+    "start": "n5",
+    "nodes": {
+      "n5": {
+        "speaker": "",
+        "text": "sQ11_5",
+        "next": "n6"
+      },
+      "n6": {
+        "speaker": "you",
+        "text": "sQ11_6",
+        "next": "n7"
+      },
+      "n7": {
+        "speaker": "watchman",
+        "text": "sQ11_7",
+        "next": "b1"
+      },
+      "b1": {
+        "type": "branch",
+        "if": [
+          "path:fight"
+        ],
+        "then": "n9",
+        "else": "b2"
+      },
+      "n9": {
+        "speaker": "",
+        "text": "sQ11_9",
+        "next": "d1"
+      },
+      "b2": {
+        "type": "branch",
+        "if": [
+          "path:embrace"
+        ],
+        "then": "n10",
+        "else": "n8"
+      },
+      "n10": {
+        "speaker": "",
+        "text": "sQ11_10",
+        "next": "d1"
+      },
+      "n8": {
+        "speaker": "",
+        "text": "sQ11_8",
+        "next": "d1"
+      },
+      "d1": {
+        "type": "do",
+        "effects": [
+          "quest:moths:done"
+        ]
+      }
+    }
   }
 }
