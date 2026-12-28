@@ -2,9 +2,10 @@ extends RefCounted
 
 ## Turned's menus, on the shared base menu_carousel.gd (games/turned2/MENU_MAP.md):
 ## LANDING (PLAY or RESUME, New story, 🏆 ⚙, ← Hub) -> play. "New story" with a save asks once (AGAIN).
-## Behind the Landing: the game's own street at night, live (Show); a still of the same shot on the lowest picture
-## level and while the pictures are being read. Thread: the moon with a bat across it. Records, Options, Pause are
-## the kit's cards.
+## Behind the Landing: the OWNER'S PAINTING, the same as in Turned 2D (landing_bg.jpg; STANDARDS 9.1: never replaced, never
+## drawn over). Its neck and the two marks are on the right, so the words stand on the left, over the dark city. "New story" has
+## the church tower, live in 3D (Show), with a still of the same shot on the lowest picture level and while it is being made.
+## Thread: the moon with a bat across it (on the Landing the painting has its own moon). Records, Options, Pause are the kit's cards.
 
 const Base = preload("res://scripts/games/turned2/menu_carousel.gd")
 const Prefs = preload("res://scripts/games/turned2/turned2_prefs.gd")
@@ -13,7 +14,7 @@ const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 const Area = preload("res://scripts/games/turned2/turned2_area.gd")
 const Town = preload("res://scripts/games/turned2/turned2_town.gd")
 const Person = preload("res://scripts/games/turned2/turned2_person.gd")
-const STILL := "res://games/turned2/art/landing.webp"
+const STILL := "res://games/turned2/landing_bg.jpg"            # the owner's painting
 const STILL_AGAIN := "res://games/turned2/art/again.webp"       # "New story": the church tower over the roofs, from the same street
 const TITLE_FONT := "res://games/turned2/art/title.ttf"
 const GOLD := Color("d9a860")
@@ -21,8 +22,8 @@ const PAPER := Color("f1e8d6")
 const INK := Color("06080c")
 ## The number on the Landing's bottom line. PACK = the pack this code is published as; TRY = the build the owner tries before that
 ## (raise TRY with every build handed over, PACK after every publish). Once the pack is out the line says its number alone.
-const PACK := 3
-const TRY := 1
+const PACK := 4
+const TRY := 5
 
 static func build(kit, home: Control) -> Control:
 	var m := Menu.new(kit)
@@ -227,15 +228,12 @@ class Shade extends Control:
 			_fade(Rect2(0, 0, size.x, size.y * 0.42), Color(INK, 0.86), Color(INK, 0.30), false)
 			_fade(Rect2(0, size.y * 0.42, size.x, size.y * 0.58), Color(INK, 0.30), Color(INK, 0.88), false)
 			return
+		# the Landing: a breath of dark in the painting's own dark corner, under the buttons; the moon and the neck stay as painted
 		if size.y > size.x:
-			_fade(Rect2(0, size.y * 0.46, size.x, size.y * 0.22), Color(INK, 0.0), Color(INK, 0.82), false)
-			draw_rect(Rect2(0, size.y * 0.68, size.x, size.y * 0.32), Color(INK, 0.82))
-			draw_rect(Rect2(0, 0, size.x, size.y * 0.12), Color(INK, 0.90))          # the name lies over the shop's sign
-			_fade(Rect2(0, size.y * 0.12, size.x, size.y * 0.18), Color(INK, 0.90), Color(INK, 0.0), false)
+			_fade(Rect2(0, size.y * 0.56, size.x, size.y * 0.44), Color(INK, 0.0), Color(INK, 0.80), false)
 			return
-		_fade(Rect2(size.x * 0.38, 0, size.x * 0.30, size.y), Color(INK, 0.0), Color(INK, 0.80), true)
-		draw_rect(Rect2(size.x * 0.68, 0, size.x * 0.32, size.y), Color(INK, 0.80))
-		_fade(Rect2(0, size.y * 0.80, size.x, size.y * 0.20), Color(INK, 0.0), Color(INK, 0.65), false)
+		var c := PackedColorArray([Color(INK, 0.0), Color(INK, 0.0), Color(INK, 0.0), Color(INK, 0.72)])
+		draw_polygon(PackedVector2Array([Vector2(0, size.y * 0.30), Vector2(size.x * 0.46, size.y * 0.30), Vector2(size.x * 0.46, size.y), Vector2(0, size.y)]), c)
 
 	func _fade(r: Rect2, a: Color, b: Color, across: bool) -> void:
 		draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]),
@@ -408,7 +406,8 @@ class Menu extends Base:
 		still.texture = sky if id == "again" and sky != null else load(STILL)
 		_shift_still()
 		if show != null:
-			show.turn_to(id == "again")
+			show.turn_to(true)
+			show.visible = id == "again"
 		shade.queue_redraw()
 		refresh()
 
@@ -425,14 +424,14 @@ class Menu extends Base:
 		if not _awake or not is_visible_in_tree() or g == null or not "level" in g:
 			return
 		if show == null:
-			if g.level == 0:                  # the lowest level keeps the still (tests and weak phones too)
+			if g.level == 0 or shade.mode != "again":      # the lowest level keeps the still (tests and weak phones too)
 				return
 			show = Show.new()
 			add_child(show)
 			move_child(show, still.get_index() + 1)
 			show.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			show.setup(g.level)
-			show.tower = shade.mode == "again"
+			show.tower = true
 		elif show.area == null:
 			show.ready_with(g._arrays if g.pictures_ready() else [])
 
@@ -450,18 +449,21 @@ class Menu extends Base:
 			sb.set_content_margin_all(12)
 			(n as PanelContainer).add_theme_stylebox_override("panel", sb)
 
-	## Upright she stands left of the picture's middle: bring her over.
+	## Upright only a slice of the wide painting fits: the slice with the marks.
 	func _shift_still() -> void:
-		still.offset_right = size.y * 16.0 / 9.0 * 0.28 if size.y > size.x and shade.mode != "again" else 0.0
+		var w := size.y * 16.0 / 9.0
+		var up := size.y > size.x and shade.mode != "again"
+		still.offset_left = size.x * 0.5 - w * 0.62 if up else 0.0
+		still.offset_right = still.offset_left + w - size.x if up else 0.0
 
 	func layout_extra(s: Vector2) -> void:
-		var cw := clampf(s.x * 0.30, 330.0, 520.0)
-		var x := s.x * 0.965 - cw
-		title_lbl.position = Vector2(x - s.x * 0.06, s.y * 0.14)
-		title_lbl.size = Vector2(cw + s.x * 0.08, s.y * 0.24)
+		var cw := clampf(s.x * 0.29, 330.0, 500.0)
+		var x := s.x * 0.05
+		title_lbl.position = Vector2(x, s.y * 0.265)               # (under the painted moon)
+		title_lbl.size = Vector2(cw, s.y * 0.24)
 		title_lbl.clip_text = false                  # the T's tail hangs out over the edge of the word
-		fit(title_lbl, int(s.y * 0.19), title_lbl.size.x * 0.88)
-		var y := s.y * 0.42
+		fit(title_lbl, int(s.y * 0.19), title_lbl.size.x * 0.98)
+		var y := s.y * 0.48
 		if s.y > s.x:                                # upright: the name above her, the buttons below
 			cw = clampf(s.x * 0.58, 330.0, 520.0)
 			x = (s.x - cw) / 2.0
@@ -469,6 +471,7 @@ class Menu extends Base:
 			title_lbl.size = Vector2(s.x * 0.66, s.y * 0.14)
 			fit(title_lbl, int(s.y * 0.11), title_lbl.size.x * 0.92)
 			y = s.y * 0.67
+		moon.visible = s.y > s.x                     # (sideways the painting's own moon hangs there)
 		var ms := s.y * (0.13 if s.y <= s.x else 0.085)
 		moon.size = Vector2(ms, ms)
 		moon.position = Vector2(title_lbl.position.x + (title_lbl.size.x - ms) / 2.0, title_lbl.position.y + title_lbl.size.y * 0.16 - ms)

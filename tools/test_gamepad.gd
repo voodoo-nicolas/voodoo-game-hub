@@ -262,6 +262,12 @@ var clicks := 0
 func _on_click() -> void:
 	clicks += 1
 
+class Backs extends Node:
+	var n := 0
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+			n += 1
+
 func _cursor_tests() -> void:
 	var cur: CanvasLayer = Cursor.new()
 	root.add_child(cur)
@@ -307,6 +313,42 @@ func _cursor_tests() -> void:
 	ok("a shown pad owns the gamepad", cur._gamepad_owned_elsewhere())
 	pad.visible = false
 	ok("a hidden pad does not", not cur._gamepad_owned_elsewhere())
+	# Start pauses a Pad game: the pause menu hides the Pad while Start is still held. That press was the game's, not a "back"
+	# (0.53.0: the pointer closed the menu again at once); let go and pressed again it is one
+	var backs := Backs.new()
+	root.add_child(backs)
+	pad.visible = true
+	_btn(JOY_BUTTON_START, true)
+	cur._process(0.016)
+	pad.visible = false
+	cur._process(0.016)
+	cur._process(0.016)
+	check("Start held from the game is no back", backs.n, 0)
+	_btn(JOY_BUTTON_START, false)
+	cur._process(0.016)
+	_btn(JOY_BUTTON_START, true)
+	cur._process(0.016)
+	check("Start pressed again is one", backs.n, 1)
+	_btn(JOY_BUTTON_START, false)
+	cur._process(0.016)
+	# nor is an A held from the game a tap
+	cur._pos = Vector2(200, 140)
+	pad.visible = true
+	_btn(JOY_BUTTON_A, true)
+	cur._process(0.016)
+	pad.visible = false
+	cur._process(0.016)
+	_btn(JOY_BUTTON_A, false)
+	cur._process(0.016)
+	Input.flush_buffered_events()
+	check("A held from the game taps nothing", clicks, 1)
+	_btn(JOY_BUTTON_A, true)
+	cur._process(0.016)
+	_btn(JOY_BUTTON_A, false)
+	cur._process(0.016)
+	Input.flush_buffered_events()
+	check("the next A taps", clicks, 2)
+	backs.free()
 	pad.free()
 	# a real mouse click hides the pointer (not on touch devices, where clicks come from touches)
 	var m := InputEventMouseButton.new()

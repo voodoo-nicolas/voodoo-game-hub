@@ -24,6 +24,8 @@ const Tunnels = preload("res://scripts/games/road_rage/road_rage_tunnels.gd")   
 const Peaks = preload("res://scripts/games/road_rage/road_rage_peaks.gd")       # mountains
 const Sights = preload("res://scripts/games/road_rage/road_rage_sights.gd")     # one great sight per country
 const Farm = preload("res://scripts/games/road_rage/road_rage_farm.gd")         # barns, mills, cows...
+const Neon = preload("res://scripts/games/road_rage/road_rage_neon.gd")
+const Plants = preload("res://scripts/games/road_rage/road_rage_plants.gd")      # firs (Throttle's)
 const Ads = preload("res://scripts/games/road_rage/road_rage_ads.gd")           # billboards
 const Extras = preload("res://scripts/games/road_rage/road_rage_extras.gd")   # shortcuts, coins, checkpoints, slipstream, ghosts, trails
 
@@ -573,6 +575,12 @@ func load_race(p_engine) -> void:
 			c.cam.queue_free()
 	cams.clear()
 	pal = _palette(str(track.theme))
+	_mood = {}
+	if not _voodoo():
+		_mood = MOODS.get(str(Tracks.TRACKS[int(track.index)].get("mood", "")), {})
+		for key in _mood:
+			if key != "high":
+				pal[key] = _mood[key]
 	_sectors.clear()
 	if track.theme == "viral":
 		for sc in Themes.SECTORS:
@@ -650,6 +658,18 @@ func ground_dust(i: int) -> Color:
 	var c: Color = _pal_at(i).shoulder
 	return c.lerp(Color("c9b08a"), 0.35) if track.theme not in ["snow", "city", "lava", "newyork"] else c.lightened(0.15)
 
+## The hour of the day a track is driven at (2026-12-28, owner: "keep improving the graphics"): its "mood" in
+## road_rage_tracks.gd replaces the theme's sky, sun and haze, and sets how high the sun stands. Never dark: sun_e
+## stays over 1, or the track would count as a night track (headlamps, lit lines). Skull mode keeps its own hour.
+const MOODS := {
+	"gold": {"sky": Color("3f74c9"), "hz": Color("ffd2a0"), "sun": Color("ffd9a3"), "sun_e": 1.5, "fog": Color("f7cda4"), "fog_d": 0.0017, "high": 23.0},
+	"dusk": {"sky": Color("5a70bd"), "hz": Color("ffc6d6"), "sun": Color("ffdbe2"), "sun_e": 1.2, "fog": Color("dccbe8"), "fog_d": 0.0032, "high": 19.0},
+	"sunset": {"sky": Color("6551ad"), "hz": Color("ff9c5c"), "sun": Color("ffb574"), "sun_e": 1.4, "fog": Color("f2a676"), "fog_d": 0.002, "high": 15.0},
+	"storm": {"sky": Color("46566f"), "hz": Color("a9b5c6"), "sun": Color("e9eeff"), "sun_e": 1.08, "fog": Color("98a6ba"), "fog_d": 0.003, "high": 40.0},
+	"dawn": {"sky": Color("2f9ae6"), "hz": Color("ffe3b4"), "sun": Color("fff0c6"), "sun_e": 1.5, "fog": Color("ffe6c4"), "fog_d": 0.0015, "high": 25.0},
+}
+var _mood := {}
+
 ## Sky, light and fog from a palette (the Viral Lap changes them as you drive).
 func _apply_sky(p: Dictionary) -> void:
 	var sky: ProceduralSkyMaterial = _env.sky.sky_material
@@ -666,6 +686,7 @@ func _apply_sky(p: Dictionary) -> void:
 	_sun.light_color = p.sun
 	# a lower sun by day: longer shadows, sides that catch the light (it stood at 52 degrees everywhere)
 	var high: float = {"meadow": 31.0, "desert": 33.0, "japan": 36.0, "france": 38.0, "newyork": 40.0}.get(str(track.theme), 46.0)
+	high = float(_mood.get("high", high))
 	_sun.rotation_degrees.x = -high
 	_sun.light_energy = float(p.sun_e) * (1.0 if night else 0.92) * pow(sin(deg_to_rad(52.0)) / sin(deg_to_rad(high)), 0.6)
 	# by day nothing in the scene shines brighter than white, so a weak chip can skip the bloom
@@ -929,6 +950,15 @@ func _build_road() -> void:
 					neon = Color("ffd23f")
 				if not gap:
 					quad(glow, w0 + Vector3(0, 1.1, 0), w1 + Vector3(0, 1.1, 0), w1 + Vector3(0, 1.35, 0), w0 + Vector3(0, 1.35, 0), neon)
+				else:
+					# a shortcut leaves here: the wall goes on right up to both sides of its ramp (in pieces of 25 cm)
+					for k in 8:
+						if extras.in_mouth(Tracks.at(track, i + (k + 0.5) / 8.0, s * (half + 0.3))):
+							continue
+						var p0 := Tracks.at(track, i + k / 8.0, s * (half + 0.3))
+						var p1 := Tracks.at(track, i + (k + 1) / 8.0, s * (half + 0.3))
+						quad(lit, p0, p1, p1 + Vector3(0, 1.1, 0), p0 + Vector3(0, 1.1, 0), Color("9a9da6") if day else Color("2a2d44"), inward)
+						quad(glow, p0 + Vector3(0, 1.1, 0), p1 + Vector3(0, 1.1, 0), p1 + Vector3(0, 1.35, 0), p0 + Vector3(0, 1.35, 0), neon)
 				if e0.y > 0.4 or e1.y > 0.4:   # the bridge: a skirt under the deck, a pillar now and then
 					quad(lit, w0, w1, w1 - Vector3(0, 1.0, 0), w0 - Vector3(0, 1.0, 0), Color("23263a"))
 					if i % 8 == 0 and e0.y > 2.5 and (day or absf(e0.y - 8.0) > 1.0) and _clear_of_cuts(Vector2(e0.x, e0.z), 6.5):
@@ -1167,7 +1197,7 @@ func _scatter(mesh_lit, mesh_glow, every: int, chance: float, near: float, far: 
 			var sc := rng.randf_range(scale_lo, scale_hi)
 			var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * (rng.randf_range(0.6, 2.6) if stretch else 1.0), sc))
 			xfs.append(Transform3D(b, Vector3(p.x, y, p.z)))
-	_place(mesh_lit, mesh_glow, xfs)
+	_place(mesh_lit, mesh_glow, xfs, scatter_mat)
 
 ## One mesh (a lit part and / or a glowing part) at many places. The places come in the order of the
 ## lap, so they are cut into groups of neighbours: a group out of sight is not drawn at all.
@@ -1179,6 +1209,7 @@ const CHUNK_HEAVY := 10
 const THIN_FROM := 90
 ## A mesh is a SurfaceTool or a finished ArrayMesh. `whole` = no simpler versions (flat window panes vanish in them).
 var whole := false
+var scatter_mat: Material = null      # what _scatter's things wear instead of the world's own material (mountains: road_rage_peaks.gd)
 func _place(mesh_lit, mesh_glow, xfs: Array, mat: Material = null, plain: ArrayMesh = null, group: int = 1) -> void:
 	if xfs.is_empty():
 		return
@@ -1356,16 +1387,18 @@ func _own_scenery(theme: String, rng: RandomNumberGenerator, dim: float, i0: int
 			for k in 3:
 				cyl(pine, at(0, 1.1 + k * 1.3, 0), 1.9 - k * 0.45, 0.0, 2.0, Color("2a6a4a").lerp(Color.WHITE, 0.15 + 0.2 * k).darkened(dim), 7)
 			var fir := new_st()
+			var own_firs: bool = Plants.firs(self, rng, dim, Color("2f6e58"), 0.75, i0, i1)      # (2026-12-28: Throttle's firs)
 			if plant(fir, "PineTree_Snow_2", 7.5, dim, Color("2f7a55")):
-				_scatter(fir, null, 3, 0.75, 3.0, 26.0, 0.8, 1.5, "bank", rng, false, i0, i1)
-				_scatter(pine, null, 2, 0.6, 26.0, 62.0, 1.0, 2.2, "bank", rng, false, i0, i1)
+				if not own_firs:
+					_scatter(fir, null, 3, 0.75, 3.0, 26.0, 0.8, 1.5, "bank", rng, false, i0, i1)
+					_scatter(pine, null, 2, 0.6, 26.0, 62.0, 1.0, 2.2, "bank", rng, false, i0, i1)
 				var srock := new_st()
 				plant(srock, "Rock_Snow_1", 1.6, dim)
 				_scatter(srock, null, 4, 0.5, 1.5, 24.0, 0.6, 2.0, "bank", rng, false, i0, i1)
 				var sbush := new_st()
 				plant(sbush, "Bush_Snow_1", 1.3, dim, Color("2f7a55"))
 				_scatter(sbush, null, 3, 0.45, 1.5, 18.0, 0.7, 1.5, "bank", rng, false, i0, i1)
-			else:
+			elif not own_firs:
 				_scatter(pine, null, 2, 0.75, 3.0, 60.0, 0.9, 2.0, "bank", rng, false, i0, i1)
 			var snowman := new_st()
 			ball(snowman, at(0, 0.8, 0), 0.9, Color("f4f8ff").darkened(dim), 7, 4)
@@ -1377,30 +1410,9 @@ func _own_scenery(theme: String, rng: RandomNumberGenerator, dim: float, i0: int
 			Peaks.strew(self, "ice", 7.0, 9.0, 11, 0.6, 16.0, 60.0, 0.7, 1.5, dim, rng, 2, 11)
 			Peaks.strew(self, "polar", 58.0, 62.0, 19, 0.8, 34.0, 150.0, 0.75, 1.5, dim, rng, 3)
 		"city":
-			var tower := new_st()
-			var lights := new_st()
-			box(tower, at(0, 5, 0), Vector3(10, 10, 10), Color("1c2038"))
-			for fl in 4:
-				for face in 4:
-					var b := Basis(Vector3.UP, face * PI / 2.0)
-					var wc: Color = [Color("ffd86b"), Color("6be3ff"), Color("ff6bd0"), Color("b8ff6b")][(fl + face) % 4]
-					if _voodoo():
-						wc = Color("39ff14") if (fl + face) % 2 == 0 else Color("b48cff")
-					box(lights, Transform3D(b, b * Vector3(0, 1.6 + fl * 2.2, 5.03)), Vector3(8.0, 0.7, 0.05), wc)
-			# floors, a roof ledge, a tank, a mast with a lamp, and a tall sign down one corner
-			for fl in 5:
-				box(tower, at(0, 0.5 + fl * 2.2, 0), Vector3(10.3, 0.22, 10.3), Color("2c3154"))
-			box(tower, at(0, 10.2, 0), Vector3(10.6, 0.5, 10.6), Color("343a62"))
-			box(tower, at(-2.0, 10.9, 1.5), Vector3(3.0, 1.2, 2.4), Color("262b48"))
-			cyl(tower, at(2.4, 10.4, -1.8), 1.1, 1.1, 1.7, Color("3a3f60"), 8)
-			cyl(tower, at(0.4, 10.4, 0), 0.12, 0.04, 5.0, Color("4a5078"), 4)
-			ball(lights, at(0.4, 15.4, 0), 0.22, Color("ff3a4a"), 5, 3)
-			for face in 2:
-				var sb := Basis(Vector3.UP, face * PI)
-				box(tower, Transform3D(sb, sb * Vector3(5.6, 5.6, 4.2)), Vector3(1.3, 7.0, 0.3), Color("0f1226"))
-				for k in 5:
-					box(lights, Transform3D(sb, sb * Vector3(5.6, 3.2 + k * 1.2, 4.38)), Vector3(0.9, 0.8, 0.05), ([Color("ff3fa4"), Color("29d9ff")][face] as Color) if not _voodoo() else Color("39ff14"))
-			_scatter(tower, lights, 3, 0.8, 17.0, 90.0, 1.0, 2.2, "floor", rng, true, i0, i1)
+			# blocks of buildings on a street grid, windows and shop fronts worked out per pixel (road_rage_neon.gd).
+			# (until 2026-12-28: one dark 10 m box with four glowing bars, strewn at random and stretched)
+			Neon.scenery(self, rng, i0, i1)
 			var lamp := new_st()
 			var bulb := new_st()
 			cyl(lamp, at(0, 0, 0), 0.15, 0.12, 6.0, Color("3a3d55"), 5)

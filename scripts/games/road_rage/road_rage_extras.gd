@@ -44,6 +44,23 @@ func prepare(world) -> void:
 					if mid.distance_to(Vector2(c.pos[j].x, c.pos[j].z)) < float(c.half) + (1.5 if tr.edge == "grass" else 0.9):
 						gaps[at_i * 2 + (1 if s > 0.0 else 0)] = true
 
+## Is this point of the road's wall line inside the width of a shortcut's mouth? (owner 2026-12-28: "where they meet
+## the track, there's a gap there that needs to be filled in": the wall used to be left out by whole 2 m pieces of the
+## road, so beside the ramp it ended up to 3 m early and one looked through the corner into the dark under the street.)
+func in_mouth(p: Vector3) -> bool:
+	var q := Vector2(p.x, p.z)
+	var reach: float = float(w.track.limit) + 12.0
+	for c in w.track.cuts:
+		var lim: float = (float(c.half) - 0.1) * (float(c.half) - 0.1)
+		for j in int(c.n) - 1:
+			if int(c.m[j]) < 0 or absf(c.md[j]) > reach:
+				continue
+			var a := Vector2(c.pos[j].x, c.pos[j].z)
+			var b := Vector2(c.pos[j + 1].x, c.pos[j + 1].z)
+			if Geometry2D.get_closest_point_to_segment(q, a, b).distance_squared_to(q) < lim:
+				return true
+	return false
+
 func build() -> void:
 	for c in w.track.cuts:
 		_cut_road(c)
@@ -203,6 +220,8 @@ func _cut_road(c: Dictionary) -> void:
 			for s in [-1.0, 1.0]:
 				w.ball(lit, Transform3D(Basis.from_scale(Vector3(1.0, 0.55, 1.0)), (P.call(A, s * 2.4, 0.0) as Vector3) - Vector3(0, 2.1, 0)), 2.6 + 0.6 * ((j / 7) % 2), Color("f7fbff").darkened(0.45 if w._voodoo() else 0.0), 7, 4)
 		elif street:
+			if w.is_night() and j % 2 == 0 and (j < int(c.c0) or j >= int(c.c1)):      # a dashed line of light down its middle
+				w.quad(glow, P.call(A, -0.13, 0.09), P.call(A, 0.13, 0.09), P.call(B, 0.13, 0.09), P.call(B, -0.13, 0.09), w._neon() * 0.55, Vector3.UP)
 			var p: Vector3 = P.call(A, 0.0, 0.0)
 			if j % 8 == 4 and p.y - floor_y > 3.0 and w._clear_line(tr.pos, float(tr.step), Vector2(p.x, p.z), float(tr.half) + 2.0):
 				w.cyl(lit, w.at(p.x, floor_y, p.z), 0.8, 0.8, p.y - floor_y - 0.8, dirt.darkened(0.25), 8)

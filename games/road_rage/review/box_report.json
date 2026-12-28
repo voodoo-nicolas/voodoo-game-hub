@@ -1,6 +1,6 @@
 {
- "hash": "47d30a07d971ea20",
- "date": "2026-12-27",
+ "hash": "fdffd0b874c8cf14",
+ "date": "2026-12-28",
  "screens": [
   {
    "id": "landing",
@@ -84,7 +84,7 @@
    "id": "cup_over",
    "boxes": 1,
    "names": [
-    "@PanelContainer@8217 (PanelContainer)"
+    "@PanelContainer@7977 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -92,7 +92,7 @@
    "id": "bonus_over",
    "boxes": 1,
    "names": [
-    "@PanelContainer@11809 (PanelContainer)"
+    "@PanelContainer@11567 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -178,7 +178,7 @@
    "id": "cup_over",
    "boxes": 1,
    "names": [
-    "@PanelContainer@8237 (PanelContainer)"
+    "@PanelContainer@7974 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -186,7 +186,7 @@
    "id": "bonus_over",
    "boxes": 1,
    "names": [
-    "@PanelContainer@11834 (PanelContainer)"
+    "@PanelContainer@11586 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -272,14 +272,16 @@
    "id": "cup_over",
    "boxes": 1,
    "names": [
-    "@PanelContainer@8260 (PanelContainer)"
+    "@PanelContainer@7975 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "bonus_over",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@11604 (PanelContainer)"
+   ],
    "run": "PC 1540x720"
   }
  ]

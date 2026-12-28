@@ -1,8 +1,9 @@
 """Road Rage's car sounds, made from scratch (numpy; no recordings): engine at five states, tyre
-squeal, gravel, wind, nitro, backfire, bubble. Writes games/road_rage/sfx/*.ogg (mono, 32 kHz).
+squeal, gravel, wind, nitro, backfire, bubble, and the crowd cheering at the podium. Writes games/road_rage/sfx/*.ogg (mono, 32 kHz).
 
     python tools/road_rage_sounds.py            all of them
     python tools/road_rage_sounds.py --check    also measures loudness and every loop's seam
+    python tools/road_rage_sounds.py crowd_cheer   only the ones named
 
 Loops are built from whole engine cycles and filtered in the frequency domain (circular), so the
 last sample runs into the first. scripts/games/road_rage/road_rage_audio.gd plays and mixes them:
@@ -187,6 +188,61 @@ def bubble_pop():
     return fade(norm(x, -18), 0.001, 0.12)
 
 
+def crowd_cheer(secs=7.0, rms=-18):
+    """A crowd cheering (owner 2026-12-28: the podium played a recording of people talking in a bar). Ninety
+    voices, each a long open "aaay" / "wooo" on its own note that swells and drifts, over clapping hands and a
+    few whistles. Its own random numbers, so the other sounds stay as they are. Loops."""
+    r = np.random.default_rng(20261228)
+    n = int(secs * SR)
+    f = np.fft.rfftfreq(n, 1 / SR)
+
+    def wob(hz):
+        x = np.fft.irfft(np.fft.rfft(r.standard_normal(n)) * ((f > 0) * np.exp(-((f / hz) ** 2))), n)
+        return x / (np.abs(x).max() + 1e-9)
+
+    vowels = [[(730, 90), (1150, 110), (2500, 170)],      # aa
+              [(560, 80), (1750, 130), (2550, 170)],      # ey
+              [(400, 70), (850, 100), (2350, 170)]]       # oo
+    out = np.zeros(n)
+    for v in range(90):
+        f0 = r.uniform(125, 235) if v % 3 else r.uniform(230, 430)          # men, and a third women and children
+        note = f0 * (1 + 0.07 * wob(0.5) + 0.012 * np.sin(2 * np.pi * r.uniform(4.5, 6.5) * np.arange(n) / SR))
+        ph = np.cumsum(note) / SR
+        ph *= np.round(ph[-1]) / ph[-1]                                      # whole cycles: the loop closes
+        src = 2 * (ph % 1) - 1 + 0.5 * r.standard_normal(n)                  # a buzz and breath: shouting is half noise
+        fm = vowels[int(r.integers(0, 3))]
+        shift = r.uniform(0.9, 1.15)
+        curve = sum(bump(f, c * shift, w_) * g for (c, w_), g in zip(fm, [1.0, 0.7, 0.35])) * highpass(f, 180)
+        voice = np.fft.irfft(np.fft.rfft(src) * curve, n)
+        swell = np.clip(0.55 + 0.9 * wob(r.uniform(0.35, 0.9)), 0.0, None) ** 1.5     # each one shouts, breathes, shouts
+        out += voice / np.sqrt(np.mean(voice ** 2)) * swell * r.uniform(0.5, 1.0)
+    out /= np.sqrt(np.mean(out ** 2))
+    # hands: thousands of short claps, thicker in waves
+    claps = np.zeros(n)
+    tail = np.exp(-np.arange(int(0.012 * SR)) / (0.0025 * SR))
+    dens = np.clip(1.0 + 0.5 * wob(0.4), 0.3, None)
+    dens /= dens.sum()
+    for at in r.choice(n, size=int(secs * 420), p=dens):
+        idx = (at + np.arange(len(tail))) % n
+        claps[idx] += r.standard_normal(len(tail)) * tail * r.uniform(0.3, 1.0)
+    claps = np.fft.irfft(np.fft.rfft(claps) * (bump(f, 1500, 700) + 0.5 * bump(f, 3200, 1100)), n)
+    claps /= np.sqrt(np.mean(claps ** 2))
+    # whistles: a note sliding up, with a flutter
+    wh = np.zeros(n)
+    for k in range(5):
+        ln = int(r.uniform(0.35, 0.7) * SR)
+        t = np.arange(ln) / SR
+        tone = np.sin(2 * np.pi * np.cumsum(r.uniform(1700, 2100) + r.uniform(500, 900) * (t / t[-1]) ** 0.5 + 25 * np.sin(2 * np.pi * 9 * t)) / SR)
+        idx = (int(r.integers(0, n)) + np.arange(ln)) % n
+        wh[idx] += tone * np.clip(np.sin(np.pi * t / t[-1]), 0.0, None) ** 0.6 * r.uniform(0.5, 1.0)
+    roar = 1.0 + 0.22 * wob(0.3)                                             # the whole crowd rises and sinks a little
+    x = (out + 0.5 * claps + 0.11 * wh) * roar
+    x = norm(np.fft.irfft(np.fft.rfft(x) * (highpass(f, 220) * lowpass(f, 6500)), n), rms)
+    # it is a ring: cut it open at its calmest spot (claps make big steps; the first cut gave a seam bigger than any of them)
+    calm = np.abs(x - np.roll(x, 1)) + np.abs(x) + np.abs(np.roll(x, 1))
+    return np.roll(x, -int(np.argmin(calm)))
+
+
 LOOPS = {
     # firing frequency = REF in road_rage_audio.gd
     "engine_idle": lambda: engine(34, 2.4, 0.15, 0.16, -19),
@@ -200,6 +256,7 @@ LOOPS = {
 }
 SHOTS = {"nitro": nitro, "backfire_1": lambda: backfire(0), "backfire_2": lambda: backfire(1), "backfire_3": lambda: backfire(2),
          "bubble_on": bubble_on, "bubble_out": bubble_out, "bubble_pop": bubble_pop}
+LATER = {"crowd_cheer": crowd_cheer}       # loops with their own random numbers (after the rest: those stay byte for byte)
 
 
 def write(name, x):
@@ -216,7 +273,10 @@ def read(name):
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     bad = 0
-    for name, make in {**LOOPS, **SHOTS}.items():
+    only = [x for x in sys.argv[1:] if not x.startswith("--")]       # names: only those (an encoder update changes every file's bytes)
+    for name, make in {**LOOPS, **SHOTS, **LATER}.items():
+        if only and name not in only:
+            continue
         x = make()
         write(name, x)
         if "--check" in sys.argv:
@@ -226,6 +286,6 @@ if __name__ == "__main__":
             ok = (abs(len(y) - len(x)) <= 128 if name in SHOTS else len(y) == len(x)) and (name in SHOTS or seam <= np.percentile(step, 99.9) * 1.3) and np.abs(y).max() < 0.999
             bad += not ok
             print(f"{'ok ' if ok else 'BAD'} {name:12s} {len(y) / SR:4.2f} s  rms {20 * np.log10(np.sqrt(np.mean(y ** 2))):5.1f} dB  peak {np.abs(y).max():.2f}"
-                  + (f"  seam {seam:.4f} (biggest normal step {np.percentile(step, 99.9):.4f})" if name in LOOPS else ""))
+                  + (f"  seam {seam:.4f} (biggest normal step {np.percentile(step, 99.9):.4f})" if name not in SHOTS else ""))
     print("written:", sum(f.stat().st_size for f in OUT.glob("*.ogg")) // 1024, "KB", "" if not bad else f"{bad} BAD")
     sys.exit(1 if bad else 0)

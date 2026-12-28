@@ -9,6 +9,7 @@ const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
 
 ## Journal and mission texts are ids; the words live in turned_text.gd.
 var area := "house"                 # "house" | "street"
+var below := false                 # on the ground floor of a house with two
 var pos := Vector2.ZERO            # x and z of where she stands, metres
 var yaw := 0.0                      # which way she looks
 var hp := 0.0
@@ -31,8 +32,14 @@ var items: Array = []               # ids of the things carried (turned_text ITE
 var sneaking := false
 var path := ""                      # "" undecided, "fight" or "embrace": what she did in the greenhouse. Written once (choose_path)
 var ingredients: Array = []         # what of the old man's list she has taken: "garlic", "aloe"
+var quests := {}                    # the errands of the city: id -> how far she is ("go", "then", "done", "done_dark")
+var found: Array = []               # what she has found lying about: "flower:<id>", "cutting:<id>", "cat:<n>", in that order
+var dose_day := 0                   # the day of her last dose (phase 3, FIGHT); 0 = none yet
 var with_her := ""                  # who walks with her: "" nobody, "witness" the man from the bar
+var visit := ""                     # the front door of the home she is in (many households share a floor plan: turned2_folk.gd)
+var wanted := 0.0                   # until then the constables look for her: day * 24 + hour (0 = nobody does; turned2_bite.gd)
 var burned_this_visit := false      # for the "it burns" line once
+var draining := 0.0                 # Blood that goes just now, per second (only on the road of the thirst, out of doors by day)
 
 const PATHS := ["fight", "embrace"]
 
@@ -43,6 +50,7 @@ func _init() -> void:
 
 func reset() -> void:
 	area = "house"
+	below = false
 	pos = Vector2.ZERO
 	max_hp = T.f("stats.max_hp")
 	hp = max_hp
@@ -64,8 +72,14 @@ func reset() -> void:
 	path = ""
 	ingredients = []
 	with_her = ""
+	visit = ""
+	wanted = 0.0
+	quests = {}
+	found = []
+	dose_day = 0
 	sneaking = false
 	burned_this_visit = false
+	draining = 0.0
 	_since_damage = 99.0
 
 # ---------------------------------------------------------------- sun
@@ -79,6 +93,10 @@ func effective_level() -> int:
 
 ## HP lost per second in direct sun at full strength.
 func sun_dps() -> float:
+	if path == "embrace":                     # who has fed walks in the sun; the emptier she is, the more it remembers her (decision P2-16)
+		return T.f("hunger.sun_dps") * clampf((0.5 - blood / maxf(1.0, max_blood)) / 0.5, 0.0, 1.0)
+	if dose_day > 0 and not dose_due():       # out of the old man's list, and fresh: the sun does not know her (phase 3)
+		return 0.0
 	var table := T.arr("sun.dps_by_level")
 	if table.is_empty():
 		return 0.0
@@ -96,7 +114,7 @@ func tick_health(delta: float, in_sun: bool, sun: float) -> bool:
 		_since_damage += delta
 		if _since_damage >= T.f("sun.regen_delay_s") and hp < max_hp:
 			hp = minf(max_hp, hp + T.f("sun.regen_per_s") * delta)
-	blood = maxf(0.0, blood - T.f("stats.blood_drain_per_s") * delta)
+	blood = maxf(0.0, blood - (T.f("stats.blood_drain_per_s") + draining) * delta)
 	return false
 
 ## Death by sun (CLAUDE.md section 6): half the Health comes back, a quarter of the Blood is lost,
@@ -191,21 +209,63 @@ func take_ingredient(id: String) -> bool:
 	ingredients.append(id)
 	return true
 
+## An errand moves on. False when it was there already.
+func set_quest(id: String, at: String) -> bool:
+	if quests.get(id, "") == at:
+		return false
+	quests[id] = at
+	return true
+
+## How far an errand is: "" = nobody has asked her yet.
+func quest(id: String) -> String:
+	return str(quests.get(id, ""))
+
+func quest_done(id: String) -> bool:
+	return quest(id).begins_with("done")
+
+## Something she has found: false if she had it already.
+func add_found(id: String) -> bool:
+	if id in found:
+		return false
+	found.append(id)
+	return true
+
+func found_of(kind: String) -> int:
+	var n := 0
+	for f in found:
+		if str(f).begins_with(kind + ":"):
+			n += 1
+	return n
+
+## A dose out of the old man's list (phase 3): for some days the sun knows less about her.
+func take_dose() -> void:
+	dose_day = day
+	tolerance_bonus = float(vampirism_level())
+
+## The watch: a dose lasts until the day after next.
+func dose_due() -> bool:
+	return dose_day > 0 and day >= dose_day + 2
+
 # ---------------------------------------------------------------- save
 
 func to_dict() -> Dictionary:
 	return {
-		"area": area, "pos": [pos.x, pos.y], "yaw": yaw, "hp": hp, "max_hp": max_hp, "blood": blood,
+		"area": area, "below": below, "pos": [pos.x, pos.y], "yaw": yaw, "hp": hp, "max_hp": max_hp, "blood": blood,
 		"xp": xp, "level": level, "day": day, "tolerance_bonus": tolerance_bonus,
 		"feeds_today": feeds_today, "deaths": deaths, "buttons": buttons.duplicate(),
 		"dpad": dpad, "show_bars": show_bars, "mission": mission, "journal": journal.duplicate(),
 		"flags": flags.duplicate(), "items": items.duplicate(), "sneaking": sneaking,
-		"path": path, "ingredients": ingredients.duplicate(), "with_her": with_her,
+		"path": path, "ingredients": ingredients.duplicate(), "with_her": with_her, "visit": visit, "wanted": wanted,
+		"quests": quests.duplicate(), "found": found.duplicate(), "dose_day": dose_day,
 	}
 
 func from_dict(d: Dictionary) -> void:
 	reset()
 	area = str(d.get("area", "house"))
+	below = bool(d.get("below", false))
+	if area == "house_down":                                       # (a save from before her house was one place, up to pack v3)
+		area = "house"
+		below = true
 	var p: Array = d.get("pos", [0.0, 0.0])
 	pos = Vector2(float(p[0]), float(p[1])) if p.size() >= 2 else Vector2.ZERO
 	yaw = float(d.get("yaw", 0.0))
@@ -231,3 +291,8 @@ func from_dict(d: Dictionary) -> void:
 		path = ""
 	ingredients = (d.get("ingredients", []) as Array).duplicate()
 	with_her = str(d.get("with_her", ""))
+	visit = str(d.get("visit", ""))
+	wanted = float(d.get("wanted", 0.0))
+	quests = (d.get("quests", {}) as Dictionary).duplicate()       # (nor has one from before the city these)
+	found = (d.get("found", []) as Array).duplicate()
+	dose_day = int(d.get("dose_day", 0))

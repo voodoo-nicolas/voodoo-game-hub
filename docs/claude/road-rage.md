@@ -289,7 +289,8 @@ direction only (no names, logos or art of the games they come from).
 - **F9** in the Garage or the Shop: a subscriber sees them as a free player and pays with coins (F9 again: back).
 - **Prices** (measured 2026-12-26 from the computer's race times, estimates for hits and slipstreams): a cup takes about
   8 minutes and pays about 470 (Countryside) to 790 (Sky) when won, about 60% of that for third places: 60-100
-  coins a minute. Everything for sale costs 23,000: vehicles 17,000, racers 3,500, trails 2,500.
+  coins a minute. Everything for sale costs 53,900 since 2026-12-28 (round 5): vehicles 30,200, racers 13,100, trails 10,600
+  (until then 23,000: vehicles 17,000, racers 3,500, trails 2,500).
 - **Pirate** rebuilt (`Cars._pirate`, `_captain`, `Bodies.tricorn`); heads got rounder balls (their edges showed as teeth).
   Pictures: `tools/bake_road_rage.gd ... racers`.
 - Pack v7 LIVE 2026-12-26 (this section and the rev counter on the right). Not phone-tested.
@@ -300,7 +301,7 @@ direction only (no names, logos or art of the games they come from).
 - **New files**: `road_rage_peaks.gd` (mountains: one ridge mesh, looks alp / polar / ice / ash / ink, and basalt), `road_rage_rome.gd`
   (Rome and the aqueduct), `road_rage_sights.gd` (one great sight per country), `road_rage_tunnels.gd` (tunnels, city
   blocks over the road, sewers), `road_rage_ads.gd` (billboards), `road_rage_crowd.gd` (spectators), `road_rage_podium.gd`
-  (the end of a cup), `road_rage_trophies.gd` (the ten trophies, also used by `tools/bake_road_rage.gd`).
+  (the end of a cup), `road_rage_trophies.gd` (the trophies, thirteen since 2026-12-28, also used by `tools/bake_road_rage.gd`).
 - **Mountains are never cones** (owner: "rounded spikes"): use `Peaks.strew()` / `Peaks.mesh()`.
 - **One great building per track**: `Rome.open_spot()` finds where most of the lap looks at it; `Sights.ALL` names it (wheel,
   palace, ice castle, volcano, lighthouse, castle, fort, lady with a torch, sphinx, iron tower and chateau ...); Rome has the
@@ -343,3 +344,70 @@ direction only (no names, logos or art of the games they come from).
 - **Tests**: `test_road_rage.gd -- --exits=a-b` (out of every shortcut across the road: moving again within 2.6 s, worst 1.5; nose at most
   0.35 m in) and `test_road_rage_mouths.gd -- --tracks=a-b` (is there ground, and no step, on a grid over every mouth; a minute for all).
   Pictures: `shot_road_rage.gd` specs `N:5:mouth0`, `N:5:mouthout0`. Run the first two after any change to `CUTS`.
+
+## Wall at a mouth, the podium's crowd (2026-12-28, owner: neon city "there's a gap there that needs to be filled in"; "strange audio of people talking?"; test v9.2)
+- **Wall beside a ramp** ("wall" edge: Neon Overpass, Skyline Dash, Midnight Express): the road's wall was left out by whole 2 m pieces
+  (`extras.gaps`), so it ended up to 3 m before the ramp's own fence began and one saw through the corner into the dark under the street.
+  In a gap piece `_build_road` now lays the wall in 25 cm bits and leaves out only those inside the ramp's width (`extras.in_mouth()`).
+  `gaps` itself is unchanged (billboards, spectators and lamps still keep clear by whole pieces). "grass" tracks: not changed, the land
+  lies behind their barrier.
+- **Podium sound**: `ambient/crowd_chatter` in the shared library is a recording of people talking in a bar: never use it for a cheering
+  crowd. The podium plays Road Rage's own `crowd_cheer` (`tools/road_rage_sounds.py crowd_cheer`: ninety drifting voices, claps,
+  whistles; computed, its own random numbers). Nobody has listened to it yet (measured only: loudness, loop seam, 250-4000 Hz).
+- `road_rage_sounds.py <name> ...` makes only the files named: a full run changes every file's bytes when the encoder was updated.
+- Pictures: `shot_road_rage.gd` specs `N:5:mouthnear0`, `N:5:mouthnearout0` = a mouth from close by and low (the file is named `mouth0`).
+
+## The neon city rebuilt (2026-12-28, owner: "go over the graphics. make it better"; test v9.3)
+A round of pictures across the tracks showed the neon city (Neon Overpass, Midnight Express) far behind the rest: black boxes
+with four glowing bars over empty dark ground. Only that theme was changed.
+- **`road_rage_neon.gd`** (new): the land beside the road is a city on a grid, blocks of `CELL` 46 m with 9 m streets. A block
+  within `REACH` 135 m that is clear of road, shortcuts and reserved places gets one great tower (taller further from the road)
+  or up to four buildings; four kinds (`_building`). Turned only by quarter turns, so they stand square to the streets.
+- **Windows cost no triangles**: `TOWER_SHADER` works them out per pixel from the wall's own position (2.05 x 2.9 m in the
+  world, whatever the building's scale): lit and dark ones, whole lit floors, shop fronts with a sign band on the street floor,
+  far off the average glow instead of dots. A wall colour with alpha 0 carries no windows (ledges, roofs, masts): `_p()`.
+  Neon edges, roof signs and beacons are a second small mesh in the world's glow material. Skull mode: green and violet.
+- **Streets on the ground**: `GROUND_SHADER` kind 4 (same 46 m grid: change both together): kerb lamps, a dashed middle line,
+  car lights that drive (white one way, red the other), paving on the blocks. Not on the web build (quality 0), as kinds 1-3.
+- City ramps have a dashed line of light down the middle (`extras._cut_road`, outside the sewer).
+- Cost: Neon Overpass 45 ms a frame against 47 ms on Skyline Dash in the same run on this PC (`bench:3`, `bench:9`); about
+  137,000 triangles, as before.
+- Not changed: the Viral Lap's Ball Run stretch (theme "viral", its own bars), the far skyline ring, every other track.
+- Menu pictures of the two tracks rebaked (`tools/bake_road_rage.gd ... tracks:3-3 tracks:16-16`).
+
+## Round 5: longer and harder races, Throttle's mountains, a bigger shop (2026-12-28, owner: "Add more races. Longer and harder races ... The game throttle did really well with the graphics for mountains ... make this one better. Add more to the shop"; test v9.4)
+- **Six tracks** (37 now; indices 31-36, appended, so no old track, best time or ghost changes; `Tracks.VERSION` untouched):
+  Switchback Ridge 2.4 km and Thunder Gorge 3.0 km (mountain, 13-14 m wide, hairpins), and four marathons of about
+  5 km a lap, two laps: Summit (mountain), Blizzard (snow, grip 0.6), Scorpion Trail (egypt), Typhoon Coast (tropical).
+  Shapes come from a scratch generator (polygon corners rounded to chosen radii, hairpin zones, a point every 18 m: the
+  game's Catmull-Rom swings out when points are unevenly spaced).
+- **Three cups after the Grand Prix** (13 now): Mountain Cup (class 2, top 36), Marathon Cup (the three marathons 34-36,
+  top 37), Legends Cup (five races on long tracks at three laps, two mirrored, one Knockout, top 38, skill 1.045). The
+  computer's winning times at class 2: 3.6 to 5.3 minutes a race on the new tracks. Trophies in `road_rage_trophies.gd`.
+  "crown" keeps its place and its rule (a race of every earlier cup); the test now wants "legend" last.
+- **Extreme** speed (Single Race and 2 Players only): `Game.EXTREME` = top 37, skill 1.035, cuts 0.7 passed as options over
+  class 2. Never sent online (older packs clamp the class to 0-2): the online table shows and sends Hard.
+- **Mountains**: `Peaks.strew` on quality 1-2 builds a finer mesh with smooth normals and wears `Peaks.material()`
+  (`Peaks.SHADER`: rock in layers, gullies and a ragged snow line from the relief picture, scree and grass at the foot).
+  It goes through `world.scatter_mat`, which `_scatter` hands to `_place`. Quality 0 (web) keeps the facets.
+- **Firs**: `road_rage_plants.gd` is a copy of Throttle's fir (cards with `art/leaves.webp`, a copy of Throttle's
+  picture, CC0 Quaternius, credited); mountain and snow tracks on quality 1-2. A fix in one file is made by hand in the other.
+- **Shop**: 7 racers (Chef, Sorcerer, Rodeo Rider, Deep-Sea Diver for coins; Yeti, Champion, Legend earned by the new cups),
+  5 vehicles (Bumper Car, Steam Engine, Longship for coins; Snow Plow and Golden Comet earned), 7 trails, 3 earned colours.
+- **Shortcuts and tunnels on the six tracks** (same day, owner: "add shortcuts and tunnels to the new tracks"; test v9.5):
+  13 winding shortcuts (Switchback 1, Gorge 2, Summit 1, the other three marathons 3 each; the first of each goes
+  through a cave, ice or a tomb) and 8 tunnels, found by `tools/find_road_rage_extras.gd` (kept this time: a random
+  search for the shortcuts, then tunnel places clear of them; on a track that has its shortcuts it only looks for
+  tunnels; Switchback Ridge is all hairpins and got a short tunnel, 46 samples, on a bend of 42 m). Each shortcut saves
+  1 to 4.5 s in the drive test. On the three mountain tracks the first finds failed `test_road_rage_mouths.gd` (a step
+  of 0.3-0.65 m where the side road meets the bank, one hole): the finder now wants level road at both mouths. Summit
+  Marathon kept a single shortcut: its other candidates all failed that test, level road or not (cause not found).
+- **The hour of the day** (owner: "keep improving the graphics"): a track's `"mood"` picks one of `World.MOODS`
+  (gold, dusk, sunset, storm, dawn): sky, sun colour, haze and how high the sun stands. Thunder Gorge storm, Summit gold,
+  Blizzard dusk, Scorpion sunset, Typhoon dawn. `sun_e` stays over 1 (below it a track counts as a night track). Skull
+  mode keeps its own hour. Stonewater's stretch of the Viral Lap got the card firs too.
+
+## Gamepad and sound rules (owner, 2026-12-28, test 9.7)
+- Gamepad: right trigger = gas, left trigger = brake / reverse, A = handbrake (drift), X / B / Y = item (`JOY_MAP` in `road_rage_game.gd`, handed to the Pad as `joy_map`; an app without `joy_map` keeps A B X Y = gas, brake, drift, item). With a gamepad the stick only steers. Test: `tools/test_road_rage_gamepad.gd`.
+- Nothing but the countdown is heard before GO (no engines, no rev pops), and nothing from the race once every driver on this device is over the line (`RaceAudio.racing()`, `_mute` in `_events`): the computer drives a finished kart on and used to ring its boxes and boosts. A finished kart's own events are silent in split screen too. A race taken up again (3, 2, 1) is silent while it waits.
+- No pop on every throttle lift or boosted gear change; a gear change waits a second after the last one (speeds on a gear's edge used to flutter); the overrun loop (`engine_off`) only sounds when the throttle is really shut (`Revs.closed`), not in a gear change.

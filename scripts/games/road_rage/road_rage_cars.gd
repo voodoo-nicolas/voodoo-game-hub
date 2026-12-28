@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Road Rage: the paints and the vehicles of the Garage. Every vehicle is looks only: all sixteen
+## Road Rage: the paints and the vehicles of the Garage. Every vehicle is looks only: all twenty-five
 ## drive exactly alike (the race engine never sees which one a kart wears). Bodies are built in
 ## code from rounded boxes, tubes and balls with the world's helpers (road_rage_world.gd), front
 ## towards -z, inside a kart's footprint (about 2 m wide, 3.6 m long) so nothing changes on the road.
@@ -33,11 +33,17 @@ const CARS := [
 	{"id": "rocket", "name": "Rocket Car", "price": 2200},
 	{"id": "coffin", "name": "Coffin Cruiser", "price": 2500},
 	{"id": "saucer", "name": "Flying Saucer", "price": 3000},
+	# 2026-12-28 (owner: 'Add more to the shop')
+	{"id": "bumper", "name": "Bumper Car", "price": 3600},
+	{"id": "loco", "name": "Steam Engine", "price": 4400},
+	{"id": "longship", "name": "Longship", "price": 5200},
 	# earned, never sold (2026-12-26): see road_rage_unlocks.gd for what "need" means
 	{"id": "chariot", "name": "Chariot", "need": {"cup": "longhaul"}},
 	{"id": "shark", "name": "Shark", "need": {"cup": "rage"}},
 	{"id": "dragon", "name": "Dragon", "need": {"cup": "heritage"}},
 	{"id": "throne", "name": "Royal Throne", "need": {"cup": "crown"}},
+	{"id": "plow", "name": "Snow Plow", "need": {"cup": "alpine"}},
+	{"id": "comet", "name": "Golden Comet", "need": {"cup": "legend"}},
 ]
 
 const DARK := Color("2b2b33")
@@ -65,7 +71,9 @@ static func _b(w, st: SurfaceTool, x: float, y: float, z: float, sx: float, sy: 
 ## (the rest is inside the vehicle); `arms` false = hands out of sight.
 ## (Before the look pass: a white tube, a ball, a dark block for a visor.)
 const SUITS := {"robot": Color("9aa3b2"), "panda": Color("1d1d24"), "alien": Color("3a2a6a"), "pirate": Color("8a2020"), "knight": Color("aab2c0"),
-	"astronaut": Color("f4f4f4"), "ninja": Color("16161f"), "king": Color("7a1230")}
+	"astronaut": Color("f4f4f4"), "ninja": Color("16161f"), "king": Color("7a1230"),
+	"chef": Color("fbfbf6"), "wizard": Color("3a2a8a"), "cowboy": Color("b5793c"), "diver": Color("c98a3a"), "yeti": Color("eef4fb"),
+	"champion": Color("f5f0e0"), "legend": Color("141018")}
 
 ## Who sits in it (road_rage_unlocks.gd RACERS); set by build() for the _driver() calls it makes.
 static var _who := "racer"
@@ -175,6 +183,82 @@ static func _head(w, st: SurfaceTool, h: Vector3, col: Color, suit: Color) -> vo
 				w.cyl(st, w.at(h.x + cos(a) * 0.35, h.y + 0.35, h.z + sin(a) * 0.35), 0.09, 0.0, 0.24, GOLD, 5)
 				w.ball(st, w.at(h.x + cos(a) * 0.35, h.y + 0.6, h.z + sin(a) * 0.35), 0.045, Color("e23b2e") if k % 2 == 0 else Color("3aa0ff"), 5, 3)
 			w.ball(st, w.at(h.x, h.y + 0.34, h.z), 0.27, Color("8a1530"), 16, 8)
+
+		# 2026-12-28 (owner: 'Add more to the shop'): seven more
+		"chef":
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.98, 1.0, 0.96)), h), 0.36, skin, 20, 12)
+			for sx in [-1.0, 1.0]:
+				w.ball(st, w.at(h.x + sx * 0.13, h.y + 0.04, h.z - 0.33), 0.045, ink, 6, 4)
+				w.ball(st, Transform3D(Basis(Vector3.BACK, sx * 0.5).scaled(Vector3(1.5, 0.5, 0.6)), h + Vector3(sx * 0.1, -0.13, -0.34)), 0.07, Color("3a2416"), 7, 4)   # a moustache
+			w.cyl(st, w.at(h.x, h.y + 0.22, h.z), 0.36, 0.34, 0.18, Color("fbfbf6"), 16)          # the toque's band
+			for k in 6:
+				var a := TAU * k / 6.0
+				w.ball(st, w.at(h.x + cos(a) * 0.24, h.y + 0.62, h.z + sin(a) * 0.24), 0.24, Color("ffffff"), 10, 6)
+			w.ball(st, w.at(h.x, h.y + 0.7, h.z), 0.3, Color("ffffff"), 12, 7)
+			w.ring(st, w.at(h.x, h.y - 0.32, h.z), 0.2, 0.06, col, 12, 5)                        # a neckerchief
+		"wizard":
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.95, 1.0, 0.96)), h), 0.36, skin, 20, 12)
+			for sx in [-1.0, 1.0]:
+				w.ball(st, w.at(h.x + sx * 0.13, h.y + 0.05, h.z - 0.33), 0.045, ink, 6, 4)
+				w.ball(st, Transform3D(Basis.from_scale(Vector3(1.6, 0.5, 0.6)), h + Vector3(sx * 0.14, 0.15, -0.31)), 0.06, Color("f0eee8"), 6, 4)       # brows
+			for k in 4:                  # the long beard
+				w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0 - 0.18 * k, 1.0, 0.7)), h + Vector3(0, -0.2 - 0.17 * k, -0.2 + 0.02 * k)), 0.26 - 0.03 * k, Color("f0eee8"), 12, 7)
+			w.cyl(st, w.at(h.x, h.y + 0.2, h.z), 0.62, 0.6, 0.05, Color("3a2a8a"), 18)             # the hat's brim
+			w.cyl(st, Transform3D(Basis(Vector3.RIGHT, 0.16), h + Vector3(0, 0.22, 0)), 0.36, 0.0, 1.0, Color("3a2a8a"), 16)
+			w.ring(st, w.at(h.x, h.y + 0.28, h.z), 0.36, 0.045, col, 16, 5)
+			for q in [[0.2, 0.5, -0.2], [-0.16, 0.74, -0.12], [0.05, 0.98, 0.02]]:
+				w.ball(st, w.at(h.x + q[0], h.y + q[1], h.z + q[2]), 0.05, Color("ffe14a"), 6, 4)
+		"cowboy":
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.95, 1.0, 0.96)), h), 0.36, skin, 20, 12)
+			for sx in [-1.0, 1.0]:
+				w.ball(st, w.at(h.x + sx * 0.13, h.y + 0.04, h.z - 0.33), 0.045, ink, 6, 4)
+				w.ball(st, Transform3D(Basis(Vector3.BACK, sx * 0.6).scaled(Vector3(1.6, 0.5, 0.6)), h + Vector3(sx * 0.11, -0.14, -0.34)), 0.07, Color("5a3a1e"), 7, 4)
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.6, 1.0)), h + Vector3(0, -0.3, -0.06)), 0.3, col, 14, 7)     # the scarf
+			var felt := Color("a8743c")
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.09, 0.86)), h + Vector3(0, 0.22, 0)), 0.78, felt, 20, 5)       # the brim, turned up at the sides
+			for sx in [-1.0, 1.0]:
+				w.ball(st, Transform3D(Basis(Vector3.BACK, sx * 0.55).scaled(Vector3(0.36, 0.08, 0.8)), h + Vector3(sx * 0.66, 0.32, 0)), 0.7, felt, 12, 4)
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.98, 0.95, 1.0)), h + Vector3(0, 0.36, 0)), 0.37, felt, 16, 8)
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.3, 0.4, 1.0)), h + Vector3(0, 0.7, 0)), 0.3, felt.darkened(0.25), 10, 5)   # the crease
+			w.ring(st, w.at(h.x, h.y + 0.3, h.z), 0.385, 0.045, Color("3a2416"), 16, 5)
+		"diver":
+			w.ball(st, w.at(h.x, h.y + 0.02, h.z), 0.46, Color("c98a3a"), 22, 14)                   # a copper helmet
+			for q in [[0.0, 0.03, -0.42, 0.2], [-0.4, 0.03, -0.14, 0.13], [0.4, 0.03, -0.14, 0.13], [0.0, 0.42, -0.14, 0.12]]:
+				var t := Transform3D(Basis.looking_at(Vector3(q[0], q[1] - 0.03 if q[1] > 0.3 else 0.0, q[2]).normalized(), Vector3.UP if q[1] < 0.3 else Vector3.FORWARD) * Basis(Vector3.RIGHT, PI / 2.0), h + Vector3(q[0], q[1], q[2]))
+				w.cyl(st, t, q[3] + 0.04, q[3] + 0.04, 0.08, Color("e2b45a"), 14)
+				w.cyl(st, t.translated_local(Vector3(0, -0.03, 0)), q[3], q[3], 0.06, GLASS.lightened(0.25), 14)
+			for k in 8:
+				var a := TAU * k / 8.0
+				w.ball(st, w.at(h.x + cos(a) * 0.4, h.y - 0.34, h.z + sin(a) * 0.4), 0.05, Color("e2b45a"), 6, 4)
+			w.cyl(st, w.at(h.x, h.y - 0.44, h.z), 0.46, 0.4, 0.12, Color("b0742a"), 16)
+			w.rod(st, h + Vector3(0.2, 0.4, 0.2), h + Vector3(0.3, 0.2, 0.7), 0.05, DARK, 6)     # the air hose
+		"yeti":
+			var fur := Color("eef4fb")
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(1.1, 1.12, 1.05)), h), 0.4, fur, 20, 12)
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.82, 0.62, 0.5)), h + Vector3(0, -0.02, -0.28)), 0.32, Color("7fb6e6"), 16, 8)    # the blue face
+			for sx in [-1.0, 1.0]:
+				w.ball(st, w.at(h.x + sx * 0.12, h.y + 0.06, h.z - 0.42), 0.05, ink, 6, 4)
+				w.ball(st, Transform3D(Basis(Vector3.BACK, sx * -0.4).scaled(Vector3(1.6, 0.5, 0.6)), h + Vector3(sx * 0.13, 0.17, -0.38)), 0.07, fur, 7, 4)
+				w.cyl(st, w.at(h.x + sx * 0.08, h.y - 0.2, h.z - 0.42), 0.03, 0.0, 0.09, Color.WHITE, 5)             # two teeth
+				w.cyl(st, Transform3D(Basis(Vector3.BACK, sx * -0.9), h + Vector3(sx * 0.3, 0.34, 0)), 0.09, 0.0, 0.34, Color("cfd8e4"), 7)   # horns
+			for k in 5:                  # a shaggy crest
+				w.ball(st, w.at(h.x, h.y + 0.42 - 0.02 * k, h.z - 0.12 + k * 0.11), 0.13, fur, 7, 4)
+		"champion":
+			w.ball(st, h_at(h), 0.39, GOLD, 22, 14)                                                   # a golden helmet
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.88, 0.42, 0.8)), h + Vector3(0, 0.02, -0.16)), 0.37, ink, 24, 10)
+			w.rbox(st, w.at(h.x, h.y + 0.2, h.z - 0.02), Vector3(0.12, 0.44, 0.74), Color.WHITE, 0.05)
+			for sx in [-1.0, 1.0]:       # a laurel on each side
+				for k in 5:
+					var a := -0.5 + k * 0.42
+					w.ball(st, Transform3D(Basis(Vector3.RIGHT, a).scaled(Vector3(0.3, 1.0, 0.5)), h + Vector3(sx * 0.4, 0.05 + sin(a) * 0.3, 0.1 - cos(a) * 0.3)), 0.11, Color("3fa84a"), 6, 4)
+		"legend":
+			w.ball(st, h_at(h), 0.39, Color("141018"), 22, 14)                                        # black, with a mask of gold
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.8, 0.9, 0.5)), h + Vector3(0, 0.0, -0.24)), 0.34, GOLD, 18, 10)
+			for sx in [-1.0, 1.0]:
+				w.ball(st, Transform3D(Basis(Vector3.BACK, sx * 0.35).scaled(Vector3(1.5, 0.6, 0.5)), h + Vector3(sx * 0.13, 0.06, -0.4)), 0.06, ink, 7, 4)
+				w.cyl(st, Transform3D(Basis(Vector3.BACK, sx * -0.5) * Basis(Vector3.RIGHT, 0.4), h + Vector3(sx * 0.3, 0.3, 0.05)), 0.1, 0.0, 0.5, col, 6)      # two swept fins
+			w.rbox(st, w.at(h.x, h.y + 0.34, h.z + 0.04), Vector3(0.08, 0.2, 0.7), col, 0.03)
+			w.ball(st, w.at(h.x, h.y + 0.16, h.z - 0.42), 0.05, Color("ff3b3b"), 6, 4)
 
 ## The pirate captain: a three-cornered hat with a gold edge and the skull and crossbones, a red scarf under it, an
 ## eye patch, a braided beard, an earring.
@@ -894,6 +978,128 @@ static func build(w, st: SurfaceTool, glow: SurfaceTool, id: String, col: Color,
 			_driver(w, st, 0, 1.0, 0.0, col, skull)
 			wheels = [Vector3(-0.78, 0.38, -0.8), Vector3(0.78, 0.38, -0.8), Vector3(-0.82, 0.42, 1.0), Vector3(0.82, 0.42, 1.0)]
 			flames = [Vector3(-0.3, 0.7, 1.6), Vector3(0.3, 0.7, 1.6)]
+			shadow = Vector2(2.6, 3.8)
+		"bumper":      # a fairground bumper car: a round tub in a fat rubber ring, a pole to the sparks overhead
+			w.ring(st, Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 1.42)), Vector3(0, 0.5, 0)), 1.05, 0.2, DARK, 30, 8)
+			w.ring(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.4, 1.42)), Vector3(0, 0.62, 0)), 1.07, 0.1, B.CHROME, 30, 5)
+			var tub := [[-1.42, 0.5, 0.42, 0.9], [-1.1, 0.86, 0.36, 1.12], [-0.3, 0.98, 0.34, 1.16], [0.7, 0.98, 0.34, 1.3], [1.25, 0.82, 0.36, 1.42], [1.5, 0.5, 0.5, 1.4]]
+			B.loft(st, tub, col, 0.7, 20)
+			B.stripe(st, tub.slice(0, 3), 0.3, Color.WHITE)
+			B.cockpit(w, st, 0, 1.17, 0.15, 0.62, 0.66)
+			w.rbox(st, Transform3D(Basis(Vector3.RIGHT, -0.2), Vector3(0, 1.4, 0.86)), Vector3(1.0, 0.7, 0.16), shade, 0.07)      # the padded back
+			for sx in [-1.0, 1.0]:
+				B.lamp(w, st, glow, sx * 0.4, 0.98, -1.24, 0.12)
+				B.tail(w, st, glow, sx * 0.5, 1.1, 1.46, 0.14, 0.1)
+				w.ball(st, Transform3D(Basis.from_scale(Vector3(0.3, 1.0, 1.0)), Vector3(sx * 0.98, 0.9, -0.3)), 0.2, light, 8, 5)    # a number roundel
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.5, 0.4)), Vector3(0, 0.84, -1.42)), 0.3, Color("ffd23f"), 10, 5)
+			w.rod(st, Vector3(0, 1.2, 1.3), Vector3(0, 2.75, 1.1), 0.035, B.CHROME, 7)           # the pole
+			w.rod(st, Vector3(0, 2.75, 1.1), Vector3(0, 2.86, 0.7), 0.03, B.CHROME, 6)
+			w.rbox(st, w.at(0, 2.88, 0.62), Vector3(0.3, 0.05, 0.22), DARK, 0.02)
+			w.ball(glow, w.at(0, 2.96, 0.62), 0.09, Color("9fe0ff"), 7, 4)
+			w.ball(glow, w.at(0.12, 3.0, 0.7), 0.045, Color("ffffff"), 5, 3)
+			B.wheel_of(w, st, 0, 1.56, -0.4)
+			_driver(w, st, 0, 0.92, 0.22, col, skull)
+			wheels = [Vector3(-0.6, 0.26, -0.85), Vector3(0.6, 0.26, -0.85), Vector3(-0.6, 0.26, 0.85), Vector3(0.6, 0.26, 0.85)]
+			flames = [Vector3(-0.3, 0.7, 1.62), Vector3(0.3, 0.7, 1.62)]
+			shadow = Vector2(2.4, 3.3)
+		"loco":        # a little steam engine: boiler, funnel, dome, cow-catcher, an open cab behind
+			_b(w, st, 0, 0.56, 0.0, 1.5, 0.16, 3.3, DARK)
+			w.rod(st, Vector3(0, 1.22, -1.6), Vector3(0, 1.22, 0.35), 0.6, col, 20)                # the boiler
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 0.35)), Vector3(0, 1.22, -1.6)), 0.6, shade, 18, 8)
+			for z in [-1.3, -0.7, -0.1]:
+				w.ring(st, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, 1.22, z)), 0.61, 0.03, GOLD, 22, 5)
+			w.cyl(st, w.at(0, 1.74, -1.22), 0.16, 0.2, 0.5, DARK, 12)                              # the funnel
+			w.cyl(st, w.at(0, 2.24, -1.22), 0.2, 0.3, 0.14, DARK, 12)
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.85, 1.0)), Vector3(0, 1.84, -0.5)), 0.24, GOLD, 12, 6)      # the dome
+			w.cyl(st, w.at(0, 1.78, 0.02), 0.07, 0.05, 0.22, GOLD, 8)                              # the whistle
+			B.lamp(w, st, glow, 0, 1.9, -1.62, 0.16, GOLD)
+			for sx in [-1.0, 1.0]:       # the cow-catcher
+				for k in 4:
+					w.rod(st, Vector3(sx * (0.1 + 0.2 * k), 0.82, -1.72), Vector3(sx * 0.06 * k, 0.24, -2.1 + 0.03 * k), 0.035, B.CHROME, 5)
+				w.rod(st, Vector3(sx * 0.78, 0.84, -1.5), Vector3(sx * 0.78, 0.84, 0.3), 0.045, B.CHROME, 6)                 # running boards and rods
+				w.rod(st, Vector3(sx * 0.82, 0.46, -1.0), Vector3(sx * 0.82, 0.5, 1.0), 0.04, B.CHROME, 6)
+				w.rbox(st, w.at(sx * 0.7, 0.72, -1.1), Vector3(0.24, 0.3, 0.5), shade, 0.08)                               # cylinders
+				B.tail(w, st, glow, sx * 0.5, 0.9, 1.72, 0.12, 0.12)
+			B.cab(w, st, 0.74, 1.1, 2.3, 0.4, 1.6, col, 0.0)
+			w.rbox(st, w.at(0, 0.98, 1.0), Vector3(1.46, 0.5, 1.3), col, 0.08)
+			w.rbox(st, w.at(0, 1.2, 1.5), Vector3(1.1, 0.34, 0.4), Color("1c1c22"), 0.05)             # the coal
+			for k in 5:
+				w.ball(st, w.at(-0.36 + 0.18 * k, 1.42 + 0.03 * (k % 2), 1.5), 0.12, Color("15151b"), 6, 4)
+			B.wheel_of(w, st, 0, 1.52, 0.5)
+			_driver(w, st, 0, 0.92, 1.02, col, skull)
+			wheels = [Vector3(-0.8, 0.4, -1.15), Vector3(0.8, 0.4, -1.15), Vector3(-0.8, 0.5, 0.95), Vector3(0.8, 0.5, 0.95)]
+			flames = [Vector3(0, 2.5, -1.22), Vector3(0, 0.7, 1.9)]
+			shadow = Vector2(2.1, 3.7)
+		"longship":    # a Viking longship on wheels: a curved hull, a beast's head at the prow, shields, a striped sail
+			var hull := [[-1.95, 0.08, 1.2, 1.5], [-1.6, 0.4, 0.62, 1.2], [-0.8, 0.8, 0.44, 1.08], [0.3, 0.86, 0.42, 1.06], [1.3, 0.62, 0.52, 1.16], [1.9, 0.12, 1.1, 1.5]]
+			B.loft(st, hull, Color("8a5a30"), 0.75, 18)
+			B.stripe(st, hull.slice(1, 5), 0.12, col)
+			w.rod(st, Vector3(0, 1.45, -1.9), Vector3(0, 2.3, -2.12), 0.11, Color("8a5a30"), 8, 0.09)    # the prow rises to the head
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(0.8, 0.8, 1.3)), Vector3(0, 2.36, -2.14)), 0.2, col, 10, 6)
+			w.cyl(st, Transform3D(Basis(Vector3.RIGHT, -0.5), Vector3(0, 2.5, -2.08)), 0.05, 0.0, 0.22, Color("f4f0e0"), 5)
+			for sx in [-1.0, 1.0]:
+				w.ball(glow, w.at(sx * 0.1, 2.4, -2.26), 0.04, Color("ffd23f"), 5, 3)
+				for k in 4:              # the shields along the side
+					var z := -0.95 + k * 0.62
+					w.cyl(st, Transform3D(Basis(Vector3.FORWARD, sx * PI / 2.0), Vector3(sx * 0.84, 1.0, z)), 0.27, 0.27, 0.06, [col, Color("f4f0e0")][k % 2], 14)
+					w.ball(st, w.at(sx * 0.92, 1.0, z), 0.08, B.CHROME, 6, 4)
+				w.rod(st, Vector3(sx * 0.5, 1.1, 0.5), Vector3(sx * 1.35, 0.7, 0.9), 0.03, Color("b98a4e"), 5)          # an oar a side
+				B.tail(w, st, glow, sx * 0.3, 0.9, 1.84, 0.1, 0.1)
+			w.rod(st, Vector3(0, 1.45, 1.86), Vector3(0, 2.0, 2.08), 0.09, Color("8a5a30"), 8, 0.05)      # the curled stern
+			w.rod(st, Vector3(0, 0.9, -0.5), Vector3(0, 3.3, -0.5), 0.05, Color("6a4424"), 7)             # the mast and its yard
+			w.rod(st, Vector3(-1.0, 3.1, -0.5), Vector3(1.0, 3.1, -0.5), 0.04, Color("6a4424"), 6)
+			for k in 5:                  # the sail, in stripes, bellied by the wind
+				var x0 := -0.95 + k * 0.38
+				B.slab(st, [Vector3(x0, 3.05, -0.5), Vector3(x0 + 0.38, 3.05, -0.5), Vector3(x0 + 0.36, 1.75, -0.72), Vector3(x0 + 0.02, 1.75, -0.72)], Vector3(0, 0, 0.012), [col, Color("f4f0e0")][k % 2])
+			B.wheel_of(w, st, 0, 1.4, 0.3)
+			_driver(w, st, 0, 0.8, 0.9, col, skull)
+			wheels = [Vector3(-0.78, 0.36, -1.05), Vector3(0.78, 0.36, -1.05), Vector3(-0.78, 0.36, 1.05), Vector3(0.78, 0.36, 1.05)]
+			flames = [Vector3(-0.3, 0.7, 1.95), Vector3(0.3, 0.7, 1.95)]
+			shadow = Vector2(2.0, 4.0)
+		"plow":        # a snow plough: a stout orange-striped truck behind a great curved blade, a beacon on the cab
+			var low := [[-1.3, 0.86, 0.5, 1.3], [-0.9, 0.9, 0.46, 1.36], [0.2, 0.9, 0.46, 1.2], [1.7, 0.86, 0.5, 1.16]]
+			B.loft(st, low, col, 0.4)
+			B.cab(w, st, 0.78, 1.3, 2.3, -0.7, 0.4, col, 0.2)
+			for k in 7:                  # the blade: slats on a curve, leaning forward at the top
+				var a := -0.5 + k * 0.2
+				w.rbox(st, Transform3D(Basis(Vector3.RIGHT, a), Vector3(0, 0.2 + k * 0.17, -1.72 - 0.26 * sin(k * PI / 6.0))), Vector3(2.7, 0.2, 0.07), Color("ffb020") if k % 2 == 0 else Color("23232b"), 0.02)
+			for sx in [-1.0, 1.0]:
+				w.rod(st, Vector3(sx * 0.6, 0.6, -1.3), Vector3(sx * 0.8, 0.7, -1.82), 0.06, B.CHROME, 6)
+				w.rod(st, Vector3(sx * 0.6, 1.1, -1.2), Vector3(sx * 0.8, 1.0, -1.9), 0.045, DARK, 6)
+				B.lamp(w, st, glow, sx * 0.62, 1.52, -1.2, 0.13)
+				B.arch(w, st, sx * 0.88, 0.5, -0.85, 0.58, 0.26, shade, 0.1, PI - 0.1)
+				B.arch(w, st, sx * 0.88, 0.5, 1.05, 0.58, 0.26, shade, 0.1, PI - 0.1)
+				B.tail(w, st, glow, sx * 0.66, 1.0, 1.74, 0.12, 0.2)
+				w.rbox(st, w.at(sx * 0.76, 1.3, 1.05), Vector3(0.1, 0.5, 1.3), col, 0.04)
+			w.rbox(st, w.at(0, 1.3, 1.68), Vector3(1.6, 0.5, 0.1), col, 0.04)
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(1.0, 0.5, 1.0)), Vector3(0, 1.4, 1.02)), 0.66, Color("f4f9ff"), 12, 6)     # its load of snow
+			w.cyl(st, w.at(0, 2.34, -0.12), 0.1, 0.1, 0.05, DARK, 8)
+			w.ball(glow, w.at(0, 2.46, -0.12), 0.11, Color("ff9a1e"), 8, 5)
+			B.wheel_of(w, st, -0.3, 1.5, -0.42)
+			_driver(w, st, -0.3, 0.86, 0.1, col, skull)
+			wheels = [Vector3(-0.88, 0.5, -0.85), Vector3(0.88, 0.5, -0.85), Vector3(-0.88, 0.5, 1.05), Vector3(0.88, 0.5, 1.05)]
+			flames = [Vector3(-0.5, 0.5, 1.85), Vector3(0.5, 0.5, 1.85)]
+			shadow = Vector2(2.7, 3.8)
+		"comet":       # the Legends Cup's prize: a golden dart that floats, a star on its nose, a burning tail
+			var body := [[-2.05, 0.04, 0.9, 1.0], [-1.5, 0.3, 0.72, 1.12], [-0.6, 0.62, 0.6, 1.26], [0.5, 0.7, 0.6, 1.3], [1.3, 0.5, 0.68, 1.2], [1.8, 0.22, 0.8, 1.06]]
+			B.loft(st, body, GOLD, 0.8, 20)
+			B.stripe(st, body.slice(0, 4), 0.2, col)
+			B.cockpit(w, st, 0, 1.28, 0.25, 0.42, 0.6, col)
+			for k in 5:                  # the star
+				var a := TAU * k / 5.0 + PI / 2.0
+				B.slab(st, [Vector3(0, 0.95, -2.08), Vector3(cos(a + 0.63) * 0.14, 0.95 + sin(a + 0.63) * 0.14, -2.08), Vector3(cos(a) * 0.36, 0.95 + sin(a) * 0.36, -2.08), Vector3(cos(a - 0.63) * 0.14, 0.95 + sin(a - 0.63) * 0.14, -2.08)], Vector3(0, 0, 0.03), Color("fff3b0"))
+			for sx in [-1.0, 1.0]:
+				B.slab(st, [Vector3(sx * 0.5, 0.9, -0.3), Vector3(sx * 1.36, 0.72, 0.9), Vector3(sx * 1.36, 0.72, 1.3), Vector3(sx * 0.55, 0.9, 1.2)], Vector3(0, 0.035, 0), col)     # swept wings
+				w.rod(st, Vector3(sx * 1.36, 0.72, 0.7), Vector3(sx * 1.36, 0.72, 1.5), 0.07, GOLD, 7, 0.03)
+				w.ball(glow, w.at(sx * 1.36, 0.72, 1.52), 0.07, Color("ffd23f"), 6, 4)
+				w.rod(st, Vector3(sx * 0.34, 0.86, 1.5), Vector3(sx * 0.34, 0.86, 1.95), 0.16, DARK, 10, 0.2)      # two burners
+				w.cyl(glow, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(sx * 0.34, 0.86, 1.9)), 0.14, 0.14, 0.04, Color("ff9a2e"), 10)
+			B.slab(st, [Vector3(0, 1.2, 0.9), Vector3(0, 1.95, 1.75), Vector3(0, 1.95, 1.95), Vector3(0, 1.1, 1.7)], Vector3(0.035, 0, 0), col)       # the tail fin
+			w.cyl(glow, Transform3D(Basis(Vector3.RIGHT, PI), Vector3(0, 0.56, 0)), 0.6, 0.4, 0.1, Color("ffe7a0"), 16)      # the light it floats on
+			_driver(w, st, 0, 0.78, 0.3, col, skull, false)
+			hover = true
+			wheels = []
+			flames = [Vector3(-0.34, 0.86, 2.05), Vector3(0.34, 0.86, 2.05)]
 			shadow = Vector2(2.6, 3.8)
 		"throne":
 			w.rbox(st, w.at(0, 0.45, 0.1), Vector3(1.8, 0.26, 2.6), Color("7a1230"), 0.08)

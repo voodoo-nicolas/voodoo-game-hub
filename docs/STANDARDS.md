@@ -336,8 +336,9 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
   plays its own track with `Music.play_stream(...)`, guarded with `has_method("play_stream")`. `[lint E]`
 - **10.8** A game's own tracks are `.ogg` files in `res://games/<id>/music/`, credited like any media; the game is
   then `"off"` in `music.json` `"play"`. `[lint E]`
-- **10.9** Hub music plays only in the hub (`res://media/hub/music/hub/`, looped) and fades out within 0.5 s when a
-  game opens. No game script names the hub's music folder or another game's. `[lint E]`
+- **10.9** Hub music plays only in the hub and fades out within 0.5 s when a game opens: the app's own tracks
+  (`res://media/hub/music/hub/`) plus, since 2026-12-28 (owner: more hub music without an app update), the downloaded
+  tracks of genre `menu` in `music.json` (any pace), each played once, then the next. Games are never offered `menu` tracks. No game script names the hub's music folder or another game's. `[lint E]`
 - **10.10** New shared tracks are added with Viral Music Drop (`tools/music_drop/`, run by the owner). A track's
   credit lives in `music.json`, not `CREDITS.json`. The browser build downloads no tracks. `[lint E]`
 - **10.11 Audio format**: OGG Vorbis, encoded before import; music ~96 kbps stereo, −16 LUFS, true peak −1.5 dB;

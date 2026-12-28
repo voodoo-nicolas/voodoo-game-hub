@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://81po4itgc72v"
-path="res://.godot/imported/landing.webp-0f4bc531d2276a0b3b40730fce27e916.ctex"
+uid="uid://dfertv224xck4"
+path="res://.godot/imported/thin.webp-afc6bf8acd0707856fa593fac628c4d5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://games/turned2/art/landing.webp"
-dest_files=["res://.godot/imported/landing.webp-0f4bc531d2276a0b3b40730fce27e916.ctex"]
+source_file="res://games/turned2/people/thin.webp"
+dest_files=["res://.godot/imported/thin.webp-afc6bf8acd0707856fa593fac628c4d5.ctex"]
 
 [params]
 

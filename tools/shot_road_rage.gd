@@ -155,13 +155,15 @@ func _run(args: PackedStringArray) -> void:
 			for f in 2:
 				await process_frame
 		elif what.begins_with("mouth"):      # a look down on where shortcut N leaves the road (mouthout<N>: where it comes back)
+			var close := what.begins_with("mouthnear")       # mouthnear<N> / mouthnearout<N>: the same from close by and low
+			what = what.replace("mouthnear", "mouth")
 			var leaving := not what.begins_with("mouthout")
 			var mc: Dictionary = game.engine.track.cuts[int(what.trim_prefix("mouthout").trim_prefix("mouth"))]
 			var mj := int(mc.a) + 3 if leaving else int(mc.b) - 3
 			var md2: Vector2 = mc.dir[mj] * (1.0 if leaving else -1.0)
 			var mcam := Camera3D.new()
 			game.world.add_child(mcam)
-			mcam.global_position = (mc.pos[mj] as Vector3) + Vector3(-md2.x * 17.0, 9.0, -md2.y * 17.0)
+			mcam.global_position = (mc.pos[mj] as Vector3) + (Vector3(-md2.x * 17.0, 9.0, -md2.y * 17.0) if not close else Vector3(-md2.x * 9.0, 3.4, -md2.y * 9.0))
 			mcam.look_at((mc.pos[mj] as Vector3) + Vector3(md2.x * 3.0, 0, md2.y * 3.0))
 			mcam.fov = 65.0
 			for cv in game.world.extras.covers:

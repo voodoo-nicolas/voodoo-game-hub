@@ -27,6 +27,7 @@ var _on := false               # the gamepad is the last input used
 var _pos := Vector2(-1, -1)    # pointer, in root viewport coordinates
 var _dev := 0
 var _a_down := false
+var _a_wait := false           # A is still held from the game: it taps once it was let go
 var _back_down := false
 var _scroll_t := 0.0
 var _page_down := {}           # shoulder button -> held last frame
@@ -113,6 +114,7 @@ func _process(delta: float) -> void:
 	if _gamepad_owned_elsewhere():
 		_let_go()
 		_dot.visible = false
+		_theirs()
 		return
 	_dot.visible = true
 	var k := _vp_size().y / 720.0
@@ -136,12 +138,15 @@ func _process(delta: float) -> void:
 		_idle = 0.0
 	# A: tap / drag
 	var a := Input.is_joy_button_pressed(_dev, JOY_BUTTON_A)
+	if _a_wait:
+		_a_wait = a
+		a = false
 	if a != _a_down:
 		_a_down = a
 		_send_press(a)
 		_idle = 0.0
 	# B / Start: back
-	var back := Input.is_joy_button_pressed(_dev, JOY_BUTTON_B) or Input.is_joy_button_pressed(_dev, JOY_BUTTON_START)
+	var back := _back_pressed()
 	if back and not _back_down:
 		_back()
 		_idle = 0.0
@@ -171,6 +176,17 @@ func _process(delta: float) -> void:
 		_scroll_t = 0.0
 	_idle += delta
 	_dot.queue_redraw()
+
+func _back_pressed() -> bool:
+	return Input.is_joy_button_pressed(_dev, JOY_BUTTON_B) or Input.is_joy_button_pressed(_dev, JOY_BUTTON_START)
+
+## While a game has the gamepad: what is held now is the game's press. (Start pauses a Pad game, the Pad goes, and the same Start
+## counted here as "back" closed the pause menu at once. Found in Turned, 2026-12-28.)
+func _theirs() -> void:
+	_back_down = _back_pressed()
+	_a_wait = Input.is_joy_button_pressed(_dev, JOY_BUTTON_A)
+	for b in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		_page_down[b] = Input.is_joy_button_pressed(_dev, b)
 
 # ---------------------------------------------------------------- events
 ## Root viewport coordinates -> window coordinates (events pushed into the window are scaled back).

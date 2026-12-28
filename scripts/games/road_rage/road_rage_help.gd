@@ -9,6 +9,7 @@ const GOAL := "Finish ahead of five rivals, using the items you pick up on the w
 const HOW := [
 	"Hold the phone sideways. The stick steers; GAS, BRAKE, DRIFT and ITEM are the four buttons. With 'Accelerate by itself' on (Options), the kart drives without GAS.",
 	"⌨ On a computer: A / D or the arrows steer, W or Up is gas, S or Down brakes and reverses, Space drifts, E uses your item.",
+	"🎮 With a gamepad: the left stick steers, the right trigger is gas, the left trigger brakes and reverses, A is the handbrake (drift), X, B or Y uses your item.",
 	"🚦 The start: three red lights, then green. Hold GAS on the grid and the rev counter climbs. Bring the needle into the yellow and keep it there until the green light for a rocket start; the middle of the yellow is best. Touch the red and the engine floods: you stand still while the others leave.",
 	"↪ Drift: hold DRIFT while turning at speed. The kart hops and slides round the bend; steer into it for a tighter line. Sparks turn blue, then orange, then purple: let go for a mini-turbo, bigger for each colour.",
 	"💨 Slipstream: stay close behind another kart. Faint lines of air appear between you; hold on for a moment and they pull you past it. Every second in a slipstream also pays a coin.",
@@ -22,7 +23,7 @@ const HOW := [
 	"⭐ Viral Lap (the bonus round of the Grand Prix, or pick it as a single race): eight stretches, each a nod to another game of the hub. Read the gantries.",
 	"🚗 Garage (the car on the main screen): everything you own. ‹ › puts on another vehicle, racer, color or trail.",
 	"🛒 Shop (beside the Garage): what you can still get. Some things cost coins, which every race pays: more for a better place, a harder speed class or a later cup. Those with a ★ cannot be bought: win cups, find shortcuts, win Knockouts or beat your ghost, and they are yours. All vehicles drive the same: they only look different. Coins are won by playing, never sold.",
-	"🏆 Championship: ten cups, one region each, and the Grand Prix at the end with a track from every region. Points for each finish (10, 7, 5, 3, 2, 1). Finish a cup in the top three to open the next one and put its trophy on your shelf. A cup is saved, even in the middle of a race: RESUME carries on.",
+	"🏆 Championship: thirteen cups. Nine regions first, then the Grand Prix with a track from every region. After it comes a second season, longer and harder: the Mountain Cup, the Marathon Cup with laps of five kilometres, and the Legends Cup. Points for each finish (10, 7, 5, 3, 2, 1). Finish a cup in the top three to open the next one and put its trophy on your shelf. A cup is saved, even in the middle of a race: RESUME carries on.",
 	"💥 Knockout: at every red gate the kart in last place is out. The last one left wins. You meet it in the cups, or pick it on the track screen for a single race.",
 	"🪙 Coin Rush: the bonus round after every cup. You are alone, for one lap against the clock: grab all the coins you can, they are yours to keep. The big ones with a star count five.",
 	"🏁 Single Race: any track, against five rivals.",

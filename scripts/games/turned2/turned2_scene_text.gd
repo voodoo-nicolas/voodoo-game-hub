@@ -74,6 +74,16 @@ const CARDS := {
 		"caption": "The hand is small and neat.",
 		"text": "Garlic\nAloe vera\nKalanchoe\nCactus, more than one kind\nSanta Lucia\nNightshade\nover the page",
 	},
+	"list_two": {
+		"title": "The list",
+		"caption": "The hand is small and neat.",
+		"text": "Garlic\nAloe vera\nKalanchoe\nCactus, more than one kind\nSanta Lucia\nNightshade\nover the page",
+	},
+	"list_five": {
+		"title": "The list",
+		"caption": "The hand is small and neat.",
+		"text": "Garlic\nAloe vera\nKalanchoe\nCactus, more than one kind\nSanta Lucia\nNightshade\nover the page",
+	},
 }
 
 const UI := {

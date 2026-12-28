@@ -19,8 +19,10 @@ var knows := 0                  # 0 unaware, 1 suspects, 2 knows
 var stare := false
 var afraid := false
 var seated := false
+var goes := false              # sent somewhere: he does not stop because she is near (they would block each other for good)
 var clue := ""                  # a journal line you get by talking to him
 var path := PackedVector3Array()
+var lead := Callable()           # somebody else moves the feet: turned2_folk.gd (walker, dt, her, does her neck show)
 var _target := 1
 var _wait := 0.0
 var _talk := 0.0
@@ -124,6 +126,9 @@ func tick(dt: float, her: Node3D, exposed: bool) -> void:
 		if _talk <= 0.0:
 			quiet()
 		return
+	if lead.is_valid():
+		lead.call(self, dt, her, exposed)
+		return
 	var eyes: Vector3 = her.position + Vector3(0, 1.48, 0)
 	if afraid or (stare and d < T.f("npc.stare_range_m")):
 		who.look(eyes)
@@ -150,7 +155,7 @@ func tick(dt: float, her: Node3D, exposed: bool) -> void:
 		return
 	dir = dir.normalized()
 	var ahead_p := position + dir * T.f("npc.blocked_range_m")
-	if ahead_p.distance_to(her.position) < 0.75:
+	if not goes and ahead_p.distance_to(her.position) < 0.75:
 		stop()
 		return
 	face_dir(dir, dt, 5.0)

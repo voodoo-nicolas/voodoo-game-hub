@@ -92,6 +92,10 @@ const NEXT_FADE := 3.0
 const GAMES_DIR := "res://scenes/games/"
 ## The hub's own music: a style only the hub plays (files in FILE_DIRS/hub/).
 const HUB_STYLE := "hub"
+## More hub music without an app update (owner, 2026-12-28: "tired of the music"): downloaded tracks of this
+## genre, any pace, join the hub's own tracks once they are on the phone. Games are never offered them.
+const HUB_GENRE := "menu"
+const HUB_KEEP_READY := 4    # fetch until this many are on the phone, then one more per start
 ## How fast the hub's music gets out of the way when a game opens.
 const HUB_FADE := 0.5
 ## Ducking (2026-12-14): the music dips a little under the game's sound effects. A compressor on the
@@ -109,6 +113,7 @@ var _style := ""           # the style asked for, while music plays
 var _genre := ""           # the genre play() was given ("" = the screen's)
 var _dl := ""              # id of the downloaded track playing, "" = synth / file
 var _auto := false         # started by the owner's "Where it plays", not a game
+var _hub_dl := {}          # instance ids of downloaded streams playing as hub music
 var _fresh := {}           # style|genres -> true once a new track was fetched this run
 var _title := ""          # the downloaded track's title (Options > Audio shows it)
 var _paused := false       # Options > Audio pause button
@@ -341,7 +346,7 @@ func _process(delta: float) -> void:
 	# A downloaded track that isn't looping: crossfade into the next one
 	# before it ends.
 	var cur: AudioStreamPlayer = _players[0]
-	if _dl != "" and _key != _ending and cur.playing and cur.stream and not cur.stream.get("loop") \
+	if (_dl != "" or _style == HUB_STYLE) and _key != _ending and cur.playing and cur.stream and not cur.stream.get("loop") \
 			and cur.get_playback_position() > cur.stream.get_length() - NEXT_FADE:
 		_ending = _key
 		_next_track(NEXT_FADE)
@@ -444,6 +449,11 @@ func _owner_now() -> Node:
 ## The style's next downloaded track (the current one is ending). With
 ## nothing else on the phone, the same one starts again once it has ended.
 func _next_track(fade: float) -> void:
+	if _style == HUB_STYLE:
+		_key = ""
+		_hub_resume = {}
+		_play_hub(fade)
+		return
 	if _style == "" or (_owner_ref != null and _owner_now() == null):
 		return
 	_play(_style, _owner_now(), -1, fade, _genre, _auto)
@@ -454,7 +464,7 @@ func _on_player_finished(p: AudioStreamPlayer) -> void:
 		if _then != null and _owner_now() != null:
 			play_stream(_then, _owner_now(), 0.5)
 		return
-	if p == _players[0] and _dl != "":
+	if p == _players[0] and (_dl != "" or _style == HUB_STYLE):
 		_ending = ""
 		_next_track(0.5)
 
@@ -501,20 +511,39 @@ func _on_scene_changed() -> void:
 ## The hub's own music (HUB_STYLE). False when the APK has no hub tracks:
 ## then the owner's "Where it plays" setting for the hub applies, as before.
 ## A game interrupted it: it picks up the same track where it was.
-func _play_hub() -> bool:
-	var files := _files_of(HUB_STYLE)
-	if files.is_empty():
+func _play_hub(fade: float = 1.5) -> bool:
+	var list := _hub_list()
+	if list.is_empty():
 		return false
 	if _style == HUB_STYLE and _key != "":
 		return true
 	var index := int(_hub_resume.get("index", -1))
 	var pos := float(_hub_resume.get("pos", 0.0))
 	_hub_resume = {}
-	if index < 0 or index >= files.size():
-		index = posmod(int(_last_index.get(HUB_STYLE, -1)) + 1, files.size())
+	if index < 0 or index >= list.size():
+		# every start opens on another track; after that they follow one another
+		index = posmod(int(_last_index[HUB_STYLE]) + 1, list.size()) if _last_index.has(HUB_STYLE) else randi() % list.size()
 		pos = 0.0
+	var stream: AudioStream = null
+	var title := ""
+	if list[index] is Dictionary:
+		stream = library.stream_of(list[index])
+		title = str(list[index].get("title", ""))
+		if stream != null:
+			_hub_dl[stream.get_instance_id()] = true
+			library.mark_played(str(list[index].id))
+	if stream == null:
+		if list[index] is Dictionary:      # a download that will not open: the app's own first track
+			index = 0
+			pos = 0.0
+			if list[0] is Dictionary:
+				return false
+		stream = list[index]
+		title = stream.resource_path.get_file().get_basename().replace("_", " ").capitalize()
+	if pos >= stream.get_length() - NEXT_FADE - 1.0:
+		pos = 0.0
+	stream.set("loop", list.size() < 2)   # alone, it loops; else the next one follows
 	_last_index[HUB_STYLE] = index
-	var stream: AudioStream = files[index]
 	_owner_ref = null
 	_preview_t = 0.0
 	_auto = true
@@ -523,13 +552,37 @@ func _play_hub() -> bool:
 	_dl = ""
 	_want = ""
 	_then = null
-	_title = stream.resource_path.get_file().get_basename().replace("_", " ").capitalize()
+	_ending = ""
+	_title = title
 	_key = "%s:%d" % [HUB_STYLE, index]
-	_crossfade(stream, 1.5, pos)
+	_crossfade(stream, fade, pos)
 	return true
 
+## The hub's playlist: its own tracks in the app (AudioStream), then the downloaded HUB_GENRE tracks that are on
+## the phone (Dictionary, as in the list). Asks for one that is missing while few are there.
+func _hub_list() -> Array:
+	var out: Array = []
+	out.append_array(_files_of(HUB_STYLE))
+	if library == null or not library.enabled:
+		return out
+	var missing: Array = []
+	var ready := 0
+	for t in library.tracks:
+		if str(t.get("genre", "")) != HUB_GENRE:
+			continue
+		if library.is_cached(t):
+			out.append(t)
+			ready += 1
+		else:
+			missing.append(t)
+	if not missing.is_empty() and not library.is_downloading() and (ready < HUB_KEEP_READY or not _fresh.has(HUB_STYLE)):
+		if ready >= HUB_KEEP_READY:
+			_fresh[HUB_STYLE] = true
+		library.want(missing[randi() % missing.size()])
+	return out
+
 func _is_hub_stream(s: AudioStream) -> bool:
-	return s != null and _files_of(HUB_STYLE).has(s)
+	return s != null and (_files_of(HUB_STYLE).has(s) or _hub_dl.has(s.get_instance_id()))
 
 ## The hub's track is about to give way to a game: remember where it was
 ## (the hub resumes it there) and make it fade out fast (HUB_FADE).

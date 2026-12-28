@@ -7,6 +7,9 @@ extends RefCounted
 
 const Area = preload("res://scripts/games/turned2/turned2_area.gd")
 const Glass = preload("res://scripts/games/turned2/turned2_glasshouse.gd")
+const Market = preload("res://scripts/games/turned2/turned2_market.gd")
+const Finds = preload("res://scripts/games/turned2/turned2_finds.gd")
+const Ways = preload("res://scripts/games/turned2/turned2_tunnels.gd")
 
 const NORTH := -5.8            # the line of the fronts
 const SOUTH := 5.8
@@ -72,6 +75,280 @@ func _drain(x: float, z: float) -> void:
 	b.use("iron", Color(0.03, 0.03, 0.03))
 	for i in 7:
 		b.box(Vector3(x - 0.24 + i * 0.08, 0.0195, z), Vector3(0.035, 0.002, 0.30))
+
+## The old graves east of the church, behind their railings: the further in, the older, and the more they lean.
+func _churchyard() -> void:
+	_home()
+	_ground("grass", 108.6, 124.6, -20.35, -12.5, 0.025, Color(0.52, 0.56, 0.46), 4.0)
+	# the gravel, from the gate to the last stone
+	b.use("gravel", Color(0.72, 0.70, 0.66))
+	var way := [Vector2(110.6, -11.6), Vector2(110.7, -14.0), Vector2(112.6, -15.8), Vector2(115.8, -16.3), Vector2(119.0, -16.2), Vector2(122.9, -16.5)]
+	for i in way.size() - 1:
+		for j in 4:
+			var p: Vector2 = way[i].lerp(way[i + 1], j / 4.0)
+			var q: Vector2 = way[i].lerp(way[i + 1], (j + 1) / 4.0)
+			var n := (q - p).orthogonal().normalized() * 0.62
+			b.quad(Vector3(p.x - n.x, 0.034, p.y - n.y), Vector3(q.x - n.x, 0.034, q.y - n.y), Vector3(q.x + n.x, 0.034, q.y + n.y), Vector3(p.x + n.x, 0.034, p.y + n.y))
+	k.railings(Vector3(108.5, 0, -12.5), Vector3(109.7, 0, -12.5))
+	k.railings(Vector3(111.5, 0, -12.5), Vector3(124.5, 0, -12.5))
+	k.railings(Vector3(108.5, 0, -20.0), Vector3(108.5, 0, -12.5))
+	b.use("ashlar", Color(0.66, 0.68, 0.70))                 # two posts, and a gate that no longer shuts
+	for x in [109.65, 111.55]:
+		b.box(Vector3(x, 0.85, -12.5), Vector3(0.34, 1.70, 0.34), 0.03)
+		b.lathe(Vector3(x, 1.70, -12.5), [Vector2(0.25, 0), Vector2(0.25, 0.05), Vector2(0.10, 0.12), Vector2(0.17, 0.26), Vector2(0.12, 0.40), Vector2(0, 0.44)], 10)
+		b.solid(Vector3(x, 0.9, -12.5), Vector3(0.36, 1.8, 0.36))
+	b.use("iron", IRON)
+	var hinge := Vector3(111.36, 0.10, -12.5)
+	var leaf := Vector3(-0.42, 0, -1.42)
+	for y in [0.18, 1.12]:
+		b.tube([hinge + Vector3(0, y, 0), hinge + leaf + Vector3(0, y - 0.05, 0)], 0.016, 0.016, 5)
+	for i in 10:
+		var q := hinge + leaf * (i + 0.5) / 10.0
+		b.lathe(q, [Vector2(0.0095, 0.10), Vector2(0.0095, 1.22), Vector2(0.020, 1.25), Vector2(0, 1.38)], 5)
+	b.solid(hinge + leaf * 0.5 + Vector3(0, 0.7, 0), Vector3(0.08, 1.4, 1.45), atan2(leaf.x, leaf.z), true)
+	# the wall at the far end, and ivy on it
+	b.use("brick_brown", Color(0.72, 0.68, 0.64))
+	b.blocks_sun = true
+	b.wall(Vector2(124.7, -21.0), Vector2(124.7, -9.0), 0, 2.7)
+	b.blocks_sun = false
+	b.use("ashlar", Color(0.60, 0.61, 0.62))
+	b.box(Vector3(124.72, 2.75, -15.0), Vector3(0.36, 0.12, 12.0), 0.03)
+	b.solid(Vector3(124.8, 1.4, -15.0), Vector3(0.3, 2.8, 12.0))
+	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(124.68, 0, -21.0))
+	k.ivy(0.4, 11.6, 0.0, 2.6, 0.03, 0.8)
+	_home()
+	var rr := RandomNumberGenerator.new()                    # (dice of their own: nothing else in the street moves)
+	rr.seed = 1644
+	for q in [[112.6, -13.7, 0], [114.4, -13.6, 3], [116.3, -13.8, 1], [118.3, -13.7, 2], [120.2, -13.9, 0], [122.2, -13.8, 1],
+			[109.6, -15.0, 1], [109.7, -17.0, 0], [118.9, -18.7, 3], [122.4, -19.0, 1]]:
+		var old: float = clampf((q[0] - 109.0) / 14.0, 0.0, 1.0)
+		_grave(q[0], q[1], q[2], old, rr)
+	for what in Finds.STONES:                                 # those whose names the rain has eaten: only the picture is left (errand 8)
+		_picture_stone(Finds.STONES[what], Finds.ROW_Z, what)
+	_oldest_stone(123.62, -16.6)
+	k.tree(Vector3(109.6, 0, -19.0), 7.5, 1.0, Color(0.42, 0.52, 0.42), true, 2)      # a yew by the church wall
+	for i in 60:
+		k.grass(Vector3(rr.randf_range(109.0, 124.2), 0.03, rr.randf_range(-19.9, -12.9)), rr.randf_range(0.25, 0.55), 3, Color(0.62, 0.66, 0.52))
+	for i in 40:
+		k.fallen(Vector3(rr.randf_range(109.0, 124.2), 0.035, rr.randf_range(-19.9, -12.9)), rr.randf_range(0.5, 1.0))
+	k.gas_lamp(Vector3(107.9, 0, -11.9), 0.8)
+
+## A gravestone: 0 round head, 1 a pointed head, 2 a cross, 3 a table tomb. old 0 .. 1: how far it leans and sinks.
+func _grave(x: float, z: float, kind: int, old: float, rr: RandomNumberGenerator) -> void:
+	var lean := Basis(Vector3(1, 0, 0), rr.randf_range(-0.05, 0.16) * (0.25 + 1.3 * old)) * Basis(Vector3(0, 0, 1), rr.randf_range(-0.14, 0.14) * (0.2 + 1.3 * old))
+	var keep: Transform3D = b.xf
+	b.xf = Transform3D(Basis(Vector3.UP, rr.randf_range(-0.12, 0.12)) * lean, Vector3(x, -0.04 - 0.16 * old, z))
+	var c := Color(0.62, 0.65, 0.63).lerp(Color(0.44, 0.49, 0.40), old) * rr.randf_range(0.85, 1.12)
+	c.a = 1.0
+	b.use("ashlar", c, 0.7)
+	var h: float = rr.randf_range(0.95, 1.25) - 0.15 * old
+	var w: float = rr.randf_range(0.62, 0.78)
+	match kind:
+		0, 1:
+			_slab(w, h, 0.13, 1 if kind == 1 else 0)
+			b.box(Vector3(0, 0.05, 0), Vector3(w + 0.16, 0.14, 0.30), 0.02)
+			b.use("ashlar", c.darkened(0.45), 0.7)              # what is left of the writing
+			for i in 4:
+				var ln: float = w * rr.randf_range(0.35, 0.68)
+				b.box(Vector3(rr.randf_range(-0.02, 0.02), h * 0.66 - i * 0.10, 0.0655), Vector3(ln, 0.018, 0.002))
+		2:
+			b.box(Vector3(0, 0.12, 0), Vector3(0.70, 0.26, 0.42), 0.03)
+			b.box(Vector3(0, 0.80, 0), Vector3(0.17, 1.25, 0.14), 0.025)
+			b.box(Vector3(0, 1.08, 0), Vector3(0.66, 0.17, 0.13), 0.025)
+		3:
+			b.box(Vector3(0, 0.32, 0.2), Vector3(0.80, 0.66, 1.50), 0.03)
+			b.box(Vector3(0, 0.70, 0.2), Vector3(0.98, 0.10, 1.70), 0.03)
+	b.xf = keep
+	b.solid(Vector3(x, 0.5, z + (0.2 if kind == 3 else 0.0)), Vector3(0.95 if kind == 3 else 0.72, 1.0, 1.65 if kind == 3 else 0.30))
+
+## A stone with a picture on it, in a round hollow: "ship", "anchor", "lamb", "column", "hands".
+func _picture_stone(x: float, z: float, what: String) -> void:
+	var keep: Transform3D = b.xf
+	var lean: float = {"ship": -0.05, "anchor": 0.06, "lamb": 0.03, "column": 0.0, "hands": -0.02}[what]
+	b.xf = Transform3D(Basis(Vector3.UP, lean * 0.8) * Basis(Vector3(1, 0, 0), -0.05) * Basis(Vector3(0, 0, 1), lean), Vector3(x, -0.05, z))
+	var c := Color(0.55, 0.58, 0.53)
+	var light := c.lightened(0.24)
+	if what == "column":                                      # a shaft that somebody carved broken
+		b.use("ashlar", c, 0.7)
+		b.box(Vector3(0, 0.13, 0), Vector3(0.66, 0.28, 0.60), 0.03)
+		b.box(Vector3(0, 0.32, 0), Vector3(0.50, 0.12, 0.46), 0.03)
+		b.lathe(Vector3(0, 0.38, 0), [Vector2(0.20, 0), Vector2(0.20, 0.05), Vector2(0.165, 0.08), Vector2(0.155, 0.62), Vector2(0.15, 0.80)], 14)
+		b.use("ashlar", c.darkened(0.35), 0.7)
+		for i in 9:
+			var a := PI * i / 8.0
+			b.tube([Vector3(cos(a) * 0.163, 0.48, sin(a) * 0.163), Vector3(cos(a) * 0.150, 1.10, sin(a) * 0.150)], 0.010, 0.009, 4)
+		b.use("ashlar", light, 0.5)
+		for q in [[-0.07, 0.10, 0.4], [0.05, 0.03, -0.5], [0.0, 0.16, 0.9]]:
+			b.box(Vector3(q[0], 1.14 + q[1], 0.02), Vector3(0.17, 0.20, 0.18), 0.02, Basis(Vector3(0.3, 0.2, 1).normalized(), q[2]))
+		b.use("ashlar", c.darkened(0.45), 0.7)
+		for i in 3:
+			b.box(Vector3(0, 0.20 - i * 0.055, 0.302), Vector3(0.34 - 0.07 * i, 0.014, 0.003))
+		b.xf = keep
+		b.solid(Vector3(x, 0.6, z), Vector3(0.62, 1.2, 0.56))
+		return
+	var small := what == "lamb"
+	var w := 0.52 if small else 0.84
+	var h := 0.84 if small else 1.26
+	b.use("ashlar", c, 0.7)
+	_slab(w, h, 0.14, 0)
+	b.box(Vector3(0, 0.06, 0), Vector3(w + 0.18, 0.18, 0.34), 0.02)
+	var o := Vector3(0, h - w * 0.5 - 0.02, 0.0705)
+	var r := w * 0.40
+	b.use("ashlar", c.darkened(0.42), 0.7)
+	var hollow: Array = []
+	for i in 26:
+		hollow.append(o + Vector3(cos(TAU * i / 26.0) * r, sin(TAU * i / 26.0) * r, 0.001))
+	b.poly(hollow, Vector3(1, 0, 0))
+	b.use("ashlar", light, 0.6)
+	var ring: Array = []
+	for i in 25:
+		var a := TAU * i / 24.0
+		ring.append(o + Vector3(cos(a) * r, sin(a) * r, 0.004))
+	b.tube(ring, 0.014, 0.014, 5)
+	match what:
+		"ship":
+			_relief(o, [Vector2(-0.23, -0.10), Vector2(-0.15, -0.20), Vector2(0.14, -0.20), Vector2(0.23, -0.08), Vector2(0.10, -0.12), Vector2(-0.10, -0.12)], 0.035)
+			for m in [[-0.12, 0.13], [0.01, 0.21], [0.13, 0.12]]:
+				b.tube([o + Vector3(m[0], -0.13, 0.016), o + Vector3(m[0], m[1] + 0.03, 0.016)], 0.007, 0.005, 5)
+				for j in 2:
+					var y: float = -0.07 + j * (m[1] + 0.08) * 0.52
+					var t: float = (m[1] + 0.06) * 0.42
+					_relief(o, [Vector2(m[0] - 0.052, y), Vector2(m[0] + 0.056, y), Vector2(m[0] + 0.040, y + t), Vector2(m[0] - 0.038, y + t)], 0.030)
+			for i in 6:
+				b.tube([o + Vector3(-0.25 + i * 0.085, -0.225, 0.008), o + Vector3(-0.21 + i * 0.085, -0.208, 0.012), o + Vector3(-0.17 + i * 0.085, -0.225, 0.008)], 0.008, 0.008, 4)
+		"anchor":
+			b.tube([o + Vector3(0, 0.17, 0.018), o + Vector3(0, -0.21, 0.018)], 0.022, 0.026, 7)
+			b.tube([o + Vector3(-0.12, 0.115, 0.018), o + Vector3(0.12, 0.115, 0.018)], 0.018, 0.018, 6)
+			b.tube([o + Vector3(-0.19, -0.05, 0.018), o + Vector3(-0.15, -0.15, 0.020), o + Vector3(0, -0.225, 0.022), o + Vector3(0.15, -0.15, 0.020), o + Vector3(0.19, -0.05, 0.018)], 0.020, 0.020, 7)
+			for s in [-1.0, 1.0]:
+				_relief(o, [Vector2(s * 0.245, -0.075), Vector2(s * 0.195, 0.015), Vector2(s * 0.135, -0.055)] if s < 0.0 else [Vector2(0.135, -0.055), Vector2(0.195, 0.015), Vector2(0.245, -0.075)], 0.032)
+			var eye: Array = []
+			for i in 13:
+				eye.append(o + Vector3(cos(TAU * i / 12.0) * 0.042, 0.215 + sin(TAU * i / 12.0) * 0.042, 0.016))
+			b.tube(eye, 0.012, 0.012, 5)
+		"lamb":
+			var flat := Basis.from_scale(Vector3(1, 1, 0.34))
+			for q in [[0.075, -0.045, 0.062], [0.025, -0.030, 0.064], [-0.028, -0.040, 0.060], [0.045, -0.075, 0.058], [-0.015, -0.080, 0.056], [0.095, -0.080, 0.045], [-0.055, 0.000, 0.044]]:
+				b.lathe(o + Vector3(q[0], q[1], 0.004), [Vector2(0, -q[2]), Vector2(q[2] * 0.72, -q[2] * 0.70), Vector2(q[2], 0.0), Vector2(q[2] * 0.72, q[2] * 0.70), Vector2(0, q[2])], 10, flat)      # the fleece, lump by lump
+			b.lathe(o + Vector3(-0.098, 0.030, 0.012), [Vector2(0, -0.046), Vector2(0.021, -0.034), Vector2(0.032, 0.006), Vector2(0.024, 0.030), Vector2(0, 0.038)], 12, Basis(Vector3(0, 0, 1), -0.95) * Basis.from_scale(Vector3(1, 1, 0.55)))
+			b.tube([o + Vector3(-0.068, 0.046, 0.024), o + Vector3(-0.038, 0.020, 0.028)], 0.014, 0.006, 6)              # an ear that hangs down
+			b.tube([o + Vector3(-0.060, -0.085, 0.022), o + Vector3(-0.100, -0.108, 0.022), o + Vector3(-0.060, -0.122, 0.020)], 0.013, 0.011, 6)
+			b.tube([o + Vector3(0.080, -0.105, 0.022), o + Vector3(0.030, -0.122, 0.022)], 0.014, 0.011, 6)
+		"hands":                                                 # his from the left, with a button; hers from the right, with lace
+			_relief(o, [Vector2(-0.31, -0.085), Vector2(-0.155, -0.070), Vector2(-0.155, 0.055), Vector2(-0.30, 0.075)], 0.052)
+			_relief(o, [Vector2(0.155, -0.070), Vector2(0.31, -0.085), Vector2(0.30, 0.075), Vector2(0.155, 0.055)], 0.046)
+			var flat := Basis(Vector3(0, 0, 1), PI * 0.5) * Basis.from_scale(Vector3(1, 1, 0.55))
+			b.lathe(o + Vector3(-0.070, -0.004, 0.024), [Vector2(0, -0.110), Vector2(0.040, -0.095), Vector2(0.066, -0.010), Vector2(0.060, 0.060), Vector2(0, 0.100)], 14, flat)
+			b.lathe(o + Vector3(0.066, -0.008, 0.026), [Vector2(0, -0.110), Vector2(0.054, -0.060), Vector2(0.060, 0.010), Vector2(0.036, 0.095), Vector2(0, 0.110)], 14, flat)
+			for i in 4:                                           # her fingers go over his hand, his thumb over hers
+				var drop := 0.030 - i * 0.0245
+				b.tube([o + Vector3(0.030, drop, 0.052), o + Vector3(-0.012, drop + 0.003, 0.064), o + Vector3(-0.058, drop - 0.001, 0.062), o + Vector3(-0.088 + absf(i - 1.0) * 0.010, drop - 0.012, 0.046)], 0.0150, 0.0105, 7)
+			b.tube([o + Vector3(-0.095, 0.040, 0.044), o + Vector3(-0.040, 0.062, 0.060), o + Vector3(0.020, 0.058, 0.066), o + Vector3(0.058, 0.040, 0.060)], 0.022, 0.0125, 7)
+			b.tube([o + Vector3(0.100, 0.040, 0.044), o + Vector3(0.050, 0.066, 0.046)], 0.020, 0.013, 7)
+			b.use("ashlar", light.lightened(0.25), 0.5)
+			b.lathe(o + Vector3(-0.190, -0.010, 0.054), [Vector2(0.022, 0), Vector2(0.018, 0.008), Vector2(0, 0.010)], 12, Basis(Vector3(1, 0, 0), PI * 0.5))
+			for i in 6:                                           # lace
+				b.lathe(o + Vector3(0.146, -0.068 + i * 0.024, 0.044), [Vector2(0.015, 0), Vector2(0.011, 0.008), Vector2(0, 0.010)], 8, Basis(Vector3(1, 0, 0), PI * 0.5))
+	b.use("ashlar", c.darkened(0.40), 0.7)                      # and what the rain has left of the name
+	if what == "ship":
+		k.sign_text("S", Vector3(-0.17, 0.40, 0.0715), 0.075, Color(0.13, 0.14, 0.12))
+	for i in 2 if small else 3:
+		var y := (0.24 if small else 0.40) - i * 0.085
+		for j in 3:
+			b.box(Vector3((-0.13 if what == "ship" and i == 0 else -0.21 * w / 0.84) + j * 0.17 * w / 0.84, y, 0.0705), Vector3([0.09, 0.05, 0.11][(i + j) % 3] * w / 0.84, 0.010, 0.002))
+	b.use("ashlar", Color(0.30, 0.38, 0.22), 0.8)               # moss on the foot
+	b.box(Vector3(w * 0.26, 0.185, 0.02), Vector3(w * 0.42, 0.035, 0.20), 0.012)
+	b.xf = keep
+	b.solid(Vector3(x, 0.5, z), Vector3(w + 0.05, 1.0, 0.32))
+
+## A flat piece with an outline, `d` thick, that stands out from a stone.
+func _relief(o: Vector3, pts: Array, d: float) -> void:
+	var front: Array = []
+	for q in pts:
+		front.append(o + Vector3(q.x, q.y, d))
+	b.poly(front, Vector3(1, 0, 0))
+	for i in pts.size():
+		var p: Vector2 = pts[i]
+		var q: Vector2 = pts[(i + 1) % pts.size()]
+		b.quad(o + Vector3(p.x, p.y, 0.0), o + Vector3(q.x, q.y, 0.0), o + Vector3(q.x, q.y, d), o + Vector3(p.x, p.y, d))
+
+## An upright slab: round or pointed at the top, its front at +z.
+func _slab(w: float, h: float, d: float, head: int) -> void:
+	var pts: Array = [Vector2(-w * 0.5, 0), Vector2(w * 0.5, 0)]
+	var n := 10
+	for i in n + 1:
+		var t := PI * i / n
+		if head == 0:
+			pts.append(Vector2(cos(t) * w * 0.5, h - w * 0.5 + sin(t) * w * 0.5))
+		else:
+			var s := cos(t)
+			pts.append(Vector2(s * w * 0.5, h - w * 0.62 + (1.0 - pow(absf(s), 1.7)) * w * 0.62))
+	var front: Array = []
+	var back: Array = []
+	for q in pts:
+		front.append(Vector3(q.x, q.y, d * 0.5))
+		back.push_front(Vector3(q.x, q.y, -d * 0.5))
+	b.poly(front, Vector3(1, 0, 0))
+	b.poly(back, Vector3(1, 0, 0))
+	for i in pts.size():
+		var p: Vector2 = pts[i]
+		var q: Vector2 = pts[(i + 1) % pts.size()]
+		if p.distance_to(q) > 0.001 and i > 0:
+			b.quad(Vector3(p.x, p.y, d * 0.5), Vector3(p.x, p.y, -d * 0.5), Vector3(q.x, q.y, -d * 0.5), Vector3(q.x, q.y, d * 0.5))
+
+## The last one: a woman with her children round her, cut in the stone; every face is broken but one. It faces west, down the path.
+func _oldest_stone(x: float, z: float) -> void:
+	var keep: Transform3D = b.xf
+	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5) * Basis(Vector3(1, 0, 0), -0.09) * Basis(Vector3(0, 0, 1), 0.045), Vector3(x, -0.10, z))
+	var c := Color(0.47, 0.51, 0.44)
+	b.use("limewash", c, 0.6)
+	_slab(1.62, 2.15, 0.30, 0)
+	b.box(Vector3(0, 0.10, 0.02), Vector3(1.86, 0.30, 0.52), 0.05)
+	b.use("limewash", c.darkened(0.32), 0.6)                    # the hollow the figures stand in
+	b.lathe(Vector3(0, 1.32, 0.151), [Vector2(0.66, 0), Vector2(0, 0.001)], 24, Basis(Vector3(1, 0, 0), PI * 0.5))
+	b.box(Vector3(0, 0.98, 0.1515), Vector3(1.32, 0.70, 0.003))
+	b.use("limewash", c.lightened(0.12), 0.6)
+	b.box(Vector3(0, 0.62, 0.19), Vector3(1.40, 0.07, 0.10), 0.02)
+	var folk := [[0.0, 0.655, 1.0, true, 0.0], [-0.26, 0.655, 0.56, true, 0.08], [0.25, 0.655, 0.62, true, -0.08], [-0.44, 0.655, 0.44, true, 0.12], [0.11, 0.655, 0.40, true, 0.0], [-0.12, 0.655, 0.36, true, 0.05]]
+	for q in folk:
+		_figure(Vector3(q[0], q[1], 0.17), q[2], q[3], q[4])
+	_figure(Vector3(0.55, 0.655, 0.17), 0.40, false, -0.02)
+	b.use("limewash", c.lightened(0.12), 0.6)
+	for s in [-1.0, 1.0]:                                     # her arms, round all of them
+		b.tube([Vector3(s * 0.10, 1.40, 0.20), Vector3(s * 0.22, 1.27, 0.235), Vector3(s * 0.33, 1.10, 0.225)], 0.042, 0.030, 6)
+	b.use("limewash", c.darkened(0.10), 0.6)                    # the band where the name was
+	b.box(Vector3(0, 0.45, 0.156), Vector3(1.18, 0.19, 0.02), 0.006)
+	k.sign_text("I  L", Vector3(-0.14, 0.45, 0.170), 0.125, Color(0.10, 0.11, 0.09))
+	b.use("limewash", c.darkened(0.42), 0.6)
+	for i in 5:                                               # the rest is chisel marks
+		b.box(Vector3(0.10 + i * 0.095, 0.45 + 0.018 * (i % 2), 0.1675), Vector3(0.012, 0.11, 0.002), 0.0, Basis(Vector3(0, 0, 1), 0.5 - 0.25 * (i % 3)))
+	b.box(Vector3(-0.44, 0.45, 0.1675), Vector3(0.012, 0.12, 0.002), 0.0, Basis(Vector3(0, 0, 1), -0.4))
+	b.xf = keep
+	b.solid(Vector3(x + 0.05, 1.0, z), Vector3(0.5, 2.2, 1.75))
+	# somebody still brings a light: a grave lantern on the ground before it
+	k.lantern(Vector3(x - 0.62, 0.05, z + 0.52), 0.055, 0.075, 0.17)
+	k.lamp(Vector3(x - 0.66, 0.26, z + 0.50), 0.85, 5.0, Color("ffa54e"), "candle")
+	for i in 9:
+		k.grass(Vector3(x - 0.42, 0.03, z - 0.8 + i * 0.2), 0.34, 3, Color(0.6, 0.66, 0.5))
+
+## A figure in low relief, `s` tall of a grown one (1.02 m). broken = somebody took a hammer to the face.
+func _figure(p: Vector3, s: float, broken: bool, turn: float) -> void:
+	var flat := Basis(Vector3(0, 0, 1), turn) * Basis.from_scale(Vector3(1.0, 1.0, 0.42))
+	b.use("limewash", Color(0.60, 0.64, 0.56), 0.6)
+	b.lathe(p, [Vector2(0.17 * s, 0), Vector2(0.185 * s, 0.03 * s), Vector2(0.135 * s, 0.40 * s), Vector2(0.105 * s, 0.55 * s), Vector2(0.135 * s, 0.72 * s), Vector2(0.115 * s, 0.79 * s), Vector2(0.045 * s, 0.835 * s), Vector2(0.045 * s, 0.86 * s)], 14, flat)
+	for i in 3:                                               # the folds of the gown
+		b.tube([p + Vector3((i - 1) * 0.095 * s, 0.02, 0.070 * s), p + Vector3((i - 1) * 0.05 * s, 0.50 * s, 0.050 * s)], 0.014 * s, 0.006 * s, 5)
+	var hd := p + Vector3(-turn * 0.93 * s, 0.945 * s, 0.0)
+	b.lathe(hd, [Vector2(0, -0.095 * s), Vector2(0.050 * s, -0.080 * s), Vector2(0.074 * s, -0.01 * s), Vector2(0.066 * s, 0.055 * s), Vector2(0, 0.095 * s)], 12, Basis.from_scale(Vector3(1, 1, 0.55)))
+	if broken:
+		b.use("limewash", Color(0.80, 0.82, 0.76), 0.35)
+		for i in 5:
+			var t := i * 2.4 + p.x * 9.0
+			b.box(hd + Vector3(cos(t) * 0.026 * s, sin(t) * 0.034 * s, 0.026 * s), Vector3(0.062, 0.050, 0.030) * s, 0.0, Basis(Vector3(cos(t), sin(t), 0.6).normalized(), t * 1.7))
+	else:                                                     # (a nose, a plait: it is a very small face)
+		b.box(hd + Vector3(0.030 * s, -0.004 * s, 0.040 * s), Vector3(0.014, 0.030, 0.022) * s, 0.004)
+		b.tube([hd + Vector3(-0.055 * s, 0.03 * s, 0.02 * s), hd + Vector3(-0.095 * s, -0.07 * s, 0.03 * s), hd + Vector3(-0.085 * s, -0.19 * s, 0.03 * s)], 0.024 * s, 0.010 * s, 6)
+		b.tube([p + Vector3(0.06 * s, 0.68 * s, 0.05 * s), p + Vector3(0.17 * s, 0.52 * s, 0.05 * s)], 0.030 * s, 0.022 * s, 6)
 
 func _litter(x0: float, x1: float, z0: float, z1: float, n: int) -> void:
 	for i in n:
@@ -150,7 +427,7 @@ func _wheel(p: Vector3, r: float, wood: Color = Color(0.34, 0.24, 0.17)) -> void
 	b.lathe(p - Vector3(0, 0, 0.040), [Vector2(r, 0), Vector2(r + 0.014, 0), Vector2(r + 0.014, 0.08), Vector2(r, 0.08)], 22, Basis(Vector3(1, 0, 0), PI * 0.5))
 
 ## The black carriage at the square; its horse is a model of its own (turned2_world.gd).
-func _carriage(x: float, z: float, yaw: float) -> void:
+func _carriage(x: float, z: float, yaw: float, horse: String = "horse") -> void:
 	k.at(x, 0, z, yaw)
 	b.use("varnish", Color(0.045, 0.045, 0.055))
 	var side: Array = [Vector3(-0.72, 0.62, 0), Vector3(0.62, 0.62, 0), Vector3(0.92, 1.05, 0), Vector3(0.80, 1.95, 0), Vector3(-0.92, 1.95, 0), Vector3(-1.02, 1.05, 0)]
@@ -188,7 +465,7 @@ func _carriage(x: float, z: float, yaw: float) -> void:
 	b.tube([Vector3(1.35, 0.45, -0.8), Vector3(1.35, 0.45, 0.8)], 0.03, 0.03, 7)
 	b.solid(Vector3(0.6, 1.0, 0), Vector3(3.4, 2.0, 1.9))
 	b.solid(Vector3(3.4, 0.8, 0), Vector3(2.4, 1.6, 0.9))
-	a.spot("horse", x + cos(yaw) * 3.35, z - sin(yaw) * 3.35, yaw + PI * 0.5)
+	a.spot(horse, x + cos(yaw) * 3.35, z - sin(yaw) * 3.35, yaw + PI * 0.5)
 	_home()
 
 func _fountain(x: float, z: float) -> void:
@@ -308,7 +585,13 @@ func _church(x: float, z: float) -> void:
 
 # ---------------------------------------------------------------- the street and the square
 
+## Which half of the place can be seen from here: her street ("st") or the market behind the bend ("mk").
+func in_view(group: String, c: Vector3) -> bool:
+	return Market.in_view(group, c)
+
 func _street() -> void:
+	b.group = "st"
+	var mq := Market.new(self)                              # (its bay windows, balconies and washing are for this street too)
 	_ground("dirt", -60.0, 180.0, -70.0, 70.0, -0.09, Color(0.62, 0.62, 0.60), 60.0)   # yards behind the houses
 	_ground("cobble", -2.0, 88.0, -KERB, KERB)
 	_pavement(-2.0, 30.4, NORTH, 1.0)
@@ -322,56 +605,73 @@ func _street() -> void:
 	_north(-2.0)
 	k.house({"w": 6.0, "floors": 3, "layer": "brick_brown", "cols": 2, "door": -1, "roof": "parapet", "pipe": false})
 	_north(4.0)                                           # her house: dark red brick, three steps, a roofed porch
-	k.house({"w": 8.4, "floors": 3, "layer": "brick_red", "tint": Color(0.80, 0.72, 0.72), "cols": 3, "door": 1, "hood": "pediment", "door_paint": Color("2a1512"), "rise": 0.48, "lit": 0.25})
-	_fence_line(4.3, 6.7, -4.35)
-	_fence_line(9.7, 12.1, -4.35)
-	k.wall_lamp(Vector3(7.1, 2.55, NORTH + 0.05), 0.9, 6.0)
+	k.house({"who": "st_her", "w": 8.4, "floors": 3, "layer": "brick_red", "tint": Color(0.80, 0.72, 0.72), "cols": 3, "door": 1, "hood": "pediment", "door_paint": Color("2a1512"), "rise": 0.48, "lit": 0.25})
+	_home()                                               # (railings close under the windows, the lamp beside her door)
+	_fence_line(4.4, 6.7, NORTH + 0.55)
+	_fence_line(9.8, 12.2, NORTH + 0.55)
+	k.wall_lamp(Vector3(6.95, 2.60, NORTH + 0.05), 0.9, 6.0)
 	_north(12.4)
-	k.house({"w": 9.0, "floors": 3, "layer": "ashlar", "tint": Color(0.92, 0.94, 0.95), "cols": 3, "door": 2, "hood": "hood", "door_paint": Color("20343a"), "roof": "mansard", "rise": 0.32})
-	_fence_line(12.8, 18.6, -4.35)
+	k.house({"who": "st_n2", "w": 9.0, "floors": 3, "layer": "ashlar", "tint": Color(0.92, 0.94, 0.95), "cols": 3, "door": 2, "hood": "hood", "door_paint": Color("20343a"), "roof": "mansard", "rise": 0.32})
+	mq._oriel(4.5, 4.35, 2.5, Color("d8ccb0"))
+	_home()
+	_fence_line(12.8, 18.4, NORTH + 0.55)
 	_north(21.4)                                          # the bakery, on the corner of the side lane
-	k.house({"w": 9.0, "floors": 3, "layer": "brick_brown", "tint": Color(1.05, 0.98, 0.92), "cols": 3, "hood": "brick", "roof": "mansard",
+	k.house({"who": "sh_bakery", "w": 9.0, "floors": 3, "layer": "brick_brown", "tint": Color(1.05, 0.98, 0.92), "cols": 3, "hood": "brick", "roof": "mansard",
 		"shop": {"name": "BAKERY", "paint": Color("1f4034"), "awning": [Color("7c1f22"), Color("d8ccb0")], "door": 6.4, "goods": "bread"}})
-	k.planter(Vector3(22.0, WALK, -4.9))
-	b.prop("FarmCrate_Apple", Vector3(29.4, WALK, -5.1), 0.1)
-	b.prop("Barrel_Apples", Vector3(23.4, WALK, -4.9), 0.3, 0.85)
+	k.hanging_sign(0.5, 4.35, "@loaf", Color("1f4034"), Color("e0b45c"))
+	_home()
+	k.planter(Vector3(22.0, WALK, -5.2), true)              # (one of the tin soldiers has taken up gardening in it)
+	b.prop("FarmCrate_Apple", Vector3(29.75, WALK, -5.25), 0.1)
+	b.solid(Vector3(29.75, 0.4, -5.25), Vector3(0.7, 0.7, 0.6))
+	b.prop("Barrel_Apples", Vector3(23.3, WALK, -5.2), 0.3, 0.85)
+	b.solid(Vector3(23.3, 0.5, -5.2), Vector3(0.6, 0.9, 0.6))
 	_lane()
 	_north(33.4)
-	k.house({"w": 9.2, "floors": 3, "layer": "brick_red", "cols": 3, "door": 0, "hood": "hood", "door_paint": Color("20343a"), "roof": "parapet", "rise": 0.32, "shut": Color("223a34")})
-	_north(42.6)                                          # a shut-up shop between
-	k.house({"w": 8.4, "floors": 3, "layer": "plaster", "tint": Color(0.80, 0.78, 0.70), "cols": 3, "hood": "flat", "roof": "gable",
-		"shop": {"name": "APOTHECARY", "paint": TEAL, "door": 4.2, "goods": "bottles", "open": false}})
-	k.hanging_sign(43.2, 4.6, "", TEAL, Color("c9a35a"))
+	k.house({"who": "st_n4", "w": 9.2, "floors": 3, "layer": "brick_red", "cols": 3, "door": 0, "hood": "hood", "door_paint": Color("20343a"), "roof": "parapet", "rise": 0.32, "shut": Color("223a34")})
+	_north(42.6)                                          # the apothecary: her door is shut, and there is always a light (phase 2)
+	k.house({"who": "sh_apothecary", "w": 8.4, "floors": 3, "layer": "plaster", "tint": Color(0.80, 0.78, 0.70), "cols": 3, "hood": "flat", "roof": "gable",
+		"shop": {"name": "APOTHECARY", "paint": TEAL, "door": 4.2, "goods": "bottles"}})
+	k.hanging_sign(0.6, 4.5, "Rx", TEAL, Color("c9a35a"))
 	_pub(51.0)
 	_north(63.4)                                          # a tailor
-	k.house({"w": 9.6, "floors": 3, "layer": "ashlar", "tint": Color(0.86, 0.84, 0.80), "cols": 4, "hood": "pediment", "roof": "mansard",
+	k.house({"who": "sh_tailor", "w": 9.6, "floors": 3, "layer": "ashlar", "tint": Color(0.86, 0.84, 0.80), "cols": 4, "hood": "pediment", "roof": "mansard",
 		"shop": {"name": "TAILOR", "paint": Color("23424a"), "awning": [Color("23525a"), Color("d8ccb0")], "door": 2.2, "goods": "cloth", "open": false}})
+	k.hanging_sign(9.0, 4.35, "@scissors", Color("23424a"), Color("d8b060"))
+	mq._balcony(0.7, 8.9, 3.86)
 	_alley()
 	_north(76.4)
-	k.house({"w": 9.6, "floors": 4, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "hood", "door_paint": WINE, "roof": "mansard", "rise": 0.32})
+	k.house({"who": "st_n7", "w": 9.6, "floors": 4, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "hood", "door_paint": WINE, "roof": "mansard", "rise": 0.32})
+	mq._oriel(4.8, 4.35, 2.6, Color("c9c4b4"))
 	# south side, seen from the road: houses, shops, a garden with railings and big trees
 	_south(4.0)                                           # the corner by the arch
 	k.house({"w": 6.0, "floors": 3, "layer": "ashlar", "tint": Color(0.84, 0.82, 0.78), "cols": 2, "door": -1, "roof": "parapet", "pipe": false})
 	var sx := 4.0
-	for h in [{"w": 10.0, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "hood", "roof": "mansard", "rise": 0.32, "door_paint": GREEN},
-			{"w": 9.0, "layer": "brick_red", "cols": 3, "hood": "flat", "roof": "parapet", "shop": {"name": "BOOKS", "paint": Color("3a2a1c"), "awning": [Color("3a4a2c"), Color("d8ccb0")], "door": 4.5, "goods": "books"}},
-			{"w": 9.6, "layer": "ashlar", "tint": Color(0.9, 0.9, 0.88), "cols": 4, "door": 3, "hood": "pediment", "roof": "mansard", "rise": 0.32, "door_paint": BLACK}]:
+	for h in [{"who": "st_s1", "w": 10.0, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "hood", "roof": "mansard", "rise": 0.32, "door_paint": GREEN},
+			{"who": "sh_books", "w": 9.0, "layer": "brick_red", "cols": 3, "hood": "flat", "roof": "parapet", "shop": {"name": "BOOKS", "paint": Color("3a2a1c"), "awning": [Color("3a4a2c"), Color("d8ccb0")], "door": 4.5, "goods": "books"}},
+			{"who": "st_s3", "w": 9.6, "layer": "ashlar", "tint": Color(0.9, 0.9, 0.88), "cols": 4, "door": 3, "hood": "pediment", "roof": "mansard", "rise": 0.32, "door_paint": BLACK}]:
 		sx += h.w
 		_south(sx)
 		h["floors"] = 3
 		k.house(h)
+		if h.get("shop", {}).get("name", "") == "BOOKS":
+			mq._oriel(4.5, 4.35, 2.6, Color("d8ccb0"))
 	_garden(32.6, 50.0)
 	sx = 50.0
-	for h in [{"w": 9.0, "layer": "brick_red", "cols": 3, "door": 0, "hood": "brick", "roof": "gable", "rise": 0.32, "door_paint": Color("20343a"), "shut": Color("3a2420")},
-			{"w": 10.0, "layer": "brick_brown", "cols": 4, "hood": "hood", "roof": "mansard", "shop": {"name": "CLOCKS", "paint": Color("2a1c14"), "door": 5.0, "goods": "bottles", "open": false}},
-			{"w": 9.0, "layer": "ashlar", "cols": 3, "door": 1, "hood": "flat", "roof": "parapet", "rise": 0.32, "door_paint": WINE},
-			{"w": 8.0, "layer": "brick_red", "tint": Color(0.86, 0.8, 0.78), "cols": 3, "door": 2, "hood": "pediment", "roof": "mansard", "rise": 0.32}]:
+	for h in [{"who": "st_s4", "w": 9.0, "layer": "brick_red", "cols": 3, "door": 0, "hood": "brick", "roof": "gable", "rise": 0.32, "door_paint": Color("20343a"), "shut": Color("3a2420")},
+			{"who": "sh_clocks", "w": 10.0, "layer": "brick_brown", "cols": 4, "hood": "hood", "roof": "mansard", "shop": {"name": "CLOCKS", "paint": Color("2a1c14"), "door": 5.0, "goods": "bottles", "open": false}},
+			{"who": "st_s6", "w": 9.0, "layer": "ashlar", "cols": 3, "door": 1, "hood": "flat", "roof": "parapet", "rise": 0.32, "door_paint": WINE},
+			{"who": "st_s7", "w": 8.0, "layer": "brick_red", "tint": Color(0.86, 0.8, 0.78), "cols": 3, "door": 2, "hood": "pediment", "roof": "mansard", "rise": 0.32}]:
 		sx += h.w
 		_south(sx)
 		h["floors"] = 3
 		k.house(h)
-	# the west end is closed by an arch between two houses
-	_west_arch(-2.0)
+		if h.get("shop", {}).get("name", "") == "CLOCKS":
+			mq._balcony(0.8, 9.2, 3.86)
+	_home()
+	mq.washing(Vector3(30.4, 6.3, -9.2), Vector3(33.4, 6.4, -9.0))      # over the lane and the alley
+	mq.washing(Vector3(30.4, 8.6, -11.4), Vector3(33.4, 8.3, -11.6))
+	mq.washing(Vector3(73.0, 6.8, -10.6), Vector3(76.4, 7.0, -10.4))
+	# at the west end an arch between two houses: through it to the market (turned2_market.gd)
 	_square()
 	# the street's furniture
 	for x in [2.8, 19.8, 36.4, 49.6, 66.0, 84.0]:
@@ -400,6 +700,8 @@ func _street() -> void:
 	_litter(-1.0, 88.0, -3.3, 3.3, 46)
 	_litter(-1.0, 88.0, 3.0, 3.4, 40)
 	_park(32.6, 50.0)
+	_churchyard()
+	k.lamp(Vector3(46.8, 1.95, NORTH + 0.75), 0.55, 4.5, Color("ffc58a"), "oil")      # what falls out of the apothecary's window
 	# the story
 	a.spawn("from_house", 8.2, -3.9, 0.35)
 	a.spawn("from_bar", 57.2, -4.2, 0.5)
@@ -433,19 +735,48 @@ func _street() -> void:
 	a.use("park_rail_in", RAIL, 6.85, "through", 1.0, 0.9, Vector3(RAIL, 0.95, 6.0))
 	a.use("greenhouse_door", 41.4, 20.9, "enter", 1.2, 1.4, Vector3(41.7, 1.35, 21.95))
 	a.trigger("bench", 35.0, 10.6, 38.4, 14.2)
+	# phase 2: the apothecary's door, the church, the stones behind it, the square at midnight
+	a.spawn("from_apothecary", 46.8, -4.25, 0.5)
+	a.spawn("from_church", 104.0, -17.6, 0.35)
+	a.spawn("lesson", 91.2, -1.4, PI * 0.5)
+	a.spawn("lesson_again", 78.5, 0.6, PI * 0.5)
+	a.use("apothecary_door", 46.8, -4.95, "enter", 1.05, 1.4, Vector3(46.8, 1.6, NORTH - 0.35))
+	a.use("church_door", 104.0, -18.75, "enter", 1.35, 1.7, Vector3(104.0, 1.9, -20.7))
+	a.spawn("from_new_square", 121.9, 18.6, PI)
+	a.use("gatehouse_gate", 121.9, 19.6, "look", 1.6, 1.5, Vector3(121.9, 1.5, 20.6))
+	a.use("old_stone", 122.75, -16.6, "look", 1.15, 1.2, Vector3(123.4, 1.25, -16.6))
+	a.trigger("yard", 109.4, -19.8, 124.4, -12.9)
+	a.spot("yard_witness", 121.7, -15.5, PI * 0.62)
+	a.spot("lit_window", 36.0, -1.2, PI * 0.5)
+	a.spot("parasol_night", 18.2, -4.55, PI * 0.45, WALK)
+	a.spot("sleeper", 99.06, 0.0, PI * 0.5)                 # on the bench, his back to the street she comes from
+	a.spot("feed", 98.35, 0.12, PI * 0.5)
+	a.spot("teacher", 92.3, -2.5, PI * 0.42)
+	a.spot("teacher_near", 97.0, -0.62, PI * 0.42)
+	a.spot("in_the_sun", 98.0, 3.2, 0.0)
+	a.spot("at_stone", 122.62, -16.6, PI * 0.5)
+	a.paths["lamps"] = PackedVector3Array([Vector3(101.6, 0, 5.7), Vector3(111.6, 0, 5.4), Vector3(111.8, 0, -5.4), Vector3(101.6, 0, -5.7)])
+	a.paths["parasol_noon"] = PackedVector3Array([Vector3(24.0, WALK, 4.4), Vector3(36.0, WALK, 4.3), Vector3(60.0, WALK, 4.4), Vector3(36.0, WALK, 4.3)])
+	for q in [[0.15, -18.90], [0.30, -19.22], [0.45, -19.54]]:
+		a.floor_at(101.7, -20.4, 106.3, q[1], q[0])
+	a.lawns.append(Rect2(108.6, -20.0, 15.9, 7.4))
 	a.trigger("drops", 39.4, 14.0, 43.0, 18.2)
 	a.floor_at(32.6, SOUTH + 0.12, 50.0, 40.0, WALK)
 	a.lawns.append(Rect2(32.6, 6.0, 17.4, 34.0))
-	a.bounds = AABB(Vector3(-1.5, -1, -21), Vector3(126, 12, 61.5))
-	a.look = {"fog": 0.0085, "mist": 0.020, "cover": 0.50, "wet": 0.75, "rain": 0.0, "leaves": 1.0, "wind": 1.0, "fog_low": 0.0, "sun": 1.0, "exposure": 1.0, "night_exposure": 1.45}
+	b.group = ""
+	mq.build()
+	_furnish(mq)
+	a.bounds = AABB(Vector3(-51.5, -1, -21), Vector3(176, 12, 62.8))
+	a.look = {"fog": 0.0085, "mist": 0.020, "cover": 0.50, "wet": 0.75, "rain": 0.0, "leaves": 1.0, "wind": 1.0, "fog_low": 0.0, "sun": 1.0, "exposure": 1.0, "night_exposure": 1.45,
+		"bank": Vector4(56.9, 11.5, 0.5, 0.0)}
 
 ## The Crooked Lantern: dark green front, bay window, a lantern hanging askew.
 func _pub(x: float) -> void:
 	_north(x)
-	k.house({"w": 12.4, "floors": 3, "layer": "brick_brown", "tint": Color(0.86, 0.78, 0.74), "cols": 4, "hood": "hood", "roof": "gable", "lit": 0.7,
+	k.house({"who": "sh_bar", "w": 12.4, "floors": 3, "layer": "brick_brown", "tint": Color(0.86, 0.78, 0.74), "cols": 4, "hood": "hood", "roof": "gable", "lit": 0.7,
 		"shop": {"name": "THE CROOKED LANTERN", "paint": Color("17332a"), "awning": [Color("1f4a38"), Color("d8ccb0")], "door": 6.2, "goods": "bottles", "gold": Color("e0b45c")}})
 	b.use("iron", IRON)
-	k.hanging_sign(1.0, 4.35, "", Color("17332a"), Color("e0b45c"))
+	k.hanging_sign(1.0, 4.35, "@lantern", Color("17332a"), Color("e0b45c"))
 	b.tube([Vector3(11.4, 4.5, 0), Vector3(11.4, 4.5, 1.15)], 0.024, 0.02, 6)
 	b.tube([Vector3(11.4, 4.5, 1.05), Vector3(11.44, 4.22, 1.09)], 0.008, 0.008, 4)
 	var keep: Transform3D = b.xf
@@ -569,31 +900,10 @@ func _park(x0: float, x1: float) -> void:
 	var fence := SOUTH + 0.1
 	var mid := (x0 + x1) * 0.5
 	var iron := Color(0.36, 0.38, 0.40)
-	# the gate between its two stone posts, chained
+	# the gate between its two stone posts: chained, until the gardener comes to work (part 3 over)
 	b.use("ashlar", Color(0.55, 0.55, 0.53))
 	b.box(Vector3(mid, Y + 0.02, fence), Vector3(2.4, 0.08, 0.40), 0.012)
-	for s in [-1.0, 1.0]:
-		b.use("iron", iron)
-		for x in [0.03, 0.95]:
-			b.box(Vector3(mid + s * x, Y + 0.98, fence), Vector3(0.045, 1.80, 0.045), 0.006)
-		for y in [0.16, 0.86, 1.52]:
-			b.box(Vector3(mid + s * 0.49, Y + y, fence), Vector3(0.92, 0.035, 0.035), 0.0)
-		for i in 8:
-			var x: float = 0.13 + i * 0.105
-			var h := 1.70 + 0.34 * (1.0 - x / 0.95)          # higher towards the middle
-			b.lathe(Vector3(mid + s * x, Y + 0.14, fence), [Vector2(0.0095, 0), Vector2(0.0095, h - 0.14), Vector2(0.020, h - 0.11), Vector2(0, h + 0.02)], 5)
-		for i in 9:                                                 # a scroll in the lower panel
-			var t0 := i * 0.62
-			var t1 := (i + 1) * 0.62
-			b.tube([Vector3(mid + s * (0.49 + cos(t0) * (0.24 - i * 0.022)), Y + 0.51 + sin(t0) * (0.24 - i * 0.022), fence + 0.018), Vector3(mid + s * (0.49 + cos(t1) * (0.24 - (i + 1) * 0.022)), Y + 0.51 + sin(t1) * (0.24 - (i + 1) * 0.022), fence + 0.018)], 0.008, 0.008, 4)
-	for i in 15:                                                     # the chain, twice round, and the old lock
-		var t := TAU * i / 7.5
-		b.use("iron", Color(0.42, 0.33, 0.27))
-		b.lathe(Vector3(mid + cos(t) * 0.075, Y + 1.02 + (0.05 if i > 7 else 0.0), fence + sin(t) * 0.060), [Vector2(0.010, -0.018), Vector2(0.017, 0), Vector2(0.010, 0.018)], 6, Basis(Vector3.UP, t) * Basis(Vector3(1, 0, 0), PI * 0.5 * (i % 2)))
-	b.use("iron", Color(0.50, 0.40, 0.28))
-	b.box(Vector3(mid + 0.02, Y + 0.86, fence - 0.082), Vector3(0.085, 0.10, 0.035), 0.010)
-	b.tube([Vector3(mid - 0.008, Y + 0.90, fence - 0.082), Vector3(mid - 0.008, Y + 0.96, fence - 0.078), Vector3(mid + 0.048, Y + 0.96, fence - 0.078), Vector3(mid + 0.048, Y + 0.90, fence - 0.082)], 0.007, 0.007, 5)
-	b.solid(Vector3(mid, 1.0, fence), Vector3(2.4, 2.2, 0.2))
+	_park_gate(Vector3(mid, Y, fence), iron)
 	# the bent rail
 	b.use("ashlar", Color(0.55, 0.55, 0.53))
 	b.box(Vector3(RAIL, Y + 0.10, fence), Vector3(0.54, 0.20, 0.24), 0.02)
@@ -610,7 +920,7 @@ func _park(x0: float, x1: float) -> void:
 	for q in [[0.655, 0.505, -0.0085, -0.0075], [0.690, 0.590, 0.0020, -0.0110], [0.660, 0.560, -0.0110, -0.0010]]:
 		var o := Vector3(q[2], 0, q[3])
 		b.tube([on_rail.call(q[0]) + o, on_rail.call((q[0] + q[1]) * 0.5) + o * 1.05, on_rail.call(q[1]) + o], 0.0022, 0.0034, 5)
-	b.solid(Vector3(RAIL, 0.9, fence), Vector3(0.6, 1.8, 0.2))
+	b.solid(Vector3(RAIL, 0.9, fence), Vector3(0.6, 1.8, 0.2), 0.0, true)
 	# walls on both sides, and at the back
 	for q in [[Vector2(x0 + 0.12, 40.0), Vector2(x0 + 0.12, 6.0)], [Vector2(x1 - 0.12, 6.0), Vector2(x1 - 0.12, 40.0)], [Vector2(x1, 39.8), Vector2(x0, 39.8)]]:
 		b.use("brick_brown", Color(0.72, 0.68, 0.64))
@@ -670,9 +980,11 @@ func _park(x0: float, x1: float) -> void:
 	for i in 30:
 		k.fallen(Vector3(k.rng.randf_range(x0 + 0.5, x1 - 0.5), Y + 0.014, k.rng.randf_range(7.0, 21.0)), 0.9)
 
-func _west_arch(x: float) -> void:
+## A front with an arch in the middle, 12 m wide: in its own space it stands on z = 0 and looks to +z, the arch is x 4..8.
+## gate: "shut" (nobody passes), "open" (its two leaves folded back) or "" (none).
+func _arch(xf: Transform3D, gate: String, trim: bool) -> void:
 	var keep: Transform3D = b.xf
-	b.xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x, 0, 6.0))
+	b.xf = xf
 	b.use("ashlar", Color(0.74, 0.74, 0.72))
 	b.blocks_sun = true
 	b.wall(Vector2(0, 0), Vector2(12.0, 0), 0, 11.0, [[4.0, 8.0, 0.0, 4.4], [1.3, 2.4, 6.2, 8.2], [5.4, 6.6, 6.2, 8.2], [9.6, 10.7, 6.2, 8.2]], 0.8)
@@ -682,17 +994,30 @@ func _west_arch(x: float) -> void:
 		b.box(Vector3(6.0 + cos(t) * 2.15, 3.1 + sin(t) * 1.45, 0.05), Vector3(0.42, 0.48, 0.30), 0.02, Basis(Vector3(0, 0, 1), t))
 	for q in [1.85, 6.0, 10.15]:
 		k.glass(Vector3(q - 0.55, 6.2, -0.4), Vector3(q + 0.55, 8.2, -0.4), 1.0)
+		if trim:
+			k.surround(q, 6.2, 1.1, 2.0, "hood")
+	b.use("ashlar", Color(0.74, 0.74, 0.72))
 	b.sweep(Vector3(0, 10.6, 0), Vector3(12.0, 10.6, 0), Vector3(0, 0, 1), [Vector2(0, 0), Vector2(0.1, 0.05), Vector2(0.3, 0.25), Vector2(0.3, 0.42), Vector2(0, 0.5)])
-	b.use("iron", Color(0.34, 0.35, 0.37))                 # the gate in the arch, shut
-	for i in 24:
-		b.tube([Vector3(4.1 + i * 0.165, 0, -0.5), Vector3(4.1 + i * 0.165, 4.3, -0.5)], 0.016, 0.016, 5)
-	for y in [0.3, 1.8, 3.1]:
-		b.box(Vector3(6.0, y, -0.5), Vector3(4.0, 0.05, 0.05))
-	b.solid(Vector3(6.0, 3, -0.4), Vector3(12, 6, 0.9))
+	b.use("iron", Color(0.34, 0.35, 0.37))
+	match gate:
+		"shut":
+			for i in 24:
+				b.tube([Vector3(4.1 + i * 0.165, 0, -0.5), Vector3(4.1 + i * 0.165, 4.3, -0.5)], 0.016, 0.016, 5)
+			for y in [0.3, 1.8, 3.1]:
+				b.box(Vector3(6.0, y, -0.5), Vector3(4.0, 0.05, 0.05))
+			b.solid(Vector3(6.0, 3, -0.4), Vector3(12, 6, 0.9))
+		"open":
+			for s in [4.10, 7.90]:
+				for i in 9:
+					b.tube([Vector3(s, 0.05, -0.75 - i * 0.2), Vector3(s, 3.0 - 0.05 * i, -0.75 - i * 0.2)], 0.016, 0.016, 5)
+				for y in [0.3, 1.5, 2.6]:
+					b.box(Vector3(s, y, -1.55), Vector3(0.05, 0.05, 1.8))
+	if gate != "shut":
+		b.solid(Vector3(2.0, 3, -0.4), Vector3(4.0, 6, 0.9))
+		b.solid(Vector3(10.0, 3, -0.4), Vector3(4.0, 6, 0.9))
 	k.wall_lamp(Vector3(3.2, 2.7, 0.0), 0.9, 6.0)
 	k.wall_lamp(Vector3(8.8, 2.7, 0.0), 0.9, 6.0)
 	b.xf = keep
-	_ground("cobble", x - 12.0, x, -3.0, 3.0)
 
 func _square() -> void:
 	_ground("cobble", 88.0, 125.0, -21.0, 21.0)
@@ -706,25 +1031,29 @@ func _square() -> void:
 	_church(104.0, -20.5)
 	# houses round the square
 	_north(88.0, -20.5)
-	k.house({"w": 9.0, "floors": 4, "layer": "ashlar", "cols": 3, "door": 1, "hood": "pediment", "roof": "mansard", "door_paint": GREEN, "rise": 0.32})
+	k.house({"who": "sq_n", "w": 9.0, "floors": 4, "layer": "ashlar", "cols": 3, "door": 1, "hood": "pediment", "roof": "mansard", "door_paint": GREEN, "rise": 0.32})
 	k.at(86.1, 0, -5.8, PI * 0.5)                          # the west side north of the street
 	b.xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(88.0, 0, -5.8))
-	k.house({"w": 14.7, "floors": 3, "layer": "brick_brown", "cols": 5, "door": 2, "hood": "hood", "roof": "mansard", "depth": 1.9, "rise": 0.32, "door_paint": Color("20343a")})
+	k.house({"who": "sq_w", "w": 14.7, "floors": 3, "layer": "brick_brown", "cols": 5, "door": 2, "hood": "hood", "roof": "mansard", "depth": 1.9, "rise": 0.32, "door_paint": Color("20343a")})
 	b.xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(88.0, 0, 20.5))
-	k.house({"w": 14.7, "floors": 3, "layer": "brick_red", "cols": 5, "hood": "flat", "roof": "parapet", "depth": 2.0,
+	k.house({"who": "sh_tearoom", "w": 14.7, "floors": 3, "layer": "brick_red", "cols": 5, "hood": "flat", "roof": "parapet", "depth": 2.0,
 		"shop": {"name": "TEA ROOM", "paint": Color("3a2420"), "awning": [Color("6a3a24"), Color("dccfb0")], "door": 7.3, "goods": "bread"}})
-	for i in 4:
+	for i in 3:
 		k.at(97.2 + i * 9.4, 0, 20.5, PI)
-		k.house([{"w": 9.2, "floors": 4, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "pediment", "roof": "mansard", "rise": 0.32},
-			{"w": 9.4, "floors": 3, "layer": "ashlar", "cols": 3, "hood": "hood", "roof": "mansard", "shop": {"name": "FLOWERS", "paint": Color("2c4438"), "awning": [Color("2f5a48"), Color("dccfb0")], "door": 4.7}},
-			{"w": 9.4, "floors": 4, "layer": "brick_red", "cols": 3, "door": 0, "hood": "brick", "roof": "gable", "rise": 0.32, "shut": Color("223a34")},
-			{"w": 9.4, "floors": 3, "layer": "brick_brown", "cols": 3, "door": 2, "hood": "flat", "roof": "parapet", "rise": 0.32}][i])
+		k.house([{"who": "sq_s1", "w": 9.2, "floors": 4, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "pediment", "roof": "mansard", "rise": 0.32},
+			{"who": "sh_flowers", "w": 9.4, "floors": 3, "layer": "ashlar", "cols": 3, "hood": "hood", "roof": "mansard", "shop": {"name": "FLOWERS", "paint": Color("2c4438"), "awning": [Color("2f5a48"), Color("dccfb0")], "door": 4.7}},
+			{"who": "sq_s3", "w": 9.4, "floors": 4, "layer": "brick_red", "cols": 3, "door": 0, "hood": "brick", "roof": "gable", "rise": 0.32, "shut": Color("223a34")}][i])
+	_arch(Transform3D(Basis(Vector3.UP, PI), Vector3(127.9, 0, 20.5)), "", true)      # the way to the new quarter (turned2_tunnels.gd)
+	_home()
+	Ways.draw(b, k, Ways.EAST, true)
+	k.rng.state = -4426749045704054662                       # (a house stood here: the dice go on as if it still did)
+	_iron_gate("gatehouse", Vector3(121.9, 0, 20.75))
 	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(125.0, 0, -9.0))
-	k.house({"w": 10.0, "floors": 4, "layer": "ashlar", "cols": 4, "door": 1, "hood": "pediment", "roof": "mansard", "rise": 0.32})
+	k.house({"who": "sq_e1", "w": 10.0, "floors": 4, "layer": "ashlar", "cols": 4, "door": 1, "hood": "pediment", "roof": "mansard", "rise": 0.32})
 	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(125.0, 0, 1.0))
-	k.house({"w": 10.0, "floors": 3, "layer": "brick_red", "cols": 3, "door": 1, "hood": "hood", "roof": "mansard", "rise": 0.32})
+	k.house({"who": "sq_e2", "w": 10.0, "floors": 3, "layer": "brick_red", "cols": 3, "door": 1, "hood": "hood", "roof": "mansard", "rise": 0.32})
 	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(125.0, 0, 11.0))
-	k.house({"w": 9.6, "floors": 4, "layer": "brick_brown", "cols": 3, "door": 0, "hood": "flat", "roof": "parapet", "rise": 0.32})
+	k.house({"who": "sq_e3", "w": 9.6, "floors": 4, "layer": "brick_brown", "cols": 3, "door": 0, "hood": "flat", "roof": "parapet", "rise": 0.32})
 	_home()
 	# the great tree on its round of earth
 	b.use("ashlar", Color(0.70, 0.70, 0.68))
@@ -745,8 +1074,160 @@ func _square() -> void:
 	b.prop("Barrel_Apples", Vector3(102.4, 0, 14.6), 0.0)
 	_litter(89.0, 124.0, -14.0, 18.0, 60)
 	b.solid(Vector3(125.3, 2, 0), Vector3(0.6, 4, 42))
-	b.solid(Vector3(106.0, 2, 21.0), Vector3(40, 4, 1.0))
+	b.solid(Vector3(102.95, 2, 21.0), Vector3(33.9, 4, 1.0))
+	b.solid(Vector3(125.2, 2, 21.0), Vector3(2.6, 4, 1.0))
 	b.solid(Vector3(97.0, 2, -21.0), Vector3(20, 4, 1.0))
+
+## The two leaves of the park gate, "park_gate_shut" with the chain and "park_gate_open" (turned2_city.gd).
+func _park_gate(at: Vector3, iron: Color) -> void:
+	for n in ["park_gate_shut", "park_gate_open"]:
+		var g = a.single(n, at)[0]
+		for s in [-1.0, 1.0]:
+			g.xf = Transform3D.IDENTITY
+			if n == "park_gate_open":                            # folded back into the park on their hinges
+				g.xf = Transform3D(Basis(Vector3.UP, -s * PI * 0.47), Vector3(s * 0.97, 0, 0)) * Transform3D(Basis.IDENTITY, Vector3(-s * 0.97, 0, 0))
+			g.use("iron", iron)
+			for x in [0.03, 0.95]:
+				g.box(Vector3(s * x, 0.98, 0), Vector3(0.045, 1.80, 0.045), 0.006)
+			for y in [0.16, 0.86, 1.52]:
+				g.box(Vector3(s * 0.49, y, 0), Vector3(0.92, 0.035, 0.035), 0.0)
+			for i in 8:
+				var x: float = 0.13 + i * 0.105
+				var h := 1.70 + 0.34 * (1.0 - x / 0.95)          # higher towards the middle
+				g.lathe(Vector3(s * x, 0.14, 0), [Vector2(0.0095, 0), Vector2(0.0095, h - 0.14), Vector2(0.020, h - 0.11), Vector2(0, h + 0.02)], 5)
+			for i in 9:                                                 # a scroll in the lower panel
+				var t0 := i * 0.62
+				var t1 := (i + 1) * 0.62
+				g.tube([Vector3(s * (0.49 + cos(t0) * (0.24 - i * 0.022)), 0.51 + sin(t0) * (0.24 - i * 0.022), 0.018), Vector3(s * (0.49 + cos(t1) * (0.24 - (i + 1) * 0.022)), 0.51 + sin(t1) * (0.24 - (i + 1) * 0.022), 0.018)], 0.008, 0.008, 4)
+		g.xf = Transform3D.IDENTITY
+		if n == "park_gate_open":
+			continue
+		for i in 15:                                                     # the chain, twice round, and the old lock
+			var t := TAU * i / 7.5
+			g.use("iron", Color(0.42, 0.33, 0.27))
+			g.lathe(Vector3(cos(t) * 0.075, 1.02 + (0.05 if i > 7 else 0.0), sin(t) * 0.060), [Vector2(0.010, -0.018), Vector2(0.017, 0), Vector2(0.010, 0.018)], 6, Basis(Vector3.UP, t) * Basis(Vector3(1, 0, 0), PI * 0.5 * (i % 2)))
+		g.use("iron", Color(0.50, 0.40, 0.28))
+		g.box(Vector3(0.02, 0.86, -0.082), Vector3(0.085, 0.10, 0.035), 0.010)
+		g.tube([Vector3(-0.008, 0.90, -0.082), Vector3(-0.008, 0.96, -0.078), Vector3(0.048, 0.96, -0.078), Vector3(0.048, 0.90, -0.082)], 0.007, 0.007, 5)
+		g.solid(Vector3(0, 1.0 - at.y, 0), Vector3(2.4, 2.2, 0.2), 0.0, true)
+
+## Two leaves of iron, 3 m high: "<name>_open" folded back, "<name>_shut" (turned2_city.gd shows the one or the other).
+func _iron_gate(what: String, at: Vector3) -> void:
+	for n in [what + "_open", what + "_shut"]:
+		var g = a.single(n, at)[0]
+		g.use("iron", Color(0.34, 0.35, 0.37))
+		for s in [-1.0, 1.0]:
+			for i in 11:
+				var u := 0.06 + i * 0.185
+				var top := 4.25 - 0.95 * pow(u / 2.0, 2.0) if n == what + "_open" else 3.1 + 1.15 * sqrt(maxf(0.0, 1.0 - pow((2.0 - u) / 2.05, 2.0)))
+				var p := Vector3(s * 1.92, 0.05, 0.1 + u) if n == what + "_open" else Vector3(s * (2.0 - u), 0.05, 0)
+				g.tube([p, Vector3(p.x, top, p.z)], 0.016, 0.016, 5)
+				g.lathe(Vector3(p.x, top, p.z), [Vector2(0.03, 0), Vector2(0.03, 0.03), Vector2(0, 0.14)], 5)
+			for y in [0.3, 1.5, 2.9]:
+				g.box(Vector3(s * 1.92, y, 1.05) if n == what + "_open" else Vector3(s * 0.98, y, 0), Vector3(0.05, 0.06, 1.9) if n == what + "_open" else Vector3(1.94, 0.06, 0.05), 0.0)
+		if n == what + "_shut":
+			g.box(Vector3(0, 1.32, -0.05), Vector3(0.30, 0.42, 0.10), 0.02)
+			g.solid(Vector3(0, 2, 0), Vector3(4.0, 4.0, 0.3))
+
+## What a square of 1890 has standing about (after everything else: the dice of the houses must fall as they always did).
+func _furnish(mq) -> void:
+	_home()
+	_kiosk(Vector3(119.6, 0, -4.6), -PI * 0.62)
+	_column(mq, Vector3(92.4, 0, 9.4))
+	_letter_box(Vector3(89.0, 0, 4.9), PI * 0.5)
+	_letter_box(Vector3(-20.9, 0.01, 13.75), 0.0)
+	_letter_box(Vector3(59.9, WALK, 3.55), PI)
+	_trough(Vector3(100.6, 0, -11.4), 0.0)
+
+## A newspaper kiosk: eight-sided, a zinc cupola, the day's papers on a string.
+func _kiosk(p: Vector3, yaw: float) -> void:
+	k.at(p.x, p.y, p.z, yaw)
+	var green := Color(0.10, 0.21, 0.17)
+	b.use("ashlar", Color("cfc6b4").darkened(0.25))
+	b.lathe(Vector3.ZERO, [Vector2(1.28, 0), Vector2(1.28, 0.10), Vector2(0, 0.10)], 8, Basis(Vector3.UP, PI / 8.0))
+	for i in 8:
+		var t := Basis(Vector3.UP, i * TAU / 8.0)
+		var open_: bool = i == 0
+		b.use("paintwood", green)
+		b.box(t * Vector3(0, 0.56, 1.02), Vector3(0.86, 0.92, 0.06), 0.01, t)
+		b.box(t * Vector3(0, 2.28, 1.02), Vector3(0.86, 0.34, 0.06), 0.01, t)
+		b.box((t * Basis(Vector3.UP, PI / 8.0)) * Vector3(0, 1.28, 1.12), Vector3(0.10, 2.36, 0.10), 0.02, t * Basis(Vector3.UP, PI / 8.0))
+		b.use("paintwood", green.lightened(0.10))
+		b.box(t * Vector3(0, 0.58, 1.055), Vector3(0.62, 0.62, 0.03), 0.02, t)
+		b.use("brass", Color(0.80, 0.64, 0.34))
+		b.box(t * Vector3(0, 2.10, 1.05), Vector3(0.84, 0.025, 0.05), 0.0, t)
+		if open_:
+			b.use("varnish", Color(0.34, 0.22, 0.14))       # the counter, and piles of the evening edition
+			b.box(t * Vector3(0, 1.06, 1.14), Vector3(0.92, 0.05, 0.42), 0.01, t)
+			for j in 3:
+				b.use("limewash", [Color("d9cfb2"), Color("cfc4a4"), Color("ded6bd")][j], 0.4)
+				b.box(t * Vector3(-0.27 + j * 0.27, 1.12 + j * 0.012, 1.16), Vector3(0.22, 0.07 + j * 0.024, 0.30), 0.004, t * Basis(Vector3.UP, 0.06 * (j - 1)))
+		else:
+			var g := t * Vector3(-0.42, 1.04, 1.03)
+			var h := t * Vector3(0.42, 2.09, 1.03)
+			k.glass(g, h, 0.8, 0.0, 0.0)
+			b.use("paintwood", green)
+			b.box(t * Vector3(0, 1.57, 1.045), Vector3(0.035, 1.05, 0.03), 0.0, t)
+			if i in [1, 7]:                                 # papers pegged up outside
+				for j in 3:
+					b.use("limewash", [Color("d9cfb2"), Color("cbbf9d"), Color("ded6bd")][(i + j) % 3], 0.4)
+					b.box(t * Vector3(-0.27 + j * 0.27, 1.72, 1.085), Vector3(0.23, 0.34, 0.006), 0.0, t)
+					b.use("cloth", Color(0.06, 0.05, 0.05))
+					b.box(t * Vector3(-0.27 + j * 0.27, 1.85, 1.089), Vector3(0.17, 0.030, 0.003), 0.0, t)
+					for n in 4:
+						b.box(t * Vector3(-0.27 + j * 0.27, 1.79 - n * 0.042, 1.089), Vector3(0.18, 0.010, 0.003), 0.0, t)
+	k.sign_text("NEWS", Vector3(0, 2.28, 1.062), 0.20, Color(0.93, 0.80, 0.48))
+	b.use("slate", Color(0.62, 0.72, 0.70))
+	b.lathe(Vector3.ZERO, [Vector2(1.10, 2.40), Vector2(1.42, 2.44), Vector2(1.42, 2.50), Vector2(1.12, 2.66), Vector2(0.92, 2.92), Vector2(0.50, 3.16), Vector2(0.16, 3.24), Vector2(0.12, 3.40), Vector2(0.20, 3.50), Vector2(0.07, 3.62), Vector2(0.0, 3.95)], 16)
+	b.solid(Vector3(0, 1.3, 0), Vector3(2.0, 2.6, 2.0), 0.0)
+	k.lamp(Vector3(0, 1.85, 0.4), 0.5, 3.6, Color("ffc58a"), "oil")
+	_home()
+
+## A round pillar for bills: playbills, a lost dog, a remedy for everything.
+func _column(mq, p: Vector3) -> void:
+	k.at(p.x, p.y, p.z)
+	b.use("ashlar", Color("cfc6b4").darkened(0.2))
+	b.lathe(Vector3.ZERO, [Vector2(0.82, 0), Vector2(0.82, 0.14), Vector2(0.72, 0.30), Vector2(0.66, 0.34)], 20)
+	b.use("limewash", Color(0.46, 0.42, 0.34), 0.4)
+	b.lathe(Vector3.ZERO, [Vector2(0.64, 0.34), Vector2(0.64, 2.52)], 24)
+	b.use("paintwood", Color(0.10, 0.21, 0.17))
+	b.lathe(Vector3.ZERO, [Vector2(0.64, 2.50), Vector2(0.80, 2.56), Vector2(0.80, 2.66), Vector2(0.70, 2.72), Vector2(0.58, 3.02), Vector2(0.24, 3.26), Vector2(0.10, 3.30), Vector2(0.14, 3.42), Vector2(0.0, 3.70)], 20)
+	var lines := [["THEATRE ROYAL", "TONIGHT AT EIGHT"], ["LOST", "PLEASE READ"], ["GRAND BALL", "MASKS REQUIRED"], ["NOTICE", "TO ALL"], ["THE HOLLOW HOUR", "IN THREE ACTS"], ["WANTED", "HONEST HANDS"]]
+	for i in 6:
+		var t := i * TAU / 6.0 + 0.2
+		mq.bill(Vector3(sin(t) * 0.645, 1.62 + 0.20 * [0.6, -1.0, 0.2, 1.0, -0.4, -0.9][i], cos(t) * 0.645), t, lines[i], [Color("d8cba6"), Color("c9a88a"), Color("b9c3ae"), Color("dcd2b4"), Color("c8b7c4"), Color("d9cba0")][i], [0.80, 0.62, 0.78, 0.60, 0.84, 0.64][i])
+	b.solid(Vector3(0, 1.3, 0), Vector3(1.3, 2.6, 1.3))
+	_home()
+
+## The red post box, six-sided, a crown of leaves on its lid.
+func _letter_box(p: Vector3, yaw: float) -> void:
+	k.at(p.x, p.y, p.z, yaw)
+	b.use("iron", Color(0.13, 0.12, 0.12))
+	b.lathe(Vector3.ZERO, [Vector2(0.29, 0), Vector2(0.29, 0.14), Vector2(0.25, 0.18)], 6, Basis(Vector3.UP, PI / 6.0))
+	b.use("paintwood", Color(0.52, 0.075, 0.055))
+	b.lathe(Vector3.ZERO, [Vector2(0.25, 0.18), Vector2(0.25, 1.20), Vector2(0.31, 1.24), Vector2(0.31, 1.30), Vector2(0.20, 1.40), Vector2(0.08, 1.46), Vector2(0.05, 1.54), Vector2(0.0, 1.58)], 6, Basis(Vector3.UP, PI / 6.0))
+	b.use("cloth", Color(0.015, 0.012, 0.012))
+	b.box(Vector3(0, 1.08, 0.222), Vector3(0.20, 0.030, 0.012), 0.0)
+	b.use("limewash", Color(0.78, 0.74, 0.62), 0.4)
+	b.box(Vector3(0, 0.86, 0.222), Vector3(0.12, 0.15, 0.010), 0.0)
+	b.use("brass", Color(0.80, 0.64, 0.34))
+	b.box(Vector3(0, 0.86, 0.219), Vector3(0.15, 0.18, 0.008), 0.0)
+	b.solid(Vector3(0, 0.7, 0), Vector3(0.5, 1.5, 0.5))
+	_home()
+
+## A stone trough for the horses, with a pump's worth of black water in it.
+func _trough(p: Vector3, yaw: float) -> void:
+	k.at(p.x, p.y, p.z, yaw)
+	b.use("ashlar", Color("cfc6b4").darkened(0.1))
+	for s in [-1.0, 1.0]:
+		b.box(Vector3(s * 0.72, 0.12, 0), Vector3(0.26, 0.24, 0.62), 0.03)
+		b.box(Vector3(s * 1.02, 0.46, 0), Vector3(0.14, 0.44, 0.80), 0.03)
+		b.box(Vector3(0, 0.46, s * 0.34), Vector3(2.0, 0.44, 0.12), 0.03)
+	b.box(Vector3(0, 0.30, 0), Vector3(2.0, 0.14, 0.62), 0.0)
+	b.use("cloth", Color(0.02, 0.03, 0.03))
+	b.box(Vector3(0, 0.60, 0), Vector3(1.92, 0.01, 0.58), 0.0)
+	b.solid(Vector3(0, 0.5, 0), Vector3(2.2, 1.0, 0.8))
+	_home()
 
 # ---------------------------------------------------------------- the harbor at night
 
@@ -778,11 +1259,11 @@ func _harbor() -> void:
 	_north(76.8, -6.4)
 	b.wet = 1.0
 	k.at(76.8, 0, -6.4)
-	k.house({"w": 8.4, "floors": 3, "layer": "ashlar", "tint": Color(0.75, 0.78, 0.78), "cols": 3, "door": 1, "hood": "flat", "roof": "gable", "lit": 0.4, "rise": 0.32})
+	k.house({"who": "hb_1", "w": 8.4, "floors": 3, "layer": "ashlar", "tint": Color(0.75, 0.78, 0.78), "cols": 3, "door": 1, "hood": "flat", "roof": "gable", "lit": 0.4, "rise": 0.32})
 	k.at(85.4, 0, -6.4)                                     # the cigar shop
-	k.house({"w": 8.2, "floors": 2, "layer": "brick_brown", "tint": Color(0.92, 0.82, 0.76), "cols": 3, "hood": "hood", "roof": "mansard", "lit": 0.3,
+	k.house({"who": "sh_cigars", "w": 8.2, "floors": 2, "layer": "brick_brown", "tint": Color(0.92, 0.82, 0.76), "cols": 3, "hood": "hood", "roof": "mansard", "lit": 0.3,
 		"shop": {"name": "CIGARS", "paint": GREEN, "awning": [Color("7a4a1c"), Color("d8c8a0")], "door": 4.1, "goods": "cigars", "gold": Color("e6b04e")}})
-	k.hanging_sign(0.7, 4.2, "", GREEN, Color("e6b04e"))
+	k.hanging_sign(0.7, 4.2, "@pipe", GREEN, Color("e6b04e"))
 	k.wall_lamp(Vector3(2.7, 2.65, 0.16), 1.0, 6.5)
 	k.wall_lamp(Vector3(5.5, 2.65, 0.16), 1.0, 6.5)
 	k.at(93.8, 0, -6.4)
@@ -822,7 +1303,14 @@ func _harbor() -> void:
 				b.prop("Chain_Coil", Vector3(hx + 1.2, 0, hz), 0.4)
 				b.prop("Rope_3", Vector3(hx - 1.2, 0.03, hz), 0.4)
 				b.solid(Vector3(hx, 0.5, hz), Vector3(1.0, 1.0, 1.0))
+	for what in Finds.CRATES:                                  # five that stand by themselves, and one of them ticks (errand 10)
+		var at: Vector3 = Finds.CRATES[what][0]
+		var sg: Array = a.single("crate_" + str(what), at, Finds.CRATES[what][1])
+		sg[0].prop("Crate_Wooden", Vector3.ZERO, 0.0, 1.05)
+		b.solid(at + Vector3(0, 0.5, 0), Vector3(1.0, 1.0, 1.0), Finds.CRATES[what][1])
 	_cart(61.0, -3.4, 0.2)
+	_carriage(0.5, -4.7, 0.0, "horse2")                      # the cab to the market
+	_home()
 	_crane(26.0, 4.2)
 	_ship(12.0, 13.0, 0.05, 1.0)
 	_ship(52.0, 15.5, PI + 0.06, 1.15)
@@ -836,6 +1324,8 @@ func _harbor() -> void:
 	_litter(0.0, 100.0, -6.0, 4.0, 18)
 	a.spawn("from_city", 0.8, -1.0, PI * 0.5)
 	a.spawn("from_shop", 89.5, -4.6, 0.0)
+	a.spawn("from_cab", 2.2, -2.4, PI * 0.4)
+	a.spot("cabman", 2.5, -3.3, 0.7)
 	a.spawn("from_forest", 71.5, -1.0, PI * 0.5)            # at dusk, back from the old man
 	a.use("cigar_door", 89.5, -5.6, "enter", 1.1, 1.5, Vector3(89.5, 1.7, -6.8))
 	a.trigger("sense1", 12.0, -7, 14.0, 6)
@@ -845,7 +1335,7 @@ func _harbor() -> void:
 	a.spot("docker_0", 24.4, 2.6, -2.2)
 	a.spot("docker_1", 57.0, -4.8, 0.4)
 	a.bounds = AABB(Vector3(-3.5, -1, -6.2), Vector3(107, 8, 11))
-	a.look = {"fog": 0.030, "mist": 0.050, "cover": 0.52, "wet": 1.0, "rain": 0.55, "leaves": 0.0, "wind": 1.2, "fog_night": Color("213f4a"), "fog_low": 0.0, "exposure": 1.0, "night_exposure": 1.75, "moon": 1.4, "amb_out": 1.9}
+	a.look = {"fog": 0.030, "fog_day_k": 0.36, "mist": 0.050, "cover": 0.52, "wet": 1.0, "rain": 0.55, "leaves": 0.0, "wind": 1.2, "fog_night": Color("213f4a"), "fog_low": 0.0, "exposure": 1.0, "night_exposure": 1.75, "moon": 1.4, "amb_out": 1.9}
 
 func _warehouse(x: float, w: float, h: float, layer: String, text: String) -> void:
 	k.at(x, 0, -6.4)
@@ -1074,6 +1564,8 @@ func _hill(x: float, d: float) -> float:                    # height beside the 
 
 ## The height of the ground (turned2_area.gd asks; -99 = look in the list of floors).
 func height(x: float, z: float) -> float:
+	if a.id == "street" and z > 41.0 and z < 56.0 and absf(x + 1.0) < 2.4:
+		return Ways.bridge(x, z)
 	if a.id != "night_road" or x < 42.0:
 		return -99.0
 	if absf(x - 91.0) < 3.8:
@@ -1177,7 +1669,8 @@ func _last_houses(x0: float) -> void:
 		b.use("ashlar", SOOT)
 		b.box(Vector3(x + 0.85, 2.55, s * 5.6), Vector3(1.7, 0.12, 0.40), 0.02)
 		b.solid(Vector3(x + 0.85, 1.3, s * 5.7), Vector3(1.7, 2.6, 0.4))
-	_west_arch(x0)                                             # the way she came
+	_arch(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x0, 0, 6.0)), "shut", false)        # the way she came
+	_ground("cobble", x0 - 12.0, x0, -3.0, 3.0)
 	k.rng.state = FOREST_SEED
 
 func _city_gate(x: float) -> void:                              # two towers, a pointed arch, plain dark-red banners

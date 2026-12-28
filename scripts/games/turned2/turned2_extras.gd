@@ -7,6 +7,7 @@ extends Node3D
 const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 const TSfx = preload("res://scripts/games/turned2/turned2_sfx.gd")
+const Market = preload("res://scripts/games/turned2/turned2_market.gd")
 const BEASTS := "res://games/turned2/beasts/"
 
 const MOTE := "shader_type spatial;
@@ -74,6 +75,67 @@ void fragment() {
 	ALPHA = pow(max(0.0, 1.0 - r), 1.6) * v_a * 0.5;
 }
 "
+
+## Mist that lies on the water: thick before the sun is up, thin by day. It only covers the canal, so it costs next to nothing.
+const MIST := "shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, cull_disabled, fog_disabled;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform vec3 col = vec3(0.3);
+uniform float k = 0.3;
+uniform float clock = 0.0;
+uniform float seed = 0.0;
+varying vec3 wp;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	float a = texture(noise_tex, wp.xz * vec2(0.021, 0.037) + vec2(clock * 0.0052 + seed, clock * 0.0014)).r;
+	float b = texture(noise_tex, wp.xz * vec2(0.055, 0.083) - vec2(clock * 0.0085, clock * 0.0021 + seed)).r;
+	vec2 e = smoothstep(vec2(0.0), vec2(0.07, 0.24), UV) * smoothstep(vec2(1.0), vec2(0.93, 0.76), UV);
+	float near = smoothstep(1.5, 6.0, length(VERTEX));
+	ALBEDO = col;
+	ALPHA = clamp(smoothstep(0.42, 1.02, a * 0.75 + b * 0.55) * e.x * e.y * near * k, 0.0, 0.9);
+}
+"
+## Birds over the roofs by day, bats round the lamps by night: a flock is one drawing, the shader flies it.
+const FLOCK := "shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, world_vertex_coords;
+uniform float clock = 0.0;
+uniform vec3 mid = vec3(0.0);
+uniform vec3 wide = vec3(20.0, 4.0, 16.0);
+uniform float size = 0.5;
+uniform float fast = 0.25;
+uniform float flit = 0.0;           // 1: a bat, never straight on
+uniform vec3 tone = vec3(0.02);
+vec3 way(float t, float id) {
+	float a = t * fast * (1.0 + 0.10 * sin(id * 5.3)) + id * mix(0.30, 1.9, flit);
+	float r = 0.62 + 0.30 * sin(t * 0.13 + id * 1.7) + 0.08 * sin(t * 0.41 + id * 3.1);
+	vec3 p = mid + vec3(cos(a) * r * wide.x, sin(t * 0.23 + id * 2.3) * wide.y, sin(a) * r * wide.z);
+	return p + flit * vec3(sin(t * 3.3 + id * 7.0) + 0.5 * sin(t * 7.1 + id), 0.55 * sin(t * 5.1 + id * 4.0), cos(t * 2.7 + id * 5.0) + 0.5 * cos(t * 6.3 + id * 2.0)) * 0.9;
+}
+void vertex() {
+	float id = float(INSTANCE_ID);
+	vec3 v = VERTEX;
+	vec3 p = way(clock, id);
+	vec3 f = normalize(way(clock + 0.10, id) - p + vec3(0.0001));
+	vec3 s = normalize(cross(vec3(0.0, 1.0, 0.0), f));
+	vec3 u = cross(f, s);
+	float beat = sin(clock * mix(8.0, 21.0, flit) + id * 2.1) * mix(smoothstep(-0.5, 0.4, sin(clock * 0.7 + id * 3.0)), 1.0, flit);
+	float w = abs(v.x);
+	float far = max(1.0, length(p - CAMERA_POSITION_WORLD) / 42.0);
+	VERTEX = p + (s * v.x * (1.0 - 0.22 * abs(beat) * w) + f * v.z + u * (w * w * (0.62 * beat + 0.16) - 0.10 * w)) * size * far;
+	NORMAL = vec3(0.0, 1.0, 0.0);
+}
+void fragment() { ALBEDO = tone; }
+"
+## place: [night?, middle, how wide it flies, how many, wing in metres, speed, colour]
+const FLOCKS := {
+	"street": [[false, Vector3(-42.6, 27.0, 25.0), Vector3(26.0, 3.5, 20.0), 17, 0.42, 0.22, Color(0.035, 0.040, 0.050)], [false, Vector3(104.0, 25.0, -28.0), Vector3(20.0, 4.0, 16.0), 13, 0.42, 0.26, Color(0.035, 0.040, 0.050)],
+		[true, Vector3(-30.0, 8.2, 26.0), Vector3(17.0, 1.6, 11.0), 9, 0.21, 0.42, Color(0.004, 0.005, 0.008)], [true, Vector3(110.0, 8.6, -9.0), Vector3(13.0, 1.8, 10.0), 8, 0.21, 0.45, Color(0.004, 0.005, 0.008)]],
+	"harbor": [[false, Vector3(50.0, 9.5, 14.0), Vector3(27.0, 3.2, 12.0), 11, 0.55, 0.20, Color(0.62, 0.64, 0.64)], [true, Vector3(46.0, 7.6, 0.0), Vector3(20.0, 1.4, 6.0), 7, 0.21, 0.40, Color(0.004, 0.005, 0.008)]],
+}
+## Where: [middle, size]
+const WATERS := {"street": [[Vector3(-30.0, -0.95, 48.8), Vector2(74.0, 12.4)]], "harbor": [[Vector3(50.0, -1.05, 24.0), Vector2(150.0, 38.0)]]}
 
 ## What people do with their hands, line by line: "scene:node" -> [who, action, ...]. Points are in the
 ## person's own space (x to their left, y up, z ahead).
@@ -144,6 +206,22 @@ const ACTS := {
 	"home_garlic:g7": [["you", "read", "page"]],
 	"home_garlic:g8": [["you", "show", "page"]],
 	"home_garlic:g9": [["you", "drop"]],
+	"healer:n9": [["you", "give", "page"]],
+	"healer:n10": [["you", "rest"]],
+	"healer:n13": [["healer", "ask"]],
+	"healer:n17": [["healer", "rest"]],
+	"healer:n21": [["healer", "ask"]],
+	"healer:n31": [["healer", "rest"]],
+	"healer:n34": [["you", "drink", "leaf"], ["", "burn"]],
+	"healer:n35": [["you", "read", "page"]],
+	"healer:n36": [["you", "drop"]],
+	"clerk_again:n24": [["clerk", "ask"]],
+	"visit:n4": [["thin", "ask"]],
+	"visit:n5": [["thin", "rest"]],
+	"visit:n30": [["thin", "ask"]],
+	"visit:n34": [["thin", "rest"]],
+	"lesson:n1": [["thin", "ask"]],
+	"lesson:n2": [["thin", "rest"]],
 }
 
 const POINTS := {
@@ -156,7 +234,6 @@ const POINTS := {
 
 const AMBIENCE := {
 	"house": [["wind", -23.0]],              # no clock and no fire: hers have both stopped
-	"house_down": [["wind", -27.0]],
 	"street": [["wind", -21.0]],
 	"bar": [["fire", -20.0], ["chatter", -17.0]],
 	"bakery": [["fire", -20.0]],
@@ -165,6 +242,8 @@ const AMBIENCE := {
 	"night_road": [["wind", -18.0], ["leaves", -24.0]],
 	"priest_house": [["fire", -17.0], ["wind", -27.0]],
 	"greenhouse": [["wind", -23.0], ["leaves", -27.0]],
+	"apothecary": [["fire", -21.0], ["clock", -25.0]],
+	"church": [["wind", -26.0]],
 }
 
 var world                            # turned2_world.gd
@@ -196,7 +275,9 @@ func clear() -> void:
 	_mirror_cam = null
 	_glass = null
 	_beasts = []
+	_flocks = []
 	_loops = []
+	_mist = []
 	set_marks([])
 
 func fill(area) -> void:
@@ -205,13 +286,75 @@ func fill(area) -> void:
 	if area.id == "street":
 		if area.spots.has("horse"):
 			_beast("Horse", 2.05, area.spots["horse"][0], area.spots["horse"][1], PackedVector3Array())
-		if area.paths.has("dog"):
+		if area.spots.has("horse2"):                        # the cab's
+			_beast("Horse", 2.05, area.spots["horse2"][0], area.spots["horse2"][1], PackedVector3Array())
+		if area.paths.has("dog") and not world.act2.city.duke_away():
 			_beast("Husky", 0.74, area.paths["dog"][0], 0.0, area.paths["dog"])
-	if world.level > 0:
-		for p in area.smoke:
-			_chimney(p)
+	if area.id == "harbor" and area.spots.has("horse2"):
+		_beast("Horse", 2.05, area.spots["horse2"][0], area.spots["horse2"][1], PackedVector3Array())
+	for i in area.smoke.size():
+		if world.level > 0 or i % 3 == 0:
+			_chimney(area.smoke[i])
+	for q in WATERS.get(area.id, []):
+		for i in [1, 2, 3, 3][world.level]:
+			var sheet := MeshInstance3D.new()
+			var pm := PlaneMesh.new()
+			pm.size = q[1]
+			sheet.mesh = pm
+			var fm := ShaderMaterial.new()
+			fm.shader = Mats.shader(MIST)
+			fm.set_shader_parameter("noise_tex", world.mats.noise)
+			fm.set_shader_parameter("seed", i * 0.37)
+			sheet.material_override = fm
+			sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			sheet.position = q[0] + Vector3(0, i * 0.06 - 0.10, 0)      # (low: the name on the barge stands above it)
+			_here.add_child(sheet)
+			_mist.append([sheet, fm])
+	for q in FLOCKS.get(area.id, []):
+		_flock(q)
 	for q in AMBIENCE.get(area.id, []):
 		_loops.append(TSfx.loop(_here, q[0], q[1]))
+
+var _flocks: Array = []              # [the drawing, its material, at night?]
+static var _wing: ArrayMesh = null
+func _flock(q: Array) -> void:
+	if _wing == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for s in [-1.0, 1.0]:                                # two joints to a wing, so it bends
+			for t in [[Vector3(0, 0, 0.30), Vector3(s * 0.52, 0, 0.26), Vector3(0, 0, -0.22)], [Vector3(s * 0.52, 0, 0.26), Vector3(s * 0.50, 0, -0.10), Vector3(0, 0, -0.22)],
+					[Vector3(s * 0.52, 0, 0.26), Vector3(s, 0, -0.02), Vector3(s * 0.50, 0, -0.10)]]:
+				for p in t:
+					st.add_vertex(p)
+		for t in [[Vector3(-0.09, 0, 0.1), Vector3(0, 0, 0.62), Vector3(0.09, 0, 0.1)], [Vector3(-0.09, 0, 0.1), Vector3(0.09, 0, 0.1), Vector3(0, 0, -0.3)], [Vector3(0, 0, -0.2), Vector3(-0.15, 0, -0.62), Vector3(0.15, 0, -0.62)]]:
+			for p in t:
+				st.add_vertex(p)
+		_wing = st.commit()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _wing
+	mm.instance_count = q[3]
+	for i in q[3]:
+		mm.set_instance_transform(i, Transform3D.IDENTITY)
+	var m := ShaderMaterial.new()
+	m.shader = Mats.shader(FLOCK)
+	var u := {"mid": q[1], "wide": q[2], "size": q[4], "fast": q[5], "flit": 1.0 if q[0] else 0.0, "tone": Vector3(q[6].r, q[6].g, q[6].b)}
+	for k in u:
+		m.set_shader_parameter(k, u[k])
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.custom_aabb = AABB(q[1] - q[2] - Vector3.ONE * 4.0, (q[2] + Vector3.ONE * 4.0) * 2.0)
+	_here.add_child(n)
+	_flocks.append([n, m, q[0]])
+
+func _tick_flocks() -> void:
+	var h: float = world.clock.hour
+	for q in _flocks:
+		q[0].visible = (h > 18.6 or h < 5.4) if q[2] else (h > 6.4 and h < 18.2)
+		if q[0].visible:
+			q[1].set_shader_parameter("clock", fmod(world._t, 3141.0))
 
 # ---------------------------------------------------------------- the golden lights
 
@@ -369,6 +512,12 @@ func _beast_clip(b: Dictionary, want: String) -> void:
 
 func _tick_beasts(dt: float) -> void:
 	for b in _beasts:
+		var on: bool = world.act2.city.seen_from_here((b.node as Node3D).position, 60.0)
+		if on != (b.node as Node3D).visible:
+			b.node.visible = on
+			b.node.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+		if not on and b.path.size() < 2:
+			continue
 		if b.wait > 0.0:
 			b.wait -= dt
 			continue
@@ -396,7 +545,7 @@ static func _meshes(n: Node) -> Array:
 
 func _chimney(p: Vector3) -> void:
 	var c := CPUParticles3D.new()
-	c.amount = 9
+	c.amount = 9 if world.level > 0 else 5
 	c.lifetime = 6.0
 	c.preprocess = 6.0
 	c.direction = Vector3(0.5, 1, 0.1)
@@ -457,11 +606,51 @@ func _tube(r0: float, r1: float, h: float) -> CylinderMesh:
 	c.radial_segments = 20
 	return c
 
+## An open parasol: eight ribs, the silk a little slack between them, a pale edge. It stands on its handle (0 = where the hand is).
+func _parasol(n: Node3D) -> void:
+	const R := 0.50
+	var silk := _mat(Color(0.30, 0.13, 0.20), 0.80)
+	var edge := _mat(Color(0.74, 0.66, 0.54), 0.90)
+	silk.cull_mode = BaseMaterial3D.CULL_DISABLED
+	edge.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var seg := 48
+	var at := func(i: int, r: float) -> Vector3:
+		var a := TAU * i / seg
+		var slack := absf(sin(a * 4.0))
+		var q := r / R
+		return Vector3(cos(a) * r * (1.0 - 0.055 * slack * q), 0.93 - 0.19 * pow(q, 1.8) - 0.018 * slack * q, sin(a) * r * (1.0 - 0.055 * slack * q))
+	for part in [[silk, [0.0, 0.10, 0.20, 0.30, 0.40, 0.465]], [edge, [0.465, 0.50]]]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var rings: Array = part[1]
+		for j in rings.size() - 1:
+			for i in seg:
+				var q := [at.call(i, rings[j]), at.call(i + 1, rings[j]), at.call(i + 1, rings[j + 1]), at.call(i, rings[j + 1])]
+				for t in [0, 1, 2, 0, 2, 3]:
+					st.add_vertex(q[t])
+		st.index()
+		st.generate_normals()
+		_part(n, st.commit(), part[0], Vector3.ZERO)
+	var cane := _mat(Color(0.24, 0.14, 0.08), 0.5)
+	_part(n, _tube(0.0085, 0.0075, 1.30), cane, Vector3(0, 0.33, 0))
+	_part(n, _tube(0.013, 0.011, 0.16), _mat(Color(0.80, 0.76, 0.66), 0.4), Vector3(0, -0.03, 0))
+	_part(n, _tube(0.004, 0.002, 0.05), _mat(Color(0.75, 0.60, 0.32), 0.35, 1.0), Vector3(0, 1.0, 0))
+
+## The lady carries hers over her right shoulder, in the sun and at night.
+func carry_parasol(w) -> void:
+	var n := thing("parasol")
+	n.position = Vector3(-0.17, 1.16, 0.22)
+	n.rotation = Vector3(-0.24, 0.0, 0.05)
+	w.add_child(n)
+	w.who.reach("hand_r", Vector3(-0.17, 1.13, 0.20), 0.01)
+
 ## A small thing to hold: note, matchbox, watch, glass, lamp, page, bundle, garlic, clove, leaf; bandage and bandage_wet go on a forearm.
 func thing(what: String) -> Node3D:
 	var n := Node3D.new()
 	n.name = what.capitalize()
 	match what:
+		"parasol":
+			_parasol(n)
 		"note":
 			var paper := _mat(Color(0.80, 0.73, 0.58), 0.95)
 			var ink := _mat(Color(0.13, 0.10, 0.09), 0.9)
@@ -525,6 +714,11 @@ func thing(what: String) -> Node3D:
 			_part(n, _box(Vector3(0.150, 0.0012, 0.205)), sheet, Vector3(0, 0.05, 0.05))
 			for i in 13:
 				_part(n, _box(Vector3(0.118 - 0.016 * ((i * 7) % 4), 0.0004, 0.0026)), pen, Vector3(-0.004, 0.0509, -0.036 + i * 0.0135))
+		"notebook":                                             # the thin gentleman's, and his pencil
+			_part(n, _box(Vector3(0.085, 0.010, 0.125)), _mat(Color(0.17, 0.10, 0.07), 0.6), Vector3(0, 0.046, 0.04))
+			_part(n, _box(Vector3(0.080, 0.006, 0.120)), _mat(Color(0.82, 0.77, 0.64), 0.95), Vector3(0, 0.053, 0.04))
+			for i in 6:
+				_part(n, _box(Vector3(0.056 - 0.010 * (i % 3), 0.0004, 0.0024)), _mat(Color(0.16, 0.13, 0.12), 0.9), Vector3(-0.003, 0.0563, 0.0 + i * 0.013))
 		"bundle":
 			var rag := _mat(Color(0.55, 0.50, 0.41), 0.98)
 			var lump := SphereMesh.new()
@@ -543,6 +737,34 @@ func thing(what: String) -> Node3D:
 				var a3 := i * TAU / 3.0
 				_part(n, bulb, _mat(Color(0.90, 0.86, 0.79), 0.6), Vector3(cos(a3) * 0.030, 0.088, 0.03 + sin(a3) * 0.030))
 				_part(n, _tube(0.007, 0.003, 0.030), _mat(Color(0.72, 0.64, 0.50), 0.9), Vector3(cos(a3) * 0.030, 0.121, 0.03 + sin(a3) * 0.030))
+		"cutting":                                              # a piece out of the Courier: a picture, two columns, one torn side
+			_cutting(n)
+		"paper":                                                # the Courier in somebody's hand, folded once
+			var page := Node3D.new()
+			page.position = Vector3(0, 0.05, 0.06)
+			page.scale = Vector3(1.75, 1.0, 1.75)
+			n.add_child(page)
+			_cutting(page)
+			_part(page, _box(Vector3(0.150, 0.004, 0.196)), _mat(Color(0.70, 0.66, 0.55), 0.95), Vector3(0.004, -0.004, 0.003), Vector3(0, 0.03, 0))
+		"music":                                                # a leaf for the barrel organ: stiff card, folded like a fan, square holes for notes
+			var card := _mat(Color(0.74, 0.60, 0.38), 0.9)
+			var hole := _mat(Color(0.05, 0.035, 0.025), 1.0)
+			var r2 := RandomNumberGenerator.new()
+			r2.seed = 5
+			for i in 4:
+				var fold := 0.13 if i % 2 == 0 else -0.13
+				_part(n, _box(Vector3(0.094, 0.0022, 0.150)), card, Vector3(-0.138 + i * 0.092, 0.008, 0), Vector3(0, 0, fold))
+				for j in 11:
+					var at := Vector3(-0.138 + i * 0.092 + r2.randf_range(-0.036, 0.036), 0, r2.randf_range(-0.062, 0.062))
+					at.y = 0.0094 + (at.x + 0.138 - i * 0.092) * tan(fold)
+					_part(n, _box(Vector3([0.006, 0.012, 0.020][j % 3], 0.0008, 0.0062)), hole, at, Vector3(0, 0, fold))
+		"watch_gift":                                           # the new one, in his handkerchief: lies on a palm that is held up
+			var linen2 := _mat(Color(0.80, 0.79, 0.76), 0.95)
+			linen2.cull_mode = BaseMaterial3D.CULL_DISABLED
+			_part(n, _cloth(0.094, 0.031), linen2, Vector3(0, 0.004, 0), Vector3(0, 0.55, 0))
+			var w2 := thing("watch")
+			w2.position = Vector3(0, -0.038, -0.030)
+			n.add_child(w2)
 		"clove":
 			var clove := SphereMesh.new()
 			clove.radius = 0.009
@@ -566,6 +788,44 @@ func thing(what: String) -> Node3D:
 			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if world.level == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	return n
 
+## A square of linen that lies flat to `flat` from its middle and hangs in folds beyond it (half as wide as `r`).
+func _cloth(r: float, flat: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const N := 20
+	for i in N + 1:
+		for j in N + 1:
+			var p := Vector3((i / float(N) * 2.0 - 1.0) * r, 0, (j / float(N) * 2.0 - 1.0) * r)
+			var d := Vector2(p.x, p.z).length()
+			var a := atan2(p.z, p.x)
+			var over := maxf(d - flat, 0.0)
+			var fold := sin(a * 7.0 + 0.6) * 0.5 + sin(a * 11.0 + 2.0) * 0.25
+			p *= 1.0 - minf(over * 4.2, 0.36)
+			p.y = -over * (0.62 + 0.30 * fold) + 0.0012 * sin(p.x * 160.0 + p.z * 90.0)
+			st.add_vertex(p)
+	for i in N:
+		for j in N:
+			var q := i * (N + 1) + j
+			for k in [q, q + 1, q + N + 1, q + 1, q + N + 2, q + N + 1]:
+				st.add_index(k)
+	st.generate_normals()
+	return st.commit()
+
+func _cutting(n: Node3D) -> void:
+	var sheet := _mat(Color(0.76, 0.72, 0.61), 0.95)
+	var ink := _mat(Color(0.17, 0.15, 0.14), 0.95)
+	var grey := _mat(Color(0.40, 0.38, 0.34), 0.95)
+	_part(n, _box(Vector3(0.150, 0.0012, 0.190)), sheet, Vector3(0, 0.004, 0), Vector3(0.03, 0, 0.02))
+	for i in 6:                                                 # torn along a ruler, and not quite
+		_part(n, _box(Vector3(0.010 + 0.004 * (i % 3), 0.0011, 0.026)), sheet, Vector3(0.076, 0.0052, -0.080 + i * 0.032), Vector3(0, 0.12 * (i % 2 * 2 - 1), 0))
+	_part(n, _box(Vector3(0.118, 0.0004, 0.010)), ink, Vector3(-0.004, 0.0060, -0.080), Vector3(0.03, 0, 0.02))
+	_part(n, _box(Vector3(0.056, 0.0004, 0.052)), grey, Vector3(-0.036, 0.0062, -0.044), Vector3(0.03, 0, 0.02))
+	_part(n, _box(Vector3(0.030, 0.0005, 0.024)), ink, Vector3(-0.038, 0.0065, -0.040), Vector3(0.03, 0.4, 0.02))
+	for i in 21:
+		var left := i < 8
+		var z := (-0.008 + i * 0.0118) if left else (-0.064 + (i - 8) * 0.0118)
+		_part(n, _box(Vector3(0.054 - 0.012 * float(i % 5 == 4), 0.0004, 0.0032)), ink, Vector3(-0.036 if left else 0.032, 0.0058, z), Vector3(0.03, 0, 0.02))
+
 ## The shopkeeper's oil lamp in his hand (its light is one of turned2_look.gd's, kind "hand").
 func lamp_for(w) -> void:
 	var l := thing("lamp")
@@ -581,7 +841,8 @@ func lamp_for(w) -> void:
 func on_dialogue(scene: String, node: String) -> void:
 	if node == "":
 		_dizzy_to = 0.0
-		for w in [world.player, world.speaker("witness"), world.speaker("shopkeeper"), world.speaker("oldman")]:
+		for id in ["you", "witness", "shopkeeper", "oldman", "healer", "clerk", "thin", "silver", "hurt", "grinder", "flowers", "boy", "thief", "dealer", "lamplighter"]:
+			var w = world.speaker(id)
 			if w != null:
 				_rest(w)
 		return
@@ -634,7 +895,7 @@ func _act(w, act: String, what) -> void:
 			tw.tween_property(w, "position", Vector3(to.x, world.area.ground(to), to.z), 0.9).set_trans(Tween.TRANS_SINE)
 			w.who.reach("hand_r", POINTS.cover, 0.3)
 		"neck":
-			w.who.reach("hand_l", Vector3(0.075, 1.07, 0.11) if world._pose == "sitting" else Vector3(0.105, 1.39, 0.12), 0.6)
+			w.who.touch_self("neck_l", 0.6)
 		"show", "give", "read", "lift":
 			w.who.reach("hand_r", point(w, act), 0.5)
 			if what != null:
@@ -664,7 +925,7 @@ func tick(dt: float) -> void:
 	for m in _marks:
 		var p: Vector3 = m[2] + Vector3(0, 0.03 * sin(world._t * 1.7), 0)
 		m[0].position = p
-		m[0].visible = world.mode in ["play", "transition"]
+		m[0].visible = world.mode in ["play", "transition", "squeeze"]
 		if m[1] != null:
 			m[1].position = p
 			m[1].visible = m[0].visible
@@ -675,9 +936,29 @@ func tick(dt: float) -> void:
 		world.rig.cam.rotate_object_local(Vector3.FORWARD, sin(world._t * 0.9) * 0.05 * dizzy)
 	if _burn > 0.0:
 		world._lens("burn", _burn)
+	_tick_mist()
 	_tick_mirror()
 	_tick_beasts(dt)
 	_tick_far(dt)
+	_tick_flocks()
+
+var _mist: Array = []                # [sheet, its material]
+func _tick_mist() -> void:
+	if _mist.is_empty():
+		return
+	var on: bool = world.area.id != "street" or Market.market_side(world.rig.cam.position)
+	var h: float = world.clock.hour
+	var dawn := clampf(1.0 - absf(h - 6.0) / 1.9, 0.0, 1.0)
+	var dark: float = clampf((h - 17.5) / 2.0, 0.0, 1.0) if h > 12.0 else clampf((7.0 - h) / 1.5, 0.0, 1.0)
+	var k := 0.10 + 0.34 * dark + 0.24 * dawn
+	var e: Environment = world.look.env
+	var c := (e.fog_light_color as Color).lerp(Color(0.72, 0.76, 0.80), 0.22 + 0.10 * dawn).srgb_to_linear() * lerpf(1.0, 0.50, dark * (1.0 - dawn * 0.6))
+	for m in _mist:
+		m[0].visible = on
+		if on:
+			m[1].set_shader_parameter("clock", fmod(world._t, 6280.0))
+			m[1].set_shader_parameter("k", k)
+			m[1].set_shader_parameter("col", Vector3(c.r, c.g, c.b))
 
 ## Now and then something far off.
 func _tick_far(dt: float) -> void:
@@ -688,11 +969,15 @@ func _tick_far(dt: float) -> void:
 	match world.area.id:
 		"greenhouse":
 			TSfx.play(self, "creak", -22.0, randf_range(1.2, 1.5))
+		"church":
+			TSfx.play(self, "creak", -20.0, randf_range(0.5, 0.65))
+		"apothecary":
+			TSfx.play(self, "creak", -27.0, randf_range(1.1, 1.3))
 		"night_road":
 			TSfx.play(self, "owl", -20.0, randf_range(0.92, 1.05))
 		"harbor":
 			TSfx.play(self, "bell_far", -24.0)
-		"house", "house_down":
+		"house":
 			TSfx.play(self, "creak", -26.0, randf_range(0.7, 0.9))
 		"street":
 			if world.clock.intensity() > 0.2:
