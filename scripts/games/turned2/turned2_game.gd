@@ -187,6 +187,7 @@ func _start(how: String) -> void:
 	_discard_world()
 	if how == "new":
 		Save.clear()
+		preload("res://scripts/games/turned2/turned2_plate.gd").forget()
 	Style.asleep(home, true)                     # the Landing's own 3D picture lets go of its memory
 	_make_stage()
 	_wanted = how

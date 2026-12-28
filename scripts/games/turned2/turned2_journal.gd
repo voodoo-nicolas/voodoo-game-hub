@@ -421,7 +421,7 @@ func _draw() -> void:
 	for i in 4:                                       # the leaves under the open ones
 		draw_rect(b.grow_individual((6 - i * 2) * k, 0, (6 - i * 2) * k, (6 - i * 2) * k), PAGE_EDGE.lerp(PAGE, i * 0.25))
 	var mid := b.get_center().x
-	var g := PAGE.darkened(0.42)
+	var g := PAGE.darkened(0.42 if _at != "map" else 0.16)        # (a map is drawn over the fold: it must stay readable)
 	var e := PAGE.darkened(0.10)
 	for s in [-1.0, 1.0]:
 		var out := b.position.x if s < 0 else b.end.x
