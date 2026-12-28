@@ -104,8 +104,8 @@ lights the street on every level, rooms have dark corners and warm pools, and no
   Godot then drops the whole shader (people went white-flat); use locals and copy.
 
 ## The number on the Landing
-A build for the owner says "v4 test 1" on the Landing's bottom line, a published pack "v4": `PACK` and `TRY` in `turned2_carousel.gd`. **First thing for the next build after a publish: `PACK` + 1, `TRY` = 1** (now 4 / 2;
-pack v3 is live since 2026-12-27); every further build before publishing: `TRY` + 1. Forget it and a test build shows the live game's number.
+A build for the owner says "v4 test 1" on the Landing's bottom line, a published pack "v4": `PACK` and `TRY` in `turned2_carousel.gd`. **First thing for the next build after a publish: `PACK` + 1, `TRY` = 1** (now 4 / 5, so the next build is 5 / 1;
+pack v4 is live since 2026-12-28); every further build before publishing: `TRY` + 1. Forget it and a test build shows the live game's number.
 
 ## The lens on Low
 The 3D picture is drawn at 0.42 to 0.70 of the screen and blown up; `LENS` `#define LOW` brings the edges back (`step_` = how large one drawn pixel is, set by
@@ -173,7 +173,9 @@ neckline, `ribbon()` sews collar or frill to the cut edge), `turned2_skins.py`, 
 All the scripts below stop with REFUSED when they find `user://auth_session.json`.
 - `tools/test_turned2.gd` (headless): tuning keys, the rules (same checks as `test_turned.gd`), every chapter starts / saves / resumes, Spanish for every line, the look-away scene with a slow, a good and an idle player. `old` = saves of v3 going on, `name` = the letters in any order, `noon` = the day after, `saved` = Resume in every phase 2 scene;
   `feed` = seen, too late, slow, arrows, the button. `-- base | first | second | gaze | resume | old | name | noon | saved | feed` = only these parts: run two side by side.
-- `tools/test_turned2_city.gd` (headless): the city and phase 3. `-- errands | finds | roam | fight | embrace | resume3`, two side by side, each about a minute.
+- `tools/test_turned2_city.gd` (headless): the city and phase 3. `-- errands | errands2 | finds | finds2 | map | roam | fight | embrace | resume3 | resume4`, two side by side, one to four minutes each.
+  Whoever is looked for at their post may cost days: `_find` lets her take her dose then, or the sun burns her at the next long walk (looked like a bug in Duke's errand, 2026-12-28).
+- **A pack inside the released app**: a script that preloads game files cannot mount the pack first. Make one flat script whose first line is `var _m := ProjectSettings.load_resource_pack(...)` and turn its `preload` into `load`; run it with `--main-pack <released .pck>`. Done for the bot (both roads) and the gamepad test before v4 went out.
 - `tools/test_turned2_folk.gd` (headless): `-- register | town | doors | special | bite | beasts`; the register part takes seconds and finds a changed hour that no longer fits.
 - `tools/turned2_perf.gd -- 0 "why:as it is" "roam@street:market:23.0"` = speed at that place, door and hour. Market on Low, 0.42, PC busy (2026-12-28): 37-60 ms a frame, her street 31-54 in the same run.
 - `tools/turned2_script.py --check`: the game shows exactly the approved words. Without `--check` it writes them from the script into `turned2_text.gd`.
