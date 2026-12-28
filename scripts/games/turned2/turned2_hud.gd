@@ -81,6 +81,7 @@ var _choice_rects: Array = []
 var _black: ColorRect
 var _art: Control                     # the drawing (only redrawn when something changed)
 var _dial: Control                    # the compass (redrawn while the view turns)
+var _beat := Vector2(0, 9.0)          # something ticks near her: how loud, and how long ago (turned2_errands.gd, the crate)
 var _dial_now: Array = []             # what it showed last: the heading and where the goals lie
 var _prompt: Control
 var _journal: Control
@@ -163,6 +164,7 @@ func _on_pad_button(id: String) -> void:
 		"b": b_pressed.emit()
 		"pause": pause_pressed.emit()
 		"info": toggle_menu()
+		"y": toggle_map()
 		"rs": zoomed.emit(0.0)
 
 ## "keys", "touch" or "gamepad": how the player is playing now.
@@ -309,6 +311,20 @@ func toggle_menu() -> void:
 	else:
 		open_menu()
 
+## The map: opens the notebook at it, turns to it, or closes it again.
+func toggle_map() -> void:
+	if not _rv_target["menu"] or not _journal.has_map() or discard_input():
+		return
+	if not menu_open:
+		open_menu("map")
+	elif _journal.on_map():
+		close_menu()
+	else:
+		_journal.show_page("map")
+
+func discard_input() -> bool:
+	return world == null or world.kit_up or world._card_open() or world.mode == "ending"
+
 # ---------------------------------------------------------------- hands
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -374,8 +390,10 @@ func _tap(p: Vector2) -> void:
 					return
 			return
 		a_pressed.emit()
-	elif world.mode in ["prologue", "closeup", "ending", "gaze", "feed"]:
+	elif world.mode in ["prologue", "closeup", "ending", "gaze", "feed", "plate", "still"]:
 		a_pressed.emit()
+	elif _rv["mission"] > 0.5 and Rect2(size.x * 0.5 - _compass_w() * 0.5, _compass_y() - 30.0 * _k(), _compass_w(), 60.0 * _k()).has_point(p):
+		toggle_map()
 	elif _prompt.visible and Rect2(_prompt.position - Vector2(120, 44) * _k(), Vector2(240, 88) * _k()).has_point(p):
 		a_pressed.emit()
 
@@ -631,7 +649,7 @@ func _draw_corner(k: float, m: Vector4) -> void:
 	var x := size.x - m.z - 6 * k
 	var y := m.y + 18 * k
 	if keys:
-		for q in [["Esc", 1.0], ["Tab", _rv["menu"]]]:
+		for q in [["Esc", 1.0], ["Tab", _rv["menu"]], ["M", _rv["menu"] if _journal.has_map() else 0.0]]:
 			if q[1] <= 0.0:
 				continue
 			var kf := _fs(16)
@@ -696,9 +714,19 @@ func _tick_compass() -> void:
 		now.append(snapped(p - world.player.position, Vector3(0.05, 0.5, 0.05)))
 	for p in world.side_points():
 		now.append(snapped(p - world.player.position, Vector3(0.05, 0.5, 0.05)))
+	if _beat.y < 0.9:
+		_beat.y += get_process_delta_time()
+		now.append(snappedf(_beat.y, 0.02))
 	if now != _dial_now or now.size() > 4 and Engine.get_process_frames() % 3 == 0:         # (the mark breathes)
 		_dial_now = now
 		_dial.queue_redraw()
+
+## A ring runs out from under the compass, wider and brighter the nearer she is to what ticks.
+func beat(loud: float) -> void:
+	_beat = Vector2(loud, 0.0)
+
+func _compass_y() -> float:
+	return _safe().y + (112.0 if size.y > size.x else 20.0) * _k()
 
 func _draw_compass() -> void:
 	if world == null or world.rig == null or _dial_now.is_empty():
@@ -707,7 +735,7 @@ func _draw_compass() -> void:
 	var m := _safe()
 	var a: float = _rv["mission"]
 	var w := _compass_w()
-	var c := Vector2(size.x * 0.5, m.y + (112.0 if size.y > size.x else 20.0) * k)
+	var c := Vector2(size.x * 0.5, _compass_y())
 	var hh := 15.5 * k
 	var half := w * 0.5 - 14.0 * k
 	_glow_strip(_dial, Rect2(c.x - w * 0.5 - 30 * k, c.y - hh, w + 60 * k, hh * 2.0), 0.74 * a)
@@ -739,6 +767,11 @@ func _draw_compass() -> void:
 	if ticks.size() > 1:
 		_dial.draw_multiline(ticks, Color(PAPER, 0.5 * a), 1.3 * k)
 	_dial.draw_colored_polygon(PackedVector2Array([Vector2(c.x - 4.5 * k, c.y + hh + 6 * k), Vector2(c.x + 4.5 * k, c.y + hh + 6 * k), Vector2(c.x, c.y + hh - 1 * k)]), Color(PAPER, 0.8 * a))
+	if _beat.y < 0.9:
+		var u := _beat.y / 0.9
+		var at := Vector2(c.x, c.y + hh + 24 * k)
+		_dial.draw_circle(at, lerpf(3.0, 7.0, _beat.x) * k * (1.2 - 0.5 * u), Color(SILVER.lightened(0.3), (0.35 + 0.65 * _beat.x) * a))
+		_dial.draw_arc(at, (6.0 + (10.0 + 34.0 * _beat.x) * u) * k, 0.0, TAU, 28, Color(SILVER.lightened(0.3), (1.0 - u) * (0.30 + 0.70 * _beat.x) * a), 2.2 * k, true)
 	for p in world.side_points():                                   # the errands: silver, small, and they do not beat
 		var d: Vector3 = p - world.player.position
 		var far := Vector2(d.x, d.z).length()

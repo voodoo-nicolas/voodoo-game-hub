@@ -9,9 +9,9 @@ const TITLE := "Turned"
 const GOAL := "1900. You wake up thirsty, with two marks on your neck. Find out what happened, and stay out of the sun."
 const HOW := [
 	"Hold the phone sideways. The stick (lower left) walks; hold the Run button to run. Drag anywhere else to turn the view, two fingers bring it nearer or further. A says what it does: Examine, Read, Take, Talk, Go in.",
-	"On a computer: WASD or the arrows walk, Shift held down runs, the mouse turns the view and its wheel brings it nearer, E does what the sign says, C sneaks, Tab opens the notebook, Esc pauses. A gamepad works too: hold X to run.",
+	"On a computer: WASD or the arrows walk, Shift held down runs, the mouse turns the view and its wheel brings it nearer, E does what the sign says, C sneaks, Tab opens the notebook, M the map, Esc pauses. A gamepad works too: hold X to run, Y opens the map.",
 	"At first only A works. Follow what it says; the rest comes when you are ready to walk.",
-	"A golden light marks what you are looking for, and the line at the top says what it is. The compass shows which way: walk towards the gold mark.",
+	"A golden light marks what you are looking for, and the line at the top says what it is. The compass shows which way: walk towards the gold mark. Tap the compass (M on a computer) to see the map of the city.",
 	"Search the bedroom for clues. Each one goes in the notebook. Look at yourself in the bathroom mirror.",
 	"Outside, the sun burns you: your Health (red bar) drops. Stand in the shade of an awning, a tree or a wall and it slowly comes back.",
 	"If Health runs out you wake in the nearest shade with half your Health back and a quarter of your Blood gone.",

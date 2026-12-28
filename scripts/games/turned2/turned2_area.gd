@@ -71,6 +71,7 @@ func single(n: String, at: Vector3, yaw: float = 0.0) -> Array:
 
 func finish(mats: Mats, sign_font: Font, far: float = 0.0) -> void:
 	name = "Area_" + id
+	_mats = mats
 	tris = b.tris
 	b.finish(self, mats.by_kind, far)
 	for c in get_children():
@@ -107,11 +108,41 @@ func finish(mats: Mats, sign_font: Font, far: float = 0.0) -> void:
 	b = null
 	k = null
 
+var _mats: Mats = null
+var _gilt := {}                      # colour -> the material of raised letters
 func _write(on: Node3D, kit, sign_font: Font) -> void:
+	var bold := FontVariation.new()
+	bold.base_font = sign_font
+	bold.variation_embolden = 0.55
 	for s in kit.signs:
+		if float(s.size) >= 0.18 and _mats != null:              # over a shop: letters of wood, gilt, raised from the board
+			var t := TextMesh.new()
+			t.text = tr(s.text)
+			t.font = bold
+			t.font_size = 32
+			t.pixel_size = float(s.size) * 1.22 / 32.0
+			t.depth = float(s.size) * 0.09
+			t.curve_step = 1.6
+			var c: Color = s.color
+			if not _gilt.has(c):
+				_gilt[c] = _mats.make(Mats.SIGN)
+				_gilt[c].set_shader_parameter("paint", c)
+			t.material = _gilt[c]
+			var mi := MeshInstance3D.new()
+			mi.mesh = t
+			mi.transform = s.xf
+			mi.layers = Mats.Air.LAYER
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = 70.0
+			on.add_child(mi)
+			var gr: String = s.get("group", "")
+			if gr != "":
+				_groups[gr] = _groups.get(gr, []) + [mi]
+				_shown[gr] = true
+			continue
 		var l := Label3D.new()
 		l.text = tr(s.text)
-		l.font = sign_font
+		l.font = bold
 		l.font_size = 96
 		l.pixel_size = float(s.size) / 96.0
 		l.modulate = s.color

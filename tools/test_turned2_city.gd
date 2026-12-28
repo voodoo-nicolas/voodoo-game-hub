@@ -2,10 +2,12 @@ extends "res://tools/test_turned2.gd"
 
 ## Headless test for Turned (3D), the city and phase 3 (turned2_city.gd, turned2_act4.gd): the market's gate and people, the five errands,
 ## every find, the notebook's page, the cab, the bed, and phase 3 on both roads with a Resume in the middle of every scene.
-##   -- errands | finds | roam | fight | embrace | resume3: only these parts (they can run at the same time); none = all
+##   -- errands | errands2 | finds | finds2 | map | resume4 | roam | fight | embrace | resume3: only these parts (they can run at the same time); none = all
 ##   APPDATA=<empty folder> godot --headless --path . --audio-driver Dummy --script res://tools/test_turned2_city.gd
 
 const City = preload("res://scripts/games/turned2/turned2_city.gd")
+const Finds = preload("res://scripts/games/turned2/turned2_finds.gd")
+const MapView = preload("res://scripts/games/turned2/turned2_map.gd")
 
 func _part(p: String) -> bool:
 	return parts.is_empty() or p in parts
@@ -20,7 +22,7 @@ func _test_chapters() -> void:
 	world.sync_load = true
 	game.set_process(false)
 	world.set_process(false)
-	for q in [["errands", _test_errands], ["finds", _test_finds], ["roam", _test_roam], ["fight", _test_fight], ["embrace", _test_embrace], ["resume3", _test_resume3]]:
+	for q in [["errands", _test_errands], ["errands2", _test_errands2], ["finds", _test_finds], ["finds2", _test_finds2], ["map", _test_map], ["resume4", _test_resume4], ["roam", _test_roam], ["fight", _test_fight], ["embrace", _test_embrace], ["resume3", _test_resume3]]:
 		if _part(q[0]):
 			await q[1].call()
 			print("  %s done at %d s" % [q[0], Time.get_ticks_msec() / 1000])
@@ -205,12 +207,308 @@ func _test_errands() -> void:
 	world.hud.set_revealed("menu", true)
 	world.hud.open_menu("city")
 	var j = world.hud._journal
-	check(j._city and j._other.visible, "the notebook opens on the city's page")
-	j.show_city(-1)
-	check(not j._city, "and turns back to the story")
+	check(j._at == "city" and j._tabs.story.visible, "the notebook opens on the city's page")
+	j.show_page("story")
+	check(j._at == "story", "and turns back to the story")
 	world.hud.close_menu()
 
+# ---------------------------------------------------------------- the errands 6 to 11 (turned2_errands.gd)
+
+## A close look at a moth or a soldier: it ends by itself, or with A.
+func _end_still(what: String) -> void:
+	check(world.mode == "still", "%s: the view goes up to it (%s)" % [what, world.mode])
+	await _some(0.9)
+	world.press_a()
+	_step()
+	check(world.mode == "play", "%s: and back again (%s)" % [what, world.mode])
+	world.act2.city._lines = []
+	world.hud.clear_caption()
+
+func _talk_ways(scene: String, ways: Dictionary) -> void:
+	check(world.mode == "dialogue" and world.dlg.scene_id == scene, "%s is being said (%s)" % [scene, world.mode])
+	var n := 0
+	while world.mode == "dialogue" and n < 80:
+		n += 1
+		if str(world.dlg.view().get("kind", "")) == "choice":
+			world.hud.dialogue_skip()
+			world._on_dialogue_option(int(ways.get(world.dlg.node_id, 0)))
+			_step()
+		else:
+			_press(1)
+
+func _test_errands2() -> void:
+	# the regiment
+	await _market(11.0)
+	var e = world.engine
+	var city = world.act2.city
+	var er = city.errands
+	var ids := _npc_ids()
+	for id in ["toymaker", "photographer", "mourner", "manager", "watchman"]:
+		check(id in ids, "%s has a place in the street (%s)" % [id, str(ids)])
+	await _use("npc:toymaker")
+	_hear("q_soldiers")
+	check(e.quest("soldiers") == "go" and city.points().size() == 1, "soldiers: she looks for them (%s, %s)" % [e.quest("soldiers"), str(city.points())])
+	for k in Finds.SOLDIERS:
+		if Finds.SOLDIERS[k][0] != world.area.id:
+			await _go(Finds.SOLDIERS[k][0], "from_city")
+		if await _use("soldier:" + str(k)):
+			await _end_still(str(k))
+	check(e.found_of("soldier") == 9 and e.quest("soldiers") == "then", "soldiers: all nine (%d, %s)" % [e.found_of("soldier"), e.quest("soldiers")])
+	await _go("street", "market")
+	await _use("npc:toymaker")
+	_hear("q_soldiers_back")
+	check(e.quest("soldiers") == "done" and (e.has_flag("kept_drummer") or e.has_flag("kept_bent")) and er._row.size() == 9, "soldiers: home, and one is hers (%d on the table)" % er._row.size())
+	# the plates
+	await _use("npc:photographer")
+	_hear("q_plates")
+	check(e.quest("plates") == "go" and not er._tripod.visible, "plates: she has his camera")
+	for k in Finds.PLATES:
+		await _use("plate_" + str(k))
+		check(world.mode == "plate" and er.plate.on and not er.plate.ready_, "plate %s: under the cloth (%s)" % [k, world.mode])
+		await _some(2.0)
+		check(world.hud.a_label == "away", "plate %s: she may leave it (%s)" % [k, world.hud.a_label])
+		world.press_a()
+		check(world.mode == "play" and not e.has_flag("plate_" + str(k)), "plate %s: left" % k)
+		_step()
+		await _use("plate_" + str(k))
+		er.plate.turn(er.plate.away())
+		_step()
+		check(er.plate.ready_, "plate %s: it stands on the cross (%s)" % [k, str(er.plate.away())])
+		world.press_a()
+		await _some(3.0)
+		check(er.plate.left > 0.0, "plate %s: the shutter is open" % k)
+		world.rig.look_by(Vector2(0.06, 0.0))
+		_step()
+		check(er.plate.left < 0.0 and not e.has_flag("plate_" + str(k)), "plate %s: she moved, so it is not taken" % k)
+		await _some(0.5)
+		er.plate.turn(er.plate.away())
+		_step()
+		world.press_a()
+		await _some(9.2)
+		check(e.has_flag("plate_" + str(k)) and world.mode == "play", "plate %s: taken (%s)" % [k, world.mode])
+	check(e.quest("plates") == "then", "plates: all three (%s)" % e.quest("plates"))
+	await _go("street", "market")
+	await _use("npc:photographer")
+	_hear("q_plates_back")
+	check(e.quest("plates") == "done" and e.has_flag("portrait") and er._tripod.visible, "plates: done, and he has taken hers")
+	# the widow's stone
+	world.player.put(world.area.spots["mourner"][0] + Vector3(-1.4, 0, 1.0), 0.0)
+	await _some(1.0)
+	await _use("stone_ship")
+	check(e.quest("stone") == "" and world.mode == "play", "stone: without her there is nothing to look for")
+	await _some(0.5)
+	await _use("npc:mourner")
+	_hear("q_stone")
+	check(e.quest("stone") == "go", "stone: she looks for it")
+	await _use("stone_lamb")
+	check(world.mode == "play" and world.hud.caption_busy(), "stone: the lamb is not asked about")
+	world.hud.clear_caption()
+	for k in ["anchor", "ship", "column"]:
+		await _use("stone_" + k)
+		_talk_ways("q_stone_" + k, {"c1": 0})
+		check(e.quest("stone") == "go" and world.speaker("mourner").position.distance_to(Vector3(Finds.STONES[k], 0, -17.0)) < 1.6, "stone: %s: she comes, and it is not his" % k)
+	await _use("stone_hands")
+	_talk_ways("q_stone_hands", {"c1": 0})
+	check(e.quest("stone") == "done" and world.mode == "play", "stone: found (%s)" % e.quest("stone"))
+	# the prompter, right and wrong
+	for way in [0, 1]:
+		await _market(21.0)
+		e = world.engine
+		city = world.act2.city
+		er = city.errands
+		world.player.put(world.area.spots["manager"][0] + Vector3(1.6, 0, 0.8), 0.0)
+		await _some(1.0)
+		await _use("npc:manager")
+		var all := _npc_ids().size()
+		_press(4)
+		check(world.dlg.node_id == "c1", "prompter: he asks whether she is ready (%s)" % world.dlg.node_id)
+		world.hud.dialogue_skip()
+		world._on_dialogue_option(0)
+		_step()
+		check(er.on_stage and world.speaker("harrow") != null and world.speaker("lady") != null and world.speaker("locksmith") != null, "prompter: the curtain is up")
+		_talk_ways("q_prompter", {"c2": way, "c3": way, "c4": way})
+		check(e.quest_done("prompter") and "page:last" in e.found, "prompter, way %d: %s, and the last page" % [way, e.quest("prompter")])
+		check(not er.on_stage and _npc_ids().size() == all and world.speaker("harrow") == null, "prompter: the curtain is down")
+	# the crate
+	for way in [0, 1]:
+		await _market(21.5)
+		e = world.engine
+		city = world.act2.city
+		er = city.errands
+		e.set_flag("part3_over")
+		await _go("harbor", "from_cab")
+		await _some(0.6)
+		check(world.speaker("docker") != null and world.speaker("docker").visible, "crate: he is on the quay after dark")
+		await _use("npc:docker")
+		_hear("q_crate")
+		check(e.quest("crate") == "go", "crate: she listens")
+		await _use("crate_oranges")
+		await _some(0.4)
+		var quiet: float = er.heard
+		await _use("crate_wool")
+		await _some(0.4)
+		check(er.heard > quiet and quiet > 0.0, "crate: louder where it is nearer (%.2f, %.2f)" % [quiet, er.heard])
+		await _use("crate_ticks")
+		_talk_ways("q_crate_ticks", {"c1": way})
+		await _some(0.4)
+		check(e.quest("crate") == "done" and not world.area.things["crate_ticks"].visible and er._bird == null, "crate, way %d: done, and it is gone" % way)
+	# the moths
+	await _market(22.0)
+	e = world.engine
+	world.player.put(world.area.spots["watchman"][0] + Vector3(0.4, 0, -1.8), 0.0)
+	await _some(1.0)
+	await _use("npc:watchman")
+	_hear("q_moths")
+	for k in Finds.MOTHS:
+		if Finds.MOTHS[k][0] != world.area.id:
+			await _go(Finds.MOTHS[k][0], "from_city")
+		if await _use("moth:" + str(k)):
+			await _end_still(str(k))
+			check(world.act2.city.errands._moths["moth:" + str(k)].fly > 0.0, "%s flies up" % k)
+		if world.area.id == "harbor":
+			await _go("street", "market")
+	check(e.quest("moths") == "then", "moths: all eight (%d, %s)" % [e.found_of("moth"), e.quest("moths")])
+	world.player.put(world.area.spots["watchman"][0] + Vector3(0.4, 0, -1.8), 0.0)
+	await _some(1.0)
+	await _use("npc:watchman")
+	_hear("q_moths_back")
+	check(e.quest("moths") == "done", "moths: done")
+
 # ---------------------------------------------------------------- the finds
+
+## The pages, and that by day no moth is there; every find has words, a place, and a quarter on the map.
+func _test_finds2() -> void:
+	check(Text.PAGES.size() == 10 and Text.MOTHS.size() == 8 and Text.SOLDIERS.size() == 9 and City.all_finds() == 54, "ten pages, eight moths, nine soldiers: %d finds" % City.all_finds())
+	for q in [[Finds.PAGES, Text.PAGES, 9], [Finds.MOTHS, Text.MOTHS, 8], [Finds.SOLDIERS, Text.SOLDIERS, 9]]:
+		check(q[0].size() == q[2], "%d places for them" % q[0].size())
+		for k in q[0]:
+			check(q[1].has(k), "%s has words" % k)
+	await _market(11.0)
+	var e = world.engine
+	check(world.act2.city.hidden("moth:hawk") == 1, "no moth by day")
+	for place in [["street", "market"], ["harbor", "from_city"]]:
+		await _go(place[0], place[1])
+		for k in Finds.PAGES:
+			if Finds.PAGES[k][0] == place[0]:
+				await _use("page:" + str(k))
+				check(("page:" + str(k)) in e.found, "page %s is found" % k)
+				world.act2.city._lines = []
+				world.hud.clear_caption()
+	check(e.found_of("page") == 9, "nine pages lie about, the tenth is the stage manager's (%d)" % e.found_of("page"))
+	# all of it hangs in her bedroom
+	for id in City.lie():
+		e.add_found(id)
+	for f in ["plate_tower", "plate_barge", "plate_church", "portrait", "kept_bent"]:
+		e.set_flag(f)
+	e.set_quest("plates", "done")
+	e.set_quest("soldiers", "done")
+	var bare := 0
+	await _go("house", "bedside")
+	await _some(0.5)
+	bare = world.extras._here.get_child_count()
+	check(bare >= 45 and e.has_flag("shelf_seen"), "her bedroom has filled up: %d things" % bare)
+	# asked only after she had them all: he gets them at once
+	await _start("roam")
+	world.clock.hour = 11.0
+	for k in Finds.SOLDIERS:
+		world.engine.add_found("soldier:" + str(k))
+	await _go("street", "market")
+	await _use("npc:toymaker")
+	_hear("q_soldiers")
+	check(world.engine.quest("soldiers") == "then", "soldiers: found before he asked (%s)" % world.engine.quest("soldiers"))
+
+# ---------------------------------------------------------------- the map
+
+func _test_map() -> void:
+	var py := FileAccess.get_file_as_string("res://tools/turned2_map.py")
+	var num := func(p: String) -> Array:
+		var r := RegEx.create_from_string(p).search(py)
+		return [] if r == null else Array(r.strings).slice(1).map(func(s): return float(s))
+	check(num.call("SIZE\\s*=\\s*\\((\\d+), ?(\\d+)\\)") == [MapView.SHEET.x, MapView.SHEET.y], "the sheet is as big as the picture's")
+	check(num.call("SCALE\\s*=\\s*([\\d.]+)") == [MapView.SCALE], "the scale is the picture's")
+	for f in MapView.FRAMES:
+		var q: Array = num.call("[\"']%s[\"']: ?\\(\\((-?[\\d.]+), ?(-?[\\d.]+), ?-?[\\d.]+, ?-?[\\d.]+\\), ?\\((\\d+), ?(\\d+)\\)\\)" % f)
+		check(q == [MapView.FRAMES[f][0].x, MapView.FRAMES[f][0].y, MapView.FRAMES[f][1].x, MapView.FRAMES[f][1].y], "%s lies where the picture has it (%s)" % [f, str(q)])
+	check(ResourceLoader.exists(MapView.PIC), "the picture is there")
+	await _market(11.0)
+	var city = world.act2.city
+	var sum := Vector2i.ZERO
+	for q in MapView.QUARTERS:
+		var n: Vector2i = city.found_in(q)
+		check(n.y > 0 and Text.MAP.has(q), "%s: %d things to find, and a name" % [q, n.y])
+		sum += n
+	check(sum.y == City.all_finds(), "the quarters have all %d finds between them (%d)" % [City.all_finds(), sum.y])
+	for h in MapView.HOUSES:
+		check(Text.MAP.has(h), "%s has a name on the map" % h)
+	for k in Finds.WHERE:
+		var at: Array = Finds.WHERE[k]
+		if at[0] == "street" and (world.area.spots.has(k) or not world.area.interact(k).is_empty()):
+			var there: Vector3 = world.area.spots[k][0] if world.area.spots.has(k) else world.area.interact(k).pos
+			check(Vector2(there.x - at[1].x, there.z - at[1].z).length() < 0.6, "%s stands where the map has it (%s, %s)" % [k, str(there), str(at[1])])
+	# what the story asks for has a place on the map in every room
+	for m in Text.MISSIONS:
+		if not m in ["", "priest_in", "road", "dawn_gate"] and MapView.GOAL_AT.has(m):
+			var g = MapView.GOAL_AT[m]
+			check(g is Array or MapView.HOUSES.has(g), "goal %s: a house or a point (%s)" % [m, str(g)])
+	var j = world.hud._journal
+	world.engine.set_quest("letters", "go")
+	for id in [["street", "market"], ["harbor", "from_city"], ["house", "bedside"], ["bakery", ""], ["church", ""]]:
+		if id[1] == "":
+			world.engine.set_flag("been_" + id[0])
+			continue
+		await _go(id[0], id[1])
+		world.hud.set_revealed("menu", true)
+		world.hud.toggle_map()
+		check(j.on_map(), "%s: M opens the map" % id[0])
+		check(j._map.her()[0] in MapView.FRAMES, "%s: she stands on it (%s)" % [id[0], str(j._map.her())])
+		j._map.toggle()
+		check(j._map._to > 1.5, "%s: it comes nearer" % id[0])
+		j._map.toggle()
+		check(j._map._to == 1.0, "%s: and goes back" % id[0])
+		world.hud.toggle_map()
+		check(not j.visible, "%s: M shuts it" % id[0])
+	check(city.on_map().size() >= 3, "marks on the map (%d)" % city.on_map().size())
+
+# ---------------------------------------------------------------- a Resume in the middle of the new scenes
+
+func _test_resume4() -> void:
+	for q in [["q_soldiers_back", "street", "market", 11.0, 3, 0], ["q_plates_back", "street", "market", 11.0, 6, 0], ["q_stone_hands", "street", "from_church", 11.0, 5, 0], ["q_prompter", "street", "market", 21.5, 7, 0],
+			["q_prompter", "street", "market", 21.5, 14, 1], ["q_crate_ticks", "harbor", "from_cab", 21.5, 3, 0], ["q_crate_ticks", "harbor", "from_cab", 21.5, 4, 1], ["q_moths_back", "street", "market", 22.0, 3, 0]]:
+		await _start("roam")
+		world.engine.set_flag("part3_over")
+		world.clock.hour = q[3]
+		var quest: String = {"q_soldiers_back": "soldiers", "q_plates_back": "plates", "q_stone_hands": "stone", "q_crate_ticks": "crate", "q_moths_back": "moths"}.get(q[0], "")
+		if quest != "":
+			world.engine.set_quest(quest, "then" if q[0].ends_with("_back") else "go")
+		await _go(q[1], q[2])
+		await _some(0.6)
+		check(world.start_dialogue(q[0]), "%s begins" % q[0])
+		var n := 0
+		while n < int(q[4]) and world.mode == "dialogue":
+			n += 1
+			if str(world.dlg.view().get("kind", "")) == "choice":
+				world.hud.dialogue_skip()
+				world._on_dialogue_option(int(q[5]))
+				_step()
+			else:
+				_press(1)
+		var line: String = world.dlg.node_id
+		check(world.mode == "dialogue" and world.dlg.scene_id == q[0], "%s: still talking after %d lines" % [q[0], n])
+		world.save_game()
+		var npcs := _npc_ids()
+		var stage: bool = world.act2.city.errands.on_stage
+		check(world.resume(), "%s: resumes at line %s" % [q[0], line])
+		check(world.mode == "dialogue" and world.dlg.scene_id == q[0] and world.dlg.node_id == line, "%s: the same line after Resume (%s, %s)" % [q[0], line, world.dlg.node_id])
+		check(world.act2.city.errands.on_stage == stage, "%s, line %s: the stage is as it was (%s)" % [q[0], line, str(stage)])
+		var again := _npc_ids()
+		for id in npcs:
+			check(id == "" or id in again, "%s, line %s: %s is there again after Resume (%s)" % [q[0], line, id, str(again)])
+		for id in again:
+			check(id == "" or id in npcs, "%s, line %s: nobody new after Resume: %s" % [q[0], line, id])
+		_talk_ways(q[0], {})
+		check(world.mode == "play" and not world.act2.city.errands.on_stage, "%s: and it ends as it should (%s)" % [q[0], world.mode])
+
+# ---------------------------------------------------------------- the first finds
 
 func _test_finds() -> void:
 	check(Text.PRESSED.size() == 12 and Text.CUTTINGS.size() == 8, "twelve flowers and eight cuttings have their words")

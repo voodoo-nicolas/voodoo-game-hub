@@ -21,6 +21,7 @@ const HudScript = preload("res://scripts/games/turned2/turned2_hud.gd")
 const Inset = preload("res://scripts/games/turned2/turned2_inset.gd")
 const CardViewScript = preload("res://scripts/games/turned2/turned2_card_view.gd")
 const Look = preload("res://scripts/games/turned2/turned2_look.gd")
+const Glow = preload("res://scripts/games/turned2/turned2_glow.gd")
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 const Style = preload("res://scripts/games/turned2/turned2_carousel.gd")
 const Text = preload("res://scripts/games/turned2/turned2_text.gd")
@@ -41,6 +42,7 @@ var inset: Control = null             # the microscope and the name (turned2_ins
 var _holder: Control = null
 var _box: SubViewportContainer = null
 var _view: SubViewport = null
+var _glow = null                   # turned2_glow.gd, level Low only
 var _kit_was_up := true
 var _reader: Thread = null
 var _no_pictures := false           # the file is missing or broken: play goes on with plain surfaces, never waits for ever
@@ -215,6 +217,11 @@ func _make_stage() -> void:
 	_calm = 3.0
 	_view.audio_listener_enable_3d = true
 	_box.add_child(_view)
+	_glow = null
+	if level == 0 and DisplayServer.get_name() != "headless":
+		_glow = Glow.new()
+		_holder.add_child(_glow)
+		_glow.of(_view, lens)
 	inset = Inset.new()
 	_holder.add_child(inset)                     # over the world, under the HUD
 	hud = HudScript.new()
@@ -272,6 +279,8 @@ func _fit_world() -> void:
 	if vis.y > 0.0 and win.y > 0.0:
 		k = clampf(win.y / vis.y, 0.5, 4.0)
 	_view.size = Vector2i((units * k).round())
+	if _glow != null and is_instance_valid(_glow):
+		_glow.fit(_view.size)
 	_box.scale = Vector2(1.0 / k, 1.0 / k)
 	_box.position = Vector2.ZERO
 	_box.size = units * k
@@ -444,6 +453,14 @@ func review_city() -> void:
 	for f in ["flower:ivy", "flower:violet", "cutting:airship", "cutting:pavement", "cat:1", "cat:3"]:
 		world.engine.add_found(f)
 	hud.open_menu("city")
+
+## The notebook's map, with the same errands on it.
+func review_map() -> void:
+	review_city()
+	hud.close_menu()
+	world.engine.set_quest("soldiers", "go")
+	world.engine.set_flag("part3_over")
+	hud.open_menu("map")
 
 ## The first lesson, and in it the view while she feeds (one button on it).
 func review_lesson() -> void:

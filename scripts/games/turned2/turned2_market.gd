@@ -215,6 +215,18 @@ func _oriel(x: float, y: float, w: float, paint: Color) -> void:
 		var up := Vector3.UP
 		b.quad(p + up * y, q + up * y, q + up * (y + 0.62), p + up * (y + 0.62))
 		b.quad(p + up * (y + h - 0.30), q + up * (y + h - 0.30), q + up * (y + h), p + up * (y + h))
+		var along := (q - p).normalized()
+		var outw := Vector3(-along.z, 0, along.x) * (1.0 if Vector3(-along.z, 0, along.x).z >= 0.0 else -1.0)
+		var turn := Basis(along, up, along.cross(up))
+		var ln := p.distance_to(q)
+		var np := 3 if i == 1 else 1                          # raised panels under the glass, a moulding above and below it
+		b.use("paintwood", paint.lightened(0.10))
+		for j in np:
+			b.box(p.lerp(q, (j + 0.5) / np) + up * (y + 0.31) + outw * 0.012, Vector3(ln / np - 0.20, 0.36, 0.045), 0.02, turn)
+		b.use("paintwood", paint.darkened(0.45))
+		for hh in [0.03, 0.62, h - 0.30, h - 0.02]:
+			b.box((p + q) * 0.5 + up * (y + hh) + outw * 0.03, Vector3(ln + 0.04, 0.055, 0.09), 0.012, turn)
+		b.use("paintwood", paint.darkened(0.25))
 	for i in 4:
 		b.box(Vector3(x + c[i].x, y + h * 0.5, c[i].y), Vector3(0.09, h, 0.09), 0.012)
 	for i in 3:

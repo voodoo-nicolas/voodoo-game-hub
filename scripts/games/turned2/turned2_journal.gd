@@ -1,14 +1,16 @@
 extends Control
 
 ## Turned (3D): her notebook, open over the world. Left page: what to do now and what she carries. Right page:
-## what she has found out, the newest first. No tabs and nothing scrolls: what does not fit is on the next leaf
-## (‹ › under the page, a swipe, the wheel, ← →).
+## what she has found out, the newest first. Two more double pages: the city (errands and finds) and the map
+## (turned2_map.gd). Nothing scrolls: what does not fit is on the next leaf (‹ › under the page, a swipe, the wheel, ← →).
 
 const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
 const Text = preload("res://scripts/games/turned2/turned2_text.gd")
 const SceneText = preload("res://scripts/games/turned2/turned2_scene_text.gd")
 const Cards = preload("res://scripts/games/turned2/turned2_cards.gd")
 const City = preload("res://scripts/games/turned2/turned2_city.gd")
+const MapView = preload("res://scripts/games/turned2/turned2_map.gd")
+const Plate = preload("res://scripts/games/turned2/turned2_plate.gd")
 const TSfx = preload("res://scripts/games/turned2/turned2_sfx.gd")
 
 const PAGE := Color("d9c9a6")
@@ -23,8 +25,9 @@ var _right: Control
 var _turn := {}                       # page -> its "‹ 1 / 3 ›" row
 var _held := Vector2.INF
 var _close: Button
-var _other: Button                    # to the other double page: the story, or the city (errands and finds)
-var _city := false
+var _tabs := {}                       # "story", "city" (errands and finds), "map" -> its button over the book
+var _at := "story"                    # the double page that is open
+var _map: Control
 var _t := 0.0
 
 func _ready() -> void:
@@ -40,14 +43,17 @@ func _ready() -> void:
 	for s in ["font_color", "font_hover_color", "font_pressed_color"]:
 		_close.add_theme_color_override(s, Color("d9a860"))
 	add_child(_close)
-	_other = Button.new()
-	_other.flat = true
-	_other.focus_mode = Control.FOCUS_NONE
-	_other.alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_other.pressed.connect(show_city.bind(-1))
-	for s in ["font_color", "font_hover_color", "font_pressed_color"]:
-		_other.add_theme_color_override(s, Color("d9a860"))
-	add_child(_other)
+	_map = MapView.new()
+	_map.hud = hud
+	_map.visible = false
+	add_child(_map)
+	for id in ["story", "city", "map"]:
+		var t := Button.new()
+		t.flat = true
+		t.focus_mode = Control.FOCUS_NONE
+		t.pressed.connect(show_page.bind(id))
+		add_child(t)
+		_tabs[id] = t
 	resized.connect(_lay_out)
 
 func _page() -> Control:
@@ -151,15 +157,27 @@ func _gui_input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
+	if on_map():
+		for a in [["ui_left", Vector2.LEFT], ["ui_right", Vector2.RIGHT], ["ui_up", Vector2.UP], ["ui_down", Vector2.DOWN]]:
+			if event.is_action_pressed(a[0], true):
+				_map.nudge(a[1])
+				get_viewport().set_input_as_handled()
+				return
+		if event.is_action_pressed("ui_accept") or event.is_action_pressed("tn_a"):
+			_map.toggle()
+			get_viewport().set_input_as_handled()
+		return
 	for a in [["ui_left", -1], ["ui_right", 1], ["ui_page_up", -1], ["ui_page_down", 1]]:
 		if event.is_action_pressed(a[0]):
 			turn(_right if (_right.get_meta("starts") as Array).size() > 1 else _left, a[1])
 			get_viewport().set_input_as_handled()
 			return
 
-## Turns to the double page of the city (1), of the story (0), or to the other one (-1).
-func show_city(on: int) -> void:
-	_city = not _city if on < 0 else on == 1
+## Turns to a double page: "story", "city" or "map".
+func show_page(id: String) -> void:
+	if id == _at or (id == "city" and not has_city()) or (id == "map" and not has_map()):
+		return
+	_at = id
 	_fill()
 	_lay_out()
 	for p in [_left, _right]:
@@ -170,10 +188,17 @@ func show_city(on: int) -> void:
 func has_city() -> bool:
 	return hud.engine != null and not (hud.engine.quests.is_empty() and hud.engine.found.is_empty())
 
+## There is a map once she has been out of doors.
+func has_map() -> bool:
+	return hud.engine != null and (hud.engine.has_flag("been_street") or hud.engine.path != "" or hud.engine.has_flag("bar_scene"))
+
+func on_map() -> bool:
+	return visible and _at == "map"
+
 func open(tab: String) -> void:
 	visible = true
 	_t = 0.0
-	_city = tab == "city" and has_city()
+	_at = "city" if tab == "city" and has_city() else ("map" if tab == "map" and has_map() else "story")
 	_fill()
 	_lay_out()
 	for p in [_left, _right]:
@@ -184,7 +209,7 @@ func close() -> void:
 	visible = false
 
 func _process(dt: float) -> void:
-	if visible:
+	if visible and not on_map():
 		_leaves(_left)
 		_leaves(_right)
 	if visible and _t < 1.0:
@@ -210,7 +235,16 @@ func _lay_out() -> void:
 	_left.size = half - pad * Vector2(1.85, 2.0)
 	_right.position = b.position + Vector2(half.x, 0) + pad * Vector2(0.85, 1.0)
 	_right.size = half - pad * Vector2(1.85, 2.0)
+	_map.visible = on_map()
+	_map.position = b.position + Vector2(10, 8) * k
+	_map.size = b.size - Vector2(20, 16) * k
+	if on_map():
+		_map.open()
 	for p in [_left, _right]:
+		p.visible = not on_map()
+		if on_map():
+			_turn[p][0].visible = false
+			continue
 		if p.get_child_count() > 0:
 			(p.get_child(0) as Control).custom_minimum_size.x = p.size.x
 		var row: Control = _turn[p][0]
@@ -226,12 +260,23 @@ func _lay_out() -> void:
 	_close.add_theme_font_size_override("font_size", hud._fs(24))
 	_close.size = Vector2(56, 56) * k
 	_close.position = Vector2(minf(b.end.x + 4 * k, size.x - 60 * k), maxf(b.position.y - 30 * k, 6.0))
-	_other.visible = has_city()
-	_other.text = "‹  " + tr(Text.UI["story"]) if _city else tr(Text.UI["city"]) + "  ›"
-	_other.add_theme_font_override("font", hud.title_font())
-	_other.add_theme_font_size_override("font_size", hud._fs(20))
-	_other.size = _other.get_combined_minimum_size().max(Vector2(120, 48) * k)
-	_other.position = Vector2(b.end.x - 24 * k - _other.size.x, maxf(b.position.y - 13 * k - _other.size.y, 4.0))
+	# the pages of the notebook, over the book from the right: the open one bright, the others dim
+	var x := b.end.x - 24 * k
+	for id in ["map", "city", "story"]:
+		var t: Button = _tabs[id]
+		t.visible = has_city() and id == "city" or has_map() and id == "map" or id == "story" and (has_city() or has_map())
+		if not t.visible:
+			continue
+		t.text = tr(Text.UI[id])
+		for s in ["font_color", "font_hover_color", "font_pressed_color"]:
+			t.add_theme_color_override(s, Color("f0c478") if id == _at else Color("d9a860", 0.55))
+		t.add_theme_font_override("font", hud.title_font())
+		t.add_theme_font_size_override("font_size", hud._fs(20))
+		t.size = Vector2.ZERO
+		t.size = t.get_combined_minimum_size().max(Vector2(96, 48) * k)
+		x -= t.size.x
+		t.position = Vector2(x, maxf(b.position.y - 13 * k - t.size.y, 4.0))
+		x -= 6 * k
 	queue_redraw()
 
 func _label(s: String, px: float, col: Color, font: Font) -> Label:
@@ -259,7 +304,9 @@ func _fill() -> void:
 	var e = hud.engine
 	var head: Font = hud.title_font()
 	var body: Font = hud.body_font()
-	if _city:
+	if _at == "map":
+		return
+	if _at == "city":
 		_fill_city(e, head, body)
 		return
 	var l := _list(_left)
@@ -301,13 +348,30 @@ func _fill_city(e, head: Font, body: Font) -> void:
 			l.add_child(_label(tr(Text.ERRANDS.get(id + ":" + at, "")), 18, Color(INK, 0.62 if over else 0.9), body))
 	var r := _list(_right)
 	r.add_child(_label(tr(Text.UI["found"]), 25, RED, head))
-	for q in [["flower", "flowers", Text.PRESSED], ["cutting", "cuttings", Text.CUTTINGS], ["cat", "cats", {}]]:
+	for q in [["flower", "flowers", Text.PRESSED], ["cutting", "cuttings", Text.CUTTINGS], ["cat", "cats", {}],
+			["page", "pages", Text.PAGES], ["moth", "moths", Text.MOTHS], ["soldier", "soldiers", Text.SOLDIERS]]:
 		var most: int = City.total(q[0])
 		r.add_child(_label("%s  %d / %d" % [tr(Text.UI[q[1]]), e.found_of(q[0]), most], 21, INK, head))
 		for i in range(e.found.size() - 1, -1, -1):
 			var it: Dictionary = q[2].get(str(e.found[i]).get_slice(":", 1), {}) if str(e.found[i]).begins_with(q[0] + ":") else {}
 			if not it.is_empty():
 				r.add_child(_label("%s. %s" % [tr(str(it.name)), tr(str(it.text))], 18, Color(INK, 0.86), body))
+	var taken: Array = ["tower", "barge", "church"].filter(func(p): return e.has_flag("plate_" + p)) if e.quest_done("plates") else []
+	if e.has_flag("portrait") and e.quest_done("plates"):
+		taken.append("portrait")
+	if not taken.is_empty():                                    # what the photographer gave her
+		r.add_child(_label(tr(Text.UI["plates"]), 21, INK, head))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", int(10 * _k()))
+		for p in taken:
+			var t := TextureRect.new()
+			t.texture = Plate.picture(p)
+			t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			t.custom_minimum_size = Vector2(72 if p == "portrait" else 122, 92) * _k()
+			t.modulate = Plate.SEPIA
+			row.add_child(t)
+		r.add_child(row)
 
 func _item(l: VBoxContainer, id: String, e, body: Font) -> void:
 	var row := HBoxContainer.new()

@@ -50,8 +50,8 @@ func to_world(d: Vector2) -> Vector3:
 ## Turned by the player: a movement in screen units, and what made it ("mouse", "touch").
 func look_by(rel: Vector2, how: String) -> void:
 	var k := T.f("camera." + how) * speed
-	if world.mode in ["gaze", "feed"]:           # the view has a will of its own just then (turned2_gaze.gd, turned2_feed.gd)
-		(world.act2.gaze if world.mode == "gaze" else world.act2.feed).turn(Vector2(-rel.x * k, -rel.y * k * (-1.0 if invert_y else 1.0)))
+	if world.mode in ["gaze", "feed", "plate"]:  # the view has a will of its own just then (turned2_gaze.gd, turned2_feed.gd, turned2_plate.gd)
+		(world.act2.gaze if world.mode == "gaze" else (world.act2.feed if world.mode == "feed" else world.act2.city.errands.plate)).turn(Vector2(-rel.x * k, -rel.y * k * (-1.0 if invert_y else 1.0)))
 		return
 	_turn(-rel.x * k, -rel.y * k * (-1.0 if invert_y else 1.0))
 
@@ -99,7 +99,7 @@ func free_look() -> void:
 		_dist = 1.4
 
 func tick(dt: float) -> void:
-	if not world.mode in ["gaze", "feed"]:
+	if not world.mode in ["gaze", "feed", "plate"]:
 		var j: Vector2 = world.hud.look_stick()
 		if j.length() > 0.12:
 			_turn(-j.x * T.f("camera.joy") * dt * speed, -j.y * T.f("camera.joy") * 0.7 * dt * speed * (-1.0 if invert_y else 1.0))

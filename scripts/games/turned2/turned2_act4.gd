@@ -863,6 +863,16 @@ func shot(scene: String, node: String, spk: String) -> bool:
 		return super(scene, node, spk)
 	if scene == "p3_hurt" and not SHOTS4.has(key):             # (he lies down: the camera's own rules want people who stand)
 		return _show("hurt_her")
+	var mine: Array = city.errands.shot(scene, node, spk) if scene.begins_with("q_") else []
+	if not mine.is_empty():
+		if picture != mine[0]:
+			picture = mine[0]
+			world.rig._cut(mine[1], mine[2], mine[3], mine[4])
+			world.rig._shot["fixed"] = true
+			world.rig._shot["hide"] = mine[0] in ["bird", "row", "crate"] or city.errands.on_stage
+		return true
+	if picture == "portrait" and node in ["d1", "b1", "b2"]:
+		return true
 	if not SHOTS4.has(key):
 		picture = ""
 		return false

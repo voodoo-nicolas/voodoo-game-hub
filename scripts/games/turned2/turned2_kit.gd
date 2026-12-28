@@ -364,7 +364,8 @@ func shopfront(w: float, gh: float, s: Dictionary, o: Dictionary) -> void:
 	b.sweep(Vector3(0, top + 0.68, 0.15), Vector3(w, top + 0.68, 0.15), Vector3(0, 0, 1), [Vector2(-0.3, 0), Vector2(0.03, 0), Vector2(0.10, 0.07), Vector2(0.22, 0.10), Vector2(0.22, 0.15), Vector2(-0.3, 0.19)])
 	b.box(Vector3(w * 0.5, top + 0.35, 0.165), Vector3(w - 0.9, 0.46, 0.02), 0.008)
 	if str(s.get("name", "")) != "":
-		sign_text(str(s.name), Vector3(w * 0.5, top + 0.35, 0.185), 0.34, gold)
+		var pale: bool = paint.get_luminance() > 0.42 and gold.get_luminance() > 0.42      # gold on cream cannot be read
+		sign_text(str(s.name), Vector3(w * 0.5, top + 0.35, 0.185), 0.34, Color(0.23, 0.075, 0.045) if pale else gold)
 	var posts: Array[float] = [0.0, w]
 	posts.append(dx - 0.62)
 	posts.append(dx + 0.62)
@@ -505,9 +506,45 @@ func hanging_sign(x: float, y: float, text: String, paint: Color, gold: Color) -
 	b.use("paintwood", gold)
 	for q in [[0.0, 0.34, 0.86, 0.03], [0.0, -0.34, 0.86, 0.03]]:
 		b.box(Vector3(x, y - 0.50 + q[1], 0.75), Vector3(0.062, 0.03, 0.86), 0.004)
-	if text != "":
+	if text.begins_with("@"):
+		_emblem(text.substr(1), Vector3(x, y - 0.50, 0.75))
+	elif text != "":
 		sign_text(text, Vector3(x + 0.036, y - 0.50, 0.75), 0.13, gold, PI * 0.5)
 		sign_text(text, Vector3(x - 0.036, y - 0.50, 0.75), 0.13, gold, -PI * 0.5)
+
+## For whoever cannot read: what the house sells, in gold on both sides of the board that hangs out over the pavement.
+func _emblem(what: String, c: Vector3) -> void:
+	for s in [-1.0, 1.0]:
+		var o := c + Vector3(s * 0.030, 0, 0)
+		var at := func(u: float, v: float) -> Vector3: return o + Vector3(0, v, u)
+		match what:
+			"lantern":                                               # it hangs crooked, as over the door
+				b.tube([at.call(-0.02, 0.27), at.call(0.05, 0.22), at.call(0.02, 0.15)], 0.012, 0.012, 5)
+				b.box(at.call(0.02, 0.13), Vector3(0.016, 0.035, 0.20), 0.0, Basis(Vector3.RIGHT, 0.2))
+				b.box(at.call(-0.055, -0.15), Vector3(0.016, 0.035, 0.24), 0.0, Basis(Vector3.RIGHT, 0.2))
+				for u in [-0.09, 0.09]:
+					b.tube([at.call(0.02 + u, 0.13 - u * 0.2), at.call(-0.055 + u * 1.15, -0.15 - u * 0.2)], 0.011, 0.011, 5)
+				b.lathe(at.call(-0.02, -0.03), [Vector2(0, -0.075), Vector2(0.040, -0.03), Vector2(0.026, 0.02), Vector2(0, 0.095)], 8, Basis.from_scale(Vector3(0.3, 1, 1)))
+			"pipe":
+				b.tube([at.call(0.30, 0.10), at.call(0.12, 0.05), at.call(-0.06, -0.10), at.call(-0.17, -0.13)], 0.016, 0.028, 6)
+				b.box(at.call(-0.20, -0.03), Vector3(0.018, 0.21, 0.13), 0.006, Basis(Vector3.RIGHT, 0.10))
+				b.box(at.call(-0.21, 0.085), Vector3(0.022, 0.030, 0.155), 0.004, Basis(Vector3.RIGHT, 0.10))
+				b.tube([at.call(-0.21, 0.13), at.call(-0.15, 0.18), at.call(-0.22, 0.22), at.call(-0.14, 0.28)], 0.010, 0.004, 5)
+			"scissors":
+				for k_ in [-1.0, 1.0]:
+					b.tube([at.call(k_ * 0.16, 0.27), at.call(-k_ * 0.055, -0.06)], 0.010, 0.020, 5)
+					var ring: Array = []
+					for i in 11:
+						var a := TAU * i / 10.0
+						ring.append(at.call(-k_ * 0.105 + cos(a) * 0.062, -0.155 + sin(a) * 0.085))
+					b.tube(ring, 0.014, 0.014, 5)
+			"loaf":                                                   # a plaited loaf, and an ear of wheat over it
+				for i in 5:
+					b.lathe(at.call(-0.20 + i * 0.10, -0.12 + 0.035 * (1.0 - absf(i - 2.0) * 0.6)), [Vector2(0, -0.10), Vector2(0.075, -0.05), Vector2(0.085, 0.03), Vector2(0, 0.10)], 8, Basis(Vector3.RIGHT, 0.45) * Basis.from_scale(Vector3(0.22, 1, 1)))
+				b.tube([at.call(-0.22, 0.10), at.call(0.24, 0.22)], 0.008, 0.008, 4)
+				for i in 6:
+					for k_ in [-1.0, 1.0]:
+						b.tube([at.call(-0.02 + i * 0.045, 0.152 + i * 0.012), at.call(0.025 + i * 0.045, 0.165 + i * 0.012 + k_ * 0.045)], 0.012, 0.004, 5)
 
 # ---------------------------------------------------------------- the street's furniture
 
@@ -584,10 +621,16 @@ func bench(p: Vector3, yaw: float) -> void:
 	b.solid(Vector3(0, 0.45, -0.05), Vector3(1.7, 0.9, 0.55))
 	b.xf = o
 
-func planter(p: Vector3) -> void:
+## gap: the plant leaves the earth in front (+z) free, as if somebody stood in it.
+func planter(p: Vector3, gap: bool = false) -> void:
 	b.use("ashlar", STONE.darkened(0.15), 0.6)
 	b.lathe(p, [Vector2(0.24, 0), Vector2(0.24, 0.08), Vector2(0.16, 0.14), Vector2(0.20, 0.22), Vector2(0.33, 0.50), Vector2(0.36, 0.52), Vector2(0.36, 0.58), Vector2(0.29, 0.58), Vector2(0.28, 0.50), Vector2(0, 0.50)], 12)
-	leaf_ball(p + Vector3(0, 0.82, 0), 0.34, 14, 1, Color(0.75, 0.85, 0.7), 0.34)
+	if gap:
+		b.use("dirt", Color(0.62, 0.52, 0.44))
+		b.lathe(p + Vector3(0, 0.50, 0), [Vector2(0.285, 0), Vector2(0, 0.03)], 14)
+		leaf_ball(p + Vector3(-0.02, 0.92, -0.12), 0.24, 11, 1, Color(0.75, 0.85, 0.7), 0.28)
+	else:
+		leaf_ball(p + Vector3(0, 0.82, 0), 0.34, 14, 1, Color(0.75, 0.85, 0.7), 0.34)
 	b.solid(p + Vector3(0, 0.4, 0), Vector3(0.6, 0.8, 0.6))
 
 # ---------------------------------------------------------------- green things

@@ -96,6 +96,27 @@ func set_up(p_id: String, lv: int, mats: Mats) -> void:
 	skel.add_child(_mod)
 	play(idle_clip, 0.0)
 	ap.seek(randf() * 2.0, true)
+	_thrift = lv <= 1 and not id.begins_with("you")
+	if _thrift:
+		ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+
+## On the two low levels somebody far off moves in fewer pictures a second, and somebody not to be seen not at all: seven people in a
+## market cost a slow PC a fifth of its time.
+var _thrift := false
+var _due := 0.0
+var _far := false                # too far for a shadow of their own (level 0)
+func _move_on(dt: float, p: Vector3) -> void:
+	_due += dt
+	var cam := get_viewport().get_camera_3d()
+	var d := 0.0 if cam == null else p.distance_to(cam.global_position)
+	if d < 10.0 or _due > (0.045 if d < 18.0 else 0.085):
+		ap.advance(_due)
+		_due = 0.0
+	if level == 0 and _far != (d > (12.0 if _far else 13.5)):
+		_far = not _far
+		if not ghosted:
+			for mi in _find_meshes(_root):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if _far else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 var _lv := 2                   # the picture level she or he was made for
 func _dress(mi: MeshInstance3D, by: Dictionary) -> void:
@@ -266,6 +287,11 @@ func _process(dt: float) -> void:
 	if skel == null or dt <= 0.0:
 		return
 	var p := global_position
+	if _thrift:
+		if not is_visible_in_tree():
+			_last = p
+			return
+		_move_on(dt, p)
 	if _last == Vector3.INF or p.distance_squared_to(_last) > 9.0:
 		_last = p
 	var v := (p - _last) / dt

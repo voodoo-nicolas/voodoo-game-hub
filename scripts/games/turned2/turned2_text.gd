@@ -412,6 +412,29 @@ const UI := {
 	"done": "Done",
 }
 
+## What stands on the map in the notebook (turned2_map.gd).
+const MAP := {
+	"market": "The Market Place",
+	"park": "The park",
+	"yard": "The churchyard",
+	"street": "My street",
+	"harbor": "The harbor",
+	"home": "Home",
+	"bar": "The Crooked Lantern",
+	"bakery": "Bakery",
+	"apothecary": "Apothecary",
+	"church": "The church",
+	"greenhouse": "Greenhouse",
+	"tower": "Clock tower",
+	"theatre": "Theatre",
+	"hall": "Market hall",
+	"cigar_shop": "Cigar shop",
+	"you": "I am here",
+	"goal": "Where to go",
+	"errand": "An errand",
+	"asks": "Wants to ask me something",
+}
+
 ## The errands of the city (turned2_city.gd; docs/turned2/CITY_SCRIPT.md): their names ...
 const QUESTS := {
 	# >>> script: quests

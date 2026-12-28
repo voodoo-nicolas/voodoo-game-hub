@@ -211,6 +211,8 @@ render_mode diffuse_lambert, specular_schlick_ggx;
 uniform float night = 0.0;
 uniform float glow = 1.0;
 uniform float wet = 0.0;
+uniform vec3 sun_at = vec3(0.0, 1.0, 0.0);
+uniform vec3 sun_c = vec3(0.0);
 //AIR
 varying flat vec2 v_size;
 varying flat vec4 v_c;
@@ -228,6 +230,9 @@ void fragment() {
 	vec3 vd = -vec3(dot(VIEW, TANGENT), dot(VIEW, BINORMAL), dot(VIEW, NORMAL));
 	vd.z = min(vd.z, -0.02);
 	float r = v_c.r;
+	float lit = v_c.g * night;
+	vec3 room = vec3(0.010, 0.009, 0.008) * (1.0 - night);
+	if (lit > 0.01) {        // (a dark room behind a mirror of the street is only dark: by day that is every window there is)
 	// the room: wider and higher than the pane
 	vec3 lo = vec3(-0.7 - r, -0.9, -2.6 - 1.4 * hash(r * 7.0));
 	vec3 hi = vec3(v_size.x + 0.9, v_size.y + 0.55, 0.0);
@@ -247,11 +252,11 @@ void fragment() {
 	}
 	vec3 lamp = vec3(v_size.x * 0.5 + (hash(r * 13.0) - 0.5) * 1.2, 0.95, lo.z * 0.55);
 	float d = length(h - lamp);
-	float lit = v_c.g * night;
-	vec3 room = c * (lit * vec3(1.0, 0.62, 0.28) * 2.4 / (0.35 + d * d) + (1.0 - night) * 0.05);
+	room = c * (lit * vec3(1.0, 0.62, 0.28) * 2.4 / (0.35 + d * d) + (1.0 - night) * 0.05);
 	// the lamp itself
 	vec3 q = o + vd * max(0.0, dot(lamp - o, vd));
 	room += lit * vec3(1.0, 0.70, 0.35) * 3.0 * smoothstep(0.13, 0.05, length(q - lamp));
+	}
 	// lace over the lower half, drapes at the sides
 	float s = abs(UV.x - 0.5) * 2.0;
 	float open_ = mix(0.92, 0.30, v_c.b);
@@ -270,9 +275,56 @@ void fragment() {
 	if (air_on > 0.5) {
 		vec3 l; vec3 ld; vec3 s; vec3 sd;
 		air(v_world + v_out * air_off, l, ld, s, sd);
-		vec3 wr = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, v_out);
+		// old glass: every pane hangs a little askew and is not quite flat, so each mirrors another bit of the street
+		vec2 pane = floor(UV * vec2(2.0, 4.0));
+		float pr = hash(r * 31.0 + pane.x * 3.7 + pane.y * 9.1);
+		vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), v_out + vec3(0.0001, 0.0, 0.0)));
+		vec3 gn = normalize(v_out + side * ((hash(r * 23.0) - 0.5) * 0.10 + (pr - 0.5) * 0.045 + sin(p.y * 6.0 + r * 40.0) * 0.006) + vec3(0.0, (hash(r * 41.0) - 0.5) * 0.06 + (hash(pr * 7.0) - 0.5) * 0.04 + sin(p.x * 7.0 + pr * 20.0) * 0.007, 0.0));
+		vec3 to_eye = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+		vec3 wr = reflect(-to_eye, gn);
 		IRRADIANCE = vec4(l * facing(ld, v_out) + s * facing(sd, v_out) + base_k, 1.0);
-		RADIANCE = vec4(l * facing(ld, wr) + s * 0.5, 1.0 - smoothstep(0.08, 0.48, facing(sd, wr) * dot(s, vec3(0.33)) / max(dot(sky_k, vec3(0.33)), 0.0001) * air_open));
+		// what stands in it: the houses over the way up to their roofs, and the sky above them
+		float seen = smoothstep(0.08, 0.48, facing(sd, wr) * dot(s, vec3(0.33)) / max(dot(sky_k, vec3(0.33)), 0.0001) * air_open);
+		float along = (atan(wr.x, wr.z) + dot(v_world.xz, vec2(0.031))) * 5.0;
+		float roof = 0.36 + 0.16 * hash(floor(along)) + 0.05 * step(0.82, fract(along * 2.0)) - clamp(v_world.y * 0.022, 0.0, 0.30);
+		float sky = smoothstep(roof - 0.012, roof + 0.02, wr.y);
+		vec3 skyc = sky_k * mix(0.62, 0.30, smoothstep(0.0, 0.9, wr.y)) * (0.85 + 0.30 * sin(wr.x * 9.0 + wr.y * 13.0));
+		vec3 house = sky_k * vec3(0.105, 0.085, 0.070) * (0.8 + 0.4 * hash(floor(along) + 3.0));
+		RADIANCE = vec4(mix(l * facing(ld, wr) + s * 0.35, mix(house, skyc, sky), max(seen, 0.30)), 1.0);
+		float fres = 0.05 + 0.95 * pow(1.0 - clamp(dot(to_eye, gn), 0.0, 1.0), 4.0);
+		EMISSION += skyc * sky * fres * 0.45 * max(seen, 0.30);
+		EMISSION += sun_c * smoothstep(3.0, 7.0, v_world.y) * (pow(max(dot(wr, sun_at), 0.0), 60.0) * 2.2 + pow(max(dot(wr, sun_at), 0.0), 9.0) * 0.10);
+	}
+}
+"
+
+## Gilt letters on a shop front (turned2_area.gd _write): lit like the walls they stand on.
+const SIGN := "shader_type spatial;
+render_mode diffuse_lambert, specular_schlick_ggx;
+uniform vec3 paint : source_color = vec3(0.85, 0.72, 0.40);
+//AIR
+varying vec3 v_l;
+varying vec3 v_ld;
+varying vec3 v_s;
+varying vec3 v_sd;
+void vertex() {
+	vec3 l; vec3 ld; vec3 s; vec3 sd;
+	air((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz + normalize(MODEL_NORMAL_MATRIX * vec3(0.0, 0.0, 1.0)) * 0.35, l, ld, s, sd);
+	v_l = l; v_ld = ld; v_s = s; v_sd = sd;
+}
+void fragment() {
+	ALBEDO = paint;
+	ROUGHNESS = 0.40;
+	METALLIC = 0.30;
+	SPECULAR = 0.6;
+	EMISSION = paint * 0.012;
+	if (air_on > 0.5) {
+		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		IRRADIANCE = vec4((v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn)) * 1.35 + base_k, 1.0);
+		vec3 to_eye = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+		vec3 wr = reflect(-to_eye, wn);
+		RADIANCE = vec4(v_l * facing(v_ld, wr) + v_s * facing(v_sd, wr) + base_k, 1.0);
+		EMISSION += paint * v_l * glint(v_ld, wn, to_eye, 0.40) * 0.35;
 	}
 }
 "
@@ -362,6 +414,8 @@ render_mode diffuse_lambert, specular_schlick_ggx;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float clock = 0.0;
 uniform vec3 deep : source_color = vec3(0.010, 0.030, 0.034);
+uniform float night = 0.0;
+uniform vec4 bank = vec4(0.0);       // houses that stand in it: z of their fronts, how high, how many of their windows are lit
 //AIR
 varying vec3 v_w;
 float wave(vec2 p) {
@@ -383,6 +437,20 @@ void fragment() {
 	if (air_on > 0.5) {
 		vec3 r = reflect(normalize(v_w - (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz), normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.55)));
 		EMISSION = shine(v_w, r, 0.10) * 0.8;
+		// the row of houses on the other bank, upside down and torn by the ripples
+		if (bank.y > 0.0) {
+			float go = (bank.x - v_w.z) / max(r.z, 0.02);
+			vec2 at_ = vec2(v_w.x + r.x * go, max(r.y, 0.0) * go);
+			float in_ = step(0.02, r.z) * smoothstep(bank.y + 1.2, bank.y - 1.2, at_.y);
+			vec2 cell = floor(at_ / vec2(2.9, 3.1));
+			vec2 q = fract(at_ / vec2(2.9, 3.1)) - 0.5;
+			float h_ = fract(sin(dot(cell, vec2(12.99, 78.23))) * 43758.5);
+			float win = smoothstep(0.30, 0.14, abs(q.x)) * smoothstep(0.42, 0.22, abs(q.y));
+			vec3 front = mix(vec3(0.150, 0.105, 0.085), vec3(0.125, 0.120, 0.110), step(0.5, fract(floor(at_.x / 8.7) * 0.37)));
+			RADIANCE = vec4(sky_k * front * 0.8 + base_k * 0.2, in_ * 0.92);
+			float f = 0.10 + 0.90 * pow(1.0 - clamp(dot(normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), n), 0.0, 1.0), 3.0);
+			EMISSION += vec3(1.0, 0.56, 0.22) * win * step(h_, bank.z) * in_ * night * f * 1.5;
+		}
 	}
 }
 "
@@ -396,6 +464,9 @@ uniform float clock = 0.0;
 uniform float wind = 0.3;
 uniform float wet = 0.0;
 uniform float burn = 0.0;
+uniform vec3 dye = vec3(1.0);     // the same figure in another coat (turned2_errands.gd)
+uniform float night = 0.0;
+uniform float grey = 0.0;          // painted from head to foot, like the Lady on the stage
 //AIR
 varying vec3 v_l;
 varying vec3 v_ld;
@@ -434,6 +505,7 @@ void fragment() {
 	NORMAL = normalize(TANGENT * n.x + BINORMAL * n.y + nn * n.z);
 	ALBEDO = s.rgb * mix(1.0, 0.62, wet) * (1.0 - 0.20 * smoothstep(0.45, 0.80, dot(s.rgb, vec3(0.33))));      // white linen keeps its folds in the light
 	ALBEDO *= 1.0 - 0.55 * hang * (1.0 - fold) * (1.0 - fold);
+	ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.30, 0.59, 0.11))) * 0.55 + 0.07, grey) * dye;
 	METALLIC = v_c.g * 0.9;
 	ROUGHNESS = clamp(v_c.b - wet * 0.3, 0.1, 1.0);
 	SPECULAR = 0.35;
@@ -442,9 +514,14 @@ void fragment() {
 	RIM = 0.22 * (1.0 - v_c.g) * (1.0 - smoothstep(0.15, 0.55, dot(s.rgb, vec3(0.33))));      // dark wool only
 	RIM_TINT = 0.7;
 	EMISSION = vec3(1.0, 0.35, 0.10) * burn * f * 2.0;
+	ALBEDO = mix(ALBEDO, ALBEDO * 0.55 + vec3(0.030, 0.024, 0.017), smoothstep(0.62, 1.0, v_c.r) * 0.55 * (1.0 - grey));      // a hem that has been through the streets
 	if (air_on > 0.5) {
 		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k, 1.0);
+		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k * (1.0 + 2.2 * night) * (0.75 + 0.35 * wn.y), 1.0);      // (dark wool at night is a dark blue, not a hole)
+		// a lamp or the sky behind somebody draws their edge
+		vec3 away = -(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+		float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.6) * (1.0 - v_c.g);
+		EMISSION += (v_l * facing(v_ld, normalize(away + wn * 0.7)) * 0.55 + v_s * facing(v_sd, normalize(away + wn * 0.7 + vec3(0.0, 0.4, 0.0))) * 0.16) * edge * (ALBEDO * 1.6 + 0.030);
 		vec3 wr = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, wn);
 		RADIANCE = vec4((v_l * facing(v_ld, wr) + v_s * facing(v_sd, wr) + base_k) * mix(0.30, 1.0, v_c.g), 1.0);      // wool gives no mirror light back: with it dark cloth is pale grey
 	}
@@ -613,6 +690,9 @@ void fragment() {
 		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k, 1.0);
 		vec3 wr = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, wn);
 		RADIANCE = vec4(v_l * facing(v_ld, wr) + v_s * facing(v_sd, wr) + base_k, 1.0);
+		vec3 away = -(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;      // a lamp behind her sets the outer strands alight
+		float edge = pow(1.0 - clamp(abs(dot(n0, VIEW)), 0.0, 1.0), 2.0);
+		EMISSION += (v_l * facing(v_ld, normalize(away + wn * 0.6)) * 0.55 + v_s * facing(v_sd, normalize(away + wn * 0.6 + vec3(0.0, 0.5, 0.0))) * 0.20) * edge * tone * (0.5 + st) * 1.3;
 	}
 }
 "

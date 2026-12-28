@@ -284,8 +284,71 @@ def meow():
     save("purr", x, 0.55)
 
 
+def voice(f, n, vowel):
+    """one voice: a buzz through two formants"""
+    t = np.arange(n) / SR
+    ph = np.cumsum(np.broadcast_to(f, n)) / SR
+    x = 2 * (ph % 1) - 1
+    X = np.fft.rfft(x)
+    q = np.fft.rfftfreq(n, 1 / SR)
+    g = sum(k * np.exp(-((q - c) / w) ** 2) for c, w, k in vowel)
+    return np.fft.irfft(X * g, n)
+
+
+def theatre():
+    """a small house: it laughs, and it claps"""
+    AH = ((720, 160, 1.0), (1180, 200, 0.6), (2600, 400, 0.12))
+    sec = 2.6
+    x = np.zeros(int(sec * SR))
+    for i in range(22):
+        man = i % 2
+        f0 = rng.uniform(105, 150) if man else rng.uniform(210, 320)
+        at = 0.05 + abs(rng.normal(0, 0.22))
+        step = rng.uniform(0.15, 0.21)
+        loud = rng.uniform(0.3, 1.0)
+        for k in range(int(rng.integers(3, 8))):
+            n = int(0.13 * SR)
+            t = np.arange(n) / SR
+            y = voice(f0 * (1.14 - 0.05 * k) * (1 + 0.10 * np.sin(np.pi * t / 0.13)), n, AH) * np.sin(np.pi * np.clip(t / 0.12, 0, 1)) ** 1.4
+            y += 0.02 * rng.normal(size=n) * np.exp(-t / 0.03)
+            if at + 0.14 < sec:
+                put(x, at, y * loud * 0.86 ** k)
+            at += step
+    echo(x, "laugh", 0.6, 0.9, 0.5)
+    sec = 4.6
+    x = np.zeros(int(sec * SR))
+    for i in range(46):                                      # each claps in a time of their own
+        rate = rng.uniform(0.17, 0.27)
+        at = rng.uniform(0, 0.9)
+        stop = rng.uniform(2.6, 3.9)
+        hz_, loud = rng.uniform(900, 2100), rng.uniform(0.25, 1.0)
+        while at < stop:
+            n = int(0.05 * SR)
+            t = np.arange(n) / SR
+            y = rng.normal(size=n) * np.exp(-t / 0.006) + 0.8 * np.sin(2 * np.pi * hz_ * t) * np.exp(-t / 0.010)
+            put(x, at, y * loud * rng.uniform(0.7, 1.0) * min(1.0, (stop - at) / 0.8))
+            at += rate * rng.uniform(0.92, 1.08)
+    echo(x, "applause", 0.6, 0.9, 0.45)
+
+
+def things():
+    """a cuckoo clock that thinks it is five; the shutter of a big wooden camera"""
+    x = np.zeros(int(5.4 * SR))
+    for i in range(5):
+        for f, at, ln in ((784.0, 0.0, 0.20), (622.3, 0.30, 0.34)):
+            put(x, 0.25 + i * 0.98 + at, pipe(f, ln, 0.4) * 0.8)
+        a, t = env(0.10, 0.001, 0.016)
+        put(x, 0.18 + i * 0.98, a * rng.normal(size=len(t)) * 0.35)
+    echo(x, "cuckoo", 0.5, 0.35, 0.15)
+    x = np.zeros(int(0.7 * SR))
+    for at, k in ((0.0, 1.0), (0.055, 0.5), (0.34, 0.8)):
+        a, t = env(0.12, 0.0008, 0.012)
+        put(x, at, k * a * (rng.normal(size=len(t)) * 0.6 + np.sin(2 * np.pi * 420 * t) + 0.5 * np.sin(2 * np.pi * 1330 * t)))
+    save("shutter", x, 0.6)
+
+
 if __name__ == "__main__":
     import sys
-    for f in (wind, leaves, fire, rain, water, clock, owl, bell_far, horse, thunder, piano, organs, coo, meow):
+    for f in (wind, leaves, fire, rain, water, clock, owl, bell_far, horse, thunder, piano, organs, coo, meow, theatre, things):
         if len(sys.argv) < 2 or f.__name__ in sys.argv[1:]:
             f()

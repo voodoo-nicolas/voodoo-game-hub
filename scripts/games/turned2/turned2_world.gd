@@ -34,7 +34,7 @@ const Act4 = preload("res://scripts/games/turned2/turned2_act4.gd")
 const Act3Rooms = preload("res://scripts/games/turned2/turned2_act3_rooms.gd")
 
 const OUTDOOR := ["street", "harbor", "night_road"]
-const SIGN_FONT := "res://games/turned2/art/title.ttf"
+const SIGN_FONT := "res://games/turned2/art/cinzel.ttf"      # (title.ttf until v4 test 3: pretty, and nobody could read a shop by it)
 const SCARF := Color(0.30, 0.31, 0.33)       # grey wool (Text.INNER.scarf)
 
 signal pause_requested
@@ -830,6 +830,7 @@ func _update_sky(now: bool = false) -> void:
 	_sky_t = [1.6, 0.8, 0.35, 0.25][level]
 	var h := clock.hour
 	var dusk := maxf(1.0 - absf(h - T.f("sun.sunset_hour") + 0.35) / 1.25, 1.0 - absf(h - T.f("sun.sunrise_hour") - 0.45) / 1.15)
+	look.lens = lens
 	look.set_time(clock.intensity(), clampf(dusk, 0.0, 1.0), clock.moon_level(), sun_dir(), moon_dir())
 
 # ---------------------------------------------------------------- input
@@ -864,6 +865,9 @@ func key_event(event: InputEvent) -> bool:
 	elif event.is_action_pressed("tn_menu"):
 		if hud != null:
 			hud.toggle_menu()
+	elif event.is_action_pressed("tn_map"):
+		if hud != null:
+			hud.toggle_map()
 	elif event.is_action_pressed("tn_a"):
 		press_a()
 	elif event.is_action_pressed("tn_b"):
@@ -894,7 +898,7 @@ func _frozen() -> bool:
 
 ## The mouse may steer the camera now (the game captures it on a PC).
 func wants_mouse() -> bool:
-	return not _frozen() and (mode in ["play", "transition", "squeeze", "gaze", "feed", "prologue", "closeup"] or mode == "dialogue" and not hud.choosing())
+	return not _frozen() and (mode in ["play", "transition", "squeeze", "gaze", "feed", "plate", "still", "prologue", "closeup"] or mode == "dialogue" and not hud.choosing())
 
 # ---------------------------------------------------------------- the frame
 
@@ -919,6 +923,8 @@ func _process(delta: float) -> void:
 		"ending": _tick_ending(delta)
 		"gaze": act2.gaze.tick(delta)
 		"feed": act2.feed.tick(delta)
+		"plate": act2.city.errands.plate.tick(delta)
+		"still": act2.city.errands.tick_still(delta)
 	act2.tick(delta)
 	_tick_storm(delta)
 	_tick_visuals(delta)
@@ -1400,11 +1406,18 @@ func press_a() -> void:
 			act2.gaze.press()
 		"feed":
 			act2.feed.press()
+		"plate":
+			act2.city.errands.plate.press()
+		"still":
+			act2.city.errands.still_over()
 		"ending":
 			if _ending > 1.6:
 				_ending_over()
 
 func press_b() -> void:
+	if mode == "plate" and not _frozen():
+		act2.city.errands.plate.stop()
+		return
 	if _frozen() or mode != "play" or not engine.has_button("b"):
 		return
 	var on: bool = engine.toggle_sneak()
@@ -1624,7 +1637,7 @@ func speaker(id: String) -> Walker:
 ## The one she is talking with in this scene.
 func partner() -> Walker:
 	for id in ["healer", "clerk", "thin", "grey", "soldier", "lamplighter", "oldman", "wounded", "silver", "hurt", "parasol", "witness", "tavernkeep", "shopkeeper",
-			"grinder", "flowers", "boy", "thief", "dealer", "cabman", "bench_man"]:
+			"grinder", "flowers", "boy", "thief", "dealer", "cabman", "bench_man", "toymaker", "photographer", "mourner", "manager", "docker", "watchman"]:
 		for n in dlg.scenes.get(dlg.scene_id, {}).get("nodes", {}).values():
 			if n is Dictionary and str(n.get("speaker", "")) == id:
 				var w := speaker(id)

@@ -97,6 +97,43 @@ void fragment() {
 	ALPHA = clamp(smoothstep(0.42, 1.02, a * 0.75 + b * 0.55) * e.x * e.y * near * k, 0.0, 0.9);
 }
 "
+## Birds over the roofs by day, bats round the lamps by night: a flock is one drawing, the shader flies it.
+const FLOCK := "shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, world_vertex_coords;
+uniform float clock = 0.0;
+uniform vec3 mid = vec3(0.0);
+uniform vec3 wide = vec3(20.0, 4.0, 16.0);
+uniform float size = 0.5;
+uniform float fast = 0.25;
+uniform float flit = 0.0;           // 1: a bat, never straight on
+uniform vec3 tone = vec3(0.02);
+vec3 way(float t, float id) {
+	float a = t * fast * (1.0 + 0.10 * sin(id * 5.3)) + id * mix(0.30, 1.9, flit);
+	float r = 0.62 + 0.30 * sin(t * 0.13 + id * 1.7) + 0.08 * sin(t * 0.41 + id * 3.1);
+	vec3 p = mid + vec3(cos(a) * r * wide.x, sin(t * 0.23 + id * 2.3) * wide.y, sin(a) * r * wide.z);
+	return p + flit * vec3(sin(t * 3.3 + id * 7.0) + 0.5 * sin(t * 7.1 + id), 0.55 * sin(t * 5.1 + id * 4.0), cos(t * 2.7 + id * 5.0) + 0.5 * cos(t * 6.3 + id * 2.0)) * 0.9;
+}
+void vertex() {
+	float id = float(INSTANCE_ID);
+	vec3 v = VERTEX;
+	vec3 p = way(clock, id);
+	vec3 f = normalize(way(clock + 0.10, id) - p + vec3(0.0001));
+	vec3 s = normalize(cross(vec3(0.0, 1.0, 0.0), f));
+	vec3 u = cross(f, s);
+	float beat = sin(clock * mix(8.0, 21.0, flit) + id * 2.1) * mix(smoothstep(-0.5, 0.4, sin(clock * 0.7 + id * 3.0)), 1.0, flit);
+	float w = abs(v.x);
+	float far = max(1.0, length(p - CAMERA_POSITION_WORLD) / 42.0);
+	VERTEX = p + (s * v.x * (1.0 - 0.22 * abs(beat) * w) + f * v.z + u * (w * w * (0.62 * beat + 0.16) - 0.10 * w)) * size * far;
+	NORMAL = vec3(0.0, 1.0, 0.0);
+}
+void fragment() { ALBEDO = tone; }
+"
+## place: [night?, middle, how wide it flies, how many, wing in metres, speed, colour]
+const FLOCKS := {
+	"street": [[false, Vector3(-42.6, 27.0, 25.0), Vector3(26.0, 3.5, 20.0), 17, 0.42, 0.22, Color(0.035, 0.040, 0.050)], [false, Vector3(104.0, 25.0, -28.0), Vector3(20.0, 4.0, 16.0), 13, 0.42, 0.26, Color(0.035, 0.040, 0.050)],
+		[true, Vector3(-30.0, 8.2, 26.0), Vector3(17.0, 1.6, 11.0), 9, 0.21, 0.42, Color(0.004, 0.005, 0.008)], [true, Vector3(110.0, 8.6, -9.0), Vector3(13.0, 1.8, 10.0), 8, 0.21, 0.45, Color(0.004, 0.005, 0.008)]],
+	"harbor": [[false, Vector3(50.0, 9.5, 14.0), Vector3(27.0, 3.2, 12.0), 11, 0.55, 0.20, Color(0.62, 0.64, 0.64)], [true, Vector3(46.0, 7.6, 0.0), Vector3(20.0, 1.4, 6.0), 7, 0.21, 0.40, Color(0.004, 0.005, 0.008)]],
+}
 ## Where: [middle, size]
 const WATERS := {"street": [[Vector3(-30.0, -0.95, 48.8), Vector2(74.0, 12.4)]], "harbor": [[Vector3(50.0, -1.05, 24.0), Vector2(150.0, 38.0)]]}
 
@@ -238,6 +275,7 @@ func clear() -> void:
 	_mirror_cam = null
 	_glass = null
 	_beasts = []
+	_flocks = []
 	_loops = []
 	_mist = []
 	set_marks([])
@@ -272,8 +310,51 @@ func fill(area) -> void:
 			sheet.position = q[0] + Vector3(0, i * 0.06 - 0.10, 0)      # (low: the name on the barge stands above it)
 			_here.add_child(sheet)
 			_mist.append([sheet, fm])
+	for q in FLOCKS.get(area.id, []):
+		_flock(q)
 	for q in AMBIENCE.get(area.id, []):
 		_loops.append(TSfx.loop(_here, q[0], q[1]))
+
+var _flocks: Array = []              # [the drawing, its material, at night?]
+static var _wing: ArrayMesh = null
+func _flock(q: Array) -> void:
+	if _wing == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for s in [-1.0, 1.0]:                                # two joints to a wing, so it bends
+			for t in [[Vector3(0, 0, 0.30), Vector3(s * 0.52, 0, 0.26), Vector3(0, 0, -0.22)], [Vector3(s * 0.52, 0, 0.26), Vector3(s * 0.50, 0, -0.10), Vector3(0, 0, -0.22)],
+					[Vector3(s * 0.52, 0, 0.26), Vector3(s, 0, -0.02), Vector3(s * 0.50, 0, -0.10)]]:
+				for p in t:
+					st.add_vertex(p)
+		for t in [[Vector3(-0.09, 0, 0.1), Vector3(0, 0, 0.62), Vector3(0.09, 0, 0.1)], [Vector3(-0.09, 0, 0.1), Vector3(0.09, 0, 0.1), Vector3(0, 0, -0.3)], [Vector3(0, 0, -0.2), Vector3(-0.15, 0, -0.62), Vector3(0.15, 0, -0.62)]]:
+			for p in t:
+				st.add_vertex(p)
+		_wing = st.commit()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _wing
+	mm.instance_count = q[3]
+	for i in q[3]:
+		mm.set_instance_transform(i, Transform3D.IDENTITY)
+	var m := ShaderMaterial.new()
+	m.shader = Mats.shader(FLOCK)
+	var u := {"mid": q[1], "wide": q[2], "size": q[4], "fast": q[5], "flit": 1.0 if q[0] else 0.0, "tone": Vector3(q[6].r, q[6].g, q[6].b)}
+	for k in u:
+		m.set_shader_parameter(k, u[k])
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.custom_aabb = AABB(q[1] - q[2] - Vector3.ONE * 4.0, (q[2] + Vector3.ONE * 4.0) * 2.0)
+	_here.add_child(n)
+	_flocks.append([n, m, q[0]])
+
+func _tick_flocks() -> void:
+	var h: float = world.clock.hour
+	for q in _flocks:
+		q[0].visible = (h > 18.6 or h < 5.4) if q[2] else (h > 6.4 and h < 18.2)
+		if q[0].visible:
+			q[1].set_shader_parameter("clock", fmod(world._t, 3141.0))
 
 # ---------------------------------------------------------------- the golden lights
 
@@ -859,6 +940,7 @@ func tick(dt: float) -> void:
 	_tick_mirror()
 	_tick_beasts(dt)
 	_tick_far(dt)
+	_tick_flocks()
 
 var _mist: Array = []                # [sheet, its material]
 func _tick_mist() -> void:

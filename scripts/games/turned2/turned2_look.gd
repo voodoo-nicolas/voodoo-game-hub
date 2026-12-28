@@ -26,6 +26,9 @@ uniform vec3 sun_dir = vec3(0.4, 0.5, 0.3);
 uniform vec3 moon_dir = vec3(-0.4, 0.6, -0.5);
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D moon_tex : source_color, filter_linear_mipmap;
+uniform sampler2D city_tex : filter_linear, repeat_enable;        // the rest of the city along the horizon (tools/turned2_skyline.py)
+uniform float city = 0.0;
+uniform float haze = 0.10;
 float cloud(vec2 p) {
 	float a = texture(noise_tex, p + vec2(clock * 0.0016, clock * 0.0005)).r;
 	a += 0.50 * texture(noise_tex, p * 2.3 + vec2(clock * 0.0022, 0.3)).g;
@@ -74,6 +77,19 @@ void sky() {
 		vec3 cc = mix(mix(nightc, dayc, day), duskc, dusk);
 		cc += vec3(0.75, 0.85, 1.0) * bolt * (0.35 + thin);
 		c = mix(c, cc, k * smoothstep(-0.02, 0.10, d.y) * 0.94);
+	}
+	// the far side of the city: two rows of roofs in the haze, the smoke of its chimneys, a light here and there
+	if (city > 0.01 && d.y < 0.243) {
+		vec2 cu = vec2(atan(d.x, d.z) * 0.15915494 + 0.5, 1.0 - clamp(d.y / (length(d.xz) * 0.2493), 0.003, 0.997));
+		vec4 t = textureLod(city_tex, vec2(cu.x, cu.y * 0.5), 0.0);
+		vec2 drift = (texture(noise_tex, vec2(cu.x * 9.0 - clock * 0.004, cu.y * 0.6 + clock * 0.002)).rg - 0.5) * vec2(0.0035, 0.05) * (1.0 - cu.y);
+		float sm = textureLod(city_tex, vec2(cu.x, 0.5 + clamp(cu.y + drift.y, 0.004, 0.996) * 0.5) + vec2(drift.x, 0.0), 0.0).r;
+		vec3 dark = mix(mix(vec3(0.006, 0.010, 0.016), vec3(0.115, 0.150, 0.185), day), vec3(0.060, 0.046, 0.075), dusk);
+		vec3 air_c = mix(low, c, 0.35);
+		c = mix(c, mix(dark * 1.5, air_c, 0.35), sm * 0.75 * city);
+		c = mix(c, mix(dark, air_c, min(0.50 + haze, 0.95)), t.r * city);
+		c = mix(c, mix(dark, air_c, min(0.26 + haze, 0.90)), t.g * city);
+		c += vec3(1.0, 0.58, 0.22) * t.b * (0.65 - haze) * smoothstep(0.75, 0.15, day) * city;
 	}
 	c += vec3(0.5, 0.6, 0.75) * bolt * 0.25;
 	if (d.y < 0.0) { c = mix(c, low * 0.45, smoothstep(0.0, -0.25, d.y)); }
@@ -183,12 +199,19 @@ uniform float blur = 0.0;
 uniform float lids = 0.0;
 uniform float black = 0.0;
 uniform float cold = 0.0;
+uniform float pop = 1.0;           // how much of the colour below: none on an old screen test, all of it in play
+uniform vec3 shade_c = vec3(0.965, 1.0, 1.055);      // what the hour makes of the shade, and of the light
+uniform vec3 light_c = vec3(1.045, 1.0, 0.935);
+uniform float flip = 0.0;          // under the photographer's cloth everything hangs upside down
+uniform sampler2D glow_tex : filter_linear, repeat_disable;
+uniform float glow_on = 0.0;
+uniform float glow_k = 1.0;
 uniform float step_ = 1.0;         // one drawn pixel of the 3D picture, in pixels of the screen
 void fragment() {
 	vec2 c = UV - 0.5;
 	float r2 = dot(c, c);
 	vec2 off = c * r2 * (0.010 + throb * 0.05 + hunger * 0.02);
-	vec2 uv = UV + c * throb * 0.012 * sin(clock * 9.0);
+	vec2 uv = (flip > 0.5 ? vec2(1.0) - UV : UV) + c * throb * 0.012 * sin(clock * 9.0);
 	if (burn > 0.01) { uv += vec2(sin(UV.y * 60.0 + clock * 9.0), cos(UV.x * 50.0 + clock * 7.0)) * 0.0016 * burn * smoothstep(0.02, 0.25, r2); }
 #ifdef LOW
 	vec3 col = texture(TEXTURE, uv).rgb;
@@ -202,13 +225,9 @@ void fragment() {
 	vec3 hi = max(max(s1, s2), max(s3, s4));
 	vec3 room = (hi - lo) * 0.18;
 	col = clamp(col + (col * 4.0 - s1 - s2 - s3 - s4) * 0.30, min(lo, col) - room, max(hi, col) + room);
-	// a small glow: a few looks round about, a different few for every pixel (the film's grain hides them)
-	float an = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) * 6.2831;
-	vec2 q1 = vec2(cos(an), sin(an) * 1.6);
-	vec3 g1 = max(texture(TEXTURE, uv + q1 * 0.007).rgb, texture(TEXTURE, uv - q1 * 0.013).rgb);
-	vec3 g2 = max(texture(TEXTURE, uv + q1.yx * 0.024).rgb, texture(TEXTURE, uv - q1.yx * vec2(0.040, 0.030)).rgb);
-	g1 = max(g1 - 0.62, 0.0) * 0.42 + max(g2 - 0.62, 0.0) * 0.30;
-	col += g1 * (1.0 - col);
+	// the glow, put together small beforehand (turned2_glow.gd)
+	vec3 g1 = texture(glow_tex, uv).rgb * glow_on;
+	col += g1 * 0.72 * glow_k * (1.0 - min(col, vec3(1.0)));
 #else
 	vec3 col = vec3(texture(TEXTURE, uv + off).r, texture(TEXTURE, uv).g, texture(TEXTURE, uv - off).b);
 #endif
@@ -222,19 +241,27 @@ void fragment() {
 	}
 	float g = dot(col, vec3(0.30, 0.59, 0.11));
 	// hunger takes the colour out of everything but red
+	if (hunger > 0.004) {
 	float red = smoothstep(0.02, 0.22, col.r - max(col.g, col.b));
 	col = mix(col, vec3(g) * vec3(1.02, 0.94, 0.94) + vec3(red * 0.35, 0.0, 0.0), hunger * (1.0 - red * 0.6) * 0.75);
+	}
 	// the senses: the dark opens, cold and clear, and lamps burn
-	col = mix(col, pow(max(col, vec3(0.0)), vec3(0.72)) * vec3(0.92, 1.05, 1.10) + smoothstep(0.6, 1.0, g) * vec3(0.25, 0.15, 0.05), sense * 0.6);
+	if (sense > 0.004) col = mix(col, pow(max(col, vec3(0.0)), vec3(0.72)) * vec3(0.92, 1.05, 1.10) + smoothstep(0.6, 1.0, g) * vec3(0.25, 0.15, 0.05), sense * 0.6);
 	col *= mix(vec3(1.0), vec3(0.88, 0.97, 1.10), cold);
 	float v = 1.0 - smoothstep(0.10, 0.62, r2 * (1.0 + throb * 0.8)) * (vignette + throb * 0.5 + hunger * 0.25);
 	col *= v;
-	col += vec3(0.75, 0.04, 0.03) * throb * smoothstep(0.12, 0.5, r2) * 0.55;
-	col = mix(col, col * vec3(1.5, 0.85, 0.6) + vec3(0.55, 0.16, 0.02) * smoothstep(0.08, 0.45, r2), burn * 0.8);
+	if (throb > 0.004) col += vec3(0.75, 0.04, 0.03) * throb * smoothstep(0.12, 0.5, r2) * 0.55;
+	if (burn > 0.004) col = mix(col, col * vec3(1.5, 0.85, 0.6) + vec3(0.55, 0.16, 0.02) * smoothstep(0.08, 0.45, r2), burn * 0.8);
 	float n = fract(sin(dot(floor(FRAGCOORD.xy), vec2(12.9898, 78.233)) + clock * 61.0) * 43758.5453) - 0.5;
 	col += n * grain * (1.0 - 0.5 * g);
-	// warm where the light falls, cool in the shade
-	col *= mix(vec3(0.965, 1.0, 1.055), vec3(1.045, 1.0, 0.935), smoothstep(0.06, 0.60, g));
+	// warm where the light falls, cool in the shade; what is dull gets more colour than what has plenty; a painter's contrast round the middle
+	col *= mix(shade_c, light_c, smoothstep(0.06, 0.60, g));
+	float hi_ = max(col.r, max(col.g, col.b));
+	float dull = 1.0 - clamp((hi_ - min(col.r, min(col.g, col.b))) / max(hi_, 0.05), 0.0, 1.0);
+	col = max(mix(vec3(dot(col, vec3(0.30, 0.59, 0.11))), col, 1.0 + 0.42 * pop * dull * (1.0 - hunger)), vec3(0.0));
+	vec3 x_ = min(col, vec3(1.0));
+	col = mix(col, x_ * x_ * (3.0 - 2.0 * x_) * 0.90 + x_ * 0.16, 0.40 * pop * smoothstep(0.02, 0.42, g));
+	col += shade_c * 0.020 * pop * (1.0 - smoothstep(0.0, 0.16, g)) * (1.0 - black);
 	// eyelids
 	float open_ = mix(0.80, 0.0, lids) * (1.0 - 1.15 * c.x * c.x);
 	col *= smoothstep(open_ + 0.05, open_ - 0.05, abs(c.y) - 0.0) * (1.0 - black);
@@ -246,6 +273,7 @@ var level := 1
 var forward := false            # the PC renderer (Forward+): the only one that has the costly parts
 var env: Environment
 var world_env: WorldEnvironment
+var lens: ShaderMaterial = null  # the screen shader: it gets the colours of the hour (set_time)
 var sun: DirectionalLight3D
 var moon: DirectionalLight3D
 var sky_mat: ShaderMaterial
@@ -344,6 +372,7 @@ func build(lv: int, m: Mats) -> void:
 	sky_mat.shader = sh
 	sky_mat.set_shader_parameter("noise_tex", m.noise)
 	sky_mat.set_shader_parameter("moon_tex", load(Mats.TEX + "moon.webp"))
+	sky_mat.set_shader_parameter("city_tex", load(Mats.TEX + "skyline.webp"))
 	sky.sky_material = sky_mat
 	sky.radiance_size = [Sky.RADIANCE_SIZE_32, Sky.RADIANCE_SIZE_64, Sky.RADIANCE_SIZE_128, Sky.RADIANCE_SIZE_256][lv]
 	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -454,6 +483,9 @@ func set_area(cfg: Dictionary) -> void:
 	mats.put("rain", rain)
 	mats.put("wind", float(cfg.get("wind", 1.0)))
 	_sky_put("cover", float(cfg.get("cover", 0.55)))
+	_sky_put("city", 0.0 if indoor else float(cfg.get("city", 1.0)))
+	_sky_put("haze", clampf(fog_base * 11.0, 0.05, 0.40))
+	mats.put("bank", cfg.get("bank", Vector4.ZERO))
 	_sky_key = []
 	for k in _drifts:
 		_drifts[k][0].queue_free()
@@ -625,6 +657,19 @@ func set_time(day: float, dusk: float, moon_k: float, sun_dir: Vector3, moon_dir
 			for k in vals:
 				sky_mat.set_shader_parameter(k, vals[k])
 	mats.put("night", clampf(1.0 - day * 1.1 + dusk * 0.6, 0.0, 1.0))
+	# the sun in the panes: gold when it stands low
+	mats.put("sun_at", sun_dir)
+	mats.put("sun_c", Vector3(1.0, 0.86, 0.62).lerp(Vector3(1.0, 0.46, 0.16), dusk) * (0.0 if indoor else maxf(day, dusk) * float(_cfg.get("sun", 1.0))))
+	if lens != null:
+		var sh := Vector3(0.92, 0.995, 1.12).lerp(Vector3(0.985, 0.985, 1.055), day).lerp(Vector3(1.0, 0.945, 1.115), dusk)      # night blue, day neutral, dusk violet
+		var li := Vector3(1.05, 1.0, 0.92).lerp(Vector3(1.045, 1.005, 0.940), day).lerp(Vector3(1.10, 0.99, 0.87), dusk)
+		if indoor:
+			sh = Vector3(0.955, 1.0, 1.06)
+			li = Vector3(1.055, 1.0, 0.925)
+		lens.set_shader_parameter("shade_c", sh)
+		lens.set_shader_parameter("light_c", li)
+		lens.set_shader_parameter("pop", 0.62 if indoor else 1.0)
+		lens.set_shader_parameter("glow_k", 0.85 if indoor else lerpf(1.0, 0.50, dusk * minf(1.0, day * 2.5)))      # (the low sun fills the sky: all of it is bright)
 	var se := maxf(day, dusk * 0.6) * float(_cfg.get("sun", 1.0))
 	sun.visible = se > 0.02 and sun_dir.y > 0.02
 	sun.light_energy = se * 3.5
@@ -660,7 +705,7 @@ func set_time(day: float, dusk: float, moon_k: float, sun_dir: Vector3, moon_dir
 		env.ambient_light_sky_contribution = 0.55
 		env.ambient_light_color = Color("27404c").lerp(Color("93a7a8"), dayf)
 		env.ambient_light_energy = lerpf(float(_cfg.get("amb_out", 1.6)), 1.65, dayf)
-		var fc: Color = (_cfg.get("fog_night", Color("16313a")) as Color).lerp(_cfg.get("fog_day", Color("a3aaa4")), dayf)
+		var fc: Color = (_cfg.get("fog_night", Color("16313a")) as Color).lerp(_cfg.get("fog_day", Color("a7a9aa")), dayf)
 		env.fog_light_color = fc.lerp(Color("b58f78"), dusk * 0.40).lerp(Color("aab2b6"), back * 0.55)
 		env.fog_light_energy = lerpf(0.55, 0.85, dayf)
 		env.fog_sun_scatter = lerpf(0.055, 0.022, maxf(dusk, low))      # the low sun stands in the street: much of it in the fog is brown soup
@@ -738,6 +783,7 @@ func _make_dome(m: Mats) -> MeshInstance3D:
 	mat.shader = _dome_shader
 	mat.set_shader_parameter("noise_tex", m.noise)
 	mat.set_shader_parameter("moon_tex", load(Mats.TEX + "moon.webp"))
+	mat.set_shader_parameter("city_tex", load(Mats.TEX + "skyline.webp"))
 	var out := MeshInstance3D.new()
 	var ball := SphereMesh.new()
 	ball.radial_segments = 24
