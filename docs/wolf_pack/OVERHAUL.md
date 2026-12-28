@@ -222,7 +222,7 @@ Not asked for by name: these are the flaws the round-2 pictures and a simulated 
 
 ## 8. The Saltwind Shore (2026-12-28, owner: "make the map bigger / more items / more collectibles / more quests /
 ## graphics better, three times / then polish it")
-Branch `claude/stonewater-bigger-world`; not published.
+Merged as PR #20; pack v29 live 2026-12-28.
 
 **Bigger map.** A sixth land, 3072 units deep, under Millbrook: salt marsh, dunes, a beach, the sea, two islands, a
 sand bar that leads to the lighthouse island. 27% of the band is sea; of the dry part 29% is sand and 36% marsh.

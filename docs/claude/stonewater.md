@@ -466,8 +466,8 @@ Full notes: `docs/wolf_pack/OVERHAUL.md` section 7.
 - `tools/diag_wolf_charge.gd` plays a real chase against six leaders at ranks 1 and 4 and prints holds, charges and
   kills. Run it after any change to holds, kicks or charges: placing the wolf on the animal proves nothing.
 
-## The Saltwind Shore, six tasks, more to find, three look passes (2026-12-28; branch `claude/stonewater-bigger-world`,
-## not published; owner: "make the map bigger, more items, more collectibles, more quests, graphics better x3, polish")
+## The Saltwind Shore, six tasks, more to find, three look passes (pack v29 LIVE 2026-12-28, PR #20;
+## owner: "make the map bigger, more items, more collectibles, more quests, graphics better x3, polish")
 Full notes: `docs/wolf_pack/OVERHAUL.md` section 8. Test: `tools/test_wolf_shore.gd` (`-- --map` prints the land).
 - Map: `MAPS[...].h` 9728 -> 12800, `"shore": 3072` = the new band under Millbrook (grid 461 x 501 cells, 120 shore
   rows). Region `shore` ("Saltwind Shore"), recipe `shore_land`. Places 287 -> 340, finds 133 -> 214 (40 new on the
@@ -503,8 +503,12 @@ Full notes: `docs/wolf_pack/OVERHAUL.md` section 8. Test: `tools/test_wolf_shore
   glass, amber, crystal, relic, tooth.
 - NOT built: no new badges (the 1000 points are untouched: a shore badge needs a re-split, ask first); no new
   music or sounds (the sea is silent); seals and crabs are land animals only (nothing swims); no tide; the gulls
-  are scenery (they do not land or scare). Not published, no pack bump, manifest untouched.
+  are scenery (they do not land or scare). Published as pack v29 the same day (built on the second PC, see below).
 - Speed on the older lands (weak Intel UHD 600, Low/Near, 2 old + 3 new runs, back to back): median frame 51 ms
   old, 54 ms new, "gpu" 32.5 vs 34.2 ms; the same code differs by +-15 ms from run to run, so no slowdown is proven
-  and one of about 5% is not ruled out (the sky does more work per pixel). Measure on the owner's PC before a pack.
+  and one of about 5% is not ruled out (the sky does more work per pixel). It went out as v29 without that measurement: measure on the owner's PC.
 - A script that does not compile makes headless Godot hang, not quit: run every tool under `timeout`.
+- Pack v29 was built and uploaded from the second PC (user `Estudiante`, not the main PC `nick_`). Checked before
+  the upload: every tracked file of the game is in the pack, the scene boots from the mounted pack, the five test
+  suites pass on the merged master. Not checked: a phone, the PC build's overlay download, the web build (not
+  re-published: it needs the private Beached / Last Shift files that are not on that PC).
