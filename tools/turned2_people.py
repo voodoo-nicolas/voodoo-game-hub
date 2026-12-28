@@ -666,6 +666,14 @@ def hats(b, out, kind, sw, band_sw):
         w[..., b.bi["Head"]] = 1
         loft(out, np.array(rows), w, np.broadcast_to(swatch(sw, 1), (6, 17, 2)), np.zeros((6, 17, 2)),
              np.broadcast_to(np.array([0, 0, 0.9, 1.0]), (6, 17, 4)), closed=False)
+    elif kind == "helmet":        # a constable's: tall, ribbed on top, a small brim, a plate in front
+        lathe_hat(b, out, [(0.0, 0.142), (0.012, 0.140), (0.016, 0.122), (0.034, 0.114), (0.070, 0.092), (0.094, 0.050), (0.103, 0.0), (0.105, -0.040), (0.1065, -0.041), (0.1075, -0.060),
+                           (0.109, -0.062), (0.128, -0.080), (0.134, -0.084), (0.130, -0.086), (0.106, -0.072), (0.098, -0.076)],
+                  sw, band=(-0.061, -0.0405, band_sw, 0.106, 0.108), rough=0.72, tilt=-0.05)
+        top = b.p[b.head > 0.9][:, 1].max()
+        hz = b.rest["Head"][2] + 0.012
+        for r in (0.020, 0.013):
+            blob(b, out, np.array([0.0, top + 0.008, hz + 0.119 + (0.020 - r)]), r, band_sw + 1, "Head")
     elif kind == "lady":          # a wide straw or felt hat of 1900 with a ribbon and feathers
         lathe_hat(b, out, [(0.0, 0.082), (0.060, 0.080), (0.090, 0.066), (0.098, 0.035), (0.099, 0.018), (0.1005, 0.017), (0.102, -0.012), (0.104, -0.016),
                            (0.160, -0.010), (0.215, 0.006), (0.225, 0.014), (0.222, 0.017), (0.160, -0.004), (0.095, -0.020)],
@@ -1377,6 +1385,13 @@ PEOPLE = {
     "flowers": {"sex": "Female", "vest": "#5a3440", "vest_pat": "tweed", "vest2": "#6b404d", "skirt": "#43503f", "skirt_pat": "stripe", "skirt2": "#4e5d49", "apron": "#cdbf9f", "shawl": "#7a3b36", "hat": "bonnet", "hat_col": "#a98a5a", "shirt": "#c9bda3", "hair": ["Hair_Buns"]},
     "baker": {"sex": "Male", "rolled": True, "vest": "#cfc6b2", "trousers": "#4a4640", "trouser_pat": "check", "trouser2": "#59544c", "apron": "#e2dac8", "hat": "cap", "hat_col": "#e6dfcf", "cravat": "", "shirt": "#ddd5c3", "hair": ["Hair_Buzzed", "Hair_Beard"]},
     "washer": {"sex": "Female", "vest": "#3f4a55", "vest_pat": "plain", "skirt": "#5a4a3a", "skirt_pat": "wool", "apron": "#b8b09c", "rolled": True, "shawl": "#6e6a5a", "hat": "bonnet", "hat_col": "#c9c0aa", "shirt": "#9aa0a0", "hair": ["Hair_Buns"]},
+    # v4 test 5: the new quarter
+    "nurse": {"sex": "Female", "vest": "#8fa0ac", "vest_pat": "stripe", "vest2": "#a4b3bd", "skirt": "#7d8e9a", "skirt_pat": "stripe", "skirt2": "#8c9ca8", "apron": "#ece8dc", "hat": "bonnet", "hat_col": "#ece8dc", "shirt": "#dcd8ca", "hair": ["Hair_Buns"]},
+    "doctor": {"sex": "Male", "coat": "#d5d0c0", "coat_pat": "plain", "lapel": "#c6c0ae", "vest": "#3a3a40", "trousers": "#2f2e33", "trouser_pat": "stripe", "trouser2": "#3b3a40", "cravat": "#23303c", "hem": 0.44, "chain": True, "button": "#b9b2a0", "hair": ["Hair_SimpleParted", "Hair_Beard"]},
+    "chemist": {"sex": "Female", "vest": "#3b3540", "vest_pat": "tweed", "vest2": "#4a4350", "skirt": "#2c2a30", "skirt_pat": "wool", "apron": "#6b4a30", "rolled": True, "shirt": "#d2ccba", "button": "#8d6f3c", "hair": ["Hair_Buns"]},
+    "librarian": {"sex": "Male", "jacket": "#4e3a2c", "coat_pat": "tweed", "coat2": "#5f4938", "lapel": "#3c2c20", "vest": "#5b6046", "vest_pat": "check", "vest2": "#6a7052", "trousers": "#38332e", "cravat": "#7a2b26", "chain": True, "worn": True, "button": "#8d6f3c", "hair": ["Hair_SimpleParted"]},
+    "constable": {"sex": "Male", "coat": "#161d2c", "coat_pat": "wool", "lapel": "#121826", "vest": "#161d2c", "trousers": "#161a24", "cravat": "", "hem": 0.50, "double": True, "hat": "helmet", "hat_col": "#121826", "band": "#0c0f18", "button": "#c4c0b0", "band2": "#c9c6ba", "hair": ["Hair_Beard"]},
+    "foundryman": {"sex": "Male", "rolled": True, "vest": "#3a3028", "vest_pat": "wool", "trousers": "#2a2624", "apron": "#5a3c26", "hat": "cap", "hat_col": "#2a2420", "cravat": "#8a2f22", "shirt": "#7c7466", "worn": True, "hair": ["Hair_Buzzed", "Hair_Beard"]},
 }
 
 

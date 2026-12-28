@@ -605,18 +605,18 @@ func _street() -> void:
 	_north(-2.0)
 	k.house({"w": 6.0, "floors": 3, "layer": "brick_brown", "cols": 2, "door": -1, "roof": "parapet", "pipe": false})
 	_north(4.0)                                           # her house: dark red brick, three steps, a roofed porch
-	k.house({"w": 8.4, "floors": 3, "layer": "brick_red", "tint": Color(0.80, 0.72, 0.72), "cols": 3, "door": 1, "hood": "pediment", "door_paint": Color("2a1512"), "rise": 0.48, "lit": 0.25})
+	k.house({"who": "st_her", "w": 8.4, "floors": 3, "layer": "brick_red", "tint": Color(0.80, 0.72, 0.72), "cols": 3, "door": 1, "hood": "pediment", "door_paint": Color("2a1512"), "rise": 0.48, "lit": 0.25})
 	_home()                                               # (railings close under the windows, the lamp beside her door)
 	_fence_line(4.4, 6.7, NORTH + 0.55)
 	_fence_line(9.8, 12.2, NORTH + 0.55)
 	k.wall_lamp(Vector3(6.95, 2.60, NORTH + 0.05), 0.9, 6.0)
 	_north(12.4)
-	k.house({"w": 9.0, "floors": 3, "layer": "ashlar", "tint": Color(0.92, 0.94, 0.95), "cols": 3, "door": 2, "hood": "hood", "door_paint": Color("20343a"), "roof": "mansard", "rise": 0.32})
+	k.house({"who": "st_n2", "w": 9.0, "floors": 3, "layer": "ashlar", "tint": Color(0.92, 0.94, 0.95), "cols": 3, "door": 2, "hood": "hood", "door_paint": Color("20343a"), "roof": "mansard", "rise": 0.32})
 	mq._oriel(4.5, 4.35, 2.5, Color("d8ccb0"))
 	_home()
 	_fence_line(12.8, 18.4, NORTH + 0.55)
 	_north(21.4)                                          # the bakery, on the corner of the side lane
-	k.house({"w": 9.0, "floors": 3, "layer": "brick_brown", "tint": Color(1.05, 0.98, 0.92), "cols": 3, "hood": "brick", "roof": "mansard",
+	k.house({"who": "sh_bakery", "w": 9.0, "floors": 3, "layer": "brick_brown", "tint": Color(1.05, 0.98, 0.92), "cols": 3, "hood": "brick", "roof": "mansard",
 		"shop": {"name": "BAKERY", "paint": Color("1f4034"), "awning": [Color("7c1f22"), Color("d8ccb0")], "door": 6.4, "goods": "bread"}})
 	k.hanging_sign(0.5, 4.35, "@loaf", Color("1f4034"), Color("e0b45c"))
 	_home()
@@ -627,28 +627,28 @@ func _street() -> void:
 	b.solid(Vector3(23.3, 0.5, -5.2), Vector3(0.6, 0.9, 0.6))
 	_lane()
 	_north(33.4)
-	k.house({"w": 9.2, "floors": 3, "layer": "brick_red", "cols": 3, "door": 0, "hood": "hood", "door_paint": Color("20343a"), "roof": "parapet", "rise": 0.32, "shut": Color("223a34")})
+	k.house({"who": "st_n4", "w": 9.2, "floors": 3, "layer": "brick_red", "cols": 3, "door": 0, "hood": "hood", "door_paint": Color("20343a"), "roof": "parapet", "rise": 0.32, "shut": Color("223a34")})
 	_north(42.6)                                          # the apothecary: her door is shut, and there is always a light (phase 2)
-	k.house({"w": 8.4, "floors": 3, "layer": "plaster", "tint": Color(0.80, 0.78, 0.70), "cols": 3, "hood": "flat", "roof": "gable",
+	k.house({"who": "sh_apothecary", "w": 8.4, "floors": 3, "layer": "plaster", "tint": Color(0.80, 0.78, 0.70), "cols": 3, "hood": "flat", "roof": "gable",
 		"shop": {"name": "APOTHECARY", "paint": TEAL, "door": 4.2, "goods": "bottles"}})
 	k.hanging_sign(0.6, 4.5, "Rx", TEAL, Color("c9a35a"))
 	_pub(51.0)
 	_north(63.4)                                          # a tailor
-	k.house({"w": 9.6, "floors": 3, "layer": "ashlar", "tint": Color(0.86, 0.84, 0.80), "cols": 4, "hood": "pediment", "roof": "mansard",
+	k.house({"who": "sh_tailor", "w": 9.6, "floors": 3, "layer": "ashlar", "tint": Color(0.86, 0.84, 0.80), "cols": 4, "hood": "pediment", "roof": "mansard",
 		"shop": {"name": "TAILOR", "paint": Color("23424a"), "awning": [Color("23525a"), Color("d8ccb0")], "door": 2.2, "goods": "cloth", "open": false}})
 	k.hanging_sign(9.0, 4.35, "@scissors", Color("23424a"), Color("d8b060"))
 	mq._balcony(0.7, 8.9, 3.86)
 	_alley()
 	_north(76.4)
-	k.house({"w": 9.6, "floors": 4, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "hood", "door_paint": WINE, "roof": "mansard", "rise": 0.32})
+	k.house({"who": "st_n7", "w": 9.6, "floors": 4, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "hood", "door_paint": WINE, "roof": "mansard", "rise": 0.32})
 	mq._oriel(4.8, 4.35, 2.6, Color("c9c4b4"))
 	# south side, seen from the road: houses, shops, a garden with railings and big trees
 	_south(4.0)                                           # the corner by the arch
 	k.house({"w": 6.0, "floors": 3, "layer": "ashlar", "tint": Color(0.84, 0.82, 0.78), "cols": 2, "door": -1, "roof": "parapet", "pipe": false})
 	var sx := 4.0
-	for h in [{"w": 10.0, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "hood", "roof": "mansard", "rise": 0.32, "door_paint": GREEN},
-			{"w": 9.0, "layer": "brick_red", "cols": 3, "hood": "flat", "roof": "parapet", "shop": {"name": "BOOKS", "paint": Color("3a2a1c"), "awning": [Color("3a4a2c"), Color("d8ccb0")], "door": 4.5, "goods": "books"}},
-			{"w": 9.6, "layer": "ashlar", "tint": Color(0.9, 0.9, 0.88), "cols": 4, "door": 3, "hood": "pediment", "roof": "mansard", "rise": 0.32, "door_paint": BLACK}]:
+	for h in [{"who": "st_s1", "w": 10.0, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "hood", "roof": "mansard", "rise": 0.32, "door_paint": GREEN},
+			{"who": "sh_books", "w": 9.0, "layer": "brick_red", "cols": 3, "hood": "flat", "roof": "parapet", "shop": {"name": "BOOKS", "paint": Color("3a2a1c"), "awning": [Color("3a4a2c"), Color("d8ccb0")], "door": 4.5, "goods": "books"}},
+			{"who": "st_s3", "w": 9.6, "layer": "ashlar", "tint": Color(0.9, 0.9, 0.88), "cols": 4, "door": 3, "hood": "pediment", "roof": "mansard", "rise": 0.32, "door_paint": BLACK}]:
 		sx += h.w
 		_south(sx)
 		h["floors"] = 3
@@ -657,10 +657,10 @@ func _street() -> void:
 			mq._oriel(4.5, 4.35, 2.6, Color("d8ccb0"))
 	_garden(32.6, 50.0)
 	sx = 50.0
-	for h in [{"w": 9.0, "layer": "brick_red", "cols": 3, "door": 0, "hood": "brick", "roof": "gable", "rise": 0.32, "door_paint": Color("20343a"), "shut": Color("3a2420")},
-			{"w": 10.0, "layer": "brick_brown", "cols": 4, "hood": "hood", "roof": "mansard", "shop": {"name": "CLOCKS", "paint": Color("2a1c14"), "door": 5.0, "goods": "bottles", "open": false}},
-			{"w": 9.0, "layer": "ashlar", "cols": 3, "door": 1, "hood": "flat", "roof": "parapet", "rise": 0.32, "door_paint": WINE},
-			{"w": 8.0, "layer": "brick_red", "tint": Color(0.86, 0.8, 0.78), "cols": 3, "door": 2, "hood": "pediment", "roof": "mansard", "rise": 0.32}]:
+	for h in [{"who": "st_s4", "w": 9.0, "layer": "brick_red", "cols": 3, "door": 0, "hood": "brick", "roof": "gable", "rise": 0.32, "door_paint": Color("20343a"), "shut": Color("3a2420")},
+			{"who": "sh_clocks", "w": 10.0, "layer": "brick_brown", "cols": 4, "hood": "hood", "roof": "mansard", "shop": {"name": "CLOCKS", "paint": Color("2a1c14"), "door": 5.0, "goods": "bottles", "open": false}},
+			{"who": "st_s6", "w": 9.0, "layer": "ashlar", "cols": 3, "door": 1, "hood": "flat", "roof": "parapet", "rise": 0.32, "door_paint": WINE},
+			{"who": "st_s7", "w": 8.0, "layer": "brick_red", "tint": Color(0.86, 0.8, 0.78), "cols": 3, "door": 2, "hood": "pediment", "roof": "mansard", "rise": 0.32}]:
 		sx += h.w
 		_south(sx)
 		h["floors"] = 3
@@ -773,7 +773,7 @@ func _street() -> void:
 ## The Crooked Lantern: dark green front, bay window, a lantern hanging askew.
 func _pub(x: float) -> void:
 	_north(x)
-	k.house({"w": 12.4, "floors": 3, "layer": "brick_brown", "tint": Color(0.86, 0.78, 0.74), "cols": 4, "hood": "hood", "roof": "gable", "lit": 0.7,
+	k.house({"who": "sh_bar", "w": 12.4, "floors": 3, "layer": "brick_brown", "tint": Color(0.86, 0.78, 0.74), "cols": 4, "hood": "hood", "roof": "gable", "lit": 0.7,
 		"shop": {"name": "THE CROOKED LANTERN", "paint": Color("17332a"), "awning": [Color("1f4a38"), Color("d8ccb0")], "door": 6.2, "goods": "bottles", "gold": Color("e0b45c")}})
 	b.use("iron", IRON)
 	k.hanging_sign(1.0, 4.35, "@lantern", Color("17332a"), Color("e0b45c"))
@@ -1052,29 +1052,29 @@ func _square() -> void:
 	_church(104.0, -20.5)
 	# houses round the square
 	_north(88.0, -20.5)
-	k.house({"w": 9.0, "floors": 4, "layer": "ashlar", "cols": 3, "door": 1, "hood": "pediment", "roof": "mansard", "door_paint": GREEN, "rise": 0.32})
+	k.house({"who": "sq_n", "w": 9.0, "floors": 4, "layer": "ashlar", "cols": 3, "door": 1, "hood": "pediment", "roof": "mansard", "door_paint": GREEN, "rise": 0.32})
 	k.at(86.1, 0, -5.8, PI * 0.5)                          # the west side north of the street
 	b.xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(88.0, 0, -5.8))
-	k.house({"w": 14.7, "floors": 3, "layer": "brick_brown", "cols": 5, "door": 2, "hood": "hood", "roof": "mansard", "depth": 1.9, "rise": 0.32, "door_paint": Color("20343a")})
+	k.house({"who": "sq_w", "w": 14.7, "floors": 3, "layer": "brick_brown", "cols": 5, "door": 2, "hood": "hood", "roof": "mansard", "depth": 1.9, "rise": 0.32, "door_paint": Color("20343a")})
 	b.xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(88.0, 0, 20.5))
-	k.house({"w": 14.7, "floors": 3, "layer": "brick_red", "cols": 5, "hood": "flat", "roof": "parapet", "depth": 2.0,
+	k.house({"who": "sh_tearoom", "w": 14.7, "floors": 3, "layer": "brick_red", "cols": 5, "hood": "flat", "roof": "parapet", "depth": 2.0,
 		"shop": {"name": "TEA ROOM", "paint": Color("3a2420"), "awning": [Color("6a3a24"), Color("dccfb0")], "door": 7.3, "goods": "bread"}})
 	for i in 3:
 		k.at(97.2 + i * 9.4, 0, 20.5, PI)
-		k.house([{"w": 9.2, "floors": 4, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "pediment", "roof": "mansard", "rise": 0.32},
-			{"w": 9.4, "floors": 3, "layer": "ashlar", "cols": 3, "hood": "hood", "roof": "mansard", "shop": {"name": "FLOWERS", "paint": Color("2c4438"), "awning": [Color("2f5a48"), Color("dccfb0")], "door": 4.7}},
-			{"w": 9.4, "floors": 4, "layer": "brick_red", "cols": 3, "door": 0, "hood": "brick", "roof": "gable", "rise": 0.32, "shut": Color("223a34")}][i])
+		k.house([{"who": "sq_s1", "w": 9.2, "floors": 4, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "pediment", "roof": "mansard", "rise": 0.32},
+			{"who": "sh_flowers", "w": 9.4, "floors": 3, "layer": "ashlar", "cols": 3, "hood": "hood", "roof": "mansard", "shop": {"name": "FLOWERS", "paint": Color("2c4438"), "awning": [Color("2f5a48"), Color("dccfb0")], "door": 4.7}},
+			{"who": "sq_s3", "w": 9.4, "floors": 4, "layer": "brick_red", "cols": 3, "door": 0, "hood": "brick", "roof": "gable", "rise": 0.32, "shut": Color("223a34")}][i])
 	_arch(Transform3D(Basis(Vector3.UP, PI), Vector3(127.9, 0, 20.5)), "", true)      # the way to the new quarter (turned2_tunnels.gd)
 	_home()
 	Ways.draw(b, k, Ways.EAST, true)
 	k.rng.state = -4426749045704054662                       # (a house stood here: the dice go on as if it still did)
 	_iron_gate("gatehouse", Vector3(121.9, 0, 20.75))
 	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(125.0, 0, -9.0))
-	k.house({"w": 10.0, "floors": 4, "layer": "ashlar", "cols": 4, "door": 1, "hood": "pediment", "roof": "mansard", "rise": 0.32})
+	k.house({"who": "sq_e1", "w": 10.0, "floors": 4, "layer": "ashlar", "cols": 4, "door": 1, "hood": "pediment", "roof": "mansard", "rise": 0.32})
 	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(125.0, 0, 1.0))
-	k.house({"w": 10.0, "floors": 3, "layer": "brick_red", "cols": 3, "door": 1, "hood": "hood", "roof": "mansard", "rise": 0.32})
+	k.house({"who": "sq_e2", "w": 10.0, "floors": 3, "layer": "brick_red", "cols": 3, "door": 1, "hood": "hood", "roof": "mansard", "rise": 0.32})
 	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(125.0, 0, 11.0))
-	k.house({"w": 9.6, "floors": 4, "layer": "brick_brown", "cols": 3, "door": 0, "hood": "flat", "roof": "parapet", "rise": 0.32})
+	k.house({"who": "sq_e3", "w": 9.6, "floors": 4, "layer": "brick_brown", "cols": 3, "door": 0, "hood": "flat", "roof": "parapet", "rise": 0.32})
 	_home()
 	# the great tree on its round of earth
 	b.use("ashlar", Color(0.70, 0.70, 0.68))
@@ -1247,9 +1247,9 @@ func _harbor() -> void:
 	_north(76.8, -6.4)
 	b.wet = 1.0
 	k.at(76.8, 0, -6.4)
-	k.house({"w": 8.4, "floors": 3, "layer": "ashlar", "tint": Color(0.75, 0.78, 0.78), "cols": 3, "door": 1, "hood": "flat", "roof": "gable", "lit": 0.4, "rise": 0.32})
+	k.house({"who": "hb_1", "w": 8.4, "floors": 3, "layer": "ashlar", "tint": Color(0.75, 0.78, 0.78), "cols": 3, "door": 1, "hood": "flat", "roof": "gable", "lit": 0.4, "rise": 0.32})
 	k.at(85.4, 0, -6.4)                                     # the cigar shop
-	k.house({"w": 8.2, "floors": 2, "layer": "brick_brown", "tint": Color(0.92, 0.82, 0.76), "cols": 3, "hood": "hood", "roof": "mansard", "lit": 0.3,
+	k.house({"who": "sh_cigars", "w": 8.2, "floors": 2, "layer": "brick_brown", "tint": Color(0.92, 0.82, 0.76), "cols": 3, "hood": "hood", "roof": "mansard", "lit": 0.3,
 		"shop": {"name": "CIGARS", "paint": GREEN, "awning": [Color("7a4a1c"), Color("d8c8a0")], "door": 4.1, "goods": "cigars", "gold": Color("e6b04e")}})
 	k.hanging_sign(0.7, 4.2, "@pipe", GREEN, Color("e6b04e"))
 	k.wall_lamp(Vector3(2.7, 2.65, 0.16), 1.0, 6.5)

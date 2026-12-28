@@ -34,6 +34,7 @@ const Tunnels = preload("res://scripts/games/turned2/turned2_tunnels.gd")
 const Act2Rooms = preload("res://scripts/games/turned2/turned2_act2_rooms.gd")
 const Act4 = preload("res://scripts/games/turned2/turned2_act4.gd")
 const Act3Rooms = preload("res://scripts/games/turned2/turned2_act3_rooms.gd")
+const Act4Rooms = preload("res://scripts/games/turned2/turned2_act4_rooms.gd")
 
 const OUTDOOR := ["street", "harbor", "night_road", "works"]
 const SIGN_FONT := "res://games/turned2/art/cinzel.ttf"      # (title.ttf until v4 test 3: pretty, and nobody could read a shop by it)
@@ -476,7 +477,7 @@ func _restore_hud() -> void:
 # ---------------------------------------------------------------- places
 
 static func _planned(id: String, a: Area, lv: int) -> void:
-	var plan: Object = (Works if id == "works" else (Town if id in OUTDOOR else (Act2Rooms if id in Act4.PLACES else (Act3Rooms if id in Act4.MORE else Rooms)))).new()
+	var plan: Object = (Works if id == "works" else (Town if id in OUTDOOR else (Act2Rooms if id in Act4.PLACES else (Act3Rooms if id in Act4.MORE else (Act4Rooms if id in Act4.NEW_ROOMS else Rooms))))).new()
 	plan.plan(a, id)
 	a.planner = plan
 	a.light = Mats.Air.read(id, lv)

@@ -8,6 +8,9 @@ extends "res://scripts/games/turned2/turned2_act3.gd"
 
 const City = preload("res://scripts/games/turned2/turned2_city.gd")
 
+## Planned by turned2_act4_rooms.gd: the work places of the new quarter, the houses with a story, and the three homes all the households share.
+const NEW_ROOMS := ["library", "institute", "sanatorium", "mill", "hunter_home", "vampires", "research", "devotees", "home_a", "home_b", "home_c"]
+
 const KITCHEN := Vector3(11.34, 0.0, 3.45)            # where she stands at the table (y: the ground floor)
 const STEPS := Vector3(-24.7, 0.0, 41.2)               # by the chain, over the canal steps
 const LUCIA := Vector3(-23.75, 0.13, 42.78)

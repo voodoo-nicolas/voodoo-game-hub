@@ -1,0 +1,213 @@
+extends SceneTree
+
+## Turned (3D): works out the ways of the townsfolk (docs/claude/turned2.md, "The folk"). Everybody in turned2_folk_data.gd who goes
+## from one place to another needs a way on foot there; this tool builds the streets, marks what is in the way, searches the ways
+## (pavements before the carriageway, a hand's breadth off the walls) and writes them to games/turned2/ways.json.
+##   godot --headless --path . --script res://tools/turned2_ways.gd [-- map <out.png>]
+## The game only reads the file; tools/test_turned2_folk.gd checks that it still fits the houses.
+
+const Area = preload("res://scripts/games/turned2/turned2_area.gd")
+const Town = preload("res://scripts/games/turned2/turned2_town.gd")
+const Works = preload("res://scripts/games/turned2/turned2_works.gd")
+const Tunnels = preload("res://scripts/games/turned2/turned2_tunnels.gd")
+const Folk = preload("res://scripts/games/turned2/turned2_folk.gd")
+const OUT := "res://games/turned2/ways.json"
+const CELL := 0.25
+const BODY := 0.30                      # how near a wall somebody's middle may come
+const SHUT := ["market_shut", "bridge_shut", "gatehouse_shut"]
+
+func _initialize() -> void:
+	var a := OS.get_cmdline_user_args()
+	var t := Time.get_ticks_msec()
+	var maps := {}
+	for id in ["city", "harbor"]:
+		maps[id] = grid(id)
+	if a.size() > 1 and a[0] == "map":
+		for id in maps:
+			picture(maps[id], a[1].replace(".png", "_%s.png" % id))
+	var out := {}
+	var bad := 0
+	for q in Folk.needed():                                 # [key, from, to, "city" or "harbor"]
+		var way := search(maps[q[3]], q[1], q[2])
+		if way.is_empty():
+			bad += 1
+			print("NO WAY ", q[0], " ", q[1], " -> ", q[2])
+			continue
+		var flat: Array = []
+		for p in way:
+			flat.append(snappedf(p.x, 0.01))
+			flat.append(snappedf(p.y, 0.01))
+		out[q[0]] = flat
+	var f := FileAccess.open(OUT, FileAccess.WRITE)
+	f.store_string(JSON.stringify(out))
+	f.close()
+	print("WAYS ", out.size(), " written, ", bad, " missing, ", Time.get_ticks_msec() - t, " ms")
+	quit(1 if bad > 0 else 0)
+
+## {"g": AStarGrid2D, "at": corner, "n": size}: the streets of the city (both places in one) or the harbour.
+static func grid(id: String) -> Dictionary:
+	var lo := Vector2(-52.0, -21.5) if id == "city" else Vector2(-3.5, -6.5)
+	var hi := Vector2(127.0, 96.0) if id == "city" else Vector2(104.0, 11.0)
+	var n := Vector2i(((hi - lo) / CELL).ceil())
+	var block := PackedByteArray()                           # 1 = something stands there
+	block.resize(n.x * n.y)
+	var road := PackedByteArray()
+	road.resize(n.x * n.y)
+	for q in ([["street", Town], ["works", Works]] if id == "city" else [["harbor", Town]]):
+		var ar := Area.new()
+		q[1].new().plan(ar, q[0])
+		var solids: Array = ar.b.solids.duplicate()
+		for s in ar.singles:
+			if not s in SHUT:
+				for w in ar.singles[s][0].solids:
+					solids.append([ar.singles[s][1] * (w[0] as Transform3D), w[1]])
+		for s in solids:
+			_mark(block, n, lo, s, str(q[0]) if id == "city" else "")
+		if id == "city":
+			for i in n.x * n.y:                              # nothing to walk on there (yards, the canal)
+				var p := lo + Vector2(i % n.x + 0.5, i / n.x + 0.5) * CELL
+				if Tunnels.side(p.x, p.y) == q[0] and (not ar.bounds.has_point(Vector3(p.x, 0.5, p.y)) or ar.ground(Vector3(p.x, 0, p.y)) < -0.3):
+					block[i] = 1
+				if Tunnels.side(p.x, p.y) == q[0] and _carriage(p):
+					road[i] = 1
+		else:
+			for i in n.x * n.y:
+				var p := lo + Vector2(i % n.x + 0.5, i / n.x + 0.5) * CELL
+				if not ar.bounds.has_point(Vector3(p.x, 0.5, p.y)):
+					block[i] = 1
+		ar.free()
+	# how far it is to the next wall, in cells (two passes, 3-4 chamfer)
+	var far := PackedInt32Array()
+	far.resize(n.x * n.y)
+	for i in far.size():
+		far[i] = 0 if block[i] == 1 else 9999
+	for turn in 2:
+		for j in range(n.y) if turn == 0 else range(n.y - 1, -1, -1):
+			for i in range(n.x) if turn == 0 else range(n.x - 1, -1, -1):
+				var c := j * n.x + i
+				for d in ([[-1, 0, 3], [0, -1, 3], [-1, -1, 4], [1, -1, 4]] if turn == 0 else [[1, 0, 3], [0, 1, 3], [1, 1, 4], [-1, 1, 4]]):
+					var x: int = i + d[0]
+					var y: int = j + d[1]
+					if x >= 0 and y >= 0 and x < n.x and y < n.y:
+						far[c] = mini(far[c], far[y * n.x + x] + d[2])
+	var g := AStarGrid2D.new()
+	g.region = Rect2i(Vector2i.ZERO, n)
+	g.cell_size = Vector2(CELL, CELL)
+	g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	g.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	g.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	g.update()
+	for i in far.size():
+		var c := Vector2i(i % n.x, i / n.x)
+		var m := far[i] / 3.0 * CELL
+		if m <= BODY:
+			g.set_point_solid(c)
+		else:
+			g.set_point_weight_scale(c, 1.0 + 2.2 * clampf((1.0 - m) / 0.7, 0.0, 1.0) + (1.1 if road[i] == 1 else 0.0))
+	return {"g": g, "at": lo, "n": n, "far": far, "road": road}
+
+## The middle of her street and of Mill Street belongs to the carts.
+static func _carriage(p: Vector2) -> bool:
+	return p.x > 0.0 and p.x < 88.0 and absf(p.y) < 3.1 or p.x > 17.0 and p.x < 62.0 and p.y > 79.6 and p.y < 84.4
+
+static func _mark(block: PackedByteArray, n: Vector2i, lo: Vector2, s: Array, place: String) -> void:
+	var t: Transform3D = s[0]
+	var h: Vector3 = (s[1] as Vector3) * 0.5
+	var low := INF
+	var high := -INF
+	var box := Rect2(Vector2(t.origin.x, t.origin.z), Vector2.ZERO)
+	for i in 8:
+		var p := t * Vector3(h.x * (1 if i & 1 else -1), h.y * (1 if i & 2 else -1), h.z * (1 if i & 4 else -1))
+		low = minf(low, p.y)
+		high = maxf(high, p.y)
+		box = box.expand(Vector2(p.x, p.z))
+	if low > 1.75 or high < 0.22:
+		return
+	var inv := t.affine_inverse()
+	var a := Vector2i(((box.position - lo) / CELL).floor()).clampi(0, 100000)
+	var e := Vector2i(((box.end - lo) / CELL).ceil())
+	for j in range(a.y, mini(e.y, n.y)):
+		for i in range(a.x, mini(e.x, n.x)):
+			var p := lo + Vector2(i + 0.5, j + 0.5) * CELL
+			if place != "" and Tunnels.side(p.x, p.y) != place:
+				continue
+			var q := inv * Vector3(p.x, t.origin.y, p.y)
+			if absf(q.x) <= h.x + 0.02 and absf(q.z) <= h.z + 0.02:
+				block[j * n.x + i] = 1
+
+static func cell(m: Dictionary, p: Vector2) -> Vector2i:
+	return Vector2i(((p - m.at) / CELL).floor())
+
+## The nearest free cell.
+static func free_near(m: Dictionary, p: Vector2, reach: int = 9) -> Vector2i:
+	var c := cell(m, p)
+	var g: AStarGrid2D = m.g
+	var best := Vector2i(-1, -1)
+	var bd := INF
+	for j in range(-reach, reach + 1):
+		for i in range(-reach, reach + 1):
+			var q := c + Vector2i(i, j)
+			if g.is_in_boundsv(q) and not g.is_point_solid(q) and Vector2(i, j).length() < bd:
+				bd = Vector2(i, j).length()
+				best = q
+	return best
+
+static func search(m: Dictionary, a: Vector2, z: Vector2) -> PackedVector2Array:
+	var g: AStarGrid2D = m.g
+	var ca := free_near(m, a)
+	var cz := free_near(m, z)
+	if ca.x < 0 or cz.x < 0:
+		return PackedVector2Array()
+	var ids := g.get_id_path(ca, cz)
+	if ids.is_empty():
+		return PackedVector2Array()
+	var way := PackedVector2Array([a])
+	for c in ids:
+		way.append((m.at as Vector2) + (Vector2(c) + Vector2(0.5, 0.5)) * CELL)
+	way.append(z)
+	return _straight(m, way)
+
+## Fewer corners: from every point straight on to the furthest one that costs no more than the way itself.
+static func _straight(m: Dictionary, way: PackedVector2Array) -> PackedVector2Array:
+	var cost := PackedFloat32Array([0.0])
+	for i in range(1, way.size()):
+		cost.append(cost[i - 1] + way[i].distance_to(way[i - 1]) * (_w(m, way[i]) + _w(m, way[i - 1])) * 0.5)
+	var out := PackedVector2Array([way[0]])
+	var i := 0
+	while i < way.size() - 1:
+		var j := mini(i + 90, way.size() - 1)
+		while j > i + 1:
+			if _line(m, way[i], way[j]) <= (cost[j] - cost[i]) * 1.02 + 0.05:
+				break
+			j -= 1
+		out.append(way[j])
+		i = j
+	return out
+
+static func _w(m: Dictionary, p: Vector2) -> float:
+	var c := cell(m, p)
+	var g: AStarGrid2D = m.g
+	if not g.is_in_boundsv(c):
+		return 99.0
+	return 1.0 if g.is_point_solid(c) and false else (30.0 if g.is_point_solid(c) else g.get_point_weight_scale(c))
+
+static func _line(m: Dictionary, a: Vector2, z: Vector2) -> float:
+	var d := a.distance_to(z)
+	var n := maxi(1, int(d / 0.12))
+	var s := 0.0
+	for i in n:
+		s += _w(m, a.lerp(z, (i + 0.5) / n)) * d / n
+	return s
+
+func picture(m: Dictionary, file: String) -> void:
+	var n: Vector2i = m.n
+	var im := Image.create(n.x, n.y, false, Image.FORMAT_RGB8)
+	var g: AStarGrid2D = m.g
+	for j in n.y:
+		for i in n.x:
+			var p := (m.at as Vector2) + (Vector2(i, j) + Vector2(0.5, 0.5)) * CELL
+			var c := Color(0.12, 0.12, 0.15) if g.is_point_solid(Vector2i(i, j)) else (Color(0.62, 0.62, 0.60) if m.road[j * n.x + i] == 1 else Color(0.92, 0.90, 0.84))
+			if fposmod(p.x, 10.0) < CELL or fposmod(p.y, 10.0) < CELL:
+				c = c.lerp(Color(0.2, 0.4, 0.9), 0.45)
+			im.set_pixel(i, j, c)
+	im.save_png(file)

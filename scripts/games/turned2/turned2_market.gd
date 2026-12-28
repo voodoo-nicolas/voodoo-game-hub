@@ -31,6 +31,7 @@ func _init(town) -> void:
 	k.lamps = t.k.lamps            # (one list of lamps, signs and chimneys for the whole place)
 	k.signs = t.k.signs
 	k.smoke = t.k.smoke
+	k.doors = t.k.doors
 	rr.seed = 1888
 
 ## Is this group in the picture from here? The bend of the passage lies at x -12..-8, z -2..2.
@@ -162,10 +163,10 @@ func _place() -> void:
 
 func _north_row() -> void:
 	var x := -16.0
-	for h in [{"w": 9.0, "floors": 3, "layer": "brick_red", "cols": 3, "hood": "pediment", "roof": "mansard", "shop": {"name": "THE COURIER", "paint": Color("2a2320"), "door": 6.6, "goods": "books", "gold": Color("d8c27a")}},
-			{"w": 8.4, "floors": 4, "layer": "brick_brown", "tint": Color(1.02, 0.94, 0.86), "cols": 3, "hood": "hood", "roof": "gable", "shop": {"name": "TOYS", "paint": Color("5a1f26"), "awning": [Color("7c1f22"), Color("d8ccb0")], "door": 4.2, "goods": "books"}},
-			{"w": 9.6, "floors": 3, "layer": "plaster", "tint": Color(0.84, 0.78, 0.66), "cols": 4, "hood": "flat", "roof": "mansard", "shop": {"name": "TEA & COFFEE", "paint": Color("23402f"), "awning": [Color("2f5a48"), Color("dccfb0")], "door": 2.3, "goods": "bottles", "gold": Color("e0b45c")}},
-			{"w": 9.0, "floors": 4, "layer": "brick_red", "tint": Color(0.90, 0.84, 0.82), "cols": 3, "hood": "brick", "roof": "parapet", "shop": {"name": "PAWNBROKER", "paint": Color("1f2c3f"), "door": 4.5, "goods": "bottles"}}]:
+	for h in [{"who": "sh_courier", "w": 9.0, "floors": 3, "layer": "brick_red", "cols": 3, "hood": "pediment", "roof": "mansard", "shop": {"name": "THE COURIER", "paint": Color("2a2320"), "door": 6.6, "goods": "books", "gold": Color("d8c27a")}},
+			{"who": "sh_toys", "w": 8.4, "floors": 4, "layer": "brick_brown", "tint": Color(1.02, 0.94, 0.86), "cols": 3, "hood": "hood", "roof": "gable", "shop": {"name": "TOYS", "paint": Color("5a1f26"), "awning": [Color("7c1f22"), Color("d8ccb0")], "door": 4.2, "goods": "books"}},
+			{"who": "sh_tea", "w": 9.6, "floors": 3, "layer": "plaster", "tint": Color(0.84, 0.78, 0.66), "cols": 4, "hood": "flat", "roof": "mansard", "shop": {"name": "TEA & COFFEE", "paint": Color("23402f"), "awning": [Color("2f5a48"), Color("dccfb0")], "door": 2.3, "goods": "bottles", "gold": Color("e0b45c")}},
+			{"who": "sh_pawn", "w": 9.0, "floors": 4, "layer": "brick_red", "tint": Color(0.90, 0.84, 0.82), "cols": 3, "hood": "brick", "roof": "parapet", "shop": {"name": "PAWNBROKER", "paint": Color("1f2c3f"), "door": 4.5, "goods": "bottles"}}]:
 		x -= h.w
 		k.at(x, 0, TOP)
 		k.house(h)
@@ -185,8 +186,8 @@ func _north_row() -> void:
 
 func _east_row() -> void:
 	var z := TOP
-	for h in [{"w": 9.6, "floors": 3, "layer": "ashlar", "tint": Color(0.88, 0.86, 0.82), "cols": 3, "door": 1, "hood": "pediment", "roof": "mansard", "depth": 1.9, "rise": 0.32, "door_paint": Color("20343a")},
-			{"w": 10.2, "floors": 3, "layer": "brick_brown", "cols": 3, "hood": "hood", "roof": "mansard", "shop": {"name": "FLOUR & GRAIN", "paint": Color("4a3a24"), "awning": [Color("b8862f"), Color("dccfb0")], "door": 5.1, "goods": "bread"}},
+	for h in [{"who": "mk_e1", "w": 9.6, "floors": 3, "layer": "ashlar", "tint": Color(0.88, 0.86, 0.82), "cols": 3, "door": 1, "hood": "pediment", "roof": "mansard", "depth": 1.9, "rise": 0.32, "door_paint": Color("20343a")},
+			{"who": "sh_flour", "w": 10.2, "floors": 3, "layer": "brick_brown", "cols": 3, "hood": "hood", "roof": "mansard", "shop": {"name": "FLOUR & GRAIN", "paint": Color("4a3a24"), "awning": [Color("b8862f"), Color("dccfb0")], "door": 5.1, "goods": "bread"}},
 			{"who": "mk_e3", "w": 6.4, "floors": 4, "layer": "brick_red", "cols": 2, "door": 1, "hood": "flat", "roof": "parapet", "rise": 0.32, "door_paint": Color("4a1a1c"), "shut": Color("223a34")}]:
 		b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(EAST, 0, z))
 		k.house(h)
@@ -201,7 +202,7 @@ func _west_side() -> void:
 	b.xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(WEST, 0, QUAY))
 	_theatre()
 	b.xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(WEST, 0, 27.6))
-	k.house({"w": 15.6, "floors": 3, "layer": "brick_brown", "tint": Color(0.94, 0.88, 0.84), "cols": 5, "hood": "pediment", "roof": "mansard", "shop": {"name": "HATS & GLOVES", "paint": Color("33283f"), "awning": [Color("4a3a5a"), Color("dccfb0")], "door": 7.8, "goods": "cloth"}})
+	k.house({"who": "sh_hats", "w": 15.6, "floors": 3, "layer": "brick_brown", "tint": Color(0.94, 0.88, 0.84), "cols": 5, "hood": "pediment", "roof": "mansard", "shop": {"name": "HATS & GLOVES", "paint": Color("33283f"), "awning": [Color("4a3a5a"), Color("dccfb0")], "door": 7.8, "goods": "cloth"}})
 	_oriel(3.1, 4.35, 2.4, Color("d8ccb0"))
 	_oriel(12.5, 4.35, 2.4, Color("d8ccb0"))
 	_home()
