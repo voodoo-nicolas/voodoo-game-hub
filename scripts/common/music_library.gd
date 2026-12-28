@@ -169,7 +169,8 @@ func _category_of(id: String) -> String:
 ## those genres -- unless none of them has that pace yet.
 func candidates(style: String, genres: Array = []) -> Array:
 	var pace: String = PACE_OF.get(style, "")
-	var out: Array = tracks.filter(func(t): return str(t.pace) == pace)
+	# (genre "menu" = the hub's own screens, Music.HUB_GENRE: never a game's, unless it asks for it by name)
+	var out: Array = tracks.filter(func(t): return str(t.pace) == pace and (str(t.get("genre", "")) != "menu" or genres.has("menu")))
 	if not genres.is_empty():
 		var picked := out.filter(func(t): return genres.has(str(t.get("genre", ""))))
 		if not picked.is_empty():

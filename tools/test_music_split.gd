@@ -104,5 +104,37 @@ func _run() -> void:
 	ok(n == 1, "the ducking compressor is added once")
 	game.queue_free()
 
+	# More hub music without an app update (2026-12-28): a downloaded track of genre "menu" joins the hub's own
+	# tracks, each plays once and the next follows; games are never offered it.
+	await _go(HUB_SCENE)
+	var own: int = M._files_of(M.HUB_STYLE).size()
+	var bytes := FileAccess.get_file_as_bytes(HUB_DIR + "hub/simple_loop.ogg")
+	DirAccess.make_dir_recursive_absolute("user://music")
+	var name := "menu-slow-test-00000000.ogg"
+	var f := FileAccess.open("user://music/" + name, FileAccess.WRITE)
+	f.store_buffer(bytes)
+	f.close()
+	var tr := {"id": "menu-slow-test-00000000", "title": "Test Menu", "genre": "menu", "pace": "slow", "file": name,
+		"size": bytes.size(), "duration": 10.0, "loop_start": 0.0}
+	var before: Array = M.library.tracks
+	M.library.tracks = before + [tr]
+	var list: Array = M._hub_list()
+	ok(list.size() == own + 1 and list[-1] is Dictionary, "a downloaded menu track joins the hub's list (%d tracks)" % list.size())
+	ok(not M.library.candidates("calm", []).has(tr) and not M.library.candidates("calm", ["lo-fi"]).has(tr), "a game is not offered the menu track")
+	ok(M.library.candidates("calm", ["menu"]).has(tr), "asked for by name, it is there")
+	var keys := {}
+	var titles := {}
+	for i in list.size():
+		M._next_track(0.05)
+		await _frames(6)
+		keys[M._key] = true
+		titles[M.now_playing() if M.has_method("now_playing") else M._title] = true
+		ok(M._style == M.HUB_STYLE and M._players[0].playing and not M._players[0].stream.get("loop"), "hub track %d plays once, then the next (%s)" % [i, M._key])
+		ok(M._is_hub_stream(M._players[0].stream), "it counts as the hub's track (%s)" % M._title)
+	ok(keys.size() == list.size(), "every track of the list had its turn (%d of %d)" % [keys.size(), list.size()])
+	ok(not M._hub_dl.is_empty(), "the downloaded one played")
+	M.library.tracks = before
+	DirAccess.remove_absolute("user://music/" + name)
+
 	print("music split: %d failure(s)" % fails)
 	quit(fails)
