@@ -49,6 +49,9 @@ Manifest `"core"`: one entry per app build; several entries serve several app ge
 - Ask the owner before `publish-core` and before `core-release`. `manifest.json` is committed last.
 - Not built: shared kits for all games at once (each game still carries its own copy), hub art in the core pack.
 
+## Sent so far
+- **Core 4** (2026-12-28, the first one; for build 78 only, everyone): the hub's music change (`music.gd`, `music_library.gd`, docs/claude/music.md). Built from the build-78 commit (`bc1cbef5`) plus those two files in a side checkout, because master's `project.godot` had moved on (the Play Games plugin line) and `export-core` refuses then; `cmd_sync` was skipped there (the old checkout fails today's check). Tried on a built PC app first: mounted, hub up, start confirmed.
+
 ## Testing
 `tools/test_hub_layout.gd` covers the rules (pick, keeps, state, directory rewrite). The start-up half needs a
 built app: build the PC app, run `export-core`, put `builds/core/core-vN.pck` and a matching `state.json` in the
