@@ -52,6 +52,10 @@ func _find(id: String) -> bool:
 		world.clock.hour = fmod(t, 24.0)
 		if f.at_post(id) and (i == 0 or f.state(id).left > 0.6):
 			break
+	var e = world.engine                                           # days may have gone by: she has taken her dose, as the front door tells her to
+	e.day = maxi(e.day, int(world.clock.day))
+	if e.dose_due():
+		e.take_dose()
 	var at: Array = f.find(id)
 	if at[0] != world.area.id:
 		return false
