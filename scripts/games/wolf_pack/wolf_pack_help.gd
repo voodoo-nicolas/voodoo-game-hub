@@ -69,6 +69,10 @@ const TIPS := [
 	"Lone wolves follow the herds. Do not run at one: stay calm near it, howl, and let it feed at your kill. When it trusts you it joins the pack.",
 	"When the den is ready a litter is born. Pups eat from the den's store every dawn, grow up in days and then hunt with you. Hungry pups do not grow.",
 	"Border marks fade in a few days: walk your posts again to renew them. Drive a rival pack off a land whose marks are fresh and it stays away; let the marks go stale and it comes back, and a bold pack raids the den at night.",
+	# The Saltwind Shore (2026-12-28).
+	"South of Millbrook a gap in the dunes leads to the Saltwind Shore: salt marsh, dunes, a long beach and the sea. The sea is salt, so drink at a marsh pool, the creek or a spring. A sand bar leads out to an island.",
+	"On the shore: crabs run on the wet sand, seals lie on the beach, and a moose stands in the marsh. A moose is a whole pack's work. Shells and sea glass lie along the tide line.",
+	"Things worth keeping catch the light now and then: a small star that flashes on the ground. Amber, crystals, old coins, teeth, shells and sea glass joined the bones, antlers and feathers.",
 ]
 const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Tasks done for Sable", "Kinds of prey caught", "Things found", "Games played",
 	"Bears driven off", "Den things", "Lands opened", "Weathers seen", "Butterflies chased", "Places found", "Encounters", "Secrets found",

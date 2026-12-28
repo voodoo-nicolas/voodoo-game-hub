@@ -331,7 +331,8 @@ func _initialize() -> void:
 	evs = []
 	for _i in 30:
 		evs.append_array(ed.step(0.1, {}))
-	check(Ld.lands_held() == 5 and has_ev(evs, "elder") and Ld.elder, "all four done: the wolf is an Elder of Stonewater")
+	# check(Ld.lands_held() == 5 and has_ev(evs, "elder") and Ld.elder, "all four done: the wolf is an Elder of Stonewater")
+	check(Ld.lands_held() == 6 and has_ev(evs, "elder") and Ld.elder, "all four done: the wolf is an Elder of Stonewater (%d lands held)" % Ld.lands_held())   # 2026-12-28: six lands with the shore
 
 	# --- an old save (no "life") loads
 	var eo = world(2)

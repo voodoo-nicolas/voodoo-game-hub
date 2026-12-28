@@ -760,8 +760,13 @@ static func shader(code: String, defines: Array = []) -> Shader:
 		var head := ""
 		for d in defines:
 			head += "#define %s\n" % d
+		# (a checkout that git gave Windows line ends has "//AIR\r\n" in these texts: nothing was put in, and every shader
+		# that stands in the worked-out light failed to build, 2026-12-28)
+		code = code.replace("\r", "")
+		var air_code := AIR_CODE.replace("\r", "")
+		var sound := SOUND.replace("\r", "")
 		var cut := code.find("\n") + 1
-		s.code = (code.substr(0, cut) + head + code.substr(cut)).replace("//AIR\n", AIR_CODE.substr(AIR_CODE.find("\n") + 1)).replace("//SOUND\n", SOUND.substr(SOUND.find("\n") + 1))
+		s.code = (code.substr(0, cut) + head + code.substr(cut)).replace("//AIR\n", air_code.substr(air_code.find("\n") + 1)).replace("//SOUND\n", sound.substr(sound.find("\n") + 1))
 		_shaders[key] = s
 	return _shaders[key]
 

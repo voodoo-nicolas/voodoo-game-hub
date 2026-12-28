@@ -216,7 +216,9 @@ const PLACE_COL := {"den": Color("ffd27a"), "howl": Color("f4f1e6"), "water": Co
 	"landmark": Color("f0e2b6"), "lookout": Color("e6d7a8"), "oldden": Color("e8b878"), "spring": Color("8fdcff"),
 	"plant": Color("b6f08a"), "border": Color("f2a07a"), "hunt": Color("f0c27a"), "migration": Color("f7d38a"),
 	"hcamp": Color("ff8a6a"), "encounter": Color("c9a8ff"), "secret": Color("ffe27a"), "peak": Color("ffffff"),
-	"trailhead": Color("e8eef6"), "bear": Color("c98a5a")}
+	"trailhead": Color("e8eef6"), "bear": Color("c98a5a"),
+	# The Saltwind Shore (2026-12-28).
+	"lighthouse": Color("fff0b8"), "wreck": Color("c9a37a"), "hut": Color("9fd0d8")}
 const COMPASS_RANGE := 9000.0          # 6500 until the land doubled (2026-12-16); minor places show within half of it
 const COMPASS_MAX := 28                # the nearest this many places on the map show on the compass
 ## The map (2026-12-16, owner: "the player can place a custom marker... the map can contain LOTS of discovered
@@ -1701,7 +1703,10 @@ func _goal_text() -> Array:
 	var out: Array = []
 	var od: Dictionary = engine.current_order()
 	if od.has("text"):
-		out.append(tr(od.text))
+		# out.append(tr(od.text))
+		# 2026-12-28: a stage that asks for several of a thing shows how many are done ("... (2/3)").
+		var pg: Array = engine.order_progress() if engine.has_method("order_progress") else []
+		out.append(tr(od.text) + ((" (%d/%d)" % [int(pg[0]), int(pg[1])]) if pg.size() == 2 else ""))
 		_den_goal(out)
 		return out
 	if engine.free:
@@ -2133,6 +2138,8 @@ func _handle(evs: Array) -> void:
 					info.add("Secrets found")
 			"spring":
 				_show_banner(tr("Cold, clear spring water. You drink deep."), 2.0)
+			"salt":
+				_show_banner(tr("Salt! A wolf cannot drink the sea. Find a pool, a creek or a spring."), 3.0)
 			"plant":
 				_show_banner(tr("%s: bitter, but your wounds feel better.") % tr(str(e[1])), 2.6)
 				SoundLib.play(self, "impact/soft_medium", -8.0)
@@ -3661,6 +3668,19 @@ func _place_icon(c: CanvasItem, kind: String, at: Vector2, r: float, col: Color)
 			for k in 2:
 				var ox: float = (k - 0.5) * r * 0.9
 				c.draw_colored_polygon(PackedVector2Array([at + Vector2(ox - r * 0.45, -r * 0.6), at + Vector2(ox + r * 0.45, 0), at + Vector2(ox - r * 0.45, r * 0.6)]), col)
+		# The Saltwind Shore (2026-12-28): a tower with its light, a hull with a mast, a little house.
+		"lighthouse":
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.45, r), at + Vector2(-r * 0.25, -r * 0.45), at + Vector2(r * 0.25, -r * 0.45), at + Vector2(r * 0.45, r)]), col)
+			c.draw_rect(Rect2(at + Vector2(-r * 0.35, -r), Vector2(r * 0.7, r * 0.4)), col)
+			c.draw_line(at + Vector2(r * 0.5, -r * 0.8), at + Vector2(r * 1.2, -r * 1.05), col, maxf(1.5, r * 0.18))
+			c.draw_line(at + Vector2(-r * 0.5, -r * 0.8), at + Vector2(-r * 1.2, -r * 1.05), col, maxf(1.5, r * 0.18))
+		"wreck":
+			c.draw_arc(at + Vector2(0, -r * 0.1), r, 0.15, PI - 0.15, 10, col, maxf(2.0, r * 0.3), false)
+			c.draw_line(at + Vector2(-r * 0.1, r * 0.8), at + Vector2(r * 0.3, -r), col, maxf(2.0, r * 0.22))
+			c.draw_line(at + Vector2(r * 0.25, -r * 0.7), at + Vector2(r * 0.85, -r * 0.3), col, maxf(1.5, r * 0.18))
+		"hut":
+			c.draw_rect(Rect2(at + Vector2(-r * 0.7, -r * 0.1), Vector2(r * 1.4, r * 0.9)), col)
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r, -r * 0.1), at + Vector2(0, -r), at + Vector2(r, -r * 0.1)]), col)
 		"hcamp", "camp":
 			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r, r * 0.8), at + Vector2(0, -r), at + Vector2(r, r * 0.8)]), col)
 			c.draw_line(at + Vector2(0, -r * 0.1), at + Vector2(0, r * 0.8), Color(0, 0, 0, 0.6 * col.a), maxf(1.5, r * 0.2))

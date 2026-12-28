@@ -56,6 +56,9 @@ func _ready() -> void:
 	preload("res://scripts/games/turned2/turned2_i18n.gd").install(self)
 	InputMapper.ensure_actions()
 	process_mode = Node.PROCESS_MODE_ALWAYS        # _process tells the world when the kit is up
+	# A Control stops the mouse unless told otherwise: this one, filling the screen, took every movement and click of the
+	# mouse before the HUD's _unhandled_input saw it, so on a PC the mouse turned nothing (owner 2026-12-28). Fingers were never stopped.
+	mouse_filter = Control.MOUSE_FILTER_PASS
 	level = Prefs.level()
 	_read_pictures()
 	_build_ui()

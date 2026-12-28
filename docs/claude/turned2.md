@@ -76,6 +76,10 @@ In development (`"category": "dev"`, testers only), and so is the 2D game (owner
   (not in the traced light, so no retrace); `room()` notes the walls by itself. In a people shader make `NORMAL` one long before using it: on hair thinner than a pixel it comes out longer and the reflection turns into white dots.
   `//SOUND` in `turned2_mats.gd` does it for every people shader and also catches a normal that is zero (one such pixel becomes a white orb through the glow). **`cull_disabled` shaders: Godot has already
   turned `NORMAL` round on the back of a face**; turning it again lit every skirt from the wrong side up to pack v3.
+- **On a PC the mouse is caught while she can move** (`turned2_hud.gd _tick_mouse`): moving it turns the view, left click = the sign, the wheel = nearer / further. Up to v4 it did nothing: the game's own
+  Control (`turned2_game.gd`, filling the screen) stopped every mouse event before the HUD's `_unhandled_input`; it is `MOUSE_FILTER_PASS` now. **Nothing that stops the mouse may lie over the picture in play**
+  (`tools/test_turned2_pad.gd` looks for it; without a window nothing lies under a mouse, so only that search shows the fault headless).
+- **Shader texts are joined by looking for `"//AIR\n"`**: in a checkout where git wrote Windows line ends none was found and every lit shader and the sky dome failed to build. `Mats.shader()` and `_make_dome` take the `\r` out first.
 - **Until flag `mirror` nothing but the mirror can be used** (`_nearest_interact`).
 - **The compass** (`turned2_hud.gd _draw_compass`, as in Stonewater): a gold mark for every `world.goal_points()`: what the golden lights mark, else `_further()` (whom to ask, which door leads on).
   A goal on the other floor lies at the stairs, with a small arrow up or down. **A new mission or place needs its goal in `_way_ids()` or `_further()`**: the bot prints "NO GOAL on the compass" and
@@ -104,8 +108,8 @@ lights the street on every level, rooms have dark corners and warm pools, and no
   Godot then drops the whole shader (people went white-flat); use locals and copy.
 
 ## The number on the Landing
-A build for the owner says "v4 test 1" on the Landing's bottom line, a published pack "v4": `PACK` and `TRY` in `turned2_carousel.gd`. **First thing for the next build after a publish: `PACK` + 1, `TRY` = 1** (now 4 / 5, so the next build is 5 / 1;
-pack v4 is live since 2026-12-28); every further build before publishing: `TRY` + 1. Forget it and a test build shows the live game's number.
+A build for the owner says "v4 test 1" on the Landing's bottom line, a published pack "v4": `PACK` and `TRY` in `turned2_carousel.gd`. **First thing for the next build after a publish: `PACK` + 1, `TRY` = 1** (now 5 / 1, so the next build is 6 / 1;
+pack v5, the mouse fix, is live since 2026-12-28); every further build before publishing: `TRY` + 1. Forget it and a test build shows the live game's number.
 
 ## The lens on Low
 The 3D picture is drawn at 0.42 to 0.70 of the screen and blown up; `LENS` `#define LOW` brings the edges back (`step_` = how large one drawn pixel is, set by

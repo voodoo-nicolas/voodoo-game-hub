@@ -465,3 +465,50 @@ Full notes: `docs/wolf_pack/OVERHAUL.md` section 7.
 - Game: `review_bite` (picture tools hold Bite), gold diamond over leaders in `_draw_tells`.
 - `tools/diag_wolf_charge.gd` plays a real chase against six leaders at ranks 1 and 4 and prints holds, charges and
   kills. Run it after any change to holds, kicks or charges: placing the wolf on the animal proves nothing.
+
+## The Saltwind Shore, six tasks, more to find, three look passes (pack v29 LIVE 2026-12-28, PR #20;
+## owner: "make the map bigger, more items, more collectibles, more quests, graphics better x3, polish")
+Full notes: `docs/wolf_pack/OVERHAUL.md` section 8. Test: `tools/test_wolf_shore.gd` (`-- --map` prints the land).
+- Map: `MAPS[...].h` 9728 -> 12800, `"shore": 3072` = the new band under Millbrook (grid 461 x 501 cells, 120 shore
+  rows). Region `shore` ("Saltwind Shore"), recipe `shore_land`. Places 287 -> 340, finds 133 -> 214 (40 new on the
+  older lands, 41 on the shore), animals 219 -> 268, border posts 42 -> 48.
+- THE RULE when the map grows: recipe fractions are of the land WITHOUT the new band (`recipe.base`, terrain
+  `base`). With the true size, `q / size * size` no longer round-trips: 3,874 height cells moved by 1e-7 and 53
+  places moved. `test_wolf_shore.gd` builds the world with and without the shore and compares every older cell,
+  place, find, post, herd and food spot; an old save loads into the bigger map. Keep it green.
+- Terrain: `shore_rows`, `shore_y0`, `shore_s` (signed distance to the waterline, + = sea), `sand`, `salt`,
+  `coast_at(p)`, `sand_at`, `salt_at`, `is_sea(p)`, `fresh_spot(p)`, `coast_image()` (RGB8: r sand, g salt, b wet).
+  Sea = `water` cells with `coast_at > -0.012`. Two islands, a sand bar to the lighthouse island, a gap in the hills
+  from Millbrook (`look_shorepass`).
+- Engine: the sea does not quench (event "salt", one banner); the "drink" order points at `fresh_spot`. New order
+  kinds: `summit`, `howlat`, `plant`, `spring`, `mark` + `more`, `markin` (region), `spotsp` (sp), `places` (more),
+  `sleep`. Their baselines (`order_plant0`, `order_spring0`, `order_mark0`, `order_place0`, `order_sleep0`) are saved.
+  `order_progress()` -> [have, need] for counted stages; the game adds " (2/3)" to the goal line.
+  A stage completes one step AFTER its post is marked (posts are marked after `_orders`).
+- Tasks w11-w16 (rank 4): The Top of the World, Old Roads, The Saltwind Shore, The Marsh King, The Saltfangs, Keeper
+  of Stonewater. `STORY_TASKS := 10` keeps the story's end where it was. "Hold every land" now needs six lands.
+- Data: sites `light`, `hut`, `wreck`; den things Grey Driftwood, Sailcloth, Fishing Net, Shells (12 in all); cave
+  `sea`; species moose, seal, crab; the Saltfang Pack; finds f21-f32 (kinds shell, glass, relic, tooth, amber,
+  crystal); 4 encounters + 4 secrets on the shore (34 + 34 in all).
+- Places: `_shore_pass` draws from per-ground cell lists (`shore_on`: marsh / dune / beach) with the same two
+  random numbers per place; random throws rarely hit the thin beach.
+- World: `SKY_SHADER` is new (the old one stays as `SKY_SHADER_0`): same uniforms, still no TIME (a sky that moves
+  recomputes the radiance every frame); the clouds' motion is their shadow in the ground shader
+  (`_tick_cloud_shadow`). Ground shader: `coast_tex`, `coast_z0` (north of it the shore code is skipped), sand with
+  wind ripples (fade 14-48 m), wet tide band, salt marsh. Water shader: `sea` block (swell, surf, foam, deep blue).
+  `_build_sea` = the open sea past the map edge. No trees on sand, no reeds or lily pads in the sea.
+- wild3d: lighthouse (lamp turns always; beams and light from dusk), hut, wreck, den-thing models, seal, crab,
+  seven gulls over the nearest waterline by day (`_tick_gulls`). Finds twinkle (`TWINKLE_SHADER`).
+- Shot tool look spots: beach, sea, dunes, marsh, bar, shorepass, light, hut, wreck, seal, crab, moose, shell,
+  glass, amber, crystal, relic, tooth.
+- NOT built: no new badges (the 1000 points are untouched: a shore badge needs a re-split, ask first); no new
+  music or sounds (the sea is silent); seals and crabs are land animals only (nothing swims); no tide; the gulls
+  are scenery (they do not land or scare). Published as pack v29 the same day (built on the second PC, see below).
+- Speed on the older lands (weak Intel UHD 600, Low/Near, 2 old + 3 new runs, back to back): median frame 51 ms
+  old, 54 ms new, "gpu" 32.5 vs 34.2 ms; the same code differs by +-15 ms from run to run, so no slowdown is proven
+  and one of about 5% is not ruled out (the sky does more work per pixel). It went out as v29 without that measurement: measure on the owner's PC.
+- A script that does not compile makes headless Godot hang, not quit: run every tool under `timeout`.
+- Pack v29 was built and uploaded from the second PC (user `Estudiante`, not the main PC `nick_`). Checked before
+  the upload: every tracked file of the game is in the pack, the scene boots from the mounted pack, the five test
+  suites pass on the merged master. Not checked: a phone, the PC build's overlay download, the web build (not
+  re-published: it needs the private Beached / Last Shift files that are not on that PC).

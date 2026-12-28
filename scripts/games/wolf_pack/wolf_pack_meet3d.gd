@@ -55,6 +55,11 @@ const CAST := [
 	[["deer_lie", -1.6, 0, 0.0, 1.9], ["deer_lie", 1.6, 0.4, 2.1, 1.9], ["deer_lie", 0, 1.8, 4.2, 1.9], ["fawn_lie", 0, 0.1, 1.0, 1.0]],   # The Resting Herd
 	[["tusk", 0, 0, 0.4, 1.0]],                                                         # The Melting Bank
 	[["paw_stones", 0, 0, 0.0, 1.0]],                                                   # The Worn Stones
+	# 2026-12-28: the Saltwind Shore's four.
+	[["otter", -0.7, 0, 0.6, 1.0], ["otter", 0.6, 0.5, 2.6, 1.0]],                      # The Otters at Play
+	[["raven", 0, 0, 0.0, 1.0], ["bones", 1.2, 0.4, 0.0, 0.7]],                         # The Shore Raven
+	[["wolf", 0, 0, 1.4, 1.9]],                                                         # The Grey Wolf on the Dune
+	[["husky", 0, 0, 2.0, 1.25]],                                                       # The Fisher's Dog
 ]
 ## Each encounter's sound while it waits to be met (2026-12-17, owner: "do the encounter sounds"), from the shared sound
 ## library: [id, pitch, dB]; "" = a quiet one. Heard in 3D from up to MEET_HEAR m. (The library has no bird or water
@@ -66,7 +71,8 @@ const SOUNDS := [["wolf/snarl_grumble", 0.85, -8.0], ["creature/cute", 0.8, -10.
 	["creature/barking", 1.0, -6.0], ["impact/soft_medium", 1.2, -6.0], ["", 1.0, 0.0], ["creature/cute", 0.6, -8.0], ["", 1.0, 0.0],
 	["", 1.0, 0.0], ["impact/wood_light", 1.5, -8.0], ["creature/hurt", 1.6, -10.0], ["creature/cute", 0.9, -6.0],
 	["impact/bell_heavy", 1.2, -14.0], ["", 1.0, 0.0], ["creature/cute", 1.2, -8.0], ["creature/grunt", 1.5, -12.0], ["", 1.0, 0.0],
-	["", 1.0, 0.0]]
+	["", 1.0, 0.0],
+	["creature/cute", 1.2, -8.0], ["creature/cute", 0.5, -8.0], ["wolf/howl_lone", 0.8, -16.0], ["creature/barking", 0.8, -10.0]]
 const MEET_HEAR := 60.0
 ## Kinds that walk or fly off once the encounter is met.
 const MOBILE := ["wolf", "wolf_lie", "fawn", "fawn_lie", "raven", "fox", "eagle", "grizzly", "stag", "hare_white", "badger",
