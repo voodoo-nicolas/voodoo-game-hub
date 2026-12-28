@@ -7,6 +7,7 @@ extends RefCounted
 
 const Area = preload("res://scripts/games/turned2/turned2_area.gd")
 const Glass = preload("res://scripts/games/turned2/turned2_glasshouse.gd")
+const Market = preload("res://scripts/games/turned2/turned2_market.gd")
 
 const NORTH := -5.8            # the line of the fronts
 const SOUTH := 5.8
@@ -311,7 +312,7 @@ func _wheel(p: Vector3, r: float, wood: Color = Color(0.34, 0.24, 0.17)) -> void
 	b.lathe(p - Vector3(0, 0, 0.040), [Vector2(r, 0), Vector2(r + 0.014, 0), Vector2(r + 0.014, 0.08), Vector2(r, 0.08)], 22, Basis(Vector3(1, 0, 0), PI * 0.5))
 
 ## The black carriage at the square; its horse is a model of its own (turned2_world.gd).
-func _carriage(x: float, z: float, yaw: float) -> void:
+func _carriage(x: float, z: float, yaw: float, horse: String = "horse") -> void:
 	k.at(x, 0, z, yaw)
 	b.use("varnish", Color(0.045, 0.045, 0.055))
 	var side: Array = [Vector3(-0.72, 0.62, 0), Vector3(0.62, 0.62, 0), Vector3(0.92, 1.05, 0), Vector3(0.80, 1.95, 0), Vector3(-0.92, 1.95, 0), Vector3(-1.02, 1.05, 0)]
@@ -349,7 +350,7 @@ func _carriage(x: float, z: float, yaw: float) -> void:
 	b.tube([Vector3(1.35, 0.45, -0.8), Vector3(1.35, 0.45, 0.8)], 0.03, 0.03, 7)
 	b.solid(Vector3(0.6, 1.0, 0), Vector3(3.4, 2.0, 1.9))
 	b.solid(Vector3(3.4, 0.8, 0), Vector3(2.4, 1.6, 0.9))
-	a.spot("horse", x + cos(yaw) * 3.35, z - sin(yaw) * 3.35, yaw + PI * 0.5)
+	a.spot(horse, x + cos(yaw) * 3.35, z - sin(yaw) * 3.35, yaw + PI * 0.5)
 	_home()
 
 func _fountain(x: float, z: float) -> void:
@@ -469,7 +470,12 @@ func _church(x: float, z: float) -> void:
 
 # ---------------------------------------------------------------- the street and the square
 
+## Which half of the place can be seen from here: her street ("st") or the market behind the bend ("mk").
+func in_view(group: String, c: Vector3) -> bool:
+	return Market.in_view(group, c)
+
 func _street() -> void:
+	b.group = "st"
 	_ground("dirt", -60.0, 180.0, -70.0, 70.0, -0.09, Color(0.62, 0.62, 0.60), 60.0)   # yards behind the houses
 	_ground("cobble", -2.0, 88.0, -KERB, KERB)
 	_pavement(-2.0, 30.4, NORTH, 1.0)
@@ -531,8 +537,7 @@ func _street() -> void:
 		_south(sx)
 		h["floors"] = 3
 		k.house(h)
-	# the west end is closed by an arch between two houses
-	_west_arch(-2.0)
+	# at the west end an arch between two houses: through it to the market (turned2_market.gd)
 	_square()
 	# the street's furniture
 	for x in [2.8, 19.8, 36.4, 49.6, 66.0, 84.0]:
@@ -622,7 +627,9 @@ func _street() -> void:
 	a.trigger("drops", 39.4, 14.0, 43.0, 18.2)
 	a.floor_at(32.6, SOUTH + 0.12, 50.0, 40.0, WALK)
 	a.lawns.append(Rect2(32.6, 6.0, 17.4, 34.0))
-	a.bounds = AABB(Vector3(-1.5, -1, -21), Vector3(126, 12, 61.5))
+	b.group = ""
+	Market.new(self).build()
+	a.bounds = AABB(Vector3(-51.5, -1, -21), Vector3(176, 12, 62.8))
 	a.look = {"fog": 0.0085, "mist": 0.020, "cover": 0.50, "wet": 0.75, "rain": 0.0, "leaves": 1.0, "wind": 1.0, "fog_low": 0.0, "sun": 1.0, "exposure": 1.0, "night_exposure": 1.45}
 
 ## The Crooked Lantern: dark green front, bay window, a lantern hanging askew.
@@ -856,9 +863,11 @@ func _park(x0: float, x1: float) -> void:
 	for i in 30:
 		k.fallen(Vector3(k.rng.randf_range(x0 + 0.5, x1 - 0.5), Y + 0.014, k.rng.randf_range(7.0, 21.0)), 0.9)
 
-func _west_arch(x: float) -> void:
+## A front with an arch in the middle, 12 m wide: in its own space it stands on z = 0 and looks to +z, the arch is x 4..8.
+## gate: "shut" (nobody passes), "open" (its two leaves folded back) or "" (none).
+func _arch(xf: Transform3D, gate: String, trim: bool) -> void:
 	var keep: Transform3D = b.xf
-	b.xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x, 0, 6.0))
+	b.xf = xf
 	b.use("ashlar", Color(0.74, 0.74, 0.72))
 	b.blocks_sun = true
 	b.wall(Vector2(0, 0), Vector2(12.0, 0), 0, 11.0, [[4.0, 8.0, 0.0, 4.4], [1.3, 2.4, 6.2, 8.2], [5.4, 6.6, 6.2, 8.2], [9.6, 10.7, 6.2, 8.2]], 0.8)
@@ -868,17 +877,30 @@ func _west_arch(x: float) -> void:
 		b.box(Vector3(6.0 + cos(t) * 2.15, 3.1 + sin(t) * 1.45, 0.05), Vector3(0.42, 0.48, 0.30), 0.02, Basis(Vector3(0, 0, 1), t))
 	for q in [1.85, 6.0, 10.15]:
 		k.glass(Vector3(q - 0.55, 6.2, -0.4), Vector3(q + 0.55, 8.2, -0.4), 1.0)
+		if trim:
+			k.surround(q, 6.2, 1.1, 2.0, "hood")
+	b.use("ashlar", Color(0.74, 0.74, 0.72))
 	b.sweep(Vector3(0, 10.6, 0), Vector3(12.0, 10.6, 0), Vector3(0, 0, 1), [Vector2(0, 0), Vector2(0.1, 0.05), Vector2(0.3, 0.25), Vector2(0.3, 0.42), Vector2(0, 0.5)])
-	b.use("iron", Color(0.34, 0.35, 0.37))                 # the gate in the arch, shut
-	for i in 24:
-		b.tube([Vector3(4.1 + i * 0.165, 0, -0.5), Vector3(4.1 + i * 0.165, 4.3, -0.5)], 0.016, 0.016, 5)
-	for y in [0.3, 1.8, 3.1]:
-		b.box(Vector3(6.0, y, -0.5), Vector3(4.0, 0.05, 0.05))
-	b.solid(Vector3(6.0, 3, -0.4), Vector3(12, 6, 0.9))
+	b.use("iron", Color(0.34, 0.35, 0.37))
+	match gate:
+		"shut":
+			for i in 24:
+				b.tube([Vector3(4.1 + i * 0.165, 0, -0.5), Vector3(4.1 + i * 0.165, 4.3, -0.5)], 0.016, 0.016, 5)
+			for y in [0.3, 1.8, 3.1]:
+				b.box(Vector3(6.0, y, -0.5), Vector3(4.0, 0.05, 0.05))
+			b.solid(Vector3(6.0, 3, -0.4), Vector3(12, 6, 0.9))
+		"open":
+			for s in [4.10, 7.90]:
+				for i in 9:
+					b.tube([Vector3(s, 0.05, -0.75 - i * 0.2), Vector3(s, 3.0 - 0.05 * i, -0.75 - i * 0.2)], 0.016, 0.016, 5)
+				for y in [0.3, 1.5, 2.6]:
+					b.box(Vector3(s, y, -1.55), Vector3(0.05, 0.05, 1.8))
+	if gate != "shut":
+		b.solid(Vector3(2.0, 3, -0.4), Vector3(4.0, 6, 0.9))
+		b.solid(Vector3(10.0, 3, -0.4), Vector3(4.0, 6, 0.9))
 	k.wall_lamp(Vector3(3.2, 2.7, 0.0), 0.9, 6.0)
 	k.wall_lamp(Vector3(8.8, 2.7, 0.0), 0.9, 6.0)
 	b.xf = keep
-	_ground("cobble", x - 12.0, x, -3.0, 3.0)
 
 func _square() -> void:
 	_ground("cobble", 88.0, 125.0, -21.0, 21.0)
@@ -1363,7 +1385,8 @@ func _last_houses(x0: float) -> void:
 		b.use("ashlar", SOOT)
 		b.box(Vector3(x + 0.85, 2.55, s * 5.6), Vector3(1.7, 0.12, 0.40), 0.02)
 		b.solid(Vector3(x + 0.85, 1.3, s * 5.7), Vector3(1.7, 2.6, 0.4))
-	_west_arch(x0)                                             # the way she came
+	_arch(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x0, 0, 6.0)), "shut", false)        # the way she came
+	_ground("cobble", x0 - 12.0, x0, -3.0, 3.0)
 	k.rng.state = FOREST_SEED
 
 func _city_gate(x: float) -> void:                              # two towers, a pointed arch, plain dark-red banners

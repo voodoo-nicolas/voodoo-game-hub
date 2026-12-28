@@ -121,6 +121,10 @@ func _write(on: Node3D, kit, sign_font: Font) -> void:
 		l.transform = s.xf
 		l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		on.add_child(l)
+		var g: String = s.get("group", "")
+		if g != "":                                          # (a sign goes with the walls it hangs on)
+			_groups[g] = _groups.get(g, []) + [l]
+			_shown[g] = true
 
 func floor_at(x0: float, z0: float, x1: float, z1: float, y: float) -> void:
 	floors.append([Rect2(minf(x0, x1), minf(z0, z1), absf(x1 - x0), absf(z1 - z0)), y])

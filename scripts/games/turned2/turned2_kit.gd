@@ -42,7 +42,7 @@ func flame(p: Vector3, h: float = 0.12) -> void:
 	b.mat = m
 
 func sign_text(text: String, p: Vector3, height: float, color: Color, yaw: float = 0.0) -> void:
-	signs.append({"text": text, "xf": b.xf * Transform3D(Basis(Vector3.UP, yaw), p), "size": height, "color": color})
+	signs.append({"text": text, "xf": b.xf * Transform3D(Basis(Vector3.UP, yaw), p), "size": height, "color": color, "group": b.group})
 
 # ---------------------------------------------------------------- windows and doors
 

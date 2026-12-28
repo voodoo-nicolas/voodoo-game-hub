@@ -9,19 +9,21 @@ extends Node3D
 
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 const DIR := "res://games/turned2/people/"
-const WOMEN := ["you", "you_coat", "parasol", "maid", "widow", "healer", "grey"]
+const WOMEN := ["you", "you_coat", "parasol", "maid", "widow", "healer", "grey", "flowers", "washer"]
 const HAIR := {"you": Color(0.30, 0.142, 0.078), "you_coat": Color(0.30, 0.142, 0.078), "tavernkeep": Color(0.20, 0.10, 0.05), "vendor": Color(0.16, 0.10, 0.06),
 	"coachman": Color(0.12, 0.10, 0.09), "shopkeeper": Color(0.30, 0.28, 0.26), "owner": Color(0.30, 0.28, 0.26), "docker": Color(0.09, 0.07, 0.06),
 	"parasol": Color(0.32, 0.20, 0.09), "maid": Color(0.14, 0.09, 0.06), "widow": Color(0.18, 0.17, 0.17), "witness": Color(0.13, 0.085, 0.05), "patron1": Color(0.17, 0.12, 0.07),
 	"oldman": Color(0.62, 0.61, 0.58), "hunter": Color(0.10, 0.065, 0.04),
 	"healer": Color(0.33, 0.28, 0.24), "clerk": Color(0.42, 0.40, 0.37), "thin": Color(0.36, 0.31, 0.24), "grey": Color(0.60, 0.60, 0.60), "soldier": Color(0.52, 0.51, 0.49),
-	"nightwatch": Color(0.24, 0.17, 0.11), "silver": Color(0.09, 0.08, 0.08)}
+	"nightwatch": Color(0.24, 0.17, 0.11), "silver": Color(0.09, 0.08, 0.08),
+	"boy": Color(0.36, 0.22, 0.10), "grinder": Color(0.50, 0.48, 0.45), "flowers": Color(0.40, 0.18, 0.08), "baker": Color(0.30, 0.19, 0.10), "washer": Color(0.30, 0.22, 0.13)}
 const TONE := {"docker": Color(0.86, 0.80, 0.76), "vendor": Color(0.98, 0.90, 0.86), "coachman": Color(0.97, 0.88, 0.84), "tavernkeep": Color(1.0, 0.89, 0.85),
-	"oldman": Color(0.97, 0.93, 0.89), "hunter": Color(0.90, 0.90, 0.90), "healer": Color(0.96, 0.88, 0.83), "clerk": Color(0.98, 0.93, 0.88), "nightwatch": Color(0.99, 0.90, 0.85)}
+	"oldman": Color(0.97, 0.93, 0.89), "hunter": Color(0.90, 0.90, 0.90), "healer": Color(0.96, 0.88, 0.83), "clerk": Color(0.98, 0.93, 0.88), "nightwatch": Color(0.99, 0.90, 0.85), "grinder": Color(0.90, 0.82, 0.76), "flowers": Color(1.0, 0.90, 0.86), "baker": Color(1.0, 0.90, 0.86)}
 const PALE := {"watcher": 0.35, "thin": 0.60, "grey": 0.66, "soldier": 0.55, "silver": 0.18}      # how little blood there is in a face
 const BUILT := {"thin": 0.93, "grey": 0.94, "clerk": 0.96}                                       # narrower than the others
 const TALL := {"you": 0.965, "you_coat": 0.965, "newspaper": 0.985, "witness": 0.97, "shopkeeper": 0.96, "owner": 0.96, "maid": 0.95, "widow": 0.94, "parasol": 0.98, "docker": 1.03, "coachman": 1.02,
-	"oldman": 0.985, "hunter": 1.02, "healer": 0.955, "clerk": 0.965, "thin": 1.02, "grey": 0.955, "soldier": 0.99, "nightwatch": 0.98}
+	"oldman": 0.985, "hunter": 1.02, "healer": 0.955, "clerk": 0.965, "thin": 1.02, "grey": 0.955, "soldier": 0.99, "nightwatch": 0.98,
+	"boy": 0.74, "grinder": 0.95, "flowers": 0.95, "baker": 0.99, "washer": 0.96}
 
 signal stepped
 
