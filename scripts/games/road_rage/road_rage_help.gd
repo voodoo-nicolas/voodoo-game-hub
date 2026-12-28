@@ -9,6 +9,7 @@ const GOAL := "Finish ahead of five rivals, using the items you pick up on the w
 const HOW := [
 	"Hold the phone sideways. The stick steers; GAS, BRAKE, DRIFT and ITEM are the four buttons. With 'Accelerate by itself' on (Options), the kart drives without GAS.",
 	"⌨ On a computer: A / D or the arrows steer, W or Up is gas, S or Down brakes and reverses, Space drifts, E uses your item.",
+	"🎮 With a gamepad: the left stick steers, the right trigger is gas, the left trigger brakes and reverses, A is the handbrake (drift), X, B or Y uses your item.",
 	"🚦 The start: three red lights, then green. Hold GAS on the grid and the rev counter climbs. Bring the needle into the yellow and keep it there until the green light for a rocket start; the middle of the yellow is best. Touch the red and the engine floods: you stand still while the others leave.",
 	"↪ Drift: hold DRIFT while turning at speed. The kart hops and slides round the bend; steer into it for a tighter line. Sparks turn blue, then orange, then purple: let go for a mini-turbo, bigger for each colour.",
 	"💨 Slipstream: stay close behind another kart. Faint lines of air appear between you; hold on for a moment and they pull you past it. Every second in a slipstream also pays a coin.",

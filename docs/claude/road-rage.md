@@ -406,3 +406,8 @@ with four glowing bars over empty dark ground. Only that theme was changed.
   (gold, dusk, sunset, storm, dawn): sky, sun colour, haze and how high the sun stands. Thunder Gorge storm, Summit gold,
   Blizzard dusk, Scorpion sunset, Typhoon dawn. `sun_e` stays over 1 (below it a track counts as a night track). Skull
   mode keeps its own hour. Stonewater's stretch of the Viral Lap got the card firs too.
+
+## Gamepad and sound rules (owner, 2026-12-28, test 9.7)
+- Gamepad: right trigger = gas, left trigger = brake / reverse, A = handbrake (drift), X / B / Y = item (`JOY_MAP` in `road_rage_game.gd`, handed to the Pad as `joy_map`; an app without `joy_map` keeps A B X Y = gas, brake, drift, item). With a gamepad the stick only steers. Test: `tools/test_road_rage_gamepad.gd`.
+- Nothing but the countdown is heard before GO (no engines, no rev pops), and nothing from the race once every driver on this device is over the line (`RaceAudio.racing()`, `_mute` in `_events`): the computer drives a finished kart on and used to ring its boxes and boosts. A finished kart's own events are silent in split screen too. A race taken up again (3, 2, 1) is silent while it waits.
+- No pop on every throttle lift or boosted gear change; a gear change waits a second after the last one (speeds on a gear's edge used to flutter); the overrun loop (`engine_off`) only sounds when the throttle is really shut (`Revs.closed`), not in a gear change.

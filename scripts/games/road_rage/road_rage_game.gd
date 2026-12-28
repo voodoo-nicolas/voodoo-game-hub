@@ -29,7 +29,7 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## The build being tested: next pack number, then a count of the builds made for it. The Landing shows it in the
 ## corner only while it is newer than the published pack (whose number the footer shows). Raise it with every
 ## build handed over (owner 2026-12-27: a version number on everything).
-const BUILD := "9.5"
+const BUILD := "9.7"
 const Carousel = preload("res://scripts/games/road_rage/road_rage_carousel.gd")
 ## Home screen + pause menu, copied into this game's folder by `hub.py sync`.
 const HomeKit = preload("res://scripts/games/road_rage/home_kit.gd")
@@ -38,6 +38,8 @@ const RaceAudio = preload("res://scripts/games/road_rage/road_rage_audio.gd")   
 ## How to Play + stats. Not preloaded: older apps may not have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"
+## Gamepad button -> part of the Pad (a gas, b brake, x drift, y item): RT, LT, A, X, B.
+const JOY_MAP := {"fire": "a", "lt": "b", "a": "x", "x": "y", "b": "y"}
 ## Tables of 2-6 people over the internet. Not preloaded: older apps lack it (then no Online).
 const ONLINE_TABLE_PATH := "res://scripts/common/online_table.gd"
 const HIT_COINS := 5           # coins for a weapon hit on a rival; a slipstream pays one a second
@@ -270,6 +272,10 @@ func _build_ui() -> void:
 			pad.set_state("b", {"sub": tr("Brake").to_upper()})
 			pad.set_state("x", {"sub": tr("Drift").to_upper()})
 			pad.set_state("y", {"sub": tr("Item").to_upper()})
+		# A gamepad (owner, 2026-12-28): right trigger = gas, left trigger = brake, A = handbrake (drift),
+		# X / B / Y = use the item. Older apps have no joy_map: there A B X Y stay gas, brake, drift, item.
+		if "joy_map" in pad:
+			pad.joy_map = JOY_MAP.duplicate()
 		pad.visible = false
 	pause_btn = Button.new()
 	pause_btn.text = ""
@@ -889,6 +895,8 @@ func _process(delta: float) -> void:
 		dt = minf(delta, 0.25)   # the clock is shared: a slow frame may not slow this phone's race
 	if _hold > 0.0:      # taken up again: 3, 2, 1
 		_hold -= dt
+		if audio.on:
+			audio.stop()      # no engine drones on while the race waits
 		world.update(dt)
 		return
 	var steps := clampi(int(ceil(dt / 0.021)), 1, 12)
@@ -975,8 +983,10 @@ func _read_input(p: int) -> void:
 		if pad != null and pad.visible:
 			var v: Vector2 = pad.get_vector("move")
 			steer += v.x
-			gas = gas or pad.is_down("a") or v.y < -0.6
-			brake = brake or pad.is_down("b") or v.y > 0.6
+			# with a gamepad the stick only steers (the triggers drive); under a thumb, up / down still drive
+			var joy: bool = pad.has_method("gamepad_active") and pad.gamepad_active() and "joy_map" in pad
+			gas = gas or pad.is_down("a") or (v.y < -0.6 and not joy)
+			brake = brake or pad.is_down("b") or (v.y > 0.6 and not joy)
 			drift = drift or pad.is_down("x")
 			use = use or pad.is_down("y")
 	var tp: TouchPad = touch[p]
@@ -1011,6 +1021,12 @@ func _events() -> void:
 	for ev in engine.events:
 		var who := int(ev[1])
 		var mine: bool = who >= 0 and is_mine(who)
+		# Nothing but the countdown before GO; nothing from a kart that is over the line (the computer drives it
+		# on and still takes boxes), and nothing at all once everyone here has finished (owner, 2026-12-28).
+		var kind := str(ev[0])
+		_mute = false
+		if not (kind in ["count", "go", "finish", "over", "left"]):
+			_mute = engine.t < 0.0 or _all_done() or (mine and engine.kart(who).finished)
 		var h: Hud = (huds[0] if mode == "online" else huds[who]) if (mine and (who < 2 or mode == "online")) else null
 		match str(ev[0]):
 			"count":
@@ -1057,19 +1073,19 @@ func _events() -> void:
 					audio.nitro(0.6)
 			"box":
 				if h:
-					SoundLib.play(self, "reward/coin_plingy", -6.0)
+					_lib("reward/coin_plingy", -6.0)
 			"item":
 				if h:
-					SoundLib.play(self, "reward/powerup", -6.0)
+					_lib("reward/powerup", -6.0)
 			"use":
 				var it := int(ev[2])
 				if it == Eng.STORM:
-					SoundLib.play(self, "scifi/low_frequency_explosion", -2.0)
+					_lib("scifi/low_frequency_explosion", -2.0)
 					for hh in huds:
 						hh.flash = 1.0
 				elif h:
 					if it in [Eng.SEEKER, Eng.BOUNCER, Eng.SKYFALL]:
-						SoundLib.play(self, "scifi/laser_small", -6.0)
+						_lib("scifi/laser_small", -6.0)
 					elif it in [Eng.NITRO, Eng.TRIPLE]:
 						audio.nitro(1.0)
 						audio.backfire(-6.0)
@@ -1083,7 +1099,7 @@ func _events() -> void:
 			"spin", "flip":
 				if h:
 					h.say(tr("OUCH!"), RED)
-					SoundLib.play(self, "scifi/explosion_crunch", -5.0)
+					_lib("scifi/explosion_crunch", -5.0)
 				var by := int(ev[2])
 				if by >= 0 and by != who and is_mine(by) and (by < 2 or mode == "online"):
 					race_coins.hits = int(race_coins.hits) + HIT_COINS
@@ -1099,10 +1115,10 @@ func _events() -> void:
 			"wall":
 				world.karts[who].scrape = 0.18
 				if h and audio.may_knock():
-					SoundLib.play(self, "impact/plate_heavy", -7.0)
+					_lib("impact/plate_heavy", -7.0)
 			"bump":
 				if h or (int(ev[2]) >= 0 and is_mine(int(ev[2]))):
-					SoundLib.play(self, "impact/metal_heavy", -8.0)
+					_lib("impact/metal_heavy", -8.0)
 			"fall":
 				if h:
 					_sfx("lose")
@@ -1131,10 +1147,10 @@ func _events() -> void:
 						_sfx("record")
 			"rustle":
 				if h:
-					SoundLib.play(self, "impact/plate_heavy" if engine.track.theme in ["lava", "viral"] else "impact/footstep_snow" if engine.track.theme == "snow" else "impact/footstep_grass", -2.0)
+					_lib("impact/plate_heavy" if engine.track.theme in ["lava", "viral"] else "impact/footstep_snow" if engine.track.theme == "snow" else "impact/footstep_grass", -2.0)
 			"coin":
 				world.extras.take_coin(int(ev[2][0]))
-				SoundLib.play(self, "reward/coin_plingy", -9.0 if int(ev[2][1]) == 1 else -4.0)
+				_lib("reward/coin_plingy", -9.0 if int(ev[2][1]) == 1 else -4.0)
 			"knocked":
 				var out_k = engine.kart(who)
 				world.blast(out_k.pos, out_k.y + 0.6, 4.0, Color(1.0, 0.3, 0.2, 0.8))
@@ -1147,15 +1163,30 @@ func _events() -> void:
 					_sfx("notify")
 			"blast":
 				world.blast(ev[2][0], float(ev[2][1]))
-				SoundLib.play(self, "scifi/explosion_crunch", -3.0)
+				_lib("scifi/explosion_crunch", -3.0)
 			"over":
 				racing = false
 				_over_tw = create_tween()
 				_over_tw.tween_interval(2.2)
 				_over_tw.tween_callback(_show_result)
+	_mute = false
 	engine.events.clear()
 
 # ---------- the end of a race ----------
+
+
+## Sounds of the race are off for the event in hand (see _events).
+var _mute := false
+
+func _all_done() -> bool:
+	for k in engine.karts:
+		if is_mine(k.id) and not k.finished:
+			return false
+	return true
+
+func _lib(sound: String, db: float = 0.0) -> void:
+	if not _mute:
+		SoundLib.play(self, sound, db)
 
 func _stat(key: String) -> void:
 	if info:
@@ -1427,6 +1458,8 @@ func _current_skin() -> String:
 	return skin
 
 func _sfx(sound: String) -> void:
+	if _mute:
+		return
 	var s = get_node_or_null("/root/Sfx")
 	if s:
 		s.play(sound)

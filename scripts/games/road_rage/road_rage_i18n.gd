@@ -423,6 +423,7 @@ const STRINGS := {
 		"🎁 Drive through the spinning boxes for an item. The further back you are, the stronger it is; the leader gets small defensive ones.": "🎁 Pasa por las cajas giratorias para obtener un objeto. Cuanto más atrás vas, más fuerte es; el líder recibe objetos defensivos pequeños.",
 		"🎮 Controls": "🎮 Controles",
 		"🎮 Single player": "🎮 Un jugador",
+		"🎮 With a gamepad: the left stick steers, the right trigger is gas, the left trigger brakes and reverses, A is the handbrake (drift), X, B or Y uses your item.": "🎮 Con un mando: la palanca izquierda gira, el gatillo derecho acelera, el gatillo izquierdo frena y da marcha atrás, A es el freno de mano (derrape), X, B o Y usa tu objeto.",
 		"🎯 Goal": "🎯 Objetivo",
 		"🏁  Single Race": "🏁  Carrera suelta",
 		"🏁 Blue arches are checkpoints: each one tells you how far you are behind whoever came through first. The finish has a chequered beam. Both are marked on your map.": "🏁 Los arcos azules son controles: cada uno te dice a cuánto estás del primero en pasar. La meta tiene una viga a cuadros. Ambos están marcados en tu mapa.",

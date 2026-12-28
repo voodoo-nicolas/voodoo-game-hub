@@ -30,7 +30,8 @@ var voices: Array = []       # Voice, one per person on this device
 var rivals: Array = []       # Rival, one per other kart
 var on := false
 var _streams := {}
-var hush := 0.0          # 0 = racing, 1 = silent under the result card
+var hush := 0.0          # 0 = racing, 1 = silent: before GO, once everyone here has finished, under the result card
+var quiet := false       # no engines, pops or boosts just now (owner, 2026-12-28: nothing before or after the race)
 var _pop_t := 0.0
 var _wall_t := 0.0
 var _take := 0
@@ -57,7 +58,8 @@ func bus() -> String:
 ## A new race: a voice for everyone who drives on this device, a place in the world for the rest.
 func start(mine: Array) -> void:
 	stop()
-	hush = 0.0
+	hush = 1.0      # the grid is silent: only the countdown is heard
+	quiet = true
 	for v in voices:
 		v.free_players()
 	voices.clear()
@@ -91,7 +93,9 @@ func frame(dt: float, ending: bool = false) -> void:
 	if voices.is_empty():
 		return
 	on = true
-	hush = move_toward(hush, 1.0 if ending else 0.0, dt * 0.7)
+	# Engines are heard from GO until the last driver on this device is over the line, and no longer.
+	quiet = ending or not racing()
+	hush = move_toward(hush, 1.0 if quiet else 0.0, dt * (0.7 if quiet else 4.0))
 	if hush >= 1.0:
 		for v in voices:
 			v.silence()
@@ -122,7 +126,18 @@ func frame(dt: float, ending: bool = false) -> void:
 	for i in order.size():
 		order[i].frame(dt, float(extra), me, i < NEAR_MAX)
 
+## From GO until the last driver on this device is over the line.
+func racing() -> bool:
+	if game.engine.t < 0.0:
+		return false
+	for v in voices:
+		if not game.engine.kart(v.id).finished:
+			return true
+	return false
+
 func shot(name: String, db: float = 0.0, pitch: float = 1.0) -> void:
+	if not racing() or bool(game.get("_mute")):
+		return
 	var sfx = get_node_or_null("/root/Sfx")
 	if sfx != null and _streams.get(name) != null:
 		sfx.play_stream(_streams[name], db, pitch, "game")
@@ -175,6 +190,8 @@ class Revs:
 	var lifted := false     # let go of the throttle at high revs in this frame
 	var steady := 0.0       # 0..1: how long the note has stood still (the ear tires of it: it steps back)
 	var _was_gas := false
+	var closed := 0.0       # 0..1: the throttle has really been shut for a moment (a gear change does not count)
+	var _since := 9.0       # seconds since the last gear change
 
 	func step(k, e, dt: float, blips: bool) -> void:
 		shifted = false
@@ -196,12 +213,17 @@ class Revs:
 				rate = 14.0
 		else:
 			var ratio: float = absf(k.f) / maxf(k.top, 1.0)
-			while gear < GEARS.size() - 2 and ratio > float(GEARS[gear + 1]):
+			# A speed that sits on a gear's edge used to change up and down over and over: each change cut the
+			# throttle, and that fluttered. Now a change waits a second after the last one (a third of one when the speed has run well past) and down needs a real drop.
+			_since += dt
+			if gear < GEARS.size() - 2 and ((_since > 1.0 and ratio > float(GEARS[gear + 1]) + 0.015) or (_since > 0.35 and ratio > float(GEARS[gear + 1]) + 0.08)):
 				gear += 1
-				cut = 0.1
+				cut = 0.06
 				shifted = true
-			while gear > 0 and ratio < float(GEARS[gear]) - 0.05:
+				_since = 0.0
+			if (_since > 1.0 or ratio < float(GEARS[gear]) - 0.2) and gear > 0 and ratio < float(GEARS[gear]) - 0.1:
 				gear -= 1
+				_since = 0.0
 			var lo: float = GEARS[gear]
 			var u := (ratio - lo) / (float(GEARS[gear + 1]) - lo)
 			want = clampf(lerpf(0.12 if gear == 0 else 0.44, 0.96, u), 0.0, 1.25)
@@ -221,12 +243,13 @@ class Revs:
 				want = 1.05
 				gas = true
 			if k.mud or k.offroad:
-				want += 0.08 * sin(Time.get_ticks_msec() * 0.02 + phase * 9.0)
+				want += 0.03 * sin(Time.get_ticks_msec() * 0.006 + phase * 9.0)
 			rate = 14.0
 		steady = move_toward(steady, 1.0 if absf(want - rpm) < 0.05 and e.t > 0.0 else 0.0, dt * (0.4 if absf(want - rpm) < 0.05 else 3.0))
 		rpm = lerpf(rpm, want, 1.0 - exp(-rate * dt))
 		lifted = _was_gas and not gas and rpm > 0.68
 		_was_gas = gas
+		closed = move_toward(closed, 0.0 if gas else 1.0, dt * (8.0 if gas else 2.5))
 		load_ = move_toward(load_, 1.0 if (gas and cut <= 0.0) else 0.0, dt * (9.0 if gas else 6.0))
 
 	func fire() -> float:
@@ -281,10 +304,10 @@ class Voice:
 		var e = a.game.engine
 		var k = e.kart(id)
 		revs.step(k, e, dt, bool(a.game.prefs.auto_gas))
-		if revs.lifted or (revs.shifted and k.boost_t > 0.0):
-			a.backfire(-9.0)
+		# (owner, 2026-12-28: "a fluttering, sputtering sound often": no pop on every lift or boosted gear change;
+		# pops are left to the nitro item and the hits)
 		quiet = move_toward(quiet, 1.0 if k.finished else 0.0, dt * 0.5)
-		var db: float = OWN_DB + trim + extra - 15.0 * quiet - 4.0 * revs.steady
+		var db: float = OWN_DB + trim + extra - 40.0 * quiet - 4.0 * revs.steady
 		var fire := revs.fire()
 		var cp: float = a.pitch_of(id)
 		var open := 0.35 + 0.65 * revs.load_
@@ -299,7 +322,7 @@ class Voice:
 			else:
 				w = 1.0 if i == names.size() - 1 else clampf(inverse_lerp(log(float(REF[names[i + 1]])), mid, here), 0.0, 1.0)
 			_mix(names[i], sin(w * PI / 2.0) * (open if i > 0 else 0.8), fire / float(REF[names[i]]) * cp, db)
-		_mix("engine_off", (1.0 - revs.load_) * 0.75 * clampf(revs.rpm * 4.0, 0.0, 1.0), fire / REF_OFF * cp, db)
+		_mix("engine_off", revs.closed * 0.45 * clampf(revs.rpm * 4.0, 0.0, 1.0), fire / REF_OFF * cp, db)
 		# tyres: quick to bite, a little slower to let go
 		var want: float = a.slide(k)
 		db += 4.0 * revs.steady        # only the engine steps back, not the rest
