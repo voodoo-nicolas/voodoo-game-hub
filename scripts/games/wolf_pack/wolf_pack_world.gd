@@ -58,7 +58,90 @@ const RIM_M := 150.0           # how far the backdrop hills reach past the map e
 const CARCASS_S := 30.0        # a dead animal stays this long
 const OFF_SCREEN := Vector2(-20000, -20000)   # screen_xy() for a point the camera cannot see
 
+# The sky until 2026-12-28 is kept below as SKY_SHADER_0 (flat clouds, one size of star, a plain moon disc).
+# The new one (owner: "make the graphics better", second pass) has the SAME uniforms and still no TIME: every change
+# of a sky value makes the engine work the sky's light out again (see sky_set), so nothing in it moves by itself.
+# The clouds' drift is the shadows on the ground instead (GROUND_SHADER cloud_sh).
 const SKY_SHADER := """
+shader_type sky;
+uniform vec3 top_color : source_color;
+uniform vec3 horizon_color : source_color;
+uniform vec3 sun_color : source_color;
+uniform vec3 cloud_color : source_color;
+uniform float cloud_amt = 0.45;
+uniform float stars = 0.0;
+uniform float moon = 0.0;
+uniform sampler2D cloud_tex : repeat_enable, filter_linear;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void sky() {
+	vec3 d = EYEDIR;
+	float up = clamp(d.y, 0.0, 1.0);
+	float s = max(dot(d, LIGHT0_DIRECTION), 0.0);
+	// The dome: horizon to zenith, a shade deeper right overhead, and a band of haze low down that glows toward the light.
+	vec3 col = mix(horizon_color, top_color, pow(up, 0.5));
+	col = mix(col, top_color * 0.8, smoothstep(0.4, 1.0, up) * 0.45);
+	float low = pow(1.0 - up, 7.0);
+	col += sun_color * low * (0.05 + 0.26 * pow(s, 3.0)) * (1.0 - 0.6 * moon);
+	// The sun: a wide glow, a tight one, the disc.
+	col += sun_color * (pow(s, 6.0) * 0.22 + pow(s, 60.0) * 0.4 + pow(s, 900.0) * 0.7) * (1.0 - moon);
+	// The night's light is a full moon: a disc with seas and a darker limb, a halo round it.
+	if (moon > 0.0) {
+		col += sun_color * pow(s, 6.0) * 0.2 * moon;
+		col += vec3(0.75, 0.8, 0.95) * (pow(s, 300.0) * 0.32 + pow(s, 40.0) * 0.06) * moon;
+		float disc = smoothstep(0.99905, 0.99925, s);
+		if (disc > 0.0) {
+			vec3 mx = normalize(cross(LIGHT0_DIRECTION, vec3(0.0, 1.0, 0.0)));
+			vec3 my = cross(mx, LIGHT0_DIRECTION);
+			vec2 mp = vec2(dot(d, mx), dot(d, my)) / 0.0412;
+			float seas = texture(cloud_tex, mp * 0.21 + vec2(0.31, 0.62)).r;
+			float face = mix(0.66, 1.0, smoothstep(0.38, 0.6, seas)) * mix(0.74, 1.0, sqrt(max(1.0 - dot(mp, mp), 0.0)));
+			col = mix(col, vec3(0.98, 0.96, 0.86) * face * 1.25, disc * moon);
+		}
+	}
+	if (d.y > 0.0) {
+		float fade = smoothstep(0.02, 0.22, d.y);
+		// Clouds: two sizes of puff; a third look a step toward the light tells which edge of a cloud faces it.
+		vec2 uv = d.xz / (d.y + 0.18) * 0.11;
+		float a = texture(cloud_tex, uv).r;
+		float c0 = a * 0.65 + texture(cloud_tex, uv * 2.3 + 0.4).r * 0.35;
+		float c = smoothstep(1.0 - cloud_amt, 1.25 - cloud_amt, c0) * fade;
+		if (stars > 0.0) {
+			float open = stars * (1.0 - c) * smoothstep(0.0, 0.25, d.y);
+			// Bright stars, a few of them warm or blue; a dust of faint ones; the Milky Way as a pale band of more dust.
+			vec2 g = d.xz / (d.y + 0.4) * 70.0;
+			float h = hash(floor(g));
+			vec3 tint = mix(vec3(1.0, 0.86, 0.7), vec3(0.75, 0.86, 1.0), fract(h * 91.7));
+			col += tint * step(0.985, h) * smoothstep(0.5, 0.1, length(fract(g) - 0.5)) * (0.55 + 0.75 * fract(h * 37.3)) * open;
+			float band = exp(-pow(dot(d, normalize(vec3(0.42, 0.5, 0.76))) * 4.5, 2.0));
+			float dust = texture(cloud_tex, d.xz * 0.9 + vec2(0.13, 0.57)).r;
+			band *= smoothstep(0.3, 0.75, dust);
+			vec2 g2 = d.xz / (d.y + 0.4) * 190.0;
+			float h2 = hash(floor(g2) + 17.0);
+			col += vec3(0.85, 0.9, 1.0) * step(0.972 - 0.06 * band, h2) * smoothstep(0.42, 0.1, length(fract(g2) - 0.5)) * 0.4 * open;
+			col += vec3(0.42, 0.47, 0.66) * band * 0.13 * open;
+		}
+		// High, thin streaks above the puffs (fair weather only).
+		float ci = texture(cloud_tex, vec2(uv.x * 0.4 + uv.y * 0.12, uv.y * 2.1) + 0.7).r;
+		ci = smoothstep(0.56, 0.92, ci) * fade * clamp(1.5 - cloud_amt * 1.9, 0.0, 1.0) * (1.0 - c);
+		col = mix(col, mix(cloud_color, vec3(1.0), 0.25) + sun_color * 0.15 * pow(s, 4.0), ci * 0.26);
+		if (c > 0.0) {
+			vec2 to_sun = LIGHT0_DIRECTION.xz / (length(LIGHT0_DIRECTION.xz) + 0.001);
+			float lit = clamp((a - texture(cloud_tex, uv + to_sun * 0.016).r) * 5.0 + 0.55, 0.0, 1.0);
+			float core = smoothstep(1.08 - cloud_amt, 1.55 - cloud_amt, c0);
+			vec3 dark = mix(cloud_color * 0.6, top_color, 0.12);
+			vec3 bright = cloud_color * 1.06 + sun_color * 0.1 * (1.0 - moon);
+			vec3 cc = mix(dark, bright, clamp(lit * (1.0 - core * 0.6), 0.0, 1.0));
+			// A rim of light on the clouds near the sun or the moon; far clouds take the horizon's colour.
+			cc += sun_color * pow(s, 9.0) * (1.0 - core) * 0.55;
+			cc = mix(horizon_color, cc, 0.45 + 0.55 * smoothstep(0.03, 0.4, d.y));
+			col = mix(col, cc, c * 0.88);
+		}
+	}
+	COLOR = col;
+}
+"""
+
+const SKY_SHADER_0 := """
 shader_type sky;
 uniform vec3 top_color : source_color;
 uniform vec3 horizon_color : source_color;
@@ -124,6 +207,17 @@ uniform vec3 frost_c : source_color = vec3(0.68, 0.72, 0.66);
 // rock grain); snow has blue hollows and smoother, glinting tops.
 uniform sampler2D nrm_tex : filter_linear_mipmap, repeat_enable;
 uniform float detail = 1.0;
+// The Saltwind Shore (2026-12-28). coast_tex: r = sand, g = salt marsh, one texel per terrain cell like info_tex.
+// coast = 0 on every map without a shore.
+uniform sampler2D coast_tex : filter_linear, repeat_disable;
+uniform float coast = 0.0;
+uniform float coast_z0 = 0.0;
+uniform vec3 sand_a : source_color = vec3(0.87, 0.79, 0.6);
+uniform vec3 sand_b : source_color = vec3(0.74, 0.64, 0.45);
+uniform vec3 marsh_a : source_color = vec3(0.36, 0.4, 0.2);
+uniform vec3 marsh_b : source_color = vec3(0.56, 0.42, 0.22);
+// Look pass 2026-12-28: the shadows of the clouds drift over the land (0 = none: night, a grey sky, indoors).
+uniform float cloud_sh = 0.0;
 varying vec3 wp;
 varying vec3 wn;
 void vertex() {
@@ -163,6 +257,34 @@ void fragment() {
 	g = mix(g, dirt_c * (0.85 + 0.3 * n3), smoothstep(0.3, 0.7, info.g + (n2 - 0.5) * 0.25));
 	float sh = smoothstep(0.0, 0.07, info.r);
 	g = mix(g, shore_c * (0.85 + 0.3 * n2), sh);
+	float sandk = 0.0;
+	float wetk = 0.0;
+	if (coast > 0.5 && wp.z > coast_z0) {
+		vec3 cs = texture(coast_tex, uv).rgb;
+		// Salt marsh: grey-green heath going rust in patches, dark wet hollows between the tussocks.
+		float mk = cs.g * (1.0 - sh);
+		vec3 mc = mix(marsh_a, marsh_b, smoothstep(0.35, 0.7, n1 * 0.55 + n3 * 0.45)) * (0.84 + 0.3 * n2);
+		g = mix(g, mc, mk * 0.85);
+		g = mix(g, vec3(0.2, 0.19, 0.13), mk * smoothstep(0.6, 0.72, n2 * 0.6 + n1 * 0.4) * 0.65);
+		// Sand: pale and dry up the beach with the wind's ripples in it, dark and smooth where the sea wets it.
+		sandk = smoothstep(0.25, 0.6, cs.r + (n2 - 0.5) * 0.3);
+		// vec3 sc = mix(sand_a, sand_b, smoothstep(0.3, 0.7, n1 * 0.5 + n2 * 0.5));
+		// float rip = sin(wp.x * 2.1 + wp.z * 5.3 + n1 * 14.0) * 0.5 + 0.5;
+		// sc *= 0.93 + 0.09 * rip * (1.0 - sh) + 0.08 * (n3 - 0.5);
+		// sc = mix(sc, sc * vec3(0.62, 0.6, 0.58), sh);
+		// (first try: the mid-size noise made the sand blotchy and the ripples were too faint to see)
+		// Wide slow changes of tone, crisp wind ripples near the camera (they fade out before they can shimmer), a
+		// dark shining band where the last wave ran up, and a thread of weed along its top.
+		vec3 sc = mix(sand_a, sand_b, smoothstep(0.2, 0.8, n1 * 0.8 + n3 * 0.2));
+		float nearv = 1.0 - smoothstep(14.0, 48.0, length(VERTEX));
+		float rip = sin(wp.x * 1.7 + wp.z * 6.1 + n1 * 18.0 + n2 * 4.0) * 0.5 + 0.5;
+		wetk = max(sh, smoothstep(0.25, 0.8, cs.b + (n2 - 0.5) * 0.35) * sandk);
+		sc *= 0.9 + 0.2 * rip * rip * nearv * (1.0 - wetk) + 0.05 * (n2 - 0.5);
+		sc = mix(sc, sc * vec3(0.6, 0.6, 0.6), wetk);
+		float line = smoothstep(0.1, 0.22, cs.b + (n2 - 0.5) * 0.35) * (1.0 - smoothstep(0.22, 0.4, cs.b + (n2 - 0.5) * 0.35));
+		sc = mix(sc, vec3(0.2, 0.19, 0.12), line * smoothstep(0.45, 0.7, n3) * 0.55 * nearv);
+		g = mix(g, sc, sandk);
+	}
 	float rk = smoothstep(0.13, 0.25, 1.0 - normalize(wn).y + (n2 - 0.5) * 0.07);
 	float strata = texture(noise_tex, vec2(wp.y * 0.45, (wp.x + wp.z) * 0.04)).r;
 	vec3 rock = mix(rock_a, rock_b, n1) * (0.72 + 0.56 * strata);
@@ -184,7 +306,14 @@ void fragment() {
 	ALBEDO = mix(g, rock, rk);
 	// ROUGHNESS = mix(1.0, shore_rough, sh * (1.0 - rk));
 	ROUGHNESS = mix(mix(1.0, shore_rough, sh * (1.0 - rk)), 0.62, sn * (1.0 - rk) * 0.7);
+	// ROUGHNESS = mix(ROUGHNESS, 0.32, sandk * sh * (1.0 - rk));   // wet sand shines
+	ROUGHNESS = mix(ROUGHNESS, 0.26, sandk * wetk * (1.0 - rk));   // wet sand shines
 	SPECULAR = 0.25;
+	if (cloud_sh > 0.0) {
+		vec2 cu = wp.xz * 0.0045 + TIME * vec2(0.0062, 0.0035);
+		float cl = texture(noise_tex, cu).r * 0.65 + texture(noise_tex, cu * 2.1 + 0.3).r * 0.35;
+		ALBEDO *= 1.0 - cloud_sh * smoothstep(0.47, 0.68, cl);
+	}
 	if (detail > 0.5) {
 		vec3 d1 = texture(nrm_tex, wp.xz * 0.61).rgb * 2.0 - 1.0;
 		vec3 d2 = texture(nrm_tex, wp.xz * 0.097 + 0.3).rgb * 2.0 - 1.0;
@@ -205,9 +334,18 @@ uniform vec3 deep : source_color;
 // Look pass 2026-12-22: seen at a low angle the water takes the sky's colour and hides its bed (Fresnel);
 // straight down it is clear. sky_c follows the hour (_apply_sky).
 uniform vec3 sky_c : source_color = vec3(0.75, 0.85, 0.92);
+// The sea (2026-12-28, the Saltwind Shore): its sheet's corners carry red = 0 (lakes and rivers 1). A long slow swell
+// under the ripples, green shallows going to deep blue, lines of surf that run in to the beach and a wash of foam
+// at the water's edge that comes and goes.
+// uniform vec3 sea_shallow : source_color = vec3(0.2, 0.6, 0.58);
+// uniform vec3 sea_deep : source_color = vec3(0.05, 0.25, 0.42);
+uniform vec3 sea_shallow : source_color = vec3(0.13, 0.6, 0.58);
+uniform vec3 sea_deep : source_color = vec3(0.02, 0.19, 0.4);
 varying vec3 wp;
+varying float sea;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	sea = 1.0 - COLOR.r;
 }
 void fragment() {
 	float w = COLOR.a;
@@ -218,13 +356,30 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 0.7;
 	vec3 col = mix(shallow, deep, smoothstep(0.2, 0.9, w));
 	float foam = smoothstep(0.3, 0.14, w) * smoothstep(0.52, 0.6, texture(noise_tex, wp.xz * 0.6 + TIME * vec2(0.04, 0.02)).r);
+	if (sea > 0.01) {
+		vec3 sw = texture(nrm_tex, wp.xz * 0.027 + TIME * vec2(0.004, 0.021)).rgb;
+		NORMAL_MAP = mix(NORMAL_MAP, sw, 0.45 * sea);
+		NORMAL_MAP_DEPTH = mix(0.7, 1.1, sea);
+		col = mix(col, mix(sea_shallow, sea_deep, smoothstep(0.12, 0.95, w)), sea);
+		float nn = texture(noise_tex, wp.xz * 0.045 + vec2(TIME * 0.01, 0.0)).r;
+		float crumble = smoothstep(0.35, 0.6, texture(noise_tex, wp.xz * 0.9 + TIME * vec2(0.03, 0.05)).r);
+		float line = smoothstep(0.8, 0.98, sin(w * 9.0 + TIME * 0.55 + nn * 5.0)) * smoothstep(0.96, 0.55, w) * smoothstep(0.1, 0.25, w);
+		float wash = smoothstep(0.32 + 0.1 * sin(TIME * 0.6 + nn * 6.0), 0.12, w);
+		float caps = step(0.97, w) * smoothstep(0.7, 0.78, nn) * smoothstep(0.6, 0.72, texture(noise_tex, wp.xz * 0.31 - TIME * vec2(0.02, 0.012)).r) * 0.6;
+		foam = mix(foam, max(max(line * crumble, wash * (0.55 + 0.45 * crumble)), caps), sea);
+	}
 	float fr = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.0);
-	col = mix(col, sky_c, fr * 0.55);
+	// col = mix(col, sky_c, fr * 0.55);
+	// The sea keeps more of its own colour at a low angle (with the sky's pale haze over all of it, it read as ice).
+	col = mix(col, sky_c, fr * mix(0.55, 0.3, sea));
 	ALBEDO = mix(col, vec3(0.92), foam * 0.6);
 	// ALPHA = clamp(w * 2.4, 0.0, 0.86);
 	ALPHA = clamp(w * 2.4, 0.0, 0.86) * mix(0.82, 1.12, fr);
+	// The sea hides its bed a few steps out (the pale sand showed through the whole sheet).
+	ALPHA = mix(ALPHA, clamp(w * 4.5, 0.0, 0.97), sea);
 	// ROUGHNESS = 0.07;
-	ROUGHNESS = 0.05;
+	// ROUGHNESS = 0.05;
+	ROUGHNESS = mix(0.05, 0.13, sea);
 	// SPECULAR = 0.6;
 	SPECULAR = 0.7;
 }
@@ -902,6 +1057,7 @@ func rebuild() -> void:
 	_build_ground(t)
 	_build_rim(t)
 	_build_water(t)
+	_build_sea(t)
 	_build_mud()
 	_build_places(t)
 	_build_poi(t)
@@ -1121,6 +1277,15 @@ func _ground_material(t) -> ShaderMaterial:
 		m.set_shader_parameter("season_tex", _season_tex)
 	m.set_shader_parameter("nrm_tex", _nrm_tex)
 	m.set_shader_parameter("detail", 1.0 if detail_on else 0.0)
+	# The shore's sand and salt marsh (2026-12-28).
+	var cimg: Image = t.coast_image() if t.has_method("coast_image") else null
+	m.set_shader_parameter("coast", 1.0 if cimg != null else 0.0)
+	if cimg != null:
+		m.set_shader_parameter("coast_tex", ImageTexture.create_from_image(cimg))
+		# Where the shore begins, metres south: the older lands' ground skips the sand and marsh sums altogether.
+		m.set_shader_parameter("coast_z0", (float(t.shore_y0) - 3.0) * float(t.CELL) * S)
+	_cloud_sh = -1.0
+	m.set_shader_parameter("cloud_sh", 0.0)
 	if not (m in _surf_mats):
 		_surf_mats.append(m)
 	# The props' materials are shared by every map: they take this map's season picture too.
@@ -1506,12 +1671,16 @@ func _build_rim(t) -> void:
 	nz.frequency = 0.012
 	nz.fractal_octaves = 3
 	var origin := Vector2(x_lo, y_lo) * step_m
+	var has_sea: bool = "shore_rows" in t and int(t.shore_rows) > 0
 	for y in ny:
 		for x in nx:
 			var m := origin + Vector2(x, y) * step_m
 			var inside := m.clamp(Vector2.ZERO, wm - Vector2(0.02, 0.02))
 			var d := m.distance_to(inside)
 			var rise := smoothstep(0.0, 90.0, d) * (16.0 + 26.0 * (nz.get_noise_2d(m.x, m.y) * 0.5 + 0.5)) + nz.get_noise_2d(m.x * 3.0, m.y * 3.0) * minf(d * 0.15, 3.0)
+			if has_sea:
+				# Past the shore's sea the bed runs on, flat and a little deeper (2026-12-28): open water, not hills.
+				rise = lerpf(rise, -minf(d * 0.01, 0.5), smoothstep(-0.03, 0.01, float(t.coast_at(inside / S))))
 			hs[y * nx + x] = ground_y(inside / S) + rise - (0.05 if d < 0.01 else 0.0)
 	# Quads wholly inside the map are the real ground's job.
 	var skip := func(gx: int, gy: int) -> bool:
@@ -1531,6 +1700,84 @@ func _build_rim(t) -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			land.add_child(mi)
 const RIM_CHUNK := 16
+
+## The open sea past the map's edge (2026-12-28, the Saltwind Shore): the map's own water stops at its last row, so
+## from the beach the sea would end in a line 100 m out. Three flat sheets carry it on to the haze: one past the
+## south edge, the whole width and more, and one past each side edge from where the coast meets that edge.
+const SEA_OUT := 1400.0
+const SEA_TILE := 140.0
+func _build_sea(t) -> void:
+	if not ("shore_rows" in t) or int(t.shore_rows) <= 0 or t.frozen:
+		return
+	var wm: Vector2 = t.world * S
+	var lvl := -INF
+	for k in 17:
+		lvl = water_y(Vector2(t.world.x * (0.06 + 0.055 * float(k)), t.world.y - STEP * 2.0))
+		if lvl != -INF:
+			break
+	if lvl == -INF:
+		return
+	# Where the coast meets each side edge (the first sea spot going south).
+	var zs: Array = [wm.y, wm.y]
+	for side in 2:
+		var px: float = 40.0 if side == 0 else t.world.x - 40.0
+		var py: float = float(t.shore_y0) * t.CELL
+		while py < t.world.y:
+			if float(t.coast_at(Vector2(px, py))) > 0.004:
+				zs[side] = py * S
+				break
+			py += t.CELL
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var norms := PackedVector3Array()
+	var tans := PackedFloat32Array()
+	var rects: Array = [Rect2(-SEA_OUT, wm.y, wm.x + SEA_OUT * 2.0, SEA_OUT),
+		Rect2(-SEA_OUT, zs[0], SEA_OUT, wm.y - float(zs[0])), Rect2(wm.x, zs[1], SEA_OUT, wm.y - float(zs[1]))]
+	for rc in rects:
+		var r: Rect2 = rc
+		if r.size.x <= 0.5 or r.size.y <= 0.5:
+			continue
+		var nx := int(ceil(r.size.x / SEA_TILE))
+		var nz := int(ceil(r.size.y / SEA_TILE))
+		for j in nz:
+			for i in nx:
+				var x0: float = r.position.x + r.size.x * float(i) / float(nx)
+				var x1: float = r.position.x + r.size.x * float(i + 1) / float(nx)
+				var z0: float = r.position.y + r.size.y * float(j) / float(nz)
+				var z1: float = r.position.y + r.size.y * float(j + 1) / float(nz)
+				for q in [Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z0), Vector2(x1, z1), Vector2(x0, z1)]:
+					verts.append(Vector3(q.x, lvl, q.y))
+					cols.append(Color(0, 1, 1, 1))
+					norms.append(Vector3.UP)
+					tans.append_array(PackedFloat32Array([1.0, 0.0, 0.0, 1.0]))
+	if verts.is_empty():
+		return
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_TANGENT] = tans
+	arr[Mesh.ARRAY_COLOR] = cols
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_water_node(mesh)
+
+## The clouds' shadows on the ground (look pass 2026-12-28): strongest under a sky of broken cloud in full sun, none
+## at night or under a grey sky. Looked at twice a second; the ground's material is told only when it has changed.
+var _cloud_sh := -1.0
+var _cloud_t := 0.0
+func _tick_cloud_shadow(delta: float) -> void:
+	_cloud_t -= delta
+	if _cloud_t > 0.0 or _ground_mat == null or sky_v.is_empty():
+		return
+	_cloud_t = 0.5
+	var cl: float = float(_sky_last.get("cloud_amt", sky_v.get("cl", 0.4)))
+	var want: float = 0.3 * smoothstep(0.15, 0.4, cl) * (1.0 - smoothstep(0.62, 0.85, cl)) * clampf(float(sky_v.get("energy", 1.0)), 0.0, 1.0) * (1.0 - clampf(float(sky_v.get("moon", 0.0)), 0.0, 1.0))
+	if not detail_on:
+		want = 0.0   # Low quality: one texture read less per pixel of ground
+	if absf(want - _cloud_sh) > 0.01:
+		_cloud_sh = want
+		_ground_mat.set_shader_parameter("cloud_sh", want)
 
 ## Water (2026-12-16: by square, like the ground). A wet corner's surface sits just above its bed; a dry corner next
 ## to water takes its wet neighbours' level, so the sheet has no steps. Levels are worked out when first asked for
@@ -1591,6 +1838,7 @@ func _water_mesh(x0: int, y0: int, x1: int, y1: int, step: int) -> ArrayMesh:
 	var norms := PackedVector3Array()
 	var tans := PackedFloat32Array()
 	var sm := STEP * S
+	var has_sea: bool = "shore_rows" in game.engine.terrain and int(game.engine.terrain.shore_rows) > 0
 	for j in hn - 1:
 		for i in w - 1:
 			var ids := [j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i]
@@ -1613,7 +1861,10 @@ func _water_mesh(x0: int, y0: int, x1: int, y1: int, step: int) -> ArrayMesh:
 			for k in [0, 1, 2, 0, 2, 3]:
 				verts.append(Vector3(q[k].x * sm, lv[k], q[k].y * sm))
 				var wv: float = wet[ids[k]]
-				cols.append(Color(1, 1, 1, clampf(wv, 0.0, 1.0) if wv > 0.1 else 0.0))
+				# cols.append(Color(1, 1, 1, clampf(wv, 0.0, 1.0) if wv > 0.1 else 0.0))
+				# 2026-12-28: red 0 = the sea (its own colours and surf in the shader), 1 = a lake or river.
+				var fresh: float = 0.0 if (has_sea and float(game.engine.terrain.coast_at(Vector2(q[k]) * STEP)) > -0.012) else 1.0
+				cols.append(Color(fresh, 1, 1, clampf(wv, 0.0, 1.0) if wv > 0.1 else 0.0))
 				norms.append(Vector3.UP)
 				tans.append_array(PackedFloat32Array([1.0, 0.0, 0.0, 1.0]))
 	if verts.is_empty():
@@ -1801,7 +2052,7 @@ func _build_scenery(t) -> void:
 			clear_spots.append([pl.p, 750.0])
 		elif str(pl.id).begins_with("site_"):
 			# People's places (2026-12-16): the yard, the camp, the bridge ends kept open.
-			clear_spots.append([pl.p, {"farm": 1500.0, "pasture": 900.0, "cabin": 650.0, "mill": 650.0, "camp": 650.0, "tower": 420.0, "bridge": 900.0}.get(str(pl.kind), 500.0)])
+			clear_spots.append([pl.p, {"farm": 1500.0, "pasture": 900.0, "cabin": 650.0, "mill": 650.0, "camp": 650.0, "tower": 420.0, "bridge": 900.0, "lighthouse": 900.0, "hut": 650.0, "wreck": 900.0}.get(str(pl.kind), 500.0)])
 		elif CLEAR_R.has(str(pl.kind)):
 			clear_spots.append([pl.p, float(CLEAR_R[str(pl.kind)])])   # the big land's places (2026-12-16)
 	if e.wild != null:
@@ -1848,6 +2099,9 @@ func _build_cell(cc: Vector2i) -> void:
 	# grove here, the same throws per plant below), so every plant stands where it stood; a throw is only read
 	# against the snowy list or the green one (_pick_at).
 	var sea: bool = _season
+	# The Saltwind Shore (2026-12-28): a cell that reaches into it asks each plant's spot for sand and salt marsh.
+	# No extra dice are thrown for it (the seam's cells hold old ground too, and every plant there keeps its place).
+	var shore: bool = "shore_rows" in t and int(t.shore_rows) > 0 and o.y + cell >= float(t.shore_y0) * float(t.CELL)
 	var snow_rocks := ["Rock_Snow_1", "Rock_Snow_2", "Rock_Snow_3"]
 	var snow_bushes := ["Bush_Snow_1", "Bush_Snow_2"]
 	var gx0 := r.randf()
@@ -1871,11 +2125,20 @@ func _build_cell(cc: Vector2i) -> void:
 			var tint := r.randf_range(0.82, 1.08)
 			if not _clear(t, p, 0.06, 0.3) or _in_spots(spots, p):
 				continue
+			# The beach and the first dunes: no tree stands in the salt spray (the sea counted as water to grow
+			# willows by, and a few stood in the surf).
+			var on_sand: bool = shore and float(t.sand_at(p)) > 0.3
+			if on_sand and float(t.coast_at(p)) > -0.15:
+				continue
 			var snowy: bool = snowy_all or float(t.snow_at(p)) + (fposmod(yaw * 3.3, 1.0) - 0.5) * 0.3 > 0.5
 			var bio: Dictionary = bio_all if (snowy_all or not snowy) else BIOMES.tundra
 			var kind: Array = _pick_at(kx, bio.trees)
 			var kn: String = str(kind[0])
 			var kh: float = float(kind[2])
+			if shore and float(t.sand_at(p)) > 0.3:
+				# The dunes' own trees: low wind-bent pines (no broadleaf roots in sand).
+				kn = ["PineTree_5", "PineTree_1", "PineTree_3"][int(yaw * 7.0) % 3]
+				kh = 6.2
 			var hue := 0.0
 			var au := 0.0
 			var wil := Vector2.ZERO
@@ -1914,6 +2177,8 @@ func _build_cell(cc: Vector2i) -> void:
 					au = tv.y
 			var fo: float = t.forest_at(p)
 			var near_water: bool = not t.frozen and maxf(maxf(t.water_at(p + Vector2(380, 0)), t.water_at(p - Vector2(380, 0))), maxf(t.water_at(p + Vector2(0, 380)), t.water_at(p - Vector2(0, 380)))) > 0.1
+			if on_sand:
+				near_water = false
 			if near_water and (bio.water as Array).size() > 0 and roll < 0.3:
 				_add(trees, str(bio.water[int(k * 97.0) % (bio.water as Array).size()]), to3(p, -0.15), 6.5 * sc, yaw, tint, 1.0, wil.x, wil.y * 0.85)
 			elif roll < fo * 0.72 or roll < 0.012:
@@ -1942,6 +2207,8 @@ func _build_cell(cc: Vector2i) -> void:
 			if w >= 0.03:
 				if t.frozen or snowy:
 					continue
+				if shore and float(t.coast_at(p)) > -0.012:
+					continue   # the sea: no reeds in the surf, no lily pads on the waves
 				if w < 0.22 and roll < 0.4 and t.trail_at(p) < 0.3:
 					# reeds in the shallows (their green comes from the leaf ramp since 2026-12-22, not from the shared
 					# material: that was set once, by the first map's type, and stuck for every later map)
@@ -1953,6 +2220,35 @@ func _build_cell(cc: Vector2i) -> void:
 				continue
 			if not _clear(t, p, 0.1, 0.3) or _in_spots(spots, p):
 				continue
+			if shore:
+				var sand_k: float = t.sand_at(p)
+				if sand_k > 0.45:
+					# Sand. Up on the dunes: marram grass in pale tufts, a low bush here and there. Down the beach:
+					# bare, but for bleached driftwood and a stone now and then.
+					var cs0: float = t.coast_at(p)
+					if cs0 < -0.1:
+						if roll < 0.14:
+							_add(near, "Wheat", to3(p, -0.08), 0.8 * sc, yaw, tint, 1.0, 0.22 + 0.1 * pj, 0.8)
+						elif roll < 0.17:
+							_add(near, "Grass_Short", to3(p, -0.05), 0.32 * sc, yaw, tint, 3.0, 0.2, 0.75)
+						elif roll < 0.176:
+							_add(near, bushes[v % bushes.size()], to3(p, -0.15), 0.8 * sc, yaw, tint * 0.9, 1.0, 0.1, 0.9)
+					elif roll < 0.004:
+						_add(far, rocks[v % rocks.size()], to3(p, -0.35), 0.5 + 0.9 * pj, yaw, tint)
+					elif roll < 0.011:
+						_add(near, ["WoodLog", "TreeStump"][v % 2], to3(p, -0.04), 0.42 * sc, yaw, 1.35)
+					continue
+				if float(t.salt_at(p)) > 0.45:
+					# Salt marsh: rushes and tussocks thick underfoot, sea lavender in drifts.
+					if roll < 0.2:
+						_add(near, "Wheat", to3(p, -0.1), 1.0 * sc, yaw, tint, 1.0, 0.14 + 0.12 * pj, 0.85)
+					elif roll < 0.37:
+						_add(near, ["Grass", "Grass_2"][v % 2], to3(p, -0.05), 0.6 * sc, yaw, tint, 3.0, 0.08 + 0.24 * pj, 0.8)
+					elif roll < 0.4:
+						_add(near, "Flowers", to3(p, -0.04), 0.5 * sc, yaw, 1.0, 1.4)
+					elif roll < 0.41:
+						_add(near, bushes[v % bushes.size()], to3(p, -0.1), 0.9 * sc, yaw, tint, 1.0, 0.3, 0.9)
+					continue
 			var fo: float = t.forest_at(p)
 			var slope: float = t.slope_at(p)
 			var by_cliff: bool = maxf(maxf(t.slope_at(p + Vector2(0, -150)), t.slope_at(p + Vector2(0, 150))), maxf(t.slope_at(p + Vector2(150, 0)), t.slope_at(p + Vector2(-150, 0)))) > 0.1
@@ -3095,8 +3391,10 @@ func _sync_animals(delta: float) -> void:
 				(ap1 as AnimationMixer).active = true
 			if not a.alive and float(beasts[id].get_meta("dead_t", 0.0)) <= 0.0:
 				beasts[id].set_meta("dead_t", CARCASS_S)   # died out of sight: no carcass pops up later
-		if not beasts.has(id) and str(a.sp) in ["rabbit", "hare", "grouse", "sheep", "boar", "chicken"]:
-			if str(a.sp) in ["sheep", "boar", "chicken"]:
+		# if not beasts.has(id) and str(a.sp) in ["rabbit", "hare", "grouse", "sheep", "boar", "chicken"]:
+		#	if str(a.sp) in ["sheep", "boar", "chicken"]:
+		if not beasts.has(id) and str(a.sp) in ["rabbit", "hare", "grouse", "sheep", "boar", "chicken", "seal", "crab"]:   # 2026-12-28: + the shore's
+			if str(a.sp) in ["sheep", "boar", "chicken", "seal", "crab"]:
 				beasts[id] = wild3d.make(str(a.sp))   # made here (2026-12-16): no sheep, boar or hen in the library
 			else:
 				beasts[id] = _grouse() if str(a.sp) == "grouse" else _rabbit(str(a.sp) == "hare")
@@ -3123,12 +3421,18 @@ func _sync_animals(delta: float) -> void:
 			elif str(a.sp) == "caribou":
 				m = "Stag"
 				ln = 2.2
+			elif str(a.sp) == "moose":
+				# 2026-12-28: the biggest thing on four legs here. The bull carries the antlers; the weak one is a cow.
+				m = "Deer" if a.weak else "Stag"
+				ln = 2.9 if a.weak else 3.4
 			elif a.weak:
 				m = "Deer"
 				ln = 2.1
 			beasts[id] = _beast(m, ln)
 			if str(a.sp) == "muskox":
 				_coat(beasts[id], ["3a2e26", "6a5a48"])   # shaggy dark brown, pale saddle
+			elif str(a.sp) == "moose":
+				_coat(beasts[id], ["2e2620", "6e6052"], false, true)   # near black, pale legs
 			elif str(a.sp) == "caribou":
 					_coat(beasts[id], ["7a6a58", "e2dccd"], false, true)
 			beasts[id].visible = a.alive   # one that was dead when the map came back has no carcass
@@ -3193,7 +3497,7 @@ func _sync_animals(delta: float) -> void:
 			var dt: float = float(b.get_meta("dead_t", 0.0)) + delta
 			b.set_meta("dead_t", dt)
 			_animate(b, a.p, Vector2.ZERO, Vector2.ZERO, "dead", delta)
-			if dt > CARCASS_S or str(a.sp) in ["rabbit", "hare", "grouse"]:   # small game is eaten on the spot
+			if dt > CARCASS_S or str(a.sp) in ["rabbit", "hare", "grouse", "crab"]:   # small game is eaten on the spot
 				b.visible = false
 	for id in beasts.keys():
 		if not seen.has(id):
@@ -3390,11 +3694,105 @@ func _find_model(kind: String) -> Node3D:
 			var strap := StandardMaterial3D.new()
 			strap.albedo_color = Color("5a3a22")
 			_piece(n, cyl, Vector3(-0.2, 0.03, 0), Vector3(0.06, 0.5, 0.04), Vector3(0, 0, PI / 2.0), strap)
+		# 2026-12-28 (owner: "make more collectibles"): six more kinds.
+		"shell":
+			var sm := _find_mat("shell", Color("f1dccf"), 0.45, 0.0, 0.0)
+			_piece(n, sph, Vector3(0, 0.07, 0), Vector3(0.34, 0.13, 0.3), Vector3.ZERO, sm)
+			for k in 5:
+				_piece(n, cyl, Vector3(0, 0.1, -0.02).rotated(Vector3.UP, 0.0), Vector3(0.02, 0.3, 0.05), Vector3(PI / 2.0 - 0.25, -0.7 + 0.35 * float(k), 0), _find_mat("shell_rib", Color("d9a89a"), 0.5, 0.0, 0.0))
+			_piece(n, sph, Vector3(0, 0.05, -0.15), Vector3(0.12, 0.08, 0.1), Vector3.ZERO, sm)
+		"glass":
+			var gm2 := _find_mat("glass", Color(0.35, 0.78, 0.6, 0.72), 0.12, 0.0, 0.25)
+			_piece(n, sph, Vector3(0, 0.05, 0), Vector3(0.24, 0.09, 0.17), Vector3(0, 0.5, 0), gm2)
+			_piece(n, sph, Vector3(0.14, 0.04, 0.1), Vector3(0.11, 0.06, 0.09), Vector3(0, 1.3, 0), _find_mat("glass_b", Color(0.4, 0.62, 0.9, 0.72), 0.12, 0.0, 0.25))
+		"relic":
+			var br := _find_mat("brass", Color("c9a040"), 0.32, 0.75, 0.0)
+			_piece(n, cyl, Vector3(0, 0.03, 0), Vector3(0.26, 0.035, 0.26), Vector3(0.12, 0, 0.08), br)
+			_piece(n, cyl, Vector3(0, 0.05, 0), Vector3(0.17, 0.02, 0.17), Vector3(0.12, 0, 0.08), _find_mat("brass_d", Color("8a6a2a"), 0.4, 0.7, 0.0))
+			_piece(n, cyl, Vector3(0.2, 0.03, 0.12), Vector3(0.12, 0.03, 0.12), Vector3(-0.1, 0, 0.2), br)
+		"tooth":
+			var cone := CylinderMesh.new()
+			cone.top_radius = 0.0
+			cone.bottom_radius = 0.08
+			cone.height = 0.42
+			cone.radial_segments = 7
+			_piece(n, cone, Vector3(0, 0.07, 0), Vector3.ONE, Vector3(PI / 2.0 - 0.12, 0.5, 0), bone)
+			_piece(n, sph, Vector3(0, 0.07, -0.2).rotated(Vector3.UP, 0.5), Vector3(0.17, 0.13, 0.14), Vector3.ZERO, bone)
+		"amber":
+			var am := _find_mat("amber", Color(1.0, 0.6, 0.12, 0.86), 0.1, 0.0, 0.55, Color("ff9a20"))
+			_piece(n, sph, Vector3(0, 0.09, 0), Vector3(0.24, 0.18, 0.2), Vector3(0.2, 0.4, 0), am)
+			_piece(n, sph, Vector3(0.13, 0.06, 0.08), Vector3(0.12, 0.1, 0.1), Vector3.ZERO, am)
+		"crystal":
+			var cr := _find_mat("crystal", Color(0.72, 0.88, 1.0, 0.8), 0.06, 0.0, 0.5, Color("9fd0ff"))
+			var spike := CylinderMesh.new()
+			spike.top_radius = 0.0
+			spike.bottom_radius = 0.5
+			spike.height = 1.0
+			spike.radial_segments = 6
+			for k in 4:
+				# One six-sided column with a point, the middle one upright, the others leaning out from it.
+				var ca: float = float(k) * 1.7
+				var ch: float = [0.5, 0.34, 0.27, 0.2][k]
+				var cn := Node3D.new()
+				cn.position = Vector3(cos(ca), 0, sin(ca)) * 0.07 * float(mini(k, 1))
+				cn.rotation = Vector3(sin(ca), 0, -cos(ca)) * 0.4 * float(mini(k, 1))
+				n.add_child(cn)
+				_piece(cn, cyl, Vector3(0, ch * 0.4, 0), Vector3(0.11, ch * 0.8, 0.11), Vector3.ZERO, cr)
+				_piece(cn, spike, Vector3(0, ch * 0.8 + 0.07, 0), Vector3(0.11, 0.14, 0.11), Vector3.ZERO, cr)
 		_:
 			_piece(n, cyl, Vector3(0, 0.07, 0), Vector3(0.08, 0.7, 0.08), Vector3(PI / 2.0, 0.4, 0), bone)
 			for sz in [-0.35, 0.35]:
 				_piece(n, sph, Vector3(0, 0.07, sz).rotated(Vector3.UP, 0.4), Vector3(0.14, 0.12, 0.12), Vector3.ZERO, bone)
+	# Look pass 2026-12-28: every few seconds a find catches the light (a small four-pointed star, by day or night),
+	# so a wolf walking by has a chance to notice it without Sense.
+	var tw := MeshInstance3D.new()
+	var tq := QuadMesh.new()
+	tq.size = Vector2(0.7, 0.7)
+	tw.mesh = tq
+	tw.position = Vector3(0, 0.28, 0)
+	if not _mats.has("twinkle_m"):
+		_mats["twinkle_m"] = _shader_mat("twinkle", TWINKLE_SHADER)
+	tw.material_override = _mats["twinkle_m"]
+	tw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(tw)
 	return n
+
+const TWINKLE_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+varying float tw;
+void vertex() {
+	vec3 o = MODEL_MATRIX[3].xyz;
+	tw = pow(max(0.0, sin(TIME * 1.7 + o.x * 0.71 + o.z * 1.37)), 8.0);
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+	VERTEX *= 0.6 + 0.8 * tw;
+}
+void fragment() {
+	vec2 p = abs(UV - 0.5);
+	float star = max(0.0, 1.0 - p.x * 16.0) * max(0.0, 1.0 - p.y * 2.2) + max(0.0, 1.0 - p.y * 16.0) * max(0.0, 1.0 - p.x * 2.2);
+	star += max(0.0, 1.0 - length(p) * 9.0) * 0.8;
+	ALBEDO = vec3(1.0, 0.95, 0.8);
+	ALPHA = clamp(star, 0.0, 1.0) * tw * 0.85;
+}
+"""
+
+## A find's own material, made once: colour (alpha below 1 = see-through), roughness, metal, and a glow of its own.
+func _find_mat(key: String, col: Color, rough: float, metal: float, glow: float, glow_c: Color = Color.WHITE) -> StandardMaterial3D:
+	var k := "find_" + key
+	if not _mats.has(k):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = col
+		m.roughness = rough
+		m.metallic = metal
+		if col.a < 0.99:
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		if glow > 0.0:
+			m.emission_enabled = true
+			m.emission = glow_c if glow_c != Color.WHITE else Color(col.r, col.g, col.b)
+			m.emission_energy_multiplier = glow
+		_mats[k] = m
+	return _mats[k]
 
 ## An old kill: a ribcage of bones, and a dark red heap of meat while any is left.
 func _kill_model() -> Array:
@@ -3598,6 +3996,7 @@ func tick(delta: float, view: int, zoom: float) -> void:
 		set_clock(game.engine.clock)
 	_tick_stream(delta)
 	_altitude(delta)
+	_tick_cloud_shadow(delta)
 	_sync_animals(delta)
 	_sync_extras(delta)
 	wild3d.sync(delta)

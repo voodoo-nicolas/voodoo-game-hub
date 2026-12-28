@@ -28,10 +28,11 @@ const CAMPS := ["Trappers' Camp", "Burnt Camp", "Old Hunting Camp"]
 const SPRINGS := ["Cold Spring", "Clear Spring", "Hidden Spring", "Mossy Spring", "Stony Spring", "Birch Spring", "Deep Spring", "Singing Spring"]
 ## Rare plants by land (eaten: health back; they grow again at dawn).
 const PLANTS := {"valley": ["Wolfsbane", "Bloodroot", "Moonflower"], "west": ["Fire Lily", "Bloodroot", "Wolfsbane"],
-	"north": ["Frostcap", "Snow Lily"], "east": ["Silverleaf", "Steppe Sage"], "south": ["Ghost Orchid", "Starmoss", "Moonflower"]}
+	"north": ["Frostcap", "Snow Lily"], "east": ["Silverleaf", "Steppe Sage"], "south": ["Ghost Orchid", "Starmoss", "Moonflower"],
+	"shore": ["Sea Holly", "Samphire", "Sea Lavender"]}
 const GROUND_NAMES := {"deer": "Deer Grounds", "elk": "Elk Grounds", "bison": "Bison Grounds", "horse": "Wild Horse Grounds",
 	"caribou": "Caribou Grounds", "muskox": "Musk Ox Grounds", "boar": "Boar Grounds", "rabbit": "Rabbit Warren",
-	"hare": "Hare Warren", "grouse": "Grouse Heath"}
+	"hare": "Hare Warren", "grouse": "Grouse Heath", "moose": "Moose Marsh", "seal": "Seal Beach", "crab": "Crab Flats"}
 ## Migration routes: [name, species, land, herd size]. A big herd lives on each.
 const MIGRATIONS := [["Caribou Crossing", "caribou", "east", 6], ["Bison Trail", "bison", "east", 5], ["Elk Run", "elk", "north", 5],
 	["Horse Run", "horse", "south", 4]]
@@ -39,9 +40,23 @@ const MIGRATIONS := [["Caribou Crossing", "caribou", "east", 6], ["Bison Trail",
 const FIND_NAMES := {"antler": ["Shed Antler", "Elk Antler", "Stag Antler", "Old Antler"],
 	"skull": ["Fox Skull", "Badger Skull", "Ram Skull", "Old Skull"],
 	"feather": ["Eagle Feather", "Owl Feather", "Raven Feather", "Jay Feather"],
-	"bone": ["Old Bone", "Jaw Bone", "Rib Bone", "Thigh Bone"]}
+	"bone": ["Old Bone", "Jaw Bone", "Rib Bone", "Thigh Bone"],
+	# 2026-12-28 (owner: "make more collectibles"): six more kinds. Shells and sea glass lie on the shore only.
+	"shell": ["Whelk Shell", "Scallop Shell", "Moon Shell", "Cockle Shell"],
+	"glass": ["Green Sea Glass", "Blue Sea Glass", "White Sea Glass", "Brown Sea Glass"],
+	"relic": ["Old Coin", "Brass Button", "Rusty Horseshoe", "Fish Hook", "Tin Whistle", "Glass Marble"],
+	"tooth": ["Boar Tusk", "Wolf Fang", "Bear Tooth", "Elk Tooth"],
+	"amber": ["Amber Drop", "Honey Amber", "Dark Amber", "Clear Amber"],
+	"crystal": ["Rock Crystal", "Smoky Quartz", "Rose Quartz", "Moon Crystal"]}
+## The Saltwind Shore's own places (2026-12-28). They are laid out in a pass of their own, after everything else, so
+## the older lands' places stay exactly where they were (see Gen.run).
+const SHORE_LANDMARKS := ["The Whale's Ribs", "The Salt Stone", "Gull Rock"]
+const SHORE_LOOKOUTS := ["Dune Top", "Tern Knoll"]
+const SHORE_SPRINGS := ["Sweetwater Spring", "Reed Spring", "Dune Spring"]
 
 ## The 30 special encounters, each [name, what happens]; encounter i shows secret i on the map.
+## (34 since 2026-12-28: the last four are the shore's. OLD_MEETS = how many the first lay-out places.)
+const OLD_MEETS := 30
 const ENCOUNTERS := [
 	["The Lone Elder", "An old grey wolf lies in the shade. He watches you a long time, then tells of a pool that holds the moon."],
 	["A Fawn Alone", "A fawn calls for a mother who will not come. Upwind you smell a hollow full of old bones."],
@@ -73,6 +88,11 @@ const ENCOUNTERS := [
 	["The Resting Herd", "A whole herd sleeps in a ring, calves inside. They came from a meadow you have never seen."],
 	["The Melting Bank", "A great tusk sticks out of a melting bank. Something huge lies under the ice."],
 	["The Worn Stones", "Paw prints worn into the stone: a path wolves used before there were roads."],
+	# 2026-12-28: the shore's four.
+	["The Otters at Play", "Two otters slide down the wet bank into the creek. One looks back at you, then at a hole under the bank."],
+	["The Shore Raven", "A raven picks along the tide line, takes something bright, and flies inland, low and heavy."],
+	["The Grey Wolf on the Dune", "A thin grey wolf stands on the dune and watches the sea. You blink, and it is gone. Its tracks climb higher."],
+	["The Fisher's Dog", "An old dog waits by the water for a boat that does not come. It walks you along the sand, and lies down."],
 ]
 ## The 30 hidden secrets, each [name, what you find]; secret i is shown on the map by encounter i (or found by chance).
 const SECRETS := [
@@ -106,6 +126,11 @@ const SECRETS := [
 	["The Sleeping Meadow", "A deep meadow ringed by hills. Every herd in Stonewater rests here once."],
 	["The Ice Giant", "A mammoth frozen in the bank, older than every story. Not even the elders have seen this."],
 	["The Ancient Way", "The old wolf path, stone worn smooth by paws. It runs all the way round Stonewater."],
+	# 2026-12-28: the shore's four.
+	["The Otters' Larder", "Under a cut bank the otters keep their catch on a flat stone. They share with no one. Almost no one."],
+	["The Wrecker's Hoard", "Bits of ships, sorted by a careful beak: rope, brass, blue glass. A treasure with no use at all."],
+	["The Sea Wolf's Rest", "A wolf's bones, high on the dune, nose to the water. It came as far as land goes, and stayed."],
+	["The Keeper's Bench", "A bench of driftwood faces the sea. Somebody sat here every evening, for a very long time."],
 ]
 
 ## Which land a point is in: north / east / south / west by the map's regions (stretched), else the home valley.
@@ -134,6 +159,10 @@ class Gen:
 	var by_tier := {}              # tier -> Array of points, for spreading each tier on its own
 	var wet_cells := PackedVector2Array()
 	var size := Vector2.ZERO
+	var box := Rect2()             # the shore's pass draws its spots inside this (empty: the whole of `size`)
+	var later: Array = []          # [point, radius] kept clear only after the first lay-out
+	var shore_wet := PackedVector2Array()
+	var shore_on: Dictionary = {}   # the shore's cells by ground: marsh, dune, beach
 
 	## The outer script's land_of (an inner class can't call its outer script's functions).
 	func land_of(p: Vector2, md: Dictionary) -> String:
@@ -145,22 +174,31 @@ class Gen:
 	func run() -> void:
 		rng.seed = int(map_d.get("seed", 77)) * 7919 + 13
 		size = Vector2(float(map_d.w), float(map_d.h))
+		# 2026-12-28, the Saltwind Shore: every spot below is drawn from ONE run of random numbers, so a taller land
+		# (or one more thing kept clear) would move every place there is, and with them saved finds and found places.
+		# So the first pass still sees the land as it was (no shore: `size` is the old land's, the shore's own sites
+		# wait in `later`), and the shore is laid out after it from its own run of numbers (_shore_pass).
+		var full: Vector2 = size
+		var shore_h: float = float(map_d.get("shore", 0.0))
+		size = Vector2(full.x, full.y - shore_h)
+		var old_rows: int = t.gh - int(t.shore_rows)
 		var u: float = size.x / 100.0   # one hundredth of the land's width (~16 m on the home map)
 		gs = 6.0 * u
 		# What the map already has stays clear.
 		_take(map_d.den as Vector2, 10.0 * u)
 		_take(map_d.landmark as Vector2, 8.0 * u)
 		for st in map_d.get("sites", []):
-			_take(st.at as Vector2, 9.0 * u)
+			_take0(st.at as Vector2, 9.0 * u)
 		for bd in map_d.get("bears", []):
-			_take(bd.den as Vector2, 7.0 * u)
+			_take0(bd.den as Vector2, 7.0 * u)
 		for rg in map_d.get("regions", []):
-			_take(rg.pass as Vector2, 6.0 * u)
+			_take0(rg.pass as Vector2, 6.0 * u)
 		for cv in map_d.get("caves", []):
-			_take(cv.at as Vector2, 6.0 * u)
+			_take0(cv.at as Vector2, 6.0 * u)
 		for rv in map_d.get("rivals", []):
-			_take(rv.at as Vector2, 8.0 * u)
-		for y in range(0, t.gh, 2):
+			_take0(rv.at as Vector2, 8.0 * u)
+		# for y in range(0, t.gh, 2):
+		for y in range(0, old_rows, 2):
 			for x in range(0, t.gw, 2):
 				var w: float = t.water[y * t.gw + x]
 				if w > 0.3 and w < 0.85:
@@ -244,10 +282,130 @@ class Gen:
 			if fp != null:
 				out.finds.append({"id": "g%d" % i, "kind": kd, "name": names[(i / 4) % names.size()], "at": fp})
 		# Encounters and secrets: hidden; an encounter shows its secret.
-		for i in ENCOUNTERS.size():
+		for i in OLD_MEETS:
 			_spread("encounter", "encounter", str(ENCOUNTERS[i][0]), ["any"], 4.0 * u, {"hidden": true, "n": i})
-		for i in SECRETS.size():
+		# for i in ENCOUNTERS.size():   (until 2026-12-28; the four after OLD_MEETS are the shore's, laid in its pass)
+		# for i in SECRETS.size():
+		for i in OLD_MEETS:
 			_spread("secret", "secret", str(SECRETS[i][0]), ["any"], 4.0 * u, {"hidden": true, "n": i})
+		# ---- everything after this line is newer than the first lay-out and uses its own random numbers ----
+		for tk in later:
+			_take(tk[0], tk[1])
+		if shore_h > 0.0:
+			_shore_pass(full, shore_h, u)
+		_more_finds(u)
+
+	## The Saltwind Shore (2026-12-28): its places, herds, pack, food and collectibles, each on its own kind of ground
+	## (`on`: marsh, dune, beach). Added after the older lands' (ids and list places go on from theirs).
+	func _shore_pass(full: Vector2, shore_h: float, u: float) -> void:
+		rng.seed = int(map_d.get("seed", 77)) * 7919 + 4201
+		var top: float = full.y - shore_h
+		box = Rect2(full.x * 0.03, top + shore_h * 0.06, full.x * 0.94, shore_h * 0.92)
+		size = full
+		for y in range(t.gh - int(t.shore_rows), t.gh, 2):
+			for x in range(0, t.gw, 2):
+				var w: float = t.water[y * t.gw + x]
+				if w > 0.3 and w < 0.85:
+					shore_wet.append(Vector2(x, y) * t.CELL)
+		# The beach is a thin strip: a blind throw into the whole shore hardly ever lands on it (the seals found no
+		# ground at all). Every cell of each kind of ground is listed once, and a place that asks for one is drawn
+		# from its list.
+		shore_on = {"marsh": [], "dune": [], "beach": []}
+		for y in range(t.gh - int(t.shore_rows), t.gh):
+			for x in t.gw:
+				var cp: Vector2 = Vector2(x, y) * t.CELL
+				if not box.has_point(cp):
+					continue
+				for what in shore_on:
+					if _on(cp, what):
+						(shore_on[what] as Array).append(cp)
+		for i in SHORE_LANDMARKS.size():
+			_spread("landmark", "major", SHORE_LANDMARKS[i], "shore", 7.0 * u, {"view": 16.0 * u, "on": ["beach", "marsh", "dune"][i]})
+		for i in SHORE_LOOKOUTS.size():
+			_spread("lookout", "minor", SHORE_LOOKOUTS[i], "shore", 5.0 * u, {"view": 9.0 * u, "on": "dune"})
+		_spread("oldden", "major", "Dune Den", "shore", 6.0 * u, {"on": "dune"})
+		var rp = _spread("danger", "major", "Saltfang Den", "shore", 8.0 * u, {"on": "dune"})
+		if rp != null:
+			out.rivals.append({"at": rp, "n": 3})
+		for i in SHORE_SPRINGS.size():
+			_spread("spring", "minor", SHORE_SPRINGS[i], "shore", 3.5 * u, {"on": ["marsh", "marsh", "dune"][i]})
+		var pl: Array = PLANTS["shore"]
+		for i in 5:
+			_spread("plant", "minor", pl[i % pl.size()], "shore", 3.0 * u, {"on": ["dune", "marsh", "beach"][i % 3]})
+		for i in 6:
+			var bp = _spread("border", "minor", "Border Mark", "shore", 3.5 * u, {})
+			if bp != null:
+				out.posts.append(bp)
+		for i in 2:
+			var kp = _spread("carcass_spot", "minor", "", "shore", 3.0 * u, {"no_place": true, "on": ["beach", "marsh"][i]})
+			if kp != null:
+				out.carcasses.append({"at": kp, "sp": ["seal", "deer"][i]})
+		# Who lives here: [species, how many, weak ones, ground, the place's reach]. Each herd's ground is a place.
+		for hd in [["moose", 2, 1, "marsh", 420.0], ["seal", 5, 2, "beach", 320.0], ["crab", 5, 2, "beach", 260.0],
+				["crab", 4, 2, "beach", 260.0], ["deer", 4, 2, "dune", 300.0], ["seal", 4, 1, "beach", 320.0],
+				["rabbit", 4, 2, "dune", 300.0], ["moose", 1, 0, "marsh", 420.0], ["crab", 4, 2, "beach", 260.0]]:
+			var hp = _spread("hunt", "ground", str(GROUND_NAMES[hd[0]]), "shore", 5.0 * u, {"r": float(hd[4]), "on": str(hd[3])})
+			if hp != null:
+				out.herds.append({"at": hp, "n": int(hd[1]), "sp": str(hd[0]), "weak": int(hd[2])})
+		for i in 3:
+			_fish_spot(3.0 * u, true)
+		for i in 2:
+			var bb = _spread("berry_spot", "ground", "", "shore", 3.0 * u, {"no_place": true, "on": "dune"})
+			if bb != null:
+				out.berries.append(bb)
+		# (the meetings and secrets go before the collectibles: with thirty-four small things on it the beach was too
+		# full for the raven)
+		for i in range(OLD_MEETS, ENCOUNTERS.size()):
+			_spread("encounter", "encounter", str(ENCOUNTERS[i][0]), "shore", 4.0 * u, {"hidden": true, "n": i, "on": ["marsh", "beach", "dune", "dune"][(i - OLD_MEETS) % 4]})
+		for i in range(OLD_MEETS, SECRETS.size()):
+			_spread("secret", "secret", str(SECRETS[i][0]), "shore", 4.0 * u, {"hidden": true, "n": i})
+		# Collectibles: shells and sea glass on the sand, the rest anywhere.
+		var kinds := ["shell", "glass", "relic", "shell", "feather", "glass", "bone", "amber", "shell", "tooth"]
+		for i in 34:
+			var kd: String = kinds[i % kinds.size()]
+			var names: Array = FIND_NAMES[kd]
+			var ex := {"no_place": true}
+			if kd == "shell" or kd == "glass":
+				ex["on"] = "beach"
+			var fp = _spread("find", "find", "", "shore", 1.4 * u, ex)
+			if fp != null:
+				out.finds.append({"id": "s%d" % i, "kind": kd, "name": names[(i / kinds.size() + i) % names.size()], "at": fp})
+		box = Rect2()
+
+	## More to pick up in the older lands (2026-12-28, owner: "make more collectibles"): the new kinds, from a run of
+	## random numbers of their own. Ids x0.., after every other find.
+	func _more_finds(u: float) -> void:
+		rng.seed = int(map_d.get("seed", 77)) * 7919 + 5303
+		size = Vector2(float(map_d.w), float(map_d.h) - float(map_d.get("shore", 0.0)))
+		box = Rect2()
+		var kinds := ["amber", "crystal", "relic", "tooth", "crystal", "relic", "amber", "tooth"]
+		var lands := ["valley", "west", "north", "east", "south"]
+		for i in 40:
+			var kd: String = kinds[i % kinds.size()]
+			var names: Array = FIND_NAMES[kd]
+			var fp = _spread("find", "find", "", lands[i % lands.size()], 1.6 * u, {"no_place": true})
+			if fp != null:
+				out.finds.append({"id": "x%d" % i, "kind": kd, "name": names[(i / kinds.size() + i) % names.size()], "at": fp})
+		size = Vector2(float(map_d.w), float(map_d.h))
+
+	## Kept clear, but not before the first lay-out is done if it lies in the shore (see run).
+	func _take0(p: Vector2, r: float) -> void:
+		if p.y >= size.y:
+			later.append([p, r])
+		else:
+			_take(p, r)
+
+	## The shore's kinds of ground.
+	func _on(p: Vector2, what: String) -> bool:
+		var s: float = t.coast_at(p)
+		match what:
+			"marsh":
+				return t.salt_at(p) > 0.6
+			"dune":
+				return t.sand_at(p) > 0.5 and s < -0.1
+			"beach":
+				return s > -0.075 and s < -0.006
+		return true
 
 	func _add(kind: String, tier: String, name: String, p: Vector2, extra: Dictionary) -> Dictionary:
 		var id := "%s%d" % [kind, int(counts.get(kind, 0))]
@@ -273,7 +431,15 @@ class Gen:
 			if k >= 12 and best != null:
 				break
 			var p := Vector2(rng.randf_range(0.03, 0.97), rng.randf_range(0.03, 0.97)) * size
+			if box.size.x > 0.0:   # the shore's pass: inside its own box (the same two numbers drawn)
+				var f01: Vector2 = (p / size - Vector2(0.03, 0.03)) / 0.94
+				p = box.position + f01 * box.size
+				var cells: Array = shore_on.get(str(extra.get("on", "")), [])
+				if not cells.is_empty():
+					p = (cells[mini(cells.size() - 1, int(f01.x * cells.size()))] as Vector2) + Vector2(f01.y - 0.5, fposmod(f01.y * 7.0, 1.0) - 0.5) * t.CELL * 0.8
 			if not ("any" in lands or str(land_of(p, map_d)) in lands):
+				continue
+			if extra.has("on") and not _on(p, str(extra.on)):
 				continue
 			if not _ground_ok(p) or _crowded(p, clear):
 				continue
@@ -343,13 +509,15 @@ class Gen:
 		return false
 
 	## A fishing pool: a wet spot (river or lake, not the deepest) away from the others.
-	func _fish_spot(clear: float) -> void:
-		if wet_cells.is_empty():
+	func _fish_spot(clear: float, shore: bool = false) -> void:
+		var pool: PackedVector2Array = shore_wet if shore else wet_cells
+		if pool.is_empty():
 			return
 		var best = null
 		var best_d := -1.0
 		for k in 16:
-			var p: Vector2 = wet_cells[rng.randi() % wet_cells.size()]
+			# var p: Vector2 = wet_cells[rng.randi() % wet_cells.size()]
+			var p: Vector2 = pool[rng.randi() % pool.size()]
 			if _crowded(p, clear):
 				continue
 			var d := 1e18

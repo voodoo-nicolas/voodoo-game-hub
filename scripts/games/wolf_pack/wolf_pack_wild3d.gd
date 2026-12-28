@@ -29,6 +29,7 @@ var _win: StandardMaterial3D
 var _flame: MeshInstance3D
 var _fire_light: OmniLight3D
 var _wheels: Array = []
+var _beams: Array = []         # the lighthouse's lamp (2026-12-28): [turning Node3D, the two beams' material, OmniLight3D]
 var _smoke: Array = []
 var _flash: MeshInstance3D
 var _lamps: Array = []          # world spots with lit windows or a fire at night: moths gather there
@@ -169,6 +170,7 @@ func rebuild(t) -> void:
 	_things_out.clear()
 	_things_den.clear()
 	_wheels.clear()
+	_beams.clear()
 	_smoke.clear()
 	for a in _amb:
 		if is_instance_valid(a.n):
@@ -250,7 +252,14 @@ func rebuild(t) -> void:
 		_things_out[str(th.id)] = out
 		var home := _thing_model(str(th.id))
 		var a: float = float(e.wild.things.find(th)) / 8.0 * TAU + 0.3
-		home.position = world.to3((e.den as Vector2) + Vector2.from_angle(a) * 120.0, 0.02)
+		# home.position = world.to3((e.den as Vector2) + Vector2.from_angle(a) * 120.0, 0.02)
+		# 2026-12-28: twelve things now. The first eight keep their ring; the shore's four lie between them, further out.
+		var ti: int = e.wild.things.find(th)
+		var tr: float = 120.0
+		if ti >= 8:
+			a = (float(ti - 8) + 0.5) / 4.0 * TAU + 0.3
+			tr = 160.0
+		home.position = world.to3((e.den as Vector2) + Vector2.from_angle(a) * tr, 0.02)
 		home.rotation.y = a
 		home.scale = Vector3.ONE * 1.3
 		root.add_child(home)
@@ -269,9 +278,125 @@ func rebuild(t) -> void:
 	sync(0.0)
 
 func _build_site(kind: String, p: Vector2, sl: Dictionary) -> void:
-	if kind in ["farm", "cabin", "mill", "camp"]:
+	if kind in ["farm", "cabin", "mill", "camp", "hut", "lighthouse"]:
 		_lamps.append(p)
 	match kind:
+		# 2026-12-28, the Saltwind Shore: the old lighthouse on its headland, the fisher's hut, the wreck on the sand.
+		"lighthouse":
+			var lh := _site(p, 0.4)
+			var white := mat("ece8dc")
+			var red := mat("b03a2c")
+			# The tower: a tapered stack, white with two red bands.
+			for k in 5:
+				var cm := CylinderMesh.new()
+				cm.bottom_radius = 2.6 - 0.26 * float(k)
+				cm.top_radius = 2.6 - 0.26 * float(k + 1)
+				cm.height = 3.2
+				cm.radial_segments = 14
+				piece(lh, cm, Vector3(0, 1.6 + 3.2 * float(k), 0), Vector3.ONE, red if (k == 1 or k == 3) else white)
+			piece(lh, _cyl, Vector3(0, 16.15, 0), Vector3(4.4, 0.3, 4.4), mat("3a3a40"))          # the gallery
+			for k in 10:
+				piece(lh, _cyl, Vector3(2.05, 16.8, 0).rotated(Vector3.UP, float(k) / 10.0 * TAU), Vector3(0.08, 1.0, 0.08), mat("3a3a40"))
+			piece(lh, _cyl, Vector3(0, 17.3, 0), Vector3(4.25, 0.08, 4.25), mat("3a3a40"))
+			piece(lh, _cyl, Vector3(0, 17.4, 0), Vector3(2.3, 2.2, 2.3), _win)                      # the lamp room
+			var cap := CylinderMesh.new()
+			cap.top_radius = 0.05
+			cap.bottom_radius = 1.5
+			cap.height = 1.5
+			cap.radial_segments = 12
+			piece(lh, cap, Vector3(0, 19.25, 0), Vector3.ONE, red)
+			piece(lh, _box, Vector3(0, 1.1, 2.6), Vector3(1.1, 2.2, 0.2), mat("4a3424"))            # the door
+			for k in 3:
+				piece(lh, _box, Vector3(0, 5.0 + 4.0 * float(k), 2.25 - 0.3 * float(k)), Vector3(0.6, 0.9, 0.12), _win)
+			# The keeper's cottage, long empty.
+			_house(lh, Vector3(6.5, 0, -1.0), 6.0, 4.6, 2.9, "ddd6c6", "5a4a44", 2)
+			piece(lh, _box, Vector3(8.6, 4.4, -1.0), Vector3(0.7, 1.8, 0.7), mat("807468"))
+			# The lamp: two beams that sweep round at night.
+			var turn := Node3D.new()
+			turn.position = Vector3(0, 17.5, 0)
+			lh.add_child(turn)
+			var bm := StandardMaterial3D.new()
+			bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+			bm.albedo_color = Color(1.0, 0.93, 0.7, 0.0)
+			bm.disable_fog = true
+			for sgn in [-1.0, 1.0]:
+				var bc := CylinderMesh.new()
+				bc.top_radius = 0.35
+				bc.bottom_radius = 5.5
+				bc.height = 70.0
+				bc.radial_segments = 12
+				bc.cap_top = false
+				bc.cap_bottom = false
+				var bmi := piece(turn, bc, Vector3(sgn * 35.5, -1.2, 0), Vector3.ONE, bm, Vector3(0, 0, sgn * (PI / 2.0 - 0.035)))
+				bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var ll := OmniLight3D.new()
+			ll.light_color = Color("ffe9b0")
+			ll.omni_range = 26.0
+			ll.light_energy = 0.0
+			ll.position = Vector3(0, 17.5, 0)
+			lh.add_child(ll)
+			_beams.append([turn, bm, ll])
+			world._prop("Rock_Moss_1", p + Vector2(-380, 260), 2.2, 0.7)
+			world._prop("Rock_Moss_2", p + Vector2(330, 330), 1.8, 2.1)
+		"hut":
+			var hu := _site(p, -0.7)
+			# On short stilts above the tide, tarred planks, a tin roof; a boat pulled up beside it, nets on a rack.
+			for sx in [-1.9, 1.9]:
+				for sz in [-1.5, 1.5]:
+					piece(hu, _cyl, Vector3(sx, 0.4, sz), Vector3(0.28, 1.0, 0.28), mat("4a3a2c"))
+			piece(hu, _box, Vector3(0, 0.95, 0.4), Vector3(5.0, 0.16, 5.0), mat("6b5a48"))
+			_house(hu, Vector3(0, 1.0, 0), 4.4, 3.4, 2.3, "4f463e", "7a8088", 1)
+			piece(hu, _box, Vector3(0, 0.5, 3.3), Vector3(1.2, 0.12, 1.4), mat("6b5a48"), Vector3(0.45, 0, 0))   # the step
+			# The boat: a hull of three planks a side, thwarts across.
+			var boat := Node3D.new()
+			boat.position = Vector3(5.4, 0.35, 1.2)
+			boat.rotation = Vector3(0, 0.5, 0.22)
+			hu.add_child(boat)
+			piece(boat, _box, Vector3(0, 0, 0), Vector3(1.1, 0.12, 4.2), mat("3f6a78"))
+			for sx in [-1.0, 1.0]:
+				piece(boat, _box, Vector3(sx * 0.68, 0.3, 0), Vector3(0.1, 0.62, 4.3), mat("3f6a78"), Vector3(0, 0, -sx * 0.4))
+			piece(boat, _box, Vector3(0, 0.3, 2.2), Vector3(0.8, 0.6, 0.12), mat("356070"), Vector3(-0.3, 0, 0))
+			piece(boat, _box, Vector3(0, 0.3, -2.15), Vector3(1.3, 0.6, 0.12), mat("356070"))
+			for sz in [-0.8, 0.7]:
+				piece(boat, _box, Vector3(0, 0.34, sz), Vector3(1.3, 0.07, 0.3), mat("8a7458"))
+			# The drying rack.
+			for sx in [-1.6, 1.6]:
+				piece(hu, _cyl, Vector3(-5.0 + sx, 0.9, 1.0), Vector3(0.12, 1.9, 0.12), mat("6b5038"))
+			piece(hu, _cyl, Vector3(-5.0, 1.8, 1.0), Vector3(0.1, 3.5, 0.1), mat("6b5038"), Vector3(0, 0, PI / 2.0))
+			piece(hu, _box, Vector3(-5.0, 1.15, 1.0), Vector3(2.9, 1.25, 0.04), mat("3f5a4a"))
+			for k in 4:
+				piece(hu, _sph, Vector3(-6.1 + 0.75 * float(k), 0.5, 1.0), Vector3(0.2, 0.2, 0.2), mat("d9702a"))
+			world._prop("WoodLog_Moss", p + Vector2(-240, -330), 0.45, 0.9)
+		"wreck":
+			var wr := _site(p, 1.1)
+			var hull := Node3D.new()
+			hull.position = Vector3(0, 0.5, 0)
+			hull.rotation = Vector3(0.05, 0, 0.36)   # lying over on its side, half in the sand
+			wr.add_child(hull)
+			var oak := mat("5a4636")
+			var oak2 := mat("6f5a46")
+			piece(hull, _box, Vector3(0, 0, 0), Vector3(0.5, 0.5, 17.0), oak)                      # the keel
+			piece(hull, _box, Vector3(0, 1.6, 8.9), Vector3(0.45, 3.6, 0.5), oak, Vector3(0.35, 0, 0))   # the stem
+			piece(hull, _box, Vector3(0, 1.4, -8.6), Vector3(0.45, 3.0, 0.5), oak, Vector3(-0.2, 0, 0))  # the sternpost
+			for k in 9:
+				var z: float = -7.0 + 1.75 * float(k)
+				var wide: float = 2.7 * sin(PI * (float(k) + 1.0) / 10.0) + 0.5
+				for sx in [-1.0, 1.0]:
+					# A rib in two pieces: out along the bottom, then up.
+					piece(hull, _box, Vector3(sx * wide * 0.45, 0.35, z), Vector3(wide * 0.95, 0.22, 0.24), oak2, Vector3(0, 0, sx * 0.35))
+					piece(hull, _box, Vector3(sx * wide * 0.95, 1.6, z), Vector3(0.22, 2.3, 0.24), oak2, Vector3(0, 0, -sx * 0.22))
+			# What is left of the planking, on the side that lies in the sand.
+			for k in 4:
+				piece(hull, _box, Vector3(-3.0 + 0.12 * float(k), 0.75 + 0.55 * float(k), -0.4), Vector3(0.1, 0.5, 13.0 - 1.5 * float(k)), oak, Vector3(0, 0, 0.22))
+			# The mast, snapped, and a rag of sail.
+			piece(hull, _cyl, Vector3(0.3, 3.6, 1.0), Vector3(0.42, 7.5, 0.42), mat("7a644c"), Vector3(0.1, 0, -0.2))
+			piece(hull, _cyl, Vector3(0.9, 6.2, 1.2), Vector3(0.16, 6.0, 0.16), mat("7a644c"), Vector3(0, 0, PI / 2.0 - 0.15))
+			piece(hull, _box, Vector3(1.4, 4.9, 1.25), Vector3(3.6, 2.4, 0.05), mat("d8d0b8"), Vector3(0.06, 0, -0.15))
+			world._prop("Rock_Moss_3", p + Vector2(520, -260), 1.4, 0.4)
+			world._prop("WoodLog_Moss", p + Vector2(-600, 300), 0.5, 2.2)
 		"farm":
 			var n := _site(p, 0.2)
 			_house(n, Vector3(0, 0, 0), 9.0, 7.0, 4.2, "e8e0cc", "8a3a2c", 4)
@@ -416,6 +541,25 @@ func _thing_model(id: String) -> Node3D:
 		"hide":
 			piece(n, _box, Vector3(0, 0.03, 0), Vector3(1.3, 0.05, 1.0), mat("6b4a30"), Vector3(0, 0.3, 0))
 			piece(n, _box, Vector3(0, 0.06, 0), Vector3(0.8, 0.03, 1.4), mat("5a3c26"), Vector3(0, -0.2, 0))
+		# 2026-12-28: the shore's four.
+		"driftwood":
+			piece(n, _cyl, Vector3(0, 0.1, 0), Vector3(0.18, 1.5, 0.18), mat("b4aca0"), Vector3(PI / 2.0, 0.3, 0))
+			piece(n, _cyl, Vector3(0.25, 0.14, 0.2), Vector3(0.1, 0.8, 0.1), mat("a39a8c"), Vector3(PI / 2.0 - 0.5, 1.2, 0))
+			piece(n, _cyl, Vector3(-0.2, 0.12, -0.3), Vector3(0.08, 0.6, 0.08), mat("c2bbb0"), Vector3(PI / 2.0 - 0.4, -0.9, 0))
+		"sailcloth":
+			piece(n, _box, Vector3(0, 0.05, 0), Vector3(1.3, 0.1, 0.9), mat("ddd6c0"), Vector3(0, 0.2, 0))
+			piece(n, _box, Vector3(0.1, 0.12, 0.05), Vector3(0.9, 0.08, 0.6), mat("cfc7ae"), Vector3(0, -0.3, 0))
+			piece(n, _box, Vector3(0.1, 0.165, 0.05), Vector3(0.9, 0.012, 0.12), mat("8a3a2c"), Vector3(0, -0.3, 0))
+		"net":
+			piece(n, _box, Vector3(0, 0.04, 0), Vector3(1.2, 0.07, 1.0), mat("3f5a4a"))
+			for k in 4:
+				piece(n, _box, Vector3(-0.45 + 0.3 * float(k), 0.08, 0), Vector3(0.03, 0.02, 1.0), mat("27382e"))
+				piece(n, _box, Vector3(0, 0.08, -0.38 + 0.25 * float(k)), Vector3(1.2, 0.02, 0.03), mat("27382e"))
+			for k in 3:
+				piece(n, _sph, Vector3(-0.5 + 0.5 * float(k), 0.12, 0.5), Vector3(0.16, 0.14, 0.16), mat("d9702a"))
+		"shells":
+			for i in 5:
+				piece(n, _sph, Vector3(cos(i * 1.3) * 0.22, 0.05, sin(i * 1.3) * 0.2), Vector3(0.2, 0.09, 0.16), mat(["f4e6dc", "e8b8a8", "f6f0e2", "d9a0a0", "efe2c8"][i]), Vector3(0, i * 0.9, 0))
 		_:
 			piece(n, _sph, Vector3(0, 0.1, 0), Vector3(0.3, 0.2, 0.3), mat("aaaaaa"))
 	return n
@@ -446,6 +590,10 @@ func make(kind: String) -> Node3D:
 			spec = {"fur": "5a3e28", "light": "a88a68", "len": 1.0, "body": Vector3(0.42, 0.36, 1.4), "y": 0.24, "leg": 0.16, "head": 0.26}
 		"chicken":
 			return _chicken()
+		"seal":
+			return _seal()
+		"crab":
+			return _crab()
 	var s: float = float(spec.len)
 	var fur := mat(str(spec.fur))
 	var light := mat(str(spec.light))
@@ -478,6 +626,71 @@ func make(kind: String) -> Node3D:
 	top.set_meta("legs", legs)
 	world.add_child(top)
 	return top
+
+## A seal (2026-12-28, the Saltwind Shore): a long grey body low on the sand, head up, flippers that row as it
+## humps along (they are its "legs" for swing()).
+func _seal() -> Node3D:
+	var top := Node3D.new()
+	var h := Node3D.new()
+	top.add_child(h)
+	top.set_meta("inner", h)
+	var fur := mat("70757a")
+	var pale := mat("b9b6ac")
+	var dark := mat("3c4044")
+	piece(h, _sph, Vector3(0, 0.3, 0.05), Vector3(0.62, 0.52, 1.35), fur)
+	piece(h, _sph, Vector3(0, 0.24, 0.1), Vector3(0.5, 0.36, 1.1), pale)                     # the pale belly
+	piece(h, _sph, Vector3(0, 0.24, -0.62), Vector3(0.4, 0.34, 0.75), fur)
+	piece(h, _sph, Vector3(0, 0.5, 0.62), Vector3(0.36, 0.42, 0.5), fur, Vector3(-0.5, 0, 0))   # the neck
+	piece(h, _sph, Vector3(0, 0.66, 0.82), Vector3(0.3, 0.28, 0.34), fur)
+	piece(h, _sph, Vector3(0, 0.62, 0.97), Vector3(0.18, 0.15, 0.16), pale)
+	piece(h, _sph, Vector3(0, 0.64, 1.05), Vector3(0.06, 0.05, 0.04), mat("141010"))
+	for sx in [-1.0, 1.0]:
+		piece(h, _sph, Vector3(sx * 0.1, 0.72, 0.93), Vector3(0.05, 0.05, 0.05), mat("0a0808"))
+		piece(h, _sph, Vector3(sx * 0.13, 0.14, -1.05), Vector3(0.2, 0.05, 0.34), dark, Vector3(0, sx * 0.5, 0))   # the tail flippers
+	var legs: Array = []
+	var k := 0
+	for sx in [-1.0, 1.0]:
+		var pv := Node3D.new()
+		pv.position = Vector3(sx * 0.27, 0.2, 0.3)
+		h.add_child(pv)
+		piece(pv, _sph, Vector3(sx * 0.14, -0.1, 0.05), Vector3(0.3, 0.06, 0.2), dark, Vector3(0, 0, -sx * 0.4))
+		legs.append([pv, PI * float(k)])
+		k += 1
+	top.set_meta("legs", legs)
+	world.add_child(top)
+	return top
+
+## A shore crab: a flat red-brown shell, two claws held up, eight legs that scuttle.
+func _crab() -> Node3D:
+	var holder := Node3D.new()
+	var top := Node3D.new()
+	top.rotation.y = PI / 2.0   # a crab runs sideways: its body lies across the way it goes
+	holder.add_child(top)
+	var shell := mat("b4472c")
+	var pale := mat("e8b48a")
+	piece(top, _sph, Vector3(0, 0.1, 0), Vector3(0.36, 0.13, 0.27), shell)
+	piece(top, _sph, Vector3(0, 0.075, 0), Vector3(0.3, 0.09, 0.22), pale)
+	var legs: Array = []
+	var k := 0
+	for sx in [-1.0, 1.0]:
+		piece(top, _cyl, Vector3(sx * 0.06, 0.17, 0.11), Vector3(0.018, 0.08, 0.018), shell)
+		piece(top, _sph, Vector3(sx * 0.06, 0.22, 0.11), Vector3(0.035, 0.035, 0.035), mat("0a0808"))
+		# The claw: an arm out and forward, the claw on its end.
+		piece(top, _cyl, Vector3(sx * 0.2, 0.1, 0.15), Vector3(0.045, 0.16, 0.045), shell, Vector3(PI / 2.0, sx * 0.9, 0))
+		piece(top, _sph, Vector3(sx * 0.27, 0.12, 0.23), Vector3(0.12, 0.08, 0.1), shell)
+		piece(top, _sph, Vector3(sx * 0.27, 0.15, 0.29), Vector3(0.05, 0.035, 0.08), pale)
+		for j in 4:
+			var pv := Node3D.new()
+			pv.position = Vector3(sx * 0.15, 0.09, 0.07 - 0.06 * float(j))
+			pv.rotation.y = sx * (0.35 - 0.25 * float(j))
+			top.add_child(pv)
+			piece(pv, _cyl, Vector3(sx * 0.09, -0.02, 0), Vector3(0.022, 0.2, 0.022), shell, Vector3(0, 0, sx * 1.05))
+			legs.append([pv, PI * float(k % 2) + 0.7 * float(j)])
+			k += 1
+	holder.set_meta("legs", legs)
+	holder.set_meta("crab", true)
+	world.add_child(holder)
+	return holder
 
 func _chicken() -> Node3D:
 	var h := Node3D.new()
@@ -592,6 +805,17 @@ func sync(delta: float) -> void:
 	_win.emission_energy_multiplier = lerpf(_win.emission_energy_multiplier, 2.4 if (dark or e.clock > 0.6) else 0.0, minf(1.0, delta * 1.5))
 	for wh in _wheels:
 		(wh as Node3D).rotate_z(delta * 0.6)
+	# The lighthouse's lamp turns all the time; its beams and light show from dusk to dawn.
+	for bq in _beams:
+		(bq[0] as Node3D).rotate_y(delta * 0.5)
+		var lit: float = 1.0 if (dark or e.clock > 0.6) else 0.0
+		var bmat: StandardMaterial3D = bq[1]
+		var ba: float = lerpf(bmat.albedo_color.a, 0.11 * lit, minf(1.0, delta * 1.5))
+		if absf(ba - bmat.albedo_color.a) > 0.0005:
+			bmat.albedo_color.a = ba
+		(bq[0] as Node3D).visible = ba > 0.004
+		(bq[2] as OmniLight3D).light_energy = ba * 30.0
+		(bq[2] as OmniLight3D).visible = ba > 0.004
 	var fire_on: bool = e.clock > 0.58 or e.clock < 0.05
 	if _flame != null:
 		_flame.visible = fire_on
