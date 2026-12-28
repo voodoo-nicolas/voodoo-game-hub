@@ -559,7 +559,7 @@ func barge() -> void:
 	l.modulate = Color(0.84, 0.74, 0.48)
 	l.outline_size = 0
 	l.shaded = true
-	l.position = Vector3(-37.4, -0.66, 46.08)
+	l.position = Vector3(-37.4, -0.74, 46.035)      # on the flat side of the hull, above the mist
 	l.rotation.y = PI + 0.02
 	world.extras.put(l)
 	var c: Dictionary = _cat("", [Vector3(-42.6, 0.0, 47.2), PI + 0.5, Color(0.16, 0.12, 0.10)])

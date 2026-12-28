@@ -269,7 +269,7 @@ func fill(area) -> void:
 			fm.set_shader_parameter("seed", i * 0.37)
 			sheet.material_override = fm
 			sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			sheet.position = q[0] + Vector3(0, i * 0.34, 0)
+			sheet.position = q[0] + Vector3(0, i * 0.06 - 0.10, 0)      # (low: the name on the barge stands above it)
 			_here.add_child(sheet)
 			_mist.append([sheet, fm])
 	for q in AMBIENCE.get(area.id, []):

@@ -915,7 +915,7 @@ func _picture4(n: String) -> Array:
 		"her_eyes":
 			return [her + p.ahead() * 0.72 + p.ahead().cross(up) * 0.28, her - up * 0.02, 34.0, 0.10]
 		"barge":
-			return [Vector3(-35.9, 1.60, 42.0), Vector3(-39.7, -0.42, 47.0), 44.0, 0.42]
+			return [Vector3(-35.7, 1.62, 41.8), Vector3(-39.5, -0.98, 46.9), 56.0, 0.20]
 		"sun_quay":
 			return [her + p.ahead() * 1.15 + p.ahead().cross(up) * 0.55, her - up * 0.07, 40.0, 0.06]
 		"clock_wide":
