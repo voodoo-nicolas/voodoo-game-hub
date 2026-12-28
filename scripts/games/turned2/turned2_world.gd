@@ -230,10 +230,14 @@ const CHAPTERS := {"bedroom": ["house", "bedside"], "street": ["street", "from_h
 	"harbor": ["harbor", "from_city"], "storeroom": ["cigar_shop", "storeroom"], "road": ["night_road", "start"],
 	"priest": ["priest_house", "door"], "list": ["cigar_shop", "from_harbor"], "garlic": ["house", "from_street"], "park": ["street", "from_house"], "greenhouse": ["greenhouse", "door"],
 	"midnight": ["street", "from_apothecary"], "church": ["street", "from_house"], "name": ["street", "from_church"],
-	"walk_home": ["street", "from_greenhouse"], "noon": ["house", "bedside"], "visit": ["house", "from_street"], "lesson": ["street", "lesson"]}
+	"walk_home": ["street", "from_greenhouse"], "noon": ["house", "bedside"], "visit": ["house", "from_street"], "lesson": ["street", "lesson"],
+	"monday": ["house", "parlour"], "dawn": ["street", "by_chain"], "tuesday": ["street", "from_house"], "roam": ["street", "market"],
+	"fourth": ["house", "bedside"], "trail": ["street", "from_passage"], "accept": ["street", "from_passage"], "roam_fed": ["street", "market"]}
 const LATE := ["priest", "list", "garlic", "park", "greenhouse"]        # in their order
 const FIGHT := ["midnight", "church", "name"]                          # phase 2, one road ...
 const EMBRACE := ["walk_home", "noon", "visit", "lesson"]               # ... and the other
+const FIGHT3 := ["monday", "dawn", "tuesday", "roam"]                   # phase 3, again one road ... ("roam": the story lets her go)
+const EMBRACE3 := ["fourth", "trail", "accept", "roam_fed"]             # ... and the other
 
 func jump_to(chapter: String) -> void:
 	engine.reset()                        # nothing is left of the chapter she was in
@@ -248,11 +252,12 @@ func jump_to(chapter: String) -> void:
 	engine.journal = ["neck", "pockets", "towel", "calendar", "coat", "note"]
 	engine.items = ["note"]
 	engine.set_mission("go_bar")
-	if chapter in ["home", "harbor", "storeroom", "road"] + LATE + FIGHT + EMBRACE:
+	var after: Array = FIGHT + EMBRACE + FIGHT3 + EMBRACE3
+	if chapter in ["home", "harbor", "storeroom", "road"] + LATE + after:
 		for f in ["bar_scene", "bar_thrown", "followed", "witness_met", "witness_home", "matches_home"]:
 			engine.set_flag(f)
 		_home_mission()
-	if chapter in ["harbor", "storeroom", "road"] + LATE + FIGHT + EMBRACE:
+	if chapter in ["harbor", "storeroom", "road"] + LATE + after:
 		for f in ["matches_shown", "watch_found", "scarf", "coat_left"]:
 			engine.set_flag(f)
 		engine.items = ["note", "matches", "watch"]
@@ -263,9 +268,11 @@ func jump_to(chapter: String) -> void:
 			engine.set_flag(f)
 	if chapter in LATE:
 		_jump_late(LATE.find(chapter))
-	elif chapter in FIGHT + EMBRACE:
+	elif chapter in after:
 		_jump_late(LATE.size())
 		_jump_after(chapter)
+		if chapter in FIGHT3 + EMBRACE3:
+			_jump_third(chapter)
 	hud.fade = 1.0
 	_lens("lids", 0.0)
 	_lens("blur", 0.0)
@@ -307,7 +314,7 @@ func _jump_late(n: int) -> void:
 
 ## ... and as if she had chosen in the greenhouse, and lived through what comes before this chapter on that road.
 func _jump_after(chapter: String) -> void:
-	var good := chapter in FIGHT
+	var good := chapter in FIGHT + FIGHT3
 	engine.clear_flag("hungry")
 	for f in ["gh1", "gh2", "gh3", "met_hunter", "left_greenhouse"]:
 		engine.set_flag(f)
@@ -315,6 +322,8 @@ func _jump_after(chapter: String) -> void:
 	for j in ["coat_his", "watch_why"] + ([] if good else ["dont_go"]):
 		engine.add_journal(j)
 	var n := FIGHT.find(chapter) if good else EMBRACE.find(chapter)
+	if n < 0:                                                 # (phase 3: all of them)
+		n = 9
 	if good:
 		engine.take_ingredient("aloe")
 		engine.set_flag("light_seen")
@@ -359,6 +368,62 @@ func _jump_after(chapter: String) -> void:
 			engine.add_journal(j)
 		engine.set_mission("bench")
 		clock.skip_to(23.5)
+
+## ... and phase 2 on that road, and what comes before this chapter of phase 3.
+func _jump_third(chapter: String) -> void:
+	var good := chapter in FIGHT3
+	var n := FIGHT3.find(chapter) if good else EMBRACE3.find(chapter)
+	for f in ["part2_over", "tbc2_said", "part3", "seen:market"] + (["letters_il", "letters_it", "lilith"] if good else ["lesson", "first_lives", "lesson_home"]):
+		engine.set_flag(f)
+	engine.set_mission("knock3")
+	if good:
+		engine.with_her = ""
+		engine.add_journal("lilith")
+	else:
+		engine.blood = engine.max_blood * 0.8
+		engine.unlock_button("b")
+		engine.set_flag("alley")
+	clock.skip_to(19.5 if good else 20.5)
+	if n == 0:
+		return
+	engine.set_flag("knocked3")
+	if good:
+		for f in ["met_silver", "said_cost", "dose_ready"]:
+			engine.set_flag(f)
+		for j in ["invitation", "new_watch"]:
+			engine.add_journal(j)
+		engine.add_item("watch_new")
+		engine.day = maxi(engine.day, int(clock.day))
+		engine.take_dose()
+		engine.with_her = "witness"
+		engine.set_mission("first_light")
+		clock.skip_to(22.0)
+		if n >= 2:
+			for f in ["lucia_waited", "lucia_seen"]:
+				engine.set_flag(f)
+			engine.take_ingredient("lucia")
+			engine.add_journal("lucia")
+			engine.set_mission("clock_nine")
+			clock.skip_to(20.6)
+		if n >= 3:
+			engine.add_journal("bait")
+	else:
+		engine.set_flag("asked_fourth")
+		engine.set_mission("blood3")
+		if n >= 2:
+			for f in ["blood3_0", "blood3_1", "blood3_2", "found_fourth", "saved_fourth"]:
+				engine.set_flag(f)
+			engine.add_journal("fourth")
+			engine.set_mission("clock3")
+		if n >= 3:
+			for j in ["accepted", "why_me"]:
+				engine.add_journal(j)
+	if n >= 3:
+		for f in ["clock_met", "part3_over", "tbc3_said"]:
+			engine.set_flag(f)
+		engine.with_her = ""
+		engine.set_mission("")
+		clock.skip_to(22.0)
 
 ## Continues from the autosave. Returns false (and does nothing) if there is none.
 func resume() -> bool:
@@ -877,7 +942,8 @@ func _run_pending(delta: float) -> void:
 			keep.append(item)
 	_pending = keep
 	for fn in due:
-		(fn as Callable).call()
+		if (fn as Callable).is_valid():                       # (she may have left the place, and they with it)
+			(fn as Callable).call()
 
 func _tick_visuals(delta: float) -> void:
 	player.who.sneaking = engine.sneaking and _pose == "stand" or mode == "squeeze" and act2.ducking(player)
@@ -930,6 +996,9 @@ func _tick_visuals(delta: float) -> void:
 	look.tick(delta, _lamp_hand())
 	extras.tick(delta)
 	rig.tick(delta)
+	for w in _npcs:                                        # nobody stands in the picture with his back to her
+		if w.visible:
+			w.who.visible = mode != "play" or _flat(w.position - rig.cam.position) > 0.62
 	area.seen_from(rig.cam.position)
 
 ## Where the shopkeeper's oil lamp hangs (the light that walks with you on the night road).
@@ -1539,17 +1608,22 @@ func speaker(id: String) -> Walker:
 		return player
 	if id == "hunter":                                    # the wounded man, once he has said what he is
 		id = "wounded"
+	var other: Walker = null                              # (two of a kind: the one who is there now)
 	for n in _npcs:
 		if n.id == id:
-			return n
+			if n.visible:
+				return n
+			other = n
+	if other != null:
+		return other
 	if _follower != null and (_follower.id == id or (id == "shopkeeper" and _follower.id == "owner") or (id == "witness" and _follower.id == "follower")):
 		return _follower
 	return null
 
 ## The one she is talking with in this scene.
 func partner() -> Walker:
-	for id in ["healer", "clerk", "thin", "grey", "soldier", "lamplighter", "oldman", "wounded", "witness", "tavernkeep", "shopkeeper",
-			"silver", "hurt", "parasol", "grinder", "flowers", "boy", "thief", "dealer", "cabman", "bench_man"]:
+	for id in ["healer", "clerk", "thin", "grey", "soldier", "lamplighter", "oldman", "wounded", "silver", "hurt", "parasol", "witness", "tavernkeep", "shopkeeper",
+			"grinder", "flowers", "boy", "thief", "dealer", "cabman", "bench_man"]:
 		for n in dlg.scenes.get(dlg.scene_id, {}).get("nodes", {}).values():
 			if n is Dictionary and str(n.get("speaker", "")) == id:
 				var w := speaker(id)

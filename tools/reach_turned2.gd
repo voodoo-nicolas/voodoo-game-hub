@@ -10,6 +10,8 @@ const Town = preload("res://scripts/games/turned2/turned2_town.gd")
 const Act2Rooms = preload("res://scripts/games/turned2/turned2_act2_rooms.gd")
 const Act3Rooms = preload("res://scripts/games/turned2/turned2_act3_rooms.gd")
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
+const City = preload("res://scripts/games/turned2/turned2_city.gd")
+const Act4 = preload("res://scripts/games/turned2/turned2_act4.gd")
 const CELL := 0.2
 ## Closed on purpose: using this thing sets her down at that spawn (the bent rail of the park fence).
 const THROUGH := {"park_rail": "in_park", "park_rail_in": "out_park"}
@@ -42,6 +44,21 @@ func _run() -> void:
 		hold.add_child(a)
 		_of = a
 		_known = {}
+		if a.things.has("market_shut"):                                   # the gate stands open, as in the game's days
+			for c in a.things["market_shut"].find_children("*", "CollisionShape3D", true, false):
+				c.disabled = true
+		var finds := []                                                   # what lies about in the city, the lamps, the dog, the blood
+		for d in [City.FLOWERS.get(id, {}), City.CUTTINGS.get(id, {})]:
+			for k in d:
+				finds.append([k, d[k][0] if d[k] is Array else d[k], 0.8])
+		for c in City.CATS.get(id, []):
+			finds.append(["cat", c[0], 1.3])
+		if id == "street":
+			for k in City.LEAF_AT:
+				finds.append([k, Vector3(City.LEAF_AT[k].x, 0, minf(City.LEAF_AT[k].z, 41.2)), 0.8])
+			finds.append(["duke", City.DUKE_AT, 1.8])
+			for q in Act4.TRAIL:
+				finds.append(["blood", q, 1.0])
 		for i in 3:
 			await physics_frame
 		for s in _story_places(id):
@@ -70,6 +87,9 @@ func _run() -> void:
 			for it in a.interacts:
 				if not _near(seen, it.pos, float(it.r) * 0.8):
 					_bad(id, "from '%s' she cannot reach '%s' %s" % [s, it.id, str(it.pos)])
+			for f in finds:
+				if not _near(seen, f[1], f[2]):
+					_bad(id, "from '%s' she cannot reach the find '%s' %s" % [s, f[0], str(f[1])])
 			if a.paths.has("road"):
 				for q in a.paths["road"]:
 					if not _near(seen, q, 1.0):

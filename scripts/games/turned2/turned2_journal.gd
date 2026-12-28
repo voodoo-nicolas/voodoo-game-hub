@@ -297,7 +297,7 @@ func _fill_city(e, head: Font, body: Font) -> void:
 			var at: String = e.quest(id)
 			if at == "" or e.quest_done(id) != over:
 				continue
-			l.add_child(_label(tr(Text.QUESTS[id]) + ("  ✓" if over else ""), 21, Color(INK, 0.62) if over else INK, head))
+			l.add_child(_label(("✓  " if over else "") + tr(Text.QUESTS[id]), 21, Color(INK, 0.62) if over else INK, head))
 			l.add_child(_label(tr(Text.ERRANDS.get(id + ":" + at, "")), 18, Color(INK, 0.62 if over else 0.9), body))
 	var r := _list(_right)
 	r.add_child(_label(tr(Text.UI["found"]), 25, RED, head))

@@ -938,7 +938,7 @@ func _house_down() -> void:
 	a.use("pantry", 14.5, 1.0, "look", 0.8, 1.3)
 	a.use("shelves", 12.15, 0.85, "look", 0.8, 1.5)
 	a.use("stove", 14.65, 2.7, "look", 0.8, 0.9)
-	a.use("table", 11.85, 3.45, "look", 0.85, 1.0, Vector3(12.30, 0.98, 3.25))
+	a.use("table", 11.42, 3.45, "look", 0.85, 1.0, Vector3(12.30, 0.98, 3.25))
 
 func _piano(x: float, z: float) -> void:
 	b.use("varnish", Color(0.13, 0.075, 0.05))

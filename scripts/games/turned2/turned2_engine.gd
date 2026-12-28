@@ -91,6 +91,8 @@ func effective_level() -> int:
 func sun_dps() -> float:
 	if path == "embrace":                     # who has fed walks in the sun; the emptier she is, the more it remembers her (decision P2-16)
 		return T.f("hunger.sun_dps") * clampf((0.5 - blood / maxf(1.0, max_blood)) / 0.5, 0.0, 1.0)
+	if dose_day > 0 and not dose_due():       # out of the old man's list, and fresh: the sun does not know her (phase 3)
+		return 0.0
 	var table := T.arr("sun.dps_by_level")
 	if table.is_empty():
 		return 0.0

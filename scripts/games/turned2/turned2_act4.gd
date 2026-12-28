@@ -8,10 +8,11 @@ extends "res://scripts/games/turned2/turned2_act3.gd"
 
 const City = preload("res://scripts/games/turned2/turned2_city.gd")
 
-const KITCHEN := Vector3(11.85, 0.0, 3.45)            # where she stands at the table (y: the ground floor)
+const KITCHEN := Vector3(11.34, 0.0, 3.45)            # where she stands at the table (y: the ground floor)
 const STEPS := Vector3(-24.7, 0.0, 41.2)               # by the chain, over the canal steps
 const LUCIA := Vector3(-23.75, 0.13, 42.78)
 ## The fourth one's blood on the market: by the sacks, at a post of the hall, on the quay. Between them, single drops.
+const WOUND := Vector3(0.100, 1.13, 0.103)                # on the resting body
 const TRAIL := [Vector3(-6.0, 0, 24.7), Vector3(-15.4, 0, 30.2), Vector3(-22.6, 0, 37.0)]
 const DROPS := [Vector3(-7.6, 0, 25.6), Vector3(-9.6, 0, 26.9), Vector3(-11.9, 0, 28.4), Vector3(-13.8, 0, 29.6), Vector3(-16.9, 0, 31.9), Vector3(-18.6, 0, 33.4), Vector3(-20.3, 0, 35.0), Vector3(-23.3, 0, 38.1),
 	Vector3(-23.9, 0, 39.0), Vector3(-24.5, 0, 39.8), Vector3(-25.0, 0, 40.4), Vector3(-25.5, 0, 40.8)]
@@ -21,6 +22,8 @@ var city
 var _flower: Node3D = null            # Santa Lucia, behind the chain
 var _blood: Array = []                # the trail: [node, material]
 var _ash: Node3D = null
+var _shard: Node3D = null            # the silver in the hurt one's side
+var _gift: Node3D = null             # the watch in the handkerchief, on her palm
 var _table: Node3D = null             # what lies on the kitchen table
 var _went := false                    # part 3 is on its way (the screen is going black)
 
@@ -154,7 +157,7 @@ func _put_trail() -> void:
 		var m: StandardMaterial3D = x._mat(Color(0.16, 0.004, 0.006), 0.12)
 		m.emission_enabled = true
 		m.emission = Color(0.55, 0.01, 0.015)
-		m.emission_energy_multiplier = 0.35
+		m.emission_energy_multiplier = 0.20
 		for i in (7 if q[1] > 0.2 else 3):
 			var a := r.randf() * TAU
 			var s: float = q[1] * r.randf_range(0.25, 1.0) * (1.0 if i == 0 else 0.5)
@@ -172,7 +175,7 @@ func _put_hurt() -> void:
 		return
 	var q: Array = world.area.spots["by_rail"]
 	world.area.spots["hurt"] = [q[0] + Vector3(0.0, 0.0, -0.30), PI * 0.5]
-	var h = world._someone("hurt", "patron1", "hurt", {"knows": 2})
+	var h = world._someone("hurt", "newspaper", "hurt", {"knows": 2})
 	h.who.hair.set_shader_parameter("tone", Color(0.30, 0.28, 0.26))
 	h.who.skin.set_shader_parameter("pale", 0.85)
 	_lay(h)
@@ -181,6 +184,41 @@ func _put_hurt() -> void:
 	h.who.nod_to = Vector3(0.12, 0.45, 0.0)
 	h.who.nod = h.who.nod_to
 	h.set_meta("when", "any")
+	_silver_in(h)
+
+## The hunter's piece of silver in his side, and what it has made of the skin and cloth round it.
+func _silver_in(h) -> void:
+	var x = world.extras
+	var s: Skeleton3D = h.who.skel
+	var at := BoneAttachment3D.new()
+	s.add_child(at)
+	at.bone_name = "spine_02"
+	_shard = Node3D.new()
+	at.add_child(_shard)
+	_shard.transform = s.get_bone_global_rest(s.find_bone("spine_02")).affine_inverse() * Transform3D(Basis.IDENTITY, WOUND)
+	var ball := SphereMesh.new()
+	ball.radial_segments = 14
+	ball.rings = 7
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 3
+	for i in 12:                                              # burnt cloth, darker towards the middle; ash-grey right round the silver
+		var mi := MeshInstance3D.new()
+		var far := 0.0 if i == 0 else rr.randf_range(0.012, 0.036)
+		var turn := rr.randf() * TAU
+		mi.mesh = ball
+		mi.material_override = x._mat(Color(0.30, 0.29, 0.28) if i == 0 else Color(0.050, 0.042, 0.040) * rr.randf_range(0.8, 1.6), 1.0)
+		var wide := 0.034 if i == 0 else rr.randf_range(0.028, 0.050)
+		mi.transform = Transform3D(Basis(Vector3.UP, 0.55) * Basis.from_scale(Vector3(wide, wide * 1.15, 0.026 if i == 0 else 0.022)), Vector3(cos(turn) * far, sin(turn) * far * 1.2, 0.006 - cos(turn) * far * 0.45 - (0.0 if i == 0 else 0.003)))
+		_shard.add_child(mi)
+	var pin := Node3D.new()
+	pin.name = "Pin"                                        # as long as a finger, a head at its end like a coffin nail's
+	_shard.add_child(pin)
+	var silver: StandardMaterial3D = x._mat(Color(0.90, 0.92, 0.96), 0.18, 1.0)
+	silver.emission_enabled = true
+	silver.emission = Color(0.42, 0.52, 0.70)
+	silver.emission_energy_multiplier = 0.10
+	x._part(pin, x._tube(0.0048, 0.0030, 0.072), silver, Vector3(0.016, 0.010, 0.040), Vector3(PI * 0.5 - 0.25, 0.40, 0))
+	x._part(pin, x._tube(0.0074, 0.0074, 0.0050), silver, Vector3(0.030, 0.019, 0.074), Vector3(PI * 0.5 - 0.25, 0.40, 0))
 
 ## The kitchen table on the evening of the first dose, and ever after: the mortar, what is left of the herbs.
 func _lay_table() -> void:
@@ -281,12 +319,17 @@ func tick(delta: float) -> void:
 		if _late > 1.2 and _say.is_empty() and not world.hud.caption_busy():
 			_begin_part3()
 			return
+	if world.mode == "play" and part3() and world.area.id == "street" and mission() == "water3" and _due() == "p3_hurt" and world.hud.caption_busy():
+		_say = []                                              # (he speaks into her thought: she stands before him)
+		world.hud.clear_caption()
 	super(delta)
 	city.tick(delta)
 	var look = world.look
 	look.clear_eyes = move_toward(look.clear_eyes, 1.0 if "lucia" in e.ingredients else 0.0, delta * 0.35)
 	if fight() and e.dose_day > 0 and e.dose_due() and e.tolerance_bonus > 0.0:
-		e.tolerance_bonus = 0.0                                # the watch has run down
+		e.tolerance_bonus = 0.0                                # the watch has run down, and she notices
+		TSfx.play(world, "tick", 0.0, 0.8)
+		_say.append("sZ_25")
 	for q in _blood:
 		q[1].emission_energy_multiplier = 0.30 + 0.16 * sin(world._t * 2.6)
 	if world.mode == "play" and world.area.id == "street" and mission() == "blood3":
@@ -353,7 +396,7 @@ func interact(iid: String) -> bool:
 				world.start_dialogue("p3_dose")
 			elif e.dose_due():
 				e.take_dose()
-				world.hud.say(Text.DIALOGUE["sZ_25"])
+				world.hud.say(Text.DIALOGUE["s17A_21"])
 				TSfx.play(world, "tick", 0.0, 0.8)
 				world.player.who.hold("hand_r", world.extras.thing("glass"))
 				world.player.who.reach("hand_r", Vector3(-0.02, 1.44, 0.16), 0.6)
@@ -364,6 +407,9 @@ func interact(iid: String) -> bool:
 		"front_door":
 			if mission() == "knock3":
 				world.start_dialogue("p3_silver" if fight() else "p3_parasol")
+			elif fight() and roams() and e.dose_due() and not city.dark() and not has("due_told:%d" % e.dose_day):
+				e.set_flag("due_told:%d" % e.dose_day)         # (once a dose: the second time the door opens)
+				world.hud.say(Text.DIALOGUE["sZ_25"])
 			else:
 				TSfx.play(world, "door", -4.0)
 				world._go_area("street", "from_house", true)
@@ -412,7 +458,8 @@ func ways() -> Array:
 		return ["park_rail_in"]
 	var street: Array = {"ask_flower": ["npc:flowers"], "first_light": ["canal_steps"], "home_sun": ["house_door"], "clock_nine": ["npc:silver"], "clock3": ["npc:thin"],
 		"knock3": ["house_door"], "dose3": ["house_door"]}.get(mission(), [])
-	var by := {"street": street, "house": {"knock3": ["front_door"], "dose3": ["table"]}.get(mission(), [] if mission() == "" else ["front_door"])}
+	var home: Array = ["table"] if fight() and roams() and world.engine.dose_due() else []
+	var by := {"street": street, "house": {"knock3": ["front_door"], "dose3": ["table"]}.get(mission(), home if mission() == "" else ["front_door"])}
 	if street == ["npc:flowers"] and who("flowers") == null:      # (she comes to her stall when somebody comes to the market)
 		by["street"] = []
 	return by.get(world.area.id, [])
@@ -484,7 +531,7 @@ func before_scene(id: String) -> void:
 			var w = who("witness")
 			if w != null:
 				w.seated = false
-				w.put(KITCHEN + Vector3(-0.55, low, -1.35), 0.9)
+				w.put(KITCHEN + Vector3(-0.10, low, -1.35), 0.9)
 		"p3_wait":
 			pass
 		"p3_dawn":
@@ -507,10 +554,12 @@ func before_scene(id: String) -> void:
 		"p3_hurt":
 			var h: Vector3 = a.spots["by_rail"][0]
 			p.put(h + Vector3(0.35, 0, -1.75), 0.0)
+			_light(h + Vector3(-0.75, 1.30, -0.75), Color(0.70, 0.78, 1.0), 0.55, 3.0)      # what the water gives back of the moon
 
 func after_scene(id: String) -> void:
 	super(id)
 	city.after_scene(id)
+	_gift_away()
 	match id:
 		"p3_silver", "p3_parasol":
 			_front = false
@@ -545,7 +594,10 @@ func stage(n: String, now: bool = false) -> void:
 			var v := "silver" if fight() else "parasol"
 			if who(v) == null:
 				world._someone("visit_thin", v, v, {"stare": true, "knows": 2})
-				_light(a.spots["visit_thin"][0] + Vector3(0.25, 2.05, -0.55), Color(1.0, 0.70, 0.42), 1.2, 3.2)
+				if fight():
+					_light(a.spots["visit_thin"][0] + Vector3(0.25, 2.05, -0.55), Color(1.0, 0.70, 0.42), 1.2, 3.2)
+				else:                                             # (under a parasol: from below its rim)
+					_light(a.spots["visit_thin"][0] + Vector3(0.62, 1.62, -1.05), Color(1.0, 0.72, 0.46), 0.75, 3.2)
 			if not now:
 				TSfx.play(world, "creak", -6.0, 0.9)
 		"p3_hat":
@@ -559,9 +611,17 @@ func stage(n: String, now: bool = false) -> void:
 		"p3_watch":
 			var s = who("silver")
 			s.who.nod_to = Vector3.ZERO
+			p.who.reach("hand_r", Vector3(-0.08, 1.12, 0.40), 0.4, Vector3.UP, Vector3(0.25, 0, 1))
+			_gift_away()
+			_gift = world.extras.thing("watch_gift")
+			world.extras.put(_gift)
+			_gift.global_transform = p.global_transform * Transform3D(Basis(Vector3.UP, 0.3), Vector3(-0.08, 1.142, 0.41))
 			if not now:
+				s.who.reach("hand_l", Vector3(0.05, 1.10, 0.62), 0.35)
+				world._after(1.3, s.who.reach.bind("hand_l", null, 0.7))
 				TSfx.play(world, "tick", 0.0)
 		"p3_door_shut":
+			_gift_away()
 			_front = false
 			things()
 			_leave_by_door()
@@ -597,6 +657,8 @@ func stage(n: String, now: bool = false) -> void:
 				world.look.clear_eyes = 1.0
 		"p3_far", "p3_coat":
 			_hands_down()
+			if n == "p3_far":
+				city.barge()
 			if n == "p3_coat":
 				var w = who("witness")
 				if w != null:
@@ -614,19 +676,23 @@ func stage(n: String, now: bool = false) -> void:
 					_watch_down(s)
 		"p3_kneel":
 			var h: Vector3 = a.spots["by_rail"][0]
-			a.spots["kneel"] = [h + Vector3(0.05, 0, -0.98), 0.0]
+			a.spots["kneel"] = [h + Vector3(-0.18, 0, -0.86), 0.0]
 			_kneel()
+			p.who.look(p.position + Vector3(0, 1.95, 1.0))        # his face, not the stones (her eyes are lower now than where she looks from)
 		"p3_pull":
 			_kneel()
 			var h = who("hurt")
+			p.who.look(p.position + Vector3(0, 1.45, 1.0))
 			if h != null:
-				p.who.reach("hand_r", p.global_transform.affine_inverse() * (h.who.on_body("spine_02", Vector3(-0.10, 1.14, 0.10))), 0.5)
+				p.who.reach("hand_r", p.global_transform.affine_inverse() * (h.who.on_body("spine_02", WOUND + Vector3(0.03, 0.02, 0.07))), 0.5)
 			if not now:
 				world.rig.shake = 0.8
 				world._after(1.0, TSfx.play.bind(world, "burn", -3.0))
 				world._after(2.0, TSfx.play.bind(world, "breath", -2.0))
 		"p3_better":
-			p.who.reach("hand_r", Vector3(-0.16, 1.02, 0.42), 0.5)
+			p.who.look(p.position + Vector3(0, 1.95, 1.0))
+			p.who.reach("hand_r", Vector3(-0.20, 0.52, 0.46), 0.5)
+			_pin_away()
 			var h = who("hurt")
 			if h != null:
 				h.who.skin.set_shader_parameter("pale", 0.45)
@@ -640,19 +706,18 @@ func stage(n: String, now: bool = false) -> void:
 			_kneel()
 			var h = who("hurt")
 			if h != null:
-				var at: Vector3 = h.who.on_body("spine_02", Vector3(-0.10, 1.14, 0.10))
+				var at: Vector3 = h.who.on_body("spine_02", WOUND + Vector3(0.02, 0.01, 0.04))
+				p.who.look(p.position + Vector3(0, 1.45, 1.0))
 				p.who.reach("hand_r", p.global_transform.affine_inverse() * at, 0.5)
-				h.who.reach("hand_r", h.global_transform.affine_inverse() * (at + Vector3(0, 0.05, -0.05)), 0.7)
+				if not now:
+					world._after(1.6, _pin_away)
+				var into: Basis = h.global_transform.basis.inverse()      # his hand lies on hers, from above
+				h.who.reach("hand_r", h.global_transform.affine_inverse() * (at + Vector3(0.0, 0.075, -0.02)), 0.7, into * Vector3(0, -1, 0.15), into * Vector3(-0.5, 0, -0.85))
 		"p3_ash":
 			_hands_down()
 			var h = who("hurt")
 			if h != null:
-				if _ash == null:
-					_ash = _coat_and_ash()
-					_ash.position = h.position
-					world.extras.put(_ash)
-				world._npcs.erase(h)
-				h.queue_free()
+				_empty(h, now)
 			if not now:
 				TSfx.play(world, "death", -8.0, 1.2)
 				TSfx.play(world, "leaves", -14.0)
@@ -689,6 +754,16 @@ func stage(n: String, now: bool = false) -> void:
 		_:
 			super(n, now)
 
+func _pin_away() -> void:
+	if _shard != null and is_instance_valid(_shard):
+		(_shard.get_node("Pin") as Node3D).visible = false
+
+func _gift_away() -> void:
+	if _gift != null and is_instance_valid(_gift):
+		_gift.queue_free()
+		_hands_down()
+	_gift = null
+
 func _hat_down(s) -> void:
 	if is_instance_valid(s):
 		s.who.reach("hand_r", Vector3(-0.04, 1.24, 0.24), 0.8)
@@ -703,42 +778,84 @@ func _straight(t) -> void:
 		t.who.nod_to = Vector3.ZERO
 		t.who.reach("hand_r", null, 0.6)
 
-## What is left of him: a coat on the stones, and ash in the sleeves.
-func _coat_and_ash() -> Node3D:
+## What is left of him: his clothes sink down where he sat, with nobody in them, and ash lies at the collar and in the sleeves.
+func _empty(h, now: bool) -> void:
 	var x = world.extras
-	var n := Node3D.new()
-	var wool: StandardMaterial3D = x._mat(Color(0.075, 0.065, 0.060), 0.96)
-	var dust: StandardMaterial3D = x._mat(Color(0.42, 0.41, 0.40), 1.0)
+	var nothing := StandardMaterial3D.new()
+	nothing.albedo_color = Color(0, 0, 0, 0)
+	nothing.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	var mi: MeshInstance3D = h.who.body
+	for i in mi.mesh.get_surface_count():
+		var m := mi.mesh.surface_get_material(i)
+		if m != null and m.resource_name in ["skin", "eyes", "hair"]:
+			mi.set_surface_override_material(i, nothing)
+	h.who.gasp = 0.0
+	h.who.reach("hand_r", null, 0.5)
+	if _shard != null and is_instance_valid(_shard):
+		_shard.visible = false
+	_ash = Node3D.new()
+	_ash.position = h.position
+	x.put(_ash)
+	var ends := [h.who.head(), h.who.bone("hand_r"), h.who.bone("hand_l"), h.who.on_body("spine_03", Vector3(0, 1.40, 0.10))]
+	var flat: Vector3 = h.who._root.scale
+	flat.y *= 0.17
+	if now:
+		h.who._root.scale = flat
+		h.who.propped = 0.12
+	else:
+		var tw: Tween = h.create_tween().set_parallel()
+		tw.tween_property(h.who._root, "scale", flat, 1.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(h.who, "propped", 0.12, 1.1)
 	var ball := SphereMesh.new()
-	ball.radial_segments = 16
-	ball.rings = 8
-	for q in [[wool, Vector3(0, 0.035, 0), Vector3(0.62, 0.10, 0.92), 0.1], [wool, Vector3(0.06, 0.07, 0.24), Vector3(0.44, 0.13, 0.34), 0.5], [wool, Vector3(-0.32, 0.03, 0.18), Vector3(0.17, 0.075, 0.62), 0.5],
-			[wool, Vector3(0.34, 0.03, 0.10), Vector3(0.17, 0.075, 0.60), -0.35], [wool, Vector3(-0.08, 0.05, -0.32), Vector3(0.50, 0.09, 0.30), -0.2],
-			[dust, Vector3(0.0, 0.012, 0.62), Vector3(0.34, 0.03, 0.30), 0.0], [dust, Vector3(-0.44, 0.010, 0.48), Vector3(0.20, 0.026, 0.18), 0.4], [dust, Vector3(0.43, 0.010, 0.38), Vector3(0.22, 0.026, 0.16), -0.3], [dust, Vector3(0.05, 0.008, -0.62), Vector3(0.42, 0.02, 0.40), 0.2]]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = ball
-		mi.material_override = q[0]
-		mi.transform = Transform3D(Basis(Vector3.UP, q[3]) * Basis.from_scale(q[2]), q[1])
-		n.add_child(mi)
-	n.rotation.y = PI * 0.5
-	return n
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = 7
+	ball.rings = 4
+	var grey: StandardMaterial3D = x._mat(Color(1, 1, 1), 1.0)
+	grey.vertex_color_use_as_albedo = true
+	ball.material = grey
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = ball
+	mm.instance_count = 220
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 4
+	for i in mm.instance_count:
+		var c: Vector3 = ends[[0, 0, 1, 2, 3][i % 5]] - h.position
+		var far: float = absf(rr.randfn(0.0, 0.13))
+		var turn := rr.randf() * TAU
+		var size := rr.randf_range(0.010, 0.042) * (1.0 - minf(far * 1.6, 0.6))
+		var p := Vector3(c.x + cos(turn) * far, 0.004 + maxf(0.0, 0.05 - far * 0.4) * rr.randf(), c.z + sin(turn) * far)
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(size * 1.5, size * 0.45, size)), p))
+		var g := rr.randf_range(0.26, 0.55)
+		mm.set_instance_color(i, Color(g, g * 0.98, g * 0.95))
+	var im := MultiMeshInstance3D.new()
+	im.multimesh = mm
+	im.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ash.add_child(im)
+	world._npcs.erase(h)
+	h.reparent(x._here)
 
 # ---------------------------------------------------------------- pictures
 
 const SHOTS4 := {
-	"p3_silver:n2": "door_two", "p3_silver:n3": "her_door", "p3_silver:n8": "door_hat", "p3_silver:n14": "palm", "p3_silver:n17": "",
+	"p3_silver:n2": "door_two", "p3_silver:n3": "her_door", "p3_silver:n4": "door_near", "p3_silver:n5": "", "p3_silver:n6": "door_two", "p3_silver:n7": "door_near", "p3_silver:n8": "door_hat",
+	"p3_silver:n9": "door_near", "p3_silver:c1": "her_door", "p3_silver:n11": "door_near", "p3_silver:n13": "door_near", "p3_silver:n14": "palm", "p3_silver:n15": "door_near",
+	"p3_silver:n16": "door_two", "p3_silver:n17": "",
 	"p3_dose:n18": "table_down", "p3_dose:n21": "dose_watch",
 	"p3_wait:n6": "steps", "p3_dawn:n10": "canal_dawn", "p3_dawn:n11": "lucia", "p3_dawn:n12": "her_eyes", "p3_dawn:n13": "barge", "p3_dawn:n15": "sun_quay",
 	"p3_clock:n1": "clock_wide", "p3_clock:n4": "clock_her", "p3_clock:n18": "clock_up",
-	"p3_parasol:n2": "door_two", "p3_parasol:n3": "her_door", "p3_parasol:n6": "door_near",
+	"p3_parasol:n2": "door_two", "p3_parasol:n3": "her_door", "p3_parasol:n4": "door_near", "p3_parasol:n5": "door_two", "p3_parasol:n6": "door_near", "p3_parasol:n7": "her_door", "p3_parasol:n8": "door_two",
+	"p3_parasol:n9": "", "p3_parasol:n10": "",
 	"p3_hurt:n1": "rail_wide", "p3_hurt:n3": "hurt_near", "p3_hurt:n4": "silver_near", "p3_hurt:n5": "hurt_near", "p3_hurt:n6": "hurt_near", "p3_hurt:n8": "silver_near", "p3_hurt:n9": "hurt_near", "p3_hurt:n10": "hurt_near",
 	"p3_hurt:n12": "hurt_near", "p3_hurt:n14": "silver_near", "p3_hurt:n15": "hurt_near", "p3_hurt:n16": "ash", "p3_hurt:n17": "canal_dawn",
 	"p3_accept:n1": "clock_wide", "p3_accept:n13": "clock_her", "p3_accept:n17": "thin_bows", "p3_accept:n18": "clicks", "p3_accept:n19": "",
-	"q_letters_board:n1": "board", "q_letters_board:n3": "board", "q_letter_tower:n13": "tower_door", "q_letter_tower:n16": "clock_up", "q_lamp_quay:n5": "bench_quay", "q_lamp_quay:n9": "bench_quay",
+	"q_letters:n1": "board", "q_letters:n3": "board", "q_letter_tower:n13": "tower_door", "q_letter_tower:n16": "clock_up", "q_lamp_quay:n5": "bench_quay", "q_lamp_quay:n9": "bench_quay",
 	"q_duke_found:n4": "duke", "q_duke_found:n5": "duke", "q_duke_found:n6": "duke", "q_duke_found:n7": "duke", "q_duke_home:n12": "", "q_organ_back:n9": "organ", "q_organ_back:n11": "organ",
 	"q_flour_boy:n4": "sacks",
 }
-const HIDES4 := ["palm", "table_down", "lucia", "barge", "clock_up", "board", "silver_near", "door_near"]
+const HIDES4 := ["table_down", "lucia", "barge", "clock_up", "board", "door_near", "ash"]
 
 func shot(scene: String, node: String, spk: String) -> bool:
 	var key := scene + ":" + node
@@ -782,8 +899,8 @@ func _picture4(n: String) -> Array:
 			var h: Vector3 = v.position + up * 1.60
 			return [h + Vector3(0.20, 0.02, -1.35 if n == "door_near" else -1.75), h - up * (0.10 if n == "door_near" else 0.22), 38.0, 0.12]
 		"palm":
-			var m: Vector3 = p.global_transform * Vector3(-0.10, 1.14, 0.42)
-			return [m + Vector3(0.05, 0.42, -0.50), m, 34.0, 0.18]
+			var m: Vector3 = p.global_transform * Vector3(-0.08, 1.16, 0.42)
+			return [p.global_transform * Vector3(-0.44, 1.50, 0.16), m, 34.0, 0.14]
 		"table_down":
 			var m: Vector3 = a.interact("table").mark
 			return [m + Vector3(-0.62, 0.62, 0.12), m + up * 0.04, 40.0, 0.16]
@@ -798,10 +915,9 @@ func _picture4(n: String) -> Array:
 		"her_eyes":
 			return [her + p.ahead() * 0.72 + p.ahead().cross(up) * 0.28, her - up * 0.02, 34.0, 0.10]
 		"barge":
-			return [Vector3(-24.4, 1.66, 42.0), Vector3(-31.5, 1.1, 50.5), 24.0, 0.12]
+			return [Vector3(-35.9, 1.60, 42.0), Vector3(-39.7, -0.42, 47.0), 44.0, 0.42]
 		"sun_quay":
-			var m := her
-			return [m + Vector3(-1.25, 0.05, 1.15), m + Vector3(0.10, -0.10, 0), 44.0, 0.06]
+			return [her + p.ahead() * 1.15 + p.ahead().cross(up) * 0.55, her - up * 0.07, 40.0, 0.06]
 		"clock_wide":
 			var q: Array = a.spots["under_clock"]
 			return [q[0] + Vector3(9.2, 0.95, 7.4), q[0] + Vector3(-1.2, 5.6, -1.6), 62.0, 0.06]
@@ -812,7 +928,7 @@ func _picture4(n: String) -> Array:
 			var f: Vector3 = (o.position - p.position).normalized()
 			return [her + f * 1.10 + f.cross(up) * 0.45, her - up * 0.06, 38.0, 0.12]
 		"clock_up":
-			return [Vector3(-38.2, 1.45, 33.4), Vector3(-41.4, 13.6, 27.2), 50.0, 0.04]
+			return [Vector3(-33.6, 1.45, 30.6), Vector3(-41.6, 12.4, 26.4), 50.0, 0.04]
 		"rail_wide":
 			return [Vector3(-23.3, 1.62, 38.6), Vector3(-26.0, 0.55, 41.4), 46.0, 0.10]
 		"hurt_near":
@@ -825,15 +941,15 @@ func _picture4(n: String) -> Array:
 			var h = who("hurt")
 			if h == null:
 				return []
-			var at: Vector3 = h.who.on_body("spine_02", Vector3(-0.10, 1.14, 0.10))
-			return [at + Vector3(0.45, 0.62, -0.55), at, 34.0, 0.20]
+			var at: Vector3 = h.who.on_body("spine_02", WOUND)
+			return [at + Vector3(-0.42, 0.50, -0.34), at, 32.0, 0.12]
 		"hurt_her":
 			var h = who("hurt")
 			var to: Vector3 = h.who.head() if h != null else a.spots["by_rail"][0]
 			var f := (to - her)
 			f.y = 0.0
 			f = f.normalized()
-			return [her + f * 0.95 + f.cross(up) * -0.55 - up * 0.10, her - up * 0.05, 40.0, 0.10]
+			return [her + f * 0.92 + f.cross(up) * -0.42 - up * 0.30, her - up * 0.04, 40.0, 0.10]
 		"ash":
 			var at: Vector3 = _ash.position if _ash != null else a.spots["by_rail"][0]
 			return [at + Vector3(1.25, 1.05, -1.35), at + up * 0.05, 42.0, 0.14]
@@ -874,7 +990,7 @@ func ending() -> bool:
 	if fight():                                               # up from the three of them to the clock that gives them time
 		world.rig._cut(Vector3(-34.2, 1.7, 35.8), Vector3(-41.2, 9.6, 27.0), 54.0, -0.35)
 	else:                                                     # over the shoulders of those who watch her
-		world.rig._cut(Vector3(-29.0, 1.95, 38.6), Vector3(-39.2, 2.6, 29.2), 44.0, -0.22)
+		world.rig._cut(Vector3(-29.0, 1.95, 38.6), Vector3(-39.2, 2.6, 29.2), 44.0, -0.07)
 	return true
 
 func after_ending() -> void:

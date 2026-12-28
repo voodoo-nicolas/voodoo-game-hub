@@ -496,7 +496,7 @@ func talk(n) -> bool:
 # ---------------------------------------------------------------- the way
 
 func _in_park() -> bool:
-	return world.area.id == "street" and world.player.position.z > FENCE + 0.1
+	return world.area.id == "street" and world.player.position.z > FENCE + 0.1 and world.player.position.x > 4.0      # (the market lies that far down too)
 
 func ways() -> Array:
 	if not chosen():

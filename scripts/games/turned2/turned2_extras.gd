@@ -7,6 +7,7 @@ extends Node3D
 const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 const TSfx = preload("res://scripts/games/turned2/turned2_sfx.gd")
+const Market = preload("res://scripts/games/turned2/turned2_market.gd")
 const BEASTS := "res://games/turned2/beasts/"
 
 const MOTE := "shader_type spatial;
@@ -74,6 +75,30 @@ void fragment() {
 	ALPHA = pow(max(0.0, 1.0 - r), 1.6) * v_a * 0.5;
 }
 "
+
+## Mist that lies on the water: thick before the sun is up, thin by day. It only covers the canal, so it costs next to nothing.
+const MIST := "shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, cull_disabled, fog_disabled;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform vec3 col = vec3(0.3);
+uniform float k = 0.3;
+uniform float clock = 0.0;
+uniform float seed = 0.0;
+varying vec3 wp;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	float a = texture(noise_tex, wp.xz * vec2(0.021, 0.037) + vec2(clock * 0.0052 + seed, clock * 0.0014)).r;
+	float b = texture(noise_tex, wp.xz * vec2(0.055, 0.083) - vec2(clock * 0.0085, clock * 0.0021 + seed)).r;
+	vec2 e = smoothstep(vec2(0.0), vec2(0.07, 0.24), UV) * smoothstep(vec2(1.0), vec2(0.93, 0.76), UV);
+	float near = smoothstep(1.5, 6.0, length(VERTEX));
+	ALBEDO = col;
+	ALPHA = clamp(smoothstep(0.42, 1.02, a * 0.75 + b * 0.55) * e.x * e.y * near * k, 0.0, 0.9);
+}
+"
+## Where: [middle, size]
+const WATERS := {"street": [[Vector3(-30.0, -0.95, 48.8), Vector2(74.0, 12.4)]], "harbor": [[Vector3(50.0, -1.05, 24.0), Vector2(150.0, 38.0)]]}
 
 ## What people do with their hands, line by line: "scene:node" -> [who, action, ...]. Points are in the
 ## person's own space (x to their left, y up, z ahead).
@@ -214,6 +239,7 @@ func clear() -> void:
 	_glass = null
 	_beasts = []
 	_loops = []
+	_mist = []
 	set_marks([])
 
 func fill(area) -> void:
@@ -231,6 +257,21 @@ func fill(area) -> void:
 	for i in area.smoke.size():
 		if world.level > 0 or i % 3 == 0:
 			_chimney(area.smoke[i])
+	for q in WATERS.get(area.id, []):
+		for i in [1, 2, 3, 3][world.level]:
+			var sheet := MeshInstance3D.new()
+			var pm := PlaneMesh.new()
+			pm.size = q[1]
+			sheet.mesh = pm
+			var fm := ShaderMaterial.new()
+			fm.shader = Mats.shader(MIST)
+			fm.set_shader_parameter("noise_tex", world.mats.noise)
+			fm.set_shader_parameter("seed", i * 0.37)
+			sheet.material_override = fm
+			sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			sheet.position = q[0] + Vector3(0, i * 0.34, 0)
+			_here.add_child(sheet)
+			_mist.append([sheet, fm])
 	for q in AMBIENCE.get(area.id, []):
 		_loops.append(TSfx.loop(_here, q[0], q[1]))
 
@@ -615,6 +656,34 @@ func thing(what: String) -> Node3D:
 				var a3 := i * TAU / 3.0
 				_part(n, bulb, _mat(Color(0.90, 0.86, 0.79), 0.6), Vector3(cos(a3) * 0.030, 0.088, 0.03 + sin(a3) * 0.030))
 				_part(n, _tube(0.007, 0.003, 0.030), _mat(Color(0.72, 0.64, 0.50), 0.9), Vector3(cos(a3) * 0.030, 0.121, 0.03 + sin(a3) * 0.030))
+		"cutting":                                              # a piece out of the Courier: a picture, two columns, one torn side
+			_cutting(n)
+		"paper":                                                # the Courier in somebody's hand, folded once
+			var page := Node3D.new()
+			page.position = Vector3(0, 0.05, 0.06)
+			page.scale = Vector3(1.75, 1.0, 1.75)
+			n.add_child(page)
+			_cutting(page)
+			_part(page, _box(Vector3(0.150, 0.004, 0.196)), _mat(Color(0.70, 0.66, 0.55), 0.95), Vector3(0.004, -0.004, 0.003), Vector3(0, 0.03, 0))
+		"music":                                                # a leaf for the barrel organ: stiff card, folded like a fan, square holes for notes
+			var card := _mat(Color(0.74, 0.60, 0.38), 0.9)
+			var hole := _mat(Color(0.05, 0.035, 0.025), 1.0)
+			var r2 := RandomNumberGenerator.new()
+			r2.seed = 5
+			for i in 4:
+				var fold := 0.13 if i % 2 == 0 else -0.13
+				_part(n, _box(Vector3(0.094, 0.0022, 0.150)), card, Vector3(-0.138 + i * 0.092, 0.008, 0), Vector3(0, 0, fold))
+				for j in 11:
+					var at := Vector3(-0.138 + i * 0.092 + r2.randf_range(-0.036, 0.036), 0, r2.randf_range(-0.062, 0.062))
+					at.y = 0.0094 + (at.x + 0.138 - i * 0.092) * tan(fold)
+					_part(n, _box(Vector3([0.006, 0.012, 0.020][j % 3], 0.0008, 0.0062)), hole, at, Vector3(0, 0, fold))
+		"watch_gift":                                           # the new one, in his handkerchief: lies on a palm that is held up
+			var linen2 := _mat(Color(0.80, 0.79, 0.76), 0.95)
+			linen2.cull_mode = BaseMaterial3D.CULL_DISABLED
+			_part(n, _cloth(0.094, 0.031), linen2, Vector3(0, 0.004, 0), Vector3(0, 0.55, 0))
+			var w2 := thing("watch")
+			w2.position = Vector3(0, -0.038, -0.030)
+			n.add_child(w2)
 		"clove":
 			var clove := SphereMesh.new()
 			clove.radius = 0.009
@@ -637,6 +706,44 @@ func thing(what: String) -> Node3D:
 		if c is MeshInstance3D and what != "lamp":
 			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if world.level == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	return n
+
+## A square of linen that lies flat to `flat` from its middle and hangs in folds beyond it (half as wide as `r`).
+func _cloth(r: float, flat: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const N := 20
+	for i in N + 1:
+		for j in N + 1:
+			var p := Vector3((i / float(N) * 2.0 - 1.0) * r, 0, (j / float(N) * 2.0 - 1.0) * r)
+			var d := Vector2(p.x, p.z).length()
+			var a := atan2(p.z, p.x)
+			var over := maxf(d - flat, 0.0)
+			var fold := sin(a * 7.0 + 0.6) * 0.5 + sin(a * 11.0 + 2.0) * 0.25
+			p *= 1.0 - minf(over * 4.2, 0.36)
+			p.y = -over * (0.62 + 0.30 * fold) + 0.0012 * sin(p.x * 160.0 + p.z * 90.0)
+			st.add_vertex(p)
+	for i in N:
+		for j in N:
+			var q := i * (N + 1) + j
+			for k in [q, q + 1, q + N + 1, q + 1, q + N + 2, q + N + 1]:
+				st.add_index(k)
+	st.generate_normals()
+	return st.commit()
+
+func _cutting(n: Node3D) -> void:
+	var sheet := _mat(Color(0.76, 0.72, 0.61), 0.95)
+	var ink := _mat(Color(0.17, 0.15, 0.14), 0.95)
+	var grey := _mat(Color(0.40, 0.38, 0.34), 0.95)
+	_part(n, _box(Vector3(0.150, 0.0012, 0.190)), sheet, Vector3(0, 0.004, 0), Vector3(0.03, 0, 0.02))
+	for i in 6:                                                 # torn along a ruler, and not quite
+		_part(n, _box(Vector3(0.010 + 0.004 * (i % 3), 0.0011, 0.026)), sheet, Vector3(0.076, 0.0052, -0.080 + i * 0.032), Vector3(0, 0.12 * (i % 2 * 2 - 1), 0))
+	_part(n, _box(Vector3(0.118, 0.0004, 0.010)), ink, Vector3(-0.004, 0.0060, -0.080), Vector3(0.03, 0, 0.02))
+	_part(n, _box(Vector3(0.056, 0.0004, 0.052)), grey, Vector3(-0.036, 0.0062, -0.044), Vector3(0.03, 0, 0.02))
+	_part(n, _box(Vector3(0.030, 0.0005, 0.024)), ink, Vector3(-0.038, 0.0065, -0.040), Vector3(0.03, 0.4, 0.02))
+	for i in 21:
+		var left := i < 8
+		var z := (-0.008 + i * 0.0118) if left else (-0.064 + (i - 8) * 0.0118)
+		_part(n, _box(Vector3(0.054 - 0.012 * float(i % 5 == 4), 0.0004, 0.0032)), ink, Vector3(-0.036 if left else 0.032, 0.0058, z), Vector3(0.03, 0, 0.02))
 
 ## The shopkeeper's oil lamp in his hand (its light is one of turned2_look.gd's, kind "hand").
 func lamp_for(w) -> void:
@@ -748,9 +855,28 @@ func tick(dt: float) -> void:
 		world.rig.cam.rotate_object_local(Vector3.FORWARD, sin(world._t * 0.9) * 0.05 * dizzy)
 	if _burn > 0.0:
 		world._lens("burn", _burn)
+	_tick_mist()
 	_tick_mirror()
 	_tick_beasts(dt)
 	_tick_far(dt)
+
+var _mist: Array = []                # [sheet, its material]
+func _tick_mist() -> void:
+	if _mist.is_empty():
+		return
+	var on: bool = world.area.id != "street" or Market.market_side(world.rig.cam.position)
+	var h: float = world.clock.hour
+	var dawn := clampf(1.0 - absf(h - 6.0) / 1.9, 0.0, 1.0)
+	var dark: float = clampf((h - 17.5) / 2.0, 0.0, 1.0) if h > 12.0 else clampf((7.0 - h) / 1.5, 0.0, 1.0)
+	var k := 0.10 + 0.34 * dark + 0.24 * dawn
+	var e: Environment = world.look.env
+	var c := (e.fog_light_color as Color).lerp(Color(0.72, 0.76, 0.80), 0.22 + 0.10 * dawn).srgb_to_linear() * lerpf(1.0, 0.50, dark * (1.0 - dawn * 0.6))
+	for m in _mist:
+		m[0].visible = on
+		if on:
+			m[1].set_shader_parameter("clock", fmod(world._t, 6280.0))
+			m[1].set_shader_parameter("k", k)
+			m[1].set_shader_parameter("col", Vector3(c.r, c.g, c.b))
 
 ## Now and then something far off.
 func _tick_far(dt: float) -> void:

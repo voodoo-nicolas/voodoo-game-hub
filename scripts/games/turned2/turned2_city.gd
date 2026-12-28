@@ -205,10 +205,10 @@ func _come(q: Array) -> void:
 			w.who.nod = Vector3(0.55, 0.12, 0.30)
 			w.who.nod_to = w.who.nod
 		"reader":
-			w.who.hold("hand_l", world.extras.thing("cutting"))
+			w.who.hold("hand_l", world.extras.thing("paper"))
 			w.who.reach("hand_l", Vector3(0.10, 1.18, 0.34), 0.1)
 		"paper_boy":
-			w.who.hold("hand_l", world.extras.thing("cutting"))
+			w.who.hold("hand_l", world.extras.thing("paper"))
 			w.who.reach("hand_l", Vector3(0.16, 1.18, 0.26), 0.1)
 	_show(w, _on_duty(q[4]) and _seen_side(w.position))
 
@@ -248,12 +248,15 @@ func _cull(now: bool = false) -> void:
 		var d: float = w.position.distance_to(world.player.position)
 		var near: bool = _seen_side(w.position) and d < (far if not w.visible else far + 4.0)
 		var on := _on_duty(str(w.get_meta("when")))
-		if near and on != w.visible and d < 20.0 and not now and world.rig.cam.is_position_in_frustum(w.position + Vector3(0, 1, 0)):
+		var was: bool = w.get_meta("duty", on)                  # (only the hour is waited for: whoever was out of sight is simply there)
+		if near and on != was and d < 20.0 and not now and world.rig.cam.is_position_in_frustum(w.position + Vector3(0, 1, 0)):
 			_wait[w] = float(_wait.get(w, 0.0)) + 0.25
 			if _wait[w] < 9.0:
+				_show(w, near and was)
 				continue
 		_wait.erase(w)
-		_show(w, near and on)
+		w.set_meta("duty", on)
+		_show(w, near and on and not (w.id in ["flowers", "grinder"] and (world.dlg.active and world.dlg.scene_id in ["p3_clock", "p3_accept"] or world.mode == "ending")))      # (nobody stands two steps off and listens)
 
 # ---------------------------------------------------------------- the gate, the lamps, the clock
 
@@ -417,7 +420,7 @@ func interact(iid: String) -> bool:
 			_say_line("sY_21")
 		"notice_board":
 			if quest("letters") == "":
-				world.start_dialogue("q_letters_board")
+				world.start_dialogue("q_letters")
 			else:
 				_say_line("sQ1_3" if quest("letters") == "go" else "sY_32")
 		"tower_door":
@@ -545,6 +548,22 @@ func _meet(iid: String) -> void:
 	world.save_game()
 
 # ---------------------------------------------------------------- the cats themselves
+
+## What she reads with her new eyes: the name on the barge across the water, and the cat on the roof of its cabin.
+func barge() -> void:
+	var l := Label3D.new()
+	l.text = "PATIENCE"
+	l.font = world.hud.title_font()
+	l.font_size = 96
+	l.pixel_size = 0.0042
+	l.modulate = Color(0.84, 0.74, 0.48)
+	l.outline_size = 0
+	l.shaded = true
+	l.position = Vector3(-37.4, -0.66, 46.08)
+	l.rotation.y = PI + 0.02
+	world.extras.put(l)
+	var c: Dictionary = _cat("", [Vector3(-42.6, 0.0, 47.2), PI + 0.5, Color(0.16, 0.12, 0.10)])
+	(c.node as Node3D).position = Vector3(-42.6, 0.755, 47.2)
 
 ## A cat that sits: a few round pieces, two eyes that catch the light, a tail that lies round its feet.
 func _cat(id: String, q: Array) -> Dictionary:
@@ -944,12 +963,22 @@ func before_scene(id: String) -> void:
 		"q_flour_boy":
 			_before(world.speaker("thief"), 1.1)
 		"q_duke_found":
-			if not _duke.is_empty():
-				world.player.face((_duke.node as Node3D).position)
+			if not _duke.is_empty():                              # a step and a half from him, wherever she came from
+				var d: Vector3 = (_duke.node as Node3D).position
+				var from: Vector3 = world.player.position - d
+				var a := atan2(from.x, from.z) if Vector2(from.x, from.z).length() > 0.3 else 0.4
+				for i in 16:
+					var turn := a + (i % 2 * 2 - 1) * ceilf(i / 2.0) * PI / 8.0
+					var q := d + Vector3(sin(turn), 0, cos(turn)) * 1.6
+					if world.area.is_free(q, 0.27):
+						q.y = world.area.ground(q)
+						world.player.put(q, turn + PI)
+						break
+				world.player.face(d)
 
 func after_scene(id: String) -> void:
 	match id:
-		"q_letters_board", "q_letter_grinder", "q_letter_flowers", "q_letter_tower":
+		"q_letters", "q_letter_grinder", "q_letter_flowers", "q_letter_tower":
 			if quest("letters") == "go" and has("l_grinder") and has("l_flowers") and has("l_tower"):
 				moved("letters", "done")
 				_lines.append([Text.DIALOGUE["sQ1_19"], ""])
@@ -1076,6 +1105,13 @@ func points() -> Array:
 		by.append([["", _at("grain_dealer")]])
 	if world.engine.found_of("flower") >= total("flower") and not has("flowers_told"):
 		by.append([["", _at("flowers")]])
+	if by.is_empty() and act.roams() and world.engine.mission == "":      # nothing begun and no story in hand: the nearest one who has something for her
+		var who: Array = []
+		for q in [["letters", "notice_board"], ["organ", "grinder"], ["lamps", "mk_lamplighter"], ["duke", "by_pump"], ["flour", "grain_dealer"]]:
+			if quest(q[0]) == "" and (q[0] != "lamps" or dark()):
+				who.append(["", _at(q[1])])
+		if not who.is_empty():
+			by.append(who)
 	var her: Vector3 = world.player.position
 	for q in by:
 		var best := Vector3.INF

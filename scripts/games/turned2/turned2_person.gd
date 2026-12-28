@@ -290,6 +290,8 @@ func _process(dt: float) -> void:
 	if propped > 0.0:
 		_gasp_t += dt
 		nod = nod.lerp(nod_to, clampf(dt * 1.6, 0.0, 1.0))
+	elif nod != nod_to:                                      # somebody who stands and bows, or nods
+		nod = nod.lerp(nod_to, clampf(dt * 3.0, 0.0, 1.0)) if nod.distance_to(nod_to) > 0.004 else nod_to
 	# turn the head
 	var yaw := 0.0
 	var pitch := 0.0
@@ -354,6 +356,10 @@ class Pose extends SkeletonModifier3D:
 			_turn(s, "spine_03", Vector3(0.12 - br * 0.5, 0, 0) * who.propped)
 			_turn(s, "neck_01", who.nod * 0.4)
 			_turn(s, "Head", who.nod * 0.6)
+		elif who.nod != Vector3.ZERO:
+			_turn(s, "spine_02", who.nod * 0.45)
+			_turn(s, "neck_01", who.nod * 0.30)
+			_turn(s, "Head", who.nod * 0.45)
 		for h in who._reach:
 			var r: Dictionary = who._reach[h]
 			if r.k > 0.005:

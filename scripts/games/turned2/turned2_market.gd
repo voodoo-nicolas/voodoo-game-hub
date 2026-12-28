@@ -38,7 +38,7 @@ static func in_view(group: String, c: Vector3) -> bool:
 		"st":
 			return not market_side(c)
 		"mk":
-			return c.x < -6.0
+			return c.x < -6.0 or c.x < 0.0 and c.z > 5.3           # (right before the shops of the east row she is east of the bend, and in the middle of the market)
 	return true
 
 ## Past the bend, on the market's side: nothing of her street can be seen from here.
@@ -745,7 +745,7 @@ func _furniture() -> void:
 ## Where people stand and walk, what can be looked at.
 func _story() -> void:
 	a.spot("grinder", -45.1, 31.0, PI * 0.35)
-	a.spot("flowers", -39.9, 33.2, PI * 0.5)
+	a.spot("flowers", -38.05, 31.25, PI * 0.45)             # beside her buckets, not behind them
 	a.spot("market_baker", -31.6, 28.2, 0.0)
 	a.spot("market_books", -18.4, 28.2, 0.0)
 	a.spot("market_pots", -25.0, 25.0, PI)

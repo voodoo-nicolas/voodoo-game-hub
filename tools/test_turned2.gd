@@ -84,7 +84,10 @@ func _test_words() -> void:
 				words.append(d[k])
 	for id in Text.ITEMS:
 		words += [Text.ITEMS[id]["name"], Text.ITEMS[id]["desc"]]
-	for d in [Text.LOOKS, Text.VERBS, Text.JOURNAL]:
+	for d in [Text.PRESSED, Text.CUTTINGS]:
+		for k in d:
+			words += [d[k]["name"], d[k]["text"]]
+	for d in [Text.LOOKS, Text.VERBS, Text.JOURNAL, Text.QUESTS, Text.ERRANDS, Text.CLUES, Text.UI]:
 		for k in d:
 			if d[k] is String:
 				words.append(d[k])
@@ -92,7 +95,7 @@ func _test_words() -> void:
 		for k in Text.NPC_LINES[who]:
 			if Text.NPC_LINES[who][k] is String:
 				words.append(Text.NPC_LINES[who][k])
-	const SAME := ["Vellmoor"]                                   # a made-up name, the same in every language
+	const SAME := ["Vellmoor", "XP"]                                   # a made-up name, the same in every language
 	var gone: Array = words.filter(func(w): return str(w) != "" and not es.has(w) and not w in SAME)
 	check(gone.is_empty(), "%d of %d lines have no Spanish, first: %s" % [gone.size(), words.size(), str(gone.slice(0, 3))])
 	var pak := FileAccess.open(Mats.PAK, FileAccess.READ)
@@ -120,8 +123,11 @@ func _test_chapters() -> void:
 		for n in 4:
 			await physics_frame
 		check(world.area.is_free(world.player.position, 0.27), "chapter %s: she stands free" % c)
-		check(not world.goal_points().is_empty(), "chapter %s: the compass has a goal" % c)
-		check(world.engine.mission != "", "chapter %s has a mission" % c)
+		if world.act2.roams():                                # (the story is told as far as it goes: she goes where she likes)
+			check(world.engine.mission == "" and not world.side_points().is_empty(), "chapter %s: no mission, and the compass has the city's errands" % c)
+		else:
+			check(not world.goal_points().is_empty(), "chapter %s: the compass has a goal" % c)
+			check(world.engine.mission != "", "chapter %s has a mission" % c)
 		world.engine.pos = Vector2(world.player.position.x, world.player.position.z)
 		world.save_game()
 		var was := [world.area.id, world.engine.mission, world.engine.items.duplicate(), world.engine.flags.size()]
