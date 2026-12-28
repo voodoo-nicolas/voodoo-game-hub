@@ -11319,7 +11319,7 @@
   },
   {
    "file": "games/throttle/sfx/",
-   "what": "Throttle bike sounds: engine (idle, low, mid, high, throttle closed), dirt, mud, water, wind, nitro, backfires, splash, landing, crash, brush (18 files, all computed, no recordings)",
+   "what": "Throttle sounds: engine (idle, low, mid, high, throttle closed), dirt, mud, water, wind, skid, rattle, crowd, nitro, backfires, splash, landing, crash, brush, thud, cheer, start beeps, checkpoint chime (26 files, all computed, no recordings)",
    "source": "made by code: tools/throttle_sounds.py",
    "author": "Viral (self-made)",
    "licence": "own work",

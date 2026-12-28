@@ -9,7 +9,7 @@ maker, race or rider is ever named.
 ## Files (`scripts/games/throttle/`)
 | File | What |
 |---|---|
-| `throttle_tracks.gd` | 19 courses as DATA: 11 laps, 8 one-way (A to B) (control points with heights, features, surfaces, theme) + `build()`; `SURF` (11 grounds), `CUPS` (7), `GOLD` medal times; ground height everywhere: `ground / at / surface / spread` |
+| `throttle_tracks.gd` | 29 courses as DATA: 17 laps, 12 one-way (A to B) (control points with heights, features, surfaces, theme) + `build()`; `SURF` (11 grounds), `CUPS` (10), `GOLD` medal times; ground height everywhere: `ground / at / surface / spread` |
 | `throttle_engine.gd` | the race, pure logic, no nodes: jumps, landing, tricks, nitro, surfaces, crashes, computer riders, Knockout, practice, online messages, `snapshot / restore` |
 | `throttle_world.gd` | the 3D scene, `BikeView` (springs, lean, rider poses and tricks, dust / clods / spray), cameras, `quality` |
 | `throttle_land.gd` | the trail and the land round it: a height field with a shader that knows metre by metre what the ground is; water, lava |
@@ -85,6 +85,28 @@ maker, race or rider is ever named.
 - Roost: many small lumps with a little light of their own (seen from behind they are in their own shade and were grey specks).
   Puddles in mud have a dark wet rim and mirror less sky (they read as snow patches). Water fades out at the ribbon's edge.
 - A test build shows the first line of a `VERSION.txt` beside the program in the bottom left corner (`_test_build_name`).
+
+## Pack v4: more races, rising difficulty, sounds (owner 2026-12-28)
+- **Ten more courses** (index 18-27; the Training Ground moved to the end, `SCHOOL := 28`, so the old numbers, saved races and
+  online track numbers stay valid and `GEO` did not rise). Laps: Sawmill Hollow, Scorpion Flats, Orchid Basin, Polar Lights,
+  Caldera Ring, Floodlight Finals (second arena). One-way: Sidewinder Wash, Vine Drop, Icefall Chute, Ashfall Run (in
+  `tools/throttle_routes.py COURSES`). New lap rings were drafted as a wobbly circle (several sine lobes on the radius),
+  started on the straightest stretch, then checked with `--geo` (stretches at least 48 m apart). A new course needs: the
+  entry, a `GOLD` time (`--tracks=a-b --laps`, + 2%), a mood in `throttle_light.gd MOOD_OF` if not "day", its index in
+  the carousel's `groups()`, a line in `tools/bake_throttle.gd SHOTS` and its photo, EN + ES name.
+- **Ten cups**: Backwoods, Wilderness (open), Canyon, Pioneer, Monsoon, Rapids, Summit, Inferno, Aurora (4 races),
+  Masters (6, mirrored). A new cup needs its trophy in `bake_throttle.gd _trophy()` (three pictures).
+- **Harder as you go**: a cup's `top` / `skill` are those of its FIRST race; `Tracks.cup_race()` adds `RISE` (0.4 m/s,
+  0.01 skill; a cup may carry its own `"rise"`) for every race after it, and each cup starts above the one before
+  (22.0 / 0.84 at the first race of all, 30.5 / 1.02 at the last). `top` moves every bike, the player's too: later races
+  are faster for everybody and the rivals make fewer mistakes.
+- **Sounds** (all computed, `tools/throttle_sounds.py`; the new ones are made AFTER the old so the old files come out
+  byte for byte the same): loops `skid` (back wheel sliding or locked), `rattle` (rocks, from `b.rattle`), `crowd`
+  (near the start and finish, everywhere in an arena: `crowd_near()`); shots `beep` / `beep_go` (start lights), `chime`
+  (checkpoint), `thud` (bumper), `cheer` (the gate drops, a trick worth 500+, the finish). From the library: the gate
+  `impact/metal_heavy`, final lap `impact/bell_heavy`, `voice/ready` before a race, `voice/winner` on a win.
+- **Look**: trail up close has grit and pebbles (a second, finer read of the stones picture), deeper ruts with a
+  brighter lip, a sharper and darker verge where the grass begins.
 
 ## Tests (APPDATA on an empty folder)
 - `tools/test_throttle.gd`: `--geo` (courses), `--rest` (rules), `--oneway` (A to B races), `--class=0..2`, `--tracks=a-b` (full races), `--laps`.

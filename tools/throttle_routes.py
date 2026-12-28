@@ -27,6 +27,10 @@ COURSES = {
     "elkpass": (21, 10, "stream:1 climb logs bends climb garden kicker hairpins climb table cliff:6 run esses river run ledge mud gorge run mega"),
     "wolfcreek": (15, 6, "stream:1.2 bends river logs run garden kicker stream:1.1 mud climb gorge esses river hairpins climb cliff:5 run whoops river table"),
     "brokenridge": (33, 9, "garden climb kicker bends cliff:7 garden climb gorge hairpins ledge run mega climb cliff:8 esses garden run stream:1 climb run mega"),
+    "sidewinder": (42, 6, "esses sand kicker run hairpins garden climb table bends whoops cliff:6 run drop sand climb gorge esses run mega"),
+    "vinedrop": (27, 5, "stream:1.1 esses mud climb kicker run river logs bends gorge climb table hairpins mud cliff:6 run stream:1.2 whoops mega"),
+    "icefall": (19, 10, "bends ice kicker run garden climb cliff:8 hairpins ice run stream:1 ledge esses climb table run ice mega"),
+    "ashfall": (52, 8, "lava esses climb kicker garden run lava bends hairpins gorge climb table cliff:7 run whoops lava climb run mega"),
 }
 
 

@@ -24,7 +24,8 @@ const MOODS := {
 	"aurora": {"sky": Color("081634"), "hz": Color("245070"), "sun": Color("b4d0ff"), "sun_e": 1.05, "high": 36.0, "fog": Color("22405c"), "fog_k": 0.9, "amb": 0.78, "clouds": 0.0, "shafts": 0.0, "dark": true, "aurora": true},
 }
 const MOOD_OF := {"creekside": "dawn", "timberline": "golden", "redrock": "golden", "oldmine": "dusk", "monsoon": "storm", "fernfalls": "dawn", "whiteout": "aurora", "frostpeak": "dawn",
-	"elkpass": "golden", "wolfcreek": "dawn", "brokenridge": "dusk"}
+	"elkpass": "golden", "wolfcreek": "dawn", "brokenridge": "dusk",
+	"sawmill": "golden", "scorpion": "dusk", "sidewinder": "dawn", "vinedrop": "storm", "polar": "aurora", "icefall": "golden"}
 
 var w
 var mood: Dictionary = {}

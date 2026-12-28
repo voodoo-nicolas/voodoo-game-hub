@@ -13,7 +13,7 @@ const REF := {"engine_idle": 16.0, "engine_low": 31.0, "engine_mid": 54.0, "engi
 const REF_OFF := 46.0
 const FIRE_IDLE := 16.0
 const FIRE_TOP := 90.0
-const LOOPS := ["engine_idle", "engine_low", "engine_mid", "engine_high", "engine_off", "dirt", "mud", "water", "wind"]
+const LOOPS := ["engine_idle", "engine_low", "engine_mid", "engine_high", "engine_off", "dirt", "mud", "water", "wind", "skid", "rattle", "crowd"]
 const Tracks = preload("res://scripts/games/throttle/throttle_tracks.gd")
 const SoundLib = preload("res://scripts/games/throttle/sound_lib.gd")
 const NEAR_MAX := 3
@@ -46,7 +46,7 @@ static func _load(name: String, loop: bool) -> AudioStream:
 func _ready() -> void:
 	for n in LOOPS:
 		_streams[n] = _load(n, true)
-	for n in ["nitro", "backfire_1", "backfire_2", "backfire_3", "splash", "whoosh", "land", "crash", "brush"]:
+	for n in ["nitro", "backfire_1", "backfire_2", "backfire_3", "splash", "whoosh", "land", "crash", "brush", "cheer", "beep", "beep_go", "chime", "thud"]:
 		_streams[n] = _load(n, false)
 
 func bus() -> String:
@@ -152,6 +152,16 @@ func may_knock() -> bool:
 
 func pitch_of(id: int) -> float:
 	return float(BIKE_PITCH.get(str(game.world.look_of(id).bike), 1.0))
+
+## How much of the crowd this bike hears, 0..1: they stand at the start and the finish; an arena is full of them.
+func crowd_near(k) -> float:
+	var tr: Dictionary = game.engine.track
+	var n := float(tr.n)
+	var d: float = minf(fposmod(k.s, n), n - fposmod(k.s, n))
+	if bool(tr.get("way", false)):
+		d = minf(absf(k.s), absf(k.s - float(tr.get("fin", 0))))
+	var near := clampf(1.0 - d / 110.0, 0.0, 1.0)
+	return maxf(near, 0.42) if str(tr.get("theme", "")) == "arena" else near
 
 ## How loud each kind of ground is under these wheels: [dirt, mud, water], 0..1.
 func ground(k) -> Array:
@@ -308,6 +318,12 @@ class Voice:
 			var want: float = under[i]
 			_mix(names2[i], lerpf(was, want, 1.0 - exp(-(24.0 if want > was else 12.0) * dt)), 0.72 + 0.45 * speed + 0.12 * k.slide, db + float([0.0, 2.0, 2.0][i]))
 		_mix("wind", minf(speed * speed * 0.5 + (0.3 if k.air else 0.0), 1.0), 0.7 + 0.45 * speed, db)
+		# a sliding or locked back wheel, rocks under both, and the people at the fence
+		var down: bool = not k.air and k.crash_t <= 0.0 and not k.gone
+		var slides: bool = down and k.surf != Tracks.WATER and absf(k.f) > 4.0 and (k.slide > 0.3 or (k.in_brake and k.f > 10.0))
+		_mix("skid", lerpf(gains["skid"], (0.55 + 0.45 * clampf(k.slide, 0.0, 1.0)) if slides else 0.0, 1.0 - exp(-(20.0 if slides else 9.0) * dt)), 0.8 + 0.35 * speed, db - 2.0)
+		_mix("rattle", lerpf(gains["rattle"], clampf(k.rattle, 0.0, 1.0) * clampf(speed * 1.5, 0.0, 1.0) if down else 0.0, 1.0 - exp(-10.0 * dt)), 0.85 + 0.3 * speed, db - 1.0)
+		_mix("crowd", lerpf(gains["crowd"], a.crowd_near(k), 1.0 - exp(-2.5 * dt)), 1.0, db - 3.0 + 15.0 * quiet)
 
 class Rival:
 	var a

@@ -192,7 +192,13 @@ void fragment() {
 		col = mix(col, c2, amount); rough = mix(rough, r2, amount); gloss = mix(gloss, g2_, amount);
 	}
 	float soft_ground = (over == 7 || over == 8) ? 1.0 - amount : 1.0;
-	col *= 1.0 - (0.30 * rut * (0.55 + 0.45 * knob) - 0.10 * lip) * worn * soft_ground;
+	col *= 1.0 - (0.40 * rut * (0.5 + 0.5 * knob) - 0.16 * lip) * worn * soft_ground;
+	// up close the ground has grain: grit, and pebbles lying on it (it was a soft smear under the wheels before)
+	vec3 fine = texture(stones, p * 1.37 + vec2(0.37, 0.11)).rgb;
+	float near_k = close * soft_ground * (1.0 - 0.8 * mix(w0.a, w1.a, u));
+	col *= 1.0 + (fine.r - 0.5) * 0.34 * near_k;
+	float pebble = smoothstep(0.71, 0.78, fine.g * 0.6 + d.r * 0.4) * near_k * (1.0 - rut);
+	col = mix(col, mix(rock2, rock1, fine.b) * 1.15, pebble * 0.55);
 	// damp near the streams
 	float wet = mix(w0.a, w1.a, u);
 	col *= 1.0 - 0.42 * wet; rough = mix(rough, 0.35, wet * 0.8); gloss = mix(gloss, 0.5, wet);
@@ -209,7 +215,8 @@ void fragment() {
 #else
 	// and beside the trail the country itself
 	float edge = abs(m.x) - half_w + (soft.g - 0.5) * 1.8 + (s.r - 0.5) * 0.5;
-	float beside = smoothstep(-0.2, 0.7, edge);
+	float beside = smoothstep(-0.1, 0.45, edge);
+	col *= 1.0 - 0.22 * smoothstep(-0.9, -0.1, edge) * (1.0 - beside);      // the verge: darker, damp earth under the grass's edge
 	float fire;
 	vec3 land = country(p, at.y, normalize(up), COLOR.r, max(fwidth(at.x), fwidth(at.z)), fire);
 	ALBEDO = mix(col, land * ((1.0 - 0.3 * wet) * shade), beside);
