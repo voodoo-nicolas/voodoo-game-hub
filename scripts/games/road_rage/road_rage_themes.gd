@@ -622,7 +622,9 @@ static func build(w, theme: String, rng: RandomNumberGenerator, dim: float, i0: 
 			for k in 3:
 				w.cyl(pine, w.at(0, 1.2 + k * 1.5, 0), 2.0 - k * 0.5, 0.0, 2.4, Color("2a5a3a").lerp(Color.WHITE, 0.12 + 0.22 * k).darkened(dim), 7)
 			var fir2: SurfaceTool = w.new_st()
-			if w.plant(fir2, "PineTree_Snow_2", 7.5, dim, Color("2a5a3a")):
+			if w.Plants.firs(w, rng, dim, Color("2a5a3a"), 0.45, i0, i1):      # (2026-12-28: Throttle's firs)
+				pass
+			elif w.plant(fir2, "PineTree_Snow_2", 7.5, dim, Color("2a5a3a")):
 				w._scatter(fir2, null, 3, 0.6, 3.0, 26.0, 0.8, 1.6, "bank", rng, false, i0, i1)
 				w._scatter(pine, null, 2, 0.5, 26.0, 58.0, 1.0, 2.4, "bank", rng, false, i0, i1)
 			else:

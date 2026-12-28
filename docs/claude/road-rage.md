@@ -380,7 +380,7 @@ with four glowing bars over empty dark ground. Only that theme was changed.
   Switchback Ridge 2.4 km and Thunder Gorge 3.0 km (mountain, 13-14 m wide, hairpins), and four marathons of about
   5 km a lap, two laps: Summit (mountain), Blizzard (snow, grip 0.6), Scorpion Trail (egypt), Typhoon Coast (tropical).
   Shapes come from a scratch generator (polygon corners rounded to chosen radii, hairpin zones, a point every 18 m: the
-  game's Catmull-Rom swings out when points are unevenly spaced). They have **no shortcuts and no tunnels** yet.
+  game's Catmull-Rom swings out when points are unevenly spaced).
 - **Three cups after the Grand Prix** (13 now): Mountain Cup (class 2, top 36), Marathon Cup (the three marathons 34-36,
   top 37), Legends Cup (five races on long tracks at three laps, two mirrored, one Knockout, top 38, skill 1.045). The
   computer's winning times at class 2: 3.6 to 5.3 minutes a race on the new tracks. Trophies in `road_rage_trophies.gd`.
@@ -394,3 +394,15 @@ with four glowing bars over empty dark ground. Only that theme was changed.
   picture, CC0 Quaternius, credited); mountain and snow tracks on quality 1-2. A fix in one file is made by hand in the other.
 - **Shop**: 7 racers (Chef, Sorcerer, Rodeo Rider, Deep-Sea Diver for coins; Yeti, Champion, Legend earned by the new cups),
   5 vehicles (Bumper Car, Steam Engine, Longship for coins; Snow Plow and Golden Comet earned), 7 trails, 3 earned colours.
+- **Shortcuts and tunnels on the six tracks** (same day, owner: "add shortcuts and tunnels to the new tracks"; test v9.5):
+  13 winding shortcuts (Switchback 1, Gorge 2, Summit 1, the other three marathons 3 each; the first of each goes
+  through a cave, ice or a tomb) and 8 tunnels, found by `tools/find_road_rage_extras.gd` (kept this time: a random
+  search for the shortcuts, then tunnel places clear of them; on a track that has its shortcuts it only looks for
+  tunnels; Switchback Ridge is all hairpins and got a short tunnel, 46 samples, on a bend of 42 m). Each shortcut saves
+  1 to 4.5 s in the drive test. On the three mountain tracks the first finds failed `test_road_rage_mouths.gd` (a step
+  of 0.3-0.65 m where the side road meets the bank, one hole): the finder now wants level road at both mouths. Summit
+  Marathon kept a single shortcut: its other candidates all failed that test, level road or not (cause not found).
+- **The hour of the day** (owner: "keep improving the graphics"): a track's `"mood"` picks one of `World.MOODS`
+  (gold, dusk, sunset, storm, dawn): sky, sun colour, haze and how high the sun stands. Thunder Gorge storm, Summit gold,
+  Blizzard dusk, Scorpion sunset, Typhoon dawn. `sun_e` stays over 1 (below it a track counts as a night track). Skull
+  mode keeps its own hour. Stonewater's stretch of the Viral Lap got the card firs too.

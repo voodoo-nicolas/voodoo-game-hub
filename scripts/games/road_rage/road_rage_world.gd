@@ -575,6 +575,12 @@ func load_race(p_engine) -> void:
 			c.cam.queue_free()
 	cams.clear()
 	pal = _palette(str(track.theme))
+	_mood = {}
+	if not _voodoo():
+		_mood = MOODS.get(str(Tracks.TRACKS[int(track.index)].get("mood", "")), {})
+		for key in _mood:
+			if key != "high":
+				pal[key] = _mood[key]
 	_sectors.clear()
 	if track.theme == "viral":
 		for sc in Themes.SECTORS:
@@ -652,6 +658,18 @@ func ground_dust(i: int) -> Color:
 	var c: Color = _pal_at(i).shoulder
 	return c.lerp(Color("c9b08a"), 0.35) if track.theme not in ["snow", "city", "lava", "newyork"] else c.lightened(0.15)
 
+## The hour of the day a track is driven at (2026-12-28, owner: "keep improving the graphics"): its "mood" in
+## road_rage_tracks.gd replaces the theme's sky, sun and haze, and sets how high the sun stands. Never dark: sun_e
+## stays over 1, or the track would count as a night track (headlamps, lit lines). Skull mode keeps its own hour.
+const MOODS := {
+	"gold": {"sky": Color("3f74c9"), "hz": Color("ffd2a0"), "sun": Color("ffd9a3"), "sun_e": 1.5, "fog": Color("f7cda4"), "fog_d": 0.0017, "high": 23.0},
+	"dusk": {"sky": Color("5a70bd"), "hz": Color("ffc6d6"), "sun": Color("ffdbe2"), "sun_e": 1.2, "fog": Color("dccbe8"), "fog_d": 0.0032, "high": 19.0},
+	"sunset": {"sky": Color("6551ad"), "hz": Color("ff9c5c"), "sun": Color("ffb574"), "sun_e": 1.4, "fog": Color("f2a676"), "fog_d": 0.002, "high": 15.0},
+	"storm": {"sky": Color("46566f"), "hz": Color("a9b5c6"), "sun": Color("e9eeff"), "sun_e": 1.08, "fog": Color("98a6ba"), "fog_d": 0.003, "high": 40.0},
+	"dawn": {"sky": Color("2f9ae6"), "hz": Color("ffe3b4"), "sun": Color("fff0c6"), "sun_e": 1.5, "fog": Color("ffe6c4"), "fog_d": 0.0015, "high": 25.0},
+}
+var _mood := {}
+
 ## Sky, light and fog from a palette (the Viral Lap changes them as you drive).
 func _apply_sky(p: Dictionary) -> void:
 	var sky: ProceduralSkyMaterial = _env.sky.sky_material
@@ -668,6 +686,7 @@ func _apply_sky(p: Dictionary) -> void:
 	_sun.light_color = p.sun
 	# a lower sun by day: longer shadows, sides that catch the light (it stood at 52 degrees everywhere)
 	var high: float = {"meadow": 31.0, "desert": 33.0, "japan": 36.0, "france": 38.0, "newyork": 40.0}.get(str(track.theme), 46.0)
+	high = float(_mood.get("high", high))
 	_sun.rotation_degrees.x = -high
 	_sun.light_energy = float(p.sun_e) * (1.0 if night else 0.92) * pow(sin(deg_to_rad(52.0)) / sin(deg_to_rad(high)), 0.6)
 	# by day nothing in the scene shines brighter than white, so a weak chip can skip the bloom
