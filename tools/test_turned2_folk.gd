@@ -401,6 +401,7 @@ func _bite() -> void:
 		await area("street", "from_house", 16.5)
 		folk().arrive()
 		ok(not "widow" in seen(), "she is back")
+		ok(w.get_children().filter(func(x): return x is CharacterBody3D and x != w.player and x != w._follower and not x in w._npcs and not x.is_queued_for_deletion()).is_empty(), "the dead come along")
 	# seen
 	r = await alone("street", 11.0, 12, ["gent", "constable"], 1.1)
 	if r != null:

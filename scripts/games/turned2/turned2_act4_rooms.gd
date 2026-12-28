@@ -884,6 +884,7 @@ func _devotees() -> void:
 	a.spot("p1", 3.9, 3.9, -2.2)
 	a.use("dev_notes", 4.55, 3.15, "read", 0.9, 1.1, Vector3(5.4, 0.85, 2.7))
 	a.use("dev_altar", 3.75, 1.40, "look", 0.8, 1.6, Vector3(3.1, 1.7, 0.2))
+	_bracket(Vector3(2.90, 1.95, Z), PI, 0.75, 6.5)
 	_inside(Vector2(X, Z), H, {"ambient": Color("6a5450"), "amb": 0.40, "ambient_night": Color("4a322c"), "amb_night": 0.46, "sun": 0.7, "mist": 0.06, "exposure": 1.24})
 
 # ---------------------------------------------------------------- the homes everybody else lives in
@@ -925,7 +926,8 @@ func _home_a() -> void:                                               # one room
 	a.spot("p0", 3.75, 1.35, 2.4)
 	a.spot("p1", 2.6, 3.5, 0.6)
 	a.spot("p2", 1.38, 2.0, 0.3)
-	_inside(Vector2(X, Z), H, {"exposure": 1.16})
+	_bracket(Vector3(2.35, 1.85, Z), PI, 1.0, 6.5)                      # by the door: whoever comes in is seen
+	_inside(Vector2(X, Z), H, {"exposure": 1.26})
 
 func _home_b() -> void:                                               # a kitchen, and everybody in it
 	const H := 2.85
@@ -987,7 +989,8 @@ func _home_b() -> void:                                               # a kitche
 	a.spot("p0", 5.05, 2.0, PI * 0.5)
 	a.spot("p1", 4.75, 3.75, 0.8)
 	a.spot("p2", 2.3, 4.4, 0.9)
-	_inside(Vector2(X, Z), H, {"exposure": 1.10, "ambient": Color("988e78")})
+	_bracket(Vector3(2.85, 1.90, Z), PI, 1.0, 7.0)
+	_inside(Vector2(X, Z), H, {"exposure": 1.20, "ambient": Color("988e78")})
 
 func _home_c() -> void:                                               # a parlour that is kept for visitors
 	const H := 3.2
@@ -1027,4 +1030,5 @@ func _home_c() -> void:                                               # a parlou
 	a.spot("p0", 3.9, 4.7, 2.7)
 	a.spot("p1", 5.75, 1.1, 0.4)
 	a.spot("p2", 2.4, 4.4, 0.9)
-	_inside(Vector2(X, Z), H, {"exposure": 1.12})
+	_bracket(Vector3(2.90, 2.00, Z), PI, 1.0, 7.0)
+	_inside(Vector2(X, Z), H, {"exposure": 1.22})

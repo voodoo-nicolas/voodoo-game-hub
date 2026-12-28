@@ -43,6 +43,9 @@ func clear() -> void:
 	pid = ""
 	who = null
 	chaser = null
+	for b in bodies:                                            # (they are in nobody's list any more)
+		if is_instance_valid(b[0]):
+			b[0].queue_free()
 	bodies = []
 	_heard = {}
 	_aware = {}
