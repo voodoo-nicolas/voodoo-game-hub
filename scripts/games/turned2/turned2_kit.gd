@@ -22,6 +22,9 @@ var rugs: Array = []           # where carpets lie (Rect2 in x and z)
 var smoke: Array = []          # chimneys that smoke (Vector3)
 var lit := 0.35                # how many windows have a lamp behind them
 
+## The front doors of the houses that have a name (o.who): name -> [where one stands before it, the way in (yaw), the middle of the door].
+var doors := {}
+
 func _init(builder: Build, seed_: int = 7) -> void:
 	b = builder
 	rng.seed = seed_
@@ -244,11 +247,15 @@ func house(o: Dictionary) -> void:
 			porch(dx, rise, 1.12, 2.65, stone)
 			if rise > 0.05:
 				stoop(dx, 1.9, rise, maxi(2, roundi(rise / 0.16)))
+			if o.has("who"):
+				door_of(o.who, dx, 0.75 + 0.30 * maxi(2, roundi(rise / 0.16)) if rise > 0.05 else 0.75, rise)
 		b.use("ashlar", stone.darkened(0.2))
 		if dcol < 0:
 			b.sweep(Vector3(0, base - 0.12, 0), Vector3(w, base - 0.12, 0), Vector3(0, 0, 1), [Vector2(0, -0.6), Vector2(0.07, -0.6), Vector2(0.07, 0.06), Vector2(0.03, 0.12), Vector2(0, 0.12)], false)
 	else:
 		shopfront(w, gh, shop, o)
+		if o.has("who"):
+			door_of(o.who, shop.get("door", w * 0.5), 0.55, 0.0)
 	# string course, corner stones, cornice
 	b.use("ashlar", stone)
 	b.sweep(Vector3(0, gh - 0.08, 0), Vector3(w, gh - 0.08, 0), Vector3(0, 0, 1), [Vector2(0, 0), Vector2(0.06, 0), Vector2(0.11, 0.06), Vector2(0.11, 0.14), Vector2(0, 0.20)], false)
@@ -278,6 +285,11 @@ func house(o: Dictionary) -> void:
 			b.box(Vector3(w - 0.16, 0.6 + i * (top - 1.4) / 3.0, 0.07), Vector3(0.15, 0.05, 0.13))
 	lit = was
 
+## Notes a door: its middle x, how far out one stands, how high its sill is.
+func door_of(who: String, x: float, out: float, rise: float) -> void:
+	var f := b.xf.basis * Vector3(0, 0, 1)
+	doors[who] = [b.xf * Vector3(x, 0, out), atan2(-f.x, -f.z), b.xf * Vector3(x, rise + 1.45, -0.05)]
+
 func _roof(kind: String, w: float, d: float, y: float, layer: String, tint: Color, stone: Color, paint: Color) -> void:
 	match kind:
 		"mansard":
@@ -293,6 +305,14 @@ func _roof(kind: String, w: float, d: float, y: float, layer: String, tint: Colo
 			var n := maxi(1, int(w / 3.4))
 			for i in n:
 				_dormer(w * (i + 0.5) / n, y + 0.35, paint)
+		"ridge":                                              # plain slates, the ridge along the street: a row of small houses
+			var hr := d * 0.36
+			b.use("slate")
+			b.quad(Vector3(0, y - 0.05, 0.32), Vector3(w, y - 0.05, 0.32), Vector3(w, y + hr, -d * 0.5), Vector3(0, y + hr, -d * 0.5))
+			b.quad(Vector3(w, y - 0.05, -d - 0.2), Vector3(0, y - 0.05, -d - 0.2), Vector3(0, y + hr, -d * 0.5), Vector3(w, y + hr, -d * 0.5))
+			b.use(layer, tint.darkened(0.15))
+			b.poly([Vector3(w, y - 0.26, 0.0), Vector3(w, y - 0.26, -d), Vector3(w, y + hr - 0.05, -d * 0.5)])
+			b.poly([Vector3(0, y - 0.26, -d), Vector3(0, y - 0.26, 0.0), Vector3(0, y + hr - 0.05, -d * 0.5)])
 		"gable":
 			var h2 := w * 0.42
 			b.use(layer, tint)

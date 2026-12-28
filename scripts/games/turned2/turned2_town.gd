@@ -9,6 +9,7 @@ const Area = preload("res://scripts/games/turned2/turned2_area.gd")
 const Glass = preload("res://scripts/games/turned2/turned2_glasshouse.gd")
 const Market = preload("res://scripts/games/turned2/turned2_market.gd")
 const Finds = preload("res://scripts/games/turned2/turned2_finds.gd")
+const Ways = preload("res://scripts/games/turned2/turned2_tunnels.gd")
 
 const NORTH := -5.8            # the line of the fronts
 const SOUTH := 5.8
@@ -741,6 +742,8 @@ func _street() -> void:
 	a.spawn("lesson_again", 78.5, 0.6, PI * 0.5)
 	a.use("apothecary_door", 46.8, -4.95, "enter", 1.05, 1.4, Vector3(46.8, 1.6, NORTH - 0.35))
 	a.use("church_door", 104.0, -18.75, "enter", 1.35, 1.7, Vector3(104.0, 1.9, -20.7))
+	a.spawn("from_new_square", 121.9, 18.6, PI)
+	a.use("gatehouse_gate", 121.9, 19.6, "look", 1.6, 1.5, Vector3(121.9, 1.5, 20.6))
 	a.use("old_stone", 122.75, -16.6, "look", 1.15, 1.2, Vector3(123.4, 1.25, -16.6))
 	a.trigger("yard", 109.4, -19.8, 124.4, -12.9)
 	a.spot("yard_witness", 121.7, -15.5, PI * 0.62)
@@ -1056,12 +1059,16 @@ func _square() -> void:
 	b.xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(88.0, 0, 20.5))
 	k.house({"w": 14.7, "floors": 3, "layer": "brick_red", "cols": 5, "hood": "flat", "roof": "parapet", "depth": 2.0,
 		"shop": {"name": "TEA ROOM", "paint": Color("3a2420"), "awning": [Color("6a3a24"), Color("dccfb0")], "door": 7.3, "goods": "bread"}})
-	for i in 4:
+	for i in 3:
 		k.at(97.2 + i * 9.4, 0, 20.5, PI)
 		k.house([{"w": 9.2, "floors": 4, "layer": "brick_brown", "cols": 3, "door": 1, "hood": "pediment", "roof": "mansard", "rise": 0.32},
 			{"w": 9.4, "floors": 3, "layer": "ashlar", "cols": 3, "hood": "hood", "roof": "mansard", "shop": {"name": "FLOWERS", "paint": Color("2c4438"), "awning": [Color("2f5a48"), Color("dccfb0")], "door": 4.7}},
-			{"w": 9.4, "floors": 4, "layer": "brick_red", "cols": 3, "door": 0, "hood": "brick", "roof": "gable", "rise": 0.32, "shut": Color("223a34")},
-			{"w": 9.4, "floors": 3, "layer": "brick_brown", "cols": 3, "door": 2, "hood": "flat", "roof": "parapet", "rise": 0.32}][i])
+			{"w": 9.4, "floors": 4, "layer": "brick_red", "cols": 3, "door": 0, "hood": "brick", "roof": "gable", "rise": 0.32, "shut": Color("223a34")}][i])
+	_arch(Transform3D(Basis(Vector3.UP, PI), Vector3(127.9, 0, 20.5)), "", true)      # the way to the new quarter (turned2_tunnels.gd)
+	_home()
+	Ways.draw(b, k, Ways.EAST, true)
+	k.rng.state = -4426749045704054662                       # (a house stood here: the dice go on as if it still did)
+	_iron_gate("gatehouse", Vector3(121.9, 0, 20.75))
 	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(125.0, 0, -9.0))
 	k.house({"w": 10.0, "floors": 4, "layer": "ashlar", "cols": 4, "door": 1, "hood": "pediment", "roof": "mansard", "rise": 0.32})
 	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(125.0, 0, 1.0))
@@ -1088,8 +1095,27 @@ func _square() -> void:
 	b.prop("Barrel_Apples", Vector3(102.4, 0, 14.6), 0.0)
 	_litter(89.0, 124.0, -14.0, 18.0, 60)
 	b.solid(Vector3(125.3, 2, 0), Vector3(0.6, 4, 42))
-	b.solid(Vector3(106.0, 2, 21.0), Vector3(40, 4, 1.0))
+	b.solid(Vector3(102.95, 2, 21.0), Vector3(33.9, 4, 1.0))
+	b.solid(Vector3(125.2, 2, 21.0), Vector3(2.6, 4, 1.0))
 	b.solid(Vector3(97.0, 2, -21.0), Vector3(20, 4, 1.0))
+
+## Two leaves of iron, 3 m high: "<name>_open" folded back, "<name>_shut" (turned2_city.gd shows the one or the other).
+func _iron_gate(what: String, at: Vector3) -> void:
+	for n in [what + "_open", what + "_shut"]:
+		var g = a.single(n, at)[0]
+		g.use("iron", Color(0.34, 0.35, 0.37))
+		for s in [-1.0, 1.0]:
+			for i in 11:
+				var u := 0.06 + i * 0.185
+				var top := 4.25 - 0.95 * pow(u / 2.0, 2.0) if n == what + "_open" else 3.1 + 1.15 * sqrt(maxf(0.0, 1.0 - pow((2.0 - u) / 2.05, 2.0)))
+				var p := Vector3(s * 1.92, 0.05, 0.1 + u) if n == what + "_open" else Vector3(s * (2.0 - u), 0.05, 0)
+				g.tube([p, Vector3(p.x, top, p.z)], 0.016, 0.016, 5)
+				g.lathe(Vector3(p.x, top, p.z), [Vector2(0.03, 0), Vector2(0.03, 0.03), Vector2(0, 0.14)], 5)
+			for y in [0.3, 1.5, 2.9]:
+				g.box(Vector3(s * 1.92, y, 1.05) if n == what + "_open" else Vector3(s * 0.98, y, 0), Vector3(0.05, 0.06, 1.9) if n == what + "_open" else Vector3(1.94, 0.06, 0.05), 0.0)
+		if n == what + "_shut":
+			g.box(Vector3(0, 1.32, -0.05), Vector3(0.30, 0.42, 0.10), 0.02)
+			g.solid(Vector3(0, 2, 0), Vector3(4.0, 4.0, 0.3))
 
 ## What a square of 1890 has standing about (after everything else: the dice of the houses must fall as they always did).
 func _furnish(mq) -> void:
@@ -1526,6 +1552,8 @@ func _hill(x: float, d: float) -> float:                    # height beside the 
 
 ## The height of the ground (turned2_area.gd asks; -99 = look in the list of floors).
 func height(x: float, z: float) -> float:
+	if a.id == "street" and z > 41.0 and z < 56.0 and absf(x + 1.0) < 2.4:
+		return Ways.bridge(x, z)
 	if a.id != "night_road" or x < 42.0:
 		return -99.0
 	if absf(x - 91.0) < 3.8:

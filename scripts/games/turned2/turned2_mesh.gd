@@ -584,8 +584,16 @@ func block(at: Vector3, size: Vector3, bevel: float = 0.0, yaw: float = 0.0) -> 
 
 ## Makes everything built so far part of `parent`. mats: material key -> Material.
 func finish(parent: Node3D, mats: Dictionary, far: float = 0.0) -> void:
-	for key in _parts:
+	while not finish_some(parent, mats, far):
+		pass
+
+## The same, a piece at a time (one mesh, or the bodies, or the sun blockers): true when there is nothing left. A whole quarter
+## made in one go would hold the picture still while she walks through the way to it.
+func finish_some(parent: Node3D, mats: Dictionary, far: float = 0.0) -> bool:
+	while not _parts.is_empty():
+		var key: String = _parts.keys()[0]
 		var p: Part = _parts[key]
+		_parts.erase(key)
 		if p.i.is_empty():
 			continue
 		var arr := []
@@ -619,7 +627,7 @@ func finish(parent: Node3D, mats: Dictionary, far: float = 0.0) -> void:
 		if far > 0.0:
 			mi.visibility_range_end = far
 		parent.add_child(mi)
-	_parts = {}
+		return false
 	if not solids.is_empty():
 		var bodies: Array = []
 		for bars in [false, true]:
@@ -646,6 +654,7 @@ func finish(parent: Node3D, mats: Dictionary, far: float = 0.0) -> void:
 			else:
 				body.free()
 		solids = []
+		return false
 	if not sun_faces.is_empty():
 		var sb := StaticBody3D.new()
 		sb.name = "SunBlockers"
@@ -659,3 +668,5 @@ func finish(parent: Node3D, mats: Dictionary, far: float = 0.0) -> void:
 		sb.add_child(c)
 		parent.add_child(sb)
 		sun_faces = PackedVector3Array()
+		return false
+	return true

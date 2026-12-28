@@ -26,6 +26,7 @@ var bounds := AABB(Vector3(-5, -2, -5), Vector3(40, 10, 40))
 var lamps: Array = []
 var light := {}                # what turned2_air.gd read for this place (whoever plans it asks for it)
 var smoke: Array = []
+var doors := {}                # front doors with a name: name -> [where one stands before it, the way in (yaw), the middle of the door]
 var signs: Array = []
 var tris := 0
 var b: Build
@@ -70,51 +71,76 @@ func single(n: String, at: Vector3, yaw: float = 0.0) -> Array:
 	return [nb, nk]
 
 func finish(mats: Mats, sign_font: Font, far: float = 0.0) -> void:
-	name = "Area_" + id
-	_mats = mats
-	tris = b.tris
-	b.finish(self, mats.by_kind, far)
-	for c in get_children():
-		if c.has_meta("group"):
-			var g: String = c.get_meta("group")
-			_groups[g] = _groups.get(g, []) + [c]
-			_shown[g] = true
-	for n in singles:
-		var h := Node3D.new()
-		h.name = str(n).capitalize().replace(" ", "")
-		h.transform = singles[n][1]
-		add_child(h)
-		(singles[n][0] as Build).finish(h, mats.by_kind)
-		_write(h, singles[n][2], sign_font)
-		things[n] = h
-	singles.clear()
-	if indoor:
+	while not finish_some(mats, sign_font, far):
+		pass
+
+## finish() a piece at a time: true when the place is ready (turned2_world.gd makes the next quarter while she walks towards it).
+func finish_some(mats: Mats, sign_font: Font, far: float = 0.0) -> bool:
+	if b == null:
+		return true
+	if _step == 0:
+		name = "Area_" + id
+		_mats = mats
+		tris = b.tris
+		_step = 1
+	if _step == 1:
+		if not b.finish_some(self, mats.by_kind, far):
+			return false
 		for c in get_children():
-			if c is MeshInstance3D and c.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
-				c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
-		var skin: ArrayMesh = k.shade()
-		if skin != null:
-			var both := StandardMaterial3D.new()
-			both.cull_mode = BaseMaterial3D.CULL_DISABLED
-			var s := MeshInstance3D.new()
-			s.mesh = skin
-			s.material_override = both
-			s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-			add_child(s)
-	lamps.append_array(k.lamps)
-	smoke = k.smoke
-	rugs = k.rugs
-	_write(self, k, sign_font)
+			if c.has_meta("group"):
+				var g: String = c.get_meta("group")
+				_groups[g] = _groups.get(g, []) + [c]
+				_shown[g] = true
+		_step = 2
+	if _step == 2:
+		if not singles.is_empty():
+			var n = singles.keys()[0]
+			var h := Node3D.new()
+			h.name = str(n).capitalize().replace(" ", "")
+			h.transform = singles[n][1]
+			add_child(h)
+			(singles[n][0] as Build).finish(h, mats.by_kind)
+			_write(h, singles[n][2], sign_font)
+			things[n] = h
+			singles.erase(n)
+			return false
+		_step = 3
+	if _step == 3:
+		_step = 4
+		if indoor:
+			for c in get_children():
+				if c is MeshInstance3D and c.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+					c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+			var skin: ArrayMesh = k.shade()
+			if skin != null:
+				var both := StandardMaterial3D.new()
+				both.cull_mode = BaseMaterial3D.CULL_DISABLED
+				var s := MeshInstance3D.new()
+				s.mesh = skin
+				s.material_override = both
+				s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				add_child(s)
+		lamps.append_array(k.lamps)
+		smoke = k.smoke
+		rugs = k.rugs
+		doors = k.doors
+	if not k.signs.is_empty():
+		_write(self, k, sign_font, 1)
+		return false
 	b = null
 	k = null
+	return true
 
+var _step := 0
 var _mats: Mats = null
 var _gilt := {}                      # colour -> the material of raised letters
-func _write(on: Node3D, kit, sign_font: Font) -> void:
+func _write(on: Node3D, kit, sign_font: Font, most: int = 9999) -> void:
 	var bold := FontVariation.new()
 	bold.base_font = sign_font
 	bold.variation_embolden = 0.55
-	for s in kit.signs:
+	while not kit.signs.is_empty() and most > 0:
+		most -= 1
+		var s: Dictionary = kit.signs.pop_front()
 		if float(s.size) >= 0.18 and _mats != null:              # over a shop: letters of wood, gilt, raised from the board
 			var t := TextMesh.new()
 			t.text = tr(s.text)

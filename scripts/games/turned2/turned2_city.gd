@@ -275,6 +275,10 @@ func _cull(now: bool = false) -> void:
 func shown() -> Dictionary:
 	var on := open()
 	var s := {"market_open": on, "market_shut": not on}
+	var ways: bool = act.ways_open()
+	for g in ["bridge", "gatehouse"]:
+		s[g + "_open"] = ways
+		s[g + "_shut"] = not ways
 	for l in LAMPS:
 		s[l] = has(l)
 	s.merge(errands.shown())
@@ -419,6 +423,8 @@ func hidden(iid: String) -> int:
 	match iid:
 		"market_gate":
 			return 1 if open() else 0
+		"bridge_gate", "gatehouse_gate":
+			return 1 if act.ways_open() else 0
 		"tower_door", "notice_board":
 			return 0 if open() else 1
 		"leaf_tower", "leaf_hall", "leaf_quay":
@@ -444,6 +450,9 @@ func interact(iid: String) -> bool:
 	var e = world.engine
 	match iid:
 		"market_gate":
+			TSfx.play(world, "locked", -8.0)
+			_say_line("sY_21")
+		"bridge_gate", "gatehouse_gate":
 			TSfx.play(world, "locked", -8.0)
 			_say_line("sY_21")
 		"notice_board":

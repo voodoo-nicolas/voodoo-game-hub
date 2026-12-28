@@ -30,9 +30,9 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 OUT = os.path.join(ROOT, "games", "turned2", "light")
 TMP = os.path.join(tempfile.gettempdir(), "turned2_light")
 CSC = r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-PLACES = ["street", "house", "bar", "cigar_shop", "bakery", "harbor", "night_road", "priest_house", "greenhouse", "apothecary", "church"]
-CELL = {"street": 0.6, "harbor": 0.5, "night_road": 0.6, "greenhouse": 0.25, "priest_house": 0.16, "apothecary": 0.16, "church": 0.30}      # metres between two points; rooms 0.2
-BOX = {"street": [(-55, -0.9, -23), (128, 13, 46)], "harbor": [(-6, -1.6, -9), (107, 9, 12)], "night_road": [(-13, -2.4, -15), (None, 10, 15)]}
+PLACES = ["street", "works", "house", "bar", "cigar_shop", "bakery", "harbor", "night_road", "priest_house", "greenhouse", "apothecary", "church"]
+CELL = {"street": 0.6, "works": 0.6, "harbor": 0.5, "night_road": 0.6, "greenhouse": 0.25, "priest_house": 0.16, "apothecary": 0.16, "church": 0.30}      # metres between two points; rooms 0.2
+BOX = {"street": [(-55, -0.9, -23), (128, 13, 71)], "works": [(2, -0.9, 27), (118, 13, 96)], "harbor": [(-6, -1.6, -9), (107, 9, 12)], "night_road": [(-13, -2.4, -15), (None, 10, 15)]}
 REACH = 1.30          # a lamp's light is followed this much further than the real lamp reaches: it ends softly
 
 

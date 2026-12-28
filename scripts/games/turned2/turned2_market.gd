@@ -6,6 +6,7 @@ extends RefCounted
 ## shops, and the quay on the canal. x runs east, z south, metres, as in turned2_town.gd.
 
 const Kit = preload("res://scripts/games/turned2/turned2_kit.gd")
+const Tunnels = preload("res://scripts/games/turned2/turned2_tunnels.gd")
 
 const WEST := -52.0
 const EAST := -4.0
@@ -186,9 +187,11 @@ func _east_row() -> void:
 	var z := TOP
 	for h in [{"w": 9.6, "floors": 3, "layer": "ashlar", "tint": Color(0.88, 0.86, 0.82), "cols": 3, "door": 1, "hood": "pediment", "roof": "mansard", "depth": 1.9, "rise": 0.32, "door_paint": Color("20343a")},
 			{"w": 10.2, "floors": 3, "layer": "brick_brown", "cols": 3, "hood": "hood", "roof": "mansard", "shop": {"name": "FLOUR & GRAIN", "paint": Color("4a3a24"), "awning": [Color("b8862f"), Color("dccfb0")], "door": 5.1, "goods": "bread"}},
-			{"w": 10.2, "floors": 4, "layer": "brick_red", "cols": 4, "door": 3, "hood": "flat", "roof": "parapet", "rise": 0.32, "door_paint": Color("4a1a1c"), "shut": Color("223a34")}]:
+			{"who": "mk_e3", "w": 6.4, "floors": 4, "layer": "brick_red", "cols": 2, "door": 1, "hood": "flat", "roof": "parapet", "rise": 0.32, "door_paint": Color("4a1a1c"), "shut": Color("223a34")}]:
 		b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(EAST, 0, z))
 		k.house(h)
+		if h.w == 6.4:                                        # (it was wider before the bridge was opened: the dice go on as if it still were)
+			k.rng.state = 7437413967981032557
 		if h.has("depth"):
 			_balcony(0.7, 8.9, 3.86)
 		z += h.w
@@ -512,9 +515,53 @@ func _tower() -> void:
 
 # ---------------------------------------------------------------- the canal
 
+## Past the last house the quay goes on to the bridge.
+func _to_the_bridge() -> void:
+	_home()
+	t._ground("cobble", EAST, 6.5, 38.0, QUAY, 0.0, Color(0.92, 0.91, 0.89))
+	b.use("brick_brown", Color(0.80, 0.74, 0.70))           # yard walls behind the houses
+	b.blocks_sun = true
+	b.wall(Vector2(EAST, 38.45), Vector2(6.5, 38.45), 0, 4.2)
+	b.wall(Vector2(6.5, 38.4), Vector2(6.5, QUAY), 0, 4.2)
+	b.blocks_sun = false
+	b.solid(Vector3(1.25, 2, 38.2), Vector3(10.6, 4, 0.5))
+	b.solid(Vector3(6.75, 2, 40.2), Vector3(0.5, 4, 4.2))
+	k.railings(Vector3(1.35, 0.02, QUAY - 0.15), Vector3(6.4, 0.02, QUAY - 0.15))
+	k.gas_lamp(Vector3(2.2, 0, 39.2), 1.0)
+	for q in [[4.6, 39.1, 0.2, "Barrel"], [5.4, 39.2, 0.9, "Crate_Wooden"]]:
+		b.prop(q[3], Vector3(q[0], 0.01, q[1]), q[2], 0.95)
+		b.solid(Vector3(q[0], 0.5, q[1]), Vector3(0.75, 1.0, 0.75))
+
+## The far bank: a strip of stone before the warehouses, and the mouth of the way to Mill Street.
+func _far_bank() -> void:
+	_home()
+	t._ground("flagstone", -5.0, 3.0, 55.0, 57.2, 0.0, Color(0.86, 0.85, 0.82), 4.0)
+	for s in [-1.0, 1.0]:
+		b.use("ashlar", STONE)
+		b.box(Vector3(-1.0 + s * 2.2, 0.72, 56.5), Vector3(0.34, 1.44, 1.3), 0.03)
+		b.solid(Vector3(-1.0 + s * 2.35, 1.2, 49.0), Vector3(0.34, 4.6, 16.4), 0.0, true)
+	t._arch(Transform3D(Basis(Vector3.UP, PI), Vector3(5.0, 0, 57.0)), "", true)
+	for n in ["bridge_open", "bridge_shut"]:                 # an iron gate at the foot of the bridge (turned2_city.gd)
+		var g = a.single(n, Vector3(-1.0, 0, 41.0), 0.0)[0]
+		g.use("iron", Color(0.34, 0.35, 0.37))
+		for s in [-1.0, 1.0]:
+			g.box(Vector3(s * 2.12, 1.0, 0), Vector3(0.10, 2.0, 0.10), 0.01)
+			g.lathe(Vector3(s * 2.12, 2.0, 0), [Vector2(0.09, 0), Vector2(0.11, 0.08), Vector2(0, 0.20)], 8)
+			for i in 12:
+				var u := 0.10 + i * 0.165
+				var p := Vector3(s * 2.06, 0.06, 0.06 + u) if n == "bridge_open" else Vector3(s * (2.06 - u), 0.06, 0)
+				g.lathe(p, [Vector2(0.012, 0), Vector2(0.012, 1.62), Vector2(0.024, 1.66), Vector2(0, 1.80)], 5)
+			for y in [0.22, 1.05, 1.52]:
+				g.box(Vector3(s * 2.06, y, 1.03) if n == "bridge_open" else Vector3(s * 1.03, y, 0), Vector3(0.045, 0.045, 1.94) if n == "bridge_open" else Vector3(1.94, 0.045, 0.045), 0.0)
+		if n == "bridge_shut":
+			g.box(Vector3(0, 1.05, 0.05), Vector3(0.22, 0.28, 0.08), 0.02)
+			g.solid(Vector3(0, 1.5, 0), Vector3(4.4, 3.0, 0.3), 0.0, true)
+
 func _canal() -> void:
 	b.use("ashlar", Color(0.58, 0.60, 0.60))               # the edge of the quay
-	for i in 36:
+	for i in 44:
+		if WEST - 0.7 + 1.35 * (i + 0.5) > -3.9 and WEST - 0.7 + 1.35 * (i + 0.5) < 1.9:
+			continue                                        # (there stands the bridge)
 		b.box(Vector3(WEST - 0.7 + 1.35 * (i + 0.5), 0.03, QUAY + 0.32), Vector3(1.33, 0.20, 0.68), 0.03)
 	b.mat = "water"
 	b.tint(Color.WHITE)
@@ -525,14 +572,19 @@ func _canal() -> void:
 	b.wall(Vector2(13.0, 55.0), Vector2(-86.0, 55.0), -1.6, 0.25)
 	b.use("grass", Color(0.20, 0.26, 0.18))
 	b.wall(Vector2(13.0, 54.98), Vector2(-86.0, 54.98), -1.6, -0.85)
-	t._far_row(-84.0, 12.0, 57.0, PI, 11.5, 0.55)
+	t._far_row(-84.0, -7.0, 57.0, PI, 11.5, 0.55)
+	t._far_row(5.0, 12.0, 57.0, PI, 11.5, 0.55)
 	for q in [[-74.0, PI * 0.5, 58.0, 18.0, "brick_brown"], [6.5, -PI * 0.5, 40.0, 18.0, "ashlar"]]:      # houses that stand in the water at both ends
 		b.xf = Transform3D(Basis(Vector3.UP, q[1]), Vector3(q[0], -1.3, q[2]))
 		k.house({"w": q[3], "floors": 4, "layer": q[4], "cols": 5, "door": -1, "hood": "flat", "roof": "mansard", "lit": 0.5, "pipe": false})
 	_home()
 	_bridge(-1.0)
 	k.railings(Vector3(WEST + 0.3, 0.02, QUAY - 0.15), Vector3(-25.4, 0.02, QUAY - 0.15))
-	k.railings(Vector3(-22.4, 0.02, QUAY - 0.15), Vector3(EAST - 0.2, 0.02, QUAY - 0.15))
+	k.railings(Vector3(-22.4, 0.02, QUAY - 0.15), Vector3(EAST + 0.65, 0.02, QUAY - 0.15))
+	_to_the_bridge()
+	_far_bank()
+	Tunnels.draw(b, k, Tunnels.WEST, false)
+	k.rng.state = -1174418246572776541                       # (what comes after the canal: dice of its own)
 	b.solid(Vector3(-23.9, 0.8, QUAY + 0.1), Vector3(3.2, 2.0, 0.3), 0.0, true)
 	b.use("ashlar", Color(0.62, 0.63, 0.62))                # steps down to the boats, a chain across them
 	for i in 5:
@@ -548,7 +600,7 @@ func _canal() -> void:
 	t._boat(-12.0, 44.3, 0.03)
 	_barge(-40.0, 47.4)
 
-func _bridge(x: float) -> void:                            # a stone bridge over the canal, shut on this side by the houses
+func _bridge(x: float) -> void:                            # a stone bridge over the canal: over it to Mill Street (turned2_tunnels.gd)
 	b.use("ashlar", STONE)
 	var n := 12
 	for i in n:
@@ -556,19 +608,28 @@ func _bridge(x: float) -> void:                            # a stone bridge over
 		var u1 := float(i + 1) / n
 		var z0 := lerpf(QUAY - 1.0, 56.0, u0)
 		var z1 := lerpf(QUAY - 1.0, 56.0, u1)
-		var y0 := 0.2 + 1.7 * sin(u0 * PI)
-		var y1 := 0.2 + 1.7 * sin(u1 * PI)
-		var w0 := -1.4 + 2.35 * pow(sin(u0 * PI), 0.6)
-		var w1 := -1.4 + 2.35 * pow(sin(u1 * PI), 0.6)
+		var y0 := Tunnels.bridge(x, z0) + 0.004
+		var y1 := Tunnels.bridge(x, z1) + 0.004
+		var w0 := -1.4 + 2.05 * pow(maxf(0.0, sin(u0 * PI)), 0.6)
+		var w1 := -1.4 + 2.05 * pow(maxf(0.0, sin(u1 * PI)), 0.6)
 		for s in [-1.0, 1.0]:
 			var fx: float = x + s * 2.2
 			var p := [Vector3(fx, w0, z0), Vector3(fx, w1, z1), Vector3(fx, y1 + 0.95, z1), Vector3(fx, y0 + 0.95, z0)]
 			if s > 0.0:
 				p = [p[1], p[0], p[3], p[2]]
 			b.quad(p[0], p[1], p[2], p[3])
+			b.quad(p[1], p[0], p[3], p[2])
 			b.box(Vector3(fx, (y0 + y1) * 0.5 + 1.0, (z0 + z1) * 0.5), Vector3(0.34, 0.14, (z1 - z0) * 1.08), 0.02, Basis(Vector3(1, 0, 0), -atan2(y1 - y0, z1 - z0)))
 		b.quad(Vector3(x - 2.2, w1, z1), Vector3(x - 2.2, w0, z0), Vector3(x + 2.2, w0, z0), Vector3(x + 2.2, w1, z1))
-	k.gas_lamp(Vector3(x - 2.0, 1.9, 48.5), 1.1)
+		b.use("cobble", Color(0.90, 0.89, 0.87))              # what one walks on
+		b.quad(Vector3(x - 2.05, y1, z1), Vector3(x + 2.05, y1, z1), Vector3(x + 2.05, y0, z0), Vector3(x - 2.05, y0, z0))
+		b.use("ashlar", STONE)
+	for s in [-1.0, 1.0]:                                     # two lamps on the parapet, over the middle of the water
+		k.lantern(Vector3(x + s * 2.2, 2.95, 48.5), 0.12, 0.18, 0.34)
+		b.use("iron", IRON)
+		b.lathe(Vector3(x + s * 2.2, 2.35, 48.5), [Vector2(0.12, 0), Vector2(0.06, 0.10), Vector2(0.035, 0.22), Vector2(0.035, 0.60)], 8)
+		b.use("ashlar", STONE)
+	k.lamp(Vector3(x, 3.1, 48.5), 1.3, 9.5)
 
 func _barge(x: float, z: float) -> void:
 	b.xf = Transform3D(Basis(Vector3.UP, 0.02), Vector3(x, -1.15, z))
@@ -787,4 +848,6 @@ func _story() -> void:
 	a.paths["mk_barrow"] = PackedVector3Array([Vector3(-12.2, 0, 20.4), Vector3(-36.4, 0, 20.4), Vector3(-37.8, 0, 36.6), Vector3(-15.0, 0, 36.6)])
 	a.spawn("from_passage", -10.0, 13.4, 0.0)
 	a.spawn("market", -14.0, 20.0, -PI * 0.4)
+	a.spawn("bridge", -1.0, 40.0, 0.0)
+	a.use("bridge_gate", -1.0, 40.2, "look", 1.6, 1.5, Vector3(-1.0, 1.5, 41.0))
 	a.use("notice_board", -19.0, 13.5, "read", 1.15, 1.45, Vector3(-19.0, 1.95, 12.6))

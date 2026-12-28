@@ -29,11 +29,13 @@ const Save = preload("res://scripts/games/turned2/turned2_save.gd")
 const InputMapper = preload("res://scripts/games/turned2/turned2_input.gd")
 const DialogueScript = preload("res://scripts/games/turned2/turned2_dialogue.gd")
 const Cards = preload("res://scripts/games/turned2/turned2_cards.gd")
+const Works = preload("res://scripts/games/turned2/turned2_works.gd")
+const Tunnels = preload("res://scripts/games/turned2/turned2_tunnels.gd")
 const Act2Rooms = preload("res://scripts/games/turned2/turned2_act2_rooms.gd")
 const Act4 = preload("res://scripts/games/turned2/turned2_act4.gd")
 const Act3Rooms = preload("res://scripts/games/turned2/turned2_act3_rooms.gd")
 
-const OUTDOOR := ["street", "harbor", "night_road"]
+const OUTDOOR := ["street", "harbor", "night_road", "works"]
 const SIGN_FONT := "res://games/turned2/art/cinzel.ttf"      # (title.ttf until v4 test 3: pretty, and nobody could read a shop by it)
 const SCARF := Color(0.30, 0.31, 0.33)       # grey wool (Text.INNER.scarf)
 
@@ -80,9 +82,8 @@ var _cand: Dictionary = {}     # what A would do now
 var _pending: Array = []       # [seconds_left, Callable] timed things (unpaused play only)
 var _reach_t := 0.0
 # building places
-var _thread: Thread = null
-var _plan: Area = null            # being planned
-var _plan_id := ""
+var _plans := {}                  # id -> {"area": Area, "thread": Thread or null}: being planned, one place out of doors and one inside at most
+var _late: Array = []             # plans nobody wants any more, whose threads are still at work
 var _keep := {}                   # id -> Area, out of the tree, for the way back
 var _keep_order: Array = []
 # prologue
@@ -154,12 +155,7 @@ func _ready() -> void:
 	act2 = Act4.new(self)
 
 func _exit_tree() -> void:
-	if _thread != null and _thread.is_started():
-		_thread.wait_to_finish()
-	_thread = null
-	if _plan != null and is_instance_valid(_plan) and not _plan.is_inside_tree():
-		_plan.free()
-	_plan = null
+	_sweep(true)
 	for id in _keep:
 		if is_instance_valid(_keep[id]):
 			_keep[id].free()
@@ -480,35 +476,54 @@ func _restore_hud() -> void:
 # ---------------------------------------------------------------- places
 
 static func _planned(id: String, a: Area, lv: int) -> void:
-	var plan: Object = (Town if id in OUTDOOR else (Act2Rooms if id in Act4.PLACES else (Act3Rooms if id in Act4.MORE else Rooms))).new()
+	var plan: Object = (Works if id == "works" else (Town if id in OUTDOOR else (Act2Rooms if id in Act4.PLACES else (Act3Rooms if id in Act4.MORE else Rooms)))).new()
 	plan.plan(a, id)
 	a.planner = plan
 	a.light = Mats.Air.read(id, lv)
 
 ## Starts planning a place on a thread (or finds it ready).
 func _begin_load(id: String) -> void:
-	if _keep.has(id) or (_plan != null and _plan_id == id):
+	if _keep.has(id) or _plans.has(id):
 		return
-	_drop_plan()
-	_plan = Area.new()
-	_plan_id = id
+	for other in _plans.keys():                             # (somebody at a door must not have to wait for the quarter behind it)
+		if (other in OUTDOOR) == (id in OUTDOOR):
+			_drop_plan(other)
+	var p := {"area": Area.new(), "thread": null}
+	_plans[id] = p
 	if sync_load or OS.has_feature("web"):       # (no threads in a browser)
-		_planned(id, _plan, level)
+		_planned(id, p.area, level)
 	else:
-		_thread = Thread.new()
-		_thread.start(_planned.bind(id, _plan, level))
+		Town.Area.Build._load_props()             # (two threads must not read them at once)
+		p.thread = Thread.new()
+		p.thread.start(_planned.bind(id, p.area, level), Thread.PRIORITY_LOW if id in OUTDOOR and mode != "transition" else Thread.PRIORITY_NORMAL)
+
+func _planned_yet(id: String) -> bool:
+	return _plans.has(id) and (_plans[id].thread == null or not _plans[id].thread.is_alive())
 
 func _load_ready(id: String) -> bool:
-	return _keep.has(id) or (_plan_id == id and _plan != null and (_thread == null or not _thread.is_alive()))
+	return _keep.has(id) or _planned_yet(id)
 
-func _drop_plan() -> void:
-	if _thread != null:
-		_thread.wait_to_finish()
-		_thread = null
-	if _plan != null:
-		_plan.free()
-	_plan = null
-	_plan_id = ""
+func _drop_plan(id: String) -> void:
+	if _plans.has(id):
+		_late.append(_plans[id])
+		_plans.erase(id)
+
+## Plans that came to nothing go as soon as their threads are through.
+func _sweep(all: bool = false) -> void:
+	if all:
+		for id in _plans.keys():
+			_drop_plan(id)
+	for p in _late.duplicate():
+		if p.thread != null and p.thread.is_alive() and not all:
+			continue
+		if p.thread != null:
+			p.thread.wait_to_finish()
+		if is_instance_valid(p.area) and not p.area.is_inside_tree():
+			p.area.free()
+		_late.erase(p)
+
+func _sign_font() -> Font:
+	return load(SIGN_FONT) if ResourceLoader.exists(SIGN_FONT) else ThemeDB.fallback_font
 
 func _take_plan(id: String) -> Area:
 	if _keep.has(id):
@@ -517,14 +532,62 @@ func _take_plan(id: String) -> Area:
 		_keep_order.erase(id)
 		return k
 	_begin_load(id)
-	if _thread != null:
-		_thread.wait_to_finish()
-		_thread = null
-	var a := _plan
-	_plan = null
-	_plan_id = ""
-	a.finish(mats, load(SIGN_FONT) if ResourceLoader.exists(SIGN_FONT) else ThemeDB.fallback_font, [70.0, 110.0, 0.0, 0.0][level])
-	return a
+	var p: Dictionary = _plans[id]
+	if p.thread != null:
+		p.thread.wait_to_finish()
+	_plans.erase(id)
+	p.area.finish(mats, _sign_font(), [70.0, 110.0, 0.0, 0.0][level])
+	return p.area
+
+## The covered ways between the old streets and the new quarter (turned2_tunnels.gd). While she walks towards one the place
+## at its other end is planned on a thread, then made a few milliseconds a frame; in the middle of the way it takes this
+## one's stead: no black screen, and she does not even slow down.
+const NEXT_DOOR := {"street": "works", "works": "street"}
+
+func _tick_ways() -> void:
+	if not _late.is_empty():
+		_sweep()
+	if not NEXT_DOOR.has(area.id) or not act2.ways_open():
+		return
+	var other: String = NEXT_DOOR[area.id]
+	if not _keep.has(other):
+		if Tunnels.away(player.position) > T.f("world.ahead_m"):
+			return
+		_begin_load(other)
+		if _planned_yet(other):
+			var p: Dictionary = _plans[other]
+			if p.thread != null:
+				p.thread.wait_to_finish()
+				p.thread = null
+			var until := Time.get_ticks_usec() + int([3000, 4000, 5000, 6000][level] if Tunnels.away(player.position) > 14.0 else 14000)
+			while Time.get_ticks_usec() < until:
+				if p.area.finish_some(mats, _sign_font(), [70.0, 110.0, 0.0, 0.0][level]):
+					_plans.erase(other)
+					_store(p.area)
+					break
+	if mode == "play" and Tunnels.owner(player.position) == other:
+		if _keep.has(other):
+			_change_quarter(other)
+		else:                                               # (she was faster than the machine: the old way, behind a black screen)
+			_go_area(other, "", true)
+
+func _change_quarter(id: String) -> void:
+	var v := _vel
+	_load_area(id)
+	_vel = v
+	player.position.y = area.ground(player.position)
+	_update_sky(true)
+	act2.arrive()
+	_on_area_ready()
+	save_game()
+
+func _store(a: Area) -> void:
+	_keep[a.id] = a
+	_keep_order.append(a.id)
+	while _keep_order.size() > [1, 2, 3, 4][level]:
+		var old: String = _keep_order.pop_front()
+		_keep[old].free()
+		_keep.erase(old)
 
 func _load_area(id: String) -> void:
 	for n in _npcs:
@@ -537,14 +600,12 @@ func _load_area(id: String) -> void:
 	extras.clear()
 	act2.clear()
 	if area != null and area.id != id:
+		var next := _take_plan(id)
 		remove_child(area)
-		_keep[area.id] = area
-		_keep_order.append(area.id)
-		while _keep_order.size() > [1, 2, 3, 4][level]:
-			var old: String = _keep_order.pop_front()
-			_keep[old].free()
-			_keep.erase(old)
-	if area == null or area.id != id:
+		_store(area)
+		area = next
+		add_child(area)
+	elif area == null:
 		area = _take_plan(id)
 		add_child(area)
 	engine.area = id
@@ -928,6 +989,7 @@ func _process(delta: float) -> void:
 	act2.tick(delta)
 	_tick_storm(delta)
 	_tick_visuals(delta)
+	_tick_ways()
 
 ## The story's night: on the night road, and from the house in the vines on, time does not pass by itself (the scenes
 ## say how late it is), so dawn cannot come and burn you while you read or wait. Once the story lets her go where she
@@ -2224,7 +2286,7 @@ func _tick_transition(delta: float) -> void:
 					hud.loading = minf(1.0, hud.loading + delta * 2.0)
 				return
 			_load_area(_tr_area)
-			var q: Array = area.spawns[_tr_spawn]
+			var q: Array = area.spawns.get(_tr_spawn, [player.position, player.yaw])      # ("" = where she stands: in the covered way)
 			player.put(Vector3(q[0].x, area.ground(q[0]) + (0.0 if area.low < 0.0 else q[0].y), q[0].z), q[1])
 			engine.pos = Vector2(player.position.x, player.position.z)
 			engine.below = area.below(player.position)
@@ -2389,7 +2451,7 @@ func _plan_ahead() -> void:
 	var next: String = {"house": "street", "street": "bar" if engine.mission == "go_bar" else "house", "harbor": "cigar_shop"}.get(area.id, "")
 	if act2.next_place() != "":
 		next = act2.next_place()
-	if next != "" and not _keep.has(next):
+	if next != "" and not _keep.has(next) and not (next in OUTDOOR and not _plans.is_empty()):
 		_begin_load(next)
 
 # ---------------------------------------------------------------- the alley: B unlocks

@@ -93,6 +93,9 @@
     "talk_m": 1.9,
     "reach_s": 0.55
   },
+  "world": {
+    "ahead_m": 45.0
+  },
   "npc": {
     "walk_speed": 1.15,
     "stare_range_m": 9.0,

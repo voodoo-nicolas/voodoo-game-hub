@@ -41,6 +41,10 @@ func roams() -> bool:
 func time_runs() -> bool:
 	return roams() or mission() == "home_sun"
 
+## Are the covered ways to the new quarter open? (while the story leads her by the hand their gates are shut)
+func ways_open() -> bool:
+	return roams()
+
 func clear() -> void:
 	super()
 	city.clear()
