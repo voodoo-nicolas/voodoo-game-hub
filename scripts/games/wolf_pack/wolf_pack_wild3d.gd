@@ -30,6 +30,14 @@ var _flame: MeshInstance3D
 var _fire_light: OmniLight3D
 var _wheels: Array = []
 var _beams: Array = []         # the lighthouse's lamp (2026-12-28): [turning Node3D, the two beams' material, OmniLight3D]
+# Gulls (2026-12-28, the third look pass): a loose flock wheels over the waterline nearest the wolf while it is
+# down by the sea, and drifts off upward when it goes inland. [node, angle, radius m, height m, speed, own number]
+var _gulls: Array = []
+var _gull_c := Vector3.ZERO
+var _gull_want := Vector3.ZERO
+var _gull_show := false
+var _gull_on := 0.0
+var _gull_t := 0.0
 var _smoke: Array = []
 var _flash: MeshInstance3D
 var _lamps: Array = []          # world spots with lit windows or a fire at night: moths gather there
@@ -171,6 +179,18 @@ func rebuild(t) -> void:
 	_things_den.clear()
 	_wheels.clear()
 	_beams.clear()
+	for g in _gulls:
+		if is_instance_valid(g[0]):
+			(g[0] as Node3D).queue_free()
+	_gulls.clear()
+	_gull_on = 0.0
+	_gull_show = false
+	_gull_t = 0.0
+	if "shore_rows" in t and int(t.shore_rows) > 0:
+		for i in 7:
+			var gn: Node3D = _bird("dfe3e8", "f8f8f5", 1.15)   # ("aab2be" read as crows against the sky)
+			gn.visible = false
+			_gulls.append([gn, float(i) * 0.9, 7.0 + 2.6 * float(i), 8.0 + fmod(float(i) * 3.7, 8.0), (0.26 + 0.03 * float(i % 3)) * (1.0 if i % 3 != 1 else -1.0), float(i)])
 	_smoke.clear()
 	for a in _amb:
 		if is_instance_valid(a.n):
@@ -816,6 +836,7 @@ func sync(delta: float) -> void:
 		(bq[0] as Node3D).visible = ba > 0.004
 		(bq[2] as OmniLight3D).light_energy = ba * 30.0
 		(bq[2] as OmniLight3D).visible = ba > 0.004
+	_tick_gulls(delta, e)
 	var fire_on: bool = e.clock > 0.58 or e.clock < 0.05
 	if _flame != null:
 		_flame.visible = fire_on
@@ -879,6 +900,49 @@ func sync(delta: float) -> void:
 	_weather(delta)
 
 ## Hides an animal or a person that is out of sight and stops its animation; wakes it when it is back. True = out.
+func _tick_gulls(delta: float, e) -> void:
+	if _gulls.is_empty():
+		return
+	var t = e.terrain
+	_gull_t -= delta
+	if _gull_t <= 0.0:
+		_gull_t = 1.5
+		# The waterline straight south (or north) of the wolf, at most 100 m off: they wheel over that.
+		var hp: Vector2 = e.hero.p
+		_gull_show = false
+		if hp.y > (float(t.shore_y0) + 0.3 * float(t.shore_rows)) * float(t.CELL) and not world.is_dark():
+			var wet0: bool = float(t.coast_at(hp)) > -0.01
+			var q := hp
+			for k in 32:
+				if (float(t.coast_at(q)) > -0.01) != wet0:
+					_gull_show = true
+					break
+				q.y += -200.0 if wet0 else 200.0
+				if q.y < 0.0 or q.y > float(t.world.y):
+					break
+			if _gull_show:
+				_gull_want = world.to3(q, 0.0)
+				if _gull_on <= 0.0:
+					_gull_c = _gull_want
+	_gull_on = move_toward(_gull_on, 1.0 if _gull_show else 0.0, delta * 0.4)
+	_gull_c = _gull_c.lerp(_gull_want, minf(1.0, delta * 0.3))
+	for g in _gulls:
+		var n: Node3D = g[0]
+		n.visible = _gull_on > 0.01
+		if not n.visible:
+			continue
+		var sp: float = g[4]
+		g[1] = float(g[1]) + delta * sp
+		var a: float = g[1]
+		var own: float = g[5]
+		var r: float = float(g[2]) * (1.0 + 0.25 * sin(a * 0.37 + own))
+		n.position = _gull_c + Vector3(cos(a) * r, float(g[3]) + 1.8 * sin(a * 0.6 + own) + (1.0 - _gull_on) * 30.0, sin(a) * r * 0.7)
+		n.rotation.y = atan2(-sin(a) * signf(sp), cos(a) * 0.7 * signf(sp))
+		n.rotation.z = 0.3 * signf(sp)   # banked into its turn
+		# Mostly gliding on stiff wings, a few slow beats now and then.
+		var glide: float = smoothstep(0.1, 0.5, sin(_t * 0.5 + own * 2.1))
+		_flap(n, lerpf(sin(_t * 5.0 + own * 1.7) * 0.5, 0.14, glide))
+
 func _out_of_sight(n: Node3D, out: bool) -> bool:
 	if out != bool(n.get_meta("far", false)):
 		n.set_meta("far", out)

@@ -1703,7 +1703,10 @@ func _goal_text() -> Array:
 	var out: Array = []
 	var od: Dictionary = engine.current_order()
 	if od.has("text"):
-		out.append(tr(od.text))
+		# out.append(tr(od.text))
+		# 2026-12-28: a stage that asks for several of a thing shows how many are done ("... (2/3)").
+		var pg: Array = engine.order_progress() if engine.has_method("order_progress") else []
+		out.append(tr(od.text) + ((" (%d/%d)" % [int(pg[0]), int(pg[1])]) if pg.size() == 2 else ""))
 		_den_goal(out)
 		return out
 	if engine.free:

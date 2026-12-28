@@ -315,6 +315,18 @@ func _initialize() -> void:
 	w3.from_dict(fsv)
 	check(w3.task_id == "t_find" or true, "save: the task is kept")   # (the task's own data is not in D.WORLD_TASKS; the count is what is checked)
 	check(w3.order_find0 == w.order_find0, "save: 'found when the stage began' comes back as saved (%d, %d)" % [w3.order_find0, w.order_find0])
+	# what the screen shows of a counted stage
+	w.set_task({"id": "t_pg", "orders": [{"k": "find", "n": 3, "text": ""}, {"k": "summit", "text": ""}]})
+	w.step(0.05, {})
+	check(w.order_progress() == [0, 3], "progress: none of three yet (%s)" % str(w.order_progress()))
+	w.hero.p = w.order_marker()
+	w.step(0.05, {})
+	check(w.order_progress() == [1, 3], "progress: one of three (%s)" % str(w.order_progress()))
+	for q in 2:
+		w.hero.p = w.order_marker()
+		w.step(0.05, {})
+	w.step(0.05, {})
+	check(w.order_i == 1 and w.order_progress().is_empty(), "progress: a stage with nothing to count shows none")
 	w.set_task({"id": "t_spot", "orders": [{"k": "spotsp", "sp": "moose", "text": ""}, {"k": "places", "more": 2, "text": ""}, {"k": "sleep", "text": ""}]})
 	w.step(0.05, {})
 	check(w.order_i == 0, "spot a kind: not done before one is seen")

@@ -2541,6 +2541,64 @@ func _orders(delta: float, ev: Array) -> void:
 			return
 		_begin_order(ev)
 
+## How far a counted stage has got, for the screen (2026-12-28): [have, need]; [] for a stage with nothing to
+## count or only one of it. The same sums as _orders above.
+func order_progress() -> Array:
+	var o: Dictionary = current_order()
+	if o.is_empty():
+		return []
+	var need: int = int(o.get("n", 1))
+	var have := 0
+	match str(o.k):
+		"bite":
+			have = (int(kills_by.get(o.sp, 0)) if o.has("sp") else kills) - order_kills0
+		"find":
+			have = finds_got() - order_find0
+		"berries":
+			have = berries_eaten - order_berry0
+		"fish":
+			have = fish_caught - order_fish0
+		"rivals":
+			have = driven_off - order_off0
+		"denthing":
+			have = (wild.things_home - order_thing0) if wild != null else 0
+		"bear":
+			have = (wild.bears_off - order_bear0) if wild != null else 0
+		"plant":
+			have = plants_eaten - order_plant0
+		"spring":
+			have = springs_drunk - order_spring0
+		"mark":
+			if o.has("more"):
+				need = mini(int(o.more), posts.size() - order_mark0)
+				have = marked_count() - order_mark0
+			else:
+				need = mini(need, posts.size())
+				have = marked_count()
+		"markin":
+			var rgk: Dictionary = region(str(o.get("region", "")))
+			var all_m := 0
+			for po in posts:
+				if rgk.is_empty() or (rgk.rect as Rect2).has_point(po.p):
+					all_m += 1
+					if po.marked:
+						have += 1
+			need = mini(need, all_m)
+		"places":
+			need = mini(int(o.get("more", 1)), places.size() - order_place0)
+			have = places_found() - order_place0
+		"spot":
+			if o.has("more"):
+				need = int(o.more)
+				have = spotted.size() - order_spot0
+			else:
+				have = spotted.size()
+		_:
+			return []
+	if need <= 1:
+		return []
+	return [clampi(have, 0, need), need]
+
 ## A herd comes to count as "found" once the hero is within sight (a blizzard shrinks the sight).
 func _spot_check(ev: Array) -> void:
 	if hero.down_t > 0.0:
