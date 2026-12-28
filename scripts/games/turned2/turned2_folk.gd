@@ -345,6 +345,11 @@ func clear() -> void:
 func mine(id: String) -> bool:
 	return on() and (id in OUTDOOR or Data.ROOMS.has(id) or Data.PLACES.has(id))
 
+## The front door of the place she is in ("" = none).
+func door_here() -> String:
+	var id: String = world.area.id
+	return Data.ROOMS[id][0] if Data.ROOMS.has(id) else (str(world.engine.visit) if Data.PLACES.has(id) else "")
+
 ## A place has been built: its doors, and those who are in it.
 func fill() -> void:
 	var id: String = world.area.id
@@ -1040,15 +1045,20 @@ func _knock(door: String) -> void:
 	if not (b[0] as Array).is_empty():
 		_go_in(door)
 	elif not (b[1] as Array).is_empty():
-		_say("sH_4")
+		if world.engine.path == "embrace" and has("in:" + door) and (b[1] as Array).any(func(p): return Data.PEOPLE[p].get("bite", false)):
+			_say("sH_28")                                      # (she has been let in here once: nothing is said about the other doors)
+			world._after(1.8, _go_in.bind(door))
+		else:
+			_say("sH_4")
 	elif (b[2] as Array).is_empty():
-		_say("sH_6")
+		_say("sH_30" if Data.PEOPLE.keys().any(func(p): return Data.PEOPLE[p].h == door and has("dead:" + p)) else "sH_6")
 	else:
 		var st := state(b[2][0])
 		_say("sH_5" if st.do == "way" or (st.at as String).begins_with("walk:") else ("sH_7" if (st.at as String).begins_with("church:") else "sH_3"))
 
 func _go_in(door: String) -> void:
 	world.engine.visit = door
+	world.engine.set_flag("in:" + door)
 	TSfx.play(world, "door", -5.0)
 	world._go_area(Data.HOMES[door], "from_street", true)
 
@@ -1105,7 +1115,16 @@ func _closing() -> void:
 	if _shown_out or world.mode != "play":
 		return
 	var id: String = world.area.id
-	if id in ["hunter_home", "vampires", "research", "sanatorium"]:
+	var fight: bool = world.engine.path == "fight"
+	var h: float = now_h()
+	if id == "sanatorium" or id == "hunter_home" and fight or id in ["vampires", "research"] and not fight:
+		return
+	var late := {"vampires": h >= 18.5 or h < 6.5, "research": h >= 20.0 or h < 6.0, "hunter_home": h >= 4.2 and h < 20.5}
+	if late.has(id):                                           # in a house where she must not be found: her own good sense sends her out
+		if late[id]:
+			_shown_out = true
+			_say({"vampires": "sH_26", "research": "sH_27", "hunter_home": "sH_29"}[id])
+			world._after(4.0, _see_out.bind(str(id) + str(world.engine.visit)))
 		return
 	if Data.ROOMS.has(id):
 		if opened(id):
@@ -1160,6 +1179,11 @@ func talk(n) -> bool:
 	else:
 		var at: String = (st.at as String).get_slice(":", 1)
 		key = "pew_%d" % (hash(pid) % 3) if at.begins_with("pew") else ("queue" if world.area.id == "bakery" and at != "p0" else "w_" + pid)
+	if world.area.id in OUTDOOR and somebody_died():
+		if id_of(pid) in ["paper_boy", "newspaper"] and st.do == "at":
+			key = "paper_dead"
+		elif key.begins_with("way_") and (hash(pid) + world.clock.day) % 3 == 0:
+			key = "way_dead"
 	match key:
 		"w_bench_man":
 			if st.at != "@bench_mill":
@@ -1178,6 +1202,10 @@ func talk(n) -> bool:
 	city._lines = []
 	world.hud.say(Text.NPC_LINES[key]["all"], "speech", Text.SPEAKERS.get(pid, Text.SPEAKERS.get(id_of(pid), "")))
 	return true
+
+## Has somebody been found in the last two days? (turned2_bite.gd)
+func somebody_died() -> bool:
+	return has("dead_on:%d" % world.clock.day) or has("dead_on:%d" % (world.clock.day - 1))
 
 func _on_the_way(pid: String, st: Dictionary) -> String:
 	var to: String = st.to

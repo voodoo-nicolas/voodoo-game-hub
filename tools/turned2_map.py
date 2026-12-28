@@ -2,7 +2,7 @@
 
     python tools/turned2_map.py [--keep] [--sheet out.jpg]
 
-Run it again whenever houses or streets of the street / the market or the harbour change. 1. tools/turned2_light_dump.gd (headless
+Run it again whenever houses or streets of the street / the market, the new quarter or the harbour change. 1. tools/turned2_light_dump.gd (headless
 Godot) writes the triangles, 2. every triangle is drawn from above, the high ones over the low ones, 3. the heights and surfaces are
 turned into an engraving: ink lines, hatched roofs, water lines along the quays, a thin wash of colour. The page of the notebook is
 multiplied with it (white = nothing). There are no words in it: turned2_map.gd writes them over it, in the player's language.
@@ -24,10 +24,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 TMP = os.path.join(tempfile.gettempdir(), "turned2_map")
 OUT = os.path.join(ROOT, "games", "turned2", "tex", "map.webp")
-SIZE = (2048, 1344)
-# place: metres x0, z0, x1, z1 -> pixels x, y of the corner; the same scale for both
-SCALE = 10.6
-FRAMES = {"street": ((-61.0, -33.0, 130.0, 54.0), (12, 12)), "harbor": ((-8.0, -13.5, 108.0, 20.5), (12, 970))}
+SIZE = (2048, 1476)
+# place: metres x0, z0, x1, z1 -> pixels x, y of the corner, pixels to the metre. "street" also holds the new quarter ("works"),
+# which has the same metres; the harbour is an inset, smaller, in the corner where there is no city
+FRAMES = {"street": ((-61.0, -33.0, 130.0, 104.0), (12, 12), 10.6), "harbor": ((-8.0, -13.5, 108.0, 20.5), (12, 1253), 6.2)}
+EMPTY = (-61.0, 58.5, 5.0, 104.0)             # metres of "street": the harbour, the compass rose and what the marks mean lie here
+MIDDLE_EAST = 104.95                         # turned2_tunnels.gd middle(EAST).x
 COBBLE, FLAG, DIRT, GRASS, GRAVEL = 0, 1, 16, 17, 27
 rng = np.random.default_rng(1888)
 
@@ -116,12 +118,24 @@ def lines(shape, pitch, angle, width, bend):
     return np.clip(width - d + 0.5, 0, 1)
 
 
+def both(box, m):
+    """The old city and the new quarter on one sheet: every pixel from the place it belongs to (Tunnels.side)."""
+    a, b = above("street", box, m), above("works", box, m)
+    zz, xx = np.mgrid[0 : a[0].shape[0], 0 : a[0].shape[1]].astype("f4")
+    x, z = xx / m + box[0], zz / m + box[1]
+    new = np.where(x < 60.0, (z > 69.5) | (z > 57.0) & (x > 6.5), (z > 33.4) | (z > 28.5) & (x < MIDDLE_EAST))
+    out = [np.where(new, q, p) for p, q in zip(a, b)]
+    hole = (x < EMPTY[2]) & (z > EMPTY[1])
+    out[0][hole], out[1][hole], out[2][hole] = 0.0, 254, 8            # (nothing at all, not even roofs behind roofs)
+    return out
+
+
 def engrave(y, lay, kind, m):
     """m = pixels to the metre. Gives ink 0..1 and a wash (rgb factors)."""
     sh = y.shape
     leaf = opened(kind == 1, 1) & (y > 1.6)
     ground = nd.uniform_filter((y < 2.0).astype("f4"), 5) > 0.5
-    house = ~ground & ~leaf & (kind != 4)
+    house = ~ground & ~leaf & (kind != 4) & (kind != 8)
     house = opened(house, round(0.35 * m))
     house = closed(house, round(0.25 * m))
     water = opened(kind == 4, 2) & ~house
@@ -272,7 +286,7 @@ def engrave(y, lay, kind, m):
     ink = ink * (1 - mk) + np.asarray(tree, "f4") / 255
     wash = np.where((mk > 0.5)[..., None], np.array([0.80, 0.88, 0.66]), wash)
     # the paving: a few stones here and there, so that a street is not empty paper; lower walls and railings as lines
-    street = ground & ~grass & ~water & ~none & (mk < 0.5) & (y > -0.4)
+    street = ground & ~grass & ~water & ~none & (mk < 0.5) & (y > -0.4) & (kind != 8)
     dots = nd.gaussian_filter((rng.random(sh) > 1 - 1.1 / (m * m)).astype("f4"), 0.075 * m)
     ink = np.maximum(ink, street * np.clip(dots / max(1e-6, dots.max()) * 1.1, 0, 0.42))
     low = np.where(ground & ~water, y, 0)
@@ -312,7 +326,7 @@ def draw(job):
         q = np.load(kept)
         y, lay, kind = q["y"], q["lay"], q["kind"]
     else:
-        y, lay, kind = above(place, box, m)
+        y, lay, kind = both(box, m) if place == "street" else above(place, box, m)
         np.savez(kept, y=y, lay=lay, kind=kind, box=np.array([*box, m]))
     ink, wash = engrave(y, lay, kind, m)
     h, w = ink.shape
@@ -334,20 +348,21 @@ def main():
     if not a.keep:
         import hub
 
-        code, out = hub.run_godot("--script", "res://tools/turned2_light_dump.gd", "--", TMP, *FRAMES, timeout=600)
+        code, out = hub.run_godot("--script", "res://tools/turned2_light_dump.gd", "--", TMP, *FRAMES, "works", timeout=600)
         if code:
             sys.exit(out)
     ss = 2
     big = np.full((SIZE[1] * ss, SIZE[0] * ss, 3), 255, "u1")
     t0 = time.time()
     with ProcessPoolExecutor(2) as pool:
-        done = pool.map(draw, [(p, f[0], SCALE * ss, a.keep) for p, f in FRAMES.items()])
-        for (place, (box, at)), q in zip(FRAMES.items(), done):
-            big[at[1] * ss : at[1] * ss + q.shape[0], at[0] * ss : at[0] * ss + q.shape[1]] = q
+        done = pool.map(draw, [(p, f[0], f[2] * ss, a.keep) for p, f in FRAMES.items()])
+        for (place, (box, at, _s)), q in zip(FRAMES.items(), done):
+            to = big[at[1] * ss : at[1] * ss + q.shape[0], at[0] * ss : at[0] * ss + q.shape[1]]
+            to[:] = np.minimum(to, q)
             print(place, q.shape[1] // ss, "x", q.shape[0] // ss, "at", at, round(time.time() - t0), "s")
     im = Image.fromarray(big)
     dr = ImageDraw.Draw(im)
-    rose(dr, (1878 * ss, 1168 * ss), 126 * ss)
+    rose(dr, (122 * ss, 1106 * ss), 96 * ss)
     im = im.resize(SIZE, Image.LANCZOS)
     im.save(OUT, "webp", quality=88, method=4)
     print(OUT, os.path.getsize(OUT) // 1024, "KB")

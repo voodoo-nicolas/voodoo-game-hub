@@ -9,27 +9,34 @@ extends Control
 const Text = preload("res://scripts/games/turned2/turned2_text.gd")
 const City = preload("res://scripts/games/turned2/turned2_city.gd")
 const PIC := "res://games/turned2/tex/map.webp"
-const SHEET := Vector2(2048, 1344)
-const SCALE := 10.6                                   # pixels of the sheet to the metre (these three are the numbers of turned2_map.py)
-const FRAMES := {"street": [Vector2(-61.0, -33.0), Vector2(12, 12)], "harbor": [Vector2(-8.0, -13.5), Vector2(12, 970)]}
-const ROSE := Rect2(1700, 990, 336, 336)
+const SHEET := Vector2(2048, 1476)
+## Place -> [metres of its corner, pixels of its corner, pixels to the metre]: the numbers of turned2_map.py. The new quarter lies in
+## the same metres as the old streets; the harbor is an inset.
+const FRAMES := {"street": [Vector2(-61.0, -33.0), Vector2(12, 12), 10.6], "works": [Vector2(-61.0, -33.0), Vector2(12, 12), 10.6], "harbor": [Vector2(-8.0, -13.5), Vector2(12, 1253), 6.2]}
+const KEY := Rect2(250, 1022, 452, 216)               # beside the compass rose: what the marks mean
 ## Quarter -> [place, Rect2 in metres, where its name stands (metres)].
 const QUARTERS := {
 	"market": ["street", Rect2(-63, 2, 59.5, 54), Vector2(-25.0, 36.5)],
 	"park": ["street", Rect2(30.0, 7.4, 21.0, 36), Vector2(41.0, 40.4)],
 	"yard": ["street", Rect2(108.2, -21.5, 18.0, 9.2), Vector2(116.5, -10.6)],
 	"street": ["street", Rect2(-4.0, -22.0, 130.0, 60.0), Vector2(28.0, 0.3)],
+	"works": ["works", Rect2(58.6, 31.5, 70.0, 74.0), Vector2(86.0, 62.0)],
 	"harbor": ["harbor", Rect2(-8, -13.5, 116, 34), Vector2(50.0, -0.6)],
 }
+## The other half of the new quarter: Mill Street.
+const MILL := Rect2(4.6, 61.6, 55.4, 44.0)
 ## Houses with a name: id -> [place, metres, needs this to be known].
 const HOUSES := {
 	"home": ["street", Vector2(8.2, -8.6), "street"], "bar": ["street", Vector2(57.2, -8.6), "bar"], "bakery": ["street", Vector2(27.6, -8.6), "bakery"],
 	"apothecary": ["street", Vector2(46.8, -8.6), "apothecary"], "church": ["street", Vector2(110.0, -23.0), "church"], "greenhouse": ["street", Vector2(41.4, 29.0), "greenhouse"],
 	"tower": ["street", Vector2(-42.6, 25.4), "market"], "theatre": ["street", Vector2(-54.0, 34.0), "market"], "hall": ["street", Vector2(-25.0, 26.2), "market"],
 	"cigar_shop": ["harbor", Vector2(89.5, -9.4), "cigar_shop"],
+	"library": ["works", Vector2(72.0, 36.6), "works"], "institute": ["works", Vector2(82.6, 78.0), "works"], "sanatorium": ["works", Vector2(112.6, 57.4), "works"],
+	"mill": ["works", Vector2(39.0, 69.6), "works"], "foundry": ["works", Vector2(14.0, 97.2), "works"], "match": ["works", Vector2(44.4, 92.0), "works"],
 }
 ## Where a room is: she stands at its door on the map.
-const IN := {"house": "home", "bar": "bar", "bakery": "bakery", "apothecary": "apothecary", "church": "church", "greenhouse": "greenhouse", "cigar_shop": "cigar_shop"}
+const IN := {"house": "home", "bar": "bar", "bakery": "bakery", "apothecary": "apothecary", "church": "church", "greenhouse": "greenhouse", "cigar_shop": "cigar_shop",
+	"library": "library", "institute": "institute", "sanatorium": "sanatorium", "mill": "mill"}
 ## Where the story goes on, when she is indoors and the place she is in cannot say it: goal -> a house (HOUSES) or [place, metres].
 const GOAL_AT := {
 	"go_bar": "bar", "go_home": "home", "see_coat": "home", "home_list": "home", "home_fed": "home", "lock_door": "home", "knock": "home", "knock3": "home", "dose3": "home",
@@ -45,13 +52,13 @@ const GOLD := Color("d9a02c")
 const SILVER := Color("6f8595")
 const SHADER := """shader_type canvas_item;
 render_mode blend_mul, unshaded;
-uniform vec4 box[5];
-uniform float veil[5];
+uniform vec4 box[8];
+uniform float veil[8];
 uniform float px = 0.002;
 void fragment() {
 	vec3 c = texture(TEXTURE, UV).rgb;
 	float v = 0.0;
-	for (int i = 0; i < 5; i++) {
+	for (int i = 0; i < 8; i++) {
 		vec2 a = smoothstep(vec2(-0.004), vec2(0.008), UV - box[i].xy) * smoothstep(vec2(-0.004), vec2(0.008), box[i].zw - UV);
 		v = max(v, a.x * a.y * veil[i]);
 	}
@@ -107,13 +114,14 @@ func open() -> void:
 	for q in QUARTERS:
 		if q == "street":
 			continue
-		var r: Rect2 = QUARTERS[q][1]
-		var a := sheet(QUARTERS[q][0], r.position) / SHEET
-		var b := sheet(QUARTERS[q][0], r.end) / SHEET
-		boxes.append(Vector4(a.x, a.y, b.x, b.y))
-		veil.append(0.0 if known(q) else 0.80)
-	boxes.append(Vector4())
-	veil.append(0.0)
+		for r in [QUARTERS[q][1], MILL] if q == "works" else [QUARTERS[q][1]]:
+			var a := sheet(QUARTERS[q][0], r.position) / SHEET
+			var b := sheet(QUARTERS[q][0], r.end) / SHEET
+			boxes.append(Vector4(a.x, a.y, b.x, b.y))
+			veil.append(0.0 if known(q) else 0.80)
+	while boxes.size() < 8:
+		boxes.append(Vector4())
+		veil.append(0.0)
 	_mat.set_shader_parameter("box", boxes)
 	_mat.set_shader_parameter("veil", veil)
 	_fresh()
@@ -127,7 +135,7 @@ func _fresh() -> void:
 
 ## Metres of a place -> pixels of the sheet.
 static func sheet(place: String, p: Vector2) -> Vector2:
-	return (p - (FRAMES[place][0] as Vector2)) * SCALE + (FRAMES[place][1] as Vector2)
+	return (p - (FRAMES[place][0] as Vector2)) * float(FRAMES[place][2]) + (FRAMES[place][1] as Vector2)
 
 func _fit() -> float:
 	return minf(size.x / SHEET.x, size.y / SHEET.y)
@@ -164,6 +172,11 @@ func her() -> Array:
 		return [id, Vector2(w.player.position.x, w.player.position.z)]
 	if IN.has(id):
 		return [HOUSES[IN[id]][0], HOUSES[IN[id]][1]]
+	var f = w.act2.city.folk if w.act2 != null else null
+	if f != null and f.mine(id):                                 # in somebody's home, or a place that has no name on the map
+		var door: String = f.door_here()
+		if f.house_in(door) != "":
+			return [f.house_in(door), f.node_at(door)]
 	return ["", Vector2.ZERO]
 
 # ---------------------------------------------------------------- hands
@@ -286,7 +299,7 @@ func _draw_over() -> void:
 	var city = w.act2.city if w.act2 != null else null
 	var sides: Array = city.on_map() if city != null else []
 	var goals: Array = []
-	if FRAMES.has(w.area.id):
+	if FRAMES.has(w.area.id) and w.area.id != "works":
 		for p in w.goal_points():
 			goals.append(_on_page(sheet(w.area.id, Vector2(p.x, p.z))))
 	if goals.is_empty() and GOAL_AT.has(hud.engine.mission):
@@ -303,18 +316,20 @@ func _draw_over() -> void:
 		if known(_quarter(q[0], q[1])):
 			_taken.append(Rect2(_on_page(sheet(q[0], q[1])) - Vector2.ONE * 8 * k, Vector2.ONE * 16 * k))
 	# the quarters, and what she has found in them
-	for q in ["street", "harbor", "market", "park", "yard"]:
+	for q in ["street", "works", "market", "harbor", "park", "yard"]:
 		if not known(q) or q in ["park", "yard"] and zoom < 1.5:
 			continue
 		var s: String = w.tr(Text.MAP[q])
-		var big = q in ["street", "harbor", "market"]
+		var big = q in ["street", "harbor", "market", "works"]
 		var p := _on_page(sheet(QUARTERS[q][0], QUARTERS[q][2]))
+		if not Rect2(Vector2.ZERO, size).has_point(p):             # (the map is near, and that quarter lies outside of it)
+			continue
 		if _write(s, p, title, hud._fs(21 if big else 17), INK, 4 * k, big, true) and city != null and city.finds_out():
 			var n: Vector2i = city.found_in(q)
 			if n.y > 0:
 				_write("%d / %d" % [n.x, n.y], p + Vector2(0, (20 if big else 17) * k * hud.text_scale), body, hud._fs(15), Color(INK, 0.80), 3 * k, big, true)
 	# the houses: those she needs first; what finds no room is there when the map is nearer
-	for id in ["home", "bar", "cigar_shop", "church", "bakery", "apothecary", "theatre", "tower", "greenhouse", "hall"]:
+	for id in ["home", "bar", "cigar_shop", "church", "bakery", "apothecary", "library", "mill", "sanatorium", "institute", "theatre", "tower", "greenhouse", "foundry", "match", "hall"]:
 		var q: Array = HOUSES[id]
 		if not known(q[2]):
 			continue
@@ -325,7 +340,9 @@ func _draw_over() -> void:
 		if not known(_quarter(q[0], q[1])):
 			continue
 		var p := _on_page(sheet(q[0], q[1]))
-		if q[2]:
+		if q[2] and not q[3]:                             # nobody there at this hour: only the shape of the mark
+			_over.draw_polyline(PackedVector2Array([p + Vector2(0, -7) * k, p + Vector2(7, 0) * k, p + Vector2(0, 7) * k, p + Vector2(-7, 0) * k, p + Vector2(0, -7) * k]), Color(INK, 0.55), 1.8 * k, true)
+		elif q[2]:
 			_mark(p, 6.0 * k, Color("c9d6de"))
 		else:
 			_over.draw_circle(p, 5.6 * k, Color(PAPER, 0.9))
@@ -350,8 +367,8 @@ func _draw_over() -> void:
 func _legend(w, body: Font, k: float, away: bool) -> void:
 	if zoom > 1.3:
 		return
-	var left := _on_page(Vector2(1262, 992))
-	var room := (ROSE.position.x - 1262) * _s() - 26 * k
+	var left := _on_page(KEY.position)
+	var room := KEY.size.x * _s() - 26 * k
 	var rows: Array = [["you", RED], ["goal", Color("f2c14e")]]
 	if away:
 		rows.pop_front()
@@ -361,7 +378,7 @@ func _legend(w, body: Font, k: float, away: bool) -> void:
 	for q in rows:                                       # (one size for all of them, and none wider than its place)
 		while fs > 8 and body.get_string_size(w.tr(Text.MAP[q[0]]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
 			fs -= 1
-	var step := minf(fs * 1.55, 330.0 * _s() / rows.size())
+	var step := minf(fs * 1.55, KEY.size.y * _s() / rows.size())
 	for i in rows.size():
 		var p := left + Vector2(8 * k, step * (i + 0.7))
 		if rows[i][1] == null:

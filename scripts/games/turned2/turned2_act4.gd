@@ -338,6 +338,11 @@ func tick(delta: float) -> void:
 		_say = []                                              # (he speaks into her thought: she stands before him)
 		world.hud.clear_caption()
 	super(delta)
+	if embrace() and roams() and world.mode == "play":         # she has to live of something: a day and a night, and half of it is gone
+		e.draining = T.f("bite.blood_per_hour") / City.Folk.HOUR
+		if e.blood < e.max_blood * 0.5 and not has("thirst_told") and not world.hud.caption_busy():
+			e.set_flag("thirst_told")
+			_say.append_array(["sH_420", "sH_421"])
 	city.tick(delta)
 	var look = world.look
 	look.clear_eyes = move_toward(look.clear_eyes, 1.0 if "lucia" in e.ingredients else 0.0, delta * 0.35)
@@ -378,6 +383,12 @@ func hidden(iid: String) -> bool:
 	if iid == "park_gate" and part3():
 		return true
 	return super(iid)
+
+## The thirst on the screen: also when it is a long time since the last one.
+func want() -> float:
+	if embrace() and roams() and world.mode == "play" and world.engine.blood < world.engine.max_blood * 0.3:
+		return 0.45 * (1.0 - world.engine.blood / (world.engine.max_blood * 0.3))
+	return super()
 
 func verb_for(iid: String) -> String:
 	if part3():

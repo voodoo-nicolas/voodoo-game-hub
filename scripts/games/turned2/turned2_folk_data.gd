@@ -100,7 +100,7 @@ const PEOPLE := {
 	"constable_w": {"f": "constable", "l": [Color(0.52, 0.30, 0.12), 0.98, Color(1.0, 1.0, 1.0)], "id": "constable", "h": "hs_f2", "w": [[8.0, 20.0, "walk:works_beat"]], "s": [[8.0, 20.0, "walk:works_beat"]], "z": [22.0, 6.0]},
 	"constable_wn": {"f": "constable", "l": [Color(0.66, 0.65, 0.62), 1.0, Color(0.92, 0.94, 1.0)], "id": "constable", "h": "hs_f2", "w": [[20.0, 32.0, "walk:works_beat"]], "s": [[20.0, 32.0, "walk:works_beat"]], "z": [9.0, 16.5]},
 	# ---- those who serve, those who are served, and the one who hunts them
-	"devotee": {"f": "washer", "l": [Color(0.10, 0.08, 0.07), 1.0, Color(0.44, 0.42, 0.48)], "h": "hs_devotees", "w": [[6.4, 20.0, "front:hs_vampires"]], "s": [[6.4, 20.0, "front:hs_vampires"]], "z": [21.5, 5.0]},
+	"devotee": {"f": "washer", "l": [Color(0.10, 0.08, 0.07), 1.0, Color(0.44, 0.42, 0.48)], "h": "hs_devotees", "w": [[6.4, 12.0, "front:hs_vampires"], [13.4, 20.0, "front:hs_vampires"]], "s": [[6.4, 12.0, "front:hs_vampires"], [13.4, 20.0, "front:hs_vampires"]], "z": [21.5, 5.0]},
 	"devotee_b": {"f": "gent", "l": [Color(0.54, 0.52, 0.50), 1.02, Color(0.56, 0.58, 0.66)], "h": "hs_devotees", "w": [[20.5, 29.0, "front:research"]], "s": [[20.5, 29.0, "front:research"]], "z": [7.0, 14.0]},
 	"devotee_c": {"f": "patron2", "l": [Color(0.34, 0.20, 0.10), 0.98, Color(0.50, 0.50, 0.56)], "h": "hs_f", "w": [[9.4, 18.5, "library:s3"]], "s": [[14.0, 17.0, "visit:hs_devotees"]], "z": [23.0, 7.0]},
 	"devotee_d": {"f": "maid", "l": [Color(0.52, 0.34, 0.16), 0.97, Color(0.62, 0.56, 0.66)], "h": "hs_f", "w": [[8.0, 17.0, "in:sh_tearoom"]], "s": [[14.0, 17.0, "visit:hs_devotees"]], "z": [22.0, 6.0]},

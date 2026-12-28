@@ -836,3 +836,56 @@ What the houses are called:
 - `H.342` *House:* The student's lodgings
 - `H.343` *House:* The colonel's house
 - `H.344` *House:* The dockers' house
+
+- `H.27` *The cellar where they do their research, by day on the hunter's road, when evening comes:* Steps on the cellar stairs. Somebody is early. Out, now.
+- `H.28` *A house at night on the road of the three, where she has been let in before:* They are asleep. I know which board creaks.
+- `H.29` *The hunter's house, on the road of the three, when it gets light:* It is getting light. He will be on his way home. Out, now.
+- `H.30` *The door of somebody who died of it:* A ribbon of black crepe on the knocker. Nobody lives here any more.
+
+### Things to look at in the new houses (test 5)
+
+- `H.400` *Library, the book on the stand:* A card says "Do not turn the page." Somebody has turned it, and turned it back. The crease gives it away.
+- `H.401` *Library, the stair:* Up to the gallery, and roped off. "Staff only." By the dust on the rope, the staff do not go either.
+- `H.402` *Institute, the board:* The same ring, drawn over and over. Six corners. In the last one it closes, and next to it stands: "At last."
+- `H.403` *Sanatorium, the card at a bed:* "Cannot bear the light. Cause: nerves. Treatment: curtains." Somebody has underlined the curtains.
+- `H.404` *Mill, a loom:* Somebody has tied a ribbon to this one, so that she finds her own again in the morning. They all look alike.
+- `H.405` *The hunter's wall:* The whole city, full of pins. Silver, garlic, a crossbow. And a book of names. I do not look for mine.
+- `H.406` *The hunter's house, the second bed:* Two beds. One has been slept in. The other has been made ever since, and the fold is still sharp.
+- `H.407` *The house of the three, the portraits:* Portraits. Every face has been scratched out. Only the names are left, on brass, and somebody polishes them.
+- `H.408` *The house of the three, the table:* A table for a whole family. A few of the chairs are used. On the others the dust is as thick as felt.
+- `H.409` *The research cellar, the tree:* A family tree, longer than the wall. One name is ringed in red. The ink has run, and I cannot make it out.
+- `H.410` *The research cellar, the glasses:* Blood in glass, row upon row, with dates on it. Most of it has gone brown. Whatever they are looking for, they have not found it yet.
+- `H.411` *The devotees' house, the letters:* The same letter, over and over, in the same hand, on good paper. The ones that failed lie on the floor.
+- `H.412` *The devotees' house, the picture:* A picture under a veil. Candles, a dish, a stool to kneel on. The dish has been filled this morning.
+
+### Feeding on strangers, on the road of the three (test 5)
+
+- `H.420` *She, when half her blood is gone:* The thirst again. It had only gone for a walk.
+- `H.421` *She, a moment later:* Somebody who walks alone. From behind, and nobody looking. God help me, I have begun to think like them.
+- `H.422` *She, as she begins:* Only a little. It is warm. It is so warm.
+- `H.423` *She, a few seconds later:* A heart. It knocks like somebody who wants to come in.
+- `H.424` *She, later still:* Slower now. That is enough. That is enough.
+- `H.425` *She, almost too late:* Stop. Stop!
+- `H.426` *She has let go in time:* I have let go. Still breathing. Still breathing.
+- `H.427` *She, a moment later:* Tomorrow it will have been a dizzy spell. Nobody believes a neck.
+- `H.428` **Whoever it was, coming round:** Forgive me, miss. I must have gone quite faint. Was I saying something?
+- `H.429` *She has not let go in time:* It is quiet. Nothing knocks any more.
+- `H.430` *She, a moment later:* Somewhere somebody will lay the table tonight, and wait.
+- `H.431` **Somebody who finds the body:** Good God. Here! Somebody! There is somebody lying here!
+- `H.432` **Somebody who has heard her behind them:** Is somebody there? Oh. You gave me a turn, miss.
+- `H.433` **Somebody who has seen it:** What are you doing there? Help! Constable!
+- `H.434` *She, seen:* They have seen my face. It will be a day before it blurs.
+- `H.435` **Constable:** You there! Stand still!
+- `H.436` *She has got away from him:* Nobody behind me any more. But they will go on looking.
+- `H.437` *She has been caught, and wakes up in her house:* A hand on my collar, a lantern in my face. I tore myself loose. It cost me blood, and hours I cannot account for.
+- `H.438` *Nobody looks for her any more:* The constables nod to me again. Faces do not keep for long in this city.
+- `H.439` **Somebody on the way, after a death:** Have you heard? Found by a wall, white as paper. I walk in the middle of the street now.
+- `H.440` **Paper boy, after a death:** Courier! White as paper by the wall! Doctors at a loss! Read it before dark!
+
+### The animals (test 5)
+
+- `H.441` *She has caught a rat:* I am not going to think about it. It was warm, and it was quick.
+- `H.442` *She strokes a dog:* He leans his whole weight on my hand.
+- `H.443` *A dog growls at her, on the road of the three:* He knows. They always know first.
+- `H.444` *She strokes a dog:* Cold nose, warm ears. Good dog.
+- `H.445` *She strokes a dog:* He looks at me as if I had bread. I expect he looks at everyone like that.

@@ -218,6 +218,44 @@ static func _samples(name: String) -> PackedFloat32Array:
 				var env := exp(-u * 16.0) * (1.0 if t < 0.34 else 0.0)
 				a[i] = (sin(ph) * 0.5 + rng.randf_range(-1.0, 1.0) * 0.25) * env
 			return a
+		"whistle":
+			# a constable's whistle, two notes at once, blown twice
+			var a := _buf(1.25)
+			var p1 := 0.0
+			var p2 := 0.0
+			var lp := 0.0
+			for i in a.size():
+				var t := float(i) / RATE
+				var u := t if t < 0.42 else t - 0.52
+				var ln := 0.40 if t < 0.42 else 0.70
+				var env := clampf(u * 40.0, 0.0, 1.0) * clampf((ln - u) * 18.0, 0.0, 1.0) if u > 0.0 else 0.0
+				var wob := 1.0 + 0.012 * sin(TAU * 31.0 * t)
+				p1 += TAU * 2080.0 * wob / RATE
+				p2 += TAU * 2390.0 * wob / RATE
+				lp += (rng.randf_range(-1.0, 1.0) - lp) * 0.6
+				a[i] = (sin(p1) * 0.24 + sin(p2) * 0.20 + lp * 0.07) * env * (0.72 + 0.28 * sin(TAU * 31.0 * t))
+			return a
+		"squeak":
+			var a := _buf(0.34)
+			var ph := 0.0
+			for i in a.size():
+				var t := float(i) / RATE
+				var u := fposmod(t, 0.115)
+				ph += TAU * (3300.0 + 1500.0 * sin(PI * u / 0.09)) / RATE
+				a[i] = sin(ph) * (sin(PI * clampf(u / 0.07, 0.0, 1.0))) * 0.22 * (1.0 if t < 0.30 else 0.0)
+			return a
+		"growl":
+			# low in the throat, with teeth
+			var a := _buf(1.1)
+			var ph := 0.0
+			var lp := 0.0
+			for i in a.size():
+				var t := float(i) / RATE
+				ph += TAU * (62.0 + 9.0 * sin(TAU * 1.6 * t)) / RATE
+				lp += (rng.randf_range(-1.0, 1.0) - lp) * 0.10
+				var saw := fposmod(ph / TAU, 1.0) * 2.0 - 1.0
+				a[i] = (saw * 0.30 + lp * 0.9) * (0.55 + 0.45 * sin(TAU * 27.0 * t)) * sin(PI * t / 1.1) * 0.62
+			return a
 		"death":
 			var a := _buf(1.2)
 			var ph := 0.0

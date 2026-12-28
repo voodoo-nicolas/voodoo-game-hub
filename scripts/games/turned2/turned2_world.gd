@@ -1054,6 +1054,7 @@ func _tick_visuals(delta: float) -> void:
 	hud.throb = _throb
 	hud.burn = _burn_amt
 	hud.clock_text = clock.hour_text()
+	hud.wanted = act2.chosen() and act2.city.bite.wanted()
 	hud.clock_sun = clock.intensity()
 	hud.clock_moon = clock.moon_level()
 	_update_sky()
@@ -1441,6 +1442,10 @@ func _nearest_interact() -> Dictionary:
 	# nothing to examine here: after the mirror's thoughts, A checks your pockets (once)
 	if best.is_empty() and engine.has_flag("thought") and not engine.has_flag("pockets") and area.indoor:
 		best = {"id": "pockets", "verb": "pockets"}
+	if best.has("npc") and act2.chosen():
+		var bite: String = act2.city.bite.verb(best.npc)            # from behind, on the other road (turned2_bite.gd)
+		if bite != "":
+			best["verb"] = bite
 	var other: String = act2.verb_for(best.get("id", ""))
 	if other != "":
 		best = best.duplicate()
@@ -1501,6 +1506,9 @@ func _touch(iid: String) -> void:
 func _interact(c: Dictionary) -> void:
 	var iid: String = c["id"]
 	if iid.begins_with("npc:"):
+		if str(c.get("verb", "")).begins_with("feed") and c["npc"].has_meta("pid"):
+			act2.city.bite.begin(c["npc"])
+			return
 		_talk(c["npc"])
 		return
 	halt()

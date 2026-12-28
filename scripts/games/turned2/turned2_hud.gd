@@ -46,6 +46,7 @@ var throb := 0.0
 var burn := 0.0
 var closeup := 0.0
 var clock_text := ""
+var wanted := false                  # the constables look for her: it stands beside the clock
 var clock_sun := 1.0
 var clock_moon := 0.0
 var menu_open := false
@@ -675,6 +676,11 @@ func _draw_corner(k: float, m: Vector4) -> void:
 	else:
 		_art.draw_circle(c, 7 * k, Color(THOUGHT, 0.35 + 0.55 * clock_moon))
 		_art.draw_circle(c + Vector2(3.5, -2) * k, 6 * k, Color(INK, 0.95))
+	if wanted:
+		var s := tr(Text.UI["wanted"])
+		var wf := _fs(18)
+		var ww := _title_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, wf).x
+		_text(_title_font, Vector2(c.x - 18 * k - ww, y + wf * 0.36), s, wf, Color(BLOOD.lightened(0.25), 0.70 + 0.30 * sin(_clock * 3.0)))
 
 ## Health and blood, as two thin lines under the mission, once the sun has begun to burn.
 func _draw_bars(k: float, m: Vector4) -> void:

@@ -21,12 +21,37 @@ var _t := 0.0
 var _said := 0
 var _beat := 0.0
 var _from := 0.0
+var victim = null             # somebody else than the man on the bench (turned2_bite.gd): their figure ...
+var _lines: Array = LINES
+var _over := Callable()       # ... who is told how it ended: true = they live
+var _side := Vector3.ZERO     # from the neck towards her
 
 func _init(p_world) -> void:
 	world = p_world
 
 func stop() -> void:
 	on = false
+	victim = null
+
+## A stranger: she stands behind them, or beside somebody who sleeps.
+func begin_on(n, lines: Array, over: Callable) -> void:
+	victim = n
+	_lines = lines
+	_over = over
+	var d: Vector3 = world.player.position - n.position
+	d.y = 0.0
+	d = d.normalized() if d.length() > 0.05 else -n.ahead()
+	_side = d.rotated(Vector3.UP, 0.75 if d.cross(n.ahead()).y > 0.0 else -0.75)      # over the shoulder that is nearer
+	begin()
+
+## Torn away before the end: somebody has come.
+func let_go() -> void:
+	on = false
+	victim = null
+	world.hud.a_label = ""
+	world.hud.clear_caption()
+	world.mode = "play"
+	world.rig.free_look()
 
 func begin() -> void:
 	on = true
@@ -51,6 +76,8 @@ func begin() -> void:
 	world.rig._shot = {"from": eye(), "to": neck(), "fov": T.f("feed.fov"), "t": 0.0, "push": 0.0, "fixed": true, "hide": true, "aim": _aim}
 
 func neck() -> Vector3:
+	if victim != null:
+		return victim.who.on_body("neck_01", Vector3(0, 1.482, 0.0)).lerp(victim.who.head(), 0.42) + _side * 0.055
 	var s = world.speaker("sleeper")
 	if s == null:
 		return world.area.spots["sleeper"][0] + Vector3(0, 1.1, 0)
@@ -60,6 +87,8 @@ func neck() -> Vector3:
 ## She bends down over his shoulder; the longer, the closer.
 func eye() -> Vector3:
 	var near := smoothstep(0.0, 1.2, _t) * 0.65 + 0.35 * k
+	if victim != null:
+		return neck() + (_side * 0.52 + Vector3(0, 0.27, 0)).lerp(_side * 0.23 + Vector3(0, 0.12, 0), near)
 	return neck() + Vector3(0.02, 0.30, 0.48).lerp(Vector3(0.10, 0.13, 0.21), near)
 
 func turn(d: Vector2) -> void:
@@ -99,8 +128,8 @@ func tick(dt: float) -> void:
 	v = at + (v - at).limit_length(T.f("feed.away_rad") * 1.45)
 	v.y = clampf(v.y, -1.4, 1.2)
 	world.engine.blood = lerpf(_from, world.engine.max_blood, smoothstep(0.0, 1.0, _t / T.f("feed.full_s")))
-	while _said < LINES.size() and _t > LINES[_said][1]:
-		world.hud.say(Text.DIALOGUE[LINES[_said][0]], "inner", "", 2.7)
+	while _said < _lines.size() and _t > _lines[_said][1]:
+		world.hud.say(Text.DIALOGUE[_lines[_said][0]], "inner", "", 2.7)
 		_said += 1
 	_beat -= dt
 	if _beat <= 0.0:                                       # it is his heart she hears: slower, and then a step is missing
@@ -128,5 +157,11 @@ func _end(scene: String) -> void:
 	world.hud.a_label = ""
 	world.hud.clear_caption()
 	world.mode = "play"
+	if victim != null:
+		victim = null
+		_lines = LINES
+		world.rig.free_look()
+		_over.call(scene == "fed_lives")
+		return
 	world.start_dialogue(scene)
 	world.save_game()                                      # which of the two it was stays

@@ -378,7 +378,7 @@ func _test_errands2() -> void:
 
 ## The pages, and that by day no moth is there; every find has words, a place, and a quarter on the map.
 func _test_finds2() -> void:
-	check(Text.PAGES.size() == 10 and Text.MOTHS.size() == 8 and Text.SOLDIERS.size() == 9 and City.all_finds() == 54, "ten pages, eight moths, nine soldiers: %d finds" % City.all_finds())
+	check(Text.PAGES.size() == 10 and Text.MOTHS.size() == 8 and Text.SOLDIERS.size() == 9 and City.all_finds() == 57, "ten pages, eight moths, nine soldiers: %d finds" % City.all_finds())
 	for q in [[Finds.PAGES, Text.PAGES, 9], [Finds.MOTHS, Text.MOTHS, 8], [Finds.SOLDIERS, Text.SOLDIERS, 9]]:
 		check(q[0].size() == q[2], "%d places for them" % q[0].size())
 		for k in q[0]:
@@ -425,10 +425,9 @@ func _test_map() -> void:
 		var r := RegEx.create_from_string(p).search(py)
 		return [] if r == null else Array(r.strings).slice(1).map(func(s): return float(s))
 	check(num.call("SIZE\\s*=\\s*\\((\\d+), ?(\\d+)\\)") == [MapView.SHEET.x, MapView.SHEET.y], "the sheet is as big as the picture's")
-	check(num.call("SCALE\\s*=\\s*([\\d.]+)") == [MapView.SCALE], "the scale is the picture's")
 	for f in MapView.FRAMES:
-		var q: Array = num.call("[\"']%s[\"']: ?\\(\\((-?[\\d.]+), ?(-?[\\d.]+), ?-?[\\d.]+, ?-?[\\d.]+\\), ?\\((\\d+), ?(\\d+)\\)\\)" % f)
-		check(q == [MapView.FRAMES[f][0].x, MapView.FRAMES[f][0].y, MapView.FRAMES[f][1].x, MapView.FRAMES[f][1].y], "%s lies where the picture has it (%s)" % [f, str(q)])
+		var q: Array = num.call("[\"']%s[\"']: ?\\(\\((-?[\\d.]+), ?(-?[\\d.]+), ?-?[\\d.]+, ?-?[\\d.]+\\), ?\\((\\d+), ?(\\d+)\\), ?([\\d.]+)\\)" % (f if f != "works" else "street"))
+		check(q == [MapView.FRAMES[f][0].x, MapView.FRAMES[f][0].y, MapView.FRAMES[f][1].x, MapView.FRAMES[f][1].y, MapView.FRAMES[f][2]], "%s lies where the picture has it (%s)" % [f, str(q)])
 	check(ResourceLoader.exists(MapView.PIC), "the picture is there")
 	await _market(11.0)
 	var city = world.act2.city

@@ -18,6 +18,8 @@ const Extras = preload("res://scripts/games/turned2/turned2_extras.gd")
 const Finds = preload("res://scripts/games/turned2/turned2_finds.gd")
 const Errands = preload("res://scripts/games/turned2/turned2_errands.gd")
 const Folk = preload("res://scripts/games/turned2/turned2_folk.gd")
+const Bite = preload("res://scripts/games/turned2/turned2_bite.gd")
+const Beasts = preload("res://scripts/games/turned2/turned2_beasts.gd")
 const People := "res://games/turned2/people/"
 
 const LAMPS := ["lamp_shops", "lamp_cabs", "lamp_quay"]
@@ -93,7 +95,14 @@ const CATS := {
 		[Vector3(-22.8, 0.0, 14.0), 0.1, Color(0.36, 0.22, 0.12)],
 	],
 	"harbor": [[Vector3(16.4, 0.0, -4.6), 0.4, Color(0.05, 0.05, 0.055)]],
+	"works": [
+		[Vector3(47.8, 0.0, 78.5), 0.3, Color(0.075, 0.065, 0.06)],
+		[Vector3(66.4, 0.0, 68.6), 1.4, Color(0.40, 0.25, 0.13)],
+		[Vector3(101.2, 0.0, 43.4), -0.6, Color(0.66, 0.63, 0.60)],
+	],
 }
+## The first number of the cats of a place (a cat keeps its number for good: it stands in saved games).
+const CAT_FROM := {"street": 0, "harbor": 6, "works": 7}
 const DUKE_AT := Vector3(113.4, 0.0, -15.6)
 const DUKE_HOME := Vector3(-35.2, 0.0, 18.9)
 const BED := Vector3(1.55, 0.0, 3.05)
@@ -104,6 +113,8 @@ var world                             # turned2_world.gd
 var act                               # turned2_act4.gd
 var errands                           # turned2_errands.gd
 var folk                              # turned2_folk.gd: everybody's homes and hours, once she may go where she likes
+var bite                              # turned2_bite.gd: she feeds on strangers, and what comes of it
+var beasts                            # turned2_beasts.gd: dogs, cats on their way, rats
 
 var _todo: Array = []                 # people of the market who are still to come
 var _todo_t := 0.0
@@ -128,6 +139,8 @@ func _init(p_world, p_act) -> void:
 	act = p_act
 	errands = Errands.new(p_world, self)
 	folk = Folk.new(p_world, self)
+	bite = Bite.new(p_world, self)
+	beasts = Beasts.new(p_world, self)
 
 func has(f: String) -> bool:
 	return world.engine.has_flag(f)
@@ -162,6 +175,8 @@ func clear() -> void:
 	_organ_id = ""
 	errands.clear()
 	folk.clear()
+	bite.clear()
+	beasts.clear()
 
 ## A place has been built (or come back to). The people of her street are there already.
 func fill() -> void:
@@ -185,10 +200,12 @@ func fill() -> void:
 		_letters()
 		_put_duke()
 		_put_birds()
-	if id in ["street", "harbor"]:
+	if id in ["street", "works", "harbor"]:
 		_put_finds(id)
+	if id in ["street", "harbor"]:
 		errands.fill()
 	folk.fill()
+	beasts.fill()
 
 ## While the screen is still black, or at once on Resume: whoever stands on the market is there before she looks.
 func arrive() -> void:
@@ -391,7 +408,7 @@ func _put_finds(id: String) -> void:
 		_lay_down(key, n, 0.13)
 		_use(key, c[k], "pick", 1.0, 0.05)
 	var list: Array = CATS.get(id, [])
-	var first := 0 if id == "street" else (CATS.street as Array).size()
+	var first: int = CAT_FROM.get(id, 0)
 	for i in list.size():
 		var key := "cat:%d" % (first + i)
 		if key in world.engine.found and world.engine.path == "embrace":
@@ -432,6 +449,9 @@ func hidden(iid: String) -> int:
 	q = errands.hidden(iid)
 	if q >= 0:
 		return q
+	q = beasts.hidden(iid)
+	if q >= 0:
+		return q
 	match iid:
 		"market_gate":
 			return 1 if open() else 0
@@ -457,7 +477,7 @@ func hidden(iid: String) -> int:
 	return -1
 
 func interact(iid: String) -> bool:
-	if folk.interact(iid):
+	if folk.interact(iid) or beasts.interact(iid):
 		return true
 	if errands.interact(iid):
 		return true
@@ -544,9 +564,9 @@ func _take_away(id: String) -> void:
 # ---------------------------------------------------------------- what she finds
 
 static func total(kind: String) -> int:
-	return {"flower": Text.PRESSED.size(), "cutting": Text.CUTTINGS.size(), "cat": 7, "page": Text.PAGES.size(), "moth": Text.MOTHS.size(), "soldier": Text.SOLDIERS.size()}.get(kind, 0)
+	return {"flower": Text.PRESSED.size(), "cutting": Text.CUTTINGS.size(), "cat": 10, "page": Text.PAGES.size(), "moth": Text.MOTHS.size(), "soldier": Text.SOLDIERS.size()}.get(kind, 0)
 
-## Everything there is to find: 54.
+## Everything there is to find: 57.
 static func all_finds() -> int:
 	var n := 0
 	for k in ["flower", "cutting", "cat", "page", "moth", "soldier"]:
@@ -1190,12 +1210,39 @@ func asks() -> Array:
 	for q in [["letters", "notice_board"], ["organ", "grinder"], ["lamps", "mk_lamplighter"], ["duke", "by_pump"], ["flour", "grain_dealer"]]:
 		if quest(q[0]) == "" and (q[0] != "lamps" or dark()):
 			who.append(Finds.WHERE[q[1]])
-	return who + errands.asks()
+	return (who + errands.asks()).filter(there)
+
+## Whose place it is (turned2_finds.gd WHERE -> turned2_folk_data.gd PEOPLE). They have hours now.
+const WHOSE := {"grinder": "grinder", "flowers": "flowers", "mk_lamplighter": "lamplighter", "by_pump": "boy", "grain_dealer": "dealer", "toymaker": "toymaker",
+	"photographer": "photographer", "manager": "manager", "mourner": "mourner", "watchman": "watchman", "crate_man": "crate_man"}
+
+## Is he there now, whom she needs at this place? (Places without anybody: always.)
+func there(p: Array) -> bool:
+	if not folk.on():
+		return true
+	for k in WHOSE:
+		if Finds.WHERE[k] == p:
+			return folk.at_post(WHOSE[k])
+	return true
+
+## Whom an errand needs next, and when they are there today, for the notebook: [[who, from, to], ...]
+const NEEDS := {"letters:go": ["grinder", "flowers"], "lamps:then": ["lamplighter"], "duke:then": ["boy"], "organ:then": ["grinder"], "flour:then": ["dealer"], "soldiers:then": ["toymaker"],
+	"plates:then": ["photographer"], "prompter:go": ["manager"], "moths:then": ["watchman"]}
+func hours_of(errand: String) -> Array:
+	var out: Array = []
+	if folk.on():
+		for pid in NEEDS.get(errand, []):
+			if errand == "letters:go" and has({"grinder": "l_grinder", "flowers": "l_flowers"}[pid]):
+				continue
+			for st in Folk.stops(pid, world.clock.day):
+				if (st[2] as String).begins_with("@"):
+					out.append([Folk.id_of(pid), fmod(st[0], 24.0), fmod(st[1], 24.0)])
+	return out
 
 ## The nearest place of every errand that is on, here where she is (the silver marks).
 func points() -> Array:
 	var here: String = world.area.id
-	if not here in ["street", "harbor"] or not open():
+	if not here in ["street", "works", "harbor"] or not open():
 		return []
 	var by := groups(false)
 	if quest("letters") == "" and world.engine.quests.is_empty() and act.roams() and world.engine.mission == "" or by.all(func(q): return q.is_empty()) and act.roams() and world.engine.mission == "":
@@ -1204,9 +1251,22 @@ func points() -> Array:
 	var out: Array = []
 	for q in by:
 		var best := Vector3.INF
+		var far := INF
 		for p in q:
-			if p[0] == here and (best == Vector3.INF or her.distance_to(p[1]) < her.distance_to(best)):
-				best = p[1]
+			if not there(p) or p[0] != here and (p[0] == "harbor" or here == "harbor"):
+				continue
+			var at: Vector3 = p[1]
+			var d := her.distance_to(at)
+			if p[0] != here:                                     # in the other half of the city: the covered way that is nearer
+				d = INF
+				for w in [Folk.Tunnels.WEST, Folk.Tunnels.EAST]:
+					var m: Vector3 = Folk.Tunnels.middle(w)
+					if her.distance_to(m) + m.distance_to(p[1]) < d:
+						d = her.distance_to(m) + m.distance_to(p[1])
+						at = m
+			if d < far:
+				far = d
+				best = at
 		if best != Vector3.INF and not best in out:
 			out.append(best)
 	return out
@@ -1225,7 +1285,7 @@ static func quarter(place: String, p: Vector2) -> String:
 		return "yard"
 	return "street"
 
-## [place, Vector2, true = an errand goes on there, false = somebody there has one for her]
+## [place, Vector2, true = an errand goes on there, false = somebody there has one for her, is it any use now (they have hours)]
 func on_map() -> Array:
 	var out: Array = []
 	if not open():
@@ -1234,10 +1294,10 @@ func on_map() -> Array:
 	for g in groups(true):
 		for p in g:
 			seen[Vector2(p[1].x, p[1].z)] = true
-			out.append([p[0], Vector2(p[1].x, p[1].z), true])
+			out.append([p[0], Vector2(p[1].x, p[1].z), true, there(p)])
 	for p in asks():
 		if not seen.has(Vector2(p[1].x, p[1].z)):
-			out.append([p[0], Vector2(p[1].x, p[1].z), false])
+			out.append([p[0], Vector2(p[1].x, p[1].z), false, true])
 	return out
 
 ## Does she know that there is something to find?
@@ -1254,11 +1314,9 @@ static func lie() -> Dictionary:
 					var at: Vector3 = q if q is Vector3 else q[0]
 					_lie["%s:%s" % [f[0], k]] = quarter(place, Vector2(at.x, at.z))
 		_lie["flower:daisy"] = "market"
-		var n := 0
-		for place in ["street", "harbor"]:
-			for c in CATS[place]:
-				_lie["cat:%d" % n] = quarter(place, Vector2(c[0].x, c[0].z))
-				n += 1
+		for place in CATS:
+			for i in (CATS[place] as Array).size():
+				_lie["cat:%d" % (int(CAT_FROM[place]) + i)] = quarter(place, Vector2(CATS[place][i][0].x, CATS[place][i][0].z))
 		for f in [["page", Finds.PAGES], ["moth", Finds.MOTHS], ["soldier", Finds.SOLDIERS]]:
 			for k in f[1]:
 				_lie["%s:%s" % [f[0], k]] = quarter(f[1][k][0], Vector2(f[1][k][1].x, f[1][k][1].z))
@@ -1283,6 +1341,8 @@ func tick(dt: float) -> void:
 		return
 	world.clock.day_s = 24.0 * Folk.HOUR if folk.on() else 0.0
 	folk.tick(dt)
+	bite.tick(dt)
+	beasts.tick(dt)
 	errands.tick(dt)
 	_been -= dt
 	if _been <= 0.0 and world.player != null and world.mode in ["play", "dialogue"]:

@@ -91,6 +91,8 @@ for _i, _k in enumerate("""
     h_docker_a w_docker_b h_docker_b
 """.split()):
     SMALL["H.%d" % (100 + _i)] = ("again", _k)
+SMALL["H.439"] = ("again", "way_dead")
+SMALL["H.440"] = ("again", "paper_dead")
 for _i, _k in enumerate("""
     library institute sanatorium mill hunter_home vampires research devotees works home:st_n2 home:st_n4 home:st_n7 home:st_s1 home:st_s3 home:st_s4
     home:st_s6 home:st_s7 home:sq_n home:sq_w home:sq_s1 home:sq_s3 home:sq_e1 home:sq_e2 home:sq_e3 home:mk_e1 home:mk_e3 home:sh_flour home:ml_h1
@@ -107,6 +109,8 @@ LATER = {"list": "list_crossed"}
 # ... and what it says further on (not in the script: which lines are still open follows from what the healer gave)
 FURTHER = {"list": [("list_five", "The old man's list, folded twice. Santa Lucia is still open, and whatever is over the page.")]}
 LOOK_AT = {"7.57": "ph_books", "7.58": "ph_herbs", "7.59": "ph_notes", "7.60": "ph_wall", "7.61": "ph_window"}
+for _i, _k in enumerate("lib_book lib_stair ins_board ward_card mill_loom hun_map hun_bed vam_names vam_table res_tree res_glass dev_notes dev_altar".split()):
+    LOOK_AT["H.%d" % (400 + _i)] = _k
 
 
 def lines():

@@ -9,6 +9,10 @@ const Rooms = preload("res://scripts/games/turned2/turned2_rooms.gd")
 const Town = preload("res://scripts/games/turned2/turned2_town.gd")
 const Act2Rooms = preload("res://scripts/games/turned2/turned2_act2_rooms.gd")
 const Act3Rooms = preload("res://scripts/games/turned2/turned2_act3_rooms.gd")
+const Act4Rooms = preload("res://scripts/games/turned2/turned2_act4_rooms.gd")
+const Works = preload("res://scripts/games/turned2/turned2_works.gd")
+const Folk = preload("res://scripts/games/turned2/turned2_folk.gd")
+const Data = preload("res://scripts/games/turned2/turned2_folk_data.gd")
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 const City = preload("res://scripts/games/turned2/turned2_city.gd")
 const Act4 = preload("res://scripts/games/turned2/turned2_act4.gd")
@@ -29,14 +33,14 @@ func _run() -> void:
 		return
 	var ids: Array = Array(OS.get_cmdline_user_args())
 	if ids.is_empty():
-		ids = ["house", "street", "bar", "bakery", "harbor", "cigar_shop", "night_road", "priest_house", "greenhouse", "apothecary", "church"]
+		ids = ["house", "street", "bar", "bakery", "harbor", "cigar_shop", "night_road", "priest_house", "greenhouse", "apothecary", "church", "works"] + Act4.NEW_ROOMS
 	var mats := Mats.new()
 	mats.setup(0, [])
 	var hold := Node3D.new()
 	root.add_child(hold)
 	for id in ids:
 		var a := Area.new()
-		var plan: Object = (Town if id in ["street", "harbor", "night_road"] else (Act2Rooms if id in ["priest_house", "greenhouse"] else (Act3Rooms if id in ["apothecary", "church"] else Rooms))).new()
+		var plan: Object = (Works if id == "works" else (Town if id in ["street", "harbor", "night_road"] else (Act2Rooms if id in ["priest_house", "greenhouse"] else (Act3Rooms if id in ["apothecary", "church"] else (Act4Rooms if id in Act4.NEW_ROOMS else Rooms))))).new()
 		plan.plan(a, id)
 		if a.low < 0.0:
 			a.planner = plan
@@ -53,6 +57,14 @@ func _run() -> void:
 				finds.append([k, d[k][0] if d[k] is Array else d[k], 0.8])
 		for c in City.CATS.get(id, []):
 			finds.append(["cat", c[0], 1.3])
+		if id in ["street", "works"]:                                     # every front door, and wherever somebody stands or sits
+			for n in Folk.book().nodes:
+				if Folk.house_in(n) == id:
+					finds.append([n, Vector3(Folk.node_at(n).x, 0, Folk.node_at(n).y), 1.7])
+			for i in a.singles:                                           # (the park's gate stands open by day)
+				if i == "park_gate_shut" and a.things.has(i):
+					for c in a.things[i].find_children("*", "CollisionShape3D", true, false):
+						c.disabled = true
 		if id == "street":
 			for k in City.LEAF_AT:
 				finds.append([k, Vector3(City.LEAF_AT[k].x, 0, minf(City.LEAF_AT[k].z, 41.2)), 0.8])

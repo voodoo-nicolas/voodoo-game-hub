@@ -346,6 +346,9 @@ func _fill_city(e, head: Font, body: Font) -> void:
 				continue
 			l.add_child(_label(("✓  " if over else "") + tr(Text.QUESTS[id]), 21, Color(INK, 0.62) if over else INK, head))
 			l.add_child(_label(tr(Text.ERRANDS.get(id + ":" + at, "")), 18, Color(INK, 0.62 if over else 0.9), body))
+			if not over and hud.world != null and hud.world.act2 != null:
+				for q in hud.world.act2.city.hours_of(id + ":" + at):          # when they are at their place today
+					l.add_child(_label("%s: %s - %s" % [tr(str(Text.SPEAKERS.get(q[0], ""))), clock(q[1]), clock(q[2])], 17, RED, body))
 	var r := _list(_right)
 	r.add_child(_label(tr(Text.UI["found"]), 25, RED, head))
 	for q in [["flower", "flowers", Text.PRESSED], ["cutting", "cuttings", Text.CUTTINGS], ["cat", "cats", {}],
@@ -372,6 +375,10 @@ func _fill_city(e, head: Font, body: Font) -> void:
 			t.modulate = Plate.SEPIA
 			row.add_child(t)
 		r.add_child(row)
+
+static func clock(h: float) -> String:
+	var m := roundi(h * 60.0) % 1440
+	return "%d:%02d" % [m / 60, m % 60]
 
 func _item(l: VBoxContainer, id: String, e, body: Font) -> void:
 	var row := HBoxContainer.new()
