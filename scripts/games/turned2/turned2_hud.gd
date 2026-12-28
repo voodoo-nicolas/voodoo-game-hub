@@ -680,7 +680,7 @@ func _draw_corner(k: float, m: Vector4) -> void:
 		var s := tr(Text.UI["wanted"])
 		var wf := _fs(18)
 		var ww := _title_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, wf).x
-		_text(_title_font, Vector2(c.x - 18 * k - ww, y + wf * 0.36), s, wf, Color(BLOOD.lightened(0.25), 0.70 + 0.30 * sin(_clock * 3.0)))
+		_text(_title_font, Vector2(c.x - 18 * k - ww, y + wf * 0.36), s, wf, Color(BLOOD.lightened(0.25), 0.85 + 0.15 * sin(_clock * 3.0)))
 
 ## Health and blood, as two thin lines under the mission, once the sun has begun to burn.
 func _draw_bars(k: float, m: Vector4) -> void:

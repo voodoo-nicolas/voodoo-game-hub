@@ -30,6 +30,7 @@ var _far := 0.0
 var _side := 0.0
 var _stuck := 0.0
 var _seen_verb := ""
+var _woke := false                    # she has been caught: at home she says how she got away
 
 func _init(p_world, p_city) -> void:
 	world = p_world
@@ -235,7 +236,7 @@ func _caught() -> void:
 	TSfx.play(world, "whistle", -4.0)
 	TSfx.play(world, "cloth", -2.0, 0.8)
 	world.clock.skip_to(fposmod(world.clock.hour + T.f("bite.caught_h"), 24.0))
-	city._lines = [[Text.DIALOGUE["sH_437"], ""]]
+	_woke = true
 	world._go_area("house", "from_street", true)
 
 func _law(dt: float) -> void:
@@ -275,6 +276,11 @@ func _law(dt: float) -> void:
 func tick(dt: float) -> void:
 	if not on() or world.area == null or world.player == null:
 		return
+	if _woke and world.mode == "play" and world.area.id == "house":
+		_woke = false
+		city._lines = []
+		world.hud.clear_caption()
+		world.hud.say(Text.DIALOGUE["sH_437"], "inner", "", 7.0)
 	_look -= dt
 	var fresh := _look <= 0.0
 	if world.mode in ["play", "feed"]:

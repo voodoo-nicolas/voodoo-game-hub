@@ -1407,12 +1407,12 @@ func _nearest_interact() -> Dictionary:
 	var fwd := player.ahead()
 	for it in area.interacts + area.extra:
 		var iid: String = it["id"]
+		var d := _flat(player.position - it["pos"])                  # (first, because it costs nothing: the city has two hundred things)
+		if d > float(it["r"]) or not area.same_floor(player.position, it["pos"]):
+			continue
 		if iid == "scarf" and (engine.has_flag("scarf") or not engine.has_flag("witness_home")):
 			continue
 		if iid == "matches" and (not engine.has_flag("matches_home") or engine.has_item("matches")) or act2.hidden(iid):
-			continue
-		var d := _flat(player.position - it["pos"])
-		if d > float(it["r"]) or not area.same_floor(player.position, it["pos"]):
 			continue
 		if iid != "mirror" and not engine.has_flag("mirror"):       # until she has seen herself nothing else matters (owner 2026-12-27)
 			continue

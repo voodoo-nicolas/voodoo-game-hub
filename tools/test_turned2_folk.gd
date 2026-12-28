@@ -429,6 +429,8 @@ func _bite() -> void:
 			ok(w.mode == "transition", "he does not catch her")
 			await settle()
 			ok(w.area.id == "house" and not bite().wanted() and w.engine.blood < b * 0.75, "and nothing comes of it (%s, %.0f of %.0f)" % [w.area.id, w.engine.blood, b])
+			await go(0.2)
+			ok(str(w.hud._cap.get("text", "")) == w.tr(Text.DIALOGUE["sH_437"]), "she does not say how she got away (%s)" % w.hud._cap)
 			await go(3.0)
 			ok(w.mode == "play", "she cannot go on after it")
 	# she gets away, and a day later nobody knows her
