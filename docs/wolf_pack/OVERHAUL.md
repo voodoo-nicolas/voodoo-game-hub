@@ -259,6 +259,7 @@ middle of a counted stage ("find three things") asked for all of them again.
 outside the run-to-run noise (see `docs/claude/stonewater.md`).
 
 **Not done.** Badges for the shore (needs a re-split of the 1000 points), sea sounds, swimming animals, a tide.
+(Badges and sounds: section 9. Swimming and the tide: section 10.)
 
 ## 9. Shore badges and sea sounds (2026-12-28, owner: "add shore badges and sea sounds")
 Merged as PR #21; pack v30 live 2026-12-28 (built on the second PC, like v29).
@@ -272,3 +273,19 @@ in the salt marsh, gulls crying while the flock wheels, a seal barking when the 
 `tools/wolf_pack_sounds.py`, no recordings, 314 KB.
 
 **Not done.** The sounds were measured, not listened to. See `docs/claude/stonewater.md`.
+
+## 10. The tide and swimming (2026-12-29, owner: "add swimming animals and a tide")
+Branch `claude/stonewater-swimmers-tide`; not published.
+
+**The tide.** Two low waters and two high waters a day, at the same hours every day (low at mid-morning and in the
+night). The water's edge moves about 19 m up and down the sand. At low water the sand bar to the lighthouse island
+lies dry and the lowest shells are uncovered; at high water the bar is a swim. Nothing on land moved: every place,
+find, animal and post is where pack v30 has it.
+
+**Swimming.** In deep water wolves and animals now ride low in the water, back awash, with ripples round them (they
+walked on the bed before, ankle deep). A seal makes for the sea when a wolf comes and swims twice as fast as it
+moves on sand; seal herds are out in the sea at high water and on the sand at low water. A moose is not slowed by
+water. Crabs walk up the beach ahead of a rising sea.
+
+**Not done.** No frame-rate measurement, no phone or web check, no tide clock on the screen, no new badge.
+See `docs/claude/stonewater.md`.

@@ -158,6 +158,13 @@ const NIGHT_TO := 0.95
 const NIGHT_ALERT := 0.75            # prey notices a wolf from this much of the usual distance in the dark
 var clock: float = 0.12
 var day_n: int = 1
+## The tide (2026-12-29, owner: "add swimming animals and a tide"), the open world's shore only: two low waters
+## and two high waters every day, at the same hours (low at mid-morning and in the night), so a wolf can learn
+## them. It is the day clock's, so nothing is saved. -1 = low water, 1 = high; the terrain turns it into where
+## the sea stands (wolf_pack_terrain.gd `tide`).
+const TIDE_LOW_AT := 0.3
+var tide: float = 0.0
+var tide_dir: int = 0             # 1 coming in, -1 going out (0 = not looked at yet)
 # Skills that grow by use (owner 2026-12-13), the open world only: Agility by jumping (jumps reach further),
 # Strength by biting and hunting (bigger bite), Speed by sprinting, Sneak by creeping near prey (prey notices
 # later), Pack by howling, orders and group hunts (a rally lasts longer, the pack runs faster).
@@ -623,6 +630,7 @@ func is_night() -> bool:
 func _day(delta: float, ev: Array) -> void:
 	var was: bool = is_night()
 	clock = fposmod(clock + delta / DAY_LEN, 1.0)
+	_tide(ev)
 	_howl_xp_cd = maxf(0.0, _howl_xp_cd - delta)
 	var now: bool = is_night()
 	if now and not was:
@@ -637,6 +645,38 @@ func _day(delta: float, ev: Array) -> void:
 			wild.dawn()
 		if life != null:
 			life.dawn(ev)
+
+## Where the tide stands at an hour of the day clock.
+static func tide_at(c: float) -> float:
+	return -cos(TAU * 2.0 * (c - TIDE_LOW_AT))
+
+## The sea follows the clock. Events: ["tide", "low"] at low water (it starts to come in), ["tide", "high"].
+func _tide(ev: Array) -> void:
+	if terrain == null or not ("shore_rows" in terrain) or int(terrain.shore_rows) <= 0 or terrain.frozen:
+		return
+	tide = tide_at(clock)
+	terrain.tide = tide
+	terrain.tide_on = true
+	var dir: int = 1 if tide_at(clock + 0.002) > tide else -1
+	if dir != tide_dir:
+		if tide_dir != 0:
+			ev.append(["tide", "low" if dir > 0 else "high"])
+		tide_dir = dir
+
+## Speed factor of the ground for a herd animal: a swimmer ("swims") keeps that much of its speed in water.
+func prey_ground(sp: Dictionary, p: Vector2) -> float:
+	var k: float = float(sp.get("swims", 0.0))
+	if k > 0.0 and terrain != null and not terrain.frozen and terrain.water_at(p) > 0.06:
+		return k
+	return ground_speed(p)
+
+## An animal that does not swim walks up the beach out of a rising sea (crabs keep to the water's edge).
+func _tide_push(e: Dictionary, sp: Dictionary) -> Vector2:
+	if terrain == null or not bool(terrain.tide_on) or float(sp.get("swims", 0.0)) > 0.0:
+		return Vector2.ZERO
+	if not terrain.tidal(e.p) or float(terrain.sea_depth(e.p)) < 0.14:
+		return Vector2.ZERO
+	return -(terrain.seaward(e.p) as Vector2) * 90.0
 
 func animal(id: int) -> Dictionary:
 	for e in herd:
@@ -1827,6 +1867,7 @@ func _herd(delta: float, ev: Array) -> void:
 				want0 += back0.normalized() * 40.0
 			if (routes.has(int(e.g)) or (life != null and life.moving(int(e.g)))) and back0.length() > 260.0:
 				want0 = back0.normalized() * (55.0 if back0.length() < 1500.0 else 120.0)   # a migrating herd walks on together
+			want0 += _tide_push(e, sp)
 			e.v = want0
 			e.p = _move(e.p, e.v, delta * 4.0, false)
 			continue
@@ -1863,8 +1904,12 @@ func _herd(delta: float, ev: Array) -> void:
 				e.flee = true
 				alarm = true
 			var factor: float = 0.45 + 0.55 * (e.stam / e.max_stam)
-			var spd: float = float(sp.speed) * SPD_K * factor * ground_speed(e.p) * (0.82 if on_ice(e.p) else 1.0)
+			# var spd: float = float(sp.speed) * SPD_K * factor * ground_speed(e.p) * (0.82 if on_ice(e.p) else 1.0)
+			var spd: float = float(sp.speed) * SPD_K * factor * prey_ground(sp, e.p) * (0.82 if on_ice(e.p) else 1.0)
 			var dir: Vector2 = threat.normalized()
+			# A seal makes for the sea (2026-12-29): once it is swimming it is faster than any wolf.
+			if bool(sp.get("sea", false)) and terrain != null and float(terrain.coast_at(e.p)) > -0.3 and float(terrain.sea_depth(e.p)) < 0.7:
+				dir = (dir * 0.6 + (terrain.seaward(e.p) as Vector2)).normalized()
 			# Healthy herd animals bunch together; the weak one lags (design §5.2).
 			var coh: Vector2 = centre - e.p
 			if bool(sp.herd) and not e.weak and coh.length() > 220.0:
@@ -1876,7 +1921,13 @@ func _herd(delta: float, ev: Array) -> void:
 			if e.p.y > H - 200.0: edge.y -= 1.0
 			want = (dir + edge * 1.6).normalized() * spd
 			want *= slope_mult(e.p, want)
-			e.stam = maxf(0.0, e.stam - ELK_DRAIN * delta)
+			# e.stam = maxf(0.0, e.stam - ELK_DRAIN * delta)
+			# 2026-12-29: a seal that is swimming is at home, it gets its wind back even while it flees (with its
+			# wind it outswims a sprinting wolf: 1080 px/s against about 900; on the sand it tires in five seconds).
+			if bool(sp.get("sea", false)) and terrain != null and not terrain.frozen and float(terrain.water_at(e.p)) > 0.45:
+				e.stam = minf(e.max_stam, e.stam + ELK_REGEN * delta)
+			else:
+				e.stam = maxf(0.0, e.stam - ELK_DRAIN * delta)
 		else:
 			e.flee = false
 			e.stam = minf(e.max_stam, e.stam + ELK_REGEN * delta)
@@ -1887,6 +1938,7 @@ func _herd(delta: float, ev: Array) -> void:
 				want += back.normalized() * 40.0
 			if (routes.has(int(e.g)) or (life != null and life.moving(int(e.g)))) and back.length() > 260.0:
 				want = back.normalized() * (55.0 if back.length() < 1500.0 else 120.0)
+			want += _tide_push(e, sp)
 		# Boar and musk oxen (2026-12-16) stand their ground while fresh: they turn on a wolf that comes close and charge.
 		if bool(sp.get("fights", false)) and not e.weak and e.stam > e.max_stam * 0.45 and hero.down_t <= 0.0 and e.p.distance_to(hero.p) < 320.0:
 			var to_h: Vector2 = (hero.p as Vector2) - e.p

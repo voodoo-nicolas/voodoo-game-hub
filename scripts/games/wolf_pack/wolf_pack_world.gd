@@ -341,14 +341,26 @@ uniform vec3 sky_c : source_color = vec3(0.75, 0.85, 0.92);
 // uniform vec3 sea_deep : source_color = vec3(0.05, 0.25, 0.42);
 uniform vec3 sea_shallow : source_color = vec3(0.13, 0.6, 0.58);
 uniform vec3 sea_deep : source_color = vec3(0.02, 0.19, 0.4);
+// The tide (2026-12-29): the sea's corners lie at one level, sea_y, which the game moves up and down; each corner
+// carries the height of the bed under it (UV.x), so how deep the sea is here, and where its edge is, follow the level.
+uniform float sea_y = -1000.0;
 varying vec3 wp;
 varying float sea;
+varying float bed;
 void vertex() {
+	if (COLOR.r < 0.5) {
+		VERTEX.y = sea_y;
+	}
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	sea = 1.0 - COLOR.r;
+	bed = UV.x;
 }
 void fragment() {
 	float w = COLOR.a;
+	if (sea > 0.01) {
+		float over = sea_y - bed;
+		w = mix(w, clamp(0.1 + over / 0.36, 0.0, 1.0) * smoothstep(0.0, 0.03, over), sea);
+	}
 	vec2 uv = wp.xz * 0.11;
 	vec3 a = texture(nrm_tex, uv + TIME * vec2(0.03, 0.017)).rgb;
 	vec3 b = texture(nrm_tex, uv * 1.7 - TIME * vec2(0.021, 0.03)).rgb;
@@ -1238,7 +1250,14 @@ func set_clock(c: float) -> void:
 func ground_y(p: Vector2) -> float:
 	var t = game.engine.terrain
 	var b := _bump.get_noise_2d(p.x * S, p.y * S) * 0.22
-	return t.height_at(p) * HS + b * (1.0 - clampf(t.water_at(p) * 8.0, 0.0, 1.0))
+	# return t.height_at(p) * HS + b * (1.0 - clampf(t.water_at(p) * 8.0, 0.0, 1.0))
+	# 2026-12-29, the tide: the water as the land was made (a square built at high tide is the one built at low
+	# tide), and no bumps on the strip the tide covers and uncovers (they are taller than the tide, 0.18 m: the
+	# water's edge would break up into pools).
+	var flat: float = clampf(t.water0_at(p) * 8.0, 0.0, 1.0)
+	if int(t.shore_rows) > 0 and p.y >= float(t.shore_y0) * t.CELL:
+		flat = maxf(flat, smoothstep(-0.075, -0.04, t.coast_soft(p)))
+	return t.height_at(p) * HS + b * (1.0 - flat)
 
 func to3(p: Vector2, up: float = 0.0) -> Vector3:
 	return Vector3(p.x * S, ground_y(p) + up, p.y * S)
@@ -1710,13 +1729,15 @@ func _build_sea(t) -> void:
 	if not ("shore_rows" in t) or int(t.shore_rows) <= 0 or t.frozen:
 		return
 	var wm: Vector2 = t.world * S
-	var lvl := -INF
-	for k in 17:
-		lvl = water_y(Vector2(t.world.x * (0.06 + 0.055 * float(k)), t.world.y - STEP * 2.0))
-		if lvl != -INF:
-			break
-	if lvl == -INF:
-		return
+	# var lvl := -INF
+	# for k in 17:
+	#	lvl = water_y(Vector2(t.world.x * (0.06 + 0.055 * float(k)), t.world.y - STEP * 2.0))
+	#	if lvl != -INF:
+	#		break
+	# if lvl == -INF:
+	#	return
+	var lvl := sea0_y()   # 2026-12-29: the shader moves it with the tide (its corners are the sea's)
+	var uvs := PackedVector2Array()
 	# Where the coast meets each side edge (the first sea spot going south).
 	var zs: Array = [wm.y, wm.y]
 	for side in 2:
@@ -1748,6 +1769,7 @@ func _build_sea(t) -> void:
 				for q in [Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z0), Vector2(x1, z1), Vector2(x0, z1)]:
 					verts.append(Vector3(q.x, lvl, q.y))
 					cols.append(Color(0, 1, 1, 1))
+					uvs.append(Vector2(lvl - 2.0, 0.0))   # deep water
 					norms.append(Vector3.UP)
 					tans.append_array(PackedFloat32Array([1.0, 0.0, 0.0, 1.0]))
 	if verts.is_empty():
@@ -1758,6 +1780,7 @@ func _build_sea(t) -> void:
 	arr[Mesh.ARRAY_NORMAL] = norms
 	arr[Mesh.ARRAY_TANGENT] = tans
 	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_TEX_UV] = uvs
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	_water_node(mesh)
@@ -1786,7 +1809,34 @@ var _wlc := {}                    # fine corner index -> water level (m), -INF =
 
 func _wet(x: int, y: int) -> float:
 	var t = game.engine.terrain
-	return t.water_at(Vector2(minf(x * STEP, t.world.x - 1.0), minf(y * STEP, t.world.y - 1.0)))
+	# return t.water_at(Vector2(minf(x * STEP, t.world.x - 1.0), minf(y * STEP, t.world.y - 1.0)))
+	return t.water0_at(Vector2(minf(x * STEP, t.world.x - 1.0), minf(y * STEP, t.world.y - 1.0)))   # 2026-12-29: not the tide's
+
+## Is this corner the sea's (2026-12-29): its water lies at the tide's level, not at its own bed's.
+func _sea_corner(x: int, y: int) -> bool:
+	var t = game.engine.terrain
+	if int(t.shore_rows) <= 0 or t.frozen:
+		return false
+	var p := Vector2(minf(x * STEP, t.world.x - 1.0), minf(y * STEP, t.world.y - 1.0))
+	return t.tidal(p) and (float(t.coast_at(p)) > -0.012 or float(t.water0_at(p)) <= 0.1)
+
+## The sea's level in metres: as the land was made (the mean tide), and now.
+func sea0_y() -> float:
+	return float(game.engine.terrain.sea0) * HS
+
+func sea_y() -> float:
+	return float(game.engine.terrain.sea_level()) * HS
+
+## The tide in the picture: the water's material is told the sea's level when it has moved a few millimetres.
+var _sea_y_was := -INF
+func _tick_tide() -> void:
+	var t = game.engine.terrain
+	if _water_mat == null or int(t.shore_rows) <= 0:
+		return
+	var y := sea_y()
+	if absf(y - _sea_y_was) > 0.003:
+		_sea_y_was = y
+		_water_mat.set_shader_parameter("sea_y", y)
 
 func _wlevel(x: int, y: int) -> float:
 	x = clampi(x, 0, _wnx - 1)
@@ -1831,30 +1881,68 @@ func _water_mesh(x0: int, y0: int, x1: int, y1: int, step: int) -> ArrayMesh:
 			var v := _wet(xs[i], ys[j])
 			wet[j * w + i] = v
 			any = any or v > 0.1
-	if not any:
-		return null
+	# if not any:
+	#	return null   (2026-12-29: asked again below, once the sea's corners are known)
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
 	var norms := PackedVector3Array()
 	var tans := PackedFloat32Array()
+	var uvs := PackedVector2Array()
 	var sm := STEP * S
 	var has_sea: bool = "shore_rows" in game.engine.terrain and int(game.engine.terrain.shore_rows) > 0
+	# 2026-12-29, the tide: a corner of the sea (_sea_corner) lies at the sea's level and carries its bed's height;
+	# the sea's sheet also covers the strip of beach a high tide reaches (it is under the sand until then).
+	var seac := PackedByteArray()
+	var beds := PackedFloat32Array()
+	seac.resize(w * hn)
+	beds.resize(w * hn)
+	var any_sea := false
+	var hi: float = 0.0
+	if has_sea:
+		hi = (float(game.engine.terrain.sea0) + float(game.engine.terrain.TIDE_H)) * HS + 0.03
+		for j in hn:
+			for i in w:
+				seac[j * w + i] = 1 if _sea_corner(xs[i], ys[j]) else 0
+				if seac[j * w + i] == 1:
+					beds[j * w + i] = _gh(xs[i], ys[j])
+					any_sea = true
+	if not any and not any_sea:
+		return null
+	var lvl0: float = sea0_y() if has_sea else 0.0
 	for j in hn - 1:
 		for i in w - 1:
 			var ids := [j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i]
 			var mx := 0.0
+			var tide_here := false
+			var sea_any := false
 			for k in ids:
 				mx = maxf(mx, wet[k])
-			if mx <= 0.1:
+				if seac[k] == 1:
+					sea_any = true
+					tide_here = tide_here or beds[k] < hi
+			# if mx <= 0.1:
+			if mx <= 0.1 and not tide_here:
 				continue
 			var q := [Vector2i(xs[i], ys[j]), Vector2i(xs[i + 1], ys[j]), Vector2i(xs[i + 1], ys[j + 1]), Vector2i(xs[i], ys[j + 1])]
 			var lv: Array = []
+			var sea4: Array = []
 			var ok := true
 			for k in 4:
+				if seac[ids[k]] == 1:
+					lv.append(lvl0)
+					sea4.append(true)
+					continue
 				var l := _wlevel(q[k].x, q[k].y)
 				if l == -INF:
-					ok = false
-					break
+					# A dry corner up the beach in a square the sea reaches: the sea's too (its bed is above the tide).
+					if not sea_any:
+						ok = false
+						break
+					l = lvl0
+					beds[ids[k]] = _gh(q[k].x, q[k].y)
+					sea4.append(true)
+				else:
+					sea4.append(false)
 				lv.append(l)
 			if not ok:
 				continue
@@ -1863,8 +1951,10 @@ func _water_mesh(x0: int, y0: int, x1: int, y1: int, step: int) -> ArrayMesh:
 				var wv: float = wet[ids[k]]
 				# cols.append(Color(1, 1, 1, clampf(wv, 0.0, 1.0) if wv > 0.1 else 0.0))
 				# 2026-12-28: red 0 = the sea (its own colours and surf in the shader), 1 = a lake or river.
-				var fresh: float = 0.0 if (has_sea and float(game.engine.terrain.coast_at(Vector2(q[k]) * STEP)) > -0.012) else 1.0
+				# var fresh: float = 0.0 if (has_sea and float(game.engine.terrain.coast_at(Vector2(q[k]) * STEP)) > -0.012) else 1.0
+				var fresh: float = 0.0 if bool(sea4[k]) else 1.0
 				cols.append(Color(fresh, 1, 1, clampf(wv, 0.0, 1.0) if wv > 0.1 else 0.0))
+				uvs.append(Vector2(beds[ids[k]] if bool(sea4[k]) else 0.0, 0.0))
 				norms.append(Vector3.UP)
 				tans.append_array(PackedFloat32Array([1.0, 0.0, 0.0, 1.0]))
 	if verts.is_empty():
@@ -1875,6 +1965,7 @@ func _water_mesh(x0: int, y0: int, x1: int, y1: int, step: int) -> ArrayMesh:
 	arr[Mesh.ARRAY_NORMAL] = norms
 	arr[Mesh.ARRAY_TANGENT] = tans
 	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_TEX_UV] = uvs
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return mesh
@@ -1886,6 +1977,9 @@ func _water_node(mesh: ArrayMesh) -> MeshInstance3D:
 		_water_sky = Color(-1, -1, -1)
 		_water_mat.set_shader_parameter("nrm_tex", _nrm_tex)
 		_water_mat.set_shader_parameter("noise_tex", _noise_tex)
+		_sea_y_was = -INF
+		if int(game.engine.terrain.shore_rows) > 0:
+			_water_mat.set_shader_parameter("sea_y", sea_y())
 		var marsh := _type() == "marsh"
 		_water_mat.set_shader_parameter("shallow", Color("5a7a5c") if marsh else Color("3f8fa6"))
 		_water_mat.set_shader_parameter("deep", Color("2c4a40") if marsh else Color("1a4a72"))
@@ -1940,6 +2034,10 @@ func _build_water(t) -> void:
 func water_y(p: Vector2) -> float:
 	if _wnx == 0:
 		return -INF
+	# 2026-12-29: the sea stands at the tide's level, and only where it is over its bed now.
+	var t = game.engine.terrain
+	if int(t.shore_rows) > 0 and not t.frozen and t.tidal(p) and (float(t.coast_at(p)) > -0.012 or float(t.water0_at(p)) <= 0.1):
+		return sea_y() if float(t.sea_depth(p)) > 0.0 else -INF
 	return _wlevel(int(round(p.x / STEP)), int(round(p.y / STEP)))
 
 ## Mud (slows everybody): a dark wet patch draped on the ground.
@@ -1987,7 +2085,7 @@ func _build_mud() -> void:
 func _clear(t, p: Vector2, max_slope: float, max_trail: float) -> bool:
 	if p.x < 40.0 or p.y < 40.0 or p.x > t.world.x - 40.0 or p.y > t.world.y - 40.0:
 		return false
-	return t.water_at(p) < 0.03 and t.trail_at(p) < max_trail and t.slope_at(p) < max_slope \
+	return t.water0_at(p) < 0.03 and t.trail_at(p) < max_trail and t.slope_at(p) < max_slope \
 		and p.distance_to(game.engine.den) > 560.0 and p.distance_to(game.engine.landmark) > 420.0
 
 func _pick(r: RandomNumberGenerator, list: Array) -> Array:
@@ -2176,7 +2274,7 @@ func _build_cell(cc: Vector2i) -> void:
 					hue = tv.x
 					au = tv.y
 			var fo: float = t.forest_at(p)
-			var near_water: bool = not t.frozen and maxf(maxf(t.water_at(p + Vector2(380, 0)), t.water_at(p - Vector2(380, 0))), maxf(t.water_at(p + Vector2(0, 380)), t.water_at(p - Vector2(0, 380)))) > 0.1
+			var near_water: bool = not t.frozen and maxf(maxf(t.water0_at(p + Vector2(380, 0)), t.water0_at(p - Vector2(380, 0))), maxf(t.water0_at(p + Vector2(0, 380)), t.water0_at(p - Vector2(0, 380)))) > 0.1
 			if on_sand:
 				near_water = false
 			if near_water and (bio.water as Array).size() > 0 and roll < 0.3:
@@ -2203,7 +2301,7 @@ func _build_cell(cc: Vector2i) -> void:
 			var dryk: float = dry_at(p) if turn else 0.0
 			var pj: float = fposmod(tint * 53.7 + yaw * 1.37, 1.0)
 			var pj2: float = fposmod(yaw * 7.13 + roll * 31.0, 1.0)
-			var w: float = t.water_at(p)
+			var w: float = t.water0_at(p)   # 2026-12-29: as the land was made, not the tide's
 			if w >= 0.03:
 				if t.frozen or snowy:
 					continue
@@ -3133,6 +3231,8 @@ func _beast(name: String, length: float) -> Node3D:
 				if an.begins_with("Gallop") or an.begins_with("Walk") or an == "Eating" or (an.begins_with("Idle") and not "HitReact" in an):
 					ap.get_animation(an).loop_mode = Animation.LOOP_LINEAR
 			holder.set_meta("ap", ap)
+	# Its float line (2026-12-29, _swim): a wolf swims with its back awash; deer, elk, moose and cattle stand taller.
+	holder.set_meta("float", length * (0.36 if name == "Wolf" else 0.46))
 	add_child(holder)
 	return holder
 
@@ -3179,6 +3279,82 @@ func _coat(b: Node3D, coat: Array, eyes: bool = false, plain: bool = false) -> v
 				_mats[mk] = m
 			(mi as MeshInstance3D).set_surface_override_material(s, _mats[mk])
 
+## Swimming (2026-12-29, owner: "add swimming animals and a tide"): in deep water an animal that has a float line
+## ("float": metres above its feet, at its own scale 1) rides with the water at that line, back awash and head up,
+## with a slow bob and rings spreading from it while it moves. Returns how much it is swimming, 0..1.
+## (Lakes and rivers are only 0.34 m deep in the picture: the legs go under the bed, where nobody sees them.)
+func _swim(b: Node3D, p: Vector2, delta: float, moving: bool) -> float:
+	if not b.has_meta("float"):
+		return 0.0
+	var t = game.engine.terrain
+	var deep: float = 0.0 if t.frozen else smoothstep(0.4, 0.55, float(t.water_at(p)))
+	var k: float = lerpf(float(b.get_meta("swim", 0.0)), deep, minf(1.0, delta * 5.0))
+	b.set_meta("swim", k)
+	if k < 0.01:
+		return 0.0
+	var top := water_y(p)
+	if top == -INF:
+		return 0.0
+	var ph: float = float(b.get_instance_id() % 97)
+	var tm: float = game.engine.time
+	var line: float = top - float(b.get_meta("float")) * b.scale.y + sin(tm * 2.4 + ph) * 0.04
+	# A seal rolls under now and then.
+	if b.has_meta("dives"):
+		line -= 0.3 * pow(maxf(0.0, sin(tm * 0.9 + ph)), 6.0)
+	b.position.y = lerpf(b.position.y, line, k)
+	if k > 0.6 and moving and p.distance_squared_to(game.engine.hero.p) < 3000.0 * 3000.0:
+		var rt: float = float(b.get_meta("ring_t", 0.0)) - delta
+		if rt <= 0.0:
+			rt = 0.6
+			_ripple(p, top)
+		b.set_meta("ring_t", rt)
+	return k
+
+## A ring spreading on the water where something swims: sixteen flat hoops, used in turn.
+const RIPPLES := 16
+const RIPPLE_S := 1.3
+var _ripples: Array = []          # [MeshInstance3D, age in seconds]
+var _ripple_i := 0
+func _ripple(p: Vector2, y: float) -> void:
+	if _ripples.size() < RIPPLES:
+		if not _mats.has("ripple"):
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.albedo_color = Color(1, 1, 1, 0.5)
+			_mats["ripple"] = m
+			var tm := TorusMesh.new()
+			tm.inner_radius = 0.88
+			tm.outer_radius = 1.0
+			tm.rings = 28
+			tm.ring_segments = 4
+			_mats["ripple_mesh"] = tm
+		var mi := MeshInstance3D.new()
+		mi.mesh = _mats["ripple_mesh"]
+		mi.material_override = _mats["ripple"]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		_ripples.append([mi, RIPPLE_S])
+	var r: Array = _ripples[_ripple_i % _ripples.size()]
+	_ripple_i += 1
+	r[1] = 0.0
+	(r[0] as MeshInstance3D).position = Vector3(p.x * S, y + 0.03, p.y * S)
+	(r[0] as MeshInstance3D).visible = true
+
+func _tick_ripples(delta: float) -> void:
+	for r in _ripples:
+		var mi: MeshInstance3D = r[0]
+		if not mi.visible:
+			continue
+		r[1] = float(r[1]) + delta
+		var k: float = float(r[1]) / RIPPLE_S
+		if k >= 1.0:
+			mi.visible = false
+			continue
+		var s: float = lerpf(0.35, 1.7, sqrt(k))
+		mi.scale = Vector3(s, 0.04, s)
+		mi.transparency = k
+
 ## act: "" (move by speed), "bite", "graze", "kick", "dead".
 func _animate(b: Node3D, p: Vector2, v: Vector2, face: Vector2, act: String, delta: float) -> void:
 	# The gait follows what the eye sees, not only the engine's velocity: herd animals are also nudged
@@ -3191,6 +3367,7 @@ func _animate(b: Node3D, p: Vector2, v: Vector2, face: Vector2, act: String, del
 		seen = lerpf(float(b.get_meta("sp", 0.0)), step.length() / delta, minf(1.0, delta * 8.0))
 	b.set_meta("sp", seen)
 	b.position = to3(p)
+	var swim_k: float = _swim(b, p, delta, step.length() > 0.3) if act != "dead" else 0.0
 	var d := v if v.length() > 8.0 else face
 	if v.length() <= 8.0 and seen > 12.0 and step.length() > 0.01:
 		d = step
@@ -3206,7 +3383,8 @@ func _animate(b: Node3D, p: Vector2, v: Vector2, face: Vector2, act: String, del
 		# head, a crouch) is not fed back into the easing and does not pile up frame after frame.
 		var px: float = lerp_angle(float(b.get_meta("px", 0.0)), clampf(-pitch, -0.5, 0.5), minf(1.0, delta * 8.0))
 		b.set_meta("px", px)
-		b.rotation.x = px
+		# b.rotation.x = px
+		b.rotation.x = px * (1.0 - swim_k)   # level in the water
 	if not b.has_meta("ap"):
 		return
 	var ap: AnimationPlayer = b.get_meta("ap")
@@ -3225,6 +3403,8 @@ func _animate(b: Node3D, p: Vector2, v: Vector2, face: Vector2, act: String, del
 			an = "Idle_HitReact_Left" if ap.has_animation("Idle_HitReact_Left") else "Idle_2"
 	elif act == "kick" and ap.has_animation("Attack_Kick"):
 		an = "Attack_Kick"
+	elif swim_k > 0.5 and sp > 10.0:
+		an = "Walk"   # paddling: nobody gallops in deep water
 	elif sp > 230.0 and act != "sneak":
 		an = "Gallop"
 	elif sp > 10.0:
@@ -3400,6 +3580,12 @@ func _sync_animals(delta: float) -> void:
 				beasts[id] = _grouse() if str(a.sp) == "grouse" else _rabbit(str(a.sp) == "hare")
 			beasts[id].visible = a.alive
 			beasts[id].set_meta("dead_t", 0.0 if a.alive else CARCASS_S)
+			# Float lines (2026-12-29, _swim). A crab walks on the bed; a hen or a grouse flies.
+			var fl: float = float({"sheep": 0.5, "boar": 0.5, "seal": 0.5, "rabbit": 0.15, "hare": 0.17}.get(str(a.sp), 0.0))
+			if fl > 0.0:
+				beasts[id].set_meta("float", fl)
+			if str(a.sp) == "seal":
+				beasts[id].set_meta("dives", true)
 		if not beasts.has(id):
 			var m := "Stag"
 			var ln := 2.5
@@ -3995,6 +4181,8 @@ func tick(delta: float, view: int, zoom: float) -> void:
 	if game.engine.free:
 		set_clock(game.engine.clock)
 	_tick_stream(delta)
+	_tick_tide()
+	_tick_ripples(delta)
 	_altitude(delta)
 	_tick_cloud_shadow(delta)
 	_sync_animals(delta)
