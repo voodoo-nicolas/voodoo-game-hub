@@ -1716,6 +1716,30 @@ func _handle_events() -> void:
 				_snd("roar", 1.6, -10.0)
 			"hunt_over":
 				_banner(tr("The hunt got away."))
+			# The deep (docs/claude/evolution.md "The deep")
+			"deep_find":
+				match str(ev.kind):
+					"pearl":
+						_banner(tr("Something glows in the dark water"))
+					"plume":
+						_banner(tr("A warm plume: warm water and food"))
+					"fall":
+						_banner(tr("A whale fall! A feast in the deep"))
+				_snd("chime", 0.6, -8.0)
+			"pearl":
+				_banner(tr("Golden pearl! +1 DNA") if ev.gold else tr("Deep pearl!"))
+				_snd("evolve" if ev.gold else "chime", 1.3)
+				_spawn_burst(ev.pos, Color("ffd76a") if ev.gold else Color("bff4ff"), 22, 260.0, 4.0, EvEngine.radius_of(engine.player.mass) * 1.8)
+				bump = maxf(bump, 0.2)
+				if inf:
+					inf.add("Pearls found")
+			"whale_fall":
+				_banner(tr("You fed on the whale fall."))
+				_snd("evolve")
+			"ambush":
+				_banner(tr("It was a lure!"))
+				_snd("roar", 1.2, -6.0)
+				_shake(0.7)
 			"hunt_done":
 				_banner(tr("Hunt complete! Healed and charged."))
 				_snd("evolve")
@@ -1930,6 +1954,7 @@ func _draw_field() -> void:
 		var gt := _glow_tex()
 		field.draw_texture_rect(gt, Rect2(bp - Vector2.ONE * br0 * 1.9, Vector2.ONE * br0 * 3.8), false, Color(0.75, 1.0, 0.45, 0.2 * ba))
 		field.draw_texture_rect(gt, Rect2(bp - Vector2.ONE * br0 * 1.1, Vector2.ONE * br0 * 2.2), false, Color(1.0, 0.92, 0.5, 0.16 * ba))
+	_draw_deep(s)
 	# Food: glowing spores that breathe.
 	var fr: float = maxf(EvEngine.radius_of(EvEngine.TUNING.food_mass) * zoom, 3.0)
 	# Food specks are always there, at every size (owner 2026-10-24: they used to vanish at size 4); once they are
@@ -2184,6 +2209,74 @@ func _draw_surface(s: Vector2) -> void:
 		if tw > 0.55:
 			Art.soft(field, pts[i], Vector2(14.0, 5.0) * (0.6 + tw), Color(1, 1, 1, (tw - 0.55) * 1.8))
 
+## The deep's finds (engine.deep_sites): pearls, an anglerfish's lure (a pearl with a rod going down into the
+## dark, and a red wink now and then: the tell), warm plumes and whale falls.
+func _draw_deep(s: Vector2) -> void:
+	for st in engine.deep_sites:
+		var p := _w2s(st.pos)
+		var r: float = maxf(float(st.r) * zoom, 6.0)
+		var far: float = r * 60.0
+		if p.x < -far or p.y < -far or p.x > s.x + far or p.y > s.y + far:
+			continue
+		match str(st.kind):
+			"pearl", "lure":
+				if st.used:
+					continue
+				var lure: bool = st.kind == "lure"
+				var gcol := Color(1.0, 0.85, 0.4) if st.gold else Color(0.6, 0.95, 1.0)
+				if lure and fposmod(pulse + st.pos.x * 0.01, 4.0) < 0.22:
+					gcol = Color(1.0, 0.35, 0.3)
+				var br := 0.8 + 0.2 * sin(pulse * 2.3 + st.pos.x)
+				if lure:
+					var rod := PackedVector2Array()
+					for i in 9:
+						var f := float(i) / 8.0
+						rod.append(p + Vector2(sin(f * 2.4 + pulse * 0.6) * r * 0.9 * f, r * 0.8 + f * r * 7.0))
+					Art.strip(field, rod, Color(0.35, 0.3, 0.45, 0.4), maxf(r * 0.16, 1.5))
+				Art.soft(field, p, Vector2.ONE * r * 14.0, Color(gcol, 0.28 * br))
+				Art.soft(field, p, Vector2.ONE * r * 5.0, Color(gcol, 0.45 * br))
+				Art.disc(field, p, r, Color(1.0, 0.9, 0.62) if st.gold else Color(0.9, 0.97, 1.0))
+				Art.disc(field, p + Vector2(0.18, 0.2) * r, r * 0.72, Color(gcol.darkened(0.25), 0.35))
+				Art.disc(field, p - Vector2(0.32, 0.34) * r, r * 0.3, Color(1, 1, 1, 0.95))
+			"plume":
+				var reach: float = float(st.r) * 24.0 * zoom
+				var warm := Color(0.75, 0.4, 1.0) if voodoo else Color(1.0, 0.55, 0.25)
+				Art.soft(field, p, Vector2(reach * 2.2, reach * 3.4), Color(warm, 0.13))
+				Art.soft(field, p, Vector2(reach * 1.0, reach * 2.6), Color(warm.lightened(0.35), 0.1))
+				for i in 16:
+					var ph := fposmod(pulse * 0.11 + float(i) * 0.37, 1.0)
+					var bp := p + Vector2(sin(float(i) * 12.9) * reach * 0.5 + sin(pulse * 1.3 + float(i)) * reach * 0.05, reach * 1.5 - ph * reach * 3.0)
+					Art.disc(field, bp, maxf(reach * (0.012 + 0.01 * fposmod(float(i) * 0.61, 1.0)), 1.5), Color(1.0, 0.9, 0.75, 0.65 * sin(ph * PI)))
+			"fall":
+				var u := r * 2.6
+				var ang := sin(st.pos.x * 0.37) * 0.35
+				var bone := Color(0.86, 0.87, 0.78, 0.85)
+				Art.soft(field, p, Vector2(u * 16.0, u * 9.0), Color(0.6, 0.85, 0.75, 0.1))
+				var segs := PackedVector2Array()
+				var prev := Vector2.ZERO
+				for i in 13:
+					var f := float(i) / 12.0
+					var q := p + Vector2(lerpf(-6.0, 5.0, f) * u, sin(f * PI) * -0.5 * u).rotated(ang)
+					if i > 0:
+						segs.append(prev)
+						segs.append(q)
+					prev = q
+					if i >= 3 and i <= 10:      # ribs: longest in the middle of the chest
+						var rl := u * (1.1 + 1.6 * sin(float(i - 3) / 7.0 * PI))
+						for side: float in [-1.0, 1.0]:
+							var a := q
+							for k in 3:
+								var b := a + Vector2(-0.12 * float(k) * u, side * rl / 3.0 * (1.0 - 0.15 * float(k))).rotated(ang)
+								segs.append(a)
+								segs.append(b)
+								a = b
+				field.draw_multiline(segs, bone, maxf(u * 0.16, 1.5))
+				var skull := PackedVector2Array()
+				for v: Vector2 in [Vector2(4.6, -0.7), Vector2(6.4, -1.0), Vector2(9.2, -0.25), Vector2(9.2, 0.2), Vector2(6.2, 0.75), Vector2(4.6, 0.45)]:
+					skull.append(p + (v * u).rotated(ang))
+				field.draw_colored_polygon(skull, bone)
+				Art.disc(field, p + (Vector2(5.6, -0.25) * u).rotated(ang), u * 0.28, Color(0.05, 0.08, 0.1, 0.8))
+
 ## Above the vision overlay: what the other senses pick up, the red damage edge and the banners.
 func _draw_senses() -> void:
 	var s := fx.size
@@ -2197,6 +2290,14 @@ func _draw_senses() -> void:
 		var dr := spr.distance_to(c)
 		if dr > vis_r * 0.9 and dr < vis_r * 1.8:
 			Art.draw_ripples(fx, spr, maxf(EvEngine.radius_of(n.mass) * zoom, 8.0), pulse, 0.5)
+	# So do the deep's finds: something to swim to in the dark.
+	for st in engine.deep_sites:
+		if st.used and st.kind != "plume":
+			continue
+		var spd: Vector2 = _w2s(st.pos)
+		var drd := spd.distance_to(c)
+		if drd > vis_r * 0.9 and drd < vis_r * 2.2:
+			Art.draw_ripples(fx, spd, maxf(float(st.r) * zoom * 2.5, 9.0), pulse, 0.45)
 	if engine.has("chemical"):
 		var lim := vis_r * 1.9
 		for f in engine.food:

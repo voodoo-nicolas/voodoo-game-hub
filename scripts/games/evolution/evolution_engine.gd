@@ -176,6 +176,24 @@ const TUNING := {
 	"hunt_heal": 0.25,          # a finished hunt heals this share of your health ...
 	"hunt_dna": 0.5,            # ... and fills this much of the 🧬 bar (never a lump of DNA: the tree is already affordable)
 	"resume_grace": 3.0,        # seconds nothing can hurt you after Resume
+	# The deep (owner 2026-12-29 "make the deep water less boring"; docs/claude/evolution.md "The deep"):
+	# things to find from `deep_from` m down, one per grid cell at most, the deeper the more often.
+	"deep_from": 90.0,          # m: no finds above this
+	"deep_cell": 3.2,           # a grid cell is about this many times what you can see (doubling as you grow)
+	"deep_fill": [0.45, 0.85],  # share of cells that hold a find at `deep_from` / at `deep_rich` m
+	"deep_rich": 600.0,
+	"pearl_dna": 0.5,           # a pearl fills this much of the 🧬 bar ...
+	"pearl_heal": 0.1,          # ... and heals this share of your health
+	"gold_pearl_from": 250.0,   # m: from here some pearls are golden (a whole DNA point)
+	"gold_pearl_share": 0.2,
+	"plume_warm": 12.0,         # °C warmer in the middle of a warm plume
+	"plume_food_gap": 1.6,      # seconds between specks a plume brings up ...
+	"plume_food_max": 9,        # ... while fewer than this many float in it
+	"fall_from": 160.0,         # m: whale falls only below this
+	"fall_food": 30,            # specks around a whale fall
+	"fall_xp": 0.03,            # reaching its middle feeds this share of your size
+	"lure_from": 5,             # your size: from here some "pearls" are an anglerfish's lure
+	"lure_trigger": 5.0,        # it strikes when you are within this many pearl sizes
 }
 
 ## Growth stages: [from mass, name]. Names are translated by the game. Each starts where a size starts
@@ -277,6 +295,16 @@ var best_streak: int = 0      # the longest streak of this run
 var frenzy_t: float = 0.0     # seconds of Frenzy left (faster swimming)
 var blooms: Array = []        # plankton blooms: {"pos", "r", "t"} (the game draws their glow)
 var _bloom_cd: float = 30.0
+# The deep: finds around you right now, for the game to draw: {"key", "kind" (pearl / plume / fall / lure),
+# "pos", "r", "gold", "used"}. Which were taken lives in `_deep_used` (this session only: a resumed run finds
+# them again, like the rest of the water).
+var deep_sites: Array = []
+var pearls: int = 0
+var deep_salt: int = 0
+var _deep_used: Dictionary = {}
+var _deep_cd: float = 0.0
+var _deep_seen: Dictionary = {}      # kinds met this run (first-time banners)
+var _plume_cd: float = 0.0
 var _hunt_cd: float = 120.0
 var _school_id: int = 0
 var _school_dir := {}         # school id -> the direction its fish wander in this step
@@ -564,7 +592,8 @@ static func temp_at(pos: Vector2) -> float:
 	return maxf(base - TUNING.cold_band * band, -1.0)     # salt water freezes a little below 0 °C
 
 func temp() -> float:
-	return temp_at(player.pos)
+	#return temp_at(player.pos)
+	return temp_at(player.pos) + plume_warmth(player.pos)
 
 ## The coldest water (°C) you are fine in.
 func min_temp() -> float:
@@ -695,6 +724,13 @@ func reset(seed_: int = -1, diff: String = "normal") -> void:
 	blooms = []
 	_bloom_cd = 28.0
 	_hunt_cd = 110.0
+	deep_sites = []
+	pearls = 0
+	deep_salt = seed_ if seed_ >= 0 else int(Time.get_ticks_usec() & 0x7fffffff)     # not from the rng: seeded tests keep their order
+	_deep_used = {}
+	_deep_cd = 0.0
+	_deep_seen = {}
+	_plume_cd = 0.0
 	_school_id = 0
 	_school_dir = {}
 	_cap_sent = false
@@ -938,6 +974,7 @@ func step(delta: float, dir: Vector2) -> void:
 	_top_up()
 	_recycle()
 	_tick_blooms(delta)
+	_tick_deep(delta)
 	_tick_hunt(delta)
 	_check_level_up()
 	_track_missions(delta)
@@ -1572,6 +1609,142 @@ func _tick_blooms(delta: float) -> void:
 	blooms.append({"pos": c, "r": r, "t": float(t("bloom_life"))})
 	events.append({"type": "bloom", "pos": c})
 
+# ---------- the deep ----------
+
+## Size of the deep grid's cells (world units): about `deep_cell` x what you see, in doubling steps so the
+## finds stay put while you grow inside a step.
+func deep_cell() -> float:
+	var k := maxi(int(round(log(maxf(view_r, 200.0) / 500.0) / log(2.0))), 0)
+	return 500.0 * t("deep_cell") * pow(2.0, float(k))
+
+## The find in one grid cell, or {} (most shallow cells, and some deep ones). The same for the whole run.
+func deep_site(cx: int, cy: int) -> Dictionary:
+	var cell := deep_cell()
+	var h1: int = hash(Vector4i(cx, cy, deep_salt, int(cell)))
+	var h2: int = hash(Vector4i(cy, cx, deep_salt + 77, int(cell)))
+	var f1 := float(h1 & 0xffff) / 65535.0
+	var f2 := float((h1 >> 16) & 0xffff) / 65535.0
+	var f3 := float(h2 & 0xffff) / 65535.0
+	var f4 := float((h2 >> 16) & 0xffff) / 65535.0
+	var pos := Vector2((float(cx) + 0.2 + 0.6 * f1) * cell, (float(cy) + 0.2 + 0.6 * f2) * cell)
+	var d: float = pos.y / t("units_per_m")
+	if d < t("deep_from"):
+		return {}
+	var fill: Array = t("deep_fill")
+	var p := lerpf(float(fill[0]), float(fill[1]), clampf((d - t("deep_from")) / (t("deep_rich") - t("deep_from")), 0.0, 1.0))
+	if f3 > p:
+		return {}
+	var kind := "pearl"
+	if f4 < 0.3:
+		kind = "plume"
+	elif f4 < 0.44:
+		kind = "fall" if d >= t("fall_from") else "plume"
+	elif f4 < 0.6:
+		kind = "lure"       # a pearl until you are big enough to be worth an anglerfish's while (see _tick_deep)
+	var key := "%d:%d:%d" % [cx, cy, int(cell)]
+	var gold: bool = kind == "pearl" and d >= t("gold_pearl_from") and float((h2 >> 8) & 0xff) / 255.0 < t("gold_pearl_share")
+	return {"key": key, "kind": kind, "pos": pos, "r": cell * 0.007, "gold": gold, "used": _deep_used.has(key)}
+
+## How much warmer (°C) a warm plume makes the water at `pos`.
+func plume_warmth(pos: Vector2) -> float:
+	var w := 0.0
+	for st in deep_sites:
+		if st.kind == "plume":
+			var reach: float = float(st.r) * 24.0
+			var dx: float = absf(pos.x - st.pos.x) / reach
+			var dy: float = absf(pos.y - st.pos.y) / (reach * 1.6)      # a tall column
+			w = maxf(w, t("plume_warm") * clampf(1.0 - dx * dx - dy * dy, 0.0, 1.0))
+	return w
+
+func _tick_deep(delta: float) -> void:
+	if sight_rank < 2:
+		return
+	_deep_cd -= delta
+	if _deep_cd <= 0.0:
+		_deep_cd = 0.3
+		deep_sites = []
+		if (player.pos.y + view_r * 3.0) / t("units_per_m") >= t("deep_from"):
+			var cell := deep_cell()
+			var cx := int(floor(player.pos.x / cell))
+			var cy := int(floor(player.pos.y / cell))
+			for iy in range(cy - 1, cy + 2):
+				for ix in range(cx - 1, cx + 2):
+					var st := deep_site(ix, iy)
+					if not st.is_empty():
+						if st.kind == "lure" and level() < int(t("lure_from")):
+							st.kind = "pearl"
+						deep_sites.append(st)
+	var pr := radius_of(player.mass)
+	_plume_cd -= delta
+	var feed := _plume_cd <= 0.0
+	if feed:
+		_plume_cd = t("plume_food_gap")
+	for st in deep_sites:
+		var d: float = st.pos.distance_to(player.pos)
+		var r: float = st.r
+		if d < view_r and not _deep_seen.has(st.kind) and st.kind != "lure" and not st.used:
+			_deep_seen[st.kind] = true
+			events.append({"type": "deep_find", "kind": st.kind, "pos": st.pos})
+			if st.kind == "pearl" and _story >= 4 and _open_count() < 5:
+				_add_mission({"kind": "pearls", "target": 3, "text": "Find 3 deep pearls", "reward": _next_reward()})
+		match st.kind:
+			"pearl":
+				if not st.used and d < pr + r:
+					_use_site(st)
+					_take_pearl(st)
+			"lure":
+				if not st.used and d < maxf(r * t("lure_trigger"), pr * 2.5) and grace <= 0.0 and boss.is_empty():
+					_use_site(st)
+					_spring_lure(st)
+			"fall":
+				if not st.used and d < _spawn_min() * 1.6:
+					# the feast is laid out as it comes into sight; reaching the bones themselves feeds you once
+					_use_site(st)
+					for i in int(t("fall_food")):
+						food.append(st.pos + Vector2.RIGHT.rotated(rng.randf() * TAU) * r * rng.randf_range(4.0, 16.0))
+				if not _deep_used.has(st.key + "x") and d < pr + r * 5.0:
+					_deep_used[st.key + "x"] = true
+					_gain_xp(xp_span(level()) * t("fall_xp"), false)
+					player.hp = minf(player.hp + max_hp() * 0.3, max_hp())
+					events.append({"type": "whale_fall", "pos": st.pos})
+			"plume":
+				if feed and d < _spawn_max():
+					var reach: float = r * 24.0
+					var c := 0
+					for f in food:
+						if absf(f.x - st.pos.x) < reach and absf(f.y - st.pos.y) < reach * 1.6:
+							c += 1
+					if c < int(t("plume_food_max")):
+						food.append(st.pos + Vector2(rng.randf_range(-0.7, 0.7) * reach, rng.randf_range(-1.2, 1.2) * reach))
+
+func _use_site(st: Dictionary) -> void:
+	st.used = true
+	_deep_used[st.key] = true
+
+func _take_pearl(st: Dictionary) -> void:
+	pearls += 1
+	player.hp = minf(player.hp + max_hp() * t("pearl_heal"), max_hp())
+	if st.gold:
+		dna += 1
+	else:
+		dna_bar += t("pearl_dna")
+		if dna_bar >= 1.0:
+			dna += 1
+			dna_bar = minf(dna_bar - 1.0, 0.999)
+			events.append({"type": "dna_tick"})
+	events.append({"type": "pearl", "pos": st.pos, "gold": st.gold, "n": pearls})
+
+## The "pearl" was the light on an anglerfish's rod: it comes up out of the dark right under it.
+func _spring_lure(st: Dictionary) -> void:
+	var sp: Dictionary = Data.species_of("angler")
+	if sp.is_empty():
+		return
+	_next_id += 1
+	npcs.append({"id": _next_id, "pos": st.pos + Vector2(0.0, float(st.r) * 4.0), "vel": Vector2.ZERO,
+		"mass": maxf(player.mass * rng.randf_range(1.8, 2.6), t("min_npc_mass")), "species": "angler", "role": "hunter",
+		"flees": false, "wander": Vector2.UP, "t": 2.0})
+	events.append({"type": "ambush", "pos": st.pos})
+
 ## Hunts: every few minutes one kind of prey around you becomes a timed hunt ("Hunt: Guppy ×4", a bar that runs
 ## down). Done in time: some health, a full power bar and half a 🧬 bar. Missed: it just goes away.
 func _tick_hunt(delta: float) -> void:
@@ -2015,6 +2188,8 @@ func _counter(kind: String, species: String) -> float:
 			for sp in Data.species_by_role("rare"):
 				c += int(eaten_species.get(sp.id, 0))
 			return float(c)
+		"pearls":
+			return float(pearls)
 	return 0.0
 
 ## Current progress of a mission, in its own units.
@@ -2241,7 +2416,7 @@ const SAVE_KEYS := ["difficulty", "xp", "dna", "dna_bar", "owned", "slot_ids", "
 	"max_stunned", "_depth_i", "seen", "missions_done", "_story", "_reward_n", "_rare_hint", "_grow_target",
 	"_mission_id", "bosses_beaten", "bosses_run", "eaten_food", "eaten_cells", "eaten_species", "eaten_value", "kills",
 	"jolts", "time", "deaths", "peak_mass", "_lvl_seen", "cheated", "dev_cap", "power", "escape_time", "best_streak",
-	"_hunt_cd", "_cap_sent"]
+	"_hunt_cd", "_cap_sent", "pearls", "deep_salt", "_deep_seen"]
 
 func to_save() -> Dictionary:
 	_sync_mass()
