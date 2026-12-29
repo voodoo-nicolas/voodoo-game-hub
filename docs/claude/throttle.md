@@ -166,7 +166,7 @@ maker, race or rider is ever named.
 - Checked: rivers on courses 1 (forest), 16 (wilderness), 7 (jungle), 10 (snow) at quality 2, 1 at quality 1, 16 at quality 0 and in Skull mode; lava on 12 unchanged. Frame time at quality 1 "weak": 88-107 ms new, 84-106 old on a busy PC.
 - Not done: no rocks standing in mid-stream, no waterfalls; a river that meets another stretch of the trail still just ends there; the bikes' spray and the push are unchanged.
 
-## After pack v9: rocks in the rivers and waterfalls (owner 2026-12-29 "add rocks in the rivers and waterfalls"; not published)
+## Pack v10: rocks in the rivers and waterfalls (owner 2026-12-29 "add rocks in the rivers and waterfalls"; LIVE 2026-12-29)
 - **Waterfalls** (`land._arm`): where the ground steps by more than 2.6 m, and one on each side of the trail whatever the ground does (40 m up the river, 58 m down it), at least 44 m apart, never where the lake is less than 3.4 m below. The level steps 3 to 4.5 m over 3 m of length, so it is a steep white cascade and not a free fall: the land grid (6 m) could not stand a wall behind one. An arm is now `[points, widths, falls]`; `falls` holds k where points k and k + 1 are the two ends.
 - **Their water**: the two rows of the ribbon at a fall carry `COLOR.b` 1; the shader turns that white in ropes that race down, and it fades out over the next rows below.
 - **Rocks** (`scenery._in_stream`, called from `_shore`): boulders standing half in the current beyond the trail's own width (never within 4 m of it: they have no collision), the water foaming round them at quality 1 and 2 (the depth rim); at each fall two big ones at the ends and five in the fall. `_spray` hangs mist over the foot of each fall (quality 2 only).
