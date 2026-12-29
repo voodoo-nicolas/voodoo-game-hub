@@ -1,83 +1,119 @@
 extends SceneTree
 
 ## Road Rage with a gamepad (owner, 2026-12-28): right trigger = gas, left trigger = brake,
-## A = handbrake (drift), X / B / Y = item. Fakes a controller on the shared Pad wearing the game's own map.
-##   python -c "import sys; sys.path.insert(0,'tools'); import hub; print(hub.run_godot('--script','res://tools/test_road_rage_gamepad.gd')[1])"
-## Writes no saves.
+## A = handbrake (drift), X / B / Y = item. Starts a real race in the game's own scene, fakes a controller and
+## reads what reaches the kart (a first version only asked the Pad, and missed what the game did around it).
+## Run it with APPDATA on an EMPTY folder, in a window (not headless), audio driver Dummy.
 
-const Pad = preload("res://scripts/common/pad/pad_controller.gd")
-const Prefs = preload("res://scripts/common/pad/pad_prefs.gd")
-const Game = preload("res://scripts/games/road_rage/road_rage_game.gd")
+const GAME := "res://scenes/games/road_rage/road_rage.tscn"
 
 var fails := 0
-var pad: Control
+var g
 
 func _btn(b: JoyButton, down: bool) -> void:
 	var e := InputEventJoypadButton.new()
 	e.button_index = b
 	e.pressed = down
 	Input.parse_input_event(e)
-	Input.flush_buffered_events()
 
 func _axis(a: JoyAxis, v: float) -> void:
 	var e := InputEventJoypadMotion.new()
 	e.axis = a
 	e.axis_value = v
 	Input.parse_input_event(e)
-	Input.flush_buffered_events()
 
-## Which of gas / brake / drift / item are held, as "a b x y" letters.
-func _held() -> String:
-	var s := ""
-	for id in ["a", "b", "x", "y"]:
-		if pad.is_down(id):
-			s += id
-	return s
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+## What the player's kart is told: g(as) b(rake) d(rift), and whether an item press came through.
+func _state() -> String:
+	var k = g.engine.kart(g.my_id)
+	return ("g" if k.in_gas else "") + ("b" if k.in_brake else "") + ("d" if k.in_drift else "")
 
 func check(label: String, want: String) -> void:
-	pad._joy_poll()
-	var got := _held()
+	await _frames(4)
+	var got := _state()
 	if got != want:
 		fails += 1
 		print("FAIL ", label, ": got '", got, "' want '", want, "'")
+	else:
+		print("ok   ", label)
 
-func _init() -> void:
-	_run.call_deferred()
+func _initialize() -> void:
+	_run()
 
 func _run() -> void:
-	Pad.ensure_actions()
-	var p: Dictionary = Prefs.DEFAULTS.duplicate()
-	p["layout"] = "stick_4"
-	pad = Pad.new()
-	pad.prefs = p
-	root.add_child(pad)
-	pad.size = Vector2(1280, 720)
-	pad._replace()
-	pad.joy_map = Game.JOY_MAP.duplicate()
-	check("nothing held", "")
+	g = load(GAME).instantiate()
+	root.add_child(g)
+	await _frames(4)
+	if g.info:
+		g.info.close()
+	g.prefs.auto_gas = false
+	g.start("race", 0)
+	if g.home.is_home_visible():
+		g.home.hide_home()
+	await _frames(10)
+	print("started: ", g.started, "  home: ", g.home.is_home_visible(), "  mode: ", g.mode)
+	print("pad: ", g.pad, "  has joy_map: ", g.pad != null and "joy_map" in g.pad, "  map: ", g.pad.joy_map if g.pad != null else null,
+		"  visible: ", g.pad != null and g.pad.is_visible_in_tree())
+	g.engine.t = 1.0       # past the countdown
+	await check("nothing held", "")
 	_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
-	check("right trigger = gas", "a")
+	await check("right trigger = gas", "g")
 	_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
-	check("both triggers = gas + brake", "ab")
+	await check("both triggers = gas + brake", "gb")
 	_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
-	check("left trigger = brake", "b")
+	await check("left trigger = brake", "b")
 	_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
 	_btn(JOY_BUTTON_A, true)
-	check("A = handbrake (drift)", "x")
-	_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
-	check("gas + A = drift at speed", "ax")
+	await check("A = handbrake (drift)", "d")
 	_btn(JOY_BUTTON_A, false)
-	_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
 	for b in [JOY_BUTTON_X, JOY_BUTTON_B, JOY_BUTTON_Y]:
+		g.use_prev[0] = false
+		g.engine.kart(g.my_id).in_use = false
 		_btn(b, true)
-		check("button %d = item" % b, "y")
+		await _frames(4)
+		var used: bool = g.use_prev[0]
+		if not used or _state() != "":
+			fails += 1
+			print("FAIL button ", b, " = item only: item ", used, ", also '", _state(), "'")
+		else:
+			print("ok   button ", b, " = item")
 		_btn(b, false)
-	check("all let go", "")
+		await _frames(3)
 	_axis(JOY_AXIS_LEFT_X, 1.0)
-	pad._joy_poll()
-	if pad.get_vector("move").x < 0.9:
+	await _frames(4)
+	if g.engine.kart(g.my_id).in_steer < 0.9:
 		fails += 1
-		print("FAIL the left stick steers")
+		print("FAIL the left stick steers: ", g.engine.kart(g.my_id).in_steer)
+	_axis(JOY_AXIS_LEFT_Y, -1.0)
 	_axis(JOY_AXIS_LEFT_X, 0.0)
+	await check("stick up does not drive with a gamepad", "")
+	_axis(JOY_AXIS_LEFT_Y, 0.0)
+	# An app whose Pad takes no button map (it turns A B X Y into gas, brake, drift, item by itself): the same
+	# buttons all the same, because the game reads the gamepad too.
+	g._pad_maps = false
+	g.pad.joy_map = {}
+	await _frames(3)
+	_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	await check("old app: right trigger = gas", "g")
+	_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	await check("old app: left trigger = brake", "b")
+	_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	_btn(JOY_BUTTON_A, true)
+	await check("old app: A = handbrake, not gas", "d")
+	_btn(JOY_BUTTON_A, false)
+	_btn(JOY_BUTTON_B, true)
+	await check("old app: B does not brake", "")
+	if not g.use_prev[0]:
+		fails += 1
+		print("FAIL old app: B = item")
+	_btn(JOY_BUTTON_B, false)
+	_btn(JOY_BUTTON_X, true)
+	await check("old app: X does not drift", "")
+	_btn(JOY_BUTTON_X, false)
+	await _frames(3)
 	print("test_road_rage_gamepad: ", "OK" if fails == 0 else "%d FAILED" % fails)
 	quit(1 if fails > 0 else 0)
