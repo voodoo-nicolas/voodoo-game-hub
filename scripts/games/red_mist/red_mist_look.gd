@@ -191,6 +191,9 @@ uniform float moon = 0.0;
 uniform float clock = 0.0;
 uniform float wind = 0.0;
 uniform float flash = 0.0;
+uniform float rays = 0.0;        // light breaking past the clouds round a low sun
+uniform float aurora = 0.0;
+uniform vec2 bolt = vec2(0.0);   // where lightning strikes (0 = not now), and which
 varying vec3 dir;
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void vertex() { dir = VERTEX; }
@@ -212,6 +215,11 @@ void fragment() {
 		vec3 face = sun_col * mix(2.2, 1.15 * (0.72 + 0.5 * texture(noise_tex, to / sun_r * 0.16 + 0.3).g), moon);
 		c = mix(c, face, disc);
 		lit = exp(-r / 520.0);
+		if (rays > 0.0) {
+			float an = atan(to.y, to.x);
+			float k = texture(noise_tex, vec2(an * 0.55 + 0.2, clock * 0.0035)).g * 0.6 + texture(noise_tex, vec2(an * 1.3, 0.5 - clock * 0.005)).r * 0.4;
+			c += sun_col * rays * smoothstep(0.40, 0.68, k) * exp(-r / 620.0) * smoothstep(sun_r, sun_r * 5.0, r);
+		}
 	}
 	if (stars > 0.0) {
 		vec2 g = p / 9.0;
@@ -219,6 +227,17 @@ void fragment() {
 		float on = step(0.982, h2(id));
 		float s = smoothstep(0.24, 0.0, length(fract(g) - 0.5 - (vec2(h2(id + 3.0), h2(id + 7.0)) - 0.5) * 0.5));
 		c += vec3(0.85, 0.92, 1.0) * on * s * stars * (0.35 + 0.65 * h2(id + 1.0)) * (0.8 + 0.2 * sin(clock * 3.0 + h2(id) * 40.0)) * smoothstep(20.0, 160.0, p.y);
+		float milk = exp(-pow((p.y - 420.0 - (p.x - 1200.0) * 0.22) / 130.0, 2.0));      // the Milky Way
+		c += vec3(0.30, 0.34, 0.50) * milk * smoothstep(0.35, 0.7, texture(noise_tex, p * 0.0011).g) * 0.35 * stars;
+		float turn = floor(clock / 6.0);                       // now and then one falls
+		float f = fract(clock / 6.0) * 9.0;
+		if (f < 1.0) {
+			vec2 a = vec2(300.0 + 1800.0 * h2(vec2(turn, 3.0)), 300.0 + 170.0 * h2(vec2(turn, 9.0)));
+			vec2 way = normalize(vec2(h2(vec2(turn, 5.0)) - 0.5, -0.35));
+			vec2 b = p - a - way * f * 260.0;
+			float back = -dot(b, way);
+			c += vec3(0.9, 0.95, 1.0) * smoothstep(2.2, 0.0, abs(dot(b, vec2(-way.y, way.x)))) * smoothstep(110.0, 0.0, back) * step(0.0, back) * sin(f * 3.14);
+		}
 	}
 	float drift = clock * (0.0004 + wind * 0.00007);
 	vec2 q = vec2(p.x / 3400.0 + drift, 0.485 - 0.43 * pow(clamp(p.y / 620.0, 0.0, 1.0), 0.72));
@@ -231,7 +250,23 @@ void fragment() {
 	cc = mix(cc, sun_col * 1.25, lit * 0.6 * smoothstep(0.1, 0.5, heap) * step(0.5, sun_r));
 	c = mix(c, cc, cover * smoothstep(-2.0, 50.0, p.y) * 0.92);
 	c = mix(c, haze, veil * (1.0 - 0.45 * smoothstep(120.0, 700.0, p.y)));
+	if (aurora > 0.0) {
+		float w = p.x * 0.0009;
+		float hem = 190.0 + 90.0 * sin(w * 2.1 + clock * 0.05) + 40.0 * sin(w * 5.3 - clock * 0.08);
+		float up = (p.y - hem) / 260.0;
+		float curtain = texture(noise_tex, vec2(p.x * 0.0021 + clock * 0.004, 0.3 + clock * 0.0015)).g;
+		float k = smoothstep(-0.05, 0.06, up) * exp(-max(up, 0.0) * 2.6) * smoothstep(0.36, 0.66, curtain);
+		c += mix(vec3(0.10, 0.75, 0.42), vec3(0.42, 0.18, 0.70), clamp(up * 1.3, 0.0, 1.0)) * k * aurora;
+	}
 	c += vec3(0.55, 0.62, 0.8) * flash * (0.35 + 0.9 * cover);
+	if (flash > 0.25 && bolt.x > 0.0) {
+		float x = bolt.x + 60.0 * (texture(noise_tex, vec2(bolt.y, p.y * 0.0016)).r - 0.5) * 2.0 + 16.0 * (texture(noise_tex, vec2(bolt.y + 0.3, p.y * 0.011)).g - 0.5) * 2.0;
+		float x2 = x + (330.0 - p.y) * 0.45 * step(p.y, 330.0) + 14.0 * (texture(noise_tex, vec2(bolt.y + 0.6, p.y * 0.013)).g - 0.5);
+		float a = abs(p.x - x);
+		float b = abs(p.x - x2) + 99.0 * step(p.y, 130.0);
+		float low = smoothstep(-4.0, 8.0, p.y) * smoothstep(520.0, 380.0, p.y);
+		c += (vec3(2.4, 2.5, 3.0) * smoothstep(2.6, 0.6, a) + vec3(0.40, 0.46, 0.85) * exp(-a / 26.0) + vec3(1.4, 1.5, 2.0) * smoothstep(1.7, 0.3, b)) * low * smoothstep(0.25, 0.6, flash);
+	}
 	ALBEDO = c;
 }
 """
@@ -251,6 +286,7 @@ varying vec3 v_big;
 varying vec4 v_side;
 varying float v_gully;
 varying vec3 v_lit;
+varying vec3 v_sun;
 uniform vec3 sun_c = vec3(1.0);
 uniform vec3 sun_d = vec3(0.0, 1.0, 0.0);
 uniform vec3 fill_c = vec3(0.0);
@@ -262,7 +298,27 @@ uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D stones : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 #endif
-uniform int kind = 0;
+uniform sampler2D mask : filter_linear_mipmap, repeat_disable, hint_default_white;    // red_mist_shade.gd: where the sun gets to
+uniform float mask_on = 0.0;
+uniform float squash = 0.0;       // from the hide the ground is seen almost edge on, more so the farther: its grain is drawn long (0 = to fit), or it reads as planks
+uniform float cloudy = 0.0;       // how dark the shadows of the clouds are
+uniform float blow = 0.0;         // snow or sand running over the ground
+uniform vec4 dyn_p[6];            // lamps of a moment: explosions, fires, shots (xyz, reach)
+uniform vec3 dyn_c[6];
+uniform vec3 beam_p = vec3(0.0);  // a searchlight
+uniform vec3 beam_d = vec3(0.0, -1.0, 0.0);
+uniform vec3 beam_c = vec3(0.0);
+uniform vec3 flash_c = vec3(0.0); // lightning
+#ifndef LIGHT
+varying vec3 v_dyn;
+varying float v_cloud;
+#endif
+varying vec2 v_m;
+#ifndef KIND
+#define KIND 0
+#endif
+const int kind = KIND;      // built for one kind of ground: a weak chip does not choose at every pixel
+uniform int dyn_n = 0;
 uniform vec3 g1 : source_color;
 uniform vec3 g2 : source_color;
 uniform vec3 rock1 : source_color;
@@ -282,47 +338,61 @@ varying vec3 up;
 void vertex() {
 	at = VERTEX;
 	up = NORMAL;
+	v_m = UV;
+	vec3 dyn = flash_c * (0.35 + 0.65 * max(NORMAL.y, 0.0));
+	for (int i = 0; i < dyn_n; i++) {
+		vec3 to = dyn_p[i].xyz - at;
+		float a = max(1.0 - dot(to, to) / (dyn_p[i].w * dyn_p[i].w + 0.001), 0.0);
+		dyn += dyn_c[i] * a * a * (0.35 + 0.65 * max(dot(NORMAL, normalize(to + vec3(0.0, 0.01, 0.0))), 0.0));
+	}
+	vec2 drift = at.xz * 0.00115 + vec2(TIME * 0.0065, TIME * 0.002);
+	float cloud = 1.0 - cloudy * smoothstep(0.46, 0.60, textureLod(detail, drift, 3.0).g * 0.7 + textureLod(detail, drift * 2.7, 3.0).b * 0.3);
 #ifdef LIGHT
 	vec2 p = at.xz;
 	float y = at.y;
-	v_lit = sun_c * max(dot(NORMAL, sun_d), 0.0) + fill_c * max(dot(NORMAL, fill_d), 0.0) + amb_c;
-	v_big = textureLod(detail, p * 0.0061, 2.0).rgb;
+	v_sun = sun_c * max(dot(NORMAL, sun_d), 0.0) * cloud;
+	v_lit = fill_c * max(dot(NORMAL, fill_d), 0.0) + amb_c + dyn;
+	v_big = textureLod(detail, vec2(p.x, 60.0 * log(max(-p.y, 9.0)) + y) * 0.0083, 2.0).rgb;
 	v_side = vec4(textureLod(stones, vec2((p.x + p.y) * 0.06, y * 0.09), 4.0).r, textureLod(detail, vec2((p.x - p.y) * 0.021, y * 0.05), 3.0).rgb);
 	v_gully = smoothstep(0.36, 0.64, textureLod(stones, vec2((p.x + p.y) * 0.031 + v_big.g * 0.3, y * 0.0045 + (p.x - p.y) * 0.004), 3.0).r * 0.6 + v_side.z * 0.4);
+#else
+	v_dyn = dyn;
+	v_cloud = cloud;
 #endif
 }
 void fragment() {
 	vec2 p = at.xz;
+	vec2 q = vec2(p.x, squash > 0.0 ? p.y * squash : 20.0 * log(max(-p.y, 9.0)) + at.y);
 	float y = at.y;
 	float slope = 1.0 - normalize(up).y;
 	vec2 wide = vec2(length(dFdx(p)), length(dFdy(p)));
 	float px = max(wide.x, wide.y);
 	float near = 1.0 - smoothstep(0.05, 0.5, px);
-	vec3 d = texture(detail, p * 0.19).rgb;
-	vec3 mid = texture(detail, p * 0.043).rgb;
+	vec3 d = texture(detail, q * 0.19).rgb;
+	vec3 mid = texture(detail, q * 0.052).rgb;
 #ifdef LIGHT
 	vec3 big = v_big;
 #else
-	vec3 big = texture(detail, p * 0.0061).rgb;
+	vec3 big = texture(detail, vec2(p.x, 60.0 * log(max(-p.y, 9.0)) + y) * 0.0083).rgb;
 #endif
-	vec3 s = texture(stones, p * 0.31).rgb;
+	vec3 s = texture(stones, q * 0.31).rgb;
 	float worn = COLOR.r;
 	float rough = 0.95;
 	vec3 col = mix(g1, g2, smoothstep(0.32, 0.68, mid.g * 0.6 + big.g * 0.4));
 	if (kind == 3) {
 		col *= 0.95 + 0.10 * d.b;
-		col *= 1.0 + 0.07 * (1.0 - smoothstep(0.15, 0.9, px)) * sin(p.x * 0.9 + p.y * 0.35 + 6.0 * mid.g + 1.6 * sin(p.y * 0.19));
+		col *= 1.0 + 0.07 * (1.0 - smoothstep(0.15, 0.9, px)) * sin(q.x * 0.9 + q.y * 0.8 + 6.0 * mid.g + 1.6 * sin(q.y * 0.6));
 		col = mix(col, col * vec3(0.74, 0.86, 1.0), 0.6 * smoothstep(0.38, 0.62, big.r * 0.5 + mid.r * 0.5));
 		col = mix(col, dirt * (0.7 + 0.5 * s.r), 0.35 * smoothstep(0.60, 0.80, mid.b * 0.6 + big.b * 0.4) * (1.0 - smoothstep(30.0, 60.0, y)));      // blown bare
 	} else if (kind == 1) {
 		col *= 0.88 + 0.24 * d.b;
-		col *= 1.0 + near * 0.10 * sin(p.x * 4.1 + p.y * 2.3 + 5.0 * mid.g + 2.0 * sin(p.y * 0.7));
-		col *= 1.0 + 0.075 * (1.0 - smoothstep(0.12, 0.7, px)) * sin(p.x * 0.52 + p.y * 0.83 + 7.0 * big.g + 1.5 * sin(p.y * 0.11));
+		col *= 1.0 + near * 0.10 * sin(q.x * 1.3 + q.y * 6.0 + 6.0 * mid.g + 2.5 * sin(q.x * 0.9));
+		col *= 1.0 + 0.075 * (1.0 - smoothstep(0.12, 0.7, px)) * sin(q.x * 0.52 + q.y * 0.83 + 7.0 * big.g + 1.5 * sin(q.y * 0.4));
 	} else if (kind == 2) {
 #ifdef LIGHT
 		vec3 e = d;
 #else
-		vec3 e = texture(detail, p * 0.61).rgb;
+		vec3 e = texture(detail, q * 0.61).rgb;
 #endif
 		col *= 0.70 + 0.62 * mix(d.g, e.g, 0.5);
 		col = mix(col, col * vec3(1.25, 1.12, 0.66), 0.55 * smoothstep(0.52, 0.72, mid.r));
@@ -335,7 +405,7 @@ void fragment() {
 		vec2 w = fwidth(slab) + 0.006;
 		float joint = max(smoothstep(0.5 - w.x * 1.5, 0.5, f.x), smoothstep(0.5 - w.y * 1.5, 0.5, f.y)) * (1.0 - smoothstep(0.2, 0.8, max(w.x, w.y)));
 		float r = fract(sin(dot(floor(slab), vec2(12.99, 78.23))) * 43758.5);
-		vec3 t = texture(tex, vec3(p * (kind == 4 ? 0.25 : 0.5), kind == 4 ? 0.0 : 2.0)).rgb;
+		vec3 t = texture(tex, vec3(q * (kind == 4 ? 0.25 : 0.5), kind == 4 ? 0.0 : 2.0)).rgb;
 		t = mix(t, vec3(dot(t, vec3(0.33))), 0.6);
 		col = mix(t, vec3(0.45), 0.35) * col * (0.88 + 0.20 * r) * 1.5;
 		col *= 1.0 - 0.32 * joint;
@@ -350,7 +420,7 @@ void fragment() {
 		}
 		rough = 0.85;
 		if (kind == 5) {        // lots of asphalt between the blocks
-			vec3 tar = texture(tex, vec3(p * 0.25, 1.0)).rgb * vec3(1.05, 1.07, 1.14);
+			vec3 tar = texture(tex, vec3(q * 0.25, 1.0)).rgb * vec3(1.05, 1.07, 1.14);
 			tar *= (0.85 + 0.3 * mid.g) * (1.0 - 0.22 * smoothstep(0.5, 0.7, big.r));
 			float z = -p.y;
 			float walk = max(smoothstep(0.30, 0.34, worn), step(abs(z - 253.0), 7.0));
@@ -399,7 +469,7 @@ void fragment() {
 #ifdef LIGHT
 		vec3 pb = s.gbr;
 #else
-		vec3 pb = texture(stones, p * 0.36).rgb;
+		vec3 pb = texture(stones, q * 0.36).rgb;
 #endif
 		vec3 shingle = mix(rock2, mix(rock1, vec3(0.6), 0.4), smoothstep(0.3, 0.6, pb.r)) * (0.75 + 0.7 * s.g);
 		float on = smoothstep(0.42, 0.72, sh + (pb.b - 0.5) * 0.34);
@@ -415,6 +485,32 @@ void fragment() {
 	rough = mix(rough, 0.45, wet * 0.6);
 	rough = mix(rough, 0.06, pool);
 	col *= COLOR.g;
+	if (blow > 0.0) {          // it runs over the ground in long threads
+		float run = texture(detail, vec2(p.x * 0.011 - TIME * 0.16, p.y * 0.034)).g * 0.6 + texture(detail, vec2(p.x * 0.033 - TIME * 0.37, p.y * 0.09 + 0.3)).r * 0.4;
+		col = mix(col, (kind == 3 ? snow : g1) * 1.12, blow * smoothstep(0.50, 0.66, run));
+	}
+	if (wet > 0.6 && kind != 3) {          // drops striking it, everywhere at once
+		vec2 cell = floor(q * 1.7);
+		float when = fract(sin(dot(cell + floor(TIME * 9.0 + fract(cell.x * 0.37)), vec2(12.99, 78.23))) * 43758.5);
+		vec2 in_ = fract(q * 1.7) - 0.5;
+		col += vec3(0.10, 0.12, 0.15) * step(0.93, when) * smoothstep(0.30, 0.12, length(in_ * vec2(1.0, 1.6))) * (1.0 - smoothstep(0.15, 0.5, px));
+	}
+	float open = 1.0;
+	if (mask_on > 0.5) {
+		open = texture(mask, v_m).r;
+		open *= open;
+	}
+#ifdef LIGHT
+	vec3 lamp = vec3(0.0);
+#else
+	vec3 lamp = v_dyn;
+#endif
+	if (beam_c.r > 0.0) {
+		vec3 b = at - beam_p;
+		float bl = length(b);
+		float on = smoothstep(0.9976, 0.9991, dot(b / bl, beam_d));
+		lamp += beam_c * on * (0.45 + 0.55 * smoothstep(0.9991, 0.9998, dot(b / bl, beam_d)));
+	}
 	vec3 glow = vec3(0.0);
 	if (neon > 0.5) {
 		float line = y * 0.5;
@@ -425,14 +521,15 @@ void fragment() {
 		vec2 gl = 1.0 - smoothstep(vec2(0.0), gw * 1.4, abs(fract(g + 0.5) - 0.5));
 		float grid = max(gl.x * (1.0 - smoothstep(0.1, 0.5, gw.x)), gl.y * (1.0 - smoothstep(0.1, 0.5, gw.y)));
 		float hilly = smoothstep(0.015, 0.06, length(up.xz));        // level ground is one height: no contour there, a brighter grid instead
+		lamp *= 0.0;
 		glow = edge2 * c1_ * 0.45 * hilly * (1.0 - smoothstep(0.25, 0.8, lw)) + mix(edge2 * 0.32, edge * 0.14, hilly) * grid + edge * COLOR.a * 0.10;
 		col = vec3(0.012, 0.006, 0.022);
 	}
 #ifdef LIGHT
-	ALBEDO = mix(col * v_lit, pool_c, pool * 0.45) + glow;
+	ALBEDO = mix(col * (v_lit + v_sun * open + lamp), pool_c + lamp * 0.35, pool * 0.45) + glow;
 #else
-	ALBEDO = col;
-	EMISSION = glow;
+	ALBEDO = col * mix(1.0, v_cloud, 0.8);
+	EMISSION = glow + col * lamp;
 	ROUGHNESS = rough;
 	SPECULAR = mix(0.12, 0.6, max(pool, wet * 0.4));
 #endif
@@ -452,10 +549,15 @@ uniform float wet = 0.0;
 uniform float half_w = 3.4;
 uniform float neon = 0.0;
 uniform vec3 edge : source_color;
+uniform sampler2D mask : filter_linear_mipmap, repeat_disable, hint_default_white;
+uniform float mask_on = 0.0;
+uniform vec3 shade_k = vec3(0.5);        // what is left of the light in the shade
+uniform float squash = 0.0;
 varying vec3 at;
-void vertex() { at = VERTEX; }
+varying vec2 v_m;
+void vertex() { at = VERTEX; v_m = UV2; }
 void fragment() {
-	vec2 p = at.xz;
+	vec2 p = vec2(at.x, squash > 0.0 ? at.z * squash : 20.0 * log(max(-at.z, 9.0)) + at.y);
 	vec3 d = texture(detail, p * 0.19).rgb;
 	vec3 s = texture(stones, p * 0.31).rgb;
 	float x = UV.x;
@@ -492,6 +594,10 @@ void fragment() {
 		l = max(l, (1.0 - smoothstep(0.06, 0.06 + lx, a)) * step(0.5, fract(UV.y / 6.0)));
 		EMISSION = edge * l * 0.8;
 		col = vec3(0.02, 0.01, 0.035);
+	}
+	if (mask_on > 0.5) {
+		float open = texture(mask, v_m).r;
+		col *= mix(shade_k, vec3(1.0), open * open);
 	}
 	ALBEDO = col;
 	ALPHA = alpha;
@@ -716,12 +822,20 @@ void fragment() {
 	float r = length(UV - 0.5) * 2.0;
 	float n = texture(noise_tex, UV * 0.33 + vec2(k.x * 7.0, k.x * 3.0 - k.w * 0.10)).g;
 	float n2 = texture(noise_tex, UV * 0.9 + vec2(k.x * 3.0, k.w * 0.2)).r;
-	float soft = smoothstep(1.0, 0.15, r + (n - 0.5) * 1.1 + (n2 - 0.5) * 0.45);
+	float soft = smoothstep(1.0, 0.15, r + (n - 0.5) * 1.1 + (n2 - 0.5) * 0.28) * smoothstep(1.0, 0.72, r);      // never as far as the corners
 	float a = mix(soft, smoothstep(1.0, 0.8, r), k.z);
 	vec3 c = pow(COLOR.rgb, vec3(2.2));
 	vec3 lit = c * mix(air * 1.5, vec3(1.0), k.y) * (0.72 + 0.6 * n);
 	ALBEDO = lit * mix(1.0, 2.2 - 1.2 * k.w, k.y);
 	ALPHA = COLOR.a * a;
+	if (k.y > 0.5 && k.z < 0.5 && COLOR.b < 0.3) {           // fire: white hot inside, red and torn at the edge, soot at last
+		float heat = (1.45 - 1.30 * k.w * k.w) * (0.40 + 0.75 * n + 0.35 * n2) * (1.15 - 0.55 * r);
+		vec3 f = mix(vec3(0.05, 0.03, 0.025), vec3(0.75, 0.07, 0.01), smoothstep(0.18, 0.40, heat));
+		f = mix(f, vec3(1.0, 0.33, 0.04), smoothstep(0.36, 0.62, heat));
+		f = mix(f, vec3(1.0, 0.80, 0.34), smoothstep(0.60, 0.92, heat));
+		ALBEDO = f * (1.0 + 2.2 * smoothstep(0.35, 1.0, heat));
+		ALPHA = clamp(COLOR.a * a * 1.25, 0.0, 1.0);
+	}
 }
 """
 
@@ -733,4 +847,126 @@ void fragment() {
 	float ring = 0.6 + 0.4 * sin(UV.y * 70.0 - TIME * 60.0);
 	ALBEDO = vec3(0.75, 0.88, 1.0) * f * f * ring * (1.0 - UV.y) * 0.13;
 }
+"""
+
+## The shadow of whoever stands there, his own shape thrown flat on the ground (below High, which has real ones).
+## The stencil keeps an arm before a chest from darkening the same spot twice.
+const SHADOW := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
+stencil_mode read, compare_not_equal, write, 7;
+uniform vec3 to_sun = vec3(0.0, 1.0, 0.0);
+uniform vec3 foot = vec3(0.0);
+uniform vec3 nrm = vec3(0.0, 1.0, 0.0);
+uniform float power = 0.5;
+void vertex() {
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float h = max(dot(w - foot, nrm), 0.0);
+	w -= to_sun * (dot(w - foot, nrm) > 0.0 ? h / max(dot(to_sun, nrm), 0.16) : 0.0);
+	w += nrm * (0.05 - foot.z * 0.00022);
+	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
+}
+void fragment() {
+	ALBEDO = vec3(0.004, 0.006, 0.012);
+	ALPHA = power;
+}
+"""
+
+## Dust thrown outward along the ground by a blast.
+## The black tube round the scope's glass, right before the eye and drawn first: whatever lies behind it costs nothing.
+const TUBE := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
+uniform vec2 hole = vec2(1.0);
+void vertex() { POSITION = vec4(VERTEX.xy * mix(hole * 1.03, vec2(4.0), UV.x), 1.0, 1.0); }
+void fragment() { ALBEDO = vec3(0.0); }
+"""
+
+const RING := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, cull_disabled;
+uniform vec3 tone : source_color;
+uniform float age = 0.0;
+void fragment() {
+	float r = length(UV - 0.5) * 2.0;
+	float k = smoothstep(0.62, 0.90, r) * smoothstep(1.0, 0.92, r);
+	ALBEDO = tone * (1.0 + 1.5 * (1.0 - age));
+	ALPHA = k * (1.0 - age) * 0.75;
+}
+"""
+
+const SCORCH := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+void fragment() {
+	vec2 q = UV - 0.5;
+	float r = length(q) * 2.0;
+	float spoke = texture(noise_tex, vec2(atan(q.y, q.x) * 0.9, r * 0.15)).g;
+	ALBEDO = vec3(0.012, 0.010, 0.008);
+	ALPHA = 0.85 * smoothstep(1.0, 0.25, r + (spoke - 0.5) * 0.9);
+}
+"""
+
+const TRACER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled, cull_disabled;
+uniform vec3 tone : source_color;
+varying float along;
+void vertex() { along = VERTEX.z + 0.5; }
+void fragment() { ALBEDO = tone * 3.0 * pow(1.0 - along, 1.6); }
+"""
+
+## A bank of mist, drifting. Its lower edge is lost in the ground, its upper edge is torn.
+const MIST := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, fog_disabled;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform vec3 tone : source_color;
+uniform float much = 0.3;
+uniform float wide = 400.0;
+uniform float pace = 1.0;
+uniform float seed = 0.0;
+uniform float way = 1.0;
+void fragment() {
+	vec2 p = vec2(UV.x * wide / 210.0 - TIME * pace * way * 0.004 + seed, UV.y * 0.22 + seed);
+	float n = texture(noise_tex, p).g * 0.62 + texture(noise_tex, p * vec2(2.3, 2.0) - vec2(TIME * 0.004 * way, 0.0)).b * 0.38;
+	float up = 1.0 - UV.y;
+	float body = smoothstep(0.0, 0.30, up) * smoothstep(1.0, 0.35, up);
+	ALBEDO = tone;
+	ALPHA = much * body * smoothstep(0.34, 0.62, n);
+}
+"""
+
+const CONE := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_disabled;
+uniform float power = 0.2;
+void fragment() {
+	float side = 1.0 - abs(UV.x - 0.5) * 2.0;
+	ALBEDO = pow(COLOR.rgb, vec3(2.2)) * power * smoothstep(0.0, 0.8, side) * pow(1.0 - UV.y, 1.3);
+}
+"""
+
+const BEAM := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled, cull_disabled;
+uniform vec3 tone : source_color;
+uniform float power = 0.3;
+void fragment() {
+	float f = abs(dot(NORMAL, VIEW));
+	ALBEDO = tone * power * f * f * (0.12 + 0.88 * pow(1.0 - UV.y * 1.0, 1.4));
+}
+"""
+
+const BIRD := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+uniform vec3 tone : source_color;
+uniform vec3 air : source_color;
+void vertex() {
+	float beat = sin(TIME * 9.0 * INSTANCE_CUSTOM.y + INSTANCE_CUSTOM.x * 40.0) * smoothstep(-0.5, 0.4, sin(TIME * 0.8 + INSTANCE_CUSTOM.x * 30.0));
+	VERTEX.y += abs(VERTEX.x) * (0.18 + 0.55 * beat) - 0.1 * beat;
+}
+void fragment() { ALBEDO = mix(tone, air, 0.18); }
 """

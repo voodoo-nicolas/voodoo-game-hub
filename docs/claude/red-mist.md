@@ -1,4 +1,4 @@
-# Red Mist (id `red_mist`, Action; 3D world since pack v12, 2026-12-29)
+# Red Mist (id `red_mist`, Action; 3D world since pack v12, light and effects v13, both 2026-12-29)
 
 A sniper in a hide above six valleys: 30 contracts (5 per place, `PER_PLACE`; progress is keyed by contract index, so
 never reorder), Survival, Daily, Armory. The rules run flat and unseen; a 3D world is drawn from them.
@@ -19,9 +19,29 @@ never reorder), Survival, Daily, Armory. The rules run flat and unseen; a 3D wor
 
 ## Quality (Options > Graphics: Auto / Low / Medium / High; `prefs.gfx`)
 0 low, 1 middle, 2 high (`View.best_quality()` for Auto). Below 2 the ground carries its light in the mesh corners
-(`LIGHT` variant) and shadows are soft blobs; only 2 has real shadows. `fine(px)` caps the 3D pixels (330 k / 950 k / 2.6 M).
+(`LIGHT` variant); only 2 has real-time shadows. `fine(px)` caps the 3D pixels (330 k / 950 k / 2.6 M).
 Measured on the owner's UHD 600 PC, 1280x720, mostly 34-46 ms a frame against 44-56 for the flat version; single runs drift
 by 10 ms or more. High runs at about 5 fps there. The first start after an install compiles shaders (10-25 s behind the cover).
+
+## Light and effects (since v13; all of it shows at Low too)
+- `red_mist_shade.gd` bakes the shadow of everything that stands still (and of the hills) once, while loading, into one picture:
+  `lit(x, d)`; `view.ready_step()` holds the "Loading…" cover until it is done. `shade_k` = the light left in shade.
+- People, trucks and props throw their own shape: `throw_shadow()` + `lay_shadow()` (shader `SHADOW`, a stencil keeps it even).
+- `red_mist_fx.gd` = lamps that light the ground for a moment (`lamp`: muzzle, explosion, lightning), `boom`, `incoming` tracers,
+  mist banks, light cones, birds that fly up at a shot, the searchlight's beam. `glare` turns the night scope down.
+- Sky: sun rays, aurora, Milky Way, `bolt()` lightning. Grade shader (`_grade_shader`): hot-air shimmer, colour fringe at the rim
+  of the scope, the searchlight's glare. `_draw_flare` lens ghosts, `_kick_up` dirt thrown up before you, `_draw_precip` weather.
+- Through the scope `view.tube()` puts a black ring right before the camera, drawn first: the world behind it costs nothing (the
+  scope view got about 20% faster than v12). LAND is compiled per kind of ground (`KIND`). `fx._warm_up()` draws a speck of every
+  effect while loading, or the first explosion stops the picture.
+- Night scope: bodies glow (`view.warm`, `_heat()`), except on snow.
+- `Rifle.Lip` = the edge of the hide at the foot of the picture, rendered once and blurred.
+- A `BITS` puff must fade before the corners of its square, or smoke shows straight edges.
+
+## The searchlight (since v13; every contract at night)
+`SEARCH_AT` = where its mast stands, `search_at(pr)` = where it points (17 s a round, about 4 s of it on your hide). `lit_up()`: a
+shot counts double for the alarm and they hit more often (x1.25). Shot out: 120 points, and they hit less (x0.7). Added after
+everything else in `reset()`, so the layouts of the contracts did not change.
 
 ## The fight (since v12)
 The first shot starts it (not in Survival). `_nook(tg)` finds the nearest corner within 45 m; the man runs there (`dash`), leans
@@ -34,7 +54,7 @@ cover spoils his aim. 100 points more. The test prints the harm per minute for e
 Classic = natural light. Skull = black with neon wires; height lines on slopes, a grid on level ground.
 
 ## Tools
-`tools/red_mist_play.gd` (plays the real scene and takes pictures: steps in its header), `red_mist_shots.gd` (the world alone),
+`tools/red_mist_play.gd` (plays the real scene and takes pictures: steps in its header; `bench` times frames), `red_mist_shots.gd` (the world alone),
 `red_mist_art.py` (walls.pak), `red_mist_people.py`, `red_mist_anims.gd`. Tests: `test_red_mist.gd`, `test_red_mist_land.gd`.
 Windows only through `tools/solo_run.py` (hidden, silent, empty APPDATA). The officer is known by a **red beret** (an armband until v11).
 

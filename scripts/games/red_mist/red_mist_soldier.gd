@@ -14,6 +14,7 @@ const CLOTH := "shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
 uniform sampler2D sheet : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform float warm = 0.0;        // the night scope sees the heat of a body
 uniform vec3 dye : source_color = vec3(1.0);     // the greys of a uniform take the colour of the place
 uniform float dyed = 0.0;
 uniform float wet = 0.0;
@@ -42,7 +43,7 @@ void fragment() {
 	c = mix(c, vec3(0.05, 0.003, 0.004), bl * 0.94);
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
 	ALBEDO = mix(c, vec3(0.02, 0.008, 0.03), neon);
-	EMISSION = edge * neon * (0.16 + 1.5 * f);
+	EMISSION = edge * neon * (0.16 + 1.5 * f) + vec3(warm * (0.55 + 0.45 * v_c.r) * (0.6 + 0.6 * q.g) * (1.0 - 0.75 * v_c.g));      // steel stays cold
 	METALLIC = v_c.g * 0.9;
 	ROUGHNESS = clamp(v_c.b - wet * 0.3 - bl * 0.4, 0.1, 1.0);
 	SPECULAR = 0.3;
@@ -56,6 +57,7 @@ const SKIN := "shader_type spatial;
 render_mode diffuse_burley;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D nrm : hint_normal, filter_linear_mipmap;
+uniform float warm = 0.0;
 uniform vec3 tone : source_color = vec3(1.0);
 uniform float neon = 0.0;
 uniform vec3 edge : source_color = vec3(1.0, 0.1, 0.8);
@@ -68,7 +70,7 @@ void fragment() {
 	ROUGHNESS = 0.55;
 	SPECULAR = 0.35;
 	FOG = vec4(fog_col, 1.0 - exp(-length(VERTEX) * fog_d));
-	EMISSION = edge * neon * (0.4 + 1.2 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0));
+	EMISSION = edge * neon * (0.4 + 1.2 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0)) + vec3(warm * 1.7);
 }
 "
 
@@ -120,6 +122,8 @@ var _phase := 0.0
 var _flash_was := 0.0
 var _crouch := 0.0
 var _seen := false
+var _mats: Array[ShaderMaterial] = []
+var _warm := 0.0
 static var _lib: AnimationLibrary
 static var _guns := {}
 static var _scenes := {}
@@ -137,7 +141,14 @@ func _mat(code: String, par: Dictionary) -> ShaderMaterial:
 		m.set_shader_parameter("fog_d", _world.env.fog_density * 0.5)
 	for k in par:
 		m.set_shader_parameter(k, par[k])
+	_mats.append(m)
 	return m
+
+func _heat(k: float) -> void:
+	if k != _warm:
+		_warm = k
+		for m in _mats:
+			m.set_shader_parameter("warm", k)
 
 func set_up(tg: Dictionary, world, seed_: int) -> void:
 	_world = world
@@ -192,7 +203,7 @@ func set_up(tg: Dictionary, world, seed_: int) -> void:
 	else:
 		arms = 0.0
 	if world.quality < 2 and not world.neon():
-		world.shade(self, Vector3(0, 0.05, 0), Vector2(1.9, 1.5))
+		world.shade(self, Vector3(0, 0.05, 0), Vector2(1.9, 1.5) * (0.62 if world.throw_shadow(self, _meshes(self)) != null else 1.0))
 	var pose := Pose.new()
 	pose.who = self
 	skel.add_child(pose)
@@ -266,6 +277,7 @@ func _play(c: String, blend: float = 0.25, pace: float = 1.0) -> void:
 func follow(tg: Dictionary, at: Vector3, dt: float) -> void:
 	if fallen:
 		return
+	_heat(_world.warm)
 	var e = _world.engine
 	var face := float(tg.face)
 	var civ: bool = tg.get("civ", false)
@@ -333,6 +345,8 @@ func follow(tg: Dictionary, at: Vector3, dt: float) -> void:
 	rotation.y = _yaw
 	# whoever ducks behind sandbags or a parapet goes right down behind them
 	position = at - Vector3(0, _crouch * (0.55 if float(tg.cover) > 0.0 else 0.0), 0)
+	if has_meta("shadow"):
+		_world.lay_shadow(self, at, float(tg.x), float(tg.d), float(tg.h))
 	var fl := float(tg.get("flash", 0.0))
 	if fl > _flash_was and gun != null:
 		_world.effect("flash", muzzle())
@@ -343,6 +357,7 @@ func muzzle() -> Vector3:
 
 func _fall(tg: Dictionary) -> void:
 	fallen = true
+	_heat(0.0)
 	want_aim = 0.0
 	_play("Death01", 0.08, 1.35)
 	var tw := create_tween()
