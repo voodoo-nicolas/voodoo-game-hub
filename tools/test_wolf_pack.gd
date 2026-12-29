@@ -262,7 +262,8 @@ func _init() -> void:
 	var ew = E.new()
 	ew.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
 	# check(ew.free and ew.regions.size() == 4 and ew.fish.size() >= 3, "world: free, four closed lands (west, north, east, south), the pools (the map's three + the big land's fish spots)")
-	check(ew.free and ew.regions.size() == 5 and ew.fish.size() >= 3, "world: free, five closed lands (west, north, east, south, shore), the pools (the map's three + the big land's fish spots)")   # 2026-12-28: + the Saltwind Shore
+	# check(ew.free and ew.regions.size() == 5 and ew.fish.size() >= 3, "world: free, five closed lands (west, north, east, south, shore), the pools (the map's three + the big land's fish spots)")   # 2026-12-28: + the Saltwind Shore
+	check(ew.free and ew.regions.size() == 6 and ew.fish.size() >= 3, "world: free, six closed lands (west, north, east, south, shore, isles), the pools (the map's three + the big land's fish spots)")   # 2026-12-29: + the Far Isles
 	for fs in ew.fish:
 		check(ew.terrain.water_at(fs.p) > 0.06, "world: a pool lies in water")
 	check(ew.terrain.water_at(ew.terrain.wet_spot(ew.den)) > 0.06 and ew.terrain.wet_spot(ew.den).distance_to(ew.den) < 8000.0, "world: water near the den")   # 2026-12-16: the land doubled (was 4000)
@@ -470,7 +471,8 @@ func _init() -> void:
 	var eg = E.new()
 	eg.start(D.MAPS.home, D.WORLD_MISSION, 0, D.campaign_role(0), D.rank(0).roster)
 	# check(is_equal_approx(eg.W, 11776.0 * E.WORLD_K * 2.5) and is_equal_approx(eg.H, 9728.0 * E.WORLD_K * 2.5), "world: twice the last size, the North on top, the steppe east and Millbrook south")
-	check(is_equal_approx(eg.W, 11776.0 * E.WORLD_K * 2.5) and is_equal_approx(eg.H, (9728.0 + 3072.0) * E.WORLD_K * 2.5), "world: twice the last size, the North on top, the steppe east, Millbrook south and the shore under it (%d x %d)" % [eg.W, eg.H])   # 2026-12-28
+	# check(is_equal_approx(eg.W, 11776.0 * E.WORLD_K * 2.5) and is_equal_approx(eg.H, (9728.0 + 3072.0) * E.WORLD_K * 2.5), "world: twice the last size, the North on top, the steppe east, Millbrook south and the shore under it (%d x %d)" % [eg.W, eg.H])   # 2026-12-28
+	check(is_equal_approx(eg.W, 11776.0 * E.WORLD_K * 2.5) and is_equal_approx(eg.H, (9728.0 + 3072.0 + 3072.0) * E.WORLD_K * 2.5), "world: twice the last size, the North on top, the steppe east, Millbrook south, the shore under it and the Far Isles out to sea (%d x %d)" % [eg.W, eg.H])   # 2026-12-29
 	check(eg.den.is_equal_approx(Vector2(5200, 5060) * E.WORLD_K * 2.5), "world: the den moved out with the land")
 	check(not eg.is_night() and eg.day_n == 1, "world: starts by day")
 	var saw_night := false
@@ -779,10 +781,13 @@ func _init() -> void:
 	# check(int(tiers.get("encounter", 0)) == 30 and int(tiers.get("secret", 0)) == 30, "big land: 30 encounters, 30 secrets")
 	# 2026-12-28: the Saltwind Shore and the extra collectibles raised every count (the five lines above were the
 	# limits before it).
-	check(int(tiers.get("major", 0)) >= 56 and int(tiers.get("major", 0)) <= 76, "big land: 56-76 major places (%d)" % int(tiers.get("major", 0)))
+	# check(int(tiers.get("major", 0)) >= 56 and int(tiers.get("major", 0)) <= 76, "big land: 56-76 major places (%d)" % int(tiers.get("major", 0)))
+	check(int(tiers.get("major", 0)) >= 70 and int(tiers.get("major", 0)) <= 88, "big land: 70-88 major places (%d)" % int(tiers.get("major", 0)))   # 2026-12-29: + the Far Isles' nine
 	check(int(tiers.get("minor", 0)) >= 110 and int(tiers.get("minor", 0)) <= 170, "big land: 110-170 minor places (%d)" % int(tiers.get("minor", 0)))
-	check(int(tiers.get("ground", 0)) >= 46 and int(tiers.get("ground", 0)) <= 72, "big land: 46-72 hunting grounds, fish and food (%d)" % int(tiers.get("ground", 0)))
-	check(bl.finds.size() >= 190 and bl.finds.size() <= 216, "big land: 190-216 things to find (%d)" % bl.finds.size())
+	# check(int(tiers.get("ground", 0)) >= 46 and int(tiers.get("ground", 0)) <= 72, "big land: 46-72 hunting grounds, fish and food (%d)" % int(tiers.get("ground", 0)))
+	# check(bl.finds.size() >= 190 and bl.finds.size() <= 216, "big land: 190-216 things to find (%d)" % bl.finds.size())
+	check(int(tiers.get("ground", 0)) >= 60 and int(tiers.get("ground", 0)) <= 90, "big land: 60-90 hunting grounds, fish and food (%d)" % int(tiers.get("ground", 0)))   # 2026-12-29: + the isles' twelve
+	check(bl.finds.size() >= 230 and bl.finds.size() <= 262, "big land: 230-262 things to find (%d)" % bl.finds.size())   # 2026-12-29: + the isles' forty
 	check(int(tiers.get("encounter", 0)) == 34 and int(tiers.get("secret", 0)) == 34, "big land: 34 encounters, 34 secrets (%d, %d)" % [int(tiers.get("encounter", 0)), int(tiers.get("secret", 0))])
 	var seen0 := 0
 	for pl in bl.places:
@@ -941,7 +946,8 @@ func _init() -> void:
 		elif str(h.kind) == "cave":
 			mn_cave += 1
 	# check(bl.hollows.size() == 1 + mn_old + mn_cave and mn_old == 7 and mn_cave == 5, "hollows: the den, 7 old dens, 5 caves (%d, %d, %d)" % [bl.hollows.size(), mn_old, mn_cave])
-	check(bl.hollows.size() == 1 + mn_old + mn_cave and mn_old == 8 and mn_cave == 5, "hollows: the den, 8 old dens (the Dune Den since 2026-12-28), 5 caves (%d, %d, %d)" % [bl.hollows.size(), mn_old, mn_cave])
+	# check(bl.hollows.size() == 1 + mn_old + mn_cave and mn_old == 8 and mn_cave == 5, "hollows: the den, 8 old dens (the Dune Den since 2026-12-28), 5 caves (%d, %d, %d)" % [bl.hollows.size(), mn_old, mn_cave])
+	check(bl.hollows.size() == 1 + mn_old + mn_cave and mn_old == 9 and mn_cave == 5, "hollows: the den, 9 old dens (the Storm Den since 2026-12-29), 5 caves (%d, %d, %d)" % [bl.hollows.size(), mn_old, mn_cave])
 	var mhh: Dictionary = bl.hollows[0]
 	var mback_a: float = float(mhh.mouth) + PI
 	var moutside: Vector2 = (mhh.c as Vector2) + Vector2.from_angle(mback_a) * 420.0

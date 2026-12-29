@@ -246,6 +246,7 @@ const KIND_TIER := {"den": "major", "howl": "major", "water": "major", "fall": "
 	"danger": "major", "bear": "major", "farm": "major", "cabin": "major", "mill": "major", "camp": "major", "tower": "major",
 	"bridge": "major", "pasture": "major", "landmark": "major", "oldden": "major", "hcamp": "major", "peak": "major",
 	"lighthouse": "major", "wreck": "major", "hut": "major",   # the Saltwind Shore, 2026-12-28
+	"beacon": "major", "hermitage": "major", "whale": "major",   # the Far Isles, 2026-12-29
 	"fish": "ground", "berries": "ground", "hunt": "ground", "migration": "ground"}
 const REACH_K := {"major": 2.8, "minor": 1.4, "ground": 1.6}   # x PLACE_REACH; encounters and secrets: up close
 const SPRING_R := 260.0
@@ -527,7 +528,8 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 	in_cave = ""
 	regions.clear()
 	for rg0 in map_d.get("regions", []):
-		regions.append({"id": str(rg0.id), "name": str(rg0.name), "rect": rg0.rect, "pass": terrain.dry_spot(rg0.pass), "open": false})
+		# regions.append({"id": str(rg0.id), "name": str(rg0.name), "rect": rg0.rect, "pass": terrain.dry_spot(rg0.pass), "open": false})
+		regions.append({"id": str(rg0.id), "name": str(rg0.name), "rect": rg0.rect, "pass": terrain.dry_spot(rg0.pass), "open": false, "gate": str(rg0.get("gate", ""))})
 	_build_places(map_d)
 	wild = null
 	if free and (map_d.has("bears") or map_d.has("people") or map_d.has("den_things")):
@@ -561,7 +563,8 @@ static func _stretch(v, k: float):
 		TYPE_DICTIONARY:
 			var d := {}
 			for key in v:
-				if (key == "w" or key == "h" or key == "north" or key == "east" or key == "south" or key == "shore") and (typeof(v[key]) == TYPE_INT or typeof(v[key]) == TYPE_FLOAT):
+				# if (key == "w" or key == "h" or key == "north" or key == "east" or key == "south" or key == "shore") and (typeof(v[key]) == TYPE_INT or typeof(v[key]) == TYPE_FLOAT):
+				if (key == "w" or key == "h" or key == "north" or key == "east" or key == "south" or key == "shore" or key == "far") and (typeof(v[key]) == TYPE_INT or typeof(v[key]) == TYPE_FLOAT):
 					d[key] = int(float(v[key]) * k)
 				else:
 					d[key] = _stretch(v[key], k)
@@ -917,7 +920,8 @@ func _gate(from: Vector2, to: Vector2, is_hero: bool) -> Vector2:
 		if not rg.open and (rg.rect as Rect2).has_point(to) and not (rg.rect as Rect2).has_point(from):
 			if is_hero and _gate_t <= 0.0:
 				_gate_t = 4.0
-				pending_events.append(["gate", rg.name])
+				# pending_events.append(["gate", rg.name])
+				pending_events.append(["gate", rg.name, str(rg.get("gate", ""))])   # (2026-12-29: a land may say why)
 			return from
 	return to
 
@@ -3181,7 +3185,7 @@ func to_dict() -> Dictionary:
 		"north": float(mapd.get("north", 0.0)), "finds": _got_ids(), "meat": carcasses.map(func(c): return float(c.meat)),
 		"berries": berries.map(func(b): return int(b.n)), "berries_eaten": berries_eaten, "scavenged": scavenged,
 		"order_find0": order_find0, "order_berry0": order_berry0, "order_scav0": order_scav0,
-		"east": float(mapd.get("east", 0.0)), "south": float(mapd.get("south", 0.0)), "shore": float(mapd.get("shore", 0.0)), "fog_w": FOG_W, "fog_h": FOG_H,
+		"east": float(mapd.get("east", 0.0)), "south": float(mapd.get("south", 0.0)), "shore": float(mapd.get("shore", 0.0)), "far": float(mapd.get("far", 0.0)), "fog_w": FOG_W, "fog_h": FOG_H,
 		"routes": _routes_save(), "bed": bed.to_dict() if bed != null else {},
 		"caches": caches.map(func(c): return {"x": (c.p as Vector2).x, "y": (c.p as Vector2).y, "m": float(c.meat), "a": int(c.age)}),
 		"wild": wild.to_dict() if wild != null else {}, "order_thing0": order_thing0, "order_bear0": order_bear0,
