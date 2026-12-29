@@ -148,7 +148,7 @@ maker, race or rider is ever named.
 - Checked on courses 9, 10, 11, 23 (snow) and 6, 7, 8, 22 (jungle) at quality 2, 9 / 7 at quality 1, 10 / 6 at quality 0, and in Skull mode. Frame time at quality 1 "weak" in a hidden window: inside the noise (jungle 44-59 ms new, 47-48 old; snow 51-70 new, 52-63 old).
 - Not done: the far jungle hills are still plain green; no mist on the jungle floor; the firs are as before.
 
-## After pack v7: forest and volcano (owner 2026-12-28 "make the forest and volcano look better", not published)
+## Pack v8: forest and volcano (owner 2026-12-28 "make the forest and volcano look better"; LIVE 2026-12-29)
 - **Volcano light and ground**: the "fire" mood is darker and smokier (sky, haze, sun), the ground colours are black basalt, so the fire stands out. The seams of fire in the ground (`land.COMMON`, `glow`) are wider with a dull red glow either side, scorch the rock around them and pulse with `TIME`.
 - **Volcano scenery** (`scenery._spires`): clusters of six-sided basalt columns in three sizes (stone material; colours given with `srgb_to_linear()` because that material takes vertex colours as they are) instead of the leaning slabs, and 34 vents: a ring of scorched stones round a glowing hole.
 - **Forest floor**: `litter` 0.6 (needles and leaves between the grass), young firs under the big ones, drifts of flowers in three colours (`Plants.grass` with a bloom), toadstools at the edge of the trail, twice the ferns.
