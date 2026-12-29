@@ -19,6 +19,7 @@ const HOW := [
 	"Shots raise the alarm. A near miss sends the guards close to it into cover for a few seconds. When the alarm is full, the officer runs for the edge of the valley. Shoot the radio dish to quieten the alarm for 20 seconds.",
 	"Red drums explode and take down anyone standing next to them.",
 	"🔆 From the second place on, one guard is a marksman. In a firefight a light glints in his lens for 3 seconds before he fires, and he rarely misses. Take him down first (100 points more), or put a bullet close by to spoil his aim.",
+	"💡 At night a searchlight sweeps the valley. While it stands on your hide, a shot alarms them twice as much and they aim better. Hold your fire until it moves on, or shoot it out (120 points): then they fire into the dark.",
 	"🗺 Contracts: 30 jobs, 5 in each of 6 places (Alpine Pass, Dust Basin, Grey Harbour, Canyon Railway, Jungle Temple, Night City), at dawn, by day, at dusk or at night, in fog, snow, rain, dust or storms. Each has a goal: 🎖 the officer (the others may run), 👥 everyone (nobody may get away), ⏱ everyone before the clock runs out, 🚚 stop the trucks before they leave.",
 	"🚚 A truck stops when you hit its red-and-white striped fuel tank (it blows up) or the driver through the cab window.",
 	"Some contracts have civilians in hi-vis vests and white hard hats. Hitting one ends the contract.",

@@ -18,6 +18,7 @@ func _init() -> void:
 	_contracts()
 	_shooting()
 	_drum()
+	_search()
 	_save()
 	_survival()
 	_civilian()
@@ -404,3 +405,62 @@ func _fight() -> void:
 			b.step(1.0 / 30.0)
 		for tg in b.targets:
 			_ok(float(tg.x) > 0.0 and float(tg.x) < E.W, "contract %d: they fight on after loading" % (c + 1))
+
+## The searchlight: only at night, in plain view, it comes round to the hide, and shooting it out ends it.
+func _search() -> void:
+	var nights := 0
+	for c in E.CONTRACTS.size():
+		var e := E.new()
+		e.reset("contract", 1, c)
+		var lamp := {}
+		for pr in e.props:
+			if pr.kind == "search":
+				lamp = pr
+		_ok(lamp.is_empty() == (e.tod != "night"), "contract %d: a searchlight at night and only then" % (c + 1))
+		if lamp.is_empty():
+			continue
+		nights += 1
+		for s in E.LAYOUT[e.loc].structures:
+			if absf(float(s.d) - float(lamp.d)) < 8.0:
+				_ok(absf(float(s.x) - float(lamp.x)) > (float(s.get("w", 4.0)) * 0.5 + 1.0) * E.upm(float(s.d)), "contract %d: its mast stands clear of the %s" % [c + 1, s.t])
+		var seen: float = e.land.seen_at(float(lamp.x), e.y_of(lamp, float(lamp.x)) + 1.0 * E.upm(float(lamp.d)))
+		_ok(seen == 0.0 or seen > float(lamp.d), "contract %d: no hill hides it (%d of %d m)" % [c + 1, int(seen), int(lamp.d)])
+		var lit := 0
+		var n := int(E.SEARCH_ROUND * 20.0)
+		for i in n:
+			e.t = i / 20.0
+			lit += 1 if e.lit_up() else 0
+			var at: Dictionary = e.search_at(lamp)
+			_ok(float(at.d) > 60.0 and float(at.d) < float(lamp.d) and float(at.x) > 0.0 and float(at.x) < E.W, "contract %d: it lights the ground before it" % (c + 1))
+		_ok(lit > n * 0.12 and lit < n * 0.30, "contract %d: on the hide %d%% of the time" % [c + 1, lit * 100 / n])
+		# a shot in the light alarms them twice as much
+		var by := [0.0, 0.0]
+		for k in 2:
+			var q := E.new()
+			q.reset("contract", 1, c)
+			for pr in q.props:
+				if pr.kind == "gen":
+					pr.alive = false
+				if pr.kind == "search":
+					pr.phase = 13.5 if k == 1 else 0.0
+			for tg in q.targets:
+				tg.state = "gone"          # nobody near enough to duck and add to it
+			q.fire(Vector2(20.0, 20.0), 300.0)
+			by[k] = q.alarm
+		_ok(absf(by[1] - by[0] - 9.0 * e.shot_alarm_k * e.alarm_k) < 0.1, "contract %d: seen in its light, a shot counts double (%.1f, %.1f)" % [c + 1, by[0], by[1]])
+		# shot out
+		e.t = 0.0
+		e.wind = 0.0
+		e.wind_base = 0.0
+		var d := float(lamp.d)
+		for tg in e.targets:
+			tg.state = "gone"
+		var aim: Vector2 = Vector2(float(lamp.x), e.y_of(lamp, float(lamp.x))) - e.impact_mils(d, d) * E.MIL
+		var r: Dictionary = e.fire(aim, d)
+		_ok(r.get("kind", "") == "search", "contract %d: it can be hit (%s %s)" % [c + 1, r.get("kind", "?"), r.get("what", "")])
+		e._land_bullets(9.0)
+		_ok(e.search_out() and not e.lit_up() and e.score >= E.SEARCH_POINTS, "contract %d: and goes out" % (c + 1))
+		var b := E.new()
+		b.from_dict(JSON.parse_string(JSON.stringify(e.to_dict())))
+		_ok(b.search_out(), "contract %d: still out after loading" % (c + 1))
+	print("searchlight: %d night contracts" % nights)

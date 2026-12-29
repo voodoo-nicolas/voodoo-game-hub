@@ -15,6 +15,8 @@ const Build = preload("res://scripts/games/red_mist/red_mist_build.gd")
 const Plants = preload("res://scripts/games/red_mist/red_mist_plants.gd")
 const Soldier = preload("res://scripts/games/red_mist/red_mist_soldier.gd")
 const Look = preload("res://scripts/games/red_mist/red_mist_look.gd")
+const Shade = preload("res://scripts/games/red_mist/red_mist_shade.gd")
+const Fx = preload("res://scripts/games/red_mist/red_mist_fx.gd")
 const F := 3333.333
 const EYE := Vector3(0, 15, 0)
 
@@ -28,6 +30,7 @@ var env: Environment
 var sun: DirectionalLight3D
 var fill: DirectionalLight3D
 var sky_mat: ShaderMaterial
+var warm := 0.0                      # how brightly the night scope shows a body
 var wall_mat: ShaderMaterial
 var plant_mats: Array = []
 var people := {}                   # target id -> Soldier
@@ -51,6 +54,13 @@ var _built := ""
 var _shadow_far := 0.0
 var _near := 0.0
 var _rng := RandomNumberGenerator.new()
+var shade_vp: Shade                # the shadows of this place, drawn while it loads
+var _casts: Array = []             # [mesh, where, leaves]: what throws one
+var _masked: Array = []            # the materials that want the finished picture
+var fx: Fx                         # light and air that move
+var land_mat: ShaderMaterial
+var road_mat: ShaderMaterial
+var shade_k := Color.WHITE         # what is left of the light in the shade
 
 static func is_weak() -> bool:
 	var gpu := RenderingServer.get_video_adapter_name()
@@ -65,6 +75,8 @@ func _init() -> void:
 	cam = Camera3D.new()
 	cam.position = EYE
 	add_child(cam)
+	shade_vp = Shade.new()
+	add_child(shade_vp)
 
 ## A point of the picture at range d, in this world.
 static func at(x: float, y: float, d: float) -> Vector3:
@@ -97,12 +109,13 @@ func build(e, p_pal: Dictionary, p_skin: String, p_quality: int) -> void:
 	if key == _built:
 		return
 	_built = key
+	_squashed = -1.0
 	if stage != null:
 		remove_child(stage)
 		stage.queue_free()
 	stage = Node3D.new()
 	add_child(stage)
-	for a in [pumps, flags, fires, beams, blinkers, glows, bits, plant_mats]:
+	for a in [pumps, flags, fires, beams, blinkers, glows, bits, plant_mats, _casts, _masked]:
 		a.clear()
 	_rng.seed = hash(e.loc)
 	wall_mat = null
@@ -119,6 +132,26 @@ func build(e, p_pal: Dictionary, p_skin: String, p_quality: int) -> void:
 	_make_plants()
 	_make_glows()
 	_make_bits()
+	fx = Fx.new()
+	stage.add_child(fx)
+	fx.set_up(self)
+	if quality < 2 and not neon():
+		shade_vp.start(engine.land, _casts, sun.basis.z, not OS.has_feature("web"))
+
+## While a place loads: true once its shadows are there too.
+func ready_step() -> bool:
+	if not shade_vp.busy():
+		return true
+	if not shade_vp.step():
+		return false
+	for m in _masked:
+		m.set_shader_parameter("mask", shade_vp.picture)
+		m.set_shader_parameter("mask_on", 1.0)
+	return true
+
+func _cast(mesh: Resource, where: Transform3D, leaves: bool = false) -> void:
+	if quality < 2 and not neon():
+		_casts.append([mesh, where, leaves])
 
 func _mesh(mesh: Mesh, mat: Material, where: Transform3D = Transform3D.IDENTITY, shadow: bool = true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -200,7 +233,12 @@ func _make_sky() -> void:
 	var l: Dictionary = Look.light(engine.loc, engine.tod, engine.wx, skin, pal)
 	var s: Array = pal.sky
 	sky_mat = _shader(Look.SKY, {"c0": s[0], "c1": s[1], "c2": s[2], "c3": s[3], "haze": l.fog, "cloud_col": pal.cloud, "cloud_k": l.clouds, "veil": l.veil,
-		"clouds": M.art("clouds"), "noise_tex": M.art("ground"), "sun_col": pal.sun, "sun_at": l.sun_at, "sun_r": l.sun_r, "stars": l.stars, "moon": 1.0 if pal.get("night", false) and not neon() else 0.0})
+		"clouds": M.art("clouds"), "noise_tex": M.art("ground"), "sun_col": pal.sun, "sun_at": l.sun_at, "sun_r": l.sun_r, "stars": l.stars, "moon": 1.0 if pal.get("night", false) and not neon() else 0.0,
+		"rays": 0.0 if neon() else {"dawn": 0.55, "dusk": 0.60, "day": 0.12}.get(engine.tod, 0.0) * float(l.glitter), "aurora": 0.55 if engine.loc == "alpine" and engine.tod == "night" and not neon() else 0.0})
+	if engine.tod in ["dawn", "dusk"] and not neon():      # pal.sun was mixed for flat paint: too green for real light
+		sky_mat.set_shader_parameter("sun_col", (pal.sun as Color).lerp(Color("ffab62"), 0.65))
+	elif engine.tod == "night" and not neon():
+		sky_mat.set_shader_parameter("sun_r", float(l.sun_r) * 1.5)
 	var dome := SphereMesh.new()
 	dome.radius = 5600.0
 	dome.height = 11200.0
@@ -217,6 +255,8 @@ func _make_land() -> void:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
+	var uv := PackedVector2Array()
+	uv.resize(nx * nr)
 	v.resize(nx * nr)
 	n.resize(nx * nr)
 	c.resize(nx * nr)
@@ -226,6 +266,7 @@ func _make_land() -> void:
 		var k := d / F
 		for i in nx:
 			v[j * nx + i] = Vector3((Land.X0 + i * Land.DX - 1200.0) * k, hs[j * nx + i], -d)
+			uv[j * nx + i] = Vector2(float(i) / (nx - 1), float(j) / (nr - 1))
 	for j in nr:
 		var j0 := maxi(j - 1, 0)
 		var j1 := mini(j + 1, nr - 1)
@@ -260,6 +301,7 @@ func _make_land() -> void:
 		v.append(Vector3((Land.X0 + i * Land.DX - 1200.0) * 9.0 / F * 3.0, minf(hs[i], 9.0), -9.0))
 		n.append(Vector3.UP)
 		c.append(c[i])
+		uv.append(uv[i])
 	for i in nx - 1:
 		idx.append_array([nr * nx + i, i, nr * nx + i + 1, nr * nx + i + 1, i, i + 1])
 	var arr := []
@@ -267,13 +309,14 @@ func _make_land() -> void:
 	arr[Mesh.ARRAY_VERTEX] = v
 	arr[Mesh.ARRAY_NORMAL] = n
 	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_TEX_UV] = uv
 	arr[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var g: Dictionary = Look.GROUND[engine.loc]
-	var m := _shader(Look.LAND, {"detail": M.art("ground"), "stones": M.art("trail"), "tex": M.walls(256 if quality == 0 else 512), "kind": g.kind, "g1": g.g1, "g2": g.g2, "rock1": g.rock1, "rock2": g.rock2,
+	var m := _shader(Look.LAND, {"detail": M.art("ground"), "stones": M.art("trail"), "tex": M.walls(256 if quality == 0 else 512), "g1": g.g1, "g2": g.g2, "rock1": g.rock1, "rock2": g.rock2,
 		"dirt": g.dirt, "snow": g.get("snow", Color.WHITE), "snow_from": g.get("snow_from", 9999.0), "bands": g.get("bands", 0.0), "wood": g.get("wood", Color.BLACK), "wooded": g.get("wooded", 0.0),
-		"wet": _wetness(), "neon": 1.0 if neon() else 0.0, "edge": pal.get("edge", Color.CYAN), "edge2": pal.get("edge2", Color.MAGENTA)}, ["LIGHT"] if quality < 2 else [])
+		"wet": _wetness(), "neon": 1.0 if neon() else 0.0, "edge": pal.get("edge", Color.CYAN), "edge2": pal.get("edge2", Color.MAGENTA)}, ["KIND %d" % int(g.kind)] + (["LIGHT"] if quality < 2 else []))
 	if quality < 2:                         # the same lights as everybody else's, in numbers
 		var flat_ := func(c: Color, e: float) -> Vector3:
 			var q := c.srgb_to_linear()
@@ -284,6 +327,14 @@ func _make_land() -> void:
 		m.set_shader_parameter("fill_d", fill.basis.z)
 		m.set_shader_parameter("amb_c", flat_.call(env.ambient_light_color, env.ambient_light_energy))
 		m.set_shader_parameter("pool_c", flat_.call((pal.sky[2] as Color).lerp(env.fog_light_color, 0.5), 1.0))
+	var up_sun := maxf(sun.basis.z.y, 0.0) * sun.light_energy
+	var a := env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy + fill.light_color.srgb_to_linear() * fill.light_energy * maxf(fill.basis.z.y, 0.0)
+	var b := a + sun.light_color.srgb_to_linear() * up_sun
+	shade_k = Color(a.r / maxf(b.r, 0.001), a.g / maxf(b.g, 0.001), a.b / maxf(b.b, 0.001))
+	m.set_shader_parameter("cloudy", 0.0 if neon() or engine.wx != "clear" else {"day": 0.62, "dawn": 0.45, "dusk": 0.40, "night": 0.45}[engine.tod])
+	m.set_shader_parameter("blow", 0.0 if neon() else {"snow": 0.55, "dust": 0.60}.get(engine.wx, 0.22 if engine.loc in ["alpine", "desert"] and absf(engine.wind_base) > 1.2 else 0.0))
+	land_mat = m
+	_masked.append(m)
 	_mesh(mesh, m, Transform3D.IDENTITY, quality > 1)
 
 func _wetness() -> float:
@@ -460,7 +511,7 @@ func _make_structures() -> void:
 		Build.make(m, s, engine.loc, side)
 		if m.v.is_empty():
 			continue
-		_mesh(m.mesh(), _walls(), Transform3D(Basis.IDENTITY, o))
+		_cast(_mesh(m.mesh(), _walls(), Transform3D(Basis.IDENTITY, o)).mesh, Transform3D(Basis.IDENTITY, o))
 		for q in m.lamps:
 			var p: Vector3 = o + (q[0] as Vector3)
 			match str(q[3]):
@@ -519,6 +570,25 @@ func wires(m, col: Color, least: float = 0.9) -> MeshInstance3D:
 	return mi
 
 ## Soft dark ground under something, where there are no real shadows.
+## The shadow of something that moves (or of what the rules put there): its own shape, laid on the ground. null = not here.
+func throw_shadow(who: Node, meshes: Array) -> ShaderMaterial:
+	if quality > 1 or neon() or sun.light_energy < 0.25:
+		return null
+	var s := sun.basis.z
+	s.y = maxf(s.y, 0.24)
+	var mat := _shader(Look.SHADOW, {"to_sun": s.normalized(), "power": 0.0})
+	who.set_meta("shadow", mat)
+	who.set_meta("shadow_k", clampf(1.0 - shade_k.g, 0.0, 0.8) * 0.92)
+	for m in meshes:
+		(m as GeometryInstance3D).material_overlay = mat
+	return mat
+
+func lay_shadow(who: Node, foot: Vector3, x: float, d: float, up: float) -> void:
+	var mat: ShaderMaterial = who.get_meta("shadow")
+	mat.set_shader_parameter("foot", foot)
+	mat.set_shader_parameter("nrm", engine.land.normal(x, d) if up <= 0.0 else Vector3.UP)
+	mat.set_shader_parameter("power", float(who.get_meta("shadow_k")) * (shade_vp.lit(x, d) if up <= 0.0 else 1.0))
+
 func shade(under: Node3D, p: Vector3, size: Vector2) -> MeshInstance3D:
 	var q := QuadMesh.new()
 	q.orientation = PlaneMesh.FACE_Y
@@ -538,6 +608,7 @@ func _make_pump(o: Vector3, side: float) -> void:
 		var m := M.new()
 		Build.pump(m, k)
 		parts.append(_mesh(m.mesh(), _walls(), Transform3D(turn, o + turn * [Vector3(0, 0, -1.6), Vector3(0, 4.6, -1.6), Vector3(2.4, 2.0, -1.6)][k])))
+		_cast(parts[k].mesh, parts[k].transform)
 		if neon():
 			_wire(m, parts[k].position, pal.edge2)
 	pumps.append([parts[1], parts[2], turn, _rng.randf() * TAU])
@@ -585,6 +656,7 @@ func _make_road() -> void:
 			var y: float = engine.land.height(1200.0 + w.x * F / d, d)
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2(u * half, along))
+			st.set_uv2(Vector2((1200.0 + w.x * F / d - Land.X0) / ((Land.NX - 1) * Land.DX), Land.d_row(d) / (Land.NR - 1)))
 			st.set_color(Color(1, 1, 1, 1.0 if absf(u) < 0.9 else 0.0))
 			st.add_vertex(Vector3(w.x, y + 0.05 + d * 0.00012, w.z))
 		if rows > 0:
@@ -596,7 +668,9 @@ func _make_road() -> void:
 	st.generate_normals()
 	var g: Dictionary = Look.GROUND[engine.loc]
 	var kind: int = {"harbour": 1, "city": 2, "alpine": 3, "jungle": 4}.get(engine.loc, 0)
-	_mesh(st.commit(), _shader(Look.ROAD, {"detail": M.art("ground"), "stones": M.art("trail"), "tex": M.walls(256 if quality == 0 else 512), "dirt": g.dirt, "pale": g.g2, "kind": kind, "wet": _wetness(), "half_w": half, "neon": 1.0 if neon() else 0.0, "edge": pal.get("edge", Color.CYAN)}), Transform3D.IDENTITY, false)
+	road_mat = _shader(Look.ROAD, {"shade_k": Vector3(shade_k.r, shade_k.g, shade_k.b), "detail": M.art("ground"), "stones": M.art("trail"), "tex": M.walls(256 if quality == 0 else 512), "dirt": g.dirt, "pale": g.g2, "kind": kind, "wet": _wetness(), "half_w": half, "neon": 1.0 if neon() else 0.0, "edge": pal.get("edge", Color.CYAN)})
+	_masked.append(road_mat)
+	_mesh(st.commit(), road_mat, Transform3D.IDENTITY, false)
 	if engine.loc == "city":                    # lamps along the kerb
 		for i in range(0, spots.size(), 6):
 			var p: Vector2 = spots[i]
@@ -609,7 +683,7 @@ func _make_road() -> void:
 			m.rod(Vector3(0, 7.0, 0), Vector3(0, 7.3, 1.8), 0.06, M.METAL, Build.DARK, 1.0, 4)
 			m.box(Vector3(0, 7.2, 1.9), Vector3(0.35, 0.12, 0.8), M.PLAIN, Color("ffe2b0"), 2.0, 0.0, -1, null, "")
 			var o := ground(x, d)
-			_mesh(m.mesh(), _walls(), Transform3D(Basis.IDENTITY, o))
+			_cast(_mesh(m.mesh(), _walls(), Transform3D(Basis.IDENTITY, o)).mesh, Transform3D(Basis.IDENTITY, o))
 			glows.append([o + Vector3(0, 7.1, 1.9), Color("ffd9a0"), 0.4, "spot"])
 
 # ---------- things left standing about ----------
@@ -654,7 +728,7 @@ func _make_dressing() -> void:
 				for z in [-0.7, -2.1]:
 					m.box(Vector3(0, 0.08, z), Vector3(24.0, 0.13, 0.08), M.METAL, Color("7a6a60"), 1.0)
 	if not m.v.is_empty():
-		_mesh(m.mesh(), _walls())
+		_cast(_mesh(m.mesh(), _walls()).mesh, Transform3D.IDENTITY)
 		if neon():
 			_wire(m, Vector3.ZERO, pal.edge2)
 
@@ -786,8 +860,8 @@ func _make_plants() -> void:
 				if quality < 2 or h1 < 1.0:
 					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				stage.add_child(mi)
-		if quality < 2 and h1 > 1.5:            # no real shadows: a soft dark spot under each
-			_spots(near + far, h1 * float(q.get("wide", 0.45)) * 1.3)
+				if h1 >= 1.0:
+					_cast(mm, Transform3D.IDENTITY, not q.what in ["rock", "slab"])
 
 func _in_water(x: float, d: float, k: float) -> bool:
 	for w in engine.land.waters:
@@ -976,6 +1050,44 @@ func bit(p: Vector3, v: Vector3, r: float, grow: float, c: Color, life: float, g
 		return
 	bits.append({"p": p, "v": v, "r": r, "grow": grow, "c": c, "t": 0.0, "life": life, "g": g, "hot": hot, "hard": hard, "s": randf(), "y": floor_})
 
+## Through the scope: only what the glass shows is drawn (hole = its half width and height, 1 = the whole picture; ZERO = no scope).
+var _tube: MeshInstance3D = null
+func tube(hole: Vector2) -> void:
+	if _tube == null:
+		if hole == Vector2.ZERO:
+			return
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for k in 64:
+			var a := Vector3(cos(TAU * k / 64.0), sin(TAU * k / 64.0), 0)
+			var b := Vector3(cos(TAU * (k + 1) / 64.0), sin(TAU * (k + 1) / 64.0), 0)
+			for q in [[a, 0.0], [b, 0.0], [b, 1.0], [a, 0.0], [b, 1.0], [a, 1.0]]:
+				st.set_uv(Vector2(q[1], 0))
+				st.add_vertex(q[0])
+		_tube = MeshInstance3D.new()
+		_tube.mesh = st.commit()
+		var mat := ShaderMaterial.new()
+		mat.shader = M.shader(Look.TUBE)
+		mat.render_priority = -128
+		_tube.material_override = mat
+		_tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_tube.custom_aabb = AABB(Vector3.ONE * -5000.0, Vector3.ONE * 10000.0)
+		add_child(_tube)
+	_tube.visible = hole != Vector2.ZERO
+	if _tube.visible:
+		(_tube.material_override as ShaderMaterial).set_shader_parameter("hole", hole)
+
+## Lightning strikes at x = where.x of the picture; where.y says which of its shapes.
+func bolt(where: Vector2) -> void:
+	if sky_mat != null:
+		sky_mat.set_shader_parameter("bolt", where)
+
+## How bright things in the air are here, as the screen shows it.
+func fx_air() -> Color:
+	var l: Dictionary = Look.light(engine.loc, engine.tod, engine.wx, skin, pal)
+	var c: Color = l.air
+	return Color(clampf(c.r * 1.1, 0.12, 1.0), clampf(c.g * 1.1, 0.12, 1.0), clampf(c.b * 1.1, 0.12, 1.0))
+
 func _step_bits(dt: float) -> void:
 	var w := float(engine.wind) * 0.8 if engine != null else 0.0
 	var i := 0
@@ -1048,14 +1160,19 @@ func effect(kind: String, p: Vector3) -> void:
 		"boom":
 			for k in 26:
 				bit(p + _ball(0.7), _ball(7.0) + Vector3(0, 4.0, 0), 0.7, randf_range(1.6, 3.4), Color(1.0, randf_range(0.42, 0.72), 0.16, 0.95), randf_range(0.35, 0.8), 0.0, 1.0)
-			for k in 34:
-				bit(p + _ball(1.4), _ball(3.4) + Vector3(0, randf_range(2.0, 7.5), 0), 0.9, randf_range(2.4, 5.4), Color(0.075, 0.07, 0.066, 0.82), randf_range(1.8, 4.2))
+			for k in 26:                        # the smoke stands behind the fire and above it
+				bit(p + _ball(1.4) + Vector3(0, 0.8, -2.2), _ball(2.6) + Vector3(0, randf_range(3.0, 8.5), -0.5), 0.9, randf_range(2.4, 5.4), Color(0.075, 0.07, 0.066, 0.66), randf_range(1.8, 4.2))
 			for k in 18:
 				var a := randf() * TAU
 				bit(Vector3(p.x, gy + 0.3, p.z), Vector3(cos(a), 0.12, sin(a)) * randf_range(7.0, 15.0), 0.4, 2.4, Color(0.55, 0.5, 0.42, 0.5), randf_range(0.8, 1.7))
 			for k in 40:
 				bit(p, _ball(11.0) + Vector3(0, 7.0, 0), 0.05 + randf() * 0.09, 0.0, Color(0.06, 0.05, 0.045, 1.0) if k % 3 else Color(1.0, 0.7, 0.3, 1.0), randf_range(1.2, 2.8), 9.8, 0.0 if k % 3 else 1.0, 1.0, gy)
+			bit(p + Vector3(0, 0.6, 0.6), Vector3.ZERO, 3.2, 5.0, Color(1.0, 0.93, 0.75, 0.95), 0.16, 0.0, 1.0)
+			for k in 16:                        # burning scraps, still falling when the rest is over
+				bit(p, _ball(9.0) + Vector3(0, randf_range(8.0, 15.0), 0), 0.05 + randf() * 0.05, 0.0, Color(1.0, 0.62, 0.35, 1.0), randf_range(2.0, 3.6), 7.5, 1.0, 1.0, gy)
+			fires.append([p + Vector3(0, 0.6, 0), 1.7, "black", 0.0, 7.0])
 			_light(p + Vector3(0, 2, 2), Color("ffb060"), 16.0, 60.0)
+			fx.boom(p)
 		"flash":
 			for k in 3:
 				bit(p, Vector3(0, 0, 1.5), 0.16 + k * 0.10, 0.16, Color(1.0, 0.82, 0.45, 1.0), 0.09, 0.0, 1.0)
@@ -1069,6 +1186,7 @@ func _light(p: Vector3, c: Color, e: float, range_: float) -> void:
 	flash_light.light_color = c
 	flash_light.light_energy = e
 	flash_light.omni_range = range_
+	fx.lamp(p, c, e * 0.55, range_, 0.22)
 
 # ---------- people, barrels, trucks ----------
 
@@ -1154,6 +1272,8 @@ func _sync_thing(pr: Dictionary, dt: float) -> void:
 				if randf() < dt * 14.0 and engine.wx != "rain":
 					bit(t * Vector3(-3.2, 0.3, -1.2), Vector3(-face * 1.2, 0.6, 0), 0.3, 1.8, Color((Look.GROUND[engine.loc].g2 as Color).lightened(0.1), 0.30), 1.8)
 			n.transform = t
+			if n.has_meta("shadow"):
+				lay_shadow(n, t.origin - Vector3(0, 0, 0.6), p.x, float(pr.d), 0.0)
 			if pr.state == "burning" and not n.has_meta("burnt"):
 				n.set_meta("burnt", true)
 				fires.append([t * Vector3(-1.2, 1.5, -1.2), 1.5, "fire", 0.0])
@@ -1178,6 +1298,16 @@ func _sync_thing(pr: Dictionary, dt: float) -> void:
 				n.set_meta("hit", true)
 				(n as MeshInstance3D).material_override = _charred()
 				fires.append([n.position + Vector3(0, 1.0, -0.4), 0.7, "black", 0.0])
+		"search":
+			var g: Node3D = n.get_node("Glow")
+			if pr.alive:
+				g.scale = Vector3.ONE * (0.55 + 3.4 * fx.on_hide)
+			elif not n.has_meta("hit"):
+				n.set_meta("hit", true)
+				g.visible = false
+				(n.get_node("Head") as MeshInstance3D).material_override = _charred()
+				(n.get_node("Head") as Node3D).rotate_x(0.7)
+				fires.append([n.position + Vector3(0, float(pr.h), 0), 0.25, "fire", 0.0, 4.0])
 		_:
 			if not pr.alive and n.visible:
 				n.visible = false
@@ -1217,6 +1347,7 @@ func _make_thing(pr: Dictionary) -> Node3D:
 		var mi := _mesh(m.mesh(), _walls())
 		stage.remove_child(mi)
 		o.add_child(mi)
+		throw_shadow(o, [mi])
 		if neon():
 			_wire(m, Vector3.ZERO, pal.edge3)
 			var w := stage.get_child(stage.get_child_count() - 1)
@@ -1254,6 +1385,18 @@ func _make_thing(pr: Dictionary) -> Node3D:
 			m.box(Vector3(0.4, 0.62, 0.0), Vector3(0.14, 0.1, 0.05), M.PLAIN, Color("40ff50"), 3.0)
 			m.cyl(Vector3(0.5, 1.0, -0.5), 0.05, 0.05, 0.35, M.IRON, Build.DARK, 1.0, 6)
 			m.rod(Vector3(-0.75, 0.2, -0.3), Vector3(-2.4, 0.02, 0.4), 0.03, M.PLAIN, Build.DARK, 0.0, 4)
+		"search":                               # a lamp on a mast; its head turns (red_mist_fx.gd)
+			var tall := float(pr.h)
+			where = Vector3(where.x, where.y - tall, where.z)
+			for s in [-1.0, 1.0]:
+				m.rod(Vector3(0.55 * s, 0, 0.3), Vector3(0.12 * s, tall - 0.5, 0), 0.05, M.METAL, Build.STEEL, 1.0, 6)
+			m.rod(Vector3(0, 0, -0.6), Vector3(0, tall - 0.5, 0), 0.05, M.METAL, Build.STEEL, 1.0, 6)
+			for k in 4:
+				var y := 0.7 + k * (tall - 1.4) / 4.0
+				var wide := lerpf(0.52, 0.16, y / tall)
+				m.rod(Vector3(-wide, y, 0.2), Vector3(wide, y + 0.5, 0.2), 0.025, M.METAL, Build.DARK, 1.0, 4)
+			m.box(Vector3(0, tall - 0.55, 0), Vector3(0.5, 0.1, 0.5), M.METAL, Build.DARK, 1.0)
+			m.box(Vector3(0.9, 0, -0.2), Vector3(0.7, 0.6, 0.5), M.CORRU, Color("5d6b48"))
 		"bonus":
 			var uni: Color = Look.GROUND[engine.loc].get("army", Color("5d6b48"))
 			m.blob(Vector3(0, 0.0, -0.5), Vector3(3.0, 0.8, 1.6), M.RUBBLE, Look.GROUND[engine.loc].rock1, 0.0, 9, 6)
@@ -1274,6 +1417,28 @@ func _make_thing(pr: Dictionary) -> Node3D:
 					m.cyl(Vector3(q[0], 0.36, q[1]), 0.297, 0.297, 0.18, M.PAINTWOOD, Color("f0c030"), 0.0, 14, false)
 	var mi := _mesh(m.mesh(), _walls(), Transform3D(Basis.IDENTITY, where))
 	mi.set_meta("y", where.y)
+	if kind == "search":
+		var h := M.new()
+		h.rod(Vector3(0, 0, 0.30), Vector3(0, 0, -0.25), 0.34, M.METAL, Color("4a5148"), 1.0, 16, 0.42)
+		h.rod(Vector3(0, 0, -0.25), Vector3(0, 0, -0.28), 0.38, M.PLAIN, Color("fff6e0") if pr.alive else Color("20242a"), 2.0 if pr.alive else 0.0, 16)
+		for s in [-1.0, 1.0]:
+			h.box(Vector3(0.45 * s, -0.5, 0), Vector3(0.06, 0.6, 0.1), M.METAL, Build.DARK, 1.0)
+		var head := MeshInstance3D.new()
+		head.name = "Head"
+		head.mesh = h.mesh()
+		head.material_override = _walls()
+		head.position = Vector3(0, float(pr.h), 0)
+		mi.add_child(head)
+		var g := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(9, 9)
+		g.name = "Glow"
+		g.mesh = q
+		g.material_override = _shader(Look.GLOW1, {"tone": Color("e6eeff")})
+		g.position = Vector3(0, float(pr.h), 0.7)
+		mi.add_child(g)
+	if kind != "dish" and throw_shadow(mi, [mi]) != null:
+		lay_shadow(mi, where, float(pr.x), float(pr.d), float(pr.h) if kind != "search" else 0.0)
 	if neon():
 		_wire(m, where, pal.edge3 if kind != "drum" else Color("ff6a2a"))
 		var w := stage.get_child(stage.get_child_count() - 1)
@@ -1298,6 +1463,8 @@ func tick(dt: float, flash: float) -> void:
 		var a: float = clock * 1.1 + float(q[3])
 		(q[0] as Node3D).basis = (q[2] as Basis) * Basis(Vector3.BACK, sin(a) * 0.24)
 		(q[1] as Node3D).basis = (q[2] as Basis) * Basis(Vector3.BACK, -a)
+	if fx != null:
+		fx.tick(dt, flash)
 	flash_light.light_energy = move_toward(flash_light.light_energy, 0.0, dt * (flash_light.light_energy * 9.0 + 2.0))
 	if flash > 0.01:
 		fill.light_energy = lerpf(float(fill.get_meta("e", fill.light_energy)), 2.2, flash)
@@ -1322,6 +1489,8 @@ func tick(dt: float, flash: float) -> void:
 			"fire":
 				f[3] = 0.055
 				bit(p + _ball(0.22 * s), Vector3(wind * 0.35, 2.4 * sqrt(s), 0), 0.42 * s, -0.24 * s, Color(1.0, randf_range(0.42, 0.72), 0.14, 0.9), 0.55, 0.0, 1.0)
+				if randf() < 0.18:              # a spark goes up with the smoke
+					bit(p + _ball(0.3 * s), Vector3(wind * 0.5 + randf_range(-0.6, 0.6), randf_range(2.5, 4.5), 0), 0.03 + 0.02 * s, 0.0, Color(1.0, 0.65, 0.32, 1.0), randf_range(0.8, 1.9), -0.4, 1.0, 1.0)
 			"spray":
 				f[3] = 0.12
 				bit(p + Vector3(randf_range(-4, 4), 0, 0), Vector3(randf_range(-1, 1), 1.6, 1.0), 0.7, 2.6, Color(0.85, 0.92, 0.95, 0.22), 2.2)
@@ -1336,6 +1505,8 @@ func tick(dt: float, flash: float) -> void:
 					k = 0.75 + 0.25 * sin(clock * 13.0 + i) * sin(clock * 7.3)
 				"beam":
 					k = 0.35 + 1.6 * pow(maxf(cos(clock * 0.8), 0.0), 14.0)
+				"neon":                         # a sign with a bad contact
+					k = 0.25 if i % 3 == 0 and fposmod(clock + i * 1.7, 5.0) < 0.9 and fposmod(sin(floor(clock * 14.0) + i) * 43.7, 1.0) < 0.5 else 1.0
 				_:
 					continue
 			glow_mm.set_instance_color(i, Color((q[1] as Color) * k, 1.0))
@@ -1372,6 +1543,7 @@ func aim(mid: Vector2, sc: float, px: Vector2) -> void:
 		far_seen = high
 	var qn := pow(1.25, floorf(log(near) / log(1.25)))
 	var qf := pow(1.25, ceilf(log(far_seen + 30.0) / log(1.25)))
+	_squash(0.0)
 	cam.transform = Transform3D(Basis.IDENTITY, EYE)
 	cam.projection = Camera3D.PROJECTION_FRUSTUM
 	cam.near = qn
@@ -1385,6 +1557,7 @@ func aim(mid: Vector2, sc: float, px: Vector2) -> void:
 ## Behind a bullet: k 0..1 along its way from the hide to `to`; `after` = seconds since it struck.
 func chase(k: float, to: Vector3, after: float) -> void:
 	chasing = true
+	_squash(0.6)
 	var from := EYE + Vector3(0.0, -0.4, -1.0)
 	var way := to - from
 	var ln := way.length()
@@ -1415,6 +1588,14 @@ func chase(k: float, to: Vector3, after: float) -> void:
 	if _shadow_far != 120.0:
 		_shadow_far = 120.0
 		sun.directional_shadow_max_distance = 120.0
+
+var _squashed := -1.0
+func _squash(k: float) -> void:
+	if k == _squashed or land_mat == null:
+		return
+	_squashed = k
+	for m in [land_mat, road_mat]:
+		m.set_shader_parameter("squash", k)
 
 func chase_over() -> void:
 	chasing = false
