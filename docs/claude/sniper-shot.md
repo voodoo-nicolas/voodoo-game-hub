@@ -70,6 +70,6 @@ A phone gone for 25 s loses. Coins on the ground and gear are off.
 ## Status
 Pack v1 LIVE 2026-12-24, free for everyone (owner). Loads on apps from 0.49.2 (checked by mounting the pack on that
 version's code). Not hand-played, not phone-tested when published. The hub tile and preview need the next app release.
-Graphics pass 2026-12-29 (owner: "fix the graphics"), next pack: new sky, water, shores, mountains, canyon and city,
+Pack v3 LIVE 2026-12-29, graphics pass (owner: "fix the graphics"): new sky, water, shores, mountains, canyon and city,
 stone walls, shadows on every device, slimmer women with real shoes and sharper clothes, texture mipmaps. Same speed on the
 owner's Intel UHD 600 as before (31-47 fps at 1280x720). Not hand-played, not phone-tested.
