@@ -21,7 +21,7 @@ const CHUNKS := 260
 ## tones, water (deep, light), far land (three tones, how thick the air is, the most it hides)
 const LOOKS := {
 	"cove": {"sky": ["2a5a9e", "e8906c", "ffd99a"], "cloud": ["fff0d2", "b0627a"], "cover": 0.44, "sun": "ffd6a0", "dir": [-24, 58], "amb": "a9a2c8", "ground": "e6c88f",
-		"soil": ["f0d6a4", "7d9040"], "rock": ["c79a62", "a8794c"], "brick": ["d8b48a", "b98a62", "ecd2a8"], "water": ["056080", "30c4c0"], "mirror": 0.36, "far": ["2f6238", "6f9040", "8a6a52", 0.0027, 0.52], "stars": 0.0},
+		"soil": ["f0d6a4", "7d9040"], "rock": ["c79a62", "a8794c"], "brick": ["d8b48a", "b98a62", "ecd2a8"], "water": ["07809a", "46dccb"], "mirror": 0.10, "far": ["2f6238", "6f9040", "8a6a52", 0.0027, 0.52], "stars": 0.0},
 	"canyon": {"sky": ["2f74c0", "9fcbe6", "f3dfbb"], "cloud": ["ffffff", "a9b4cc"], "cover": 0.50, "sun": "fff0d0", "dir": [-48, -40], "amb": "a9b4d4", "ground": "cf7d4c",
 		"soil": ["d2814e", "b4602f"], "rock": ["9c4526", "d98d58"], "brick": ["e4c79e", "cba578", "f0dcba"], "water": ["2a6a5c", "7fae8c"], "far": ["a34a28", "dc9060", "c98a58", 0.0040, 0.66], "stars": 0.0},
 	"glacier": {"sky": ["1f529c", "74a8dc", "cfe4f5"], "cloud": ["ffffff", "93acce"], "cover": 0.46, "sun": "fff2dc", "dir": [-32, 62], "amb": "93b2e4", "ground": "f1f6fb",
