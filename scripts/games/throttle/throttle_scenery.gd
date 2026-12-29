@@ -150,6 +150,8 @@ func _shore() -> void:
 						elif not hot and y > p.y - 0.3 and y < p.y + 0.7:
 							var k3 := r.randf_range(0.8, 1.5)
 							reeds.append(Transform3D(turn.scaled(Vector3(k3, k3, k3)), Vector3(x, maxf(y, p.y - 0.15) - 0.03, z)))
+	if not hot:
+		_in_stream(big, r)
 	for kind in 2:
 		var some := big.filter(func(t): return (int(absf(t.origin.x) * 7.0) + kind) % 2 == 0)
 		if not some.is_empty():
@@ -159,6 +161,68 @@ func _shore() -> void:
 	if not reeds.is_empty():
 		var leaf: Color = {"snow": Color("a89a6a"), "wild": Color("a88f42"), "desert": Color("8f9a4a"), "jungle": Color("3f9a3a")}.get(str(tr.theme), Color("5f8f3a"))
 		w._place(Plants.grass(47, 1.15, 0.55, [7, 10, 14][w.quality], leaf.darkened(dim)), null, reeds, w._leaf_mat)
+
+## Rocks standing in the current, the water breaking white round them; at every waterfall a ledge of big ones at both
+## ends and in the fall itself, and spray hanging over the foot of it.
+func _in_stream(big: Array, r: RandomNumberGenerator) -> void:
+	for st in l.streams:
+		for arm in st.arms:
+			if arm.size() < 3:
+				continue
+			var pts: Array = arm[0]
+			for k in range(2, pts.size() - 2):
+				var p: Vector3 = pts[k]
+				var f := Vector2(pts[k + 1].x - pts[k - 1].x, pts[k + 1].z - pts[k - 1].z).normalized()
+				var sd := Vector2(-f.y, f.x)
+				var half: float = arm[1][k]
+				var at_fall: bool = k in arm[2]
+				var spots: Array = []
+				if at_fall:
+					var low: float = minf(p.y, pts[k + 1].y)
+					for u in [-1.0, -0.72, -0.4, -0.05, 0.3, 0.62, 1.0]:
+						var edge: bool = absf(u) > 0.9
+						spots.append([float(u) + r.randf_range(-0.07, 0.07), r.randf_range(0.6, 2.4), low + (1.6 if edge else r.randf_range(0.4, 2.2)), r.randf_range(3.0, 4.0) if edge else r.randf_range(1.5, 2.6)])
+					var foot: Vector3 = p - Vector3(f.x, 0, f.y) * 1.5 if p.y < pts[k + 1].y else pts[k + 1] + Vector3(f.x, 0, f.y) * 1.5
+					_spray(foot, sd, half, low)
+				elif r.randf() < (0.55 if w.quality > 0 else 0.3):
+					spots.append([r.randf_range(-0.72, 0.72), r.randf_range(-2.0, 2.0), p.y, 0.0])
+				for s in spots:
+					var x: float = p.x + f.x * float(s[1]) + sd.x * float(s[0]) * half
+					var z: float = p.z + f.y * float(s[1]) + sd.y * float(s[0]) * half
+					if not l.inside(x, z, 8.0) or l.away(x, z) < float(tr.limit) + 4.0:
+						continue
+					var k1: float = float(s[3]) if float(s[3]) > 0.0 else r.randf_range(1.0, 2.5)
+					var y: float = float(s[2]) - 0.3 - 0.1 * k1      # half in the water, as the ones at the bank
+					big.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(k1, k1 * r.randf_range(0.75, 1.0), k1)), Vector3(x, y, z)))
+
+func _spray(at: Vector3, across: Vector2, half: float, low: float) -> void:
+	if w.quality < 2 or w.get("_puff_mesh") == null:
+		return
+	var p := CPUParticles3D.new()
+	p.amount = 22
+	p.lifetime = 2.2
+	p.preprocess = 2.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(half * 0.8, 0.3, 1.2)
+	p.direction = Vector3.UP
+	p.spread = 35.0
+	p.gravity = Vector3(0, -0.5, 0)
+	p.initial_velocity_min = 0.8
+	p.initial_velocity_max = 2.2
+	p.scale_amount_min = 1.6
+	p.scale_amount_max = 3.6
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.2, 1.0])
+	var c := Color(1, 1, 1, 0.3).darkened(dim)
+	fade.colors = PackedColorArray([Color(c, 0.0), c, Color(c, 0.0)])
+	p.color_ramp = fade
+	p.mesh = w._puff_mesh
+	p.material_override = w._puff_mat
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.basis = Basis(Vector3(across.x, 0, across.y), Vector3.UP, Vector3(-across.y, 0, across.x))
+	p.position = Vector3(at.x, low + 0.4, at.z)
+	p.visibility_range_end = 170.0
+	w._root.add_child(p)
 
 # ---------- the countries ----------
 

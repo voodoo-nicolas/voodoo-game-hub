@@ -353,6 +353,11 @@ void fragment() {
 	// threads of foam riding the current, white water where it falls, a thin line where it meets the land
 	float thread = smoothstep(0.69, 0.80, fine) * smoothstep(0.50, 0.68, w);
 	float foam = clamp(run * thread * (0.15 + 0.85 * COLOR.r) * 0.65 + 0.8 * rim, 0.0, 1.0);
+	// a waterfall (COLOR.b): white, in ropes that race down it, and still boiling a little way below
+	if (COLOR.b > 0.02) {
+		float ropes = textureLod(detail, vec2(x * 0.9 + b * 0.2, UV.y * 0.05 - t * 0.55), 0.0).g;
+		foam = max(foam, run * smoothstep(0.05, 0.75, COLOR.b) * (0.3 + 0.7 * smoothstep(0.34, 0.62, ropes)));
+	}
 	float glint = smoothstep(0.64, 0.72, fine) * smoothstep(0.50, 0.60, b) * (0.12 + 0.55 * fres);      // the sun in it
 	ALBEDO = mix(col + glint, vec3(0.93, 0.97, 1.0), foam) * light;
 	float body = mix(clear_, mix(0.42, 0.9, deepk), run);
@@ -756,6 +761,8 @@ func _arm(i: int, c: Vector3, out: Vector2, cross: float, level: float, down: bo
 	var q := Vector2(c.x, c.z)
 	var head := out
 	var m := 0.0
+	var falls := PackedInt32Array()      # pts[k] and pts[k + 1] are the two ends of a waterfall
+	var fell := -100.0
 	while m < 232.0:
 		pts.append(Vector3(q.x, level, q.y))
 		wid.append(lerpf(cross, slim, smoothstep(lim, lim + 30.0, m)))
@@ -784,7 +791,19 @@ func _arm(i: int, c: Vector3, out: Vector2, cross: float, level: float, down: bo
 			if m > 26.0 and away(q.x, q.y) < float(tr.limit) + 7.0:      # another stretch of the trail: it goes to ground here
 				break
 			var g := height(q.x, q.y) - 0.9
-			if down:
+			# a waterfall: where the ground steps by itself, and one on each side of the trail whatever the ground does,
+			# near enough to be seen from the saddle. Three to four and a half metres of white water over rock.
+			var step := (level - g) if down else (g - level)
+			var room := (level - sea) if (down and sea > -900.0) else 99.0
+			if m - fell > 44.0 and m > lim + 24.0 and room > 3.4 and (step > 2.6 or (falls.is_empty() and m >= lim + (58.0 if down else 40.0))):
+				var drop := minf(clampf(step, 3.0, 4.5), room - 0.3)
+				falls.append(pts.size())
+				pts.append(Vector3(q.x, level, q.y))
+				wid.append(lerpf(cross, slim, smoothstep(lim, lim + 30.0, m)))
+				level += -drop if down else drop
+				q += head * 3.0
+				fell = m
+			elif down:
 				level -= clampf((level - g) * 0.3, 0.03, 0.5)
 			else:
 				level += clampf((g - level) * 0.3, 0.03, 0.5)
@@ -798,7 +817,14 @@ func _arm(i: int, c: Vector3, out: Vector2, cross: float, level: float, down: bo
 		for k in range(2, pts.size() - 1):
 			var mid := (pts[k - 1] + pts[k + 1]) * 0.5
 			pts[k] = Vector3(lerpf(pts[k].x, mid.x, 0.6), pts[k].y, lerpf(pts[k].z, mid.z, 0.6))
-	return [pts, wid]
+	var kept := PackedInt32Array()
+	for fi in falls:                              # the smoothing pulled the two ends apart: three metres again
+		if fi < 1 or fi + 1 >= pts.size():
+			continue
+		var d := Vector2(pts[fi].x - pts[fi - 1].x, pts[fi].z - pts[fi - 1].z).normalized() * 3.0
+		pts[fi + 1] = Vector3(pts[fi].x + d.x, pts[fi + 1].y, pts[fi].z + d.y)
+		kept.append(fi)
+	return [pts, wid, kept]
 
 ## The valley a river lies in: the land comes down to it from both sides however the hills ran before, so the water
 ## never climbs a slope nor hangs over a hollow. Each spot of ground follows the nearest point of the river.
@@ -1036,10 +1062,17 @@ func _waters() -> void:
 		var idx := PackedInt32Array()
 		# one ribbon from the end of one arm, over the trail, to the end of the other
 		var line: Array = []
+		var steep := {}
+		for ai in 2:
+			var arm: Array = st.arms[ai]
+			if arm.size() > 2:
+				for fi in arm[2]:
+					steep[Vector2i(ai, fi)] = true
+					steep[Vector2i(ai, fi + 1)] = true
 		for k in range(st.arms[0][0].size() - 1, 0, -1):
-			line.append([st.arms[0][0][k], st.arms[0][1][k]])
+			line.append([st.arms[0][0][k], st.arms[0][1][k], steep.has(Vector2i(0, k))])
 		for k in st.arms[1][0].size():
-			line.append([st.arms[1][0][k], st.arms[1][1][k]])
+			line.append([st.arms[1][0][k], st.arms[1][1][k], steep.has(Vector2i(1, k))])
 		var run := 0.0
 		for k in line.size():
 			if k > 0:
@@ -1061,7 +1094,7 @@ func _waters() -> void:
 					cc.append(Color(0.25 + 0.75 * fast, 0, 0, 0.0 if end == 0 else 1.0))
 				else:
 					uv.append(Vector2(u, run if float(st.flow) >= 0.0 else -run))      # it runs the way it pushes the bikes
-					cc.append(Color(fast, half / 40.0, 0, clampf(end / 3.0, 0.0, 1.0)))
+					cc.append(Color(1.0 if line[k][2] else minf(fast, 0.75), half / 40.0, 1.0 if line[k][2] else 0.0, clampf(end / 3.0, 0.0, 1.0)))
 		for k in line.size() - 1:
 			for u in 3:
 				var j := k * 4 + int(u)
