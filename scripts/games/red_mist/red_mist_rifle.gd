@@ -245,8 +245,8 @@ shader_type canvas_item;
 void fragment() {
 	vec4 s = vec4(0.0);
 	float n = 0.0;
-	for (int i = 0; i < 20; i++) {
-		float k = sqrt((float(i) + 0.5) / 20.0);
+	for (int i = 0; i < 10; i++) {
+		float k = sqrt((float(i) + 0.5) / 10.0);
 		vec2 o = vec2(cos(float(i) * 2.39996), sin(float(i) * 2.39996)) * k * vec2(0.0058, 0.0211);
 		vec4 c = texture(TEXTURE, UV + o);
 		s += vec4(c.rgb * c.a, c.a);
@@ -257,7 +257,7 @@ void fragment() {
 """
 	var _key := ""
 	func _init() -> void:
-		size = Vector2i(800, 220)
+		size = Vector2i(500, 138)
 		transparent_bg = true
 		own_world_3d = true
 		msaa_3d = Viewport.MSAA_4X

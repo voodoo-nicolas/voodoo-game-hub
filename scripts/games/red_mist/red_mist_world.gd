@@ -313,9 +313,9 @@ func _make_land() -> void:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var g: Dictionary = Look.GROUND[engine.loc]
-	var m := _shader(Look.LAND, {"detail": M.art("ground"), "stones": M.art("trail"), "tex": M.walls(256 if quality == 0 else 512), "kind": g.kind, "g1": g.g1, "g2": g.g2, "rock1": g.rock1, "rock2": g.rock2,
+	var m := _shader(Look.LAND, {"detail": M.art("ground"), "stones": M.art("trail"), "tex": M.walls(256 if quality == 0 else 512), "g1": g.g1, "g2": g.g2, "rock1": g.rock1, "rock2": g.rock2,
 		"dirt": g.dirt, "snow": g.get("snow", Color.WHITE), "snow_from": g.get("snow_from", 9999.0), "bands": g.get("bands", 0.0), "wood": g.get("wood", Color.BLACK), "wooded": g.get("wooded", 0.0),
-		"wet": _wetness(), "neon": 1.0 if neon() else 0.0, "edge": pal.get("edge", Color.CYAN), "edge2": pal.get("edge2", Color.MAGENTA)}, ["LIGHT"] if quality < 2 else [])
+		"wet": _wetness(), "neon": 1.0 if neon() else 0.0, "edge": pal.get("edge", Color.CYAN), "edge2": pal.get("edge2", Color.MAGENTA)}, ["KIND %d" % int(g.kind)] + (["LIGHT"] if quality < 2 else []))
 	if quality < 2:                         # the same lights as everybody else's, in numbers
 		var flat_ := func(c: Color, e: float) -> Vector3:
 			var q := c.srgb_to_linear()
@@ -1048,6 +1048,33 @@ func bit(p: Vector3, v: Vector3, r: float, grow: float, c: Color, life: float, g
 	if bits.size() >= BITS:
 		return
 	bits.append({"p": p, "v": v, "r": r, "grow": grow, "c": c, "t": 0.0, "life": life, "g": g, "hot": hot, "hard": hard, "s": randf(), "y": floor_})
+
+## Through the scope: only what the glass shows is drawn (hole = its half width and height, 1 = the whole picture; ZERO = no scope).
+var _tube: MeshInstance3D = null
+func tube(hole: Vector2) -> void:
+	if _tube == null:
+		if hole == Vector2.ZERO:
+			return
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for k in 64:
+			var a := Vector3(cos(TAU * k / 64.0), sin(TAU * k / 64.0), 0)
+			var b := Vector3(cos(TAU * (k + 1) / 64.0), sin(TAU * (k + 1) / 64.0), 0)
+			for q in [[a, 0.0], [b, 0.0], [b, 1.0], [a, 0.0], [b, 1.0], [a, 1.0]]:
+				st.set_uv(Vector2(q[1], 0))
+				st.add_vertex(q[0])
+		_tube = MeshInstance3D.new()
+		_tube.mesh = st.commit()
+		var mat := ShaderMaterial.new()
+		mat.shader = M.shader(Look.TUBE)
+		mat.render_priority = -128
+		_tube.material_override = mat
+		_tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_tube.custom_aabb = AABB(Vector3.ONE * -5000.0, Vector3.ONE * 10000.0)
+		add_child(_tube)
+	_tube.visible = hole != Vector2.ZERO
+	if _tube.visible:
+		(_tube.material_override as ShaderMaterial).set_shader_parameter("hole", hole)
 
 ## Lightning strikes at x = where.x of the picture; where.y says which of its shapes.
 func bolt(where: Vector2) -> void:

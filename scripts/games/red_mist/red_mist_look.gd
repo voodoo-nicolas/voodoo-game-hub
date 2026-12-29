@@ -314,7 +314,11 @@ varying vec3 v_dyn;
 varying float v_cloud;
 #endif
 varying vec2 v_m;
-uniform int kind = 0;
+#ifndef KIND
+#define KIND 0
+#endif
+const int kind = KIND;      // built for one kind of ground: a weak chip does not choose at every pixel
+uniform int dyn_n = 0;
 uniform vec3 g1 : source_color;
 uniform vec3 g2 : source_color;
 uniform vec3 rock1 : source_color;
@@ -336,7 +340,7 @@ void vertex() {
 	up = NORMAL;
 	v_m = UV;
 	vec3 dyn = flash_c * (0.35 + 0.65 * max(NORMAL.y, 0.0));
-	for (int i = 0; i < 6; i++) {
+	for (int i = 0; i < dyn_n; i++) {
 		vec3 to = dyn_p[i].xyz - at;
 		float a = max(1.0 - dot(to, to) / (dyn_p[i].w * dyn_p[i].w + 0.001), 0.0);
 		dyn += dyn_c[i] * a * a * (0.35 + 0.65 * max(dot(NORMAL, normalize(to + vec3(0.0, 0.01, 0.0))), 0.0));
@@ -869,6 +873,15 @@ void fragment() {
 """
 
 ## Dust thrown outward along the ground by a blast.
+## The black tube round the scope's glass, right before the eye and drawn first: whatever lies behind it costs nothing.
+const TUBE := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
+uniform vec2 hole = vec2(1.0);
+void vertex() { POSITION = vec4(VERTEX.xy * mix(hole * 1.03, vec2(4.0), UV.x), 1.0, 1.0); }
+void fragment() { ALBEDO = vec3(0.0); }
+"""
+
 const RING := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, cull_disabled;

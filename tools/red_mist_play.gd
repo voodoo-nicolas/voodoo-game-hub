@@ -55,7 +55,7 @@ func _process(_d: float) -> bool:
 		bench -= 1
 		if bench == 0:
 			ts.sort()
-			print("BENCH %s %.1f ms a frame (worst %.1f)" % [g.engine.loc, ts[ts.size() / 2], ts[-1]])
+			print("BENCH after %s: %s %.1f ms a frame (worst %.1f)" % [steps[i - 2], g.engine.loc, ts[ts.size() / 2], ts[-1]])
 			ts.clear()
 		return false
 	if cams > 0:
@@ -112,6 +112,23 @@ func _process(_d: float) -> bool:
 				pr.alive = false; g.engine._blast(pr); _at(pr, 5.0); break
 		wait = 1 if s == "boomt" else 6
 		if s == "boomt": bench = 41          # timed from the first frame of it
+	elif s.begins_with("off_") or s.begins_with("on_"):      # what does a part cost? off_x,bench,on_x,bench
+		var on := s.begins_with("on_")
+		match s.get_slice("_", 1):
+			"fx": g.view.fx.visible = on
+			"air": g.precip_layer.visible = on
+			"gun": g.rifle_layer.visible = on; g.lip_layer.visible = on
+			"grade": g.grade_rect.visible = on
+			"people":
+				for id in g.view.people: g.view.people[id].visible = on
+			"land":
+				for c in g.view.stage.get_children():
+					if c is MeshInstance3D and c.material_override == g.view.land_mat: c.visible = on
+			"shades":
+				for mi in g.view.find_children("*", "GeometryInstance3D", true, false):
+					if not on and mi.material_overlay != null: mi.set_meta("ov", mi.material_overlay); mi.material_overlay = null
+					elif on and mi.has_meta("ov"): mi.material_overlay = mi.get_meta("ov")
+		wait = 3
 	elif s == "bench": bench = 46          # the true cost of a frame: the middle of 40 of them
 	elif s == "shade":                         # the baked shadows (red_mist_shade.gd)
 		if g.view.shade_vp.img != null: g.view.shade_vp.img.save_png(out + "/shade%d.png" % shot)

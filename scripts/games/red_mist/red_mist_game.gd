@@ -646,25 +646,25 @@ uniform float nv = 0.0;          // the night scope: 0 off, else how much it amp
 uniform float shimmer = 0.0;     // hot air over the ground
 uniform float glass = 0.0;       // through the scope: its radius (0 = the naked eye)
 uniform vec3 glare_at = vec3(0.0);        // a searchlight in your eyes: where, how strongly
-uniform float hurt = 0.0;
 uniform float time = 0.0;
 void fragment() {
 	vec2 p = UV * size;
 	vec2 uv = SCREEN_UV;
+	vec2 off = p - size * 0.5;
+	float rim = glass > 0.0 ? dot(off, off) / (glass * glass) : 0.0;
+	if (rim > 1.04) {                  // black tube round the glass: no work there, more than half the picture
+		COLOR = vec4(0.0, 0.0, 0.0, 1.0);
+	} else {
 	if (shimmer > 0.0) {
-		float a = sin(p.y * 0.11 + time * 5.0 + 2.0 * sin(p.x * 0.021 + time * 1.3)) + 0.6 * sin(p.y * 0.23 - time * 7.0 + p.x * 0.03);
+		float a = 1.1 * sin(p.y * 0.13 + time * 5.0 + 2.0 * sin(p.x * 0.021 + time * 1.3));
 		uv.x += a * shimmer / size.x;
 		uv.y += 0.5 * a * shimmer / size.y;
 	}
 	vec3 c = texture(screen_tex, uv).rgb;
-	if (glass > 0.0) {                 // colours part towards the rim, as in real glass
-		vec2 off = p - size * 0.5;
-		float k = smoothstep(0.62, 1.0, length(off) / glass);
-		if (k > 0.0 && k < 1.0) {
-			vec2 push = off / size * 0.0075 * k;
-			c.r = texture(screen_tex, uv + push).r;
-			c.b = texture(screen_tex, uv - push).b;
-		}
+	if (rim > 0.40) {                  // colours part towards the rim, as in real glass
+		vec2 push = off / size * 0.0075 * smoothstep(0.40, 1.0, rim);
+		c.r = texture(screen_tex, uv + push).r;
+		c.b = texture(screen_tex, uv - push).b;
 	}
 	// Contrast around mid-grey, then saturation: the flat painted valley gains depth.
 	if (nv > 0.0) {
@@ -679,13 +679,15 @@ void fragment() {
 	vec2 q = (UV - 0.5) * vec2(size.x / size.y, 1.0);
 	float v = smoothstep(0.4, 1.0, length(q)) * vig;
 	c *= 1.0 - v;
-	float m = muzzle * exp(-length(p - muzzle_at) / (size.y * 0.35));
-	c += vec3(1.0, 0.7, 0.35) * m * 0.9;
-	c += vec3(0.86, 0.93, 1.0) * glare_at.z * (0.30 + 1.3 * exp(-length(p - glare_at.xy) / (size.y * 0.30)));
+	if (muzzle > 0.0)
+		c += vec3(1.0, 0.7, 0.35) * muzzle * exp(-length(p - muzzle_at) / (size.y * 0.35)) * 0.9;
+	if (glare_at.z > 0.0)
+		c += vec3(0.86, 0.93, 1.0) * glare_at.z * (0.30 + 1.3 * exp(-length(p - glare_at.xy) / (size.y * 0.30)));
 	c = mix(c, vec3(1.0), hit * 0.1);
 	float n = fract(sin(dot(p + fract(time) * 97.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
 	c += n * grain;
 	COLOR = vec4(clamp(c, 0.0, 1.0), 1.0);
+	}
 }
 """
 	return sh
@@ -986,6 +988,7 @@ func _draw_overlays() -> void:
 	grade_mat.set_shader_parameter("time", anim_t)
 	grade_mat.set_shader_parameter("shimmer", 0.0 if skin == "voodoo" or not (engine.loc in ["desert", "canyon"] and engine.tod == "day") else (1.5 if scoped else 0.7))
 	grade_mat.set_shader_parameter("glass", _scope_radius() if scoped else 0.0)
+	view.tube(Vector2.ONE * _scope_radius() * 2.0 / size if scoped else Vector2.ZERO)
 	var blind: float = view.fx.on_hide if view.fx != null and playing and not briefing else 0.0
 	var eye_at := _world_to_screen(_search_pos()) if blind > 0.0 else Vector2.ZERO
 	grade_mat.set_shader_parameter("glare_at", Vector3(eye_at.x, eye_at.y, blind * 0.5))

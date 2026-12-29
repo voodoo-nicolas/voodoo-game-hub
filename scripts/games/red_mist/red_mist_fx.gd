@@ -291,6 +291,7 @@ func _light_ground(clock: float, flash: float) -> void:
 		else:
 			ps.append(Vector4(0, -999, 0, 0.1))
 			cs.append(Vector3.ZERO)
+	view.land_mat.set_shader_parameter("dyn_n", mini(all.size(), LAMPS))
 	view.land_mat.set_shader_parameter("dyn_p", ps)
 	view.land_mat.set_shader_parameter("dyn_c", cs)
 	view.land_mat.set_shader_parameter("flash_c", Vector3(0.55, 0.65, 0.95) * flash * (1.6 if not dark else 0.8))
