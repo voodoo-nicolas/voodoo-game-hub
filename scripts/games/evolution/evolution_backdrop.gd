@@ -24,7 +24,9 @@ const FAR_FILL := 0.68           # share of the far grid's cells that hold somet
 const MOTE_COLS := [Color("5ff0ff"), Color("8cff9a"), Color("b890ff"), Color("ff8ccf"), Color("ffe08a")]
 
 #static var layers := 7            # which layers are drawn: 1 far shapes + 2 lights + 4 bubbles (the picture tool times each)
-static var layers := 15           # which layers are drawn: 1 far shapes + 2 lights + 4 bubbles + 8 seaweed (the picture tool times each)
+#static var layers := 15           # (rounds 1-2)
+# round 3: + 16 plants adrift + 32 what passes in front of the creatures (`draw_front`)
+static var layers := 63           # which layers are drawn: 1 far shapes + 2 lights + 4 bubbles + 8 seaweed (the picture tool times each)
 const WEED_CELL := 300.0          # one strand of seaweed at most per this many world units along the surface
 static var _sil := {}            # kind -> Texture2D (white shape, soft edge), facing right
 static var _ring: Texture2D
@@ -201,8 +203,11 @@ static func draw(ci: CanvasItem, s: Vector2, cam: Vector2, zoom: float, clock: f
 		_draw_motes(ci, s, c, cam, z, o, clock, upm)
 	if layers & 4:
 		_draw_bubbles(ci, s, c, cam, z, o, clock)
+	if layers & 16:
+		_draw_drift(ci, s, c, cam, z, o, clock, upm, voodoo)
 	if layers & 8:
 		_draw_weed(ci, s, c, cam, z, o, clock, voodoo)
+		_draw_pads(ci, c, cam, z, o, clock, voodoo)
 
 ## Round 2 (2026-12-29): seaweed hanging from the surface, swaying: a stem (one multiline) with leaves and
 ## little air bladders (texture rects). Fixed in the world (it does not drift past like the far shapes), behind
@@ -219,7 +224,8 @@ static func _draw_weed(ci: CanvasItem, s: Vector2, c: Vector2, cam: Vector2, z: 
 	var tex := Art._disc_texture(32.0)
 	var halfw := c.x / z
 	for ix in range(int(floorf((cam.x - halfw) / cell)) - 1, int(floorf((cam.x + halfw) / cell)) + 2):
-		if _hash(ix, ko, 51) > 0.55:
+		#if _hash(ix, ko, 51) > 0.55:
+		if _hash(ix, ko, 51) > 0.78:          # round 3: more strands (0.55 before), and every third one is ribbon grass
 			continue
 		var wx := (float(ix) + 0.15 + 0.7 * _hash(ix, ko, 52)) * cell
 		var ln := cell * (0.9 + 2.3 * _hash(ix, ko, 53)) * z
@@ -231,6 +237,18 @@ static func _draw_weed(ci: CanvasItem, s: Vector2, c: Vector2, cam: Vector2, z: 
 			var f := float(j) / float(n - 1)
 			pts.append(Vector2(sx + (sin(clock * 0.8 + f * 3.0 + float(ix)) * 0.1 + sin(clock * 0.37 + float(ix) * 1.7) * 0.07) * u * f, top + ln * f))
 		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)      # (the last strand's leaves turned the canvas)
+		if _hash(ix, ko, 57) < 0.34:
+			# ribbon grass: four long flat blades from one point, each swaying on its own, no leaves
+			for b in 4:
+				var blade := PackedVector2Array()
+				var bl := ln * (0.45 + 0.55 * _hash(ix * 5 + b, ko, 58))
+				for j in 9:
+					var f := float(j) / 8.0
+					blade.append(Vector2(sx + (float(b) - 1.5) * u * 0.035 * (1.0 + 2.0 * f) + sin(clock * 0.7 + f * 2.6 + float(ix) + float(b) * 1.9) * 0.09 * u * f, top + bl * f))
+				var bc := leaf_a.lerp(leaf_b, _hash(ix + b, ko, 59)).lightened(0.08)
+				Art.strip(ci, blade, Color(bc.darkened(0.25), 0.95), maxf(u * 0.03, 3.0))
+				Art.strip(ci, blade, Color(bc.lightened(0.25), 0.55), maxf(u * 0.009, 1.0))
+			continue
 		Art.strip(ci, pts, stem, maxf(u * 0.035, 2.5))
 		var lc := leaf_a.lerp(leaf_b, _hash(ix, ko, 54))
 		for j in range(1, n):
@@ -244,6 +262,175 @@ static func _draw_weed(ci: CanvasItem, s: Vector2, c: Vector2, cam: Vector2, z: 
 			if j % 3 == 0:
 				ci.draw_texture_rect(tex, Rect2(-la * 0.2, -la * 0.2, la * 0.4, la * 0.4), false, lc.lightened(0.3))
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+## Round 3 (owner 2026-12-29: "add in more plantlife, those look great"): what floats on the surface between the
+## strands: lily pads seen from below (dark ovals on the waterline, some with a flower and all with short roots).
+static func _draw_pads(ci: CanvasItem, c: Vector2, cam: Vector2, z: float, o: float, clock: float, voodoo: bool) -> void:
+	var cell := WEED_CELL * 1.3 * o
+	var top := c.y - cam.y * z
+	if top < -40.0 or top > c.y * 2.0 + 40.0:
+		return
+	var ko := int(o)
+	var tex := Art._disc_texture(32.0)
+	var pad := Color(0.16, 0.34, 0.14, 0.95) if not voodoo else Color(0.28, 0.1, 0.4, 0.95)
+	var root := Color(0.5, 0.6, 0.35, 0.55) if not voodoo else Color(0.7, 0.4, 0.9, 0.5)
+	var halfw := c.x / z
+	var u := maxf(cell * z, 60.0)
+	for ix in range(int(floorf((cam.x - halfw) / cell)) - 1, int(floorf((cam.x + halfw) / cell)) + 2):
+		if _hash(ix, ko, 61) > 0.5:
+			continue
+		for k in 1 + int(_hash(ix, ko, 62) * 2.99):
+			var wx := (float(ix) + 0.1 + 0.25 * float(k) + 0.2 * _hash(ix + k * 31, ko, 63)) * cell
+			var sx := c.x + (wx - cam.x) * z
+			var w := u * (0.09 + 0.06 * _hash(ix + k * 17, ko, 64))
+			var bob := sin(clock * 1.3 + float(ix) + float(k)) * 2.0
+			for j in 3:
+				var rx := sx + (float(j) - 1.0) * w * 0.5
+				var rl := w * (0.5 + 0.5 * _hash(ix * 7 + j + k * 5, ko, 65))
+				ci.draw_line(Vector2(rx, top + bob), Vector2(rx + sin(clock + float(j) + float(ix)) * rl * 0.2, top + bob + rl), root, 1.5, true)
+			ci.draw_texture_rect(tex, Rect2(sx - w, top + bob - w * 0.16, w * 2.0, w * 0.34), false, pad)
+			ci.draw_texture_rect(tex, Rect2(sx - w * 0.8, top + bob - w * 0.13, w * 1.6, w * 0.1), false, Color(pad.lightened(0.3), 0.6))
+			if _hash(ix + k * 3, ko, 66) < 0.4:          # a flower on top, seen through the water
+				var fc := Color(1.0, 0.7, 0.85, 0.9) if not voodoo else Color(1.0, 0.5, 1.0, 0.9)
+				Art.soft(ci, Vector2(sx, top + bob - w * 0.2), Vector2(w * 0.5, w * 0.4), Color(fc, 0.35))
+				ci.draw_texture_rect(tex, Rect2(sx - w * 0.22, top + bob - w * 0.36, w * 0.44, w * 0.3), false, fc)
+
+const DRIFT_CELL := Vector2(640.0, 540.0)
+
+## Round 3: plants adrift in open water, fixed in the world like the seaweed: clumps of floating weed with berries,
+## moss balls and single torn fronds in the top ~200 m (thinning out on the way down), and in the dark below that
+## a few pale glow-weeds with a light at every tip. Stems are multilines, leaves texture rects.
+static func _draw_drift(ci: CanvasItem, s: Vector2, c: Vector2, cam: Vector2, z: float, o: float, clock: float, upm: float, voodoo: bool) -> void:
+	var cell := DRIFT_CELL * o
+	var halfw := s / (2.0 * z)
+	var ko := int(o)
+	var tex := Art._disc_texture(32.0)
+	var u := cell.x * z
+	var green_a := Color(0.3, 0.46, 0.16, 0.95) if not voodoo else Color(0.42, 0.18, 0.62, 0.95)
+	var green_b := Color(0.5, 0.5, 0.18, 0.95) if not voodoo else Color(0.66, 0.28, 0.7, 0.95)
+	for cy in range(int(floorf((cam.y - halfw.y) / cell.y)) - 1, int(floorf((cam.y + halfw.y) / cell.y)) + 2):
+		for cx in range(int(floorf((cam.x - halfw.x) / cell.x)) - 1, int(floorf((cam.x + halfw.x) / cell.x)) + 2):
+			var h := _hash(cx + ko * 977, cy, 71)
+			var wp := Vector2((float(cx) + 0.15 + 0.7 * _hash(cx + ko * 977, cy, 72)) * cell.x, (float(cy) + 0.15 + 0.7 * _hash(cx + ko * 977, cy, 73)) * cell.y)
+			var dm := wp.y / upm
+			if wp.y < cell.y * 0.25:          # nothing adrift right under the surface: the hanging weed lives there
+				continue
+			var deep := dm > 200.0
+			if h > (0.14 if deep else lerpf(0.62, 0.2, clampf((dm - 60.0) / 140.0, 0.0, 1.0))):
+				continue
+			wp += Vector2(sin(clock * 0.21 + h * 40.0), cos(clock * 0.17 + h * 60.0)) * 14.0 * o      # it drifts a little
+			var p := (wp - cam) * z + c
+			var size := u * (0.06 + 0.05 * _hash(cx, cy + ko * 31, 74))
+			var col := green_a.lerp(green_b, _hash(cx, cy + ko * 31, 75))
+			var kind := int(_hash(cx, cy + ko * 31, 76) * 2.99)
+			var sd := h * 90.0
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			if deep:
+				# glow-weed: thin pale stems fanning up, a light at each tip
+				var gc := Color(0.45, 0.95, 0.9) if not voodoo else Color(0.85, 0.5, 1.0)
+				for k in 5:
+					var a0 := -PI * 0.5 + (float(k) - 2.0) * 0.34
+					var line := PackedVector2Array()
+					for j in 7:
+						var f := float(j) / 6.0
+						line.append(p + Vector2.from_angle(a0 + sin(clock * 0.7 + sd + float(k)) * 0.25 * f) * size * 2.2 * f * (0.7 + 0.3 * _hash(cx + k, cy, 77)))
+					Art.strip(ci, line, Color(gc.darkened(0.45), 0.55), maxf(size * 0.05, 1.3))
+					var tw := 0.6 + 0.4 * sin(clock * 2.0 + sd + float(k) * 1.7)
+					Art.soft(ci, line[6], Vector2.ONE * size * 0.45, Color(gc, 0.3 * tw))
+					Art.disc(ci, line[6], maxf(size * 0.07, 1.4), Color(gc.lightened(0.5), 0.6 + 0.4 * tw))
+				continue
+			match kind:
+				0:      # a clump of floating weed: stems every way, small leaves, golden air berries
+					for k in 6:
+						var a0 := TAU * float(k) / 6.0 + sd
+						var line := PackedVector2Array()
+						for j in 6:
+							var f := float(j) / 5.0
+							line.append(p + Vector2.from_angle(a0 + sin(clock * 0.9 + sd + float(k) * 1.3 + f * 2.0) * 0.3 * f) * size * 1.5 * f)
+						Art.strip(ci, line, col.darkened(0.25), maxf(size * 0.07, 1.6))
+						for j in range(2, 6):
+							var side := 1.0 if (j + k) % 2 == 0 else -1.0
+							ci.draw_set_transform(line[j], (line[j] - line[j - 1]).angle() + side * 0.9, Vector2.ONE)
+							ci.draw_texture_rect(tex, Rect2(0.0, -size * 0.09, size * 0.55, size * 0.18), false, col)
+						ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+						if k % 2 == 0:
+							Art.disc(ci, line[3], maxf(size * 0.09, 1.6), Color(0.95, 0.8, 0.35, 0.95) if not voodoo else Color(1.0, 0.6, 0.9, 0.95))
+				1:      # a floating rosette: leaves in a ring round a pale heart, turning slowly
+					# (a fuzzy moss ball was tried first: it looked like a poisonous spiky spore)
+					for k in 8:
+						ci.draw_set_transform(p, TAU * float(k) / 8.0 + sd + clock * 0.05, Vector2.ONE)
+						ci.draw_texture_rect(tex, Rect2(size * 0.12, -size * 0.2, size * 0.95, size * 0.4), false, col if k % 2 == 0 else col.darkened(0.18))
+						ci.draw_texture_rect(tex, Rect2(size * 0.25, -size * 0.03, size * 0.6, size * 0.06), false, Color(col.lightened(0.35), 0.5))
+					ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+					Art.disc(ci, p, size * 0.16, Color(0.9, 0.85, 0.5, 0.9) if not voodoo else Color(1.0, 0.7, 1.0, 0.9))
+				_:      # a torn frond adrift: one curved stem with leaves down both sides
+					var tilt := (h * 40.0 - floorf(h * 40.0)) * TAU
+					var line := PackedVector2Array()
+					for j in 10:
+						var f := float(j) / 9.0
+						line.append(p + Vector2((f - 0.5) * size * 3.6, sin(f * 3.0 + clock * 0.8 + sd) * size * 0.35).rotated(tilt))
+					Art.strip(ci, line, col.darkened(0.3), maxf(size * 0.09, 1.8))
+					for j in range(1, 10):
+						var side := 1.0 if j % 2 == 0 else -1.0
+						ci.draw_set_transform(line[j], (line[j] - line[j - 1]).angle() + side * (1.0 + 0.2 * sin(clock + float(j))), Vector2.ONE)
+						ci.draw_texture_rect(tex, Rect2(0.0, -size * 0.14, size * 0.85, size * 0.28), false, col)
+						ci.draw_texture_rect(tex, Rect2(size * 0.1, -size * 0.04, size * 0.55, size * 0.07), false, Color(col.lightened(0.35), 0.5))
+					ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+const FRONT_PAR := 1.6
+const FRONT_CELL := Vector2(760.0, 620.0)
+const GLINT_CELL := 190.0
+
+## Round 3: what passes in FRONT of the creatures (drawn last by the game): a few big out-of-focus bubbles nearer
+## to the eye than the world (they slide past faster: depth), and in the sunlit top 45 m tiny specks that catch
+## the light and wink. All faint: nothing here may hide a creature.
+static func draw_front(ci: CanvasItem, s: Vector2, cam: Vector2, zoom: float, clock: float, upm: float, voodoo: bool) -> void:
+	if not (layers & 32):
+		return
+	var z := maxf(zoom, 0.02)
+	var o := _octave(z)
+	var c := s * 0.5
+	var k := clampf(z * o, 0.7, 1.4)
+	var cell := FRONT_CELL * o
+	var pc := cam * FRONT_PAR
+	var halfw := s / (2.0 * z)
+	var ring := _ring_tex()
+	var tint := Color(0.8, 0.95, 1.0) if not voodoo else Color(0.9, 0.75, 1.0)
+	for cy in range(int(floorf((pc.y - halfw.y) / cell.y)) - 1, int(floorf((pc.y + halfw.y) / cell.y)) + 2):
+		for cx in range(int(floorf((pc.x - halfw.x) / cell.x)) - 1, int(floorf((pc.x + halfw.x) / cell.x)) + 2):
+			var h := _hash(cx, cy, 81)
+			if h > 0.3:
+				continue
+			var rise := fposmod(_hash(cx, cy, 82) + clock * (0.012 + 0.02 * h), 1.0)
+			var wp := Vector2((float(cx) + 0.5 + 0.4 * sin(rise * 9.0 + h * 30.0) * 0.3 + 0.4 * (_hash(cx, cy, 83) - 0.5)) * cell.x, (float(cy) + 1.0 - rise) * cell.y)
+			if wp.y / FRONT_PAR < 30.0 * o:          # never above the surface
+				continue
+			var sp := (wp - pc) * z + c
+			var r := (26.0 + 46.0 * _hash(cx, cy, 84)) * k
+			var a := sin(rise * PI) * (0.05 + 0.05 * _hash(cx, cy, 85))
+			Art.soft(ci, sp, Vector2.ONE * r * 1.25, Color(tint, a))
+			ci.draw_texture_rect(ring, Rect2(sp.x - r, sp.y - r, r * 2.0, r * 2.0), false, Color(tint, a * 1.3))
+			Art.soft(ci, sp + Vector2(-r, -r) * 0.4, Vector2.ONE * r * 0.3, Color(1, 1, 1, a * 1.6))
+	# specks that catch the sun
+	if voodoo or (cam.y - halfw.y) / upm > 45.0:
+		return
+	var gcell := GLINT_CELL * o
+	for cy in range(int(floorf((cam.y - halfw.y) / gcell)) - 1, int(floorf((cam.y + halfw.y) / gcell)) + 2):
+		for cx in range(int(floorf((cam.x - halfw.x) / gcell)) - 1, int(floorf((cam.x + halfw.x) / gcell)) + 2):
+			var h := _hash(cx, cy + int(o) * 613, 91)
+			if h > 0.4:
+				continue
+			var wp := Vector2((float(cx) + _hash(cx, cy, 92)) * gcell + sin(clock * 0.3 + h * 50.0) * 10.0 * o, (float(cy) + _hash(cx, cy, 93)) * gcell + cos(clock * 0.26 + h * 70.0) * 10.0 * o)
+			var dm := wp.y / upm
+			if dm < 0.6 or dm > 45.0:
+				continue
+			var tw := pow(maxf(sin(clock * (1.5 + 3.0 * h) + h * 90.0), 0.0), 6.0) * (1.0 - dm / 45.0)
+			if tw < 0.05:
+				continue
+			var sp := (wp - cam) * z + c
+			Art.soft(ci, sp, Vector2(7.0, 7.0) * k, Color(1.0, 0.97, 0.8, 0.5 * tw))
+			Art.disc(ci, sp, 1.4 * k, Color(1, 1, 1, tw))
 
 static func _draw_far(ci: CanvasItem, s: Vector2, c: Vector2, cam: Vector2, z: float, o: float, clock: float, upm: float, water: Color, voodoo: bool) -> void:
 	var cell := FAR_CELL * o

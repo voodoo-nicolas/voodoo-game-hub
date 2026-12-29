@@ -200,7 +200,7 @@ func _initialize() -> void:
 		# the same water again without the backdrop's layers, to see what each costs (TIME_LAYERS=1)
 		if OS.get_environment("TIME_LAYERS") == "1":
 			var Backdrop = load("res://scripts/games/evolution/evolution_backdrop.gd")
-			for mask in [0, 1, 2, 4, 8, 15]:
+			for mask in [0, 1, 2, 4, 8, 16, 32, 63]:
 				Backdrop.layers = mask
 				await _wait(5)
 				var t1 := Time.get_ticks_usec()
