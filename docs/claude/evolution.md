@@ -126,12 +126,14 @@ LIVE as pack v36 (2026-12-29). Not hand-played, not phone-tested.
 - Pictures: `python tools/shot_evolution.py <out_dir> [classic|voodoo] [script] [body plan]` (hidden desktop, no sound, throwaway saves) runs `tools/shot_evolution_zoo.gd`: every species twice (`zoo_*.png`) and the game at 4 / 15 / 60 / 120 / 240 m with the time per frame.
 
 ## Round 2 of looks and variety (owner 2026-12-29, the same two lines again)
+LIVE as pack v37 (2026-12-29). Not hand-played, not phone-tested.
 - **Rounded fins**: `Art._part` cuts the corners of every thin part (fin, tail; `a < 0.93`) with `_rounded`; solid parts (bills, saws) stay sharp.
 - **No two of a kind**: half the individuals have fins of another tint (`Art._fin_hue`, up to an eighth of the colour wheel), and a fish whose kind has no markings wears one of six of its own (`Art._mark`: bars, pale or dark freckles, a second colour on the back half, flank lines, mask and saddle). Poisonous and rare creatures never change.
 - **Seaweed** hanging from the surface (`Backdrop._draw_weed`, layer bit 8, `Backdrop.layers` now 15): stem = one multiline, leaves and bladders = texture rects; fixed in the world, behind the creatures.
 - Not done: the sea monsters still share body shapes with smaller kinds (Megalodon = shark, Kraken = squid, Leviathan = snake).
 
 ## The deep (owner 2026-12-29: "make the deep water less boring")
+LIVE as pack v37 (2026-12-29). Not hand-played, not phone-tested.
 - From `deep_from` 90 m down the water holds finds on a fixed grid (`engine.deep_site(cx, cy)`, a hash of the cell and the run's `deep_salt`: no rng, nothing stored but which were taken, `_deep_used`, this session only). A cell is `deep_cell()` = about 3.2 x what you see, doubling as you grow; 45% of cells hold a find at 90 m, 85% at 600 m. `engine.deep_sites` = the ones in the 3 x 3 cells around you (the game draws them in `_draw_deep`, and ripples past your sight lead to them like to a rare creature).
 - **Pearl**: touch it = half a 🧬 bar + 10% health; from 250 m one in five is golden (+1 DNA). Stat "Pearls found" (no tier badges), mission "Find 3 deep pearls" the first time one comes into sight.
 - **Warm plume**: a tall column up to 12 °C warmer in the middle (`engine.temp()` adds `plume_warmth`; `temp_at` stays the plain water) that keeps up to 9 food specks floating in it: a place to rest in water too cold for you.
