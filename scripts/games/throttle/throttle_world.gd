@@ -30,7 +30,7 @@ const THEMES := {
 		"g1": Color("e4edf6"), "g2": Color("f8fbff"), "rock1": Color("7f899a"), "rock2": Color("4d5666"), "dirt": Color("a9b4c2"), "snow": Color("e6eef7"), "snow_from": -999.0,
 		"bands": 0.0, "kind": 3, "glow": 0.0, "trail": Color("cdd8e4"), "mud": Color("5a4a3c"), "sand": Color("cfd8e2"), "water": Color("1c5f8c")},
 	"volcano": {"sky": Color("1c0c10"), "hz": Color("8a3014"), "sun": Color("ffb88a"), "sun_e": 1.05, "high": 34.0, "fog": Color("5a2414"), "fog_d": 0.0026,
-		"g1": Color("3a3234"), "g2": Color("574b4a"), "rock1": Color("5c4c4a"), "rock2": Color("2b2326"), "dirt": Color("5d4a44"), "snow": Color("f4f8ff"), "snow_from": 9999.0,
+		"g1": Color("2b272b"), "g2": Color("453c3f"), "rock1": Color("5c4c4a"), "rock2": Color("2b2326"), "dirt": Color("5d4a44"), "snow": Color("f4f8ff"), "snow_from": 9999.0,
 		"bands": 0.35, "kind": 0, "glow": 1.0, "trail": Color("9a8074"), "mud": Color("2a2020"), "sand": Color("7a6a60"), "water": Color("ff5a1a")},
 	"wild": {"sky": Color("2f6fb4"), "hz": Color("f6d9ae"), "sun": Color("ffdfae"), "sun_e": 1.42, "high": 24.0, "fog": Color("d9cdb8"), "fog_d": 0.0021,
 		"g1": Color("6b6a2a"), "g2": Color("a8853a"), "rock1": Color("8e8f94"), "rock2": Color("53555c"), "dirt": Color("6d4c30"), "snow": Color("f2f6ff"), "snow_from": 9999.0,
@@ -327,6 +327,8 @@ func load_race(p_engine) -> void:
 		var base := (pal.g1 as Color).lerp(pal.rock2, 0.55).lerp(pal.hz, 0.22)
 		if track.theme == "snow" and not _voodoo():
 			base = Color("8296b4")
+		elif track.theme == "forest" and not _voodoo():
+			base = Color("66788c")       # grey-blue rock under the snow, not the beige of the haze
 		Fx.ridges(self, land.mid, float(land.span) + 205.0, base)
 	_leaf_mat = Plants.material(0.42 if _voodoo() else 0.0)
 	_stone_mat = Fx.stone_material(self)

@@ -15,7 +15,7 @@ const Fx = preload("res://scripts/games/throttle/throttle_fx.gd")
 ## dark = headlights and lanterns are on; shafts, clouds = how much of them (0..1).
 const MOODS := {
 	"day": {"clouds": 0.30, "shafts": 0.7},
-	"fire": {"sky": Color("3a0d0c"), "hz": Color("ff6a26"), "sun": Color("ffb27a"), "sun_e": 1.35, "high": 24.0, "fog": Color("8a3216"), "fog_k": 0.8, "amb": 0.95, "dark": true},
+	"fire": {"sky": Color("160810"), "hz": Color("f0561c"), "sun": Color("ffb890"), "sun_e": 1.2, "high": 24.0, "fog": Color("4a1f18"), "fog_k": 0.62, "amb": 0.95, "dark": true},
 	"show": {"sun_e": 0.62, "amb": 0.5},
 	"dawn": {"sky": Color("5c86c8"), "hz": Color("ffcfa6"), "sun": Color("ffce96"), "sun_e": 1.75, "high": 18.0, "fog": Color("f4d2b6"), "fog_k": 1.8, "amb": 0.62, "clouds": 0.2, "shafts": 1.0},
 	"golden": {"sky": Color("3570bc"), "hz": Color("ffd596"), "sun": Color("ffc274"), "sun_e": 1.85, "high": 19.0, "fog": Color("f3cd98"), "fog_k": 1.15, "amb": 0.58, "clouds": 0.28, "shafts": 1.0},

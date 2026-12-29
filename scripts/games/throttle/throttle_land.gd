@@ -141,7 +141,10 @@ vec3 country(vec2 p, float y, vec3 nrm, float dirty, float px, out float fire) {
 	fire = 0.0;
 	if (glow > 0.0) {
 		float crack = abs(texture(detail, p * 0.021).g - 0.5);
-		fire = glow * (1.0 - smoothstep(0.0, 0.012, crack)) * smoothstep(0.5, 0.75, big.g) * (1.0 - dirty);
+		// a hot seam, a dull red glow either side of it, the rock scorched black around; it breathes
+		float vein = smoothstep(0.5, 0.75, big.g) * (1.0 - dirty);
+		col *= 1.0 - 0.5 * glow * vein * (1.0 - smoothstep(0.0, 0.11, crack));
+		fire = glow * vein * ((1.0 - smoothstep(0.0, 0.014, crack)) + 0.3 * (1.0 - smoothstep(0.0, 0.055, crack))) * (0.8 + 0.2 * sin(TIME * 1.3 + p.x * 0.05 + p.y * 0.03));
 	}
 	return col;
 }
@@ -449,7 +452,7 @@ func _materials() -> void:
 		m.set_shader_parameter("kind", int(p.kind))
 		m.set_shader_parameter("glow", float(p.glow))
 		m.set_shader_parameter("groom", 1.0 if tr.theme == "arena" else 0.0)
-		m.set_shader_parameter("litter", 1.0 if tr.theme == "jungle" else 0.0)
+		m.set_shader_parameter("litter", {"jungle": 1.0, "forest": 0.6}.get(str(tr.theme), 0.0))
 		m.set_shader_parameter("fog_col", p.fog)
 		m.set_shader_parameter("fog_far", (p.fog as Color).lerp(p.sky, 0.6).lerp(p.hz, 0.25))
 		m.set_shader_parameter("fog_d", float(p.fog_d))
