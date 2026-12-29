@@ -2,7 +2,7 @@ extends SceneTree
 ## Plays the real Red Mist scene and takes pictures of it (the game itself, HUD and all; red_mist_shots.gd = the world alone).
 ##   python tools/solo_run.py "" res://tools/red_mist_play.gd <folder> <contract> <steps> [skin] [gfx 0..3] --size 1280x720 --timeout 60 --renderer forward_plus
 ## steps, commas between: landing, brief, cN (contract N, 0-based), eye, scope (on the nearest guard), scopeN (zoom N), officer, fire, waitN (seconds), cam (a bullet-cam
-## shot on the officer, pictures on the way), fight, marksman, boom, pause, survival. Every line it prints begins with SHOT.
+## shot on the officer, pictures on the way), fight, marksman, boom, bench (times 40 frames), shade (saves the shadow picture), pause, survival. Every line it prints begins with SHOT.
 const E = preload("res://scripts/games/red_mist/red_mist_engine.gd")
 var g
 var out := ""
@@ -12,7 +12,11 @@ var wait := 6
 var n := 0
 var cams := 0
 var shot := 0
+var bench := 0
+var ts: Array[float] = []
+var last := 0
 func _initialize() -> void:
+	print("STARTED at %d ms" % Time.get_ticks_msec())
 	var a := OS.get_cmdline_user_args()
 	out = a[0]
 	steps = a[2].split(",")
@@ -26,6 +30,7 @@ func _initialize() -> void:
 	if a.size() > 3 and a[3] == "voodoo":
 		g._set_skin("voodoo")
 	set_meta("c", int(a[1]))
+	print("SCENE at %d ms" % Time.get_ticks_msec())
 func _pic(what: String) -> void:
 	var im := root.get_texture().get_image()
 	im.save_jpg("%s/%02d_%s.jpg" % [out, shot, what], 0.9)
@@ -43,6 +48,16 @@ func _pick(officer: bool) -> Dictionary:
 	return best
 func _process(_d: float) -> bool:
 	n += 1
+	if bench > 0:
+		var now := Time.get_ticks_usec()
+		if bench <= 40: ts.append((now - last) / 1000.0)
+		last = now
+		bench -= 1
+		if bench == 0:
+			ts.sort()
+			print("BENCH %s %.1f ms a frame (worst but one %.1f)" % [g.engine.loc, ts[20], ts[38]])
+			ts.clear()
+		return false
 	if cams > 0:
 		if n % 5 == 0:
 			_pic("cam%d" % n)
@@ -87,6 +102,9 @@ func _process(_d: float) -> bool:
 			if pr.kind == "drum" and pr.alive:
 				pr.alive = false; g.engine._blast(pr); _at(pr, 5.0); break
 		wait = 6
+	elif s == "bench": bench = 46          # the true cost of a frame: the middle of 40 of them
+	elif s == "shade":                         # the baked shadows (red_mist_shade.gd)
+		if g.view.shade_vp.img != null: g.view.shade_vp.img.save_png(out + "/shade%d.png" % shot)
 	elif s == "pause": g._on_pause(); wait = 12
 	elif s == "cam":
 		var tg := _pick(true)

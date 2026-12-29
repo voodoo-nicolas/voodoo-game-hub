@@ -251,6 +251,7 @@ varying vec3 v_big;
 varying vec4 v_side;
 varying float v_gully;
 varying vec3 v_lit;
+varying vec3 v_sun;
 uniform vec3 sun_c = vec3(1.0);
 uniform vec3 sun_d = vec3(0.0, 1.0, 0.0);
 uniform vec3 fill_c = vec3(0.0);
@@ -262,6 +263,20 @@ uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D stones : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 #endif
+uniform sampler2D mask : filter_linear_mipmap, repeat_disable, hint_default_white;    // red_mist_shade.gd: where the sun gets to
+uniform float mask_on = 0.0;
+uniform float squash = 0.0;       // from the hide the ground is seen almost edge on, more so the farther: its grain is drawn long (0 = to fit), or it reads as planks
+uniform float cloudy = 0.0;       // how dark the shadows of the clouds are
+uniform float blow = 0.0;         // snow or sand running over the ground
+uniform vec4 dyn_p[6];            // lamps of a moment: explosions, fires, shots (xyz, reach)
+uniform vec3 dyn_c[6];
+uniform vec3 beam_p = vec3(0.0);  // a searchlight
+uniform vec3 beam_d = vec3(0.0, -1.0, 0.0);
+uniform vec3 beam_c = vec3(0.0);
+uniform vec3 flash_c = vec3(0.0); // lightning
+varying vec3 v_dyn;
+varying float v_cloud;
+varying vec2 v_m;
 uniform int kind = 0;
 uniform vec3 g1 : source_color;
 uniform vec3 g2 : source_color;
@@ -282,47 +297,58 @@ varying vec3 up;
 void vertex() {
 	at = VERTEX;
 	up = NORMAL;
+	v_m = UV;
+	v_dyn = flash_c * (0.35 + 0.65 * max(NORMAL.y, 0.0));
+	for (int i = 0; i < 6; i++) {
+		vec3 to = dyn_p[i].xyz - at;
+		float a = max(1.0 - dot(to, to) / (dyn_p[i].w * dyn_p[i].w + 0.001), 0.0);
+		v_dyn += dyn_c[i] * a * a * (0.35 + 0.65 * max(dot(NORMAL, normalize(to + vec3(0.0, 0.01, 0.0))), 0.0));
+	}
+	vec2 drift = at.xz * 0.00115 + vec2(TIME * 0.0065, TIME * 0.002);
+	v_cloud = 1.0 - cloudy * smoothstep(0.46, 0.60, textureLod(detail, drift, 3.0).g * 0.7 + textureLod(detail, drift * 2.7, 3.0).b * 0.3);
 #ifdef LIGHT
 	vec2 p = at.xz;
 	float y = at.y;
-	v_lit = sun_c * max(dot(NORMAL, sun_d), 0.0) + fill_c * max(dot(NORMAL, fill_d), 0.0) + amb_c;
-	v_big = textureLod(detail, p * 0.0061, 2.0).rgb;
+	v_sun = sun_c * max(dot(NORMAL, sun_d), 0.0) * v_cloud;
+	v_lit = fill_c * max(dot(NORMAL, fill_d), 0.0) + amb_c;
+	v_big = textureLod(detail, vec2(p.x, 60.0 * log(max(-p.y, 9.0)) + y) * 0.0083, 2.0).rgb;
 	v_side = vec4(textureLod(stones, vec2((p.x + p.y) * 0.06, y * 0.09), 4.0).r, textureLod(detail, vec2((p.x - p.y) * 0.021, y * 0.05), 3.0).rgb);
 	v_gully = smoothstep(0.36, 0.64, textureLod(stones, vec2((p.x + p.y) * 0.031 + v_big.g * 0.3, y * 0.0045 + (p.x - p.y) * 0.004), 3.0).r * 0.6 + v_side.z * 0.4);
 #endif
 }
 void fragment() {
 	vec2 p = at.xz;
+	vec2 q = vec2(p.x, squash > 0.0 ? p.y * squash : 20.0 * log(max(-p.y, 9.0)) + at.y);
 	float y = at.y;
 	float slope = 1.0 - normalize(up).y;
 	vec2 wide = vec2(length(dFdx(p)), length(dFdy(p)));
 	float px = max(wide.x, wide.y);
 	float near = 1.0 - smoothstep(0.05, 0.5, px);
-	vec3 d = texture(detail, p * 0.19).rgb;
-	vec3 mid = texture(detail, p * 0.043).rgb;
+	vec3 d = texture(detail, q * 0.19).rgb;
+	vec3 mid = texture(detail, q * 0.052).rgb;
 #ifdef LIGHT
 	vec3 big = v_big;
 #else
-	vec3 big = texture(detail, p * 0.0061).rgb;
+	vec3 big = texture(detail, vec2(p.x, 60.0 * log(max(-p.y, 9.0)) + y) * 0.0083).rgb;
 #endif
-	vec3 s = texture(stones, p * 0.31).rgb;
+	vec3 s = texture(stones, q * 0.31).rgb;
 	float worn = COLOR.r;
 	float rough = 0.95;
 	vec3 col = mix(g1, g2, smoothstep(0.32, 0.68, mid.g * 0.6 + big.g * 0.4));
 	if (kind == 3) {
 		col *= 0.95 + 0.10 * d.b;
-		col *= 1.0 + 0.07 * (1.0 - smoothstep(0.15, 0.9, px)) * sin(p.x * 0.9 + p.y * 0.35 + 6.0 * mid.g + 1.6 * sin(p.y * 0.19));
+		col *= 1.0 + 0.07 * (1.0 - smoothstep(0.15, 0.9, px)) * sin(q.x * 0.9 + q.y * 0.8 + 6.0 * mid.g + 1.6 * sin(q.y * 0.6));
 		col = mix(col, col * vec3(0.74, 0.86, 1.0), 0.6 * smoothstep(0.38, 0.62, big.r * 0.5 + mid.r * 0.5));
 		col = mix(col, dirt * (0.7 + 0.5 * s.r), 0.35 * smoothstep(0.60, 0.80, mid.b * 0.6 + big.b * 0.4) * (1.0 - smoothstep(30.0, 60.0, y)));      // blown bare
 	} else if (kind == 1) {
 		col *= 0.88 + 0.24 * d.b;
-		col *= 1.0 + near * 0.10 * sin(p.x * 4.1 + p.y * 2.3 + 5.0 * mid.g + 2.0 * sin(p.y * 0.7));
-		col *= 1.0 + 0.075 * (1.0 - smoothstep(0.12, 0.7, px)) * sin(p.x * 0.52 + p.y * 0.83 + 7.0 * big.g + 1.5 * sin(p.y * 0.11));
+		col *= 1.0 + near * 0.10 * sin(q.x * 1.3 + q.y * 6.0 + 6.0 * mid.g + 2.5 * sin(q.x * 0.9));
+		col *= 1.0 + 0.075 * (1.0 - smoothstep(0.12, 0.7, px)) * sin(q.x * 0.52 + q.y * 0.83 + 7.0 * big.g + 1.5 * sin(q.y * 0.4));
 	} else if (kind == 2) {
 #ifdef LIGHT
 		vec3 e = d;
 #else
-		vec3 e = texture(detail, p * 0.61).rgb;
+		vec3 e = texture(detail, q * 0.61).rgb;
 #endif
 		col *= 0.70 + 0.62 * mix(d.g, e.g, 0.5);
 		col = mix(col, col * vec3(1.25, 1.12, 0.66), 0.55 * smoothstep(0.52, 0.72, mid.r));
@@ -335,7 +361,7 @@ void fragment() {
 		vec2 w = fwidth(slab) + 0.006;
 		float joint = max(smoothstep(0.5 - w.x * 1.5, 0.5, f.x), smoothstep(0.5 - w.y * 1.5, 0.5, f.y)) * (1.0 - smoothstep(0.2, 0.8, max(w.x, w.y)));
 		float r = fract(sin(dot(floor(slab), vec2(12.99, 78.23))) * 43758.5);
-		vec3 t = texture(tex, vec3(p * (kind == 4 ? 0.25 : 0.5), kind == 4 ? 0.0 : 2.0)).rgb;
+		vec3 t = texture(tex, vec3(q * (kind == 4 ? 0.25 : 0.5), kind == 4 ? 0.0 : 2.0)).rgb;
 		t = mix(t, vec3(dot(t, vec3(0.33))), 0.6);
 		col = mix(t, vec3(0.45), 0.35) * col * (0.88 + 0.20 * r) * 1.5;
 		col *= 1.0 - 0.32 * joint;
@@ -350,7 +376,7 @@ void fragment() {
 		}
 		rough = 0.85;
 		if (kind == 5) {        // lots of asphalt between the blocks
-			vec3 tar = texture(tex, vec3(p * 0.25, 1.0)).rgb * vec3(1.05, 1.07, 1.14);
+			vec3 tar = texture(tex, vec3(q * 0.25, 1.0)).rgb * vec3(1.05, 1.07, 1.14);
 			tar *= (0.85 + 0.3 * mid.g) * (1.0 - 0.22 * smoothstep(0.5, 0.7, big.r));
 			float z = -p.y;
 			float walk = max(smoothstep(0.30, 0.34, worn), step(abs(z - 253.0), 7.0));
@@ -399,7 +425,7 @@ void fragment() {
 #ifdef LIGHT
 		vec3 pb = s.gbr;
 #else
-		vec3 pb = texture(stones, p * 0.36).rgb;
+		vec3 pb = texture(stones, q * 0.36).rgb;
 #endif
 		vec3 shingle = mix(rock2, mix(rock1, vec3(0.6), 0.4), smoothstep(0.3, 0.6, pb.r)) * (0.75 + 0.7 * s.g);
 		float on = smoothstep(0.42, 0.72, sh + (pb.b - 0.5) * 0.34);
@@ -415,6 +441,22 @@ void fragment() {
 	rough = mix(rough, 0.45, wet * 0.6);
 	rough = mix(rough, 0.06, pool);
 	col *= COLOR.g;
+	if (blow > 0.0) {          // it runs over the ground in long threads
+		float run = texture(detail, vec2(p.x * 0.011 - TIME * 0.16, p.y * 0.034)).g * 0.6 + texture(detail, vec2(p.x * 0.033 - TIME * 0.37, p.y * 0.09 + 0.3)).r * 0.4;
+		col = mix(col, (kind == 3 ? snow : g1) * 1.12, blow * smoothstep(0.50, 0.66, run));
+	}
+	float open = 1.0;
+	if (mask_on > 0.5) {
+		open = texture(mask, v_m).r;
+		open *= open;
+	}
+	vec3 lamp = v_dyn;
+	if (beam_c.r > 0.0) {
+		vec3 b = at - beam_p;
+		float bl = length(b);
+		float on = smoothstep(0.9976, 0.9991, dot(b / bl, beam_d));
+		lamp += beam_c * on * (0.45 + 0.55 * smoothstep(0.9991, 0.9998, dot(b / bl, beam_d)));
+	}
 	vec3 glow = vec3(0.0);
 	if (neon > 0.5) {
 		float line = y * 0.5;
@@ -429,10 +471,10 @@ void fragment() {
 		col = vec3(0.012, 0.006, 0.022);
 	}
 #ifdef LIGHT
-	ALBEDO = mix(col * v_lit, pool_c, pool * 0.45) + glow;
+	ALBEDO = mix(col * (v_lit + v_sun * open + lamp), pool_c + lamp * 0.35, pool * 0.45) + glow;
 #else
-	ALBEDO = col;
-	EMISSION = glow;
+	ALBEDO = col * mix(1.0, v_cloud, 0.8);
+	EMISSION = glow + col * lamp;
 	ROUGHNESS = rough;
 	SPECULAR = mix(0.12, 0.6, max(pool, wet * 0.4));
 #endif
@@ -452,10 +494,15 @@ uniform float wet = 0.0;
 uniform float half_w = 3.4;
 uniform float neon = 0.0;
 uniform vec3 edge : source_color;
+uniform sampler2D mask : filter_linear_mipmap, repeat_disable, hint_default_white;
+uniform float mask_on = 0.0;
+uniform vec3 shade_k = vec3(0.5);        // what is left of the light in the shade
+uniform float squash = 0.0;
 varying vec3 at;
-void vertex() { at = VERTEX; }
+varying vec2 v_m;
+void vertex() { at = VERTEX; v_m = UV2; }
 void fragment() {
-	vec2 p = at.xz;
+	vec2 p = vec2(at.x, squash > 0.0 ? at.z * squash : 20.0 * log(max(-at.z, 9.0)) + at.y);
 	vec3 d = texture(detail, p * 0.19).rgb;
 	vec3 s = texture(stones, p * 0.31).rgb;
 	float x = UV.x;
@@ -492,6 +539,10 @@ void fragment() {
 		l = max(l, (1.0 - smoothstep(0.06, 0.06 + lx, a)) * step(0.5, fract(UV.y / 6.0)));
 		EMISSION = edge * l * 0.8;
 		col = vec3(0.02, 0.01, 0.035);
+	}
+	if (mask_on > 0.5) {
+		float open = texture(mask, v_m).r;
+		col *= mix(shade_k, vec3(1.0), open * open);
 	}
 	ALBEDO = col;
 	ALPHA = alpha;

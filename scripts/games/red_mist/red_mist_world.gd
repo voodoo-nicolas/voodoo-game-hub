@@ -15,6 +15,7 @@ const Build = preload("res://scripts/games/red_mist/red_mist_build.gd")
 const Plants = preload("res://scripts/games/red_mist/red_mist_plants.gd")
 const Soldier = preload("res://scripts/games/red_mist/red_mist_soldier.gd")
 const Look = preload("res://scripts/games/red_mist/red_mist_look.gd")
+const Shade = preload("res://scripts/games/red_mist/red_mist_shade.gd")
 const F := 3333.333
 const EYE := Vector3(0, 15, 0)
 
@@ -51,6 +52,12 @@ var _built := ""
 var _shadow_far := 0.0
 var _near := 0.0
 var _rng := RandomNumberGenerator.new()
+var shade_vp: Shade                # the shadows of this place, drawn while it loads
+var _casts: Array = []             # [mesh, where, leaves]: what throws one
+var _masked: Array = []            # the materials that want the finished picture
+var land_mat: ShaderMaterial
+var road_mat: ShaderMaterial
+var shade_k := Color.WHITE         # what is left of the light in the shade
 
 static func is_weak() -> bool:
 	var gpu := RenderingServer.get_video_adapter_name()
@@ -65,6 +72,8 @@ func _init() -> void:
 	cam = Camera3D.new()
 	cam.position = EYE
 	add_child(cam)
+	shade_vp = Shade.new()
+	add_child(shade_vp)
 
 ## A point of the picture at range d, in this world.
 static func at(x: float, y: float, d: float) -> Vector3:
@@ -97,12 +106,13 @@ func build(e, p_pal: Dictionary, p_skin: String, p_quality: int) -> void:
 	if key == _built:
 		return
 	_built = key
+	_squashed = -1.0
 	if stage != null:
 		remove_child(stage)
 		stage.queue_free()
 	stage = Node3D.new()
 	add_child(stage)
-	for a in [pumps, flags, fires, beams, blinkers, glows, bits, plant_mats]:
+	for a in [pumps, flags, fires, beams, blinkers, glows, bits, plant_mats, _casts, _masked]:
 		a.clear()
 	_rng.seed = hash(e.loc)
 	wall_mat = null
@@ -119,6 +129,23 @@ func build(e, p_pal: Dictionary, p_skin: String, p_quality: int) -> void:
 	_make_plants()
 	_make_glows()
 	_make_bits()
+	if quality < 2 and not neon():
+		shade_vp.start(engine.land, _casts, sun.basis.z, not OS.has_feature("web"))
+
+## While a place loads: true once its shadows are there too.
+func ready_step() -> bool:
+	if not shade_vp.busy():
+		return true
+	if not shade_vp.step():
+		return false
+	for m in _masked:
+		m.set_shader_parameter("mask", shade_vp.picture)
+		m.set_shader_parameter("mask_on", 1.0)
+	return true
+
+func _cast(mesh: Resource, where: Transform3D, leaves: bool = false) -> void:
+	if quality < 2 and not neon():
+		_casts.append([mesh, where, leaves])
 
 func _mesh(mesh: Mesh, mat: Material, where: Transform3D = Transform3D.IDENTITY, shadow: bool = true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -217,6 +244,8 @@ func _make_land() -> void:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
+	var uv := PackedVector2Array()
+	uv.resize(nx * nr)
 	v.resize(nx * nr)
 	n.resize(nx * nr)
 	c.resize(nx * nr)
@@ -226,6 +255,7 @@ func _make_land() -> void:
 		var k := d / F
 		for i in nx:
 			v[j * nx + i] = Vector3((Land.X0 + i * Land.DX - 1200.0) * k, hs[j * nx + i], -d)
+			uv[j * nx + i] = Vector2(float(i) / (nx - 1), float(j) / (nr - 1))
 	for j in nr:
 		var j0 := maxi(j - 1, 0)
 		var j1 := mini(j + 1, nr - 1)
@@ -260,6 +290,7 @@ func _make_land() -> void:
 		v.append(Vector3((Land.X0 + i * Land.DX - 1200.0) * 9.0 / F * 3.0, minf(hs[i], 9.0), -9.0))
 		n.append(Vector3.UP)
 		c.append(c[i])
+		uv.append(uv[i])
 	for i in nx - 1:
 		idx.append_array([nr * nx + i, i, nr * nx + i + 1, nr * nx + i + 1, i, i + 1])
 	var arr := []
@@ -267,6 +298,7 @@ func _make_land() -> void:
 	arr[Mesh.ARRAY_VERTEX] = v
 	arr[Mesh.ARRAY_NORMAL] = n
 	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_TEX_UV] = uv
 	arr[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
@@ -284,6 +316,14 @@ func _make_land() -> void:
 		m.set_shader_parameter("fill_d", fill.basis.z)
 		m.set_shader_parameter("amb_c", flat_.call(env.ambient_light_color, env.ambient_light_energy))
 		m.set_shader_parameter("pool_c", flat_.call((pal.sky[2] as Color).lerp(env.fog_light_color, 0.5), 1.0))
+	var up_sun := maxf(sun.basis.z.y, 0.0) * sun.light_energy
+	var a := env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy + fill.light_color.srgb_to_linear() * fill.light_energy * maxf(fill.basis.z.y, 0.0)
+	var b := a + sun.light_color.srgb_to_linear() * up_sun
+	shade_k = Color(a.r / maxf(b.r, 0.001), a.g / maxf(b.g, 0.001), a.b / maxf(b.b, 0.001))
+	m.set_shader_parameter("cloudy", 0.0 if neon() or engine.wx != "clear" else {"day": 0.62, "dawn": 0.45, "dusk": 0.40, "night": 0.45}[engine.tod])
+	m.set_shader_parameter("blow", 0.0 if neon() else {"snow": 0.55, "dust": 0.60}.get(engine.wx, 0.22 if engine.loc in ["alpine", "desert"] and absf(engine.wind_base) > 1.2 else 0.0))
+	land_mat = m
+	_masked.append(m)
 	_mesh(mesh, m, Transform3D.IDENTITY, quality > 1)
 
 func _wetness() -> float:
@@ -460,7 +500,7 @@ func _make_structures() -> void:
 		Build.make(m, s, engine.loc, side)
 		if m.v.is_empty():
 			continue
-		_mesh(m.mesh(), _walls(), Transform3D(Basis.IDENTITY, o))
+		_cast(_mesh(m.mesh(), _walls(), Transform3D(Basis.IDENTITY, o)).mesh, Transform3D(Basis.IDENTITY, o))
 		for q in m.lamps:
 			var p: Vector3 = o + (q[0] as Vector3)
 			match str(q[3]):
@@ -538,6 +578,7 @@ func _make_pump(o: Vector3, side: float) -> void:
 		var m := M.new()
 		Build.pump(m, k)
 		parts.append(_mesh(m.mesh(), _walls(), Transform3D(turn, o + turn * [Vector3(0, 0, -1.6), Vector3(0, 4.6, -1.6), Vector3(2.4, 2.0, -1.6)][k])))
+		_cast(parts[k].mesh, parts[k].transform)
 		if neon():
 			_wire(m, parts[k].position, pal.edge2)
 	pumps.append([parts[1], parts[2], turn, _rng.randf() * TAU])
@@ -585,6 +626,7 @@ func _make_road() -> void:
 			var y: float = engine.land.height(1200.0 + w.x * F / d, d)
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2(u * half, along))
+			st.set_uv2(Vector2((1200.0 + w.x * F / d - Land.X0) / ((Land.NX - 1) * Land.DX), Land.d_row(d) / (Land.NR - 1)))
 			st.set_color(Color(1, 1, 1, 1.0 if absf(u) < 0.9 else 0.0))
 			st.add_vertex(Vector3(w.x, y + 0.05 + d * 0.00012, w.z))
 		if rows > 0:
@@ -596,7 +638,9 @@ func _make_road() -> void:
 	st.generate_normals()
 	var g: Dictionary = Look.GROUND[engine.loc]
 	var kind: int = {"harbour": 1, "city": 2, "alpine": 3, "jungle": 4}.get(engine.loc, 0)
-	_mesh(st.commit(), _shader(Look.ROAD, {"detail": M.art("ground"), "stones": M.art("trail"), "tex": M.walls(256 if quality == 0 else 512), "dirt": g.dirt, "pale": g.g2, "kind": kind, "wet": _wetness(), "half_w": half, "neon": 1.0 if neon() else 0.0, "edge": pal.get("edge", Color.CYAN)}), Transform3D.IDENTITY, false)
+	road_mat = _shader(Look.ROAD, {"shade_k": Vector3(shade_k.r, shade_k.g, shade_k.b), "detail": M.art("ground"), "stones": M.art("trail"), "tex": M.walls(256 if quality == 0 else 512), "dirt": g.dirt, "pale": g.g2, "kind": kind, "wet": _wetness(), "half_w": half, "neon": 1.0 if neon() else 0.0, "edge": pal.get("edge", Color.CYAN)})
+	_masked.append(road_mat)
+	_mesh(st.commit(), road_mat, Transform3D.IDENTITY, false)
 	if engine.loc == "city":                    # lamps along the kerb
 		for i in range(0, spots.size(), 6):
 			var p: Vector2 = spots[i]
@@ -609,7 +653,7 @@ func _make_road() -> void:
 			m.rod(Vector3(0, 7.0, 0), Vector3(0, 7.3, 1.8), 0.06, M.METAL, Build.DARK, 1.0, 4)
 			m.box(Vector3(0, 7.2, 1.9), Vector3(0.35, 0.12, 0.8), M.PLAIN, Color("ffe2b0"), 2.0, 0.0, -1, null, "")
 			var o := ground(x, d)
-			_mesh(m.mesh(), _walls(), Transform3D(Basis.IDENTITY, o))
+			_cast(_mesh(m.mesh(), _walls(), Transform3D(Basis.IDENTITY, o)).mesh, Transform3D(Basis.IDENTITY, o))
 			glows.append([o + Vector3(0, 7.1, 1.9), Color("ffd9a0"), 0.4, "spot"])
 
 # ---------- things left standing about ----------
@@ -654,7 +698,7 @@ func _make_dressing() -> void:
 				for z in [-0.7, -2.1]:
 					m.box(Vector3(0, 0.08, z), Vector3(24.0, 0.13, 0.08), M.METAL, Color("7a6a60"), 1.0)
 	if not m.v.is_empty():
-		_mesh(m.mesh(), _walls())
+		_cast(_mesh(m.mesh(), _walls()).mesh, Transform3D.IDENTITY)
 		if neon():
 			_wire(m, Vector3.ZERO, pal.edge2)
 
@@ -786,8 +830,8 @@ func _make_plants() -> void:
 				if quality < 2 or h1 < 1.0:
 					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				stage.add_child(mi)
-		if quality < 2 and h1 > 1.5:            # no real shadows: a soft dark spot under each
-			_spots(near + far, h1 * float(q.get("wide", 0.45)) * 1.3)
+				if h1 >= 1.0:
+					_cast(mm, Transform3D.IDENTITY, not q.what in ["rock", "slab"])
 
 func _in_water(x: float, d: float, k: float) -> bool:
 	for w in engine.land.waters:
@@ -1372,6 +1416,7 @@ func aim(mid: Vector2, sc: float, px: Vector2) -> void:
 		far_seen = high
 	var qn := pow(1.25, floorf(log(near) / log(1.25)))
 	var qf := pow(1.25, ceilf(log(far_seen + 30.0) / log(1.25)))
+	_squash(0.0)
 	cam.transform = Transform3D(Basis.IDENTITY, EYE)
 	cam.projection = Camera3D.PROJECTION_FRUSTUM
 	cam.near = qn
@@ -1385,6 +1430,7 @@ func aim(mid: Vector2, sc: float, px: Vector2) -> void:
 ## Behind a bullet: k 0..1 along its way from the hide to `to`; `after` = seconds since it struck.
 func chase(k: float, to: Vector3, after: float) -> void:
 	chasing = true
+	_squash(0.6)
 	var from := EYE + Vector3(0.0, -0.4, -1.0)
 	var way := to - from
 	var ln := way.length()
@@ -1415,6 +1461,14 @@ func chase(k: float, to: Vector3, after: float) -> void:
 	if _shadow_far != 120.0:
 		_shadow_far = 120.0
 		sun.directional_shadow_max_distance = 120.0
+
+var _squashed := -1.0
+func _squash(k: float) -> void:
+	if k == _squashed or land_mat == null:
+		return
+	_squashed = k
+	for m in [land_mat, road_mat]:
+		m.set_shader_parameter("squash", k)
 
 func chase_over() -> void:
 	chasing = false

@@ -742,6 +742,8 @@ func _build_world() -> void:
 	brief_go.disabled = true
 
 func _step_loading() -> void:
+	if _load_step == 2 and not view.ready_step():
+		return                          # its shadows are being drawn: a few frames more
 	_load_step -= 1
 	if _load_step == 2:
 		var q := _gfx()
