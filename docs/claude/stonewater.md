@@ -592,3 +592,84 @@ Tests: `tools/test_wolf_shore.gd` (`_tide_checks`), `tools/test_wolf_pack_game.g
   the sand's wet look does not follow the tide (the wet band is fixed, it happens to cover the tide's strip); the
   2D map shows the mean tide; the tide has no clock or mark on the screen; wolves cannot be drowned or tired by
   swimming; no new badge (the 1000 points are spent); the surf's sound does not move with the tide.
+
+## The Far Isles, more to find, three look passes (2026-12-29; NOT published, branch `claude/stonewater-far-shore`;
+## owner: "make it better / make the map bigger / make more items / graphics better, three times / then polish it")
+Tests: `tools/test_wolf_isles.gd` (new, 254 checks; `-- --map` prints the band as text), and the older suites
+(`test_wolf_shore`, `test_wolf_pack`, `test_wolf_pack_game` know the new counts).
+- **Map**: `MAPS.home` is 11776 x 15872 units (was 11776 x 12800): a second band, `"far": 3072`, south of the
+  shore. Grid 460 x 620 cells = 1610 x 2170 m (was 460 x 500 = 1610 x 1750 m). The band is open sea with islands:
+  24.8% of it is land. The same rule as the shore's band: recipe fractions are of the land WITHOUT the bands, the
+  isles are laid out last from their own run of numbers (`_far_pass`, seed `seed * 7919 + 6101`). Compared item by
+  item with pack v31: all 340 places, 214 finds, 268 animals, 48 posts, 14 fishing pools, 16 berry spots, 18
+  carcasses and 13 rivals are where they were, and the 11 terrain arrays over the old land are unchanged.
+- **Region** `isles` "The Far Isles", `Rect2(0, 12800, 11776, 3072)`. Its pass is the **Sea Mark**, a post on the
+  tip of the lighthouse's headland at (9200, 12360): on the shore, so the land opens from dry ground. A region may
+  carry its own `gate` text (engine event `["gate", name, text]`; the game shows that text). The isles are NOT in
+  `Life.LANDS`: no posts, no rival pack, the lands to hold stay six.
+- **`far_land`** in the map data: 12 `isles` (`c`, `r`, `top`, `kind`): Stormwatch `storm` (wood, the big one,
+  about 480 x 240 m), Hermit's Isle `hermit` (heath), the bird island `gull` (cliff), `seal`, `otter`, `mid`,
+  `east` (rock skerries: rests on the swim), Whalebone Cay `cay` (sand), and four sea stacks `tooth1`-`tooth4`
+  (stack). Two `bars` = the Drowned Road (Hermit's Isle - cay - Stormwatch's west end): dry at low water, like the
+  shore's sand bar. `flat` = level ground for the sites. A tarn on Stormwatch at (7050, 14380) (place `lake7`): the
+  isles' fresh water.
+- **Terrain**: `far_rows`, `far_y0`, arrays `rock` (bare sea rock) and `heath`; `rock_at`, `heath_at`, `isle_at(p)`
+  (the island's record or {}). `_row_isles`: per row only the islands near it are tested (same result, less time).
+  `coast_image()` is RGBA8 now: r sand, g salt marsh (from row `far_y0` on: heath), b wet, a rock.
+  `map_color` paints rock grey and heath purple-brown.
+- **What is on them** (`_far_things`; 34 new places, 374 in all): the Sea Mark, 3 sites, the Tide Cave, the tarn,
+  3 landmarks (The Sleeping Giant, Storm Cairn, The Bone Arch), 2 lookouts (Gannet Head, Wind Seat), the Storm Den
+  (9 old dens now), 2 springs (Keeper's Well, Rain Pool), 4 healing plants (Sea Pink x2, Scurvy Grass, Roseroot),
+  10 hunting grounds with 63 animals (goat 13, puffin 13, seal 13, crab 13, rabbit 6, walrus 5), 3 fishing pools,
+  1 berry bush, 2 old kills. Ground kinds for `_on`: `isle`, `ibeach`, `iwood`, `iskerry`, `icliff`, `iheath`.
+  `_far_spread`: a thing asked for on heath or cliff falls back to turf or skerry (each exists on one small island
+  only, full after its site: before that, a spring, a plant and two herds were silently never made).
+  One of the two berry spots asked for still finds no room.
+- **Species** (data + `ACTIVE`): `goat` "Wild Goat" (speed 480, herd), `walrus` (speed 230, hp 240, `fights`,
+  `swims` 2.2, `sea`: a pack's work on the rocks, faster than a wolf in the water), `puffin` (small, `flies`,
+  food 8, eaten on the spot). All three are built in code (`wild3d.make`): goat = the hoofed body with horns,
+  beard and tail; walrus = `_seal(true)` (brown, 2.0-2.3 times the size, whisker pad, tusks); `_puffin()`.
+- **Sites** (code-built in `_build_site`, tier major): `beacon` "Stormwatch Beacon" (5200, 14300; a tower stump
+  with an iron fire basket: `_beacon` burns from dusk to dawn once the place is found), `hermitage` "The Hermitage"
+  (1900, 14800; a roofless chapel, a cross, a beehive cell, a garden wall), `whale` "The Great Whale" (3950, 15380;
+  spine, 10 pairs of ribs, skull, jaws). Cave `tide` "Tide Cave" (6650, 14900).
+- **More items**: den things 13-16 `whalebone`, `lantern`, `down`, `float` (16 in all; the den's third ring,
+  radius 205); 10 named finds `f33`-`f42`; 30 scattered finds `i0`-`i29`; three new find kinds with their own
+  models and names: `pearl`, `coin`, `bottle`. 254 finds in all (was 214).
+- **Tasks**: `w17` "The Far Isles" (reward 220: mark the Sea Mark, swim over, the beacon, drink at the tarn, a
+  goat, howl from the beacon hill) and `w18` "The Drowned Road" (reward 240: the whale's bones, the Hermitage, a den
+  thing, home). 18 world tasks, rewards 2430 in all; the 10 story tasks are unchanged. No new badge.
+- **Look pass 1, the islands' ground**: `GROUND_SHADER` has `isle_sea_y`, `isle_z0`; heather (purple) and turf
+  from the heath layer; sea rock from the rock layer: jointed dark stone, upright column joints on the faces,
+  lichen, thin white streaks high up only, a barnacle belt and black weed at the foot, wet low down. Scenery on the
+  isles: no willows, no trees on rock or near the surf, half the trees are low pines; heather clumps, short grass,
+  thrift, boulders on bare rock.
+- **Look pass 2, the far horizon** (`HORIZON_SHADER`, `_horizon_card`, `_build_horizon`, `_tick_horizon`): the fog
+  ends the picture at 125-140 m, so far land is drawn as one flat outline each, placed at 0.9 of the camera's far
+  distance in the thing's direction and sized as it would look from there (`fog_disabled`, no depth write). Cards:
+  every island with `top` >= 0.4, one for the four stacks, the lighthouse, Skyfang's peak. An outline fades in only
+  beyond the haze (`smoothstep(fog_e * 0.9, fog_e * 1.45, edge)`), fades out at its own far limit, and is gone in
+  thick weather (`clear = (fog_e - 75) / 50`). Colour = the fog's, darker and bluer; snow on the peak follows the
+  light. `_horizon_light`: the lighthouse's lamp and the beacon's fire (once found) show at night as a small glow,
+  never smaller than 3% of the far distance. Nothing is written to the sky shader (a change there recomputes the
+  sky's light every frame).
+- **Look pass 3, the sea's edge**: a wrack line (small dark olive weed) along the top of the wet sand on every
+  beach; weed on wet rock at the water's edge; rock pools on low flat rock (dark, shining); the gull flock is 11
+  birds on this map (was 7) and within about 165 m of a sea stack or the bird island it wheels round that rock
+  (`_gull_wide`) instead of over the waterline. The sea rock's colours were lowered a second time (see LESSONS:
+  plain `vec3` colours in a shader are light values, 0.47 shows as 0.71).
+- **Polish**: `_tide_watch`: a wolf standing on a sand bar is told once per tide when the water turns ("The tide
+  has turned. This sand will be under water soon."). `_pass_label`: "Pass to the Far Isles" / "the Snowpeaks" (it
+  read "Pass to the The ..." since the Snowpeaks). Two How to Play lines. 66 new strings in EN + ES.
+- **Shot tool**: looks `storm, stormtop, tarn, teeth, cay, road, hermit, gullisle, skerry, seamark, stacks,
+  isleshore, mainland, beaconfire`; sites `beacon, hermitage, whale`; animals `goat, walrus, puffin`; finds `pearl,
+  coin, bottle, bell`.
+- **Cost**: the world's start in the tests is 9.8-10.2 s against 6.7 s for pack v31 (terrain about 6.2 s, places
+  1.9 s, the rest of the engine 2.0 s). Picture runs on this PC: 9-23 fps on the isles, 15-22 fps on the shore in
+  pack v31's runs (the tool's number is rough; no real measurement).
+- NOT done: not published (no `bump-pack`); nobody has seen it on a phone or the web build; no frame-rate
+  measurement; no models from the library (`D:/dev/3d` is not on this PC): the sites and the three animals are made
+  of boxes and cylinders in code; no new badge (the 1000 points are spent) and no new sounds (a walrus is silent,
+  puffins too); the far outlines are simple drawn shapes, not the islands' true outlines; the 2D map shows the mean
+  tide; a lone wolf may turn up by the islands' herds (left as is); the Tide Cave is a cave like the Sea Cave,
+  nothing in it follows the tide.

@@ -289,3 +289,32 @@ water. Crabs walk up the beach ahead of a rising sea.
 
 **Not done.** No frame-rate measurement, no phone or web check, no tide clock on the screen, no new badge.
 See `docs/claude/stonewater.md`.
+
+## 11. The Far Isles (2026-12-29, owner: "make it better / make the map bigger / make more items / make the graphics
+## better, three times / then polish it, and make it better again")
+NOT published: branch `claude/stonewater-far-shore`, pack v31 is still the live one.
+
+**Bigger map.** A second band of 3072 units south of the shore: open sea with twelve islands. The map is now
+1610 x 2170 m (was 1610 x 1750 m). Stormwatch is the big island (woods, a hill, a tarn of fresh water); Hermit's
+Isle; a bird island; Whalebone Cay; four rock skerries to rest on; four sea stacks. The land opens at the Sea Mark,
+a post on the tip of the lighthouse's headland; from there it is a swim. At low water the Drowned Road, a path of
+sand, joins Hermit's Isle, the cay and Stormwatch. Nothing on the older land moved (checked item by item).
+
+**More items.** Three places built for it: the Stormwatch Beacon (its fire burns at night once found), the
+Hermitage, the Great Whale's bones; the Tide Cave; 34 new places in all. Three animals: wild goats, walruses (a
+pack's work, fast in the sea), puffins. Four den things (Whale Rib, Beacon Lantern, Eider Down, Glass Float: 16 now).
+40 new finds (254 now) with three new kinds: pearls, old coins, bottles. Two tasks from Sable: "The Far Isles" and
+"The Drowned Road" (18 now).
+
+**Graphics, three passes.** (1) The islands' ground: heather, turf, dark jointed sea rock with lichen, barnacles
+and weed; low pines, thrift, boulders. (2) The far horizon: on a clear day the isles, the stacks, the lighthouse
+and Skyfang stand as outlines beyond the haze; at night the lighthouse's lamp and the beacon's fire show from far
+off. (3) The sea's edge: a line of weed on every beach, rock pools, a bigger gull flock that wheels round the
+stacks.
+
+**Polish.** A warning when the tide turns under a wolf on a sand bar; "Pass to the The ..." fixed; How to Play
+tells about the isles; Spanish for all 66 new texts.
+
+**Not done.** Not published. No phone or web check, no frame-rate measurement, no new badge, no new sounds, no
+library models (the model disk is not on this PC: everything new is built in code). The start takes about 10 s in
+the tests against 6.7 s before. See `docs/claude/stonewater.md`.
