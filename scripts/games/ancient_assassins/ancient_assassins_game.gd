@@ -301,6 +301,10 @@ func _notification(what: int) -> void:
 
 # ---------- UI ----------
 
+## 3D dots to suit the chip and the window (AaWorld.fine).
+func _fit_3d() -> void:
+	view3d.scaling_3d_scale = AaWorld.fine(Vector2(view3d.size))
+
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
@@ -318,6 +322,8 @@ func _build_ui() -> void:
 	var msaa_gpu := RenderingServer.get_video_adapter_name()
 	view3d.msaa_3d = Viewport.MSAA_DISABLED if ("Adreno" in msaa_gpu and msaa_gpu.to_int() < 700) else Viewport.MSAA_2X
 	vc.add_child(view3d)
+	vc.resized.connect(_fit_3d)
+	_fit_3d()
 	world = AaWorld.new()
 	view3d.add_child(world)
 	world.setup(engine, _defs(), false)

@@ -21882,5 +21882,16 @@
  "Out in the sea south of the shore lie the Far Isles. Mark the Sea Mark on the tip of the lighthouse's headland, then swim: rocks on the way give a rest. On a clear day the isles stand on the horizon.": "Mar adentro, al sur de la costa, están las Islas Lejanas. Marca la Señal del Mar en la punta del cabo del faro y luego nada: las rocas del camino sirven para descansar. En un día claro las islas se ven en el horizonte.",
  "On the isles: wild goats and puffins, walruses on the rocks (a pack's work, and fast in the sea), pearls, old coins and bottles on the sand. At low water the Drowned Road, a path of sand, joins three of the islands. Mind the tide.": "En las islas: cabras salvajes y frailecillos, morsas en las rocas (trabajo de manada, y rápidas en el mar), perlas, monedas viejas y botellas en la arena. Con la bajamar el Camino Ahogado, un paso de arena, une tres de las islas. Ojo con la marea.",
  "The tide has turned. This sand will be under water soon.": "La marea ha cambiado. Esta arena quedará pronto bajo el agua.",
- "the ": null
+ "the ": null,
+ "#noise": null,
+ "stoneDark": null,
+ "_defaultMat": null,
+ "leafsFall": null,
+ "Coconuts": null,
+ "leafsGreen": null,
+ "leafsDark": null,
+ "Leaves": null,
+ "colorRed": null,
+ "colorPurple": null,
+ "colorYellow": null
 }
