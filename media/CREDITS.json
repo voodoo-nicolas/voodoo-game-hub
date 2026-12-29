@@ -13632,6 +13632,50 @@
    "url": "https://www.mixamo.com",
    "date": "2026-12-27",
    "processed_by": "tools/last_shift2_zombies.gd: moved onto the bones of the game's own people, pictures shrunk, cyan eyes added"
+  },
+  {
+   "file": "games/red_mist/art/leaves.webp",
+   "what": "Red Mist plants: one grey picture with a fir branch, a spray of leaves, a frond and bark (the same as Throttle's)",
+   "source": "Ultimate Stylized Nature (owner's copy D:/dev/3d/quaternius/ultimatestylizednature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_ultimatestylizednature_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatestylizednature.html",
+   "date": "2026-12-29",
+   "processed_by": "tools/throttle_leaves.py"
+  },
+  {
+   "file": "games/red_mist/art/",
+   "what": "Red Mist surfaces: 20 building materials (walls.pak), ground, stones and a sky of clouds, all painted by code",
+   "source": "painted by code: tools/red_mist_art.py, tools/throttle_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-29",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/red_mist/people/",
+   "what": "Red Mist: guards, scout, officer, worker and their hats: Quaternius' base bodies, heads, hair, skin and eye pictures; the uniforms, vests and hats are made in code and painted by the tool (self-made)",
+   "source": "Universal Base Characters [Standard] (free tier), owner's copy D:/dev/3d/quaternius/universalbasecharacters",
+   "author": "Quaternius (bodies); Viral (clothes)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.itch.io/universal-base-characters",
+   "date": "2026-12-29",
+   "processed_by": "tools/red_mist_people.py"
+  },
+  {
+   "file": "games/red_mist/people/anims.res",
+   "what": "Red Mist: 19 animation clips (idle, walk, jog, sprint, crouch, talk, hits, death ...)",
+   "source": "Universal Animation Library 1 + 2 [Standard] (free tier), owner's copies D:/dev/3d/quaternius/universalanimationlibrary, universalanimationlibrary2",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.itch.io/universal-animation-library",
+   "date": "2026-12-29",
+   "processed_by": "tools/red_mist_anims.gd"
   }
  ]
 }

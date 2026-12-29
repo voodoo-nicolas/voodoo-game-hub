@@ -168,6 +168,7 @@ Engine test for all nine: `tools/test_new_games_2026_11.gd` (pure engines, no sa
 - **Word Wheel** (`word_wheel`, word; owner 2026-11-30 asked for the letter-wheel crossword as its own game): swipe the wheel letters to fill a small crossword; other list words are bonus words. Own word lists `tools/word_wheel/words_en.txt` / `words_es.txt` (Spanish without accents, ñ kept; no alcohol words); `python tools/word_wheel/make_levels.py` writes `word_wheel_levels.gd` (160 levels per language, GENERATED: rerun after editing a list). Language follows the app locale, progress per language.
 
 ## Red Mist (`red_mist`) tagging radar + density (2026-11-30)
+(Since pack v12 the world is 3D: read `docs/claude/red-mist.md`.)
 - A tagged enemy is a small arrow on the radar pointing the way he faces (`_radar_arrow`): yellow = hostile, not searching; red with a ring = searching (suspicious / alerted / in cover); fast pulsing red = combat (he has found you and shoots). Trucks can be tagged (orange "Vehicle"), like drums, generators and the lookout.
 - New stat "Targets tagged" (each new tag, saved at the contract's end) and the 🏷 Spotter medal (100).
 - Denser: +2/+3/+4 enemies per level over the contract table and two more patrols (`reset`); valley detail 260 items (was 150) with new parked cars and small sheds (`detail_items`, still kept out of every line of sight); more trees in the Alpine forest and the jungle canopy; more grass tufts.
