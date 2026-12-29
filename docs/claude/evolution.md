@@ -125,12 +125,17 @@ LIVE as pack v36 (2026-12-29). Not hand-played, not phone-tested.
 - **Water**: the top ~25 m are bright sunlit water (`_sunlit()`, shader uniform `sunlit`; `_water_col()` and `SEA_SHADER` use the same curve `exp(-m / 22) * 0.85`), light shafts 0.15 (were 0.10), a sun glow and running glints on the surface line (`_draw_surface`).
 - Pictures: `python tools/shot_evolution.py <out_dir> [classic|voodoo] [script] [body plan]` (hidden desktop, no sound, throwaway saves) runs `tools/shot_evolution_zoo.gd`: every species twice (`zoo_*.png`) and the game at 4 / 15 / 60 / 120 / 240 m with the time per frame.
 
+## Sea monsters' own bodies (owner 2026-12-29: "give the sea monsters their own body shapes")
+- Nine species have a shape of their own in `Data.SPECIES` and a function in `evolution_art.gd` ("sea monsters" section): `megalodon` (open jaws ringed with teeth, scars), `kraken` (spiked hood, eight curling arms, two hooked clubs), `leviathan` (plated sea dragon, flank spines, paddles, toothed snout, horns), `serpent` (thin loops, frill down both sides, cobra hood), `wyrm` (two pairs of wing-fins, antlers, whiskers, gills), `maw` (a round mouth with a pulsing throat, whip tail with a light), `titan` (Titan turtle: horned shell rim, a boss per plate, tail club), `ammonite` (Ancient nautilus: ribbed coil with spines), `phantom` (Phantom jelly: four broad ribbons, no threads). The Giant squid stays a squid.
+- Helpers: `_along` (edges of a body along a line), `_long_fill`, `_slit_eye`. Giants on the screen, so details are lines and discs, few polygons. A frill along a looping body must not be a filled polygon (it folds over itself: "triangulation failed").
+- Look at them big: `python tools/shot_evolution.py <out> classic res://tools/shot_evolution_zoo.gd monsters` (monsters.png).
+
 ## Round 2 of looks and variety (owner 2026-12-29, the same two lines again)
 LIVE as pack v37 (2026-12-29). Not hand-played, not phone-tested.
 - **Rounded fins**: `Art._part` cuts the corners of every thin part (fin, tail; `a < 0.93`) with `_rounded`; solid parts (bills, saws) stay sharp.
 - **No two of a kind**: half the individuals have fins of another tint (`Art._fin_hue`, up to an eighth of the colour wheel), and a fish whose kind has no markings wears one of six of its own (`Art._mark`: bars, pale or dark freckles, a second colour on the back half, flank lines, mask and saddle). Poisonous and rare creatures never change.
 - **Seaweed** hanging from the surface (`Backdrop._draw_weed`, layer bit 8, `Backdrop.layers` now 15): stem = one multiline, leaves and bladders = texture rects; fixed in the world, behind the creatures.
-- Not done: the sea monsters still share body shapes with smaller kinds (Megalodon = shark, Kraken = squid, Leviathan = snake).
+- The sea monsters shared body shapes with smaller kinds until the same day: see "Sea monsters' own bodies".
 
 ## The deep (owner 2026-12-29: "make the deep water less boring")
 LIVE as pack v37 (2026-12-29). Not hand-played, not phone-tested.

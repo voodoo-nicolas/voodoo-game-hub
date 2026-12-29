@@ -49,6 +49,17 @@ func _draw_zoo(c: Control, voodoo: bool) -> void:
 			Art.draw_creature(c, o + Vector2(116.0, 26.0), 14.0, sp, 0.0, clock, 9.0 * 1.37, voodoo, 5, true)
 		c.draw_string(font, o + Vector2(6.0, 134.0), "%s (%s %d)" % [sp.name, str(sp.role).left(1), int(sp.tier)], HORIZONTAL_ALIGNMENT_LEFT, CELL.x - 8.0, 14, Color(0.85, 0.93, 1.0))
 
+## The sea monsters, big (monsters.png): ten in two rows.
+func _draw_monsters(c: Control, voodoo: bool) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.02, 0.05, 0.09))
+	var font := ThemeDB.fallback_font
+	var ids := ["megalodon", "kraken", "leviathan", "serpent", "wyrm", "maw", "titanturtle", "ammonite", "phantomjelly", "giantsquid"]
+	for i in ids.size():
+		var sp: Dictionary = Data.species_of(ids[i])
+		var o := Vector2((float(i % 5) + 0.5) * c.size.x / 5.0, (float(i / 5) + 0.5) * c.size.y / 2.0 - 10.0)
+		Art.draw_creature(c, o + Vector2(20.0, 0.0), 62.0, sp, 0.0, clock, 3.0 * 1.37 + float(i), voodoo, 9, true)
+		c.draw_string(font, o + Vector2(-120.0, 165.0), str(sp.name), HORIZONTAL_ALIGNMENT_CENTER, 240.0, 18, Color(0.85, 0.93, 1.0))
+
 func _draw_far(c: Control, voodoo: bool, dm: float) -> void:
 	var Backdrop = load("res://scripts/games/evolution/evolution_backdrop.gd")
 	var upm := float(Ev.TUNING.units_per_m)
@@ -75,6 +86,15 @@ func _initialize() -> void:
 		zoo.queue_redraw()
 		await _shot("zoo_%d" % (p + 1), 6)
 	zoo.queue_free()
+	var mon := Control.new()
+	mon.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mon.draw.connect(_draw_monsters.bind(mon, skin == "voodoo"))
+	root.add_child(mon)
+	await _shot("monsters", 6)
+	if args.size() > 2 and args[2] == "monsters":
+		quit()
+		return
+	mon.queue_free()
 	# the far water alone at three depths (no creatures, no darkness over it): one picture each, because the
 	# backdrop resets the canvas transform and so cannot be drawn side by side on one canvas
 	for dm in [20.0, 95.0, 230.0]:
