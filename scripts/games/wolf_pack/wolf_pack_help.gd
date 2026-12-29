@@ -73,6 +73,12 @@ const TIPS := [
 	"South of Millbrook a gap in the dunes leads to the Saltwind Shore: salt marsh, dunes, a long beach and the sea. The sea is salt, so drink at a marsh pool, the creek or a spring. A sand bar leads out to an island.",
 	"On the shore: crabs run on the wet sand, seals lie on the beach, and a moose stands in the marsh. A moose is a whole pack's work. Shells and sea glass lie along the tide line.",
 	"Things worth keeping catch the light now and then: a small star that flashes on the ground. Amber, crystals, old coins, teeth, shells and sea glass joined the bones, antlers and feathers.",
+	# The Far Isles (2026-12-29).
+	"Out in the sea south of the shore lie the Far Isles. Mark the Sea Mark on the tip of the lighthouse's headland, then swim: rocks on the way give a rest. On a clear day the isles stand on the horizon.",
+	"On the isles: wild goats and puffins, walruses on the rocks (a pack's work, and fast in the sea), pearls, old coins and bottles on the sand. At low water the Drowned Road, a path of sand, joins three of the islands. Mind the tide.",
+	# The tide and the swimmers (2026-12-29, owner: "add swimming animals and a tide").
+	"The sea has a tide: low water twice a day, in the morning and in the night. At low water the sand bar to the island lies dry and the lowest shells are uncovered; at high water the bar is a swim.",
+	"Deep water is for swimming. A wolf swims slowly, a moose as fast as it runs, and a seal twice as fast as it moves on the sand: catch a seal before it reaches the sea. At high water the seals are out swimming; at low water they lie on the sand.",
 ]
 const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Tasks done for Sable", "Kinds of prey caught", "Things found", "Games played",
 	"Bears driven off", "Den things", "Lands opened", "Weathers seen", "Butterflies chased", "Places found", "Encounters", "Secrets found",

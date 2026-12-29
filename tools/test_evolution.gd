@@ -1324,10 +1324,12 @@ func _growth_and_species() -> void:
 	shut._gain_xp(Ev.xp_at(3) - shut.xp)
 	check(shut.dna == 0 and shut.dna_frac() == 0.0, "no DNA bar before the tree is open")
 	# the creatures around you, by your size
-	var cells := ["beads", "rod", "blob", "chain", "spiral", "tailed", "eyed"]
+	var cells := ["beads", "rod", "blob", "chain", "spiral", "tailed", "eyed", "trumpet", "radio", "rotifer", "bear", "copepod"]   # (the last five: 2026-12-29)
 	var viruses := ["spiky", "bumpy", "corona", "worm", "phage"]
-	var animals := ["fish", "jelly", "squid", "ray", "snake", "octopus", "turtle", "star", "seahorse", "mermaid", "poseidon"]
-	var monsters := ["leviathan", "kraken", "serpent", "maw", "wyrm", "titanturtle"]
+	var animals := ["fish", "jelly", "squid", "ray", "snake", "octopus", "turtle", "star", "seahorse", "mermaid", "poseidon",
+		"crab", "shrimp", "nautilus", "urchin", "slug",         # (the second line: 2026-12-29, more kinds of body)
+		"megalodon", "kraken", "leviathan", "serpent", "wyrm", "maw", "titan", "ammonite", "phantom", "isopod"]     # the sea monsters' own shapes; the giant isopod
+	var monsters := ["leviathan", "kraken", "serpent", "maw", "wyrm", "titanturtle", "ammonite", "phantomjelly"]
 	for lv in range(1, 11):
 		var p := Ev.new()
 		p.reset(500 + lv)

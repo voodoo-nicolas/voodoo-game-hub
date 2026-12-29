@@ -29,10 +29,11 @@ const SPRINGS := ["Cold Spring", "Clear Spring", "Hidden Spring", "Mossy Spring"
 ## Rare plants by land (eaten: health back; they grow again at dawn).
 const PLANTS := {"valley": ["Wolfsbane", "Bloodroot", "Moonflower"], "west": ["Fire Lily", "Bloodroot", "Wolfsbane"],
 	"north": ["Frostcap", "Snow Lily"], "east": ["Silverleaf", "Steppe Sage"], "south": ["Ghost Orchid", "Starmoss", "Moonflower"],
-	"shore": ["Sea Holly", "Samphire", "Sea Lavender"]}
+	"shore": ["Sea Holly", "Samphire", "Sea Lavender"], "isles": ["Sea Pink", "Scurvy Grass", "Roseroot"]}
 const GROUND_NAMES := {"deer": "Deer Grounds", "elk": "Elk Grounds", "bison": "Bison Grounds", "horse": "Wild Horse Grounds",
 	"caribou": "Caribou Grounds", "muskox": "Musk Ox Grounds", "boar": "Boar Grounds", "rabbit": "Rabbit Warren",
-	"hare": "Hare Warren", "grouse": "Grouse Heath", "moose": "Moose Marsh", "seal": "Seal Beach", "crab": "Crab Flats"}
+	"hare": "Hare Warren", "grouse": "Grouse Heath", "moose": "Moose Marsh", "seal": "Seal Beach", "crab": "Crab Flats",
+	"goat": "Goat Crags", "walrus": "Walrus Rocks", "puffin": "Puffin Burrows"}   # the Far Isles, 2026-12-29
 ## Migration routes: [name, species, land, herd size]. A big herd lives on each.
 const MIGRATIONS := [["Caribou Crossing", "caribou", "east", 6], ["Bison Trail", "bison", "east", 5], ["Elk Run", "elk", "north", 5],
 	["Horse Run", "horse", "south", 4]]
@@ -47,7 +48,17 @@ const FIND_NAMES := {"antler": ["Shed Antler", "Elk Antler", "Stag Antler", "Old
 	"relic": ["Old Coin", "Brass Button", "Rusty Horseshoe", "Fish Hook", "Tin Whistle", "Glass Marble"],
 	"tooth": ["Boar Tusk", "Wolf Fang", "Bear Tooth", "Elk Tooth"],
 	"amber": ["Amber Drop", "Honey Amber", "Dark Amber", "Clear Amber"],
-	"crystal": ["Rock Crystal", "Smoky Quartz", "Rose Quartz", "Moon Crystal"]}
+	"crystal": ["Rock Crystal", "Smoky Quartz", "Rose Quartz", "Moon Crystal"],
+	# 2026-12-29 (owner: "make more items"): three more kinds, out on the Far Isles.
+	"pearl": ["Sea Pearl", "Grey Pearl", "Pink Pearl", "Seed Pearl"],
+	"coin": ["Silver Coin", "Copper Coin", "Old Penny", "Worn Shilling"],
+	"bottle": ["Corked Bottle", "Blue Bottle", "Old Bottle", "Green Bottle"]}
+## The Far Isles' own places (2026-12-29), laid out last of all (see Gen.run).
+const FAR_LANDMARKS := ["The Sleeping Giant", "Storm Cairn", "The Bone Arch"]
+const FAR_LOOKOUTS := ["Gannet Head", "Wind Seat"]
+# const FAR_SPRINGS := ["Hermit's Well", "Rain Pool"]
+# (the Hermit's Isle is full with the Hermitage: the well goes to the next turf, so it is named for the beacon's keepers)
+const FAR_SPRINGS := ["Keeper's Well", "Rain Pool"]
 ## The Saltwind Shore's own places (2026-12-28). They are laid out in a pass of their own, after everything else, so
 ## the older lands' places stay exactly where they were (see Gen.run).
 const SHORE_LANDMARKS := ["The Whale's Ribs", "The Salt Stone", "Gull Rock"]
@@ -163,6 +174,8 @@ class Gen:
 	var later: Array = []          # [point, radius] kept clear only after the first lay-out
 	var shore_wet := PackedVector2Array()
 	var shore_on: Dictionary = {}   # the shore's cells by ground: marsh, dune, beach
+	var far_later: Array = []      # [point, radius] kept clear only after the shore is laid out too (the Far Isles' own)
+	var far_y: float = INF         # the Far Isles' first map y (INF: this map has none)
 
 	## The outer script's land_of (an inner class can't call its outer script's functions).
 	func land_of(p: Vector2, md: Dictionary) -> String:
@@ -178,10 +191,17 @@ class Gen:
 		# (or one more thing kept clear) would move every place there is, and with them saved finds and found places.
 		# So the first pass still sees the land as it was (no shore: `size` is the old land's, the shore's own sites
 		# wait in `later`), and the shore is laid out after it from its own run of numbers (_shore_pass).
-		var full: Vector2 = size
+		# 2026-12-29, the Far Isles: the same again, one step further. `full` is the land with the shore and without
+		# the isles; they are laid out last of all (_far_pass), and their own sites wait in `far_later`.
+		# var full: Vector2 = size
+		var far_h: float = float(map_d.get("far", 0.0))
+		var full: Vector2 = Vector2(size.x, size.y - far_h)
+		if far_h > 0.0:
+			far_y = full.y
 		var shore_h: float = float(map_d.get("shore", 0.0))
 		size = Vector2(full.x, full.y - shore_h)
-		var old_rows: int = t.gh - int(t.shore_rows)
+		# var old_rows: int = t.gh - int(t.shore_rows)
+		var old_rows: int = int(t.shore_y0) if int(t.shore_rows) > 0 else int(t.gh)
 		var u: float = size.x / 100.0   # one hundredth of the land's width (~16 m on the home map)
 		gs = 6.0 * u
 		# What the map already has stays clear.
@@ -192,7 +212,12 @@ class Gen:
 		for bd in map_d.get("bears", []):
 			_take0(bd.den as Vector2, 7.0 * u)
 		for rg in map_d.get("regions", []):
-			_take0(rg.pass as Vector2, 6.0 * u)
+			# _take0(rg.pass as Vector2, 6.0 * u)
+			# (the Far Isles' pass stands on the shore: kept clear only after the shore is laid out, like their sites)
+			if (rg.rect as Rect2).position.y >= far_y:
+				far_later.append([rg.pass as Vector2, 6.0 * u])
+			else:
+				_take0(rg.pass as Vector2, 6.0 * u)
 		for cv in map_d.get("caves", []):
 			_take0(cv.at as Vector2, 6.0 * u)
 		for rv in map_d.get("rivals", []):
@@ -294,6 +319,10 @@ class Gen:
 		if shore_h > 0.0:
 			_shore_pass(full, shore_h, u)
 		_more_finds(u)
+		if far_h > 0.0:
+			for tk in far_later:
+				_take(tk[0], tk[1])
+			_far_pass(Vector2(full.x, full.y + far_h), far_h, u)
 
 	## The Saltwind Shore (2026-12-28): its places, herds, pack, food and collectibles, each on its own kind of ground
 	## (`on`: marsh, dune, beach). Added after the older lands' (ids and list places go on from theirs).
@@ -302,7 +331,8 @@ class Gen:
 		var top: float = full.y - shore_h
 		box = Rect2(full.x * 0.03, top + shore_h * 0.06, full.x * 0.94, shore_h * 0.92)
 		size = full
-		for y in range(t.gh - int(t.shore_rows), t.gh, 2):
+		# for y in range(t.gh - int(t.shore_rows), t.gh, 2):
+		for y in range(int(t.shore_y0), int(t.shore_y0) + int(t.shore_rows), 2):   # (2026-12-29: not the Far Isles' rows)
 			for x in range(0, t.gw, 2):
 				var w: float = t.water[y * t.gw + x]
 				if w > 0.3 and w < 0.85:
@@ -311,7 +341,8 @@ class Gen:
 		# ground at all). Every cell of each kind of ground is listed once, and a place that asks for one is drawn
 		# from its list.
 		shore_on = {"marsh": [], "dune": [], "beach": []}
-		for y in range(t.gh - int(t.shore_rows), t.gh):
+		# for y in range(t.gh - int(t.shore_rows), t.gh):
+		for y in range(int(t.shore_y0), int(t.shore_y0) + int(t.shore_rows)):
 			for x in t.gw:
 				var cp: Vector2 = Vector2(x, y) * t.CELL
 				if not box.has_point(cp):
@@ -376,7 +407,8 @@ class Gen:
 	## random numbers of their own. Ids x0.., after every other find.
 	func _more_finds(u: float) -> void:
 		rng.seed = int(map_d.get("seed", 77)) * 7919 + 5303
-		size = Vector2(float(map_d.w), float(map_d.h) - float(map_d.get("shore", 0.0)))
+		# size = Vector2(float(map_d.w), float(map_d.h) - float(map_d.get("shore", 0.0)))
+		size = Vector2(float(map_d.w), float(map_d.h) - float(map_d.get("shore", 0.0)) - float(map_d.get("far", 0.0)))
 		box = Rect2()
 		var kinds := ["amber", "crystal", "relic", "tooth", "crystal", "relic", "amber", "tooth"]
 		var lands := ["valley", "west", "north", "east", "south"]
@@ -390,15 +422,112 @@ class Gen:
 
 	## Kept clear, but not before the first lay-out is done if it lies in the shore (see run).
 	func _take0(p: Vector2, r: float) -> void:
-		if p.y >= size.y:
+		if p.y >= far_y:
+			far_later.append([p, r])   # (2026-12-29: the Far Isles' own, after the shore's lay-out)
+		elif p.y >= size.y:
 			later.append([p, r])
 		else:
 			_take(p, r)
+
+	## The Far Isles (2026-12-29, owner: "make the map bigger"): laid out last of all, from its own run of numbers,
+	## each thing on its own kind of ground (`on`: isle = any island's dry ground, ibeach = an island's sand, iwood =
+	## the big island's woods and turf, iskerry = bare rock).
+	func _far_pass(whole: Vector2, far_h: float, u: float) -> void:
+		rng.seed = int(map_d.get("seed", 77)) * 7919 + 6101
+		var top: float = whole.y - far_h
+		box = Rect2(whole.x * 0.03, top + far_h * 0.04, whole.x * 0.94, far_h * 0.93)
+		size = whole
+		shore_on = {"isle": [], "ibeach": [], "iwood": [], "iskerry": [], "icliff": [], "iheath": []}
+		for y in range(int(t.far_y0), t.gh):
+			for x in t.gw:
+				if t.shore_s[(y - int(t.shore_y0)) * t.gw + x] > 0.0:
+					continue   # sea
+				var cp: Vector2 = Vector2(x, y) * t.CELL
+				if not box.has_point(cp):
+					continue
+				for what in shore_on:
+					if _on(cp, what):
+						(shore_on[what] as Array).append(cp)
+		_far_things(u)
+		box = Rect2()
+
+	## One of the isles' things. Polish 2026-12-29: the one heath island and the one cliff island are small and soon
+	## full (four things found no spot), so a thing asked for on heath or cliff falls back to the nearest like ground.
+	func _far_spread(kind: String, tier: String, name: String, clear: float, extra: Dictionary):
+		var got = _spread(kind, tier, name, "isles", clear, extra)
+		var back: String = {"iheath": "iwood", "icliff": "iskerry"}.get(str(extra.get("on", "")), "")
+		if got == null and back != "":
+			var e2: Dictionary = extra.duplicate()
+			e2["on"] = back
+			got = _spread(kind, tier, name, "isles", clear, e2)
+		return got
+
+	func _far_things(u: float) -> void:
+		for i in FAR_LANDMARKS.size():
+			_spread("landmark", "major", FAR_LANDMARKS[i], "isles", 6.0 * u, {"view": 16.0 * u, "on": ["iwood", "icliff", "ibeach"][i]})
+		for i in FAR_LOOKOUTS.size():
+			_spread("lookout", "minor", FAR_LOOKOUTS[i], "isles", 4.0 * u, {"view": 12.0 * u, "on": ["icliff", "iwood"][i]})
+		_spread("oldden", "major", "Storm Den", "isles", 5.0 * u, {"on": "iwood"})
+		for i in FAR_SPRINGS.size():
+			# _spread("spring", "minor", FAR_SPRINGS[i], "isles", 3.0 * u, {"on": ["iheath", "icliff"][i]})
+			_far_spread("spring", "minor", FAR_SPRINGS[i], 3.0 * u, {"on": ["iheath", "icliff"][i]})
+		var pl: Array = PLANTS["isles"]
+		for i in 4:
+			# _spread("plant", "minor", pl[i % pl.size()], "isles", 2.5 * u, {"on": ["iwood", "icliff", "iheath", "iwood"][i]})
+			_far_spread("plant", "minor", pl[i % pl.size()], 2.5 * u, {"on": ["iwood", "icliff", "iheath", "iwood"][i]})
+		for i in 2:
+			var kp = _spread("carcass_spot", "minor", "", "isles", 2.5 * u, {"no_place": true, "on": ["ibeach", "iwood"][i]})
+			if kp != null:
+				out.carcasses.append({"at": kp, "sp": ["seal", "deer"][i]})
+		# Who lives here: [species, how many, weak ones, ground, the place's reach].
+		for hd in [["goat", 5, 2, "iwood", 320.0], ["puffin", 5, 2, "icliff", 260.0], ["seal", 5, 2, "iskerry", 320.0],
+				["walrus", 3, 1, "iskerry", 340.0], ["goat", 4, 1, "iheath", 320.0], ["crab", 5, 2, "ibeach", 260.0],
+				["puffin", 4, 2, "icliff", 260.0], ["rabbit", 4, 2, "iwood", 300.0], ["seal", 4, 1, "ibeach", 320.0],
+				["crab", 4, 2, "ibeach", 260.0]]:
+			# var hp = _spread("hunt", "ground", str(GROUND_NAMES[hd[0]]), "isles", 4.0 * u, {"r": float(hd[4]), "on": str(hd[3])})
+			var hp = _far_spread("hunt", "ground", str(GROUND_NAMES[hd[0]]), 4.0 * u, {"r": float(hd[4]), "on": str(hd[3])})
+			if hp != null:
+				out.herds.append({"at": hp, "n": int(hd[1]), "sp": str(hd[0]), "weak": int(hd[2])})
+		# Fishing pools in the shallows round the islands.
+		shore_wet = PackedVector2Array()
+		for y in range(int(t.far_y0), t.gh, 2):
+			for x in range(0, t.gw, 2):
+				var w: float = t.water[y * t.gw + x]
+				if w > 0.3 and w < 0.85 and box.has_point(Vector2(x, y) * t.CELL):
+					shore_wet.append(Vector2(x, y) * t.CELL)
+		for i in 3:
+			_fish_spot(3.0 * u, true)
+		for i in 2:
+			# var bb = _spread("berry_spot", "ground", "", "isles", 2.5 * u, {"no_place": true, "on": ["iwood", "iheath"][i]})
+			var bb = _far_spread("berry_spot", "ground", "", 2.5 * u, {"no_place": true, "on": ["iwood", "iheath"][i]})
+			if bb != null:
+				out.berries.append(bb)
+		# Collectibles: shells, glass and bottles on the sand, the rest on the islands' ground.
+		var kinds := ["shell", "pearl", "glass", "coin", "bottle", "shell", "feather", "tooth", "relic", "pearl"]
+		for i in 30:
+			var kd: String = kinds[i % kinds.size()]
+			var names: Array = FIND_NAMES[kd]
+			var ex := {"no_place": true, "on": "ibeach" if kd in ["shell", "glass", "bottle"] else "isle"}
+			var fp = _spread("find", "find", "", "isles", 1.2 * u, ex)
+			if fp != null:
+				out.finds.append({"id": "i%d" % i, "kind": kd, "name": names[(i / kinds.size() + i) % names.size()], "at": fp})
 
 	## The shore's kinds of ground.
 	func _on(p: Vector2, what: String) -> bool:
 		var s: float = t.coast_at(p)
 		match what:
+			"isle":
+				return s < -0.012 and t.water_at(p) < 0.03 and t.rock_at(p) < 0.5 and t.sheer_at(p) < 0.05
+			"ibeach":
+				return p.y >= float(t.far_y0) * t.CELL and s > -0.06 and s < -0.008 and t.sand_at(p) > 0.5
+			"iwood":
+				return s < -0.07 and t.rock_at(p) < 0.3 and t.sand_at(p) < 0.4 and not t.isle_at(p).is_empty() and str(t.isle_at(p).kind) in ["wood", "heath"]
+			"iskerry":
+				return s < -0.004 and t.rock_at(p) > 0.5 and t.sheer_at(p) < 0.05
+			"icliff":
+				return s < -0.05 and t.sand_at(p) < 0.4 and not t.isle_at(p).is_empty() and str(t.isle_at(p).kind) == "cliff"
+			"iheath":
+				return s < -0.06 and t.sand_at(p) < 0.4 and not t.isle_at(p).is_empty() and str(t.isle_at(p).kind) == "heath"
 			"marsh":
 				return t.salt_at(p) > 0.6
 			"dune":

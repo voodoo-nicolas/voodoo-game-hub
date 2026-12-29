@@ -177,7 +177,78 @@ func _run() -> void:
 		if str(a.id) in ["salt_wind", "lighthouse", "beachcomber", "marsh_king"]:
 			check(str(a.key) in help.STATS and str(a.key) in help.NO_TIER_BADGES, "badge %s counts a listed stat with no tier badges of its own" % str(a.id))
 	check("salt_wind" in ids and "lighthouse" in ids and "beachcomber" in ids and "marsh_king" in ids, "the four shore badges are listed")
-	check(g.engine.regions.size() == 5, "five lands to open (Salt on the Wind asks for all five): %d" % g.engine.regions.size())
+	# check(g.engine.regions.size() == 5, "five lands to open (Salt on the Wind asks for all five): %d" % g.engine.regions.size())
+	# 2026-12-29: the Far Isles are a sixth. Their Sea Mark stands on the shore, so the fifth land a wolf opens is
+	# the shore or the isles: the badge still means "it has reached the sea".
+	check(g.engine.regions.size() == 6 and str(g.engine.regions[5].id) == "isles" and str(g.engine.region_at(g.engine.regions[5].pass)) == "shore", "six lands to open; the isles' mark stands on the shore (Salt on the Wind asks for five): %d" % g.engine.regions.size())
+	# The rising-tide warning out on the Drowned Road: said once when the water turns under a wolf on a sand bar,
+	# not on the beach, not while the tide falls.
+	var tt = g.engine.terrain
+	var road := Vector2.ZERO
+	for s in 41:
+		var q: Vector2 = (Vector2(4900, 14900).lerp(Vector2(4500, 15380), s / 40.0)) * float(g.engine.map_k)
+		if road == Vector2.ZERO and float(tt.water0_at(q)) > 0.08 and float(tt.water0_at(q)) <= 0.22:
+			road = q
+	check(road != Vector2.ZERO, "tide warning: a spot on the Drowned Road to stand on")
+	tt.tide_on = true
+	tt.tide = -0.9
+	g._tide_was = -0.9
+	g._tide_warned = false
+	g.banner = ""
+	g._tide_watch_t = 0.0
+	g._tide_watch(0.1, {"p": road})
+	check(g.banner == "", "tide warning: nothing while the water stands")
+	tt.tide = -0.6
+	g._tide_watch_t = 0.0
+	g._tide_watch(0.1, {"p": g.engine.den})
+	check(g.banner == "", "tide warning: nothing for a wolf at home")
+	tt.tide = -0.5
+	g._tide_watch_t = 0.0
+	g._tide_watch(0.1, {"p": road})
+	check(g.banner.begins_with("The tide has turned") or g.banner.begins_with("La marea"), "tide warning: said to a wolf on the sand bar when the tide comes in (%s)" % g.banner)
+	g.banner = ""
+	tt.tide = -0.4
+	g._tide_watch_t = 0.0
+	g._tide_watch(0.1, {"p": road})
+	check(g.banner == "", "tide warning: said once a tide")
+	tt.tide = 0.0
+	# The tide and the swimming in the picture (2026-12-29): the sea's sheet is told the level, the sea's height is
+	# the tide's, a wolf in deep water rides low in it and stands on the ground again when it is out.
+	var wd = g.world
+	check(wd != null and wd.has_method("sea_y"), "the 3D world is there, with a sea level")
+	if wd != null and wd.has_method("sea_y"):
+		var E2 = g.E
+		g.engine.clock = E2.TIDE_LOW_AT
+		for _i in 6:
+			await process_frame
+		var y_low: float = wd.sea_y()
+		check(float(g.engine.tide) < -0.99 and absf(y_low - (float(t.sea0) - float(t.TIDE_H)) * wd.HS) < 0.002, "low water: the sea stands %.2f m under its mean level" % (wd.sea0_y() - y_low))
+		check(wd._water_mat != null and absf(float(wd._water_mat.get_shader_parameter("sea_y")) - y_low) < 0.005, "the water's material is told the sea's level")
+		var deep := Vector2(float(t.world.x) * 0.5, float(t.world.y) - 600.0)
+		var flat := Vector2.ZERO
+		for yy in range(int(t.shore_y0), int(t.gh)):
+			var fp: Vector2 = Vector2(float(t.gw / 2), float(yy)) * float(t.CELL)
+			if flat == Vector2.ZERO and float(t.coast_at(fp)) > 0.008 and float(t.coast_at(fp)) < 0.02:
+				flat = fp
+		check(flat != Vector2.ZERO and wd.water_y(flat) == -INF and absf(float(wd.water_y(deep)) - y_low) < 0.0001, "low water: no sea over the flat, the deep sea at the tide's level")
+		g.engine.clock = E2.TIDE_LOW_AT + 0.25
+		for _i in 6:
+			await process_frame
+		var y_high: float = wd.sea_y()
+		check(absf((y_high - y_low) - 2.0 * float(t.TIDE_H) * wd.HS) < 0.01, "high water is %.2f m above low water" % (y_high - y_low))
+		check(flat != Vector2.ZERO and absf(float(wd.water_y(flat)) - y_high) < 0.0001, "high water: the sea is over the flat")
+		var hn: Node3D = wd.wolves[g.engine.pack.size()]
+		g.engine.hero.p = deep
+		g.engine.hero.v = Vector2.ZERO
+		for _i in 60:
+			g.engine.hero.p = deep
+			await process_frame
+		check(float(hn.get_meta("swim", 0.0)) > 0.9 and hn.position.y < wd.sea_y() - 0.2 and hn.position.y > wd.sea_y() - 1.3, "the wolf swims in the deep sea: its feet %.2f m under the surface" % (wd.sea_y() - hn.position.y))
+		g.engine.hero.p = g.engine.den
+		for _i in 60:
+			g.engine.hero.p = g.engine.den
+			await process_frame
+		check(float(hn.get_meta("swim", 0.0)) < 0.05 and absf(hn.position.y - float(wd.ground_y(g.engine.den))) < 0.08, "and stands on the ground again at the den")
 	# Put the user's own saves back.
 	for f in FILES:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))

@@ -13,6 +13,8 @@ const Controls = preload("res://scripts/games/evolution/evolution_controls.gd")
 const Screens = preload("res://scripts/games/evolution/evolution_screens.gd")
 const Sound = preload("res://scripts/games/evolution/evolution_sound.gd")
 const BossArt = preload("res://scripts/games/evolution/evolution_boss_art.gd")
+const Icons = preload("res://scripts/games/evolution/evolution_icons.gd")
+const Backdrop = preload("res://scripts/games/evolution/evolution_backdrop.gd")     # far silhouettes, bubbles, deep lights (2026-12-29)
 const EAT_SOUNDS := ["chomp", "slurp", "munch"]
 var _eat_snd := 0
 const Orientation = preload("res://scripts/common/orientation.gd")
@@ -192,6 +194,7 @@ uniform float clock = 0.0;
 uniform vec4 shallow : source_color = vec4(0.03, 0.12, 0.19, 1.0);
 uniform vec4 deep : source_color = vec4(0.012, 0.016, 0.03, 1.0);
 uniform vec4 light : source_color = vec4(0.37, 0.7, 0.85, 1.0);
+uniform vec4 sunlit : source_color = vec4(0.03, 0.12, 0.19, 1.0);   // 2026-12-29: the bright water of the top ~25 m
 
 void fragment() {
 	vec2 p = UV * rect_size;
@@ -199,12 +202,13 @@ void fragment() {
 	float dm = max(w.y, 0.0) / upm;
 	float f = clamp(dm / 150.0, 0.0, 1.0);
 	vec3 col = mix(shallow.rgb, deep.rgb, 1.0 - (1.0 - f) * (1.0 - f));
+	col = mix(col, sunlit.rgb, exp(-dm / 22.0) * 0.85);   // (the same curve as _water_col)
 	// light shafts: slanted, slowly swaying, parallax a little slower than the world
 	float sx = (w.x * 0.6 + w.y * 0.35) * 0.0045;
 	float shaft = pow(max(sin(sx + sin(clock * 0.21) * 0.6), 0.0), 6.0) * 0.6
 		+ pow(max(sin(sx * 2.3 + 1.7 + sin(clock * 0.17 + 1.0) * 0.8), 0.0), 10.0) * 0.4;
 	float sun = exp(-dm / 55.0);
-	col += light.rgb * shaft * 0.10 * sun;
+	col += light.rgb * shaft * 0.15 * sun;      // (0.10 before 2026-12-29)
 	// caustics near the surface
 	vec2 q = w * 0.012;
 	float c = sin(q.x + clock * 0.7 + sin(q.y * 1.3 + clock * 0.5)) * sin(q.y * 1.1 - clock * 0.6 + sin(q.x * 0.9));
@@ -1476,8 +1480,11 @@ func _update_missions() -> void:
 		l.add_theme_font_size_override("font_size", 18)
 		l.add_theme_color_override("font_color", Color(1, 1, 1, 0.5) if r.done else Color.WHITE)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if r.has("species") and str(r.species) != "":
-			# owner 2026-12-19 ("eat a euglena... we have no idea what they are"): a small picture of the creature
+		#if r.has("species") and str(r.species) != "":
+		# owner 2026-12-19 ("eat a euglena... we have no idea what they are"): a small picture of the creature.
+		# owner 2026-12-29: every mission has a picture now (an animal, a boss, or a sign), and a mission for an
+		# animal that lives only deep down (or only near the surface) says so under its line.
+		if true:
 			var line := HBoxContainer.new()
 			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			line.add_theme_constant_override("separation", 6)
@@ -1485,16 +1492,34 @@ func _update_missions() -> void:
 			pic.custom_minimum_size = Vector2(MISSION_PIC, MISSION_PIC)
 			pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			pic.draw.connect(_draw_mission_pic.bind(pic, str(r.species), bool(r.done)))
+			#pic.draw.connect(_draw_mission_pic.bind(pic, str(r.species), bool(r.done)))
+			pic.draw.connect(_draw_mission_pic.bind(pic, r.duplicate()))
 			pic.modulate.a = 0.5 if r.done else 1.0
 			pic.add_to_group("ev_mission_pic")
 			l.custom_minimum_size = Vector2(260 - MISSION_PIC - 6, 0)
 			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			line.add_child(pic)
-			line.add_child(l)
+			if r.has("deep") or r.has("shallow"):
+				var col2 := VBoxContainer.new()
+				col2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				col2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				col2.add_theme_constant_override("separation", 0)
+				col2.add_child(l)
+				var where := Label.new()
+				where.text = (tr("Deep water: below %d m") % int(r.deep)) if r.has("deep") else (tr("Shallow water: above %d m") % int(r.shallow))
+				where.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				where.custom_minimum_size = Vector2(260 - MISSION_PIC - 6, 0)
+				where.add_theme_font_size_override("font_size", 15)
+				where.add_theme_color_override("font_color", Color("7ec8ff") if r.has("deep") else Color("ffe08a"))
+				where.modulate.a = 0.5 if r.done else 1.0
+				where.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				col2.add_child(where)
+				line.add_child(col2)
+			else:
+				line.add_child(l)
 			mission_box.add_child(line)
-		else:
-			mission_box.add_child(l)
+		#else:
+		#	mission_box.add_child(l)
 		var bar := _bar(Color("ffc233") if not r.done else Color("6fbf5a"))
 		bar.custom_minimum_size = Vector2(0, 8)
 		bar.value = r.frac
@@ -1510,9 +1535,25 @@ const MISSION_PIC := 40.0
 
 ## The creature a mission asks for, drawn small beside it the way it looks in the water right now
 ## (a toxic or rare one has its animal form once you are size 3+).
-func _draw_mission_pic(c: Control, id: String, done: bool) -> void:
-	var sp := Data.species_of(id)
+#func _draw_mission_pic(c: Control, id: String, done: bool) -> void:
+func _draw_mission_pic(c: Control, row: Dictionary) -> void:
+	var done: bool = row.done
 	var o := c.size / 2.0
+	var kind: String = str(row.get("pic", "species"))
+	if kind == "boss":            # the boss itself, at rest
+		Art.disc(c, o, c.size.x * 0.5, Color(0.12, 0.0, 0.02, 0.3 if done else 0.6))
+		var still := {"id": str(row.get("boss", "")), "state": "idle", "t": 0.0, "dur": 1.0, "face": 0.0, "hit": 0.0, "stun": 0.0,
+			"aim": 0.0, "grab": 0.0, "minions": [], "r": c.size.x * 0.2}
+		BossArt.draw(c, o, c.size.x * 0.2, still, pulse, voodoo)
+		return
+	if kind != "species" or str(row.get("species", "")) == "":
+		Art.disc(c, o, c.size.x * 0.5, Color(0.0, 0.03, 0.08, 0.3 if done else 0.6))
+		c.draw_set_transform(o, 0.0, Vector2.ONE * c.size.x / 40.0)
+		Icons.mission(c, kind, pulse)
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+	var id: String = str(row.species)
+	var sp := Data.species_of(id)
 	var lvl: int = engine.level()
 	if sp.role != "toxic" and sp.role != "rare" and typeof(sp.get("mass")) == TYPE_ARRAY:
 		lvl = EvEngine.size_level((float(sp.mass[0]) + float(sp.mass[1])) * 0.5)
@@ -1520,6 +1561,14 @@ func _draw_mission_pic(c: Control, id: String, done: bool) -> void:
 	if not done:
 		Art.draw_halo(c, o, c.size.x * 0.2, str(sp.role), pulse)
 	Art.draw_creature(c, o, c.size.x * 0.3, sp, 0.0, pulse, 3.0, voodoo, lvl, false)
+	# lives only deep down: a blue arrow down in the corner (only near the surface: a yellow one up)
+	if row.has("deep") or row.has("shallow"):
+		var down: float = 1.0 if row.has("deep") else -1.0
+		var ac := Color("7ec8ff") if row.has("deep") else Color("ffe08a")
+		var tip := Vector2(c.size.x - 6.0, c.size.y * 0.5 + down * (c.size.y * 0.5 - 4.0))
+		c.draw_line(tip - Vector2(0.0, down * 11.0), tip, ac, 2.5, true)
+		c.draw_line(tip, tip + Vector2(-4.5, -down * 5.0), ac, 2.5, true)
+		c.draw_line(tip, tip + Vector2(4.5, -down * 5.0), ac, 2.5, true)
 
 func _open_info() -> void:
 	if screens.visible or not started or not engine.has_bars():
@@ -1713,6 +1762,30 @@ func _handle_events() -> void:
 				_snd("roar", 1.6, -10.0)
 			"hunt_over":
 				_banner(tr("The hunt got away."))
+			# The deep (docs/claude/evolution.md "The deep")
+			"deep_find":
+				match str(ev.kind):
+					"pearl":
+						_banner(tr("Something glows in the dark water"))
+					"plume":
+						_banner(tr("A warm plume: warm water and food"))
+					"fall":
+						_banner(tr("A whale fall! A feast in the deep"))
+				_snd("chime", 0.6, -8.0)
+			"pearl":
+				_banner(tr("Golden pearl! +1 DNA") if ev.gold else tr("Deep pearl!"))
+				_snd("evolve" if ev.gold else "chime", 1.3)
+				_spawn_burst(ev.pos, Color("ffd76a") if ev.gold else Color("bff4ff"), 22, 260.0, 4.0, EvEngine.radius_of(engine.player.mass) * 1.8)
+				bump = maxf(bump, 0.2)
+				if inf:
+					inf.add("Pearls found")
+			"whale_fall":
+				_banner(tr("You fed on the whale fall."))
+				_snd("evolve")
+			"ambush":
+				_banner(tr("It was a lure!"))
+				_snd("roar", 1.2, -6.0)
+				_shake(0.7)
 			"hunt_done":
 				_banner(tr("Hunt complete! Healed and charged."))
 				_snd("evolve")
@@ -1908,6 +1981,11 @@ func _draw_field() -> void:
 		return
 	_update_overlay(s)
 	_shake_off = Vector2(sin(pulse * 71.0), cos(pulse * 57.0)) * shake * shake * 9.0 if shake > 0.0 else Vector2.ZERO
+	# 2026-12-29 graphics pass: far silhouettes, bubbles and deep-water lights behind everything (once you can see),
+	# and creatures give off a little light of their own in the dark below ~60 m (Art.deep)
+	if engine.has_bars():
+		Backdrop.draw(field, s, engine.player.pos, zoom, pulse, float(EvEngine.TUNING.units_per_m), _water_col(), voodoo)
+		Art.deep = clampf((engine.depth_m() - 60.0) / 140.0, 0.0, 1.0)
 	_draw_surface(s)
 	var c := s / 2.0
 	var lim := vis_r * 1.3
@@ -1922,6 +2000,7 @@ func _draw_field() -> void:
 		var gt := _glow_tex()
 		field.draw_texture_rect(gt, Rect2(bp - Vector2.ONE * br0 * 1.9, Vector2.ONE * br0 * 3.8), false, Color(0.75, 1.0, 0.45, 0.2 * ba))
 		field.draw_texture_rect(gt, Rect2(bp - Vector2.ONE * br0 * 1.1, Vector2.ONE * br0 * 2.2), false, Color(1.0, 0.92, 0.5, 0.16 * ba))
+	_draw_deep(s)
 	# Food: glowing spores that breathe.
 	var fr: float = maxf(EvEngine.radius_of(EvEngine.TUNING.food_mass) * zoom, 3.0)
 	# Food specks are always there, at every size (owner 2026-10-24: they used to vanish at size 4); once they are
@@ -2055,6 +2134,7 @@ func _draw_field() -> void:
 		if engine.camo_t > 0.0:
 			Art.disc(field, c, pr * 1.15, Color(BG, 0.55))
 			Art.arc(field, c, pr * 1.3, 0.0, TAU, 24, Color(1, 1, 1, 0.3), 2.0, true)
+	Art.deep = 0.0         # (the menus draw creatures too: they are never in the deep)
 
 func _update_overlay(s: Vector2) -> void:
 	var blur: float = Data.BLUR[engine.clarity()]
@@ -2079,7 +2159,16 @@ func _update_overlay(s: Vector2) -> void:
 func _water_col() -> Color:
 	var shallow := Color(0.03, 0.12, 0.19) if not voodoo else Color(0.12, 0.04, 0.2)
 	var f := clampf(engine.depth_m() / 150.0, 0.0, 1.0)
-	return shallow.lerp(BG, 1.0 - pow(1.0 - f, 2.0))
+	#return shallow.lerp(BG, 1.0 - pow(1.0 - f, 2.0))
+	# 2026-12-29 graphics pass: the top ~25 m are bright, sunlit water (the sea shader draws the same curve)
+	var col := shallow.lerp(BG, 1.0 - pow(1.0 - f, 2.0))
+	if not engine.has_bars():
+		return col
+	return col.lerp(_sunlit(), exp(-engine.depth_m() / 22.0) * 0.85)
+
+## The colour of the water right under the surface.
+func _sunlit() -> Color:
+	return Color(0.05, 0.27, 0.37) if not voodoo else Color(0.2, 0.08, 0.36)
 
 static func _by_mass(x, y) -> bool:
 	return x.mass < y.mass
@@ -2099,6 +2188,7 @@ func _update_water(s: Vector2) -> void:
 		_sea_mat.set_shader_parameter("clock", pulse)
 		_sea_mat.set_shader_parameter("shallow", (Color(0.03, 0.12, 0.19) if not voodoo else Color(0.12, 0.04, 0.2)) if lit_deep else Color(0.02, 0.05, 0.08))
 		_sea_mat.set_shader_parameter("deep", BG)
+		_sea_mat.set_shader_parameter("sunlit", _sunlit() if lit_deep else Color(0.02, 0.05, 0.08))
 		_sea_mat.set_shader_parameter("light", Color("5fb4d8") if not voodoo else Color("b57dff"))
 	var mat := _water_specks.material as ShaderMaterial
 	if engine == null or mat == null:
@@ -2152,8 +2242,86 @@ func _draw_surface(s: Vector2) -> void:
 	while xs <= s.x + step:
 		pts.append(Vector2(xs, sy + sin(xs * 0.03 + pulse * 1.6 + engine.player.pos.x * 0.02 * zoom) * 3.5 * zoom + sin(xs * 0.011 - pulse * 0.9) * 2.0))
 		xs += step
+	# 2026-12-29 graphics pass: the sun through the surface (a wide soft glow with a bright heart) ...
+	var sun := Vector2(s.x * 0.62 - fposmod(engine.player.pos.x * 0.01 * zoom, s.x * 0.2), sy)
+	var warm := Color(1.0, 0.96, 0.8) if not voodoo else Color(0.95, 0.8, 1.0)
+	Art.soft(field, sun, Vector2(s.x * 0.5, 300.0 * maxf(zoom, 0.4)), Color(lit.lightened(0.35), 0.26))
+	Art.soft(field, sun, Vector2(s.x * 0.16, 90.0 * maxf(zoom, 0.4)), Color(warm, 0.4))
 	Art.strip(field, pts, Color(lit, 0.25), 12.0, true)
 	Art.strip(field, pts, Color(0.85, 0.97, 1.0, 0.95), 3.0, true)
+	# ... and glints running along the waves
+	for i in pts.size():
+		var tw := sin(pulse * 2.3 + float(i) * 1.9 + engine.player.pos.x * 0.004)
+		if tw > 0.55:
+			Art.soft(field, pts[i], Vector2(14.0, 5.0) * (0.6 + tw), Color(1, 1, 1, (tw - 0.55) * 1.8))
+
+## The deep's finds (engine.deep_sites): pearls, an anglerfish's lure (a pearl with a rod going down into the
+## dark, and a red wink now and then: the tell), warm plumes and whale falls.
+func _draw_deep(s: Vector2) -> void:
+	for st in engine.deep_sites:
+		var p := _w2s(st.pos)
+		var r: float = maxf(float(st.r) * zoom, 6.0)
+		var far: float = r * 60.0
+		if p.x < -far or p.y < -far or p.x > s.x + far or p.y > s.y + far:
+			continue
+		match str(st.kind):
+			"pearl", "lure":
+				if st.used:
+					continue
+				var lure: bool = st.kind == "lure"
+				var gcol := Color(1.0, 0.85, 0.4) if st.gold else Color(0.6, 0.95, 1.0)
+				if lure and fposmod(pulse + st.pos.x * 0.01, 4.0) < 0.22:
+					gcol = Color(1.0, 0.35, 0.3)
+				var br := 0.8 + 0.2 * sin(pulse * 2.3 + st.pos.x)
+				if lure:
+					var rod := PackedVector2Array()
+					for i in 9:
+						var f := float(i) / 8.0
+						rod.append(p + Vector2(sin(f * 2.4 + pulse * 0.6) * r * 0.9 * f, r * 0.8 + f * r * 7.0))
+					Art.strip(field, rod, Color(0.35, 0.3, 0.45, 0.4), maxf(r * 0.16, 1.5))
+				Art.soft(field, p, Vector2.ONE * r * 14.0, Color(gcol, 0.28 * br))
+				Art.soft(field, p, Vector2.ONE * r * 5.0, Color(gcol, 0.45 * br))
+				Art.disc(field, p, r, Color(1.0, 0.9, 0.62) if st.gold else Color(0.9, 0.97, 1.0))
+				Art.disc(field, p + Vector2(0.18, 0.2) * r, r * 0.72, Color(gcol.darkened(0.25), 0.35))
+				Art.disc(field, p - Vector2(0.32, 0.34) * r, r * 0.3, Color(1, 1, 1, 0.95))
+			"plume":
+				var reach: float = float(st.r) * 24.0 * zoom
+				var warm := Color(0.75, 0.4, 1.0) if voodoo else Color(1.0, 0.55, 0.25)
+				Art.soft(field, p, Vector2(reach * 2.2, reach * 3.4), Color(warm, 0.13))
+				Art.soft(field, p, Vector2(reach * 1.0, reach * 2.6), Color(warm.lightened(0.35), 0.1))
+				for i in 16:
+					var ph := fposmod(pulse * 0.11 + float(i) * 0.37, 1.0)
+					var bp := p + Vector2(sin(float(i) * 12.9) * reach * 0.5 + sin(pulse * 1.3 + float(i)) * reach * 0.05, reach * 1.5 - ph * reach * 3.0)
+					Art.disc(field, bp, maxf(reach * (0.012 + 0.01 * fposmod(float(i) * 0.61, 1.0)), 1.5), Color(1.0, 0.9, 0.75, 0.65 * sin(ph * PI)))
+			"fall":
+				var u := r * 2.6
+				var ang := sin(st.pos.x * 0.37) * 0.35
+				var bone := Color(0.86, 0.87, 0.78, 0.85)
+				Art.soft(field, p, Vector2(u * 16.0, u * 9.0), Color(0.6, 0.85, 0.75, 0.1))
+				var segs := PackedVector2Array()
+				var prev := Vector2.ZERO
+				for i in 13:
+					var f := float(i) / 12.0
+					var q := p + Vector2(lerpf(-6.0, 5.0, f) * u, sin(f * PI) * -0.5 * u).rotated(ang)
+					if i > 0:
+						segs.append(prev)
+						segs.append(q)
+					prev = q
+					if i >= 3 and i <= 10:      # ribs: longest in the middle of the chest
+						var rl := u * (1.1 + 1.6 * sin(float(i - 3) / 7.0 * PI))
+						for side: float in [-1.0, 1.0]:
+							var a := q
+							for k in 3:
+								var b := a + Vector2(-0.12 * float(k) * u, side * rl / 3.0 * (1.0 - 0.15 * float(k))).rotated(ang)
+								segs.append(a)
+								segs.append(b)
+								a = b
+				field.draw_multiline(segs, bone, maxf(u * 0.16, 1.5))
+				var skull := PackedVector2Array()
+				for v: Vector2 in [Vector2(4.6, -0.7), Vector2(6.4, -1.0), Vector2(9.2, -0.25), Vector2(9.2, 0.2), Vector2(6.2, 0.75), Vector2(4.6, 0.45)]:
+					skull.append(p + (v * u).rotated(ang))
+				field.draw_colored_polygon(skull, bone)
+				Art.disc(field, p + (Vector2(5.6, -0.25) * u).rotated(ang), u * 0.28, Color(0.05, 0.08, 0.1, 0.8))
 
 ## Above the vision overlay: what the other senses pick up, the red damage edge and the banners.
 func _draw_senses() -> void:
@@ -2168,6 +2336,14 @@ func _draw_senses() -> void:
 		var dr := spr.distance_to(c)
 		if dr > vis_r * 0.9 and dr < vis_r * 1.8:
 			Art.draw_ripples(fx, spr, maxf(EvEngine.radius_of(n.mass) * zoom, 8.0), pulse, 0.5)
+	# So do the deep's finds: something to swim to in the dark.
+	for st in engine.deep_sites:
+		if st.used and st.kind != "plume":
+			continue
+		var spd: Vector2 = _w2s(st.pos)
+		var drd := spd.distance_to(c)
+		if drd > vis_r * 0.9 and drd < vis_r * 2.2:
+			Art.draw_ripples(fx, spd, maxf(float(st.r) * zoom * 2.5, 9.0), pulse, 0.45)
 	if engine.has("chemical"):
 		var lim := vis_r * 1.9
 		for f in engine.food:

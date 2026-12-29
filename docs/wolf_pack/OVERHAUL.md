@@ -259,6 +259,7 @@ middle of a counted stage ("find three things") asked for all of them again.
 outside the run-to-run noise (see `docs/claude/stonewater.md`).
 
 **Not done.** Badges for the shore (needs a re-split of the 1000 points), sea sounds, swimming animals, a tide.
+(Badges and sounds: section 9. Swimming and the tide: section 10.)
 
 ## 9. Shore badges and sea sounds (2026-12-28, owner: "add shore badges and sea sounds")
 Merged as PR #21; pack v30 live 2026-12-28 (built on the second PC, like v29).
@@ -272,3 +273,48 @@ in the salt marsh, gulls crying while the flock wheels, a seal barking when the 
 `tools/wolf_pack_sounds.py`, no recordings, 314 KB.
 
 **Not done.** The sounds were measured, not listened to. See `docs/claude/stonewater.md`.
+
+## 10. The tide and swimming (2026-12-29, owner: "add swimming animals and a tide")
+Merged as PR #22; pack v31 live 2026-12-29 (built on the second PC, like v29 and v30).
+
+**The tide.** Two low waters and two high waters a day, at the same hours every day (low at mid-morning and in the
+night). The water's edge moves about 19 m up and down the sand. At low water the sand bar to the lighthouse island
+lies dry and the lowest shells are uncovered; at high water the bar is a swim. Nothing on land moved: every place,
+find, animal and post is where pack v30 has it.
+
+**Swimming.** In deep water wolves and animals now ride low in the water, back awash, with ripples round them (they
+walked on the bed before, ankle deep). A seal makes for the sea when a wolf comes and swims twice as fast as it
+moves on sand; seal herds are out in the sea at high water and on the sand at low water. A moose is not slowed by
+water. Crabs walk up the beach ahead of a rising sea.
+
+**Not done.** No frame-rate measurement, no phone or web check, no tide clock on the screen, no new badge.
+See `docs/claude/stonewater.md`.
+
+## 11. The Far Isles (2026-12-29, owner: "make it better / make the map bigger / make more items / make the graphics
+## better, three times / then polish it, and make it better again")
+Merged as PR #23; pack v32 live 2026-12-29 (built on the second PC, like v29, v30 and v31).
+
+**Bigger map.** A second band of 3072 units south of the shore: open sea with twelve islands. The map is now
+1610 x 2170 m (was 1610 x 1750 m). Stormwatch is the big island (woods, a hill, a tarn of fresh water); Hermit's
+Isle; a bird island; Whalebone Cay; four rock skerries to rest on; four sea stacks. The land opens at the Sea Mark,
+a post on the tip of the lighthouse's headland; from there it is a swim. At low water the Drowned Road, a path of
+sand, joins Hermit's Isle, the cay and Stormwatch. Nothing on the older land moved (checked item by item).
+
+**More items.** Three places built for it: the Stormwatch Beacon (its fire burns at night once found), the
+Hermitage, the Great Whale's bones; the Tide Cave; 34 new places in all. Three animals: wild goats, walruses (a
+pack's work, fast in the sea), puffins. Four den things (Whale Rib, Beacon Lantern, Eider Down, Glass Float: 16 now).
+40 new finds (254 now) with three new kinds: pearls, old coins, bottles. Two tasks from Sable: "The Far Isles" and
+"The Drowned Road" (18 now).
+
+**Graphics, three passes.** (1) The islands' ground: heather, turf, dark jointed sea rock with lichen, barnacles
+and weed; low pines, thrift, boulders. (2) The far horizon: on a clear day the isles, the stacks, the lighthouse
+and Skyfang stand as outlines beyond the haze; at night the lighthouse's lamp and the beacon's fire show from far
+off. (3) The sea's edge: a line of weed on every beach, rock pools, a bigger gull flock that wheels round the
+stacks.
+
+**Polish.** A warning when the tide turns under a wolf on a sand bar; "Pass to the The ..." fixed; How to Play
+tells about the isles; Spanish for all 66 new texts.
+
+**Not done.** No phone or web check, no frame-rate measurement, no new badge, no new sounds, no
+library models (the model disk is not on this PC: everything new is built in code). The start takes about 10 s in
+the tests against 6.7 s before. See `docs/claude/stonewater.md`.
