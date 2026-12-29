@@ -207,6 +207,43 @@ static func palm(seed_: int, h: float, leaf: Color, trunk: Color, full: float = 
 		_frond(m, prev, TAU * k / count + r.randf_range(-0.2, 0.2), h * r.randf_range(0.42, 0.55), h * r.randf_range(0.02, 0.24), h * r.randf_range(0.26, 0.42), h * 0.085, leaf.lightened(r.randf_range(-0.06, 0.08)), 4 if full > 0.8 else 2, 1.0)
 	return m.done()
 
+## A giant of the rain forest: a bare trunk on board roots, a flat crown far up, lianas hanging out of it.
+static func giant(seed_: int, h: float, leaf: Color, trunk: Color, full: float = 1.0) -> ArrayMesh:
+	var m := _new(seed_)
+	var r := m.rng
+	var top := Vector3(r.randf_range(-0.04, 0.04) * h, h * 0.74, r.randf_range(-0.04, 0.04) * h)
+	m.bark(Vector3(0, -0.6, 0), top, h * 0.034, h * 0.018, trunk, 7 if full > 0.8 else 5, 0.0, 0.08)
+	if full > 0.8:
+		for k in 5:                 # board roots
+			var an := k * TAU / 5.0 + r.randf_range(-0.3, 0.3)
+			m.bark(Vector3(cos(an), 0, sin(an)) * h * r.randf_range(0.09, 0.13) + Vector3(0, -0.6, 0), Vector3(0, h * r.randf_range(0.1, 0.16), 0), h * 0.012, h * 0.02, trunk.darkened(0.1), 4)
+	var arms := 7 if full > 0.2 else 4
+	var hang: Array = []
+	for k in arms:
+		var an := k * TAU / arms + r.randf_range(-0.3, 0.3)
+		var out := h * (0.0 if k == 0 else r.randf_range(0.2, 0.3))
+		var at := Vector3(cos(an) * out, h * (0.9 if k == 0 else r.randf_range(0.76, 0.86)), sin(an) * out)
+		if full > 0.8 and k > 0:
+			m.bark(top * r.randf_range(0.8, 0.98), at, h * 0.012, h * 0.005, trunk, 4, 0.08, 0.2)
+		_clump(m, at, h * (0.2 if k == 0 else r.randf_range(0.15, 0.19)), maxi(int(15 * full), 4 if full > 0.2 else 3), leaf.lightened(r.randf_range(-0.05, 0.06)), 0.5, -0.25)
+		hang.append(at)
+	for k in (9 if full > 0.8 else (4 if full > 0.2 else 0)):     # lianas
+		var from: Vector3 = hang[1 + k % (arms - 1)] + Vector3(r.randf_range(-1, 1), -0.08, r.randf_range(-1, 1)) * h * 0.08
+		var an := r.randf() * TAU
+		var side := Vector3(cos(an), 0, sin(an)) * h * 0.022
+		var col := leaf.darkened(0.3)
+		m.card(from, Vector3(r.randf_range(-0.03, 0.03) * h, -h * r.randf_range(0.25, 0.55), r.randf_range(-0.03, 0.03) * h), side, Vector3(-side.z, 0, side.x).normalized(), col, col.lightened(0.15), 0.1, 0.9, CELL_FROND)
+	return m.done()
+
+## A plant of the forest floor with leaves as long as a rider: they stand up and bend over.
+static func broad(seed_: int, h: float, leaf: Color, full: float = 1.0) -> ArrayMesh:
+	var m := _new(seed_)
+	var r := m.rng
+	var count := int(8 * (0.5 + 0.5 * full))
+	for k in count:
+		_frond(m, Vector3(0, -0.05, 0), TAU * k / count + r.randf_range(-0.3, 0.3), h * r.randf_range(0.5, 0.8), h * r.randf_range(1.0, 1.35), h * r.randf_range(0.35, 0.7), h * r.randf_range(0.16, 0.22), leaf.lightened(r.randf_range(-0.06, 0.1)), 4 if full > 0.8 else 2, 0.3)
+	return m.done()
+
 static func fern(seed_: int, h: float, leaf: Color, full: float = 1.0) -> ArrayMesh:
 	var m := _new(seed_)
 	var r := m.rng

@@ -216,7 +216,11 @@ const PLACE_COL := {"den": Color("ffd27a"), "howl": Color("f4f1e6"), "water": Co
 	"landmark": Color("f0e2b6"), "lookout": Color("e6d7a8"), "oldden": Color("e8b878"), "spring": Color("8fdcff"),
 	"plant": Color("b6f08a"), "border": Color("f2a07a"), "hunt": Color("f0c27a"), "migration": Color("f7d38a"),
 	"hcamp": Color("ff8a6a"), "encounter": Color("c9a8ff"), "secret": Color("ffe27a"), "peak": Color("ffffff"),
-	"trailhead": Color("e8eef6"), "bear": Color("c98a5a")}
+	"trailhead": Color("e8eef6"), "bear": Color("c98a5a"),
+	# The Saltwind Shore (2026-12-28).
+	"lighthouse": Color("fff0b8"), "wreck": Color("c9a37a"), "hut": Color("9fd0d8"),
+	# The Far Isles (2026-12-29).
+	"beacon": Color("ffc070"), "hermitage": Color("d8d2c2"), "whale": Color("f2ecd8")}
 const COMPASS_RANGE := 9000.0          # 6500 until the land doubled (2026-12-16); minor places show within half of it
 const COMPASS_MAX := 28                # the nearest this many places on the map show on the compass
 ## The map (2026-12-16, owner: "the player can place a custom marker... the map can contain LOTS of discovered
@@ -282,6 +286,16 @@ const WEATHER_SAY := {"clear": "The sky clears.", "cloudy": "Clouds roll in.",
 	"rain": "Rain. It hides your scent trail and your steps.",
 	"storm": "A storm! People go indoors. Thunder covers your steps."}
 var _rain_snd: AudioStreamPlayer
+# The sea's sounds (2026-12-28, owner: "sea sounds"): made by tools/wolf_pack_sounds.py into games/wolf_pack/sfx/.
+const SEA_DIR := "res://games/wolf_pack/sfx/"
+const SEA_FAR := -0.6        # terrain.coast_at this far inland: the surf is just heard (about 250 m)
+const GULL_CRIES := ["gull_1", "gull_2", "gull_3"]
+var _sea_snd: AudioStreamPlayer      # the surf, louder toward the waterline
+var _marsh_snd: AudioStreamPlayer    # reeds and lapping water, in the salt marsh
+var _sea_streams := {}
+var _gull_cry_t := 5.0
+var _gull_last := -1
+var _seal_cry_t := 3.0
 var hunger_t: float = 0.0             # seconds the hunger paws still show
 var _hunger_seen: float = -1.0
 var _chase_id: int = -1               # the fleeing animal nearest the hero: the one whose stamina shows
@@ -1242,6 +1256,7 @@ func _begin(fresh: bool = true) -> void:
 	if is_instance_valid(_bed):
 		_bed.queue_free()
 	_bed = SoundLib.loop(self, "wolf/howl_pack_medium", -22.0)
+	_shore_stats()
 	chunks.clear()
 	_build_terrain()
 	if USE_3D:
@@ -1701,7 +1716,10 @@ func _goal_text() -> Array:
 	var out: Array = []
 	var od: Dictionary = engine.current_order()
 	if od.has("text"):
-		out.append(tr(od.text))
+		# out.append(tr(od.text))
+		# 2026-12-28: a stage that asks for several of a thing shows how many are done ("... (2/3)").
+		var pg: Array = engine.order_progress() if engine.has_method("order_progress") else []
+		out.append(tr(od.text) + ((" (%d/%d)" % [int(pg[0]), int(pg[1])]) if pg.size() == 2 else ""))
 		_den_goal(out)
 		return out
 	if engine.free:
@@ -1944,7 +1962,12 @@ func _handle(evs: Array) -> void:
 				_howl_rings()
 				_save_game()
 			"gate":
-				_show_banner(tr("A ridge bars the way. Find the pass and mark it."), 3.0)
+				# _show_banner(tr("A ridge bars the way. Find the pass and mark it."), 3.0)
+				# 2026-12-29: the Far Isles lie behind open water, not a ridge; the land brings its own words.
+				if e.size() > 2 and str(e[2]) != "":
+					_show_banner(tr(str(e[2])), 3.4)
+				else:
+					_show_banner(tr("A ridge bars the way. Find the pass and mark it."), 3.0)
 			"drink":
 				SoundLib.play(self, "impact/footstep_grass", -12.0)
 				_ring(e[1], Color(0.7, 0.88, 1.0, 0.6), 70.0, 0.8)
@@ -1979,6 +2002,7 @@ func _handle(evs: Array) -> void:
 				SoundLib.play(self, "reward/accomplished", -6.0)
 				if info:
 					info.high("Things found", engine.finds_got())
+				_shore_stats()
 				_save_game()
 			"berries":
 				_burst(e[1], 8, Color("e0557a"), 110.0, 0.5, 7.0, 4.0)
@@ -2103,6 +2127,8 @@ func _handle(evs: Array) -> void:
 					info.high("Places found", engine.places_found())
 					if str(e[3]) == "peak":
 						info.high("Skyfang climbed", 1)
+					if str(e[3]) == "lighthouse":
+						_shore_stats()
 				if str(setup.get("kind", "")) == "world":
 					_save_game()
 			# The big land's places (2026-12-16, third round).
@@ -2133,6 +2159,15 @@ func _handle(evs: Array) -> void:
 					info.add("Secrets found")
 			"spring":
 				_show_banner(tr("Cold, clear spring water. You drink deep."), 2.0)
+			"salt":
+				_show_banner(tr("Salt! A wolf cannot drink the sea. Find a pool, a creek or a spring."), 3.0)
+			"tide":
+				# 2026-12-29: said only to a wolf that is on the shore.
+				if sea_near(engine.hero.p) > 0.05:
+					if str(e[1]) == "low":
+						_show_banner(tr("Low tide: the sea has drawn back and the sand bar lies dry."), 3.4)
+					else:
+						_show_banner(tr("High tide: the sea is up the beach. The seals are swimming."), 3.4)
 			"plant":
 				_show_banner(tr("%s: bitter, but your wounds feel better.") % tr(str(e[1])), 2.6)
 				SoundLib.play(self, "impact/soft_medium", -8.0)
@@ -3576,9 +3611,18 @@ func _map_tap(at: Vector2) -> void:
 	if str(setup.get("kind", "")) == "world":
 		_save_game()
 
+## "Pass to the <land>". A land whose English name brings its own "The" (The Snowpeaks, The Far Isles) is not
+## given a second one (2026-12-29; it read "Pass to the The Snowpeaks").
+func _pass_label(land: String) -> String:
+	var s: String = tr(land)
+	if s.left(4).to_lower() == "the " and tr("Pass to the %s") == "Pass to the %s":
+		s = s.substr(4)
+	return tr("Pass to the %s") % s
+
 func _place_name(pl: Dictionary) -> String:
 	if str(pl.kind) == "pass":
-		return tr("Pass to the %s") % tr(str(pl.name))
+		# return tr("Pass to the %s") % tr(str(pl.name))
+		return _pass_label(str(pl.name))
 	return tr(str(pl.name))
 
 ## Which way the view looks: 0 = north, turning clockwise (east = a quarter turn).
@@ -3661,6 +3705,33 @@ func _place_icon(c: CanvasItem, kind: String, at: Vector2, r: float, col: Color)
 			for k in 2:
 				var ox: float = (k - 0.5) * r * 0.9
 				c.draw_colored_polygon(PackedVector2Array([at + Vector2(ox - r * 0.45, -r * 0.6), at + Vector2(ox + r * 0.45, 0), at + Vector2(ox - r * 0.45, r * 0.6)]), col)
+		# The Saltwind Shore (2026-12-28): a tower with its light, a hull with a mast, a little house.
+		"lighthouse":
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.45, r), at + Vector2(-r * 0.25, -r * 0.45), at + Vector2(r * 0.25, -r * 0.45), at + Vector2(r * 0.45, r)]), col)
+			c.draw_rect(Rect2(at + Vector2(-r * 0.35, -r), Vector2(r * 0.7, r * 0.4)), col)
+			c.draw_line(at + Vector2(r * 0.5, -r * 0.8), at + Vector2(r * 1.2, -r * 1.05), col, maxf(1.5, r * 0.18))
+			c.draw_line(at + Vector2(-r * 0.5, -r * 0.8), at + Vector2(-r * 1.2, -r * 1.05), col, maxf(1.5, r * 0.18))
+		"wreck":
+			c.draw_arc(at + Vector2(0, -r * 0.1), r, 0.15, PI - 0.15, 10, col, maxf(2.0, r * 0.3), false)
+			c.draw_line(at + Vector2(-r * 0.1, r * 0.8), at + Vector2(r * 0.3, -r), col, maxf(2.0, r * 0.22))
+			c.draw_line(at + Vector2(r * 0.25, -r * 0.7), at + Vector2(r * 0.85, -r * 0.3), col, maxf(1.5, r * 0.18))
+		# The Far Isles (2026-12-29): a tower stump with its fire, a gable with a cross, a spine with its ribs.
+		"beacon":
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.7, r), at + Vector2(-r * 0.5, -r * 0.1), at + Vector2(r * 0.5, -r * 0.1), at + Vector2(r * 0.7, r)]), col)
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.4, -r * 0.25), at + Vector2(0, -r * 1.2), at + Vector2(r * 0.4, -r * 0.25)]), col)
+		"hermitage":
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.8, r), at + Vector2(-r * 0.8, r * 0.1), at + Vector2(0, -r * 0.55), at + Vector2(r * 0.8, r * 0.1), at + Vector2(r * 0.8, r)]), col)
+			c.draw_line(at + Vector2(0, -r * 0.55), at + Vector2(0, -r * 1.3), col, maxf(1.5, r * 0.2))
+			c.draw_line(at + Vector2(-r * 0.3, -r), at + Vector2(r * 0.3, -r), col, maxf(1.5, r * 0.2))
+		"whale":
+			c.draw_line(at + Vector2(-r, -r * 0.3), at + Vector2(r, -r * 0.3), col, maxf(2.0, r * 0.28))
+			for k in 4:
+				var wx: float = -r * 0.7 + r * 0.42 * float(k)
+				c.draw_line(at + Vector2(wx, -r * 0.3), at + Vector2(wx - r * 0.12, r * (0.9 - 0.15 * absf(float(k) - 1.5))), col, maxf(1.5, r * 0.16))
+			c.draw_rect(Rect2(at + Vector2(r * 0.7, -r * 0.6), Vector2(r * 0.5, r * 0.6)), col)
+		"hut":
+			c.draw_rect(Rect2(at + Vector2(-r * 0.7, -r * 0.1), Vector2(r * 1.4, r * 0.9)), col)
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r, -r * 0.1), at + Vector2(0, -r), at + Vector2(r, -r * 0.1)]), col)
 		"hcamp", "camp":
 			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r, r * 0.8), at + Vector2(0, -r), at + Vector2(r, r * 0.8)]), col)
 			c.draw_line(at + Vector2(0, -r * 0.1), at + Vector2(0, r * 0.8), Color(0, 0, 0, 0.6 * col.a), maxf(1.5, r * 0.2))
@@ -4191,7 +4262,8 @@ func _draw_world_marks(c: CanvasItem) -> void:
 		if sp.x > -9000.0 and whole.has_point(sp):
 			var pl: float = 1.0 + 0.1 * sin(engine.time * 4.0)
 			c.draw_arc(sp, 20.0 * pl, 0.0, TAU, 24, Color(1.0, 0.85, 0.45, 0.9), 3.0, true)
-			var lab := tr("Pass to the %s") % tr(str(rg.name))
+			# var lab := tr("Pass to the %s") % tr(str(rg.name))
+			var lab := _pass_label(str(rg.name))
 			c.draw_string_outline(font, sp + Vector2(-130, -30), lab, HORIZONTAL_ALIGNMENT_CENTER, 260, 17, 6, Color(0.02, 0.04, 0.1, 0.85))
 			c.draw_string(font, sp + Vector2(-130, -30), lab, HORIZONTAL_ALIGNMENT_CENTER, 260, 17, Color(1.0, 0.9, 0.6))
 	for fs in engine.fish:
@@ -4494,6 +4566,29 @@ func _go_home() -> void:
 func _kinds_stat() -> void:
 	if info and engine.free:
 		info.high("Kinds of prey caught", engine.kills_by.size())
+	_shore_stats()
+
+## The Saltwind Shore's badges (2026-12-28): counted from the land itself, so a wolf that reached the lighthouse or
+## picked up shells before these badges existed gets them the next time the land loads.
+func _shore_stats() -> void:
+	if not info or engine == null or not engine.free:
+		return
+	var rg: Dictionary = engine.region("shore")
+	if rg.is_empty():
+		return
+	var got := 0
+	for fd in engine.finds:
+		if fd.got and (rg.rect as Rect2).has_point(fd.p):
+			got += 1
+	if got > 0:
+		info.high("Shore things found", got)
+	var moose: int = int(engine.kills_by.get("moose", 0))
+	if moose > 0:
+		info.high("Moose caught", moose)
+	for pl in engine.places:
+		if str(pl.kind) == "lighthouse" and bool(pl.found):
+			info.high("Lighthouse reached", 1)
+			break
 
 func _save_game() -> void:
 	if not started or engine.is_over() or setup.is_empty():
@@ -4666,6 +4761,7 @@ func _update_fx(delta: float, h: Dictionary) -> void:
 			motes.append([Vector2(randf() * size.x, randf() * size.y), Vector2(randf_range(18, 40), randf_range(6, 18)), randf() * TAU, i % 3 == 0])
 	_update_snow(delta)
 	_update_rain_sound()
+	_update_sea_sound(delta, h)
 	for m in motes:
 		m[2] += delta
 		m[0] += (m[1] + Vector2(sin(m[2] * 1.3) * 14.0, cos(m[2] * 0.9) * 6.0)) * delta
@@ -4680,6 +4776,111 @@ func _update_rain_sound() -> void:
 	elif not want and _rain_snd != null:
 		_rain_snd.queue_free()
 		_rain_snd = null
+
+## One of the game's own sea sounds (null where an older pack has none).
+func _sea_stream(sname: String, looped: bool) -> AudioStream:
+	if _sea_streams.has(sname):
+		return _sea_streams[sname]
+	var s: AudioStream = null
+	var path: String = SEA_DIR + sname + ".ogg"
+	if ResourceLoader.exists(path):
+		s = load(path)
+		if looped and s is AudioStreamOggVorbis:
+			s = s.duplicate()
+			s.loop = true
+	_sea_streams[sname] = s
+	return s
+
+## A loop of the sea's that follows `want_db` (null = silent: the player goes).
+func _sea_loop(player: AudioStreamPlayer, sname: String, want_db, delta: float) -> AudioStreamPlayer:
+	if want_db == null:
+		if player != null:
+			player.volume_db = move_toward(player.volume_db, -60.0, delta * 30.0)
+			if player.volume_db <= -59.0:
+				player.queue_free()
+				return null
+		return player
+	if player == null:
+		var s := _sea_stream(sname, true)
+		if s == null:
+			return null
+		player = AudioStreamPlayer.new()
+		player.bus = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
+		player.stream = s
+		player.volume_db = -60.0
+		add_child(player)
+		player.play(randf() * s.get_length())
+	player.volume_db = move_toward(player.volume_db, float(want_db), delta * 24.0)
+	return player
+
+## Polish 2026-12-29 (the Far Isles' Drowned Road): a wolf out on sand that the sea covers at the mean tide (a sand
+## bar) is told, once each tide, when the water turns and starts to come in under it.
+var _tide_was := 0.0
+var _tide_warned := false
+var _tide_watch_t := 0.0
+func _tide_watch(delta: float, h: Dictionary) -> void:
+	_tide_watch_t -= delta
+	if _tide_watch_t > 0.0:
+		return
+	_tide_watch_t = 1.0
+	var t = engine.terrain
+	if t == null or not ("tide_on" in t) or not bool(t.tide_on):
+		return
+	var now: float = t.tide
+	var rising: bool = now > _tide_was + 0.0004
+	if now < _tide_was - 0.0004:
+		_tide_warned = false
+	_tide_was = now
+	if rising and not _tide_warned and now > -0.8 and now < 0.1:
+		var w0: float = t.water0_at(h.p)
+		if w0 > 0.05 and w0 <= 0.25 and bool(t.tidal(h.p)) and float(t.water_at(h.p)) < 0.12:
+			_tide_warned = true
+			_show_banner(tr("The tide has turned. This sand will be under water soon."), 3.6)
+
+## How loud the surf is at a spot, 0..1: full at the waterline and out on the water, gone about 250 m inland
+## (and anywhere north of the shore). Tests read it.
+func sea_near(p: Vector2) -> float:
+	var t = engine.terrain
+	if t == null or not ("shore_rows" in t) or int(t.shore_rows) <= 0:
+		return 0.0
+	return smoothstep(SEA_FAR, -0.02, float(t.coast_at(p)))
+
+## The Saltwind Shore's sounds: the surf by the distance to the waterline, reeds and lapping water in the salt
+## marsh, gulls crying while the flock is up, and a seal's bark when one is close. All at the "game" volume.
+func _update_sea_sound(delta: float, h: Dictionary) -> void:
+	_tide_watch(delta, h)
+	var extra = 0.0
+	var settings = get_node_or_null("/root/Settings")
+	if settings and settings.has_method("group_db"):
+		extra = settings.group_db("game")      # null: the player turned game sounds off
+	var near: float = sea_near(h.p) if engine.wild != null and extra != null else 0.0
+	var salt: float = 0.0
+	if near > 0.0 and not bool(engine.terrain.is_sea(h.p)):
+		salt = float(engine.terrain.salt_at(h.p))
+	_sea_snd = _sea_loop(_sea_snd, "surf", (lerpf(-34.0, -9.0, sqrt(near)) + float(extra)) if near > 0.01 else null, delta)
+	_marsh_snd = _sea_loop(_marsh_snd, "marsh", (lerpf(-30.0, -15.0, salt) + float(extra)) if salt > 0.25 else null, delta)
+	if near <= 0.01:
+		return
+	var sfx = get_node_or_null("/root/Sfx")
+	if sfx == null or not sfx.has_method("play_stream"):
+		return
+	# Gulls cry while the flock wheels over the waterline (wolf_pack_wild3d.gd, by day).
+	var w3 = world.wild3d if world != null and "wild3d" in world else null
+	if w3 != null and "_gull_on" in w3 and float(w3._gull_on) > 0.5:
+		_gull_cry_t -= delta
+		if _gull_cry_t <= 0.0:
+			_gull_cry_t = randf_range(6.0, 15.0)
+			var take: int = (_gull_last + 1 + randi() % 2) % 3     # never the same cry twice running
+			_gull_last = take
+			sfx.play_stream(_sea_stream(str(GULL_CRIES[take]), false), lerpf(-24.0, -13.0, near), randf_range(0.94, 1.06), "game")
+	# A seal that sees the wolf near barks.
+	_seal_cry_t -= delta
+	if _seal_cry_t <= 0.0:
+		_seal_cry_t = randf_range(4.0, 9.0)
+		for a in engine.herd:
+			if str(a.sp) == "seal" and bool(a.alive) and (a.p as Vector2).distance_to(h.p) < 1400.0:
+				sfx.play_stream(_sea_stream("seal_bark", false), -12.0, randf_range(0.9, 1.08), "game")
+				break
 
 ## Snowfall in screen space, two layers (near flakes big and fast, far ones small and slow).
 ## Camera motion drags the flakes the other way, so the snow stays in the world.

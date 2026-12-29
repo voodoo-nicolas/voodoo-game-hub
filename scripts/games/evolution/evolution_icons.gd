@@ -256,3 +256,72 @@ static func ability(ci: CanvasItem, id: String, c: Vector2, a: float, k: float =
 			Art.arc(ci, c, 16.0 * k, 0.0, PI, 16, white, 3.0 * k, true)
 			Art.disc(ci, c, 5.0 * k, white)
 			ci.draw_line(c + Vector2(-16, 14) * k, c + Vector2(16, -14) * k, Color(1, 0.4, 0.4, a), 3.0 * k, true)
+
+# ---------- mission signs (owner 2026-12-29: "add some silhouette or something, so the players know what they are
+# looking for, for all missions") ----------
+# A mission about one kind of animal shows the animal itself (evolution_game.gd `_draw_mission_pic`); the others
+# get one of these, drawn around the origin inside about 18 units like the tree icons.
+
+const MISSION_SIGNS := ["move", "mystery", "pearl", "surface", "dive", "grow", "tail", "eye", "feast"]
+
+static func mission(ci: CanvasItem, sign_id: String, t: float, a: float = 1.0) -> void:
+	var white := Color(0.92, 0.97, 1.0, a)
+	var gold := Color(1.0, 0.83, 0.47, a)
+	var water := Color(0.55, 0.85, 1.0, a)
+	match sign_id:
+		"move":         # your cell with arrows to all four sides
+			Art.disc(ci, Vector2.ZERO, 5.5, Color(0.6, 0.95, 0.7, a))
+			for k in 4:
+				var d := Vector2.RIGHT.rotated(float(k) * PI * 0.5)
+				var push := 1.5 * sin(t * 3.0)
+				_arrow(ci, d * (8.0 + push), d * (13.0 + push), white, 2.5)
+		"mystery":      # a dark shape with a question mark: go and look
+			Art.disc(ci, Vector2.ZERO, 12.0, Color(0.02, 0.04, 0.08, a))
+			Art.arc(ci, Vector2.ZERO, 12.0, 0.0, TAU, 20, Color(gold, a * (0.6 + 0.4 * sin(t * 3.0))), 2.0, true)
+			Art.arc(ci, Vector2(0.0, -3.5), 4.2, -PI * 0.95, PI * 0.45, 10, gold, 2.6, true)
+			_line(ci, Vector2(2.4, -0.6), Vector2(0.0, 2.4), gold, 2.6)
+			Art.disc(ci, Vector2(0.0, 6.6), 1.7, gold)
+		"pearl":        # a deep pearl with its glow
+			Art.soft(ci, Vector2.ZERO, Vector2(17.0, 17.0), Color(0.6, 0.95, 1.0, a * (0.4 + 0.15 * sin(t * 2.5))))
+			Art.disc(ci, Vector2.ZERO, 7.0, Color(0.85, 0.97, 1.0, a))
+			Art.disc(ci, Vector2(-2.2, -2.4), 2.2, Color(1, 1, 1, a))
+		"surface":      # the waves on top and an arrow up to them
+			_wave(ci, Vector2(-14.0, -11.0), Vector2(14.0, -11.0), 2.2, 2.0, water, 2.6)
+			_arrow(ci, Vector2(0.0, 12.0 - sin(t * 3.0) * 1.5), Vector2(0.0, -3.0 - sin(t * 3.0) * 1.5), white, 3.0)
+		"dive":         # the waves on top and an arrow down into the dark
+			_wave(ci, Vector2(-14.0, -13.0), Vector2(14.0, -13.0), 2.0, 2.0, water, 2.2)
+			Art.soft(ci, Vector2(0.0, 10.0), Vector2(15.0, 8.0), Color(0.0, 0.02, 0.1, a * 0.9))
+			_arrow(ci, Vector2(0.0, -7.0 + sin(t * 3.0) * 1.5), Vector2(0.0, 8.0 + sin(t * 3.0) * 1.5), white, 3.0)
+		"grow":         # a small you, an arrow, a big you
+			var green := Color(0.6, 0.95, 0.7, a)
+			Art.disc(ci, Vector2(-11.0, 5.0), 3.0, green)
+			_arrow(ci, Vector2(-6.5, 3.0), Vector2(-2.0, 0.5), white, 2.2)
+			Art.disc(ci, Vector2(7.0, -1.0), 8.0 + 0.6 * sin(t * 3.0), green)
+			Art.disc(ci, Vector2(10.0, -3.0), 1.6, Color(0.05, 0.07, 0.12, a))
+		"tail", "eye":  # a strand of DNA, and what it brings: a tail or an eye
+			var pa := PackedVector2Array()
+			var pb := PackedVector2Array()
+			for i in 13:
+				var f := float(i) / 12.0
+				var x := lerpf(-14.0, 2.0, f)
+				var sw := sin(f * TAU * 1.25 + t * 2.0) * 5.0
+				pa.append(Vector2(x, sw - 3.0 + x * 0.4))
+				pb.append(Vector2(x, -sw - 3.0 + x * 0.4))
+				if i % 3 == 1:
+					_line(ci, pa[i], pb[i], Color(white, a * 0.6), 1.5)
+			Art.strip(ci, pa, gold, 2.4, true)
+			Art.strip(ci, pb, water, 2.4, true)
+			if sign_id == "eye":
+				_eye(ci, Vector2(10.0, 6.0), 5.5, white)
+			else:
+				Art.disc(ci, Vector2(12.0, 5.0), 3.6, Color(1.0, 0.7, 0.35, a))
+				_wave(ci, Vector2(9.0, 5.0), Vector2(-1.0, 9.0), 1.8 * sin(t * 6.0) + 0.6, 1.0, Color(1.0, 0.7, 0.35, a), 2.0)
+		_:              # "feast": a mouth open on a row of prey
+			var open := 0.55 + 0.35 * sin(t * 5.0)
+			var mouth := PackedVector2Array([Vector2(-6.0, 0.0)])
+			for i in 15:
+				mouth.append(Vector2(-6.0, 0.0) + Vector2.from_angle(open + (TAU - 2.0 * open) * float(i) / 14.0) * 9.0)
+			ci.draw_colored_polygon(mouth, Color(0.6, 0.95, 0.7, a))
+			Art.disc(ci, Vector2(-7.5, -4.5), 1.5, Color(0.05, 0.07, 0.12, a))
+			for k in 3:
+				Art.disc(ci, Vector2(4.0 + float(k) * 5.0 - fposmod(t * 6.0, 5.0), 0.0), 2.0, Color(gold, a * (1.0 if k < 2 else 1.0 - fposmod(t * 6.0, 5.0) / 5.0)))

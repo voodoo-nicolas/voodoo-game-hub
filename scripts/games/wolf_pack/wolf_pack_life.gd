@@ -23,7 +23,8 @@ extends RefCounted
 const Data = preload("res://scripts/games/wolf_pack/wolf_pack_data.gd")
 
 const VERSION := 2
-const LANDS := ["valley", "west", "north", "east", "south"]
+# const LANDS := ["valley", "west", "north", "east", "south"]
+const LANDS := ["valley", "west", "north", "east", "south", "shore"]   # the Saltwind Shore, 2026-12-28
 
 # ---- herds ----
 const TICK := 1.0                  # seconds between herd decisions
@@ -71,7 +72,7 @@ const REMARK_UNDER := 0.8
 const HOLD_KEEP := 0.5             # a land with this much of its marks fresh is held
 const HOLD_LOSE := 0.3
 const RAID_SECS := 75.0            # raiders left alone at the den this long take what they came for
-const PACK_NAMES := {"west": "Westwood Pack", "east": "Greymanes", "north": "Frostfang Pack", "south": "Millbrook Strays", "valley": "Blackfur Pack"}
+const PACK_NAMES := {"west": "Westwood Pack", "east": "Greymanes", "north": "Frostfang Pack", "south": "Millbrook Strays", "valley": "Blackfur Pack", "shore": "Saltfang Pack"}
 
 var e                              # the engine
 var story_n: int = 0               # Sable's tasks done (the game sets it)
@@ -111,6 +112,7 @@ var elder := false
 func setup(engine, map_d: Dictionary) -> void:
 	e = engine
 	herds.clear()
+	_sea_spots.clear()
 	for i in e.herd.size():
 		var a: Dictionary = e.herd[i]
 		var g: int = int(a.g)
@@ -262,6 +264,22 @@ func storm() -> bool:
 func moving(g: int) -> bool:
 	return herds.has(g) and not bool(herds[g].fixed) and str(herds[g].state) != "graze"
 
+## Where a seal herd swims: out from its beach to where the sea is deep at any tide, and a little further.
+var _sea_spots := {}
+func _sea_spot(g: int, from: Vector2) -> Vector2:
+	if _sea_spots.has(g):
+		return _sea_spots[g]
+	var q := from
+	var t = e.terrain
+	for i in 14:
+		var dir: Vector2 = t.seaward(q)
+		q = e._clamp(q + dir * 220.0)
+		if float(t.water0_at(q)) > 0.85:
+			q = e._clamp(q + dir * 260.0)
+			break
+	_sea_spots[g] = q
+	return q
+
 func _herds_tick(dt: float) -> void:
 	var st_all := "graze"
 	if storm():
@@ -278,9 +296,15 @@ func _herds_tick(dt: float) -> void:
 			st = "graze"
 		if st == "drink" and not bool(h.has_water):
 			st = "graze"
+		# Seals keep the tide's hours, not the herds' (2026-12-29): in the sea at high water, out on the sand at low.
+		var seals: bool = bool((Data.SPECIES[h.sp] as Dictionary).get("sea", false)) and e.terrain != null and bool(e.terrain.get("tide_on"))
+		if seals:
+			st = "swim" if float(e.tide) > 0.1 else "graze"
 		h.state = st
 		var goal: Vector2 = h.range
-		if st == "drink":
+		if st == "swim":
+			goal = _sea_spot(int(g), h.range)
+		elif st == "drink":
 			goal = h.water
 		elif st == "cover":
 			goal = h.cover
@@ -291,8 +315,9 @@ func _herds_tick(dt: float) -> void:
 				var q: Vector2 = (h.range as Vector2) + Vector2.RIGHT.rotated(fmod(float(k) * 2.399, TAU)) * GRAZE_R
 				h.goal = e.terrain.dry_spot(e._clamp(q)) if e.terrain != null else q
 			goal = h.goal
-		if not e.is_night() or st == "cover":
-			h.home = (h.home as Vector2).move_toward(goal, HERD_WALK * dt)
+		# if not e.is_night() or st == "cover":
+		if not e.is_night() or st == "cover" or seals:
+			h.home = (h.home as Vector2).move_toward(goal, HERD_WALK * dt * (2.0 if seals else 1.0))
 	for a in e.herd:
 		var g2: int = int(a.g)
 		if herds.has(g2) and not bool(herds[g2].fixed):
@@ -538,7 +563,9 @@ func _pups_step(delta: float) -> void:
 			b.face = (b.v as Vector2).normalized()
 
 func den_ready() -> bool:
-	return story_n >= Data.WORLD_TASKS.size()
+	# return story_n >= Data.WORLD_TASKS.size()
+	# 2026-12-28: Sable has more tasks now; the pups still come after the first ten (Data.STORY_TASKS).
+	return story_n >= Data.STORY_TASKS
 
 func _dawn_den(ev: Array) -> void:
 	# What the pack brings in by itself: more where the valley's herds are doing well.

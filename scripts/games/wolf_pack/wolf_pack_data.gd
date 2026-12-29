@@ -110,13 +110,40 @@ const SPECIES := {
 		"hold_weak": 3.5, "hold": 5.0, "kick": 16.0, "alert": 260.0, "herd": true, "farm": true},
 	"chicken": {"name": "Hen", "speed": 380.0, "stam": 20.0, "stam_weak": 12.0, "hp": 5.0, "hp_weak": 4.0,
 		"hold_weak": 0.2, "hold": 0.2, "kick": 0.0, "alert": 200.0, "herd": false, "small": true, "food": 8.0, "flies": true, "farm": true},
+	# 2026-12-28, the Saltwind Shore: the moose of the salt marsh is the biggest animal in Stonewater and turns on a
+	# wolf like a boar does (a whole pack's work); seals haul out on the beach, slow on land but watchful; shore crabs
+	# are a mouthful for a wolf that is quick.
+	# 2026-12-29 (owner: "add swimming animals and a tide"): "swims" = its speed in water against its speed on land
+	# (every other animal, and a wolf, is slowed by deep water). A moose crosses a pool as fast as it runs; a seal is
+	# clumsy on the sand and twice as fast in the sea. "sea" = it makes for the sea when it is frightened, and its
+	# herd swims at high water and hauls out on the sand at low water (wolf_pack_life.gd).
+	# "moose": {"name": "Moose", "speed": 410.0, "stam": 240.0, "stam_weak": 120.0, "hp": 260.0, "hp_weak": 160.0,
+	#	"hold_weak": 6.5, "hold": 10.0, "kick": 32.0, "alert": 420.0, "herd": false, "fights": true},
+	# "seal": {"name": "Seal", "speed": 270.0, "stam": 70.0, "stam_weak": 40.0, "hp": 70.0, "hp_weak": 45.0,
+	#	"hold_weak": 2.0, "hold": 3.2, "kick": 6.0, "alert": 520.0, "herd": true},
+	"moose": {"name": "Moose", "speed": 410.0, "stam": 240.0, "stam_weak": 120.0, "hp": 260.0, "hp_weak": 160.0,
+		"hold_weak": 6.5, "hold": 10.0, "kick": 32.0, "alert": 420.0, "herd": false, "fights": true, "swims": 1.0},
+	"seal": {"name": "Seal", "speed": 270.0, "stam": 70.0, "stam_weak": 40.0, "hp": 70.0, "hp_weak": 45.0,
+		"hold_weak": 2.0, "hold": 3.2, "kick": 6.0, "alert": 520.0, "herd": true, "swims": 2.0, "sea": true},
+	"crab": {"name": "Shore Crab", "speed": 300.0, "stam": 26.0, "stam_weak": 16.0, "hp": 5.0, "hp_weak": 4.0,
+		"hold_weak": 0.2, "hold": 0.2, "kick": 0.0, "alert": 210.0, "herd": false, "small": true, "food": 9.0},
+	# 2026-12-29, the Far Isles (owner: "make more items"): goats gone wild on the big island, quick and wary, lighter
+	# than a deer; walruses on the skerries, slow on the rock, twice as fast in the sea, and they turn their tusks on
+	# a wolf (a pack's work, like a musk ox); puffins by their burrows, a mouthful that flies off.
+	"goat": {"name": "Wild Goat", "speed": 480.0, "stam": 110.0, "stam_weak": 55.0, "hp": 55.0, "hp_weak": 35.0,
+		"hold_weak": 1.8, "hold": 2.8, "kick": 9.0, "alert": 560.0, "herd": true},
+	"walrus": {"name": "Walrus", "speed": 230.0, "stam": 150.0, "stam_weak": 80.0, "hp": 240.0, "hp_weak": 150.0,
+		"hold_weak": 6.0, "hold": 9.0, "kick": 30.0, "alert": 380.0, "herd": true, "fights": true, "swims": 2.2, "sea": true},
+	"puffin": {"name": "Puffin", "speed": 520.0, "stam": 22.0, "stam_weak": 13.0, "hp": 5.0, "hp_weak": 4.0,
+		"hold_weak": 0.2, "hold": 0.2, "kick": 0.0, "alert": 230.0, "herd": false, "small": true, "food": 8.0, "flies": true},
 }
 
 ## When each kind is up and about (2026-12-16, owner: "same with the other wildlife, according to their sleep cycles"):
 ## "day" = up by day, asleep at night; "dusk" = busiest at dawn and dusk, bedded down at midday and in the deep night
 ## (deer, elk, rabbits, boar); "night" = up at night. A resting animal hardly moves and notices less.
 const ACTIVE := {"deer": "dusk", "elk": "dusk", "rabbit": "dusk", "hare": "dusk", "boar": "dusk", "bison": "day", "horse": "day",
-	"grouse": "day", "caribou": "day", "muskox": "day", "sheep": "day", "cow": "day", "chicken": "day"}
+	"grouse": "day", "caribou": "day", "muskox": "day", "sheep": "day", "cow": "day", "chicken": "day",
+	"moose": "dusk", "seal": "day", "crab": "day", "goat": "day", "walrus": "day", "puffin": "day"}
 
 ## 0..1: how awake an animal of this kind is at clock c (0 = sunrise, NIGHT_FROM 0.66 .. NIGHT_TO 0.95 = night).
 static func activity(sp: String, c: float) -> float:
@@ -179,8 +206,15 @@ const MAPS := {
 	# w 8192 / h 7168 until 2026-12-16 (second round): the Greymane Steppe (east, 3584) and Millbrook (south, 2560) added.
 	# "grow" 1.25 until 2026-12-16 (third round, owner: "the map needs to be DOUBLE the size. MUCH MUCH BIGGER... really
 	# stretch out the map"): 2.5, twice as wide and twice as long (four times the land); everything spreads out with it.
-	"home": {"name": "Stonewater", "w": 11776, "h": 9728, "seed": 77, "type": "hills", "grow": 2.5, "north": 2560, "poi": true,
-		"east": 3584, "south": 2560,
+	# "h" 9728 until 2026-12-28 (owner: "make the map bigger"): the Saltwind Shore, 3072 more under Millbrook and the
+	# steppe, the whole width (salt marsh, dunes, beach, the sea with two islands). Nothing old moves: it grows down.
+	# "h" 12800 until 2026-12-29 (owner: "make the map bigger"): the Far Isles, 3072 more of open sea under the shore
+	# ("far"): one big wooded island, a hermit's isle, a bird cliff, skerries and sea stacks, joined by sand bars that
+	# only a low tide uncovers. Again nothing old moves.
+	# "home": {"name": "Stonewater", "w": 11776, "h": 12800, "seed": 77, "type": "hills", "grow": 2.5, "north": 2560, "poi": true,
+	#	"east": 3584, "south": 2560, "shore": 3072,
+	"home": {"name": "Stonewater", "w": 11776, "h": 15872, "seed": 77, "type": "hills", "grow": 2.5, "north": 2560, "poi": true,
+		"east": 3584, "south": 2560, "shore": 3072, "far": 3072,
 		"den": Vector2(5200, 5060), "landmark": Vector2(4600, 4460),
 		"herds": [{"at": Vector2(6800, 4060), "n": 5, "sp": "deer", "weak": 2}, {"at": Vector2(5600, 5510), "n": 3, "sp": "rabbit", "weak": 1},
 			{"at": Vector2(4750, 5310), "n": 3, "sp": "rabbit", "weak": 1}, {"at": Vector2(6200, 4310), "n": 3, "sp": "rabbit", "weak": 1},
@@ -215,7 +249,50 @@ const MAPS := {
 		"regions": [{"id": "west", "name": "Westwood", "rect": Rect2(0, 2560, 2900, 4608), "pass": Vector2(3020, 4960)},
 			{"id": "north", "name": "The Snowpeaks", "rect": Rect2(0, 0, 8192, 2330), "pass": Vector2(5080, 2520)},
 			{"id": "east", "name": "Greymane Steppe", "rect": Rect2(8560, 0, 3216, 9728), "pass": Vector2(8250, 4634)},
-			{"id": "south", "name": "Millbrook", "rect": Rect2(0, 7420, 8192, 2308), "pass": Vector2(4096, 7180)}],
+			{"id": "south", "name": "Millbrook", "rect": Rect2(0, 7420, 8192, 2308), "pass": Vector2(4096, 7180)},
+			{"id": "shore", "name": "Saltwind Shore", "rect": Rect2(0, 9890, 11776, 2910), "pass": Vector2(6900, 9812)},
+			# The Far Isles (2026-12-29): the open sea south of the shore. Its "pass" is the Sea Mark, an old post on the
+			# tip of the lighthouse's headland; "gate" = what a wolf is told when it swims out before marking it.
+			{"id": "isles", "name": "The Far Isles", "rect": Rect2(0, 12800, 11776, 3072), "pass": Vector2(9200, 12360),
+				"gate": "The open sea. Mark the Sea Mark on the lighthouse's headland first."}],
+		# The Far Isles (2026-12-29, owner: "make the map bigger"). isles: {c, r = half width and half depth, top = how
+		# high it stands (in height units, 16 m each), kind}. Kinds: wood (turf, heather, pines in the lee), heath (low
+		# and windy), cliff (a flat-topped bird island with steep sides), rock (a low skerry), sand (a cay that is all
+		# beach), stack (a sea stack: sheer, no wolf climbs it). bars: sand bars that are dry only round low water (the
+		# Drowned Road: Hermit's Isle - Whalebone Cay - Stormwatch). flat: level ground {c, lift = its height over the
+		# tide line}. Every island keeps well clear of the shore's last row, so the shore is not touched.
+		"far_land": {
+			"isles": [{"id": "storm", "c": Vector2(6100, 14350), "r": Vector2(1750, 880), "top": 1.0, "kind": "wood"},
+				{"id": "hermit", "c": Vector2(1900, 14850), "r": Vector2(820, 560), "top": 0.5, "kind": "heath"},
+				{"id": "gull", "c": Vector2(10300, 15000), "r": Vector2(720, 520), "top": 0.8, "kind": "cliff"},
+				{"id": "seal", "c": Vector2(2700, 13700), "r": Vector2(520, 340), "top": 0.07, "kind": "rock"},
+				{"id": "cay", "c": Vector2(3950, 15380), "r": Vector2(620, 240), "top": 0.025, "kind": "sand"},
+				{"id": "otter", "c": Vector2(7900, 13250), "r": Vector2(260, 200), "top": 0.1, "kind": "rock"},
+				{"id": "mid", "c": Vector2(4500, 13300), "r": Vector2(220, 180), "top": 0.06, "kind": "rock"},
+				{"id": "east", "c": Vector2(11200, 13700), "r": Vector2(240, 200), "top": 0.1, "kind": "rock"},
+				{"id": "tooth1", "c": Vector2(9450, 13650), "r": Vector2(170, 170), "top": 1.5, "kind": "stack"},
+				{"id": "tooth2", "c": Vector2(9820, 13900), "r": Vector2(130, 130), "top": 1.15, "kind": "stack"},
+				{"id": "tooth3", "c": Vector2(9250, 14000), "r": Vector2(115, 115), "top": 0.85, "kind": "stack"},
+				{"id": "tooth4", "c": Vector2(9650, 14230), "r": Vector2(95, 95), "top": 0.6, "kind": "stack"}],
+			"bars": [[Vector2(4900, 14900), Vector2(4500, 15380)], [Vector2(2650, 14900), Vector2(3400, 15380)]],
+			"flat": [{"c": Vector2(5200, 14300), "lift": 0.75}, {"c": Vector2(7000, 14350), "lift": 0.05},
+				{"c": Vector2(1900, 14800), "lift": 0.3}, {"c": Vector2(10300, 14950), "lift": 0.62}],
+			"trails": [[Vector2(6100, 13620), Vector2(6000, 13900), Vector2(5600, 14150), Vector2(5200, 14300)],
+				[Vector2(6000, 13900), Vector2(6500, 14200), Vector2(6850, 14330)],
+				[Vector2(5200, 14300), Vector2(4980, 14650), Vector2(4900, 14860)]]},
+		# The Saltwind Shore (2026-12-28): a line of dunes along Millbrook's old south edge with one gap (pass_x, a fraction
+		# of the WHOLE width), salt marsh behind it, a belt of dunes, the beach and the sea. head_x / bay_x: where the
+		# shore line pushes out (the lighthouse's headland) and pulls in (the bay the creek runs into). isles: islands
+		# {c, r, top = extra height}; bars: sand bars a wolf can wade; hill: knolls; flat: level ground for the sites.
+		"shore_land": {"pass_x": 0.586, "head_x": 0.78, "bay_x": 0.36,
+			"trails": [[Vector2(6900, 9830), Vector2(6900, 10300), Vector2(7600, 10900), Vector2(8500, 11450), Vector2(9185, 12000)],
+				[Vector2(6900, 10300), Vector2(5700, 10650), Vector2(4700, 10800), Vector2(3600, 11050)],
+				[Vector2(3600, 11050), Vector2(2900, 11450), Vector2(2500, 11800)]],
+			"creek": [Vector2(4900, 10150), Vector2(4650, 10600), Vector2(4350, 11050), Vector2(4240, 11500), Vector2(4240, 11950)],
+			"isles": [{"c": Vector2(5750, 12420), "r": Vector2(270, 270), "top": 0.14}, {"c": Vector2(1500, 12400), "r": Vector2(330, 330), "top": 0.05}],
+			"bars": [[Vector2(1500, 11700), Vector2(1500, 12150)]],
+			"hill": [Vector2(9185, 12130)],
+			"flat": [Vector2(9185, 12130), Vector2(3600, 11050), Vector2(2500, 11800)]},
 		# The North (owner 2026-12-13: "North: snowy mountains"; built 2026-12-16): `north` map px added on top of
 		# the old land, a wall of peaks along the old edge with one pass (pass_x, a fraction of the width), a snowy
 		# upland behind it. `trail` = the way from the pass to the cave; `flat` = level ground (the cave, a meadow).
@@ -230,7 +307,13 @@ const MAPS := {
 		# the old land's height), open windy grassland behind it, snowy peaks in its north. Few trees: no cover.
 		"east_land": {"pass_y": 0.45, "flat": [Vector2(10000, 5200), Vector2(11200, 3800)],
 			"trail": [Vector2(8250, 4634), Vector2(8900, 4700), Vector2(10000, 5000), Vector2(11200, 3800)]},
-		"lakes_more": [{"c": Vector2(9800, 6500), "r": Vector2(260, 200)}, {"c": Vector2(10800, 1800), "r": Vector2(220, 180)}],
+		# "lakes_more": [{"c": Vector2(9800, 6500), "r": Vector2(260, 200)}, {"c": Vector2(10800, 1800), "r": Vector2(220, 180)}],
+		# 2026-12-28: three tidal pools in the shore's salt marsh (new ones go last: places are saved by their order).
+		"lakes_more": [{"c": Vector2(9800, 6500), "r": Vector2(260, 200)}, {"c": Vector2(10800, 1800), "r": Vector2(220, 180)},
+			{"c": Vector2(2900, 10650), "r": Vector2(230, 160)}, {"c": Vector2(8100, 10700), "r": Vector2(270, 180)},
+			{"c": Vector2(10500, 10750), "r": Vector2(210, 170)},
+			# 2026-12-29: the tarn in Stormwatch's low east meadow (fresh water out in the sea).
+			{"c": Vector2(7050, 14380), "r": Vector2(170, 120)}],
 		# Millbrook (2026-12-16): farmland behind a line of low hills (pass_x = a fraction of the old land's width), a river
 		# with a mill, the farm, a woodsman's cabin, the hunters' camp over the bridge and a watchtower, one road between.
 		"south_land": {"pass_x": 0.5,
@@ -248,7 +331,16 @@ const MAPS := {
 			{"id": "camp", "kind": "camp", "name": "Hunters' Camp", "at": Vector2(4550, 9450)},
 			{"id": "tower", "kind": "tower", "name": "Watchtower", "at": Vector2(7650, 8000)},
 			{"id": "bridge", "kind": "bridge", "name": "Millbrook Bridge", "at": Vector2(4400, 9130)},
-			{"id": "pasture", "kind": "pasture", "name": "Sheep Pasture", "at": Vector2(7000, 8050)}],
+			{"id": "pasture", "kind": "pasture", "name": "Sheep Pasture", "at": Vector2(7000, 8050)},
+			# The Saltwind Shore (2026-12-28): nobody lives here any more. The lamp still turns at night.
+			{"id": "light", "kind": "lighthouse", "name": "Old Lighthouse", "at": Vector2(9185, 12130)},
+			{"id": "hut", "kind": "hut", "name": "Fisher's Hut", "at": Vector2(3600, 11050)},
+			{"id": "wreck", "kind": "wreck", "name": "The Wreck", "at": Vector2(2500, 11800)},
+			# The Far Isles (2026-12-29): a beacon on Stormwatch's hill where men once kept a fire for their ships, a
+			# hermit's roofless chapel, and the bones of a great whale on the cay.
+			{"id": "beacon", "kind": "beacon", "name": "Stormwatch Beacon", "at": Vector2(5200, 14300)},
+			{"id": "hermitage", "kind": "hermitage", "name": "The Hermitage", "at": Vector2(1900, 14800)},
+			{"id": "whale", "kind": "whale", "name": "The Great Whale", "at": Vector2(3950, 15380)}],
 		# Bears (2026-12-16, owner: "dangers for the wolf, like bears"): a black bear in the Westwood, grizzlies in the
 		# Snowpeaks and on the steppe. Each sleeps in its den at night.
 		"bears": [{"kind": "black", "den": Vector2(1000, 3300)}, {"kind": "grizzly", "den": Vector2(6800, 1500)},
@@ -277,8 +369,29 @@ const MAPS := {
 			{"id": "feathers", "name": "Eagle Feathers", "at": Vector2(11300, 1500), "region": "east",
 				"ask": "Ash: eagle feathers from the steppe's peaks, to line the nest."},
 			{"id": "hide", "name": "Old Bison Hide", "at": Vector2(10600, 5700), "region": "east",
-				"ask": "Ash: an old bison hide lies on the steppe. A rug for the den floor."}],
-		"caves": [{"id": "frost", "name": "Frost Cave", "at": Vector2(3600, 1100)}, {"id": "wind", "name": "Wind Hollow", "at": Vector2(11200, 3800)}],
+				"ask": "Ash: an old bison hide lies on the steppe. A rug for the den floor."},
+			# 2026-12-28 (owner: "make more items"): four more from the Saltwind Shore.
+			{"id": "driftwood", "name": "Grey Driftwood", "at": Vector2(7300, 11700), "region": "shore",
+				"ask": "Ash: the sea leaves grey wood on the sand. Dry, and it smells of far places. Bring a piece."},
+			{"id": "sailcloth", "name": "Torn Sailcloth", "at": Vector2(2650, 11720), "region": "shore",
+				"ask": "Ash: a sail still hangs on the wreck. It would keep the wind out of the den."},
+			{"id": "net", "name": "Old Fishing Net", "at": Vector2(3750, 11150), "region": "shore",
+				"ask": "Ash: the fisher's hut has an old net. The pups will pull on it for days."},
+			{"id": "shells", "name": "Sea Shells", "at": Vector2(1500, 12380), "region": "shore",
+				"ask": "Ash: shells from the island past the sand bar, for the den's shelf. Wade out at the bar."},
+			# 2026-12-29 (owner: "make more items"): four more from the Far Isles (sixteen in all).
+			{"id": "whalebone", "name": "Whale Rib", "at": Vector2(4080, 15400), "region": "isles",
+				"ask": "Ash: a rib of the great whale would arch over the den's mouth. It lies on the cay, past the Drowned Road."},
+			{"id": "lantern", "name": "Beacon Lantern", "at": Vector2(5290, 14350), "region": "isles",
+				"ask": "Ash: the keepers of the beacon left a lantern. It will never burn again. The pups will like how it shines."},
+			{"id": "down", "name": "Eider Down", "at": Vector2(10250, 15060), "region": "isles",
+				"ask": "Ash: the sea ducks line their nests with down, on the bird island. Nothing is softer. Bring some."},
+			{"id": "float", "name": "Glass Float", "at": Vector2(2050, 14720), "region": "isles",
+				"ask": "Ash: a green glass ball hangs by the hermit's door. It holds the light. Carry it gently."}],
+		# "caves": [{"id": "frost", "name": "Frost Cave", "at": Vector2(3600, 1100)}, {"id": "wind", "name": "Wind Hollow", "at": Vector2(11200, 3800)}],
+		"caves": [{"id": "frost", "name": "Frost Cave", "at": Vector2(3600, 1100)}, {"id": "wind", "name": "Wind Hollow", "at": Vector2(11200, 3800)},
+			{"id": "sea", "name": "Sea Cave", "at": Vector2(10900, 11500)},
+			{"id": "tide", "name": "Tide Cave", "at": Vector2(6650, 14900)}],   # 2026-12-29: on Stormwatch's south shore
 		# Things to find (owner's idea bank: "animal remains"): a wolf walks up to one and keeps it. kind = the look.
 		"finds": [{"id": "f1", "kind": "antler", "name": "Shed Antler", "at": Vector2(6900, 4500)},
 			{"id": "f2", "kind": "feather", "name": "Hawk Feather", "at": Vector2(4000, 6200)},
@@ -300,7 +413,32 @@ const MAPS := {
 			{"id": "f17", "kind": "horseshoe", "name": "Lost Horseshoe", "at": Vector2(5200, 8250)},
 			{"id": "f18", "kind": "bell", "name": "Sheep Bell", "at": Vector2(7300, 8550)},
 			{"id": "f19", "kind": "antler", "name": "Carved Antler", "at": Vector2(1000, 8400)},
-			{"id": "f20", "kind": "feather", "name": "Raven Feather", "at": Vector2(3400, 9450)}],
+			{"id": "f20", "kind": "feather", "name": "Raven Feather", "at": Vector2(3400, 9450)},
+			# 2026-12-28 (owner: "make more collectibles"): the shore's own, and the new kinds (shell, glass, tooth, relic,
+			# crystal, amber) in the old lands too. More are laid out by wolf_pack_places.gd.
+			{"id": "f21", "kind": "relic", "name": "Ship's Bell", "at": Vector2(2420, 11760)},
+			{"id": "f22", "kind": "relic", "name": "Brass Spyglass", "at": Vector2(9240, 12080)},
+			{"id": "f23", "kind": "shell", "name": "Queen Conch", "at": Vector2(5750, 12400)},
+			{"id": "f24", "kind": "glass", "name": "Green Sea Glass", "at": Vector2(6400, 11850)},
+			{"id": "f25", "kind": "tooth", "name": "Whale Tooth", "at": Vector2(10300, 12000)},
+			{"id": "f26", "kind": "amber", "name": "Amber with a Fly", "at": Vector2(8700, 11000)},
+			{"id": "f27", "kind": "relic", "name": "Fisher's Float", "at": Vector2(3480, 11120)},
+			{"id": "f28", "kind": "crystal", "name": "Skyfang Crystal", "at": Vector2(2050, 1300)},
+			{"id": "f29", "kind": "tooth", "name": "Bear Tooth", "at": Vector2(1150, 3450)},
+			{"id": "f30", "kind": "relic", "name": "Hunter's Compass", "at": Vector2(4700, 9520)},
+			{"id": "f31", "kind": "amber", "name": "Old Amber", "at": Vector2(1700, 5200)},
+			{"id": "f32", "kind": "crystal", "name": "Frost Crystal", "at": Vector2(6300, 600)},
+			# 2026-12-29 (owner: "make more items"): the Far Isles' own, with three new kinds (pearl, coin, bottle).
+			{"id": "f33", "kind": "bottle", "name": "Message in a Bottle", "at": Vector2(3620, 15400)},
+			{"id": "f34", "kind": "pearl", "name": "Black Pearl", "at": Vector2(4500, 13300)},
+			{"id": "f35", "kind": "coin", "name": "Drowned King's Coin", "at": Vector2(1700, 15050)},
+			{"id": "f36", "kind": "relic", "name": "Beacon Keeper's Key", "at": Vector2(5120, 14260)},
+			{"id": "f37", "kind": "tooth", "name": "Narwhal Tusk", "at": Vector2(11200, 13700)},
+			{"id": "f38", "kind": "bell", "name": "Hermit's Bell", "at": Vector2(1830, 14870)},
+			{"id": "f39", "kind": "feather", "name": "Puffin Feather", "at": Vector2(10380, 14860)},
+			{"id": "f40", "kind": "glass", "name": "Storm Glass", "at": Vector2(6300, 15150)},
+			{"id": "f41", "kind": "pearl", "name": "Pearl of the Tarn", "at": Vector2(7100, 14560)},
+			{"id": "f42", "kind": "coin", "name": "Gold Doubloon", "at": Vector2(7900, 13250)}],
 		# Old kills to scavenge (owner's food list: "animal carcasses, leftover kills"): meat that comes back at dawn.
 		"carcasses": [{"at": Vector2(5200, 1700), "sp": "elk"}, {"at": Vector2(6300, 6600), "sp": "deer"}, {"at": Vector2(1700, 5200), "sp": "bison"},
 			{"at": Vector2(10500, 5600), "sp": "bison"}],
@@ -788,7 +926,57 @@ const WORLD_TASKS := [
 		{"k": "denthing", "n": 2, "text": "Sable: pups are coming in spring. Ask Ash at the den, and bring two things for the den."},
 		{"k": "bear", "n": 1, "text": "Sable: a bear is stealing from our land. Drive it off, all of us together."},
 		{"k": "howlpoint", "text": "Sable: howl from Howl Point. Every land knows our name now."}]},
+	# 2026-12-28 (owner: "make more quests"): six more, after the pups' home. The first ten still open the den's life
+	# (STORY_TASKS); these take the wolf to the top of Skyfang and down to the sea.
+	{"id": "w11", "title": "The Top of the World", "rank": 4, "reward": 150, "orders": [
+		{"k": "go", "at": Vector2(2760, 1760), "r": 320.0, "text": "Sable: every wolf of Stonewater climbs Skyfang once. Find the foot of its trail, past the Frost Cave."},
+		{"k": "summit", "text": "Sable: follow the trail round and up. The flanks are too steep: only the trail climbs."},
+		{"k": "howlat", "at": Vector2(1900, 1150), "r": 420.0, "text": "Sable: now howl from the summit. Let every land hear you."},
+		{"k": "den", "text": "Sable: come home. You have seen all we hold, and what lies past it."}]},
+	{"id": "w12", "title": "Old Roads", "rank": 4, "reward": 130, "orders": [
+		{"k": "find", "n": 3, "text": "Sable: the old ones left more than bones. Find three things and keep them. Sense makes them shine."},
+		{"k": "plant", "n": 1, "text": "Sable: a rare plant mends a wolf. Find one and Bite it."},
+		{"k": "spring", "n": 1, "text": "Sable: drink at a spring. Their water is better than any pond's."},
+		{"k": "mark", "more": 3, "text": "Sable: mark three more border posts on the way. A border goes stale if nobody walks it."}]},
+	{"id": "w13", "title": "The Saltwind Shore", "rank": 4, "reward": 160, "orders": [
+		{"k": "pass", "region": "shore", "text": "Sable: past the hunters' camp the wind smells of salt. Follow the river's far bank east, find the gap in the dunes and mark it."},
+		{"k": "go", "at": Vector2(9185, 12130), "r": 330.0, "text": "Sable: a tower stands on the headland, with a light no man tends. Go and look."},
+		{"k": "bite", "n": 2, "sp": "crab", "text": "Sable: crabs run on the wet sand. Quick! Two of them."},
+		{"k": "drink", "text": "Sable: do not drink the sea. Find a pool in the marsh, or the creek."},
+		{"k": "howlpoint", "text": "Sable: home, and howl from Howl Point. Stonewater reaches the sea now."}]},
+	{"id": "w14", "title": "The Marsh King", "rank": 4, "reward": 180, "orders": [
+		{"k": "spotsp", "sp": "moose", "text": "Sable: a moose lives in the salt marsh, bigger than any bison. Find it. Do not go near alone."},
+		{"k": "bite", "n": 1, "sp": "moose", "text": "Sable: all of us, together. Tire it, keep clear of its hooves, and hold on."},
+		{"k": "feed", "text": "Sable: eat. The whole pack eats for days on this."},
+		{"k": "den", "text": "Sable: home, with full bellies."}]},
+	{"id": "w15", "title": "The Saltfangs", "rank": 4, "reward": 180, "orders": [
+		{"k": "rivals", "n": 3, "text": "Sable: a pack that smells of kelp hunts our shore. Drive three of them off."},
+		{"k": "markin", "region": "shore", "n": 3, "text": "Sable: now mark the shore's border, three posts, so they know it is ours."},
+		{"k": "go", "at": Vector2(1500, 12400), "r": 300.0, "text": "Sable: one last thing. An island lies off the west beach. Wade out along the sand bar."},
+		{"k": "howlpoint", "text": "Sable: howl from Howl Point. From the peaks to the sea."}]},
+	{"id": "w16", "title": "Keeper of Stonewater", "rank": 4, "reward": 250, "orders": [
+		{"k": "denthing", "n": 2, "text": "Sable: Ash wants things from the shore for the den. Bring two."},
+		{"k": "places", "more": 6, "text": "Sable: a keeper knows the land. Find six places you have not seen."},
+		{"k": "sleep", "text": "Sable: then sleep in the den, on the bed you built. Night, or when you are worn out."},
+		{"k": "howlpoint", "text": "Sable: one more howl at Howl Point, with all of us. This is your land to keep."}]},
+	# 2026-12-29 (the Far Isles): two more, out over the sea.
+	{"id": "w17", "title": "The Far Isles", "rank": 4, "reward": 220, "orders": [
+		{"k": "pass", "region": "isles", "text": "Sable: on a clear day there is land out in the sea. An old post stands on the tip of the lighthouse's headland, the Sea Mark. Mark it."},
+		{"k": "go", "at": Vector2(6100, 13640), "r": 420.0, "text": "Sable: now swim, south and a little west. Rest on the rocks on the way, and land on the big island."},
+		{"k": "go", "at": Vector2(5200, 14300), "r": 330.0, "text": "Sable: men once kept a fire on its hill to warn their ships. Climb to it."},
+		{"k": "drink", "text": "Sable: you cannot drink the sea out here either. The island has a tarn in its east meadow."},
+		{"k": "bite", "n": 1, "sp": "goat", "text": "Sable: goats went wild on the island long ago. Quick on the rocks. One will do."},
+		{"k": "howlat", "at": Vector2(5200, 14300), "r": 420.0, "text": "Sable: howl from the beacon hill. Let the mainland hear where a wolf of Stonewater stands."}]},
+	{"id": "w18", "title": "The Drowned Road", "rank": 4, "reward": 240, "orders": [
+		{"k": "go", "at": Vector2(3950, 15380), "r": 360.0, "text": "Sable: at low water a road of sand rises from the big island's west end. Walk it to the bones of the great whale. Mind the tide: it comes back."},
+		{"k": "go", "at": Vector2(1900, 14800), "r": 330.0, "text": "Sable: the road goes on to the hermit's island. See what he left."},
+		{"k": "denthing", "n": 1, "text": "Sable: Ash wants something from the isles for the den. Carry one home. It is a long swim: rest where you can."},
+		{"k": "den", "text": "Sable: home. No pack has ever held more: the peaks, the shore, and the isles beyond."}]},
 ]
+
+## The den's life (pups, the pack's year) begins once this many of Sable's tasks are done (the first ten, as before
+## 2026-12-28; the later tasks do not hold it back).
+const STORY_TASKS := 10
 
 static func world_task(id: String) -> Dictionary:
 	for t in WORLD_TASKS:

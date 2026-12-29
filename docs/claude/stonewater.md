@@ -465,3 +465,212 @@ Full notes: `docs/wolf_pack/OVERHAUL.md` section 7.
 - Game: `review_bite` (picture tools hold Bite), gold diamond over leaders in `_draw_tells`.
 - `tools/diag_wolf_charge.gd` plays a real chase against six leaders at ranks 1 and 4 and prints holds, charges and
   kills. Run it after any change to holds, kicks or charges: placing the wolf on the animal proves nothing.
+
+## The Saltwind Shore, six tasks, more to find, three look passes (pack v29 LIVE 2026-12-28, PR #20;
+## owner: "make the map bigger, more items, more collectibles, more quests, graphics better x3, polish")
+Full notes: `docs/wolf_pack/OVERHAUL.md` section 8. Test: `tools/test_wolf_shore.gd` (`-- --map` prints the land).
+- Map: `MAPS[...].h` 9728 -> 12800, `"shore": 3072` = the new band under Millbrook (grid 461 x 501 cells, 120 shore
+  rows). Region `shore` ("Saltwind Shore"), recipe `shore_land`. Places 287 -> 340, finds 133 -> 214 (40 new on the
+  older lands, 41 on the shore), animals 219 -> 268, border posts 42 -> 48.
+- THE RULE when the map grows: recipe fractions are of the land WITHOUT the new band (`recipe.base`, terrain
+  `base`). With the true size, `q / size * size` no longer round-trips: 3,874 height cells moved by 1e-7 and 53
+  places moved. `test_wolf_shore.gd` builds the world with and without the shore and compares every older cell,
+  place, find, post, herd and food spot; an old save loads into the bigger map. Keep it green.
+- Terrain: `shore_rows`, `shore_y0`, `shore_s` (signed distance to the waterline, + = sea), `sand`, `salt`,
+  `coast_at(p)`, `sand_at`, `salt_at`, `is_sea(p)`, `fresh_spot(p)`, `coast_image()` (RGB8: r sand, g salt, b wet).
+  Sea = `water` cells with `coast_at > -0.012`. Two islands, a sand bar to the lighthouse island, a gap in the hills
+  from Millbrook (`look_shorepass`).
+- Engine: the sea does not quench (event "salt", one banner); the "drink" order points at `fresh_spot`. New order
+  kinds: `summit`, `howlat`, `plant`, `spring`, `mark` + `more`, `markin` (region), `spotsp` (sp), `places` (more),
+  `sleep`. Their baselines (`order_plant0`, `order_spring0`, `order_mark0`, `order_place0`, `order_sleep0`) are saved.
+  `order_progress()` -> [have, need] for counted stages; the game adds " (2/3)" to the goal line.
+  A stage completes one step AFTER its post is marked (posts are marked after `_orders`).
+- Tasks w11-w16 (rank 4): The Top of the World, Old Roads, The Saltwind Shore, The Marsh King, The Saltfangs, Keeper
+  of Stonewater. `STORY_TASKS := 10` keeps the story's end where it was. "Hold every land" now needs six lands.
+- Data: sites `light`, `hut`, `wreck`; den things Grey Driftwood, Sailcloth, Fishing Net, Shells (12 in all); cave
+  `sea`; species moose, seal, crab; the Saltfang Pack; finds f21-f32 (kinds shell, glass, relic, tooth, amber,
+  crystal); 4 encounters + 4 secrets on the shore (34 + 34 in all).
+- Places: `_shore_pass` draws from per-ground cell lists (`shore_on`: marsh / dune / beach) with the same two
+  random numbers per place; random throws rarely hit the thin beach.
+- World: `SKY_SHADER` is new (the old one stays as `SKY_SHADER_0`): same uniforms, still no TIME (a sky that moves
+  recomputes the radiance every frame); the clouds' motion is their shadow in the ground shader
+  (`_tick_cloud_shadow`). Ground shader: `coast_tex`, `coast_z0` (north of it the shore code is skipped), sand with
+  wind ripples (fade 14-48 m), wet tide band, salt marsh. Water shader: `sea` block (swell, surf, foam, deep blue).
+  `_build_sea` = the open sea past the map edge. No trees on sand, no reeds or lily pads in the sea.
+- wild3d: lighthouse (lamp turns always; beams and light from dusk), hut, wreck, den-thing models, seal, crab,
+  seven gulls over the nearest waterline by day (`_tick_gulls`). Finds twinkle (`TWINKLE_SHADER`).
+- Shot tool look spots: beach, sea, dunes, marsh, bar, shorepass, light, hut, wreck, seal, crab, moose, shell,
+  glass, amber, crystal, relic, tooth.
+- NOT built (in this round; badges and sea sounds came on 2026-12-28, see the next section): no new badges; no new
+  music or sounds; seals and crabs are land animals only (nothing swims); no tide (both came on 2026-12-29, see
+  "The tide and swimming"); the gulls
+  are scenery (they do not land or scare). Published as pack v29 the same day (built on the second PC, see below).
+- Speed on the older lands (weak Intel UHD 600, Low/Near, 2 old + 3 new runs, back to back): median frame 51 ms
+  old, 54 ms new, "gpu" 32.5 vs 34.2 ms; the same code differs by +-15 ms from run to run, so no slowdown is proven
+  and one of about 5% is not ruled out (the sky does more work per pixel). It went out as v29 without that measurement: measure on the owner's PC.
+- A script that does not compile makes headless Godot hang, not quit: run every tool under `timeout`.
+- Pack v29 was built and uploaded from the second PC (user `Estudiante`, not the main PC `nick_`). Checked before
+  the upload: every tracked file of the game is in the pack, the scene boots from the mounted pack, the five test
+  suites pass on the merged master. Not checked: a phone, the PC build's overlay download, the web build (not
+  re-published: it needs the private Beached / Last Shift files that are not on that PC).
+
+## Shore badges and sea sounds (pack v30 LIVE 2026-12-28, PR #21;
+## owner: "add shore badges and sea sounds")
+- **Badges** (`wolf_pack_help.gd`, 50 points, the total stays exactly 1000): Salt on the Wind (Lands opened 5) 10,
+  Lighthouse Keeper (Lighthouse reached 1) 10, Beachcomber (Shore things found 12) 15, The Marsh King (Moose
+  caught 1) 15. Paid for by Far Wanderer 35 -> 25, The Whole Tale 40 -> 30, Home Sweet Den 40 -> 30, Every Kind
+  25 -> 15, Tale Gatherer 30 -> 25, Keeper of Secrets 30 -> 25 (each line in the file says what it gave).
+  A badge's points are stored when it is earned (`achievements.gd` keeps the value with the unlock), so a player
+  who already has one of those six keeps its old points; with the new badges such a player can pass 1000.
+- New stats "Shore things found", "Moose caught", "Lighthouse reached" (in `STATS` and `NO_TIER_BADGES`). The game's
+  `_shore_stats()` counts them from the land itself (finds inside the shore region, `kills_by.moose`, the
+  lighthouse place found), on every find, kill and discovery and when the land loads, so a wolf that was there
+  under pack v29 gets them without doing it again.
+- **Sounds** are computed, not recorded: `tools/wolf_pack_sounds.py` (numpy + ffmpeg, the helpers of
+  `road_rage_sounds.py`; `--check` measures loudness and each loop's seam) writes `games/wolf_pack/sfx/`:
+  `surf` (24 s loop, five waves), `marsh` (12 s loop: reeds, lapping, drips), `gull_1..3`, `seal_bark`. 314 KB.
+  The shared library has no sea sounds; if another game needs them, move these there.
+- The game plays them in `_update_sea_sound`: surf by `sea_near(p)` (1 at the waterline, 0 at `coast_at` -0.6,
+  about 250 m inland, and anywhere north of the shore), -34 to -9 dB; marsh by `salt_at` above 0.25; a gull cry
+  every 6-15 s while wild3d's flock is up (`_gull_on`); a seal's bark every 4-9 s with a live seal within 1400 px.
+  All on the SFX bus at the "game" volume (silent when the player turned game sounds off). An older pack without
+  the files plays nothing (`ResourceLoader.exists`).
+- Test: `tools/test_wolf_pack_game.gd` now starts the open world too: the six sounds load, the surf plays on the
+  beach and stops back at the den, the three stats count, the four badges are listed. Its backup list now covers
+  the world save and the stats file.
+- NOT done: nobody has listened to the sounds (made on a PC session with no ears: loudness, seams and pitch were
+  measured, the timbre was not judged). They went out in v30 unheard (owner: "Publish v30"): listen, and fix what
+  sounds wrong in the next pack; the mix levels are the constants in
+  `_update_sea_sound`. No sound for the lighthouse, crabs or moose; the sea does not get louder in a storm.
+- `tools/i18n/es.json` on master holds two keys twice ("Table_Large", "Vase_2", both null, not Stonewater's): a
+  load-and-dump rewrite would drop one of each, so new keys were appended as text.
+
+## The tide and swimming (pack v31 LIVE 2026-12-29, PR #22;
+## owner: "add swimming animals and a tide")
+Tests: `tools/test_wolf_shore.gd` (`_tide_checks`), `tools/test_wolf_pack_game.gd` (the 3D part).
+- **The tide is the day clock's**: `E.tide_at(clock) = -cos(TAU * 2 * (clock - TIDE_LOW_AT))`, `TIDE_LOW_AT` 0.3.
+  Low water at 0.30 and 0.80 of the day (mid-morning, deep night), high water at 0.05 and 0.55. Nothing is saved.
+  `_tide()` runs in `_day`, tells the terrain (`tide`, `tide_on`) and sends `["tide", "low" | "high"]` when it turns;
+  the game shows a banner only to a wolf on the shore (`sea_near > 0.05`).
+- **Terrain**: the sea's bed is no longer one flat shelf: under a sea cell the ground is
+  `sea0 - (water - 0.1) * SEA_SLOPE` (`sea0` = STEP + 0.0025 = the foot of the beach), so beach and bed are one slope
+  through the line. The sea's level is `sea0 + tide * TIDE_H` (TIDE_H 0.01125 = 0.18 m); the water's edge moves about
+  9 m each way (measured: 18.6 m between high and low water on a plain stretch). `water[]`, `sand[]`, `salt[]`,
+  `shore_s[]` and every height on land are untouched: all 340 places, 214 finds, 268 animals and 48 posts are where
+  pack v30 has them (compared item by item before and after). Only the heights under the sea changed.
+- `water_at(p)`: with `tide_on`, inside the sea's reach (`coast_at > -TIDE_REACH`, 0.05) it is
+  `max(sea_depth(p), _fresh_at(p))`: the sea by the bed's height under the level, plus what was never the sea's
+  (marsh pools). Everywhere else, and before the game sets a tide, it is the array as before.
+  `water0_at(p)` = the land as made (mean tide). **The 3D world builds against `water0_at`** (ground bumps, the
+  water sheet's squares, plants), so a square built at high tide is the square built at low tide. New: `tidal(p)`,
+  `sea_level()`, `sea_depth(p)`, `seaward(p)`, `coast_soft(p)`. `is_sea` and `fresh_spot` know the tide's reach.
+- A river's mouth or other low ground just inland of the line now takes the sea by its height (about 24 cells at the
+  mean tide): an estuary, salt at the mouth. That is the one place the mean tide differs from pack v30's water.
+- **The sand bar** (36 shallow cells out in the sea): dry below tide -0.2 (about 2 min 37 s around each low water), a
+  wade at the mean tide, a swim at high water.
+- **3D**: the sea's corners (`_sea_corner`) lie at one level; `WATER_SHADER` has `sea_y` (set by `_tick_tide` when it
+  moves 3 mm) and each sea corner carries its bed's height in UV.x, so depth, the foam at the edge and the surf lines
+  follow the level. The sheet also covers the strip a high tide reaches (it is under the sand until then).
+  `ground_y` has no bumps on the tide's strip (they are taller than the tide). `water_y(p)` = the tide's level over
+  the sea, -INF where the bed is bare. `_build_sea`'s far sheets are sea corners too.
+- **Swimming, rules**: species key `"swims"` = speed in water against speed on land (`prey_ground`): moose 1.0, seal
+  2.0; everything else, and wolves, keep WADE / SWIM. `"sea"` (seal): flees towards `seaward()` while near the
+  coast; its herd keeps the tide's hours in the life layer (state "swim" above tide 0.1, goal `_sea_spot`, day and
+  night). A seal swimming in deep water gets its wind back even while it flees: with its wind it does 1080 px/s,
+  a grown wolf sprinting in deep water 871 (measured in the test: 1042 against 871); on sand it tires in five
+  seconds and a trotting wolf has it. `_tide_push`: an animal that does not swim walks up the beach out of water deeper than 0.14 (crabs).
+- **Swimming, picture** (`_swim` in `_animate`, for wolves and prey): in water deeper than 0.4-0.55 an animal with a
+  "float" line rides with the surface at that line (wolf 0.36 of its length, deer and cattle 0.46, seal / sheep /
+  boar 0.5 m, rabbit 0.15), level, bobbing, paddling at a walk, with ripples (`_ripple`, 16 hoops). Seals roll
+  under now and then. Lakes and rivers are 0.34 m deep in the picture: the legs go under the bed, unseen.
+- Help: two How to Play lines. Banners: "Low tide: ..." / "High tide: ...". EN + ES.
+- Shot tool: `look_swim`, `look_sealsea`, and a tide part: `world@0@1@look_beach@low|mid|high`.
+- At high water 8 of the shore's finds lie under the sea (3 of them at swimming depth) and one encounter spot:
+  beachcombing is for low water (said in How to Play). No animal's home ground is under high water.
+- `water_at` on the shore costs 4.7 us with the tide against 2.1 us (200,000 calls, this PC).
+- NOT done: no frame-rate measurement of the wider sea sheet; nobody has seen it on a phone or the web build;
+  the sand's wet look does not follow the tide (the wet band is fixed, it happens to cover the tide's strip); the
+  2D map shows the mean tide; the tide has no clock or mark on the screen; wolves cannot be drowned or tired by
+  swimming; no new badge (the 1000 points are spent); the surf's sound does not move with the tide.
+
+## The Far Isles, more to find, three look passes (pack v32 LIVE 2026-12-29, PR #23;
+## owner: "make it better / make the map bigger / make more items / graphics better, three times / then polish it")
+Tests: `tools/test_wolf_isles.gd` (new, 254 checks; `-- --map` prints the band as text), and the older suites
+(`test_wolf_shore`, `test_wolf_pack`, `test_wolf_pack_game` know the new counts).
+- **Map**: `MAPS.home` is 11776 x 15872 units (was 11776 x 12800): a second band, `"far": 3072`, south of the
+  shore. Grid 460 x 620 cells = 1610 x 2170 m (was 460 x 500 = 1610 x 1750 m). The band is open sea with islands:
+  24.8% of it is land. The same rule as the shore's band: recipe fractions are of the land WITHOUT the bands, the
+  isles are laid out last from their own run of numbers (`_far_pass`, seed `seed * 7919 + 6101`). Compared item by
+  item with pack v31: all 340 places, 214 finds, 268 animals, 48 posts, 14 fishing pools, 16 berry spots, 18
+  carcasses and 13 rivals are where they were, and the 11 terrain arrays over the old land are unchanged.
+- **Region** `isles` "The Far Isles", `Rect2(0, 12800, 11776, 3072)`. Its pass is the **Sea Mark**, a post on the
+  tip of the lighthouse's headland at (9200, 12360): on the shore, so the land opens from dry ground. A region may
+  carry its own `gate` text (engine event `["gate", name, text]`; the game shows that text). The isles are NOT in
+  `Life.LANDS`: no posts, no rival pack, the lands to hold stay six.
+- **`far_land`** in the map data: 12 `isles` (`c`, `r`, `top`, `kind`): Stormwatch `storm` (wood, the big one,
+  about 480 x 240 m), Hermit's Isle `hermit` (heath), the bird island `gull` (cliff), `seal`, `otter`, `mid`,
+  `east` (rock skerries: rests on the swim), Whalebone Cay `cay` (sand), and four sea stacks `tooth1`-`tooth4`
+  (stack). Two `bars` = the Drowned Road (Hermit's Isle - cay - Stormwatch's west end): dry at low water, like the
+  shore's sand bar. `flat` = level ground for the sites. A tarn on Stormwatch at (7050, 14380) (place `lake7`): the
+  isles' fresh water.
+- **Terrain**: `far_rows`, `far_y0`, arrays `rock` (bare sea rock) and `heath`; `rock_at`, `heath_at`, `isle_at(p)`
+  (the island's record or {}). `_row_isles`: per row only the islands near it are tested (same result, less time).
+  `coast_image()` is RGBA8 now: r sand, g salt marsh (from row `far_y0` on: heath), b wet, a rock.
+  `map_color` paints rock grey and heath purple-brown.
+- **What is on them** (`_far_things`; 34 new places, 374 in all): the Sea Mark, 3 sites, the Tide Cave, the tarn,
+  3 landmarks (The Sleeping Giant, Storm Cairn, The Bone Arch), 2 lookouts (Gannet Head, Wind Seat), the Storm Den
+  (9 old dens now), 2 springs (Keeper's Well, Rain Pool), 4 healing plants (Sea Pink x2, Scurvy Grass, Roseroot),
+  10 hunting grounds with 63 animals (goat 13, puffin 13, seal 13, crab 13, rabbit 6, walrus 5), 3 fishing pools,
+  1 berry bush, 2 old kills. Ground kinds for `_on`: `isle`, `ibeach`, `iwood`, `iskerry`, `icliff`, `iheath`.
+  `_far_spread`: a thing asked for on heath or cliff falls back to turf or skerry (each exists on one small island
+  only, full after its site: before that, a spring, a plant and two herds were silently never made).
+  One of the two berry spots asked for still finds no room.
+- **Species** (data + `ACTIVE`): `goat` "Wild Goat" (speed 480, herd), `walrus` (speed 230, hp 240, `fights`,
+  `swims` 2.2, `sea`: a pack's work on the rocks, faster than a wolf in the water), `puffin` (small, `flies`,
+  food 8, eaten on the spot). All three are built in code (`wild3d.make`): goat = the hoofed body with horns,
+  beard and tail; walrus = `_seal(true)` (brown, 2.0-2.3 times the size, whisker pad, tusks); `_puffin()`.
+- **Sites** (code-built in `_build_site`, tier major): `beacon` "Stormwatch Beacon" (5200, 14300; a tower stump
+  with an iron fire basket: `_beacon` burns from dusk to dawn once the place is found), `hermitage` "The Hermitage"
+  (1900, 14800; a roofless chapel, a cross, a beehive cell, a garden wall), `whale` "The Great Whale" (3950, 15380;
+  spine, 10 pairs of ribs, skull, jaws). Cave `tide` "Tide Cave" (6650, 14900).
+- **More items**: den things 13-16 `whalebone`, `lantern`, `down`, `float` (16 in all; the den's third ring,
+  radius 205); 10 named finds `f33`-`f42`; 30 scattered finds `i0`-`i29`; three new find kinds with their own
+  models and names: `pearl`, `coin`, `bottle`. 254 finds in all (was 214).
+- **Tasks**: `w17` "The Far Isles" (reward 220: mark the Sea Mark, swim over, the beacon, drink at the tarn, a
+  goat, howl from the beacon hill) and `w18` "The Drowned Road" (reward 240: the whale's bones, the Hermitage, a den
+  thing, home). 18 world tasks, rewards 2430 in all; the 10 story tasks are unchanged. No new badge.
+- **Look pass 1, the islands' ground**: `GROUND_SHADER` has `isle_sea_y`, `isle_z0`; heather (purple) and turf
+  from the heath layer; sea rock from the rock layer: jointed dark stone, upright column joints on the faces,
+  lichen, thin white streaks high up only, a barnacle belt and black weed at the foot, wet low down. Scenery on the
+  isles: no willows, no trees on rock or near the surf, half the trees are low pines; heather clumps, short grass,
+  thrift, boulders on bare rock.
+- **Look pass 2, the far horizon** (`HORIZON_SHADER`, `_horizon_card`, `_build_horizon`, `_tick_horizon`): the fog
+  ends the picture at 125-140 m, so far land is drawn as one flat outline each, placed at 0.9 of the camera's far
+  distance in the thing's direction and sized as it would look from there (`fog_disabled`, no depth write). Cards:
+  every island with `top` >= 0.4, one for the four stacks, the lighthouse, Skyfang's peak. An outline fades in only
+  beyond the haze (`smoothstep(fog_e * 0.9, fog_e * 1.45, edge)`), fades out at its own far limit, and is gone in
+  thick weather (`clear = (fog_e - 75) / 50`). Colour = the fog's, darker and bluer; snow on the peak follows the
+  light. `_horizon_light`: the lighthouse's lamp and the beacon's fire (once found) show at night as a small glow,
+  never smaller than 3% of the far distance. Nothing is written to the sky shader (a change there recomputes the
+  sky's light every frame).
+- **Look pass 3, the sea's edge**: a wrack line (small dark olive weed) along the top of the wet sand on every
+  beach; weed on wet rock at the water's edge; rock pools on low flat rock (dark, shining); the gull flock is 11
+  birds on this map (was 7) and within about 165 m of a sea stack or the bird island it wheels round that rock
+  (`_gull_wide`) instead of over the waterline. The sea rock's colours were lowered a second time (see LESSONS:
+  plain `vec3` colours in a shader are light values, 0.47 shows as 0.71).
+- **Polish**: `_tide_watch`: a wolf standing on a sand bar is told once per tide when the water turns ("The tide
+  has turned. This sand will be under water soon."). `_pass_label`: "Pass to the Far Isles" / "the Snowpeaks" (it
+  read "Pass to the The ..." since the Snowpeaks). Two How to Play lines. 66 new strings in EN + ES.
+- **Shot tool**: looks `storm, stormtop, tarn, teeth, cay, road, hermit, gullisle, skerry, seamark, stacks,
+  isleshore, mainland, beaconfire`; sites `beacon, hermitage, whale`; animals `goat, walrus, puffin`; finds `pearl,
+  coin, bottle, bell`.
+- **Cost**: the world's start in the tests is 9.8-10.2 s against 6.7 s for pack v31 (terrain about 6.2 s, places
+  1.9 s, the rest of the engine 2.0 s). Picture runs on this PC: 9-23 fps on the isles, 15-22 fps on the shore in
+  pack v31's runs (the tool's number is rough; no real measurement).
+- NOT done: nobody has seen it on a phone or the web build (the web build bundles games when it is built, so it
+  has no Far Isles until it is re-published); no frame-rate
+  measurement; no models from the library (`D:/dev/3d` is not on this PC): the sites and the three animals are made
+  of boxes and cylinders in code; no new badge (the 1000 points are spent) and no new sounds (a walrus is silent,
+  puffins too); the far outlines are simple drawn shapes, not the islands' true outlines; the 2D map shows the mean
+  tide; a lone wolf may turn up by the islands' herds (left as is); the Tide Cave is a cave like the Sea Cave,
+  nothing in it follows the tide.

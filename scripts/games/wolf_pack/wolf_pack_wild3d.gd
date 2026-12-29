@@ -28,7 +28,19 @@ var _things_den := {}          # den thing id -> Node3D laid in the den
 var _win: StandardMaterial3D
 var _flame: MeshInstance3D
 var _fire_light: OmniLight3D
+var _beacon: Array = []         # the Far Isles' beacon: [flame, light, its place] (it burns at night once found)
 var _wheels: Array = []
+var _beams: Array = []         # the lighthouse's lamp (2026-12-28): [turning Node3D, the two beams' material, OmniLight3D]
+# Gulls (2026-12-28, the third look pass): a loose flock wheels over the waterline nearest the wolf while it is
+# down by the sea, and drifts off upward when it goes inland. [node, angle, radius m, height m, speed, own number]
+var _gulls: Array = []
+var _gull_c := Vector3.ZERO
+var _gull_want := Vector3.ZERO
+var _gull_wide := 0.0        # m: a colony's rock, which the flock flies round (0 over a beach)
+var _gull_wide_want := 0.0
+var _gull_show := false
+var _gull_on := 0.0
+var _gull_t := 0.0
 var _smoke: Array = []
 var _flash: MeshInstance3D
 var _lamps: Array = []          # world spots with lit windows or a fire at night: moths gather there
@@ -92,6 +104,13 @@ func _roof(parent: Node3D, w: float, d: float, h: float, at: Vector3, m: Materia
 	parent.add_child(mi)
 
 ## A node standing on the ground at world point p, turned yaw.
+## A round bar from a to b (a rib, a rail): the unit cylinder turned and stretched between the two points.
+func _bar(parent: Node3D, a: Vector3, b: Vector3, thick: float, m: Material) -> MeshInstance3D:
+	var mi := piece(parent, _cyl, (a + b) * 0.5, Vector3.ONE, m)
+	var d := b - a
+	mi.basis = Basis(Quaternion(Vector3.UP, d.normalized())) * Basis.from_scale(Vector3(thick, d.length(), thick))
+	return mi
+
 func _site(p: Vector2, yaw: float) -> Node3D:
 	var n := Node3D.new()
 	n.position = world.to3(p, -0.1)
@@ -169,6 +188,20 @@ func rebuild(t) -> void:
 	_things_out.clear()
 	_things_den.clear()
 	_wheels.clear()
+	_beams.clear()
+	for g in _gulls:
+		if is_instance_valid(g[0]):
+			(g[0] as Node3D).queue_free()
+	_gulls.clear()
+	_gull_on = 0.0
+	_gull_show = false
+	_gull_t = 0.0
+	if "shore_rows" in t and int(t.shore_rows) > 0:
+		# for i in 7:
+		for i in (11 if ("far_rows" in t and int(t.far_rows) > 0) else 7):   # 2026-12-29: a bigger flock for the colonies
+			var gn: Node3D = _bird("dfe3e8", "f8f8f5", 1.15)   # ("aab2be" read as crows against the sky)
+			gn.visible = false
+			_gulls.append([gn, float(i) * 0.9, 7.0 + 2.6 * float(i), 8.0 + fmod(float(i) * 3.7, 8.0), (0.26 + 0.03 * float(i % 3)) * (1.0 if i % 3 != 1 else -1.0), float(i)])
 	_smoke.clear()
 	for a in _amb:
 		if is_instance_valid(a.n):
@@ -177,6 +210,7 @@ func rebuild(t) -> void:
 	_lamps.clear()
 	_flame = null
 	_fire_light = null
+	_beacon = []
 	if not on():
 		if _rain != null:
 			_rain.emitting = false
@@ -250,7 +284,17 @@ func rebuild(t) -> void:
 		_things_out[str(th.id)] = out
 		var home := _thing_model(str(th.id))
 		var a: float = float(e.wild.things.find(th)) / 8.0 * TAU + 0.3
-		home.position = world.to3((e.den as Vector2) + Vector2.from_angle(a) * 120.0, 0.02)
+		# home.position = world.to3((e.den as Vector2) + Vector2.from_angle(a) * 120.0, 0.02)
+		# 2026-12-28: twelve things now. The first eight keep their ring; the shore's four lie between them, further out.
+		var ti: int = e.wild.things.find(th)
+		var tr: float = 120.0
+		if ti >= 8:
+			a = (float(ti - 8) + 0.5) / 4.0 * TAU + 0.3
+			tr = 160.0
+		if ti >= 12:   # 2026-12-29: sixteen. The Far Isles' four make a third ring.
+			a = float(ti - 12) / 4.0 * TAU + 0.3 + TAU / 16.0
+			tr = 205.0
+		home.position = world.to3((e.den as Vector2) + Vector2.from_angle(a) * tr, 0.02)
 		home.rotation.y = a
 		home.scale = Vector3.ONE * 1.3
 		root.add_child(home)
@@ -269,9 +313,234 @@ func rebuild(t) -> void:
 	sync(0.0)
 
 func _build_site(kind: String, p: Vector2, sl: Dictionary) -> void:
-	if kind in ["farm", "cabin", "mill", "camp"]:
+	if kind in ["farm", "cabin", "mill", "camp", "hut", "lighthouse"]:
 		_lamps.append(p)
 	match kind:
+		# 2026-12-29, the Far Isles: the beacon on Stormwatch's hill, the hermit's roofless chapel, the great whale.
+		"beacon":
+			var bc := _site(p, 0.3)
+			var st := mat("8a8478")
+			var st2 := mat("6f6a60")
+			# A round tower of dry stone, broken off at the top, wider at the foot.
+			for k in 3:
+				var cm0 := CylinderMesh.new()
+				cm0.bottom_radius = 2.5 - 0.22 * float(k)
+				cm0.top_radius = 2.5 - 0.22 * float(k + 1)
+				cm0.height = 1.7
+				cm0.radial_segments = 12
+				piece(bc, cm0, Vector3(0, 0.85 + 1.7 * float(k), 0), Vector3.ONE, st if k != 1 else st2)
+			for k in 7:   # what is left of the rim
+				var a0: float = float(k) / 12.0 * TAU + 0.4
+				piece(bc, _box, Vector3(cos(a0) * 1.6, 5.3 + 0.2 * sin(float(k) * 1.9), sin(a0) * 1.6), Vector3(0.8, 0.5 + 0.35 * absf(sin(float(k) * 2.3)), 0.55), st2, Vector3(0, -a0, 0))
+			piece(bc, _box, Vector3(0, 1.0, 2.36), Vector3(1.0, 2.0, 0.3), mat("2a2622"))   # the doorway
+			for k in 9:   # stone steps winding up the outside
+				var a2: float = 0.9 + float(k) * 0.36
+				piece(bc, _box, Vector3(cos(a2) * 2.8, 0.3 + 0.52 * float(k), sin(a2) * 2.8), Vector3(1.0, 0.24, 0.75), st2, Vector3(0, -a2, 0))
+			# The fire basket on its iron post.
+			var iron := mat("2e2c2c")
+			piece(bc, _cyl, Vector3(0, 6.0, 0), Vector3(0.2, 2.0, 0.2), iron)
+			piece(bc, _cyl, Vector3(0, 7.0, 0), Vector3(1.5, 0.1, 1.5), iron)
+			for k in 8:
+				var a3: float = float(k) / 8.0 * TAU
+				_bar(bc, Vector3(cos(a3) * 0.7, 7.0, sin(a3) * 0.7), Vector3(cos(a3) * 0.9, 7.9, sin(a3) * 0.9), 0.07, iron)
+			piece(bc, _cyl, Vector3(0, 7.9, 0), Vector3(1.85, 0.07, 1.85), iron)
+			for k in 3:
+				piece(bc, _cyl, Vector3(0, 7.25, 0), Vector3(0.22, 1.2, 0.22), mat("3a2a20"), Vector3(PI / 2.0, float(k) * 1.05, 0))
+			var bfl := piece(bc, _sph, Vector3(0, 8.0, 0), Vector3(1.2, 1.9, 1.2), mat("ffa040", 5.0))
+			var bli := OmniLight3D.new()
+			bli.light_color = Color("ffa050")
+			bli.omni_range = 16.0
+			bli.position = Vector3(0, 8.4, 0)
+			bc.add_child(bli)
+			var bpl: Dictionary = {}
+			for pl0 in game.engine.places:
+				if str(pl0.id) == "site_beacon":
+					bpl = pl0
+			_beacon = [bfl, bli, bpl]
+			bfl.visible = false
+			bli.visible = false
+			world._prop("Rock_Moss_3", p + Vector2(380, 260), 1.2, 0.7)
+			world._prop("WoodLog", p + Vector2(-330, 180), 0.5, 1.6)
+		"hermitage":
+			var hm := _site(p, 0.9)
+			var hs := mat("8f897c")
+			var hs2 := mat("77726a")
+			# The chapel: thick walls, no roof, both gables still standing; a door in one, a window slit in the other.
+			for sx in [-1.0, 1.0]:
+				piece(hm, _box, Vector3(sx * 2.2, 1.2, 0), Vector3(0.7, 2.4, 6.4), hs)
+				piece(hm, _box, Vector3(sx * 2.2, 2.55, -0.6 * sx), Vector3(0.7, 0.35, 3.2), hs2)   # a course or two left on top
+			for sz in [-1.0, 1.0]:
+				for sx in [-1.0, 1.0]:
+					piece(hm, _box, Vector3(sx * 1.45, 1.2, sz * 3.2), Vector3(1.6, 2.4, 0.7), hs2)
+				piece(hm, _box, Vector3(0, 2.75, sz * 3.2), Vector3(4.5, 0.7, 0.7), hs)
+				piece(hm, _box, Vector3(0, 3.45, sz * 3.2), Vector3(3.1, 0.7, 0.7), hs2)
+				piece(hm, _box, Vector3(0, 4.1, sz * 3.2), Vector3(1.7, 0.6, 0.7), hs)
+			piece(hm, _box, Vector3(0, 0.75, -3.2), Vector3(1.3, 1.5, 0.7), hs)
+			piece(hm, _box, Vector3(0, 4.95, -3.2), Vector3(0.2, 1.1, 0.2), hs2)   # the cross on the east gable
+			piece(hm, _box, Vector3(0, 5.15, -3.2), Vector3(0.75, 0.2, 0.2), hs2)
+			piece(hm, _box, Vector3(0, 0.5, -2.3), Vector3(1.6, 1.0, 0.9), hs2)    # the altar stone
+			# His cell: a beehive of flat stones, a low door.
+			for k in 5:
+				var cm1 := CylinderMesh.new()
+				cm1.bottom_radius = 1.7 - 0.3 * float(k)
+				cm1.top_radius = 1.7 - 0.3 * float(k + 1) + 0.05
+				cm1.height = 0.55
+				cm1.radial_segments = 10
+				piece(hm, cm1, Vector3(5.6, 0.27 + 0.55 * float(k), 1.4), Vector3.ONE, hs if k % 2 == 0 else hs2)
+			piece(hm, _box, Vector3(5.6, 0.45, 3.0), Vector3(0.7, 0.9, 0.3), mat("2a2622"))
+			# A standing cross in the yard, and the wall of his garden.
+			piece(hm, _box, Vector3(-4.8, 1.1, 2.4), Vector3(0.36, 2.2, 0.26), hs2, Vector3(0, 0, 0.05))
+			piece(hm, _box, Vector3(-4.8, 1.65, 2.4), Vector3(1.15, 0.3, 0.26), hs2, Vector3(0, 0, 0.05))
+			for k in 9:
+				var a4: float = PI + float(k) * 0.2
+				piece(hm, _box, Vector3(cos(a4) * 8.5, 0.3, sin(a4) * 8.5 + 1.0), Vector3(1.8, 0.6 + 0.2 * sin(float(k) * 2.1), 0.5), hs2, Vector3(0, -a4 + PI / 2.0, 0))
+			world._prop("Rock_Moss_3", p + Vector2(-420, -330), 1.1, 0.4)
+		"whale":
+			var wh := _site(p, 0.5)
+			var bn := mat("e6dfcc")
+			var bn2 := mat("cfc6b0")
+			# The spine: high over the ribs, sinking into the sand toward the tail.
+			for k in 18:
+				var z0: float = 8.0 - 1.05 * float(k)
+				var tall0: float = 2.4 * sin(PI * (float(k) + 2.0) / 12.0) if k <= 9 else 0.0
+				var ys: float = 0.4 + tall0 if k <= 9 else maxf(0.22, 1.0 - 0.1 * float(k - 9))
+				piece(wh, _sph, Vector3(0, ys, z0), Vector3(0.6, 0.55, 1.0) * (1.0 if k <= 9 else 0.9 - 0.05 * float(k - 9)), bn if k % 2 == 0 else bn2)
+				if k > 9:
+					continue
+				# A pair of ribs: out from the spine, round, and down into the sand.
+				var wd: float = 0.75 + tall0 * 0.72
+				for sx in [-1.0, 1.0]:
+					var p0 := Vector3(0, ys, z0)
+					var p1 := Vector3(sx * wd * 0.7, ys - 0.1 * tall0, z0 - 0.1)
+					var p2 := Vector3(sx * wd, ys * 0.5, z0 - 0.2)
+					var p3 := Vector3(sx * wd * 0.82, -0.2, z0 - 0.25)
+					_bar(wh, p0, p1, 0.2, bn)
+					_bar(wh, p1, p2, 0.18, bn2)
+					_bar(wh, p2, p3, 0.15, bn)
+			# The skull: a great wedge, the long upper jaw and the two bows of the lower one.
+			piece(wh, _sph, Vector3(0, 1.3, 9.6), Vector3(2.3, 1.6, 3.4), bn)
+			_bar(wh, Vector3(0, 1.4, 10.4), Vector3(0, 0.45, 15.6), 0.75, bn2)
+			for sx in [-1.0, 1.0]:
+				_bar(wh, Vector3(sx * 1.25, 0.45, 9.3), Vector3(sx * 1.6, 0.3, 12.6), 0.34, bn)
+				_bar(wh, Vector3(sx * 1.6, 0.3, 12.6), Vector3(sx * 0.35, 0.25, 15.8), 0.3, bn)
+				piece(wh, _sph, Vector3(sx * 0.95, 1.45, 9.2), Vector3(0.5, 0.42, 0.6), mat("3a3630"))   # the eye sockets
+			world._prop("WoodLog_Moss", p + Vector2(640, 280), 0.5, 0.5)
+		# 2026-12-28, the Saltwind Shore: the old lighthouse on its headland, the fisher's hut, the wreck on the sand.
+		"lighthouse":
+			var lh := _site(p, 0.4)
+			var white := mat("ece8dc")
+			var red := mat("b03a2c")
+			# The tower: a tapered stack, white with two red bands.
+			for k in 5:
+				var cm := CylinderMesh.new()
+				cm.bottom_radius = 2.6 - 0.26 * float(k)
+				cm.top_radius = 2.6 - 0.26 * float(k + 1)
+				cm.height = 3.2
+				cm.radial_segments = 14
+				piece(lh, cm, Vector3(0, 1.6 + 3.2 * float(k), 0), Vector3.ONE, red if (k == 1 or k == 3) else white)
+			piece(lh, _cyl, Vector3(0, 16.15, 0), Vector3(4.4, 0.3, 4.4), mat("3a3a40"))          # the gallery
+			for k in 10:
+				piece(lh, _cyl, Vector3(2.05, 16.8, 0).rotated(Vector3.UP, float(k) / 10.0 * TAU), Vector3(0.08, 1.0, 0.08), mat("3a3a40"))
+			piece(lh, _cyl, Vector3(0, 17.3, 0), Vector3(4.25, 0.08, 4.25), mat("3a3a40"))
+			piece(lh, _cyl, Vector3(0, 17.4, 0), Vector3(2.3, 2.2, 2.3), _win)                      # the lamp room
+			var cap := CylinderMesh.new()
+			cap.top_radius = 0.05
+			cap.bottom_radius = 1.5
+			cap.height = 1.5
+			cap.radial_segments = 12
+			piece(lh, cap, Vector3(0, 19.25, 0), Vector3.ONE, red)
+			piece(lh, _box, Vector3(0, 1.1, 2.6), Vector3(1.1, 2.2, 0.2), mat("4a3424"))            # the door
+			for k in 3:
+				piece(lh, _box, Vector3(0, 5.0 + 4.0 * float(k), 2.25 - 0.3 * float(k)), Vector3(0.6, 0.9, 0.12), _win)
+			# The keeper's cottage, long empty.
+			_house(lh, Vector3(6.5, 0, -1.0), 6.0, 4.6, 2.9, "ddd6c6", "5a4a44", 2)
+			piece(lh, _box, Vector3(8.6, 4.4, -1.0), Vector3(0.7, 1.8, 0.7), mat("807468"))
+			# The lamp: two beams that sweep round at night.
+			var turn := Node3D.new()
+			turn.position = Vector3(0, 17.5, 0)
+			lh.add_child(turn)
+			var bm := StandardMaterial3D.new()
+			bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+			bm.albedo_color = Color(1.0, 0.93, 0.7, 0.0)
+			bm.disable_fog = true
+			for sgn in [-1.0, 1.0]:
+				var bc := CylinderMesh.new()
+				bc.top_radius = 0.35
+				bc.bottom_radius = 5.5
+				bc.height = 70.0
+				bc.radial_segments = 12
+				bc.cap_top = false
+				bc.cap_bottom = false
+				var bmi := piece(turn, bc, Vector3(sgn * 35.5, -1.2, 0), Vector3.ONE, bm, Vector3(0, 0, sgn * (PI / 2.0 - 0.035)))
+				bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var ll := OmniLight3D.new()
+			ll.light_color = Color("ffe9b0")
+			ll.omni_range = 26.0
+			ll.light_energy = 0.0
+			ll.position = Vector3(0, 17.5, 0)
+			lh.add_child(ll)
+			_beams.append([turn, bm, ll])
+			world._prop("Rock_Moss_1", p + Vector2(-380, 260), 2.2, 0.7)
+			world._prop("Rock_Moss_2", p + Vector2(330, 330), 1.8, 2.1)
+		"hut":
+			var hu := _site(p, -0.7)
+			# On short stilts above the tide, tarred planks, a tin roof; a boat pulled up beside it, nets on a rack.
+			for sx in [-1.9, 1.9]:
+				for sz in [-1.5, 1.5]:
+					piece(hu, _cyl, Vector3(sx, 0.4, sz), Vector3(0.28, 1.0, 0.28), mat("4a3a2c"))
+			piece(hu, _box, Vector3(0, 0.95, 0.4), Vector3(5.0, 0.16, 5.0), mat("6b5a48"))
+			_house(hu, Vector3(0, 1.0, 0), 4.4, 3.4, 2.3, "4f463e", "7a8088", 1)
+			piece(hu, _box, Vector3(0, 0.5, 3.3), Vector3(1.2, 0.12, 1.4), mat("6b5a48"), Vector3(0.45, 0, 0))   # the step
+			# The boat: a hull of three planks a side, thwarts across.
+			var boat := Node3D.new()
+			boat.position = Vector3(5.4, 0.35, 1.2)
+			boat.rotation = Vector3(0, 0.5, 0.22)
+			hu.add_child(boat)
+			piece(boat, _box, Vector3(0, 0, 0), Vector3(1.1, 0.12, 4.2), mat("3f6a78"))
+			for sx in [-1.0, 1.0]:
+				piece(boat, _box, Vector3(sx * 0.68, 0.3, 0), Vector3(0.1, 0.62, 4.3), mat("3f6a78"), Vector3(0, 0, -sx * 0.4))
+			piece(boat, _box, Vector3(0, 0.3, 2.2), Vector3(0.8, 0.6, 0.12), mat("356070"), Vector3(-0.3, 0, 0))
+			piece(boat, _box, Vector3(0, 0.3, -2.15), Vector3(1.3, 0.6, 0.12), mat("356070"))
+			for sz in [-0.8, 0.7]:
+				piece(boat, _box, Vector3(0, 0.34, sz), Vector3(1.3, 0.07, 0.3), mat("8a7458"))
+			# The drying rack.
+			for sx in [-1.6, 1.6]:
+				piece(hu, _cyl, Vector3(-5.0 + sx, 0.9, 1.0), Vector3(0.12, 1.9, 0.12), mat("6b5038"))
+			piece(hu, _cyl, Vector3(-5.0, 1.8, 1.0), Vector3(0.1, 3.5, 0.1), mat("6b5038"), Vector3(0, 0, PI / 2.0))
+			piece(hu, _box, Vector3(-5.0, 1.15, 1.0), Vector3(2.9, 1.25, 0.04), mat("3f5a4a"))
+			for k in 4:
+				piece(hu, _sph, Vector3(-6.1 + 0.75 * float(k), 0.5, 1.0), Vector3(0.2, 0.2, 0.2), mat("d9702a"))
+			world._prop("WoodLog_Moss", p + Vector2(-240, -330), 0.45, 0.9)
+		"wreck":
+			var wr := _site(p, 1.1)
+			var hull := Node3D.new()
+			hull.position = Vector3(0, 0.5, 0)
+			hull.rotation = Vector3(0.05, 0, 0.36)   # lying over on its side, half in the sand
+			wr.add_child(hull)
+			var oak := mat("5a4636")
+			var oak2 := mat("6f5a46")
+			piece(hull, _box, Vector3(0, 0, 0), Vector3(0.5, 0.5, 17.0), oak)                      # the keel
+			piece(hull, _box, Vector3(0, 1.6, 8.9), Vector3(0.45, 3.6, 0.5), oak, Vector3(0.35, 0, 0))   # the stem
+			piece(hull, _box, Vector3(0, 1.4, -8.6), Vector3(0.45, 3.0, 0.5), oak, Vector3(-0.2, 0, 0))  # the sternpost
+			for k in 9:
+				var z: float = -7.0 + 1.75 * float(k)
+				var wide: float = 2.7 * sin(PI * (float(k) + 1.0) / 10.0) + 0.5
+				for sx in [-1.0, 1.0]:
+					# A rib in two pieces: out along the bottom, then up.
+					piece(hull, _box, Vector3(sx * wide * 0.45, 0.35, z), Vector3(wide * 0.95, 0.22, 0.24), oak2, Vector3(0, 0, sx * 0.35))
+					piece(hull, _box, Vector3(sx * wide * 0.95, 1.6, z), Vector3(0.22, 2.3, 0.24), oak2, Vector3(0, 0, -sx * 0.22))
+			# What is left of the planking, on the side that lies in the sand.
+			for k in 4:
+				piece(hull, _box, Vector3(-3.0 + 0.12 * float(k), 0.75 + 0.55 * float(k), -0.4), Vector3(0.1, 0.5, 13.0 - 1.5 * float(k)), oak, Vector3(0, 0, 0.22))
+			# The mast, snapped, and a rag of sail.
+			piece(hull, _cyl, Vector3(0.3, 3.6, 1.0), Vector3(0.42, 7.5, 0.42), mat("7a644c"), Vector3(0.1, 0, -0.2))
+			piece(hull, _cyl, Vector3(0.9, 6.2, 1.2), Vector3(0.16, 6.0, 0.16), mat("7a644c"), Vector3(0, 0, PI / 2.0 - 0.15))
+			piece(hull, _box, Vector3(1.4, 4.9, 1.25), Vector3(3.6, 2.4, 0.05), mat("d8d0b8"), Vector3(0.06, 0, -0.15))
+			world._prop("Rock_Moss_3", p + Vector2(520, -260), 1.4, 0.4)
+			world._prop("WoodLog_Moss", p + Vector2(-600, 300), 0.5, 2.2)
 		"farm":
 			var n := _site(p, 0.2)
 			_house(n, Vector3(0, 0, 0), 9.0, 7.0, 4.2, "e8e0cc", "8a3a2c", 4)
@@ -416,6 +685,54 @@ func _thing_model(id: String) -> Node3D:
 		"hide":
 			piece(n, _box, Vector3(0, 0.03, 0), Vector3(1.3, 0.05, 1.0), mat("6b4a30"), Vector3(0, 0.3, 0))
 			piece(n, _box, Vector3(0, 0.06, 0), Vector3(0.8, 0.03, 1.4), mat("5a3c26"), Vector3(0, -0.2, 0))
+		# 2026-12-28: the shore's four.
+		"driftwood":
+			piece(n, _cyl, Vector3(0, 0.1, 0), Vector3(0.18, 1.5, 0.18), mat("b4aca0"), Vector3(PI / 2.0, 0.3, 0))
+			piece(n, _cyl, Vector3(0.25, 0.14, 0.2), Vector3(0.1, 0.8, 0.1), mat("a39a8c"), Vector3(PI / 2.0 - 0.5, 1.2, 0))
+			piece(n, _cyl, Vector3(-0.2, 0.12, -0.3), Vector3(0.08, 0.6, 0.08), mat("c2bbb0"), Vector3(PI / 2.0 - 0.4, -0.9, 0))
+		"sailcloth":
+			piece(n, _box, Vector3(0, 0.05, 0), Vector3(1.3, 0.1, 0.9), mat("ddd6c0"), Vector3(0, 0.2, 0))
+			piece(n, _box, Vector3(0.1, 0.12, 0.05), Vector3(0.9, 0.08, 0.6), mat("cfc7ae"), Vector3(0, -0.3, 0))
+			piece(n, _box, Vector3(0.1, 0.165, 0.05), Vector3(0.9, 0.012, 0.12), mat("8a3a2c"), Vector3(0, -0.3, 0))
+		"net":
+			piece(n, _box, Vector3(0, 0.04, 0), Vector3(1.2, 0.07, 1.0), mat("3f5a4a"))
+			for k in 4:
+				piece(n, _box, Vector3(-0.45 + 0.3 * float(k), 0.08, 0), Vector3(0.03, 0.02, 1.0), mat("27382e"))
+				piece(n, _box, Vector3(0, 0.08, -0.38 + 0.25 * float(k)), Vector3(1.2, 0.02, 0.03), mat("27382e"))
+			for k in 3:
+				piece(n, _sph, Vector3(-0.5 + 0.5 * float(k), 0.12, 0.5), Vector3(0.16, 0.14, 0.16), mat("d9702a"))
+		"shells":
+			for i in 5:
+				piece(n, _sph, Vector3(cos(i * 1.3) * 0.22, 0.05, sin(i * 1.3) * 0.2), Vector3(0.2, 0.09, 0.16), mat(["f4e6dc", "e8b8a8", "f6f0e2", "d9a0a0", "efe2c8"][i]), Vector3(0, i * 0.9, 0))
+		# 2026-12-29: the Far Isles' four.
+		"whalebone":
+			var wb := mat("e6dfcc")
+			_bar(n, Vector3(-0.55, 0.0, 0), Vector3(-0.42, 0.62, 0), 0.13, wb)
+			_bar(n, Vector3(-0.42, 0.62, 0), Vector3(-0.05, 1.02, 0), 0.12, wb)
+			_bar(n, Vector3(-0.05, 1.02, 0), Vector3(0.5, 1.12, 0), 0.1, wb)
+			piece(n, _sph, Vector3(-0.55, 0.06, 0), Vector3(0.24, 0.16, 0.2), wb)
+		"lantern":
+			var li := mat("2e2c2c")
+			piece(n, _box, Vector3(0, 0.03, 0), Vector3(0.32, 0.06, 0.32), li)
+			piece(n, _box, Vector3(0, 0.24, 0), Vector3(0.22, 0.36, 0.22), mat("ffe2a0", 0.8))
+			for sx in [-1.0, 1.0]:
+				for sz in [-1.0, 1.0]:
+					piece(n, _box, Vector3(sx * 0.12, 0.24, sz * 0.12), Vector3(0.035, 0.38, 0.035), li)
+			piece(n, _box, Vector3(0, 0.44, 0), Vector3(0.32, 0.05, 0.32), li)
+			piece(n, _cyl, Vector3(0, 0.5, 0), Vector3(0.16, 0.09, 0.16), li)
+			piece(n, _cyl, Vector3(0, 0.62, 0), Vector3(0.2, 0.02, 0.2), li, Vector3(PI / 2.0, 0, 0))
+		"down":
+			for i in 7:
+				piece(n, _sph, Vector3(cos(i * 0.9) * 0.34, 0.07, sin(i * 0.9) * 0.3), Vector3(0.3, 0.13, 0.2), mat("6a5540" if i % 2 == 0 else "7c6650"), Vector3(0, -i * 0.9, 0))
+			for i in 5:
+				piece(n, _sph, Vector3(cos(i * 1.3) * 0.13, 0.13 + 0.02 * float(i % 2), sin(i * 1.3) * 0.12), Vector3(0.26, 0.17, 0.24), mat("f2efe6" if i % 2 == 0 else "ddd8cc"))
+		"float":
+			piece(n, _sph, Vector3(0, 0.27, 0), Vector3(0.5, 0.5, 0.5), mat("3fae84", 0.35))
+			var rope := mat("6b5a3c")
+			for k in 3:
+				piece(n, _cyl, Vector3(0, 0.27, 0), Vector3(0.52, 0.025, 0.52), rope, Vector3(PI / 2.0, float(k) * PI / 3.0, 0))
+			piece(n, _cyl, Vector3(0, 0.27, 0), Vector3(0.52, 0.025, 0.52), rope)
+			piece(n, _cyl, Vector3(0, 0.55, 0), Vector3(0.09, 0.08, 0.09), rope)
 		_:
 			piece(n, _sph, Vector3(0, 0.1, 0), Vector3(0.3, 0.2, 0.3), mat("aaaaaa"))
 	return n
@@ -446,6 +763,18 @@ func make(kind: String) -> Node3D:
 			spec = {"fur": "5a3e28", "light": "a88a68", "len": 1.0, "body": Vector3(0.42, 0.36, 1.4), "y": 0.24, "leg": 0.16, "head": 0.26}
 		"chicken":
 			return _chicken()
+		"seal":
+			return _seal()
+		"crab":
+			return _crab()
+		# 2026-12-29, the Far Isles: a shaggy goat with swept-back horns and a beard; the walrus and the puffin
+		# have bodies of their own.
+		"goat":
+			spec = {"fur": "d6cfc0", "light": "8f8676", "len": 0.9, "body": Vector3(0.6, 0.66, 1.15), "y": 0.78, "leg": 0.6, "head": 0.3, "horns": true}
+		"walrus":
+			return _seal(true)
+		"puffin":
+			return _puffin()
 	var s: float = float(spec.len)
 	var fur := mat(str(spec.fur))
 	var light := mat(str(spec.light))
@@ -464,6 +793,12 @@ func make(kind: String) -> Node3D:
 		piece(h, _sph, head_c + Vector3(sx * hd * 0.28, hd * 0.12, hd * 0.4) * s, Vector3(0.05, 0.05, 0.05) * s, mat("0a0808"))
 		if spec.get("tusks", false):
 			piece(h, _cyl, head_c + Vector3(sx * 0.1, -0.05, hd * 0.7) * s, Vector3(0.035, 0.18, 0.035) * s, mat("f2ead8"), Vector3(-0.6, 0, sx * 0.3))
+		if spec.get("horns", false):
+			_bar(h, head_c + Vector3(sx * hd * 0.2, hd * 0.4, -hd * 0.05) * s, head_c + Vector3(sx * hd * 0.32, hd * 1.15, -hd * 0.5) * s, 0.07 * s, mat("4a4038"))
+			_bar(h, head_c + Vector3(sx * hd * 0.32, hd * 1.15, -hd * 0.5) * s, head_c + Vector3(sx * hd * 0.5, hd * 1.3, -hd * 1.25) * s, 0.05 * s, mat("5a5046"))
+	if spec.get("horns", false):
+		piece(h, _sph, head_c + Vector3(0, -hd * 0.55, hd * 0.5) * s, Vector3(0.09, 0.22, 0.09) * s, light)   # the beard
+		piece(h, _sph, Vector3(0, by + bs.y * 0.3, -bs.z * 0.52) * s, Vector3(0.1, 0.14, 0.16) * s, fur)       # the tail, up
 	var lg: float = float(spec.leg)
 	var leg_m := mat("2a2624") if kind == "sheep" else fur
 	var k := 0
@@ -478,6 +813,110 @@ func make(kind: String) -> Node3D:
 	top.set_meta("legs", legs)
 	world.add_child(top)
 	return top
+
+## A seal (2026-12-28, the Saltwind Shore): a long grey body low on the sand, head up, flippers that row as it
+## humps along (they are its "legs" for swing()).
+## 2026-12-29: big = a walrus, the same body at twice the size in cinnamon brown, a broad whiskered muzzle and
+## two long tusks.
+func _seal(big: bool = false) -> Node3D:
+	var top := Node3D.new()
+	# var h := Node3D.new()
+	# top.add_child(h)
+	# top.set_meta("inner", h)
+	var h0 := Node3D.new()
+	top.add_child(h0)
+	top.set_meta("inner", h0)
+	var h := Node3D.new()   # the size sits on a node of its own, under the one the world turns
+	h0.add_child(h)
+	var fur := mat("70757a" if not big else "8a6650")
+	var pale := mat("b9b6ac" if not big else "b08e74")
+	var dark := mat("3c4044" if not big else "5a4234")
+	if big:
+		h.scale = Vector3(2.3, 2.1, 2.0)
+		piece(h, _sph, Vector3(0, 0.6, 1.0), Vector3(0.3, 0.22, 0.2), pale)                 # the whisker pad
+		for sx in [-1.0, 1.0]:
+			_bar(h, Vector3(sx * 0.08, 0.56, 1.02), Vector3(sx * 0.1, 0.2, 1.1), 0.045, mat("f2ead8"))
+	piece(h, _sph, Vector3(0, 0.3, 0.05), Vector3(0.62, 0.52, 1.35), fur)
+	piece(h, _sph, Vector3(0, 0.24, 0.1), Vector3(0.5, 0.36, 1.1), pale)                     # the pale belly
+	piece(h, _sph, Vector3(0, 0.24, -0.62), Vector3(0.4, 0.34, 0.75), fur)
+	piece(h, _sph, Vector3(0, 0.5, 0.62), Vector3(0.36, 0.42, 0.5), fur, Vector3(-0.5, 0, 0))   # the neck
+	piece(h, _sph, Vector3(0, 0.66, 0.82), Vector3(0.3, 0.28, 0.34), fur)
+	piece(h, _sph, Vector3(0, 0.62, 0.97), Vector3(0.18, 0.15, 0.16), pale)
+	piece(h, _sph, Vector3(0, 0.64, 1.05), Vector3(0.06, 0.05, 0.04), mat("141010"))
+	for sx in [-1.0, 1.0]:
+		piece(h, _sph, Vector3(sx * 0.1, 0.72, 0.93), Vector3(0.05, 0.05, 0.05), mat("0a0808"))
+		piece(h, _sph, Vector3(sx * 0.13, 0.14, -1.05), Vector3(0.2, 0.05, 0.34), dark, Vector3(0, sx * 0.5, 0))   # the tail flippers
+	var legs: Array = []
+	var k := 0
+	for sx in [-1.0, 1.0]:
+		var pv := Node3D.new()
+		pv.position = Vector3(sx * 0.27, 0.2, 0.3)
+		h.add_child(pv)
+		piece(pv, _sph, Vector3(sx * 0.14, -0.1, 0.05), Vector3(0.3, 0.06, 0.2), dark, Vector3(0, 0, -sx * 0.4))
+		legs.append([pv, PI * float(k)])
+		k += 1
+	top.set_meta("legs", legs)
+	world.add_child(top)
+	return top
+
+## A puffin (2026-12-29, the Far Isles): black back, white front and cheeks, a big orange bill, orange feet. Built
+## like the world's grouse, so it lifts off and beats its wings the same way (meta "bird", wing pivots).
+func _puffin() -> Node3D:
+	var holder := Node3D.new()
+	var black := mat("1f2226")
+	var white := mat("f2f0ea")
+	var orange := mat("f08a2a")
+	piece(holder, _sph, Vector3(0, 0.2, 0), Vector3(0.3, 0.36, 0.38), black, Vector3(-0.35, 0, 0))
+	piece(holder, _sph, Vector3(0, 0.18, 0.06), Vector3(0.25, 0.31, 0.3), white, Vector3(-0.35, 0, 0))
+	piece(holder, _sph, Vector3(0, 0.43, 0.09), Vector3(0.2, 0.2, 0.21), black)
+	piece(holder, _sph, Vector3(0, 0.25, -0.2), Vector3(0.14, 0.05, 0.14), black)
+	piece(holder, _sph, Vector3(0, 0.4, 0.21), Vector3(0.06, 0.14, 0.15), orange)
+	piece(holder, _sph, Vector3(0, 0.4, 0.17), Vector3(0.065, 0.13, 0.06), mat("4a5a78"))
+	for sx in [-1.0, 1.0]:
+		piece(holder, _sph, Vector3(sx * 0.07, 0.42, 0.13), Vector3(0.09, 0.13, 0.11), white)
+		piece(holder, _sph, Vector3(sx * 0.075, 0.45, 0.17), Vector3(0.03, 0.03, 0.03), mat("0a0808"))
+		piece(holder, _sph, Vector3(sx * 0.06, 0.015, 0.06), Vector3(0.09, 0.03, 0.13), orange)
+		var pivot := Node3D.new()
+		pivot.position = Vector3(sx * 0.14, 0.27, 0.0)
+		pivot.set_meta("wing", sx)
+		piece(pivot, _sph, Vector3(sx * 0.13, 0, 0), Vector3(0.28, 0.035, 0.2), black)
+		holder.add_child(pivot)
+	holder.scale = Vector3.ONE * 1.5
+	holder.set_meta("bird", true)
+	world.add_child(holder)
+	return holder
+
+## A shore crab: a flat red-brown shell, two claws held up, eight legs that scuttle.
+func _crab() -> Node3D:
+	var holder := Node3D.new()
+	var top := Node3D.new()
+	top.rotation.y = PI / 2.0   # a crab runs sideways: its body lies across the way it goes
+	holder.add_child(top)
+	var shell := mat("b4472c")
+	var pale := mat("e8b48a")
+	piece(top, _sph, Vector3(0, 0.1, 0), Vector3(0.36, 0.13, 0.27), shell)
+	piece(top, _sph, Vector3(0, 0.075, 0), Vector3(0.3, 0.09, 0.22), pale)
+	var legs: Array = []
+	var k := 0
+	for sx in [-1.0, 1.0]:
+		piece(top, _cyl, Vector3(sx * 0.06, 0.17, 0.11), Vector3(0.018, 0.08, 0.018), shell)
+		piece(top, _sph, Vector3(sx * 0.06, 0.22, 0.11), Vector3(0.035, 0.035, 0.035), mat("0a0808"))
+		# The claw: an arm out and forward, the claw on its end.
+		piece(top, _cyl, Vector3(sx * 0.2, 0.1, 0.15), Vector3(0.045, 0.16, 0.045), shell, Vector3(PI / 2.0, sx * 0.9, 0))
+		piece(top, _sph, Vector3(sx * 0.27, 0.12, 0.23), Vector3(0.12, 0.08, 0.1), shell)
+		piece(top, _sph, Vector3(sx * 0.27, 0.15, 0.29), Vector3(0.05, 0.035, 0.08), pale)
+		for j in 4:
+			var pv := Node3D.new()
+			pv.position = Vector3(sx * 0.15, 0.09, 0.07 - 0.06 * float(j))
+			pv.rotation.y = sx * (0.35 - 0.25 * float(j))
+			top.add_child(pv)
+			piece(pv, _cyl, Vector3(sx * 0.09, -0.02, 0), Vector3(0.022, 0.2, 0.022), shell, Vector3(0, 0, sx * 1.05))
+			legs.append([pv, PI * float(k % 2) + 0.7 * float(j)])
+			k += 1
+	holder.set_meta("legs", legs)
+	holder.set_meta("crab", true)
+	world.add_child(holder)
+	return holder
 
 func _chicken() -> Node3D:
 	var h := Node3D.new()
@@ -592,7 +1031,27 @@ func sync(delta: float) -> void:
 	_win.emission_energy_multiplier = lerpf(_win.emission_energy_multiplier, 2.4 if (dark or e.clock > 0.6) else 0.0, minf(1.0, delta * 1.5))
 	for wh in _wheels:
 		(wh as Node3D).rotate_z(delta * 0.6)
+	# The lighthouse's lamp turns all the time; its beams and light show from dusk to dawn.
+	for bq in _beams:
+		(bq[0] as Node3D).rotate_y(delta * 0.5)
+		var lit: float = 1.0 if (dark or e.clock > 0.6) else 0.0
+		var bmat: StandardMaterial3D = bq[1]
+		var ba: float = lerpf(bmat.albedo_color.a, 0.11 * lit, minf(1.0, delta * 1.5))
+		if absf(ba - bmat.albedo_color.a) > 0.0005:
+			bmat.albedo_color.a = ba
+		(bq[0] as Node3D).visible = ba > 0.004
+		(bq[2] as OmniLight3D).light_energy = ba * 30.0
+		(bq[2] as OmniLight3D).visible = ba > 0.004
+	_tick_gulls(delta, e)
 	var fire_on: bool = e.clock > 0.58 or e.clock < 0.05
+	if not _beacon.is_empty():
+		# The beacon burns from dusk to dawn once the wolf has found it: a light to steer by, seen from the shore.
+		var blit: bool = fire_on and bool((_beacon[2] as Dictionary).get("found", false))
+		(_beacon[0] as Node3D).visible = blit
+		(_beacon[1] as OmniLight3D).visible = blit
+		if blit:
+			(_beacon[0] as Node3D).scale = Vector3(1.2, 1.7 + 0.4 * sin(_t * 11.0) + 0.15 * sin(_t * 29.0), 1.2)
+			(_beacon[1] as OmniLight3D).light_energy = 4.0 + 0.8 * sin(_t * 17.0)
 	if _flame != null:
 		_flame.visible = fire_on
 		_flame.scale = Vector3(0.7, 1.0 + 0.25 * sin(_t * 13.0) + 0.1 * sin(_t * 31.0), 0.7)
@@ -655,6 +1114,74 @@ func sync(delta: float) -> void:
 	_weather(delta)
 
 ## Hides an animal or a person that is out of sight and stops its animation; wakes it when it is back. True = out.
+func _tick_gulls(delta: float, e) -> void:
+	if _gulls.is_empty():
+		return
+	var t = e.terrain
+	_gull_t -= delta
+	if _gull_t <= 0.0:
+		_gull_t = 1.5
+		# The waterline straight south (or north) of the wolf, at most 100 m off: they wheel over that.
+		var hp: Vector2 = e.hero.p
+		_gull_show = false
+		# 2026-12-29, the Far Isles: by the sea stacks or the bird isle the flock wheels round that rock's top (its
+		# colony), high over the water.
+		var colony := Vector2.INF
+		var colony_d := 10500.0   # world px: about 165 m
+		var colony_r := 0.0
+		if "isles" in t and not world.is_dark():
+			for isl in t.isles:
+				if str(isl.kind) in ["stack", "cliff"] and (isl.c as Vector2).distance_to(hp) - (isl.r as Vector2).x < colony_d:
+					colony_d = (isl.c as Vector2).distance_to(hp) - (isl.r as Vector2).x
+					colony = isl.c
+					colony_r = minf((isl.r as Vector2).x, (isl.r as Vector2).y)
+		_gull_wide_want = 0.0
+		if colony != Vector2.INF:
+			_gull_show = true
+			# _gull_want = world.to3(colony, -5.0)
+			# (over the rock's top the flock was out of the picture) Round the rock, from the surf up its faces.
+			_gull_want = Vector3(colony.x * world.S, world.sea_y() - 4.0, colony.y * world.S)
+			_gull_wide_want = minf(colony_r * world.S * 0.8, 40.0)
+			if _gull_on <= 0.0:
+				_gull_c = _gull_want
+				_gull_wide = _gull_wide_want
+		elif hp.y > (float(t.shore_y0) + 0.3 * float(t.shore_rows)) * float(t.CELL) and not world.is_dark():
+			var wet0: bool = float(t.coast_at(hp)) > -0.01
+			var q := hp
+			for k in 32:
+				if (float(t.coast_at(q)) > -0.01) != wet0:
+					_gull_show = true
+					break
+				q.y += -200.0 if wet0 else 200.0
+				if q.y < 0.0 or q.y > float(t.world.y):
+					break
+			if _gull_show:
+				_gull_want = world.to3(q, 0.0)
+				if _gull_on <= 0.0:
+					_gull_c = _gull_want
+	_gull_on = move_toward(_gull_on, 1.0 if _gull_show else 0.0, delta * 0.4)
+	_gull_c = _gull_c.lerp(_gull_want, minf(1.0, delta * 0.3))
+	_gull_wide = lerpf(_gull_wide, _gull_wide_want, minf(1.0, delta * 0.3))
+	for g in _gulls:
+		var n: Node3D = g[0]
+		n.visible = _gull_on > 0.01
+		if not n.visible:
+			continue
+		var sp: float = g[4]
+		g[1] = float(g[1]) + delta * sp
+		var a: float = g[1]
+		var own: float = g[5]
+		# var r: float = float(g[2]) * (1.0 + 0.25 * sin(a * 0.37 + own))
+		# n.position = _gull_c + Vector3(cos(a) * r, float(g[3]) + 1.8 * sin(a * 0.6 + own) + (1.0 - _gull_on) * 30.0, sin(a) * r * 0.7)
+		var r: float = float(g[2]) * (1.0 + 0.25 * sin(a * 0.37 + own)) + _gull_wide
+		var rz: float = float(g[2]) * (1.0 + 0.25 * sin(a * 0.37 + own)) * 0.7 + _gull_wide
+		n.position = _gull_c + Vector3(cos(a) * r, float(g[3]) * (1.0 + _gull_wide * 0.03) + 1.8 * sin(a * 0.6 + own) + (1.0 - _gull_on) * 30.0, sin(a) * rz)
+		n.rotation.y = atan2(-sin(a) * signf(sp), cos(a) * 0.7 * signf(sp))
+		n.rotation.z = 0.3 * signf(sp)   # banked into its turn
+		# Mostly gliding on stiff wings, a few slow beats now and then.
+		var glide: float = smoothstep(0.1, 0.5, sin(_t * 0.5 + own * 2.1))
+		_flap(n, lerpf(sin(_t * 5.0 + own * 1.7) * 0.5, 0.14, glide))
+
 func _out_of_sight(n: Node3D, out: bool) -> bool:
 	if out != bool(n.get_meta("far", false)):
 		n.set_meta("far", out)

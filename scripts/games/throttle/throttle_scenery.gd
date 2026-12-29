@@ -8,6 +8,7 @@ extends RefCounted
 const Tracks = preload("res://scripts/games/throttle/throttle_tracks.gd")
 const Fx = preload("res://scripts/games/throttle/throttle_fx.gd")
 const Plants = preload("res://scripts/games/throttle/throttle_plants.gd")
+const Light = preload("res://scripts/games/throttle/throttle_light.gd")
 
 var w
 var l
@@ -180,7 +181,18 @@ func _forest() -> void:
 	_grow(_trees(Color("86b53c"), Color("d9d4c8"), 8.5, true), 1, 110, 1.6, 55.0, 0.8, 1.3, 0.5)
 	_grow(_trees(Color("5f9a36"), bark, 8.5), 1, 110, 2.4, 60.0, 0.8, 1.4, 0.5)
 	_grow(_shrubs(Color("4f9a3a"), 1.3), 2, 260, 0.4, 24.0, 0.6, 1.4, 0.8)
-	_grow(_ferns(Color("5aa63e"), 0.8), 1, 240, 0.1, 16.0, 0.6, 1.3, 0.8)
+	_grow(_ferns(Color("5aa63e"), 0.8), 2, 520, 0.1, 20.0, 0.6, 1.4, 0.8)
+	# what grows under the big trees: young firs, flowers in drifts, toadstools at the edge of the trail
+	_grow(_firs(Color("3f8a4a"), bark, 3.2, 1.2), 2, 360, 0.9, 34.0, 0.6, 1.4, 0.8)
+	for k in 3:
+		var bloom: Color = [Color("f4f0e0"), Color("ffd23f"), Color("b48ae0")][k]
+		w._place(Plants.grass(91 + k, 0.5, 1.5, [14, 22, 30][w.quality], Color("5f9a3a").darkened(dim), bloom.darkened(dim)), null, _spots(170, -1.0, 16.0, 0.8, 1.5, 0.9, {"sink": 0.02}), w._leaf_mat)
+	var cap: SurfaceTool = w.new_st()
+	for q in [[0.0, 0.0, 1.0], [0.3, 0.12, 0.7], [-0.2, 0.26, 0.55], [0.1, -0.3, 0.8]]:
+		var big: float = q[2]
+		w.cyl(cap, w.at(q[0], -0.05, q[1]), 0.05 * big, 0.04 * big, 0.32 * big, Color("f0ead8").darkened(dim), 6)
+		w.ball(cap, Transform3D(Basis.from_scale(Vector3(1, 0.55, 1)), Vector3(q[0], 0.27 * big, q[1])), 0.17 * big, Color("d2362a").darkened(dim), 9, 5)
+	w._place(cap, null, _spots(150, -1.2, 9.0, 0.55, 1.1, 0.8, {"sink": 0.0}))
 	_meadow(3600, 0.42, Color("6fa03a"), [Color("f4f0e0"), Color("ffd23f"), Color("b48ae0")])
 	_stones(3, 1.8, 190, 0.5, 50.0, 0.3, 2.4)
 	_put(["TreeStump", "WoodLog"], 0.9, 70, 0.8, 30.0, 0.8, 1.3, 0.5)
@@ -214,6 +226,8 @@ func _desert() -> void:
 	_stones(2, 6.0, 90, 5.0, 60.0, 0.7, 1.9, 2.4, 1.0)
 	_grow(_shrubs(Color("a8964a"), 0.9), 2, 420, 0.0, 34.0, 0.5, 1.4, 1.0)
 	_grow(_ferns(Color("b9a24e"), 0.7), 1, 200, 0.0, 16.0, 0.6, 1.3, 1.0)
+	for k in 2:           # yucca: stiff grey-green blades in a ball
+		w._place(Plants.grass(71 + k, 1.25, 0.95, [10, 14, 18][w.quality], Color("7d9a62").darkened(dim)), null, _spots(110, 0.5, 45.0, 0.7, 1.5, 0.8, {"sink": 0.05}), w._leaf_mat)
 	_meadow(1500, 0.45, Color("d0ac58"), [], 20.0)
 	_put(["CommonTree_Dead_2"], 5.0, 40, 2.0, 50.0, 0.7, 1.2, 0.5)
 	if tr.id != "dunes":
@@ -225,8 +239,13 @@ func _desert() -> void:
 func _jungle() -> void:
 	var palms := func(sd: int, full: float) -> ArrayMesh: return Plants.palm(sd, 10.0, Color("4fa83c"), Color("8a6c4a"), full)
 	_grow(palms, 3, 380, 1.0, 70.0, 0.7, 1.35, 0.85, {"shade": true})
-	_grow(_trees(Color("3a8a38"), Color("5a4634"), 13.0), 2, 330, 2.6, 90.0, 0.8, 1.5, 0.85)
-	_grow(_ferns(Color("52b040"), 1.2), 2, 620, -0.3, 26.0, 0.6, 1.5, 0.95)
+	_grow(_trees(Color("3a8a38"), Color("5a4634"), 13.0), 2, 380, 2.6, 75.0, 0.8, 1.5, 0.85)
+	# the giants that stand over the rest, lianas hanging from them; big-leaved plants on the floor
+	var giants := func(sd: int, full: float) -> ArrayMesh: return Plants.giant(sd, 24.0, Color("2f7a34"), Color("6a5540"), full)
+	_grow(giants, 3, 170, 3.2, 55.0, 0.75, 1.3, 0.85, {"shade": true})
+	var broads := func(sd: int, full: float) -> ArrayMesh: return Plants.broad(sd, 2.3, Color("3f9a3c"), full)
+	_grow(broads, 2, 420, 0.3, 24.0, 0.6, 1.4, 0.95)
+	_grow(_ferns(Color("52b040"), 1.2), 2, 760, -0.3, 26.0, 0.6, 1.5, 0.95)
 	_grow(_shrubs(Color("2f8f3c"), 1.7), 2, 320, 0.4, 40.0, 0.7, 1.5, 0.95)
 	_meadow(2800, 0.5, Color("5fae3a"), [Color("ff6a8a"), Color("ffd23f")])
 	_stones(3, 2.4, 170, 0.5, 60.0, 0.35, 2.2, 1.6)
@@ -242,6 +261,33 @@ func _snow() -> void:
 	_put(["Bush_Snow_1", "WoodLog_Snow"], 1.1, 150, 0.4, 30.0, 0.6, 1.2, 0.7, Color("4a7a60"))
 	_meadow(700, 0.38, Color("b8a878"), [], 8.0)
 	_arches("ice")
+	# drifts beside the trail, blue ice standing out of the snow, a snowman here and there
+	var drift: SurfaceTool = w.new_st()
+	var white: Color = (w.pal.g2 as Color).darkened(dim)
+	for q in [[0.0, 0.0, 2.2, 0.85], [1.8, 0.6, 1.5, 0.6], [-1.6, 0.9, 1.3, 0.5]]:
+		w.ball(drift, Transform3D(Basis.from_scale(Vector3(1.0, float(q[3]) / float(q[2]), 0.75)), Vector3(q[0], 0, q[1])), q[2], white, 12, 6)
+	w._place(drift, null, _spots(340, 0.6, 18.0, 0.7, 1.8, 0.9, {"sink": 0.0}))
+	var ice: SurfaceTool = w.new_st()
+	var r3 := RandomNumberGenerator.new()
+	r3.seed = 21
+	for k in 6:
+		var an := k * 1.05 + r3.randf()
+		var out := 0.0 if k == 0 else r3.randf_range(0.6, 1.3)
+		w.cyl(ice, Transform3D(Basis.from_euler(Vector3(r3.randf_range(-0.35, 0.35), an, r3.randf_range(-0.35, 0.35))), Vector3(cos(an) * out, -0.4, sin(an) * out)), r3.randf_range(0.3, 0.5), 0.04, r3.randf_range(1.2, 3.4) * (1.3 if k == 0 else 1.0), Color("9fd4f2").lerp(Color("e8f6ff"), r3.randf()).darkened(dim), 5)
+	w._place(ice, null, _spots(150, 1.5, 45.0, 0.8, 2.3, 0.9))
+	var man: SurfaceTool = w.new_st()
+	var coal := Color("1d1f27")
+	for q in [[0.5, 0.55], [1.25, 0.4], [1.82, 0.27]]:
+		w.ball(man, w.at(0, q[0], 0), q[1], Color("f2f6fb").darkened(dim), 12, 8)
+	w.cyl(man, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, 1.82, 0.24)), 0.055, 0.0, 0.3, Color("ff8a1e").darkened(dim), 6)
+	w.cyl(man, w.at(0, 2.02, 0), 0.3, 0.3, 0.04, coal, 10)
+	w.cyl(man, w.at(0, 2.05, 0), 0.19, 0.19, 0.3, coal, 10)
+	for s in [-1.0, 1.0]:
+		w.rod(man, Vector3(s * 0.33, 1.3, 0), Vector3(s * 0.95, 1.7, 0.05), 0.025, Color("5a463a"), 4)
+		w.ball(man, w.at(s * 0.1, 1.9, 0.235), 0.035, coal, 6, 4)
+	for k in 3:
+		w.ball(man, w.at(0, 1.05 + k * 0.2, 0.37 - absf(k - 1) * 0.03), 0.04, coal, 6, 4)
+	w._place(man, null, _spots(20, 2.0, 7.0, 0.9, 1.15, 0.5, {"sink": 0.0, "close": false}))
 	_cabin(0.3, Color("6a4428"), Color("f2f6fb"), true)
 	_cabin(0.72, Color("7a5030"), Color("f2f6fb"), true)
 
@@ -798,30 +844,101 @@ func _closest(p: Vector3) -> int:
 	return best
 
 ## Tall thin towers of banded rock.
+## Rock turned on a lathe: `rings` = [height, radius, colour of the bed above it] from the foot up. Fluted and dented by
+## its seed so that no two sides are alike; closed with a flat top.
+func _lathe(rings: Array, seg: int, seed_: int, dent: float = 0.15) -> ArrayMesh:
+	var r2 := RandomNumberGenerator.new()
+	r2.seed = seed_
+	var ph := [r2.randf() * TAU, r2.randf() * TAU, r2.randf() * TAU]
+	var lean := Vector2(r2.randf_range(-0.05, 0.05), r2.randf_range(-0.05, 0.05))
+	var n := rings.size()
+	var pts: Array = []
+	for q in rings:
+		var row := PackedVector3Array()
+		var y: float = q[0]
+		var jit := r2.randf_range(-0.04, 0.04)
+		for s in seg:
+			var a := TAU * s / seg
+			var k := 1.0 + jit + dent * (0.55 * sin(a * 3.0 + ph[0] + y * 0.13) + 0.3 * sin(a * 5.0 + ph[1] - y * 0.21) + 0.15 * sin(a * 9.0 + ph[2]))
+			row.append(Vector3(cos(a) * float(q[1]) * k + lean.x * y, y, sin(a) * float(q[1]) * k + lean.y * y))
+		pts.append(row)
+	var st: SurfaceTool = w.new_st()
+	for i in n - 1:
+		for s in seg:
+			var s1 := (s + 1) % seg
+			for c in [[i, s], [i, s1], [i + 1, s1], [i, s], [i + 1, s1], [i + 1, s]]:
+				var ri: int = c[0]
+				var si: int = c[1]
+				var around: Vector3 = pts[ri][(si + 1) % seg] - pts[ri][(si + seg - 1) % seg]
+				var rise: Vector3 = pts[mini(ri + 1, n - 1)][si] - pts[maxi(ri - 1, 0)][si]
+				st.set_color(rings[i][2])
+				st.set_normal(rise.cross(around).normalized())
+				st.add_vertex(pts[ri][si])
+	var top := Vector3(lean.x, 1.0, lean.y) * float(rings[n - 1][0])
+	for s in seg:
+		for v in [top, pts[n - 1][(s + 1) % seg], pts[n - 1][s]]:
+			st.set_color((rings[n - 1][2] as Color).lightened(0.1))
+			st.set_normal(Vector3.UP)
+			st.add_vertex(v)
+	return st.commit()
+
+## The desert's towers of rock: a wide foot of fallen stone, a waist the wind has eaten, a harder cap left hanging over
+## it. The beds lie in the same order in every one, as they would.
 func _pillars() -> void:
-	for v in 2:
+	var r1: Color = (w.pal.rock1 as Color).darkened(dim + 0.1)
+	var r2c: Color = (w.pal.rock2 as Color).darkened(dim)
+	var beds: Array = [r1, r2c, r1.lerp((w.pal.g2 as Color).darkened(dim), 0.22).darkened(0.08), r2c.darkened(0.2), r1.darkened(0.1)]
+	var order := [1, 0, 3, 0, 1, 2, 0, 4, 1, 0, 3, 2, 0, 1, 4, 0, 2]
+	# how many, radius of the foot, height, the waist and the cap as shares of the foot, how near the trail
+	var kinds := [[7, 6.2, 25.0, 0.5, 0.66, 16.0], [6, 4.4, 33.0, 0.42, 0.56, 14.0], [6, 12.5, 16.0, 0.8, 0.86, 30.0], [6, 7.6, 20.0, 0.45, 0.76, 18.0]]
+	for v in kinds.size():
+		var kind: Array = kinds[v]
+		var rr := RandomNumberGenerator.new()
+		rr.seed = 5 + v
+		var rings: Array = []
+		var steps := 16
+		var y := -2.5
+		for k in steps + 1:
+			var u := k / float(steps)
+			var r := lerpf(1.0, float(kind[3]), smoothstep(0.08, 0.72, u)) + 0.4 * (1.0 - smoothstep(0.0, 0.16, u))
+			if u > 0.78:
+				r = lerpf(r, float(kind[4]), smoothstep(0.78, 0.84, u)) * (1.0 - 0.3 * smoothstep(0.93, 1.0, u))
+			rings.append([y, float(kind[1]) * r * rr.randf_range(0.93, 1.07), beds[order[k]]])
+			y += (float(kind[2]) + 2.5) / steps * rr.randf_range(0.6, 1.4)
+		w._place(_lathe(rings, 13, 40 + v), null, _spots(int(kind[0]), float(kind[5]), 95.0, 0.7, 1.45, 0.8, {"close": false}), w._stone_mat, _lathe(rings, 7, 40 + v), 10)
+
+## Basalt: six-sided columns standing packed together, broken off at every height, the tallest in the middle.
+func _spires() -> void:
+	for v in 3:
 		var st: SurfaceTool = w.new_st()
 		var r2 := RandomNumberGenerator.new()
-		r2.seed = 5 + v
-		var y := -2.0
-		var r := 4.4
-		for k in 9:
-			var h := r2.randf_range(1.5, 3.2)
-			var nr := r * r2.randf_range(0.82, 1.06)
-			w.cyl(st, Transform3D(Basis(Vector3.UP, r2.randf()), Vector3(r2.randf_range(-0.3, 0.3), y, r2.randf_range(-0.3, 0.3))), r, nr, h, (w.pal.rock1 as Color).lerp(w.pal.rock2, 0.5 + 0.5 * sin(k * 2.1)).darkened(dim), 9)
-			y += h
-			r = nr
-		w._place(st, null, _spots(14, 12.0, 90.0, 0.7, 1.6, 0.8, {"close": false}))
-
-func _spires() -> void:
-	var st: SurfaceTool = w.new_st()
-	var r2 := RandomNumberGenerator.new()
-	r2.seed = 8
-	for k in 7:
-		var a := k * 0.9
-		var p := Vector3(cos(a) * 1.6, -1.0, sin(a) * 1.6) * (0.0 if k == 0 else 1.0)
-		w.cyl(st, Transform3D(Basis.from_euler(Vector3(sin(a) * 0.13, 0, -cos(a) * 0.13)), p - Vector3(0, 1, 0)), 0.95, 0.75, r2.randf_range(3.0, 8.0) if k > 0 else 10.0, Color("3a3034").lightened(0.05 * (k % 3)).darkened(dim), 6)
-	w._place(st, null, _spots(46, 3.0, 80.0, 0.5, 1.7, 1.0))
+		r2.seed = 8 + v
+		var wide := [0.62, 0.8, 0.5][v] as float
+		var tall := [9.0, 6.0, 13.0][v] as float
+		var lean := Basis.from_euler(Vector3(r2.randf_range(-0.1, 0.1), 0, r2.randf_range(-0.1, 0.1)))
+		for qx in range(-2, 3):
+			for qz in range(-2, 3):
+				var at := Vector2(qx + 0.5 * (qz & 1), qz * 0.866) * wide * 1.74
+				var far := at.length() / (wide * 4.0)
+				if far > 1.0 or r2.randf() < 0.12:
+					continue
+				var h := tall * (1.0 - 0.75 * far) * r2.randf_range(0.55, 1.15) + 1.5
+				var col := Color("37323a").lightened(r2.randf_range(0.0, 0.1)).darkened(dim).srgb_to_linear()     # the stone material takes its colours as they are
+				w.cyl(st, Transform3D(lean * Basis(Vector3.UP, PI / 6.0), lean * Vector3(at.x, -1.5, at.y)), wide, wide, h, col, 6)
+		w._place(st, null, _spots(18, 3.0, 80.0, 0.6, 1.6, 1.0), w._stone_mat)
+	# vents: a ring of scorched stones round a hole that glows
+	var ring: SurfaceTool = w.new_st()
+	var hot: SurfaceTool = w.new_st()
+	var r3 := RandomNumberGenerator.new()
+	r3.seed = 31
+	for k in 9:
+		var a := TAU * k / 9.0 + r3.randf_range(-0.2, 0.2)
+		var big := r3.randf_range(0.45, 0.85)
+		w.ball(ring, Transform3D(Basis.from_euler(Vector3(r3.randf(), r3.randf() * 3.0, r3.randf())).scaled(Vector3(1, 0.7, 1)), Vector3(cos(a) * 1.9, 0.1, sin(a) * 1.9)), big, Color("241f24").lightened(r3.randf_range(0.0, 0.08)).darkened(dim), 7, 5)
+	var fire: Color = Color("ff6a1e") if not w._voodoo() else Color("5aff2a")
+	w.cyl(hot, w.at(0, -0.2, 0), 1.9, 1.9, 0.32, fire, 12)
+	w.cyl(hot, w.at(0, -0.15, 0), 1.0, 1.0, 0.3, fire.lerp(Color("fff0a0"), 0.6), 10)
+	w._place(ring, hot, _spots(34, 2.5, 60.0, 0.7, 1.6, 0.5, {"sink": 0.0}))
 
 ## The mountain itself: a burning cone behind the hills, smoke over it.
 func _cone() -> void:
@@ -922,6 +1039,7 @@ func _arena() -> void:
 	var gl: SurfaceTool = w.new_st()
 	var rows := 11
 	var seats: Array = []
+	var cr: SurfaceTool = w.new_st()
 	for side in 4:
 		var b := Basis(Vector3.UP, side * PI / 2.0)           # +z of the side looks into the ring
 		var along := half.x if side % 2 == 0 else half.y
@@ -935,6 +1053,14 @@ func _arena() -> void:
 			w.box(st, Transform3D(b, c + b * Vector3((k - (ads - 1) / 2.0) * 12.0, 1.25, 0.58)), Vector3(10.5, 1.3, 0.05), [Color("ff5a1a"), Color("1766d8"), Color("f4f4f4"), Color("ffc81e")][k % 4].darkened(0.25))
 		for r in rows:
 			w.box(st, Transform3D(b, c + b * Vector3(0, 1.2 + r * 0.85, -1.2 - r * 1.35)), Vector3(len_, 1.7 + r * 1.7, 1.4), [Color("2a3048"), Color("232840")][r % 2])
+			if r > 0:       # the house is full: people painted on the step behind each row (Fx.CROWD)
+				var ry := 2.05 + (r - 1) * 1.7
+				var cq := [[-len_ / 2.0, 0.0], [len_ / 2.0, 0.0], [len_ / 2.0, 1.0], [-len_ / 2.0, 1.0]]
+				for e in [0, 1, 2, 0, 2, 3]:
+					cr.set_uv(Vector2(float(cq[e][0]) + len_ / 2.0, float(cq[e][1])))
+					cr.set_uv2(Vector2(r + side * 13.0, 0.0))
+					cr.set_normal(b * Vector3(0, 0, 1))
+					cr.add_vertex(c + b * Vector3(float(cq[e][0]), ry + 1.7 * float(cq[e][1]), -0.46 - r * 1.35))
 			var shown := r % 2 == 0 if w.quality == 2 else r % 4 == 0
 			if shown:
 				for x in range(int(-along + 2), int(along), 7):
@@ -950,6 +1076,11 @@ func _arena() -> void:
 		w.word("THROTTLE", Transform3D(b, c + b * Vector3(0, top + 3.6, -rows * 1.35 + 6.4)), 2.6, Color("ffb52e"))
 	w._mesh(st, w._lit)
 	w._mesh(gl, w._glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var crowd := MeshInstance3D.new()
+	crowd.mesh = cr.commit()
+	crowd.material_override = Fx.crowd_material(dim)
+	crowd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	w._root.add_child(crowd)
 	for g in 3:
 		var pair: Array = Fx.keep("seats|%d" % g, Fx._people.bind(w, 6, 191 + g, 0.12, false))
 		var mine: Array = []
@@ -972,6 +1103,34 @@ func _arena() -> void:
 		w.rbox(cube, w.at(0, 1.5, 0), Vector3(3.2, 3.2, 3.2), c3.darkened(dim * 0.5), 0.5)
 		w.rbox(cube, w.at(0, 1.5, 0), Vector3(3.3, 0.7, 3.3), Color("f4f4f4").darkened(dim * 0.5), 0.12)
 		w._place(cube, null, _spots(9, 4.0, 30.0, 0.8, 1.2, 9.0, {"close": false, "sink": 0.0}))
+	# feather flags along the course, towers of lamps on the infield
+	for c4 in [Color("ff5a1a"), Color("1f7bff"), Color("ffd23f")]:
+		var fl: SurfaceTool = w.new_st()
+		_feather(fl, c4)
+		w._place(fl, null, _spots(16, 1.6, 6.0, 0.9, 1.2, 9.0, {"sink": 0.0}))
+	var tw: SurfaceTool = w.new_st()
+	var tg: SurfaceTool = w.new_st()
+	var steel := Color("5a627c").darkened(dim)
+	var legs := [Vector3(-0.45, 0, -0.45), Vector3(0.45, 0, -0.45), Vector3(0.45, 0, 0.45), Vector3(-0.45, 0, 0.45)]
+	for f in 4:
+		w.rod(tw, legs[f] + Vector3(0, -0.3, 0), legs[f] + Vector3(0, 11.0, 0), 0.06, steel, 5)
+		for k in 8:
+			w.rod(tw, legs[f] + Vector3(0, 0.4 + k * 1.3, 0), legs[(f + 1) % 4] + Vector3(0, 1.7 + k * 1.3, 0), 0.035, steel, 4)
+	w.box(tw, w.at(0, 11.25, 0), Vector3(3.6, 0.3, 0.5), Color("2a3048").darkened(dim))
+	for a in 4:
+		for s in [-1.0, 1.0]:
+			w.ball(tg, Transform3D(Basis.from_scale(Vector3(1, 1, 0.5)), Vector3(-1.2 + a * 0.8, 11.25, s * 0.3)), 0.3, Color(1.0, 0.96, 0.85), 8, 5)
+	w._place(tw, tg, _spots(7, 9.0, 34.0, 1.0, 1.0, 9.0, {"close": false, "sink": 0.0}))
+	var flare_mat := StandardMaterial3D.new()        # the glare of the big lamps
+	flare_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flare_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	flare_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	flare_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	flare_mat.albedo_texture = Light._glare("sun")
+	flare_mat.albedo_color = Color(1.0, 0.95, 0.84) * (1.5 if not w._voodoo() else 0.5)
+	flare_mat.disable_fog = true
+	var flare_mesh := QuadMesh.new()
+	flare_mesh.size = Vector2(46.0, 46.0)
 	# floodlights in the corners
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
@@ -986,3 +1145,9 @@ func _arena() -> void:
 			var look := Transform3D(Basis.looking_at(Vector3(sx, 0.35, sz).normalized(), Vector3.UP), p)
 			w._mesh(t, w._lit).transform = look
 			w._mesh(g, w._glow).transform = look
+			var flare := MeshInstance3D.new()
+			flare.mesh = flare_mesh
+			flare.material_override = flare_mat
+			flare.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			flare.position = look * Vector3(0, 36.0, 1.2)
+			w._root.add_child(flare)

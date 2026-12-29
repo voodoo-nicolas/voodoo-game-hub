@@ -69,17 +69,29 @@ const TIPS := [
 	"Lone wolves follow the herds. Do not run at one: stay calm near it, howl, and let it feed at your kill. When it trusts you it joins the pack.",
 	"When the den is ready a litter is born. Pups eat from the den's store every dawn, grow up in days and then hunt with you. Hungry pups do not grow.",
 	"Border marks fade in a few days: walk your posts again to renew them. Drive a rival pack off a land whose marks are fresh and it stays away; let the marks go stale and it comes back, and a bold pack raids the den at night.",
+	# The Saltwind Shore (2026-12-28).
+	"South of Millbrook a gap in the dunes leads to the Saltwind Shore: salt marsh, dunes, a long beach and the sea. The sea is salt, so drink at a marsh pool, the creek or a spring. A sand bar leads out to an island.",
+	"On the shore: crabs run on the wet sand, seals lie on the beach, and a moose stands in the marsh. A moose is a whole pack's work. Shells and sea glass lie along the tide line.",
+	"Things worth keeping catch the light now and then: a small star that flashes on the ground. Amber, crystals, old coins, teeth, shells and sea glass joined the bones, antlers and feathers.",
+	# The Far Isles (2026-12-29).
+	"Out in the sea south of the shore lie the Far Isles. Mark the Sea Mark on the tip of the lighthouse's headland, then swim: rocks on the way give a rest. On a clear day the isles stand on the horizon.",
+	"On the isles: wild goats and puffins, walruses on the rocks (a pack's work, and fast in the sea), pearls, old coins and bottles on the sand. At low water the Drowned Road, a path of sand, joins three of the islands. Mind the tide.",
+	# The tide and the swimmers (2026-12-29, owner: "add swimming animals and a tide").
+	"The sea has a tide: low water twice a day, in the morning and in the night. At low water the sand bar to the island lies dry and the lowest shells are uncovered; at high water the bar is a swim.",
+	"Deep water is for swimming. A wolf swims slowly, a moose as fast as it runs, and a seal twice as fast as it moves on the sand: catch a seal before it reaches the sea. At high water the seals are out swimming; at low water they lie on the sand.",
 ]
 const STATS := ["Prey caught", "Missions won", "Rival wolves driven off", "Quick missions won", "Tasks done for Sable", "Kinds of prey caught", "Things found", "Games played",
 	"Bears driven off", "Den things", "Lands opened", "Weathers seen", "Butterflies chased", "Places found", "Encounters", "Secrets found",
 	"Missions done", "Skyfang climbed", "Nights slept", "Best sleep", "Best bed", "Rival howls heard", "Meat buried",
-	"Pups raised", "Wolves joined", "Lands held", "Raids beaten"]   # the life layer (2026-12-22): no badges yet (the 1000 points are all given)
+	"Pups raised", "Wolves joined", "Lands held", "Raids beaten",   # the life layer (2026-12-22): no badges yet (the 1000 points are all given)
+	"Shore things found", "Moose caught", "Lighthouse reached"]   # the Saltwind Shore's badges (2026-12-28)
 # "Quick missions won" joined this list 2026-12-16: Quick Mission has no Landing line, so its 220 tier points were
 # out of reach; they went to the collectables and dangers below (owner: "adjust them so they add up to 1000").
 const NO_TIER_BADGES := ["Games played", "Tasks done for Sable", "Kinds of prey caught", "Things found", "Quick missions won",
 	"Bears driven off", "Den things", "Lands opened", "Weathers seen", "Butterflies chased", "Places found", "Encounters", "Secrets found",
 	"Missions won", "Missions done", "Skyfang climbed", "Nights slept", "Best sleep", "Best bed", "Rival howls heard", "Meat buried",
-	"Pups raised", "Wolves joined", "Lands held", "Raids beaten"]   # the life layer (2026-12-22): no badges yet (the 1000 points are all given)
+	"Pups raised", "Wolves joined", "Lands held", "Raids beaten",   # the life layer (2026-12-22): no badges yet (the 1000 points are all given)
+	"Shore things found", "Moose caught", "Lighthouse reached"]   # 2026-12-28: their badges are in ACHIEVEMENTS
 # "Missions won" joined NO_TIER_BADGES 2026-12-16 (third round, owner: "adjust the achievement point distribution"): its
 # generic tiers paid 220, 180 of them at 50 and 100 wins of a 25-mission campaign (replays only). Three mission badges
 # (70) and seven place badges (150) took those points; the total stays exactly 1000.
@@ -98,28 +110,34 @@ const ACHIEVEMENTS := [
 	{"id": "one_of_each", "icon": "🐾", "title": "One of Each", "key": "Kinds of prey caught", "at": 8, "xp": 10},   # xp 5 until 2026-12-16 (second round)
 	{"id": "bone_keeper", "icon": "🦴", "title": "Keeper of Bones", "key": "Things found", "at": 12, "xp": 10},   # xp 5 until 2026-12-16 (second round)
 	# The second round (2026-12-16): the steppe, Millbrook, bears, the den's things, the weather.
-	{"id": "every_kind", "icon": "🦬", "title": "Every Kind", "key": "Kinds of prey caught", "at": 11, "xp": 25},
+	{"id": "every_kind", "icon": "🦬", "title": "Every Kind", "key": "Kinds of prey caught", "at": 11, "xp": 15},   # 25 until 2026-12-28 (10 went to The Marsh King)
 	{"id": "collector", "icon": "🪶", "title": "Collector", "key": "Things found", "at": 20, "xp": 25},   # 35 until 2026-12-16 (10 went to Butterfly Chaser; 1000 cap)
 	{"id": "bear_chaser", "icon": "🐻", "title": "Bear Chaser", "key": "Bears driven off", "at": 1, "xp": 15},
 	{"id": "bear_wise", "icon": "🏔", "title": "Bear Wise", "key": "Bears driven off", "at": 5, "xp": 25},
 	{"id": "furnisher", "icon": "🌿", "title": "First Furnishing", "key": "Den things", "at": 1, "xp": 10},
-	{"id": "home_den", "icon": "🏡", "title": "Home Sweet Den", "key": "Den things", "at": 8, "xp": 40},
-	{"id": "far_wanderer", "icon": "🧭", "title": "Far Wanderer", "key": "Lands opened", "at": 4, "xp": 35},
+	{"id": "home_den", "icon": "🏡", "title": "Home Sweet Den", "key": "Den things", "at": 8, "xp": 30},   # 40 until 2026-12-28 (10 went to Beachcomber)
+	{"id": "far_wanderer", "icon": "🧭", "title": "Far Wanderer", "key": "Lands opened", "at": 4, "xp": 25},   # 35 until 2026-12-28 (10 went to Salt on the Wind: a fifth land to open)
 	{"id": "butterfly_chase", "icon": "🦋", "title": "Butterfly Chaser", "key": "Butterflies chased", "at": 1, "xp": 10},   # owner 2026-12-16
 	{"id": "weathered", "icon": "⛈", "title": "Weathered", "key": "Weathers seen", "at": 5, "xp": 20},
 	# The third round (2026-12-16): the campaign by badges, the big land's places, Skyfang.
 	{"id": "first_mission", "icon": "🌱", "title": "First Mission", "key": "Missions won", "at": 1, "xp": 10},
 	{"id": "ten_missions", "icon": "🌿", "title": "Seasoned", "key": "Missions won", "at": 10, "xp": 20},
-	{"id": "whole_tale", "icon": "📜", "title": "The Whole Tale", "key": "Missions done", "at": 25, "xp": 40},
+	{"id": "whole_tale", "icon": "📜", "title": "The Whole Tale", "key": "Missions done", "at": 25, "xp": 30},   # 40 until 2026-12-28 (10 went to Lighthouse Keeper)
 	{"id": "pathfinder", "icon": "🗺", "title": "Pathfinder", "key": "Places found", "at": 25, "xp": 15},
 	{"id": "cartographer", "icon": "📍", "title": "Cartographer", "key": "Places found", "at": 150, "xp": 20},
 	# 2026-12-17 (den beds): 15 from Cartographer.
 	{"id": "fur_bed", "icon": "🌙", "title": "The Softest Den", "key": "Best bed", "at": 3, "xp": 15},
 	{"id": "first_meeting", "icon": "👁", "title": "First Encounter", "key": "Encounters", "at": 1, "xp": 10},
-	{"id": "tale_gatherer", "icon": "📖", "title": "Tale Gatherer", "key": "Encounters", "at": 30, "xp": 30},
+	{"id": "tale_gatherer", "icon": "📖", "title": "Tale Gatherer", "key": "Encounters", "at": 30, "xp": 25},   # 30 until 2026-12-28 (5 went to The Marsh King)
 	{"id": "secret_finder", "icon": "🔑", "title": "Secret Finder", "key": "Secrets found", "at": 1, "xp": 10},
-	{"id": "secret_keeper", "icon": "🗝", "title": "Keeper of Secrets", "key": "Secrets found", "at": 30, "xp": 30},
+	{"id": "secret_keeper", "icon": "🗝", "title": "Keeper of Secrets", "key": "Secrets found", "at": 30, "xp": 25},   # 30 until 2026-12-28 (5 went to Beachcomber)
 	{"id": "skyfang", "icon": "⛰", "title": "Top of Skyfang", "key": "Skyfang climbed", "at": 1, "xp": 20},
+	# The Saltwind Shore (2026-12-28, owner: "add shore badges"): 50 points, taken from six badges above (each line
+	# says what it gave); the total stays exactly 1000.
+	{"id": "salt_wind", "icon": "🌊", "title": "Salt on the Wind", "key": "Lands opened", "at": 5, "xp": 10},
+	{"id": "lighthouse", "icon": "🏝", "title": "Lighthouse Keeper", "key": "Lighthouse reached", "at": 1, "xp": 10},
+	{"id": "beachcomber", "icon": "🐚", "title": "Beachcomber", "key": "Shore things found", "at": 12, "xp": 15},
+	{"id": "marsh_king", "icon": "🌾", "title": "The Marsh King", "key": "Moose caught", "at": 1, "xp": 15},
 	{"id": "quick_five", "icon": "⚡", "title": "Quick Hunters", "key": "Quick missions won", "at": 5, "xp": 0},   # 5 until 2026-12-14: Quick Mission has no Landing line now; its points went to One of Each (1000 cap)
 ]
 
