@@ -126,6 +126,7 @@ LIVE as pack v36 (2026-12-29). Not hand-played, not phone-tested.
 - Pictures: `python tools/shot_evolution.py <out_dir> [classic|voodoo] [script] [body plan]` (hidden desktop, no sound, throwaway saves) runs `tools/shot_evolution_zoo.gd`: every species twice (`zoo_*.png`) and the game at 4 / 15 / 60 / 120 / 240 m with the time per frame.
 
 ## Deep-only species (owner 2026-12-29: "add deep-only species")
+LIVE as pack v39 (2026-12-29). Not hand-played, not phone-tested.
 - `Data.SPECIES` keys: `"deep": m` = only at that depth or below; `"shallow": m` = only at that depth or above. `_pick_species` skips the others by `depth_m()` and weighs a deep species x `deep_species_weight` 2.5. 124 species now: 24 deep-only, 12 reef / surface kinds marked `shallow` 120 (clownfish, angelfish, parrotfish, butterflyfish, flying fish, neon tetra, reef crab, cleaner shrimp, mahi-mahi, sailfish, sea turtle, dolphin).
 - The 24, by your size: 1-2 Sea sparkle, Glow bacterium, Vent microbe, Foram (60 m); 3 Lanternfish (a school), Hatchetfish, Viperfish (hunter); 4 Firefly squid, Sea pig, Dragonfish (hunter); 5 Comb jelly, Vampire squid, Fangtooth (hunter); 6 Dumbo octopus, Giant isopod, Gulper eel (hunter); 7 Ghost shark, Siphonophore, Frilled shark (hunter); 8 Sperm whale, Goblin shark (hunter); 9 Bigfin squid; 10 Sleeper shark, Colossal squid (hunter). Depths 60-250 m.
 - New drawing: shape `isopod` (`Art._isopod`); jelly plan `bare` + `combs` (comb jelly); octopus plan `web`, `ears`, `short` (vampire squid, dumbo). The rest reuse fish / squid / snake plans.
