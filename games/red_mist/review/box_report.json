@@ -1,6 +1,6 @@
 {
- "hash": "c9eb1a9cfff68be2",
- "date": "2026-12-25",
+ "hash": "12526faf71cc19cf",
+ "date": "2026-12-29",
  "screens": [
   {
    "id": "landing",
@@ -38,7 +38,7 @@
    "id": "brief",
    "boxes": 2,
    "names": [
-    "@PanelContainer@60 (PanelContainer)",
+    "@PanelContainer@64 (PanelContainer)",
     "▶ Begin (Button)"
    ],
    "run": "phone 405x720"
@@ -65,9 +65,9 @@
    "id": "result",
    "boxes": 3,
    "names": [
-    "@PanelContainer@48 (PanelContainer)",
+    "@PanelContainer@52 (PanelContainer)",
     "▶ Next contract (Button)",
-    "@PanelContainer@689 (PanelContainer)"
+    "@PanelContainer@601 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -107,7 +107,7 @@
    "id": "brief",
    "boxes": 2,
    "names": [
-    "@PanelContainer@60 (PanelContainer)",
+    "@PanelContainer@64 (PanelContainer)",
     "▶ Begin (Button)"
    ],
    "run": "landscape 1280x720"
@@ -134,9 +134,9 @@
    "id": "result",
    "boxes": 3,
    "names": [
-    "@PanelContainer@48 (PanelContainer)",
+    "@PanelContainer@52 (PanelContainer)",
     "▶ Next contract (Button)",
-    "@PanelContainer@696 (PanelContainer)"
+    "@PanelContainer@609 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -176,7 +176,7 @@
    "id": "brief",
    "boxes": 2,
    "names": [
-    "@PanelContainer@60 (PanelContainer)",
+    "@PanelContainer@64 (PanelContainer)",
     "▶ Begin (Button)"
    ],
    "run": "PC 1540x720"
@@ -203,9 +203,9 @@
    "id": "result",
    "boxes": 3,
    "names": [
-    "@PanelContainer@48 (PanelContainer)",
+    "@PanelContainer@52 (PanelContainer)",
     "▶ Next contract (Button)",
-    "@PanelContainer@689 (PanelContainer)"
+    "@PanelContainer@601 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }
