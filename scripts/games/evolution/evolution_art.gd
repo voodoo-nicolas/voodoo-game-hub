@@ -13,6 +13,62 @@ const HALO := {
 static func _reset(ci: CanvasItem) -> void:
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+# ---------- graphics pass (2026-12-29) ----------
+## How deep the player is, 0 (sunlit) .. 1 (the dark): the game sets it each frame. Creatures give off a faint
+## light of their own down there, so the deep is never just dark shapes on dark water.
+static var deep: float = 0.0
+## This individual's own build (set by draw_creature from its seed, 1.0 for the player): longer / taller body.
+static var _vl: float = 1.0
+static var _vh: float = 1.0
+static var _soft_tex: Texture2D
+
+## A soft round light (white centre fading to nothing); `size` may be an ellipse. One texture rect: ~0.5 µs.
+static func soft(ci: CanvasItem, c: Vector2, size: Vector2, col: Color) -> void:
+	if _soft_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		g.add_point(0.4, Color(1, 1, 1, 0.38))
+		var tex := GradientTexture2D.new()
+		tex.gradient = g
+		tex.fill = GradientTexture2D.FILL_RADIAL
+		tex.fill_from = Vector2(0.5, 0.5)
+		tex.fill_to = Vector2(1.0, 0.5)
+		tex.width = 64
+		tex.height = 64
+		_soft_tex = tex
+	ci.draw_texture_rect(_soft_tex, Rect2(c - size, size * 2.0), false, col)
+
+## Fin rays: every fin of one creature adds its rays here and they go out as ONE multiline (`_flush_rays`).
+static var _rays := PackedVector2Array()
+static var _ray_col := Color.WHITE
+
+static func _add_rays(pts: PackedVector2Array, col: Color) -> void:
+	var n := pts.size()
+	if n < 3:
+		return
+	var base := (pts[0] + pts[n - 1]) * 0.5
+	_ray_col = Color(col.lightened(0.45), 0.5)
+	for i in range(1, n - 1):
+		_rays.append(base)
+		_rays.append(pts[i])
+		# one more ray between this point and the next, so a three-point fin still gets a fan
+		var q := pts[i].lerp(pts[i + 1] if i + 1 < n - 1 else pts[i - 1], 0.5)
+		_rays.append(base)
+		_rays.append(base.lerp(q, 0.92))
+
+static func _flush_rays(ci: CanvasItem, r: float) -> void:
+	if _rays.size() >= 2:
+		ci.draw_multiline(_rays, _ray_col, maxf(r * 0.018, 1.0))
+	_rays.clear()
+
+## This individual's own shade of its species' colour (hue, strength and brightness all shift a little).
+static func _own_col(col: Color, sd: float, k: float) -> Color:
+	var a := fposmod(sd * 0.6180339, 1.0) - 0.5
+	var b := fposmod(sd * 0.3819660 + 0.3, 1.0) - 0.5
+	var c := fposmod(sd * 0.7548777 + 0.7, 1.0) - 0.5
+	return Color.from_hsv(fposmod(col.h + a * 0.09 * k, 1.0), clampf(col.s * (1.0 + b * 0.3 * k), 0.0, 1.0), clampf(col.v * (1.0 + c * 0.26 * k), 0.0, 1.0), col.a)
+
 ## A wobbling closed outline around the origin (local space).
 static func _blob(r: float, sides: int, t: float, sd: float, amp: float = 0.035) -> PackedVector2Array:
 	var pts := PackedVector2Array()
@@ -124,7 +180,8 @@ static func draw_ripples(ci: CanvasItem, c: Vector2, r: float, t: float, alpha: 
 # ---------- other creatures ----------
 
 ## Shapes drawn by `_animal` (everything from size 3 on, and the rare creatures).
-const ANIMAL_SHAPES := ["fish", "jelly", "squid", "ray", "snake", "octopus", "turtle", "star", "seahorse", "mermaid", "poseidon"]
+const ANIMAL_SHAPES := ["fish", "jelly", "squid", "ray", "snake", "octopus", "turtle", "star", "seahorse", "mermaid", "poseidon",
+	"crab", "shrimp", "nautilus", "urchin", "slug"]       # 2026-12-29: more kinds of body
 
 ## One creature of species `sp` (evolution_data.gd). `voodoo`: neon wireframe skin. `lvl`: its own size, which
 ## decides what the toxic and rare ones (sized relative to you) look like: from size 3 on they are animals,
@@ -138,9 +195,18 @@ static func draw_creature(ci: CanvasItem, c: Vector2, r: float, sp: Dictionary, 
 	if sp.has("adv") and lvl >= 3:
 		shape = sp.adv.shape
 		plan = sp.adv.get("fish", {})
+	# 2026-12-29: no two of a kind look the same: each has its own shade and build (poisonous and rare ones keep
+	# nearly their exact colour, it is how you tell them)
+	col = _own_col(col, sd, 0.3 if (sp.role == "toxic" or sp.role == "rare") else 1.0)
 	ci.draw_set_transform(c, heading, Vector2.ONE)
+	if deep > 0.05 and not voodoo and r > 5.0 and r < 110.0:      # (not the giants: a see-through patch that big costs the GPU)
+		soft(ci, Vector2.ZERO, Vector2(r, r) * 2.2, Color(col.lightened(0.35), 0.18 * deep))
 	if ANIMAL_SHAPES.has(shape):
+		_vl = 1.0 + (fposmod(sd * 0.447, 1.0) - 0.5) * 0.16
+		_vh = 1.0 + (fposmod(sd * 0.829 + 0.2, 1.0) - 0.5) * 0.2
 		_animal(ci, r, col, shape, plan, t, sd, lvl, voodoo)
+		_vl = 1.0
+		_vh = 1.0
 		_reset(ci)
 		return
 	if voodoo:
@@ -174,6 +240,16 @@ static func draw_creature(ci: CanvasItem, c: Vector2, r: float, sp: Dictionary, 
 			_eyed(ci, r, col, t, sd, detail)
 		"phage":
 			_phage(ci, r, col, t, sd)
+		"trumpet":
+			_trumpet(ci, r, col, t, sd, detail)
+		"radio":
+			_radio(ci, r, col, t, sd)
+		"rotifer":
+			_rotifer(ci, r, col, t, sd, detail)
+		"bear":
+			_bear(ci, r, col, t, sd)
+		"copepod":
+			_copepod(ci, r, col, t, sd)
 	_feats_front(ci, r, col, t, sd, feats)
 	_reset(ci)
 
@@ -189,6 +265,22 @@ static func _shade(ci: CanvasItem, pts: PackedVector2Array, col: Color) -> void:
 	ci.draw_colored_polygon(core, col.lightened(0.3))
 	var cl := _closed(pts)
 	strip(ci, cl, col.lightened(0.35), maxf(pts[0].length() * 0.06, 1.4), true)
+	_gloss(ci, pts)
+
+## 2026-12-29: a wet shine on a body: a soft light patch toward the front and a small bright glint (two texture rects).
+static func _gloss(ci: CanvasItem, pts: PackedVector2Array) -> void:
+	var lo := pts[0]
+	var hi := pts[0]
+	for p in pts:
+		lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.y))
+		hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.y))
+	var half := (hi - lo) * 0.5
+	if half.x < 3.0 or half.y < 3.0:
+		return
+	var mid := (hi + lo) * 0.5
+	if half.x < 130.0:           # on a giant only the small glint: big see-through patches cost the GPU
+		soft(ci, mid + Vector2(half.x * 0.18, -half.y * 0.3), Vector2(half.x * 0.62, half.y * 0.42), Color(1, 1, 1, 0.15))
+	soft(ci, mid + Vector2(half.x * 0.4, -half.y * 0.38), Vector2(half.x * 0.2, half.y * 0.16), Color(1, 1, 1, 0.42))
 
 static func _beads(ci: CanvasItem, r: float, col: Color, t: float, sd: float, detail: bool = true) -> void:
 	var pts := _blob(r, 24, t, sd)
@@ -445,6 +537,14 @@ static func _animal(ci: CanvasItem, r: float, col: Color, shape: String, plan: D
 			_turtle(ci, r, col, plan, t, sd, lvl, voodoo)
 		"crab":
 			_crab(ci, r, col, plan, t, sd, lvl, voodoo)
+		"shrimp":
+			_shrimp(ci, r, col, plan, t, sd, lvl, voodoo)
+		"nautilus":
+			_nautilus(ci, r, col, plan, t, sd, lvl, voodoo)
+		"urchin":
+			_urchin(ci, r, col, plan, t, sd, lvl, voodoo)
+		"slug":
+			_slug(ci, r, col, plan, t, sd, lvl, voodoo)
 		"star":
 			_star(ci, r, col, plan, t, sd, lvl, voodoo)
 		"seahorse":
@@ -455,6 +555,7 @@ static func _animal(ci: CanvasItem, r: float, col: Color, shape: String, plan: D
 			_merfolk(ci, r, col, t, sd, voodoo, true)
 		_:
 			_fish(ci, r, col, plan, t, sd, lvl, voodoo)
+	_flush_rays(ci, r)
 
 ## A body part (fin, tail): shaded in the normal skin, a glowing outline in the Voodoo skin.
 static func _part(ci: CanvasItem, pts: PackedVector2Array, col: Color, voodoo: bool, w: float, a: float = 0.85) -> void:
@@ -464,9 +565,12 @@ static func _part(ci: CanvasItem, pts: PackedVector2Array, col: Color, voodoo: b
 	else:
 		ci.draw_colored_polygon(pts, Color(col.darkened(0.2), a))
 		strip(ci, _closed(pts), col.lightened(0.3), maxf(w * 0.8, 1.0), true)
+		if a < 0.93:                     # a thin skin (fin, tail): show its rays
+			_add_rays(pts, col)
 
 ## The main body: shaded, or a neon outline in the Voodoo skin.
 static func _torso(ci: CanvasItem, pts: PackedVector2Array, col: Color, voodoo: bool, r: float) -> void:
+	_flush_rays(ci, r)                   # the fins drawn so far lie under the body: their rays go first
 	if voodoo:
 		disc(ci, Vector2.ZERO, r * 1.5, Color(col, 0.05))
 		ci.draw_colored_polygon(pts, Color(col, 0.14))
@@ -480,7 +584,11 @@ static func _eye_pair(ci: CanvasItem, p: Vector2, er: float, col: Color, voodoo:
 		disc(ci, p, er, Color(0.02, 0.0, 0.05, 0.95))
 		arc(ci, p, er, 0.0, TAU, 14, col, maxf(er * 0.25, 1.2), true)
 		return
+	disc(ci, p, er * 1.18, Color(col.darkened(0.6), 0.9))       # the socket
 	disc(ci, p, er, Color(1.0, 0.93, 0.85, 0.97) if angry else Color(1, 1, 1, 0.97))
+	if er > 2.4:                                                # a coloured iris once the eye is big enough to show it
+		var iris := Color("ff6a2a") if angry else Color(1.0, 0.82, 0.3).lerp(col.lightened(0.3), 0.35)     # mostly gold, a little of its own colour
+		disc(ci, p + Vector2(er * 0.16, 0), er * 0.76, iris)
 	disc(ci, p + Vector2(er * 0.2, 0), er * 0.55, Color(0.03, 0.03, 0.08))
 	disc(ci, p + Vector2(er * 0.05, -er * 0.25), er * 0.18, Color.WHITE)
 
@@ -496,8 +604,8 @@ static func _fish_h(u: float, hh: float, round_body: bool) -> float:
 	return hh * sin(PI * pow(clampf(u, 0.0, 1.0), 0.62)) * (1.0 - 0.3 * u)
 
 static func _fish(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: float, sd: float, lvl: int, voodoo: bool) -> void:
-	var ln: float = r * float(plan.get("len", 1.4)) * 0.85      # (kept near the creature's circle: that is what bites and gets eaten)
-	var hh: float = r * float(plan.get("hgt", 0.55))
+	var ln: float = r * float(plan.get("len", 1.4)) * 0.85 * _vl      # (kept near the creature's circle: that is what bites and gets eaten)
+	var hh: float = r * float(plan.get("hgt", 0.55)) * _vh
 	var round_body: bool = plan.get("round", false)
 	var n := 16
 	var pts := PackedVector2Array()
@@ -521,6 +629,8 @@ static func _fish(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: flo
 	match tail:
 		"fan":
 			tpts = PackedVector2Array([root + Vector2(0, -hh * 0.12), root + Vector2(-tl * 0.8, -ts * 0.9 + wag), root + Vector2(-tl, wag), root + Vector2(-tl * 0.8, ts * 0.9 + wag), root + Vector2(0, hh * 0.12)])
+		"lunate":       # a stiff crescent (hammerhead, tuna-like fast swimmers)
+			tpts = PackedVector2Array([root + Vector2(0, -hh * 0.1), root + Vector2(-tl * 0.85, -ts * 1.35 + wag), root + Vector2(-tl * 0.3, wag * 0.4), root + Vector2(-tl * 0.85, ts * 1.35 + wag), root + Vector2(0, hh * 0.1)])
 		"fluke":
 			ts *= 1.7
 			tpts = PackedVector2Array([root + Vector2(0, -hh * 0.15), root + Vector2(-tl * 0.5, -ts + wag), root + Vector2(-tl * 0.9, -ts * 0.7 + wag), root + Vector2(-tl * 0.55, wag * 0.3), root + Vector2(-tl * 0.9, ts * 0.7 + wag), root + Vector2(-tl * 0.5, ts + wag), root + Vector2(0, hh * 0.15)])
@@ -538,6 +648,18 @@ static func _fish(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: flo
 	var u0 := 0.32
 	var h0 := _fish_h(u0, hh, round_body)
 	var x0 := ln - 2.0 * ln * u0
+	# tall fins above and below, swept back (angelfish)
+	if plan.get("sails", false):
+		var ua := 0.4
+		var ub := 0.78
+		for s in [-1.0, 1.0]:
+			var wv2 := sin(t * 3.0 + sd + s) * r * 0.06
+			_part(ci, PackedVector2Array([Vector2(ln - 2.0 * ln * ua, s * _fish_h(ua, hh, round_body) * 0.8), Vector2(ln - 2.0 * ln * ub - r * 0.5, s * (hh + r * 0.95) + wv2), Vector2(ln - 2.0 * ln * ub, s * _fish_h(ub, hh, round_body) * 0.6)]), col.lightened(0.2), voodoo, r * 0.03, 0.8)
+	# the long wings of a flying fish
+	if plan.get("wings", false):
+		for s in [-1.0, 1.0]:
+			var wv3 := sin(t * 6.0 + sd + s) * r * 0.1
+			_part(ci, PackedVector2Array([Vector2(x0 + r * 0.25, s * h0 * 0.7), Vector2(x0 - r * 0.3, s * (h0 + r * 1.25) + wv3), Vector2(x0 - r * 1.15, s * (h0 + r * 0.95) + wv3), Vector2(x0 - r * 0.6, s * h0 * 0.8)]), col.lightened(0.3), voodoo, r * 0.03, 0.6)
 	if plan.get("pect", false) or plan.get("fans", false):
 		var fl: float = r * (1.15 if plan.get("fans", false) else 0.8)
 		for s in [-1.0, 1.0]:
@@ -571,11 +693,26 @@ static func _fish(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: flo
 		for j in 6:
 			sw.append(Vector2(ln * 0.95 + r * 1.2 * float(j) / 5.0, 0.0))
 		_tapered(ci, sw, r * 0.13, col.lightened(0.35))
+	# the wide head of a hammerhead, the toothed blade of a sawfish (both lie under the body)
+	var hammer: bool = plan.get("hammer", false)
+	if hammer:
+		_part(ci, PackedVector2Array([Vector2(ln * 0.8, -hh * 1.75), Vector2(ln * 0.86, -hh * 2.05), Vector2(ln * 0.98, -hh * 1.7), Vector2(ln * 1.07, 0.0), Vector2(ln * 0.98, hh * 1.7), Vector2(ln * 0.86, hh * 2.05), Vector2(ln * 0.8, hh * 1.75), Vector2(ln * 0.9, 0.0)]), col, voodoo, r * 0.03, 0.97)
+	if plan.get("saw", false):
+		var s0 := ln * 0.92
+		var s1 := ln + r * 1.25
+		_part(ci, PackedVector2Array([Vector2(s0, -r * 0.1), Vector2(s1, -r * 0.07), Vector2(s1 + r * 0.06, 0.0), Vector2(s1, r * 0.07), Vector2(s0, r * 0.1)]), col.lightened(0.15), voodoo, r * 0.03, 0.97)
+		for k in 7:
+			var tx := lerpf(s0 + r * 0.12, s1 - r * 0.05, float(k) / 6.0)
+			for s in [-1.0, 1.0]:
+				ci.draw_line(Vector2(tx, s * r * 0.08), Vector2(tx - r * 0.03, s * r * 0.24), Color(1, 1, 1, 0.9) if not voodoo else col, maxf(r * 0.035, 1.0), true)
 	_torso(ci, pts, col, voodoo, r)
 	if voodoo:
 		for sgn in [-1.0, 1.0]:
 			_eye_pair(ci, Vector2(ln * 0.78, sgn * _fish_h(0.1, hh, round_body) * 0.7), maxf(r * 0.13, 1.6), col, true, false)
 		return
+	# 2026-12-29: a darker back (the middle line, seen from above) so the body reads as round, not flat
+	if ln < 170.0:
+		soft(ci, Vector2(-ln * 0.15, 0.0), Vector2(ln * 0.8, hh * 0.3), Color(col.darkened(0.7), 0.28))
 	# markings
 	var dark := Color(col.darkened(0.6), 0.5)
 	if plan.get("stripes", false):
@@ -584,6 +721,30 @@ static func _fish(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: flo
 			var bh := _fish_h(bu, hh, round_body) * 0.92
 			var bx := ln - 2.0 * ln * bu
 			ci.draw_line(Vector2(bx, -bh), Vector2(bx, bh), dark, maxf(r * 0.08, 1.4), true)
+	# three white bands with dark rims (clownfish)
+	if plan.get("rings", false):
+		for bu2: float in [0.2, 0.47, 0.76]:
+			var rh := _fish_h(bu2, hh, round_body) * 0.94
+			var rx := ln - 2.0 * ln * bu2
+			var rb := sin(t * 5.0 - bu2 * 3.5 + sd) * hh * 0.22 * bu2 * bu2
+			ci.draw_line(Vector2(rx, -rh + rb), Vector2(rx, rh + rb), Color(0.05, 0.05, 0.08, 0.85), maxf(r * 0.2, 2.0), true)
+			ci.draw_line(Vector2(rx, -rh * 0.96 + rb), Vector2(rx, rh * 0.96 + rb), Color(1, 1, 1, 0.95), maxf(r * 0.13, 1.4), true)
+	# a glowing stripe down each flank (neon tetra)
+	if plan.get("neon", false):
+		for s in [-1.0, 1.0]:
+			var nline := PackedVector2Array()
+			for j in 7:
+				var nu := 0.14 + 0.62 * float(j) / 6.0
+				nline.append(Vector2(ln - 2.0 * ln * nu, s * _fish_h(nu, hh, round_body) * 0.5 + sin(t * 5.0 - nu * 3.5 + sd) * hh * 0.22 * nu * nu))
+			strip(ci, nline, Color(0.35, 1.0, 1.0, 0.95), maxf(r * 0.09, 1.4), true)
+		soft(ci, Vector2.ZERO, Vector2(ln * 1.1, hh * 1.6), Color(0.3, 0.95, 1.0, 0.16 + 0.06 * sin(t * 3.0 + sd)))
+		ci.draw_line(Vector2(-ln * 0.55, 0.0), Vector2(-ln * 0.95, 0.0), Color(1.0, 0.25, 0.2, 0.9), maxf(hh * 0.5, 1.4), true)
+	# a false eye near the tail (butterflyfish): hunters strike at the wrong end
+	if plan.get("eyespot", false):
+		var eu := 0.74
+		var ey := Vector2(ln - 2.0 * ln * eu, -_fish_h(eu, hh, round_body) * 0.35 + sin(t * 5.0 - eu * 3.5 + sd) * hh * 0.22 * eu * eu)
+		disc(ci, ey, maxf(r * 0.13, 1.6), Color(1, 1, 1, 0.9))
+		disc(ci, ey, maxf(r * 0.09, 1.2), Color(0.03, 0.03, 0.08))
 	if plan.get("plates", false):
 		for a in 7:
 			var pu := 0.18 + 0.095 * float(a)
@@ -653,10 +814,14 @@ static func _fish(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: flo
 	# the spear of a marlin
 	if plan.get("bill", false):
 		_part(ci, PackedVector2Array([Vector2(ln - r * 0.1, -hh * 0.16), Vector2(ln + r * 1.05, 0.0), Vector2(ln - r * 0.1, hh * 0.16)]), col.lightened(0.15), voodoo, r * 0.03, 0.95)
-	# eyes
+	# the short beak of a dolphin
+	if plan.get("beak", false):
+		_part(ci, PackedVector2Array([Vector2(ln - r * 0.14, -hh * 0.24), Vector2(ln + r * 0.36, -hh * 0.07), Vector2(ln + r * 0.36, hh * 0.07), Vector2(ln - r * 0.14, hh * 0.24)]), col.lightened(0.12), voodoo, r * 0.03, 0.97)
+	# eyes (a hammerhead's sit at the ends of its head)
 	var er := maxf(r * (0.2 if round_body else 0.13), 1.6)
 	for sgn in [-1.0, 1.0]:
-		_eye_pair(ci, Vector2(ln * 0.78, sgn * _fish_h(0.1, hh, round_body) * 0.72), er, col, false, plan.get("teeth", false))
+		var ep0 := Vector2(ln * 0.88, sgn * hh * 1.82) if hammer else Vector2(ln * 0.78, sgn * _fish_h(0.1, hh, round_body) * 0.72)
+		_eye_pair(ci, ep0, er, col, false, plan.get("teeth", false))
 
 ## A crab seen from above: wide shell, stalk eyes, two pincers that open and close, three legs a side.
 static func _crab(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: float, sd: float, lvl: int, voodoo: bool) -> void:
@@ -713,6 +878,8 @@ static func _jelly(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: fl
 			line.append(base + Vector2(-r * 1.9 * f, sin(t * 3.0 - f * 5.0 + float(k) * 1.3 + sd) * r * 0.26 * f + f0 * r * 0.35 * f))
 		if voodoo:
 			strip(ci, line, Color(col, 0.8), maxf(r * 0.04, 1.4), true)
+		elif arms > 8:        # many arms (moon jelly, lion's mane, phantom jelly): a line each, 12 µs, not two polygons, 150 µs
+			strip(ci, line, Color(col.lightened(0.25), 0.7), maxf(r * 0.06, 1.4))
 		else:
 			_tapered(ci, line, maxf(r * 0.1, 1.6), Color(col, 0.55))
 			_tapered(ci, line, maxf(r * 0.05, 1.0), col.lightened(0.4))
@@ -724,7 +891,14 @@ static func _jelly(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: fl
 			fl.append(Vector2(-br * 0.2 - r * 1.0 * f, (float(k) - 1.0) * br * 0.22 + sin(t * 4.0 - f * 6.0 + float(k) * 2.0 + sd) * r * 0.2 * f))
 		_tapered(ci, fl, maxf(r * 0.22, 2.0), Color(col.lightened(0.15), 0.65) if not voodoo else Color(col, 0.35))
 	var pts := _blob(br, 28, t, sd, 0.03)
+	if plan.get("dome", false):          # a tall bell, stretched forward (lion's mane, the deep-sea giants)
+		for i in pts.size():
+			pts[i] = Vector2(pts[i].x * (1.3 if pts[i].x > 0.0 else 0.9), pts[i].y)
 	_torso(ci, pts, col, voodoo, r)
+	if plan.get("rings", false) and not voodoo:      # the four rings of a moon jelly
+		for k in 4:
+			var rc := Vector2.RIGHT.rotated(TAU * float(k) / 4.0 + 0.78) * br * 0.3
+			arc(ci, rc, br * 0.2, 0.0, TAU, 12, Color(1.0, 0.75, 0.95, 0.8), maxf(r * 0.05, 1.2), false)
 	if not voodoo:
 		for k in 8:
 			var a := TAU * float(k) / 8.0 + sd * 0.1
@@ -1100,6 +1274,305 @@ static func _merfolk(ci: CanvasItem, r: float, col: Color, t: float, sd: float, 
 			ci.draw_colored_polygon(PackedVector2Array([b, b + Vector2(r * 0.05, -r * 0.16), b + Vector2(r * 0.1, 0.0)]), gold)
 	disc(ci, hp + Vector2(r * 0.09, -r * 0.05), maxf(r * 0.035, 1.0), Color(0.05, 0.05, 0.1) if not voodoo else col)
 
+
+# ---------- more kinds of body (2026-12-29: "more diversity in the creatures") ----------
+
+## A shrimp, krill or (plan `claws`) a lobster / mantis shrimp, from above: a jointed body that flicks, a tail fan,
+## long feelers, legs down both sides and beady eyes on stalks.
+static func _shrimp(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: float, sd: float, lvl: int, voodoo: bool) -> void:
+	var claws: bool = plan.get("claws", false)
+	var n := 12
+	var flex := sin(t * 6.0 + sd)
+	var line := PackedVector2Array()
+	var wid := PackedFloat32Array()
+	for j in n + 1:
+		var f := float(j) / float(n)
+		line.append(Vector2(r * 0.85 - f * r * 1.9 * _vl, flex * r * 0.2 * f * f))
+		wid.append(r * (0.38 if claws else 0.3) * _vh * (1.0 - 0.62 * pow(f, 1.5)) * (0.7 + 0.3 * sin(minf(f * 5.0, 1.0) * PI * 0.5)))
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	for j in n + 1:
+		var a: Vector2 = line[maxi(j - 1, 0)]
+		var b: Vector2 = line[mini(j + 1, n)]
+		var nrm := (b - a).normalized().orthogonal()
+		left.append(line[j] + nrm * wid[j])
+		right.append(line[j] - nrm * wid[j])
+	var limb := Color(col.lightened(0.15), 0.95) if not voodoo else col
+	# legs, swimming in a wave
+	for k in 5:
+		var lj := 2 + k
+		for s in [-1.0, 1.0]:
+			var sw := sin(t * 9.0 - float(k) * 0.9 + sd) * r * 0.1
+			ci.draw_line(line[lj] + Vector2(0.0, s * wid[lj] * 0.8), line[lj] + Vector2(-r * 0.14 + sw, s * (wid[lj] + r * 0.32)), limb, maxf(r * 0.045, 1.0), true)
+	# feelers: two long ones sweeping out, two short
+	for s in [-1.0, 1.0]:
+		var feel := PackedVector2Array()
+		for j in 8:
+			var f := float(j) / 7.0
+			feel.append(line[0] + Vector2(r * 1.5 * f, s * (r * 0.08 + r * 0.75 * f * f) + sin(t * 3.0 + f * 3.0 + s + sd) * r * 0.08 * f))
+		strip(ci, feel, limb, maxf(r * 0.035, 1.0), true)
+		ci.draw_line(line[0], line[0] + Vector2(r * 0.5, s * r * 0.12), limb, maxf(r * 0.035, 1.0), true)
+	# the tail fan
+	var tp: Vector2 = line[n]
+	_part(ci, PackedVector2Array([tp + Vector2(r * 0.05, -r * 0.08), tp + Vector2(-r * 0.4, -r * 0.42), tp + Vector2(-r * 0.52, -r * 0.14), tp + Vector2(-r * 0.56, 0.0), tp + Vector2(-r * 0.52, r * 0.14), tp + Vector2(-r * 0.4, r * 0.42), tp + Vector2(r * 0.05, r * 0.08)]), col.lightened(0.1), voodoo, r * 0.03, 0.85)
+	# the big claws of a lobster, the folded clubs of a mantis shrimp
+	if claws:
+		for s in [-1.0, 1.0]:
+			var open := 0.2 + 0.14 * sin(t * 2.5 + sd + s)
+			var elbow := Vector2(r * 0.85, s * r * 0.55)
+			var wrist := Vector2(r * 1.25, s * r * 0.5)
+			ci.draw_line(Vector2(r * 0.55, s * r * 0.2), elbow, limb, maxf(r * 0.12, 1.6), true)
+			ci.draw_line(elbow, wrist, limb, maxf(r * 0.12, 1.6), true)
+			for j2 in [-1.0, 1.0]:
+				_part(ci, PackedVector2Array([wrist + Vector2(0.0, -r * 0.15), wrist + Vector2(r * 0.6, j2 * open * r * 0.8), wrist + Vector2(0.0, r * 0.15)]), col.lightened(0.08), voodoo, r * 0.03, 0.97)
+	var pts := PackedVector2Array()
+	for j in n + 1:
+		pts.append(left[j])
+	for j in range(n, -1, -1):
+		pts.append(right[j])
+	_torso(ci, pts, col, voodoo, r)
+	if not voodoo:
+		var seg := Color(col.darkened(0.55), 0.55)
+		for j in range(3, n, 2):
+			ci.draw_line(left[j], right[j], seg, maxf(r * 0.035, 1.0), true)
+		if plan.get("stripe", false):         # the white back stripe of a cleaner shrimp
+			ci.draw_line(line[1], line[n - 1], Color(1, 1, 1, 0.9), maxf(r * 0.09, 1.2), true)
+		if plan.get("rainbow", false):        # a mantis shrimp wears every colour at once
+			for j in range(2, n, 2):
+				disc(ci, line[j], maxf(wid[j] * 0.45, 1.0), Color.from_hsv(fposmod(float(j) * 0.11 + sd * 0.1, 1.0), 0.8, 1.0, 0.8))
+	if lvl >= 6:
+		for k in 4:
+			_glow_dot(ci, line[2 + k * 2], maxf(r * 0.035, 1.0), t, float(k))
+	for s in [-1.0, 1.0]:
+		var ep := line[0] + Vector2(r * 0.06, s * (wid[0] + r * 0.1))
+		ci.draw_line(line[0] + Vector2(0.0, s * wid[0] * 0.6), ep, limb, maxf(r * 0.04, 1.0), true)
+		if voodoo:
+			_eye_pair(ci, ep, maxf(r * 0.08, 1.4), col, true, false)
+		else:
+			disc(ci, ep, maxf(r * 0.09, 1.4), Color(0.03, 0.03, 0.08))
+			disc(ci, ep + Vector2(-r * 0.02, -r * 0.03), maxf(r * 0.03, 0.8), Color(1, 1, 1, 0.9))
+
+## A nautilus: a coiled, tiger-striped shell with a hood, an eye and a bunch of short arms at the opening.
+static func _nautilus(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: float, sd: float, lvl: int, voodoo: bool) -> void:
+	var sc := Vector2(-r * 0.12, 0.0)
+	var sr := r * 0.88
+	var mouth := Vector2(r * 0.62, r * 0.12)
+	var limb := Color(col.lightened(0.3), 0.95) if not voodoo else col
+	for k in 9:
+		var a := (float(k) - 4.0) * 0.16 + sin(t * 3.0 + float(k) * 1.3 + sd) * 0.12
+		var d := Vector2.RIGHT.rotated(a)
+		var midp := mouth + d * r * 0.35
+		ci.draw_line(mouth, midp, limb, maxf(r * 0.07, 1.2), true)
+		ci.draw_line(midp, midp + d.rotated(sin(t * 4.0 + float(k)) * 0.5) * r * 0.3, limb, maxf(r * 0.045, 1.0), true)
+	var pts := PackedVector2Array()
+	for i in 24:
+		var a2 := TAU * float(i) / 24.0
+		pts.append(sc + Vector2(cos(a2) * sr, sin(a2) * sr * 0.92))
+	_torso(ci, pts, col, voodoo, r)
+	# the stripes fan out from the coil, then the coil itself
+	if not voodoo:
+		var stripe_col := Color(Color("b8402a").lerp(col.darkened(0.5), 0.3), 0.75)
+		for k in 9:
+			var a3 := -2.5 + float(k) * 0.52
+			var d2 := Vector2.RIGHT.rotated(a3)
+			ci.draw_line(sc + d2 * sr * 0.42, sc + d2.rotated(0.22) * sr * 0.93, stripe_col, maxf(r * 0.09, 1.4), true)
+	var coil := PackedVector2Array()
+	for j in 26:
+		var f := float(j) / 25.0
+		coil.append(sc + Vector2.RIGHT.rotated(0.4 + f * TAU * 1.6) * sr * 0.9 * pow(1.0 - f, 1.25))
+	strip(ci, coil, Color(col.darkened(0.6), 0.8) if not voodoo else col, maxf(r * 0.05, 1.2), true)
+	# the hood over the opening, and the eye
+	_part(ci, PackedVector2Array([Vector2(r * 0.35, -r * 0.45), Vector2(r * 0.78, -r * 0.2), Vector2(r * 0.72, r * 0.2), Vector2(r * 0.4, r * 0.05)]), col.darkened(0.15), voodoo, r * 0.03, 0.97)
+	if plan.get("glow", false) or lvl >= 6:
+		for k in 5:
+			_glow_dot(ci, sc + Vector2.RIGHT.rotated(1.2 + float(k) * 0.9) * sr * 0.7, maxf(r * 0.04, 1.0), t, float(k))
+	_eye_pair(ci, Vector2(r * 0.5, r * 0.3), maxf(r * 0.12, 1.5), col, voodoo, false)
+
+## A sea urchin: a dark ball bristling with long spines that sway.
+static func _urchin(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: float, sd: float, lvl: int, voodoo: bool) -> void:
+	var body := r * 0.5
+	var n := 22
+	var spine := col.lightened(0.2) if not voodoo else col
+	for i in n:
+		var a := TAU * float(i) / float(n) + sd + sin(t * 1.4 + float(i) * 1.9) * 0.07
+		var d := Vector2.RIGHT.rotated(a)
+		var ln := r * (1.0 + 0.22 * sin(float(i) * 2.7 + sd))
+		ci.draw_line(d * body * 0.8, d * ln, spine, maxf(r * 0.05, 1.2), true)
+		if not voodoo:
+			disc(ci, d * ln, maxf(r * 0.035, 1.0), Color(1, 1, 1, 0.75))
+	_torso(ci, _blob(body, 18, t, sd, 0.02), col.darkened(0.25), voodoo, r)
+	if not voodoo:
+		for k in 5:
+			var a2 := TAU * float(k) / 5.0 + sd
+			ci.draw_line(Vector2.ZERO, Vector2.RIGHT.rotated(a2) * body * 0.7, Color(col.lightened(0.55), 0.6), maxf(r * 0.04, 1.0), true)
+		disc(ci, Vector2.ZERO, maxf(body * 0.16, 1.0), Color.from_hsv(fposmod(col.h + 0.5, 1.0), 0.7, 1.0))
+	if lvl >= 6:
+		for k in 5:
+			_glow_dot(ci, Vector2.RIGHT.rotated(TAU * float(k) / 5.0 + sd + 0.6) * body * 0.5, maxf(r * 0.035, 1.0), t, float(k))
+
+## A sea slug (nudibranch): a soft frilled body in loud colours, two horns in front, a plume of gills behind.
+static func _slug(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: float, sd: float, lvl: int, voodoo: bool) -> void:
+	var other := Color.from_hsv(fposmod(col.h + 0.42 + 0.2 * fposmod(sd, 1.0), 1.0), 0.85, 1.0)    # the clashing second colour
+	var ln := r * 1.25 * _vl
+	var hw := r * 0.5 * _vh
+	var n := 30
+	var pts := PackedVector2Array()
+	for i in n:
+		var a := TAU * float(i) / float(n)
+		var frill := 1.0 + 0.09 * sin(a * 9.0 + t * 4.0 + sd)
+		var crawl := sin(t * 3.0 - cos(a) * 3.0 + sd) * r * 0.06
+		pts.append(Vector2(cos(a) * ln * (1.0 if cos(a) > 0.0 else 1.1), sin(a) * hw * frill + crawl * absf(cos(a))))
+	# the gill plume, behind
+	for k in 6:
+		var a2 := PI + (float(k) - 2.5) * 0.3 + sin(t * 2.5 + float(k) + sd) * 0.1
+		var base := Vector2(-ln * 0.55, 0.0)
+		var tip := base + Vector2.RIGHT.rotated(a2) * r * 0.55
+		ci.draw_line(base, tip, other if not voodoo else col, maxf(r * 0.07, 1.2), true)
+		if not voodoo:
+			disc(ci, tip, maxf(r * 0.06, 1.0), other.lightened(0.5))
+	_torso(ci, pts, col, voodoo, r)
+	if not voodoo:
+		strip(ci, _closed(_scaled(pts, 0.9)), Color(other, 0.9), maxf(r * 0.06, 1.2), true)      # the bright rim of the skirt
+		for k in 7:
+			var f := float(k) / 6.0
+			disc(ci, Vector2(lerpf(ln * 0.55, -ln * 0.6, f), sin(float(k) * 2.4 + sd) * hw * 0.35), maxf(r * (0.09 - 0.03 * absf(f - 0.5)), 1.0), Color(other.lightened(0.2), 0.9))
+	# the two horns
+	for s in [-1.0, 1.0]:
+		var hb := Vector2(ln * 0.72, s * hw * 0.3)
+		var ht := hb + Vector2(r * 0.3, s * r * 0.2 + sin(t * 3.0 + s + sd) * r * 0.05)
+		ci.draw_line(hb, ht, other if not voodoo else col, maxf(r * 0.07, 1.2), true)
+		disc(ci, ht, maxf(r * 0.07, 1.1), other.lightened(0.4) if not voodoo else col)
+	if lvl >= 6:
+		for k in 4:
+			_glow_dot(ci, Vector2(ln * (0.4 - 0.3 * float(k)), 0.0), maxf(r * 0.04, 1.0), t, float(k))
+
+# Tiny life for sizes 1-3: a trumpet cell, a glass star, a wheel animal, a water bear and a copepod.
+
+## A stentor: a trumpet-shaped cell, the wide mouth forward and ringed with beating hairs.
+static func _trumpet(ci: CanvasItem, r: float, col: Color, t: float, sd: float, detail: bool) -> void:
+	var n := 10
+	var top := PackedVector2Array()
+	var bot := PackedVector2Array()
+	for j in n + 1:
+		var f := float(j) / float(n)
+		var x := r * 0.8 - f * r * 2.0
+		var h := r * (0.08 + 0.72 * pow(1.0 - f, 2.2))
+		var sway := sin(t * 2.5 + f * 2.5 + sd) * r * 0.16 * f
+		top.append(Vector2(x, -h + sway))
+		bot.append(Vector2(x, h + sway))
+	var pts := top.duplicate()
+	for j in range(n, -1, -1):
+		pts.append(bot[j])
+	for k in 12:
+		var a := -PI * 0.5 + PI * float(k) / 11.0
+		var base := Vector2(r * 0.8, sin(a) * r * 0.78)
+		ci.draw_line(base, base + Vector2.RIGHT.rotated(a * 0.6 + sin(t * 9.0 + float(k) * 1.4) * 0.5) * r * 0.26, Color(col.lightened(0.3), 0.85), maxf(r * 0.03, 1.0), true)
+	_shade(ci, pts, col)
+	for s in [-0.45, 0.0, 0.45]:           # the stripes that run its length
+		ci.draw_line(Vector2(r * 0.7, s * r * 0.7), bot[n].lerp(top[n], 0.5), Color(col.darkened(0.5), 0.45), maxf(r * 0.03, 1.0), true)
+	ci.draw_line(Vector2(r * 0.8, -r * 0.78), Vector2(r * 0.8, r * 0.78), col.lightened(0.5), maxf(r * 0.07, 1.4), true)
+	if detail:
+		for k in 4:                          # its nucleus is a string of beads
+			disc(ci, Vector2(r * (0.45 - 0.22 * float(k)), r * 0.12 * sin(float(k) * 1.7 + sd)), r * 0.09, Color(col.darkened(0.55), 0.85))
+
+## A radiolarian: a glass ball of lattice with long thin needles (no polygons at all: discs and lines).
+static func _radio(ci: CanvasItem, r: float, col: Color, t: float, sd: float) -> void:
+	var spin := sd + t * 0.25
+	for i in 14:
+		var a := spin + TAU * float(i) / 14.0
+		var d := Vector2.RIGHT.rotated(a)
+		ci.draw_line(d * r * 0.3, d * r * (1.15 if i % 2 == 0 else 0.85), Color(col.lightened(0.4), 0.85), maxf(r * 0.035, 1.0), true)
+	disc(ci, Vector2.ZERO, r * 0.66, Color(col.darkened(0.6), 0.9))
+	disc(ci, Vector2.ZERO, r * 0.6, Color(col, 0.55))
+	for ring in 2:
+		var cnt := 6 + ring * 5
+		for j in cnt:
+			var a2 := spin * (1.0 if ring == 0 else -0.6) + TAU * float(j) / float(cnt)
+			disc(ci, Vector2.RIGHT.rotated(a2) * r * (0.22 + 0.22 * float(ring)), r * 0.075, Color(col.darkened(0.7), 0.85))
+	arc(ci, Vector2.ZERO, r * 0.63, 0.0, TAU, 20, col.lightened(0.5), maxf(r * 0.05, 1.2), true)
+	disc(ci, Vector2.ZERO, r * 0.12, Color(1.0, 0.85, 0.5, 0.95))
+	soft(ci, Vector2(r * 0.15, -r * 0.2), Vector2(r * 0.35, r * 0.25), Color(1, 1, 1, 0.3))
+
+## A rotifer ("wheel animal"): a vase of a body, two spinning crowns of hairs in front, a foot with two toes behind.
+static func _rotifer(ci: CanvasItem, r: float, col: Color, t: float, sd: float, detail: bool) -> void:
+	var foot := Vector2(-r * 1.05, sin(t * 3.0 + sd) * r * 0.12)
+	for s in [-1.0, 1.0]:
+		ci.draw_line(Vector2(-r * 0.7, 0.0), foot, col.darkened(0.1), maxf(r * 0.16, 1.6), true)
+		ci.draw_line(foot, foot + Vector2(-r * 0.3, s * r * 0.16), col.lightened(0.2), maxf(r * 0.06, 1.0), true)
+	var pts := PackedVector2Array()
+	for i in 22:
+		var a := TAU * float(i) / 22.0
+		var wide := 0.62 + 0.14 * cos(a)            # wider toward the front
+		pts.append(Vector2(cos(a) * r * 0.85, sin(a) * r * wide * (1.0 + 0.03 * sin(t * 4.0 + sd))))
+	_shade(ci, pts, col)
+	for s in [-1.0, 1.0]:
+		var wc := Vector2(r * 0.72, s * r * 0.38)
+		disc(ci, wc, r * 0.22, Color(col.lightened(0.35), 0.9))
+		for k in 8:
+			var a2: float = t * 7.0 * s + TAU * float(k) / 8.0
+			ci.draw_line(wc + Vector2.RIGHT.rotated(a2) * r * 0.2, wc + Vector2.RIGHT.rotated(a2 + 0.5) * r * 0.42, Color(col.lightened(0.5), 0.9), maxf(r * 0.03, 1.0), true)
+	if detail:
+		disc(ci, Vector2(r * 0.25, 0.0), r * 0.17, Color(col.darkened(0.55), 0.85))        # its grinding jaws
+		disc(ci, Vector2(-r * 0.25, r * 0.08), r * 0.24, Color(col.lightened(0.3), 0.35))
+	disc(ci, Vector2(r * 0.55, 0.0), maxf(r * 0.06, 1.0), Color(0.9, 0.15, 0.15))            # the red eyespot
+
+## A water bear (tardigrade): a plump body in rolls, eight stubby clawed legs paddling (discs and lines only).
+static func _bear(ci: CanvasItem, r: float, col: Color, t: float, sd: float) -> void:
+	var xs := [0.62, 0.28, -0.08, -0.44, -0.76]
+	var rs := [0.34, 0.46, 0.5, 0.47, 0.38]
+	var wob := sin(t * 3.0 + sd) * r * 0.04
+	for k in 4:
+		var lx: float = r * (0.38 - 0.34 * float(k))
+		for s in [-1.0, 1.0]:
+			var step := sin(t * 6.0 + float(k) * 1.6 + (0.0 if s < 0.0 else PI)) * r * 0.12
+			var tip := Vector2(lx + step, s * r * 0.78)
+			ci.draw_line(Vector2(lx, s * r * 0.3), tip, col.darkened(0.15), maxf(r * 0.16, 1.6), true)
+			for c2 in [-1.0, 0.0, 1.0]:
+				ci.draw_line(tip, tip + Vector2(c2 * r * 0.07, s * r * 0.12), col.lightened(0.5), maxf(r * 0.025, 1.0), true)
+	for i in xs.size():
+		disc(ci, Vector2(float(xs[i]) * r, wob * float(i % 2 * 2 - 1)), float(rs[i]) * r * 1.1, col.darkened(0.55))
+	for i in xs.size():
+		disc(ci, Vector2(float(xs[i]) * r, wob * float(i % 2 * 2 - 1)), float(rs[i]) * r * 0.95, col.darkened(0.08))
+	for i in xs.size():
+		disc(ci, Vector2(float(xs[i]) * r + r * 0.04, wob * float(i % 2 * 2 - 1) - float(rs[i]) * r * 0.25), float(rs[i]) * r * 0.5, Color(col.lightened(0.35), 0.8))
+	disc(ci, Vector2(r * 0.9, 0.0), r * 0.13, col.darkened(0.3))                               # the snout
+	for s in [-1.0, 1.0]:
+		disc(ci, Vector2(r * 0.72, s * r * 0.16), maxf(r * 0.05, 1.0), Color(0.03, 0.03, 0.08))
+
+## A copepod: a teardrop with one red eye, two very long feelers held out sideways, a forked tail; some carry eggs.
+static func _copepod(ci: CanvasItem, r: float, col: Color, t: float, sd: float) -> void:
+	var limb := Color(col.lightened(0.25), 0.9)
+	var beat := sin(t * 5.0 + sd)
+	for s in [-1.0, 1.0]:
+		var feel := PackedVector2Array()
+		for j in 7:
+			var f := float(j) / 6.0
+			feel.append(Vector2(r * 0.6 - r * 0.5 * f * f + beat * r * 0.12 * f, s * (r * 0.3 + r * 1.25 * f)))
+		strip(ci, feel, limb, maxf(r * 0.05, 1.0), true)
+		for j in range(1, 6, 2):
+			ci.draw_line(feel[j], feel[j] + Vector2(-r * 0.16, s * r * 0.05), limb, maxf(r * 0.025, 1.0), true)
+		for k in 3:
+			var lx := r * (0.15 - 0.25 * float(k))
+			ci.draw_line(Vector2(lx, s * r * 0.3), Vector2(lx - r * 0.2 - beat * r * 0.06, s * r * 0.62), limb, maxf(r * 0.035, 1.0), true)
+		var fork := Vector2(-r * 1.0, s * r * 0.08)
+		ci.draw_line(Vector2(-r * 0.75, 0.0), fork, limb, maxf(r * 0.07, 1.2), true)
+		ci.draw_line(fork, fork + Vector2(-r * 0.5, s * r * 0.22), limb, maxf(r * 0.03, 1.0), true)
+		ci.draw_line(fork, fork + Vector2(-r * 0.55, s * r * 0.02), limb, maxf(r * 0.03, 1.0), true)
+		if fposmod(sd, 2.0) > 1.0:               # every other one carries two sacs of eggs
+			disc(ci, Vector2(-r * 0.75, s * r * 0.36), r * 0.2, Color(1.0, 0.75, 0.45, 0.85))
+			disc(ci, Vector2(-r * 0.72, s * r * 0.33), r * 0.08, Color(1, 1, 1, 0.6))
+	var pts := PackedVector2Array()
+	for i in 20:
+		var a := TAU * float(i) / 20.0
+		var taper := 0.52 if cos(a) > 0.0 else 0.52 * (1.0 - 0.55 * pow(absf(cos(a)), 1.5))
+		pts.append(Vector2(cos(a) * r * (0.78 if cos(a) > 0.0 else 0.85), sin(a) * r * taper))
+	_shade(ci, pts, col)
+	for k in 3:
+		var sx := -r * (0.1 + 0.2 * float(k))
+		ci.draw_line(Vector2(sx, -r * 0.36), Vector2(sx, r * 0.36), Color(col.darkened(0.5), 0.4), maxf(r * 0.03, 1.0), true)
+	disc(ci, Vector2(r * 0.52, 0.0), maxf(r * 0.1, 1.2), Color(0.92, 0.15, 0.12))
+	disc(ci, Vector2(r * 0.5, -r * 0.03), maxf(r * 0.035, 0.8), Color(1, 1, 1, 0.8))
+
 # ---------- the player ----------
 
 ## Tail length by movement rank, in radii.
@@ -1219,6 +1692,8 @@ static func draw_player(ci: CanvasItem, c: Vector2, r: float, col: Color, headin
 		disc(ci, sp * r, r * 0.075, Color(col3, 0.7))
 	if finish != "":
 		_finish_over(ci, r * 0.9, finish, t, true)
+	soft(ci, Vector2(r * 0.2, -r * 0.34), Vector2(r * 0.55, r * 0.36), Color(1, 1, 1, 0.16))      # 2026-12-29: a wet shine
+	soft(ci, Vector2(r * 0.42, -r * 0.45), Vector2(r * 0.17, r * 0.12), Color(1, 1, 1, 0.4))
 	# cell parts: nucleus, vacuoles, a bean-shaped mitochondrion (gone from size 3)
 	if cell > 0.03:
 		var nuc := Vector2(-r * 0.12, r * 0.04)

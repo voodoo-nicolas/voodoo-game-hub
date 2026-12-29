@@ -1,0 +1,140 @@
+extends SceneTree
+## Evolution pictures for a look at the creatures and the water (2026-12-29):
+##   zoo_1.png, zoo_2.png ...: every species, two individuals each (no two look the same), with its name;
+##   backdrop_20m.png, _95m, _230m: the far water alone (silhouettes, bubbles, deep lights);
+##   play_*.png: the game at several sizes and depths (surface, 15 m, 60 m, 120 m, 240 m), with the time a frame took.
+## Run it through tools/shot_evolution.py (hidden desktop, no sound, throwaway save folder):
+##   python tools/shot_evolution.py <out_dir> [classic|voodoo] [script] [marlin|lionfish|crab|squid|eel]
+
+const Data = preload("res://scripts/games/evolution/evolution_data.gd")
+const Art = preload("res://scripts/games/evolution/evolution_art.gd")
+const Ev = preload("res://scripts/games/evolution/evolution_engine.gd")
+
+var g
+var out := ""
+var page := 0
+var clock := 0.0
+const COLS := 8
+const ROWS := 5
+const CELL := Vector2(160.0, 144.0)
+
+func _wait(n: int) -> void:
+	for i in n:
+		await process_frame
+
+func _shot(name: String, frames: int = 12) -> void:
+	await _wait(frames)
+	root.get_texture().get_image().save_png(out.path_join(name + ".png"))
+	print("SHOT ", name)
+
+func _close_popups() -> void:
+	g._popup_queue.clear()
+	g.popup.visible = false
+	paused = false
+
+func _draw_zoo(c: Control, voodoo: bool) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.03, 0.1, 0.16))
+	var font := ThemeDB.fallback_font
+	var per := COLS * ROWS
+	for i in per:
+		var k := page * per + i
+		if k >= Data.SPECIES.size():
+			break
+		var sp: Dictionary = Data.SPECIES[k]
+		var o := Vector2(float(i % COLS), float(i / COLS)) * CELL
+		var lvl: int = Ev.size_level((float(sp.mass[0]) + float(sp.mass[1])) * 0.5) if float(sp.mass[1]) > 0.0 else 1
+		Art.draw_creature(c, o + Vector2(48.0, 58.0), 26.0, sp, 0.0, clock, 3.0 * 1.37, voodoo, lvl, true)
+		Art.draw_creature(c, o + Vector2(116.0, 70.0), 20.0, sp, 0.35, clock + 1.0, 58.0 * 1.37, voodoo, lvl, true)
+		if sp.has("adv"):
+			Art.draw_creature(c, o + Vector2(116.0, 26.0), 14.0, sp, 0.0, clock, 9.0 * 1.37, voodoo, 5, true)
+		c.draw_string(font, o + Vector2(6.0, 134.0), "%s (%s %d)" % [sp.name, str(sp.role).left(1), int(sp.tier)], HORIZONTAL_ALIGNMENT_LEFT, CELL.x - 8.0, 14, Color(0.85, 0.93, 1.0))
+
+func _draw_far(c: Control, voodoo: bool, dm: float) -> void:
+	var Backdrop = load("res://scripts/games/evolution/evolution_backdrop.gd")
+	var upm := float(Ev.TUNING.units_per_m)
+	var f := clampf(dm / 150.0, 0.0, 1.0)
+	var water := Color(0.03, 0.12, 0.19).lerp(Color(0.012, 0.016, 0.03), 1.0 - pow(1.0 - f, 2.0)).lerp(Color(0.05, 0.27, 0.37), exp(-dm / 22.0) * 0.85)
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), water)
+	Backdrop.draw(c, c.size, Vector2(3000.0, dm * upm), 0.6, 12.0, upm, water, voodoo)
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	out = args[0]
+	var skin: String = args[1] if args.size() > 1 else "classic"
+	DirAccess.make_dir_recursive_absolute(out)
+	await _wait(3)
+	# the zoo
+	var zoo := Control.new()
+	zoo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	zoo.draw.connect(_draw_zoo.bind(zoo, skin == "voodoo"))
+	root.add_child(zoo)
+	var pages := int(ceil(float(Data.SPECIES.size()) / float(COLS * ROWS)))
+	for p in pages:
+		page = p
+		clock = 1.3
+		zoo.queue_redraw()
+		await _shot("zoo_%d" % (p + 1), 6)
+	zoo.queue_free()
+	# the far water alone at three depths (no creatures, no darkness over it): one picture each, because the
+	# backdrop resets the canvas transform and so cannot be drawn side by side on one canvas
+	for dm in [20.0, 95.0, 230.0]:
+		var far := Control.new()
+		far.set_anchors_preset(Control.PRESET_FULL_RECT)
+		far.draw.connect(_draw_far.bind(far, skin == "voodoo", dm))
+		root.add_child(far)
+		await _shot("backdrop_%dm" % int(dm), 6)
+		far.queue_free()
+	# the game
+	set_meta("intro_left_evolution", Time.get_ticks_msec())      # no intro film over the pictures
+	var store := root.get_node_or_null("Store")                  # the hub demo ends at size 3: the pictures need the full game
+	if store != null:
+		store.set("_guest_game", "evolution")
+	change_scene_to_file("res://scenes/games/evolution/evolution.tscn")
+	await _wait(25)
+	g = current_scene
+	g._set_skin(skin)
+	g.prefs["picked"] = true
+	g._start_run("normal")
+	g.home.visible = false
+	paused = false
+	await _wait(5)
+	_close_popups()
+	g.engine.dev_skip_tutorial()
+	g.engine.god = true
+	# a creature that has evolved: sharp eyes, at home in the cold and the deep (so no blur or frost hides the water)
+	g.engine.sight_rank = 4
+	for id in ["lens", "cold_tol", "blubber", "pressure_tol", "deep_body", "abyssal"]:
+		g.engine.owned[id] = 3
+	if args.size() > 2:
+		g.engine.owned["plan_" + args[2]] = 1
+	# [name, sizes to add, depth in metres]
+	for step in [["play_1_size2_surface", 1, 4.0], ["play_2_size3_15m", 1, 15.0], ["play_3_size5_60m", 2, 60.0], ["play_4_size7_120m", 2, 120.0], ["play_5_size9_240m", 2, 240.0]]:
+		for i in int(step[1]):
+			g.engine.dev_xp(1.0)
+		await _wait(3)
+		_close_popups()
+		g.engine.player.pos.y = float(step[2]) * float(Ev.TUNING.units_per_m)
+		print("STEP ", step[0], " zoom ", g.zoom, " view_r ", g.engine.view_r)
+		g.engine.npcs.clear()
+		g.engine.food.clear()
+		g.engine._populate()
+		print("  populated ", g.engine.npcs.size(), " food ", g.engine.food.size())
+		var t0 := Time.get_ticks_usec()
+		var n := 0
+		for i in 150:
+			await process_frame
+			if g.popup.visible:
+				_close_popups()
+			n += 1
+		print("FRAME %s: %.1f ms/frame, %d creatures" % [step[0], float(Time.get_ticks_usec() - t0) / 1000.0 / float(n), g.engine.npcs.size()])
+		# the same water again without the backdrop's layers, to see what each costs (TIME_LAYERS=1)
+		if OS.get_environment("TIME_LAYERS") == "1":
+			var Backdrop = load("res://scripts/games/evolution/evolution_backdrop.gd")
+			for mask in [0, 1, 2, 4, 7]:
+				Backdrop.layers = mask
+				await _wait(5)
+				var t1 := Time.get_ticks_usec()
+				await _wait(90)
+				print("FRAME   layers %d: %.1f ms/frame" % [mask, float(Time.get_ticks_usec() - t1) / 1000.0 / 90.0])
+		await _shot(str(step[0]), 2)
+	quit()

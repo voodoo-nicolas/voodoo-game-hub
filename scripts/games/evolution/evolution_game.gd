@@ -13,6 +13,7 @@ const Controls = preload("res://scripts/games/evolution/evolution_controls.gd")
 const Screens = preload("res://scripts/games/evolution/evolution_screens.gd")
 const Sound = preload("res://scripts/games/evolution/evolution_sound.gd")
 const BossArt = preload("res://scripts/games/evolution/evolution_boss_art.gd")
+const Backdrop = preload("res://scripts/games/evolution/evolution_backdrop.gd")     # far silhouettes, bubbles, deep lights (2026-12-29)
 const EAT_SOUNDS := ["chomp", "slurp", "munch"]
 var _eat_snd := 0
 const Orientation = preload("res://scripts/common/orientation.gd")
@@ -192,6 +193,7 @@ uniform float clock = 0.0;
 uniform vec4 shallow : source_color = vec4(0.03, 0.12, 0.19, 1.0);
 uniform vec4 deep : source_color = vec4(0.012, 0.016, 0.03, 1.0);
 uniform vec4 light : source_color = vec4(0.37, 0.7, 0.85, 1.0);
+uniform vec4 sunlit : source_color = vec4(0.03, 0.12, 0.19, 1.0);   // 2026-12-29: the bright water of the top ~25 m
 
 void fragment() {
 	vec2 p = UV * rect_size;
@@ -199,12 +201,13 @@ void fragment() {
 	float dm = max(w.y, 0.0) / upm;
 	float f = clamp(dm / 150.0, 0.0, 1.0);
 	vec3 col = mix(shallow.rgb, deep.rgb, 1.0 - (1.0 - f) * (1.0 - f));
+	col = mix(col, sunlit.rgb, exp(-dm / 22.0) * 0.85);   // (the same curve as _water_col)
 	// light shafts: slanted, slowly swaying, parallax a little slower than the world
 	float sx = (w.x * 0.6 + w.y * 0.35) * 0.0045;
 	float shaft = pow(max(sin(sx + sin(clock * 0.21) * 0.6), 0.0), 6.0) * 0.6
 		+ pow(max(sin(sx * 2.3 + 1.7 + sin(clock * 0.17 + 1.0) * 0.8), 0.0), 10.0) * 0.4;
 	float sun = exp(-dm / 55.0);
-	col += light.rgb * shaft * 0.10 * sun;
+	col += light.rgb * shaft * 0.15 * sun;      // (0.10 before 2026-12-29)
 	// caustics near the surface
 	vec2 q = w * 0.012;
 	float c = sin(q.x + clock * 0.7 + sin(q.y * 1.3 + clock * 0.5)) * sin(q.y * 1.1 - clock * 0.6 + sin(q.x * 0.9));
@@ -1908,6 +1911,11 @@ func _draw_field() -> void:
 		return
 	_update_overlay(s)
 	_shake_off = Vector2(sin(pulse * 71.0), cos(pulse * 57.0)) * shake * shake * 9.0 if shake > 0.0 else Vector2.ZERO
+	# 2026-12-29 graphics pass: far silhouettes, bubbles and deep-water lights behind everything (once you can see),
+	# and creatures give off a little light of their own in the dark below ~60 m (Art.deep)
+	if engine.has_bars():
+		Backdrop.draw(field, s, engine.player.pos, zoom, pulse, float(EvEngine.TUNING.units_per_m), _water_col(), voodoo)
+		Art.deep = clampf((engine.depth_m() - 60.0) / 140.0, 0.0, 1.0)
 	_draw_surface(s)
 	var c := s / 2.0
 	var lim := vis_r * 1.3
@@ -2055,6 +2063,7 @@ func _draw_field() -> void:
 		if engine.camo_t > 0.0:
 			Art.disc(field, c, pr * 1.15, Color(BG, 0.55))
 			Art.arc(field, c, pr * 1.3, 0.0, TAU, 24, Color(1, 1, 1, 0.3), 2.0, true)
+	Art.deep = 0.0         # (the menus draw creatures too: they are never in the deep)
 
 func _update_overlay(s: Vector2) -> void:
 	var blur: float = Data.BLUR[engine.clarity()]
@@ -2079,7 +2088,16 @@ func _update_overlay(s: Vector2) -> void:
 func _water_col() -> Color:
 	var shallow := Color(0.03, 0.12, 0.19) if not voodoo else Color(0.12, 0.04, 0.2)
 	var f := clampf(engine.depth_m() / 150.0, 0.0, 1.0)
-	return shallow.lerp(BG, 1.0 - pow(1.0 - f, 2.0))
+	#return shallow.lerp(BG, 1.0 - pow(1.0 - f, 2.0))
+	# 2026-12-29 graphics pass: the top ~25 m are bright, sunlit water (the sea shader draws the same curve)
+	var col := shallow.lerp(BG, 1.0 - pow(1.0 - f, 2.0))
+	if not engine.has_bars():
+		return col
+	return col.lerp(_sunlit(), exp(-engine.depth_m() / 22.0) * 0.85)
+
+## The colour of the water right under the surface.
+func _sunlit() -> Color:
+	return Color(0.05, 0.27, 0.37) if not voodoo else Color(0.2, 0.08, 0.36)
 
 static func _by_mass(x, y) -> bool:
 	return x.mass < y.mass
@@ -2099,6 +2117,7 @@ func _update_water(s: Vector2) -> void:
 		_sea_mat.set_shader_parameter("clock", pulse)
 		_sea_mat.set_shader_parameter("shallow", (Color(0.03, 0.12, 0.19) if not voodoo else Color(0.12, 0.04, 0.2)) if lit_deep else Color(0.02, 0.05, 0.08))
 		_sea_mat.set_shader_parameter("deep", BG)
+		_sea_mat.set_shader_parameter("sunlit", _sunlit() if lit_deep else Color(0.02, 0.05, 0.08))
 		_sea_mat.set_shader_parameter("light", Color("5fb4d8") if not voodoo else Color("b57dff"))
 	var mat := _water_specks.material as ShaderMaterial
 	if engine == null or mat == null:
@@ -2152,8 +2171,18 @@ func _draw_surface(s: Vector2) -> void:
 	while xs <= s.x + step:
 		pts.append(Vector2(xs, sy + sin(xs * 0.03 + pulse * 1.6 + engine.player.pos.x * 0.02 * zoom) * 3.5 * zoom + sin(xs * 0.011 - pulse * 0.9) * 2.0))
 		xs += step
+	# 2026-12-29 graphics pass: the sun through the surface (a wide soft glow with a bright heart) ...
+	var sun := Vector2(s.x * 0.62 - fposmod(engine.player.pos.x * 0.01 * zoom, s.x * 0.2), sy)
+	var warm := Color(1.0, 0.96, 0.8) if not voodoo else Color(0.95, 0.8, 1.0)
+	Art.soft(field, sun, Vector2(s.x * 0.5, 300.0 * maxf(zoom, 0.4)), Color(lit.lightened(0.35), 0.26))
+	Art.soft(field, sun, Vector2(s.x * 0.16, 90.0 * maxf(zoom, 0.4)), Color(warm, 0.4))
 	Art.strip(field, pts, Color(lit, 0.25), 12.0, true)
 	Art.strip(field, pts, Color(0.85, 0.97, 1.0, 0.95), 3.0, true)
+	# ... and glints running along the waves
+	for i in pts.size():
+		var tw := sin(pulse * 2.3 + float(i) * 1.9 + engine.player.pos.x * 0.004)
+		if tw > 0.55:
+			Art.soft(field, pts[i], Vector2(14.0, 5.0) * (0.6 + tw), Color(1, 1, 1, (tw - 0.55) * 1.8))
 
 ## Above the vision overlay: what the other senses pick up, the red damage edge and the banners.
 func _draw_senses() -> void:
