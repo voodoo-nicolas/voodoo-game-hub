@@ -593,7 +593,7 @@ Tests: `tools/test_wolf_shore.gd` (`_tide_checks`), `tools/test_wolf_pack_game.g
   2D map shows the mean tide; the tide has no clock or mark on the screen; wolves cannot be drowned or tired by
   swimming; no new badge (the 1000 points are spent); the surf's sound does not move with the tide.
 
-## The Far Isles, more to find, three look passes (2026-12-29; NOT published, branch `claude/stonewater-far-shore`;
+## The Far Isles, more to find, three look passes (pack v32 LIVE 2026-12-29, PR #23;
 ## owner: "make it better / make the map bigger / make more items / graphics better, three times / then polish it")
 Tests: `tools/test_wolf_isles.gd` (new, 254 checks; `-- --map` prints the band as text), and the older suites
 (`test_wolf_shore`, `test_wolf_pack`, `test_wolf_pack_game` know the new counts).
@@ -667,7 +667,8 @@ Tests: `tools/test_wolf_isles.gd` (new, 254 checks; `-- --map` prints the band a
 - **Cost**: the world's start in the tests is 9.8-10.2 s against 6.7 s for pack v31 (terrain about 6.2 s, places
   1.9 s, the rest of the engine 2.0 s). Picture runs on this PC: 9-23 fps on the isles, 15-22 fps on the shore in
   pack v31's runs (the tool's number is rough; no real measurement).
-- NOT done: not published (no `bump-pack`); nobody has seen it on a phone or the web build; no frame-rate
+- NOT done: nobody has seen it on a phone or the web build (the web build bundles games when it is built, so it
+  has no Far Isles until it is re-published); no frame-rate
   measurement; no models from the library (`D:/dev/3d` is not on this PC): the sites and the three animals are made
   of boxes and cylinders in code; no new badge (the 1000 points are spent) and no new sounds (a walrus is silent,
   puffins too); the far outlines are simple drawn shapes, not the islands' true outlines; the 2D map shows the mean

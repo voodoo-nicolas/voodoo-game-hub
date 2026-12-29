@@ -292,7 +292,7 @@ See `docs/claude/stonewater.md`.
 
 ## 11. The Far Isles (2026-12-29, owner: "make it better / make the map bigger / make more items / make the graphics
 ## better, three times / then polish it, and make it better again")
-NOT published: branch `claude/stonewater-far-shore`, pack v31 is still the live one.
+Merged as PR #23; pack v32 live 2026-12-29 (built on the second PC, like v29, v30 and v31).
 
 **Bigger map.** A second band of 3072 units south of the shore: open sea with twelve islands. The map is now
 1610 x 2170 m (was 1610 x 1750 m). Stormwatch is the big island (woods, a hill, a tarn of fresh water); Hermit's
@@ -315,6 +315,6 @@ stacks.
 **Polish.** A warning when the tide turns under a wolf on a sand bar; "Pass to the The ..." fixed; How to Play
 tells about the isles; Spanish for all 66 new texts.
 
-**Not done.** Not published. No phone or web check, no frame-rate measurement, no new badge, no new sounds, no
+**Not done.** No phone or web check, no frame-rate measurement, no new badge, no new sounds, no
 library models (the model disk is not on this PC: everything new is built in code). The start takes about 10 s in
 the tests against 6.7 s before. See `docs/claude/stonewater.md`.
