@@ -140,7 +140,7 @@ maker, race or rider is ever named.
 - Checked on courses 3, 4, 5, 19, 20 (desert) and 14, 26 (arena) at quality 2, on 4 / 14 at quality 1 and 3 / 14 at quality 0, and in Skull mode. Frame time at quality 1 "weak" in a hidden window: no difference outside the noise (45-79 ms new, 36-92 ms old).
 - Not done: the cacti are still the library models; no fireworks; the stands' roof and walls are as before.
 
-## After pack v6: snow and jungle (owner 2026-12-28 "make the snow and jungle look better", not published)
+## Pack v7: snow and jungle (owner 2026-12-28 "make the snow and jungle look better")
 - **Jungle plants** (`throttle_plants.gd`): `giant` (24 m trunk on board roots, flat crown, lianas hanging out of it: long frond cards that sway) and `broad` (big leaves on the forest floor). `scenery._jungle` grows 170 giants and 420 broad plants on top of the palms and trees, more ferns, the ordinary trees closer to the trail.
 - **Jungle ground** (`land.COMMON`, `litter` uniform, jungle only): brown fallen leaves in drifts and darker hollows between the grass; grass colours darker; haze thinner (`fog_d` 0.0042 -> 0.0031) so the forest is seen, not a green fog.
 - **Snow ground** (kind 3): lines of wind-combed drifts, blue shade in patches, a glitter of crystals close by.
