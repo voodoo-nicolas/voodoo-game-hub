@@ -275,7 +275,7 @@ in the salt marsh, gulls crying while the flock wheels, a seal barking when the 
 **Not done.** The sounds were measured, not listened to. See `docs/claude/stonewater.md`.
 
 ## 10. The tide and swimming (2026-12-29, owner: "add swimming animals and a tide")
-Branch `claude/stonewater-swimmers-tide`; not published.
+Merged as PR #22; pack v31 live 2026-12-29 (built on the second PC, like v29 and v30).
 
 **The tide.** Two low waters and two high waters a day, at the same hours every day (low at mid-morning and in the
 night). The water's edge moves about 19 m up and down the sand. At low water the sand bar to the lighthouse island

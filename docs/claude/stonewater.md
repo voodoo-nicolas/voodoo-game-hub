@@ -545,7 +545,7 @@ Full notes: `docs/wolf_pack/OVERHAUL.md` section 8. Test: `tools/test_wolf_shore
 - `tools/i18n/es.json` on master holds two keys twice ("Table_Large", "Vase_2", both null, not Stonewater's): a
   load-and-dump rewrite would drop one of each, so new keys were appended as text.
 
-## The tide and swimming (2026-12-29; branch `claude/stonewater-swimmers-tide`, not published;
+## The tide and swimming (pack v31 LIVE 2026-12-29, PR #22;
 ## owner: "add swimming animals and a tide")
 Tests: `tools/test_wolf_shore.gd` (`_tide_checks`), `tools/test_wolf_pack_game.gd` (the 3D part).
 - **The tide is the day clock's**: `E.tide_at(clock) = -cos(TAU * 2 * (clock - TIDE_LOW_AT))`, `TIDE_LOW_AT` 0.3.
