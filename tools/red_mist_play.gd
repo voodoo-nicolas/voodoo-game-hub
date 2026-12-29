@@ -2,7 +2,7 @@ extends SceneTree
 ## Plays the real Red Mist scene and takes pictures of it (the game itself, HUD and all; red_mist_shots.gd = the world alone).
 ##   python tools/solo_run.py "" res://tools/red_mist_play.gd <folder> <contract> <steps> [skin] [gfx 0..3] --size 1280x720 --timeout 60 --renderer forward_plus
 ## steps, commas between: landing, brief, cN (contract N, 0-based), eye, scope (on the nearest guard), scopeN (zoom N), officer, fire, waitN (seconds), cam (a bullet-cam
-## shot on the officer, pictures on the way), fight, marksman, boom, bench (times 40 frames), shade (saves the shadow picture), pause, survival. Every line it prints begins with SHOT.
+## shot on the officer, pictures on the way), fight, marksman, boom, lamp / lampeye (the searchlight on the hide), bolt (lightning), miss (a round falls short), bench (times 40 frames), shade (saves the shadow picture), pause, survival. Every line it prints begins with SHOT.
 const E = preload("res://scripts/games/red_mist/red_mist_engine.gd")
 var g
 var out := ""
@@ -55,7 +55,7 @@ func _process(_d: float) -> bool:
 		bench -= 1
 		if bench == 0:
 			ts.sort()
-			print("BENCH %s %.1f ms a frame (worst but one %.1f)" % [g.engine.loc, ts[20], ts[38]])
+			print("BENCH %s %.1f ms a frame (worst %.1f)" % [g.engine.loc, ts[ts.size() / 2], ts[-1]])
 			ts.clear()
 		return false
 	if cams > 0:
@@ -97,11 +97,21 @@ func _process(_d: float) -> bool:
 	elif s == "marksman":
 		for tg in g.engine.targets:
 			if tg.get("marksman", false): _at(tg, 14.0)
-	elif s == "boom":
+	elif s in ["lamp", "lampeye"]:             # the searchlight turned on to the hide: through the scope, or not
+		for pr in g.engine.props:
+			if pr.kind == "search":
+				pr.phase = 12.6 - g.engine.t
+				if s == "lamp": _at(pr, 5.0)
+				else: g.zoom_target = 1.0
+		wait = 5
+	elif s == "bolt": g.flash_t = 0.01; wait = 1
+	elif s == "miss": g._kick_up(500.0, 1.0); g.view.fx.incoming(g.view.people[int(_pick(false).id)].muzzle(), false); wait = 1
+	elif s in ["boom", "boomt"]:
 		for pr in g.engine.props:
 			if pr.kind == "drum" and pr.alive:
 				pr.alive = false; g.engine._blast(pr); _at(pr, 5.0); break
-		wait = 6
+		wait = 1 if s == "boomt" else 6
+		if s == "boomt": bench = 41          # timed from the first frame of it
 	elif s == "bench": bench = 46          # the true cost of a frame: the middle of 40 of them
 	elif s == "shade":                         # the baked shadows (red_mist_shade.gd)
 		if g.view.shade_vp.img != null: g.view.shade_vp.img.save_png(out + "/shade%d.png" % shot)

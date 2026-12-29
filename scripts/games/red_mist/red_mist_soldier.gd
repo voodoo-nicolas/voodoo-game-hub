@@ -192,7 +192,7 @@ func set_up(tg: Dictionary, world, seed_: int) -> void:
 	else:
 		arms = 0.0
 	if world.quality < 2 and not world.neon():
-		world.shade(self, Vector3(0, 0.05, 0), Vector2(1.9, 1.5))
+		world.shade(self, Vector3(0, 0.05, 0), Vector2(1.9, 1.5) * (0.62 if world.throw_shadow(self, _meshes(self)) != null else 1.0))
 	var pose := Pose.new()
 	pose.who = self
 	skel.add_child(pose)
@@ -333,6 +333,8 @@ func follow(tg: Dictionary, at: Vector3, dt: float) -> void:
 	rotation.y = _yaw
 	# whoever ducks behind sandbags or a parapet goes right down behind them
 	position = at - Vector3(0, _crouch * (0.55 if float(tg.cover) > 0.0 else 0.0), 0)
+	if has_meta("shadow"):
+		_world.lay_shadow(self, at, float(tg.x), float(tg.d), float(tg.h))
 	var fl := float(tg.get("flash", 0.0))
 	if fl > _flash_was and gun != null:
 		_world.effect("flash", muzzle())

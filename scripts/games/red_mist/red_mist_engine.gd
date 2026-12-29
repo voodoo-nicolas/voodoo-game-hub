@@ -555,6 +555,7 @@ func reset(p_mode: String, p_level: int, p_contract: int = 0, p_seed: int = 0, p
 	props.append({"id": _new_id(), "kind": "dish", "x": float(dish[0]), "d": float(dish[1]), "h": float(dish[2]), "alive": true})
 	_add_extras(lay)
 	if mode == "survival":
+		_add_search()
 		ammo = -1
 		return
 	# Owner 2026-11-29: more enemies (+1 Easy, +2 Normal, +3 Hard on top of the table) and one more patrol than the table says.
@@ -566,6 +567,7 @@ func reset(p_mode: String, p_level: int, p_contract: int = 0, p_seed: int = 0, p
 		_add_truck(i)
 	var spare: int = [6, 4, 3][level] + (1 if int(c.trucks) > 0 else 0)
 	ammo = count_targets() + int(c.trucks) + spare
+	_add_search()
 
 ## The extras every valley gets (own random stream so the contract layouts stay
 ## as they were): a noise generator by a post, two more explosive drums next to
@@ -585,6 +587,37 @@ func _add_extras(lay: Dictionary) -> void:
 		props.append({"id": _new_id(), "kind": "drum", "x": float(p[0]) + r.randf_range(2.5, 4.0) * (1.0 if r.randf() < 0.5 else -1.0) * upm(d), "d": d, "h": 0.0, "alive": true, "gas": true})
 	var bx := r.randf_range(1500.0, 2200.0) if loc == "alpine" else r.randf_range(300.0, 2100.0)
 	props.append({"id": _new_id(), "kind": "bonus", "x": bx, "d": r.randf_range(1050.0, 1250.0), "h": 0.0, "alive": true})
+
+## At night a searchlight on a mast sweeps the valley (its own numbers, so the contract layouts stay as they were).
+const SEARCH_AT := {"alpine": [1010, 306], "desert": [1560, 428], "harbour": [1330, 330], "canyon": [1400, 336], "jungle": [1140, 306], "city": [1220, 252]}
+const SEARCH_ROUND := 17.0     # seconds for one round
+const SEARCH_POINTS := 120
+func _add_search() -> void:
+	if tod != "night":
+		return
+	var p: Array = SEARCH_AT[loc]
+	var d := float(p[1])
+	props.append({"id": _new_id(), "kind": "search", "x": float(p[0]), "d": d, "h": 5.5, "gy": land.height(float(p[0]), d), "alive": true, "phase": float(seed_used % 9)})
+
+## Where a searchlight points now: the ground at x, d, and how far it has turned on to your hide (0..1).
+func search_at(pr: Dictionary) -> Dictionary:
+	var p := fposmod(t + float(pr.get("phase", 0.0)), SEARCH_ROUND)
+	var a := p / SEARCH_ROUND * TAU
+	return {"x": 1200.0 + 820.0 * sin(a * 2.0), "d": float(pr.d) * 0.62 + 34.0 * sin(a * 3.0), "hide": smoothstep(10.6, 12.2, p) * (1.0 - smoothstep(15.0, 16.4, p))}
+
+## The searchlight stands on your hide: a shot now gives you away.
+func lit_up() -> bool:
+	for pr in props:
+		if pr.kind == "search" and pr.alive and float(search_at(pr).hide) > 0.8:
+			return true
+	return false
+
+## It was shot out: they fire into the dark.
+func search_out() -> bool:
+	for pr in props:
+		if pr.kind == "search":
+			return not pr.alive
+	return false
 
 ## A generator runs 12 s, rests 6 s; while one runs, shots raise far less alarm.
 func gen_on(pr: Dictionary) -> bool:
@@ -657,6 +690,7 @@ func _start_combat() -> void:
 
 func _step_return_fire(dt: float) -> void:
 	var shooters := 0
+	var light := 1.25 if lit_up() else (0.7 if search_out() else 1.0)    # on your hide, or shot out
 	if combat:
 		for tg in targets:
 			if not _live(tg) or tg.civ or tg.state == "flee":
@@ -683,7 +717,7 @@ func _step_return_fire(dt: float) -> void:
 			var gap: Array = GUN_GAP[level]
 			tg.gun_t = rng.randf_range(gap[0], gap[1])
 			tg.flash = 0.12
-			var hit: bool = rng.randf() < GUN_HIT[level] * clampf(1.6 - float(tg.d) / 500.0, 0.5, 1.3)
+			var hit: bool = rng.randf() < GUN_HIT[level] * clampf(1.6 - float(tg.d) / 500.0, 0.5, 1.3) * light
 			if hit:
 				health = maxf(0.0, health - GUN_DMG[level])
 			events.append({"e": "incoming", "hit": hit, "id": tg.id})
@@ -974,7 +1008,7 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 	var calm := steady()
 	heart += 9.0 + (1.0 - calm) * 4.0
 	# A running generator masks the crack of the shot: far less alarm.
-	_raise_alarm([5.0, 9.0, 12.0][level] * shot_alarm_k * (0.25 if masked() else 1.0))
+	_raise_alarm([5.0, 9.0, 12.0][level] * shot_alarm_k * (0.25 if masked() else 1.0) * (2.0 if lit_up() else 1.0))
 	# The nearest thing on the bullet's line wins.
 	var best := {}
 	var best_d := INF
@@ -1015,6 +1049,9 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 			var base := Vector2(pr.x, foot_y(pr.x, d))
 			if Rect2(base.x - 0.7 * u, base.y - 1.1 * u, 1.4 * u, 1.1 * u).has_point(ip):
 				hit = "gen"
+		elif pr.kind == "search":
+			if ip.distance_to(Vector2(pr.x, y_of(pr, pr.x))) <= 0.6 * u:
+				hit = "search"
 		elif pr.kind == "bonus":
 			var base := Vector2(pr.x, y_of(pr, pr.x))
 			if ip.distance_to(base + Vector2(0.0, -0.45 * u)) <= 0.5 * u:
@@ -1070,6 +1107,9 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 		"gen":
 			hits += 1
 			best.points = 30
+		"search":
+			hits += 1
+			best.points = SEARCH_POINTS
 		"tank", "cab":
 			hits += 1
 			best.points = 200 + int(float(best.d) / 4.0) + (60 if best.kind == "cab" else 0)
@@ -1218,6 +1258,12 @@ func _land_bullets(dt: float) -> void:
 				score += int(p.points)
 				events.append({"e": "gen", "id": o.id, "x": o.x, "d": o.d})
 				_raise_alarm(10.0)
+			"search":
+				if not o.alive:
+					continue
+				o.alive = false
+				score += int(p.points)
+				events.append({"e": "search", "id": o.id, "x": o.x, "d": o.d, "points": p.points})
 			"dish":
 				if not o.alive:
 					continue

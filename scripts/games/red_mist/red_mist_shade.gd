@@ -49,6 +49,9 @@ void fragment() {
 	ALBEDO = vec3(lit, lit, 1.0);
 }
 """
+const LEAF := """
+#define LEAF
+"""
 const CAST := """
 #ifdef LEAF
 uniform sampler2D leaves : filter_linear_mipmap, repeat_disable;
@@ -123,7 +126,7 @@ func start(land, casts: Array, to_sun: Vector3, fine: bool) -> void:
 	var ground := _mat(_code(GROUND % [Land.D0, log(Land.D1 / Land.D0), (Land.NX - 1) * Land.DX, Land.X0], "blend_mix"), hills, sun)
 	ground.render_priority = -10
 	var plain := _mat(_code(CAST, "blend_mul"), hills, sun)
-	var leafy := _mat("#LEAF" + _code(CAST, "blend_mul"), hills, sun)
+	var leafy := _mat(_code(CAST, "blend_mul"), hills, sun, true)
 	leafy.set_shader_parameter("leaves", M.art("leaves"))
 	var q := QuadMesh.new()
 	q.size = Vector2(2, 2)
@@ -135,12 +138,11 @@ func start(land, casts: Array, to_sun: Vector3, fine: bool) -> void:
 	_step = 0
 	_aim(0)
 
-func _mat(code: String, hills: Texture2D, sun: Vector3) -> ShaderMaterial:
+func _mat(code: String, hills: Texture2D, sun: Vector3, leaves: bool = false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	if code.begins_with("#LEAF"):
-		code = code.substr(5)
+	if leaves:
 		var cut := code.find(";") + 1
-		code = code.substr(0, cut) + "\n#define LEAF\n" + code.substr(cut)
+		code = code.substr(0, cut) + LEAF + code.substr(cut)
 	m.shader = M.shader(code)
 	m.set_shader_parameter("hills", hills)
 	m.set_shader_parameter("to_sun", sun)

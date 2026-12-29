@@ -89,6 +89,7 @@ var brief_sub: Label
 var brief_text: Label
 var bcam: Dictionary = {}           # bullet cam: {"from", "to", "tof", "t", "id", "d", "z0", "cam0", "hold"}
 var rifle_layer: Control
+var lip_layer: Control
 var smoke: Array = []               # screen-space muzzle smoke: {"p", "v", "t"}
 var cash_won := 0
 
@@ -99,6 +100,7 @@ var world: Node2D
 var layers_live: Array = []
 var view                            # the 3D world (red_mist_world.gd)
 var rifle_vp                        # the rifle at the naked eye (red_mist_rifle.gd)
+var lip_vp                         # what you lie behind (Rifle.Lip)
 var cover: ColorRect                # over the view while a place is being built
 var brief_go: Button
 var _load_step := 0                 # frames left until the new place is built and drawn once
@@ -113,6 +115,9 @@ var shake := 0.0
 var birds_scatter := 0.0
 var flash := 0.0
 var flash_t := 6.0
+var lamp_told := false              # the searchlight has been explained in this contract
+var dirt: Array = []                # thrown up at the edge of the hide: {p, v, r, t, life, c}
+var bolt := Vector2.ZERO            # where lightning strikes, and which
 var precip: Array = []              # screen-space snow / rain / dust: Vector3(x, y, speed)
 var _landing_logo: Control = null
 
@@ -233,6 +238,8 @@ func _build_ui() -> void:
 	vp.add_child(view)
 	rifle_vp = Rifle.new()
 	add_child(rifle_vp)
+	lip_vp = Rifle.Lip.new()
+	add_child(lip_vp)
 	world = Node2D.new()
 	world.name = "World"
 	vp.add_child(world)
@@ -247,6 +254,11 @@ func _build_ui() -> void:
 	grade_rect.material = grade_mat
 	add_child(grade_rect)
 	precip_layer = _overlay_control(_draw_precip)
+	lip_layer = _overlay_control(_draw_lip)
+	var blur := ShaderMaterial.new()
+	blur.shader = Shader.new()
+	blur.shader.code = Rifle.Lip.BLUR
+	lip_layer.material = blur
 	rifle_layer = _overlay_control(_draw_rifle)
 	scope_rect = ColorRect.new()
 	scope_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -631,10 +643,29 @@ uniform vec2 muzzle_at = vec2(640.0, 500.0);
 uniform float hit = 0.0;
 uniform float grain = 0.025;
 uniform float nv = 0.0;          // the night scope: 0 off, else how much it amplifies
+uniform float shimmer = 0.0;     // hot air over the ground
+uniform float glass = 0.0;       // through the scope: its radius (0 = the naked eye)
+uniform vec3 glare_at = vec3(0.0);        // a searchlight in your eyes: where, how strongly
+uniform float hurt = 0.0;
 uniform float time = 0.0;
 void fragment() {
 	vec2 p = UV * size;
-	vec3 c = texture(screen_tex, SCREEN_UV).rgb;
+	vec2 uv = SCREEN_UV;
+	if (shimmer > 0.0) {
+		float a = sin(p.y * 0.11 + time * 5.0 + 2.0 * sin(p.x * 0.021 + time * 1.3)) + 0.6 * sin(p.y * 0.23 - time * 7.0 + p.x * 0.03);
+		uv.x += a * shimmer / size.x;
+		uv.y += 0.5 * a * shimmer / size.y;
+	}
+	vec3 c = texture(screen_tex, uv).rgb;
+	if (glass > 0.0) {                 // colours part towards the rim, as in real glass
+		vec2 off = p - size * 0.5;
+		float k = smoothstep(0.62, 1.0, length(off) / glass);
+		if (k > 0.0 && k < 1.0) {
+			vec2 push = off / size * 0.0075 * k;
+			c.r = texture(screen_tex, uv + push).r;
+			c.b = texture(screen_tex, uv - push).b;
+		}
+	}
 	// Contrast around mid-grey, then saturation: the flat painted valley gains depth.
 	if (nv > 0.0) {
 		float g = 1.0 - exp(-dot(c, vec3(0.35, 0.45, 0.2)) * nv);
@@ -650,6 +681,7 @@ void fragment() {
 	c *= 1.0 - v;
 	float m = muzzle * exp(-length(p - muzzle_at) / (size.y * 0.35));
 	c += vec3(1.0, 0.7, 0.35) * m * 0.9;
+	c += vec3(0.86, 0.93, 1.0) * glare_at.z * (0.30 + 1.3 * exp(-length(p - glare_at.xy) / (size.y * 0.30)));
 	c = mix(c, vec3(1.0), hit * 0.1);
 	float n = fract(sin(dot(p + fract(time) * 97.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
 	c += n * grain;
@@ -750,6 +782,7 @@ func _step_loading() -> void:
 		view.build(engine, pal, skin, q)
 		view.sync(0.0)
 		rifle_vp.make(view, progress.kit)
+		lip_vp.make(view)
 		vp.msaa_3d = Viewport.MSAA_2X if q > 0 else Viewport.MSAA_DISABLED
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 		_apply_camera()
@@ -794,7 +827,9 @@ func _tick_always(delta: float) -> void:
 		flash_t -= delta
 		if flash_t <= 0.0:
 			flash = 1.0
-			flash_t = randf_range(5.0, 12.0)
+			flash_t = randf_range(4.0, 10.0) if randf() > 0.3 else 0.22      # often it strikes twice
+			bolt = Vector2(randf_range(150.0, 2250.0), randf()) if randf() < 0.75 else Vector2.ZERO
+			view.bolt(bolt)
 			if playing and not get_tree().paused:
 				SoundLib.play(self, "scifi/low_frequency_explosion", -16.0, "game", 0.5)
 		flash = maxf(0.0, flash - delta * 3.0)
@@ -806,7 +841,16 @@ func _tick_always(delta: float) -> void:
 		_apply_camera()
 		if is_instance_valid(_landing_logo):
 			_landing_logo.queue_redraw()
+	if playing and not briefing and not lamp_told and engine.lit_up():
+		lamp_told = true
+		_hint(tr("The searchlight is on you: hold your fire, or shoot it out."), 4.5)
 	_step_precip(delta)
+	for q in dirt.duplicate():
+		q.t += delta
+		q.v.y += (900.0 if q.hard else 40.0) * delta
+		q.p += q.v * delta
+		if q.t >= q.life:
+			dirt.erase(q)
 	for sm in smoke.duplicate():
 		sm.t += delta
 		if sm.t > 1.6:
@@ -940,11 +984,17 @@ func _draw_overlays() -> void:
 	grade_mat.set_shader_parameter("muzzle_at", Vector2(s2.x * 0.5, s2.y * 0.5 + _scope_radius()) if scoped else _muzzle_screen())
 	grade_mat.set_shader_parameter("hit", hit_t * 0.6 if hit_head else hit_t * 0.3)
 	grade_mat.set_shader_parameter("time", anim_t)
+	grade_mat.set_shader_parameter("shimmer", 0.0 if skin == "voodoo" or not (engine.loc in ["desert", "canyon"] and engine.tod == "day") else (1.5 if scoped else 0.7))
+	grade_mat.set_shader_parameter("glass", _scope_radius() if scoped else 0.0)
+	var blind: float = view.fx.on_hide if view.fx != null and playing and not briefing else 0.0
+	var eye_at := _world_to_screen(_search_pos()) if blind > 0.0 else Vector2.ZERO
+	grade_mat.set_shader_parameter("glare_at", Vector3(eye_at.x, eye_at.y, blind * 0.5))
 	if not zoom_slider.has_focus() and absf(zoom_slider.value - zoom_target) > 0.01:
 		zoom_slider.set_value_no_signal(zoom_target)
 	for c in [hold_btn, zoom_slider, pause_btn, fire_btn, tag_btn]:
 		c.visible = playing and not engine.over and not briefing and bcam.is_empty()
 	help_btn.modulate.a = 1.0 if bcam.is_empty() and not briefing else 0.0
+	lip_layer.queue_redraw()
 	rifle_layer.queue_redraw()
 	reticle.queue_redraw()
 	hud.queue_redraw()
@@ -952,8 +1002,15 @@ func _draw_overlays() -> void:
 ## Through the scope at night the picture turns night-vision green: how much the tube amplifies (0 = not at all).
 func _night_scope(scoped: bool) -> float:
 	if pal.get("night", false) and skin == "classic" and scoped and playing:
-		return 1.7 if engine.wx in ["dust", "fog"] else 4.2
+		# A tube turns itself down when something bright goes off before it.
+		return (1.7 if engine.wx in ["dust", "fog"] else (2.3 if engine.loc == "alpine" else 4.2)) * (1.0 - 0.72 * (view.fx.glare if view.fx != null else 0.0))
 	return 0.0
+
+func _search_pos() -> Vector2:
+	for pr in engine.props:
+		if pr.kind == "search":
+			return Vector2(float(pr.x), engine.y_of(pr, float(pr.x)))
+	return Vector2(E.W * 0.5, E.H * 0.5)
 
 func _scope_center() -> Vector2:
 	return size * 0.5
@@ -1032,12 +1089,23 @@ func _handle_events() -> void:
 				SoundLib.play(self, "impact/metal_heavy", -10.0)
 				_banner(tr("Generator down: no more cover for your shots"))
 				tagged.erase(int(ev.id))
+			"search":
+				var p := _prop_at(int(ev.id), 0.0)
+				_add_effect("spark", p, float(ev.d), 1.0)
+				_float_text("+%d" % int(ev.points), p)
+				SoundLib.play(self, "impact/glass_light", -6.0)
+				_banner(tr("Searchlight out: they fire into the dark"))
+				tagged.erase(int(ev.id))
 			"glint":
 				tagged[int(ev.id)] = true        # his mark shows where the light comes from
 				_banner(tr("Marksman!"))
 				_hint(tr("A lens glints: a marksman takes aim at you. Hit him, or put a bullet close by."), 3.2)
 				SoundLib.play(self, "rpg/metal_click", -6.0)
 			"incoming":
+				if view.people.has(int(ev.id)):
+					view.fx.incoming(view.people[int(ev.id)].muzzle(), bool(ev.hit))
+				if not ev.hit:
+					_kick_up(randf_range(0.12, 0.88) * size.x, 1.0)
 				if ev.hit:
 					hurt_t = 1.0
 					shake = 0.8
@@ -1065,6 +1133,7 @@ func _handle_events() -> void:
 				_add_effect("boom", p, float(ev.d), 2.2)
 				get_tree().create_timer(float(ev.d) / 343.0, false).timeout.connect(_boom_sound)
 				birds_scatter = 1.0
+				view.fx.scare()
 			"dish":
 				var pr := _prop(int(ev.id))
 				_add_effect("spark", _prop_at(int(ev.id), 0.6), float(pr.d), 0.8)
@@ -1151,13 +1220,13 @@ func _reset_precip() -> void:
 	var n := 0
 	match str(pal.get("wx", "")):
 		"snow":
-			n = 110
+			n = 190
 		"rain":
-			n = 150
+			n = 240
 		"storm":
-			n = 220
+			n = 340
 		"dust":
-			n = 40
+			n = 84
 		"clear", "":
 			n = 28  # look pass: ambient motes (pollen in the light, fireflies in the jungle night)
 	for i in n:
@@ -1190,31 +1259,87 @@ func _step_precip(delta: float) -> void:
 			p.x = s.x + 10.0
 		precip[i] = p
 
+## Earth, snow or chips of concrete thrown up before your face: a bullet that fell short, or your own muzzle's breath.
+func _kick_up(x: float, k: float) -> void:
+	var g0: Dictionary = View.Look.GROUND[engine.loc]
+	var c: Color = g0.get("cover", g0.g2) if engine.loc in ["alpine", "desert", "canyon"] else g0.dirt
+	c = Color(c.r, c.g, c.b) * view.fx_air()
+	if skin == "voodoo":
+		c = Color("ff2bd6")
+	var y := size.y + 6.0
+	for i in int(8 * k) + 2:
+		dirt.append({"p": Vector2(x + randf_range(-50, 50), y), "v": Vector2(randf_range(-60, 60) + engine.wind * 14.0, randf_range(-190, -60) * k), "r": randf_range(26, 60), "t": 0.0, "life": randf_range(0.6, 1.3), "c": Color(c, 0.40 * k + 0.1), "hard": false})
+	if k >= 1.0:
+		for i in 14:
+			dirt.append({"p": Vector2(x + randf_range(-16, 16), y), "v": Vector2(randf_range(-190, 190), randf_range(-620, -240)), "r": randf_range(1.5, 4.5), "t": 0.0, "life": 1.2, "c": Color(c.darkened(0.45), 1.0), "hard": true})
+
 func _draw_precip() -> void:
 	var wx: String = pal.get("wx", "")
 	var scoped := zoom >= ZOOM_SCOPE and playing
 	var a := 0.45 if scoped else 1.0
 	var neon: bool = skin == "voodoo"
 	var night: bool = pal.get("night", false)
-	for p in precip:
-		match wx:
-			"snow":
-				precip_layer.draw_circle(Vector2(p.x, p.y), 1.2 + p.z * 1.6, Color(1, 1, 1, (0.75 if not night else 0.45) * a) if not neon else Color("29e6ff", 0.6 * a))
-			"rain", "storm":
-				var v: Vector2 = Vector2(engine.wind * 0.04, 1.0).normalized() * 18.0 * p.z
-				precip_layer.draw_line(Vector2(p.x, p.y), Vector2(p.x, p.y) + v, Color(0.7, 0.8, 0.95, (0.3 if not night else 0.2) * a) if not neon else Color("7dff3a", 0.35 * a), 1.2)
-			"dust":
-				precip_layer.draw_circle(Vector2(p.x, p.y), 1.0 + p.z, Color(0.95, 0.85, 0.65, 0.35 * a))
-			"clear", "":
-				var tw := 0.5 + 0.5 * sin(anim_t * (1.0 + p.z * 2.0) + p.x * 0.05)
-				if night:
-					if engine.loc == "jungle" and not neon:
-						precip_layer.draw_rect(Rect2(Vector2(p.x, p.y), Vector2(2.5, 2.5)), Color(0.75, 1.0, 0.35, 0.8 * tw * tw * a))
-				else:
-					var mc := Color(1.0, 0.95, 0.8, (0.12 + 0.22 * tw) * a) if not neon else Color("ff2bd6", 0.35 * tw * a)
-					precip_layer.draw_rect(Rect2(Vector2(p.x, p.y), Vector2(1.5 + p.z, 1.5 + p.z)), mc)
+	if wx in ["rain", "storm"]:
+		# Two sheets, each in one call: fine ones far off, long ones close by.
+		var sheets := [PackedVector2Array(), PackedVector2Array()]
+		var slant := Vector2(engine.wind * (0.045 if wx == "rain" else 0.075), 1.0).normalized()
+		for i in precip.size():
+			var p: Vector3 = precip[i]
+			var near := 1 if i % 4 == 0 else 0
+			sheets[near].append(Vector2(p.x, p.y))
+			sheets[near].append(Vector2(p.x, p.y) + slant * (46.0 if near else 17.0) * p.z)
+		var rc := Color(0.75, 0.84, 0.97) if not neon else Color("7dff3a")
+		precip_layer.draw_multiline(sheets[0], Color(rc, (0.30 if not night else 0.18) * a), 1.0)
+		precip_layer.draw_multiline(sheets[1], Color(rc, (0.20 if not night else 0.13) * a), 2.0)
+	else:
+		for i in precip.size():
+			var p: Vector3 = precip[i]
+			var at := Vector2(p.x, p.y)
+			match wx:
+				"snow":
+					var c := Color(1, 1, 1) if not neon else Color("29e6ff")
+					if i % 14 == 0 and not scoped:          # a flake right before your eyes
+						_soft_dot(precip_layer, at, 13.0 + 9.0 * p.z, Color(c, 0.30 if not night else 0.16))
+					else:
+						_soft_dot(precip_layer, at, 1.8 + p.z * p.z * 4.6, Color(c, (0.95 if not night else 0.55) * a))
+				"dust":
+					if i % 7 == 0:
+						_soft_dot(precip_layer, at, 150.0 * p.z, Color(0.86, 0.70, 0.46, (0.10 if not night else 0.04) * a))
+					else:
+						precip_layer.draw_line(at, at + Vector2((engine.wind * 3.0 + 5.0) * p.z, 0.8), Color(0.97, 0.87, 0.66, (0.42 if not night else 0.2) * a), 1.0 + p.z * 0.6)
+				"clear", "":
+					var tw := 0.5 + 0.5 * sin(anim_t * (1.0 + p.z * 2.0) + p.x * 0.05)
+					if night:
+						if engine.loc == "jungle" and not neon:
+							precip_layer.draw_rect(Rect2(at, Vector2(2.5, 2.5)), Color(0.75, 1.0, 0.35, 0.8 * tw * tw * a))
+					else:
+						var mc := Color(1.0, 0.95, 0.8, (0.12 + 0.22 * tw) * a) if not neon else Color("ff2bd6", 0.35 * tw * a)
+						precip_layer.draw_rect(Rect2(at, Vector2(1.5 + p.z, 1.5 + p.z)), mc)
+	_draw_flare(scoped)
+	for q in dirt:
+		var k: float = q.t / q.life
+		if q.hard:
+			precip_layer.draw_rect(Rect2(q.p, Vector2(q.r, q.r)), Color(q.c, 1.0 - k))
+		else:
+			_soft_dot(precip_layer, q.p, q.r * (0.6 + 1.6 * k), Color(q.c, float(q.c.a) * (1.0 - k)))
 	if flash > 0.0:
 		precip_layer.draw_rect(Rect2(Vector2.ZERO, size), Color(0.8, 0.85, 1.0, flash * 0.18))
+
+## A low sun straight into the glass: its ghosts lie on a line through the middle of the picture.
+func _draw_flare(scoped: bool) -> void:
+	if skin == "voodoo" or not engine.tod in ["dawn", "dusk"] or not engine.wx in ["clear", "snow", "dust"] or not bcam.is_empty():
+		return
+	var sp := _world_to_screen(pal.get("sun_pos", Vector2(1200, 200)))
+	var mid := size * 0.5
+	var off := sp - mid
+	var k := clampf(1.25 - off.length() / size.x, 0.0, 1.0) * (1.0 if engine.wx == "clear" else 0.4)
+	if k <= 0.0 or sp.y < -60.0 or sp.y > size.y + 60.0 or (scoped and off.length() > _scope_radius() * 1.3):
+		return
+	_soft_dot(precip_layer, sp, size.y * 0.42, Color(1.0, 0.70, 0.38, 0.20 * k))
+	_soft_dot(precip_layer, sp, size.y * 0.10, Color(1.0, 0.90, 0.72, 0.38 * k))
+	for q in [[0.45, 0.030, Color(0.6, 0.9, 1.0, 0.10)], [-0.25, 0.055, Color(1.0, 0.65, 0.4, 0.09)], [-0.62, 0.022, Color(0.7, 1.0, 0.7, 0.12)], [-1.05, 0.10, Color(0.8, 0.6, 1.0, 0.06)]]:
+		var c: Color = q[2]
+		_soft_dot(precip_layer, mid + off * float(q[0]), size.y * float(q[1]) * 1.6, Color(c, c.a * k))
 
 func _update_rain_loop() -> void:
 	if is_instance_valid(rain_loop):
@@ -1543,7 +1668,7 @@ func _tag() -> void:
 	_vibrate(15)
 
 func _taggable(o: Dictionary) -> bool:
-	if o.has("kind") and o.kind in ["drum", "gen", "bonus"]:
+	if o.has("kind") and o.kind in ["drum", "gen", "bonus", "search"]:
 		return bool(o.alive)
 	if o.has("kind") and o.kind == "truck":   # vehicles can be tagged too (owner 2026-11-30)
 		return str(o.get("state", "")) == "drive"
@@ -1565,7 +1690,7 @@ func _tag_world(o: Dictionary, top: bool) -> Vector2:
 func _tag_kind(o: Dictionary) -> String:
 	if o.has("civ"):
 		return "Civilian" if o.civ else ("Officer" if o.kind == "officer" else ("Marksman" if o.get("marksman", false) else "Guard"))
-	return {"drum": "Explosive", "gen": "Generator", "bonus": "Lookout", "truck": "Vehicle"}.get(str(o.kind), "Object")
+	return {"drum": "Explosive", "gen": "Generator", "bonus": "Lookout", "truck": "Vehicle", "search": "Searchlight"}.get(str(o.kind), "Object")
 
 func _tag_color(o: Dictionary) -> Color:
 	match _tag_kind(o):
@@ -1577,6 +1702,8 @@ func _tag_color(o: Dictionary) -> Color:
 			return Color(1.0, 0.85, 0.1)
 		"Generator":
 			return Color(0.45, 1.0, 0.5)
+		"Searchlight":
+			return Color(0.80, 0.90, 1.0)
 		"Vehicle":
 			return Color(1.0, 0.6, 0.2)
 	return Color(1.0, 0.35, 0.25)
@@ -1635,6 +1762,8 @@ func _draw_intel(o: Dictionary, p: Vector2) -> void:
 		rows.append([tr("Alert state"), tr(ALERT_NAMES[engine.alert_state(o)])])
 	elif o.kind == "gen":
 		rows.append([tr("State"), tr("Running: masks shots") if engine.gen_on(o) else tr("Off")])
+	elif o.kind == "search":
+		rows.append([tr("Hazard"), tr("On your hide: shots count double")])
 	elif o.kind == "drum":
 		rows.append([tr("Hazard"), tr("Blast radius 6 m")])
 	rows.append([tr("Distance"), "%d m" % int(o.d)])
@@ -1715,13 +1844,16 @@ func _draw_radar() -> void:
 			hud.draw_rect(Rect2(p - Vector2(4, 3), Vector2(8, 6)), Color(1.0, 0.6, 0.2))
 			if tagged.has(int(pr.id)):
 				hud.draw_rect(Rect2(p - Vector2(6, 5), Vector2(12, 10)), Color(1, 1, 1, 0.9), false, 1.5)
-		elif pr.alive and (pr.kind == "gen" or tagged.has(int(pr.id))):
+		elif pr.alive and (pr.kind in ["gen", "search"] or tagged.has(int(pr.id))):
 			var p := _radar_pt(float(pr.x), float(pr.d))
 			hud.draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), _tag_color(pr) if not (pr.kind == "gen" and not engine.gen_on(pr)) else Color(0.5, 0.5, 0.5))
 	hud.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(4, 4), c + Vector2(-4, 4)]), Color(1, 1, 1))
 	# Stealth status.
 	var st := tr("HIDDEN") if engine.alarm < 35.0 else (tr("SUSPICIOUS") if engine.alarm < 70.0 else tr("ALERTED"))
-	if engine.masked():
+	if engine.lit_up():
+		st = tr("IN THE LIGHT")
+		acol = Color(1.0, 0.95, 0.75).lerp(RED, 0.5 + 0.5 * sin(anim_t * 9.0))
+	elif engine.masked():
 		st += "  ·  " + tr("MASKED")
 	_text_c(font, c + Vector2(0, R + 24.0), "👁 " + st, 14, acol)
 
@@ -2120,6 +2252,14 @@ func _buy(key: String, parts: Array) -> void:
 ## Naked eye: the rifle lies along the bottom right, on its bipod, pointing in;
 ## it kicks back when fired. Muzzle smoke drifts off with the wind (also seen
 ## at the bottom of the scope).
+## The edge of the hide, out of focus: it slides a little against the valley as you look about.
+func _draw_lip() -> void:
+	if not playing or briefing or not bcam.is_empty() or zoom >= ZOOM_SCOPE:
+		return
+	var lh := size.x * 1.12 * 110.0 / 400.0
+	var push := Vector2((E.W * 0.5 - cam.x) * 0.05 - size.x * 0.06, size.y - lh * 0.52 + (E.H * 0.5 - cam.y) * 0.10 + recoil * 5.0)
+	lip_layer.draw_texture_rect(lip_vp.get_texture(), Rect2(push, Vector2(size.x * 1.12, lh)), false)
+
 func _draw_rifle() -> void:
 	if not playing or briefing or not bcam.is_empty():
 		return
@@ -2235,6 +2375,7 @@ func _next_contract() -> void:
 
 func _begin() -> void:
 	tagged.clear()
+	lamp_told = false
 	tags_made = 0
 	helped = false
 	clean_score = 0
@@ -2488,6 +2629,8 @@ func _fire() -> void:
 	muzzle_t = 1.0 if int(progress.kit.get("supp", 0)) < 2 else 0.45  # a suppressor hides most of the flash
 	birds_scatter = 1.0 if int(progress.kit.get("supp", 0)) < 2 else 0.5
 	_play_shot()
+	view.fx.shot(muzzle_t)
+	_kick_up(size.x * 0.5, 0.55)
 	for k in 7:
 		smoke.append({"p": Vector2(randf_range(-20.0, 20.0), randf_range(-10.0, 10.0)), "v": Vector2(randf_range(-30.0, 30.0) + engine.wind * 25.0, randf_range(-70.0, -30.0)), "t": 0.0})
 	if _bullet_cam_worthy(r):
@@ -2921,6 +3064,7 @@ func _begin_resumed(data: Dictionary) -> void:
 	briefing = false
 	brief_panel.visible = false
 	tagged.clear()
+	lamp_told = false
 	for id in data.get("tagged", []):
 		tagged[int(id)] = true
 	tags_made = int(data.get("tags_made", 0))
