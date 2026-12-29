@@ -259,3 +259,16 @@ middle of a counted stage ("find three things") asked for all of them again.
 outside the run-to-run noise (see `docs/claude/stonewater.md`).
 
 **Not done.** Badges for the shore (needs a re-split of the 1000 points), sea sounds, swimming animals, a tide.
+
+## 9. Shore badges and sea sounds (2026-12-28, owner: "add shore badges and sea sounds")
+Merged as PR #21; pack v30 live 2026-12-28 (built on the second PC, like v29).
+
+**Badges.** Salt on the Wind (open the fifth land) 10, Lighthouse Keeper (reach the lighthouse) 10, Beachcomber
+(12 things found on the shore) 15, The Marsh King (bring down a moose) 15. The 50 points came from six older
+badges; the game still pays exactly 1000.
+
+**Sounds.** Surf that grows as the wolf nears the waterline and is gone about 250 m inland, reeds and lapping water
+in the salt marsh, gulls crying while the flock wheels, a seal barking when the wolf is close. All computed by
+`tools/wolf_pack_sounds.py`, no recordings, 314 KB.
+
+**Not done.** The sounds were measured, not listened to. See `docs/claude/stonewater.md`.

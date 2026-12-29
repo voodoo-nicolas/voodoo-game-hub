@@ -12828,6 +12828,17 @@
    "processed_by": "ffmpeg 2026-12-16: scaled 1920x1080 -> 1280x720, Theora q5 + Vorbis q3, 4.4 MB (Claude Code)"
   },
   {
+   "file": "games/wolf_pack/sfx/",
+   "what": "Stonewater sea sounds: surf on the beach, reeds and lapping water in the salt marsh, three gull cries, a seal's bark (6 files, all computed, no recordings)",
+   "source": "made by code: tools/wolf_pack_sounds.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-28",
+   "processed_by": "Claude Code"
+  },
+  {
    "file": "games/runner2/models/",
    "what": "The Runner 2 3D models (.scn baked scenes, shared materials in mat/, shared 512 px colour sheets in tex/, folk_anims.res): rooms, floors, walls, doors, columns and props (Modular SciFi MegaKit, free part; Sci-Fi Essentials Kit, free part), Terran people and their animations (Ultimate Animated Character), robot and alien enemies (Animated Robot, Animated Alien, the MegaKit aliens, the Essentials drones), the guns in the hand (Essentials Gun_Pistol, Gun_Revolver, Gun_Rifle, Gun_Sniper), rovers, parked ships and pickups (Ultimate Space Kit vehicles / items), flying ships (Ultimate Spaceships, Spaceships)",
    "source": "Quaternius packs, owner's copies in D:/Dev/3d/quaternius (modularscifimegakit, scifiessentialskit, ultimateanimatedcharacter, animatedrobot, animatedalien, spacevehicles, spaceitems, ultimatespaceships, spaceships, ultimatemonsters: Cat and Fish = the ship's cat and the tank fish)",

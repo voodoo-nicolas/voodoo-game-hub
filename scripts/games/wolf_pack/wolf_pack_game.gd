@@ -284,6 +284,16 @@ const WEATHER_SAY := {"clear": "The sky clears.", "cloudy": "Clouds roll in.",
 	"rain": "Rain. It hides your scent trail and your steps.",
 	"storm": "A storm! People go indoors. Thunder covers your steps."}
 var _rain_snd: AudioStreamPlayer
+# The sea's sounds (2026-12-28, owner: "sea sounds"): made by tools/wolf_pack_sounds.py into games/wolf_pack/sfx/.
+const SEA_DIR := "res://games/wolf_pack/sfx/"
+const SEA_FAR := -0.6        # terrain.coast_at this far inland: the surf is just heard (about 250 m)
+const GULL_CRIES := ["gull_1", "gull_2", "gull_3"]
+var _sea_snd: AudioStreamPlayer      # the surf, louder toward the waterline
+var _marsh_snd: AudioStreamPlayer    # reeds and lapping water, in the salt marsh
+var _sea_streams := {}
+var _gull_cry_t := 5.0
+var _gull_last := -1
+var _seal_cry_t := 3.0
 var hunger_t: float = 0.0             # seconds the hunger paws still show
 var _hunger_seen: float = -1.0
 var _chase_id: int = -1               # the fleeing animal nearest the hero: the one whose stamina shows
@@ -1244,6 +1254,7 @@ func _begin(fresh: bool = true) -> void:
 	if is_instance_valid(_bed):
 		_bed.queue_free()
 	_bed = SoundLib.loop(self, "wolf/howl_pack_medium", -22.0)
+	_shore_stats()
 	chunks.clear()
 	_build_terrain()
 	if USE_3D:
@@ -1984,6 +1995,7 @@ func _handle(evs: Array) -> void:
 				SoundLib.play(self, "reward/accomplished", -6.0)
 				if info:
 					info.high("Things found", engine.finds_got())
+				_shore_stats()
 				_save_game()
 			"berries":
 				_burst(e[1], 8, Color("e0557a"), 110.0, 0.5, 7.0, 4.0)
@@ -2108,6 +2120,8 @@ func _handle(evs: Array) -> void:
 					info.high("Places found", engine.places_found())
 					if str(e[3]) == "peak":
 						info.high("Skyfang climbed", 1)
+					if str(e[3]) == "lighthouse":
+						_shore_stats()
 				if str(setup.get("kind", "")) == "world":
 					_save_game()
 			# The big land's places (2026-12-16, third round).
@@ -4514,6 +4528,29 @@ func _go_home() -> void:
 func _kinds_stat() -> void:
 	if info and engine.free:
 		info.high("Kinds of prey caught", engine.kills_by.size())
+	_shore_stats()
+
+## The Saltwind Shore's badges (2026-12-28): counted from the land itself, so a wolf that reached the lighthouse or
+## picked up shells before these badges existed gets them the next time the land loads.
+func _shore_stats() -> void:
+	if not info or engine == null or not engine.free:
+		return
+	var rg: Dictionary = engine.region("shore")
+	if rg.is_empty():
+		return
+	var got := 0
+	for fd in engine.finds:
+		if fd.got and (rg.rect as Rect2).has_point(fd.p):
+			got += 1
+	if got > 0:
+		info.high("Shore things found", got)
+	var moose: int = int(engine.kills_by.get("moose", 0))
+	if moose > 0:
+		info.high("Moose caught", moose)
+	for pl in engine.places:
+		if str(pl.kind) == "lighthouse" and bool(pl.found):
+			info.high("Lighthouse reached", 1)
+			break
 
 func _save_game() -> void:
 	if not started or engine.is_over() or setup.is_empty():
@@ -4686,6 +4723,7 @@ func _update_fx(delta: float, h: Dictionary) -> void:
 			motes.append([Vector2(randf() * size.x, randf() * size.y), Vector2(randf_range(18, 40), randf_range(6, 18)), randf() * TAU, i % 3 == 0])
 	_update_snow(delta)
 	_update_rain_sound()
+	_update_sea_sound(delta, h)
 	for m in motes:
 		m[2] += delta
 		m[0] += (m[1] + Vector2(sin(m[2] * 1.3) * 14.0, cos(m[2] * 0.9) * 6.0)) * delta
@@ -4700,6 +4738,86 @@ func _update_rain_sound() -> void:
 	elif not want and _rain_snd != null:
 		_rain_snd.queue_free()
 		_rain_snd = null
+
+## One of the game's own sea sounds (null where an older pack has none).
+func _sea_stream(sname: String, looped: bool) -> AudioStream:
+	if _sea_streams.has(sname):
+		return _sea_streams[sname]
+	var s: AudioStream = null
+	var path: String = SEA_DIR + sname + ".ogg"
+	if ResourceLoader.exists(path):
+		s = load(path)
+		if looped and s is AudioStreamOggVorbis:
+			s = s.duplicate()
+			s.loop = true
+	_sea_streams[sname] = s
+	return s
+
+## A loop of the sea's that follows `want_db` (null = silent: the player goes).
+func _sea_loop(player: AudioStreamPlayer, sname: String, want_db, delta: float) -> AudioStreamPlayer:
+	if want_db == null:
+		if player != null:
+			player.volume_db = move_toward(player.volume_db, -60.0, delta * 30.0)
+			if player.volume_db <= -59.0:
+				player.queue_free()
+				return null
+		return player
+	if player == null:
+		var s := _sea_stream(sname, true)
+		if s == null:
+			return null
+		player = AudioStreamPlayer.new()
+		player.bus = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
+		player.stream = s
+		player.volume_db = -60.0
+		add_child(player)
+		player.play(randf() * s.get_length())
+	player.volume_db = move_toward(player.volume_db, float(want_db), delta * 24.0)
+	return player
+
+## How loud the surf is at a spot, 0..1: full at the waterline and out on the water, gone about 250 m inland
+## (and anywhere north of the shore). Tests read it.
+func sea_near(p: Vector2) -> float:
+	var t = engine.terrain
+	if t == null or not ("shore_rows" in t) or int(t.shore_rows) <= 0:
+		return 0.0
+	return smoothstep(SEA_FAR, -0.02, float(t.coast_at(p)))
+
+## The Saltwind Shore's sounds: the surf by the distance to the waterline, reeds and lapping water in the salt
+## marsh, gulls crying while the flock is up, and a seal's bark when one is close. All at the "game" volume.
+func _update_sea_sound(delta: float, h: Dictionary) -> void:
+	var extra = 0.0
+	var settings = get_node_or_null("/root/Settings")
+	if settings and settings.has_method("group_db"):
+		extra = settings.group_db("game")      # null: the player turned game sounds off
+	var near: float = sea_near(h.p) if engine.wild != null and extra != null else 0.0
+	var salt: float = 0.0
+	if near > 0.0 and not bool(engine.terrain.is_sea(h.p)):
+		salt = float(engine.terrain.salt_at(h.p))
+	_sea_snd = _sea_loop(_sea_snd, "surf", (lerpf(-34.0, -9.0, sqrt(near)) + float(extra)) if near > 0.01 else null, delta)
+	_marsh_snd = _sea_loop(_marsh_snd, "marsh", (lerpf(-30.0, -15.0, salt) + float(extra)) if salt > 0.25 else null, delta)
+	if near <= 0.01:
+		return
+	var sfx = get_node_or_null("/root/Sfx")
+	if sfx == null or not sfx.has_method("play_stream"):
+		return
+	# Gulls cry while the flock wheels over the waterline (wolf_pack_wild3d.gd, by day).
+	var w3 = world.wild3d if world != null and "wild3d" in world else null
+	if w3 != null and "_gull_on" in w3 and float(w3._gull_on) > 0.5:
+		_gull_cry_t -= delta
+		if _gull_cry_t <= 0.0:
+			_gull_cry_t = randf_range(6.0, 15.0)
+			var take: int = (_gull_last + 1 + randi() % 2) % 3     # never the same cry twice running
+			_gull_last = take
+			sfx.play_stream(_sea_stream(str(GULL_CRIES[take]), false), lerpf(-24.0, -13.0, near), randf_range(0.94, 1.06), "game")
+	# A seal that sees the wolf near barks.
+	_seal_cry_t -= delta
+	if _seal_cry_t <= 0.0:
+		_seal_cry_t = randf_range(4.0, 9.0)
+		for a in engine.herd:
+			if str(a.sp) == "seal" and bool(a.alive) and (a.p as Vector2).distance_to(h.p) < 1400.0:
+				sfx.play_stream(_sea_stream("seal_bark", false), -12.0, randf_range(0.9, 1.08), "game")
+				break
 
 ## Snowfall in screen space, two layers (near flakes big and fast, far ones small and slow).
 ## Camera motion drags the flakes the other way, so the snow stays in the world.
