@@ -31,6 +31,10 @@ by 10 ms or more. High runs at about 5 fps there. The first start after an insta
   mist banks, light cones, birds that fly up at a shot, the searchlight's beam. `glare` turns the night scope down.
 - Sky: sun rays, aurora, Milky Way, `bolt()` lightning. Grade shader (`_grade_shader`): hot-air shimmer, colour fringe at the rim
   of the scope, the searchlight's glare. `_draw_flare` lens ghosts, `_kick_up` dirt thrown up before you, `_draw_precip` weather.
+- Through the scope `view.tube()` puts a black ring right before the camera, drawn first: the world behind it costs nothing (the
+  scope view got about 20% faster than v12). LAND is compiled per kind of ground (`KIND`). `fx._warm_up()` draws a speck of every
+  effect while loading, or the first explosion stops the picture.
+- Night scope: bodies glow (`view.warm`, `_heat()`), except on snow.
 - `Rifle.Lip` = the edge of the hide at the foot of the picture, rendered once and blurred.
 - A `BITS` puff must fade before the corners of its square, or smoke shows straight edges.
 

@@ -30,6 +30,7 @@ var env: Environment
 var sun: DirectionalLight3D
 var fill: DirectionalLight3D
 var sky_mat: ShaderMaterial
+var warm := 0.0                      # how brightly the night scope shows a body
 var wall_mat: ShaderMaterial
 var plant_mats: Array = []
 var people := {}                   # target id -> Soldier

@@ -975,6 +975,8 @@ func _draw_overlays() -> void:
 		scope_mat.set_shader_parameter("eye", eye)
 		scope_mat.set_shader_parameter("kick", recoil)
 	grade_mat.set_shader_parameter("nv", _night_scope(scoped))
+	# Heat, except on snow: there a dark figure stands out by itself.
+	view.warm = 0.0 if engine.loc == "alpine" or _night_scope(scoped) <= 0.0 else (1.6 / 1.7 if engine.wx in ["dust", "fog"] else 0.75 / 4.2)
 	var s2 := size if size.x > 0.0 else Vector2(1280, 720)
 	grade_mat.set_shader_parameter("size", s2)
 	grade_mat.set_shader_parameter("grade", _grade_color() * Color(1, 1, 1, 0.4))   # the 3D light has the hour in it already
@@ -2379,6 +2381,7 @@ func _next_contract() -> void:
 func _begin() -> void:
 	tagged.clear()
 	lamp_told = false
+	banner_t = 0.0                     # nothing shouted over from the contract before
 	tags_made = 0
 	helped = false
 	clean_score = 0
@@ -3068,6 +3071,7 @@ func _begin_resumed(data: Dictionary) -> void:
 	brief_panel.visible = false
 	tagged.clear()
 	lamp_told = false
+	banner_t = 0.0                     # nothing shouted over from the contract before
 	for id in data.get("tagged", []):
 		tagged[int(id)] = true
 	tags_made = int(data.get("tags_made", 0))
