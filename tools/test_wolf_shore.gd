@@ -26,13 +26,17 @@ func check(ok: bool, msg: String) -> void:
 ## The home map as it was before the shore: no shore band, none of the things that lie in it.
 func old_map() -> Dictionary:
 	var m: Dictionary = (D.MAPS.home as Dictionary).duplicate(true)
-	var old_h: float = float(m.h) - float(m.shore)
+	# var old_h: float = float(m.h) - float(m.shore)
+	# 2026-12-29: nor the Far Isles south of it (their own test: tools/test_wolf_isles.gd).
+	var old_h: float = float(m.h) - float(m.shore) - float(m.get("far", 0))
 	m.h = int(old_h)
 	m.erase("shore")
 	m.erase("shore_land")
+	m.erase("far")
+	m.erase("far_land")
 	for key in ["sites", "caves", "den_things", "finds"]:
 		m[key] = (m[key] as Array).filter(func(x): return (x.at as Vector2).y < old_h)
-	m.regions = (m.regions as Array).filter(func(x): return str(x.id) != "shore")
+	m.regions = (m.regions as Array).filter(func(x): return str(x.id) != "shore" and str(x.id) != "isles")
 	for key in ["lakes", "lakes_more"]:
 		if m.has(key):
 			m[key] = (m[key] as Array).filter(func(x): return not (x is Dictionary) or not x.has("c") or (x.c as Vector2).y < old_h)
@@ -50,7 +54,7 @@ func _initialize() -> void:
 	print("without it: %d x %d cells, %d places, %d finds, %d animals, %d posts" % [ot.gw, ot.gh, o.places.size(), o.finds.size(), o.herd.size(), o.posts.size()])
 
 	# ---- the older lands are untouched ----
-	check(t.gw == ot.gw and t.gh == ot.gh + int(t.shore_rows) and int(t.shore_y0) == ot.gh, "grid: the old rows, then the shore's (%d + %d)" % [ot.gh, int(t.shore_rows)])
+	check(t.gw == ot.gw and t.gh == ot.gh + int(t.shore_rows) + int(t.far_rows) and int(t.shore_y0) == ot.gh, "grid: the old rows, then the shore's, then the isles' (%d + %d + %d)" % [ot.gh, int(t.shore_rows), int(t.far_rows)])
 	var n_old: int = ot.gw * ot.gh
 	for nm in ["height", "water", "trail", "forest", "snow", "sheer"]:
 		var a: PackedFloat32Array = t.get(nm)
@@ -138,11 +142,12 @@ func _initialize() -> void:
 	var rg: Dictionary = e.region("shore")
 	check(not rg.is_empty() and not bool(rg.open), "shore: a land of its own, closed until its pass is marked")
 	var y0: int = t.shore_y0
+	var y1: int = y0 + int(t.shore_rows)   # the shore's rows end here (the Far Isles' follow)
 	var sea := 0
 	var sandy := 0
 	var marsh := 0
 	var dry := 0
-	for y in range(y0, t.gh):
+	for y in range(y0, y1):
 		for x in t.gw:
 			var i: int = y * t.gw + x
 			if t.shore_s[(y - y0) * t.gw + x] > 0.0 and t.water[i] > 0.06:
@@ -160,7 +165,7 @@ func _initialize() -> void:
 	# the sea lies level: one height for the whole sheet
 	var lo := 1e9
 	var hi := -1e9
-	for y in range(y0, t.gh):
+	for y in range(y0, y1):
 		for x in t.gw:
 			if t.shore_s[(y - y0) * t.gw + x] > 0.0:
 				lo = minf(lo, t.height[y * t.gw + x])
@@ -171,7 +176,9 @@ func _initialize() -> void:
 	var k: float = e.map_k
 	var sl: Dictionary = D.MAPS.home.shore_land
 	for st in D.MAPS.home.sites:
-		if (st.at as Vector2).y < float(D.MAPS.home.h) - float(D.MAPS.home.shore):
+		# if (st.at as Vector2).y < float(D.MAPS.home.h) - float(D.MAPS.home.shore):
+		var far0: float = float(D.MAPS.home.h) - float(D.MAPS.home.get("far", 0))
+		if (st.at as Vector2).y < far0 - float(D.MAPS.home.shore) or (st.at as Vector2).y >= far0:
 			continue
 		var sp: Vector2 = (st.at as Vector2) * k
 		var pl2: Dictionary = {}
@@ -220,7 +227,7 @@ func _initialize() -> void:
 	check(int(by_sp.get("moose", 0)) >= 2 and int(by_sp.get("seal", 0)) >= 5 and int(by_sp.get("crab", 0)) >= 8, "shore: moose, seals and crabs live there")
 	var bad_home := 0
 	for a in e.herd:
-		if str(a.sp) in ["moose", "seal", "crab"] and (str(e.region_at(a.home)) != "shore" or t.water_at(a.p) > 0.1):
+		if str(a.sp) in ["moose", "seal", "crab"] and str(e.region_at(a.home)) != "isles" and (str(e.region_at(a.home)) != "shore" or t.water_at(a.p) > 0.1):   # (the Far Isles have seals and crabs of their own)
 			bad_home += 1
 	check(bad_home == 0, "shore: all of them start on dry ground in the shore (%d do not)" % bad_home)
 	var sposts := 0
@@ -251,7 +258,7 @@ func _initialize() -> void:
 	print("shore places: ", shore_places)
 	check(int(shore_places.get("encounter", 0)) == 4 and int(shore_places.get("secret", 0)) == 4, "shore: its four encounters and four secrets")
 	check(int(shore_places.get("spring", 0)) >= 2 and int(shore_places.get("landmark", 0)) >= 2 and int(shore_places.get("hunt", 0)) >= 6, "shore: springs, landmarks and hunting grounds")
-	check(e.wild != null and e.wild.things.size() == 12, "den: twelve things to bring home (%d)" % (e.wild.things.size() if e.wild != null else -1))
+	check(e.wild != null and e.wild.things.size() == 16, "den: sixteen things to bring home (%d)" % (e.wild.things.size() if e.wild != null else -1))
 	var wet_things := 0
 	for th in e.wild.things:
 		if t.water_at(th.p) > 0.1:
@@ -279,7 +286,7 @@ func _initialize() -> void:
 	# ---- the later tasks' stages ----
 	var w = E.new()
 	w.start(D.MAPS.home, D.WORLD_MISSION, 4, D.campaign_role(4), D.rank(4).roster)
-	check(D.WORLD_TASKS.size() == 16 and D.STORY_TASKS == 10, "tasks: sixteen of Sable's, the den's life after the first ten")
+	check(D.WORLD_TASKS.size() == 18 and D.STORY_TASKS == 10, "tasks: eighteen of Sable's, the den's life after the first ten")
 	w.set_task({"id": "t_summit", "orders": [{"k": "summit", "text": ""}, {"k": "howlat", "at": D.MAPS.home.north_land.peak.c, "r": 420.0, "text": ""}]})
 	w.step(0.05, {})
 	check(w.order_i == 0 and w.order_marker() == w.terrain.peak, "summit: the mark is the peak")
@@ -377,6 +384,7 @@ func _initialize() -> void:
 func _tide_checks(e, o) -> void:
 	var t = e.terrain
 	var y0: int = t.shore_y0
+	var y1: int = y0 + int(t.shore_rows)   # the shore's rows end here (the Far Isles' follow)
 	check(is_equal_approx(E.tide_at(E.TIDE_LOW_AT), -1.0) and is_equal_approx(E.tide_at(E.TIDE_LOW_AT + 0.25), 1.0) and is_equal_approx(E.tide_at(E.TIDE_LOW_AT + 0.5), -1.0), "tide: low water at %.2f of the day and half a day later, high water between" % E.TIDE_LOW_AT)
 	check(E.tide_at(E.NIGHT_FROM * 0.5) < -0.6, "tide: the morning's low water is in daylight (%.2f at midday)" % E.tide_at(E.NIGHT_FROM * 0.5))
 	# The engine: a day of the clock gives two lows and two highs, and tells the terrain.
@@ -400,7 +408,7 @@ func _tide_checks(e, o) -> void:
 	var worst := 0.0
 	var edge_cells := 0
 	var mouths := 0   # low ground just inland of the line (a river's mouth): the sea runs into it, by its height
-	for y in range(y0, t.gh - 1):
+	for y in range(y0, y1 - 1):
 		for x in t.gw - 1:
 			var w0: float = t.water[y * t.gw + x]
 			var d: float = absf(float(t.water_at(Vector2(x, y) * float(t.CELL))) - w0)
@@ -428,7 +436,7 @@ func _tide_checks(e, o) -> void:
 	var col := -1
 	for x in range(t.gw / 5, t.gw - 5, 7):
 		var cross := 0
-		for y in range(y0 + 1, t.gh):
+		for y in range(y0 + 1, y1):
 			if (float(t.shore_s[(y - y0) * t.gw + x]) > 0.0) != (float(t.shore_s[(y - 1 - y0) * t.gw + x]) > 0.0):
 				cross += 1
 		if cross == 1 and float(t.water[(y0 + int(t.shore_rows) * 3 / 5) * t.gw + x]) < 0.01:
@@ -470,7 +478,7 @@ func _tide_checks(e, o) -> void:
 	var bar_dry := 0
 	var bar_deep := 0
 	var bar_wade := 0
-	for y in range(y0, t.gh - 1):
+	for y in range(y0, y1 - 1):
 		for x in t.gw - 1:
 			if float(t.shore_s[(y - y0) * t.gw + x]) > 0.008 and float(t.water[y * t.gw + x]) < 0.21:
 				bar_n += 1
@@ -609,7 +617,7 @@ func _picture(e) -> void:
 	for pl in e.places:
 		if str(pl.kind) in ["danger", "spring", "landmark", "oldden", "pass", "cave"] :
 			marks[Vector2i(((pl.p as Vector2) / t.CELL / Vector2(6, 4)).floor())] = {"danger": "X", "spring": "S", "landmark": "!", "oldden": "D", "pass": "P", "cave": "C"}[str(pl.kind)]
-	for y in range(int(t.shore_y0) - 12, t.gh, 4):
+	for y in range(int(t.shore_y0) - 12, int(t.shore_y0) + int(t.shore_rows), 4):
 		var line := ""
 		for x in range(0, t.gw, 6):
 			var i: int = y * t.gw + x

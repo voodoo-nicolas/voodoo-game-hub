@@ -212,6 +212,8 @@ uniform float detail = 1.0;
 uniform sampler2D coast_tex : filter_linear, repeat_disable;
 uniform float coast = 0.0;
 uniform float coast_z0 = 0.0;
+uniform float isle_sea_y = 0.0;   // the sea's mean level, metres (sea rock is dark and wet near it)
+uniform float isle_z0 = 1000000.0;   // where the Far Isles begin, metres south: from there coast_tex g = heath, not marsh
 uniform vec3 sand_a : source_color = vec3(0.87, 0.79, 0.6);
 uniform vec3 sand_b : source_color = vec3(0.74, 0.64, 0.45);
 uniform vec3 marsh_a : source_color = vec3(0.36, 0.4, 0.2);
@@ -259,8 +261,23 @@ void fragment() {
 	g = mix(g, shore_c * (0.85 + 0.3 * n2), sh);
 	float sandk = 0.0;
 	float wetk = 0.0;
+	float isle_rk = 0.0;   // the Far Isles (2026-12-29): bare rock on the skerries and sea stacks (coast_tex a)
 	if (coast > 0.5 && wp.z > coast_z0) {
-		vec3 cs = texture(coast_tex, uv).rgb;
+		// vec3 cs = texture(coast_tex, uv).rgb;
+		vec4 cs = texture(coast_tex, uv);
+		isle_rk = smoothstep(0.3, 0.62, cs.a + (n2 - 0.5) * 0.3);
+		if (wp.z > isle_z0) {
+			// The islands' own ground (look pass 2026-12-29): heather moor in purple and olive with peat showing
+			// through, or short green sea turf; never the mainland's straw.
+			float hk = cs.g;
+			cs.g = 0.0;
+			float purple = smoothstep(0.42, 0.6, n1 * 0.5 + n3 * 0.5) * smoothstep(0.6, 0.9, hk);
+			vec3 hc = mix(vec3(0.3, 0.4, 0.19), vec3(0.4, 0.42, 0.22), n3);
+			// hc = mix(hc, vec3(0.44, 0.25, 0.36), purple) * (0.84 + 0.32 * n2);
+			hc = mix(hc, vec3(0.34, 0.19, 0.3), purple * 0.85) * (0.84 + 0.32 * n2);   // (the first purple read as pink in the haze)
+			hc = mix(hc, vec3(0.19, 0.16, 0.11), smoothstep(0.7, 0.82, n2 * 0.7 + n1 * 0.3) * smoothstep(0.6, 0.9, hk) * 0.55);
+			g = mix(g, hc, clamp(hk * 1.7, 0.0, 0.88) * (1.0 - fmask) * (1.0 - smoothstep(0.3, 0.7, info.g)));
+		}
 		// Salt marsh: grey-green heath going rust in patches, dark wet hollows between the tussocks.
 		float mk = cs.g * (1.0 - sh);
 		vec3 mc = mix(marsh_a, marsh_b, smoothstep(0.35, 0.7, n1 * 0.55 + n3 * 0.45)) * (0.84 + 0.3 * n2);
@@ -288,6 +305,53 @@ void fragment() {
 	float rk = smoothstep(0.13, 0.25, 1.0 - normalize(wn).y + (n2 - 0.5) * 0.07);
 	float strata = texture(noise_tex, vec2(wp.y * 0.45, (wp.x + wp.z) * 0.04)).r;
 	vec3 rock = mix(rock_a, rock_b, n1) * (0.72 + 0.56 * strata);
+	float isle_wet = 0.0;
+	if (isle_rk > 0.0) {
+		// Sea rock: darker and wetter low down where the swell reaches, a pale crust of salt and lichen higher up,
+		// white streaks under the birds' ledges.
+		// float lowk = 1.0 - smoothstep(0.3, 2.2, wp.y - isle_sea_y);
+		// vec3 srock = mix(rock, rock * vec3(0.5, 0.52, 0.5), lowk * 0.85);
+		// srock = mix(srock, vec3(0.63, 0.6, 0.45), smoothstep(0.58, 0.78, n3 * 0.6 + n2 * 0.4) * (1.0 - lowk) * 0.5);
+		// srock = mix(srock, vec3(0.9, 0.9, 0.86), smoothstep(0.7, 0.82, texture(noise_tex, vec2((wp.x + wp.z) * 0.21, wp.y * 0.018)).r) * smoothstep(3.0, 7.0, wp.y - isle_sea_y) * 0.6);
+		// (first try: a flat grey with a dark foot. Look pass 2026-12-29: blocks and joints, the tide's bands.)
+		float hsea = wp.y - isle_sea_y;
+		// Broken into blocks: two sets of joints, dark in the cracks.
+		float cr1 = texture(noise_tex, wp.xz * 0.045 + vec2(wp.y * 0.03)).r;
+		float cr2 = texture(noise_tex, wp.xz * 0.17 + vec2(0.5, wp.y * 0.05)).r;
+		float crack = smoothstep(0.03, 0.0, abs(cr1 - 0.5)) * 0.7 + smoothstep(0.035, 0.0, abs(cr2 - 0.52)) * 0.4;
+		// vec3 srock = mix(vec3(0.4, 0.4, 0.39), vec3(0.6, 0.57, 0.52), smoothstep(0.3, 0.7, cr1 * 0.6 + n1 * 0.4)) * (0.72 + 0.56 * strata);
+		// (too pale: in the sea haze the stacks read as icebergs) Darker stone, and on the faces upright joints
+		// like columns, cut across by the beds.
+		// vec3 srock = mix(vec3(0.27, 0.27, 0.29), vec3(0.47, 0.44, 0.4), smoothstep(0.3, 0.7, cr1 * 0.6 + n1 * 0.4)) * (0.66 + 0.68 * strata);
+		// (still pale on a flat skerry: these numbers are light values, not screen colours, and 0.47 shows as 0.71)
+		vec3 srock = mix(vec3(0.14, 0.14, 0.16), vec3(0.29, 0.27, 0.24), smoothstep(0.3, 0.7, cr1 * 0.6 + n1 * 0.4)) * (0.66 + 0.68 * strata);
+		float face = smoothstep(0.25, 0.6, 1.0 - normalize(wn).y);
+		float col1 = texture(noise_tex, vec2((wp.x - wp.z) * 0.11, wp.y * 0.006)).r;
+		crack += smoothstep(0.05, 0.0, abs(fract(col1 * 9.0) - 0.5)) * face * 0.8;
+		srock *= 1.0 - min(crack, 1.0) * 0.55;
+		// Lichen on the dry rock: mustard crusts and pale grey-green ones.
+		float lich = smoothstep(0.58, 0.72, n3 * 0.5 + cr2 * 0.5) * smoothstep(1.3, 2.6, hsea);
+		srock = mix(srock, mix(vec3(0.74, 0.6, 0.18), vec3(0.6, 0.67, 0.55), step(0.5, n2)), lich * 0.6);
+		// White under the birds' ledges on the high rocks.
+		// float guano = smoothstep(0.6, 0.78, texture(noise_tex, vec2((wp.x + wp.z) * 0.23, wp.y * 0.02)).r) * smoothstep(4.0, 8.0, hsea);
+		// srock = mix(srock, vec3(0.93, 0.93, 0.89), guano * 0.65);
+		// (that whitewashed the whole stack) Thin streaks running down from a few ledges, high up only.
+		float guano = smoothstep(0.71, 0.8, texture(noise_tex, vec2((wp.x + wp.z) * 0.31, wp.y * 0.014)).r) * smoothstep(7.0, 13.0, hsea) * (0.35 + 0.65 * face);
+		srock = mix(srock, vec3(0.86, 0.86, 0.82), guano * 0.5);
+		// The tide's bands: black weed at the foot, a pale belt of barnacles over it.
+		float band = hsea + (n2 - 0.5) * 0.5;
+		// srock = mix(srock, vec3(0.74, 0.72, 0.64), (1.0 - smoothstep(0.85, 1.4, band)) * 0.5);
+		// srock = mix(srock, vec3(0.64, 0.62, 0.55), (1.0 - smoothstep(0.85, 1.4, band)) * 0.34);   // (a low skerry was all pale)
+		srock = mix(srock, vec3(0.4, 0.38, 0.32), (1.0 - smoothstep(0.85, 1.4, band)) * 0.34);
+		srock = mix(srock, vec3(0.09, 0.11, 0.07), 1.0 - smoothstep(0.1, 0.6, band));
+		isle_wet = isle_rk * (1.0 - smoothstep(0.2, 0.9, band)) * (1.0 - sandk);
+		// Rock pools on the low flat shelves: dark still water in the hollows, shining.
+		float pool = smoothstep(0.6, 0.66, cr1 * 0.45 + n3 * 0.55) * (1.0 - smoothstep(0.7, 1.9, hsea)) * (1.0 - face);
+		srock = mix(srock, vec3(0.03, 0.06, 0.07), pool * 0.85);
+		isle_wet = max(isle_wet, pool * isle_rk * (1.0 - sandk));
+		rock = mix(rock, srock, isle_rk);
+		rk = max(rk, isle_rk * (1.0 - sandk));
+	}
 	// Snow lying in patches (the open world's North, info alpha): white ground, rock dusted where it is less steep.
 	float sn = smoothstep(0.3, 0.7, inf.a + (n1 - 0.5) * 0.35);
 	if (cold > 0.0) {
@@ -308,6 +372,7 @@ void fragment() {
 	ROUGHNESS = mix(mix(1.0, shore_rough, sh * (1.0 - rk)), 0.62, sn * (1.0 - rk) * 0.7);
 	// ROUGHNESS = mix(ROUGHNESS, 0.32, sandk * sh * (1.0 - rk));   // wet sand shines
 	ROUGHNESS = mix(ROUGHNESS, 0.26, sandk * wetk * (1.0 - rk));   // wet sand shines
+	ROUGHNESS = mix(ROUGHNESS, 0.22, isle_wet);                    // and so does the weed at the foot of a sea rock
 	SPECULAR = 0.25;
 	if (cloud_sh > 0.0) {
 		vec2 cu = wp.xz * 0.0045 + TIME * vec2(0.0062, 0.0035);
@@ -1070,6 +1135,7 @@ func rebuild() -> void:
 	_build_rim(t)
 	_build_water(t)
 	_build_sea(t)
+	_build_horizon(t)
 	_build_mud()
 	_build_places(t)
 	_build_poi(t)
@@ -1303,6 +1369,9 @@ func _ground_material(t) -> ShaderMaterial:
 		m.set_shader_parameter("coast_tex", ImageTexture.create_from_image(cimg))
 		# Where the shore begins, metres south: the older lands' ground skips the sand and marsh sums altogether.
 		m.set_shader_parameter("coast_z0", (float(t.shore_y0) - 3.0) * float(t.CELL) * S)
+		m.set_shader_parameter("isle_sea_y", sea0_y())
+		if "far_rows" in t and int(t.far_rows) > 0:
+			m.set_shader_parameter("isle_z0", (float(t.far_y0) - 0.5) * float(t.CELL) * S)
 	_cloud_sh = -1.0
 	m.set_shader_parameter("cloud_sh", 0.0)
 	if not (m in _surf_mats):
@@ -1820,6 +1889,184 @@ func _sea_corner(x: int, y: int) -> bool:
 	var p := Vector2(minf(x * STEP, t.world.x - 1.0), minf(y * STEP, t.world.y - 1.0))
 	return t.tidal(p) and (float(t.coast_at(p)) > -0.012 or float(t.water0_at(p)) <= 0.1)
 
+# ---------- the far horizon (look pass 2026-12-29) ----------
+# Nothing is drawn past the haze (about 140 m by day), so the Far Isles could not be seen from the shore, nor the
+# shore's lighthouse from the isles, nor Skyfang from anywhere but its own foot. Each of those now has an outline
+# on the horizon: one flat card a little inside the camera's far end, in the haze's own colour a shade darker,
+# sized and placed so it covers exactly what the real thing would. It fades out as the real thing comes out of
+# the haze, and in thick weather. The sky's own shader cannot do it: any change to a sky value makes the engine
+# work the sky's light out again (sky_set).
+const HORIZON_SHADER := """
+shader_type spatial;
+render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec3 col : source_color = vec3(0.5, 0.56, 0.64);
+uniform vec3 lit : source_color = vec3(0.9, 0.9, 0.9);
+uniform float alpha = 0.0;
+uniform float kind = 0.0;   // 0 an island, 1 sea stacks, 2 a mountain, 3 a tower, 4 a light at night
+uniform float seed = 0.0;
+uniform float snow = 0.0;
+uniform sampler2D noise_tex : repeat_enable, filter_linear;
+void fragment() {
+	float x = UV.x * 2.0 - 1.0;
+	float y = 1.0 - UV.y;
+	float n = texture(noise_tex, vec2(UV.x * 0.31 + seed, seed * 0.73)).r;
+	float n2 = texture(noise_tex, vec2(UV.x * 1.7 + seed * 3.1, 0.37)).r;
+	float h = 0.0;
+	if (kind > 3.5) {
+		// a far light: a bright core and a soft glow round it
+		float r = length(vec2(x, y * 2.0 - 1.0));
+		ALBEDO = col;
+		ALPHA = (smoothstep(0.32, 0.1, r) + smoothstep(1.0, 0.0, r) * 0.35) * alpha;
+	} else {
+	if (kind < 0.5) {
+		// an island: a long back, higher where the noise says, small bumps of trees and rock along it
+		h = pow(max(1.0 - x * x, 0.0), 0.55) * (0.5 + 0.5 * smoothstep(0.25, 0.75, n)) * (0.9 + 0.1 * n2);
+	} else if (kind < 1.5) {
+		// four teeth of rock, each its own height
+		vec4 cx = vec4(-0.62, -0.1, 0.33, 0.74);
+		vec4 hh = vec4(0.55, 1.0, 0.75, 0.4);
+		vec4 ww = vec4(0.16, 0.2, 0.15, 0.12);
+		for (int i = 0; i < 4; i++) {
+			h = max(h, hh[i] * smoothstep(ww[i], ww[i] * 0.45, abs(x - cx[i])) * (0.92 + 0.08 * n2));
+		}
+	} else if (kind < 2.5) {
+		// a mountain: one great peak with shoulders, jagged
+		h = pow(max(1.0 - abs(x), 0.0), 1.3) * (0.82 + 0.18 * n2) + 0.16 * pow(max(1.0 - x * x, 0.0), 0.5) * n;
+	} else {
+		// a tower: tapering, a gallery near the top, a pointed cap
+		h = step(abs(x), mix(0.5, 0.3, y)) * 0.84;
+		h = max(h, step(abs(x), 0.62) * step(0.78, y) * 0.86);
+		h = max(h, (1.0 - abs(x) * 0.42) * step(abs(x), 0.4));
+	}
+	float a = smoothstep(h + 0.012, h - 0.012, y);
+	vec3 c = col;
+	if (snow > 0.0) {
+		c = mix(c, lit, smoothstep(h * 0.42, h * 0.68, y + (n2 - 0.5) * 0.14) * snow);
+	}
+	ALBEDO = c;
+	ALPHA = a * alpha * mix(0.4, 1.0, smoothstep(0.0, 0.3, y));
+	}
+}
+"""
+var _horizon: Array = []   # each: {n: the card, m: its material, c: its foot's middle (metres), w, h: metres, far: metres}
+
+func _horizon_card(c: Vector3, w: float, h: float, kind: float, far: float, snow: float = 0.0) -> void:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(1, 1)
+	mi.mesh = q
+	var m := ShaderMaterial.new()
+	if not _mats.has("horizon_sh"):
+		var sh := Shader.new()
+		sh.code = HORIZON_SHADER
+		_mats["horizon_sh"] = sh
+	m.shader = _mats["horizon_sh"]
+	m.set_shader_parameter("noise_tex", _noise_tex)
+	m.set_shader_parameter("kind", kind)
+	m.set_shader_parameter("seed", fposmod(c.x * 0.0137 + c.z * 0.0071, 1.0))
+	m.set_shader_parameter("snow", snow)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 16384.0
+	mi.visible = false
+	land.add_child(mi)
+	_horizon.append({"n": mi, "m": m, "c": c, "w": w, "h": h, "far": far})
+
+## A light seen from far off at night (the lighthouse's lamp, the beacon's fire once it is found).
+func _horizon_light(c: Vector3, col: Color, far: float, place: Dictionary = {}) -> void:
+	_horizon_card(c, 7.0, 7.0, 4.0, far)
+	var hz: Dictionary = _horizon.back()
+	hz["light"] = col
+	hz["place"] = place
+
+func _build_horizon(t) -> void:
+	_horizon = []
+	if not ("far_rows" in t) or t.frozen:
+		return
+	var lvl: float = sea0_y()
+	if int(t.far_rows) > 0:
+		var teeth := Vector2.ZERO
+		var teeth_n := 0
+		var teeth_h := 0.0
+		for isl in t.isles:
+			var c2: Vector2 = isl.c
+			if str(isl.kind) == "stack":
+				teeth += c2
+				teeth_n += 1
+				teeth_h = maxf(teeth_h, float(isl.top))
+			elif float(isl.top) >= 0.4:
+				# (+ the trees on a wooded one)
+				_horizon_card(Vector3(c2.x * S, lvl, c2.y * S), ((isl.r as Vector2).x + (isl.r as Vector2).y) * S * 1.05, float(isl.top) * HS * 1.1 + (5.0 if str(isl.kind) == "wood" else 1.0), 0.0, 2400.0)
+		if teeth_n > 0:
+			teeth /= float(teeth_n)
+			_horizon_card(Vector3(teeth.x * S, lvl, teeth.y * S), 120.0, teeth_h * HS, 1.0, 1800.0)
+	for pl in game.engine.places:
+		if str(pl.id) == "site_light":
+			_horizon_card(to3(pl.p), 9.0, 20.0, 3.0, 1100.0)
+			_horizon_light(to3(pl.p, 17.5), Color(1.0, 0.93, 0.7), 2600.0)
+		elif str(pl.id) == "site_beacon":
+			_horizon_light(to3(pl.p, 8.0), Color(1.0, 0.6, 0.25), 2600.0, pl)
+	if (t.peak as Vector2).x >= 0.0 and float(t.peak_r) > 0.0:
+		# Skyfang: from its foot's level to its top.
+		var foot: float = ground_y((t.peak as Vector2) + Vector2(float(t.peak_r) * 1.05, 0))
+		var top: float = ground_y(t.peak)
+		if top - foot > 30.0:
+			_horizon_card(Vector3((t.peak as Vector2).x * S, foot, (t.peak as Vector2).y * S), float(t.peak_r) * S * 2.1, top - foot, 2.0, 6000.0, 1.0)
+
+func _tick_horizon() -> void:
+	if _horizon.is_empty() or cam == null or env == null:
+		return
+	var cp: Vector3 = cam.global_position
+	var far_r: float = cam.far * 0.9
+	var fog_e: float = env.fog_depth_end
+	var clear: float = clampf((fog_e - 75.0) / 50.0, 0.0, 1.0)   # thick weather: no far outlines at all
+	var fc: Color = env.fog_light_color
+	# var col := Color(fc.r * 0.7, fc.g * 0.75, fc.b * 0.84)
+	# var lit := fc.lerp(Color(1, 1, 1), 0.62)
+	# (first try: too faint by day, and at night the peak's snow shone white in the dark)
+	var col := Color(fc.r * 0.6, fc.g * 0.66, fc.b * 0.78)
+	var lit := fc.lerp(Color(1, 1, 1), 0.6 * clampf(fc.v * 1.5, 0.12, 1.0))
+	var clk: float = game.engine.clock
+	var night: float = maxf(smoothstep(0.56, 0.62, clk), 1.0 - smoothstep(0.03, 0.07, clk))
+	for hz in _horizon:
+		var n: MeshInstance3D = hz.n
+		var c: Vector3 = hz.c
+		var to := Vector3(c.x - cp.x, 0.0, c.z - cp.z)
+		var d: float = to.length()
+		var edge: float = d - float(hz.w) * 0.4
+		var a: float = smoothstep(fog_e * 0.9, fog_e * 1.45, edge) * (1.0 - smoothstep(float(hz.far) * 0.75, float(hz.far), d)) * clear
+		if hz.has("light"):
+			# Seen only by night, and a fire only once it is lit; never smaller than a point of light.
+			a *= night
+			if not (hz.place as Dictionary).is_empty() and not bool((hz.place as Dictionary).get("found", false)):
+				a = 0.0
+			if a >= 0.01 and d >= 1.0:
+				var k4: float = far_r / d
+				var sz: float = maxf(10.0 * k4, far_r * 0.03) * (1.0 + 0.08 * sin(game.engine.time * 9.0 + c.x))
+				var dir4: Vector3 = to / d
+				n.global_transform = Transform3D(Basis(Vector3(-dir4.z, 0.0, dir4.x) * sz, Vector3.UP * sz, dir4), Vector3(cp.x + dir4.x * far_r, cp.y + (c.y - cp.y) * k4, cp.z + dir4.z * far_r))
+				n.visible = true
+				(hz.m as ShaderMaterial).set_shader_parameter("alpha", a)
+				(hz.m as ShaderMaterial).set_shader_parameter("col", hz.light)
+			else:
+				n.visible = false
+			continue
+		if a < 0.01 or d < 1.0:
+			n.visible = false
+			continue
+		var k: float = far_r / d
+		var dir: Vector3 = to / d
+		var right := Vector3(-dir.z, 0.0, dir.x)
+		var w: float = float(hz.w) * k
+		var h: float = float(hz.h) * k
+		var foot := Vector3(cp.x + dir.x * far_r, cp.y + (c.y - cp.y) * k, cp.z + dir.z * far_r)
+		n.global_transform = Transform3D(Basis(right * w, Vector3.UP * h, dir), foot + Vector3.UP * h * 0.5)
+		n.visible = true
+		var m: ShaderMaterial = hz.m
+		m.set_shader_parameter("alpha", a * 0.95)
+		m.set_shader_parameter("col", col)
+		m.set_shader_parameter("lit", lit)
+
 ## The sea's level in metres: as the land was made (the mean tide), and now.
 func sea0_y() -> float:
 	return float(game.engine.terrain.sea0) * HS
@@ -2150,7 +2397,7 @@ func _build_scenery(t) -> void:
 			clear_spots.append([pl.p, 750.0])
 		elif str(pl.id).begins_with("site_"):
 			# People's places (2026-12-16): the yard, the camp, the bridge ends kept open.
-			clear_spots.append([pl.p, {"farm": 1500.0, "pasture": 900.0, "cabin": 650.0, "mill": 650.0, "camp": 650.0, "tower": 420.0, "bridge": 900.0, "lighthouse": 900.0, "hut": 650.0, "wreck": 900.0}.get(str(pl.kind), 500.0)])
+			clear_spots.append([pl.p, {"farm": 1500.0, "pasture": 900.0, "cabin": 650.0, "mill": 650.0, "camp": 650.0, "tower": 420.0, "bridge": 900.0, "lighthouse": 900.0, "hut": 650.0, "wreck": 900.0, "beacon": 420.0, "hermitage": 640.0, "whale": 700.0}.get(str(pl.kind), 500.0)])
 		elif CLEAR_R.has(str(pl.kind)):
 			clear_spots.append([pl.p, float(CLEAR_R[str(pl.kind)])])   # the big land's places (2026-12-16)
 	if e.wild != null:
@@ -2200,6 +2447,8 @@ func _build_cell(cc: Vector2i) -> void:
 	# The Saltwind Shore (2026-12-28): a cell that reaches into it asks each plant's spot for sand and salt marsh.
 	# No extra dice are thrown for it (the seam's cells hold old ground too, and every plant there keeps its place).
 	var shore: bool = "shore_rows" in t and int(t.shore_rows) > 0 and o.y + cell >= float(t.shore_y0) * float(t.CELL)
+	# The Far Isles (2026-12-29): out there every spot is "by the water", so no willows; no tree or grass on bare rock.
+	var far_y: float = float(t.far_y0) * float(t.CELL) if (shore and "far_rows" in t and int(t.far_rows) > 0) else INF
 	var snow_rocks := ["Rock_Snow_1", "Rock_Snow_2", "Rock_Snow_3"]
 	var snow_bushes := ["Bush_Snow_1", "Bush_Snow_2"]
 	var gx0 := r.randf()
@@ -2228,6 +2477,9 @@ func _build_cell(cc: Vector2i) -> void:
 			var on_sand: bool = shore and float(t.sand_at(p)) > 0.3
 			if on_sand and float(t.coast_at(p)) > -0.15:
 				continue
+			var isle: bool = p.y >= far_y
+			if isle and (float(t.rock_at(p)) > 0.25 or float(t.coast_at(p)) > -0.2):
+				continue
 			var snowy: bool = snowy_all or float(t.snow_at(p)) + (fposmod(yaw * 3.3, 1.0) - 0.5) * 0.3 > 0.5
 			var bio: Dictionary = bio_all if (snowy_all or not snowy) else BIOMES.tundra
 			var kind: Array = _pick_at(kx, bio.trees)
@@ -2237,6 +2489,10 @@ func _build_cell(cc: Vector2i) -> void:
 				# The dunes' own trees: low wind-bent pines (no broadleaf roots in sand).
 				kn = ["PineTree_5", "PineTree_1", "PineTree_3"][int(yaw * 7.0) % 3]
 				kh = 6.2
+			elif isle and fposmod(yaw * 5.3, 1.0) < 0.5:
+				# The islands' woods: half of it wind-cut pine, lower than the mainland's.
+				kn = ["PineTree_5", "PineTree_2", "PineTree_3", "PineTree_4"][int(yaw * 7.0) % 4]
+				kh = 7.4
 			var hue := 0.0
 			var au := 0.0
 			var wil := Vector2.ZERO
@@ -2275,11 +2531,12 @@ func _build_cell(cc: Vector2i) -> void:
 					au = tv.y
 			var fo: float = t.forest_at(p)
 			var near_water: bool = not t.frozen and maxf(maxf(t.water0_at(p + Vector2(380, 0)), t.water0_at(p - Vector2(380, 0))), maxf(t.water0_at(p + Vector2(0, 380)), t.water0_at(p - Vector2(0, 380)))) > 0.1
-			if on_sand:
+			if on_sand or isle:
 				near_water = false
 			if near_water and (bio.water as Array).size() > 0 and roll < 0.3:
 				_add(trees, str(bio.water[int(k * 97.0) % (bio.water as Array).size()]), to3(p, -0.15), 6.5 * sc, yaw, tint, 1.0, wil.x, wil.y * 0.85)
-			elif roll < fo * 0.72 or roll < 0.012:
+			# elif roll < fo * 0.72 or roll < 0.012:
+			elif roll < fo * 0.72 or roll < (0.004 if isle else 0.012):
 				_add(trees, kn, to3(p, -0.15), kh * sc, yaw, tint, 1.0, hue, au)
 	# Rocks, logs, bushes and ground cover on a ~2 m grid.
 	var ug := cell / 16.0
@@ -2318,6 +2575,39 @@ func _build_cell(cc: Vector2i) -> void:
 				continue
 			if not _clear(t, p, 0.1, 0.3) or _in_spots(spots, p):
 				continue
+			if p.y >= far_y and float(t.rock_at(p)) > 0.4:
+				# Bare sea rock: loose boulders on the shelves, thrift in the cracks, nothing on the sheer faces.
+				if float(t.slope_at(p)) < 0.07:
+					if float(t.coast_at(p)) > -0.03 and roll > 0.8:
+						# weed on the wet rock at the water's edge
+						_add(near, ["Plant_3", "Plant_1"][v % 2], to3(p, -0.05), 0.16 * sc, yaw, 0.42 + 0.2 * pj, 2.4, 0.04 * pj, 1.0)
+					elif roll < 0.012:
+						_add(far, rocks[v % rocks.size()], to3(p, -0.3), 0.7 + 1.5 * pj, yaw, tint * 0.85)
+					elif roll < 0.05:
+						_add(near, rocks[v % rocks.size()], to3(p, -0.12), 0.25 + 0.4 * pj, yaw, tint * 0.85)
+					elif roll < 0.075:
+						_add(near, "Flowers", to3(p, -0.04), 0.32 * sc, yaw, 1.0, 1.4)
+				continue
+			if p.y >= far_y and float(t.sand_at(p)) < 0.3 and float(t.forest_at(p)) < 0.3 and float(t.slope_at(p)) <= 0.06:
+				# The islands' open ground: heather in low clumps and thrift on the moor, short turf and flowers
+				# on the bird isle (no tall meadow grass out here in the wind).
+				var hk0: float = t.heath_at(p)
+				if hk0 > 0.75:
+					if roll < 0.05:
+						_add(near, bushes[v % bushes.size()], to3(p, -0.22), 0.42 * sc, yaw, tint * 0.8, 1.3, 0.62 + 0.3 * pj, 0.95)
+					elif roll < 0.2:
+						_add(near, "Grass_Short", to3(p, -0.05), 0.3 * sc, yaw, tint, 3.0, 0.12, 0.6)
+					elif roll < 0.235:
+						_add(near, "Flowers", to3(p, -0.04), 0.4 * sc, yaw, 1.0, 1.4)
+					continue
+				elif hk0 > 0.3:
+					if roll < 0.26:
+						_add(near, "Grass_Short", to3(p, -0.05), 0.26 * sc, yaw, tint, 3.0, 0.02, 0.25)
+					elif roll < 0.31:
+						_add(near, "Flowers", to3(p, -0.04), 0.36 * sc, yaw, 1.0, 1.4)
+					elif roll < 0.316:
+						_add(far, rocks[v % rocks.size()], to3(p, -0.3), 0.6 + 1.0 * pj, yaw, tint)
+					continue
 			if shore:
 				var sand_k: float = t.sand_at(p)
 				if sand_k > 0.45:
@@ -2335,6 +2625,10 @@ func _build_cell(cc: Vector2i) -> void:
 						_add(far, rocks[v % rocks.size()], to3(p, -0.35), 0.5 + 0.9 * pj, yaw, tint)
 					elif roll < 0.011:
 						_add(near, ["WoodLog", "TreeStump"][v % 2], to3(p, -0.04), 0.42 * sc, yaw, 1.35)
+					elif cs0 > -0.052 and cs0 < -0.03 and roll < 0.3:
+						# The wrack line (look pass 2026-12-29): dark weed the last high tide left along the top
+						# of the wet sand, on every beach.
+						_add(near, ["Plant_3", "Plant_1", "Grass_Short"][v % 3], to3(p, -0.06), [0.13, 0.15, 0.1][v % 3] * sc, yaw, 0.42 + 0.2 * pj, 2.6, 0.04 * pj, 1.0)   # (the plant's own green read as ferns on the sand, the ramp's red-brown end as blood: its dark olive end, and small)
 					continue
 				if float(t.salt_at(p)) > 0.45:
 					# Salt marsh: rushes and tussocks thick underfoot, sea lavender in drifts.
@@ -3573,18 +3867,22 @@ func _sync_animals(delta: float) -> void:
 				beasts[id].set_meta("dead_t", CARCASS_S)   # died out of sight: no carcass pops up later
 		# if not beasts.has(id) and str(a.sp) in ["rabbit", "hare", "grouse", "sheep", "boar", "chicken"]:
 		#	if str(a.sp) in ["sheep", "boar", "chicken"]:
-		if not beasts.has(id) and str(a.sp) in ["rabbit", "hare", "grouse", "sheep", "boar", "chicken", "seal", "crab"]:   # 2026-12-28: + the shore's
-			if str(a.sp) in ["sheep", "boar", "chicken", "seal", "crab"]:
+		# if not beasts.has(id) and str(a.sp) in ["rabbit", "hare", "grouse", "sheep", "boar", "chicken", "seal", "crab"]:   # 2026-12-28: + the shore's
+		#	if str(a.sp) in ["sheep", "boar", "chicken", "seal", "crab"]:
+		if not beasts.has(id) and str(a.sp) in ["rabbit", "hare", "grouse", "sheep", "boar", "chicken", "seal", "crab", "goat", "walrus", "puffin"]:   # 2026-12-29: + the isles'
+			if str(a.sp) in ["sheep", "boar", "chicken", "seal", "crab", "goat", "walrus", "puffin"]:
 				beasts[id] = wild3d.make(str(a.sp))   # made here (2026-12-16): no sheep, boar or hen in the library
 			else:
 				beasts[id] = _grouse() if str(a.sp) == "grouse" else _rabbit(str(a.sp) == "hare")
 			beasts[id].visible = a.alive
 			beasts[id].set_meta("dead_t", 0.0 if a.alive else CARCASS_S)
 			# Float lines (2026-12-29, _swim). A crab walks on the bed; a hen or a grouse flies.
-			var fl: float = float({"sheep": 0.5, "boar": 0.5, "seal": 0.5, "rabbit": 0.15, "hare": 0.17}.get(str(a.sp), 0.0))
+			# var fl: float = float({"sheep": 0.5, "boar": 0.5, "seal": 0.5, "rabbit": 0.15, "hare": 0.17}.get(str(a.sp), 0.0))
+			var fl: float = float({"sheep": 0.5, "boar": 0.5, "seal": 0.5, "rabbit": 0.15, "hare": 0.17, "goat": 0.6, "walrus": 1.0}.get(str(a.sp), 0.0))
 			if fl > 0.0:
 				beasts[id].set_meta("float", fl)
-			if str(a.sp) == "seal":
+			# if str(a.sp) == "seal":
+			if str(a.sp) == "seal" or str(a.sp) == "walrus":
 				beasts[id].set_meta("dives", true)
 		if not beasts.has(id):
 			var m := "Stag"
@@ -3683,7 +3981,7 @@ func _sync_animals(delta: float) -> void:
 			var dt: float = float(b.get_meta("dead_t", 0.0)) + delta
 			b.set_meta("dead_t", dt)
 			_animate(b, a.p, Vector2.ZERO, Vector2.ZERO, "dead", delta)
-			if dt > CARCASS_S or str(a.sp) in ["rabbit", "hare", "grouse", "crab"]:   # small game is eaten on the spot
+			if dt > CARCASS_S or str(a.sp) in ["rabbit", "hare", "grouse", "crab", "puffin"]:   # small game is eaten on the spot
 				b.visible = false
 	for id in beasts.keys():
 		if not seen.has(id):
@@ -3904,6 +4202,29 @@ func _find_model(kind: String) -> Node3D:
 			cone.radial_segments = 7
 			_piece(n, cone, Vector3(0, 0.07, 0), Vector3.ONE, Vector3(PI / 2.0 - 0.12, 0.5, 0), bone)
 			_piece(n, sph, Vector3(0, 0.07, -0.2).rotated(Vector3.UP, 0.5), Vector3(0.17, 0.13, 0.14), Vector3.ZERO, bone)
+		# 2026-12-29 (owner: "make more items"): a pearl in its shell, old coins, a corked bottle with a letter.
+		"pearl":
+			var sh0 := _find_mat("oyster", Color("5c5964"), 0.5, 0.0, 0.0)
+			_piece(n, sph, Vector3(0, 0.04, 0), Vector3(0.36, 0.1, 0.3), Vector3.ZERO, sh0)
+			_piece(n, sph, Vector3(0, 0.07, 0), Vector3(0.28, 0.06, 0.23), Vector3.ZERO, _find_mat("nacre", Color("e9e2ee"), 0.2, 0.2, 0.15, Color("ffffff")))
+			_piece(n, sph, Vector3(0, 0.15, -0.17), Vector3(0.34, 0.09, 0.28), Vector3(-0.9, 0, 0), sh0)
+			_piece(n, sph, Vector3(0.02, 0.13, 0.02), Vector3(0.13, 0.13, 0.13), Vector3.ZERO, _find_mat("pearl", Color("fbf6f0"), 0.12, 0.35, 0.5, Color("fff4f8")))
+		"coin":
+			var gold := _find_mat("gold", Color("e6bd3a"), 0.22, 0.9, 0.3, Color("ffd860"))
+			_piece(n, cyl, Vector3(0, 0.02, 0), Vector3(0.22, 0.025, 0.22), Vector3.ZERO, gold)
+			_piece(n, cyl, Vector3(0.1, 0.045, 0.06), Vector3(0.22, 0.025, 0.22), Vector3(0.15, 0, 0.1), gold)
+			_piece(n, cyl, Vector3(-0.18, 0.1, 0.1), Vector3(0.2, 0.025, 0.2), Vector3(1.1, 0.6, 0), _find_mat("silver", Color("cfd4da"), 0.25, 0.9, 0.2, Color("ffffff")))
+		"bottle":
+			var bg := _find_mat("bottle", Color(0.3, 0.62, 0.5, 0.6), 0.08, 0.0, 0.25)
+			var bt := Node3D.new()
+			bt.position = Vector3(0, 0.1, 0)
+			bt.rotation = Vector3(PI / 2.0 - 0.12, 0.6, 0)
+			n.add_child(bt)
+			_piece(bt, cyl, Vector3(0, 0, 0), Vector3(0.17, 0.34, 0.17), Vector3.ZERO, bg)
+			_piece(bt, sph, Vector3(0, 0.17, 0), Vector3(0.17, 0.12, 0.17), Vector3.ZERO, bg)
+			_piece(bt, cyl, Vector3(0, 0.28, 0), Vector3(0.06, 0.14, 0.06), Vector3.ZERO, bg)
+			_piece(bt, cyl, Vector3(0, 0.37, 0), Vector3(0.065, 0.06, 0.065), Vector3.ZERO, _find_mat("cork", Color("b08a5a"), 0.9, 0.0, 0.0))
+			_piece(bt, cyl, Vector3(0, -0.02, 0), Vector3(0.07, 0.24, 0.07), Vector3.ZERO, _find_mat("paper", Color("f2e8cc"), 0.9, 0.0, 0.3, Color("fff4d0")))
 		"amber":
 			var am := _find_mat("amber", Color(1.0, 0.6, 0.12, 0.86), 0.1, 0.0, 0.55, Color("ff9a20"))
 			_piece(n, sph, Vector3(0, 0.09, 0), Vector3(0.24, 0.18, 0.2), Vector3(0.2, 0.4, 0), am)
@@ -4182,6 +4503,7 @@ func tick(delta: float, view: int, zoom: float) -> void:
 		set_clock(game.engine.clock)
 	_tick_stream(delta)
 	_tick_tide()
+	_tick_horizon()
 	_tick_ripples(delta)
 	_altitude(delta)
 	_tick_cloud_shadow(delta)

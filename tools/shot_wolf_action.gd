@@ -106,14 +106,43 @@ func _look_spot(name: String) -> Array:
 				stare = at + {"beach": Vector2(3000, 260), "sea": Vector2(-600, 3000), "dunes": Vector2(900, 3000), "marsh": Vector2(-2600, 900), "bar": Vector2(0, 3000), "shorepass": Vector2(0, 3000), "swim": Vector2(2600, -1500)}[name]
 				if name == "shorepass":
 					at = t.dry_spot(Vector2(x3, y3 - 1500.0))
+		# 2026-12-29 (the Far Isles): look_storm (Stormwatch from its north landing), look_stormtop (from the beacon's
+		# knoll, east along the island), look_tarn (its pond), look_teeth (the sea stacks, from Otter Rock), look_cay
+		# (Whalebone Cay), look_road (the Drowned Road from Stormwatch: use @low), look_hermit, look_gullisle,
+		# look_skerry (Seal Skerry), look_seamark (the Sea Mark on the lighthouse's headland, looking out to the isles).
+		# look_stacks (the sea stacks, from the water beside them), look_isleshore (Stormwatch's rocky east end).
+		# look_mainland (from Stormwatch's north landing, back to the shore: the lighthouse and Skyfang on the horizon),
+		# look_beaconfire (the beacon from below, found: with @night it burns).
+		"storm", "stormtop", "tarn", "teeth", "cay", "road", "hermit", "gullisle", "skerry", "seamark", "stacks", "isleshore", "mainland", "beaconfire":
+			if "far_rows" in t and int(t.far_rows) > 0:
+				var sp2: Array = {"storm": [Vector2(6100, 13640), Vector2(5500, 14300)], "stormtop": [Vector2(5230, 14330), Vector2(6900, 14420)],
+					"tarn": [Vector2(6800, 14250), Vector2(7050, 14380)], "teeth": [Vector2(7950, 13270), Vector2(9500, 13750)],
+					"cay": [Vector2(4420, 15330), Vector2(3900, 15390)], "road": [Vector2(4930, 14840), Vector2(4500, 15380)],
+					"hermit": [Vector2(2420, 14650), Vector2(1850, 14850)], "gullisle": [Vector2(9750, 14700), Vector2(10300, 15000)],
+					"skerry": [Vector2(2700, 13480), Vector2(2700, 13760)], "seamark": [Vector2(9200, 12300), Vector2(8200, 13600)],
+					"stacks": [Vector2(9020, 13560), Vector2(9500, 13800)], "isleshore": [Vector2(7780, 14150), Vector2(7000, 14400)],
+					"mainland": [Vector2(6500, 13560), Vector2(7400, 11000)], "beaconfire": [Vector2(5080, 14420), Vector2(5200, 14300)]}[name]
+				if name == "beaconfire":
+					for pl in e.places:
+						if str(pl.id) == "site_beacon":
+							pl.found = true
+				at = t.dry_spot((sp2[0] as Vector2) * k)
+				if name == "stacks":
+					at = (sp2[0] as Vector2) * k   # in the sea
+				stare = (sp2[1] as Vector2) * k
 		# look_light / look_hut / look_wreck: the shore's three sites, from the land side; look_seal / look_crab /
 		# look_moose: the first of that kind; look_shell / look_glass / look_amber / look_crystal / look_relic /
 		# look_tooth: the first thing of that kind lying about.
-		"light", "hut", "wreck":
+		# "light", "hut", "wreck":
+		# 2026-12-29: + look_beacon, look_hermitage, look_whale (the Far Isles' sites), look_goat, look_walrus,
+		# look_puffin, look_pearl, look_coin, look_bottle, look_bell.
+		"light", "hut", "wreck", "beacon", "hermitage", "whale":
 			for pl in e.places:
 				if str(pl.id) == "site_" + name:
 					stare = pl.p
 					at = t.dry_spot((pl.p as Vector2) + (Vector2(-900, -1100) if name != "wreck" else Vector2(700, -900)))
+					if name in ["beacon", "hermitage", "whale"]:
+						at = t.dry_spot((pl.p as Vector2) + {"beacon": Vector2(-700, 800), "hermitage": Vector2(700, 900), "whale": Vector2(-1100, -300)}[name])
 		"sealsea":
 			var g_s := -1
 			var n_s := 0
@@ -132,13 +161,15 @@ func _look_spot(name: String) -> Array:
 			if g_s != -1:
 				stare = from + out * 1560.0
 				at = from + out * 1130.0 + out.orthogonal() * 120.0
-		"seal", "crab", "moose":
+		"seal", "crab", "moose", "goat", "walrus", "puffin":
 			for a in e.herd:
 				if str(a.sp) == name and a.alive:
 					stare = a.p
 					at = t.dry_spot((a.p as Vector2) + Vector2(240, -260) * (2.0 if name == "moose" else 1.0))
+					if name in ["goat", "walrus", "puffin"]:
+						at = (a.p as Vector2) + Vector2(200, -230) * (1.5 if name == "walrus" else 1.0)
 					break
-		"shell", "glass", "amber", "crystal", "relic", "tooth":
+		"shell", "glass", "amber", "crystal", "relic", "tooth", "pearl", "coin", "bottle", "bell":
 			for fd in e.finds:
 				if str(fd.kind) == name and not bool(fd.got):
 					stare = fd.p

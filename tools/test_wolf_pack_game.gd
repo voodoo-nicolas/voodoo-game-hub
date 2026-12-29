@@ -177,7 +177,41 @@ func _run() -> void:
 		if str(a.id) in ["salt_wind", "lighthouse", "beachcomber", "marsh_king"]:
 			check(str(a.key) in help.STATS and str(a.key) in help.NO_TIER_BADGES, "badge %s counts a listed stat with no tier badges of its own" % str(a.id))
 	check("salt_wind" in ids and "lighthouse" in ids and "beachcomber" in ids and "marsh_king" in ids, "the four shore badges are listed")
-	check(g.engine.regions.size() == 5, "five lands to open (Salt on the Wind asks for all five): %d" % g.engine.regions.size())
+	# check(g.engine.regions.size() == 5, "five lands to open (Salt on the Wind asks for all five): %d" % g.engine.regions.size())
+	# 2026-12-29: the Far Isles are a sixth. Their Sea Mark stands on the shore, so the fifth land a wolf opens is
+	# the shore or the isles: the badge still means "it has reached the sea".
+	check(g.engine.regions.size() == 6 and str(g.engine.regions[5].id) == "isles" and str(g.engine.region_at(g.engine.regions[5].pass)) == "shore", "six lands to open; the isles' mark stands on the shore (Salt on the Wind asks for five): %d" % g.engine.regions.size())
+	# The rising-tide warning out on the Drowned Road: said once when the water turns under a wolf on a sand bar,
+	# not on the beach, not while the tide falls.
+	var tt = g.engine.terrain
+	var road := Vector2.ZERO
+	for s in 41:
+		var q: Vector2 = (Vector2(4900, 14900).lerp(Vector2(4500, 15380), s / 40.0)) * float(g.engine.map_k)
+		if road == Vector2.ZERO and float(tt.water0_at(q)) > 0.08 and float(tt.water0_at(q)) <= 0.22:
+			road = q
+	check(road != Vector2.ZERO, "tide warning: a spot on the Drowned Road to stand on")
+	tt.tide_on = true
+	tt.tide = -0.9
+	g._tide_was = -0.9
+	g._tide_warned = false
+	g.banner = ""
+	g._tide_watch_t = 0.0
+	g._tide_watch(0.1, {"p": road})
+	check(g.banner == "", "tide warning: nothing while the water stands")
+	tt.tide = -0.6
+	g._tide_watch_t = 0.0
+	g._tide_watch(0.1, {"p": g.engine.den})
+	check(g.banner == "", "tide warning: nothing for a wolf at home")
+	tt.tide = -0.5
+	g._tide_watch_t = 0.0
+	g._tide_watch(0.1, {"p": road})
+	check(g.banner.begins_with("The tide has turned") or g.banner.begins_with("La marea"), "tide warning: said to a wolf on the sand bar when the tide comes in (%s)" % g.banner)
+	g.banner = ""
+	tt.tide = -0.4
+	g._tide_watch_t = 0.0
+	g._tide_watch(0.1, {"p": road})
+	check(g.banner == "", "tide warning: said once a tide")
+	tt.tide = 0.0
 	# The tide and the swimming in the picture (2026-12-29): the sea's sheet is told the level, the sea's height is
 	# the tide's, a wolf in deep water rides low in it and stands on the ground again when it is out.
 	var wd = g.world

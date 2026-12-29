@@ -218,7 +218,9 @@ const PLACE_COL := {"den": Color("ffd27a"), "howl": Color("f4f1e6"), "water": Co
 	"hcamp": Color("ff8a6a"), "encounter": Color("c9a8ff"), "secret": Color("ffe27a"), "peak": Color("ffffff"),
 	"trailhead": Color("e8eef6"), "bear": Color("c98a5a"),
 	# The Saltwind Shore (2026-12-28).
-	"lighthouse": Color("fff0b8"), "wreck": Color("c9a37a"), "hut": Color("9fd0d8")}
+	"lighthouse": Color("fff0b8"), "wreck": Color("c9a37a"), "hut": Color("9fd0d8"),
+	# The Far Isles (2026-12-29).
+	"beacon": Color("ffc070"), "hermitage": Color("d8d2c2"), "whale": Color("f2ecd8")}
 const COMPASS_RANGE := 9000.0          # 6500 until the land doubled (2026-12-16); minor places show within half of it
 const COMPASS_MAX := 28                # the nearest this many places on the map show on the compass
 ## The map (2026-12-16, owner: "the player can place a custom marker... the map can contain LOTS of discovered
@@ -1960,7 +1962,12 @@ func _handle(evs: Array) -> void:
 				_howl_rings()
 				_save_game()
 			"gate":
-				_show_banner(tr("A ridge bars the way. Find the pass and mark it."), 3.0)
+				# _show_banner(tr("A ridge bars the way. Find the pass and mark it."), 3.0)
+				# 2026-12-29: the Far Isles lie behind open water, not a ridge; the land brings its own words.
+				if e.size() > 2 and str(e[2]) != "":
+					_show_banner(tr(str(e[2])), 3.4)
+				else:
+					_show_banner(tr("A ridge bars the way. Find the pass and mark it."), 3.0)
 			"drink":
 				SoundLib.play(self, "impact/footstep_grass", -12.0)
 				_ring(e[1], Color(0.7, 0.88, 1.0, 0.6), 70.0, 0.8)
@@ -3604,9 +3611,18 @@ func _map_tap(at: Vector2) -> void:
 	if str(setup.get("kind", "")) == "world":
 		_save_game()
 
+## "Pass to the <land>". A land whose English name brings its own "The" (The Snowpeaks, The Far Isles) is not
+## given a second one (2026-12-29; it read "Pass to the The Snowpeaks").
+func _pass_label(land: String) -> String:
+	var s: String = tr(land)
+	if s.left(4).to_lower() == "the " and tr("Pass to the %s") == "Pass to the %s":
+		s = s.substr(4)
+	return tr("Pass to the %s") % s
+
 func _place_name(pl: Dictionary) -> String:
 	if str(pl.kind) == "pass":
-		return tr("Pass to the %s") % tr(str(pl.name))
+		# return tr("Pass to the %s") % tr(str(pl.name))
+		return _pass_label(str(pl.name))
 	return tr(str(pl.name))
 
 ## Which way the view looks: 0 = north, turning clockwise (east = a quarter turn).
@@ -3699,6 +3715,20 @@ func _place_icon(c: CanvasItem, kind: String, at: Vector2, r: float, col: Color)
 			c.draw_arc(at + Vector2(0, -r * 0.1), r, 0.15, PI - 0.15, 10, col, maxf(2.0, r * 0.3), false)
 			c.draw_line(at + Vector2(-r * 0.1, r * 0.8), at + Vector2(r * 0.3, -r), col, maxf(2.0, r * 0.22))
 			c.draw_line(at + Vector2(r * 0.25, -r * 0.7), at + Vector2(r * 0.85, -r * 0.3), col, maxf(1.5, r * 0.18))
+		# The Far Isles (2026-12-29): a tower stump with its fire, a gable with a cross, a spine with its ribs.
+		"beacon":
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.7, r), at + Vector2(-r * 0.5, -r * 0.1), at + Vector2(r * 0.5, -r * 0.1), at + Vector2(r * 0.7, r)]), col)
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.4, -r * 0.25), at + Vector2(0, -r * 1.2), at + Vector2(r * 0.4, -r * 0.25)]), col)
+		"hermitage":
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.8, r), at + Vector2(-r * 0.8, r * 0.1), at + Vector2(0, -r * 0.55), at + Vector2(r * 0.8, r * 0.1), at + Vector2(r * 0.8, r)]), col)
+			c.draw_line(at + Vector2(0, -r * 0.55), at + Vector2(0, -r * 1.3), col, maxf(1.5, r * 0.2))
+			c.draw_line(at + Vector2(-r * 0.3, -r), at + Vector2(r * 0.3, -r), col, maxf(1.5, r * 0.2))
+		"whale":
+			c.draw_line(at + Vector2(-r, -r * 0.3), at + Vector2(r, -r * 0.3), col, maxf(2.0, r * 0.28))
+			for k in 4:
+				var wx: float = -r * 0.7 + r * 0.42 * float(k)
+				c.draw_line(at + Vector2(wx, -r * 0.3), at + Vector2(wx - r * 0.12, r * (0.9 - 0.15 * absf(float(k) - 1.5))), col, maxf(1.5, r * 0.16))
+			c.draw_rect(Rect2(at + Vector2(r * 0.7, -r * 0.6), Vector2(r * 0.5, r * 0.6)), col)
 		"hut":
 			c.draw_rect(Rect2(at + Vector2(-r * 0.7, -r * 0.1), Vector2(r * 1.4, r * 0.9)), col)
 			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r, -r * 0.1), at + Vector2(0, -r), at + Vector2(r, -r * 0.1)]), col)
@@ -4232,7 +4262,8 @@ func _draw_world_marks(c: CanvasItem) -> void:
 		if sp.x > -9000.0 and whole.has_point(sp):
 			var pl: float = 1.0 + 0.1 * sin(engine.time * 4.0)
 			c.draw_arc(sp, 20.0 * pl, 0.0, TAU, 24, Color(1.0, 0.85, 0.45, 0.9), 3.0, true)
-			var lab := tr("Pass to the %s") % tr(str(rg.name))
+			# var lab := tr("Pass to the %s") % tr(str(rg.name))
+			var lab := _pass_label(str(rg.name))
 			c.draw_string_outline(font, sp + Vector2(-130, -30), lab, HORIZONTAL_ALIGNMENT_CENTER, 260, 17, 6, Color(0.02, 0.04, 0.1, 0.85))
 			c.draw_string(font, sp + Vector2(-130, -30), lab, HORIZONTAL_ALIGNMENT_CENTER, 260, 17, Color(1.0, 0.9, 0.6))
 	for fs in engine.fish:
@@ -4782,6 +4813,30 @@ func _sea_loop(player: AudioStreamPlayer, sname: String, want_db, delta: float) 
 	player.volume_db = move_toward(player.volume_db, float(want_db), delta * 24.0)
 	return player
 
+## Polish 2026-12-29 (the Far Isles' Drowned Road): a wolf out on sand that the sea covers at the mean tide (a sand
+## bar) is told, once each tide, when the water turns and starts to come in under it.
+var _tide_was := 0.0
+var _tide_warned := false
+var _tide_watch_t := 0.0
+func _tide_watch(delta: float, h: Dictionary) -> void:
+	_tide_watch_t -= delta
+	if _tide_watch_t > 0.0:
+		return
+	_tide_watch_t = 1.0
+	var t = engine.terrain
+	if t == null or not ("tide_on" in t) or not bool(t.tide_on):
+		return
+	var now: float = t.tide
+	var rising: bool = now > _tide_was + 0.0004
+	if now < _tide_was - 0.0004:
+		_tide_warned = false
+	_tide_was = now
+	if rising and not _tide_warned and now > -0.8 and now < 0.1:
+		var w0: float = t.water0_at(h.p)
+		if w0 > 0.05 and w0 <= 0.25 and bool(t.tidal(h.p)) and float(t.water_at(h.p)) < 0.12:
+			_tide_warned = true
+			_show_banner(tr("The tide has turned. This sand will be under water soon."), 3.6)
+
 ## How loud the surf is at a spot, 0..1: full at the waterline and out on the water, gone about 250 m inland
 ## (and anywhere north of the shore). Tests read it.
 func sea_near(p: Vector2) -> float:
@@ -4793,6 +4848,7 @@ func sea_near(p: Vector2) -> float:
 ## The Saltwind Shore's sounds: the surf by the distance to the waterline, reeds and lapping water in the salt
 ## marsh, gulls crying while the flock is up, and a seal's bark when one is close. All at the "game" volume.
 func _update_sea_sound(delta: float, h: Dictionary) -> void:
+	_tide_watch(delta, h)
 	var extra = 0.0
 	var settings = get_node_or_null("/root/Settings")
 	if settings and settings.has_method("group_db"):

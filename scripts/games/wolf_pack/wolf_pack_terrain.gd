@@ -47,6 +47,19 @@ var shore_y0: int = 0                # its first row
 var shore_s := PackedFloat32Array()  # per shore cell: how far out to sea (> 0) or inland (< 0), in parts of the band's depth
 var sand := PackedFloat32Array()     # 0..1 sand lying here (beach, dunes, islands); empty on maps without a shore
 var salt := PackedFloat32Array()     # 0..1 salt marsh (the shore's wet heath)
+## The Far Isles (2026-12-29, owner: "make the map bigger"): `far_rows` more rows of open sea under the shore, with
+## islands. They carry on the shore's own arrays (shore_s, sand, _fresh run to the last row; the unit of shore_s
+## stays the SHORE's depth), so the tide, the swimming and the 3D sea work there as they do off the beach.
+var far_rows: int = 0
+var far_y0: int = 0                  # its first row (= shore_y0 + shore_rows)
+var rock := PackedFloat32Array()     # 0..1 bare rock (skerries, sea stacks); empty on maps without the Far Isles
+var heath := PackedFloat32Array()    # 0..1 the islands' own ground: 1 = heather moor, about 0.5 = short sea turf
+var isles: Array = []                # the Far Isles' islands: [{id, kind, c, r (world px), top}]
+const ISLE_KINDS := ["wood", "heath", "cliff", "rock", "sand", "stack"]
+var _far_kind := PackedByteArray()   # per far cell: 0 = open sea, else 1 + the index in ISLE_KINDS of its island
+var _isle_n := PackedFloat32Array()  # the islands as plain numbers, 7 each: c.x, c.y, r.x, r.y, sk, kind, top
+var _row_isles := PackedInt32Array() # while building: where in _isle_n the islands near the row being built start
+var _far_in := PackedFloat32Array()  # per far cell: how far in from the island's edge (0) to its middle (1)
 ## The tide (2026-12-29, owner: "add swimming animals and a tide"). The sea's bed and the beach are one slow slope
 ## through the shore line, and the sea's level rises and falls over it: `tide` -1 (low) .. 1 (high) moves the level
 ## by TIDE_H each way, which moves the water's edge about three cells (10 m) up or down the sand. The arrays stay as
@@ -87,7 +100,9 @@ static func recipe_for(map_d: Dictionary) -> Dictionary:
 	# 2026-12-28: every fraction in a recipe is of the land WITHOUT the shore ("base"), so a spot of the older lands
 	# comes back as exactly the number it was before the shore was added (x / old * old, not x / new * new: the
 	# last bits differed, and a lake edge or a fishing pool moved with them). The shore's own spots go past 1 in y.
-	var size := Vector2(float(map_d.w), float(map_d.h) - float(map_d.get("shore", 0.0)))
+	# var size := Vector2(float(map_d.w), float(map_d.h) - float(map_d.get("shore", 0.0)))
+	# 2026-12-29: nor the Far Isles ("far") under the shore.
+	var size := Vector2(float(map_d.w), float(map_d.h) - float(map_d.get("shore", 0.0)) - float(map_d.get("far", 0.0)))
 	var kn: Dictionary = KNOBS.get(str(map_d.get("type", "hills")), KNOBS.hills)
 	var r := RandomNumberGenerator.new()
 	r.seed = int(map_d.seed) * 977 + 31
@@ -203,6 +218,24 @@ static func recipe_for(map_d: Dictionary) -> Dictionary:
 			"hill": (hl.get("hill", []) as Array).map(func(q15): return (q15 as Vector2) / size)}
 		if (hl.get("creek", []) as Array).size() > 1:
 			rivers.append({"pts": (hl.creek as Array).map(func(q16): return (q16 as Vector2) / size), "w": 0.9, "fixed": true})
+	# The Far Isles (2026-12-29): `far` map px of open sea under the shore (only on a map that has a shore).
+	var far: float = float(map_d.get("far", 0.0))
+	if far > 0.0 and shore > 0.0:
+		var fl: Dictionary = map_d.get("far_land", {})
+		var f_isles: Array = []
+		for is1 in fl.get("isles", []):
+			f_isles.append({"id": str(is1.get("id", "")), "c": (is1.c as Vector2) / size, "r": (is1.r as Vector2) / size,
+				"top": float(is1.get("top", 0.0)), "kind": str(is1.get("kind", "rock"))})
+		var f_bars: Array = []
+		for br1 in fl.get("bars", []):
+			f_bars.append((br1 as Array).map(func(q17): return (q17 as Vector2) / size))
+		var f_trails: Array = []
+		for tr2 in fl.get("trails", []):
+			f_trails.append((tr2 as Array).map(func(q18): return (q18 as Vector2) / size))
+		var f_flat: Array = []
+		for fl1 in fl.get("flat", []):
+			f_flat.append({"c": (fl1.c as Vector2) / size, "lift": float(fl1.get("lift", 0.05))})
+		out["far"] = {"frac": far / size.y, "isles": f_isles, "bars": f_bars, "trails": f_trails, "flat": f_flat}
 	return out
 
 static func _auto_river(r: RandomNumberGenerator, size: Vector2, den: Vector2, lm: Vector2, w: float) -> Dictionary:
@@ -237,7 +270,8 @@ static var _cache := {}
 
 ## Built maps are kept (one per recipe seed, type and size): building one takes a moment.
 static func get_map(map_d: Dictionary):
-	var key := "%d_%s_%d_%d_%d_%d_%d_%d" % [int(map_d.seed), str(map_d.get("type", "")), int(map_d.w), int(map_d.h), int(map_d.get("north", 0.0)), int(map_d.get("east", 0.0)), int(map_d.get("south", 0.0)), int(map_d.get("shore", 0.0))]
+	# var key := "%d_%s_%d_%d_%d_%d_%d_%d" % [int(map_d.seed), str(map_d.get("type", "")), int(map_d.w), int(map_d.h), int(map_d.get("north", 0.0)), int(map_d.get("east", 0.0)), int(map_d.get("south", 0.0)), int(map_d.get("shore", 0.0))]
+	var key := "%d_%s_%d_%d_%d_%d_%d_%d_%d" % [int(map_d.seed), str(map_d.get("type", "")), int(map_d.w), int(map_d.h), int(map_d.get("north", 0.0)), int(map_d.get("east", 0.0)), int(map_d.get("south", 0.0)), int(map_d.get("shore", 0.0)), int(map_d.get("far", 0.0))]
 	if not _cache.has(key):
 		if _cache.size() > 6:
 			_cache.clear()
@@ -281,8 +315,33 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 	shore_rows = int(round(float(hrec.get("frac", 0.0)) * fs.y / CELL))
 	core_gw = gw - east_cols
 	# core_gh = gh - north_rows - south_rows
-	core_gh = gh - north_rows - south_rows - shore_rows
+	# core_gh = gh - north_rows - south_rows - shore_rows
+	var frec: Dictionary = recipe.get("far", {}) if shore_rows > 0 else {}
+	far_rows = int(round(float(frec.get("frac", 0.0)) * fs.y / CELL))
+	core_gh = gh - north_rows - south_rows - shore_rows - far_rows
 	shore_y0 = north_rows + core_gh + south_rows
+	far_y0 = shore_y0 + shore_rows
+	rock = PackedFloat32Array()
+	heath = PackedFloat32Array()
+	_far_kind = PackedByteArray()
+	_far_in = PackedFloat32Array()
+	isles = []
+	if far_rows > 0:
+		rock.resize(n)
+		rock.fill(0.0)
+		heath.resize(n)
+		heath.fill(0.0)
+		_far_kind.resize(far_rows * gw)
+		_far_kind.fill(0)
+		_far_in.resize(far_rows * gw)
+		_far_in.fill(0.0)
+		for is2 in frec.get("isles", []):
+			var ir: Vector2 = (is2.r as Vector2) * fs
+			isles.append({"id": str(is2.id), "kind": str(is2.kind), "ki": maxi(0, ISLE_KINDS.find(str(is2.kind))), "c": (is2.c as Vector2) * fs,
+				"r": ir, "top": float(is2.top), "sk": minf(ir.x, ir.y) / (float(shore_rows) * CELL)})
+		_isle_n = PackedFloat32Array()
+		for isl in isles:
+			_isle_n.append_array(PackedFloat32Array([(isl.c as Vector2).x, (isl.c as Vector2).y, (isl.r as Vector2).x, (isl.r as Vector2).y, float(isl.sk), float(isl.ki), float(isl.top)]))
 	shore_s = PackedFloat32Array()
 	sand = PackedFloat32Array()
 	salt = PackedFloat32Array()
@@ -324,9 +383,26 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 	var ridge_gap: float = float(ridge.get("gap", 0.5))
 	# 1. Raw height: noise over a tilt towards one corner (high country), a hill under Howl Point.
 	for y in gh:
+		if far_rows > 0 and y >= far_y0:
+			# which islands can reach this row at all (most rows: none, or one)
+			_row_isles.clear()
+			var py: float = float(y) * CELL
+			var m0 := 0
+			while m0 < _isle_n.size():
+				if absf((py - _isle_n[m0 + 1]) / _isle_n[m0 + 3]) < 2.2:
+					_row_isles.append(m0)
+				m0 += 7
 		for x in gw:
 			var i := y * gw + x
 			var p := Vector2(x, y) * CELL
+			if far_rows > 0 and y >= far_y0:
+				# The Far Isles: the shore's line carried on (all sea down here), and the islands. Nothing of the
+				# old land's shape reaches this far, so none of it is worked out.
+				var jf0 := (y - shore_y0) * gw + x
+				shore_s[jf0] = _coast(x, y, i, p, big, mid, bigs, hrec)
+				height[i] = clampf(_far_cell(jf0, (y - far_y0) * gw + x, i, p, big, mid, bigs, frec), 0.0, 2.2)
+				smooth[jf0] = height[i]
+				continue
 			var f := Vector2(float(x) / core_gw, float(y - north_rows) / core_hf)
 			var along: float = (f - Vector2(0.5, 0.5)).dot(tilt) + 0.5
 			var hv: float = big[i] * 0.62 + mid[i] * 0.16 + along * tilt_k + (0.5 - tilt_k * 0.5) * 0.4 - 0.12
@@ -393,6 +469,12 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 		if ht_pts.size() > 1:
 			_stamp_line(_wiggle(ht_pts, sd + 41 + hi2, 26.0 * K), 1.7, trail)
 		hi2 += 1
+	var fi2 := 0
+	for tr3 in frec.get("trails", []):
+		var ft_pts: Array = (tr3 as Array).map(func(q): return (q as Vector2) * fs)
+		if ft_pts.size() > 1:
+			_stamp_line(_wiggle(ft_pts, sd + 61 + fi2, 22.0 * K), 1.5, trail)
+		fi2 += 1
 	_mark_sheer()
 	# 3. Terraces: sharp ledges, soft ramps where the ramp noise is low or on the trail.
 	var cliff_k: float = float(kn.cliff)
@@ -418,8 +500,12 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 		lakes.append({"c": lc, "r": rr})
 		if lake_c == Vector2.ZERO:
 			lake_c = lc
-		for y in gh:
-			for x in gw:
+		# for y in gh:
+		#	for x in gw:
+		# 2026-12-29: only the cells a lake can reach (its edge wobbles by a quarter of its size at most, and its
+		# shore ends at 1.6): the same cells change as before, without walking the whole land once per lake.
+		for y in range(maxi(0, int(floor((lc.y - rr.y * 1.9) / CELL))), mini(gh, int(ceil((lc.y + rr.y * 1.9) / CELL)) + 1)):
+			for x in range(maxi(0, int(floor((lc.x - rr.x * 1.9) / CELL))), mini(gw, int(ceil((lc.x + rr.x * 1.9) / CELL)) + 1)):
 				var i := y * gw + x
 				var d := ((Vector2(x, y) * CELL - lc) / rr)
 				var edge: float = d.length() + (mid[i] - 0.5) * 0.5
@@ -443,6 +529,12 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 			var b_pts: Array = (br as Array).map(func(q): return (q as Vector2) * fs)
 			if b_pts.size() > 1:
 				_stamp_line(_wiggle(b_pts, sd + 47, 10.0 * K), 2.4, bar)
+		var fb := 0
+		for br2 in frec.get("bars", []):
+			var fb_pts: Array = (br2 as Array).map(func(q): return (q as Vector2) * fs)
+			if fb_pts.size() > 1:
+				_stamp_line(_wiggle(fb_pts, sd + 53 + fb, 14.0 * K), 2.6, bar)
+			fb += 1
 		for y in range(shore_y0, gh):
 			var tt := float(y - shore_y0 + 1) / float(shore_rows)
 			for x in gw:
@@ -454,6 +546,15 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 					if bar[i] > 0.25:
 						water[i] = minf(water[i], 0.2)
 					sand[i] = 1.0
+				elif y >= far_y0 and far_rows > 0:
+					# An island of the Far Isles: sand only round its edge (a cay is all sand, a stack has none).
+					var fkd: int = int(_far_kind[(y - far_y0) * gw + x]) - 1
+					var dry: float = 1.0 - clampf(water[i] * 4.0, 0.0, 1.0)
+					var ring: float = [smoothstep(-0.085, -0.04, s0), smoothstep(-0.085, -0.04, s0), smoothstep(-0.04, -0.012, s0),
+						0.12 + 0.5 * smoothstep(-0.012, 0.0, s0), 1.0, 0.25 * smoothstep(-0.012, 0.0, s0)][maxi(fkd, 0)]
+					sand[i] = ring * dry
+					rock[i] = [0.0, 0.0, 0.0, 0.85, 0.0, 1.0][maxi(fkd, 0)] * (1.0 - sand[i])
+					heath[i] = [0.4, 1.0, 0.55, 0.0, 0.0, 0.0][maxi(fkd, 0)] * (1.0 - sand[i]) * dry
 				else:
 					sand[i] = smoothstep(-0.34, -0.2, s0) * (1.0 - clampf(water[i] * 4.0, 0.0, 1.0))
 					salt[i] = smoothstep(0.03, 0.1, tt) * (1.0 - smoothstep(-0.34, -0.2, s0))
@@ -465,7 +566,8 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 	# as the water above it says (it was one flat shelf), so a falling sea uncovers it strip by strip and the sand
 	# bar comes up dry. What is not the sea's water in the shore's cells is kept apart for water_at().
 	if shore_rows > 0:
-		_fresh.resize(shore_rows * gw)
+		# _fresh.resize(shore_rows * gw)
+		_fresh.resize((gh - shore_y0) * gw)   # (2026-12-29: the Far Isles' rows too)
 		var top := gh
 		for y in range(shore_y0, gh):
 			for x in gw:
@@ -484,6 +586,9 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 	for y in gh:
 		for x in gw:
 			var i := y * gw + x
+			if far_rows > 0 and y >= far_y0 and _far_kind[(y - far_y0) * gw + x] == 0:
+				forest[i] = 0.0   # the open sea of the Far Isles
+				continue
 			var p := Vector2(x, y) * CELL
 			var fo := smoothstep(0.42 - 0.06 * minf(fk, 1.3), 0.62 - 0.04 * minf(fk, 1.3), woods[i]) * minf(1.0, fk + 0.2)
 			if ridge_x >= 0.0 and float(x) / core_gw < ridge_x - 0.02:
@@ -493,7 +598,20 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 			fo *= smoothstep(500.0, 900.0, p.distance_to(den))
 			fo *= smoothstep(900.0, 1700.0, p.distance_to(meadow)) * 0.85 + 0.15
 			fo *= smoothstep(350.0, 600.0, p.distance_to(lm))
-			if shore_rows > 0 and y >= shore_y0:
+			if far_rows > 0 and y >= far_y0:
+				# The Far Isles: pines in the lee on a wooded island, a few wind-bent ones on a heath, none elsewhere.
+				var fk2: int = int(_far_kind[(y - far_y0) * gw + x]) - 1
+				var fin: float = _far_in[(y - far_y0) * gw + x]
+				var keep: float = (1.0 - clampf(water[i] * 6.0, 0.0, 1.0)) * (1.0 - trail[i])
+				if fk2 == 0:
+					fo = smoothstep(0.36, 0.58, woods[i]) * smoothstep(0.2, 0.42, fin) * 0.85 * keep
+				elif fk2 == 1:
+					fo = smoothstep(0.5, 0.7, woods[i]) * smoothstep(0.3, 0.55, fin) * 0.3 * keep
+				else:
+					fo = 0.0
+				for q in frec.get("flat", []):
+					fo *= smoothstep(300.0 * K * 0.5, 560.0 * K * 0.5, p.distance_to((q.c as Vector2) * fs))
+			elif shore_rows > 0 and y >= shore_y0:
 				# The shore: none on the sand, pine and birch stands on the back of the dunes, clumps out in the marsh.
 				var s1: float = shore_s[(y - shore_y0) * gw + x]
 				fo *= 0.75 * smoothstep(-0.24, -0.36, s1) * (0.25 + 0.75 * smoothstep(0.42, 0.62, big[i]))
@@ -687,6 +805,77 @@ func _shore_height(edge: float, s: float, x: int, y: int, i: int, p: Vector2, bi
 	h = lerpf(h, 0.3, wall * gap)
 	return h
 
+## The Far Isles (2026-12-29): one cell of the open sea under the shore. Sets its place against the water's edge
+## (shore_s[j0], in the SHORE's unit so every rule of the beach holds: the nearest island's edge is 0, inland below,
+## out to sea above) and notes its island's kind and how far in it lies; returns its height. An island's edge is its
+## oval, bent by the noise; from the edge the ground rises as a beach and then by its kind.
+func _far_cell(j0: int, jf: int, i: int, p: Vector2, big: PackedFloat32Array, mid: PackedFloat32Array, bigs: PackedFloat32Array, frec: Dictionary) -> float:
+	var s: float = shore_s[j0]
+	var best: Dictionary = {}
+	var best_d := 0.0
+	# (the islands' numbers lie in one flat array, 7 each: asking twelve dictionaries per cell took 2 s)
+	for m in _row_isles:
+		var qx: float = (p.x - _isle_n[m]) / _isle_n[m + 2]
+		if absf(qx) < 2.2:
+			var qy: float = (p.y - _isle_n[m + 1]) / _isle_n[m + 3]
+			var ki0: int = int(_isle_n[m + 5])
+			var d: float = sqrt(qx * qx + qy * qy) + (mid[i] - 0.5) * (0.3 if ki0 < 3 else 0.2) + (big[i] - 0.5) * (0.22 if ki0 < 2 else 0.0)
+			var si: float = (d - 1.0) * _isle_n[m + 4]
+			if si < s:
+				s = si
+				best = isles[m / 7]
+				best_d = d
+	shore_s[j0] = s
+	var lvl := STEP
+	if s > 0.0 or best.is_empty():
+		return lvl - 0.02
+	var ki: int = int(best.ki)
+	var inl: float = clampf(1.0 - best_d, 0.0, 1.0)
+	_far_kind[jf] = ki + 1
+	_far_in[jf] = inl
+	var top: float = float(best.top)
+	var ridge: float = 1.0 - absf(bigs[i] * 2.0 - 1.0)
+	var beach: float = lvl + 0.0025 + clampf(-s, 0.0, 0.08) * 0.45
+	var body := 0.0
+	match ki:
+		0:   # wood: a long whaleback with knolls
+			body = top * pow(smoothstep(0.06, 0.7, inl), 1.15) * (0.5 + 0.5 * ridge) + (mid[i] - 0.5) * 0.06 * smoothstep(0.1, 0.3, inl)
+		1:   # heath: low and rolling
+			body = top * pow(smoothstep(0.05, 0.75, inl), 1.1) * (0.6 + 0.4 * ridge)
+		2:   # cliff: a table with steep sides
+			body = top * smoothstep(0.03, 0.22, inl) * (0.82 + 0.18 * ridge)
+		3:   # rock: a low shelf, rough
+			body = top * smoothstep(0.0, 0.5, inl) * (0.4 + 1.2 * ridge * mid[i])
+		4:   # sand: a cay
+			body = top * inl
+		5:   # stack: a tooth of rock, sheer from a narrow ledge up
+			body = top * smoothstep(0.04, 0.42, inl) * (0.85 + 0.3 * mid[i])
+			sheer[i] = smoothstep(0.1, 0.22, inl)
+	var h: float = beach + body
+	for fl in frec.get("flat", []):
+		var fc: Vector2 = (fl.c as Vector2) * base
+		h = lerpf(h, lvl + float(fl.lift), exp(-p.distance_squared_to(fc) / (300.0 * K * 300.0 * K)) * 0.9)
+	return h
+
+func rock_at(p: Vector2) -> float:
+	return sample(rock, p) if rock.size() == gw * gh else 0.0
+
+## The island of the Far Isles that p stands on ({} = none: the sea, or any other land).
+func isle_at(p: Vector2) -> Dictionary:
+	if far_rows <= 0 or p.y < float(far_y0) * CELL or coast_at(p) > 0.0:
+		return {}
+	var best: Dictionary = {}
+	var bd := 1e18
+	for isl in isles:
+		var d: float = ((p - (isl.c as Vector2)) / (isl.r as Vector2)).length()
+		if d < bd:
+			bd = d
+			best = isl
+	return best if bd < 1.6 else {}
+
+func heath_at(p: Vector2) -> float:
+	return sample(heath, p) if heath.size() == gw * gh else 0.0
+
 func sand_at(p: Vector2) -> float:
 	return sample(sand, p) if sand.size() == gw * gh else 0.0
 
@@ -706,7 +895,8 @@ func coast_soft(p: Vector2) -> float:
 	if shore_rows <= 0 or p.y < float(shore_y0) * CELL:
 		return -1.0
 	var fx := clampf(p.x / CELL, 0.0, gw - 1.001)
-	var fy := clampf(p.y / CELL - float(shore_y0), 0.0, float(shore_rows) - 1.001)
+	# var fy := clampf(p.y / CELL - float(shore_y0), 0.0, float(shore_rows) - 1.001)
+	var fy := clampf(p.y / CELL - float(shore_y0), 0.0, float(gh - shore_y0) - 1.001)
 	var x0 := int(fx)
 	var y0 := int(fy)
 	var i := y0 * gw + x0
@@ -748,7 +938,8 @@ func seaward(p: Vector2) -> Vector2:
 
 func _fresh_at(p: Vector2) -> float:
 	var fx := clampf(p.x / CELL, 0.0, gw - 1.001)
-	var fy := clampf(p.y / CELL - float(shore_y0), 0.0, float(shore_rows) - 1.001)
+	# var fy := clampf(p.y / CELL - float(shore_y0), 0.0, float(shore_rows) - 1.001)
+	var fy := clampf(p.y / CELL - float(shore_y0), 0.0, float(gh - shore_y0) - 1.001)
 	var x0 := int(fx)
 	var y0 := int(fy)
 	var i := y0 * gw + x0
@@ -783,7 +974,10 @@ func coast_image() -> Image:
 	# var img := Image.create(gw, gh, false, Image.FORMAT_RG8)
 	# b = how wet the sand is: 1 in the sea and at its edge, 0 from about 12 m up the beach (the dark band the
 	# last wave leaves).
-	var img := Image.create(gw, gh, false, Image.FORMAT_RGB8)
+	# var img := Image.create(gw, gh, false, Image.FORMAT_RGB8)
+	# 2026-12-29 (the Far Isles): a = bare rock (skerries and sea stacks).
+	var has_rock: bool = rock.size() == gw * gh
+	var img := Image.create(gw, gh, false, Image.FORMAT_RGBA8)
 	for y in range(shore_y0 - 2, gh):
 		for x in gw:
 			var i := y * gw + x
@@ -791,7 +985,10 @@ func coast_image() -> Image:
 			var wet := 0.0
 			if y >= shore_y0:
 				wet = smoothstep(-0.03, -0.004, shore_s[(y - shore_y0) * gw + x])
-			img.set_pixel(x, y, Color(sand[i], salt[i], wet))
+			# img.set_pixel(x, y, Color(sand[i], salt[i], wet))
+			# img.set_pixel(x, y, Color(sand[i], salt[i], wet, rock[i] if has_rock else 0.0))
+			# (the Far Isles have no salt marsh: from their first row on, g = heath)
+			img.set_pixel(x, y, Color(sand[i], heath[i] if (has_rock and y >= far_y0) else salt[i], wet, rock[i] if has_rock else 0.0))
 	return img
 
 func _noise(sd: int, freq: float, octaves: int) -> PackedFloat32Array:
@@ -1090,4 +1287,10 @@ func map_color(p: Vector2) -> Color:
 	c = c.lerp(Color(0.5, 0.38, 0.22), trail_at(p) * 0.8)
 	if slope_at(p) > CLIFF_SLOPE * 1.2:
 		c = Color(0.42, 0.42, 0.4)
+	var rk0: float = rock_at(p)   # the Far Isles' skerries and stacks: grey rock
+	if rk0 > 0.0:
+		c = c.lerp(Color(0.47, 0.46, 0.44), rk0)
+	var ht0: float = heath_at(p)  # their heather moor and sea turf
+	if ht0 > 0.0:
+		c = c.lerp(Color(0.4, 0.31, 0.33) if ht0 > 0.75 else Color(0.33, 0.43, 0.22), minf(ht0 * 1.4, 0.75) * (1.0 - forest_at(p)))
 	return c * (0.7 + 0.5 * minf(h, 1.15))
