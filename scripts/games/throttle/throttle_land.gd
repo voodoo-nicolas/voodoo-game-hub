@@ -315,21 +315,22 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable
 varying vec3 at;
 void vertex() { at = VERTEX; VERTEX.y += 0.05 * sin(TIME * 2.0 + VERTEX.x * 0.8 + VERTEX.z * 0.6); }
 void fragment() {
-	// UV.x = 0 at one bank, 1 at the other; UV.y = metres down the stream
-	vec2 q = mix(at.xz * 0.11, vec2(UV.x * 1.6, UV.y * 0.09), step(0.01, flow));
-	float a = texture(detail, q + vec2(0.0, -TIME * 0.13 * flow) + vec2(TIME * 0.008)).g;
-	float b = texture(detail, q * 2.3 + vec2(0.31, -TIME * 0.21 * flow) - vec2(TIME * 0.011)).b;
+	// UV.x = 0 at one bank, 1 at the other; UV.y = metres down the stream; COLOR.g = half its width / 40; COLOR.r = how steeply it falls
+	float run = step(0.01, flow);
+	float x = (UV.x - 0.5) * 80.0 * COLOR.g;
+	float t = TIME * flow;
+	// everything in a river is drawn out along the current and travels with it at 3 to 5 metres a second
+	vec2 q = mix(at.xz * 0.11 + vec2(TIME * 0.008), vec2(x * 0.16, UV.y * 0.028 - t * 0.085), run);
+	float a = texture(detail, q).g;
+	float b = texture(detail, mix(q * 2.3 + vec2(0.31) - vec2(TIME * 0.011), vec2(x * 0.34 + 0.31 + a * 0.1, UV.y * 0.05 - t * 0.2), run)).b;
 	float w = a * 0.6 + b * 0.4;
+	float fine = texture(detail, mix(at.xz * 0.5 + vec2(a * 0.3, TIME * 0.02), vec2(x * 1.0 + a * 0.35, UV.y * 0.06 - t * 0.27), run)).g;
 	vec3 view = normalize(CAMERA_POSITION_WORLD - at);
 	float fres = pow(1.0 - clamp(view.y, 0.0, 1.0), 3.0);
 	float bank = min(UV.x, 1.0 - UV.x);
-	float edge = 1.0 - smoothstep(0.0, 0.10 + 0.08 * w, bank);
-	float fine = texture(detail, vec2(UV.x * 7.0, UV.y * 0.30 - TIME * 0.42 * flow) + vec2(a * 0.5, 0.0)).g;
-	float streak = smoothstep(0.58, 0.72, w) * smoothstep(0.50, 0.66, fine) * COLOR.r * 0.6;
-	vec3 col = mix(deep, shallow, clamp(w * 0.8 + (fine - 0.5) * 0.4 + edge * 0.5, 0.0, 1.0));      // 0.7 striped it like a zebra
-	col = mix(col, sky_col, 0.12 + 0.5 * fres);
-	float foam = clamp(edge * smoothstep(0.35, 0.6, w) * step(0.01, flow) + streak, 0.0, 1.0);
+	float deepk = mix(1.0, smoothstep(0.0, 4.0, bank * 80.0 * COLOR.g), run);
 	float soft = 1.0;
+	float rim = 0.0;
 #ifdef SOFT
 	// how much water lies before the ground behind this dot: thin at the shore, where it clears, laps and foams
 	float dz = textureLod(depth_tex, SCREEN_UV, 0.0).r;
@@ -341,13 +342,21 @@ void fragment() {
 	float gap = max((VERTEX.z - behind.z / behind.w) * (0.35 + 0.65 * clamp(view.y, 0.0, 1.0)), 0.0);
 	float lap = 0.5 + 0.5 * sin(TIME * 1.7 + at.x * 0.9 + at.z * 0.7 + a * 6.0);
 	soft = smoothstep(0.0, 0.10 + 0.05 * lap, gap);
-	float rim = (1.0 - smoothstep(0.10, 0.34 + 0.22 * lap, gap)) * smoothstep(0.30, 0.62, w + 0.25 * lap);
-	foam = clamp(foam + 0.85 * rim, 0.0, 1.0);
-	col = mix(col, shallow * 1.12, 0.6 * (1.0 - smoothstep(0.0, 1.1, gap)));
+	rim = (1.0 - smoothstep(0.08, 0.26 + 0.16 * lap, gap)) * smoothstep(0.35, 0.62, w + 0.25 * lap);
+	deepk = smoothstep(0.0, 1.3, gap);
 #endif
+	// clear over the stones at the bank, dark in the channel; the moving light in it is faint, never stripes
+	vec3 col = mix(shallow, deep, 0.2 + 0.8 * deepk);
+	col = mix(col, shallow, clamp((w - 0.45) * 0.7 + (fine - 0.5) * 0.3, 0.0, 0.4));
+	col *= 0.78 + 0.44 * a;
+	col = mix(col, sky_col, 0.14 + 0.55 * fres);
+	// threads of foam riding the current, white water where it falls, a thin line where it meets the land
+	float thread = smoothstep(0.69, 0.80, fine) * smoothstep(0.50, 0.68, w);
+	float foam = clamp(run * thread * (0.15 + 0.85 * COLOR.r) * 0.65 + 0.8 * rim, 0.0, 1.0);
 	float glint = smoothstep(0.64, 0.72, fine) * smoothstep(0.50, 0.60, b) * (0.12 + 0.55 * fres);      // the sun in it
 	ALBEDO = mix(col + glint, vec3(0.93, 0.97, 1.0), foam) * light;
-	ALPHA = clamp(clear_ + 0.25 * fres + 0.4 * foam, 0.0, 1.0) * COLOR.a * soft * mix(1.0, smoothstep(0.0, 0.035, bank), step(0.01, flow));      // no hard edge where the ribbon ends on the bank
+	float body = mix(clear_, mix(0.42, 0.9, deepk), run);
+	ALPHA = clamp(body + 0.25 * fres + 0.45 * foam, 0.0, 1.0) * COLOR.a * soft * mix(1.0, smoothstep(0.0, 0.03, bank), run);      // no hard edge where the ribbon ends on the bank
 	ROUGHNESS = 0.16; SPECULAR = 0.6;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	// the ripples break the mirrored sun into glitter
@@ -452,7 +461,7 @@ func _materials() -> void:
 		m.set_shader_parameter("kind", int(p.kind))
 		m.set_shader_parameter("glow", float(p.glow))
 		m.set_shader_parameter("groom", 1.0 if tr.theme == "arena" else 0.0)
-		m.set_shader_parameter("litter", {"jungle": 1.0, "forest": 0.6}.get(str(tr.theme), 0.0))
+		m.set_shader_parameter("litter", {"jungle": 1.0, "forest": 0.6, "wild": 0.75}.get(str(tr.theme), 0.0))
 		m.set_shader_parameter("fog_col", p.fog)
 		m.set_shader_parameter("fog_far", (p.fog as Color).lerp(p.sky, 0.6).lerp(p.hz, 0.25))
 		m.set_shader_parameter("fog_d", float(p.fog_d))
@@ -681,6 +690,14 @@ func _streams() -> void:
 		var td: Vector2 = tr.dir[i]
 		var cross: float = {"stream": 13.6, "lava": 4.6, "river": 23.0, "gorge": 6.4}[f.kind]
 		var arms: Array = []
+		if f.kind in ["stream", "river"]:
+			# it comes down one side, crosses, and runs on down the other: the side it pushes the bikes to
+			var down_arm := 1 if float(f.get("flow", 1.0)) >= 0.0 else 0
+			for ai in 2:
+				arms.append(_arm(i, c, rt * [-1.0, 1.0][ai], cross, float(f.level), ai == down_arm))
+			streams.append({"arms": arms, "hot": false, "i": i, "dir": td, "flow": float(f.get("flow", 1.0))})
+			_valley(arms)
+			continue
 		for s in [-1.0, 1.0]:
 			var pts: Array[Vector3] = []
 			var wid := PackedFloat32Array()
@@ -728,6 +745,86 @@ func _streams() -> void:
 						hs[j] = minf(hs[j], lerpf(bed, hs[j], t)) if hs[j] > bed else lerpf(bed, hs[j], t)
 						# wet where the ground lies at the water's own height, not across the whole width of the bed
 						damp[j] = maxf(damp[j], (1.0 - smoothstep(-0.15, 1.25, hs[j] - p.y)) * (1.0 - smoothstep(half + 1.0, half + 7.0, e)))
+
+## One half of a river, from the trail outwards. With the current it runs downhill for as long as there is land, or
+## into the lake; against it, it climbs the valley it came down. It never turns back to the trail.
+func _arm(i: int, c: Vector3, out: Vector2, cross: float, level: float, down: bool) -> Array:
+	var pts: Array[Vector3] = []
+	var wid := PackedFloat32Array()
+	var lim := float(tr.lim[i])
+	var slim := maxf(cross * 0.62, 6.5)
+	var q := Vector2(c.x, c.z)
+	var head := out
+	var m := 0.0
+	while m < 232.0:
+		pts.append(Vector3(q.x, level, q.y))
+		wid.append(lerpf(cross, slim, smoothstep(lim, lim + 30.0, m)))
+		if m > lim + 6.0:
+			var best := head
+			var cost := 1e9
+			for turn in [0.0, -0.12, 0.12, -0.26, 0.26]:
+				var h2: Vector2 = head.rotated(turn)
+				if h2.dot(out) < 0.25:
+					continue
+				var a2 := q + h2 * 18.0
+				var v := absf(turn) * 9.0
+				if inside(a2.x, a2.y, 8.0):
+					var g2 := height(a2.x, a2.y)
+					v += (g2 - level) if down else absf(g2 - (level + 2.0))
+					v += maxf(float(tr.limit) + 24.0 - away(a2.x, a2.y), 0.0) * 3.0
+				if v < cost:
+					cost = v
+					best = h2
+			head = best
+		q += head * 4.0
+		m += 4.0
+		if m > lim + 6.0:
+			if not inside(q.x, q.y, 16.0):
+				break
+			if m > 26.0 and away(q.x, q.y) < float(tr.limit) + 7.0:      # another stretch of the trail: it goes to ground here
+				break
+			var g := height(q.x, q.y) - 0.9
+			if down:
+				level -= clampf((level - g) * 0.3, 0.03, 0.5)
+			else:
+				level += clampf((g - level) * 0.3, 0.03, 0.5)
+			if sea > -900.0 and level <= sea:
+				level = sea
+				if down and m > lim + 30.0:      # it has reached the lake
+					pts.append(Vector3(q.x, level, q.y))
+					wid.append(slim)
+					break
+	for pass_i in 3:                              # bends, not corners
+		for k in range(2, pts.size() - 1):
+			var mid := (pts[k - 1] + pts[k + 1]) * 0.5
+			pts[k] = Vector3(lerpf(pts[k].x, mid.x, 0.6), pts[k].y, lerpf(pts[k].z, mid.z, 0.6))
+	return [pts, wid]
+
+## The valley a river lies in: the land comes down to it from both sides however the hills ran before, so the water
+## never climbs a slope nor hangs over a hollow. Each spot of ground follows the nearest point of the river.
+func _valley(arms: Array) -> void:
+	var near := {}
+	for arm in arms:
+		for k in arm[0].size():
+			var p: Vector3 = arm[0][k]
+			var half: float = arm[1][k]
+			var r := half + 30.0
+			for gz in range(maxi(int((p.z - r - z0) / cell), 0), mini(int((p.z + r - z0) / cell) + 2, nz)):
+				for gx in range(maxi(int((p.x - r - x0) / cell), 0), mini(int((p.x + r - x0) / cell) + 2, nx)):
+					var e := Vector2(x0 + gx * cell - p.x, z0 + gz * cell - p.z).length()
+					var j := gz * nx + gx
+					if e < r and (not near.has(j) or e < float(near[j].x)):
+						near[j] = Vector3(e, p.y, half)
+	for j in near:
+		if far[j] < float(tr.limit) - 1.0:
+			continue
+		var e: float = near[j].x
+		var y: float = near[j].y
+		var half: float = near[j].z
+		var bed := y - 1.5 + 1.9 * smoothstep(half * 0.55, half + 3.0, e)
+		var wide := lerpf(13.0, 30.0, smoothstep(float(tr.limit) + 2.0, float(tr.limit) + 24.0, far[j]))      # beside the trail only the bed itself
+		hs[j] = lerpf(bed, hs[j], smoothstep(half + 2.0, half + wide, e))
+		damp[j] = maxf(damp[j], (1.0 - smoothstep(-0.15, 1.25, hs[j] - y)) * (1.0 - smoothstep(half + 1.0, half + 7.0, e)))
 
 ## Which way the country's surface looks.
 func facing(x: float, z: float) -> Vector3:
@@ -943,21 +1040,28 @@ func _waters() -> void:
 			line.append([st.arms[0][0][k], st.arms[0][1][k]])
 		for k in st.arms[1][0].size():
 			line.append([st.arms[1][0][k], st.arms[1][1][k]])
+		var run := 0.0
 		for k in line.size():
+			if k > 0:
+				run += (line[k][0] as Vector3).distance_to(line[k - 1][0])
 			var a: Vector3 = line[maxi(k - 1, 0)][0]
 			var b: Vector3 = line[mini(k + 1, line.size() - 1)][0]
 			var f := Vector2(b.x - a.x, b.z - a.z).normalized()
 			var sd := Vector2(-f.y, f.x)
 			var c: Vector3 = line[k][0]
-			var half: float = float(line[k][1]) + (1.6 if st.hot else 0.6)
+			var half: float = float(line[k][1]) + (1.6 if st.hot else 2.0)
 			var end := minf(k, line.size() - 1 - k)
-			var fast := clampf(absf(b.y - a.y) / 3.0, 0.0, 1.0)
+			var fast := clampf(absf(b.y - a.y) / (3.0 if st.hot else 1.7), 0.0, 1.0)
 			for u in [0.0, 0.33, 0.67, 1.0]:
 				var q := Vector2(c.x, c.z) + sd * (float(u) * 2.0 - 1.0) * half
 				v.append(Vector3(q.x, c.y - (0.5 if end == 0 else 0.0), q.y))
 				nn.append(Vector3.UP)
-				uv.append(Vector2(u, (k if float(st.flow) >= 0.0 else line.size() - k) * 4.0))      # it runs the way it pushes the bikes
-				cc.append(Color(0.25 + 0.75 * fast, 0, 0, 0.0 if end == 0 else 1.0))
+				if st.hot:
+					uv.append(Vector2(u, (k if float(st.flow) >= 0.0 else line.size() - k) * 4.0))
+					cc.append(Color(0.25 + 0.75 * fast, 0, 0, 0.0 if end == 0 else 1.0))
+				else:
+					uv.append(Vector2(u, run if float(st.flow) >= 0.0 else -run))      # it runs the way it pushes the bikes
+					cc.append(Color(fast, half / 40.0, 0, clampf(end / 3.0, 0.0, 1.0)))
 		for k in line.size() - 1:
 			for u in 3:
 				var j := k * 4 + int(u)

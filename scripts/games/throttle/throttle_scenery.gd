@@ -209,13 +209,25 @@ func _wild() -> void:
 	_grow(_trees(Color("e0b23a"), Color("e2ddd2"), 8.0, true), 1, 150, 1.2, 50.0, 0.8, 1.3, 0.7)
 	_grow(_shrubs(Color("a8402a"), 1.1), 1, 220, 0.2, 26.0, 0.5, 1.4, 1.0)
 	_grow(_shrubs(Color("b98a30"), 1.2), 1, 160, 0.2, 26.0, 0.5, 1.3, 1.0)
-	_grow(_ferns(Color("b8823a"), 0.75), 1, 260, 0.0, 14.0, 0.6, 1.3, 0.9)
+	_grow(_ferns(Color("b8823a"), 0.75), 2, 520, 0.0, 18.0, 0.6, 1.4, 0.9)
+	# under the big trees: young firs and larches, heather in purple and rust drifts, brown caps at the trail's edge
+	_grow(_firs(Color("2f6a44"), bark, 3.0, 1.1), 2, 300, 0.8, 34.0, 0.6, 1.4, 0.9)
+	_grow(_firs(Color("e0a836"), bark, 2.8, 1.1), 2, 220, 0.8, 34.0, 0.6, 1.4, 0.9)
+	for k in 3:
+		var bloom: Color = [Color("a868c8"), Color("c8503a"), Color("8a4ab0")][k]
+		w._place(Plants.grass(71 + k, 0.45, 1.6, [14, 22, 30][w.quality], Color("8a7a3c").darkened(dim), bloom.darkened(dim)), null, _spots(200, -1.0, 20.0, 0.8, 1.6, 0.9, {"sink": 0.02}), w._leaf_mat)
+	var cap: SurfaceTool = w.new_st()
+	for q in [[0.0, 0.0, 1.0], [0.28, 0.1, 0.7], [-0.2, 0.24, 0.55]]:
+		var big: float = q[2]
+		w.cyl(cap, w.at(q[0], -0.05, q[1]), 0.06 * big, 0.05 * big, 0.3 * big, Color("e8dcc0").darkened(dim), 6)
+		w.ball(cap, Transform3D(Basis.from_scale(Vector3(1, 0.5, 1)), Vector3(q[0], 0.26 * big, q[1])), 0.2 * big, Color("8a4a26").darkened(dim), 9, 5)
+	w._place(cap, null, _spots(140, -1.2, 9.0, 0.55, 1.1, 0.8, {"sink": 0.0}))
 	_meadow(4200, 0.5, Color("b0984a"), [Color("e8d9a0")])
 	_stones(3, 2.4, 460, 0.3, 60.0, 0.25, 2.6, 2.4)
 	_stones(2, 6.5, 80, 4.0, 80.0, 0.6, 1.7, 2.4, 1.1)
 	_stones(2, 0.5, 700, -1.6, 5.0, 0.4, 1.6, 2.4, 0.6)
-	_put(["TreeStump", "WoodLog"], 0.9, 100, 0.5, 24.0, 0.8, 1.4, 0.7)
-	_put(["CommonTree_Dead_2"], 6.5, 40, 1.4, 50.0, 0.7, 1.3, 0.8)
+	_put(["TreeStump", "WoodLog"], 0.9, 180, 0.5, 26.0, 0.8, 1.5, 0.7)
+	_put(["CommonTree_Dead_2"], 6.5, 90, 1.4, 60.0, 0.7, 1.4, 0.8)
 	_arches("wood")
 	_cabin(0.52, Color("6a4830"), Color("4a4f45"), false)
 
