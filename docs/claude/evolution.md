@@ -126,6 +126,7 @@ LIVE as pack v36 (2026-12-29). Not hand-played, not phone-tested.
 - Pictures: `python tools/shot_evolution.py <out_dir> [classic|voodoo] [script] [body plan]` (hidden desktop, no sound, throwaway saves) runs `tools/shot_evolution_zoo.gd`: every species twice (`zoo_*.png`) and the game at 4 / 15 / 60 / 120 / 240 m with the time per frame.
 
 ## Mission pictures and depth notes (owner 2026-12-29: "mark the deep sea missions so the players know where the species lives" + "add some silhouette or something ... for all missions")
+LIVE as pack v40 (2026-12-29). Not hand-played, not phone-tested.
 - Every row of the mission list has a 40 px picture. `engine.mission_rows()` gives each row `pic` (`engine.mission_pic`): `species` = the animal itself (as since 2026-12-19), `boss` = the boss at rest (`BossArt.draw` with a still state made in `_draw_mission_pic`), or a sign drawn by `evolution_icons.gd` `mission()` (`MISSION_SIGNS`: move, mystery, pearl, surface, dive, grow, tail, eye, feast).
 - A mission for a species with `deep` or `shallow` gets a second line under its text ("Deep water: below 150 m" in blue, "Shallow water: above 120 m" in yellow) and a small arrow down / up on its picture. Rows carry `deep` / `shallow` in metres.
 - A new mission kind needs a case in `mission_pic` (else it shows the feast sign); tested in `tools/test_evolution_deep.gd` part 9.
