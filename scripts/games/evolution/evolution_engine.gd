@@ -2395,7 +2395,32 @@ func _met(id: String) -> void:
 			else:
 				_add_mission({"kind": "species", "species": id, "target": 1, "text": "Catch: %s", "args": [sp.name], "reward": "dna"})
 
-## Fields for the HUD: each mission as {text, args, frac (0..1, shown as a bar), done, kind}.
+## Which picture a mission gets beside its line: "species" (the animal itself), "boss" (the boss itself) or the
+## name of a drawn sign in evolution_icons.gd `mission`.
+func mission_pic(m: Dictionary) -> String:
+	match str(m.kind):
+		"species":
+			return "species"
+		"rare":
+			return "species" if m.has("icon") else "mystery"
+		"boss":
+			return "boss"
+		"jolts":
+			return "move"
+		"pearls":
+			return "pearl"
+		"surface":
+			return "surface"
+		"depth":
+			return "dive"
+		"mass":
+			return "grow"
+		"value":
+			return "tail" if str(m.get("reward", "")) == "tail" else ("eye" if str(m.get("reward", "")) == "eye" else "feast")
+	return "feast"
+
+## Fields for the HUD: each mission as {text, args, frac (0..1, shown as a bar), done, kind, pic}; a mission for
+## one kind of animal also has `species`, and `deep` / `shallow` (metres) when that kind lives only there.
 func mission_rows() -> Array:
 	var out: Array = []
 	for m in missions:
@@ -2407,6 +2432,16 @@ func mission_rows() -> Array:
 		var row := {"text": m.text, "args": m.args, "frac": frac, "done": m.done, "kind": m.kind}
 		if m.kind == "species" or m.has("icon"):
 			row["species"] = str(m.get("icon", m.get("species", "")))    # the game draws a small picture of it (owner 2026-12-19)
+			# owner 2026-12-29: "mark the deep sea missions so the players know where the species lives"
+			var msp := Data.species_of(str(row.species))
+			if msp.has("deep"):
+				row["deep"] = float(msp.deep)
+			elif msp.has("shallow"):
+				row["shallow"] = float(msp.shallow)
+		# every mission gets a picture (owner 2026-12-29): the game picks it by `pic` (evolution_icons.gd `mission`)
+		row["pic"] = mission_pic(m)
+		if m.kind == "boss":
+			row["boss"] = str(m.get("species", ""))
 		if m.has("until") and not m.done:
 			row["left"] = clampf((float(m.until) - time) / maxf(float(m.get("span", 1.0)), 0.001), 0.0, 1.0)   # a hunt's clock
 		out.append(row)

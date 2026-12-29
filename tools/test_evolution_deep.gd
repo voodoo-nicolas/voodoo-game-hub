@@ -196,5 +196,29 @@ func _init() -> void:
 				check(deep_picks * 4 >= picks, "size %d at 300 m: deep-only species are %d of %d" % [lv, deep_picks, picks])
 			else:
 				check(deep_picks == 0, "size %d meets deep-only species at 14 m" % lv)
+	# 9. missions: every one has a picture, and one for a deep (or shallow) species says where it lives
+	var mm = Ev.new()
+	mm.reset(9)
+	mm.missions.clear()
+	mm._add_mission({"kind": "species", "species": "vampiresquid", "target": 1, "text": "Eat a %s", "args": ["Vampire squid"], "reward": "dna"})
+	mm._add_mission({"kind": "species", "species": "clownfish", "target": 1, "text": "Eat a %s", "args": ["Clownfish"], "reward": "dna"})
+	mm._add_mission({"kind": "species", "species": "guppy", "target": 1, "text": "Eat a %s", "args": ["Guppy"], "reward": "dna"})
+	for k in [["jolts", "move"], ["pearls", "pearl"], ["surface", "surface"], ["depth", "dive"], ["mass", "grow"], ["rare", "mystery"], ["boss", "boss"]]:
+		mm._add_mission({"kind": k[0], "species": "snapjaw" if k[0] == "boss" else "", "target": 99, "text": "x", "reward": "dna"})
+	mm._add_mission({"kind": "value", "target": 99, "text": "Evolve", "reward": "tail"})
+	mm._add_mission({"kind": "value", "target": 99, "text": "Evolve further", "reward": "eye"})
+	mm._add_mission({"kind": "value", "target": 99, "text": "Keep hunting", "reward": "dna"})
+	mm._add_mission({"kind": "rare", "target": 1, "text": "Catch a Golden spore", "reward": "dna", "icon": "gold"})
+	var rows: Array = mm.mission_rows()
+	check(is_equal_approx(float(rows[0].get("deep", 0.0)), float(Data.species_of("vampiresquid").deep)), "a vampire squid mission says how deep it lives")
+	check(rows[1].has("shallow") and not rows[1].has("deep"), "a clownfish mission says it lives near the surface")
+	check(not rows[2].has("deep") and not rows[2].has("shallow"), "a guppy mission has no depth note")
+	var want := ["species", "species", "species", "move", "pearl", "surface", "dive", "grow", "mystery", "boss", "tail", "eye", "feast", "species"]
+	var Icons = load("res://scripts/games/evolution/evolution_icons.gd")
+	for i in rows.size():
+		check(str(rows[i].get("pic", "")) == want[i], "mission %d has the picture '%s' (%s)" % [i, want[i], rows[i].get("pic", "")])
+		var pc: String = rows[i].pic
+		check(pc == "species" or pc == "boss" or Icons.MISSION_SIGNS.has(pc), "the picture '%s' is one the game can draw" % pc)
+	check(rows[9].get("boss", "") == "snapjaw", "a boss mission names its boss")
 	print("FAILS: %d" % fails)
 	quit(1 if fails else 0)
