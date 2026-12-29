@@ -125,6 +125,14 @@ LIVE as pack v36 (2026-12-29). Not hand-played, not phone-tested.
 - **Water**: the top ~25 m are bright sunlit water (`_sunlit()`, shader uniform `sunlit`; `_water_col()` and `SEA_SHADER` use the same curve `exp(-m / 22) * 0.85`), light shafts 0.15 (were 0.10), a sun glow and running glints on the surface line (`_draw_surface`).
 - Pictures: `python tools/shot_evolution.py <out_dir> [classic|voodoo] [script] [body plan]` (hidden desktop, no sound, throwaway saves) runs `tools/shot_evolution_zoo.gd`: every species twice (`zoo_*.png`) and the game at 4 / 15 / 60 / 120 / 240 m with the time per frame.
 
+## Round 3 of looks, more plants, tuning (owner 2026-12-29: "do the graphics improvement again", "add in more plantlife, those look great")
+- Plants (`evolution_backdrop.gd`): more strands from the surface (fill 0.55 -> 0.78), every third one ribbon grass (four flat blades, no leaves); lily pads on the waterline with roots and some flowers (`_draw_pads`); plants adrift in open water (`_draw_drift`, layer bit 16): weed clumps with berries, leaf rosettes, torn fronds, thinning out from 60 m to 200 m, and below 200 m a few glow-weeds with a light at each tip. A fuzzy moss ball was tried and dropped: it looked like a poisonous spiky spore. Plants are scenery only, no rules.
+- In front of the creatures (`Backdrop.draw_front`, layer bit 32, called at the end of `_draw_field`): a few big faint out-of-focus bubbles that slide past faster than the world, and sun specks that wink in the top 45 m (Classic skin).
+- A soft shadow under every animal (`Art.draw_creature`, Classic skin, not the giants, fades out in the deep).
+- `Backdrop.layers` is 63 now; `TIME_LAYERS=1` in the picture tool times bits 16 and 32 too (all within the noise on the dev PC).
+- Tuning the same day: gut worm slow-down `appetite_slow` 0.5 -> 0.65 (texts say "a third slower"); Suction feed `suction_pull` 260 -> 340 and reach 380 -> 430; rare creatures `rare_chance` 0.012 -> 0.009 and they flee at `rare_speed` 0.9 of their old speed.
+- Not done: the sea shader, the player's own look and the menus were not touched in this round.
+
 ## Mission pictures and depth notes (owner 2026-12-29: "mark the deep sea missions so the players know where the species lives" + "add some silhouette or something ... for all missions")
 LIVE as pack v40 (2026-12-29). Not hand-played, not phone-tested.
 - Every row of the mission list has a 40 px picture. `engine.mission_rows()` gives each row `pic` (`engine.mission_pic`): `species` = the animal itself (as since 2026-12-19), `boss` = the boss at rest (`BossArt.draw` with a still state made in `_draw_mission_pic`), or a sign drawn by `evolution_icons.gd` `mission()` (`MISSION_SIGNS`: move, mystery, pearl, surface, dive, grow, tail, eye, feast).

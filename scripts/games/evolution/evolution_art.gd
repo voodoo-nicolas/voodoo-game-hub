@@ -216,6 +216,10 @@ static func draw_creature(ci: CanvasItem, c: Vector2, r: float, sp: Dictionary, 
 	# 2026-12-29: no two of a kind look the same: each has its own shade and build (poisonous and rare ones keep
 	# nearly their exact colour, it is how you tell them)
 	col = _own_col(col, sd, 0.3 if (sp.role == "toxic" or sp.role == "rare") else 1.0)
+	# round 3 (2026-12-29): a soft shadow under every animal, a little down and to the side, so it stands off the
+	# water behind it (not in the dark deep, not the giants, not the small pictures in menus)
+	if not voodoo and deep < 0.7 and r > 7.0 and r < 110.0 and ANIMAL_SHAPES.has(shape):
+		soft(ci, c + Vector2(r * 0.16, r * 0.38), Vector2(r * 1.3, r * 1.0), Color(0.0, 0.01, 0.04, 0.3 * (1.0 - deep / 0.7)))
 	ci.draw_set_transform(c, heading, Vector2.ONE)
 	if deep > 0.05 and not voodoo and r > 5.0 and r < 110.0:      # (not the giants: a see-through patch that big costs the GPU)
 		soft(ci, Vector2.ZERO, Vector2(r, r) * 2.2, Color(col.lightened(0.35), 0.18 * deep))

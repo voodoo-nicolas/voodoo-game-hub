@@ -2135,6 +2135,9 @@ func _draw_field() -> void:
 			Art.disc(field, c, pr * 1.15, Color(BG, 0.55))
 			Art.arc(field, c, pr * 1.3, 0.0, TAU, 24, Color(1, 1, 1, 0.3), 2.0, true)
 	Art.deep = 0.0         # (the menus draw creatures too: they are never in the deep)
+	# round 3 (2026-12-29): big soft bubbles and sun specks pass in front of everything, faintly
+	if engine.has_bars():
+		Backdrop.draw_front(field, s, engine.player.pos, zoom, pulse, float(EvEngine.TUNING.units_per_m), voodoo)
 
 func _update_overlay(s: Vector2) -> void:
 	var blur: float = Data.BLUR[engine.clarity()]
