@@ -1,4 +1,4 @@
-# Red Mist (id `red_mist`, Action; 3D world since pack v12, 2026-12-29)
+# Red Mist (id `red_mist`, Action; 3D world since pack v12, light and effects v13, both 2026-12-29)
 
 A sniper in a hide above six valleys: 30 contracts (5 per place, `PER_PLACE`; progress is keyed by contract index, so
 never reorder), Survival, Daily, Armory. The rules run flat and unseen; a 3D world is drawn from them.
