@@ -15,8 +15,9 @@ the stuff around you starts being destroyed... until somebody dies", store laid 
 | `sniper_shot_data.gd` | lists: 8 women, 6 rifles, 6 pieces of gear (5 levels), 6 outfits, the crate's chances (`CRATE`), 4 places, 12 rivals of the Ladder, quick duel numbers |
 | `sniper_shot_engine.gd` | the rules, pure logic: cover (bricks, crates, barrels), `fire()`, turns, the computer's `best_hide` / `best_aim`, `state()` / `restore()` |
 | `sniper_shot_world.gd` | 3D: both shores, cover, rubble, laser, coins, cameras (`cam_hide`, `cam_scope`, `cam_bullet`, `cam_hit`, `cam_face`) |
+| `sniper_shot_land.gd` | the land and its shaders: sky with sun and clouds, water, shaped shores, far islands / peaks / buttes / city, stone, flat shadows, the black tube round the scope; `join()` puts still meshes that share a material into one |
 | `sniper_shot_woman.gd` | one sniper: body, painted outfit, hair, worn items, rifle, poses, `ArmIK` (both hands on the rifle); shop outfits, gear that shows, the stumble (`hit(head, push)`, `reeling()`) |
-| `sniper_shot_scenery.gd` | what makes a place alive, no rules: clouds, grass in the wind, bushes, pebbles, dust / pollen / snow in the air, birds (bats in Skull mode), butterflies, fireflies, a crab, a hare, tumbleweed, fish, rooftop clutter and neon; `scare` sends the animals off on a shot |
+| `sniper_shot_scenery.gd` | what makes a place alive, no rules: grass in the wind, bushes, pebbles, dust / pollen / snow in the air, birds (bats in Skull mode), butterflies, fireflies, a crab, a hare, tumbleweed, fish, rooftop clutter and neon; `scare` sends the animals off on a shot |
 | `sniper_shot_game.gd` | turn flow (`phase`: banner, shoot, hide, fly, after, over), controls, computer's nerves, `Hud`, `ResultCard`, saving, online |
 | `sniper_shot_carousel.gd` | menus and Shop on `menu_carousel.gd` (map: `games/sniper_shot/MENU_MAP.md`); `Show` = the live 3D picture |
 | `sniper_shot_progress.gd` | coins, what is owned, Ladder, daily crate (`user://sniper_shot_progress.json`, CloudSave) |
@@ -58,8 +59,17 @@ A phone gone for 25 s loses. Coins on the ground and gear are off.
   the real scene, win rate per rival), `tools/test_sniper_shot_online.gd` (two scenes, one duel).
 - `tools/shot_sniper_shot.gd` opens any screen or moment (`review_*` in the game script); `tools/shot_sniper_shot_women.gd` the line-up.
 - A plugged-in gamepad steers test windows too: the `SDL_*` variables in the test helper switch it off.
-- Weak Intel graphics (`World.weak`): no real shadows, a soft disc under each woman, 3D drawn at 0.6.
+- Two quality levels (2026-12-29). Weak Intel graphics (`World.weak`): sun worked out per corner (`CHEAP_HEAD` in the land
+  file), flat shadows laid on the ground by `FLAT_SHADOW`, 3D drawn at about `WEAK_PIXELS` pixels and sharpened with FSR.
+  Everything else: lit normally with real shadows and glow. `HUB_FULL_3D=1` shows the second level on a weak PC: look at
+  both after a change.
+- Anything that moves or is freed later needs the meta `keep`, or `Land.join` melts it into the scenery.
+- Textures need `mipmaps/generate=true` in their `.import`; the import cache only notices a changed picture, not a changed
+  setting, so save the picture again too. `tools/sniper_shot_art.py` takes about five minutes (it paints at double size).
 
 ## Status
 Pack v1 LIVE 2026-12-24, free for everyone (owner). Loads on apps from 0.49.2 (checked by mounting the pack on that
 version's code). Not hand-played, not phone-tested when published. The hub tile and preview need the next app release.
+Graphics pass 2026-12-29 (owner: "fix the graphics"), next pack: new sky, water, shores, mountains, canyon and city,
+stone walls, shadows on every device, slimmer women with real shoes and sharper clothes, texture mipmaps. Same speed on the
+owner's Intel UHD 600 as before (31-47 fps at 1280x720). Not hand-played, not phone-tested.

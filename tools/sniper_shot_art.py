@@ -15,10 +15,11 @@ the game's shader lays over that skin. Costumes, never less than a short dress c
     python tools/sniper_shot_art.py [D:/dev/3d]             -> games/sniper_shot/models/
     python tools/sniper_shot_art.py [D:/dev/3d] --vanity    only the skins and the vanity outfits
 """
-import json, shutil, struct, sys
+import json, struct, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
+from scipy import ndimage as nd
 
 ROOT = Path(__file__).resolve().parent.parent
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -26,7 +27,8 @@ LIB = Path(ARGS[0] if ARGS else "D:/dev/3d")
 OUT = ROOT / "games/sniper_shot/models"
 BASE = LIB / "quaternius/universalbasecharacters/Base Characters"
 HAIR = LIB / "quaternius/universalbasecharacters/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)"
-N = 1024
+SS = 2             # painted at double size and shrunk, so hems and stripes have smooth edges (2026-12-29)
+N = 1024 * SS
 
 def accessor(j, blob, i):
     a = j["accessors"][i]; v = j["bufferViews"][a["bufferView"]]
@@ -41,6 +43,28 @@ def accessor(j, blob, i):
         return np.frombuffer(raw[idx].tobytes(), t).reshape(-1, n)
     return np.frombuffer(blob, t, count=a["count"] * n, offset=off).reshape(-1, n)
 
+def shod(p, n):
+    """The library's woman is barefoot: her toes become the rounded toe of a shoe with a flat sole (rest pose, metres)."""
+    p, n = p.copy(), n.copy()
+    k = np.nonzero((p[:, 1] < .08) & (p[:, 2] > 0) & (np.abs(p[:, 0]) < .25))[0]
+    side = np.sign(p[k, 0]); x, y, z = np.abs(p[k, 0]), p[k, 1], p[k, 2]
+    mid = lambda z: .1245 - .022 * np.clip((z - .05) / .09, 0, 1)      # a foot bends inwards towards the big toe
+    half, high, long, e = .058, .036, .094, 2.4
+    d = np.stack([(x - mid(z)) / half, (y - .012) / high, np.maximum(z - .05, 0) / long], 1)
+    r = np.maximum((np.abs(d) ** e).sum(1) ** (1 / e), .05)
+    z2 = np.where(z > .05, .05 + (z - .05) / r, z)
+    q = np.stack([mid(z2) + (x - mid(z)) / r, .012 + (y - .012) / r, z2], 1)
+    g = np.sign(d) * np.abs(d) ** (e - 1) / np.array([half, high, long])
+    flat = q[:, 1] < -.006
+    q[flat, 1] = -.006; g[flat] = (0, -1, 0)
+    g /= np.maximum(np.linalg.norm(g, axis=1), 1e-6)[:, None]
+    t = np.clip((z - .005) / .05, 0, 1); t = (t * t * (3 - 2 * t))[:, None]
+    q[:, 0] *= side; g[:, 0] *= side
+    p[k] += (q - p[k]) * t
+    m = n[k] * (1 - t) + g * t
+    n[k] = m / np.maximum(np.linalg.norm(m, axis=1), 1e-6)[:, None]
+    return p, n
+
 # ------------------------------------------------------------------ the body as pictures
 def bake():
     p = BASE / "Godot - UE/Superhero_Female_FullBody.gltf"
@@ -52,6 +76,7 @@ def bake():
     jo, we = accessor(j, blob, at["JOINTS_0"]), accessor(j, blob, at["WEIGHTS_0"]).astype(float)
     if we.max() > 1.5: we /= we.max()
     names = [j["nodes"][i]["name"] for i in j["skins"][0]["joints"]]
+    pos, nrm = shod(pos, nrm)
     tri = accessor(j, blob, m["indices"]).reshape(-1, 3).astype(int)
     def group(*starts):
         ok = np.array([any(n.startswith(s) for s in starts) for n in names])
@@ -73,19 +98,25 @@ def bake():
         k = (u >= -0.02) & (v >= -0.02) & (u + v <= 1.02)
         if k.any():
             img[ys[k], xs[k]] = d[0] + u[k][:, None] * (d[1] - d[0]) + v[k][:, None] * (d[2] - d[0]); done[ys[k], xs[k]] = True
-    for _ in range(10):     # grow the islands so no seam shows
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            r = np.roll(done, (dy, dx), (0, 1)); k = r & ~done
-            img[k] = np.roll(img, (dy, dx), (0, 1))[k]; done |= k
+    done = grow(img, done, 10 * SS)      # grow the islands so no seam shows
     f = {"x": img[..., 0], "y": img[..., 1], "z": img[..., 2], "nx": img[..., 3], "ny": img[..., 4], "nz": img[..., 5]}
     for i, k in enumerate(chans): f[k] = img[..., 6 + i]
     f["ax"] = np.abs(f["x"]); f["done"] = done
     return f
 
+def grow(img, have, by):
+    """Spreads the known texels outwards, in place: each empty one within reach takes its nearest neighbour."""
+    d, (iy, ix) = nd.distance_transform_edt(~have, return_indices=True)
+    k = (d > 0) & (d <= by)
+    img[k] = img[iy[k], ix[k]]
+    return have | k
+
+def small(im): return im.resize((N // SS, N // SS), Image.BOX)
+
 def col(h): return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], float)
 
 def noise(seed, cell):
-    r = np.random.default_rng(seed); n = N // cell + 2
+    r = np.random.default_rng(seed); n = N // (cell * SS) + 2
     return np.asarray(Image.fromarray((r.random((n, n)) * 255).astype("u1")).resize((N, N), Image.BICUBIC), float) / 255
 
 class Look:
@@ -118,10 +149,9 @@ class Look:
         self.t[m] = np.maximum(self.t[m], thick)
         self.m |= m
         if edge:
-            im = Image.fromarray((m * 255).astype("u1"))
-            hem = m & (np.asarray(im.filter(ImageFilter.MinFilter(7))) < 128) & self.f["done"]
+            hem = m & ~nd.minimum_filter(m, 6 * SS + 1) & self.f["done"]
             # only true hems: an island's border next to empty texture is a seam, not an edge
-            near_skin = np.asarray(Image.fromarray(((self.f["done"] & ~m) * 255).astype("u1")).filter(ImageFilter.MaxFilter(7))) > 128
+            near_skin = nd.maximum_filter(self.f["done"] & ~m, 6 * SS + 1)
             self.c[hem & near_skin] *= .62
         return self
     def line(self, mask, h, thick=None):
@@ -203,25 +233,23 @@ class Look:
         s = self.f
         return self.torso & (s["nz"] > .15) & (s["z"] > 0) & (s["ax"] < half) & (s["y"] > lo) & (s["y"] < hi)
     def save_skin(self, name):
-        Image.fromarray(self.c.clip(0, 255).astype("u1")).save(OUT / f"tex/{name}_skin.webp", quality=84, method=6)
+        small(Image.fromarray(self.c.clip(0, 255).astype("u1"))).save(OUT / f"tex/{name}_skin.webp", quality=84, method=6)
         print("  ", name, "skin")
     def save_over(self, name):
         """Only the clothes, see-through everywhere else."""
         m = self.m
         rgb = self.c.clip(0, 255).astype("u1").copy()
-        grown, have = rgb.copy(), m.copy()
-        for _ in range(8):      # cloth colour a few texels past its edge, so no skin-coloured rim shows when it is filtered
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                r = np.roll(have, (dy, dx), (0, 1)); k = r & ~have
-                grown[k] = np.roll(grown, (dy, dx), (0, 1))[k]; have |= k
+        grown = rgb.copy()
+        have = grow(grown, m, 8 * SS)      # cloth colour a few texels past its edge, so no skin-coloured rim shows when it is filtered
         grown[~have] = grown[m].mean(0).astype("u1")
-        a = Image.fromarray((m * 255).astype("u1")).filter(ImageFilter.GaussianBlur(.6))
-        Image.fromarray(np.dstack([grown, np.asarray(a)])).save(OUT / f"tex/o_{name}.webp", quality=88, method=6, exact=True)
+        a = Image.fromarray((m * 255).astype("u1")).filter(ImageFilter.GaussianBlur(.6 * SS))
+        rgba = np.dstack([np.asarray(small(Image.fromarray(grown))), np.asarray(small(a))])
+        Image.fromarray(rgba).save(OUT / f"tex/o_{name}.webp", quality=88, method=6, exact=True)
         t = Image.fromarray((self.t / .02 * 255).clip(0, 255).astype("u1")).filter(ImageFilter.GaussianBlur(1.2)).resize((512, 512), Image.LANCZOS)
         t.save(OUT / f"tex/o_{name}_t.png", optimize=True)
         print("  ", name, "outfit")
     def save(self, name):
-        Image.fromarray(self.c.clip(0, 255).astype("u1")).save(OUT / f"tex/{name}.webp", quality=88, method=6)
+        small(Image.fromarray(self.c.clip(0, 255).astype("u1"))).save(OUT / f"tex/{name}.webp", quality=88, method=6)
         t = Image.fromarray((self.t / .02 * 255).clip(0, 255).astype("u1")).filter(ImageFilter.GaussianBlur(1.2)).resize((512, 512), Image.LANCZOS)
         t.save(OUT / f"tex/{name}_t.png", optimize=True)
         print("  ", name)
@@ -270,8 +298,7 @@ def vanity(f):
     o.line(o.torso & (s["z"] > 0) & (np.abs(s["x"] - .072) < .017) & (np.abs(s["y"] - 1.235) < .021), gold, .009)
     o.belt("0e0f14", gold, y=1.045, w=.021).boots("0e0f14", .40).gloves("0e0f14", .62).save_over("officer")
     # angel: a short white dress edged with gold, gold sandals and armbands
-    o = L().top("fbf7ea", 1.37, .0, hem=.78, thick=.006, fold=.14).trim(gold, 1.37).hem(gold, .78).belt(gold, "fff2c0", y=1.058, w=.013)
-    o.line(o.leg & (s["y"] < .024), gold)
+    o = L().shoes("e2bd52", "fbf7ea", .06).top("fbf7ea", 1.37, .0, hem=.78, thick=.006, fold=.14).trim(gold, 1.37).hem(gold, .78).belt(gold, "fff2c0", y=1.058, w=.013)
     for y in (.085, .145, .205, .265):
         o.line(o.leg & (np.abs(s["y"] - y) < .007), gold, .004)
     o.line(o.arm & (np.abs(s["ax"] - .36) < .013), gold, .005).line(o.arm & (np.abs(s["ax"] - .64) < .011), gold, .005).save_over("angel")
@@ -281,11 +308,53 @@ def vanity(f):
     o.cloth(o.leg & (s["y"] < .60), black, .009, fold=.10).line(o.leg & (s["y"] > .575) & (s["y"] < .60), "a5121c", .011).line(o.leg & (s["y"] < .022), "a5121c")
     o.gloves(black, .44).cuff("a5121c", .455, .012).save_over("devil")
 
+def slimmer(j, blob):
+    """The library's body is a bulky superhero. Hers is trimmer: upper arms, forearms, neck, waist, jaw, thighs and
+    calves drawn in towards their own bones (rest pose, metres). Everything worn sits where it sat."""
+    blob = bytearray(blob)
+    names = [j["nodes"][i]["name"] for i in j["skins"][0]["joints"]]
+    bind = accessor(j, bytes(blob), j["skins"][0]["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1).astype(float)
+    at = {n: np.linalg.inv(bind[i])[:3, 3] for i, n in enumerate(names)}
+    ease = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
+    for m in j["meshes"]:
+        if m["name"] != "Superhero_Female": continue
+        for pr in m["primitives"]:
+            a = pr["attributes"]
+            p = accessor(j, bytes(blob), a["POSITION"]).astype(float).copy()
+            jo, we = accessor(j, bytes(blob), a["JOINTS_0"]), accessor(j, bytes(blob), a["WEIGHTS_0"]).astype(float)
+            if we.max() > 1.5: we = we / we.max()
+            w = lambda n: (we * (jo == names.index(n))).sum(1)
+            move = np.zeros_like(p)
+            for s in ("l", "r"):
+                for bone, end, k in (("upperarm_", "lowerarm_", .15), ("lowerarm_", "hand_", .11), ("thigh_", "calf_", .05), ("calf_", "foot_", .06)):
+                    o, d = at[bone + s], at[end + s] - at[bone + s]
+                    d = d / np.linalg.norm(d)
+                    axis = o + ((p - o) @ d)[:, None] * d
+                    move += (axis - p) * (w(bone + s) * k)[:, None]
+            shoe, nn = shod(p, accessor(j, bytes(blob), a["NORMAL"]).astype(float))
+            q = shoe + move
+            y = p[:, 1]
+            body = 1 - np.clip(sum(w(b + s) for b in ("upperarm_", "lowerarm_", "hand_") for s in "lr"), 0, 1)
+            waist = ease(y, 1.00, 1.11) * (1 - ease(y, 1.13, 1.25)) * body * (np.abs(p[:, 0]) < .22)
+            q[:, 0] *= 1 - .075 * waist
+            neck = ease(y, 1.45, 1.50) * (1 - ease(y, 1.54, 1.58)) * body * (np.abs(p[:, 0]) < .09)
+            q[:, 0] *= 1 - .09 * neck
+            head = w("Head")
+            jaw = head * (1 - ease(y, 1.555, 1.635)) * ease(p[:, 2], -.03, .04)
+            q[:, 0] *= 1 - .15 * jaw
+            for key, rows in (("NORMAL", nn), ("POSITION", q)):
+                acc = j["accessors"][a[key]]; v = j["bufferViews"][acc["bufferView"]]
+                off = v.get("byteOffset", 0) + acc.get("byteOffset", 0); st = v.get("byteStride", 0) or 12
+                for i, row in enumerate(rows.astype("<f4")): blob[off + i * st:off + i * st + 12] = row.tobytes()
+            acc["min"], acc["max"] = q.min(0).tolist(), q.max(0).tolist()
+    return bytes(blob)
+
 def models():
     p = BASE / "Godot - UE/Superhero_Female_FullBody.gltf"
     for src, name in [(p, "body")] + [(HAIR / f"{h}.gltf", h.lower()) for h in ("Hair_Long", "Hair_SimpleParted", "Hair_BuzzedFemale")]:
         j = json.loads(src.read_text(encoding="utf-8"))
-        shutil.copy(src.parent / j["buffers"][0]["uri"].replace("%20", " "), OUT / f"{name}.bin")
+        blob = (src.parent / j["buffers"][0]["uri"].replace("%20", " ")).read_bytes()
+        (OUT / f"{name}.bin").write_bytes(slimmer(j, blob) if name == "body" else blob)
         j["buffers"][0]["uri"] = f"{name}.bin"
         for m in j["meshes"]:
             for pr in m["primitives"]:
@@ -304,4 +373,4 @@ if __name__ == "__main__":
     if "--vanity" in sys.argv:
         vanity(bake())
     else:
-        models(); outfits(bake()); vanity(bake())
+        models(); f = bake(); outfits(f); vanity(f)

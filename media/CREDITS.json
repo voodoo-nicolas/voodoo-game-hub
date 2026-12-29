@@ -13107,7 +13107,7 @@
    "proof": "media/licenses/models/quaternius_CC0.txt",
    "date": "2026-12-24",
    "url": "https://quaternius.com/packs/universalbasecharacters.html",
-   "processed_by": "unchanged"
+   "processed_by": "tools/sniper_shot_art.py (arms, neck, waist, jaw and legs trimmed)"
   },
   {
    "file": "games/sniper_shot/models/hair_long.gltf",
@@ -13209,8 +13209,19 @@
    "processed_by": "unchanged"
   },
   {
+   "file": "games/sniper_shot/models/decor/Bush_Leaves.glb",
+   "what": "Deadly Divas: leafy bush",
+   "source": "Ultimate Stylized Nature (owner's copy D:/dev/3d/quaternius/ultimatestylizednature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_ultimatestylizednature_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatestylizednature.html",
+   "date": "2026-12-29",
+   "processed_by": "unchanged"
+  },
+  {
    "file": "games/sniper_shot/models/world/",
-   "what": "Sniper Shot: ground, brick, crate, barrel and window textures",
+   "what": "Sniper Shot: ground, stone, wave, brick, crate, barrel and window textures",
    "source": "drawn by code",
    "author": "Viral",
    "licence": "owner-proprietary",

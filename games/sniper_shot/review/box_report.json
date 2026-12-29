@@ -1,6 +1,6 @@
 {
- "hash": "46a940c26852fd85",
- "date": "2026-12-25",
+ "hash": "5058fb843a729dc3",
+ "date": "2026-12-29",
  "screens": [
   {
    "id": "landing",
@@ -32,9 +32,10 @@
   },
   {
    "id": "win",
-   "boxes": 1,
+   "boxes": 2,
    "names": [
-    "REMATCH (Button)"
+    "REMATCH (Button)",
+    "@PanelContainer@1240 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -79,7 +80,7 @@
    "boxes": 2,
    "names": [
     "REMATCH (Button)",
-    "@PanelContainer@995 (PanelContainer)"
+    "@PanelContainer@1227 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -121,9 +122,10 @@
   },
   {
    "id": "win",
-   "boxes": 1,
+   "boxes": 2,
    "names": [
-    "REMATCH (Button)"
+    "REMATCH (Button)",
+    "@PanelContainer@1222 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },

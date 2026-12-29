@@ -246,7 +246,15 @@ static func setup_view(v: SubViewport) -> void:
 	if World.is_weak(gpu):
 		v.msaa_3d = Viewport.MSAA_DISABLED
 		v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
-		v.scaling_3d_scale = 0.6
+		v.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR      # sharpens while it enlarges
+		v.fsr_sharpness = 0.3
+		_fit_scale(v)
+		v.size_changed.connect(_fit_scale.bind(v))
+
+## A weak chip draws at most WEAK_PIXELS of 3D a frame, never less than 60% of the window's width.
+const WEAK_PIXELS := 560000.0
+static func _fit_scale(v: SubViewport) -> void:
+	v.scaling_3d_scale = clampf(sqrt(WEAK_PIXELS / maxf(1.0, float(v.size.x) * v.size.y)), 0.6, 1.0)
 
 func _draw_pause() -> void:
 	var c := pause_btn.size / 2.0
@@ -475,6 +483,8 @@ func _live(dt: float, calm: bool) -> void:
 		_h = lerpf(_h, want, minf(1.0, dt * 9.0)) if sees else WIDE_H
 		world.women[0].visible = false
 		world.cam_scope(0, a, _h)
+		var glass := minf(size.x * 0.485, size.y * 0.40)      # the same circle as Hud._scope()
+		world.tube(Vector2(glass / size.x, glass / size.y) * 2.0 if scope_k() > 0.9 else Vector2.ZERO)
 	else:
 		world.women[0].visible = true
 		if not calm or phase == "banner":
@@ -1360,7 +1370,7 @@ class Hud extends Control:
 		if game.phase in ["shoot", "hide"] and not bool(game.prefs.taught) and e.round_no == 1 and big_t <= 0.0:
 			var mine: String = tr("Move the mouse to aim. Click to fire, right-click to zoom.") if game._held else tr("Drag to aim. FIRE when you see her.")
 			var t: String = mine if e.turn == 0 else tr("The red line is her aim. Move, and stay behind something.")
-			_text(Vector2(s.x * 0.05, s.y * 0.215), t, int(30 * u), Color(1, 1, 1, 0.95), s.x * 0.9)
+			_text(Vector2(s.x * 0.05, maxf(s.y * 0.215, maxf(124.0 * u, 100.0 + 22.0 * u) + 100.0 * u)), t, int(30 * u), Color(1, 1, 1, 0.95), s.x * 0.9)
 
 	func _top(s: Vector2, u: float, e) -> void:
 		var w := minf(s.x * 0.5 - 70.0, 420.0)

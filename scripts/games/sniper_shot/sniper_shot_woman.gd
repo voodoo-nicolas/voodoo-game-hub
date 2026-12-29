@@ -15,13 +15,14 @@ const CLIPS := {"idle": ["Idle_Loop", 1.0], "run": ["Jog_Fwd_Loop", 1.0], "crouc
 	"prone": ["Swim_Fwd_Loop", 0.0], "crawl": ["Swim_Fwd_Loop", 0.9], "aim": ["Idle_Loop", 0.6], "crouch_aim": ["Crouch_Idle_Loop", 0.6],
 	"cheer": ["Idle_Loop", 1.3], "dead": ["Death01", 1.0], "stand_proud": ["Idle_FoldArms_Loop", 1.0]}
 const CLOTH_SHADER := "shader_type spatial;
-render_mode cull_disabled, specular_disabled;
+render_mode cull_disabled;
 uniform sampler2D tex : source_color, filter_linear_mipmap;
 uniform sampler2D thick : filter_linear;
 uniform sampler2D over : source_color, filter_linear_mipmap;
 uniform float dressed = 0.0;
 uniform vec4 tint : source_color = vec4(1.0);
-uniform float rim = 0.25;
+uniform float rim = 0.38;
+uniform vec4 sky : source_color = vec4(0.75, 0.82, 1.0, 1.0);
 uniform float flash = 0.0;
 void vertex() { VERTEX += NORMAL * textureLod(thick, UV, 0.0).r * 0.02; }
 void fragment() {
@@ -29,9 +30,14 @@ void fragment() {
 	vec4 o = texture(over, UV);
 	c = mix(c, o.rgb, o.a * dressed) * tint.rgb;
 	ALBEDO = c;
-	ROUGHNESS = 0.8;
+	// skin has a soft sheen, cloth hardly any, leather and rubber (boots, gloves, belts: thick) a tighter one
+	float th = texture(thick, UV).r;
+	ROUGHNESS = th < 0.03 ? 0.52 : mix(0.86, 0.46, smoothstep(0.42, 0.60, th));
+	SPECULAR = th < 0.03 ? 0.30 : mix(0.12, 0.42, smoothstep(0.42, 0.60, th));
+	c *= 0.90 + 0.10 * clamp(NORMAL.y * 0.5 + 0.7, 0.0, 1.0);
+	ALBEDO = c;
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = c * f * rim + c * flash * 0.5 + vec3(1.0, 0.12, 0.05) * flash * smoothstep(0.0, 0.35, f) * 1.2;
+	EMISSION = mix(c, sky.rgb, 0.35) * f * rim + c * flash * 0.5 + vec3(1.0, 0.12, 0.05) * flash * smoothstep(0.0, 0.35, f) * 1.2;
 }"
 
 var look := {}
@@ -124,6 +130,12 @@ func build(p_look: Dictionary, p_rifle: Dictionary) -> void:
 	ik.woman = self
 	skel.add_child(ik)
 	pose("idle")
+
+## Weak chips have no real shadows: this material lays her own shape on the ground (null = off).
+func lay_shadow(m: Material) -> void:
+	for mi in _meshes(skel) + _meshes(gun):
+		var big: Vector3 = mi.get_aabb().size * mi.scale
+		mi.material_overlay = m if maxf(big.x, maxf(big.y, big.z)) > 0.16 else null
 
 func set_rifle(r: Dictionary) -> void:
 	rifle = r
@@ -319,7 +331,7 @@ func _wear(w: String) -> void:
 			_put(h, _cyl(0.108, 0.082, 0.12), c, Vector3(0, 1.785, -0.01), Vector3(0.95, 1, 1.12), Vector3(-5, 0, 0))
 			_put(h, _cyl(0.111, 0.107, 0.022), _mat(Color("2a1a10")), Vector3(0, 1.745, -0.008), Vector3(0.95, 1, 1.12), Vector3(-5, 0, 0))
 		"bandana":
-			_put(h, _ring(0.094, 0.112), _mat(Color("d8342a"), 0.9), Vector3(0, 1.71, -0.012), Vector3(0.93, 2.2, 1.07), Vector3(-10, 0, 0))
+			_put(h, _ring(0.084, 0.1), _mat(Color("d8342a"), 0.9), Vector3(0, 1.71, -0.012), Vector3(0.93, 2.2, 1.1), Vector3(-10, 0, 0))
 			for s in [-1.0, 1.0]:
 				_put(h, _box(Vector3(0.03, 0.09, 0.006)), _mat(Color("d8342a"), 0.9), Vector3(s * 0.022, 1.665, -0.135), Vector3.ONE, Vector3(18, 0, s * 18.0))
 		"visor":

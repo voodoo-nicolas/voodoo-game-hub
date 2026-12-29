@@ -8,6 +8,7 @@ const Eng = preload("res://scripts/games/sniper_shot/sniper_shot_engine.gd")
 const Data = preload("res://scripts/games/sniper_shot/sniper_shot_data.gd")
 const Woman = preload("res://scripts/games/sniper_shot/sniper_shot_woman.gd")
 const Scenery = preload("res://scripts/games/sniper_shot/sniper_shot_scenery.gd")
+const Land = preload("res://scripts/games/sniper_shot/sniper_shot_land.gd")
 const DIR := "res://games/sniper_shot/models/"
 const GAP := 26.0
 const STEP_Z := 1.0              # the firing step, behind the hider's line
@@ -15,58 +16,21 @@ const STEP_H := 0.9
 var steps := [null, null]        # the two firing steps; a hider's own is put away so it never hides her
 const CHUNKS := 260
 
-## sky top / middle / low, sun colour, sun direction (degrees), ambient, fog, ground, cliff, brick tones, water (a, b)
+## sky top / middle / low, cloud lit / dark, how clear the sky is (higher = fewer clouds), sun colour, sun direction
+## (degrees), ambient, ground (dust), soil: the two tones of the ground, rock: the two tones of its sides, brick
+## tones, water (deep, light), far land (three tones, how thick the air is, the most it hides)
 const LOOKS := {
-	"cove": {"sky": ["2f5f9e", "f29a6b", "ffe0a0"], "sun": "ffd9a0", "dir": [-24, 58], "amb": "b9a6c4", "ground": "e6c88f", "cliff": "a8794c", "brick": ["d9a05c", "c98a4a", "e6b877"], "water": ["1a8fa0", "7be0d0"], "stars": 0.0},
-	"canyon": {"sky": ["3f86c8", "a9d2e6", "f6e2bd"], "sun": "fff0d0", "dir": [-48, -40], "amb": "b8b6c8", "ground": "cf7d4c", "cliff": "a8502f", "brick": ["e0c199", "cfa97c", "ecd6b4"], "water": ["8a4a2c", "c98455"], "stars": 0.0},
-	"glacier": {"sky": ["2a4a86", "8fb8e0", "eaf4fa"], "sun": "fff6e6", "dir": [-34, 36], "amb": "a8bede", "ground": "f1f6fb", "cliff": "8db4d4", "brick": ["7fa6c8", "6a91b6", "9cc0dc"], "water": ["12496e", "4aa0c4"], "stars": 0.0},
-	"rooftop": {"sky": ["0b0c24", "2c1c56", "c04a8c"], "sun": "a9b8ff", "dir": [-42, 30], "amb": "6c62a8", "ground": "4d4a66", "cliff": "2a2840", "brick": ["8a4a52", "74404c", "a05c60"], "water": ["0a0a1c", "2a1c4c"], "stars": 1.0},
+	"cove": {"sky": ["2a5a9e", "e8906c", "ffd99a"], "cloud": ["fff0d2", "b0627a"], "cover": 0.44, "sun": "ffd6a0", "dir": [-24, 58], "amb": "a9a2c8", "ground": "e6c88f",
+		"soil": ["f0d6a4", "7d9040"], "rock": ["c79a62", "a8794c"], "brick": ["d8b48a", "b98a62", "ecd2a8"], "water": ["056080", "30c4c0"], "mirror": 0.36, "far": ["2f6238", "6f9040", "8a6a52", 0.0027, 0.52], "stars": 0.0},
+	"canyon": {"sky": ["2f74c0", "9fcbe6", "f3dfbb"], "cloud": ["ffffff", "a9b4cc"], "cover": 0.50, "sun": "fff0d0", "dir": [-48, -40], "amb": "a9b4d4", "ground": "cf7d4c",
+		"soil": ["d2814e", "b4602f"], "rock": ["9c4526", "d98d58"], "brick": ["e4c79e", "cba578", "f0dcba"], "water": ["2a6a5c", "7fae8c"], "far": ["a34a28", "dc9060", "c98a58", 0.0040, 0.66], "stars": 0.0},
+	"glacier": {"sky": ["1f529c", "74a8dc", "cfe4f5"], "cloud": ["ffffff", "93acce"], "cover": 0.46, "sun": "fff2dc", "dir": [-32, 62], "amb": "93b2e4", "ground": "f1f6fb",
+		"soil": ["f4f8fc", "b9d2ea"], "rock": ["2f7fb4", "bfe4f4"], "brick": ["86aac8", "6d92b4", "a6c6de"], "water": ["0a3f60", "2f8fb0"], "far": ["4c6076", "6f86a0", "f7fbff", 0.0042, 0.66], "stars": 0.0},
+	"rooftop": {"sky": ["080a20", "2a1a58", "b8407f"], "cloud": ["a04a92", "2a1c50"], "cover": 0.46, "sun": "cdd6ff", "dir": [-42, 30], "amb": "7c7ca8", "ground": "4d4a66",
+		"soil": ["55545f", "3c3b48"], "rock": ["2a2840", "2a2840"], "brick": ["b8685a", "934c48", "d08a72"], "water": ["0a0a1c", "2a1c4c"], "far": ["14122a", "14122a", "14122a", 0.004, 0.7], "stars": 1.0},
 }
 ## Skull mode: the same places at the witching hour.
-const SKULL := {"sky": ["05060c", "10261c", "2fae5a"], "sun": "b8ffd0", "dir": [-40, 40], "amb": "5a7a78", "stars": 1.0}
-
-const SKY_SHADER := "shader_type spatial;
-render_mode unshaded, cull_front, depth_draw_never, fog_disabled;
-uniform vec4 top : source_color; uniform vec4 mid : source_color; uniform vec4 low : source_color;
-uniform vec4 sun_col : source_color; uniform vec3 sun_dir; uniform float stars = 0.0;
-varying vec3 d;
-void vertex() { d = normalize(VERTEX); }
-float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-void fragment() {
-	vec3 n = normalize(d);
-	float y = clamp(n.y, 0.0, 1.0);
-	vec3 c = mix(low.rgb, mid.rgb, smoothstep(0.0, 0.16, y));
-	c = mix(c, top.rgb, smoothstep(0.10, 0.62, y));
-	float s = max(dot(n, normalize(sun_dir)), 0.0);
-	c += sun_col.rgb * (pow(s, 24.0) * 0.28 + smoothstep(0.9988, 0.9993, s) * 0.9);
-	vec3 g = floor(n * 280.0);
-	c += vec3(step(0.9978, h(g))) * stars * smoothstep(0.05, 0.4, y) * 0.8;
-	float band = sin(n.x * 9.0 + n.y * 34.0) * sin(n.z * 7.0 - n.y * 21.0);
-	c = mix(c, mix(low.rgb, vec3(1.0), 0.35), smoothstep(0.55, 0.95, band) * smoothstep(0.45, 0.12, y) * smoothstep(0.02, 0.1, y) * (0.45 - stars * 0.3));
-	ALBEDO = c;
-}"
-const WATER_SHADER := "shader_type spatial;
-render_mode unshaded, fog_disabled;
-uniform vec4 deep : source_color; uniform vec4 light : source_color; uniform vec4 sky : source_color;
-uniform vec4 sun_col : source_color; uniform vec3 sun_dir;
-varying vec3 w;
-void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() {
-	vec2 p = w.xz;
-	float a = sin(p.x * 1.3 + TIME * 0.9 + sin(p.y * 0.7 + TIME * 0.4) * 1.6);
-	float b = sin(p.y * 2.1 - TIME * 1.1 + sin(p.x * 0.9 - TIME * 0.3) * 1.8);
-	float k = a * b;
-	vec3 c = mix(deep.rgb, light.rgb, 0.28 + 0.22 * k);
-	c = mix(c, vec3(1.0), smoothstep(0.86, 0.98, k) * 0.55);
-	float far = smoothstep(18.0, 110.0, length(w.xz - CAMERA_POSITION_WORLD.xz));
-	c = mix(c, sky.rgb, far * 0.85);
-	// the sun's path on the water: small glints that come and go, towards the sun
-	vec2 to = normalize(w.xz - CAMERA_POSITION_WORLD.xz);
-	float path = pow(max(dot(to, normalize(sun_dir.xz + vec2(0.0001))), 0.0), 14.0);
-	float g = sin(p.x * 7.3 + TIME * 2.3) * sin(p.y * 9.1 - TIME * 1.9) * sin((p.x + p.y) * 3.7 + TIME * 1.1);
-	c += sun_col.rgb * smoothstep(0.35, 0.8, g) * path * 0.9;
-	ALBEDO = c;
-}"
+const SKULL := {"sky": ["05060c", "0e2219", "2fae5a"], "cloud": ["2c6a48", "08140f"], "sun": "b8ffd0", "dir": [-40, 40], "amb": "5a7a78", "stars": 1.0}
 
 var engine
 var skin := "classic"
@@ -96,8 +60,14 @@ var fire_t := 0.0
 var _dust_t := [0.0, 0.0]
 var scenery                       # grass, clouds, animals, lamps (sniper_shot_scenery.gd)
 var _t := 0.0
+var _lamp_on := false
+var _tube: MeshInstance3D
 var _tex := {}
 var _mats := {}
+var sun_at := Vector3.UP          # the way to the sun
+var ground_mat: ShaderMaterial
+var stone_mat: ShaderMaterial
+var shade_mat: ShaderMaterial     # weak chips: what lays a flat shadow under things; null = real shadows
 
 func _init() -> void:
 	cam = Camera3D.new()
@@ -134,6 +104,8 @@ func mat(c: Color, t: String = "", scl: float = 1.0, rough: float = 0.95) -> Sta
 	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	if t != "":
 		m.albedo_texture = tex(t)
+		if weak:
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 		if scl > 0.0 and t == "ground":
 			m.uv1_triplanar = true
 			m.uv1_world_triplanar = true
@@ -166,6 +138,7 @@ func load_duel(e, looks: Array, rifles: Array) -> void:
 		if women[s].get_meta("key", "") != wkey:
 			women[s].set_meta("key", wkey)
 			women[s].build(looks[s], rifles[s])
+		women[s].lay_shadow(shade_mat)
 		women[s].stagger = 0.0
 		women[s].visible = true
 	clear_money()
@@ -179,6 +152,8 @@ func load_duel(e, looks: Array, rifles: Array) -> void:
 ## A weak built-in graphics chip: real shadows cost it half its time, so each woman gets a soft disc instead.
 static var weak: bool = is_weak(RenderingServer.get_video_adapter_name())
 static func is_weak(gpu: String) -> bool:
+	if OS.get_environment("HUB_FULL_3D") == "1":      # to look at the full picture on a weak PC
+		return false
 	return "Intel" in gpu and ("UHD" in gpu or "HD Graphics" in gpu)
 
 var blobs := []
@@ -192,7 +167,7 @@ func _place_blobs() -> void:
 			q.orientation = PlaneMesh.FACE_Y
 			var m := StandardMaterial3D.new()
 			m.albedo_texture = _soft()
-			m.albedo_color = Color(0, 0, 0, 0.55)
+			m.albedo_color = Color(0, 0, 0, 0.42)
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			blobs.append(_mesh(self, q, m, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false))
@@ -233,7 +208,7 @@ func _build_stage() -> void:
 	e.background_color = Color(str(l.sky[2]))
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(str(l.amb))
-	e.ambient_light_energy = 0.75
+	e.ambient_light_energy = Land.AMB_E
 	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	# haze towards the far shore, and bright things bloom a little (not on weak chips)
 	e.fog_enabled = true
@@ -250,98 +225,60 @@ func _build_stage() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(l.dir[0], l.dir[1], 0)
 	sun.light_color = Color(str(l.sun))
-	sun.light_energy = 1.05 if float(l.stars) < 0.5 else 0.75
+	sun.light_energy = Land.sun_power(l)
 	sun.shadow_enabled = not weak
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 45.0
+	sun.directional_shadow_max_distance = 48.0
 	sun.shadow_bias = 0.05
-	sun.light_specular = 0.0
+	sun.shadow_blur = 1.4
+	sun.light_specular = 0.6
 	stage.add_child(sun)
+	sun_at = Basis.from_euler(sun.rotation) * Vector3(0, 0, 1)
 	var dome := SphereMesh.new()
 	dome.radius = 300.0
 	dome.height = 600.0
-	dome.radial_segments = 48
-	dome.rings = 24
-	var sm := ShaderMaterial.new()
-	sm.shader = Shader.new()
-	sm.shader.code = SKY_SHADER
-	sm.set_shader_parameter("top", Color(str(l.sky[0])))
-	sm.set_shader_parameter("mid", Color(str(l.sky[1])))
-	sm.set_shader_parameter("low", Color(str(l.sky[2])))
-	sm.set_shader_parameter("sun_col", Color(str(l.sun)))
-	sm.set_shader_parameter("sun_dir", Basis.from_euler(sun.rotation) * Vector3(0, 0, 1))
-	sm.set_shader_parameter("stars", float(l.stars))
-	_mesh(stage, dome, sm, Vector3(0, 0, -GAP / 2.0), Vector3.ZERO, Vector3.ONE, false)
-	# the drop between the shores: water, or a river far below
-	var deep := {"cove": -0.55, "canyon": -16.0, "glacier": -0.6, "rooftop": -30.0}[id] as float
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(500, 500)
-	var wm := ShaderMaterial.new()
-	wm.shader = Shader.new()
-	wm.shader.code = WATER_SHADER
-	wm.set_shader_parameter("deep", Color(str(l.water[0])))
-	wm.set_shader_parameter("light", Color(str(l.water[1])))
-	wm.set_shader_parameter("sky", Color(str(l.sky[2])))
-	wm.set_shader_parameter("sun_col", Color(str(l.sun)) * (1.0 if deep > -5.0 else 0.0))
-	wm.set_shader_parameter("sun_dir", Basis.from_euler(sun.rotation) * Vector3(0, 0, 1))
-	_mesh(stage, pm, wm, Vector3(0, deep, 0), Vector3.ZERO, Vector3.ONE, false)
-	var ground := mat(Color(str(l.ground)), "ground", 0.22)
-	var cliff := mat(Color(str(l.cliff)), "ground", 0.12)
+	dome.radial_segments = 40
+	dome.rings = 20
+	_mesh(stage, dome, Land.sky(l, sun_at), Vector3(0, 0, -GAP / 2.0), Vector3.ZERO, Vector3.ONE, false).set_meta("keep", true)
+	# the drop between the shores: water, a river far below, or the streets
+	var deep := {"cove": -0.42, "canyon": -16.0, "glacier": -0.5, "rooftop": -30.0}[id] as float
+	if id != "rooftop":
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(500, 500 if id != "canyon" else 60)
+		_mesh(stage, pm, Land.water(l, sun_at, 1.0 if id != "canyon" else 0.0), Vector3(0, deep, 0 if id != "canyon" else -GAP / 2.0), Vector3.ZERO, Vector3.ONE, false).set_meta("keep", true)
+	ground_mat = Land.ground(id, l, sun_at, weak)
+	stone_mat = Land.stone(id, l, sun_at, weak)
+	shade_mat = Land.flat_shadow(id, l, sun_at) if weak else null
 	for s in 2:
-		_shore(s, id, ground, cliff, deep)
+		_shore(s, id, deep)
 		_step(s, id)
-	call("_scene_" + id, l, ground, cliff)
+	call("_scene_" + id, l)
 	scenery = Scenery.new()
+	scenery.set_meta("keep", true)      # it moves
 	stage.add_child(scenery)
 	scenery.build(self, id, l, deep)
+	Land.join(stage, shade_mat)
+	for st in steps:
+		Land.join(st, shade_mat)
 	if laser == null:
 		_make_tools()
 
-## One shore: a flat top with a wavy edge (a straight one on the roof) and its sides down to the water.
-func _shore(s: int, id: String, ground: Material, cliff: Material, deep: float) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11 + s
-	var z0 := line_z(s)
-	var pts := PackedVector2Array()
-	var square := id == "rooftop"
-	var n := 4 if square else 40
-	for i in n:
-		var p: Vector2
-		if square:
-			p = [Vector2(-9.5, -3.2), Vector2(9.5, -3.2), Vector2(9.5, 10), Vector2(-9.5, 10)][i]
-		else:
-			var a := TAU * i / n
-			var r := 1.0 + 0.045 * sin(a * 5.0 + s) + rng.randf() * 0.03
-			p = Vector2(signf(cos(a)) * pow(absf(cos(a)), 0.55) * 10.5, signf(sin(a)) * pow(absf(sin(a)), 0.55) * 7.0) * r + Vector2(0, 3.4)
-		p.y *= -ahead(s)
-		pts.append(p + Vector2(0, z0))
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_normal(Vector3.UP)
-	for t in Geometry2D.triangulate_polygon(pts):
-		st.add_vertex(Vector3(pts[t].x, 0, pts[t].y))
-	var top := _mesh(stage, st.commit(), ground.duplicate(), Vector3.ZERO)
-	top.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
-	st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var out := 1.08 if not square else 1.0
-	var mid := Vector2(0, z0 + 3.4 * -ahead(s))
-	for i in n:
-		var a := pts[i]
-		var b := pts[(i + 1) % n]
-		var a2 := mid + (a - mid) * out
-		var b2 := mid + (b - mid) * out
-		var nn := Vector3((a + b).x / 2.0 - mid.x, 0.4, (a + b).y / 2.0 - mid.y).normalized()
-		st.set_normal(nn)
-		for v in [Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y), Vector3(b2.x, deep - 1.0, b2.y), Vector3(a.x, 0, a.y), Vector3(b2.x, deep - 1.0, b2.y), Vector3(a2.x, deep - 1.0, a2.y)]:
-			st.add_vertex(v)
-	var side := _mesh(stage, st.commit(), cliff.duplicate(), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
-	side.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
+## One shore: a flat top, and what lies past its edge (the roof: a square slab on its tower).
+func _shore(s: int, id: String, deep: float) -> void:
+	var m: Mesh
+	var at := Vector3.ZERO
+	if id == "rooftop":
+		m = _box(Vector3(19.0, 0.3, 13.2))
+		at = Vector3(0, -0.15, line_z(s) - ahead(s) * 3.4)
+	else:
+		m = Land.shore(s, id, deep)
+	_mesh(stage, m, ground_mat, at, Vector3.ZERO, Vector3.ONE, false).set_meta("keep", true)
 
 ## The firing step: sandbags and a plank platform behind the hider's line.
 func _step(s: int, id: String) -> void:
 	var root := Node3D.new()
 	stage.add_child(root)
+	root.set_meta("keep", true)
 	steps[s] = root
 	var z := line_z(s) - ahead(s) * STEP_Z
 	var wood := mat(Color("8a6238") if id != "rooftop" else Color("565a70"), "ground", 0.8)
@@ -373,17 +310,26 @@ func _model(file: String, at: Vector3, height: float, yaw: float, tint: Color = 
 	n.scale = Vector3.ONE * k
 	n.position = at - Vector3(0, box.position.y * k, 0)
 	n.rotation_degrees.y = yaw
-	if true:
-		for m in _all_meshes(n):
-			for i in m.mesh.get_surface_count():
+	for m in _all_meshes(n):
+		for i in m.mesh.get_surface_count():
+			var key := "%s|%s|%d|%s" % [file, m.name, i, tint.to_html()]
+			if not _mats.has(key):
 				var mm = m.mesh.surface_get_material(i)
-				if mm is StandardMaterial3D:
-					var c: StandardMaterial3D = mm.duplicate()
-					c.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-					c.metallic = 0.0
-					c.roughness = 1.0
-					c.albedo_color = c.albedo_color * tint
-					m.set_surface_override_material(i, c)
+				if not (mm is StandardMaterial3D):
+					continue
+				var c: StandardMaterial3D = mm.duplicate()
+				c.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+				c.metallic = 0.0
+				c.roughness = 1.0
+				c.albedo_color = c.albedo_color * tint
+				if weak:
+					c.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+				if c.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:      # leaves: cut out, not see-through
+					c.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+					c.alpha_scissor_threshold = 0.4
+					c.cull_mode = BaseMaterial3D.CULL_DISABLED
+				_mats[key] = c
+			m.set_surface_override_material(i, _mats[key])
 
 static func _all_meshes(n: Node, out: Array = []) -> Array:
 	if n is MeshInstance3D and n.mesh != null:
@@ -406,141 +352,142 @@ static func _bounds(n: Node3D) -> AABB:
 		first = false
 	return b
 
-func _hill(at: Vector3, r: float, h: float, m: Material, seg: int = 7) -> void:
-	var c := CylinderMesh.new()
-	c.top_radius = r * 0.12
-	c.bottom_radius = r
-	c.height = h
-	c.radial_segments = seg
-	c.rings = 1
-	_mesh(stage, c, m, at + Vector3(0, h / 2.0, 0), Vector3(0, at.x * 7.0, 0), Vector3.ONE, false)
-
-func _scene_cove(_l: Dictionary, _g: Material, _c: Material) -> void:
+func _scene_cove(l: Dictionary) -> void:
 	for s in 2:
 		var z := line_z(s)
 		var b := -ahead(s)
 		for t in [[-8.2, 3.0, 6.0, "PalmTree_1"], [7.8, 4.6, 6.8, "PalmTree_3"], [-5.6, 6.6, 7.2, "PalmTree_3"], [4.6, 7.6, 5.8, "PalmTree_1"], [9.0, 1.0, 5.0, "PalmTree_1"]]:
-			_model(t[3], Vector3(t[0], 0, z + b * t[1]), t[2], t[0] * 50.0)
-		for t in [[-9.0, 0.3, 1.0, "Rock_2"], [8.6, -1.2, 0.8, "Rock_5"], [-7.0, 8.0, 1.7, "Rock_5"], [1.4, 8.4, 1.5, "Rock_2"]]:
-			_model(t[3], Vector3(t[0], -0.05, z + b * t[1]), t[2], t[0] * 33.0)
-		# a beach hut
-		var hut := Vector3(-1.6, 0, z + b * 8.0)
-		_mesh(stage, _box(Vector3(3.2, 2.0, 2.2)), mat(Color("d8b98a"), "ground", 0.5), hut + Vector3(0, 1.0, 0))
-		var roof := PrismMesh.new()
-		roof.size = Vector3(4.2, 1.3, 3.0)
-		_mesh(stage, roof, mat(Color("b5854a"), "ground", 0.9), hut + Vector3(0, 2.6, 0))
-		_mesh(stage, _box(Vector3(0.8, 1.5, 0.1)), mat(Color("5a3a22")), hut + Vector3(0.5, 0.75, -b * 1.12))
-	var far := mat(Color("5f7f6a").lerp(Color(str(_l.sky[2])), 0.45))
-	for i in 9:
-		_hill(Vector3(-90 + i * 24, -1, -120 - (i * 37 % 40)), 20 + i * 13 % 12, 9 + i * 7 % 11, far, 9)
-	for i in 5:
-		_hill(Vector3(-70 + i * 36, -1, 110), 20, 10 + i * 5 % 9, far, 9)
+			_model(t[3], Vector3(t[0], 0, z + b * t[1]), t[2], t[0] * 50.0, Color(1.12, 1.16, 0.95))
+		for t in [[-9.0, 0.3, 1.0, "Rock_2"], [8.6, -1.2, 0.8, "Rock_5"], [-7.0, 8.0, 1.7, "Rock_5"], [1.4, 8.4, 1.5, "Rock_2"], [-9.9, 1.9, 0.6, "Rock_5"], [9.9, -0.2, 0.5, "Rock_2"]]:
+			_model(t[3], Vector3(t[0], -0.05, z + b * t[1]), t[2], t[0] * 33.0, Color("ffdcae"))
+		_hut(Vector3(-1.6, 0, z + b * 8.0), b)
+	stage.add_child(Land.far_islands(l, sun_at))
+	stage.get_child(-1).set_meta("keep", true)
 
-func _scene_canyon(_l: Dictionary, _g: Material, c: Material) -> void:
+## A beach hut: plank walls on posts, a thatched roof in three layers, a door left ajar, a window, a surfboard.
+func _hut(at: Vector3, b: float) -> void:
+	var planks := [mat(Color("c79a66"), "ground", 0.7), mat(Color("b38552"), "ground", 0.7), mat(Color("d6ad78"), "ground", 0.7)]
+	var dark := mat(Color("4a2f1c"), "ground", 0.8)
+	for i in 11:      # the front, board by board, and the back wall behind it
+		var x := -1.5 + i * 0.3
+		if absf(x - 0.45) > 0.45:
+			_mesh(stage, _box(Vector3(0.285, 2.0 - 0.05 * (i % 3), 0.08)), planks[i * 7 % 3], at + Vector3(x, 1.0, -b * 1.05))
+	_mesh(stage, _box(Vector3(3.1, 1.95, 2.0)), dark, at + Vector3(0, 0.97, 0))
+	for sx in [-1.0, 1.0]:
+		for i in 7:
+			_mesh(stage, _box(Vector3(0.08, 2.0, 0.285)), planks[(i * 5 + 1) % 3], at + Vector3(sx * 1.58, 1.0, (i - 3) * 0.3))
+		_mesh(stage, _box(Vector3(0.14, 2.3, 0.14)), dark, at + Vector3(sx * 1.95, 1.15, -b * 1.75))
+	_mesh(stage, _box(Vector3(0.82, 1.72, 0.06)), planks[1], at + Vector3(0.86, 0.86, -b * 1.36), Vector3(0, 62.0 * b, 0))
+	_mesh(stage, _box(Vector3(0.62, 0.52, 0.05)), mat(Color("2c4a56")), at + Vector3(-0.85, 1.25, -b * 1.1))
+	for k in 2:
+		_mesh(stage, _box(Vector3(0.72, 0.07, 0.09)), dark, at + Vector3(-0.85, 0.97 + k * 0.56, -b * 1.11))
+	for k in 3:      # thatch
+		var roof := PrismMesh.new()
+		roof.size = Vector3(4.7 - k * 1.15, 1.35 - k * 0.30, 3.9 - k * 0.22)
+		_mesh(stage, roof, mat(Color("b88a4c").lerp(Color("dcb878"), k * 0.4), "ground", 1.3), at + Vector3(0, 2.58 + k * 0.30, -b * 0.25))
+	var board := SphereMesh.new()
+	board.radius = 0.5
+	board.height = 1.0
+	_mesh(stage, board, mat(Color("38b6c4")), at + Vector3(-1.95, 1.0, -b * 1.3), Vector3(0, 30.0, -9.0), Vector3(0.5, 2.05, 0.09))
+	_mesh(stage, board, mat(Color("fff2d8")), at + Vector3(-1.95, 1.0, -b * 1.31), Vector3(0, 30.0, -9.0), Vector3(0.14, 1.9, 0.095))
+
+func _scene_canyon(l: Dictionary) -> void:
 	for s in 2:
 		var z := line_z(s)
 		var b := -ahead(s)
 		for t in [[-8.0, 2.6, 3.4, "Cactus_2"], [7.6, 3.8, 3.0, "Cactus_4"], [-5.0, 7.2, 3.8, "Cactus_4"], [4.4, 6.8, 2.4, "Cactus_2"]]:
 			_model(t[3], Vector3(t[0], 0, z + b * t[1]), t[2], t[0] * 50.0)
 		for t in [[-9.2, 0.2, 1.3, "Rock_2"], [8.8, -0.8, 1.1, "Rock_5"], [1.8, 8.6, 2.6, "Rock_5"], [-2.6, 8.8, 1.8, "Rock_2"]]:
-			_model(t[3], Vector3(t[0], -0.05, z + b * t[1]), t[2], t[0] * 33.0)
-	# the canyon's walls and buttes, layered
-	var rock := [mat(Color("b45a34"), "ground", 0.05), mat(Color("cf7a4a"), "ground", 0.05), mat(Color("9a4628"), "ground", 0.05)]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4
-	for i in 26:
-		var a := TAU * i / 26.0 + 0.1
-		var d := rng.randf_range(62, 120)
-		var p := Vector3(cos(a) * d, -16, sin(a) * d - GAP / 2.0)
-		var y := 0.0
-		var r := rng.randf_range(9, 17)
-		for k in 3:
-			var h := rng.randf_range(9, 15) / (1.0 + k * 0.4)
-			var cy := CylinderMesh.new()
-			cy.bottom_radius = r
-			cy.top_radius = r * 0.86
-			cy.height = h
-			cy.radial_segments = 8
-			cy.rings = 1
-			_mesh(stage, cy, rock[k], p + Vector3(0, y + h / 2.0, 0), Vector3(0, a * 90, 0), Vector3.ONE, false)
-			y += h
-			r *= 0.72
+			_model(t[3], Vector3(t[0], -0.05, z + b * t[1]), t[2], t[0] * 33.0, Color("ffa06c"))
+	for m in [Land.canyon_floor(l, sun_at, -16.0), Land.buttes(l, sun_at, -16.5)]:
+		stage.add_child(m)
+		m.set_meta("keep", true)
 	# a rope bridge nobody uses any more
-	for k in 2:
-		_mesh(stage, _box(Vector3(0.12, 1.8, 0.12)), mat(Color("5a3a22")), Vector3(8.2, 0.9, -3.6 if k == 0 else -GAP + 3.6))
-	for i in 14:
-		var u := (i + 0.5) / 14.0
-		_mesh(stage, _box(Vector3(1.2, 0.06, 0.5)), mat(Color("8a6238"), "ground", 0.8), Vector3(8.9, -2.6 * sin(PI * u), lerpf(-3.4, -GAP + 3.4, u)), Vector3(0, i * 13 % 7 - 3, 0))
+	for sx in [8.3, 9.5]:
+		for k in 2:
+			_mesh(stage, _box(Vector3(0.12, 1.8, 0.12)), mat(Color("5a3a22")), Vector3(sx, 0.9, -3.0 if k == 0 else -GAP + 3.0))
+		for i in 18:      # the ropes
+			var u0 := i / 18.0
+			var u1 := (i + 1) / 18.0
+			var p0 := Vector3(sx, 1.6 - 2.6 * sin(PI * u0), lerpf(-3.0, -GAP + 3.0, u0))
+			var p1 := Vector3(sx, 1.6 - 2.6 * sin(PI * u1), lerpf(-3.0, -GAP + 3.0, u1))
+			_mesh(stage, _box(Vector3(0.05, 0.05, p0.distance_to(p1) + 0.03)), mat(Color("8a6a44")), (p0 + p1) / 2.0, Vector3(rad_to_deg(asin((p0.y - p1.y) / p0.distance_to(p1))), 180, 0), Vector3.ONE, false)
+	for i in 26:
+		if i % 9 == 4 or i == 15:      # some planks are gone
+			continue
+		var u := (i + 0.5) / 26.0
+		_mesh(stage, _box(Vector3(1.2, 0.06, 0.52)), mat(Color("8a6238").darkened(0.12 * (i % 3)), "ground", 0.8), Vector3(8.9, 0.1 - 2.6 * sin(PI * u), lerpf(-3.0, -GAP + 3.0, u)), Vector3(cos(PI * u) * 22.0, i * 13 % 7 - 3, 0), Vector3.ONE, false)
 
-func _scene_glacier(l: Dictionary, _g: Material, _c: Material) -> void:
+func _scene_glacier(l: Dictionary) -> void:
 	for s in 2:
 		var z := line_z(s)
 		var b := -ahead(s)
 		for t in [[-8.2, 3.0, 4.6, "PineTree_Snow_2"], [7.8, 4.4, 5.4, "PineTree_Snow_4"], [-5.2, 6.8, 6.0, "PineTree_Snow_4"], [4.4, 7.4, 5.0, "PineTree_Snow_2"], [0.8, 8.8, 6.4, "PineTree_Snow_2"], [9.2, 1.2, 3.4, "PineTree_Snow_2"]]:
-			_model(t[3], Vector3(t[0], 0, z + b * t[1]), t[2], t[0] * 50.0)
+			_model(t[3], Vector3(t[0], 0, z + b * t[1]), t[2], t[0] * 50.0, Color(1.10, 1.14, 1.16))
 		for t in [[-9.0, 0.2, 1.1, "Rock_Snow_2"], [8.8, -1.0, 0.9, "Rock_Snow_2"], [-2.0, 8.2, 1.6, "Rock_Snow_2"]]:
-			_model(t[3], Vector3(t[0], -0.05, z + b * t[1]), t[2], t[0] * 33.0)
-	var low := Color(str(l.sky[2]))
-	var ice := mat(Color("dfeefa"), "ground", 0.1)
+			_model(t[3], Vector3(t[0], -0.05, z + b * t[1]), t[2], t[0] * 33.0, Color(1.0, 1.08, 1.16))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
-	for i in 14:   # floes
-		var c := CylinderMesh.new()
-		c.top_radius = rng.randf_range(0.8, 2.6)
-		c.bottom_radius = c.top_radius * 0.8
-		c.height = 0.5
-		c.radial_segments = 7
-		c.rings = 1
-		_mesh(stage, c, ice, Vector3(rng.randf_range(-24, 24), -0.5, rng.randf_range(-20, -7)), Vector3(0, rng.randf() * 90, 0), Vector3.ONE, false)
-	for i in 12:
-		var x := -130.0 + i * 24.0
-		var h := 24.0 + (i * 17) % 22
-		_hill(Vector3(x, -1, -130 - i * 29 % 30), 22 + i * 7 % 10, h, mat(Color("6d8fb4").lerp(low, 0.35), "ground", 0.04), 6)
-		_hill(Vector3(x, -1 + h * 0.52, -129.5 - i * 29 % 30), (22 + i * 7 % 10) * 0.56, h * 0.5, mat(Color("f6fafd")), 6)
-	for i in 6:
-		_hill(Vector3(-100 + i * 40, -1, 120), 24, 22 + i * 5 % 12, mat(Color("8fb0d0").lerp(low, 0.35)), 6)
+	for i in 16:   # floes: a white top on blue ice, no two the same shape
+		var r := rng.randf_range(0.8, 2.6)
+		var at := Vector3(rng.randf_range(-24, 24), -0.5, rng.randf_range(-20, -6.4))
+		var rows := []
+		var cut := []
+		for c in 11:
+			cut.append(rng.randf_range(0.78, 1.12))
+		for p in [[0.0, 0.17], [0.6, 0.17], [0.96, 0.15], [1.02, 0.02], [0.93, -0.35]]:
+			var row := []
+			for c in 11:
+				var a := -TAU * c / 11.0
+				row.append(at + Vector3(cos(a) * r * 1.3, 0, sin(a) * r) * float(p[0]) * float(cut[c]) + Vector3(0, p[1], 0))
+			rows.append(row)
+		_mesh(stage, Land.sheet(rows, true), ground_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
+	stage.add_child(Land.far_peaks(l, sun_at))
+	stage.get_child(-1).set_meta("keep", true)
 
-func _scene_rooftop(l: Dictionary, _g: Material, _c: Material) -> void:
-	var win := StandardMaterial3D.new()
-	win.albedo_texture = tex("windows")
-	win.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	win.uv1_triplanar = true
-	win.uv1_world_triplanar = true
-	win.uv1_scale = Vector3(0.09, 0.045, 0.09)
-	win.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+func _scene_rooftop(l: Dictionary) -> void:
 	var roof_m := mat(Color("1d1b30"))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 21
-	for i in 60:
-		var a := rng.randf() * TAU
-		var d := rng.randf_range(34, 130)
-		var p := Vector3(cos(a) * d, 0, sin(a) * d - GAP / 2.0)
-		if absf(p.x) < 13.0 and p.z > -GAP - 14.0 and p.z < 14.0:
-			continue
-		var h := rng.randf_range(18, 40) + d * 0.16
-		var w := rng.randf_range(7, 14)
-		var m := win.duplicate() as StandardMaterial3D
-		m.albedo_color = Color.WHITE.lerp(Color(str(l.sky[1])), clampf((d - 40.0) / 120.0, 0.0, 0.6))
-		_mesh(stage, _box(Vector3(w, h, w)), m, Vector3(p.x, -30 + h / 2.0, p.z), Vector3.ZERO, Vector3.ONE, false)
-		_mesh(stage, _box(Vector3(w + 0.3, 0.5, w + 0.3)), roof_m, Vector3(p.x, -30 + h, p.z), Vector3.ZERO, Vector3.ONE, false)
+	for m in Land.city(l, skin == "voodoo"):
+		stage.add_child(m)
+		m.set_meta("keep", true)
 	for s in 2:
 		var z := line_z(s)
 		var b := -ahead(s)
-		var body := win.duplicate() as StandardMaterial3D
-		_mesh(stage, _box(Vector3(18.9, 29, 13.1)), body, Vector3(0, -15.0, z + b * 3.4), Vector3.ZERO, Vector3.ONE, false)
-		# parapets at the sides and back, a water tank, a stair house, a sign
+		# parapets at the sides and back with a pale coping, a water tank, a stair house, a sign
 		var con := mat(Color("6a6684"), "ground", 0.4)
+		var cap := mat(Color("9a96b4"), "ground", 0.4)
 		for sx in [-1.0, 1.0]:
 			_mesh(stage, _box(Vector3(0.35, 0.9, 13)), con, Vector3(sx * 9.3, 0.45, z + b * 3.4))
+			_mesh(stage, _box(Vector3(0.47, 0.09, 13.1)), cap, Vector3(sx * 9.3, 0.93, z + b * 3.4))
 		_mesh(stage, _box(Vector3(18.9, 0.9, 0.35)), con, Vector3(0, 0.45, z + b * 9.8))
+		_mesh(stage, _box(Vector3(18.9, 0.09, 0.47)), cap, Vector3(0, 0.93, z + b * 9.8))
+		_mesh(stage, _box(Vector3(19.0, 0.16, 0.3)), cap, Vector3(0, 0.0, z - b * 3.1))
 		_mesh(stage, _box(Vector3(3.0, 2.6, 2.4)), con, Vector3(5.4, 1.3, z + b * 6.6))
+		_mesh(stage, _box(Vector3(3.3, 0.14, 2.7)), cap, Vector3(5.4, 2.66, z + b * 6.6))
 		_mesh(stage, _box(Vector3(0.9, 1.9, 0.08)), mat(Color("b0424e")), Vector3(5.4, 0.95, z + b * 5.38))
+		var lamp := StandardMaterial3D.new()
+		lamp.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		lamp.albedo_color = Color("ffd9a0")
+		_mesh(stage, _box(Vector3(0.5, 0.12, 0.14)), lamp, Vector3(5.4, 2.12, z + b * 5.34), Vector3.ZERO, Vector3.ONE, false)
 		var tank := CylinderMesh.new()
 		tank.top_radius = 1.3
 		tank.bottom_radius = 1.3
 		tank.height = 2.2
-		tank.radial_segments = 16
-		_mesh(stage, tank, mat(Color("7a5a48"), "ground", 0.6), Vector3(-5.6, 2.9, z + b * 6.8))
+		tank.radial_segments = 20
+		_mesh(stage, tank, mat(Color("8a6650"), "ground", 0.6), Vector3(-5.6, 2.9, z + b * 6.8))
+		var hat := CylinderMesh.new()
+		hat.top_radius = 0.05
+		hat.bottom_radius = 1.5
+		hat.height = 0.75
+		hat.radial_segments = 20
+		_mesh(stage, hat, mat(Color("5a4654"), "ground", 0.6), Vector3(-5.6, 4.36, z + b * 6.8))
+		for k in 3:      # hoops
+			var hoop := CylinderMesh.new()
+			hoop.top_radius = 1.335
+			hoop.bottom_radius = 1.335
+			hoop.height = 0.06
+			hoop.radial_segments = 20
+			_mesh(stage, hoop, roof_m, Vector3(-5.6, 2.15 + k * 0.75, z + b * 6.8))
 		for k in 4:
 			_mesh(stage, _box(Vector3(0.14, 1.9, 0.14)), roof_m, Vector3(-5.6 + (k % 2 - 0.5) * 1.7, 0.95, z + b * 6.8 + (k / 2 - 0.5) * 1.7))
 		var neon := StandardMaterial3D.new()
@@ -549,9 +496,20 @@ func _scene_rooftop(l: Dictionary, _g: Material, _c: Material) -> void:
 		var ring := TorusMesh.new()
 		ring.inner_radius = 1.02
 		ring.outer_radius = 1.16
-		_mesh(stage, ring, neon, Vector3(0.2, 4.2, z + b * 9.0), Vector3(90, 0, 0), Vector3.ONE, false)
-		_mesh(stage, _box(Vector3(3.2, 0.12, 0.12)), neon, Vector3(0.2, 4.2, z + b * 9.0), Vector3.ZERO, Vector3.ONE, false)
-		_mesh(stage, _box(Vector3(0.12, 3.2, 0.12)), neon, Vector3(0.2, 4.2, z + b * 9.0), Vector3.ZERO, Vector3.ONE, false)
+		var sign_at := Vector3(0.2, 4.2, z + b * 9.0)
+		_mesh(stage, ring, neon, sign_at, Vector3(90, 0, 0), Vector3.ONE, false)
+		_mesh(stage, _box(Vector3(3.2, 0.12, 0.12)), neon, sign_at, Vector3.ZERO, Vector3.ONE, false)
+		_mesh(stage, _box(Vector3(0.12, 3.2, 0.12)), neon, sign_at, Vector3.ZERO, Vector3.ONE, false)
+		var halo := StandardMaterial3D.new()      # its glow in the damp air
+		halo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		halo.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		halo.cull_mode = BaseMaterial3D.CULL_DISABLED
+		halo.albedo_texture = _soft()
+		halo.albedo_color = Color(neon.albedo_color, 0.42)
+		var q := QuadMesh.new()
+		q.size = Vector2(7.0, 7.0)
+		_mesh(stage, q, halo, sign_at + Vector3(0, 0, b * 0.2), Vector3.ZERO, Vector3.ONE, false).set_meta("keep", true)
 		for sx in [-1.0, 1.0]:
 			_mesh(stage, _box(Vector3(0.12, 3.2, 0.12)), roof_m, Vector3(0.2 + sx * 0.9, 1.6, z + b * 9.1), Vector3.ZERO, Vector3.ONE, false)
 
@@ -565,14 +523,8 @@ func _build_cover() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
 	var brick := BoxMesh.new()
-	brick.size = Vector3(Eng.CW * 0.975, Eng.CH * 0.95, 0.32)
-	var bm := StandardMaterial3D.new()
-	bm.albedo_texture = tex("brick")
-	bm.vertex_color_use_as_albedo = true
-	bm.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	bm.roughness = 1.0
-	bm.uv1_scale = Vector3(3, 2, 1)
-	brick.material = bm
+	brick.size = Vector3(Eng.CW * 0.99, Eng.CH * 0.985, 0.32)
+	brick.material = stone_mat
 	for s in 2:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -587,14 +539,15 @@ func _build_cover() -> void:
 		for wi in engine.cover[s].walls.size():
 			var w: Dictionary = engine.cover[s].walls[wi]
 			for c in w.cells.size():
-				var p := cover_point(s, Eng.cell_pos(w, c)) + Vector3(0, 0, rng.randf_range(-0.015, 0.015))
+				var p := cover_point(s, Eng.cell_pos(w, c)) + Vector3(0, 0, rng.randf_range(-0.028, 0.028))
 				var b := Basis()
 				mm.set_instance_transform(i, Transform3D(b if w.cells[c] == 1 else b.scaled(Vector3.ZERO), p))
-				mm.set_instance_color(i, Color(str(l.brick[rng.randi() % 3])) * Color.from_hsv(0, 0, rng.randf_range(0.88, 1.08)))
+				mm.set_instance_color(i, Color(str(l.brick[rng.randi() % 3])) * Color.from_hsv(0, 0, rng.randf_range(0.80, 1.12)))
 				brick_ids[s]["%d:%d" % [wi, c]] = i
 				i += 1
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
+		mi.material_overlay = shade_mat
 		cover_root.add_child(mi)
 		bricks[s] = mi
 		crates[s] = []
@@ -625,7 +578,14 @@ func _build_cover() -> void:
 				m.albedo_color = Color("9dff8a")
 				m.emission_enabled = true
 				m.emission = Color("1c6a2a")
-			_mesh(node, cy, m, Vector3(0, Eng.BARREL_H / 2.0, 0), Vector3(0, 40, 0))
+			_mesh(node, cy, m, Vector3(0, Eng.BARREL_H / 2.0, 0), Vector3(0, 40, 0)).material_overlay = shade_mat
+			for h in [0.02, 0.33, 0.66, 0.985]:      # the ribs of the drum
+				var rib := TorusMesh.new()
+				rib.inner_radius = Eng.BARREL_R * 0.95
+				rib.outer_radius = Eng.BARREL_R * 1.045
+				rib.rings = 20
+				rib.ring_segments = 6
+				_mesh(node, rib, mat(Color("a02c1e") if skin != "voodoo" else Color("4a8a4a"), "", 1.0, 0.6), Vector3(0, Eng.BARREL_H * h, 0), Vector3.ZERO, Vector3.ONE, false)
 			var lid := CylinderMesh.new()
 			lid.top_radius = Eng.BARREL_R * 0.94
 			lid.bottom_radius = Eng.BARREL_R * 0.94
@@ -639,7 +599,10 @@ func _crate(s: int, x: float, lv: int, hurt: bool) -> Node3D:
 	m.uv1_scale = Vector3(3, 2, 1)
 	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	var d := Eng.CRATE * 0.97
+	if weak:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 	var c := _mesh(cover_root, _box(Vector3(d, d, d * 0.8)), m, cover_point(s, Vector2(x, (lv + 0.5) * Eng.CRATE)), Vector3(0, 3 - lv * 5, 0))
+	c.material_overlay = shade_mat
 	if hurt:
 		_hurt_crate(c)
 	return c
@@ -850,7 +813,7 @@ func boom(p: Vector3, out: float) -> void:
 	# smoke: dark, slow, climbing and spreading for a few seconds
 	burst(p + Vector3(0, 0.6, 0), [Color(0.16, 0.13, 0.13, 0.0), Color(0.16, 0.13, 0.13, 0.78), Color(0.3, 0.28, 0.28, 0.5), Color(0.45, 0.43, 0.43, 0.0)], 24, 1.2, 0.6, 3.0, 3.4, Vector3(0.25, 1.1, 0), 75.0, 2.6, false, Vector3.UP, 1.4)
 	# dust thrown out along the ground
-	var dust := Color(str(look().ground)).lerp(Color.WHITE, 0.25)
+	var dust := _dust(0.25)
 	burst(Vector3(p.x, 0.25, p.z), [Color(dust, 0.7), Color(dust, 0.0)], 18, 1.1, 2.0, 6.5, 1.3, Vector3(0, 0.3, 0), 88.0, 2.0, false, Vector3.UP, 4.0)
 	# sparks
 	burst(p, [Color(1.0, 0.95, 0.7, 1.0), Color(1.0, 0.6, 0.15, 1.0), Color(1.0, 0.3, 0.05, 0.0)], 46, 0.09, 4.0, 13.0, 1.1, Vector3(0, -11.0, 0), 80.0, 0.3, true, Vector3.UP, 0.6)
@@ -870,11 +833,16 @@ func boom(p: Vector3, out: float) -> void:
 	fire_t = 1.0
 	shake = maxf(shake, 1.0)
 
+## The colour of dust thrown up here: the ground's own, dim by night (specks take no light themselves).
+func _dust(pale: float) -> Color:
+	var l := look()
+	return Color(str(l.ground)).lerp(Color.WHITE, pale).darkened(0.0 if float(l.stars) < 0.5 else 0.45)
+
 ## A little dust under a running foot.
 func step_dust(s: int) -> void:
 	if women[s] == null:
 		return
-	var c := Color(str(look().ground)).lerp(Color.WHITE, 0.2)
+	var c := _dust(0.2)
 	burst(women[s].position + Vector3(0, 0.06, 0), [Color(c, 0.5), Color(c, 0.0)], 3, 0.32, 0.2, 0.7, 0.55, Vector3(0, 0.3, 0), 70.0, 1.8)
 
 static var _soft_tex: GradientTexture2D
@@ -925,7 +893,7 @@ func show_hit(r: Dictionary) -> void:
 			for k in (2 if r.bricks.size() < 30 else 1):
 				chunk(p + Vector3(randf_range(-0.1, 0.1), 0, 0), Vector3(away.x + randf_range(-1.2, 1.2), away.y + randf_range(0.6, 3.2), -out * randf_range(-0.8, 2.6)), col, randf_range(0.55, 1.25))
 			if i % 6 == 0:
-				var dust := Color(str(l.brick[2])).lerp(Color.WHITE, 0.3)
+				var dust := Color(str(l.brick[2])).lerp(Color.WHITE, 0.3).darkened(0.0 if float(l.stars) < 0.5 else 0.45)
 				burst(p, [Color(dust, 0.8), Color(dust, 0.0)], 5, 0.6, 0.5, 2.0, 1.2, Vector3(0, 0.25, 0), 110.0, 1.8)
 			i += 1
 		if r.blasts.is_empty():      # the bullet strikes stone: sparks and a spray of grit back at the shooter
@@ -958,7 +926,7 @@ func show_hit(r: Dictionary) -> void:
 		if dir.y < -0.002:
 			var hit := from + dir * (from.y / -dir.y)
 			if hit.distance_to(from) < 60.0:
-				puff(hit, Color(str(l.ground)), 6, 0.5, 1.0)
+				puff(hit, _dust(0.0), 6, 0.5, 1.0)
 	if r.dmg > 0.0:
 		var q := Eng.behind(r.a)
 		puff(Vector3(q.x, q.y, line_z(s)), Color("ff6a5a"), 5, 0.28, 0.8, 0.4)
@@ -1074,8 +1042,20 @@ func cam_scope(s: int, a: Vector2, h: float) -> void:
 	cam.fov = rad_to_deg(2.0 * atan(h / 2.0 / (Eng.EYE_D - Eng.WALL_D)))
 	_jolt()
 
+## Weak chips: hole = the scope's glass as a share of half the screen (x, y); zero = no scope before the eye.
+func tube(hole: Vector2) -> void:
+	if not weak or (_tube == null and hole == Vector2.ZERO):
+		return
+	if _tube == null:
+		_tube = Land.tube()
+		add_child(_tube)
+	_tube.visible = hole != Vector2.ZERO
+	if _tube.visible:
+		_tube.material_override.set_shader_parameter("hole", hole)
+
 func _glide(at: Vector3, to: Vector3, fov: float, dt: float, speed: float) -> void:
 	cam.near = 0.05
+	tube(Vector2.ZERO)
 	var k := 1.0 if dt <= 0.0 else 1.0 - exp(-speed * dt)
 	cam.position = cam.position.lerp(at, k)
 	var want := cam.global_transform.looking_at(to, Vector3.UP).basis.get_rotation_quaternion()
@@ -1103,6 +1083,7 @@ func cam_bullet(shooter: int, a: Vector2, u: float) -> void:
 	var dir := (to - from).normalized()
 	var side := dir.cross(Vector3.UP).normalized()
 	cam.near = 0.05
+	tube(Vector2.ZERO)
 	cam.fov = 48.0
 	cam.position = p - dir * lerpf(0.9, 1.5, u) + side * 0.16 + Vector3(0, lerpf(0.13, 0.2, u), 0)
 	cam.look_at(p + dir * 3.0)
@@ -1112,6 +1093,7 @@ func cam_bullet(shooter: int, a: Vector2, u: float) -> void:
 func cam_hit(s: int, dt: float) -> void:
 	var w = women[s]
 	var sx := -1.0 if w.position.x > 0.0 else 1.0
+	tube(Vector2.ZERO)
 	steps[s].visible = false
 	var at: Vector3 = Vector3(w.position.x + sx * 3.1, 1.45, line_z(s) - ahead(s) * 0.9)
 	var to: Vector3 = Vector3(w.position.x, 0.95, line_z(s) - ahead(s) * 0.1)
@@ -1139,6 +1121,13 @@ func _process(dt: float) -> void:
 	if fire_light != null and fire_t > 0.0:
 		fire_t = maxf(0.0, fire_t - dt / 1.6)
 		fire_light.light_energy = fire_t * fire_t * 7.0 * (0.75 + 0.25 * sin(_t * 31.0) * sin(_t * 17.0))
+	if weak and ground_mat != null and shot_flash != null:      # its ground and walls take these lights by hand
+		var on: OmniLight3D = shot_flash if shot_flash.light_energy > fire_light.light_energy else fire_light
+		var v := Vector4(on.global_position.x, on.global_position.y, on.global_position.z, on.light_energy * 0.55)
+		if v.w > 0.0 or _lamp_on:
+			_lamp_on = v.w > 0.0
+			ground_mat.set_shader_parameter("lamp", v)
+			stone_mat.set_shader_parameter("lamp", v)
 	if tracer != null and tracer.visible:
 		tracer.set_meta("left", float(tracer.get_meta("left", 0.0)) - dt)
 		if float(tracer.get_meta("left")) <= 0.0:
