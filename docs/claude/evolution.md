@@ -125,6 +125,14 @@ LIVE as pack v36 (2026-12-29). Not hand-played, not phone-tested.
 - **Water**: the top ~25 m are bright sunlit water (`_sunlit()`, shader uniform `sunlit`; `_water_col()` and `SEA_SHADER` use the same curve `exp(-m / 22) * 0.85`), light shafts 0.15 (were 0.10), a sun glow and running glints on the surface line (`_draw_surface`).
 - Pictures: `python tools/shot_evolution.py <out_dir> [classic|voodoo] [script] [body plan]` (hidden desktop, no sound, throwaway saves) runs `tools/shot_evolution_zoo.gd`: every species twice (`zoo_*.png`) and the game at 4 / 15 / 60 / 120 / 240 m with the time per frame.
 
+## Deep-only species (owner 2026-12-29: "add deep-only species")
+- `Data.SPECIES` keys: `"deep": m` = only at that depth or below; `"shallow": m` = only at that depth or above. `_pick_species` skips the others by `depth_m()` and weighs a deep species x `deep_species_weight` 2.5. 124 species now: 24 deep-only, 12 reef / surface kinds marked `shallow` 120 (clownfish, angelfish, parrotfish, butterflyfish, flying fish, neon tetra, reef crab, cleaner shrimp, mahi-mahi, sailfish, sea turtle, dolphin).
+- The 24, by your size: 1-2 Sea sparkle, Glow bacterium, Vent microbe, Foram (60 m); 3 Lanternfish (a school), Hatchetfish, Viperfish (hunter); 4 Firefly squid, Sea pig, Dragonfish (hunter); 5 Comb jelly, Vampire squid, Fangtooth (hunter); 6 Dumbo octopus, Giant isopod, Gulper eel (hunter); 7 Ghost shark, Siphonophore, Frilled shark (hunter); 8 Sperm whale, Goblin shark (hunter); 9 Bigfin squid; 10 Sleeper shark, Colossal squid (hunter). Depths 60-250 m.
+- New drawing: shape `isopod` (`Art._isopod`); jelly plan `bare` + `combs` (comb jelly); octopus plan `web`, `ears`, `short` (vampire squid, dumbo). The rest reuse fish / squid / snake plans.
+- Measured at 300 m (`tools/test_evolution_deep.gd` part 8): 29-55% of what you meet is deep-only at every size; none at 14 m. The shallow test rules (`test_evolution.gd -- growth`) run at 14 m and see no change.
+- Look at them: `python tools/shot_evolution.py <out> classic res://tools/shot_evolution_zoo.gd monsters` also writes deep_species.png.
+- Not done: an "Eat a <deep species>" mission stays open after you leave the deep, and nothing tells the player that the kind lives down there.
+
 ## Sea monsters' own bodies (owner 2026-12-29: "give the sea monsters their own body shapes")
 LIVE as pack v38 (2026-12-29). Not hand-played, not phone-tested.
 - Nine species have a shape of their own in `Data.SPECIES` and a function in `evolution_art.gd` ("sea monsters" section): `megalodon` (open jaws ringed with teeth, scars), `kraken` (spiked hood, eight curling arms, two hooked clubs), `leviathan` (plated sea dragon, flank spines, paddles, toothed snout, horns), `serpent` (thin loops, frill down both sides, cobra hood), `wyrm` (two pairs of wing-fins, antlers, whiskers, gills), `maw` (a round mouth with a pulsing throat, whip tail with a light), `titan` (Titan turtle: horned shell rim, a boss per plate, tail club), `ammonite` (Ancient nautilus: ribbed coil with spines), `phantom` (Phantom jelly: four broad ribbons, no threads). The Giant squid stays a squid.
@@ -146,7 +154,7 @@ LIVE as pack v37 (2026-12-29). Not hand-played, not phone-tested.
 - **Whale fall** (from 160 m): bones with 30 food specks laid out as it comes into sight; reaching the bones feeds 3% of your size and heals 30%, once.
 - **Lure** (from your size 5; a pearl for smaller creatures): looks like a pearl on a thin rod going down, winks red every 4 s; within 5 pearl sizes an Anglerfish big enough to eat you comes up under it (event `ambush`). Not while a boss fight or a grace period runs.
 - Tests: `tools/test_evolution_deep.gd`. Pictures: `python tools/shot_evolution.py <out> classic res://tools/shot_evolution_deep.gd`.
-- Not built: nothing new for the creature to evolve for the deep, no deep-only species (creatures still depend on your size alone), no seabed.
+- Not built: nothing new for the creature to evolve for the deep, no seabed. (Deep-only species came the same day: next section.)
 
 ## Owner feedback round (2026-12-19, after playing to size 10)
 - **Mission pictures**: a mission about one kind of creature ("Eat a Euglena", "Hunt: Guppy ×4", "Catch: Seahorse", "Catch a Golden spore") shows a small drawing of it beside the text (`mission_rows()` row key `species`, mission key `icon` for the Golden spore; drawn by `_draw_mission_pic`, redrawn each frame through the group `ev_mission_pic`). Toxic / rare ones are drawn in the form you meet them at your size.

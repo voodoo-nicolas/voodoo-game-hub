@@ -157,5 +157,44 @@ func _init() -> void:
 		e.events.clear()
 		if e.player.hp <= 0.0:
 			break
+	# 8. deep-only species: never in the shallows, a good share of what you meet at 300 m, at every size;
+	#    reef and surface species ("shallow") never down there
+	var deep_kinds := 0
+	for sp in Data.SPECIES:
+		if sp.has("deep"):
+			deep_kinds += 1
+	check(deep_kinds >= 24, "deep-only species: %d" % deep_kinds)
+	for lv in range(1, 11):
+		for where in [14.0, 300.0]:
+			var p = Ev.new()
+			p.reset(700 + lv)
+			p.sight_rank = 2
+			p.move_rank = 1
+			p.player.mass = Data.LEVELS[lv - 1] + 1.0
+			p._mass_seen = -1.0
+			p._sync_mass()
+			p.player.pos.y = where * 50.0
+			var picks := 0
+			var deep_picks := 0
+			var kinds := {}
+			for i in 500:
+				p.npcs.clear()
+				p._hunter_cd = 0.0
+				var sp: Dictionary = p._pick_species()
+				if sp.is_empty():
+					continue
+				picks += 1
+				if sp.has("deep"):
+					deep_picks += 1
+					kinds[sp.id] = true
+					check(where >= float(sp.deep), "%s at %d m (lives from %d m)" % [sp.id, int(where), int(sp.deep)])
+				if sp.has("shallow"):
+					check(where <= float(sp.shallow), "%s at %d m (lives down to %d m)" % [sp.id, int(where), int(sp.shallow)])
+			check(picks > 0, "size %d meets someone at %d m" % [lv, int(where)])
+			if where > 100.0:
+				print("size %d at 300 m: %d%% deep-only, %d kinds" % [lv, int(100.0 * deep_picks / maxf(picks, 1)), kinds.size()])
+				check(deep_picks * 4 >= picks, "size %d at 300 m: deep-only species are %d of %d" % [lv, deep_picks, picks])
+			else:
+				check(deep_picks == 0, "size %d meets deep-only species at 14 m" % lv)
 	print("FAILS: %d" % fails)
 	quit(1 if fails else 0)

@@ -49,6 +49,20 @@ func _draw_zoo(c: Control, voodoo: bool) -> void:
 			Art.draw_creature(c, o + Vector2(116.0, 26.0), 14.0, sp, 0.0, clock, 9.0 * 1.37, voodoo, 5, true)
 		c.draw_string(font, o + Vector2(6.0, 134.0), "%s (%s %d)" % [sp.name, str(sp.role).left(1), int(sp.tier)], HORIZONTAL_ALIGNMENT_LEFT, CELL.x - 8.0, 14, Color(0.85, 0.93, 1.0))
 
+## The deep-only species, big (deep_species.png).
+func _draw_deep_species(c: Control, voodoo: bool) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.02, 0.05, 0.09))
+	var font := ThemeDB.fallback_font
+	var list: Array = []
+	for sp in Data.SPECIES:
+		if sp.has("deep"):
+			list.append(sp)
+	for i in list.size():
+		var sp: Dictionary = list[i]
+		var o := Vector2((float(i % 8) + 0.5) * c.size.x / 8.0, (float(i / 8) + 0.42) * c.size.y / 3.0)
+		Art.draw_creature(c, o, 34.0, sp, 0.0, clock, 3.0 * 1.37 + float(i), voodoo, maxi(int(sp.tier), 3), true)
+		c.draw_string(font, o + Vector2(-85.0, 100.0), "%s %d m" % [sp.name, int(sp.deep)], HORIZONTAL_ALIGNMENT_CENTER, 170.0, 13, Color(0.85, 0.93, 1.0))
+
 ## The sea monsters, big (monsters.png): ten in two rows.
 func _draw_monsters(c: Control, voodoo: bool) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.02, 0.05, 0.09))
@@ -91,6 +105,12 @@ func _initialize() -> void:
 	mon.draw.connect(_draw_monsters.bind(mon, skin == "voodoo"))
 	root.add_child(mon)
 	await _shot("monsters", 6)
+	var dsp := Control.new()
+	dsp.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dsp.draw.connect(_draw_deep_species.bind(dsp, skin == "voodoo"))
+	root.add_child(dsp)
+	await _shot("deep_species", 6)
+	dsp.queue_free()
 	if args.size() > 2 and args[2] == "monsters":
 		quit()
 		return

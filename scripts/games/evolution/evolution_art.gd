@@ -199,7 +199,7 @@ static func draw_ripples(ci: CanvasItem, c: Vector2, r: float, t: float, alpha: 
 ## Shapes drawn by `_animal` (everything from size 3 on, and the rare creatures).
 const ANIMAL_SHAPES := ["fish", "jelly", "squid", "ray", "snake", "octopus", "turtle", "star", "seahorse", "mermaid", "poseidon",
 	"crab", "shrimp", "nautilus", "urchin", "slug",       # 2026-12-29: more kinds of body
-	"megalodon", "kraken", "leviathan", "serpent", "wyrm", "maw", "titan", "ammonite", "phantom"]     # the sea monsters' own
+	"megalodon", "kraken", "leviathan", "serpent", "wyrm", "maw", "titan", "ammonite", "phantom", "isopod"]     # the sea monsters' own
 
 ## One creature of species `sp` (evolution_data.gd). `voodoo`: neon wireframe skin. `lvl`: its own size, which
 ## decides what the toxic and rare ones (sized relative to you) look like: from size 3 on they are animals,
@@ -579,6 +579,8 @@ static func _animal(ci: CanvasItem, r: float, col: Color, shape: String, plan: D
 			_merfolk(ci, r, col, t, sd, voodoo, false)
 		"poseidon":
 			_merfolk(ci, r, col, t, sd, voodoo, true)
+		"isopod":
+			_isopod(ci, r, col, plan, t, sd, lvl, voodoo)
 		"megalodon":
 			_megalodon(ci, r, col, plan, t, sd, lvl, voodoo)
 		"kraken":
@@ -968,8 +970,8 @@ static func _jelly(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: fl
 		else:
 			_tapered(ci, line, maxf(r * 0.1, 1.6), Color(col, 0.55))
 			_tapered(ci, line, maxf(r * 0.05, 1.0), col.lightened(0.4))
-	# the frilly arms in the middle
-	for k in 3:
+	# the frilly arms in the middle (a comb jelly has none: plan "bare")
+	for k in (0 if plan.get("bare", false) else 3):
 		var fl := PackedVector2Array()
 		for j in 9:
 			var f := float(j) / 8.0
@@ -980,6 +982,16 @@ static func _jelly(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: fl
 		for i in pts.size():
 			pts[i] = Vector2(pts[i].x * (1.3 if pts[i].x > 0.0 else 0.9), pts[i].y)
 	_torso(ci, pts, col, voodoo, r)
+	if plan.get("combs", false):         # a comb jelly: rows of beating hairs that shimmer through the rainbow
+		for k in 6:
+			var cy := (float(k) - 2.5) / 2.5
+			var row := PackedVector2Array()
+			for j in 9:
+				var cf := float(j) / 8.0
+				var cx := lerpf(-0.75, 1.1, cf) * br
+				row.append(Vector2(cx, cy * br * 0.8 * sqrt(maxf(1.0 - pow(lerpf(-0.8, 0.85, cf), 2.0), 0.0))))
+			for j in 8:
+				ci.draw_line(row[j], row[j + 1], Color.from_hsv(fposmod(t * 0.5 + float(j) * 0.11 + float(k) * 0.07, 1.0), 0.75 if not voodoo else 0.5, 1.0, 0.9), maxf(r * 0.05, 1.3), true)
 	if plan.get("rings", false) and not voodoo:      # the four rings of a moon jelly
 		for k in 4:
 			var rc := Vector2.RIGHT.rotated(TAU * float(k) / 4.0 + 0.78) * br * 0.3
@@ -1182,6 +1194,19 @@ static func _snake(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: fl
 
 ## An octopus: a round head in front, eight arms curling behind it.
 static func _octopus(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: float, sd: float, lvl: int, voodoo: bool) -> void:
+	var reach: float = 0.85 if plan.get("short", false) else 1.5      # (a dumbo octopus has short arms)
+	if plan.get("web", false):           # skin between the arms, like a cloak or an umbrella (vampire squid, dumbo)
+		var web := PackedVector2Array([Vector2(-r * 0.15, r * 0.45)])
+		var open := 0.8 + 0.2 * sin(t * 1.8 + sd)
+		for k in 9:
+			var wa := PI + (float(k) - 4.0) * 0.3 * open
+			web.append(Vector2(-r * 0.15, 0.0) + Vector2.RIGHT.rotated(wa) * r * (0.35 + reach * (0.72 if k % 2 == 0 else 0.6)))
+		web.append(Vector2(-r * 0.15, -r * 0.45))
+		_part(ci, web, col.darkened(0.25), voodoo, r * 0.03, 0.95)
+	if plan.get("ears", false):          # two fins like ears on the head
+		var flap := sin(t * 3.0 + sd) * r * 0.1
+		for s: float in [-1.0, 1.0]:
+			_part(ci, PackedVector2Array([Vector2(r * 0.35, s * r * 0.45), Vector2(r * 0.5, s * (r * 1.0 + flap)), Vector2(r * 0.05, s * (r * 1.05 + flap)), Vector2(-r * 0.05, s * r * 0.5)]), col.lightened(0.1), voodoo, r * 0.03, 0.85)
 	for k in 8:
 		var a0 := PI + (float(k) - 3.5) * 0.3
 		var curl := 0.9 if k % 2 == 0 else -0.9
@@ -1189,7 +1214,8 @@ static func _octopus(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: 
 		for j in 12:
 			var f := float(j) / 11.0
 			var a := a0 + curl * f * f * (0.8 + 0.4 * sin(t * 2.0 + float(k) + sd))
-			line.append(Vector2(-r * 0.15, 0.0) + Vector2.RIGHT.rotated(a) * r * (0.35 + 1.5 * f))
+			#line.append(Vector2(-r * 0.15, 0.0) + Vector2.RIGHT.rotated(a) * r * (0.35 + 1.5 * f))
+			line.append(Vector2(-r * 0.15, 0.0) + Vector2.RIGHT.rotated(a) * r * (0.35 + reach * f))
 		if voodoo:
 			strip(ci, line, Color(col, 0.85), maxf(r * 0.045, 1.4), true)
 		else:
@@ -1657,6 +1683,39 @@ static func _copepod(ci: CanvasItem, r: float, col: Color, t: float, sd: float) 
 		ci.draw_line(Vector2(sx, -r * 0.36), Vector2(sx, r * 0.36), Color(col.darkened(0.5), 0.4), maxf(r * 0.03, 1.0), true)
 	disc(ci, Vector2(r * 0.52, 0.0), maxf(r * 0.1, 1.2), Color(0.92, 0.15, 0.12))
 	disc(ci, Vector2(r * 0.5, -r * 0.03), maxf(r * 0.035, 0.8), Color(1, 1, 1, 0.8))
+
+## A giant isopod (deep water): an armoured oval in overlapping plates, like a woodlouse the size of a cat; two long
+## feelers, seven legs a side, a fan at the tail.
+static func _isopod(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: float, sd: float, lvl: int, voodoo: bool) -> void:
+	var limb := col.lightened(0.3) if not voodoo else col
+	for s: float in [-1.0, 1.0]:
+		for k in 7:
+			var lx := r * (0.6 - 0.2 * float(k))
+			var sw := sin(t * 6.0 + float(k) * 0.9 + s) * r * 0.08
+			ci.draw_line(Vector2(lx, s * r * 0.4), Vector2(lx - r * 0.1 + sw, s * r * 0.82), limb, maxf(r * 0.05, 1.2), true)
+		var feel := PackedVector2Array()
+		for j in 8:
+			var f := float(j) / 7.0
+			feel.append(Vector2(r * (0.85 + 0.75 * f), s * r * (0.15 + 0.5 * f) + sin(t * 3.0 + f * 3.0 + s + sd) * r * 0.1 * f))
+		strip(ci, feel, limb, maxf(r * 0.045, 1.2), true)
+		_part(ci, PackedVector2Array([Vector2(-r * 0.8, s * r * 0.1), Vector2(-r * 1.25, s * r * 0.45), Vector2(-r * 1.3, s * r * 0.1)]), col, voodoo, r * 0.03, 0.85)
+	var shell := PackedVector2Array()
+	for i in 24:
+		var a := TAU * float(i) / 24.0
+		shell.append(Vector2(cos(a) * r * 1.0 * (1.0 - 0.12 * maxf(-cos(a), 0.0)), sin(a) * r * 0.58))
+	_torso(ci, shell, col, voodoo, r)
+	var seam := Color(col.darkened(0.6), 0.75) if not voodoo else Color(col, 0.8)
+	for k in 8:
+		var px := r * (0.62 - 0.19 * float(k))
+		var ph := r * 0.58 * sqrt(maxf(1.0 - pow(px / r, 2.0), 0.0))
+		arc(ci, Vector2(px + ph * 0.55, 0.0), ph * 1.15, PI - 1.05, PI + 1.05, 9, seam, maxf(r * 0.04, 1.1), true)
+	if not voodoo:
+		ci.draw_line(Vector2(r * 0.7, 0.0), Vector2(-r * 0.8, 0.0), Color(col.lightened(0.45), 0.5), maxf(r * 0.05, 1.2), true)
+	if lvl >= 6:
+		for k in 4:
+			_glow_dot(ci, Vector2(r * (0.4 - 0.3 * float(k)), r * 0.36 * (1.0 if k % 2 == 0 else -1.0)), maxf(r * 0.035, 1.0), t, float(k))
+	for s: float in [-1.0, 1.0]:
+		_eye_pair(ci, Vector2(r * 0.8, s * r * 0.26), maxf(r * 0.1, 1.5), col, voodoo, false)
 
 # ---------- sea monsters (owner 2026-12-29: "give the sea monsters their own body shapes") ----------
 # Megalodon, Kraken, Leviathan, Sea serpent, Sea wyrm, Abyss maw, Titan turtle, Ancient nautilus and Phantom jelly

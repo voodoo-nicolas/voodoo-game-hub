@@ -194,6 +194,7 @@ const TUNING := {
 	"fall_xp": 0.03,            # reaching its middle feeds this share of your size
 	"lure_from": 5,             # your size: from here some "pearls" are an anglerfish's lure
 	"lure_trigger": 5.0,        # it strikes when you are within this many pearl sizes
+	"deep_species_weight": 2.5, # a deep-only species (Data.SPECIES "deep": metres) is picked this much more often down there
 }
 
 ## Growth stages: [from mass, name]. Names are translated by the game. Each starts where a size starts
@@ -829,7 +830,11 @@ func _pick_species() -> Dictionary:
 	var weights: Array = []
 	var total := 0.0
 	var tier_cap := clampi(lvl, 1, 10)
+	var dm := depth_m()
 	for sp in Data.SPECIES:
+		# deep-only species never above their depth, reef and surface species never below theirs (2026-12-29)
+		if (sp.has("deep") and dm < float(sp.deep)) or (sp.has("shallow") and dm > float(sp.shallow)):
+			continue
 		if sp.has("trait") or sp.role == "toxic" or sp.role == "rare" or int(sp.tier) > tier_cap + (1 if sp.role == "hunter" and lvl == 2 else 0) or lvl > int(sp.get("until", 99)):
 			continue
 		if sp.role == "hunter" and (not hunters_on() or threats >= threat_cap() or _hunter_cd > 0.0 or boss_warn > 0.0 or not boss.is_empty()):
@@ -840,6 +845,8 @@ func _pick_species() -> Dictionary:
 		var w: float = 1.0 if diff >= 3 else float(Data.LEVEL_WEIGHT.get(diff, 0.0))
 		if w <= 0.0 or int(counts.get(sl, 0)) >= Data.LEVEL_CAP:
 			continue
+		if sp.has("deep"):
+			w *= t("deep_species_weight")
 		if sp.role == "hunter":
 			w *= Data.DIFFICULTY[difficulty].hunters * t("hunter_weight") * (t("early_hunter_mult") if lvl == 2 else 1.0) * (t("late_enemy_mult") if lvl > int(t("late_from")) else 1.0)
 		cands.append(sp)
