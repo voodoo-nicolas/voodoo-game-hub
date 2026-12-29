@@ -29,7 +29,7 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## The build being tested: next pack number, then a count of the builds made for it. The Landing shows it in the
 ## corner only while it is newer than the published pack (whose number the footer shows). Raise it with every
 ## build handed over (owner 2026-12-27: a version number on everything).
-const BUILD := "9.7"
+const BUILD := "9.8"
 const Carousel = preload("res://scripts/games/road_rage/road_rage_carousel.gd")
 ## Home screen + pause menu, copied into this game's folder by `hub.py sync`.
 const HomeKit = preload("res://scripts/games/road_rage/home_kit.gd")
@@ -274,7 +274,8 @@ func _build_ui() -> void:
 			pad.set_state("y", {"sub": tr("Item").to_upper()})
 		# A gamepad (owner, 2026-12-28): right trigger = gas, left trigger = brake, A = handbrake (drift),
 		# X / B / Y = use the item. Older apps have no joy_map: there A B X Y stay gas, brake, drift, item.
-		if "joy_map" in pad:
+		_pad_maps = "joy_map" in pad
+		if _pad_maps:
 			pad.joy_map = JOY_MAP.duplicate()
 		pad.visible = false
 	pause_btn = Button.new()
@@ -984,11 +985,35 @@ func _read_input(p: int) -> void:
 			var v: Vector2 = pad.get_vector("move")
 			steer += v.x
 			# with a gamepad the stick only steers (the triggers drive); under a thumb, up / down still drive
-			var joy: bool = pad.has_method("gamepad_active") and pad.gamepad_active() and "joy_map" in pad
-			gas = gas or pad.is_down("a") or (v.y < -0.6 and not joy)
-			brake = brake or pad.is_down("b") or (v.y > 0.6 and not joy)
-			drift = drift or pad.is_down("x")
-			use = use or pad.is_down("y")
+			var j := _joy_read()
+			var joy: bool = bool(j.any) or (pad.has_method("gamepad_active") and pad.gamepad_active())
+			if _pad_maps:
+				gas = gas or pad.is_down("a") or (v.y < -0.6 and not joy)
+				brake = brake or pad.is_down("b") or (v.y > 0.6 and not joy)
+				drift = drift or pad.is_down("x")
+				use = use or pad.is_down("y")
+			else:
+				# An app whose Pad has no joy_map turns the gamepad's A B X Y into its own a b x y (gas, brake,
+				# drift, item): a part counts only while the gamepad button behind it is up, i.e. a finger has it.
+				gas = gas or (pad.is_down("a") and not j.a) or (v.y < -0.6 and not joy)
+				brake = brake or (pad.is_down("b") and not j.b) or (v.y > 0.6 and not joy)
+				drift = drift or (pad.is_down("x") and not j.x)
+				use = use or (pad.is_down("y") and not j.y)
+				if not pad.has_method("gamepad_active"):     # an app from before gamepads: the stick too
+					steer += float(j.steer)
+			# The gamepad itself, read here as well (owner, 2026-12-29: on his app the triggers did nothing and
+			# B still braked): the same buttons whatever the app's Pad does with them.
+			gas = gas or j.rt
+			brake = brake or j.lt
+			drift = drift or j.a
+			use = use or j.x or j.b or j.y
+		else:
+			var j2 := _joy_read()
+			steer += float(j2.steer)
+			gas = gas or j2.rt
+			brake = brake or j2.lt
+			drift = drift or j2.a
+			use = use or j2.x or j2.b or j2.y
 	var tp: TouchPad = touch[p]
 	var auto := bool(prefs.auto_gas)
 	if tp.visible:
@@ -1008,6 +1033,31 @@ func _read_input(p: int) -> void:
 	use_prev[p] = use
 
 var _right_shift := false
+var _pad_maps := false     # the app's Pad takes a button map (joy_map, app 0.51.1 and later)
+
+## Every connected gamepad, read directly: triggers, face buttons, and the left stick / D-pad for steering.
+func _joy_read() -> Dictionary:
+	var j := {"rt": false, "lt": false, "a": false, "b": false, "x": false, "y": false, "steer": 0.0, "any": false}
+	var devices: Array = Input.get_connected_joypads()
+	if devices.is_empty():
+		devices = [0]     # (a faked gamepad in a test is not "connected")
+	for d in devices:
+		j.rt = j.rt or Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) > 0.5
+		j.lt = j.lt or Input.get_joy_axis(d, JOY_AXIS_TRIGGER_LEFT) > 0.5
+		j.a = j.a or Input.is_joy_button_pressed(d, JOY_BUTTON_A)
+		j.b = j.b or Input.is_joy_button_pressed(d, JOY_BUTTON_B)
+		j.x = j.x or Input.is_joy_button_pressed(d, JOY_BUTTON_X)
+		j.y = j.y or Input.is_joy_button_pressed(d, JOY_BUTTON_Y)
+		var sx := Input.get_joy_axis(d, JOY_AXIS_LEFT_X)
+		var sy := Input.get_joy_axis(d, JOY_AXIS_LEFT_Y)
+		var dp := float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_RIGHT)) - float(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_LEFT))
+		if absf(sx) > 0.2 and absf(sx) > absf(float(j.steer)):
+			j.steer = signf(sx) * (absf(sx) - 0.2) / 0.8
+		if dp != 0.0:
+			j.steer = dp
+		j.any = j.any or absf(sx) > 0.2 or absf(sy) > 0.2 or dp != 0.0
+	j.any = j.any or j.rt or j.lt or j.a or j.b or j.x or j.y
+	return j
 var _left_shift := false
 
 func _unhandled_key_input(e: InputEvent) -> void:
