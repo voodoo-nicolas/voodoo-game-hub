@@ -333,7 +333,7 @@ static func ridges(w, mid: Vector2, rad: float, base: Color) -> void:
 		var burnt: bool = theme == "volcano"        # black teeth against the glow
 		m.set_shader_parameter("lit", top * 1.12 if burnt else top.lightened(0.16))
 		m.set_shader_parameter("shade", top.darkened((0.4 if burnt else 0.24) - 0.04 * far))
-		m.set_shader_parameter("haze", top.lerp(haze, 0.7))
+		m.set_shader_parameter("haze", top.lerp(haze.lerp(w.pal.sky, 0.5) if theme == "forest" else haze, 0.7))
 		m.set_shader_parameter("tall", tall)
 		m.set_shader_parameter("grain", 0.85 - 0.1 * far if sharp else 0.32)
 		m.set_shader_parameter("bands", 1.0 if theme in ["desert", "volcano"] else 0.0)

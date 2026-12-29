@@ -47,6 +47,19 @@ var shore_y0: int = 0                # its first row
 var shore_s := PackedFloat32Array()  # per shore cell: how far out to sea (> 0) or inland (< 0), in parts of the band's depth
 var sand := PackedFloat32Array()     # 0..1 sand lying here (beach, dunes, islands); empty on maps without a shore
 var salt := PackedFloat32Array()     # 0..1 salt marsh (the shore's wet heath)
+## The tide (2026-12-29, owner: "add swimming animals and a tide"). The sea's bed and the beach are one slow slope
+## through the shore line, and the sea's level rises and falls over it: `tide` -1 (low) .. 1 (high) moves the level
+## by TIDE_H each way, which moves the water's edge about three cells (10 m) up or down the sand. The arrays stay as
+## they were generated (the mean tide: every place and find is put down against those); water_at() works the sea's
+## part out from the bed's height once the game has set a tide (tide_on).
+const TIDE_H := 0.01125              # height the sea gains at high tide (0.18 m in the 3D world)
+const TIDE_REACH := 0.05             # shore cells nearer the line than this (shore_s) are the sea's to wet
+const SEA_SLOPE := 0.0225            # bed this far under the sea's level = full depth (water 1.0)
+var tide: float = 0.0
+var tide_on := false
+var sea0: float = 0.0                # the mean sea level, in height units (the foot of the beach)
+var _fresh := PackedFloat32Array()   # per shore cell: the water that is not the sea's (marsh pools, river mouths)
+var _tide_py: float = INF            # world y above (north of) which no spot is the sea's
 var core_gw: int = 0                 # the old land's grid size (it never changes, so its noise and shape do not either)
 var core_gh: int = 0
 var frozen := false                  # water is ice: walkable, slippery
@@ -273,6 +286,11 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 	shore_s = PackedFloat32Array()
 	sand = PackedFloat32Array()
 	salt = PackedFloat32Array()
+	_fresh = PackedFloat32Array()
+	_tide_py = INF
+	tide = 0.0
+	tide_on = false
+	sea0 = STEP + 0.0025   # _shore_height's beach starts here
 	var smooth := PackedFloat32Array()   # the shore's heights before the ledges are cut (dunes and beach have none)
 	if shore_rows > 0:
 		shore_s.resize((gh - shore_y0) * gw)
@@ -443,6 +461,24 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 	for i in n:
 		if trail[i] > 0.5 and water[i] > 0.0:
 			water[i] = minf(water[i], 0.22)
+	# 5b. The tide's bed (2026-12-29): under the sea the ground carries on down from the foot of the beach as deep
+	# as the water above it says (it was one flat shelf), so a falling sea uncovers it strip by strip and the sand
+	# bar comes up dry. What is not the sea's water in the shore's cells is kept apart for water_at().
+	if shore_rows > 0:
+		_fresh.resize(shore_rows * gw)
+		var top := gh
+		for y in range(shore_y0, gh):
+			for x in gw:
+				var i := y * gw + x
+				var j := (y - shore_y0) * gw + x
+				if shore_s[j] > 0.0:
+					height[i] = sea0 - (water[i] - 0.1) * SEA_SLOPE
+					_fresh[j] = 0.0
+				else:
+					_fresh[j] = water[i]
+				if shore_s[j] > -TIDE_REACH and y < top:
+					top = y
+		_tide_py = float(top - 1) * CELL
 	# 6. Forest: clumps, none in water, on the trail, at the den or in the meadow.
 	var fk: float = float(kn.forest)
 	for y in gh:
@@ -665,9 +701,60 @@ func coast_at(p: Vector2) -> float:
 	var y := clampi(int(round(p.y / CELL)), shore_y0, gh - 1)
 	return shore_s[(y - shore_y0) * gw + x]
 
+## coast_at, but smooth from cell to cell (the 3D ground fades its bumps out with it towards the tide's strip).
+func coast_soft(p: Vector2) -> float:
+	if shore_rows <= 0 or p.y < float(shore_y0) * CELL:
+		return -1.0
+	var fx := clampf(p.x / CELL, 0.0, gw - 1.001)
+	var fy := clampf(p.y / CELL - float(shore_y0), 0.0, float(shore_rows) - 1.001)
+	var x0 := int(fx)
+	var y0 := int(fy)
+	var i := y0 * gw + x0
+	var a := lerpf(shore_s[i], shore_s[i + 1], fx - x0)
+	var b := lerpf(shore_s[i + gw], shore_s[i + gw + 1], fx - x0)
+	return lerpf(a, b, fy - y0)
+
 ## Sea water (salt: a wolf cannot drink it), as against a lake, a river, a marsh pool.
 func is_sea(p: Vector2) -> bool:
-	return shore_rows > 0 and coast_at(p) > -0.012 and water_at(p) > 0.06
+	# return shore_rows > 0 and coast_at(p) > -0.012 and water_at(p) > 0.06
+	# 2026-12-29: a high tide's water further up the beach than that is the sea too.
+	if shore_rows <= 0:
+		return false
+	var c := coast_at(p)
+	if c > -0.012:
+		return water_at(p) > 0.06
+	return tide_on and c > -TIDE_REACH and sea_depth(p) > 0.06
+
+## Where the sea can come at some tide (the bed, the strip the tide covers and uncovers, a little of the beach).
+func tidal(p: Vector2) -> bool:
+	return shore_rows > 0 and p.y >= _tide_py and coast_at(p) > -TIDE_REACH
+
+## The sea's level now, in height units.
+func sea_level() -> float:
+	return sea0 + tide * TIDE_H
+
+## How deep the sea stands over p now (0 dry .. 1 deep), by the bed's height under the sea's level.
+func sea_depth(p: Vector2) -> float:
+	if not tidal(p):
+		return 0.0
+	var d := sea0 + tide * TIDE_H - sample(height, p)
+	return clampf(0.1 + d / SEA_SLOPE, 0.1, 1.0) if d > 0.0 else 0.0
+
+## The way out to sea from p (towards deeper water, off an island too).
+func seaward(p: Vector2) -> Vector2:
+	var e := CELL * 2.0
+	var g := Vector2(coast_at(p + Vector2(e, 0.0)) - coast_at(p - Vector2(e, 0.0)), coast_at(p + Vector2(0.0, e)) - coast_at(p - Vector2(0.0, e)))
+	return g.normalized() if g.length() > 0.00001 else Vector2.DOWN
+
+func _fresh_at(p: Vector2) -> float:
+	var fx := clampf(p.x / CELL, 0.0, gw - 1.001)
+	var fy := clampf(p.y / CELL - float(shore_y0), 0.0, float(shore_rows) - 1.001)
+	var x0 := int(fx)
+	var y0 := int(fy)
+	var i := y0 * gw + x0
+	var a := lerpf(_fresh[i], _fresh[i + 1], fx - x0)
+	var b := lerpf(_fresh[i + gw], _fresh[i + gw + 1], fx - x0)
+	return lerpf(a, b, fy - y0)
 
 ## The nearest water a wolf can drink: wet_spot, but never the sea.
 func fresh_spot(p: Vector2, deep: float = 0.12) -> Vector2:
@@ -678,7 +765,9 @@ func fresh_spot(p: Vector2, deep: float = 0.12) -> Vector2:
 	for y in gh:
 		for x in gw:
 			if water[y * gw + x] >= deep:
-				if y >= shore_y0 and shore_s[(y - shore_y0) * gw + x] > -0.012:
+				# if y >= shore_y0 and shore_s[(y - shore_y0) * gw + x] > -0.012:
+				# 2026-12-29: nor a pool so near the beach that a high tide runs into it.
+				if y >= shore_y0 and shore_s[(y - shore_y0) * gw + x] > -TIDE_REACH:
 					continue
 				var q := Vector2(x, y) * CELL
 				var d := q.distance_squared_to(p)
@@ -827,6 +916,15 @@ func height_at(p: Vector2) -> float:
 	return sample(height, p)
 
 func water_at(p: Vector2) -> float:
+	# return sample(water, p)
+	# 2026-12-29: on the shore the sea's part follows the tide (see `tide`).
+	if not tide_on or p.y < _tide_py or coast_at(p) <= -TIDE_REACH:
+		return sample(water, p)
+	return maxf(sea_depth(p), _fresh_at(p))
+
+## The water as the land was made (the mean tide): what the 3D world builds its ground and plants against, so a
+## square built at high tide is the same as one built at low tide.
+func water0_at(p: Vector2) -> float:
 	return sample(water, p)
 
 func forest_at(p: Vector2) -> float:

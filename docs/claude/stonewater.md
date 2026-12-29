@@ -502,7 +502,8 @@ Full notes: `docs/wolf_pack/OVERHAUL.md` section 8. Test: `tools/test_wolf_shore
 - Shot tool look spots: beach, sea, dunes, marsh, bar, shorepass, light, hut, wreck, seal, crab, moose, shell,
   glass, amber, crystal, relic, tooth.
 - NOT built (in this round; badges and sea sounds came on 2026-12-28, see the next section): no new badges; no new
-  music or sounds; seals and crabs are land animals only (nothing swims); no tide; the gulls
+  music or sounds; seals and crabs are land animals only (nothing swims); no tide (both came on 2026-12-29, see
+  "The tide and swimming"); the gulls
   are scenery (they do not land or scare). Published as pack v29 the same day (built on the second PC, see below).
 - Speed on the older lands (weak Intel UHD 600, Low/Near, 2 old + 3 new runs, back to back): median frame 51 ms
   old, 54 ms new, "gpu" 32.5 vs 34.2 ms; the same code differs by +-15 ms from run to run, so no slowdown is proven
@@ -543,3 +544,51 @@ Full notes: `docs/wolf_pack/OVERHAUL.md` section 8. Test: `tools/test_wolf_shore
   `_update_sea_sound`. No sound for the lighthouse, crabs or moose; the sea does not get louder in a storm.
 - `tools/i18n/es.json` on master holds two keys twice ("Table_Large", "Vase_2", both null, not Stonewater's): a
   load-and-dump rewrite would drop one of each, so new keys were appended as text.
+
+## The tide and swimming (pack v31 LIVE 2026-12-29, PR #22;
+## owner: "add swimming animals and a tide")
+Tests: `tools/test_wolf_shore.gd` (`_tide_checks`), `tools/test_wolf_pack_game.gd` (the 3D part).
+- **The tide is the day clock's**: `E.tide_at(clock) = -cos(TAU * 2 * (clock - TIDE_LOW_AT))`, `TIDE_LOW_AT` 0.3.
+  Low water at 0.30 and 0.80 of the day (mid-morning, deep night), high water at 0.05 and 0.55. Nothing is saved.
+  `_tide()` runs in `_day`, tells the terrain (`tide`, `tide_on`) and sends `["tide", "low" | "high"]` when it turns;
+  the game shows a banner only to a wolf on the shore (`sea_near > 0.05`).
+- **Terrain**: the sea's bed is no longer one flat shelf: under a sea cell the ground is
+  `sea0 - (water - 0.1) * SEA_SLOPE` (`sea0` = STEP + 0.0025 = the foot of the beach), so beach and bed are one slope
+  through the line. The sea's level is `sea0 + tide * TIDE_H` (TIDE_H 0.01125 = 0.18 m); the water's edge moves about
+  9 m each way (measured: 18.6 m between high and low water on a plain stretch). `water[]`, `sand[]`, `salt[]`,
+  `shore_s[]` and every height on land are untouched: all 340 places, 214 finds, 268 animals and 48 posts are where
+  pack v30 has them (compared item by item before and after). Only the heights under the sea changed.
+- `water_at(p)`: with `tide_on`, inside the sea's reach (`coast_at > -TIDE_REACH`, 0.05) it is
+  `max(sea_depth(p), _fresh_at(p))`: the sea by the bed's height under the level, plus what was never the sea's
+  (marsh pools). Everywhere else, and before the game sets a tide, it is the array as before.
+  `water0_at(p)` = the land as made (mean tide). **The 3D world builds against `water0_at`** (ground bumps, the
+  water sheet's squares, plants), so a square built at high tide is the square built at low tide. New: `tidal(p)`,
+  `sea_level()`, `sea_depth(p)`, `seaward(p)`, `coast_soft(p)`. `is_sea` and `fresh_spot` know the tide's reach.
+- A river's mouth or other low ground just inland of the line now takes the sea by its height (about 24 cells at the
+  mean tide): an estuary, salt at the mouth. That is the one place the mean tide differs from pack v30's water.
+- **The sand bar** (36 shallow cells out in the sea): dry below tide -0.2 (about 2 min 37 s around each low water), a
+  wade at the mean tide, a swim at high water.
+- **3D**: the sea's corners (`_sea_corner`) lie at one level; `WATER_SHADER` has `sea_y` (set by `_tick_tide` when it
+  moves 3 mm) and each sea corner carries its bed's height in UV.x, so depth, the foam at the edge and the surf lines
+  follow the level. The sheet also covers the strip a high tide reaches (it is under the sand until then).
+  `ground_y` has no bumps on the tide's strip (they are taller than the tide). `water_y(p)` = the tide's level over
+  the sea, -INF where the bed is bare. `_build_sea`'s far sheets are sea corners too.
+- **Swimming, rules**: species key `"swims"` = speed in water against speed on land (`prey_ground`): moose 1.0, seal
+  2.0; everything else, and wolves, keep WADE / SWIM. `"sea"` (seal): flees towards `seaward()` while near the
+  coast; its herd keeps the tide's hours in the life layer (state "swim" above tide 0.1, goal `_sea_spot`, day and
+  night). A seal swimming in deep water gets its wind back even while it flees: with its wind it does 1080 px/s,
+  a grown wolf sprinting in deep water 871 (measured in the test: 1042 against 871); on sand it tires in five
+  seconds and a trotting wolf has it. `_tide_push`: an animal that does not swim walks up the beach out of water deeper than 0.14 (crabs).
+- **Swimming, picture** (`_swim` in `_animate`, for wolves and prey): in water deeper than 0.4-0.55 an animal with a
+  "float" line rides with the surface at that line (wolf 0.36 of its length, deer and cattle 0.46, seal / sheep /
+  boar 0.5 m, rabbit 0.15), level, bobbing, paddling at a walk, with ripples (`_ripple`, 16 hoops). Seals roll
+  under now and then. Lakes and rivers are 0.34 m deep in the picture: the legs go under the bed, unseen.
+- Help: two How to Play lines. Banners: "Low tide: ..." / "High tide: ...". EN + ES.
+- Shot tool: `look_swim`, `look_sealsea`, and a tide part: `world@0@1@look_beach@low|mid|high`.
+- At high water 8 of the shore's finds lie under the sea (3 of them at swimming depth) and one encounter spot:
+  beachcombing is for low water (said in How to Play). No animal's home ground is under high water.
+- `water_at` on the shore costs 4.7 us with the tide against 2.1 us (200,000 calls, this PC).
+- NOT done: no frame-rate measurement of the wider sea sheet; nobody has seen it on a phone or the web build;
+  the sand's wet look does not follow the tide (the wet band is fixed, it happens to cover the tide's strip); the
+  2D map shows the mean tide; the tide has no clock or mark on the screen; wolves cannot be drowned or tired by
+  swimming; no new badge (the 1000 points are spent); the surf's sound does not move with the tide.

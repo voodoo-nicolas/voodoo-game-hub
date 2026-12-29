@@ -181,7 +181,18 @@ func _forest() -> void:
 	_grow(_trees(Color("86b53c"), Color("d9d4c8"), 8.5, true), 1, 110, 1.6, 55.0, 0.8, 1.3, 0.5)
 	_grow(_trees(Color("5f9a36"), bark, 8.5), 1, 110, 2.4, 60.0, 0.8, 1.4, 0.5)
 	_grow(_shrubs(Color("4f9a3a"), 1.3), 2, 260, 0.4, 24.0, 0.6, 1.4, 0.8)
-	_grow(_ferns(Color("5aa63e"), 0.8), 1, 240, 0.1, 16.0, 0.6, 1.3, 0.8)
+	_grow(_ferns(Color("5aa63e"), 0.8), 2, 520, 0.1, 20.0, 0.6, 1.4, 0.8)
+	# what grows under the big trees: young firs, flowers in drifts, toadstools at the edge of the trail
+	_grow(_firs(Color("3f8a4a"), bark, 3.2, 1.2), 2, 360, 0.9, 34.0, 0.6, 1.4, 0.8)
+	for k in 3:
+		var bloom: Color = [Color("f4f0e0"), Color("ffd23f"), Color("b48ae0")][k]
+		w._place(Plants.grass(91 + k, 0.5, 1.5, [14, 22, 30][w.quality], Color("5f9a3a").darkened(dim), bloom.darkened(dim)), null, _spots(170, -1.0, 16.0, 0.8, 1.5, 0.9, {"sink": 0.02}), w._leaf_mat)
+	var cap: SurfaceTool = w.new_st()
+	for q in [[0.0, 0.0, 1.0], [0.3, 0.12, 0.7], [-0.2, 0.26, 0.55], [0.1, -0.3, 0.8]]:
+		var big: float = q[2]
+		w.cyl(cap, w.at(q[0], -0.05, q[1]), 0.05 * big, 0.04 * big, 0.32 * big, Color("f0ead8").darkened(dim), 6)
+		w.ball(cap, Transform3D(Basis.from_scale(Vector3(1, 0.55, 1)), Vector3(q[0], 0.27 * big, q[1])), 0.17 * big, Color("d2362a").darkened(dim), 9, 5)
+	w._place(cap, null, _spots(150, -1.2, 9.0, 0.55, 1.1, 0.8, {"sink": 0.0}))
 	_meadow(3600, 0.42, Color("6fa03a"), [Color("f4f0e0"), Color("ffd23f"), Color("b48ae0")])
 	_stones(3, 1.8, 190, 0.5, 50.0, 0.3, 2.4)
 	_put(["TreeStump", "WoodLog"], 0.9, 70, 0.8, 30.0, 0.8, 1.3, 0.5)
@@ -896,15 +907,38 @@ func _pillars() -> void:
 			y += (float(kind[2]) + 2.5) / steps * rr.randf_range(0.6, 1.4)
 		w._place(_lathe(rings, 13, 40 + v), null, _spots(int(kind[0]), float(kind[5]), 95.0, 0.7, 1.45, 0.8, {"close": false}), w._stone_mat, _lathe(rings, 7, 40 + v), 10)
 
+## Basalt: six-sided columns standing packed together, broken off at every height, the tallest in the middle.
 func _spires() -> void:
-	var st: SurfaceTool = w.new_st()
-	var r2 := RandomNumberGenerator.new()
-	r2.seed = 8
-	for k in 7:
-		var a := k * 0.9
-		var p := Vector3(cos(a) * 1.6, -1.0, sin(a) * 1.6) * (0.0 if k == 0 else 1.0)
-		w.cyl(st, Transform3D(Basis.from_euler(Vector3(sin(a) * 0.13, 0, -cos(a) * 0.13)), p - Vector3(0, 1, 0)), 0.95, 0.75, r2.randf_range(3.0, 8.0) if k > 0 else 10.0, Color("3a3034").lightened(0.05 * (k % 3)).darkened(dim), 6)
-	w._place(st, null, _spots(46, 3.0, 80.0, 0.5, 1.7, 1.0))
+	for v in 3:
+		var st: SurfaceTool = w.new_st()
+		var r2 := RandomNumberGenerator.new()
+		r2.seed = 8 + v
+		var wide := [0.62, 0.8, 0.5][v] as float
+		var tall := [9.0, 6.0, 13.0][v] as float
+		var lean := Basis.from_euler(Vector3(r2.randf_range(-0.1, 0.1), 0, r2.randf_range(-0.1, 0.1)))
+		for qx in range(-2, 3):
+			for qz in range(-2, 3):
+				var at := Vector2(qx + 0.5 * (qz & 1), qz * 0.866) * wide * 1.74
+				var far := at.length() / (wide * 4.0)
+				if far > 1.0 or r2.randf() < 0.12:
+					continue
+				var h := tall * (1.0 - 0.75 * far) * r2.randf_range(0.55, 1.15) + 1.5
+				var col := Color("37323a").lightened(r2.randf_range(0.0, 0.1)).darkened(dim).srgb_to_linear()     # the stone material takes its colours as they are
+				w.cyl(st, Transform3D(lean * Basis(Vector3.UP, PI / 6.0), lean * Vector3(at.x, -1.5, at.y)), wide, wide, h, col, 6)
+		w._place(st, null, _spots(18, 3.0, 80.0, 0.6, 1.6, 1.0), w._stone_mat)
+	# vents: a ring of scorched stones round a hole that glows
+	var ring: SurfaceTool = w.new_st()
+	var hot: SurfaceTool = w.new_st()
+	var r3 := RandomNumberGenerator.new()
+	r3.seed = 31
+	for k in 9:
+		var a := TAU * k / 9.0 + r3.randf_range(-0.2, 0.2)
+		var big := r3.randf_range(0.45, 0.85)
+		w.ball(ring, Transform3D(Basis.from_euler(Vector3(r3.randf(), r3.randf() * 3.0, r3.randf())).scaled(Vector3(1, 0.7, 1)), Vector3(cos(a) * 1.9, 0.1, sin(a) * 1.9)), big, Color("241f24").lightened(r3.randf_range(0.0, 0.08)).darkened(dim), 7, 5)
+	var fire: Color = Color("ff6a1e") if not w._voodoo() else Color("5aff2a")
+	w.cyl(hot, w.at(0, -0.2, 0), 1.9, 1.9, 0.32, fire, 12)
+	w.cyl(hot, w.at(0, -0.15, 0), 1.0, 1.0, 0.3, fire.lerp(Color("fff0a0"), 0.6), 10)
+	w._place(ring, hot, _spots(34, 2.5, 60.0, 0.7, 1.6, 0.5, {"sink": 0.0}))
 
 ## The mountain itself: a burning cone behind the hills, smoke over it.
 func _cone() -> void:

@@ -90,17 +90,20 @@ func _look_spot(name: String) -> Array:
 		# 2026-12-28 (the Saltwind Shore): look_beach (on the sand, along the surf), look_sea (from the beach, out to
 		# sea), look_dunes (from the dunes down to the water), look_marsh (the salt marsh), look_bar (the sand bar and
 		# its island), look_shorepass (the gap in the dune wall, from Millbrook's side).
-		"beach", "sea", "dunes", "marsh", "bar", "shorepass":
+		# 2026-12-29 (the tide, swimming): look_swim (the wolf out in the deep sea, looking back along the shore),
+		# look_sealsea (a seal herd put out in the sea, seen from the sand). A fifth part picks the tide's hour:
+		# "@look_beach@low" (0.3 of the day, as before), "@mid", "@high".
+		"beach", "sea", "dunes", "marsh", "bar", "shorepass", "swim":
 			if int(t.shore_rows) > 0:
-				var want: float = {"beach": -0.035, "sea": -0.02, "dunes": -0.2, "marsh": -0.6, "bar": -0.03, "shorepass": -2.0}[name]
-				var x3: float = {"beach": 6300.0, "sea": 4600.0, "dunes": 6900.0, "marsh": 5200.0, "bar": 1500.0, "shorepass": 6900.0}[name] * k
+				var want: float = {"beach": -0.035, "sea": -0.02, "dunes": -0.2, "marsh": -0.6, "bar": -0.03, "shorepass": -2.0, "swim": 0.045}[name]
+				var x3: float = {"beach": 6300.0, "sea": 4600.0, "dunes": 6900.0, "marsh": 5200.0, "bar": 1500.0, "shorepass": 6900.0, "swim": 6300.0}[name] * k
 				var y3: float = float(t.shore_y0) * t.CELL
 				while y3 < t.world.y - 300.0 and float(t.coast_at(Vector2(x3, y3))) < want:
 					y3 += 40.0
 				at = Vector2(x3, y3)
 				if name == "marsh":
 					at = t.dry_spot(Vector2(x3, (float(t.shore_y0) + 0.2 * float(t.shore_rows)) * t.CELL))
-				stare = at + {"beach": Vector2(3000, 260), "sea": Vector2(-600, 3000), "dunes": Vector2(900, 3000), "marsh": Vector2(-2600, 900), "bar": Vector2(0, 3000), "shorepass": Vector2(0, 3000)}[name]
+				stare = at + {"beach": Vector2(3000, 260), "sea": Vector2(-600, 3000), "dunes": Vector2(900, 3000), "marsh": Vector2(-2600, 900), "bar": Vector2(0, 3000), "shorepass": Vector2(0, 3000), "swim": Vector2(2600, -1500)}[name]
 				if name == "shorepass":
 					at = t.dry_spot(Vector2(x3, y3 - 1500.0))
 		# look_light / look_hut / look_wreck: the shore's three sites, from the land side; look_seal / look_crab /
@@ -111,6 +114,24 @@ func _look_spot(name: String) -> Array:
 				if str(pl.id) == "site_" + name:
 					stare = pl.p
 					at = t.dry_spot((pl.p as Vector2) + (Vector2(-900, -1100) if name != "wreck" else Vector2(700, -900)))
+		"sealsea":
+			var g_s := -1
+			var n_s := 0
+			var from := Vector2.ZERO
+			var out := Vector2.DOWN
+			for a in e.herd:
+				if str(a.sp) == "seal" and a.alive and (g_s == -1 or int(a.g) == g_s):
+					if g_s == -1:
+						g_s = int(a.g)
+						from = a.p
+						out = t.seaward(from)
+					a.p = from + out * (1500.0 + 90.0 * float(n_s % 3)) + out.orthogonal() * (float(n_s) - 2.0) * 150.0
+					a.home = a.p
+					a.flee = false
+					n_s += 1
+			if g_s != -1:
+				stare = from + out * 1560.0
+				at = from + out * 1130.0 + out.orthogonal() * 120.0
 		"seal", "crab", "moose":
 			for a in e.herd:
 				if str(a.sp) == name and a.alive:
@@ -365,6 +386,12 @@ func _run() -> void:
 					hour = 0.8
 				elif parts.size() > 4 and parts[4] == "dawn":
 					hour = 0.03
+				elif parts.size() > 4 and parts[4] == "high":
+					hour = 0.55    # high water, late in the day
+				elif parts.size() > 4 and parts[4] == "mid":
+					hour = 0.425   # the mean tide, coming in
+				elif parts.size() > 4 and parts[4] == "low":
+					hour = 0.3     # low water
 				for i in 70:
 					game.engine.hero.p = at
 					game.engine.hero.v = Vector2.ZERO

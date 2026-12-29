@@ -113,10 +113,18 @@ const SPECIES := {
 	# 2026-12-28, the Saltwind Shore: the moose of the salt marsh is the biggest animal in Stonewater and turns on a
 	# wolf like a boar does (a whole pack's work); seals haul out on the beach, slow on land but watchful; shore crabs
 	# are a mouthful for a wolf that is quick.
+	# 2026-12-29 (owner: "add swimming animals and a tide"): "swims" = its speed in water against its speed on land
+	# (every other animal, and a wolf, is slowed by deep water). A moose crosses a pool as fast as it runs; a seal is
+	# clumsy on the sand and twice as fast in the sea. "sea" = it makes for the sea when it is frightened, and its
+	# herd swims at high water and hauls out on the sand at low water (wolf_pack_life.gd).
+	# "moose": {"name": "Moose", "speed": 410.0, "stam": 240.0, "stam_weak": 120.0, "hp": 260.0, "hp_weak": 160.0,
+	#	"hold_weak": 6.5, "hold": 10.0, "kick": 32.0, "alert": 420.0, "herd": false, "fights": true},
+	# "seal": {"name": "Seal", "speed": 270.0, "stam": 70.0, "stam_weak": 40.0, "hp": 70.0, "hp_weak": 45.0,
+	#	"hold_weak": 2.0, "hold": 3.2, "kick": 6.0, "alert": 520.0, "herd": true},
 	"moose": {"name": "Moose", "speed": 410.0, "stam": 240.0, "stam_weak": 120.0, "hp": 260.0, "hp_weak": 160.0,
-		"hold_weak": 6.5, "hold": 10.0, "kick": 32.0, "alert": 420.0, "herd": false, "fights": true},
+		"hold_weak": 6.5, "hold": 10.0, "kick": 32.0, "alert": 420.0, "herd": false, "fights": true, "swims": 1.0},
 	"seal": {"name": "Seal", "speed": 270.0, "stam": 70.0, "stam_weak": 40.0, "hp": 70.0, "hp_weak": 45.0,
-		"hold_weak": 2.0, "hold": 3.2, "kick": 6.0, "alert": 520.0, "herd": true},
+		"hold_weak": 2.0, "hold": 3.2, "kick": 6.0, "alert": 520.0, "herd": true, "swims": 2.0, "sea": true},
 	"crab": {"name": "Shore Crab", "speed": 300.0, "stam": 26.0, "stam_weak": 16.0, "hp": 5.0, "hp_weak": 4.0,
 		"hold_weak": 0.2, "hold": 0.2, "kick": 0.0, "alert": 210.0, "herd": false, "small": true, "food": 9.0},
 }

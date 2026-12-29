@@ -2154,6 +2154,13 @@ func _handle(evs: Array) -> void:
 				_show_banner(tr("Cold, clear spring water. You drink deep."), 2.0)
 			"salt":
 				_show_banner(tr("Salt! A wolf cannot drink the sea. Find a pool, a creek or a spring."), 3.0)
+			"tide":
+				# 2026-12-29: said only to a wolf that is on the shore.
+				if sea_near(engine.hero.p) > 0.05:
+					if str(e[1]) == "low":
+						_show_banner(tr("Low tide: the sea has drawn back and the sand bar lies dry."), 3.4)
+					else:
+						_show_banner(tr("High tide: the sea is up the beach. The seals are swimming."), 3.4)
 			"plant":
 				_show_banner(tr("%s: bitter, but your wounds feel better.") % tr(str(e[1])), 2.6)
 				SoundLib.play(self, "impact/soft_medium", -8.0)
