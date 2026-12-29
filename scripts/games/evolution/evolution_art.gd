@@ -40,6 +40,23 @@ static func soft(ci: CanvasItem, c: Vector2, size: Vector2, col: Color) -> void:
 	ci.draw_texture_rect(_soft_tex, Rect2(c - size, size * 2.0), false, col)
 
 ## Fin rays: every fin of one creature adds its rays here and they go out as ONE multiline (`_flush_rays`).
+static var _fin_hue: float = 0.0     # this individual's fins: hue shift from its body colour (0 = the same)
+static var _mark: int = 0            # this individual's own markings (fish with none of their kind's): see _fish
+
+## A fin outline with its corners cut round (the two ends, where it joins the body, stay put).
+static func _rounded(pts: PackedVector2Array) -> PackedVector2Array:
+	var n := pts.size()
+	if n < 3 or n > 8:
+		return pts
+	var out := PackedVector2Array()
+	out.append(pts[0])
+	for i in range(1, n - 1):
+		out.append(pts[i].lerp(pts[i - 1], 0.3))
+		out.append(pts[i].lerp(pts[i - 1], 0.08).lerp(pts[i + 1], 0.08))
+		out.append(pts[i].lerp(pts[i + 1], 0.3))
+	out.append(pts[n - 1])
+	return out
+
 static var _rays := PackedVector2Array()
 static var _ray_col := Color.WHITE
 
@@ -204,7 +221,15 @@ static func draw_creature(ci: CanvasItem, c: Vector2, r: float, sp: Dictionary, 
 	if ANIMAL_SHAPES.has(shape):
 		_vl = 1.0 + (fposmod(sd * 0.447, 1.0) - 0.5) * 0.16
 		_vh = 1.0 + (fposmod(sd * 0.829 + 0.2, 1.0) - 0.5) * 0.2
+		# round 2: every other individual has fins of another tint, and plain fish get markings of their own
+		# (poisonous and rare creatures stay exactly as they are: their look is how you know them)
+		if sp.role != "toxic" and sp.role != "rare":
+			var fh := fposmod(sd * 0.911 + 0.13, 1.0)
+			_fin_hue = (fh - 0.75) * 0.5 if fh > 0.5 else 0.0          # -0.125 .. +0.125
+			_mark = int(fposmod(sd * 0.713 + 0.4, 1.0) * 7.0)
 		_animal(ci, r, col, shape, plan, t, sd, lvl, voodoo)
+		_fin_hue = 0.0
+		_mark = 0
 		_vl = 1.0
 		_vh = 1.0
 		_reset(ci)
@@ -559,6 +584,12 @@ static func _animal(ci: CanvasItem, r: float, col: Color, shape: String, plan: D
 
 ## A body part (fin, tail): shaded in the normal skin, a glowing outline in the Voodoo skin.
 static func _part(ci: CanvasItem, pts: PackedVector2Array, col: Color, voodoo: bool, w: float, a: float = 0.85) -> void:
+	# 2026-12-29 round 2: a thin skin (fin, tail) has rounded corners, not the sharp points of a paper cut-out,
+	# and its own tint in some individuals (`_fin_hue`)
+	if a < 0.93:
+		pts = _rounded(pts)
+		if _fin_hue != 0.0:
+			col = Color.from_hsv(fposmod(col.h + _fin_hue, 1.0), col.s, col.v, col.a)
 	if voodoo:
 		ci.draw_colored_polygon(pts, Color(col, 0.10))
 		strip(ci, _closed(pts), Color(col, 0.9), maxf(w, 1.4), true)
@@ -715,6 +746,41 @@ static func _fish(ci: CanvasItem, r: float, col: Color, plan: Dictionary, t: flo
 		soft(ci, Vector2(-ln * 0.15, 0.0), Vector2(ln * 0.8, hh * 0.3), Color(col.darkened(0.7), 0.28))
 	# markings
 	var dark := Color(col.darkened(0.6), 0.5)
+	# round 2: a fish whose kind has no markings wears its own (`_mark` 1..6, 0 = plain), so a shoal is a mix
+	var own: int = _mark
+	for key in ["stripes", "rings", "neon", "eyespot", "plates", "spots", "scars"]:
+		if plan.get(key, false):
+			own = 0
+	if r < 7.0:
+		own = 0
+	match own:
+		1:      # dark bars across the back
+			for k in 5:
+				var obu := 0.2 + 0.13 * float(k)
+				var obh := _fish_h(obu, hh, round_body) * 0.9
+				var obx := ln - 2.0 * ln * obu
+				var obb := sin(t * 5.0 - obu * 3.5 + sd) * hh * 0.22 * obu * obu
+				ci.draw_line(Vector2(obx, -obh + obb), Vector2(obx - ln * 0.05, obh * 0.1 + obb), dark, maxf(r * 0.1, 1.4), true)
+				ci.draw_line(Vector2(obx, obh + obb), Vector2(obx - ln * 0.05, -obh * 0.1 + obb), dark, maxf(r * 0.1, 1.4), true)
+		2, 3:   # pale or dark freckles
+			var fcol := Color(1, 1, 1, 0.6) if own == 2 else Color(col.darkened(0.65), 0.6)
+			for k in 11:
+				var fu := 0.16 + 0.065 * float(k)
+				var fy := _fish_h(fu, hh, round_body) * sin(float(k) * 2.9 + sd * 1.7) * 0.7
+				disc(ci, Vector2(ln - 2.0 * ln * fu, fy + sin(t * 5.0 - fu * 3.5 + sd) * hh * 0.22 * fu * fu), r * (0.035 + 0.03 * fposmod(float(k) * 0.37 + sd, 1.0)), fcol)
+		4:      # the back half in another colour
+			var tcol := Color.from_hsv(fposmod(col.h + 0.12, 1.0), minf(col.s * 1.2, 1.0), col.v)
+			soft(ci, Vector2(-ln * 0.5, sin(t * 5.0 - 2.6 + sd) * hh * 0.1), Vector2(ln * 0.62, hh * 0.72), Color(tcol, 0.6))
+		5:      # a pale line down each flank
+			for s in [-1.0, 1.0]:
+				var fl2 := PackedVector2Array()
+				for j in 8:
+					var lu := 0.14 + 0.66 * float(j) / 7.0
+					fl2.append(Vector2(ln - 2.0 * ln * lu, s * _fish_h(lu, hh, round_body) * 0.55 + sin(t * 5.0 - lu * 3.5 + sd) * hh * 0.22 * lu * lu))
+				strip(ci, fl2, Color(col.lightened(0.6), 0.7), maxf(r * 0.06, 1.2), true)
+		6:      # a dark mask over the eyes and a pale saddle
+			soft(ci, Vector2(ln * 0.72, 0.0), Vector2(ln * 0.2, hh * 0.75), Color(col.darkened(0.75), 0.6))
+			soft(ci, Vector2(ln * 0.05, 0.0), Vector2(ln * 0.22, hh * 0.8), Color(col.lightened(0.55), 0.4))
 	if plan.get("stripes", false):
 		for k in 4:
 			var bu := 0.22 + 0.14 * float(k)

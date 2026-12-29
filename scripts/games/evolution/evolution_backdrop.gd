@@ -23,7 +23,9 @@ const MOTE_CELL := 170.0
 const FAR_FILL := 0.68           # share of the far grid's cells that hold something
 const MOTE_COLS := [Color("5ff0ff"), Color("8cff9a"), Color("b890ff"), Color("ff8ccf"), Color("ffe08a")]
 
-static var layers := 7            # which layers are drawn: 1 far shapes + 2 lights + 4 bubbles (the picture tool times each)
+#static var layers := 7            # which layers are drawn: 1 far shapes + 2 lights + 4 bubbles (the picture tool times each)
+static var layers := 15           # which layers are drawn: 1 far shapes + 2 lights + 4 bubbles + 8 seaweed (the picture tool times each)
+const WEED_CELL := 300.0          # one strand of seaweed at most per this many world units along the surface
 static var _sil := {}            # kind -> Texture2D (white shape, soft edge), facing right
 static var _ring: Texture2D
 
@@ -199,6 +201,49 @@ static func draw(ci: CanvasItem, s: Vector2, cam: Vector2, zoom: float, clock: f
 		_draw_motes(ci, s, c, cam, z, o, clock, upm)
 	if layers & 4:
 		_draw_bubbles(ci, s, c, cam, z, o, clock)
+	if layers & 8:
+		_draw_weed(ci, s, c, cam, z, o, clock, voodoo)
+
+## Round 2 (2026-12-29): seaweed hanging from the surface, swaying: a stem (one multiline) with leaves and
+## little air bladders (texture rects). Fixed in the world (it does not drift past like the far shapes), behind
+## the creatures; as long on the screen at size 10 as at size 1 (`o`).
+static func _draw_weed(ci: CanvasItem, s: Vector2, c: Vector2, cam: Vector2, z: float, o: float, clock: float, voodoo: bool) -> void:
+	var cell := WEED_CELL * o
+	var top := c.y - cam.y * z                 # the surface on the screen
+	if top < -cell * 3.4 * z:
+		return
+	var ko := int(o)
+	var stem := Color(0.26, 0.36, 0.14, 1.0) if not voodoo else Color(0.3, 0.14, 0.42, 0.9)
+	var leaf_a := Color(0.36, 0.5, 0.16, 0.9) if not voodoo else Color(0.5, 0.22, 0.7, 0.9)
+	var leaf_b := Color(0.56, 0.52, 0.18, 0.9) if not voodoo else Color(0.72, 0.3, 0.75, 0.9)
+	var tex := Art._disc_texture(32.0)
+	var halfw := c.x / z
+	for ix in range(int(floorf((cam.x - halfw) / cell)) - 1, int(floorf((cam.x + halfw) / cell)) + 2):
+		if _hash(ix, ko, 51) > 0.55:
+			continue
+		var wx := (float(ix) + 0.15 + 0.7 * _hash(ix, ko, 52)) * cell
+		var ln := cell * (0.9 + 2.3 * _hash(ix, ko, 53)) * z
+		var sx := c.x + (wx - cam.x) * z
+		var u := cell * z                       # the strand's own unit on the screen
+		var pts := PackedVector2Array()
+		var n := 13
+		for j in n:
+			var f := float(j) / float(n - 1)
+			pts.append(Vector2(sx + (sin(clock * 0.8 + f * 3.0 + float(ix)) * 0.1 + sin(clock * 0.37 + float(ix) * 1.7) * 0.07) * u * f, top + ln * f))
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)      # (the last strand's leaves turned the canvas)
+		Art.strip(ci, pts, stem, maxf(u * 0.035, 2.5))
+		var lc := leaf_a.lerp(leaf_b, _hash(ix, ko, 54))
+		for j in range(1, n):
+			var side := -1.0 if j % 2 == 0 else 1.0
+			var dirv := (pts[j] - pts[j - 1]).normalized()
+			var ang := dirv.angle() + side * (0.9 + 0.25 * sin(clock * 1.1 + float(j) + float(ix)))
+			var la := u * (0.075 + 0.035 * _hash(ix * 13 + j, ko, 55))
+			ci.draw_set_transform(pts[j], ang, Vector2.ONE)
+			ci.draw_texture_rect(tex, Rect2(0.0, -la * 0.24, la * 2.0, la * 0.48), false, lc)
+			ci.draw_texture_rect(tex, Rect2(la * 0.2, -la * 0.1, la * 1.3, la * 0.14), false, Color(lc.lightened(0.35), 0.5))
+			if j % 3 == 0:
+				ci.draw_texture_rect(tex, Rect2(-la * 0.2, -la * 0.2, la * 0.4, la * 0.4), false, lc.lightened(0.3))
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 static func _draw_far(ci: CanvasItem, s: Vector2, c: Vector2, cam: Vector2, z: float, o: float, clock: float, upm: float, water: Color, voodoo: bool) -> void:
 	var cell := FAR_CELL * o
