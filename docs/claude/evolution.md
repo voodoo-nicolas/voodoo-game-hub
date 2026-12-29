@@ -126,6 +126,7 @@ LIVE as pack v36 (2026-12-29). Not hand-played, not phone-tested.
 - Pictures: `python tools/shot_evolution.py <out_dir> [classic|voodoo] [script] [body plan]` (hidden desktop, no sound, throwaway saves) runs `tools/shot_evolution_zoo.gd`: every species twice (`zoo_*.png`) and the game at 4 / 15 / 60 / 120 / 240 m with the time per frame.
 
 ## Round 3 of looks, more plants, tuning (owner 2026-12-29: "do the graphics improvement again", "add in more plantlife, those look great")
+LIVE as pack v41 (2026-12-29). Not hand-played, not phone-tested.
 - Plants (`evolution_backdrop.gd`): more strands from the surface (fill 0.55 -> 0.78), every third one ribbon grass (four flat blades, no leaves); lily pads on the waterline with roots and some flowers (`_draw_pads`); plants adrift in open water (`_draw_drift`, layer bit 16): weed clumps with berries, leaf rosettes, torn fronds, thinning out from 60 m to 200 m, and below 200 m a few glow-weeds with a light at each tip. A fuzzy moss ball was tried and dropped: it looked like a poisonous spiky spore. Plants are scenery only, no rules.
 - In front of the creatures (`Backdrop.draw_front`, layer bit 32, called at the end of `_draw_field`): a few big faint out-of-focus bubbles that slide past faster than the world, and sun specks that wink in the top 45 m (Classic skin).
 - A soft shadow under every animal (`Art.draw_creature`, Classic skin, not the giants, fades out in the deep).
