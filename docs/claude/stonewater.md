@@ -501,7 +501,7 @@ Full notes: `docs/wolf_pack/OVERHAUL.md` section 8. Test: `tools/test_wolf_shore
   seven gulls over the nearest waterline by day (`_tick_gulls`). Finds twinkle (`TWINKLE_SHADER`).
 - Shot tool look spots: beach, sea, dunes, marsh, bar, shorepass, light, hut, wreck, seal, crab, moose, shell,
   glass, amber, crystal, relic, tooth.
-- NOT built (in this round; badges and sea sounds came on 2026-12-29, see the next section): no new badges; no new
+- NOT built (in this round; badges and sea sounds came on 2026-12-28, see the next section): no new badges; no new
   music or sounds; seals and crabs are land animals only (nothing swims); no tide; the gulls
   are scenery (they do not land or scare). Published as pack v29 the same day (built on the second PC, see below).
 - Speed on the older lands (weak Intel UHD 600, Low/Near, 2 old + 3 new runs, back to back): median frame 51 ms
@@ -513,7 +513,7 @@ Full notes: `docs/wolf_pack/OVERHAUL.md` section 8. Test: `tools/test_wolf_shore
   suites pass on the merged master. Not checked: a phone, the PC build's overlay download, the web build (not
   re-published: it needs the private Beached / Last Shift files that are not on that PC).
 
-## Shore badges and sea sounds (2026-12-29; branch `claude/stonewater-shore-badges-sounds`, not published;
+## Shore badges and sea sounds (pack v30 LIVE 2026-12-28, PR #21;
 ## owner: "add shore badges and sea sounds")
 - **Badges** (`wolf_pack_help.gd`, 50 points, the total stays exactly 1000): Salt on the Wind (Lands opened 5) 10,
   Lighthouse Keeper (Lighthouse reached 1) 10, Beachcomber (Shore things found 12) 15, The Marsh King (Moose
@@ -538,7 +538,8 @@ Full notes: `docs/wolf_pack/OVERHAUL.md` section 8. Test: `tools/test_wolf_shore
   beach and stops back at the den, the three stats count, the four badges are listed. Its backup list now covers
   the world save and the stats file.
 - NOT done: nobody has listened to the sounds (made on a PC session with no ears: loudness, seams and pitch were
-  measured, the timbre was not judged). Listen before publishing; the mix levels are the constants in
+  measured, the timbre was not judged). They went out in v30 unheard (owner: "Publish v30"): listen, and fix what
+  sounds wrong in the next pack; the mix levels are the constants in
   `_update_sea_sound`. No sound for the lighthouse, crabs or moose; the sea does not get louder in a storm.
 - `tools/i18n/es.json` on master holds two keys twice ("Table_Large", "Vase_2", both null, not Stonewater's): a
   load-and-dump rewrite would drop one of each, so new keys were appended as text.

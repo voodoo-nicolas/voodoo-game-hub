@@ -284,7 +284,7 @@ const WEATHER_SAY := {"clear": "The sky clears.", "cloudy": "Clouds roll in.",
 	"rain": "Rain. It hides your scent trail and your steps.",
 	"storm": "A storm! People go indoors. Thunder covers your steps."}
 var _rain_snd: AudioStreamPlayer
-# The sea's sounds (2026-12-29, owner: "sea sounds"): made by tools/wolf_pack_sounds.py into games/wolf_pack/sfx/.
+# The sea's sounds (2026-12-28, owner: "sea sounds"): made by tools/wolf_pack_sounds.py into games/wolf_pack/sfx/.
 const SEA_DIR := "res://games/wolf_pack/sfx/"
 const SEA_FAR := -0.6        # terrain.coast_at this far inland: the surf is just heard (about 250 m)
 const GULL_CRIES := ["gull_1", "gull_2", "gull_3"]
@@ -4530,7 +4530,7 @@ func _kinds_stat() -> void:
 		info.high("Kinds of prey caught", engine.kills_by.size())
 	_shore_stats()
 
-## The Saltwind Shore's badges (2026-12-29): counted from the land itself, so a wolf that reached the lighthouse or
+## The Saltwind Shore's badges (2026-12-28): counted from the land itself, so a wolf that reached the lighthouse or
 ## picked up shells before these badges existed gets them the next time the land loads.
 func _shore_stats() -> void:
 	if not info or engine == null or not engine.free:

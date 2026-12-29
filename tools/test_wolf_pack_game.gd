@@ -8,7 +8,7 @@ extends SceneTree
 
 const SCENE := "res://scenes/games/wolf_pack/wolf_pack.tscn"
 # const FILES := ["user://wolf_pack_save.json", "user://wolf_pack_campaign.json"]
-# 2026-12-29: the open world is started below, so its save and the game's stats are kept safe too.
+# 2026-12-28: the open world is started below, so its save and the game's stats are kept safe too.
 const FILES := ["user://wolf_pack_save.json", "user://wolf_pack_campaign.json", "user://wolf_pack_world.json", "user://stats_wolf_pack.json"]
 
 var fails := 0
@@ -127,7 +127,7 @@ func _run() -> void:
 	for _i in 120:
 		await process_frame
 	check(g.engine.time > 0.5 and not g.engine.over, "finale map runs")
-	# The Saltwind Shore in the open world (2026-12-29): its sounds and what its badges count.
+	# The Saltwind Shore in the open world (2026-12-28): its sounds and what its badges count.
 	g._new_world()
 	for _i in 30:
 		await process_frame

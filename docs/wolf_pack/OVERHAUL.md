@@ -260,8 +260,8 @@ outside the run-to-run noise (see `docs/claude/stonewater.md`).
 
 **Not done.** Badges for the shore (needs a re-split of the 1000 points), sea sounds, swimming animals, a tide.
 
-## 9. Shore badges and sea sounds (2026-12-29, owner: "add shore badges and sea sounds")
-Branch `claude/stonewater-shore-badges-sounds`; not published.
+## 9. Shore badges and sea sounds (2026-12-28, owner: "add shore badges and sea sounds")
+Merged as PR #21; pack v30 live 2026-12-28 (built on the second PC, like v29).
 
 **Badges.** Salt on the Wind (open the fifth land) 10, Lighthouse Keeper (reach the lighthouse) 10, Beachcomber
 (12 things found on the shore) 15, The Marsh King (bring down a moose) 15. The 50 points came from six older
