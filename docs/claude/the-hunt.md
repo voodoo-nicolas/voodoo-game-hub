@@ -40,3 +40,8 @@ valley and is no longer used (kept: ask before deleting). Old saves (`sniper_hol
 - `Data.VERSION` is shown on the loading screen: raise it with every build that is handed out.
 - Pictures: `tools/shot_sniper_hold.gd` (the game, steps in its header), `tools/shot_sniper_hold_world.gd` (land only).
 - Test windows need `--renderer forward_plus` on the owner's PC.
+
+## State (2026-12-30): pack v6 live, still in the dev category
+- Speed on the owner's PC (Intel UHD 600, 1280x720, 3D drawn at 0.60): 31 ms a frame in the Rockies, 39 ms in the jungle.
+- Leaves nearer than 10 m are not drawn while the scope is up (`near` in `_plants.gd`); trunks stay, they stop bullets.
+- Not done: nobody has played it by hand or on a phone, sounds unheard, no real gamepad tried.
