@@ -66,6 +66,19 @@ func _run(out: String) -> void:
 	cam.look_at(Vector3(0, 1.38, 0))
 	await _wait(60)
 	await _save(out + "/close.png")
+	cam.position = Vector3(0, 0.55, 1.9)
+	cam.look_at(Vector3(0, 0.25, 0))
+	await _wait(10)
+	await _save(out + "/feet.png")
+	for i in 8:
+		all[i].visible = i < 4
+		all[i].pose("idle")
+		all[i].position = Vector3((i - 1.5) * 0.36, 0, 0)
+		all[i].rotation.y = 0.1
+	cam.position = Vector3(0, 1.62, 2.0)
+	cam.look_at(Vector3(0, 1.6, 0))
+	await _wait(50)
+	await _save(out + "/faces.png")
 	quit()
 
 func _wait(n: int) -> void:

@@ -33,7 +33,6 @@ var deep := -0.6                 # where the water lies
 var rng := RandomNumberGenerator.new()
 var t := 0.0
 var scare := 0.0                 # a shot was fired: birds bolt, crabs and hares run
-var clouds: MultiMeshInstance3D
 var birds: Array = []
 var flutter: Array = []
 var crabs: Array = []
@@ -64,8 +63,6 @@ func build(p_world, p_id: String, l: Dictionary, p_deep: float) -> void:
 	skull = world.skin == "voodoo"
 	night = float(l.stars) > 0.5
 	rng.seed = 77 + id.hash() % 1000
-	var sun_dir: Vector3 = Basis.from_euler(Vector3(deg_to_rad(l.dir[0]), deg_to_rad(l.dir[1]), 0)) * Vector3(0, 0, 1)
-	_sun_glow(sun_dir, Color(str(l.sun)))
 	call("_place_" + id, l)
 	if skull:
 		_fireflies(Color("9dff8a"), 10)
@@ -73,12 +70,11 @@ func build(p_world, p_id: String, l: Dictionary, p_deep: float) -> void:
 # ---------- the four places ----------
 
 func _place_cove(l: Dictionary) -> void:
-	_clouds(Color("ffd9b8"), 9, 26.0, 70.0, 0.55)
 	_grass(Color("6f7a34"), Color("d9c56a"), 520, 0.34, [[-3.4, 6.6, 0.4, 9.4]])
 	_pebbles([Color("f1e2c4"), Color("e9b9a6"), Color("b8a488"), Color("fff6e6")], 90)
 	for s in 2:
-		for b in [[-9.0, 2.2, 1.0, "Bush_1"], [8.9, 3.2, 1.2, "Bush_2"], [3.4, 8.9, 1.3, "Bush_1"], [-6.6, 4.6, 0.9, "Bush_2"], [6.4, 6.0, 0.8, "Flowers"], [-8.2, 6.6, 0.7, "Flowers"], [-4.4, 8.6, 0.6, "Plant_1"]]:
-			world._model(b[3], Vector3(b[0], 0, z_of(s, b[1])), b[2], b[0] * 41.0)
+		for b in [[-9.0, 2.2, 1.0, "Bush_Leaves"], [8.9, 3.2, 1.2, "Bush_Leaves"], [3.4, 8.9, 1.3, "Bush_Leaves"], [-6.6, 4.6, 0.9, "Bush_Leaves"], [6.4, 6.0, 0.8, "Flowers"], [-8.2, 6.6, 0.7, "Flowers"], [-4.4, 8.6, 0.6, "Plant_1"]]:
+			world._model(b[3], Vector3(b[0], 0, z_of(s, b[1])), b[2], b[0] * 41.0, Color(0.72, 0.80, 0.55) if b[3] == "Bush_Leaves" else Color.WHITE)
 		world._model("WoodLog", Vector3(6.8, 0.02, z_of(s, -2.5)), 0.32, 70.0 + s * 40.0)
 		_lantern(Vector3(-0.2, 2.15, z_of(s, 6.82)), Color("ffb060"), 2.2)
 		for i in (2 if few else 3):
@@ -89,11 +85,10 @@ func _place_cove(l: Dictionary) -> void:
 	fish = _fish()
 
 func _place_canyon(l: Dictionary) -> void:
-	_clouds(Color("ffffff"), 7, 60.0, 110.0, 0.6)
 	_grass(Color("8a6a34"), Color("e0c078"), 360, 0.30, [])
 	_pebbles([Color("b0603a"), Color("8e4a2c"), Color("d08a5c"), Color("6e4a3a")], 120)
 	for s in 2:
-		for b in [[-8.8, 4.4, 0.8, "Bush_2"], [8.6, 5.6, 0.9, "Bush_1"], [2.6, 5.2, 0.6, "Bush_2"], [-3.4, 6.4, 0.7, "Bush_1"], [6.6, 8.2, 0.7, "Bush_2"]]:
+		for b in [[-8.8, 4.4, 0.8, "Bush_Leaves"], [8.6, 5.6, 0.9, "Bush_Leaves"], [2.6, 5.2, 0.6, "Bush_Leaves"], [-3.4, 6.4, 0.7, "Bush_Leaves"], [6.6, 8.2, 0.7, "Bush_Leaves"]]:
 			world._model(b[3], Vector3(b[0], 0, z_of(s, b[1])), b[2], b[0] * 41.0, Color("d8b070"))
 		world._model("WoodLog", Vector3(-6.4, 0.02, z_of(s, 3.0)), 0.3, 20.0, Color("c8a880"))
 		hares.append(_hare(s, Color("c9a074")))
@@ -104,7 +99,6 @@ func _place_canyon(l: Dictionary) -> void:
 	weed = _weed()
 
 func _place_glacier(l: Dictionary) -> void:
-	_clouds(Color("ffffff"), 10, 40.0, 95.0, 0.5)
 	_grass(Color("8fa8b4"), Color("eef6fb"), 170, 0.22, [])
 	_pebbles([Color("ffffff"), Color("dfeaf4"), Color("9fb6cc")], 80)
 	var snow: Material = world.mat(Color("fbfdff"))
@@ -126,7 +120,6 @@ func _place_glacier(l: Dictionary) -> void:
 	fish = _fish()
 
 func _place_rooftop(l: Dictionary) -> void:
-	_clouds(Color("6a4a9a"), 8, 70.0, 130.0, 0.35)
 	var metal: Material = world.mat(Color("8a8aa0"), "ground", 0.6)
 	var dark: Material = world.mat(Color("2a2838"))
 	for s in 2:
@@ -134,23 +127,23 @@ func _place_rooftop(l: Dictionary) -> void:
 		var b := 1.0 if s == 0 else -1.0
 		# air units with a fan grille, pipes along the parapet, a mast with a warning light, a dish
 		for u in [[-8.0, 4.2], [7.4, 8.4], [-2.4, 8.6]]:
-			world._mesh(self, world._box(Vector3(1.5, 0.9, 1.1)), metal, Vector3(u[0], 0.45, z + b * u[1]))
+			world._mesh(world.stage, world._box(Vector3(1.5, 0.9, 1.1)), metal, Vector3(u[0], 0.45, z + b * u[1]))
 			var fan := CylinderMesh.new()
 			fan.top_radius = 0.38
 			fan.bottom_radius = 0.38
 			fan.height = 0.05
 			fan.radial_segments = 14
-			world._mesh(self, fan, dark, Vector3(u[0], 0.92, z + b * u[1]))
+			world._mesh(world.stage, fan, dark, Vector3(u[0], 0.92, z + b * u[1]))
 		for k in 2:
 			var pipe := CylinderMesh.new()
 			pipe.top_radius = 0.07
 			pipe.bottom_radius = 0.07
 			pipe.height = 12.0
 			pipe.radial_segments = 8
-			world._mesh(self, pipe, world.mat(Color("a0563c") if k == 0 else Color("5a6a80")), Vector3(-8.85 + k * 0.2, 0.2 + k * 0.16, z + b * 4.0), Vector3(90, 0, 0))
-		world._mesh(self, world._box(Vector3(0.08, 5.6, 0.08)), dark, Vector3(8.4, 2.8, z + b * 2.4))
+			world._mesh(world.stage, pipe, world.mat(Color("a0563c") if k == 0 else Color("5a6a80")), Vector3(-8.85 + k * 0.2, 0.2 + k * 0.16, z + b * 4.0), Vector3(90, 0, 0))
+		world._mesh(world.stage, world._box(Vector3(0.08, 5.6, 0.08)), dark, Vector3(8.4, 2.8, z + b * 2.4))
 		for k in 3:
-			world._mesh(self, world._box(Vector3(0.9 - k * 0.22, 0.04, 0.04)), dark, Vector3(8.4, 3.4 + k * 0.7, z + b * 2.4))
+			world._mesh(world.stage, world._box(Vector3(0.9 - k * 0.22, 0.04, 0.04)), dark, Vector3(8.4, 3.4 + k * 0.7, z + b * 2.4))
 		var red := StandardMaterial3D.new()
 		red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		red.albedo_color = Color("ff3a2a")
@@ -162,8 +155,8 @@ func _place_rooftop(l: Dictionary) -> void:
 		dish.radius = 0.55
 		dish.height = 0.5
 		dish.is_hemisphere = true
-		world._mesh(self, dish, metal, Vector3(-7.9, 1.35, z + b * 8.6), Vector3(-120 * b, 0, 0), Vector3.ONE, false)
-		world._mesh(self, world._box(Vector3(0.08, 1.2, 0.08)), dark, Vector3(-7.9, 0.6, z + b * 8.6))
+		world._mesh(world.stage, dish, metal, Vector3(-7.9, 1.35, z + b * 8.6), Vector3(-120 * b, 0, 0), Vector3.ONE, false)
+		world._mesh(world.stage, world._box(Vector3(0.08, 1.2, 0.08)), dark, Vector3(-7.9, 0.6, z + b * 8.6))
 		_steam(Vector3(7.4, 0.95, z + b * 8.4))
 		if not few:      # the neon sign lights its roof
 			var neon := OmniLight3D.new()
@@ -222,53 +215,6 @@ func _flat_mat(c: Color, add: bool = false) -> StandardMaterial3D:
 	if add:
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	return m
-
-## A soft glow round the sun (or the moon).
-func _sun_glow(dir: Vector3, c: Color) -> void:
-	if dir.y < 0.05:
-		return
-	for k in 2:
-		var q := QuadMesh.new()
-		q.size = Vector2.ONE * (60.0 if k == 0 else 190.0)
-		var m := _flat_mat(Color(c, (0.5 if k == 0 else 0.16) * (0.6 if night else 1.0)), true)
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		m.disable_fog = true
-		world._mesh(self, q, m, Vector3(0, 0, -GAP / 2.0) + dir * 270.0, Vector3.ZERO, Vector3.ONE, false)
-
-func _clouds(col: Color, n: int, lo: float, hi: float, alpha: float) -> void:
-	if few:
-		n = n / 2 + 1
-	var q := QuadMesh.new()
-	q.size = Vector2.ONE
-	var m := _flat_mat(Color.WHITE)
-	m.vertex_color_use_as_albedo = true
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.billboard_keep_scale = true
-	m.disable_fog = true
-	q.material = m
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = q
-	var per := 6
-	mm.instance_count = n * per
-	if skull:
-		col = col.lerp(Color("1c4a34"), 0.7)
-	for c in n:
-		var a := TAU * (c + rng.randf() * 0.7) / n
-		var dist := rng.randf_range(120.0, 235.0)
-		var centre := Vector3(cos(a) * dist, rng.randf_range(lo, hi), sin(a) * dist)
-		var big := rng.randf_range(20.0, 38.0)
-		for k in per:
-			var off := Vector3(rng.randf_range(-1, 1) * big * 0.9, rng.randf_range(-0.1, 0.2) * big, rng.randf_range(-1, 1) * big * 0.3)
-			var sz := big * rng.randf_range(0.6, 1.0)
-			mm.set_instance_transform(c * per + k, Transform3D(Basis().scaled(Vector3(sz * 1.7, sz * 0.62, 1.0)), centre + off))
-			mm.set_instance_color(c * per + k, Color(col.lightened(rng.randf() * 0.15), alpha * rng.randf_range(0.45, 1.0)))
-	clouds = MultiMeshInstance3D.new()
-	clouds.multimesh = mm
-	clouds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	clouds.position = Vector3(0, 0, -GAP / 2.0)
-	add_child(clouds)
 
 static func _tuft() -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -605,8 +551,6 @@ func _process(dt: float) -> void:
 		return
 	t += dt
 	scare = maxf(0.0, scare - dt * 0.4)
-	if clouds != null:
-		clouds.rotation.y = t * 0.0035
 	for b in birds:
 		var hurry: float = 1.0 + scare * 1.6
 		b.a += b.sp * hurry * dt / b.r
