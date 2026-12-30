@@ -1,6 +1,6 @@
 {
- "hash": "3756e49a13d901c7",
- "date": "2026-12-29",
+ "hash": "da2c9710c3492ccf",
+ "date": "2026-12-30",
  "screens": [
   {
    "id": "landing",
@@ -63,7 +63,7 @@
    "boxes": 2,
    "names": [
     "Next contract (Button)",
-    "@PanelContainer@2192 (PanelContainer)"
+    "@PanelContainer@2191 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -97,7 +97,7 @@
    "id": "shop",
    "boxes": 1,
    "names": [
-    "@Panel@713 (Panel)"
+    "@Panel@715 (Panel)"
    ],
    "run": "landscape 1280x720"
   },
@@ -105,8 +105,8 @@
    "id": "buy",
    "boxes": 3,
    "names": [
-    "@Panel@713 (Panel)",
-    "@PanelContainer@1840 (PanelContainer)",
+    "@Panel@715 (Panel)",
+    "@PanelContainer@1842 (PanelContainer)",
     "Buy (Button)"
    ],
    "run": "landscape 1280x720"
@@ -125,9 +125,10 @@
   },
   {
    "id": "result",
-   "boxes": 1,
+   "boxes": 2,
    "names": [
-    "Next contract (Button)"
+    "Next contract (Button)",
+    "@PanelContainer@2207 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -161,7 +162,7 @@
    "id": "shop",
    "boxes": 1,
    "names": [
-    "@Panel@711 (Panel)"
+    "@Panel@713 (Panel)"
    ],
    "run": "PC 1540x720"
   },
@@ -169,8 +170,8 @@
    "id": "buy",
    "boxes": 3,
    "names": [
-    "@Panel@711 (Panel)",
-    "@PanelContainer@1838 (PanelContainer)",
+    "@Panel@713 (Panel)",
+    "@PanelContainer@1840 (PanelContainer)",
     "Buy (Button)"
    ],
    "run": "PC 1540x720"
@@ -189,9 +190,10 @@
   },
   {
    "id": "result",
-   "boxes": 1,
+   "boxes": 2,
    "names": [
-    "Next contract (Button)"
+    "Next contract (Button)",
+    "@PanelContainer@2206 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }
