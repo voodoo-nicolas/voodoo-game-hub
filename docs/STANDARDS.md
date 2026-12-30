@@ -310,6 +310,9 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
   points are per game; the first item of each kind is free. `[review]`
 - **9.14 Readability**: text contrast at least 4.5:1; colour is never the only cue (add a shape or icon). `[shot in both skins]`
 - **9.15** All art is original or licensed (`docs/IP_AUDIT.md`). `[review]`
+- **9.16 Classic and Reloaded** (owner 2026-12-29): in a game that has both, a request to improve graphics or play
+  means **Reloaded only**, unless the owner says otherwise. Classic stays as classic as possible (look, rules, controls),
+  so players can see how much has improved; only faults are fixed there. `[review]`
 
 ## 10. Media libraries
 | Tier | Where | Holds |

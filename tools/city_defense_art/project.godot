@@ -1,0 +1,16 @@
+; The studio that renders City Defense RELOADED's pictures (run by bake.py). Not part of the hub.
+config_version=5
+[application]
+config/name="CityDefenseArt"
+[rendering]
+renderer/rendering_method="forward_plus"
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=4
+environment/ssao/quality=3
+[shader_globals]
+cd_emit={"type":"float","value":1.0}
+cd_fog={"type":"color","value":Color(0.5,0.5,0.6,1)}
+cd_fog_near={"type":"float","value":1000.0}
+cd_fog_far={"type":"float","value":2000.0}
+cd_mist={"type":"float","value":0.0}
+cd_base={"type":"float","value":1.0}

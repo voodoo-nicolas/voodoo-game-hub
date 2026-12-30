@@ -2,6 +2,9 @@
  "  DEV": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
+ " + NOISE + ": [
+  "scripts\\games\\sniper_hold\\sniper_hold_beast.gd"
+ ],
  "# Política de Privacidad — Viral Gaming Hub\n\nVersión 1.2.0 · Vigente desde 24 de diciembre de 2026\n\n\n## 1. Responsable\n\nNicolas Gargiulo (CUIT 20-30807137-6), con domicilio en Lavalle 2797, San Miguel de Tucumán, CP 4000, Argentina (\"Viral\", \"nosotros\"), es responsable del tratamiento de los datos personales en Viral Gaming Hub (el \"Hub\"). Contacto de privacidad: Viralgamingservice@gmail.com.\n\n## 2. Qué datos recolectamos\n\n- **Cuenta:** correo electrónico, nombre de usuario, avatar/perfil e idioma. La contraseña la gestiona el sistema de autenticación y no la vemos en texto plano.\n- **Edad:** solo un tramo (13–15, 16–17, 18 o más). No guardamos tu fecha de nacimiento exacta.\n- **Actividad de juego:** puntajes, rankings, logros, calificaciones de 1 a 5 estrellas, tiempo de juego y estadísticas por juego.\n- **Social:** lista de amigos y solicitudes de amistad.\n- **Accesos y compras:** estado de pruebas gratuitas, compras individuales y suscripción, e identificadores/tokens de compra de Google Play. No recibimos ni guardamos datos de tu tarjeta.\n- **Datos técnicos:** modelo de dispositivo, versión de Android, versión de la app e idioma.\n- **Consentimientos:** qué versión de estos documentos aceptaste y cuándo.\n- **Cámara:** el minijuego de dibujo usa la cámara solo en tu dispositivo para mostrar la imagen a calcar. Las imágenes no se envían ni se guardan en nuestros servidores.\n\nNo recolectamos ubicación precisa, contactos, micrófono ni datos de tarjetas.\n\n## 3. Para qué usamos los datos\n\n- Crear y mantener tu cuenta e iniciar sesión.\n- Mostrar rankings, logros, perfil y amigos.\n- Gestionar pruebas, compras y suscripción.\n- Mostrar solo los juegos adecuados a tu tramo de edad.\n- Mejorar los juegos con estadísticas agregadas (jugadores, tiempo de juego, calificaciones).\n- Mantener la seguridad, prevenir trampas y hacer cumplir los Términos.\n- Cumplir obligaciones legales.\n\n## 4. Consentimiento\n\nTratamos tus datos con tu consentimiento libre, expreso e informado (art. 5, Ley 25.326), que otorgás al crear la cuenta. Podés retirarlo eliminando tu cuenta.\n\n## 5. Con quién compartimos datos\n\nUsamos proveedores que tratan datos en nuestro nombre:\n\n- **Supabase** (base de datos y autenticación). Región de alojamiento: US East (Ohio, us-east-2).\n- **Google (Google Play y Google Play Billing)**: distribución de la app y procesamiento de pagos.\n- **GitHub** (distribución de contenido y actualizaciones de juegos).\n\nNo vendemos tus datos. El Hub no muestra publicidad de terceros ni crea perfiles publicitarios. Podemos divulgar datos si una autoridad judicial o administrativa competente lo exige.\n\n## 6. Transferencias internacionales\n\nNuestros proveedores pueden almacenar datos fuera de Argentina. Hacemos estas transferencias con garantías contractuales adecuadas y con tu consentimiento (art. 12, Ley 25.326; Disposición DNPDP 60-E/2016). Nuestro proveedor de base de datos (Supabase) incorpora a sus términos un acuerdo de tratamiento de datos con cláusulas contractuales tipo.\n\n## 7. Cuánto tiempo los conservamos\n\nMientras tu cuenta esté activa. Si la eliminás, borramos tus datos personales dentro de los 30 días, salvo los registros de compras que debamos conservar por obligaciones contables o fiscales, y las copias de seguridad que el proveedor pudiera generar, que se sobrescriben en su ciclo normal. Las calificaciones agregadas pueden conservarse de forma anónima.\n\n## 8. Tus derechos\n\nTenés derecho a acceder, rectificar, actualizar y suprimir tus datos (arts. 14, 16 y concordantes, Ley 25.326). El acceso es gratuito a intervalos no inferiores a seis meses, salvo interés legítimo acreditado (art. 14, inc. 3).\n\n- **Eliminar tu cuenta:** Perfil → Zona de riesgo → Eliminar mi cuenta, o en https://voodoo-nicolas.github.io/voodoo-game-hub/delete-account.html.\n- **Otros pedidos:** escribinos a Viralgamingservice@gmail.com. Respondemos en los plazos legales (10 días corridos para acceso; 5 días hábiles para rectificación o supresión, según el Decreto 1558/2001).\n\nLa AGENCIA DE ACCESO A LA INFORMACIÓN PÚBLICA, en su carácter de Órgano de Control de la Ley N° 25.326, tiene la atribución de atender las denuncias y reclamos que interpongan quienes resulten afectados en sus derechos por incumplimiento de las normas vigentes en materia de protección de datos personales.\n\n## 9. Menores de edad\n\nEl Hub no está dirigido a menores de 13 años y no creamos cuentas para ellos. Si detectamos una cuenta de una persona menor de esa edad, la eliminamos. Entre 13 y 17 años, el uso requiere el conocimiento y la autorización de madre, padre o tutor, y las compras requieren un adulto responsable del medio de pago. Madres, padres y tutores pueden pedir la eliminación de la cuenta escribiendo a Viralgamingservice@gmail.com.\n\n## 10. Seguridad\n\nAplicamos medidas técnicas y organizativas razonables (conexiones cifradas, controles de acceso por usuario en la base de datos). Ningún sistema es 100% seguro; si ocurre un incidente que te afecte, te lo informaremos cuando corresponda.\n\n## 11. Bienestar\n\nSi estás pasando un momento difícil, en Opciones → Ayuda encontrás líneas de apoyo gratuitas.\n\n## 12. Cambios\n\nSi cambiamos esta política de forma sustancial, te avisaremos dentro del Hub con anticipación y, cuando corresponda, pediremos que vuelvas a aceptarla.\n\n## 13. Contacto\n\nViralgamingservice@gmail.com · Lavalle 2797, San Miguel de Tucumán, CP 4000, Argentina\n": [
   "scripts\\common\\legal_text.gd"
  ],
@@ -1239,6 +1242,9 @@
  "llllllllpttttttssooooooovvoooootooooAtppppttsstttppllllllpptttssttpplllllllllppt": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
+ "logo_%s.jpg": [
+  "scripts\\games\\pool\\pool_world.gd"
+ ],
  "lvl%d": [
   "scripts\\games\\color_sort\\color_sort_game.gd",
   "scripts\\games\\color_sort\\color_sort_menu.gd"
@@ -1316,8 +1322,8 @@
  "password should be": [
   "scripts\\common\\auth.gd"
  ],
- "pinch to zoom": [
-  "scripts\\games\\sniper_hold\\sniper_hold_game.gd"
+ "pool_mesh: outline does not fill": [
+  "scripts\\games\\pool\\pool_mesh.gd"
  ],
  "pppppppppnnnssssssnnppppppppnnnsssssAnnnnssssssnnnxxxxxxsdxxxxsxxxdppppppppppnns": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -1381,9 +1387,6 @@
  ],
  "sea/%s.webp": [
   "scripts\\games\\wilson\\wilson_world.gd"
- ],
- "season%d": [
-  "scripts\\games\\sniper_hold\\sniper_hold_game.gd"
  ],
  "sea|%d|%s": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
