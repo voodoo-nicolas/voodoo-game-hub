@@ -5,6 +5,15 @@
     "I hardly listen. Every sound is too loud, every light too sharp. I feel anxious, restless, full of an energy I do not understand.": "Apenas escucho. Cada sonido es demasiado fuerte, cada luz demasiado afilada. Estoy ansiosa, inquieta, llena de una energía que no entiendo.",
     "Run": "Correr"
   },
+  "wave_kings": {
+    "Race": "Carrera",
+    "Boat": "Lancha",
+    "Black": "Negro",
+    "White": "Blanco",
+    "NOSE FIRST!": "¡DE PROA!",
+    "Speed": "Velocidad",
+    "Win 3 races without a crash": "Gana 3 carreras sin estrellarte"
+  },
   "techwars": {
     "Dash": "Esquiva",
     "Fire": "Fuego",

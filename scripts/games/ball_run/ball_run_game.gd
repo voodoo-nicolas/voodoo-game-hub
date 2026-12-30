@@ -159,14 +159,14 @@ func _build_ui() -> void:
 	view_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
-	# MSAA loses the Vulkan device on older Adreno drivers (Adreno 618 / Galaxy A52: every 3D game died
-	# ~2 s into play; off = no crash, checked on the phone 2026-12-13), so those phones go without it.
-	var msaa_gpu := RenderingServer.get_video_adapter_name()
-	vp.msaa_3d = Viewport.MSAA_DISABLED if ("Adreno" in msaa_gpu and msaa_gpu.to_int() < 700) else Viewport.MSAA_2X
 	view_box.add_child(vp)
 	world = World.new()
 	vp.add_child(world)
 	world.setup(engine)
+	# MSAA loses the Vulkan device on older Adreno drivers (Adreno 618 / Galaxy A52: every 3D game died
+	# ~2 s into play; off = no crash, checked on the phone 2026-12-13), so those phones go without it (fit_view).
+	world.fit_view(vp, vp.size)
+	vp.size_changed.connect(func() -> void: world.fit_view(vp, vp.size))
 	_apply_ball()
 	field = Control.new()
 	field.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -474,6 +474,7 @@ func _on_over() -> void:
 		_game_over()
 
 func _on_event(e: String) -> void:
+	world.burst(e)
 	match e:
 		"zone":
 			_lib("reward/powerup", -6.0)
@@ -800,7 +801,8 @@ func _tick_weather(dt: float) -> void:
 	var s := field.size
 	if s.x <= 0.0:
 		return
-	var want := 140 if skin == "classic" else 70
+	# Each district has its own weather; none of it gets into a tunnel.
+	var want := int((140.0 if skin == "classic" else 90.0) * world.rain)
 	while drops.size() < want:
 		drops.append([Vector2(randf() * s.x, randf() * s.y), randf_range(900.0, 1500.0), randf_range(14.0, 34.0)])
 	while drops.size() > want:

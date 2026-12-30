@@ -71,6 +71,32 @@ func _ready() -> void:
 	var r := RandomNumberGenerator.new()
 	for i in 60:
 		stars.append([Vector2(r.randf(), r.randf() * 0.8), r.randf_range(0.5, 1.5)])
+	_test_build_name()
+
+## A test build names itself: the first line of VERSION.txt beside the program, small in a corner (owner 2026-12-27: a
+## visible version number on every build). Phones and the hub have no such file and show nothing.
+func _test_build_name() -> void:
+	if OS.has_feature("mobile") or OS.has_feature("web") or OS.has_feature("editor"):
+		return
+	var path := OS.get_executable_path().get_base_dir().path_join("VERSION.txt")
+	if not FileAccess.file_exists(path):
+		return
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 90
+	add_child(layer)
+	var l := Label.new()
+	l.text = f.get_line().strip_edges().left(60)
+	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	l.add_theme_constant_override("outline_size", 3)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	l.position += Vector2(8, -6)
+	layer.add_child(l)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:

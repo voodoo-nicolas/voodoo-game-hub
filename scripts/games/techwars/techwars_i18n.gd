@@ -394,7 +394,7 @@ const STRINGS := {
 		"TARGETING": "PUNTERÍA",
 		"TIME IS UP": "SE ACABÓ EL TIEMPO",
 		"TOO LATE": "DEMASIADO TARDE",
-		"TRY AGAIN": "OTRA VEZ",
+		"TRY AGAIN": "REINTENTAR",
 		"Take down 25 pilots online": "Derriba a 25 pilotos en línea",
 		"Take-downs / times down": "Derribos / caídas",
 		"Targeting": "Puntería",

@@ -97,7 +97,7 @@ Every adopter keeps its own old controls as the fallback for apps without the Pa
 | Rock Blaster | two floating sticks (left flies, right aims + fires) |
 | Sky Raider, Star Runner | one floating stick anywhere in the lower part (`wide_zone`) + Bomb on A; the finger-drag steering is off when the Pad is there |
 | Barrel Climb | stick (run / climb) + Jump on A; the old arrow row is hidden, `PAD_ROOM` keeps space under the field |
-| Moon Lander | stick left/right tilts, A or stick up = engine |
+| Moon Lander | stick left/right tilts, A or stick up = engine; RELOADED also B boost, X shield, Y hover (each shown once it is earned) |
 | Crypt Crawler | twin sticks (2026-11-08, owner): left walks/strafes (analog), right turns (curved, `LOOK_TURN`), Fire between them (`custom_layout` from `dual_stick`, the aim stick does not fire), pause pill, info pill = big map; dragging the view still turns. Apps without `custom_layout`: stick + A as before |
 | Beached (`wilson`, 2026-11-08) | stick walks the castaway (lanes blended, `pad_limits`), A = nearest thing / castaway menu, B = back / cancel action, X = action menu (sleep, nap, craft...), Y = bag, info = journal; a smaller custom layout (`variant("stick_4", ...)`) so the ring does not cover the island, pause pill; the old 💤 😴 buttons hide; `tools/test_wilson_pad.gd` |
 | Hesperia (2026-11-16) | `stick_4`: stick moves, A = gaff / talk (`btn_a`), B = shield (`btn_b`), X / Y = equipped items (hidden until something is equipped), info = Hesperia's own menu (`menu`), pause pill = the kit's pause. Maps onto Hesperia's own action names with `set_map`; `works_while_paused` (dialogue and shop pause the tree and are driven by A and the stick). Older apps: Hesperia's own touch buttons |

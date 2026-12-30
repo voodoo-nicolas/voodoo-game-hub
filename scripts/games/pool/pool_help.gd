@@ -6,7 +6,9 @@ const ID := "pool"
 const TITLE := "Pool"
 const GOAL := "8-ball: pot all of your group — solids (1-7) or stripes (9-15) — then sink the black 8."
 const HOW := [
-	"Drag on the table to aim: the cue points from the white ball towards your finger. ⟲ ⟳ nudge the aim a tiny bit for fine shots.",
+	"Behind the cue: drag left or right to turn the cue, up or down to raise or lower the camera. A slow drag turns finer. Tap a spot on the table to point the cue at it.",
+	"🎥 changes the view: behind the cue, the whole table, or from above. In the last two, drag on the table: the cue points from the white ball towards your finger.",
+	"⟲ ⟳ nudge the aim a tiny bit for fine shots.",
 	"The guide shows the first ball you'll hit (a ghost ball where they touch) and the line it will roll along. It turns pink if that ball isn't yours to hit.",
 	"Tap the white ball next to ⟲ to pick where the cue hits it. Above the middle = top spin: after hitting a ball, the white ball follows it. Below = back spin: it comes back towards you. Left or right = side spin: it kicks that way off a cushion. The guide's faint line shows where the white ball will go.",
 	"Set the power on the bar, then tap 🎱 Shoot. The cue doesn't aim for you: line up every shot yourself. Spin goes back to the middle after each shot.",
