@@ -52,7 +52,7 @@ const PAINTS := [
 	{"id": "cobalt", "name": "Cobalt", "col": "2a559c", "trim": "1c2230", "price": 300},
 	{"id": "hazard", "name": "Hazard Yellow", "col": "d99a12", "trim": "1d1b18", "price": 400},
 	{"id": "ghost", "name": "Ghost White", "col": "cfd2cf", "trim": "33373b", "price": 600},
-	{"id": "night", "name": "Night Black", "col": "26282c", "trim": "b8232a", "price": 800},
+	{"id": "night", "name": "Night Black", "col": "0b0c0f", "trim": "b8232a", "price": 800},
 	{"id": "champion", "name": "Champion Gold", "col": "c9992e", "trim": "17181c", "price": 0, "feat": "champion"},
 ]
 

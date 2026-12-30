@@ -120,12 +120,13 @@ void fragment() {
 	if (kind < 0.5) {
 		float chip = smoothstep(0.735, 0.775, fine.g * 0.62 + big.r * 0.52 + worn * 0.13);
 		float rust = smoothstep(0.50, 0.80, big.b * 0.75 + fine.r * 0.35);
+		float pale = 0.22 + 0.78 * smoothstep(0.05, 0.12, dot(col, vec3(0.3333)));   // black paint stays black: less rust, no shine
 		col *= 0.80 + 0.40 * big.g;
-		col = mix(col, vec3(0.30, 0.115, 0.045) * (0.6 + 0.8 * fine.b), rust * 0.45 * worn);
+		col = mix(col, vec3(0.30, 0.115, 0.045) * (0.6 + 0.8 * fine.b), rust * 0.45 * worn * pale);
 		col *= 1.0 - 0.35 * smoothstep(0.55, 0.75, fine.b) * worn;
-		col = mix(col, vec3(0.33, 0.32, 0.31), chip * 0.75);
-		rough = mix(0.62, 0.36, chip);
-		metal = mix(0.16, 0.9, chip);
+		col = mix(col, vec3(0.33, 0.32, 0.31), chip * 0.75 * pale);
+		rough = mix(mix(0.93, 0.62, pale), 0.36, chip * pale);
+		metal = mix(0.16 * pale, 0.9, chip * pale);
 	} else if (kind < 1.5) {
 		col *= 0.65 + 0.7 * fine.g;
 		rough = 0.40 + 0.25 * big.g;
