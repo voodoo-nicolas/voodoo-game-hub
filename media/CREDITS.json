@@ -13744,6 +13744,124 @@
    "url": "https://quaternius.itch.io/universal-animation-library",
    "date": "2026-12-29",
    "processed_by": "tools/red_mist_anims.gd"
+  },
+  {
+   "file": "games/techwars/title.ttf",
+   "what": "TechWars: title font",
+   "source": "Google Fonts: Russo One",
+   "author": "Jovanny Lemonad",
+   "licence": "OFL-1.1",
+   "proof": "media/licenses/fonts/russoone-OFL.txt",
+   "url": "https://github.com/google/fonts/tree/main/ofl/russoone",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/techwars/landing.webp",
+   "what": "TechWars Landing picture: the player's suit in Rust City",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,z0,poster"
+  },
+  {
+   "file": "games/techwars/landing_skull.webp",
+   "what": "TechWars Landing picture for Skull mode: the suit in the Foundry",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,z4,skull,poster"
+  },
+  {
+   "file": "games/techwars/zone0.webp",
+   "what": "TechWars menu and loading picture: Rust City",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,cards"
+  },
+  {
+   "file": "games/techwars/zone1.webp",
+   "what": "TechWars menu and loading picture: Toxic Harbor",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,cards"
+  },
+  {
+   "file": "games/techwars/zone2.webp",
+   "what": "TechWars menu and loading picture: Ash Refinery",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,cards"
+  },
+  {
+   "file": "games/techwars/zone3.webp",
+   "what": "TechWars menu and loading picture: Frozen Line",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,cards"
+  },
+  {
+   "file": "games/techwars/zone4.webp",
+   "what": "TechWars menu and loading picture: The Foundry",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,cards"
+  },
+  {
+   "file": "media/hub/game_art/techwars/tile.webp",
+   "what": "TechWars hub tile: the Landing picture with the title lettered in",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py + PIL"
+  },
+  {
+   "file": "media/hub/game_art/techwars/hero.webp",
+   "what": "TechWars hub preview: the Landing picture with the title lettered in",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py + PIL"
   }
  ]
 }

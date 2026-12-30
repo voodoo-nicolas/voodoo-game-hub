@@ -1,0 +1,896 @@
+extends RefCounted
+
+## TechWars' menus, on the shared base menu_carousel.gd (games/techwars/MENU_MAP.md):
+## LANDING (PLAY, GARAGE, SURVIVAL, 🏆 ⚙) -> CAMPAIGN (one mission at a time on the picture of its place) -> START.
+## GARAGE: right arm, left arm, parts, paint; one thing at a time beside your own suit, turning in 3D (Show).
+## Buying takes two taps (BUY n, then CONFIRM n). SURVIVAL: a place you have won, and START.
+## Thread: a cog that turns. Records, Options, Pause are the kit's cards.
+
+const Base = preload("res://scripts/games/techwars/menu_carousel.gd")
+const Data = preload("res://scripts/games/techwars/techwars_data.gd")
+const Look = preload("res://scripts/games/techwars/techwars_look.gd")
+const Robot = preload("res://scripts/games/techwars/techwars_robot.gd")
+const World = preload("res://scripts/games/techwars/techwars_world.gd")
+const AMBER := Color("ffb347")
+const BONE := Color("eef3f2")
+const RED := Color("ff4a36")
+const DARK := Color("0b0d0f")
+const TABS := ["Right arm", "Left arm", "Parts", "Paint"]
+
+static func build(kit, home: Control) -> Control:
+	var m := Menu.new(kit)
+	home.add_child(m)
+	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return m
+
+static func options(_kit, _body: VBoxContainer) -> void:
+	pass
+
+static func thread() -> Control:
+	var m := Cog.new()
+	m.custom_minimum_size = Vector2(90, 90)
+	return m
+
+static func card_look(overlay: Control, title_lbl: Label, nav: Button) -> void:
+	Base.card_look(overlay, title_lbl, nav, AMBER)
+
+static func pause_look(title_lbl: Label) -> void:
+	Base.pause_look(title_lbl, AMBER)
+
+## Shapes the screens and the result card share.
+class Art:
+	static func cog(c: CanvasItem, o: Vector2, r: float, col: Color, turn: float) -> void:
+		var pts := PackedVector2Array()
+		for i in 8:
+			var a := turn + i * TAU / 8.0
+			for q in [[-0.26, 0.76], [-0.17, 1.0], [0.17, 1.0], [0.26, 0.76]]:
+				pts.append(o + Vector2(cos(a + q[0]), sin(a + q[0])) * r * q[1])
+		c.draw_colored_polygon(pts, col)
+		c.draw_circle(o, r * 0.34, DARK)
+
+	static func star(c: CanvasItem, o: Vector2, r: float, col: Color) -> void:
+		if r < 1.0:
+			return
+		var pts := PackedVector2Array()
+		for i in 10:
+			var a := -PI * 0.5 + i * TAU / 10.0
+			pts.append(o + Vector2(cos(a), sin(a)) * r * (1.0 if i % 2 == 0 else 0.46))
+		c.draw_colored_polygon(pts, col)
+
+class Cog extends Control:
+	var t := 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(d: float) -> void:
+		if is_visible_in_tree():
+			t += d
+			queue_redraw()
+
+	func _draw() -> void:
+		var s := minf(size.x, size.y)
+		if s > 4.0:
+			Art.cog(self, size * 0.5 + Vector2(-0.10, 0.08) * s, s * 0.32, AMBER, t * 0.5)
+			Art.cog(self, size * 0.5 + Vector2(0.27, -0.25) * s, s * 0.17, Color(AMBER, 0.65), -t * 0.94 + 0.2)
+
+## Your own suit on a platform, or one of its arms.
+class Show extends SubViewportContainer:
+	var view: SubViewport
+	var stage := Node3D.new()
+	var cam := Camera3D.new()
+	var suit: Node3D
+	var arm := MeshInstance3D.new()
+	var mat: ShaderMaterial
+	var look: Dictionary
+	var wide := false
+	var key := ""
+	var t := 0.0
+	var skin := "classic"
+
+	func _init() -> void:
+		stretch = true
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func setup(p_skin: String) -> void:
+		skin = p_skin
+		if view == null:
+			view = SubViewport.new()
+			view.own_world_3d = true
+			view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+			view.scaling_3d_scale = 0.75 if World.best_quality() == 0 else 1.0
+			view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+			add_child(view)
+			view.add_child(cam)
+			view.add_child(stage)
+		for c in stage.get_children():
+			c.queue_free()
+		look = Look.of(4, skin)
+		look.sun = ["ffd9a8" if skin != "voodoo" else "c8a0ff", 1.5, 38.0, 0.55]
+		look.amb = ["5a6e88" if skin != "voodoo" else "5a3c8c", "3a2c22"]
+		look.fog = ["0e1216", 0.004]
+		var env := Environment.new()
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color("0e1216")
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		env.tonemap_white = 1.9
+		cam.environment = env
+		cam.fov = 32.0
+		cam.near = 0.05
+		mat = Look.surface(Look.HULL, look, false)
+		var city := Look.surface(Look.CITY, look, false, {"lamp": Color("ffb347") if skin != "voodoo" else Color("39ff88"), "dust": Color("30343a"), "snow": 0.0, "neon": 0.0})
+		var m := Look.Maker.new()                  # a hall: platform, ring of light, pillars, back wall
+		m.paint(Color("3a3f46"), 1.0).tube(Vector3(0, -0.20, 0), 2.6, 2.5, 0.40, 1, 24)
+		m.paint(Color("ffb347") if skin != "voodoo" else Color("39ff88"), 2.0).tube(Vector3(0, -0.02, 0), 2.54, 2.54, 0.05, 1, 24, false)
+		m.paint(Color("22262b"), 7.0).box(Vector3(0, -0.6, 0), Vector3(60, 0.4, 40))
+		m.paint(Color("2b3038"), 7.0).box(Vector3(0, 6, -13), Vector3(60, 14, 1))
+		for i in 7:
+			m.paint(Color("343a42"), 1.0).box(Vector3((i - 3) * 6.5, 5, -11), Vector3(0.9, 12, 0.9))
+			m.paint(Color("ffb347") if skin != "voodoo" else Color("39ff88"), 2.0).box(Vector3((i - 3) * 6.5, 7.4, -10.4), Vector3(0.14, 2.2, 0.1))
+		var hall := MeshInstance3D.new()
+		hall.mesh = m.mesh()
+		hall.material_override = city
+		stage.add_child(hall)
+		arm = MeshInstance3D.new()
+		arm.material_override = mat
+		stage.add_child(arm)
+		suit = null
+		key = ""
+
+	func show_suit(paint: Dictionary) -> void:
+		var k := "s" + str(paint.id)
+		if key == k:
+			return
+		key = k
+		arm.visible = false
+		if suit != null:
+			suit.queue_free()
+		suit = Robot.new()
+		stage.add_child(suit)
+		suit.setup("hero", look, false, Color(paint.col), Color(paint.trim))
+		suit.j.arm_r.rotation.x = 0.10
+		suit.j.arm_l.rotation.x = -0.12
+
+	func show_arm(id: String, paint: Dictionary) -> void:
+		var k := "a" + id + str(paint.id)
+		if key == k:
+			return
+		key = k
+		if suit != null:
+			suit.queue_free()
+			suit = null
+		arm.visible = true
+		arm.mesh = Robot.arm_mesh(id, Color(paint.col), Color(paint.trim), skin == "voodoo")
+
+	func _process(dt: float) -> void:
+		if view == null or not is_visible_in_tree():
+			return
+		t += dt
+		var asp := size.x / maxf(size.y, 1.0)
+		var tall := 6.6
+		var mid := Vector3(0, 2.75, 0)
+		if arm.visible:
+			tall = 3.3
+			mid = Vector3(0, 1.25, 0)
+			arm.position = Vector3(0, 1.25 + 0.04 * sin(t * 1.1), 0)
+			arm.rotation = Vector3(0.10 * sin(t * 0.5), -1.95 + 0.55 * sin(t * 0.45), 0)
+			arm.position += arm.basis * Vector3(0, 0, 0.45)
+		elif suit != null:
+			suit.rotation.y = PI + 0.35 + sin(t * 0.35) * 0.75
+			suit.j.hips.position.y = 1.95 + 0.02 * sin(t * 1.6)
+			suit.j.head.rotation.y = 0.25 * sin(t * 0.8)
+		if not wide:
+			tall *= 2.1
+		elif asp * 0.55 < 0.8:
+			tall *= 0.8 / (asp * 0.55)
+		var d := tall * 0.5 / tan(deg_to_rad(cam.fov * 0.5))
+		cam.position = mid + Vector3(0, 0.30, d)
+		cam.look_at(mid)
+		var hh := tan(deg_to_rad(cam.fov * 0.5)) * d
+		cam.h_offset = hh * asp * 0.40 if wide else 0.0
+		cam.v_offset = 0.0 if wide else -hh * 0.40
+
+## Words on the left, bars or marks on the right.
+class Marks extends Control:
+	var rows: Array = []         # [word, n, of, colour] or [word, 0..1, 0, colour, now 0..1]
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func put(p_rows: Array) -> void:
+		rows = p_rows
+		queue_redraw()
+
+	func _draw() -> void:
+		if rows.is_empty():
+			return
+		var f := get_theme_default_font()
+		var h := minf(size.y / rows.size(), 38.0)
+		var fs := int(h * 0.62)
+		for r in rows:
+			while fs > 12 and f.get_string_size(r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > size.x * 0.42:
+				fs -= 1
+		for i in rows.size():
+			var r: Array = rows[i]
+			var y := h * i
+			draw_string_outline(f, Vector2(0, y + h * 0.74), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 7, Color(0, 0, 0, 0.85))
+			draw_string(f, Vector2(0, y + h * 0.74), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, BONE)
+			var x := size.x * 0.46
+			var w := size.x - x
+			var n := int(r[2]) if int(r[2]) > 0 else 12
+			var gap := 4.0
+			var one := (w - gap * (n - 1)) / n
+			for k in n:
+				var on: float = (1.0 if k < int(r[1]) else 0.0) if int(r[2]) > 0 else clampf(float(r[1]) * n - k, 0.0, 1.0)
+				var a := Vector2(x + k * (one + gap), y + h * 0.52)
+				draw_line(a, a + Vector2(one, 0), Color(1, 1, 1, 0.16), h * 0.30)
+				if on > 0.0:
+					draw_line(a, a + Vector2(one * on, 0), r[3], h * 0.30)
+			if r.size() > 4:                       # what you carry now
+				var q := x + w * clampf(r[4], 0.0, 1.0)
+				draw_line(Vector2(q, y + h * 0.24), Vector2(q, y + h * 0.80), Color.WHITE, 3.0)
+
+## The way through the twenty missions: four big nodes of this place, the places as dots below.
+class Path extends Control:
+	signal picked(i: int)
+	var at := 0
+	var g
+	var t := 0.0
+
+	func _process(d: float) -> void:
+		if is_visible_in_tree():
+			t += d
+			queue_redraw()
+
+	func _node(i: int) -> Vector2:
+		var k := i % 4
+		return Vector2(size.x * (0.13 + 0.245 * k), size.y * [0.62, 0.36, 0.56, 0.28][k])
+
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and e.device != InputEvent.DEVICE_ID_EMULATION or e is InputEventScreenTouch and e.pressed:
+			for k in 4:
+				var i := at / 4 * 4 + k
+				if _node(i).distance_to(e.position) < size.y * 0.17 and i < Data.MISSIONS.size():
+					picked.emit(i)
+					accept_event()
+
+	func _draw() -> void:
+		if g == null or size.x < 50.0:
+			return
+		var f := get_theme_default_font()
+		var z := at / 4
+		var open: int = g.progress.open_missions()
+		var r := size.y * 0.082
+		for k in 3:
+			var a := _node(z * 4 + k)
+			var b := _node(z * 4 + k + 1)
+			var on := z * 4 + k + 1 < open
+			var d := (b - a).normalized()
+			var l := a.distance_to(b) - r * 2.6
+			var n := int(l / (r * 0.42))
+			for q in n:
+				var p := a + d * (r * 1.3 + l * (q + 0.5) / n)
+				draw_line(p - d * r * 0.10, p + d * r * 0.10, Color(AMBER, 0.95) if on else Color(BONE, 0.30), r * 0.13)
+		for k in 4:
+			var i := z * 4 + k
+			var o := _node(i)
+			var boss: bool = Data.MISSIONS[i].type in ["boss", "hunt"]
+			var rr := r * (1.28 if boss else 1.0)
+			var shut := i >= open
+			if i == at:
+				Art.cog(self, o, rr * 1.42, AMBER, t * 0.4)
+			draw_circle(o, rr * 1.08, Color(DARK, 0.9))
+			draw_circle(o, rr * 0.94, Color("39322a") if not shut else Color("1c2024"))
+			if shut:                                    # a padlock
+				var c := Color(BONE, 0.55)
+				draw_rect(Rect2(o + Vector2(-0.30, -0.06) * rr, Vector2(0.60, 0.44) * rr), c)
+				draw_arc(o + Vector2(0, -0.08) * rr, rr * 0.20, PI, TAU, 12, c, rr * 0.10)
+			elif boss:                                  # a robot's face
+				draw_colored_polygon(PackedVector2Array([o + Vector2(-0.44, -0.40) * rr, o + Vector2(0.44, -0.40) * rr, o + Vector2(0.52, 0.10) * rr, o + Vector2(0.26, 0.52) * rr, o + Vector2(-0.26, 0.52) * rr, o + Vector2(-0.52, 0.10) * rr]), Color(BONE, 0.9))
+				for s in [-1, 1]:
+					draw_line(o + Vector2(s * 0.34, -0.10) * rr, o + Vector2(s * 0.12, 0.04) * rr, RED, rr * 0.16)
+				for q in 3:
+					draw_line(o + Vector2(-0.12 + q * 0.12, 0.24) * rr, o + Vector2(-0.12 + q * 0.12, 0.42) * rr, DARK, rr * 0.05)
+			else:
+				var s := str(i + 1)
+				var fs := int(rr * 0.98)
+				draw_string(f, o + Vector2(-rr, fs * 0.36), s, HORIZONTAL_ALIGNMENT_CENTER, rr * 2.0, fs, BONE)
+			if not shut:
+				var n: int = g.progress.stars(i)
+				for q in 3:
+					Art.star(self, o + Vector2((q - 1) * r * 0.66, rr * 1.42 + (r * 0.42 if i == at else 0.0) - absf(q - 1) * r * 0.10), r * 0.32, AMBER if q < n else Color(BONE, 0.28))
+		for q in Data.ZONES.size():
+			var p := Vector2(size.x * 0.5 + (q - 2) * 34.0, size.y * 0.93)
+			draw_circle(p, 9.0 if q == z else 6.0, AMBER if q == z else Color(BONE, 0.55 if q * 4 < open else 0.22))
+
+class Menu extends Base:
+	var show: Show
+	var back: Back
+	var lettering: Word
+	var play_btn: Button
+	var play_sub: Label
+	var garage_btn: Button
+	var survival_btn: Button
+	var icons: HBoxContainer
+	var name_lbl := {}
+	var sub_lbl := {}
+	var steps := {}
+	var starts := {}
+	var path: Path
+	var levels := {}             # screen -> three words
+	var stars_lbl: Label
+	var purse: Label
+	var marks: Marks
+	var tab_btns: Array = []
+	var tab := 0
+	var at := [0, 0, 0, 0]
+	var cancel_btn: Button
+	var confirm := ""
+	var mission := 0
+	var place := 0
+
+	func accent() -> Color:
+		return AMBER
+
+	func thread_art() -> Control:
+		return Cog.new()
+
+	func build_screens() -> void:
+		back = Back.new()
+		back.name = "Hero"
+		add_child(back)
+		back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		show = Show.new()
+		add_child(show)
+		show.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		show.visible = false
+		var shade := Shade.new()
+		shade.menu = self
+		shade.name = "Shade"
+		add_child(shade)
+		shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		lettering = Word.new()
+		lettering.name = "Title"
+		add_child(lettering)
+		lettering.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+		var land := add_screen("landing", "landing", back, false)
+		corner(land, "←", kit._on_hub_pressed)
+		play_btn = go_button("PLAY", _on_play, 112)
+		play_btn.name = "Play"
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:      # room for the mission's name under the word
+			play_btn.get_theme_stylebox(st).content_margin_bottom = 30
+		land.add_child(play_btn)
+		play_sub = kit.label("", 22, INK, false, true)
+		play_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		play_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		play_sub.clip_text = true
+		play_btn.add_child(play_sub)
+		play_sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		play_sub.offset_top = -38
+		play_sub.offset_bottom = -8
+		garage_btn = _word(kit.tr("Garage").to_upper(), kit.go_screen.bind("garage"), "primary")
+		garage_btn.draw.connect(_draw_dot)
+		land.add_child(garage_btn)
+		survival_btn = _word(kit.tr("Survival").to_upper(), kit.go_screen.bind("survival"), "primary")
+		land.add_child(survival_btn)
+		icons = HBoxContainer.new()
+		icons.name = "Icons"
+		icons.alignment = BoxContainer.ALIGNMENT_CENTER
+		icons.add_theme_constant_override("separation", 6)
+		icons.add_child(icon("🏆", kit.go_screen.bind("records")))
+		icons.add_child(icon("⚙", kit.go_screen.bind("options")))
+		land.add_child(icons)
+
+		var camp := _stepper("campaign", kit.tr("Campaign").to_upper(), _step_mission, "START", _start)
+		path = Path.new()
+		path.g = g
+		path.picked.connect(_pick_mission)
+		camp.add_child(path)
+		camp.move_child(path, 0)
+		_levels(camp, "campaign")
+		stars_lbl = _corner_words(camp)
+
+		var gar := _stepper("garage", kit.tr("Garage").to_upper(), _step_garage, "BUY", _garage_action)
+		for i in TABS.size():
+			var b := _word(kit.tr(TABS[i]), _pick_tab.bind(i), "choice")
+			gar.add_child(b)
+			tab_btns.append(b)
+		marks = Marks.new()
+		gar.add_child(marks)
+		cancel_btn = _word(kit.tr("Cancel"), _cancel, "choice")
+		cancel_btn.name = "Cancel"
+		cancel_btn.visible = false
+		gar.add_child(cancel_btn)
+		purse = _corner_words(gar)
+
+		var sur := _stepper("survival", kit.tr("Survival").to_upper(), _step_place, "START", _start_survival)
+		_levels(sur, "survival")
+
+	func _corner_words(s: Control) -> Label:
+		var c: Label = kit.label("", 32, AMBER, false, true)
+		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		c.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		c.add_theme_constant_override("outline_size", 10)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		s.add_child(c)
+		return c
+
+	func _levels(s: Control, id: String) -> void:
+		levels[id] = []
+		for i in 3:
+			var b := _word(kit.tr(Data.LEVELS[i]), _pick_level.bind(i), "choice")
+			s.add_child(b)
+			levels[id].append(b)
+
+	func _word(word: String, cb: Callable, what: String) -> Button:
+		var b := Button.new()
+		b.text = word
+		b.focus_mode = Control.FOCUS_NONE
+		unbox(b)
+		b.add_theme_font_size_override("font_size", 34)
+		kit.role(b, what)
+		b.pressed.connect(cb)
+		return b
+
+	## A screen that shows one thing at a time: title, ◀ ▶, a big name, a line, one green button.
+	func _stepper(id: String, word: String, step: Callable, go: String, act: Callable) -> Control:
+		var s := add_screen(id, "setup")
+		corner(s, "←", kit.back_screen)
+		title(s, word)
+		steps[id] = []
+		for d in [-1, 1]:
+			var a := _word("◀" if d < 0 else "▶", step.bind(d), "nav")
+			a.add_theme_font_size_override("font_size", 60)
+			s.add_child(a)
+			steps[id].append(a)
+		for big in [true, false]:
+			var l: Label = kit.label("", 46 if big else 25, Color.WHITE if big else BONE, false, true)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.clip_text = big
+			if not big:
+				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+			l.add_theme_constant_override("outline_size", 12 if big else 8)
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			s.add_child(l)
+			(name_lbl if big else sub_lbl)[id] = l
+		starts[id] = go_button(go, act, 84)
+		starts[id].get_theme_stylebox("disabled").shadow_size = 0      # no glow on what cannot be pressed
+		starts[id].clip_text = true                    # never wider than its column: the words shrink instead
+		s.add_child(starts[id])
+		return s
+
+	func _on_play() -> void:
+		if g.saved_fight() != null:
+			kit._on_resume()
+		else:
+			kit.go_screen("campaign")
+
+	# ---------- campaign, survival ----------
+
+	func _pick_mission(i: int) -> void:
+		mission = i
+		g._sfx("tap")
+		_refresh()
+
+	func _step_mission(d: int) -> void:
+		mission = posmod(mission + d, Data.MISSIONS.size())
+		_refresh()
+
+	func _start() -> void:
+		if mission < g.progress.open_missions():
+			kit.play_now(Callable(g, "start_mission").bind(mission))
+
+	func _step_place(d: int) -> void:
+		place = posmod(place + d, Data.ZONES.size())
+		_refresh()
+
+	func _start_survival() -> void:
+		if place < g.progress.open_zones():
+			kit.play_now(Callable(g, "start_survival").bind(place))
+
+	func _pick_level(i: int) -> void:
+		g.progress.data.level = i
+		g.save_progress()
+		_refresh()
+
+	# ---------- the Garage ----------
+
+	func _list() -> Array:
+		match tab:
+			0:
+				return Data.WEAPONS.filter(func(w): return w.side == "r")
+			1:
+				return Data.WEAPONS.filter(func(w): return w.side == "l")
+			2:
+				return Data.UPGRADES
+		return Data.PAINTS
+
+	func _pick_tab(i: int) -> void:
+		tab = i
+		confirm = ""
+		_refresh()
+
+	func _cancel() -> void:
+		confirm = ""
+		g._sfx("tap")
+		_refresh()
+
+	func _step_garage(d: int) -> void:
+		at[tab] = posmod(at[tab] + d, _list().size())
+		confirm = ""
+		_refresh()
+
+	func _garage_action() -> void:
+		var p = g.progress
+		var kind: String = ["w", "w", "u", "p"][tab]
+		var id: String = _list()[at[tab]].id
+		if kind == "w" and p.has_weapon(id) or kind == "p" and p.has_paint(id):
+			p.wear(kind, id)
+			g.SoundLib.play(g, "rpg/metal_latch", -4.0)
+			g.save_progress()
+		elif confirm != kind + ":" + id:
+			if p.cost(kind, id) > 0 and p.scrap() >= p.cost(kind, id):
+				confirm = kind + ":" + id
+				g._sfx("tap")
+		else:
+			confirm = ""
+			if p.buy(kind, id):
+				g.SoundLib.play(g, "rpg/handle_coins")
+				g.save_progress()
+		_refresh()
+
+	# ---------- what each screen shows ----------
+
+	func _refresh() -> void:
+		if g == null or g.progress == null:
+			return
+		var id := str(kit.current_screen())
+		if id == "":
+			id = "landing"
+		show.wide = size.x > size.y * 1.1
+		show.visible = id == "garage"
+		back.visible = id != "garage"
+		back.g = g
+		lettering.g = g
+		lettering.visible = id == "landing"
+		lettering.queue_redraw()
+		match id:
+			"campaign":
+				_show_mission()
+				back.show_zone(int(Data.MISSIONS[mission].z))
+			"survival":
+				_show_place()
+				back.show_zone(place)
+			"garage":
+				_show_garage()
+			_:
+				back.show_zone(-1)
+		get_node("Shade").queue_redraw()
+		for k in levels:
+			for i in 3:
+				_pick_mark(levels[k][i], i == int(g.progress.data.level))
+		for k in name_lbl:
+			fit(name_lbl[k], 48, name_lbl[k].size.x)
+			fit(starts[k], 44, starts[k].size.x - 60.0)
+			fit_box(sub_lbl[k], 25)
+
+	func _pick_mark(b: Button, on: bool) -> void:
+		b.add_theme_color_override("font_color", AMBER if on else Color(1, 1, 1, 0.75))
+		b.add_theme_stylebox_override("normal", kit.underline_box(AMBER) if on and kit.has_method("underline_box") else StyleBoxEmpty.new())
+
+	## The biggest letters, up to fs, whose lines stay inside the label's place.
+	func fit_box(l: Label, fs: int) -> void:
+		var font := l.get_theme_font("font")
+		while fs > 14 and font.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_CENTER, l.size.x, fs).y + 4.0 > float(l.get_meta("high", 70.0)):
+			fs -= 1
+		l.add_theme_font_size_override("font_size", fs)
+
+	func _show_mission() -> void:
+		var m: Dictionary = Data.MISSIONS[mission]
+		path.at = mission
+		var shut: bool = mission >= g.progress.open_missions()
+		name_lbl.campaign.text = kit.tr(m.name)
+		sub_lbl.campaign.text = kit.tr(m.brief) if not shut else kit.tr("Win the mission before it first.")
+		stars_lbl.text = "%d / %d" % [g.progress.star_total(), Data.MISSIONS.size() * 3]
+		starts.campaign.text = kit.tr("START") if not shut else kit.tr("LOCKED")
+		starts.campaign.disabled = shut
+
+	func _show_place() -> void:
+		var z: Dictionary = Data.ZONES[place]
+		var shut: bool = place >= g.progress.open_zones()
+		name_lbl.survival.text = kit.tr(z.name)
+		var best := int(g.progress.data.wave)
+		sub_lbl.survival.text = (kit.tr("Best wave: %d") % best if best > 0 else kit.tr("How many waves can you stand?")) if not shut else kit.tr("Win the campaign up to here first.")
+		starts.survival.text = kit.tr("START") if not shut else kit.tr("LOCKED")
+		starts.survival.disabled = shut
+
+	func _show_garage() -> void:
+		var p = g.progress
+		if show.view == null or show.skin != g._current_skin():
+			show.setup(g._current_skin())
+		purse.text = kit.tr("%d scrap") % p.scrap()
+		fit(purse, 32, 290.0)
+		for i in TABS.size():
+			_pick_mark(tab_btns[i], i == tab)
+		cancel_btn.visible = confirm != ""
+		var d: Dictionary = _list()[at[tab]]
+		var kind: String = ["w", "w", "u", "p"][tab]
+		name_lbl.garage.text = kit.tr(d.name)
+		sub_lbl.garage.text = kit.tr(d.what) if d.has("what") else ""
+		var c: int = p.cost(kind, d.id)
+		var mine := false
+		var on := false
+		var worn: Dictionary = Data.paint(str(p.data.paint))
+		match tab:
+			0, 1:
+				var now := Data.weapon(str(p.data["arm_r" if tab == 0 else "arm_l"]))
+				show.show_arm(d.id, worn)
+				mine = p.has_weapon(d.id)
+				on = now.id == d.id
+				marks.put([_mark(kit.tr("Damage"), _dps(d), _dps(now), 130.0), _mark(kit.tr("Reach"), d.reach, now.reach, 260.0), _mark(kit.tr("Heat"), _hps(d), _hps(now), 30.0, RED)])
+			2:
+				show.show_suit(worn)
+				marks.put([[kit.tr("Level"), p.step_of(d.id), 5, AMBER]])
+			3:
+				show.show_suit(d)
+				mine = p.has_paint(d.id)
+				on = worn.id == d.id
+				marks.put([])
+		var go: Button = starts.garage
+		if mine:
+			go.text = (kit.tr("In use") if on else kit.tr("Select")).to_upper()
+			go.disabled = on
+		elif c == 0:
+			go.text = kit.tr("Full").to_upper()
+			go.disabled = true
+		elif p.scrap() < c:
+			go.text = kit.tr("%d scrap short") % (c - p.scrap())
+			go.disabled = true
+		else:
+			go.text = kit.tr("CONFIRM  %d" if confirm != "" else "BUY  %d") % c
+			go.disabled = false
+
+	static func _dps(w: Dictionary) -> float:
+		return w.dmg if w.gap == 0.0 else w.dmg * w.n / w.gap
+
+	static func _hps(w: Dictionary) -> float:
+		return w.heat if w.gap == 0.0 else w.heat / w.gap
+
+	static func _mark(word: String, v: float, now: float, full: float, col: Color = AMBER) -> Array:
+		return [word, v / full, 0, col, now / full]
+
+	func refresh() -> void:
+		if g == null or g.progress == null:
+			return
+		var resume: bool = g.saved_fight() != null
+		play_btn.text = kit.tr("RESUME") if resume else kit.tr("PLAY")
+		play_sub.text = str(kit.cfg["resume_text" if resume else "play_sub"].call())
+		garage_btn.queue_redraw()
+		_refresh()
+
+	## A dot at the corner of the word GARAGE: something there is within your scrap.
+	func _draw_dot() -> void:
+		if g == null or g.progress == null or not g.progress.can_afford_any():
+			return
+		var fs := garage_btn.get_theme_font_size("font_size")
+		var w: float = garage_btn.get_theme_font("font").get_string_size(garage_btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var p := Vector2(garage_btn.size.x * 0.5 + w * 0.5 + 11.0, garage_btn.size.y * 0.5 - fs * 0.38)
+		garage_btn.draw_circle(p, 9.0, Color(0, 0, 0, 0.7))
+		garage_btn.draw_circle(p, 6.5, AMBER)
+
+	func on_screen(id: String) -> void:
+		super(id)
+		confirm = ""
+		if id == "landing":
+			refresh()
+		elif id == "campaign":
+			mission = clampi(g.progress.open_missions() - 1, 0, Data.MISSIONS.size() - 1)
+		elif id == "survival":
+			place = g.progress.open_zones() - 1
+		elif id == "garage":
+			for k in 2:                                   # opens on what you carry
+				tab = k
+				for i in _list().size():
+					if _list()[i].id == str(g.progress.data["arm_r" if k == 0 else "arm_l"]):
+						at[k] = i
+			tab = 0
+			for i in Data.PAINTS.size():
+				if Data.PAINTS[i].id == str(g.progress.data.paint):
+					at[3] = i
+		_refresh()
+
+	func reskin() -> void:
+		_refresh()
+
+	func layout_extra(s: Vector2) -> void:
+		var wide := s.x > s.y * 1.1
+		var cw := minf(s.x * 0.38, 540.0) if wide else minf(s.x - 72.0, 620.0)
+		var x := s.x * 0.965 - cw if wide else (s.x - cw) / 2.0
+		var lw := minf(s.x * 0.42, 580.0) if wide else minf(s.x - 60.0, 620.0)
+		var lx := s.x * 0.965 - lw if wide else (s.x - lw) / 2.0
+		var row := s.y - 100.0 if wide else s.y - 236.0
+		play_btn.custom_minimum_size.y = 100.0
+		play_btn.size = Vector2(lw, 100)
+		play_btn.position = Vector2(lx, row - 108.0)
+		var iw := 180.0
+		var rw := minf(s.x * 0.60, 760.0) if wide else lw    # the row under PLAY may reach further left than PLAY
+		var wa := garage_btn.get_theme_font("font").get_string_size(garage_btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x + 44.0
+		var wb := survival_btn.get_theme_font("font").get_string_size(survival_btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x + 44.0
+		var k := minf(1.0, (rw - (iw if wide else 0.0)) / (wa + wb))
+		var right := lx + lw - (iw if wide else (lw - (wa + wb) * k) * 0.5)
+		for b in [[garage_btn, wa * k, right - (wa + wb) * k], [survival_btn, wb * k, right - wb * k]]:
+			b[0].size = Vector2(b[1], 88)
+			b[0].position = Vector2(b[2], row)
+			b[0].add_theme_font_size_override("font_size", int(38.0 * k))
+		icons.size = Vector2(iw, 88)
+		icons.position = Vector2(lx + lw - iw, row) if wide else Vector2((s.x - iw) / 2.0, row + 100.0)
+		for id in screens:
+			var th: Control = screens[id].get_node_or_null("Thread")
+			var kw: Control = screens[id].get_node_or_null("Keyword")
+			if kw != null and id != "landing":
+				kw.position.x = 128.0
+				kw.size.x = s.x - 128.0 - (250.0 if id == "campaign" else (x * -1.0 + s.x if id == "garage" and wide else 128.0))
+				fit(kw, 64, kw.size.x)
+				if th != null:
+					th.size = Vector2(72, 72)
+					var word: float = kw.get_theme_font("font").get_string_size(kw.text, HORIZONTAL_ALIGNMENT_LEFT, -1, kw.get_theme_font_size("font_size")).x
+					th.position = Vector2(kw.position.x + (kw.size.x - word) * 0.5 - 92.0, 44.0)
+					th.visible = wide
+		var bottom := s.y - 34.0
+		var low := wide and s.y < 640.0              # a short screen (text size 1.4): everything a little tighter
+		var gh := 84.0 if low else 100.0
+		for id in starts:
+			var st: Control = starts[id]
+			st.size = Vector2(cw, gh)
+			st.position = Vector2(x, bottom - gh)
+			var top := s.y * 0.30 if wide else bottom - gh - 260.0
+			if id == "garage":
+				top = (s.y * (0.335 if low else 0.36) if wide else bottom - gh - 280.0)
+			name_lbl[id].position = Vector2(x, top)
+			name_lbl[id].size = Vector2(cw, 60)
+			sub_lbl[id].position = Vector2(x, top + 62.0)
+			sub_lbl[id].size = Vector2(cw, 100)
+			sub_lbl[id].set_meta("high", 50.0 if id == "garage" else (st.position.y - 78.0 - top - 62.0))
+			for i in 2:
+				var a: Control = steps[id][i]
+				a.size = Vector2(110, 110)
+				a.position = Vector2(s.x * 0.02 if i == 0 else (x - 122.0 if wide else s.x - 122.0), s.y * 0.44 if wide else s.y * 0.30)
+				if id == "campaign":                    # below the path, so they never lie on a node
+					a.position.y = s.y - 126.0 if wide else s.y * 0.47
+		for id in levels:
+			for i in 3:
+				var b: Button = levels[id][i]
+				b.size = Vector2(cw / 3.0, 66)
+				b.position = Vector2(x + cw / 3.0 * i, starts[id].position.y - 74.0)
+				fit(b, 30, cw / 3.0 - 16.0)
+		path.position = Vector2(s.x * 0.01, s.y * 0.17) if wide else Vector2(8.0, s.y * 0.13)
+		path.size = Vector2(x - s.x * 0.03, s.y * 0.68) if wide else Vector2(s.x - 16.0, s.y * 0.34)
+		stars_lbl.size = Vector2(290, 44)
+		stars_lbl.position = Vector2(s.x - 290.0 - 30.0, 58.0)
+		purse.size = Vector2(290, 44)                 # your scrap: low on the left, away from the four words
+		purse.position = Vector2(36.0, s.y - 72.0) if wide else Vector2(s.x - 290.0 - 30.0, 74.0)
+		purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_RIGHT
+		for i in tab_btns.size():                     # two rows of two words
+			var b: Button = tab_btns[i]
+			b.size = Vector2(cw / 2.0, 60)
+			b.position = Vector2(x + cw / 2.0 * (i % 2), (name_lbl.garage.position.y - 134.0 if wide else 124.0) + 62.0 * (i / 2))
+			fit(b, 28, cw / 2.0 - 20.0)
+		marks.position = Vector2(x, sub_lbl.garage.position.y + (44.0 if low else 58.0))
+		marks.size = Vector2(cw, maxf(30.0, starts.garage.position.y - marks.position.y - 14.0))
+		cancel_btn.size = Vector2(150, 72)
+		cancel_btn.position = Vector2(x + cw - 150.0, starts.garage.position.y - 70.0) if not wide else Vector2(x - 170.0, starts.garage.position.y + 14.0)
+		fit(cancel_btn, 30, 140.0)
+		if g != null:
+			_refresh()
+
+## Behind everything: the picture of the game with its name on it, or the place you are looking at.
+class Back extends Control:
+	var g
+	var zone := -2
+	var pic: Texture2D
+	var old: Texture2D
+	var k := 1.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var skull := false
+
+	func show_zone(z: int) -> void:
+		var night: bool = g != null and g._current_skin() == "voodoo"
+		if z == zone and night == skull:
+			return
+		skull = night
+		old = pic
+		k = 0.0
+		zone = z
+		var p := "res://games/techwars/zone%d.webp" % z if z >= 0 else "res://games/techwars/landing%s.webp" % ("_skull" if skull else "")
+		pic = load(p) if ResourceLoader.exists(p) else null
+		queue_redraw()
+
+	func _process(dt: float) -> void:
+		if k < 1.0 and is_visible_in_tree():
+			k = minf(1.0, k + dt * 3.5)
+			queue_redraw()
+
+	func _cover(t: Texture2D, a: float) -> void:
+		var p := t.get_size()
+		var q := maxf(size.x / p.x, size.y / p.y)
+		draw_texture_rect(t, Rect2(Vector2((size.x - p.x * q) * (0.5 if size.x > size.y else 0.28), (size.y - p.y * q) * 0.5), p * q), false, Color(1, 1, 1, a))
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), DARK)
+		if old != null and k < 1.0:
+			_cover(old, 1.0)
+		if pic != null:
+			_cover(pic, k)
+
+## The game's name, over the shade.
+class Word extends Control:
+	var g
+	var font: Font               # kept: a font let go right after drawing shows blocks instead of letters
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		_title()
+
+	## TECHWARS: plates cut on the slant, the second word hot.
+	func _title() -> void:
+		if font == null and ResourceLoader.exists("res://games/techwars/title.ttf"):
+			font = load("res://games/techwars/title.ttf")
+		var f: Font = font if font != null else get_theme_default_font()
+		var wide := size.x > size.y * 1.1
+		var w := size.x * (0.46 if wide else 0.86)
+		var a := "TECH"
+		var b := "WARS"
+		var fs := 200
+		while fs > 30 and f.get_string_size(a + b, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
+			fs -= 4
+		var wa := f.get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var all := f.get_string_size(a + b, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var x := size.x * 0.955 - all if wide else (size.x - all) * 0.5
+		var y := size.y * (0.30 if wide else 0.17) + fs * 0.36
+		draw_string_outline(f, Vector2(x + 5, y + 8), a + b, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(fs * 0.12), Color(0, 0, 0, 0.55))
+		draw_string_outline(f, Vector2(x, y), a + b, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(fs * 0.09), Color("14100c"))
+		draw_string(f, Vector2(x, y), a, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, BONE)
+		draw_string(f, Vector2(x + wa, y), b, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("ff8a2a") if g == null or g._current_skin() != "voodoo" else Color("39ff88"))
+
+## Darkens the picture where words stand.
+class Shade extends Control:
+	var menu
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := Color("0b0d0f")
+		var mode := str(menu.kit.current_screen())
+		var wide := size.x > size.y * 1.1
+		match mode:
+			"records", "options":
+				draw_rect(Rect2(Vector2.ZERO, size), Color(c, 0.80))
+			"", "landing":
+				if wide:
+					_fade(Rect2(size.x * 0.36, 0, size.x * 0.34, size.y), Color(c, 0.0), Color(c, 0.50), true)
+					draw_rect(Rect2(size.x * 0.70, 0, size.x, size.y), Color(c, 0.50))
+				else:
+					_fade(Rect2(0, size.y * 0.55, size.x, size.y * 0.45), Color(c, 0.0), Color(c, 0.85), false)
+			_:
+				_fade(Rect2(0, 0, size.x, size.y * 0.26), Color(c, 0.78), Color(c, 0.0), false)
+				if mode == "campaign":
+					draw_rect(Rect2(Vector2.ZERO, size), Color(c, 0.42))
+				if wide:
+					_fade(Rect2(size.x * 0.44, 0, size.x * 0.16, size.y), Color(c, 0.0), Color(c, 0.74), true)
+					draw_rect(Rect2(size.x * 0.60, 0, size.x, size.y), Color(c, 0.74))
+				else:
+					_fade(Rect2(0, size.y * 0.46, size.x, size.y * 0.10), Color(c, 0.0), Color(c, 0.82), false)
+					draw_rect(Rect2(0, size.y * 0.56, size.x, size.y), Color(c, 0.82))
+
+	func _fade(r: Rect2, a: Color, b: Color, across: bool) -> void:
+		draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]),
+			PackedColorArray([a, b, b, a] if across else [a, a, b, b]))
