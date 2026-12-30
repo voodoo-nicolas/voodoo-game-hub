@@ -1,5 +1,5 @@
 {
- "hash": "6b20fcd9ae1eb871",
+ "hash": "888be0495a639b86",
  "date": "2026-12-30",
  "screens": [
   {
@@ -52,7 +52,7 @@
    "id": "her_menu",
    "boxes": 1,
    "names": [
-    "@PanelContainer@1034 (PanelContainer)"
+    "@PanelContainer@1046 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -94,19 +94,17 @@
   },
   {
    "id": "bag",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "@PanelContainer@841 (PanelContainer)",
     "@PanelContainer@868 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "item_menu",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "@PanelContainer@841 (PanelContainer)",
-    "@PanelContainer@906 (PanelContainer)"
+    "@PanelContainer@918 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -114,7 +112,7 @@
    "id": "craft",
    "boxes": 1,
    "names": [
-    "@PanelContainer@925 (PanelContainer)"
+    "@PanelContainer@937 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -122,7 +120,7 @@
    "id": "journal",
    "boxes": 1,
    "names": [
-    "@PanelContainer@971 (PanelContainer)"
+    "@PanelContainer@985 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -130,7 +128,7 @@
    "id": "her_menu",
    "boxes": 1,
    "names": [
-    "@PanelContainer@1046 (PanelContainer)"
+    "@PanelContainer@1048 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -138,7 +136,7 @@
    "id": "fire_menu",
    "boxes": 1,
    "names": [
-    "@PanelContainer@1054 (PanelContainer)"
+    "@PanelContainer@1056 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -172,9 +170,8 @@
   },
   {
    "id": "bag",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "@PanelContainer@841 (PanelContainer)",
     "@PanelContainer@868 (PanelContainer)"
    ],
    "run": "PC 1540x720"
@@ -183,7 +180,7 @@
    "id": "item_menu",
    "boxes": 1,
    "names": [
-    "@PanelContainer@906 (PanelContainer)"
+    "@PanelContainer@918 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
@@ -199,30 +196,34 @@
    "id": "journal",
    "boxes": 1,
    "names": [
-    "@PanelContainer@983 (PanelContainer)"
+    "@PanelContainer@985 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "her_menu",
-   "boxes": 1,
+   "boxes": 2,
    "names": [
+    "@PanelContainer@841 (PanelContainer)",
     "@PanelContainer@1048 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "fire_menu",
-   "boxes": 1,
+   "boxes": 2,
    "names": [
+    "@PanelContainer@841 (PanelContainer)",
     "@PanelContainer@1056 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "pause",
-   "boxes": 0,
-   "names": [],
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@841 (PanelContainer)"
+   ],
    "run": "PC 1540x720"
   }
  ]
