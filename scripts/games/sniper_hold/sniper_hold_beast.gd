@@ -83,7 +83,10 @@ void fragment() {
 	float far = smoothstep(4.0, 0.6, length(fwidth(rp)) * 160.0);
 	float fur = n3(rp * vec3(26.0, 60.0, 60.0)) * 0.6 + n3(rp * vec3(90.0, 190.0, 190.0)) * 0.4;
 	b = coat(b, rp, mk, pat, pc, ps, belly);
-	b *= 0.86 + 0.28 * mix(0.5, fur, far);
+	// hair lies along the body: fine streaks, and a coat that is not the same all over
+	float hair = n3(rp * vec3(34.0, 210.0, 210.0));
+	b *= 0.80 + 0.40 * mix(0.5, fur * 0.55 + hair * 0.45, far);
+	b *= 0.90 + 0.20 * n3(rp * vec3(5.0, 7.0, 7.0));
 	b = mix(vec3(dot(b, vec3(0.3, 0.55, 0.15))), b, 0.80);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	b *= 0.80 + 0.20 * smoothstep(-0.9, 0.1, under);                    // the belly gets less of the sky
@@ -118,26 +121,22 @@ void fragment() {
 }
 """
 
-const BONE := """
-shader_type spatial;
-render_mode diffuse_lambert, specular_schlick_ggx;
-void fragment() {
-	ALBEDO = COLOR.rgb * COLOR.rgb * 0.95;
-	EMISSION = COLOR.rgb * 0.10;
-	ROUGHNESS = 0.7;
-}
-"""
-
 const ORGAN := """
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx;
 uniform vec3 col : source_color;
 uniform float glow = 0.0;
+uniform float ivory = 0.0;          // 1 = this is the skeleton (one shader for both: each one more is a second of loading)
 void fragment() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
 	ALBEDO = col * (0.75 + 0.5 * COLOR.r);
 	EMISSION = col * (0.12 + rim * 0.25) + mix(col, vec3(1.0, 0.95, 0.8), 0.35) * glow;
 	ROUGHNESS = 0.35;
+	if (ivory > 0.5) {
+		ALBEDO = COLOR.rgb * COLOR.rgb * vec3(0.92, 0.85, 0.72) * (1.0 - 0.45 * rim);          // old bone, darker as it turns away
+		EMISSION = COLOR.rgb * vec3(0.07, 0.08, 0.10);
+		ROUGHNESS = 0.7;
+	}
 }
 """
 
@@ -294,7 +293,8 @@ func set_xray(v: float) -> void:
 		bones = MeshInstance3D.new()
 		bones.mesh = meshes(rig.id)[1]
 		var bm := ShaderMaterial.new()
-		bm.shader = shader("bone", BONE)
+		bm.shader = shader("organ", ORGAN)
+		bm.set_shader_parameter("ivory", 1.0)
 		bones.material_override = bm
 		skel.add_child(bones)
 		bones.skeleton = NodePath("..")
@@ -316,9 +316,9 @@ func set_xray(v: float) -> void:
 		sync()
 	hide_mesh.material_override = ghost_mat
 	ghost_mat.set_shader_parameter("ghost", v)
-	bones.visible = true
+	bones.visible = v > 0.10              # not while the hide is still solid: a bent joint would look out of it
 	for k in parts:
-		parts[k].visible = true
+		parts[k].visible = v > 0.10
 
 func glow(organ: String, v: float) -> void:
 	for k in parts:

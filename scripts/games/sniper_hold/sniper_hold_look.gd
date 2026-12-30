@@ -94,6 +94,18 @@ static func shade_of(l: Dictionary) -> Color:
 	var k := a / (a + float(l.sun[1]) * sin(deg_to_rad(float(l.sun[2]))) * 1.05)
 	return Color(k * 0.90, k * 0.99, minf(k * 1.16, 1.0)).linear_to_srgb()
 
+## Clouds that pass over the land: 0 = sun, 1 = in the shade of one. `drift` moves on with the wind (sniper_hold_world.gd);
+## cloud() there works out the same for the animals.
+const CLOUD := """
+uniform vec2 drift = vec2(0.0);
+uniform float cloudy = 0.0;
+float cloud(vec2 p) {
+	p += drift;
+	vec2 q = p * 0.021 + 1.2 * vec2(sin(p.y * 0.0137 + 1.7), sin(p.x * 0.0117));
+	return smoothstep(0.25, 1.25, sin(q.x) + sin(q.y * 1.13 + 0.6) + 0.5 * sin(q.x * 1.9 + q.y * 1.3)) * cloudy;
+}
+"""
+
 const GROUND := """
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
@@ -111,10 +123,13 @@ uniform vec3 rock2 : source_color;
 uniform float snow_from = 999.0;
 uniform float glow = 0.0;
 uniform float dim = 1.0;       // the shot film darkens the ground
+uniform vec3 pool = vec3(0.0, 0.0, 1.0);   // ... but for a pool of light round the animal: x, z, how wide
+""" + CLOUD + """
+varying float over;            // a cloud
 varying vec3 at;
 varying vec3 up;
 varying vec3 big;              // the widest patches change so slowly that the corners of the ground are enough
-void vertex() { at = VERTEX; up = NORMAL; big = textureLod(detail, VERTEX.xz * 0.0041 + 0.6, 0.0).rgb; }
+void vertex() { at = VERTEX; up = NORMAL; over = cloud(VERTEX.xz); big = textureLod(detail, VERTEX.xz * 0.0041 + 0.6, 0.0).rgb; }
 void fragment() {
 	vec2 p = at.xz;
 	vec3 mid = texture(detail, p * 0.031).rgb;
@@ -152,12 +167,19 @@ void fragment() {
 		float s = smoothstep(-3.0, 4.0, at.y - snow_from + (big.g - 0.5) * 24.0 + (mid.g - 0.5) * 12.0 - (t.r - 0.5) * 4.0) * (1.0 - smoothstep(0.20, 0.34, slope + (mid.r - 0.5) * 0.10));
 		s *= 1.0 - 0.85 * smoothstep(0.75, 1.0, wet);
 		vec3 white = vec3(0.86, 0.91, 0.99) * (0.88 + 0.16 * mid.b + 0.10 * t.b);
+		if (far < 16.0) {                                                  // crystals that catch the sun as you move
+			vec2 g = floor(p * 55.0);
+			float speck = smoothstep(0.50, 0.15, length(fract(p * 55.0) - 0.5));
+			float h = fract(sin(dot(g, vec2(127.1, 311.7))) * 43758.5453);
+			float turn = fract(h * 57.0 + dot(VIEW, vec3(3.1, 5.3, 2.7)) * 1.6);
+			white += vec3(1.0, 0.97, 0.90) * step(0.965, h) * smoothstep(0.86, 1.0, turn) * smoothstep(16.0, 5.0, far) * speck * 1.5;
+		}
 		col = mix(col, white, s);
 	}
 	col *= 0.84 + 0.32 * big.r;
 	float sun = texture(mask, p / 600.0 + 0.5).r;
-	sun = mix(1.0, sun * sun, smoothstep(mask_from * 0.75, mask_from, far + 0.01));
-	ALBEDO = col * mix(shade, vec3(1.0), sun) * dim;
+	sun = mix(1.0, sun * sun, smoothstep(mask_from * 0.75, mask_from, far + 0.01)) * (1.0 - over);
+	ALBEDO = col * mix(shade, vec3(1.0), sun) * (dim >= 1.0 ? 1.0 : mix(dim, 1.0, exp(-dot(p - pool.xy, p - pool.xy) / (pool.z * pool.z)) * 0.16));
 	if (glow > 0.0) {
 		vec2 g = abs(fract(p * 0.125) - 0.5) / max(fwidth(p * 0.125), vec2(1e-4));
 		EMISSION = vec3(0.10, 0.75, 0.70) * (1.0 - smoothstep(0.0, 1.6, min(g.x, g.y))) * glow * 0.35 * dim;
@@ -174,6 +196,7 @@ uniform vec3 shade : source_color = vec3(0.7);
 uniform vec3 moss : source_color;
 uniform float grown = 0.7;
 uniform float snow = 0.0;
+""" + CLOUD + """
 varying vec3 at;
 varying vec3 up;
 varying float sun;
@@ -182,7 +205,7 @@ void vertex() {
 	up = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float foot = clamp((at.y - MODEL_MATRIX[3].y) * 0.7 + 0.35, 0.0, 1.0);
 	vec2 m = textureLod(mask, at.xz / 600.0 + 0.5, 2.0).rg;
-	sun = mix(m.g * m.g * 0.5 + m.r * m.r * 0.5, m.g * m.g, foot);
+	sun = mix(m.g * m.g * 0.5 + m.r * m.r * 0.5, m.g * m.g, foot) * (1.0 - cloud(MODEL_MATRIX[3].xz));
 }
 void fragment() {
 	vec3 w = abs(up);
@@ -219,8 +242,8 @@ void fragment() {
 	c = mix(c, high, smoothstep(0.12, 0.70, y));
 	c = mix(haze, c, smoothstep(-0.02, 0.13, n.y));
 	float d = max(dot(n, sun_dir), 0.0);
-	c += sun_col * (0.16 * pow(d, 8.0) + 0.40 * pow(d, 90.0));
-	c = mix(c, sun_col * 1.9, smoothstep(0.99935, 0.99965, d));
+	c += sun_col * (0.16 * pow(d, 8.0) + 0.17 * pow(d, 90.0) + 0.38 * pow(d, 900.0));
+	c = mix(c, mix(sun_col, vec3(1.0), 0.55) * 2.2, smoothstep(0.99925, 0.99985, d));      // its edge melts into the glow
 	// thin cloud high up, drawn on a flat ceiling
 	float thin = texture(clouds, n.xz / (y + 0.16) * 0.21 + vec2(TIME * 0.0004 + turn, turn * 1.7), -1.0).b;
 	c = mix(c, mix(mid, vec3(1.0), 0.86) * mix(1.0, 0.35, stars), thin * thin * (0.22 + 0.36 * cloudy) * smoothstep(0.03, 0.22, y));
@@ -440,26 +463,15 @@ const ROOM := """
 shader_type spatial;
 render_mode blend_mix, unshaded, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
 uniform float dark = 0.0;
-uniform vec3 tone : source_color = vec3(0.012, 0.03, 0.055);
-varying vec3 dir;
-void vertex() { dir = normalize(VERTEX); }
+uniform vec3 tone : source_color = vec3(0.10, 0.17, 0.24);
+uniform vec3 back : source_color = vec3(0.26, 0.46, 0.60);
 void fragment() {
-	ALBEDO = tone * (1.0 + 1.6 * smoothstep(0.5, -0.4, dir.y));
+	// a studio: a cold light on the wall behind the animal, dark towards the corners
+	vec2 p = (SCREEN_UV - vec2(0.5, 0.52)) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0);
+	float glow = exp(-dot(p, p) * 5.5);
+	float grain = fract(52.98 * fract(dot(FRAGCOORD.xy, vec2(0.0671, 0.00584)))) - 0.5;      // no bands in so dark a slope
+	ALBEDO = tone * 0.10 + back * glow * 0.30 + grain * 0.006;
 	ALPHA = dark;
-}
-"""
-
-const TRACE := """
-shader_type spatial;
-render_mode blend_add, unshaded, cull_disabled, depth_draw_never, depth_test_disabled, fog_disabled, shadows_disabled;
-uniform vec3 col : source_color = vec3(1.0, 0.85, 0.45);
-uniform float to = 1.0;
-void fragment() {
-	float edge = 1.0 - abs(UV.x * 2.0 - 1.0);
-	float on = step(UV.y, to);
-	float head = smoothstep(0.10, 0.0, abs(UV.y - to));
-	ALBEDO = col * (0.8 + head * 2.0);
-	ALPHA = edge * edge * on * (0.55 + 0.45 * head);
 }
 """
 

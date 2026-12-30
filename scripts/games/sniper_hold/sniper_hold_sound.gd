@@ -78,6 +78,43 @@ static func wave(k: String) -> AudioStreamWAV:
 		_kept[k] = _make(k)
 	return _kept[k]
 
+## What the animals of a region say, and what a hit needs: the files are read now, the voices that are worked out wait in _todo.
+## Nothing of it may cost time in the middle of a hunt.
+static var _todo: Array = []
+static var _files: Array = []
+
+static func hold(ids: Array, rifles: Array = []) -> void:
+	_files.clear()
+	var names := {"impact/soft_medium": 1, "impact/soft_heavy": 1, "impact/plank_medium": 1, "impact/punch_heavy": 1, "reward/coin_plingy": 1, "rpg/metal_latch": 1, "rpg/metal_click": 1, "rpg/cloth": 1,
+		"impact/footstep_grass": 1, "impact/footstep_snow": 1}
+	var waves := {"thump": 1, "beat": 1, "breath": 1, "wind": 1, "bird0": 1, "bird1": 1, "bird2": 1}
+	for id in ids:
+		match str(CALL.get(id, ["thump"])[0]):
+			"howl":
+				names["wolf/howl_lone"] = 1
+				names["wolf/snarl"] = 1
+			"growl":
+				names["wolf/snarl_growl"] = 1
+			"cat":
+				names["creature/roar"] = 1
+			"pig":
+				names["creature/grunt"] = 1
+			var k:
+				waves[k] = 1
+	for pw in rifles:
+		waves["shot%d" % int(pw)] = 1
+	for n in names:
+		for p in SoundLib.takes(n):
+			_files.append(load(p))
+	_todo = waves.keys().filter(func(k): return not _kept.has(k))
+
+## Works out one of them; false when there is none left.
+static func make_one() -> bool:
+	if _todo.is_empty():
+		return false
+	wave(_todo.pop_back())
+	return true
+
 static func _wav(buf: PackedFloat32Array) -> AudioStreamWAV:
 	var peak := 0.001
 	for v in buf:

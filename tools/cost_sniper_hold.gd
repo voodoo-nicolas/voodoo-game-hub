@@ -1,6 +1,7 @@
 extends SceneTree
 
 ## The Hunt: what each part of the picture costs the graphics chip, and which step of the loading is slow.
+## A last word "quick" = only the whole picture (to compare two builds back to back).
 ##   python tools/solo_run.py "" res://tools/cost_sniper_hold.gd <folder, unused> <regions, comma> [older build .pck] --size 1280x720 --timeout 75 --renderer forward_plus
 ## Prints the middle value of the measured times (they hold up better on a busy PC than frames a second).
 
@@ -68,7 +69,11 @@ func _run() -> void:
 		steps.sort_custom(func(x, y): return x[1] > y[1])
 		print("SHOT COST %s slowest steps (ms): %s" % [data.REGIONS[int(r)].id, steps.slice(0, 7)])
 		var alls: Array = []
-		for part in [["sky", ["cloudy"]], ["ground", ["leaf_floor"]], ["plants", ["uniform sampler2D leaves"]], ["  tufts", ["uniform sampler2D leaves"], "tuft"], ["  near trees", ["uniform sampler2D leaves"], "near"], ["  far trees", ["uniform sampler2D leaves"], "far"], ["  bushes", ["uniform sampler2D leaves"], "bush"]]:
+		if a[-1] == "quick":                          # only what the whole picture costs: 60 views round you
+			for turn in 60:
+				e.yaw = turn * TAU / 12.0
+				alls.append(await _gpu(5))
+		for part in [] if a[-1] == "quick" else [["sky", ["uniform float stars"]], ["ground", ["leaf_floor"]], ["plants", ["uniform sampler2D leaves"]], ["  tufts", ["uniform sampler2D leaves"], "tuft"], ["  near trees", ["uniform sampler2D leaves"], "near"], ["  far trees", ["uniform sampler2D leaves"], "far"], ["  bushes", ["uniform sampler2D leaves"], "bush"]]:
 			var hid: Array = []
 			for w in part[1]:
 				hid.append_array(_of(w) if part.size() < 3 else _of(w).filter(func(m): return m is MultiMeshInstance3D and _kind(m) == part[2]))

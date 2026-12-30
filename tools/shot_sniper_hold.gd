@@ -3,7 +3,8 @@ extends SceneTree
 ## The Hunt (sniper_hold) in a real window: the game itself, menus and play.
 ##   python tools/solo_run.py "" res://tools/shot_sniper_hold.gd <folder> <steps, comma> --size 1280x720 --timeout 60 --renderer forward_plus
 ## Steps: a menu name (landing region shop gear guide inside records options), hunt0..hunt6 (starts a hunt there and waits
-## for the picture), walk, scope, shot (a shot and its film: 3 pictures), pause, end, speed, rich (points to spend),
+## for the picture), walk, scope, shot (a shot and its film: 3 pictures), flash (from the hip: flash, then smoke), sun (looks into it),
+## miss (into the ground 9 m off), close (3 m from an animal), pause, end, speed, rich (points to spend),
 ## a .pck file as the first step = the same pictures of that older build. voodoo / classic, es, big (text 1.4), pad (show the touch buttons).
 
 var out := ""
@@ -89,11 +90,42 @@ func _run() -> void:
 				game.review_shot()
 				await _wait(3)
 				print("SHOT phase after firing: ", game.phase)
-				for part in ["fly", "glass", "show"]:
+				for part in ["early", "fly", "land", "glass", "show"]:
+					if part in ["early", "land"]:
+						await _until(func(): return game.phase != "film" or (game.film_now.get("k", 0.0) > 0.12 if part == "early" else game.film_now.get("part", "") == "glass"), 25.0)
+						root.get_texture().get_image().save_png(out.path_join(nm + "_" + part + ".png"))
+						continue
 					await _until(func(): return game.phase != "film" or game.film_now.get("part", "") == part and game.film_now.get("k", 0.0) > (0.9 if part == "show" else (0.4 if part == "glass" else 0.6)), 25.0)
 					await _shot(nm + "_" + part)
 				await _until(func(): return game.phase != "film", 20.0)
 				await _shot(nm + "_card")
+			"flash":
+				game.review_walk()
+				game.engine.yaw += 0.7
+				await _wait(6)
+				game.engine.bolt = 0.0
+				game.engine.kick = 0.0
+				game._shoot()
+				await process_frame
+				root.get_texture().get_image().save_png(out.path_join(nm + ".png"))
+				await _wait(9)
+				await _shot(nm + "_smoke")
+			"sun":
+				var to: Vector3 = game.World.Look.sun_dir(game.world.look)
+				game.engine.scoped = false
+				game.engine.yaw = atan2(-to.x, -to.z) + 0.35
+				game.engine.pitch = asin(to.y) - 0.30
+				await _wait(40)
+				await _shot(nm)
+			"miss":
+				game.engine.scoped = false
+				game.world.puff(game.world._ground_along(game.engine.eye(), game.engine.facing(game.engine.yaw, -0.18)), "ground")
+				await _wait(6)
+				await _shot(nm)
+			"close":
+				game.review_near(false, 5.0)
+				await _wait(6)
+				await _shot(nm)
 			"pause":
 				game._on_pause()
 				await _wait(12)

@@ -13,6 +13,7 @@ const Beast = preload("res://scripts/games/sniper_hold/sniper_hold_beast.gd")
 const Rig = preload("res://scripts/games/sniper_hold/sniper_hold_rig.gd")
 const Shade = preload("res://scripts/games/sniper_hold/sniper_hold_shade.gd")
 const Hands = preload("res://scripts/games/sniper_hold/sniper_hold_hands.gd")
+const Fx = preload("res://scripts/games/sniper_hold/sniper_hold_fx.gd")
 
 const FOV := 52.0
 const SPAN := 25                  # land squares a side of a piece (100 m)
@@ -51,7 +52,9 @@ var _tiles: Dictionary = {}
 var _free: Array = []
 var _tuft: ArrayMesh
 var _frame := 0
-var _puffs: Array = []
+var _under: Array = []           # the materials that know of the clouds
+var _drift := Vector2.ZERO
+var _warm := 0
 var _recoil := 0.0
 var _leaf_mat: ShaderMaterial
 var _air: ShaderMaterial
@@ -59,8 +62,8 @@ var _air: ShaderMaterial
 # the film
 var film := {}                    # {} = none, else what is being shown
 var _room: MeshInstance3D
-var _trace: MeshInstance3D
-var _slug: MeshInstance3D
+var fx: Fx                        # bullet, flash, dust
+var studio := false              # the film has reached its dark room: little to draw, so the game may draw it finer
 
 static func is_weak() -> bool:
 	var gpu := RenderingServer.get_video_adapter_name()
@@ -110,7 +113,10 @@ func build(e: E, p_skin: String, p_quality: int) -> void:
 	blobs.clear()
 	_tiles.clear()
 	_free.clear()
-	_puffs.clear()
+	_under.clear()
+	_drift = Vector2(engine.seed_used % 977, engine.seed_used % 613)
+	_warm = 0
+	studio = false
 	plants = Node3D.new()
 	stage.add_child(plants)
 	_jobs = [_make_light, _make_sky, _make_far, _make_water]
@@ -152,8 +158,51 @@ func ready_step() -> bool:
 	_casts.clear()
 	return true
 
+## After ready_step(): draws everything a hunt can show once, one thing a frame, while the loading screen hides it. A shader
+## that is met for the first time in the middle of a hunt stops the picture until the graphics chip has built it (the first
+## hit used to stand still for over two seconds). True when all has been seen.
+func warm_step() -> bool:
+	_warm += 1
+	var i := _warm - 1
+	var glass: Array = [["ghost", Beast.GHOST], ["organ", Beast.ORGAN], ["lung", Beast.LUNG]]
+	if i == 0:
+		sync(0.01)                                # the land itself, from where the hunt begins
+		return false
+	i -= 1
+	if i < glass.size():
+		Beast.shader(glass[i][0], glass[i][1])
+		return false
+	i -= glass.size()
+	if engine.animals.is_empty():
+		return true
+	var a: Dictionary = engine.animals[0]
+	var b: Beast = beasts[a.uid]
+	var p: Vector3 = a.pos + Vector3(0, a.rig.h * 0.6, 0)
+	cam.position = p + Vector3(0.3, 0.4, 1.0).normalized() * (a.rig.long + 2.5)
+	cam.look_at(p, Vector3.UP)
+	cam.fov = 40.0
+	b.transform = engine.placed(a)
+	b.visible = true
+	if i <= 1:                                    # the hide in the sun, then turned to glass in its dark room
+		b.set_xray(float(i) * 0.5)
+		_room.visible = i == 1
+		_room.position = p
+		_room.scale = Vector3.ONE * 30.0
+		_room.material_override.set_shader_parameter("dark", 0.5)
+		return false
+	b.set_xray(0.0)
+	_room.visible = false
+	i -= 2
+	if i < Fx.WARM:
+		fx.warm(i, p.lerp(cam.position, 0.5), cam.position)
+		return false
+	fx.clear()
+	cam.fov = FOV
+	sync(0.01)
+	return true
+
 func progress() -> float:
-	return 1.0 - _jobs.size() / float(maxi(_count, 1))
+	return 0.85 * (1.0 - _jobs.size() / float(maxi(_count, 1))) + 0.15 * minf(_warm / 12.0, 1.0)
 
 func _mesh(m: Mesh, mat: Material, at: Transform3D = Transform3D.IDENTITY, shadow: bool = false, under: Node = null) -> MeshInstance3D:
 	var i := MeshInstance3D.new()
@@ -302,6 +351,25 @@ func _shaded(code: String, params: Dictionary) -> ShaderMaterial:
 	_masked.append(m)
 	return m
 
+func _cloudy(m: ShaderMaterial) -> void:
+	_under.append(m)
+	m.set_shader_parameter("cloudy", 0.0 if look.neon else 0.30 + 0.45 * float(look.cloud))
+	m.set_shader_parameter("drift", _drift)
+
+## The clouds move on.
+func _blow(dt: float) -> void:
+	_drift -= (engine.wind * 1.6 + engine.wind.normalized() * 2.0) * dt
+	for m in _under:
+		m.set_shader_parameter("drift", _drift)
+
+## How much of a cloud lies over (x, z): the same sum as cloud() in Look.CLOUD.
+func cloud(x: float, z: float) -> float:
+	if look.neon:
+		return 0.0
+	var p := Vector2(x, z) + _drift
+	var q := p * 0.021 + 1.2 * Vector2(sin(p.y * 0.0137 + 1.7), sin(p.x * 0.0117))
+	return smoothstep(0.25, 1.25, sin(q.x) + sin(q.y * 1.13 + 0.6) + 0.5 * sin(q.x * 1.9 + q.y * 1.3)) * (0.30 + 0.45 * float(look.cloud))
+
 func _make_water() -> void:
 	var p := PlaneMesh.new()
 	p.size = Vector2(Land.HALF * 2.0, Land.HALF * 2.0)
@@ -346,6 +414,7 @@ func _make_land(row: int) -> void:
 		if row == 0 and col == 0:
 			stage.set_meta("ground", _shaded(Look.GROUND.replace("render_mode ", "render_mode vertex_lighting, ") if quality < 2 else Look.GROUND, {"turf": Look.art("turf"), "shade": dark, "mask_from": 100.0 if quality > 1 else 0.0,"detail": Look.art("grain"), "g1": Color(look.g[0]), "g2": Color(look.g[1]), "leaf_floor": Color(look.floor), "dirt": Color(look.dirt),
 				"rock1": Color(look.rock[0]), "rock2": Color(look.rock[1]), "snow_from": look.snow_from, "glow": 1.0 if look.neon else 0.0}))
+			_cloudy(stage.get_meta("ground"))
 		_mesh(m, stage.get_meta("ground"))
 
 # ------------------------------------------------ what grows
@@ -377,6 +446,7 @@ func leaf_mat() -> ShaderMaterial:
 		_leaf_mat.set_shader_parameter("sun_dir", Look.sun_dir(look))
 		_leaf_mat.set_shader_parameter("snow", 0.92 if engine.land.name == "taiga" and not look.neon else 0.0)
 		_masked.append(_leaf_mat)
+		_cloudy(_leaf_mat)
 	return _leaf_mat
 
 ## Many of one thing, cut into squares of the map so that what is behind you is not drawn. near / far = from .. to metres.
@@ -428,6 +498,7 @@ func _make_bushes() -> void:
 
 func _make_rocks() -> void:
 	var m := _shaded(Look.STONE, {"turf": Look.art("turf"), "shade": dark, "moss": Color(look.g[0]).lerp(Color(look.g[1]), 0.3), "grown": 0.0 if look.snow_from < 0.0 or engine.land.name in ["outback", "savanna"] else 0.75, "snow": 1.0 if look.snow_from < 0.0 else 0.0})
+	_cloudy(m)
 	for k in 3:
 		var mesh := Plants.rock(40 + k, 1.7, Color(look.rock[0]), Color(look.rock[1]), 0.7, 1 if quality < 2 else 2)
 		_many(engine.land.rocks.filter(func(t): return t.k == k), mesh, null, 0.0, 400.0, m, true, 0.15)
@@ -635,7 +706,8 @@ func sync(dt: float) -> void:
 	_grass(3 if _frame > 2 else 200)
 	for a in e.animals:
 		_beast(a)
-	_step_puffs(dt)
+	_blow(dt)
+	fx.step(dt)
 
 func _beast(a: Dictionary) -> void:
 	var b: Beast = beasts.get(a.uid)
@@ -654,7 +726,7 @@ func _beast(a: Dictionary) -> void:
 	if not seen:
 		return
 	b.transform = engine.placed(a)
-	b.light(shade.lit(p.x, p.z) if quality < 2 else 1.0, dark, p, engine.land.normal(p.x, p.z), d < 90.0 or engine.scoped)
+	b.light((shade.lit(p.x, p.z) if quality < 2 else 1.0) * (1.0 - cloud(p.x, p.z)), dark, p, engine.land.normal(p.x, p.z), d < 90.0 or engine.scoped)
 	var every := 1 if d < 70.0 or (engine.scoped and d < 200.0) else (2 if d < 140.0 else 4)
 	if a.state != "dead" or a.rig.fall < 1.0 or not b.has_meta("lies"):
 		if (a.uid + _frame) % every == 0 or a.rig.fall > 0.0:
@@ -671,53 +743,16 @@ func _beast(a: Dictionary) -> void:
 
 ## A puff of earth, splinters or water where a shot went by.
 func puff(p: Vector3, what: String) -> void:
-	var n := 9 if quality > 0 else 6
+	var wet := what == "ground" and p.y < 0.1 and engine.land.height(p.x, p.z) < 0.0
 	var col := Color(look.dirt)
-	if p.y < 0.1 and what == "ground" and engine.land.height(p.x, p.z) < 0.0:
+	if wet:
 		p.y = 0.05
 		col = Color("dceaf2")
 	elif what == "wood":
 		col = Color("c8a878")
-	for i in n:
-		var q := QuadMesh.new()
-		q.size = Vector2.ONE
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(col.lightened(randf() * 0.25), 0.8)
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		m.billboard_keep_scale = true
-		m.albedo_texture = _soft()
-		var mi := _mesh(q, m, Transform3D(Basis.from_scale(Vector3.ONE * 0.12), p))
-		_puffs.append({"n": mi, "m": m, "v": Vector3(randf_range(-0.9, 0.9), randf_range(0.8, 3.0), randf_range(-0.9, 0.9)), "t": 0.0, "r": randf_range(0.25, 0.7)})
-
-static var _soft_tex: GradientTexture2D
-static func _soft() -> Texture2D:
-	if _soft_tex == null:
-		_soft_tex = GradientTexture2D.new()
-		_soft_tex.fill = GradientTexture2D.FILL_RADIAL
-		_soft_tex.fill_from = Vector2(0.5, 0.5)
-		_soft_tex.fill_to = Vector2(0.5, 0.0)
-		var g := Gradient.new()
-		g.set_color(0, Color.WHITE)
-		g.set_color(1, Color(1, 1, 1, 0))
-		_soft_tex.gradient = g
-		_soft_tex.width = 64
-		_soft_tex.height = 64
-	return _soft_tex
-
-func _step_puffs(dt: float) -> void:
-	for p in _puffs.duplicate():
-		p.t += dt
-		if p.t > 0.9:
-			p.n.queue_free()
-			_puffs.erase(p)
-			continue
-		p.v.y -= 5.0 * dt
-		p.v *= 1.0 - 1.8 * dt
-		p.n.position += p.v * dt
-		p.n.scale = Vector3.ONE * lerpf(0.10, p.r, sqrt(p.t / 0.9))
-		p.m.albedo_color.a = 0.75 * (1.0 - p.t / 0.9)
+	elif look.snow_from < 0.0 and not look.neon:
+		col = Color("dfe6f0")
+	fx.puff(p, col, wet)
 
 # ------------------------------------------------ the film of a hit
 
@@ -736,24 +771,9 @@ func _make_film() -> void:
 	_room = _mesh(s, rm)
 	_room.visible = false
 	_room.extra_cull_margin = 200.0
-	var tm := Look.mat(Look.TRACE, {})
-	tm.render_priority = 20
-	_trace = _mesh(QuadMesh.new(), tm)
-	_trace.visible = false
-	_trace.extra_cull_margin = 50.0
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color("c98a4a")
-	m.metallic = 0.7
-	m.roughness = 0.3
-	m.emission_enabled = true
-	m.emission = Color("7a4a1c")
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.5
-	cap.height = 2.6
-	cap.radial_segments = 12
-	cap.rings = 4
-	_slug = _mesh(cap, m)
-	_slug.visible = false
+	fx = Fx.new()
+	stage.add_child(fx)
+	fx.setup(look, engine.wind)
 
 ## Starts the film for a hit event. The hunt must stand still until film_step() says it is over.
 func film_start(ev: Dictionary) -> void:
@@ -788,32 +808,38 @@ func film_start(ev: Dictionary) -> void:
 	film = {"t": 0.0, "a": a, "b": b, "ev": ev, "at": at, "mid": mid, "cam": best, "dist": dist, "fov": fov, "enter": enter, "way": way, "organ": hit.organ,
 		"fly": FLY if ev.b.d > 35.0 else 0.0, "path": ev.b.path, "len": a.rig.half * 2.6 + 0.5 * a.rig.h, "end": 0.0}
 	film.end = film.fly + GLASS + THROUGH + (2.6 if ev.kill or hit.organ != "muscle" else 1.7)
-	film.was_plants = plants.visible
+	studio = false
+	leaf_mat().set_shader_parameter("near", 1.4)          # the grass round the animal is there again
+	fx.clear()
 
 ## Moves the film on. Returns {} when it is over, else {t: part "fly" / "glass" / "show", k: 0..1, spots: organ -> place in the picture 0..1, hit: ...}.
 func film_step(dt: float, skip: bool = false) -> Dictionary:
 	if film.is_empty():
 		return {}
 	film.t += dt
+	_blow(dt)
+	fx.step(dt)
 	if skip and film.t > 0.25:
 		film_stop()
 		return {}
 	var t: float = film.t
 	var fly: float = film.fly
 	if t < fly:
-		_fly(t / fly)
+		_fly(t / fly, dt)
 		return {"part": "fly", "k": t / fly, "spots": {}}
 	if t > film.end:
 		film_stop()
 		return {}
 	var b: Beast = film.b
 	var at: Transform3D = film.at
-	_slug.visible = false
 	t -= fly
+	if not film.has("struck"):
+		film.struck = true
+		fx.hide_bullet()
 	var glass := smoothstep(0.0, GLASS, t)
 	var turn := (t - 1.2) * 0.05
 	var c: Vector3 = Basis(Vector3.UP, turn) * film.cam
-	var push := lerpf(1.10, 0.98, smoothstep(0.0, 2.5, t))
+	var push := lerpf(1.16, 0.96, 1.0 - pow(1.0 - clampf(t / 3.2, 0.0, 1.0), 3.0))      # it glides in and settles
 	var mid: Vector3 = at * film.mid
 	var up := (at.basis * Vector3.UP).normalized()
 	cam.position = mid + at.basis * c * film.dist * push
@@ -821,17 +847,37 @@ func film_step(dt: float, skip: bool = false) -> Dictionary:
 	cam.look_at(mid, Vector3.UP if absf(up.y) > 0.5 else up)
 	cam.fov = film.fov
 	b.set_xray(glass)
+	if t <= dt * 1.5 and not film.has("lit"):
+		film.lit = true
+		fx.strike(at * film.enter, film.dist * 0.42, cam.position)
 	plants.visible = glass < 0.55
+	if glass >= 1.0 and not studio:                # the room is dark: what stands behind its wall need not be drawn
+		studio = true
+		for n in ["Sky", "Far", "Water"]:
+			stage.get_node(n).visible = false
+		prints.visible = false
+		for u in beasts:
+			beasts[u].visible = u == film.a.uid
+		for u in blobs:
+			blobs[u].visible = false
 	_room.visible = true
 	_room.position = mid
 	_room.scale = Vector3.ONE * film.dist * 1.6
-	_room.material_override.set_shader_parameter("dark", glass * 0.96)
-	stage.get_meta("ground").set_shader_parameter("dim", lerpf(1.0, 0.10, glass))
+	_room.material_override.set_shader_parameter("dark", glass)
+	var ground: ShaderMaterial = stage.get_meta("ground")
+	ground.set_shader_parameter("dim", lerpf(1.0, 0.05, glass))
+	ground.set_shader_parameter("pool", Vector3(mid.x, mid.z, film.a.rig.long * 0.85))
 	# the bullet's way through the body
 	var k := clampf((t - GLASS) / THROUGH, 0.0, 1.0)
-	_line(at * (film.enter - film.way * 0.55 * film.dist * 0.5), at * (film.enter + film.way * film.len), 0.020 * film.dist * 0.35)
-	_trace.visible = t > GLASS * 0.7
-	_trace.material_override.set_shader_parameter("to", k)
+	var from: Vector3 = at * (film.enter - film.way * 0.30 * film.dist)
+	var to: Vector3 = at * (film.enter + film.way * film.len)
+	Fx.strip(fx.trace, from, to, 0.013 * film.dist, cam.position)
+	fx.trace.visible = t > GLASS * 0.7
+	fx.trace.material_override.set_shader_parameter("to", k)
+	if fx.trace.visible and k < 1.0:               # the bullet itself, on its slow way through
+		fx.fly(from.lerp(to, k), (to - from).normalized(), 0.0062 * film.dist, dt * 0.5, cam.position, 0.0)
+	else:
+		fx.hide_bullet()
 	var hot := smoothstep(0.35, 0.6, k) * (0.75 + 0.45 * sin(t * 9.0) * exp(-maxf(t - 2.0, 0.0) * 0.4))
 	b.glow(film.organ, hot)
 	b.sync()
@@ -848,27 +894,21 @@ func spot(p: Vector3) -> Vector2:
 	var s := Vector2(cam.get_viewport().get_visible_rect().size)
 	return v / s
 
-func _fly(k: float) -> void:
+func _fly(k: float, dt: float) -> void:
 	var path: Array = film.path
 	var u := pow(k, 0.8) * (path.size() - 1)
 	var i := clampi(int(u), 0, path.size() - 2)
 	var p: Vector3 = (path[i] as Vector3).lerp(path[i + 1], u - i)
 	var d: Vector3 = ((path[i + 1] as Vector3) - path[i]).normalized()
-	var size := 0.035
-	_slug.visible = true
-	_slug.transform = Transform3D(Basis(Quaternion(Vector3.UP, d)).scaled(Vector3.ONE * size), p)
-	var back := lerpf(0.5, 0.9, k)
-	cam.position = p - d * back + Vector3(0, 0.10, 0) + d.cross(Vector3.UP).normalized() * 0.08
+	# beside its shoulder first, so that you see what it is; then it pulls ahead and you fall in behind it
+	var ease := smoothstep(0.0, 1.0, k)
+	var side := d.cross(Vector3.UP).normalized()
+	var ahead := lerpf(0.10, 7.0, ease * ease)
+	cam.position = p - d * lerpf(0.12, 0.62, ease) + Vector3(0, lerpf(0.045, 0.12, ease), 0) + side * lerpf(0.21, 0.09, ease)
 	cam.position.y = maxf(cam.position.y, engine.land.height(cam.position.x, cam.position.z) + 0.1)
-	cam.look_at(p + d * 6.0, Vector3.UP)
-	cam.fov = lerpf(38.0, 52.0, sin(k * PI))
-
-## A bright strip from a to b that always shows its broad side.
-func _line(a: Vector3, b: Vector3, w: float) -> void:
-	var d := b - a
-	var side := d.cross(cam.position - a).normalized() * w
-	var up := side.cross(d).normalized()
-	_trace.transform = Transform3D(Basis(side * 2.0, -d, up), (a + b) * 0.5)
+	cam.look_at(p + d * ahead, Vector3.UP.rotated(d, 0.10 * (1.0 - ease)))
+	cam.fov = lerpf(46.0, 56.0, sin(k * PI))
+	fx.fly(p, d, 0.024, dt, cam.position, 1.0, minf(3.2, 0.2 + p.distance_to(path[0])))
 
 func film_stop() -> void:
 	if film.is_empty():
@@ -877,7 +917,10 @@ func film_stop() -> void:
 	b.set_xray(0.0)
 	stage.get_meta("ground").set_shader_parameter("dim", 1.0)
 	_room.visible = false
-	_trace.visible = false
-	_slug.visible = false
+	fx.clear()
 	plants.visible = true
+	studio = false
+	for n in ["Sky", "Far", "Water"]:
+		stage.get_node(n).visible = true
+	prints.visible = true
 	film = {}
