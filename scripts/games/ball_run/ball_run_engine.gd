@@ -72,17 +72,32 @@ const ZONE_LEN := 500.0
 # says LEVEL n). Two new ones: "street" = the road lies on the ground (flat pieces only, no
 # bank, ground height per sample in `gys`); "under" = stretches of it run through subway
 # and sewer tunnels (`tubes`: 1 subway, 2 sewer).
+# [2026-12-30] Owner: "ball run can also have other levels... not just the neon city: a beach
+# level, a mountain level, etc.": seven places outside the city stand between the nine city
+# levels ("place" = which one; ball_run_places.gd draws it). The arch into such a level is a
+# portal. "flat" = no hills or twists: the road runs low over the water (it may still bank).
+# In a flying place the road stays near the height it came in at (LOW_ROOM), so the ground of
+# that place can lie at one height below it.
 const ZONES := [
 	{"name": "Neon Boulevard", "bag": {"straight": 22, "curve": 26, "bend": 12, "sbend": 8, "hill": 20, "gap": 8, "jump": 6, "twist": 7, "loop": 6, "cork": 4, "twist2": 2, "loop2": 1, "helix": 3}, "deco": ""},
+	{"name": "Sunny Beach", "place": "beach", "flat": true, "bag": {"straight": 18, "curve": 28, "bend": 14, "sbend": 16, "gap": 10, "jump": 12, "loop": 8, "loop2": 2}, "deco": "gem"},
 	{"name": "Loop Alley", "bag": {"straight": 14, "curve": 16, "bend": 8, "sbend": 6, "hill": 10, "gap": 4, "jump": 4, "twist": 16, "loop": 18, "cork": 8, "twist2": 6, "loop2": 8, "helix": 6}, "deco": "gem"},
+	{"name": "Snowy Peaks", "place": "snow", "bag": {"straight": 14, "curve": 22, "bend": 14, "sbend": 10, "hill": 30, "gap": 6, "jump": 12, "twist": 4, "loop": 4, "cork": 4, "twist2": 2, "loop2": 2, "helix": 8}, "deco": "boost"},
 	{"name": "Downtown Streets", "street": true, "bag": {"straight": 24, "curve": 26, "bend": 12, "sbend": 12, "gap": 8, "jump": 10, "loop": 8, "loop2": 2}, "deco": "block"},
+	{"name": "Jungle Ruins", "place": "jungle", "bag": {"straight": 18, "curve": 28, "bend": 14, "sbend": 14, "hill": 16, "gap": 12, "jump": 8, "twist": 6, "loop": 6, "cork": 4, "twist2": 1, "loop2": 1, "helix": 4}, "deco": "block"},
 	{"name": "Saw Works", "bag": {"straight": 30, "curve": 18, "bend": 8, "sbend": 6, "hill": 12, "gap": 4, "jump": 2, "twist": 4, "loop": 4, "cork": 3, "twist2": 2, "loop2": 1, "helix": 2}, "deco": "saw"},
+	{"name": "Red Canyon", "place": "canyon", "bag": {"straight": 18, "curve": 18, "bend": 12, "sbend": 10, "hill": 20, "gap": 14, "jump": 18, "twist": 4, "loop": 8, "cork": 4, "twist2": 1, "loop2": 3, "helix": 4}, "deco": "boost"},
 	{"name": "Skyway", "bag": {"straight": 14, "curve": 14, "bend": 8, "sbend": 6, "hill": 26, "gap": 14, "jump": 14, "twist": 4, "loop": 4, "cork": 4, "twist2": 2, "loop2": 2, "helix": 8}, "deco": "boost"},
+	{"name": "Coral Reef", "place": "reef", "bag": {"straight": 12, "curve": 20, "bend": 12, "sbend": 12, "hill": 14, "gap": 5, "jump": 5, "twist": 14, "loop": 8, "cork": 12, "twist2": 6, "loop2": 3, "helix": 8}, "deco": "gem"},
 	{"name": "Underground", "street": true, "under": true, "bag": {"straight": 30, "curve": 26, "bend": 10, "sbend": 14, "gap": 8, "jump": 5, "loop": 5}, "deco": "laser"},
+	{"name": "Lava Island", "place": "lava", "bag": {"straight": 24, "curve": 22, "bend": 12, "sbend": 10, "hill": 14, "gap": 12, "jump": 10, "twist": 4, "loop": 6, "cork": 4, "twist2": 2, "loop2": 2, "helix": 2}, "deco": "saw"},
 	{"name": "Laser Grid", "bag": {"straight": 30, "curve": 22, "bend": 8, "sbend": 6, "hill": 10, "gap": 4, "jump": 3, "twist": 5, "loop": 4, "cork": 4, "twist2": 2, "loop2": 2, "helix": 2}, "deco": "laser"},
 	{"name": "Block Maze", "bag": {"straight": 30, "curve": 26, "bend": 10, "sbend": 6, "hill": 12, "gap": 4, "jump": 3, "twist": 4, "loop": 4, "cork": 3, "twist2": 2, "loop2": 2, "helix": 2}, "deco": "block"},
 	{"name": "Twister Heights", "bag": {"straight": 10, "curve": 10, "bend": 12, "sbend": 10, "hill": 8, "gap": 3, "jump": 3, "twist": 14, "loop": 14, "cork": 14, "twist2": 10, "loop2": 10, "helix": 12}, "deco": "gem"},
+	{"name": "Outer Space", "place": "space", "bag": {"straight": 14, "curve": 16, "bend": 10, "sbend": 8, "hill": 12, "gap": 8, "jump": 10, "twist": 10, "loop": 12, "cork": 12, "twist2": 6, "loop2": 8, "helix": 8}, "deco": "laser"},
 ]
+const LOW_ROOM := 2.0        # in a place (and shortly after it) hills lead up again below this depth
+const AFTER_PLACE := 200.0   # metres into the next level that still show the last place round the road
 ## Pieces that are a show of their own: a short straight follows each, gems run through them.
 const SPECIALS := ["loop", "twist", "jump", "gap", "cork", "twist2", "loop2", "helix"]
 ## Sideways lean of the road in a turn, radians: plain curve, hard bend.
@@ -126,6 +141,8 @@ var g_tint := 0
 var steps: Array = []        # queued {"yaw","pitch","roll","shift","kind"}
 var pieces := 0
 var last_piece := ""
+var level_turns := false     # in and round a place: leaning curves turn at one height (a leaning turn sinks or climbs)
+var zone_y := {}             # level number -> height the road comes into it at (its first piece)
 var zone := 0                # the district the ball is in
 var piece_marks: Array = []  # {"k", "s", "len"}: specials (loop/twist/jump) for the HUD
 
@@ -188,6 +205,7 @@ func reset(seed: int = 0, diff: int = 1, from: float = 0.0) -> void:
 	pieces = 0
 	last_piece = ""
 	piece_marks.clear()
+	zone_y.clear()
 	zone = 0
 	objects.clear()
 	next_id = 1
@@ -250,6 +268,10 @@ static func level_at(at: float) -> int:
 
 func level() -> int:
 	return level_at(dist)
+
+## The place outside the city a level is in ("" = the city).
+static func place_at(at: float) -> String:
+	return str(ZONES[zone_at(at)].get("place", ""))
 
 func zone_name() -> String:
 	return str(ZONES[zone].name)
@@ -372,7 +394,10 @@ func _shape(k: String, n: int, a: float, kind: int = SURF, mark_end: bool = true
 		var st := {"yaw": 0.0, "pitch": 0.0, "roll": 0.0, "shift": 0.0, "kind": kind, "end": false, "wyaw": 0.0}
 		match k:
 			"curve":
-				st.yaw = a * (_ease(t1) - _ease(t0))
+				if level_turns:
+					st.wyaw = a * (_ease(t1) - _ease(t0))
+				else:
+					st.yaw = a * (_ease(t1) - _ease(t0))
 				# st.roll = -0.3 * signf(a) * ...
 				st.roll = -bank * signf(a) * (sin(PI * t1) - sin(PI * t0))   # banked into the curve
 			"rise":
@@ -429,9 +454,24 @@ func _next_piece() -> void:
 	var n := 0
 	var q0 := steps.size()
 	var zd: Dictionary = ZONES[zone_at(d)]
+	var lv := level_at(d)
+	if not zone_y.has(lv):
+		zone_y[lv] = g_pos.y
+		zone_y.erase(lv - 3)
+	# The road must not dive into the ground of a place it is in, or has only just left.
+	var keep_up := -1.0e9
+	if zd.has("place"):
+		keep_up = float(zone_y[lv])
+	elif lv > 1 and zone_y.has(lv - 1) and place_at(d - ZONE_LEN) != "" and fmod(d, ZONE_LEN) < AFTER_PLACE:
+		keep_up = float(zone_y[lv]) + LOW_ROOM + 18.0   # only up, until that place is out of sight
 	flat_zone = bool(zd.get("street", false))
-	if flat_zone and k in ["hill", "twist", "twist2", "cork", "helix"]:
+	var level_road := flat_zone or bool(zd.get("flat", false))   # no hills, twists or drops
+	if level_road and k in ["hill", "twist", "twist2", "cork", "helix"]:
 		k = "curve"   # (a forced or left-over piece that needs the sky)
+	var into_place := place_at(d + 90.0) != "" and not zd.has("place")   # the last pieces before a portal
+	if into_place and k in ["hill", "helix"]:
+		k = "curve"   # the road comes in at the height the place is built round
+	level_turns = keep_up > -1.0e8 or into_place
 	match k:
 		"bend":
 			# A hard, steeply banked turn: the whole view leans into it.
@@ -473,10 +513,12 @@ func _next_piece() -> void:
 		"hill":
 			n = rng.randi_range(30, 44)
 			var a := rng.randf_range(0.25, 0.4)
-			if rng.randf() < 0.4:
+			if rng.randf() < 0.4 and keep_up < -1.0e8:
 				_shape("bump", n, a)
 			else:
 				var up := g_pos.y < -25.0 or (g_pos.y < 25.0 and rng.randf() < 0.5)
+				if keep_up > -1.0e8:
+					up = g_pos.y < keep_up - LOW_ROOM or (g_pos.y < keep_up + 20.0 and up)
 				_shape("rise", n, a if up else -a)
 		"twist":
 			n = 40
@@ -518,7 +560,7 @@ func _next_piece() -> void:
 			n = 12 + g
 		"jump":
 			var g := clampi(4 + int(d / 250.0), 4, 7)   # was 5..10: the far side went out of view
-			if flat_zone:
+			if level_road or level_turns:
 				# On the street: up the ramp, over the trench, down onto level road at street
 				# height again (the sky version lands a metre lower: it would dig into the ground).
 				_shape("pitch", 8, 0.3, RAMP)

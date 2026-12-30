@@ -248,7 +248,7 @@ func _build_ui() -> void:
 		"help": HELP,
 		"info": info,
 		"accent": HomeKit.CYAN,
-		"subtitle": "Roll the neon roads of the megacity. Loops, saws, lasers: how far can you go?",
+		"subtitle": "Neon roads from the megacity to the beach, the peaks and space. How far can you go?",
 		# "logo": _draw_home_logo,  # [2026-12-02] off: the key art is the hero picture now
 		# [2026-12-02] Owner: one Play button; the speed starts slow and keeps rising.
 		# "modes": [
@@ -418,6 +418,14 @@ func _update() -> void:
 	score_label.text = "%d m" % int(engine.dist) + ("  DEV" if engine.cheated else "")
 	# coin_label.text = "%d 🪙" % (int(progress.get("wallet", 0)) + (engine.gems if started else 0))
 	coin_label.text = "%d 🪙" % (int(progress.get("wallet", 0)) + (maxi(0, engine.gems - gems_paid) if started else 0))
+
+## Glowing words with a dark rim: they must read against a bright sky too (the beach, the snow).
+func _bright_text(center: Vector2, text: String, font_size: int, color: Color) -> void:
+	var font := ThemeDB.fallback_font
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var pos := Vector2(center.x - w / 2.0, center.y - font.get_height(font_size) / 2.0 + font.get_ascent(font_size))
+	field.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, maxi(7, int(font_size / 3.5)), Color(0, 0, 0, 0.75 * color.a))
+	HomeKit.glow_text(field, center, text, font_size, color)
 
 func _pop(t: String) -> void:
 	popup = t
@@ -870,9 +878,9 @@ func _draw_field() -> void:
 		_draw_health(s)
 		_draw_powerups(s)
 		if engine.dist < 60.0:
-			HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.82), tr("Drag to steer · tap to jump"), 26, Color(1, 1, 1, 0.85))
+			_bright_text(Vector2(s.x / 2.0, s.y * 0.82), tr("Drag to steer · tap to jump"), 26, Color(1, 1, 1, 0.85))
 	if popup_t > 0.0 and popup != "":
-		HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.3 - (1.0 - popup_t) * 40.0), popup, 40, Color(HomeKit.GOLD, minf(1.0, popup_t * 1.5)))
+		_bright_text(Vector2(s.x / 2.0, s.y * 0.3 - (1.0 - popup_t) * 40.0), popup, 40, Color(HomeKit.GOLD, minf(1.0, popup_t * 1.5)))
 	if flash > 0.0:
 		field.draw_rect(Rect2(Vector2.ZERO, s), Color(flash_col, flash * 0.35))
 	if shake > 0.0:
@@ -913,7 +921,7 @@ func _draw_powerups(s: Vector2) -> void:
 	var x := s.x / 2.0 - items.size() * 50.0
 	for it in items:
 		var r := Rect2(x + 6.0, y + 34.0, 88.0, 6.0)
-		HomeKit.glow_text(field, Vector2(x + 50.0, y + 16.0), str(it[0]), 26, it[2])
+		_bright_text(Vector2(x + 50.0, y + 16.0), str(it[0]), 26, it[2])
 		field.draw_rect(r, Color(1, 1, 1, 0.15))
 		field.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(float(it[1]), 0.0, 1.0), r.size.y)), it[2])
 		x += 100.0

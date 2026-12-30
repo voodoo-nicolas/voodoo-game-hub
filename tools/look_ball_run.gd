@@ -1,7 +1,7 @@
 extends SceneTree
 ## Pictures and frame times of Ball Run's 3D view on its own (no menus). Run through tools/look_ball_run.py.
 ##   args: <out_dir> <spots e.g. z0,z2,loop,saw> <pic | bench> [skull]
-## z<n> = district n (0-8) a little way in; a piece name (loop, helix, gap, jump...) = that piece just ahead;
+## p<n> = the portal into level kind n; z<n> = level kind n (0-15, engine.ZONES) a little way in; a piece name (loop, helix, gap, jump...) = that piece just ahead;
 ## an object name (block, saw, laser, boost, slow, shield, magnet, orb, gate, cp, gem) = the first one ahead.
 
 const BrEngine = preload("res://scripts/games/ball_run/ball_run_engine.gd")
@@ -44,12 +44,33 @@ func _go(from: float, sd: int) -> void:
 
 func _spot(v: String) -> void:
 	if v.begins_with("z"):
-		var at := v.substr(1).split("_")   # z3_200 = district 3, from 200 m into it
-		_go(int(at[0]) * 500.0 + (float(at[1]) if at.size() > 1 else 60.0), 11)
+		var at := v.substr(1).split("_")   # z3_200 = level kind 3, from 200 m into it; z3_200_14 = the same on road number 14
+		_go(int(at[0]) * 500.0 + (float(at[1]) if at.size() > 1 else 60.0), int(at[2]) if at.size() > 2 else 11)
 		await _roll(3.0, true)
 		return
+	if v.begins_with("p") and v.substr(1).is_valid_int():
+		var gate := int(v.substr(1)) * 500.0
+		_go(gate - 60.0, 11)
+		while e.dist < gate - 9.0:
+			await _roll(DT * 6.0, true)
+		return
+	if v.begins_with("a") and v.substr(1).is_valid_int():   # a<n> = a gate of rock ahead in level kind n
+		for sd in range(11, 25):
+			_go(int(v.substr(1)) * 500.0 + 60.0, sd)
+			await _roll(0.1)
+			var gate_at := 1.0e9
+			for x in w.places.arch_at:
+				if x > e.s + 34.0:
+					gate_at = minf(gate_at, x)
+			if gate_at > e.s + 260.0:
+				continue
+			while e.s < gate_at - 34.0:
+				await _roll(DT * 6.0, true)
+			return
+		print("LOOK no gate of rock in ", v)
+		return
 	if v in PIECES:
-		_go(620.0, 11)
+		_go(1120.0, 11)
 		await _roll(1.0, true)
 		seed(7)
 		e.dev_piece(v)
@@ -57,7 +78,7 @@ func _spot(v: String) -> void:
 		await _roll(0.9 if v != "helix" else 1.6, true)
 		return
 	# An object: the first of its kind on the road, seen from 14 m before it.
-	for z in [1, 3, 5, 6, 7, 2, 8]:
+	for z in [2, 6, 10, 12, 13, 4, 14]:
 		for sd in [11, 12, 13]:
 			_go(z * 500.0 + 60.0, sd)
 			for o in e.objects:
