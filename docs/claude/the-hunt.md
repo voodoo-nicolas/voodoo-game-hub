@@ -61,7 +61,7 @@ valley and is no longer used (kept: ask before deleting). Old saves (`sniper_hol
   another session's import (2026-12-30: old leaves in the new game). Give a changed picture a new name until it is on master.
 - Test windows need `--renderer forward_plus` on the owner's PC.
 
-## State (2026-12-30): pack v7 live; v8 built to try (`Data.VERSION` v8t1), not published
+## State (2026-12-30): pack v8 live, in Adventure (owner; was Action)
 - v8 (owner: "a bit of lag when the bullet hits the prey", graphics pass, Adventure category): first hit 2.4 s freeze -> worst
   frame 76 ms; the hunt itself costs the same as v7; the first region loads about 4 s longer (the shaders are built there now).
   New: cloud shadows that move, gusts over the grass, snow glitter, finer fur, film camera beside the bullet, dark blue room for
