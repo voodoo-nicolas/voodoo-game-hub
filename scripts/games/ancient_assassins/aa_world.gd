@@ -8,20 +8,23 @@ extends Node3D
 ## Skull mode = night). Since the graphics pass of 2026-12-29 the land itself (rainforest wall,
 ## table mountains with waterfalls, lost temple, crags, plants, grass, sky, water) comes from
 ## aa_land.gd; this file lights it, places it and runs what moves: macaws, pollen and leaves, a
-## canoe, the war banner. Effects: soft dust, splash columns with ripple rings, sparks, flashes,
-## shock rings, glowing camera-facing trails, victory petals. Camera: an intro flyover (rival ->
+## canoe, the war banner. Effects are in aa_fx.gd, the weapons in aa_arms.gd; the camera-facing trail
+## and the aim ribbon are drawn here. Camera: an intro flyover (rival ->
 ## your shoulder), a breathing shoulder cam, kill cam, winner view.
 ## Reads the engine; never changes it. All shaders are short, no screen-space passes
 ## (Android, Mobile renderer).
 
 const AaCharacter = preload("res://scripts/games/ancient_assassins/aa_character.gd")
 const AaLand = preload("res://scripts/games/ancient_assassins/aa_land.gd")
+const AaArms = preload("res://scripts/games/ancient_assassins/aa_arms.gd")   # the three weapons
+const AaFx = preload("res://scripts/games/ancient_assassins/aa_fx.gd")       # splashes, hits, dust
 const KENNEY := "res://games/ancient_assassins/models/kenney/"
 ## Jungle pass (2026-12-13): models from the owner's 3D library (D:/dev/3d, all CC0):
 ## palms, jungle plants and a lily pad (Quaternius Ultimate Nature), canoe + paddle,
 ## stone idol head, obelisk, lilies, flowers (Kenney Nature Kit), bone piles for Skull
 ## mode (Quaternius Pirate Kit). They are scenery only: the engine never sees them.
 const NATURE := "res://games/ancient_assassins/models/nature/"
+const BARE := AaCharacter.DIR + "bare/"   # the same models without their own materials
 const PALMS := ["PalmTree_1", "PalmTree_2", "PalmTree_3", "PalmTree_4"]
 const MAX_STUCK := 14
 const MAX_FOAM := 8
@@ -31,37 +34,47 @@ const INTRO_LEN := 2.8
 ## behind the near island, looking down the lagoon).
 ## leaf / moss / mud = the land's colours; shore_light + shore_sky = the light on the forest wall (aa_land.gd
 ## lights it itself); mist = how thick the banks of mist are.
+## tone = what her skin is multiplied by (a low sun turned it orange), edge / edge_c = the light that runs round
+## her outline and lifts her off the background; rays = shafts of sun over the trees; glint = sun on the ripples.
 const MOODS := [
 	{"name": "noon", "top": Color("2f78c8"), "horizon": Color("c4e4ee"), "ground": Color("3a6a6a"),
-		"sun": [52.0, 48.0], "sun_col": Color("fff1d6"), "sun_e": 1.45, "fill_e": 0.7, "amb": 0.75,
-		"fog": Color("c2dedd"), "fog_d": 0.0026, "deep": Color("0a5458"), "shallow": Color("3fae97"),
+		"sun": [52.0, 48.0], "sun_col": Color("fff1d6"), "sun_e": 1.5, "fill_e": 0.65, "amb": 0.72,
+		"fog": Color("b8dcdf"), "fog_d": 0.0023, "deep": Color("064e58"), "shallow": Color("3fb49a"),
 		"rock": Color("8a8270"), "grass": Color("4d7430"), "leaf": Color("3c7a2c"), "moss": Color("4a7428"), "mud": Color("7a6242"),
-		"shore_light": 1.35, "shore_sky": Color("9cc4d0"), "mist": 0.3, "cloud": 0.5, "exposure": 1.0, "sat": 1.08},
-	{"name": "golden", "top": Color("4a6fa8"), "horizon": Color("ffd6a0"), "ground": Color("4a4a42"),
-		"sun": [18.0, 118.0], "sun_col": Color("ffe8ca"), "sky_sun": Color("ffd096"), "sun_e": 1.5, "fill_e": 0.6, "amb": 0.7,
-		"fog": Color("f2cfa2"), "fog_d": 0.0031, "deep": Color("1c4648"), "shallow": Color("5aa088"),
-		"rock": Color("927f66"), "grass": Color("5a7e2a"), "leaf": Color("4a7428"), "moss": Color("5a7228"), "mud": Color("7e603e"),
-		"shore_light": 1.4, "shore_sky": Color("a89a88"), "mist": 0.38, "cloud": 0.5, "exposure": 1.0, "sat": 1.02},
-	{"name": "dusk", "top": Color("3c3a72"), "horizon": Color("ffab8a"), "ground": Color("3a3048"),
-		"sun": [8.0, 158.0], "sun_col": Color("ffdcc4"), "sky_sun": Color("ffb68e"), "sun_e": 1.15, "fill_e": 0.75, "amb": 0.75,
-		"fog": Color("d2a6a0"), "fog_d": 0.0038, "deep": Color("22384e"), "shallow": Color("5a8a92"),
-		"rock": Color("86756a"), "grass": Color("4c6e34"), "leaf": Color("3e6238"), "moss": Color("4a6230"), "mud": Color("6a5444"),
-		"shore_light": 0.95, "shore_sky": Color("8f92a8"), "mist": 0.42, "cloud": 0.5, "exposure": 1.0, "sat": 1.0},
+		"shore_light": 1.4, "shore_sky": Color("8cbcd0"), "mist": 0.26, "cloud": 0.5, "exposure": 1.0, "sat": 1.1,
+		"tone": Color(0.97, 1.0, 1.02), "edge": 0.35, "edge_c": Color("cfe8ff"), "rays": 0.0, "glint": 0.35},
+	{"name": "golden", "top": Color("3a6cb4"), "horizon": Color("ffcf8c"), "ground": Color("4a4a42"),
+		"sun": [18.0, 118.0], "sun_col": Color("ffdfae"), "sky_sun": Color("ffc070"), "sun_e": 1.75, "fill_e": 0.5, "amb": 0.66,
+		"fog": Color("eec48e"), "fog_d": 0.0021, "deep": Color("0a4a3c"), "shallow": Color("4fb088"),
+		"rock": Color("927f66"), "grass": Color("567c28"), "leaf": Color("44782a"), "moss": Color("56742a"), "mud": Color("7e603e"),
+		"shore_light": 1.6, "shore_sky": Color("7f98b8"), "mist": 0.3, "cloud": 0.52, "exposure": 1.0, "sat": 1.1,
+		"tone": Color(0.74, 0.98, 1.3), "edge": 0.6, "edge_c": Color("ffc67a"), "rays": 0.5, "glint": 0.8},
+	{"name": "dusk", "top": Color("2c3f86"), "horizon": Color("ff9a72"), "ground": Color("3a3048"),
+		"sun": [8.0, 158.0], "sun_col": Color("ffd0ac"), "sky_sun": Color("ff9a5c"), "sun_e": 1.5, "fill_e": 0.6, "amb": 0.72,
+		"fog": Color("b98a9c"), "fog_d": 0.0025, "deep": Color("152e52"), "shallow": Color("4f86a6"),
+		"rock": Color("86756a"), "grass": Color("4a7038"), "leaf": Color("3a6640"), "moss": Color("4a6834"), "mud": Color("6a5444"),
+		"shore_light": 1.15, "shore_sky": Color("7480c0"), "mist": 0.34, "cloud": 0.55, "exposure": 1.0, "sat": 1.12,
+		"tone": Color(0.62, 0.96, 1.42), "edge": 0.8, "edge_c": Color("ffa070"), "rays": 0.6, "glint": 1.0},
 ]
 const NIGHT := {"name": "night", "top": Color("0a0820"), "horizon": Color("3c2a78"), "ground": Color("05020a"),
-	"sun": [28.0, 25.0], "sun_col": Color("bcb0ff"), "sun_e": 0.7, "fill_e": 0.6, "amb": 0.6,
-	"fog": Color("2c1c58"), "fog_d": 0.004, "deep": Color("0a0a2a"), "shallow": Color("4a2ab8"),
+	"sun": [28.0, 25.0], "sun_col": Color("bcb0ff"), "sun_e": 0.8, "fill_e": 0.65, "amb": 0.7,
+	"fog": Color("2c1c58"), "fog_d": 0.0035, "deep": Color("0a0a2a"), "shallow": Color("4a2ab8"),
 	"rock": Color("5a4c78"), "grass": Color("1c4a4a"), "leaf": Color("1c4a58"), "moss": Color("1c4a4a"), "mud": Color("2a1f48"),
-	"shore_light": 0.5, "shore_sky": Color("3c3a7a"), "mist": 0.6, "cloud": 0.4, "exposure": 1.0, "sat": 1.15}
+	"shore_light": 0.7, "shore_sky": Color("3c3a7a"), "mist": 0.6, "cloud": 0.4, "exposure": 1.0, "sat": 1.15,
+	"tone": Color(1, 1, 1), "edge": 2.2, "edge_c": Color("29e6ff"), "rays": 0.0, "glint": 0.16}
 
+## The wake of a throw: a thin bright thread in a torn veil. UV.y = 0 at the tail, 1 at the head.
 const TRAIL_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
+#noise
 void fragment() {
 	float across = 1.0 - abs(UV.x * 2.0 - 1.0);
-	float core = smoothstep(0.55, 1.0, across);
-	ALBEDO = mix(COLOR.rgb, vec3(1.0), core) * 1.4;
-	ALPHA = COLOR.a * (pow(across, 1.4) * 0.75 + core * 0.4);
+	float wisp = tx(vec2(UV.x * 0.35 + 0.2, UV.y * 2.2 - TIME * 0.35)) * 0.6 + tx(vec2(UV.x * 0.8, UV.y * 6.0 - TIME * 0.6)) * 0.4;
+	float core = smoothstep(0.72, 1.0, across);
+	float veil = pow(across, 1.5) * smoothstep(0.62 - 0.35 * UV.y, 0.85 - 0.3 * UV.y, wisp + 0.18);
+	ALBEDO = mix(COLOR.rgb, vec3(1.0), core * 0.75) * 1.25;
+	ALPHA = COLOR.a * clamp(veil * 0.55 + core * (0.25 + 0.6 * UV.y), 0.0, 1.0);
 }
 """
 
@@ -96,10 +109,12 @@ var gulls: Array = []          # [node, centre, radius, height, speed, phase, wi
 var boat: Node3D
 var pollen: CPUParticles3D
 var leaves: CPUParticles3D
+var _scenes := {}   # path -> library model, kept: twenty palms read the same file twenty times
 var petals: CPUParticles3D
 var cam_pos := Vector3(0, 3, -4)
 var cam_look := Vector3(0, 1.5, 10)
-var soft_tex: Texture2D
+var fx: AaFx
+var stood: Array = [Vector3.ZERO, Vector3.ZERO]   # where the shade under their feet lies now
 var _time := 0.0
 var view3d_shake := 0.0        # 0..1, set by the game when this phone's assassin is hit
 var intro_t := -1.0            # >= 0 while the intro flyover runs (0..INTRO_LEN)
@@ -116,12 +131,36 @@ static func fine(px: Vector2) -> float:
 	var most := 500000.0 if is_weak() else 3700000.0
 	return clampf(sqrt(most / maxf(px.x * px.y, 1.0)), 0.45, 1.0)
 
+const LIBRARY := ["PalmTree_1", "PalmTree_2", "PalmTree_3", "PalmTree_4", "canoe", "canoe_paddle", "lily_small", "lily_large", "Lilypad",
+	"statue_head", "statue_obelisk", "Environment_LargeBones", "Environment_Skulls"]
+const HERS := ["bare/Superhero_Female_FullBody.scn", "aa_anims.res", "bare/Hair_Buns.scn", "bare/Hair_BuzzedFemale.scn", "bare/Hair_Long.scn", "bare/Hair_SimpleParted.scn",
+	"T_Eye_Brown.png", "T_Eye_Normal_png.png",
+	"T_Superhero_Female_Light_BaseColor.png", "T_Superhero_Female_Normal.png", "T_Superhero_Female_Roughness.png",
+	"T_Hair_1_BaseColor.png", "T_Hair_1_Normal.png", "T_Hair_2_BaseColor.png", "T_Hair_2_Normal.png"]
+var _hers: Array = []   # held, so that building her finds them loaded
+
+## Every model is read before the first shader is made, from files without materials (tools/bake_aa_models.gd):
+## reading a material starts its shader at once, and a second one on top of that froze the phone renderer for
+## good on a first start (empty shader cache, Intel UHD 600: always at the canoe).
+func _load_models() -> void:
+	for name in LIBRARY:
+		var path: String = BARE + name + ".scn"
+		if ResourceLoader.exists(path):
+			_scenes[path] = load(path)
+	for file in HERS:
+		if ResourceLoader.exists(AaCharacter.DIR + file):
+			_hers.append(load(AaCharacter.DIR + file))
+
 func setup(p_engine, defs: Array, p_skull: bool) -> void:
 	engine = p_engine
 	skull = p_skull
-	soft_tex = _make_soft_tex()
+	_load_models()
 	land = AaLand.new()
+	fx = AaFx.new()
+	add_child(fx)
+	fx.setup(land)
 	_make_env()
+	_make_ambient()   # before the scenery: the mood colours its leaves
 	scenery = Node3D.new()
 	add_child(scenery)
 	_make_scenery()
@@ -134,25 +173,15 @@ func setup(p_engine, defs: Array, p_skull: bool) -> void:
 	cam.make_current()
 	trail = _imm(trail_mesh, true)
 	ribbon = _imm(ribbon_mesh, false)
-	_make_ambient()
 	rebuild(defs)
-
-## A soft round spot (64 px), for every particle.
-func _make_soft_tex() -> Texture2D:
-	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	for y in 64:
-		for x in 64:
-			var d := Vector2(x - 31.5, y - 31.5).length() / 31.5
-			var a := clampf(1.0 - d, 0.0, 1.0)
-			img.set_pixel(x, y, Color(1, 1, 1, a * a * (3.0 - 2.0 * a)))
-	return ImageTexture.create_from_image(img)
+	fx.warm(cam)
 
 func _imm(m: ImmediateMesh, glow_trail: bool) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	if glow_trail:
 		var sm := ShaderMaterial.new()
-		sm.shader = _shader(TRAIL_SHADER)
+		sm = land.mat(TRAIL_SHADER)
 		mi.material_override = sm
 	else:
 		var mat := StandardMaterial3D.new()
@@ -164,14 +193,6 @@ func _imm(m: ImmediateMesh, glow_trail: bool) -> MeshInstance3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	return mi
-
-static var _shaders: Dictionary = {}
-func _shader(code: String) -> Shader:
-	if not _shaders.has(code):
-		var s := Shader.new()
-		s.code = code
-		_shaders[code] = s
-	return _shaders[code]
 
 # ---------- environment ----------
 
@@ -273,6 +294,15 @@ func _apply_mood() -> void:
 	water_mat.set_shader_parameter("sun_col", m.get("sky_sun", m.sun_col))
 	water_mat.set_shader_parameter("sun_dir", to_sun)
 	water_mat.set_shader_parameter("glow", 0.45 if skull else 0.0)
+	water_mat.set_shader_parameter("glint", m.glint)
+	for c in chars:
+		c.set_light(m.tone, m.edge_c, m.edge)
+	fx.skull = skull
+	leaves.color_initial_ramp.set_color(0, Color("9cbf4a") if not skull else Color("2fd8d0"))
+	leaves.color_initial_ramp.set_color(1, Color("e0a040") if not skull else Color("b050ff"))
+	fx.foam_light = Color.WHITE.lerp(m.horizon, 0.3) if not skull else Color("8ff2ff")
+	fx.foam_body = (m.shallow as Color).lerp(m.horizon, 0.35) if not skull else Color("5a3af0")
+	fx.dust_light = Color.WHITE.lerp(m.sun_col, 0.7)
 	# Where the water meets something: [x, z, radius, 1] and how high it stands (the first three are mirrored).
 	var foam: Array = []
 	var high: Array = []
@@ -456,7 +486,7 @@ func _make_gull(k: int) -> Array:
 
 ## Pollen near the camera, leaves over the islands, petals for the winner.
 func _make_ambient() -> void:
-	pollen = _particles(45, 6.0, Color(1, 0.98, 0.85, 0.5), 0.02, 0.04)
+	pollen = fx.particles(45, 6.0, Color(1, 0.98, 0.85, 0.5), 0.02, 0.04)
 	pollen.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	pollen.emission_box_extents = Vector3(7, 2.5, 5)
 	pollen.gravity = Vector3(0, 0.02, 0)
@@ -465,22 +495,23 @@ func _make_ambient() -> void:
 	pollen.spread = 180.0
 	pollen.emitting = true
 	add_child(pollen)
-	leaves = _particles(22, 7.0, Color("8fb04a"), 0.04, 0.07)
+	leaves = fx.particles(22, 7.0, Color.WHITE, 0.07, 0.13, fx.leaf_tex)
 	leaves.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	leaves.emission_box_extents = Vector3(14, 2, 18)
 	leaves.gravity = Vector3(0, -0.35, 0)
+	leaves.angle_min = -180.0
+	leaves.angle_max = 180.0
 	leaves.angular_velocity_min = -180.0
 	leaves.angular_velocity_max = 180.0
-	var cg := Gradient.new()
-	cg.set_color(0, Color("9cbf4a"))
-	cg.set_color(1, Color("e0a040"))
-	leaves.color_initial_ramp = cg
+	leaves.color_initial_ramp = Gradient.new()   # coloured in _apply_mood
 	leaves.emitting = true
 	add_child(leaves)
-	petals = _particles(60, 3.0, Color("ffd36a"), 0.06, 0.1)
+	petals = fx.particles(60, 3.0, Color.WHITE, 0.07, 0.13, fx.leaf_tex)
 	petals.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	petals.emission_sphere_radius = 2.2
 	petals.gravity = Vector3(0, -0.8, 0)
+	petals.angle_min = -180.0
+	petals.angle_max = 180.0
 	petals.angular_velocity_min = -300.0
 	petals.angular_velocity_max = 300.0
 	var pg := Gradient.new()
@@ -490,35 +521,17 @@ func _make_ambient() -> void:
 	petals.emitting = false
 	add_child(petals)
 
-func _particles(n: int, life: float, col: Color, smin: float, smax: float) -> CPUParticles3D:
-	var ps := CPUParticles3D.new()
-	ps.amount = n
-	ps.lifetime = life
-	var q := QuadMesh.new()
-	q.size = Vector2.ONE
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.billboard_keep_scale = true   # or every particle is a 1 m blob
-	m.vertex_color_use_as_albedo = true
-	m.albedo_texture = soft_tex
-	q.material = m
-	ps.mesh = q
-	ps.color = col
-	ps.scale_amount_min = smin
-	ps.scale_amount_max = smax
-	var fade := Gradient.new()
-	fade.offsets = PackedFloat32Array([0.0, 0.15, 0.8, 1.0])
-	fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
-	ps.color_ramp = fade
-	ps.local_coords = false
-	return ps
-
 ## A 3D-library model (NATURE). shadows off for far or tiny things; keep_mat keeps
 ## its own colours in Skull mode (bones).
 func _nature(parent: Node3D, name: String, pos: Vector3, s: float, rot: float, shadows: bool = true, keep_mat: bool = false) -> Node3D:
-	var n := _model(NATURE + name + ".glb", parent, pos, s, rot, keep_mat)
+	var n := _model(BARE + name + ".scn", parent, pos, s, rot, keep_mat)
+	if n and keep_mat:   # the bones: their own little palette picture
+		if not _scenes.has("mat_" + name):
+			var m := StandardMaterial3D.new()
+			m.albedo_texture = load(NATURE + name + "_Atlas_Pirate.png")
+			_scenes["mat_" + name] = m
+		for mi in n.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).material_override = _scenes["mat_" + name]
 	if n and not shadows:
 		for mi in n.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -530,7 +543,9 @@ func _kenney(parent: Node3D, name: String, pos: Vector3, s: float, rot: float) -
 func _model(path: String, parent: Node3D, pos: Vector3, s: float, rot: float, keep_mat: bool) -> Node3D:
 	if not ResourceLoader.exists(path):
 		return null
-	var n: Node3D = (load(path) as PackedScene).instantiate()
+	if not _scenes.has(path):
+		_scenes[path] = load(path)
+	var n: Node3D = (_scenes[path] as PackedScene).instantiate()
 	n.position = pos
 	n.scale = Vector3.ONE * s
 	n.rotation.y = rot
@@ -649,6 +664,7 @@ func rebuild_level() -> void:
 	for i in 2:
 		chars[i].position = engine.feet(i)
 		_face(i, engine.forward(i))
+	stood = [Vector3.INF, Vector3.INF]
 
 ## The two scenery islets behind the rival's island: [{"x", "z", "r"}], from the map itself.
 func _islets() -> Array:
@@ -794,96 +810,7 @@ func _face(i: int, dir: Vector3) -> void:
 ## A weapon model pointing along -Z (look_at friendly), centred on its grip.
 func weapon_mesh(w: int) -> Node3D:
 	var n := Node3D.new()
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color("8a5a2a")
-	wood.roughness = 0.7
-	var metal := StandardMaterial3D.new()
-	metal.albedo_color = Color("e2c78a") if w == 0 else Color("d6dde6")
-	metal.metallic = 0.9
-	metal.roughness = 0.25
-	metal.emission_enabled = true
-	metal.emission = Color("29e6ff") * 0.8 if skull else Color(1, 0.9, 0.7) * 0.08
-	match w:
-		0:
-			var shaft := MeshInstance3D.new()
-			var c := CylinderMesh.new()
-			c.top_radius = 0.016
-			c.bottom_radius = 0.018
-			c.height = 1.5
-			c.radial_segments = 6
-			shaft.mesh = c
-			shaft.rotation.x = PI / 2.0
-			shaft.material_override = wood
-			n.add_child(shaft)
-			var tip := MeshInstance3D.new()
-			var t := CylinderMesh.new()
-			t.top_radius = 0.0
-			t.bottom_radius = 0.038
-			t.height = 0.24
-			t.radial_segments = 4
-			tip.mesh = t
-			tip.rotation.x = -PI / 2.0
-			tip.position = Vector3(0, 0, -0.86)
-			tip.material_override = metal
-			n.add_child(tip)
-			for k in 2:
-				var band := MeshInstance3D.new()
-				var b := CylinderMesh.new()
-				b.top_radius = 0.023
-				b.bottom_radius = 0.023
-				b.height = 0.1 if k == 0 else 0.05
-				band.mesh = b
-				band.rotation.x = PI / 2.0
-				band.position = Vector3(0, 0, 0.1 if k == 0 else 0.62)
-				var red := StandardMaterial3D.new()
-				red.albedo_color = Color("c0302a") if k == 0 else Color("e8b84a")
-				red.metallic = 0.0 if k == 0 else 0.8
-				band.material_override = red
-				n.add_child(band)
-		1:
-			var handle := MeshInstance3D.new()
-			var c := CylinderMesh.new()
-			c.top_radius = 0.02
-			c.bottom_radius = 0.024
-			c.height = 0.5
-			handle.mesh = c
-			handle.material_override = wood
-			n.add_child(handle)
-			for s in [-1.0, 1.0]:
-				var head := MeshInstance3D.new()
-				var p := PrismMesh.new()
-				p.size = Vector3(0.2, 0.17, 0.025)
-				head.mesh = p
-				head.rotation.z = -PI / 2.0 * s
-				head.position = Vector3(0.09 * s, 0.18, 0)
-				head.material_override = metal
-				head.scale = Vector3.ONE * (1.0 if s > 0 else 0.6)
-				n.add_child(head)
-		_:
-			var ring := MeshInstance3D.new()
-			var tm := TorusMesh.new()
-			tm.inner_radius = 0.1
-			tm.outer_radius = 0.145
-			tm.rings = 24
-			tm.ring_segments = 6
-			ring.mesh = tm
-			ring.material_override = metal
-			n.add_child(ring)
-			var inner := MeshInstance3D.new()
-			var im := TorusMesh.new()
-			im.inner_radius = 0.085
-			im.outer_radius = 0.1
-			im.rings = 24
-			im.ring_segments = 4
-			inner.mesh = im
-			var gold := StandardMaterial3D.new()
-			gold.albedo_color = Color("e8b84a")
-			gold.metallic = 0.9
-			gold.roughness = 0.3
-			inner.material_override = gold
-			n.add_child(inner)
-	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	land.node(AaArms.mesh(w, skull, land), n, true)
 	return n
 
 func show_projectile(w: int) -> void:
@@ -896,20 +823,20 @@ func show_projectile(w: int) -> void:
 	# A small bright spark rides the weapon's head (keeps it findable against any sky).
 	var spark := MeshInstance3D.new()
 	var sq := QuadMesh.new()
-	sq.size = Vector2.ONE * 0.22
+	sq.size = Vector2.ONE * 0.13
 	spark.mesh = sq
 	var sm := StandardMaterial3D.new()
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	sm.billboard_keep_scale = true
-	sm.albedo_texture = soft_tex
+	sm.albedo_texture = fx.soft_tex
 	sm.albedo_color = Color(1, 0.95, 0.8) if not skull else Color("29e6ff")
 	spark.material_override = sm
 	spark.position = Vector3(0, 0, -0.45) if w == 0 else Vector3.ZERO
 	proj.add_child(spark)
 	if not engine.shot.is_empty():
-		_flash(engine.shot.p, Color(1, 0.95, 0.8), 0.5, 0.12)
+		fx.star(engine.shot.p, Color(1, 0.95, 0.8) if not skull else Color("29e6ff"), 0.7, 0.14, 0.0)
 
 func hide_projectile() -> void:
 	if proj:
@@ -940,115 +867,9 @@ func leave_stuck(p: Vector3, v: Vector3, w: int, surface: String) -> void:
 
 # ---------- effects ----------
 
-## One-shot soft particles. vel = [min, max], dir/spread, gravity, size range.
-func _puff(p: Vector3, n: int, life: float, col: Color, vel: Array, dir: Vector3, spread: float, grav: float, size: Array, additive: bool = false, grow: bool = false) -> void:
-	var ps := _particles(n, life, col, size[0], size[1])
-	ps.one_shot = true
-	ps.explosiveness = 0.92
-	ps.direction = dir
-	ps.spread = spread
-	ps.initial_velocity_min = vel[0]
-	ps.initial_velocity_max = vel[1]
-	ps.gravity = Vector3(0, grav, 0)
-	ps.damping_min = 1.0
-	ps.damping_max = 3.0
-	var fade := Gradient.new()
-	fade.set_color(0, Color(1, 1, 1, 1))
-	fade.set_color(1, Color(1, 1, 1, 0))
-	ps.color_ramp = fade
-	if grow:
-		var c := Curve.new()
-		c.add_point(Vector2(0, 0.5))
-		c.add_point(Vector2(1, 1.6))
-		ps.scale_amount_curve = c
-	if additive:
-		(ps.mesh.material as StandardMaterial3D).blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	ps.position = p
-	add_child(ps)
-	ps.emitting = true
-	var tw := ps.create_tween()
-	tw.tween_interval(life + 0.4)
-	tw.tween_callback(ps.queue_free)
-
-## A bright, quickly fading flash (additive billboard).
-func _flash(p: Vector3, col: Color, size: float, life: float) -> void:
-	var q := MeshInstance3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2.ONE * size
-	q.mesh = qm
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.albedo_texture = soft_tex
-	m.albedo_color = col
-	m.no_depth_test = true
-	q.material_override = m
-	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	q.position = p
-	add_child(q)
-	var tw := q.create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(q, "scale", Vector3.ONE * 2.2, life).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(m, "albedo_color:a", 0.0, life)
-	tw.chain().tween_callback(q.queue_free)
-
-## An expanding ring: flat on the water (ripple) or facing the camera (shock).
-func _ring(p: Vector3, col: Color, to_size: float, life: float, flat: bool) -> void:
-	var r := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.9
-	tm.outer_radius = 1.0
-	tm.rings = 32
-	tm.ring_segments = 3
-	r.mesh = tm
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = col
-	if not flat:
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	r.material_override = m
-	r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	r.position = p
-	r.scale = Vector3(0.1, 0.02 if flat else 0.1, 0.1)
-	add_child(r)
-	if not flat and cam:
-		r.look_at(cam.global_position, Vector3.UP)
-		r.rotate_object_local(Vector3.RIGHT, PI / 2.0)
-	var tw := r.create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(r, "scale", Vector3(to_size, 0.02 if flat else to_size * 0.15, to_size), life).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(m, "albedo_color:a", 0.0, life).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.chain().tween_callback(r.queue_free)
-
+## What a throw does where it ends: "water", "ground", "stone", "hit", "hit_head", "ko".
 func burst(p: Vector3, kind: String) -> void:
-	var neon := Color("29e6ff")
-	match kind:
-		"water":
-			_puff(p, 34, 1.1, Color(0.9, 0.97, 1.0, 0.9), [3.5, 7.5], Vector3.UP, 14.0, -9.8, [0.12, 0.3])
-			_puff(p + Vector3(0, 0.1, 0), 14, 1.4, Color(1, 1, 1, 0.6), [0.6, 1.4], Vector3.UP, 70.0, -0.5, [0.4, 0.8], false, true)
-			for k in 3:
-				_delay(k * 0.18, _ring.bind(p + Vector3(0, 0.03, 0), Color(1, 1, 1, 0.8 - k * 0.2), 2.0 + k * 1.2, 1.4, true))
-		"ground":
-			_puff(p, 12, 1.4, Color("c8a878") if not skull else neon, [0.6, 1.8], Vector3.UP, 75.0, -0.3, [0.35, 0.7], false, true)
-			_puff(p, 14, 0.7, Color("6a5038"), [1.5, 3.5], Vector3.UP, 45.0, -9.8, [0.04, 0.08])
-		"stone":
-			_puff(p, 18, 0.45, Color(1, 0.85, 0.5) if not skull else neon, [3.0, 7.0], Vector3.UP, 180.0, -6.0, [0.03, 0.06], true)
-			_puff(p, 10, 0.9, Color("bcb0a0"), [1.0, 3.0], Vector3.UP, 90.0, -9.8, [0.05, 0.1])
-			_puff(p, 8, 1.2, Color(0.85, 0.8, 0.7, 0.6), [0.4, 1.0], Vector3.UP, 180.0, 0.2, [0.3, 0.6], false, true)
-			_flash(p, Color(1, 0.9, 0.6), 0.8, 0.15)
-		"hit_head":
-			_flash(p, Color(1, 0.85, 0.35) if not skull else Color("ff2bd6"), 1.6, 0.22)
-			_ring(p, Color(1, 0.85, 0.4, 0.9) if not skull else Color("ff2bd6"), 2.4, 0.35, false)
-			_puff(p, 40, 0.6, Color("ffd04a") if not skull else Color("ff2bd6"), [3.0, 7.0], Vector3.UP, 180.0, -4.0, [0.04, 0.09], true)
-		"ko":
-			_puff(p, 18, 1.8, Color("c8a878") if not skull else neon, [0.5, 1.5], Vector3.UP, 85.0, -0.2, [0.5, 1.0], false, true)
-		_:  # a body hit
-			_flash(p, Color(1, 0.97, 0.9) if not skull else neon, 1.1, 0.16)
-			_ring(p, Color(1, 1, 1, 0.75) if not skull else neon, 1.6, 0.3, false)
-			_puff(p, 24, 0.5, Color(1, 0.95, 0.8) if not skull else neon, [2.0, 5.0], Vector3.UP, 180.0, -4.0, [0.03, 0.07], true)
+	fx.burst(p, kind)
 
 func _delay(t: float, f: Callable) -> void:
 	var tw := create_tween()
@@ -1084,6 +905,9 @@ func tick(delta: float, st: Dictionary) -> void:
 		chars[i].set_wind(wv)
 		# Knockback (2026-12-01): she slides to where the hit shoved her (engine _shove).
 		chars[i].position = chars[i].position.lerp(engine.feet(i), minf(1.0, delta * 7.0))
+	if chars[0].position.distance_squared_to(stood[0]) + chars[1].position.distance_squared_to(stood[1]) > 0.0001 or stood[0] == Vector3.INF:
+		stood = [chars[0].position, chars[1].position]
+		land.stand(stood)
 	# Wind everywhere: sky clouds, water, grass, leaves, pollen.
 	sky_mat.set_shader_parameter("wind", Vector2(0.012 + wv * 0.03, 0.006))
 	if leaves:
@@ -1137,7 +961,7 @@ func _draw_trail(pts: Array, head: Vector3) -> void:
 	if all.size() < 2:
 		return
 	var eye: Vector3 = cam.global_position
-	var base_col := Color(1.0, 0.92, 0.75) if not skull else Color(0.16, 0.9, 1.0)
+	var base_col := Color(1.0, 0.88, 0.62) if not skull else Color(0.16, 0.9, 1.0)
 	if proj_w == 2 and not skull:
 		base_col = Color(1.0, 0.8, 0.35)
 	trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
@@ -1149,8 +973,10 @@ func _draw_trail(pts: Array, head: Vector3) -> void:
 		var along := (nxt - prv).normalized()
 		var side := along.cross((eye - p).normalized()).normalized()
 		var a := float(k) / (n - 1)
-		var w := 0.025 + a * a * 0.09
-		var c := Color(base_col, a * 0.95)
+		# As wide on the screen near the camera as far away: up close it was a white road.
+		var far := eye.distance_to(p)
+		var w := (0.007 + a * a * 0.034) * clampf(far * 0.16, 0.25, 2.2)
+		var c := AaLand._lin(base_col, a * 0.95 * smoothstep(0.8, 3.5, far))
 		trail_mesh.surface_set_color(c)
 		trail_mesh.surface_set_uv(Vector2(0, a))
 		trail_mesh.surface_add_vertex(p + side * w)

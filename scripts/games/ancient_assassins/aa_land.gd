@@ -81,6 +81,7 @@ uniform sampler2D treeline : repeat_enable, filter_linear;
 uniform vec4 foam_c[8];   // x, z, radius, 1 = used
 uniform float foam_h[8];  // how high it stands
 uniform float glow = 0.0;
+uniform float glint = 0.3;
 #noise
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -127,9 +128,14 @@ void fragment() {
 		}
 	}
 	float fres = 0.05 + 0.85 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0);
+	mirror = max(mix(vec3(dot(mirror, vec3(0.3, 0.59, 0.11))), mirror, 1.45), vec3(0.0));   // teal under peach mixed to grey
 	vec3 col = mix(body, mirror, fres);
 	float s = max(dot(r, sun_dir), 0.0);
 	col += sun_col.rgb * (pow(s, 420.0) * 1.8 + pow(s, 50.0) * 0.1);
+	// The road of light under a low sun, broken into sparks by the ripples.
+	vec2 chop = na * 0.9 + nb * 1.5;
+	float road = max(dot(reflect(-v, normalize(vec3(chop.x, 1.6 + dist * 0.012, chop.y))), sun_dir), 0.0);
+	col += sun_col.rgb * glint * (smoothstep(0.955, 0.995, road) * 0.9 + pow(road, 14.0) * 0.12);
 	// Foam: a torn lip on the rock and one slow ripple leaving it.
 	float lip = 1.0 - smoothstep(0.0, 0.26, near + ragged * 0.5);
 	float ring = smoothstep(0.86, 1.0, sin((near - TIME * 0.22) * 4.2) * 0.5 + 0.5) * (1.0 - smoothstep(0.3, 2.4, near)) * smoothstep(-0.05, 0.2, ragged);
@@ -199,6 +205,7 @@ shader_type spatial;
 uniform vec4 base : source_color;
 uniform vec4 earth : source_color = vec4(0.36, 0.25, 0.15, 1.0);
 uniform float glow = 0.0;
+uniform vec4 feet = vec4(9999.0);   // x, z of the two fighters: the ground is in their shade there
 #noise
 varying vec3 wp;
 varying vec2 mask;
@@ -215,6 +222,8 @@ void fragment() {
 	float bare = smoothstep(0.38, 0.62, mask.r + (mid - 0.5) * 0.9);
 	vec3 col = mix(g, e, bare);
 	col *= 1.0 - 0.3 * mask.g;
+	float under = min(length(wp.xz - feet.xy), length(wp.xz - feet.zw));
+	col *= 0.42 + 0.58 * smoothstep(0.08, 0.72, under);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(ms.g - 0.5, 0.0, ms.b - 0.5, 0.0)).xyz * 1.1);
 	ALBEDO = col;
 	ROUGHNESS = 0.95;
@@ -308,6 +317,9 @@ void vertex() {
 	float open = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
 	lit = sun_col.rgb * d * (0.35 + 0.65 * open) + sky_col.rgb * (0.12 + 0.4 * open);
 	lit *= mix(0.16, 1.05, COLOR.a);
+	// Looking towards a low sun the leaves light up from behind.
+	vec3 look = normalize((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD);
+	lit += sun_col.rgb * pow(max(dot(look, sun_dir), 0.0), 5.0) * 0.55 * COLOR.a;
 	lit += vec3(0.05, 0.6, 0.75) * glow * pow(open, 3.0);
 	VERTEX.x += sin(TIME * 0.9 + MODEL_MATRIX[3].x) * 0.012 * max(VERTEX.y, 0.0);
 }
@@ -379,6 +391,30 @@ void fragment() {
 	float n = tx(vec2(UV.x * 0.5 + TIME * 0.004, UV.y * 0.16)) ;
 	ALBEDO = tone.rgb;
 	ALPHA = amount * shape * shape * smoothstep(0.3, 0.7, n);
+}
+"""
+
+## Shafts of light over the trees under a low sun: they fan out from the real sun wherever you stand.
+const RAYS := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, fog_disabled, blend_add;
+uniform vec4 tone : source_color;
+uniform vec3 sun_dir;
+uniform float amount = 0.4;
+#noise
+varying vec3 wp;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec3 d = normalize(wp - CAMERA_POSITION_WORLD);
+	vec3 u = normalize(cross(sun_dir, vec3(0.0, 1.0, 0.0)));
+	vec3 w = cross(u, sun_dir);
+	float a = atan(dot(d, u), -dot(d, w));      // 0 = straight down from the sun
+	float off = acos(clamp(dot(d, sun_dir), -1.0, 1.0));
+	float beam = tx(vec2(a * 0.42 + TIME * 0.0035, 0.21)) * 0.55 + tx(vec2(a * 1.15 - TIME * 0.005, 0.67)) * 0.45;
+	beam = smoothstep(0.46, 0.7, beam);
+	float edge = smoothstep(0.0, 0.18, UV.x) * smoothstep(1.0, 0.82, UV.x) * smoothstep(0.0, 0.3, UV.y) * smoothstep(1.0, 0.7, UV.y);
+	ALBEDO = tone.rgb;
+	ALPHA = clamp((beam * 0.9 + 0.12) * exp(-off * 1.9) * amount * edge, 0.0, 1.0);
 }
 """
 
@@ -719,8 +755,16 @@ func cap(r: float, off: float) -> ArrayMesh:
 	arr[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	am.surface_set_material(0, mat(GROUND, {"base": mood.grass, "glow": 0.12 if skull else 0.0}))
+	var key := "ground"
+	if not mats.has(key):
+		mats[key] = mat(GROUND, {"base": mood.grass, "glow": 0.12 if skull else 0.0})
+	am.surface_set_material(0, mats[key])
 	return am
+
+## The soft shade under the two fighters.
+func stand(at: Array) -> void:
+	if mats.has("ground"):
+		mats.ground.set_shader_parameter("feet", Vector4(at[0].x, at[0].z, at[1].x, at[1].z))
 
 ## Tufts of bent blades: none on the trodden earth, long ones at the edge.
 func grass(r: float, off: float, tufts: int, rng: RandomNumberGenerator) -> ArrayMesh:
@@ -925,7 +969,7 @@ func dressed(m: Mesh) -> Mesh:
 	var d: Mesh = m.duplicate()
 	for s in d.get_surface_count():
 		var old := m.surface_get_material(s)
-		d.surface_set_material(s, _model_mat(old.resource_name if old else ""))
+		d.surface_set_material(s, _model_mat(old.resource_name if old else (m as ArrayMesh).surface_get_name(s)))
 	mats[key] = d
 	return d
 
@@ -1123,6 +1167,14 @@ func build_shore(parent: Node3D) -> void:
 	_temple(parent, temple_at, leaves, r)
 	_ridges(parent)
 	_mist(parent, r)
+	if float(mood.rays) > 0.0:
+		var q := QuadMesh.new()
+		q.size = Vector2(110.0, 42.0)
+		var a := atan2(sun.x, sun.z)
+		var rays := node(q, parent, false)
+		rays.position = CENTRE + Vector3(sin(a) * 40.0, 16.0, cos(a) * 40.0)
+		rays.rotation.y = a + PI
+		rays.material_override = mat(RAYS, {"tone": mood.sky_sun, "sun_dir": sun, "amount": mood.rays})
 
 func _tree_colour(r: RandomNumberGenerator) -> Color:
 	var c: Color = mood.leaf

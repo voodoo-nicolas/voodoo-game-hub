@@ -1,26 +1,26 @@
 extends SceneTree
 
-## City Defense RELOADED fortified rooftops (owner 2026-12-09): bakes every
-## mission's skyline and checks each rooftop pad sits on a real roof, above the
+## City Defense RELOADED fortified rooftops (owner 2026-12-09): lays out every
+## mission's town and checks each rooftop pad sits on a real roof, above the
 ## ground pads, apart from the others, inside the screen.
 ##   godot --headless --path . --script res://tools/test_city_defense_roofs.gd
 
 const E = preload("res://scripts/games/city_defense/city_defense_reloaded_engine.gd")
-const B = preload("res://scripts/games/city_defense/city_defense_backdrop.gd")
+const View = preload("res://scripts/games/city_defense/city_defense_view.gd")
 
 func _init() -> void:
 	var fails := 0
-	for sz in [Vector2(720, 1100), Vector2(1280, 620)]:
+	for sz in [Vector2(720, 1100), Vector2(1280, 620), Vector2(712, 950), Vector2(712, 1400), Vector2(800, 1000), Vector2(1000, 1000), Vector2(1100, 560), Vector2(1420, 560), Vector2(1700, 620)]:
 		for m in E.MISSIONS.size():
 			var e = E.new()
 			e.reset(m, sz, 3)
-			B.bake(m, sz, e.ground)
-			e.place_roofs(B.roofs)
+			var roofs: Array = View.lay_out(m, sz, e.ground)[2]   # was: a painted skyline (city_defense_backdrop.gd)
+			e.place_roofs(roofs)
 			var xs: Array = []
 			for i in range(e.n_ground, e.slots.size()):
 				var s: Dictionary = e.slots[i]
 				var on_roof := false
-				for t in B.roofs:
+				for t in roofs:
 					if (t as Vector2).is_equal_approx(Vector2(s.x, s.y)):
 						on_roof = true
 				var ok: bool = on_roof and s.y < e.ground - 60.0 and s.x > 20.0 and s.x < sz.x - 20.0
