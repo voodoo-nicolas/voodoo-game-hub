@@ -39,7 +39,7 @@ var move := Vector2.ZERO         # x right, y forward
 var jump := false
 var trigger := [false, false]    # right arm, left arm
 var arms: Array = []             # the two weapons
-var kit := {}
+var kit := {}                    # steps of the upgrades, and "mod": the module that is fitted
 var hp := 100.0
 var hp_max := 100.0
 var shield := 50.0
@@ -55,7 +55,8 @@ var on_ground := true
 var jets := false
 var stride := 0.0
 var assist := 0.0                # radians the guns help to aim (touch, gamepad)
-var boost_hp := 0.0
+var mod := ""
+var saved_once := false          # Second Wind is used up
 
 # the fight
 var robots: Array = []
@@ -77,7 +78,11 @@ var fired := 0
 var damage_in := 0.0
 var streak := 0
 var streak_t := 0.0
-var scrap := 0
+var scrap := 0                   # XP shot loose
+var cars_hit := 0                # for the feats
+var air_kills := 0
+var points: Array = []           # the lights of a run, in order
+var point_i := 0
 var aim_at := Vector3.ZERO       # what the cross lies on
 var aim_robot = null
 var aim_part := ""
@@ -98,6 +103,7 @@ func begin(p_mission: int, p_zone: int, p_level: int, seed_: int, weapons: Array
 	rng.seed = seed_ + 17
 	map = Map.new(zone, seed_, spec.type in ["boss", "hunt"])
 	kit = p_kit
+	mod = str(kit.get("mod", ""))
 	arms = [Data.weapon(weapons[0]), Data.weapon(weapons[1])]
 	hp_max = 100.0 + 20.0 * int(kit.get("plate", 0))
 	shield_max = 50.0 + 15.0 * int(kit.get("shield", 0))
@@ -128,6 +134,22 @@ func begin(p_mission: int, p_zone: int, p_level: int, seed_: int, weapons: Array
 			var c := _spawn("core", best)
 			c.state = "walk"
 			c.pos.y = 0.0
+	elif spec.type == "run":
+		points.clear()
+		var last := START
+		for i in int(spec.points):
+			var best := Vector3.ZERO
+			var room := -1.0
+			for k in 10:                              # each a good walk from the last two
+				var p := map.open_spot(last, 42.0, 95.0, rng)
+				var d := p.distance_to(last)
+				if i > 0:
+					d = minf(d, p.distance_to(points[i - 2] if i > 1 else START))
+				if d > room:
+					room = d
+					best = p
+			points.append(best)
+			last = best
 
 func _clear_middle() -> Vector3:
 	return map.open_spot(Vector3.ZERO, 0.0, 14.0, rng)
@@ -143,7 +165,7 @@ func to_dict() -> Dictionary:
 		list.append({"k": r.kind, "p": [r.pos.x, r.pos.y, r.pos.z], "yaw": r.yaw, "hp": r.hp, "parts": pp, "team": r.team, "called": r.called})
 	return {"v": 1, "mission": mission, "zone": zone, "level": level, "seed": seed_used, "arms": [arms[0].id, arms[1].id], "kit": kit, "pos": [pos.x, pos.y, pos.z], "yaw": yaw, "pitch": pitch,
 		"hp": hp, "shield": shield, "energy": energy, "heat": heat, "t": t, "wave": wave, "wave_wait": wave_wait, "hold": hold_t, "score": score, "kills": kills, "off": parts_off, "hits": hits, "fired": fired,
-		"scrap": scrap, "in": damage_in, "robots": list}
+		"scrap": scrap, "in": damage_in, "cars": cars_hit, "air": air_kills, "point": point_i, "wind": saved_once, "robots": list}
 
 func from_dict(d: Dictionary) -> bool:
 	if int(d.get("v", 0)) != 1 or int(d.get("mission", -2)) < -1 or int(d.get("mission", 0)) >= Data.MISSIONS.size() or not (d.get("robots") is Array) or not (d.get("arms") is Array) or d.arms.size() != 2 or not (d.get("pos") is Array):
@@ -168,6 +190,10 @@ func from_dict(d: Dictionary) -> bool:
 	fired = int(d.fired)
 	scrap = int(d.scrap)
 	damage_in = float(d.get("in", 0.0))
+	cars_hit = int(d.get("cars", 0))
+	air_kills = int(d.get("air", 0))
+	point_i = clampi(int(d.get("point", 0)), 0, maxi(0, points.size() - 1))
+	saved_once = bool(d.get("wind", false))
 	for s in d.robots:
 		if not Data.ROBOTS.has(str(s.k)):
 			continue
@@ -281,9 +307,12 @@ func _suit(dt: float) -> void:
 		for c in map.cars:
 			if not c.flat and absf(c.p.x - pos.x) < 2.4 and absf(c.p.z - pos.z) < 2.4:
 				c.flat = true
+				cars_hit += 1
 				_ev.append({"e": "crush", "c": c})
 	energy = minf(100.0, energy + (0.0 if jets else 24.0 + 3.0 * int(kit.get("jets", 0))) * dt)
 	quiet += dt
+	if mod == "nano" and quiet > 2.0 and hp < hp_max:
+		hp = minf(hp_max, hp + hp_max * 0.011 * dt)
 	if quiet > 4.0 - 0.3 * int(kit.get("shield", 0)) and shield < shield_max:
 		if shield <= 0.0:
 			_ev.append({"e": "shield_up"})
@@ -301,7 +330,7 @@ func _ram() -> void:
 		if Vector2(r.pos.x - pos.x, r.pos.z - pos.z).length() < R + r.r + 1.1 and absf(pos.y - r.pos.y) < 3.5 * r.size:
 			r.rammed = 0.8
 			_ev.append({"e": "ram", "p": r.pos + Vector3(0, 2, 0)})
-			_harm(r, "core", 45.0, r.pos + Vector3(0, 2.4 * r.size, 0))
+			_harm(r, "core", 135.0 if mod == "ram" else 45.0, r.pos + Vector3(0, 2.4 * r.size, 0))
 			if not r.boss:
 				r.stun = 1.1
 				r.push = dash_dir * 14.0
@@ -422,13 +451,13 @@ func _fire(dt: float) -> void:
 				if aim_dist < 5.0:
 					d = forward()
 				for k in w.n:
-					var s: Dictionary = {"team": 0, "kind": w.kind, "p": from, "dmg": w.dmg, "blast": w.blast, "life": w.reach / w.speed, "arm": i}
+					var s: Dictionary = {"team": 0, "kind": w.kind, "p": from, "dmg": w.dmg, "blast": w.blast, "life": w.reach / w.speed, "arm": i, "limb": w.get("limb", 1.0)}
 					var dd := d
 					if w.kind == "missile":
-						dd = (d + right() * (k - 1.5) * 0.10 + Vector3(0, 0.16 + 0.05 * (k % 2), 0)).normalized()
+						dd = (d + right() * (k - (w.n - 1) * 0.5) * (0.10 if w.n < 6 else 0.055) + Vector3(0, 0.16 + 0.05 * (k % 2), 0)).normalized()
 						s.at = locked
 						s.life = 6.0
-						s.wait = 0.10 * k
+						s.wait = (0.10 if w.n < 6 else 0.05) * k
 					elif w.kind == "shell":
 						var flat := Vector2(aim_at.x - from.x, aim_at.z - from.z).length()
 						dd = (d + Vector3(0, 0.10 + clampf(flat / 230.0, 0.0, 0.6), 0)).normalized()
@@ -504,7 +533,9 @@ func _spawn(kind: String, at: Vector3) -> Dictionary:
 	_uid += 1
 	var size: float = k.size
 	var full: float = k.hp * (Data.TOUGH[level] if kind != "beacon" else 1.0)
-	if mission < 0:
+	if kind == "beacon":
+		full *= 1.0 + 0.17 * zone                       # what comes gets heavier too
+	elif mission < 0:
 		full *= 1.0 + 0.03 * maxi(wave, 0)
 	elif kind == "ace":
 		full *= 1.0 + 0.25 * maxi(zone - 1, 0)    # it keeps up with your weapons
@@ -608,6 +639,10 @@ func _kill(r: Dictionary) -> void:
 	r.state = "dead"
 	r.dead_t = 0.0
 	kills += 1
+	if not on_ground:
+		air_kills += 1
+	if mod == "siphon":
+		shield = minf(shield_max, shield + 18.0)
 	streak = streak + 1 if streak_t > 0.0 else 1
 	streak_t = 6.0
 	var pay := int(Data.ROBOTS[r.kind].pay * (1.0 + 0.1 * mini(streak - 1, 10)))
@@ -654,9 +689,18 @@ func _hurt(d: float, from: Vector3) -> void:
 	hp -= d - took
 	damage_in += d
 	_ev.append({"e": "hurt", "d": d, "from": from, "shield": took >= d})
+	if hp <= 0.0 and mod == "wind" and not saved_once:
+		saved_once = true
+		hp = hp_max * 0.3
+		shield = shield_max
+		_ev.append({"e": "wind"})
 	if hp <= 0.0:
 		hp = 0.0
-		_end(false, "down")
+		_down()
+
+## The armor is gone.
+func _down() -> void:
+	_end(false, "down")
 
 # ---------------------------------------------------------------- what robots do
 
@@ -709,6 +753,8 @@ func _robot(r: Dictionary, dt: float) -> void:
 	var dir := to / maxf(d, 0.01)
 	if (_slow + r.id) % 12 == 0:
 		r.sees = map.sees(middle(r) + Vector3(0, 0.8 * r.size, 0), eye())
+		if not r.sees and d < 30.0:                      # face to face under a pipe
+			r.sees = map.sees(r.pos + Vector3(0, 2.2, 0), pos + Vector3(0, 2.2, 0))
 	var turn: float = k.turn * (1.0 if not r.act == "lance" else 0.65)
 	if not (r.act == "charge" and r.act_t < 1.0) and not (r.act == "lance" and r.act_t < 0.32):
 		r.yaw += clampf(wrapf(atan2(-dir.x, -dir.z) - r.yaw, -PI, PI), -turn * dt, turn * dt)
@@ -842,7 +888,7 @@ func barrel(r: Dictionary, arm: String = "arm_r") -> Vector3:
 
 func _throw(r: Dictionary, kind: String, from: Vector3, at: Vector3, speed: float, dmg: float, miss: float, blast: float = 0.0) -> void:
 	var d := (at - from).normalized()
-	shots.append({"team": 1, "kind": kind, "p": from, "v": _spread(d, miss * (3.0 if r.blind else 1.0)) * speed, "dmg": dmg, "blast": blast, "life": 6.0, "lost": r.at_beacon and beacon() != null, "arm": 0})
+	shots.append({"team": 1, "kind": kind, "p": from, "v": _spread(d, miss * (3.0 if r.blind else 1.0)) * speed, "dmg": dmg, "blast": blast, "life": 6.0, "lost": r.at_beacon and beacon() != null or mod == "jammer" and kind == "missile" and rng.randf() < 0.55, "arm": 0})
 
 ## One attack goes on; returns where the robot wants to walk meanwhile.
 func _act(r: Dictionary, k: Dictionary, d: float, dir: Vector3, dt: float) -> Vector3:
@@ -1035,7 +1081,7 @@ func _shots(dt: float) -> void:
 			continue
 		if who is Dictionary:
 			hits += 1
-			_harm(who, part, s.dmg, at)
+			_harm(who, part, s.dmg * (float(s.get("limb", 1.0)) if part != "core" else 1.0), at)
 		elif who is String and who == "suit":
 			_hurt(s.dmg, s.p - d * 20.0)
 		elif who is String:
@@ -1106,6 +1152,8 @@ func _send(list: Dictionary) -> void:
 				i += 1
 			elif spec.type == "hold" and beacon() != null:
 				at = map.open_spot(beacon().pos, 40.0, 70.0, rng)
+			elif spec.type == "run":                 # round the next light
+				at = map.open_spot(points[point_i], 8.0, 34.0, rng)
 			_spawn(k, at)
 	_ev.append({"e": "wave", "n": wave})
 
@@ -1145,6 +1193,31 @@ func _mission(dt: float) -> void:
 				wave_wait = 1.5
 				wave += 1
 				_send(spec.waves[wave % spec.waves.size()])
+		"run":
+			hold_t -= dt
+			if hold_t <= 0.0:
+				hold_t = 0.0
+				_end(false, "late")
+				return
+			if wave < 0:
+				wave_wait -= dt
+				if wave_wait < 0.0:
+					wave = 0
+					_send(spec.waves[0])
+			if hp > 0.0 and Vector2(points[point_i].x - pos.x, points[point_i].z - pos.z).length() < 5.0:
+				_ev.append({"e": "point", "n": point_i + 1, "of": points.size(), "p": points[point_i]})
+				score += 100
+				scrap += 15
+				if point_i + 1 >= points.size():
+					for r in robots.duplicate():
+						if r.team == 1 and r.state != "dead":
+							_kill(r)
+					_end(true, "done")
+					return
+				point_i += 1
+				wave += 1
+				if left < 9:
+					_send(spec.waves[wave % spec.waves.size()])
 		"cores":
 			if cores_left() == 0:
 				for r in robots.duplicate():
@@ -1193,7 +1266,7 @@ func step(dt: float) -> Array:
 	for p in drops.duplicate():
 		p.t -= dt
 		var to: Vector3 = pos - p.p
-		if to.length() < 14.0 and hp > 0.0 and hp < hp_max:
+		if not p.get("pad", false) and to.length() < 14.0 and hp > 0.0 and hp < hp_max:
 			p.p += to.normalized() * minf(16.0 * dt, to.length())
 		if to.length() < 3.2 and hp > 0.0 and hp < hp_max:
 			hp = minf(hp_max, hp + hp_max * 0.25)

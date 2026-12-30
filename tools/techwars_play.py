@@ -3,10 +3,13 @@ silent window on a hidden desktop with an empty player folder. No waiting for th
     python tools/techwars_play.py <out folder> step step ... [--size 1280x720] [--timeout 100] [--lab a] [--renderer mobile]
 Steps: those of tools/shot.gd, plus the game's own review_... methods ("call:review_play,0" "until:review_ready").
 --lab: a second folder, so that two can run side by side.
+--test res://tools/x.gd: no window, that script instead (tools/test_techwars_online.gd), in the same small project.
+Every script of the game is loaded once first: a slip in one of them shows after seconds, not after the time limit.
 """
 import os
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -14,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import hub
 
 argv = sys.argv[1:]
-opt = {"--size": "1280x720", "--timeout": "100", "--lab": "a", "--renderer": "forward_plus"}
+opt = {"--size": "1280x720", "--timeout": "100", "--lab": "a", "--renderer": "forward_plus", "--test": ""}
 for flag in opt:
     if flag in argv:
         i = argv.index(flag)
@@ -25,7 +28,7 @@ out = Path(argv[0]).resolve()
 out.mkdir(parents=True, exist_ok=True)
 fresh = not (LAB / ".godot").exists()
 changed = False
-files = ["tools/shot.gd", "scripts/hub/categories.gd", "manifest.json", "version.json"]
+files = ["tools/shot.gd", "tools/test_online_table.gd", "tools/test_techwars_online.gd", "scripts/hub/categories.gd", "manifest.json", "version.json"]
 for d in ("scripts/common", "scripts/games/techwars", "scenes/games/techwars", "games/techwars"):
     files += [p.relative_to(hub.ROOT).as_posix() for p in (hub.ROOT / d).rglob("*") if p.is_file() and p.suffix not in (".uid", ".import")]
 for f in files:
@@ -46,6 +49,26 @@ log = out / f"godot_{opt['--lab']}.log"
 if fresh or changed:
     code = hub.hidden_desktop_run(f'"{exe}" --headless --path "{LAB}" --log-file "{log}" --import', "tw_play_" + opt["--lab"], 110, inherit=False)
     print("import", code)
+(LAB / "tools" / "parse.gd").write_text("""extends SceneTree
+func _initialize() -> void:
+	for f in DirAccess.get_files_at("res://scripts/games/techwars"):
+		if f.ends_with(".gd") and not (load("res://scripts/games/techwars/" + f) as GDScript).can_instantiate():
+			print("BAD ", f)
+	quit()
+""", encoding="utf-8")
+r = subprocess.run([hub.godot(), "--headless", "--path", str(LAB), "--script", "res://tools/parse.gd"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
+wrong = [l for l in (r.stdout + r.stderr).splitlines() if "Parse Error" in l or "Compile Error" in l or l.startswith("BAD") or "at: GDScript::reload" in l]
+if wrong:
+    print("\n".join(dict.fromkeys(wrong)))
+    sys.exit(1)
+if opt["--test"]:
+    try:
+        r = subprocess.run([hub.godot(), "--headless", "--path", str(LAB), "--audio-driver", "Dummy", "--script", opt["--test"], "--"] + argv[1:], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=int(opt["--timeout"]))
+        text, code = r.stdout + r.stderr, r.returncode
+    except subprocess.TimeoutExpired as e:
+        text, code = (e.stdout or b"").decode("utf-8", "replace") + "\nTIMEOUT", 1
+    print("\n".join(l for l in dict.fromkeys(text.splitlines()) if l.strip() and "SoundLib" not in l and "nreferenced static" not in l)[-6000:])
+    sys.exit(code)
 log.unlink(missing_ok=True)
 steps = " ".join(f'"{s}"' if '"' not in s else s.replace('"', '\\"') for s in argv[1:])
 code = hub.hidden_desktop_run(f'"{exe}" --path "{LAB}" --audio-driver Dummy --resolution {opt["--size"]} --position 0,0 --rendering-method {opt["--renderer"]} '

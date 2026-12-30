@@ -1,8 +1,9 @@
 extends Control
 
 ## TechWars (id techwars): you sit inside a suit of armor as tall as a house and fight the machines of a dead world.
-## Twenty missions in five places, bosses with weak spots, Survival, and a Garage where scrap buys guns, parts and paint.
-## Rules: techwars_engine.gd (pure logic) on techwars_map.gd (the battlefield). 3D: _world.gd (with _look shaders, _build
+## Fifty missions in five places with a boss on every fifth, Survival, online battles for 2 to 4 pilots, and a Shop where
+## XP buys guns, parts, modules and paint; feats (_data.gd FEATS) give what is not sold.
+## Rules: techwars_engine.gd (pure logic) on techwars_map.gd (the battlefield); online: techwars_battle.gd on top of it. 3D: _world.gd (with _look shaders, _build
 ## houses, _robot, _fx smoke and fire), everything made in code. The visor: _hud.gd. Lists: _data.gd. What is kept:
 ## _progress.gd. Sounds: _sound.gd. This script owns the flow (load, fight, end), the controls, saving and the kit.
 ## Controls: the shared Pad (stick walks; A right gun, B left arm, X dash, Y jump and jets), dragging anywhere, also from
@@ -10,9 +11,11 @@ extends Control
 ## bumpers dash, A jump.
 ## Menus: carousel standard, flagship tier (techwars_carousel.gd, games/techwars/MENU_MAP.md).
 ## Landing layout: a picture of the game itself (tools/shot_techwars_world.gd "poster"), the buttons low on the right.
-## Made 2026-12-30 (owner: "a game where you're inside a mechanical robotic armor ... post apocalyptic world").
+## Made 2026-12-30 (owner: "a game where you're inside a mechanical robotic armor ... post apocalyptic world"; the same day:
+## a longer campaign with a boss every few levels, online play, a shop paid in XP, upgrades unlocked by feats).
 
 const E = preload("res://scripts/games/techwars/techwars_engine.gd")
+const Battle = preload("res://scripts/games/techwars/techwars_battle.gd")
 const Data = preload("res://scripts/games/techwars/techwars_data.gd")
 const World = preload("res://scripts/games/techwars/techwars_world.gd")
 const Robot = preload("res://scripts/games/techwars/techwars_robot.gd")
@@ -33,6 +36,7 @@ const ACH_PATH := "res://scripts/common/achievements.gd"
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"
 const PAD_LAYOUTS_PATH := "res://scripts/common/pad/pad_layouts.gd"
 const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"
+const ONLINE_TABLE_PATH := "res://scripts/common/online_table.gd"
 const SAVE_PATH := "user://techwars_save.json"
 const PREFS_PATH := "user://techwars_prefs.json"
 
@@ -49,13 +53,16 @@ const TIPS := [
 	"Big robots stamp on the ground. Jump over the wave.",
 	"The big ones carry a reactor on their back.",
 	"A red line means a beam is coming. Dash to the side.",
+	"Some parts are never sold. The Shop tells you which feat brings them.",
 ]
+const ONLINE_MAX := 4
+const NET := -2                  # mission number of an online battle
 
 var info = null
 var home
 var cloud: Node = null
 var progress
-var prefs := {"look": 1, "auto": true, "pic": 0, "taught": {}}
+var prefs := {"look": 1, "auto": true, "pic": 0, "taught": {}, "net_zone": 0, "equal": true}
 var skin := "classic"
 
 var engine
@@ -66,7 +73,7 @@ var hud
 var result
 var pad = null
 var phase := ""                  # "" menus / load / fight / end
-var mission := 0                 # -1 = Survival
+var mission := 0                 # -1 = Survival, -2 = an online battle
 var zone := 0                    # of a Survival run
 var load_k := 0.0
 var load_tip := ""
@@ -89,6 +96,12 @@ var _alarm_t := 0.0
 var _said := {}
 var _last_wave := -1
 var _drags: Node
+# online
+var tbl = null
+var my_seat := 0
+var net_state := {}              # what the host put on the table: {r, z, eq, n}
+var net_paint := {}              # seat -> paint id
+var _alone := 0.0
 
 func _ready() -> void:
 	preload("res://scripts/games/techwars/techwars_i18n.gd").install(self)
@@ -100,6 +113,8 @@ func _ready() -> void:
 				prefs[k] = d[k]
 	prefs.look = clampi(int(prefs.look), 0, 2)
 	prefs.pic = clampi(int(prefs.pic), 0, 3)
+	prefs.net_zone = clampi(int(prefs.net_zone), 0, Data.ZONES.size() - 1)
+	prefs.equal = bool(prefs.equal)
 	if not prefs.taught is Dictionary:
 		prefs.taught = {}
 	progress = Progress.new()
@@ -147,6 +162,7 @@ func _build_ui() -> void:
 	box.add_child(view)
 	world = World.new()
 	view.add_child(world)
+	world.pilot_paint = _paint_of
 	box.visible = false
 	hud = Hud.new()
 	hud.game = self
@@ -166,7 +182,13 @@ func _build_ui() -> void:
 		cloud = load(CLOUD_SAVE).new()
 		cloud.setup("techwars", Progress.PATH, Progress.score, _on_cloud_progress, Progress.merge)
 		add_child(cloud)
-	home = HomeKit.new({
+	if ResourceLoader.exists(ONLINE_TABLE_PATH):
+		tbl = load(ONLINE_TABLE_PATH).new("techwars", HELP.TITLE, _online_state)
+		tbl.process_mode = Node.PROCESS_MODE_ALWAYS   # the kit pauses the tree under Home and the pause menu
+		tbl.started.connect(_on_table_started)
+		tbl.remote_state.connect(_on_remote_state)
+		tbl.remote_event.connect(_on_remote_event)
+	var cfg := {
 		"landing": "carousel",
 		"landing_style": Carousel,
 		"records": true,
@@ -193,11 +215,16 @@ func _build_ui() -> void:
 		"helps": [{"text": "🔧 Repair Kit", "how": "Gives back 60% of your armor, the whole shield, and cools the guns.", "action": _help_repair}],
 		"board": "Best score",
 		"board_note": "The most points from one mission or one Survival run.",
-	})
+	}
+	if tbl != null:
+		cfg["online"] = tbl
+	home = HomeKit.new(cfg)
+	if tbl != null:
+		add_child(tbl)
 	add_child(home)
 	if info:
 		add_child(info)
-	if Engine.has_meta("techwars_open"):            # from the end of a fight straight to the Garage
+	if Engine.has_meta("techwars_open"):            # from the end of a fight straight to the Shop
 		var to := str(Engine.get_meta("techwars_open"))
 		Engine.remove_meta("techwars_open")
 		home.call_deferred("go_screen", to)
@@ -252,7 +279,7 @@ func _draw_key(c: CanvasItem, o: Vector2, r: float, a: float, k: String) -> void
 				c.draw_line(m + Vector2(-0.36, -0.2 + i * 0.2) * r, m + Vector2(0.10 + 0.14 * (i % 2), -0.2 + i * 0.2) * r, w, r * 0.09)
 				c.draw_line(m + Vector2(0.24 + 0.10 * (i % 2), -0.2 + i * 0.2) * r, m + Vector2(0.42, -0.2 + i * 0.2) * r, AMBER * Color(1, 1, 1, w.a), r * 0.06)
 		"b":
-			word = tr({"missiles": "Missiles", "flamer": "Flames", "beam": "Beam", "mortar": "Mortar"}.get(engine.arms[1].id, "Missiles"))
+			word = tr({"missiles": "Missiles", "flamer": "Flames", "beam": "Beam", "mortar": "Mortar", "swarm": "Missiles", "doomsday": "Mortar"}.get(engine.arms[1].id, "Missiles"))
 			if engine.melted or engine.wait[1] > 0.0:
 				w.a = 0.3
 			c.draw_line(m + Vector2(-0.30, 0.22) * r, m + Vector2(0.16, -0.14) * r, w, r * 0.20)
@@ -315,12 +342,13 @@ func start_survival(z: int) -> void:
 	_begin(null)
 
 func _begin(saved) -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS if mission == NET else Node.PROCESS_MODE_INHERIT    # nobody can stop an online battle
 	_load_from = saved
 	_load_step = 0
 	_warm = 0
 	load_k = 0.0
 	load_tip = tr(TIPS[randi() % TIPS.size()])
-	load_title = tr(Data.MISSIONS[mission].name) if mission >= 0 else tr("Survival")
+	load_title = tr(Data.MISSIONS[mission].name) if mission >= 0 else (tr("Online battle") if mission == NET else tr("Survival"))
 	load_zone = int(Data.MISSIONS[mission].z) if mission >= 0 else zone
 	_waves = Sound.ALL.duplicate()
 	phase = "load"
@@ -334,8 +362,10 @@ func _load() -> void:
 	if _load_step == 1:
 		return                                   # the loading picture first
 	if _load_step == 2:
-		var e := E.new()
-		if _load_from == null or not e.from_dict(_load_from):
+		var e: E = E.new() if mission != NET else Battle.new()
+		if mission == NET:
+			e.begin_battle(zone, int(net_state.r), my_seat, int(net_state.n), [str(progress.data.arm_r), str(progress.data.arm_l)], progress.kit(), bool(net_state.eq))
+		elif _load_from == null or not e.from_dict(_load_from):
 			_load_from = null
 			e.begin(mission, zone, int(progress.data.level), randi() % 100000, [str(progress.data.arm_r), str(progress.data.arm_l)], progress.kit())
 		engine = e
@@ -375,12 +405,14 @@ func _enter() -> void:
 	Sound.put(self, "boot", -6.0, 0.0, 1.0)
 	if mission >= 0:
 		hud.radio(tr(Data.MISSIONS[mission].brief))
+	elif mission == NET:
+		hud.radio(tr("First to %d, or most when the clock runs out. Good luck, pilot.") % Battle.GOAL)
 	else:
 		hud.radio(tr("No plan, no backup. Stay on your feet as long as you can."))
 	var boss: bool = engine.spec.type in ["boss", "hunt"]
 	_music("play", "techno", (1 + engine.zone + (2 if boss else 0)) % 4)
 	if info and info.has_method("level_start"):
-		info.level_start("m%d" % mission if mission >= 0 else "survival")
+		info.level_start("m%d" % mission if mission >= 0 else ("online" if mission == NET else "survival"))
 
 # ================================================================ every frame
 
@@ -399,12 +431,16 @@ func _process(dt: float) -> void:
 			if _slow > 0.0:
 				_slow -= dt
 				dt *= 0.28
+			if mission == NET:
+				_net_before(real)
 			_controls(dt, real)
 			var n := ceili(dt / 0.034)               # the rules take small steps, however slow the picture is
 			for i in n:
 				var list: Array = engine.step(dt / n)
 				world.show_events(list)
 				_events(list)
+			if mission == NET:
+				_net_send()
 			world.sync(dt)
 			_voices(dt)
 			_hints()
@@ -413,9 +449,14 @@ func _process(dt: float) -> void:
 				if _end_wait > 3.0:
 					_finish()
 		"end":
+			if mission == NET:                          # the last word goes on for whoever missed it
+				engine.move = Vector2.ZERO
+				engine.trigger = [false, false]
+				world.show_events(engine.step(dt))
+				_net_send()
 			world.sync(dt)
 			_hush()
-	_show_pad(phase == "fight" and not engine.over)
+	_show_pad(phase == "fight" and not engine.over and not (mission == NET and get_tree().paused))
 	if pad != null and pad.visible and Engine.get_process_frames() % 6 == 0:
 		pad.queue_redraw()
 	_catch_mouse(_mouse and phase == "fight" and not get_tree().paused)
@@ -455,7 +496,7 @@ func _controls(dt: float, real: float) -> void:
 	if demo and hud.boot > 1.2 and not e.over:
 		_pilot(dt)
 		return
-	if hud.boot < 1.2 or e.over:                     # still waking up, or down
+	if hud.boot < 1.2 or e.over or e.hp <= 0.0 or mission == NET and get_tree().paused:      # still waking up, down, or in the pause menu
 		e.move = Vector2.ZERO
 		e.trigger = [false, false]
 		e.jump = false
@@ -573,7 +614,7 @@ func _events(list: Array) -> void:
 		match str(ev.e):
 			"shot":
 				Sound.gun(self, ev.w.id)
-				if ev.w.id in ["scatter", "railgun", "mortar"]:
+				if ev.w.id in ["scatter", "railgun", "mortar", "doomsday"]:
 					_buzz(35)
 			"flame":
 				_go_on("flame", -9.0)
@@ -622,6 +663,10 @@ func _events(list: Array) -> void:
 			"kill":
 				var d: float = ev.p.distance_to(e.pos)
 				Sound.boom(self, d, ev.r.size)
+				if mission == NET:
+					_fell(ev)
+				if int(ev.pay) == 0:
+					continue
 				hud.hit(2)
 				hud.pop(ev.p, "+%d" % ev.pay, BONE)
 				_buzz(50)
@@ -646,6 +691,23 @@ func _events(list: Array) -> void:
 				Sound.put(self, "alarm", -12.0, 0.0, 0.8)
 			"lance":
 				Sound.put(self, "lance", -3.0, ev.from.distance_to(e.pos) * 0.4)
+			"point":
+				SoundLib.play(self, "reward/coin_plingy", -4.0)
+				hud.say(tr("Light %d of %d") % [ev.n, ev.of], Color("55f09a"), 1.8)
+				_buzz(40)
+			"wind":
+				Sound.put(self, "boot", -4.0, 0.0, 1.4)
+				hud.say(tr("SECOND WIND"), Color("8fe8ff"), 2.4)
+				_buzz(200)
+			"downed":
+				Sound.boom(self, 0.0, 2.0)
+				_hush()
+				_buzz(300)
+				if ev.by >= 0:
+					hud.feed(tr("%s got you") % _name(ev.by), RED)
+			"respawn":
+				hud.start(true)
+				Sound.put(self, "boot", -6.0)
 			"stomp":
 				Sound.put(self, "drop", 0.0, ev.p.distance_to(e.pos) * 0.4, 0.7)
 				_buzz(80)
@@ -681,13 +743,17 @@ func _wave(n: int) -> void:
 		hud.radio(tr("More of them. Look up!"))
 
 func _over(ev: Dictionary) -> void:
+	if mission == NET:
+		hud.say(tr("VICTORY") if ev.won else tr("TIME IS UP") if engine.left <= 0.0 else tr("BATTLE OVER"), Color("55f09a") if ev.won else AMBER, 3.0)
+		SoundLib.play(self, "jingles/win_succeeded" if ev.won else "jingles/lose_failed", -6.0, "results")
+		return
 	if ev.won:
 		hud.radio(tr(["Good work, pilot. Come home.", "Street clear. They will remember that.", "I have never seen anyone fight like that."][randi() % 3]))
 		hud.say(tr("MISSION WON"), Color("55f09a"), 3.0)
 		SoundLib.play(self, "jingles/win_succeeded", -5.0, "results")
 		_slow = maxf(_slow, 0.9)
 	else:
-		hud.say(tr("The Beacon is gone") if ev.why == "beacon" else tr("SUIT DOWN"), RED, 3.0)
+		hud.say(tr("The Beacon is gone") if ev.why == "beacon" else tr("TOO LATE") if ev.why == "late" else tr("SUIT DOWN"), RED, 3.0)
 		Sound.put(self, "melt", 0.0, 0.0, 0.6)
 		_buzz(300)
 
@@ -731,17 +797,22 @@ func _hush() -> void:
 func _finish() -> void:
 	phase = "end"
 	var e = engine
+	var had: Array = progress.done_feats()
+	if mission == NET:
+		_finish_battle(e, had)
+		return
 	SaveUtil.delete(SAVE_PATH)
+	var more: float = 1.25 if e.mod == "salvage" else 1.0
 	var got: Array = e.stars()
 	var was: int = progress.stars(mission) if mission >= 0 else 0
 	var was_best := int(progress.data.best)
 	var was_wave := int(progress.data.wave)
 	var pay := 0
 	if mission >= 0 and e.won:
-		pay = progress.finished(mission, e.level, got, e.score, e.scrap)
+		pay = progress.finished(mission, e.level, got, e.score, e.scrap, more)
 	else:
-		pay = progress.earn(e.scrap, e.score, e.wave + 1 if mission < 0 else 0)
-	progress.data.kills = int(progress.data.kills) + e.kills
+		pay = progress.earn(int(e.scrap * more), e.score, e.wave + 1 if mission < 0 else 0)
+	progress.count({"kills": e.kills, "parts": e.parts_off, "cars": e.cars_hit, "air": e.air_kills})
 	save_progress()
 	if info:
 		info.add("Missions played" if mission >= 0 else "Survival runs")
@@ -759,16 +830,38 @@ func _finish() -> void:
 		cloud.report_completion(progress.star_total(), Data.MISSIONS.size() * 3)
 	if not e.won:
 		SoundLib.play(self, "jingles/lose_failed", -7.0, "results")
-	result.open(e, mission, got, was, pay, e.score > was_best and was_best > 0 or mission < 0 and e.wave + 1 > was_wave and was_wave > 0)
+	result.open(e, mission, got, was, pay, e.score > was_best and was_best > 0 or mission < 0 and e.wave + 1 > was_wave and was_wave > 0, _new_feats(had))
+
+## The feats this fight has finished.
+func _new_feats(had: Array) -> Array:
+	return progress.done_feats().filter(func(id): return not (id in had))
+
+func _finish_battle(e, had: Array) -> void:
+	var won: bool = e.won
+	var n: int = e.kills_of(my_seat)
+	var pay := int((40 + 25 * n + (120 if won else 0)) * (1.25 if e.mod == "salvage" else 1.0))
+	progress.earn(pay, 0)
+	progress.count({"net_games": 1, "net_kills": n, "net_wins": 1 if won else 0, "cars": e.cars_hit})
+	save_progress()
+	if info:
+		info.add("Online battles")
+		if won:
+			info.add("Online wins")
+		if n > 0:
+			info.add("Pilots taken down", n)
+		info.result("win" if won else "loss", true)
+	if won:
+		_report("net_win")
+	result.open_battle(e, _name, my_seat, pay, _new_feats(had), tbl != null and tbl.is_host())
 
 func _badges(e, got: Array) -> void:
 	if e.won:
 		_report("first_win")
-		if e.spec.type == "boss":
+		if Data.is_boss(mission):
 			_report("boss")
 		if got[0] and got[1] and got[2]:
 			_report("three_stars")
-		if e.level == 2 and e.spec.type == "boss":
+		if e.level == 2 and Data.is_boss(mission):
 			_report("hard_boss")
 	if mission < 0 and e.wave + 1 >= 10:
 		_report("wave10")
@@ -783,23 +876,139 @@ func _report(id: String) -> void:
 	_said["ach_" + id] = true
 	if ResourceLoader.exists(ACH_PATH):
 		load(ACH_PATH).report_challenge(HELP.ID, id)
+	for c in HELP.CHALLENGES:
+		if c.id == id:
+			progress.badge(id, int(c.xp))                 # the XP it promises is good in the Shop too
 
 ## The green button of the result card.
 func on_next() -> void:
-	if mission < 0:
+	if mission == NET:
+		if tbl != null and tbl.is_host():
+			_net_new((zone + 1) % Data.ZONES.size())          # the table tours the places
+	elif mission < 0:
 		start_survival(zone)
 	elif engine.won and mission + 1 < Data.MISSIONS.size():
 		start_mission(mission + 1)
 	else:
 		start_mission(mission)
 
-func on_garage() -> void:
-	Engine.set_meta("techwars_open", "garage")
+func on_shop() -> void:
+	Engine.set_meta("techwars_open", "shop")
 	on_home()
 
 func on_home() -> void:
 	phase = ""
 	home.go_home()
+
+# ================================================================ online: 2 to 4 pilots, each on their own phone
+# The host names the battle {r: its number (and seed), z: place, eq: equal mechs, n: seats}; a new r starts it on every
+# phone. What engine.net_out holds goes out as table events, what comes in goes to engine.net_in (techwars_battle.gd).
+# Nothing is stored on a server.
+
+func has_online() -> bool:
+	return tbl != null
+
+func online_host(place: int, equal: bool) -> void:
+	if tbl == null:
+		return
+	prefs.net_zone = clampi(place, 0, Data.ZONES.size() - 1)
+	prefs.equal = equal
+	save_prefs()
+	net_state = {}
+	tbl.host_table(ONLINE_MAX, tr(Data.ZONES[int(prefs.net_zone)].name) + " · " + (tr("Equal mechs") if equal else tr("Own upgrades")))
+
+func online_join() -> void:
+	if tbl != null:
+		net_state = {}
+		tbl.open_lobby()
+
+func _online_state() -> Dictionary:
+	return net_state
+
+func _on_table_started(my_player: int) -> void:
+	my_seat = clampi(my_player - 1, 0, ONLINE_MAX - 1)
+	home.hide_home()
+	if tbl.is_host() and not tbl.adopting:
+		_net_new(int(prefs.net_zone))
+	elif net_state.is_empty():
+		result.wait_for_host()
+
+## Host: a new battle for everybody at the table.
+func _net_new(z: int) -> void:
+	net_state = {"r": int(Time.get_unix_time_from_system()) % 100000000, "z": z, "eq": bool(prefs.equal), "n": clampi(tbl.players().size(), 2, ONLINE_MAX)}
+	tbl.push_state()
+	_net_begin()
+
+func _on_remote_state(st: Dictionary) -> void:
+	if not st.has("r") or int(st.r) == int(net_state.get("r", -1)):
+		return
+	var n := clampi(int(st.get("n", 2)), 2, ONLINE_MAX)
+	if my_seat >= n:                                    # sat down after it began: the next one is yours
+		home.hide_home()
+		result.wait_for_host()
+		return
+	net_state = {"r": int(st.r), "z": clampi(int(st.get("z", 0)), 0, Data.ZONES.size() - 1), "eq": bool(st.get("eq", true)), "n": n}
+	home.hide_home()
+	_net_begin()
+
+func _net_begin() -> void:
+	get_tree().paused = false
+	mission = NET
+	zone = int(net_state.z)
+	net_paint.clear()
+	_alone = 0.0
+	_begin(null)
+
+func _name(seat: int) -> String:
+	return tr("You") if seat == my_seat else str(tbl.name_of(seat + 1)) if tbl != null else tr("Pilot")
+
+func _paint_of(seat: int) -> Dictionary:
+	return Data.paint(str(net_paint.get(seat, "rust")))
+
+func _on_remote_event(event: String, from: int, p: Dictionary) -> void:
+	if mission != NET or engine == null or not (engine is Battle) or int(p.get("r", -1)) != int(net_state.get("r", -2)):
+		return
+	var seat := from - 1
+	if event == "k":
+		net_paint[seat] = str(p.get("c", "rust"))
+	engine.net_in(seat, event, p)
+	if engine.pilots.has(seat) and engine.pilots[seat].robot != null:
+		engine.pilots[seat].robot["name"] = _name(seat)
+
+## Who keeps the clock, and is anybody still there?
+func _net_before(real: float) -> void:
+	if tbl == null:
+		return
+	var others := 0
+	var judge := -1
+	for s in engine.people:
+		var on: bool = s == my_seat or tbl.here(s + 1) and (engine.is_there(s) or engine.t < 15.0)
+		if on and judge < 0:
+			judge = s
+		others += 1 if on and s != my_seat else 0
+	engine.judge = judge
+	_alone = _alone + real if others == 0 and not engine.over else 0.0
+	if _alone > 8.0:
+		hud.say(tr("Everyone else has left"), AMBER, 3.0)
+		engine.left = 0.0
+
+func _net_send() -> void:
+	for m in engine.net_out:
+		var p: Dictionary = m[1]
+		p["r"] = int(net_state.get("r", 0))
+		if m[0] == "k":
+			p["c"] = str(progress.data.paint)
+		if tbl != null:
+			tbl.send_event(str(m[0]), p)
+	engine.net_out.clear()
+
+## A pilot is down: one line for everybody.
+func _fell(ev: Dictionary) -> void:
+	var by := _name(ev.by)
+	if ev.by == my_seat:
+		hud.feed(tr("You got %s") % _name(ev.seat), Color("55f09a"))
+	else:
+		hud.feed("%s  ›  %s" % [by, _name(ev.seat)], BONE)
 
 # ================================================================ hints of the first fights
 
@@ -829,7 +1038,7 @@ func _hints() -> void:
 # ================================================================ helps, pause, saving
 
 func _help_repair() -> bool:
-	if phase != "fight" or engine == null or engine.over or engine.hp >= engine.hp_max:
+	if phase != "fight" or engine == null or engine.over or mission == NET or engine.hp >= engine.hp_max:
 		return false
 	engine.repair(0.6)
 	world.show_events([{"e": "fixed"}])
@@ -847,7 +1056,7 @@ func _on_pause() -> void:
 	home.pause()
 
 func _save_game() -> void:
-	if engine == null or phase != "fight" or engine.over:
+	if engine == null or phase != "fight" or engine.over or mission == NET:
 		return
 	SaveUtil.write(SAVE_PATH, {"v": 1, "fight": engine.to_dict()})
 
@@ -875,7 +1084,10 @@ func _play_text() -> String:
 	return tr(Data.MISSIONS[clampi(progress.open_missions() - 1, 0, Data.MISSIONS.size() - 1)].name)
 
 func _restart() -> void:
-	if mission < 0:
+	if mission == NET:                                 # only the host can begin again, and then for everybody
+		if tbl != null and tbl.is_host():
+			_net_new(zone)
+	elif mission < 0:
 		start_survival(zone)
 	else:
 		start_mission(mission)
@@ -1004,8 +1216,46 @@ func _pilot(dt: float) -> void:
 	e.trigger = [on and e.heat < 82.0, on and e.heat < 60.0]
 	e.move = Vector2(sin(e.t * 0.7), 0.8 if near > 30.0 else -0.2)
 
+## A battle with pilots who only exist here (pictures).
+func review_battle(z: int = 0) -> void:
+	net_state = {"r": 4711, "z": z, "eq": true, "n": 4}
+	my_seat = 0
+	home.hide_home()
+	_net_begin()
+
+func review_pilots() -> void:
+	hud.boot = 9.0
+	hud.talk_t = 0.0
+	engine.yaw = 0.0
+	engine.pitch = 0.0
+	engine.pos = Vector3(0, 0, 70)
+	for s in [1, 2, 3]:
+		net_paint[s] = ["", "cobalt", "hazard", "ghost"][s]
+		var at := Vector3([0, -6, 4, 9][s], 0, [0, 46, 38, 52][s])
+		engine.net_in(s, "k", {"p": [at.x, 5.0 if s == 3 else 0.0, at.z], "v": [0, 0, 0], "y": PI + 0.2 * (s - 2), "t": 0.0, "h": [0, 90, 210, 160][s], "m": 220, "f": [0, 1, 0, 4][s], "w": ["autocannon", "missiles"], "d": [s - 1, 0, 0, 0]})
+		if engine.pilots[s].robot != null:
+			engine.pilots[s].robot["name"] = ["", "Mara", "Theo", "Inés"][s]
+			engine.pilots[s].robot.sees = true
+	engine.downs = [0, 1, 0, 2]
+
 func review_ready() -> bool:
 	return phase == "fight"
+
+## The visor is up and nobody talks.
+func review_awake() -> void:
+	hud.boot = 9.0
+	hud.talk_t = 0.0
+
+func review_light() -> void:                        # in front of the next light
+	var p: Vector3 = engine.points[engine.point_i]
+	engine.yaw = 0.0
+	engine.pos = engine.map.push_out(p + Vector3(0, 0, 24.0), 1.5, 4.0)
+
+func review_net_end() -> void:
+	engine.final = [[10, 4], [7, 6], [5, 8], [3, 7]]
+	engine.over = true
+	engine.won = true
+	_finish()
 
 func review_screen(id: String) -> void:
 	home.go_screen(id)
@@ -1014,6 +1264,7 @@ func review_screen(id: String) -> void:
 func review_rich(won_: int = 9) -> void:
 	for i in won_:
 		progress.finished(i, 1, [true, i % 3 != 1, i % 4 == 0], 900 + i * 90, 160)
+		progress.count({"kills": 18, "parts": 9, "cars": 1, "air": 1})
 	progress.data.earned += 3000
 	progress.data.wave = 7
 	home.refresh()
@@ -1021,11 +1272,11 @@ func review_rich(won_: int = 9) -> void:
 func review_skin(name_: String) -> void:
 	_set_skin(name_)
 
-func review_garage(tab: int, at: int) -> void:
+func review_shop(tab: int, at: int) -> void:
 	for m in home.find_children("*", "", true, false):
 		if "tab_btns" in m:
 			m._pick_tab(tab)
-			m._step_garage(at)
+			m._step_shop(at)
 
 ## A robot d metres in front of you, looking at you.
 func review_robot(kind: String, d: float, side: float = 0.0) -> Dictionary:

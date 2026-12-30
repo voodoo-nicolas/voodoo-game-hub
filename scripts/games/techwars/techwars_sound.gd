@@ -18,6 +18,9 @@ static func put(node: Node, k: String, db: float = 0.0, d: float = 0.0, pitch: f
 		s.play_stream(wave(k), db + _db(d), pitch if pitch > 0.0 else randf_range(0.95, 1.05), "game")
 
 static func gun(node: Node, id: String) -> void:
+	if id in ["ripper", "swarm", "doomsday"]:          # deeper or higher cousins of the first ones
+		put(node, {"ripper": "autocannon", "swarm": "missiles", "doomsday": "mortar"}[id], {"ripper": -11.0, "swarm": -6.0, "doomsday": -1.0}[id], 0.0, {"ripper": 1.5, "swarm": 1.3, "doomsday": 0.62}[id])
+		return
 	put(node, id, {"autocannon": -13.0, "scatter": -4.0, "railgun": -3.0, "plasma": -10.0, "missiles": -7.0, "mortar": -4.0}.get(id, -8.0))
 
 static func boom(node: Node, d: float, big: float) -> void:

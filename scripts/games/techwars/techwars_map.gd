@@ -310,12 +310,32 @@ func aim_flow(p: Vector3) -> void:
 	_q.clear()
 	flow_step(p, N * N)
 
+## The square p stands in; right against a wall (a shut square) the nearest open one on the same side, or the way there
+## would lead to the other side of a thin wall.
+func _doorstep(p: Vector3) -> int:
+	var c := cell_of(p.x, p.z)
+	if _shut[c] == 0:
+		return c
+	var best := 99.0
+	var to := c
+	for oz in range(-2, 3):
+		for ox in range(-2, 3):
+			var o: int = c + ox + oz * N
+			if c % N + ox < 0 or c % N + ox >= N or o < 0 or o >= N * N or _shut[o] == 1:
+				continue
+			var m := middle_of(o)
+			var d := Vector2(m.x - p.x, m.z - p.z).length()
+			if d < best and sees(p + Vector3(0, 1.5, 0), m + Vector3(0, 1.5, 0)):
+				best = d
+				to = o
+	return to
+
 ## The same, a few squares at a time (the rules call it every step); the new way counts when it is complete.
 func flow_step(p: Vector3, some: int) -> void:
 	if _q.is_empty():
 		_next = _blank.duplicate()
 		_i = 0
-		var s := cell_of(p.x, p.z)
+		var s := _doorstep(p)
 		_next[s] = 0
 		_q.append(s)
 	var end := _i + some

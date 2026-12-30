@@ -1,9 +1,11 @@
 extends RefCounted
 
 ## TechWars' menus, on the shared base menu_carousel.gd (games/techwars/MENU_MAP.md):
-## LANDING (PLAY, GARAGE, SURVIVAL, 🏆 ⚙) -> CAMPAIGN (one mission at a time on the picture of its place) -> START.
-## GARAGE: right arm, left arm, parts, paint; one thing at a time beside your own suit, turning in 3D (Show).
-## Buying takes two taps (BUY n, then CONFIRM n). SURVIVAL: a place you have won, and START.
+## LANDING (PLAY, ONLINE, SHOP, 🏆 ⚙) -> CAMPAIGN (one mission at a time on the picture of its place, five to a page, the
+## fifth a boss) -> START; from there SURVIVAL: a place you have won, and START.
+## ONLINE: a place, equal mechs or everyone's own, HOST; or join with a code (the hub's table lobby takes over).
+## SHOP: right arm, left arm, parts, modules, paint, feats; one thing at a time beside your own suit, turning in 3D (Show).
+## Buying takes two taps (BUY n, then CONFIRM n). What only a feat brings shows the feat and how far you are.
 ## Thread: a cog that turns. Records, Options, Pause are the kit's cards.
 
 const Base = preload("res://scripts/games/techwars/menu_carousel.gd")
@@ -15,7 +17,9 @@ const AMBER := Color("ffb347")
 const BONE := Color("eef3f2")
 const RED := Color("ff4a36")
 const DARK := Color("0b0d0f")
-const TABS := ["Right arm", "Left arm", "Parts", "Paint"]
+const TABS := ["Right arm", "Left arm", "Parts", "Modules", "Paint", "Feats"]
+const KINDS := ["w", "w", "u", "m", "p", "f"]
+const PAGE := 5                  # missions on one page of the way
 
 static func build(kit, home: Control) -> Control:
 	var m := Menu.new(kit)
@@ -216,6 +220,13 @@ class Marks extends Control:
 			var y := h * i
 			draw_string_outline(f, Vector2(0, y + h * 0.74), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 7, Color(0, 0, 0, 0.85))
 			draw_string(f, Vector2(0, y + h * 0.74), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, BONE)
+			if r.size() == 2:                      # words on both sides
+				var q := fs
+				while q > 12 and f.get_string_size(r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, q).x > size.x * 0.54:
+					q -= 1
+				draw_string_outline(f, Vector2(size.x * 0.46, y + h * 0.74), r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, q, 7, Color(0, 0, 0, 0.85))
+				draw_string(f, Vector2(size.x * 0.46, y + h * 0.74), r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, q, AMBER)
+				continue
 			var x := size.x * 0.46
 			var w := size.x - x
 			var n := int(r[2]) if int(r[2]) > 0 else 12
@@ -231,7 +242,7 @@ class Marks extends Control:
 				var q := x + w * clampf(r[4], 0.0, 1.0)
 				draw_line(Vector2(q, y + h * 0.24), Vector2(q, y + h * 0.80), Color.WHITE, 3.0)
 
-## The way through the twenty missions: four big nodes of this place, the places as dots below.
+## The way through the fifty missions: five big nodes, the fifth a boss; the pages as dots below, two to a place.
 class Path extends Control:
 	signal picked(i: int)
 	var at := 0
@@ -244,13 +255,13 @@ class Path extends Control:
 			queue_redraw()
 
 	func _node(i: int) -> Vector2:
-		var k := i % 4
-		return Vector2(size.x * (0.13 + 0.245 * k), size.y * [0.62, 0.36, 0.56, 0.28][k])
+		var k := i % PAGE
+		return Vector2(size.x * (0.10 + 0.20 * k), size.y * [0.62, 0.34, 0.60, 0.30, 0.50][k])
 
 	func _gui_input(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and e.device != InputEvent.DEVICE_ID_EMULATION or e is InputEventScreenTouch and e.pressed:
-			for k in 4:
-				var i := at / 4 * 4 + k
+			for k in PAGE:
+				var i := at / PAGE * PAGE + k
 				if _node(i).distance_to(e.position) < size.y * 0.17 and i < Data.MISSIONS.size():
 					picked.emit(i)
 					accept_event()
@@ -259,23 +270,23 @@ class Path extends Control:
 		if g == null or size.x < 50.0:
 			return
 		var f := get_theme_default_font()
-		var z := at / 4
+		var z := at / PAGE
 		var open: int = g.progress.open_missions()
 		var r := size.y * 0.082
-		for k in 3:
-			var a := _node(z * 4 + k)
-			var b := _node(z * 4 + k + 1)
-			var on := z * 4 + k + 1 < open
+		for k in PAGE - 1:
+			var a := _node(z * PAGE + k)
+			var b := _node(z * PAGE + k + 1)
+			var on := z * PAGE + k + 1 < open
 			var d := (b - a).normalized()
 			var l := a.distance_to(b) - r * 2.6
 			var n := int(l / (r * 0.42))
 			for q in n:
 				var p := a + d * (r * 1.3 + l * (q + 0.5) / n)
 				draw_line(p - d * r * 0.10, p + d * r * 0.10, Color(AMBER, 0.95) if on else Color(BONE, 0.30), r * 0.13)
-		for k in 4:
-			var i := z * 4 + k
+		for k in PAGE:
+			var i := z * PAGE + k
 			var o := _node(i)
-			var boss: bool = Data.MISSIONS[i].type in ["boss", "hunt"]
+			var boss: bool = Data.is_boss(i)
 			var rr := r * (1.28 if boss else 1.0)
 			var shut := i >= open
 			if i == at:
@@ -300,9 +311,9 @@ class Path extends Control:
 				var n: int = g.progress.stars(i)
 				for q in 3:
 					Art.star(self, o + Vector2((q - 1) * r * 0.66, rr * 1.42 + (r * 0.42 if i == at else 0.0) - absf(q - 1) * r * 0.10), r * 0.32, AMBER if q < n else Color(BONE, 0.28))
-		for q in Data.ZONES.size():
-			var p := Vector2(size.x * 0.5 + (q - 2) * 34.0, size.y * 0.93)
-			draw_circle(p, 9.0 if q == z else 6.0, AMBER if q == z else Color(BONE, 0.55 if q * 4 < open else 0.22))
+		for q in Data.MISSIONS.size() / PAGE:
+			var p := Vector2(size.x * 0.5 + (q - 4.5) * 25.0 + (q / 2 - 2) * 12.0, size.y * 0.93)
+			draw_circle(p, 8.0 if q == z else 5.0, AMBER if q == z else Color(BONE, 0.55 if q * PAGE < open else 0.22))
 
 class Menu extends Base:
 	var show: Show
@@ -310,8 +321,11 @@ class Menu extends Base:
 	var lettering: Word
 	var play_btn: Button
 	var play_sub: Label
-	var garage_btn: Button
+	var shop_btn: Button
 	var survival_btn: Button
+	var online_btn: Button
+	var join_btn: Button
+	var even_btns: Array = []
 	var icons: HBoxContainer
 	var name_lbl := {}
 	var sub_lbl := {}
@@ -324,11 +338,12 @@ class Menu extends Base:
 	var marks: Marks
 	var tab_btns: Array = []
 	var tab := 0
-	var at := [0, 0, 0, 0]
+	var at := [0, 0, 0, 0, 0, 0]
 	var cancel_btn: Button
 	var confirm := ""
 	var mission := 0
 	var place := 0
+	var net_place := 0
 
 	func accent() -> Color:
 		return AMBER
@@ -370,11 +385,12 @@ class Menu extends Base:
 		play_sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		play_sub.offset_top = -38
 		play_sub.offset_bottom = -8
-		garage_btn = _word(kit.tr("Garage").to_upper(), kit.go_screen.bind("garage"), "primary")
-		garage_btn.draw.connect(_draw_dot)
-		land.add_child(garage_btn)
-		survival_btn = _word(kit.tr("Survival").to_upper(), kit.go_screen.bind("survival"), "primary")
-		land.add_child(survival_btn)
+		online_btn = _word(kit.tr("Online").to_upper(), kit.go_screen.bind("online"), "primary")
+		online_btn.visible = g.has_online()
+		land.add_child(online_btn)
+		shop_btn = _word(kit.tr("Shop").to_upper(), kit.go_screen.bind("shop"), "primary")
+		shop_btn.draw.connect(_draw_dot)
+		land.add_child(shop_btn)
 		icons = HBoxContainer.new()
 		icons.name = "Icons"
 		icons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -390,9 +406,12 @@ class Menu extends Base:
 		camp.add_child(path)
 		camp.move_child(path, 0)
 		_levels(camp, "campaign")
+		survival_btn = _word(kit.tr("Survival"), kit.go_screen.bind("survival"), "primary")
+		survival_btn.name = "Survival"
+		camp.add_child(survival_btn)
 		stars_lbl = _corner_words(camp)
 
-		var gar := _stepper("garage", kit.tr("Garage").to_upper(), _step_garage, "BUY", _garage_action)
+		var gar := _stepper("shop", kit.tr("Shop").to_upper(), _step_shop, "BUY", _shop_action)
 		for i in TABS.size():
 			var b := _word(kit.tr(TABS[i]), _pick_tab.bind(i), "choice")
 			gar.add_child(b)
@@ -407,6 +426,16 @@ class Menu extends Base:
 
 		var sur := _stepper("survival", kit.tr("Survival").to_upper(), _step_place, "START", _start_survival)
 		_levels(sur, "survival")
+
+		var on := _stepper("online", kit.tr("Online battle").to_upper(), _step_net, "HOST", _host)
+		for i in 2:
+			var b := _word(kit.tr(["Equal mechs", "Own upgrades"][i]), _pick_even.bind(i == 0), "choice")
+			on.add_child(b)
+			even_btns.append(b)
+		join_btn = _word(kit.tr("JOIN WITH A CODE"), Callable(g, "online_join"), "primary")
+		join_btn.name = "Join"
+		on.add_child(join_btn)
+		net_place = int(g.prefs.net_zone)
 
 	func _corner_words(s: Control) -> Label:
 		var c: Label = kit.label("", 32, AMBER, false, true)
@@ -496,7 +525,21 @@ class Menu extends Base:
 		g.save_progress()
 		_refresh()
 
-	# ---------- the Garage ----------
+	# ---------- online ----------
+
+	func _step_net(d: int) -> void:
+		net_place = posmod(net_place + d, Data.ZONES.size())
+		_refresh()
+
+	func _pick_even(on: bool) -> void:
+		g.prefs.equal = on
+		g.save_prefs()
+		_refresh()
+
+	func _host() -> void:
+		g.online_host(net_place, bool(g.prefs.equal))
+
+	# ---------- the Shop ----------
 
 	func _list() -> Array:
 		match tab:
@@ -506,6 +549,10 @@ class Menu extends Base:
 				return Data.WEAPONS.filter(func(w): return w.side == "l")
 			2:
 				return Data.UPGRADES
+			3:
+				return Data.MODULES
+			5:
+				return Data.FEATS
 		return Data.PAINTS
 
 	func _pick_tab(i: int) -> void:
@@ -518,21 +565,23 @@ class Menu extends Base:
 		g._sfx("tap")
 		_refresh()
 
-	func _step_garage(d: int) -> void:
+	func _step_shop(d: int) -> void:
 		at[tab] = posmod(at[tab] + d, _list().size())
 		confirm = ""
 		_refresh()
 
-	func _garage_action() -> void:
+	func _shop_action() -> void:
 		var p = g.progress
-		var kind: String = ["w", "w", "u", "p"][tab]
+		var kind: String = KINDS[tab]
 		var id: String = _list()[at[tab]].id
-		if kind == "w" and p.has_weapon(id) or kind == "p" and p.has_paint(id):
+		if kind == "f":
+			return
+		if p.has(kind, id):
 			p.wear(kind, id)
 			g.SoundLib.play(g, "rpg/metal_latch", -4.0)
 			g.save_progress()
 		elif confirm != kind + ":" + id:
-			if p.cost(kind, id) > 0 and p.scrap() >= p.cost(kind, id):
+			if p.cost(kind, id) > 0 and p.xp() >= p.cost(kind, id):
 				confirm = kind + ":" + id
 				g._sfx("tap")
 		else:
@@ -551,8 +600,8 @@ class Menu extends Base:
 		if id == "":
 			id = "landing"
 		show.wide = size.x > size.y * 1.1
-		show.visible = id == "garage"
-		back.visible = id != "garage"
+		show.visible = id == "shop"
+		back.visible = id != "shop"
 		back.g = g
 		lettering.g = g
 		lettering.visible = id == "landing"
@@ -564,8 +613,11 @@ class Menu extends Base:
 			"survival":
 				_show_place()
 				back.show_zone(place)
-			"garage":
-				_show_garage()
+			"online":
+				_show_net()
+				back.show_zone(net_place)
+			"shop":
+				_show_shop()
 			_:
 				back.show_zone(-1)
 		get_node("Shade").queue_redraw()
@@ -579,7 +631,31 @@ class Menu extends Base:
 
 	func _pick_mark(b: Button, on: bool) -> void:
 		b.add_theme_color_override("font_color", AMBER if on else Color(1, 1, 1, 0.75))
-		b.add_theme_stylebox_override("normal", kit.underline_box(AMBER) if on and kit.has_method("underline_box") else StyleBoxEmpty.new())
+		var box: StyleBox = kit.underline_box(AMBER).duplicate() if on and kit.has_method("underline_box") else StyleBoxEmpty.new()
+		box.content_margin_left = 2
+		box.content_margin_right = 2
+		b.add_theme_stylebox_override("normal", box)
+
+	## Words side by side in one size, each as wide as it needs, together w wide.
+	func _row(words: Array, x: float, y: float, w: float, h: float, fs: int) -> void:
+		var font: Font = words[0].get_theme_font("font")
+		var need := 1e9
+		var wide: Array = []
+		while need > w and fs > 12:
+			fs -= 1
+			need = 0.0
+			wide.clear()
+			for b in words:
+				wide.append(font.get_string_size(b.atr(b.text), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 18.0)
+				need += wide[-1]
+		for i in words.size():
+			var b: Button = words[i]
+			b.clip_text = true                           # or the word at its old size keeps the button wide
+			b.add_theme_font_size_override("font_size", fs)
+			var ww: float = wide[i] + (w - need) / words.size()
+			b.size = Vector2(ww, h)
+			b.position = Vector2(x, y)
+			x += ww
 
 	## The biggest letters, up to fs, whose lines stay inside the label's place.
 	func fit_box(l: Label, fs: int) -> void:
@@ -607,19 +683,59 @@ class Menu extends Base:
 		starts.survival.text = kit.tr("START") if not shut else kit.tr("LOCKED")
 		starts.survival.disabled = shut
 
-	func _show_garage() -> void:
+	func _show_net() -> void:
+		name_lbl.online.text = kit.tr(Data.ZONES[net_place].name)
+		sub_lbl.online.text = kit.tr("2 to 4 pilots, everyone against everyone. The first to take down 10 wins.")
+		starts.online.text = kit.tr("HOST")
+		for i in 2:
+			_pick_mark(even_btns[i], (i == 0) == bool(g.prefs.equal))
+
+	## "Shoot off 150 robot parts", and how far that is.
+	func _feat_line(id: String) -> String:
+		return kit.tr(Data.feat(id).what)
+
+	func _feat_far(id: String) -> String:
+		var f: Dictionary = Data.feat(id)
+		return "%d / %d" % [mini(g.Progress.feat_count(g.progress.data, id), int(f.goal)), int(f.goal)]
+
+	func _show_feat(d: Dictionary, worn: Dictionary) -> void:
+		var gives: PackedStringArray = str(d.gives).split(":")
+		var what := ""
+		for l in [Data.WEAPONS, Data.UPGRADES, Data.MODULES, Data.PAINTS]:
+			for x in l:
+				if x.id == gives[1]:
+					what = kit.tr(x.name)
+		if gives[0] == "u":
+			what += " +1"
+		if gives[0] == "w":
+			show.show_arm(gives[1], worn)
+		else:
+			show.show_suit(Data.paint(gives[1]) if gives[0] == "p" else worn)
+		sub_lbl.shop.text = kit.tr(d.what)
+		marks.put([[kit.tr("Brings"), what], _mark(kit.tr("Progress"), g.Progress.feat_count(g.progress.data, d.id), 0.0, float(d.goal)).slice(0, 4)])
+		var done: bool = g.Progress.feat_done(g.progress.data, d.id)
+		starts.shop.text = kit.tr("DONE") if done else _feat_far(d.id)
+		starts.shop.disabled = true
+
+	func _show_shop() -> void:
 		var p = g.progress
 		if show.view == null or show.skin != g._current_skin():
 			show.setup(g._current_skin())
-		purse.text = kit.tr("%d scrap") % p.scrap()
+		purse.text = kit.tr("%d XP") % p.xp()
 		fit(purse, 32, 290.0)
 		for i in TABS.size():
 			_pick_mark(tab_btns[i], i == tab)
 		cancel_btn.visible = confirm != ""
 		var d: Dictionary = _list()[at[tab]]
-		var kind: String = ["w", "w", "u", "p"][tab]
-		name_lbl.garage.text = kit.tr(d.name)
-		sub_lbl.garage.text = kit.tr(d.what) if d.has("what") else ""
+		var kind: String = KINDS[tab]
+		name_lbl.shop.text = kit.tr(d.name)
+		if tab == 5:
+			_show_feat(d, Data.paint(str(p.data.paint)))
+			return
+		var shut: bool = d.has("feat") and not g.Progress.feat_done(p.data, d.feat)       # only its feat brings it
+		if kind == "u":
+			shut = shut and p.step_of(d.id) >= Data.STEP_PRICES.size()
+		sub_lbl.shop.text = ("🔒 " + _feat_line(d.feat)) if shut else (kit.tr(d.what) if d.has("what") else "")
 		var c: int = p.cost(kind, d.id)
 		var mine := false
 		var on := false
@@ -633,21 +749,29 @@ class Menu extends Base:
 				marks.put([_mark(kit.tr("Damage"), _dps(d), _dps(now), 130.0), _mark(kit.tr("Reach"), d.reach, now.reach, 260.0), _mark(kit.tr("Heat"), _hps(d), _hps(now), 30.0, RED)])
 			2:
 				show.show_suit(worn)
-				marks.put([[kit.tr("Level"), p.step_of(d.id), 5, AMBER]])
+				marks.put([[kit.tr("Level"), p.steps(d.id), 6, AMBER]])
 			3:
+				show.show_suit(worn)
+				mine = p.has_module(d.id)
+				on = str(p.data.mod) == d.id
+				marks.put([])
+			4:
 				show.show_suit(d)
 				mine = p.has_paint(d.id)
 				on = worn.id == d.id
 				marks.put([])
-		var go: Button = starts.garage
-		if mine:
+		var go: Button = starts.shop
+		if shut:
+			go.text = _feat_far(d.feat)
+			go.disabled = true
+		elif mine:
 			go.text = (kit.tr("In use") if on else kit.tr("Select")).to_upper()
 			go.disabled = on
 		elif c == 0:
 			go.text = kit.tr("Full").to_upper()
 			go.disabled = true
-		elif p.scrap() < c:
-			go.text = kit.tr("%d scrap short") % (c - p.scrap())
+		elif p.xp() < c:
+			go.text = kit.tr("%d XP short") % (c - p.xp())
 			go.disabled = true
 		else:
 			go.text = kit.tr("CONFIRM  %d" if confirm != "" else "BUY  %d") % c
@@ -668,18 +792,18 @@ class Menu extends Base:
 		var resume: bool = g.saved_fight() != null
 		play_btn.text = kit.tr("RESUME") if resume else kit.tr("PLAY")
 		play_sub.text = str(kit.cfg["resume_text" if resume else "play_sub"].call())
-		garage_btn.queue_redraw()
+		shop_btn.queue_redraw()
 		_refresh()
 
-	## A dot at the corner of the word GARAGE: something there is within your scrap.
+	## A dot at the corner of the word SHOP: something there is within your XP.
 	func _draw_dot() -> void:
 		if g == null or g.progress == null or not g.progress.can_afford_any():
 			return
-		var fs := garage_btn.get_theme_font_size("font_size")
-		var w: float = garage_btn.get_theme_font("font").get_string_size(garage_btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var p := Vector2(garage_btn.size.x * 0.5 + w * 0.5 + 11.0, garage_btn.size.y * 0.5 - fs * 0.38)
-		garage_btn.draw_circle(p, 9.0, Color(0, 0, 0, 0.7))
-		garage_btn.draw_circle(p, 6.5, AMBER)
+		var fs := shop_btn.get_theme_font_size("font_size")
+		var w: float = shop_btn.get_theme_font("font").get_string_size(shop_btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var p := Vector2(shop_btn.size.x * 0.5 + w * 0.5 + 11.0, shop_btn.size.y * 0.5 - fs * 0.38)
+		shop_btn.draw_circle(p, 9.0, Color(0, 0, 0, 0.7))
+		shop_btn.draw_circle(p, 6.5, AMBER)
 
 	func on_screen(id: String) -> void:
 		super(id)
@@ -690,7 +814,7 @@ class Menu extends Base:
 			mission = clampi(g.progress.open_missions() - 1, 0, Data.MISSIONS.size() - 1)
 		elif id == "survival":
 			place = g.progress.open_zones() - 1
-		elif id == "garage":
+		elif id == "shop":
 			for k in 2:                                   # opens on what you carry
 				tab = k
 				for i in _list().size():
@@ -699,7 +823,13 @@ class Menu extends Base:
 			tab = 0
 			for i in Data.PAINTS.size():
 				if Data.PAINTS[i].id == str(g.progress.data.paint):
+					at[4] = i
+			for i in Data.MODULES.size():
+				if Data.MODULES[i].id == str(g.progress.data.mod):
 					at[3] = i
+			for i in range(Data.FEATS.size() - 1, -1, -1):      # the first feat still to do
+				if not g.Progress.feat_done(g.progress.data, Data.FEATS[i].id):
+					at[5] = i
 		_refresh()
 
 	func reskin() -> void:
@@ -717,11 +847,11 @@ class Menu extends Base:
 		play_btn.position = Vector2(lx, row - 108.0)
 		var iw := 180.0
 		var rw := minf(s.x * 0.60, 760.0) if wide else lw    # the row under PLAY may reach further left than PLAY
-		var wa := garage_btn.get_theme_font("font").get_string_size(garage_btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x + 44.0
-		var wb := survival_btn.get_theme_font("font").get_string_size(survival_btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x + 44.0
+		var wa := online_btn.get_theme_font("font").get_string_size(online_btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x + 44.0
+		var wb := shop_btn.get_theme_font("font").get_string_size(shop_btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x + 54.0
 		var k := minf(1.0, (rw - (iw if wide else 0.0)) / (wa + wb))
 		var right := lx + lw - (iw if wide else (lw - (wa + wb) * k) * 0.5)
-		for b in [[garage_btn, wa * k, right - (wa + wb) * k], [survival_btn, wb * k, right - wb * k]]:
+		for b in [[online_btn, wa * k, right - (wa + wb) * k], [shop_btn, wb * k, right - wb * k]]:
 			b[0].size = Vector2(b[1], 88)
 			b[0].position = Vector2(b[2], row)
 			b[0].add_theme_font_size_override("font_size", int(38.0 * k))
@@ -732,8 +862,8 @@ class Menu extends Base:
 			var kw: Control = screens[id].get_node_or_null("Keyword")
 			if kw != null and id != "landing":
 				kw.position.x = 128.0
-				kw.size.x = s.x - 128.0 - (250.0 if id == "campaign" else (x * -1.0 + s.x if id == "garage" and wide else 128.0))
-				fit(kw, 64, kw.size.x)
+				kw.size.x = s.x - 128.0 - (250.0 if id == "campaign" else (x * -1.0 + s.x if id == "shop" and wide else 128.0))
+				fit(kw, 64, kw.size.x - (190.0 if wide else 0.0))      # the cogs stand on its left, clear of the back arrow
 				if th != null:
 					th.size = Vector2(72, 72)
 					var word: float = kw.get_theme_font("font").get_string_size(kw.text, HORIZONTAL_ALIGNMENT_LEFT, -1, kw.get_theme_font_size("font_size")).x
@@ -745,15 +875,17 @@ class Menu extends Base:
 		for id in starts:
 			var st: Control = starts[id]
 			st.size = Vector2(cw, gh)
-			st.position = Vector2(x, bottom - gh)
+			st.position = Vector2(x, bottom - gh - (68.0 if id == "online" else 0.0))      # the word JOIN stands under HOST
 			var top := s.y * 0.30 if wide else bottom - gh - 260.0
-			if id == "garage":
+			if id == "shop":
 				top = (s.y * (0.335 if low else 0.36) if wide else bottom - gh - 280.0)
+			if id == "online" and low:                    # one row more than the others
+				top = 120.0
 			name_lbl[id].position = Vector2(x, top)
 			name_lbl[id].size = Vector2(cw, 60)
 			sub_lbl[id].position = Vector2(x, top + 62.0)
 			sub_lbl[id].size = Vector2(cw, 100)
-			sub_lbl[id].set_meta("high", 50.0 if id == "garage" else (st.position.y - 78.0 - top - 62.0))
+			sub_lbl[id].set_meta("high", 50.0 if id == "shop" else (st.position.y - 78.0 - top - 62.0))
 			for i in 2:
 				var a: Control = steps[id][i]
 				a.size = Vector2(110, 110)
@@ -766,22 +898,28 @@ class Menu extends Base:
 				b.size = Vector2(cw / 3.0, 66)
 				b.position = Vector2(x + cw / 3.0 * i, starts[id].position.y - 74.0)
 				fit(b, 30, cw / 3.0 - 16.0)
+		_row(even_btns, x, starts.online.position.y - 74.0, cw, 66, 31)
+		join_btn.size = Vector2(cw, 66)
+		join_btn.position = Vector2(x, starts.online.position.y + gh + 6.0)
+		fit(join_btn, 34, cw - 20.0)
+		var arrow: Control = steps.campaign[0]
+		var gap_w: float = steps.campaign[1].position.x - arrow.position.x - 110.0
+		survival_btn.size = Vector2(minf(gap_w, 300.0), 76)
+		survival_btn.position = Vector2(arrow.position.x + 110.0 + (gap_w - survival_btn.size.x) * 0.5, arrow.position.y + 17.0)
+		fit(survival_btn, 34, survival_btn.size.x - 20.0)
 		path.position = Vector2(s.x * 0.01, s.y * 0.17) if wide else Vector2(8.0, s.y * 0.13)
 		path.size = Vector2(x - s.x * 0.03, s.y * 0.68) if wide else Vector2(s.x - 16.0, s.y * 0.34)
 		stars_lbl.size = Vector2(290, 44)
 		stars_lbl.position = Vector2(s.x - 290.0 - 30.0, 58.0)
-		purse.size = Vector2(290, 44)                 # your scrap: low on the left, away from the four words
-		purse.position = Vector2(36.0, s.y - 72.0) if wide else Vector2((s.x - 290.0) / 2.0, name_lbl.garage.position.y - 62.0)
+		purse.size = Vector2(290, 44)                 # your XP: low on the left, away from the six words
+		purse.position = Vector2(36.0, s.y - 72.0) if wide else Vector2((s.x - 290.0) / 2.0, name_lbl.shop.position.y - 62.0)
 		purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER
-		for i in tab_btns.size():                     # two rows of two words
-			var b: Button = tab_btns[i]
-			b.size = Vector2(cw / 2.0, 60)
-			b.position = Vector2(x + cw / 2.0 * (i % 2), (name_lbl.garage.position.y - 134.0 if wide else 124.0) + 62.0 * (i / 2))
-			fit(b, 28, cw / 2.0 - 20.0)
-		marks.position = Vector2(x, sub_lbl.garage.position.y + (44.0 if low else 58.0))
-		marks.size = Vector2(cw, maxf(30.0, starts.garage.position.y - marks.position.y - 14.0))
+		for i in 2:                                   # two rows of three words
+			_row(tab_btns.slice(i * 3, i * 3 + 3), x, (name_lbl.shop.position.y - 134.0 if wide else 124.0) + 62.0 * i, cw, 60, 27)
+		marks.position = Vector2(x, sub_lbl.shop.position.y + (44.0 if low else 58.0))
+		marks.size = Vector2(cw, maxf(30.0, starts.shop.position.y - marks.position.y - 14.0))
 		cancel_btn.size = Vector2(150, 72)
-		cancel_btn.position = Vector2(x + cw - 150.0, starts.garage.position.y - 70.0) if not wide else Vector2(x - 170.0, starts.garage.position.y + 14.0)
+		cancel_btn.position = Vector2(x + cw - 150.0, starts.shop.position.y - 70.0) if not wide else Vector2(x - 170.0, starts.shop.position.y + 14.0)
 		fit(cancel_btn, 30, 140.0)
 		if g != null:
 			_refresh()

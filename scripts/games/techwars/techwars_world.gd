@@ -26,6 +26,7 @@ var arm_mat: ShaderMaterial
 var stage := Node3D.new()
 var fx: Fx
 var robots := {}                 # id -> Robot
+var pilot_paint := Callable()    # online: seat -> an entry of Data.PAINTS
 var cars := {}                   # car of the map -> node
 var shake := 0.0
 var bob := 0.0
@@ -312,9 +313,10 @@ func show_events(list: Array) -> void:
 					fx.puff(Fx.FIRE, ev.from + ev.d * randf_range(0.0, 1.0), ev.d.rotated(Vector3.UP, randf_range(-0.12, 0.12)) * ev.reach * 2.1 + Vector3(0, randf_range(-1, 2), 0), 0.52, 0.30, ev.reach * 0.17, Color(1, 0.5, 0.1, 0), -4.0, 1.4, 0.85)
 				_pop(ev.from + ev.d * 5.0, Color("ff8030"), 2.0)
 			"beam":
-				kick[ev.arm] = 0.25
+				if ev.arm >= 0:
+					kick[ev.arm] = 0.25
 				var c := Color("ff5038") if not look.neon else glow
-				_beam = {"a": ev.from, "b": ev.to, "c": c}
+				_beams.append({"a": ev.from, "b": ev.to, "c": c})
 				if randf() < 0.5:
 					fx.sparks(ev.to, 2, Color("ffd090"), 9.0)
 			"hit":
@@ -390,6 +392,16 @@ func show_events(list: Array) -> void:
 				_lances.append({"a": ev.from, "b": ev.to, "t": 0.30})
 				fx.sparks(ev.to, 10, Color("ff8060"), 12.0)
 				_pop(ev.from, Color("ff4030"), 4.0)
+			"point":
+				fx.sparks(ev.p + Vector3(0, 2, 0), 24, Color("ffe08a"), 14.0)
+				fx.puff(Fx.GLOW, ev.p + Vector3(0, 3, 0), Vector3.ZERO, 0.5, 3.0, 9.0, Color("ffd24a"), 0.0, 0.0, 1.4)
+			"wind", "respawn":
+				shake = minf(1.2, shake + 0.5)
+				for i in 14:
+					fx.puff(Fx.GLOW, engine.eye() + engine.forward() * 2.6 + Vector3(randfn(0, 1.3), randfn(-0.8, 0.8), randfn(0, 1.3)), Vector3(0, 2.4, 0), 0.7, 0.25, 0.05, Color("8fe8ff"), 0.0, 0.0, 0.9)
+			"downed":
+				fx.boom(engine.pos + engine.forward() * 4.0 + Vector3(0, 2, 0), 3.0)
+				shake = 1.4
 			"crush":
 				var n = cars.get(ev.c)
 				if n != null:
@@ -402,7 +414,7 @@ func show_events(list: Array) -> void:
 					fx.puff(Fx.GLOW, engine.eye() + engine.forward() * 2.6 + Vector3(randfn(0, 1.2), randfn(-0.8, 0.8), randfn(0, 1.2)), Vector3(0, 1.8, 0), 0.6, 0.20, 0.05, Color("50ff90"), 0.0, 0.0, 0.8)
 
 var _rail := {}
-var _beam := {}
+var _beams: Array = []
 var _lances: Array = []
 
 # ================================================================ every frame
@@ -481,13 +493,28 @@ func _robots(dt: float) -> void:
 		if n == null:
 			n = Robot.new()
 			stage.add_child(n)
-			n.setup(r.kind, look, _real())
+			if r.has("seat"):                         # another pilot: your kind of suit, in their paint
+				var c: Dictionary = pilot_paint.call(int(r.seat)) if pilot_paint.is_valid() else Data.PAINTS[0]
+				n.setup("hero", look, _real(), Color(c.col), Color(c.trim))
+				n.size = r.size
+				n.scale = Vector3.ONE * r.size
+			else:
+				n.setup(r.kind, look, _real())
 			robots[r.id] = n
 			for part in r.parts:                    # loaded from a save: what was already gone
 				if part != "core" and r.parts[part].hp <= 0.0:
 					for x in n.loose(part):
 						x.queue_free()
-		n.follow(r, dt, e.eye() if r.state != "dead" and r.team == 1 else Vector3.ZERO)
+		var prey: Vector3 = e.eye()
+		if r.has("seat"):                             # looks where that pilot looks
+			prey = r.pos + Vector3(0, 2.8 * r.size, 0) + Vector3(-sin(r.yaw), tan(float(r.get("pitch", 0.0))), -cos(r.yaw)) * 40.0
+			if r.state != "dead":
+				if r.get("jets", false):
+					for s in [-1, 1]:
+						fx.puff(Fx.FIRE, r.pos + Vector3(cos(r.yaw), 0, -sin(r.yaw)) * s * 0.5 + Vector3(0, 0.8, 0), Vector3(0, -9.0, 0), 0.2, 0.35, 0.15, Color(0.4, 0.8, 1.0, 1.0), 0.0, 0.0, 0.8)
+				if r.get("safe", false):
+					fx.ring(Vector3(r.pos.x, r.pos.y + 0.2, r.pos.z), 2.2, Color("8fe8ff"), 0.9)
+		n.follow(r, dt, prey if r.state != "dead" and r.team == 1 else Vector3.ZERO)
 		var o: Vector3 = r.pos
 		if r.state == "dead":
 			if r.dead_t < 7.0 and randf() < dt * 5.0:
@@ -557,11 +584,18 @@ func _flying(dt: float) -> void:
 		fx.streak(_rail.a, _rail.b, 0.06 + 0.16 * k, Color("8fe8ff"), 2.4 * k)
 		if _rail.t <= 0.0:
 			_rail = {}
-	if not _beam.is_empty():
-		fx.streak(_beam.a, _beam.b, 0.13 + randf() * 0.03, _beam.c, 2.0)
-		fx.glow(_beam.b, 0.9, _beam.c, 1.4)
-		fx.glow(_beam.a, 0.5, _beam.c, 1.0)
-		_beam = {}
+	for b in _beams:
+		fx.streak(b.a, b.b, 0.13 + randf() * 0.03, b.c, 2.0)
+		fx.glow(b.b, 0.9, b.c, 1.4)
+		fx.glow(b.a, 0.5, b.c, 1.0)
+	_beams.clear()
+	if not e.over and e.point_i < e.points.size():        # the light of a run: a column you see over the roofs
+		var o: Vector3 = e.points[e.point_i]
+		var lit := Color("ffd24a") if not look.neon else Color("39ff88")
+		fx.streak(o, o + Vector3(0, 140, 0), 1.5 + 0.25 * sin(t * 3.0), lit, 0.30)
+		fx.streak(o, o + Vector3(0, 140, 0), 0.45, lit, 0.8)
+		fx.ring(Vector3(o.x, 0.2, o.z), 5.0 + 0.4 * sin(t * 3.0), lit, 1.2)
+		fx.glow(o + Vector3(0, 2.0, 0), 5.0, lit, 0.5)
 	for l in _lances.duplicate():
 		l.t -= dt
 		var k: float = maxf(0.0, l.t / 0.30)
@@ -586,6 +620,9 @@ func _flying(dt: float) -> void:
 		_packs[i].visible = i < e.drops.size() and (e.drops[i].t > 5.0 or fmod(t, 0.4) < 0.25)
 		if i < e.drops.size():
 			_packs[i].position = e.drops[i].p + Vector3(0, 1.3 + sin(t * 2.0) * 0.2, 0)
+			if e.drops[i].get("pad", false):              # a repair station
+				fx.ring(Vector3(e.drops[i].p.x, 0.2, e.drops[i].p.z), 2.6, Color("30ff78"), 0.9)
+				fx.streak(e.drops[i].p, e.drops[i].p + Vector3(0, 26, 0), 0.35, Color("30ff78"), 0.25)
 			_packs[i].rotation.y = t * 1.6
 			fx.glow(_packs[i].position, 1.9, Color("30ff78"), 0.55)
 

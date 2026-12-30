@@ -60,7 +60,7 @@ static func _mk() -> Look.Maker:
 ## All measures at size 1: hips 1.95 m up, shoulders 3.15, head 3.95.
 static func _biped(k: String, c: Color, eye: Color, skull: bool, trim: Color) -> Dictionary:
 	var o := {}
-	var heavy := k in ["brute", "king", "furnace", "foreman"]
+	var heavy := k in ["brute", "king", "furnace", "foreman", "smelter", "bulwark"]
 	var slim := k in ["lancer", "ace"]
 	var w := 1.22 if heavy else (0.84 if slim else 1.0)
 	# hips
@@ -86,7 +86,7 @@ static func _biped(k: String, c: Color, eye: Color, skull: bool, trim: Color) ->
 	if k in ["king", "foreman"]:
 		for i in 5:
 			m.paint(trim, 1.0).plate(Vector3((i - 2) * 0.36, 1.56 - absf(i - 2) * 0.10, 0.36), Vector3(0.14, 0.62, 0.14), 0.03, Vector2(0.3, 0.3))
-	if k == "furnace":
+	if k in ["furnace", "smelter"]:
 		m.paint(Color("ff6a10"), 2.0).plate(Vector3(0, 0.52, -0.80), Vector3(0.78, 0.46, 0.06), 0.02)
 		for s in [-1, 1]:
 			m.paint(DARK, 1.0).tube(Vector3(s * 0.55, 1.75, 0.45), 0.20, 0.16, 1.3, 1, 8)
@@ -145,6 +145,13 @@ static func _biped(k: String, c: Color, eye: Color, skull: bool, trim: Color) ->
 	m.paint(c.darkened(0.2), 0.0, 1.0).plate(Vector3(0, 0.06, -0.48), Vector3(0.50 * w, 0.18, 0.30), 0.05, Vector2(0.8, 0.5))
 	o.foot = m.mesh()
 	# a shield to walk behind
+	if k == "bulwark":                                # a wall with a ram on it
+		m = _mk()
+		m.paint(c.lightened(0.08), 0.0, 0.9).plate(Vector3.ZERO, Vector3(2.5, 2.9, 0.26), 0.14, Vector2(0.90, 1.0))
+		for i in 3:
+			m.paint(Color("d99a12"), 0.0, 1.0).box(Vector3((i - 1) * 0.72, 0.85, -0.16), Vector3(0.40, 0.22, 0.04))
+			m.paint(DARK, 1.0).plate(Vector3((i - 1) * 0.72, -0.35, -0.30), Vector3(0.34, 0.34, 0.46), 0.05, Vector2(0.4, 0.4))
+		o.plate = m.mesh()
 	if k == "warden":
 		m = _mk()
 		m.paint(c.lightened(0.10), 0.0, 0.9).plate(Vector3.ZERO, Vector3(1.9, 2.7, 0.20), 0.10, Vector2(0.86, 1.0))
@@ -173,6 +180,12 @@ static func _weapon(m: Look.Maker, k: String, s: int, g: Vector3, eye: Color) ->
 			if s > 0:
 				for a in 4:
 					m.paint(DARK, 1.0).tube(g + Vector3((a % 2 - 0.5) * 0.22, (a / 2 - 0.5) * 0.22, -0.60), 0.09, 0.09, 0.7, 2, 6)
+		"smelter":
+			m.paint(Color("55382a"), 1.0).tube(g + Vector3(0, -0.02, -0.72), 0.30, 0.22, 0.8, 2, 10)
+			m.paint(Color("ff6a10"), 2.0).tube(g + Vector3(0, -0.02, -1.13), 0.24, 0.24, 0.04, 2, 10)
+		"bulwark":
+			for a in 2:
+				m.paint(DARK, 1.0).tube(g + Vector3((a - 0.5) * 0.26, 0.04, -0.80), 0.11, 0.10, 1.0, 2, 8)
 		"brute":
 			m.paint(DARK, 0.0, 0.9).plate(g + Vector3(s * 0.05, 0.30, -0.10), Vector3(0.62, 0.62, 0.90), 0.06)
 			for a in 4:
@@ -217,6 +230,11 @@ static func _crab(k: String, c: Color, eye: Color, skull: bool) -> Dictionary:
 	if k == "claw":
 		for s in [-1, 1]:
 			m.paint(DARK, 1.0).tube(Vector3(s * 0.36, 0.56, -0.30), 0.13, 0.11, 1.3, 2, 8)
+	elif k == "hound":                                 # a mane of plates, two short guns
+		for i in 5:
+			m.paint(c.darkened(0.25), 0.0, 1.0).plate(Vector3((i - 2) * 0.26, 0.52 - absf(i - 2) * 0.08, -0.34), Vector3(0.16, 0.52, 0.20), 0.03, Vector2(0.3, 0.4), Vector2(0, 0.16))
+		for s in [-1, 1]:
+			m.paint(DARK, 1.0).tube(Vector3(s * 0.62, 0.20, -0.55), 0.09, 0.08, 0.7, 2, 8)
 	elif k == "widow":
 		m.paint(Color("7fd4ff"), 2.0).plate(Vector3(0, 0.62, 0.72), Vector3(0.62, 0.70, 0.62), 0.16, Vector2(0.5, 0.5))
 	o.torso = m.mesh()
@@ -579,6 +597,12 @@ static func arm_mesh(weapon: String, col: Color, trim: Color, skull: bool) -> Ar
 			for i in 6:
 				m.paint(glow, 2.0).box(Vector3(0, 0.02, -0.72 - i * 0.27), Vector3(0.13, 0.05, 0.05))
 			m.paint(DARK, 1.0).plate(Vector3(0, 0.02, -0.72), Vector3(0.44, 0.30, 0.22), 0.04)
+		"ripper":
+			m.paint(DARK, 1.0).plate(Vector3(0, 0.0, -0.84), Vector3(0.36, 0.34, 0.56), 0.05)
+			for i in 3:
+				m.paint(Color("b9c0c4"), 1.0).tube(Vector3(0, 0.05, -0.92 - i * 0.26), 0.30 - i * 0.03, 0.30 - i * 0.03, 0.045, 1, 14)
+				m.paint(Color("ff5a3a") if not skull else glow, 2.0).tube(Vector3(0, 0.05, -0.92 - i * 0.26), 0.09, 0.09, 0.10, 1, 8)
+			m.paint(Color("3a3c40"), 1.0).plate(Vector3(0, 0.05, -1.18), Vector3(0.10, 0.12, 1.0), 0.03)
 		"plasma":
 			m.paint(DARK, 1.0).tube(Vector3(0, 0.02, -0.95), 0.19, 0.24, 0.7, 2, 12)
 			m.paint(Color("7a5cff") if not skull else glow, 2.0).tube(Vector3(0, 0.02, -1.31), 0.17, 0.17, 0.03, 2, 12)
@@ -590,6 +614,17 @@ static func arm_mesh(weapon: String, col: Color, trim: Color, skull: bool) -> Ar
 			for i in 4:
 				m.paint(JOINT, 1.0).tube(Vector3((i % 2 - 0.5) * 0.28, 0.02 + (i / 2 - 0.5) * 0.24, -1.14), 0.105, 0.105, 0.03, 2, 10)
 				m.paint(Color("c03a1c"), 1.0).tube(Vector3((i % 2 - 0.5) * 0.28, 0.02 + (i / 2 - 0.5) * 0.24, -1.18), 0.08, 0.02, 0.16, 2, 8)
+		"swarm":
+			m.paint(col.darkened(0.12), 0.0, 0.8).plate(Vector3(0, 0.04, -0.66), Vector3(0.84, 0.44, 0.72), 0.07)
+			for i in 10:
+				m.paint(JOINT, 1.0).tube(Vector3((i % 5 - 2) * 0.155, 0.04 + (i / 5 - 0.5) * 0.19, -1.03), 0.065, 0.065, 0.03, 2, 8)
+				m.paint(Color("e0a020") if not skull else glow, 1.0).tube(Vector3((i % 5 - 2) * 0.155, 0.04 + (i / 5 - 0.5) * 0.19, -1.06), 0.048, 0.012, 0.11, 2, 7)
+		"doomsday":
+			m.paint(Color("2a2c30"), 1.0).tube(Vector3(0, 0.12, -0.94), 0.36, 0.42, 1.05, 2, 12)
+			m.paint(JOINT, 1.0).tube(Vector3(0, 0.12, -1.48), 0.32, 0.32, 0.02, 2, 12)
+			for i in 3:
+				m.paint(Color("d99a12") if i != 1 else Color("b02018"), 0.0, 1.0).tube(Vector3(0, 0.12, -0.70 - i * 0.30), 0.435 - i * 0.012, 0.435 - i * 0.012, 0.09, 2, 12)
+			m.paint(Color("ff3a20") if not skull else glow, 2.0).box(Vector3(0, 0.52, -0.62), Vector3(0.10, 0.05, 0.30))
 		"flamer":
 			m.paint(DARK, 1.0).tube(Vector3(0, 0, -0.95), 0.12, 0.17, 0.8, 2, 10)
 			m.paint(Color("ff8a2a"), 2.0).tube(Vector3(0, 0, -1.36), 0.10, 0.10, 0.02, 2, 10)

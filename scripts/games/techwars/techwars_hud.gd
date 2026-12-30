@@ -24,6 +24,7 @@ var note_t := 0.0
 var talk := ""                   # the radio
 var talk_t := 0.0
 var talk_age := 0.0
+var feeds: Array = []            # online: who got whom [text, colour, seconds]
 var pops: Array = []             # points that rise: {p, text, t, col}
 var marks: Array = []            # where a hit came from: {from, t}
 var hit_t := 0.0                 # the little cross that says "hit"
@@ -51,6 +52,7 @@ func reset() -> void:
 	note_t = 0.0
 	talk_t = 0.0
 	pops.clear()
+	feeds.clear()
 	marks.clear()
 	hit_t = 0.0
 	red = 0.0
@@ -69,6 +71,10 @@ func radio(text_: String) -> void:
 	talk = text_
 	talk_age = 0.0
 	talk_t = 3.0 + text_.length() * 0.055
+
+func feed(text_: String, col: Color) -> void:
+	feeds.push_front([text_, col, 6.0])
+	feeds = feeds.slice(0, 4)
 
 func pop(p: Vector3, text_: String, col: Color) -> void:
 	pops.append({"p": p, "text": text_, "t": 1.3, "col": col})
@@ -98,6 +104,10 @@ func tick(dt: float) -> void:
 	talk_age += dt
 	hit_t = maxf(0.0, hit_t - dt)
 	red = maxf(0.0, red - dt * 1.4)
+	for x in feeds.duplicate():
+		x[2] -= dt
+		if x[2] <= 0.0:
+			feeds.erase(x)
 	for l in [pops, marks]:
 		for s in l.duplicate():
 			s.t -= dt
@@ -189,6 +199,10 @@ func _draw() -> void:
 		_edge(Color(RED, 0.12 + 0.08 * sin(clock * 5.0)))
 	if e.over and e.hp <= 0.0:
 		_edge(Color(0, 0, 0, 0.8))
+	elif e.hp <= 0.0:                                 # online: down for a moment
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.45))
+		mid(size.y * 0.44, tr("SUIT DOWN"), 52, RED)
+		mid(size.y * 0.52, tr("Back in %d") % maxi(1, ceili(e.down_t)), 28, BONE)
 	if game.phase == "end":
 		return
 	var k := clampf((boot - 1.95) * 2.5, 0.0, 1.0)
@@ -198,6 +212,9 @@ func _draw() -> void:
 		_body(e, k)
 		_radar(e, k)
 		_goal(e, k)
+		_light(e, k)
+		for i in feeds.size():
+			text(Vector2(34, 128 + i * 30) * u, feeds[i][0], 21, Color(feeds[i][1], k * clampf(feeds[i][2], 0.0, 1.0)))
 		_from(e)
 		for p in pops:
 			var at: Vector2 = game.world.spot(p.p)
@@ -284,6 +301,11 @@ func _foes(e, k: float) -> void:
 		var seen := at.x >= 0.0 and at.x <= size.x and at.y >= 0.0 and at.y <= size.y
 		var col := RED if r.team == 1 else ICE
 		var goal: bool = r.kind in ["core", "beacon"] or r.boss
+		if r.has("seat"):
+			if not r.sees and r != e.aim_robot:
+				continue                                  # no looking through walls at other pilots
+			if seen:
+				text(at + Vector2(-130 * u, -clampf(r.big / maxf(d, 1.0) * size.y * 0.8, 14.0 * u, size.y * 0.42) - 24 * u), str(r.get("name", "")), 20, Color(BONE, 0.95 * k), HORIZONTAL_ALIGNMENT_CENTER, 260 * u)
 		if not seen:
 			var to: Vector3 = mid3 - e.pos
 			var a: float = atan2(to.x, -to.z) + e.yaw
@@ -298,7 +320,7 @@ func _foes(e, k: float) -> void:
 				var p: Vector2 = at + q * px
 				draw_line(p, p - Vector2(q.x * px * 0.35, 0), c, 2.4 * u)
 				draw_line(p, p - Vector2(0, q.y * px * 0.35), c, 2.4 * u)
-		if r.team == 1 and (r == e.aim_robot or r.hp < r.max) and not r.boss:
+		if r.team == 1 and (r == e.aim_robot or r.hp < r.max or r.has("seat")) and not r.boss:
 			var w := maxf(px * 1.2, 34.0 * u)
 			var y := at.y - px - 9.0 * u
 			draw_line(Vector2(at.x - w * 0.5, y), Vector2(at.x + w * 0.5, y), Color(DARK, 0.6 * k), 7 * u)
@@ -316,8 +338,8 @@ func _foes(e, k: float) -> void:
 		var r = e.aim_robot
 		var x := size.x * 0.5 + 170.0 * u
 		var y := size.y * 0.5 - 62.0 * u
-		text(Vector2(x, y), tr(Data.ROBOTS[r.kind].name), 21, Color(BONE, 0.95 * k))
-		if e.aim_part != "core" and e.aim_part != "":
+		text(Vector2(x, y), tr(Data.ROBOTS[r.kind].name) if not r.has("seat") else str(r.get("name", "")), 21, Color(BONE, 0.95 * k))
+		if e.aim_part != "core" and e.aim_part != "" and not r.has("seat"):
 			var p: Dictionary = r.parts[e.aim_part]
 			text(Vector2(x, y + 24 * u), part_name(e.aim_part), 18, Color(AMBER if p.k > 1.3 else BONE, 0.9 * k))
 			_bar(Vector2(x, y + 31 * u), 92 * u, 5 * u, p.hp / p.max, 5, AMBER)
@@ -362,7 +384,7 @@ func _radar(e, k: float) -> void:
 	var sweep := fmod(clock * 1.6, TAU)
 	draw_line(o, o + Vector2(sin(sweep), -cos(sweep)) * r * 0.96, Color(main, 0.30 * k), 2.0 * u)
 	for x in e.robots:
-		if x.state == "dead":
+		if x.state == "dead" or x.has("seat") and not x.sees and x.pos.distance_to(e.pos) > 35.0:
 			continue
 		var to: Vector2 = Vector2(x.pos.x - e.pos.x, x.pos.z - e.pos.z).rotated(e.yaw) / 90.0
 		var at: Vector2 = o + to.limit_length(0.94) * r
@@ -372,8 +394,12 @@ func _radar(e, k: float) -> void:
 		var at: Vector2 = o + (Vector2(d.p.x - e.pos.x, d.p.z - e.pos.z).rotated(e.yaw) / 90.0).limit_length(0.94) * r
 		draw_line(at - Vector2(4, 0) * u, at + Vector2(4, 0) * u, Color(GREEN, k), 3 * u)
 		draw_line(at - Vector2(0, 4) * u, at + Vector2(0, 4) * u, Color(GREEN, k), 3 * u)
+	if e.point_i < e.points.size() and e.spec.type == "run":
+		var at: Vector2 = o + (Vector2(e.points[e.point_i].x - e.pos.x, e.points[e.point_i].z - e.pos.z).rotated(e.yaw) / 90.0).limit_length(0.94) * r
+		draw_rect(Rect2(at - Vector2.ONE * 5.0 * u, Vector2.ONE * 10.0 * u), Color(AMBER, k))
 	_tri(o, Vector2(0, -1), 6.0 * u, Color(BONE, k))
-	text(Vector2(o.x - r, o.y + r + 28 * u), str(int(round(shown.score))), 26, Color(BONE, k), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0)
+	if e.spec.type != "battle":
+		text(Vector2(o.x - r, o.y + r + 28 * u), str(int(round(shown.score))), 26, Color(BONE, k), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0)
 
 func _goal(e, k: float) -> void:
 	var y := 46.0 * u
@@ -387,6 +413,12 @@ func _goal(e, k: float) -> void:
 			line = tr("Reactors left: %d") % e.cores_left()
 		"survival":
 			line = tr("Wave %d") % maxi(1, e.wave + 1)
+		"run":
+			line = tr("Lights: %d / %d") % [e.point_i, e.points.size()] + "   %d:%02d" % [int(ceil(e.hold_t)) / 60, int(ceil(e.hold_t)) % 60]
+		"battle":
+			var s := int(ceil(e.left))
+			line = "%d:%02d" % [s / 60, s % 60]
+			_table(e, k, y + 34.0 * u)
 	var big: Array = []
 	for r in e.robots:
 		if r.boss and r.state != "dead" and r.state != "drop" or r.kind == "beacon" and r.state != "dead":
@@ -401,6 +433,40 @@ func _goal(e, k: float) -> void:
 			y += 11.0 * u
 		_bar(Vector2((size.x - w) * 0.5, y), w, 10 * u, r.hp / r.max, 20, RED if r.boss else ICE)
 		y += 36.0 * u
+
+## Online: everybody's take-downs in one row, the best one hot.
+func _table(e, k: float, y: float) -> void:
+	var n: int = e.people
+	var w := minf(size.x * 0.62, 760.0 * u) / n
+	var top := 1
+	for s in n:
+		top = maxi(top, e.kills_of(s))
+	for s in n:
+		var c := BONE if e.kills_of(s) < top else AMBER
+		if not e.is_there(s):
+			c = Color(BONE, 0.35)
+		text(Vector2(size.x * 0.5 + (s - n * 0.5) * w + 8 * u, y), "%s  %d" % [game._name(s), e.kills_of(s)], 23 if s != game.my_seat else 26, Color(c, c.a * k), HORIZONTAL_ALIGNMENT_CENTER, w - 16 * u)
+
+## A run: where the next light is.
+func _light(e, k: float) -> void:
+	if e.spec.type != "run" or e.point_i >= e.points.size() or e.over:
+		return
+	var p: Vector3 = e.points[e.point_i] + Vector3(0, 3.0, 0)
+	var d: float = Vector2(p.x - e.pos.x, p.z - e.pos.z).length()
+	var at: Vector2 = game.world.spot(p)
+	if at.x >= 0.0 and at.x <= size.x and at.y >= 0.0 and at.y <= size.y:
+		at.y = maxf(at.y, 150.0 * u)
+		for q in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:      # a diamond
+			var a: Vector2 = at + q * 15.0 * u
+			draw_line(a, at + Vector2(-q.y, q.x) * 15.0 * u, Color(AMBER, k), 3.0 * u)
+		text(at + Vector2(-90 * u, -24 * u), "%d m" % int(d), 21, Color(AMBER, k), HORIZONTAL_ALIGNMENT_CENTER, 180 * u)
+		return
+	var to: Vector3 = p - e.pos
+	var a: float = atan2(to.x, -to.z) + e.yaw
+	var dir := Vector2(sin(a), -cos(a))
+	var ring := minf(size.x, size.y) * 0.36
+	_tri(size * 0.5 + dir * ring, dir, 17.0 * u, Color(AMBER, k))
+	text(size * 0.5 + dir * (ring - 34.0 * u) + Vector2(-60 * u, 7 * u), "%d m" % int(d), 19, Color(AMBER, k), HORIZONTAL_ALIGNMENT_CENTER, 120 * u)
 
 ## Where a hit came from: a red wedge on a ring round the cross.
 func _from(e) -> void:

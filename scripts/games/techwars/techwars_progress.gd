@@ -1,13 +1,15 @@
 extends RefCounted
 
-## TechWars: what lasts between fights. Scrap earned, what it was spent on, stars, records. No nodes: headless-testable.
-## The purse is worked out (earned - paid), so the copies of two devices merge without anything being paid twice.
-## Scrap is play money: never sold, never bought.
-## paid keys: "w:<weapon>", "p:<paint>", "u:<upgrade>:<step>". stars: mission index -> bits (1 done, 2 armor, 4 time).
+## TechWars: what lasts between fights. XP earned, what it was spent on, stars, records, feats. No nodes: headless-testable.
+## The purse is worked out (earned + badges - paid), so the copies of two devices merge without anything being paid twice.
+## XP here is this game's own play money: never sold, never bought. badges: achievement id -> the XP it said it gives.
+## paid keys: "w:<weapon>", "p:<paint>", "m:<module>", "u:<upgrade>:<step>". stars: mission index -> bits (1 done, 2 armor, 4 time).
+## A feat (Data.FEATS) is never written down: it is done when its number is reached, and what it gives is yours from then on.
 
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Data = preload("res://scripts/games/techwars/techwars_data.gd")
 const PATH := "user://techwars_progress.json"
+const COUNTS := ["earned", "best", "wave", "kills", "parts", "cars", "air", "clean", "net_wins", "net_kills", "net_games"]
 
 var data := {}
 var mem_only := false           # tests: never write the save file
@@ -38,6 +40,8 @@ static func price(key: String) -> int:
 			for w in Data.PAINTS:
 				if w.id == p[1]:
 					return int(w.price)
+		"m":
+			return int(Data.module(p[1]).get("price", 0))
 		"u":
 			for u in Data.UPGRADES:
 				if u.id == p[1] and p.size() > 2 and int(p[2]) >= 1 and int(p[2]) <= Data.STEP_PRICES.size():
@@ -45,8 +49,13 @@ static func price(key: String) -> int:
 	return 0
 
 static func clean(d: Dictionary) -> Dictionary:
-	var out := {"v": 1, "earned": _num(d, "earned"), "best": _num(d, "best"), "wave": _num(d, "wave"), "kills": _num(d, "kills"), "level": clampi(_num(d, "level") if d.has("level") else 1, 0, 2),
-		"arm_r": str(d.get("arm_r", "autocannon")), "arm_l": str(d.get("arm_l", "missiles")), "paint": str(d.get("paint", "rust")), "paid": {}, "stars": {}}
+	var out := {"v": 1, "level": clampi(_num(d, "level") if d.has("level") else 1, 0, 2),
+		"arm_r": str(d.get("arm_r", "autocannon")), "arm_l": str(d.get("arm_l", "missiles")), "paint": str(d.get("paint", "rust")), "mod": str(d.get("mod", "")), "paid": {}, "stars": {}, "badges": {}}
+	for k in COUNTS:
+		out[k] = _num(d, k)
+	if d.get("badges") is Dictionary:
+		for k in d.badges:
+			out.badges[str(k)] = mini(_num(d.badges, k), 200)
 	if d.get("paid") is Dictionary:
 		for k in d.paid:
 			var full := price(str(k))
@@ -58,26 +67,85 @@ static func clean(d: Dictionary) -> Dictionary:
 				out.stars[str(k)] = _num(d.stars, k) & 7
 	for side in ["r", "l"]:
 		var w := Data.weapon(out["arm_" + side])
-		if w.id != out["arm_" + side] or w.side != side or not (w.price == 0 or out.paid.has("w:" + w.id)):
+		if w.id != out["arm_" + side] or w.side != side or not _owned(out, "w", w):
 			out["arm_" + side] = "autocannon" if side == "r" else "missiles"
-	if Data.paint(out.paint).id != out.paint or not (Data.paint(out.paint).price == 0 or out.paid.has("p:" + out.paint)):
+	if Data.paint(out.paint).id != out.paint or not _owned(out, "p", Data.paint(out.paint)):
 		out.paint = "rust"
+	if out.mod != "" and (Data.module(out.mod).is_empty() or not _owned(out, "m", Data.module(out.mod))):
+		out.mod = ""
 	return out
+
+## d = progress data, thing = an entry of the lists.
+static func _owned(d: Dictionary, kind: String, thing: Dictionary) -> bool:
+	if thing.has("feat"):
+		return feat_done(d, str(thing.feat))
+	return int(thing.price) == 0 or d.paid.has(kind + ":" + str(thing.id))
+
+# ---------- feats ----------
+
+static func _bits(d: Dictionary, i: int) -> int:
+	var b := int(d.stars.get(str(i), 0))
+	return (b & 1) + ((b >> 1) & 1) + ((b >> 2) & 1)
+
+## How far a feat is: the number it counts.
+static func feat_count(d: Dictionary, id: String) -> int:
+	var f := Data.feat(id)
+	match str(f.get("stat", "")):
+		"":
+			return 0
+		"stars":
+			var n := 0
+			for i in Data.MISSIONS.size():
+				n += _bits(d, i)
+			return n
+		"bosses":
+			var n := 0
+			for i in Data.MISSIONS.size():
+				n += 1 if Data.is_boss(i) and _bits(d, i) > 0 else 0
+			return n
+	return int(d.get(f.stat, 0))
+
+static func feat_done(d: Dictionary, id: String) -> bool:
+	var f := Data.feat(id)
+	return not f.is_empty() and feat_count(d, id) >= int(f.goal)
+
+func done_feats() -> Array:
+	return Data.FEATS.filter(func(f): return feat_done(data, f.id)).map(func(f): return f.id)
+
+## Counts one fight in (names of COUNTS).
+func count(list: Dictionary) -> void:
+	for k in list:
+		data[k] = int(data[k]) + int(list[k])
+
+## The XP an achievement promises goes into the purse, once.
+func badge(id: String, xp: int) -> void:
+	if not data.badges.has(id):
+		data.badges[id] = xp
+		save()
 
 # ---------- the purse ----------
 
-func scrap() -> int:
+func xp() -> int:
 	var n := int(data.earned)
+	for k in data.badges:
+		n += int(data.badges[k])
 	for k in data.paid:
 		n -= int(data.paid[k])
 	return maxi(0, n)
 
 func has_weapon(id: String) -> bool:
-	return Data.weapon(id).price == 0 or data.paid.has("w:" + id)
+	return _owned(data, "w", Data.weapon(id))
 
 func has_paint(id: String) -> bool:
-	return Data.paint(id).price == 0 or data.paid.has("p:" + id)
+	return _owned(data, "p", Data.paint(id))
 
+func has_module(id: String) -> bool:
+	return not Data.module(id).is_empty() and _owned(data, "m", Data.module(id))
+
+func has(kind: String, id: String) -> bool:
+	return has_weapon(id) if kind == "w" else (has_paint(id) if kind == "p" else (has_module(id) if kind == "m" else false))
+
+## Steps bought (0-5).
 func step_of(id: String) -> int:
 	var n := 0
 	while data.paid.has("u:%s:%d" % [id, n + 1]):
@@ -87,8 +155,17 @@ func step_of(id: String) -> int:
 func kit() -> Dictionary:
 	var k := {}
 	for u in Data.UPGRADES:
-		k[u.id] = step_of(u.id)
+		k[u.id] = steps(u.id)
+	k["mod"] = str(data.mod)
 	return k
+
+## Steps that count: the bought ones and the prototype of the feat.
+func steps(id: String) -> int:
+	var n := step_of(id)
+	for u in Data.UPGRADES:
+		if u.id == id and feat_done(data, str(u.feat)):
+			n += 1
+	return n
 
 func _key(kind: String, id: String) -> String:
 	return "u:%s:%d" % [id, step_of(id) + 1] if kind == "u" else kind + ":" + id
@@ -100,7 +177,7 @@ func cost(kind: String, id: String) -> int:
 
 func buy(kind: String, id: String) -> bool:
 	var c := cost(kind, id)
-	if c <= 0 or scrap() < c:
+	if c <= 0 or xp() < c:
 		return false
 	data.paid[_key(kind, id)] = c
 	if kind != "u":
@@ -113,12 +190,17 @@ func wear(kind: String, id: String) -> void:
 		data["arm_" + Data.weapon(id).side] = id
 	elif kind == "p" and has_paint(id):
 		data.paint = id
+	elif kind == "m" and has_module(id):
+		data.mod = id
 	save()
 
 func can_afford_any() -> bool:
-	var s := scrap()
+	var s := xp()
 	for w in Data.WEAPONS:
-		if not has_weapon(w.id) and s >= int(w.price):
+		if int(w.price) > 0 and not has_weapon(w.id) and s >= int(w.price):
+			return true
+	for m in Data.MODULES:
+		if int(m.price) > 0 and not has_module(m.id) and s >= int(m.price):
 			return true
 	for u in Data.UPGRADES:
 		var c := cost("u", u.id)
@@ -129,8 +211,7 @@ func can_afford_any() -> bool:
 # ---------- missions ----------
 
 func stars(i: int) -> int:
-	var b := int(data.stars.get(str(i), 0))
-	return (b & 1) + ((b >> 1) & 1) + ((b >> 2) & 1)
+	return _bits(data, i)
 
 func star_total() -> int:
 	var n := 0
@@ -153,23 +234,25 @@ func open_missions() -> int:
 
 ## Zones open in Survival: where you have won a mission (Rust City always).
 func open_zones() -> int:
-	return mini(Data.ZONES.size(), (open_missions() - 1) / 4 + 1)
+	return mini(Data.ZONES.size(), (open_missions() - 1) / Data.PER_PLACE + 1)
 
-## Writes a won mission down; returns the scrap it paid.
-func finished(i: int, level: int, got: Array, score: int, found: int) -> int:
+## Writes a won mission down; returns the XP it paid. more = 1.25 with the Salvager.
+func finished(i: int, level: int, got: Array, score: int, found: int, more: float = 1.0) -> int:
 	var was := stars(i)
 	var bits := int(data.stars.get(str(i), 0))
 	for k in 3:
 		if got[k]:
 			bits |= 1 << k
 	data.stars[str(i)] = bits
-	var pay := int((found + 60 + i * 12) * [0.8, 1.0, 1.4][level]) + 40 * (stars(i) - was)
+	if level == 2 and got[1]:
+		data.clean = int(data.clean) + 1
+	var pay := int(((found + 50 + i * 4) * [0.8, 1.0, 1.4][level] + 30 * (stars(i) - was)) * more)
 	data.earned = int(data.earned) + pay
 	data.best = maxi(int(data.best), score)
 	save()
 	return pay
 
-## A lost mission or a Survival run still pays for the scrap you shot loose.
+## A lost mission, a Survival run or an online battle still pays for what you shot loose.
 func earn(found: int, score: int, wave: int = 0) -> int:
 	data.earned = int(data.earned) + found
 	data.best = maxi(int(data.best), score)
@@ -180,18 +263,20 @@ func earn(found: int, score: int, wave: int = 0) -> int:
 # ---------- cloud (scripts/common/cloud_save.gd) ----------
 
 static func score(d: Dictionary) -> int:
-	return _num(d, "earned")
+	return _num(d, "earned") + _num(d, "net_kills")
 
 static func merge(a: Dictionary, b: Dictionary) -> Dictionary:
 	var x := clean(a)
 	var y := clean(b)
-	for k in ["earned", "best", "wave", "kills"]:
+	for k in COUNTS:
 		x[k] = maxi(int(x[k]), int(y[k]))
 	for k in y.paid:
 		x.paid[k] = y.paid[k]
 	for k in y.stars:
 		x.stars[k] = int(x.stars.get(k, 0)) | int(y.stars[k])
+	for k in y.badges:
+		x.badges[k] = maxi(int(x.badges.get(k, 0)), int(y.badges[k]))
 	if a.is_empty():
-		for k in ["arm_r", "arm_l", "paint", "level"]:
+		for k in ["arm_r", "arm_l", "paint", "mod", "level"]:
 			x[k] = y[k]
 	return x

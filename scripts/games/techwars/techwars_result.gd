@@ -1,6 +1,7 @@
 extends Control
 
-## TechWars: the end of a fight. Three stars and what each was for, the points, the scrap; one green button.
+## TechWars: the end of a fight. Three stars and what each was for, the points, the XP, a feat that is done; one green button.
+## Online: the order of the pilots; only the host has the green button.
 
 const Data = preload("res://scripts/games/techwars/techwars_data.gd")
 const Carousel = preload("res://scripts/games/techwars/techwars_carousel.gd")
@@ -19,7 +20,7 @@ var total := 0
 var note := ""
 var shown := 0.0
 var again: Button
-var garage: Button
+var shop: Button
 var home_btn: Button
 
 func _init() -> void:
@@ -39,7 +40,7 @@ func _ready() -> void:
 		again.add_theme_color_override(k, INK)
 	again.pressed.connect(game.on_next)
 	add_child(again)
-	garage = _word(game.on_garage)
+	shop = _word(game.on_shop)
 	home_btn = _word(game.on_home)
 	resized.connect(_place)
 
@@ -56,16 +57,56 @@ func _word(cb: Callable) -> Button:
 	add_child(b)
 	return b
 
-func open(e, mission: int, got: Array, was: int, pay: int, best: bool) -> void:
+## What the new feats have brought, or "".
+func _brought(feats: Array) -> String:
+	var got := []
+	for id in feats:
+		var g: PackedStringArray = str(Data.feat(id).gives).split(":")
+		for l in [Data.WEAPONS, Data.UPGRADES, Data.MODULES, Data.PAINTS]:
+			for x in l:
+				if x.id == g[1]:
+					got.append(tr(x.name))
+	return tr("Feat done! New in the Shop: %s") % ", ".join(PackedStringArray(got)) if not got.is_empty() else ""
+
+## A guest before the host has begun.
+func wait_for_host() -> void:
+	_battle_card(tr("Online battle").to_upper(), AMBER, tr("Waiting for the host…"), false)
+
+func _battle_card(p_head: String, col: Color, p_note: String, host: bool) -> void:
 	lines.clear()
 	stars.clear()
+	head = p_head
+	head_col = col
+	note = p_note
+	total = -1
+	again.visible = host
+	again.text = tr("NEXT BATTLE")
+	shop.text = tr("Shop").to_upper()
+	shop.set_meta("dot", game.progress.can_afford_any())
+	home_btn.text = "🏠 " + tr("Home")
+	shown = 0.0
+	visible = true
+	_place()
+
+func open_battle(e, name_of: Callable, me: int, pay: int, feats: Array, host: bool) -> void:
+	var place: int = e.ranking().find(me) + 1
+	var said := _brought(feats)
+	_battle_card(tr("VICTORY") if e.won else tr("PLACE %d") % place, Color("55f09a") if e.won else AMBER, said if said != "" else ("" if host else tr("Waiting for the host…")), host)
+	for s in e.ranking():
+		lines.append([name_of.call(s), "%d / %d" % [e.kills_of(s), e.downs_of(s)]])
+	lines.append([tr("XP"), "+%d" % pay])
+
+func open(e, mission: int, got: Array, was: int, pay: int, best: bool, feats: Array = []) -> void:
+	lines.clear()
+	stars.clear()
+	again.visible = true
 	if mission >= 0:
 		var type := str(e.spec.type)
 		var third := tr("In %d s") % int(e.spec.par) if int(e.spec.par) > 0 else tr("Beacon over half")
 		if type == "hold":
 			third = tr("Beacon over half")
 		stars = [[got[0], tr("Mission won")], [got[1], tr("Armor over half")], [got[2], third]]
-		head = tr("MISSION WON") if e.won else (tr("BEACON LOST") if e.why == "beacon" else tr("SUIT DOWN"))
+		head = tr("MISSION WON") if e.won else (tr("BEACON LOST") if e.why == "beacon" else tr("TOO LATE") if e.why == "late" else tr("SUIT DOWN"))
 	else:
 		head = tr("WAVE %d") % maxi(1, e.wave + 1)
 		lines.append([tr("Best wave"), str(int(game.progress.data.wave))])
@@ -74,18 +115,20 @@ func open(e, mission: int, got: Array, was: int, pay: int, best: bool) -> void:
 	lines.append([tr("Parts shot off"), str(e.parts_off)])
 	if e.fired > 0:
 		lines.append([tr("Hits"), "%d%%" % int(round(100.0 * mini(e.hits, e.fired) / e.fired))])
-	lines.append([tr("Scrap"), "+%d" % pay])
+	lines.append([tr("XP"), "+%d" % pay])
 	total = e.score
 	note = tr("New best!") if best else ""
 	if note == "" and not e.won and mission >= 0:
-		note = tr("Hold the ground near the Beacon.") if e.why == "beacon" else tr("Scrap buys armor in the Garage.")
+		note = tr("Hold the ground near the Beacon.") if e.why == "beacon" else tr("Run past them: only the lights count.") if e.why == "late" else tr("XP buys armor in the Shop.")
 	if note == "" and mission >= 0 and e.won and was == 0 and mission + 1 < Data.MISSIONS.size() and int(Data.MISSIONS[mission + 1].z) != int(e.spec.z):
 		note = tr("New place open: %s") % tr(Data.ZONES[int(Data.MISSIONS[mission + 1].z)].name)
 	if mission == Data.MISSIONS.size() - 1 and e.won:
 		note = tr("The Foundry is silent. The world is ours again.")
+	if not feats.is_empty():
+		note = _brought(feats)
 	again.text = tr("NEXT MISSION") if e.won and mission + 1 < Data.MISSIONS.size() and mission >= 0 else tr("TRY AGAIN") if not e.won and mission >= 0 else tr("PLAY AGAIN")
-	garage.text = tr("Garage").to_upper()
-	garage.set_meta("dot", game.progress.can_afford_any())
+	shop.text = tr("Shop").to_upper()
+	shop.set_meta("dot", game.progress.can_afford_any())
 	home_btn.text = "🏠 " + tr("Home")
 	shown = 0.0
 	visible = true
@@ -110,8 +153,8 @@ func _place() -> void:
 	var c := _col()
 	again.size = Vector2(c.size.x, 92)
 	again.position = Vector2(c.position.x, c.end.y - 92 - 66)
-	garage.size = Vector2(c.size.x * 0.5, 66)
-	garage.position = Vector2(c.position.x, c.end.y - 62)
+	shop.size = Vector2(c.size.x * 0.5, 66)
+	shop.position = Vector2(c.position.x, c.end.y - 62)
 	home_btn.size = Vector2(c.size.x * 0.5, 66)
 	home_btn.position = Vector2(c.position.x + c.size.x * 0.5, c.end.y - 62)
 	queue_redraw()
@@ -146,7 +189,10 @@ func _draw() -> void:
 			draw_string(f, Vector2(c.position.x + c.size.x * i / 3.0 + 4.0, y + r * 2.0 + 32.0), stars[i][1], HORIZONTAL_ALIGNMENT_CENTER, c.size.x / 3.0 - 8.0, _fit(f, stars[i][1], 19, c.size.x / 3.0 - 10.0), Color(BONE, 0.9 if stars[i][0] else 0.5))
 		y += r * 2.0 + 40.0
 	y += 52.0
-	draw_string(f, Vector2(c.position.x, y), "%d" % int(total * smoothstep(0.2, 1.4, shown)), HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 54, BONE)
+	if total < 0:                                      # online: what the two numbers of a pilot are
+		draw_string(f, Vector2(c.position.x, y), tr("Take-downs / times down") if lines.size() > 1 else "", HORIZONTAL_ALIGNMENT_CENTER, c.size.x, _fit(f, tr("Take-downs / times down"), 24, c.size.x), Color(BONE, 0.7))
+	else:
+		draw_string(f, Vector2(c.position.x, y), "%d" % int(total * smoothstep(0.2, 1.4, shown)), HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 54, BONE)
 	if note != "":
 		y += 28.0
 		draw_string(f, Vector2(c.position.x, y), note, HORIZONTAL_ALIGNMENT_CENTER, c.size.x, _fit(f, note, 22, c.size.x), AMBER)
@@ -163,6 +209,6 @@ func _draw() -> void:
 		draw_string(f, Vector2(c.position.x + 20, y), tells[i][0], HORIZONTAL_ALIGNMENT_LEFT, c.size.x * 0.7, _fit(f, tells[i][0], ls, c.size.x * 0.68), Color(BONE, on * 0.85))
 		draw_string(f, Vector2(c.position.x + c.size.x * 0.6 - 20, y), tells[i][1], HORIZONTAL_ALIGNMENT_RIGHT, c.size.x * 0.4, ls, Color(AMBER if last else BONE, on))
 		y += row
-	if garage.get_meta("dot", false):
-		var w := f.get_string_size(garage.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-		draw_circle(garage.position + Vector2(garage.size.x * 0.5 + w * 0.5 + 12.0, 20.0), 6.5, AMBER)
+	if shop.get_meta("dot", false):
+		var w := f.get_string_size(shop.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+		draw_circle(shop.position + Vector2(shop.size.x * 0.5 + w * 0.5 + 12.0, 20.0), 6.5, AMBER)
