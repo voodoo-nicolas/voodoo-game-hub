@@ -488,6 +488,7 @@ const STRINGS := {
 		"Kept a beat for five minutes. Lost it. Found a worse one.": "Mantuve el ritmo cinco minutos. Lo perdí. Encontré uno peor.",
 		"Kicked the water. The water forgave me.": "Pateé el agua. El agua me perdonó.",
 		"Kiln": "Horno",
+		"Knife": "Cuchillo",
 		"Lately": "Últimamente",
 		"Launch the glider.": "Lanzar el planeador.",
 		"Launch the submarine.": "Lanzar el submarino.",

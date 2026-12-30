@@ -3,7 +3,7 @@ extends SceneTree
 ## Dec-2026 audit pictures of Beached 2: plays the opening story step by step in a real window and saves,
 ## for every step, one picture of the goal marker ("<nn>_<step>_a") and one of her doing it ("..._b").
 ##   godot --path . --resolution 1280x720 --rendering-method forward_plus --audio-driver Dummy \
-##       --script res://tools/shot_beached2_audit.gd -- <out_dir> [story|panels|scenery]
+##       --script res://tools/shot_beached2_audit.gd -- <out_dir> [story|panels|scenery|quick]   (quick = the story without pictures, also --headless)  [luck seed]
 ## Run it on a throwaway user folder (APPDATA=<temp dir>): it starts a new island and so DELETES
 ## user://beached2_save.json (STANDARDS 20.2).
 
@@ -20,6 +20,8 @@ func _initialize() -> void:
 	_run()
 
 func _shot(name: String) -> void:
+	if mode == "quick":
+		return
 	for i in 4:
 		await process_frame
 	root.get_texture().get_image().save_png(out_dir.path_join(name + ".png"))
@@ -64,13 +66,13 @@ func _step(kind: String, target: String, shots := true) -> void:
 	else:
 		game._try(kind, target)
 	if e.queue.is_empty() and e.sleep.is_empty():
-		print("NOT QUEUED ", tag)
+		print("NOT QUEUED ", tag, ": ", e.action_block(kind, target), " | carries ", e.slots)
 		return
 	await _wait(3)
 	var spot: Vector2 = game._stand_spot(kind, target) if kind != "sleep" else game._bed_spot(target)
 	if c.position.distance_to(spot) > 160.0:      # a short real walk, not the whole beach
 		c.position = spot + (c.position - spot).normalized() * 150.0
-	if shots:
+	if shots and mode != "quick":
 		var tries := 0      # until she is there and working (the job's clock waits while she walks)
 		while tries < 500 and (c.position.distance_to(spot) > 4.0 or c.walking):
 			tries += 1
@@ -120,11 +122,15 @@ func _run() -> void:
 			await _scenery()
 		_:
 			await _story()
+	print("BAG ", game.engine.slots.size(), " kinds, ground ", game.engine.ground, " tut ", game.engine.tut_step().get("id", ""), " ", game.engine.slots.map(func(s): return s.id))
 	print("DONE")
 	quit()
 
 func _story() -> void:
 	var e = game.engine
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 2:      # the same finds every time
+		e.rng.seed = int(args[2])
 	await _shot("01_start")
 	e.tut_event("walk")
 	e.tut_event("ab")

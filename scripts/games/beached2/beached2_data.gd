@@ -54,6 +54,27 @@ static func recipe_for(out_id: String) -> Dictionary:
 static func debris_loot(id: String) -> Array:
 	return json("recipes").get("debris_loot", {}).get(id, [])
 
+static var _opening_items := {}
+## Every item the opening's steps (TUT) ask for or make: {id: true}, read from their recipes and their "have:" /
+## "got:" lines. Until the opening is over these always fit in the bag (engine.has_room).
+static func opening_items() -> Dictionary:
+	if _opening_items.is_empty():
+		for st in TUT:
+			for r in st.get("reqs", []):
+				var key := str(r[0])
+				if key.begins_with("have:") or key.begins_with("got:"):
+					_opening_items[key.get_slice(":", 1)] = true
+			for rid in st.get("crafts", []):
+				var rc := recipe(str(rid))
+				for pair in rc.get("in", []):
+					_opening_items[str(pair[0])] = true
+				for k in ["tool", "needs"]:
+					if str(rc.get(k, "")) != "":
+						_opening_items[str(rc[k])] = true
+				if str(rc.get("out_type", "")) == "item":
+					_opening_items[str(rc.out)] = true
+	return _opening_items
+
 static func quests() -> Array:
 	return json("tutorial_quests").get("quests", [])
 
