@@ -23,6 +23,8 @@ const Hud = preload("res://scripts/games/techwars/techwars_hud.gd")
 const Result = preload("res://scripts/games/techwars/techwars_result.gd")
 const Progress = preload("res://scripts/games/techwars/techwars_progress.gd")
 const Carousel = preload("res://scripts/games/techwars/techwars_carousel.gd")
+const Story = preload("res://scripts/games/techwars/techwars_story.gd")
+const StoryCard = preload("res://scripts/games/techwars/techwars_story_card.gd")
 const Sound = preload("res://scripts/games/techwars/techwars_sound.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -72,6 +74,7 @@ var view: SubViewport
 var box: SubViewportContainer
 var hud
 var result
+var story                        # the card a chapter is told on
 var pad = null
 var phase := ""                  # "" menus / load / fight / end
 var mission := 0                 # -1 = Survival, -2 = an online battle
@@ -153,10 +156,8 @@ func _build_ui() -> void:
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	box = SubViewportContainer.new()
-	box.stretch = true
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	view = SubViewport.new()
 	view.own_world_3d = true
 	view.handle_input_locally = false
@@ -177,6 +178,8 @@ func _build_ui() -> void:
 	result.visible = false
 	add_child(result)
 	result.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	story = StoryCard.new()
+	story.game = self
 	resized.connect(_fit_view)
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -226,6 +229,8 @@ func _build_ui() -> void:
 	add_child(home)
 	if info:
 		add_child(info)
+	add_child(story)                               # over the menus too: chapters can be read again from the Campaign screen
+	story.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if Engine.has_meta("techwars_open"):            # from the end of a fight straight to the Shop
 		var to := str(Engine.get_meta("techwars_open"))
 		Engine.remove_meta("techwars_open")
@@ -321,9 +326,16 @@ func quality() -> int:
 
 func _fit_view() -> void:
 	var q := quality()
-	var win := Vector2(DisplayServer.window_get_size())
+	# the picture in real dots of the screen (weak chips: of the smaller canvas), laid over the canvas by scaling the box
+	var px := Vector2(DisplayServer.window_get_size()) if q > 0 else size
+	if px.x < 64.0 or px.y < 64.0 or size.x < 64.0:
+		return
+	px = Vector2(px.y * size.x / size.y, px.y)      # the shape of the canvas, whatever the window's edges are
+	view.size = Vector2i(px.round())
+	box.scale = size / Vector2(view.size)
+	world.spot_k = box.scale
 	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	view.scaling_3d_scale = World.fine(win, q)
+	view.scaling_3d_scale = World.fine(Vector2(view.size), q)
 	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q > 0 else Viewport.SCREEN_SPACE_AA_DISABLED
 	var gpu := RenderingServer.get_video_adapter_name()
 	# MSAA loses the Vulkan device on older Adreno drivers (see mini_golf_3d_game.gd)
@@ -336,7 +348,20 @@ func start_mission(i: int = -2) -> void:
 	mission = clampi(progress.next_mission() if i == -2 else i, 0, Data.MISSIONS.size() - 1)
 	SaveUtil.delete(SAVE_PATH)
 	_check = null
+	if not prefs.taught.has("story"):                 # the prologue, once
+		prefs.taught["story"] = true
+		save_prefs()
+		phase = "story"
+		result.visible = false
+		box.visible = false
+		story.open(0, 0, _begin.bind(null))
+		return
 	_begin(null)
+
+## The chapters so far, from the Campaign screen: opens at the newest.
+func read_story() -> void:
+	var n: int = Story.open_count(progress)
+	story.open(n - 1, n, Callable())
 
 func start_survival(z: int) -> void:
 	mission = -1
@@ -356,6 +381,7 @@ func _begin(saved) -> void:
 	load_zone = int(Data.MISSIONS[mission].z) if mission >= 0 else zone
 	_waves = Sound.ALL.duplicate()
 	phase = "load"
+	_untold = 0
 	engine = null
 	result.visible = false
 	box.visible = false
@@ -376,6 +402,7 @@ func _load() -> void:
 		mission = e.mission
 		zone = e.zone
 		_fit_view()
+		world.green = maxf(0.08, Story.green(progress, e.zone)) if mission != NET else 0.4
 		world.build(e, skin, quality(), Data.paint(str(progress.data.paint)))
 		load_k = 0.05
 		return
@@ -765,7 +792,7 @@ const ORDERS := {
 	"hold": ["A Beacon is coming down. Keep it standing.", "We are dropping a Beacon. Guard it, pilot."],
 	"cores": ["They are bringing in Reactors. Blow them all up.", "Reactors on the scanner. Break every one."],
 	"run": ["Touch the lights, and hurry: the clock is running.", "We need those lights now. Run, pilot!"],
-	"go": ["Long way to the next post. Follow the lights.", "Move out. The lights show you the way."],
+	"go": ["The wind brought seeds here. Follow the pink light and gather the blooms.", "Blooms ahead. Get to them before the fire does.", "Mara here. The scanner is all pink. Go and get them, pilot."],
 	"hunt": ["Something big is hunting you. Hunt it back.", "One strong signal, close. Bring it down."],
 	"boss": ["There it is. This is what you came for."],
 }
@@ -847,12 +874,12 @@ func _finish() -> void:
 	var old: Dictionary = e.paid                      # an earlier try of this mission was paid up to here
 	var found: int = maxi(0, e.scrap - int(old.get("scrap", 0)))
 	var fell := {}
-	for k in [["kills", e.kills, "kills"], ["parts", e.parts_off, "off"], ["cars", e.cars_hit, "cars"], ["air", e.air_kills, "air"]]:
+	for k in [["kills", e.kills, "kills"], ["parts", e.parts_off, "off"], ["cars", e.cars_hit, "cars"], ["air", e.air_kills, "air"], ["blooms", e.blooms, "blooms"]]:
 		fell[k[0]] = maxi(0, int(k[1]) - int(old.get(k[2], 0)))
 	if e.won or mission < 0:
 		_check = null
 	elif _check != null:                              # go on from the last objective
-		_check["paid"] = {"scrap": _check.scrap, "kills": _check.kills, "off": _check.off, "cars": _check.cars, "air": _check.air}
+		_check["paid"] = {"scrap": _check.scrap, "kills": _check.kills, "off": _check.off, "cars": _check.cars, "air": _check.air, "blooms": _check.get("blooms", 0)}
 		_check["falls"] = e.falls + 1
 		_check["again"] = true
 		SaveUtil.write(SAVE_PATH, {"v": 1, "fight": _check, "check": _check})
@@ -885,6 +912,8 @@ func _finish() -> void:
 	if not e.won:
 		SoundLib.play(self, "jingles/lose_failed", -7.0, "results")
 	result.open(e, mission, got, was, pay, e.score > was_best and was_best > 0 or mission < 0 and e.wave + 1 > was_wave and was_wave > 0, _new_feats(had))
+	if mission >= 0 and e.won and was == 0 and Story.after(mission) > 0:
+		_untold = Story.after(mission)
 
 ## The feats this fight has finished.
 func _new_feats(had: Array) -> Array:
@@ -934,8 +963,20 @@ func _report(id: String) -> void:
 		if c.id == id:
 			progress.badge(id, int(c.xp))                 # the XP it promises is good in the Shop too
 
+var _untold := 0                 # the chapter this win has brought: told when the end card is left (badges pop up over the card)
+
+func _tell(then: Callable) -> bool:
+	if _untold <= 0:
+		return false
+	var n := _untold
+	_untold = 0
+	story.open(n, 0, then)
+	return true
+
 ## The green button of the result card.
 func on_next() -> void:
+	if _tell(on_next):
+		return
 	if mission == NET:
 		if tbl != null and tbl.is_host():
 			_net_new((zone + 1) % Data.ZONES.size())          # the table tours the places
@@ -949,10 +990,14 @@ func on_next() -> void:
 		start_mission(mission)
 
 func on_shop() -> void:
+	if _tell(on_shop):
+		return
 	Engine.set_meta("techwars_open", "shop")
 	on_home()
 
 func on_home() -> void:
+	if _tell(on_home):
+		return
 	phase = ""
 	home.go_home()
 
@@ -1216,6 +1261,7 @@ func _music(what: String, style: String, index: int = 0, fade: float = 1.5) -> v
 # ================================================================ for screenshots and reviews ("call:review_...")
 
 func review_play(i: int = 0) -> void:
+	prefs.taught["story"] = true
 	home.play_now(start_mission.bind(i))
 
 var demo := false                # the game plays itself (pictures, speed)
@@ -1232,6 +1278,13 @@ func review_speed() -> void:
 	var n := Engine.get_process_frames() - _demo_n
 	print("TIME %.1f frames a second, picture %s at %.2f, robots %d" % [n * 1000.0 / maxf(1.0, Time.get_ticks_msec() - _demo_t), view.size, view.scaling_3d_scale, engine.alive()])
 	review_demo(demo)
+
+## Sharper pictures on trial: how fine, smoothed edges (0..3), 1 = FSR.
+func review_sharp(px: float, msaa: int, mode: int) -> void:
+	view.scaling_3d_mode = mode as Viewport.Scaling3DMode
+	view.scaling_3d_scale = clampf(sqrt(px / maxf(1.0, float(view.size.x * view.size.y))), 0.4, 1.0)
+	view.msaa_3d = msaa as Viewport.MSAA
+	review_demo(true)
 
 func review_pad() -> void:
 	show_pad = true
@@ -1330,6 +1383,14 @@ func review_net_end() -> void:
 	engine.over = true
 	engine.won = true
 	_finish()
+
+## Chapter n, all its lines out.
+func review_story(n: int) -> void:
+	story.open(n, 0, Callable())
+	story.t = 9.0
+
+func review_story_on() -> void:
+	story._on()
 
 func review_screen(id: String) -> void:
 	home.go_screen(id)

@@ -27,6 +27,7 @@ var goals: Array = []            # the objectives, one after the other (Data.goa
 var stage := 0                   # which one it is now
 var spec: Dictionary = {}        # that one: type, waves, points...
 var par := 0                     # seconds for the time star, 0 = the star is for the Beacon
+var blooms := 0                  # Rustblooms gathered on the walks
 var beacon_low := false          # a Beacon was half gone when its time was up
 var falls := 0                   # how often this mission went on from a checkpoint
 var paid := {}                   # what an earlier try of this mission has been paid for already (XP, counters)
@@ -208,7 +209,7 @@ func to_dict() -> Dictionary:
 	var lights := []
 	for p in points:
 		lights.append([p.x, p.z])
-	return {"v": 2, "stage": stage, "lights": lights, "low": beacon_low, "falls": falls, "paid": paid.duplicate(), "walked": walked, "mission": mission, "zone": zone, "level": level, "seed": seed_used, "arms": [arms[0].id, arms[1].id], "kit": kit, "pos": [pos.x, pos.y, pos.z], "yaw": yaw, "pitch": pitch,
+	return {"v": 2, "stage": stage, "lights": lights, "low": beacon_low, "falls": falls, "paid": paid.duplicate(), "walked": walked, "blooms": blooms, "mission": mission, "zone": zone, "level": level, "seed": seed_used, "arms": [arms[0].id, arms[1].id], "kit": kit, "pos": [pos.x, pos.y, pos.z], "yaw": yaw, "pitch": pitch,
 		"hp": hp, "shield": shield, "energy": energy, "heat": heat, "t": t, "wave": wave, "wave_wait": wave_wait, "hold": hold_t, "score": score, "kills": kills, "off": parts_off, "hits": hits, "fired": fired,
 		"scrap": scrap, "in": damage_in, "cars": cars_hit, "air": air_kills, "point": point_i, "wind": saved_once, "robots": list}
 
@@ -232,6 +233,7 @@ func from_dict(d: Dictionary) -> bool:
 	falls = int(d.get("falls", 0))
 	paid = d.get("paid", {})
 	walked = float(d.get("walked", 0.0))
+	blooms = int(d.get("blooms", 0))
 	pos = Vector3(d.pos[0], d.pos[1], d.pos[2])
 	yaw = d.yaw
 	pitch = d.pitch
@@ -1266,7 +1268,8 @@ func _mission(dt: float) -> void:
 					wave = 0
 					_send(spec.waves[0])
 			if hp > 0.0 and Vector2(points[point_i].x - pos.x, points[point_i].z - pos.z).length() < 5.0:
-				_ev.append({"e": "point", "n": point_i + 1, "of": points.size(), "p": points[point_i]})
+				_ev.append({"e": "point", "n": point_i + 1, "of": points.size(), "p": points[point_i], "bloom": spec.type == "go"})
+				blooms += 1 if spec.type == "go" else 0
 				score += 100
 				scrap += 5
 				if point_i + 1 >= points.size():

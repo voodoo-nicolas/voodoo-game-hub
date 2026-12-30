@@ -5,7 +5,7 @@ extends RefCounted
 
 const ID := "techwars"
 const TITLE := "Rust Pilot"
-const GOAL := "You are the pilot of a walking suit of armor. Fight through 75 long missions in five ruined places, with a boss on every fifth, and switch off the factory that still builds the machines. Or meet other pilots online."
+const GOAL := "You are the pilot of a walking suit of armor. Fight through 75 long missions in five ruined places, with a boss on every fifth, and bring back the Rustbloom, the last plant on Earth. Or meet other pilots online."
 const HOW := [
 	"Hold the phone sideways. The left thumb walks, the right thumb looks around. You can also aim with the thumb that holds a gun button.",
 	"Each arm carries a weapon. The right arm fires by itself while the cross is on a robot (you can switch that off in Options); the second button fires the left arm.",
@@ -16,9 +16,10 @@ const HOW := [
 	"Robots come apart. Head: the most damage, and it shoots badly afterwards. Right arm: it cannot shoot. Legs: it limps. A Warden's shield plate has to come off first, unless you get round it.",
 	"The biggest robots carry a reactor on their back. Break it and they stand still for a moment.",
 	"Red line: a beam is aimed at you. When DASH! appears, dash to the side. Wave on the ground: jump over it.",
-	"Every mission is a chain of objectives: destroy every wave, keep the Beacon standing until the time is up, blow up the Reactors, follow the lights on foot, touch them before the time is up, or bring down one big machine.",
+	"Every mission is a chain of objectives: destroy every wave, keep the Beacon standing until the time is up, blow up the Reactors, gather Rustblooms on a long walk, touch the lights before the time is up, or bring down one big machine.",
 	"Each objective you finish mends a third of your armor and is a checkpoint: if your suit goes down, you go on from there with whole armor.",
 	"Every mission has three stars: win it, end with more than half your armor without going down on the way, and be quick (or keep the Beacon over half).",
+	"The Rustbloom eats rust and leaves clean soil. The more missions you win in a place, the more of it grows there. After every boss the story goes on; you can read it again with Story on the Campaign screen.",
 	"Survival has no end: each wave is stronger than the last. It takes place anywhere you have already won. You find it on the Campaign screen.",
 	"Everything you destroy pays XP. In the Shop, XP buys weapons, armor, modules and paint. You also keep the XP of a lost mission.",
 	"Some things are never sold: a feat brings them, like shooting off 150 robot parts or winning an online battle. The Shop shows each feat and how far you are.",

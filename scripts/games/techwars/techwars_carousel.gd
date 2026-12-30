@@ -326,6 +326,7 @@ class Menu extends Base:
 	var play_sub: Label
 	var shop_btn: Button
 	var survival_btn: Button
+	var story_btn: Button
 	var online_btn: Button
 	var join_btn: Button
 	var even_btns: Array = []
@@ -412,6 +413,9 @@ class Menu extends Base:
 		survival_btn = _word(kit.tr("Survival"), kit.go_screen.bind("survival"), "primary")
 		survival_btn.name = "Survival"
 		camp.add_child(survival_btn)
+		story_btn = _word(kit.tr("Story"), Callable(g, "read_story"), "primary")
+		story_btn.name = "Story"
+		camp.add_child(story_btn)
 		stars_lbl = _corner_words(camp)
 
 		var gar := _stepper("shop", kit.tr("Shop").to_upper(), _step_shop, "BUY", _shop_action)
@@ -907,9 +911,7 @@ class Menu extends Base:
 		fit(join_btn, 34, cw - 20.0)
 		var arrow: Control = steps.campaign[0]
 		var gap_w: float = steps.campaign[1].position.x - arrow.position.x - 110.0
-		survival_btn.size = Vector2(minf(gap_w, 300.0), 76)
-		survival_btn.position = Vector2(arrow.position.x + 110.0 + (gap_w - survival_btn.size.x) * 0.5, arrow.position.y + 17.0)
-		fit(survival_btn, 34, survival_btn.size.x - 20.0)
+		_row([story_btn, survival_btn], arrow.position.x + 110.0, arrow.position.y + 17.0, gap_w, 76, 34)
 		path.position = Vector2(s.x * 0.01, s.y * 0.17) if wide else Vector2(8.0, s.y * 0.13)
 		path.size = Vector2(x - s.x * 0.03, s.y * 0.68) if wide else Vector2(s.x - 16.0, s.y * 0.34)
 		stars_lbl.size = Vector2(290, 44)

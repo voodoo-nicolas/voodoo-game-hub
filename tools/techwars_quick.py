@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import hub
 
 root = Path(tempfile.mkdtemp(prefix="tw_quick_"))
-for f in ["scripts/common/save_util.gd", "tools/test_techwars.gd"] + [f"scripts/games/techwars/techwars_{n}.gd" for n in ("data", "map", "engine", "progress", "battle")]:
+for f in ["scripts/common/save_util.gd", "tools/test_techwars.gd"] + [f"scripts/games/techwars/techwars_{n}.gd" for n in ("data", "map", "engine", "progress", "battle", "story")]:
     (root / f).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(hub.ROOT / f, root / f)
 (root / "project.godot").write_text('config_version=5\n[application]\nconfig/name="tw_quick"\n', encoding="utf-8")

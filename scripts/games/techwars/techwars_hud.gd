@@ -326,7 +326,7 @@ func _foes(e, k: float) -> void:
 			draw_line(Vector2(at.x - w * 0.5, y), Vector2(at.x + w * 0.5, y), Color(DARK, 0.6 * k), 7 * u)
 			draw_line(Vector2(at.x - w * 0.5, y), Vector2(at.x - w * 0.5 + w * r.hp / r.max, y), Color(RED, 0.95 * k), 4 * u)
 		elif r.kind == "core":
-			text(at + Vector2(-90 * u, -px - 12 * u), "%d m" % int(d), 19, Color(AMBER, 0.9 * k), HORIZONTAL_ALIGNMENT_CENTER, 180 * u)
+			text(Vector2(at.x - 90 * u, maxf(at.y - px - 12 * u, 104 * u)), "%d m" % int(d), 19, Color(AMBER, 0.9 * k), HORIZONTAL_ALIGNMENT_CENTER, 180 * u)
 		if r == e.locked and r != e.aim_robot and e.arms[1].kind == "missile":
 			for i in 4:                                  # the missiles want this one
 				var a0 := i * PI * 0.5
@@ -414,7 +414,7 @@ func _goal(e, k: float) -> void:
 		"survival":
 			line = tr("Wave %d") % maxi(1, e.wave + 1)
 		"go":
-			line = tr("Lights: %d / %d") % [e.point_i, e.points.size()]
+			line = tr("Rustblooms: %d / %d") % [e.point_i, e.points.size()]
 		"run":
 			line = tr("Lights: %d / %d") % [e.point_i, e.points.size()] + "   %d:%02d" % [int(ceil(e.hold_t)) / 60, int(ceil(e.hold_t)) % 60]
 		"battle":
@@ -459,19 +459,20 @@ func _light(e, k: float) -> void:
 	var p: Vector3 = e.points[e.point_i] + Vector3(0, 3.0, 0)
 	var d: float = Vector2(p.x - e.pos.x, p.z - e.pos.z).length()
 	var at: Vector2 = game.world.spot(p)
+	var hue: Color = Color("ff9ac6") if e.spec.type == "go" else AMBER
 	if at.x >= 0.0 and at.x <= size.x and at.y >= 0.0 and at.y <= size.y:
 		at.y = maxf(at.y, 150.0 * u)
 		for q in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:      # a diamond
 			var a: Vector2 = at + q * 15.0 * u
-			draw_line(a, at + Vector2(-q.y, q.x) * 15.0 * u, Color(AMBER, k), 3.0 * u)
-		text(at + Vector2(-90 * u, -24 * u), "%d m" % int(d), 21, Color(AMBER, k), HORIZONTAL_ALIGNMENT_CENTER, 180 * u)
+			draw_line(a, at + Vector2(-q.y, q.x) * 15.0 * u, Color(hue, k), 3.0 * u)
+		text(at + Vector2(-90 * u, -24 * u), "%d m" % int(d), 21, Color(hue, k), HORIZONTAL_ALIGNMENT_CENTER, 180 * u)
 		return
 	var to: Vector3 = p - e.pos
 	var a: float = atan2(to.x, -to.z) + e.yaw
 	var dir := Vector2(sin(a), -cos(a))
 	var ring := minf(size.x, size.y) * 0.36
-	_tri(size * 0.5 + dir * ring, dir, 17.0 * u, Color(AMBER, k))
-	text(size * 0.5 + dir * (ring - 34.0 * u) + Vector2(-60 * u, 7 * u), "%d m" % int(d), 19, Color(AMBER, k), HORIZONTAL_ALIGNMENT_CENTER, 120 * u)
+	_tri(size * 0.5 + dir * ring, dir, 17.0 * u, Color(hue, k))
+	text(size * 0.5 + dir * (ring - 34.0 * u) + Vector2(-60 * u, 7 * u), "%d m" % int(d), 19, Color(hue, k), HORIZONTAL_ALIGNMENT_CENTER, 120 * u)
 
 ## Where a hit came from: a red wedge on a ring round the cross.
 func _from(e) -> void:

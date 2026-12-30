@@ -6,6 +6,8 @@ extends SceneTree
 ## view (from the cockpit) · walk (3 s of a fight) · fight (robots near) · up (over the field) · boom · lance · speed
 
 var out := ""
+var green := 0.25                # how far the Rustbloom has come (step g0 .. g9)
+var bare := false                # no houses, no cars
 var world
 var engine
 var quality := 1
@@ -56,8 +58,14 @@ func _build(arms: Array = ["autocannon", "missiles"], mission: int = -1) -> void
 		await _wait(2)
 	engine = E.new()
 	engine.begin(mission, zone, 1, 11 + zone, arms, {})
+	if bare:
+		engine.map.boxes.clear()
+		for sq in engine.map._in:
+			sq.clear()
+		engine.map.cars.clear()
 	world = W.new()
 	root.add_child(world)
+	world.green = green
 	world.build(engine, skin, quality, W.Data.PAINTS[0])
 	var t := Time.get_ticks_msec()
 	var worst := 0
@@ -104,6 +112,27 @@ func _run(steps: Array) -> void:
 				quality = int(str(s).right(1))
 			"skull":
 				skin = "voodoo"
+			"g0", "g3", "g9":
+				green = int(str(s).right(1)) / 9.0
+			"goal":
+				engine.robots.clear()
+				var way := Vector3(sin(engine.yaw), 0, cos(engine.yaw)) * -9.0
+				engine.spec = {"type": "go", "waves": [{}], "points": 1}
+				engine.points = [engine.pos + way + Vector3(2.0, 0, 0)]
+				engine.point_i = 0
+				await _go(0.5)
+				await _shot("goal")
+				engine.points[0] = engine.pos + way * 0.5
+				await _go(0.3)
+				world.show_events([{"e": "point", "n": 1, "of": 2, "p": engine.points[0], "bloom": true}])
+				for i in 8:
+					world.sync(0.04)
+				await _shot("gathered")
+			"story0", "story1", "story2", "story3", "story":
+				var a := 0 if s == "story" else int(str(s).right(1)) * 4
+				for n in range(a, 16 if s == "story" else a + 4):
+					no = n - 1
+					await _chapter(n)
 			"z0", "z4":
 				zone = int(str(s).right(1))
 			"zone0", "zone1", "zone2", "zone3", "zone4":
@@ -254,3 +283,253 @@ func _run(steps: Array) -> void:
 					await process_frame
 				print("TIME speed q%d: %.1f frames a second, own work %.2f ms a frame, %d draw calls" % [quality, n / 5.0, cpu / 1000.0 / n, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 	quit()
+
+# ================================================================ the pictures of the story (games/techwars/story/)
+
+var _set: Node3D
+
+func _maker():
+	return load("res://scripts/games/techwars/techwars_look.gd").Maker.new()
+
+func _stand(m, real: bool = true) -> void:
+	var n: MeshInstance3D = world._mesh(m.mesh(), world._city, real)
+	n.name = "Set"
+
+func _sky(high: String, middle: String, low: String, stars: float) -> void:
+	var m: ShaderMaterial = world.stage.get_node("Sky").material_override
+	for k in [["high", high], ["middle", middle], ["low", low]]:
+		m.set_shader_parameter(k[0], Color(k[1]))
+	m.set_shader_parameter("stars", stars)
+
+## A fallen machine at p (x, z), its lights out.
+func _wreck(kind: String, p: Vector3, yaw: float) -> void:
+	var r := _place(kind, p, yaw)
+	r.pos.y = 0.0
+	r.state = "dead"
+	r.dead_t = 20.0
+
+func _suit(p: Vector3, yaw: float, arms: float = 0.35):
+	var suit = world.Robot.new()
+	world.stage.add_child(suit)
+	suit.setup("hero", world.look, quality > 1, Color(world.paint.col), Color(world.paint.trim))
+	suit.position = p
+	suit.rotation.y = yaw
+	suit.j.arm_r.rotation.x = arms
+	suit.j.arm_l.rotation.x = arms * 0.6
+	return suit
+
+func _chapter(n: int) -> void:
+	alive = Time.get_ticks_msec()
+	var B = load("res://scripts/games/techwars/techwars_bloom.gd")
+	zone = [0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4, 0][n]
+	bare = n in [11, 15]
+	green = [0.0, 0.1, 0.5, 1.0, 0.2, 0.9, 1.0, 0.0, 0.2, 0.3, 0.0, 0.1, 0.0, 0.0, 0.2, 0.0][n]
+	seed(n + 3)
+	await _build()
+	bare = false
+	engine.robots.clear()
+	engine.yaw = 0.0
+	world.free_cam = true
+	world.hands.visible = false
+	var o: Vector3 = engine.pos
+	var m = _maker()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = n * 17 + 4
+	var dirt: Color = world._dirt()
+	var cam := Vector3(0, 2.0, 6.0)
+	var to := Vector3(0, 1.4, -4.0)
+	var fov := 50.0
+	match n:
+		0:                                             # one flower in a wrecked car
+			world._mesh(world.Build.car(0, world.look), world._city, true).transform = Transform3D(Basis(Vector3.UP, 0.7), o + Vector3(-0.6, 0, -4.0))
+			B.soil(m, o + Vector3(0.6, 0, -2.8), 1.5, rng, dirt)
+			B.flower(m, o + Vector3(0.55, 0.05, -2.7), 2.1, rng)
+			for i in 4:
+				B.tuft(m, o + Vector3(0.5 + rng.randf_range(-0.9, 0.9), 0.05, -2.6 + rng.randf_range(-0.6, 0.6)), 0.5, rng)
+			cam = Vector3(1.6, 1.0, 1.8)
+			to = Vector3(0.1, 1.5, -4.0)
+		1:                                             # the barrel
+			m.paint(Color("3c5a62"), 1.0).tube(o + Vector3(0, 0.62, -2.6), 0.55, 0.55, 1.24, 1, 18, false)
+			for i in 3:
+				m.paint(Color("2a3f46"), 1.0).tube(o + Vector3(0, 0.12 + i * 0.52, -2.6), 0.58, 0.58, 0.08, 1, 18, false)
+			m.paint(Color("20160e"), 11.0).tube(o + Vector3(0, 1.12, -2.6), 0.53, 0.53, 0.1, 1, 18)
+			for i in 5:
+				B.flower(m, o + Vector3(rng.randf_range(-0.28, 0.28), 1.15, -2.6 + rng.randf_range(-0.28, 0.28)), rng.randf_range(0.7, 1.25), rng)
+			for i in 7:
+				world.Build._drum(m, o + Vector3(rng.randf_range(-6, 6), 0, -9.0 + rng.randf_range(-3, 2)), rng)
+			cam = Vector3(1.3, 1.9, 1.1)
+			to = Vector3(0.2, 1.5, -4.0)
+		2:                                             # rows in the school yard, the bus behind
+			for r in 4:
+				B.soil(m, o + Vector3(-3.4 + r * 2.2, 0, -6.0), 1.0, rng, dirt)
+				for c in 3:
+					if r == 3 and c == 2:
+						continue
+					B.soil(m, o + Vector3(-3.4 + r * 2.2, 0, -2.6 - c * 2.4), 0.95, rng, dirt)
+					B.flower(m, o + Vector3(-3.4 + r * 2.2, 0.05, -2.6 - c * 2.4), rng.randf_range(0.8, 1.5), rng)
+			m.paint(Color("d99a12"), 0.0).plate(o + Vector3(1.0, 2.0, -13.0), Vector3(11.0, 2.6, 2.8), 0.2)
+			m.paint(Color("1a1c1e"), 9.0)
+			for i in 6:
+				m.box(o + Vector3(-3.4 + i * 1.7, 2.6, -11.58), Vector3(1.3, 0.9, 0.06))
+			for i in 2:
+				m.paint(Color("141414"), 1.0).tube(o + Vector3(-2.6 + i * 7.0, 0.7, -11.7), 0.7, 0.7, 0.5, 2, 14)
+			cam = Vector3(-2.6, 2.5, 2.8)
+			to = Vector3(0.4, 1.3, -7.0)
+		3:                                             # the last bloom before the road to the sea
+			_suit(o + Vector3(-2.2, 0, -7.0), 0.2)
+			B.patch(m, o + Vector3(1.8, 0, -3.4), 2.6, 12, 1.5, rng, dirt)
+			cam = Vector3(1.4, 1.7, 2.6)
+			to = Vector3(-0.6, 2.4, -9.0)
+		4:                                             # the Red Ace, down
+			_wreck("ace", o + Vector3(-1.2, 0, -7.0), PI + 0.4)
+			B.patch(m, o + Vector3(1.9, 0, -4.2), 1.1, 3, 1.2, rng, dirt)
+			cam = Vector3(1.8, 2.0, 1.4)
+			to = Vector3(-0.2, 0.9, -6.0)
+		5:                                             # the Claw, all pink
+			_wreck("claw", o + Vector3(0, 0, -16.0), PI + 0.5)
+			for i in 9:
+				var a := TAU * i / 9.0
+				B.patch(m, o + Vector3(cos(a) * 6.5, 0, -15.0 + sin(a) * 5.0), 1.9, 7, 1.7, rng, dirt)
+			cam = Vector3(-2.0, 3.0, 2.0)
+			to = Vector3(0.6, 1.8, -14.0)
+		6:                                             # boats with seeds
+			for i in 3:
+				var at := o + Vector3([-3.2, 3.4, 0.4][i], 0.2, [-8.0, -12.0, -20.0][i])
+				m.at = Transform3D(Basis(Vector3.UP, [0.4, -0.3, 0.2][i] + PI), at)
+				m.paint([Color("8a3420"), Color("2f5f78"), Color("b8a88a")][i], 1.0).plate(Vector3(0, 0.6, 0), Vector3(2.8, 1.2, 7.5), 0.3, Vector2(1.25, 1.12))
+				m.paint(Color("d8d0c0"), 3.0).plate(Vector3(0, 2.0, 2.0), Vector3(1.8, 1.8, 2.0), 0.1)
+				m.paint(Color("121416"), 9.0).box(Vector3(0, 2.3, 0.97), Vector3(1.4, 0.7, 0.06))
+				m.paint(Color("4a443e"), 1.0).box(Vector3(0, 4.0, 2.0), Vector3(0.1, 2.6, 0.1))
+				for k in 7:
+					B.flower(m, Vector3(rng.randf_range(-0.9, 0.9), 1.1, rng.randf_range(-3.0, 0.2)), rng.randf_range(0.8, 1.4), rng)
+				m.at = Transform3D.IDENTITY
+			cam = Vector3(1.0, 2.6, 2.6)
+			to = Vector3(-0.4, 1.7, -10.0)
+		7:                                             # the oven of the Smelters
+			_wreck("smelter", o + Vector3(3.4, 0, -12.0), PI - 0.5)
+			m.paint(Color("2c2624"), 7.0).plate(o + Vector3(-3.0, 4.0, -13.0), Vector3(8.0, 8.0, 5.0), 0.4, Vector2(0.86, 0.9))
+			m.paint(Color("ff7a1c"), 2.0).plate(o + Vector3(-3.0, 2.2, -10.42), Vector3(3.4, 2.4, 0.2), 0.1)
+			m.paint(Color("171412"), 1.0)
+			for i in 6:
+				m.box(o + Vector3(-4.4 + i * 0.56, 2.2, -10.25), Vector3(0.12, 2.6, 0.12))
+			for i in 5:
+				B.flower(m, o + Vector3(-1.0 + rng.randf_range(-1.6, 1.6), 0.0, -7.6 + rng.randf_range(-1.0, 1.0)), rng.randf_range(0.7, 1.1), rng)
+			cam = Vector3(-0.6, 2.0, 1.0)
+			to = Vector3(-0.4, 2.6, -10.0)
+		8:                                             # one bloom, and the fire out
+			B.patch(m, o + Vector3(0.9, 0, -3.0), 1.0, 2, 2.0, rng, dirt)
+			_suit(o + Vector3(-2.8, 0, -9.0), 0.1)
+			_sky("060a18", "141a34", "3a2a3c", 1.0)
+			world._ground.set_shader_parameter("pool", 0.0)
+			cam = Vector3(1.1, 0.9, 1.4)
+			to = Vector3(-0.4, 2.7, -8.0)
+		9:                                             # the road north
+			_suit(o + Vector3(0.9, 0, -8.0), 0.0)
+			for i in 5:
+				B.flower(m, o + Vector3(-2.2 + rng.randf_range(-0.9, 0.9), 0.0, -3.4 + rng.randf_range(-0.7, 0.7)), rng.randf_range(0.5, 1.0), rng)
+			cam = Vector3(-1.2, 1.9, 1.6)
+			to = Vector3(0.0, 3.0, -12.0)
+		10:                                            # the second Ace, half under snow
+			_wreck("ace", o + Vector3(0.6, 0, -6.6), PI - 0.6)
+			m.paint(Color("e6eef4"), 6.0).rock(o + Vector3(1.4, 0, -7.4), Vector3(6.5, 1.3, 4.5), rng, 0.08, 10, 5)
+			B.flower(m, o + Vector3(-1.5, 0.0, -3.4), 1.35, rng)
+			m.at = Transform3D(Basis.from_euler(Vector3(0.10, 0.5, 0.0)), o + Vector3(-0.6, 0.12, -3.0))
+			m.paint(Color("e8dcc0"), 3.0).box(Vector3.ZERO, Vector3(0.9, 0.03, 0.62))
+			m.at = Transform3D.IDENTITY
+			cam = Vector3(-0.8, 1.7, 0.6)
+			to = Vector3(0.1, 0.8, -5.0)
+		11:                                            # the seed vault
+			m.paint(Color("8fa6b6"), 7.0).box(o + Vector3(0, -0.02, -14), Vector3(9.0, 0.1, 34.0))
+			m.paint(Color("56707f"), 7.0).box(o + Vector3(0, 7.0, -14), Vector3(9.6, 0.4, 34.0))
+			for s in [-1, 1]:
+				m.paint(Color("3e5564"), 7.0).box(o + Vector3(s * 4.6, 3.5, -14), Vector3(0.4, 7.2, 34.0))
+				for i in 9:
+					for k in 4:
+						var p := o + Vector3(s * 3.9, 0.9 + k * 1.5, 0.5 - i * 3.0)
+						m.paint(Color("2a343c"), 1.0).box(p - Vector3(0, 0.5, 0), Vector3(1.2, 0.12, 2.8))
+						for q in 4:
+							m.paint([Color("ffc860"), Color("8fd8ff"), Color("a8e070"), Color("ffd8a0")][rng.randi() % 4].darkened(0.62), 2.0).tube(p + Vector3(-s * 0.1, 0, -1.0 + q * 0.66), 0.21, 0.21, 0.62, 1, 8)
+							m.paint(Color("6c7a84"), 1.0).tube(p + Vector3(-s * 0.1, 0.36, -1.0 + q * 0.66), 0.23, 0.23, 0.10, 1, 8)
+			m.paint(Color("5f7c8c"), 7.0).box(o + Vector3(0, 3.5, -30.6), Vector3(9.6, 7.4, 0.4))
+			_suit(o + Vector3(0.7, 0, -14.0), 0.0)
+			cam = Vector3(-0.6, 2.4, 1.6)
+			to = Vector3(0.1, 2.9, -10.0)
+			fov = 62.0
+		12:                                            # the door of the Foundry
+			m.paint(Color("2a3040"), 7.0).box(o + Vector3(0, 12, -34), Vector3(60, 24, 3))
+			m.paint(Color("3a4256"), 7.0).plate(o + Vector3(0, 8, -32), Vector3(20, 16, 2), 0.5)
+			m.paint(Color("141820"), 1.0).box(o + Vector3(0, 8, -30.9), Vector3(0.3, 16, 0.3))
+			for s in [-1, 1]:
+				m.paint(Color("38e0f0"), 2.0).box(o + Vector3(s * 10.8, 8, -30.9), Vector3(0.35, 16, 0.3))
+				m.paint(Color("d99a12"), 1.0).box(o + Vector3(s * 5.0, 1.2, -30.85), Vector3(8.6, 0.7, 0.2))
+			m.paint(Color("ff5a30"), 2.0).box(o + Vector3(0, 17.4, -30.6), Vector3(9.0, 0.7, 0.3))
+			_suit(o + Vector3(1.6, 0, -11.0), 0.0)
+			cam = Vector3(-0.8, 1.6, 2.0)
+			to = Vector3(0.4, 6.2, -24.0)
+			fov = 58.0
+		13:                                            # the Bulwark
+			_wreck("bulwark", o + Vector3(0.4, 0, -14.0), PI + 0.35)
+			for i in 6:
+				B.patch(m, o + Vector3(-6.0 + i * 2.3, 0, -8.2 + rng.randf_range(-1.5, 1.0)), 1.1, 4, 1.4, rng, dirt)
+			cam = Vector3(-1.8, 2.8, 1.6)
+			to = Vector3(0.4, 1.6, -13.0)
+		14:                                            # the Foreman asks
+			var f := _place("foreman", o + Vector3(5.6, 0, -21.0), PI + 0.25)
+			f.sees = true
+			_suit(o + Vector3(-1.9, 0, -8.4), -0.35, 0.9)
+			B.patch(m, o + Vector3(-0.2, 0, -10.8), 1.2, 3, 1.7, rng, dirt)
+			cam = Vector3(-3.0, 1.5, 1.2)
+			to = Vector3(0.6, 5.0, -16.0)
+			fov = 58.0
+		15:                                            # Hall Zero
+			var c := o + Vector3(0, 0, -20.0)
+			_sky("5f9fd0", "f2cfa4", "ffe3b4", 0.0)
+			m.paint(Color("33561f"), 11.0).tube(c - Vector3(0, 0.05, 0), 30.0, 30.0, 0.2, 1, 40)
+			for i in 14:                               # ribs of the glass roof
+				var a := TAU * i / 14.0
+				var was := c + Vector3(cos(a), 0, sin(a)) * 27.0
+				for k in range(1, 9):
+					var q := k / 8.0 * PI * 0.5
+					var p := c + Vector3(cos(a) * cos(q) * 27.0, sin(q) * 21.0, sin(a) * cos(q) * 27.0)
+					m.at = Transform3D(Basis(Quaternion(Vector3.UP, (p - was).normalized())), (p + was) * 0.5)
+					m.paint(Color("b8b4a4"), 1.0).box(Vector3.ZERO, Vector3(0.30, p.distance_to(was) + 0.1, 0.30))
+					was = p
+			m.at = Transform3D.IDENTITY
+			for k in [0.18, 0.40, 0.62]:
+				var q: float = k * PI * 0.5
+				for i in 28:
+					var a0 := TAU * i / 28.0
+					var a1 := TAU * (i + 1) / 28.0
+					var p0 := c + Vector3(cos(a0) * cos(q) * 27.0, sin(q) * 21.0, sin(a0) * cos(q) * 27.0)
+					var p1 := c + Vector3(cos(a1) * cos(q) * 27.0, sin(q) * 21.0, sin(a1) * cos(q) * 27.0)
+					m.at = Transform3D(Basis(Quaternion(Vector3.UP, (p1 - p0).normalized())), (p0 + p1) * 0.5)
+					m.paint(Color("b8b4a4"), 1.0).box(Vector3.ZERO, Vector3(0.18, p0.distance_to(p1), 0.18))
+			m.at = Transform3D.IDENTITY
+			B.tree(m, c + Vector3(1.0, 0, -1.0), 15.0, rng, 420)
+			for i in 60:
+				var a := rng.randf() * TAU
+				var d := rng.randf_range(3.0, 17.0)
+				var p := c + Vector3(cos(a) * d, 0.05, sin(a) * d)
+				if i % 3 == 0:
+					B.flower(m, p, rng.randf_range(0.5, 1.2), rng)
+				B.tuft(m, p + Vector3(0.5, 0, 0.2), rng.randf_range(0.5, 0.9), rng)
+			_suit(c + Vector3(-5.2, 0, 7.0), -0.5, 0.1)
+			cam = Vector3(-1.4, 2.0, 2.4)
+			to = Vector3(0.4, 6.4, -20.0)
+			fov = 60.0
+	if not m.idx.is_empty():
+		_stand(m)
+	world.cam.position = o + cam
+	world.cam.look_at(o + to)
+	world.cam.fov = fov
+	for i in 24:
+		world.sync(0.05)
+	if n == 7 or n == 9:
+		for i in 10:
+			world.sync(0.05)
+	for id in world.robots:
+		if world.robots[id].kind in ["ace", "claw", "smelter", "bulwark"]:
+			world.robots[id].mat.set_shader_parameter("power", 0.0)
+	await _shot("chapter")
+	world.free_cam = false
+	world.hands.visible = true

@@ -11,6 +11,7 @@ const Look = preload("res://scripts/games/techwars/techwars_look.gd")
 const Build = preload("res://scripts/games/techwars/techwars_build.gd")
 const Robot = preload("res://scripts/games/techwars/techwars_robot.gd")
 const Fx = preload("res://scripts/games/techwars/techwars_fx.gd")
+const Bloom = preload("res://scripts/games/techwars/techwars_bloom.gd")
 
 const FOV := 66.0
 
@@ -33,6 +34,8 @@ var bob := 0.0
 var kick := [0.0, 0.0]
 var fov_push := 0.0
 var land_dip := 0.0
+var green := 0.0                 # how far the Rustbloom has come here, 0..1: set it before build()
+var _goal: Node3D                # the blooms at the light you walk to
 var free_cam := false            # pictures: the camera stays where it was put
 var t := 0.0
 var _turn := Vector2.ZERO        # how fast the view turns: the arms lag behind
@@ -59,9 +62,9 @@ static func best_quality() -> int:
 		return 0
 	return 1 if OS.has_feature("mobile") or OS.has_feature("pc_low") else 2
 
-## How finely the picture is drawn: weak chips get a third of a million dots, stretched to fit.
+## How finely the picture is drawn: weak chips get a third of a million dots, phones two thirds, stretched to fit. px = the size of the view.
 static func fine(px: Vector2, q: int) -> float:
-	return clampf(sqrt([360000.0, 1000000.0, 2600000.0][q] / maxf(px.x * px.y, 1.0)), 0.4, 1.0)
+	return clampf(sqrt([360000.0, 640000.0, 2600000.0][q] / maxf(px.x * px.y, 1.0)), 0.4, 1.0)
 
 func _init() -> void:
 	add_child(cam)
@@ -90,6 +93,11 @@ func build(e: E, p_skin: String, p_quality: int, p_paint: Dictionary) -> void:
 	_jobs = [_make_noise, _make_light, _make_sky, _make_plan, _make_ground]
 	for k in 6:
 		_jobs.append(_make_blocks.bind(k))
+	for k in 4:
+		_jobs.append(_make_street.bind(k))
+	for k in 3:
+		_jobs.append(_make_green.bind(k))
+	_jobs.append(_make_goal)
 	_jobs.append_array([_make_rim.bind(0), _make_rim.bind(1), _make_far, _make_cars, _make_bits, _make_fx, _make_arms])
 	for k in ["skitter", "grunt", "drone", "lancer", "warden", "brute", "turret", "ace"]:
 		_jobs.append(Robot.meshes.bind(k, bool(look.neon)))
@@ -132,6 +140,9 @@ func _make_light() -> void:
 		env.glow_intensity = 0.75
 		env.glow_bloom = 0.03
 		env.glow_hdr_threshold = 0.95
+		env.adjustment_enabled = true
+		env.adjustment_contrast = 1.07
+		env.adjustment_saturation = 1.12
 	cam.environment = env
 	if _real():
 		var sun := DirectionalLight3D.new()
@@ -194,6 +205,35 @@ func _make_blocks(part: int) -> void:
 				_stacks.append(Vector3(c.x, b.b.y, c.z))
 	if not m.idx.is_empty():
 		_mesh(m.mesh(), _city, true)
+
+func _make_street(part: int) -> void:
+	var m := Look.Maker.new()
+	Build.street(m, engine.map, engine.zone, look, part, quality > 0)
+	if not m.idx.is_empty():
+		var n := _mesh(m.mesh(), _city, true)
+		n.visibility_range_end = 170.0 if quality > 0 else 130.0
+
+func _dirt() -> Color:
+	return Color(look.dirt[0]).lerp(Color(look.dirt[1]), 0.4)
+
+## The Rustbloom where it has come back. A third of the patches at a time.
+func _make_green(part: int) -> void:
+	var list := Bloom.places(engine.map, green)
+	var m := Look.Maker.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77 + part
+	for i in range(part, list.size(), 3):
+		Bloom.patch(m, list[i], rng.randf_range(1.1, 2.1), rng.randi_range(3, 7) if quality > 0 else 3, rng.randf_range(0.7, 1.5), rng, _dirt(), quality > 0)
+	if not m.idx.is_empty():
+		_mesh(m.mesh(), _city)
+
+func _make_goal() -> void:
+	var m := Look.Maker.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	Bloom.patch(m, Vector3.ZERO, 3.0, 13 if quality > 0 else 8, 2.3, rng, _dirt(), quality > 0)
+	_goal = _mesh(m.mesh(), _city)
+	_goal.position.y = -50.0
 
 func _make_rim(k: int) -> void:
 	var m := Look.Maker.new()
@@ -393,6 +433,13 @@ func show_events(list: Array) -> void:
 				fx.sparks(ev.to, 10, Color("ff8060"), 12.0)
 				_pop(ev.from, Color("ff4030"), 4.0)
 			"point":
+				if ev.get("bloom", false):                    # gathered: petals all round you
+					for i in 26 if quality > 0 else 14:
+						var a := randf() * TAU
+						var c := Bloom.PINK.lerp(Bloom.PALE, randf())
+						fx.puff(Fx.GLOW, ev.p + Vector3(cos(a), randf_range(0.3, 2.4), sin(a)) * randf_range(0.5, 2.5), Vector3(cos(a) * 2.6, randf_range(2.0, 5.5), sin(a) * 2.6), randf_range(1.0, 2.2), 0.24, 0.10, c, 1.6, 0.8, 1.2)
+					fx.puff(Fx.GLOW, ev.p + Vector3(0, 2, 0), Vector3.ZERO, 0.6, 2.0, 6.0, Bloom.PINK, 0.0, 0.0, 0.5)
+					continue
 				fx.sparks(ev.p + Vector3(0, 2, 0), 24, Color("ffe08a"), 14.0)
 				fx.puff(Fx.GLOW, ev.p + Vector3(0, 3, 0), Vector3.ZERO, 0.5, 3.0, 9.0, Color("ffd24a"), 0.0, 0.0, 1.4)
 			"wind", "respawn":
@@ -592,10 +639,20 @@ func _flying(dt: float) -> void:
 	if not e.over and e.point_i < e.points.size():        # the light of a run: a column you see over the roofs
 		var o: Vector3 = e.points[e.point_i]
 		var lit := Color("ffd24a") if not look.neon else Color("39ff88")
+		var bloom: bool = e.spec.type == "go"
+		if bloom:
+			lit = Bloom.PINK
+			_goal.position = Vector3(o.x, 0.0, o.z)
+			if randf() < dt * 5.0:                             # pollen
+				fx.puff(Fx.GLOW, o + Vector3(randfn(0, 1.4), randf_range(0.6, 2.0), randfn(0, 1.4)), Vector3(randfn(0, 0.3), 0.8, randfn(0, 0.3)), 2.4, 0.10, 0.04, Bloom.HEART, 0.0, 0.2, 1.2)
+		elif _goal.position.y > -40.0:
+			_goal.position.y = -50.0
 		fx.streak(o, o + Vector3(0, 140, 0), 1.5 + 0.25 * sin(t * 3.0), lit, 0.30)
 		fx.streak(o, o + Vector3(0, 140, 0), 0.45, lit, 0.8)
 		fx.ring(Vector3(o.x, 0.2, o.z), 5.0 + 0.4 * sin(t * 3.0), lit, 1.2)
-		fx.glow(o + Vector3(0, 2.0, 0), 5.0, lit, 0.5)
+		fx.glow(o + Vector3(0, 2.0, 0), 5.0, lit, 0.12 if bloom else 0.5)
+	elif _goal != null:
+		_goal.position.y = -50.0
 	for l in _lances.duplicate():
 		l.t -= dt
 		var k: float = maxf(0.0, l.t / 0.30)
@@ -627,7 +684,9 @@ func _flying(dt: float) -> void:
 			fx.glow(_packs[i].position, 1.9, Color("30ff78"), 0.55)
 
 ## Where a point of the field is on the screen (behind the camera: (-1, -1)).
+var spot_k := Vector2.ONE        # dots of the 3D picture -> the canvas the visor is drawn on
+
 func spot(p: Vector3) -> Vector2:
 	if cam.is_position_behind(p):
 		return Vector2(-1, -1)
-	return cam.unproject_position(p)
+	return cam.unproject_position(p) * spot_k

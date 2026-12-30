@@ -9,7 +9,7 @@ extends RefCounted
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Data = preload("res://scripts/games/techwars/techwars_data.gd")
 const PATH := "user://techwars_progress.json"
-const COUNTS := ["earned", "best", "wave", "kills", "parts", "cars", "air", "clean", "net_wins", "net_kills", "net_games"]
+const COUNTS := ["earned", "best", "wave", "kills", "parts", "cars", "air", "clean", "blooms", "net_wins", "net_kills", "net_games"]
 
 var data := {}
 var mem_only := false           # tests: never write the save file

@@ -21,6 +21,8 @@ before a release. Id, files and save keys stay `techwars`.
 | `techwars_look.gd` | all shaders (own light, no engine shadows on Low) and `Maker` (mesh builder) |
 | `techwars_build.gd` | dresses the map's boxes as houses, containers, tanks, ice; `Plan` paints the ground |
 | `techwars_robot.gd` | robots from parts that come off; kind "hero" = the player's suit; `arm_mesh` = cockpit arms |
+| `techwars_bloom.gd` | the Rustbloom: flower, patch, where patches stand (`places`), the old tree |
+| `techwars_story.gd`, `techwars_story_card.gd` | the 16 chapters, and the screen that tells one |
 | `techwars_fx.gd` | smoke, fire, tracers, rings, sparks in few draw calls |
 | `techwars_hud.gd` | the visor; `Frame` is drawn once per size and only moved |
 | `techwars_sound.gd` | guns, steps, jets, warnings worked out at load; the rest from the sound library |
@@ -37,6 +39,13 @@ before a release. Id, files and save keys stay `techwars`.
 - Stars are kept under `Data.key(i)`: the first ten missions of a place have the number from when a place had ten, new ones are
   `<place>_<n>`. Never change it. `open_missions()` = up to the last one won plus one; `next_mission()` = the first one not won.
 - XP a robot leaves: `SCRAP` of its points in the campaign, `SCRAP_SURVIVAL` in Survival (long missions would empty the Shop too soon).
+- **Story** (owner: "perhaps battling for some resource thats been left over? some plant? you decide"): the Rustbloom, the last plant,
+  eats rust and leaves clean soil; the machines burn it. Told by Mara over the radio. Twist: the Foreman was built by people to keep
+  people away from the last greenhouse "until it is safe", and nobody was left to say so. Chapter 0 comes before the first fight, chapter
+  n after the n-th boss, when the end card is left (`_untold`, `_tell`); all are read again with "Story" on the Campaign screen. What is
+  open is worked out from the stars, nothing extra is saved. Keep it all-ages (nobody is shown hurt).
+- "go" objectives are Rustblooms to gather (`engine.blooms`, counter `blooms`, feat Green Thumb, 60 of them, brings a paint). `world.green` =
+  the share of a place's missions won: that many patches grow there.
 - `FEATS` in the data file: `stat` is a counter of `progress.data`, `gives` = `w:` weapon, `u:` sixth step of a part, `m:` module,
   `p:` paint. An item with a `feat` cannot be bought. The whole Shop costs about 31,500 XP, the campaign with all stars pays
   about 33,000; badges pay their XP too.
@@ -50,6 +59,9 @@ before a release. Id, files and save keys stay `techwars`.
 - Touch: the right arm fires by itself while the cross is on a robot (Options). `Drags` lets the thumb on a gun button aim too.
 - Without a touch screen the Pad stays active but unseen (it reads the gamepad).
 - Load a font or picture inside `_draw()` only into a variable that stays: one let go right after drawing shows blocks / grey.
+- Things in the streets (`Build.street`) have no weight: the rules do not know them, a suit walks through. Keep them low or thin.
+- `_fit_view()`: the 3D view has its own size (screen dots; on Low the canvas) and is laid over the canvas by `box.scale`; `world.spot()` gives
+  canvas points. Until pack 3 the size was worked out from the window but used on the canvas, so full screens got a third of the dots.
 - Quality: `World.best_quality()` 0 / 1 / 2, `World.fine()` = how many pixels are drawn. On the owner's PC (Intel UHD 600, Low)
   35 pictures a second in a fight while other programs filled the processor.
 
@@ -58,8 +70,9 @@ before a release. Id, files and save keys stay `techwars`.
   = three whole scenes at one table through a fake server.
 - `tools/techwars_quick.py map parts save money bot:0:4` logic tests; `bot:from:to[:level]` = a bot plays those missions.
 - `tools/techwars_lab.py <out> q2,zone0,fight,...` pictures of the 3D world alone; `poster`, `cards` made the menu pictures.
+  `story` (or `story0` .. `story3`, four at a time) = the chapter pictures: 16 PNGs, saved as `games/techwars/story/NN.webp`; `g0/g3/g9` = how green.
 - `tools/techwars_play.py <out> steps...` the real scene (steps of `tools/shot.gd` + `review_...`); `call:review_demo` plays itself.
 All three run in small projects of their own under `D:/code/worktrees/`, silent, with an empty player folder, without the shared lock.
 
 ## Not built
-Teams or missions together online, battles against strangers (a code or a friend's invite is needed), story scenes, recorded voices.
+Teams or missions together online, battles against strangers (a code or a friend's invite is needed), moving story scenes, recorded voices, people on foot.

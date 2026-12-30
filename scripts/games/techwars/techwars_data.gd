@@ -4,7 +4,7 @@ extends RefCounted
 ## Append to lists, never reorder ZONES / MISSIONS: progress is kept by place and number in it, key().
 
 ## Shown on the Shop screen and the loading screen: raise it with every build that is handed out.
-const VERSION := "PACK 3 / TRY 1"
+const VERSION := "PACK 3 / TRY 2"
 
 ## side r = right arm (gun), l = left arm (heavy). kind: slug, rail, plasma, missile, flame, beam, shell.
 ## dmg a hit, gap = seconds between shots, heat a shot (flame and beam: a second), spread in radians,
@@ -53,6 +53,7 @@ const PAINTS := [
 	{"id": "hazard", "name": "Hazard Yellow", "col": "d99a12", "trim": "1d1b18", "price": 400},
 	{"id": "ghost", "name": "Ghost White", "col": "cfd2cf", "trim": "33373b", "price": 600},
 	{"id": "night", "name": "Night Black", "col": "0b0c0f", "trim": "b8232a", "price": 800},
+	{"id": "bloom", "name": "Rustbloom Pink", "col": "d8437f", "trim": "2c3a22", "price": 0, "feat": "gardener"},
 	{"id": "champion", "name": "Champion Gold", "col": "c9992e", "trim": "17181c", "price": 0, "feat": "champion"},
 ]
 
@@ -66,6 +67,7 @@ const FEATS := [
 	{"id": "reaper", "stat": "kills", "goal": 400, "gives": "m:siphon", "name": "Scrap Reaper", "what": "Destroy 400 robots"},
 	{"id": "wall", "stat": "wave", "goal": 12, "gives": "u:shield", "name": "The Wall", "what": "Reach wave 12 in Survival"},
 	{"id": "collector", "stat": "stars", "goal": 60, "gives": "u:cool", "name": "Star Pilot", "what": "Earn 60 stars"},
+	{"id": "gardener", "stat": "blooms", "goal": 60, "gives": "p:bloom", "name": "Green Thumb", "what": "Gather 60 Rustblooms"},
 	{"id": "untouched", "stat": "clean", "goal": 5, "gives": "m:wind", "name": "Untouchable", "what": "Win 5 missions on Hard with armor over half"},
 	{"id": "legend", "stat": "bosses", "goal": 10, "gives": "w:doomsday", "name": "Kingslayer", "what": "Win 10 boss missions"},
 	{"id": "rival", "stat": "net_wins", "goal": 1, "gives": "w:swarm", "name": "First Blood", "what": "Win an online battle"},

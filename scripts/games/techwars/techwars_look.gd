@@ -6,7 +6,7 @@ extends RefCounted
 ## ("flat"); on strong ones the sun and its shadows are real ("lit").
 ## A corner carries: COLOR = paint (alpha = how worn), UV = metres on the face, UV2 = (kind, number of the building).
 ## Kinds: 0 painted metal, 1 bare dark metal, 2 glows, 3 concrete, 4 wall with windows, 5 corrugated steel, 6 ice,
-## 7 dark plates with glowing seams, 8 brick.
+## 7 dark plates with strips of light, 8 brick, 9 dead glass, 10 a living leaf (alpha = how far the wind moves it), 11 soil.
 
 ## sky = [high, middle, low], sun = [colour, strength, height in degrees, turn], amb = [from above, from below], fog = [colour, density]
 const ZONES := [
@@ -68,6 +68,7 @@ const TAIL_FLAT := """
 	c += sun_col * sun_k * sp * shade;
 	float rim = pow(1.0 - max(dot(n, vdir), 0.0), 3.0);
 	c += amb_up * rim * (0.10 + 0.35 * metal) * occ;
+	c += mix(amb_low * 0.35, amb_up * 1.25, smoothstep(-0.25, 0.45, reflect(-vdir, n).y)) * metal * (1.0 - rough) * occ * 0.55;
 	float f = haze(length(CAMERA_POSITION_WORLD - at));
 	ALBEDO = mix(c + glow, haze_col(-vdir), f);
 """
@@ -76,6 +77,7 @@ const TAIL_LIT := """
 	float f = haze(length(CAMERA_POSITION_WORLD - at));
 	vec3 amb = mix(amb_low, amb_up, n.y * 0.5 + 0.5);
 	float rim = pow(1.0 - max(dot(n, vdir), 0.0), 3.0);
+	glow += mix(amb_low * 0.35, amb_up * 1.25, smoothstep(-0.25, 0.45, reflect(-vdir, n).y)) * metal * (1.0 - rough) * occ * 0.55;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = col * (1.0 - f);
 	ROUGHNESS = clamp(rough, 0.08, 1.0);
@@ -118,13 +120,23 @@ void fragment() {
 	vec3 glow = vec3(0.0);
 	float worn = COLOR.a;
 	if (kind < 0.5) {
-		float chip = smoothstep(0.735, 0.775, fine.g * 0.62 + big.r * 0.52 + worn * 0.13);
+		vec4 tiny = texture(noise_tex, q * 4.3 + 0.4);
+		float chip = smoothstep(0.745, 0.765, fine.g * 0.46 + big.r * 0.44 + tiny.g * 0.26 + worn * 0.12);
 		float rust = smoothstep(0.50, 0.80, big.b * 0.75 + fine.r * 0.35);
 		float pale = 0.22 + 0.78 * smoothstep(0.05, 0.12, dot(col, vec3(0.3333)));   // black paint stays black: less rust, no shine
 		col *= 0.80 + 0.40 * big.g;
 		col = mix(col, vec3(0.30, 0.115, 0.045) * (0.6 + 0.8 * fine.b), rust * 0.45 * worn * pale);
 		col *= 1.0 - 0.35 * smoothstep(0.55, 0.75, fine.b) * worn;
+		col *= 0.90 + 0.20 * tiny.g;
+		vec2 pg = q / vec2(0.62, 0.46) + 0.5 * h1(vec2(id.y, 2.0));
+		vec2 pf = abs(fract(pg) - 0.5);
+		vec2 pw = fwidth(pg);
+		float near_ = clamp(1.0 - max(pw.x, pw.y) * 9.0, 0.0, 1.0);          // gone before it would flicker
+		float seam = max(smoothstep(0.490 - pw.x, 0.497, pf.x), smoothstep(0.487 - pw.y, 0.496, pf.y)) * near_;
+		float rivet = smoothstep(0.030, 0.018, length((pf - vec2(0.43, 0.41)) * vec2(1.0, 0.75))) * near_;
+		col *= (0.93 + 0.14 * h1(floor(pg + 0.5) + id.y)) * (1.0 - 0.55 * seam);
 		col = mix(col, vec3(0.33, 0.32, 0.31), chip * 0.75 * pale);
+		col = mix(col, col * 1.5 + 0.03, rivet * 0.6);
 		rough = mix(mix(0.93, 0.62, pale), 0.36, chip * pale);
 		metal = mix(0.16 * pale, 0.9, chip * pale);
 	} else if (kind < 1.5) {
@@ -138,6 +150,7 @@ void fragment() {
 	col = mix(col, vec3(0.016, 0.014, 0.013) * (0.5 + fine.r), burnt * (0.72 + 0.28 * big.r));
 	glow *= 1.0 - burnt;
 	glow += vec3(1.0, 0.24, 0.03) * burnt * smoothstep(0.62, 0.74, fine.g) * power * 1.5;
+	rough = max(rough, 0.52 * near_cam);
 	glow += vec3(1.0, 0.62, 0.32) * hurt * (0.10 + 0.55 * smoothstep(0.35, 0.7, fine.g));
 """
 
@@ -152,6 +165,10 @@ varying vec3 wn;
 varying flat vec2 id;
 void vertex() {
 	id = UV2;
+	if (UV2.x > 9.5 && UV2.x < 10.5) {
+		vec2 gust = vec2(sin(TIME * 1.7 + VERTEX.x * 0.35 + VERTEX.z * 0.21), cos(TIME * 1.3 + VERTEX.z * 0.4)) + 0.4 * sin(TIME * 4.1 + VERTEX.x * 2.0);
+		VERTEX.xz += gust * COLOR.a * 0.055;
+	}
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 }
@@ -195,9 +212,9 @@ void fragment() {
 		float glass = open_ * (1.0 - hole) * step(0.72, r);
 		float cut = step(0.35 + 0.5 * h1(cell + 9.0), f.x * 0.7 + f.y * 0.6);
 		col = mix(col, inside, deep);
-		col = mix(col, vec3(0.10, 0.13, 0.15), glass * cut * 0.9);
-		rough = mix(rough, 0.12, glass * cut);
-		metal = glass * cut * 0.9;
+		col = mix(col, vec3(0.07, 0.09, 0.10), glass * cut * 0.9);
+		rough = mix(rough, 0.22, glass * cut);
+		metal = glass * cut * 0.35;
 		float lit = step(0.988, r2) * open_ * (1.0 - hole);
 		glow += lamp * lit * (0.10 + 0.5 * f.y * mid.b);
 		glow += lamp * neon * smoothstep(0.03, 0.0, abs(min(e.x, e.y))) * step(0.55, r) * 0.7 * (1.0 - hole);
@@ -210,21 +227,48 @@ void fragment() {
 		rough = 0.6 + 0.3 * rust;
 		metal = 0.4 * (1.0 - rust);
 	} else if (kind > 5.5 && kind < 6.5) {
-		col *= 0.80 + 0.35 * mid.g;
-		col = mix(col, vec3(0.22, 0.50, 0.72), smoothstep(0.35, 0.75, mid.b) * 0.5 * (1.0 - smoothstep(0.2, 0.7, n.y)));
-		rough = 0.35;
-		metal = 0.25;
+		float layer = texture(noise_tex, vec2(q.x * 0.02, at.y * 0.23 + mid.r * 0.10)).g;
+		float deep = 1.0 - smoothstep(0.15, 0.65, n.y);
+		col = mix(col, vec3(0.16, 0.42, 0.66), deep * (0.30 + 0.55 * smoothstep(0.38, 0.62, layer)));
+		col = mix(col, vec3(0.05, 0.20, 0.40), deep * smoothstep(0.030, 0.0, abs(mid.b - 0.5 + (fine.r - 0.5) * 0.10)) * 0.55);
+		col *= 0.84 + 0.30 * fine.g;
+		glow += vec3(0.05, 0.16, 0.24) * deep * smoothstep(0.5, 0.75, big.r);
+		rough = mix(0.80, 0.20, deep);
+		metal = 0.35 * deep;
 	} else if (kind > 6.5 && kind < 7.5) {
 		vec2 g = UV / vec2(4.0, 2.6);
 		vec2 f = abs(fract(g) - 0.5);
 		vec2 aa = fwidth(g) + 0.003;
 		float seam = max(smoothstep(0.485 - aa.x, 0.495, f.x), smoothstep(0.475 - aa.y, 0.49, f.y));
-		float on_ = step(0.62, h1(floor(g + 0.5) + id.y));
-		col *= (0.7 + 0.5 * h1(floor(g) + id.y)) * (0.75 + 0.5 * fine.g);
+		float c_no = floor(g.x + 0.5);
+		float strip = smoothstep(0.482 - aa.x, 0.493, f.x) * step(0.70, h1(vec2(c_no, id.y)));
+		float run = fract(at.y * 0.045 - TIME * (0.10 + 0.12 * h1(vec2(c_no, id.y + 3.0))) + h1(vec2(c_no, 7.0)));
+		float gap = step(0.22, h1(vec2(floor(g.y), c_no + id.y)));
+		vec2 slot = abs(fract(g * vec2(2.0, 3.0)) - 0.5);
+		float eye_ = step(0.955, h1(floor(g * vec2(2.0, 3.0)) + id.y * 1.3)) * step(slot.x, 0.30) * step(slot.y, 0.10);
+		col *= (0.62 + 0.62 * h1(floor(g) + id.y)) * (0.72 + 0.5 * fine.g);
 		col *= 1.0 - 0.6 * seam;
-		glow += lamp * seam * on_ * wall * (0.75 + 0.35 * sin(TIME * 1.3 + id.y + at.y * 0.3));
+		vec2 vent = fract(g * vec2(1.0, 9.0));
+		float grille = step(0.86, h1(floor(g) + id.y * 2.1)) * step(f.x, 0.34) * step(f.y, 0.36);
+		col *= 1.0 - 0.55 * grille * step(0.5, vent.y);
+		glow += lamp * wall * (strip * gap * (0.28 + 1.5 * pow(run, 7.0)));
+		glow += vec3(1.0, 0.42, 0.14) * eye_ * wall * 1.1;
 		rough = 0.42;
 		metal = 0.7;
+	} else if (kind > 10.5) {
+		col *= 0.55 + 0.9 * fine.g;
+		occ = 1.0;
+	} else if (kind > 9.5) {
+		col *= 0.86 + 0.14 * smoothstep(0.0, 0.5, abs(UV.x));                       // a rib down the middle
+		float back = max(dot(-normalize(CAMERA_POSITION_WORLD - at), sun_dir), 0.0);
+		glow = col * (0.10 + 0.40 * pow(back, 3.0)) + col * step(0.45, col.r - col.g) * 0.16;    // light comes through it
+		rough = 0.75;
+		occ = 1.0;
+	} else if (kind > 8.5) {
+		float cut = step(0.45 + 0.4 * h1(vec2(id.y, floor(at.x + at.z))), fract(UV.x * 0.45) * 0.7 + fract(UV.y * 0.6) * 0.6);
+		col = mix(vec3(0.012, 0.014, 0.016), vec3(0.05, 0.07, 0.08), cut);
+		rough = mix(0.95, 0.25, cut);
+		metal = 0.35 * cut;
 	} else if (kind > 7.5) {
 		vec2 g = UV / vec2(0.62, 0.26);
 		g.x += 0.5 * step(0.5, fract(g.y * 0.5));
@@ -243,12 +287,22 @@ void fragment() {
 		metal = 0.6 * (1.0 - rust);
 	} else {
 		col *= 0.70 + 0.36 * mid.g + 0.24 * fine.r;
-		float crack = smoothstep(0.045, 0.0, abs(mid.b - 0.5)) * 0.5;
-		col *= 1.0 - crack;
+		vec2 g = (wall > 0.5 ? UV : q) / vec2(3.0, 2.4);
+		vec2 f = abs(fract(g) - 0.5);
+		vec2 aa = fwidth(g) + 0.002;
+		float fade = clamp(1.0 - max(aa.x, aa.y) * 6.0, 0.0, 1.0) * wall;
+		float seam = max(smoothstep(0.488 - aa.x, 0.496, f.x), smoothstep(0.485 - aa.y, 0.495, f.y));
+		float hole = smoothstep(0.022, 0.014, length((f - vec2(0.30, 0.28)) * vec2(1.0, 0.8)));
+		col *= mix(1.0, (0.90 + 0.20 * h1(floor(g) + id.y)) * (1.0 - 0.45 * seam) * (1.0 - 0.6 * hole), fade);
+		float crack = smoothstep(0.012, 0.0, abs(mid.b - 0.5 + (fine.g - 0.5) * 0.06)) * smoothstep(0.56, 0.70, big.r);
+		float spall = smoothstep(0.655, 0.675, big.g * 0.5 + mid.r * 0.3 + fine.g * 0.22) * wall;      // the face has come off
+		col = mix(col, col * vec3(0.66, 0.60, 0.55), spall);
+		col *= 1.0 - 0.55 * crack;
 	}
-	col *= 1.0 - 0.42 * wall * smoothstep(0.42, 0.72, streak) * (1.0 - neon);
-	float low = wall * smoothstep(4.5 + 3.0 * mid.r, 0.0, at.y);
-	float flat_ = smoothstep(0.55, 0.85, n.y + (mid.r - 0.5) * 0.3);
+	col *= 1.0 - 0.42 * wall * smoothstep(0.42, 0.72, streak) * (1.0 - neon) * step(kind, 9.5);
+	float dusty = step(kind, 8.5);
+	float low = wall * smoothstep(4.5 + 3.0 * mid.r, 0.0, at.y) * dusty;
+	float flat_ = smoothstep(0.55, 0.85, n.y + (mid.r - 0.5) * 0.3) * dusty;
 	col = mix(col, dust * (0.7 + 0.5 * mid.g), max(low * 0.55, flat_ * mix(0.55, 0.96, snow)));
 	glow *= 1.0 - flat_ * 0.8 * step(kind, 1.5);
 """
@@ -278,15 +332,23 @@ void fragment() {
 	float inside = step(abs(uv.x - 0.5), 0.5) * step(abs(uv.y - 0.5), 0.5);
 	pl = mix(vec3(1.0, 0.0, 0.0), pl, inside);
 	float close_ = exp(-d * 0.022);
+	float by_foot = exp(-d * 0.075);
+	vec4 grit = texture(noise_tex, at.xz * 2.3 + 0.13);
+	float lift = texture(noise_tex, at.xz * 0.47 + sun_dir.xz * 0.012).g - fine.g;
 	vec3 col = mix(dirt_a, dirt_b, clamp(mid.r * 0.75 + far_.g * 0.6 - 0.18, 0.0, 1.0));
 	col *= mix(1.0, 0.66 + 0.68 * fine.g, 0.35 + 0.65 * close_);
 	float peb = smoothstep(0.66, 0.74, texture(noise_tex, at.zx * 1.37 + 0.3).b) * close_;
 	col = mix(col, col * 1.3, peb * 0.35);
+	col *= 1.0 + (grit.g - 0.5) * 0.75 * by_foot;
+	col *= 1.0 - clamp(lift * 3.2, -0.45, 0.45) * close_;
+	float wheel = smoothstep(0.55, 0.0, abs(abs(abs(fract(at.x / 36.0 + 0.5) - 0.5) * 36.0 - 2.4) - 0.5) - 0.18) * step(0.45, far_.b);
+	col *= 1.0 - 0.16 * wheel * close_;
 	// the streets: asphalt broken up by dirt, cracks, what is left of the lines
 	float broken = smoothstep(0.54, 0.66, mid.g * 0.65 + fine.r * 0.25 + far_.r * 0.22);
 	float road = pl.g * (1.0 - 0.85 * broken) * 0.94;
-	vec3 tar = road_col * (0.75 + 0.5 * fine.b);
-	float crack = smoothstep(0.030, 0.0, abs(mid.b - 0.5)) + smoothstep(0.022, 0.0, abs(fine.r - 0.5)) * close_;
+	vec3 tar = road_col * (0.72 + 0.5 * fine.b) * (1.0 + (grit.g - 0.5) * 0.9 * by_foot);
+	tar *= mix(1.0, 0.62, step(0.60, h1(floor(at.xz / vec2(5.5, 7.0)))) * smoothstep(0.35, 0.55, mid.r));       // patched
+	float crack = smoothstep(0.014, 0.0, abs(mid.b - 0.5 + (fine.g - 0.5) * 0.05)) + smoothstep(0.012, 0.0, abs(fine.r - 0.5)) * close_ * 0.6;
 	tar *= 1.0 - 0.55 * clamp(crack, 0.0, 1.0);
 	vec2 lane = abs(fract(at.xz / 36.0 + 0.5) - 0.5) * 36.0;
 	vec2 dash_ = step(0.45, fract(at.zx / 7.0));
@@ -300,21 +362,23 @@ void fragment() {
 	float shade = mix(1.0, pl.r, use_shade);
 	float occ = mix(0.55, 1.0, pl.r);
 	if (pool > 1.5) {
-		float vein = smoothstep(0.05, 0.0, abs(mid.b * 0.6 + far_.b * 0.4 - 0.5)) * smoothstep(0.48, 0.62, far_.r);
-		glow = pool_col * vein * (1.6 + 0.6 * sin(TIME * 0.9 + at.x * 0.2)) * (1.0 - 0.7 * pl.g);
+		float vein = smoothstep(0.034, 0.0, abs(mid.b * 0.6 + far_.b * 0.4 - 0.5)) * smoothstep(0.48, 0.62, far_.r);
+		vein *= 0.55 + 0.9 * smoothstep(0.35, 0.65, fine.g);
+		glow = mix(pool_col, vec3(1.0, 0.62, 0.16), vein * vein * 0.6) * vein * (1.5 + 0.6 * sin(TIME * 0.9 + at.x * 0.2)) * (1.0 - 0.8 * pl.g) * inside;
 		col *= 1.0 - 0.7 * smoothstep(0.12, 0.0, abs(mid.b * 0.6 + far_.b * 0.4 - 0.5)) * smoothstep(0.44, 0.6, far_.r);
 	} else if (pool > 0.01) {
 		float pw = far_.r * 0.7 + mid.r * 0.36;
-		float wet = smoothstep(0.62, 0.66, pw) * inside;
+		float wet = smoothstep(0.69, 0.71, pw + (fine.g - 0.5) * 0.03) * inside;
 		vec3 v = normalize(at - CAMERA_POSITION_WORLD);
 		vec2 rip = (texture(noise_tex, at.xz * 0.21 + TIME * 0.018).rg - 0.5) * 0.12;
 		n = normalize(mix(n, vec3(rip.x, 1.0, rip.y), wet));
 		float mirror = pow(1.0 - clamp(-v.y, 0.0, 1.0), 3.0);
-		vec3 pc = mix(pool_col * (0.06 + 0.16 * texture(noise_tex, at.xz * 0.05 + TIME * 0.006).g), haze_col(reflect(v, n)) * 0.8, clamp(mirror * 1.3 + 0.06, 0.0, 1.0));
+		vec3 pc = mix(pool_col * (0.06 + 0.16 * texture(noise_tex, at.xz * 0.05 + TIME * 0.006).g), haze_col(reflect(v, n)) * 0.55, clamp(mirror * 1.1 + 0.04, 0.0, 0.85));
+		pc *= mix(1.0, 0.30, step(1.05, pool));                                // the Foundry: oil, not water
 		col = mix(col, pc, wet * 0.95);
-		glow = pool_col * pool * (0.30 * smoothstep(0.605, 0.64, pw) * smoothstep(0.69, 0.645, pw) + 0.03 * wet) * inside;
+		glow = pool_col * pool * (0.16 * smoothstep(0.645, 0.695, pw) * smoothstep(0.755, 0.70, pw) + 0.03 * wet) * inside;
 		rough = mix(rough, 0.10, wet);
-		metal = wet * 0.8;
+		metal = wet * mix(0.8, 0.15, step(1.05, pool));
 	}
 	vec2 net = abs(fract(at.xz / 6.0) - 0.5) * 6.0;
 	glow += pool_col * neon * (smoothstep(0.06, 0.0, net.x) + smoothstep(0.06, 0.0, net.y)) * 0.22 * exp(-d * 0.03);
@@ -672,6 +736,23 @@ class Maker extends RefCounted:
 				var e: Vector3 = p[j + 1][i]
 				_edge(a, b, d, d, col, o)
 				_edge(a, d, e, e, col, o)
+
+	## A splinter of ice or stone: flat faces, a slanting tip. o = middle of its foot.
+	func spike(o: Vector3, r: float, h: float, lean: Vector3, rng: RandomNumberGenerator, seg: int = 5) -> void:
+		var low := []
+		var high := []
+		var turn := rng.randf() * TAU
+		for i in seg:
+			var a := turn + TAU * (i + rng.randf_range(-0.22, 0.22)) / seg
+			var d := Vector3(cos(a), 0, sin(a))
+			low.append(o + d * r * rng.randf_range(0.85, 1.15))
+			high.append(o + lean + Vector3(0, h * rng.randf_range(0.70, 0.88), 0) + d * r * rng.randf_range(0.45, 0.72))
+		var tip: Vector3 = o + lean * 1.2 + Vector3(rng.randf_range(-0.2, 0.2) * r, h, rng.randf_range(-0.2, 0.2) * r)
+		var mid := o + lean * 0.5 + Vector3(0, h * 0.4, 0)
+		for i in seg:
+			var k := (i + 1) % seg
+			_edge(low[i], low[k], high[k], high[i], col, mid)
+			_edge(high[i], high[k], tip, tip, col, mid)
 
 	func add_to(m: ArrayMesh) -> void:
 		if idx.is_empty():

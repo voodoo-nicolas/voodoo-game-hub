@@ -111,6 +111,8 @@ func open(e, mission: int, got: Array, was: int, pay: int, best: bool, feats: Ar
 	if mission >= 0:
 		lines.append([tr("Objectives"), "%d / %d" % [e.goals.size() if e.won else e.stage, e.goals.size()]])
 	lines.append([tr("Distance on foot"), tr("%d m") % int(e.walked)])
+	if e.blooms > 0:
+		lines.append([tr("Rustblooms saved"), str(e.blooms)])
 	lines.append([tr("Robots destroyed"), str(e.kills)])
 	lines.append([tr("Parts shot off"), str(e.parts_off)])
 	if e.fired > 0:
@@ -125,7 +127,7 @@ func open(e, mission: int, got: Array, was: int, pay: int, best: bool, feats: Ar
 	if note == "" and mission >= 0 and e.won and was == 0 and mission + 1 < Data.MISSIONS.size() and int(Data.MISSIONS[mission + 1].z) != int(e.zone):
 		note = tr("New place open: %s") % tr(Data.ZONES[int(Data.MISSIONS[mission + 1].z)].name)
 	if mission == Data.MISSIONS.size() - 1 and e.won:
-		note = tr("The Foundry is silent. The world is ours again.")
+		note = tr("The Foundry is silent. The garden is open.")
 	if not feats.is_empty():
 		note = _brought(feats)
 	again.text = tr("NEXT MISSION") if e.won and mission + 1 < Data.MISSIONS.size() and mission >= 0 else (tr("GO ON") if e.stage > 0 else tr("TRY AGAIN")) if not e.won and mission >= 0 else tr("PLAY AGAIN")

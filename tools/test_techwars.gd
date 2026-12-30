@@ -7,6 +7,8 @@ const E = preload("res://scripts/games/techwars/techwars_engine.gd")
 const Data = preload("res://scripts/games/techwars/techwars_data.gd")
 const Map = preload("res://scripts/games/techwars/techwars_map.gd")
 
+const Story = preload("res://scripts/games/techwars/techwars_story.gd")
+
 const CAP := 1500.0              # seconds a bot may need
 var bad := 0
 
@@ -27,6 +29,8 @@ func _initialize() -> void:
 		_save()
 	elif part == "money":
 		_money()
+	elif part == "story":
+		_story()
 	elif part == "silent":
 		_silent()
 	elif part.begins_with("net"):               # net:people[:seed]
@@ -496,6 +500,43 @@ func _net(people: int, seed_: int) -> void:
 	ok(sent / t / people < 9.5, "not too many messages")
 
 ## A phone that goes quiet, on its feet or while down, is gone after a few seconds.
+## Chapters come after bosses, in order; blooms are counted, kept in a save and bring their paint.
+func _story() -> void:
+	var P = load("res://scripts/games/techwars/techwars_progress.gd")
+	var p = P.new()
+	p.mem_only = true
+	p.data = P.clean({})
+	ok(Story.CHAPTERS.size() == Data.MISSIONS.size() / Data.BOSS_EVERY + 1, "a chapter for every boss, and the prologue")
+	ok(Story.open_count(p) == 1, "a new player has the prologue only")
+	var n := 0
+	for i in Data.MISSIONS.size():
+		p.finished(i, 1, [true, false, false], 100, 0)
+		var c: int = Story.after(i)
+		if c > 0:
+			n += 1
+			ok(c == n and Story.open_count(p) == n + 1, "chapter %d after mission %d" % [n, i])
+		else:
+			ok(Story.open_count(p) == n + 1, "no chapter after mission %d" % i)
+		ok(absf(Story.green(p, i / Data.PER_PLACE) - float(i % Data.PER_PLACE + 1) / Data.PER_PLACE) < 0.001, "green grows, mission %d" % i)
+	ok(n == 15, "fifteen chapters")
+	var e := _fresh(0)
+	e._open(1)
+	ok(e.spec.type == "go", "mission 1, objective 2 is a walk")
+	var had := 0
+	while e.stage == 1 and had < 9:
+		e.pos = e.points[e.point_i]
+		e.hp = e.hp_max
+		had += 1
+		var seen := e.step(0.02).filter(func(v): return v.e == "point")
+		ok(seen.size() == 1 and seen[0].bloom, "a bloom was gathered")
+	ok(e.blooms == int(Data.goals(0)[1].points) and had == e.blooms, "every bloom counts once: %d" % e.blooms)
+	var f := E.new()
+	ok(f.from_dict(JSON.parse_string(JSON.stringify(e.to_dict()))) and f.blooms == e.blooms, "blooms are in the save")
+	ok(not P._owned(p.data, "p", Data.paint("bloom")), "the paint is not there yet")
+	p.count({"blooms": 60})
+	ok(P._owned(p.data, "p", Data.paint("bloom")), "60 blooms bring the paint")
+	ok(int(P.clean(JSON.parse_string(JSON.stringify(p.data))).blooms) == 60, "blooms stay in the progress file")
+
 func _silent() -> void:
 	var a = load("res://scripts/games/techwars/techwars_battle.gd").new()
 	a.begin_battle(0, 77, 0, 3, ["autocannon", "missiles"], {}, true)
