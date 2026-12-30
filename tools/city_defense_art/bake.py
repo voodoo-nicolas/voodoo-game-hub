@@ -199,9 +199,11 @@ def bloom(im: Image.Image, power: float) -> Image.Image:
     """Lamps and signs with their glow in the air around them, near and far."""
     from scipy import ndimage as nd
     a = np.asarray(im).astype(np.float32) / 255
-    out = a.copy()
+    halo = np.zeros_like(a)
     for sig, k in ((2.5, 0.55), (9.0, 0.6), (30.0, 0.55)):
-        out += k * power * np.dstack([nd.gaussian_filter(a[..., c], sig) for c in range(3)])
+        halo += k * power * np.dstack([nd.gaussian_filter(a[..., c], sig) for c in range(3)])
+    sign = np.clip(nd.gaussian_filter(a.max(2), 2.0) * 1.7, 0, 1)[..., None]     # a large sign keeps its own colours
+    out = a + halo * (1 - 0.92 * sign)
     return Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8), "RGB")
 
 
