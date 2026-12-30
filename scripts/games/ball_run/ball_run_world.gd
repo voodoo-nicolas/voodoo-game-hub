@@ -280,7 +280,7 @@ func _tick_mood(dt: float) -> void:
 	mood_now = false
 	if flash_t > 0.0:
 		flash_t = maxf(0.0, flash_t - dt * 1.7)
-		flash_mat.albedo_color.a = flash_t * flash_t * 0.85
+		flash_mat.albedo_color.a = flash_t * flash_t * 0.55
 	flash.visible = flash_t > 0.0 or places.warm_draw != null   # (drawn unseen at the start: its shader is ready then)
 	var i: int = int(engine.s) - engine.s0
 	var under := _tube_at(i) > 0 or tunnel.has(int(engine.s))
