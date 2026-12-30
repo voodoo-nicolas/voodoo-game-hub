@@ -1242,9 +1242,6 @@
  "llllllllpttttttssooooooovvoooootooooAtppppttsstttppllllllpptttssttpplllllllllppt": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
- "logo_%s.jpg": [
-  "scripts\\games\\pool\\pool_world.gd"
- ],
  "lvl%d": [
   "scripts\\games\\color_sort\\color_sort_game.gd",
   "scripts\\games\\color_sort\\color_sort_menu.gd"
@@ -1321,9 +1318,6 @@
  ],
  "password should be": [
   "scripts\\common\\auth.gd"
- ],
- "pool_mesh: outline does not fill": [
-  "scripts\\games\\pool\\pool_mesh.gd"
  ],
  "pppppppppnnnssssssnnppppppppnnnsssssAnnnnssssssnnnxxxxxxsdxxxxsxxxdppppppppppnns": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
