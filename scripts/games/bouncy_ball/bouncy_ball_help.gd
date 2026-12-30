@@ -6,9 +6,10 @@ const ID := "bouncy_ball"
 const TITLE := "Ball Climb"
 const GOAL := "Bounce as high as you can."
 const HOW := [
-	"🏰 Reloaded: climb a 3D castle tower to the flag at the top. Hold and drag sideways to roll the ball round the tower, tap to jump (or the arrow keys / A and D, and Space).",
+	"🏰 Reloaded: climb to the flag at the top of 20 places: castles, city blocks, cliffs, shafts, a dam, a space station and more. Hold and drag sideways to roll the ball, tap to jump (or the arrow keys / A and D, and Space).",
 	"Crystal spikes cost a heart, wooden planks crumble a moment after you land, yellow ledges slide, green slime bounces you high. Fall too far and you lose a heart and go back to your last safe ledge.",
-	"The tower climbs through worlds, each with its own colours and its own favourite trap. From level 6 pale ice ledges are slippery (the ball keeps sliding), from level 8 saw blades run along some ledges (touching one costs a heart), and from level 12 white clouds fade away for a moment and come back.",
+	"Every place has 5 levels and its own tricks: red and yellow lifts go up and down, striped belts carry you along, pale ice is slippery, white clouds fade away for a moment and come back, and saw blades run along some ledges (touching one costs a heart). After all 20 places you climb them again at night.",
+	"Some towers turn: every floor goes the other way, with a walkway to rest on in between. Elsewhere rocks, icicles or books fall (they shake first), or gusts of wind push the ball (arrows show which way).",
 	"Pick up coins on the ledges; climbing a level pays 5 + the level more. Each level is steeper: buy Jump Power, Double Jump, Ball Speed, Extra Hearts and the Coin Magnet in the 🛒 Shop.",
 	"The 🛒 Shop also has 16 balls (soccer, basketball, eyeball, ringed planet, disco and more) and trails to roll behind them (ribbon, sparkles, fire, star dust, rainbow, comet...).",
 	"The dark spot under the ball shows where it will land. The music builds the higher you climb.",
@@ -24,6 +25,7 @@ const HOW := [
 ]
 const TIPS := [
 	"Reloaded: jump from the edge of a ledge, and roll in mid-air to line up the landing.",
+	"On a walkway that goes all the way round you are safe: look up and pick your moment.",
 	"Stuck on a level? Double Jump and a couple of Jump Power ranks open the steep ones.",
 	"Steer while the ball is still rising: you have more time to line up.",
 	"A match bounces you higher: aim for your colour even if it is a bit further.",

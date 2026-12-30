@@ -1,33 +1,24 @@
 extends Node3D
 
-## Ball Climb Reloaded: the castle tower, its ledges, coins, the flag, the ball and the
+## Ball Climb Reloaded: the wall you climb, its ledges, coins, the flag, the ball and the
 ## camera (owner's picture, 2026-12-02: a stone tower in a starry purple sky, glowing
 ## crystal spikes, green slime pads, wooden planks, a golden flag at the top).
 ## Reads a bouncy_ball_climb.gd engine each frame; builds meshes once per level.
 ## Skull mode: a black tower under a red moon, bone ledges, blood spikes, a skull ball.
+## 2026-12-29 (owner: "expand this game"): 20 places (bouncy_ball_places.gd) on any wall line
+## (bouncy_ball_path.gd). Who draws what: bouncy_ball_build.gd wall + ledges, bouncy_ball_decor.gd things on the
+## wall, bouncy_ball_scenery.gd land + sky + weather, bouncy_ball_mats.gd pictures + shaders. This file puts them
+## together, moves them, and owns the ball, the trail and the camera.
 
 const Climb = preload("res://scripts/games/bouncy_ball/bouncy_ball_climb.gd")
-const R_TOWER := 3.0
-const R_IN := 2.95
-const R_OUT := 4.5
-# const THICK := 0.38
-## Ledges are chunky stone now (owner 2026-12-12: "not just a flat plane with no depth"):
-## thicker, with a raised lip on the outer edge, a chamfer under it and corbels into the wall.
-const THICK := 0.55
-const LIP_H := 0.07
-const LIP_W := 0.16
-const CHAMFER := 0.22
-## Face shading baked into vertex colours, so the depth reads under any light.
-const SHADE_TOP := 0.95
-const SHADE_LIP := 1.0
-const SHADE_SIDE := 0.68
-const SHADE_CHAMFER := 0.5
-const SHADE_UNDER := 0.36
-const SHADE_END := 0.6
-const SHADE_CORBEL := 0.45
-const TILE := 1.1                    # metres per repeat of the ledge tile picture
-const BRICK_W := 1.6                 # metres per repeat of the wall brick picture (2 bricks)
-const BRICK_H := 1.4                 # (4 courses)
+const Places = preload("res://scripts/games/bouncy_ball/bouncy_ball_places.gd")
+const Geo = preload("res://scripts/games/bouncy_ball/bouncy_ball_geo.gd")
+const Mats = preload("res://scripts/games/bouncy_ball/bouncy_ball_mats.gd")
+const Build = preload("res://scripts/games/bouncy_ball/bouncy_ball_build.gd")
+const Decor = preload("res://scripts/games/bouncy_ball/bouncy_ball_decor.gd")
+const Scenery = preload("res://scripts/games/bouncy_ball/bouncy_ball_scenery.gd")
+const SEE := 26.0                    # ledges further up or down than this are not drawn
+const CHUNK := 14.0                  # things on the wall are drawn in pieces this high
 ## Ball looks drawn by BALL_SHADER (pattern ids; bouncy_ball_game.gd BALLS "pat").
 const PATTERNS := ["band", "beach", "stripes", "dots", "galaxy", "lava", "metal", "checker", "soccer", "eye", "eight", "planet", "rainbow", "disco", "basket", "melon"]
 const BALL_SHADER := """
@@ -137,15 +128,22 @@ var ball_band: MeshInstance3D
 var skull_eyes: Node3D
 var cam: Camera3D
 var env: Environment
-var sky_mat: ProceduralSkyMaterial
-var cam_a := 0.0
+var scenery: Node3D
+var cam_s := 0.0
 var cam_y := 0.0
+var cam_n := Vector2.RIGHT
 var voodoo := false
 var squash := 0.0
 var ball_a := Color("ff3b3b")
 var ball_b := Color("ffffff")
 var mats := {}
 var saw_nodes: Array = []            # [holder, spinner, saw dict]
+var band_nodes: Array = []           # one per turning floor: the wall and what hangs on it
+var gear_nodes: Array = []           # [node, speed]
+var drop_nodes: Array = []           # [node, warning spot, drop dict]
+var beacon: Node3D                   # the lighthouse lamp
+var wind_fx: CPUParticles3D
+var belts: Array = []                # belt materials [mat, direction]
 var light: DirectionalLight3D
 var ball_mat: ShaderMaterial
 var ball_pat := 0
@@ -161,34 +159,20 @@ var trail_keep := 0
 var trail_fx: CPUParticles3D
 static var _tex_cache := {}
 var cloud_nodes: Array = []          # [pivot, ledge]
+var build_ms := 0
 
-## One look per world of 10 levels (Classic skin; Skull keeps its black tower).
-const THEMES := [
-	{"name": "Twilight Keep", "sky": ["120a35", "6a3fb0"], "tower": "5c5e9e", "band": "3a3c78", "ledge": "6f86d8", "edge": "9fb8ff", "win": "38e0ff"},
-	{"name": "Emerald Spire", "sky": ["06261a", "2f9a6a"], "tower": "4f7a5a", "band": "2f4f38", "ledge": "7fd08a", "edge": "c8ffb0", "win": "b0ff6a"},
-	{"name": "Ember Fort", "sky": ["2a0806", "c0441a"], "tower": "7a4a3a", "band": "4a2a20", "ledge": "e08a4a", "edge": "ffd0a0", "win": "ffb020"},
-	{"name": "Frost Tower", "sky": ["0a1a3a", "7ac8ff"], "tower": "a8c0dc", "band": "6a88b0", "ledge": "dff4ff", "edge": "ffffff", "win": "6af0ff"},
-	{"name": "Desert Minaret", "sky": ["3a1a06", "f0a040"], "tower": "c8a06a", "band": "8a6a3a", "ledge": "f0d090", "edge": "fff0c0", "win": "ff7a20"},
-	{"name": "Storm Peak", "sky": ["101418", "5a6a7a"], "tower": "5a6068", "band": "33383e", "ledge": "9aa8b8", "edge": "e0e8f0", "win": "f0f060"},
-	{"name": "Candy Castle", "sky": ["3a0a30", "ff8ac8"], "tower": "e08ab8", "band": "a8508a", "ledge": "ffc0e0", "edge": "ffffff", "win": "8af0ff"},
-	{"name": "Clockwork Tower", "sky": ["14100a", "8a6a2a"], "tower": "6a5a40", "band": "3a3020", "ledge": "c8a050", "edge": "ffe08a", "win": "ffcc40"},
-	{"name": "Crystal Cave", "sky": ["080a2a", "3a4ac8"], "tower": "3a3a7a", "band": "22224a", "ledge": "8a9aff", "edge": "d0d8ff", "win": "ff6aff"},
-	{"name": "Golden Summit", "sky": ["2a1406", "ffcc66"], "tower": "b89050", "band": "7a5a2a", "ledge": "ffe08a", "edge": "fff8d8", "win": "ffffff"},
-]
-
+## The place of a level (name, colours); the level list and the pop-up read it.
 static func theme_of(lv: int) -> Dictionary:
-	return THEMES[Climb.world_of(lv) % THEMES.size()]
+	return Places.of(lv)
 
 func setup(e) -> void:
 	engine = e
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
-	sky_mat = ProceduralSkyMaterial.new()
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
-	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_energy = 0.7
+	env.ambient_light_energy = 0.62
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	# Glow loses the Vulkan device on older Adreno drivers (Adreno 618 / Galaxy A52,
 	# 2020 driver: the app dies ~10 s into play, 2026-12-06), so those phones go without it.
 	var gpu_name := RenderingServer.get_video_adapter_name()
@@ -196,10 +180,14 @@ func setup(e) -> void:
 	env.glow_intensity = 0.7
 	env.glow_hdr_threshold = 1.0
 	env.fog_enabled = true
-	env.fog_density = 0.004
+	env.fog_density = 0.0022
+	env.fog_sky_affect = 0.0   # the sky has its own haze; density was 0.004: far things washed out (2026-12-29)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	scenery = Scenery.new()
+	add_child(scenery)
+	scenery.setup(env)
 	# var light := DirectionalLight3D.new()
 	light = DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-50, 35, 0)
@@ -274,7 +262,9 @@ func setup(e) -> void:
 	shadow_blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shadow_blob)
 	_build_trail()
-	_add_scenery()
+	_build_wind()
+	if _quality >= 0:
+		_set_quality(_quality)
 	set_voodoo(false)
 
 func _mat(c: Color, rough := 0.8, emit := Color.BLACK) -> StandardMaterial3D:
@@ -288,89 +278,50 @@ func _mat(c: Color, rough := 0.8, emit := Color.BLACK) -> StandardMaterial3D:
 
 func set_voodoo(on: bool) -> void:
 	voodoo = on
-	sky_mat.sky_top_color = Color("120a35") if not on else Color("050003")
-	sky_mat.sky_horizon_color = Color("6a3fb0") if not on else Color("4a0812")
-	sky_mat.ground_horizon_color = Color("5a3a9a") if not on else Color("2a0408")
-	sky_mat.ground_bottom_color = Color("1a1040") if not on else Color("050003")
-	env.fog_light_color = Color("4a3080") if not on else Color("200208")
-	env.ambient_light_color = Color("b8a8ff") if not on else Color("ff6a6a")
-	mats["tower"] = _mat(Color("5c5e9e") if not on else Color("1c1820"), 0.9)
-	mats["band"] = _mat(Color("3a3c78") if not on else Color("0c0a10"), 0.9)
-	mats["window"] = _mat(Color("1a1440"), 0.6, Color("38e0ff") * 0.5) if not on else _mat(Color("100004"), 0.6, Color("ff3020") * 1.2)
-	mats["wood"] = _mat(Color("6a4a8a"), 0.8) if not on else _mat(Color("3a3530"), 0.9)
-	mats[Climb.NORMAL] = _mat(Color("6f86d8") if not on else Color("d8cfb8"), 0.8)
-	mats["edge"] = _mat(Color("9fb8ff") if not on else Color("f0e8d0"), 0.7)
-	mats[Climb.SPIKE] = _mat(Color("8fe8ff"), 0.2, Color("5fd8ff") * 1.6) if not on else _mat(Color("8a0010"), 0.3, Color("ff1020") * 1.8)
-	mats[Climb.CRUMBLE] = _mat(Color("9a6a40"), 0.9) if not on else _mat(Color("4a3a2a"), 0.95)
-	mats[Climb.MOVING] = _mat(Color("ffcc33"), 0.5, Color("ff9a00") * 0.3) if not on else _mat(Color("6a5a70"), 0.5)
-	mats[Climb.BOUNCE] = _mat(Color("49ff6a"), 0.3, Color("2aff50") * 1.4) if not on else _mat(Color("9aff2a"), 0.3, Color("6aff00") * 1.4)
-	mats[Climb.GOAL] = _mat(Color("ffd23d"), 0.35, Color("ffb43c") * 0.6)
-	mats["coin"] = _mat(Color("ffd23d"), 0.3, Color("ffb000") * 0.9)
-	mats["flag"] = _mat(Color("ff3b6b"), 0.6, Color("ff3b6b") * 0.4) if not on else _mat(Color("101010"), 0.6)
-	mats["star"] = _mat(Color.WHITE, 1.0, Color("ffffff") * 3.0) if not on else _mat(Color.WHITE, 1.0, Color("ff8080") * 2.0)
-	mats["cloud"] = _mat(Color("8a7ad8"), 1.0, Color("5a4aa8") * 0.3) if not on else _mat(Color("2a0a10"), 1.0)
-	mats["moon"] = _mat(Color("ff3020"), 1.0, Color("ff2010") * 2.5)
+	mats["skull_edge"] = _mat(Color("f0e8d0"), 0.7)
 	skull_eyes.visible = on
 	ball_band.visible = not on
-	mats[Climb.ICE] = _mat(Color("c8f4ff"), 0.05, Color("8ae8ff") * 0.35) if not on else _mat(Color("9ab0c0"), 0.05)
-	mats[Climb.CLOUD] = _mat(Color("ffffff"), 1.0, Color("ffffff") * 0.25) if not on else _mat(Color("6a5060"), 1.0)
-	mats["saw"] = _mat(Color("d8dce4"), 0.2, Color("ffffff") * 0.1) if not on else _mat(Color("b01020"), 0.3, Color("ff1020") * 0.8)
-	_stone_mats()
 	_apply_ball_mats()
 	if trail_fx:
 		set_trail(trail_id, trail_col)
-	if engine:
+	if engine and engine.path != null:
 		rebuild()
-	else:
-		_apply_scenery()
 
-## The world's colours over the Classic look (Skull keeps its own).
-func _apply_theme() -> void:
-	if voodoo:
-		return
-	var t: Dictionary = theme_of(int(engine.level))
-	var top := Color(t.sky[0])
-	var hor := Color(t.sky[1])
-	sky_mat.sky_top_color = top
-	sky_mat.sky_horizon_color = hor
-	sky_mat.ground_horizon_color = hor.darkened(0.15)
-	sky_mat.ground_bottom_color = top
-	env.fog_light_color = hor.darkened(0.3)
-	env.ambient_light_color = hor.lightened(0.5)
-	mats["tower"] = _mat(Color(t.tower), 0.9)
-	mats["band"] = _mat(Color(t.band), 0.9)
-	mats["window"] = _mat(Color(t.band).darkened(0.5), 0.6, Color(t.win) * 0.6)
-	mats[Climb.NORMAL] = _mat(Color(t.ledge), 0.8)
-	mats["edge"] = _mat(Color(t.edge), 0.7)
-	mats["cloud"] = _mat(hor, 1.0, hor * 0.3)
-	_stone_mats()
-
-## Ledge and wall materials: baked face shading (vertex colours) and stone pictures.
-func _stone_mats() -> void:
-	var tiled := [Climb.NORMAL, Climb.GOAL, Climb.CRUMBLE, Climb.MOVING]
-	for k in [Climb.NORMAL, Climb.SPIKE, Climb.CRUMBLE, Climb.MOVING, Climb.BOUNCE, Climb.GOAL, Climb.ICE, Climb.CLOUD]:
-		_stone_mat(mats[k], k in tiled)
-	_stone_mat(mats["band"], true)
-	# The ground ring all round the tower: the wall's band colour, flagstones.
-	mats["ring"] = (mats["band"] as StandardMaterial3D).duplicate()
-	var tw: StandardMaterial3D = mats["tower"]
-	tw.albedo_texture = _stone_tex("brick")
-	tw.vertex_color_use_as_albedo = false
-
-func _stone_mat(m: StandardMaterial3D, tiled: bool) -> void:
-	m.vertex_color_use_as_albedo = true
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	if tiled:
-		m.albedo_texture = _stone_tex("tile")
-
-func _apply_scenery() -> void:
-	if $Scenery:
-		for c in $Scenery.get_children():
-			var m: String = c.get_meta("mat", "")
-			if m != "" and c is MeshInstance3D:
-				c.material_override = mats[m]
-			if c.has_meta("skull_only"):
-				c.visible = voodoo
+## Materials of this level: only the kinds of ledge it has.
+func _level_mats(place: Dictionary, m: Dictionary) -> void:
+	var tint: Color = m.tint
+	var kinds := {}
+	for l in engine.ledges:
+		kinds[int(l.kind)] = true
+	Mats.keep_only([place.wall, place.ledge, place.ground, "tile", "plank", "tread", "ice", "belt"])
+	mats.clear()
+	mats["skull"] = voodoo
+	mats["wall"] = Mats.surface(place.wall, Color(place.wall_tint) * tint, {"glow_col": Color(place.get("glow", place.win)) if not voodoo else Color("ff2a18"),
+		"metal": {"brass": 0.55, "station": 0.35, "gold": 0.45}.get(place.wall, 0.0)})
+	var lt := Color(place.ledge_tint) if not voodoo else Color("e8dcc4")
+	mats["ledge"] = Mats.surface(place.ledge, lt)
+	mats["ring"] = Mats.surface(place.ledge, lt.lerp(Color(place.band), 0.35) if not voodoo else Color("a89c88"))
+	mats["prop"] = Mats.prop(Color.WHITE)
+	mats["decor"] = Mats.prop(tint, 1.9 if m.moon > 0.0 or m.stars > 0.4 else 1.5)
+	mats["spike"] = Color("6fe0ff") if not voodoo else Color("ff1828")
+	if place.wall in ["ice", "crystal", "station"] and not voodoo:   # blue spikes would hide there
+		mats["spike"] = Color("ff5aa0")
+	mats["slime"] = Color("49ff6a") if not voodoo else Color("9aff2a")
+	if kinds.has(Climb.CRUMBLE):
+		mats["crumble"] = Mats.surface("plank", Color("d89a62") if not voodoo else Color("c0a488"))
+	if kinds.has(Climb.MOVING):
+		mats["moving"] = Mats.surface("tread", Color(1.7, 1.35, 0.3) if not voodoo else Color("9a88a0"))
+	if kinds.has(Climb.LIFT):
+		mats["lift"] = Mats.surface("tread", Color("ff8a6a") if not voodoo else Color("8a3a34"))
+	if kinds.has(Climb.ICE):
+		mats["ice"] = Mats.surface("ice", Color("dff8ff") if not voodoo else Color("9ab0c0"))
+	belts.clear()
+	if kinds.has(Climb.BELT):
+		mats["belt_l"] = Mats.surface("belt")
+		mats["belt_r"] = Mats.surface("belt")
+		belts = [[mats["belt_l"], -1.0], [mats["belt_r"], 1.0]]
+	mats["goal"] = Mats.surface("tile", Color("ffd860"))
+	mats["coin"] = Mats.prop(Color.WHITE, 0.7, 0.3)
 
 func set_ball_colors(a: Color, b: Color, pattern: String = "band") -> void:
 	ball_a = a
@@ -530,43 +481,6 @@ static func _soft_dot() -> Texture2D:
 	_tex_cache["dot"] = t
 	return t
 
-## Grey pictures the materials tint: wall bricks (2 x 4 courses) and ledge flagstones (2 x 2).
-static func _stone_tex(kind: String) -> Texture2D:
-	if _tex_cache.has(kind):
-		return _tex_cache[kind]
-	var brick := kind == "brick"
-	var w := 128 if brick else 64
-	var h := 128 if brick else 64
-	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 77 if brick else 31
-	var cw := 64 if brick else 32
-	var ch := 32
-	var shade := {}
-	for y in h:
-		var row := y / ch
-		var off := (cw / 2) * (row % 2) if brick else 0
-		for x in w:
-			var cx := ((x + off) % w) / cw
-			var key := row * 16 + cx
-			if not shade.has(key):
-				shade[key] = rng.randf_range(0.78, 0.98)
-			var lx := (x + off) % cw
-			var ly := y % ch
-			var v: float = shade[key] + rng.randf_range(-0.035, 0.035)
-			var mortar := 3 if brick else 2
-			if lx < mortar or ly < mortar:
-				v = 0.5 + rng.randf_range(-0.03, 0.03)
-			elif ly < mortar + 2 or lx < mortar + 2:
-				v += 0.07   # lit top / left edge of each stone
-			elif ly > ch - 3 or lx > cw - 3:
-				v -= 0.09   # shaded bottom / right edge
-			img.set_pixel(x, y, Color(v, v, v))
-	img.generate_mipmaps()
-	var t := ImageTexture.create_from_image(img)
-	_tex_cache[kind] = t
-	return t
-
 func _apply_ball_mats() -> void:
 	if voodoo:
 		ball_body.material_override = _mat(Color("efe6d0"), 0.6, Color("ffffff") * 0.08)
@@ -582,364 +496,425 @@ func _apply_ball_mats() -> void:
 	ball_band.visible = false
 	planet_ring.visible = not voodoo and PATTERNS[ball_pat] == "planet"
 
-## Stars, purple clouds and floating islands far away (one draw call each kind is plenty).
-func _add_scenery() -> void:
-	var sc := Node3D.new()
-	sc.name = "Scenery"
-	add_child(sc)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 42
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	var star := SphereMesh.new()
-	star.radius = 0.12
-	star.height = 0.24
-	star.radial_segments = 6
-	star.rings = 3
-	mm.mesh = star
-	mm.instance_count = 260
-	for i in mm.instance_count:
-		var a := rng.randf() * TAU
-		var r := rng.randf_range(45.0, 70.0)
-		mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * rng.randf_range(0.6, 2.0)), Vector3(cos(a) * r, rng.randf_range(-10.0, 120.0), sin(a) * r)))
-	var stars := MultiMeshInstance3D.new()
-	stars.multimesh = mm
-	stars.set_meta("mat", "star")
-	sc.add_child(stars)
-	for i in 14:
-		var cl := MeshInstance3D.new()
-		var cm := SphereMesh.new()
-		cm.radius = rng.randf_range(3.0, 6.0)
-		cm.height = cm.radius
-		cl.mesh = cm
-		var a2 := rng.randf() * TAU
-		cl.position = Vector3(cos(a2) * 32.0, rng.randf_range(-6.0, 60.0), sin(a2) * 32.0)
-		cl.scale = Vector3(2.2, 0.6, 1.2)
-		cl.set_meta("mat", "cloud")
-		sc.add_child(cl)
-	for i in 5:
-		var isl := MeshInstance3D.new()
-		var im := CylinderMesh.new()
-		im.top_radius = rng.randf_range(1.5, 3.0)
-		im.bottom_radius = 0.2
-		im.height = im.top_radius * 1.6
-		im.radial_segments = 7
-		isl.mesh = im
-		var a3 := rng.randf() * TAU
-		isl.position = Vector3(cos(a3) * 24.0, rng.randf_range(-2.0, 40.0), sin(a3) * 24.0)
-		isl.set_meta("mat", "band")
-		sc.add_child(isl)
-	var moon := MeshInstance3D.new()
-	var mo := SphereMesh.new()
-	mo.radius = 5.0
-	mo.height = 10.0
-	moon.mesh = mo
-	moon.position = Vector3(-30, 40, -40)
-	moon.set_meta("mat", "moon")
-	moon.set_meta("skull_only", true)
-	sc.add_child(moon)
-
-## The tower and this level's ledges, coins and flag.
+## The wall, what hangs on it, and this level's ledges, coins and flag.
 func rebuild() -> void:
+	var t0 := Time.get_ticks_msec()
 	if level_root:
 		level_root.queue_free()
 	level_root = Node3D.new()
 	add_child(level_root)
-	ledge_nodes.clear()
-	coin_nodes.clear()
-	saw_nodes.clear()
-	cloud_nodes.clear()
-	_apply_theme()
-	_apply_scenery()
-	var top: float = engine.goal_y + 6.0
-	var tower := MeshInstance3D.new()
-	# var cm := CylinderMesh.new() ... (a plain cylinder; now a brick wall with its own UVs)
-	tower.mesh = _tower_mesh(-30.0, top)
-	tower.material_override = mats["tower"]
-	level_root.add_child(tower)
-	# Stone bands, glowing windows, battlements at the top.
-	var band := CylinderMesh.new()
-	band.top_radius = R_TOWER + 0.08
-	band.bottom_radius = R_TOWER + 0.08
-	band.height = 0.22
-	band.radial_segments = 24
-	var y := -2.0
-	while y < top:
-		var b := MeshInstance3D.new()
-		b.mesh = band
-		b.material_override = mats["band"]
-		b.position.y = y
-		level_root.add_child(b)
-		y += 2.4
-	var rng := RandomNumberGenerator.new()
-	rng.seed = engine.level
-	var win := BoxMesh.new()
-	win.size = Vector3(0.5, 0.9, 0.2)
-	var frame := BoxMesh.new()
-	frame.size = Vector3(0.72, 1.12, 0.14)
-	var sill := BoxMesh.new()
-	sill.size = Vector3(0.86, 0.1, 0.3)
-	var wy := 1.2
-	while wy < top:
-		var a := rng.randf() * TAU
-		var w := MeshInstance3D.new()
-		w.mesh = win
-		w.material_override = mats["window"]
-		w.position = Vector3(cos(a) * R_TOWER, wy, sin(a) * R_TOWER)
-		w.rotation.y = -a + PI / 2.0
-		level_root.add_child(w)
-		# A stone frame and a sill round each window (2026-12-12).
-		for part in [[frame, 0.0, -0.02], [sill, -0.6, 0.08]]:
-			var fm := MeshInstance3D.new()
-			fm.mesh = part[0]
-			fm.material_override = mats["band"]
-			fm.position = Vector3(cos(a) * (R_TOWER + float(part[2])), wy + float(part[1]), sin(a) * (R_TOWER + float(part[2])))
-			fm.rotation.y = -a + PI / 2.0
-			level_root.add_child(fm)
-		wy += 1.1
-	var merlon := BoxMesh.new()
-	merlon.size = Vector3(0.8, 0.8, 0.6)
-	for k in 12:
-		var a4 := TAU * k / 12.0
-		var m := MeshInstance3D.new()
-		m.mesh = merlon
-		m.material_override = mats["tower"]
-		m.position = Vector3(cos(a4) * (R_TOWER - 0.2), top + 0.4, sin(a4) * (R_TOWER - 0.2))
-		m.rotation.y = -a4
-		level_root.add_child(m)
-	var coin_mesh := CylinderMesh.new()
-	coin_mesh.top_radius = 0.22
-	coin_mesh.bottom_radius = 0.22
-	coin_mesh.height = 0.06
-	coin_mesh.radial_segments = 14
-	for l in engine.ledges:
-		var piv := Node3D.new()
-		level_root.add_child(piv)
-		var mi := MeshInstance3D.new()
-		mi.mesh = _slab(float(l.w) / Climb.R_PATH, int(l.kind))
-		# mi.material_override = mats[int(l.kind)] if l.kind != Climb.NORMAL or l.w < Climb.CIRC else mats["band"]
-		mi.material_override = mats[int(l.kind)] if l.kind != Climb.NORMAL or l.w < Climb.CIRC else mats["ring"]
-		piv.add_child(mi)
-		mi.position.y = float(l.y)
-		if l.kind == Climb.SPIKE:
-			_spikes(piv, float(l.w) / Climb.R_PATH, float(l.y))
-		elif l.kind == Climb.GOAL:
-			_flag(piv, float(l.y))
-		piv.rotation.y = -float(l.s) / Climb.R_PATH
-		ledge_nodes.append(piv)
-		if l.kind == Climb.CLOUD:
-			cloud_nodes.append([piv, l])
-		if l.coin:
-			var c := MeshInstance3D.new()
-			c.mesh = coin_mesh
-			c.material_override = mats["coin"]
-			c.rotation.x = PI / 2.0
-			var holder := Node3D.new()
-			holder.add_child(c)
-			piv.add_child(holder)
-			holder.position = Vector3(Climb.R_PATH, float(l.y) + 0.7, 0)
-			coin_nodes.append([holder, l])
+	for a in [ledge_nodes, coin_nodes, saw_nodes, cloud_nodes, band_nodes, gear_nodes, drop_nodes]:
+		a.clear()
+	beacon = null
+	_grown = false
+	var place: Dictionary = engine.place
+	var path = engine.path
+	var night: bool = Places.night(engine.level)
+	var m: Dictionary = Scenery.mood(place, night, voodoo)
+	env.ambient_light_color = m.ambient
+	light.light_color = m.sun
+	light.light_energy = m.sun_k
+	scenery.show_place(place, night, voodoo, path.closed)
+	_level_mats(place, m)
+	var top: float = engine.goal_y + 4.6
+	_wall(place, path, top)
+	ledge_nodes.resize(engine.ledges.size())   # built when the ball comes near (_grow)
+	_same.clear()
 	for sw in engine.saws:
 		_saw(sw)
+	for d in engine.drops:
+		_drop(d, str(place.drop[0]))
+	build_ms = Time.get_ticks_msec() - t0
 	_sync(0.0, true)
 
-## A saw blade standing on its ledge, facing out from the tower.
+func _add(mesh: Mesh, to: Node3D, shadows := true) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	if not shadows:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	to.add_child(mi)
+	return mi
+
+## The wall in one piece, or one piece per turning floor; then its trims, its top and the things on it.
+func _wall(place: Dictionary, path, top: float) -> void:
+	var tm: float = Mats.metres(place.wall)
+	var deep := -30.0 if place.ground in ["none", "clouds"] else -1.5
+	if place.shape == "well":
+		top = engine.goal_y + 7.0
+	var parts: Array = []            # [y0, y1, node]
+	if engine.bands.is_empty():
+		parts.append([deep, top, level_root])
+	else:
+		parts.append([deep, -0.3, level_root])
+		for b in engine.bands:
+			var n := Node3D.new()
+			level_root.add_child(n)
+			band_nodes.append([n, b])
+			parts.append([float(b.y0) - 0.3, minf(float(b.y1), top), n])
+	var trim_col := Color(place.band)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31 * engine.level + 5
+	var trim := Geo.mesh([[Build.moulding(path, [[-0.70, 0.17], [-0.60, 0.15], [-0.56, 0.07], [-0.56, -0.07], [-0.62, -0.13], [-0.70, -0.16]], trim_col), mats["decor"]]])
+	for q in parts:
+		if q[1] - q[0] < 0.1:
+			continue
+		var w: Array = Build.wall(path, q[0], q[1], tm)
+		_add(Geo.mesh([[w[0], mats["wall"]]]), q[2])
+		if not place.wall in ["canyon", "bark", "crystal", "ice"]:   # nature has no mouldings
+			var y: float = ceilf(maxf(q[0], 0.0) / 4.8) * 4.8 + 2.4
+			while y < q[1] - 0.5:
+				_add(trim, q[2], false).position.y = y
+				y += 4.8
+		_things(place, path, maxf(q[0], 0.2), q[1] - 0.6, q[2], rng)
+	var last: Node3D = parts[-1][2]
+	_crown(place, path, top, last)
+
+## The top of the wall: a cornice, battlements where it is a castle, and a roof of its own for some places.
+func _crown(place: Dictionary, path, y: float, to: Node3D) -> void:
+	var g = Geo.new()
+	var band := Color(place.band)
+	Build.moulding(path, [[-0.75, y + 0.30], [-0.38, y + 0.30], [-0.34, y + 0.12], [-0.46, y - 0.10], [-0.62, y - 0.38], [-0.70, y - 0.45]], band.lightened(0.12), g)
+	if place.shape == "well":
+		Build.moulding(path, [[-3.4, y + 0.32], [-0.75, y + 0.30]], Color("6aa850") if not voodoo else Color("3a2024"), g)
+	else:
+		Build.lid(path, y + 0.28, band.darkened(0.25), g)
+	if place.wall in ["castle", "moss", "basalt", "temple", "candy", "gold", "marble"]:
+		var n := int((path.length + path.ext_len * 2.0) / 1.25)
+		for k in n:
+			var s: float = -path.ext_len + (k + 0.5) * (path.length + path.ext_len * 2.0) / n
+			var f: Transform3D = path.frame(s)
+			g.box(path.at(s, -0.72, y + 0.62), Vector3(0.42, 0.72, 0.68), band.lightened(0.08), f.basis)
+			g.box(path.at(s, -0.72, y + 1.02), Vector3(0.52, 0.12, 0.80), band.lightened(0.25), f.basis)
+	var c := Vector3(0, y, 0)
+	match str(place.name):
+		"Twilight Keep", "Clockwork Tower", "Candy Castle", "Emerald Spire":
+			var roof: Color = {"Twilight Keep": Color("4a50b8"), "Clockwork Tower": Color("a85a30"), "Candy Castle": Color("ff5aa8"), "Emerald Spire": Color("3a8a5a")}[place.name]
+			if voodoo:
+				roof = Color("2a1418")
+			g.tube(c + Vector3(0, 0.3, 0), c + Vector3(0, 2.4, 0), 2.1, 2.1, band.lightened(0.05), 20, false)
+			g.tube(c + Vector3(0, 2.4, 0), c + Vector3(0, 6.6, 0), 2.6, 0.05, roof, 20, true, true, roof.lightened(0.25))
+			g.ball(c + Vector3(0, 6.7, 0), Vector3.ONE * 0.26, Color("ffd860"), 8, 6)
+			for k in 6:
+				var a := TAU * k / 6.0
+				g.box(c + Vector3(cos(a) * 2.1, 1.35, sin(a) * 2.1), Vector3(0.1, 1.1, 0.5), Geo.glow(Color(place.win), 0.8), Basis(Vector3.UP, -a))
+		"Storm Lighthouse":
+			g.tube(c + Vector3(0, 0.3, 0), c + Vector3(0, 0.7, 0), 2.2, 2.2, Color("e8eef4"), 18, false)
+			g.ball(c + Vector3(0, 1.7, 0), Vector3(0.7, 0.9, 0.7), Geo.glow(Color("fff0a8"), 1.0), 12, 8)
+			for k in 8:
+				var a := TAU * k / 8.0
+				g.tube(c + Vector3(cos(a) * 1.7, 0.7, sin(a) * 1.7), c + Vector3(cos(a) * 1.7, 2.9, sin(a) * 1.7), 0.07, 0.07, Color("3c4654"), 5, false)
+			g.tube(c + Vector3(0, 2.9, 0), c + Vector3(0, 4.3, 0), 2.1, 0.1, Color("d83a3a"), 18)
+			beacon = Node3D.new()
+			beacon.position = c + Vector3(0, 1.7, 0)
+			to.add_child(beacon)
+			for sg in [0.0, PI]:
+				var b := _add(_beam_mesh(0.35, 3.2, 26.0), beacon, false)
+				b.material_override = _beam_mat(Color("fff0b0"), 0.30)
+				b.rotation = Vector3(0, sg, PI / 2.0)
+		"Tree of Ages":
+			for k in 16:
+				var a := TAU * k / 16.0 * 2.4
+				var r := 1.0 + 3.2 * float(k % 4) / 3.0
+				g.ball(c + Vector3(cos(a) * r, 1.6 + 1.5 * float(k % 3), sin(a) * r), Vector3(2.3, 1.7, 2.3), Color("5aa840") if not voodoo else Color("40242a"), 9, 6, 0.14, k, Color("2f6a34") if not voodoo else Color("1c1014"))
+		"Star Station", "Glass Heights", "Building Site":
+			for q in [[1.2, 5.5], [-1.1, 3.6]]:
+				g.tube(c + Vector3(q[0], 0.3, 0.4), c + Vector3(q[0], q[1], 0.4), 0.07, 0.04, Color("c8d0dc"), 6)
+				g.ball(c + Vector3(q[0], q[1], 0.4), Vector3.ONE * 0.13, Geo.glow(Color("ff3a3a"), 1.0), 7, 5)
+	_add(Geo.mesh([[g, mats["decor"]]]), to)
+
+## Things on the wall between y0 and y1, wherever no ledge is in the way. Each kind is one mesh drawn many times.
+func _things(place: Dictionary, path, y0: float, y1: float, to: Node3D, rng: RandomNumberGenerator) -> void:
+	if y1 - y0 < 1.5:
+		return
+	var busy: Array = []             # [s, half, low, high] of every ledge near this piece
+	for l in engine.ledges:
+		if l.y > y0 - 4.0 and l.y < y1 + 4.0:
+			var hf: float = l.w * 0.5 + (l.amp * 1.4 if l.kind == Climb.MOVING else 0.0)
+			var up: float = l.amp if l.kind == Climb.LIFT else 0.0
+			busy.append([l.base_s, hf, l.y - 0.85 - up, l.y + (0.75 if l.kind != Climb.LIFT else 1.0) + up, l.w >= path.length])
+	var spots := {}                  # kind-variant-chunk -> transforms
+	var want := int((y1 - y0) * path.length / 6.5)
+	for i in want:
+		var kind: String = place.decor[rng.randi() % place.decor.size()]
+		var hw: float = Decor.SIZE[kind][0]
+		var hh: float = Decor.SIZE[kind][1]
+		for tries in 5:
+			var s := rng.randf_range(0.0, path.length) if path.closed else rng.randf_range(hw - path.ext_len * 0.7, path.length - hw + path.ext_len * 0.7)
+			var y := rng.randf_range(y0 + hh, maxf(y0 + hh, y1 - hh))
+			if hw > 0.3 and not path.uniform(s - hw, s + hw) and s > hw and s < path.length - hw:
+				continue
+			var ok := true
+			for b in busy:
+				if y + hh > b[2] and y - hh < b[3] and (b[4] or absf(path.diff(s, b[0])) < hw + b[1] + 0.05):
+					ok = false
+					break
+			if not ok:
+				continue
+			busy.append([s, hw, y - hh, y + hh, false])
+			var t: Transform3D = path.frame(s, y).translated_local(Vector3(Build.WALL, 0, 0))
+			if kind == "gear":
+				var gn := _add(_thing(kind, place, i % 2), to)
+				gn.transform = t
+				gear_nodes.append([gn, t.basis, (0.9 if i % 2 else -0.9) * (0.7 + 0.5 * rng.randf())])
+			else:
+				var key := "%s-%d-%d" % [kind, i % 2, int(y / CHUNK)]
+				if not spots.has(key):
+					spots[key] = [kind, i % 2, []]
+				spots[key][2].append(t)
+			break
+	for k in spots:
+		var q: Array = spots[k]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _thing(q[0], place, q[1])
+		mm.instance_count = q[2].size()
+		for i in q[2].size():
+			mm.set_instance_transform(i, q[2][i])
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		to.add_child(mi)
+
+var _thing_cache := {}
+func _thing(kind: String, place: Dictionary, v: int) -> Mesh:
+	if _thing_cache.get("place", "") != place.name:
+		_thing_cache = {"place": place.name}
+	var k := "%s %d" % [kind, v]
+	if not _thing_cache.has(k):
+		_thing_cache[k] = Geo.mesh([[Decor.build(kind, place, v), null]])
+	var m: ArrayMesh = _thing_cache[k]
+	m.surface_set_material(0, mats["decor"])
+	return m
+
+## Ledges near the ball at once, the others a few at a time, before the ball gets there.
+func _grow(near: float, budget_us: int) -> void:
+	var t0 := Time.get_ticks_usec()
+	while true:
+		var pick := -1
+		var best := INF
+		for i in ledge_nodes.size():
+			if ledge_nodes[i] == null:
+				var d: float = engine.ledges[i].y - engine.y
+				d = d if d >= 0.0 else -d * 1.6   # up first
+				if d < best:
+					best = d
+					pick = i
+		if pick < 0:
+			_grown = true
+			return
+		if best > near and Time.get_ticks_usec() - t0 > budget_us:
+			return
+		_ledge(engine.ledges[pick], pick, engine.place, engine.path)
+
+var _same := {}
+var _grown := false
+func _ledge(l: Dictionary, i: int, place: Dictionary, path) -> void:
+	var n := Node3D.new()
+	level_root.add_child(n)
+	# Walkways, and spikes of one width on an even wall, are the same mesh again and again.
+	var ring: bool = l.w >= path.length
+	var key := ""
+	if ring or (l.kind == Climb.SPIKE and path.uniform(l.base_s - l.w * 0.5, l.base_s + l.w * 0.5)):
+		key = "%d %.2f %.2f %d" % [l.kind, l.w, path.normal(l.base_s).angle_to(path.normal(path.wrap(l.base_s + 0.5))), 0 if ring else i % 2]
+	if key == "" or not _same.has(key):
+		var made := Geo.mesh(Build.ledge(path, l, place, mats, engine.level * 1000 + i))
+		if key == "":
+			_add(made, n)
+		else:
+			_same[key] = made
+	if key != "":
+		_add(_same[key], n)
+	n.transform = path.frame(l.s, l.y)
+	ledge_nodes[i] = n
+	if l.kind == Climb.CLOUD:
+		cloud_nodes.append([n, l])
+	if l.kind == Climb.GOAL:
+		var half: float = l.w * 0.5
+		var cloth := _add(Build.flag_cloth(voodoo), n, false)
+		cloth.material_override = _flag_mat()
+		cloth.position = Vector3(-0.35, 2.62, half * 0.45)
+		var beam := _add(_beam_mesh(1.0, 1.5, 16.0), n, false)
+		beam.material_override = _beam_mat(Color("ffe08a") if not voodoo else Color("ff3020"), 0.22)
+	if l.coin:
+		var holder := Node3D.new()
+		level_root.add_child(holder)
+		_add(_coin_mesh(), holder)
+		coin_nodes.append([holder, l])
+
+var _coin: Mesh
+## A thick coin with a raised rim and a star.
+func _coin_mesh() -> Mesh:
+	if _coin == null:
+		var g = Geo.new()
+		var gold := Geo.glow(Color("ffc82a"), 0.35)
+		g.tube(Vector3(-0.035, 0, 0), Vector3(0.035, 0, 0), 0.24, 0.24, gold, 18)
+		g.ring(Vector3.ZERO, Vector3.RIGHT, 0.24, 0.045, Geo.glow(Color("ffe272"), 0.35), 18, 6)
+		for sg in [-1.0, 1.0]:
+			for k in 5:
+				var a := TAU * k / 5.0
+				var o := Vector3(0.05 * sg, 0, 0)
+				var tip := o + Vector3(0, cos(a), sin(a)) * 0.16
+				for d in [-1.0, 1.0]:
+					var b := o + Vector3(0, cos(a + d * TAU / 10.0), sin(a + d * TAU / 10.0)) * 0.065
+					g.tri(o + Vector3(0.012 * sg, 0, 0), tip, b, Geo.glow(Color("fff0a8"), 0.4), Vector3(sg, 0, 0))
+		_coin = Geo.mesh([[g, null]])
+	_coin.surface_set_material(0, mats["coin"])
+	return _coin
+
+## A saw blade standing on its ledge, facing out from the wall.
 func _saw(sw: Dictionary) -> void:
 	var holder := Node3D.new()
 	level_root.add_child(holder)
-	var spinner := Node3D.new()
-	holder.add_child(spinner)
-	var disc := MeshInstance3D.new()
-	var dm := CylinderMesh.new()
-	dm.top_radius = Climb.SAW_R
-	dm.bottom_radius = Climb.SAW_R
-	dm.height = 0.08
-	dm.radial_segments = 16
-	disc.mesh = dm
-	disc.material_override = mats["saw"]
-	disc.rotation.z = PI / 2.0
-	spinner.add_child(disc)
-	var tooth := BoxMesh.new()
-	tooth.size = Vector3(0.06, 0.16, 0.16)
-	for k in 10:
-		var a := TAU * k / 10.0
-		var t := MeshInstance3D.new()
-		t.mesh = tooth
-		t.material_override = mats[Climb.SPIKE]
-		t.position = Vector3(0, cos(a), sin(a)) * (Climb.SAW_R + 0.04)
-		t.rotation.x = a + PI / 4.0
-		spinner.add_child(t)
+	var g = Geo.new()
+	var steel := Color("e4e8f0") if not voodoo else Color("c02030")
+	var r: float = Climb.SAW_R
+	g.tube(Vector3(-0.04, 0, 0), Vector3(0.04, 0, 0), r * 0.86, r * 0.86, steel, 20)
+	for k in 14:
+		var a := TAU * k / 14.0
+		var b := a + TAU / 14.0
+		var p0 := Vector3(0, cos(a), sin(a)) * r * 0.84
+		var p1 := Vector3(0, cos(b), sin(b)) * r * 0.84
+		var tip := Vector3(0, cos(b), sin(b)) * (r + 0.09)
+		for x in [-0.035, 0.035]:
+			g.tri(p0 + Vector3(x, 0, 0), p1 + Vector3(x, 0, 0), tip, Geo.glow(Color("ff5a4a"), 0.5), Vector3(signf(x), 0, 0))
+	for sg in [-1.0, 1.0]:
+		g.tube(Vector3(0.04 * sg, 0, 0), Vector3(0.08 * sg, 0, 0), 0.13, 0.10, Color("c83a2a"), 10)
+		for k in 4:
+			var a := TAU * k / 4.0
+			g.tube(Vector3(0.041 * sg, cos(a) * 0.24, sin(a) * 0.24), Vector3(0.045 * sg, cos(a) * 0.24, sin(a) * 0.24), 0.045, 0.045, Color("5a606c"), 7)
+	var spinner := _add(Geo.mesh([[g, Mats.prop(Color.WHITE, 1.2, 0.3)]]), holder)
 	saw_nodes.append([holder, spinner, sw])
 
-## A curved stone ledge from angle -half..half: flat top (top at y=0) from R_IN to the lip,
-## a raised lip on the outer edge, the outer face, a chamfer, the underside, end caps and
-## corbels under it into the wall. Faces carry their shade in the vertex colour; UVs in metres.
-## (Was a plain slab: top, outer face, underside, two ends, THICK 0.38.)
-func _slab(arc: float, kind: int) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := maxi(2, int(ceil(arc / 0.15)))
-	var half := arc / 2.0
-	var th := THICK if kind != Climb.CRUMBLE else THICK * 0.6
-	var ring := arc >= TAU - 0.01
-	var lip := 0.0 if kind in [Climb.CLOUD, Climb.BOUNCE] else LIP_H
-	var r_lip := R_OUT - LIP_W
-	var r_ch := R_OUT - CHAMFER
-	# Profile (r, y) going round the cut: top, lip, outer face, chamfer, underside.
-	var prof := [Vector2(R_IN, 0.0), Vector2(r_lip, 0.0), Vector2(r_lip, lip), Vector2(R_OUT, lip),
-		Vector2(R_OUT, -th + CHAMFER * 0.6), Vector2(r_ch, -th), Vector2(R_IN, -th)]
-	var shades := [SHADE_TOP, SHADE_LIP, SHADE_LIP, SHADE_SIDE, SHADE_CHAMFER, SHADE_UNDER]
-	for i in n:
-		var a0 := -half + arc * i / n
-		var a1 := -half + arc * (i + 1) / n
-		var d0 := Vector3(cos(a0), 0, sin(a0))
-		var d1 := Vector3(cos(a1), 0, sin(a1))
-		for k in prof.size() - 1:
-			var pa: Vector2 = prof[k]
-			var pb: Vector2 = prof[k + 1]
-			if pa.is_equal_approx(pb):
-				continue
-			var e := Vector2(pb.x - pa.x, pb.y - pa.y).normalized()
-			var nrm2 := Vector2(e.y, -e.x)   # outward in the (r, y) plane
-			var amid := (a0 + a1) * 0.5
-			var nrm := Vector3(cos(amid) * nrm2.x, nrm2.y, sin(amid) * nrm2.x)
-			var c := Color(shades[k], shades[k], shades[k])
-			var u0: float = a0 * Climb.R_PATH / TILE
-			var u1: float = a1 * Climb.R_PATH / TILE
-			var va := (pa.x + absf(pa.y)) / TILE
-			var vb := (pb.x + absf(pb.y)) / TILE
-			_q(st, d0 * pa.x + Vector3.UP * pa.y, d1 * pa.x + Vector3.UP * pa.y, d1 * pb.x + Vector3.UP * pb.y, d0 * pb.x + Vector3.UP * pb.y,
-				nrm, c, Vector2(u0, va), Vector2(u1, va), Vector2(u1, vb), Vector2(u0, vb))
-	if not ring:
-		# End caps: the profile as a fan.
-		for e2 in [-half, half]:
-			var d := Vector3(cos(e2), 0, sin(e2))
-			var tan := Vector3(-sin(e2), 0, cos(e2)) * (1.0 if e2 > 0.0 else -1.0)
-			var c2 := Color(SHADE_END, SHADE_END, SHADE_END)
-			var mid := Vector2(R_IN + 0.5, -th * 0.5)
-			for k in prof.size():
-				var pa2: Vector2 = prof[k]
-				var pb2: Vector2 = prof[(k + 1) % prof.size()]
-				_tri(st, d * mid.x + Vector3.UP * mid.y, d * pa2.x + Vector3.UP * pa2.y, d * pb2.x + Vector3.UP * pb2.y, tan, c2)
-		# Corbels: stone brackets under the ledge, into the wall.
-		var spots := [0.0] if arc * Climb.R_PATH < 1.7 else [-half * 0.55, half * 0.55]
-		if kind != Climb.CLOUD:
-			for ac in spots:
-				_corbel(st, float(ac), th)
-	st.index()
-	return st.commit()
+## Something that falls, and the dark spot where it will land.
+func _drop(d: Dictionary, kind: String) -> void:
+	var n := _add(Geo.mesh([[Build.faller(kind), mats["prop"]]]), level_root)
+	var spot := _add(shadow_blob.mesh, level_root, false)
+	var m: StandardMaterial3D = shadow_blob.material_override.duplicate()
+	m.albedo_color = Color(0.5, 0.0, 0.0, 0.7)
+	spot.material_override = m
+	drop_nodes.append([n, spot, d])
 
-## A wedge from the wall out under the ledge.
-func _corbel(st: SurfaceTool, ac: float, th: float) -> void:
-	var d := Vector3(cos(ac), 0, sin(ac))
-	var t := Vector3(-sin(ac), 0, cos(ac)) * 0.16
-	var y0 := -th
-	var reach := 0.95
-	var drop := 0.85
-	var c := Color(SHADE_CORBEL, SHADE_CORBEL, SHADE_CORBEL)
-	var tl := d * R_IN + t + Vector3.UP * y0
-	var tr := d * R_IN - t + Vector3.UP * y0
-	var ol := d * (R_IN + reach) + t + Vector3.UP * y0
-	var orr := d * (R_IN + reach) - t + Vector3.UP * y0
-	var bl := d * R_IN + t + Vector3.UP * (y0 - drop)
-	var br := d * R_IN - t + Vector3.UP * (y0 - drop)
-	var slope := (d * drop + Vector3.UP * -reach).normalized() * -1.0
-	_q(st, ol, orr, br, bl, -slope, c, Vector2(0, 0), Vector2(0.3, 0), Vector2(0.3, 0.8), Vector2(0, 0.8))
-	_tri(st, tl, ol, bl, t.normalized(), c * 1.1)
-	_tri(st, tr, br, orr, -t.normalized(), c * 1.1)
+## A shaft of light (the flag, the lighthouse): a cone that fades out along its length.
+func _beam_mesh(r0: float, r1: float, len_: float) -> Mesh:
+	var g = Geo.new()
+	g.tube(Vector3.ZERO, Vector3(0, len_, 0), r0, r1, Color.WHITE, 16, false)
+	return Geo.mesh([[g, null]])
 
-## The tower wall: an open cylinder with brick UVs (whole bricks round the ring) and a lid.
-func _tower_mesh(y0: float, y1: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var seg := 40
-	var reps := roundf(TAU * R_TOWER / BRICK_W)
-	for i in seg:
-		var a0 := TAU * i / seg
-		var a1 := TAU * (i + 1) / seg
-		var d0 := Vector3(cos(a0), 0, sin(a0))
-		var d1 := Vector3(cos(a1), 0, sin(a1))
-		var u0 := reps * float(i) / seg
-		var u1 := reps * float(i + 1) / seg
-		var nrm := (d0 + d1).normalized()
-		_q(st, d0 * R_TOWER + Vector3.UP * y1, d0 * R_TOWER + Vector3.UP * y0, d1 * R_TOWER + Vector3.UP * y0, d1 * R_TOWER + Vector3.UP * y1,
-			nrm, Color.WHITE, Vector2(u0, -y1 / BRICK_H), Vector2(u0, -y0 / BRICK_H), Vector2(u1, -y0 / BRICK_H), Vector2(u1, -y1 / BRICK_H))
-		_tri(st, Vector3.UP * y1, d0 * R_TOWER + Vector3.UP * y1, d1 * R_TOWER + Vector3.UP * y1, Vector3.UP, Color(0.6, 0.6, 0.6))
-	return st.commit()
+func _beam_mat(c: Color, k: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = Mats.shader("""
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec3 col : source_color;
+uniform float k;
+uniform float len;
+varying float h;
+void vertex() { h = VERTEX.y / len; }
+void fragment() {
+	float f = abs(dot(NORMAL, VIEW));
+	ALBEDO = col * k * pow(1.0 - clamp(h, 0.0, 1.0), 1.5) * f * f;
+}
+""")
+	m.set_shader_parameter("col", c)
+	m.set_shader_parameter("k", k)
+	m.set_shader_parameter("len", 16.0 if k < 0.25 else 26.0)
+	return m
 
-func _q(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, nrm: Vector3, col: Color, ua: Vector2, ub: Vector2, uc: Vector2, ud: Vector2) -> void:
-	for v in [[a, ua], [b, ub], [c, uc], [a, ua], [c, uc], [d, ud]]:
-		st.set_normal(nrm)
-		st.set_color(col)
-		st.set_uv(v[1])
-		st.add_vertex(v[0])
+func _flag_mat() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = Mats.shader("""
+shader_type spatial;
+render_mode cull_disabled;
+void vertex() {
+	float far = clamp(-VERTEX.z / 1.36, 0.0, 1.0);
+	VERTEX.x += sin(VERTEX.z * 4.5 + TIME * 5.0 + VERTEX.y) * 0.16 * far;
+	VERTEX.y += sin(VERTEX.z * 3.0 + TIME * 4.0) * 0.05 * far;
+}
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	EMISSION = COLOR.rgb * 0.25;
+	ROUGHNESS = 0.8;
+}
+""")
+	return m
 
-func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, nrm: Vector3, col: Color) -> void:
-	for v in [a, b, c]:
-		st.set_normal(nrm)
-		st.set_color(col)
-		st.set_uv(Vector2(v.x + v.z, v.y) / TILE)
-		st.add_vertex(v)
-
-func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
-	st.add_vertex(a)
-	st.add_vertex(b)
-	st.add_vertex(c)
-	st.add_vertex(a)
-	st.add_vertex(c)
-	st.add_vertex(d)
-
-func _spikes(piv: Node3D, arc: float, ly: float) -> void:
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.0
-	cone.bottom_radius = 0.16
-	cone.height = 0.6
-	cone.radial_segments = 6
-	var n := 4
-	for i in n:
-		for r in [3.4, 4.05]:
-			var a := -arc / 2.0 + arc * (i + 0.5) / n
-			var sp := MeshInstance3D.new()
-			sp.mesh = cone
-			sp.material_override = mats[Climb.SPIKE]
-			sp.position = Vector3(cos(a) * r, ly + 0.3, sin(a) * r)
-			piv.add_child(sp)
-
-func _flag(piv: Node3D, ly: float) -> void:
-	var pole := MeshInstance3D.new()
-	var pm := CylinderMesh.new()
-	pm.top_radius = 0.05
-	pm.bottom_radius = 0.05
-	pm.height = 2.2
-	pole.mesh = pm
-	pole.material_override = mats["edge"]
-	pole.position = Vector3(4.1, ly + 1.1, 0)
-	piv.add_child(pole)
-	var fl := MeshInstance3D.new()
-	var fm := BoxMesh.new()
-	fm.size = Vector3(0.05, 0.6, 0.9)
-	fl.mesh = fm
-	fl.material_override = mats["flag"]
-	fl.position = Vector3(4.1, ly + 1.85, 0.47)
-	piv.add_child(fl)
+## White streaks in a gust.
+func _build_wind() -> void:
+	wind_fx = CPUParticles3D.new()
+	wind_fx.local_coords = false
+	wind_fx.emitting = false
+	wind_fx.amount = 46
+	wind_fx.lifetime = 0.8
+	wind_fx.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	wind_fx.emission_box_extents = Vector3(5, 7, 5)
+	wind_fx.spread = 3.0
+	wind_fx.gravity = Vector3.ZERO
+	wind_fx.initial_velocity_min = 13.0
+	wind_fx.initial_velocity_max = 20.0
+	wind_fx.particle_flag_align_y = true
+	wind_fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var q := BoxMesh.new()
+	q.size = Vector3(0.025, 1.3, 0.025)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(1, 1, 1, 0.45)
+	q.material = m
+	wind_fx.mesh = q
+	add_child(wind_fx)
 
 ## The soft shadow on the ledge right under the ball: smaller and fainter the higher it is.
-func _place_shadow(a: float) -> void:
+func _place_shadow() -> void:
 	var best := -INF
 	for l in engine.ledges:
 		if l.gone or not engine.solid(l):
 			continue
 		var top: float = l.y
-		if top <= engine.y - Climb.BALL_R + 0.02 and top > best and absf(Climb.wrap_d(engine.s, l.s)) <= float(l.w) * 0.5:
+		if top <= engine.y - Climb.BALL_R + 0.02 and top > best and absf(engine.wrap_d(engine.s, l.s)) <= float(l.w) * 0.5:
 			best = top
 	shadow_blob.visible = best > -INF and engine.y - best < 8.0
 	if not shadow_blob.visible:
 		return
 	var hgt: float = engine.y - Climb.BALL_R - best
 	var k := clampf(1.0 - hgt / 8.0, 0.2, 1.0)
-	shadow_blob.position = Vector3(cos(a) * Climb.R_PATH, best + 0.015, sin(a) * Climb.R_PATH)
+	shadow_blob.position = engine.path.at(engine.s, 0.0, best + 0.02)
 	shadow_blob.scale = Vector3.ONE * Climb.BALL_R * 2.4 * (0.6 + 0.4 * k)
 	(shadow_blob.material_override as StandardMaterial3D).albedo_color = Color(0, 0, 0, 0.6 * k)
+
+## How much the picture costs: 0 = everything, 1 = no edge smoothing, 85 % sharpness, 2 = 70 %, 3 = 60 % and no
+## shadows. Starts lower on chips known to be small, steps down while play is slow, and keeps what it found.
+static var _quality := -1
+var auto_quality := true               # the picture tools switch it off
+var _slow_t := 0.0
+var _slow_n := 0
+
+func _set_quality(q: int) -> void:
+	_quality = clampi(q, 0, 3)
+	var vp := get_viewport() as SubViewport
+	if vp:
+		if _quality > 0:
+			vp.msaa_3d = Viewport.MSAA_DISABLED
+		vp.scaling_3d_scale = [1.0, 0.85, 0.7, 0.6][_quality]
+	light.shadow_enabled = _quality < 3
+	light.shadow_blur = 1.5 if _quality == 0 else 0.8
+
+func _watch_speed(dt: float) -> void:
+	if not auto_quality:
+		return
+	if _quality < 0:
+		var gpu := RenderingServer.get_video_adapter_name()
+		_set_quality(2 if "UHD Graphics" in gpu else (1 if ("Adreno" in gpu and gpu.to_int() < 700) or "Mali-G5" in gpu else 0))
+	if dt <= 0.0 or engine.clock < 1.0 or _quality >= 3:   # the first second still builds things
+		_slow_t = 0.0
+		_slow_n = 0
+		return
+	_slow_t += dt
+	_slow_n += 1
+	if _slow_t > 1.2 and _slow_n >= 6:
+		if _slow_t / _slow_n > 0.030:   # under 33 pictures a second
+			_set_quality(_quality + 1)
+		_slow_t = 0.0
+		_slow_n = 0
 
 func bump() -> void:
 	squash = 0.18
@@ -949,24 +924,52 @@ func _process(delta: float) -> void:
 		_sync(delta, false)
 
 func _sync(delta: float, snap: bool) -> void:
+	var path = engine.path
 	squash = maxf(0.0, squash - delta)
+	_watch_speed(delta)
+	if not _grown:
+		_grow(13.0, 0 if snap else 3000)
 	for i in ledge_nodes.size():
 		var l: Dictionary = engine.ledges[i]
-		var piv: Node3D = ledge_nodes[i]
-		piv.rotation.y = -float(l.s) / Climb.R_PATH
-		piv.visible = not l.gone and absf(float(l.y) - engine.y) < 26.0
-		if l.t >= 0.0 and not l.gone:
-			piv.position = Vector3(sin(engine.clock * 60.0) * 0.04, -float(l.t) * 0.3, 0)
-		else:
-			piv.position = Vector3.ZERO
+		var n: Node3D = ledge_nodes[i]
+		if n == null:
+			continue
+		n.visible = not l.gone and absf(float(l.y) - engine.y) < SEE
+		if not n.visible:
+			continue
+		var shake := Vector3.ZERO
+		if l.t >= 0.0:
+			shake = Vector3(sin(engine.clock * 60.0) * 0.04, -float(l.t) * 0.3, 0)
+		if l.band >= 0 or l.amp > 0.0 or l.t >= 0.0 or l.kind == Climb.CRUMBLE:
+			n.transform = path.frame(l.s, l.y).translated_local(shake)
+	for bn in band_nodes:   # a floor turns: the same turn its ledges make
+		bn[0].transform = path.frame(bn[1].off) * path.frame(0.0).affine_inverse()
+	for gn in gear_nodes:
+		var gr: MeshInstance3D = gn[0]
+		gr.visible = absf(gr.position.y - engine.y) < 16.0
+		if gr.visible:
+			gr.basis = (gn[1] as Basis) * Basis(Vector3.RIGHT, engine.clock * gn[2])
 	for sn in saw_nodes:
 		var sw: Dictionary = sn[2]
-		var sa: float = float(sw.s) / Climb.R_PATH
 		var holder: Node3D = sn[0]
-		holder.position = Vector3(cos(sa) * Climb.R_PATH, float(sw.y), sin(sa) * Climb.R_PATH)
-		holder.rotation.y = -sa
-		holder.visible = absf(float(sw.y) - engine.y) < 26.0
+		holder.transform = path.frame(sw.s, sw.y)
+		holder.visible = absf(float(sw.y) - engine.y) < SEE
 		(sn[1] as Node3D).rotation.x = engine.clock * 9.0
+	for dn in drop_nodes:
+		var d: Dictionary = dn[2]
+		var t := fposmod(engine.clock + float(d.ph), float(d.period))
+		var body: Node3D = dn[0]
+		var spot: Node3D = dn[1]
+		body.visible = d.on and absf(float(d.y) - engine.y) < SEE
+		spot.visible = body.visible
+		if not body.visible:
+			continue
+		var warn := t < Climb.DROP_WARN
+		body.position = path.at(d.s, sin(engine.clock * 55.0) * 0.05 if warn else 0.0, d.y)
+		body.rotation = Vector3.ZERO if warn or engine.place.drop[0] == "icicle" else Vector3(t * 3.0, t, t * 2.0)
+		var ly: float = engine.ledges[d.li].y
+		spot.position = path.at(d.s, 0.0, ly + 0.018)
+		spot.scale = Vector3.ONE * lerpf(1.3, 0.75, clampf((float(d.y) - ly) / 6.0, 0.0, 1.0))
 	# Clouds: solid, then blink, then gone for a moment.
 	for cl in cloud_nodes:
 		var l: Dictionary = cl[1]
@@ -978,13 +981,18 @@ func _sync(delta: float, snap: bool) -> void:
 			p.visible = p.visible and fmod(engine.clock, 0.2) < 0.12
 	for cn in coin_nodes:
 		var holder: Node3D = cn[0]
-		holder.visible = not cn[1].got
-		holder.rotation.y = engine.clock * 3.0
-	var a: float = engine.s / Climb.R_PATH
-	var bp := Vector3(cos(a) * Climb.R_PATH, engine.y, sin(a) * Climb.R_PATH)
+		var l: Dictionary = cn[1]
+		holder.visible = not l.got and absf(float(l.y) - engine.y) < SEE
+		if holder.visible:
+			holder.position = path.at(l.s, 0.0, float(l.y) + 0.7 + sin(engine.clock * 2.0 + float(l.base_s)) * 0.05)
+			holder.rotation.y = engine.clock * 3.0
+	for b in belts:
+		b[0].set_shader_parameter("scroll", fposmod(-engine.clock * Climb.BELT_V * b[1] / 1.6, 1.0))
+	var bp: Vector3 = path.at(engine.s, 0.0, engine.y)
 	ball.position = bp
 	# Face outward; roll around the tangent.
-	ball.rotation = Vector3(0, -a + PI / 2.0, 0)
+	var out: Vector2 = path.normal(engine.s)
+	ball.rotation = Vector3(0, -out.angle() + PI / 2.0, 0)
 	ball_body.rotation = Vector3(0, 0, 0) if voodoo else Vector3(0, 0, engine.rolled / Climb.BALL_R)  # was -rolled: rolled backwards (owner 2026-12-04)
 	if voodoo:
 		ball_body.rotation.y = clampf(-engine.vs * 0.15, -0.7, 0.7)
@@ -992,15 +1000,35 @@ func _sync(delta: float, snap: bool) -> void:
 	ball_body.scale = Vector3(1.0 + q * 0.25, 1.0 - q * 0.3, 1.0 + q * 0.25)
 	ball.visible = engine.hurt_t <= 0.0 or fmod(engine.clock, 0.16) < 0.1
 	ball_mat.set_shader_parameter("time", engine.clock)
-	_draw_trail(bp)
-	_place_shadow(a)
-	# Camera: outside the tower, swinging round with the ball, a little above it.
+	# Camera: in front of the wall, going along (and round corners softly) with the ball, a little above it.
 	if snap:
-		cam_a = a
+		cam_s = engine.s
 		cam_y = engine.y
 	else:
-		cam_a += Climb.wrap_d(engine.s, cam_a * Climb.R_PATH) / Climb.R_PATH * minf(1.0, delta * 4.0)
+		cam_s = path.wrap(cam_s + engine.wrap_d(engine.s, cam_s) * minf(1.0, delta * 4.0))
 		cam_y = lerpf(cam_y, engine.y, minf(1.0, delta * 4.0))
-	var cr := Climb.R_PATH + 12.5
-	cam.position = Vector3(cos(cam_a) * cr, cam_y + 5.0, sin(cam_a) * cr)
-	cam.look_at(Vector3(cos(cam_a) * 1.2, cam_y + 0.9, sin(cam_a) * 1.2), Vector3.UP)
+	var want: Vector2 = path.soft_normal(cam_s)
+	cam_n = want if snap else cam_n.slerp(want, minf(1.0, delta * 6.0)).normalized()
+	var at: Vector2 = path.pos(cam_s)
+	var eye: Vector2 = at + cam_n * path.cam_d
+	var look: Vector2 = at - cam_n * 2.5
+	cam.look_at_from_position(Vector3(eye.x, cam_y + 5.0 * path.cam_d / 12.5, eye.y), Vector3(look.x, cam_y + 0.9, look.y), Vector3.UP)
+	# The sun stays over the player's shoulder: every side of a tower gets light and shadows.
+	var sun := cam_n.rotated(0.75)
+	light.look_at_from_position(Vector3.ZERO, -Vector3(sun.x, 1.05, sun.y), Vector3.UP)
+	scenery.follow(bp, engine.clock)
+	if beacon:
+		beacon.rotation.y = engine.clock * 0.9
+	var blow: bool = absf(engine.gust) > 0.3
+	if wind_fx.emitting != blow:
+		wind_fx.emitting = blow
+	if blow:
+		wind_fx.direction = Vector3(-out.y, 0, out.x) * signf(engine.gust)
+		wind_fx.position = bp + Vector3(out.x, 0, out.y) * 2.5 - wind_fx.direction * 5.0
+	_draw_trail(bp)
+	_place_shadow()
+
+# Kept lines from the round-tower version (2026-12-02 to 2026-12-28):
+# const THICK := 0.38
+# var cm := CylinderMesh.new() ... (a plain cylinder; now a brick wall with its own UVs)
+# mi.material_override = mats[int(l.kind)] if l.kind != Climb.NORMAL or l.w < Climb.CIRC else mats["band"]
