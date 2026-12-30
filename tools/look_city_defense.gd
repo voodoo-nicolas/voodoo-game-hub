@@ -4,7 +4,7 @@ extends SceneTree
 ## -- <out dir> <missions 0,1,..> <sizes phone,side,pc> <what: wave,boss,hurt,prep,bench> [folder of an older version]
 ## An older version = its city_defense_reloaded.gd and backdrop in a folder of this checkout, shown in place of today's.
 
-const SIZES := {"phone": Vector2i(405, 720), "side": Vector2i(1280, 720), "pc": Vector2i(1540, 720), "low": Vector2i(1280, 720)}
+const SIZES := {"phone": Vector2i(405, 720), "side": Vector2i(1280, 720), "pc": Vector2i(1540, 720), "low": Vector2i(1280, 720), "hd": Vector2i(810, 1440)}
 const NOW := "res://scripts/games/city_defense/city_defense_reloaded.gd"
 var out := ""
 var rl: Control          # the RELOADED screen alone, without the game around it
@@ -97,17 +97,23 @@ func _run(missions: Array, sizes: Array, what: Array, screen: Script) -> void:
 				e.blasts.append({"p": e.boss_ref.p, "t": 0.0, "dur": 0.4, "r": 60.0, "dmg": 9, "hit": [], "kind": "player"})
 				_play(0.8)
 				await _snap("%s_m%d_down" % [sz, m])
+				_play(0.9)                       # the boss comes apart; over the neon city: lightning
+				if m == 3:
+					rl.view.bolt.clear()
+					rl.view.bolt_t = -0.01
+					_play(0.1)
+				await _snap("%s_m%d_apart" % [sz, m])
 			elif "bench" in what:
 				await _bench(sz, m)
 			elif "cost" in what:                 # what each layer of the view costs: the frame without it
 				DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 				await _frames(30)
 				var line := "LOOK cost %s m%d: all %.1f" % [sz, m, await _ms(1.2)]
-				for c in [rl.view.sky, rl.view.back, rl.view.water, rl.view.lights, rl.view.mid, rl.view.glow, rl.view.top]:
+				for c in [rl.view.sky, rl.view.cloud_layer, rl.view.back, rl.view.water, rl.view.lights, rl.view.mid, rl.view.glow, rl.view.top]:
 					c.modulate.a = 0.0
 					var was: bool = c.visible
 					c.visible = false
-					line += "  -%s %.1f" % [["sky", "back", "water", "lights", "mid", "glow", "top"][[rl.view.sky, rl.view.back, rl.view.water, rl.view.lights, rl.view.mid, rl.view.glow, rl.view.top].find(c)], await _ms(1.0)]
+					line += "  -%s %.1f" % [["sky", "clouds", "back", "water", "lights", "mid", "glow", "top"][[rl.view.sky, rl.view.cloud_layer, rl.view.back, rl.view.water, rl.view.lights, rl.view.mid, rl.view.glow, rl.view.top].find(c)], await _ms(1.0)]
 					c.visible = was
 					c.modulate.a = 1.0
 				rl.view.visible = false
