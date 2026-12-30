@@ -837,6 +837,9 @@
  "already registered": [
   "scripts\\common\\auth.gd"
  ],
+ "at half speed": [
+  "scripts\\games\\evolution\\evolution_data.gd"
+ ],
  "at size 10 it says grow to size 11... there is no size 11": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
@@ -875,6 +878,9 @@
  ],
  "core.v%d.pck": [
   "scripts\\common\\core_update.gd"
+ ],
+ "could be a little stronger": [
+  "scripts\\games\\evolution\\evolution_engine.gd"
  ],
  "ddddddddddddhhhhaaaqqBBBCCCqqqqqqaaahhhddddddddddddddddddseeeeeeeeeeeesssssskfff": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -1247,6 +1253,9 @@
   "scripts\\games\\evolution\\evolution_boss.gd",
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
+ "make them a little more rare": [
+  "scripts\\games\\evolution\\evolution_engine.gd"
+ ],
  "mateIn1": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
  ],
@@ -1364,9 +1373,6 @@
  "resume last game": [
   "scripts\\hub\\hub.gd"
  ],
- "rim%d": [
-  "scripts\\games\\tower_drop\\tower_drop_world.gd"
- ],
  "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1": [
   "scripts\\games\\chess\\chess_engine.gd"
  ],
@@ -1381,6 +1387,9 @@
  ],
  "sea|%d|%s": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+ ],
+ "slow down the rare creatures just a little bit": [
+  "scripts\\games\\evolution\\evolution_engine.gd"
  ],
  "smotheredMate": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
