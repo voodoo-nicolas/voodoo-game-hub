@@ -130,9 +130,28 @@ static func fine(px: Vector2) -> float:
 	var most := 500000.0 if is_weak() else 3700000.0
 	return clampf(sqrt(most / maxf(px.x * px.y, 1.0)), 0.45, 1.0)
 
+const LIBRARY := ["PalmTree_1", "PalmTree_2", "PalmTree_3", "PalmTree_4", "canoe", "canoe_paddle", "lily_small", "lily_large", "Lilypad",
+	"statue_head", "statue_obelisk", "Environment_LargeBones", "Environment_Skulls"]
+const HERS := ["Superhero_Female_FullBody.gltf", "aa_anims.res", "Hair_Buns.gltf", "Hair_BuzzedFemale.gltf", "Hair_Long.gltf", "Hair_SimpleParted.gltf",
+	"T_Superhero_Female_Light_BaseColor.png", "T_Superhero_Female_Normal.png", "T_Superhero_Female_Roughness.png",
+	"T_Hair_1_BaseColor.png", "T_Hair_1_Normal.png", "T_Hair_2_BaseColor.png", "T_Hair_2_Normal.png"]
+var _hers: Array = []   # held, so that building her finds them loaded
+
+## Every model is read before the first shader is made. Reading one while the shaders were being built froze the
+## phone renderer for good on a first start (empty shader cache, Intel UHD 600: 5 of 5, always at the canoe).
+func _load_models() -> void:
+	for name in LIBRARY:
+		var path: String = NATURE + name + ".glb"
+		if ResourceLoader.exists(path):
+			_scenes[path] = load(path)
+	for file in HERS:
+		if ResourceLoader.exists(AaCharacter.DIR + file):
+			_hers.append(load(AaCharacter.DIR + file))
+
 func setup(p_engine, defs: Array, p_skull: bool) -> void:
 	engine = p_engine
 	skull = p_skull
+	_load_models()
 	land = AaLand.new()
 	fx = AaFx.new()
 	add_child(fx)
