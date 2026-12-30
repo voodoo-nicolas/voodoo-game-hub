@@ -5533,6 +5533,106 @@
    "date": "2026-11-13"
   },
   {
+   "file": "games/pool/tex/wood.jpg",
+   "what": "Pool: rail and panel wood",
+   "source": "Drawn by tools/pool_3d_art.py (code, no outside source), 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/pool/tex/floor.jpg",
+   "what": "Pool: floor boards",
+   "source": "Drawn by tools/pool_3d_art.py (code, no outside source), 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/pool/tex/cloth.jpg",
+   "what": "Pool: weave of the cloth",
+   "source": "Drawn by tools/pool_3d_art.py (code, no outside source), 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/pool/tex/balls.png",
+   "what": "Pool: numbers on the balls",
+   "source": "Drawn by tools/pool_3d_art.py, 2026-12-30; digits set in Russo One (OFL-1.1, credited as games/checkers/title.ttf)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/pool/tex/sign_tube_en.png",
+   "what": "Pool: neon sign (tube, en)",
+   "source": "Drawn by tools/pool_3d_art.py, 2026-12-30; letters set in Lobster (OFL-1.1, credited as games/pool/title.ttf)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/pool/tex/sign_glow_en.png",
+   "what": "Pool: neon sign (glow, en)",
+   "source": "Drawn by tools/pool_3d_art.py, 2026-12-30; letters set in Lobster (OFL-1.1, credited as games/pool/title.ttf)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/pool/tex/sign_tube_es.png",
+   "what": "Pool: neon sign (tube, es)",
+   "source": "Drawn by tools/pool_3d_art.py, 2026-12-30; letters set in Lobster (OFL-1.1, credited as games/pool/title.ttf)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/pool/tex/sign_glow_es.png",
+   "what": "Pool: neon sign (glow, es)",
+   "source": "Drawn by tools/pool_3d_art.py, 2026-12-30; letters set in Lobster (OFL-1.1, credited as games/pool/title.ttf)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/pool/tex/logo_classic.jpg",
+   "what": "Pool: the owner's skull V on the cloth (classic)",
+   "source": "cut out of games/pool/table_classic.jpg (owner's art) by tools/pool_3d_art.py",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/pool/tex/logo_voodoo.jpg",
+   "what": "Pool: the owner's skull V on the cloth (voodoo)",
+   "source": "cut out of games/pool/table_voodoo.jpg (owner's art) by tools/pool_3d_art.py",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
    "file": "games/tilt_maze/title.ttf",
    "what": "Title font of the tilt_maze Landing (menu style, docs/MENU_STYLES.md)",
    "source": "Google Fonts: Monoton",
@@ -11427,6 +11527,17 @@
    "proof": "media/licenses/OWNER_GAME_ART.md",
    "url": "",
    "date": "2026-12-26",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/moon_lander/art/",
+   "what": "Moon Lander pictures: the menus (eight worlds, eight race tracks, six modes) and the far mountains of each world (far_*)",
+   "source": "made in the game by code: tools/bake_moon_lander.gd, tools/bake_moon_lander_far.gd",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-29",
    "processed_by": "Claude Code"
   },
   {
