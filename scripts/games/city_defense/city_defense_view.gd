@@ -858,7 +858,7 @@ func _draw_top() -> void:
 	if engine.boss_ref != null:
 		var b: Dictionary = engine.boss_ref
 		var w := s.x * 0.6
-		var at := Vector2((s.x - w) * 0.5, s.y * 0.06 + 40.0)
+		var at := Vector2((s.x - w) * 0.5, maxf(s.y * 0.06 + 40.0, 98.0))   # under the fire warning, also in a low window
 		_bar(Rect2(at, Vector2(w, 12)), float(b.hp) / float(b.max), HomeKit.PINK)
 		_words(font, at - Vector2(0, 7), tr(rl.BOSS_NAMES[b.kind]), 18, HomeKit.PINK)
 	if rl.banner != "":

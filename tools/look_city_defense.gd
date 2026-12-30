@@ -4,7 +4,7 @@ extends SceneTree
 ## -- <out dir> <missions 0,1,..> <sizes phone,side,pc> <what: wave,boss,hurt,prep,bench> [folder of an older version]
 ## An older version = its city_defense_reloaded.gd and backdrop in a folder of this checkout, shown in place of today's.
 
-const SIZES := {"phone": Vector2i(405, 720), "side": Vector2i(1280, 720), "pc": Vector2i(1540, 720), "low": Vector2i(1280, 460)}
+const SIZES := {"phone": Vector2i(405, 720), "side": Vector2i(1280, 720), "pc": Vector2i(1540, 720), "low": Vector2i(1280, 720)}
 const NOW := "res://scripts/games/city_defense/city_defense_reloaded.gd"
 var out := ""
 var rl: Control          # the RELOADED screen alone, without the game around it
@@ -58,6 +58,7 @@ func _start(m: int) -> void:
 func _run(missions: Array, sizes: Array, what: Array, screen: Script) -> void:
 	await _frames(3)
 	for sz in sizes:
+		root.content_scale_factor = 1.6 if sz == "low" else 1.0        # low = a sideways phone with the largest text
 		DisplayServer.window_set_size(SIZES[sz])
 		await _frames(6)
 		rl = screen.new()
