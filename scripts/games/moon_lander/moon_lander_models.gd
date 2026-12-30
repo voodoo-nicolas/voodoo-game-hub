@@ -151,7 +151,7 @@ void fragment() {
 	vec2 id = floor(g);
 	float tone = fract(sin(dot(id, vec2(12.99, 78.23))) * 437.5);
 	vec3 col = COLOR.rgb;
-	col = mix(pow((col + 0.055) / 1.055, vec3(2.4)), col / 12.92, step(col, vec3(0.04045)));
+	if (!OUTPUT_IS_SRGB) { col = mix(pow((col + 0.055) / 1.055, vec3(2.4)), col / 12.92, step(col, vec3(0.04045))); }
 	col *= mix(1.0, 0.90 + 0.11 * tone, show) * (0.84 + 0.32 * n1);
 	col *= 1.0 - 0.34 * seam;
 	col *= 1.0 - 0.35 * bolt;

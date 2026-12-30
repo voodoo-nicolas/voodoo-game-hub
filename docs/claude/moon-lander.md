@@ -32,6 +32,9 @@ Two games in one. **Classic** (`moon_lander_engine.gd`, drawn in `moon_lander_ga
 - **Metal**: `Models.HULL` (plates, seams, bolts, wear) and `FOIL` mirror the world's sky (`Models.sky`, set per map); suits stay plain.
 - **Speed** (owner's Intel UHD 600): the sky is painted once into a picture; `World.best_quality()` 1 = no glow, no shadows, a lighter
   ground shader, 3D at 75%; `flight._adapt` lowers it to 50% when frames take too long. Glow alone was nearly half the frame.
+- **Web renderer** (also very old phones): it shows a shader's colours as they come, without the linear step. Own shaders that count
+  in linear light end with `if (OUTPUT_IS_SRGB) { ALBEDO = pow(ALBEDO, vec3(1.0 / 2.2)); }` and open their `source_color` values
+  (else the sky goes black there). Look at every new shader once with `--rendering-method gl_compatibility`.
 - **Tests**: `tools/test_moon_lander.gd` (rules + a pilot that flies all 64 missions, races, dailies; `par` = without dangers, prints
   `PARS`), `tools/test_moon_lander_flow.gd` (the whole scene by calls), `tools/shot_moon_lander.gd` (pictures and frame cost),
   `tools/bake_moon_lander.gd` (menu pictures).

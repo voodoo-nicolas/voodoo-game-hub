@@ -592,7 +592,7 @@ func tick(dt: float, thrust: bool) -> void:
 	for m in _lit:
 		m.set_shader_parameter("flash", _flash)
 	_ground.set_shader_parameter("under", Vector4(lander.position.x + (lander.position.y - _floor_at(lander.position.x)) * 0.12, lander.position.y - 1.0, 0.62 if lander.visible else 0.0, _flame_k))
-	_ground.set_shader_parameter("burn", _burn.light_color)
+	_ground.set_shader_parameter("burn_", _burn.light_color)
 	_sun.light_energy = SUN * float(look.e) + _flash * 2.0
 	if _air:
 		(_air.material_override as ShaderMaterial).set_shader_parameter("middle", Vector3(cam.position.x, cam.position.y - 8.0, 14.0))

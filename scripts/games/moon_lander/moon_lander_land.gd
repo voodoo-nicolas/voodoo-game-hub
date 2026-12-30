@@ -384,11 +384,11 @@ func _mesh(cols: int, e, look: Dictionary) -> MeshInstance3D:
 	g.set_shader_parameter("pic", port.get_texture())
 	g.set_shader_parameter("det", detail(look.detail))
 	g.set_shader_parameter("fbm", fbm())
-	g.set_shader_parameter("c_glow", Color(look.gcol))
+	g.set_shader_parameter("c_glow_", Color(look.gcol))
 	g.set_shader_parameter("size", look.size)
 	g.set_shader_parameter("grain", look.grain)
 	g.set_shader_parameter("glow", look.glow)
-	g.set_shader_parameter("plain", Color(look.c2).lerp(Color(look.haze), 0.5).darkened(0.3))
+	g.set_shader_parameter("plain_", Color(look.c2).lerp(Color(look.haze), 0.5).darkened(0.3))
 	mi.material_override = g
 	return mi
 
@@ -518,7 +518,7 @@ uniform bool coded = false;
 uniform float flash = 0.0;
 void fragment() {
 	vec3 c = texture(pic, UV).rgb;
-	if (coded) { c = pow(c, vec3(2.2)); }
+	if (coded && !OUTPUT_IS_SRGB) { c = pow(c, vec3(2.2)); }
 	ALBEDO = c + vec3(0.42, 0.5, 0.75) * flash * (0.25 + c * 3.0);
 }
 """

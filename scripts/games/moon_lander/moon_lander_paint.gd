@@ -265,18 +265,26 @@ render_mode unshaded, shadows_disabled, ambient_light_disabled, fog_disabled;
 uniform sampler2D pic : filter_linear, repeat_disable;
 uniform sampler2D det : repeat_enable, filter_linear_mipmap;
 uniform sampler2D fbm : repeat_enable, filter_linear_mipmap;
-uniform vec3 c_glow : source_color;
-uniform vec3 plain : source_color = vec3(0.3);
+uniform vec3 c_glow_ : source_color;
+uniform vec3 plain_ : source_color = vec3(0.3);
 uniform float size = 9.0;
 uniform float grain = 0.5;
 uniform int glow = 0;
 uniform vec4 under = vec4(0.0, -999.0, 0.0, 0.0);      // the lander's shadow: x, feet height, how dark, engine light
-uniform vec3 burn : source_color = vec3(1.0, 0.6, 0.3);
+uniform vec3 burn_ : source_color = vec3(1.0, 0.6, 0.3);
 uniform float flash = 0.0;
 varying vec3 wp;
 void vertex() { wp = VERTEX; }
 void fragment() {
 	vec4 t = texture(pic, UV);
+	vec3 c_glow = c_glow_;
+	vec3 burn = burn_;
+	vec3 plain = plain_;
+	if (OUTPUT_IS_SRGB) {          // (the web renderer hands colours over as they are and shows them as they come)
+		c_glow = pow(c_glow, vec3(2.2));
+		burn = pow(burn, vec3(2.2));
+		plain = pow(plain, vec3(2.2));
+	}
 	vec3 col = dot(t.rgb, vec3(1.0)) < 0.004 ? plain : t.rgb * t.rgb * 2.0;      // (not painted yet: a plain tone for a few frames)
 	float near = smoothstep(-70.0, -4.0, wp.z);
 	vec3 d = texture(det, mix(wp.xy, wp.xz, smoothstep(0.55, 0.75, UV2.x)) / size).rgb;
@@ -298,6 +306,7 @@ void fragment() {
 	float dd = dot(vec3(fo, drop * 0.8), vec3(fo, drop * 0.8));
 	col += burn * (col * 5.0 + 0.10) * under.w * 3.4 / (6.0 + dd);
 	ALBEDO = col * (1.0 + flash * 1.6) + light;
+	if (OUTPUT_IS_SRGB) { ALBEDO = pow(ALBEDO, vec3(1.0 / 2.2)); }
 }
 """
 
@@ -338,6 +347,7 @@ void fragment() {
 	c *= top > 0.5 ? (0.5 + 0.4 * (1.0 - exp((0.5 - top) / 0.4))) / top : 1.0;               // bright faces keep their colour
 	float far = smoothstep(-8.0, -170.0, wp.z);
 	ALBEDO = mix(c * (1.0 + flash * 1.6), haze, far * 0.80);
+	if (OUTPUT_IS_SRGB) { ALBEDO = pow(max(ALBEDO, vec3(0.0)), vec3(1.0 / 2.2)); }
 }
 """
 
@@ -351,9 +361,11 @@ uniform float air = 0.0;               // more haze than the picture has
 uniform float flash = 0.0;
 void fragment() {
 	vec2 u = vec2(UV.x, UV.y * 2.0);
-	// below its foot the picture runs on behind a bank of mist: mirrored, and another part of it, or it looks like a lake
-	vec4 t = textureLod(pic, u.y < 1.0 ? u : vec2(1.0 - abs(0.63 - u.x), 2.0 - u.y), 0.0);
-	float mist = max(0.94 * smoothstep(0.24, 0.02, abs(u.y - 1.0)), 0.94 * smoothstep(1.0, 1.5, u.y));
+	// below its foot only the foothills go on, back and forth and from another part of the picture, behind a bank of mist
+	float k = max(u.y - 1.0, 0.0) / 0.20;
+	float v = 1.0 - 0.20 * abs(mod(k + 1.0, 2.0) - 1.0);
+	vec4 t = textureLod(pic, u.y < 1.0 ? u : vec2(1.0 - abs(0.63 - u.x), v), 0.0);
+	float mist = max(0.94 * smoothstep(0.24, 0.02, abs(u.y - 1.0)), 0.94 * smoothstep(1.0, 1.45, u.y));
 	vec3 c = mix(t.rgb, foot, max(air * (0.75 + 0.5 * min(u.y, 1.0)), mist));
 	ALBEDO = c * (1.0 + flash * 1.4);
 	ALPHA = u.y > 0.99 ? 1.0 : t.a;
