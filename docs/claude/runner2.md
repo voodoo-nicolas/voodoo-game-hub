@@ -197,3 +197,5 @@ the library but unused.
   - **Port talk** (`runner2_walk.gd` `BARKS`, `_bark_tick`): every 11 to 19 s a local within 4.5 m says a line over their head (drawn by `_Hud`, 3.6 s). Three in ten are useful: the patrols line above "Watched" heat, else the best trade in reach (`engine.best_trade(true)`), else the job board.
   - **Ship fight** (`runner2_battle_view.gd`, both the flat and the 3D screen): the bars at the top have no frame; only the ability column keeps its panel. Review step `review_battle`.
   - **Removed**: the unreachable `_market()` / `_shipyard()` list pages of `runner2_dock.gd` (owner 2026-12-23: "do the things not done yet"); their buy / sell / refit handlers stay, the shop screens call them.
+
+2026-12-30: the Landing, How to Play and the opening film say "The Runner" (they still said "The Runner 2").

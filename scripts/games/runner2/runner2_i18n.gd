@@ -1466,7 +1466,6 @@ const STRINGS := {
 		"The Rift Key": "La Llave de Grieta",
 		"The Rock threw me out for flying too well past the wrong captain. Worth it.": "La Roca Dorada me echó por volar demasiado bien junto al capitán equivocado. Valió la pena.",
 		"The Runner": "The Runner",
-		"The Runner 2": "The Runner 2",
 		"The Runner clears Hollow Gate Alpha with her hold full of credits and nothing aboard the Ledger wants. Behind you the Spiral stays exactly as quiet as it was. You can keep flying.": "El Runner cruza el Portal Hueco Alfa con la bodega llena de créditos y nada a bordo que el Libro Mayor quiera. Detrás de ti, la Espiral sigue exactamente tan callada como antes. Puedes seguir volando.",
 		"The Runner is a Cruiser: the biggest hull there is.": "El Runner es un Crucero: el casco más grande que existe.",
 		"The Shadow Cloak folds around you. You're gone.": "El Manto de sombra te envuelve. Desapareces.",

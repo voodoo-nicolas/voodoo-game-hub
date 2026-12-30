@@ -162,7 +162,7 @@ func _next() -> void:
 	call("_build_" + shot())
 	var last := _i == SHOTS.size() - 1
 	_band.visible = not last
-	_big.text = UI.tr_s("The Runner 2").to_upper() if last else ""
+	_big.text = UI.tr_s("The Runner").to_upper() if last else ""
 	_sub.text = UI.tr_s("The Keeper's Debt") if last else ""
 	if not last:
 		var card: Array = D.STORY.prologue[_i]
