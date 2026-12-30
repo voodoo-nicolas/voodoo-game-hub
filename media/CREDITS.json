@@ -8361,6 +8361,17 @@
    "processed_by": "re-encoded (Claude Code)"
   },
   {
+   "file": "games/bouncy_ball/tex/",
+   "what": "Ball Climb: 31 seamless surfaces with relief (places.pak: castle stone, brick, moss, canyon, brass, glass, ice, books, basalt, candy, temple, dam, crystal, station, bark, marble, gold ...), all painted in code (self-made)",
+   "source": "self-made (tools/ball_climb_textures.py)",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-29",
+   "processed_by": "tools/ball_climb_textures.py"
+  },
+  {
    "file": "games/bouncy_ball/landing_bg.jpg",
    "what": "Ball Climb: Landing key art (tower re-framed for portrait, title cut out and placed on top)",
    "source": "owner picture D:/Dev/Minigame Art/ball climb/landing.jpg",
