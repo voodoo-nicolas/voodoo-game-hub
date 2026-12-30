@@ -4,7 +4,7 @@ extends RefCounted
 ## Written from wave_kings_engine.gd / wave_kings_game.gd; keep it in step with them.
 
 const ID := "wave_kings"
-const TITLE := "Wave Kings"
+const TITLE := "Wave King"
 const GOAL := "Race powerboats over lakes, canals, rivers and open sea, and finish ahead of five rivals."
 const HOW := [
 	"Hold the phone sideways. The stick steers; GAS, BRAKE, DRIFT and NITRO are the four buttons. With 'Accelerate by itself' on (Options), the boat runs without GAS.",

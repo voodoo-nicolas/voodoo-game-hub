@@ -28,7 +28,7 @@ New game: no old menus. Every action and where it lives:
 | Restart race, Home | Pause |
 
 ## Screens
-- **LANDING**: hero = a rider in the air over the trail (right), the title and buttons on the calm left. PLAY, RIDE,
+- **LANDING**: hero = the owner's picture, whole, its name painted in; the buttons on the empty trail at the lower right. PLAY, RIDE,
   MULTIPLAYER, 🏆 ⚙ GARAGE SHOP (bare drawings), ←.
 - **RIDE** (modes): three torn photo bands across the whole screen: Championship, Single Race, Practice.
 - **MULTIPLAYER** (modes): three torn photo bands: same screen, host online, join online.

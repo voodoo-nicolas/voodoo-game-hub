@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://k3htxeruqv58"
-path="res://.godot/imported/landing.webp-81094b9e022cd369e1cd7c325f0b2e39.ctex"
+uid="uid://cqs7d4pvpp07a"
+path="res://.godot/imported/landing_bg.jpg-f3ae1718bf51cbf3898f52fc079e9a76.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://games/techwars/landing.webp"
-dest_files=["res://.godot/imported/landing.webp-81094b9e022cd369e1cd7c325f0b2e39.ctex"]
+source_file="res://games/wave_kings/landing_bg.jpg"
+dest_files=["res://.godot/imported/landing_bg.jpg-f3ae1718bf51cbf3898f52fc079e9a76.ctex"]
 
 [params]
 

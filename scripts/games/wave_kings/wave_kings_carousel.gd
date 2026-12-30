@@ -18,7 +18,7 @@ const S = preload("res://scripts/games/wave_kings/wave_kings_style.gd")
 const T = preload("res://scripts/games/wave_kings/wave_kings_tiles.gd")
 const ACCENT := Color("23d3f5")
 const GOLD := Color("ffd23f")
-const LANDING_ART := "res://games/wave_kings/landing_bg.jpg"   # the owner's picture, once there is one
+const LANDING_ART := "res://games/wave_kings/landing_bg.jpg"   # the owner's picture (2026-12-30), its name painted in
 
 static func build(kit, home: Control) -> Control:
 	var m := Menu.new(kit)
@@ -75,6 +75,40 @@ class Hero extends Control:
 			owner_pic = load(LANDING_ART) as Texture2D
 		pic = T.pic("hero")
 
+	## Where the owner's picture stands: whole, centred, against the top (on a tall screen under the back arrow).
+	func pic_rect() -> Rect2:
+		var ts := owner_pic.get_size()
+		var k := minf(size.x / ts.x, size.y / ts.y)
+		return Rect2(Vector2((size.x - ts.x * k) / 2.0, 0.0 if size.x > size.y * 1.1 else 112.0), ts * k)
+
+	func _owner() -> void:
+		var r := pic_rect()
+		var side := r.position.x
+		if side > 1.0:      # a longer screen: the picture's own edges, mirrored and going dark, carry it to the sides
+			var ts := owner_pic.get_size()
+			var sw := side * ts.x / r.size.x
+			draw_texture_rect_region(owner_pic, Rect2(0, 0, side, r.size.y), Rect2(0, 0, -sw, ts.y))
+			draw_texture_rect_region(owner_pic, Rect2(r.end.x, 0, side, r.size.y), Rect2(ts.x - sw, 0, -sw, ts.y))
+			for i in 2:      # clear where it meets the picture, nearly dark a little further out
+				var u0: float = [0.0, 0.45][i] * side
+				var u1: float = [0.45, 1.0][i] * side
+				var c0 := Color(S.NIGHT, [0.0, 0.82][i])
+				var c1 := Color(S.NIGHT, [0.82, 1.0][i])
+				for x in [[side - u0, side - u1], [r.end.x + u0, r.end.x + u1]]:
+					draw_polygon(PackedVector2Array([Vector2(x[0], 0), Vector2(x[1], 0), Vector2(x[1], r.end.y), Vector2(x[0], r.end.y)]), PackedColorArray([c0, c1, c1, c0]))
+		draw_texture_rect(owner_pic, r, false)
+		# a soft shade at the very foot: the small line under the buttons is read there
+		var foot := Color(S.NIGHT, 0.0)
+		draw_polygon(PackedVector2Array([Vector2(0, r.end.y * 0.86), Vector2(size.x, r.end.y * 0.86), Vector2(size.x, r.end.y), Vector2(0, r.end.y)]), PackedColorArray([foot, foot, Color(foot, 0.7), Color(foot, 0.7)]))
+		# a slow gleam across it (life on top of the picture, the picture itself stays: STANDARDS §9.2)
+		var x := r.position.x + r.size.x * (fmod(t * 0.12, 1.7) - 0.2)
+		var lean := r.size.y * 0.35
+		for i in 5:
+			var a := maxf(x + i * 12.0, r.position.x)
+			var b := minf(x + i * 12.0 + 12.0, r.end.x - lean)
+			if a - lean >= r.position.x and b > a:
+				draw_polygon(PackedVector2Array([Vector2(a, r.position.y), Vector2(b, r.position.y), Vector2(b - lean, r.end.y), Vector2(a - lean, r.end.y)]), PackedColorArray([Color(1, 1, 1, 0.05)]))
+
 	func _process(d: float) -> void:
 		if is_visible_in_tree():
 			t += d
@@ -86,9 +120,7 @@ class Hero extends Control:
 			return
 		draw_rect(Rect2(Vector2.ZERO, size), S.NIGHT)
 		if owner_pic != null:      # whole, never cropped (STANDARDS §9.1)
-			var ts := owner_pic.get_size()
-			var k := minf(size.x / ts.x, size.y / ts.y)
-			draw_texture_rect(owner_pic, Rect2(Vector2((size.x - ts.x * k) / 2.0, 0), ts * k), false)
+			_owner()
 			return
 		var wide := size.x > size.y * 1.1
 		var full := Rect2(Vector2.ZERO, size)
@@ -111,7 +143,7 @@ class Hero extends Control:
 			var s := 2.0 + 5.0 * near
 			draw_rect(Rect2(Vector2(x, y) * size, Vector2(s, s) * 0.6), Color(0.85, 0.96, 1.0, 0.4 * near * sin(PI * x)))
 
-## WAVE KINGS, painted: wide letters, a line of crests run through under them by a race boat.
+## WAVE KING, painted: wide letters, a line of crests run through under them by a race boat.
 class Name extends Label:
 	var t := 0.0
 	var skull := false
@@ -293,7 +325,7 @@ class Menu extends Base:
 		_bare(corner(land, "←", kit._on_hub_pressed))
 		title_lbl = Name.new()
 		title_lbl.name = "Title"
-		title_lbl.text = "WAVE KINGS"
+		title_lbl.text = "WAVE KING"
 		title_lbl.add_theme_font_override("font", S.title_font(self))
 		land.add_child(title_lbl)
 		play_btn = _go("PLAY", _on_play)
@@ -900,16 +932,20 @@ class Menu extends Base:
 		_aim()
 
 	func _place_landing(s: Vector2, wide: bool) -> void:
+		title_lbl.visible = hero.owner_pic == null      # the picture carries its own name
+		if hero.owner_pic != null:
+			_place_on_picture(s, wide)
+			return
 		var low := wide and s.y < 600.0      # large text
 		var f: Font = S.title_font(self)
 		var fs := int(s.y * (0.21 if not low else 0.19)) if wide else int(s.x * 0.17)
 		var room := s.x * 0.86
-		while fs > 20 and f.get_string_size("WAVE KINGS", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		while fs > 20 and f.get_string_size("WAVE KING", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
 			fs -= 2
 		fs = maxi(fs, 8)      # laid out once before it has a size
 		title_lbl.add_theme_font_size_override("font_size", fs)
 		title_lbl.add_theme_constant_override("outline_size", int(fs * 0.16))
-		var tw := f.get_string_size("WAVE KINGS", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var tw := f.get_string_size("WAVE KING", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		title_lbl.size = Vector2(tw + 8.0, fs * 1.25)
 		icons.reset_size()
 		var ih := 100.0
@@ -944,6 +980,50 @@ class Menu extends Base:
 		duo_btn.size = Vector2(cw - 14.0 - rw, 98.0)
 		icons.position = Vector2(x, y + ph + 98.0 + 28.0)
 		icons.size = Vector2(cw, ih)
+
+	## The four small doors in a row; `tap` = their height. Returns the row's width.
+	func _doors(tap: float) -> float:
+		var k := tap / 100.0
+		icons.add_theme_constant_override("separation", int(16.0 * k))
+		for i in icons.get_child_count():
+			var b: Control = icons.get_child(i)
+			b.custom_minimum_size = Vector2([96.0, 96.0, 150.0, 120.0][i] * k, tap)
+			if i < 2:
+				b.add_theme_font_size_override("font_size", int(50.0 * maxf(k, 0.8)))
+		icons.reset_size()
+		return icons.get_combined_minimum_size().x
+
+	## Over the owner's picture: one row along the water at its foot, the name and the boats stay clear.
+	func _place_on_picture(s: Vector2, wide: bool) -> void:
+		if not wide:      # upright: everything under the picture
+			var cw := minf(s.x - 48.0, 640.0)
+			var x := (s.x - cw) / 2.0
+			var y: float = maxf(hero.pic_rect().end.y + 48.0, s.y * 0.5)
+			play_btn.position = Vector2(x, y)
+			play_btn.size = Vector2(cw, 120)
+			var rw := (cw - 14.0) * 0.4      # MULTIPLAYER is the longer word: it gets the wider share
+			ride_btn.position = Vector2(x, y + 136.0)
+			ride_btn.size = Vector2(rw, 98)
+			duo_btn.position = Vector2(x + rw + 14.0, y + 136.0)
+			duo_btn.size = Vector2(cw - 14.0 - rw, 98)
+			icons.position = Vector2((s.x - _doors(100.0)) / 2.0, y + 262.0)
+			return
+		var low := s.y < 600.0      # large text: the same finger size is fewer units
+		var tap := 100.0 if not low else 74.0
+		var m := 28.0
+		var foot := s.y - 44.0      # the small footer line lies under the buttons
+		var iw := _doors(tap)
+		var y := foot - tap
+		var room := s.x - m * 2.0 - iw - 20.0 - 24.0
+		var pw := room * 0.36
+		var rw := room * 0.27
+		ride_btn.position = Vector2(m, y)
+		ride_btn.size = Vector2(rw, tap)
+		play_btn.position = Vector2(m + rw + 12.0, y)
+		play_btn.size = Vector2(pw, tap)
+		duo_btn.position = Vector2(m + rw + pw + 24.0, y)
+		duo_btn.size = Vector2(room - pw - rw, tap)
+		icons.position = Vector2(s.x - m - iw, y)
 
 ## Practice: the three lap times to beat, the won ones ticked.
 class Medals extends Control:

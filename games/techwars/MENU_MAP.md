@@ -25,7 +25,7 @@ Tier: **flagship** (own screens on the shared `menu_carousel.gd` base: a mission
 | Restart, Home | Pause; after a fight: NEXT MISSION / TRY AGAIN, Shop, Home; online NEXT BATTLE (host only), Shop, Home |
 
 ## Screens
-- **LANDING**: a picture of the game itself (`landing.webp`; Skull mode `landing_skull.webp`), title lettered over it.
+- **LANDING**: the owner's picture (`landing_bg.jpg`, 2026-12-30), whole, its name painted in, the same in both looks.
 - **CAMPAIGN** (setup): the picture of the place, five missions as a path, the fifth a boss; ten dots, two pages to a place.
 - **SHOP** (setup): six words, then one arm, or the whole suit in its paint, turning in 3D.
 - **SURVIVAL**, **ONLINE** (setup): the picture of the place.

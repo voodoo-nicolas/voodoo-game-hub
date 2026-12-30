@@ -1,4 +1,6 @@
-# Wave Kings: pictures wanted from the owner
+# Wave King: pictures wanted from the owner
+
+**Done 2026-12-30**: the owner's picture is in (Landing, hub tile, preview). The prompts below are kept for later.
 
 The game runs without them: the Landing shows a photo taken in the game (`pics/hero.webp`).
 

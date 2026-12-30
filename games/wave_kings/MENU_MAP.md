@@ -1,4 +1,4 @@
-# Wave Kings: menu map
+# Wave King: menu map
 
 Tier: **bespoke** (headline 3D game, beside Road Rage and Throttle). On the shared `menu_carousel.gd` router; look in
 `wave_kings_style.gd` (cut water, breaking-wave edges, Shrikhand title), drawn parts in `wave_kings_tiles.gd`, pictures
@@ -30,8 +30,8 @@ New game: no old menus. Every action and where it lives:
 | Restart race, Home | Pause |
 
 ## Screens
-- **LANDING**: hero = a speedboat off a ramp over a lagoon. WAVE KINGS on top, RACE / PLAY / MULTIPLAYER along the foot,
-  🏆 ⚙ GARAGE SHOP (bare drawings) top right, ←.
+- **LANDING**: hero = the owner's picture, whole, WAVE KING painted in. RACE / PLAY / MULTIPLAYER and the small doors in one row along the foot,
+  🏆 ⚙ GARAGE SHOP (bare drawings) at its right end, ← top left.
 - **RACE** (modes): three photos standing in water: Championship, Single Race, Practice.
 - **MULTIPLAYER** (modes): the same three: same screen, host online, join online.
 - **CHAMPIONSHIP** (cup): six trophies on pontoons on a swell that grows from left to right (dark with a lock while

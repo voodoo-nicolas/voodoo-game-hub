@@ -117,8 +117,8 @@ maker, race or rider is ever named.
   trophy changes). Sounds: `tools/throttle_sounds.py`. Detail pictures: `tools/throttle_art.py`, leaves `tools/throttle_leaves.py`.
 
 ## Not built
-- Hub tile and preview pictures and a painted Landing (prompts ready in `games/throttle/ART_REQUESTS.md`); until then the
-  Landing is a photo of the game.
+- (Done 2026-12-30: the owner's picture is the Landing, `landing_bg.jpg`, name painted in, shown whole in both looks, buttons on the empty
+  trail at its lower right, `_place_on_picture`; hub tile and preview are cut from the same picture.)
 - World-best ghosts (Road Rage has them; they need a server table), hidden shortcuts, a second gamepad for player 2.
 - 18 of the old scenery models in `games/throttle/models/` are no longer used (the plants replaced them); still in the pack.
 - Not hand-played, not phone-tested.

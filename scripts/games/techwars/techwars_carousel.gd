@@ -606,7 +606,7 @@ class Menu extends Base:
 		back.visible = id != "shop"
 		back.g = g
 		lettering.g = g
-		lettering.visible = id == "landing"
+		lettering.visible = id == "landing" and back.owner_pic == null      # the owner's picture carries its own name
 		lettering.queue_redraw()
 		match id:
 			"campaign":
@@ -926,8 +926,11 @@ class Menu extends Base:
 		if g != null:
 			_refresh()
 
+const LANDING_ART := "res://games/techwars/landing_bg.jpg"   # the owner's picture (2026-12-30), its name painted in
+
 ## Behind everything: the picture of the game with its name on it, or the place you are looking at.
 class Back extends Control:
+	var owner_pic: Texture2D = load(LANDING_ART) if ResourceLoader.exists(LANDING_ART) else null
 	var g
 	var zone := -2
 	var pic: Texture2D
@@ -949,6 +952,8 @@ class Back extends Control:
 		zone = z
 		var p := "res://games/techwars/zone%d.webp" % z if z >= 0 else "res://games/techwars/landing%s.webp" % ("_skull" if skull else "")
 		pic = load(p) if ResourceLoader.exists(p) else null
+		if z < 0 and owner_pic != null:      # the same in both looks
+			pic = owner_pic
 		queue_redraw()
 
 	func _process(dt: float) -> void:
@@ -956,7 +961,31 @@ class Back extends Control:
 			k = minf(1.0, k + dt * 3.5)
 			queue_redraw()
 
+	## The owner's picture: whole, never cropped (STANDARDS §9.1); on a longer screen its own edges, mirrored and going dark,
+	## carry it to the sides.
+	func _whole(a: float) -> void:
+		var ts := owner_pic.get_size()
+		var q := minf(size.x / ts.x, size.y / ts.y)
+		var r := Rect2(Vector2((size.x - ts.x * q) / 2.0, 0.0 if size.x > size.y * 1.1 else 112.0), ts * q)
+		var side := r.position.x
+		var c := Color(1, 1, 1, a)
+		if side > 1.0:
+			var sw := side / q
+			draw_texture_rect_region(owner_pic, Rect2(0, 0, side, r.size.y), Rect2(0, 0, -sw, ts.y), c)
+			draw_texture_rect_region(owner_pic, Rect2(r.end.x, 0, side, r.size.y), Rect2(ts.x - sw, 0, -sw, ts.y), c)
+			for i in 2:      # clear where it meets the picture, nearly dark a little further out
+				var u0: float = [0.0, 0.45][i] * side
+				var u1: float = [0.45, 1.0][i] * side
+				var c0 := Color(DARK, [0.0, 0.82][i] * a)
+				var c1 := Color(DARK, [0.82, 1.0][i] * a)
+				for x in [[side - u0, side - u1], [r.end.x + u0, r.end.x + u1]]:
+					draw_polygon(PackedVector2Array([Vector2(x[0], 0), Vector2(x[1], 0), Vector2(x[1], r.end.y), Vector2(x[0], r.end.y)]), PackedColorArray([c0, c1, c1, c0]))
+		draw_texture_rect(owner_pic, r, false, c)
+
 	func _cover(t: Texture2D, a: float) -> void:
+		if t == owner_pic:
+			_whole(a)
+			return
 		var p := t.get_size()
 		var q := maxf(size.x / p.x, size.y / p.y)
 		draw_texture_rect(t, Rect2(Vector2((size.x - p.x * q) * (0.5 if size.x > size.y else 0.28), (size.y - p.y * q) * 0.5), p * q), false, Color(1, 1, 1, a))
@@ -1015,7 +1044,12 @@ class Shade extends Control:
 			"records", "options":
 				draw_rect(Rect2(Vector2.ZERO, size), Color(c, 0.80))
 			"", "landing":
-				if wide:
+				if wide and menu.back.owner_pic != null:      # only behind the words at the lower right
+					var y := size.y * 0.58
+					_fade(Rect2(size.x * 0.36, size.y * 0.78, size.x * 0.24, size.y * 0.22), Color(c, 0.0), Color(c, 0.62), true)
+					draw_rect(Rect2(size.x * 0.60, size.y * 0.78, size.x * 0.40, size.y * 0.22), Color(c, 0.62))
+					_fade(Rect2(size.x * 0.60, y, size.x * 0.40, size.y * 0.78 - y), Color(c, 0.0), Color(c, 0.62), false)
+				elif wide:
 					_fade(Rect2(size.x * 0.36, 0, size.x * 0.34, size.y), Color(c, 0.0), Color(c, 0.50), true)
 					draw_rect(Rect2(size.x * 0.70, 0, size.x, size.y), Color(c, 0.50))
 				else:

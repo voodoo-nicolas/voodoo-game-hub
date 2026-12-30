@@ -110,7 +110,7 @@ func build(world) -> void:
 		"fjord": _fjord()
 		"ocean": _ocean()
 		"neon": _neon()
-	_gate(0, "WAVE KINGS", true)
+	_gate(0, "WAVE KING", true)
 	if tr.way:
 		_gate(int(tr.fin), "FINISH", false)
 	_checks()

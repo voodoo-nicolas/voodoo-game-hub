@@ -74,7 +74,7 @@ static var _parts := {}
 static func _load_parts() -> void:
 	var b := FileAccess.get_file_as_bytes(PARTS)
 	if b.size() < 8 or b.slice(0, 4).get_string_from_ascii() != "THRP":
-		push_error("Wave Kings: models/parts.bin is missing")
+		push_error("Wave King: models/parts.bin is missing")
 		_parts = {"": []}
 		return
 	var len_ := b.decode_u32(4)

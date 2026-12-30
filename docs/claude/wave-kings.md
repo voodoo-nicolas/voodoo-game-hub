@@ -1,4 +1,4 @@
-# Wave Kings (id `wave_kings`, Action): 3D powerboat racing
+# Wave King (id `wave_kings`, Action): 3D powerboat racing
 
 Started 2026-12-30 (owner: "create a game thats hydro boats, speed boats, racing on water courses. make it 3d. Use what youve
 learned from Throttle and Road Rage. Put it in the Action category"). Built on Throttle's code: packs cannot share files, so its
@@ -40,7 +40,9 @@ is our own; no real maker, race or driver is ever named.
 ## Look
 - Foam comes from the same map as the engine's white water; the bed colour is kept out of white water or canyon rapids turn yellow.
 - Shader rule from Throttle: faces must face the light (`Fx.sunny`). `quality` 0/1/2, env `WK_QUALITY`.
-- The Skull Mode badge sits in the top right corner of the Landing: the icon row ends 128 left of the edge.
+- Shown name "Wave King" since 2026-12-30 (the owner's picture and words); id, files and saves stay `wave_kings`.
+- Landing = the owner's picture (`landing_bg.jpg`, name painted in), whole, in both looks; every button in one row on the water at its
+  foot (`_place_on_picture`). The Skull Mode badge sits in the top right corner. The drawn name and the game photo only show without the picture.
 
 ## Tools
 `test_wave_kings.gd` (`--geo --race --rest --net --river --laps --types --tracks=a-b --class=n`; parts are independent, a race takes

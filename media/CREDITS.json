@@ -13964,7 +13964,7 @@
    "date": "2026-12-30"
   },
   {
-   "file": "games/techwars/landing.webp",
+   "file": "reference/art/games/techwars_landing_own.webp",
    "what": "Rust Pilot Landing picture: the player's suit in Rust City",
    "source": "rendered from the game's own code, 2026-12-30",
    "author": "Viral (owner)",
@@ -13976,7 +13976,7 @@
    "processed_by": "tools/techwars_lab.py steps q2,z0,poster"
   },
   {
-   "file": "games/techwars/landing_skull.webp",
+   "file": "reference/art/games/techwars_landing_skull_own.webp",
    "what": "Rust Pilot Landing picture for Skull mode: the suit in the Foundry",
    "source": "rendered from the game's own code, 2026-12-30",
    "author": "Viral (owner)",
@@ -14049,27 +14049,120 @@
   },
   {
    "file": "media/hub/game_art/techwars/tile.webp",
-   "what": "Rust Pilot hub tile: the Landing picture with the title lettered in",
-   "source": "rendered from the game's own code, 2026-12-30",
+   "what": "Hub art for techwars (tile 16:9)",
+   "source": "reference/art/games/techwars_landing_src.png",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "scaled whole (no crop) to 320x180 WebP q85",
    "author": "Viral (owner)",
    "licence": "owner-proprietary",
-   "proof": "media/licenses/OWNER_GAME_ART.md",
    "url": "",
    "date": "2026-12-30",
-   "ai_tool": "none (code-drawn)",
-   "processed_by": "tools/techwars_lab.py + PIL"
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
   },
   {
    "file": "media/hub/game_art/techwars/hero.webp",
-   "what": "Rust Pilot hub preview: the Landing picture with the title lettered in",
-   "source": "rendered from the game's own code, 2026-12-30",
+   "what": "Hub art for techwars (preview 16:9)",
+   "source": "reference/art/games/techwars_landing_src.png",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "scaled whole (no crop) to 960x540 WebP q85",
    "author": "Viral (owner)",
    "licence": "owner-proprietary",
-   "proof": "media/licenses/OWNER_GAME_ART.md",
    "url": "",
    "date": "2026-12-30",
-   "ai_tool": "none (code-drawn)",
-   "processed_by": "tools/techwars_lab.py + PIL"
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "games/throttle/landing_bg.jpg",
+   "what": "Throttle Landing background (owner picture \"Throttle.png\")",
+   "source": "reference/art/games/throttle_landing_src.png",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "processed_by": "whole picture, same size, JPEG q88",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "media/hub/game_art/throttle/tile.webp",
+   "what": "Hub art for throttle (tile 16:9)",
+   "source": "reference/art/games/throttle_landing_src.png",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "scaled whole (no crop) to 320x180 WebP q85",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "media/hub/game_art/throttle/hero.webp",
+   "what": "Hub art for throttle (preview 16:9)",
+   "source": "reference/art/games/throttle_landing_src.png",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "scaled whole (no crop) to 960x540 WebP q85",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "games/wave_kings/landing_bg.jpg",
+   "what": "Wave King Landing background (owner picture \"waveking.png\")",
+   "source": "reference/art/games/wave_kings_landing_src.png",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "processed_by": "whole picture, same size, JPEG q88",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "media/hub/game_art/wave_kings/tile.webp",
+   "what": "Hub art for wave_kings (tile 16:9)",
+   "source": "reference/art/games/wave_kings_landing_src.png",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "scaled whole (no crop) to 320x180 WebP q85",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "media/hub/game_art/wave_kings/hero.webp",
+   "what": "Hub art for wave_kings (preview 16:9)",
+   "source": "reference/art/games/wave_kings_landing_src.png",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "scaled whole (no crop) to 960x540 WebP q85",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "games/techwars/landing_bg.jpg",
+   "what": "Rust Pilot Landing background (owner picture \"rust pilot.png\")",
+   "source": "reference/art/games/techwars_landing_src.png",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "processed_by": "whole picture, same size, JPEG q88",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
   }
  ]
 }

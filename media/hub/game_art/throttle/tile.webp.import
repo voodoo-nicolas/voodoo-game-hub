@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cmpc5ddcymljk"
-path="res://.godot/imported/landing_skull.webp-9a341daa9845a4903b97c41dfde7786a.ctex"
+uid="uid://c5i5u5hubcj2d"
+path="res://.godot/imported/tile.webp-a2224a5f1a09044f6ec2b653b20214dc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://games/techwars/landing_skull.webp"
-dest_files=["res://.godot/imported/landing_skull.webp-9a341daa9845a4903b97c41dfde7786a.ctex"]
+source_file="res://media/hub/game_art/throttle/tile.webp"
+dest_files=["res://.godot/imported/tile.webp-a2224a5f1a09044f6ec2b653b20214dc.ctex"]
 
 [params]
 

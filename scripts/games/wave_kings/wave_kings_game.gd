@@ -330,7 +330,7 @@ func _build_ui() -> void:
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
 	if ResourceLoader.exists(ONLINE_TABLE_PATH):
-		tbl = load(ONLINE_TABLE_PATH).new("wave_kings", "Wave Kings", _online_state)
+		tbl = load(ONLINE_TABLE_PATH).new("wave_kings", "Wave King", _online_state)
 		tbl.process_mode = Node.PROCESS_MODE_ALWAYS   # the kit pauses the tree under Home and the pause menu
 		add_child(tbl)
 		tbl.started.connect(_on_table_started)
