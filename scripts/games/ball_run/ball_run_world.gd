@@ -291,14 +291,14 @@ func _build_ball() -> void:
 	skull = Node3D.new()
 	skull.visible = false
 	ball.add_child(skull)
-	var bone := Color(0.62, 0.56, 0.42)
+	var bone := Color(0.72, 0.58, 0.36)
 	var dark := Color(0.006, 0.0, 0.01)
 	var r: float = engine.BR
 	var k := Look.Kit.new()
-	k.ball(r, Vector3(0, r * 0.08, 0), bone, 0.06, 24)
-	k.ball(r * 0.34, Vector3(r * 0.52, -r * 0.30, -r * 0.62), bone, 0.06)
-	k.ball(r * 0.34, Vector3(-r * 0.52, -r * 0.30, -r * 0.62), bone, 0.06)
-	k.box(Vector3(r * 1.1, r * 0.45, r * 0.9), Vector3(0, -r * 0.62, -r * 0.15), bone, 0.06, Vector3(deg_to_rad(12), 0, 0))
+	k.ball(r, Vector3(0, r * 0.08, 0), bone, 0.34, 24)
+	k.ball(r * 0.34, Vector3(r * 0.52, -r * 0.30, -r * 0.62), bone, 0.34)
+	k.ball(r * 0.34, Vector3(-r * 0.52, -r * 0.30, -r * 0.62), bone, 0.34)
+	k.box(Vector3(r * 1.1, r * 0.45, r * 0.9), Vector3(0, -r * 0.62, -r * 0.15), bone, 0.34, Vector3(deg_to_rad(12), 0, 0))
 	for sx in [-1.0, 1.0]:
 		k.ball(r * 0.3, Vector3(sx * r * 0.36, r * 0.05, -r * 0.8), dark)
 		k.ball(r * 0.12, Vector3(sx * r * 0.36, r * 0.05, -r * 1.02), Color(0.08, 1.0, 0.12), 1.0, 10)

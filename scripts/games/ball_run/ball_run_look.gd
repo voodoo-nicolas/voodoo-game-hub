@@ -929,16 +929,14 @@ static func pickup_mesh(kind: String, col: Color) -> ArrayMesh:
 					var cc := col.lerp(Color.WHITE, 0.55 if i in [0, 5, 4] else 0.10)
 					k.face([mid, a, b] if s > 0.0 else [mid, b, a], cc, 0.88)
 		"magnet":
-			var m := TorusMesh.new()
-			m.inner_radius = 0.09
-			m.outer_radius = 0.21
-			m.rings = 24
-			m.ring_segments = 8
-			k.add(m, Transform3D(Basis.from_euler(Vector3(PI / 2.0, 0, 0)), Vector3(0, 0.04, 0)), Color(1.0, 0.12, 0.08), 0.75)
-			k.box(Vector3(0.30, 0.13, 0.14), Vector3(0, -0.12, 0), Color(0.01, 0.01, 0.02))   # the open end
+			# A horseshoe: half a ring of short pieces, two legs, pale tips.
+			var red := Color(0.95, 0.05, 0.04)
+			for i in 9:
+				var a := PI * (i + 0.5) / 9.0
+				k.box(Vector3(0.11, 0.075, 0.12), Vector3(cos(a) * 0.15, 0.04 + sin(a) * 0.15, 0), red, 0.6, Vector3(0, 0, a))
 			for sx in [-1.0, 1.0]:
-				k.box(Vector3(0.125, 0.13, 0.125), Vector3(sx * 0.15, -0.09, 0), Color(1.0, 0.12, 0.08), 0.75)
-				k.box(Vector3(0.13, 0.09, 0.13), Vector3(sx * 0.15, -0.19, 0), Color(0.95, 0.96, 1.0), 0.9)
+				k.box(Vector3(0.11, 0.16, 0.12), Vector3(sx * 0.15, -0.04, 0), red, 0.6)
+				k.box(Vector3(0.115, 0.10, 0.125), Vector3(sx * 0.15, -0.16, 0), Color(0.95, 0.96, 1.0), 0.9)
 		_:
 			k.ball(0.20, Vector3.ZERO, col, 0.9)
 			k.hoop(0.27, 0.31, Vector3.ZERO, col.lerp(Color.WHITE, 0.4), 1.0, Vector3(0.5, 0, 0.3))
