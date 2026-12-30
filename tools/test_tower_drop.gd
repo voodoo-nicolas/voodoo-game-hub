@@ -73,8 +73,10 @@ func _new_things() -> void:
 	g.helix.laser = g.helix.y + 1.6
 	await _shot("12_abyss_laser", 0.05)
 	g.helix.passed = maxi(g.helix.passed, 7)
-	g.helix.laser = g.helix.y
-	await _wait(80)
+	for i in 80:   # held on the ball: set only once, a slow frame lets a falling ball drop out from under it
+		if g.started:
+			g.helix.laser = g.helix.y
+		await process_frame
 	ok(not g.started and _stat("Best depth (Abyss)") >= 7, "the laser ends it, the depth is kept")
 	await _shot("13_abyss_over")
 	_on(g.end_dialog, "abyss over")
