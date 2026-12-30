@@ -941,7 +941,7 @@ class Menu extends Base:
 			var sh := 98.0
 			var pw := s.x * 0.34
 			var sw := minf((s.x - pw - m * 2.0 - 36.0) / 2.0, 380.0)
-			var y := s.y - ph - 26.0
+			var y := s.y - ph - 50.0      # the small footer line lies under the buttons
 			play_btn.position = Vector2((s.x - pw) / 2.0, y)
 			play_btn.size = Vector2(pw, ph)
 			ride_btn.position = Vector2(play_btn.position.x - 18.0 - sw, y + (ph - sh) / 2.0)

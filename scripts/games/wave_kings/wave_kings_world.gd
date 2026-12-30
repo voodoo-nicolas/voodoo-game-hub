@@ -678,7 +678,8 @@ func _place_camera(c: Dictionary, dt: float, snap: bool = false) -> void:
 	cam.look_at(c.at + Vector3(sin(clock * 47.0), sin(clock * 61.0), cos(clock * 53.0)) * k * 3.0)
 	cam.rotation.z += -0.05 * b.in_steer * clampf(b.f / b.top, 0.0, 1.0)
 	c.fov = lerpf(float(c.fov), 62.0 + 9.0 * clampf(b.f / b.top, 0.0, 1.1) + (11.0 if b.boosting or b.kick_t > 0.3 else 0.0), clampf(dt * 4.0, 0.0, 1.0))
-	cam.fov = c.fov
+	var room := cam.get_viewport().get_visible_rect().size
+	cam.fov = float(c.fov) + (15.0 if room.y > room.x * 1.2 else 0.0)      # a tall window: see more to the sides
 
 ## A rival who drives between the camera and the boat it follows fades away: nobody may cover your own boat. Only one who
 ## really is in the way (within arm's reach of the line from the lens to your boat) or about to fill the lens, and over a
