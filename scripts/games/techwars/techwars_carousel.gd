@@ -881,8 +881,8 @@ class Menu extends Base:
 			var top := s.y * 0.30 if wide else bottom - gh - 260.0
 			if id == "shop":
 				top = (s.y * (0.335 if low else 0.36) if wide else bottom - gh - 280.0)
-			if id == "online" and low:                    # one row more than the others
-				top = 120.0
+			if id == "online" and (low or not wide):      # one row more than the others
+				top = 120.0 if wide else top - 84.0
 			name_lbl[id].position = Vector2(x, top)
 			name_lbl[id].size = Vector2(cw, 60)
 			sub_lbl[id].position = Vector2(x, top + 62.0)
