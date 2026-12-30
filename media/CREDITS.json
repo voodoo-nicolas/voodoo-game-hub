@@ -11373,6 +11373,17 @@
    "processed_by": "Claude Code"
   },
   {
+   "file": "games/moon_lander/art/",
+   "what": "Moon Lander menu pictures: the eight worlds, the eight race tracks and the six modes",
+   "source": "taken in the game by code: tools/bake_moon_lander.gd",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-29",
+   "processed_by": "Claude Code"
+  },
+  {
    "file": "games/throttle/pics/",
    "what": "Throttle menu pictures: course photos, bikes, riders, trophies, the Landing scene",
    "source": "taken in the game by code: tools/bake_throttle.gd",

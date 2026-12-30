@@ -1,46 +1,84 @@
 extends SceneTree
 
-## Moon Lander RELOADED: screenshots of chosen levels, mid-flight near the ground
-## (owner 2026-12-11: check the look of a world without flying there).
-##   godot --path . --resolution 720x1280 --script res://tools/shot_moon_lander.gd -- <out_dir> <level> [<level> ...]
+## Pictures of Moon Lander RELOADED's 3D view without playing: one map per level given, the lander put near its goal.
+##   godot --path . --rendering-method forward_plus --audio-driver Dummy --script res://tools/shot_moon_lander.gd -- out_dir [wide] [home] 1 9 17 ...
+## (run it on the hidden desktop: tools/hub.py hidden_desktop_run)
+
+const E := preload("res://scripts/games/moon_lander/moon_lander_reloaded.gd")
+const View := preload("res://scripts/games/moon_lander/moon_lander_world.gd")
+const Ships := preload("res://scripts/games/moon_lander/moon_lander_ships.gd")
 
 func _initialize() -> void:
-	var args := OS.get_cmdline_user_args()
-	if args.size() < 2:
-		print("usage: -- <out_dir> <level>...")
-		quit(2)
-		return
-	_run(args[0], args.slice(1))
+	_run()
 
-func _run(out_dir: String, levels: Array) -> void:
-	DirAccess.make_dir_recursive_absolute(out_dir)
-	for i in 3:
-		await process_frame
-	change_scene_to_file("res://scenes/games/moon_lander/moon_lander.tscn")
-	for i in 20:
-		await process_frame
-	var g = current_scene
-	g._start(true)
-	if g.home:
-		g.home.hide_home()
-	for lv in levels:
-		var e = g.engine
-		e.level = int(lv)
-		e.new_terrain()
-		g.view.setup(e)
-		# Hover low over the ×5 pad (the deepest spot) so the rock fills the view.
-		var p: Dictionary = e.pads[0]
-		e.pos = Vector2((p.x0 + p.x1) / 2.0 + 260.0, p.y - 220.0)
-		e.vel = Vector2.ZERO
-		g.view.reset_camera(e)
-		g._update_hud()
-		for k in 40:
-			e.pos = Vector2((p.x0 + p.x1) / 2.0 + 260.0, p.y - 220.0)
-			e.vel = Vector2.ZERO
-			e.fuel = e.max_fuel()
-			e.state = "flying"
+func _run() -> void:
+	var a := OS.get_cmdline_user_args()
+	var out: String = a[0]
+	var size := Vector2i(1280, 720) if a.has("wide") else Vector2i(704, 1280)
+	# its own picture: a window may not grow taller than the screen
+	var port := SubViewport.new()
+	port.size = size
+	port.own_world_3d = true
+	port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.size = Vector2i(200, 200)
+	root.add_child(port)
+	RenderingServer.viewport_set_measure_render_time(port.get_viewport_rid(), true)
+	var v = View.new()
+	v.quality = 1 if a.has("q1") else 2
+	port.add_child(v)
+	View.set_port(port, v.quality)
+	if a.has("noglow"):
+		v._env.glow_enabled = false
+	if a.has("full"):
+		port.scaling_3d_scale = 1.0
+	await process_frame
+	for s in a:
+		if not s.is_valid_int():
+			continue
+		var lv := int(s)
+		var e = E.new()
+		var ship: String = Ships.ORDER[lv % 4]
+		e.prepare("campaign", lv, ship)
+		var t0 := Time.get_ticks_msec()
+		v.menu = "home" if a.has("home") else ("hangar" if a.has("hangar") else "")
+		v.picture = Vector2(size)
+		v.setup(e, Color("d9a441"), Color("d7dbe4"))
+		var built := Time.get_ticks_msec() - t0
+		if a.has("low"):
+			var g: Dictionary = e.goal()
+			e.pos = Vector2(g.pos.x - 60.0, minf(g.pos.y - 110.0, e.ground_at(g.pos.x - 60.0) - 60.0))
+		e.vel = Vector2(20, 12)
+		e.angle = 0.14
+		e.clock = 4.4
+		if a.has("shield"):
+			e.active.shield = 5.0
+		v._place_camera(1.0, true)
+		for i in 14:
+			e.clock += 0.05
+			v.tick(0.05, true)
 			await process_frame
-		var img := root.get_texture().get_image()
-		img.save_png(out_dir.path_join("level_%s.png" % lv))
-		print("shot level ", lv, " ", e.world().name, " ", e.kind)
-	quit(0)
+		var gpu := 0.0
+		var cpu := 0
+		for i in 8:
+			var t1 := Time.get_ticks_usec()
+			v.tick(0.016, true)
+			cpu += Time.get_ticks_usec() - t1
+			await process_frame
+			gpu += RenderingServer.viewport_get_measured_render_time_gpu(port.get_viewport_rid())
+		if a.has("parts"):                 # what costs what
+			for part in [["all", null], ["no sky", v._sky], ["no ground", v._map.get_child(0)], ["no air", v._air], ["no lander", v.lander], ["no glow", "glow"], ["nothing", v._map]]:
+				if part[1] is String:
+					v._env.glow_enabled = false
+				elif part[1] != null:
+					part[1].visible = false
+				var g := 0.0
+				for i in 10:
+					await process_frame
+					if i >= 4:
+						g += RenderingServer.viewport_get_measured_render_time_gpu(port.get_viewport_rid()) / 6.0
+				print("   %-10s %.1f ms" % [part[0], g])
+				if part[1] is Node:
+					part[1].visible = true
+		port.get_texture().get_image().save_png("%s/ml_%02d%s.png" % [out, lv, ("_w" if a.has("wide") else "") + ("_q1" if a.has("q1") else "")])
+		print("level %d %s: built in %d ms, drawn in %.1f ms (gpu), moved in %.2f ms, %d draw calls" % [lv, e.mission, built, gpu / 8.0, cpu / 8000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+	quit()

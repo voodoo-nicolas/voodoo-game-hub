@@ -12,18 +12,26 @@ const HOW := [
 	"The first levels are forgiving: wide pads, lots of fuel, gentle limits, and the lander straightens itself when you let go of ⟲ / ⟳. It gets stricter with every landing until level 6.",
 	"Narrow pads pay more: ×2, ×3 and ×5. Fuel left over and a soft touchdown add to the score.",
 	"Each landing brings new mountains, narrower pads, a little less fuel and a little more gravity. A crash costs one of your 3 landers.",
-	"🚀 RELOADED: huge maps three screens wide that scroll with you, deep canyons, mesas, spires, craters and cliff staircases. Every level is the same map each time. The ×5 pad hides at the lowest point; the minimap shows where the pads are.",
-	"❤ Continue gives you three landers back on the same level after your last crash, once a game. Your best score stays as it was before.",
-	"⏸ pauses; Resume on the Home screen keeps your score, level and landers, and starts a fresh descent.",
+	"🚀 RELOADED flies through eight worlds in 3D. In the Campaign every mission asks something else: land, collect crystals, pick up people, carry crates, fly through gates, or reach the ×5 pad with little fuel.",
+	"You have a hull: a knock or a hard landing takes some of it, and at zero the lander is lost. A pad fills up fuel and mends the hull while you stand on it.",
+	"The first missions bring three abilities. Hover stops you in mid-air, Boost gives a huge push the way you point, Shield keeps everything off for a moment. A battery in the air recharges them.",
+	"Each world has its own danger: meteors, ice jets, lava jets, whirlwinds, gravity wells, gas and lightning. A mark on the ground shows where a meteor or lightning will come down.",
+	"Expedition: three landers, one map after another, for the highest score. Rescue: save as many people as you can before the time runs out. Gate Race: every gate as fast as you can, a crash costs 3 seconds. Daily Flight: one new mission a day, the same for everyone.",
+	"Flying earns credits. In the Hangar they buy other landers, upgrades and paint.",
+	"❤ Continue takes you on from the last safe place after a crash, once a flight. Your best score stays as it was before.",
+	"⏸ pauses; Resume on the Home screen takes you back into your flight. Classic keeps your score, level and landers, and starts a fresh descent.",
 ]
 const TIPS := [
 	"Use short bursts of the engine — long burns waste fuel and shoot you upwards.",
 	"Kill your sideways speed first, high up, then come straight down over the pad.",
 	"Straighten up just before touchdown: the tilt counts as much as the speed.",
+	"The dotted line shows where you would fall with the engine off.",
 ]
-const STATS := ["Best score", "Highest level", "Landings", "Landings on ×5 pads", "Games played", "RELOADED best score", "RELOADED highest level", "RELOADED games"]
+const STATS := ["Best score", "Highest level", "Landings", "Landings on ×5 pads", "Games played", "RELOADED best score", "RELOADED highest level", "RELOADED games",
+	"RELOADED landings", "Campaign stars", "People rescued", "Best rescue", "Race gold medals", "Daily flights"]
 ## No tier badges for these (the game's badges stay under the 1000-point cap, STANDARDS §3b).
-const NO_TIER_BADGES := ["RELOADED best score", "RELOADED highest level", "RELOADED games"]
+const NO_TIER_BADGES := ["RELOADED best score", "RELOADED highest level", "RELOADED games", "RELOADED landings", "Campaign stars",
+	"People rescued", "Best rescue", "Race gold medals", "Daily flights"]
 
 ## Learning hook (STANDARDS §15): one shows on the Home screen's
 ## "Did you know?" card. Checked facts only.

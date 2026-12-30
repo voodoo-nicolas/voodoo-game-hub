@@ -1321,7 +1321,6 @@ NO_CLOUD_SAVE = {
     "mini_golf_3d": "only a mid-round resume save; best round and holes in one are GameInfo stats",
     "pool": "only a mid-match resume save (no progress to keep); results are GameInfo stats",
     "stack_tower": "no progress to keep: one tower per game; the best score and best streak are GameInfo stats the app already syncs; the saved tower is a quick resume",
-    "moon_lander": "no progress to keep: worlds follow one another inside a run (no unlocks); the best score is a GameInfo stat the app already syncs; the saved run is a quick resume",
     "maze_muncher": "no progress to keep: endless levels; the best score is a GameInfo stat the app already syncs; the saved run is a quick resume",
     "rock_blaster": "no progress to keep: endless waves; the best score is a GameInfo stat the app already syncs; the saved run is a quick resume",
     "reaction_test": "no progress of its own: the fastest time lives in GameInfo stats, which the app already syncs",
