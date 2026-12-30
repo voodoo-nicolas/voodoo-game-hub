@@ -4,8 +4,12 @@ extends Control
 ## you'll hit and where it goes), pick where the cue strikes the white ball
 ## (spin), set the power, shoot. Vs the computer (3 levels) or two players on
 ## one phone. Classic = wooden table, green cloth; Voodoo = navy cloth, neon
-## balls. The tables are the owner's art laid out at 2:1 by
-## tools/pool_table_art.py.
+## balls. The table is real 3D since 2026-12-30 (pool_world.gd, in a SubViewport):
+## three views, 🎥 or ⚙ Options: behind the cue (drag sideways to turn, up / down
+## for a higher or lower camera, tap to aim at a spot), the whole table from where
+## a player stands, or from above (both: drag, the cue points at your finger).
+## Before that it was one flat picture, the owner's art laid out at 2:1 by
+## tools/pool_table_art.py; his skull V still lies on the cloth.
 
 const PoolEngine = preload("res://scripts/games/pool/pool_engine.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
@@ -22,11 +26,13 @@ const TITLE_FOR_HOME := HELP.TITLE
 const SAVE_PATH := "user://pool_save.json"
 const SoundLib = preload("res://scripts/games/pool/sound_lib.gd")
 const ART := "res://games/pool/landing_bg.jpg"
-const TABLES := {"classic": "res://games/pool/table_classic.jpg", "voodoo": "res://games/pool/table_voodoo.jpg"}
+const World = preload("res://scripts/games/pool/pool_world.gd")
+const VIEWS := ["cue", "stand", "top"]
+const VIEW_NAMES := ["Behind the cue", "The whole table", "From above"]
+const PITCH_LOW := 0.16       # how low / high the camera behind the cue can go (radians)
+const PITCH_HIGH := 1.08
 
 const LEVELS := ["Easy", "Normal", "Hard"]
-const RAIL := 42.0            # wood + cushion round the playing surface (tools/pool_table_art.py)
-const FELT := Color(0.02, 0.06, 0.09)
 const RAIL_COL := Color("9b4dff")
 const P_COLORS := [Color("29e6ff"), Color("ff2bd6")]
 const BALL_COLS := {1: Color("ffd23b"), 2: Color("3a8cff"), 3: Color("ff3b4f"), 4: Color("9b4dff"), 5: Color("ff8a2b"),
@@ -43,6 +49,7 @@ const CUES := [["Classic", Color("4a2a16"), Color("d8b25a"), Color("ffc845")], [
 const LOOK_PATH := "user://pool_look.json"
 var cue_set := 0              # ⚙ Options (subscribers)
 var shot: Dictionary = {}     # the shot in progress, saved so that Resume plays it out
+var scrim: Control           # dark edges behind the names and the controls
 var root_box: BoxContainer
 var hud_box: BoxContainer
 var ctl_box: BoxContainer
@@ -59,7 +66,11 @@ var phase := "aim"            # aim, roll, cpu, over
 var phase_t: float = 0.0
 var aim: float = -PI / 2.0
 var power: float = 0.6
-var dragging := ""            # "", "aim", "cue"
+var dragging := ""            # "", "aim" (cue points at the finger), "cue" (moving the white ball), "turn" (behind the cue)
+var drag_from := Vector2.ZERO # "turn": where the finger went down
+var drag_axis := ""           # "turn": "" (a tap so far), "x" = turning the cue, "y" = camera height
+var view := "cue"             # VIEWS
+var placing := false          # ball in hand, not put down yet: the camera shows the whole table
 var cpu_plan: Dictionary = {}
 var cpu_task: int = -1        # WorkerThreadPool task thinking up the computer's shot
 var cpu_result: Dictionary = {}
@@ -71,12 +82,15 @@ var banner_t: float = 0.0
 var spin := Vector2.ZERO      # where the cue hits the white ball: x right, y up (top spin)
 var shot_spin := Vector2.ZERO # the spin of the shot in progress (stats)
 var skin := "classic"
-var tables := {}              # skin -> Texture2D
+var world                     # pool_world.gd
+var world_view: SubViewportContainer
+var opener: Opener
 
 var field: Control
 var p_labels: Array = []
 var power_bar: Control
 var shoot_btn: Button
+var view_btn: Button
 var spin_btn: Control         # the small white ball by the power bar
 var spin_panel: Control       # the big one, to pick the spot
 var spin_pad: Control
@@ -92,7 +106,11 @@ func _ready() -> void:
 	var look = SaveUtil.read(LOOK_PATH)
 	if look is Dictionary:
 		cue_set = clampi(int(look.get("cue", 0)), 0, CUES.size() - 1)
+		if VIEWS.has(look.get("view", "")):
+			view = look.view
 	_build_ui()
+	if look is Dictionary:
+		world.pitch = clampf(float(look.get("pitch", world.pitch)), PITCH_LOW, PITCH_HIGH)
 	_music("prepare", "calm", 2)
 
 func _notification(what: int) -> void:
@@ -112,9 +130,7 @@ func _build_ui() -> void:
 	bg_classic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg_classic.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg_classic)
-	for k in TABLES:
-		if ResourceLoader.exists(TABLES[k]):
-			tables[k] = load(TABLES[k])
+	_build_world()
 
 	var root := BoxContainer.new()   # one column; in a wide window three side by side (_layout)
 	root.vertical = true
@@ -145,9 +161,14 @@ func _build_ui() -> void:
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		bar.add_child(l)
 		p_labels.append(l)
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(56, 0)
-	bar.add_child(spacer)
+	view_btn = Button.new()
+	view_btn.tooltip_text = tr("🎥 View")
+	view_btn.draw.connect(_draw_view_icon)
+	view_btn.custom_minimum_size = Vector2(76, 64)
+	view_btn.focus_mode = Control.FOCUS_NONE
+	HomeKit.bare_button(view_btn, Color.WHITE)   # §19f: no box
+	view_btn.pressed.connect(_next_view)
+	bar.add_child(view_btn)
 
 	var fm := MarginContainer.new()
 	fm.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -160,7 +181,7 @@ func _build_ui() -> void:
 	field.mouse_filter = Control.MOUSE_FILTER_STOP
 	field.draw.connect(_draw_field)
 	field.gui_input.connect(_on_field_input)
-	field.resized.connect(field.queue_redraw)
+	field.resized.connect(_on_field_resized)
 	fm.add_child(field)
 
 	var cm := MarginContainer.new()
@@ -241,7 +262,7 @@ func _build_ui() -> void:
 		"records": true,       # one 🏆 screen: leaderboard, badges, stats
 		"pause": "carousel",
 		"pause_plain": true,   # §19f: bare words
-		"options": _add_cue_options,
+		"options": _add_view_options,
 		# No help in a match against an opponent (money model, owner 2026-12-23; hub.py NO_HELPS). Until 2026-12-24:
 		# "helps": [{"text": "✋ Ball in hand", "how": "On your turn, lets you put the white ball anywhere before you shoot.", "action": _help_hand}],
 		"board": "Wins",
@@ -267,17 +288,18 @@ func _fine_button(text: String, dir: int) -> Button:
 	b.button_up.connect(_fine_up)
 	return b
 
-## Tall: names, table, controls under each other. Wide (2026-12-24): the table takes the whole height, the
-## names stand left of it and the controls right (before, the table shrank between two rows).
+## The 3D view fills the screen; names and controls lie on top of it, off the table. Tall: names above, controls
+## below. Wide: names left, controls right (the free middle is what the cameras fit the table into).
 func _layout() -> void:
 	var wide := size.x > size.y * 1.1
 	root_box.vertical = not wide
 	hud_box.vertical = wide
 	ctl_box.vertical = wide
 	for col in [hud_box.get_parent(), ctl_box.get_parent()]:
-		(col as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	table_margin.size_flags_horizontal = Control.SIZE_FILL
-	table_margin.custom_minimum_size.x = size.y * (PoolEngine.W + RAIL * 2.0) / (PoolEngine.H + RAIL * 2.0) if wide else 0.0
+		(col as Control).size_flags_horizontal = Control.SIZE_FILL
+	(hud_box.get_parent() as Control).custom_minimum_size.x = clampf(size.x * 0.14, 150.0, 230.0) if wide else 0.0
+	(ctl_box.get_parent() as Control).custom_minimum_size.x = clampf(size.x * 0.21, 220.0, 330.0) if wide else 0.0
+	table_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for b in nudges:
 		var want: Node = nudge_box if wide else ctl_box
 		if (b as Node).get_parent() != want:
@@ -292,7 +314,161 @@ func _layout() -> void:
 		(l as Label).size_flags_vertical = Control.SIZE_FILL if wide else Control.SIZE_EXPAND_FILL
 	ctl_box.add_theme_constant_override("separation", 14 if wide else 8)
 	hud_box.add_theme_constant_override("separation", 24 if wide else 10)
+	scrim.queue_redraw()
 	field.queue_redraw()
+
+## Tells the 3D view which part of the screen the table may use.
+func _on_field_resized() -> void:
+	field.queue_redraw()
+	if world:
+		world.safe = Rect2(field.global_position - world_view.global_position, field.size)
+	if opener:
+		opener.touch()
+
+## Dark behind the names and the controls, fading out towards the table, so that they read on any view.
+func _draw_scrim() -> void:
+	var s := scrim.size
+	var dark := Color(0, 0, 0, 0.72)
+	var none := Color(0, 0, 0, 0.0)
+	var cols := PackedColorArray([dark, dark, none, none])
+	if size.x > size.y * 1.1:
+		var w := s.x * 0.2
+		scrim.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(0, s.y), Vector2(w, s.y), Vector2(w, 0)]), cols)
+		w = s.x * 0.27
+		scrim.draw_polygon(PackedVector2Array([Vector2(s.x, 0), s, Vector2(s.x - w, s.y), Vector2(s.x - w, 0)]), cols)
+	else:
+		scrim.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), Vector2(s.x, 150), Vector2(0, 150)]), cols)
+		scrim.draw_polygon(PackedVector2Array([Vector2(0, s.y), s, Vector2(s.x, s.y - 210), Vector2(0, s.y - 210)]), cols)
+
+# ---------- the 3D view ----------
+
+func _build_world() -> void:
+	var vc := SubViewportContainer.new()
+	vc.stretch = true
+	vc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(vc)
+	vc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	# MSAA loses the Vulkan device on older Adreno drivers; small Intel chips draw the 3D at 60% size with FXAA
+	# (same rules as Air Hockey and Mini Golf 3D). Names, controls and menus stay sharp.
+	vp.msaa_3d = Viewport.MSAA_DISABLED if World.old_adreno() or World.weak_gpu() else Viewport.MSAA_2X
+	if World.weak_gpu():
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+		vp.scaling_3d_scale = 0.6
+	vc.add_child(vp)
+	world_view = vc
+	world = World.new()
+	world.mode = view
+	vp.add_child(world)
+	scrim = Control.new()
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scrim.draw.connect(_draw_scrim)
+	add_child(scrim)
+	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	opener = Opener.new(self, vp)
+	add_child(opener)
+
+## Builds the 3D hall piece by piece behind the Landing (after the hub's intro video: compiling everything at
+## once froze it, Air Hockey 2026-12-21), then draws it only while a game is on screen.
+class Opener extends Node:
+	const INTRO := "intro_video.gd"
+	var game
+	var vp: SubViewport
+	var ready_ := false
+	var calm := 0
+	var frame := 0
+	var extra := 0           # frames still to draw although the game stands still (a new size, look or view)
+
+	func _init(p_game, p_vp: SubViewport) -> void:
+		game = p_game
+		vp = p_vp
+		process_mode = Node.PROCESS_MODE_ALWAYS   # the Landing pauses the tree
+
+	func touch(frames := 4) -> void:
+		extra = maxi(extra, frames)
+
+	func _intro_on() -> bool:
+		for n in get_tree().root.get_children():
+			var s: Script = n.get_script()
+			if s != null and s.resource_path.ends_with(INTRO) and not n.is_queued_for_deletion():
+				return true
+		return false
+
+	func _process(_delta: float) -> void:
+		frame += 1
+		if not ready_:
+			if frame < 3 or _intro_on():
+				return
+			calm += 1
+			if calm >= 6 and frame % 2 == 0 and not game.world.warm_step():
+				_done()
+			return
+		var on: bool = not get_tree().paused and (game.started or game.phase == "over")
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on or extra > 0 else SubViewport.UPDATE_DISABLED
+		extra = maxi(0, extra - 1)
+
+	func _done() -> void:
+		ready_ = true
+		game.bg_neon.visible = false
+		game._dress()
+		touch()
+
+	## A game starts before everything is in: build the rest now.
+	func finish() -> void:
+		if ready_:
+			return
+		while game.world.warm_step():
+			pass
+		_done()
+
+## The look in use, on everything 3D.
+func _dress() -> void:
+	world.set_skin(skin == "voodoo")
+	world.set_ball_colors(BALL_COLS if skin == "voodoo" else CLASSIC_BALLS)
+	world.set_cue_look(_cue_look())
+	opener.touch()
+
+func _set_view(v: String) -> void:
+	view = v
+	world.set_mode(v)
+	placing = false
+	dragging = ""
+	_save_look()
+	opener.touch(90)
+
+## A white film camera (the emoji is dark on dark).
+func _draw_view_icon() -> void:
+	var c := view_btn.size / 2.0
+	var w := Color(1, 1, 1, 0.92)
+	view_btn.draw_rect(Rect2(c + Vector2(-19, -8), Vector2(25, 19)), w)
+	view_btn.draw_colored_polygon(PackedVector2Array([c + Vector2(8, 0), c + Vector2(19, -8), c + Vector2(19, 11), c + Vector2(8, 4)]), w)
+	view_btn.draw_circle(c + Vector2(-13, -14), 5.5, w)
+	view_btn.draw_circle(c + Vector2(-1, -14), 5.5, w)
+
+func _next_view() -> void:
+	var i := (VIEWS.find(view) + 1) % VIEWS.size()
+	_set_view(VIEWS[i])
+	_show_banner(tr(VIEW_NAMES[i]), 1.2)
+
+func _add_view_options(body: Control) -> void:
+	body.add_child(home.section("🎥 View"))
+	body.add_child(home.choice_row(["Cue", "Table", "Above"], VIEWS.find(view), _pick_view))
+	_add_cue_options(body)
+
+func _pick_view(i: int) -> void:
+	_set_view(VIEWS[i])
+
+func _save_look() -> void:
+	SaveUtil.write(LOOK_PATH, {"cue": cue_set, "view": view, "pitch": world.pitch})
+
+## Shows the table as it is now; called every frame of a game.
+func _show_world(delta: float) -> void:
+	world.stage = "wait" if phase == "cpu" else ("roll" if phase != "aim" else ("place" if placing else "aim"))
+	world.frozen = dragging == "cue"
+	var aiming := phase == "aim" or (phase == "cpu" and not cpu_plan.is_empty())
+	world.show_table(engine, aim, power, spin if phase == "aim" else Vector2.ZERO, aiming, delta)
+	_show_guide()
 
 func _fine_down(dir: int) -> void:
 	held_turn = dir
@@ -310,15 +486,18 @@ func _new_game(level: int) -> void:
 func _restart() -> void:
 	SaveUtil.delete(SAVE_PATH)
 	engine.reset()
+	world.forget_balls()
 	_begin()
 
 func _begin() -> void:
+	opener.finish()
 	started = true
 	result_recorded = false
 	end_dialog.visible = false
 	run = 0
 	_music("play", "calm", 2)
 	_start_turn()
+	world.snap()
 
 func _human() -> bool:
 	return cpu_level < 0 or engine.turn == 0
@@ -333,6 +512,7 @@ func _start_turn() -> void:
 	if engine.ball_in_hand and not engine.break_shot:
 		_show_banner(tr("Ball in hand: %s") % _name(engine.turn))
 	spin = Vector2.ZERO
+	placing = engine.ball_in_hand and not engine.break_shot
 	if _human():
 		phase = "aim"
 		# The cue stays where the last shot left it: finding the shot is the
@@ -368,6 +548,9 @@ func _update_ui() -> void:
 	spin_btn.modulate.a = 1.0 if mine else 0.4
 	if not mine:
 		spin_panel.visible = false
+	if world.built:
+		world.set_cue_look(_cue_look())
+		world.mats.cloth.set_shader_parameter("kitchen", 1.0 if engine.break_shot else 0.0)
 	field.queue_redraw()
 	power_bar.queue_redraw()
 	spin_btn.queue_redraw()
@@ -386,6 +569,7 @@ func _on_shoot() -> void:
 func _shoot(dir: Vector2, p: float, s: Vector2 = Vector2.ZERO) -> void:
 	snapshot = engine.to_dict()
 	shot = {"dir": [dir.x, dir.y], "power": p, "spin": [s.x, s.y]}
+	world.strike(p)
 	engine.shoot(dir, p, s)
 	shot_spin = s
 	SoundLib.play(self, "impact/wood_light", lerpf(-8.0, 0.0, p))
@@ -394,6 +578,8 @@ func _shoot(dir: Vector2, p: float, s: Vector2 = Vector2.ZERO) -> void:
 
 func _process(delta: float) -> void:
 	if not started:
+		if phase == "over":
+			_show_world(minf(delta, 0.05))   # the last ball still drops
 		return
 	delta = minf(delta, 0.05)
 	banner_t = maxf(0.0, banner_t - delta)
@@ -413,6 +599,7 @@ func _process(delta: float) -> void:
 				_after_shot()
 		"cpu":
 			_cpu_step(delta)
+	_show_world(delta)
 	field.queue_redraw()
 
 func _after_shot() -> void:
@@ -513,32 +700,72 @@ func _game_over(res: Dictionary) -> void:
 func _on_field_input(event: InputEvent) -> void:
 	if phase != "aim" or not _human() or not started:
 		return
-	var pos := Vector2.ZERO
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if not event.pressed:
-			dragging = ""
-			return
-		pos = event.position
-		var w := _to_world(pos)
-		if engine.ball_in_hand and w.distance_to(engine.balls[0].p) < PoolEngine.R * 3.5:
-			dragging = "cue"
-		else:
-			dragging = "aim"
-	elif event is InputEventMouseMotion and dragging != "":
-		pos = event.position
-	else:
+	var wheel: bool = event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]
+	if wheel and view == "cue":
+		_tip_camera(-0.05 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 0.05)
 		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_press(event.position)
+		else:
+			_release(event.position)
+	elif event is InputEventMouseMotion and dragging != "":
+		_drag(event.position, event.relative)
+
+func _press(pos: Vector2) -> void:
 	var w := _to_world(pos)
-	if dragging == "cue":
-		var p := Vector2(clampf(w.x, PoolEngine.R, PoolEngine.W - PoolEngine.R), clampf(w.y, PoolEngine.R, PoolEngine.H - PoolEngine.R))
-		if engine.break_shot:
-			p.y = maxf(p.y, PoolEngine.KITCHEN_Y)
-		engine.place_cue(p)
+	var white: Vector2 = engine.balls[0].p
+	if engine.ball_in_hand and (w.distance_to(white) < PoolEngine.R * 3.5 or _to_screen(white).distance_to(pos) < 44.0):
+		dragging = "cue"
+	elif view == "cue" and not placing:
+		dragging = "turn"
+		drag_from = pos
+		drag_axis = ""
+	else:
+		dragging = "aim"
+		_point_at(w)
+
+func _drag(pos: Vector2, rel: Vector2) -> void:
+	match dragging:
+		"cue":
+			var w := _to_world(pos)
+			var p := Vector2(clampf(w.x, PoolEngine.R, PoolEngine.W - PoolEngine.R), clampf(w.y, PoolEngine.R, PoolEngine.H - PoolEngine.R))
+			if engine.break_shot:
+				p.y = maxf(p.y, PoolEngine.KITCHEN_Y)
+			engine.place_cue(p)
+		"aim":
+			_point_at(_to_world(pos))
+		"turn":
+			if drag_axis == "":
+				var d := pos - drag_from
+				if d.length() < 9.0:
+					return
+				drag_axis = "x" if absf(d.x) >= absf(d.y) else "y"
+				return
+			if drag_axis == "x":
+				# slow drags turn finer: about the view's own width per screen, a third of it when creeping
+				_turn_aim(rel.x / size.x * 0.75 * clampf(absf(rel.x) / 7.0, 0.35, 1.5))
+			else:
+				_tip_camera(-rel.y / size.y * 1.6)
+
+func _release(pos: Vector2) -> void:
+	if dragging == "turn":
+		if drag_axis == "":      # a tap: aim at that spot
+			_point_at(_to_world(pos))
+			world.glide()
+		elif drag_axis == "y":
+			_save_look()
 	elif dragging == "aim":
-		var d: Vector2 = w - engine.balls[0].p
-		if d.length() > PoolEngine.R:
-			aim = d.angle()
-	field.queue_redraw()
+		placing = false          # the ball lies where it lies: the camera goes down behind it
+	dragging = ""
+
+func _point_at(w: Vector2) -> void:
+	var d: Vector2 = w - engine.balls[0].p
+	if d.length() > PoolEngine.R:
+		aim = d.angle()
+
+func _tip_camera(d: float) -> void:
+	world.pitch = clampf(world.pitch + d, PITCH_LOW, PITCH_HIGH)
 
 func _on_power_input(event: InputEvent) -> void:
 	if phase != "aim" or not _human():
@@ -549,85 +776,47 @@ func _on_power_input(event: InputEvent) -> void:
 
 # ---------- drawing ----------
 
-func _geom() -> Dictionary:
-	var tw := PoolEngine.W + RAIL * 2.0
-	var th := PoolEngine.H + RAIL * 2.0
-	var k: float = minf(field.size.x / tw, field.size.y / th)
-	var o := (field.size - Vector2(tw, th) * k) / 2.0 + Vector2(RAIL, RAIL) * k
-	return {"k": k, "o": o}
-
+## Finger on `field` <-> table (engine units).
 func _to_world(p: Vector2) -> Vector2:
-	var g := _geom()
-	return (p - g.o) / g.k
+	return world.screen_to_table(p + field.global_position - world_view.global_position)
+
+func _to_screen(p: Vector2) -> Vector2:
+	return world.table_to_screen(p) - field.global_position + world_view.global_position
 
 func _draw_field() -> void:
-	var g := _geom()
-	var k: float = g.k
-	var o: Vector2 = g.o
-	var c := field
-	var surf := Rect2(o, Vector2(PoolEngine.W, PoolEngine.H) * k)
-	var outer := surf.grow(RAIL * k)
-	var table: Texture2D = tables.get(skin)
-	if table != null:
-		# The owner's table (rails, pockets, diamonds, cloth) in one picture.
-		c.draw_texture_rect(table, outer, false)
-	else:
-		c.draw_rect(outer, Color(0.05, 0.02, 0.09))
-		HomeKit.glow_rect(c, outer, RAIL_COL, 2.0)
-		c.draw_rect(surf, FELT)
-		HomeKit.glow_rect(c, surf, Color(HomeKit.CYAN, 0.6), 1.2)
-		# Diamonds on the rails, the head string and the foot spot.
-		for i in range(1, 4):
-			for sd in [-1.0, 1.0]:
-				var x := surf.position.x + surf.size.x * i / 4.0
-				c.draw_circle(Vector2(x, surf.get_center().y + sd * (surf.size.y / 2.0 + RAIL * k * 0.5)), 2.5, Color(1, 1, 1, 0.6))
-		for i in range(1, 8):
-			if i == 4:
-				continue
-			for sd in [-1.0, 1.0]:
-				var y := surf.position.y + surf.size.y * i / 8.0
-				c.draw_circle(Vector2(surf.get_center().x + sd * (surf.size.x / 2.0 + RAIL * k * 0.5), y), 2.5, Color(1, 1, 1, 0.6))
-		for i in PoolEngine.POCKETS.size():
-			var pr: float = (PoolEngine.CORNER_R if i != 2 and i != 3 else PoolEngine.SIDE_R) * k
-			var pp: Vector2 = o + PoolEngine.POCKETS[i] * k
-			c.draw_circle(pp, pr, Color.BLACK)
-			HomeKit.glow_circle(c, pp, pr, RAIL_COL, 1.5)
-	var ky := o.y + PoolEngine.KITCHEN_Y * k
-	c.draw_line(Vector2(surf.position.x, ky), Vector2(surf.end.x, ky), Color(1, 1, 1, 0.12 if not engine.break_shot else 0.3), 1.0)
-	_disc(c, o + PoolEngine.FOOT * k, 2.5, Color(1, 1, 1, 0.3))
-	# Guide line.
-	if phase == "aim" or phase == "cpu":
-		_draw_guide(c, o, k)
-	for b in engine.balls:
-		if b.in:
-			_draw_ball(c, o + b.p * k, PoolEngine.R * k, b.n)
-	if engine.ball_in_hand and phase == "aim" and _human():
-		var cp: Vector2 = o + engine.balls[0].p * k
-		var r := PoolEngine.R * k * 2.2 + sin(Time.get_ticks_msec() / 200.0) * 2.0
-		c.draw_arc(cp, r, 0, TAU, 32, Color(HomeKit.LIME, 0.8), 2.0, true)
 	if banner_t > 0.0:
 		var lines := banner.split("\n")
 		for i in lines.size():
-			HomeKit.glow_text(c, Vector2(field.size.x / 2.0, field.size.y * 0.45 + i * 40.0), lines[i], int(clampf(field.size.x / 18.0, 20, 36)), HomeKit.WHITE)
+			HomeKit.glow_text(field, Vector2(field.size.x / 2.0, field.size.y * 0.06 + i * 40.0), lines[i], int(clampf(field.size.x / 18.0, 20, 36)), HomeKit.WHITE)
 
-func _draw_guide(c: CanvasItem, o: Vector2, k: float) -> void:
+## The aiming lines on the cloth.
+func _show_guide() -> void:
+	if phase != "aim" and phase != "cpu":
+		world.set_guide([], [])
+		return
 	var cue: Vector2 = engine.balls[0].p
+	var lines: Array = []
+	var rings: Array = []
+	if engine.ball_in_hand and phase == "aim" and _human():
+		rings.append([cue, PoolEngine.R * (1.9 + 0.12 * sin(Time.get_ticks_msec() / 200.0)), Color(HomeKit.LIME, 0.85), 2.2])
+	if phase == "cpu" and cpu_plan.is_empty():
+		world.set_guide(lines, rings)
+		return
 	var dir := Vector2.RIGHT.rotated(aim)
 	var hit: Dictionary = engine.first_contact(cue, dir)
-	var col := Color(1, 1, 1, 0.7)
+	var edge: float = World._edge_distance(cue, dir)
 	if hit.is_empty():
-		var end := cue + dir * 1400.0
-		c.draw_line(o + cue * k, o + end * k, Color(1, 1, 1, 0.35), 1.5, true)
+		lines.append([cue + dir * PoolEngine.R, cue + dir * maxf(edge - PoolEngine.R, PoolEngine.R), Color(1, 1, 1, 0.45), 1.6])
+		world.set_guide(lines, rings)
 		return
 	var ghost: Vector2 = hit.ghost
 	var obj: Vector2 = engine.balls[hit.n].p
 	var legal: bool = engine.break_shot or engine.targets(engine.turn).has(hit.n)
-	if not legal:
-		col = Color(HomeKit.PINK, 0.8)
-	c.draw_line(o + cue * k, o + ghost * k, col, 1.5, true)
-	c.draw_arc(o + ghost * k, PoolEngine.R * k, 0, TAU, 24, col, 1.5, true)
+	var col := Color(1, 1, 1, 0.8) if legal else Color(HomeKit.PINK, 0.9)
+	lines.append([cue + dir * PoolEngine.R, ghost, col, 1.6])
+	rings.append([ghost, PoolEngine.R, col, 1.6])
 	var od := (obj - ghost).normalized()
-	c.draw_line(o + obj * k, o + (obj + od * 140.0) * k, Color(col, 0.6), 2.0, true)
+	lines.append([obj + od * PoolEngine.R, obj + od * minf(140.0, maxf(World._edge_distance(obj, od), PoolEngine.R)), Color(col, 0.7), 2.2])
 	# Where the cue ball heads after the hit (90° to the object ball's path),
 	# bent forward by follow or back by draw: the spin it still has when it
 	# gets there (back spin wears off on a long, soft shot).
@@ -636,24 +825,8 @@ func _draw_guide(c: CanvasItem, o: Vector2, k: float) -> void:
 	var r_left: float = PoolEngine.roll_after(s.y, cue.distance_to(ghost), power)
 	var after := tang + dir * r_left * PoolEngine.FOLLOW * dir.dot(od)
 	if after.length() > 0.05:
-		c.draw_line(o + ghost * k, o + (ghost + after * 90.0) * k, Color(1, 1, 1, 0.3), 1.5, true)
-	# The cue stick, pulled back by the power, off centre by the side spin.
-	var off := dir.rotated(PI / 2.0) * s.x * PoolEngine.R * 0.6
-	var back := cue + off - dir * (PoolEngine.R + 10.0 + power * 60.0)
-	var butt := back - dir * 300.0
-	var look: Array = _cue_look()
-	if skin == "voodoo":
-		HomeKit.glow_line(c, o + back * k, o + butt * k, look[3], 3.0)
-		c.draw_line(o + back * k, o + (back - dir * 8.0) * k, HomeKit.WHITE, 4.0)
-	else:
-		# Maple shaft, dark butt, white ferrule, blue chalked tip.
-		var mid := back - dir * 190.0
-		c.draw_line(o + (back + dir * 2.0) * k, o + butt * k, Color(0, 0, 0, 0.3), 7.0 * k)
-		c.draw_line(o + back * k, o + mid * k, Color("e3cb98"), 4.0 * k)
-		c.draw_line(o + mid * k, o + butt * k, look[1], 6.0 * k)
-		c.draw_line(o + (mid - dir * 8.0) * k, o + (mid - dir * 14.0) * k, look[2], 6.0 * k)
-		c.draw_line(o + (back - dir * 3.0) * k, o + (back - dir * 10.0) * k, Color("f4efe4"), 4.0 * k)
-		c.draw_line(o + back * k, o + (back - dir * 3.0) * k, Color("3a7bd5"), 4.0 * k)
+		lines.append([ghost, ghost + after * 90.0, Color(1, 1, 1, 0.38), 1.6])
+	world.set_guide(lines, rings, ghost, col)
 
 func _draw_ball(c: CanvasItem, p: Vector2, r: float, n: int) -> void:
 	if skin != "voodoo":
@@ -903,23 +1076,29 @@ func _draw_spin_pad() -> void:
 func _set_skin(name: String) -> void:
 	skin = "voodoo" if name == "voodoo" else "classic"
 	var neon := skin == "voodoo"
-	bg_neon.visible = neon
+	bg_neon.visible = neon and not world.built
 	bg_classic.visible = not neon
 	for i in p_labels.size():
 		p_labels[i].add_theme_color_override("font_color", P_COLORS[i] if neon else CLASSIC_P[i])
+	if world.built:
+		_dress()
 	field.queue_redraw()
 	spin_btn.queue_redraw()
 	spin_pad.queue_redraw()
 
+## A wedge of bars, green to red: the higher the power, the more of them are lit.
 func _draw_power() -> void:
 	var c := power_bar
 	var s := power_bar.size
-	var r := Rect2(Vector2(10, s.y * 0.3), Vector2(s.x - 20, s.y * 0.4))
-	c.draw_rect(r, Color(1, 1, 1, 0.08))
-	var col := HomeKit.LIME.lerp(HomeKit.PINK, power)
-	c.draw_rect(Rect2(r.position, Vector2(r.size.x * power, r.size.y)), Color(col, 0.7))
-	HomeKit.glow_rect(c, r, col, 1.5)
-	c.draw_string(ThemeDB.fallback_font, Vector2(10, s.y * 0.26), tr("Power %d%%") % int(power * 100), HORIZONTAL_ALIGNMENT_CENTER, s.x - 20, 18, HomeKit.DIM)
+	var n := clampi(int((s.x - 20.0) / 9.0), 8, 40)
+	var step := (s.x - 20.0) / n
+	var foot := s.y * 0.86
+	for i in n:
+		var u := (i + 0.5) / n
+		var h := lerpf(0.14, 0.56, u) * s.y
+		var col := Color.from_hsv(lerpf(0.36, 0.0, u), 0.85, 0.95) if u <= power else Color(1, 1, 1, 0.16)
+		c.draw_rect(Rect2(10.0 + i * step + 1.0, foot - h, step - 3.0, h), col)
+	c.draw_string(ThemeDB.fallback_font, Vector2(10, s.y * 0.24), tr("Power %d%%") % int(power * 100), HORIZONTAL_ALIGNMENT_CENTER, s.x - 20, 18, HomeKit.WHITE)
 
 func _draw_home_logo(c: Control) -> void:
 	var s := c.size
@@ -979,12 +1158,15 @@ func _load_saved_game() -> void:
 		return
 	cpu_level = int(d.get("cpu", 1))
 	engine.from_dict(d.engine)
+	opener.finish()
+	world.forget_balls()
 	started = true
 	result_recorded = false
 	end_dialog.visible = false
 	run = 0
 	_music("play", "calm", 2)
 	_start_turn()
+	world.snap()
 	var sh = d.get("shot", null)
 	if sh is Dictionary and sh.has("dir"):
 		aim = Vector2(float(sh.dir[0]), float(sh.dir[1])).angle()
@@ -1028,8 +1210,10 @@ func _on_cue_set(i: int) -> void:
 		home.open_offer({}, _on_cue_set.bind(i))
 		return
 	cue_set = i
-	SaveUtil.write(LOOK_PATH, {"cue": i})
-	field.queue_redraw()
+	_save_look()
+	if world.built:
+		world.set_cue_look(_cue_look())
+	opener.touch()
 
 # ---------- box-count / screenshot hooks (tools/box_steps.json) ----------
 
