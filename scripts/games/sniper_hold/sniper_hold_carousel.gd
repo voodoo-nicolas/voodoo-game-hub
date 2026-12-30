@@ -710,6 +710,7 @@ class Menu extends Base:
 		play_sub.text = str(kit.cfg["resume_text" if resume else "play_sub"].call())
 		if g != null and g.progress != null:
 			shop_btn.text = kit.tr("Shop").to_upper()
+			guide_btn.text = kit.tr("Guide").to_upper()
 			shop_btn.queue_redraw()
 
 	## A gold dot at the corner of the word SHOP: something there is within your points.

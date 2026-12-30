@@ -51,7 +51,7 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
   - `throttle.md`: Throttle (id `throttle`: 3D dirt-bike racing built on Road Rage; courses, jump and trick physics, land shader, practice medals, what is not built)
   - `wave-kings.md`: Wave King (id `wave_kings`, "Wave Kings" until 2026-12-30: 3D powerboat racing built on Throttle; water and waves shared by engine and shader, three hulls, river runs, tests)
   - `sniper-shot.md`: Deadly Divas (id `sniper_shot`, was "Sniper Shot": 1v1 sniper duel, breaking cover, shop, online; rules engine, 3D world, painted women, tests)
-  - `the-hunt.md`: The Hunt (id `sniper_hold`, Action, free: hunts on foot in seven regions; animals with bones and organs, see-through shot film, shop, Guide; engine, 3D, tools)
+  - `the-hunt.md`: The Hunt (id `sniper_hold`, Adventure, free: hunts on foot in seven regions; animals with bones and organs, see-through shot film, shop, Guide; engine, 3D, tools)
   - `red-mist.md`: Red Mist (id `red_mist`: sniper contracts; flat rules engine under a 3D world, land and line of sight, quality levels, firefight and marksman, tools)
   - `techwars.md`: Rust Pilot (id `techwars`, was "TechWars" until 2026-12-30, dev: first-person robot armor; rules engine, online battles, 3D world and robots built in code, HUD, tools)
   - `neon-blast.md` (+ Sky Strike) · `poker.md` · `voodoo-iq.md` · `trace-it.md` · `creation.md` (alchemy game: data pipeline, tiers, monetization seam)

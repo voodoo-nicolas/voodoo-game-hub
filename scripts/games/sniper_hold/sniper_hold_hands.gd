@@ -12,6 +12,7 @@ const CLOTH := {"rockies": ["6d6a44", "3d4128", "a08a52"], "alps": ["566a3e", "2
 	"himalaya": ["7a7450", "474630", "a89c70"], "taiga": ["d3d8de", "9aa4ae", "f2f5f8"], "savanna": ["a48c56", "6c5a38", "cdb880"]}
 
 var part := Rect2()                  # which piece of the picture holds something
+var muzzle := Vector2.ZERO           # where the barrel ends in it
 var _key := ""
 var _age := 0
 var _mi := MeshInstance3D.new()
@@ -70,6 +71,7 @@ func make(r: Dictionary, look: Dictionary, land: String, px: Vector2) -> void:
 				lo = lo.min(cam.unproject_position(p))
 		lo = (lo - Vector2(12, 12)).clamp(Vector2.ZERO, Vector2(size) * 0.8)
 		part = Rect2(lo, Vector2(size) - lo)
+		muzzle = cam.unproject_position(_mi.transform * Rifle.tip(r))
 	_age = 0
 	set_process(true)
 

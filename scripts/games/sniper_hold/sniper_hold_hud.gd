@@ -46,8 +46,21 @@ func heard(yaw: float, text: String, col: Color) -> void:
 func card(head: String, col: Color, lines: Array) -> void:
 	cards = [{"head": head, "col": col, "lines": lines, "t": 5.0}]
 
+## The glass itself is a shader behind these lines (sniper_hold_lens.gd): the tube, the soft edge, the dark crescent of an eye
+## that is not quite behind it.
+func _glass() -> void:
+	var g: ColorRect = game.lens.glass
+	g.visible = game.phase == "hunt" and game.engine.scoped
+	if g.visible:
+		g.size = size
+		g.material.set_shader_parameter("px", size)
+		g.material.set_shader_parameter("r", lens())
+		var s: Vector2 = game.engine.sway()
+		g.material.set_shader_parameter("off", (Vector2(s.x, -s.y) * 1100.0 * u).limit_length(lens() * 0.16))
+
 func tick(dt: float) -> void:
 	clock += dt
+	_glass()
 	note_t = maxf(note_t - dt, 0.0)
 	for l in [said, cards]:
 		for s in l.duplicate():
@@ -220,13 +233,6 @@ func lens() -> float:
 func _scope(e) -> void:
 	var c := size * 0.5
 	var r := lens()
-	var far := size.length()
-	draw_arc(c, r + far * 0.5, 0.0, TAU, 96, DARK, far)
-	# the soft inner edge, and the dark crescent of an eye that is not quite behind the glass
-	var off: Vector2 = Vector2(e.sway().x, -e.sway().y) * 2600.0 * u
-	for i in 5:
-		draw_arc(c + off * 0.25 * i / 5.0, r - (3 + i * 6) * u, 0.0, TAU, 72, Color(0, 0, 0, 0.42 - i * 0.075), 7 * u)
-	draw_arc(c, r, 0.0, TAU, 96, Color(0.16, 0.17, 0.18), 5 * u)
 	var ink := Color(0.02, 0.02, 0.02, 0.92)
 	var fov: float = deg_to_rad(game.world.cam.fov)
 	var px := size.y * 0.5 / tan(fov * 0.5)
@@ -309,7 +315,7 @@ func _bottom(e) -> void:
 
 func _words(e) -> void:
 	if note_t > 0.0:
-		mid(size.y * (0.86 if e.scoped else 0.30), note, 27, Color(note_col, minf(note_t * 2.0, 1.0)), size.x * (0.62 if e.scoped else 0.8))
+		mid(size.y * (0.86 if e.scoped else (0.30 if cards.is_empty() else 0.44)), note, 27, Color(note_col, minf(note_t * 2.0, 1.0)), size.x * (0.62 if e.scoped else 0.8))
 	for k in cards:
 		var a := minf(k.t, 1.0)
 		var y := size.y * 0.24
