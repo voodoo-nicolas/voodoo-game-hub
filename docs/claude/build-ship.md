@@ -33,6 +33,14 @@
 - `python tools/hub.py cache` = status (shared folder, this checkout linked or not, lock). `hub.py cache link [paths]` links checkouts that already have their own folder (kept as `imported.old`, never deleted). `hub.py --fresh <cmd>` (or `HUB_FRESH_CACHE=1`) uses a private cache, for a branch whose import settings differ.
 - Two branches with different versions of the same asset overwrite each other's cached copy (keyed by path): each re-imports that one file, seconds, not an hour.
 
+## Tidy (owner 2026-12-30: D: had filled up with 88 checkouts and 21 PC test builds)
+- `python tools/hub.py tidy` lists what can go and why the rest stays; `--apply` removes it; `--days N` = how long a checkout must be unused (default 2). Rules and code: `tools/tidy.py`; tests: `python tools/test_tidy.py`.
+- An old checkout goes when no open session uses it (read from the Claude app's own session records; no records = nothing goes), every commit is on GitHub and nothing really changed. Its branch stays.
+- Windows line endings: git calls hundreds of `.import` and `_i18n.gd` files "changed" although the content is the same. The app then keeps an archived session's checkout for good. `tidy` compares the content, and settles this in its own checkout so the app can remove it.
+- It stays with: a real change, a new file outside `games/<id>/review/`, an unknown ignored file, a store bundle (`builds/**/*-v*.aab`; move or delete it once uploaded). Backups of older packs in `builds/` move to `D:\code\worktrees\_rollback`.
+- Never delete a checkout by hand with a tool that follows links: `.godot/imported` is a link to the cache all checkouts share, and `builds` can be one too.
+- Not covered: loose folders in `D:\code\worktrees\` (`_look_*`, `_shots`...). Whoever makes one deletes it.
+
 ## Shipping a change
 1. Headless logic test: throwaway `SceneTree` script, `godot --headless --script path/test.gd`; randomness → hundreds/thousands of trials asserting invariants.
 2. Boot test: `python tools/hub.py test <id>` (none = hub, account screen, every game); fails on `SCRIPT ERROR`/`Parse Error`.
