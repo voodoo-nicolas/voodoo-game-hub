@@ -57,6 +57,12 @@ def is_link(p) -> bool:
     return stat.S_ISLNK(s.st_mode) or bool(getattr(s, "st_file_attributes", 0) & 0x400)
 
 
+def long(p) -> str:
+    """The path in the form Windows accepts past 260 characters (owner art names in reference/ get there)."""
+    p = str(p)
+    return "\\\\?\\" + p if os.name == "nt" and not p.startswith("\\\\?\\") else p
+
+
 def drop_link(p) -> None:
     try:
         os.rmdir(p)      # a junction or a folder link
@@ -68,7 +74,7 @@ def remove_tree(p: Path) -> None:
     """Deletes a folder; links inside it go first, as links."""
     if is_link(p):
         raise OSError(f"{p} is a link")
-    todo = [str(p)]
+    todo = [long(p)]
     while todo:
         with os.scandir(todo.pop()) as entries:
             for e in list(entries):
@@ -80,12 +86,11 @@ def remove_tree(p: Path) -> None:
     def writable(fn, path, _exc) -> None:   # git's own files are read-only
         os.chmod(path, stat.S_IWRITE)
         fn(path)
-    long = "\\\\?\\" + str(p) if os.name == "nt" else str(p)
-    shutil.rmtree(long, onerror=writable)
+    shutil.rmtree(long(p), onerror=writable)
 
 
 def size_of(p: Path) -> int:
-    total, todo = 0, [str(p)]
+    total, todo = 0, [long(p)]
     while todo:
         try:
             with os.scandir(todo.pop()) as entries:
@@ -260,7 +265,8 @@ def remove_checkout(c: dict, root: Path) -> None:
 # ---- PC test builds
 
 def _slug(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    """"The Hunt" and "hunt" are the same game."""
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-").removeprefix("the-")
 
 
 def test_builds(manifest: dict) -> list[dict]:
@@ -280,7 +286,7 @@ def test_builds(manifest: dict) -> list[dict]:
         m = TEST_BUILD.match(p.name)
         if not m:
             continue
-        gid = names.get(m["game"])
+        gid = names.get(_slug(m["game"]))
         live = int(manifest["games"].get(gid, {}).get("version", 0)) if gid else 0
         keep = [] if gid and live >= int(m["v"]) else \
             [f"pack {m['v']} is not live yet (live: {live})" if gid else "game not recognised: name it by its id or title"]

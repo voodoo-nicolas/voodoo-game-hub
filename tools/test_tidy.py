@@ -61,8 +61,9 @@ def template() -> Path:
         write(main / ".gitignore", "builds/\n.godot/\nsecret.txt\ngames/b/mix.res\n")
         write(main / "code.gd", "a\nb\n")
         write(main / "manifest.json", json.dumps({
-            "categories": [{"games": [{"id": "ball_run", "title": "Ball Run"}, {"id": "techwars", "title": "Rust Pilot"}]}],
-            "games": {"ball_run": {"version": 17}, "techwars": {"version": 2}}}))
+            "categories": [{"games": [{"id": "ball_run", "title": "Ball Run"}, {"id": "techwars", "title": "Rust Pilot"},
+                                      {"id": "sniper_hold", "title": "The Hunt"}]}],
+            "games": {"ball_run": {"version": 17}, "techwars": {"version": 2}, "sniper_hold": {"version": 7}}}))
         sh(main, "add", ".")
         sh(main, "commit", "-qm", "one")
         sh(main, "remote", "add", "origin", "../origin")
@@ -134,6 +135,19 @@ class Tidy(unittest.TestCase):
         self.assertFalse(p.exists(), text)
         self.assertTrue((shared / "picture.ctex").exists())
         self.assertTrue((self.work / "other_builds" / "a.pck").exists())
+
+    def test_paths_past_260_characters(self):
+        p, shared = self.work / "deep", self.work.parent / "shared2"
+        write(shared / "keep.txt")
+        deep = p / ("a" * 120) / ("b" * 120)
+        os.makedirs(tidy.long(deep))
+        with open(tidy.long(deep / ("c" * 60 + ".jpg")), "w") as f:
+            f.write("12345")
+        link(p / "link", shared)
+        self.assertEqual(tidy.size_of(p), 5)
+        tidy.remove_tree(p)
+        self.assertFalse(p.exists())
+        self.assertTrue((shared / "keep.txt").exists())
 
     def test_line_endings_and_test_pictures_do_not_hold_it(self):
         p = self.tree("endings")
@@ -218,7 +232,7 @@ class Tidy(unittest.TestCase):
 
     def test_builds_go_once_their_pack_is_live(self):
         for n in ("ball-run-v16-test2", "ball-run-v17-test1", "ball-run-v18-test1", "rust-pilot-v2-test2",
-                  "techwars-v2-test1", "mystery-v1-test1", "pictures"):
+                  "techwars-v2-test1", "hunt-v7-test1", "mystery-v1-test1", "pictures"):
             write(self.work / "pc-test" / n / "Voodoo.pck")
         text = self.run_tidy()
         self.assertEqual(sorted(x.name for x in (self.work / "pc-test").iterdir()),
