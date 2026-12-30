@@ -302,7 +302,7 @@ const STRINGS := {
 		"Region": "Región",
 		"Reindeer": "Reno",
 		"Resume": "Continuar",
-		"Rifle power": "Tamaño del rifle",
+		"Rifle power": "Potencia mínima",
 		"Rifle too big: half the points": "Rifle muy grande: la mitad de los puntos",
 		"Rifles": "Rifles",
 		"Rings on the tail and yellow feet: protected. The red-necked wallaby has neither.": "Anillos en la cola y patas amarillas: protegido. El ualabí de cuello rojo no los tiene.",

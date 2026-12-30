@@ -207,7 +207,7 @@ class Names extends Hud:
 			return
 		f = get_theme_default_font()
 		u = clampf(minf(size.y, size.x) / 720.0, 0.66, 1.2)
-		var room := Rect2(size.x * 0.03, size.y * 0.24, size.x * 0.52, size.y * 0.58) if show.wide else Rect2(size.x * 0.04, size.y * 0.17, size.x * 0.92, size.y * 0.35)
+		var room := Rect2(size.x * 0.03, size.y * 0.24, size.x * 0.52, size.y * 0.70) if show.wide else Rect2(size.x * 0.04, size.y * 0.17, size.x * 0.92, size.y * 0.35)
 		labels(show.spots(), "", (show.glass - 0.4) / 0.6, room)
 
 ## A piece of gear, drawn.
@@ -389,6 +389,7 @@ class Menu extends Base:
 		play_sub.offset_top = -38
 		play_sub.offset_bottom = -8
 		shop_btn = _word(kit.tr("Shop").to_upper(), kit.go_screen.bind("shop"), "primary")
+		shop_btn.draw.connect(_draw_dot)
 		land.add_child(shop_btn)
 		guide_btn = _word(kit.tr("Guide").to_upper(), kit.go_screen.bind("guide"), "primary")
 		land.add_child(guide_btn)
@@ -474,6 +475,7 @@ class Menu extends Base:
 			s.add_child(l)
 			(name_lbl if big else sub_lbl)[id] = l
 		starts[id] = go_button(go, act, 84)
+		starts[id].get_theme_stylebox("disabled").shadow_size = 0      # no glow on what cannot be pressed
 		starts[id].clip_text = true                    # never wider than its column: the words shrink instead
 		s.add_child(starts[id])
 		return s
@@ -707,7 +709,18 @@ class Menu extends Base:
 		play_btn.text = kit.tr("RESUME") if resume else kit.tr("PLAY")
 		play_sub.text = str(kit.cfg["resume_text" if resume else "play_sub"].call())
 		if g != null and g.progress != null:
-			shop_btn.text = kit.tr("Shop").to_upper() + (" •" if g.progress.can_afford_any() else "")
+			shop_btn.text = kit.tr("Shop").to_upper()
+			shop_btn.queue_redraw()
+
+	## A gold dot at the corner of the word SHOP: something there is within your points.
+	func _draw_dot() -> void:
+		if g == null or g.progress == null or not g.progress.can_afford_any():
+			return
+		var fs := shop_btn.get_theme_font_size("font_size")
+		var w: float = shop_btn.get_theme_font("font").get_string_size(shop_btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var at := Vector2(shop_btn.size.x * 0.5 + w * 0.5 + 11.0, shop_btn.size.y * 0.5 - fs * 0.38)
+		shop_btn.draw_circle(at, 9.0, Color(0, 0, 0, 0.7))
+		shop_btn.draw_circle(at, 6.5, GOLD)
 
 	func on_screen(id: String) -> void:
 		super(id)
@@ -755,6 +768,9 @@ class Menu extends Base:
 			b.position = Vector2(lx + ww * k, row)
 			fit(b, 38, ww - 30.0)
 			k += 1
+		var same := mini(shop_btn.get_theme_font_size("font_size"), guide_btn.get_theme_font_size("font_size"))
+		for b in [shop_btn, guide_btn]:
+			b.add_theme_font_size_override("font_size", same)
 		icons.size = Vector2(iw, 88)
 		icons.position = Vector2(lx + lw - iw, row) if wide else Vector2((s.x - iw) / 2.0, row + 100.0)
 		for id in screens:
@@ -770,6 +786,9 @@ class Menu extends Base:
 				if wide:
 					kw.size.x = minf(kw.size.x, s.x * 0.5 - 128.0 + (s.x * 0.5 - 250.0))
 				fit(kw, 64, kw.size.x)
+				if wide and th != null and id in ["shop", "region"]:        # the prints stop short of the word
+					var word: float = kw.get_theme_font("font").get_string_size(kw.text, HORIZONTAL_ALIGNMENT_LEFT, -1, kw.get_theme_font_size("font_size")).x
+					th.position.x = kw.position.x + (kw.size.x - word) * 0.5 - 96.0
 		var bottom := s.y - 34.0
 		var low := wide and s.y < 640.0              # a short screen (text size 1.4): everything a little tighter
 		var gh := 84.0 if low else 104.0
@@ -793,8 +812,8 @@ class Menu extends Base:
 				var y := s.y * 0.46 if wide else s.y * 0.30
 				if id == "region":
 					y = s.y * 0.80 if wide else name_lbl[id].position.y - 118.0
-				elif id == "shop" and wide:
-					y = s.y * 0.76                       # beside the rifle's shadow, never on the rifle
+				elif id == "shop":
+					y = s.y * (0.76 if wide else 0.42)                       # beside the rifle's shadow, never on the rifle
 				a.position = Vector2(s.x * 0.02 if i == 0 else (x - 122.0 if wide else s.x - 122.0), y)
 				if not wide and i == 0:
 					a.position.x = 12.0

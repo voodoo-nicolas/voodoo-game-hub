@@ -13,6 +13,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
 uniform sampler2D leaves : filter_linear_mipmap, repeat_disable;
 uniform float dim = 0.0;
+uniform float near = 1.4;        // metres: leaves closer than this to the eye are not drawn (further in the scope); trunks stay
 uniform float wind = 1.0;        // 1 = a light breeze: how hard it blows shows in the trees
 varying float cut;
 void vertex() {
@@ -31,6 +32,7 @@ void fragment() {
 	float px = max(fwidth(UV.x) * 1024.0, fwidth(UV.y) * 256.0);
 	cut = 0.5 - 0.34 * clamp((px - 1.0) * 0.3, 0.0, 1.0);
 	if (t.a < cut) discard;
+	if (UV.x < 0.75 && length(VERTEX) < near * (0.75 + 0.5 * fract(52.98 * fract(dot(FRAGCOORD.xy, vec2(0.0671, 0.00584)))))) discard;
 	ALBEDO = COLOR.rgb * t.r;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	ROUGHNESS = 1.0;

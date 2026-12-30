@@ -939,6 +939,8 @@ func _music(what: String, style: String, index: int = 0, fade: float = 1.5) -> v
 # ================================================================ for screenshots and reviews ("call:review_...")
 
 func review_hunt(r: int = 0) -> void:
+	if not progress.has_region(Data.REGIONS[r].id):          # opened for the picture only
+		progress.data.paid["rg:" + Data.REGIONS[r].id] = 0
 	home.play_now(start_hunt.bind(r))
 
 ## Puts you d metres from an animal you may take and have not hit yet, with a clear shot at it, in the scope or not.

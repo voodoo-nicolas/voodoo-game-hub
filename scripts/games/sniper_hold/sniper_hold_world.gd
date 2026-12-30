@@ -509,6 +509,7 @@ func sync(dt: float) -> void:
 	_recoil = move_toward(_recoil, 0.0, dt * 3.0)
 	gun_in_hand(e.rifle.id)
 	hands.visible = not e.scoped and film.is_empty()
+	leaf_mat().set_shader_parameter("near", 10.0 if e.scoped else 1.4)     # no leaf in front of the glass
 	if hands.visible:
 		sway_t += dt * (1.0 + e.vel.length() * 1.6)
 		var k := minf(e.vel.length() / 3.0, 1.6)

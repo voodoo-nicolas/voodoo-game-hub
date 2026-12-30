@@ -27,3 +27,7 @@ with goals; its modes and difficulty no longer exist, so they are not in the tab
 - **SHOP** (setup): one rifle turning in 3D (white mark on a bar = the rifle in use), or one piece of gear, drawn.
 - **GUIDE** (setup): one animal turning; SEE INSIDE stops it side-on, turns it to glass and names the organs.
 - Thread: hoof prints. They walk in the corner of each sub-screen and across the map to the region you step to.
+
+## Review 2026-12-29 (independent reviewer, one round)
+Fixed: organ names off the legs, prints clear of the title, "Potencia mínima", gold dot instead of "•", no glow on a disabled button.
+Exception: SHOP and GUIDE pass 10 words, because the numbers and the animal fact are what those screens are for.
