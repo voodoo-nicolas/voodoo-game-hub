@@ -4,12 +4,12 @@ extends RefCounted
 
 const ID := "ball_run"
 const TITLE := "Ball Run"
-const GOAL := "Roll as far as you can along the neon roads of the megacity."
+const GOAL := "Roll as far as you can along neon roads through the megacity, over a beach, snowy mountains, a jungle and out into space."
 const HOW := [
 	"The ball rolls forward on its own: it starts slow and keeps getting faster the further you go. Drag left and right anywhere on the screen to steer (or use the arrow keys / A and D).",
 	"Tap to jump (or press Space). Jump the gaps in the road: fall in and you lose a life. A yellow bar and two yellow posts mark where the road stops, green ones where it carries on, and lit rails show its edges across the hole. Gold ramps launch you over wider gaps by themselves.",
 	"The road rises, dips, leans hard into banked bends and chicanes, twists all the way round (sometimes twice), corkscrews, spirals up and loops the loop (sometimes twice in a row): the ball always sticks to it.",
-	"The road is one long track of levels, 500 m each; a gold arch marks where the next one starts. Some fly between the towers, Downtown Streets runs along the ground, and Underground dives in and out of subway and sewer tunnels. After the last level they come round again, faster.",
+	"The road is one long track of levels, 500 m each; a gold arch marks where the next one starts. Nine are in the city: some fly between the towers, Downtown Streets runs along the ground, and Underground dives in and out of subway and sewer tunnels. Between them, a shining portal takes you to another place: Sunny Beach, Snowy Peaks, Jungle Ruins, Red Canyon, Coral Reef, Lava Island and Outer Space. After the last level they come round again, faster.",
 	"Each hazard has its own colour. Amber blocks: go round or jump. Red saw blades slide along a grey rail on one side of the road: dodge the blade (the rail itself is harmless). Violet laser gates: jump them, or pass while they blink off. Each hit takes a chunk of your ❤ health bar, which slowly fills again; four hits close together cost a life. Lime rings are speed traps: they slow you down for a moment.",
 	"You have 3 lives (the dots beside the health bar): when the bar runs out or you fall, you carry on from that same spot. The run ends when all 3 are gone.",
 	"Every 250 m you roll under a green checkpoint. When the run ends you can Continue from the last one, with 3 new lives and the score you had there. A continued run doesn't count for Best distance or Best score.",

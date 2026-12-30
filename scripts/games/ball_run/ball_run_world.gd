@@ -9,8 +9,11 @@ extends Node3D
 ## is one ImmediateMesh; glow comes from the Environment (bloom on bright colours).
 ## 2026-12-30: colours per district, shaders and shapes live in ball_run_look.gd; no real
 ## lights and no lit materials any more (every shader carries its own light).
+## 2026-12-30: levels with a "place" (engine.ZONES) leave the city: ball_run_places.gd draws the beach, the
+## mountains... The arch into such a level (and out of it) is a portal: the world changes as the ball goes through.
 
 const Look = preload("res://scripts/games/ball_run/ball_run_look.gd")
+const Places = preload("res://scripts/games/ball_run/ball_run_places.gd")
 const CH := 24                       # samples per road chunk
 const LOOP_M := 48                   # every pattern on the road repeats in this many metres
 const TOWERS := 700
@@ -73,6 +76,12 @@ var mood_to := {}
 var mood_t := 1.0
 var mood_zone := -1
 var mood_skull := false
+var places: Node3D          # the scenery outside the city
+var place := ""             # where the ball is ("" = the city)
+var fresh := false          # the road is being laid under a ball that is there already (new run)
+var flash: MeshInstance3D   # the light of a portal
+var flash_mat: StandardMaterial3D
+var flash_t := 0.0
 var mood_now := true        # the next change comes at once (new run)
 var rain := 0.0             # how hard it rains on the ball right now, 0..1 (the game draws it)
 var weak := false           # slow Intel graphics: no glow, fewer pixels
@@ -154,6 +163,21 @@ func setup(e) -> void:
 	add_child(sky)
 	_build_ball()
 	_build_city()
+	places = Places.new()
+	add_child(places)
+	places.setup(engine, _dot_mat(true))
+	flash = MeshInstance3D.new()
+	flash.mesh = _quad_mesh(Vector2(3.0, 3.0))
+	flash_mat = StandardMaterial3D.new()
+	flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	flash_mat.no_depth_test = true
+	flash_mat.render_priority = 100
+	flash.material_override = flash_mat
+	flash_mat.albedo_color = Color(1, 1, 1, 0.0)
+	flash.position = Vector3(0, 0, -0.4)
+	flash.visible = false
+	cam.add_child(flash)
 	set_skin(false)
 
 ## How finely the 3D picture is drawn in a view of `px` pixels (the texts over it stay sharp).
@@ -170,7 +194,61 @@ func _air_mat(code: String) -> ShaderMaterial:
 	tinted.append(m)
 	return m
 
+## The colours of level kind `z`: a district of the city, or the place it is.
+func _mood_of(z: int) -> Dictionary:
+	var pl := str(engine.ZONES[z].get("place", ""))
+	if pl != "":
+		return places.mood(pl)
+	var district := 0
+	for i in z:
+		if not (engine.ZONES[i] as Dictionary).has("place"):
+			district += 1
+	return Look.mood(district, voodoo)
+
+## The world the ball is in now: the city, or one of the places. `through` = it came through a portal.
+func _set_place(p: String, through: bool) -> void:
+	var was := place
+	place = p
+	places.enter(p, float(engine.zone_y.get(engine.level(), (engine.pts[0] as Vector3).y)))
+	var city := p == ""
+	for n in [towers, roofs, signs, cars]:
+		n.visible = city
+	if was == "" or city:
+		# An empty city to fill again (or to leave behind).
+		tower_i = 0
+		sign_i = 0
+		tower_spots.fill(Vector3.ZERO)
+		towers.multimesh.visible_instance_count = 0
+		roofs.multimesh.visible_instance_count = 0
+		signs.multimesh.visible_instance_count = 0
+	sky.material_override = sky_mat if city else places.sky_mat
+	road_mat.set_shader_parameter("surf", 0 if city else int(Places.PLACES[p].road))
+	aura_mat.set_shader_parameter("power", 1.0 if city else float(Places.PLACES[p].aura))
+	if not city:
+		road_mat.set_shader_parameter("body_col", Places.lin3(Places.PLACES[p].body))
+	# The road ahead is laid already: put this world's scenery along it.
+	for c in chunks:
+		var street: Node = chunks[c].get_node_or_null("street")
+		if street:
+			street.visible = city
+		var mid: int = c * CH + CH / 2 - engine.s0
+		if mid < 0 or mid >= engine.pts.size():
+			continue
+		if city:
+			_add_towers(engine.pts[mid], engine.fwds[mid])
+		else:
+			places.fill(mid, true)
+	if through:
+		flash_t = 1.0
+		var c := Color(portal_colour(p, was))
+		flash_mat.albedo_color = c.lerp(Color.WHITE, 0.35)
+
+## A portal shines in the colour of the place it leads to (out of a place: in the city's teal).
+static func portal_colour(to: String, _from: String) -> String:
+	return str(Places.PLACES[to].portal) if to != "" else "2cf0ff"
+
 func _apply_mood() -> void:
+	places.apply(mood)
 	for m in tinted:
 		for k in ["top", "haze", "low", "key", "fog"]:
 			m.set_shader_parameter(k, mood[k])
@@ -181,9 +259,15 @@ func _apply_mood() -> void:
 func _tick_mood(dt: float) -> void:
 	var z := int(engine.zone)
 	if z != mood_zone or mood_skull != voodoo:
-		mood_from = mood if not mood.is_empty() else Look.mood(z, voodoo)
-		mood_to = Look.mood(z, voodoo)
-		mood_t = 1.0 if mood_now or mood.is_empty() else 0.0
+		places.skull = z % 3 + 1 if voodoo else 0
+		var pl := str(engine.ZONES[z].get("place", ""))
+		var moved := pl != place or (pl != "" and (mood_now or z != mood_zone or mood_skull != voodoo))
+		if moved:
+			_set_place(pl, not mood_now and pl != place)
+		places.prepare(str(engine.ZONES[(z + 1) % engine.ZONES.size()].get("place", "")))
+		mood_from = mood if not mood.is_empty() else _mood_of(z)
+		mood_to = _mood_of(z)
+		mood_t = 1.0 if mood_now or mood.is_empty() or moved else 0.0
 		mood_zone = z
 		mood_skull = voodoo
 		mood = Look.blend(mood_from, mood_to, mood_t)
@@ -192,7 +276,12 @@ func _tick_mood(dt: float) -> void:
 		mood_t = 1.0 if mood_now else minf(1.0, mood_t + dt / 2.5)
 		mood = Look.blend(mood_from, mood_to, smoothstep(0.0, 1.0, mood_t))
 		_apply_mood()
+	fresh = mood_now
 	mood_now = false
+	if flash_t > 0.0:
+		flash_t = maxf(0.0, flash_t - dt * 1.7)
+		flash_mat.albedo_color.a = flash_t * flash_t * 0.85
+	flash.visible = flash_t > 0.0 or places.warm_draw != null   # (drawn unseen at the start: its shader is ready then)
 	var i: int = int(engine.s) - engine.s0
 	var under := _tube_at(i) > 0 or tunnel.has(int(engine.s))
 	rain = move_toward(rain, 0.0 if under else float(mood.get("rain", 0.0)), dt * 2.5)
@@ -694,6 +783,9 @@ func _add_towers(p: Vector3, f: Vector3) -> void:
 ## wall") the tower is cut at road height into a part above and a part below, and
 ## the chunk draws a lit tunnel through the gap.
 func _clear_towers(c: int) -> void:
+	if place != "":
+		places.clear(c * CH - engine.s0, c * CH + CH - engine.s0)
+		return
 	if tower_spots.size() != TOWERS or tower_ys.size() != TOWERS:
 		return
 	var mm := towers.multimesh
@@ -725,6 +817,14 @@ func _clear_towers(c: int) -> void:
 	if hits.is_empty():
 		return
 	var holes: Array = []
+	if engine.place_at(float(c * CH)) != "":
+		# Past the portal out of the city: no tunnel there (another world), the tower just goes.
+		for t in hits:
+			var was_at: Vector3 = tower_spots[t]
+			tower_spots[t] = Vector3.ZERO
+			mm.set_instance_transform(t, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(was_at.x, -9999.0, was_at.y)))
+			_hide_roof(t)
+		return
 	for t in hits:
 		var sp: Vector3 = tower_spots[t]
 		holes.append(sp)
@@ -847,6 +947,20 @@ func _build_chunk(c: int) -> Node3D:
 	var road := Look.Geo.new()
 	var glow := Look.Geo.new()
 	var aura := Look.Geo.new()
+	# Seen from another world the street under a road ahead is not there yet: it goes into meshes of its own.
+	var street: Node3D = node
+	var s_road := road
+	var s_glow := glow
+	var s_aura := aura
+	if place != "":
+		street = Node3D.new()
+		street.name = "street"
+		street.visible = false
+		node.add_child(street)
+		s_road = Look.Geo.new()
+		s_glow = Look.Geo.new()
+		s_aura = Look.Geo.new()
+	var no_feet: bool = engine.place_at(float(c * CH + CH / 2)) == "space"   # nothing to stand on
 	var hw: float = engine.HW
 	var gap_c := _lin(GAP_COL)
 	var land_c := _lin(LAND_COL)
@@ -878,9 +992,9 @@ func _build_chunk(c: int) -> Node3D:
 				_gquad(glow, q0, q1, q1 + hu1 * 0.1, q0 + hu0 * 0.1, gap_c * 0.8)
 				aura.aura(q0, q0 + hu0 * 0.7, q1 + hu1 * 0.7, q1, gap_c, 0.45)
 			if _tube_at(i) > 0:
-				_tube_piece(node, road, glow, gi, i, hp0, hp1, hu0, hu1, hr0, hr1)
+				_tube_piece(street, s_road, s_glow, gi, i, hp0, hp1, hu0, hu1, hr0, hr1)
 			elif _ground_at(i) > -1.0e8:
-				_street_piece(road, glow, aura, gi, i, hp0, hp1, hr0, hr1, true)
+				_street_piece(s_road, s_glow, s_aura, gi, i, hp0, hp1, hr0, hr1, true)
 			continue
 		var p0: Vector3 = engine.pts[i]
 		var p1: Vector3 = engine.pts[i + 1]
@@ -973,34 +1087,35 @@ func _build_chunk(c: int) -> Node3D:
 		# Street level / Underground (owner 2026-12-12): the road lies on a street, or runs
 		# through a subway or sewer tunnel.
 		if _tube_at(i) > 0:
-			_tube_piece(node, road, glow, gi, i, p0, p1, u0, u1, r0, r1)
+			_tube_piece(street, s_road, s_glow, gi, i, p0, p1, u0, u1, r0, r1)
 		elif _ground_at(i) > -1.0e8:
-			_street_piece(road, glow, aura, gi, i, p0, p1, r0, r1, false)
+			_street_piece(s_road, s_glow, s_aura, gi, i, p0, p1, r0, r1, false)
 		elif tunnel.has(gi):
 			_tunnel_piece(road, glow, gi, p0, p1, u0, u1, r0, r1, nl)
 		# Every 12 m a support pillar drops into the haze (not under loops or twists).
 		# elif gi % 12 == 0 and absf(u0.y) > 0.95:
 		# (That let the upside-down top of a loop drop a pillar straight through the loop, and a
 		# helix's upper turn through its lower one: owner 2026-12-12, "a wall goes through the loop".)
-		elif gi % 12 == 0 and u0.y > 0.95 and (i >= engine.bare.size() or engine.bare[i] == 0) and _ground_at(i) < -1.0e8:
+		elif gi % 12 == 0 and u0.y > 0.95 and (i >= engine.bare.size() or engine.bare[i] == 0) and _ground_at(i) < -1.0e8 and not no_feet:
 			_pillar(road, p0 - u0 * 0.35, r0)
-	var mi := MeshInstance3D.new()
-	mi.mesh = road.commit()
-	mi.material_override = road_mat
-	node.add_child(mi)
-	if not glow.v.is_empty():
-		var gm := MeshInstance3D.new()
-		gm.mesh = glow.commit()
-		gm.material_override = glow_mat
-		node.add_child(gm)
-	if not aura.v.is_empty():
-		var am := MeshInstance3D.new()
-		am.mesh = aura.commit()
-		am.material_override = aura_mat
-		node.add_child(am)
+	_add_meshes(node, road, glow, aura)
+	if street != node:
+		_add_meshes(street, s_road, s_glow, s_aura)
 	var mid: int = c * CH + CH / 2 - engine.s0
-	_add_towers(engine.pts[mid], engine.fwds[mid])
+	if place == "":
+		_add_towers(engine.pts[mid], engine.fwds[mid])
+	else:
+		places.fill(mid, fresh)
 	return node
+
+func _add_meshes(node: Node3D, road: Look.Geo, glow: Look.Geo, aura: Look.Geo) -> void:
+	for pair in [[road, road_mat], [glow, glow_mat], [aura, aura_mat]]:
+		if (pair[0].v as PackedVector3Array).is_empty():
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = pair[0].commit()
+		mi.material_override = pair[1]
+		node.add_child(mi)
 
 ## One metre of tunnel through a building: walls, roof, lit strips, a frame at each mouth.
 func _tunnel_piece(road: Look.Geo, glow: Look.Geo, gi: int, p0: Vector3, p1: Vector3, u0: Vector3, u1: Vector3, r0: Vector3, r1: Vector3, neon: int) -> void:
@@ -1355,6 +1470,13 @@ func _make_obj(o: Dictionary) -> Node3D:
 				ll.outline_size = 12
 				ll.position = Vector3(0, 3.95, 0.1)
 				n.add_child(ll)
+				# Into another world: the arch is a portal, filled with the colour of what lies behind.
+				var to := str(engine.place_at(cp_at))
+				var from := str(engine.place_at(cp_at - 1.0))
+				if to != from:
+					var pc := Color(portal_colour(to, from))
+					_part(n, _mat_mesh("portal", _quad_mesh.bind(Vector2(hw * 2.0, 2.46))), _mat("portal_" + to, _field_mat.bind(pc, 1.0)), Vector3(0, 1.23, -0.02))
+					_halo(n, _lin(pc), 9.0, Vector3(0, 1.6, -0.1))
 			lb.font_size = 72
 			lb.pixel_size = 0.004
 			lb.modulate = Color(0.75, 1.0, 0.8)
@@ -1484,7 +1606,9 @@ func tick(dt: float) -> void:
 	sky.global_position = cam.global_position
 	sky_mat.set_shader_parameter("drift", Vector2(cam.global_position.x, cam.global_position.z) * 1.05 / 160.0)
 	_draw_tail()
-	_update_cars(pos, -t.basis.z)
+	if place == "":
+		_update_cars(pos, -t.basis.z)
+	places.tick(dt, cam.global_transform, pos, -t.basis.z)
 
 func snap_camera() -> void:
 	cam_ready = false
@@ -1501,6 +1625,8 @@ func reset_road() -> void:
 		obj_nodes[id].queue_free()
 	obj_nodes.clear()
 	mood_now = true
+	mood_zone = -1              # the world is laid out again round the new road
+	flash_t = 0.0
 	snap_camera()
 
 func _draw_tail() -> void:

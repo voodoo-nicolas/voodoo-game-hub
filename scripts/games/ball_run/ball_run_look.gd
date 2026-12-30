@@ -348,10 +348,43 @@ uniform vec3 neon[4];                        // 0-2 the edge colours, 3 = ramp y
 uniform vec3 ball_pos = vec3(0.0);
 uniform vec3 ball_col = vec3(0.3, 0.9, 1.0);
 uniform float ball_glow = 1.0;
+uniform int surf = 0;                        // what the road is made of outside the city (ball_run_places.gd)
+uniform vec3 body_col = vec3(0.2);
 varying vec3 bv;
 float seam(float v, float every, float w) {
 	float s = abs(fract(v / every + 0.5) - 0.5) * every;
 	return smoothstep(w + fwidth(v), w * 0.4, s);
+}
+// 1 planks, 2 packed snow, 3 sandstone, 4 mossy stone, 5 sunken stone, 6 basalt, 7 star glass
+vec3 made_of(float x, float y, float grain, vec3 light) {
+	vec2 g = texture(noise, vec2(x * 0.125, y * 0.125)).rg;
+	vec3 c;
+	float cut;
+	if (surf == 1) {
+		float row = floor(y * 2.0);
+		cut = max(seam(y, 0.5, 0.018), smoothstep(0.03, 0.0, abs(x - (hash1(mod(row, 96.0)) - 0.5) * 2.4)) * 0.8);
+		c = mix(vec3(0.20, 0.115, 0.058), vec3(0.34, 0.215, 0.12), hash1(mod(row, 96.0) + 3.0)) * (0.70 + 0.55 * texture(noise, vec2(x * 0.0625, y * 1.0)).g);
+	} else if (surf == 2) {
+		cut = max(smoothstep(0.02, 0.0, abs(g.r - 0.5)) * 0.45, seam(y, 3.0, 0.02) * 0.5);
+		c = mix(vec3(0.085, 0.20, 0.33), vec3(0.17, 0.32, 0.46), g.g) * (0.80 + 0.35 * grain);
+		c = mix(c, vec3(0.52, 0.62, 0.74), smoothstep(1.7, 2.35, abs(x) + g.r * 0.8));
+	} else if (surf == 7) {
+		cut = max(seam(x, 0.6, 0.012), seam(y, 0.75, 0.012));
+		vec2 q = vec2(x * 6.0, mod(y, 24.0) * 6.0);
+		c = vec3(0.012, 0.010, 0.030) + vec3(0.5, 0.45, 0.9) * step(0.965, hash(floor(q))) * smoothstep(0.42, 0.10, length(fract(q) - 0.5)) * 0.8;
+		return c * (1.0 - cut) + vec3(0.05, 0.03, 0.12) * cut;
+	} else {
+		float row = floor(y / 1.5);
+		cut = max(seam(y, 1.5, 0.03), smoothstep(0.045, 0.01, abs(abs(x) - 0.45 - 0.5 * mod(row, 2.0))));
+		float v = hash(vec2(mod(row, 32.0), floor(x * 0.9 + mod(row, 2.0) * 0.5)));
+		if (surf == 3) c = mix(vec3(0.27, 0.115, 0.058), vec3(0.40, 0.20, 0.105), v);
+		else if (surf == 4) c = mix(mix(vec3(0.105, 0.108, 0.085), vec3(0.17, 0.17, 0.13), v), vec3(0.055, 0.135, 0.030), smoothstep(0.50, 0.66, g.r));
+		else if (surf == 5) c = mix(mix(vec3(0.06, 0.13, 0.145), vec3(0.11, 0.20, 0.21), v), vec3(0.22, 0.10, 0.12), smoothstep(0.58, 0.70, g.r) * 0.6);
+		else c = mix(vec3(0.030, 0.026, 0.030), vec3(0.070, 0.060, 0.064), v);
+		c *= 0.62 + 0.75 * grain;
+		if (surf == 6) return c * light * (1.0 - cut) + vec3(1.0, 0.15, 0.01) * cut * (0.10 + 0.22 * g.g);
+	}
+	return c * light * (1.0 - 0.7 * cut);
 }
 void vertex() { bv = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - ball_pos; }
 void fragment() {
@@ -376,6 +409,10 @@ void fragment() {
 		col = (haze * 0.10 + vec3(0.008, 0.009, 0.013)) * (0.65 + 0.7 * grain);
 		float line = max(seam(y, 6.0, 0.035), seam(abs(x) - 1.32, 100.0, 0.02));
 		col *= 1.0 - 0.75 * line;
+		if (surf > 0) {
+			col = made_of(x, y, grain, haze * 0.40 + key * 0.55);
+			mir *= surf == 7 ? 1.0 : (surf == 2 ? 0.55 : 0.30);
+		}
 		float il = floor(mod(UV2.y, 4.0) + 0.5);
 		float ir = floor(UV2.y * 0.25 + 0.01);
 		// The edge colours change every 12 m: their light dips there, so no hard line crosses the road.
@@ -399,6 +436,10 @@ void fragment() {
 		vec3 tint = neon[int(mod(UV2.y, 4.0))];
 		float rib = seam(y, 2.0, 0.10);
 		col = air(vec3(n.x, n.y * 0.5, n.z)) * 0.20 * (1.0 - 0.6 * rib) + haze * 0.05;
+		if (surf > 0) {
+			col = body_col * (haze * 0.40 + key * (0.18 + 0.40 * max(n.y, 0.0))) * (1.0 - 0.5 * rib);
+			mir *= 0.4;
+		}
 		col += tint * exp(-abs(abs(x) - 1.8) * 5.0) * 0.12;
 		col += mir * fres * 0.35;
 	} else if (kind < 2.5) {
@@ -429,7 +470,11 @@ void fragment() {
 	} else if (kind < 4.5) {
 		float pan = seam(y, 5.0, 0.08);
 		col = air(vec3(n.x, 0.1, n.z)) * 0.32 * (1.0 - 0.6 * pan);
-		col += vec3(1.0, 0.10, 0.06) * smoothstep(0.30, 0.18, abs(mod(y, 20.0) - 6.0)) * 0.5 * (0.5 + 0.5 * sin(TIME * 3.0));
+		if (surf > 0) {
+			float gr = texture(noise, vec2(x * 0.5, mod(y, 32.0) * 0.125)).g;
+			col = body_col * (haze * 0.42 + key * (0.12 + 0.5 * max(dot(n, vec3(-0.38, 0.4, -0.82)), 0.0))) * (0.6 + 0.7 * gr) * (1.0 - 0.5 * pan);
+		}
+		col += (surf > 0 ? 0.0 : 1.0) * vec3(1.0, 0.10, 0.06) * smoothstep(0.30, 0.18, abs(mod(y, 20.0) - 6.0)) * 0.5 * (0.5 + 0.5 * sin(TIME * 3.0));
 	} else if (kind < 5.5) {
 		// Subway: glazed tiles, a coloured band, dirt running down.
 		float grime = texture(noise, vec2(y * 0.125, x * 0.06)).r;
@@ -486,8 +531,9 @@ void fragment() {
 const AURA := """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform float power = 1.0;
 void fragment() {
-	ALBEDO = COLOR.rgb;
+	ALBEDO = COLOR.rgb * power;
 	ALPHA = COLOR.a * COLOR.a * exp(length(VERTEX) * -0.012);
 }
 """

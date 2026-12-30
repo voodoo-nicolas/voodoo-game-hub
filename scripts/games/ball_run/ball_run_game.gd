@@ -248,7 +248,7 @@ func _build_ui() -> void:
 		"help": HELP,
 		"info": info,
 		"accent": HomeKit.CYAN,
-		"subtitle": "Roll the neon roads of the megacity. Loops, saws, lasers: how far can you go?",
+		"subtitle": "Neon roads from the megacity to the beach, the peaks and space. How far can you go?",
 		# "logo": _draw_home_logo,  # [2026-12-02] off: the key art is the hero picture now
 		# [2026-12-02] Owner: one Play button; the speed starts slow and keeps rising.
 		# "modes": [

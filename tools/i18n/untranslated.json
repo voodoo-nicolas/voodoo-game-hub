@@ -1,4 +1,7 @@
 {
+ "\tALBEDO = pow(max(ALBEDO, vec3(0.0)), vec3(%s));\n}\n": [
+  "scripts\\games\\ball_run\\ball_run_look.gd"
+ ],
  "  DEV": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
@@ -107,6 +110,9 @@
  ],
  "#a9b8ff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+ ],
+ "#air": [
+  "scripts\\games\\ball_run\\ball_run_look.gd"
  ],
  "#bfe9ff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
@@ -404,6 +410,9 @@
  ],
  "Backdrop_": [
   "scripts\\games\\mini_golf\\mini_golf_carousel.gd"
+ ],
+ "Ball Run: %s is missing": [
+  "scripts\\games\\ball_run\\ball_run_places.gd"
  ],
  "Best round: ": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_game.gd"

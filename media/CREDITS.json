@@ -13963,6 +13963,28 @@
    "url": "https://quaternius.com/packs/ultimatenature.html",
    "date": "2026-12-30",
    "processed_by": "rendered into the town pictures with Godot 4.7.2; no model file ships"
+  },
+  {
+   "file": "games/ball_run/models/parts.bin",
+   "what": "Ball Run's scenery outside the city: palms, huts, boats, peaks, firs, jungle trees, temple, mesas, corals, fish, wreck, volcano, asteroids, station, rock gates (61 shapes)",
+   "source": "modelled by code: tools/ball_run_places.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/ball_run/models/parts.bin",
+   "what": "Statue, column, two cacti and a desert bush of Ball Run's jungle and canyon (5 shapes)",
+   "source": "Kenney Nature Kit (owner's copy D:/Dev/3d/kenney/nature-kit)",
+   "author": "Kenney (kenney.nl)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/kenney_nature_kit_CC0.txt",
+   "url": "https://kenney.nl/assets/nature-kit",
+   "date": "2026-12-30",
+   "processed_by": "tools/ball_run_places.py (recoloured, packed into one file)"
   }
  ]
 }
