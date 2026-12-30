@@ -1,111 +1,213 @@
 extends SceneTree
 
-## Moon Lander tier perks (2026-12-24): flights with the real engine, Continue once a game (records stay as they
-## were), leaving during the last crash ends the game, lander paints for subscribers, both modes and looks.
-##   python tools/solo_run.py "" res://tools/test_moon_lander.gd <out_dir> [es big skull] --timeout 200
-## Pictures of every screen go to <out_dir>. Prints "SOLO OK" or "SOLO FAIL: ...".
+## Moon Lander RELOADED: a test pilot flies every mission of the rules engine (no pictures, no saves).
+## Proves each one can be finished, and measures the time behind the third star.
+##   godot --headless --path . --script res://tools/test_moon_lander.gd -- [par] [from] [to]
+## `up` gives it the upgrades a player has bought by the last worlds. It never dodges and uses no abilities.
+## `par` prints the PARS / RACE_PAR tables (hazards off, so a time is the way flown, not luck).
 
-const Kit = preload("res://scripts/games/moon_lander/home_kit.gd")
+const E := preload("res://scripts/games/moon_lander/moon_lander_reloaded.gd")
+const DT := 1.0 / 30.0
 
-var out := ""
-var fails := 0
-var g: Control
+var owe := 0.0
+var trace := false              # `trace`: every event of every flight
+var _tick := 0
+var _plan := []                 # what the pilot is doing, thought over ten times a second
 
 func _initialize() -> void:
-	out = OS.get_cmdline_user_args()[0]
-	_run()
+	var a := OS.get_cmdline_user_args()
+	var par := a.has("par")
+	trace = a.has("trace")
+	var nums: Array = Array(a).filter(func(x): return x.is_valid_int())
+	var from: int = int(nums[0]) if nums.size() > 0 else 1
+	var to: int = int(nums[1]) if nums.size() > 1 else 64
+	var bad := 0
+	var extra := a.has("modes") or from == 1
+	bad += _rules() if extra else 0
+	var times: Array = []
+	for lv in range(from, to + 1):
+		var r := _best("campaign", lv, 0, par)
+		times.append(int(ceil(r.t * 1.25 / 5.0)) * 5)
+		if not r.ok:
+			bad += 1
+		print("%s %2d %-10s %-9s t=%.0f fuel=%.0f hull=%.0f tries=%d %s" % ["ok  " if r.ok else "FAIL", lv, r.world, r.mission, r.t, r.fuel, r.hull, r.tries, r.why])
+	print("PARS ", times)
+	if extra:
+		var race: Array = []
+		for w in 8:
+			var r := _best("race", w * 8 + 3, 0, par)
+			race.append(int(ceil(r.t * 1.12)))
+			bad += 0 if r.ok else 1
+			print("%s race %s t=%.0f %s" % ["ok  " if r.ok else "FAIL", r.world, r.t, r.why])
+		print("RACE_PAR ", race)
+		for d in 12:
+			var r := _best("daily", (d * 11) % 64 + 1, 20260 + d, par)
+			bad += 0 if r.ok else 1
+			print("%s daily %s %s t=%.0f %s" % ["ok  " if r.ok else "FAIL", r.world, r.mission, r.t, r.why])
+		for lv in [4, 20, 44, 60]:
+			var n := 0
+			for k in 3:
+				n = maxi(n, _fly("rescue", lv, k, par, 300.0).saved)
+			bad += 0 if n >= 3 else 1
+			print("%s rescue run on level %d: %d people" % ["ok  " if n >= 3 else "FAIL", lv, n])
+	print("RESULT ", "all good" if bad == 0 else "%d problem(s)" % bad)
+	quit(1 if bad else 0)
 
-func ok(cond: bool, what: String) -> void:
-	if not cond:
-		fails += 1
-		print("SOLO FAIL: ", what)
+func _expect(ok: bool, what: String) -> int:
+	if not ok:
+		print("FAIL rule: ", what)
+	return 0 if ok else 1
 
-func _wait(n: int) -> void:
-	for i in n:
-		await process_frame
+func _rules() -> int:
+	var bad := 0
+	var e = E.new()
+	e.prepare("campaign", 1)
+	var t0: PackedVector2Array = e.terrain
+	e.prepare("campaign", 1)
+	bad += _expect(e.terrain == t0, "a level is the same map every time")
+	bad += _expect(e.use("shield") and not e.use("shield"), "one charge is one use")
+	e.hull = 100.0
+	e._hurt(50.0, "test")
+	bad += _expect(e.hull == 100.0, "the shield keeps the hull whole")
+	e.active.shield = 0.0
+	e.hurt_t = 0.0
+	e._hurt(30.0, "test")
+	bad += _expect(is_equal_approx(e.hull, 70.0), "a hit costs hull")
+	e.hurt_t = 0.0
+	e._hurt(80.0, "test")
+	bad += _expect(e.state == "crashed", "no hull left is a crash")
+	e.prepare("campaign", 1)
+	e.open_abilities = []
+	bad += _expect(not e.use("boost"), "a locked ability does nothing")
+	e.prepare("campaign", 1)
+	e.vel = Vector2(40, 60)
+	e.open_abilities = ["hover"]
+	e.use("hover")
+	for i in 60:
+		e.fly(DT, 0.0, false)
+	bad += _expect(e.vel.length() < 1.0, "hover stops the lander")
+	e.prepare("race", 3)
+	e.gate_i = 2
+	e.state = "crashed"
+	e.next()
+	bad += _expect(e.state == "flying" and e.gate_i == 2, "a race crash goes on from the last gate")
+	for lv in range(1, 65):
+		e.prepare("campaign", lv)
+		bad += _expect(e.pads.size() == 3, "level %d has three pads" % lv)
+		if e.mission in ["rescue", "cargo"]:
+			bad += _expect(e.zones.size() >= 1, "level %d has a place to go" % lv)
+	return bad
 
-func _shot(n: String, secs := 0.8) -> void:
-	await create_timer(secs).timeout
-	await _wait(3)
-	root.get_texture().get_image().save_png(out.path_join(n + ".png"))
-	print("SHOT ", n)
+func _best(mode: String, lv: int, sd: int, calm: bool) -> Dictionary:
+	var r := {}
+	for k in 4:
+		r = _fly(mode, lv, sd, calm, 240.0, k)
+		r.tries = k + 1
+		if r.ok:
+			break
+	return r
 
-func _stat(k: String) -> int:
-	return int(g.info.get_stat(k))
+func _fly(mode: String, lv: int, sd: int, calm: bool, limit: float, style: int = 0) -> Dictionary:
+	var e = E.new()
+	e.prepare(mode, lv, "pioneer", {"tank": 3, "engine": 2, "legs": 3, "hull": 3} if OS.get_cmdline_user_args().has("up") else {}, sd)
+	if calm:
+		e.vents = []
+		e.whirls = []
+		e.meteor_every = 0.0
+		e.bolt_every = 0.0
+	owe = 0.0
+	_plan = []
+	var t := 0.0
+	var why := ""
+	while t < limit and e.state == "flying":
+		var c := _pilot(e, style)
+		var r: String = e.fly(DT, c[0], c[1])
+		t += DT
+		for ev in e.events:
+			if trace and ev[0] != "hurt":
+				print("   %5.1f fuel %3.0f x %4.0f  %s" % [t, e.fuel, e.pos.x, ev])
+			if ev[0] == "hurt":
+				why += "%s@%d " % [ev[2], int(t)]
+		e.events.clear()
+		if r == "crashed" and mode == "race" and e.state == "crashed":
+			e.next()
+	return {"ok": e.state == "landed", "t": e.flight_time, "fuel": e.fuel, "hull": e.hull, "world": e.world().name, "mission": e.mission,
+		"saved": e.saved, "why": ("" if e.state == "landed" else e.state + " got %d/%d " % [e.got, e.need]) + why}
 
-## Falls without the engine until every lander is gone.
-func _crash_all() -> void:
-	var guard := 0
-	while g.started and guard < 4000:
-		guard += 1
-		g.engine.vel.y = maxf(g.engine.vel.y, 90.0)   # never soft enough to land
-		g._process(0.05)
-	await _wait(3)
+## [turn, thrust]
+func _pilot(e, style: int) -> Array:
+	_tick += 1
+	if not e.docked.is_empty():
+		var busy: bool = e.dock_t < 1.2 or (e.docked.has("mult") and e.fuel < e.max_fuel() * 0.95)
+		_plan = []
+		return [0.0, not busy]
+	if _plan.is_empty() or _tick % 3 == 0:
+		_plan = _think(e, style)
+	owe = clampf(owe + float(_plan[1]), -1.0, 2.0)
+	var fire := owe >= 1.0
+	if fire:
+		owe -= 1.0
+	return [_plan[0], fire]
 
-func _run() -> void:
-	var args := Array(OS.get_cmdline_user_args())
-	await _wait(3)
-	TranslationServer.set_locale("es" if "es" in args else "en")
-	if "big" in args:
-		root.get_node("Settings").set_text_size(99)
-	Kit.access_test = 0
-	await create_timer(5.0).timeout
-	root.get_node("Catalog").store_config = {"enabled": true, "trial_days": 3, "promos": true}
-	change_scene_to_file("res://scenes/games/moon_lander/moon_lander.tscn")
-	await _wait(25)
-	g = current_scene
-	if "skull" in args:
-		g._set_skin("voodoo")
-	await _shot("1_landing")
-	ok(Kit.helps_left("moon_lander") == 1, "free: one Continue")
-	g.home.play_now(g._new_game)
-	await _wait(5)
-	g._hold("thrust", true)
-	await _shot("2_classic", 0.5)
-	g._hold("thrust", false)
-	g.engine.score = 300
-	await _crash_all()
-	ok(not g.started and _stat("Best score") == 300 and _stat("Games played") == 1, "Classic: the record counts")
-	await _shot("3_over", 1.8)
-	g._on_over_main()
-	await _wait(2)
-	ok(g.helped and g.started and g.engine.landers == 3 and g.engine.score == 300, "Continue: three landers, same score")
-	g.engine.score = 900
-	await _crash_all()
-	ok(_stat("Best score") == 300 and _stat("Games played") == 1, "a Continue changes no record")
-	ok(not g._may_continue(), "only once a game")
-	await _shot("4_over_helped", 1.8)
-	g._new_reloaded()
-	await _wait(5)
-	g.engine.score = 450
-	g._save_game()
-	g._load_saved_game()
-	ok(g.reloaded and g.engine.score == 450 and not g.helped, "resume: RELOADED, same score")
-	g.engine.landers = 1
-	var guard := 0
-	while g.engine.state == "flying" and guard < 4000:
-		guard += 1
-		g._process(0.05)
-	g._save_game()   # what leaving does
-	ok(not g.started and _stat("RELOADED best score") == 450 and not FileAccess.file_exists(g.SAVE_PATH), "leaving during the last crash ends the game")
-	g._on_over_second()
-	await _shot("5_no_help_left", 1.8)
-	g._new_reloaded()
-	g.paint = 1
-	ok(g._paint() == g.PAINTS[0], "free: the usual lander")
-	Kit.access_test = 1
-	ok(g._paint() != g.PAINTS[0] and Kit.helps_left("moon_lander") == 4, "subscriber: ruby lander, five a day (one is used)")
-	g._on_paint(1)
-	g._hold("thrust", true)
-	await _shot("6_ruby", 0.8)
-	g._hold("thrust", false)
-	g._on_paint(2)
-	g._new_game()
-	await _shot("7_violet_classic", 0.8)
-	Kit.access_test = 0
-	g.home.pause()
-	await _shot("8_pause")
-	g.home._show_options()
-	await _shot("9_options")
-	print("SOLO OK" if fails == 0 else "SOLO %d FAILED" % fails)
-	quit(1 if fails else 0)
+## [turn, how much of the engine]: over the ground in between to above the goal, then straight down.
+func _think(e, style: int) -> Array:
+	var g: Dictionary = e.goal()
+	var to: Vector2 = g.pos
+	var land: bool = g.kind in ["pad", "person", "crate"]
+	if e.fuel < e.max_fuel() * (0.4 + 0.08 * style) and e.docked.is_empty() and e.mode != "race":     # low: the nearest pad or can first
+		var near := absf(to.x - e.pos.x) if g.kind == "pad" else INF
+		for p in e.pads:
+			var c := (float(p.x0) + float(p.x1)) / 2.0
+			if absf(c - e.pos.x) < near:
+				near = absf(c - e.pos.x)
+				to = Vector2(c, p.y)
+				land = true
+	var p: Vector2 = e.pos
+	var dx := to.x - p.x
+	var lead := 0.0
+	for q in e.pads:
+		if q.get("air", false) and absf(q.y - to.y) < 1.0:
+			lead = q.vx
+	var safe_y: float = e.top_between(minf(p.x, to.x) - 30.0, maxf(p.x, to.x) + 30.0) - (70.0 + 18.0 * style)
+	var want := Vector2.ZERO
+	var vmax := 120.0 - 12.0 * style
+	want.x = clampf(dx * 0.75, -vmax, vmax) + lead
+	if land:
+		if absf(dx) < 26.0:
+			var h: float = to.y - 18.0 - p.y
+			want.y = clampf(h * 0.55 + 14.0, 16.0, 110.0)
+			if h < 90.0:
+				want.y = minf(want.y, 30.0)
+		else:
+			want.y = clampf((minf(safe_y, to.y - 70.0) - p.y) * 1.1, -90.0, 90.0)
+	else:
+		# straight through it at speed, over whatever stands in between
+		var ty: float = to.y if absf(dx) < 110.0 else minf(safe_y, to.y)
+		var way := Vector2(dx, ty - p.y)
+		want = way.normalized() * clampf(way.length() * 1.3, 60.0, vmax)
+	# never into the slope ahead
+	if p.y > e.top_between(p.x - 40.0 + minf(0.0, e.vel.x * 0.9), p.x + 40.0 + maxf(0.0, e.vel.x * 0.9)) - 45.0 and not (land and absf(dx) < 26.0):
+		want.y = -70.0
+		want.x *= 0.25
+	for w in e.wells:                 # round a gravity well, over or under it
+		var off: Vector2 = p - w.pos
+		if off.length() < 150.0 and not (land and absf(dx) < 26.0):
+			want += off.normalized() * 150.0 * (1.0 - off.length() / 150.0) + Vector2(0, -40.0 if off.y < 40.0 else 25.0)
+	var acc: Vector2 = (want - e.vel) * Vector2(1.6, 2.2)
+	var push := Vector2(acc.x - e.wind_now(), acc.y - e.gravity())
+	push.y = minf(push.y, -4.0)
+	var lean := clampf(atan2(push.x, -push.y), -0.95, 0.95)
+	if land and absf(dx) < 26.0 and to.y - p.y < 70.0:
+		lean = clampf(lean, -0.18, 0.18)
+	var part: float = push.length() / (70.0 * float(e.stats.thrust) * (0.82 if e.cargo > 0 else 1.0))
+	# trouble close by: the shield
+	var m: Dictionary = e.meteor()
+	if not m.is_empty() and m.k > 0.3 and m.from.lerp(m.to, m.k).distance_to(p) < 130.0:
+		e.use("shield")
+	var b: Dictionary = e.bolt()
+	if not b.is_empty() and b.k > 0.7 and absf(b.x - p.x) < 40.0:
+		e.use("shield")
+	for v in e.vents:
+		if v.kind != "ice" and absf(v.x - p.x) < 60.0 and p.y > v.y - 260.0 and e.vent_power(v) > 0.2:
+			e.use("shield")
+	return [lean / 1.15, part]
