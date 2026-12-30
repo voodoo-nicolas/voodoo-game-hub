@@ -1098,7 +1098,9 @@ func _draw_power() -> void:
 		var h := lerpf(0.14, 0.56, u) * s.y
 		var col := Color.from_hsv(lerpf(0.36, 0.0, u), 0.85, 0.95) if u <= power else Color(1, 1, 1, 0.16)
 		c.draw_rect(Rect2(10.0 + i * step + 1.0, foot - h, step - 3.0, h), col)
-	c.draw_string(ThemeDB.fallback_font, Vector2(10, s.y * 0.24), tr("Power %d%%") % int(power * 100), HORIZONTAL_ALIGNMENT_CENTER, s.x - 20, 18, HomeKit.WHITE)
+	var label := tr("Power %d%%") % int(power * 100)      # may stand out on both sides: a narrow wedge must not cut it
+	var wide := ThemeDB.fallback_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	c.draw_string(ThemeDB.fallback_font, Vector2((s.x - wide) / 2.0, s.y * 0.24), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, HomeKit.WHITE)
 
 func _draw_home_logo(c: Control) -> void:
 	var s := c.size

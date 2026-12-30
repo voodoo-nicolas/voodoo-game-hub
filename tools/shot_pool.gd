@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Pool's 3D look (needs a window; runs on the hidden desktop):
-##   python tools/solo_run.py "" res://tools/shot_pool.gd <out_dir> [skull] [es] [quick] --size 405x720 --timeout 120
+##   python tools/solo_run.py "" res://tools/shot_pool.gd <out_dir> [skull] [es] [big] [menus | quick | cold | leave] --size 405x720 --timeout 120
 ## Pictures of the three views, a shot rolling, a pot, ball in hand, the menus' look; the frame time of each view.
 
 var out := ""
@@ -48,13 +48,24 @@ func _click(at: Vector2, to = null) -> void:
 
 func _run() -> void:
 	var args := Array(OS.get_cmdline_user_args())
-	TranslationServer.set_locale("es" if "es" in args else "en")
-	await _wait(0.5)
+	await _wait(0.5)      # the app picks its own language first
+	root.get_node("Lang").set_language("es" if "es" in args else "en")
+	if "big" in args:
+		root.get_node("Settings").set_text_size(2)
 	change_scene_to_file("res://scenes/games/pool/pool.tscn")
 	await _wait(1.0)
 	g = current_scene
+	if "early" in args:     # closing the app during the intro film, nothing 3D built
+		g.opener.set_process(false)
+		await _wait(1.0)
+		print("VIEW intro on: %s, quitting at %d ms" % [g.opener._intro_on(), Time.get_ticks_msec()])
+		quit()
+		return
 	if "cold" in args:      # the very first start, a player in a hurry: how long do the steps take?
 		g.opener.set_process(false)
+		while "after" in args and g.opener._intro_on():
+			await process_frame
+		print("VIEW intro on: %s" % g.opener._intro_on())
 		var worst := 0
 		var steps := 0
 		var all := Time.get_ticks_msec()
@@ -73,11 +84,18 @@ func _run() -> void:
 		print("VIEW %d steps in %d ms, longest %d ms" % [steps, Time.get_ticks_msec() - all, worst])
 		quit()
 		return
+	if "half" in args:      # closing the app while the hall is still being built, with that many groups still to come
+		var left := int(args[args.find("half") + 1])
+		while g.world._todo.size() + g.world._warm.size() > left or not g.world._todo.is_empty():
+			await process_frame
+		print("VIEW leaving half built at %d ms, %d groups to go" % [Time.get_ticks_msec(), g.world._warm.size()])
+		quit()
+		return
 	var t0 := Time.get_ticks_msec()
 	while not g.opener.ready_ and Time.get_ticks_msec() - t0 < 30000:
 		await process_frame
 	if "leave" in args:     # closing the app on the Landing
-		print("VIEW leaving from the Landing at %d ms" % Time.get_ticks_msec())
+		print("VIEW leaving from the Landing at %d ms, hall ready: %s" % [Time.get_ticks_msec(), g.opener.ready_])
 		quit()
 		return
 	print("VIEW hall ready after %d ms" % (Time.get_ticks_msec() - t0))
@@ -97,6 +115,15 @@ func _run() -> void:
 	await _wait(1.2)
 	await _shot("3_top")
 	await _pace("top")
+	if "menus" in args:
+		g.home._show_options()
+		await _wait(0.6)
+		await _shot("m_options")
+		g.home._show_overlay(null, "info")
+		await _wait(0.6)
+		await _shot("m_howto")
+		quit()
+		return
 	if "quick" in args:
 		quit()
 		return

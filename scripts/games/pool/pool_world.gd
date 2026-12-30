@@ -181,7 +181,7 @@ func set_cue_look(look: Array) -> void:
 	cue_mats[1].albedo_color = look[2]
 	for m in cue_mats:
 		m.emission = look[3]
-		m.emission_energy_multiplier = 1.1 if voodoo else 0.0
+		m.emission_energy_multiplier = 0.4 if voodoo else 0.0
 
 ## Ball colours by number (1-7) of the look in use.
 func set_ball_colors(cols: Dictionary) -> void:

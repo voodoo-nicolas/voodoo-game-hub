@@ -22284,6 +22284,7 @@
  "bird%d": null,
  "hunt%d": null,
  "shot%d": null,
+ "shader_type spatial;": null,
  "it was unaware": "sin saberlo",
  "quite fresh": "muy recientes",
  "quite old": "ya viejas"
