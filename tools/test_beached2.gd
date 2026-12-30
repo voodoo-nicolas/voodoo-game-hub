@@ -63,6 +63,7 @@ func _init() -> void:
 	test_m11_intro()
 	test_m12_discovery()
 	test_guided_opening()
+	test_opening_full_bag()
 	test_coast_spots()
 	test_everything_obtainable()
 	test_blunt_knife()
@@ -1362,6 +1363,71 @@ func test_guided_opening() -> void:
 		ok(D.MISSIONS.has(str(st.mission)), "step %s has a mission" % st.id)
 	for lk in D.LOOK_ORDER:
 		ok(D.LOOKS.has(lk), "look spot %s" % lk)
+
+## A brand-new player's bag (16 kinds) can be full at any point of the opening: whatever its steps ask for or make
+## must still go in, or the story stops (2026-12-30: the palm's trunk stayed on the sand and the crafting stump was
+## refused with "Missing materials."). test_guided_opening plays with 60 slots, so it never saw it.
+func test_opening_full_bag() -> void:
+	var junk := ["shell", "sand", "seaweed", "plank", "nail", "salt", "clay", "wax", "cloth_scrap", "sea_glass", "driftwood", "bottle", "paper", "charcoal", "tin_can", "boot"]
+	for id in junk:
+		ok(not D.opening_items().has(id) and not D.item(id).is_empty(), "%s is an item the opening does not need" % id)
+	for id in ["stone", "stick", "dry_frond", "spark_kit", "frond", "coconut", "bamboo", "bamboo_pole", "fishing_pole", "fish_small", "fish_cooked", "sailcloth", "rope", "hook", "knife", "stone_axe", "trunk"]:
+		ok(D.opening_items().has(id), "%s belongs to the opening" % id)
+	var e = Engine_.new()
+	e.reset(at(2026, 6, 21, 6, 30), 0, "south", 7)
+	for id in junk:
+		e.add(id, 1)
+	ok(e.slots.size() == 16 and e.capacity() == 16, "a full bag before the first step")
+	e.start_opening()
+	tut = e
+	_fill()
+	var at_stump := {}
+	for s in [["ev", "walk"], ["ev", "ab"], ["haul", "crate"], ["ev", "bag"], ["gather", "stones"], ["gather", "stones"], ["gather", "stones"],
+			["gather", "sticks"], ["gather", "sticks"], ["gather", "dry_fronds"], ["craft", "spark_kit"], ["craft", "campfire"],
+			["gather", "fronds"], ["gather", "fronds"], ["gather", "fronds"], ["craft", "frond_bed"], ["sleep", "frond_bed"], ["ack", ""],
+			["look", "w_rocks"], ["look", "w_jungle"], ["look", "w_palm"], ["shake", "E"], ["eat", "coconut"], ["ack", ""],
+			["look", "f_crabs"], ["look", "f_weed"], ["look", "f_fish"], ["gather", "bamboo"], ["craft", "bamboo_pole"],
+			["craft", "bamboo_fishing_pole"], ["fish", ""], ["craft", "cook_fish"], ["eat", "fish_cooked"], ["ack", ""],
+			["haul", "sailcloth"], ["craft", "hammock"], ["sleep", "hammock"], ["ack", ""], ["ack", ""], ["ack", ""], ["ev", "journal"],
+			["gather", "stones"], ["gather", "sticks"], ["craft", "stone_axe"], ["chop", "F"], ["craft", "crafting_stump"],
+			["dismantle", "frond_bed"], ["roof", ""], ["craft", "frond_shelter"], ["sleep", "frond_shelter"]]:
+		match str(s[0]):
+			"ev":
+				e.tut_event(str(s[1]))
+			"ack":
+				e.tut_ack()
+			"eat":
+				ok(e.consume(str(s[1])) == "", "full bag: %s can be eaten" % s[1])
+			"roof":
+				var guard := 0
+				while str(e.tut_step().get("id", "")) == "roof" and guard < 12:
+					guard += 1
+					act("gather", "fronds" if e.count("frond") < 20 else "sticks")
+			_:
+				if str(s[1]) == "crafting_stump":
+					at_stump = JSON.parse_string(JSON.stringify(e.to_dict()))
+				act(str(s[0]), str(s[1]))
+	ok(e.tut == -1 and e.quest == "T14", "full bag: the whole opening can be played (%s)" % str(e.tut_step().get("id", "over")))
+	ok(junk.all(func(id): return e.count(id) >= 1), "full bag: nothing of hers was pushed out (%s)" % str(junk.map(func(id): return e.count(id))))
+	# what the story does not need still goes on the sand, and so does everything once it is over
+	var o = Engine_.new()
+	ok(o.from_dict(at_stump.duplicate(true)) and str(o.tut_step().get("id", "")) == "stump", "the save at the stump step loads")
+	ok(o.add("pearl", 1) == 1 and int(o.ground.get("pearl", 0)) == 1, "opening: a pearl does not fit in a full bag")
+	o.stash["rope"] = 2
+	var ropes: int = o.count("rope")
+	ok(o.take("rope") == 2 and o.count("rope") == ropes + 2, "opening: story things come back from the stash")
+	e.discard("trunk", e.count("trunk"))
+	ok(e.slots.size() >= e.capacity() and e.add("trunk", 1) == 1, "after the opening a trunk needs a free place too")
+	# an island already stuck (trunk on the sand, saved by pack v19 or older) goes on when it is loaded
+	var trunks := 0
+	for i in range(at_stump.slots.size() - 1, -1, -1):
+		if str(at_stump.slots[i].id) == "trunk":
+			trunks += int(at_stump.slots[i].n)
+			at_stump.slots.remove_at(i)
+	at_stump.ground["trunk"] = trunks
+	var st = Engine_.new()
+	ok(trunks == 2 and st.from_dict(at_stump), "a save with the trunk on the sand loads")
+	ok(st.count("trunk") == 2 and not st.ground.has("trunk") and st.craft_block("crafting_stump") == "", "a stuck island: the trunk goes in the bag, the stump can be built (%s)" % st.craft_block("crafting_stump"))
 
 ## Plays until the queue and any sleep are done.
 func _play() -> void:

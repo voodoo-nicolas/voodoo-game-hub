@@ -1013,6 +1013,14 @@ func count(id: String) -> int:
 			n += int(s.n)
 	return n
 
+## Room for one more slot of `id`? During the opening its own things always fit, also past the limit: with 16 other
+## kinds in the bag the palm's trunk stayed on the sand and the crafting stump was refused (2026-12-30).
+func has_room(id: String) -> bool:
+	return slots.size() < capacity() or _always_fits(id)
+
+func _always_fits(id: String) -> bool:
+	return tut >= 0 and D.opening_items().has(id)
+
 func stack_of(id: String) -> int:
 	return int(D.item(id).get("stack", 10))
 
@@ -1032,7 +1040,7 @@ func add(id: String, n: int) -> int:
 		for s in slots:
 			if s.id == id and float(s.get("spoil", 0.0)) > 0.0:
 				s.spoil = minf(float(s.spoil), spoil)
-	while left > 0 and slots.size() < capacity():
+	while left > 0 and has_room(id):
 		var put := mini(left, cap)
 		var slot := {"id": id, "n": put}
 		if spoil > 0.0:
@@ -1118,7 +1126,7 @@ func _settle_ground() -> void:
 				var put := mini(rest, cap - int(s.n))
 				s.n = int(s.n) + put
 				rest -= put
-		while rest > 0 and slots.size() < capacity():
+		while rest > 0 and has_room(id):
 			var put := mini(rest, cap)
 			var slot := {"id": id, "n": put}
 			var spoil := _spoil_at(id)      # food picked back up off the sand still goes bad
@@ -1157,7 +1165,7 @@ func take(id: String) -> int:
 	if n <= 0:
 		return 0
 	var cap := stack_of(id)
-	var room := (capacity() - slots.size()) * cap
+	var room := n if _always_fits(id) else maxi(0, capacity() - slots.size()) * cap      # the bag can be over its limit after the opening
 	for s in slots:
 		if s.id == id:
 			room += cap - int(s.n)
@@ -2578,6 +2586,7 @@ func from_dict(d: Dictionary) -> bool:
 		# 	_complete_if_met()
 		quest = _next_quest(D.quest(str(quests_done[-1])))
 		_complete_if_met()
+	_settle_ground()      # an island stuck with the trunk on the sand (2026-12-30)
 	_check_tut()      # an island stuck on "Try A and B" with the crate already open moves on (2026-12-26)
 	return true
 

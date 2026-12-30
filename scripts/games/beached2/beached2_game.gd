@@ -2675,7 +2675,7 @@ func _close_panel() -> void:
 
 func _open_bag() -> void:
 	engine.tut_event("bag")
-	var body := _open_panel("🎒 " + tr("Bag") + "  (%d/%d)" % [engine.slots.size(), engine.capacity()])
+	var body := _open_panel("🎒 " + tr("Bag") + "  (%d/%d)" % [engine.slots.size(), maxi(engine.capacity(), engine.slots.size())])
 	var hint := Label.new()
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 22)
