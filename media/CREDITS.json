@@ -11385,8 +11385,8 @@
   },
   {
    "file": "games/moon_lander/art/",
-   "what": "Moon Lander menu pictures: the eight worlds, the eight race tracks and the six modes",
-   "source": "taken in the game by code: tools/bake_moon_lander.gd",
+   "what": "Moon Lander pictures: the menus (eight worlds, eight race tracks, six modes) and the far mountains of each world (far_*)",
+   "source": "made in the game by code: tools/bake_moon_lander.gd, tools/bake_moon_lander_far.gd",
    "author": "Viral (self-made)",
    "licence": "own work",
    "proof": "media/licenses/OWNER_GAME_ART.md",

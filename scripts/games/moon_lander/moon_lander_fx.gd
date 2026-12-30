@@ -26,6 +26,23 @@ static func disc() -> Texture2D:
 		_disc = t
 	return _disc
 
+static var _aura: GradientTexture2D
+
+## A shine that dies away to nothing long before its edge (a plain disc shows as a circle on a dark sky).
+static func aura() -> Texture2D:
+	if _aura == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.12, 0.3, 0.5, 0.75, 1.0])
+		g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.62), Color(1, 1, 1, 0.25), Color(1, 1, 1, 0.09), Color(1, 1, 1, 0.02), Color(1, 1, 1, 0.0)])
+		_aura = GradientTexture2D.new()
+		_aura.gradient = g
+		_aura.fill = GradientTexture2D.FILL_RADIAL
+		_aura.fill_from = Vector2(0.5, 0.5)
+		_aura.fill_to = Vector2(1.0, 0.5)
+		_aura.width = 128
+		_aura.height = 128
+	return _aura
+
 static func soft_mat(add: bool) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

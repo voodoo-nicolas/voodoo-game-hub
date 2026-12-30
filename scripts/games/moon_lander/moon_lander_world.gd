@@ -9,6 +9,7 @@ const Land = preload("res://scripts/games/moon_lander/moon_lander_land.gd")
 const Models = preload("res://scripts/games/moon_lander/moon_lander_models.gd")
 const Fx = preload("res://scripts/games/moon_lander/moon_lander_fx.gd")
 const U := 0.1
+const SUN := 0.62                    # the sun on built things (the ground is painted with its own)
 
 var e
 var quality := 2
@@ -30,6 +31,7 @@ var _sky_port: SubViewport
 var _sky_rect: ColorRect
 var _far: ShaderMaterial              # shows it
 var _ground: ShaderMaterial
+var _lit: Array = []                  # materials that lightning brightens
 var _map: Node3D                      # everything that belongs to this map
 var _pads: Array = []
 var _zones: Array = []                # [node of the person or crate, was waiting]
@@ -47,6 +49,7 @@ var _beam: MeshInstance3D
 var _flames: Array = []
 var _flame_k := 0.0
 var _burn: OmniLight3D
+var _shine: MeshInstance3D            # the engine lights the air round it
 var _spot: SpotLight3D
 var _bubble: MeshInstance3D
 var _hover: MeshInstance3D
@@ -91,7 +94,6 @@ func _ready() -> void:
 	we.environment = _env
 	add_child(we)
 	_sun = DirectionalLight3D.new()
-	_sun.rotation = Vector3(-0.62, -0.95, 0)          # from the left, above and in front
 	_sun.shadow_enabled = quality >= 2
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	_sun.directional_shadow_max_distance = 340.0
@@ -125,7 +127,6 @@ func _ready() -> void:
 	_sky.material_override = _far
 	fx = Fx.new()
 	add_child(fx)
-	(Models.mat("foil") as ShaderMaterial).set_shader_parameter("fbm", Land.fbm())
 	_burn = OmniLight3D.new()
 	_burn.omni_range = 17.0
 	_burn.light_color = Color(1.0, 0.72, 0.4)
@@ -138,6 +139,8 @@ func _ready() -> void:
 	(_hover.material_override as ShaderMaterial).set_shader_parameter("col", Color(0.35, 0.8, 1.0))
 	(_hover.material_override as ShaderMaterial).set_shader_parameter("flip", 1.0)
 	add_child(_hover)
+	_shine = _halo(self, Vector3.ZERO, 1.0, Color(1.0, 0.6, 0.25, 0.5))
+	_shine.visible = false
 	_bubble.visible = false
 	_hover.visible = false
 
@@ -162,6 +165,16 @@ func _fx_quad(m: Material, s: Vector2) -> MeshInstance3D:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
+
+## A soft round shine round a lamp: the light setting has no bloom, and every world needs its lamps to glow.
+func _halo(parent: Node3D, at: Vector3, wide: float, col: Color) -> MeshInstance3D:
+	var h := _fx_quad(Fx.soft_mat(true), Vector2(wide, wide))
+	h.material_override.albedo_texture = Fx.aura()
+	h.material_override.albedo_color = col
+	h.material_override.vertex_color_use_as_albedo = false
+	h.position = at
+	parent.add_child(h)
+	return h
 
 const FLAME := """
 shader_type spatial;
@@ -311,7 +324,8 @@ func setup(engine, foil: Color, cabin: Color) -> void:
 	_walkers = []
 	_flash = 0.0
 	_sun.light_color = Color(look.sun)
-	_sun.light_energy = look.e
+	_sun.light_energy = SUN * float(look.e)
+	Models.sky(Color(look.lo), Color(look.hi).lerp(Color(look.lo), 0.2), Land.fbm())
 	_env.ambient_light_color = Color(look.amb)
 	_env.ambient_light_energy = float(look.ae) * 1.7
 	_env.background_color = Color(look.lo)
@@ -320,13 +334,15 @@ func setup(engine, foil: Color, cabin: Color) -> void:
 	if skull:
 		_sky_mat.set_shader_parameter("skull_tex", skull_tex)
 	_sky_rect.material = _sky_mat
+	_sun.basis = Basis.looking_at(-Land.Paint.to_sun(look))
 	land = Land.new()
-	Land.rich = quality >= 2
+	Land.fine = quality
 	var ground: MeshInstance3D = land.make(e, look)
 	_ground = ground.material_override
 	_map.add_child(ground)
-	land.scatter(e, look, _map, [90, 170, 320][quality])
-	land.ranges(e, look, _map)
+	_lit = land.scatter(e, look, _map, [90, 170, 320][quality])
+	_lit.append(land.ranges(e, look, _map))
+	_lit.append(_ground)
 	_make_pads()
 	_make_things()
 	_make_air()
@@ -336,6 +352,7 @@ func setup(engine, foil: Color, cabin: Color) -> void:
 
 func _make_pads() -> void:
 	_pads = []
+	var stands: Array = []
 	var r := RandomNumberGenerator.new()
 	r.seed = 5 + e.level
 	for p in e.pads:
@@ -346,17 +363,22 @@ func _make_pads() -> void:
 		n.position = W(Vector2((p.x0 + p.x1) / 2.0, p.y))
 		_map.add_child(n)
 		_pads.append(n)
+		for s in [-1.0, 1.0]:
+			_halo(n, Vector3(s * (w / 2.0 - 0.12), 0.4, 2.9), 2.6, Color(col, 0.55))
 		if not p.get("air", false):
 			var b: Node3D = Models.base(r, Color(1.6, 1.25, 0.7))
 			b.position = Vector3(n.position.x + r.randf_range(-3.0, 3.0), n.position.y - 0.1, -9.5)
 			b.rotation.y = r.randf_range(-0.25, 0.25)
 			_map.add_child(b)
+			_halo(b, Vector3(0.6, 1.2, 2.7), 9.0, Color(1.0, 0.72, 0.35, 0.22))
+			stands.append(Vector4(p.x0 * U, p.x1 * U, n.position.y, b.position.x))
 			if w > 8.0:
 				var rv: Node3D = Models.rover_simple()
 				rv.position = Vector3(n.position.x + (w / 2.0 + 1.5) * (1 if r.randf() < 0.5 else -1), n.position.y, -6.2)
 				rv.rotation.y = r.randf_range(-0.8, 0.8)
 				rv.position.y = land.height(rv.position.x, -6.2)
 				_map.add_child(rv)
+	land.stand(stands)
 	_beam = _fx_quad(_shader(BEAM), Vector2(1, 22))
 	_map.add_child(_beam)
 
@@ -543,6 +565,8 @@ func resize(s: Vector2) -> void:
 var awake := true
 
 func _process(dt: float) -> void:
+	if land:
+		land.paint_next()
 	if menu != "" and awake:
 		tick(minf(dt, 0.05), false)
 
@@ -565,9 +589,11 @@ func tick(dt: float, thrust: bool) -> void:
 	fx.tick(dt, _floor_at, e.gravity() * U * 2.2)
 	_flash = maxf(0.0, _flash - dt * 3.0)
 	_far.set_shader_parameter("flash", _flash)
+	for m in _lit:
+		m.set_shader_parameter("flash", _flash)
 	_ground.set_shader_parameter("under", Vector4(lander.position.x + (lander.position.y - _floor_at(lander.position.x)) * 0.12, lander.position.y - 1.0, 0.62 if lander.visible else 0.0, _flame_k))
 	_ground.set_shader_parameter("burn", _burn.light_color)
-	_sun.light_energy = float(look.e) + _flash * 2.0
+	_sun.light_energy = SUN * float(look.e) + _flash * 2.0
 	if _air:
 		(_air.material_override as ShaderMaterial).set_shader_parameter("middle", Vector3(cam.position.x, cam.position.y - 8.0, 14.0))
 		var wide := maxf(_wide * 1.4, _wide * 1.4 * picture.x / picture.y)
@@ -590,6 +616,10 @@ func _flame(dt: float, on: bool, boost: bool) -> void:
 	_burn.light_energy = _flame_k * randf_range(3.2, 4.4) if quality >= 2 else 0.0   # else the ground shader does it
 	_burn.light_color = Color(0.4, 1.0, 0.45) if skull else (Color(0.5, 0.7, 1.0) if boost else Color(1.0, 0.72, 0.4))
 	_burn.position = lander.position + lander.basis * Vector3(0, -3.0, 0.8)
+	_shine.visible = _flame_k > 0.05 and lander.visible
+	_shine.position = lander.position + lander.basis * Vector3(0, -2.4, 0.9)
+	_shine.scale = Vector3.ONE * _flame_k * randf_range(11.0, 12.4)
+	(_shine.material_override as StandardMaterial3D).albedo_color = Color(_burn.light_color, 0.38)
 	if _flame_k < 0.3 or _dust_t < 0.05:
 		return
 	_dust_t = 0.0
@@ -769,7 +799,7 @@ func _place_camera(dt: float, now: bool) -> void:
 	var a := picture.x / maxf(1.0, picture.y)
 	var alt: float = clampf(e.altitude() * U, 0.0, 90.0)
 	# close to the ground it comes nearer, high up and fast it draws back
-	var want: float = lerpf(31.0, 58.0, smoothstep(6.0, 60.0, alt)) + e.vel.length() * U * 0.5
+	var want: float = lerpf(28.0, 50.0, smoothstep(6.0, 60.0, alt)) + e.vel.length() * U * 0.5
 	if a > 1.0:
 		want *= lerpf(1.0, 1.35, clampf(a - 1.0, 0.0, 1.0))
 	if e.mission == "race":

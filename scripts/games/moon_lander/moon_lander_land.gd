@@ -1,38 +1,40 @@
 extends RefCounted
 
 ## Moon Lander RELOADED: the ground, the mountains behind it and the sky, all made in code from the
-## rules engine's line of heights (moon_lander_reloaded.gd `terrain`). 1 = ten of the engine's units;
+## rules engine's line of heights (moon_lander_reloaded.gd `terrain`), painted by moon_lander_paint.gd. 1 = ten of the engine's units;
 ## x runs to the right, y up, the flight happens at z = 0. From z = -2.7 to 2.7 the ground is EXACTLY the
 ## engine's line; in front it falls away (nothing ever stands before the lander), behind it runs on
-## into the haze. Shadows and dark hollows are worked out once and kept in the corner colours.
+## into the haze. The whole ground is painted once per map, with its shadows, into one picture.
 
 const Models = preload("res://scripts/games/moon_lander/moon_lander_models.gd")
+const Paint = preload("res://scripts/games/moon_lander/moon_lander_paint.gd")
 
 const U := 0.1
 const EXTRA := 34                  # columns past each end of the map
-const ROWS := [96.0, 80.0, 66.0, 54.0, 45.0, 38.0, 32.0, 27.0, 22.5, 18.5, 15.0, 12.0, 9.4, 7.2, 5.2, 3.8, 2.7, 0.0, -2.7, -4.4, -6.6, -9.4, -12.8, -17.0, -22.0, -28.0, -35.0,
+const ROWS := [96.0, 80.0, 66.0, 54.0, 45.0, 38.0, 32.0, 27.0, 24.6, 22.4, 20.3, 18.3, 16.5, 14.8, 13.2, 11.7, 10.3, 9.0, 7.8, 6.7, 5.7, 4.8, 4.0, 3.3, 2.7, 0.0, -2.7, -4.4, -6.6, -9.4, -12.8, -17.0, -22.0, -28.0, -35.0,
 	-43.0, -52.0, -62.0, -73.0, -85.0, -98.0, -112.0, -128.0, -146.0, -166.0, -188.0]
 const BACK := 16.0                 # how far behind a pad the ground stays flat (the base stands there)
 
-## One look per world. top / side = flat and steep ground, sun = its light, e = how strong, amb = the light from
-## everywhere, haze = the colour distance fades to, lo / hi = the sky at the horizon and overhead.
+## One look per world. c1 / c2 = flat ground in two tones, c3 / c4 = rock in two tones, sun = its light, e = how strong,
+## at = where it stands [degrees from the front to the left, degrees up], amb = the light from the sky, bounce = from the ground,
+## haze = the colour distance fades to, lo / hi = the sky at the horizon and overhead, ae = the sky's light on things that are built.
 const LOOK := [
-	{"top": "8d8a93", "side": "56525d", "rim": "f4f0ff", "sun": "fff3df", "e": 1.65, "amb": "46508a", "ae": 0.5, "haze": "2a3566", "lo": "1a2450", "hi": "03040c", "neb": "38419c",
-		"stars": 1.0, "body": 0, "detail": "craters", "scale": 30.0, "bump": 2.2, "glow": 0, "gcol": "000000", "rocks": "rock", "air": "", "ridge": "2b3156"},
-	{"top": "b86f4c", "side": "78402e", "rim": "ffc79d", "sun": "ffe0bd", "e": 1.65, "amb": "8a4a3a", "ae": 0.6, "haze": "b8653f", "lo": "d98a58", "hi": "3a1a1c", "neb": "a03a20",
-		"stars": 0.25, "body": 1, "detail": "rock", "scale": 30.0, "bump": 1.0, "glow": 0, "gcol": "000000", "rocks": "rock", "air": "dust", "ridge": "9c5236"},
-	{"top": "b9cedd", "side": "5b8fb4", "rim": "ffffff", "sun": "eaf6ff", "e": 1.4, "amb": "3f78a8", "ae": 0.65, "haze": "4f9ac8", "lo": "5fb4dc", "hi": "04101f", "neb": "1fa0b8",
-		"stars": 0.8, "body": 2, "detail": "cracks", "scale": 34.0, "bump": 0.8, "glow": 4, "gcol": "38b8ff", "rocks": "shard", "air": "snow", "ridge": "3f7ea8"},
-	{"top": "5d4a47", "side": "33262a", "rim": "ff9a50", "sun": "ffb27a", "e": 1.7, "amb": "7a2a18", "ae": 0.6, "haze": "7a2410", "lo": "d2481a", "hi": "120406", "neb": "aa2a10",
-		"stars": 0.2, "body": 3, "detail": "cracks", "scale": 30.0, "bump": 1.4, "glow": 1, "gcol": "ff5a12", "rocks": "rock", "air": "ash", "ridge": "4a1a14"},
-	{"top": "cfa56c", "side": "9a6a3c", "rim": "fff2cf", "sun": "fff0cf", "e": 1.7, "amb": "a8764a", "ae": 0.6, "haze": "e6b06a", "lo": "f2c684", "hi": "4a6a94", "neb": "e0a050",
-		"stars": 0.0, "body": 4, "detail": "ripples", "scale": 22.0, "bump": 0.9, "glow": 0, "gcol": "000000", "rocks": "rock", "air": "dust", "ridge": "cf9a5a"},
-	{"top": "866ac0", "side": "4a2c8a", "rim": "f3dcff", "sun": "ffd6f4", "e": 1.55, "amb": "4a3aa0", "ae": 0.7, "haze": "7a48c8", "lo": "b45ae0", "hi": "0a0420", "neb": "ff4ad0",
-		"stars": 0.8, "body": 5, "detail": "rock", "scale": 28.0, "bump": 1.1, "glow": 2, "gcol": "ff62e8", "rocks": "shard", "air": "motes", "ridge": "5a35a4"},
-	{"top": "7f8656", "side": "46502c", "rim": "dcf59a", "sun": "fbffe4", "e": 1.55, "amb": "3f5e4a", "ae": 0.6, "haze": "5c8a30", "lo": "8ab83a", "hi": "061208", "neb": "2aff8a",
-		"stars": 0.3, "body": 1, "detail": "craters", "scale": 32.0, "bump": 2.0, "glow": 3, "gcol": "9aff2a", "rocks": "rock", "air": "motes", "ridge": "3e6424"},
-	{"top": "8b95a8", "side": "4c5468", "rim": "d6e8ff", "sun": "d6e4ff", "e": 1.9, "amb": "5a6e9c", "ae": 1.0, "haze": "3c4a6c", "lo": "56688e", "hi": "070a14", "neb": "3a4a7a",
-		"stars": 0.0, "body": 2, "detail": "rock", "scale": 26.0, "bump": 1.3, "glow": 0, "gcol": "000000", "rocks": "rock", "air": "rain", "ridge": "38435f"},
+	{"c1": "b3aca2", "c2": "827d79", "c3": "98918a", "c4": "55525a", "top": "a8a29a", "side": "6a666c", "rim": "fff6e8", "sun": "fff0da", "e": 2.5, "at": [66, 27], "amb": "3a4a86", "bounce": "2c2824", "ae": 0.7,
+		"haze": "1d2850", "lo": "1a2450", "hi": "02030a", "neb": "38419c", "stars": 1.0, "body": 0, "detail": "craters", "size": 13.0, "grain": 0.75, "glow": 0, "gcol": "8fb4ff", "rocks": "rock", "air": "", "gloss": 0.0},
+	{"c1": "d2905f", "c2": "a65c39", "c3": "e6b283", "c4": "7c3823", "top": "cf8a5c", "side": "8a4a30", "rim": "ffd9b0", "sun": "ffe4c2", "e": 2.0, "at": [60, 32], "amb": "6a5a86", "bounce": "5a2a18", "ae": 0.6,
+		"haze": "c98a68", "lo": "ecb48a", "hi": "251c38", "neb": "a0482c", "stars": 0.35, "body": 1, "detail": "rock", "size": 11.0, "grain": 0.8, "glow": 0, "gcol": "ffb070", "rocks": "rock", "air": "dust", "gloss": 0.0},
+	{"c1": "f2f7fb", "c2": "c3dcee", "c3": "74c3e4", "c4": "1f6fa8", "top": "dfeaf2", "side": "5b9fc6", "rim": "ffffff", "sun": "ffe4c8", "e": 1.55, "at": [62, 28], "amb": "5c8ed0", "bounce": "2a5a80", "ae": 0.65,
+		"haze": "7fb4d4", "lo": "b6dcea", "hi": "050c24", "neb": "20b89a", "stars": 0.9, "body": 2, "detail": "cracks", "size": 17.0, "grain": 0.35, "glow": 0, "gcol": "38b8ff", "rocks": "shard", "air": "snow", "gloss": 0.3},
+	{"c1": "57504e", "c2": "332d30", "c3": "6a5a55", "c4": "231c20", "top": "4e4644", "side": "2c2528", "rim": "ffb080", "sun": "ffc09a", "e": 2.0, "at": [58, 32], "amb": "4a4260", "bounce": "6a1c08", "ae": 0.6,
+		"haze": "64301f", "lo": "e06a2a", "hi": "0e0608", "neb": "8a2410", "stars": 0.15, "body": 3, "detail": "cracks", "size": 12.0, "grain": 0.6, "glow": 1, "gcol": "ff4e0c", "rocks": "column", "air": "ash", "gloss": 0.08},
+	{"c1": "ecc384", "c2": "d6a05e", "c3": "eccb98", "c4": "a4633a", "top": "e2b878", "side": "b07a48", "rim": "fff2cf", "sun": "fff0cc", "e": 1.85, "at": [68, 28], "amb": "6a6ea6", "bounce": "7a4a24", "ae": 0.6,
+		"haze": "e8c79a", "lo": "f8dca8", "hi": "2f6ba6", "neb": "f0d0a0", "stars": 0.0, "body": 4, "detail": "ripples", "size": 9.0, "grain": 0.45, "glow": 0, "gcol": "ffe0a0", "rocks": "rock", "air": "dust", "gloss": 0.0},
+	{"c1": "6a5e9c", "c2": "413f7c", "c3": "5a4690", "c4": "261d50", "top": "6456a0", "side": "3a2c70", "rim": "f3dcff", "sun": "ffdcf0", "e": 2.0, "at": [60, 32], "amb": "4a48ac", "bounce": "4a1a60", "ae": 0.7,
+		"haze": "7446aa", "lo": "c86ad8", "hi": "070318", "neb": "ff4ad0", "stars": 0.9, "body": 5, "detail": "rock", "size": 12.0, "grain": 0.6, "glow": 2, "gcol": "ff52dc", "rocks": "crystal", "air": "motes", "gloss": 0.22},
+	{"c1": "5f6e38", "c2": "75655a", "c3": "78646a", "c4": "33283e", "top": "76803e", "side": "4a4440", "rim": "eaf5a0", "sun": "fbf6dc", "e": 1.8, "at": [60, 34], "amb": "4c4a78", "bounce": "3a5a14", "ae": 0.6,
+		"haze": "7c8a58", "lo": "c4c878", "hi": "150f2c", "neb": "30d07a", "stars": 0.4, "body": 1, "detail": "craters", "size": 13.0, "grain": 0.6, "glow": 3, "gcol": "8cff22", "rocks": "rock", "air": "motes", "gloss": 0.05},
+	{"c1": "76828e", "c2": "525e6c", "c3": "68727e", "c4": "262c38", "top": "707c88", "side": "424c5a", "rim": "d6e8ff", "sun": "dce8ff", "e": 1.6, "at": [56, 40], "amb": "5a6e98", "bounce": "2a3440", "ae": 1.0,
+		"haze": "5e6e82", "lo": "a4b2b8", "hi": "0c101a", "neb": "3a4a7a", "stars": 0.0, "body": 2, "detail": "rock", "size": 12.0, "grain": 0.7, "glow": 0, "gcol": "9ac8ff", "rocks": "column", "air": "rain", "gloss": 0.35},
 ]
 
 static var _tex := {}
@@ -109,109 +111,15 @@ static func detail(kind: String) -> Texture2D:
 	_tex[kind] = ImageTexture.create_from_image(img)
 	return _tex[kind]
 
-const GROUND := """
-shader_type spatial;
-uniform sampler2D det : repeat_enable, filter_linear_mipmap;
-uniform sampler2D fbm : repeat_enable, filter_linear_mipmap;
-uniform vec3 c_top : source_color;
-uniform vec3 c_side : source_color;
-uniform vec3 c_rim : source_color;
-uniform vec3 c_haze : source_color;
-uniform vec3 c_glow : source_color;
-uniform float size = 26.0;
-uniform float bump = 1.0;
-uniform int glow = 0;
-uniform float edge = 1.0;
-uniform vec4 under = vec4(0.0, -999.0, 0.0, 0.0);      // the lander's shadow: x, feet height, how dark, engine light
-uniform vec3 burn : source_color = vec3(1.0, 0.6, 0.3);
-varying vec3 wp;
-varying vec3 wn;
-void vertex() {
-	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-}
-void fragment() {
-	vec3 n = normalize(wn);
-	float flatness = smoothstep(0.45, 0.85, n.y);
-	vec3 a = texture(det, wp.xz / size).rgb;
-	vec2 wall = abs(n.x) > 0.8 ? wp.zy : wp.xy;          // cliffs that face sideways get their own direction
-	vec3 b = texture(det, wall / (size * 0.62) + 0.37).rgb;
-#ifdef RICH
-	vec3 fine = texture(det, (abs(n.y) > 0.6 ? wp.xz : wall) / (size * 0.23) + 0.11).rgb;
-#else
-	vec3 fine = vec3(0.5);
-#endif
-	float far = smoothstep(-5.0, -150.0, wp.z);
-	float big = texture(fbm, wp.xz / 150.0 + wp.y / 210.0).r;
-	vec2 lean = mix(b.rg, a.rg, flatness) * 2.0 - 1.0;
-	vec2 lf = (fine.rg * 2.0 - 1.0) * 0.55 * (1.0 - far);
-	lean += lf;
-	vec3 push = mix(vec3(lean.x, lean.y, 0.0), vec3(lean.x, 0.0, lean.y), flatness);
-	n = normalize(n + push * bump * (1.0 - far * 0.6));
-	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	float h = mix(b.b, a.b, flatness);
-	vec3 col = mix(c_side, c_top, clamp(flatness + (h - 0.5) * 0.55, 0.0, 1.0));
-	col *= 0.62 + 0.5 * h + 0.45 * (big - 0.25);
-	col *= 0.86 + 0.28 * fine.b;
-	// layers of stone on the steep sides
-#ifdef RICH
-	float band = texture(fbm, vec2(wp.x / 190.0, wp.y / 9.0)).r;
-#else
-	float band = 0.5;
-#endif
-	col *= mix(0.78 + 0.44 * band, 1.0, flatness);
-	// the line you fly over: a touch brighter along its lip
-	float lip = COLOR.b * smoothstep(0.55, 0.9, n.y) * edge;
-	col = mix(col, c_rim, lip * 0.30);
-	float shade = mix(0.34, 1.0, COLOR.r) * mix(0.45, 1.0, COLOR.g);
-	vec3 light = vec3(0.0);
-	float low = COLOR.a;
-	if (glow == 1) {            // lava: in the cracks everywhere, whole pools down in the hollows
-		float cr = (1.0 - smoothstep(0.02, 0.13, h)) * smoothstep(0.42, 0.62, big + low * 0.12);
-		float pool = smoothstep(0.80, 1.02, low + (big - 0.5) * 0.9) * flatness * (1.0 - COLOR.b);
-		float hot = max(cr * (0.25 + 0.6 * low), pool * (0.35 + 0.55 * texture(fbm, wp.xz / 24.0 + TIME * 0.012).r));
-		light = c_glow * hot * 1.9 + vec3(1.0, 0.7, 0.2) * pow(hot, 4.0) * 1.2;
-		col *= 1.0 - 0.7 * hot;
-	} else if (glow == 2) {     // crystal: thin veins that pulse
-		float v = 1.0 - smoothstep(0.0, 0.05, abs(big - 0.45 + (h - 0.5) * 0.12));
-		light = c_glow * v * (0.55 + 0.45 * sin(TIME * 0.9 + wp.x * 0.12)) * 1.3;
-	} else if (glow == 3) {     // toxic: shining pools
-		float pool = smoothstep(0.55, 0.8, low + (big - 0.5) * 0.8) * flatness;
-		light = c_glow * pool * (0.45 + 0.35 * texture(fbm, wp.xz / 18.0 + TIME * vec2(0.01, 0.014)).r);
-		col = mix(col, c_glow * 0.25, pool);
-	} else if (glow == 4) {     // ice: blue from deep inside the steep parts
-		float v = 1.0 - smoothstep(0.02, 0.16, h);
-		light = c_glow * (v * 0.28 + 0.10 * (1.0 - flatness)) * (0.4 + 0.6 * COLOR.g);
-	}
-	vec2 fo = vec2(wp.x - under.x, (wp.z + 0.4) * 1.3);
-	float drop = under.y - wp.y;
-	float blob = smoothstep(2.6 + drop * 0.05, 0.6, length(fo)) * smoothstep(-1.5, 0.2, drop) * smoothstep(60.0, 0.0, drop);
-	shade *= 1.0 - under.z * blob;
-	light += burn * col * under.w * 5.0 / (6.0 + dot(vec3(fo, drop * 0.8), vec3(fo, drop * 0.8)));
-	ALBEDO = col * shade * (1.0 - far * 0.88);
-	EMISSION = light * (1.0 - far * 0.7) + c_haze * far * 0.62;
-	ROUGHNESS = glow == 4 ? 0.42 : (glow == 2 ? 0.5 : 0.95);
-	SPECULAR = glow == 4 || glow == 2 ? 0.5 : 0.12;
-}
-"""
-
-static var rich := true            # false = the light version for weak chips (set before the first map)
-
-static func ground_mat(look: Dictionary, edge := 1.0) -> ShaderMaterial:
-	var key := "ground%s" % rich
-	if not _tex.has(key):
-		_tex[key] = Shader.new()
-		_tex[key].code = GROUND.replace("shader_type spatial;", "shader_type spatial;\n#define RICH") if rich else GROUND
+static func prop_mat(look: Dictionary, tint_gloss := 0.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = _tex[key]
-	m.set_shader_parameter("det", detail(look.detail))
+	m.shader = Paint.shader("prop")
 	m.set_shader_parameter("fbm", fbm())
-	for k in [["c_top", "top"], ["c_side", "side"], ["c_rim", "rim"], ["c_haze", "haze"], ["c_glow", "gcol"]]:
-		m.set_shader_parameter(k[0], Color(look[k[1]]))
-	m.set_shader_parameter("size", look.scale)
-	m.set_shader_parameter("bump", look.bump)
-	m.set_shader_parameter("glow", look.glow)
-	m.set_shader_parameter("edge", edge)
+	m.set_shader_parameter("to_sun", Paint.to_sun(look))
+	m.set_shader_parameter("gloss", tint_gloss)
+	for k in [["amb", "amb"], ["haze", "haze"], ["gl", "gcol"]]:
+		m.set_shader_parameter(k[0], Color(look[k[1]]).srgb_to_linear())
+	m.set_shader_parameter("sun_col", Color(look.sun).srgb_to_linear() * float(look.e))
 	return m
 
 # ---------- the ground ----------
@@ -321,10 +229,12 @@ func make(e, look: Dictionary) -> MeshInstance3D:
 		if z > 2.7:                       # in front: down to the lowest ground close by, and lower still
 			var w := int((3.0 + z * 0.42) / 1.2)
 			var env := _blur(_slide_min(p, w + 4), 4)
-			var k := smoothstep(2.0, 24.0, z)
 			for i in cols:
 				var bumpy := nz.get_noise_2d(xs[i] * 2.2, z * 2.2) * minf(z * 0.16, 4.5)
-				row[i] = lerpf(p[i], env[i] - z * 0.2 + minf(0.0, bumpy) + bumpy * 0.35, k) - (1.0 - k) * absf(nz.get_noise_2d(xs[i] * 9.0, z * 9.0)) * minf(z - 2.7, 3.0) * 0.5
+				# steep faces stand on buttresses with gullies between them
+				var out_ := (1.0 - absf(nz.get_noise_2d(xs[i] * 6.0, 40.0 + z * 0.8)) * 2.6) * 6.5
+				var kb := smoothstep(2.0, 24.0, z - clampf(out_, -5.0, 6.5) * smoothstep(2.7, 6.0, z))
+				row[i] = lerpf(p[i], env[i] - z * 0.2 + minf(0.0, bumpy) + bumpy * 0.35, kb) - (1.0 - kb) * absf(nz.get_noise_2d(xs[i] * 9.0, z * 9.0)) * minf(z - 2.7, 3.0) * 0.5
 		elif z >= -2.7:
 			row = p.duplicate()
 		else:
@@ -347,36 +257,62 @@ func make(e, look: Dictionary) -> MeshInstance3D:
 					if q < 1.5:
 						row[i] += float(c[3]) * ((-1.0 + 1.4 * q * q) if q < 1.0 else 0.4 * pow((1.5 - q) / 0.5, 2.0))
 		hs.append(row)
-	return _mesh(cols, look)
+	return _mesh(cols, e, look)
 
-func _mesh(cols: int, look: Dictionary) -> MeshInstance3D:
+## The mesh, and the picture painted on it (moon_lander_paint.gd BAKE, drawn once by the graphics chip).
+func _mesh(cols: int, e, look: Dictionary) -> MeshInstance3D:
 	var rows := ROWS.size()
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
-	var cs := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var data := PackedFloat32Array()
 	verts.resize(rows * cols)
 	norms.resize(rows * cols)
-	cs.resize(rows * cols)
+	uvs.resize(rows * cols)
+	uv2.resize(rows * cols)
+	data.resize(rows * cols)
 	for r in rows:
 		var row: PackedFloat32Array = hs[r]
 		var up: PackedFloat32Array = hs[maxi(0, r - 1)]
 		var dn: PackedFloat32Array = hs[mini(rows - 1, r + 1)]
 		var dz: float = float(ROWS[maxi(0, r - 1)]) - float(ROWS[mini(rows - 1, r + 1)])
 		var z: float = ROWS[r]
-		var soft := _blur(row, 5)
-		var shadow := row[0]
-		var line := 1.0 if absf(z) <= 2.8 else 0.0
 		for i in cols:
 			var i0 := maxi(0, i - 1)
 			var i1 := mini(cols - 1, i + 1)
 			var k := r * cols + i
-			var h := row[i]
-			if i > 0:
-				shadow = maxf(h, shadow - (xs[i] - xs[i - 1]) * 0.62)     # the sun stands on the left, 32 degrees up
-			verts[k] = Vector3(xs[i], h, z)
+			var v := Vector3(xs[i], row[i], z)
+			verts[k] = v
 			norms[k] = Vector3(-(row[i1] - row[i0]) / (xs[i1] - xs[i0]), 1.0, -(up[i] - dn[i]) / dz).normalized()
-			cs[k] = Color(1.0 - smoothstep(0.2, 2.6, shadow - h), clampf(1.0 - (soft[i] - h) * 0.16, 0.0, 1.0), line,
-				clampf(1.0 - (h - low_y + absf(minf(0.0, -z)) * 0.0) / maxf(14.0, (high_y - low_y) * 0.55), 0.0, 1.0))
+			uvs[k] = Vector2((i + 0.5) / cols, (r + 0.5) / rows)
+			uv2[k] = Vector2(norms[k].y, 0.0)
+			data[k] = v.y
+	# down the picture = the way along the surface: steep walls get their share of dots, what is far away less
+	var line := PackedFloat32Array()
+	line.resize(DOTS * cols * 3)
+	var share := PackedFloat32Array()
+	for r in rows:
+		share.append(1.0 if float(ROWS[r]) < 24.0 and float(ROWS[r]) > -11.0 else (0.45 if float(ROWS[r]) > 0.0 else (0.45 if float(ROWS[r]) > -45.0 else 0.2)))
+	var way := PackedFloat32Array()
+	way.resize(rows)
+	for i in cols:
+		way[0] = 0.0
+		for r in range(1, rows):
+			way[r] = way[r - 1] + maxf(0.3, Vector2(float(ROWS[r - 1]) - float(ROWS[r]), hs[r][i] - hs[r - 1][i]).length()) * minf(share[r], share[r - 1])
+		var total := way[rows - 1]
+		for r in rows:
+			uvs[r * cols + i].y = (way[r] / total * (DOTS - 1) + 0.5) / DOTS
+		var r1 := 1
+		for j in DOTS:
+			var s := total * j / (DOTS - 1)
+			while r1 < rows - 1 and way[r1] < s:
+				r1 += 1
+			var f := clampf((s - way[r1 - 1]) / (way[r1] - way[r1 - 1]), 0.0, 1.0)
+			var q := (j * cols + i) * 3
+			line[q] = xs[i]
+			line[q + 1] = lerpf(hs[r1 - 1][i], hs[r1][i], f)
+			line[q + 2] = lerpf(ROWS[r1 - 1], ROWS[r1], f)
 	var idx := PackedInt32Array()
 	idx.resize((rows - 1) * (cols - 1) * 6)
 	var j := 0
@@ -395,37 +331,106 @@ func _mesh(cols: int, look: Dictionary) -> MeshInstance3D:
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = norms
-	arr[Mesh.ARRAY_COLOR] = cs
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_TEX_UV2] = uv2
 	arr[Mesh.ARRAY_INDEX] = idx
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
-	mi.material_override = ground_mat(look)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# paint it
+	var pos := ImageTexture.create_from_image(Image.create_from_data(cols, DOTS, false, Image.FORMAT_RGBF, line.to_byte_array()))
+	var where := PackedFloat32Array()
+	where.resize(580)
+	for i in 580:                      # z -> which row, every half unit
+		var z := i * 0.5 - 190.0 + 0.25
+		var r := 0
+		while r < rows - 2 and float(ROWS[r + 1]) > z:
+			r += 1
+		where[i] = (r + clampf((float(ROWS[r]) - z) / (float(ROWS[r]) - float(ROWS[r + 1])), 0.0, 1.0) + 0.5) / rows
+	paint = ShaderMaterial.new()
+	paint.shader = Paint.shader("bake")
+	Paint.colours(paint, look, e.world_index())
+	paint.set_shader_parameter("pos", pos)
+	paint.set_shader_parameter("high", ImageTexture.create_from_image(Image.create_from_data(cols, rows, false, Image.FORMAT_RF, data.to_byte_array())))
+	paint.set_shader_parameter("row_of", ImageTexture.create_from_image(Image.create_from_data(580, 1, false, Image.FORMAT_RF, where.to_byte_array())))
+	paint.set_shader_parameter("grid", Vector2(cols, rows))
+	paint.set_shader_parameter("extra", float(EXTRA))
+	paint.set_shader_parameter("dot_", Vector2.ONE / Vector2(BAKE_SIZE[fine]))
+	paint.set_shader_parameter("wide", e.size.x * U)
+	paint.set_shader_parameter("low_y", low_y)
+	paint.set_shader_parameter("high_y", high_y)
+	port = SubViewport.new()
+	port.disable_3d = true
+	port.transparent_bg = true
+	port.size = BAKE_SIZE[fine]
+	port.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
+	port.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_tile = ColorRect.new()
+	_tile.size = Vector2(port.size) / Vector2(TILES)
+	_tile.material = paint
+	port.add_child(_tile)
+	mi.add_child(port)
+	_todo = []
+	for y in TILES.y:
+		for x in TILES.x:
+			_todo.append(Vector2i(x, y))
+	# what the flight starts over comes first
+	var first: float = ((e.pos.x / e.CELL + EXTRA) / cols * TILES.x) - 0.5
+	_todo.sort_custom(func(a, b): return absf(a.x - first) * 2.0 + absf(a.y - 1.2) < absf(b.x - first) * 2.0 + absf(b.y - 1.2))
+	var g := ShaderMaterial.new()
+	g.shader = Paint.shader("ground")
+	g.set_shader_parameter("pic", port.get_texture())
+	g.set_shader_parameter("det", detail(look.detail))
+	g.set_shader_parameter("fbm", fbm())
+	g.set_shader_parameter("c_glow", Color(look.gcol))
+	g.set_shader_parameter("size", look.size)
+	g.set_shader_parameter("grain", look.grain)
+	g.set_shader_parameter("glow", look.glow)
+	g.set_shader_parameter("plain", Color(look.c2).lerp(Color(look.haze), 0.5).darkened(0.3))
+	mi.material_override = g
 	return mi
 
-## Boulders (or ice and crystal shards) strewn over the land, never on the flight line.
-func scatter(e, look: Dictionary, parent: Node3D, many: int) -> void:
+## The picture is painted tile by tile, one a frame: a small graphics chip that works on one drawing for more than two
+## seconds is reset by Windows, and the game dies with it (seen 2026-12-30 on an Intel UHD 600).
+const TILES := Vector2i(5, 3)
+var _todo: Array = []
+var _tile: ColorRect
+var _begun := false
+
+func paint_next() -> bool:
+	if _todo.is_empty() or not is_instance_valid(port):
+		return false
+	var t: Vector2i = _todo.pop_front()
+	_tile.position = Vector2(t) * _tile.size
+	paint.set_shader_parameter("part", Vector4(float(t.x) / TILES.x, float(t.y) / TILES.y, 1.0 / TILES.x, 1.0 / TILES.y))
+	port.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER if _begun else SubViewport.CLEAR_MODE_ONCE
+	_begun = true
+	port.render_target_update_mode = SubViewport.UPDATE_ONCE
+	return true
+
+const BAKE_SIZE := [Vector2i(1520, 768), Vector2i(2160, 1200), Vector2i(3450, 2040)]      # (each divides by TILES: else thin black seams)
+const DOTS := 128                  # places looked up down the picture
+static var fine := 2               # how finely the ground is painted (set before the map is made)
+var port: SubViewport
+var paint: ShaderMaterial
+
+## Where pads and the buildings behind them stand (the ground is darker round them).
+func stand(list: Array) -> void:
+	while list.size() < 4:
+		list.append(Vector4(0, 0, -999, 0))
+	paint.set_shader_parameter("pads", list)
+	paint.set_shader_parameter("pad_n", 4)
+
+## Boulders, shards or stone columns strewn over the land, never on the flight line; then this world's landmarks.
+func scatter(e, look: Dictionary, parent: Node3D, many: int) -> Array:
 	var r := RandomNumberGenerator.new()
 	r.seed = 77 + e.level
-	var sharp: bool = look.rocks == "shard"
-	var mat: Material = ground_mat(look, 0.0)
-	if sharp:
-		var sm := StandardMaterial3D.new()
-		sm.vertex_color_use_as_albedo = true
-		sm.albedo_color = Color(look.top).lerp(Color(look.gcol), 0.35)
-		sm.roughness = 0.15
-		sm.metallic_specular = 0.9
-		sm.emission_enabled = true
-		sm.emission = Color(look.gcol) * 0.5
-		sm.emission_energy_multiplier = 0.5
-		sm.rim_enabled = true
-		mat = sm
+	var mats: Array = []
+	var stone := prop_mat(look, float(look.gloss))
+	mats.append(stone)
 	for kind in 3:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = Models.shard(kind + 3) if sharp else Models.rock(kind * 7 + 2, 0.0)
 		var list: Array = []
 		for i in int(many / 3.0):
 			var front := r.randf() < 0.55
@@ -434,67 +439,73 @@ func scatter(e, look: Dictionary, parent: Node3D, many: int) -> void:
 			var s := r.randf_range(0.35, 1.0) * lerpf(0.9, 4.2, pow(r.randf(), 3.0)) * lerpf(0.6, 1.5, clampf(absf(z) / 40.0, 0.0, 1.0))
 			if front:
 				s = minf(s, z * 0.16)
-			else:
-				var busy := false
-				for p in e.pads:
-					if z > -24.0 and x > p.x0 * U - 9.0 and x < p.x1 * U + 9.0:
-						busy = true
-				if busy:
-					continue
-			if sharp:
-				s *= 2.2
+			elif _busy(e, x, z, 9.0):
+				continue
+			if look.rocks in ["shard", "crystal"]:
+				s *= 1.6
 			var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * r.randf_range(0.7, 1.2), s))
 			list.append(Transform3D(b, Vector3(x, height(x, z) - s * 0.12, z)))
-		mm.instance_count = list.size()
-		for i in list.size():
-			mm.set_instance_transform(i, list[i])
-		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(mi)
+		_many(parent, Models.stone(look, kind), list, stone)
+	# landmarks: a few big things behind the line, small ones in front
+	for kind in 2:
+		var list: Array = []
+		for i in 9:
+			var front := i > 6
+			var z := r.randf_range(20.0, 46.0) if front else -r.randf_range(11.0, 46.0)
+			var x := lerpf(-20.0, e.size.x * U + 20.0, (i % 7 + kind * 0.5 + r.randf_range(0.1, 0.6)) / 7.5)
+			if not front and _busy(e, x, z, 13.0):
+				continue
+			var s := r.randf_range(0.75, 1.25) * (0.55 if front else lerpf(1.0, 1.7, clampf(-z / 46.0, 0.0, 1.0)))
+			# on a slope it would hang in the air: the lowest ground under it counts
+			var y := minf(height(x, z), minf(height(x - 2.0 * s, z), height(x + 2.0 * s, z)))
+			if height(x, z) - y > 3.0 * s:
+				continue
+			list.append(Transform3D(Basis(Vector3.UP, r.randf_range(-0.7, 0.7)).scaled(Vector3.ONE * s), Vector3(x, y - 0.2, z)))
+		_many(parent, Models.landmark(e.world_index(), kind), list, stone)
+	return mats
 
-## Two far ranges, flat pictures in the haze.
-func _far_height(nz: FastNoiseLite, x: float, k: int, jag: float) -> float:
-	var a := nz.get_noise_2d(x * 1.2, k * 300.0)
-	return low_y + 4.0 + k * 10.0 + lerpf(0.5 + a, 1.0 - absf(a) * 2.2, jag) * (26.0 + 14.0 * k)
+func _busy(e, x: float, z: float, room: float) -> bool:
+	for p in e.pads:
+		if z > -24.0 and x > p.x0 * U - room and x < p.x1 * U + room:
+			return true
+	return false
 
-func ranges(e, look: Dictionary, parent: Node3D) -> void:
-	var nz := FastNoiseLite.new()
-	nz.seed = 40 + e.level
-	nz.frequency = 0.012
-	nz.fractal_octaves = 5
-	var jag := clampf(float(e.world().jag), 0.0, 1.0)
-	for k in 2:
-		var z := -250.0 - k * 90.0
-		var b := Models.Build.new()
-		var c := Color(look.ridge).lerp(Color(look.haze), 0.35 + 0.3 * k).lerp(Color(look.lo), 0.25 + 0.25 * k)
-		var prev: Array = []
-		var steps := 240
-		var lit := c.lerp(Color(look.hi), 0.30)
-		for i in steps + 1:
-			var x := lerpf(-330.0, 540.0, float(i) / steps)
-			var h := _far_height(nz, x, k, jag)
-			# sides that face the sun (left) are brighter: the slope a little further down, sheared, reads as spurs
-			var s1 := clampf((_far_height(nz, x + 5.0, k, jag) - _far_height(nz, x - 5.0, k, jag)) / 22.0, -1.0, 1.0)
-			var s2 := clampf((_far_height(nz, x + 13.0, k, jag) - _far_height(nz, x - 3.0, k, jag)) / 30.0, -1.0, 1.0)
-			var top := lit.lightened(0.10 * maxf(0.0, s1)).darkened(0.34 * maxf(0.0, -s1))
-			var mid := c.lerp(lit, 0.45).lightened(0.05 * maxf(0.0, s2)).darkened(0.26 * maxf(0.0, -s2))
-			var col := [[Vector3(x, h, z), top], [Vector3(x, h - 9.0, z), mid], [Vector3(x, h - 27.0, z), c.lerp(Color(look.haze), 0.12)], [Vector3(x, -90, z), c]]
-			if i > 0:
-				b.st.set_normal(Vector3.BACK)
-				for r in 3:
-					for q in [prev[r], col[r], col[r + 1], prev[r], col[r + 1], prev[r + 1]]:
-						b.st.set_color(q[1])
-						b.st.add_vertex(q[0])
-				b.any = true
-			prev = col
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.vertex_color_use_as_albedo = true
-		m.vertex_color_is_srgb = true
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		b.into(parent, m, false)
+func _many(parent: Node3D, mesh: Mesh, list: Array, mat: Material) -> void:
+	if list.is_empty() or mesh == null:
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = list.size()
+	for i in list.size():
+		mm.set_instance_transform(i, list[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+## The far mountains: one wide picture per world (tools/bake_moon_lander_far.gd), another part of it for every mission.
+const FAR_W := 640.0
+const FAR_H := 128.0
+func ranges(e, look: Dictionary, parent: Node3D) -> ShaderMaterial:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(FAR_W, FAR_H * 2.0) * FAR_SIZE
+	mi.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = Paint.shader("range")
+	m.set_shader_parameter("pic", load("res://games/moon_lander/art/far_%d.webp" % e.world_index()))
+	m.set_shader_parameter("foot", Color(look.haze))
+	m.set_shader_parameter("air", [0.42, 0.0, 0.15, 0.0, 0.0, 0.0, 0.0, 0.0][e.world_index()])
+	mi.material_override = m
+	mi.position = Vector3(e.size.x * U * 0.5 + (e.level * 37 % 60 - 30), low_y + FAR_LIFT, FAR_Z)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return m
+const FAR_LIFT := -34.0            # where the foot of the picture stands above the lowest ground
+const FAR_Z := -420.0
+const FAR_SIZE := 1.25
 
 # ---------- the sky ----------
 # Drawn ONCE into a picture (moon_lander_world.gd puts it far behind everything): the shader is too dear for every frame.
@@ -563,8 +574,30 @@ vec4 ball(vec2 p, vec2 c, float r, int kind, vec3 tint) {
 	} else if (kind == 5) {                // a giant in bands
 		float bands = texture(fbm, vec2(uv.x * 0.25, uv.y * 2.6 + a * 0.10)).r;
 		col = mix(tint * 0.35, mix(tint, vec3(1.0, 0.9, 0.95), 0.45), bands);
-	} else {
-		col = tint * (0.45 + 0.75 * a) * (0.75 + 0.4 * b);
+		float storm = length((uv - vec2(0.02, -0.09)) * vec2(1.0, 2.6));
+		col = mix(col, mix(tint * 0.55, vec3(1.0, 0.72, 0.62), 0.5 + 0.5 * sin(storm * 150.0 + a * 5.0)), smoothstep(0.085, 0.055, storm) * 0.8);
+	} else {                               // a dead moon: dark seas, bowls with bright lips
+		float seas = smoothstep(0.42, 0.58, texture(fbm, uv * 0.7 + 0.13).r);
+		col = tint * mix(1.05, 0.58, seas) * (0.72 + 0.55 * b);
+		vec2 lean = vec2(0.0);
+		float s = 7.0;
+		for (int k = 0; k < 3; k++) {
+			vec2 g = uv * s;
+			vec2 i = floor(g);
+			for (int y = -1; y <= 1; y++) { for (int x = -1; x <= 1; x++) {
+				vec2 o = i + vec2(float(x), float(y));
+				float h = hash(o + float(k) * 7.0);
+				if (h < 0.45) { continue; }
+				vec2 v = g - o - vec2(hash(o + 2.7), hash(o + 5.1));
+				float rr = 0.14 + 0.30 * fract(h * 17.0);
+				float q = length(v) / rr;
+				float bowl = q < 1.0 ? -q : 0.9 * exp(-(q - 1.0) * 6.0);
+				lean += normalize(v + 0.0001) * bowl * smoothstep(1.9, 1.0, q);
+				col *= 1.0 + 0.22 * exp(-abs(q - 1.0) * 5.0);
+			} }
+			s *= 2.4;
+		}
+		n = normalize(n + vec3(lean * 0.42, 0.0));
 	}
 	float l = clamp(dot(n, L) * 1.25 + 0.08, 0.0, 1.0);
 	float rim = pow(1.0 - n.z, 3.0) * clamp(dot(n, L) + 0.45, 0.0, 1.0);
@@ -612,11 +645,16 @@ void fragment() {
 		col = mix(col, b.rgb, b.a) + b.rgb * (1.0 - b.a) * 0.6;
 		col = mix(col, rc, ring * 0.8 * front);
 	} else if (body == 3) {
-		vec2 q = (p - c) / (r * 1.25);
+		vec2 q = (p - c) / (r * 0.95);
 		float d = length(q);
-		float boil = texture(fbm, q * 0.4 + TIME * 0.006).r;
-		col += vec3(1.0, 0.32, 0.06) * exp(-max(d - 1.0, 0.0) * 2.4) * 0.8;
-		col = mix(col, mix(vec3(1.0, 0.28, 0.04), vec3(1.6, 1.15, 0.5), boil * 1.2 * (1.0 - d * 0.4)), smoothstep(1.0, 0.97, d));
+		float ang = atan(q.y, q.x) / 6.28318;
+		float rays = texture(fbm, vec2(ang * 3.0, 0.2 + d * 0.05)).r * 0.6 + texture(fbm, vec2(ang * 9.0, 0.6 + d * 0.09)).r * 0.4;
+		col += vec3(1.0, 0.36, 0.08) * exp(-max(d - 1.0, 0.0) * (1.2 + 3.4 * rays)) * 0.85;
+		float grit = texture(fbm, q * 1.1 / (1.35 - 0.5 * d)).r * 0.6 + texture(fbm, q * 2.9).r * 0.4;
+		float limb = sqrt(max(0.0, 1.0 - d * d));
+		vec3 disc = mix(vec3(1.0, 0.24, 0.03), vec3(1.7, 1.12, 0.45), clamp(limb * 0.75 + (grit - 0.45) * 1.5, 0.0, 1.0));
+		disc *= 1.0 - 0.75 * smoothstep(0.30, 0.22, texture(fbm, q * 0.55 + 0.7).r);
+		col = mix(col, disc, smoothstep(1.0, 0.975, d));
 	} else if (body == 4) {
 		float d1 = length(p - c) / (r * 0.42);
 		float d2 = length(p - c - vec2(-0.32, -0.12)) / (r * 0.24);

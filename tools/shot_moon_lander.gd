@@ -44,6 +44,8 @@ func _run() -> void:
 		v.picture = Vector2(size)
 		v.setup(e, Color("d9a441"), Color("d7dbe4"))
 		var built := Time.get_ticks_msec() - t0
+		if a.has("far"):                  # far mountains straight from out_dir/../far (not imported yet)
+			v._lit[1].set_shader_parameter("pic", ImageTexture.create_from_image(Image.load_from_file("%s/../farbig/far_%d.webp" % [out, e.world_index()])))
 		if a.has("low"):
 			var g: Dictionary = e.goal()
 			e.pos = Vector2(g.pos.x - 60.0, minf(g.pos.y - 110.0, e.ground_at(g.pos.x - 60.0) - 60.0))
@@ -53,6 +55,10 @@ func _run() -> void:
 		if a.has("shield"):
 			e.active.shield = 5.0
 		v._place_camera(1.0, true)
+		var t2 := Time.get_ticks_msec()
+		while not v.land._todo.is_empty():
+			await process_frame
+		print("   painted in %d ms" % (Time.get_ticks_msec() - t2))
 		for i in 14:
 			e.clock += 0.05
 			v.tick(0.05, true)
