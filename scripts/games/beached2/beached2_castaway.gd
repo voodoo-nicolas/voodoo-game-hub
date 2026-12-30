@@ -510,6 +510,13 @@ func forward() -> Vector2:
 	return Vector2(sin(_yaw), cos(_yaw))
 
 ## Where she stands in the 3D scene.
+## For the shade on the sand (World._shade_tick): is she on dry land, and is she lying down?
+func visible_on_land() -> bool:
+	return rig != null and rig.visible and rig.position.y > -0.12 and not world.in_hammock()
+
+func lying() -> bool:
+	return pose in ["sleep", "collapse"]
+
 func spot3() -> Vector3:
 	return rig.position if rig else Vector3.ZERO
 
@@ -624,7 +631,10 @@ func _place() -> void:
 	if cp == "hammock":
 		var rest: Array = world.hammock_rest()
 		at = world.to3(rest[0], float(rest[1]))
-		_want_yaw = PI / 2.0
+		_want_yaw = 0.0 if _mix else PI / 2.0      # the blonde's sleeping clip lies sideways to the others' (she hung across it)
+	elif cp == "sleep" and world.on_frond_bed():      # on top of the fronds, along them (she lay inside the bed until 2026-12-30)
+		at.y += 0.10
+		_want_yaw = 0.0 if _mix else PI / 2.0
 	elif _swimming():
 		# out in the water (owner 2026-12-15: "make sure she can get in the water and swim/float a little"):
 		# slow laps round the spot she waded out to, then a rest treading water; body at the surface
