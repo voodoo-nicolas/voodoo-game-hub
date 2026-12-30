@@ -1,7 +1,7 @@
 """Pictures and speed of City Defense RELOADED (tools/look_city_defense.gd) on a hidden desktop, without sound,
 on a throwaway user:// folder. It runs in a small project of its own (the game's scripts and pictures only), so it
 never waits for the shared import cache. Not for release checks: those run in the real project (tools/shot_city_defense.gd).
-    python tools/look_city_defense.py <name> [missions 0,1,..5] [sizes phone,side,pc] [what prep,wave,boss,hurt,bench]
+    python tools/look_city_defense.py <name> [missions 0,1,..5] [sizes phone,side,pc,low] [what prep,wave,boss,hurt,bench]
         [--mobile | --web] [--old=<folder in this checkout with an older city_defense_reloaded.gd and backdrop>]
 Pictures and one sheet per size go to D:/code/worktrees/_look_cd/<name>/."""
 import os

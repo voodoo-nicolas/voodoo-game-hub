@@ -4,7 +4,7 @@ extends SceneTree
 ## -- <out dir> <missions 0,1,..> <sizes phone,side,pc> <what: wave,boss,hurt,prep,bench> [folder of an older version]
 ## An older version = its city_defense_reloaded.gd and backdrop in a folder of this checkout, shown in place of today's.
 
-const SIZES := {"phone": Vector2i(405, 720), "side": Vector2i(1280, 720), "pc": Vector2i(1540, 720)}
+const SIZES := {"phone": Vector2i(405, 720), "side": Vector2i(1280, 720), "pc": Vector2i(1540, 720), "low": Vector2i(1280, 460)}
 const NOW := "res://scripts/games/city_defense/city_defense_reloaded.gd"
 var out := ""
 var rl: Control          # the RELOADED screen alone, without the game around it
@@ -68,6 +68,8 @@ func _run(missions: Array, sizes: Array, what: Array, screen: Script) -> void:
 			_start(m)
 			await _frames(4)
 			var e = rl.engine
+			if "title" in what:
+				await _snap("%s_m%d_title" % [sz, m])
 			if "prep" in what:
 				rl.banner = ""
 				await _snap("%s_m%d_prep" % [sz, m])

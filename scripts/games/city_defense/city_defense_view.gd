@@ -308,6 +308,8 @@ func _wreck(p: Dictionary) -> void:
 		spray(p.p, 60, 380.0, Color(1.0, 0.8, 0.5), 60.0, 1.6)
 
 func step(dt: float) -> void:
+	if loaded < 0:
+		return   # the first frame, before the window has a size
 	anim += dt
 	fire_t += dt
 	var live: Array = []
@@ -450,8 +452,8 @@ func _light(c: CanvasItem, p: Vector2, r: float, col: Color) -> void:
 func _town(c: CanvasItem, t: Texture2D, col: Color) -> void:
 	var ts := t.get_size()
 	var full := Rect2(origin, Vector2(WIDE, TALL) * k)
-	var r := Rect2(-12, full.position.y + full.size.y * float(Data.TOPS[loaded]), size.x + 24, size.y).intersection(full)
-	r.size.y = minf(r.size.y, size.y + 12.0 - r.position.y)
+	var y := maxf(-12.0, full.position.y + full.size.y * float(Data.TOPS[loaded]))
+	var r := Rect2(-12, y, size.x + 24, size.y + 12.0 - y).intersection(full)
 	c.draw_texture_rect_region(t, r, Rect2((r.position - origin) / full.size * ts, r.size / full.size * ts), col)
 
 ## A spot on a plane's 3D model (1 = 10 units) as an offset on the screen.
@@ -861,6 +863,9 @@ func _draw_top() -> void:
 		_words(font, at - Vector2(0, 7), tr(rl.BOSS_NAMES[b.kind]), 18, HomeKit.PINK)
 	if rl.banner != "":
 		var lines: PackedStringArray = rl.banner.split("\n")
+		var tall := 46.0 * lines.size()
+		var q: Array = Data.FX["glow"]                      # a soft shade: words read over neon too
+		top.draw_texture_rect_region(t_fx, Rect2(s.x * 0.5 - 330, s.y * 0.3 - 82.0, 660, 140 + tall), Rect2(q[0], q[1], q[2], q[3]), Color(0.01, 0.01, 0.04, 0.8))
 		for i in lines.size():
 			HomeKit.glow_text(top, Vector2(s.x * 0.5, s.y * 0.3 + i * 46), lines[i], 38 if i == 0 else 26, HomeKit.GOLD)
 
