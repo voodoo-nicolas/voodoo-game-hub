@@ -1,23 +1,6 @@
 {
  "_readme": "STANDARDS 9.1 (owner hard rule 2026-12-21): the owner's landing art, thumbnails (tile.webp) and teaser pictures (hero.webp) are never removed, replaced, redrawn, moved or re-cropped. `hub.py check` fails when one differs from origin/master. Only when the OWNER asked for the change, list the path here (or \"manifest:<id>.tile_art\" / \"manifest:<id>.hero_art\") with the owner's words and the date. Remove the entry once the change is on master.",
  "approved": {
-  "games/turned2/art/landing.webp": "owner 2026-12-27: \"i dont know why you changed my landing screen art\" (this was Claude's own 3D still, not the owner's; the owner's painting games/turned2/landing_bg.jpg is back in its place; the still is kept in reference/art/games/turned2_landing_3d_still.webp)",
-  "games/throttle/landing_bg.jpg": "owner 2026-12-30: \"Wave King, Rust Pilot and Throttle all have art now: d/dev/minigame art/\"",
-  "media/hub/game_art/throttle/tile.webp": "owner 2026-12-30: \"Wave King, Rust Pilot and Throttle all have art now: d/dev/minigame art/\"",
-  "media/hub/game_art/throttle/hero.webp": "owner 2026-12-30: \"Wave King, Rust Pilot and Throttle all have art now: d/dev/minigame art/\"",
-  "manifest:throttle.tile_art": "owner 2026-12-30: \"Wave King, Rust Pilot and Throttle all have art now: d/dev/minigame art/\"",
-  "manifest:throttle.hero_art": "owner 2026-12-30: \"Wave King, Rust Pilot and Throttle all have art now: d/dev/minigame art/\"",
-  "games/wave_kings/landing_bg.jpg": "owner 2026-12-30: \"Wave King, Rust Pilot and Throttle all have art now: d/dev/minigame art/\"",
-  "media/hub/game_art/wave_kings/tile.webp": "owner 2026-12-30: \"Wave King, Rust Pilot and Throttle all have art now: d/dev/minigame art/\"",
-  "media/hub/game_art/wave_kings/hero.webp": "owner 2026-12-30: \"Wave King, Rust Pilot and Throttle all have art now: d/dev/minigame art/\"",
-  "manifest:wave_kings.tile_art": "owner 2026-12-30: \"Wave King, Rust Pilot and Throttle all have art now: d/dev/minigame art/\"",
-  "manifest:wave_kings.hero_art": "owner 2026-12-30: \"Wave King, Rust Pilot and Throttle all have art now: d/dev/minigame art/\"",
-  "games/techwars/landing_bg.jpg": "owner 2026-12-30: \"Wave King, Rust Pilot and Throttle all have art now: d/dev/minigame art/\"",
-  "media/hub/game_art/techwars/tile.webp": "owner 2026-12-30: \"Wave King, Rust Pilot and Throttle all have art now: d/dev/minigame art/\"",
-  "media/hub/game_art/techwars/hero.webp": "owner 2026-12-30: \"Wave King, Rust Pilot and Throttle all have art now: d/dev/minigame art/\"",
-  "manifest:techwars.tile_art": "owner 2026-12-30: \"Wave King, Rust Pilot and Throttle all have art now: d/dev/minigame art/\"",
-  "manifest:techwars.hero_art": "owner 2026-12-30: \"Wave King, Rust Pilot and Throttle all have art now: d/dev/minigame art/\"",
-  "games/techwars/landing.webp": "owner 2026-12-30: \"Wave King, Rust Pilot and Throttle all have art now: d/dev/minigame art/\" (this was Claude's own render, kept in reference/art/games/techwars_landing_own.webp)",
-  "games/techwars/landing_skull.webp": "owner 2026-12-30: \"Wave King, Rust Pilot and Throttle all have art now: d/dev/minigame art/\" (this was Claude's own render, kept in reference/art/games/techwars_landing_skull_own.webp)"
+  "games/turned2/art/landing.webp": "owner 2026-12-27: \"i dont know why you changed my landing screen art\" (this was Claude's own 3D still, not the owner's; the owner's painting games/turned2/landing_bg.jpg is back in its place; the still is kept in reference/art/games/turned2_landing_3d_still.webp)"
  }
 }
