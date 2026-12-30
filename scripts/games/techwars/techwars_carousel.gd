@@ -771,8 +771,8 @@ class Menu extends Base:
 		stars_lbl.size = Vector2(290, 44)
 		stars_lbl.position = Vector2(s.x - 290.0 - 30.0, 58.0)
 		purse.size = Vector2(290, 44)                 # your scrap: low on the left, away from the four words
-		purse.position = Vector2(36.0, s.y - 72.0) if wide else Vector2(s.x - 290.0 - 30.0, 74.0)
-		purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_RIGHT
+		purse.position = Vector2(36.0, s.y - 72.0) if wide else Vector2((s.x - 290.0) / 2.0, name_lbl.garage.position.y - 62.0)
+		purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER
 		for i in tab_btns.size():                     # two rows of two words
 			var b: Button = tab_btns[i]
 			b.size = Vector2(cw / 2.0, 60)

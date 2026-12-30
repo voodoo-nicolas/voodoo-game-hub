@@ -1,6 +1,6 @@
 """The real TechWars scene (menus, fight, result) in a small project of its own: only this game and the shared scripts, in a
 silent window on a hidden desktop with an empty player folder. No waiting for the hub's shared lock.
-    python tools/techwars_play.py <out folder> step step ... [--size 1280x720] [--timeout 100] [--lab a]
+    python tools/techwars_play.py <out folder> step step ... [--size 1280x720] [--timeout 100] [--lab a] [--renderer mobile]
 Steps: those of tools/shot.gd, plus the game's own review_... methods ("call:review_play,0" "until:review_ready").
 --lab: a second folder, so that two can run side by side.
 """
@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import hub
 
 argv = sys.argv[1:]
-opt = {"--size": "1280x720", "--timeout": "100", "--lab": "a"}
+opt = {"--size": "1280x720", "--timeout": "100", "--lab": "a", "--renderer": "forward_plus"}
 for flag in opt:
     if flag in argv:
         i = argv.index(flag)
@@ -48,7 +48,7 @@ if fresh or changed:
     print("import", code)
 log.unlink(missing_ok=True)
 steps = " ".join(f'"{s}"' if '"' not in s else s.replace('"', '\\"') for s in argv[1:])
-code = hub.hidden_desktop_run(f'"{exe}" --path "{LAB}" --audio-driver Dummy --resolution {opt["--size"]} --position 0,0 --rendering-method forward_plus '
+code = hub.hidden_desktop_run(f'"{exe}" --path "{LAB}" --audio-driver Dummy --resolution {opt["--size"]} --position 0,0 --rendering-method {opt["--renderer"]} '
                               f'--log-file "{log}" --script res://tools/shot.gd -- res://scenes/games/techwars/techwars.tscn "{out.as_posix()}" {steps}', "tw_play_" + opt["--lab"], int(opt["--timeout"]), inherit=False)
 print("exit", code)
 seen = set()
