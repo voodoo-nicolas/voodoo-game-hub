@@ -1,4 +1,4 @@
-# The Hunt (id `sniper_hold`, dev): seven regions, 62 animals, and what is inside them
+# The Hunt (id `sniper_hold`, Action, free): seven regions, 62 animals, and what is inside them
 
 Owner, 2026-12-29: "make this game a real game": hunt animals, harder ones need bigger rifles, buy them in a shop with
 points from hunting, an animal that is hit turns semi-transparent (skeleton, organs) and teaches where heart and lungs
@@ -49,7 +49,7 @@ valley and is no longer used (kept: ask before deleting). Old saves (`sniper_hol
   another session's import (2026-12-30: old leaves in the new game). Give a changed picture a new name until it is on master.
 - Test windows need `--renderer forward_plus` on the owner's PC.
 
-## State (2026-12-30): pack v6 live, still in the dev category
+## State (2026-12-30): pack v7 live, public in Action since v7 (owner; was in development)
 - Speed on the owner's PC (Intel UHD 600, 1280x720, 3D drawn at 0.60): 31 ms a frame in the Rockies, 39 ms in the jungle.
 - Graphics pass (2026-12-30, pack v7): own painted art, baked shade, thrown animal shadows, rifle with hands, snow /
   motes / birds. Below High the light of plants and ground is worked out per corner (`vertex_lighting`): looks the same, much cheaper.

@@ -50,7 +50,7 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
   - `road-rage.md`: Road Rage (id `road_rage`: 3D kart racing with items; track data, race engine, 3D world, computer drivers, what is not built)
   - `throttle.md`: Throttle (id `throttle`: 3D dirt-bike racing built on Road Rage; courses, jump and trick physics, land shader, practice medals, what is not built)
   - `sniper-shot.md`: Deadly Divas (id `sniper_shot`, was "Sniper Shot": 1v1 sniper duel, breaking cover, shop, online; rules engine, 3D world, painted women, tests)
-  - `the-hunt.md`: The Hunt (id `sniper_hold`, dev: free hunts on foot in seven regions; animals with bones and organs, see-through shot film, shop, Guide; engine, 3D, tools)
+  - `the-hunt.md`: The Hunt (id `sniper_hold`, Action, free: hunts on foot in seven regions; animals with bones and organs, see-through shot film, shop, Guide; engine, 3D, tools)
   - `red-mist.md`: Red Mist (id `red_mist`: sniper contracts; flat rules engine under a 3D world, land and line of sight, quality levels, firefight and marksman, tools)
   - `neon-blast.md` (+ Sky Strike) · `poker.md` · `voodoo-iq.md` · `trace-it.md` · `creation.md` (alchemy game: data pipeline, tiers, monetization seam)
   - `menu-carousel.md`: the shared carousel menu base (`menu_carousel.gd`: screens, title, doors, layout, kit card look); with the `menu-redesign` skill
