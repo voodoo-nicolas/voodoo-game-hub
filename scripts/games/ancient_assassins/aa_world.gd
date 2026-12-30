@@ -24,6 +24,7 @@ const KENNEY := "res://games/ancient_assassins/models/kenney/"
 ## stone idol head, obelisk, lilies, flowers (Kenney Nature Kit), bone piles for Skull
 ## mode (Quaternius Pirate Kit). They are scenery only: the engine never sees them.
 const NATURE := "res://games/ancient_assassins/models/nature/"
+const BARE := AaCharacter.DIR + "bare/"   # the same models without their own materials
 const PALMS := ["PalmTree_1", "PalmTree_2", "PalmTree_3", "PalmTree_4"]
 const MAX_STUCK := 14
 const MAX_FOAM := 8
@@ -132,16 +133,18 @@ static func fine(px: Vector2) -> float:
 
 const LIBRARY := ["PalmTree_1", "PalmTree_2", "PalmTree_3", "PalmTree_4", "canoe", "canoe_paddle", "lily_small", "lily_large", "Lilypad",
 	"statue_head", "statue_obelisk", "Environment_LargeBones", "Environment_Skulls"]
-const HERS := ["Superhero_Female_FullBody.gltf", "aa_anims.res", "Hair_Buns.gltf", "Hair_BuzzedFemale.gltf", "Hair_Long.gltf", "Hair_SimpleParted.gltf",
+const HERS := ["bare/Superhero_Female_FullBody.scn", "aa_anims.res", "bare/Hair_Buns.scn", "bare/Hair_BuzzedFemale.scn", "bare/Hair_Long.scn", "bare/Hair_SimpleParted.scn",
+	"T_Eye_Brown.png", "T_Eye_Normal_png.png",
 	"T_Superhero_Female_Light_BaseColor.png", "T_Superhero_Female_Normal.png", "T_Superhero_Female_Roughness.png",
 	"T_Hair_1_BaseColor.png", "T_Hair_1_Normal.png", "T_Hair_2_BaseColor.png", "T_Hair_2_Normal.png"]
 var _hers: Array = []   # held, so that building her finds them loaded
 
-## Every model is read before the first shader is made. Reading one while the shaders were being built froze the
-## phone renderer for good on a first start (empty shader cache, Intel UHD 600: 5 of 5, always at the canoe).
+## Every model is read before the first shader is made, from files without materials (tools/bake_aa_models.gd):
+## reading a material starts its shader at once, and a second one on top of that froze the phone renderer for
+## good on a first start (empty shader cache, Intel UHD 600: always at the canoe).
 func _load_models() -> void:
 	for name in LIBRARY:
-		var path: String = NATURE + name + ".glb"
+		var path: String = BARE + name + ".scn"
 		if ResourceLoader.exists(path):
 			_scenes[path] = load(path)
 	for file in HERS:
@@ -521,7 +524,14 @@ func _make_ambient() -> void:
 ## A 3D-library model (NATURE). shadows off for far or tiny things; keep_mat keeps
 ## its own colours in Skull mode (bones).
 func _nature(parent: Node3D, name: String, pos: Vector3, s: float, rot: float, shadows: bool = true, keep_mat: bool = false) -> Node3D:
-	var n := _model(NATURE + name + ".glb", parent, pos, s, rot, keep_mat)
+	var n := _model(BARE + name + ".scn", parent, pos, s, rot, keep_mat)
+	if n and keep_mat:   # the bones: their own little palette picture
+		if not _scenes.has("mat_" + name):
+			var m := StandardMaterial3D.new()
+			m.albedo_texture = load(NATURE + name + "_Atlas_Pirate.png")
+			_scenes["mat_" + name] = m
+		for mi in n.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).material_override = _scenes["mat_" + name]
 	if n and not shadows:
 		for mi in n.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

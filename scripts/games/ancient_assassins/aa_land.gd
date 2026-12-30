@@ -969,7 +969,7 @@ func dressed(m: Mesh) -> Mesh:
 	var d: Mesh = m.duplicate()
 	for s in d.get_surface_count():
 		var old := m.surface_get_material(s)
-		d.surface_set_material(s, _model_mat(old.resource_name if old else ""))
+		d.surface_set_material(s, _model_mat(old.resource_name if old else (m as ArrayMesh).surface_get_name(s)))
 	mats[key] = d
 	return d
 

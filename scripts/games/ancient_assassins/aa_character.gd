@@ -14,11 +14,11 @@ extends Node3D
 ##     a.play("idle")
 
 const DIR := "res://games/ancient_assassins/models/"
-const BODY := DIR + "Superhero_Female_FullBody.gltf"
+const BODY := DIR + "bare/Superhero_Female_FullBody.scn"   # without materials: tools/bake_aa_models.gd
 const ANIMS := DIR + "aa_anims.res"
 const HAIR := {
-	"long": DIR + "Hair_Long.gltf", "buns": DIR + "Hair_Buns.gltf",
-	"parted": DIR + "Hair_SimpleParted.gltf", "short": DIR + "Hair_BuzzedFemale.gltf",
+	"long": DIR + "bare/Hair_Long.scn", "buns": DIR + "bare/Hair_Buns.scn",
+	"parted": DIR + "bare/Hair_SimpleParted.scn", "short": DIR + "bare/Hair_BuzzedFemale.scn",
 }
 
 ## Shop dances (2026-11-27): the clip each one stands on while its overlay (_overlay) moves the
@@ -441,6 +441,13 @@ func build(ch: Dictionary, skull: bool = false) -> void:
 		elif m.name == "Eyebrows":
 			m.material_override = _mat(_hair_tint.darkened(0.35), 1.0)   # their own picture is pale grey: they shone blue
 			m.material_override.metallic_specular = 0.0
+		elif m.name == "Eyes":
+			var eye := StandardMaterial3D.new()
+			eye.albedo_texture = load(DIR + "T_Eye_Brown.png")
+			eye.roughness = 0.35
+			eye.normal_enabled = true
+			eye.normal_texture = load(DIR + "T_Eye_Normal_png.png")
+			m.material_override = eye
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	# Hair, skinned to the same skeleton.
 	var hair_path: String = HAIR.get(str(ch.get("hair3d", "long")), HAIR.long)
