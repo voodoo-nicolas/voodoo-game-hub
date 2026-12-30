@@ -89,6 +89,7 @@ const STRINGS := {
 		"Emerald": "Esmeralda",
 		"Emotes · 25 ⭐": "Gestos · 25 ⭐",
 		"Expert": "Experto",
+		"Eyes": "Ojos",
 		"Feb": "Feb",
 		"Fight a friend on another phone": "Pelea contra un amigo en otro teléfono",
 		"Fights won against the computer, Contracts included.": "Peleas ganadas contra la computadora, Contratos incluidos.",

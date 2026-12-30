@@ -11541,6 +11541,92 @@
    "processed_by": "Claude Code"
   },
   {
+   "file": "games/wave_kings/fonts/title.ttf",
+   "what": "Wave Kings: title font",
+   "source": "Google Fonts: Shrikhand",
+   "author": "Jonny Pinhorn",
+   "licence": "OFL-1.1",
+   "proof": "media/licenses/fonts/shrikhand-OFL.txt",
+   "url": "https://github.com/google/fonts/tree/main/ofl/shrikhand",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/wave_kings/fonts/race.ttf",
+   "what": "Wave Kings: menu and race screen font",
+   "source": "Google Fonts: Racing Sans One",
+   "author": "Impallari Type",
+   "licence": "OFL-1.1",
+   "proof": "media/licenses/fonts/racingsansone-OFL.txt",
+   "url": "https://github.com/google/fonts/tree/main/ofl/racingsansone",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/wave_kings/models/",
+   "what": "Wave Kings 3D scenery on the shores: a bush, a cactus, two palms, a pine, a tree stump, a willow (7 models; baked into the game's own meshes, colours replaced in code)",
+   "source": "Ultimate Nature (owner's copy D:/Dev/3d/quaternius/ultimatenature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatenature.html",
+   "date": "2026-12-30",
+   "processed_by": "unchanged"
+  },
+  {
+   "file": "games/wave_kings/models/parts.bin",
+   "what": "Wave Kings: sculpted parts of the drivers (a copy of games/throttle/models/parts.bin)",
+   "source": "made by code: tools/throttle_models.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/wave_kings/sfx/",
+   "what": "Wave Kings sounds: engines (idle, low, mid, high, throttle closed, turbine), hull, slaps, spray, rapids, wind, crowd, nitro, backfires, splash, landing, crash, brush, thud, cheer, start beeps, checkpoint chime (all computed, no recordings)",
+   "source": "made by code: tools/wave_kings_sounds.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/wave_kings/art/leaves.webp",
+   "what": "Wave Kings plants: a copy of games/throttle/art/leaves.webp (one grey picture with a fir branch, a spray of leaves, a frond and bark; textures only, shrunk, colour removed)",
+   "source": "Ultimate Stylized Nature (owner's copy D:/dev/3d/quaternius/ultimatestylizednature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_ultimatestylizednature_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatestylizednature.html",
+   "date": "2026-12-30",
+   "processed_by": "tools/throttle_leaves.py"
+  },
+  {
+   "file": "games/wave_kings/art/",
+   "what": "Wave Kings detail pictures: water ripples and foam, ground, a sky of clouds (painted by code)",
+   "source": "painted by code: tools/wave_kings_art.py, tools/throttle_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/wave_kings/pics/",
+   "what": "Wave Kings menu pictures: course photos, boats, drivers, trophies, the Landing scene",
+   "source": "taken in the game by code: tools/bake_wave_kings.gd",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "processed_by": "Claude Code"
+  },
+  {
    "file": "games/road_rage/models/",
    "what": "Road Rage 3D scenery near the road: a leafy tree, a birch, pines (plain, snowy), two palms, rocks (plain, mossy, snowy), bushes, cacti, flowers, grass, a plant, wheat (19 models; baked into the game's own meshes, colours replaced in code)",
    "source": "Ultimate Nature (owner's copy D:/Dev/3d/quaternius/ultimatenature)",
