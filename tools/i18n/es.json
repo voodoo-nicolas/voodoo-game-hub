@@ -22276,5 +22276,14 @@
  "shot%d": null,
  "it was unaware": "sin saberlo",
  "quite fresh": "muy recientes",
- "quite old": "ya viejas"
+ "quite old": "ya viejas",
+ "puff%s_%s_%s_%s": null,
+ "#light": null,
+ "render_mode unshaded, shadows_disabled;\n#define CHEAP": null,
+ "render_mode diffuse_lambert, specular_disabled;": null,
+ "crown%d": null,
+ "tuft%s": null,
+ "boulder%d": null,
+ "rock%s_%s": null,
+ "far smoke": null
 }
