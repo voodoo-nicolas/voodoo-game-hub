@@ -22037,5 +22037,6 @@
  "ground%s": null,
  "shader_type spatial;": null,
  "shader_type spatial;\n#define RICH": null,
- "world_%d": null
+ "world_%d": null,
+ "race_%d": null
 }
