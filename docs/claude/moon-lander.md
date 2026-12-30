@@ -29,6 +29,7 @@ Two games in one. **Classic** (`moon_lander_engine.gd`, drawn in `moon_lander_ga
 - **Far mountains**: `games/moon_lander/art/far_0..7.webp`, made by `tools/bake_moon_lander_far.gd` with the same paint code
   (minutes per world on the UHD 600; run again when a world's colours change).
 - **Landmarks**: `Models.landmark(world, kind)`, two per world; the light setting gets soft round shines (`_halo`) instead of bloom.
+- **Metal**: `Models.HULL` (plates, seams, bolts, wear) and `FOIL` mirror the world's sky (`Models.sky`, set per map); suits stay plain.
 - **Speed** (owner's Intel UHD 600): the sky is painted once into a picture; `World.best_quality()` 1 = no glow, no shadows, a lighter
   ground shader, 3D at 75%; `flight._adapt` lowers it to 50% when frames take too long. Glow alone was nearly half the frame.
 - **Tests**: `tools/test_moon_lander.gd` (rules + a pilot that flies all 64 missions, races, dailies; `par` = without dangers, prints

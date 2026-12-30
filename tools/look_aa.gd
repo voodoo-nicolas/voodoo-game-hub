@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Amazonia's 3D arena, one picture per view, always from the same seeds, so two runs can be laid side by side:
 ## the aim (sideways and upright), the rival's shore, the winner, the intro from above, in every mood + Skull mode.
+## Only when named: face (her close up), arms (the three weapons), and the effects a moment after they start:
+## splash, hit, head, stone, ground, flight (a throw on its way, seen by the chase camera).
 ## Prints a LOOK line per mood: draw calls, triangles and GPU / CPU milliseconds of the 3D view.
 ##   godot --path . --script res://tools/look_aa.gd -- <out_dir> [styles, e.g. 0,1,2,3] [views, e.g. aim,rival]
 ## Style 3 = Skull mode. Run it through tools/look_aa.py (hidden desktop, throwaway user:// folder).
@@ -84,6 +86,10 @@ func _run(styles: PackedStringArray) -> void:
 	print("LOOK renderer ", RenderingServer.get_current_rendering_method())
 	await _wait(20)
 	game = current_scene
+	if game == null or not game.has_method("_new_vs_cpu"):   # a script error: leave at once, others wait for the lock
+		print("LOOK error: the game did not load")
+		quit(1)
+		return
 	game.home.play_now(game._new_vs_cpu.bind(1))
 	await _wait(5)
 	game.world.skip_intro()
@@ -144,5 +150,54 @@ func _run(styles: PackedStringArray) -> void:
 		if _want("above"):
 			_hold(me - mf * 9.0 + Vector3(0, 9.0, 0) - side * 6.0, me.lerp(rv, 0.45), 62.0)
 			await _shot(tag + "above")
+		await _closeups(tag, me, mf, rv, rf, side)
 		game.set_process(true)
 	quit()
+
+func _closeups(tag: String, me: Vector3, mf: Vector3, rv: Vector3, rf: Vector3, side: Vector3) -> void:
+	var w = game.world
+	var named: Array = views.filter(func(v: String) -> bool: return v in ["face", "arms", "splash", "hit", "head", "stone", "ground", "flight"])
+	if named.is_empty():
+		return
+	game.hud.visible = false
+	var ms := mf.cross(Vector3.UP)
+	if "face" in named:
+		_hold(me + mf * 1.7 + Vector3(0, 1.5, 0) + ms * 0.5, me + Vector3(0, 1.32, 0), 50.0)
+		await _shot(tag + "face")
+	if "arms" in named:
+		var at := me + mf * 1.2 + Vector3(0, 2.0, 0)
+		var shown: Array = []
+		for k in 3:
+			var n: Node3D = w.weapon_mesh(k)
+			w.add_child(n)
+			n.position = at + ms * (k - 1.0) * 0.62
+			n.rotation = Vector3(0.35, atan2(-ms.x, -ms.z) + 0.25, 0) if k == 0 else Vector3(0.15, atan2(mf.x, mf.z) + PI / 2.0 + 0.4, 0.0) if k == 1 else Vector3(PI / 2.0 - 0.45, atan2(mf.x, mf.z), 0)
+			shown.append(n)
+		_hold(at + mf * 1.7 + Vector3(0, 0.1, 0), at, 62.0)
+		await _shot(tag + "arms")
+		for n in shown:
+			n.queue_free()
+	for f in [["splash", "water", 0.28], ["hit", "hit", 0.09], ["head", "hit_head", 0.12], ["stone", "stone", 0.12], ["ground", "ground", 0.3]]:
+		if not f[0] in named:
+			continue
+		var p: Vector3 = rv + Vector3(0, 1.2, 0)
+		if f[1] == "water":
+			p = Vector3(rv.x, 0, rv.z) + rf * 7.0 + side * 2.0
+		elif f[1] == "ground":
+			p = rv + rf * 1.0 + side * 0.8
+		elif f[1] == "stone":
+			p = rv + rf * 3.6 - Vector3(0, 0.7, 0)
+		_hold(p + rf * 5.0 + Vector3(0, 1.3, 0) + side * 1.2, p + Vector3(0, 0.3, 0), 60.0)
+		await _wait(2)
+		w.burst(p, f[1])
+		await create_timer(f[2]).timeout
+		root.get_texture().get_image().save_jpg(out_dir.path_join(tag + f[0] + ".jpg"), 0.92)
+		await create_timer(1.2).timeout
+	if "flight" in named:
+		game.hud.visible = true
+		game.set_process(true)
+		game.engine.set_aim(0, 0.0, 16.0)
+		game._throw()
+		await create_timer(1.5).timeout
+		await _shot(tag + "flight")
+	game.hud.visible = true
