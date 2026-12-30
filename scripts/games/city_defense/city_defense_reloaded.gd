@@ -98,6 +98,8 @@ func _build_ui() -> void:
 	bg.color = Color(0.01, 0.01, 0.03)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	view = View.new(self)   # under the bars and as large as the screen; its zero point is the battlefield's
+	add_child(view)
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 4)
@@ -139,13 +141,10 @@ func _build_ui() -> void:
 	fm.add_theme_constant_override("margin_right", 4)
 	root.add_child(fm)
 	field = Control.new()
-	field.clip_contents = true
 	field.mouse_filter = Control.MOUSE_FILTER_STOP
 	field.gui_input.connect(_on_field_input)
 	field.resized.connect(_on_field_resized)
 	fm.add_child(field)
-	view = View.new(self)
-	field.add_child(view)
 
 	var bm := MarginContainer.new()
 	bm.add_theme_constant_override("margin_left", 10)
@@ -249,8 +248,18 @@ func _bake() -> void:
 		return
 	baked_for = field.size
 	baked_mission = engine.mission
+	_fit_view()
 	view.set_town(engine.mission, field.size, engine.ground)
 	engine.place_roofs(view.roofs)
+
+## The view lies exactly on the battlefield, and knows how much screen there is around it.
+func _fit_view() -> Rect2:
+	var at := field.global_position - global_position
+	var room := Rect2(-at, size)
+	view.position = at
+	view.size = field.size
+	view.bleed = room
+	return room
 
 func _show_banner(t: String, secs: float = 2.2) -> void:
 	banner = t
@@ -540,6 +549,8 @@ func _process(delta: float) -> void:
 			panel_sig = sig
 			_fill_panel()
 	_update_hud()
+	if view.position != field.global_position - global_position or view.bleed.size != size:
+		_bake()   # the bars found their place after the town was laid out
 	view.shake = Vector2.ZERO if view.calm else Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 8.0
 	view.step(delta)
 	view.redraw()
