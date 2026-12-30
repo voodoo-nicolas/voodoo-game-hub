@@ -1,0 +1,256 @@
+{
+ "hash": "ded9b110e4b88da6",
+ "date": "2026-12-30",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "campaign",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 1,
+   "names": [
+    "IN USE (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "survival",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "online",
+   "boxes": 1,
+   "names": [
+    "HOST (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 3,
+   "names": [
+    "Mono (Button)",
+    "Neon (Button)",
+    "Outline (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "won",
+   "boxes": 2,
+   "names": [
+    "NEXT MISSION (Button)",
+    "@PanelContainer@443 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "lost",
+   "boxes": 2,
+   "names": [
+    "TRY AGAIN (Button)",
+    "@PanelContainer@508 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "campaign",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 1,
+   "names": [
+    "IN USE (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "survival",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "online",
+   "boxes": 1,
+   "names": [
+    "HOST (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "won",
+   "boxes": 2,
+   "names": [
+    "NEXT MISSION (Button)",
+    "@PanelContainer@445 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "lost",
+   "boxes": 2,
+   "names": [
+    "TRY AGAIN (Button)",
+    "@PanelContainer@512 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 1,
+   "names": [
+    "PLAY (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "campaign",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 1,
+   "names": [
+    "IN USE (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "survival",
+   "boxes": 1,
+   "names": [
+    "START (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "online",
+   "boxes": 1,
+   "names": [
+    "HOST (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "records",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "won",
+   "boxes": 2,
+   "names": [
+    "NEXT MISSION (Button)",
+    "@PanelContainer@446 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "lost",
+   "boxes": 2,
+   "names": [
+    "TRY AGAIN (Button)",
+    "@PanelContainer@510 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}

@@ -81,10 +81,10 @@ class Cog extends Control:
 ## Your own suit on a platform, or one of its arms.
 class Show extends SubViewportContainer:
 	var view: SubViewport
-	var stage := Node3D.new()
-	var cam := Camera3D.new()
+	var stage: Node3D                # made with the view, when the Shop first opens: nodes without a parent are never freed
+	var cam: Camera3D
 	var suit: Node3D
-	var arm := MeshInstance3D.new()
+	var arm: MeshInstance3D
 	var mat: ShaderMaterial
 	var look: Dictionary
 	var wide := false
@@ -100,6 +100,8 @@ class Show extends SubViewportContainer:
 		skin = p_skin
 		if view == null:
 			view = SubViewport.new()
+			stage = Node3D.new()
+			cam = Camera3D.new()
 			view.own_world_3d = true
 			view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 			view.scaling_3d_scale = 0.75 if World.best_quality() == 0 else 1.0
