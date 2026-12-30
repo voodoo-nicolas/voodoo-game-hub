@@ -503,8 +503,11 @@ func _make_starfish(rng: RandomNumberGenerator) -> Node3D:
 ## The top of a palm's crown in metres (where a parrot sits).
 func _palm_top(id: String) -> Vector3:
 	var p: Vector3 = world.to3(D.PALMS[id].pos)
-	var h := 6.6 if id != "F" else 3.6
-	return Vector3(p.x, p.y + h, p.z + 0.4)
+	# var h := 6.6 if id != "F" else 3.6
+	# return Vector3(p.x, p.y + h, p.z + 0.4)
+	var spec: Array = world.M.PALMS[id]      # the palms lean since 2026-12-30: the crown is not over the foot
+	var top: Vector3 = world.flora.palm_heart(int(str(spec[0]).trim_prefix("#palm")), float(spec[1]))
+	return p + top.rotated(Vector3.UP, deg_to_rad(float(spec[2]))) + Vector3(0, 0.25, 0)
 
 func _animals_tick(dt: float) -> void:
 	var calm := not (weather in ["storm", "rain"])

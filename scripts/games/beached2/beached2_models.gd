@@ -14,10 +14,11 @@ const BASE := "res://games/beached2/models/"
 ## Built structures (D.CAMP ids). The campfire is its own node (beached2_fire.gd); the hammock is a cloth
 ## hung between palms A and B (world `_hammock`).
 const STRUCT := {
-	"frond_bed": [["ksurv/bedroll", 0, 0, 0, 20, -1.9], ["knat/grass_leafsLarge", -0.2, 0, -0.5, 0, 0.35], ["knat/grass_leafsLarge", 0.5, 0, 0.45, 90, 0.3]],
-	"frond_shelter": [["ksurv/tent-canvas-half", 0, 0, 0, 180, 2.0], ["knat/grass_leafsLarge", -0.9, 0, 0.6, 0, 0.4]],
-	"crafting_stump": [["knat/stump_roundDetailed", 0, 0, 0, 0, 0.6], ["ksurv/tool-axe", 0.45, 0, 0.15, 40, 0.75, 18.0], ["qsurv/Knife", -0.05, 0.6, 0, 60, -0.35]],
-	"rain_catcher": [["ksurv/barrel-open", 0, 0, 0, 0, 0.95], ["ksurv/bucket", 0.7, 0, 0.3, 0, 0.4]],
+	# "frond_bed": a bedroll and "frond_shelter": a canvas tent, until 2026-12-30; now both are made of fronds (Flora)
+	"frond_bed": [["#bed", 0, 0, 0, 0, -2.2], ["#driftwood0", 0, 0, 0.72, 4, -2.0], ["#driftwood2", 0, 0, -0.74, -3, -2.0]],
+	"frond_shelter": [["#shelter", 0, 0, 0, 0, 1.95]],
+	"crafting_stump": [["knat/stump_roundDetailed", 0, 0, 0, 0, 0.6], ["ksurv/tool-axe", 0.45, 0, 0.15, 40, 0.75, 18.0], ["qsurv/Knife", -0.05, 0.56, 0, 60, 0.30]],
+	"rain_catcher": [["#barrel_open", 0, 0, 0, 0, 0.95], ["ksurv/bucket", 0.7, 0, 0.3, 0, 0.4]],
 	"drying_rack": [["ksurv/campfire-fishing-stand", 0, 0, 0, 0, 1.5]],
 	"fish_trap": [["ksurv/fence", 0, -0.15, 0.6, 0, 0.8], ["ksurv/fence", 0, -0.15, -0.6, 0, 0.8], ["ksurv/fence", 0.6, -0.15, 0, 90, 0.8],
 		["ksurv/fence", -0.6, -0.15, 0, 90, 0.8], ["ksurv/fish", 0.1, 0.1, 0, 30, -0.45]],
@@ -48,7 +49,7 @@ const STRUCT := {
 	"shrine": [["knat/statue_obelisk", 0, 0, 0, 0, 2.3], ["knat/statue_ring", 0, 0, 0.7, 0, 0.5], ["qpir/Environment_Skulls", -0.7, 0, 0.5, 20, -0.9]],
 	# GP09-GP12, 2026-12-16 (the gull on the post is Nature's)
 	"slingshot": [["#slingshot", 0, 0, 0, 0, 2.0], ["kpir/bottle", 0.6, 0, 0.5, 30, 0.35], ["kpir/bottle", 0.85, 0, 0.2, 0, 0.35],
-		["ksurv/barrel", -0.85, 0, 0.3, 0, 0.8]],
+		["#barrel", -0.85, 0, 0.3, 0, 0.8]],
 	"seagull_post": [["#stick", 0, 0, 0, 0, 2.2], ["ksurv/box", 0, 2.1, 0, 0, 0.35], ["#bell", 0.32, 1.55, 0, 0, 0.3],
 		["#stick", 0.18, 1.85, 0, 90, 0.42, 90.0], ["ksurv/rock-sand-a", 0.2, 0, 0.2, 0, 0.35]],
 	"arcade": [["#cabinet", 0, 0, 0, 0, 1.8], ["ksurv/resource-planks", 0.95, 0, 0.3, 20, -0.8], ["knat/stump_round", 0, 0, 0.95, 0, 0.45]],
@@ -68,20 +69,23 @@ const GARDEN := {
 const DEBRIS := {
 	"planks": [["ksurv/resource-planks", 0, 0, 0, 25, -1.7], ["ksurv/resource-planks", 0.5, 0.12, 0.3, -40, -1.5], ["ksurv/floor-old", -0.7, 0, 0.5, 15, -1.2]],
 	"crate": [["kpir/crate", 0, -0.08, 0, 20, 0.8, 8.0], ["qsurv/Backpack", 0.8, 0, 0.3, -30, 0.5, 12.0]],
-	"barrel": [["ksurv/barrel", 0, -0.06, 0, 0, 1.05, 10.0]],
+	# "barrel": [["ksurv/barrel", 0, -0.06, 0, 0, 1.05, 10.0]],      # an orange oil drum; now a staved barrel (2026-12-30)
+	"barrel": [["#barrel", 0, -0.06, 0, 0, 1.05, 10.0]],
 	"sailcloth": [["#cloth", 0, 0.03, 0, 15, -2.6], ["kpir/mast", 0.2, 0.1, -0.5, 80, 3.0, 88.0]],
 	"oar": [["kpir/tool-paddle", 0, 0.1, 0, 35, 1.9, 86.0]],
 }
 
 ## Gather spots (D.SPOTS ids): the pieces disappear one by one as the stock runs down.
 const SPOTS := {
-	"stones": [["ksurv/resource-stone", -0.4, 0, 0.1, 0, -0.55], ["ksurv/resource-stone-large", 0.25, 0, -0.15, 40, -0.7],
-		["knat/stone_smallA", 0.6, 0, 0.35, 0, -0.4], ["knat/stone_smallB", -0.1, 0, 0.5, 90, -0.4], ["knat/stone_smallC", -0.75, 0, -0.3, 0, -0.35]],
-	"sticks": [["ksurv/resource-wood", 0, 0, 0, 20, -1.0], ["ksurv/tree-log-small", 0.6, 0, 0.3, 70, -0.9], ["ksurv/tree-log-small", -0.6, 0, 0.25, -30, -0.8]],
-	"fronds": [["knat/plant_flatTall", -0.4, 0, 0, 0, 0.7], ["knat/plant_flatTall", 0.4, 0, 0.2, 80, 0.6], ["knat/plant_flatShort", 0, 0, 0.5, 40, 0.4],
-		["knat/plant_flatShort", -0.7, 0, 0.5, 120, 0.35]],
-	"dry_fronds": [["knat/plant_flatTall", -0.3, 0, 0, 0, 0.55, 0.0, "c9a86a"], ["knat/plant_flatShort", 0.4, 0, 0.2, 80, 0.4, 0.0, "c9a86a"],
-		["knat/plant_flatShort", 0, 0, 0.5, 40, 0.35, 0.0, "b8935a"]],
+	# 2026-12-30: real pebbles, driftwood, fallen fronds and kelp made in code (Land.rock, Flora) instead of the
+	# kits' orange pyramids, logs and paper leaves
+	"stones": [["#pebble1", -0.4, 0, 0.1, 0, -0.42], ["#pebble2", 0.22, 0, -0.15, 40, -0.55], ["#pebble3", 0.62, 0, 0.32, 0, -0.34],
+		["#pebble4", -0.05, 0, 0.5, 90, -0.36], ["#pebble5", -0.75, 0, -0.28, 0, -0.32], ["#pebble6", 0.28, 0, 0.42, 200, -0.24],
+		["#pebble3", -0.3, 0, -0.42, 130, -0.28], ["#pebble1", 0.05, 0, 0.12, 70, -0.22]],
+	"sticks": [["#driftwood0", 0, 0, 0, 20, -1.25], ["#driftwood1", 0.5, 0, 0.3, 70, -1.0], ["#driftwood2", -0.5, 0, 0.25, -30, -1.1],
+		["#driftwood1", 0.1, 0.10, 0.1, 150, -0.9]],
+	"fronds": [["#frond", -0.2, 0, 0, 15, -2.0], ["#frond", 0.3, 0.05, 0.25, 110, -1.8], ["#frond", 0.1, 0.10, 0.1, 235, -1.7], ["#frond", -0.3, 0.12, 0.35, 310, -1.5]],
+	"dry_fronds": [["#dry_frond", -0.2, 0, 0, 30, -1.8], ["#dry_frond", 0.2, 0.05, 0.2, 140, -1.6], ["#dry_frond", 0.0, 0.10, 0.2, 265, -1.5]],
 	"shells": [["#shell", -0.4, 0.05, 0, 0, 0.22], ["#shell", 0.2, 0.05, 0.25, 70, 0.18], ["#shell", 0.5, 0.05, -0.2, 140, 0.2],
 		["#shell", -0.1, 0.05, -0.35, 200, 0.16], ["#shell", -0.6, 0.05, 0.4, 20, 0.15]],
 	# "bamboo": [["knat/crops_bambooStageB", 0, 0, 0, 0, 2.8], ["knat/crops_bambooStageB", 0.7, 0, 0.3, 70, 2.4], ["knat/crops_bambooStageA", -0.6, 0, 0.3, 30, 1.6],
@@ -89,17 +93,16 @@ const SPOTS := {
 	# 2026-12-22: thin canes with leaves, made in code (Land.bamboo); the kit's bamboo was four fat green posts
 	"bamboo": [["#bamboo", 0, 0, 0, 0, 4.2], ["#bamboo", 0.55, 0, 0.25, 70, 3.6], ["#bamboo", -0.5, 0, 0.3, 200, 3.0],
 		["#bamboo", -0.15, 0, -0.5, 140, 4.6], ["#bamboo", 0.3, 0, -0.35, 300, 3.9]],
-	"seaweed": [["knat/grass_leafsLarge", 0, 0, 0, 0, 0.4, 0.0, "2f7d5c"], ["knat/grass_leafsLarge", 0.5, 0, 0.3, 60, 0.35, 0.0, "2f7d5c"],
-		["knat/grass_leafs", -0.5, 0, 0.2, 120, 0.3, 0.0, "3a8f6a"]],
+	"seaweed": [["#kelp", 0, 0, 0, 0, -1.0], ["#kelp", 0.6, 0, 0.3, 60, -0.8], ["#kelp", -0.6, 0, 0.2, 120, -0.75]],
 }
 
 ## The daily shore delivery.
 const SHORE := [["ksurv/box-open", 0, -0.05, 0, 25, 0.6, 6.0], ["ksurv/bottle", 0.6, 0, 0.2, 0, 0.35, 80.0], ["ksurv/resource-planks", -0.5, 0, 0.3, 60, -1.0]]
 
 ## The six palms the game uses: [model, height in metres, turn].
-const PALMS := {"A": ["qpir/Environment_PalmTree_1", 7.0, 0], "B": ["qpir/Environment_PalmTree_2", 7.4, 140],
-	"C": ["qpir/Environment_PalmTree_3", 6.6, 60], "D": ["qpir/Environment_PalmTree_1", 7.8, 220],
-	"E": ["qpir/Environment_PalmTree_2", 9.2, 300], "F": ["qpir/Environment_PalmTree_3", 4.6, 20]}
+## 2026-12-30: ["#palm<kind>" (Flora.palm, leans to its own east), ...]. A and B lean away from each other, the hammock hangs between.
+const PALMS := {"A": ["#palm0", 7.0, 170], "B": ["#palm3", 7.4, -25], "C": ["#palm2", 6.6, 60], "D": ["#palm1", 7.8, -35],
+	"E": ["#palm2", 9.2, 300], "F": ["#palm0", 4.6, 20]}
 const STUMP := ["knat/stump_round", 0.5]
 
 ## Scenery only: scattered with a fixed seed by the world.
