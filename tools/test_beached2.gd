@@ -64,6 +64,7 @@ func _init() -> void:
 	test_m12_discovery()
 	test_guided_opening()
 	test_opening_full_bag()
+	test_opening_no_rain()
 	test_coast_spots()
 	test_everything_obtainable()
 	test_blunt_knife()
@@ -1428,6 +1429,40 @@ func test_opening_full_bag() -> void:
 	var st = Engine_.new()
 	ok(trunks == 2 and st.from_dict(at_stump), "a save with the trunk on the sand loads")
 	ok(st.count("trunk") == 2 and not st.ground.has("trunk") and st.craft_block("crafting_stump") == "", "a stuck island: the trunk goes in the bag, the stump can be built (%s)" % st.craft_block("crafting_stump"))
+
+## Rain puts the fire out, and a spell of weather lasts 3-6 real hours: until the first meal is eaten the opening has
+## none (2026-12-30: "Cook the fish" was refused on 16 of 120 start dates). After it, rain comes as always.
+func test_opening_no_rain() -> void:
+	var step := {}
+	for i in D.TUT.size():
+		step[str(D.TUT[i].id)] = i
+	for kind in D.RAINY:
+		var e = Engine_.new()
+		var sd := 1
+		while sd < 5000:      # an island whose first weather is this kind
+			e.reset(at(2026, 6, 21, 8), 0, "south", sd)
+			if e.weather_at(e.t) == kind:
+				break
+			sd += 1
+		ok(e.weather_at(e.t) == kind, "found an island that starts in %s" % kind)
+		e.weather_auto = true
+		e.start_opening()
+		e.structures["campfire"] = {"built": e.t, "fuel_until": e.t + 7200.0}
+		e.add("fish_small", 1)
+		for i in int(step.eat) + 1:
+			e.tut = i
+			e._weather_tick()
+			ok(not e.weather in D.RAINY and e.craft_block("cook_fish") == "", "%s, step %s: dry, the fish can be cooked (%s)" % [kind, D.TUT[i].id, e.craft_block("cook_fish")])
+		e.weather = kind      # saved in the rain by an older version: dry at the next tick
+		e.tut = int(step.cook)
+		e._weather_tick()
+		ok(e.fire_lit(), "%s: an island stuck in the rain can cook again" % kind)
+		e.tut = int(step.energy)
+		e._weather_tick()
+		ok(e.weather == ("overcast" if kind == "storm" else kind), "%s: after the meal rain comes as always (%s)" % [kind, e.weather])
+		e.tut = -1
+		e._weather_tick()
+		ok(e.weather == kind, "%s: after the opening too (%s)" % [kind, e.weather])
 
 ## Plays until the queue and any sleep are done.
 func _play() -> void:

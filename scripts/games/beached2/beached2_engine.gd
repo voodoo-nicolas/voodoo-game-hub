@@ -649,6 +649,9 @@ func _story_weather(w: String) -> String:
 		return "wind"
 	if tut >= 0 and w == "storm":
 		return "overcast"
+	# no rain before the first meal: it puts the fire out, and "Cook the fish" then waited 3-6 real hours (2026-12-30)
+	if w in D.RAINY and not tut_reached("energy"):
+		return "overcast"
 	return w
 
 ## 0 = lowest, 1 = highest. A full cycle is 12 h 25 min.
