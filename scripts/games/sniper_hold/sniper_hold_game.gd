@@ -53,6 +53,7 @@ var engine
 var world
 var view: SubViewport
 var box: SubViewportContainer
+var gun_pic: TextureRect
 var hud
 var result
 var pad = null
@@ -138,6 +139,11 @@ func _build_ui() -> void:
 	world = World.new()
 	view.add_child(world)
 	box.visible = false
+	gun_pic = TextureRect.new()                     # the rifle you hold (sniper_hold_hands.gd)
+	gun_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	gun_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gun_pic.visible = false
+	add_child(gun_pic)
 	hud = Hud.new()
 	hud.game = self
 	add_child(hud)
@@ -289,6 +295,7 @@ func _fit_view() -> void:
 	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	view.scaling_3d_scale = World.fine(win, q)
 	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q > 0 else Viewport.SCREEN_SPACE_AA_DISABLED
+	world.gun_px = win
 	var gpu := RenderingServer.get_video_adapter_name()
 	# MSAA loses the Vulkan device on older Adreno drivers (see mini_golf_3d_game.gd)
 	view.msaa_3d = Viewport.MSAA_2X if q > 1 and not ("Adreno" in gpu and gpu.to_int() < 700) else Viewport.MSAA_DISABLED
@@ -334,10 +341,30 @@ func _load(_dt: float) -> void:
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 24:
 		if not world.build_step():
+			if not world.ready_step():
+				return
 			Sound.wave("shot%d" % int(engine.rifle.power))
 			_enter()
 			return
 	load_k = 0.3 + 0.7 * world.progress()
+
+## Lays the picture of the rifle over the view, where the 3D view says it is now.
+func _show_gun() -> void:
+	var on: bool = world.hands != null and world.gun_shown and box.visible and phase == "hunt"
+	gun_pic.visible = on
+	if not on:
+		return
+	if gun_pic.texture == null:
+		var a := AtlasTexture.new()
+		a.atlas = world.hands.get_texture()
+		gun_pic.texture = a
+	if gun_pic.texture.region != world.hands.part:
+		gun_pic.texture.region = world.hands.part
+	var r: Rect2 = world.hands.place(size)
+	gun_pic.size = r.size
+	gun_pic.position = r.position + world.gun_off * size.y
+	gun_pic.pivot_offset = r.size
+	gun_pic.rotation = world.gun_turn
 
 func _enter() -> void:
 	phase = "hunt"
@@ -394,6 +421,7 @@ func _process(dt: float) -> void:
 				world.sync(dt)
 		"end":
 			world.sync(dt)
+	_show_gun()
 	_show_pad(phase == "hunt" and not engine.over)
 	if pad != null and pad.visible:
 		var now := [engine.scoped, engine.crouch, engine.bolt > 0.0, engine.call_t > 0.0, _hold, int(round(engine.zoom))]

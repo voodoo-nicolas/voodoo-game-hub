@@ -7387,25 +7387,14 @@
    "processed_by": "Claude Code"
   },
   {
-   "file": "games/sniper_hold/art/leaves.webp",
-   "what": "The Hunt plants: one grey picture with a fir branch, a spray of leaves, a frond and bark (the same as Red Mist's and Throttle's)",
-   "source": "Ultimate Stylized Nature (owner's copy D:/dev/3d/quaternius/ultimatestylizednature)",
-   "author": "Quaternius",
-   "licence": "CC0 1.0",
-   "proof": "media/licenses/models/quaternius_ultimatestylizednature_CC0.txt",
-   "url": "https://quaternius.com/packs/ultimatestylizednature.html",
-   "date": "2026-12-29",
-   "processed_by": "tools/throttle_leaves.py"
-  },
-  {
    "file": "games/sniper_hold/art/",
-   "what": "The Hunt surfaces: ground and clouds, painted by code (the same as Red Mist's)",
-   "source": "painted by code: tools/red_mist_art.py, tools/throttle_art.py",
+   "what": "The Hunt: leaves, boughs, bark, grass and whole trees (flora.webp), turf, forest floor and rock (turf.webp), noise (grain.webp) and clouds (skies.webp)",
+   "source": "painted by code: tools/hunt_art.py",
    "author": "Viral (self-made)",
    "licence": "own work",
    "proof": "media/licenses/OWNER_GAME_ART.md",
    "url": "",
-   "date": "2026-12-29",
+   "date": "2026-12-30",
    "processed_by": "Claude Code"
   },
   {

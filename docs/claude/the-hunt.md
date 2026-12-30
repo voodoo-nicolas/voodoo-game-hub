@@ -15,6 +15,8 @@ valley and is no longer used (kept: ask before deleting). Old saves (`sniper_hol
 | `_rig.gd` | the body of an animal as bones and organs, no picture: poses, `strike()` = which organ a line meets |
 | `_beast.gd` | draws a rig; `set_xray(0..1)` = glass, `glow(organ)` |
 | `_world.gd` (+ `_look`, `_plants`, `_rifle`) | 3D over the engine: `build()` + `build_step()`, `sync()`, the shot film (`film_start / film_step`) |
+| `_shade.gd` | the shadows of the whole region, drawn once while it loads into one picture (red = sun on the ground, green = hills only); every quality level has them |
+| `_hands.gd` | the rifle with gloved hands, drawn once at full sharpness into a picture the game lays over the view (`_show_gun`) |
 | `_hud.gd` | compass, wind, scope, film labels, loading; `labels()` also names the organs in the Guide |
 | `_game.gd` | flow (load, hunt, film, end), controls, saving, options, `review_*` for pictures |
 | `_progress.gd` | points, what is bought, the hunter's book, goals (`user://sniper_hold_hunter.json`, CloudSave, merges two devices) |
@@ -34,14 +36,23 @@ valley and is no longer used (kept: ask before deleting). Old saves (`sniper_hol
 ## Tools
 - Animals: `tools/hunt_species.py` (measurements) > `tools/hunt_beasts.py` (sculpts) > `tools/hunt_beasts.gd` (packs) >
   `games/sniper_hold/beasts/`. `tools/hunt_beast_shots.gd` = the line-up.
+- Pictures of plants, ground, rock and clouds: `python tools/hunt_art.py [leaves] [ground] [turf] [clouds] [--sheet out.jpg]`. Boughs need air
+  between the twigs and big patches of light and dark, or they turn into flat shapes a few metres away.
 - Rules: `python tools/hunt_run.py res://tools/test_sniper_hold.gd --timeout 100 [money|body|land|hunt|bot]`.
 - The real scene, no window (start, walk, save, resume, shoot, film, end, in every region): `python tools/hunt_run.py
   res://tools/test_sniper_hold_play.gd --timeout 170 [0,1,2...]`.
 - `Data.VERSION` is shown on the loading screen: raise it with every build that is handed out.
-- Pictures: `tools/shot_sniper_hold.gd` (the game, steps in its header), `tools/shot_sniper_hold_world.gd` (land only).
+- Pictures: `tools/shot_sniper_hold.gd` (the game, steps in its header; a .pck as first step = an older build to compare), `tools/shot_sniper_hold_world.gd` (land only).
+- Speed: `tools/cost_sniper_hold.gd` = what the sky, ground, each kind of plant ... costs the graphics chip, and which loading step
+  is slow; a .pck as second word measures an older build. Compare back to back: other sessions share the chip.
+- The import cache is shared by all checkouts and keyed by path: a picture that changes under the SAME name can be swapped back by
+  another session's import (2026-12-30: old leaves in the new game). Give a changed picture a new name until it is on master.
 - Test windows need `--renderer forward_plus` on the owner's PC.
 
 ## State (2026-12-30): pack v6 live, still in the dev category
 - Speed on the owner's PC (Intel UHD 600, 1280x720, 3D drawn at 0.60): 31 ms a frame in the Rockies, 39 ms in the jungle.
+- Graphics pass (2026-12-30, "v7 test 1", not published): own painted art, baked shade, thrown animal shadows, rifle with hands, snow /
+  motes / birds. Below High the light of plants and ground is worked out per corner (`vertex_lighting`): looks the same, much cheaper.
+  Sky and far mountains draw last. All files of a region are read before the first shader (`Look.hold`).
 - Leaves nearer than 10 m are not drawn while the scope is up (`near` in `_plants.gd`); trunks stay, they stop bullets.
 - Not done: nobody has played it by hand or on a phone, sounds unheard, no real gamepad tried.

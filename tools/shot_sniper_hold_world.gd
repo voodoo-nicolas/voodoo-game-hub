@@ -2,11 +2,12 @@ extends SceneTree
 
 ## The Hunt: pictures of the world alone (no menus, no sights).
 ##   python tools/solo_run.py "" res://tools/shot_sniper_hold_world.gd <folder> <region numbers, comma> <views, comma> [skin] [quality] [seed] --size 1280x720 --timeout 60 --renderer forward_plus
+## An eighth word = a .pck to lay over the project first: the same pictures of an older build.
 ## views: start (from where you begin), high (over the map), near (next to the nearest animal), scope (that animal through the glass), film1 film2 film3 (a heart shot: flight, glass, show), speed (frames a second)
 
-const E = preload("res://scripts/games/sniper_hold/sniper_hold_engine.gd")
-const Data = preload("res://scripts/games/sniper_hold/sniper_hold_data.gd")
-const World = preload("res://scripts/games/sniper_hold/sniper_hold_world.gd")
+var E
+var Data
+var World
 var out := ""
 var regions: Array = []
 var views: Array = []
@@ -28,12 +29,18 @@ func _initialize() -> void:
 	skin = a[3] if a.size() > 3 else "classic"
 	q = int(a[4]) if a.size() > 4 else 0
 	sd = int(a[5]) if a.size() > 5 else 1
+	if a.size() > 6:
+		print("SHOT laid over: ", ProjectSettings.load_resource_pack(a[6], true))
+	E = load("res://scripts/games/sniper_hold/sniper_hold_engine.gd")
+	Data = load("res://scripts/games/sniper_hold/sniper_hold_data.gd")
+	World = load("res://scripts/games/sniper_hold/sniper_hold_world.gd")
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	world = World.new()
 	root.add_child(world)
 	_region()
 
 func _region() -> void:
+	v = -1
 	r = int(regions.pop_front())
 	e = E.new()
 	t0 = Time.get_ticks_msec()
@@ -42,6 +49,8 @@ func _region() -> void:
 	world.build(e, skin, q)
 	while world.build_step():
 		pass
+	while world.has_method("ready_step") and not world.ready_step():
+		await process_frame
 	for i in 20:
 		e.step(0.05)
 	print("SHOT %s rules %d ms, picture %d ms, %d trees" % [Data.REGIONS[r].id, t1 - t0, Time.get_ticks_msec() - t1, e.land.trees.size()])
@@ -86,6 +95,8 @@ func _view() -> void:
 
 func _process(dt: float) -> bool:
 	n += 1
+	if v < 0:
+		return false
 	if v >= views.size():
 		if regions.is_empty():
 			return true
@@ -109,7 +120,6 @@ func _process(dt: float) -> bool:
 		world.cam.position = Vector3(-150, 95, 230)
 		world.cam.look_at(Vector3(20, 0, -20))
 		world.cam.fov = 60
-		world.hands.visible = false
 	if n == 5:
 		root.get_texture().get_image().save_jpg("%s/%s_%s.jpg" % [out, Data.REGIONS[r].id, views[v]], 0.9)
 		world.film_stop()
