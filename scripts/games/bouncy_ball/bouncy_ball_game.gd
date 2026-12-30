@@ -40,6 +40,11 @@ var drag_ball_x := 0.0
 var splats: Array = []       # [world pos, colour, age]
 var popup := ""
 var popup_t := 0.0
+var popup_next := ""         # shown when the first line is gone (what is new in this place)
+var dev_panel: Control       # F9 testing panel; any use marks the climb DEV: no coins, no levels, no records
+var dev_run := false
+var dev_god := false
+var dev_god_btn: Button
 var helped := false          # ❤ Continue was used in this run: it raises no record
 var run_paid := 0            # coins this run has paid so far
 var matches_counted := 0     # matches already in the "Colour matches" stat
@@ -163,7 +168,8 @@ func _build_ui() -> void:
 		"info": info,
 		"accent": Color("3dc8ff"),
 		# "subtitle": "Bounce up. Match the colours. Don't fall.",  (Classic)
-		"subtitle": "Climb the castle tower. Jump the gaps. Reach the flag.",
+		# "subtitle": "Climb the castle tower. Jump the gaps. Reach the flag.",  (one tower, until 2026-12-29)
+		"subtitle": "Climb towers, walls and whole cities. Reach the flag.",
 		# "logo": _draw_home_logo,
 		# One ▶ Play with a Classic / Reloaded switch under it (owner 2026-12-04: "do the toggle
 		# slider", "ugly menu"); the side column keeps the castle picture in view.
@@ -243,6 +249,29 @@ func _new_game() -> void:
 	end_dialog.visible = false
 	_update()
 
+## Upright, the column starts under the painted title (the kit makes no room for one on a compact Landing).
+var title_gap: Control
+var _art_h := 0.0   # height of the hanging picture; 0 = the picture is beside the column
+
+func _title_room(art_h: float) -> void:
+	_art_h = art_h
+	if home._art_title_gap == null:
+		return
+	if title_gap == null:
+		title_gap = Control.new()
+		title_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		home._art_title_gap.add_sibling(title_gap)
+		(title_gap.get_parent() as Container).sort_children.connect(_fit_title_gap)
+	(title_gap.get_parent() as Container).queue_sort()
+
+## After every layout of the column: the gap's top does not depend on its own height, so it settles in one pass.
+func _fit_title_gap() -> void:
+	var box: Control = title_gap.get_parent()
+	var above: float = title_gap.global_position.y - home._home_margin.global_position.y
+	var h := maxf(0.0, _art_h * 0.225 - above - box.get_theme_constant("separation"))
+	if absf(title_gap.custom_minimum_size.y - h) > 0.5:
+		title_gap.custom_minimum_size.y = h
+
 ## The title is painted at the top of the key art: in a wide window the kit's centred crop cut it
 ## off and the menu column stood on it. There the picture hangs from the top edge beside the column.
 var art_fade: TextureRect
@@ -264,6 +293,7 @@ func _fit_art() -> void:
 		t.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		t.position = Vector2(left + (w - ts.x * k) / 2.0, 0.0)
 		t.size = ts * k
+		_title_room(ts.y * k if left == 0.0 else 0.0)
 		if art_fade == null:
 			var g := Gradient.new()   # plain ground under the column, melting into the picture
 			g.set_color(0, HomeKit.BG)
@@ -328,11 +358,13 @@ func _new_climb() -> void:
 	climb.reset(lv, _up("hearts"))
 	world.rebuild()
 	started = true
+	dev_run = false
 	_clean_run()
 	holding = false
 	var th: Dictionary = World.theme_of(climb.level)
 	popup = tr("Level %d") % climb.level + " · " + tr(str(th.name))
 	popup_t = 1.8
+	popup_next = tr(str(th.tip)) if th.has("tip") and (climb.level - 1) % Climb.WORLD_LEVELS == 0 else ""
 	if info and info.has_method("level_start"):
 		info.level_start(climb.level)   # STANDARDS §6b: fails on this level, shown when it is cleared
 	if not climb.can_climb(climb.level):
@@ -381,6 +413,9 @@ func _climb_input(event: InputEvent) -> void:
 		hold_x = event.position.x
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9:
+		_toggle_dev()
+		return
 	if started and mode == "reloaded" and event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode in [KEY_SPACE, KEY_W, KEY_UP]:
 			climb.jump()
@@ -409,6 +444,10 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	clock += delta
 	popup_t = maxf(0.0, popup_t - delta)
+	if popup_t <= 0.0 and popup_next != "" and started:
+		popup = popup_next
+		popup_next = ""
+		popup_t = 4.0
 	for sp in splats:
 		sp[2] += delta
 	splats = splats.filter(func(sp): return sp[2] < 2.0)
@@ -471,7 +510,11 @@ func _exit_tree() -> void:
 	if m:
 		_music_pitch(m, 1.0)
 
+const SMASH := {"rock": "impact/mining", "icicle": "impact/glass_medium", "book": "rpg/book_place", "acorn": "impact/wood_medium", "bucket": "impact/tin_medium"}
+
 func _climb_step(delta: float) -> void:
+	if dev_god:
+		climb.hearts = climb.max_hearts
 	var ev: Array = climb.step(minf(delta, 0.04))
 	for e in ev:
 		match e:
@@ -494,6 +537,10 @@ func _climb_step(delta: float) -> void:
 			"hurt":
 				SoundLib.play(self, "impact/soft_heavy")
 				_vibrate(80)
+			"gust":
+				SoundLib.play(self, "rpg/cloth", -2.0)
+			"smash":   # something fell and broke close by
+				SoundLib.play(self, SMASH.get(str(climb.place.drop[0]), "impact/mining"), -8.0)
 			"won":
 				_climb_over(true)
 			"over":
@@ -503,6 +550,12 @@ func _climb_over(won: bool) -> void:
 	started = false
 	var lv: int = climb.level
 	var msg := ""
+	if dev_run:   # tried from the testing panel: nothing counts
+		dev_run = false
+		play_level = lv + 1 if won else lv
+		_new_climb()
+		dev_run = true
+		return
 	if won:
 		_sfx("win")
 		_pay(_due() + 5 + lv)
@@ -687,24 +740,58 @@ func _draw_field() -> void:
 		HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.25), popup, 40, Color(HomeKit.GOLD, popup_t / 0.7))
 
 ## Reloaded HUD: hearts and coins under the top bar, the climb's progress bar on the side.
+## Snow, sand and clouds are bright: a soft shade at the top and dark edges keep the words readable (2026-12-29).
 func _draw_climb_hud() -> void:
 	var s := field.size
 	var y := 110.0
 	var hx := 20.0
+	var shade := PackedColorArray([Color(0, 0, 0, 0.42), Color(0, 0, 0, 0.42), Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.0)])
+	field.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), Vector2(s.x, 170), Vector2(0, 170)]), shade)
 	for i in climb.max_hearts:
 		var on: bool = i < climb.hearts
-		HomeKit.glow_text(field, Vector2(hx + 18 + i * 40, y), "❤" if on else "♡", 30, Color("ff4d6d") if on else Color(1, 1, 1, 0.4))
-	HomeKit.glow_text(field, Vector2(s.x - 70, y), "🪙 %d" % climb.coins, 28, GOLD)
+		_hud_text(Vector2(hx + 18 + i * 40, y), "❤" if on else "♡", 30, Color("ff4d6d") if on else Color(1, 1, 1, 0.55))
+	_hud_text(Vector2(s.x - 70, y), "🪙 %d" % climb.coins, 28, GOLD)
 	if climb.shield > 0:
-		HomeKit.glow_text(field, Vector2(s.x / 2.0, y), "🪂", 28, Color.WHITE)
+		_hud_text(Vector2(s.x / 2.0, y), "🪂", 28, Color.WHITE)
 	var bar := Rect2(s.x - 20, s.y * 0.25, 8, s.y * 0.5)
+	field.draw_rect(bar.grow(2), Color(0, 0, 0, 0.35))
 	field.draw_rect(bar, Color(1, 1, 1, 0.15))
 	var f: float = climb.progress()
 	field.draw_rect(Rect2(bar.position.x, bar.end.y - bar.size.y * f, bar.size.x, bar.size.y * f), GOLD)
 	if popup_t > 0.0:
-		HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.22), popup, 30, Color(GOLD, minf(1.0, popup_t / 0.6)))
+		_hud_text(Vector2(s.x / 2.0, s.y * 0.22), popup, 30, Color(GOLD, minf(1.0, popup_t / 0.6)))
 	if climb.level <= 2 and climb.best_y < 2.0:
-		HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.88), tr("Drag to roll · tap to jump"), 24, Color(1, 1, 1, 0.85))
+		_hud_text(Vector2(s.x / 2.0, s.y * 0.88), tr("Drag to roll · tap to jump"), 24, Color(1, 1, 1, 0.95))
+	_draw_gust(s)
+
+## Words with a dark edge, on as many lines as they need.
+func _hud_text(at: Vector2, text: String, size_: int, col: Color) -> void:
+	var font := ThemeDB.fallback_font
+	var lines: Array = [""]
+	for w in text.split(" "):
+		var more: String = w if lines[-1] == "" else lines[-1] + " " + w
+		if lines[-1] != "" and font.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x > field.size.x - 90.0:
+			lines.append(w)
+		else:
+			lines[-1] = more
+	for i in lines.size():
+		var wide := font.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
+		var p := at + Vector2(-wide / 2.0, i * size_ * 1.3 - font.get_height(size_) / 2.0 + font.get_ascent(size_))
+		field.draw_string_outline(font, p, lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size_, maxi(6, size_ / 3), Color(0.03, 0.02, 0.10, 0.72 * col.a))
+		field.draw_string(font, p, lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size_, col.lerp(Color(1, 1, 1, col.a), 0.3))
+
+## Wind: blinking arrows the way the gust will push, steady ones while it blows. (Growing s = to the left.)
+func _draw_gust(s: Vector2) -> void:
+	var now: bool = absf(climb.gust) > 0.25
+	if climb.gust_warn == 0.0 and not now:
+		return
+	var way := -signf(climb.gust if now else climb.gust_warn)
+	var a := 0.9 if now else 0.35 + 0.55 * absf(sin(climb.clock * 9.0))
+	for k in 3:
+		var c := Vector2(s.x / 2.0 + way * (k - 1) * 46.0 + (way * fposmod(climb.clock * 60.0, 12.0) if now else 0.0), s.y * 0.31)
+		var pts := PackedVector2Array([c + Vector2(-14 * way, -22), c + Vector2(10 * way, 0), c + Vector2(-14 * way, 22)])
+		field.draw_polyline(pts, Color(0.03, 0.02, 0.10, 0.6 * a), 15.0)
+		field.draw_polyline(pts, Color(0.75, 0.95, 1.0, a), 8.0)
 
 ## Shape per colour (circle, triangle, square): colour is never the only cue.
 func _mark(p: Vector2, col: int, c: Color, r: float) -> void:
@@ -1185,9 +1272,10 @@ func _open_levels() -> void:
 	body.add_child(HomeKit.label(tr("Reloaded: clear a level to open the next."), 20, Color(1, 1, 1, 0.7), true, true))
 	var grid: GridContainer = null
 	for i in range(1, maxi(LEVELS_SHOWN, reached) + 1):
-		if (i - 1) % Climb.WORLD_LEVELS == 0:   # each world: its name in its colour, then its 10 levels
+		if (i - 1) % Climb.WORLD_LEVELS == 0:   # each place: its name in its colour, then its 5 levels
 			var th: Dictionary = World.theme_of(i)
-			body.add_child(HomeKit.label("%d · %s" % [Climb.world_of(i) + 1, tr(str(th.name))], 20, Color(th.win), false, false))
+			var moon := "  🌙" if World.Places.night(i) else ""   # the second time round it is night there
+			body.add_child(HomeKit.label("%d · %s%s" % [Climb.world_of(i) + 1, tr(str(th.name)), moon], 20, Color(th.win), false, false))
 			grid = GridContainer.new()
 			grid.columns = 5
 			grid.add_theme_constant_override("h_separation", 8)
@@ -1226,3 +1314,78 @@ func review_result() -> void:
 	engine.over = true
 	_game_over()
 	_show_card(end_dialog)
+
+# ---------- testing panel (F9 on a PC): jump to any place or level ----------
+# English only: never seen by players (a keyboard's F9), like Ball Run's.
+
+func _toggle_dev() -> void:
+	if dev_panel == null:
+		_build_dev_panel()
+	else:
+		dev_panel.visible = not dev_panel.visible
+
+func _build_dev_panel() -> void:
+	dev_panel = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.03, 0.08, 0.9)
+	sb.border_color = Color("3dc8ff")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(10)
+	dev_panel.add_theme_stylebox_override("panel", sb)
+	add_child(dev_panel)
+	dev_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	dev_panel.position = Vector2(12, 170)
+	var col := VBoxContainer.new()
+	dev_panel.add_child(col)
+	var head := Label.new()
+	head.text = "DEV (F9) · nothing counts"
+	head.add_theme_font_size_override("font_size", 18)
+	col.add_child(head)
+	var row := HBoxContainer.new()
+	col.add_child(row)
+	dev_god_btn = _dev_button(row, "God: off", _dev_god)
+	_dev_button(row, "‹ Level", _dev_level.bind(-1))
+	_dev_button(row, "Level ›", _dev_level.bind(1))
+	_dev_button(row, "Night", _dev_level.bind(100))
+	_dev_button(row, "Near top", _dev_top)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	col.add_child(grid)
+	for i in World.Places.LIST.size():
+		_dev_button(grid, "%d %s" % [i + 1, World.Places.LIST[i].name], _dev_go.bind(i * Climb.WORLD_LEVELS + 2))
+
+func _dev_button(to: Control, text_: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = text_
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 15)
+	b.pressed.connect(action)
+	to.add_child(b)
+	return b
+
+func _dev_go(lv: int) -> void:
+	mode = "reloaded"
+	play_level = maxi(1, lv)
+	home.play_now(_new_game)
+	dev_run = true
+	climb.jump_rank = maxi(climb.jump_rank, 5)   # every level can be climbed from here
+	climb.double_jump = true
+	climb.extra_jump = 1
+
+func _dev_level(by: int) -> void:
+	_dev_go(climb.level + by)
+
+func _dev_god() -> void:
+	dev_god = not dev_god
+	dev_run = true
+	dev_god_btn.text = "God: ON" if dev_god else "God: off"
+
+func _dev_top() -> void:
+	dev_run = true
+	for i in range(climb.ledges.size() - 4, 0, -1):
+		if climb.ledges[i].path and climb.ledges[i].kind == Climb.NORMAL:
+			climb.safe = i
+			climb._back_to_safe()
+			world._sync(0.0, true)
+			return

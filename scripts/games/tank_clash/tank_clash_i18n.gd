@@ -134,6 +134,7 @@ const STRINGS := {
 		"Normal": "Normal",
 		"Not enough coins yet: win a few fights.": "Todavía no tienes monedas suficientes: gana algunos combates.",
 		"Nov": "Nov",
+		"Ocean": "Océano",
 		"Oct": "Oct",
 		"Off": "No",
 		"Old Wall": "Muro viejo",

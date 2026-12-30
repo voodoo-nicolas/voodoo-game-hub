@@ -24,6 +24,7 @@ extends SceneTree
 ##                       button that opens it) prints SKIP, and the steps up to and including the next
 ##                       `back` are skipped too (so a skipped screen is not counted and `back` does not
 ##                       leave the Landing).
+##         skip_film     end the game's intro film; no film = nothing happens
 ##         dialog:<var>  show the Control held in the scene's variable <var> (an end dialog, a pop-up)
 ##         inset:l,t,r,b nothing here -- use VOODOO_SAFE_INSET for that
 ## Anything a step can't find prints "STEP FAILED" so a caller can grep it.
@@ -109,6 +110,11 @@ func _run(scene: String, steps: Array) -> void:
 		elif step == "back":
 			root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 			for i in 12:
+				await process_frame
+		elif step == "skip_film":
+			for v in root.find_children("*", "VideoStreamPlayer", true, false):
+				(v as VideoStreamPlayer).finished.emit()   # the game's own way out (intro_film.gd)
+			for i in 4:
 				await process_frame
 		elif step == "close_info":
 			var gi := _find_info(root)
