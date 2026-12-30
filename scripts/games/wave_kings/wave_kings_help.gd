@@ -28,7 +28,7 @@ const HOW := [
 	"🌐 Online: 2 to 4 people, each on their own phone. One hosts (picks the course and the speed) and shares the 5-letter code; the others join with it. Computer drivers fill the grid; if the host drops out, the race goes on. The pause menu does not stop an online race.",
 	"⚙ Garage (the boat on the main screen): everything you own. Tap a thing to put it on.",
 	"🛒 Shop (beside the Garage): what you can still get. Some things cost coins, which races, medals and tricks pay. Those with a ★ cannot be bought, only earned. A bought boat is no quicker than the free one with the same hull: it only looks different. Coins are won by playing, never sold.",
-	"Race speed (Easy, Normal, Hard) sets how fast the boats are and how well the rivals drive: change it on the course screen or in Options. 'Balance help in the air' (Options) keeps the hull level when you let go of the stick.",
+	"Race speed (Easy, Normal, Hard) sets how fast the boats are and how well the rivals drive: change it in Options. 'Balance help in the air' (Options) keeps the hull level when you let go of the stick.",
 	"🚀 Help: fills your nitro tank.",
 ]
 const TIPS := [

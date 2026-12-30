@@ -125,7 +125,10 @@ func _prize(r: Rect2, u: float) -> void:
 				if g < 1.0:
 					var p := foot + Vector2(sin(i * 2.4) * w * 0.3, -h * (0.35 + 0.15 * i))
 					var s := h * 0.05 * sin(g * PI)
-					for d in [Vector2(1, 0), Vector2(0, 1)]:
-						draw_line(p - d * s, p + d * s, Color.WHITE, 3.0)
+					var star := PackedVector2Array()
+					for k in 8:
+						star.append(p + Vector2.from_angle(k * PI / 4.0) * s * (1.3 if k % 2 == 0 else 0.32))
+					if s > 1.0:
+						draw_colored_polygon(star, Color(1.0, 0.98, 0.86))
 	if note != "":
 		S.text(self, Vector2(r.position.x, r.end.y - 6.0 * u if trophy != "" else c.y + 14.0 * u), note, int(40 * u), S.GOLD, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)

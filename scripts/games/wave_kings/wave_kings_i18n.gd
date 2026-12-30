@@ -5,6 +5,7 @@ extends RefCounted
 const STRINGS := {
 	"es": {
 		"%d coins to go": "Faltan %d monedas",
+		"%d laps": "%d vueltas",
 		"%d m to go": "faltan %d m",
 		"%d of %d": "%d de %d",
 		"%d of %d unlocked": "%d de %d desbloqueados",
@@ -180,7 +181,6 @@ const STRINGS := {
 		"Lakeside Cup": "Copa del Lago",
 		"Land 500 tricks": "Logra 500 trucos",
 		"Lap medals": "Medallas de vuelta",
-		"Laps": "Vueltas",
 		"Let the stick go as soon as the bar over your boat appears: it settles by itself.": "Suelta la palanca en cuanto aparezca la barra sobre tu lancha: se calma sola.",
 		"Lime": "Lima",
 		"Loading...": "Cargando...",
@@ -268,7 +268,7 @@ const STRINGS := {
 		"Race %d/%d": "Carrera %d/%d",
 		"Race powerboats over lakes, canals, rivers and open sea, and finish ahead of five rivals.": "Corre en lancha por lagos, canales, ríos y mar abierto, y llega antes que cinco rivales.",
 		"Race speed": "Velocidad",
-		"Race speed (Easy, Normal, Hard) sets how fast the boats are and how well the rivals drive: change it on the course screen or in Options. 'Balance help in the air' (Options) keeps the hull level when you let go of the stick.": "La velocidad de carrera (Fácil, Normal, Difícil) decide cuánto corren las lanchas y lo bien que conducen los rivales: cámbiala en la pantalla del recorrido o en Opciones. «Ayuda de equilibrio en el aire» (Opciones) mantiene el casco nivelado cuando sueltas la palanca.",
+		"Race speed (Easy, Normal, Hard) sets how fast the boats are and how well the rivals drive: change it in Options. 'Balance help in the air' (Options) keeps the hull level when you let go of the stick.": "La velocidad de carrera (Fácil, Normal, Difícil) decide cuánto corren las lanchas y lo bien que conducen los rivales: cámbiala en Opciones. «Ayuda de equilibrio en el aire» (Opciones) mantiene el casco nivelado cuando sueltas la palanca.",
 		"Racer": "Piloto",
 		"Races": "Carreras",
 		"Races you finished first, in any mode against rivals. A race with a help does not count.": "Carreras en las que llegaste primero, en cualquier modo contra rivales. Una carrera con ayuda no cuenta.",
@@ -301,7 +301,6 @@ const STRINGS := {
 		"Skimmer": "Rasante",
 		"Skull Mode": "Modo Calavera",
 		"Sparks": "Chispas",
-		"Speed": "Velocidad",
 		"Speedboat": "Lancha rápida",
 		"Speedboat: steady in waves": "Lancha rápida: firme entre olas",
 		"Speedboats, hydroplanes and jet boats on wild water.": "Lanchas, hidroplanos y jets en aguas bravas.",

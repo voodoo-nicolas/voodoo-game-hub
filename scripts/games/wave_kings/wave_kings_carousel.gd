@@ -236,7 +236,6 @@ class Menu extends Base:
 	var course_cards              # T.CourseCards
 	var region: Label
 	var arrows: Array = []
-	var speed_btn: Button
 	var rule_btn: Button
 	var medal_info: Control
 	# garage
@@ -368,9 +367,6 @@ class Menu extends Base:
 		course_cards = T.CourseCards.new()
 		course_cards.on_pick = _pick_card
 		trk.add_child(course_cards)
-		speed_btn = _side("", _step_speed, "choice")
-		speed_btn.name = "Speed"
-		trk.add_child(speed_btn)
 		rule_btn = _side("", _step_rule, "choice")
 		rule_btn.name = "Rule"
 		trk.add_child(rule_btn)
@@ -507,11 +503,6 @@ class Menu extends Base:
 	func _pick_card(i: int) -> void:
 		_set_track(int(groups()[_group_of(int(g.prefs.track))].tracks[i]))
 
-	func _step_speed() -> void:
-		g.prefs.speed = (int(g.prefs.speed) + 1) % 3
-		g.save_prefs()
-		_refresh_picks()
-
 	func _step_rule() -> void:
 		g.prefs.rule = "ko" if str(g.prefs.rule) != "ko" else "race"
 		g.save_prefs()
@@ -569,20 +560,14 @@ class Menu extends Base:
 			cards.append({"track": int(x), "name": kit.tr(str(tr_.name)), "bits": ([[g.time_text(best), GOLD]] if best > 0.0 else []) if practice else ([[kit.tr("A to B"), S.SKY]] if Tracks.one_way(int(x)) else []),
 				"medal": int(g.prefs.medals.get(str(tr_.id), 0)) if practice else 0, "lock": g._demo_locked(int(x))})
 		course_cards.show_races(cards, group.tracks.find(ti))
-		speed_btn.visible = not practice      # one speed for everybody there, or lap times could not be compared
 		rule_btn.visible = not practice
 		medal_info.visible = practice
 		if practice:
 			medal_info.times = [g.time_text(Tracks.medal_time(ti, 1)), g.time_text(Tracks.medal_time(ti, 2)), g.time_text(Tracks.medal_time(ti, 3))]
 			medal_info.have = int(g.prefs.medals.get(str(Tracks.TRACKS[ti].id), 0))
 			medal_info.queue_redraw()
-		rule_btn.say((kit.tr("Knockout") if str(g.prefs.rule) == "ko" else (kit.tr("A to B") if Tracks.one_way(ti) else kit.tr("Laps"))).to_upper(), "", "flag")
-		speed_btn.say(kit.tr(str(g.SPEED_NAMES[int(g.prefs.speed)])).to_upper(), "", "speed")
-		speed_btn.fs_max = 200
-		rule_btn.fs_max = 200
-		var same: int = mini(speed_btn.fits(), rule_btn.fits())      # two words in a row: one size
-		speed_btn.fs_max = same
-		rule_btn.fs_max = same
+		# the race speed lives in Options: this slide asks for the course; the button beside START only turns laps into a knockout
+		rule_btn.say((kit.tr("Knockout") if str(g.prefs.rule) == "ko" else (kit.tr("A to B") if Tracks.one_way(ti) else kit.tr("%d laps") % int(Tracks.TRACKS[ti].laps))).to_upper(), "", "flag")
 
 	# ---------- the Garage ----------
 
@@ -775,7 +760,7 @@ class Menu extends Base:
 		var set_ = get_node_or_null("/root/Settings")
 		var still: bool = set_ != null and "reduce_motion" in set_ and set_.reduce_motion
 		S.tint_stage(stage, sk, still)
-		for part in [hero, regatta, cup_cards, course_cards, ride_btn, duo_btn, speed_btn, rule_btn, title_lbl, racks.garage.plates, racks.shop.plates] + racks.garage.kinds + racks.shop.kinds:
+		for part in [hero, regatta, cup_cards, course_cards, ride_btn, duo_btn, rule_btn, title_lbl, racks.garage.plates, racks.shop.plates] + racks.garage.kinds + racks.shop.kinds:
 			part.skull = sk
 			part.queue_redraw()
 		for id in heads:
@@ -803,7 +788,7 @@ class Menu extends Base:
 			h.position = Vector2(0, 8)
 			h.size = Vector2(s.x, HEAD)
 			h.place()
-			while id == "track" and wide and h.big > 0.45 and h.end_x() > s.x - 36.0 - 196.0 - 330.0:      # the region stands beside it
+			while id == "track" and wide and h.big > (0.6 if s.y < 600.0 else 0.72) and h.end_x() > s.x - 36.0 - 196.0 - 330.0:      # the region stands beside it
 				h.big -= 0.03
 				h.place()
 		var m := 36.0 if wide else 20.0
@@ -855,18 +840,14 @@ class Menu extends Base:
 			arrows[i].position = Vector2(rx if i == 0 else rx + rw - 98.0, ry)
 		var opts: float = foot if wide else foot - 118.0
 		st = starts["track"]
-		if wide and s.y < 600.0:      # large text: the two choices need the width more than START does
-			gow = minf(gow, s.x * 0.36)
 		st.size = Vector2(gow, goh)
 		st.position = Vector2(s.x - gow - m if wide else (s.x - gow) / 2.0, foot)
-		var ow := (s.x - gow - m * 3.0 - 16.0) / 2.0 if wide else (s.x - m * 2.0 - 12.0) / 2.0
+		var ow := minf(s.x - gow - m * 3.0, 400.0) if wide else s.x - m * 2.0
 		var oh := goh if wide else 100.0
-		speed_btn.position = Vector2(m, opts)
-		speed_btn.size = Vector2(ow, oh)
-		rule_btn.position = Vector2(m + ow + (16.0 if wide else 12.0), opts)
+		rule_btn.position = Vector2(m, opts)
 		rule_btn.size = Vector2(ow, oh)
 		medal_info.position = Vector2(m, opts)
-		medal_info.size = Vector2(ow * 2.0 + 12.0, oh)
+		medal_info.size = Vector2(s.x - gow - m * 3.0 if wide else ow, oh)
 		var cy := top + 6.0 if wide else ry + 112.0
 		course_cards.position = Vector2(m, cy)
 		course_cards.size = Vector2(s.x - m * 2.0, opts - cy - 24.0)
