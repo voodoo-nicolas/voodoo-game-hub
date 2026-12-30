@@ -7363,6 +7363,52 @@
    "processed_by": "left 434 px of the 1672x941 art, scaled to 720x1560 JPEG (Claude Code)"
   },
   {
+   "file": "games/sniper_hold/landing_bg.jpg",
+   "what": "The Hunt Landing picture (owner's painting: a hunter, a red stag, the name lettered in; the same picture the hub tile and preview are cut from)",
+   "source": "owner's folder D:/dev/Minigame Art/The Hunt.png",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-29",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied",
+   "processed_by": "re-saved whole as JPEG q88, 1536x1024, not cropped (Claude Code)"
+  },
+  {
+   "file": "games/sniper_hold/beasts/",
+   "what": "The Hunt: 62 animals with fur colours, bones, joints and the places of their organs, and the organs' shapes",
+   "source": "sculpted by code: tools/hunt_species.py, tools/hunt_beasts.py, tools/hunt_beasts.gd",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-29",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sniper_hold/art/leaves.webp",
+   "what": "The Hunt plants: one grey picture with a fir branch, a spray of leaves, a frond and bark (the same as Red Mist's and Throttle's)",
+   "source": "Ultimate Stylized Nature (owner's copy D:/dev/3d/quaternius/ultimatestylizednature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_ultimatestylizednature_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatestylizednature.html",
+   "date": "2026-12-29",
+   "processed_by": "tools/throttle_leaves.py"
+  },
+  {
+   "file": "games/sniper_hold/art/",
+   "what": "The Hunt surfaces: ground and clouds, painted by code (the same as Red Mist's)",
+   "source": "painted by code: tools/red_mist_art.py, tools/throttle_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-29",
+   "processed_by": "Claude Code"
+  },
+  {
    "file": "games/sniper_hold/landing.jpg",
    "what": "The Hunt (sniper_hold) Landing picture: the game's own dusk valley, drawn in code (sniper_hold_scenery.gd) and captured from the game",
    "source": "rendered from the game's own code, 2026-11-22",

@@ -1,0 +1,766 @@
+extends Node3D
+
+## The Hunt: the 3D view of a hunt. Everything stands where the rules (sniper_hold_engine.gd) and the land say it does;
+## nothing here decides anything. build() lists its work, build_step() does one piece (so a bar can move), sync() follows
+## the hunt, film_*() plays the see-through film after a hit.
+
+const E = preload("res://scripts/games/sniper_hold/sniper_hold_engine.gd")
+const Data = preload("res://scripts/games/sniper_hold/sniper_hold_data.gd")
+const Land = preload("res://scripts/games/sniper_hold/sniper_hold_land.gd")
+const Look = preload("res://scripts/games/sniper_hold/sniper_hold_look.gd")
+const Plants = preload("res://scripts/games/sniper_hold/sniper_hold_plants.gd")
+const Beast = preload("res://scripts/games/sniper_hold/sniper_hold_beast.gd")
+const Rig = preload("res://scripts/games/sniper_hold/sniper_hold_rig.gd")
+const Rifle = preload("res://scripts/games/sniper_hold/sniper_hold_rifle.gd")
+
+const FOV := 52.0
+const SPAN := 25                  # land squares a side of a piece (100 m)
+const PARTS := 6
+const TILE := 10.0                # grass comes in squares of this size
+const REACH := [30.0, 42.0, 58.0] # how far the grass goes, by quality
+
+var engine: E
+var look: Dictionary
+var skin := "classic"
+var quality := 1
+var cam := Camera3D.new()
+var env: Environment
+var sun: DirectionalLight3D
+var stage := Node3D.new()         # what a new hunt throws away
+var plants := Node3D.new()
+var beasts: Dictionary = {}       # uid -> Beast
+var blobs: Dictionary = {}
+var hands := Node3D.new()
+var gun := MeshInstance3D.new()
+var prints: MultiMeshInstance3D
+var print_mat: ShaderMaterial
+var sway_t := 0.0
+var _gun_id := ""
+var _jobs: Array = []
+var _count := 0
+var _tiles: Dictionary = {}
+var _free: Array = []
+var _tuft: ArrayMesh
+var _frame := 0
+var _puffs: Array = []
+var _recoil := 0.0
+var _leaf_mat: ShaderMaterial
+var _snow: GPUParticles3D
+
+# the film
+var film := {}                    # {} = none, else what is being shown
+var _room: MeshInstance3D
+var _trace: MeshInstance3D
+var _slug: MeshInstance3D
+
+static func is_weak() -> bool:
+	var gpu := RenderingServer.get_video_adapter_name()
+	return "Intel" in gpu and ("UHD" in gpu or "HD Graphics" in gpu)
+
+static func best_quality() -> int:
+	if is_weak() or OS.has_feature("web"):
+		return 0
+	return 1 if OS.has_feature("mobile") or OS.has_feature("pc_low") else 2
+
+## How finely the picture is drawn: weak chips get a third of a million dots, stretched to fit.
+static func fine(px: Vector2, q: int) -> float:
+	return clampf(sqrt([330000.0, 950000.0, 2600000.0][q] / maxf(px.x * px.y, 1.0)), 0.4, 1.0)
+
+func _init() -> void:
+	add_child(cam)
+	cam.fov = FOV
+	cam.near = 0.05
+	cam.far = 4200.0
+	cam.add_child(hands)
+	hands.add_child(gun)
+	gun.material_override = Rifle.material()
+	gun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(stage)
+
+func build(e: E, p_skin: String, p_quality: int) -> void:
+	engine = e
+	skin = p_skin
+	quality = p_quality
+	look = Look.of(Data.REGIONS[e.region].land, skin, e.seed_used)
+	film = {}
+	for c in stage.get_children():
+		c.queue_free()
+	beasts.clear()
+	blobs.clear()
+	_tiles.clear()
+	_free.clear()
+	_puffs.clear()
+	plants = Node3D.new()
+	stage.add_child(plants)
+	_jobs = [_make_light, _make_sky, _make_far, _make_water]
+	for k in PARTS:
+		_jobs.append(_make_land.bind(k))
+	_jobs.append(_make_rocks)
+	for k in 4:
+		_jobs.append(_make_trees.bind(k))
+	_jobs.append(_make_bushes)
+	_jobs.append(_make_prints)
+	var ids := {}
+	for a in e.animals:
+		ids[a.id] = true
+	for id in ids:
+		_jobs.append(Beast.meshes.bind(id))
+	for i in ceili(e.animals.size() / 6.0):
+		_jobs.append(_make_beasts.bind(i * 6))
+	_jobs.append(_make_film)
+	_count = _jobs.size()
+
+## One piece of the work; false when all is done.
+func build_step() -> bool:
+	if _jobs.is_empty():
+		return false
+	(_jobs.pop_front() as Callable).call()
+	return not _jobs.is_empty()
+
+func progress() -> float:
+	return 1.0 - _jobs.size() / float(maxi(_count, 1))
+
+func _mesh(m: Mesh, mat: Material, at: Transform3D = Transform3D.IDENTITY, shadow: bool = false, under: Node = null) -> MeshInstance3D:
+	var i := MeshInstance3D.new()
+	i.mesh = m
+	i.material_override = mat
+	i.transform = at
+	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	(under if under != null else stage).add_child(i)
+	return i
+
+# ------------------------------------------------ light, sky, land
+
+func _make_light() -> void:
+	env = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(look.fog[0])
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(look.amb[0])
+	env.ambient_light_energy = look.amb[1]
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 1.7
+	env.fog_enabled = true
+	env.fog_light_color = Color(look.fog[0])
+	env.fog_density = look.fog[1]
+	env.fog_sky_affect = 0.0
+	if quality > 0:
+		env.glow_enabled = true
+		env.glow_intensity = 0.6 if not look.neon else 1.0
+		env.glow_bloom = 0.0 if not look.neon else 0.08
+		env.glow_hdr_threshold = 1.0
+	if quality > 1:
+		env.ssao_enabled = true
+		env.ssao_radius = 1.2
+		env.ssao_intensity = 1.4
+	cam.environment = env
+	sun = DirectionalLight3D.new()
+	sun.light_color = Color(look.sun[0])
+	sun.light_energy = look.sun[1]
+	sun.look_at_from_position(Look.sun_dir(look), Vector3.ZERO, Vector3.UP)
+	sun.shadow_enabled = quality > 1
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 110.0
+	sun.shadow_bias = 0.06
+	sun.shadow_normal_bias = 1.4
+	stage.add_child(sun)
+	var fill := DirectionalLight3D.new()            # the sky from the other side: no black backs
+	fill.light_color = Color(look.amb[0])
+	fill.light_energy = 0.28
+	fill.light_specular = 0.0
+	var d := Look.sun_dir(look)
+	fill.look_at_from_position(Vector3(-d.x, 0.6, -d.z), Vector3.ZERO, Vector3.UP)
+	stage.add_child(fill)
+
+func _make_sky() -> void:
+	var dome := SphereMesh.new()
+	dome.radius = 3600.0
+	dome.height = 7200.0
+	dome.radial_segments = 32
+	dome.rings = 16
+	var m := Look.mat(Look.SKY, {"high": Color(look.sky[0]), "mid": Color(look.sky[1]), "low": Color(look.sky[2]), "haze": Color(look.fog[0]), "sun_col": Color(look.sun[0]),
+		"sun_dir": Look.sun_dir(look), "cloudy": look.cloud, "stars": 1.0 if look.neon else 0.0, "clouds": Look.art("clouds")})
+	m.render_priority = -100
+	var s := _mesh(dome, m)
+	s.name = "Sky"
+	s.extra_cull_margin = 6000.0
+
+## A ring of mountains behind the edge of the map.
+func _make_far() -> void:
+	var tall: float = look.far[0]
+	var jag: float = look.far[4]
+	var n := FastNoiseLite.new()
+	n.seed = engine.region * 31 + 5
+	n.frequency = 1.0
+	n.fractal_octaves = 5 if jag > 0.4 else 3
+	n.fractal_gain = 0.42 + 0.10 * minf(jag, 1.4)
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	var rows := 9
+	var cols := 180
+	var v := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for j in rows:
+		var u := j / float(rows - 1)
+		var r := lerpf(760.0, 2300.0, u)
+		for i in cols + 1:
+			var a := TAU * i / cols
+			var c := Vector3(sin(a), 0, cos(a))
+			var h := n.get_noise_3d(c.x * 2.6 + u * 1.3, c.z * 2.6, u * 2.2) * 0.5 + 0.5
+			if engine.land.name == "outback":                # flat-topped mesas
+				h = smoothstep(0.46, 0.54, h) * 0.75 + 0.08
+			elif engine.land.name == "savanna":              # one lone snowy mountain
+				var off := absf(wrapf(a - 2.2, -PI, PI))
+				h = maxf(h * 0.24, smoothstep(0.42, 0.05, off) * (0.92 + 0.06 * h)) * (1.0 if off > 0.5 else 1.05)
+			h = pow(clampf(h, 0.0, 1.0), 1.4)
+			var y := tall * h * smoothstep(0.0, 0.55, u) * (1.0 - 0.35 * smoothstep(0.8, 1.0, u)) * (r / 1500.0) - 12.0 * (1.0 - u)
+			v.append(c * r + Vector3(0, y, 0))
+	for j in rows - 1:
+		for i in cols:
+			var k := j * (cols + 1) + i
+			idx.append_array([k, k + 1, k + cols + 1, k + 1, k + cols + 2, k + cols + 1])
+	var nn := PackedVector3Array()
+	nn.resize(v.size())
+	for t in range(0, idx.size(), 3):
+		var f := (v[idx[t + 1]] - v[idx[t]]).cross(v[idx[t + 2]] - v[idx[t]])
+		if f.y < 0.0:
+			f = -f
+		for e in 3:
+			nn[idx[t + e]] += f
+	for i in nn.size():
+		nn[i] = nn[i].normalized()
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = nn
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var g := Color(look.g[0]).lerp(Color(look.trees[0][2]), 0.6)
+	_mesh(m, Look.mat(Look.HILL, {"detail": Look.art("ground"), "lit": Color(look.far[1]), "shade": Color(look.far[2]), "haze": Color(look.fog[0]).lerp(Color(look.sky[2]), 0.4),
+		"wood": g, "snow_from": look.far[3], "tall": tall, "light": Look.sun_dir(look)})).name = "Far"
+
+func _make_water() -> void:
+	var p := PlaneMesh.new()
+	p.size = Vector2(Land.HALF * 2.0, Land.HALF * 2.0)
+	_mesh(p, Look.mat(Look.WATER, {"detail": Look.art("ground"), "deep": Color(look.water[0]), "shallow": Color(look.water[1]), "sky_col": Color(look.sky[1]), "sky_low": Color(look.sky[2]),
+		"sun_col": Color(look.sun[0]), "sun_dir": Look.sun_dir(look)})).name = "Water"
+
+func _make_land(row: int) -> void:
+	var l := engine.land
+	var N := Land.N
+	for col in PARTS:
+		var v := PackedVector3Array()
+		var n := PackedVector3Array()
+		var c := PackedColorArray()
+		var idx := PackedInt32Array()
+		for j in SPAN + 1:
+			for i in SPAN + 1:
+				var a := col * SPAN + i
+				var b := row * SPAN + j
+				var k := b * N + a
+				var x := a * Land.CELL - Land.HALF
+				var z := b * Land.CELL - Land.HALF
+				v.append(Vector3(x, l.h[k], z))
+				var hx := l.h[b * N + maxi(a - 1, 0)] - l.h[b * N + mini(a + 1, N - 1)]
+				var hz := l.h[maxi(b - 1, 0) * N + a] - l.h[mini(b + 1, N - 1) * N + a]
+				n.append(Vector3(hx, Land.CELL * 2.0, hz).normalized())
+				c.append(Color(l.wood[k], smoothstep(4.0, 0.5, l.shore[k]), 0))
+		for j in SPAN:
+			for i in SPAN:
+				var k := j * (SPAN + 1) + i
+				idx.append_array([k, k + 1, k + SPAN + 1, k + 1, k + SPAN + 2, k + SPAN + 1])
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		arr[Mesh.ARRAY_NORMAL] = n
+		arr[Mesh.ARRAY_COLOR] = c
+		arr[Mesh.ARRAY_INDEX] = idx
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		if not stage.has_meta("ground"):
+			stage.set_meta("ground", null)
+		if row == 0 and col == 0:
+			stage.set_meta("ground", Look.mat(Look.GROUND, {"detail": Look.art("ground"), "g1": Color(look.g[0]), "g2": Color(look.g[1]), "leaf_floor": Color(look.floor), "dirt": Color(look.dirt),
+				"rock1": Color(look.rock[0]), "rock2": Color(look.rock[1]), "snow_from": look.snow_from, "glow": 1.0 if look.neon else 0.0}))
+		_mesh(m, stage.get_meta("ground"))
+
+# ------------------------------------------------ what grows
+
+func _plant(q: Array, seed_: int, full: float) -> ArrayMesh:
+	match q[0]:
+		"fir":
+			return Plants.fir(seed_, q[1], q[4], Color(q[2]), Color(q[3]), full, 0.55 if engine.land.name == "taiga" and not look.neon else 0.0)
+		"palm":
+			return Plants.palm(seed_, q[1], Color(q[2]), Color(q[3]), full)
+		"giant":
+			return Plants.giant(seed_, q[1], Color(q[2]), Color(q[3]), full)
+		"acacia":
+			return Plants.acacia(seed_, q[1], Color(q[2]), Color(q[3]), full)
+		"tree":
+			return Plants.tree(seed_, q[1], Color(q[2]), Color(q[3]), full, q[1] > 8.5)
+		"fern":
+			return Plants.fern(seed_, q[1], Color(q[2]), full)
+		"broad":
+			return Plants.broad(seed_, q[1], Color(q[2]), full)
+		"grass":
+			return Plants.grass(seed_, q[1], 1.1, int(26 * full), Color(q[2]))
+	return Plants.bush(seed_, q[1], Color(q[2]), full)
+
+func leaf_mat() -> ShaderMaterial:
+	if _leaf_mat == null:
+		_leaf_mat = Plants.material(0.0)
+	return _leaf_mat
+
+## Many of one thing, cut into squares of the map so that what is behind you is not drawn. near / far = from .. to metres.
+func _many(list: Array, near_mesh: Mesh, far_mesh: Mesh, turn_at: float, end: float, mat: Material, shadow: bool, sink: float = 0.0) -> void:
+	var cut := {}
+	for t in list:
+		var k := Vector2i(int(floor(t.p.x / 75.0)), int(floor(t.p.z / 75.0)))
+		if not cut.has(k):
+			cut[k] = []
+		cut[k].append(t)
+	for k in cut:
+		var mid := Vector3((k.x + 0.5) * 75.0, 0, (k.y + 0.5) * 75.0)
+		mid.y = engine.land.height(mid.x, mid.z)
+		for lev in 2:
+			var mesh := near_mesh if lev == 0 else far_mesh
+			if mesh == null:
+				continue
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mesh
+			mm.instance_count = cut[k].size()
+			for i in cut[k].size():
+				var t: Dictionary = cut[k][i]
+				mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, t.a).scaled(Vector3.ONE * t.s), t.p - mid - Vector3(0, sink * t.s, 0)))
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm
+			mi.material_override = mat
+			mi.position = mid
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow and lev == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if lev == 0:
+				mi.visibility_range_end = turn_at + 38.0 if far_mesh != null else end + 38.0
+			else:
+				mi.visibility_range_begin = turn_at + 38.0
+				mi.visibility_range_end = end + 38.0
+			plants.add_child(mi)
+
+func _make_trees(kind: int) -> void:
+	var q: Array = look.trees[kind]
+	var list := engine.land.trees.filter(func(t): return t.k == kind)
+	_many(list, _plant(q, 11 + kind * 7, [0.55, 0.8, 1.0][quality]), _plant(q, 11 + kind * 7, 0.15 if quality < 2 else 0.3), [22.0, 45.0, 75.0][quality], 900.0, leaf_mat(), quality > 1)
+
+func _make_bushes() -> void:
+	for k in 3:
+		var q: Array = look.bushes[k]
+		var list := engine.land.bushes.filter(func(t): return t.k == k)
+		_many(list, _plant(q, 5 + k * 3, [0.6, 0.85, 1.0][quality]), null, 0.0, [110.0, 170.0, 260.0][quality], leaf_mat(), quality > 1)
+
+func _make_rocks() -> void:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 1.0
+	m.metallic_specular = 0.1
+	for k in 3:
+		var mesh := Plants.rock(40 + k, 1.7, Color(look.rock[0]), Color(look.rock[1]), 0.7, 1 if quality < 2 else 2)
+		_many(engine.land.rocks.filter(func(t): return t.k == k), mesh, null, 0.0, 400.0, m, quality > 1, 0.15)
+
+func _tile(k: Vector2i) -> MultiMeshInstance3D:
+	if _tuft == null or _tuft.get_meta("land", "") != engine.land.name + skin:
+		var g: Array = look.grass
+		_tuft = Plants.grass(3, g[0], g[1], [8, 10, 13][quality], Color(g[3]), Color(g[4]) if g[4] != null else null)
+		_tuft.set_meta("land", engine.land.name + skin)
+	var mi: MultiMeshInstance3D
+	if _free.is_empty():
+		mi = MultiMeshInstance3D.new()
+		mi.multimesh = MultiMesh.new()
+		mi.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		mi.material_override = leaf_mat()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		plants.add_child(mi)
+	else:
+		mi = _free.pop_back()
+		mi.visible = true
+	var l := engine.land
+	var r := RandomNumberGenerator.new()
+	r.seed = k.x * 7919 + k.y * 104729
+	var at := Vector3((k.x + 0.5) * TILE, 0, (k.y + 0.5) * TILE)
+	at.y = l.height(at.x, at.z)
+	var list: Array[Transform3D] = []
+	for i in int([44, 70, 105][quality] * float(look.tufts)):
+		var x := at.x + r.randf_range(-0.5, 0.5) * TILE
+		var z := at.z + r.randf_range(-0.5, 0.5) * TILE
+		var a := r.randf() * TAU
+		var s := r.randf_range(0.65, 1.25)
+		var w := l.forest(x, z)
+		if r.randf() < w * 0.75 or l.water_edge(x, z) < 0.6 or absf(x) > Land.HALF or absf(z) > Land.HALF or l.steep(x, z) > 0.2:
+			continue
+		list.append(Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * s), Vector3(x, l.height(x, z), z) - at))
+	var mm := mi.multimesh
+	mm.instance_count = 0
+	mm.mesh = _tuft
+	mm.instance_count = list.size()
+	for i in list.size():
+		mm.set_instance_transform(i, list[i])
+	mi.position = at
+	return mi
+
+func _grass(budget: int) -> void:
+	var want := {}
+	var reach: float = REACH[quality]
+	var p := engine.pos
+	var n := int(reach / TILE) + 1
+	var c := Vector2i(int(floor(p.x / TILE)), int(floor(p.z / TILE)))
+	for j in range(-n, n + 1):
+		for i in range(-n, n + 1):
+			var k := c + Vector2i(i, j)
+			var d := Vector2((k.x + 0.5) * TILE - p.x, (k.y + 0.5) * TILE - p.z).length()
+			if d < reach:
+				want[k] = d
+	if engine.scoped:                       # through the glass the grass stands at the far end too
+		var f := engine.facing(engine.yaw, engine.pitch)
+		var at := _ground_along(engine.eye(), f)
+		if at != Vector3.ZERO:
+			var q := Vector2i(int(floor(at.x / TILE)), int(floor(at.z / TILE)))
+			for j in range(-1, 2):
+				for i in range(-1, 2):
+					want[q + Vector2i(i, j)] = 5.0 + absf(i) + absf(j)
+	for k in _tiles.keys():
+		if not want.has(k):
+			_tiles[k].visible = false
+			_free.append(_tiles[k])
+			_tiles.erase(k)
+	var miss: Array = want.keys().filter(func(k): return not _tiles.has(k))
+	if miss.is_empty():
+		return
+	miss.sort_custom(func(a, b): return want[a] < want[b])
+	for i in mini(budget, miss.size()):
+		_tiles[miss[i]] = _tile(miss[i])
+
+func _ground_along(from: Vector3, f: Vector3) -> Vector3:
+	var d := 12.0
+	while d < 420.0:
+		var p := from + f * d
+		if absf(p.x) > Land.HALF or absf(p.z) > Land.HALF:
+			return Vector3.ZERO
+		if p.y < engine.land.height(p.x, p.z) + 0.6:
+			return p
+		d += maxf(3.0, d * 0.05)
+	return Vector3.ZERO
+
+func _make_prints() -> void:
+	var q := PlaneMesh.new()
+	q.size = Vector2(1, 1)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = q
+	mm.instance_count = engine.tracks.size()
+	for i in engine.tracks.size():
+		var t: Dictionary = engine.tracks[i]
+		var info: Dictionary = Rig.all()[t.id]
+		var size := clampf(0.10 + 0.10 * float(info.h), 0.10, 0.42)
+		var up := engine.land.normal(t.p.x, t.p.z)
+		var f := Vector3(cos(t.yaw), 0, -sin(t.yaw))
+		var r := f.cross(up).normalized()
+		f = up.cross(r).normalized()
+		mm.set_instance_transform(i, Transform3D(Basis(r * size, up * size, -f * size), t.p + up * 0.035))
+		mm.set_instance_custom_data(i, Color(t.age, 1.0 if info.paw > 0.0 else 0.0, 0, 0))
+	print_mat = Look.mat(Look.PRINT, {"glow": 0.0})
+	prints = MultiMeshInstance3D.new()
+	prints.multimesh = mm
+	prints.material_override = print_mat
+	prints.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stage.add_child(prints)
+
+func _make_beasts(from: int) -> void:
+	for i in range(from, mini(from + 6, engine.animals.size())):
+		var a: Dictionary = engine.animals[i]
+		var b := Beast.new()
+		b.setup(a.id, a.rig)
+		b.hide_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if quality > 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		stage.add_child(b)
+		beasts[a.uid] = b
+		if quality < 2:
+			var q := PlaneMesh.new()
+			q.size = Vector2(1, 1)
+			blobs[a.uid] = _mesh(q, Look.mat(Look.BLOB))
+
+# ------------------------------------------------ every frame
+
+func gun_in_hand(id: String) -> void:
+	if _gun_id != id:
+		_gun_id = id
+		gun.mesh = Rifle.mesh(Data.find(Data.RIFLES, id))
+
+func recoil() -> void:
+	_recoil = 1.0
+
+func sync(dt: float) -> void:
+	_frame += 1
+	var e := engine
+	if film.is_empty():
+		cam.position = e.eye() + Vector3(0, 0.02 * sin(e.walked * 3.6) * minf(e.vel.length() / 3.0, 1.0), 0)
+		var f := e.aim()
+		cam.look_at(cam.position + f, Vector3.UP)
+		var z := e.zoom if e.scoped else 1.0
+		cam.fov = lerpf(cam.fov, rad_to_deg(2.0 * atan(tan(deg_to_rad(FOV * 0.5)) / z)), 1.0 - exp(-dt * 16.0))
+	_recoil = move_toward(_recoil, 0.0, dt * 3.0)
+	gun_in_hand(e.rifle.id)
+	hands.visible = not e.scoped and film.is_empty()
+	if hands.visible:
+		sway_t += dt * (1.0 + e.vel.length() * 1.6)
+		var k := minf(e.vel.length() / 3.0, 1.6)
+		var low := clampf(e.bolt / maxf(e.rifle.bolt, 0.1), 0.0, 1.0)
+		hands.position = Vector3(0.155 + sin(sway_t * 1.8) * 0.005 * k, -0.165 - absf(cos(sway_t * 1.8)) * 0.010 * k - 0.05 * sin(low * PI), -0.42 + _recoil * 0.09)
+		hands.rotation = Vector3(0.045 + _recoil * 0.16 - 0.30 * sin(low * PI) + (0.22 if e.run and k > 1.0 else 0.0), 0.10 + (0.5 if e.run and k > 1.0 else 0.0), 0.05 * sin(low * PI) * 4.0)
+	print_mat.set_shader_parameter("glow", minf(0.25 * int(e.gear.get("tracker", 0)), 0.75))
+	_grass(3 if _frame > 2 else 200)
+	for a in e.animals:
+		_beast(a)
+	_step_puffs(dt)
+
+func _beast(a: Dictionary) -> void:
+	var b: Beast = beasts.get(a.uid)
+	if b == null:
+		return
+	var p: Vector3 = a.pos
+	var d := cam.position.distance_to(p)
+	var c := p + Vector3(0, a.rig.h * 0.6, 0)
+	var seen: bool = d < 12.0 or (d < 360.0 and cam.is_position_in_frustum(c)) or (d < 60.0 and (c - cam.position).normalized().dot(-cam.global_basis.z) > 0.4)
+	if not seen and d < 360.0:                 # part of it may still look into the picture
+		var side: Vector3 = cam.global_basis.x * a.rig.long * 0.7
+		seen = cam.is_position_in_frustum(c + side) or cam.is_position_in_frustum(c - side)
+	b.visible = seen
+	if blobs.has(a.uid):
+		blobs[a.uid].visible = seen and d < 120.0
+	if not seen:
+		return
+	b.transform = engine.placed(a)
+	var every := 1 if d < 70.0 or (engine.scoped and d < 200.0) else (2 if d < 140.0 else 4)
+	if a.state != "dead" or a.rig.fall < 1.0 or not b.has_meta("lies"):
+		if (a.uid + _frame) % every == 0 or a.rig.fall > 0.0:
+			a.rig.pose()
+			b.sync()
+			if a.rig.fall >= 1.0:
+				b.set_meta("lies", true)
+	if blobs.has(a.uid) and blobs[a.uid].visible:
+		var up := engine.land.normal(p.x, p.z)
+		var f := Vector3(cos(a.yaw), 0, -sin(a.yaw))
+		var r := f.cross(up).normalized()
+		f = up.cross(r).normalized()
+		blobs[a.uid].transform = Transform3D(Basis(f * a.rig.long * 1.05, up, r * maxf(a.rig.half * 4.2, 0.2)), p + up * 0.04)
+
+## A puff of earth, splinters or water where a shot went by.
+func puff(p: Vector3, what: String) -> void:
+	var n := 9 if quality > 0 else 6
+	var col := Color(look.dirt)
+	if p.y < 0.1 and what == "ground" and engine.land.height(p.x, p.z) < 0.0:
+		p.y = 0.05
+		col = Color("dceaf2")
+	elif what == "wood":
+		col = Color("c8a878")
+	for i in n:
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(col.lightened(randf() * 0.25), 0.8)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.billboard_keep_scale = true
+		m.albedo_texture = _soft()
+		var mi := _mesh(q, m, Transform3D(Basis.from_scale(Vector3.ONE * 0.12), p))
+		_puffs.append({"n": mi, "m": m, "v": Vector3(randf_range(-0.9, 0.9), randf_range(0.8, 3.0), randf_range(-0.9, 0.9)), "t": 0.0, "r": randf_range(0.25, 0.7)})
+
+static var _soft_tex: GradientTexture2D
+static func _soft() -> Texture2D:
+	if _soft_tex == null:
+		_soft_tex = GradientTexture2D.new()
+		_soft_tex.fill = GradientTexture2D.FILL_RADIAL
+		_soft_tex.fill_from = Vector2(0.5, 0.5)
+		_soft_tex.fill_to = Vector2(0.5, 0.0)
+		var g := Gradient.new()
+		g.set_color(0, Color.WHITE)
+		g.set_color(1, Color(1, 1, 1, 0))
+		_soft_tex.gradient = g
+		_soft_tex.width = 64
+		_soft_tex.height = 64
+	return _soft_tex
+
+func _step_puffs(dt: float) -> void:
+	for p in _puffs.duplicate():
+		p.t += dt
+		if p.t > 0.9:
+			p.n.queue_free()
+			_puffs.erase(p)
+			continue
+		p.v.y -= 5.0 * dt
+		p.v *= 1.0 - 1.8 * dt
+		p.n.position += p.v * dt
+		p.n.scale = Vector3.ONE * lerpf(0.10, p.r, sqrt(p.t / 0.9))
+		p.m.albedo_color.a = 0.75 * (1.0 - p.t / 0.9)
+
+# ------------------------------------------------ the film of a hit
+
+const FLY := 0.75                 # seconds behind the bullet
+const GLASS := 0.45               # until the hide is glass
+const THROUGH := 0.9              # the bullet's way through the body
+
+func _make_film() -> void:
+	var s := SphereMesh.new()
+	s.radius = 1.0
+	s.height = 2.0
+	s.radial_segments = 24
+	s.rings = 12
+	var rm := Look.mat(Look.ROOM, {"dark": 0.0})
+	rm.render_priority = -20
+	_room = _mesh(s, rm)
+	_room.visible = false
+	_room.extra_cull_margin = 200.0
+	var tm := Look.mat(Look.TRACE, {})
+	tm.render_priority = 20
+	_trace = _mesh(QuadMesh.new(), tm)
+	_trace.visible = false
+	_trace.extra_cull_margin = 50.0
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color("c98a4a")
+	m.metallic = 0.7
+	m.roughness = 0.3
+	m.emission_enabled = true
+	m.emission = Color("7a4a1c")
+	var cap := CapsuleMesh.new()
+	cap.radius = 0.5
+	cap.height = 2.6
+	cap.radial_segments = 12
+	cap.rings = 4
+	_slug = _mesh(cap, m)
+	_slug.visible = false
+
+## Starts the film for a hit event. The hunt must stand still until film_step() says it is over.
+func film_start(ev: Dictionary) -> void:
+	var a: Dictionary = ev.a
+	var b: Beast = beasts[a.uid]
+	a.rig.pose()
+	b.sync()
+	var at := engine.placed(a)
+	b.transform = at
+	b.visible = true
+	var hit: Dictionary = ev.b.hit
+	var enter: Vector3 = hit.enter
+	var way: Vector3 = hit.way
+	var lung: Vector3 = a.rig.organ_at("lung_r")
+	var mid := Vector3((a.rig.info.lo[0] + a.rig.info.hi[0]) * 0.5, a.rig.h * 0.62, 0)
+	mid = mid.lerp(Vector3(lung.x, lung.y, 0), 0.45)
+	# look from the side it was hit on, turned away from the bullet's own way so that its path shows
+	var side := -1.0 if hit.from.z < 0.0 else 1.0
+	var best := Vector3(0, 0.1, side)
+	var top := -INF
+	for ang in [-0.62, 0.62]:
+		var c := Vector3(sin(ang), 0.16, cos(ang) * side).normalized()
+		var s := 1.0 - absf(c.dot(way)) + (0.10 if ang > 0.0 else 0.0)
+		if s > top:
+			top = s
+			best = c
+	var fov := 30.0
+	var dist: float = maxf(a.rig.long * 0.66 / (tan(deg_to_rad(fov * 0.5)) * 1.7), a.rig.h * 0.95 / tan(deg_to_rad(fov * 0.5)) * 0.92)
+	var inside := 0.0
+	for o in hit.depth:
+		inside = maxf(inside, hit.depth[o])
+	film = {"t": 0.0, "a": a, "b": b, "ev": ev, "at": at, "mid": mid, "cam": best, "dist": dist, "fov": fov, "enter": enter, "way": way, "organ": hit.organ,
+		"fly": FLY if ev.b.d > 35.0 else 0.0, "path": ev.b.path, "len": a.rig.half * 2.6 + 0.5 * a.rig.h, "end": 0.0}
+	film.end = film.fly + GLASS + THROUGH + (2.6 if ev.kill or hit.organ != "muscle" else 1.7)
+	film.was_plants = plants.visible
+
+## Moves the film on. Returns {} when it is over, else {t: part "fly" / "glass" / "show", k: 0..1, spots: organ -> place in the picture 0..1, hit: ...}.
+func film_step(dt: float, skip: bool = false) -> Dictionary:
+	if film.is_empty():
+		return {}
+	film.t += dt
+	if skip and film.t > 0.25:
+		film_stop()
+		return {}
+	var t: float = film.t
+	var fly: float = film.fly
+	if t < fly:
+		_fly(t / fly)
+		return {"part": "fly", "k": t / fly, "spots": {}}
+	if t > film.end:
+		film_stop()
+		return {}
+	var b: Beast = film.b
+	var at: Transform3D = film.at
+	_slug.visible = false
+	t -= fly
+	var glass := smoothstep(0.0, GLASS, t)
+	var turn := (t - 1.2) * 0.05
+	var c: Vector3 = Basis(Vector3.UP, turn) * film.cam
+	var push := lerpf(1.10, 0.98, smoothstep(0.0, 2.5, t))
+	var mid: Vector3 = at * film.mid
+	var up := (at.basis * Vector3.UP).normalized()
+	cam.position = mid + at.basis * c * film.dist * push
+	cam.position.y = maxf(cam.position.y, engine.land.height(cam.position.x, cam.position.z) + 0.25)
+	cam.look_at(mid, Vector3.UP if absf(up.y) > 0.5 else up)
+	cam.fov = film.fov
+	b.set_xray(glass)
+	plants.visible = glass < 0.55
+	_room.visible = true
+	_room.position = mid
+	_room.scale = Vector3.ONE * film.dist * 1.6
+	_room.material_override.set_shader_parameter("dark", glass * 0.96)
+	stage.get_meta("ground").set_shader_parameter("dim", lerpf(1.0, 0.10, glass))
+	# the bullet's way through the body
+	var k := clampf((t - GLASS) / THROUGH, 0.0, 1.0)
+	_line(at * (film.enter - film.way * 0.55 * film.dist * 0.5), at * (film.enter + film.way * film.len), 0.020 * film.dist * 0.35)
+	_trace.visible = t > GLASS * 0.7
+	_trace.material_override.set_shader_parameter("to", k)
+	var hot := smoothstep(0.35, 0.6, k) * (0.75 + 0.45 * sin(t * 9.0) * exp(-maxf(t - 2.0, 0.0) * 0.4))
+	b.glow(film.organ, hot)
+	b.sync()
+	var spots := {}
+	for o in ["heart", "lung_r", "liver", "stomach", "guts", "kidney_r", "brain"]:
+		spots[Rig._organ(o)] = spot(at * b.rig.organ_at(o))
+	var sp: Array = b.rig.info.spine
+	spots["spine"] = spot(at * (b.rig.moved(0) * Rig.v3(sp[5])))
+	spots["muscle"] = spot(at * film.enter)
+	return {"part": "glass" if k < 0.5 else "show", "k": k, "glass": glass, "spots": spots, "left": film.end - film.t}
+
+func spot(p: Vector3) -> Vector2:
+	var v := cam.unproject_position(p)
+	var s := Vector2(cam.get_viewport().get_visible_rect().size)
+	return v / s
+
+func _fly(k: float) -> void:
+	var path: Array = film.path
+	var u := pow(k, 0.8) * (path.size() - 1)
+	var i := clampi(int(u), 0, path.size() - 2)
+	var p: Vector3 = (path[i] as Vector3).lerp(path[i + 1], u - i)
+	var d: Vector3 = ((path[i + 1] as Vector3) - path[i]).normalized()
+	var size := 0.035
+	_slug.visible = true
+	_slug.transform = Transform3D(Basis(Quaternion(Vector3.UP, d)).scaled(Vector3.ONE * size), p)
+	var back := lerpf(0.5, 0.9, k)
+	cam.position = p - d * back + Vector3(0, 0.10, 0) + d.cross(Vector3.UP).normalized() * 0.08
+	cam.position.y = maxf(cam.position.y, engine.land.height(cam.position.x, cam.position.z) + 0.1)
+	cam.look_at(p + d * 6.0, Vector3.UP)
+	cam.fov = lerpf(38.0, 52.0, sin(k * PI))
+
+## A bright strip from a to b that always shows its broad side.
+func _line(a: Vector3, b: Vector3, w: float) -> void:
+	var d := b - a
+	var side := d.cross(cam.position - a).normalized() * w
+	var up := side.cross(d).normalized()
+	_trace.transform = Transform3D(Basis(side * 2.0, -d, up), (a + b) * 0.5)
+
+func film_stop() -> void:
+	if film.is_empty():
+		return
+	var b: Beast = film.b
+	b.set_xray(0.0)
+	stage.get_meta("ground").set_shader_parameter("dim", 1.0)
+	_room.visible = false
+	_trace.visible = false
+	_slug.visible = false
+	plants.visible = true
+	film = {}
