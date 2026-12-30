@@ -180,7 +180,7 @@ func _make_light() -> void:
 	env.fog_light_color = Color(look.fog[0])
 	env.fog_density = look.fog[1]
 	env.fog_sky_affect = 0.0
-	env.fog_sun_scatter = 0.12 if not look.neon else 0.0
+	env.fog_sun_scatter = 0.12 if quality > 1 and not look.neon else 0.0      # dear on a weak chip
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.06
 	env.adjustment_saturation = 0.98
