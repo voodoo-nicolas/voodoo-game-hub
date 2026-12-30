@@ -1,5 +1,6 @@
 """Runs tools/look_aa.gd (pictures of Amazonia's arena) on a hidden desktop, without sound, on a throwaway user:// folder.
-    python tools/look_aa.py <name> [styles: 0,1,2,3] [views: aim,tall,rival,winner,above; bench = what each part costs] [--mobile | --web]
+    python tools/look_aa.py <name> [styles: 0,1,2,3] [views: aim,tall,rival,winner,above,
+    and only when named face,arms,splash,hit,head,stone,ground,flight; bench = what each part costs] [--mobile | --web]
 Pictures and one sheet go to D:/code/worktrees/_look_aa/<name>/."""
 import os
 import sys

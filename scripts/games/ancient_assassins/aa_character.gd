@@ -49,6 +49,10 @@ uniform vec4 outfit : source_color = vec4(0.8, 0.2, 0.2, 1.0);
 uniform vec4 skin : source_color = vec4(1.0);
 uniform float glow = 0.0;
 uniform vec4 flash : source_color = vec4(1.0, 1.0, 1.0, 0.0);
+// The arena's light (set_light, 2026-12-29): tone multiplies bare skin, outline = light along her edge.
+uniform vec3 tone = vec3(1.0);
+uniform vec4 edge_col : source_color = vec4(1.0);
+uniform float outline = 0.0;
 // Shop outfits (2026-11-25). rp = this vertex in the T-pose rest pose (CUSTOM0, set by
 // _rest_mesh()), so patterns and painted garments never swim while she moves.
 // Rest landmarks (metres): feet 0, knee 0.53, crotch 0.86, waist 1.0, chest 1.29,
@@ -90,6 +94,8 @@ uniform bool seams = false;
 uniform vec4 decal_col : source_color = vec4(1.0);
 // Tattoos (2026-11-27): 0 none, 1 tribal armbands, 2 rose (left thigh), 3 butterfly (lower back),
 // 4 sun (belly), 5 ankle vines, 6 tribal sleeve (left arm). Ink only shows on skin.
+// Under the war skirt: painted like the cloth, so a thigh that swings through it reads as skirt, not skin.
+uniform vec4 under_col : source_color = vec4(0.0);
 uniform float define = 0.85;   // body definition on bare skin (0 = the old look)
 uniform int tat = 0;
 uniform vec4 tat_col : source_color = vec4(0.03, 0.03, 0.05, 0.95);
@@ -188,7 +194,7 @@ void fragment() {
 	float lum = dot(c, vec3(0.3, 0.59, 0.11));
 	float shade = clamp(lum / 0.5, 0.45, 1.25);
 	vec3 fabric = pattern == 0 ? outfit.rgb * shade : pat(outfit.rgb) * mix(1.0, shade, 0.6);
-	vec3 col = mix(c * skin.rgb, fabric, cloth);
+	vec3 col = mix(c * skin.rgb * tone, fabric, cloth);
 	if (tat > 0) {
 		col = mix(col, tat_col.rgb * (0.5 + 0.5 * lum), tattoo(rp) * tat_col.a * (1.0 - cloth));
 	}
@@ -270,20 +276,29 @@ void fragment() {
 	// lit edges get a warm rim and the skin a soft oiled sheen, so muscles read.
 	vec3 nm = texture(normal_tex, UV).rgb;
 	float bare = 1.0 - cloth;
+	if (under_col.a > 0.0 && !arm && r.y > 0.79 && r.y < 0.965) {
+		col = under_col.rgb * mix(1.0, gshade, 0.5);
+		rough = 0.75;
+		bare = 0.0;
+	}
 	float tilt = length(nm.xy * 2.0 - 1.0);
 	float cav = smoothstep(0.08, 0.55, tilt);
-	col *= mix(1.0, 1.0 - 0.38 * cav, bare * define);
-	col = mix(col, col * vec3(1.06, 0.97, 0.92), bare * define * 0.5);
+	float face = smoothstep(1.47, 1.54, r.y);   // softer on her face: the same creases made it a grim mask
+	float def = define * (1.0 - 0.6 * face);
+	col *= mix(1.0, 1.0 - 0.38 * cav, bare * def);
+	col = mix(col, col * vec3(1.06, 0.97, 0.92), bare * def * 0.5);
 	ALBEDO = mix(col, flash.rgb, flash.a);
-	ROUGHNESS = mix(rough, rough * 0.85, bare * define);
-	RIM = max(rim, 0.35 * bare * define);
+	ROUGHNESS = mix(rough, rough * 0.85, bare * def);
+	RIM = max(rim, 0.35 * bare * def);
 	RIM_TINT = 0.7;
-	SPECULAR = mix(0.45, 0.52, bare * define);
+	SPECULAR = mix(0.45, 0.52, bare * def);
 	NORMAL_MAP = nm;
-	NORMAL_MAP_DEPTH = mix(1.0, 2.2, bare * define);
-	AO = mix(1.0, 1.0 - 0.5 * cav, bare * define);
+	NORMAL_MAP_DEPTH = mix(1.0, 2.2, bare * def);
+	AO = mix(1.0, 1.0 - 0.5 * cav, bare * def);
 	AO_LIGHT_AFFECT = 0.5;
-	EMISSION = fabric * cloth * glow + flash.rgb * flash.a * 0.6;
+	float round_ = pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 3.0);
+	float sky_side = 0.4 + 0.6 * clamp((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y * 0.5 + 0.5, 0.0, 1.0);
+	EMISSION = fabric * cloth * glow + flash.rgb * flash.a * 0.6 + edge_col.rgb * outline * round_ * sky_side * (0.25 + col);
 }
 """
 
@@ -294,6 +309,8 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap;
 uniform vec4 tint : source_color = vec4(0.2, 0.12, 0.08, 1.0);
 uniform float glow = 0.0;
+uniform vec4 edge_col : source_color = vec4(1.0);
+uniform float outline = 0.0;
 void fragment() {
 	vec4 t = texture(albedo_tex, UV);
 	float lum = dot(t.rgb, vec3(0.3, 0.59, 0.11));
@@ -303,7 +320,7 @@ void fragment() {
 	ROUGHNESS = 0.55;
 	SPECULAR = 0.6;
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
-	EMISSION = tint.rgb * glow;
+	EMISSION = tint.rgb * glow + edge_col.rgb * outline * pow(1.0 - abs(dot(normalize(NORMAL), VIEW)), 3.0) * (0.06 + 0.5 * tint.rgb);
 }
 """
 
@@ -360,6 +377,7 @@ var model: Node3D
 var skel: Skeleton3D
 var anim: AnimationPlayer
 var body_mat: ShaderMaterial
+var hair_mat: ShaderMaterial
 var weapon_holder: Node3D
 var cape_mat: ShaderMaterial
 var current := ""
@@ -420,12 +438,15 @@ func build(ch: Dictionary, skull: bool = false) -> void:
 		if m.name == "Superhero_Female":
 			m.mesh = _rest_mesh(m.mesh)
 			m.material_override = body_mat
+		elif m.name == "Eyebrows":
+			m.material_override = _mat(_hair_tint.darkened(0.35), 1.0)   # their own picture is pale grey: they shone blue
+			m.material_override.metallic_specular = 0.0
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	# Hair, skinned to the same skeleton.
 	var hair_path: String = HAIR.get(str(ch.get("hair3d", "long")), HAIR.long)
 	var extra := str(ch.get("hair_extra", ""))
 	var hair_scene: Node3D = (load(hair_path) as PackedScene).instantiate()
-	var hair_mat := ShaderMaterial.new()
+	hair_mat = ShaderMaterial.new()
 	hair_mat.shader = _hair_shader
 	var hair_tex := "T_Hair_2" if hair_path.contains("Long") or hair_path.contains("Buns") else "T_Hair_1"
 	hair_mat.set_shader_parameter("albedo_tex", load(DIR + hair_tex + "_BaseColor.png"))
@@ -504,6 +525,7 @@ func _dress(ch: Dictionary) -> void:
 	# Was 12 loose box strips (owner 2026-12-09: the skirts look bad): now one cloth with deep
 	# pleats that follows her hips, in her colours, with a gold hem.
 	_skirt(hips, 0.23, 0.65, c1, c1.darkened(0.3), Color("e8b84a"), 0.99, false, 14)
+	body_mat.set_shader_parameter("under_col", c1.darkened(0.12))
 	var belt := MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = 0.15
@@ -528,20 +550,15 @@ func _dress(ch: Dictionary) -> void:
 	var head := _attach("Head")
 	var band := MeshInstance3D.new()
 	var hb := TorusMesh.new()
-	hb.inner_radius = 0.099
-	hb.outer_radius = 0.109
-	hb.rings = 24
+	hb.inner_radius = 0.9
+	hb.outer_radius = 1.0
+	hb.rings = 28
+	hb.ring_segments = 6
 	band.mesh = hb
 	band.material_override = gold if bool(ch.get("circlet", false)) else _mat(c2, 0.5)
-	_place(head, band, "Head", Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3(0, 1.70, 0.005)))
+	_place(head, band, "Head", Transform3D(Basis(Vector3.RIGHT, -0.1) * Basis.from_scale(Vector3(0.0925, 0.16, 0.109)), Vector3(0, 1.682, -0.011)))   # on her head, was a hoop round it
 	var neck := _attach("spine_03")
-	var lace := MeshInstance3D.new()
-	var nm := TorusMesh.new()
-	nm.inner_radius = 0.075
-	nm.outer_radius = 0.083
-	lace.mesh = nm
-	lace.material_override = gold
-	_place(neck, lace, "spine_03", Transform3D(Basis(Vector3.RIGHT, 0.35), Vector3(0, 1.47, 0.02)))
+	_place(neck, _beads(c1, gold), "spine_03", Transform3D.IDENTITY)
 	# Cape.
 	if bool(ch.get("cape", false)):
 		var back := _attach("spine_03")
@@ -567,6 +584,55 @@ func _box(size: Vector3, m: Material) -> MeshInstance3D:
 	bm.size = size
 	mi.mesh = bm
 	mi.material_override = m
+	return mi
+
+## A string of beads that lies on her neck and collarbones (was a hoop in the air). NECK is measured on the
+## body in its rest pose: every 30 degrees from the front to the back, [distance from the neck's axis, height].
+const NECK := [[0.103, 1.408], [0.108, 1.422], [0.08, 1.466], [0.075, 1.5], [0.088, 1.506], [0.086, 1.506], [0.069, 1.506]]
+static var _bead_mesh: ArrayMesh   # surface 0 = gold, 1 = her colour; made once, reading a sphere back is slow
+func _beads(tint: Color, gold: Material) -> MeshInstance3D:
+	if _bead_mesh == null:
+		var bead := SphereMesh.new()
+		bead.radius = 1.0
+		bead.height = 2.0
+		bead.radial_segments = 7
+		bead.rings = 4
+		var src := bead.get_mesh_arrays()
+		var put: Array = [[], []]
+		var n := 44
+		for k in n:
+			var turn := TAU * k / n
+			var u := absf(wrapf(turn, -PI, PI)) / PI * 6.0
+			var i := mini(int(u), 5)
+			var q0: Array = NECK[i]
+			var q1: Array = NECK[i + 1]
+			var t := smoothstep(0.0, 1.0, u - i)
+			var r := lerpf(q0[0], q1[0], t)
+			var big := k % 4 == 0
+			(put[0 if big else 1] as Array).append(Transform3D(Basis.from_scale(Vector3.ONE * (0.0075 if big else 0.0058)),
+				Vector3(sin(turn) * r, lerpf(q0[1], q1[1], t), cos(turn) * r - 0.035)))
+		# A sun of gold at the throat.
+		(put[0] as Array).append(Transform3D(Basis(Vector3.RIGHT, -0.5) * Basis.from_scale(Vector3(0.017, 0.017, 0.005)), Vector3(0, 1.39, 0.083)))
+		_bead_mesh = ArrayMesh.new()
+		for list in put:
+			var v := PackedVector3Array()
+			var nm := PackedVector3Array()
+			var idx := PackedInt32Array()
+			for x in list:
+				for q in (src[Mesh.ARRAY_INDEX] as PackedInt32Array):
+					idx.append(q + v.size())
+				v.append_array((x as Transform3D) * (src[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+				nm.append_array(src[Mesh.ARRAY_NORMAL])
+			var arr := []
+			arr.resize(Mesh.ARRAY_MAX)
+			arr[Mesh.ARRAY_VERTEX] = v
+			arr[Mesh.ARRAY_NORMAL] = nm
+			arr[Mesh.ARRAY_INDEX] = idx
+			_bead_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mi := MeshInstance3D.new()
+	mi.mesh = _bead_mesh
+	mi.set_surface_override_material(0, gold)
+	mi.set_surface_override_material(1, _mat(tint.lightened(0.15), 0.35))
 	return mi
 
 func _torus(r_in: float, r_out: float, m: Material) -> MeshInstance3D:
@@ -1089,7 +1155,7 @@ func set_skull(on: bool, ch: Dictionary) -> void:
 	var c1: Color = ch.c1
 	if on:
 		body_mat.set_shader_parameter("outfit", c1.lightened(0.15))
-		body_mat.set_shader_parameter("skin", Color(0.55, 0.45, 0.7))
+		body_mat.set_shader_parameter("skin", (ch.get("skin3d", Color(1, 1, 1)) as Color).lerp(Color(0.8, 0.7, 1.15), 0.7))
 		body_mat.set_shader_parameter("glow", 0.9)
 	else:
 		body_mat.set_shader_parameter("outfit", c1)
@@ -1097,6 +1163,13 @@ func set_skull(on: bool, ch: Dictionary) -> void:
 		body_mat.set_shader_parameter("glow", 0.0)
 	if cape_mat:
 		cape_mat.set_shader_parameter("glow", 0.6 if on else 0.0)
+
+## The arena's light on her: `tone` keeps her skin skin-coloured under a low sun, `edge` runs round her outline.
+func set_light(tone: Color, edge_col: Color, edge: float) -> void:
+	body_mat.set_shader_parameter("tone", Vector3(tone.r, tone.g, tone.b))
+	for m in [body_mat, hair_mat]:
+		m.set_shader_parameter("edge_col", edge_col)
+		m.set_shader_parameter("outline", edge)
 
 ## The weapon in her right hand (-1 = empty hand).
 func set_weapon(w: int, mesh_maker: Callable) -> void:
