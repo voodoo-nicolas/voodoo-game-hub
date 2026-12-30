@@ -5,7 +5,7 @@ Shot by `hub.py contact-sheet wave_kings`, 2026-12-30, landscape only (the game 
 
 Independent review (sees only the pictures), round 1: 2 blockers, both on COURSE: several decisions on one slide (race speed
 moved to Options, the flag button now says "3 LAPS" / "KNOCKOUT"), and the title too small at large text (fixed).
-Round 2: see the end of this file.
+Round 2: **pass, no blockers left**. It accepts "3 LAPS" beside START because it is preset and START works without touching it.
 
 Known: MENU001 on the Landing (4 icons, limit 2): the owner wants Garage and Shop as their own doors (Road Rage, 2026-12-26).
 The Garage shot at text 1.0 is taken while the screen still fades in (first 3D build on a slow PC); `boxes/1280x720/garage.png`
