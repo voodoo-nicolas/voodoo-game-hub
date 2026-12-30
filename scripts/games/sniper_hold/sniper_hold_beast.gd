@@ -72,11 +72,12 @@ uniform int pat = 0;
 uniform vec3 pc : source_color;
 uniform float ps = 1.0;
 uniform float belly = 0.5;
-uniform float snow = 0.0;
+uniform vec3 lit : source_color = vec3(1.0);       // 1 = in the sun
 varying vec3 rp;
 varying float mk;
+varying float under;
 """ + NOISE + """
-void vertex() { rp = vec3(UV, UV2.x); mk = UV2.y; }
+void vertex() { rp = vec3(UV, UV2.x); mk = UV2.y; under = (MODEL_MATRIX * vec4(NORMAL, 0.0)).y; }
 void fragment() {
 	vec3 b = COLOR.rgb * COLOR.rgb * (COLOR.rgb * 0.305 + 0.682) + COLOR.rgb * 0.0125;
 	float far = smoothstep(4.0, 0.6, length(fwidth(rp)) * 160.0);
@@ -85,9 +86,11 @@ void fragment() {
 	b *= 0.86 + 0.28 * mix(0.5, fur, far);
 	b = mix(vec3(dot(b, vec3(0.3, 0.55, 0.15))), b, 0.80);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	ALBEDO = b * (1.0 + rim * 0.5);
-	ROUGHNESS = 0.85;
-	SPECULAR = 0.22;
+	b *= 0.80 + 0.20 * smoothstep(-0.9, 0.1, under);                    // the belly gets less of the sky
+	ALBEDO = b * (1.0 + rim * 0.7) * lit;
+	EMISSION = (b * rim * 0.16 + vec3(0.030, 0.034, 0.042) * (0.35 + 0.65 * smoothstep(-0.6, 0.9, under)) * (0.5 + rim)) * lit;                                    // light caught in the hairs of its outline
+	ROUGHNESS = 0.80;
+	SPECULAR = 0.24;
 }
 """
 
@@ -164,6 +167,7 @@ var ghost_mat: ShaderMaterial
 var hide_mat: ShaderMaterial
 var parts: Dictionary = {}          # organ key -> MeshInstance3D
 var xray := 0.0
+var dark: ShaderMaterial            # its shadow, a second skin laid flat on the ground (null where real shadows are drawn)
 var _own := false
 
 static func shader(name: String, code: String) -> Shader:
@@ -235,6 +239,21 @@ func setup(id: String, r: Rig = null) -> void:
 	hide_mesh.extra_cull_margin = rig.h
 	sync()
 
+func throw_shadow(m: ShaderMaterial) -> void:
+	dark = m
+
+## `sun` 0..1 at its feet, `shade` = the light left in the shade, `foot` / `up` = the ground it stands on.
+func light(sun: float, shade: Color, foot: Vector3, up: Vector3, near: bool) -> void:
+	hide_mat.set_shader_parameter("lit", shade.lerp(Color.WHITE, sun))
+	if dark == null:
+		return
+	var k := (0.62 * smoothstep(0.1, 0.8, sun)) if near and xray <= 0.0 else 0.0
+	hide_mesh.material_overlay = dark if k > 0.02 else null
+	if k > 0.02:
+		dark.set_shader_parameter("foot", foot)
+		dark.set_shader_parameter("nrm", up)
+		dark.set_shader_parameter("power", k)
+
 func _paint(name: String, code: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = shader(name, code)
@@ -261,6 +280,8 @@ func sync() -> void:
 ## 0 = the living animal, 1 = the hide turned to glass with the skeleton and the organs inside.
 func set_xray(v: float) -> void:
 	xray = v
+	if v > 0.0:
+		hide_mesh.material_overlay = null
 	if v <= 0.0:
 		hide_mesh.material_override = hide_mat
 		if bones:

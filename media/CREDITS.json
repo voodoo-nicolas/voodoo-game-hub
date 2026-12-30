@@ -7487,25 +7487,14 @@
    "processed_by": "Claude Code"
   },
   {
-   "file": "games/sniper_hold/art/leaves.webp",
-   "what": "The Hunt plants: one grey picture with a fir branch, a spray of leaves, a frond and bark (the same as Red Mist's and Throttle's)",
-   "source": "Ultimate Stylized Nature (owner's copy D:/dev/3d/quaternius/ultimatestylizednature)",
-   "author": "Quaternius",
-   "licence": "CC0 1.0",
-   "proof": "media/licenses/models/quaternius_ultimatestylizednature_CC0.txt",
-   "url": "https://quaternius.com/packs/ultimatestylizednature.html",
-   "date": "2026-12-29",
-   "processed_by": "tools/throttle_leaves.py"
-  },
-  {
    "file": "games/sniper_hold/art/",
-   "what": "The Hunt surfaces: ground and clouds, painted by code (the same as Red Mist's)",
-   "source": "painted by code: tools/red_mist_art.py, tools/throttle_art.py",
+   "what": "The Hunt: leaves, boughs, bark, grass and whole trees (flora.webp), turf, forest floor and rock (turf.webp), noise (grain.webp) and clouds (skies.webp)",
+   "source": "painted by code: tools/hunt_art.py",
    "author": "Viral (self-made)",
    "licence": "own work",
    "proof": "media/licenses/OWNER_GAME_ART.md",
    "url": "",
-   "date": "2026-12-29",
+   "date": "2026-12-30",
    "processed_by": "Claude Code"
   },
   {
@@ -13985,6 +13974,124 @@
    "url": "https://kenney.nl/assets/nature-kit",
    "date": "2026-12-30",
    "processed_by": "tools/ball_run_places.py (recoloured, packed into one file)"
+  },
+  {
+   "file": "games/techwars/title.ttf",
+   "what": "Rust Pilot: title font",
+   "source": "Google Fonts: Russo One",
+   "author": "Jovanny Lemonad",
+   "licence": "OFL-1.1",
+   "proof": "media/licenses/fonts/russoone-OFL.txt",
+   "url": "https://github.com/google/fonts/tree/main/ofl/russoone",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/techwars/landing.webp",
+   "what": "Rust Pilot Landing picture: the player's suit in Rust City",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,z0,poster"
+  },
+  {
+   "file": "games/techwars/landing_skull.webp",
+   "what": "Rust Pilot Landing picture for Skull mode: the suit in the Foundry",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,z4,skull,poster"
+  },
+  {
+   "file": "games/techwars/zone0.webp",
+   "what": "Rust Pilot menu and loading picture: Rust City",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,cards"
+  },
+  {
+   "file": "games/techwars/zone1.webp",
+   "what": "Rust Pilot menu and loading picture: Toxic Harbor",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,cards"
+  },
+  {
+   "file": "games/techwars/zone2.webp",
+   "what": "Rust Pilot menu and loading picture: Ash Refinery",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,cards"
+  },
+  {
+   "file": "games/techwars/zone3.webp",
+   "what": "Rust Pilot menu and loading picture: Frozen Line",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,cards"
+  },
+  {
+   "file": "games/techwars/zone4.webp",
+   "what": "Rust Pilot menu and loading picture: The Foundry",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,cards"
+  },
+  {
+   "file": "media/hub/game_art/techwars/tile.webp",
+   "what": "Rust Pilot hub tile: the Landing picture with the title lettered in",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py + PIL"
+  },
+  {
+   "file": "media/hub/game_art/techwars/hero.webp",
+   "what": "Rust Pilot hub preview: the Landing picture with the title lettered in",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py + PIL"
   }
  ]
 }

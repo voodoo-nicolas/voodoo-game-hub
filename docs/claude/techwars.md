@@ -1,0 +1,56 @@
+# Rust Pilot (id `techwars`, dev since 2026-12-30)
+
+Owner's request: "make a game where youre inside a mechanical robotic armor. you fight against other robots in a post apocyliptic
+world." First person inside a 4.6 m suit, landscape, everything built in code (no models, no texture files). 50 missions in five
+places (10 each, every fifth a boss), Survival, online battles (2 to 4), a Shop paid in XP, feats that bring what is not sold
+(owner, the same day). Pack v1 published 2026-12-30, "In development" (testers only).
+
+**Name**: "TechWars" until 2026-12-30; two Steam games about robot wars already use that, so the owner chose "Rust Pilot".
+No game of that name turned up in one web search; Google Play and the trademark registers (INPI, EUIPO) are still to be checked
+before a release. Id, files and save keys stay `techwars`.
+
+## Files (`scripts/games/techwars/`)
+| File | What |
+|---|---|
+| `techwars_data.gd` | every list and number: weapons, upgrades, paints, robots, places, missions, difficulty. `VERSION` = the build label on the loading screen: raise it with each build |
+| `techwars_engine.gd` | the rules, no nodes. `step(dt)` returns events; world, sound and HUD only follow those |
+| `techwars_map.gd` | the battlefield as boxes and tanks from a seed: rays, walls, way finding (flow field) |
+| `techwars_battle.gd` | online: the engine plus other pilots. Every phone moves its own suit and reports 5 times a second; whoever is hit counts their own armor and says who did it |
+| `techwars_progress.gd` | stars, XP, what is bought, feats. XP = earned minus the price of what is owned, feats = counters that only grow, so two phones merge without loss |
+| `techwars_world.gd` | the 3D picture: builds in small steps (`build_step`), then `show_events` + `sync` |
+| `techwars_look.gd` | all shaders (own light, no engine shadows on Low) and `Maker` (mesh builder) |
+| `techwars_build.gd` | dresses the map's boxes as houses, containers, tanks, ice; `Plan` paints the ground |
+| `techwars_robot.gd` | robots from parts that come off; kind "hero" = the player's suit; `arm_mesh` = cockpit arms |
+| `techwars_fx.gd` | smoke, fire, tracers, rings, sparks in few draw calls |
+| `techwars_hud.gd` | the visor; `Frame` is drawn once per size and only moved |
+| `techwars_sound.gd` | guns, steps, jets, warnings worked out at load; the rest from the sound library |
+| `techwars_carousel.gd`, `techwars_result.gd` | menus (`games/techwars/MENU_MAP.md`), end card |
+
+## Campaign, Shop, online: how they hang together
+- Mission types: waves, hold (Beacon), cores (Reactors), run (`points`, a countdown), hunt and boss. `PER_PLACE` 10, `BOSS_EVERY` 5.
+- `FEATS` in the data file: `stat` is a counter of `progress.data`, `gives` = `w:` weapon, `u:` sixth step of a part, `m:` module,
+  `p:` paint. An item with a `feat` cannot be bought. The whole Shop costs about 31,500 XP, the campaign with all stars pays
+  about 33,000; badges pay their XP too.
+- Online: the host's table state is `{r, z, eq, n}`; a new `r` starts a battle on every phone. Events `k` (where I am, what
+  I hit) and `pad` (a repair station is used). `judge` = the first seat still there: it keeps the clock and says when it is over.
+  Damage between pilots is `PVP` 0.40. The pause menu stops nobody; nothing is saved; a waiting campaign fight stays.
+- Way finding starts from `_doorstep()`: right against a thin wall the flow would leak to its other side.
+
+## Good to know
+- Parts change a robot: head off = shoots badly, right arm off = no gun, legs off = limps. Reactor on the back of big ones stuns.
+- Touch: the right arm fires by itself while the cross is on a robot (Options). `Drags` lets the thumb on a gun button aim too.
+- Without a touch screen the Pad stays active but unseen (it reads the gamepad).
+- Load a font or picture inside `_draw()` only into a variable that stays: one let go right after drawing shows blocks / grey.
+- Quality: `World.best_quality()` 0 / 1 / 2, `World.fine()` = how many pixels are drawn. On the owner's PC (Intel UHD 600, Low)
+  35 pictures a second in a fight while other programs filled the processor.
+
+## Tools
+- `tools/techwars_quick.py net:4:1` four bots online with delay and loss; `techwars_play.py <out> --test res://tools/test_techwars_online.gd`
+  = three whole scenes at one table through a fake server.
+- `tools/techwars_quick.py map parts save money bot:0:4` logic tests; `bot:from:to[:level]` = a bot plays those missions.
+- `tools/techwars_lab.py <out> q2,zone0,fight,...` pictures of the 3D world alone; `poster`, `cards` made the menu pictures.
+- `tools/techwars_play.py <out> steps...` the real scene (steps of `tools/shot.gd` + `review_...`); `call:review_demo` plays itself.
+All three run in small projects of their own under `D:/code/worktrees/`, silent, with an empty player folder, without the shared lock.
+
+## Not built
+Teams or missions together online, battles against strangers (a code or a friend's invite is needed), story scenes, recorded voices.

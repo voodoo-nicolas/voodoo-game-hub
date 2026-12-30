@@ -51,8 +51,9 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
   - `throttle.md`: Throttle (id `throttle`: 3D dirt-bike racing built on Road Rage; courses, jump and trick physics, land shader, practice medals, what is not built)
   - `wave-kings.md`: Wave Kings (id `wave_kings`: 3D powerboat racing built on Throttle; water and waves shared by engine and shader, three hulls, river runs, tests)
   - `sniper-shot.md`: Deadly Divas (id `sniper_shot`, was "Sniper Shot": 1v1 sniper duel, breaking cover, shop, online; rules engine, 3D world, painted women, tests)
-  - `the-hunt.md`: The Hunt (id `sniper_hold`, dev: free hunts on foot in seven regions; animals with bones and organs, see-through shot film, shop, Guide; engine, 3D, tools)
+  - `the-hunt.md`: The Hunt (id `sniper_hold`, Action, free: hunts on foot in seven regions; animals with bones and organs, see-through shot film, shop, Guide; engine, 3D, tools)
   - `red-mist.md`: Red Mist (id `red_mist`: sniper contracts; flat rules engine under a 3D world, land and line of sight, quality levels, firefight and marksman, tools)
+  - `techwars.md`: Rust Pilot (id `techwars`, was "TechWars" until 2026-12-30, dev: first-person robot armor; rules engine, online battles, 3D world and robots built in code, HUD, tools)
   - `neon-blast.md` (+ Sky Strike) · `poker.md` · `voodoo-iq.md` · `trace-it.md` · `creation.md` (alchemy game: data pipeline, tiers, monetization seam)
   - `menu-carousel.md`: the shared carousel menu base (`menu_carousel.gd`: screens, title, doors, layout, kit card look); with the `menu-redesign` skill
   - `model-library.md`: the 3D model library (owner's disk `D:/dev/3d`, 43 packs: Quaternius, Kenney, KayKit, Sketchfab; every model by pack, licences, which packs may not go in the repo); search with `python tools/model_lib.py find <words>`

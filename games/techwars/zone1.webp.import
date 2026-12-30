@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ce6c31qd38rk2"
-path="res://.godot/imported/ground.webp-5f6796ec8a1f6d6588d376258271ad4f.ctex"
+uid="uid://ds53p1g4ovmj7"
+path="res://.godot/imported/zone1.webp-746e4e6185954cd3b2a1efeee3104a5c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://games/sniper_hold/art/ground.webp"
-dest_files=["res://.godot/imported/ground.webp-5f6796ec8a1f6d6588d376258271ad4f.ctex"]
+source_file="res://games/techwars/zone1.webp"
+dest_files=["res://.godot/imported/zone1.webp-746e4e6185954cd3b2a1efeee3104a5c.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
@@ -37,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

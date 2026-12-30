@@ -4,7 +4,7 @@ extends SceneTree
 ##   python tools/solo_run.py "" res://tools/shot_sniper_hold.gd <folder> <steps, comma> --size 1280x720 --timeout 60 --renderer forward_plus
 ## Steps: a menu name (landing region shop gear guide inside records options), hunt0..hunt6 (starts a hunt there and waits
 ## for the picture), walk, scope, shot (a shot and its film: 3 pictures), pause, end, speed, rich (points to spend),
-## voodoo / classic, es, big (text 1.4), pad (show the touch buttons).
+## a .pck file as the first step = the same pictures of that older build. voodoo / classic, es, big (text 1.4), pad (show the touch buttons).
 
 var out := ""
 var steps: Array = []
@@ -32,6 +32,8 @@ func _until(test: Callable, secs: float) -> void:
 
 func _run() -> void:
 	await _wait(3)
+	if steps[0].ends_with(".pck"):                # an older build laid over the project, to compare with
+		print("SHOT laid over: ", ProjectSettings.load_resource_pack(steps.pop_front(), true))
 	change_scene_to_file("res://scenes/games/sniper_hold/sniper_hold.tscn")
 	await _wait(12)
 	game = current_scene

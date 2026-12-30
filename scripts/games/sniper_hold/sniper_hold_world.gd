@@ -11,7 +11,8 @@ const Look = preload("res://scripts/games/sniper_hold/sniper_hold_look.gd")
 const Plants = preload("res://scripts/games/sniper_hold/sniper_hold_plants.gd")
 const Beast = preload("res://scripts/games/sniper_hold/sniper_hold_beast.gd")
 const Rig = preload("res://scripts/games/sniper_hold/sniper_hold_rig.gd")
-const Rifle = preload("res://scripts/games/sniper_hold/sniper_hold_rifle.gd")
+const Shade = preload("res://scripts/games/sniper_hold/sniper_hold_shade.gd")
+const Hands = preload("res://scripts/games/sniper_hold/sniper_hold_hands.gd")
 
 const FOV := 52.0
 const SPAN := 25                  # land squares a side of a piece (100 m)
@@ -30,8 +31,16 @@ var stage := Node3D.new()         # what a new hunt throws away
 var plants := Node3D.new()
 var beasts: Dictionary = {}       # uid -> Beast
 var blobs: Dictionary = {}
-var hands := Node3D.new()
-var gun := MeshInstance3D.new()
+var hands: Hands                  # the rifle you hold, as a picture (null without a screen)
+var gun_shown := false            # the game lays it over the view, moved by gun_off (screen heights) and turned by gun_turn
+var gun_off := Vector2.ZERO
+var gun_turn := 0.0
+var gun_px := Vector2(1280, 720)
+var shade: Shade                  # the shadows of the region, drawn while it loads
+var hills: ImageTexture
+var dark := Color.WHITE           # what the shade leaves of the light
+var _casts: Array = []
+var _masked: Array = []
 var prints: MultiMeshInstance3D
 var print_mat: ShaderMaterial
 var sway_t := 0.0
@@ -45,7 +54,7 @@ var _frame := 0
 var _puffs: Array = []
 var _recoil := 0.0
 var _leaf_mat: ShaderMaterial
-var _snow: GPUParticles3D
+var _air: ShaderMaterial
 
 # the film
 var film := {}                    # {} = none, else what is being shown
@@ -71,17 +80,29 @@ func _init() -> void:
 	cam.fov = FOV
 	cam.near = 0.05
 	cam.far = 4200.0
-	cam.add_child(hands)
-	hands.add_child(gun)
-	gun.material_override = Rifle.material()
-	gun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(stage)
+	shade = Shade.new()
+	add_child(shade)
+	if DisplayServer.get_name() != "headless":
+		hands = Hands.new()
+		add_child(hands)
 
 func build(e: E, p_skin: String, p_quality: int) -> void:
 	engine = e
 	skin = p_skin
 	quality = p_quality
 	look = Look.of(Data.REGIONS[e.region].land, skin, e.seed_used)
+	var files := {Beast.DIR + "organs.res": true}
+	for a in e.animals:
+		files[Beast.DIR + a.id + ".res"] = true
+	Look.hold(files.keys())
+	dark = Look.shade_of(look)
+	hills = Shade.hills_of(e.land)
+	_casts.clear()
+	_masked.clear()
+	_leaf_mat = null
+	_gun_id = ""
+	_tuft = null
 	film = {}
 	for c in stage.get_children():
 		c.queue_free()
@@ -107,7 +128,10 @@ func build(e: E, p_skin: String, p_quality: int) -> void:
 		_jobs.append(Beast.meshes.bind(id))
 	for i in ceili(e.animals.size() / 6.0):
 		_jobs.append(_make_beasts.bind(i * 6))
+	_jobs.append(func(): gun_in_hand(engine.rifle.id))
+	_jobs.append(_make_air)
 	_jobs.append(_make_film)
+	_jobs.append(func(): shade.start(hills, _casts, Look.sun_dir(look)))
 	_count = _jobs.size()
 
 ## One piece of the work; false when all is done.
@@ -116,6 +140,17 @@ func build_step() -> bool:
 		return false
 	(_jobs.pop_front() as Callable).call()
 	return not _jobs.is_empty()
+
+## After the last piece: true once the shadows are drawn too (that takes two or three frames; sync() calls it as well).
+func ready_step() -> bool:
+	if not shade.busy():
+		return true
+	if not shade.step():
+		return false
+	for m in _masked:
+		m.set_shader_parameter("mask", shade.picture)
+	_casts.clear()
+	return true
 
 func progress() -> float:
 	return 1.0 - _jobs.size() / float(maxi(_count, 1))
@@ -145,6 +180,10 @@ func _make_light() -> void:
 	env.fog_light_color = Color(look.fog[0])
 	env.fog_density = look.fog[1]
 	env.fog_sky_affect = 0.0
+	env.fog_sun_scatter = 0.12 if quality > 1 and not look.neon else 0.0      # dear on a weak chip
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 0.98
 	if quality > 0:
 		env.glow_enabled = true
 		env.glow_intensity = 0.6 if not look.neon else 1.0
@@ -167,7 +206,7 @@ func _make_light() -> void:
 	stage.add_child(sun)
 	var fill := DirectionalLight3D.new()            # the sky from the other side: no black backs
 	fill.light_color = Color(look.amb[0])
-	fill.light_energy = 0.28
+	fill.light_energy = 0.24
 	fill.light_specular = 0.0
 	var d := Look.sun_dir(look)
 	fill.look_at_from_position(Vector3(-d.x, 0.6, -d.z), Vector3.ZERO, Vector3.UP)
@@ -180,8 +219,8 @@ func _make_sky() -> void:
 	dome.radial_segments = 32
 	dome.rings = 16
 	var m := Look.mat(Look.SKY, {"high": Color(look.sky[0]), "mid": Color(look.sky[1]), "low": Color(look.sky[2]), "haze": Color(look.fog[0]), "sun_col": Color(look.sun[0]),
-		"sun_dir": Look.sun_dir(look), "cloudy": look.cloud, "stars": 1.0 if look.neon else 0.0, "clouds": Look.art("clouds")})
-	m.render_priority = -100
+		"sun_dir": Look.sun_dir(look), "cloudy": look.cloud, "turn": fmod(engine.region * 0.137 + engine.seed_used * 0.0717, 1.0), "stars": 1.0 if look.neon else 0.0, "clouds": Look.art("skies")})
+	m.render_priority = 100            # drawn last, so only where nothing stands in front of it
 	var s := _mesh(dome, m)
 	s.name = "Sky"
 	s.extra_cull_margin = 6000.0
@@ -193,27 +232,38 @@ func _make_far() -> void:
 	var n := FastNoiseLite.new()
 	n.seed = engine.region * 31 + 5
 	n.frequency = 1.0
-	n.fractal_octaves = 5 if jag > 0.4 else 3
-	n.fractal_gain = 0.42 + 0.10 * minf(jag, 1.4)
+	n.fractal_octaves = 2
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	var rows := 9
-	var cols := 180
+	var ridge := FastNoiseLite.new()                       # sharp crests that break up into smaller ones
+	ridge.seed = engine.region * 17 + 3
+	ridge.frequency = 1.0
+	ridge.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	ridge.fractal_octaves = 5
+	ridge.fractal_gain = 0.40 + 0.10 * minf(jag, 1.4)
+	ridge.domain_warp_enabled = false
+	var rows := 18
+	var cols := 264
 	var v := PackedVector3Array()
 	var idx := PackedInt32Array()
 	for j in rows:
 		var u := j / float(rows - 1)
-		var r := lerpf(760.0, 2300.0, u)
+		var r := lerpf(700.0, 2350.0, u)
 		for i in cols + 1:
-			var a := TAU * i / cols
+			var a := TAU * (i % cols) / cols
 			var c := Vector3(sin(a), 0, cos(a))
-			var h := n.get_noise_3d(c.x * 2.6 + u * 1.3, c.z * 2.6, u * 2.2) * 0.5 + 0.5
+			var q := c * r * 0.00115
+			var h := n.get_noise_3d(q.x, q.z, 3.0) * 0.5 + 0.5
 			if engine.land.name == "outback":                # flat-topped mesas
-				h = smoothstep(0.46, 0.54, h) * 0.75 + 0.08
+				h = smoothstep(0.50, 0.57, h) * 0.75 + 0.06
 			elif engine.land.name == "savanna":              # one lone snowy mountain
 				var off := absf(wrapf(a - 2.2, -PI, PI))
-				h = maxf(h * 0.24, smoothstep(0.42, 0.05, off) * (0.92 + 0.06 * h)) * (1.0 if off > 0.5 else 1.05)
-			h = pow(clampf(h, 0.0, 1.0), 1.4)
-			var y := tall * h * smoothstep(0.0, 0.55, u) * (1.0 - 0.35 * smoothstep(0.8, 1.0, u)) * (r / 1500.0) - 12.0 * (1.0 - u)
+				h = maxf(h * 0.24, smoothstep(0.42, 0.05, off) * (0.92 + 0.05 * ridge.get_noise_3d(q.x * 1.6, q.z * 1.6, 1.0)))
+			else:
+				var k := ridge.get_noise_3d(q.x * 1.45, q.z * 1.45, 1.0) * 0.5 + 0.5
+				h = lerpf(h, h * 0.36 + k * 0.80, minf(jag, 1.0) * 0.85 + 0.10)
+			h = pow(clampf(h, 0.0, 1.08), 1.45)
+			var y := tall * h * smoothstep(0.0, 0.60, u) * (1.0 - 0.35 * smoothstep(0.85, 1.0, u)) * (r / 1500.0) - 12.0 * (1.0 - u)
 			v.append(c * r + Vector3(0, y, 0))
 	for j in rows - 1:
 		for i in cols:
@@ -227,6 +277,10 @@ func _make_far() -> void:
 			f = -f
 		for e in 3:
 			nn[idx[t + e]] += f
+	for j in rows:                                          # the ring closes: one normal for its two ends
+		var k := j * (cols + 1)
+		nn[k] += nn[k + cols]
+		nn[k + cols] = nn[k]
 	for i in nn.size():
 		nn[i] = nn[i].normalized()
 	var arr := []
@@ -237,13 +291,22 @@ func _make_far() -> void:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var g := Color(look.g[0]).lerp(Color(look.trees[0][2]), 0.6)
-	_mesh(m, Look.mat(Look.HILL, {"detail": Look.art("ground"), "lit": Color(look.far[1]), "shade": Color(look.far[2]), "haze": Color(look.fog[0]).lerp(Color(look.sky[2]), 0.4),
-		"wood": g, "snow_from": look.far[3], "tall": tall, "light": Look.sun_dir(look)})).name = "Far"
+	var hm := Look.mat(Look.HILL, {"detail": Look.art("grain"), "lit": Color(look.far[1]), "shade": Color(look.far[2]), "haze": Color(look.fog[0]).lerp(Color(look.sky[2]), 0.4),
+		"wood": g, "snow_from": look.far[3], "tall": tall, "light": Look.sun_dir(look), "turf": Look.art("turf"), "bands": 1.0 if engine.land.name == "outback" else 0.0})
+	hm.render_priority = 90
+	_mesh(m, hm).name = "Far"
+
+## A material that knows the shade of the region.
+func _shaded(code: String, params: Dictionary) -> ShaderMaterial:
+	var m := Look.mat(code, params)
+	_masked.append(m)
+	return m
 
 func _make_water() -> void:
 	var p := PlaneMesh.new()
 	p.size = Vector2(Land.HALF * 2.0, Land.HALF * 2.0)
-	_mesh(p, Look.mat(Look.WATER, {"detail": Look.art("ground"), "deep": Color(look.water[0]), "shallow": Color(look.water[1]), "sky_col": Color(look.sky[1]), "sky_low": Color(look.sky[2]),
+	var stand := Color(look.trees[0][2]).lerp(Color(look.g[0]), 0.4).darkened(0.45).lerp(Color(look.fog[0]), 0.22)
+	_mesh(p, _shaded(Look.WATER, {"hills": hills, "bed": Color(look.dirt), "bank": stand, "wood": engine.land.lay.wood * 1.6,"detail": Look.art("grain"), "deep": Color(look.water[0]), "shallow": Color(look.water[1]), "sky_col": Color(look.sky[1]), "sky_low": Color(look.sky[2]),
 		"sun_col": Color(look.sun[0]), "sun_dir": Look.sun_dir(look)})).name = "Water"
 
 func _make_land(row: int) -> void:
@@ -281,7 +344,7 @@ func _make_land(row: int) -> void:
 		if not stage.has_meta("ground"):
 			stage.set_meta("ground", null)
 		if row == 0 and col == 0:
-			stage.set_meta("ground", Look.mat(Look.GROUND, {"detail": Look.art("ground"), "g1": Color(look.g[0]), "g2": Color(look.g[1]), "leaf_floor": Color(look.floor), "dirt": Color(look.dirt),
+			stage.set_meta("ground", _shaded(Look.GROUND.replace("render_mode ", "render_mode vertex_lighting, ") if quality < 2 else Look.GROUND, {"turf": Look.art("turf"), "shade": dark, "mask_from": 100.0 if quality > 1 else 0.0,"detail": Look.art("grain"), "g1": Color(look.g[0]), "g2": Color(look.g[1]), "leaf_floor": Color(look.floor), "dirt": Color(look.dirt),
 				"rock1": Color(look.rock[0]), "rock2": Color(look.rock[1]), "snow_from": look.snow_from, "glow": 1.0 if look.neon else 0.0}))
 		_mesh(m, stage.get_meta("ground"))
 
@@ -290,7 +353,7 @@ func _make_land(row: int) -> void:
 func _plant(q: Array, seed_: int, full: float) -> ArrayMesh:
 	match q[0]:
 		"fir":
-			return Plants.fir(seed_, q[1], q[4], Color(q[2]), Color(q[3]), full, 0.55 if engine.land.name == "taiga" and not look.neon else 0.0)
+			return Plants.fir(seed_, q[1], q[4], Color(q[2]), Color(q[3]), full)
 		"palm":
 			return Plants.palm(seed_, q[1], Color(q[2]), Color(q[3]), full)
 		"giant":
@@ -304,12 +367,16 @@ func _plant(q: Array, seed_: int, full: float) -> ArrayMesh:
 		"broad":
 			return Plants.broad(seed_, q[1], Color(q[2]), full)
 		"grass":
-			return Plants.grass(seed_, q[1], 1.1, int(26 * full), Color(q[2]))
+			return Plants.grass(seed_, q[1], 1.1, int(9 * full) + 2, Color(q[2]), Color(q[2]).darkened(0.45))
 	return Plants.bush(seed_, q[1], Color(q[2]), full)
 
 func leaf_mat() -> ShaderMaterial:
 	if _leaf_mat == null:
-		_leaf_mat = Plants.material(0.0)
+		_leaf_mat = Plants.material(quality < 2)
+		_leaf_mat.set_shader_parameter("shade", dark)
+		_leaf_mat.set_shader_parameter("sun_dir", Look.sun_dir(look))
+		_leaf_mat.set_shader_parameter("snow", 0.92 if engine.land.name == "taiga" and not look.neon else 0.0)
+		_masked.append(_leaf_mat)
 	return _leaf_mat
 
 ## Many of one thing, cut into squares of the map so that what is behind you is not drawn. near / far = from .. to metres.
@@ -338,7 +405,9 @@ func _many(list: Array, near_mesh: Mesh, far_mesh: Mesh, turn_at: float, end: fl
 			mi.multimesh = mm
 			mi.material_override = mat
 			mi.position = mid
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow and lev == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if lev == 0 and shadow:
+				_casts.append([mm, Transform3D(Basis.IDENTITY, mid), mat == _leaf_mat])
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow and quality > 1 and lev == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if lev == 0:
 				mi.visibility_range_end = turn_at + 38.0 if far_mesh != null else end + 38.0
 			else:
@@ -349,28 +418,25 @@ func _many(list: Array, near_mesh: Mesh, far_mesh: Mesh, turn_at: float, end: fl
 func _make_trees(kind: int) -> void:
 	var q: Array = look.trees[kind]
 	var list := engine.land.trees.filter(func(t): return t.k == kind)
-	_many(list, _plant(q, 11 + kind * 7, [0.55, 0.8, 1.0][quality]), _plant(q, 11 + kind * 7, 0.15 if quality < 2 else 0.3), [22.0, 45.0, 75.0][quality], 900.0, leaf_mat(), quality > 1)
+	_many(list, _plant(q, 11 + kind * 7, [0.55, 0.8, 1.0][quality]), _plant(q, 11 + kind * 7, 0.15 if quality < 2 else 0.3), [22.0, 45.0, 75.0][quality], 900.0, leaf_mat(), true)
 
 func _make_bushes() -> void:
 	for k in 3:
 		var q: Array = look.bushes[k]
 		var list := engine.land.bushes.filter(func(t): return t.k == k)
-		_many(list, _plant(q, 5 + k * 3, [0.6, 0.85, 1.0][quality]), null, 0.0, [110.0, 170.0, 260.0][quality], leaf_mat(), quality > 1)
+		_many(list, _plant(q, 5 + k * 3, [0.6, 0.85, 1.0][quality]), null, 0.0, [110.0, 170.0, 260.0][quality], leaf_mat(), true)
 
 func _make_rocks() -> void:
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.roughness = 1.0
-	m.metallic_specular = 0.1
+	var m := _shaded(Look.STONE, {"turf": Look.art("turf"), "shade": dark, "moss": Color(look.g[0]).lerp(Color(look.g[1]), 0.3), "grown": 0.0 if look.snow_from < 0.0 or engine.land.name in ["outback", "savanna"] else 0.75, "snow": 1.0 if look.snow_from < 0.0 else 0.0})
 	for k in 3:
 		var mesh := Plants.rock(40 + k, 1.7, Color(look.rock[0]), Color(look.rock[1]), 0.7, 1 if quality < 2 else 2)
-		_many(engine.land.rocks.filter(func(t): return t.k == k), mesh, null, 0.0, 400.0, m, quality > 1, 0.15)
+		_many(engine.land.rocks.filter(func(t): return t.k == k), mesh, null, 0.0, 400.0, m, true, 0.15)
 
 func _tile(k: Vector2i) -> MultiMeshInstance3D:
-	if _tuft == null or _tuft.get_meta("land", "") != engine.land.name + skin:
+	if _tuft == null:
 		var g: Array = look.grass
-		_tuft = Plants.grass(3, g[0], g[1], [8, 10, 13][quality], Color(g[3]), Color(g[4]) if g[4] != null else null)
-		_tuft.set_meta("land", engine.land.name + skin)
+		var foot := Color(look.g[0]).lerp(Color(look.g[1]), 0.5).darkened(0.22)
+		_tuft = Plants.grass(3, g[0], g[1], [3, 6, 8][quality], Color(g[3]), foot, Color(g[4]) if g[4] != null else null)
 	var mi: MultiMeshInstance3D
 	if _free.is_empty():
 		mi = MultiMeshInstance3D.new()
@@ -449,6 +515,46 @@ func _ground_along(from: Vector3, f: Vector3) -> Vector3:
 		d += maxf(3.0, d * 0.05)
 	return Vector3.ZERO
 
+## Snow or motes about the eye, and a few birds that circle far off.
+func _make_air() -> void:
+	var snow: bool = engine.land.name == "taiga"
+	var r := RandomNumberGenerator.new()
+	r.seed = engine.seed_used + 5
+	var q := QuadMesh.new()
+	q.size = Vector2(2, 2)
+	var tone := Color.WHITE if snow else Color(look.sun[0]).lerp(Color.WHITE, 0.4)
+	if look.neon:
+		tone = Color("7af0e0")
+	var wind := Vector3(engine.wind.x, 0.0, engine.wind.y) * 0.22
+	_air = Look.mat(Look.AIR, {"tone": tone, "drift": wind + Vector3(0, -0.85 if snow else -0.05, 0), "big": 0.017 if snow else 0.0085, "power": 0.85 if snow else 0.55})
+	_air.render_priority = 10
+	for k in 2:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		if k == 0:
+			mm.mesh = q
+			mm.instance_count = ([170, 300, 420] if snow else [36, 60, 90])[quality]
+		else:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for v in [[0, 0, -0.45], [0.95, 0, 0.12], [0, 0, 0.25], [0, 0, -0.45], [0, 0, 0.25], [-0.95, 0, 0.12], [0, 0, 0.2], [0.14, 0, 0.6], [-0.14, 0, 0.6]]:
+				st.add_vertex(Vector3(v[0], v[1], v[2]))
+			mm.mesh = st.commit()
+			mm.instance_count = 9
+		for i in mm.instance_count:
+			mm.set_instance_transform(i, Transform3D.IDENTITY)
+			mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), r.randf()))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = _air if k == 0 else Look.mat(Look.BIRD, {"tone": Color("23262b").lerp(Color(look.fog[0]), 0.25)})
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.custom_aabb = AABB(Vector3(-900, -300, -900), Vector3(1800, 800, 1800)) if k == 0 else AABB(Vector3(-100, -10, -100), Vector3(200, 60, 200))
+		if k == 1:
+			var at := Vector3(r.randf_range(-120, 120), 0, r.randf_range(-120, 120))
+			mi.position = at + Vector3(0, engine.land.height(at.x, at.z) + 34.0, 0)
+		plants.add_child(mi)
+
 func _make_prints() -> void:
 	var q := PlaneMesh.new()
 	q.size = Vector2(1, 1)
@@ -483,16 +589,20 @@ func _make_beasts(from: int) -> void:
 		stage.add_child(b)
 		beasts[a.uid] = b
 		if quality < 2:
-			var q := PlaneMesh.new()
+			var q := PlaneMesh.new()             # soft and dark right under it, and its own shape along the light
 			q.size = Vector2(1, 1)
-			blobs[a.uid] = _mesh(q, Look.mat(Look.BLOB))
+			blobs[a.uid] = _mesh(q, Look.mat(Look.BLOB, {"power": 0.30}))
+			b.throw_shadow(Look.mat(Look.SHADOW, {"to_sun": Look.sun_dir(look), "power": 0.0}))
 
 # ------------------------------------------------ every frame
 
 func gun_in_hand(id: String) -> void:
-	if _gun_id != id:
-		_gun_id = id
-		gun.mesh = Rifle.mesh(Data.find(Data.RIFLES, id))
+	if hands != null and _gun_id != id + str(gun_px):
+		_gun_id = id + str(gun_px)
+		hands.make(Data.find(Data.RIFLES, id), look, engine.land.name, gun_px)
+
+func z_now() -> float:
+	return maxf(engine.zoom, 1.0)
 
 func recoil() -> void:
 	_recoil = 1.0
@@ -500,6 +610,8 @@ func recoil() -> void:
 func sync(dt: float) -> void:
 	_frame += 1
 	var e := engine
+	if shade.busy():
+		ready_step()
 	if film.is_empty():
 		cam.position = e.eye() + Vector3(0, 0.02 * sin(e.walked * 3.6) * minf(e.vel.length() / 3.0, 1.0), 0)
 		var f := e.aim()
@@ -508,14 +620,17 @@ func sync(dt: float) -> void:
 		cam.fov = lerpf(cam.fov, rad_to_deg(2.0 * atan(tan(deg_to_rad(FOV * 0.5)) / z)), 1.0 - exp(-dt * 16.0))
 	_recoil = move_toward(_recoil, 0.0, dt * 3.0)
 	gun_in_hand(e.rifle.id)
-	hands.visible = not e.scoped and film.is_empty()
+	gun_shown = not e.scoped and film.is_empty()
+	if _air != null:
+		_air.set_shader_parameter("narrow", clampf(1.0 / z_now(), 0.0, 1.0) if e.scoped else 1.0)
 	leaf_mat().set_shader_parameter("near", 10.0 if e.scoped else 1.4)     # no leaf in front of the glass
-	if hands.visible:
+	if gun_shown:
 		sway_t += dt * (1.0 + e.vel.length() * 1.6)
 		var k := minf(e.vel.length() / 3.0, 1.6)
-		var low := clampf(e.bolt / maxf(e.rifle.bolt, 0.1), 0.0, 1.0)
-		hands.position = Vector3(0.155 + sin(sway_t * 1.8) * 0.005 * k, -0.165 - absf(cos(sway_t * 1.8)) * 0.010 * k - 0.05 * sin(low * PI), -0.42 + _recoil * 0.09)
-		hands.rotation = Vector3(0.045 + _recoil * 0.16 - 0.30 * sin(low * PI) + (0.22 if e.run and k > 1.0 else 0.0), 0.10 + (0.5 if e.run and k > 1.0 else 0.0), 0.05 * sin(low * PI) * 4.0)
+		var low := sin(clampf(e.bolt / maxf(e.rifle.bolt, 0.1), 0.0, 1.0) * PI)
+		var run := 1.0 if e.run and k > 1.0 else 0.0
+		gun_off = Vector2(sin(sway_t * 1.8) * 0.013 * k + sin(sway_t * 0.7) * 0.003 - 0.10 * run, absf(cos(sway_t * 1.8)) * 0.024 * k + sin(sway_t * 1.1) * 0.003 + 0.12 * low - _recoil * 0.05 + 0.06 * run)
+		gun_turn = lerpf(gun_turn, -0.055 * low * 2.0 + 0.10 * _recoil - 0.16 * run, 1.0 - exp(-dt * 14.0))
 	print_mat.set_shader_parameter("glow", minf(0.25 * int(e.gear.get("tracker", 0)), 0.75))
 	_grass(3 if _frame > 2 else 200)
 	for a in e.animals:
@@ -539,6 +654,7 @@ func _beast(a: Dictionary) -> void:
 	if not seen:
 		return
 	b.transform = engine.placed(a)
+	b.light(shade.lit(p.x, p.z) if quality < 2 else 1.0, dark, p, engine.land.normal(p.x, p.z), d < 90.0 or engine.scoped)
 	var every := 1 if d < 70.0 or (engine.scoped and d < 200.0) else (2 if d < 140.0 else 4)
 	if a.state != "dead" or a.rig.fall < 1.0 or not b.has_meta("lies"):
 		if (a.uid + _frame) % every == 0 or a.rig.fall > 0.0:

@@ -7,6 +7,13 @@ const Data = preload("res://scripts/games/sniper_hold/sniper_hold_data.gd")
 var bad := 0
 var game
 
+## The animal a shot fired now would meet (the same way as engine.fire), or null.
+func _meets(e):
+	var dir: Vector3 = e.aim()
+	var z: float = e.ZERO[e.rifle.id]
+	var up := dir.cross(Vector3.UP).cross(dir).normalized()
+	return e.trace(e.eye(), (dir + up * (e.drop_at(z) / z)).normalized()).a
+
 func ok(v: bool, what: String) -> void:
 	if not v:
 		bad += 1
@@ -75,10 +82,20 @@ func _run(list: Array) -> void:
 		for film in [true, false]:
 			game.prefs.film = film
 			game.engine.tags = Data.TAGS
-			game.review_near(true, 40.0)
-			await _wait(1)
-			game.engine.kick = 0.0
-			game.engine.bolt = 0.0
+			# a place with a free way: about one shot in twenty meets a trunk, a rise or another animal (tools/miss_sniper_hold.gd)
+			var free := false
+			for d in [40.0, 30.0, 50.0, 60.0, 24.0]:
+				game.review_near(true, d)
+				await _wait(1)
+				game.engine.kick = 0.0
+				game.engine.bolt = 0.0
+				game._review.erase("scare")          # still frightened by the last shot
+				game._review.speed = 0.0
+				game.review_aim()
+				if _meets(game.engine) == game._review:
+					free = true
+					break
+			ok(free, name_ + ": a free way to an animal")
 			var shots: int = game.engine.shots
 			var had: int = game.engine.hits
 			game.review_aim()

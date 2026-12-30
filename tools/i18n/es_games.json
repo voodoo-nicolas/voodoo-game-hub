@@ -13,5 +13,11 @@
     "NOSE FIRST!": "¡DE PROA!",
     "Speed": "Velocidad",
     "Win 3 races without a crash": "Gana 3 carreras sin estrellarte"
+  },
+  "techwars": {
+    "Dash": "Esquiva",
+    "Fire": "Fuego",
+    "Warden": "Guardián",
+    "Lights Out": "A oscuras"
   }
 }
