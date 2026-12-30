@@ -3,7 +3,7 @@ extends RefCounted
 ## TechWars: what lasts between fights. XP earned, what it was spent on, stars, records, feats. No nodes: headless-testable.
 ## The purse is worked out (earned + badges - paid), so the copies of two devices merge without anything being paid twice.
 ## XP here is this game's own play money: never sold, never bought. badges: achievement id -> the XP it said it gives.
-## paid keys: "w:<weapon>", "p:<paint>", "m:<module>", "u:<upgrade>:<step>". stars: mission index -> bits (1 done, 2 armor, 4 time).
+## paid keys: "w:<weapon>", "p:<paint>", "m:<module>", "u:<upgrade>:<step>". stars: Data.key(mission) -> bits (1 done, 2 armor, 4 time).
 ## A feat (Data.FEATS) is never written down: it is done when its number is reached, and what it gives is yours from then on.
 
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -62,8 +62,9 @@ static func clean(d: Dictionary) -> Dictionary:
 			if full > 0:
 				out.paid[str(k)] = full
 	if d.get("stars") is Dictionary:
+		var keys := range(Data.MISSIONS.size()).map(func(i): return Data.key(i))
 		for k in d.stars:
-			if str(k).is_valid_int() and int(str(k)) >= 0 and int(str(k)) < Data.MISSIONS.size():
+			if str(k) in keys:
 				out.stars[str(k)] = _num(d.stars, k) & 7
 	for side in ["r", "l"]:
 		var w := Data.weapon(out["arm_" + side])
@@ -84,7 +85,7 @@ static func _owned(d: Dictionary, kind: String, thing: Dictionary) -> bool:
 # ---------- feats ----------
 
 static func _bits(d: Dictionary, i: int) -> int:
-	var b := int(d.stars.get(str(i), 0))
+	var b := int(d.stars.get(Data.key(i), 0))
 	return (b & 1) + ((b >> 1) & 1) + ((b >> 2) & 1)
 
 ## How far a feat is: the number it counts.
@@ -225,12 +226,20 @@ func done_total() -> int:
 		n += 1 if stars(i) > 0 else 0
 	return n
 
-## How many missions can be played: every finished one and the next.
+## How many missions can be played: everything up to the last one you have won, and the next. (Not up to the first gap:
+## whoever played when a place had ten missions keeps every place that was open.)
 func open_missions() -> int:
+	for i in range(Data.MISSIONS.size() - 1, -1, -1):
+		if stars(i) > 0:
+			return mini(Data.MISSIONS.size(), i + 2)
+	return 1
+
+## The mission to play next: the first one not won yet (the last one when all are).
+func next_mission() -> int:
 	for i in Data.MISSIONS.size():
 		if stars(i) == 0:
-			return i + 1
-	return Data.MISSIONS.size()
+			return i
+	return Data.MISSIONS.size() - 1
 
 ## Zones open in Survival: where you have won a mission (Rust City always).
 func open_zones() -> int:
@@ -239,14 +248,14 @@ func open_zones() -> int:
 ## Writes a won mission down; returns the XP it paid. more = 1.25 with the Salvager.
 func finished(i: int, level: int, got: Array, score: int, found: int, more: float = 1.0) -> int:
 	var was := stars(i)
-	var bits := int(data.stars.get(str(i), 0))
+	var bits := int(data.stars.get(Data.key(i), 0))
 	for k in 3:
 		if got[k]:
 			bits |= 1 << k
-	data.stars[str(i)] = bits
+	data.stars[Data.key(i)] = bits
 	if level == 2 and got[1]:
 		data.clean = int(data.clean) + 1
-	var pay := int(((found + 50 + i * 4) * [0.8, 1.0, 1.4][level] + 30 * (stars(i) - was)) * more)
+	var pay := int(((found + 50 + i * 3) * [0.8, 1.0, 1.4][level] + 30 * (stars(i) - was)) * more)
 	data.earned = int(data.earned) + pay
 	data.best = maxi(int(data.best), score)
 	save()

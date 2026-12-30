@@ -656,6 +656,9 @@
  "Octubre": [
   "scripts\\account\\consent_screen.gd"
  ],
+ "PACK 3 / TRY 1": [
+  "scripts\\games\\techwars\\techwars_data.gd"
+ ],
  "Path": [
   "scripts\\games\\water_flow\\water_flow_carousel.gd",
   "scripts\\games\\death\\death_carousel.gd"
@@ -1378,6 +1381,14 @@
  ],
  "recipe %s+%s uses an undefined id": [
   "scripts\\games\\creation\\creation_engine.gd"
+ ],
+ "render_mode ": [
+  "scripts\\games\\sniper_hold\\sniper_hold_plants.gd",
+  "scripts\\games\\sniper_hold\\sniper_hold_world.gd"
+ ],
+ "render_mode vertex_lighting, ": [
+  "scripts\\games\\sniper_hold\\sniper_hold_plants.gd",
+  "scripts\\games\\sniper_hold\\sniper_hold_world.gd"
  ],
  "resume last game": [
   "scripts\\hub\\hub.gd"

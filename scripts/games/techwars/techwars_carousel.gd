@@ -244,7 +244,7 @@ class Marks extends Control:
 				var q := x + w * clampf(r[4], 0.0, 1.0)
 				draw_line(Vector2(q, y + h * 0.24), Vector2(q, y + h * 0.80), Color.WHITE, 3.0)
 
-## The way through the fifty missions: five big nodes, the fifth a boss; the pages as dots below, two to a place.
+## The way through the missions: five big nodes, the fifth a boss; the pages as dots below, three to a place.
 class Path extends Control:
 	signal picked(i: int)
 	var at := 0
@@ -314,8 +314,9 @@ class Path extends Control:
 				for q in 3:
 					Art.star(self, o + Vector2((q - 1) * r * 0.66, rr * 1.42 + (r * 0.42 if i == at else 0.0) - absf(q - 1) * r * 0.10), r * 0.32, AMBER if q < n else Color(BONE, 0.28))
 		for q in Data.MISSIONS.size() / PAGE:
-			var p := Vector2(size.x * 0.5 + (q - 4.5) * 25.0 + (q / 2 - 2) * 12.0, size.y * 0.93)
-			draw_circle(p, 8.0 if q == z else 5.0, AMBER if q == z else Color(BONE, 0.55 if q * PAGE < open else 0.22))
+			var per := Data.PER_PLACE / PAGE
+			var p := Vector2(size.x * 0.5 + (q - (Data.MISSIONS.size() / PAGE - 1) * 0.5) * 20.0 + (q / per - 2) * 12.0, size.y * 0.93)
+			draw_circle(p, 7.5 if q == z else 4.5, AMBER if q == z else Color(BONE, 0.55 if q * PAGE < open else 0.22))
 
 class Menu extends Base:
 	var show: Show
@@ -813,7 +814,7 @@ class Menu extends Base:
 		if id == "landing":
 			refresh()
 		elif id == "campaign":
-			mission = clampi(g.progress.open_missions() - 1, 0, Data.MISSIONS.size() - 1)
+			mission = g.progress.next_mission()
 		elif id == "survival":
 			place = g.progress.open_zones() - 1
 		elif id == "shop":

@@ -1,8 +1,8 @@
-# Rust Pilot (id `techwars`, dev since 2026-12-30)
+# Rust Pilot (id `techwars`, Action, free; "In development" until pack 3)
 
 Owner's request: "make a game where youre inside a mechanical robotic armor. you fight against other robots in a post apocyliptic
-world." First person inside a 4.6 m suit, landscape, everything built in code (no models, no texture files). 50 missions in five
-places (10 each, every fifth a boss), Survival, online battles (2 to 4), a Shop paid in XP, feats that bring what is not sold
+world." First person inside a 4.6 m suit, landscape, everything built in code (no models, no texture files). 75 missions in five
+places (15 each, every fifth a boss; 50 until pack 3), each a chain of 5 to 8 objectives, Survival, online battles (2 to 4), a Shop paid in XP, feats that bring what is not sold
 (owner, the same day). Pack v1 published 2026-12-30, pack v2 (the owner's picture as Landing) the same day, "In development" (testers only).
 
 **Name**: "TechWars" until 2026-12-30; two Steam games about robot wars already use that, so the owner chose "Rust Pilot".
@@ -27,7 +27,16 @@ before a release. Id, files and save keys stay `techwars`.
 | `techwars_carousel.gd`, `techwars_result.gd` | menus (`games/techwars/MENU_MAP.md`), end card |
 
 ## Campaign, Shop, online: how they hang together
-- Mission types: waves, hold (Beacon), cores (Reactors), run (`points`, a countdown), hunt and boss. `PER_PLACE` 10, `BOSS_EVERY` 5.
+- Owner 2026-12-30: "make the missions much longer, atleast 3x or 4x longer", more missions, measured by objectives or metres, not
+  by time. So a mission is a chain: `"way"` in the data lists its objectives, `main` = the one it is named after; `Data.goals(i)`
+  builds them (waves from `squad()`, always the same for a mission). Kinds: clear, hold (Beacon), cores (Reactors), run (lights
+  against the clock), go (lights on foot, long ways, no clock), hunt, boss (always last). `PER_PLACE` 15, `BOSS_EVERY` 5.
+- Engine: `goals`, `stage`, `spec` = the objective now; `_goal_done()` mends 35% of the armor, sends `goal`, opens the next. The game
+  keeps the fight at that moment (`_check`, also in the save file): a lost mission goes on from there with whole armor, but without
+  the armor star; `paid` = what the earlier try was paid for already, so nothing pays twice.
+- Stars are kept under `Data.key(i)`: the first ten missions of a place have the number from when a place had ten, new ones are
+  `<place>_<n>`. Never change it. `open_missions()` = up to the last one won plus one; `next_mission()` = the first one not won.
+- XP a robot leaves: `SCRAP` of its points in the campaign, `SCRAP_SURVIVAL` in Survival (long missions would empty the Shop too soon).
 - `FEATS` in the data file: `stat` is a counter of `progress.data`, `gives` = `w:` weapon, `u:` sixth step of a part, `m:` module,
   `p:` paint. An item with a `feat` cannot be bought. The whole Shop costs about 31,500 XP, the campaign with all stars pays
   about 33,000; badges pay their XP too.

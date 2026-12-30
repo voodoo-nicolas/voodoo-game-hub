@@ -1,10 +1,10 @@
 extends RefCounted
 
 ## TechWars: the lists. Weapons, upgrades, modules, paints, feats, robots, zones, missions. No logic, no nodes.
-## Append to lists, never reorder ZONES / MISSIONS: progress is kept by mission index.
+## Append to lists, never reorder ZONES / MISSIONS: progress is kept by place and number in it, key().
 
 ## Shown on the Shop screen and the loading screen: raise it with every build that is handed out.
-const VERSION := "PACK 2"
+const VERSION := "PACK 3 / TRY 1"
 
 ## side r = right arm (gun), l = left arm (heavy). kind: slug, rail, plasma, missile, flame, beam, shell.
 ## dmg a hit, gap = seconds between shots, heat a shot (flame and beam: a second), spread in radians,
@@ -67,7 +67,7 @@ const FEATS := [
 	{"id": "wall", "stat": "wave", "goal": 12, "gives": "u:shield", "name": "The Wall", "what": "Reach wave 12 in Survival"},
 	{"id": "collector", "stat": "stars", "goal": 60, "gives": "u:cool", "name": "Star Pilot", "what": "Earn 60 stars"},
 	{"id": "untouched", "stat": "clean", "goal": 5, "gives": "m:wind", "name": "Untouchable", "what": "Win 5 missions on Hard with armor over half"},
-	{"id": "legend", "stat": "bosses", "goal": 10, "gives": "w:doomsday", "name": "Kingslayer", "what": "Win all 10 boss missions"},
+	{"id": "legend", "stat": "bosses", "goal": 10, "gives": "w:doomsday", "name": "Kingslayer", "what": "Win 10 boss missions"},
 	{"id": "rival", "stat": "net_wins", "goal": 1, "gives": "w:swarm", "name": "First Blood", "what": "Win an online battle"},
 	{"id": "duelist", "stat": "net_kills", "goal": 25, "gives": "u:optics", "name": "Duelist", "what": "Take down 25 pilots online"},
 	{"id": "champion", "stat": "net_wins", "goal": 10, "gives": "p:champion", "name": "Champion", "what": "Win 10 online battles"},
@@ -100,7 +100,7 @@ const BODIES := {
 		"core": [Vector3(0, 2.5, 0), 1.6, 0.0, 1.0]},
 }
 
-## near / far = the distance it likes to keep. gun = its attack. pay = points (a quarter of that in XP).
+## near / far = the distance it likes to keep. gun = its attack. pay = points (SCRAP of that in XP).
 const ROBOTS := {
 	"skitter": {"name": "Skitter", "body": "crab", "size": 0.85, "hp": 46.0, "speed": 11.0, "turn": 5.0, "near": 0.0, "far": 4.0, "gun": "bite", "dmg": 9.0, "gap": 1.1, "pay": 40, "col": "94602a"},
 	"grunt": {"name": "Rifleman", "body": "biped", "size": 1.0, "hp": 95.0, "speed": 5.6, "turn": 2.6, "near": 16.0, "far": 42.0, "gun": "burst", "dmg": 6.0, "gap": 2.3, "pay": 60, "col": "647040"},
@@ -131,114 +131,170 @@ const ZONES := [
 	{"id": "foundry", "name": "The Foundry", "where": "It still builds them"},
 ]
 
+## A mission is a chain of objectives: "way" lists them, main = the one the mission is named after (its own type, waves, par).
 ## type: clear (every wave), hold (keep the Beacon alive for `secs`), cores (blow up the Reactors), run (touch the `points`
-## lights one after the other within `secs`), hunt / boss (that robot). Ten in each place; every fifth is a boss.
-## waves: what comes, one after the other; hold and cores send them round again, run sends one at every light.
-## par = seconds for the time star.
+## lights one after the other within `secs`), go (the same on foot over long ways, without a clock), hunt / boss (that robot).
+## In "way": clear:<waves>, hold:<seconds>, cores:<how many>, run:<lights>, go:<lights>, hunt:<robot>; goals() makes the waves.
+## Fifteen in each place; every fifth is a boss. The first ten of a place are the campaign of pack 1: see key().
+## waves: what comes, one after the other; hold and cores send them round again, run and go send one at every light.
+## par = seconds for the time star (of the main objective; the rest is added by par()).
 const MISSIONS := [
-	{"z": 0, "type": "clear", "name": "First Steps", "waves": [{"skitter": 3}, {"grunt": 2}, {"grunt": 2, "skitter": 3}], "par": 110,
+	{"z": 0, "type": "clear", "name": "First Steps", "way": "main/go:3/clear:2/hold:40/clear:3", "waves": [{"skitter": 3}, {"grunt": 2}, {"grunt": 2, "skitter": 3}], "par": 110,
 		"brief": "Pilot, your suit is awake. The machines own this city. Take back one street."},
-	{"z": 0, "type": "hold", "name": "The Signal", "secs": 70, "waves": [{"skitter": 3}, {"grunt": 2}, {"drone": 3}, {"grunt": 2, "skitter": 2}], "par": 0,
+	{"z": 0, "type": "hold", "name": "The Signal", "way": "go:4/clear:3/cores:2/main/clear:2", "secs": 70, "waves": [{"skitter": 3}, {"grunt": 2}, {"drone": 3}, {"grunt": 2, "skitter": 2}], "par": 0,
 		"brief": "Our Beacon calls survivors home. They heard it too. Keep it standing."},
-	{"z": 0, "type": "run", "name": "Dead Phones", "points": 4, "secs": 140, "waves": [{"skitter": 2}, {"grunt": 2}, {"drone": 2}, {"grunt": 1, "skitter": 2}], "par": 85,
+	{"z": 0, "type": "run", "name": "Dead Phones", "way": "clear:2/main/go:4/hold:45/run:4", "points": 4, "secs": 140, "waves": [{"skitter": 2}, {"grunt": 2}, {"drone": 2}, {"grunt": 1, "skitter": 2}], "par": 85,
 		"brief": "Four old radio masts still work. Touch them all before they jam us."},
-	{"z": 0, "type": "cores", "name": "Lights Out", "cores": 3, "waves": [{"turret": 3, "grunt": 2}, {"skitter": 4}, {"grunt": 2, "drone": 2}], "par": 150,
+	{"z": 0, "type": "cores", "name": "Lights Out", "way": "go:4/clear:2/hold:45/main/run:4", "cores": 3, "waves": [{"turret": 3, "grunt": 2}, {"skitter": 4}, {"grunt": 2, "drone": 2}], "par": 150,
 		"brief": "Three Reactors feed this district. Blow them up and the streets go dark."},
-	{"z": 0, "type": "boss", "name": "Iron Hound", "boss": "hound", "waves": [{"hound": 1}], "par": 110,
+	{"z": 0, "type": "boss", "name": "Iron Hound", "way": "go:3/clear:2/cores:2/run:4/main", "boss": "hound", "waves": [{"hound": 1}], "par": 110,
 		"brief": "It sniffs for engines, and yours is the loudest in town. Step aside when it runs."},
-	{"z": 0, "type": "clear", "name": "Buzzard Season", "waves": [{"drone": 4}, {"drone": 3, "skitter": 3}, {"grunt": 2, "drone": 4}], "par": 130,
+	{"z": 0, "type": "clear", "name": "Buzzard Season", "way": "run:4/clear:2/main/hold:50/clear:2", "waves": [{"drone": 4}, {"drone": 3, "skitter": 3}, {"grunt": 2, "drone": 4}], "par": 130,
 		"brief": "They circle over the market. Look up, pilot."},
-	{"z": 0, "type": "hold", "name": "School Bus", "secs": 80, "waves": [{"skitter": 4}, {"grunt": 2, "drone": 1}, {"skitter": 3, "grunt": 1}, {"grunt": 3}], "par": 0,
+	{"z": 0, "type": "hold", "name": "School Bus", "way": "go:4/clear:2/main/cores:2/run:5", "secs": 80, "waves": [{"skitter": 4}, {"grunt": 2, "drone": 1}, {"skitter": 3, "grunt": 1}, {"grunt": 3}], "par": 0,
 		"brief": "Forty children in one bus, and it will not start. Give us eighty seconds."},
-	{"z": 0, "type": "clear", "name": "First Brute", "waves": [{"grunt": 3}, {"skitter": 5}, {"brute": 1, "grunt": 1}], "par": 140,
+	{"z": 0, "type": "clear", "name": "First Brute", "way": "clear:2/go:4/cores:3/main/hold:45", "waves": [{"grunt": 3}, {"skitter": 5}, {"brute": 1, "grunt": 1}], "par": 140,
 		"brief": "Something heavy is coming down the avenue. It carries a Reactor on its back."},
-	{"z": 0, "type": "cores", "name": "Crane Row", "cores": 4, "waves": [{"turret": 4, "grunt": 2}, {"skitter": 5}, {"drone": 3, "grunt": 2}], "par": 170,
+	{"z": 0, "type": "cores", "name": "Crane Row", "way": "go:5/clear:2/main/clear:3/run:4", "cores": 4, "waves": [{"turret": 4, "grunt": 2}, {"skitter": 5}, {"drone": 3, "grunt": 2}], "par": 170,
 		"brief": "They feed the big one from here. Cut its breakfast."},
-	{"z": 0, "type": "boss", "name": "Rust King", "boss": "king", "waves": [{"king": 1}], "par": 150,
+	{"z": 0, "type": "boss", "name": "Rust King", "way": "go:4/cores:3/clear:3/hold:45/main", "boss": "king", "waves": [{"king": 1}], "par": 150,
 		"brief": "It was a crane once. Now it rules. The Reactor on its back is its weak spot."},
-	{"z": 1, "type": "clear", "name": "Dead Ships", "waves": [{"drone": 4}, {"grunt": 3, "skitter": 3}, {"lancer": 1, "grunt": 2}, {"brute": 1, "drone": 3}], "par": 170,
+	{"z": 0, "type": "clear", "name": "Night Market", "way": "go:4/clear:2/cores:3/main/run:5", "n": 4,
+		"brief": "Lights are burning in the market, and nobody paid the bill. Go and look."},
+	{"z": 0, "type": "hold", "name": "Water Tower", "way": "go:4/clear:3/cores:3/main/clear:2", "n": 80,
+		"brief": "One clean tank left in the whole city. They want to drain it."},
+	{"z": 0, "type": "go", "name": "Tram Line 9", "way": "clear:3/main/hold:50/cores:3/clear:2", "n": 7,
+		"brief": "Walk the old tram line from end to end. Tomorrow, people will follow it."},
+	{"z": 0, "type": "cores", "name": "Scrap Yard", "way": "go:5/clear:3/main/hold:50/run:5", "n": 5,
+		"brief": "They melt our cars down to build more of themselves. Shut it."},
+	{"z": 0, "type": "boss", "name": "The Pack", "way": "go:5/clear:3/cores:3/run:5/main", "boss": "hound", "waves": [{"hound": 2}], "par": 150,
+		"brief": "The Hound had a family. Two of them, and they hunt together."},
+	{"z": 1, "type": "clear", "name": "Dead Ships", "way": "go:4/main/cores:3/hold:50/clear:2", "waves": [{"drone": 4}, {"grunt": 3, "skitter": 3}, {"lancer": 1, "grunt": 2}, {"brute": 1, "drone": 3}], "par": 170,
 		"brief": "Lancers ahead. When you see the red line, dash."},
-	{"z": 1, "type": "cores", "name": "Pump Station", "cores": 4, "waves": [{"turret": 4, "lancer": 1}, {"skitter": 5}, {"grunt": 3}], "par": 170,
+	{"z": 1, "type": "cores", "name": "Pump Station", "way": "clear:2/go:5/main/run:4/clear:3", "cores": 4, "waves": [{"turret": 4, "lancer": 1}, {"skitter": 5}, {"grunt": 3}], "par": 170,
 		"brief": "They pump poison into the last clean bay. Four Reactors. No mercy."},
-	{"z": 1, "type": "run", "name": "Low Tide", "points": 5, "secs": 150, "waves": [{"skitter": 3}, {"drone": 3}, {"grunt": 3}, {"lancer": 1, "skitter": 3}], "par": 95,
+	{"z": 1, "type": "run", "name": "Low Tide", "way": "clear:3/main/hold:50/cores:3/go:5", "points": 5, "secs": 150, "waves": [{"skitter": 3}, {"drone": 3}, {"grunt": 3}, {"lancer": 1, "skitter": 3}], "par": 95,
 		"brief": "The sea gave the road back, for two minutes. Follow the lights across."},
-	{"z": 1, "type": "clear", "name": "Long Shots", "waves": [{"lancer": 2}, {"grunt": 3, "lancer": 1}, {"lancer": 3, "drone": 2}], "par": 160,
+	{"z": 1, "type": "clear", "name": "Long Shots", "way": "go:4/clear:2/run:5/main/cores:3", "waves": [{"lancer": 2}, {"grunt": 3, "lancer": 1}, {"lancer": 3, "drone": 2}], "par": 160,
 		"brief": "Four Lancers on the docks. Never stand still for longer than a breath."},
-	{"z": 1, "type": "hunt", "name": "The Red Ace", "boss": "ace", "waves": [{"ace": 1, "drone": 2}], "par": 100,
+	{"z": 1, "type": "hunt", "name": "The Red Ace", "way": "go:5/clear:3/cores:3/hold:50/main", "boss": "ace", "waves": [{"ace": 1, "drone": 2}], "par": 100,
 		"brief": "One of them learned to fight like a pilot. It has been waiting for you."},
-	{"z": 1, "type": "hold", "name": "Lighthouse", "secs": 90, "waves": [{"grunt": 3}, {"drone": 4}, {"skitter": 5}, {"lancer": 1, "grunt": 2}], "par": 0,
+	{"z": 1, "type": "hold", "name": "Lighthouse", "way": "run:5/clear:2/cores:3/go:4/main/clear:2", "secs": 90, "waves": [{"grunt": 3}, {"drone": 4}, {"skitter": 5}, {"lancer": 1, "grunt": 2}], "par": 0,
 		"brief": "The boats are coming home tonight. Somebody has to keep the light on."},
-	{"z": 1, "type": "clear", "name": "Container Maze", "waves": [{"skitter": 6}, {"grunt": 4}, {"brute": 1, "skitter": 3}, {"lancer": 2, "grunt": 2}], "par": 190,
+	{"z": 1, "type": "clear", "name": "Container Maze", "way": "go:5/main/hold:55/cores:3/run:5", "waves": [{"skitter": 6}, {"grunt": 4}, {"brute": 1, "skitter": 3}, {"lancer": 2, "grunt": 2}], "par": 190,
 		"brief": "They hide between the boxes. So can you."},
-	{"z": 1, "type": "run", "name": "Fog Run", "points": 5, "secs": 150, "waves": [{"drone": 3}, {"grunt": 3}, {"skitter": 5}, {"brute": 1}], "par": 105,
+	{"z": 1, "type": "run", "name": "Fog Run", "way": "go:4/clear:2/cores:3/clear:2/main/hold:50", "points": 5, "secs": 150, "waves": [{"drone": 3}, {"grunt": 3}, {"skitter": 5}, {"brute": 1}], "par": 105,
 		"brief": "You will not see them. They will hear you. Do not stop."},
-	{"z": 1, "type": "cores", "name": "Fuel Dock", "cores": 5, "waves": [{"turret": 5, "lancer": 1}, {"grunt": 3, "drone": 2}, {"skitter": 6}], "par": 200,
+	{"z": 1, "type": "cores", "name": "Fuel Dock", "way": "clear:3/go:5/hold:50/main/run:5", "cores": 5, "waves": [{"turret": 5, "lancer": 1}, {"grunt": 3, "drone": 2}, {"skitter": 6}], "par": 200,
 		"brief": "One spark, and the whole pier goes. Bring five."},
-	{"z": 1, "type": "boss", "name": "Harbor Claw", "boss": "claw", "waves": [{"claw": 1}], "par": 170,
+	{"z": 1, "type": "boss", "name": "Harbor Claw", "way": "go:5/clear:3/run:5/cores:3/hold:50/main", "boss": "claw", "waves": [{"claw": 1}], "par": 170,
 		"brief": "Something big walks on the sea floor. Jump when it stamps."},
-	{"z": 2, "type": "clear", "name": "Burning Ground", "waves": [{"skitter": 6}, {"warden": 1, "grunt": 2}, {"warden": 2, "drone": 3}, {"brute": 1, "warden": 1, "lancer": 1}], "par": 190,
+	{"z": 1, "type": "clear", "name": "Oil Slick", "way": "go:5/cores:3/main/hold:55/run:5/clear:2", "n": 4,
+		"brief": "The water burns if you look at it wrong. Look at it wrong."},
+	{"z": 1, "type": "hold", "name": "Last Ferry", "way": "run:5/clear:3/cores:4/go:5/main/clear:2", "n": 95,
+		"brief": "The last ferry is loading. It will not come a second time."},
+	{"z": 1, "type": "go", "name": "Breakwater", "way": "clear:3/main/cores:4/hold:55/hunt:hound/clear:2", "n": 8,
+		"brief": "Walk the sea wall to its end. Every light you pass shows the boats the way."},
+	{"z": 1, "type": "cores", "name": "Salt Works", "way": "go:5/clear:3/hold:55/main/run:5/hunt:ace", "n": 6,
+		"brief": "Salt eats iron. Their Reactors keep it off. Help the salt."},
+	{"z": 1, "type": "boss", "name": "King Tide", "way": "go:6/clear:3/cores:4/hold:55/run:5/main", "boss": "claw", "waves": [{"king": 1}, {"claw": 1}], "par": 300,
+		"brief": "The King is back from the scrapyard, and it has made a friend."},
+	{"z": 2, "type": "clear", "name": "Burning Ground", "way": "go:5/main/cores:3/hold:55/run:5/clear:2", "waves": [{"skitter": 6}, {"warden": 1, "grunt": 2}, {"warden": 2, "drone": 3}, {"brute": 1, "warden": 1, "lancer": 1}], "par": 190,
 		"brief": "Wardens carry a shield. Get round them, or break it."},
-	{"z": 2, "type": "hold", "name": "Last Convoy", "secs": 100, "waves": [{"grunt": 3}, {"skitter": 5}, {"brute": 1, "drone": 2}, {"warden": 1, "lancer": 1}], "par": 0,
+	{"z": 2, "type": "hold", "name": "Last Convoy", "way": "clear:2/go:5/cores:4/clear:2/main/run:5", "secs": 100, "waves": [{"grunt": 3}, {"skitter": 5}, {"brute": 1, "drone": 2}, {"warden": 1, "lancer": 1}], "par": 0,
 		"brief": "Four hundred people are crossing behind you. Give them a hundred seconds."},
-	{"z": 2, "type": "cores", "name": "Fuel Lines", "cores": 5, "waves": [{"turret": 5, "warden": 1}, {"drone": 5}, {"grunt": 3, "lancer": 1}], "par": 200,
+	{"z": 2, "type": "cores", "name": "Fuel Lines", "way": "go:5/clear:3/hold:55/main/run:5/clear:2", "cores": 5, "waves": [{"turret": 5, "warden": 1}, {"drone": 5}, {"grunt": 3, "lancer": 1}], "par": 200,
 		"brief": "The whole refinery is one big bomb. Light it."},
-	{"z": 2, "type": "run", "name": "Cinder Run", "points": 5, "secs": 150, "waves": [{"skitter": 5}, {"warden": 1, "drone": 2}, {"grunt": 4}, {"brute": 1, "drone": 2}], "par": 105,
+	{"z": 2, "type": "run", "name": "Cinder Run", "way": "clear:3/cores:3/main/hold:55/go:5/hunt:ace", "points": 5, "secs": 150, "waves": [{"skitter": 5}, {"warden": 1, "drone": 2}, {"grunt": 4}, {"brute": 1, "drone": 2}], "par": 105,
 		"brief": "The ground is hot and the bridges are going. Run."},
-	{"z": 2, "type": "boss", "name": "The Smelters", "boss": "smelter", "waves": [{"smelter": 2}], "par": 190,
+	{"z": 2, "type": "boss", "name": "The Smelters", "way": "go:5/clear:3/cores:4/run:5/clear:2/main", "boss": "smelter", "waves": [{"smelter": 2}], "par": 190,
 		"brief": "Two of them, and they never leave each other alone. Split them up."},
-	{"z": 2, "type": "clear", "name": "Smoke Screen", "waves": [{"lancer": 2, "drone": 2}, {"skitter": 8}, {"warden": 2, "grunt": 2}, {"brute": 2}], "par": 210,
+	{"z": 2, "type": "clear", "name": "Smoke Screen", "way": "run:5/main/go:5/hold:60/cores:4/clear:2", "waves": [{"lancer": 2, "drone": 2}, {"skitter": 8}, {"warden": 2, "grunt": 2}, {"brute": 2}], "par": 210,
 		"brief": "The scanners are blind in here. Trust your eyes."},
-	{"z": 2, "type": "hold", "name": "Fire Brigade", "secs": 105, "waves": [{"drone": 4}, {"grunt": 3, "skitter": 3}, {"warden": 2}, {"brute": 1, "grunt": 2}], "par": 0,
+	{"z": 2, "type": "hold", "name": "Fire Brigade", "way": "go:5/clear:3/hunt:hound/cores:3/main/clear:2", "secs": 105, "waves": [{"drone": 4}, {"grunt": 3, "skitter": 3}, {"warden": 2}, {"brute": 1, "grunt": 2}], "par": 0,
 		"brief": "Our crews are putting out the last tank. Keep the machines off their backs."},
-	{"z": 2, "type": "clear", "name": "Ash Storm", "waves": [{"drone": 6}, {"grunt": 4, "lancer": 1}, {"warden": 2, "skitter": 4}, {"brute": 2, "drone": 2}], "par": 230,
+	{"z": 2, "type": "clear", "name": "Ash Storm", "way": "cores:4/go:5/hold:60/run:5/clear:2/main", "waves": [{"drone": 6}, {"grunt": 4, "lancer": 1}, {"warden": 2, "skitter": 4}, {"brute": 2, "drone": 2}], "par": 230,
 		"brief": "They wait until nobody can see the sky. Then they come all at once."},
-	{"z": 2, "type": "cores", "name": "Chimney Row", "cores": 6, "waves": [{"turret": 6, "warden": 1}, {"lancer": 2, "drone": 3}, {"grunt": 4, "skitter": 3}], "par": 230,
+	{"z": 2, "type": "cores", "name": "Chimney Row", "way": "go:6/clear:3/hunt:ace/main/hold:55/run:5", "cores": 6, "waves": [{"turret": 6, "warden": 1}, {"lancer": 2, "drone": 3}, {"grunt": 4, "skitter": 3}], "par": 230,
 		"brief": "Six Reactors under six chimneys. Make them cough."},
-	{"z": 2, "type": "boss", "name": "The Furnace", "boss": "furnace", "waves": [{"furnace": 1}], "par": 190,
+	{"z": 2, "type": "boss", "name": "The Furnace", "way": "go:5/clear:3/cores:4/hold:60/run:5/main", "boss": "furnace", "waves": [{"furnace": 1}], "par": 190,
 		"brief": "It burns everything near it. Keep moving, keep your distance."},
-	{"z": 3, "type": "clear", "name": "White Silence", "waves": [{"lancer": 3}, {"skitter": 7}, {"brute": 2}, {"warden": 2, "lancer": 2}], "par": 200,
+	{"z": 2, "type": "clear", "name": "Slag Field", "way": "go:6/cores:4/main/hold:60/run:6/clear:2", "n": 4,
+		"brief": "The ground is still soft. So are they, if you hit them hard enough."},
+	{"z": 2, "type": "hold", "name": "Cooling Tower", "way": "go:5/clear:3/cores:4/hunt:hound/main/run:5", "n": 110,
+		"brief": "Our people are hiding in the tower. Stand in the door."},
+	{"z": 2, "type": "go", "name": "Pipeline", "way": "clear:3/main/cores:4/hold:60/run:5/hunt:ace", "n": 8,
+		"brief": "Follow the big pipe. Where it ends, their fuel begins."},
+	{"z": 2, "type": "cores", "name": "Black Gold", "way": "go:6/clear:3/hold:60/main/hunt:ace/run:6", "n": 6,
+		"brief": "They are pumping up the last oil on Earth. Leave it in the ground."},
+	{"z": 2, "type": "boss", "name": "Red Squadron", "way": "go:6/clear:3/cores:5/hold:60/run:6/main", "boss": "ace", "waves": [{"ace": 1}, {"ace": 2}], "par": 220,
+		"brief": "Three Aces in the same paint. They have come for you by name."},
+	{"z": 3, "type": "clear", "name": "White Silence", "way": "go:6/main/cores:4/hold:60/run:5/hunt:hound", "waves": [{"lancer": 3}, {"skitter": 7}, {"brute": 2}, {"warden": 2, "lancer": 2}], "par": 200,
 		"brief": "The last army froze right here. Their machines did not."},
-	{"z": 3, "type": "run", "name": "Thin Ice", "points": 6, "secs": 175, "waves": [{"drone": 4}, {"skitter": 6}, {"lancer": 2}, {"warden": 2}, {"brute": 1, "drone": 3}], "par": 130,
+	{"z": 3, "type": "run", "name": "Thin Ice", "way": "clear:3/cores:4/hold:60/main/go:5/clear:2", "points": 6, "secs": 175, "waves": [{"drone": 4}, {"skitter": 6}, {"lancer": 2}, {"warden": 2}, {"brute": 1, "drone": 3}], "par": 130,
 		"brief": "The lake holds one suit, if it keeps moving. Six lights to the other side."},
-	{"z": 3, "type": "cores", "name": "Cold Storage", "cores": 5, "waves": [{"turret": 5, "lancer": 2}, {"warden": 2, "drone": 2}, {"skitter": 8}], "par": 210,
+	{"z": 3, "type": "cores", "name": "Cold Storage", "way": "go:6/clear:3/run:5/main/hunt:ace/hold:60", "cores": 5, "waves": [{"turret": 5, "lancer": 2}, {"warden": 2, "drone": 2}, {"skitter": 8}], "par": 210,
 		"brief": "They keep spare Reactors on ice. Warm them up."},
-	{"z": 3, "type": "hold", "name": "Snowed In", "secs": 100, "waves": [{"grunt": 4}, {"lancer": 2, "drone": 2}, {"brute": 1, "grunt": 2}, {"warden": 2}], "par": 0,
+	{"z": 3, "type": "hold", "name": "Snowed In", "way": "run:6/clear:3/cores:4/go:5/main/clear:3", "secs": 100, "waves": [{"grunt": 4}, {"lancer": 2, "drone": 2}, {"brute": 1, "grunt": 2}, {"warden": 2}], "par": 0,
 		"brief": "The doctor needs two hands and a hundred quiet seconds. You are the quiet."},
-	{"z": 3, "type": "hunt", "name": "Twin Aces", "boss": "ace", "waves": [{"ace": 2}], "par": 150,
+	{"z": 3, "type": "hunt", "name": "Twin Aces", "way": "go:6/clear:3/hold:60/cores:4/run:5/main", "boss": "ace", "waves": [{"ace": 2}], "par": 150,
 		"brief": "The Ace has a brother. Take them one at a time, if they let you."},
-	{"z": 3, "type": "clear", "name": "Avalanche", "waves": [{"skitter": 8}, {"brute": 2}, {"grunt": 4, "lancer": 2}, {"brute": 2, "warden": 1}], "par": 230,
+	{"z": 3, "type": "clear", "name": "Avalanche", "way": "go:6/hold:60/cores:4/main/run:6/hunt:smelter", "waves": [{"skitter": 8}, {"brute": 2}, {"grunt": 4, "lancer": 2}, {"brute": 2, "warden": 1}], "par": 230,
 		"brief": "They come down the mountain, and they do not stop for walls."},
-	{"z": 3, "type": "run", "name": "Night Mail", "points": 6, "secs": 175, "waves": [{"skitter": 6}, {"warden": 2}, {"drone": 5}, {"lancer": 2, "grunt": 2}, {"brute": 1, "skitter": 4}], "par": 135,
+	{"z": 3, "type": "run", "name": "Night Mail", "way": "clear:3/go:5/hold:60/cores:4/clear:2/main", "points": 6, "secs": 175, "waves": [{"skitter": 6}, {"warden": 2}, {"drone": 5}, {"lancer": 2, "grunt": 2}, {"brute": 1, "skitter": 4}], "par": 135,
 		"brief": "Somebody wrote letters to the last army. Bring them to every camp."},
-	{"z": 3, "type": "hold", "name": "The Gate", "secs": 120, "waves": [{"grunt": 3, "drone": 2}, {"brute": 1, "skitter": 4}, {"lancer": 2}, {"warden": 2, "drone": 2}], "par": 0,
+	{"z": 3, "type": "hold", "name": "The Gate", "way": "go:6/clear:3/cores:5/hunt:hound/main/run:6", "secs": 120, "waves": [{"grunt": 3, "drone": 2}, {"brute": 1, "skitter": 4}, {"lancer": 2}, {"warden": 2, "drone": 2}], "par": 0,
 		"brief": "Our engineers need two minutes to open the mountain gate. Buy them."},
-	{"z": 3, "type": "clear", "name": "Frozen Column", "waves": [{"warden": 3}, {"lancer": 3, "drone": 2}, {"brute": 2, "grunt": 2}, {"warden": 2, "lancer": 2, "skitter": 3}], "par": 250,
+	{"z": 3, "type": "clear", "name": "Frozen Column", "way": "run:6/cores:4/hold:65/go:5/hunt:ace/main", "waves": [{"warden": 3}, {"lancer": 3, "drone": 2}, {"brute": 2, "grunt": 2}, {"warden": 2, "lancer": 2, "skitter": 3}], "par": 250,
 		"brief": "Forty machines in a row, asleep. You just woke up the front ones."},
-	{"z": 3, "type": "boss", "name": "White Widow", "boss": "widow", "waves": [{"widow": 1}], "par": 200,
+	{"z": 3, "type": "boss", "name": "White Widow", "way": "go:6/clear:3/cores:5/run:6/hold:60/main", "boss": "widow", "waves": [{"widow": 1}], "par": 200,
 		"brief": "She nests in the ice. Shoot her legs and she slows down."},
-	{"z": 4, "type": "clear", "name": "Assembly Line", "waves": [{"grunt": 5}, {"warden": 2, "drone": 4}, {"brute": 2, "lancer": 1}, {"skitter": 8}, {"brute": 2, "warden": 1, "lancer": 1}], "par": 240,
+	{"z": 3, "type": "clear", "name": "Whiteout", "way": "run:6/cores:5/main/hold:65/go:6/hunt:ace", "n": 5,
+		"brief": "Snow in every direction. Shoot at what moves."},
+	{"z": 3, "type": "hold", "name": "Radio Silence", "way": "go:6/clear:3/cores:5/hunt:hound/main/clear:3", "n": 120,
+		"brief": "A voice from the south, the first in years. Keep the Beacon up until it answers."},
+	{"z": 3, "type": "go", "name": "The Long March", "way": "clear:3/main/hold:65/cores:5/run:6/clear:3", "n": 9,
+		"brief": "The last army walked this road and never arrived. Finish it for them."},
+	{"z": 3, "type": "cores", "name": "Frozen Hearts", "way": "go:6/clear:3/hunt:smelter/main/hold:65/run:6", "n": 7,
+		"brief": "Their hearts are frozen, not dead. Break them before they thaw."},
+	{"z": 3, "type": "boss", "name": "Widow's Nest", "way": "go:7/clear:3/cores:5/hold:65/run:6/main", "boss": "widow", "waves": [{"hound": 2}, {"widow": 1}], "par": 300,
+		"brief": "She has a new nest and two Hounds at the door. She is home."},
+	{"z": 4, "type": "clear", "name": "Assembly Line", "way": "go:6/cores:4/main/hold:65/run:6/hunt:smelter/clear:2", "waves": [{"grunt": 5}, {"warden": 2, "drone": 4}, {"brute": 2, "lancer": 1}, {"skitter": 8}, {"brute": 2, "warden": 1, "lancer": 1}], "par": 240,
 		"brief": "This is where they are born. New ones come off the line every minute."},
-	{"z": 4, "type": "cores", "name": "Power Down", "cores": 6, "waves": [{"turret": 6, "brute": 1}, {"warden": 2, "drone": 3}, {"lancer": 2, "skitter": 4}], "par": 230,
+	{"z": 4, "type": "cores", "name": "Power Down", "way": "clear:3/go:6/hunt:hound/main/hold:65/run:6/clear:3", "cores": 6, "waves": [{"turret": 6, "brute": 1}, {"warden": 2, "drone": 3}, {"lancer": 2, "skitter": 4}], "par": 230,
 		"brief": "Six Reactors keep the Foundry alive. You are the off switch."},
-	{"z": 4, "type": "run", "name": "Conveyor", "points": 7, "secs": 185, "waves": [{"skitter": 6}, {"grunt": 4, "drone": 2}, {"warden": 2}, {"brute": 1, "lancer": 1}, {"drone": 6}, {"brute": 2}], "par": 150,
+	{"z": 4, "type": "run", "name": "Conveyor", "way": "go:6/clear:3/cores:5/hold:65/main/hunt:ace/clear:3", "points": 7, "secs": 185, "waves": [{"skitter": 6}, {"grunt": 4, "drone": 2}, {"warden": 2}, {"brute": 1, "lancer": 1}, {"drone": 6}, {"brute": 2}], "par": 150,
 		"brief": "Seven doors, and they all close in three minutes. Be on the right side."},
-	{"z": 4, "type": "clear", "name": "Quality Control", "waves": [{"lancer": 3, "drone": 3}, {"warden": 3, "grunt": 2}, {"brute": 3}, {"ace": 1, "drone": 3}], "par": 260,
+	{"z": 4, "type": "clear", "name": "Quality Control", "way": "run:6/cores:5/go:6/hold:65/clear:2/main/hunt:smelter", "waves": [{"lancer": 3, "drone": 3}, {"warden": 3, "grunt": 2}, {"brute": 3}, {"ace": 1, "drone": 3}], "par": 260,
 		"brief": "These ones passed every test. You are the next one."},
-	{"z": 4, "type": "boss", "name": "The Bulwark", "boss": "bulwark", "waves": [{"bulwark": 1}], "par": 210,
+	{"z": 4, "type": "boss", "name": "The Bulwark", "way": "go:6/clear:3/cores:5/hold:65/run:6/clear:3/main", "boss": "bulwark", "waves": [{"bulwark": 1}], "par": 210,
 		"brief": "A wall that walks. Break the shield, or get behind it."},
-	{"z": 4, "type": "hold", "name": "Overtime", "secs": 125, "waves": [{"brute": 1, "drone": 3}, {"warden": 2, "grunt": 2}, {"lancer": 3}, {"skitter": 8}], "par": 0,
+	{"z": 4, "type": "hold", "name": "Overtime", "way": "clear:3/go:6/cores:5/hunt:ace/main/clear:3/run:6", "secs": 125, "waves": [{"brute": 1, "drone": 3}, {"warden": 2, "grunt": 2}, {"lancer": 3}, {"skitter": 8}], "par": 0,
 		"brief": "We are copying their plans. All of them. It takes as long as it takes."},
-	{"z": 4, "type": "cores", "name": "Seven Hearts", "cores": 7, "waves": [{"turret": 7, "warden": 1}, {"brute": 2, "drone": 2}, {"lancer": 2, "warden": 2}], "par": 260,
+	{"z": 4, "type": "cores", "name": "Seven Hearts", "way": "go:7/clear:3/hold:70/run:6/main/hunt:smelter/clear:3", "cores": 7, "waves": [{"turret": 7, "warden": 1}, {"brute": 2, "drone": 2}, {"lancer": 2, "warden": 2}], "par": 260,
 		"brief": "The Foreman has seven spare hearts. Leave it with one."},
-	{"z": 4, "type": "clear", "name": "Last Shift Out", "waves": [{"skitter": 9}, {"brute": 2, "lancer": 2}, {"warden": 3, "drone": 4}, {"brute": 3, "grunt": 2}, {"ace": 1, "warden": 2}], "par": 320,
+	{"z": 4, "type": "clear", "name": "Last Shift Out", "way": "go:6/cores:5/hold:70/hunt:hound/run:6/clear:2/main", "waves": [{"skitter": 9}, {"brute": 2, "lancer": 2}, {"warden": 3, "drone": 4}, {"brute": 3, "grunt": 2}, {"ace": 1, "warden": 2}], "par": 320,
 		"brief": "Everything that can still walk is walking at you."},
-	{"z": 4, "type": "hold", "name": "No Way Back", "secs": 130, "waves": [{"brute": 1, "grunt": 3}, {"skitter": 7}, {"warden": 2, "lancer": 1}, {"ace": 1}], "par": 0,
+	{"z": 4, "type": "hold", "name": "No Way Back", "way": "go:7/clear:3/cores:5/hunt:ace/clear:3/main/run:7", "secs": 130, "waves": [{"brute": 1, "grunt": 3}, {"skitter": 7}, {"warden": 2, "lancer": 1}, {"ace": 1}], "par": 0,
 		"brief": "The charge is planted. Guard it until it is ready. After that, run."},
-	{"z": 4, "type": "boss", "name": "The Foreman", "boss": "foreman", "waves": [{"foreman": 1}], "par": 260,
+	{"z": 4, "type": "boss", "name": "The Foreman", "way": "go:7/clear:3/cores:6/hold:70/hunt:smelter/run:6/main", "boss": "foreman", "waves": [{"foreman": 1}], "par": 260,
 		"brief": "It gave the order, forty years ago, and nobody told it to stop. Tell it."},
+	{"z": 4, "type": "clear", "name": "Aftershock", "way": "go:7/cores:5/main/hold:70/run:7/hunt:ace/clear:2", "n": 5,
+		"brief": "The Foreman is gone. Somebody forgot to tell the machines."},
+	{"z": 4, "type": "hold", "name": "Open Doors", "way": "clear:3/go:6/cores:5/hunt:smelter/main/run:6/clear:3", "n": 130,
+		"brief": "Prisoners are coming up from the lower halls. Hold the gate for every one of them."},
+	{"z": 4, "type": "go", "name": "The Way Down", "way": "clear:3/main/cores:6/hold:70/hunt:hound/run:7/clear:3", "n": 10,
+		"brief": "Behind the Foundry stands another Foundry. Follow the lights."},
+	{"z": 4, "type": "cores", "name": "Master Switch", "way": "go:7/clear:3/hold:70/hunt:ace/main/run:7/clear:3", "n": 8,
+		"brief": "Eight Reactors, one switch. It was built so that nobody could reach it."},
+	{"z": 4, "type": "boss", "name": "The Rust Parade", "way": "go:7/clear:3/cores:6/hold:70/run:7/main", "boss": "foreman", "waves": [{"king": 1}, {"claw": 1}, {"furnace": 1}, {"widow": 1}, {"foreman": 1}], "par": 800,
+		"brief": "It has rebuilt them all for one last walk. End it, pilot."},
 ]
-const PER_PLACE := 10
+const PER_PLACE := 15
 const BOSS_EVERY := 5
+
+const SCRAP := 0.07                     # XP a robot leaves behind, as a share of its points: in the campaign
+const SCRAP_SURVIVAL := 0.25
 
 const LEVELS := ["Easy", "Normal", "Hard"]
 const HURT := [0.55, 1.0, 1.5]          # what a hit on you costs, by difficulty
@@ -268,6 +324,94 @@ static func feat(id: String) -> Dictionary:
 
 static func is_boss(i: int) -> bool:
 	return i >= 0 and i % BOSS_EVERY == BOSS_EVERY - 1
+
+## The name a mission has in the save file: the first ten of a place keep the number they had when a place had ten.
+static func key(i: int) -> String:
+	var z := i / PER_PLACE
+	var k := i % PER_PLACE
+	return str(z * 10 + k) if k < 10 else "%d_%d" % [z, k]
+
+## The objectives of mission i in order, always the same: [{type, waves, points / secs / cores, par}].
+static func goals(i: int) -> Array:
+	var m: Dictionary = MISSIONS[i]
+	var out := []
+	var rng := RandomNumberGenerator.new()
+	for w in str(m.way).split("/"):
+		rng.seed = 7919 * i + out.size() * 31 + 5
+		var g := {}
+		if w != "main":
+			g = _goal(w.get_slice(":", 0), w.get_slice(":", 1), i, rng)
+		elif m.has("n"):
+			g = _goal(m.type, str(m.n), i, rng)
+		else:
+			for k in ["type", "waves", "points", "secs", "cores"]:
+				if m.has(k):
+					g[k] = m[k]
+			g["par"] = int(m.par) if int(m.par) > 0 else int(m.get("secs", 60)) + 5
+		out.append(g)
+	return out
+
+static func _goal(type: String, what: String, i: int, rng: RandomNumberGenerator) -> Dictionary:
+	var n := int(what)
+	var g := {"type": type, "waves": []}
+	match type:
+		"clear":
+			for k in n:
+				g.waves.append(squad(i, 1.0 + 0.15 * k, rng))
+			g["par"] = 15 + 38 * n
+		"hold":
+			g["secs"] = n
+			for k in 4:
+				g.waves.append(squad(i, 0.9, rng))
+			g["par"] = n + 5
+		"cores":
+			g["cores"] = n
+			var first := squad(i, 0.5, rng)
+			first["turret"] = n
+			g.waves = [first, squad(i, 0.9, rng), squad(i, 0.9, rng)]
+			g["par"] = 45 + 33 * n
+		"run", "go":
+			g["points"] = n
+			for k in n:
+				g.waves.append(squad(i, 0.75, rng))
+			if type == "run":
+				g["secs"] = 25 + 28 * n
+			g["par"] = 10 + (21 if type == "run" else 26) * n
+		"hunt":
+			g.waves = [{what: 1}]
+			g["par"] = 90
+	return g
+
+## One wave that fits mission i: two kinds of robots at most, so that each wave has a face. k = how strong.
+static func squad(i: int, k: float, rng: RandomNumberGenerator) -> Dictionary:
+	var z := i / PER_PLACE
+	var left := (2.4 + 1.4 * z + 0.14 * (i % PER_PLACE)) * k
+	var cost := {"skitter": 0.7, "grunt": 1.2, "drone": 1.0, "lancer": 2.0, "warden": 2.4, "brute": 4.0}
+	var from := {"skitter": 0, "grunt": 0, "drone": 2, "brute": 7, "lancer": 15, "warden": 30}
+	var can := cost.keys().filter(func(q): return from[q] <= i and cost[q] <= left)
+	var a: String = can[rng.randi() % can.size()]
+	var b: String = can[rng.randi() % can.size()]
+	var w := {}
+	var total := 0
+	while left > 0.3 and total < 8:
+		var q: String = a if total % 2 == 0 else b
+		if cost[q] > left + 0.5:
+			q = a if cost[a] < cost[b] else b
+			if cost[q] > left + 0.5:
+				break
+		w[q] = int(w.get(q, 0)) + 1
+		left -= cost[q]
+		total += 1
+	return w
+
+## Seconds for the time star of mission i; 0 = its third star is for the Beacon.
+static func par(i: int) -> int:
+	if MISSIONS[i].type == "hold":
+		return 0
+	var n := 0
+	for g in goals(i):
+		n += int(g.par) + 4
+	return n
 
 static func paint(id: String) -> Dictionary:
 	for p in PAINTS:

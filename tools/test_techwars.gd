@@ -7,6 +7,7 @@ const E = preload("res://scripts/games/techwars/techwars_engine.gd")
 const Data = preload("res://scripts/games/techwars/techwars_data.gd")
 const Map = preload("res://scripts/games/techwars/techwars_map.gd")
 
+const CAP := 1500.0              # seconds a bot may need
 var bad := 0
 
 func ok(c: bool, what: String) -> void:
@@ -130,6 +131,8 @@ func _parts() -> void:
 	# a run: the lights one after the other
 	var er := E.new()
 	er.begin(2, 0, 1, 11, ["autocannon", "missiles"], {})
+	er.goals = [er.goals[1]]                          # its run alone
+	er._open(0)
 	ok(er.points.size() == 4, "four lights")
 	for i in 4:
 		ok(er.point_i == i and not er.over, "light %d" % i)
@@ -139,9 +142,12 @@ func _parts() -> void:
 	ok(er.won, "the last light wins")
 	er = E.new()
 	er.begin(2, 0, 1, 11, ["autocannon", "missiles"], {})
+	er.goals = [er.goals[1]]                          # its run alone
+	er._open(0)
 	er.hold_t = 0.01
 	er.step(0.02)
 	ok(er.over and not er.won and er.why == "late", "too late")
+	_chain()
 	# jump over a shock wave, dash
 	var e := _fresh()
 	e.waves_out.append({"p": e.pos + Vector3(0, 0, -10), "r": 2.0, "dmg": 20.0, "hit": false, "far": 40.0})
@@ -157,8 +163,46 @@ func _parts() -> void:
 		e.step(1.0 / 60.0)
 	ok(e.pos.distance_to(p0) > 6.0, "dash moves %.1f m" % e.pos.distance_to(p0))
 
+## Every mission: enough objectives, each of them opens, the next one follows, the last one wins; a checkpoint loads.
+func _chain() -> void:
+	var least := 99
+	var all := 0
+	for m in Data.MISSIONS.size():
+		var gs: Array = Data.goals(m)
+		least = mini(least, gs.size())
+		all += gs.size()
+		ok(gs.size() >= 5, "mission %d has %d objectives" % [m + 1, gs.size()])
+		ok(gs == Data.goals(m), "the same every time")
+		ok(str(Data.MISSIONS[m].way).split("/").count("main") == 1, "one main objective")
+		ok(Data.is_boss(m) == (str(Data.MISSIONS[m].way).ends_with("main") and Data.MISSIONS[m].type in ["boss", "hunt"]), "a boss comes last: %d" % (m + 1))
+		var e := E.new()
+		e.begin(m, 0, 1, 7 + m, ["autocannon", "missiles"], {})
+		for g in gs.size():
+			ok(e.stage == g and not e.over and e.spec.type == gs[g].type, "mission %d objective %d" % [m + 1, g + 1])
+			ok(not e.spec.waves.is_empty() and e.spec.waves.all(func(w): return not w.is_empty()), "it sends robots")
+			ok((e.beacon() != null) == (gs[g].type == "hold"), "a Beacon only when it is needed")
+			if gs[g].type == "cores":
+				ok(e.cores_left() == int(gs[g].cores) and e.spec.waves.size() > 1, "Reactors")
+			if gs[g].type in ["run", "go"]:
+				ok(e.points.size() == int(gs[g].points), "lights")
+				var far := 0.0
+				var at: Vector3 = Vector3(e.pos.x, 0, e.pos.z)
+				for p in e.points:
+					ok(e.map.open_at(p.x, p.z), "a light you can reach")
+					far += at.distance_to(p)
+					at = p
+				ok(far > (45.0 if gs[g].type == "go" else 25.0) * e.points.size(), "a real walk: %.0f m, %d lights" % [far, e.points.size()])
+			e.hp = 20.0
+			var f := E.new()
+			ok(f.from_dict(JSON.parse_string(JSON.stringify(e.to_dict()))) and f.stage == g and f.points.size() == e.points.size() and f.cores_left() == e.cores_left(), "a checkpoint loads")
+			e.robots = e.robots.filter(func(x): return x.team == 0)
+			e._goal_done()
+			ok(e.over or e.hp > 50.0, "repairs")
+		ok(e.won and e.stars()[0], "the last objective wins mission %d" % (m + 1))
+	print("  %d missions, %d objectives, at least %d each" % [Data.MISSIONS.size(), all, least])
+
 func _save() -> void:
-	for m in [0, 1, 2, 3, 9, 44, -1]:
+	for m in [0, 1, 2, 3, 9, 44, 74, -1]:
 		var e := E.new()
 		e.begin(m, 2, 1, 5 + m, ["plasma", "beam"], {"plate": 2})
 		for i in 420:
@@ -225,10 +269,10 @@ func _money() -> void:
 		match str(f.stat):
 			"stars":
 				for i in 20:
-					q.data.stars[str(i)] = 7
+					q.data.stars[Data.key(i)] = 7
 			"bosses":
 				for i in int(f.goal):
-					q.data.stars[str(i * 5 + 4)] = 1
+					q.data.stars[Data.key(i * 5 + 4)] = 1
 			_:
 				q.data[f.stat] = int(f.goal) - 1
 				ok(not P.feat_done(q.data, f.id), "%s is not done one short" % f.id)
@@ -250,7 +294,23 @@ func _money() -> void:
 	bp.badge("boss", 40)
 	bp.badge("boss", 40)
 	ok(bp.xp() == 40, "a badge pays once")
-	ok(Data.MISSIONS.size() == 50, "fifty missions")
+	ok(Data.MISSIONS.size() == 75, "75 missions")
+	var names := {}
+	var keys := {}
+	for i in Data.MISSIONS.size():
+		names[Data.MISSIONS[i].name] = true
+		keys[Data.key(i)] = true
+	ok(names.size() == 75 and keys.size() == 75, "all different")
+	# a save file from when a place had ten missions: 0-11 won, that is Rust City and two of the harbor
+	var o = P.new()
+	o.mem_only = true
+	var was := {}
+	for i in 12:
+		was[str(i)] = 7
+	o.data = P.clean({"stars": was})
+	ok(o.star_total() == 36 and o.stars(9) == 3 and o.stars(10) == 0 and o.stars(15) == 3 and o.stars(16) == 3 and o.stars(17) == 0, "old stars stay with their missions")
+	ok(Data.MISSIONS[15].name == "Dead Ships" and Data.MISSIONS[60].name == "Assembly Line", "old missions at their new places")
+	ok(o.open_missions() == 18 and o.next_mission() == 10 and o.open_zones() == 2, "what was open stays open: %d" % o.open_missions())
 	for i in Data.MISSIONS.size():
 		var mm: Dictionary = Data.MISSIONS[i]
 		ok(int(mm.z) == i / Data.PER_PLACE and Data.is_boss(i) == (mm.type in ["boss", "hunt"]), "mission %d is where it belongs" % (i + 1))
@@ -262,7 +322,7 @@ func _bot(mis: int, level: int, runs: int = 2, zone: int = 0) -> void:
 	var says := []
 	for run in maxi(1, runs):                       # 0 = one run that tells every hit
 		var e := E.new()
-		var at: int = mis / 10 if mis >= 0 else zone
+		var at: int = mis / Data.PER_PLACE if mis >= 0 else zone
 		var tier := mini(5, at + 1)
 		var kit := {}
 		for u in Data.UPGRADES:
@@ -277,8 +337,8 @@ func _bot(mis: int, level: int, runs: int = 2, zone: int = 0) -> void:
 		var worst := 0
 		var all := 0
 		var n := 0
-		var nav := Map.new(e.zone, e.seed_used, e.spec.type in ["boss", "hunt"])
-		while not e.over and e.t < 420.0:
+		var nav := Map.new(e.zone, e.seed_used, Data.is_boss(mis))
+		while not e.over and e.t < CAP:
 			var t0 := Time.get_ticks_usec()
 			var ev := e.step(1.0 / 30.0)
 			worst = maxi(worst, Time.get_ticks_usec() - t0)
@@ -306,7 +366,7 @@ func _bot(mis: int, level: int, runs: int = 2, zone: int = 0) -> void:
 			for w in e.waves_out:
 				if absf(Vector2(e.pos.x - w.p.x, e.pos.z - w.p.z).length() - w.r) < 7.0:
 					e.jump = true
-			if e.spec.type == "run" and (best == null or near > 26.0):       # on to the next light
+			if e.spec.type in ["run", "go"] and (best == null or near > 26.0):       # on to the next light
 				nav.flow_step(e.points[e.point_i], 150)
 				var w := nav.way(e.pos)
 				if w == Vector3.ZERO:
@@ -346,8 +406,8 @@ func _bot(mis: int, level: int, runs: int = 2, zone: int = 0) -> void:
 				e.move = Vector2(side, fwd).limit_length(1.0)
 		if e.won:
 			wins += 1
-		says.append("%s %ds hp%d kills%d acc%d%% scrap%d stars%s step %.2fms worst %.0fms" % ["WON" if e.won else ("lost " + e.why), e.t, e.hp, e.kills, 100.0 * e.hits / maxi(1, e.fired), e.scrap, e.stars().count(true), all / 1000.0 / n, worst / 1000.0])
-		if e.t >= 419.0 and mis >= 0:                # who is left, and can anybody get there?
+		says.append("%s %d/%d objectives %d m %ds (par %d) hp%d kills%d acc%d%% scrap%d stars%s step %.2fms worst %.0fms" % ["WON" if e.won else ("lost " + e.why), e.stage + (1 if e.won else 0), e.goals.size(), e.walked, e.t, e.par, e.hp, e.kills, 100.0 * e.hits / maxi(1, e.fired), e.scrap, e.stars().count(true), all / 1000.0 / n, worst / 1000.0])
+		if e.t >= CAP - 1.0 and mis >= 0:                # who is left, and can anybody get there?
 			nav.aim_flow(e.pos)
 			for r in e.robots:
 				if r.state != "dead":
@@ -355,7 +415,7 @@ func _bot(mis: int, level: int, runs: int = 2, zone: int = 0) -> void:
 						if b.b.x > r.pos.x - 3.0 and b.a.x < r.pos.x + 3.0 and b.b.z > minf(r.pos.z, e.pos.z) - 1.0 and b.a.z < maxf(r.pos.z, e.pos.z) + 1.0:
 							print("      box %s %s - %s" % [b.k, b.a, b.b])
 					print("    left: %s at %s, %s, %d m, flow %d, act %s stun %.1f sees %s; pilot at %s" % [r.kind, r.pos, r.state, r.pos.distance_to(e.pos), nav.flow[nav.cell_of(r.pos.x, r.pos.z)], r.act, r.stun, r.sees, e.pos])
-		ok(e.t < 419.0 or mis < 0, "mission %d ends" % mis)
+		ok(e.t < CAP - 1.0 or mis < 0, "mission %d ends" % mis)
 		if mis < 0:
 			says[-1] += " wave %d" % (e.wave + 1)
 	print("  %d %s: %d of %d | %s" % [mis, Data.MISSIONS[mis].name if mis >= 0 else "Survival in place %d" % zone, wins, runs, " | ".join(says)])

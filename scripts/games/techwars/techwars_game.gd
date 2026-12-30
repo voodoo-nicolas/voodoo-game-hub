@@ -51,6 +51,7 @@ const TIPS := [
 	"Too hot? Let the guns rest: the bar on the right shows the heat.",
 	"Your shield comes back when nothing has hit you for a few seconds.",
 	"Big robots stamp on the ground. Jump over the wave.",
+	"Every objective you finish mends a third of your armor.",
 	"The big ones carry a reactor on their back.",
 	"A red line means a beam is coming. Dash to the side.",
 	"Some parts are never sold. The Shop tells you which feat brings them.",
@@ -95,6 +96,7 @@ var _loops := {}                 # flame, beam, jets -> [player, seconds it goes
 var _alarm_t := 0.0
 var _said := {}
 var _last_wave := -1
+var _check = null                # the fight as it was when the last objective began: a lost mission goes on from there
 var _drags: Node
 # online
 var tbl = null
@@ -331,14 +333,16 @@ func _fit_view() -> void:
 
 ## i: which mission; -2 = the next one that is not won yet.
 func start_mission(i: int = -2) -> void:
-	mission = clampi(progress.open_missions() - 1 if i == -2 else i, 0, Data.MISSIONS.size() - 1)
+	mission = clampi(progress.next_mission() if i == -2 else i, 0, Data.MISSIONS.size() - 1)
 	SaveUtil.delete(SAVE_PATH)
+	_check = null
 	_begin(null)
 
 func start_survival(z: int) -> void:
 	mission = -1
 	zone = clampi(z, 0, Data.ZONES.size() - 1)
 	SaveUtil.delete(SAVE_PATH)
+	_check = null
 	_begin(null)
 
 func _begin(saved) -> void:
@@ -365,7 +369,7 @@ func _load() -> void:
 		var e: E = E.new() if mission != NET else Battle.new()
 		if mission == NET:
 			e.begin_battle(zone, int(net_state.r), my_seat, int(net_state.n), [str(progress.data.arm_r), str(progress.data.arm_l)], progress.kit(), bool(net_state.eq))
-		elif _load_from == null or not e.from_dict(_load_from):
+		elif _load_from == null or not e.from_dict(_fresh(_load_from)):
 			_load_from = null
 			e.begin(mission, zone, int(progress.data.level), randi() % 100000, [str(progress.data.arm_r), str(progress.data.arm_l)], progress.kit())
 		engine = e
@@ -392,6 +396,20 @@ func _load() -> void:
 			break
 	load_k = 0.05 + 0.35 * (1.0 - _waves.size() / float(Sound.ALL.size())) + 0.6 * world.progress()
 
+## Going on from a checkpoint: whole armor, and what you carry and own now.
+func _fresh(d: Dictionary) -> Dictionary:
+	if not d.get("again", false):
+		return d
+	var x := d.duplicate(true)
+	x.erase("again")
+	x.arms = [str(progress.data.arm_r), str(progress.data.arm_l)]
+	x.kit = progress.kit()
+	x.hp = 99999.0
+	x.shield = 99999.0
+	x.energy = 100.0
+	x.heat = 0.0
+	return x
+
 func _enter() -> void:
 	phase = "fight"
 	_tap.clear()
@@ -403,16 +421,18 @@ func _enter() -> void:
 	_look = -2
 	hud.start(_load_from != null)
 	Sound.put(self, "boot", -6.0, 0.0, 1.0)
-	if mission >= 0:
+	if mission >= 0 and engine.stage > 0:
+		_say_goal()
+	elif mission >= 0:
 		hud.radio(tr(Data.MISSIONS[mission].brief))
 	elif mission == NET:
 		hud.radio(tr("First to %d, or most when the clock runs out. Good luck, pilot.") % Battle.GOAL)
 	else:
 		hud.radio(tr("No plan, no backup. Stay on your feet as long as you can."))
-	var boss: bool = engine.spec.type in ["boss", "hunt"]
+	var boss: bool = mission >= 0 and Data.is_boss(mission)
 	_music("play", "techno", (1 + engine.zone + (2 if boss else 0)) % 4)
 	if info and info.has_method("level_start"):
-		info.level_start("m%d" % mission if mission >= 0 else ("online" if mission == NET else "survival"))
+		info.level_start("m" + Data.key(mission) if mission >= 0 else ("online" if mission == NET else "survival"))
 
 # ================================================================ every frame
 
@@ -695,6 +715,13 @@ func _events(list: Array) -> void:
 				SoundLib.play(self, "reward/coin_plingy", -4.0)
 				hud.say(tr("Light %d of %d") % [ev.n, ev.of], Color("55f09a"), 1.8)
 				_buzz(40)
+			"goal":
+				SoundLib.play(self, "reward/coin_plingy", -3.0)
+				hud.say(tr("OBJECTIVE %d OF %d DONE") % [ev.n, ev.of], Color("55f09a"), 3.0)
+				_buzz(120)
+				_say_goal()
+				_check = e.to_dict()
+				_save_game()
 			"wind":
 				Sound.put(self, "boot", -4.0, 0.0, 1.4)
 				hud.say(tr("SECOND WIND"), Color("8fe8ff"), 2.4)
@@ -731,6 +758,21 @@ func _events(list: Array) -> void:
 				_wave(ev.n)
 			"over":
 				_over(ev)
+
+## What the next objective is, over the radio.
+const ORDERS := {
+	"clear": ["Machines on the move. Take them apart.", "They have found you. Clear the street.", "More of them ahead. Leave none standing."],
+	"hold": ["A Beacon is coming down. Keep it standing.", "We are dropping a Beacon. Guard it, pilot."],
+	"cores": ["They are bringing in Reactors. Blow them all up.", "Reactors on the scanner. Break every one."],
+	"run": ["Touch the lights, and hurry: the clock is running.", "We need those lights now. Run, pilot!"],
+	"go": ["Long way to the next post. Follow the lights.", "Move out. The lights show you the way."],
+	"hunt": ["Something big is hunting you. Hunt it back.", "One strong signal, close. Bring it down."],
+	"boss": ["There it is. This is what you came for."],
+}
+
+func _say_goal() -> void:
+	var l: Array = ORDERS[engine.spec.type]
+	hud.radio(tr(l[(engine.stage + mission) % l.size()]))
 
 func _wave(n: int) -> void:
 	SoundLib.play(self, "scifi/computer_noise", -12.0)
@@ -802,6 +844,18 @@ func _finish() -> void:
 		_finish_battle(e, had)
 		return
 	SaveUtil.delete(SAVE_PATH)
+	var old: Dictionary = e.paid                      # an earlier try of this mission was paid up to here
+	var found: int = maxi(0, e.scrap - int(old.get("scrap", 0)))
+	var fell := {}
+	for k in [["kills", e.kills, "kills"], ["parts", e.parts_off, "off"], ["cars", e.cars_hit, "cars"], ["air", e.air_kills, "air"]]:
+		fell[k[0]] = maxi(0, int(k[1]) - int(old.get(k[2], 0)))
+	if e.won or mission < 0:
+		_check = null
+	elif _check != null:                              # go on from the last objective
+		_check["paid"] = {"scrap": _check.scrap, "kills": _check.kills, "off": _check.off, "cars": _check.cars, "air": _check.air}
+		_check["falls"] = e.falls + 1
+		_check["again"] = true
+		SaveUtil.write(SAVE_PATH, {"v": 1, "fight": _check, "check": _check})
 	var more: float = 1.25 if e.mod == "salvage" else 1.0
 	var got: Array = e.stars()
 	var was: int = progress.stars(mission) if mission >= 0 else 0
@@ -809,10 +863,10 @@ func _finish() -> void:
 	var was_wave := int(progress.data.wave)
 	var pay := 0
 	if mission >= 0 and e.won:
-		pay = progress.finished(mission, e.level, got, e.score, e.scrap, more)
+		pay = progress.finished(mission, e.level, got, e.score, found, more)
 	else:
-		pay = progress.earn(int(e.scrap * more), e.score, e.wave + 1 if mission < 0 else 0)
-	progress.count({"kills": e.kills, "parts": e.parts_off, "cars": e.cars_hit, "air": e.air_kills})
+		pay = progress.earn(int(found * more), e.score, e.wave + 1 if mission < 0 else 0)
+	progress.count(fell)
 	save_progress()
 	if info:
 		info.add("Missions played" if mission >= 0 else "Survival runs")
@@ -821,8 +875,8 @@ func _finish() -> void:
 			info.high("Stars", progress.star_total())
 		else:
 			info.high("Best wave", e.wave + 1)
-		if e.kills > 0:
-			info.add("Robots destroyed", e.kills)
+		if fell.kills > 0:
+			info.add("Robots destroyed", fell.kills)
 		info.high("Best score", e.score)
 		info.result("win" if e.won or (mission < 0 and e.wave >= 5) else "loss")
 	_badges(e, got)
@@ -889,6 +943,8 @@ func on_next() -> void:
 		start_survival(zone)
 	elif engine.won and mission + 1 < Data.MISSIONS.size():
 		start_mission(mission + 1)
+	elif not engine.won and _check != null:
+		_load_saved_game()
 	else:
 		start_mission(mission)
 
@@ -1058,18 +1114,20 @@ func _on_pause() -> void:
 func _save_game() -> void:
 	if engine == null or phase != "fight" or engine.over or mission == NET:
 		return
-	SaveUtil.write(SAVE_PATH, {"v": 1, "fight": engine.to_dict()})
+	SaveUtil.write(SAVE_PATH, {"v": 1, "fight": engine.to_dict(), "check": _check})
 
 ## A fight that can be carried on, or null.
 static func saved_fight():
 	var d = SaveUtil.read(SAVE_PATH)
-	return d.fight if d is Dictionary and int(d.get("v", 0)) == 1 and d.get("fight") is Dictionary and int(d.fight.get("mission", -9)) < Data.MISSIONS.size() else null
+	return d.fight if d is Dictionary and int(d.get("v", 0)) == 1 and d.get("fight") is Dictionary and E.usable(d.fight) and int(d.fight.get("mission", -9)) < Data.MISSIONS.size() else null
 
 func _load_saved_game() -> void:
 	var h = saved_fight()
 	if h == null:
 		start_mission(-2)
 		return
+	var c = SaveUtil.read(SAVE_PATH).get("check")
+	_check = c if c is Dictionary else null
 	mission = int(h.get("mission", 0))
 	zone = clampi(int(h.get("zone", 0)), 0, Data.ZONES.size() - 1)
 	_begin(h)
@@ -1081,7 +1139,7 @@ func _resume_text() -> String:
 	return tr(Data.MISSIONS[int(h.mission)].name) if int(h.mission) >= 0 else tr("Survival")
 
 func _play_text() -> String:
-	return tr(Data.MISSIONS[clampi(progress.open_missions() - 1, 0, Data.MISSIONS.size() - 1)].name)
+	return tr(Data.MISSIONS[progress.next_mission()].name)
 
 func _restart() -> void:
 	if mission == NET:                                 # only the host can begin again, and then for everybody
@@ -1238,6 +1296,22 @@ func review_pilots() -> void:
 			engine.pilots[s].robot.sees = true
 	engine.downs = [0, 1, 0, 2]
 
+## Straight to objective n (0, 1, 2...).
+func review_goal(n: int) -> void:
+	engine.robots.clear()
+	engine._open(n)
+
+## This objective is done, as in play.
+func review_done() -> void:
+	engine.robots = engine.robots.filter(func(r): return r.team == 0)
+	engine.walked += 300.0
+	engine.kills += 7
+	engine.scrap += 40
+	engine._goal_done()
+
+func review_tell() -> void:
+	prints("TELL", engine.mission, engine.stage + 1, engine.goals.size(), int(engine.hp), engine.kills, engine.falls, engine.paid, progress.xp(), saved_fight() != null)
+
 func review_ready() -> bool:
 	return phase == "fight"
 
@@ -1305,7 +1379,9 @@ func review_end() -> void:
 	engine.scrap = 212
 	engine.fired = 410
 	engine.hits = 236
-	engine.t = 96.0
+	engine.t = 396.0
+	engine.stage = engine.goals.size() - 1
+	engine.walked = 1460.0
 	engine.over = true
 	engine.won = true
 	engine.why = "done"

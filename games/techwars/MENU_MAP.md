@@ -22,11 +22,11 @@ Tier: **flagship** (own screens on the shared `menu_carousel.gd` base: a mission
 | How to Play | first play; Pause ❓; Records |
 | Controls (shared Pad) | Pause > Options > 🎮 Controls |
 | Repair Kit (help) | Pause (kit helps) |
-| Restart, Home | Pause; after a fight: NEXT MISSION / TRY AGAIN, Shop, Home; online NEXT BATTLE (host only), Shop, Home |
+| Restart, Home | Pause; after a fight: NEXT MISSION / GO ON (from the last objective) / TRY AGAIN, Shop, Home; online NEXT BATTLE (host only), Shop, Home |
 
 ## Screens
 - **LANDING**: the owner's picture (`landing_bg.jpg`, 2026-12-30), whole, its name painted in, the same in both looks.
-- **CAMPAIGN** (setup): the picture of the place, five missions as a path, the fifth a boss; ten dots, two pages to a place.
+- **CAMPAIGN** (setup): the picture of the place, five missions as a path, the fifth a boss; fifteen dots, three pages to a place.
 - **SHOP** (setup): six words, then one arm, or the whole suit in its paint, turning in 3D.
 - **SURVIVAL**, **ONLINE** (setup): the picture of the place.
 - Thread: two cogs. They turn beside each screen's title; the mission you stand on sits in a bigger one.
