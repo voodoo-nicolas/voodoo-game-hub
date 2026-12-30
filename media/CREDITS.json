@@ -13744,6 +13744,28 @@
    "url": "https://quaternius.itch.io/universal-animation-library",
    "date": "2026-12-29",
    "processed_by": "tools/red_mist_anims.gd"
+  },
+  {
+   "file": "games/city_defense/art/",
+   "what": "City Defense RELOADED: six towns, planes, boss ships, guns, bombs, bursts, flames, smoke and clouds (pictures rendered from the game's own 3D models)",
+   "source": "modelled and painted by code: tools/city_defense_art/ (bake.py)",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/city_defense/art/",
+   "what": "The trees standing in the rendered towns of City Defense RELOADED (city0-5.webp)",
+   "source": "Ultimate Nature (owner's copy D:/Dev/3d/quaternius/ultimatenature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatenature.html",
+   "date": "2026-12-30",
+   "processed_by": "rendered into the town pictures with Godot 4.7.2; no model file ships"
   }
  ]
 }
