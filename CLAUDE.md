@@ -45,6 +45,7 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
   - `camera-hunter.md`: Camera Hunter (id `hue_hunt`: colour engine, room state machine, power-ups, Object rounds + ObjectJudge, shared CameraService; decisions in `docs/hue_hunt/`)
   - `stonewater.md`: Stonewater (id `wolf_pack`: the 3D world over the flat engine, ground / water shaders, scenery recipe, coats, foxes, model library `D:/dev/3d`)
   - `ink-ninja.md`: Ink Ninja (round 11: structures, lakes + drawbridge, spike boards, night stages, torch, secrets)
+  - `moon-lander.md`: Moon Lander (id `moon_lander`: Classic stays as it is; RELOADED in 3D with campaign, expedition, rescue, races, daily, hangar)
   - `death.md`: DEATH (id `death`: skeleton artillery; sprite bake from the 3D skeleton, map maker, terrain shader, computer player, milestones M0-M4)
   - `road-rage.md`: Road Rage (id `road_rage`: 3D kart racing with items; track data, race engine, 3D world, computer drivers, what is not built)
   - `throttle.md`: Throttle (id `throttle`: 3D dirt-bike racing built on Road Rage; courses, jump and trick physics, land shader, practice medals, what is not built)
