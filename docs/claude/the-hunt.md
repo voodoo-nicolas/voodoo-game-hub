@@ -51,7 +51,7 @@ valley and is no longer used (kept: ask before deleting). Old saves (`sniper_hol
 
 ## State (2026-12-30): pack v6 live, still in the dev category
 - Speed on the owner's PC (Intel UHD 600, 1280x720, 3D drawn at 0.60): 31 ms a frame in the Rockies, 39 ms in the jungle.
-- Graphics pass (2026-12-30, "v7 test 1", not published): own painted art, baked shade, thrown animal shadows, rifle with hands, snow /
+- Graphics pass (2026-12-30, pack v7): own painted art, baked shade, thrown animal shadows, rifle with hands, snow /
   motes / birds. Below High the light of plants and ground is worked out per corner (`vertex_lighting`): looks the same, much cheaper.
   Sky and far mountains draw last. All files of a region are read before the first shader (`Look.hold`).
 - Leaves nearer than 10 m are not drawn while the scope is up (`near` in `_plants.gd`); trunks stay, they stop bullets.

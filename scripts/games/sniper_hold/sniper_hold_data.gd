@@ -13,7 +13,7 @@ extends RefCounted
 ## lungs lie. The other lines are general knowledge, not looked up one by one.
 
 ## Shown on the loading screen: raise it with every build that is handed out (pack 5 was the old game).
-const VERSION := "v7 test 1"
+const VERSION := "v7"
 
 const ANIMALS := {
 	# North America
