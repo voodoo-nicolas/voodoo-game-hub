@@ -22,7 +22,7 @@ Game cfg: `const MenuStyles = preload("res://scripts/games/<id>/menu_styles.gd")
 | blackjack | rail (S3) | Bungee |
 | spirit_board | ghost (S1) | Creepster |
 | mahjong | ring (S2) | Lobster |
-| moon_lander | monument (S4) | Black Ops One |
+| moon_lander | (until 2026-12-29 monument, S4) own carousel `moon_lander_carousel.gd` | Black Ops One |
 | hangman | monument (S4) | Cinzel Decorative Black |
 | rock_blaster | cinema (S7) | Press Start 2P |
 | snake | cinema (S7) | Audiowide |
