@@ -170,6 +170,11 @@ static func material(cloth: Array = []) -> ShaderMaterial:
 		m.set_shader_parameter(["cloth_a", "cloth_b", "cloth_c"][k], Color(cloth[k]))
 	return m
 
+## Where the barrel ends.
+static func tip(r: Dictionary) -> Vector3:
+	var barrel := lerpf(0.50, 0.66, float(r.power) / 5.0) if r.id != "r338" else 0.74
+	return Vector3(0, 0.012, (-0.225 if r.id in ["r338", "r300", "r416"] else -0.16) - barrel)
+
 ## `held` = with the hands that hold it.
 static func mesh(r: Dictionary, held: bool = false) -> ArrayMesh:
 	var m := Maker.new()

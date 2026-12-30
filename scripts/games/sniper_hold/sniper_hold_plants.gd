@@ -8,6 +8,7 @@ extends RefCounted
 const LEAVES := "res://games/sniper_hold/art/flora.webp"
 static var _shaders: Dictionary = {}
 
+const Look = preload("res://scripts/games/sniper_hold/sniper_hold_look.gd")
 const SHADER := """
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
@@ -18,6 +19,7 @@ uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform float snow = 0.0;
 uniform float near = 1.4;        // metres: leaves closer than this to the eye are not drawn (further in the scope); trunks stay
 uniform float wind = 1.0;        // 1 = a light breeze: how hard it blows shows in the trees
+""" + Look.CLOUD + """
 void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
 	float h = fract(sin(dot(floor(at.xz * 2.0), vec2(12.9898, 78.233))) * 43758.5);
@@ -29,9 +31,11 @@ void vertex() {
 	// the shade of others lies on its foot; its head stands in the sun unless a hill is in the way
 	vec2 m = textureLod(mask, p.xz / 600.0 + 0.5, 1.0).rg;
 	m *= m;
-	float sun = mix(m.r, m.g, clamp((p.y - at.y) * 0.16, 0.0, 1.0));
+	float sun = mix(m.r, m.g, clamp((p.y - at.y) * 0.16, 0.0, 1.0)) * (1.0 - cloud(at.xz));
 	// no two of the same colour: a little lighter, darker, warmer
 	COLOR.rgb *= (0.84 + 0.32 * h) * mix(vec3(1.0), vec3(1.12, 1.0, 0.82), fract(h * 7.3)) * mix(shade, vec3(1.0), sun);
+	// a gust runs over the grass as a band of light
+	COLOR.rgb *= 1.0 + 0.13 * w * sin(p.x * 0.17 + p.z * 0.11 - TIME * 1.7 + 0.8 * sin(p.z * 0.05));
 	// against the light leaves glow
 	float through = pow(max(dot(normalize(p - CAMERA_POSITION_WORLD), sun_dir), 0.0), 3.0) * sun;
 	COLOR.rgb *= 1.0 + vec3(0.75, 0.70, 0.25) * through * step(0.02, COLOR.a);
@@ -118,7 +122,7 @@ class Maker:
 			var an := turn + PI * k / count
 			var s := Vector3(cos(an), 0, sin(an))
 			var i := v.size()
-			var up := Vector3(0, 0.75, 0)
+			var up := Vector3(0, 1.25, 0)                # mostly from above: the two halves of a card must not part in light and dark
 			corner(foot - s * half, (up - s).normalized(), c0, 0.0, cell, 0.0, 1.0)
 			corner(foot + s * half, (up + s).normalized(), c0, 0.0, cell, 1.0, 1.0)
 			corner(foot + s * half + Vector3(0, tall, 0), (up + s).normalized(), c1, sway, cell, 1.0, 0.0)
