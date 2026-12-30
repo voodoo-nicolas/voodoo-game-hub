@@ -979,15 +979,15 @@ class Word extends Control:
 	func _draw() -> void:
 		_title()
 
-	## TECHWARS: plates cut on the slant, the second word hot.
+	## RUST PILOT: plates cut on the slant, the second word hot.
 	func _title() -> void:
 		if font == null and ResourceLoader.exists("res://games/techwars/title.ttf"):
 			font = load("res://games/techwars/title.ttf")
 		var f: Font = font if font != null else get_theme_default_font()
 		var wide := size.x > size.y * 1.1
 		var w := size.x * (0.46 if wide else 0.86)
-		var a := "TECH"
-		var b := "WARS"
+		var a := "RUST "
+		var b := "PILOT"
 		var fs := 200
 		while fs > 30 and f.get_string_size(a + b, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
 			fs -= 4

@@ -4,7 +4,7 @@ extends RefCounted
 ## Append to lists, never reorder ZONES / MISSIONS: progress is kept by mission index.
 
 ## Shown on the Shop screen and the loading screen: raise it with every build that is handed out.
-const VERSION := "v2 try 1"
+const VERSION := "v2 try 2"
 
 ## side r = right arm (gun), l = left arm (heavy). kind: slug, rail, plasma, missile, flame, beam, shell.
 ## dmg a hit, gap = seconds between shots, heat a shot (flame and beam: a second), spread in radians,

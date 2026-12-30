@@ -1,12 +1,13 @@
-# TechWars (id `techwars`, dev since 2026-12-30)
+# Rust Pilot (id `techwars`, dev since 2026-12-30)
 
 Owner's request: "make a game where youre inside a mechanical robotic armor. you fight against other robots in a post apocyliptic
 world." First person inside a 4.6 m suit, landscape, everything built in code (no models, no texture files). 50 missions in five
 places (10 each, every fifth a boss), Survival, online battles (2 to 4), a Shop paid in XP, feats that bring what is not sold
 (owner, the same day). Not published yet.
 
-**Name**: two Steam games about robot wars already use it ("TechWars: Global Conflict", app 523740; "Techwars Online",
-app 444180; found 2026-12-30). The public title should change before a release; id, files and save keys can stay.
+**Name**: "TechWars" until 2026-12-30; two Steam games about robot wars already use that, so the owner chose "Rust Pilot".
+No game of that name turned up in one web search; Google Play and the trademark registers (INPI, EUIPO) are still to be checked
+before a release. Id, files and save keys stay `techwars`.
 
 ## Files (`scripts/games/techwars/`)
 | File | What |

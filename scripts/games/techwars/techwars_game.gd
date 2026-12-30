@@ -1,6 +1,6 @@
 extends Control
 
-## TechWars (id techwars): you sit inside a suit of armor as tall as a house and fight the machines of a dead world.
+## Rust Pilot (id techwars; called TechWars until 2026-12-30, owner's choice of name): you sit inside a suit of armor as tall as a house and fight the machines of a dead world.
 ## Fifty missions in five places with a boss on every fifth, Survival, online battles for 2 to 4 pilots, and a Shop where
 ## XP buys guns, parts, modules and paint; feats (_data.gd FEATS) give what is not sold.
 ## Rules: techwars_engine.gd (pure logic) on techwars_map.gd (the battlefield); online: techwars_battle.gd on top of it. 3D: _world.gd (with _look shaders, _build

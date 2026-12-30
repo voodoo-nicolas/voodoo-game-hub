@@ -4,7 +4,7 @@ extends RefCounted
 ## techwars_engine.gd / techwars_data.gd. Run `hub.py i18n` after editing.
 
 const ID := "techwars"
-const TITLE := "TechWars"
+const TITLE := "Rust Pilot"
 const GOAL := "You are the pilot of a walking suit of armor. Fight through fifty missions in five ruined places, with a boss on every fifth, and switch off the factory that still builds the machines. Or meet other pilots online."
 const HOW := [
 	"Hold the phone sideways. The left thumb walks, the right thumb looks around. You can also aim with the thumb that holds a gun button.",

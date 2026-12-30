@@ -1,4 +1,4 @@
-# TechWars (id techwars): menu map
+# Rust Pilot (id techwars): menu map
 
 Tier: **flagship** (own screens on the shared `menu_carousel.gd` base: a mission path on the picture of its place, a live 3D shop).
 
