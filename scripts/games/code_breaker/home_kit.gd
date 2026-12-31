@@ -1238,7 +1238,7 @@ func choice_row(names: Array, current: int, on_pick: Callable, _color: Color = C
 		b.button_pressed = i == current
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		# _style_toggle(b, BUTTON)  # was: a box per choice (Options went over the §19f budget)
-		bare_button(b, play_colour() if _opt_building else BUTTON)  # §19f: bare text, the picked one coloured and underlined
+		bare_button(b, _ink_colour() if _opt_building else BUTTON)  # §19f: bare text, the picked one coloured and underlined
 		b.pressed.connect(on_pick.bind(i))
 		row.add_child(b)
 	return row
@@ -1286,6 +1286,11 @@ func play_look() -> String:
 	if want == "own" or PLAY_LOOKS.has(want):
 		return want
 	return PLAY_LOOKS[absi(_game_id().hash()) % PLAY_AUTO]
+
+## The PLAY colour for thin things on the near-black Options page: a dark one is made light enough to read.
+func _ink_colour() -> Color:
+	var c := play_colour()
+	return Color.from_hsv(c.h, minf(c.s, 0.7), maxf(c.v, 0.9)) if c.get_luminance() < 0.32 else c
 
 func play_colour() -> Color:
 	if cfg.has("play_color"):
@@ -1371,7 +1376,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 		sb.content_margin_left = left
 		sb.content_margin_right = right
 		sb.content_margin_top = {"crown": h * 0.2, "film": h * 0.14, "kerb": h * 0.1}.get(look, 4.0)
-		sb.content_margin_bottom = h * 0.26 if look in ["crown", "coffin", "cell"] and b.get_children().any(func(k): return k is Label and k.visible) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0, "buzzer": h * 0.24}.get(look, 4.0)
+		sb.content_margin_bottom = h * 0.26 if look in ["crown", "coffin", "cell", "photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "fan", "marble", "candle", "wheel"] and b.get_children().any(func(k): return k is Label and k.visible) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0, "buzzer": h * 0.24}.get(look, 4.0)
 		b.add_theme_stylebox_override(st, sb)
 	if look in ["medal", "chip"] and b.text.begins_with("▶"):   # they carry a triangle of their own
 		b.text = b.text.trim_prefix("▶").strip_edges()
@@ -1394,6 +1399,12 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	for c in b.get_children():
 		if c is Label:   # the small line under PLAY ("Normal", "Level 12")
 			c.add_theme_color_override("font_color", Color(ink, 0.9))
+			if look in ["photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "fan", "marble", "candle", "wheel"] and not c.has_meta("shifted"):   # under the word, inside the shape
+				c.set_meta("shifted", true)
+				c.offset_left += left
+				c.offset_right -= right
+				c.offset_top -= h * 0.10
+				c.offset_bottom -= h * 0.10
 			if look in ["bullet", "coffin"] and not c.has_meta("shifted"):   # both lines stand on the brass / the lid, not under the tip / cross
 				c.set_meta("shifted", true)
 				c.offset_right -= h * (0.63 if look == "bullet" else 0.53)
@@ -1424,6 +1435,8 @@ static func _fit_dressed(b: Button, margins: float) -> void:
 	var room := b.size.x - (box.content_margin_left + box.content_margin_right if box else margins) - 4.0
 	if b.icon != null:
 		room -= minf(b.icon.get_width(), float(b.get_theme_constant("icon_max_width")) if b.get_theme_constant("icon_max_width") > 0 else INF) + b.get_theme_constant("h_separation")
+	if b.get_children().any(func(k): return k is Label and k.visible and k.has_meta("shifted")):
+		fs = mini(fs, int(b.size.y * 0.40))   # two lines share the shape
 	while fs > 16:
 		var w := 0.0
 		for line in b.text.split("\n"):
@@ -3425,7 +3438,7 @@ func _opt_section(body: Control, key: String, title: String, build: Callable) ->
 	_opt_empty(head, 78, 60)
 	var art := _OptHead.new()
 	art.kind = key
-	art.color = play_colour()
+	art.color = _ink_colour()
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(art)
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -3511,7 +3524,7 @@ func opt_switch(text: String, on: bool, on_change: Callable) -> Button:
 	b.add_theme_font_size_override("font_size", 26)
 	_opt_empty(b, 14, 118)
 	var art := _OptSwitch.new()
-	art.color = play_colour()
+	art.color = _ink_colour()
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(art)
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -3546,7 +3559,7 @@ func opt_slider(text: String, value: float, lo: float, hi: float, step: float, o
 	s.custom_minimum_size = Vector2(0, 64)
 	s.focus_mode = Control.FOCUS_NONE
 	s.scrollable = false
-	var c := play_colour()
+	var c := _ink_colour()
 	for part in [["slider", Color(1, 1, 1, 0.16)], ["grabber_area", c], ["grabber_area_highlight", c]]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = part[1]
@@ -3603,7 +3616,7 @@ func opt_button(text: String, action: Callable) -> Button:
 	b.custom_minimum_size = Vector2(0, 88)
 	b.add_theme_font_size_override("font_size", 26)
 	_opt_empty(b, 14, 14)
-	b.add_theme_color_override("font_color", play_colour().lerp(Color.WHITE, 0.4))
+	b.add_theme_color_override("font_color", _ink_colour().lerp(Color.WHITE, 0.4))
 	b.pressed.connect(action)
 	return b
 
