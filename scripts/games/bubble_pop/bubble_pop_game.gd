@@ -179,6 +179,7 @@ func _build_ui() -> void:
 		"retro": true,
 		"help": HELP,
 		"info": info,
+		"play_look": "bubble", "play_color": Color("ff5fa8"),  # STANDARDS §9.8a
 		"accent": HomeKit.MAGENTA,
 		"subtitle": "Aim, fire, pop three of a colour. Don't let them reach the line.",
 		"logo": _draw_home_logo,

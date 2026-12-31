@@ -9,6 +9,7 @@ const GOAL := "You are the pilot of a walking suit of armor. Fight through 75 lo
 const HOW := [
 	"Hold the phone sideways. The left thumb walks, the right thumb looks around. You can also aim with the thumb that holds a gun button. Push the stick all the way to run: that uses the green RUN bar.",
 	"The word at the top says what to do: DESTROY is red, PROTECT is blue, REACH is yellow, GATHER is pink. The same sign stands on the compass and on the round map; red dots are robots, a yellow box is a crate.",
+	"Your cockpit: the round screen shows your suit with ARMOR inside and SHIELD around it; an arm turns red when its ammo is gone. The dial is heat, the flat screen lists your weapons, and a range turns green when the target is close enough. Top left is your target, piece by piece: red pieces are about to break off.",
 	"Each arm carries a weapon. The right arm fires by itself while the cross is on a robot (you can switch that off in Options); the second button fires the left arm.",
 	"DASH throws the suit to the side, or forward into a robot: that hurts it and knocks small ones off their feet. Missiles lose you when you dash.",
 	"JETS: tap to jump, hold to fly. Both use the blue JETS bar to the left of the cross.",

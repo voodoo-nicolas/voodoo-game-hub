@@ -1275,7 +1275,7 @@ func _dress_stack() -> void:
 const PLAY_LOOKS := ["ticket", "arrow", "ribbon", "slash", "keycap", "plaque", "brush", "chevrons", "medal",
 	"chip", "card", "plank", "stone", "pencil", "tiles", "bubble", "neon", "bulbs", "scroll", "hazard", "pixel",
 	"candy", "die", "gem", "wave", "flag", "target", "chalk", "patch", "rope", "paper", "bolt", "planet", "leaf",
-	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film"]
+	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton"]
 ## Only these nine are ever picked by themselves; the others are chosen for a game (cfg "play_look").
 const PLAY_AUTO := 9
 const PLAY_COLOURS := [Color("ff8a2a"), Color("ff4d5e"), Color("ec4fa8"), Color("9b4dff"), Color("2aa8ff"), Color("17c3c9"), Color("ffc533")]
@@ -1361,10 +1361,10 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	var left: float = {"medal": h + 8.0, "slash": 44.0, "ticket": 34.0, "ribbon": 40.0, "chevrons": 52.0,
 		"chip": h + 10.0, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
 		"bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0, "domino": h * 0.72, "book": 46.0, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4,
-		"paper": 50.0, "hud": 34.0}.get(look, 24.0)
+		"paper": 50.0, "hud": 34.0, "carton": 58.0}.get(look, 24.0)
 	var right: float = {"arrow": h * 0.4 + 10.0, "ticket": 64.0, "ribbon": 40.0, "chevrons": 52.0, "slash": 30.0,
 		"pencil": h * 0.85, "scroll": 44.0, "hazard": 54.0, "flag": h * 0.95, "bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0,
-		"domino": h * 0.72, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4, "hud": 34.0}.get(look, 24.0)
+		"domino": h * 0.72, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4, "hud": 34.0, "carton": 58.0}.get(look, 24.0)
 	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		var sb := StyleBoxEmpty.new()
 		sb.content_margin_left = left
@@ -1379,7 +1379,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 			ink = color.darkened(0.45) if color.get_luminance() > 0.35 else color
 		"paper":
 			ink = Color("1d2a5c")
-		"scroll":
+		"scroll", "carton":
 			ink = Color("3a2310")
 		"neon":
 			ink = color.lerp(Color.WHITE, 0.55)
@@ -1649,7 +1649,8 @@ class _PlayPlate extends Control:
 						var y1 := y0 + (h - 8.0) / n * 0.5
 						draw_colored_polygon(PackedVector2Array([Vector2(side + 6, y0 + 8), Vector2(side + 32, y0), Vector2(side + 32, y1), Vector2(side + 6, y1 + 8)]), c)
 				draw_line(Vector2(48, 7), Vector2(w - 48, 7), Color(1, 1, 1, 0.25), 2.0)
-				draw_line(Vector2(48, h - 14), Vector2(w - 48, h - 14), c, 3.0)
+				if not b.get_children().any(func(k): return k is Label and k.text != ""):   # the small line under PLAY stands there
+					draw_line(Vector2(48, h - 14), Vector2(w - 48, h - 14), c, 3.0)
 			"pixel":  # stepped corners, two flat tones
 				var u := maxf(5.0, roundf(h / 13.0))
 				for lay in [[Vector2(0, u), shade], [sink * 0.5, c]]:
@@ -1831,15 +1832,19 @@ class _PlayPlate extends Control:
 			"brick":
 				_round(Rect2(0, 6, w, h - 6), Color(0, 0, 0, 0.5), 6)
 				var bh := (h - 6.0) / 4.0
-				draw_rect(Rect2(0, 0, w, h - 6), c.darkened(0.6))
-				var bw := maxf(48.0, w / 7.0)
+				draw_rect(Rect2(0, 0, w, h - 6), Color("0c0a12"))   # bricks knocked out in the middle: the word stands in the hole
+				var bw := maxf(34.0, w / 10.0)
+				var word_w := 0.0
+				for part in b.text.split("\n"):
+					word_w = maxf(word_w, b.get_theme_font("font").get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x)
 				for row in 4:
 					var x := -bw * 0.5 if row % 2 == 1 else 0.0
 					var i := 0
 					while x < w - 2.0:
 						var x0 := maxf(x, 0.0) + 2.0
 						var x1 := minf(x + bw, w) - 2.0
-						if x1 > x0:
+						var hole := (row == 1 or row == 2) and x1 > w * 0.5 - word_w * 0.5 - 8.0 and x0 < w * 0.5 + word_w * 0.5 + 8.0
+						if x1 > x0 and not hole:
 							draw_rect(Rect2(x0, row * bh + 2.0, x1 - x0, bh - 4.0), c.darkened(0.22 + 0.07 * ((i + row) % 3)))
 						x += bw
 						i += 1
@@ -1880,6 +1885,23 @@ class _PlayPlate extends Control:
 				for i in n:
 					for y in [h * 0.05, h * 0.87]:
 						_round(Rect2(w * (i + 0.22) / n, y, w / n * 0.56, h * 0.08), Color("f3efe4"), 3)
+			"carton":  # a taped cardboard box, printed like a parcel
+				_round(Rect2(0, 6, w, h - 6), Color(0, 0, 0, 0.5), 4)
+				var o := Vector2(0, sink.y * 0.5)
+				_round(Rect2(o, Vector2(w, h - 6)), c, 4)
+				draw_rect(Rect2(o + Vector2(0, h * 0.80), Vector2(w, h * 0.2 - 7)), color.darkened(0.22))   # the side below the lid
+				draw_line(o + Vector2(0, h * 0.80), o + Vector2(w, h * 0.80), color.darkened(0.45), 2.0)
+				draw_line(o + Vector2(3, 2), o + Vector2(w - 3, 2), Color(1, 1, 1, 0.45), 2.0)
+				for side in [0.0, w - 20.0]:   # packing tape over both ends
+					draw_rect(Rect2(o + Vector2(side, 0), Vector2(20, h - 6)), Color(0.96, 0.89, 0.70, 0.75))
+					draw_line(o + Vector2(side + 5, 0), o + Vector2(side + 5, h - 6), Color(1, 1, 1, 0.5), 2.0)
+				var print_ink := Color(color.darkened(0.72), 0.85)
+				for x in [32.0, w - 50.0]:   # this way up
+					for i in 2:
+						var ax: float = x + i * 11.0
+						draw_colored_polygon(_pts([Vector2(ax - 5, h * 0.40), Vector2(ax, h * 0.27), Vector2(ax + 5, h * 0.40)], o), print_ink)
+						draw_rect(Rect2(o + Vector2(ax - 1.5, h * 0.39), Vector2(3, h * 0.19)), print_ink)
+					draw_rect(Rect2(o + Vector2(x - 6, h * 0.62), Vector2(23, 2.5)), print_ink)
 
 	func _round(r: Rect2, col: Color, rad: float) -> void:
 		var sb := StyleBoxFlat.new()
@@ -1937,7 +1959,12 @@ class _PlayPlate extends Control:
 		if word == "":
 			return
 		var sub: String = lines[1].strip_edges() if lines.size() > 1 else ""
-		var th := h * (0.70 if sub != "" else 0.92)
+		var heart := word.find("❤")   # "CONTINUE  ❤ 1": the word on tiles, the hearts left under it
+		if heart > 0:
+			sub = word.substr(heart)
+			word = word.left(heart).strip_edges()
+		var small := 0.3 if heart > 0 else 0.17
+		var th := h * ((0.66 if heart > 0 else 0.70) if sub != "" else 0.92)
 		var n := word.length()
 		var units := float(n) - 0.55 * word.count(" ")   # a space is not a whole tile
 		var t := minf(th, (w - 8.0) / units - 5.0)
@@ -1953,6 +1980,23 @@ class _PlayPlate extends Control:
 			fs = int(t * 0.68)
 			x = (w - cut * (t + 5.0) + 5.0) * 0.5
 			y0 = th * 0.5 - t - 4.0
+		if t < 26.0:   # too many letters for tiles a phone can show: one long tile with the word on it
+			if not colors.is_empty():
+				c = colors[0]
+				shade = c.darkened(0.5)
+			if heart > 0:
+				word += "  " + sub
+				sub = ""
+				th = h * 0.94
+			_round(Rect2(0, 6, w, th - 4), shade, 12)
+			_round(Rect2(Vector2.ZERO + sink * 0.5, Vector2(w, th - 5)), c, 12)
+			fs = int(th * 0.5)
+			while fs > 14 and font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 28.0:
+				fs -= 1
+			var at := Vector2(0, th * 0.5 + fs * 0.34)
+			draw_string_outline(font, at, word, HORIZONTAL_ALIGNMENT_CENTER, w, fs, 8, Color(0.05, 0.05, 0.09))
+			draw_string(font, at, word, HORIZONTAL_ALIGNMENT_CENTER, w, fs, Color.WHITE)
+			n = 0
 		for i in n:
 			if word[i] == " " and two:
 				x = (w - (n - cut - 1) * (t + 5.0) + 5.0) * 0.5 - t - 5.0
@@ -1971,8 +2015,8 @@ class _PlayPlate extends Control:
 				draw_string(font, o + Vector2((t - cw) * 0.5, t * 0.75), word[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("22180e") if c.get_luminance() > 0.4 else Color.WHITE)
 			x += t + 5.0
 		if sub != "":
-			draw_string_outline(font, Vector2(0, h - 6), sub, HORIZONTAL_ALIGNMENT_CENTER, w, int(h * 0.17), 8, Color(0, 0, 0, 0.8))
-			draw_string(font, Vector2(0, h - 6), sub, HORIZONTAL_ALIGNMENT_CENTER, w, int(h * 0.17), Color.WHITE)
+			draw_string_outline(font, Vector2(0, h - 6), sub, HORIZONTAL_ALIGNMENT_CENTER, w, int(h * small), 8, Color(0, 0, 0, 0.8))
+			draw_string(font, Vector2(0, h - 6), sub, HORIZONTAL_ALIGNMENT_CENTER, w, int(h * small), Color.WHITE)
 
 ## Re-reads the save and the stats (called every time the Landing shows).
 func refresh() -> void:
@@ -4605,7 +4649,7 @@ const OWN_BG_GAMES := ["geometry_wars", "snake", "block_drop", "paddle_ball", "b
 	"bird_hop", "alien_attack", "frog_crossing", "gem_match", "simon", "whack_a_mole",
 	"reaction_test", "bubble_pop", "rock_blaster", "city_defense", "maze_muncher", "moon_lander",
 	"stack_tower", "sky_hop", "air_hockey", "barrel_climb", "cannon_duel", "crypt_crawler", "wilson", "beached2",
-	"star_runner", "sky_raider", "mini_golf", "pool", "last_shift", "last_shift2", "turned", "turned2", "the_runner", "runner2", "tilt_maze", "bug_chain", "hover_duel", "ink_ninja", "wolf_pack", "mini_golf_3d", "hesperia", "ancient_assassins", "sniper_hold", "red_mist", "road_rage", "sky_archers", "archery", "ball_run", "tower_drop", "bouncy_ball", "tank_clash", "death", "sniper_shot", "throttle", "wave_kings", "techwars"]
+	"star_runner", "sky_raider", "mini_golf", "pool", "last_shift", "last_shift2", "turned", "turned2", "the_runner", "runner2", "tilt_maze", "bug_chain", "hover_duel", "ink_ninja", "wolf_pack", "mini_golf_3d", "hesperia", "ancient_assassins", "sniper_hold", "red_mist", "road_rage", "sky_archers", "archery", "ball_run", "tower_drop", "bouncy_ball", "tank_clash", "death", "sniper_shot", "throttle", "wave_kings", "techwars", "mini_racers"]
 const BG_DIR := "res://media/hub/backgrounds/"  # in the APK (v0.34+); older apps: no texture
 
 ## The scene's game id, from res://scenes/games/<id>/<id>.tscn ("" if unknown).

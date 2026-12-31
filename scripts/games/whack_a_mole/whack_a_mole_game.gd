@@ -957,6 +957,7 @@ func _build_home() -> void:
 		"landing_art": true,
 		"help": preload("res://scripts/games/whack_a_mole/whack_a_mole_help.gd"),
 		"info": info,
+		"play_look": "plank", "play_color": Color("e0913a"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		# "art": "res://games/whack_a_mole/landing_bg.jpg",
 		"art": "res://games/whack_a_mole/landing_owner.jpg",  # owner picture 2026-12-02

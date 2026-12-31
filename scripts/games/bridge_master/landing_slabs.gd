@@ -400,7 +400,28 @@ class SlabLanding extends Control:
 				_detail(s, t2.get_slice("\n", 1).strip_edges() if "\n" in t2 else "")
 			elif (s.item as Dictionary).get("detail") is Callable and (s.item.detail as Callable).is_valid():
 				_detail(s, str(s.item.detail.call()))
+		_dress_lead()
 		_layout()
+
+	## The plank that starts play (Resume when a bridge waits, else Campaign) is the rope-bound board
+	## of the pause menu and the result card (owner 2026-12-31, STANDARDS §9.8a: never the green go).
+	func _dress_lead() -> void:
+		var lead: Button = null
+		for s in slabs:
+			var b: Button = s.btn
+			if lead == null and s.shown and s.kind not in ["play", "hub", "quick"]:
+				lead = b
+				if not b.has_node("PlayPlate"):
+					kit.dress_play(b)
+					b.add_theme_constant_override("outline_size", 0)
+					for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+						b.add_theme_color_override(c, Color(0, 0, 0, 0))   # its words are labels of their own
+			elif b.has_node("PlayPlate"):
+				var plate: Node = b.get_node("PlayPlate")
+				b.remove_child(plate)
+				plate.queue_free()
+				for st in ["normal", "hover", "pressed", "focus"]:
+					b.add_theme_stylebox_override(st, _plank_box("wood", st))
 
 	func _detail(s: Dictionary, text: String) -> void:
 		var dl: Label = s.detail

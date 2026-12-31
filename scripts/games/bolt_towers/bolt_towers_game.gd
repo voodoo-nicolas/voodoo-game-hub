@@ -216,6 +216,7 @@ func _build_ui() -> void:
 		"menu_color": Carousel.ACCENT,
 		"help": HELP,
 		"info": info,
+		"play_look": "hazard", "play_color": Color("ffb02e"),  # STANDARDS §9.8a
 		"accent": Carousel.ACCENT,
 		"no_rotate": true,
 		"modes": [

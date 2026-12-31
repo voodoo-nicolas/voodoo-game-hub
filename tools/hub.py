@@ -42,6 +42,7 @@ install path, then PATH.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -91,6 +92,29 @@ def _write_text_patiently(self, *args, **kwargs):
 
 
 Path.write_text = _write_text_patiently
+
+
+@contextlib.contextmanager
+def remembered_reads():
+    """`check` only reads, and its lints open the same scripts again and again (54,000 opens for some 3,000 files,
+    2 minutes): while this lasts, each text file is read once. Never around anything that writes."""
+    global _kit_users_seen
+    real, seen, _kit_users_seen = Path.read_text, {}, {}
+
+    def read(self, *args, **kwargs):
+        key = (str(self), args, tuple(sorted(kwargs.items())))
+        if key not in seen:
+            seen[key] = real(self, *args, **kwargs)
+        return seen[key]
+
+    Path.read_text = read
+    try:
+        yield
+    finally:
+        Path.read_text, _kit_users_seen = real, None
+
+
+_kit_users_seen: dict | None = None   # home_kit_users' answers, only inside remembered_reads()
 
 KNOWN_GODOT = Path(os.path.expandvars(
     r"%LOCALAPPDATA%\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe"
@@ -903,11 +927,17 @@ KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TE
 def home_kit_users(ids: list[str], kit_file: Path = HOME_KIT) -> list[str]:
     users = []
     for gid in ids:
+        if _kit_users_seen is not None and (gid, kit_file) in _kit_users_seen:
+            users += [gid] if _kit_users_seen[gid, kit_file] else []
+            continue
         game_dir = ROOT / "scripts/games" / gid
         # home_kit.gd and fx_lib.gd name landing_styles.gd in their headers: that is not a game using it.
         skip = {kit_file.name} | ({HOME_KIT.name, "fx_lib.gd"} if kit_file == LANDING_STYLES else set())
-        if any(kit_file.name in f.read_text(encoding="utf-8")
-               for f in game_dir.glob("*.gd") if f.name not in skip):
+        uses = any(kit_file.name in f.read_text(encoding="utf-8")
+                   for f in game_dir.glob("*.gd") if f.name not in skip)
+        if _kit_users_seen is not None:
+            _kit_users_seen[gid, kit_file] = uses
+        if uses:
             users.append(gid)
     return users
 
@@ -2261,7 +2291,8 @@ def about_game(line: str, gid: str) -> bool:
 def cmd_check(args=None) -> None:
     """`check` = everything. `check ID...` = only the lines about those games (the audit's
     "is this game clean?"); it fails only on their errors."""
-    errors, warnings = validate()
+    with remembered_reads():
+        errors, warnings = validate()
     only = list(getattr(args, "ids", None) or [])
     if only:
         errors = [e for e in errors if any(about_game(e, g) for g in only)]
@@ -2879,7 +2910,8 @@ def cmd_test(args) -> None:
               "res://scenes/hub/friends.tscn", "res://scenes/hub/multiplayer.tscn", "res://scenes/hub/profile.tscn"]
     scenes += [m["games"][gid]["scene"] for gid in ids]
     # First run imports any new files so the boots below see them.
-    run_godot("--import", timeout=600)
+    if not os.environ.get("HUB_IMPORTED"):   # set by a script whose step before this one just imported
+        run_godot("--import", timeout=600)
     failed = 0
     for scene in scenes:
         _, out = run_godot(scene, "--quit-after", "60")

@@ -1,0 +1,177 @@
+"""Mini Racers' own sounds, made from scratch (numpy; no recordings): a small buzzing engine at five states, tyres on
+floorboards, and what lives in a big house: a cat's yowl and hiss, a spider's screech, a spring, a splat, a wind-up
+key, soda, a whoosh, an ant's squeak. Writes games/mini_racers/sfx/*.ogg (mono, 32 kHz).
+
+    python tools/mini_racers_sounds.py            all of them
+    python tools/mini_racers_sounds.py --check    also measures loudness and every loop's seam
+
+The makers of engines, tyres, wind, nitro and bubbles are Road Rage's (tools/road_rage_sounds.py), fed other numbers:
+REF in scripts/games/mini_racers/mini_racers_audio.gd = the firing frequencies here.
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+import road_rage_sounds as rr
+from road_rage_sounds import SR, band, bump, engine, fade, gravel, highpass, lowpass, norm, squeal, swept, wind
+
+rr.OUT = Path(__file__).resolve().parent.parent / "games/mini_racers/sfx"
+rng = rr.rng
+
+
+def ax(secs):
+    n = int(secs * SR)
+    return n, np.arange(n) / SR
+
+
+def throat(note, breath, forms, n):
+    """A voice: a buzz at `note` Hz (one value per sample) through moving formants. forms = [(Hz curve, width, gain)]."""
+    ph = np.cumsum(note) / SR
+    src = 2 * (ph % 1) - 1 + breath * rng.standard_normal(n)
+    out = np.zeros(n)
+    size, hop = 1024, 256
+    win = np.hanning(size)
+    f = np.fft.rfftfreq(size, 1 / SR)
+    pad = np.concatenate([src, np.zeros(size)])
+    acc = np.zeros(n + size)
+    for at in range(0, n, hop):
+        c = sum(g * bump(f, fc[min(at, n - 1)], w) for fc, w, g in forms) + 0.03
+        acc[at:at + size] += np.fft.irfft(np.fft.rfft(pad[at:at + size] * win) * c * highpass(f, 120), size) * win
+    out = acc[:n]
+    return out / np.abs(out).max()
+
+
+def meow():
+    """An annoyed cat the size of a bus: a yowl that slides up and falls, then a hiss."""
+    n, t = ax(1.15)
+    u = t / t[-1]
+    note = np.interp(u, [0, .18, .45, .7, 1], [330, 560, 610, 430, 300]) * (1 + 0.02 * np.sin(2 * np.pi * 27 * t))
+    f1 = np.interp(u, [0, .25, .6, 1], [420, 950, 900, 450])
+    f2 = np.interp(u, [0, .25, .6, 1], [2300, 1800, 1400, 900])
+    v = throat(note, 0.25, [(f1, 130, 1.0), (f2, 220, 0.8), (np.full(n, 3300.0), 400, 0.35)], n) * np.interp(u, [0, .08, .5, .72, 1], [0, 1, .9, .3, 0])
+    hiss = band(rng.standard_normal(n), lambda f: bump(f, 4200, 1800) + 0.4 * bump(f, 1800, 700))
+    hiss /= np.abs(hiss).max()
+    return fade(norm(v + 0.75 * hiss * np.interp(u, [0, .5, .62, .85, 1], [0, 0, 1, .7, 0]), -15), 0.01, 0.1)
+
+
+def woof():
+    """A dog as big as a house: two barks, felt as much as heard."""
+    n, t = ax(0.85)
+    x = np.zeros(n)
+    for t0, g in ((0.0, 1.0), (0.36, 0.85)):
+        on = t >= t0
+        w = np.maximum(t - t0, 0)
+        note = 95 + 150 * np.exp(-((w - 0.05) / 0.06) ** 2)
+        v = throat(note, 0.9, [(np.full(n, 480.0), 160, 1.0), (np.full(n, 1050.0), 260, 0.7), (np.full(n, 2300.0), 500, 0.25)], n)
+        x += on * g * (v * np.minimum(w * 60, 1) * np.exp(-w * 12) + 0.5 * np.sin(2 * np.pi * np.cumsum(60 + 90 * np.exp(-w * 20)) / SR) * np.exp(-w * 14))
+    return fade(norm(x, -14), 0.002, 0.15)
+
+
+def screech():
+    """The spider: high strings bowed together that bend upward, over a rattle of legs."""
+    n, t = ax(1.3)
+    x = np.zeros(n)
+    for k, f0 in enumerate((1180, 1251, 1405, 1690, 1772)):
+        bend = f0 * (1 + 0.22 * np.minimum(t / 0.25, 1) + 0.03 * np.sin(2 * np.pi * (7 + k) * t))
+        ph = np.cumsum(bend) / SR
+        x += (2 * (ph % 1) - 1) * (0.7 + 0.3 * np.sin(2 * np.pi * 31 * t + k))
+    x = band(x, lambda f: highpass(f, 800) * lowpass(f, 6500))
+    x /= np.abs(x).max()
+    legs = np.zeros(n)
+    for k in range(46):
+        at = int(rng.uniform(0.02, 1.0) * SR)
+        m = int(0.006 * SR)
+        legs[at:at + m] += rng.standard_normal(m) * np.exp(-np.arange(m) / (m * 0.2)) * rng.uniform(0.3, 1)
+    thud = np.sin(2 * np.pi * np.cumsum(45 + 80 * np.exp(-t * 18)) / SR) * np.exp(-t * 6)
+    return fade(norm(x * np.exp(-t * 2.6) + 0.5 * legs + 0.9 * thud, -14), 0.002, 0.4)
+
+
+def boing():
+    n, t = ax(0.6)
+    wob = 1 + 0.32 * np.sin(2 * np.pi * 13 * t) * np.exp(-t * 3)
+    ph = 2 * np.pi * np.cumsum((190 + 260 * t) * wob) / SR
+    return fade(norm((np.sin(ph) + 0.5 * np.sin(2 * ph) + 0.25 * np.sin(3 * ph)) * np.exp(-t * 5.5), -16), 0.002, 0.2)
+
+
+def splat():
+    n, t = ax(0.45)
+    wet = swept(n, 2400, 260, 1.4, lambda u: np.minimum(u * 2.4, 1))
+    slap = band(rng.standard_normal(n), lambda f: bump(f, 900, 600))
+    slap /= np.abs(slap).max()
+    x = wet * np.exp(-t * 11) + slap * np.exp(-t * 60) + 0.8 * np.sin(2 * np.pi * np.cumsum(70 + 150 * np.exp(-t * 30)) / SR) * np.exp(-t * 18)
+    return fade(norm(x, -15), 0.001, 0.15)
+
+
+def squash():
+    """An ant bowled over: a short squeak and a click of legs. (It gets up again.)"""
+    n, t = ax(0.28)
+    ph = 2 * np.pi * np.cumsum(1500 + 1100 * np.sin(np.pi * np.minimum(t / 0.2, 1))) / SR
+    click = rng.standard_normal(n) * np.exp(-t * 130)
+    return fade(norm(np.sin(ph) * np.exp(-t * 14) + 0.5 * click, -20), 0.002, 0.08)
+
+
+def windup():
+    """The mouse: a key ratchets round, then the spring lets go."""
+    n, t = ax(0.95)
+    x = np.zeros(n)
+    for k in range(9):
+        at = int((0.02 + 0.045 * k) * SR)
+        m = int(0.02 * SR)
+        c = np.arange(m) / SR
+        x[at:at + m] += (np.sin(2 * np.pi * 2300 * c) + 0.6 * np.sin(2 * np.pi * 3900 * c) + 0.5 * rng.standard_normal(m)) * np.exp(-c * 330)
+    w = np.maximum(t - 0.46, 0)
+    whirr = 2 * ((np.cumsum(240 + 330 * np.minimum(w * 4, 1)) / SR) % 1) - 1
+    x += (t > 0.46) * band(whirr, lambda f: bump(f, 1500, 900)) * np.exp(-w * 4) * 1.2
+    return fade(norm(x, -18), 0.001, 0.15)
+
+
+def fizz():
+    """A bottle cap and soda rushing out."""
+    n, t = ax(1.0)
+    foam = band(rng.standard_normal(n), lambda f: bump(f, 6200, 2600) + 0.5 * bump(f, 3000, 900))
+    foam /= np.abs(foam).max()
+    drops = np.zeros(n)
+    for _ in range(90):
+        at = int(rng.uniform(0.05, 0.85) * SR)
+        m = int(0.012 * SR)
+        c = np.arange(m) / SR
+        drops[at:at + m] += np.sin(2 * np.pi * rng.uniform(1400, 4200) * c * (1 + 9 * c)) * np.exp(-c * 260) * rng.uniform(0.2, 0.7)
+    pop = np.sin(2 * np.pi * np.cumsum(500 + 800 * np.exp(-t * 60)) / SR) * np.exp(-t * 55)
+    return fade(norm(foam * np.exp(-t * 3.2) + 0.5 * drops + 1.3 * pop, -18), 0.001, 0.3)
+
+
+def whoosh():
+    n, t = ax(0.5)
+    return fade(norm(swept(n, 300, 1700, 1.2, lambda u: np.sin(np.pi * u)) * np.sin(np.pi * t / t[-1]) ** 1.3, -20), 0.02, 0.15)
+
+
+rr.LOOPS = {
+    "engine_idle": lambda: engine(46, 2.2, 0.15, 0.12, -19),
+    "engine_low": lambda: engine(92, 1.8, 0.55, 0.07, -17),
+    "engine_mid": lambda: engine(160, 1.6, 0.8, 0.05, -17),
+    "engine_high": lambda: engine(270, 1.4, 0.95, 0.04, -17),
+    "engine_off": lambda: engine(140, 1.6, 0.05, 0.15, -18),
+    "tyre_squeal": lambda: squeal(2.0, 1080, -19),
+    "gravel": lambda: gravel(2.0, -18),
+    "wind": lambda: wind(3.0, -20),
+}
+rr.SHOTS = {"nitro": rr.nitro, "backfire_1": lambda: rr.backfire(0), "bubble_on": rr.bubble_on, "bubble_out": rr.bubble_out, "bubble_pop": rr.bubble_pop,
+            "meow": meow, "woof": woof, "screech": screech, "boing": boing, "splat": splat, "squash": squash, "windup": windup, "fizz": fizz, "whoosh": whoosh}
+rr.LATER = {"crowd_cheer": rr.crowd_cheer}
+
+if __name__ == "__main__":
+    rr.OUT.mkdir(parents=True, exist_ok=True)
+    bad = 0
+    for name, make in {**rr.LOOPS, **rr.SHOTS, **rr.LATER}.items():
+        x = make()
+        rr.write(name, x)
+        if "--check" in sys.argv:
+            y = rr.read(name)
+            loop = name in rr.LOOPS or name in rr.LATER
+            step = np.percentile(np.abs(np.diff(y)), 99.9)
+            ok = np.abs(y).max() < 0.999 and (not loop or (len(y) == len(x) and abs(y[0] - y[-1]) <= step * 1.3))
+            bad += not ok
+            print("ok " if ok else "BAD", f"{name:12s} {len(y) / SR:4.2f} s  rms {20 * np.log10(np.sqrt(np.mean(y ** 2))):5.1f} dB  peak {np.abs(y).max():.2f}")
+    print("written:", sum(f.stat().st_size for f in rr.OUT.glob("*.ogg")) // 1024, "KB", f"{bad} BAD" if bad else "")
+    sys.exit(1 if bad else 0)

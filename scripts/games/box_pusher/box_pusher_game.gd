@@ -505,6 +505,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "carton", "play_color": Color("d9a05b"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "Push every box onto a goal. You can't pull!",
 		"logo": _draw_home_logo,

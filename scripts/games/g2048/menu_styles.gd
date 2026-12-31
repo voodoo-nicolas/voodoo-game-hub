@@ -957,12 +957,18 @@ class MenuLanding extends Control:
 			return [t.substr(0, i), t.substr(i).strip_edges()]
 		return ["", t]
 
+	func _add_play_items(after: bool) -> void:
+		for p in kit.cfg.get("play", []):
+			if bool(p.get("after", false)) == after:
+				var pp: Array = split_glyph(str(kit.tr(str(p.get("text", "")))))
+				_add("main", pp[0], pp[1], Callable(kit, "_on_play_item").bind(p))
+
 	func _collect() -> void:
 		_add("resume", "▶", str(kit.tr("Resume")), Callable(kit, "_on_resume"))
 		_add("quick", "⚡", str(kit.tr("Quick Play")), Callable(kit, "_on_quick"))
-		for p in kit.cfg.get("play", []):
-			var pp: Array = split_glyph(str(kit.tr(str(p.get("text", "")))))
-			_add("main", pp[0], pp[1], Callable(kit, "_on_play_item").bind(p))
+		# A play item with "after": true (Level Select, a shop) stands below the ways to play, so the
+		# button in the game's PLAY look is the one that starts a game.
+		_add_play_items(false)
 		var solo: Array = kit._solo
 		# A few solo ways to play: one row each (one tap, N6); more, or with pickers: one group row.
 		if not solo.is_empty() and solo.size() <= 3 and not kit.cfg.has("extra"):
@@ -971,6 +977,7 @@ class MenuLanding extends Control:
 				_add("main", mp[0], mp[1], Callable(kit, "_on_mode").bind(m))
 		elif not solo.is_empty():
 			_add("main", "🎮", str(kit.tr("Single player")), Callable(kit, "_on_group").bind(false))
+		_add_play_items(true)
 		if not kit._multi.is_empty():
 			_add("main", "👥", str(kit.tr("Multiplayer")), Callable(kit, "_on_group").bind(true))
 		for it in kit.cfg.get("more", []):

@@ -73,6 +73,13 @@ before a release. Id, files and save keys stay `techwars`.
 - `Build.landmark`: one giant per place behind the rim (colossus, freighter, wheel, dish, ringed tower), with thinner haze than the rest.
 - Song taste is this game's own; for every game it would have to go into the `Music` autoload (app release).
 
+## Pack 5 (owner sent seven cockpit pictures for ideas, 2026-12-31)
+- `techwars_cockpit.gd`: frame, dashboard, cross ring and armor plates as ready-made 2D meshes with a soft hem: one draw call each. Keep the
+  mesh in a variable (a mesh let go after `_draw()` is not drawn). Places on the dashboard: `SUIT`, `HEAT`, `GUNS` (units from the middle of the lower edge).
+- HUD: `_console` (metal) + `_screens` (suit, heat dial, weapon table), `_ladders` (speed / height scales with jets, run, heat), `_target` (the last robot
+  aimed at, piece by piece, from its real `parts`), compass in degrees, map with a rim. The suit has one armor value: only its arms differ (ammo).
+- `review_hurt()` = worn suit, broken target, empty arm; dashboard shrinks on touch screens narrower than 20:9 so the buttons stay clear.
+
 ## Good to know
 - Parts change a robot: head off = shoots badly, right arm off = no gun, legs off = limps. Reactor on the back of big ones stuns.
 - Touch: the right arm fires by itself while the cross is on a robot (Options). `Drags` lets the thumb on a gun button aim too.
