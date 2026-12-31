@@ -317,17 +317,22 @@ func _build_ui() -> void:
 	_load_fonts()
 	view3d = SubViewport.new()
 	view3d.own_world_3d = true
-	# MSAA loses the Vulkan device on older Adreno drivers (Adreno 618 / Galaxy A52: every 3D game died
-	# ~2 s into play; off = no crash, checked on the phone 2026-12-13), so those phones go without it.
-	var msaa_gpu := RenderingServer.get_video_adapter_name()
-	view3d.msaa_3d = Viewport.MSAA_DISABLED if ("Adreno" in msaa_gpu and msaa_gpu.to_int() < 700) else Viewport.MSAA_2X
+	AaCharacter.smooth(view3d)
 	vc.add_child(view3d)
 	vc.resized.connect(_fit_3d)
 	_fit_3d()
 	world = AaWorld.new()
 	view3d.add_child(world)
-	world.setup(engine, _defs(), false)
-	world.snap_camera(0)
+	world.setup(engine, false)
+	world.shaders_in.connect(_on_her.bind(false))
+	world.her_ready.connect(_on_her.bind(true))
+	if DisplayServer.get_name() == "headless":
+		world.build_now(_defs)
+	# The Landing pauses the tree, and the arena is made behind it.
+	var loader := AaTick.new()
+	loader.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(loader)
+	loader.ticked.connect(_load_tick)
 	# A soft vignette over the 3D view: draws the eye to the middle.
 	var vig := TextureRect.new()
 	var gt := GradientTexture2D.new()
@@ -442,6 +447,7 @@ func _build_ui() -> void:
 		"aa_wallet": _wallet,
 		"aa_quick": _quick_key,
 		"aa_avatar": _avatar_info,
+		"aa_avatar_at": func() -> int: return clampi(world.step - world.ASK, 0, 2),   # 0 = not yet, 1 = make her hidden, 2 = show her
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
@@ -459,9 +465,137 @@ func _build_ui() -> void:
 		cfg["landing_art_alpha"] = 0.8   # was 0.92: the painted art is busier than the old render
 	home = HomeKit.new(cfg)
 	add_child(home)
+	home.home.visibility_changed.connect(_fit_view)
+	_fit_view()
 	if info:
 		add_child(info)
 	add_child(SettingsDrawer.new())  # older kits used it; the kit frees it
+
+# ---------- loading the arena (2026-12-30, aa_world.gd "loading") ----------
+
+var _when_built: Array[Callable] = []   # what waits for the arena, in order
+var load_card: Control
+var _warm_rect: ColorRect
+var load_bar: ProgressBar
+var load_note: Label
+var load_t := 0.0
+
+## The arena is only drawn when it can be seen: the Landing covers it whole.
+func _fit_view() -> void:
+	view3d.render_target_update_mode = SubViewport.UPDATE_DISABLED if home.home.visible else SubViewport.UPDATE_WHEN_VISIBLE
+
+## The Landing's amazon: made when her shaders are there, shown when the driver is through with her.
+func _on_her(show_her: bool) -> void:
+	if home and home._style:
+		if show_her:
+			home._style.show_hero()
+		else:
+			home._style._refresh_hero()
+
+## `then` starts a fight: at once when the arena is there, else behind the loading card.
+func _with_arena(then: Callable) -> void:
+	if world.built and _when_built.is_empty():
+		then.call()
+		return
+	_when_built.append(then)
+	world.wanted = true
+	if load_card == null:
+		_show_load_card()
+
+func _load_tick(delta: float) -> void:
+	if world.built and _when_built.is_empty():
+		return
+	if world.step == world.MENU:
+		_warm_pause()
+	elif _warm_rect:
+		_warm_rect.queue_free()
+		_warm_rect = null
+	world.load_tick(_defs)
+	if load_card:
+		load_t += delta
+		load_bar.value = maxf(load_bar.value, world.load_progress())
+		load_note.visible = load_t > 3.0
+	if not world.built:
+		return
+	if load_card:
+		load_card.queue_free()
+		load_card = null
+	var left: bool = home.home.visible   # gone back to the Landing meanwhile: nothing to start
+	var todo := _when_built.duplicate()
+	_when_built.clear()
+	if not left:
+		for c in todo:
+			c.call()
+
+## Draws one dot with the pause menu's blur before the arena's shaders are asked for: it would wait behind them all
+## (10 s of standing still when Back was pressed during a first load).
+func _warm_pause() -> void:
+	if _warm_rect or home == null or home.pause_overlay == null or home.pause_overlay.get_child_count() == 0:
+		return
+	var blur := home.pause_overlay.get_child(0) as CanvasItem
+	if blur == null or blur.material == null:
+		return
+	_warm_rect = ColorRect.new()
+	_warm_rect.material = blur.material
+	_warm_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_warm_rect.size = Vector2(1, 1)
+	_warm_rect.z_index = 100
+	add_child(_warm_rect)
+
+func _show_load_card() -> void:
+	load_t = 0.0
+	load_card = Control.new()
+	load_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	var bg := ColorRect.new()
+	bg.color = Color("0a140e")
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	load_card.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if ResourceLoader.exists(LANDING_ART):
+		var art := TextureRect.new()
+		art.texture = load(LANDING_ART)
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.modulate = Color(1, 1, 1, 0.35)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		load_card.add_child(art)
+		art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 18)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	load_card.add_child(box)
+	box.anchor_left = 0.12
+	box.anchor_right = 0.88
+	box.anchor_bottom = 1.0
+	var title := Label.new()
+	title.text = tr("Preparing the jungle...")
+	title.add_theme_font_override("font", ui_bold)
+	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_color_override("font_color", GOLD)
+	box.add_child(title)
+	load_bar = ProgressBar.new()
+	load_bar.max_value = 1.0
+	load_bar.step = 0.001
+	load_bar.show_percentage = false
+	load_bar.custom_minimum_size = Vector2(0, 14)
+	for part in [["background", Color(0, 0, 0, 0.55)], ["fill", GOLD]]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = part[1]
+		sb.set_corner_radius_all(7)
+		load_bar.add_theme_stylebox_override(part[0], sb)
+	box.add_child(load_bar)
+	load_note = Label.new()
+	load_note.text = tr("The first time takes longest. After that it is quick.")
+	load_note.add_theme_font_override("font", ui_font)
+	load_note.add_theme_font_size_override("font_size", 22)
+	load_note.visible = false
+	box.add_child(load_note)
+	for l in [title, load_note]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(load_card)
+	load_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	move_child(load_card, home.get_index())   # under the menus
 
 func _defs() -> Array:
 	var mine := my_seat if _is_online() else 0
@@ -981,6 +1115,9 @@ func _rival_char() -> int:
 	return (my_char + 1 + (contract if mode == "contract" else 0)) % CHARS.size()
 
 func _restart() -> void:
+	if not world.built:
+		_with_arena(_restart)
+		return
 	if _is_online():
 		online.new_game()
 		if online.is_host():
@@ -1160,7 +1297,8 @@ func _process(delta: float) -> void:
 		if sb:
 			sb.queue_redraw()
 	if not started:
-		world.tick(real, {"view": 0})
+		if world.built:
+			world.tick(real, {"view": 0})
 		return
 	banner_t = maxf(0.0, banner_t - real)
 	red_flash = maxf(0.0, red_flash - real * 1.5)
@@ -1513,6 +1651,11 @@ func _on_online_started(my_player: int) -> void:
 	mode = "online"
 	my_seat = 0 if my_player == 1 else 1
 	home.hide_home()  # an online fight never touches the local save
+	_with_arena(_online_begin)
+
+func _online_begin() -> void:
+	if not _is_online():
+		return   # left while the arena was loading
 	if online.is_host():
 		_online_reset()
 	else:
@@ -1537,12 +1680,18 @@ func _wait_for_host() -> void:
 	_update_ui()
 
 func _on_remote_new_game() -> void:
+	if not world.built:
+		_with_arena(_on_remote_new_game)
+		return
 	if online.is_host():
 		_online_reset()
 	else:
 		_wait_for_host()
 
 func _on_remote_move(p: Dictionary) -> void:
+	if not world.built:
+		_with_arena(_on_remote_move.bind(p))
+		return
 	if p.has("char"):
 		if online.is_host():
 			var c := clampi(int(p.char), 0, CHARS.size() - 1)
@@ -1571,6 +1720,9 @@ func _on_remote_move(p: Dictionary) -> void:
 	_throw()
 
 func _on_remote_state(st: Dictionary) -> void:
+	if not world.built:
+		_with_arena(_on_remote_state.bind(st))
+		return
 	if phase == "fly" or phase == "settle":
 		pending_state = st  # after this throw lands
 		return
@@ -1631,6 +1783,9 @@ func _resume_text() -> String:
 	return tr("vs Computer") + " (" + tr(LEVELS[clampi(int(d.get("level", 1)), 0, 3)]) + ")"
 
 func _load_saved_game() -> void:
+	if not world.built:
+		_with_arena(_load_saved_game)
+		return
 	var d = SaveUtil.read(SAVE_PATH)
 	# Saves from the 2D version (no "v": 2) can't be resumed: a new fight instead.
 	if d == null or int(d.get("v", 1)) < 2 or not d.has("engine") or not engine.from_dict(d.engine):
@@ -1787,7 +1942,7 @@ func _after_shop() -> void:
 	_update_shop_btn()
 	if home and is_instance_valid(home):
 		home.refresh()
-	if world and not started:
+	if world and world.built and not started:
 		world.rebuild(_defs())
 
 func _wallet_text() -> String:
@@ -2529,6 +2684,8 @@ func review_ask() -> void:
 func review_play() -> void:
 	contract_pick = 0
 	home.play_now(_start_contract)
+	while not started:   # the arena may still be loading
+		await get_tree().process_frame
 	world.intro_t = -1.0
 
 func review_result() -> void:

@@ -52,6 +52,11 @@ func _run() -> void:
 		settings.set_text_size(2)
 	game.home.play_now(game._new_vs_cpu.bind(1))
 	await _wait(10)
+	if game.load_card:
+		await _shot("m5_loading")
+	while not game.started:   # the arena is made behind the menu (aa_world.gd "loading")
+		await process_frame
+	await _wait(10)
 	game.world.skip_intro()
 	game.banner_t = 0.0
 	await _wait(40)

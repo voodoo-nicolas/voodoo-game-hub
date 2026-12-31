@@ -65,6 +65,8 @@ func _run() -> void:
 	_on(g.home, "Contracts")
 	g.home.show_home()
 	g.home.play_now(g._start_contract)
+	while not g.started:   # the arena is made behind the menu
+		await process_frame
 	await _wait(5)
 	g.world.intro_t = -1.0
 	await _shot("2_play", 2.5)
@@ -143,6 +145,8 @@ func _run() -> void:
 	ok(g._worn("outfit") == "" and g._worn("dance") == "", "after the subscription: her own look")
 	ok(g._has("ember"), "what stars bought stays")
 	g.home.play_now(g._new_vs_cpu.bind(0))
+	while not g.started:   # the arena is made behind the menu
+		await process_frame
 	g.world.intro_t = -1.0
 	await _shot("7_vs", 1.5)
 	Kit.access_test = 0

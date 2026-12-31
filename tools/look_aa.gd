@@ -91,6 +91,8 @@ func _run(styles: PackedStringArray) -> void:
 		quit(1)
 		return
 	game.home.play_now(game._new_vs_cpu.bind(1))
+	while not game.started:   # the arena is made behind the menu (aa_world.gd "loading")
+		await process_frame
 	await _wait(5)
 	game.world.skip_intro()
 	await _wait(3)

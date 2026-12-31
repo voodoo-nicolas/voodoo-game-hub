@@ -410,7 +410,24 @@ var upright := false
 const UPRIGHT := {"spine_01": Vector3(6, 0, 0), "spine_03": Vector3(4, 0, 0), "Head": Vector3(6, 0, 0)}
 var _hair_tint := Color("2a1a10")
 
-func build(ch: Dictionary, skull: bool = false) -> void:
+## Her shaders and one of each kind of plain material she wears, asked for before anybody is built (AaWorld.setup).
+static func ask() -> Array:
+	var me := new()
+	me._ready_shaders()
+	var out: Array = []
+	for s in [_body_shader, _hair_shader, _cape_shader]:
+		var m := ShaderMaterial.new()
+		m.shader = s
+		out.append(m)
+	var eye := StandardMaterial3D.new()
+	eye.albedo_texture = load(DIR + "T_Eye_Brown.png")
+	eye.normal_enabled = true
+	eye.normal_texture = load(DIR + "T_Eye_Normal_png.png")
+	out.append_array([eye, me._mat(Color.WHITE), me._cloth_mat(Color.WHITE, 0.6)])
+	me.free()
+	return out
+
+func _ready_shaders() -> void:
 	if _body_shader == null:
 		_body_shader = Shader.new()
 		_body_shader.code = BODY_SHADER
@@ -419,6 +436,9 @@ func build(ch: Dictionary, skull: bool = false) -> void:
 		_cape_shader = Shader.new()
 		_cape_shader.code = CAPE_SHADER
 		_anims = load(ANIMS)
+
+func build(ch: Dictionary, skull: bool = false) -> void:
+	_ready_shaders()
 	model = (load(BODY) as PackedScene).instantiate()
 	add_child(model)
 	model.scale = ch.get("scale", Vector3.ONE)   # height / build, so they are not clones
@@ -1086,6 +1106,22 @@ func _demon_wing(chest: Node3D, sx: float) -> void:
 	mem.material_override = mm
 	_place(chest, mem, "spine_03", Transform3D.IDENTITY)
 
+## Intel's small graphics chips (the owner's PCs).
+static func is_weak() -> bool:
+	var gpu := RenderingServer.get_video_adapter_name()
+	return "Intel" in gpu and ("UHD" in gpu or "HD Graphics" in gpu)
+
+## Smooth edges for a 3D view. Weak chips smooth the finished picture (FXAA) instead of using MSAA: Godot prepares
+## its pipelines in the background only for the project's own MSAA setting (off); any other has them built the moment
+## a thing is first drawn, with the picture standing still (UHD 600, first start, 2026-12-30: 84 s + 17 s frozen).
+static func smooth(vp: SubViewport) -> void:
+	# MSAA loses the Vulkan device on older Adreno drivers (Adreno 618 / Galaxy A52: every 3D game died
+	# ~2 s into play; off = no crash, checked on the phone 2026-12-13), so those phones go without it.
+	var gpu := RenderingServer.get_video_adapter_name()
+	vp.msaa_3d = Viewport.MSAA_DISABLED if ("Adreno" in gpu and gpu.to_int() < 700) or is_weak() else Viewport.MSAA_2X
+	if is_weak():
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+
 ## A little 3D stage for the amazon: its own world, transparent, warm lights, (optionally) a
 ## gold plinth under her feet. Returns the SubViewport; the camera is its child "Cam".
 ## The Shop's preview, Options and the Landing all use it.
@@ -1098,10 +1134,7 @@ static func make_stage(parent: Control, h: float, plinth: bool = true) -> SubVie
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
 	vp.transparent_bg = true
-	# MSAA loses the Vulkan device on older Adreno drivers (Adreno 618 / Galaxy A52: every 3D game died
-	# ~2 s into play; off = no crash, checked on the phone 2026-12-13), so those phones go without it.
-	var msaa_gpu := RenderingServer.get_video_adapter_name()
-	vp.msaa_3d = Viewport.MSAA_DISABLED if ("Adreno" in msaa_gpu and msaa_gpu.to_int() < 700) else Viewport.MSAA_2X
+	smooth(vp)
 	vc.add_child(vp)
 	var we := WorldEnvironment.new()
 	var e := Environment.new()

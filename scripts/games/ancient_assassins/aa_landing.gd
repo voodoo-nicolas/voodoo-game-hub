@@ -172,6 +172,12 @@ class AmazoniaLanding extends Control:
 		var sig := str(ch)
 		if sig == _hero_sig and _hero and is_instance_valid(_hero):
 			return
+		# 2026-12-30: on a first start the menu does not wait for her (aa_world.gd "loading"): she is made when her
+		# shaders are there and steps in (show_hero) once the driver is done with her.
+		var at_ = kit.cfg.get("aa_avatar_at")
+		var at: int = at_.call() if at_ is Callable else 2
+		if at == 0:
+			return
 		_hero_sig = sig
 		if _hero and is_instance_valid(_hero):
 			_hero.queue_free()
@@ -181,6 +187,15 @@ class AmazoniaLanding extends Control:
 		_hero.play("idle", 0.0)
 		_hero.upright = true         # stands straight on the menu (owner 2026-12-09)
 		_hero.rotation.y = -0.4      # a little turned towards the menu
+		_hero.visible = at == 2
+
+	func show_hero() -> void:
+		_refresh_hero()
+		if _hero == null or not is_instance_valid(_hero) or _hero.visible:
+			return
+		_hero.visible = true
+		_stage.modulate.a = 0.0
+		_stage.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).tween_property(_stage, "modulate:a", 1.0, 0.5)
 
 	func _on_avatar_input(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:

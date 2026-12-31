@@ -122,8 +122,7 @@ var intro_view := 0
 
 ## Intel's small graphics chips (the owner's PC): a fifth of the frame went into the glow alone.
 static func is_weak() -> bool:
-	var gpu := RenderingServer.get_video_adapter_name()
-	return "Intel" in gpu and ("UHD" in gpu or "HD Graphics" in gpu)
+	return AaCharacter.is_weak()
 
 ## How finely the 3D picture is drawn in a view of `px` pixels (the HUD stays sharp): weak chips
 ## get half a million dots, stretched to fit; everyone else a cap only screens past 1440p reach.
@@ -151,19 +150,239 @@ func _load_models() -> void:
 		if ResourceLoader.exists(AaCharacter.DIR + file):
 			_hers.append(load(AaCharacter.DIR + file))
 
-func setup(p_engine, defs: Array, p_skull: bool) -> void:
+# ---------- loading ----------
+# On a first start the graphics driver has to build every shader here: over a minute on the owner's UHD 600. Until
+# 2026-12-30 all of it happened inside two frames (84 s after the brand clip, 17 s after Quick Play), so the game
+# looked dead. Now load_tick() goes through these steps behind the Landing, and nothing stops the picture:
+#   MENU   the Landing is drawn first: a small 2D shader of its own would otherwise queue behind all of ours.
+#   ASK    asks for every shader; the engine compiles them on its worker threads.
+#   HER    the Landing makes its amazon, hidden (signal shaders_in), and shows her when the driver is done (her_ready).
+#   BUILD  the arena is built, hidden, one piece a frame: the driver makes its pipelines on worker threads too.
+#   DRIVER waits for those.
+#   READY  waits for a fight (`wanted`), then SHOW draws everything once, a few things a frame, under the loading card.
+# From the second start on all this comes from the shader cache and takes a moment.
+# Works only while the view's MSAA is the project's own (AaCharacter.smooth).
+
+signal shaders_in
+signal her_ready
+enum {MENU, ASK, HER, BUILD, DRIVER, READY, SHOW, BUILT}
+const MEET_MS := 250         # how long the workers wait for each other (_workers_idle)
+const COVER_MS := 20000      # the cover goes after 4 s at most; the clip can play on above it
+const QUIET_MS := 700
+const GIVE_UP_MS := 90000    # something else keeps a worker busy: go on, at worst the picture stops for a while
+var step := MENU
+var wanted := false          # a fight waits for the arena
+var built: bool:             # everything has been drawn once: a fight can start
+	get: return step == BUILT
+var shader_ms := 1000        # how long ASK took: a measure of this device
+var _asked: Array = []       # one material per shader, held until built
+var _step_at := 0
+var _last := -1              # the plain job queued behind the shaders (_workers_idle)
+var _meet: Array = []        # [task ids, Meeting]
+var _todo: Array = []        # BUILD, one call a frame
+var _todo_all := 1
+var _rows: Array = []        # SHOW: things to show together
+var _rows_all := 1
+var _quiet_at := -1          # when the driver first looked done (_driver_done)
+var _last_tick := 0
+var _frames := 0             # since this step began: a new thing reaches the driver a frame or two after it is made
+
+func setup(p_engine, p_skull: bool) -> void:
 	engine = p_engine
 	skull = p_skull
+	visible = false
 	_load_models()
 	land = AaLand.new()
 	fx = AaFx.new()
 	add_child(fx)
 	fx.setup(land)
+	_step_at = Time.get_ticks_msec()
+
+func _ask() -> void:
+	_asked = [land.mat(AaLand.SKY)]   # first: a sky waits for its own shader, and so for all that were asked before it
+	_asked.append_array(AaCharacter.ask())
+	for code in [AaLand.WATER, AaLand.ROCK, AaLand.GROUND, AaLand.GRASS, AaLand.PLANT, AaLand.CANOPY, AaLand.BANK,
+			AaLand.RIDGE, AaLand.FALLS, AaLand.MIST, AaLand.RAYS, AaLand.BANNER, AaFx.CROWN, AaFx.FOAM, AaFx.STAR,
+			AaArms.SOFT, AaArms.STEEL, TRAIL_SHADER]:
+		_asked.append(land.mat(code))
+	for m in [fx._mat(null, 0), fx._mat(fx.dust_tex, 1), fx._mat(null, 2)]:
+		_asked.append(m)
+
+## Everything at once: for headless tests, where there is no driver to wait for.
+func build_now(defs: Callable) -> void:
 	_make_env()
-	_make_ambient()   # before the scenery: the mood colours its leaves
+	_make_ambient()
+	_make_rest()
+	_make_scenery()
+	rebuild_chars(defs)
+	rebuild_level()
+	fx.warm(cam)
+	visible = true
+	_go(BUILT)
+
+## Call it every frame until `built`, also while the menus pause the game. `defs` returns the two amazons to build.
+func load_tick(defs: Callable) -> void:
+	var now := Time.get_ticks_msec()
+	var took := now - _last_tick
+	_last_tick = now
+	_frames += 1
+	match step:
+		MENU:
+			# the hub's loading cover (and the clip above it) go away first
+			if get_tree().root.has_node("ViralLoadingCover") and now - _step_at < COVER_MS:
+				_frames = 0
+			elif _frames >= 6:
+				_ask()
+				_go(ASK)
+		ASK:
+			if _workers_idle(now):
+				shader_ms = now - _step_at
+				_go(HER)
+				shaders_in.emit()
+		HER:
+			if _driver_done(now):
+				her_ready.emit()
+				_todo = [_make_env, _make_ambient, _make_rest, _make_scenery, rebuild_chars.bind(defs), rebuild_level]
+				_todo_all = _todo.size()
+				_go(BUILD)
+		BUILD:
+			(_todo.pop_front() as Callable).call()
+			if _todo.is_empty():
+				_go(DRIVER)
+		DRIVER:
+			if _workers_idle(now):
+				_go(READY)
+		READY:
+			if wanted:
+				_hide_rows()
+				fx.warm(cam)
+				_go(SHOW)
+		SHOW:
+			for k in 1 if took > 250 else 4:
+				if _rows.is_empty():
+					_asked.clear()
+					_go(BUILT)
+					return
+				for n in _rows.pop_front():
+					if is_instance_valid(n):
+						n.visible = true
+
+func _go(to: int) -> void:
+	step = to
+	_frames = 0
+	_step_at = Time.get_ticks_msec()
+
+## 0..1 for the loading card. Nobody can tell how many shaders are left, so the two long waits creep towards their
+## end at this device's own pace.
+func load_progress() -> float:
+	var t := float(Time.get_ticks_msec() - _step_at)
+	match step:
+		MENU: return 0.0
+		ASK: return 0.25 * (1.0 - exp(-t / 6000.0))
+		HER: return 0.25 + 0.1 * (1.0 - exp(-t / shader_ms))
+		BUILD: return 0.4 - 0.05 * _todo.size() / float(_todo_all)
+		DRIVER: return 0.4 + 0.5 * (1.0 - exp(-t / (shader_ms * 1.5)))
+		READY: return 0.9
+		SHOW: return 1.0 - 0.1 * _rows.size() / float(_rows_all)
+	return 1.0
+
+## Are the worker threads done with the shaders? Two questions, both needed: a plain job queued behind them has had
+## its turn (so none is left waiting), then as many urgent jobs as there are threads all meet (so none is running).
+class Meeting extends RefCounted:
+	var lock := Mutex.new()
+	var here := 0
+	var all := 1
+	var met := false
+
+	func come() -> void:
+		lock.lock()
+		here += 1
+		met = met or here == all
+		lock.unlock()
+		var until := Time.get_ticks_msec() + MEET_MS
+		while not met and Time.get_ticks_msec() < until:
+			OS.delay_msec(4)
+
+## The same after new things were made. On a first start the answer must be yes twice, a moment apart: the engine hands
+## the driver its pipelines in batches, and once was too early (4.6 s of standing still when she stepped in).
+func _driver_done(now: int) -> bool:
+	if _quiet_at < 0:
+		if not _workers_idle(now):
+			return false
+		if shader_ms < 3000 or OS.has_feature("web"):
+			return true
+		_quiet_at = now
+	if now - _quiet_at < QUIET_MS or not _workers_idle(now):
+		return false
+	_quiet_at = -1
+	return true
+
+## Leaving in the middle of a Meeting: its jobs are script code, so they must be over before the script goes (the app
+## crashed at closing time). They are urgent and give up at once: at most the shader in hand is waited for.
+func _exit_tree() -> void:
+	if _meet.is_empty():
+		return
+	_meet[1].met = true
+	for id in _meet[0]:
+		WorkerThreadPool.wait_for_task_completion(id)
+	_meet = []
+
+func _workers_idle(now: int) -> bool:
+	if OS.has_feature("web") or now - _step_at > GIVE_UP_MS:   # web: one thread, nothing runs behind our back
+		return true
+	if _frames < 4:
+		return false
+	if _last < 0:
+		_last = WorkerThreadPool.add_task(OS.delay_msec.bind(1))
+		return false
+	if _meet.is_empty():
+		if not WorkerThreadPool.is_task_completed(_last):
+			return false
+		WorkerThreadPool.wait_for_task_completion(_last)
+		var threads := int(ProjectSettings.get_setting("threading/worker_pool/max_threads", -1))
+		var m := Meeting.new()
+		m.all = threads if threads > 0 else maxi(OS.get_processor_count(), 1)
+		var ids: Array = []
+		for i in m.all:
+			ids.append(WorkerThreadPool.add_task(m.come, true))
+		_meet = [ids, m]
+		return false
+	for id in _meet[0]:
+		if not WorkerThreadPool.is_task_completed(id):
+			return false
+	for id in _meet[0]:
+		WorkerThreadPool.wait_for_task_completion(id)
+	var met: bool = _meet[1].met
+	_meet = []
+	_last = -1
+	return met
+
+## Hides every thing in the arena and sorts them by what they are painted with: a group brings in one new shader.
+func _hide_rows() -> void:
+	var by := {}
+	for n in find_children("*", "GeometryInstance3D", true, false):
+		if not n.visible:
+			continue
+		var m: Material = n.material_override
+		if m == null and n is MeshInstance3D and n.mesh and n.mesh.get_surface_count() > 0:
+			m = n.get_active_material(0)
+		elif m == null and n is MultiMeshInstance3D and n.multimesh and n.multimesh.mesh:
+			m = n.multimesh.mesh.surface_get_material(0)
+		var key: Variant = (m as ShaderMaterial).shader if m is ShaderMaterial else n.get_class()
+		if not by.has(key):
+			by[key] = []
+		by[key].append(n)
+		n.visible = false
+	_rows = by.values()
+	_rows_all = maxi(_rows.size(), 1)
+	visible = true
+
+func rebuild_chars(defs: Callable) -> void:
+	_make_chars(defs.call())
+
+func _make_rest() -> void:
 	scenery = Node3D.new()
 	add_child(scenery)
-	_make_scenery()
 	cam = Camera3D.new()
 	cam.keep_aspect = Camera3D.KEEP_WIDTH
 	cam.fov = 52.0
@@ -173,8 +392,6 @@ func setup(p_engine, defs: Array, p_skull: bool) -> void:
 	cam.make_current()
 	trail = _imm(trail_mesh, true)
 	ribbon = _imm(ribbon_mesh, false)
-	rebuild(defs)
-	fx.warm(cam)
 
 func _imm(m: ImmediateMesh, glow_trail: bool) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -323,6 +540,8 @@ func _apply_mood() -> void:
 
 func set_skull(on: bool) -> void:
 	skull = on
+	if not built:   # still loading: every fight dresses the arena afresh when it starts
+		return
 	for i in chars.size():
 		chars[i].set_skull(on, char_defs[i])
 	_make_scenery()
@@ -557,6 +776,11 @@ func _model(path: String, parent: Node3D, pos: Vector3, s: float, rot: float, ke
 # ---------- the level ----------
 
 func rebuild(defs: Array) -> void:
+	_make_chars(defs)
+	_make_scenery()
+	rebuild_level()
+
+func _make_chars(defs: Array) -> void:
 	char_defs = defs
 	for c in chars:
 		c.queue_free()
@@ -566,8 +790,6 @@ func rebuild(defs: Array) -> void:
 		add_child(a)
 		a.build(defs[i], skull)
 		chars.append(a)
-	_make_scenery()
-	rebuild_level()
 
 func rebuild_level() -> void:
 	if level:
