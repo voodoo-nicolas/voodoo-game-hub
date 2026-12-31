@@ -1275,7 +1275,7 @@ func _dress_stack() -> void:
 const PLAY_LOOKS := ["ticket", "arrow", "ribbon", "slash", "keycap", "plaque", "brush", "chevrons", "medal",
 	"chip", "card", "plank", "stone", "pencil", "tiles", "bubble", "neon", "bulbs", "scroll", "hazard", "pixel",
 	"candy", "die", "gem", "wave", "flag", "target", "chalk", "patch", "rope", "paper", "bolt", "planet", "leaf",
-	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton", "piece"]
+	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton", "piece", "bullet", "coffin"]
 ## Only these nine are ever picked by themselves; the others are chosen for a game (cfg "play_look").
 const PLAY_AUTO := 9
 const PLAY_COLOURS := [Color("ff8a2a"), Color("ff4d5e"), Color("ec4fa8"), Color("9b4dff"), Color("2aa8ff"), Color("17c3c9"), Color("ffc533")]
@@ -1361,10 +1361,10 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	var left: float = {"medal": h + 8.0, "slash": 44.0, "ticket": 34.0, "ribbon": 40.0, "chevrons": 52.0,
 		"chip": h + 10.0, "piece": h + 10.0, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
 		"bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0, "domino": h * 0.72, "book": 46.0, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4,
-		"paper": 50.0, "hud": 34.0, "carton": 58.0}.get(look, 24.0)
+		"paper": 50.0, "hud": 34.0, "carton": 58.0, "bullet": h * 0.32, "coffin": h * 0.42}.get(look, 24.0)
 	var right: float = {"arrow": h * 0.4 + 10.0, "ticket": 64.0, "ribbon": 40.0, "chevrons": 52.0, "slash": 30.0,
 		"pencil": h * 0.85, "scroll": 44.0, "hazard": 54.0, "flag": h * 0.95, "bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0,
-		"domino": h * 0.72, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4, "hud": 34.0, "carton": 58.0}.get(look, 24.0)
+		"domino": h * 0.72, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4, "hud": 34.0, "carton": 58.0, "bullet": h * 0.95, "coffin": h * 0.95}.get(look, 24.0)
 	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		var sb := StyleBoxEmpty.new()
 		sb.content_margin_left = left
@@ -1385,7 +1385,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 			ink = Color("3a2310")
 		"neon":
 			ink = color.lerp(Color.WHITE, 0.55)
-		"plank", "stone", "brick", "book", "hazard", "kerb", "film", "bulbs":  # drawn darker than the colour itself
+		"plank", "stone", "brick", "book", "coffin", "hazard", "kerb", "film", "bulbs":  # drawn darker than the colour itself
 			ink = Color("fff6e0")
 	var hide := look == "tiles"  # the plate writes the word itself, a letter to a tile
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
@@ -1393,6 +1393,9 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	for c in b.get_children():
 		if c is Label:   # the small line under PLAY ("Normal", "Level 12")
 			c.add_theme_color_override("font_color", Color(ink, 0.9))
+			if look in ["bullet", "coffin"] and not c.has_meta("shifted"):   # both lines stand on the brass / the lid, not under the tip / cross
+				c.set_meta("shifted", true)
+				c.offset_right -= h * (0.63 if look == "bullet" else 0.53)
 	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.0 if hide else 0.85) if ink.get_luminance() > 0.5 else Color(1, 1, 1, 0.25))
 	b.add_theme_constant_override("outline_size", 0 if hide else (10 if bare else 4))
 	if b.has_meta("go"):
@@ -1879,6 +1882,47 @@ class _PlayPlate extends Control:
 					draw_line(Vector2(w * 0.035, h * 0.87), Vector2(w * 0.965, h * 0.87), Color(shade, 0.7), 4.0)
 				for i in 5:
 					draw_circle([Vector2(4, h * 0.1), Vector2(w * 0.26, h * 0.04), Vector2(w * 0.5, h * 0.03), Vector2(w * 0.74, h * 0.04), Vector2(w - 4, h * 0.1)][i], 6.0, color.lightened(0.6))
+			"coffin":  # a coffin on its back, the head to the right: planks, nails, a brass cross on the lid
+				var sh := w - h * 0.95   # the shoulders
+				var box: Array = [Vector2(0, h * 0.2), Vector2(sh, 0), Vector2(w, h * 0.24), Vector2(w, h * 0.72), Vector2(sh, h - 6), Vector2(0, h * 0.76)]
+				var wood := c.darkened(0.42)
+				_shape(box, Color("140b07"), drop)
+				_shape(box, wood, sink * 0.5)
+				var lid: Array = [Vector2(8, h * 0.2 + 8.0), Vector2(sh, 9), Vector2(w - 9, h * 0.24 + 6.0), Vector2(w - 9, h * 0.72 - 6.0), Vector2(sh, h - 15), Vector2(8, h * 0.76 - 8.0)]
+				_shape(lid, c.darkened(0.24), sink * 0.5)
+				for k in [0.36, 0.6]:
+					draw_line(Vector2(9, h * k), Vector2(w - 10, h * k), Color(0, 0, 0, 0.28), 2.5)
+				var rim := _pts(lid)
+				rim.append(rim[0])
+				draw_polyline(rim, c.lightened(0.2), 2.0, true)
+				for p in lid:
+					draw_circle(p + (Vector2(w * 0.5, h * 0.47) - p).normalized() * 9.0, 3.0, Color("d9b45a"))
+				var x := w - h * 0.52
+				var gold := Color("d9b45a")
+				draw_rect(Rect2(x - h * 0.27, h * 0.45, h * 0.62, h * 0.075), gold)
+				draw_rect(Rect2(x + h * 0.06, h * 0.3, h * 0.075, h * 0.375), gold)
+			"bullet":  # a rifle cartridge on its side: rim, brass case, copper tip
+				var top := h * 0.06
+				var low := h - 6.0
+				var mid := (top + low) * 0.5
+				var neck := w - h * 0.95
+				var tip: Array = [Vector2(neck, top + h * 0.12)]
+				for i in 9:   # the rounded nose
+					var a := -PI * 0.5 + PI * i / 8.0
+					tip.append(Vector2(w - h * 0.62 + cos(a) * h * 0.6, mid + sin(a) * (low - top - h * 0.24) * 0.5))
+				tip.append(Vector2(neck, low - h * 0.12))
+				_shape(tip, shade, drop)
+				_shape(tip, Color("b5623a") if not down else Color("9a5230"), sink * 0.5)
+				var shell: Array = [Vector2(h * 0.2, top), Vector2(neck - h * 0.16, top), Vector2(neck + h * 0.1, top + h * 0.1), Vector2(neck + h * 0.1, low - h * 0.1),
+					Vector2(neck - h * 0.16, low), Vector2(h * 0.2, low)]
+				_shape(shell, shade, drop)
+				_shape(shell, c, sink * 0.5)
+				_round(Rect2(0, top - 3.0, h * 0.13, low - top + 6.0), c.darkened(0.1), 4)
+				_round(Rect2(h * 0.11, top + h * 0.09, h * 0.1, low - top - h * 0.18), c.darkened(0.45), 2)
+				draw_rect(Rect2(h * 0.22, top + h * 0.12, neck - h * 0.4, h * 0.1), Color(1, 1, 1, 0.38))
+				if not b.get_children().any(func(k): return k is Label and k.text != ""):
+					draw_rect(Rect2(h * 0.22, low - h * 0.2, neck - h * 0.4, h * 0.14), Color(shade, 0.35))
+				draw_rect(Rect2(neck + h * 0.16, top + h * 0.24, h * 0.42, h * 0.07), Color(1, 1, 1, 0.35))
 			"bar":  # an ingot
 				var k := h * 0.26
 				_shape([Vector2(k, 0), Vector2(w - k, 0), Vector2(w, h - 4), Vector2(0, h - 4)], shade, drop * 0.5)
