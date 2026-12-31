@@ -575,6 +575,7 @@ func _build_home() -> void:
 		"landing_colors": [Color("060a0c"), Color("1a2a30")],
 		"help": preload("res://scripts/games/liars_dice/liars_dice_help.gd"),
 		"info": info,
+		"play_look": "cup", "play_color": Color("e0703a"),  # STANDARDS §9.8a
 		"accent": HomeKit.PURPLE,
 		"subtitle": "Bluff about the dice under your cup. Last player with dice wins.",
 		"logo": _draw_home_logo,
