@@ -33,6 +33,24 @@ const BUILD := "9.8"
 const Carousel = preload("res://scripts/games/road_rage/road_rage_carousel.gd")
 ## Home screen + pause menu, copied into this game's folder by `hub.py sync`.
 const HomeKit = preload("res://scripts/games/road_rage/home_kit.gd")
+const Warm = preload("res://scripts/games/road_rage/warm_start.gd")
+## Every kind of StandardMaterial3D the world and its models use, for warm_start.gd (Warm.plain_of lists them; a kind
+## missing here only means a short stop on a first start).
+const PLAIN := [
+	{"emission_enabled": true},
+	{"cull_mode": 2, "vertex_color_is_srgb": true, "vertex_color_use_as_albedo": true},
+	{"cull_mode": 2, "shading_mode": 0, "vertex_color_is_srgb": true, "vertex_color_use_as_albedo": true},
+	{},
+	{"cull_mode": 2, "shading_mode": 0, "texture_filter": 5},
+	{"shading_mode": 0},
+	{"billboard_keep_scale": true, "billboard_mode": 3, "shading_mode": 0, "transparency": 1, "vertex_color_use_as_albedo": true},
+	{"cull_mode": 2, "emission_enabled": true, "vertex_color_use_as_albedo": true},
+	{"shading_mode": 0, "transparency": 1},
+	{"cull_mode": 2, "rim_enabled": true, "vertex_color_is_srgb": true, "vertex_color_use_as_albedo": true},
+	{"blend_mode": 1, "shading_mode": 0, "transparency": 1},
+	{"shading_mode": 0, "texture_filter": 5, "uv1_world_triplanar": true},
+	{"shading_mode": 0, "texture_repeat": false, "transparency": 1, "vertex_color_is_srgb": true, "vertex_color_use_as_albedo": true},      # the letters of a Label3D
+]
 const SoundLib = preload("res://scripts/games/road_rage/sound_lib.gd")
 const RaceAudio = preload("res://scripts/games/road_rage/road_rage_audio.gd")   # engines, tyres, boosts
 ## How to Play + stats. Not preloaded: older apps may not have it.
@@ -72,6 +90,7 @@ var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
 var engine
 var world
+var warm                  # warm_start.gd: no freeze when the shaders are new
 var pad = null            # the shared Pad (one player)
 ## "color": the player's paint (index into Cars.PAINTS; the first six are the old kart colours, so
 ## an old save keeps its colour). "car" / "owned" / "coins": the Garage.
@@ -350,6 +369,13 @@ func _build_ui() -> void:
 		"board_note": "Races you finished first, in any mode against rivals. A race with a help does not count.",
 	})
 	add_child(home)
+	warm = Warm.new()
+	add_child(warm)
+	warm.card({"title": tr("Getting the track ready…"), "color": GOLD, "dark": INK, "art": "res://games/road_rage/landing_bg.jpg"}, home)
+	warm.finished.connect(_on_warm)
+	home.home.visibility_changed.connect(_rest_views)
+	_rest_views()
+	warm.ahead(PLAIN, _ahead_steps, func(): return world.race_root(), func() -> bool: return not started)
 	if info:
 		add_child(info)
 	add_child(SettingsDrawer.new())
@@ -412,6 +438,8 @@ func cup_place(i: int) -> int:
 	return int((prefs.cups as Dictionary).get(str(Tracks.CUPS[i].id), 9))
 
 func start_gp(cup: int) -> void:
+	if warm.first(start_gp.bind(cup)):
+		return
 	cup = clampi(cup, 0, Tracks.CUPS.size() - 1)
 	if cup > 0 and HomeKit.demo("road_rage"):
 		_demo_card()
@@ -437,6 +465,8 @@ func in_bonus() -> bool:
 
 ## p_track -1 = the track picked last.
 func start(p_mode: String, p_track: int) -> void:
+	if warm.first(start.bind(p_mode, p_track)):
+		return
 	if p_track >= 0:
 		prefs.track = clampi(p_track, 0, Tracks.count() - 1)
 	var opts := {"rule": str(prefs.rule)} if p_mode in ["race", "versus"] else {}
@@ -500,8 +530,32 @@ func _begin(p_mode: String, p_track: int, opts: Dictionary = {}) -> void:
 	use_prev = [false, false]
 	_layout_views()
 	_music("play", "techno", track_i % 4)
+	_show_world()
 	if info and info.has_method("level_start"):
 		info.level_start("race")
+
+# ---------- the first look at a race (2026-12-31, warm_start.gd) ----------
+
+## A new race is there: seen once the driver has everything it needs, a card with a bar until then.
+func _show_world() -> void:
+	warm.take(world.race_root(), views)
+
+func _on_warm() -> void:
+	_rest_views()
+
+## Nobody sees the race behind the Landing: it is not drawn there.
+func _rest_views() -> void:
+	warm.rest(views, home.home.visible)
+
+## First start only: the race PLAY would begin, built behind the menu piece by piece, so its shaders are there sooner.
+func _ahead_steps() -> Array:
+	var ti := int(prefs.track)
+	if str(prefs.mode) == "gp":
+		ti = int(Tracks.race_of(int(prefs.cup), 0).track)
+	var e = Eng.new()
+	e.setup(clampi(ti, 0, Tracks.count() - 1), 1, 1, false, 6, -1, {})
+	world.set_skin(skin)
+	return world.race_steps(e)
 
 # ---------- the Garage: paint, vehicles, coins ----------
 
@@ -776,6 +830,8 @@ func is_mine(id: int) -> bool:
 	return engine.kart(id).human
 
 func _load_saved_game() -> void:
+	if warm.first(_load_saved_game):
+		return
 	var d = SaveUtil.read(SAVE_PATH)
 	if not (d is Dictionary) or not d.has("points"):
 		start_gp_last()
@@ -894,6 +950,10 @@ func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 	if mode == "online":
 		dt = minf(delta, 0.25)   # the clock is shared: a slow frame may not slow this phone's race
+	if warm.busy and mode != "online":      # its shaders are being made: the race has not begun
+		if audio.on:
+			audio.stop()
+		return
 	if _hold > 0.0:      # taken up again: 3, 2, 1
 		_hold -= dt
 		if audio.on:
@@ -911,6 +971,8 @@ func _process(delta: float) -> void:
 		_slip_coins(dt / steps)
 	if mode == "online":
 		_net_frame(dt)
+		if warm.busy:
+			return           # the others race on; nothing to see here yet
 	world.update(dt)
 	audio.frame(dt, over_shown)
 	if _tune:
@@ -1496,6 +1558,9 @@ func _help_nitro() -> bool:
 func _set_skin(name_: String) -> void:
 	skin = name_
 	if world:
+		if not started:       # a race warm_start.gd made behind the menu: gone, not dressed anew
+			warm.stop()
+			world.engine = null
 		world.set_skin(skin)
 		if started and engine != null:
 			if mode == "trial" and bool(prefs.ghosts):
@@ -1503,6 +1568,7 @@ func _set_skin(name_: String) -> void:
 			world.add_camera(my_id, null).make_current()
 			if mode == "versus":
 				world.add_camera(1, views[1]).make_current()
+			_show_world()
 
 func _current_skin() -> String:
 	return skin

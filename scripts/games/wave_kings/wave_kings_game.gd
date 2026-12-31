@@ -31,6 +31,26 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Carousel = preload("res://scripts/games/wave_kings/wave_kings_carousel.gd")
 ## Home screen + pause menu, copied into this game's folder by `hub.py sync`.
 const HomeKit = preload("res://scripts/games/wave_kings/home_kit.gd")
+const Warm = preload("res://scripts/games/wave_kings/warm_start.gd")
+## Every kind of StandardMaterial3D the world and its models use, for warm_start.gd (Warm.plain_of lists them; a kind
+## missing here only means a short stop on a first start).
+const PLAIN := [
+	{"emission_enabled": true},
+	{"cull_mode": 2, "vertex_color_is_srgb": true, "vertex_color_use_as_albedo": true},
+	{"cull_mode": 2, "shading_mode": 0, "vertex_color_is_srgb": true, "vertex_color_use_as_albedo": true},
+	{"cull_mode": 2, "shading_mode": 0, "vertex_color_is_srgb": true},
+	{"blend_mode": 1, "disable_fog": true, "disable_receive_shadows": true, "shading_mode": 0, "transparency": 1},
+	{"blend_mode": 1, "disable_fog": true, "disable_receive_shadows": true, "no_depth_test": true, "shading_mode": 0, "transparency": 1},
+	{"blend_mode": 1, "cull_mode": 2, "disable_fog": true, "disable_receive_shadows": true, "distance_fade_mode": 1, "shading_mode": 0, "transparency": 1},
+	{"blend_mode": 1, "cull_mode": 2, "disable_fog": true, "disable_receive_shadows": true, "shading_mode": 0, "transparency": 1},
+	{"shading_mode": 0},
+	{"billboard_keep_scale": true, "billboard_mode": 3, "shading_mode": 0, "transparency": 1, "vertex_color_is_srgb": true, "vertex_color_use_as_albedo": true},
+	{"cull_mode": 2, "rim_enabled": true, "vertex_color_is_srgb": true, "vertex_color_use_as_albedo": true},
+	{"billboard_mode": 1, "blend_mode": 1, "disable_fog": true, "disable_receive_shadows": true, "shading_mode": 0, "transparency": 1},
+	{"shading_mode": 0, "transparency": 1},
+	{"billboard_mode": 2, "shading_mode": 0, "transparency": 1},
+	{"shading_mode": 0, "texture_repeat": false, "transparency": 1, "vertex_color_is_srgb": true, "vertex_color_use_as_albedo": true},      # the letters of a Label3D
+]
 const SoundLib = preload("res://scripts/games/wave_kings/sound_lib.gd")
 const RaceAudio = preload("res://scripts/games/wave_kings/wave_kings_audio.gd")   # engines, water, wind
 const Unlocks = preload("res://scripts/games/wave_kings/wave_kings_unlocks.gd")   # boats, riders, colors, trails
@@ -66,6 +86,7 @@ var info = null  # GameInfo; null on apps without it, so guard every use
 var home  # HomeKit
 var engine
 var world
+var warm                  # warm_start.gd: no freeze when the shaders are new
 var pad = null            # the shared Pad (one player)
 ## "got" ("kind:id") = what a subscriber took from the Shop for nothing (theirs while they subscribe).
 ## "cups": cup id -> best final place · "medals": course id -> best lap medal (1 gold .. 3 bronze) · "best": course id
@@ -372,6 +393,13 @@ func _build_ui() -> void:
 		"board_note": "Races you finished first, in any mode against rivals. A race with a help does not count.",
 	})
 	add_child(home)
+	warm = Warm.new()
+	add_child(warm)
+	warm.card({"title": tr("Getting the water ready…"), "color": GOLD, "dark": INK, "art": "res://games/wave_kings/landing_bg.jpg"}, home)
+	warm.finished.connect(_on_warm)
+	home.home.visibility_changed.connect(_rest_views)
+	_rest_views()
+	warm.ahead(PLAIN, _ahead_steps, func(): return world.race_root(), func() -> bool: return not started)
 	if info:
 		add_child(info)
 	add_child(SettingsDrawer.new())
@@ -433,6 +461,8 @@ func cup_place(i: int) -> int:
 	return int((prefs.cups as Dictionary).get(str(Tracks.CUPS[i].id), 9))
 
 func start_cup(i: int) -> void:
+	if warm.first(start_cup.bind(i)):
+		return
 	i = clampi(i, 0, Tracks.CUPS.size() - 1)
 	if i > 0 and HomeKit.demo("wave_kings"):
 		_demo_card()
@@ -452,6 +482,8 @@ func _cup_stage() -> void:
 
 ## p_track -1 = the course picked last.
 func start(p_mode: String, p_track: int) -> void:
+	if warm.first(start.bind(p_mode, p_track)):
+		return
 	if p_track >= 0:
 		prefs.track = clampi(p_track, 0, Tracks.count() - 1)
 	if p_mode != "practice" and int(prefs.track) >= Tracks.races():
@@ -523,10 +555,36 @@ func _begin(p_mode: String, p_track: int, opts: Dictionary = {}) -> void:
 		h.reset()
 	_layout_views()
 	_music("play", "techno", track_i % 4)
-	if mode != "practice":
+	_show_world()
+	if mode != "practice" and not warm.busy:
 		SoundLib.play(self, "voice/ready", -5.0)
 	if info and info.has_method("level_start"):
 		info.level_start("race")
+
+# ---------- the first look at a race (2026-12-31, warm_start.gd) ----------
+
+## A new race is there: seen once the driver has everything it needs, a card with a bar until then.
+func _show_world() -> void:
+	warm.take(world.race_root(), views)
+
+func _on_warm() -> void:
+	_rest_views()
+	if racing and mode != "practice" and not home.is_home_visible():
+		SoundLib.play(self, "voice/ready", -5.0)
+
+## Nobody sees the race behind the Landing: it is not drawn there.
+func _rest_views() -> void:
+	warm.rest(views, home.home.visible)
+
+## First start only: the race PLAY would begin, built behind the menu piece by piece, so its shaders are there sooner.
+func _ahead_steps() -> Array:
+	var ti := int(prefs.track)
+	if str(prefs.mode) == "cup":
+		ti = int(Tracks.race_of(int(prefs.cup), 0).track)
+	var e = Eng.new()
+	e.setup(clampi(ti, 0, Tracks.count() - 1), 1, 1, false, 6, -1, {})
+	world.set_skin(skin)
+	return world.race_steps(e)
 
 # ---------- the Garage: boats, riders, paint, coins ----------
 
@@ -903,6 +961,8 @@ func is_mine(id: int) -> bool:
 # ---------- a cup, kept and taken up again ----------
 
 func _load_saved_game() -> void:
+	if warm.first(_load_saved_game):
+		return
 	var d = SaveUtil.read(SAVE_PATH)
 	if not (d is Dictionary) or not d.has("points"):
 		start_cup_last()
@@ -1010,6 +1070,10 @@ func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 	if mode == "online":
 		dt = minf(delta, 0.25)   # the clock is shared: a slow frame may not slow this phone's race
+	if warm.busy and mode != "online":      # its shaders are being made: the race has not begun
+		if audio.on:
+			audio.stop()
+		return
 	if _hold > 0.0:      # taken up again: 3, 2, 1
 		_hold -= dt
 		world.update(dt)
@@ -1024,6 +1088,8 @@ func _process(delta: float) -> void:
 			ghosts.record(engine.boat(0), engine.t - engine.boat(0).lap_t0)
 	if mode == "online":
 		_net_frame(dt)
+		if warm.busy:
+			return           # the others race on; nothing to see here yet
 	world.update(dt)
 	audio.frame(dt, over_shown)
 	if _tune:
@@ -1479,6 +1545,9 @@ func _help_nitro() -> bool:
 func _set_skin(name_: String) -> void:
 	skin = name_
 	if world:
+		if not started:       # a race warm_start.gd made behind the menu: gone, not dressed anew
+			warm.stop()
+			world.engine = null
 		world.set_skin(skin)
 		if started and engine != null:
 			if mode == "practice" and bool(prefs.ghosts):
@@ -1488,6 +1557,7 @@ func _set_skin(name_: String) -> void:
 			world.add_camera(my_id, null).make_current()
 			if mode == "versus":
 				world.add_camera(1, views[1]).make_current()
+			_show_world()
 
 func _current_skin() -> String:
 	return skin

@@ -402,8 +402,7 @@ func _coins() -> void:
 	w.cyl(st, Transform3D(back, Vector3(0, 0, 0.09)), 0.62, 0.62, 0.1, Color.WHITE, 16)
 	w.cyl(st, Transform3D(back, Vector3(0, 0, 0.12)), 0.42, 0.42, 0.1, Color(0.82, 0.82, 0.82), 14)
 	var mesh := st.commit()
-	var sh := Shader.new()
-	sh.code = """shader_type spatial;
+	var sh: Shader = w.Fx._shader("""shader_type spatial;
 render_mode cull_disabled;
 varying vec3 tint;
 void vertex() {
@@ -419,7 +418,7 @@ void fragment() {
 	SPECULAR = 0.7;
 	EMISSION = tint * 0.45;
 }
-"""
+""")
 	coin_mat = ShaderMaterial.new()
 	coin_mat.shader = sh
 	var all: Array = w.engine.coins
@@ -486,8 +485,7 @@ func _star_coins(all: Array) -> void:
 		star_mm.set_instance_color(stars[ci], Color.WHITE)
 		halo.set_instance_transform(stars[ci], Transform3D(Basis.IDENTITY, p))
 	halo_mm = halo
-	var sh := Shader.new()
-	sh.code = """shader_type spatial;
+	var sh: Shader = w.Fx._shader("""shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]) * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0), vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
@@ -500,7 +498,7 @@ void fragment() {
 	float g = pow(clamp(1.0 - r, 0.0, 1.0), 2.0) * (0.45 + 0.75 * rays) * (0.85 + 0.15 * sin(TIME * 5.0));
 	ALBEDO = vec3(1.0, 0.74, 0.22) * g;
 }
-"""
+""")
 	var hm := ShaderMaterial.new()
 	hm.shader = sh
 	for pair in [[star_mm, coin_mat], [halo, hm]]:

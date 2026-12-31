@@ -9,6 +9,7 @@ extends RefCounted
 ## Look: road_rage_style.gd · drawn parts: road_rage_tiles.gd · pictures: tools/bake_road_rage.gd.
 
 const Base = preload("res://scripts/games/road_rage/menu_carousel.gd")
+const Warm = preload("res://scripts/games/road_rage/warm_start.gd")
 const Tracks = preload("res://scripts/games/road_rage/road_rage_tracks.gd")
 const Unlocks = preload("res://scripts/games/road_rage/road_rage_unlocks.gd")
 const HomeKit = preload("res://scripts/games/road_rage/home_kit.gd")
@@ -769,7 +770,7 @@ class Menu extends Base:
 		if car_world == null:
 			var v := SubViewport.new()
 			v.own_world_3d = true
-			v.msaa_3d = Viewport.MSAA_2X
+			Warm.smooth(v)      # (until 2026-12-31: MSAA 2X everywhere)
 			v.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 			# menus are drawn larger than their own units on big windows: draw the 3D view at the
 			# screen's real size, or it shows as blocks (weak built-in chips: at its own size)

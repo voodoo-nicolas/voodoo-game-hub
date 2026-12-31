@@ -16,6 +16,19 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## Landing menu style: S2 Center Ring (docs/MENU_STYLES.md).
 const MenuStyles = preload("res://scripts/games/sky_hop/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/sky_hop/home_kit.gd")
+const Warm = preload("res://scripts/games/sky_hop/warm_start.gd")
+## Every kind of StandardMaterial3D the world uses, for warm_start.gd (Warm.plain_of lists them; a kind missing here
+## only means a short stop on a first start).
+const PLAIN := [
+	{"uv1_triplanar": true},
+	{},
+	{"uv1_triplanar": true, "vertex_color_use_as_albedo": true},
+	{"vertex_color_use_as_albedo": true},
+	{"emission_enabled": true},
+	{"emission_enabled": true, "transparency": 1},
+	{"emission_enabled": true, "uv1_triplanar": true, "vertex_color_use_as_albedo": true},
+	{"emission_enabled": true, "vertex_color_use_as_albedo": true},
+]
 ## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const HELP := preload("res://scripts/games/sky_hop/sky_hop_help.gd")
@@ -52,6 +65,7 @@ var end_dialog: Control
 var mode := "classic"        # "classic" or "reloaded"
 var tower                    # sky_hop_tower.gd
 var world                    # sky_hop_world.gd
+var warm                     # warm_start.gd: no freeze when the shaders are new (Reloaded)
 var view_box: SubViewportContainer
 var win_dialog: Control
 var rl := {"level": 1, "pick": "classic"}   # Reloaded progress: the furthest level reached; "pick" = the Landing switch
@@ -121,10 +135,7 @@ func _build_ui() -> void:
 	view_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
-	# MSAA loses the Vulkan device on older Adreno drivers (Adreno 618 / Galaxy A52: every 3D game died
-	# ~2 s into play; off = no crash, checked on the phone 2026-12-13), so those phones go without it.
-	var msaa_gpu := RenderingServer.get_video_adapter_name()
-	vp.msaa_3d = Viewport.MSAA_DISABLED if ("Adreno" in msaa_gpu and msaa_gpu.to_int() < 700) else Viewport.MSAA_2X
+	Warm.smooth(vp)   # (until 2026-12-31 MSAA 2X on weak Intel chips too: a first start stood still 40-50 s)
 	view_box.add_child(vp)
 	world = World.new()
 	vp.add_child(world)
@@ -227,6 +238,10 @@ func _build_ui() -> void:
 	})
 	add_child(home)
 	_build_mode_switch()
+	warm = Warm.new()
+	add_child(warm)
+	warm.card({"title": tr("Getting the tower ready…"), "color": Color("6ad4ff"), "dark": Color("0a1a3a"), "font": load("res://games/sky_hop/title.ttf")}, home)
+	warm.ahead(PLAIN, _ahead_steps, func(): return world, func() -> bool: return not started and rl.pick == "reloaded")
 	if info:
 		add_child(info)
 	var drawer := SettingsDrawer.new()
@@ -320,6 +335,8 @@ func _new_game() -> void:
 	_begin()
 
 func _start_reloaded() -> void:
+	if warm.first(_start_reloaded):
+		return
 	mode = "reloaded"
 	play_level = int(rl.level)
 	_begin()
@@ -346,10 +363,12 @@ func _begin() -> void:
 		tower.reset(play_level)
 		_apply_hopper()
 		world.build()
+		warm.take(world, [view_box.get_child(0)])
 		if info and info.has_method("level_start"):
 			info.level_start(play_level)   # STANDARDS §6b: fails on this level, shown when it is cleared
 		_show_toast(tr(str(Tower.theme_of(tower.level).name)) + " · " + tr("Level %d") % tower.level)
 	else:
+		warm.stop()
 		engine.reset()
 	started = true
 	steer = 0.0
@@ -357,6 +376,12 @@ func _begin() -> void:
 	end_dialog.visible = false
 	win_dialog.visible = false
 	_update_score()
+
+## First start only (warm_start.gd): the tower PLAY would begin, built behind the menu.
+func _ahead_steps() -> Array:
+	return [func() -> void:
+		tower.reset(int(rl.level))
+		_apply_hopper(), world.build]
 
 func _update_score() -> void:
 	if mode == "reloaded":
@@ -381,7 +406,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			key_steer = 1.0 if event.pressed else (0.0 if key_steer > 0.0 else key_steer)
 
 func _process(delta: float) -> void:
-	if not started:
+	if not started or warm.busy:
 		return
 	delta = minf(delta, 0.04)
 	var s: float = steer if steer != 0.0 else key_steer
@@ -859,6 +884,8 @@ func _set_skin(name_: String) -> void:
 	if world:
 		world.set_voodoo(name_ == "voodoo")
 		_apply_hopper()
+		if started and mode == "reloaded":
+			warm.take(world, [view_box.get_child(0)])
 
 func _current_skin() -> String:
 	return skin

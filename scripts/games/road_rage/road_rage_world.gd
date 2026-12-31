@@ -445,6 +445,9 @@ static func plant(st: SurfaceTool, name: String, h: float, dim: float = 0.0, lea
 	var b := Basis(Vector3.UP, yaw).scaled(Vector3(k, k, k))
 	return model(st, name, Transform3D(b, Vector3(x, 0, z) - b * Vector3(mid.x, box.position.y, mid.z)), dim, leaf)
 
+## The models' own materials are never drawn, but thrown away while their shader is still being compiled the game stands
+## still until it is done (5 s on a first start, 2026-12-31).
+static var _model_mats: Array = []
 static func _read_model(name: String) -> Array:
 	var path := MODELS + name + ".glb"
 	if not ResourceLoader.exists(path):
@@ -471,6 +474,7 @@ static func _read_model(name: String) -> Array:
 				var norms = arr[Mesh.ARRAY_NORMAL]
 				var idx = arr[Mesh.ARRAY_INDEX]
 				var mat := mesh.surface_get_material(si)
+				_model_mats.append(mat)
 				var col := Color(0.6, 0.6, 0.6)
 				if mat is BaseMaterial3D:
 					col = (mat as BaseMaterial3D).albedo_color
@@ -561,6 +565,17 @@ func _neon() -> Color:
 # ---------- building a track ----------
 
 func load_race(p_engine) -> void:
+	for part in race_steps(p_engine):
+		part.call()
+
+## The same in pieces (warm_start.gd builds a race behind the menu, a piece a frame).
+func race_steps(p_engine) -> Array:
+	return [_race_base.bind(p_engine), _race_road, _race_sights, _race_scenery, _race_rest]
+
+func race_root() -> Node3D:
+	return _root
+
+func _race_base(p_engine) -> void:
 	engine = p_engine
 	track = engine.track
 	if _root != null:
@@ -603,16 +618,24 @@ func load_race(p_engine) -> void:
 	_now = (pal as Dictionary).duplicate()
 	_apply_sky(_now)
 	_sky_cover()
+
+func _race_road() -> void:
 	var gm := Fx.ground_material(self, Color.WHITE)
 	if gm != null:
 		_ground = gm
 	_build_road()
 	_build_floor()
+
+func _race_sights() -> void:
 	Tunnels.build(self)
 	_build_sights()
 	Ads.build(self)
+
+func _race_scenery() -> void:
 	_build_scenery()
 	Fx.furniture(self)
+
+func _race_rest() -> void:
 	_build_backdrop()
 	extras.build()
 	_air = Fx.air(self)

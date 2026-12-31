@@ -284,7 +284,7 @@ func _with(code: String) -> ShaderMaterial:
 	m.set_shader_parameter("map_a", map_a)
 	m.set_shader_parameter("rect", rect)
 	all.append(m)
-	return m
+	return Fx.Warm.watch(m)
 
 ## For buoys, cans, floes: give them a mesh with vertex colours, its middle where it floats, and never `top_level` tricks.
 func float_material(ride: float = 1.0, gloss: float = 0.35) -> ShaderMaterial:

@@ -5,6 +5,7 @@ extends SubViewport
 ## No real make. `muzzle` = where the barrel ends in that picture, 0..1.
 
 const M = preload("res://scripts/games/red_mist/red_mist_mesh.gd")
+const Warm = preload("res://scripts/games/red_mist/warm_start.gd")
 const Look = preload("res://scripts/games/red_mist/red_mist_look.gd")
 const Plants = preload("res://scripts/games/red_mist/red_mist_plants.gd")
 
@@ -83,7 +84,7 @@ func _init() -> void:
 	size = Vector2i(768, 768)
 	transparent_bg = true
 	own_world_3d = true
-	msaa_3d = Viewport.MSAA_4X
+	Warm.smooth(self, Viewport.MSAA_4X)
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
 	gui_disable_input = true
 
@@ -260,7 +261,7 @@ void fragment() {
 		size = Vector2i(500, 138)
 		transparent_bg = true
 		own_world_3d = true
-		msaa_3d = Viewport.MSAA_4X
+		Warm.smooth(self, Viewport.MSAA_4X)
 		render_target_update_mode = SubViewport.UPDATE_DISABLED
 		gui_disable_input = true
 

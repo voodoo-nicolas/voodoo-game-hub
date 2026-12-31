@@ -895,7 +895,9 @@ DAILY_CHIPS = TEMPLATES / "daily_chips.gd"
 #KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TERRAIN_GEN, MENU_CAROUSEL)
 # Subscriber backgrounds, focus pause, wide layout for puzzle / board / word games (tier perks, 2026-12-25).
 GAME_EXTRAS = TEMPLATES / "game_extras.gd"
-KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TERRAIN_GEN, MENU_CAROUSEL, DICE_KIT, CARD_BACKS, DAILY_CHIPS, GAME_EXTRAS)
+# A 3D world on the screen without a freeze on a first start (2026-12-31): copied the same way.
+WARM_START = TEMPLATES / "warm_start.gd"
+KITS = (HOME_KIT, SOUND_LIB, SPRITE_LIB, LANDING_STYLES, FX_LIB, MENU_STYLES, TERRAIN_GEN, MENU_CAROUSEL, DICE_KIT, CARD_BACKS, DAILY_CHIPS, GAME_EXTRAS, WARM_START)
 
 
 def home_kit_users(ids: list[str], kit_file: Path = HOME_KIT) -> list[str]:
@@ -1487,7 +1489,7 @@ def lint_helps(m: dict) -> list[str]:
         if gid in NO_HELPS:
             continue
         text = "".join(f.read_text(encoding="utf-8") for f in (ROOT / "scripts/games" / gid).glob("*.gd")
-                       if f.name not in ("home_kit.gd", "sound_lib.gd", "sprite_lib.gd", "landing_styles.gd", "fx_lib.gd", "menu_styles.gd", "menu_carousel.gd", "game_extras.gd"))
+                       if f.name not in ("home_kit.gd", "sound_lib.gd", "sprite_lib.gd", "landing_styles.gd", "fx_lib.gd", "menu_styles.gd", "menu_carousel.gd", "game_extras.gd", "warm_start.gd"))
         if '"helps":' not in text and "helps_left(" not in text:
             errors.append(f"{gid}: no helps (STANDARDS §17) -- add cfg \"helps\" or list it in NO_HELPS with the reason")
     return errors
@@ -1519,7 +1521,7 @@ def lint_play_button(ids: list[str]) -> list[str]:
 # register_screen() has a redesigned menu: `hub.py contact-sheet <id>` renders every
 # screen and writes games/<id>/review/menu_report.json (what each screen shows); the
 # lints below read that report, so `check` stays read-only and needs no Godot.
-MENU_KIT_COPIES = ("home_kit.gd", "sound_lib.gd", "sprite_lib.gd", "landing_styles.gd", "fx_lib.gd", "menu_styles.gd", "menu_carousel.gd", "game_extras.gd")
+MENU_KIT_COPIES = ("home_kit.gd", "sound_lib.gd", "sprite_lib.gd", "landing_styles.gd", "fx_lib.gd", "menu_styles.gd", "menu_carousel.gd", "game_extras.gd", "warm_start.gd")
 NAV_TYPES = ("landing", "modes", "setup", "records", "pause")
 
 
@@ -3816,7 +3818,7 @@ def cmd_verify(_args) -> None:
 # returns True when the game is MISSING it. Add a line here for each new
 # hub-wide standard; kit features published game by game go in kit_rollout.json.
 KIT_ROLLOUT = ROOT / "tools" / "kit_rollout.json"
-KIT_COPIES = ("home_kit.gd", "menu_styles.gd", "landing_styles.gd", "sound_lib.gd", "sprite_lib.gd", "fx_lib.gd", "menu_carousel.gd", "game_extras.gd")
+KIT_COPIES = ("home_kit.gd", "menu_styles.gd", "landing_styles.gd", "sound_lib.gd", "sprite_lib.gd", "fx_lib.gd", "menu_carousel.gd", "game_extras.gd", "warm_start.gd")
 
 
 def _game_text(gid: str) -> str:

@@ -3,6 +3,7 @@ extends RefCounted
 ## Throttle: shaders kept once, far-away versions of meshes, the hills on the horizon, people, weather, confetti, ghosts
 ## and trails (grown out of Road Rage's fx file; `w` is always the world, throttle_world.gd).
 
+const Warm = preload("res://scripts/games/throttle/warm_start.gd")
 const ART := "res://games/throttle/art/"
 
 static func art(name: String) -> Texture2D:
@@ -27,8 +28,10 @@ static var _shaders := {}
 static func _shader(code: String) -> Shader:
 	if not _shaders.has(code):
 		var s := Shader.new()
-		s.code = code
+		Warm.code(s, code)       # may wait for its turn (warm_start.gd)
 		_shaders[code] = s
+	else:
+		Warm.need(_shaders[code])
 	return _shaders[code]
 
 # ---------- far-away versions ----------
@@ -548,8 +551,7 @@ static func confetti(w, kart: Node3D) -> void:
 
 ## A kart made of light: clear in the middle, bright at its edges, thin lines running down it.
 static func ghost_material(col: Color) -> ShaderMaterial:
-	var sh := Shader.new()
-	sh.code = """shader_type spatial;
+	var sh := _shader("""shader_type spatial;
 render_mode unshaded, cull_back, blend_add, depth_draw_never, shadows_disabled;
 uniform vec3 tint : source_color = vec3(0.4, 0.9, 1.0);
 uniform float strength = 1.0;
@@ -563,7 +565,7 @@ void fragment() {
 	ALBEDO = tint * (0.16 + edge * 0.95) * lines;
 	ALPHA = strength;
 }
-"""
+""")
 	var m := ShaderMaterial.new()
 	m.shader = sh
 	m.set_shader_parameter("tint", col)
