@@ -765,12 +765,20 @@ static func card_look(overlay: Control, title: Label, _nav: Button) -> void:
 	for c in overlay.get_children():
 		if c is MarginContainer:
 			c.add_theme_constant_override("margin_bottom", 160)  # the list ends above the vial shelf
+			# 2026-12-31: a low screen (a phone on its side) showed two of five rows: no shelf there
+			overlay.resized.connect(_low_card.bind(overlay, c, shelf))
+			_low_card.call_deferred(overlay, c, shelf)
 	_nav.custom_minimum_size = Vector2(96, 96)
 	_nav.add_theme_font_size_override("font_size", 38)
 	card_restyle(_nav)
 	title.add_theme_color_override("font_color", Color.WHITE)
 	title.add_theme_color_override("font_outline_color", Color("ff5ab4"))
 	title.add_theme_constant_override("outline_size", 12)
+
+static func _low_card(overlay: Control, list: MarginContainer, shelf: Control) -> void:
+	var low := overlay.size.x > overlay.size.y   # on its side
+	shelf.visible = not low
+	list.add_theme_constant_override("margin_bottom", 16 if low else 160)
 
 ## How to Play opens with three drawn steps; the full rules follow.
 static func howto_steps(body: VBoxContainer) -> void:
@@ -850,7 +858,7 @@ static func card_restyle(n: Node) -> void:
 			sb.border_color = Color("ff5ab4") if on else Color(CYAN, 0.8)
 			sb.set_corner_radius_all(radius)
 			b.add_theme_stylebox_override(st, sb)
-		if ResourceLoader.exists(TITLE_FONT) and b.text.length() <= 14:
+		if ResourceLoader.exists(TITLE_FONT) and (b.text.length() <= 14 or b.name.begins_with("Opt_")):
 			b.add_theme_font_override("font", load(TITLE_FONT))
 	elif n is Label:
 		var l: Label = n
