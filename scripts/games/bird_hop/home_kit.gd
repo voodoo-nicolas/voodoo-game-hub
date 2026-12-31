@@ -1400,10 +1400,12 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	if not b.has_meta("fitted"):
 		b.set_meta("fitted", true)
 		b.resized.connect(fit)
+		if b.has_meta("fit"):   # a menu that sets the letter size after the button's size
+			b.theme_changed.connect(fit)
 
 ## The words of a dressed button never run off its shape: smaller letters when they would.
 static func _fit_dressed(b: Button, margins: float) -> void:
-	if b.size.x < 60.0 or (b.clip_text and not b.has_meta("go")) or b.autowrap_mode != TextServer.AUTOWRAP_OFF:
+	if b.size.x < 60.0 or (b.clip_text and not b.has_meta("go") and not b.has_meta("fit")) or b.autowrap_mode != TextServer.AUTOWRAP_OFF:
 		return
 	var font := b.get_theme_font("font")
 	var fs := b.get_theme_font_size("font_size")
@@ -4115,6 +4117,9 @@ func _build_pause_carousel(box: VBoxContainer, title: Label) -> void:
 	resume.pressed.connect(resume_play)
 	box.add_child(resume)
 	if not cfg.get("pause_plain", false) or cfg.has("play_look") or cfg.has("play_dress"):
+		resume.autowrap_mode = TextServer.AUTOWRAP_OFF   # smaller letters on a narrow shape, never two lines
+		resume.clip_text = true
+		resume.set_meta("fit", true)
 		dress_play(resume)
 	pause_grid = GridContainer.new()
 	pause_grid.columns = 2

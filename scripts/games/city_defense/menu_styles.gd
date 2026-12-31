@@ -1293,6 +1293,7 @@ class MenuLanding extends Control:
 			var le: Dictionary = entries[lead[0]]
 			if le.has("row_frame") and not boxy:
 				(le.row_frame as CanvasItem).visible = false
+			(le.btn as Button).set_meta("fit", true)
 			kit.dress_play(le.btn)
 
 	## S6: a chunky stone slab: bevel (light top, dark bottom), dark outline.
