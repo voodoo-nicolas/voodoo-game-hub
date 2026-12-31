@@ -251,6 +251,7 @@ func _build_ui() -> void:
 		"play_sub": _play_text,
 		"restart": _restart,
 		"options": _options,
+		"own_songs": true,                             # the visor names the song and techwars_songs.gd picks the next
 		"daily_helps": true,
 		"helps": [{"text": "🔧 Repair Kit", "how": "Gives back 60% of your armor, the whole shield, and cools the guns.", "action": _help_repair}],
 		"board": "Best score",
@@ -283,8 +284,8 @@ func _add_pad() -> void:
 			{"type": "button", "id": "b", "side": "right", "off": [330, 118], "r": 58},
 			{"type": "button", "id": "y", "side": "right", "off": [118, 318], "r": 54},
 			{"type": "button", "id": "x", "side": "right", "off": [290, 268], "r": 50},
-			{"type": "button", "id": "drone", "side": "right", "off": [344, 392], "r": 42},
-			{"type": "button", "id": "nv", "side": "right", "off": [236, 392], "r": 40}], "techwars")
+			{"type": "button", "id": "drone", "side": "right", "off": [320, 392], "r": 42},
+			{"type": "button", "id": "nv", "side": "right", "off": [230, 392], "r": 40}], "techwars")
 	else:
 		pad.default_layout = "stick_4"
 		pad.allowed_layouts = ["stick_4"]
@@ -526,7 +527,7 @@ func _process(dt: float) -> void:
 	songs.tick(dt)
 	if songs.fresh and phase == "fight" and hud.boot > 3.0:
 		songs.fresh = false
-		hud.now_song(songs.title)
+		hud.now_song(songs.nice(songs.title))
 	if phase == "" or home == null or home.is_home_visible():
 		_show_pad(false)
 		_catch_mouse(false)
@@ -680,7 +681,7 @@ func night_vision() -> void:
 func song_less() -> void:
 	if songs.title == "":
 		return
-	hud.say(tr("%s: less of that") % songs.title, BONE, 2.0)
+	hud.say(tr("%s: less of that") % songs.nice(songs.title), BONE, 2.0)
 	songs.rate(-1)
 	songs.next()
 
@@ -1385,19 +1386,13 @@ func _restart() -> void:
 # ================================================================ options, skins, sound
 
 func _options(body: VBoxContainer) -> void:
-	if songs.title != "":
-		body.add_child(home.section(tr("Now playing: %s") % songs.title))
-		body.add_child(home.choice_row(["Never", "Less", "Fine", "More"], Songs.LEVELS.find(songs.level()), _pick_song))
-	body.add_child(home.section("Look speed"))
+	body.add_child(home.section("Look speed"))         # the song is in the kit's own Options > Audio
 	body.add_child(home.choice_row(["Slow", "Normal", "Fast"], int(prefs.look), _pick_look))
 	if DisplayServer.is_touchscreen_available():
 		body.add_child(home.section("Right arm fires by itself"))
 		body.add_child(home.choice_row(["On", "Off"], 0 if bool(prefs.auto) else 1, _pick_auto))
 	body.add_child(home.section("Picture"))
 	body.add_child(home.choice_row(["Auto", "Low", "Medium", "High"], int(prefs.pic), _pick_pic))
-
-func _pick_song(i: int) -> void:
-	songs.rate(Songs.LEVELS[i])
 
 ## In the pause menu, under the title: the song that plays, and a word for it.
 func _song_panel() -> Control:
@@ -1441,6 +1436,10 @@ class SongPanel extends VBoxContainer:
 		var v: int = {"Less": -1, "Never": -2, "More": 1}[w]
 		game.songs.rate(0 if game.songs.level() == v else v)
 
+	func _notification(what: int) -> void:         # back from Options, where the song can be judged too
+		if what == NOTIFICATION_VISIBILITY_CHANGED and game != null and is_visible_in_tree():
+			game.songs.read()
+
 	func _process(_dt: float) -> void:
 		if not is_visible_in_tree():
 			return
@@ -1457,7 +1456,7 @@ class SongPanel extends VBoxContainer:
 		if now == shown:
 			return
 		shown = now
-		head.text = "♪  " + game.songs.title
+		head.text = "♪  " + game.songs.nice(game.songs.title)
 		visible = game.songs.title != ""
 		for i in 3:
 			btns[i + 1].add_theme_color_override("font_color", AMBER if v == [-1, -2, 1][i] else Color(BONE, 0.75))
@@ -1529,6 +1528,20 @@ func review_demo(on: bool = true) -> void:
 	demo = on
 	_demo_n = Engine.get_process_frames()
 	_demo_t = Time.get_ticks_msec()
+
+func review_cost() -> void:                        # what the visor costs: on and off in turns, so that a busy PC harms both alike
+	var sum := [0.0, 0.0]
+	for turn in 10:
+		hud.visible = turn % 2 == 0
+		engine.hp = engine.hp_max                    # or the fight is over first
+		for i in 4:
+			await get_tree().process_frame
+		var t0 := Time.get_ticks_usec()
+		for i in 20:
+			await get_tree().process_frame
+		sum[turn % 2] += (Time.get_ticks_usec() - t0) / 100000.0
+	hud.visible = true
+	print("COST a picture takes %.1f ms with the visor, %.1f without" % sum)
 
 func review_speed() -> void:
 	var n := Engine.get_process_frames() - _demo_n
@@ -1703,6 +1716,21 @@ func review_fight() -> void:
 	review_robot("brute", 24.0, 3.0)
 	review_robot("grunt", 17.0, -7.0)
 	review_robot("drone", 20.0, 8.0)
+
+func review_hurt() -> void:                         # a fight that goes badly: worn armor, a target in pieces, little ammunition
+	engine.hp = engine.hp_max * 0.52
+	engine.shield = engine.shield_max * 0.3
+	engine.heat = 68.0
+	engine.fuel = engine.jet_max * 0.45
+	engine.pos.y = 3.0
+	engine.ammo[0] = 41.0
+	engine.ammo[1] = 0.0
+	for r in engine.robots:
+		if r.kind == "brute":
+			r.hp = r.max * 0.45
+			r.parts.arm_r.hp = 0.0
+			r.parts.leg_l.hp = r.parts.leg_l.max * 0.2
+			r.parts.head.hp = r.parts.head.max * 0.5
 
 func review_end() -> void:
 	engine.score = 1845

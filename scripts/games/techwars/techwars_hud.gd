@@ -2,10 +2,12 @@ extends Control
 
 ## TechWars: what the visor shows. Bars and marks are thin lines and segments on the glass, no boxes; the frame of the
 ## helmet round it swings a little when you turn. Reads the game and the rules, changes nothing.
-## Top: a compass band with everything that matters on it, under it what to do (DESTROY red, PROTECT blue, GATHER pink,
-## REACH yellow; the same colours on the marks in the world and on the map). Top right: a map of the streets that turns with
-## you. Round the cross: jets and running energy on the left, heat on the right, speed, height, rounds of both arms.
-## Bottom: shield and armor. The Wasp and the Eagle have a picture of their own.
+## Top: a compass band in degrees with everything that matters on it, under it what to do (DESTROY red, PROTECT blue, GATHER
+## pink, REACH yellow; the same colours on the marks in the world and on the map). Top right: a map of the streets that turns
+## with you. Top left: the target, piece by piece. Beside the cross two ladders: speed with jets and running energy on the
+## left, height with heat on the right; the rounds of both arms, how far it is to what the cross lies on.
+## Bottom (since pack 5): a dashboard of metal (techwars_cockpit.gd): your suit with armor and shield, the heat dial, the
+## table of weapons. The Wasp and the Eagle have a picture of their own.
 
 const Data = preload("res://scripts/games/techwars/techwars_data.gd")
 const AMBER := Color("ffb347")
@@ -17,6 +19,7 @@ const YELLOW := Color("ffd84a")
 const PINK := Color("ff9ac6")
 const BLUE := Color("5cc4ff")
 const DARK := Color(0.02, 0.025, 0.03)
+const Cockpit = preload("res://scripts/games/techwars/techwars_cockpit.gd")
 const Map = preload("res://scripts/games/techwars/techwars_map.gd")
 ## What to do, by kind of objective: [the word, what with, colour, sign].
 const TASKS := {
@@ -35,6 +38,7 @@ const BOOT := 2.4                # seconds the suit takes to wake up
 var game
 var f: Font
 var u := 1.0                     # size of everything: 1 on a 720-high screen
+var least := 12                  # the smallest letters (the dashboard may go lower: its words are few and always the same)
 var main := ICE                  # the colour of the glass (Skull mode: green)
 var clock := 0.0
 var boot := 9.0
@@ -56,6 +60,11 @@ var frame: Frame
 var glass: Cracks
 var mini: Mini
 var task_t := 9.0                # seconds since this objective was announced
+var _dash: ArrayMesh
+var _ring: ArrayMesh
+var _plate: Array = []
+var target = null                # the robot on the target screen: the last one the cross was on
+var target_t := 0.0
 var song := ""
 var song_t := 0.0
 
@@ -88,6 +97,8 @@ func reset() -> void:
 	shown = {"hp": 1.0, "shield": 1.0, "score": 0.0}
 	task_t = 9.0
 	mini.old = true
+	target = null
+	target_t = 0.0
 
 ## The objective, big, for a moment.
 func announce() -> void:
@@ -144,6 +155,7 @@ func tick(dt: float) -> void:
 	song_t = maxf(0.0, song_t - dt)
 	hit_t = maxf(0.0, hit_t - dt)
 	red = maxf(0.0, red - dt * 1.4)
+	target_t = maxf(0.0, target_t - dt)
 	for x in feeds.duplicate():
 		x[2] -= dt
 		if x[2] <= 0.0:
@@ -165,6 +177,9 @@ func tick(dt: float) -> void:
 		shown.hp = lerpf(shown.hp, e.hp / e.hp_max, minf(1.0, dt * 8.0))
 		shown.shield = lerpf(shown.shield, e.shield / e.shield_max, minf(1.0, dt * 10.0))
 		shown.score = lerpf(shown.score, e.score, minf(1.0, dt * 7.0))
+		if e.aim_robot != null and e.aim_robot.team == 1:
+			target = e.aim_robot
+			target_t = 3.0
 		var w = game.world
 		frame.position = Vector2(clampf(w._turn.x * 7.0, -26, 26), clampf(-w._turn.y * 6.0 - w.land_dip * 16.0, -20, 20)) * u + Vector2(sin(clock * 41.0), cos(clock * 37.0)) * w.shake * w.shake * 7.0
 		frame.scale = Vector2.ONE * 1.05
@@ -175,9 +190,9 @@ func tick(dt: float) -> void:
 # ------------------------------------------------ pieces
 
 func text(at: Vector2, s: String, fs: float, col: Color, align: int = HORIZONTAL_ALIGNMENT_LEFT, w: float = -1.0) -> void:
-	var n := maxi(12, int(fs * u))
+	var n := maxi(least, int(fs * u))
 	if w > 0.0:
-		while n > 12 and f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x > w:
+		while n > least and f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x > w:
 			n -= 1
 	draw_string_outline(f, at, s, align, w, n, maxi(4, int(n * 0.26)), Color(0, 0, 0, 0.7 * col.a))
 	draw_string(f, at, s, align, w, n, col)
@@ -205,23 +220,12 @@ func _bar(at: Vector2, w: float, h: float, k: float, n: int, col: Color, lost: f
 		if on > 0.0:
 			draw_line(Vector2(x, at.y + h * 0.5), Vector2(x + one * on, at.y + h * 0.5), col, h)
 
-## A bent bar beside the cross: from = the angle of its low end, going up.
-func _bow(o: Vector2, r: float, left: bool, k: float, col: Color) -> void:
-	var back := PackedVector2Array()
-	var full := PackedVector2Array()
-	for i in 13:
-		var a := lerpf(0.62, -0.62, i / 12.0)
-		var d := Vector2(-cos(a) if left else cos(a), sin(a))
-		back.append(o + d * r)
-		if i / 12.0 <= k:
-			full.append(o + d * r)
-	if full.size() > 0 and full.size() < 13:
-		var a := lerpf(0.62, -0.62, k)
-		full.append(o + Vector2(-cos(a) if left else cos(a), sin(a)) * r)
-	draw_polyline(back, Color(DARK, 0.45), 6.5 * u)
-	draw_polyline(back, Color(col, 0.20), 3.5 * u)
-	if full.size() > 1:
-		draw_polyline(full, col, 3.8 * u)
+## A standing bar, filled from below.
+func _tube(x: float, y0: float, y1: float, k: float, w: float, col: Color) -> void:
+	draw_line(Vector2(x, y0), Vector2(x, y1), Color(DARK, 0.5 * col.a), w + 3.0 * u)
+	draw_line(Vector2(x, y0), Vector2(x, y1), Color(col, 0.16 * col.a), w)
+	if k > 0.0:
+		draw_line(Vector2(x, y1), Vector2(x, lerpf(y1, y0, clampf(k, 0.0, 1.0))), col, w)
 
 # ------------------------------------------------ the picture
 
@@ -256,10 +260,15 @@ func _draw() -> void:
 	if game.world._over > 0.35 and not e.over:
 		_eagle_view(e)
 		return
-	if k > 0.0:
+	if k <= 0.0:
+		_console(e, 0.0)
+	else:
 		_foes(e, k)
+		_console(e, k)
 		_cross(e, k)
-		_body(e, k)
+		_ladders(e, k)
+		_arms(e, k)
+		_target(e, k)
 		_radar(e, k)
 		_goal(e, k)
 		_compass(e, k)
@@ -268,7 +277,7 @@ func _draw() -> void:
 		_task(e, k)
 		_song(k)
 		for i in feeds.size():
-			text(Vector2(34, 164 + i * 30) * u, feeds[i][0], 21, Color(feeds[i][1], k * clampf(feeds[i][2], 0.0, 1.0)))
+			text(Vector2(34, 272 + i * 30) * u, feeds[i][0], 21, Color(feeds[i][1], k * clampf(feeds[i][2], 0.0, 1.0)))
 		_from(e)
 		for p in pops:
 			var at: Vector2 = game.world.spot(p.p)
@@ -302,25 +311,12 @@ func _cross(e, k: float) -> void:
 		draw_line(o + d * spread * u, o + d * (spread + 11.0) * u, Color(DARK, 0.6 * k), 5.0 * u)
 		draw_line(o + d * spread * u, o + d * (spread + 11.0) * u, col, 2.4 * u)
 	draw_line(o - Vector2(1.6, 0) * u, o + Vector2(1.6, 0) * u, col, 3.2 * u)
-	# on the left the jets and, inside, running energy; heat on the right
-	var hot: float = e.heat / 100.0
-	_bow(o, 104 * u, true, e.fuel / e.jet_max, Color(main if e.fuel > e.jet_max * 0.2 else RED, 0.9 * k))
-	_bow(o, 90 * u, true, e.energy / e.run_max, Color(GREEN if e.energy > 34.0 else AMBER, 0.9 * k))
-	text(o + Vector2(-206, 76) * u, tr("JETS"), 15, Color(main, 0.85 * k), HORIZONTAL_ALIGNMENT_RIGHT, 112 * u)
-	text(o + Vector2(-174, 94) * u, tr("RUN"), 15, Color(GREEN, 0.85 * k), HORIZONTAL_ALIGNMENT_RIGHT, 112 * u)
-	text(o + Vector2(80, 76) * u, tr("HEAT"), 15, Color(AMBER, 0.85 * k), HORIZONTAL_ALIGNMENT_LEFT, 112 * u)
-	# how fast, how high
-	text(o + Vector2(-250, 8) * u, str(int(round(Vector2(e.vel.x, e.vel.z).length() * 3.6))), 25, Color(BONE, 0.95 * k), HORIZONTAL_ALIGNMENT_RIGHT, 130 * u)
-	text(o + Vector2(-250, 25) * u, "km/h", 14, Color(BONE, 0.65 * k), HORIZONTAL_ALIGNMENT_RIGHT, 130 * u)
-	text(o + Vector2(120, 8) * u, str(maxi(0, int(round(e.pos.y)))) + " m", 25, Color(BONE, 0.95 * k), HORIZONTAL_ALIGNMENT_LEFT, 130 * u)
-	text(o + Vector2(120, 25) * u, tr("HEIGHT"), 14, Color(BONE, 0.65 * k), HORIZONTAL_ALIGNMENT_LEFT, 130 * u)
+	draw_mesh(_ring, null, Transform2D(0.0, Vector2.ONE * u * (1.0 + 0.10 * game.world.kick[0]), 0.0, o), Color(col, 0.85 * col.a))
+	if e.aim_dist < 199.0:                             # how far it is to what the cross lies on
+		text(o + Vector2(-60, 88) * u, "%d m" % int(e.aim_dist), 19, Color(col, 0.95 * k), HORIZONTAL_ALIGNMENT_CENTER, 120 * u)
 	if e.night and not e.melted:
 		var seen: bool = e.loud > 0.0 or e.robots.any(func(q): return q.team == 1 and q.state == "walk" and q.sees and q.kind != "core")
 		mid(o.y + 128 * u, tr("THEY SEE YOU") if seen else (tr("UNDER A LAMP") if e.lit else tr("UNSEEN")), 17, Color(RED if seen else (AMBER if e.lit else GREEN), 0.9 * k))
-	var hc := AMBER.lerp(RED, clampf((hot - 0.5) * 2.0, 0.0, 1.0))
-	if e.melted and fmod(clock, 0.3) < 0.15:
-		hc = BONE
-	_bow(o, 92 * u, false, hot, Color(hc, 0.9 * k))
 	if e.melted:
 		mid(o.y + 128 * u, tr("OVERHEATED"), 26, RED if fmod(clock, 0.4) < 0.26 else Color(RED, 0.4))
 	# hit: a small x, bigger when something falls
@@ -332,34 +328,220 @@ func _cross(e, k: float) -> void:
 		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			draw_line(o + d * r0 * 0.7, o + d * r1 * 0.7, Color(c, a), 3.2 * u)
 
-func _body(e, k: float) -> void:
-	var w := 330.0 * u
-	var at := Vector2((size.x - w) * 0.5, size.y - 74.0 * u)
-	var hp: float = e.hp / e.hp_max
-	_bar(at + Vector2(0, 24 * u), w, 16 * u, hp * k, 10, BONE if hp > 0.35 else (RED if fmod(clock, 0.6) < 0.4 else AMBER), shown.hp)
-	_bar(at + Vector2(0, 8 * u), w, 7 * u, e.shield / e.shield_max * k, 10, main if e.quiet > 0.3 else BONE)
-	text(at + Vector2(w + 14 * u, 40 * u), str(ceili(e.hp)), 28, Color(BONE if hp > 0.35 else RED, k))
-	text(at + Vector2(w + 14 * u, 15 * u), tr("ARMOR"), 14, Color(BONE, 0.7 * k))
-	text(at + Vector2(-144 * u, 40 * u), str(ceili(e.shield)), 28, Color(main if e.quiet > 0.3 else BONE, k), HORIZONTAL_ALIGNMENT_RIGHT, 130 * u)
-	text(at + Vector2(-144 * u, 15 * u), tr("SHIELD"), 14, Color(main, 0.75 * k), HORIZONTAL_ALIGNMENT_RIGHT, 130 * u)
-	# the arms: rounds left, and how soon they fire again
+## The two ladders beside the cross: speed (with jets and running energy) and height (with heat). The scales run past a
+## fixed pointer, like in a plane.
+func _ladders(e, k: float) -> void:
+	var o := size * 0.5
+	var y0 := o.y - 104.0 * u
+	var y1 := o.y + 104.0 * u
+	var kmh: float = Vector2(e.vel.x, e.vel.z).length() * 3.6
+	var hot: float = e.heat / 100.0
+	var hc := AMBER.lerp(RED, clampf((hot - 0.5) * 2.0, 0.0, 1.0))
+	if e.melted and fmod(clock, 0.3) < 0.15:
+		hc = BONE
+	for s in [-1.0, 1.0]:
+		var x: float = o.x + s * 214.0 * u
+		var value: float = kmh if s < 0.0 else maxf(0.0, e.pos.y)
+		var step := 5.0 if s < 0.0 else 2.0
+		var gap := 17.0 * u
+		var lines := PackedVector2Array([Vector2(x - s * 16 * u, y0), Vector2(x, y0), Vector2(x, y0), Vector2(x, y1), Vector2(x, y1), Vector2(x - s * 16 * u, y1)])
+		var first := int(ceil((value / step) - 5.9))
+		for n in range(maxi(0, first), first + 13):
+			var y: float = o.y - (n * step - value) / step * gap
+			if y > y0 + 2.0 and y < y1 - 2.0:
+				lines.append_array([Vector2(x, y), Vector2(x + s * (13.0 if n % 5 == 0 else 7.0) * u, y)])
+				if n % 5 == 0 and absf(y - o.y) > 22.0 * u:
+					text(Vector2(x + (17.0 if s > 0.0 else -77.0) * u, y + 5 * u), str(int(n * step)), 13, Color(main, 0.7 * k), HORIZONTAL_ALIGNMENT_LEFT if s > 0.0 else HORIZONTAL_ALIGNMENT_RIGHT, 60 * u)
+		draw_multiline(lines, Color(0, 0, 0, 0.45 * k), 4.6 * u)
+		draw_multiline(lines, Color(main, 0.9 * k), 2.0 * u)
+		_tri(Vector2(x + s * 11.0 * u, o.y), Vector2(-s, 0), 8.0 * u, Color(BONE, k))
+		var line := "%d" % int(round(value)) + (" km/h" if s < 0.0 else " m")
+		text(Vector2(x + (24.0 if s > 0.0 else -154.0) * u, o.y + 8 * u), line, 23, Color(BONE, 0.95 * k), HORIZONTAL_ALIGNMENT_LEFT if s > 0.0 else HORIZONTAL_ALIGNMENT_RIGHT, 130 * u)
+		text(Vector2(x + (0.0 if s > 0.0 else -130.0) * u, y0 - 8 * u), tr("HEIGHT") if s > 0.0 else tr("SPEED"), 13, Color(main, 0.8 * k), HORIZONTAL_ALIGNMENT_LEFT if s > 0.0 else HORIZONTAL_ALIGNMENT_RIGHT, 130 * u)
+	var xl := o.x - 214.0 * u
+	var run_c := GREEN if main != GREEN else ICE       # never the colour of the jets beside it
+	var jet: float = e.fuel / e.jet_max
+	var run: float = e.energy / e.run_max
+	_tube(xl + 13 * u, y0 + 8 * u, y1 - 8 * u, jet, 8.0 * u, Color(main if jet > 0.2 else RED, 0.95 * k))
+	_tube(xl + 28 * u, y0 + 8 * u, y1 - 8 * u, run, 8.0 * u, Color(run_c if e.energy > 34.0 else AMBER, 0.95 * k))
+	_tube(o.x + 200.0 * u, y0 + 8 * u, y1 - 8 * u, hot, 10.0 * u, Color(hc, 0.95 * k))
+	text(Vector2(xl - 130 * u, y1 + 18 * u), tr("JETS"), 14, Color(main if jet > 0.2 else RED, 0.9 * k), HORIZONTAL_ALIGNMENT_RIGHT, 136 * u)
+	text(Vector2(xl + 18 * u, y1 + 18 * u), tr("RUN"), 14, Color(run_c if e.energy > 34.0 else AMBER, 0.9 * k), HORIZONTAL_ALIGNMENT_LEFT, 80 * u)
+	text(Vector2(o.x + 186 * u, y1 + 18 * u), tr("HEAT"), 14, Color(hc, 0.9 * k), HORIZONTAL_ALIGNMENT_LEFT, 100 * u)
+
+func _is_dry(e, i: int) -> bool:
+	return e.ammo[i] < (1.0 if e.arms[i].gap > 0.0 else 3.0)
+
+func _round_col(e, i: int) -> Color:
+	if _is_dry(e, i):
+		return Color(RED, 0.4 if fmod(clock, 0.5) < 0.2 else 1.0)
+	return AMBER if e.ammo[i] / e.ammo_max[i] < 0.25 else BONE
+
+## Under the cross, where the eye is: rounds left in both arms, and how soon a slow one fires again.
+func _arms(e, k: float) -> void:
 	for i in 2:
 		var a: Dictionary = e.arms[i]
 		var side := 1.0 if i == 0 else -1.0
-		var x := size.x * 0.5 + side * 118.0 * u
-		var y := size.y * 0.5 + 128.0 * u
-		var left: float = e.ammo[i] / e.ammo_max[i]
-		var dry: bool = e.ammo[i] < (1.0 if a.gap > 0.0 else 3.0)
-		var c := RED if dry else (AMBER if left < 0.25 else BONE)
-		if dry and fmod(clock, 0.5) < 0.2:
-			c = Color(RED, 0.4)
-		text(Vector2(x - (0.0 if i == 0 else 150.0 * u), y), str(int(e.ammo[i])), 30, Color(c, c.a * k), HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT, 150 * u)
-		text(Vector2(x - (0.0 if i == 0 else 150.0 * u), y + 18 * u), tr("EMPTY") if dry else tr(a.name), 14, Color(c, 0.75 * k), HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT, 150 * u)
-		if a.gap >= 0.6:
+		var x := size.x * 0.5 + side * 84.0 * u
+		var y := size.y * 0.5 + 84.0 * u
+		var c := _round_col(e, i)
+		var how := HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
+		text(Vector2(x - (0.0 if i == 0 else 90.0 * u), y), str(int(e.ammo[i])), 27, Color(c, c.a * k), how, 90 * u)
+		if _is_dry(e, i):
+			text(Vector2(x - (0.0 if i == 0 else 90.0 * u), y + 18 * u), tr("EMPTY"), 14, Color(c, 0.85 * k), how, 90 * u)
+		elif a.gap >= 0.6:
 			var ready: float = 1.0 - clampf(e.wait[i] / a.gap, 0.0, 1.0)
-			draw_line(Vector2(x, y + 27 * u), Vector2(x + side * 60 * u, y + 27 * u), Color(DARK, 0.5 * k), 6 * u)
-			draw_line(Vector2(x, y + 27 * u), Vector2(x + side * 60 * u * ready, y + 27 * u), Color(main if ready >= 1.0 else AMBER, 0.9 * k), 3.4 * u)
+			draw_line(Vector2(x, y + 10 * u), Vector2(x + side * 56 * u, y + 10 * u), Color(DARK, 0.5 * k), 6 * u)
+			draw_line(Vector2(x, y + 10 * u), Vector2(x + side * 56 * u * ready, y + 10 * u), Color(main if ready >= 1.0 else AMBER, 0.9 * k), 3.4 * u)
 	_gear(e, k)
+
+## The colour of a piece of armor by what is left of it.
+func _worn(x: float) -> Color:
+	return main if x > 0.66 else (AMBER if x > 0.33 else RED)
+
+## A machine as its pieces, seen from the front: `parts` as in the rules, `left` = id -> 0..1 (0 = shot off).
+const SHAPE := {"core": Vector2(0.98, 0.98), "head": Vector2(0.80, 0.62), "arm_r": Vector2(0.58, 1.35), "arm_l": Vector2(0.58, 1.35), "leg_r": Vector2(0.62, 1.42), "leg_l": Vector2(0.62, 1.42), "plate": Vector2(0.92, 1.0), "reactor": Vector2(0.8, 0.8)}
+
+func _figure(parts: Dictionary, left: Dictionary, o: Vector2, half: Vector2, k: float, aimed := "") -> void:
+	var a := Vector2(INF, INF)
+	var b := -a
+	for id in parts:
+		var h: Vector2 = SHAPE.get(id, Vector2.ONE) * parts[id].r
+		var c := Vector2(-parts[id].c.x, -parts[id].c.y)
+		a = Vector2(minf(a.x, c.x - h.x), minf(a.y, c.y - h.y))
+		b = Vector2(maxf(b.x, c.x + h.x), maxf(b.y, c.y + h.y))
+	var z := minf(half.x * 2.0 / maxf(0.1, b.x - a.x), half.y * 2.0 / maxf(0.1, b.y - a.y))
+	for id in ["leg_r", "leg_l", "core", "arm_r", "arm_l", "head", "reactor", "plate"]:
+		if not parts.has(id):
+			continue
+		var x: float = left.get(id, 1.0)
+		var c := _worn(x)
+		var h: Vector2 = SHAPE.get(id, Vector2.ONE) * parts[id].r * z
+		var at := o + (Vector2(-parts[id].c.x, -parts[id].c.y) - (a + b) * 0.5) * z
+		var t := Transform2D(0.0, h, 0.0, at)
+		if x <= 0.0:                                   # shot off: only a trace of it
+			draw_mesh(_plate[1], null, t, Color(RED, 0.22 * k))
+			continue
+		if id == "plate":
+			c = BLUE if x > 0.33 else RED
+		else:
+			draw_mesh(_plate[0], null, t, Color(c, (0.50 if id != aimed else 0.85) * k))
+		draw_mesh(_plate[1], null, t, Color(c if id != aimed else BONE, k))
+
+## Top left: what the cross was on last, piece by piece, so you see what to shoot next.
+func _target(e, k: float) -> void:
+	if target == null or target_t <= 0.0 or e.jammed:
+		return
+	var r = target
+	var a := k * clampf(target_t * 2.0, 0.0, 1.0)
+	var o := Vector2(34, 100) * u
+	var h := 112.0 * u
+	draw_rect(Rect2(o, Vector2(248 * u, h)), Color(0.01, 0.03, 0.035, 0.42 * a))
+	draw_multiline(PackedVector2Array([o, o + Vector2(248 * u, 0), o, o + Vector2(0, 16 * u), o + Vector2(248 * u, 0), o + Vector2(248 * u, 16 * u), o + Vector2(0, h), o + Vector2(248 * u, h), o + Vector2(0, h), o + Vector2(0, h - 16 * u), o + Vector2(248 * u, h), o + Vector2(248 * u, h - 16 * u)]), Color(RED, 0.8 * a), 2.0 * u)
+	var left := {}
+	for id in r.parts:
+		left[id] = r.hp / r.max if id == "core" else clampf(r.parts[id].hp / maxf(1.0, r.parts[id].max), 0.0, 1.0)
+	var dead: bool = r.state == "dead"
+	if dead:
+		for id in left:
+			left[id] = 0.0
+	_figure(r.parts, left, o + Vector2(50 * u, h * 0.5), Vector2(41, 47) * u, a, e.aim_part if r == e.aim_robot else "")
+	var x := o.x + 100 * u
+	text(Vector2(x, o.y + 25 * u), str(r.get("name", "")) if r.has("seat") else tr(Data.ROBOTS[r.kind].name), 19, Color(BONE, a), HORIZONTAL_ALIGNMENT_LEFT, 140 * u)
+	if dead:
+		text(Vector2(x, o.y + 58 * u), tr("DESTROYED"), 19, Color(RED, a), HORIZONTAL_ALIGNMENT_LEFT, 140 * u)
+		return
+	var life: float = r.hp / r.max
+	text(Vector2(x, o.y + 57 * u), "%d%%" % ceili(life * 100.0), 27, Color(_worn(life), a))
+	text(Vector2(x + 70 * u, o.y + 56 * u), "%d m" % int(r.pos.distance_to(e.pos)), 18, Color(BONE, 0.85 * a))
+	_bar(Vector2(x, o.y + 65 * u), 136 * u, 6 * u, life, 10, Color(_worn(life), a))
+	var line := ""
+	var lc := Color(AMBER, a)
+	if r == e.aim_robot and r.parts.has(e.aim_part) and e.aim_part != "core":
+		line = part_name(e.aim_part)
+		if r.parts[e.aim_part].k > 1.3:
+			line += "  ·  " + tr("WEAK SPOT")
+		else:
+			lc = Color(BONE, 0.9 * a)
+	text(Vector2(x, o.y + 95 * u), line, 15, lc, HORIZONTAL_ALIGNMENT_LEFT, 142 * u)
+
+## The dashboard: metal first, then what its three screens show.
+func _console(e, k: float) -> void:
+	if _dash == null:
+		_dash = Cockpit.dash()
+		_ring = Cockpit.reticle()
+		_plate = Cockpit.plate()
+	var at := Vector2(size.x * 0.5, size.y + 4.0 * u) + frame.position * 0.8
+	var full := u
+	if game._touch() or game.show_pad:                 # smaller where the buttons would lie on it
+		u *= clampf((size.x * 0.5 / u - 396.0) / 330.0, 0.70, 1.0)
+	draw_mesh(_dash, null, Transform2D(0.0, Vector2.ONE * u, 0.0, at))
+	if k > 0.0:
+		least = 9
+		_screens(e, k, at)
+		least = 12
+	u = full
+
+func _screens(e, k: float, at: Vector2) -> void:
+	# your own suit: armor outside, shield round it, the number below
+	var o := at + Cockpit.SUIT * u
+	var hp: float = e.hp / e.hp_max
+	var low: bool = hp <= 0.35 and fmod(clock, 0.6) < 0.35
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	for i in 34:
+		var d := Vector2.from_angle(deg_to_rad(132.0 + 276.0 * i / 33.0))
+		pts.append_array([o + d * 50 * u, o + d * 57 * u, o + d * 40 * u, o + d * 47 * u])
+		var part := (i + 0.5) / 34.0
+		cols.append(Color(main if e.quiet > 0.3 else BONE, k) if part < shown.shield else Color(main, 0.13 * k))
+		cols.append(Color(_worn(hp) if not low else BONE, k) if part < hp * k else (Color(RED, 0.9 * k) if part < shown.hp else Color(main, 0.13 * k)))
+	draw_multiline_colors(pts, cols, 3.2 * u)
+	var own := {"core": hp, "head": hp, "leg_r": hp, "leg_l": hp}
+	for i in 2:                                        # an arm without rounds is a dead arm
+		own["arm_r" if i == 0 else "arm_l"] = 0.2 if _is_dry(e, i) else (minf(hp, 0.5) if e.ammo[i] / e.ammo_max[i] < 0.25 else hp)
+	var turned := {}
+	for id in Data.BODIES.biped:                       # seen from behind, as you wear it
+		var q: Array = Data.BODIES.biped[id]
+		turned[id] = {"c": Vector3(-q[0].x, q[0].y, 0), "r": q[1]}
+	_figure(turned, own, o + Vector2(0, -9 * u), Vector2(27, 26) * u, k)
+	text(o + Vector2(-45, 41) * u, str(ceili(e.hp)), 25, Color(BONE if hp > 0.35 else RED, k), HORIZONTAL_ALIGNMENT_CENTER, 90 * u)
+	_sign("shield", o + Vector2(-18, 52) * u, 5.5 * u, Color(main, k))
+	text(o + Vector2(-9, 57) * u, str(ceili(e.shield)), 16, Color(main if e.quiet > 0.3 else BONE, k))
+	# the heat dial
+	o = at + Cockpit.HEAT * u
+	var hot: float = clampf(e.heat / 100.0, 0.0, 1.0)
+	pts = PackedVector2Array()
+	cols = PackedColorArray()
+	for i in 25:
+		var d := Vector2.from_angle(deg_to_rad(135.0 + 270.0 * i / 24.0))
+		pts.append_array([o + d * (29.0 if i % 6 == 0 else 33.0) * u, o + d * 39 * u])
+		cols.append(Color(AMBER.lerp(RED, clampf(i / 24.0 * 2.0 - 0.8, 0.0, 1.0)), (1.0 if i / 24.0 <= hot else 0.32) * k))
+	draw_multiline_colors(pts, cols, 2.6 * u)
+	var tip := Vector2.from_angle(deg_to_rad(135.0 + 270.0 * hot))
+	draw_line(o - tip * 8 * u, o + tip * 31 * u, Color(0, 0, 0, 0.5 * k), 5.0 * u)
+	draw_line(o - tip * 8 * u, o + tip * 31 * u, Color("ff8a3c") if not e.melted or fmod(clock, 0.3) < 0.15 else BONE, 2.8 * u)
+	text(o + Vector2(-32, 38) * u, tr("HEAT"), 13, Color(AMBER if hot < 0.75 else RED, k), HORIZONTAL_ALIGNMENT_CENTER, 64 * u)
+	# the table of weapons: rounds, how far they reach (bright when the target is near enough), the bar = ready again
+	o = at + (Cockpit.GUNS - Cockpit.GUNS_HALF) * u
+	var w := Cockpit.GUNS_HALF.x * 2.0 * u
+	text(o + Vector2(10 * u, 17 * u), tr("ARMS"), 13, Color(main, 0.75 * k))
+	text(o + Vector2(w - 158 * u, 17 * u), tr("ROUNDS"), 13, Color(main, 0.75 * k), HORIZONTAL_ALIGNMENT_RIGHT, 90 * u)
+	text(o + Vector2(w - 88 * u, 17 * u), tr("RANGE"), 13, Color(main, 0.75 * k), HORIZONTAL_ALIGNMENT_RIGHT, 80 * u)
+	draw_line(o + Vector2(8, 22) * u, o + Vector2(w - 8 * u, 22 * u), Color(main, 0.5 * k), 1.5 * u)
+	for n in 2:
+		var i := 1 - n                                 # the left arm on the left button comes first, as you see them
+		var g: Dictionary = e.arms[i]
+		var y := (41.0 + n * 32.0) * u
+		var c := _round_col(e, i)
+		var near: bool = e.aim_dist <= g.reach
+		text(o + Vector2(10 * u, y), tr(g.name), 16, Color(c, c.a * k), HORIZONTAL_ALIGNMENT_LEFT, w - 106 * u)
+		text(o + Vector2(w - 118 * u, y), str(int(e.ammo[i])), 17, Color(c, c.a * k), HORIZONTAL_ALIGNMENT_RIGHT, 50 * u)
+		text(o + Vector2(w - 60 * u, y), "%d m" % int(g.reach), 15, Color(GREEN if near else BONE, (0.95 if near else 0.5) * k), HORIZONTAL_ALIGNMENT_RIGHT, 52 * u)
+		var ready: float = 1.0 - clampf(e.wait[i] / maxf(0.05, g.gap), 0.0, 1.0) if g.gap >= 0.6 else (0.0 if e.melted else 1.0)
+		if _is_dry(e, i):
+			ready = 0.0
+		draw_line(o + Vector2(10 * u, y + 8 * u), o + Vector2(w - 10 * u, y + 8 * u), Color(main, 0.16 * k), 3.0 * u)
+		draw_line(o + Vector2(10 * u, y + 8 * u), o + Vector2(10 * u + (w - 20 * u) * ready, y + 8 * u), Color(main if ready >= 1.0 else AMBER, 0.85 * k), 3.0 * u)
 
 ## The drone and the night glasses, under the map: a word, how long it still takes, and its key on a PC.
 func _gear(e, k: float) -> void:
@@ -432,21 +614,11 @@ func _foes(e, k: float) -> void:
 				var p1 := at + Vector2(cos(a0 + PI * 0.5), sin(a0 + PI * 0.5)) * px * 1.15
 				draw_line(p0, p0.lerp(p1, 0.36), Color(AMBER, 0.7 * k), 2.2 * u)
 				draw_line(p1, p1.lerp(p0, 0.36), Color(AMBER, 0.7 * k), 2.2 * u)
-	if e.aim_robot != null and e.aim_robot.state != "dead":
-		var r = e.aim_robot
-		var x := size.x * 0.5 + 130.0 * u
-		var y := size.y * 0.5 - 66.0 * u
-		text(Vector2(x, y), tr(Data.ROBOTS[r.kind].name) if not r.has("seat") else str(r.get("name", "")), 21, Color(BONE, 0.95 * k))
-		if e.aim_part != "core" and e.aim_part != "" and not r.has("seat"):
-			var p: Dictionary = r.parts[e.aim_part]
-			text(Vector2(x, y + 24 * u), part_name(e.aim_part), 18, Color(AMBER if p.k > 1.3 else BONE, 0.9 * k))
-			_bar(Vector2(x, y + 31 * u), 92 * u, 5 * u, p.hp / p.max, 5, AMBER)
-	elif e.aim_box >= 0 and e.aim_box < e.map.boxes.size() and e.aim_dist < 130.0:
+	if e.aim_robot == null and e.aim_box >= 0 and e.aim_box < e.map.boxes.size() and e.aim_dist < 130.0:
 		var b: Dictionary = e.map.boxes[e.aim_box]
 		if not b.gone and b.max < 1e8 and b.hp < b.max:     # this house is coming down
-			var x := size.x * 0.5 + 130.0 * u
-			text(Vector2(x, size.y * 0.5 - 66.0 * u), tr("Bridge") if b.k in ["bridge", "road"] else tr("Building"), 21, Color(BONE, 0.9 * k))
-			_bar(Vector2(x, size.y * 0.5 - 58.0 * u), 92 * u, 5 * u, b.hp / b.max, 5, YELLOW)
+			mid(size.y * 0.5 - 88.0 * u, tr("Bridge") if b.k in ["bridge", "road"] else tr("Building"), 19, Color(BONE, 0.9 * k), 200 * u)
+			_bar(Vector2(size.x * 0.5 - 46 * u, size.y * 0.5 - 81.0 * u), 92 * u, 5 * u, b.hp / b.max, 5, YELLOW)
 	# a beam is being aimed at you
 	for r in e.robots:
 		if r.act == "lance" and r.state != "dead" and not (r.at_beacon and e.beacon() != null):
@@ -491,6 +663,16 @@ func _radar(e, k: float) -> void:
 		var a := i * TAU / 40.0
 		pts.append(o + Vector2(cos(a), sin(a)) * r)
 	draw_polyline(pts, Color(main, 0.6 * k), 2.4 * u)
+	var rim := PackedVector2Array()                    # a rim of degrees that turns with you, north marked
+	for i in 36:
+		var d := Vector2.from_angle(i * TAU / 36.0 - PI * 0.5 + e.yaw)
+		rim.append_array([o + d * r * 1.03, o + d * r * (1.12 if i % 9 == 0 else 1.07)])
+	for q in [0.33, 0.66]:                             # a cross of lines and two rings of dashes: how far
+		for i in 16:
+			rim.append_array([o + Vector2.from_angle(i * TAU / 16.0) * r * q, o + Vector2.from_angle((i + 0.4) * TAU / 16.0) * r * q])
+	draw_multiline(rim, Color(main, 0.5 * k), 1.7 * u)
+	var nd := Vector2.from_angle(-PI * 0.5 + e.yaw)
+	text(o + nd * r * 0.88 + Vector2(-15, 5) * u, tr("N"), 15, Color(BONE, 0.95 * k), HORIZONTAL_ALIGNMENT_CENTER, 30 * u)
 	if e.jammed:
 		if fmod(clock, 0.8) < 0.55:
 			text(o + Vector2(-r, 8 * u), tr("NO SIGNAL"), 20, Color(RED, k), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0)
@@ -569,12 +751,15 @@ func _compass(e, k: float) -> void:
 			ticks.append_array([Vector2(x, y), Vector2(x, y - (11.0 if i % 3 == 0 else 6.0) * u)])
 			if i % 3 == 0:
 				var a := (1.0 - absf(off) / half * 0.7) * k
-				text(Vector2(x - 40 * u, y - 14 * u), tr(["N", "NE", "E", "SE", "S", "SW", "W", "NW"][i / 3]), 18 if i % 6 == 0 else 14, Color(BONE, a), HORIZONTAL_ALIGNMENT_CENTER, 80 * u)
+				text(Vector2(x - 40 * u, y - 12 * u), tr(["N", "NE", "E", "SE", "S", "SW", "W", "NW"][i / 3]), 18 if i % 6 == 0 else 14, Color(BONE, a), HORIZONTAL_ALIGNMENT_CENTER, 80 * u)
+			elif absf(off) > 0.09:                     # every 15 degrees a number, but not under the pointer
+				text(Vector2(x - 30 * u, y - 9 * u), str(i * 15), 13, Color(main, (1.0 - absf(off) / half * 0.7) * 0.8 * k), HORIZONTAL_ALIGNMENT_CENTER, 60 * u)
 	draw_line(Vector2(x0 - w * 0.5, y + 1.0), Vector2(x0 + w * 0.5, y + 1.0), Color(DARK, 0.5 * k), 5.0 * u)
 	draw_line(Vector2(x0 - w * 0.5, y), Vector2(x0 + w * 0.5, y), Color(main, 0.55 * k), 2.0 * u)
 	if not ticks.is_empty():
 		draw_multiline(ticks, Color(main, 0.8 * k), 2.0 * u)
 	_tri(Vector2(x0, y + 7 * u), Vector2(0, -1), 6.0 * u, Color(BONE, k))
+	text(Vector2(x0 - 40 * u, y + 27 * u), "%03d" % (int(round(rad_to_deg(wrapf(-e.yaw, 0.0, TAU)))) % 360), 17, Color(main, 0.95 * k), HORIZONTAL_ALIGNMENT_CENTER, 80 * u)
 	if e.jammed:
 		return
 	for r in e.robots:
@@ -655,7 +840,7 @@ func _song(k: float) -> void:
 	if song_t <= 0.0 or song == "":
 		return
 	var a := clampf(song_t, 0.0, 1.0) * clampf((7.0 - song_t) * 3.0, 0.0, 1.0) * k
-	var o := Vector2(46, 122) * u
+	var o := Vector2(46, 250) * u
 	for i in 2:                                          # two notes, drawn
 		var x := o.x + i * 11.0 * u
 		draw_line(Vector2(x, o.y - 18 * u), Vector2(x, o.y - 2 * u), Color(PINK, a), 2.6 * u)
@@ -732,7 +917,7 @@ func _eagle_view(e) -> void:
 	mid(size.y - 76 * u, tr("They stay marked for a while. Launch again to come back."), 18, Color(BONE, 0.8))
 
 func _goal(e, k: float) -> void:
-	var y := 74.0 * u
+	var y := 94.0 * u
 	var line := ""
 	var clock_ := "%d:%02d" % [int(ceil(e.hold_t)) / 60, int(ceil(e.hold_t)) % 60]
 	match str(e.spec.type):
@@ -821,7 +1006,7 @@ func _radio() -> void:
 	var a := clampf(talk_t * 2.0, 0.0, 1.0)
 	var w := minf(size.x * 0.46, 640.0 * u)
 	var x := (size.x - w) * 0.5
-	var y := size.y - 142.0 * u
+	var y := size.y - 168.0 * u
 	var words := talk.substr(0, int(talk_age * 46.0))
 	var fs := maxi(12, int(22 * u))
 	var h := f.get_multiline_string_size(talk, HORIZONTAL_ALIGNMENT_CENTER, w, fs).y
@@ -870,30 +1055,14 @@ func _loading() -> void:
 
 ## The rim of the helmet: drawn once a size, only moved after that.
 class Frame extends Control:
+	var _mesh: ArrayMesh
+
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	func _draw() -> void:
-		var w := size.x
-		var h := size.y
-		var k := minf(h / 720.0, w / 1000.0)
-		var dark := Color("0b0d0f")
-		var lit := Color("23282c")
-		var m := 90.0 * k                              # reaches past the edge: the frame swings
-		# top: a brow, deeper at the corners; bottom: a sill
-		var top := [Vector2(-m, -m), Vector2(w + m, -m), Vector2(w + m, 74 * k), Vector2(w - 26 * k, 64 * k), Vector2(w - 120 * k, 15 * k), Vector2(w * 0.62, 7 * k), Vector2(w * 0.58, 15 * k), Vector2(w * 0.42, 15 * k), Vector2(w * 0.38, 7 * k), Vector2(120 * k, 15 * k), Vector2(26 * k, 64 * k), Vector2(-m, 74 * k)]
-		draw_colored_polygon(PackedVector2Array(top), dark)
-		draw_polyline(PackedVector2Array(top.slice(2, 12)), lit, 4.0 * k)
-		var low := [Vector2(w + m, h + m), Vector2(-m, h + m), Vector2(-m, h - 84 * k), Vector2(20 * k, h - 74 * k), Vector2(104 * k, h - 17 * k), Vector2(w * 0.32, h - 11 * k), Vector2(w * 0.355, h - 2 * k), Vector2(w * 0.645, h - 2 * k), Vector2(w * 0.68, h - 11 * k), Vector2(w - 104 * k, h - 17 * k), Vector2(w - 20 * k, h - 74 * k), Vector2(w + m, h - 84 * k)]
-		draw_colored_polygon(PackedVector2Array(low), dark)
-		draw_polyline(PackedVector2Array(low.slice(2, 12)), lit, 4.0 * k)
-		for s in [-1.0, 1.0]:
-			var x := 0.0 if s < 0 else w
-			var side := PackedVector2Array([Vector2(x + s * m, -m), Vector2(x - s * 26 * k, 60 * k), Vector2(x - s * 9 * k, h * 0.30), Vector2(x - s * 9 * k, h * 0.68), Vector2(x - s * 22 * k, h - 72 * k), Vector2(x + s * m, h + m)])
-			draw_colored_polygon(side, dark)
-			draw_polyline(side.slice(1, 5), lit, 4.0 * k)
-			for i in 3:                                # bolts
-				draw_circle(Vector2(x - s * (44 + i * 26) * k, (36 - i * 11.0) * k), 3.6 * k, lit)
+	func _draw() -> void:                              # one ready-made mesh (techwars_cockpit.gd), made anew only for a new size
+		_mesh = Cockpit.frame(size.x, size.y, minf(size.y / 720.0, size.x / 1000.0))      # kept: a mesh let go is not drawn
+		draw_mesh(_mesh, null)
 
 ## The streets round you, turning with you: one picture of the field, cut round by a shader.
 class Mini extends Control:

@@ -425,6 +425,7 @@ class Menu extends Base:
 		play_btn.name = "Play"
 		for st in ["normal", "hover", "pressed", "focus", "disabled"]:      # room for the mission's name under the word
 			play_btn.get_theme_stylebox(st).content_margin_bottom = 30
+		play_btn.draw.connect(_dressed.bind(play_btn), CONNECT_DEFERRED)
 		land.add_child(play_btn)
 		play_sub = kit.label("", 22, INK, false, true)
 		play_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -570,6 +571,7 @@ class Menu extends Base:
 			s.add_child(l)
 			(name_lbl if big else sub_lbl)[id] = l
 		starts[id] = go_button(go, act, 84)
+		starts[id].draw.connect(_dressed.bind(starts[id]), CONNECT_DEFERRED)
 		starts[id].get_theme_stylebox("disabled").shadow_size = 0      # no glow on what cannot be pressed
 		starts[id].clip_text = true                    # never wider than its column: the words shrink instead
 		s.add_child(starts[id])
@@ -770,6 +772,17 @@ class Menu extends Base:
 			for q in out:
 				out[q] += float(Data.frame(str(build[k])).get(q, 0.0))
 		return out
+
+	## The kit dresses these buttons again and again, and fits their words only when the size changes: a longer word
+	## ("200 XP short") gets its smaller letters here, PLAY the room for the mission's name under it.
+	func _dressed(b: Button) -> void:
+		var box := b.get_theme_stylebox("normal")
+		if b == play_btn and box.content_margin_bottom != 34.0:
+			for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+				b.get_theme_stylebox(st).content_margin_bottom = 34.0
+			b.queue_redraw()
+		if b.clip_text:
+			kit._fit_dressed(b, box.content_margin_left + box.content_margin_right)
 
 	## The green button: BUY n, CONFIRM n, FIT, FITTED, how far a feat is.
 	func _go_button(go: Button, kind: String, d: Dictionary, shut: bool, mine: bool, on: bool) -> void:

@@ -22,6 +22,11 @@ var _wait := 0.0
 
 func _init(g: Node) -> void:
 	game = g
+	read()
+
+## The hub's own Options menu writes the same file (since 2026-12-31): look again before using or changing it.
+func read() -> void:
+	taste = {}
 	var d = SaveUtil.read(PATH)
 	if d is Dictionary:
 		for k in d:
@@ -31,12 +36,20 @@ func _init(g: Node) -> void:
 func _music():
 	return game.get_node_or_null("/root/Music") if game.is_inside_tree() else null
 
+## The name as people see it: some songs of the library still carry a file name.
+static func nice(name_: String) -> String:
+	if not "_" in name_:
+		return name_
+	var t := RegEx.create_from_string("^FA_FREE_\\d+_").sub(name_, "").replace("_", " ").replace("+", " + ")
+	return t.left(1).to_upper() + t.substr(1)
+
 func level(name_: String = title) -> int:
 	return int(taste.get(name_, 0))
 
 func rate(v: int) -> void:
 	if title == "":
 		return
+	read()
 	if v == 0:
 		taste.erase(title)
 	else:
@@ -71,6 +84,7 @@ func next(fade: float = 1.0) -> void:
 	var m = _music()
 	if m == null:
 		return
+	read()
 	var l := _list(m)
 	var sum := 0.0
 	for x in l:
@@ -109,6 +123,7 @@ func tick(dt: float) -> void:
 		return
 	title = now
 	fresh = true
+	read()
 	if _asked < 4 and randf() > float(ODDS[level()]):     # one you did not want: on to another
 		_asked += 1
 		fresh = false
