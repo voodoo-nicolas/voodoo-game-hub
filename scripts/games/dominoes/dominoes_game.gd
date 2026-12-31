@@ -191,6 +191,7 @@ func _build_ui() -> void:
 		"landing_colors": [Color("08080c"), Color("24203a")],
 		"help": HELP,
 		"info": info,
+		"play_look": "domino", "play_color": Color("d8322e"),  # STANDARDS §9.8a
 		"accent": RIM,
 		"solo_heading": "vs Computer",
 		"subtitle": "Match the ends, empty your hand, score the pips. First to 100.",
