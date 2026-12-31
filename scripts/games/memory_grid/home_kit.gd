@@ -1275,7 +1275,7 @@ func _dress_stack() -> void:
 const PLAY_LOOKS := ["ticket", "arrow", "ribbon", "slash", "keycap", "plaque", "brush", "chevrons", "medal",
 	"chip", "card", "plank", "stone", "pencil", "tiles", "bubble", "neon", "bulbs", "scroll", "hazard", "pixel",
 	"candy", "die", "gem", "wave", "flag", "target", "chalk", "patch", "rope", "paper", "bolt", "planet", "leaf",
-	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton", "piece", "bullet", "coffin"]
+	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton", "piece", "bullet", "coffin", "buzzer", "cell"]
 ## Only these nine are ever picked by themselves; the others are chosen for a game (cfg "play_look").
 const PLAY_AUTO := 9
 const PLAY_COLOURS := [Color("ff8a2a"), Color("ff4d5e"), Color("ec4fa8"), Color("9b4dff"), Color("2aa8ff"), Color("17c3c9"), Color("ffc533")]
@@ -1361,16 +1361,16 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	var left: float = {"medal": h + 8.0, "slash": 44.0, "ticket": 34.0, "ribbon": 40.0, "chevrons": 52.0,
 		"chip": h + 10.0, "piece": h + 10.0, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
 		"bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0, "domino": h * 0.72, "book": 46.0, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4,
-		"paper": 50.0, "hud": 34.0, "carton": 58.0, "bullet": h * 0.32, "coffin": h * 0.42}.get(look, 24.0)
+		"paper": 50.0, "hud": 34.0, "carton": 58.0, "bullet": h * 0.32, "coffin": h * 0.42, "buzzer": h * 0.4, "cell": h * 1.0}.get(look, 24.0)
 	var right: float = {"arrow": h * 0.4 + 10.0, "ticket": 64.0, "ribbon": 40.0, "chevrons": 52.0, "slash": 30.0,
 		"pencil": h * 0.85, "scroll": 44.0, "hazard": 54.0, "flag": h * 0.95, "bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0,
-		"domino": h * 0.72, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4, "hud": 34.0, "carton": 58.0, "bullet": h * 0.95, "coffin": h * 0.95}.get(look, 24.0)
+		"domino": h * 0.72, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4, "hud": 34.0, "carton": 58.0, "bullet": h * 0.95, "coffin": h * 0.95, "buzzer": h * 0.4, "cell": h * 0.45}.get(look, 24.0)
 	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		var sb := StyleBoxEmpty.new()
 		sb.content_margin_left = left
 		sb.content_margin_right = right
 		sb.content_margin_top = {"crown": h * 0.2, "film": h * 0.14, "kerb": h * 0.1}.get(look, 4.0)
-		sb.content_margin_bottom = h * 0.26 if look in ["crown", "coffin"] and b.get_children().any(func(k): return k is Label) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0}.get(look, 4.0)
+		sb.content_margin_bottom = h * 0.26 if look in ["crown", "coffin", "cell"] and b.get_children().any(func(k): return k is Label and k.visible) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0, "buzzer": h * 0.24}.get(look, 4.0)
 		b.add_theme_stylebox_override(st, sb)
 	if look in ["medal", "chip"] and b.text.begins_with("▶"):   # they carry a triangle of their own
 		b.text = b.text.trim_prefix("▶").strip_edges()
@@ -1385,7 +1385,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 			ink = Color("3a2310")
 		"neon":
 			ink = color.lerp(Color.WHITE, 0.55)
-		"plank", "stone", "brick", "book", "coffin", "hazard", "kerb", "film", "bulbs":  # drawn darker than the colour itself
+		"plank", "stone", "brick", "book", "coffin", "hazard", "kerb", "film", "bulbs", "buzzer", "cell":  # drawn darker than the colour itself
 			ink = Color("fff6e0")
 	var hide := look == "tiles"  # the plate writes the word itself, a letter to a tile
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
@@ -1885,6 +1885,35 @@ class _PlayPlate extends Control:
 					draw_line(Vector2(w * 0.035, h * 0.87), Vector2(w * 0.965, h * 0.87), Color(shade, 0.7), 4.0)
 				for i in 5:
 					draw_circle([Vector2(4, h * 0.1), Vector2(w * 0.26, h * 0.04), Vector2(w * 0.5, h * 0.03), Vector2(w * 0.74, h * 0.04), Vector2(w - 4, h * 0.1)][i], 6.0, color.lightened(0.6))
+			"buzzer":  # a quiz-show buzzer from the side: a glowing dome on a dark foot
+				_round(Rect2(0, h * 0.6, w, h * 0.4), Color("0b0d1c"), h * 0.2)
+				_round(Rect2(h * 0.04, h * 0.57, w - h * 0.08, h * 0.32), Color("2b3050"), h * 0.16)
+				draw_line(Vector2(h * 0.3, h * 0.87), Vector2(w - h * 0.3, h * 0.87), Color(0.35, 0.75, 1.0, 0.8), 3.0, true)
+				var push := sink * 1.5   # pressed: the dome goes down into its foot
+				_round(Rect2(Vector2(h * 0.14, 0) + push, Vector2(w - h * 0.28, h * 0.76 - push.y)), c.darkened(0.45), h * 0.38)
+				_round(Rect2(Vector2(h * 0.14, 0) + push, Vector2(w - h * 0.28, h * 0.68 - push.y)), c, h * 0.34)
+				_round(Rect2(Vector2(h * 0.4, h * 0.05) + push, Vector2(w - h * 0.8, h * 0.13)), Color(1, 1, 1, 0.38), h * 0.065)
+			"cell":  # a living cell: a soft skin, a nucleus, small round things afloat in it
+				var skin: Array = []
+				for i in 72:
+					var a := TAU * i / 72.0
+					var wob := 1.0 + 0.035 * sin(a * 7.0) + 0.025 * sin(a * 11.0 + 1.3)
+					var sx := pow(absf(cos(a)), 0.34) * signf(cos(a))   # a long pill, not an oval
+					var sy := pow(absf(sin(a)), 0.7) * signf(sin(a))
+					skin.append(Vector2(w * 0.5 + sx * (w * 0.5 - 5.0) * (0.965 + 0.035 * wob), h * 0.5 + sy * (h * 0.5 - 6.0) * wob * 0.94) + sink * 0.5)
+				var edge := _pts(skin)
+				edge.append(edge[0])
+				draw_polyline(edge, Color(c, 0.25), 12.0, true)
+				draw_colored_polygon(_pts(skin), c.darkened(0.68))
+				draw_polyline(edge, c, 4.0, true)
+				var nuc := Vector2(h * 0.56, h * 0.5) + sink * 0.5
+				draw_circle(nuc, h * 0.29, Color(c, 0.35))
+				draw_circle(nuc, h * 0.21, c.darkened(0.15))
+				draw_circle(nuc + Vector2(-h * 0.05, -h * 0.05), h * 0.08, c.lightened(0.55))
+				for q in [Vector2(0.94, 0.26), Vector2(1.0, 0.72), Vector2(-0.4, 0.3), Vector2(-0.28, 0.62), Vector2(-0.62, 0.74)]:
+					var at := Vector2(q.x * h + (w if q.x < 0.0 else 0.0), q.y * h) + sink * 0.5
+					draw_circle(at, h * 0.055, Color(c, 0.55))
+					draw_arc(at, h * 0.055, 0, TAU, 14, c.lightened(0.3), 1.5, true)
 			"coffin":  # a coffin on its back, the head to the right: planks, nails, a brass cross on the lid
 				var sh := w - h * 0.95   # the shoulders
 				var box: Array = [Vector2(0, h * 0.2), Vector2(sh, 0), Vector2(w, h * 0.24), Vector2(w, h * 0.72), Vector2(sh, h - 6), Vector2(0, h * 0.76)]
