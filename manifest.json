@@ -259,7 +259,7 @@
     "dominoes": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/dominoes.pck", "scene": "res://scenes/games/dominoes/dominoes.tscn", "updated": "2026-12-31"},
     "mahjong": {"version": 15, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/mahjong.pck", "scene": "res://scenes/games/mahjong/mahjong.tscn", "updated": "2026-12-25"},
     "tri_peaks": {"version": 16, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/tri_peaks.pck", "scene": "res://scenes/games/tri_peaks/tri_peaks.tscn", "updated": "2026-12-25"},
-    "hearts": {"version": 16, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/hearts.pck", "scene": "res://scenes/games/hearts/hearts.tscn", "updated": "2026-12-25"},
+    "hearts": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/hearts.pck", "scene": "res://scenes/games/hearts/hearts.tscn", "updated": "2026-12-31"},
     "rock_blaster": {"version": 14, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/rock_blaster.pck", "scene": "res://scenes/games/rock_blaster/rock_blaster.tscn", "updated": "2026-12-24"},
     "city_defense": {"version": 26, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/city_defense.pck", "scene": "res://scenes/games/city_defense/city_defense.tscn", "updated": "2026-12-31"},
     "maze_muncher": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/maze_muncher.pck", "scene": "res://scenes/games/maze_muncher/maze_muncher.tscn", "updated": "2026-12-24"},
