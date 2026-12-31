@@ -89,6 +89,7 @@ uniform float foot = 0.0;          // 1: darker towards the floor it stands on
 uniform float bright = 1.0;        // how strongly lamps and screens glow
 uniform float rim = 0.18;
 uniform float grain = 0.05;        // how fine the grain is, in rounds of the picture per unit
+uniform float sway = 0.0;          // 1: a plant in the wind, the more the higher up
 varying float low;
 varying vec3 base;
 varying float finish;
@@ -100,6 +101,13 @@ void vertex() {
 	base = pow(COLOR.rgb, vec3(2.2)) * tint;
 	finish = COLOR.a;
 	own = VERTEX;
+	if (sway > 0.0) {
+		float high = min(VERTEX.y, 24.0);
+		vec2 where = MODEL_MATRIX[3].xz * 0.045;
+		float gust = 0.6 + 0.4 * sin(TIME * 0.7 + where.x * 1.3);
+		VERTEX.x += sway * high * 0.030 * gust * sin(TIME * 1.9 + where.x * 3.0 + where.y * 2.0 + high * 0.05);
+		VERTEX.z += sway * high * 0.022 * gust * cos(TIME * 1.5 + where.y * 3.0 + high * 0.07);
+	}
 	own_n = abs(NORMAL);
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -449,28 +457,6 @@ void fragment() {
 	ALBEDO = col * tint * COLOR.r * (0.94 + 0.12 * d.g);
 	ROUGHNESS = rough;
 	SPECULAR = spec;
-}
-"""
-
-const BUBBLE := """
-shader_type spatial;
-render_mode unshaded, cull_back, depth_draw_never, shadows_disabled;
-uniform vec3 tint : source_color = vec3(0.45, 0.85, 1.0);
-uniform vec3 tint2 : source_color = vec3(1.0, 0.6, 0.9);
-uniform float life = 1.0;
-uniform float t = 0.0;
-varying vec3 p;
-void vertex() {
-	p = VERTEX;
-	VERTEX += NORMAL * (0.035 * sin(p.y * 4.0 + t * 5.0) + 0.03 * sin(p.x * 5.0 - t * 4.0));
-}
-void fragment() {
-	float face = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float rim = pow(1.0 - face, 2.4);
-	float swirl = 0.5 + 0.5 * sin(p.y * 3.2 + 1.6 * sin(p.x * 2.1 + t * 1.3) + t * 1.7);
-	float glint = pow(clamp(dot(NORMAL, normalize(vec3(-0.45, 0.75, 0.5))), 0.0, 1.0), 40.0);
-	ALBEDO = mix(mix(tint, tint2, swirl) * (0.9 + 0.7 * rim), vec3(1.0), glint);
-	ALPHA = clamp(0.10 + 0.8 * rim + 0.12 * swirl * (1.0 - face) + 0.9 * glint, 0.0, 1.0) * life;
 }
 """
 

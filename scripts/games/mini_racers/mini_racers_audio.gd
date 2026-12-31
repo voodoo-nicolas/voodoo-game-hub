@@ -46,7 +46,7 @@ static func _load(name: String, loop: bool) -> AudioStream:
 func _ready() -> void:
 	for n in ["engine_idle", "engine_low", "engine_mid", "engine_high", "engine_off", "tyre_squeal", "gravel", "wind"]:
 		_streams[n] = _load(n, true)
-	for n in ["nitro", "backfire_1", "bubble_on", "bubble_out", "bubble_pop", "meow", "woof", "screech", "boing", "splat", "squash", "windup", "fizz", "whoosh"]:
+	for n in ["nitro", "backfire_1", "meow", "woof", "screech", "boing", "splat", "squash", "whoosh", "growl", "chomp", "paws", "hiss"]:
 		_streams[n] = _load(n, false)
 
 func bus() -> String:
@@ -108,6 +108,7 @@ func frame(dt: float, ending: bool = false) -> void:
 		return
 	_pop_t -= dt
 	_wall_t -= dt
+	_paws()
 	extra = float(extra) - 30.0 * hush
 	for v in voices:
 		v.frame(dt, float(extra))
@@ -122,6 +123,29 @@ func frame(dt: float, ending: bool = false) -> void:
 	order.sort_custom(func(a, b): return a.away < b.away)
 	for i in order.size():
 		order[i].frame(dt, float(extra), me, i < NEAR_MAX)
+
+## The cat gallops behind the field: each time its front paws come down, a thump, louder the nearer it is to you; and now
+## and then, close to your bumper, it growls.
+var _stride := 0
+var _growl_t := 0.0
+func _paws() -> void:
+	var h = game.engine.hunter
+	if not h.on or str(h.mode) != "run" or voices.is_empty():
+		return
+	var n := int(floor(float(h.s) * float(game.engine.track.step) / game.engine.CAT_STRIDE + 0.35))
+	if n == _stride:
+		return
+	_stride = n
+	var me = game.engine.kart(voices[0].id)
+	var away: float = (me.prog + me.along - float(h.s)) * float(game.engine.track.step)
+	if me.out or away < -20.0 or away > 75.0:
+		return
+	shot("paws", lerpf(2.0, -20.0, clampf(away / 75.0, 0.0, 1.0)), randf_range(0.92, 1.08))
+	if away < 26.0:
+		game.world.shake = maxf(game.world.shake, 0.32 * (1.0 - clampf(away / 26.0, 0.0, 1.0)))
+		if Time.get_ticks_msec() * 0.001 > _growl_t:
+			_growl_t = Time.get_ticks_msec() * 0.001 + randf_range(3.5, 6.0)
+			shot("growl", -4.0, randf_range(0.95, 1.1))
 
 ## From GO until the last driver on this device is over the line.
 func racing() -> bool:
@@ -255,7 +279,6 @@ class Voice:
 	var revs := Revs.new()
 	var p := {}              # loop name -> AudioStreamPlayer
 	var gains := {}
-	var had_shield := 0.0
 	var quiet := 0.0         # 1 once the race is over for this kart
 
 	func setup(audio, kart_id: int, trim_db: float) -> void:
@@ -298,7 +321,7 @@ class Voice:
 		var k = e.kart(id)
 		revs.step(k, e, dt, bool(a.game.prefs.auto_gas))
 		# (owner, 2026-12-28: "a fluttering, sputtering sound often": no pop on every lift or boosted gear change;
-		# pops are left to the nitro item and the hits)
+		# pops are left to the boosts and the hits)
 		quiet = move_toward(quiet, 1.0 if k.finished else 0.0, dt * 0.5)
 		var db: float = OWN_DB + trim + extra - 40.0 * quiet - 4.0 * revs.steady
 		var fire := revs.fire()
@@ -333,10 +356,6 @@ class Voice:
 				pitch *= 1.3
 		_mix("gravel", lerpf(float(gains["gravel"]), rough, 1.0 - exp(-14.0 * dt)), pitch, db + 1.0)
 		_mix("wind", speed * speed * 0.55, 0.7 + 0.45 * speed, db)
-		# the bubble says so before it is gone
-		if had_shield > 1.6 and k.shield_t <= 1.6 and k.shield_t > 0.0:
-			a.shot("bubble_out", -3.0)
-		had_shield = k.shield_t
 
 class Rival:
 	var a

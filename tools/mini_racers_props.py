@@ -211,9 +211,8 @@ def rr(w, d, r, n=4):
     return out
 
 
-def leaf(L, W, c, bend=0.3, c2=None):
-    """a leaf lying along +z from the origin, bent; seen from both sides"""
-    n = 6
+def leaf(L, W, c, bend=0.3, c2=None, n=6):
+    """a leaf lying along +z from the origin, bent; seen from both sides (n = steps along it)"""
     V, N, S, T = [], [], [], []
     for side in (1, -1):
         b = len(V)
@@ -580,7 +579,186 @@ def garden():
     put("crate", *[box(0, 1 + i * 4, z, 30, 3.2, 0.9, PALE, 0.15) for i in range(4) for z in (-10, 10)], *[box(x, 1 + i * 4, 0, 0.9, 3.2, 20, "d2a66c", 0.15) for i in range(4) for x in (-15, 15)], *[box(x, 0, z, 2, 17, 2, "c0925a", 0.2) for x in (-14, 14) for z in (-9, 9)], box(0, 0.6, 0, 29, 0.6, 19, "c0925a", 0), *[ball(x, 15.4, z, 3.0, c + "/g", 11, 0.9) for x, z, c in ((-10, -5, "d92a1c"), (-4, 4, "e8542e"), (2, -5, "d92a1c"), (8, 3, "d92a1c"), (-11, 5, "c8221a"), (10, -5, "e8542e"))])
 
 
-GROUPS = {"small": small, "kitchen": kitchen, "living": living, "play": play, "bath": bath, "garden": garden}
+# ---------- the garden's beds (2026-12-31): light shapes, planted by the hundred ----------
+def plants():
+    G1, G2, G3, G4 = "3f9a3a", "62b54a", "2f7a36", "8cc95a"
+    up = lambda m, x, y, z, a, t: mv(m, x, y, z, ax=t, ay=a)            # a leaf from (x, y, z), turned a, raised by -t
+    stem = lambda x, z, h, c="4f9a3a", r=0.16, dx=0.0, dz=0.0: tm.tube([(x, 0, z), (x + dx * 0.4, h * 0.55, z + dz * 0.4), (x + dx, h, z + dz)], r, ink(c), 3, r * 0.6)
+
+    def scatter(q, n, R):
+        return [(np.cos(i * 2.39996) * R * np.sqrt((i + 0.4) / n) + q.uniform(-0.4, 0.4), np.sin(i * 2.39996) * R * np.sqrt((i + 0.4) / n) + q.uniform(-0.4, 0.4)) for i in range(n)]
+
+    def disc(x, y, z, r, c, k=6, tilt=(0.0, 0.0), rise=0.0, inner=None):
+        """a flat flower: k petals round a middle, seen from both sides"""
+        s, m = ink(c), ink(inner or c)
+        V, N, S, T = [], [], [], []
+        for side in (1, -1):
+            b = len(V)
+            V.append((0, 0.0, 0)); N.append((0, side, 0)); S.append(m)
+            for i in range(k * 2):
+                a = np.pi * i / k
+                rr_ = r if i % 2 == 0 else r * 0.55
+                V.append((np.cos(a) * rr_, rise * rr_, np.sin(a) * rr_)); N.append((np.cos(a) * 0.3, side, np.sin(a) * 0.3)); S.append(s)
+            for i in range(k * 2):
+                t = [b, b + 1 + i, b + 1 + (i + 1) % (k * 2)]
+                T.append(t if side < 0 else t[::-1])
+        return mv((np.array(V, float), np.array(N, float), np.array(S), np.array(T)), x, y, z, ax=tilt[0], az=tilt[1])
+
+    def fern(name, fronds, L, seed):
+        q = np.random.default_rng(seed)
+        ms = []
+        for i in range(fronds):
+            a, lean, l = i * 2.39996, q.uniform(0.75, 1.15), L * q.uniform(0.8, 1.1)
+            pts = [(0, np.sin(min(t * 1.9, 2.2)) * l * 0.62 * lean, t * l * 0.95) for t in np.linspace(0, 1, 6)]
+            f = [tm.tube(pts, 0.17, ink(G3), 3, 0.05)]
+            P = np.array(pts)
+            for k in range(11):
+                u = 0.12 + 0.83 * k / 10
+                at = np.array([np.interp(u, np.linspace(0, 1, 6), P[:, j]) for j in range(3)])
+                w = l * 0.27 * np.sin(np.pi * (0.16 + 0.80 * u)) ** 0.8
+                for sx in (-1, 1):
+                    f.append(mv(leaf(w, w * 0.16, G2 if (i + k) % 3 else G1, 0.10, G3, 2), *at, ay=sx * 1.25, ax=0.12))
+            ms.append(mv(join(f), 0, 0, 0, ay=a))
+        put(name, *ms)
+    fern("fern_a", 8, 15, 1)
+    fern("fern_b", 6, 9, 2)
+
+    q = np.random.default_rng(4)
+    for n, c, c2 in (("a", "4f9f58", "dfeab0"), ("b", "5d9c8a", "4a8576")):         # hosta: broad leaves with a pale rim
+        ms = []
+        for i in range(15):
+            a, r = i * 2.39996, 0.35 + 0.05 * i
+            L = 6.0 + 0.32 * i
+            l = leaf(L, 2.5 + 0.05 * i, c, 0.42, c2, 4)
+            if c2 == "dfeab0":
+                l[2][np.arange(len(l[2])) % 3 != 1] = ink("a9cf74")
+            ms.append(up(l, np.cos(a) * 0.3, 0.2 + (15 - i) * 0.28, np.sin(a) * 0.3, a, -1.15 + 0.062 * i))
+        put("hosta_" + n, *ms)
+
+    for n, c, d in (("lavender", "8a63d8", "a98af0"), ("salvia", "d8324a", "f0606a")):          # spikes
+        ms = []
+        for i, (x, z) in enumerate(scatter(q, 17, 2.7)):
+            h = q.uniform(9.5, 13.5)
+            ms.append(stem(x * 0.5, z * 0.5, h, "7fa86a", 0.13, x * 0.7, z * 0.7))
+            for k in range(5):
+                ms.append(mv(disc(0, 0, 0, 0.62 - 0.06 * k, c if k % 2 else d, 3, (0, 0), 0.5), x * 1.2, h - 2.4 + k * 0.62, z * 1.2, ay=k * 0.9))
+        ms += [up(leaf(5.5, 0.5, "8fae7a", 0.15, None, 2), 0, 0.2, 0, a, -1.0) for a in np.linspace(0, 5.7, 9)]
+        put(n, *ms)
+
+    for n, c, mid, k, R in (("daisies", "fdfdf6", "ffc62a", 9, 1.55), ("coneflowers", "ee6fae", "b0501e", 8, 1.75), ("marigolds", "ff9a1e", "e0661a", 10, 1.25)):
+        ms = []
+        for i, (x, z) in enumerate(scatter(q, 9, 3.4)):
+            h = q.uniform(7.0, 13.0) if n != "marigolds" else q.uniform(3.6, 6.2)
+            t = (q.uniform(-0.45, 0.45), q.uniform(-0.45, 0.45))
+            ms += [stem(x, z, h, "4f9a3a", 0.14), disc(x, h, z, R, c, k, t, -0.12 if n == "coneflowers" else 0.1), mv(disc(0, 0, 0, R * 0.36, mid, 4, (0, 0), 0.0), x, h + 0.16, z, ax=t[0], az=t[1]), mv(disc(0, 0, 0, R * 0.26, mid, 4, (0, 0), 0.0), x, h + 0.34, z, ax=t[0], az=t[1])]
+        ms += [up(leaf(q.uniform(4, 6.5), 0.75, G1 if i % 2 else G2, 0.25, G3, 2), x * 0.6, 0.2, z * 0.6, i * 2.1, -0.75) for i, (x, z) in enumerate(scatter(q, 15, 3.6))]
+        put(n, *ms)
+
+    ms = []                                                                           # poppies
+    for i, (x, z) in enumerate(scatter(q, 7, 3.0)):
+        h = q.uniform(9, 15)
+        ms.append(stem(x, z, h, "6aa84a", 0.13, q.uniform(-1, 1), q.uniform(-1, 1)))
+        x, z = float(ms[-1][0][-1][0]), float(ms[-1][0][-1][2])
+        ms += [disc(x, h, z, 2.0, "e8301f/s", 5, (0.25, 0.2), 0.55, "2a1418"), disc(x, h + 0.1, z, 1.7, "f2482e/s", 4, (0.2, 0.3), 0.75, "2a1418")]
+    ms += [up(leaf(5, 0.6, "6aa84a", 0.3, G3, 2), 0, 0.2, 0, a, -0.8) for a in np.linspace(0, 5.6, 10)]
+    put("poppies", *ms)
+
+    ms = []                                                                           # foxgloves: tall, bells down the stem
+    for i, (x, z) in enumerate(((0, 0), (3.2, 1.4), (-2.6, 2.2))):
+        h = (25, 19, 21)[i]
+        ms.append(tm.tube([(x, 0, z), (x * 1.1, h, z * 1.1)], 0.32, ink("6aa84a"), 4, 0.12))
+        for k in range(13):
+            a, y = k * 2.39996, h * (0.38 + 0.58 * k / 12)
+            r = 0.95 - 0.045 * k
+            ms.append(mv(tm.tube([(0, 0, 0), (0, -0.3, r * 1.3), (0, -1.0, r * 2.3)], r * 0.35, ink("d85ab8" if (k + i) % 3 else "f09ad8"), 5, r * 0.78), x * 1.08, y, z * 1.08, ay=a))
+    ms += [up(leaf(8.5, 1.9, G1 if i % 2 else G2, 0.35, G3, 3), 0, 0.3, 0, i * 0.75, -0.7) for i in range(9)]
+    put("foxglove", *ms)
+
+    def bush(name, w, h, many, size, greens, core, blooms, seed, flat=1.0):
+        """leaves standing out all round a dark heart, flowers among them"""
+        g = np.random.default_rng(seed)
+        ms = [mv(ball(0, 0, 0, 1.0, core, 9), 0, h * 0.50, 0)]
+        ms[0] = (ms[0][0] * v(w * 0.82, 1, w * 0.82 * flat), ms[0][1], ms[0][2], ms[0][3])
+        ms[0][0][:, 1] = h * 0.48 + (ms[0][0][:, 1] - h * 0.50) * h * 0.44
+        for i in range(many + len(blooms)):
+            y = 1 - 1.72 * (i + 0.5) / (many + len(blooms)) if i < many else g.uniform(0.0, 0.9)
+            a = i * 2.39996 + g.uniform(-0.3, 0.3)
+            r = np.sqrt(max(0.0, 1 - y * y))
+            o = v(np.cos(a) * r * w * 0.84, h * 0.5 + y * h * 0.47, np.sin(a) * r * w * 0.84 * flat)
+            if i < many:
+                ms.append(mv(leaf(size * g.uniform(0.8, 1.25), size * 0.36, greens[i % len(greens)], 0.22, greens[0], 2), *o, ay=np.pi / 2 - a + g.uniform(-0.6, 0.6), ax=-0.9 * y + g.uniform(-0.5, 0.3)))
+            else:
+                c, R, k = blooms[i - many]
+                o = o * v(1.13, 1.06, 1.13)
+                if k == 0:                                                     # a hydrangea's ball of little flowers
+                    ms.append(ball(*o, R * 0.86, c, 8, 0.86))
+                    for j in range(16):
+                        yy = 1 - 1.6 * (j + 0.5) / 16
+                        b = j * 2.39996
+                        rr_ = np.sqrt(max(0, 1 - yy * yy))
+                        ms.append(disc(o[0] + np.cos(b) * rr_ * R, o[1] + yy * R * 0.9, o[2] + np.sin(b) * rr_ * R, R * 0.36, "ffffff" if j % 5 == 0 else c, 2, (np.sin(b) * rr_ * 1.3, -np.cos(b) * rr_ * 1.3)))
+                else:                                                          # a rose: petals in rings, cupped
+                    t = (np.sin(a) * r * 0.9, -np.cos(a) * r * 0.9)
+                    ms += [disc(*o, R, c, k, t, 0.35), mv(disc(0, 0, 0, R * 0.72, c, k, (0, 0), 0.75), *o, ax=t[0], az=t[1], ay=0.5), mv(disc(0, 0.2, 0, R * 0.42, c, 3, (0, 0), 1.3), *o, ax=t[0], az=t[1])]
+        put(name, *ms)
+    bush("rosebush_a", 8.0, 17, 150, 3.0, (G3, G1, "4a8f3f"), "24552c", [("e8283e/s", 1.9, 5)] * 9, 21)
+    bush("rosebush_b", 7.0, 14, 130, 2.8, (G3, G1, "4a8f3f"), "24552c", [("ffd0dc/s", 1.8, 5)] * 5 + [("fff3e4/s", 1.7, 5)] * 4, 22)
+    bush("hydrangea_a", 9.0, 15, 90, 4.6, (G1, G2, "4fa548"), "2b6232", [("6f8ff0", 2.7, 0)] * 7, 23)
+    bush("hydrangea_b", 8.0, 14, 80, 4.4, (G1, G2, "4fa548"), "2b6232", [("e680c4", 2.6, 0)] * 6, 24)
+    bush("boxwood", 17.0, 30, 230, 4.3, ("3c7a35", "4f9440", "62a84c", G3), "2a5a2a", [], 25, 0.62)
+    bush("shrub", 12.0, 21, 140, 5.2, ("5a9a3a", "7cba4c", "93cc5a"), "3a6a2c", [], 26)
+
+    ms = []                                                                           # rhubarb: leaves like umbrellas
+    for i in range(6):
+        a, h, r = i * 1.047 + 0.3 * (i % 2), 15 + 5 * (i % 3), 4.5 + 2.4 * (i % 3)
+        e = (np.cos(a) * r, h, np.sin(a) * r)
+        ms.append(tm.tube([(np.cos(a) * 0.7, 0, np.sin(a) * 0.7), (e[0] * 0.55, h * 0.6, e[2] * 0.55), e], 0.62, ink("c8405a/s"), 5, 0.38))
+        l = leaf(13.5, 6.4, G1 if i % 2 else G2, 0.30, G3, 6)
+        l[0][:, 1] += 0.55 * np.sin(l[0][:, 2] * 1.6) * np.abs(l[0][:, 0]) / 5
+        ms.append(mv(l, e[0] - np.cos(a) * 3.2, h - 0.6, e[2] - np.sin(a) * 3.2, ay=np.pi / 2 - a, ax=0.10))
+    put("rhubarb", *ms)
+
+    def blades(name, n, h, spread, cols, seed, plume=None):
+        g = np.random.default_rng(seed)
+        ms = []
+        for i, (x, z) in enumerate(scatter(g, n, spread)):
+            H = h * g.uniform(0.65, 1.1)
+            ms.append(up(leaf(H * 1.1, 0.42 + 0.015 * h, cols[i % len(cols)], 0.16, None, 3), x, 0, z, np.arctan2(x, z) + g.uniform(-0.7, 0.7), -g.uniform(0.95, 1.35)))
+            if plume and i % 4 == 0:
+                ms += [stem(x, z, H * 1.15, "b8b46a", 0.12, x * 0.5, z * 0.5), mv(ball(0, 0, 0, 0.62, plume, 6, 3.6), x * 1.5, H * 1.15 + 1.4, z * 1.5)]
+        put(name, *ms)
+    blades("tallgrass_a", 30, 21, 3.6, ("5fa03f", "7cb850", "4a8a36"), 31, "e6d49a")
+    blades("tallgrass_b", 22, 15, 3.0, ("8aa84a", "a8bc5c", "6c963c"), 32)
+
+    ms = []                                                                           # creeping thyme: a mat of tiny leaves and flowers
+    for i, (x, z) in enumerate(scatter(q, 46, 4.6)):
+        h = 0.35 + 0.8 * (1 - (x * x + z * z) / 24)
+        ms.append(up(leaf(1.5, 0.55, (G1, G2, G4, G3)[i % 4], 0.2, None, 2), x, max(h, 0.2), z, i * 2.4, -0.35))
+        if i % 3 == 0:
+            ms.append(disc(x, h + 0.65, z, 0.42, "c88af0" if i % 2 else "f4b6e6", 3))
+    put("thyme", *ms)
+    ms = [ball(np.cos(a) * r, 0.1, np.sin(a) * r, s, c, 8, 0.45) for a, r, s, c in ((0, 0, 2.6, "5a8f35"), (1.1, 2.4, 1.9, "6fa53f"), (2.9, 2.6, 2.1, "4f8430"), (4.6, 2.3, 1.7, "7fb14a"))]
+    put("moss", *ms)
+
+    g = np.random.default_rng(41)                                                     # ivy: one fence panel's worth, on z = 0, looking at -z
+    ms = []
+    for k in range(8):
+        x, pts = -28 + k * 8 + g.uniform(-2, 2), []
+        y = 0.0
+        while y < 40 + 30 * np.sin(k * 1.7) ** 2:
+            pts.append((np.clip(x, -32, 32), y, -0.4))
+            x += g.uniform(-2.6, 2.6)
+            y += g.uniform(4, 7)
+        ms.append(tm.tube(pts, 0.28, ink("6a5236"), 3, 0.12))
+        P = np.array(pts)
+        for i in range(int(len(pts) * 3.6)):
+            u = g.uniform(0, len(pts) - 1.01)
+            a = P[int(u)] + (P[int(u) + 1] - P[int(u)]) * (u % 1)
+            ms.append(mv(leaf(g.uniform(3.6, 5.6), 2.1, ("3c7f38", "4f9a44", "2f6a34", "6bb052")[i % 4], 0.12, None, 2), a[0] + g.uniform(-2.4, 2.4), a[1] + g.uniform(-1, 1), -0.7 - g.uniform(0, 0.8), ax=np.pi / 2 + g.uniform(-0.4, 0.5), az=g.uniform(-0.9, 0.9)))
+    put("ivy", *ms)
+
+
+GROUPS = {"small": small, "kitchen": kitchen, "living": living, "play": play, "bath": bath, "garden": garden, "plants": plants}
 
 
 def read_old():

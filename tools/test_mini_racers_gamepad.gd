@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Mini Racers with a gamepad (owner, 2026-12-28): right trigger = gas, left trigger = brake,
-## A = handbrake (drift), X / B / Y = item. Starts a real race in the game's own scene, fakes a controller and
+## A = handbrake (drift), X / B / Y = look back while held. Starts a real race in the game's own scene, fakes a controller and
 ## reads what reaches the kart (a first version only asked the Pad, and missed what the game did around it).
 ## Run it with APPDATA on an EMPTY folder, in a window (not headless), audio driver Dummy.
 
@@ -26,7 +26,7 @@ func _frames(n: int) -> void:
 	for i in n:
 		await process_frame
 
-## What the player's kart is told: g(as) b(rake) d(rift), and whether an item press came through.
+## What the player's kart is told: g(as) b(rake) d(rift).
 func _state() -> String:
 	var k = g.engine.kart(g.my_id)
 	return ("g" if k.in_gas else "") + ("b" if k.in_brake else "") + ("d" if k.in_drift else "")
@@ -70,18 +70,17 @@ func _run() -> void:
 	await check("A = handbrake (drift)", "d")
 	_btn(JOY_BUTTON_A, false)
 	for b in [JOY_BUTTON_X, JOY_BUTTON_B, JOY_BUTTON_Y]:
-		g.use_prev[0] = false
-		g.engine.kart(g.my_id).in_use = false
 		_btn(b, true)
 		await _frames(4)
-		var used: bool = g.use_prev[0]
-		if not used or _state() != "":
-			fails += 1
-			print("FAIL button ", b, " = item only: item ", used, ", also '", _state(), "'")
-		else:
-			print("ok   button ", b, " = item")
+		var back: bool = g.world.cams[0].back
+		var also := _state()
 		_btn(b, false)
-		await _frames(3)
+		await _frames(4)
+		if not back or also != "" or g.world.cams[0].back:
+			fails += 1
+			print("FAIL button ", b, " = look back while held: ", back, ", also '", also, "', after it ", g.world.cams[0].back)
+		else:
+			print("ok   button ", b, " = look back")
 	_axis(JOY_AXIS_LEFT_X, 1.0)
 	await _frames(4)
 	if g.engine.kart(g.my_id).in_steer < 0.9:
@@ -91,7 +90,7 @@ func _run() -> void:
 	_axis(JOY_AXIS_LEFT_X, 0.0)
 	await check("stick up does not drive with a gamepad", "")
 	_axis(JOY_AXIS_LEFT_Y, 0.0)
-	# An app whose Pad takes no button map (it turns A B X Y into gas, brake, drift, item by itself): the same
+	# An app whose Pad takes no button map (it turns A B X Y into gas, brake, drift, look back by itself): the same
 	# buttons all the same, because the game reads the gamepad too.
 	g._pad_maps = false
 	g.pad.joy_map = {}
@@ -107,9 +106,9 @@ func _run() -> void:
 	_btn(JOY_BUTTON_A, false)
 	_btn(JOY_BUTTON_B, true)
 	await check("old app: B does not brake", "")
-	if not g.use_prev[0]:
+	if not g.world.cams[0].back:
 		fails += 1
-		print("FAIL old app: B = item")
+		print("FAIL old app: B = look back")
 	_btn(JOY_BUTTON_B, false)
 	_btn(JOY_BUTTON_X, true)
 	await check("old app: X does not drift", "")

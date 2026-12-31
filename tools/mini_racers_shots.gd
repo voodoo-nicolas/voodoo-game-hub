@@ -70,6 +70,9 @@ func _run() -> void:
 		var n := int(e.track.n)
 		if args.has("time"):          # what a frame costs, driving half a lap
 			RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
+			if args.has("bare"):          # the same without the beds, to know what they cost
+				for m in w.find_children("*", "MultiMeshInstance3D", true, false):
+					m.visible = m.material_override != w.plant_mat
 			var g: Array = []
 			var c: Array = []
 			for f in 70:
@@ -85,6 +88,78 @@ func _run() -> void:
 			c.sort()
 			print("   gpu ms middle %.1f, slowest tenth %.1f | cpu ms %.1f | draws %d, tris %dk" % [g[g.size() / 2], g[g.size() * 9 / 10], c[c.size() / 2],
 				vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME), vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000])
+			continue
+		if args.has("spider"):          # close-ups: dropping, showing its fangs, darting
+			for b in e.beasts:
+				if str(b.kind) != "spider":
+					continue
+				var i := 0
+				for age in str(args.spider).split(",") if str(args.spider) != "1" else PackedStringArray(["0.3", "1.0", "1.0", "2.35"]):
+					i += 1
+					e.t = 20.0
+					b.go = 20.0 - float(age) + 0.4
+					_place(e, int(b.i) - 9)
+					w.snap_cameras()
+					for z in 20:
+						e.t = 19.6 + 0.4 * (z + 1) / 20.0
+						w.update(0.02)
+					var f := Vector3(b.dir.x, 0, b.dir.y)
+					var r := Vector3(-f.z, 0, f.x)
+					var at := Vector3(b.pos.x, float(b.y), b.pos.y)
+					var cam: Camera3D = w.cams[0].cam
+					if i > 1:          # (the first one as the driver sees it)
+						cam.global_position = at + [-f * 24.0 + r * 3.0 + Vector3(0, 6.0, 0), -f * 22.0 + r * 3.0 + Vector3(0, 6.5, 0), -f * 15.0 + r * 21.0 + Vector3(0, 9.0, 0)][mini(i, 4) - 2]
+						cam.look_at(at + Vector3(0, 5.0, 0))
+						cam.fov = 52.0
+					await _snap("%02d_%s_spider_%d" % [ti, id, i])
+				break
+			continue
+		if args.has("hunt"):          # the cat that gives chase: before GO, two moments of the gallop, the leap, the meal
+			var q: PackedStringArray = str(args.hunt).split(",") if str(args.hunt) != "1" else PackedStringArray(["start", "wait", "run0", "run1", "run2", "run3", "leap", "eat1", "eat2", "eat3", "sit", "back"])
+			for m in q:
+				e.t = 12.0 if m not in ["wait", "start"] else -2.8
+				if m not in ["wait", "start"]:
+					_place(e, int(n * float(args.get("at", "0.3"))))
+				var last = e._hindmost()
+				for k in e.karts:
+					k.out = false
+				var h = e.hunter
+				h.prey = last.id
+				h.f = 28.0
+				h.mode = m.left(-1) if m.left(-1) in ["run", "eat"] else {"back": "run", "start": "wait", "poster": "run", "meal": "eat"}.get(m, m)
+				h.u = {"leap": 0.25, "eat1": 0.3, "eat2": 0.62, "eat3": 1.2, "meal": 0.3}.get(m, 0.5)
+				if m not in ["wait", "start"]:
+					h.s = last.prog - (6.0 if h.mode in ["run", "sit"] else 1.7)
+				if m == "poster":
+					h.s = last.prog - 6.5
+				if m.begins_with("run"):
+					h.s = (floorf(h.s * float(e.track.step) / 23.0) + int(m.right(1)) / 4.0) * 23.0 / float(e.track.step)
+				last.out = h.mode in ["leap", "eat"]
+				w.cams[0].back = m == "back"
+				for z in 12:
+					w.update(0.05 if h.mode != "run" else 0.02)
+				w.snap_cameras()
+				if m in ["poster", "meal"]:          # for the menus: from low ahead, the car big and the cat over it
+					var i := posmod(int(last.prog) + (4 if m == "poster" else 3), n)
+					var f := Vector3(e.track.dir[i].x, 0, e.track.dir[i].y)
+					var r := Vector3(-f.z, 0, f.x)
+					var c: Vector3 = Tracks.at(e.track, int(last.prog), 0.0) if m == "poster" else w.critters.hunter.position
+					var cam: Camera3D = w.cams[0].cam
+					cam.global_position = c + f * (12.0 if m == "poster" else 25.0) + r * (2.6 if m == "poster" else 7.0) + Vector3(0, 1.9 if m == "poster" else 5.0, 0)
+					cam.look_at(c + Vector3(0, 6.4 if m == "poster" else 6.6, 0))
+					cam.fov = 66.0 if m == "poster" else 50.0
+					for k in e.karts:
+						if k.id != last.id:
+							w.karts[k.id].visible = false
+				elif m not in ["start", "back"]:
+					var i := posmod(int(h.s), n)
+					var f := Vector3(e.track.dir[i].x, 0, e.track.dir[i].y)
+					var r := Vector3(-f.z, 0, f.x)
+					var cam: Camera3D = w.cams[0].cam
+					cam.global_position = w.critters.hunter.position + (r * 27.0 + f * 9.0 if h.mode == "run" else f * (24.0 if h.mode != "wait" else 6.0) + r * (9.0 if h.mode != "wait" else 25.0)) + Vector3(0, 6.0, 0)
+					cam.look_at(w.critters.hunter.position + Vector3(0, 8.0, 0))
+					cam.fov = 60.0
+				await _snap("%02d_%s_hunt_%s" % [ti, id, m])
 			continue
 		if args.has("beasts"):
 			for b in e.beasts:
@@ -127,10 +202,11 @@ func _run() -> void:
 			continue
 		for f in str(args.get("at", "0.02,0.25,0.5,0.75")).split(","):
 			e.t = 8.0 + float(f) * 20.0
-			_place(e, int(float(f) * n))
+			var from := str(f).begins_with("f")          # f-30 = 30 samples before the finish of a one-way course
+			_place(e, int(e.track.finish) + int(str(f).substr(1)) if from else int(float(f) * n))
 			w.snap_cameras()
 			w.update(0.016)
-			await _snap("%02d_%s_%03d" % [ti, id, int(float(f) * 1000)])
+			await _snap("%02d_%s_%s" % [ti, id, str(f) if from else "%03d" % int(float(f) * 1000)])
 	quit()
 
 ## Everybody in a loose bunch round sample i.
@@ -145,6 +221,8 @@ func _place(e, i: int) -> void:
 		k.pos = Vector2(p.x, p.z)
 		k.y = p.y
 		k.idx = j
+		k.prog = float(j)
+		k.along = 0.0
 		k.d = d
 		k.a = (e.track.dir[j] as Vector2).angle()
 		k.f = 25.0

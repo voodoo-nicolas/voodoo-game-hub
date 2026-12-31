@@ -1,34 +1,17 @@
 extends RefCounted
 
 ## Mini Racers: the race, as pure logic (no Nodes; tools/test_mini_racers.gd races it headless). Grown out of Road Rage's
-## engine: driving, drifting, items, places and the online part are the same; new here: ramps, holes, cliffs and real
+## engine: driving, drifting, places and the online part are the same; new here: ramps, holes, cliffs and real
 ## flight (_lie), a road you can fall off only where it is raised, and the animals (mini_racers_beasts.gd).
 ## Cars live on the course's x-z plane; their height is their own (y, vy). Each step: inputs (people or the computer
-## drivers) -> driving (grip, drifting, boosts) -> the ground -> the road (shoulder, bumpers, falls, pads, boxes, sticky
-## patches) -> cars, animals and items meeting -> places.
+## drivers) -> driving (grip, drifting, boosts) -> the ground -> the road (shoulder, bumpers, falls, pads, sticky
+## patches) -> cars and animals meeting -> the cat that gives chase (Knockout, Cat Chase) -> places.
+## It is a race and not a battle (owner 2026-12-31): there is nothing to pick up, throw or drop; only the house itself
+## (animals, rolling things, holes) gets in your way.
 ## Things the screen should show or play go into `events` as [name, car id, extra]; the game empties the list every frame.
 
 const Tracks = preload("res://scripts/games/mini_racers/mini_racers_tracks.gd")
 const Beasts = preload("res://scripts/games/mini_racers/mini_racers_beasts.gd")
-
-# ---- items (index = id) ----
-const NITRO := 0      # Fizz: a soda bottle that shoots you forward
-const TRIPLE := 1
-const SEEKER := 2     # Wind-Up Mouse: runs down the road after the car in front
-const BOUNCER := 3    # Marble: straight on, bounces off the bumpers
-const SLICK := 4      # Butter: stays on the road
-const SHIELD := 5     # Bubble
-const SKYFALL := 6    # Fly Swatter: comes down on the leader
-const ITEM_NAMES := ["Fizz", "Triple Fizz", "Wind-Up Mouse", "Marble", "Butter", "Bubble", "Fly Swatter"]
-## Which items a box gives, by where you are in the race: the leader gets small defensive
-## things, the back of the field gets the strong ones. Rows: leader, front, middle, back, last.
-const ITEM_ODDS := [
-	{SLICK: 45, BOUNCER: 25, SHIELD: 25, NITRO: 5},
-	{BOUNCER: 25, SLICK: 25, SHIELD: 15, NITRO: 20, SEEKER: 15},
-	{SEEKER: 27, NITRO: 23, TRIPLE: 15, BOUNCER: 15, SHIELD: 10, SKYFALL: 10},
-	{TRIPLE: 32, SEEKER: 26, SKYFALL: 18, NITRO: 16, SHIELD: 8},
-	{TRIPLE: 45, SKYFALL: 25, SEEKER: 30},
-]
 
 # ---- driving ----
 const SPEEDS := [25.0, 29.0, 33.0]      # top speed (m/s) by class: Easy, Normal, Hard
@@ -43,13 +26,25 @@ const DRIFT_GRIP := 4.0
 const DRIFT_LEVELS := [1.0, 2.2, 3.6]    # seconds of charge for a blue / orange / purple mini-turbo
 const TURBO_TIME := [0.6, 1.1, 1.8]
 const KART_R := 1.25
-const SKY_R := 4.0                        # metres round a Skyfall that are hit (was 7: wider than half the road; owner 2026-12-26)
 const COUNT_FROM := -3.6                 # seconds before GO the race clock starts at
 const GP_POINTS := [10, 7, 5, 3, 2, 1]
 const NAMES := ["Pip", "Dot", "Moss", "Juno", "Tuck", "Fern"]
 const GRAV := 24.0
 const LOW := 2.6                         # units off the ground from which nothing on the floor touches a car
 const NET_LAG := 0.08                    # online: seconds a message is assumed to take
+
+# ---- the cat that gives chase ----
+const CAT_START := 22.0                  # units behind the last car when the lights go out
+const CAT_WAIT := 1.8                    # seconds it crouches after GO
+const CAT_PACE := [0.93, 1.04, 1.12]     # its running speed by class, as a share of a top speed (the rivals average 1.1 with their boosts)
+const CAT_HURRY := 0.05                  # and how much quicker it gets on the way to the finish
+const CAT_FAR := 42.0                    # Cat Chase: farther behind than this it sprints
+const CAT_NEAR := 19.0                   # Knockout: it stays this close behind the last car until the next checkpoint
+const CAT_STRIDE := 23.0                 # units in one bound of its gallop (the picture and the thumps keep to it)
+const CAT_BITE := 9.0                    # units from its front paws to a car it has caught
+const CAT_LEAP := 0.42                   # seconds in the air
+const CAT_MEAL := 2.1                    # and how long it chews
+const CAT_SHOW := 2.3                    # the race is over: seconds left to see who was eaten
 
 class Kart:
 	var id := 0
@@ -73,7 +68,6 @@ class Kart:
 	var in_gas := false
 	var in_brake := false
 	var in_drift := false
-	var in_use := false
 	var gas_since := 999.0  # race clock when the throttle went down
 	var rev := 0.12         # the needle: 0 idle, REV_YELLOW..REV_RED the good stretch, 1 the limiter
 	var cooked := false     # went into the red before GO: the engine coughs at the start
@@ -92,26 +86,21 @@ class Kart:
 	var flip_t := 0.0
 	var fall_t := 0.0
 	var safe_t := 0.0
-	var shield_t := 0.0
 	var vy := 0.0           # climbing (+) or dropping
 	var air := 0.0          # seconds off the ground so far (0 = on it)
 	var beast_t := 0.0      # an animal just touched it: not again at once
 	var offroad := false
 	var mud := false
 	var wrong_t := 0.0
-	var item := -1
-	var item_n := 0
-	var roul := 0.0
 	# computer driver
 	var lane := 0.0
 	var lane_t := 0.0
-	var use_t := 0.0
 	var skill := 1.0
 	var wait := false      # something too big to go round is on the road ahead
 	# online: a kart another phone drives (see "online" below)
 	var remote := false
 	var gone := false       # its phone stopped sending
-	var out := false       # Knockout: last at a checkpoint
+	var out := false       # eaten by the cat: last at a checkpoint (Knockout), or caught (Cat Chase)
 	var w := 0.0            # turn rate now (rad/s), sent along so others can predict the bend
 	var n_pos := Vector2.ZERO
 	var n_vel := Vector2.ZERO
@@ -126,10 +115,24 @@ class Kart:
 				lv = i + 1
 		return lv
 
+## The cat that runs behind the field. Where it is: `s` samples from the start line, `d` units right of the middle.
+class Hunter:
+	var on := false
+	var s := 0.0
+	var d := 0.0
+	var f := 0.0            # units/s along the road
+	var mode := "wait"      # wait (crouched behind the grid), run, leap, eat, sit (nobody left to chase)
+	var u := 0.0            # seconds in this mode
+	var prey := -1          # who it leaps at, or has just eaten
+	var s0 := 0.0           # where the leap began
+	var d0 := 0.0
+	var gap := 99.0         # units to the last car still running (read by the screen)
+	var after := -1         # that car
+
 var track: Dictionary = {}
 var karts: Array = []
-var objs: Array = []       # things on the track: {id, kind, pos, y, ...}
-var boxes: Array = []      # item boxes: {i, d, pos (Vector3), t (seconds until back)}
+var hunter := Hunter.new()
+var cat_k := 1.0           # how fast the cat runs (opts "cat"; tests)
 var events: Array = []
 var t := COUNT_FROM        # race clock; 0 = GO
 var laps := 3
@@ -138,16 +141,16 @@ var time_trial := false
 var done := false
 var finish_count := 0
 var rng := RandomNumberGenerator.new()
-var _next_obj := 1
 var _near := PackedByteArray()   # per sample: what is close (see _drive)
 var _tick := 0
 var net := false           # an online race: some karts are `remote`
 var net_out: Array = []    # [event, payload] for the other phones; the game sends and empties it
-## "race", "ko" (Knockout: at each checkpoint the last kart is out) or "coins" (Coin Rush: alone, grab coins until
-## the clock runs out).
+## "race", "ko" (Knockout: at each checkpoint the cat eats the last car), "cat" (Cat Chase: one way from the start to the
+## mouse hole, and the cat eats whoever it catches) or "coins" (Coin Rush: alone, grab coins until the clock runs out).
 var rule := "race"
 var beasts: Array = []     # the animals and rolling things (Beasts.setup)
 var ko_next := 0           # Knockout: checkpoints done
+var show_t := 0.0          # somebody has just been eaten: the race does not end before you have seen it
 var coins: Array = []      # Coin Rush: {pos (Vector3), i (sample), v (worth), got}
 var coins_got := 0
 var time_left := 0.0       # Coin Rush
@@ -164,7 +167,7 @@ var _own_finish := -1.0    # race clock when the kart driven on this phone cross
 # ---------- setup ----------
 
 ## opts: "mirror", "rule", "top" (units/s) and "skill" (a campaign cup sets its own), "tame" (no animals: tests).
-## humans: how many karts people drive (0 = a demo race, 1, 2). solo = Time Trial (no rivals, no boxes).
+## humans: how many karts people drive (0 = a demo race, 1, 2). solo = Time Trial (no rivals).
 func setup(track_index: int, humans: int, p_speed_class: int, solo: bool = false, karts_n: int = 6, seed_: int = -1, opts: Dictionary = {}) -> void:
 	if seed_ >= 0:
 		rng.seed = seed_
@@ -175,8 +178,15 @@ func setup(track_index: int, humans: int, p_speed_class: int, solo: bool = false
 	speed_class = clampi(p_speed_class, 0, 2)
 	time_trial = solo
 	rule = str(opts.get("rule", "race"))
-	beasts = [] if bool(opts.get("tame", false)) else Beasts.setup(track, Tracks.TRACKS[track_index].beasts)
+	if bool(track.open):
+		rule = "cat"        # a one-way course is always a Cat Chase
+		laps = 1
+	elif rule == "cat":
+		rule = "race"
+	# with a cat behind the field no second one sits beside the road
+	beasts = [] if bool(opts.get("tame", false)) else Beasts.setup(track, Tracks.TRACKS[track_index].beasts.filter(func(q): return not hunted() or str(q[0]) != "cat"))
 	ko_next = 0
+	show_t = 0.0
 	coins.clear()
 	_coin_at.clear()
 	coins_got = 0
@@ -193,10 +203,7 @@ func setup(track_index: int, humans: int, p_speed_class: int, solo: bool = false
 	ko_log.clear()
 	ko_judge = true
 	_own_finish = -1.0
-	_next_obj = 1
-	objs.clear()
 	karts.clear()
-	boxes.clear()
 	_near = PackedByteArray()
 	_near.resize(track.n)
 	for z in track.mud:
@@ -205,12 +212,6 @@ func setup(track_index: int, humans: int, p_speed_class: int, solo: bool = false
 		_mark(int(z.i), 5, 1)
 	for b in track.boosts:
 		_mark(int(b.i) + 1, 3, 2)
-	if not solo:
-		for b in track.boxes:
-			_mark(int(b.i), 3, 4)
-	if not solo:
-		for b in track.boxes:
-			boxes.append({"i": b.i, "d": b.d, "pos": Tracks.at(track, b.i, b.d), "t": 0.0})
 	var n := 1 if solo else karts_n
 	# people start at the back of the grid (the fun is in the overtaking)
 	for i in n:
@@ -234,10 +235,19 @@ func setup(track_index: int, humans: int, p_speed_class: int, solo: bool = false
 		karts.append(k)
 	if rule == "coins":
 		_lay_coins()
-	if solo:
-		karts[0].item = TRIPLE
-		karts[0].item_n = 3
+	hunter = Hunter.new()
+	hunter.on = hunted()
+	cat_k = float(opts.get("cat", 1.0))
+	hunter.s = -(4.0 + (n - 1) * 2.5) - CAT_START / float(track.step)
 	_rank()
+
+## Does the cat run behind the field?
+func hunted() -> bool:
+	return rule in ["ko", "cat"]
+
+## The whole race in samples: so many laps, or from the start to the mouse hole.
+func race_len() -> float:
+	return float(track.finish) if bool(track.open) else float(laps * int(track.n))
 
 ## Coin Rush: the time a careful lap takes, and a little more.
 func coin_secs(top: float) -> float:
@@ -297,29 +307,32 @@ func step(dt: float) -> void:
 	_beasts_meet()
 	_karts_meet()
 	_drafts(dt)
-	_step_objs(dt)
-	for b in boxes:
-		if b.t > 0.0:
-			b.t -= dt
 	_tick += 1
 	if _tick % 4 == 0:
 		_rank()
+	show_t = maxf(0.0, show_t - dt)
 	if rule == "ko" and not done:
 		_knockout()
-	if not done and net:
+	if hunter.on:
+		_hunt(dt)
+	if done or show_t > 0.0:
+		return
+	if rule == "ko" and ko_alive() < 2:
+		_end_race()
+	elif net:
 		# online: over when every person still here is in, or 25 s after this phone's own kart
 		var all_in := true
 		for k in karts:
-			if k.human and not k.finished and not k.gone:
+			if k.human and not k.finished and not k.gone and not (k.out and rule == "cat"):
 				all_in = false
 		if all_in or (_own_finish >= 0.0 and t > _own_finish + 25.0):
 			_end_race()
-	elif not done:
+	else:
 		var all_in := true
 		for k in karts:
 			if k.human and not k.finished and not k.out:
 				all_in = false
-		if finish_count == karts.size() or (all_in and _humans() > 0):
+		if finish_count + karts.size() - ko_alive() >= karts.size() or (all_in and _humans() > 0):
 			_end_race()
 
 func _humans() -> int:
@@ -390,6 +403,8 @@ var check_first := {}
 ## Where the i-th checkpoint of the race stands, in samples from the start.
 func _check_goal(i: int) -> float:
 	var per: int = track.checks.size() + 1
+	if bool(track.open) and i % per == per - 1:
+		return float(track.finish)
 	return float(i / per * int(track.n) + (check_at(i % per) if i % per < per - 1 else int(track.n)))
 
 func _checkpoints(k: Kart) -> void:
@@ -418,13 +433,8 @@ func _drive(k: Kart, dt: float) -> void:
 	k.spin_t = maxf(0.0, k.spin_t - dt)
 	k.flip_t = maxf(0.0, k.flip_t - dt)
 	k.safe_t = maxf(0.0, k.safe_t - dt)
-	k.shield_t = maxf(0.0, k.shield_t - dt)
 	k.beast_t = maxf(0.0, k.beast_t - dt)
 	k.boost_t = maxf(0.0, k.boost_t - dt)
-	if k.roul > 0.0:
-		k.roul -= dt
-		if k.roul <= 0.0:
-			_give_item(k)
 	if k.fall_t > 0.0:
 		k.fall_t -= dt
 		if k.fall_t <= 0.0:
@@ -529,7 +539,7 @@ func _drive(k: Kart, dt: float) -> void:
 	k.prog += move
 	k.along = along
 	var half: float = track.half
-	var near: int = _near[best]      # bit 1 = a sticky patch close, 2 = a pad, 4 = a box row
+	var near: int = _near[best]      # bit 1 = a sticky patch close, 2 = a pad
 	var down := k.air < 0.12         # on its wheels
 	if not _lie(k, best + clampf(along, -1.0, 1.0), k.vel.dot(sdir), dt):
 		return
@@ -546,7 +556,7 @@ func _drive(k: Kart, dt: float) -> void:
 				_wall(k, sp, sdir, sright, room, rel, maxv, dt)
 			elif absf(k.d) > room - 0.8 and fwd.dot(sright) * signf(k.d) > 0.3:
 				_along(k, sdir, sright, dt)      # it bounced off a hand's breadth: still facing the bumpers, keep turning
-	# pads, mud, boxes
+	# pads, sticky patches
 	k.mud = false
 	if near & 1 and down:
 		for z in track.mud:
@@ -559,20 +569,6 @@ func _drive(k: Kart, dt: float) -> void:
 				if k.boost_t < 0.5:
 					events.append(["pad", k.id, 0])
 				_boost(k, 0.9, 0.35)
-	if near & 4:
-		for b in boxes:
-			if b.t <= 0.0:
-				var bp: Vector3 = b.pos
-				if Vector2(bp.x, bp.z).distance_to(k.pos) < 2.1 and absf(bp.y - k.y) < 3.0:
-					b.t = 2.5
-					events.append(["box", k.id, boxes.find(b)])
-					if k.item < 0 and k.roul <= 0.0:
-						k.roul = 1.5 if k.human else 1.0
-	# using what you hold
-	if k.in_use:
-		k.in_use = false
-		if k.item >= 0 and control:
-			_use_item(k)
 	# wrong way
 	if fwd.dot(road_dir(k)) < -0.3 and absf(k.f) > 3.0:
 		k.wrong_t += dt
@@ -659,7 +655,7 @@ func ahead_of(k: Kart, ahead: float, d: float) -> Vector3:
 
 ## Samples from the start line to checkpoint i (0..): karts - 1 of them share the race evenly, the last is the finish.
 func ko_at(i: int) -> float:
-	return float(laps * int(track.n)) * (i + 1) / maxi(karts.size() - 1, 1)
+	return race_len() * (i + 1) / maxi(karts.size() - 1, 1)
 
 func ko_alive() -> int:
 	var c := 0
@@ -675,7 +671,7 @@ var ko_log: Array = []       # [kart, race clock] in the order they went out
 
 func net_ko(list: Array) -> void:
 	for i in range(ko_log.size(), list.size()):
-		if list[i] is Array and list[i].size() >= 2 and int(list[i][0]) >= 0 and int(list[i][0]) < karts.size() and not karts[int(list[i][0])].out and ko_alive() >= 2:
+		if list[i] is Array and list[i].size() >= 2 and int(list[i][0]) >= 0 and int(list[i][0]) < karts.size() and not karts[int(list[i][0])].out and ko_alive() >= (2 if rule == "ko" else 1):
 			_put_out(karts[int(list[i][0])], float(list[i][1]))
 
 func _knockout() -> void:
@@ -703,16 +699,97 @@ func _put_out(last: Kart, at: float) -> void:
 	last.out = true
 	last.finish_time = snappedf(at, 0.001)
 	last.fall_t = 999.0     # nothing on the track sees it any more
+	last.boost_t = 0.0
+	last.drift = 0
+	show_t = CAT_SHOW
+	hunter.mode = "leap"
+	hunter.u = 0.0
+	hunter.prey = last.id
+	hunter.s0 = hunter.s
+	hunter.d0 = hunter.d
 	events.append(["knocked", last.id, alive])
 	_rank()
-	if alive == 2:
+	if alive == 2 and rule == "ko":
 		for k in karts:
 			if not k.out and not k.finished:
 				k.finished = true
 				k.finish_time = snappedf(at, 0.001)
 				finish_count += 1
 				events.append(["finish", k.id, 1])
-		_end_race()
+
+# ---------- the cat ----------
+
+## The last car still running: the one the cat is after.
+func _hindmost() -> Kart:
+	var last: Kart = null
+	for k in karts:
+		if not k.out and not k.finished and (last == null or k.prog + k.along < last.prog + last.along):
+			last = k
+	return last
+
+## One step of the cat. In a Cat Chase it runs at its own pace, a little below what a clean lap makes: a mistake lets it
+## come closer, a good line shakes it off, and it never falls so far back that you could forget it. In a Knockout it keeps
+## just behind the last car and leaps when that one is last at a checkpoint (_knockout). Nobody is caught in the blink
+## after a hit or a fall. Online one phone judges (ko_judge); on the others the cat stops short of the car.
+func _hunt(dt: float) -> void:
+	var h := hunter
+	var step_: float = track.step
+	h.u += dt
+	var last := _hindmost()
+	h.after = last.id if last != null else -1
+	h.gap = (last.prog + last.along - h.s) * step_ if last != null else 99.0
+	match h.mode:
+		"wait":
+			if t > CAT_WAIT:
+				_cat_does("run")
+				events.append(["cat_go", -1, 0])
+		"leap":
+			var p: Kart = karts[h.prey]
+			p.pos += p.vel * dt            # it rolls on for the moment it has left
+			p.vel *= exp(-3.0 * dt)
+			var u := clampf(h.u / CAT_LEAP, 0.0, 1.0)
+			h.s = lerpf(h.s0, p.prog + p.along - 4.5 / step_, u)      # (the car ends up between its paws)
+			h.d = lerpf(h.d0, p.d, u)
+			if u >= 1.0:
+				_cat_does("eat")
+				events.append(["gulp", h.prey, 0])
+		"eat":
+			h.f = 0.0
+			if h.u > CAT_MEAL:
+				_cat_does("run")
+		"run":
+			if last == null:
+				_cat_does("sit")
+				return
+			var top := last.top
+			var want := top * cat_k * (float(CAT_PACE[speed_class]) + CAT_HURRY * clampf(h.s / race_len(), 0.0, 1.0))
+			if rule == "ko":
+				want = maxf(last.f, 6.0) + (h.gap - CAT_NEAR) * 1.2
+			elif h.gap > CAT_FAR:
+				want = maxf(want, last.f + (h.gap - CAT_FAR) * 0.9 + 2.0)
+			h.f = move_toward(h.f, clampf(want, 0.0, top * 1.7), 30.0 * dt)
+			var held: bool = rule == "ko" or not ko_judge or last.safe_t > 0.0 or last.fall_t > 0.0
+			var to := h.s + h.f * dt / step_
+			var close := last.prog + last.along - (CAT_BITE + 3.5) / step_
+			if held and to > close:
+				to = maxf(h.s, close)
+				h.f = minf(h.f, maxf(last.f, 0.0))
+			if bool(track.open):          # it does not fit through the mouse hole
+				to = minf(to, float(track.finish) - 6.5)
+				if to <= h.s:
+					h.f = 0.0
+					if h.gap > 24.0:
+						_cat_does("sit")
+			h.s = maxf(h.s, to)
+			h.d = lerpf(h.d, clampf(last.d, -4.0, 4.0) * 0.8, 1.0 - exp(-2.2 * dt))
+			if not held and (last.prog + last.along - h.s) * step_ < CAT_BITE:
+				_put_out(last, t)
+		"sit":
+			h.f = 0.0
+
+func _cat_does(mode: String) -> void:
+	hunter.mode = mode
+	hunter.u = 0.0
 
 # ---------- Coin Rush ----------
 
@@ -796,6 +873,8 @@ func _along(k: Kart, sdir: Vector2, sright: Vector2, dt: float) -> void:
 
 ## Laps finished so far (0 on the first lap).
 func lap_of(k: Kart) -> int:
+	if bool(track.open):
+		return -1 if k.prog < 0.0 else (1 if k.prog >= float(track.finish) else 0)
 	return int(floor(k.prog / float(track.n))) if k.prog >= 0.0 else -1
 
 func _respawn(k: Kart) -> void:
@@ -936,18 +1015,11 @@ func _drafts(dt: float) -> void:
 		else:
 			k.draft_t = maxf(0.0, k.draft_t - dt * 2.0)
 
-## Something hits a kart. Returns true when it took effect (a bubble or the blink after a hit stops it).
+## Something hits a kart. Returns true when it took effect (the blink after a hit or a fall stops it).
 func hit(k: Kart, kind: String, by: int) -> bool:
 	if k.remote:
 		return false   # its own phone decides (and tells us: net_hit)
 	if k.safe_t > 0.0 or k.fall_t > 0.0:
-		return false
-	if k.shield_t > 0.0:
-		k.shield_t = 0.0
-		k.safe_t = 0.6
-		events.append(["shield_pop", k.id, by])
-		if net:
-			net_out.append(["hit", {"k": k.id, "kind": "shield_pop", "by": by}])
 		return false
 	if kind == "flip":
 		k.flip_t = 1.3
@@ -963,194 +1035,20 @@ func hit(k: Kart, kind: String, by: int) -> bool:
 		net_out.append(["hit", {"k": k.id, "kind": kind, "by": by}])
 	return true
 
-# ---------- items ----------
-
-func _row_for(k: Kart) -> int:
-	var n := karts.size()
-	if n <= 1 or k.place == 1:
-		return 0
-	if k.place == n:
-		return 4
-	var r := float(k.place - 1) / float(n - 1)
-	return 1 if r <= 0.34 else (2 if r <= 0.67 else 3)
-
-## The box's pick for a kart in this place (public: the test checks the odds).
-func roll_item(k: Kart) -> int:
-	var odds: Dictionary = ITEM_ODDS[_row_for(k)]
-	var total := 0
-	for key in odds:
-		total += int(odds[key])
-	var pick := rng.randi_range(1, total)
-	for key in odds:
-		pick -= int(odds[key])
-		if pick <= 0:
-			return int(key)
-	return NITRO
-
-func _give_item(k: Kart) -> void:
-	k.item = roll_item(k)
-	k.item_n = 3 if k.item == TRIPLE else 1
-	k.use_t = rng.randf_range(0.8, 3.5)
-	events.append(["item", k.id, k.item])
-
-## id >= 0: a thing another phone made (it keeps that phone's number for it).
-func _spawn(kind: int, k: Kart, at: Vector2, id: int = -1) -> Dictionary:
-	var o := {"id": id if id >= 0 else _next_obj, "kind": kind, "pos": at, "y": k.y, "owner": k.id, "t": 0.0, "idx": k.idx, "vel": Vector2.ZERO, "target": -1, "dead": false}
-	if id < 0:
-		_next_obj += 1
-	objs.append(o)
-	return o
-
-func _use_item(k: Kart) -> void:
-	var it := k.item
-	k.item_n -= 1
-	if k.item_n <= 0:
-		k.item = -1
-	var fwd := Vector2(cos(k.a), sin(k.a))
-	events.append(["use", k.id, it])
-	var made := {}
-	match it:
-		NITRO, TRIPLE:
-			_boost(k, 1.6, 0.35)
-		SHIELD:
-			k.shield_t = 10.0
-		SLICK:
-			made = _spawn(it, k, k.pos - fwd * 3.0)
-		BOUNCER:
-			made = _spawn(it, k, k.pos + fwd * 2.6)
-			made.vel = fwd * 46.0
-			made["bounces"] = 0
-		SEEKER:
-			made = _spawn(it, k, k.pos + fwd * 2.6)
-			made["pf"] = float(k.idx) + 1.5
-			made["d"] = k.d
-			for c in karts:
-				if c.place == k.place - 1:
-					made.target = c.id
-		SKYFALL:
-			made = _spawn(it, k, k.pos)
-			for c in karts:
-				if c.place == 1:
-					made.target = c.id
-	if net:
-		var at: Vector2 = made.pos if not made.is_empty() else k.pos
-		net_out.append(["use", {"k": k.id, "it": it, "id": int(made.id) if not made.is_empty() else -1,
-			"x": snappedf(at.x, 0.01), "z": snappedf(at.y, 0.01), "a": snappedf(k.a, 0.001),
-			"tg": int(made.target) if not made.is_empty() else -1}])
-
-func _step_objs(dt: float) -> void:
-	var n: int = track.n
-	for o in objs:
-		o.t += dt
-		match int(o.kind):
-			SLICK:
-				if o.t > 90.0:
-					o.dead = true
-				for k in karts:
-					if not k.remote and (k.id != o.owner or o.t > 0.6) and absf(k.y - float(o.y)) < 2.5 and k.pos.distance_to(o.pos) < 1.9 and k.fall_t <= 0.0:
-						o.dead = true
-						_net_gone(o)
-						hit(k, "spin", o.owner)
-						break
-			BOUNCER:
-				o.pos += o.vel * dt
-				var best := int(o.idx)
-				var best_d := INF
-				for j in range(-4, 8):
-					var i := posmod(int(o.idx) + j, n)
-					var p: Vector3 = track.pos[i]
-					var dd := Vector2(p.x, p.z).distance_squared_to(o.pos)
-					if dd < best_d:
-						best_d = dd
-						best = i
-				o.idx = best
-				var sp: Vector3 = track.pos[best]
-				var sr: Vector2 = track.right[best]
-				var d := ((o.pos as Vector2) - Vector2(sp.x, sp.z)).dot(sr)
-				o.y = sp.y
-				var edge: float = float(track.lims[best]) if track.fall[best] == 0 else float(track.half)
-				if absf(d) > edge:
-					if track.fall[best] == 1:
-						o.dead = true
-					else:
-						var out: float = (o.vel as Vector2).dot(sr) * signf(d)
-						if out > 0.0:
-							o.vel -= sr * (signf(d) * out * 2.0)
-							o.bounces += 1
-							events.append(["bounce", -1, o.id])
-				if o.t > 7.0 or int(o.bounces) > 5:
-					o.dead = true
-				_obj_hits(o, 2.0, "flip", 0.35)
-			SEEKER:
-				var tk: Kart = karts[o.target] if int(o.target) >= 0 else null
-				if tk != null and (tk.finished or tk.fall_t > 0.0):
-					tk = null
-				if tk != null and (tk.pos.distance_to(o.pos) < 14.0 and absf(tk.y - float(o.y)) < 3.0):
-					o.pos = (o.pos as Vector2).move_toward(tk.pos, 52.0 * dt)
-					o.y = tk.y
-				else:
-					o.pf = float(o.pf) + 52.0 * dt / float(track.step)
-					if tk != null:
-						o.d = move_toward(float(o.d), tk.d, 9.0 * dt)
-					var p := Tracks.at(track, float(o.pf), clampf(float(o.d), -float(track.half), float(track.half)))
-					o.pos = Vector2(p.x, p.z)
-					o.y = p.y
-				if o.t > 7.0:
-					o.dead = true
-				_obj_hits(o, 2.2, "flip", 0.5)
-			SKYFALL:
-				var tk: Kart = karts[o.target] if int(o.target) >= 0 else null
-				if tk == null or tk.id == o.owner:
-					o.dead = true
-					continue
-				if o.t < 2.4:
-					o.pos = tk.pos
-					o.y = tk.y
-				else:
-					o.dead = true
-					events.append(["blast", -1, [o.pos, o.y]])
-					for k in karts:
-						if not k.remote and k.id != o.owner and k.pos.distance_to(o.pos) < SKY_R and absf(k.y - float(o.y)) < 4.0:
-							hit(k, "flip", o.owner)
-	var keep: Array = []
-	for o in objs:
-		if o.dead:
-			events.append(["gone", -1, o.id])
-		else:
-			keep.append(o)
-	objs = keep
-
-func _obj_hits(o: Dictionary, radius: float, kind: String, owner_safe: float) -> void:
-	if o.dead:
-		return
-	for k in karts:
-		if k.remote or (k.id == o.owner and o.t < owner_safe + (99.0 if int(o.kind) == SEEKER else 0.0)):
-			continue
-		if k.fall_t <= 0.0 and absf(k.y - float(o.y)) < 2.5 and k.pos.distance_to(o.pos) < radius:
-			o.dead = true
-			_net_gone(o)
-			hit(k, kind, o.owner)
-			return
-
 # ---------- online ----------
 # Each phone drives its own kart for real and tells the others where it is a few times a second
 # (net_pack -> net_apply); in between they predict it from its speed and turn rate. The host's
-# phone also drives the computer karts. Things thrown or dropped are made on every phone
-# (net_use); whether one hits a kart is decided on that kart's own phone, which tells the rest
-# (net_hit, net_gone). The game script carries the messages.
+# phone also drives the computer karts. Whether an animal hits a kart is decided on that kart's own phone, which tells
+# the rest (net_hit); who the cat eats, on the judge's (ko_judge). The game script carries the messages.
 
 ## Call after setup(): `owned` = ids of the karts this phone drives; the rest become `remote`.
 func net_setup(owned: Array) -> void:
 	net = true
 	ko_judge = 0 in owned
-	var low := 99
 	for k in karts:
 		k.remote = not (k.id in owned)
 		k.n_pos = k.pos
 		k.n_a = k.a
-		if not k.remote:
-			low = mini(low, k.id)
-	_next_obj = (low + 1) * 100000 + 1
 
 ## The host's phone is gone in mid-race: this phone (the first person still there) drives the computer's karts on
 ## from where they are. release() hands them back when the host returns.
@@ -1178,7 +1076,7 @@ func release(first: int) -> void:
 const _KEPT := ["t", "finish_count", "ko_next", "coins_got", "time_left"]
 
 func snapshot() -> Dictionary:
-	var out := {"karts": [], "boxes": [], "got": [], "ko": ko_log.duplicate(true), "firsts": [], "shape": Tracks.VERSION}
+	var out := {"karts": [], "cat": [hunter.s, hunter.d, hunter.f, hunter.mode, hunter.u, hunter.prey], "got": [], "ko": ko_log.duplicate(true), "firsts": [], "shape": Tracks.VERSION}
 	for c in check_first:
 		out.firsts.append([c, check_first[c]])
 	for key in _KEPT:
@@ -1190,8 +1088,6 @@ func snapshot() -> Dictionary:
 				var v = k.get(p.name)
 				d[p.name] = [v.x, v.y] if v is Vector2 else v
 		out.karts.append(d)
-	for b in boxes:
-		out.boxes.append(b.t)
 	for i in coins.size():
 		if coins[i].got:
 			out.got.append(i)
@@ -1201,7 +1097,7 @@ func snapshot() -> Dictionary:
 func restore(d: Dictionary) -> bool:
 	if int(d.get("shape", 1)) != Tracks.VERSION:     # half a race on a lap of another length: it starts again
 		return false
-	if not d.get("karts") is Array or (d.karts as Array).size() != karts.size() or not d.get("boxes") is Array or (d.boxes as Array).size() != boxes.size():
+	if not d.get("karts") is Array or (d.karts as Array).size() != karts.size():
 		return false
 	for key in _KEPT:
 		if not d.has(key):
@@ -1228,17 +1124,21 @@ func restore(d: Dictionary) -> bool:
 			while k.check < laps * (track.checks.size() + 1) and k.prog >= _check_goal(k.check):
 				k.check += 1
 	ko_log = (d.get("ko", []) as Array).duplicate(true)
-	for i in boxes.size():
-		boxes[i].t = float(d.boxes[i])
+	var c: Array = d.get("cat", [])
+	if hunter.on and c.size() == 6:
+		hunter.s = float(c[0])
+		hunter.d = float(c[1])
+		hunter.f = float(c[2])
+		hunter.mode = str(c[3])
+		hunter.u = float(c[4])
+		hunter.prey = int(c[5])
+		hunter.s0 = hunter.s
+		hunter.d0 = hunter.d
 	for i in d.get("got", []):
 		if int(i) < coins.size():
 			coins[int(i)].got = true
 	_rank()
 	return true
-
-func _net_gone(o: Dictionary) -> void:
-	if net:
-		net_out.append(["gone", {"o": int(o.id)}])
 
 ## Where this phone's karts are now, for the others.
 func net_pack() -> Array:
@@ -1249,7 +1149,7 @@ func net_pack() -> Array:
 		out.append([k.id, snappedf(k.pos.x, 0.01), snappedf(k.pos.y, 0.01), snappedf(k.a, 0.001),
 			snappedf(k.vel.x, 0.01), snappedf(k.vel.y, 0.01), snappedf(k.w, 0.01), k.idx, snappedf(k.prog, 0.01),
 			snappedf(k.in_steer, 0.01), k.drift, snappedf(k.charge, 0.01), snappedf(k.spin_t, 0.01), snappedf(k.flip_t, 0.01),
-			snappedf(k.fall_t, 0.01), snappedf(k.shield_t, 0.01), snappedf(k.y, 0.01), snappedf(k.boost_t, 0.01),
+			snappedf(k.fall_t, 0.01), 0, snappedf(k.y, 0.01), snappedf(k.boost_t, 0.01),
 			snappedf(k.vy, 0.01), snappedf(k.safe_t, 0.01), 1 if k.finished else 0, snappedf(k.finish_time, 0.001), snappedf(k.hop_t, 0.01)])
 	return out
 
@@ -1280,7 +1180,6 @@ func net_apply(list: Array) -> void:
 		k.spin_t = float(raw[12])
 		k.flip_t = float(raw[13])
 		k.fall_t = float(raw[14])
-		k.shield_t = float(raw[15])
 		k.y = float(raw[16])
 		k.boost_t = float(raw[17])
 		k.vy = float(raw[18])
@@ -1296,7 +1195,7 @@ func net_apply(list: Array) -> void:
 ## rate, and eased towards that so a late message never makes it jump.
 func _ghost(k: Kart, dt: float) -> void:
 	k.n_age += dt
-	for key in ["spin_t", "flip_t", "fall_t", "shield_t", "boost_t", "safe_t", "hop_t"]:
+	for key in ["spin_t", "flip_t", "fall_t", "boost_t", "safe_t", "hop_t"]:
 		k.set(key, maxf(0.0, float(k.get(key)) - dt))
 	if k.n_age > 6.0 and not k.gone and t > 3.0:
 		k.gone = true
@@ -1335,63 +1234,19 @@ func _ghost(k: Kart, dt: float) -> void:
 		k.vy = 0.0
 		k.air = 0.0
 
-## Another phone's kart used an item: the same thing appears here.
-func net_use(p: Dictionary) -> void:
-	var id := int(p.get("k", -1))
-	if id < 0 or id >= karts.size() or not karts[id].remote:
-		return
-	var k: Kart = karts[id]
-	var it := int(p.get("it", -1))
-	var at := Vector2(float(p.get("x", k.pos.x)), float(p.get("z", k.pos.y)))
-	var fwd := Vector2(cos(float(p.get("a", k.a))), sin(float(p.get("a", k.a))))
-	var oid := int(p.get("id", -1))
-	var target := int(p.get("tg", -1))
-	if target >= karts.size():
-		target = -1
-	events.append(["use", k.id, it])
-	match it:
-		SLICK:
-			if oid >= 0:
-				_spawn(it, k, at, oid)
-		BOUNCER:
-			if oid >= 0:
-				var o := _spawn(it, k, at, oid)
-				o.vel = fwd * 46.0
-				o["bounces"] = 0
-		SEEKER:
-			if oid >= 0:
-				var o := _spawn(it, k, at, oid)
-				o["pf"] = float(k.idx) + 1.5
-				o["d"] = k.d
-				o.target = target
-		SKYFALL:
-			if oid >= 0:
-				var o := _spawn(it, k, at, oid)
-				o.target = target
-
-## Another phone's kart was hit (or its shield took it): show it here.
+## Another phone's kart was hit: show it here.
 func net_hit(p: Dictionary) -> void:
 	var id := int(p.get("k", -1))
 	if id < 0 or id >= karts.size() or not karts[id].remote:
 		return
 	var kind := str(p.get("kind", "spin"))
-	if kind not in ["spin", "flip", "shield_pop"]:
-		return
 	var k: Kart = karts[id]
-	match kind:
-		"spin":
-			k.spin_t = 1.0
-		"flip":
-			k.flip_t = 1.3
-		_:
-			k.shield_t = 0.0
+	if kind == "flip":
+		k.flip_t = 1.3
+	else:
+		kind = "spin"
+		k.spin_t = 1.0
 	events.append([kind, k.id, int(p.get("by", -1))])
-
-## A thing on the track hit a kart on another phone: it is gone here too.
-func net_gone(id: int) -> void:
-	for o in objs:
-		if int(o.id) == id:
-			o.dead = true
 
 # ---------- places ----------
 
@@ -1405,7 +1260,7 @@ func _ahead(a: Kart, b: Kart) -> bool:
 	if a.out != b.out:
 		return b.out
 	if a.out:
-		return a.finish_time > b.finish_time    # Knockout: who lasted longer
+		return a.finish_time > b.finish_time    # eaten: who lasted longer
 	if a.finished != b.finished:
 		return a.finished
 	if a.finished:
@@ -1440,7 +1295,7 @@ func _think(k: Kart, dt: float) -> void:
 		if lead > -INF:
 			var gap := k.prog - lead
 			k.speed_mul = clampf(1.0 - gap / 900.0, 0.93, 1.07)
-	# a lane across the road: wanders, dodges what lies ahead, goes for boxes when empty-handed
+	# a lane across the road: wanders, dodges what lies ahead, goes for the boost pads
 	k.lane_t -= dt
 	if k.lane_t <= 0.0:
 		k.lane_t = rng.randf_range(2.5, 6.0)
@@ -1450,18 +1305,11 @@ func _think(k: Kart, dt: float) -> void:
 	_steer_ai(k, dt, n, half)
 
 func _pick_lane(k: Kart, n: int, half: float) -> void:
-	if k.item < 0 and k.roul <= 0.0:
-		for b in boxes:
-			var off := _wrap_i(int(b.i) - k.idx, n)
-			if b.t <= 0.0 and off > 0 and off < 14 and absf(float(b.d) - k.d) < 5.0:
-				k.lane = float(b.d)
-				break
-	for o in objs:
-		if int(o.kind) == SLICK:
-			var off := _wrap_i(int(o.idx) - k.idx, n)
-			if off > 0 and off < 12:
-				var sp: Vector3 = track.pos[int(o.idx)]
-				_steer_clear(k, ((o.pos as Vector2) - Vector2(sp.x, sp.z)).dot(track.right[int(o.idx)]), 3.0, half)
+	for b in track.boosts:
+		var off := _wrap_i(int(b.i) - k.idx, n)
+		if off > 0 and off < 14 and absf(float(b.d) - k.d) < (3.0 + speed_class):
+			k.lane = float(b.d)
+			break
 	for z in track.mud:
 		var off := _wrap_i(int(z.i) - k.idx, n)
 		if off > 0 and off < 12:
@@ -1521,8 +1369,10 @@ func _steer_ai(k: Kart, dt: float, n: int, half: float) -> void:
 		safe *= 1.25
 	if k.wait:
 		safe = minf(safe, 7.0)
+	if k.finished and bool(track.open):      # home and dry: roll out behind the mouse hole, the first in the farthest
+		safe = minf(safe, maxf(0.0, (float(track.finish) + 27.0 - k.place * 3.4 - k.prog) * 0.9))
 	k.in_gas = k.f < safe
-	k.in_brake = k.f > safe * 1.2
+	k.in_brake = k.f > safe * 1.2 + 0.6
 	# drift through long bends (the better drivers), never where the road is raised
 	var bend := sum / 8.0
 	var here: float = track.curv[posmod(k.idx + 3, n)]
@@ -1532,31 +1382,3 @@ func _steer_ai(k: Kart, dt: float, n: int, half: float) -> void:
 		k.in_drift = speed_class > 0 and absf(bend) > 0.019 and signf(bend) == signf(k.in_steer) and absf(k.in_steer) > 0.3 and absf(k.d) < half - 2.0
 	else:
 		k.in_drift = absf(here) > 0.0095 and signf(here) == float(k.drift) and absf(k.d) < half - 1.0
-	# items
-	if k.item >= 0:
-		k.use_t -= dt
-		if k.use_t <= 0.0:
-			if _wants_to_use(k, maxc):
-				k.in_use = true
-			k.use_t = 0.5
-
-func _wants_to_use(k: Kart, maxc: float) -> bool:
-	var fwd := Vector2(cos(k.a), sin(k.a))
-	match k.item:
-		NITRO, TRIPLE:
-			return maxc < 0.02 and not k.offroad
-		BOUNCER:
-			for o in karts:
-				if o != k:
-					var rel: Vector2 = o.pos - k.pos
-					if rel.dot(fwd) > 4.0 and rel.dot(fwd) < 30.0 and absf(rel.dot(Vector2(-fwd.y, fwd.x))) < 3.0:
-						return true
-			return rng.randf() < 0.05
-		SLICK:
-			for o in karts:
-				if o != k:
-					var rel: Vector2 = o.pos - k.pos
-					if rel.dot(fwd) < -3.0 and rel.dot(fwd) > -25.0:
-						return true
-			return rng.randf() < 0.1
-	return true

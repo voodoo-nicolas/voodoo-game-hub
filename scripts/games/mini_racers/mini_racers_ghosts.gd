@@ -11,7 +11,7 @@ extends Node
 const PATH := "user://mini_racers_ghosts.json"
 const EVERY := 0.2
 const POINT := 14              # bytes in a point
-const VERSION := 1             # raise it when the courses or the cars' speed change: old ghosts then no longer count
+const VERSION := 2             # raise it when the courses or the cars' speed change: old ghosts then no longer count
 const KINDS := ["mine", "world", "dev"]
 ## The server part (race_ghosts) takes only Road Rage so far; true once its SQL knows "mini_racers" too (ask the owner).
 const SERVER := false

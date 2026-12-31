@@ -110,7 +110,7 @@
    "run": "landscape 1.0"
   },
   {
-   "choice": 0,
+   "choice": 1,
    "dominant": 1,
    "hero": true,
    "icon": 0,
@@ -308,7 +308,7 @@
    "run": "landscape 1.4"
   },
   {
-   "choice": 0,
+   "choice": 1,
    "dominant": 1,
    "hero": true,
    "icon": 0,

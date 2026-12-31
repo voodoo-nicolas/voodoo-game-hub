@@ -1,6 +1,6 @@
 extends Node3D
 
-## Mini Racers: one car on screen. Body and driver, four wheels, flames, drift sparks, dust, a soap bubble, headlamps, a
+## Mini Racers: one car on screen. Body and driver, four wheels, flames, drift sparks, dust, headlamps, a
 ## soft shadow, the trail it wears. sync() copies the state of an engine Kart; nothing here decides anything.
 ## Far-off cars swap to a lighter shape by themselves (visibility ranges), so each player's camera picks its own.
 
@@ -22,7 +22,6 @@ var wheels: Array = []
 var flames: Array = []
 var sparks: Array = []
 var spark_mat: StandardMaterial3D
-var bubble: MeshInstance3D
 var beam: MeshInstance3D = null
 var brake_glow: MeshInstance3D
 var shadow: MeshInstance3D
@@ -32,7 +31,6 @@ var dirt: CPUParticles3D
 var dirt_mat: StandardMaterial3D
 var trail: CPUParticles3D = null
 var trail_kind := "none"
-var bubble_in := 0.0
 var scrape := 0.0             # seconds of sparks left after rubbing a wall
 var squash := 0.0             # the springs after a landing
 var spin := 0.0
@@ -84,18 +82,6 @@ func setup(world, p_id: int) -> void:
 	dirt.material_override = dirt_mat
 	dirt.position = Vector3(0, 0.15, 1.1)
 	tilt.add_child(dirt)
-	bubble = MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 1.9
-	sm.height = 3.8
-	sm.radial_segments = 28
-	sm.rings = 14
-	bubble.mesh = sm
-	bubble.material_override = Looks.material(Looks.BUBBLE)
-	bubble.position.y = 0.7
-	bubble.visible = false
-	bubble.cast_shadow = OFF
-	tilt.add_child(bubble)
 	if w.is_night() and not ghost and w.engine != null:       # headlamps: a warm pool on the road in front
 		beam = w.spot(Vector2(5.0, 11.0), Color(1.0, 0.86, 0.58, 0.34), true, self)
 		beam.position = Vector3(0, 0.07, -6.2)
@@ -212,7 +198,13 @@ func _roll(by: float) -> void:
 		side.get_child(0).rotation.x = -spin if side.rotation.y == 0.0 else spin
 
 func sync(k, dt: float) -> void:
-	visible = not k.gone and not k.out   # online: its phone stopped sending; Knockout: out
+	var h = w.engine.hunter if w.engine != null else null
+	var held: bool = k.out and h != null and int(h.prey) == id and str(h.mode) == "leap"      # under the paws
+	if k.out and not held:
+		if h == null or int(h.prey) != id or str(h.mode) != "eat":      # (between its teeth: mini_racers_hunter.gd)
+			visible = false
+		return
+	visible = not k.gone      # (online: its phone stopped sending)
 	var t: Dictionary = w.track
 	position = Vector3(k.pos.x, k.y, k.pos.y)
 	# nose up the slope while it is on the road, along its flight while it is not
@@ -305,13 +297,5 @@ func sync(k, dt: float) -> void:
 	if beam != null:
 		beam.visible = k.fall_t <= 0.0 and k.flip_t <= 0.0 and k.air <= 0.0
 	brake_glow.visible = k.in_brake and k.f > 2.0 and grounded and k.fall_t <= 0.0
-	# the soap bubble thins before it goes, beating quicker and quicker: you see it coming
-	bubble.visible = k.shield_t > 0.0
-	bubble_in = move_toward(bubble_in, 1.0, dt * 4.0) if bubble.visible else 0.0
-	if bubble.visible:
-		var m: ShaderMaterial = bubble.material_override
-		m.set_shader_parameter("life", Looks.fading(k.shield_t, 3.0) * bubble_in)
-		m.set_shader_parameter("t", w.clock)
-		bubble.scale = Vector3.ONE * (0.55 + 0.45 * bubble_in + 0.12 * sin(bubble_in * PI))
 	# safe after a hit: the car blinks, and stays solid for longer and longer as that wears off
 	tilt.visible = not (k.safe_t > 0.0 and k.spin_t <= 0.0 and k.flip_t <= 0.0 and fmod(w.clock * 7.0, 1.0) < 0.5 * clampf(k.safe_t / 0.9, 0.15, 1.0))

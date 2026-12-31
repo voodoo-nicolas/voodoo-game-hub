@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ddywrnybn7q2"
-path="res://.godot/imported/mode_spider.webp-e08900e9f74da1d4f66bcd00ff839c5f.ctex"
+uid="uid://bcpn03180kg87"
+path="res://.godot/imported/mode_eaten.webp-67a48f1531c04a81355157f21973ff95.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://games/mini_racers/pics/mode_spider.webp"
-dest_files=["res://.godot/imported/mode_spider.webp-e08900e9f74da1d4f66bcd00ff839c5f.ctex"]
+source_file="res://games/mini_racers/pics/mode_eaten.webp"
+dest_files=["res://.godot/imported/mode_eaten.webp-67a48f1531c04a81355157f21973ff95.ctex"]
 
 [params]
 

@@ -16,3 +16,8 @@ Also done from its nits: one size for the Shop's four words, a dull BUY while th
 
 Open nits, for the owner: House Cups shows nearly the same house as the Landing; the Shop shows a car in your own paint, not the
 photo's; the ★ car says how to earn it only when tapped; the grey "Ages 7+" line is faint on the grass (hub kit).
+
+## Pack v2 (2026-12-31)
+RACES has four photos (House Cups, Cat Chase, Knockout, Single Race: the limit). Time Trial moved from its photo to the word button
+of Single Race's COURSE, so that slide has START + one word again; START works without touching it.
+Shot again for v2 (contact sheet, box count: all within budget). Not reviewed a second time by an independent reader.

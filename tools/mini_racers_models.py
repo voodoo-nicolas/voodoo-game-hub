@@ -443,33 +443,204 @@ def cat():
     put("cat_tail", cols, solid(lambda P: cap(P, (0, 0, 0), (0, 0, 4.4), 1.75, 1.65), (-2, -2, -2), (2, 2, 6.4), 0.62, lambda V, N: np.where(np.abs(V[:, 2] - 2.2) < 0.9, A, MAIN)))
 
 
-def spider():
-    """a house spider: body only; its legs are two links each, moved by the game"""
-    cols = {MAIN: "4a3528", SECOND: "8a6a4c", A: "2c1d16", INK: "0c0c10", TAIL: "c8281e"}
+def cat_run():
+    """the cat that gives chase, standing: the game bends it (mini_racers_hunter.gd holds the same joints). The head and the
+    jaw are parts of their own (origin where the skull sits on the neck), so it can open its mouth."""
+    cols = {MAIN: "e08a3c", SECOND: "fbeedd", A: "a8541a", B: "c8505c", C: "e8e04a", D: "7a1626", INK: "120d10"}
 
     def body(P):
         M = mirror(P)
-        d = egg(P, (0, 1.0, 4.6), (3.7, 3.4, 4.6))
-        d = melt(d, egg(P, (0, 0.3, -1.7), (2.3, 1.7, 2.6)), 0.7)
-        d = melt(d, cap(M, (0.75, 0.0, -3.9), (0.75, -1.3, -4.9), 0.75, 0.5), 0.3)
-        return d + 0.10 * np.sin(P[:, 0] * 5) * np.sin(P[:, 1] * 5) * np.sin(P[:, 2] * 5)
+        d = cap(P, (0, 11.6, 8.0), (0, 11.4, 0.5), 3.5, 3.1)                              # loins and belly
+        d = melt(d, egg(P, (0, 11.0, -5.2), (3.9, 4.7, 5.4)), 1.6)                         # the deep chest
+        d = melt(d, cap(P, (0, 12.4, -8.2), (0, 16.4, -12.0), 2.9, 2.5), 1.6)               # neck
+        d = melt(d, egg(M, (2.2, 13.8, -5.6), (1.5, 2.6, 2.5)), 1.0)                        # shoulder blades
+        d = melt(d, egg(M, (2.3, 9.8, 7.0), (2.1, 4.0, 3.9)), 1.4)                          # thighs
+        d = melt(d, cap(M, (2.6, 10.2, -6.6), (2.6, 6.6, -4.9), 1.95, 1.45), 1.0)           # front: upper arm,
+        d = melt(d, cap(M, (2.6, 6.6, -4.9), (2.5, 2.4, -6.0), 1.4, 1.0), 0.5)              # forearm,
+        d = melt(d, cap(M, (2.5, 2.4, -6.0), (2.5, 1.0, -7.0), 1.02, 1.05), 0.4)            # and paw
+        d = melt(d, cap(M, (2.8, 7.4, 5.2), (2.7, 3.5, 8.7), 1.6, 0.95), 0.9)               # hind: shin,
+        d = melt(d, cap(M, (2.7, 3.5, 8.7), (2.7, 1.0, 7.4), 0.92, 0.98), 0.4)              # hock and foot
+        for x in (-0.72, 0.0, 0.72):                                                       # toes
+            d = melt(d, egg(M, (2.5 + x, 0.75, -8.0 + abs(x) * 0.5), (0.5, 0.72, 0.85)), 0.22)
+            d = melt(d, egg(M, (2.7 + x, 0.72, 6.0 + abs(x) * 0.5), (0.5, 0.7, 0.95)), 0.22)
+        tail = [(0, 12.4, 10.6), (0, 12.3, 14.4), (0, 11.6, 18.2), (0, 11.4, 22.0), (0, 12.2, 25.8)]
+        for k in range(4):
+            d = melt(d, cap(P, tail[k], tail[k + 1], 1.35 - 0.09 * k, 1.26 - 0.09 * k), 0.5)
+        return np.maximum(d, -P[:, 1])
 
     def bp(V, N):
         s = np.full(len(V), MAIN)
         x, y, z = np.abs(V[:, 0]), V[:, 1], V[:, 2]
-        k = (z - 1.2) % 1.7
-        s[(z > 1.0) & (N[:, 1] > 0.1) & (x < 2.0) & (np.abs(k - 0.85 - x * 0.45) < 0.27)] = SECOND
-        s[(z < 0.6) & (x < 0.35) & (N[:, 1] > 0.3)] = SECOND
-        s[y < -1.0] = A
+        torso = (y > 7.0) & (z < 11) & (z > -9.5)
+        s[torso & (np.sin(z * 1.55 + 0.9 * np.sin(y * 0.8) + 0.5 * np.sin(x * 1.3)) > 0.50) & (N[:, 1] > -0.45)] = A
+        s[torso & (x < 0.75) & (N[:, 1] > 0.5)] = A                                         # the dark line down its back
+        leg = (y <= 7.6) & (z < 10.4)
+        s[leg & (np.sin(y * 2.1 + z * 0.35) > 0.62) & (y > 2.6)] = A
+        s[(z >= 11) & (np.sin(z * 1.35) > 0.35)] = A
+        s[z > 24.6] = A
+        s[leg & (y < 2.1)] = SECOND
+        s[(z < -5.5) & (N[:, 2] < -0.35) & (N[:, 1] < 0.45) & (y > 7.5) & (y < 14.6) & (x < 2.6)] = SECOND
+        s[(N[:, 1] < -0.55) & (y > 6.4) & (x < 2.2)] = SECOND
         return s
-    b = solid(body, (-4.4, -3, -6), (4.4, 5, 10), 0.42, bp)
+    put("cat_run", cols, solid(body, (-6.2, 0, -15.6), (6.2, 20, 27.6), 0.50, bp))
+
+    # the hunting face: ears laid back, brows down, mouth ready
+    def skull(P):
+        M = mirror(P)
+        d = egg(P, (0, 1.9, -0.9), (3.35, 2.75, 3.1))
+        d = melt(d, egg(M, (1.75, 0.95, -2.5), (1.55, 1.3, 1.5)), 0.8)                      # cheeks
+        d = melt(d, egg(M, (0.70, 0.75, -3.75), (0.92, 0.72, 0.95)), 0.4)                   # muzzle
+        d = melt(d, cap(M, (0.7, 3.35, -3.0), (2.2, 3.85, -2.3), 0.42, 0.5), 0.45)          # brows, low over the eyes
+        ear = np.maximum(cap(M, (2.0, 3.9, 0.2), (3.5, 5.9, 1.9), 1.55, 0.16), -(P[:, 2] - 0.62 * (P[:, 1] - 3.0) + 1.5))
+        ear = carve(ear, egg(M @ rx(-0.5).T, v(2.75, 4.9, -0.1) @ rx(-0.5).T, (0.85, 1.5, 0.9)), 0.25)
+        d = melt(d, ear, 0.45)
+        mouth = egg(P, (0, -0.55, -3.0), (1.75, 0.85, 2.3))
+        return carve(d, mouth, 0.2)
+
+    def sp(V, N):
+        s = np.full(len(V), MAIN)
+        x, y, z = np.abs(V[:, 0]), V[:, 1], V[:, 2]
+        s[(y > 3.3) & (z < 1.6) & (y < 5.2) & ((x < 0.28) | ((x > 0.75) & (x < 1.2)))] = A
+        s[(x > 2.3) & (y < 3.0) & (np.sin(y * 4.6 + z) > 0.45)] = A
+        s[(z > 0.7) & (np.sin(y * 2.7) > 0.55)] = A
+        s[(y < 1.2 + 0.25 * (1.6 - x)) & (z < -1.9) & (x < 2.1)] = SECOND
+        s[(np.linalg.norm((np.stack([x, y, z], 1) - v(2.75, 4.95, 0.35)) / v(0.8, 1.35, 0.95), axis=1) < 1.0) & (N[:, 2] < 0.2)] = B
+        s[(np.linalg.norm((V - v(0, -0.55, -3.0)) / v(1.80, 0.90, 2.36), axis=1) < 1.03) & (N[:, 1] < 0.2)] = D
+        return s
+    h = solid(skull, (-4.6, -1.8, -5.3), (4.6, 6.6, 3.4), 0.29, sp)
+    eye = [solid(lambda P: egg(P, (1.38, 2.35, -3.18), (0.88, 0.80, 0.62)), (0.4, 1.4, -4.0), (2.4, 3.3, -2.4), 0.19, C),
+           solid(lambda P: egg(P, (1.32, 2.33, -3.62), (0.42, 0.62, 0.30)), (0.8, 1.6, -4.0), (1.9, 3.0, -3.2), 0.13, INK),
+           solid(lambda P: ball(P, (1.56, 2.68, -3.80), 0.13), (1.4, 2.5, -4.0), (1.7, 2.85, -3.6), 0.09, SECOND)]
+    nose = solid(lambda P: egg(P, (0, 1.38, -4.42), (0.46, 0.32, 0.34)), (-0.6, 0.9, -4.9), (0.6, 1.8, -4.0), 0.16, B)
+    fang = lambda x, y0, y1, z, r: both(solid(lambda P: cap(P, (x, y0, z), (x * 0.94, y1, z + 0.12), r, 0.04), (x - 0.4, min(y0, y1) - 0.3, z - 0.4), (x + 0.4, max(y0, y1) + 0.3, z + 0.5), 0.12, LAMP))
+    teeth = [fang(0.92, 0.35, -1.25, -4.02, 0.25)] + [fang(0.22 + k * 0.24, 0.25, -0.22, -4.32 + k * 0.06, 0.10) for k in range(2)] + [fang(1.35, 0.2, -0.35, -3.1, 0.18)]
+    wh = [both(tube([(1.2, 0.75 + k * 0.22, -4.1), (3.0, 0.7 + k * 0.5, -4.3), (4.9, 0.3 + k * 0.85, -3.7)], 0.045, SECOND, 4, 0.012)) for k in range(3)]
+    put("cat_hunt", cols, h, *[both(e) for e in eye], nose, *teeth, *wh)
+
+    def jaw(P):                                                                       # origin at its hinge
+        M = mirror(P)
+        d = cap(M, (1.35, 0.0, 0.0), (0.62, -0.35, -3.0), 0.75, 0.62)
+        d = melt(d, egg(P, (0, -0.4, -2.6), (0.95, 0.62, 1.0)), 0.4)
+        d = melt(d, box(P, (0, -0.55, -1.4), (1.1, 0.35, 1.5), 0.3), 0.3)
+        return carve(d, egg(P, (0, 0.45, -1.4), (0.95, 0.75, 1.9)), 0.15)
+
+    def jp(V, N):
+        s = np.full(len(V), SECOND)
+        s[(np.linalg.norm((V - v(0, 0.45, -1.4)) / v(1.0, 0.80, 1.95), axis=1) < 1.05) & (N[:, 1] > -0.2)] = D
+        return s
+    low = [both(solid(lambda P: cap(P, (0.72, 0.1, -3.05), (0.70, 1.05, -3.0), 0.19, 0.04), (0.4, -0.2, -3.4), (1.1, 1.3, -2.7), 0.11, LAMP))]
+    tongue = solid(lambda P: egg(P, (0, -0.02, -1.7), (0.6, 0.24, 1.5)), (-0.8, -0.4, -3.4), (0.8, 0.4, 0), 0.2, B)
+    put("cat_jaw", cols, solid(jaw, (-2.4, -1.5, -4.0), (2.4, 1.2, 1.2), 0.24, jp), *low, tongue)
+
+
+def _hairs(m, many, long, r, slot, lean=(0, 0, 0), seed=1, keep=None):
+    """bristles: thin three-sided spikes standing on a shape's surface"""
+    V, N, S, T = m
+    g = np.random.default_rng(seed)
+    ok = np.arange(len(V)) if keep is None else np.nonzero(keep(V, N))[0]
+    k = g.choice(ok, min(many, len(ok)), replace=False)
+    p, n = V[k], N[k] / np.maximum(np.linalg.norm(N[k], axis=1), 1e-6)[:, None]
+    d = n + v(*lean) + g.normal(0, 0.28, p.shape)
+    d /= np.linalg.norm(d, axis=1)[:, None]
+    a = np.cross(d, v(0.31, 0.77, 0.55))
+    a /= np.maximum(np.linalg.norm(a, axis=1), 1e-6)[:, None]
+    b = np.cross(d, a)
+    L = long * g.uniform(0.55, 1.25, len(p))[:, None]
+    vs, ns, ts = [], [], []
+    for q in range(3):
+        o = np.cos(q * 2.0944) * a + np.sin(q * 2.0944) * b
+        vs.append(p - n * r + o * r)
+        ns.append(o * 0.6 + n * 0.8)
+    vs.append(p + d * L)
+    ns.append(d * 0.5 + n)
+    c = len(p)
+    i = np.arange(c)
+    for q in range(3):
+        ts.append(np.stack([i + q * c, i + (q + 1) % 3 * c, i + 3 * c], 1))
+    return np.concatenate(vs), np.concatenate(ns), np.full(c * 4, slot), np.concatenate(ts)
+
+
+def spider():
+    """a giant house spider, in the parts the game moves (mini_racers_critters.gd): the front body with its eight eyes, the
+    abdomen, a jaw with its fang (left and right are one shape), and the three links of a leg. A link runs from y 0 to 1 and
+    is stretched to its length; its thickness is in game units."""
+    cols = {MAIN: "4a3527", SECOND: "8a6b4a", A: "271a13", B: "7a6048", INK: "08080a", TAIL: "5a1410", LAMP: "ffffff"}
+    rough = lambda P, k: k * (np.sin(P[:, 0] * 7.1 + 1.3 * np.sin(P[:, 2] * 5.0)) * np.sin(P[:, 1] * 6.3) * np.sin(P[:, 2] * 6.7))
+
+    def front(P):
+        M = mirror(P)
+        d = egg(P, (0, 0.5, -1.3), (2.35, 1.35, 2.7))
+        d = melt(d, egg(P, (0, 1.05, -2.9), (1.45, 1.15, 1.35)), 0.6)                       # the raised head
+        for a in (-0.95, -0.35, 0.3, 0.95):                                               # grooves from the middle to the hips
+            q = np.stack([M[:, 0] * np.cos(a) - (P[:, 2] + 0.9) * np.sin(a), P[:, 1], M[:, 0] * np.sin(a) + (P[:, 2] + 0.9) * np.cos(a)], 1)
+            d = carve(d, cap(q, (0.5, 1.95, 0), (2.1, 1.35, 0), 0.13, 0.10), 0.12)
+        d = carve(d, egg(P, (0, 1.95, -0.6), (0.18, 0.28, 0.6)), 0.15)
+        for z, x in ((-2.9, 1.55), (-1.9, 1.95), (-0.8, 2.0), (0.2, 1.65)):                # the hips
+            d = melt(d, egg(M, (x, 0.0, z), (0.75, 0.62, 0.55)), 0.25)
+        return d + rough(P, 0.045)
+
+    def fp(V, N):
+        s = np.full(len(V), MAIN)
+        x, y, z = np.abs(V[:, 0]), V[:, 1], V[:, 2]
+        s[(x > 0.45) & (x < 0.95) & (N[:, 1] > 0.35) & (z > -2.6)] = SECOND
+        s[(N[:, 1] > 0.1) & (x > 1.75)] = SECOND
+        s[(y < -0.25) | ((x < 0.3) & (N[:, 1] > 0.4))] = A
+        s[(z < -3.2) & (y > 0.9)] = A
+        return s
+    f = solid(front, (-3.1, -1.4, -4.8), (3.1, 2.9, 1.9), 0.25, fp)
     eyes = []
-    for x, y, z, r in ((0.55, 0.95, -4.0, 0.52), (1.45, 1.0, -3.5, 0.34), (0.42, 1.65, -3.45, 0.30), (1.15, 1.7, -3.0, 0.25)):
-        eyes.append(both(solid(lambda P, x=x, y=y, z=z, r=r: ball(P, (x, y, z), r), (x - r, y - r, z - r), (x + r, y + r, z + r), r * 0.42, lambda V, N: np.where((N[:, 1] > 0.55) & (N[:, 2] < -0.35), SECOND, TAIL if r > 0.5 else INK))))
-    fangs = both(solid(lambda P: cap(P, (0.75, -1.2, -4.9), (0.5, -2.5, -5.0), 0.28, 0.05), (0, -2.8, -5.5), (1.2, -0.8, -4.4), 0.2, INK))
-    put("spider_body", cols, b, *eyes, fangs)
-    leg = solid(lambda P: cap(P, (0, 0, 0), (0, 1, 0), 0.055, 0.045) + 0.004 * np.sin(P[:, 1] * 40), (-0.08, -0.08, -0.08), (0.08, 1.08, 0.08), 0.036, lambda V, N: np.where((V[:, 1] % 0.5) < 0.13, SECOND, MAIN))
-    put("spider_leg", cols, leg)
+    for x, y, z, r in ((0.42, 1.32, -4.02, 0.40), (1.12, 1.35, -3.72, 0.30), (0.50, 2.02, -3.62, 0.27), (1.20, 2.05, -3.18, 0.25)):
+        eyes.append(both(solid(lambda P, x=x, y=y, z=z, r=r: ball(P, (x, y, z), r), (x - r, y - r, z - r), (x + r, y + r, z + r), r * 0.36, INK)))
+        eyes.append(both(solid(lambda P, x=x, y=y, z=z, r=r: ball(P, (x + r * 0.25, y + r * 0.5, z - r * 0.78), r * 0.24), (x - r * 0.1, y + r * 0.1, z - r * 1.15), (x + r * 0.6, y + r * 0.9, z - r * 0.4), r * 0.17, LAMP)))
+    fh = _hairs(f, 900, 0.42, 0.017, B, (0, 0.05, 0.8), 3, lambda V, N: ~((V[:, 2] < -3.3) & (V[:, 1] > 0.9) & (V[:, 1] < 2.5)))
+    put("spider_body", cols, f, *eyes, fh)
+
+    def back(P):                                                                      # origin at its waist
+        M = mirror(P)
+        d = egg(P, (0, 0.9, 4.3), (3.35, 3.05, 4.3))
+        d = melt(d, cap(P, (0, 0.1, 0.0), (0, 0.4, 1.2), 0.55, 0.9), 0.5)
+        d = melt(d, cap(M, (0.45, 0.1, 8.1), (0.65, 0.0, 9.3), 0.34, 0.16), 0.2)           # spinnerets
+        return d + rough(P, 0.06)
+
+    def kp(V, N):
+        s = np.full(len(V), MAIN)
+        x, y, z = np.abs(V[:, 0]), V[:, 1], V[:, 2]
+        up = N[:, 1] > -0.15
+        k = (z - 1.0) % 1.35
+        s[up & (z > 1.0) & (np.abs(k - 0.35 - x * 0.42) < 0.19 + 0.05 * np.sin(z * 9)) & (x > 0.25) & (x < 2.7)] = SECOND   # chevrons
+        s[up & (z < 4.0) & (x < 0.42)] = B
+        s[(x > 2.2) & (np.sin(z * 5.3 + y * 4.1) * np.sin(y * 5.7) > 0.45)] = SECOND
+        s[N[:, 1] < -0.55] = A
+        return s
+    b = solid(back, (-3.9, -2.6, -0.8), (3.9, 4.4, 9.8), 0.36, kp)
+    put("spider_back", cols, b, _hairs(b, 1500, 0.55, 0.018, B, (0, 0.0, 1.1), 5), _hairs(b, 700, 0.8, 0.018, A, (0, 0.1, 0.9), 6))
+
+    def jaw(P):                                                                       # hangs down from the face, 2 long
+        d = cap(P, (0, 0.1, 0.1), (0.05, -1.55, -0.55), 0.62, 0.50)
+        return d + rough(P, 0.03)
+    j = solid(jaw, (-0.9, -2.3, -1.3), (0.9, 0.9, 0.9), 0.19, lambda V, N: np.where(V[:, 1] < -1.3, TAIL, MAIN))
+    fang = tube([(0.1, -1.75, -0.75), (0.02, -2.35, -1.05), (-0.14, -2.95, -0.85), (-0.26, -3.30, -0.42)], 0.24, INK, 8, 0.02)
+    put("spider_jaw", cols, j, fang, _hairs(j, 200, 0.34, 0.016, B, (0, -0.4, -0.4), 7))
+
+    def link(name, L, r0, r1, bulge, many, long, seed, claw=False):
+        def f(P):
+            Q = P * v(1, L, 1)
+            y = np.clip(P[:, 1], 0, 1)
+            r = r0 + (r1 - r0) * y + bulge * np.sin(np.pi * y) ** 2
+            return np.maximum(np.hypot(P[:, 0], P[:, 2]) - r, np.abs(Q[:, 1] - L / 2) - L / 2 - r1 * 0.6) * 0.7
+        ring = lambda V, N: np.where(np.abs(V[:, 1] - 0.62) < 0.13, SECOND, np.where((V[:, 1] < 0.09) | (V[:, 1] > 0.92), A, MAIN))
+        R = max(r0, r1) + bulge + 0.12
+        V, N, S, T = tm.solid(lambda P: f(P * v(1, 1 / L, 1)), (-R, -0.3, -R), (R, L + 0.3, R), 0.115 if r0 < 0.4 else 0.16, lambda V, N: ring(V * v(1, 1 / L, 1), N))
+        h = _hairs((V, N, S, T), many, long, 0.015, B, (0, 0.9, 0), seed)
+        h2 = _hairs((V, N, S, T), many // 4, long * 1.6, 0.017, A, (0, 0.4, 0), seed + 40)
+        ms = [(V, N, S, T), h, h2]
+        if claw:
+            ms.append(both(tube([(0.03, L - 0.1, 0), (0.10, L + 0.1, -0.12), (0.12, L + 0.12, -0.32)], 0.05, INK, 4, 0.01)))
+        V, N, S, T = join(*ms)
+        put(name, cols, (V * v(1, 1 / L, 1), N, S, T))
+    link("spider_leg_a", 6.5, 0.46, 0.44, 0.20, 420, 0.42, 11)
+    link("spider_leg_b", 7.0, 0.41, 0.31, 0.08, 400, 0.42, 12)
+    link("spider_leg_c", 6.5, 0.29, 0.13, 0.0, 320, 0.30, 13, True)
 
 
 def _legs(rows, r, slot):
@@ -720,7 +891,7 @@ def toys():
     put("tomato", {MAIN: "d92a1c", A: "3f8a2a"}, solid(tom, (-3.6, -0.2, -3.6), (3.6, 5.8, 3.6), 0.42, MAIN), *star, tube([(0, 4.9, 0), (0.1, 5.6, 0), (0.4, 6.1, 0.1)], 0.22, A, 6))
 
 
-GROUPS = ["car_stripe", "car_bubble", "car_cruiser", "car_buggy", "car_scout", "car_slipper", "driver", "cat", "spider", "insects", "toys"]
+GROUPS = ["car_stripe", "car_bubble", "car_cruiser", "car_buggy", "car_scout", "car_slipper", "driver", "cat", "cat_run", "spider", "insects", "toys"]
 
 
 def _run(name):

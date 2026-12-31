@@ -1,12 +1,11 @@
 extends RefCounted
 
-## Mini Racers: the drawn parts of the menus and the race screen: item pictures, the house cut open like a doll's house,
+## Mini Racers: the drawn parts of the menus and the race screen: the cat's face, the house cut open like a doll's house,
 ## instant photos (modes, courses), the Garage's rows, the Shop's cards, the thimble trophies. Each is one Control that
 ## finds out itself what was tapped. Pictures: games/mini_racers/pics/ (taken in the game: tools/bake_mini_racers.gd).
 
 const S = preload("res://scripts/games/mini_racers/mini_racers_style.gd")
 const Tracks = preload("res://scripts/games/mini_racers/mini_racers_tracks.gd")
-const Eng = preload("res://scripts/games/mini_racers/mini_racers_engine.gd")
 const Cars = preload("res://scripts/games/mini_racers/mini_racers_cars.gd")
 const Unlocks = preload("res://scripts/games/mini_racers/mini_racers_unlocks.gd")
 const PICS := "res://games/mini_racers/pics/%s.webp"
@@ -36,8 +35,10 @@ static func map_points(ti: int) -> PackedVector2Array:
 	var off := (Vector2(span, span) - (hi - lo)) / 2.0
 	var pts := PackedVector2Array()
 	for i in range(0, t.n, 4):
-		pts.append((Vector2(t.pos[i].x, t.pos[i].z) - lo + off) / span)
-	pts.append(pts[0])
+		var j: int = (int(t.seam) + 1 + i) % int(t.n)
+		pts.append((Vector2(t.pos[j].x, t.pos[j].z) - lo + off) / span)
+	if not bool(t.open):
+		pts.append(pts[0])
 	_maps[ti] = pts
 	return pts
 
@@ -103,7 +104,7 @@ static func thimble(c: CanvasItem, foot: Vector2, h: float, metal: int) -> void:
 	S.plain(c, Rect2(foot + Vector2(-w * 0.92, -h * 0.42), Vector2(w * 1.84, h * 0.085)), col.lightened(0.12), h * 0.04)
 	c.draw_line(foot + Vector2(-w * 0.42, -h * 0.47), foot + Vector2(-w * 0.32, -h * 0.86), Color(1, 1, 1, 0.55), h * 0.03)
 
-# ---------- item pictures (race screen, How to Play) ----------
+# ---------- the cat's face (race screen, map, Races) ----------
 
 static func _ell(cx: float, cy: float, rx: float, ry: float, n: int = 22) -> PackedVector2Array:
 	var pts := PackedVector2Array()
@@ -128,83 +129,28 @@ static func _shape(c: CanvasItem, pts: PackedVector2Array, col: Color, ink: floa
 		c.draw_polyline(loop, S.INK, ink, true)
 	c.draw_colored_polygon(pts, col)
 
-static func _soda(c: CanvasItem) -> void:
-	for k in 5:
-		c.draw_circle(Vector2(-0.3 + 0.15 * k, -0.98 + 0.12 * absf(k - 2.0)), 0.13, Color(1, 1, 1, 0.95))
-	_shape(c, _rr(-0.13, -0.86, 0.26, 0.4, 0.06), Color("bfe8a8"))
-	_shape(c, PackedVector2Array([Vector2(-0.13, -0.5), Vector2(0.13, -0.5), Vector2(0.36, -0.12), Vector2(0.36, 0.8), Vector2(0.28, 0.9), Vector2(-0.28, 0.9), Vector2(-0.36, 0.8), Vector2(-0.36, -0.12)]), Color("7ed66a"))
-	_shape(c, _rr(-0.36, 0.06, 0.72, 0.46, 0.03), Color("ff7a3c"), 0.0)
-	_shape(c, _ell(0, 0.29, 0.17, 0.17, 14), S.PAPER, 0.0)
-	_shape(c, _rr(-0.26, -0.1, 0.09, 0.8, 0.04), Color(1, 1, 1, 0.6), 0.0)
-
-static func draw_item(c: CanvasItem, item: int, r: Rect2) -> void:
-	var o := r.get_center()
-	var s := minf(r.size.x, r.size.y) / 2.0
-	var sc := Vector2(s, s)
-	c.draw_set_transform(o, 0.0, sc)
-	match item:
-		Eng.NITRO:
-			for k in 3:
-				c.draw_line(Vector2(-0.95, -0.2 + k * 0.32), Vector2(-0.6 - 0.1 * (k % 2), -0.2 + k * 0.32), Color(1, 1, 1, 0.8), 0.08, true)
-			c.draw_set_transform(o + Vector2(0.1, 0.06) * s, 0.42, sc * 0.9)
-			_soda(c)
-		Eng.TRIPLE:
-			for k in [0, 2, 1]:
-				c.draw_set_transform(o + Vector2((k - 1) * 0.5, 0.1 * absf(k - 1.0) + 0.06) * s, (k - 1) * 0.3, sc * 0.74)
-				_soda(c)
-		Eng.SEEKER:      # a tin mouse with a key in its back
-			c.draw_arc(Vector2(-0.85, 0.2), 0.26, PI * 0.1, PI * 1.1, 10, Color("ff9ab0"), 0.09, true)
-			_shape(c, _ell(0.18, -0.74, 0.14, 0.17, 12), S.GOLD)
-			_shape(c, _ell(-0.14, -0.74, 0.14, 0.17, 12), S.GOLD)
-			c.draw_line(Vector2(0.02, -0.7), Vector2(0.02, -0.3), S.INK, 0.14)
-			c.draw_line(Vector2(0.02, -0.7), Vector2(0.02, -0.3), S.GOLD, 0.07)
-			var body := PackedVector2Array([Vector2(-0.66, 0.52)])
-			for k in 11:
-				var a := PI + PI * k / 10.0
-				body.append(Vector2(cos(a) * 0.68 + 0.02, 0.3 + sin(a) * 0.66))
-			body.append_array([Vector2(0.94, 0.44), Vector2(0.86, 0.54)])
-			_shape(c, body, Color("8d9bb8"))
-			c.draw_arc(Vector2(0.02, 0.3), 0.5, PI * 1.12, PI * 1.5, 10, Color(1, 1, 1, 0.55), 0.09, true)
-			_shape(c, _ell(0.34, -0.12, 0.22, 0.24, 16), Color("ffb4c4"))
-			c.draw_circle(Vector2(0.66, 0.2), 0.08, S.INK)
-			c.draw_circle(Vector2(0.95, 0.47), 0.09, S.RED)
-			for x in [-0.36, 0.42]:
-				_shape(c, _ell(x, 0.62, 0.2, 0.2, 14), S.RED)
-				c.draw_circle(Vector2(x, 0.62), 0.07, S.PAPER)
-		Eng.BOUNCER:      # a glass marble with a twist in it
-			_shape(c, _ell(0, 0, 0.8, 0.8, 30), Color("59c7f2"), 0.13)
-			for k in 3:
-				var tw := PackedVector2Array()
-				for q in 13:
-					var u := q / 12.0 * 2.0 - 1.0
-					tw.append(Vector2(sin(u * 2.4 + k * 0.9 - 0.8) * 0.5 * sqrt(1.0 - u * u * 0.9), u * 0.66))
-				c.draw_polyline(tw, [Color("ff7a3c"), Color("ffe14a"), Color("ffffff")][k], 0.15, true)
-			c.draw_arc(Vector2.ZERO, 0.68, PI * 0.05, PI * 0.65, 14, Color("1f6fae", 0.6), 0.12, true)
-			_shape(c, _ell(-0.32, -0.38, 0.17, 0.12, 12), Color(1, 1, 1, 0.9), 0.0)
-		Eng.SLICK:      # butter on its dish
-			_shape(c, _ell(0, 0.5, 0.94, 0.28, 26), Color("bfe3f4"))
-			_shape(c, _ell(0, 0.44, 0.76, 0.18, 24), Color("e9f7ff"), 0.0)
-			_shape(c, PackedVector2Array([Vector2(-0.62, -0.22), Vector2(-0.3, -0.46), Vector2(0.66, -0.46), Vector2(0.66, 0.2), Vector2(0.36, 0.46), Vector2(-0.62, 0.46)]), Color("ffd84a"))
-			_shape(c, PackedVector2Array([Vector2(-0.62, -0.22), Vector2(-0.3, -0.46), Vector2(0.66, -0.46), Vector2(0.36, -0.22)]), Color("fff0a0"), 0.0)
-			_shape(c, PackedVector2Array([Vector2(0.36, -0.22), Vector2(0.66, -0.46), Vector2(0.66, 0.2), Vector2(0.36, 0.46)]), Color("e8b52e"), 0.0)
-			c.draw_line(Vector2(-0.5, -0.06), Vector2(0.1, -0.06), Color(1, 1, 1, 0.7), 0.08)
-		Eng.SHIELD:      # a soap bubble with a car's worth of room
-			c.draw_circle(Vector2.ZERO, 0.8, Color(0.55, 0.9, 1.0, 0.35))
-			c.draw_arc(Vector2.ZERO, 0.8, 0.0, TAU, 36, S.INK, 0.2, true)
-			for k in 4:
-				c.draw_arc(Vector2.ZERO, 0.8, TAU * k / 4.0, TAU * (k + 1) / 4.0 + 0.05, 12, [Color("6be3ff"), Color("ff9ae0"), Color("ffe58a"), Color("9affc0")][k], 0.12, true)
-			c.draw_arc(Vector2.ZERO, 0.58, PI * 1.05, PI * 1.5, 12, Color(1, 1, 1, 0.9), 0.1, true)
-			c.draw_circle(Vector2(0.34, 0.38), 0.08, Color(1, 1, 1, 0.8))
-		Eng.SKYFALL:      # a fly swatter coming down
-			for k in 3:
-				c.draw_arc(Vector2(0.62, 0.62), 0.24 + 0.17 * k, PI * 1.08, PI * 1.42, 6, Color(1, 1, 1, 0.75 - 0.18 * k), 0.07, true)
-			c.draw_set_transform(o + Vector2(-0.06, 0.02) * s, -0.62, sc)
-			c.draw_line(Vector2(0, 0.0), Vector2(0, 1.02), S.INK, 0.24)
-			c.draw_line(Vector2(0, 0.0), Vector2(0, 0.98), Color("d8dce6"), 0.12)
-			_shape(c, _rr(-0.5, -1.0, 1.0, 1.02, 0.2), S.RED)
-			for k in 4:
-				c.draw_line(Vector2(-0.32 + k * 0.215, -0.86), Vector2(-0.32 + k * 0.215, -0.12), S.RED.darkened(0.45), 0.055)
-				c.draw_line(Vector2(-0.38, -0.8 + k * 0.215), Vector2(0.38, -0.8 + k * 0.215), S.RED.darkened(0.45), 0.055)
+## Radius 1 = the skull; `wild` 0 = dozing, 1 = eyes wide, ears back, mouth open.
+static func cat_face(c: CanvasItem, o: Vector2, s: float, fur: Color, wild: float) -> void:
+	c.draw_set_transform(o, 0.0, Vector2(s, s))
+	var dark := fur.darkened(0.42)
+	for x: float in [-1.0, 1.0]:
+		var tip := Vector2(x * lerpf(0.72, 0.98, wild), lerpf(-1.22, -0.98, wild))
+		_shape(c, PackedVector2Array([Vector2(x * 0.24, -0.62), tip, Vector2(x * 0.92, -0.18)]), fur, 0.16)
+		c.draw_colored_polygon(PackedVector2Array([Vector2(x * 0.42, -0.62), tip.lerp(Vector2(x * 0.6, -0.4), 0.28), Vector2(x * 0.78, -0.34)]), Color("e88a98"))
+	_shape(c, _ell(0, 0.05, 0.96, 0.82, 26), fur, 0.16)
+	for x: float in [-0.26, 0.0, 0.26]:
+		c.draw_line(Vector2(x, -0.7 + absf(x) * 0.25), Vector2(x * 0.8, -0.36), dark, 0.11)
+	c.draw_colored_polygon(_ell(0, 0.42, 0.52, 0.36, 18), Color("fff2e0"))
+	for x: float in [-0.42, 0.42]:
+		var open := lerpf(0.13, 0.25, wild)
+		c.draw_colored_polygon(_ell(x, -0.06, 0.25, open, 16), Color("d8f25a") if wild < 0.6 else Color("ffe23a"))
+		c.draw_colored_polygon(_ell(x, -0.06, lerpf(0.05, 0.10, wild), open * 0.94, 10), S.INK)
+	if wild > 0.25:
+		var gape := 0.34 * wild
+		c.draw_colored_polygon(_ell(0, 0.42 + gape * 0.4, 0.34, gape, 16), Color("5a0f1a"))
+		for x: float in [-0.2, 0.2]:
+			c.draw_colored_polygon(PackedVector2Array([Vector2(x - 0.07, 0.34), Vector2(x + 0.07, 0.34), Vector2(x, 0.34 + gape * 0.8)]), Color.WHITE)
+	c.draw_colored_polygon(PackedVector2Array([Vector2(-0.12, 0.2), Vector2(0.12, 0.2), Vector2(0, 0.33)]), Color("d8607a"))
 	c.draw_set_transform(Vector2.ZERO)
 
 # ---------- the little convertible, from the side ----------
@@ -589,7 +535,7 @@ class PicPanel extends Button:
 	const S = preload("res://scripts/games/mini_racers/mini_racers_style.gd")
 	var word := ""
 	var pic_: Texture2D
-	var sign_ := ""               # what lies on the photo: cup / flag / clock / duo / host / join
+	var sign_ := ""               # what lies on the photo: cup / flag / ko / cat / duo / host / join
 	var skull := false
 	var tilt := 0.0
 	var t := 0.0
@@ -634,21 +580,17 @@ class PicPanel extends Button:
 					for col in 4:
 						var wave := sin(t * 5.0 + col * 0.9) * r * 0.08
 						draw_rect(Rect2(c + Vector2(-r * 0.7 + col * r * 0.45, -r * 0.95 + row * r * 0.4 + wave), Vector2(r * 0.46, r * 0.41)), Color.WHITE if (row + col) % 2 == 0 else S.INK)
-			"ko":         # a bang with a cross in it: the last one is out
-				for ring in 2:
-					var star := PackedVector2Array()
-					for i in 20:
-						star.append(c + Vector2.from_angle(i * TAU / 20.0 + sin(t * 1.5) * 0.08) * r * ([1.32, 0.95] if ring == 0 else [1.14, 0.8])[i % 2])
-					draw_colored_polygon(star, S.INK if ring == 0 else S.RED)
-				for d in [-1.0, 1.0]:
-					draw_line(c + Vector2(-0.4 * d, -0.4) * r, c + Vector2(0.4 * d, 0.4) * r, Color.WHITE, r * 0.24, true)
-			"clock":      # a kitchen timer
-				draw_circle(c, r * 1.08, S.INK)
-				draw_circle(c, r, S.RED)
-				draw_circle(c, r * 0.72, S.PAPER)
-				S.plain(self, Rect2(c + Vector2(-r * 0.2, -r * 1.35), Vector2(r * 0.4, r * 0.36)), S.RED, r * 0.1)
-				draw_line(c, c + Vector2.from_angle(t * 2.0) * r * 0.56, S.INK, r * 0.14, true)
-				draw_circle(c, r * 0.12, S.INK)
+			"ko":         # the red flag, and the cat waiting under it
+				draw_line(c + Vector2(-r * 0.95, -r * 1.2), c + Vector2(-r * 0.95, r), S.INK, r * 0.26)
+				draw_line(c + Vector2(-r * 0.95, -r * 1.2), c + Vector2(-r * 0.95, r), Color.WHITE, r * 0.13)
+				var wave := sin(t * 5.0) * r * 0.08
+				var cloth := PackedVector2Array([c + Vector2(-r * 0.86, -r * 1.2), c + Vector2(r * 0.75, -r * 0.85 + wave), c + Vector2(-r * 0.86, -r * 0.4)])
+				draw_colored_polygon(cloth, S.RED)
+				T.cat_face(self, size / 2.0 + c + Vector2(r * 0.2, r * 0.42), r * 0.62, Color("e8923c") if not skull else Color("5a4a80"), 0.5 + 0.5 * hot)
+				draw_set_transform(size / 2.0, tilt * (1.0 - hot) + 0.006 * sin(t * 1.3 + tilt * 90.0), Vector2.ONE * (1.0 + 0.025 * hot - (0.03 if is_pressed() else 0.0)))
+			"cat":
+				T.cat_face(self, size / 2.0 + c, r * 1.05, Color("e8923c") if not skull else Color("5a4a80"), 0.75 + 0.25 * sin(t * 2.4))
+				draw_set_transform(size / 2.0, tilt * (1.0 - hot) + 0.006 * sin(t * 1.3 + tilt * 90.0), Vector2.ONE * (1.0 + 0.025 * hot - (0.03 if is_pressed() else 0.0)))
 			"duo":
 				for i in 2:
 					var o := c + Vector2((i * 1.3 - 0.9) * r, 0)

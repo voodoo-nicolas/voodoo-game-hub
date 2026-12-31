@@ -18,7 +18,8 @@ const LINING := {
 	"toybox": [["brick_a", "brick_b", "brick_c", "brick_d"], 1.6, "x", 0.25], "blocks": [["brick_a", "brick_b", "brick_c", "brick_d"], 1.6, "x", 0.25],
 	"underbed": [["crayon_a", "crayon_c", "crayon_b", "crayon_d"], 1.5, "z", 0.8], "bubbles": [["swab"], 1.5, "x", 0.5], "tub": [["swab"], 1.5, "x", 0.5],
 	"towels": [["peg"], 1.5, "z", 0.8], "cobweb": [["spool"], 1.7, "x", 2.6], "trunks": [["pencil_a", "pencil_c"], 1.35, "z", 0.8], "rafters": [["bolt", "twig"], 1.4, "z", 0.8],
-	"greenhouse": [["twig"], 1.4, "x", 0.6], "backyard": [["twig", "pebbles"], 1.3, "x", 1.0], "anthill": [["pebbles", "pebbles", "twig"], 1.4, "x", 1.0]}
+	"greenhouse": [["twig"], 1.4, "x", 0.6], "backyard": [["twig", "pebbles"], 1.3, "x", 1.0], "anthill": [["pebbles", "pebbles", "twig"], 1.4, "x", 1.0],
+	"getaway": [["twig", "pebbles", "twig"], 1.35, "x", 0.9], "backdoor": [["cork", "sugar", "cork"], 1.5, "x", 2.0], "hallway": [["domino"], 1.5, "x", 1.0]}
 const WET := {"jam": Color("b3122f"), "honey": Color("e89a1a"), "soda": Color("7a3a1c"), "soap": Color("c8ecff"), "web": Color("d8dce4"), "mud": Color("4a3020")}
 
 var w
@@ -57,7 +58,7 @@ func _ribbon() -> void:
 	for c0 in range(0, n, CHUNK):
 		var st: SurfaceTool = w.new_st()
 		for i in range(c0, mini(c0 + CHUNK, n)):
-			if t.hole[i] == 1:
+			if t.hole[i] == 1 or i == int(t.seam):      # (a one-way course ends at its seam)
 				continue
 			var j := (i + 1) % n
 			var ya: float = (t.pos[i] as Vector3).y + float(t.rise[i])
@@ -114,9 +115,9 @@ func _ribbon() -> void:
 						st.set_uv(Vector2(under[k].x, under[k].z) * 0.3)
 						st.add_vertex(under[k])
 			# closing faces at a lip and behind a hole
-			if ends or t.hole[j] == 1:
+			if ends or t.hole[j] == 1 or j == int(t.seam):
 				_face(st, b, yb, d, 1.0, ga)
-			if t.hole[posmod(i - 1, n)] == 1 or ((t.pos[posmod(i - 1, n)] as Vector3).y < ya - 1.5 - float(t.rise[i]) and t.hole[posmod(i - 1, n)] == 0):
+			if (bool(t.open) and i == int(t.seam) + 1) or t.hole[posmod(i - 1, n)] == 1 or ((t.pos[posmod(i - 1, n)] as Vector3).y < ya - 1.5 - float(t.rise[i]) and t.hole[posmod(i - 1, n)] == 0):
 				_face(st, a, ya, d, -1.0, 0.0)
 		var mi: MeshInstance3D = w.mesh_of(st, w.road_mat)
 		mi.name = "Road%d" % c0
@@ -279,14 +280,21 @@ func _start() -> void:
 	var xf := Transform3D(Basis.looking_at(Vector3(d.x, 0, d.y), Vector3.UP), t.pos[0])
 	var hw := float(t.lims[0]) + 1.7
 	var st: SurfaceTool = w.new_st()
-	var high := 10.5
+	var high := 10.5 if not w.engine.hunted() else 19.0      # the cat runs under it
+	var roof := INF                    # a bridge over the start: the gate stays below it (Block City, 2026-12-31)
+	for j in range(12, int(t.n) - 12):
+		var over: Vector3 = (t.pos[j] as Vector3) - (t.pos[0] as Vector3)
+		if over.y > 6.0 and Vector2(over.x, over.z).length() < hw + float(t.lims[j]) + 4.0:
+			roof = minf(roof, over.y - 0.9)
+	high = minf(high, roof - 1.5)
+	var tip := clampf(roof - high, 1.5, 4.4)      # how far the pencils stand up over the ruler
 	for s: float in [-1.0, 1.0]:       # two pencils, point up
 		var c := Color("f0b41e") if s < 0.0 else Color("d8382c")
 		w.cyl(st, w.at(s * hw, 0, 0), 0.75, 0.75, 1.5, Color("ef8f9a"), 12)
 		w.cyl(st, w.at(s * hw, 1.5, 0), 0.80, 0.80, 0.8, Color("c9ced6"), 12)
-		w.cyl(st, w.at(s * hw, 2.3, 0), 0.76, 0.76, high - 0.2, c, 6)
-		w.cyl(st, w.at(s * hw, high + 2.1, 0), 0.76, 0.22, 1.7, Color("ecc894"), 6)
-		w.cyl(st, w.at(s * hw, high + 3.8, 0), 0.22, 0.02, 0.6, Color("2a2a30"), 6)
+		w.cyl(st, w.at(s * hw, 2.3, 0), 0.76, 0.76, high + tip - 4.6, c, 6)
+		w.cyl(st, w.at(s * hw, high + tip - 2.3, 0), 0.76, 0.22, 1.7, Color("ecc894"), 6)
+		w.cyl(st, w.at(s * hw, high + tip - 0.6, 0), 0.22, 0.02, 0.6, Color("2a2a30"), 6)
 	# the ruler across
 	w.rbox(st, w.at(0, high, 0), Vector3(hw * 2.0 + 3.0, 2.7, 0.34), Color("f4d27a"), 0.08)
 	var many := int(hw * 2.0 + 2.0)
@@ -299,7 +307,8 @@ func _start() -> void:
 	w.rbox(st, w.at(0, high - 2.3, 0), Vector3(5.4, 1.9, 0.6), Color("22242e"), 0.3)
 	w.mesh_of(st, w.lit_mat).transform = xf
 	w.word("START", xf * Transform3D(Basis.IDENTITY, Vector3(0, high + 0.25, 0.2)), 1.7, Color("c03a22"))
-	w.word("FINISH", xf * Transform3D(Basis(Vector3.UP, PI), Vector3(0, high + 0.25, -0.2)), 1.7, Color("c03a22"))
+	if not bool(t.open):
+		w.word("FINISH", xf * Transform3D(Basis(Vector3.UP, PI), Vector3(0, high + 0.25, -0.2)), 1.7, Color("c03a22"))
 	for k in 3:
 		var lamp: SurfaceTool = w.new_st()
 		w.ball(lamp, w.at(-1.6 + k * 1.6, high - 2.3, 0.3), 0.6, Color.WHITE, 14, 8)
@@ -308,7 +317,13 @@ func _start() -> void:
 		mi.transform = xf
 		mi.cast_shadow = OFF
 		w.start_lamps.append(m)
-	# the chequered line
+	_line(xf)
+	if bool(t.open):          # the finish: at the mouse hole (mini_racers_rooms.gd builds the wall)
+		var f: int = t.finish
+		_line(Transform3D(Basis.looking_at(Vector3(t.dir[f].x, 0, t.dir[f].y), Vector3.UP), t.pos[f]))
+
+## The chequered line.
+func _line(xf: Transform3D) -> void:
 	var ln: SurfaceTool = w.new_st()
 	var half := float(t.half)
 	for x in 12:

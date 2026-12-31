@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Mini Racers: is every course free? Shoots rays along the lane of every sample against all that was built (triangles,
 ## not collision shapes; without the rows that line a course, which the road places by the same rule) and lists what stands in the way of a car or of the camera behind it.
-##   godot --headless --script res://tools/mini_racers_clear.gd -- 0-17
+##   godot --headless --script res://tools/mini_racers_clear.gd -- 0-20
 
 const Eng = preload("res://scripts/games/mini_racers/mini_racers_engine.gd")
 const Tracks = preload("res://scripts/games/mini_racers/mini_racers_tracks.gd")
@@ -12,7 +12,7 @@ func _initialize() -> void:
 	_run()
 
 func _run() -> void:
-	var a: PackedStringArray = (OS.get_cmdline_user_args()[0] if not OS.get_cmdline_user_args().is_empty() else "0-17").split("-")
+	var a: PackedStringArray = (OS.get_cmdline_user_args()[0] if not OS.get_cmdline_user_args().is_empty() else "0-20").split("-")
 	var w = World.new()
 	root.add_child(w)
 	await process_frame
@@ -61,10 +61,10 @@ func _moves(n: Node, w) -> bool:
 	for kv in w.karts:
 		if kv.is_ancestor_of(n):
 			return true
-	return w.critters.is_ancestor_of(n) or w.box_nodes.has(n) or w.extras.is_ancestor_of(n) or "Shaft" in str(n.name)
+	return w.critters.is_ancestor_of(n) or w.extras.is_ancestor_of(n) or "Shaft" in str(n.name)
 
 func _what(n: GeometryInstance3D, w) -> String:
-	for q in [["road", w.road_mat], ["lit", w.lit_mat], ["thing", w.thing_mat], ["car", w.car_mat], ["glow", w.glow_mat], ["pad", w.pad_mat]]:
+	for q in [["road", w.road_mat], ["lit", w.lit_mat], ["thing", w.thing_mat], ["plant", w.plant_mat], ["car", w.car_mat], ["glow", w.glow_mat], ["pad", w.pad_mat]]:
 		if n.material_override == q[1]:
 			return "%s:%s" % [q[0], n.name]
 	return "?:" + n.name
