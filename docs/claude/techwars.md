@@ -1,4 +1,4 @@
-# Rust Pilot (id `techwars`, Action, free; "In development" until pack 3)
+# Rust Pilot (id `techwars`, Action, free; "In development" until pack 3, LIVE 2026-12-30)
 
 Owner's request: "make a game where youre inside a mechanical robotic armor. you fight against other robots in a post apocyliptic
 world." First person inside a 4.6 m suit, landscape, everything built in code (no models, no texture files). 75 missions in five
