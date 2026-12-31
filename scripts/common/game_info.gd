@@ -1000,8 +1000,21 @@ func _drop_chip(chip: Button) -> void:
 	if is_instance_valid(chip) and not chip.is_queued_for_deletion():
 		chip.queue_free()
 
+## No other game is offered during play (STANDARDS §11, owner 2026-12-31): any press after the round
+## ended means the player has moved on, so the card does not come, and a press beside it sends it away.
+var _promo_press_ms: int = -100000
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventKey or event is InputEventJoypadButton) or not event.is_pressed():
+		return
+	_promo_press_ms = Time.get_ticks_msec()
+	if is_instance_valid(_promo_panel) and not ("position" in event and _promo_panel.get_global_rect().has_point(event.position)):
+		_end_promo(_promo_panel)
+
 func _show_promo(p: Dictionary) -> void:
 	if not is_inside_tree() or _promo_panel != null:
+		return
+	if _promo_press_ms > _promo_msec or get_tree().paused:
 		return
 	if _toast_panel != null:  # a badge toast first
 		var tw := create_tween()

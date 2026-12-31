@@ -66,7 +66,7 @@ func _brought(feats: Array) -> String:
 			for x in l:
 				if x.id == g[1]:
 					got.append(tr(x.name))
-	return tr("Feat done! New in the Shop: %s") % ", ".join(PackedStringArray(got)) if not got.is_empty() else ""
+	return tr("Feat done! New in the Hangar: %s") % ", ".join(PackedStringArray(got)) if not got.is_empty() else ""
 
 ## A guest before the host has begun.
 func wait_for_host() -> void:
@@ -81,7 +81,7 @@ func _battle_card(p_head: String, col: Color, p_note: String, host: bool) -> voi
 	total = -1
 	again.visible = host
 	again.text = tr("NEXT BATTLE")
-	shop.text = tr("Shop").to_upper()
+	shop.text = tr("Hangar").to_upper()
 	shop.set_meta("dot", game.progress.can_afford_any())
 	home_btn.text = "🏠 " + tr("Home")
 	shown = 0.0
@@ -101,9 +101,9 @@ func open(e, mission: int, got: Array, was: int, pay: int, best: bool, feats: Ar
 	stars.clear()
 	again.visible = true
 	if mission >= 0:
-		var third := tr("In %s") % ("%d:%02d" % [e.par / 60, e.par % 60]) if e.par > 0 else tr("Beacon over half")
+		var third := tr("In %s") % ("%d:%02d" % [e.par / 60, e.par % 60]) if e.par > 0 else (tr("Hauler over half") if e.goals.any(func(q): return q.type == "escort") and not e.goals.any(func(q): return q.type == "hold") else tr("Beacon over half"))
 		stars = [[got[0], tr("Mission won")], [got[1], tr("Armor over half") if e.falls == 0 else tr("Without going down")], [got[2], third]]
-		head = tr("MISSION WON") if e.won else (tr("BEACON LOST") if e.why == "beacon" else tr("TOO LATE") if e.why == "late" else tr("SUIT DOWN"))
+		head = tr("MISSION WON") if e.won else (tr("BEACON LOST") if e.why == "beacon" else tr("HAULER LOST") if e.why == "hauler" else tr("TOO LATE") if e.why == "late" else tr("SUIT DOWN"))
 	else:
 		head = tr("WAVE %d") % maxi(1, e.wave + 1)
 		lines.append([tr("Best wave"), str(int(game.progress.data.wave))])
@@ -113,6 +113,10 @@ func open(e, mission: int, got: Array, was: int, pay: int, best: bool, feats: Ar
 	lines.append([tr("Distance on foot"), tr("%d m") % int(e.walked)])
 	if e.blooms > 0:
 		lines.append([tr("Rustblooms saved"), str(e.blooms)])
+	if e.felled > 0:
+		lines.append([tr("Buildings brought down"), str(e.felled)])
+	if e.squashed > 0:
+		lines.append([tr("Robots squashed"), str(e.squashed)])
 	lines.append([tr("Robots destroyed"), str(e.kills)])
 	lines.append([tr("Parts shot off"), str(e.parts_off)])
 	if e.fired > 0:
@@ -123,15 +127,19 @@ func open(e, mission: int, got: Array, was: int, pay: int, best: bool, feats: Ar
 	if note == "" and not e.won and mission >= 0 and e.stage > 0:
 		note = tr("You go on from objective %d, with whole armor.") % (e.stage + 1)
 	if note == "" and not e.won and mission >= 0:
-		note = tr("Hold the ground near the Beacon.") if e.why == "beacon" else tr("Run past them: only the lights count.") if e.why == "late" else tr("XP buys armor in the Shop.")
+		note = tr("Hold the ground near the Beacon.") if e.why == "beacon" else tr("Walk beside the Hauler: it stops for nobody but you.") if e.why == "hauler" else tr("Run past them: only the lights count.") if e.why == "late" else tr("XP buys armor in the Hangar.")
 	if note == "" and mission >= 0 and e.won and was == 0 and mission + 1 < Data.MISSIONS.size() and int(Data.MISSIONS[mission + 1].z) != int(e.zone):
 		note = tr("New place open: %s") % tr(Data.ZONES[int(Data.MISSIONS[mission + 1].z)].name)
 	if mission == Data.MISSIONS.size() - 1 and e.won:
 		note = tr("The Foundry is silent. The garden is open.")
+	if str(game.crate_chip) != "":
+		note = tr("Found: %s. Fit it in the Hangar.") % tr(Data.chip(game.crate_chip).name)
+	elif mission >= 0 and e.won and not game.progress.has_crate(mission) and note == "":
+		note = tr("A yellow crate is still hidden here.")
 	if not feats.is_empty():
 		note = _brought(feats)
 	again.text = tr("NEXT MISSION") if e.won and mission + 1 < Data.MISSIONS.size() and mission >= 0 else (tr("GO ON") if e.stage > 0 else tr("TRY AGAIN")) if not e.won and mission >= 0 else tr("PLAY AGAIN")
-	shop.text = tr("Shop").to_upper()
+	shop.text = tr("Hangar").to_upper()
 	shop.set_meta("dot", game.progress.can_afford_any())
 	home_btn.text = "🏠 " + tr("Home")
 	shown = 0.0

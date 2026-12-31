@@ -83,7 +83,7 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
 - Pause menu (redesigned games): RESUME dominant / [helps] / Restart / 🏆 Records / ⚙ Options / 🏠 Home, ❓ 📸 corner icons (old games: Resume / [helps] / Restart / How to Play / 🏆 / 📊 / 📸 / ⚙ Options / 🏠 Home).
 - Landing (redesigned games): one PLAY + ≤ 2 secondary + 🏆 RECORDS + ⚙ OPTIONS + ← Hub; setup one decision per slide; no vertical scroll on navigation screens. Floating SettingsDrawer retired (stub for old packs; never delete the class).
 - Helps (§17): every game offers 💡/❤/⏭... from one kit pool per game: 3 max, one back 24 h after the LAST use; exemptions only in `hub.py` `NO_HELPS` with a reason.
-- Skins: Classic default, Voodoo opt-in. Kit buttons one blue colour, green only for Start/Resume. Arcade games keep their own backgrounds.
+- Skins: Classic default, Voodoo opt-in. Kit buttons one blue colour, green only for Start/Resume off the Landing. **The Landing's PLAY/Resume is never the big green button (owner 2026-12-29, §9.8a)**: a kit look (cfg `play_look`/`play_color`, else picked from the game id) or the game's own design; check it when making or editing a game. Arcade games keep their own backgrounds.
 - Layout: inside safe area, fit viewport width, test text scale 1.0 and 1.4.
 - Don't market as kids' education (Google Play Families policy conflicts with Drinking Games).
 

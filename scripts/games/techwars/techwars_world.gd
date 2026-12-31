@@ -11,6 +11,7 @@ const Look = preload("res://scripts/games/techwars/techwars_look.gd")
 const Build = preload("res://scripts/games/techwars/techwars_build.gd")
 const Robot = preload("res://scripts/games/techwars/techwars_robot.gd")
 const Fx = preload("res://scripts/games/techwars/techwars_fx.gd")
+const Parts = preload("res://scripts/games/techwars/techwars_parts.gd")
 const Bloom = preload("res://scripts/games/techwars/techwars_bloom.gd")
 
 const FOV := 66.0
@@ -52,6 +53,21 @@ var _packs: Array = []
 var _lamp: OmniLight3D
 var _lamp_t := 0.0
 var _smoke_t := 0.0
+var _spans := {}                 # box of the map -> [its mesh, first corner, corners]: so that one house can go
+var _made := {}                  # box -> node: rubble that came later
+var _falls: Array = []           # {n: pivot, d, t, secs, way: the angle it ends at, sink}
+var _posts := {}                 # kind -> MultiMesh
+var _post_no := []               # post -> its place in there
+var _post_falls: Array = []      # [post, seconds so far]
+var _plan_old := false
+var _domes := {}                 # id of an Umbrella -> its bubble
+var _crate: Node3D
+var _ammo: Array = []
+var _own := {}                   # our drones: id -> node
+var _decoy: Robot
+var nv := 0.0                    # how far the night vision is on, 0..1
+var _env: Environment
+var _over := 0.0                 # how far up the picture from above is, 0..1
 
 static func is_weak() -> bool:
 	var gpu := RenderingServer.get_video_adapter_name()
@@ -82,24 +98,41 @@ func build(e: E, p_skin: String, p_quality: int, p_paint: Dictionary) -> void:
 	skin = p_skin
 	quality = p_quality
 	paint = p_paint
-	look = Look.of(e.zone, skin)
+	look = Look.of(e.zone, skin, e.night)
 	for c in stage.get_children():
 		c.queue_free()
 	robots.clear()
 	cars.clear()
 	_stacks.clear()
 	_packs.clear()
+	for d in [_spans, _made, _posts, _domes, _own]:
+		d.clear()
+	for d in [_falls, _post_no, _post_falls, _ammo]:
+		d.clear()
+	_crate = null
+	_decoy = null
+	nv = 0.0
+	_over = 0.0
 	shake = 0.0
 	_jobs = [_make_noise, _make_light, _make_sky, _make_plan, _make_ground]
 	for k in 6:
 		_jobs.append(_make_blocks.bind(k))
+	_jobs.append_array([_make_canal, _make_posts, _make_things])
 	for k in 4:
 		_jobs.append(_make_street.bind(k))
 	for k in 3:
 		_jobs.append(_make_green.bind(k))
 	_jobs.append(_make_goal)
 	_jobs.append_array([_make_rim.bind(0), _make_rim.bind(1), _make_far, _make_cars, _make_bits, _make_fx, _make_arms])
-	for k in ["skitter", "grunt", "drone", "lancer", "warden", "brute", "turret", "ace"]:
+	var kinds := {}
+	for g in e.goals:
+		for w in g.waves:
+			for k in w:
+				kinds[k] = true
+	if e.mission < 0:
+		for k in ["skitter", "grunt", "drone", "lancer", "warden", "brute", "roller", "tank", "sniper"]:
+			kinds[k] = true
+	for k in kinds:
 		_jobs.append(Robot.meshes.bind(k, bool(look.neon)))
 	_jobs.append(_make_giant)
 	_count = _jobs.size()
@@ -144,6 +177,7 @@ func _make_light() -> void:
 		env.adjustment_contrast = 1.07
 		env.adjustment_saturation = 1.12
 	cam.environment = env
+	_env = env
 	if _real():
 		var sun := DirectionalLight3D.new()
 		sun.light_color = Color(look.sun[0])
@@ -167,7 +201,7 @@ func _make_sky() -> void:
 	dome.height = 1400.0
 	dome.radial_segments = 32
 	dome.rings = 16
-	var m := Look.plain(Look.SKY, look, {"high": Color(look.sky[0]), "middle": Color(look.sky[1]), "low": Color(look.sky[2]), "cloudy": look.cloud, "stars": 1.0 if look.neon or engine.zone == 4 else 0.0})
+	var m := Look.plain(Look.SKY, look, {"high": Color(look.sky[0]), "middle": Color(look.sky[1]), "low": Color(look.sky[2]), "cloudy": look.cloud, "stars": 1.0 if look.neon or engine.zone == 4 or look.night else 0.0})
 	m.render_priority = -100
 	var s := _mesh(dome, m)
 	s.name = "Sky"
@@ -186,25 +220,115 @@ func _make_plan() -> void:
 	stage.add_child(_plan)
 
 func _make_ground() -> void:
-	var p := PlaneMesh.new()
-	p.size = Vector2(1400, 1400)
 	_ground = Look.surface(Look.GROUND, look, _real(), {"plan": _plan.get_texture(), "dirt_a": Color(look.dirt[0]), "dirt_b": Color(look.dirt[1]), "road_col": Color(look.road), "pool_col": Color(look.wet[0]), "pool": look.wet[1],
 		"use_shade": 0.0 if _real() else 1.0, "neon": 1.0 if look.neon else 0.0})
-	_mesh(p, _ground).name = "Ground"
+	var c: float = engine.map.canal
+	var parts := [Rect2(-700, -700, 1400, 1400)]
+	if absf(c) < Map.HALF:                             # the canal is a gap in the ground
+		var h := Map.HALF
+		parts = [Rect2(-700, -700, 1400, 700 + c - Map.BANK), Rect2(-700, c + Map.BANK, 1400, 700 - c - Map.BANK), Rect2(-700, c - Map.BANK, 700 - h, Map.BANK * 2.0), Rect2(h, c - Map.BANK, 700 - h, Map.BANK * 2.0)]
+	for q in parts:
+		var p := PlaneMesh.new()
+		p.size = q.size
+		var n := _mesh(p, _ground)
+		n.name = "Ground"
+		n.position = Vector3(q.get_center().x, 0, q.get_center().y)
 	_city = Look.surface(Look.CITY, look, _real(), {"lamp": Color(look.glow), "dust": Color(look.dirt[1]), "snow": 1.0 if engine.zone == 3 and not look.neon else 0.0, "neon": 1.0 if look.neon else 0.0})
 
 ## The buildings, a slice of the field at a time (so what is behind you is not drawn).
 func _make_blocks(part: int) -> void:
 	var m := Look.Maker.new()
-	for b in engine.map.boxes:
+	var mine := []
+	for i in engine.map.boxes.size():
+		var b: Dictionary = engine.map.boxes[i]
+		if b.gone:
+			continue
 		var c: Vector3 = (b.a + b.b) * 0.5
 		var k := clampi(int((c.x + 110.0) / 73.4), 0, 2) + (3 if c.z > 0.0 else 0)
 		if k == part:
+			var from := m.v.size()
 			Build.dress(m, b, look, quality > 0)
+			mine.append([i, from, m.v.size() - from])
 			if b.k == "stack":
-				_stacks.append(Vector3(c.x, b.b.y, c.z))
+				_stacks.append([Vector3(c.x, b.b.y, c.z), i])
 	if not m.idx.is_empty():
-		_mesh(m.mesh(), _city, true)
+		var n := _mesh(m.mesh(), _city, true)
+		for x in mine:
+			_spans[x[0]] = [n.mesh, x[1], x[2]]
+
+func _make_canal() -> void:
+	if absf(engine.map.canal) > Map.HALF:
+		return
+	var m := Look.Maker.new()
+	Build.canal(m, engine.map, engine.zone, look, quality > 0)
+	_mesh(m.mesh(), _city)
+	var p := PlaneMesh.new()
+	p.size = Vector2(Map.HALF * 2.0 + 8.0, Map.BANK * 2.0 + 0.6)
+	var deep: Color = [Color("2c2a22"), Color("1c3a20"), Color("201410"), Color("1c3c50"), Color("141c30")][engine.zone]
+	var n := _mesh(p, Look.surface(Look.WATER, look, false, {"deep": deep if not look.night else deep.darkened(0.7), "hot": 1.0 if engine.map.hot else 0.0}))
+	n.position = Vector3(0, -0.95, engine.map.canal)
+
+func _post_at(i: int, k: float) -> Transform3D:
+	var p: Dictionary = engine.map.posts[i]
+	var b := Basis(Vector3.UP, p.yaw) * (float(p.h) / (8.6 if p.k != "tree" else 8.75))
+	if k > 0.0 and p.has("d"):
+		b = Basis((p.d as Vector3).cross(Vector3.UP) * -1.0, k * 1.52) * b
+	return Transform3D(b, p.p + Vector3(0, 0.25 * k, 0))
+
+var _glow: MultiMesh
+var _glow_mat: ShaderMaterial
+const GLOW_K := 0.62
+
+func _light_at(i: int) -> Transform3D:
+	return Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3(0, -50, 0)) if engine.map.posts[i].down else _post_at(i, 0.0)
+
+func _make_posts() -> void:
+	var by := {}
+	for i in engine.map.posts.size():
+		var k: String = engine.map.posts[i].k
+		if not by.has(k):
+			by[k] = []
+		_post_no.append(by[k].size())
+		by[k].append(i)
+	for k in by:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = Build.post(k, engine.zone, look, quality > 0)
+		mm.instance_count = by[k].size()
+		for n in by[k].size():
+			mm.set_instance_transform(n, _post_at(by[k][n], 1.0 if engine.map.posts[by[k][n]].down else 0.0))
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.material_override = _city
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _real() else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.custom_aabb = AABB(Vector3(-125, -5, -125), Vector3(250, 30, 250))
+		stage.add_child(node)
+		_posts[k] = mm
+		if k == "lamp" and (look.night or look.neon or engine.zone == 4):      # they burn: the light goes out when they fall
+			_glow = MultiMesh.new()
+			_glow.transform_format = MultiMesh.TRANSFORM_3D
+			_glow.mesh = Build.glow()
+			_glow.instance_count = by[k].size()
+			for n in by[k].size():
+				_glow.set_instance_transform(n, _light_at(by[k][n]))
+			var g := MultiMeshInstance3D.new()
+			g.multimesh = _glow
+			_glow_mat = Look.plain(Look.GLOW, look, {"lamp": Color(look.glow).lerp(Color("ffc98a"), 0.0 if look.neon else (0.85 if look.night else 0.4))})
+			_glow_mat.set_shader_parameter("strong", GLOW_K)
+			g.material_override = _glow_mat
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			g.custom_aabb = node.custom_aabb
+			stage.add_child(g)
+
+## The yellow crate, and your drones: made now, so that nothing stops the picture later.
+func _make_things() -> void:
+	var mat := Look.surface(Look.HULL, look, _real())
+	if engine.crate != null:
+		_crate = _mesh(Parts.crate(), mat)
+	var id := engine.drone_id()
+	if id in ["scout", "wasp", "gunner", "medic"]:
+		_own[id] = _mesh(Parts.drone(id, Color(paint.col)), mat)
+		_own[id].visible = false
 
 func _make_street(part: int) -> void:
 	var m := Look.Maker.new()
@@ -245,6 +369,11 @@ func _make_far() -> void:
 	var m := Look.Maker.new()
 	Build.far(m, engine.zone, look, engine.seed_used, [54, 80, 110][quality])
 	_mesh(m.mesh(), _city)
+	var g := Look.Maker.new()                          # the giant stands clear of the haze
+	Build.landmark(g, engine.zone, look)
+	var mat := _city.duplicate() as ShaderMaterial
+	mat.set_shader_parameter("fog_k", float(look.fog[1]) * (0.42 if engine.zone != 3 else 0.30))
+	_mesh(g.mesh(), mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _make_cars() -> void:
 	var mat := Look.surface(Look.HULL, look, _real(), {"burnt": 0.35, "power": 0.0})
@@ -294,7 +423,7 @@ func _make_fx() -> void:
 func _make_arms() -> void:
 	arm_mat = Look.surface(Look.HULL, look, _real(), {"near_cam": 1.0})
 	for i in 2:
-		arm[i].mesh = Robot.arm_mesh(engine.arms[i].id, Color(paint.col), Color(paint.trim), bool(look.neon))
+		arm[i].mesh = Robot.arm_mesh(engine.arms[i].id, Color(paint.col), Color(paint.trim), bool(look.neon), 1.0 if i == 0 else -1.0)
 		arm[i].material_override = arm_mat
 		arm[i].scale = Vector3.ONE * 0.56
 
@@ -318,6 +447,8 @@ func _make_giant() -> void:
 # ================================================================ what happened
 
 func _pop(o: Vector3, c: Color, strong: float) -> void:
+	if nv > 0.5 and strong > 3.0:
+		_blind = minf(1.0, _blind + strong * 0.06)
 	if _lamp != null:
 		_lamp.position = o
 		_lamp.light_color = c
@@ -456,9 +587,137 @@ func show_events(list: Array) -> void:
 				fx.sparks(ev.c.p + Vector3(0, 0.8, 0), 10, Color("ffc880"), 8.0)
 				fx.chips(ev.c.p + Vector3(0, 0.8, 0), 4, Color("6c5a4c"), 0.4, 6.0)
 				shake = minf(1.0, shake + 0.2)
+			"splash":
+				shake = minf(1.0, shake + 0.25)
+				for i in 10:
+					fx.puff(Fx.SMOKE, Vector3(ev.p.x + randfn(0, 1.2), -0.6, ev.p.z + randfn(0, 1.2)), Vector3(randfn(0, 1.5), randf_range(3, 7), randfn(0, 1.5)), 0.8, 0.4, 1.4, Color(0.75, 0.82, 0.86, 0.6) if not ev.hot else Color(1.0, 0.4, 0.1, 0.8), 9.0)
+			"crack":
+				var b: Dictionary = engine.map.boxes[ev.b]
+				var o: Vector3 = (b.a + b.b) * 0.5
+				for i in 5:
+					fx.dust(Vector3(randf_range(b.a.x, b.b.x), randf_range(1.0, minf(b.b.y, 14.0)), b.b.z if engine.pos.z > o.z else b.a.z), 1.8, 2, Color(look.dirt[1]))
+				fx.chips(Vector3(o.x, minf(o.y, 6.0), o.z), 6, Color(look.wall[0]), 0.5, 9.0)
+			"fall":
+				_let_fall(ev)
+			"fell":
+				_has_fallen(ev)
+			"timber":
+				_post_falls.append([ev.i, 0.0, ev.d])
+			"log":
+				fx.dust(ev.p, 2.6, 5, Color(look.dirt[1]))
+				_plan_old = true
+			"dome":
+				if _domes.has(ev.r.id):
+					_domes[ev.r.id].set_meta("hit", 1.0)
+				if ev.d > 3.0:
+					fx.puff(Fx.GLOW, ev.p, Vector3.ZERO, 0.25, 0.5, 1.8, Color("63d8ff"), 0.0, 0.0, 1.2)
+			"dome_down":
+				for i in 16:
+					fx.sparks(ev.p + Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)).normalized() * E.DOME_R, 2, Color("63d8ff"), 5.0)
+			"mend":
+				if randf() < 0.5:
+					fx.streak(ev.from, ev.to, 0.09 + randf() * 0.05, Color("50ff90"), 1.0)
+					if randf() < 0.3:
+						fx.sparks(ev.to, 1, Color("90ffb0"), 4.0)
+			"squash":
+				shake = minf(1.3, shake + 0.3)
+			"drone":
+				fx.puff(Fx.GLOW, ev.p, Vector3.ZERO, 0.3, 0.4, 1.6, Color("63e8ff"), 0.0, 0.0, 1.0)
+			"wing":
+				fx.puff(Fx.STAR, ev.p, engine.vel, 0.05, 0.16, 0.24, Color("ffd060"), 0.0, 0.0, 1.2)
+			"sting":
+				shake = minf(1.3, shake + 0.5)
+			"crate":
+				for i in 30:
+					var a := randf() * TAU
+					fx.puff(Fx.GLOW, engine.pos + Vector3(cos(a) * 1.6, randf_range(0.5, 3.0), sin(a) * 1.6), Vector3(cos(a) * 2.0, randf_range(2, 6), sin(a) * 2.0), 1.1, 0.24, 0.05, Color("ffd24a"), 1.0, 0.5, 1.4)
+			"loaded":
+				for i in 8:
+					fx.puff(Fx.GLOW, engine.eye() + engine.forward() * 2.6 + Vector3(randfn(0, 1.2), randfn(-0.8, 0.8), randfn(0, 1.2)), Vector3(0, 1.8, 0), 0.6, 0.20, 0.05, Color("ffc83a"), 0.0, 0.0, 0.8)
 			"fixed":
 				for i in 8:
 					fx.puff(Fx.GLOW, engine.eye() + engine.forward() * 2.6 + Vector3(randfn(0, 1.2), randfn(-0.8, 0.8), randfn(0, 1.2)), Vector3(0, 1.8, 0), 0.6, 0.20, 0.05, Color("50ff90"), 0.0, 0.0, 0.8)
+
+# ================================================================ what falls down
+
+## The house leaves its big mesh and becomes a thing of its own that tips over.
+func _let_fall(ev: Dictionary) -> void:
+	var b: Dictionary = engine.map.boxes[ev.b]
+	if _spans.has(ev.b):                               # its corners all go to one point: nothing is drawn any more
+		var sp: Array = _spans[ev.b]
+		var none := PackedByteArray()
+		none.resize(int(sp[2]) * 12)
+		(sp[0] as ArrayMesh).surface_update_vertex_region(0, int(sp[1]) * 12, none)
+		_spans.erase(ev.b)
+	elif _made.has(ev.b):
+		_made[ev.b].queue_free()
+		_made.erase(ev.b)
+	var m := Look.Maker.new()
+	Build.dress(m, b, look, quality > 1)
+	if m.idx.is_empty():
+		return
+	var o: Vector3 = (b.a + b.b) * 0.5
+	var foot := Vector3(o.x, b.a.y, o.z) + Vector3(ev.d.x * (b.b.x - b.a.x), 0, ev.d.z * (b.b.z - b.a.z)) * 0.5
+	var piv := Node3D.new()
+	stage.add_child(piv)
+	piv.position = foot
+	var n := MeshInstance3D.new()
+	n.mesh = m.mesh()
+	n.material_override = _city
+	n.position = -foot
+	piv.add_child(n)
+	_falls.append({"n": piv, "d": ev.d, "t": 0.0, "secs": float(ev.secs), "tip": not (ev.heap as Dictionary).is_empty(), "b": b})
+	fx.dust(Vector3(o.x, b.a.y, o.z), 5.0, 8, Color(look.dirt[1]))
+
+func _has_fallen(ev: Dictionary) -> void:
+	for f in _falls.duplicate():
+		if is_same(f.b, engine.map.boxes[ev.b]):
+			f.n.queue_free()
+			_falls.erase(f)
+	for i in ev.made:
+		var m := Look.Maker.new()
+		Build.dress(m, engine.map.boxes[i], look, quality > 0)
+		_made[i] = _mesh(m.mesh(), _city, true)
+	var near := clampf(1.0 - ev.p.distance_to(engine.pos) / 90.0, 0.0, 1.0)
+	shake = minf(1.5, shake + 1.1 * near * clampf(ev.high / 16.0, 0.3, 1.0))
+	var c := Color(look.dirt[1]).lerp(Color(look.wall[0]), 0.4)
+	var n: int = [5, 9, 14][quality]
+	if ev.high > 8.0 and not ev.made.is_empty():
+		var b: Dictionary = engine.map.boxes[ev.made[-1]]
+		for i in n:                                        # a wall of dust where it lies
+			var p := Vector3(randf_range(b.a.x, b.b.x), 1.0, randf_range(b.a.z, b.b.z))
+			fx.puff(Fx.SMOKE, p, Vector3(randfn(0, 3.0), randf_range(1.0, 3.5), randfn(0, 3.0)), randf_range(2.4, 4.2), 2.2, randf_range(5.0, 8.0), Color(c, 0.75), -0.1, 1.2)
+		fx.chips(Vector3((b.a.x + b.b.x) * 0.5, 2.0, (b.a.z + b.b.z) * 0.5), 12, c.darkened(0.2), 0.9, 10.0)
+	else:
+		fx.dust(ev.p, 4.5, 8, c)
+		fx.chips(ev.p + Vector3(0, 1.5, 0), 7, c.darkened(0.2), 0.7, 8.0)
+	_plan_old = true
+
+func _falling(dt: float) -> void:
+	for f in _falls:
+		f.t += dt
+		var k: float = clampf(f.t / f.secs, 0.0, 1.0)
+		if f.tip:
+			f.n.basis = Basis((f.d as Vector3).cross(Vector3.UP) * -1.0, pow(k, 2.4) * 1.50)
+		else:
+			f.n.position.y += -dt * (2.0 + 16.0 * k)
+			f.n.basis = Basis((f.d as Vector3).cross(Vector3.UP) * -1.0, k * 0.22)
+		if randf() < dt * 26.0:
+			var b: Dictionary = f.b
+			fx.puff(Fx.SMOKE, Vector3(randf_range(b.a.x, b.b.x), b.a.y + randf_range(0.0, 2.0), randf_range(b.a.z, b.b.z)), Vector3(randfn(0, 2), 2.0, randfn(0, 2)), 1.8, 1.4, 4.4, Color(Color(look.dirt[1]), 0.6), 0.0, 1.0)
+	for q in _post_falls.duplicate():
+		q[1] += dt / 0.75
+		var p: Dictionary = engine.map.posts[q[0]]
+		p["d"] = q[2]
+		if p.k == "lamp" and _glow != null:
+			_glow.set_instance_transform(_post_no[q[0]], _light_at(q[0]))
+		(_posts[p.k] as MultiMesh).set_instance_transform(_post_no[q[0]], _post_at(q[0], minf(1.0, q[1] * q[1])))
+		if q[1] >= 1.0:
+			_post_falls.erase(q)
+	if _plan_old and _plan != null:                    # the ground gets its new shadows
+		_plan_old = false
+		_plan.get_child(0).queue_redraw()
+		_plan.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 var _rail := {}
 var _beams: Array = []
@@ -480,21 +739,104 @@ func sync(dt: float) -> void:
 		if _lamp_t <= 0.0:
 			_lamp.light_energy = 0.0
 	_bits.set_shader_parameter("eye", cam.global_position)
+	_falling(dt)
 	_robots(dt)
 	_flying(dt)
+	_drones(dt)
+	nv = move_toward(nv, 1.0 if (e.nv if e.wasp == null else e.night) else 0.0, dt * 5.0)   # the Wasp has its own eyes for the dark
+	if _env != null:                                   # night vision makes the most of what light there is; fire blinds it
+		_blind = maxf(0.0, _blind - dt * 1.6)
+		if _glow_mat != null:
+			_glow_mat.set_shader_parameter("strong", GLOW_K * lerpf(1.0, 0.09, nv))
+		_env.tonemap_exposure = lerpf(1.0, 13.0 if e.night else 1.7, nv) * (1.0 + _blind * 1.5 * nv)
 	_smoke_t -= dt
 	if _smoke_t <= 0.0:
 		_smoke_t = 0.42
-		for s in _stacks:
-			if s.distance_to(e.pos) < 120.0:
+		for q in _stacks:
+			var s: Vector3 = q[0]
+			if s.distance_to(e.pos) < 120.0 and not e.map.boxes[q[1]].gone:
 				fx.puff(Fx.SMOKE, s, Vector3(1.4, 3.6, 0.3), 5.0, 2.0, 7.0, Color(0.06, 0.05, 0.05, 0.5), -0.1, 0.1)
 	if e.jets:
 		for s in [-1, 1]:
 			fx.puff(Fx.FIRE, e.pos + e.right() * s * 0.7 + Vector3(0, 0.8, 0), Vector3(0, -9.0, 0) + e.vel * 0.6, 0.2, 0.35, 0.15, Color(0.4, 0.8, 1.0, 1.0), 0.0, 0.0, 0.8)
 	fx.finish(dt)
 
+var _blind := 0.0
+
+func _drones(dt: float) -> void:
+	var e := engine
+	if _crate != null:
+		_crate.visible = e.crate != null
+		if e.crate != null:
+			_crate.position = e.crate.p
+			_crate.rotation.y = 0.6
+			var d: float = e.crate.p.distance_to(e.pos)
+			fx.glow(e.crate.p + Vector3(0, 0.8, 0), 2.6, Color("ffd24a"), 0.35 + 0.15 * sin(t * 4.0))
+			if d < 42.0 or e.scan_t > 0.0:
+				fx.streak(e.crate.p, e.crate.p + Vector3(0, 16, 0), 0.22, Color("ffd24a"), 0.35)
+	var id := e.drone_id()
+	if _own.has(id):
+		var n: Node3D = _own[id]
+		match id:
+			"gunner":
+				n.visible = e.gunner_t > 0.0
+				n.position = e.wing()
+				n.rotation = Vector3(e.pitch * 0.6, e.yaw, sin(t * 2.0) * 0.08)
+				if n.visible and e.gunner_t < 0.7:
+					n.position.y += (0.7 - e.gunner_t) * 12.0
+			"medic":
+				n.visible = e.medic_t > 0.0
+				var a := t * 1.3
+				n.position = e.eye() + e.right() * sin(a) * 1.9 + Vector3(-sin(e.yaw), 0, -cos(e.yaw)) * (2.4 + 0.5 * cos(a)) + Vector3(0, 0.5 + 0.2 * sin(t * 2.7), 0)
+				n.rotation.y = e.yaw + PI + sin(a) * 0.5
+				if n.visible and randf() < dt * 22.0:
+					fx.streak(n.position, e.eye() + e.right() * randfn(0, 0.8) + Vector3(0, -1.0, 0) + e.forward() * 1.2, 0.03, Color("50ff90"), 1.3)
+			"scout":
+				n.visible = false
+	if e.decoy != null:
+		if _decoy == null:
+			_decoy = Robot.new()
+			stage.add_child(_decoy)
+			_decoy.setup_suit(e.kit.build, [e.arms[0].id, e.arms[1].id], look, false, Color("4ec8ff"), Color("a8f0ff"))
+		_decoy.visible = true
+		_decoy.follow({"pos": e.decoy.p, "yaw": e.decoy.yaw, "v": Vector3.ZERO, "hit_t": 9.0, "state": "walk", "hp": 1.0, "max": 1.0, "stun": 0.0, "act": "", "act_t": 0.0, "slow": 1.0, "sees": true, "boss": false, "hid": 0.35 + 0.25 * sin(t * 9.0)}, dt, Vector3.ZERO)
+		_decoy.mat.set_shader_parameter("hurt", 0.25)
+		fx.ring(e.decoy.p + Vector3(0, 0.2, 0), 2.0 + 0.3 * sin(t * 5.0), Color("4ec8ff"), 1.0)
+		fx.streak(e.decoy.p, e.decoy.p + Vector3(0, 9, 0), 1.6, Color("4ec8ff"), 0.10)
+	elif _decoy != null:
+		_decoy.visible = false
+
 func _camera(dt: float) -> void:
 	var e := engine
+	hands.visible = e.wasp == null and _over < 0.05
+	if e.wasp != null:                                 # you are the drone
+		var w: Dictionary = e.wasp
+		var by := wrapf(w.yaw - _was_yaw, -PI, PI) / maxf(dt, 0.001)
+		_was_yaw = w.yaw
+		_lean = lerpf(_lean, clampf(by * 0.16, -0.7, 0.7), minf(1.0, dt * 7.0))
+		cam.position = w.p + Vector3(randfn(0, 0.012), randfn(0, 0.012), 0)
+		cam.rotation = Vector3(w.pitch, w.yaw, _lean)
+		cam.fov = 88.0
+		_was_pitch = e.pitch
+		return
+	var before := _over
+	_over = clampf(_over + (dt if e.over_t > 0.55 else -dt) * 1.8, 0.0, 1.0)
+	if _over != before:                                # from up there the haze would hide everything
+		var thin: float = float(look.fog[1]) * (1.0 - 0.72 * _over)
+		for m in [_ground, _city]:
+			m.set_shader_parameter("fog_k", thin)
+		for id in robots:
+			robots[id].mat.set_shader_parameter("fog_k", thin)
+	if _over > 0.0:                                    # up to the Eagle and down again
+		var k := smoothstep(0.0, 1.0, _over)
+		var from := e.eye()
+		var up := Vector3(e.pos.x * 0.45, 128.0, e.pos.z * 0.45) + Vector3(sin(e.yaw), 0, cos(e.yaw)) * 26.0
+		cam.position = from.lerp(up, k)
+		cam.rotation = Vector3(lerpf(e.pitch, -1.36, k), e.yaw, 0)
+		cam.fov = lerpf(FOV, 74.0, k)
+		_was_yaw = e.yaw
+		_was_pitch = e.pitch
+		return
 	var v := Vector2(e.vel.x, e.vel.z).length() / E.WALK if e.on_ground else 0.0
 	bob = lerpf(bob, v, minf(1.0, dt * 6.0))
 	var ph: float = e.stride * PI
@@ -528,6 +870,7 @@ func _camera(dt: float) -> void:
 		a.rotation = Vector3(kick[i] * 0.05 + _turn.y * 0.02 - _low[i] * 0.35, k * 0.055 + _turn.x * 0.035, -_turn.x * 0.03 + k * 0.05 * lean.x)
 	arm_mat.set_shader_parameter("hurt", clampf((e.heat - 55.0) / 45.0, 0.0, 1.0) * (0.10 + 0.05 * sin(t * 9.0)))
 
+var _lean := 0.0
 var _down := 0.0
 var _low := [0.0, 0.0]
 
@@ -542,7 +885,7 @@ func _robots(dt: float) -> void:
 			stage.add_child(n)
 			if r.has("seat"):                         # another pilot: your kind of suit, in their paint
 				var c: Dictionary = pilot_paint.call(int(r.seat)) if pilot_paint.is_valid() else Data.PAINTS[0]
-				n.setup("hero", look, _real(), Color(c.col), Color(c.trim))
+				n.setup_suit(r.get("build", Data.START_BUILD), r.get("arms", ["autocannon", "missiles"]), look, _real(), Color(c.col), Color(c.trim))
 				n.size = r.size
 				n.scale = Vector3.ONE * r.size
 			else:
@@ -572,7 +915,15 @@ func _robots(dt: float) -> void:
 		if r.state == "drop":
 			fx.puff(Fx.FIRE, o + Vector3(randfn(0, 0.5), 0.3, randfn(0, 0.5)) * r.size, Vector3(0, 14, 0), 0.35, 0.9 * r.size, 0.3 * r.size, Color(1, 0.5, 0.1, 0), 0.0, 1.0, 1.0)
 			fx.ring(Vector3(o.x, 0.15, o.z), (2.0 + o.y * 0.08) * r.size, Color("ff5030"), 0.8)
-		if quality < 2 or r.body == "drone":
+		if r.dome_max > 0.0:
+			_dome(r, dt)
+		if r.kind == "hauler":
+			for i in range(e.route_i + 1, mini(e.route_i + 7, e.route.size())):       # where it is going
+				fx.ring(e.route[i] + Vector3(0, 0.15, 0), 1.0 + 0.25 * sin(t * 4.0 - i), Color("4ec8ff"), 1.0 - 0.13 * (i - e.route_i))
+			fx.streak(o + Vector3(0, 4, 0), o + Vector3(0, 70, 0), 0.35, Color("4ec8ff"), 0.22)
+		elif look.night and r.team == 1 and r.hid < 0.5 and r.body != "core":
+			fx.glow(e.spot(r, "head") if not e.gone(r, "head") and r.parts.has("head") else e.middle(r), 1.0 * r.size, Color("ff3a24"), 0.5)
+		if quality < 2 or r.air:
 			var low := e.map.floor_at(o.x, o.z, o.y)
 			fx.blob(Vector3(o.x, low + 0.06, o.z), 2.3 * r.size, clampf(0.75 - (o.y - low) * 0.012, 0.0, 0.75))
 		var hurt: float = 1.0 - r.hp / r.max
@@ -592,6 +943,30 @@ func _robots(dt: float) -> void:
 		if not here.has(id):
 			robots[id].queue_free()
 			robots.erase(id)
+	for id in _domes.keys():
+		if not here.has(id):
+			_domes[id].queue_free()
+			_domes.erase(id)
+
+func _dome(r: Dictionary, dt: float) -> void:
+	var n: MeshInstance3D = _domes.get(r.id)
+	if n == null:
+		var ball := SphereMesh.new()
+		ball.radius = E.DOME_R
+		ball.height = E.DOME_R * 2.0
+		ball.radial_segments = 32
+		ball.rings = 16
+		var m := ShaderMaterial.new()
+		m.shader = Look.shader(Look.DOME)
+		n = _mesh(ball, m)
+		n.set_meta("hit", 0.0)
+		_domes[r.id] = n
+	n.visible = r.dome > 0.0 and r.state == "walk"
+	n.position = engine.middle(r)
+	var hit: float = maxf(0.0, float(n.get_meta("hit")) - dt * 4.0)
+	n.set_meta("hit", hit)
+	n.material_override.set_shader_parameter("hit", hit)
+	n.material_override.set_shader_parameter("full", r.dome / maxf(r.dome_max, 1.0))
 
 func _flying(dt: float) -> void:
 	var e := engine
@@ -615,6 +990,16 @@ func _flying(dt: float) -> void:
 				fx.glow(s.p - d * 1.1, 0.8, Color("ff9a40") if s.team == 0 else hot, 1.5)
 				if tick:
 					fx.puff(Fx.SMOKE, s.p - d * 1.2, -d * 2.0, 0.8, 0.22, 0.75, Color(0.62, 0.58, 0.54, 0.42))
+			"cannon":
+				fx.streak(s.p - d * 4.0, s.p, 0.20, Color("ffb060"), 1.8)
+				fx.glow(s.p, 1.2, hot, 1.4)
+			"bomb", "lob":
+				fx.glow(s.p, 0.9, hot, 1.3)
+				fx.streak(s.p - d * 1.2, s.p, 0.16, Color("e8d8c0"), 1.0)
+				if s.has("mark"):                              # where it will come down
+					fx.ring(s.mark + Vector3(0, 0.25, 0), s.blast * (0.75 + 0.25 * sin(t * 12.0)), Color("ff3a20"), 1.7)
+				if tick:
+					fx.puff(Fx.SMOKE, s.p, Vector3.ZERO, 0.6, 0.2, 0.6, Color(0.4, 0.38, 0.36, 0.35))
 			"shell":
 				fx.glow(s.p, 1.1, Color("ffb050"), 1.4)
 				if tick:
@@ -673,7 +1058,18 @@ func _flying(dt: float) -> void:
 		m.paint(Color("30ff78"), 2.0)
 		m.box(Vector3.ZERO, Vector3(0.94, 0.20, 0.94))
 		_packs.append(_mesh(m.mesh(), arm_mat))
+	while _ammo.size() < e.drops.size():
+		_ammo.append(_mesh(Parts.ammo(), arm_mat))
+	for i in _ammo.size():
+		_ammo[i].visible = i < e.drops.size() and e.drops[i].get("k", "") == "ammo" and (e.drops[i].t > 5.0 or fmod(t, 0.4) < 0.25)
+		if _ammo[i].visible:
+			_ammo[i].position = e.drops[i].p + Vector3(0, 1.3 + sin(t * 2.0) * 0.2, 0)
+			_ammo[i].rotation.y = t * 1.6
+			fx.glow(_ammo[i].position, 1.9, Color("ffc83a"), 0.55)
 	for i in _packs.size():
+		if i < e.drops.size() and e.drops[i].get("k", "") == "ammo":
+			_packs[i].visible = false
+			continue
 		_packs[i].visible = i < e.drops.size() and (e.drops[i].t > 5.0 or fmod(t, 0.4) < 0.25)
 		if i < e.drops.size():
 			_packs[i].position = e.drops[i].p + Vector3(0, 1.3 + sin(t * 2.0) * 0.2, 0)

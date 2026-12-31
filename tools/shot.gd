@@ -138,6 +138,21 @@ func _run(scene: String, steps: Array) -> void:
 				current_scene.callv(bits[0], vals)
 			else:
 				print("STEP FAILED: no method ", arg)
+		elif step == "options" or step.begins_with("options:"):
+			# ⚙ Options of the kit, closed ("options") or with one section open ("options:audio"): display, text,
+			# audio, controls, social, game. A game without that section: "SKIP".
+			var ok := _find_kit(root)
+			if ok == null or not ok.has_method("_opt_toggle"):
+				print("STEP FAILED: no kit Options")
+			else:
+				if not is_instance_valid(ok._opt_overlay) or not ok._opt_overlay.is_visible_in_tree():
+					ok._show_options()
+				if arg != "" and ok._opt_open != arg:
+					if not ok._opt_secs.any(func(o): return o.key == arg):
+						print("SKIP options:", arg)
+					ok._opt_toggle(arg)
+				for i in 20:
+					await process_frame
 		elif step == "kit:setup_solo" or step == "kit:setup_multi":
 			var multi := step.ends_with("multi")
 			var kit := _find_kit(root)

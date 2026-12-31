@@ -119,7 +119,84 @@ static func lock(c: CanvasItem, at: Vector2, r: float, col: Color) -> void:
 
 # ---------- buttons ----------
 
-## kind: "go" (the one big action: a fat toy button), "side" (a paper sticker) or "bare" (just letters).
+## PLAY, START, RESUME and the card's next step: a school ruler, like the one over the start line (STANDARDS §9.8a: every
+## game its own, never the green button). Returns where the words go.
+static func ruler(c: CanvasItem, s: Vector2, skull: bool, state: String, t: float) -> Rect2:
+	var off := state == "off"
+	var wood: Color = Color("ffc64a") if not skull else Color("cfe6b0")
+	if off:
+		wood = Color("a9a08e") if not skull else Color("6f6a86")
+	elif state == "hot":
+		wood = wood.lightened(0.18)
+	var push := 5.0 if state == "down" else 0.0
+	var r := Rect2(0, push, s.x, s.y - 8.0)
+	var rad := minf(s.y * 0.1, 12.0)
+	if not off:      # it breathes a little, so the eye goes there first
+		var gl := 5.0 + 3.0 * sin(t * 2.6)
+		plain(c, r.grow(gl), Color(1.0, 0.95, 0.7, 0.28) if not skull else Color(LIME, 0.25), rad + gl)
+	plain(c, Rect2(0, 0, s.x, s.y), INK, rad + 3.0)                                     # its edge and its shadow
+	var f := r.grow(-4.0)
+	plain(c, Rect2(f.position, f.size), wood.darkened(0.28), rad)                       # the thick lower side
+	plain(c, Rect2(f.position, Vector2(f.size.x, f.size.y * 0.9)), wood, rad)
+	plain(c, Rect2(f.position, Vector2(f.size.x, f.size.y * 0.2)), wood.lightened(0.42), rad)      # the bevel the marks stand on
+	for i in 4:                                                                         # grain
+		var y := f.position.y + f.size.y * (0.36 + 0.14 * i)
+		var x0 := f.position.x + f.size.x * fposmod(0.13 + 0.37 * i, 0.55)
+		c.draw_line(Vector2(x0, y), Vector2(x0 + f.size.x * 0.34, y + 1.0), Color(wood.darkened(0.3), 0.35), 2.0)
+	var step := maxf(s.y * 0.105, 7.0)
+	var n := int((f.size.x - rad * 2.0) / step)
+	var left := f.position.x + (f.size.x - n * step) / 2.0
+	var marks := PackedVector2Array()
+	for i in n + 1:
+		var h := f.size.y * (0.25 if i % 10 == 0 else (0.19 if i % 5 == 0 else 0.12))
+		marks.append(Vector2(left + i * step, f.position.y))
+		marks.append(Vector2(left + i * step, f.position.y + h))
+	c.draw_multiline(marks, INK if not skull else Color("2c5a12"), maxf(2.0, s.y * 0.022))
+	var hole := f.size.y * 0.11
+	for x in [f.position.x + hole * 2.0, f.end.x - hole * 2.0]:
+		c.draw_circle(Vector2(x, f.position.y + f.size.y * 0.58), hole, INK)
+		c.draw_circle(Vector2(x, f.position.y + f.size.y * 0.58), hole * 0.72, wood.darkened(0.5))
+	return Rect2(f.position + Vector2(hole * 3.6, f.size.y * 0.2), Vector2(f.size.x - hole * 7.2, f.size.y * 0.7))
+
+## The same ruler under a button of the kit (RESUME in the pause menu).
+static func dress(b: Button, skull: bool) -> void:
+	var plate = b.get_node_or_null("PlayPlate")
+	if plate == null:
+		plate = RulerPlate.new()
+		plate.name = "PlayPlate"
+		b.add_child(plate)
+		plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	plate.skull = skull
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		var e := StyleBoxEmpty.new()
+		e.content_margin_left = 56
+		e.content_margin_right = 56
+		e.content_margin_top = 16
+		b.add_theme_stylebox_override(st, e)
+	b.add_theme_font_override("font", font(b))
+	b.add_theme_constant_override("outline_size", 0)
+	for col in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(col, INK)
+
+class RulerPlate extends Control:
+	const S = preload("res://scripts/games/mini_racers/mini_racers_style.gd")
+	var skull := false
+	var t := 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		show_behind_parent = true
+
+	func _process(d: float) -> void:
+		if is_visible_in_tree():
+			t += d
+			queue_redraw()
+
+	func _draw() -> void:
+		var b := get_parent() as Button
+		S.ruler(self, size, skull, "off" if b.disabled else ("down" if b.is_pressed() else ("hot" if b.is_hovered() else "")), t)
+
+## kind: "ruler" (PLAY / START), "go" (a fat toy button: the Shop), "side" (a paper sticker) or "bare" (just letters).
 class ToyButton extends Button:
 	const S = preload("res://scripts/games/mini_racers/mini_racers_style.gd")
 	var kind := "side"
@@ -156,7 +233,7 @@ class ToyButton extends Button:
 		if not is_visible_in_tree():
 			return
 		t += d
-		if kind == "go" and not disabled:
+		if kind in ["go", "ruler"] and not disabled:
 			queue_redraw()
 
 	func _draw() -> void:
@@ -164,7 +241,10 @@ class ToyButton extends Button:
 		var down := button_pressed or is_pressed()
 		var hot := is_hovered() and not disabled
 		var fs := mini(int(s.y * (0.5 if sub == "" else 0.4)), most)
-		if kind == "go":
+		if kind == "ruler":
+			var room := S.ruler(self, s, skull, "off" if disabled else ("down" if down else ("hot" if hot else "")), t)
+			_words(room, mini(int(room.size.y * (0.78 if sub == "" else 0.62)), most), S.INK if not disabled else Color(S.INK, 0.55), 0.0)
+		elif kind == "go":
 			var base := tint if not disabled else Color("8a86a0")
 			var rad := s.y * 0.34
 			var lip := s.y * 0.1

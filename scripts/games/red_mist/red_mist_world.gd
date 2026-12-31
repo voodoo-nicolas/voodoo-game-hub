@@ -36,6 +36,8 @@ var plant_mats: Array = []
 var people := {}                   # target id -> Soldier
 var bodies: Array = []             # those who fell stay where they fell
 var things := {}                   # prop id -> Node3D
+var _plane: Node3D = null           # the noises you can see (red_mist_engine.gd NOISE)
+var _train: Node3D = null
 var pumps: Array = []
 var flags: Array = []
 var fires: Array = []              # [where, size, kind, clock]
@@ -1197,6 +1199,11 @@ func _clear_people() -> void:
 		b.queue_free()
 	for id in things:
 		things[id].queue_free()
+	for n in [_plane, _train]:
+		if is_instance_valid(n):
+			n.queue_free()
+	_plane = null
+	_train = null
 	people.clear()
 	bodies.clear()
 	things.clear()
@@ -1248,6 +1255,74 @@ func sync(dt: float) -> void:
 			people.erase(id)
 	for pr in engine.props:
 		_sync_thing(pr, dt)
+	_sync_noise(dt)
+
+## The plane that goes over and the train on the canyon bridge, where the rules say they are.
+func _sync_noise(dt: float) -> void:
+	for kind in ["plane", "train"]:
+		if not engine.noises().has(kind):
+			continue
+		var node: Node3D = _plane if kind == "plane" else _train
+		var left: float = engine.noise_state(kind)[0]
+		if left <= 0.0:
+			if is_instance_valid(node):
+				node.visible = false
+			continue
+		if not is_instance_valid(node):
+			node = _make_plane() if kind == "plane" else _make_train()
+			if kind == "plane":
+				_plane = node
+			else:
+				_train = node
+		node.visible = true
+		var k := 1.0 - left / float(E.NOISE[kind].lasts)
+		if kind == "plane":
+			node.position = at(lerpf(-700.0, 3100.0, k), 390.0 - 50.0 * sin(k * PI), 620.0)
+			if dt > 0.0 and fposmod(clock, 0.9) < dt:          # its beacon
+				bit(node.position + Vector3(0, -1.2, 1.0), Vector3.ZERO, 1.4, 0.0, Color("ff4030"), 0.12, 0.0, 1.0)
+		else:
+			var s: Dictionary = E.LAYOUT[engine.loc].structures.filter(func(q): return q.t == "trestle")[0]
+			var d := float(s.d)
+			node.position = Vector3((float(s.x) - 1200.0) * d / F + lerpf(-105.0, 105.0, k), engine.stand_y(s) + float(s.h), -d)
+			if dt > 0.0 and randf() < dt * 12.0:
+				bit(node.position + Vector3(17.0, 5.0, 0), Vector3(-4.0, 2.5, 0), 1.0, 4.0, Color(0.7, 0.68, 0.66, 0.45), 2.2)
+
+func _make_plane() -> Node3D:
+	var m := M.new()
+	var grey := Color("5a6068")
+	m.box(Vector3(0, -0.9, 0), Vector3(17.0, 1.8, 1.8), M.METAL, grey, 1.0)
+	m.box(Vector3(9.3, -0.6, 0), Vector3(1.8, 1.1, 1.2), M.METAL, grey.darkened(0.3), 1.0)
+	m.box(Vector3(1.0, -0.2, 0), Vector3(3.6, 0.25, 22.0), M.METAL, grey.lightened(0.1), 1.0)
+	m.box(Vector3(-7.6, 0.6, 0), Vector3(2.0, 3.2, 0.25), M.METAL, grey, 1.0)
+	m.box(Vector3(-7.8, 0.1, 0), Vector3(1.8, 0.2, 7.0), M.METAL, grey.lightened(0.1), 1.0)
+	for z in [-5.0, 5.0]:
+		m.box(Vector3(2.0, -0.9, z), Vector3(2.6, 0.8, 0.8), M.METAL, grey.darkened(0.2), 1.0)
+	var n := Node3D.new()
+	stage.add_child(n)
+	var mi := _mesh(m.mesh(), _walls(), Transform3D.IDENTITY, false)
+	stage.remove_child(mi)
+	n.add_child(mi)
+	n.scale = Vector3.ONE * 1.3
+	return n
+
+func _make_train() -> Node3D:
+	var m := M.new()
+	var cols := [Color("7a3428"), Color("4a5a48"), Color("6a5a44"), Color("4a4e58")]
+	m.box(Vector3(14.0, 0.6, 0), Vector3(8.0, 3.0, 2.8), M.METAL, Color("2c2e32"), 1.0)
+	m.box(Vector3(11.5, 3.6, 0), Vector3(3.0, 1.2, 2.6), M.METAL, Color("23252a"), 1.0)
+	m.box(Vector3(16.5, 3.6, 0), Vector3(0.9, 1.6, 0.9), M.IRON, Color("1c1d20"), 1.0)
+	for i in 4:
+		var x := 4.0 - i * 9.6
+		m.box(Vector3(x, 0.8, 0), Vector3(8.8, 2.8, 2.8), M.CORRU, cols[i])
+		m.box(Vector3(x, 3.6, 0), Vector3(9.0, 0.25, 3.0), M.METAL, Build.DARK, 1.0)
+	for i in 22:
+		m.box(Vector3(17.0 - i * 2.2, 0.0, 1.0), Vector3(1.0, 0.8, 0.4), M.IRON, Color("161719"), 1.0)
+	var n := Node3D.new()
+	stage.add_child(n)
+	var mi := _mesh(m.mesh(), _walls(), Transform3D.IDENTITY, false)
+	stage.remove_child(mi)
+	n.add_child(mi)
+	return n
 
 func _sync_thing(pr: Dictionary, dt: float) -> void:
 	var id := int(pr.id)
@@ -1285,6 +1360,14 @@ func _sync_thing(pr: Dictionary, dt: float) -> void:
 				n.rotation.z = 0.5
 			if pr.alive and fposmod(clock + float(pr.id), 3.0) < dt:
 				bit(n.position + Vector3(1.0, 0.75, 0.4), Vector3.ZERO, 0.5, 0.5, Color(1, 1, 0.92, 1), 0.3, 0.0, 1.0)
+		"site":
+			pass                              # the building is already there: this is only its tag
+		"siren":
+			if not pr.alive and not n.has_meta("hit"):
+				n.set_meta("hit", true)
+				n.rotation.z = 0.35
+			if pr.alive and float(engine.noise_state("siren")[0]) > 0.0 and fposmod(clock, 0.5) < dt:
+				bit(n.position + Vector3(0, 4.75, 0.3), Vector3.ZERO, 0.9, 0.2, Color("ff3a20"), 0.22, 0.0, 1.0)
 		"dish":
 			if not pr.alive and not n.has_meta("hit"):
 				n.set_meta("hit", true)
@@ -1362,6 +1445,10 @@ func _make_thing(pr: Dictionary) -> Node3D:
 			g.position = Vector3(3.4, 1.1, 0.4)
 			o.add_child(g)
 		return o
+	if kind == "site":
+		var none := Node3D.new()
+		stage.add_child(none)
+		return none
 	var p := Vector2(float(pr.x), engine.y_of(pr, float(pr.x)))
 	var where := at(p.x, p.y, float(pr.d))
 	match kind:
@@ -1378,6 +1465,15 @@ func _make_thing(pr: Dictionary) -> Node3D:
 			m.rod(Vector3(0.3, 0.2, 0.25), Vector3(0, 0.6, 0.8), 0.025, M.METAL, Build.DARK, 1.0, 4)
 			m.box(Vector3(0, 0.52, 0.8), Vector3(0.14, 0.16, 0.14), M.PAINTWOOD, Color("d8321e"))
 			where.z += 0.8
+		"car":                                  # a can of fuel on the back: the weak spot
+			m.box(Vector3(0, 0.5, 0.0), Vector3(0.55, 0.7, 0.3), M.PAINTWOOD, Color("d8321e"))
+			m.box(Vector3(0, 0.62, 0.02), Vector3(0.57, 0.1, 0.31), M.PAINTWOOD, Color("f0e8d8"))
+			m.box(Vector3(0.14, 1.2, 0.0), Vector3(0.14, 0.12, 0.16), M.METAL, Build.DARK, 1.0)
+		"siren":
+			m.rod(Vector3(0, 0, 0), Vector3(0, 4.4, 0), 0.09, M.METAL, Build.STEEL, 1.0, 8)
+			for side in [-1.0, 1.0]:
+				m.rod(Vector3(0.1 * side, 4.1, 0), Vector3(0.62 * side, 4.1, 0), 0.12, M.PAINTWOOD, Color("d8a83a"), 0.0, 10, 0.34)
+			m.box(Vector3(0, 4.4, 0), Vector3(0.28, 0.3, 0.28), M.PLAIN, Color("ff3a20"), 1.5)
 		"gen":
 			m.box(Vector3(0, 0, -0.45), Vector3(1.5, 0.14, 0.95), M.METAL, Build.DARK, 1.0)
 			m.box(Vector3(0, 0.14, -0.45), Vector3(1.4, 0.86, 0.85), M.CORRU, Color("d8a83a"))

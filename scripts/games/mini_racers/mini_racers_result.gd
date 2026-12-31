@@ -20,7 +20,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 func _ready() -> void:
-	next_btn = S.ToyButton.make("go", "", game.on_next)
+	next_btn = S.ToyButton.make("ruler", "", game.on_next)
 	add_child(next_btn)
 	home_btn = Button.new()
 	home_btn.text = "🏠 " + tr("Home")
@@ -75,6 +75,7 @@ func _place() -> void:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.09, 0.05, 0.14, 0.62 if game.podium == null else 0.4))
 	var skull: bool = game.world.skull()
+	next_btn.skull = skull
 	var u := clampf(size.y / 720.0, 0.6, 1.4) if not _up else clampf(size.x / 620.0, 0.6, 1.4)
 	var ink: Color = S.ink(skull)
 	var x0 := size.x * (0.05 if _up else 0.045)

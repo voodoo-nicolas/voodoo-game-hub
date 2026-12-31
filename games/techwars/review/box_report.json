@@ -1,6 +1,6 @@
 {
- "hash": "3ab61c3bc7d05e30",
- "date": "2026-12-30",
+ "hash": "ebbf9af7c8e464b2",
+ "date": "2026-12-31",
  "screens": [
   {
    "id": "landing",
@@ -28,7 +28,15 @@
    "id": "shop",
    "boxes": 1,
    "names": [
-    "IN USE (Button)"
+    "200 XP short (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "hangar",
+   "boxes": 1,
+   "names": [
+    "FITTED (Button)"
    ],
    "run": "phone 405x720"
   },
@@ -81,7 +89,7 @@
    "boxes": 2,
    "names": [
     "NEXT MISSION (Button)",
-    "@PanelContainer@461 (PanelContainer)"
+    "@PanelContainer@499 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -90,7 +98,7 @@
    "boxes": 2,
    "names": [
     "TRY AGAIN (Button)",
-    "@PanelContainer@461 (PanelContainer)"
+    "@PanelContainer@582 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -120,7 +128,15 @@
    "id": "shop",
    "boxes": 1,
    "names": [
-    "IN USE (Button)"
+    "200 XP short (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "hangar",
+   "boxes": 1,
+   "names": [
+    "FITTED (Button)"
    ],
    "run": "landscape 1280x720"
   },
@@ -169,7 +185,7 @@
    "boxes": 2,
    "names": [
     "NEXT MISSION (Button)",
-    "@PanelContainer@462 (PanelContainer)"
+    "@PanelContainer@499 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -178,7 +194,7 @@
    "boxes": 2,
    "names": [
     "TRY AGAIN (Button)",
-    "@PanelContainer@537 (PanelContainer)"
+    "@PanelContainer@579 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -208,7 +224,15 @@
    "id": "shop",
    "boxes": 1,
    "names": [
-    "IN USE (Button)"
+    "200 XP short (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "hangar",
+   "boxes": 1,
+   "names": [
+    "FITTED (Button)"
    ],
    "run": "PC 1540x720"
   },
@@ -257,7 +281,7 @@
    "boxes": 2,
    "names": [
     "NEXT MISSION (Button)",
-    "@PanelContainer@460 (PanelContainer)"
+    "@PanelContainer@501 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
@@ -266,7 +290,7 @@
    "boxes": 2,
    "names": [
     "TRY AGAIN (Button)",
-    "@PanelContainer@542 (PanelContainer)"
+    "@PanelContainer@581 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

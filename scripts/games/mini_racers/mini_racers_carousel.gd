@@ -218,6 +218,7 @@ class Menu extends Base:
 		title_lbl.add_theme_color_override("font_color", S.GOLD)
 		title_lbl.add_theme_color_override("font_outline_color", S.INK)
 		play_btn = _go(kit.tr("PLAY"), _on_play)
+		play_btn.kind = "ruler"
 		play_btn.name = "Play"
 		land.add_child(play_btn)
 		race_btn = S.ToyButton.make("side", kit.tr("Races").to_upper(), kit.go_screen.bind("modes"))
@@ -312,6 +313,7 @@ class Menu extends Base:
 		cup_list = RaceList.new()
 		cup.add_child(cup_list)
 		starts["cup"] = _go(kit.tr("START"), _start_cup)
+		starts["cup"].kind = "ruler"
 		cup.add_child(starts["cup"])
 
 		# COURSE: a room's three, ‹ › to the next room
@@ -339,6 +341,7 @@ class Menu extends Base:
 		if g.ghosts.has_signal("arrived"):
 			g.ghosts.arrived.connect(_ghosts_in)
 		starts["track"] = _go(kit.tr("START"), _start_track)
+		starts["track"].kind = "ruler"
 		trk.add_child(starts["track"])
 
 	func _panel(scr: Control, word: String, pic_: String, sign_: String, cb: Callable) -> void:
@@ -697,7 +700,7 @@ class Menu extends Base:
 		var base: Color = Tracks.PLACES[_place()].color if id == "track" and g != null else {"modes": Color("ffb648"), "multi": Color("7cc8e8")}.get(id, Color("ffb648"))
 		S.tint_wall(wall, base, sk, still)
 		S.tint_outdoors(lawn, sk, still)
-		for part in [house, rooms, cup_list, track_cards, plates, wear, race_btn, duo_btn, cup_name, car_name, room_name, rule_btn] + kind_btns:
+		for part in [house, rooms, cup_list, track_cards, plates, wear, race_btn, duo_btn, cup_name, car_name, room_name, rule_btn, play_btn, starts["cup"], starts["track"]] + kind_btns:
 			part.skull = sk
 			part.queue_redraw()
 		for id_ in bars:

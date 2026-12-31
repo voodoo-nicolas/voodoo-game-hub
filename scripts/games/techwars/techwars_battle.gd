@@ -43,6 +43,9 @@ func begin_battle(p_zone: int, seed_: int, p_me: int, p_people: int, weapons: Ar
 	if equal:
 		for u in Data.UPGRADES:
 			k[u.id] = EVEN
+		k["build"] = Data.START_BUILD.duplicate()
+		k["chips"] = {}
+	k["crate"] = false
 	begin(-1, p_zone, 1, seed_, weapons, k)
 	mission = -2
 	spec = {"z": p_zone, "type": "battle", "name": "Online battle", "waves": [], "par": 0, "brief": ""}
@@ -68,7 +71,11 @@ func _stand(at: Vector3) -> void:
 	pitch = 0.0
 	hp = hp_max
 	shield = shield_max
-	energy = 100.0
+	energy = run_max
+	fuel = jet_max
+	ammo = ammo_max.duplicate()
+	wasp = null
+	over_t = 0.0
 	heat = 0.0
 	melted = false
 	wait = [0.0, 0.0]
@@ -182,6 +189,22 @@ func _mission(_dt: float) -> void:
 	if done:
 		_finish_now()
 
+# ================================================================ what falls down
+# Whoever brings a house, a bridge or a lamp down says so; everybody else lets the same one fall.
+
+func _topple(i: int, d: Vector3) -> void:
+	super._topple(i, d)
+	if not _told:
+		net_out.append(["fall", {"b": i, "x": int(d.x), "z": int(d.z)}])
+
+func _push_post(i: int, push: Vector3) -> void:
+	var was := falling.size()
+	super._push_post(i, push)
+	if falling.size() > was and not _told:
+		net_out.append(["fall", {"p": i, "x": int(falling[-1].d.x), "z": int(falling[-1].d.z)}])
+
+var _told := false               # this one came as a message
+
 # ================================================================ hits
 
 ## Shot at a pilot: the damage goes to them; here it only shows.
@@ -220,7 +243,7 @@ static func _r(v: float) -> float:
 func _pack() -> Dictionary:
 	var fire := hp > 0.0 and not melted and not over
 	var p := {"p": [_r(pos.x), _r(pos.y), _r(pos.z)], "v": [_r(vel.x), _r(vel.y if not on_ground else 0.0), _r(vel.z)], "y": _r(yaw), "t": _r(pitch), "h": _r(maxf(hp, 0.0) + (shield if hp > 0.0 else 0.0)), "m": _r(hp_max + shield_max),
-		"f": (1 if fire and trigger[0] else 0) | (2 if fire and trigger[1] else 0) | (4 if jets else 0) | (8 if safe > 0.0 else 0) | (16 if hp <= 0.0 else 0), "w": [arms[0].id, arms[1].id], "d": downs}
+		"f": (1 if fire and trigger[0] else 0) | (2 if fire and trigger[1] else 0) | (4 if jets else 0) | (8 if safe > 0.0 else 0) | (16 if hp <= 0.0 else 0), "w": [arms[0].id, arms[1].id], "b": Data.SLOTS.map(func(s): return kit.build[s]), "d": downs}
 	if dash_t > 0.0:
 		p.v = [_r(dash_dir.x * DASH), 0.0, _r(dash_dir.z * DASH)]
 	if not _hits_out.is_empty():
@@ -252,6 +275,21 @@ func net_in(seat: int, event: String, p: Dictionary) -> void:
 			pads[i].t = PAD_BACK
 			drops.erase(_pad_drop(i))
 		return
+	if event == "fall":
+		var d := Vector3(clampf(_num(p.get("x")), -1, 1), 0, clampf(_num(p.get("z")), -1, 1))
+		if d.length() < 0.5:
+			return
+		_told = true
+		if p.has("b"):
+			var i := int(_num(p.b))
+			if i >= 0 and i < map.boxes.size() and not map.boxes[i].gone and map.boxes[i].hp > 0.0 and map.boxes[i].hp < 1e8:
+				_topple(i, Map.lean(d))
+		elif p.has("p"):
+			var i := int(_num(p.p))
+			if i >= 0 and i < map.posts.size():
+				_push_post(i, d)
+		_told = false
+		return
 	if event != "k":
 		return
 	var first := not pilots.has(seat)
@@ -267,6 +305,13 @@ func net_in(seat: int, event: String, p: Dictionary) -> void:
 	q.fire = [f & 1 != 0, f & 2 != 0]
 	q.jets = f & 4 != 0
 	q.safe = f & 8 != 0
+	if p.get("b") is Array and p.b.size() == 4:
+		var made: Dictionary = Data.START_BUILD.duplicate()
+		for i in 4:
+			var part := Data.frame(str(p.b[i]))
+			if not part.is_empty() and part.slot == Data.SLOTS[i]:
+				made[part.slot] = part.id
+		q["build"] = made
 	if p.get("w") is Array and p.w.size() == 2:
 		q.arms = [Data.weapon(str(p.w[0])), Data.weapon(str(p.w[1]))]
 	var is_down := f & 16 != 0
@@ -274,6 +319,8 @@ func net_in(seat: int, event: String, p: Dictionary) -> void:
 	if r == null and not is_down:                        # new here, or back on their feet
 		r = _spawn("pilot", q.pos)
 		r["seat"] = seat
+		r["build"] = q.get("build", Data.START_BUILD)
+		r["arms"] = [q.arms[0].id, q.arms[1].id]
 		r.pos = q.pos
 		r.yaw = q.yaw
 		r.state = "walk"

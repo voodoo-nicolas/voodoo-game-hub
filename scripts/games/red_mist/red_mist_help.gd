@@ -8,10 +8,11 @@ const GOAL := "From a hide above the valley, finish each contract: take down the
 const HOW := [
 	"Hold the phone sideways. Drag to look around the valley. Pinch out (or tap a spot, or use the zoom bar) to look through the scope; pinch in to take your eye off it.",
 	"Through the scope, drag to aim: the gun follows your finger (drag right, it turns right; up is up). Press FIRE to shoot at the centre of the reticle.",
-	"Scan first: put the reticle on an enemy and press 🏷 TAG. A tagged enemy stays marked even behind cover or walls, his weapon, alert state and range show when you aim near him, and taking him down pays 25% more. Drums, gas bottles, generators, trucks and the far lookout can be tagged too. Every new tag counts toward the 🏷 Spotter medal.",
+	"Scan first: put the reticle on an enemy and press 🏷 TAG. A tagged enemy stays marked even behind cover or walls, his weapon, alert state and range show when you aim near him, and taking him down pays 25% more. Drums, gas bottles, generators, vehicles, sirens, the radio dish, the far lookout and every building can be tagged too (a building is a note on the map: no points). Every new tag counts toward the 🏷 Spotter medal.",
 	"The radar (bottom left) shows the valley ahead of you, what you are looking at, the objective, tagged enemies and the generator, with the alarm round its rim and whether they know you are there (Hidden, Suspicious, Alerted). A tagged enemy is a small arrow pointing the way he faces: yellow = hostile but not looking for you, red with a ring = searching for you, pulsing red = he has found you and is shooting.",
 	"Your first shot starts a firefight: the guards run for the corner of the nearest building, lean out to shoot at your hide and step back behind it. Catch them when they lean out. Your health is in the bottom card with your pulse and rounds; at zero the contract is over.",
-	"A running generator (green light, exhaust) masks the crack of your shots: fire while it runs and the alarm barely moves. Shoot it and that cover is gone. Gas bottles explode like the red drums. Far out on every map a lookout lies with a spotting scope: a hard bonus shot worth 300 points and more.",
+	"🔊 A shot in the quiet starts a firefight. Loud things cover it: a plane going over, a train on the bridge, a siren, a church bell, a ship's horn, thunder, or the broken generator that coughs into life. Fire while one sounds and nobody hears you. The bar under the pause button says which is sounding and when the next comes. Explosions are always heard.",
+	"Gas bottles explode like the red drums, and so does a parked truck or jeep if you hit the red fuel can on it. Shoot the siren or the generator and that cover is gone. Far out on every map a lookout lies with a spotting scope: a hard bonus shot worth 300 points and more.",
 	"Your aim moves with your breathing. The breath gauge fills as you breathe; its green part is the pause after breathing out, when the aim goes still and the ring round the dot turns green. Fire then.",
 	"Hold 🫁 Hold breath to freeze your breathing: steady for about 3 seconds, then the shakes grow, and after 6 seconds you gasp for air. Each shot makes your heart beat faster for a while, so the aim shakes more.",
 	"Bullets take time to arrive (about a second at 600 m), fall as they fly and drift in the wind. Lead a walking target. Smoke, flags and the wind arrow show the wind; later contracts have gusts.",
@@ -39,7 +40,7 @@ const HOW := [
 const TIPS := [
 	"Breathe out, wait for the green ring, then press FIRE.",
 	"Tag everyone before the first shot: they stay marked when they duck behind cover.",
-	"Wait for the generator to start before you fire: the alarm hardly moves.",
+	"Wait for something loud before your first shot: nobody hears it.",
 	"Shoot the officer first if he is in the open: on 🎖 contracts his fall wins the job.",
 	"Patrols turn at the ends of their walk: aim where they will be when the bullet gets there.",
 	"Into the wind: aim on the side the wind is coming from.",

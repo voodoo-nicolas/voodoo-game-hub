@@ -42,7 +42,7 @@ Read `docs/STANDARDS.md` for full text and `docs/claude/*.md` for system details
 
 ## 5. Skins and art
 - Classic (default; traditional colours, ignores light/dark theme) and Voodoo (neon on near-black, opt-in; skulls/bones/dolls). Implement `_set_skin("classic"|"voodoo")` (re-skin in place, no reload) and `_current_skin()` if the game keeps its own choice; declare `"skins"` in the manifest. Older `_set_voodoo(on)` still works.
-- Kit screens use one blue button colour, green only for Start/Resume. Default backgrounds: felt for card games, leather for others; arcade games keep their own background.
+- Kit screens use one blue button colour, green only for Start/Resume off the Landing. **Landing PLAY/Resume (STANDARDS §9.8a): never the big green button.** The kit picks a look and colour from the game id; look at it, and set cfg `"play_look"` (ticket, arrow, ribbon, slash, keycap, plaque, brush, chevrons, medal, own) / `"play_color"` when another suits the game's art better. Default backgrounds: felt for card games, leather for others; arcade games keep their own background.
 - Contrast ≥ 4.5:1; colour never the only cue. Draw in code where possible; never use Unicode die glyphs (draw dice).
 - Original or licensed art only; no trademarked names, logos, characters, card/board art or copied rules text. Generic titles (see IP audit). Pass `docs/IP_AUDIT.md` checklist.
 

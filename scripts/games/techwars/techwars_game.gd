@@ -25,6 +25,7 @@ const Progress = preload("res://scripts/games/techwars/techwars_progress.gd")
 const Carousel = preload("res://scripts/games/techwars/techwars_carousel.gd")
 const Story = preload("res://scripts/games/techwars/techwars_story.gd")
 const StoryCard = preload("res://scripts/games/techwars/techwars_story_card.gd")
+const Songs = preload("res://scripts/games/techwars/techwars_songs.gd")
 const Sound = preload("res://scripts/games/techwars/techwars_sound.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -65,6 +66,8 @@ var info = null
 var home
 var cloud: Node = null
 var progress
+var songs
+var glass: ShaderMaterial        # over the picture: night vision, a drone's camera
 var prefs := {"look": 1, "auto": true, "pic": 0, "taught": {}, "net_zone": 0, "equal": true}
 var skin := "classic"
 
@@ -123,8 +126,9 @@ func _ready() -> void:
 	if not prefs.taught is Dictionary:
 		prefs.taught = {}
 	progress = Progress.new()
+	songs = Songs.new(self)
 	_build_ui()
-	_music("play", "techno", 0)
+	songs.start("techno")
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -144,6 +148,33 @@ func _on_cloud_progress() -> void:
 	progress.reload()
 	if home:
 		home.refresh()
+
+## Night vision and the drones' cameras: a colour over the finished picture (nothing is drawn twice).
+const GLASS := """
+shader_type canvas_item;
+uniform float nv;
+uniform float cam;
+uniform float jam;
+uniform float lost;
+float n2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void fragment() {
+	vec2 uv = UV;
+	float line = floor(uv.y * 240.0);
+	uv.x += (n2(vec2(line, floor(TIME * 24.0))) - 0.5) * (0.05 * lost + 0.008 * jam);
+	vec3 c = texture(TEXTURE, uv).rgb;
+	float g = n2(floor(UV * vec2(640.0, 360.0)) + floor(fract(TIME) * 30.0) * 7.0);
+	float l = dot(c, vec3(0.30, 0.56, 0.14));
+	vec2 q = UV * 2.0 - 1.0;
+	float rim = dot(q, q);
+	vec3 green = mix(vec3(0.01, 0.05, 0.02), vec3(0.45, 1.0, 0.50), pow(clamp(l, 0.0, 1.0), 0.8)) * (1.0 + 0.25 * step(0.92, l));
+	green *= (0.86 + 0.24 * g) * (1.0 - 0.32 * rim) * (0.94 + 0.06 * step(0.5, fract(UV.y * 180.0)));
+	c = mix(c, green, nv);
+	vec3 tape = mix(vec3(l), c, 0.45) * vec3(1.06, 1.0, 0.86) * (0.90 + 0.10 * step(0.5, fract(UV.y * 180.0))) + (g - 0.5) * 0.09;
+	c = mix(c, tape * (1.0 - 0.30 * rim), cam);
+	c = mix(c, vec3(g), max(jam * 0.10, lost * 0.7));
+	COLOR = vec4(c, 1.0);
+}
+"""
 
 # ================================================================ building
 
@@ -167,6 +198,9 @@ func _build_ui() -> void:
 	view.add_child(world)
 	world.pilot_paint = _paint_of
 	box.visible = false
+	glass = ShaderMaterial.new()
+	glass.shader = Shader.new()
+	glass.shader.code = GLASS
 	hud = Hud.new()
 	hud.game = self
 	add_child(hud)
@@ -200,6 +234,7 @@ func _build_ui() -> void:
 		"pause": "carousel", "pause_plain": true,   # STANDARDS §19f: bare words, only RESUME keeps a box
 		"card_look": Callable(Carousel, "card_look"),
 		"pause_look": Callable(Carousel, "pause_look"),
+		"pause_top": _song_panel,
 		"thread": Callable(Carousel, "thread"),
 		"title_colors": [BONE, AMBER],
 		"landing_colors": [Color("0b0d0f"), Color("3a2a1a")],
@@ -237,6 +272,9 @@ func _build_ui() -> void:
 		home.call_deferred("go_screen", to)
 
 func _add_pad() -> void:
+	for id in ["pad_drone", "pad_nv"]:              # our two extra buttons: the Pad asks for an action of that name
+		if not InputMap.has_action(id):
+			InputMap.add_action(id)
 	pad = load(PAD_PATH).new()
 	if "custom_layout" in pad and ResourceLoader.exists(PAD_LAYOUTS_PATH):
 		pad.custom_layout = load(PAD_LAYOUTS_PATH).variant("stick_4", ["pause", "info", "a"], [
@@ -244,18 +282,20 @@ func _add_pad() -> void:
 			{"type": "button", "id": "a", "side": "right", "off": [170, 160], "r": 74},
 			{"type": "button", "id": "b", "side": "right", "off": [330, 118], "r": 58},
 			{"type": "button", "id": "y", "side": "right", "off": [118, 318], "r": 54},
-			{"type": "button", "id": "x", "side": "right", "off": [290, 268], "r": 50}], "techwars")
+			{"type": "button", "id": "x", "side": "right", "off": [290, 268], "r": 50},
+			{"type": "button", "id": "drone", "side": "right", "off": [344, 392], "r": 42},
+			{"type": "button", "id": "nv", "side": "right", "off": [236, 392], "r": 40}], "techwars")
 	else:
 		pad.default_layout = "stick_4"
 		pad.allowed_layouts = ["stick_4"]
 	if "joy_map" in pad:
-		pad.joy_map = {"fire": "a", "lt": "b", "a": "y", "y": "y", "b": "x", "x": "x", "lb": "x", "rb": "x"}
+		pad.joy_map = {"fire": "a", "lt": "b", "a": "y", "y": "drone", "b": "x", "x": "nv", "lb": "drone", "rb": "x"}
 	add_child(pad)
 	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if pad.has_method("set_hidden") and not ("custom_layout" in pad):
 		pad.set_hidden("info", true)
 	pad.visible = false
-	for k in ["a", "b", "x", "y"]:
+	for k in ["a", "b", "x", "y", "drone", "nv"]:
 		pad.set_state(k, {"draw": _draw_key.bind(k)})
 	_drags = Drags.new()
 	_drags.game = self
@@ -267,7 +307,7 @@ class Drags extends Node:
 
 	func _input(e: InputEvent) -> void:
 		if e is InputEventScreenDrag and game.phase == "fight" and game.pad != null and game.pad.visible and "_pointers" in game.pad:
-			if str(game.pad._pointers.get(e.index, "")) in ["a", "b", "x", "y"]:
+			if str(game.pad._pointers.get(e.index, "")) in ["a", "b", "x", "y", "drone", "nv"]:
 				game.look_drag(e.relative)
 
 ## What a button does, as a picture (clear, although the Pad itself is nearly see-through).
@@ -278,6 +318,20 @@ func _draw_key(c: CanvasItem, o: Vector2, r: float, a: float, k: String) -> void
 	var word := ""
 	var m := o + Vector2(0, -r * 0.14)
 	match k:
+		"drone":
+			word = tr("Drone")
+			if engine.drone_wait > 0.0 and engine.wasp == null and engine.over_t <= 0.0:
+				w.a = 0.3
+			for s in [-1.0, 1.0]:                            # a body and four blades
+				c.draw_line(m + Vector2(0, 0), m + Vector2(0.32 * s, -0.16) * r, w, r * 0.08)
+				c.draw_line(m + Vector2(0.10 * s, -0.24) * r, m + Vector2(0.54 * s, -0.24) * r, w, r * 0.07)
+			c.draw_line(m + Vector2(-0.13, 0.05) * r, m + Vector2(0.13, 0.05) * r, AMBER * Color(1, 1, 1, w.a), r * 0.24)
+		"nv":
+			if not engine.night and not engine.nv:
+				return
+			word = tr("Night")
+			for s in [-1.0, 1.0]:                            # a pair of glasses
+				c.draw_arc(m + Vector2(0.21 * s, 0) * r, r * 0.17, 0, TAU, 14, Color("55f09a") if engine.nv else w, r * 0.08)
 		"a":
 			word = tr("Fire")
 			if engine.melted:
@@ -382,6 +436,9 @@ func _begin(saved) -> void:
 	_waves = Sound.ALL.duplicate()
 	phase = "load"
 	_untold = 0
+	crate_chip = ""
+	_lost = 0.0
+	box.material = null
 	engine = null
 	result.visible = false
 	box.visible = false
@@ -397,7 +454,9 @@ func _load() -> void:
 			e.begin_battle(zone, int(net_state.r), my_seat, int(net_state.n), [str(progress.data.arm_r), str(progress.data.arm_l)], progress.kit(), bool(net_state.eq))
 		elif _load_from == null or not e.from_dict(_fresh(_load_from)):
 			_load_from = null
-			e.begin(mission, zone, int(progress.data.level), randi() % 100000, [str(progress.data.arm_r), str(progress.data.arm_l)], progress.kit())
+			var k: Dictionary = progress.kit()
+			k["crate"] = mission >= 0 and not progress.has_crate(mission)
+			e.begin(mission, zone, int(progress.data.level), randi() % 100000, [str(progress.data.arm_r), str(progress.data.arm_l)], k)
 		engine = e
 		mission = e.mission
 		zone = e.zone
@@ -452,18 +511,22 @@ func _enter() -> void:
 		_say_goal()
 	elif mission >= 0:
 		hud.radio(tr(Data.MISSIONS[mission].brief))
+		_told = false
 	elif mission == NET:
 		hud.radio(tr("First to %d, or most when the clock runs out. Good luck, pilot.") % Battle.GOAL)
 	else:
 		hud.radio(tr("No plan, no backup. Stay on your feet as long as you can."))
-	var boss: bool = mission >= 0 and Data.is_boss(mission)
-	_music("play", "techno", (1 + engine.zone + (2 if boss else 0)) % 4)
+	songs.next(2.0)
 	if info and info.has_method("level_start"):
 		info.level_start("m" + Data.key(mission) if mission >= 0 else ("online" if mission == NET else "survival"))
 
 # ================================================================ every frame
 
 func _process(dt: float) -> void:
+	songs.tick(dt)
+	if songs.fresh and phase == "fight" and hud.boot > 3.0:
+		songs.fresh = false
+		hud.now_song(songs.title)
 	if phase == "" or home == null or home.is_home_visible():
 		_show_pad(false)
 		_catch_mouse(false)
@@ -491,6 +554,7 @@ func _process(dt: float) -> void:
 			world.sync(dt)
 			_voices(dt)
 			_hints()
+			_look_through(real)
 			if engine.over:
 				_end_wait += real
 				if _end_wait > 3.0:
@@ -509,12 +573,27 @@ func _process(dt: float) -> void:
 	_catch_mouse(_mouse and phase == "fight" and not get_tree().paused)
 	hud.tick(real)
 
+var _lost := 0.0
+
+func _look_through(dt: float) -> void:
+	_lost = maxf(0.0, _lost - dt * 2.2)
+	var fly := 1.0 if engine.wasp != null else (1.0 if world._over > 0.4 else 0.0)
+	var on: bool = world.nv > 0.01 or fly > 0.0 or _lost > 0.0 or engine.jammed
+	box.material = glass if on else null
+	if on:
+		glass.set_shader_parameter("nv", world.nv)
+		glass.set_shader_parameter("cam", fly)
+		glass.set_shader_parameter("lost", _lost)
+		glass.set_shader_parameter("jam", 1.0 if engine.jammed and fly == 0.0 else 0.0)
+
 func _show_pad(on: bool) -> void:
 	if pad == null:
 		return
 	if pad.visible and not on and pad.has_method("release_all"):
 		pad.release_all()
 	pad.visible = on                               # it reads a gamepad and the keys too; only fingers need to see it
+	if pad.has_method("set_hidden"):
+		pad.set_hidden("nv", engine == null or not engine.night)
 	pad.modulate.a = 1.0 if DisplayServer.is_touchscreen_available() and not _gamepad() or show_pad else 0.0
 
 # ---------------------------------------------------------------- controls
@@ -559,6 +638,12 @@ func _controls(dt: float, real: float) -> void:
 	if keys != Vector2.ZERO:
 		walk = keys.limit_length(1.0)
 	e.move = walk
+	# a full push of the stick runs, as long as there is energy; on keys: Ctrl or the dash key held
+	e.sprint = walk.length() > 0.5 and (Input.is_physical_key_pressed(KEY_CTRL) or _down("x") or Input.is_physical_key_pressed(KEY_SHIFT) or keys == Vector2.ZERO and v.length() > 0.96 and v.y < -0.6 and e.energy > 45.0)
+	if _pressed("drone"):
+		launch()
+	if _pressed("nv") and (e.night or e.nv):
+		night_vision()
 	var speed: float = LOOK_SPEEDS[int(prefs.look)]
 	var r := Vector2(float(Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_LEFT)), float(Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_UP))) * 0.7
 	if _gamepad():
@@ -581,6 +666,23 @@ func _controls(dt: float, real: float) -> void:
 			_sfx("tap")
 	if _pressed("pause"):
 		_on_pause()
+
+func launch() -> void:
+	if not engine.launch():
+		hud.say(tr("The drone is ready in %d s") % ceili(engine.drone_wait), AMBER, 1.4)
+		_sfx("tap")
+
+func night_vision() -> void:
+	engine.nv = not engine.nv
+	SoundLib.play(self, "rpg/metal_latch", -8.0)
+
+## Not this one again so soon.
+func song_less() -> void:
+	if songs.title == "":
+		return
+	hud.say(tr("%s: less of that") % songs.title, BONE, 2.0)
+	songs.rate(-1)
+	songs.next()
 
 func _key_on(k: Key) -> float:
 	return float(Input.is_physical_key_pressed(k))
@@ -633,6 +735,14 @@ func _unhandled_input(e: InputEvent) -> void:
 					_on_pause()
 				KEY_SHIFT, KEY_Q:
 					_tap["x"] = true
+				KEY_F:
+					_tap["drone"] = true
+				KEY_V:
+					night_vision()
+				KEY_N:
+					songs.next()
+				KEY_B:
+					song_less()
 				_:
 					return
 			get_viewport().set_input_as_handled()
@@ -759,6 +869,48 @@ func _events(list: Array) -> void:
 				_buzz(300)
 				if ev.by >= 0:
 					hud.feed(tr("%s got you") % _name(ev.by), RED)
+			"empty":
+				SoundLib.play(self, "rpg/metal_latch", -4.0)
+				_once("empty", tr("That arm is empty. It makes new rounds while you use the other."))
+			"splash":
+				SoundLib.play(self, "impact/plate_heavy", -6.0, "game", 0.6)
+				if ev.hot:
+					_once("slag", tr("Slag! Get out of there, pilot!"))
+			"dome":
+				if ev.d > 5.0:
+					SoundLib.play(self, "scifi/force_field", -13.0, "game", 1.4)
+					_once("dome", tr("An Umbrella. Break its bubble, or walk in under it."))
+			"dome_down":
+				SoundLib.play(self, "impact/glass_heavy", -3.0)
+			"crack":
+				Sound.clang(self, 20.0, true)
+				_once("crack", tr("That house is giving way. Keep shooting, and mind where it falls."))
+			"fall":
+				Sound.put(self, "melt", -3.0, 0.0, 0.5)
+			"fell":
+				Sound.boom(self, ev.p.distance_to(e.pos) * 0.5, 2.6 if ev.high > 8.0 else 1.4)
+				Sound.put(self, "drop", 0.0, ev.p.distance_to(e.pos) * 0.4, 0.6)
+				_buzz(140)
+			"timber":
+				Sound.clang(self, 18.0, false)
+			"squash":
+				hud.pop(ev.p, tr("SQUASHED"), Color("ffd84a"))
+				_report("timber")
+			"drone":
+				Sound.put(self, "dash", -7.0, 0.0, 1.5)
+				if info:
+					info.add("Drones launched")
+			"wing":
+				Sound.put(self, "autocannon", -21.0, 0.0, 1.7)
+			"sting":
+				_lost = 1.0
+				if ev.kills > 0:
+					hud.say(tr("WASP: %d down") % ev.kills if ev.kills > 1 else tr("DIRECT HIT"), Color("ffd84a"), 2.0)
+			"crate":
+				_found_crate()
+			"loaded":
+				SoundLib.play(self, "rpg/metal_latch", -3.0, "game", 0.8)
+				hud.say(tr("AMMO"), Color("ffc83a"), 1.4)
 			"respawn":
 				hud.start(true)
 				Sound.put(self, "boot", -6.0)
@@ -786,6 +938,20 @@ func _events(list: Array) -> void:
 			"over":
 				_over(ev)
 
+func _found_crate() -> void:
+	var c: Dictionary = Data.chip_of(mission)
+	SoundLib.play(self, "reward/coin_plingy", 0.0)
+	SoundLib.play(self, "jingles/win_succeeded", -14.0)
+	_buzz(120)
+	progress.found_crate(mission)
+	progress.data.earned = int(progress.data.earned) + Data.CRATE_XP
+	save_progress()
+	crate_chip = c.id
+	hud.say(tr("FOUND: %s") % tr(c.name), Color("ffd84a"), 4.0)
+	_once("crate", tr("A chip! Fit it in the Hangar when you are home."))
+
+var crate_chip := ""             # what this fight's crate held (the end card tells)
+
 ## What the next objective is, over the radio.
 const ORDERS := {
 	"clear": ["Machines on the move. Take them apart.", "They have found you. Clear the street.", "More of them ahead. Leave none standing."],
@@ -793,6 +959,7 @@ const ORDERS := {
 	"cores": ["They are bringing in Reactors. Blow them all up.", "Reactors on the scanner. Break every one."],
 	"run": ["Touch the lights, and hurry: the clock is running.", "We need those lights now. Run, pilot!"],
 	"go": ["The wind brought seeds here. Follow the pink light and gather the blooms.", "Blooms ahead. Get to them before the fire does.", "Mara here. The scanner is all pink. Go and get them, pilot."],
+	"escort": ["A Hauler full of clean seed is coming through. Walk with it, and let nothing touch it.", "Our truck goes ahead. Keep the machines off it, pilot."],
 	"hunt": ["Something big is hunting you. Hunt it back.", "One strong signal, close. Bring it down."],
 	"boss": ["There it is. This is what you came for."],
 }
@@ -800,6 +967,7 @@ const ORDERS := {
 func _say_goal() -> void:
 	var l: Array = ORDERS[engine.spec.type]
 	hud.radio(tr(l[(engine.stage + mission) % l.size()]))
+	hud.announce()
 
 func _wave(n: int) -> void:
 	SoundLib.play(self, "scifi/computer_noise", -12.0)
@@ -822,7 +990,7 @@ func _over(ev: Dictionary) -> void:
 		SoundLib.play(self, "jingles/win_succeeded", -5.0, "results")
 		_slow = maxf(_slow, 0.9)
 	else:
-		hud.say(tr("The Beacon is gone") if ev.why == "beacon" else tr("TOO LATE") if ev.why == "late" else tr("SUIT DOWN"), RED, 3.0)
+		hud.say(tr("The Beacon is gone") if ev.why == "beacon" else tr("The Hauler is gone") if ev.why == "hauler" else tr("TOO LATE") if ev.why == "late" else tr("SUIT DOWN"), RED, 3.0)
 		Sound.put(self, "melt", 0.0, 0.0, 0.6)
 		_buzz(300)
 
@@ -854,7 +1022,7 @@ func _voices(dt: float) -> void:
 			Sound.put(self, "alarm", -20.0, 0.0, 0.7)
 	var b = engine.beacon()
 	if b != null and b.hp < b.max * 0.5:
-		_once("beacon", tr("The Beacon is half gone! Get them off it!"))
+		_once("beacon", tr("The Beacon is half gone! Get them off it!") if b.kind == "beacon" else tr("The Hauler will not take much more! Get them off it!"))
 
 func _hush() -> void:
 	for k in _loops:
@@ -874,16 +1042,16 @@ func _finish() -> void:
 	var old: Dictionary = e.paid                      # an earlier try of this mission was paid up to here
 	var found: int = maxi(0, e.scrap - int(old.get("scrap", 0)))
 	var fell := {}
-	for k in [["kills", e.kills, "kills"], ["parts", e.parts_off, "off"], ["cars", e.cars_hit, "cars"], ["air", e.air_kills, "air"], ["blooms", e.blooms, "blooms"]]:
+	for k in [["kills", e.kills, "kills"], ["parts", e.parts_off, "off"], ["cars", e.cars_hit, "cars"], ["air", e.air_kills, "air"], ["blooms", e.blooms, "blooms"], ["felled", e.felled, "felled"], ["squashed", e.squashed, "squashed"], ["wasps", e.wasp_kills, "wasps"]]:
 		fell[k[0]] = maxi(0, int(k[1]) - int(old.get(k[2], 0)))
 	if e.won or mission < 0:
 		_check = null
 	elif _check != null:                              # go on from the last objective
-		_check["paid"] = {"scrap": _check.scrap, "kills": _check.kills, "off": _check.off, "cars": _check.cars, "air": _check.air, "blooms": _check.get("blooms", 0)}
+		_check["paid"] = {"scrap": _check.scrap, "kills": _check.kills, "off": _check.off, "cars": _check.cars, "air": _check.air, "blooms": _check.get("blooms", 0), "felled": _check.get("felled", 0), "squashed": _check.get("squashed", 0), "wasps": _check.get("wasps", 0)}
 		_check["falls"] = e.falls + 1
 		_check["again"] = true
 		SaveUtil.write(SAVE_PATH, {"v": 1, "fight": _check, "check": _check})
-	var more: float = 1.25 if e.mod == "salvage" else 1.0
+	var more: float = (1.25 if e.mod == "salvage" else 1.0) + e.st.get("xp", 0.0)
 	var got: Array = e.stars()
 	var was: int = progress.stars(mission) if mission >= 0 else 0
 	var was_best := int(progress.data.best)
@@ -893,6 +1061,8 @@ func _finish() -> void:
 		pay = progress.finished(mission, e.level, got, e.score, found, more)
 	else:
 		pay = progress.earn(int(found * more), e.score, e.wave + 1 if mission < 0 else 0)
+	if e.won and e.night:
+		fell["night"] = 1
 	progress.count(fell)
 	save_progress()
 	if info:
@@ -946,6 +1116,12 @@ func _badges(e, got: Array) -> void:
 			_report("three_stars")
 		if e.level == 2 and Data.is_boss(mission):
 			_report("hard_boss")
+		if e.night and mission >= 0:
+			_report("night_owl")
+		if mission >= 0 and Data.SLOTS.all(func(k): return progress.data.build[k] != Data.START_BUILD[k]):
+			_report("own_mech")
+	if e.wasp_kills > 0:
+		_report("wasp")
 	if mission < 0 and e.wave + 1 >= 10:
 		_report("wave10")
 	if progress.done_total() == Data.MISSIONS.size():
@@ -992,7 +1168,7 @@ func on_next() -> void:
 func on_shop() -> void:
 	if _tell(on_shop):
 		return
-	Engine.set_meta("techwars_open", "shop")
+	Engine.set_meta("techwars_open", "hangar")
 	on_home()
 
 func on_home() -> void:
@@ -1121,8 +1297,13 @@ func _teach(id: String, touch: String, keys: String, joy: String) -> bool:
 	hud.say(joy if _gamepad() else (touch if _touch() else keys), BONE, 5.0)
 	return true
 
+var _told := true
+
 func _hints() -> void:
 	var e = engine
+	if not _told and hud.boot > 2.6:                      # the first objective, once the visor is up
+		_told = true
+		hud.announce()
 	if hud.note_t > 0.0 or e.over or hud.boot < 3.0:
 		return
 	if _teach("walk", tr("Left thumb walks, right thumb looks around"), tr("W A S D walk, the mouse looks around"), tr("Left stick walks, right stick looks around")):
@@ -1132,6 +1313,12 @@ func _hints() -> void:
 	if e.kills > 0 and _teach("left", tr("The second button fires your left arm"), tr("The right mouse button fires your left arm"), tr("LT fires your left arm")):
 		return
 	if e.damage_in > 4.0 and _teach("dash", tr("DASH gets you out of the way"), tr("Shift dashes out of the way"), tr("RB dashes out of the way")):
+		return
+	if e.night and not e.nv and hud.boot > 6.5 and _teach("night", tr("Too dark? NIGHT switches night vision on"), tr("Too dark? V switches night vision on"), tr("Too dark? X switches night vision on")):
+		return
+	if mission >= 1 and e.alive() > 2 and _teach("drone", tr("DRONE sends your drone up"), tr("F sends your drone up"), tr("Y sends your drone up")):
+		return
+	if mission >= 1 and e.energy >= e.run_max and e.walked > 250.0 and _teach("run", tr("Push the stick all the way to run"), tr("Hold Shift to run"), tr("Push the stick all the way to run")):
 		return
 	if e.kills > 3 and _teach("jets", tr("Hold JETS to jump and fly"), tr("Hold Space to jump and fly"), tr("Hold A to jump and fly")):
 		return
@@ -1198,6 +1385,9 @@ func _restart() -> void:
 # ================================================================ options, skins, sound
 
 func _options(body: VBoxContainer) -> void:
+	if songs.title != "":
+		body.add_child(home.section(tr("Now playing: %s") % songs.title))
+		body.add_child(home.choice_row(["Never", "Less", "Fine", "More"], Songs.LEVELS.find(songs.level()), _pick_song))
 	body.add_child(home.section("Look speed"))
 	body.add_child(home.choice_row(["Slow", "Normal", "Fast"], int(prefs.look), _pick_look))
 	if DisplayServer.is_touchscreen_available():
@@ -1205,6 +1395,72 @@ func _options(body: VBoxContainer) -> void:
 		body.add_child(home.choice_row(["On", "Off"], 0 if bool(prefs.auto) else 1, _pick_auto))
 	body.add_child(home.section("Picture"))
 	body.add_child(home.choice_row(["Auto", "Low", "Medium", "High"], int(prefs.pic), _pick_pic))
+
+func _pick_song(i: int) -> void:
+	songs.rate(Songs.LEVELS[i])
+
+## In the pause menu, under the title: the song that plays, and a word for it.
+func _song_panel() -> Control:
+	var p := SongPanel.new()
+	p.game = self
+	return p
+
+class SongPanel extends VBoxContainer:
+	var game
+	var head: Label
+	var row: HBoxContainer
+	var btns: Array = []
+	var shown := "?"
+
+	func _ready() -> void:
+		alignment = BoxContainer.ALIGNMENT_CENTER
+		add_theme_constant_override("separation", 0)
+		head = Label.new()
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		head.add_theme_font_size_override("font_size", 22)
+		head.add_theme_color_override("font_color", Color("ff9ac6"))
+		row = HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 10)
+		add_child(row)
+		row.add_child(head)                            # one line: the song, then what to do with it
+		for w in ["Next song", "Less", "Never", "More"]:
+			var b := Button.new()
+			b.text = tr(w)
+			b.flat = true
+			b.custom_minimum_size = Vector2(96, 52)
+			b.add_theme_font_size_override("font_size", 21)
+			b.pressed.connect(_tapped.bind(w))
+			row.add_child(b)
+			btns.append(b)
+
+	func _tapped(w: String) -> void:
+		if w == "Next song":
+			game.songs.next()
+			return
+		var v: int = {"Less": -1, "Never": -2, "More": 1}[w]
+		game.songs.rate(0 if game.songs.level() == v else v)
+
+	func _process(_dt: float) -> void:
+		if not is_visible_in_tree():
+			return
+		game.songs.tick(_dt)
+		var high := get_viewport_rect().size.y
+		var tap := maxf(70.0, high * 0.1367) if get_viewport_rect().size.x > high else 72.0
+		for b in btns:
+			b.custom_minimum_size.y = tap
+		var big = game.home.get("_pause_resume")       # room for this panel: the kit's RESUME is a little lower
+		if big is Button:
+			big.custom_minimum_size.y = tap
+		var v: int = game.songs.level()
+		var now := "%s|%d" % [game.songs.title, v]
+		if now == shown:
+			return
+		shown = now
+		head.text = "♪  " + game.songs.title
+		visible = game.songs.title != ""
+		for i in 3:
+			btns[i + 1].add_theme_color_override("font_color", AMBER if v == [-1, -2, 1][i] else Color(BONE, 0.75))
 
 func _pick_look(i: int) -> void:
 	prefs.look = i
@@ -1400,6 +1656,7 @@ func review_rich(won_: int = 9) -> void:
 	for i in won_:
 		progress.finished(i, 1, [true, i % 3 != 1, i % 4 == 0], 900 + i * 90, 160)
 		progress.count({"kills": 18, "parts": 9, "cars": 1, "air": 1})
+		progress.found_crate(i)
 	progress.data.earned += 3000
 	progress.data.wave = 7
 	home.refresh()
@@ -1407,18 +1664,32 @@ func review_rich(won_: int = 9) -> void:
 func review_skin(name_: String) -> void:
 	_set_skin(name_)
 
-func review_shop(tab: int, at: int) -> void:
+func _menu():
 	for m in home.find_children("*", "", true, false):
-		if "tab_btns" in m:
-			m._pick_tab(tab)
-			m._step_shop(at)
+		if "place_btns" in m:
+			return m
+	return null
+
+func review_shop(tab: int, at: int) -> void:
+	_menu()._pick_tab(tab)
+	_menu()._step_shop(at)
+
+## The Hangar at place n, d steps further than what is worn.
+func review_part(n: int, d: int) -> void:
+	_menu()._pick_place(n)
+	_menu()._step_part(d)
+	_menu().show.turn = _menu().show.want
+
+## The next fight has this drone along.
+func review_drone(id: String) -> void:
+	progress.data.drone = id
 
 ## A robot d metres in front of you, looking at you.
 func review_robot(kind: String, d: float, side: float = 0.0) -> Dictionary:
 	engine.yaw = 0.0
 	engine.pitch = 0.0
 	var r: Dictionary = engine._spawn(kind, engine.pos + Vector3(side, 0, -d))
-	r.pos.y = 0.0 if r.body != "drone" else 7.0
+	r.pos.y = 0.0 if not r.air else 7.0
 	r.state = "walk"
 	r.yaw = PI
 	r.sees = true

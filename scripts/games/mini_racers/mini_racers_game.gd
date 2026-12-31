@@ -28,6 +28,7 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## corner only while it is newer than the published pack (whose number the footer shows). Raise it with every
 ## build handed over (owner 2026-12-27: a version number on everything).
 const BUILD := "1.1"
+const Style = preload("res://scripts/games/mini_racers/mini_racers_style.gd")
 const Carousel = preload("res://scripts/games/mini_racers/mini_racers_carousel.gd")
 ## Home screen + pause menu, copied into this game's folder by `hub.py sync`.
 const HomeKit = preload("res://scripts/games/mini_racers/home_kit.gd")
@@ -337,6 +338,7 @@ func _build_ui() -> void:
 		"play_sub": _play_text,
 		"restart": _restart,
 		"options": _options,
+		"play_look": "own", "play_dress": _dress_play, "result_own": true,   # STANDARDS §9.8a: a ruler, as over the start line
 		"helps": [{"text": "🥤 Triple Fizz", "how": "Puts a Triple Fizz in your empty item slot.", "action": _help_nitro}],
 		"daily_helps": true,   # the money model (2026-12-23): 1 help, back after 12 h; subscribers 5 a day
 		"board": "Wins",
@@ -1445,6 +1447,9 @@ func _on_pause() -> void:
 	_save_game()
 	home.pause()
 
+func _dress_play(b: Button) -> void:
+	Style.dress(b, str(skin) == "voodoo")
+
 func _options(body: VBoxContainer) -> void:
 	body.add_child(home.section(tr("Your name")))
 	var nm := LineEdit.new()
@@ -1464,22 +1469,20 @@ func _options(body: VBoxContainer) -> void:
 	body.add_child(nm)
 	body.add_child(home.section(tr("Speed class")))
 	body.add_child(home.choice_row(SPEED_NAMES, int(prefs.speed), _pick.bind("speed")))
-	body.add_child(home.section(tr("Accelerate by itself")))
-	body.add_child(home.choice_row(["On", "Off"], 0 if bool(prefs.auto_gas) else 1, _pick_auto))
-	body.add_child(home.section(tr("Ghosts in Time Trial")))
-	body.add_child(home.choice_row(["On", "Off"], 0 if bool(prefs.ghosts) else 1, _pick_ghosts))
+	body.add_child(home.opt_switch(tr("Accelerate by itself"), bool(prefs.auto_gas), _pick_auto))
+	body.add_child(home.opt_switch(tr("Ghosts in Time Trial"), bool(prefs.ghosts), _pick_ghosts))
 	# paint and vehicle: the Garage (Landing)
 
 func _pick(i: int, key: String) -> void:
 	prefs[key] = i
 	save_prefs()
 
-func _pick_ghosts(i: int) -> void:
-	prefs.ghosts = i == 0
+func _pick_ghosts(on: bool) -> void:
+	prefs.ghosts = on
 	save_prefs()
 
-func _pick_auto(i: int) -> void:
-	prefs.auto_gas = i == 0
+func _pick_auto(on: bool) -> void:
+	prefs.auto_gas = on
 	save_prefs()
 
 ## 🥤 help: a Triple Fizz in an empty item slot.
@@ -1509,6 +1512,9 @@ func _set_skin(name_: String) -> void:
 	var menu = home.get("_style") if home != null else null
 	if menu != null and menu.has_method("skin_changed"):
 		menu.skin_changed()
+	var res = home.get("_pause_resume") if home != null else null
+	if res != null and is_instance_valid(res):
+		_dress_play(res)
 
 func _current_skin() -> String:
 	return skin

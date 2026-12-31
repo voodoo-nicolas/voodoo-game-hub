@@ -2,7 +2,8 @@
 
 Tier: flagship (the dollhouse is drawn for this game). Shot by `hub.py contact-sheet mini_racers`, 2026-12-31, landscape, text 1.0
 and 1.4; upright, Spanish and Skull mode were shot by hand. Measured blockers (text not fitting, small tap targets, overlaps,
-small titles): none.
+small titles): none. Shot again after the merge with the Options and PLAY standards of 2026-12-31 (§7.1a, §9.8a): PLAY, START,
+RESUME and the next step are a school ruler.
 
 Known: MENU001 on the Landing (3 icons, limit 2): the car is the door to the Garage, as in Road Rage (owner, 2026-12-26).
 The Garage shot at text 1.0 is taken while the screen still fades in (first 3D build on a slow PC); the 1.4 shot shows it finished.
