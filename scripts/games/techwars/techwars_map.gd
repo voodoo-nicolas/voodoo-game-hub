@@ -6,20 +6,26 @@ extends RefCounted
 ## The field is not for ever: boxes have hp; topple() lays a house down as rubble, a bridge falls into the canal, a post
 ## (lamp or tree) becomes a log. What fell is kept in `fell`, in order, so that a saved fight finds the same ruins.
 
-const HALF := 110.0
+const HALF := 182.0              # half as wide as the field
+const TOWN := 144.0              # the city: eight by eight blocks; round it lies open land
+const BLOCKS := 4                # city blocks on each side of the middle
+const WALL := 152.0              # where the city wall runs, in the missions where you choose your way in
 const CELL := 4.0
-const N := 55
+const N := 91
+const START := Vector3(0, 0, 116)
 const STEP := 0.7                # what a suit steps over without jumping
 
 var zone := 0
 const DEEP := -2.5               # the bottom of the canal
 const BANK := 5.0                # half as wide as the canal
 
+var walled := false              # a wall round the city, with a few ways in
+var gates: Array = []            # those: {id: gate / side / breach, p: where you stand, in: where it opens, yaw}
 var canal := 999.0               # z of its middle line; 999 = there is none
 var hot := false                 # it is not water
 var posts: Array = []            # {p, k: lamp / tree / mast, h, yaw, hp, down}: lamps and trees along the streets
 var fell: Array = []             # [what "b"ox or "p"ost, number, dx, dz]
-var boxes: Array = []            # {a, b, k, s, hp, max, gone}: k = tower low wall crate tank stack rock block pylon beam bridge rubble log
+var boxes: Array = []            # {a, b, k, s, hp, max, gone}: k = tower low wall crate tank stack rock block pylon beam bridge rubble log ... (techwars_build.gd draws them)
 var cars: Array = []             # {p, yaw, k, flat}: no obstacle, they get crushed
 var rng := RandomNumberGenerator.new()
 var _in: Array = []              # square -> boxes that touch it
@@ -34,10 +40,15 @@ var _lim := PackedFloat32Array() # the six sides of every box
 var _post_at := {}               # square -> numbers of the posts in it
 const SHUT := 100000
 
-func _init(p_zone: int, seed_: int, open_middle: bool) -> void:
+func _init(p_zone: int, seed_: int, open_middle: bool, p_walled: bool = false) -> void:
 	zone = p_zone
+	walled = p_walled
 	rng.seed = seed_ * 7919 + p_zone * 101 + 5
 	_blocks(open_middle)
+	_plan_gates()
+	_outskirts()
+	if walled:
+		_wall_in()
 	_water()
 	_overpass()
 	for b in boxes:
@@ -75,6 +86,20 @@ static func strength(b: Dictionary) -> float:
 			return 210.0
 		"pillar":
 			return 120.0
+		"leg":
+			return 60.0
+		"house", "hall", "canopy":
+			return 190.0
+		"water", "silo":
+			return 130.0
+		"hulk", "deck":
+			return 380.0
+		"radome":
+			return 170.0
+		"cooler", "spire":
+			return 420.0
+		"rampart":
+			return 150.0
 	return 1e9
 
 ## A canal along a street in most places, with three bridges over it.
@@ -91,8 +116,8 @@ func _water() -> void:
 			else:
 				b.a.z = maxf(b.a.z, canal + BANK + 1.0)
 	boxes = boxes.filter(func(b): return b.b.z - b.a.z > 0.8)
-	for x in [-72.0, 0.0, 72.0]:
-		boxes.append({"a": Vector3(x - 5.0, -0.9, canal - BANK - 0.6), "b": Vector3(x + 5.0, 0.12, canal + BANK + 0.6), "k": "bridge", "s": int(x) + 100})
+	for x in [-144.0, -72.0, 0.0, 72.0, 144.0]:
+		boxes.append({"a": Vector3(x - 5.0, -0.9, canal - BANK - 0.6), "b": Vector3(x + 5.0, 0.12, canal + BANK + 0.6), "k": "bridge", "s": int(x) + 200})
 	cars = cars.filter(func(c): return absf(c.p.z - canal) > BANK + 1.5)
 
 ## In the cities an old high road crosses the field: ramps at its ends (jets help), gaps in it, pillars you can shoot away.
@@ -100,10 +125,10 @@ func _overpass() -> void:
 	if not (zone in [0, 1, 4]) or rng.randf() > [0.75, 0.6, 0, 0, 0.7][zone]:
 		return
 	var z := 0.0 if zone != 0 else (36.0 if canal == -36.0 else -36.0)
-	var gap := rng.randi() % 9
-	for i in 9:
-		var x := -81.0 + i * 18.0
-		if i == gap or i == (gap + 4) % 9 and rng.randf() < 0.5:
+	var gap := rng.randi() % 13
+	for i in 13:
+		var x := -108.0 + i * 18.0
+		if i == gap or i == (gap + 5) % 13 and rng.randf() < 0.6:
 			continue
 		var a := Vector3(x - 9.0, 8.6, z - 4.4)
 		var b := Vector3(x + 9.0, 9.7, z + 4.4)
@@ -122,15 +147,15 @@ func in_canal(x: float, z: float) -> bool:
 ## Lamps and trees at the edge of the streets.
 func _posts() -> void:
 	var kinds: Array = [["lamp", "lamp", "tree"], ["lamp"], ["tree", "mast"], ["tree", "tree", "mast"], ["lamp"]][zone]
-	for ix in range(-3, 4):
-		for iz in range(-3, 3):
+	for ix in range(-BLOCKS, BLOCKS + 1):
+		for iz in range(-BLOCKS, BLOCKS):
 			for turn in 2:                               # along a street that runs in z, and one that runs in x
 				if rng.randf() < 0.22:
 					continue
 				var side := 1.0 if rng.randf() < 0.5 else -1.0
 				var u := (iz + 0.5) * 36.0 + rng.randf_range(-13.0, 13.0)
 				var p := Vector3(ix * 36.0 + side * 6.4, 0, u) if turn == 0 else Vector3(u, 0, ix * 36.0 + side * 6.4)
-				if absf(p.x) > HALF - 7.0 or absf(p.z) > HALF - 7.0 or p.distance_to(Vector3(0, 0, 80)) < 9.0 or absf(p.z - canal) < BANK + 0.8:
+				if absf(p.x) > HALF - 7.0 or absf(p.z) > HALF - 7.0 or p.distance_to(START) < 9.0 or absf(p.z - canal) < BANK + 0.8:
 					continue
 				var shut := false
 				for b in boxes:
@@ -140,15 +165,22 @@ func _posts() -> void:
 				var k: String = kinds[rng.randi() % kinds.size()]
 				posts.append({"p": p, "k": k, "h": rng.randf_range(7.0, 10.5) if k == "tree" else 8.6, "yaw": (atan2(-side, 0.0) if turn == 0 else (PI if side > 0.0 else 0.0)), "hp": 28.0 if k != "tree" else 40.0, "down": false})
 
+	for c in _grove:
+		for i in 9:
+			var a := i * TAU / 9.0 + rng.randf_range(-0.2, 0.2)
+			var p := Vector3(c.x + cos(a) * rng.randf_range(7, 11.5), 0, c.y + sin(a) * rng.randf_range(7, 11.5))
+			if absf(p.z - canal) > BANK + 0.8 and not boxes.any(func(b): return p.x > b.a.x - 1.0 and p.x < b.b.x + 1.0 and p.z > b.a.z - 1.0 and p.z < b.b.z + 1.0):
+				posts.append({"p": p, "k": "tree", "h": rng.randf_range(7.0, 10.5), "yaw": rng.randf() * TAU, "hp": 40.0, "down": false})
+
 func _add(k: String, x: float, z: float, w: float, d: float, h: float, y: float = 0.0) -> void:
 	boxes.append({"a": Vector3(x - w * 0.5, y, z - d * 0.5), "b": Vector3(x + w * 0.5, y + h, z + d * 0.5), "k": k, "s": rng.randi() % 10000})
 
-## Six by six city blocks of 36 m with 12 m streets between them. The start (0, 80) and, for the big fights, the middle stay open.
+## Eight by eight city blocks of 36 m with 12 m streets between them. The start and, for the big fights, the middle stay open.
 func _blocks(open_middle: bool) -> void:
-	for ix in range(-3, 3):
-		for iz in range(-3, 3):
+	for ix in range(-BLOCKS, BLOCKS):
+		for iz in range(-BLOCKS, BLOCKS):
 			var c := Vector2((ix + 0.5) * 36.0, (iz + 0.5) * 36.0)
-			if c.distance_to(Vector2(0, 80)) < 22.0:
+			if c.distance_to(Vector2(START.x, START.z)) < 22.0:
 				continue
 			var clear := 44.0 if open_middle else 20.0
 			if c.length() < clear:
@@ -166,17 +198,30 @@ func _blocks(open_middle: bool) -> void:
 					_ice(c)
 				_:
 					_foundry(c)
-	for i in 34:
-		var lane := (rng.randi_range(-2, 2)) * 36.0 + rng.randf_range(-3.5, 3.5)
-		var along := rng.randf_range(-95, 95)
+	for i in 72:
+		var lane := (rng.randi_range(-BLOCKS, BLOCKS)) * 36.0 + rng.randf_range(-3.5, 3.5)
+		var along := rng.randf_range(-HALF + 14.0, HALF - 14.0)
 		var side := rng.randf() < 0.5
 		var p := Vector3(lane, 0, along) if side else Vector3(along, 0, lane)
-		if p.distance_to(Vector3(0, 0, 80)) < 9.0 or p.length() < 7.0:
+		if p.distance_to(START) < 9.0 or p.length() < 7.0 or maxf(absf(p.x), absf(p.z)) > TOWN - 4.0 and minf(absf(p.x), absf(p.z)) < 12.0 or absf(absf(p.x) - 108.0) < 8.0 and p.z > TOWN:
 			continue
 		cars.append({"p": p, "yaw": (0.0 if side else PI * 0.5) + rng.randf_range(-0.5, 0.5), "k": rng.randi() % 3, "flat": false})
 
 func _city(c: Vector2) -> void:
 	var r := rng.randf()
+	if rng.randf() < 0.24:
+		match rng.randi() % 4:
+			0:                                             # a filling station
+				_station(c)
+			1:                                             # a parking deck
+				_add("deck", c.x, c.y, rng.randf_range(18, 22), rng.randf_range(14, 18), 3.2 * rng.randi_range(2, 4))
+			2:                                             # a market hall with a round roof
+				_add("hall", c.x, c.y, 20.0, rng.randf_range(13, 17), 8.5)
+			_:                                             # a park: only a fountain, a kiosk, and trees (_posts)
+				_add("crate", c.x + rng.randf_range(-3, 3), c.y + rng.randf_range(-3, 3), 4.6, 4.6, 1.2)
+				_add("house", c.x + 8.0, c.y - 7.0, 4.4, 4.4, 3.2)
+				_grove.append(c)
+		return
 	if r < 0.50:
 		_add("tower", c.x, c.y, rng.randf_range(15, 22), rng.randf_range(15, 22), rng.randf_range(14, 40))
 	elif r < 0.75:
@@ -195,8 +240,26 @@ func _ruin(c: Vector2) -> void:
 		_add("wall", c.x + rng.randf_range(-3, 3), c.y + s * 9.0, rng.randf_range(6, 12), 1.2, rng.randf_range(3, 8))
 	_add("low", c.x, c.y, 6, 6, 2.6)
 
+## A roof on four legs, with the pumps under it and a shop behind.
+func _station(c: Vector2) -> void:
+	for s in [-1, 1]:
+		for t in [-1, 1]:
+			_add("leg", c.x + s * 6.0, c.y + 4.0 + t * 3.0, 0.7, 0.7, 5.5)
+	_add("canopy", c.x, c.y + 4.0, 16.0, 9.0, 0.9, 5.5)
+	_add("low", c.x, c.y - 8.0, 15.0, 6.0, 4.4)
+
 func _harbor(c: Vector2) -> void:
 	var r := rng.randf()
+	if rng.randf() < 0.24:
+		match rng.randi() % 3:
+			0:
+				_add("hall", c.x, c.y, 21.0, rng.randf_range(12, 16), 9.0)
+			1:                                             # silos in a row
+				for i in 3:
+					_add("silo", c.x - 7.6 + i * 7.6, c.y + rng.randf_range(-3, 3), 6.6, 6.6, rng.randf_range(12, 19))
+			_:                                             # a boat on its stocks
+				_add("hulk", c.x, c.y, 19.0, 5.6, 6.0)
+		return
 	if r < 0.62:
 		for row in 3:
 			if rng.randf() < 0.85:
@@ -212,6 +275,13 @@ func _harbor(c: Vector2) -> void:
 
 func _refinery(c: Vector2) -> void:
 	var r := rng.randf()
+	if rng.randf() < 0.24:
+		if rng.randf() < 0.55:
+			_add("cooler", c.x, c.y, 18.0, 18.0, rng.randf_range(21, 29))
+		else:
+			for i in 3:
+				_add("silo", c.x - 7.6 + i * 7.6, c.y + rng.randf_range(-3, 3), 6.6, 6.6, rng.randf_range(11, 17))
+		return
 	if r < 0.45:
 		for s in [-1, 1]:
 			var w := rng.randf_range(8, 11)
@@ -226,6 +296,13 @@ func _refinery(c: Vector2) -> void:
 
 func _ice(c: Vector2) -> void:
 	var r := rng.randf()
+	if rng.randf() < 0.26:
+		if rng.randf() < 0.5:                              # a listening post: domes and a hut
+			_add("radome", c.x - 5.0, c.y + rng.randf_range(-3, 3), 11.0, 11.0, 9.0)
+			_add("low", c.x + 7.0, c.y, 7.0, 10.0, 4.2)
+		else:
+			_add("hall", c.x, c.y, 18.0, 12.0, 7.0)
+		return
 	if r < 0.5:
 		for i in rng.randi_range(2, 4):
 			var w := rng.randf_range(4, 10)
@@ -240,6 +317,15 @@ func _ice(c: Vector2) -> void:
 
 func _foundry(c: Vector2) -> void:
 	var r := rng.randf()
+	if rng.randf() < 0.24:
+		if rng.randf() < 0.5:                              # a spire with four guards
+			_add("spire", c.x, c.y, 9.0, 9.0, rng.randf_range(26, 40))
+			for s in [-1, 1]:
+				for t in [-1, 1]:
+					_add("block", c.x + s * 9.6, c.y + t * 9.6, 3.0, 3.0, rng.randf_range(2.5, 6))
+		else:
+			_add("deck", c.x, c.y, 20.0, 16.0, 9.6)
+		return
 	if r < 0.45:
 		_add("block", c.x, c.y, rng.randf_range(14, 22), rng.randf_range(14, 22), rng.randf_range(10, 30))
 	elif r < 0.7:
@@ -251,6 +337,96 @@ func _foundry(c: Vector2) -> void:
 	else:
 		for i in 3:
 			_add("block", c.x, c.y - 8.0 + i * 8.0, 14, 2.2, 3.4)
+
+# ------------------------------------------------ round the city
+
+var _grove: Array = []           # blocks that are a park
+
+## Three ways into the city. They are there in every field (the same dice), and open in the wall when there is one.
+func _plan_gates() -> void:
+	var e := 1.0 if rng.randf() < 0.5 else -1.0
+	var w := 1.0 if rng.randf() < 0.5 else -1.0
+	gates = [
+		{"id": "gate", "p": Vector3(0, 0, HALF - 7.0), "in": Vector3(0, 0, WALL), "yaw": 0.0},
+		{"id": "side", "p": Vector3(e * 108.0, 0, HALF - 7.0), "in": Vector3(e * 108.0, 0, WALL), "yaw": 0.0},
+		{"id": "breach", "p": Vector3(w * (HALF - 7.0), 0, 0), "in": Vector3(w * WALL, 0, 0), "yaw": PI * 0.5 * w},
+	]
+
+func _free(p: Vector3, r: float) -> bool:
+	for g in gates:
+		var q := Geometry3D.get_closest_point_to_segment(p, g.p, g.in * 0.9)
+		if q.distance_to(p) < r + 7.0:                      # the way from where you stand to the gate
+			return false
+	return p.distance_to(START) > r + 14.0
+
+## The belt of open land between the last street and the rim: farms, wrecks, heaps, masts.
+func _outskirts() -> void:
+	for side in 4:
+		for i in 13:
+			if rng.randf() < 0.16:
+				continue
+			var u := -HALF + 20.0 + (i + rng.randf_range(0.2, 0.8)) * (HALF * 2.0 - 40.0) / 13.0
+			var o := (WALL + 9.0 if walled else TOWN + 13.0) + rng.randf_range(0.0, 12.0 if walled else 16.0)
+			var c: Vector2 = [Vector2(u, o), Vector2(u, -o), Vector2(o, u), Vector2(-o, u)][side]
+			if absf(u) > o - 6.0 and side > 1:             # the corners only once
+				continue
+			var long := side < 2                           # what is long lies along the rim
+			var k: String = [["house", "house", "mound", "mound", "hulk", "water", "pylon"], ["crate", "hulk", "mound", "house", "silo", "pylon"], ["mound", "mound", "tank", "pylon", "silo", "hulk"], ["rock", "rock", "mound", "house", "radome", "hulk", "pylon"], ["mound", "block", "block", "pylon", "hulk", "tank"]][zone][rng.randi() % [7, 6, 6, 7, 6][zone]]
+			var s := Vector3(4, 4, 4)
+			match k:
+				"house":
+					s = Vector3(rng.randf_range(8, 11), rng.randf_range(4.0, 5.2), rng.randf_range(6.5, 8.5))
+				"mound":
+					s = Vector3(rng.randf_range(10, 20), rng.randf_range(2.6, 6.0), rng.randf_range(7, 11))
+				"hulk":
+					s = Vector3(rng.randf_range(17, 23), 5.0, 5.4)
+				"water":
+					s = Vector3(5.6, rng.randf_range(12, 15), 5.6)
+				"silo":
+					s = Vector3(6.0, rng.randf_range(10, 16), 6.0)
+				"pylon":
+					s = Vector3(2.4, 21.0, 2.4)
+				"crate":
+					s = Vector3(12.2, 2.9 * rng.randi_range(1, 2), 2.9)
+				"tank":
+					s = Vector3(8.5, rng.randf_range(6, 9), 8.5)
+				"rock":
+					s = Vector3(rng.randf_range(6, 12), rng.randf_range(4, 11), rng.randf_range(6, 10))
+				"radome":
+					s = Vector3(10, 8, 10)
+				"block":
+					s = Vector3(rng.randf_range(4, 9), rng.randf_range(3, 9), rng.randf_range(4, 7))
+			if not long:
+				s = Vector3(s.z, s.y, s.x)
+			if not _free(Vector3(c.x, 0, c.y), maxf(s.x, s.z) * 0.5) or maxf(absf(c.x) + s.x * 0.5, absf(c.y) + s.z * 0.5) > HALF - 7.0:
+				continue
+			_add(k, c.x, c.y, s.x, s.z, s.y)
+
+## The city wall: pieces of 12 m that can be shot down, open at the three ways in and here and there broken.
+func _wall_in() -> void:
+	for i in boxes.size():                                 # room for it
+		var b: Dictionary = boxes[i]
+		if maxf(maxf(absf(b.a.x), absf(b.b.x)), maxf(absf(b.a.z), absf(b.b.z))) > WALL - 3.0 and maxf(minf(absf(b.a.x), absf(b.b.x)), minf(absf(b.a.z), absf(b.b.z))) < WALL + 2.0 and b.k != "bridge":
+			b["off"] = true
+	boxes = boxes.filter(func(b): return not b.has("off"))
+	var n := int(WALL * 2.0 / 12.0) + 1
+	var long := WALL * 2.0 / n
+	for side in 4:
+		for i in n:
+			var u := -WALL + (i + 0.5) * long
+			var p: Vector3 = [Vector3(u, 0, WALL), Vector3(u, 0, -WALL), Vector3(WALL, 0, u), Vector3(-WALL, 0, u)][side]
+			var open_ := rng.randf() < (0.10 if side else 0.0)
+			for g in gates:
+				open_ = open_ or Vector2(p.x - g.in.x, p.z - g.in.z).length() < 6.5
+			if open_:
+				continue
+			_add("rampart", p.x, p.z, long if side < 2 else 2.0, long if side > 1 else 2.0, 5.2)
+	for g in gates:                                        # two towers at every way in
+		var across := Vector3(1, 0, 0) if g.id != "breach" else Vector3(0, 0, 1)
+		for e in [-1, 1]:
+			var p: Vector3 = g.in + across * e * 11.0
+			if g.id == "gate":
+				_add("block", p.x, p.z, 4.6, 4.6, 8.4)
 
 # ------------------------------------------------ who is where
 
@@ -271,8 +447,7 @@ func _index() -> void:
 	_lim.clear()
 	for i in boxes.size():
 		_put(i)
-	for c in N * N:
-		_judge(c)
+	_judge_all()
 	_next.resize(N * N)
 	flow = _blank.duplicate()
 	_post_at.clear()
@@ -294,6 +469,42 @@ func _put(i: int) -> void:
 	_lim.append_array(PackedFloat32Array([b.a.x, b.a.y, b.a.z, b.b.x, b.b.y, b.b.z]))
 	for c in _cells(b, 0.0):
 		_in[c].append(i)
+
+## The same as _judge() for every square, box by box: that is many times quicker for a whole field.
+func _judge_all() -> void:
+	_shut.fill(0)
+	var over := {}
+	for b in boxes:
+		var bridge: bool = b.k == "bridge"
+		if not bridge and b.a.y > 5.0:
+			continue
+		var m := 1.4 if not bridge else -1.0
+		var x0 := maxi(0, ceili((b.a.x - m + HALF) / CELL - 0.5))
+		var x1 := mini(N - 1, floori((b.b.x + m + HALF) / CELL - 0.5))
+		var z0 := maxi(0, ceili((b.a.z - 1.4 + HALF) / CELL - 0.5))
+		var z1 := mini(N - 1, floori((b.b.z + 1.4 + HALF) / CELL - 0.5))
+		for z in range(z0, z1 + 1):
+			for x in range(x0, x1 + 1):
+				if bridge:
+					over[z * N + x] = true
+				else:
+					_shut[z * N + x] = 1
+	for i in N:
+		_shut[i] = 1
+		_shut[i + N * (N - 1)] = 1
+		_shut[i * N] = 1
+		_shut[i * N + N - 1] = 1
+	for z in N:
+		if absf((z + 0.5) * CELL - HALF - canal) < BANK + 1.4:
+			for x in N:
+				if not over.has(z * N + x):
+					_shut[z * N + x] = 1
+	_blank.fill(99999)
+	for c in N * N:
+		if _shut[c] == 1:
+			_blank[c] = SHUT
+		if not _in[c].is_empty():
+			_any[c] = 1
 
 ## Can a robot walk on square c?
 func _judge(c: int) -> void:
@@ -346,7 +557,7 @@ static func lean(d: Vector3) -> Vector3:
 func heap_of(i: int, d: Vector3) -> Dictionary:
 	var b: Dictionary = boxes[i]
 	var s: Vector3 = b.b - b.a
-	if s.y < 9.0 or b.k in ["bridge", "beam", "rock", "pillar"] or b.a.y > 2.0:
+	if s.y < 9.0 or b.k in ["bridge", "beam", "rock", "pillar", "leg", "canopy", "radome", "mound"] or b.a.y > 2.0:
 		return {}
 	var long := minf(s.y * 0.72, 26.0)
 	var a := Vector3(b.a.x, 0, b.a.z)
@@ -394,7 +605,7 @@ func topple(i: int, d: Vector3) -> Array:
 		out.append(_new(Vector3(b.a.x + 0.8, 0, b.a.z + 0.6), Vector3(b.a.x + 8.2, 1.2, b.b.z - 0.6), "rubble", int(b.s)))
 		out.append(_new(Vector3(b.b.x - 7.6, 0, b.a.z + 0.2), Vector3(b.b.x - 0.6, 1.6, b.b.z - 1.0), "rubble", int(b.s) + 3))
 		return out
-	if b.k in ["bridge", "pillar"] or b.a.y > 2.0:
+	if b.k in ["bridge", "pillar", "leg", "rampart"] or b.a.y > 2.0:
 		return out
 	var s: Vector3 = b.b - b.a
 	if s.y > 3.0 and s.x > 2.5 and s.z > 2.5:              # the stump
@@ -672,13 +883,14 @@ func way(p: Vector3) -> Vector3:
 	return d.normalized()
 
 ## An open square about `far` metres from p, seen or not.
+var limit := HALF - 12.0           # how far out open_spot() may look: the city only, when a mission begins at its wall
 func open_spot(p: Vector3, near: float, far: float, r: RandomNumberGenerator) -> Vector3:
 	var best := Vector3.ZERO
 	for i in 60:
 		var a := r.randf() * TAU
 		var d := r.randf_range(near, far)
 		var q := Vector3(p.x + cos(a) * d, 0, p.z + sin(a) * d)
-		if absf(q.x) > HALF - 12.0 or absf(q.z) > HALF - 12.0 or not open_at(q.x, q.z):
+		if absf(q.x) > limit or absf(q.z) > limit or not open_at(q.x, q.z):
 			continue
 		var c := cell_of(q.x, q.z)
 		q = middle_of(c)                              # the middle of a square: never half inside a wall
@@ -687,6 +899,6 @@ func open_spot(p: Vector3, near: float, far: float, r: RandomNumberGenerator) ->
 		best = q
 	if best == Vector3.ZERO and not open_at(0, 0):       # nothing by chance: the first open square there is
 		for c in N * N:
-			if _shut[c] == 0 and flow[c] < 9999 and middle_of(c).distance_to(p) < far + 20.0:
+			if _shut[c] == 0 and flow[c] < 9999 and absf(middle_of(c).x) <= limit and absf(middle_of(c).z) <= limit and middle_of(c).distance_to(p) < far + 20.0:
 				return middle_of(c)
 	return best

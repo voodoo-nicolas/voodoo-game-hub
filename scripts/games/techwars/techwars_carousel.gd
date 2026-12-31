@@ -17,6 +17,7 @@ const Robot = preload("res://scripts/games/techwars/techwars_robot.gd")
 const Parts = preload("res://scripts/games/techwars/techwars_parts.gd")
 const World = preload("res://scripts/games/techwars/techwars_world.gd")
 const AMBER := Color("ffb347")
+const GREEN := Color("55f09a")
 const BONE := Color("eef3f2")
 const RED := Color("ff4a36")
 const YELLOW := Color("ffd84a")
@@ -258,12 +259,12 @@ class Marks extends Control:
 			var y := h * i
 			draw_string_outline(f, Vector2(0, y + h * 0.74), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 7, Color(0, 0, 0, 0.85))
 			draw_string(f, Vector2(0, y + h * 0.74), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, BONE)
-			if r.size() == 2:                      # words on both sides
+			if r[1] is String:                     # words on both sides
 				var q := fs
 				while q > 12 and f.get_string_size(r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, q).x > size.x * 0.54:
 					q -= 1
 				draw_string_outline(f, Vector2(size.x * 0.46, y + h * 0.74), r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, q, 7, Color(0, 0, 0, 0.85))
-				draw_string(f, Vector2(size.x * 0.46, y + h * 0.74), r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, q, AMBER)
+				draw_string(f, Vector2(size.x * 0.46, y + h * 0.74), r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, q, r[2] if r.size() > 2 else AMBER)
 				continue
 			var x := size.x * 0.46
 			var w := size.x - x
@@ -750,28 +751,25 @@ class Menu extends Base:
 		var now_build: Dictionary = p.data.build
 		var now_arms := [str(p.data.arm_r), str(p.data.arm_l)]
 		var load_ := float(Data.frame(build.legs).load)
-		var kg := Data.weight(build, arms)
-		var heavy := [kit.tr("Weight"), kg / load_, 0, AMBER if kg <= load_ else RED, Data.weight(now_build, now_arms) / float(Data.frame(now_build.legs).load)]
+		var own: Dictionary = p.kit()
+		load_ = Data.carries(build, own)
+		var kg := Data.weight(build, arms, own)
+		var heavy := [kit.tr("Weight"), kg / load_, 0, AMBER if kg <= load_ else RED, Data.weight(now_build, now_arms, own) / Data.carries(now_build, own)]
 		match kind:
 			"w":
 				var now := Data.weapon(now_arms[0 if PLACES[slot][0] == "arm_r" else 1])
 				hang_marks.put([_mark(kit.tr("Damage"), _dps(d), _dps(now), 130.0), _mark(kit.tr("Reach"), d.reach, now.reach, 260.0), _mark(kit.tr("Heat"), _hps(d), _hps(now), 30.0, RED), [kit.tr("Ammo"), str(int(d.ammo))], heavy])
 			"f":
-				var a := _sum(build)
-				var b := _sum(now_build)
-				hang_marks.put([_mark(kit.tr("Armor"), 100.0 + a.armor, 100.0 + b.armor, 200.0), _mark(kit.tr("Speed"), Data.pace(build, arms), Data.pace(now_build, now_arms), 1.35), _mark(kit.tr("Jets"), 100.0 + a.jet, 100.0 + b.jet, 170.0), heavy])
+				own.build = build
+				var a := Data.suit(own)
+				own.build = now_build
+				var b := Data.suit(own)
+				hang_marks.put([_mark(kit.tr("Armor"), 100.0 + a.armor, 100.0 + b.armor, 330.0), _mark(kit.tr("Walking speed"), Data.pace(build, arms, own) * (1.0 + a.speed), Data.pace(now_build, now_arms, own) * (1.0 + b.speed), 1.5), _mark(kit.tr("Jets"), 100.0 + a.jet, 100.0 + b.jet, 240.0), heavy])
 			"d":
 				hang_marks.put([[kit.tr("Ready again"), kit.tr("%d s") % int(d.wait)]])
 			_:
 				hang_marks.put([])
 		_go_button(starts.hangar, kind, d, shut, p.has(kind, d.id), _worn(slot) == d.id)
-
-	func _sum(build: Dictionary) -> Dictionary:
-		var out := {"armor": 0.0, "jet": 0.0}
-		for k in build:
-			for q in out:
-				out[q] += float(Data.frame(str(build[k])).get(q, 0.0))
-		return out
 
 	## The kit dresses these buttons again and again, and fits their words only when the size changes: a longer word
 	## ("200 XP short") gets its smaller letters here, PLAY the room for the mission's name under it.
@@ -1031,8 +1029,38 @@ class Menu extends Base:
 		if kind == "u":
 			shut = shut and p.step_of(d.id) >= Data.STEP_PRICES.size()
 		sub_lbl.shop.text = ("🔒 " + _feat_line(d.feat)) if shut else (kit.tr(d.what) if d.has("what") else "")
-		marks.put([[kit.tr("Level"), p.steps(d.id), 6, AMBER]] if tab == 0 else [])
+		marks.put(_step_rows(d) if tab == 0 else [])
 		_go_button(starts.shop, kind, d, shut, tab == 1 and p.has_module(d.id), tab == 1 and str(p.data.mod) == d.id)
+
+	## What the next step does to the suit you have: 120 → 140, green where it gets better.
+	func _step_rows(d: Dictionary) -> Array:
+		var p = g.progress
+		var most := Data.STEP_PRICES.size() + (1 if d.has("feat") else 0)
+		var rows := [[kit.tr("Level"), p.steps(d.id), most, AMBER]]
+		var arms := [str(p.data.arm_r), str(p.data.arm_l)]
+		var a: Dictionary = p.kit()
+		var b: Dictionary = a.duplicate(true)
+		var more: bool = p.cost("u", d.id) > 0
+		b[d.id] = int(a[d.id]) + (1 if more else 0)
+		var x := Data.suit(a)
+		var y := Data.suit(b)
+		var words := {"armor": ["Armor", 100.0, 1.0, ""], "shield": ["Shield", 50.0, 1.0, ""], "jet": ["Jet fuel", 100.0, 1.0, ""], "force": ["Damage", 1.0, 100.0, "%"], "ammo": ["Ammo", 1.0, 100.0, "%"], "cool": ["Cooling", 1.0, 100.0, "%"], "limb": ["Damage to parts", 1.0, 100.0, "%"]}
+		for k in d.gives:
+			if words.has(k):
+				var w: Array = words[k]
+				rows.append(_from_to(kit.tr(w[0]), (w[1] + x[k]) * w[2], (w[1] + y[k]) * w[2], w[3], GREEN))
+		var fast := [Data.pace(a.build, arms, a) * (1.0 + x.speed) * 100.0, Data.pace(b.build, arms, b) * (1.0 + y.speed) * 100.0]
+		rows.append(_from_to(kit.tr("Walking speed"), fast[0], fast[1], "%", GREEN))
+		if d.gives.has("load"):
+			rows.append(_from_to(kit.tr("Carries"), Data.carries(a.build, a), Data.carries(b.build, b), "", GREEN))
+		else:
+			rows.append(_from_to(kit.tr("Weight"), Data.weight(a.build, arms, a), Data.weight(b.build, arms, b), " / %d" % int(Data.carries(b.build, b)), BONE))
+		return rows
+
+	func _from_to(word: String, a: float, b: float, unit: String, up: Color) -> Array:
+		var x := int(round(a))
+		var y := int(round(b))
+		return [word, "%d%s" % [x, unit], BONE] if x == y else [word, "%d → %d%s" % [x, y, unit], up if y > x else BONE]
 
 	static func _dps(w: Dictionary) -> float:
 		return w.dmg if w.gap == 0.0 else w.dmg * w.n / w.gap
@@ -1154,7 +1182,7 @@ class Menu extends Base:
 				var a: Control = steps[id][i]
 				a.size = Vector2(110, 110)
 				a.position = Vector2(s.x * 0.02 if i == 0 else (x - 122.0 if wide else s.x - 122.0), s.y * 0.44 if wide else s.y * 0.30)
-				if id in ["shop", "hangar"] and wide:   # on both sides of the name
+				if id in ["shop", "hangar"]:            # on both sides of the name
 					a.size = Vector2(tap, tap)
 					a.position = Vector2(x - 16.0 if i == 0 else x + cw + 16.0 - tap, top + 30.0 - tap * 0.5)
 					name_lbl[id].position.x = x + tap - 14.0

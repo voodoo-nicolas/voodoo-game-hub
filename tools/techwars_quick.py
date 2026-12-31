@@ -32,6 +32,15 @@ def one(part: str) -> tuple[int, str]:
         return 1, f"TIMEOUT {part}\n" + str((e.stdout or b"").decode("utf-8", "replace") if isinstance(e.stdout, bytes) else e.stdout or "")[-1500:]
 
 
+# a script that does not compile: say so at once instead of once a part
+for f in sorted((root / "scripts/games/techwars").glob("*.gd"), key=lambda q: "engine" not in q.name) + [root / "tools/test_techwars.gd"]:
+    if f.name in ("techwars_engine.gd", "techwars_battle.gd", "test_techwars.gd"):       # these load all the others
+        r = subprocess.run([hub.godot(), "--headless", "--path", str(root), "--check-only", "--script", f"res://{f.relative_to(root).as_posix()}"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, env=env)
+        if "SCRIPT ERROR" in r.stdout + r.stderr:
+            print("\n".join(l for l in (r.stdout + r.stderr).splitlines() if "ERROR" in l or "   at: " in l))
+            sys.exit(1)
+
 worst = 0
 with ThreadPoolExecutor(2) as pool:                    # each part is told as soon as it is done
     jobs = {pool.submit(one, part): part for part in sys.argv[1:]}

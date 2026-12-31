@@ -20,6 +20,7 @@ const Data = preload("res://scripts/games/techwars/techwars_data.gd")
 const World = preload("res://scripts/games/techwars/techwars_world.gd")
 const Robot = preload("res://scripts/games/techwars/techwars_robot.gd")
 const Hud = preload("res://scripts/games/techwars/techwars_hud.gd")
+const Entry = preload("res://scripts/games/techwars/techwars_entry.gd")
 const Result = preload("res://scripts/games/techwars/techwars_result.gd")
 const Progress = preload("res://scripts/games/techwars/techwars_progress.gd")
 const Carousel = preload("res://scripts/games/techwars/techwars_carousel.gd")
@@ -79,7 +80,8 @@ var hud
 var result
 var story                        # the card a chapter is told on
 var pad = null
-var phase := ""                  # "" menus / load / fight / end
+var entry                        # choosing the way into the city
+var phase := ""                  # "" menus / load / choose / fight / end
 var mission := 0                 # -1 = Survival, -2 = an online battle
 var zone := 0                    # of a Survival run
 var load_k := 0.0
@@ -107,6 +109,7 @@ var _drags: Node
 # online
 var tbl = null
 var my_seat := 0
+const FIELD := 6                 # raise it whenever techwars_map.gd makes another city out of the same number
 var net_state := {}              # what the host put on the table: {r, z, eq, n}
 var net_paint := {}              # seat -> paint id
 var _alone := 0.0
@@ -207,6 +210,10 @@ func _build_ui() -> void:
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if ResourceLoader.exists(PAD_PATH):
 		_add_pad()
+	entry = Entry.new()
+	entry.game = self
+	add_child(entry)
+	entry.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	result = Result.new()
 	result.game = self
 	result.visible = false
@@ -379,6 +386,32 @@ func zone_picture(z: int) -> Texture2D:
 func quality() -> int:
 	return World.best_quality() if int(prefs.pic) == 0 else int(prefs.pic) - 1
 
+## Picture on "Auto": when the pictures of a fight take too long, each is drawn a little less finely, down to 0.76 of
+## the dots across; when there is time to spare it comes back. Looked at every 3 s, so it never flickers.
+var _fine := 1.0
+var _ease := 1.0
+var _took: Array[float] = []
+func _breathe(dt: float) -> void:
+	_took.append(dt)
+	var sum := 0.0
+	for t in _took:
+		sum += t
+	if sum < 3.0:
+		return
+	_took.sort()
+	var mid: float = _took[_took.size() / 2]               # the middle one: a single hitch says nothing
+	_took.clear()
+	if int(prefs.pic) != 0:
+		return
+	var to := _ease
+	if mid > 0.036:
+		to = maxf(0.76, _ease - 0.08)
+	elif mid < 0.022:
+		to = minf(1.0, _ease + 0.08)
+	if not is_equal_approx(to, _ease):
+		_ease = to
+		view.scaling_3d_scale = _fine * _ease
+
 func _fit_view() -> void:
 	var q := quality()
 	# the picture in real dots of the screen (weak chips: of the smaller canvas), laid over the canvas by scaling the box
@@ -390,7 +423,8 @@ func _fit_view() -> void:
 	box.scale = size / Vector2(view.size)
 	world.spot_k = box.scale
 	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	view.scaling_3d_scale = World.fine(Vector2(view.size), q)
+	_fine = World.fine(Vector2(view.size), q)
+	view.scaling_3d_scale = _fine * _ease
 	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q > 0 else Viewport.SCREEN_SPACE_AA_DISABLED
 	var gpu := RenderingServer.get_video_adapter_name()
 	# MSAA loses the Vulkan device on older Adreno drivers (see mini_golf_3d_game.gd)
@@ -442,6 +476,7 @@ func _begin(saved) -> void:
 	box.material = null
 	engine = null
 	result.visible = false
+	entry.visible = false
 	box.visible = false
 	hud.reset()
 
@@ -470,7 +505,12 @@ func _load() -> void:
 		_warm -= 1
 		world.sync(0.016)
 		if _warm == 0:
-			_enter()
+			if engine.sneaky and engine.entry < 0:      # it begins outside the wall: which way in?
+				phase = "choose"
+				world.show_entries(true)
+				entry.open()
+			else:
+				_enter()
 		return
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 24:
@@ -496,6 +536,18 @@ func _fresh(d: Dictionary) -> Dictionary:
 	x.energy = 100.0
 	x.heat = 0.0
 	return x
+
+func on_entry(i: int) -> void:
+	entry.visible = false
+	world.show_entries(false)
+	engine.enter(i)
+	world.sync(0.016)
+	_enter()
+
+func sound_tap() -> void:
+	var s := get_node_or_null("/root/Sfx")
+	if s != null and s.has_method("play"):
+		s.play("tap")
 
 func _enter() -> void:
 	phase = "fight"
@@ -542,6 +594,7 @@ func _process(dt: float) -> void:
 			if _slow > 0.0:
 				_slow -= dt
 				dt *= 0.28
+			_breathe(real)
 			if mission == NET:
 				_net_before(real)
 			_controls(dt, real)
@@ -560,6 +613,8 @@ func _process(dt: float) -> void:
 				_end_wait += real
 				if _end_wait > 3.0:
 					_finish()
+		"choose":
+			world.sync(dt)
 		"end":
 			if mission == NET:                          # the last word goes on for whoever missed it
 				engine.move = Vector2.ZERO
@@ -730,6 +785,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	if phase == "" or home == null or home.is_home_visible() or e.device == InputEvent.DEVICE_ID_EMULATION:
 		return
 	if e is InputEventKey:
+		if e.pressed and not e.echo and phase == "choose" and e.keycode == KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			on_home()
+			return
 		if e.pressed and not e.echo and phase == "fight":
 			match e.keycode:
 				KEY_ESCAPE, KEY_P:
@@ -831,6 +890,8 @@ func _events(list: Array) -> void:
 				if ev.r.boss:
 					_slow = 1.6
 					hud.say(tr("%s is down") % tr(Data.ROBOTS[ev.r.kind].name), AMBER, 3.0)
+				elif ev.r.cap:
+					hud.say(tr("The captain is down"), Color("ffd84a"), 2.6)
 				elif e.streak >= 3:
 					hud.say("x%d" % e.streak, AMBER, 1.0)
 				if e.streak >= 5:
@@ -841,6 +902,46 @@ func _events(list: Array) -> void:
 				Sound.boom(self, ev.p.distance_to(e.pos), ev.r * 0.3)
 			"arrive":
 				Sound.put(self, "drop", -3.0 + minf(4.0, ev.size), ev.p.distance_to(e.pos) * 0.7, 1.1 / ev.size + 0.2)
+			"captain":
+				hud.say(tr("CAPTAIN"), Color("ffd84a"), 2.4)
+				Sound.put(self, "alarm", -8.0, 0.0, 1.2)
+				_once("captain", tr("One of them wears a crest. Take the captain down and the others lose their rhythm."))
+			"spawn":
+				if ev.r.kind == "jet":
+					_once("jet", tr("Jet Troopers! Shoot off a leg and they drop out of the sky."))
+				elif ev.r.kind == "hive":
+					_once("hive", tr("A Hive! Break the core on its back, or it keeps letting Mites out."))
+				elif ev.r.kind == "hurler":
+					_once("hurler", tr("A Hurler. It throws cars. Watch for the red ring on the ground."))
+				elif ev.r.kind == "coil":
+					_once("coil", tr("A Coil. Its lightning eats your jets. Keep twenty meters away."))
+			"leap":
+				Sound.put(self, "dash", -5.0, ev.p.distance_to(e.pos) * 0.5, 0.75)
+				_once("hopper", tr("Leapers! They come down where you stand. Keep moving."))
+			"wake":
+				Sound.put(self, "boot", -3.0, ev.p.distance_to(e.pos) * 0.4, 0.7)
+				Sound.clang(self, ev.p.distance_to(e.pos) * 0.4, true)
+				_once("wreck", tr("That wreck is alive!"))
+			"rumble":
+				Sound.put(self, "drop", -4.0, ev.p.distance_to(e.pos) * 0.4, 0.5)
+				_buzz(60)
+				_once("digger", tr("Something digs under the street! When the ground shakes, get off that spot."))
+			"erupt":
+				Sound.boom(self, ev.p.distance_to(e.pos) * 0.6, 1.7)
+				Sound.put(self, "drop", -2.0, ev.p.distance_to(e.pos) * 0.4, 0.8)
+			"dive":
+				Sound.put(self, "drop", -8.0, ev.p.distance_to(e.pos) * 0.6, 0.9)
+			"arc":
+				_go_on("beam", -7.0 - ev.from.distance_to(e.pos) * 0.3)
+			"brood":
+				SoundLib.play(self, "rpg/metal_latch", -4.0 - ev.p.distance_to(e.pos) * 0.15, "game", 0.6)
+			"hurled":
+				Sound.put(self, "dash", -4.0, ev.p.distance_to(e.pos) * 0.4, 0.55)
+			"taken":
+				Sound.clang(self, ev.c.p.distance_to(e.pos) * 0.5, true)
+			"crash":
+				Sound.put(self, "melt", -6.0, ev.p.distance_to(e.pos) * 0.4, 1.3)
+				hud.pop(ev.p, tr("GROUNDED"), Color("ffd84a"))
 			"rage":
 				hud.radio(tr("Half down! It is calling for help."))
 			"charge_up":
@@ -934,6 +1035,12 @@ func _events(list: Array) -> void:
 			"fixed":
 				SoundLib.play(self, "reward/coin_plingy", -8.0)
 				hud.say(tr("REPAIRED"), Color("55f09a"), 1.6)
+			"alarm":
+				Sound.put(self, "alarm", -8.0, 0.0, 1.0)
+				hud.say(tr("THEY HAVE SEEN YOU"), RED, 2.0)
+			"inside":
+				SoundLib.play(self, "reward/coin_plingy", -4.0)
+				_say_goal()
 			"wave":
 				_wave(ev.n)
 			"over":
@@ -1169,18 +1276,23 @@ func on_next() -> void:
 func on_shop() -> void:
 	if _tell(on_shop):
 		return
-	Engine.set_meta("techwars_open", "hangar")
+	Engine.set_meta("techwars_open", "shop" if progress.can_step() else "hangar")
 	on_home()
 
 func on_home() -> void:
 	if _tell(on_home):
 		return
 	phase = ""
+	entry.visible = false
 	home.go_home()
+
+## Android's back key and Escape while you choose your way in: one step up, to the Landing (nothing has begun yet).
+func _to_choose() -> bool:
+	return phase == "choose"
 
 # ================================================================ online: 2 to 4 pilots, each on their own phone
 # The host names the battle {r: its number (and seed), z: place, eq: equal mechs, n: seats}; a new r starts it on every
-# phone. What engine.net_out holds goes out as table events, what comes in goes to engine.net_in (techwars_battle.gd).
+# phone (f = FIELD: which version of the city; an app before pack 6 has none). What engine.net_out holds goes out as table events, what comes in goes to engine.net_in (techwars_battle.gd).
 # Nothing is stored on a server.
 
 func has_online() -> bool:
@@ -1213,7 +1325,7 @@ func _on_table_started(my_player: int) -> void:
 
 ## Host: a new battle for everybody at the table.
 func _net_new(z: int) -> void:
-	net_state = {"r": int(Time.get_unix_time_from_system()) % 100000000, "z": z, "eq": bool(prefs.equal), "n": clampi(tbl.players().size(), 2, ONLINE_MAX)}
+	net_state = {"r": int(Time.get_unix_time_from_system()) % 100000000, "f": FIELD, "z": z, "eq": bool(prefs.equal), "n": clampi(tbl.players().size(), 2, ONLINE_MAX)}
 	tbl.push_state()
 	_net_begin()
 
@@ -1221,6 +1333,10 @@ func _on_remote_state(st: Dictionary) -> void:
 	if not st.has("r") or int(st.r) == int(net_state.get("r", -1)):
 		return
 	var n := clampi(int(st.get("n", 2)), 2, ONLINE_MAX)
+	if int(st.get("f", 5)) != FIELD:                    # two versions, two different cities: nobody would stand where you see them
+		home.hide_home()
+		result.wait_for_host(tr("One of you has an older Rust Pilot. Update it, then meet here again."))
+		return
 	if my_seat >= n:                                    # sat down after it began: the next one is yours
 		home.hide_home()
 		result.wait_for_host()
@@ -1335,6 +1451,9 @@ func _help_repair() -> bool:
 	return true
 
 func _on_pause() -> void:
+	if _to_choose():
+		on_home()
+		return
 	if phase != "fight" or engine.over:
 		return
 	if pad != null and pad.has_method("release_all"):
@@ -1471,6 +1590,7 @@ func _pick_auto(i: int) -> void:
 
 func _pick_pic(i: int) -> void:
 	prefs.pic = i
+	_ease = 1.0
 	save_prefs()
 	_rebuild()
 
@@ -1635,7 +1755,22 @@ func review_tell() -> void:
 	prints("TELL", engine.mission, engine.stage + 1, engine.goals.size(), int(engine.hp), engine.kills, engine.falls, engine.paid, progress.xp(), saved_fight() != null)
 
 func review_ready() -> bool:
+	if phase == "choose" and not hold_choice:            # tests: the main gate
+		entry._take()
 	return phase == "fight"
+
+var hold_choice := false
+
+func review_choice() -> bool:                       # stop at "your way in"
+	hold_choice = true
+	return phase == "choose" and entry.t > 1.5
+
+func review_way(i: int) -> void:
+	entry._pick(i)
+
+func review_go() -> void:
+	hold_choice = false
+	entry._take()
 
 ## The visor is up and nobody talks.
 func review_awake() -> void:

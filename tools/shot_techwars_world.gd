@@ -31,6 +31,7 @@ func _process(_dt: float) -> bool:
 
 func _initialize() -> void:
 	alive = Time.get_ticks_msec()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)      # or every time is rounded up to the screen's own beat
 	for f in ["look", "build", "fx", "parts", "robot", "map", "engine", "world"]:
 		var g = load("res://scripts/games/techwars/techwars_%s.gd" % f)
 		if g == null or not g.can_instantiate():
@@ -72,7 +73,11 @@ func _build(arms: Array = ["autocannon", "missiles"], mission: int = -1) -> void
 	var worst := 0
 	while true:
 		var a := Time.get_ticks_msec()
+		var job := str((world._jobs[0] as Callable).get_method()) if not world._jobs.is_empty() else ""
+		var had: int = world.stage.get_child_count()
 		var go: bool = world.build_step()
+		for i in range(had, world.stage.get_child_count()):
+			world.stage.get_child(i).set_meta("job", job)
 		worst = maxi(worst, Time.get_ticks_msec() - a)
 		if not go:
 			break
@@ -162,18 +167,62 @@ func _run(steps: Array) -> void:
 				engine.robots.clear()
 				var list := ["roller", "ghost", "sniper", "welder", "howitzer", "static", "umbrella", "tank", "hauler", "bomber"]
 				for i in list.size():
-					var r := _place(list[i], Vector3((i % 5 - 2) * 6.2, 0, 62.0 - (i / 5) * 9.0), PI + 0.45)
+					var r := _place(list[i], Vector3((i % 5 - 2) * 6.2, 0, 98.0 - (i / 5) * 9.0), PI + 0.45)
 					r.sees = true
 					if r.air:
 						r.pos.y = 4.5 if list[i] == "welder" else 8.0
 				world.free_cam = true
 				world.hands.visible = false
-				world.cam.position = Vector3(0, 5.2, 79)
+				world.cam.position = Vector3(0, 5.2, 115)
 				world.cam.rotation = Vector3(-0.10, 0, 0)
 				world.cam.fov = 62
 				for i in 12:
 					world.sync(0.05)
 				await _shot("new")
+				world.hands.visible = true
+				world.free_cam = false
+			"new6":                                            # the machines of pack 6
+				await _build()
+				engine.robots.clear()
+				var list := ["mite", "hopper", "wreck", "digger", "jet", "coil", "hurler", "hive", "grunt", "wreck"]
+				for i in list.size():
+					var r := _place(list[i], Vector3((i % 5 - 2) * 6.6, 0, 100.0 - (i / 5) * 9.0), PI + 0.55)
+					r.sees = true
+					r.hid = 0.0
+					r.deep = 0.0
+					r.sleep = i == 9
+					if list[i] == "digger":
+						r.act = "up"
+						r.act_t = 3.5
+					if list[i] == "jet":
+						r.pos.y = 1.6
+				engine.robots.erase(engine.robots[8])
+				var cap: Dictionary = engine._spawn("grunt", Vector3(6.6, 0, 91), true)
+				cap.pos.y = 0.0
+				cap.state = "walk"
+				cap.yaw = PI + 0.55
+				world.free_cam = true
+				world.hands.visible = false
+				world.cam.position = Vector3(0, 6.4, 117)
+				world.cam.rotation = Vector3(-0.16, 0, 0)
+				world.cam.fov = 62
+				for i in 30:
+					world.sync(0.05)
+				await _shot("new6a")
+				for r in engine.robots:                        # in the middle of what they do
+					r.act = {"mite": "bite", "hopper": "leap", "wreck": "charge", "coil": "arc", "hurler": "hurl", "hive": "brood", "digger": "up"}.get(r.kind, "")
+					r.act_t = {"hopper": 0.5, "hurler": 0.7, "coil": 1.2, "digger": 3.4, "mite": 0.15, "wreck": 0.6, "hive": 0.5}.get(r.kind, 0.0)
+					r.v = Vector3(0, 0, 3)
+					if r.kind == "hopper":
+						r.pos.y = 2.4
+						r.aim = r.pos + Vector3(3, -2.4, 6)
+					if r.kind == "hurler":
+						r.holds = 0
+				world.cam.position = Vector3(-6, 4.6, 112)
+				world.cam.fov = 58
+				for i in 14:
+					world.sync(0.03)
+				await _shot("new6b")
 				world.hands.visible = true
 				world.free_cam = false
 			"suits":                                           # builds side by side, front and back
@@ -195,9 +244,9 @@ func _run(steps: Array) -> void:
 						world.stage.add_child(n)
 						var c: Dictionary = D.PAINTS[sets[i][2] % D.PAINTS.size()]
 						n.setup_suit(sets[i][0], sets[i][1], world.look, quality > 1, Color(c.col), Color(c.trim))
-						n.follow({"pos": Vector3((i - 2) * 4.6, 0, 62), "yaw": PI + 0.5 if turn == 0 else 0.5, "v": Vector3(0, 0, 3) if turn == 1 else Vector3.ZERO, "hit_t": 9.0, "state": "walk", "hp": 1.0, "max": 1.0, "stun": 0.0, "act": "", "act_t": 0.0, "slow": 1.0, "sees": true, "boss": false}, 0.3, Vector3.ZERO)
+						n.follow({"pos": Vector3((i - 2) * 4.6, 0, 98), "yaw": PI + 0.5 if turn == 0 else 0.5, "v": Vector3(0, 0, 3) if turn == 1 else Vector3.ZERO, "hit_t": 9.0, "state": "walk", "hp": 1.0, "max": 1.0, "stun": 0.0, "act": "", "act_t": 0.0, "slow": 1.0, "sees": true, "boss": false}, 0.3, Vector3.ZERO)
 						made.append(n)
-					world.cam.position = Vector3(0, 3.0, 76)
+					world.cam.position = Vector3(0, 3.0, 112)
 					world.cam.rotation = Vector3(-0.02, 0, 0)
 					world.cam.fov = 56
 					for i in 4:
@@ -254,6 +303,39 @@ func _run(steps: Array) -> void:
 					_look(Vector3(0, 0.5, engine.map.canal))
 				await _go(0.3)
 				await _shot(str(s))
+			"gates0", "gates1", "gates2", "gates3", "gates4":  # a mission that begins outside the wall: from above, and at each way in
+				zone = int(str(s).right(1))
+				var D = load("res://scripts/games/techwars/techwars_data.gd")
+				var mis := zone * 15
+				while not D.sneak(mis):
+					mis += 1
+				await _build(["autocannon", "missiles"], mis)
+				world.free_cam = true
+				world.hands.visible = false
+				world.show_entries(true)
+				for i in 3:
+					world.sync(0.05)
+				await _shot("gates%d_above" % zone)
+				world.show_entries(false)
+				world.hands.visible = true
+				world.free_cam = false
+				for k in 3:
+					engine.robots.clear()
+					engine.enter(k)
+					for i in 3:
+						world.show_events(engine.step(0.03))
+						world.sync(0.05)
+					await _shot("gates%d_%d" % [zone, k])
+			"out0", "out1", "out2", "out3", "out4":            # the open land
+				zone = int(str(s).right(1))
+				await _build()
+				engine.robots.clear()
+				engine.wave_wait = 99.0
+				for k in 2:
+					engine.pos = engine.map.push_out([Vector3(60, 0, 172), Vector3(-172, 0, -70)][k], 1.5, 4.6)
+					_look([Vector3(-40, 6, 130), Vector3(-130, 6, 60)][k])
+					await _go(0.2)
+					await _shot("out%d_%d" % [zone, k])
 			"night":
 				await _build(["autocannon", "missiles"], [5, 20, 37, 51, 67][zone])
 				engine.robots.clear()
@@ -276,13 +358,13 @@ func _run(steps: Array) -> void:
 				var list: Array = ["skitter", "grunt", "lancer", "warden", "brute", "turret", "drone"] if s == "lineup" else ["king", "claw", "furnace", "widow", "foreman", "ace"]
 				var step := 4.4 if s == "lineup" else 13.0
 				for i in list.size():
-					var r := _place(list[i], Vector3((i - (list.size() - 1) * 0.5) * step, 0, 60), PI + 0.45)
+					var r := _place(list[i], Vector3((i - (list.size() - 1) * 0.5) * step, 0, 96), PI + 0.45)
 					r.sees = true
 					if list[i] == "drone":
 						r.pos.y = 5.0
 				world.free_cam = true
 				world.hands.visible = false
-				world.cam.position = Vector3(0, 3.6, 60 + (17 if s == "lineup" else 44))
+				world.cam.position = Vector3(0, 3.6, 96 + (17 if s == "lineup" else 44))
 				if s == "bosses":
 					world.cam.position.y = 9.0
 				world.cam.rotation = Vector3(-0.02, 0, 0)
@@ -353,10 +435,24 @@ func _run(steps: Array) -> void:
 				_look(Vector3(0, 4, 0))
 				world.sync(0.03)
 				await _shot("view")
+			"burn":                                     # the fires, the ground at your feet, the horizon
+				await _build()
+				world.free_cam = true
+				var f: Array = world.Life.fires(engine.map, zone, engine.pos)
+				for i in mini(2, f.size()):
+					var o: Vector3 = f[i][0]
+					world.cam.position = o + Vector3(3.5, 3.2, 8.0 if engine.map.floor_at(o.x + 3.0, o.z + 6.0, 50.0) < 0.1 else -8.0)
+					world.cam.look_at(o + Vector3(0, 1.0, 0))
+					await _wait(6)
+					await _shot("burn%d_%d" % [zone, i])
+				world.cam.position = Vector3(20, 46, 60)
+				world.cam.rotation = Vector3(-0.02, 0.4, 0)
+				await _wait(6)
+				await _shot("horizon%d" % zone)
 			"up":
 				world.free_cam = true
 				world.hands.visible = false
-				world.cam.position = Vector3(70, 75, 120)
+				world.cam.position = Vector3(110, 110, 215)
 				world.cam.look_at(Vector3(0, 0, 0))
 				world.sync(0.03)
 				await _shot("up")
@@ -400,10 +496,100 @@ func _run(steps: Array) -> void:
 				await _shot("lance_aim")
 				await _go(0.25)
 				await _shot("lance")
+			"cost":                                            # what each part of the world costs the graphics chip: switched off in turns
+				var vp := root.get_viewport_rid()
+				RenderingServer.viewport_set_measure_render_time(vp, true)
+				engine.robots.clear()
+				engine.wave_wait = 999.0
+				var jobs := ["", "nothing off"]
+				for c in world.stage.get_children():
+					if c is GeometryInstance3D and c.visible and not c.get_meta("job", "?") in jobs:
+						jobs.append(c.get_meta("job", "?"))
+				var had := {}
+				for turn in 2:                                    # two rounds, the lower one counts: a busy PC harms all alike
+					for j in jobs:
+						var off := []
+						for c in world.stage.get_children():
+							if c is GeometryInstance3D and c.visible and (c.get_meta("job", "?") == j or j == ""):
+								off.append(c)
+								c.visible = false
+						var gpu := []
+						for i in 7:
+							world.sync(0.016)
+							await process_frame
+							if i > 3:
+								gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+						gpu.sort()
+						had[j] = had.get(j, []) + [gpu[1]]
+						for c in off:
+							c.visible = true
+						alive = Time.get_ticks_msec()
+				for j in jobs:
+					had[j].sort()
+					print("TIME off: %-16s %.1f ms" % [j if j != "" else "everything", had[j][0]])
+			"count":                                    # thousands of triangles by who made them; also the nearest slices of houses by kind
+				var by := {}
+				for c in world.stage.get_children():
+					if not c is GeometryInstance3D:
+						continue
+					var me: Mesh = c.multimesh.mesh if c is MultiMeshInstance3D else (c.mesh if c is MeshInstance3D else null)
+					if me == null:
+						continue
+					var k: float = me.get_faces().size() / 3.0 * (c.multimesh.instance_count if c is MultiMeshInstance3D else 1)
+					var who: String = c.get_meta("by", "?")
+					by[who] = by.get(who, 0.0) + k
+				for w in by:
+					print("TIME corners q%d %s: %.1f" % [quality, w, by[w] / 1000.0])
+				var ps := {}
+				for q in engine.map.posts:
+					ps[q.k] = ps.get(q.k, 0) + 1
+				for k in ps:
+					ps[k] = [ps[k], world.Build.post(k, zone, world.look, quality > 0).get_faces().size() / 3]
+				print("TIME cposts ", ps)
+				print("TIME cgiant ", world.Robot.meshes("king", false))
+				var kinds := {}
+				var B = load("res://scripts/games/techwars/techwars_build.gd")
+				for b in engine.map.boxes:
+					var m = _maker()
+					B.dress(m, b, world.look, quality > 0)
+					var x: Array = kinds.get(b.k, [0, 0])
+					kinds[b.k] = [x[0] + 1, x[1] + m.idx.size() / 3]
+				print("TIME houses ", kinds)
+			"where":                                    # what a frame is spent on: everything, then without one thing at a time
+				var vp := root.get_viewport_rid()
+				RenderingServer.viewport_set_measure_render_time(vp, true)
+				root.scaling_3d_scale = world.fine(Vector2(root.size), quality)
+				print("SIZE %s scale %.2f" % [root.size, root.scaling_3d_scale])
+				world.sync(0.033)
+				var groups := {"all": [], "ground": [], "city": [], "sky": [], "near": Array(world._near.duplicate(), TYPE_NIL, "", null), "arms": [world.hands], "rest": [], "empty": [world.stage, world.hands], "again": []}
+				for c in world.stage.get_children():
+					if not c is GeometryInstance3D:
+						continue
+					if c.name.begins_with("Ground"): groups.ground.append(c)
+					elif c.name == "Sky": groups.sky.append(c)
+					elif c.material_override == world._city: groups.city.append(c)
+					elif not groups.near.has(c): groups.rest.append(c)
+				for g in groups:
+					for c in groups[g]:
+						c.visible = false
+					var ms := []
+					for i in 26:
+						await process_frame
+						alive = Time.get_ticks_msec()
+						if i > 5:
+							ms.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+					ms.sort()
+					print("TIME without %s: %.1f ms" % [g, ms[ms.size() / 2]])
+					for c in groups[g]:
+						c.visible = true
 			"speed":
 				var n := 0
+				root.scaling_3d_scale = clampf(sqrt([360000.0, 640000.0, 2600000.0][quality] / float(root.size.x * root.size.y)), 0.4, 1.0)      # as in the game
 				var t0 := Time.get_ticks_usec()
 				var cpu := 0
+				var vp := root.get_viewport_rid()
+				RenderingServer.viewport_set_measure_render_time(vp, true)
+				var gpu := []
 				while Time.get_ticks_usec() - t0 < 5000000:
 					var a := Time.get_ticks_usec()
 					engine.look(0.004, 0)
@@ -412,7 +598,9 @@ func _run(steps: Array) -> void:
 					cpu += Time.get_ticks_usec() - a
 					n += 1
 					await process_frame
-				print("TIME speed q%d: %.1f frames a second, own work %.2f ms a frame, %d draw calls" % [quality, n / 5.0, cpu / 1000.0 / n, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+					gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+				gpu.sort()                                      # the middle one: other programs do not count so much
+				print("TIME speed q%d: graphics chip %.1f ms a frame, %.1f frames a second, own work %.2f ms a frame, %d draw calls, %d thousand corners" % [quality, gpu[gpu.size() / 2], n / 5.0, cpu / 1000.0 / n, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
 	quit()
 
 # ================================================================ the pictures of the story (games/techwars/story/)
