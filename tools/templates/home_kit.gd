@@ -1370,7 +1370,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 		sb.content_margin_left = left
 		sb.content_margin_right = right
 		sb.content_margin_top = {"crown": h * 0.2, "film": h * 0.14, "kerb": h * 0.1}.get(look, 4.0)
-		sb.content_margin_bottom = h * 0.26 if look == "crown" and b.get_children().any(func(k): return k is Label) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0}.get(look, 4.0)
+		sb.content_margin_bottom = h * 0.26 if look in ["crown", "coffin"] and b.get_children().any(func(k): return k is Label) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0}.get(look, 4.0)
 		b.add_theme_stylebox_override(st, sb)
 	if look in ["medal", "chip"] and b.text.begins_with("▶"):   # they carry a triangle of their own
 		b.text = b.text.trim_prefix("▶").strip_edges()
@@ -1396,6 +1396,9 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 			if look in ["bullet", "coffin"] and not c.has_meta("shifted"):   # both lines stand on the brass / the lid, not under the tip / cross
 				c.set_meta("shifted", true)
 				c.offset_right -= h * (0.63 if look == "bullet" else 0.53)
+				if look == "coffin":   # the lid ends higher at the foot
+					c.offset_top -= h * 0.11
+					c.offset_bottom -= h * 0.11
 	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.0 if hide else 0.85) if ink.get_luminance() > 0.5 else Color(1, 1, 1, 0.25))
 	b.add_theme_constant_override("outline_size", 0 if hide else (10 if bare else 4))
 	if b.has_meta("go"):
