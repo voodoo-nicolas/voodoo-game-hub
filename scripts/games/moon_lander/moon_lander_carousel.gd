@@ -12,6 +12,7 @@ const Ships = preload("res://scripts/games/moon_lander/moon_lander_ships.gd")
 const Prog = preload("res://scripts/games/moon_lander/moon_lander_progress.gd")
 const Result = preload("res://scripts/games/moon_lander/moon_lander_result.gd")
 const HomeKit = preload("res://scripts/games/moon_lander/home_kit.gd")
+const Plate = preload("res://scripts/games/moon_lander/moon_lander_plate.gd")
 const ART := "res://games/moon_lander/art/%s.webp"
 const TITLE_FONT := "res://games/moon_lander/title.ttf"
 const ACCENT := Color("ffb02e")
@@ -250,13 +251,16 @@ class Menu extends Base:
 		title_lbl.add_theme_constant_override("outline_size", 22)
 		play_btn = go_button("PLAY", _on_play, 150)
 		play_btn.name = "Play"
+		Plate.dress(play_btn, 74, 34.0)
 		land.add_child(play_btn)
-		play_sub = kit.label("", 26, INK, false, true)
+		play_sub = kit.label("", 28, SOFT, false, true)
+		play_sub.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.06, 0.9))
+		play_sub.add_theme_constant_override("outline_size", 10)
 		play_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		play_btn.add_child(play_sub)
 		play_sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-		play_sub.offset_top = -48
-		play_sub.offset_bottom = -12
+		play_sub.offset_top = -66
+		play_sub.offset_bottom = -26
 		secondary = HBoxContainer.new()
 		secondary.name = "Secondary"
 		secondary.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -309,6 +313,7 @@ class Menu extends Base:
 		scr.add_child(line)
 		var go := go_button("START", start, 120)
 		go.name = "Go"
+		Plate.dress(go, 58)
 		scr.add_child(go)
 		var pair: Array = []
 		for s in [-1, 1]:
@@ -356,7 +361,7 @@ class Menu extends Base:
 		if play_btn == null:
 			return
 		var resume := _can_resume()
-		play_btn.text = (kit.tr("RESUME") if resume else kit.tr("PLAY")) + "\n "
+		play_btn.text = kit.tr("RESUME") if resume else kit.tr("PLAY")
 		play_sub.text = str(kit.cfg.resume_text.call()) if resume else kit.tr("Mission %d") % g.prog.next_mission()
 
 	func on_screen(id: String) -> void:
@@ -541,6 +546,7 @@ class Menu extends Base:
 			arrows.append(b)
 		act = go_button("PICK", _act, 116)
 		act.name = "Act"
+		Plate.dress(act, 46)
 		scr.add_child(act)
 
 	func _items() -> int:

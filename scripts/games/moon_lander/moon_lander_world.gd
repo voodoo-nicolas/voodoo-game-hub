@@ -57,6 +57,7 @@ var _crate: Node3D
 var _walkers: Array = []              # [node, from, to, age, life]
 var _shake := 0.0
 var _at := Vector2.ZERO               # where the camera looks (units)
+var _deep := 0.0                      # height above the ground, smoothed (camera)
 var _wide := 60.0                     # how much it shows across
 var _t := 0.0
 var _flash := 0.0
@@ -812,6 +813,14 @@ func _place_camera(dt: float, now: bool) -> void:
 		to += Vector2(clampf(d.x * 0.18, -10.0, 10.0), clampf(d.y * 0.18, -9.0, 9.0))
 	# the thumbs cover the bottom of a tall screen: look a little lower than the lander
 	to.y -= (0.10 if a < 1.0 else 0.03) * want / a
+	if e.mission != "race" and e.docked.is_empty():
+		# The ground under it stays in the picture as long as it can (owner 2026-12-30: "flying blind"): first the
+		# lander moves up to a quarter from the top, then the camera draws back. Higher than that: the HUD's scope.
+		var low := 0.72 if a < 1.0 else 0.86           # how far down the ground may lie (thumbs, words)
+		_deep = lerpf(_deep, alt, 1.0 if now else clampf(dt * 2.0, 0.0, 1.0))
+		want = clampf(_deep / (low - 0.25) * a, want, want * 1.3)
+		var top := maxf(0.25, low - _deep / (want / a))
+		to.y = minf(to.y, (e.size.y - e.pos.y) * U - (0.5 - top) * want / a)
 	var k := 1.0 if now else clampf(dt * 3.2, 0.0, 1.0)
 	_wide = lerpf(_wide, want, 1.0 if now else clampf(dt * 1.6, 0.0, 1.0))
 	_at = _at.lerp(to, k)
@@ -901,6 +910,11 @@ func on_event(ev: Array) -> void:
 			fx.boom(at, _foil)
 			fx.ring(at + Vector3(0, -1.5, 0), Color(Color(look.top), 0.6), 14, 13.0)
 			_shake = 1.1
+
+## The part of the engine's world the picture shows.
+func view_rect() -> Rect2:
+	var s := Vector2(_wide, _wide * picture.y / maxf(1.0, picture.x)) / U
+	return Rect2(Vector2(cam.position.x / U, e.size.y - _at.y / U) - s / 2.0, s)
 
 ## A point of the engine's world on the picture (0..size of the picture).
 func on_screen(p: Vector2, lift := 0.0) -> Vector2:

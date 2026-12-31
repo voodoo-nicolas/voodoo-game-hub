@@ -35,6 +35,7 @@ Before (until 2026-12-29): S4 "Monument" Landing (`menu_styles.gd`): Play / RELO
 | race | setup | one track a slide, medal, best time, next medal's time; START | world name | small lander | ← |
 | hangar | setup | the lander turning in 3D; Landers / Upgrades / Paint; ‹ ›; one button | HANGAR | the lander (hero) | ← |
 | records, options, howto, pause | kit | kit cards in amber | — | small lander | ← / 🏠 |
-| result | card | stars or medal, 2-4 short lines, one green button, bare words | what happened | stars | 🏠 |
+| result | card | stars or medal, 2-4 short lines, the main word on its landing pad, bare words | what happened | stars | 🏠 |
 
-Boxes (STANDARDS §19f): one a screen (the green button); everything else is bare text.
+Boxes (STANDARDS §19f): none. PLAY, START, NEXT and the hangar's button are the word on a landing pad (`moon_lander_plate.gd`, owner
+2026-12-30: no green PLAY button); everything else is bare text.

@@ -1,10 +1,10 @@
 extends Control
 
-## Moon Lander RELOADED's result card: three stars (or a medal), a few lines, one green button and bare words
+## Moon Lander RELOADED's result card: three stars (or a medal), a few lines, one main button (the word on its landing pad) and bare words
 ## under it (§19f). The game fills it with `open` and gets the picked word back.
 
 const HomeKit = preload("res://scripts/games/moon_lander/home_kit.gd")
-const GO := Color("2bd46a")
+const Plate = preload("res://scripts/games/moon_lander/moon_lander_plate.gd")
 const GOLD := Color("ffc94a")
 
 signal picked(what: String)
@@ -57,15 +57,7 @@ func _ready() -> void:
 	main_btn.focus_mode = Control.FOCUS_NONE
 	main_btn.custom_minimum_size = Vector2(0, 112)
 	main_btn.add_theme_font_size_override("font_size", 42)
-	for st in ["normal", "hover", "pressed", "focus"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = GO.darkened(0.2) if st == "pressed" else (GO.lightened(0.12) if st == "hover" else GO)
-		sb.set_corner_radius_all(56)
-		sb.content_margin_left = 30
-		sb.content_margin_right = 30
-		main_btn.add_theme_stylebox_override(st, sb)
-	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		main_btn.add_theme_color_override(k, Color("06140b"))
+	Plate.dress(main_btn, 52)
 	main_btn.pressed.connect(_on_main)
 	col.add_child(main_btn)
 	row = HBoxContainer.new()
