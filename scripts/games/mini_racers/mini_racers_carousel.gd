@@ -110,23 +110,40 @@ class RaceList extends Control:
 		var n := races.size()
 		if n == 0 or size.y < 20.0:
 			return
-		var two := n > 3 and size.x > size.y * 1.5      # six races: two columns when there is width for them
+		var two := n > 3 and size.x > size.y * 1.5 and (size.x > 600.0 or size.y / n < 36.0)      # two columns when there is width for them, or no height for one
 		var cols := 2 if two else 1
 		var rows := int(ceil(float(n) / cols))
 		var h := minf(size.y / rows, 96.0)
 		var w := size.x / cols
+		var photos := true                         # all of them or none
+		if cols == 2:
+			for d: Dictionary in races:
+				photos = photos and S.wide(self, str(d.name), 14) < w - 10.0 - (h - 22.0) * 1.5 - 29.0
 		for i in n:
 			var d: Dictionary = races[i]
-			var r := Rect2((i / rows) * w, (i % rows) * h, w - 10.0, h - 8.0)
+			var r := Rect2((i % cols) * w, (i / cols) * h, w - 10.0, h - (8.0 if h > 50.0 else 5.0))      # (read like a page: across, then down)
 			S.sticker(self, r, Color(S.paper(skull), 1.0 if not dim else 0.75), minf(h * 0.24, 18.0), 3.0)
-			var ph := Rect2(r.position + Vector2(7, 7), Vector2((r.size.y - 14.0) * 1.5, r.size.y - 14.0))
-			T.photo(self, T.course_pic(int(d.track)), T.quad(ph), (Color.WHITE if not dim else Color(0.5, 0.5, 0.6)) * (Color.WHITE if not skull else Color(0.72, 0.95, 0.72)))
-			var x := ph.end.x + 12.0
+			var words: String = str(d.name)
 			var bits: String = str(d.bits)
-			var fs := int(minf(r.size.y * 0.38, 28.0))
-			S.text(self, Vector2(x, r.position.y + r.size.y * (0.46 if bits != "" else 0.62)), str(d.name), fs, S.ink(skull), r.end.x - x - 10.0, HORIZONTAL_ALIGNMENT_LEFT, 0)
-			if bits != "":
-				S.text(self, Vector2(x, r.position.y + r.size.y * 0.83), bits, int(fs * 0.74), Color("b8431a") if not skull else S.LIME, r.end.x - x - 10.0, HORIZONTAL_ALIGNMENT_LEFT, 0)
+			var under := bits != "" and (h > 50.0 or cols == 2)      # the kind of race: under the name, or behind it on a low row
+			var fs := int(clampf(r.size.y * (0.38 if h > 50.0 else 0.5), 14.0, 28.0))
+			var pad := 7.0 if h > 50.0 else 4.0
+			var ph := Rect2(r.position + Vector2(pad, pad), Vector2((r.size.y - pad * 2.0) * 1.5, r.size.y - pad * 2.0))
+			var x := ph.end.x + 12.0
+			if not photos:
+				x = r.position.x + 12.0                    # no room for both: the name matters more than the photo
+			else:
+				T.photo(self, T.course_pic(int(d.track)), T.quad(ph), (Color.WHITE if not dim else Color(0.5, 0.5, 0.6)) * (Color.WHITE if not skull else Color(0.72, 0.95, 0.72)))
+			var tint := Color("b8431a") if not skull else S.LIME
+			var room := r.end.x - x - 10.0
+			if bits != "" and not under:
+				var small := int(maxf(fs * 0.8, 12.0))
+				var bw := minf(S.wide(self, bits, small), room * 0.54)
+				S.text(self, Vector2(r.end.x - 10.0 - bw, r.position.y + r.size.y * 0.66), bits, small, tint, bw + 1.0, HORIZONTAL_ALIGNMENT_LEFT, 0)
+				room -= bw + 8.0
+			S.text(self, Vector2(x, r.position.y + r.size.y * (0.46 if under else 0.66)), words, fs, S.ink(skull), room, HORIZONTAL_ALIGNMENT_LEFT, 0)
+			if under:
+				S.text(self, Vector2(x, r.position.y + r.size.y * 0.85), bits, int(maxf(fs * 0.74, 12.0)), tint, room, HORIZONTAL_ALIGNMENT_LEFT, 0)
 
 class Menu extends Base:
 	const BAR := 96.0
