@@ -1276,7 +1276,7 @@ const PLAY_LOOKS := ["ticket", "arrow", "ribbon", "slash", "keycap", "plaque", "
 	"chip", "card", "plank", "stone", "pencil", "tiles", "bubble", "neon", "bulbs", "scroll", "hazard", "pixel",
 	"candy", "die", "gem", "wave", "flag", "target", "chalk", "patch", "rope", "paper", "bolt", "planet", "leaf",
 	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton", "piece", "bullet", "coffin", "buzzer", "cell", "gostone", "rack",
-	"fan", "heart", "fish", "hexes", "photo", "marble", "candle", "wheel"]
+	"fan", "heart", "fish", "hexes", "photo", "marble", "candle", "wheel", "grid"]
 ## Only these nine are ever picked by themselves; the others are chosen for a game (cfg "play_look").
 const PLAY_AUTO := 9
 const PLAY_COLOURS := [Color("ff8a2a"), Color("ff4d5e"), Color("ec4fa8"), Color("9b4dff"), Color("2aa8ff"), Color("17c3c9"), Color("ffc533")]
@@ -1360,12 +1360,12 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	plate.queue_redraw()
 	var h := maxf(b.size.y, b.custom_minimum_size.y)
 	var left: float = {"medal": h + 8.0, "slash": 44.0, "ticket": 34.0, "ribbon": 40.0, "chevrons": 52.0,
-		"chip": h + 10.0, "piece": h + 10.0, "gostone": h + 10.0, "rack": h * 0.92, "fan": h * 1.25, "fish": h * 0.95, "hexes": h * 1.25, "photo": h * 1.0, "marble": h + 10.0, "candle": h * 0.62, "wheel": h + 10.0, "heart": h * 1.05, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
+		"chip": h + 10.0, "piece": h + 10.0, "gostone": h + 10.0, "rack": h * 0.92, "fan": h * 1.25, "fish": h * 0.84, "grid": h * 1.12, "hexes": h * 1.25, "photo": h * 1.0, "marble": h + 10.0, "candle": h * 0.62, "wheel": h + 10.0, "heart": h * 1.05, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
 		"bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0, "domino": h * 0.72, "book": 46.0, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4,
 		"paper": 50.0, "hud": 34.0, "carton": 58.0, "bullet": h * 0.32, "coffin": h * 0.42, "buzzer": h * 0.4, "cell": h * 1.0}.get(look, 24.0)
 	var right: float = {"arrow": h * 0.4 + 10.0, "ticket": 64.0, "ribbon": 40.0, "chevrons": 52.0, "slash": 30.0,
 		"pencil": h * 0.85, "scroll": 44.0, "hazard": 54.0, "flag": h * 0.95, "bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0,
-		"domino": h * 0.72, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4, "hud": 34.0, "carton": 58.0, "bullet": h * 0.95, "coffin": h * 0.95, "buzzer": h * 0.4, "cell": h * 0.45, "rack": h * 0.92, "fish": h * 0.6, "hexes": h * 0.3, "photo": h * 0.3, "heart": h * 0.3}.get(look, 24.0)
+		"domino": h * 0.72, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4, "hud": 34.0, "carton": 58.0, "bullet": h * 0.95, "coffin": h * 0.95, "buzzer": h * 0.4, "cell": h * 0.45, "rack": h * 0.92, "fish": h * 0.88, "grid": h * 0.62, "hexes": h * 0.3, "photo": h * 0.3, "heart": h * 0.3}.get(look, 24.0)
 	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		var sb := StyleBoxEmpty.new()
 		sb.content_margin_left = left
@@ -1386,7 +1386,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 			ink = Color("3a2310")
 		"neon":
 			ink = color.lerp(Color.WHITE, 0.55)
-		"plank", "stone", "brick", "book", "coffin", "hazard", "kerb", "film", "bulbs", "buzzer", "cell", "rack", "fish", "hexes", "photo", "heart":  # drawn darker than the colour itself
+		"plank", "stone", "brick", "book", "coffin", "hazard", "kerb", "film", "bulbs", "buzzer", "cell", "rack", "fish", "hexes", "photo", "heart", "grid":  # drawn darker than the colour itself
 			ink = Color("fff6e0")
 	var hide := look == "tiles"  # the plate writes the word itself, a letter to a tile
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
@@ -1606,6 +1606,18 @@ class _PlayPlate extends Control:
 						draw_colored_polygon(_pts([Vector2(-s, s * 0.1), Vector2(0, -s * 1.1), Vector2(s, s * 0.1), Vector2(0, s * 0.5)], sp), Color("22222c"))
 						_tri_up(sp + Vector2(0, s * 1.0), s * 0.6, Color("22222c"))
 				draw_set_transform(Vector2.ZERO)
+			"grid":  # a board cut into numbered rectangles (Gridmaster), the word in the big one
+				var u := h / 2.0
+				_round(Rect2(drop, Vector2(w, h)), shade, 8)
+				var cells := [[Rect2(0, 0, u, h), Color("2bb8d6"), "4"], [Rect2(u, 0, u, u), Color("f0b429"), "1"], [Rect2(u, u, u, u), Color("e2527a"), "2"],
+					[Rect2(u * 2.0, 0, w - u * 3.0, h), c, ""], [Rect2(w - u, 0, u, h), Color("7ac74f"), "6"]]
+				for cell in cells:
+					var r: Rect2 = cell[0]
+					r = Rect2(r.position + sink, r.size).grow(-2.0)
+					_round(r, (cell[1] as Color).darkened(0.25), 6)
+					_frame(r.grow(-3.0), (cell[1] as Color).lightened(0.3), 2.0, 4)
+					if cell[2] != "":
+						draw_string(ThemeDB.fallback_font, Vector2(r.position.x, r.get_center().y + u * 0.21), cell[2], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(u * 0.58), Color.WHITE)
 			"heart":  # a velvet bar with a big glossy heart at its head
 				_round(Rect2(h * 0.4, h * 0.14 + 6, w - h * 0.4, h * 0.74), shade, h * 0.2)
 				_round(Rect2(Vector2(h * 0.4, h * 0.12) + sink, Vector2(w - h * 0.4, h * 0.74)), c.darkened(0.35), h * 0.2)
