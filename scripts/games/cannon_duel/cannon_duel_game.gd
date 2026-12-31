@@ -351,6 +351,7 @@ func _build_ui() -> void:
 		"menu_color": Color("ff8a2a"),
 		"help": HELP,
 		"info": info,
+		"play_look": "bolt", "play_color": Color("ff9a2a"),  # STANDARDS §9.8a
 		"accent": Color("ff8a2a"),
 		"solo_heading": "vs Computer",
 		"subtitle": "Angle, power, wind. Blow the hill apart and the other cannon with it.",

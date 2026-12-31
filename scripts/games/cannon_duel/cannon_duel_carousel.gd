@@ -250,7 +250,7 @@ class Menu extends Base:
 		var mid := s.x / 2.0
 		if wide:
 			colw = minf(s.x * 0.36, 560.0)
-			cx = s.x * 0.58
+			cx = s.x * 0.55   # 0.58 until 2026-12-31: the corner of PLAY touched the Skull Mode badge
 			mid = cx + colw / 2.0
 			y = maxf(16.0, (s.y - block) * 0.55)
 		play_btn.size = Vector2(colw, 0)
