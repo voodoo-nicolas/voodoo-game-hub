@@ -14,7 +14,7 @@ extends RefCounted
 ## Harder (owner 2026-12-30: "far too easy ... needs more enemies, more levels, more
 ## difficulty"; "cool that you can invest in automatic cannons and just sit back", but too
 ## easy): twelve missions, five new enemies that automatic guns can't handle alone, and
-## three difficulties (DIFFICULTY). Easy plays missions 1-6 as they were until then.
+## three difficulties (DIFFICULTY). Easy plays missions 1-5 exactly as they were; 6 lost its 9-drone swarms.
 
 ## One entry per mission. "builds": what the shop offers there.
 const MISSIONS := [

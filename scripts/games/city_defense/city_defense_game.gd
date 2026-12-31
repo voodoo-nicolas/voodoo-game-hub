@@ -614,7 +614,7 @@ func _show_act(act: int, parts: Array) -> void:
 		cell.add_child(b)
 		var how := MarginContainer.new()
 		how.add_theme_constant_override("margin_left", 14)
-		how.add_child(HomeKit.label(tr(MISSION_SUBS[i]), 17, Color(1, 1, 1, 0.68), true))
+		how.add_child(HomeKit.label(tr(MISSION_SUBS[i]), 14 if grid.columns == 2 and size.x < 1400.0 else 17, Color(1, 1, 1, 0.68), true))
 		cell.add_child(how)
 		grid.add_child(cell)
 

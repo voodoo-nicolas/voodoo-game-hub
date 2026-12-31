@@ -1,6 +1,6 @@
 {
- "hash": "7ba27370f07ebc74",
- "date": "2026-12-24",
+ "hash": "6170f34bb9558404",
+ "date": "2026-12-30",
  "screens": [
   {
    "id": "landing",
@@ -9,6 +9,12 @@
    "run": "phone 405x720"
   },
   {
+   "id": "home",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
    "id": "leaderboard",
    "boxes": 0,
    "names": [],
@@ -30,7 +36,7 @@
    "id": "play_break",
    "boxes": 1,
    "names": [
-    "⚔ Go! (27) (Button)"
+    "⚔ Go! (24) (Button)"
    ],
    "run": "phone 405x720"
   },
@@ -38,7 +44,7 @@
    "id": "pad",
    "boxes": 2,
    "names": [
-    "⚔ Go! (27) (Button)",
+    "⚔ Go! (24) (Button)",
     "@PanelContainer@51 (PanelContainer)"
    ],
    "run": "phone 405x720"
@@ -47,7 +53,7 @@
    "id": "roof",
    "boxes": 2,
    "names": [
-    "⚔ Go! (27) (Button)",
+    "⚔ Go! (24) (Button)",
     "@PanelContainer@51 (PanelContainer)"
    ],
    "run": "phone 405x720"
@@ -56,7 +62,7 @@
    "id": "upgrade",
    "boxes": 2,
    "names": [
-    "⚔ Go! (27) (Button)",
+    "⚔ Go! (24) (Button)",
     "@PanelContainer@51 (PanelContainer)"
    ],
    "run": "phone 405x720"
@@ -77,7 +83,7 @@
    "id": "win",
    "boxes": 2,
    "names": [
-    "@PanelContainer@438 (PanelContainer)",
+    "@PanelContainer@450 (PanelContainer)",
     "▶ Next mission (Button)"
    ],
    "run": "phone 405x720"
@@ -86,7 +92,7 @@
    "id": "lose",
    "boxes": 2,
    "names": [
-    "@PanelContainer@445 (PanelContainer)",
+    "@PanelContainer@457 (PanelContainer)",
     "❤ Continue  1 (Button)"
    ],
    "run": "phone 405x720"
@@ -107,7 +113,7 @@
    "id": "classic_over",
    "boxes": 2,
    "names": [
-    "@PanelContainer@455 (PanelContainer)",
+    "@PanelContainer@467 (PanelContainer)",
     "❤ Continue  1 (Button)"
    ],
    "run": "phone 405x720"
@@ -119,6 +125,12 @@
    "run": "landscape 1280x720"
   },
   {
+   "id": "home",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
    "id": "leaderboard",
    "boxes": 0,
    "names": [],
@@ -140,7 +152,7 @@
    "id": "play_break",
    "boxes": 1,
    "names": [
-    "⚔ Go! (27) (Button)"
+    "⚔ Go! (23) (Button)"
    ],
    "run": "landscape 1280x720"
   },
@@ -148,7 +160,7 @@
    "id": "pad",
    "boxes": 2,
    "names": [
-    "⚔ Go! (27) (Button)",
+    "⚔ Go! (23) (Button)",
     "@PanelContainer@51 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
@@ -157,7 +169,7 @@
    "id": "roof",
    "boxes": 2,
    "names": [
-    "⚔ Go! (27) (Button)",
+    "⚔ Go! (23) (Button)",
     "@PanelContainer@51 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
@@ -166,7 +178,7 @@
    "id": "upgrade",
    "boxes": 2,
    "names": [
-    "⚔ Go! (27) (Button)",
+    "⚔ Go! (23) (Button)",
     "@PanelContainer@51 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
@@ -187,7 +199,7 @@
    "id": "win",
    "boxes": 2,
    "names": [
-    "@PanelContainer@438 (PanelContainer)",
+    "@PanelContainer@450 (PanelContainer)",
     "▶ Next mission (Button)"
    ],
    "run": "landscape 1280x720"
@@ -196,7 +208,7 @@
    "id": "lose",
    "boxes": 2,
    "names": [
-    "@PanelContainer@445 (PanelContainer)",
+    "@PanelContainer@457 (PanelContainer)",
     "❤ Continue  1 (Button)"
    ],
    "run": "landscape 1280x720"
@@ -217,7 +229,7 @@
    "id": "classic_over",
    "boxes": 2,
    "names": [
-    "@PanelContainer@455 (PanelContainer)",
+    "@PanelContainer@467 (PanelContainer)",
     "❤ Continue  1 (Button)"
    ],
    "run": "landscape 1280x720"
@@ -229,6 +241,12 @@
    "run": "PC 1540x720"
   },
   {
+   "id": "home",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
    "id": "leaderboard",
    "boxes": 0,
    "names": [],
@@ -250,7 +268,7 @@
    "id": "play_break",
    "boxes": 1,
    "names": [
-    "⚔ Go! (27) (Button)"
+    "⚔ Go! (23) (Button)"
    ],
    "run": "PC 1540x720"
   },
@@ -258,7 +276,7 @@
    "id": "pad",
    "boxes": 2,
    "names": [
-    "⚔ Go! (27) (Button)",
+    "⚔ Go! (23) (Button)",
     "@PanelContainer@51 (PanelContainer)"
    ],
    "run": "PC 1540x720"
@@ -267,7 +285,7 @@
    "id": "roof",
    "boxes": 2,
    "names": [
-    "⚔ Go! (27) (Button)",
+    "⚔ Go! (23) (Button)",
     "@PanelContainer@51 (PanelContainer)"
    ],
    "run": "PC 1540x720"
@@ -276,7 +294,7 @@
    "id": "upgrade",
    "boxes": 2,
    "names": [
-    "⚔ Go! (27) (Button)",
+    "⚔ Go! (23) (Button)",
     "@PanelContainer@51 (PanelContainer)"
    ],
    "run": "PC 1540x720"
@@ -297,7 +315,7 @@
    "id": "win",
    "boxes": 2,
    "names": [
-    "@PanelContainer@438 (PanelContainer)",
+    "@PanelContainer@452 (PanelContainer)",
     "▶ Next mission (Button)"
    ],
    "run": "PC 1540x720"
@@ -306,7 +324,7 @@
    "id": "lose",
    "boxes": 2,
    "names": [
-    "@PanelContainer@445 (PanelContainer)",
+    "@PanelContainer@459 (PanelContainer)",
     "❤ Continue  1 (Button)"
    ],
    "run": "PC 1540x720"
@@ -327,7 +345,7 @@
    "id": "classic_over",
    "boxes": 2,
    "names": [
-    "@PanelContainer@455 (PanelContainer)",
+    "@PanelContainer@467 (PanelContainer)",
     "❤ Continue  1 (Button)"
    ],
    "run": "PC 1540x720"
