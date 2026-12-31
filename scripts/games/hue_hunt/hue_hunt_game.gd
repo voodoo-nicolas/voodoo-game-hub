@@ -341,6 +341,7 @@ func _build_home() -> void:
 		"menu_color": Color("ffd23c"),
 		"help": Help,
 		"info": info,
+		"play_look": "film", "play_color": Color("d08a34"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Find real things that match the colour. Snap, tap, score.",
 		"logo": _draw_home_logo,
