@@ -283,7 +283,7 @@ func _add_pad() -> void:
 			{"type": "button", "id": "b", "side": "right", "off": [330, 118], "r": 58},
 			{"type": "button", "id": "y", "side": "right", "off": [118, 318], "r": 54},
 			{"type": "button", "id": "x", "side": "right", "off": [290, 268], "r": 50},
-			{"type": "button", "id": "drone", "side": "right", "off": [446, 232], "r": 42},
+			{"type": "button", "id": "drone", "side": "right", "off": [344, 392], "r": 42},
 			{"type": "button", "id": "nv", "side": "right", "off": [236, 392], "r": 40}], "techwars")
 	else:
 		pad.default_layout = "stick_4"
@@ -592,6 +592,8 @@ func _show_pad(on: bool) -> void:
 	if pad.visible and not on and pad.has_method("release_all"):
 		pad.release_all()
 	pad.visible = on                               # it reads a gamepad and the keys too; only fingers need to see it
+	if pad.has_method("set_hidden"):
+		pad.set_hidden("nv", engine == null or not engine.night)
 	pad.modulate.a = 1.0 if DisplayServer.is_touchscreen_available() and not _gamepad() or show_pad else 0.0
 
 # ---------------------------------------------------------------- controls
@@ -1443,6 +1445,15 @@ class SongPanel extends VBoxContainer:
 		if not is_visible_in_tree():
 			return
 		game.songs.tick(_dt)
+		var short := get_viewport_rect().size.y < 560.0
+		if short and head.get_parent() == self:        # a low screen: everything on one line
+			head.reparent(row)
+			row.move_child(head, 0)
+		var big = game.home.get("_pause_resume")       # room for this panel: the kit's RESUME is a little lower
+		if big is Button and big.custom_minimum_size.y > 120.0:
+			big.custom_minimum_size.y = 112.0
+		if short and big is Button and big.custom_minimum_size.y > 80.0:
+			big.custom_minimum_size.y = 76.0
 		var v: int = game.songs.level()
 		var now := "%s|%d" % [game.songs.title, v]
 		if now == shown:

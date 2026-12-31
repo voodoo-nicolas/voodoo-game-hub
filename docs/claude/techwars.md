@@ -21,6 +21,8 @@ before a release. Id, files and save keys stay `techwars`.
 | `techwars_look.gd` | all shaders (own light, no engine shadows on Low) and `Maker` (mesh builder) |
 | `techwars_build.gd` | dresses the map's boxes as houses, containers, tanks, ice; `Plan` paints the ground |
 | `techwars_robot.gd` | robots from parts that come off; kind "hero" = the player's suit; `arm_mesh` = cockpit arms |
+| `techwars_parts.gd` | the parts of your own mech (`FRAMES`: head, torso, back, legs), drones, crate |
+| `techwars_songs.gd` | which song plays: name on the screen, taste per song (never / less / fine / more) in `user://music_taste.json` |
 | `techwars_bloom.gd` | the Rustbloom: flower, patch, where patches stand (`places`), the old tree |
 | `techwars_story.gd`, `techwars_story_card.gd` | the 16 chapters, and the screen that tells one |
 | `techwars_fx.gd` | smoke, fire, tracers, rings, sparks in few draw calls |
@@ -54,6 +56,23 @@ before a release. Id, files and save keys stay `techwars`.
   Damage between pilots is `PVP` 0.40. The pause menu stops nobody; nothing is saved; a waiting campaign fight stays.
 - Way finding starts from `_doorstep()`: right against a thin wall the flow would leak to its other side.
 
+## Pack 4 (owner's list of 2026-12-30: song name, more enemies, HUD, found upgrades, drones, maps, objectives, night, own mech, falling houses)
+- **Hangar** (was Shop): `progress.data.build` = {head, torso, back, legs}, any weapon on either arm, `drone`, `paint`, `trim`. Frames weigh
+  something: `Data.weight / pace` (overloaded = slow). Four frames come only from bosses (`won`). Upgrades screen: steps, modules, chips, feats.
+- **Chips**: one yellow crate per mission (`Data.chip_of(i)`); `progress.crates` remembers which were found, the same chip again = a higher
+  mark. Three fit (`CHIP_SLOTS`).
+- **Drones** (`DRONES`): eagle = the field from above, wasp = flown by the player (`e.wasp`, own camera), escort, welder, decoy.
+- **Ammo**: every arm has rounds; empty = slow new ones; robots drop packs. JETS and RUN are two separate stores of energy.
+- **What falls**: `map` boxes have `hp`; shot at the foot they fall away from you (`_knock`, events crack / fall / fell / squash), lie as rubble
+  boxes and the way finding is made again (`map.again`). Bridges over the canal (robots go round), overpass, posts (lamp, mast, tree).
+  A bot or anything else that keeps a map of its own must take `map.fell` over.
+- **Night** (`Data.NIGHT`): robots see `DARK` metres, unless you shoot (`loud`) or stand under a burning lamp (`lit`); a lamp shot down
+  is dark. Night vision `nv`, exposure times 13, blinded by explosions (`_blind`).
+- **HUD** `TASKS`: DESTROY red, PROTECT blue, REACH yellow, GATHER pink, SURVIVE amber; the same sign on compass, minimap and in the world.
+- **Haulers**: objective `escort`; `why == "hauler"` when it is lost.
+- `Build.landmark`: one giant per place behind the rim (colossus, freighter, wheel, dish, ringed tower), with thinner haze than the rest.
+- Song taste is this game's own; for every game it would have to go into the `Music` autoload (app release).
+
 ## Good to know
 - Parts change a robot: head off = shoots badly, right arm off = no gun, legs off = limps. Reactor on the back of big ones stuns.
 - Touch: the right arm fires by itself while the cross is on a robot (Options). `Drags` lets the thumb on a gun button aim too.
@@ -75,4 +94,5 @@ before a release. Id, files and save keys stay `techwars`.
 All three run in small projects of their own under `D:/code/worktrees/`, silent, with an empty player folder, without the shared lock.
 
 ## Not built
+Song taste for the whole hub, buses and other vehicles to drive, digging or holes in the ground, houses you walk into, drones in online battles against people's screens.
 Teams or missions together online, battles against strangers (a code or a friend's invite is needed), moving story scenes, recorded voices, people on foot.

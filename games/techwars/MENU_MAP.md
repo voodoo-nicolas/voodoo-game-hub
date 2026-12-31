@@ -1,6 +1,6 @@
 # Rust Pilot (id techwars): menu map
 
-Tier: **flagship** (own screens on the shared `menu_carousel.gd` base: a mission path on the picture of its place, a live 3D shop).
+Tier: **flagship** (own screens on the shared `menu_carousel.gd` base: a mission path on the picture of its place, a live 3D hangar).
 
 | Action | Where |
 |---|---|
@@ -12,23 +12,25 @@ Tier: **flagship** (own screens on the shared `menu_carousel.gd` base: a mission
 | Read the story again | CAMPAIGN: the word Story beside Survival > ◀ ▶ through the chapters so far; a tap closes it |
 | Host an online battle (2 to 4) | LANDING: ONLINE > place ◀ ▶, Equal mechs / Own upgrades > HOST (then the hub's table lobby) |
 | Join one | LANDING: ONLINE > JOIN WITH A CODE; an invite from a friend opens the same lobby |
-| Weapons of both arms: look, buy, take | LANDING > SHOP > Right arm / Left arm: ◀ ▶, BUY n then CONFIRM n, SELECT / IN USE |
-| Parts (armor, shield, cooling, jets, targeting; 5 steps for XP, the sixth from a feat) | SHOP > Parts, same button |
-| Modules (one at a time) | SHOP > Modules, same button |
-| Paint | SHOP > Paint, same button |
-| Feats: what each brings and how far you are | SHOP > Feats; also on the locked thing itself |
+| Build your own mech: helmet, torso, rear, legs, both arms (any weapon), drone, paint, trim | LANDING or CAMPAIGN > HANGAR: tap the place on the mech, ◀ ▶, BUY n then CONFIRM n, FIT IT / FITTED |
+| Parts (armor, shield, cooling, jets, targeting; 5 steps for XP, the sixth from a feat) | HANGAR > Upgrades > Upgrades, same button |
+| Modules (one at a time) | HANGAR > Upgrades > Modules, same button |
+| Chips found on missions: fit three, take out, where the next one is | HANGAR > Upgrades > Chips |
+| Which song plays, next, less, never, more | in play: N / B (PC); Pause: under the title; Options: Now playing |
+| Feats: what each brings and how far you are | HANGAR > Upgrades > Feats; also on the locked thing itself |
 | Leaderboard, achievements, stats | LANDING: 🏆 (kit Records) |
 | Look speed, right arm by itself (touch), picture quality | LANDING: ⚙ (kit Options), also in Pause |
 | Skull mode, sound, text size | ⚙ Options (kit) |
 | How to Play | first play; Pause ❓; Records |
 | Controls (shared Pad) | Pause > Options > 🎮 Controls |
 | Repair Kit (help) | Pause (kit helps) |
-| Restart, Home | Pause; after a fight: NEXT MISSION / GO ON (from the last objective) / TRY AGAIN, Shop, Home; online NEXT BATTLE (host only), Shop, Home |
+| Restart, Home | Pause; after a fight: NEXT MISSION / GO ON (from the last objective) / TRY AGAIN, Hangar, Home; online NEXT BATTLE (host only), Hangar, Home |
 
 ## Screens
 - **LANDING**: the owner's picture (`landing_bg.jpg`, 2026-12-30), whole, its name painted in, the same in both looks.
 - **CAMPAIGN** (setup): the picture of the place, five missions as a path, the fifth a boss; fifteen dots, three pages to a place.
 - **STORY** (no menu: one picture, a title, two or three sentences): before the first fight, and after a boss when the end card is left.
-- **SHOP** (setup): six words, then one arm, or the whole suit in its paint, turning in 3D.
+- **HANGAR** (setup): the whole mech in 3D, nine places named round it with thin lines; what you look at is on it at once.
+- **UPGRADES** (setup): four words, one thing at a time, the mech beside it.
 - **SURVIVAL**, **ONLINE** (setup): the picture of the place.
 - Thread: two cogs. They turn beside each screen's title; the mission you stand on sits in a bigger one.

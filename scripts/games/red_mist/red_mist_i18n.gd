@@ -139,7 +139,7 @@ const STRINGS := {
 		"Host a game and invite a friend": "Crea una partida e invita a un amigo",
 		"How far a crosswind pushes a bullet depends on how much the air slows the bullet down, not only on how long it flies.": "Cuánto desvía el viento lateral una bala depende de cuánto la frena el aire, no solo de cuánto tiempo vuela.",
 		"Hub": "Inicio",
-		"IN THE LIGHT": "TE ALUMBRAN",
+		"IN THE LIGHT": "EN LA LUZ",
 		"In cover": "A cubierto",
 		"Into the wind: aim on the side the wind is coming from.": "Contra el viento: apunta hacia el lado del que viene el viento.",
 		"Inverted": "Invertido",
