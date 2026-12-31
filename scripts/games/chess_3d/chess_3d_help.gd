@@ -1,0 +1,41 @@
+extends RefCounted
+
+## How to Play text and stats for GameInfo (scripts/common/game_info.gd).
+
+const ID := "chess_3d"
+const TITLE := "Chess 3D"
+const GOAL := "Checkmate the enemy king. Every capture is a fight on the board."
+const HOW := [
+	"Tap one of your pieces. Green dots show where it can go, red rings show whom it can attack.",
+	"The foot soldiers are the pawns, the riders the knights, the wizards the bishops, the stone towers the rooks. The queen and the king wear crowns: the king is the old man with the big sword.",
+	"When a piece captures, it walks over and fights. The attacker always wins, as in any chess game.",
+	"Tap during a fight to speed it up. Options has shorter fights and the fight camera.",
+	"A red square under a king means check: the next move must save him.",
+	"A pawn that reaches the far side becomes a queen, rook, bishop or knight.",
+	"Castling and en passant work as usual: tap the king, then the square two steps to the side.",
+	"Drag to turn the board, pinch or use the wheel to zoom. View switches between three cameras.",
+	"↶ Undo takes back your last move. 💡 Hint shows a good move. A game with either of them does not count as a win.",
+]
+const TIPS := [
+	"Bring out knights and bishops before the queen.",
+	"Castle early: the king is safer in the corner.",
+	"Before you move, look at what the enemy's last move attacks.",
+	"Not sure who is who? Turn on Piece signs in Options.",
+]
+const STATS := ["Wins", "Losses", "Draws", "Best streak", "Captures", "Wins on Hard"]
+## STANDARDS §3b (1000 points per game): these counters get no tier badges.
+const NO_TIER_BADGES := ["Captures", "Losses", "Draws", "Wins on Hard"]
+
+const ACHIEVEMENTS := [
+	{"id": "first", "icon": "⚔", "title": "First Strike", "desc": "Win a fight on the board", "key": "Captures", "at": 1},
+	{"id": "win1", "icon": "👑", "title": "The King Falls", "desc": "Win a game", "key": "Wins", "at": 1},
+	{"id": "cap100", "icon": "🛡", "title": "Battle Hardened", "desc": "Win 100 fights", "key": "Captures", "at": 100},
+	{"id": "hard1", "icon": "🏰", "title": "Warlord", "desc": "Win a game on Hard", "key": "Wins on Hard", "at": 1},
+]
+
+## Learning hook (STANDARDS §15). Checked facts only.
+const FACTS := [
+	"The word checkmate comes from the Persian shah mat: the king is helpless.",
+	"The rook takes its name from the Persian rukh, a chariot.",
+	"In early chess the queen was a counsellor who moved only one square at a time.",
+]
