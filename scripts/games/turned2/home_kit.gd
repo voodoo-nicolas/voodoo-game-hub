@@ -1313,7 +1313,7 @@ func dress_play(b: Button) -> void:
 ## own: the one button of the card that has a box (§19f), found by its words. cfg "result_own": true = leave them.
 const RESULT_WORDS := ["Play Again", "Play again", "Next Level", "Next level", "Try Again", "Try again", "New Game", "Retry", "Rematch", "REMATCH", "Next contract", "Continue",
 	"Next puzzle", "Next Puzzle", "Next hand", "Next Hand", "Next round", "New round", "NEXT RACE", "NEXT CUP", "Next picture",
-	"Next maze", "Next hole", "Next battle", "Next mission", "Next night", "New night", "Another word", "Another reading"]
+	"Next maze", "Next hole", "Next battle", "Next mission", "Next night", "New night", "Another word", "Another reading", "Next word"]
 
 func _on_game_node(n: Node) -> void:
 	if n is Button:
