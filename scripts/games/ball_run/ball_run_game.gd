@@ -247,6 +247,7 @@ func _build_ui() -> void:
 		"menu_color": TEAL,
 		"help": HELP,
 		"info": info,
+		"play_look": "neon", "play_color": Color("ff3fb4"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Neon roads from the megacity to the beach, the peaks and space. How far can you go?",
 		# "logo": _draw_home_logo,  # [2026-12-02] off: the key art is the hero picture now
@@ -258,7 +259,7 @@ func _build_ui() -> void:
 		# ],
 		# "more": [["🛒 Shop", HomeKit.GOLD, _open_shop]],
 		"modes": [
-			{"text": "▶  " + tr("Play"), "sub": "Starts slow, gets faster and faster", "action": _start.bind(1)},
+			{"text": "▶  " + tr("Play"), "action": _start.bind(1)},
 		],
 		# The Shop right under Play (a card: opens the screen, starts nothing).
 		"play": [
