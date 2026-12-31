@@ -192,6 +192,7 @@ func _build_ui() -> void:
 		"retro": true,
 		"help": preload("res://scripts/games/fortune_ball/fortune_ball_help.gd"),
 		"info": info,
+		"play_look": "planet", "play_color": Color("a79cec"),  # STANDARDS §9.8a
 		"accent": HomeKit.PURPLE,
 		"subtitle": "Ask it anything. Shake it. Believe it… or don't.",
 		"logo": _draw_home_logo,
