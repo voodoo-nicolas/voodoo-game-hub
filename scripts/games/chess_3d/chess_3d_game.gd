@@ -45,12 +45,14 @@ var undo_btn: Button
 var hint_btn: Button
 var view_btn: Button
 var bottom_margin: MarginContainer
+var actions: BoxContainer
 var end_dialog: ColorRect
 var promo_dialog: ColorRect
 var my_buttons: Array = []
 
 var level := 1
 var side := E.WHITE                # the player's army
+var color := 0                     # its colour (chess_3d_figure.gd COLORS)
 var full_fights := true
 var fight_camera := true
 var signs := false
@@ -113,6 +115,7 @@ func _build_ui() -> void:
 	world.full_fights = full_fights
 	world.fight_camera = fight_camera
 	world.signs_on = signs
+	world.paint(color, side)
 	view.add_child(world)
 	world.tapped.connect(_on_square)
 	world.settled.connect(_on_settled)
@@ -169,7 +172,7 @@ func _build_ui() -> void:
 	bottom_margin.add_theme_constant_override("margin_bottom", 26)
 	bottom_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bottom_margin)
-	var actions := HBoxContainer.new()
+	actions = BoxContainer.new()
 	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_margin.add_child(actions)
 	undo_btn = _button(tr("↶ Undo"), _on_undo)
@@ -243,9 +246,26 @@ func _fit() -> void:
 	var margin := maxf(8.0, (size.x - 620.0) * 0.5)
 	bottom_margin.add_theme_constant_override("margin_left", int(margin))
 	bottom_margin.add_theme_constant_override("margin_right", int(margin))
+	var wide := _wide()
+	var at := HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER
+	title_label.horizontal_alignment = at
+	state_label.horizontal_alignment = at
+	actions.vertical = wide
+	if wide:                       # the words and buttons stand beside the board, which gets the whole height
+		bottom_margin.add_theme_constant_override("margin_left", int(size.x - SIDE))
+		bottom_margin.add_theme_constant_override("margin_right", 10)
 	if not _show:
-		var t := 165.0 / size.y
-		world.area = Rect2(0.01, t, 0.98, 1.0 - t - (120.0 if size.x < size.y else 150.0) / size.y)
+		if wide:
+			world.area = Rect2(SIDE / size.x, 0.02, 1.0 - 2.0 * SIDE / size.x, 0.96)
+		else:
+			var t := 160.0 / size.y
+			world.area = Rect2(0.0, t, 1.0, 1.0 - t - 118.0 / size.y)
+	lost_strip.queue_redraw()
+
+const SIDE := 215.0
+
+func _wide() -> bool:
+	return size.x > size.y * 1.2
 
 func _label(fs: int, ink: Color) -> Label:
 	var l := Label.new()
@@ -336,25 +356,40 @@ func _draw_pause(b: Button) -> void:
 func _draw_lost() -> void:
 	if not playing and moves.is_empty():
 		return
-	var w := minf(lost_strip.size.x, 900.0)
+	var wide := _wide()
+	var w := lost_strip.size.x if wide else minf(lost_strip.size.x, 900.0)
 	var x0 := (lost_strip.size.x - w) * 0.5
 	for own in [false, true]:
 		var army: int = side if own else -side
 		var fallen: Array = engine.lost_pieces(army)
-		var step := minf(30.0, (w * 0.5 - 40.0) / maxf(1.0, fallen.size()))
+		var row := 6 if wide else 16           # beside the board: short rows, one under the other
+		var step := minf(30.0, (w * 0.5 - 40.0) / maxf(1.0, fallen.size())) if not wide else 30.0
 		for i in fallen.size():
-			var x := x0 + 18.0 + i * step if not own else x0 + w - 18.0 - 32.0 - i * step
-			Signs.draw(lost_strip, fallen[i], army > 0, Rect2(x, 3, 32, 32), World.SIGN_LOOK[0 if army > 0 else 1])
+			var dx := (i % row) * step
+			var x := x0 + 18.0 + dx if not own else x0 + w - 18.0 - 32.0 - dx
+			Signs.draw(lost_strip, fallen[i], army > 0, Rect2(x, 3 + (i / row) * 36, 32, 32), World.sign_look(army))
 
 # ---------- options ----------
 
 func _add_options(body: VBoxContainer) -> void:
+	body.add_child(home.section("Your color"))
+	body.add_child(Carousel.Swatches.new(self))
 	body.add_child(home.section("Fights"))
 	body.add_child(home.choice_row(["Full", "Short"], 0 if full_fights else 1, _pick_fights))
 	body.add_child(home.section("Fight camera"))
 	body.add_child(home.choice_row(["Off", "On"], 1 if fight_camera else 0, _pick_camera))
 	body.add_child(home.section("Piece signs"))
 	body.add_child(home.choice_row(["Off", "On"], 1 if signs else 0, _pick_signs))
+
+func pick_color(i: int) -> void:
+	color = i
+	_paint()
+	_save_prefs()
+	_sfx("tap")
+
+func _paint() -> void:
+	world.paint(color, side)
+	lost_strip.queue_redraw()
 
 func _pick_fights(i: int) -> void:
 	full_fights = i == 0
@@ -376,12 +411,13 @@ func _load_prefs() -> void:
 	if d is Dictionary:
 		level = clampi(int(d.get("level", 1)), 0, 2)
 		side = E.BLACK if int(d.get("side", 1)) < 0 else E.WHITE
+		color = clampi(int(d.get("color", 0)), 0, World.Figure.COLORS.size() - 1)
 		full_fights = bool(d.get("fights", true))
 		fight_camera = bool(d.get("camera", true))
 		signs = bool(d.get("signs", false))
 
 func _save_prefs() -> void:
-	SaveUtil.write(PREFS_PATH, {"level": level, "side": side, "fights": full_fights, "camera": fight_camera, "signs": signs})
+	SaveUtil.write(PREFS_PATH, {"level": level, "side": side, "color": color, "fights": full_fights, "camera": fight_camera, "signs": signs})
 
 # ---------- the Landing's battle ----------
 
@@ -471,6 +507,7 @@ func _begin_play() -> void:
 	playing = not engine.game_over
 	world.interactive = true
 	world.flipped = side == E.BLACK
+	_paint()
 	world.set_signs(signs)
 	world.show_board(engine.board)
 	eye = 0
@@ -495,7 +532,7 @@ func _refresh() -> void:
 	else:
 		text = tr("Your move")
 	state_label.text = text
-	Carousel.Base.fit(state_label, 27, maxf(120.0, size.x - 232.0))
+	Carousel.Base.fit(state_label, 27, 215.0 if _wide() else maxf(120.0, size.x - 232.0))
 	undo_btn.disabled = moves.size() < (2 if side == E.WHITE else 3)
 	lost_strip.queue_redraw()
 	var marks := {}
