@@ -1322,7 +1322,7 @@ func _dress_result(b: Variant) -> void:
 	if b.flat or b.toggle_mode or b.get_theme_stylebox("normal") is StyleBoxEmpty:
 		return
 	var t: String = b.text.lstrip("▶↺🔁⏭ ")
-	if not RESULT_WORDS.any(func(w): return t.begins_with(tr(w))):
+	if not b.has_meta("go") and not RESULT_WORDS.any(func(w): return t.to_upper().begins_with(tr(w).to_upper())):
 		return
 	b.custom_minimum_size = Vector2(maxf(b.custom_minimum_size.x, 230.0), maxf(b.custom_minimum_size.y, 84.0))
 	dress_play(b)
@@ -1371,6 +1371,9 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	var hide := look == "tiles"  # the plate writes the word itself, a letter to a tile
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, Color(ink, 0.0) if hide else ink)
+	for c in b.get_children():
+		if c is Label:   # the small line under PLAY ("Normal", "Level 12")
+			c.add_theme_color_override("font_color", Color(ink, 0.9))
 	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.0 if hide else 0.85) if ink.get_luminance() > 0.5 else Color(1, 1, 1, 0.25))
 	b.add_theme_constant_override("outline_size", 0 if hide else (10 if bare else 4))
 	_fit_dressed(b, left + right)
