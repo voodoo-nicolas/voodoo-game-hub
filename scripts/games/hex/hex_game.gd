@@ -172,6 +172,7 @@ func _build_ui() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "hexes", "play_color": Color("3c8cff"),  # STANDARDS §9.8a
 		"accent": COLORS[1],
 		"solo_heading": "vs Computer",
 		"subtitle": "Red links top to bottom, Blue links left to right. No draws.",

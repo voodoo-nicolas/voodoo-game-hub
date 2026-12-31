@@ -25,8 +25,15 @@ Two games in one. **Classic** (`moon_lander_engine.gd`, drawn in `moon_lander_ga
 - **Meteors** never aim (`meteor_x`), and a pad or a spot with people gets half as many as open ground. Lightning (Storm Moon) still
   strikes near the lander.
 - **Seeing the ground**: the camera moves the lander up to a quarter from the top and draws back while the ground below would leave the
-  picture (`_place_camera`); past that the HUD's scope (`_below`) shows the ground under it, the pads, the way down and where it comes down.
-  The small map keeps its proportions (`_mini`). Both are child nodes of the HUD drawn every 2nd / 3rd frame.
+  picture (`_place_camera`). NO second picture in the middle (owner 2026-12-31: "it cannot be in the middle, remove it").
+- **Readouts** (2026-12-31): Height = metres from the feet to the surface straight below (`altitude()`), with a strip for the last 100 m; over lava or
+  acid the row turns red and says "Lava: 12 m". The map (`_mini`, a child drawn every 3rd frame, true proportions, as wide as the names of
+  the two bars leave room for) has the world's ground colour, lava, vents, the pads with what they pay, a line straight down and where it comes down.
+- **Lava and acid** (2026-12-31, `LIQUID`: Lava World and Toxic World): one level per map (`lake_y`), chosen in `_flood` so that some stays open;
+  pads and people stand on a shelf of dry rock joined to the nearest land (`_shelves`: `SHELF` high, `SHORE` cells round them). In it (`_burn_in`)
+  the lander floats, the hull goes (`LAKE_BURN` a second), the shield holds, the engine gets it out. `ground_at` = the surface (rock or lava),
+  `solid_at` = the rock, `wet(x)`. Drawn by `Land._lake` + `Paint.LAKE`; what shines red or green on the ground is always that surface:
+  the painted pools are only left in the far pictures. A flight saved before this has no `lake_y` and stays without lava.
 - **Testing panel**: F9, or 5 quick taps on the clock. Freeze, slow, fuel, hull, abilities, God, mission / world back and on, to the goal,
   win, crash. Any use marks the flights DEV until the menus: no stars, credits, records or badges.
 - **Money**: credits only from flying. Free tier: one Continue per 12 h (subscribers 5 a day), once a flight; a helped run sets no record.
@@ -36,6 +43,8 @@ Two games in one. **Classic** (`moon_lander_engine.gd`, drawn in `moon_lander_ga
   unlit with two looks at a grain texture. In 15 tiles, one a frame, what the flight starts over first: painting it in one go took
   over two seconds on the UHD 600, Windows reset the chip and the game died. Picture sizes must divide by `TILES` (else seams).
   Looks, colours, sun per world: `Land.LOOK`. Nothing standing on the ground casts a real shadow; pads and bases are painted in (`stand`).
+- **The picture's dots** (2026-12-31): across it, cliffs get more columns than plains (`across` / `col_at`), down it neighbours share their measure
+  (`ways`, blurred): before, cliffs were smears and ridges had feathers. Stones stand only where the ground is flat enough (`_stands`).
 - **Far mountains**: `games/moon_lander/art/far_0..7.webp`, made by `tools/bake_moon_lander_far.gd` with the same paint code
   (minutes per world on the UHD 600; run again when a world's colours change).
 - **Landmarks**: `Models.landmark(world, kind)`, two per world; the light setting gets soft round shines (`_halo`) instead of bloom.
@@ -46,5 +55,6 @@ Two games in one. **Classic** (`moon_lander_engine.gd`, drawn in `moon_lander_ga
   in linear light end with `if (OUTPUT_IS_SRGB) { ALBEDO = pow(ALBEDO, vec3(1.0 / 2.2)); }` and open their `source_color` values
   (else the sky goes black there). Look at every new shader once with `--rendering-method gl_compatibility`.
 - **Tests**: `tools/test_moon_lander.gd` (rules + a pilot that flies all 64 missions, races, dailies; `par` = without dangers, prints
-  `PARS`), `tools/test_moon_lander_flow.gd` (the whole scene by calls), `tools/shot_moon_lander.gd` (pictures and frame cost),
+  `PARS`; `lakes` = only where lava and acid lie), `tools/test_moon_lander_flow.gd` (the whole scene by calls), `tools/shot_moon_lander.gd` (pictures and frame cost),
+  `tools/shot_moon_lander_play.gd` (the game as played, with its readouts, any mission and height),
   `tools/bake_moon_lander.gd` (menu pictures).

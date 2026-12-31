@@ -1,13 +1,11 @@
 {
- "hash": "cd11ec3ac673b975",
- "date": "2026-12-24",
+ "hash": "8f8671f69578fd42",
+ "date": "2026-12-31",
  "screens": [
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "PLAY (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -24,10 +22,8 @@
   },
   {
    "id": "setup",
-   "boxes": 1,
-   "names": [
-    "Start (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -44,20 +40,17 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@37 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@335 (PanelContainer)"
+    "@PanelContainer@264 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "PLAY (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -74,10 +67,8 @@
   },
   {
    "id": "setup",
-   "boxes": 1,
-   "names": [
-    "Start (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -94,20 +85,17 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@37 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@335 (PanelContainer)"
+    "@PanelContainer@264 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "PLAY (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -124,10 +112,8 @@
   },
   {
    "id": "setup",
-   "boxes": 1,
-   "names": [
-    "Start (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -144,11 +130,10 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@37 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@335 (PanelContainer)"
+    "@PanelContainer@264 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

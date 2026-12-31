@@ -170,6 +170,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "paper", "play_color": Color("ff5a5a"),  # STANDARDS §9.8a
 		"accent": COLOR_P1,
 		"solo_heading": "vs Computer · board size",
 		"multi_heading": "2 Players on one phone · board size",

@@ -1,0 +1,784 @@
+extends Control
+
+## Chess 3D (owner 2026-12-31: "a 3d chess, that's animated, where the pieces actually attack each other. For now
+## just a simple player vs computer game"). In development.
+## Rules + computer player: chess_3d_engine.gd (the same as Chess's). Board, figures, fights, camera:
+## chess_3d_world.gd (one SubViewport, also the Landing's picture) and chess_3d_figure.gd.
+## Figures: games/chess_3d/models/, baked by tools/chess_3d_bake.gd (KayKit + Quaternius, CC0).
+## Menus: carousel standard, stock tier (chess_3d_carousel.gd, games/chess_3d/MENU_MAP.md). One look (no Skull mode yet).
+## Helps: 💡 Hint (kit counter). ↶ Undo is free. A game with a hint or a take-back counts for no win.
+
+const SoundLib = preload("res://scripts/games/chess_3d/sound_lib.gd")
+const Carousel = preload("res://scripts/games/chess_3d/chess_3d_carousel.gd")
+const E = preload("res://scripts/games/chess_3d/chess_3d_engine.gd")
+const World = preload("res://scripts/games/chess_3d/chess_3d_world.gd")
+const Signs = preload("res://scripts/games/chess_3d/chess_3d_signs.gd")
+const HELP = preload("res://scripts/games/chess_3d/chess_3d_help.gd")
+const HomeKit = preload("res://scripts/games/chess_3d/home_kit.gd")
+const Orientation = preload("res://scripts/common/orientation.gd")
+const SaveUtil = preload("res://scripts/common/save_util.gd")
+const UI = preload("res://scripts/common/ui.gd")
+const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
+const I18N_PATH := "res://scripts/games/chess_3d/chess_3d_i18n.gd"
+const SAVE_PATH := "user://chess_3d_save.json"
+const PREFS_PATH := "user://chess_3d_prefs.json"
+const LEVELS := ["Easy", "Normal", "Hard"]
+const NONE := Vector2i(-1, -1)
+const INK := Color("fff3dc")
+const DIM := Color("e6c583")
+
+## The Landing's battle: a sharp old opening, move by move, from where the fighting starts.
+const SHOW := ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "f3g5", "d7d5", "e4d5", "f6d5", "g5f7", "e8f7",
+	"d1f3", "f7e6", "b1c3", "c6b4", "e1g1", "c7c6", "d2d4", "e5d4", "c3d5", "b4d5", "c4d5", "c6d5", "f1e1"]
+const SHOW_FROM := 8
+
+var info = null
+var home
+var engine: E
+var world: World
+var view: SubViewport
+var backdrop: Control
+var lost_strip: Control
+var title_label: Label
+var state_label: Label
+var undo_btn: Button
+var hint_btn: Button
+var view_btn: Button
+var bottom_margin: MarginContainer
+var end_dialog: ColorRect
+var promo_dialog: ColorRect
+var my_buttons: Array = []
+
+var level := 1
+var side := E.WHITE                # the player's army
+var full_fights := true
+var fight_camera := true
+var signs := false
+
+var playing := false
+var helped := false                # a hint or a take-back in this game: no win counted
+var moves: Array = []              # UCI, the whole game: the save and the take-back replay it
+var picked := NONE
+var pending := []                  # [from, to] waiting for the promotion card
+var hint := []                     # [from, to] glowing
+var eye := 0                       # which of the three cameras
+var _thread: Thread = null
+var _token := 0                    # a computer move thought up for an older position is thrown away
+var _thinking := false
+var _reply := {}
+var _counted := false
+var _show := false                 # the Landing's battle is on
+var _show_at := 0
+var _show_wait := 0.0
+var _show_engine: E
+
+func _ready() -> void:
+	if ResourceLoader.exists(I18N_PATH):
+		load(I18N_PATH).install(self)
+	Orientation.lock_portrait()
+	engine = E.new()
+	engine.reset()
+	_load_prefs()
+	_build_ui()
+	var m = get_node_or_null("/root/Music")
+	if m:
+		m.play("calm", self, 1, 2.0)
+
+func _build_ui() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	theme = HomeKit.neon_theme()
+
+	backdrop = Control.new()
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	backdrop.draw.connect(paint_sky.bind(backdrop))
+	add_child(backdrop)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var vc := SubViewportContainer.new()
+	vc.stretch = true
+	vc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(vc)
+	vc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	view = SubViewport.new()
+	view.own_world_3d = true
+	view.transparent_bg = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS   # the Landing shows the same picture
+	# no MSAA: with it 3D games stood still on a first start (Amazonia 2026-12-30); FXAA smooths the edges
+	view.msaa_3d = Viewport.MSAA_DISABLED
+	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	view.positional_shadow_atlas_size = 0
+	vc.add_child(view)
+	world = World.new()
+	world.vp = view
+	world.full_fights = full_fights
+	world.fight_camera = fight_camera
+	world.signs_on = signs
+	view.add_child(world)
+	world.tapped.connect(_on_square)
+	world.settled.connect(_on_settled)
+
+	var touch := Control.new()
+	touch.mouse_filter = Control.MOUSE_FILTER_STOP
+	touch.gui_input.connect(world.handle_input)
+	add_child(touch)
+	touch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var root := VBoxContainer.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	var top := MarginContainer.new()
+	top.add_theme_constant_override("margin_top", 20)
+	top.add_theme_constant_override("margin_left", 16)
+	top.add_theme_constant_override("margin_right", 16)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(top)
+	var bar := HBoxContainer.new()
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(bar)
+	var pause_btn := _button("", _on_pause)
+	pause_btn.draw.connect(_draw_pause.bind(pause_btn))
+	pause_btn.custom_minimum_size = Vector2(96, 80)
+	bar.add_child(pause_btn)
+	var mid := VBoxContainer.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.add_theme_constant_override("separation", 0)
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(mid)
+	title_label = _label(38, INK)
+	title_label.clip_text = true
+	mid.add_child(title_label)
+	state_label = _label(27, DIM)
+	state_label.clip_text = true
+	mid.add_child(state_label)
+	var gap := Control.new()           # as wide as the pause button, so the title sits in the middle
+	gap.custom_minimum_size = Vector2(96, 0)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(gap)
+	lost_strip = Control.new()
+	lost_strip.custom_minimum_size = Vector2(0, 40)
+	lost_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lost_strip.draw.connect(_draw_lost)
+	root.add_child(lost_strip)
+
+	var space := Control.new()
+	space.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(space)
+	bottom_margin = MarginContainer.new()
+	bottom_margin.add_theme_constant_override("margin_bottom", 26)
+	bottom_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(bottom_margin)
+	var actions := HBoxContainer.new()
+	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom_margin.add_child(actions)
+	undo_btn = _button(tr("↶ Undo"), _on_undo)
+	hint_btn = _button(tr("💡 Hint"), _on_hint)
+	view_btn = _button(tr("View"), _on_view)
+	for b in [undo_btn, hint_btn, view_btn]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		actions.add_child(b)
+
+	end_dialog = UI.build_dialog(" ", [
+		{"text": tr("Play again"), "action": _restart},
+		{"text": tr("🏠 Home"), "action": _go_home},
+	], true)
+	promo_dialog = UI.build_dialog(tr("Your pawn becomes"), [
+		{"text": tr("A queen"), "action": _promote.bind(E.QUEEN)},
+		{"text": tr("A rook"), "action": _promote.bind(E.ROOK)},
+		{"text": tr("A bishop"), "action": _promote.bind(E.BISHOP)},
+		{"text": tr("A knight"), "action": _promote.bind(E.KNIGHT)},
+	])
+	for d in [end_dialog, promo_dialog]:
+		d.color = Color(0, 0, 0, 0.45)
+		add_child(d)
+		_bare_dialog(d)
+
+	if ResourceLoader.exists(GAME_INFO_PATH):
+		info = load(GAME_INFO_PATH).new(HELP)
+	home = HomeKit.new({
+		"landing": "carousel",
+		"landing_style": Carousel,
+		"card_look": Callable(Carousel, "card_look"),
+		"pause_look": Callable(Carousel, "pause_look"),
+		"thread": Callable(Carousel, "thread"),
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,  # STANDARDS §19f: bare words
+		"skull": false,       # one look for now
+		"title_colors": [Color("fff3d6"), Color("e6b04a"), Color("b3202c")],
+		"landing_colors": [Color("0d0b1c"), Color("3a2340")],
+		"menu_color": Carousel.ACCENT,
+		"help": HELP,
+		"info": info,
+		"play_look": "flag", "play_color": Color("c23a34"),  # STANDARDS §9.8a: a war banner
+		"accent": Carousel.ACCENT,
+		"no_rotate": true,
+		"modes": [
+			{"text": "▶ Play", "color": HomeKit.CYAN, "action": _new_game},
+		],
+		"save_path": SAVE_PATH,
+		"resume": _load_saved_game,
+		"resume_text": _resume_text,
+		"restart": _restart,
+		"daily_helps": true,
+		"helps": [
+			{"text": "💡 Hint", "how": "Makes a good move glow on the board. A game with a hint does not count as a win.", "action": _hint_now},
+		],
+		"board": "Wins",
+		"board_note": "Games won against the computer, at any level, without hints or take-backs.",
+		"options": _add_options,
+	})
+	add_child(home)
+	home.track_help_button(hint_btn, "💡 Hint")
+	if info:
+		add_child(info)
+	resized.connect(_fit)
+	_fit()
+
+## The HUD rows stay free of the board, whichever way the window is shaped.
+func _fit() -> void:
+	if view == null or size.x < 8.0:
+		return
+	var margin := maxf(8.0, (size.x - 620.0) * 0.5)
+	bottom_margin.add_theme_constant_override("margin_left", int(margin))
+	bottom_margin.add_theme_constant_override("margin_right", int(margin))
+	if not _show:
+		var t := 165.0 / size.y
+		world.area = Rect2(0.01, t, 0.98, 1.0 - t - (120.0 if size.x < size.y else 150.0) / size.y)
+
+func _label(fs: int, ink: Color) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", fs)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_color_override("font_color", ink)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+	l.add_theme_constant_override("outline_size", 8)
+	return l
+
+## A bare button (STANDARDS §19f): its text, no box.
+func _button(text: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(96, 88)
+	b.add_theme_font_size_override("font_size", 32)
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+	b.add_theme_constant_override("outline_size", 8)
+	b.add_theme_color_override("font_color", INK)
+	b.add_theme_color_override("font_hover_color", Carousel.ACCENT)
+	b.add_theme_color_override("font_pressed_color", Carousel.ACCENT)
+	b.add_theme_color_override("font_disabled_color", Color(INK, 0.35))
+	b.pressed.connect(action)
+	my_buttons.append(b)
+	return b
+
+## On a card only the main action (the first button) keeps its box (§19f).
+func _bare_dialog(dialog: Control) -> void:
+	var box: Node = dialog.get_child(0).get_child(0).get_child(0)  # overlay > centre > panel > box
+	var first := true
+	for c in box.get_children():
+		if c is Button:
+			if not first:
+				HomeKit.bare_button(c, INK)
+			first = false
+
+func _dialog_title(dialog: Control) -> Label:
+	return dialog.get_child(0).get_child(0).get_child(0).get_child(0) as Label
+
+func _on_pause() -> void:
+	home.pause()
+
+func _go_home() -> void:
+	home.go_home()
+
+# ---------- the picture round the board ----------
+
+## Dusk behind the board: a red horizon, a low moon, a line of far hills with two castles.
+func paint_sky(c: Control) -> void:
+	var s := c.size
+	var top := Color("0a0918")
+	var mid := Color("33203f")
+	var red := Color("7d3436")
+	var low := Color("0b0a14")
+	var y0 := s.y * 0.16
+	var y1 := s.y * 0.30
+	for band in [[0.0, y0, top, mid], [y0, y1, mid, red], [y1, s.y * 0.62, Color("1a1524"), low], [s.y * 0.62, s.y, low, low]]:
+		c.draw_polygon(PackedVector2Array([Vector2(0, band[0]), Vector2(s.x, band[0]), Vector2(s.x, band[1]), Vector2(0, band[1])]),
+			PackedColorArray([band[2], band[2], band[3], band[3]]))
+	var u := minf(s.x, s.y * 1.3)
+	var base := y1 + u * 0.02          # below the lowest hill, or the outline crosses itself
+	var hills := PackedVector2Array([Vector2(0, base)])
+	for i in 41:
+		var x := i / 40.0
+		hills.append(Vector2(x * s.x, y1 - u * (0.020 + 0.018 * sin(x * 9.0) + 0.010 * sin(x * 23.0 + 1.0))))
+	hills.append(Vector2(s.x, base))
+	c.draw_colored_polygon(hills, Color("1a1524"))
+	for k in [[0.16, 1.0], [0.84, 0.75]]:
+		var o := Vector2(k[0] * s.x, y1 - u * 0.03)
+		var w: float = u * 0.022 * k[1]
+		for t in [[-2.2, 3.6], [-1.0, 2.4], [0.2, 4.6], [1.4, 2.8]]:
+			c.draw_rect(Rect2(o.x + t[0] * w, o.y - t[1] * w, w * 0.95, t[1] * w + u * 0.03), Color("1a1524"))
+			for m in 2:
+				c.draw_rect(Rect2(o.x + t[0] * w + m * w * 0.6, o.y - t[1] * w - w * 0.3, w * 0.35, w * 0.4), Color("1a1524"))
+		c.draw_rect(Rect2(o.x + 0.55 * w, o.y - 3.6 * w, w * 0.22, w * 0.4), Color("ffb84d"))
+
+func _draw_pause(b: Button) -> void:
+	var c := b.size * 0.5
+	for dx in [-11.0, 5.0]:
+		b.draw_rect(Rect2(c.x + dx - 2.0, c.y - 17.0, 10.0, 34.0), Color(0, 0, 0, 0.6))
+		b.draw_rect(Rect2(c.x + dx, c.y - 15.0, 6.0, 30.0), Color.WHITE)
+
+## Who has fallen: the enemy's from the left, the player's own from the right.
+func _draw_lost() -> void:
+	if not playing and moves.is_empty():
+		return
+	var w := minf(lost_strip.size.x, 900.0)
+	var x0 := (lost_strip.size.x - w) * 0.5
+	for own in [false, true]:
+		var army: int = side if own else -side
+		var fallen: Array = engine.lost_pieces(army)
+		var step := minf(30.0, (w * 0.5 - 40.0) / maxf(1.0, fallen.size()))
+		for i in fallen.size():
+			var x := x0 + 18.0 + i * step if not own else x0 + w - 18.0 - 32.0 - i * step
+			Signs.draw(lost_strip, fallen[i], army > 0, Rect2(x, 3, 32, 32), World.SIGN_LOOK[0 if army > 0 else 1])
+
+# ---------- options ----------
+
+func _add_options(body: VBoxContainer) -> void:
+	body.add_child(home.section("Fights"))
+	body.add_child(home.choice_row(["Full", "Short"], 0 if full_fights else 1, _pick_fights))
+	body.add_child(home.section("Fight camera"))
+	body.add_child(home.choice_row(["Off", "On"], 1 if fight_camera else 0, _pick_camera))
+	body.add_child(home.section("Piece signs"))
+	body.add_child(home.choice_row(["Off", "On"], 1 if signs else 0, _pick_signs))
+
+func _pick_fights(i: int) -> void:
+	full_fights = i == 0
+	world.full_fights = full_fights
+	_save_prefs()
+
+func _pick_camera(i: int) -> void:
+	fight_camera = i == 1
+	world.fight_camera = fight_camera
+	_save_prefs()
+
+func _pick_signs(i: int) -> void:
+	signs = i == 1
+	world.set_signs(signs)
+	_save_prefs()
+
+func _load_prefs() -> void:
+	var d = SaveUtil.read(PREFS_PATH)
+	if d is Dictionary:
+		level = clampi(int(d.get("level", 1)), 0, 2)
+		side = E.BLACK if int(d.get("side", 1)) < 0 else E.WHITE
+		full_fights = bool(d.get("fights", true))
+		fight_camera = bool(d.get("camera", true))
+		signs = bool(d.get("signs", false))
+
+func _save_prefs() -> void:
+	SaveUtil.write(PREFS_PATH, {"level": level, "side": side, "fights": full_fights, "camera": fight_camera, "signs": signs})
+
+# ---------- the Landing's battle ----------
+
+func show_start() -> void:
+	if _show:
+		return
+	_stop_thinking()
+	playing = false
+	_show = true
+	world.process_mode = Node.PROCESS_MODE_ALWAYS   # the kit pauses the tree while the Landing is up
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	world.interactive = false
+	world.flipped = false
+	world.full_fights = true
+	world.fight_camera = false
+	world.lazy = 3
+	world.legal = []
+	world.set_view(0.55, 0.62)
+	world.spin = 0.05
+	_show_deal()
+
+func _show_deal() -> void:
+	_show_engine = E.new()
+	_show_engine.reset()
+	for i in SHOW_FROM:
+		var m := E.parse_uci(SHOW[i])
+		_show_engine.move(m.from, m.to)
+	_show_at = SHOW_FROM
+	_show_wait = 1.4
+	world.show_board(_show_engine.board)
+	world.set_marks({})
+
+func show_stop() -> void:
+	if not _show:
+		return
+	_show = false
+	world.process_mode = Node.PROCESS_MODE_INHERIT
+	process_mode = Node.PROCESS_MODE_INHERIT
+	world.interactive = true
+	world.spin = 0.0
+	world.full_fights = full_fights
+	world.fight_camera = fight_camera
+	_fit()
+
+func _process(dt: float) -> void:
+	if not _show or world.busy():
+		return
+	_show_wait -= dt
+	if _show_wait > 0.0:
+		return
+	if _show_at >= SHOW.size():
+		_show_deal()
+		return
+	var m := E.parse_uci(SHOW[_show_at])
+	_show_at += 1
+	_show_engine.move(m.from, m.to)
+	world.play_move(_record(_show_engine))
+	_show_wait = 0.7 if _show_at < SHOW.size() else 3.0
+
+# ---------- a game ----------
+
+func start_with(lv: int, army: int) -> void:
+	level = lv
+	side = army
+	_save_prefs()
+	_new_game()
+
+func _new_game() -> void:
+	_stop_thinking()
+	engine = E.new()
+	engine.reset()
+	moves = []
+	helped = false
+	_counted = false
+	_begin_play()
+
+func _restart() -> void:
+	_new_game()
+
+func _begin_play() -> void:
+	show_stop()
+	end_dialog.visible = false
+	promo_dialog.visible = false
+	pending = []
+	hint = []
+	picked = NONE
+	playing = not engine.game_over
+	world.interactive = true
+	world.flipped = side == E.BLACK
+	world.set_signs(signs)
+	world.show_board(engine.board)
+	eye = 0
+	world.home_view()
+	_fit()
+	_refresh()
+	_save_game()
+	_maybe_computer()
+
+func _my_turn() -> bool:
+	return playing and engine.current_player == side and not world.busy() and pending.is_empty()
+
+func _refresh() -> void:
+	title_label.text = tr(LEVELS[level])
+	var text := ""
+	if engine.game_over:
+		text = tr("Game over")
+	elif engine.current_player != side:
+		text = tr("The enemy is thinking...")
+	elif engine.is_in_check(side):
+		text = tr("Check! Save your king")
+	else:
+		text = tr("Your move")
+	state_label.text = text
+	Carousel.Base.fit(state_label, 27, maxf(120.0, size.x - 232.0))
+	undo_btn.disabled = moves.size() < (2 if side == E.WHITE else 3)
+	lost_strip.queue_redraw()
+	var marks := {}
+	if not moves.is_empty():
+		var m := E.parse_uci(moves[-1])
+		marks[m.from] = World.Mark.LAST
+		marks[m.to] = World.Mark.LAST
+	if not hint.is_empty():
+		marks[hint[0]] = World.Mark.HINT
+		marks[hint[1]] = World.Mark.HINT
+	world.legal = []
+	if picked != NONE:
+		marks[picked] = World.Mark.PICKED
+		for m in engine.legal_moves_for(picked.x, picked.y):
+			marks[m.to] = World.Mark.RING if m.is_capture else World.Mark.DOT
+			world.legal.append(m.to)
+	if not world.busy() and engine.is_in_check(engine.current_player):
+		var k := engine.find_king(engine.current_player)
+		if k != picked:
+			marks[k] = World.Mark.CHECK
+	world.set_marks(marks)
+
+func _on_square(sq: Vector2i) -> void:
+	if not _my_turn():
+		return
+	if picked != NONE and sq in world.legal:
+		if engine.is_promotion_move(picked, sq):
+			pending = [picked, sq]
+			promo_dialog.visible = true
+			return
+		_apply(picked, sq, E.QUEEN)
+		return
+	if sq != NONE and sq != picked and engine.owner_of(engine.board[sq.x][sq.y]) == side:
+		picked = sq
+		SoundLib.play(self, "sword/draw_rpg", -14.0, "game", 1.2)
+		_buzz(10)
+	else:
+		picked = NONE
+	_refresh()
+
+func _promote(into: int) -> void:
+	promo_dialog.visible = false
+	if pending.size() == 2:
+		var p := pending
+		pending = []
+		_apply(p[0], p[1], into)
+
+## The engine's record of its last move, with what the 3D view needs to know on top.
+static func _record(e: E) -> Dictionary:
+	var rec: Dictionary = e.move_history[-1].duplicate()
+	rec["check"] = e.find_king(e.current_player) if e.is_in_check(e.current_player) else NONE
+	rec["over"] = e.winner if e.game_over else 0
+	return rec
+
+func _apply(from: Vector2i, to: Vector2i, into: int) -> void:
+	var promotes := engine.is_promotion_move(from, to)
+	var mine := engine.current_player == side
+	var r := engine.move(from, to, into)
+	if not r.valid:
+		return
+	moves.append(E.uci(from, to, into if promotes else 0))
+	picked = NONE
+	hint = []
+	if info and mine and r.is_capture:
+		info.add("Captures")
+	world.play_move(_record(engine))
+	if engine.game_over:
+		playing = false
+		SaveUtil.delete(SAVE_PATH)
+	else:
+		_save_game()
+	_refresh()
+	_maybe_computer()          # thinks while the figures still walk and fight
+
+func _on_settled() -> void:
+	if _show:
+		return
+	_refresh()
+	if engine.game_over:
+		_finish_game()
+	elif not _reply.is_empty():
+		_play_reply()
+
+# ---------- the computer ----------
+
+func _maybe_computer() -> void:
+	if not playing or engine.current_player == side or _thinking:
+		return
+	_thinking = true
+	_reply = {}
+	_token += 1
+	var copy = engine.clone()
+	if OS.has_feature("web"):   # no threads in the browser build
+		_think(copy, level, randi(), _token)
+		return
+	if _thread != null and _thread.is_started():
+		_thread.wait_to_finish()
+	_thread = Thread.new()
+	_thread.start(_think.bind(copy, level, randi(), _token))
+
+func _think(copy, lv: int, seed_value: int, token: int) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_value
+	_thought.call_deferred(copy.cpu_move(lv, r), token)
+
+func _thought(mv: Dictionary, token: int) -> void:
+	if token != _token:
+		return
+	_thinking = false
+	if not playing or mv.is_empty() or engine.current_player == side:
+		return
+	_reply = mv
+	if not world.busy():
+		_play_reply()
+
+func _play_reply() -> void:
+	var mv := _reply
+	_reply = {}
+	_apply(mv.from, mv.to, E.QUEEN)
+
+func _stop_thinking() -> void:
+	_token += 1
+	_thinking = false
+	_reply = {}
+
+func _exit_tree() -> void:
+	if _thread != null and _thread.is_started():
+		_thread.wait_to_finish()
+
+# ---------- undo, hint, camera ----------
+
+## Back to the player's last turn: the position is played again from the start.
+func _on_undo() -> void:
+	var back := 2 if engine.current_player == side else 1
+	if pending.size() > 0 or moves.size() < back or (moves.size() - back) % 2 != (0 if side == E.WHITE else 1):
+		return
+	_stop_thinking()
+	helped = true
+	var keep := moves.slice(0, moves.size() - back)
+	_replay(keep)
+	playing = true
+	picked = NONE
+	hint = []
+	end_dialog.visible = false
+	world.show_board(engine.board)
+	_sfx("back")
+	_refresh()
+	_save_game()
+
+func _replay(list: Array) -> void:
+	engine = E.new()
+	engine.reset()
+	moves = []
+	for u in list:
+		var m := E.parse_uci(str(u))
+		if m.is_empty() or not engine.move(m.from, m.to, m.promo if m.promo > 0 else E.QUEEN).valid:
+			return
+		moves.append(str(u))
+
+func _on_hint() -> void:
+	if _my_turn() and hint.is_empty():
+		home.try_help(_hint_now)
+
+## The kit's help action (hint button, pause menu). False = not used up.
+func _hint_now() -> bool:
+	if not _my_turn():
+		return false
+	var r := RandomNumberGenerator.new()
+	r.seed = 7
+	var mv: Dictionary = engine.clone().cpu_move(2, r)
+	if mv.is_empty():
+		return false
+	helped = true
+	hint = [mv.from, mv.to]
+	picked = NONE
+	_sfx("powerup")
+	_refresh()
+	_save_game()
+	return true
+
+func _on_view() -> void:
+	eye = (eye + 1) % 3
+	var yaw := PI if side == E.BLACK else 0.0
+	match eye:
+		0: world.home_view()
+		1: world.set_view(yaw, 1.45)
+		2: world.set_view(yaw + 0.6, 0.55, 1.15)
+
+# ---------- the end ----------
+
+func _finish_game() -> void:
+	if end_dialog.visible or not engine.game_over:
+		return
+	var won := engine.winner == side
+	var title := tr("Victory!") if won else (tr("It's a draw") if engine.winner == 0 else tr("Defeat"))
+	var why := ""
+	match engine.result_reason:
+		"checkmate": why = tr("Checkmate: the enemy king has fallen.") if won else tr("Checkmate: your king has fallen.")
+		"stalemate": why = tr("Stalemate: no legal move is left.")
+		"draw_repetition": why = tr("The same position came up three times.")
+		"draw_50move": why = tr("50 moves without a capture or a pawn move.")
+		_: why = tr("Nobody has enough pieces left to win.")
+	if won and helped:
+		why += "\n" + tr("With a hint or a take-back it does not count as a win.")
+	_dialog_title(end_dialog).text = title
+	end_dialog.get_meta("message_label").text = why
+	end_dialog.visible = true
+	if info and not _counted:
+		_counted = true
+		if won and helped:
+			info.celebrate(tr("Victory!"))
+		else:
+			info.result("win" if won else ("draw" if engine.winner == 0 else "loss"))
+			if won and level == 2:
+				info.add("Wins on Hard")
+
+func _sfx(sound: String) -> void:
+	var s = get_node_or_null("/root/Sfx")
+	if s:
+		s.play(sound)
+
+func _buzz(ms: int) -> void:
+	var st = get_node_or_null("/root/Settings")
+	if st and st.has_method("buzz"):
+		st.buzz(ms)
+
+# ---------- save ----------
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		_save_game()
+
+func _save_game() -> void:
+	if not playing or engine == null or engine.game_over or moves.is_empty():
+		return
+	SaveUtil.write(SAVE_PATH, {"moves": moves, "level": level, "side": side, "helped": helped})
+
+func _resume_text() -> String:
+	var d = SaveUtil.read(SAVE_PATH)
+	return tr(LEVELS[clampi(int(d.get("level", 1)), 0, 2)]) if d is Dictionary else ""
+
+func _load_saved_game() -> void:
+	var d = SaveUtil.read(SAVE_PATH)
+	if not d is Dictionary or not d.get("moves") is Array:
+		SaveUtil.delete(SAVE_PATH)
+		_new_game()
+		return
+	_stop_thinking()
+	level = clampi(int(d.get("level", 1)), 0, 2)
+	side = E.BLACK if int(d.get("side", 1)) < 0 else E.WHITE
+	helped = bool(d.get("helped", false))
+	_counted = false
+	_replay(d.moves)
+	_begin_play()
+
+# ---------- review (tools/box_steps.json, tools/test_chess_3d.gd) ----------
+
+func review_from(list: Array, lv: int = 1, army: int = 1) -> void:
+	home.play_now(func():
+		_stop_thinking()
+		level = lv
+		side = army
+		helped = false
+		_counted = false
+		_replay(list)
+		_begin_play())
+
+func review_play() -> void:
+	review_from(SHOW.slice(0, 18))
+
+func review_pick() -> void:
+	_on_square(Vector2i(7, 5) if engine.board[7][5] != 0 else Vector2i(6, 3))
+
+func review_fight() -> void:
+	review_from(SHOW.slice(0, 8))
+	_apply(E.square_from_name("e4"), E.square_from_name("d5"), E.QUEEN)
+
+func review_promo() -> void:
+	promo_dialog.visible = true
+
+## One move before Scholar's mate; the player gives it.
+func review_win() -> void:
+	promo_dialog.visible = false
+	review_from(["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6"])
+	_apply(E.square_from_name("h5"), E.square_from_name("f7"), E.QUEEN)
+	world.finish()

@@ -315,6 +315,7 @@ func _build_home() -> void:
 		"menu_color": Color("4ddcff"),
 		"help": preload("res://scripts/games/freecell/freecell_help.gd"),
 		"info": info,
+		"play_look": "fan", "play_color": Color("3a8cff"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Four free cells. Almost every deal can be won.",
 		"logo": _draw_home_logo,

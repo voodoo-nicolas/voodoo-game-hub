@@ -35,6 +35,7 @@ is our own; no real maker, race or driver is ever named.
 - **Practice** always runs at class 1. `GOLD` = the computer's best lap plus 2% (`-- --laps --tracks=a-b`): **measure again after any change
   to a course or to the physics**. The Training Bay (`SCHOOL`, last course) is practice only; `lesson()` talks there, `warn()` elsewhere.
 - **Online**: Throttle's way (docs/claude/road-rage.md "Online"). The boat type travels in the look; everybody must have the same hulls.
+  **The final order is the judge's word** (docs/claude/road-rage.md "The word"): never show or count an online result from `engine.place` alone.
 - **Money**: free tier (`"free": true`); help = "Full Nitro". Coins are won by playing, never sold.
 
 ## Look
@@ -47,6 +48,7 @@ is our own; no real maker, race or driver is ever named.
 ## Tools
 `test_wave_kings.gd` (`--geo --race --rest --net --river --laps --types --tracks=a-b --class=n`; parts are independent, a race takes
 20-40 s on the owner's PC), `test_wave_kings_flow.gd`, `test_wave_kings_online.gd` (both with APPDATA on an empty folder),
+`test_race_finish_online.gd -- --game=wave_kings` (close finishes with late and lost messages, no luck involved),
 `look_wave_kings.gd` (rides, features, tricks, boats close up), `bake_wave_kings.gd` (menu pictures), `shot_wave_kings.gd` (screens in Spanish),
 `wave_kings_sounds.py` (all sounds, `--check` measures them), `wave_kings_art.py` (water and ground pictures).
 - **First start** (2026-12-31): `warm_start.gd` (games-notes.md "First start without a freeze"). Every shader through `Fx._shader`; a new kind of StandardMaterial3D = a line in `PLAIN` (`wave_kings_game.gd`); the race is built in parts under one root, `world.race_root()`.

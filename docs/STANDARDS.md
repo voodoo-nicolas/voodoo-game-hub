@@ -273,9 +273,10 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
 |---|---|
 | Display | Look (Classic / Skull mode), effects, reduce motion, keep screen on, fullscreen (PC), rotate screen |
 | Text & buttons | text and button size |
-| Audio | sound, volume, one slider per kind of sound (0 = off), vibration; Song: next, more / normal / less / never, show song names |
+| Audio | sound, volume, one slider per kind of sound (0 = off), vibration; Song: next, more / normal / less / never; its title always shown here; title pop-up when a new song starts: off (default) / top / bottom |
 | Controls (games with the shared Pad) | show joystick, show buttons, opacity, size, layout, look, right-handed, floating sticks, 8-way, button map, dead zone, reset |
 | Profile & social | who is signed in, game invites |
+| General | language, sign in, the way to the hub's account / notifications / credits (these from the Landing only: a round is never lost), terms and privacy |
 | *the game's name* | the game's own choices: kit cfg `"options": func(body)`, built with `home.section()`, `choice_row()`, `opt_switch()`, `opt_slider()`, `opt_cycle()` |
 
 - **7.1b** A game never builds a second Options screen, and a setting has one place only. A new app-wide setting goes
@@ -327,7 +328,7 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
   the big green button. Its shape is one of the kit's looks (`HomeKit.PLAY_LOOKS`: ticket, arrow, ribbon, slash,
   keycap, plaque, brush, chevrons, medal; and, since 2026-12-31, things from the games' own worlds: chip, card, plank,
   stone, pencil, tiles, bubble, neon, bulbs, scroll, hazard, pixel, candy, die, gem, wave, flag, target, chalk, patch,
-  rope, paper, bolt, planet, leaf, bone, hud, domino, brick, book, crown, bar, kerb, film, carton, piece, bullet, coffin) or a button designed for that game, and its colour is the game's own,
+  rope, paper, bolt, planet, leaf, bone, hud, domino, brick, book, crown, bar, kerb, film, carton, piece, bullet, coffin, buzzer, cell, gostone, rack, fan, heart, fish, hexes, photo, marble, candle, wheel, grid, path, clue, pads, synapse, cord, flame, cup, lamps, mahjong, seeds, dots, signpost) or a button designed for that game, and its colour is the game's own,
   not the old green. The kit does both by itself from the game's id; a new or edited game checks the result and
   sets cfg `"play_look"` / `"play_color"` when another suits its art better (`"own"` = the game draws it;
   `"play_dress": func(button)` = the game dresses all of them itself, Start and RESUME too). A

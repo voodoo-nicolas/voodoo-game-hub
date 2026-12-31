@@ -104,7 +104,10 @@ var plain := true
 ## The text size changed while paused: the question is laid out again on Continue.
 var relayout_item := false
 const SoundLib = preload("res://scripts/games/voodoo_iq/sound_lib.gd")
-const SOUND_OPTIONS_PATH := "res://scripts/common/sound_options.gd"
+## The hub's one Options menu (§7), and the shared shapes for the main button (§9.8a).
+const OptionsPage = preload("res://scripts/games/voodoo_iq/voodoo_iq_options.gd")
+var options: OptionsPage
+var text_size_was := 0   # when Options opened over the pause card
 ## Worked examples for the question types players found unclear (Existential).
 ## The second EXI set (2026-10-25) brings its example lines in voodoo_iq_more.json (wx_<gid>).
 const EXAMPLE_GIDS := ["syll", "syllquick", "fallacy", "wason", "necsuf", "assume", "contradict", "crt"]
@@ -116,6 +119,7 @@ var practice_log: Array = []
 var review_wrong_only := false
 var review_index := 0
 var review_scroll := 0
+const ACCENT2 := Color("#c79bff")  # the same purple, light enough for words
 const PINK := Color("#ff4f9a")
 ## Practice seconds not yet added to Prepper's total (saved every 15 s and when a test ends).
 var practice_pending := 0.0
@@ -187,6 +191,11 @@ func _build_ui() -> void:
 		info = load(GAME_INFO_PATH).new(Help)
 		add_child(info)
 		_drop_info_tab.call_deferred()
+	options = OptionsPage.new({"id": "voodoo_iq", "help": Help, "skull": false, "records": true, "no_rotate": true,   # turning reloads the game: a test would be lost
+		"play_look": "synapse", "play_color": ACCENT, "options_title": T.app_name(),
+		"options": _test_options, "display": _display_options, "social": _social_options})
+	add_child(options)
+	options.closed.connect(_on_options_closed)
 	# No floating SettingsDrawer (retired, STANDARDS §6): the test's own ⏸
 	# card has text size and sound, and Hub is only on the home page (N1).
 
@@ -216,11 +225,16 @@ func _button(text: String, cb: Callable, accent: Color = ACCENT, min_size := Vec
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	Items.style_button(b, accent)
 	if plain and accent == GOOD:
-		b.add_theme_stylebox_override("normal", Items.box_style(Color(GOOD, 0.24), GOOD, 3, 18))
+		_main_look(b)
 	elif plain:
 		_bare(b, FG if accent == FG2 else accent)
 	b.pressed.connect(cb)
 	return b
+
+## The one main action of a page: a lit nerve cell (owner 2026-12-31: no big green button; §9.8a).
+func _main_look(b: Button) -> void:
+	b.autowrap_mode = TextServer.AUTOWRAP_OFF   # long words get smaller letters instead
+	OptionsPage.dress_button(b, "synapse", ACCENT)
 
 ## Text only: it brightens under the pointer, and a line under it shows the keyboard / gamepad focus.
 func _bare(b: Button, col: Color) -> void:
@@ -348,8 +362,6 @@ func _on_screen_resized() -> void:
 	match screen_name:
 		"home":
 			_show_home()
-		"options":
-			_show_options()
 		"boards":
 			_show_boards()
 		"achievements":
@@ -537,7 +549,7 @@ func _show_home() -> void:
 			guest_line = tr("Practice stays free: as many tests as you like, with the answers and the reasons.")
 		side.add_child(_label(guest_line, 18, FG2, W))
 	side.add_child(_button(T.t("start").to_upper(), _start_from_setup, GOOD, Vector2(0, 84 if short else 104), 42))
-	side.add_child(_button(_options_summary() + "  ›", _show_options, FG2, Vector2(0, 56), 22))
+	side.add_child(_button(_options_summary() + "  ›", _show_test_options, FG2, Vector2(0, 56), 22))
 	var links := HBoxContainer.new()
 	links.add_theme_constant_override("separation", 10)
 	for l in [["🏆 " + T.t("records"), _show_boards, WARN], ["⚙ " + tr("Options"), _show_options, FG2]]:
@@ -630,93 +642,100 @@ func _counts_text() -> String:
 
 ## A tap in the options rebuilds the screen it is on.
 func _refresh_setup() -> void:
-	if screen_name == "options":
-		_show_options()
+	if options.is_open():
+		options.refill()
 	else:
 		_show_home()
 
 # ================================================================== TEST OPTIONS (mode, time, ranked, colours)
 
 func _show_options() -> void:
-	var keep_scroll := 0
-	if screen_name == "options":
-		var old_sc := _page_scroller()
-		if old_sc:
-			keep_scroll = old_sc.scroll_vertical
-	screen_name = "options"
-	running = false
-	_close_overlays()
-	var box := _new_page(true)
-	_restore_scroll(keep_scroll)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 10)
-	top.add_child(_button("🏠 " + T.t("home"), _show_home, FG2, Vector2(150, 60), 24))
-	var title := _neon_title(T.t("setup_title"), 34)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(title)
-	box.add_child(top)
-	var scope := str(setup.scope)
+	options.open(true)
+
+## The line under Start says what will run: a tap on it opens the test's own choices at once.
+func _show_test_options() -> void:
+	options.open(true, "game")
+
+func _on_options_closed() -> void:
+	if running:
+		var st := get_node_or_null("/root/Settings")
+		if st != null and "text_size" in st and int(st.text_size) != text_size_was:
+			relayout_item = true   # the question is laid out again on Continue
+			_fit_width()
+		_show_pause_card()
+	elif screen_name == "home" and overlay_layer.get_children().all(func(c): return c.is_queued_for_deletion()):
+		_show_home()
+
+# Colour-blind option: cube colours and creature colours change to a safe set.
+func _display_options(box: Control) -> void:
+	box.add_child(options.opt_switch(tr("Colour-blind friendly colours"), bool(setup.colorblind), _set_colorblind))
+
+func _social_options(box: Control) -> void:
+	if options.home.visible:
+		box.add_child(options.opt_button(tr("Profile"), _leave_options.bind(_show_profile_form)))
+
+func _leave_options(to: Callable) -> void:
+	options.close()
+	to.call_deferred()
+
+func _review_test_options() -> void:   # tools/box_steps.json
+	_show_test_options()
+
+func _review_info() -> void:
+	_show_info(_show_home)
+
+func _test_options(box: Control) -> void:
+	var wide := W - 60.0
 	var iq_mode: bool = setup.mode == "iq"
-	var sp := _panel(ACCENT)
 	var modes := HBoxContainer.new()
 	for m in [["iq", T.t("iqtest")], ["blitz", T.t("blitz")]]:
-		modes.add_child(_choice(m[1], _set_mode.bind(m[0]), setup.mode == m[0], GOOD, Vector2(0, 68), 28))
-	sp.add_child(modes)
-	sp.add_child(_label(T.t("iq_hint") if iq_mode else T.t("blitz_hint"), 20, FG2, W - 40))
-	box.add_child(_panel_of(sp))
-	var tp := _panel(ACCENT)
-	tp.add_child(_label(T.t("time_limit"), 21, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
+		modes.add_child(_choice(m[1], _set_mode.bind(m[0]), setup.mode == m[0], ACCENT2, Vector2(0, 68), 28))
+	box.add_child(modes)
+	box.add_child(_option_note(T.t("iq_hint") if iq_mode else T.t("blitz_hint"), wide))
+	box.add_child(options._opt_caption(T.t("time_limit")))
 	var durs := HBoxContainer.new()
 	var choices: Array = ([0] + T.data().get("IQ_DURS", [])) if iq_mode else T.data().get("BLITZ_DURS", [])
 	for dv in choices:
 		var dur := int(dv)
 		var on: bool = (setup.dur if iq_mode else setup.bdur) == dur
-		durs.add_child(_choice("∞" if dur == 0 else "%d min" % (dur if iq_mode else dur / 60), _set_dur.bind(dur), on, GOOD, Vector2(0, 60), 30 if dur == 0 else 23))
-	tp.add_child(durs)
+		durs.add_child(_choice("∞" if dur == 0 else "%d min" % (dur if iq_mode else dur / 60), _set_dur.bind(dur), on, ACCENT2, Vector2(0, 60), 30 if dur == 0 else 23))
+	box.add_child(durs)
 	if iq_mode and int(setup.dur) == 0:
-		tp.add_child(_label(tr("No time limit: answer as many questions as you like and tap Finish when you're done."), 19, FG2, W - 40, HORIZONTAL_ALIGNMENT_LEFT))
-	box.add_child(_panel_of(tp))
+		box.add_child(_option_note(tr("No time limit: answer as many questions as you like and tap Finish when you're done."), wide))
 	# Ranked or practice: two big words, the chosen one lit (players missed the old small switch).
-	var rp := _panel(ACCENT)
-	rp.add_child(_label(tr("Does this test count?"), 21, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
+	box.add_child(options._opt_caption(tr("Does this test count?")))
 	var rrow := HBoxContainer.new()
 	for opt in [[true, "🏆 " + _counts_text(), WARN], [false, "🎯 " + T.t("practice"), Color("#29e6ff")]]:
 		rrow.add_child(_choice(str(opt[1]), _set_ranked.bind(opt[0]), bool(setup.ranked) == opt[0], opt[2], Vector2(0, 66), 27))
-	rp.add_child(rrow)
+	box.add_child(rrow)
 	# not the prototype's ranked_iq_note: ranked IQ has no daily limit any more (user, 2026-10-03)
 	var note: String = tr("Scored: no answers on the way, your whole result at the end. Sign in to count for the leaderboard.") if (setup.ranked and not api.is_signed_in()) else ((tr("Counts for the leaderboard. Your last 3 ranked tests in each section count, so one lucky run can't carry you.") if iq_mode else T.t("ranked_blitz_note")) if setup.ranked else T.t("practice_note"))
-	rp.add_child(_label(note, 19, FG2, W - 40, HORIZONTAL_ALIGNMENT_LEFT))
-	box.add_child(_panel_of(rp))
+	box.add_child(_option_note(note, wide))
 	# what the player can do right now: set by the device check, and theirs to change
-	if scope == "ALL":
+	if str(setup.scope) == "ALL":
 		var gone := _left_out()
-		var cp := _panel(ACCENT)
-		cp.add_child(_label(tr("Right now"), 21, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
-		cp.add_child(_switch("🔊 " + tr("I can listen (Musical)"), not ("MUS" in gone), _toggle_cant.bind("MUS")))
-		cp.add_child(_switch("👆 " + tr("I can use a touchscreen (Bodily)"), not ("KIN" in gone), _toggle_cant.bind("KIN")))
-		cp.add_child(_label(tr("A section you turn off is left out of the test and doesn't change your score."), 18, FG2, W - 40, HORIZONTAL_ALIGNMENT_LEFT))
-		box.add_child(_panel_of(cp))
-	# Colour-blind option: cube colours and creature colours change to a safe set.
-	box.add_child(_switch("🎨 " + tr("Colour-blind friendly colours"), bool(setup.colorblind), _set_colorblind.bind(not bool(setup.colorblind))))
-	if scope in ["LIN", "EXI", "ALL"]:
-		box.add_child(_label(T.t("lang_note", {"l": "Español" if T.lang() == "es" else "English"}), 18, FG2, W - 40))
-	var more := HBoxContainer.new()
-	for l in [["👤 " + tr("Profile"), _show_profile_form], [str(T.info("button")), _show_info.bind(_show_options)]]:
-		var b := _button(l[0], l[1], ACCENT, Vector2(0, 64), 22)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		more.add_child(b)
-	box.add_child(more)
+		box.add_child(options._opt_caption(tr("Right now")))
+		box.add_child(options.opt_switch(tr("I can listen (Musical)"), not ("MUS" in gone), _toggle_cant.bind("MUS").unbind(1)))
+		box.add_child(options.opt_switch(tr("I can use a touchscreen (Bodily)"), not ("KIN" in gone), _toggle_cant.bind("KIN").unbind(1)))
+		box.add_child(_option_note(tr("A section you turn off is left out of the test and doesn't change your score."), wide))
+	if str(setup.scope) in ["LIN", "EXI", "ALL"]:
+		box.add_child(_option_note(T.t("lang_note", {"l": "Español" if T.lang() == "es" else "English"}), wide))
+	box.add_child(options.opt_button(str(T.info("button")), _leave_options.bind(_show_info.bind(_show_home))))
 	var solo = Tier.solo()
 	if solo != null and solo.instance() != null:   # the standalone app has no hub Options: the account lives here
-		var acc := _panel()
-		acc.add_child(_label(tr("Account"), 21, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
-		solo.instance().build_account(acc, {
+		box.add_child(options._opt_caption(tr("Account")))
+		solo.instance().build_account(box, {
 			"bare": func(b: Button) -> void: b.add_theme_color_override("font_color", ACCENT),
 			"text": func(l: Label) -> void: l.add_theme_color_override("font_color", FG)})
 		if api.is_guest():   # the free test's answers are on our server under a nameless guest
-			acc.add_child(_link(tr("Delete my test data"), _ask_forget_guest, ACCENT, 24))
-		box.add_child(_panel_of(acc))
-	box.add_child(_button("▶ " + T.t("start"), _start_from_setup, GOOD, Vector2(0, 80), 28))
+			box.add_child(_link(tr("Delete my test data"), _leave_options.bind(_ask_forget_guest), ACCENT, 24))
+
+func _option_note(text: String, wide: float) -> Control:
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_left", 14)
+	m.add_theme_constant_override("margin_bottom", 10)
+	m.add_child(_label(text, 19, FG2, wide - 28.0, HORIZONTAL_ALIGNMENT_LEFT))
+	return m
 
 ## A guest's answers and results, erased from the server and this phone (Play's Data safety: a way to
 ## have the data deleted without an account).
@@ -737,7 +756,7 @@ func _on_guest_forgotten(ok: bool, _code: int, data: Dictionary) -> void:
 		return
 	api.forget_guest()
 	_toast(tr("Your test data was deleted."))
-	_show_options()
+	_show_home()
 
 func _toggle_cant(sec: String) -> void:
 	cant[sec] = not (sec in _left_out())
@@ -1089,7 +1108,9 @@ func _show_unlock(why: String) -> void:
 		return
 	var pitch := tr("The full version:\n• scored tests as often as you like\n• your place on the leaderboard and a verified score\n• a test for each of the nine sections\n• the Speed Round")
 	node.build_unlock(box, {"pitch": pitch,
-		"main": func(b: Button) -> void: Items.style_button(b, GOOD),
+		"main": func(b: Button) -> void:
+			Items.style_button(b, ACCENT)
+			_main_look(b),
 		"bare": func(b: Button) -> void: b.add_theme_color_override("font_color", ACCENT),
 		"text": func(l: Label) -> void: l.add_theme_color_override("font_color", FG),
 		"on_unlocked": _close_overlays})
@@ -1530,44 +1551,11 @@ func _show_pause_card() -> void:
 		box.add_child(_button("❓ " + tr("How to Play"), info.open, FG2, Vector2(0, 64), 25))
 	box.add_child(_button(tr("Finish") if endless else T.t("quit"), _quit_from_pause, Color("#ff4f9a"), Vector2(0, 64), 25))
 
-## Text size and sound, one step below the pause card.
+## The same Options page as from Home, without the choices of the next test, one step below the pause card.
 func _show_pause_options() -> void:
-	_close_overlays()
-	var box := _overlay()
-	box.add_child(_label("⚙ " + tr("Options"), 36, Color.WHITE))
-	var settings = get_node_or_null("/root/Settings")
-	if settings and "TEXT_SCALES" in settings and settings.has_method("set_text_size"):
-		box.add_child(_label(tr("Text size"), 22, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		var names: Array = settings.TEXT_SIZE_NAMES if "TEXT_SIZE_NAMES" in settings else ["Normal", "Large", "Extra large"]
-		for i in names.size():
-			var on: bool = int(settings.text_size) == i
-			row.add_child(_choice(tr(str(names[i])), _set_text_size.bind(i), on, GOOD, Vector2(0, 60), 21))
-		box.add_child(row)
-	if settings and ResourceLoader.exists(SOUND_OPTIONS_PATH):
-		box.add_child(_label("🔊 " + tr("Sound"), 22, FG2, 0, HORIZONTAL_ALIGNMENT_LEFT))
-		var opts: Control = load(SOUND_OPTIONS_PATH).new(settings.DARK if "DARK" in settings else settings.palette(), true)
-		box.add_child(opts)
-		_bare_toggles(opts)
-	box.add_child(_button("‹ " + tr("Back"), _show_pause_card, FG2, Vector2(0, 64), 25))
-
-## The shared sound panel draws On / Off in filled boxes, again at every press: show them as text.
-func _bare_toggles(opts: Control) -> void:
-	for b in opts.find_children("*", "Button", true, false):
-		if b.has_meta("on"):
-			if not b.pressed.is_connected(_bare_toggles.bind(opts)):
-				b.pressed.connect(_bare_toggles.bind(opts))
-			_bare(b, GOOD if b.get_meta("on") else FG2)
-
-func _set_text_size(i: int) -> void:
-	var settings = get_node_or_null("/root/Settings")
-	if settings == null:
-		return
-	settings.set_text_size(i)
-	relayout_item = true
-	# the screen is re-scaled first; then lay the card out at the new width
-	call_deferred("_show_pause_options")
+	var st := get_node_or_null("/root/Settings")
+	text_size_was = int(st.text_size) if st != null and "text_size" in st else 0
+	options.open(false)
 
 func _resume_test() -> void:
 	_close_overlays()
@@ -1841,6 +1829,8 @@ func _on_share_card(img: Image) -> void:
 		_toast(tr("Couldn't share the picture on this phone."))
 
 func _go_back() -> void:
+	if options.is_open():   # it closes itself
+		return
 	if waiting or (info and info.overlay != null and info.overlay.visible):
 		return
 	var card := false

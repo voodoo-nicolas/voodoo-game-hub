@@ -355,6 +355,18 @@ static func mast(k: String, c: Color, eye: Color) -> Dictionary:
 			m.paint(DARK, 1.0).box(Vector3(0, 0.28, -0.74), Vector3(0.06, 0.06, 1.40))
 		m.at = Transform3D.IDENTITY
 		m.paint(Color("63e8ff") if eye.g < 0.9 else eye, 2.0).tube(Vector3(0, 0.62, 0), 0.24, 0.10, 0.34, 1, 12)
+	elif k == "coil":                                    # rings of copper under a ball that hums
+		for i in 5:
+			m.paint(Color("c87a3a"), 1.0).tube(Vector3(0, -0.62 + i * 0.25, 0), 0.50 - i * 0.055, 0.50 - i * 0.055, 0.13, 1, 16)
+		m.paint(JOINT, 1.0).tube(Vector3(0, -0.05, 0), 0.20, 0.16, 1.5, 1, 10)
+		var hot := Color("58b8ff") if eye.g < 0.9 else eye
+		for i in 4:                                      # a round cap
+			m.paint(hot, 2.0).tube(Vector3(0, 0.72 + i * 0.13, 0), [0.30, 0.46, 0.46, 0.30][i], [0.46, 0.50, 0.30, 0.06][i], 0.13, 1, 14)
+		for i in 3:
+			m.at = Transform3D(Basis(Vector3.UP, i * TAU / 3.0), Vector3(0, 0.30, 0))
+			m.paint(GUN, 1.0).plate(Vector3(0, 0.10, -0.66), Vector3(0.07, 0.80, 0.07), 0.02, Vector2(0.6, 0.6), Vector2(0, 0.10))
+			m.paint(hot, 2.0).box(Vector3(0, 0.54, -0.56), Vector3(0.10, 0.10, 0.10))
+		m.at = Transform3D.IDENTITY
 	else:
 		m.paint(DARK, 1.0).tube(Vector3(0, 0.0, 0), 0.24, 0.24, 0.34, 1, 10)
 		for s in [-1, 1]:                                # two dishes, back to back
@@ -374,6 +386,156 @@ static func mast(k: String, c: Color, eye: Color) -> Dictionary:
 	m.at = Transform3D.IDENTITY
 	m.paint(DARK, 1.0).plate(Vector3(0, -1.10, -0.30), Vector3(0.62, 0.18, 1.0), 0.06, Vector2(0.7, 0.7))
 	o.leg = m.mesh()
+	return o
+
+# ---------------------------------------------------------------- pack 6
+
+## A tick the size of a dog: a round shell, six legs in two sets that swing against each other.
+static func mite(c: Color, eye: Color) -> Dictionary:
+	var o := {}
+	var m := mk()
+	m.paint(c, 0.0, 0.7).plate(Vector3(0, 0.16, 0.14), Vector3(0.94, 0.46, 1.10), 0.18, Vector2(0.60, 0.62))
+	m.paint(c.darkened(0.35), 0.0, 0.9).plate(Vector3(0, -0.12, 0.10), Vector3(0.74, 0.20, 0.96), 0.06)
+	m.paint(DARK, 1.0).box(Vector3(0, 0.40, 0.16), Vector3(0.05, 0.03, 0.70))
+	m.paint(c.darkened(0.15), 0.0, 0.6).plate(Vector3(0, 0.02, -0.56), Vector3(0.46, 0.30, 0.34), 0.08, Vector2(0.7, 0.8))
+	for s in [-1, 1]:
+		m.paint(eye, 2.0).box(Vector3(s * 0.13, 0.06, -0.74), Vector3(0.10, 0.08, 0.04))
+		m.paint(Color("a8b0b4"), 1.0).plate(Vector3(s * 0.15, -0.12, -0.84), Vector3(0.06, 0.07, 0.36), 0.015, Vector2(0.7, 1.0))
+	o.torso = m.mesh()
+	for q in 2:
+		m = mk()
+		for i in 3:
+			var s := 1.0 if (i + q) % 2 == 0 else -1.0
+			m.at = Transform3D(Basis(Vector3.UP, (0.0 if s > 0 else PI) - (i - 1) * 0.62 * s), Vector3(0, 0, (i - 1) * 0.30 + 0.08))
+			m.paint(c.darkened(0.25), 0.0, 0.9).plate(Vector3(0.62, 0.16, 0), Vector3(0.52, 0.10, 0.12), 0.03)
+			m.at = m.at * Transform3D(Basis(Vector3.BACK, 0.30), Vector3(0.90, 0.14, 0))
+			m.paint(DARK, 1.0).plate(Vector3(0, -0.36, 0), Vector3(0.07, 0.80, 0.08), 0.02, Vector2(2.0, 1.6))
+		m.at = Transform3D.IDENTITY
+		o["feet" if q == 0 else "feet2"] = m.mesh()
+	return o
+
+## A grasshopper: a long body, two great legs folded over its back.
+static func hopper(c: Color, eye: Color) -> Dictionary:
+	var o := {}
+	var m := mk()
+	m.paint(c, 0.0, 0.6).plate(Vector3(0, 0.05, -0.30), Vector3(1.00, 0.76, 1.30), 0.18, Vector2(0.72, 0.76))
+	m.paint(c.darkened(0.14), 0.0, 0.7).plate(Vector3(0, 0.0, 0.70), Vector3(0.78, 0.58, 1.20), 0.14, Vector2(0.72, 0.8))
+	m.paint(c.darkened(0.25), 0.0, 0.8).plate(Vector3(0, 0.02, 1.48), Vector3(0.48, 0.38, 0.66), 0.10, Vector2(0.6, 0.6))
+	for s in [-1, 1]:                                    # wing cases, front legs
+		m.at = Transform3D(Basis.from_euler(Vector3(0.10, s * 0.07, s * 0.35)), Vector3(s * 0.28, 0.44, 0.52))
+		m.paint(c.lightened(0.10), 0.0, 0.5).plate(Vector3.ZERO, Vector3(0.44, 0.07, 1.70), 0.03, Vector2(0.9, 1.0))
+		m.at = Transform3D(Basis.from_euler(Vector3(0.35, 0, s * 0.38)), Vector3(s * 0.46, -0.20, -0.72))
+		m.paint(DARK, 1.0).plate(Vector3(0, -0.36, 0), Vector3(0.16, 0.80, 0.20), 0.04)
+		m.at = Transform3D(Basis.from_euler(Vector3(-0.25, 0, -s * 0.10)), Vector3(s * 0.72, -0.84, -0.92))
+		m.paint(c.darkened(0.3), 0.0, 0.9).plate(Vector3(0, -0.32, 0), Vector3(0.09, 0.74, 0.12), 0.02, Vector2(1.8, 1.6))
+		m.at = Transform3D.IDENTITY
+		m.paint(AMBER, 2.0).box(Vector3(s * 0.36, 0.02, 1.02), Vector3(0.08, 0.10, 0.40))
+		m.paint(JOINT, 1.0).tube(Vector3(s * 0.56, 0.0, 0.50), 0.24, 0.24, 0.26, 0, 12)
+	o.torso = m.mesh()
+	m = mk()
+	m.paint(c.darkened(0.10), 0.0, 0.5).plate(Vector3(0, -0.02, 0.0), Vector3(0.60, 0.66, 0.50), 0.12, Vector2(0.86, 0.7), Vector2(0, -0.08))
+	for s in [-1, 1]:
+		m.paint(eye, 2.0).plate(Vector3(s * 0.27, 0.16, -0.16), Vector3(0.16, 0.26, 0.24), 0.06)
+		m.paint(DARK, 1.0).plate(Vector3(s * 0.12, -0.38, -0.14), Vector3(0.09, 0.26, 0.12), 0.02, Vector2(1.5, 1.2))
+		m.at = Transform3D(Basis.from_euler(Vector3(-0.9, 0, -s * 0.30)), Vector3(s * 0.15, 0.30, -0.12))
+		m.paint(DARK, 1.0).tube(Vector3(0, 0.50, 0), 0.02, 0.008, 1.0, 1, 5)
+		m.at = Transform3D.IDENTITY
+	o.head = m.mesh()
+	m = mk()                                             # thigh: from the hip up and back
+	m.paint(JOINT, 1.0).tube(Vector3.ZERO, 0.20, 0.20, 0.30, 0, 10)
+	m.at = Transform3D(Basis(Vector3.RIGHT, 0.58), Vector3.ZERO)
+	m.paint(c.lightened(0.04), 0.0, 0.6).plate(Vector3(0, 0.68, 0), Vector3(0.30, 1.36, 0.50), 0.09, Vector2(0.8, 0.45))
+	m.paint(Color("d99a12"), 3.0).box(Vector3(0, 0.36, 0), Vector3(0.32, 0.16, 0.46))
+	m.paint(Color("8d9296"), 1.0).tube(Vector3(0, 0.62, 0.30), 0.045, 0.045, 0.9, 1, 6)
+	m.at = Transform3D.IDENTITY
+	o.thigh = m.mesh()
+	m = mk()                                             # shin: from the knee down to the ground, a little forward
+	m.paint(JOINT, 1.0).tube(Vector3.ZERO, 0.17, 0.17, 0.32, 0, 10)
+	m.at = Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3.ZERO)
+	m.paint(c.darkened(0.15), 0.0, 0.8).plate(Vector3(0, -1.32, 0), Vector3(0.15, 2.60, 0.20), 0.04, Vector2(1.5, 1.6))
+	for i in 5:
+		m.paint(DARK, 1.0).plate(Vector3(0, -0.60 - i * 0.34, 0.14), Vector3(0.06, 0.08, 0.20), 0.02, Vector2(1.0, 0.4))
+	m.at = Transform3D.IDENTITY
+	m.paint(DARK, 1.0).plate(Vector3(0, -2.66, -0.58), Vector3(0.34, 0.16, 0.74), 0.05, Vector2(0.7, 0.7))
+	o.shin = m.mesh()
+	return o
+
+## A worm of steel rings with four jaws and a drill in its throat. mound = the street it lifts on its way.
+static func worm(c: Color, eye: Color) -> Dictionary:
+	var o := {}
+	var m := mk()
+	m.paint(JOINT, 1.0).tube(Vector3(0, 0.42, 0), 0.66, 0.62, 0.90, 1, 14)
+	m.paint(c, 0.0, 0.8).tube(Vector3(0, 0.36, 0), 0.94, 0.80, 0.50, 1, 14)
+	m.paint(c.lightened(0.08), 0.0, 0.6).tube(Vector3(0, 0.66, 0), 0.80, 0.72, 0.10, 1, 14)
+	for i in 7:
+		m.at = Transform3D(Basis(Vector3.UP, i * TAU / 7.0), Vector3(0, 0.40, 0))
+		m.paint(DARK, 1.0).plate(Vector3(0, 0, -0.95), Vector3(0.24, 0.34, 0.24), 0.05, Vector2(0.5, 0.3), Vector2(0, 0.06))
+	m.at = Transform3D.IDENTITY
+	o.ring = m.mesh()
+	m = mk()                                             # it looks along +y, the head joint turns that forward
+	m.paint(c.darkened(0.1), 0.0, 0.7).tube(Vector3(0, 0.20, 0), 0.78, 0.84, 0.60, 1, 14)
+	m.paint(JOINT, 1.0).tube(Vector3(0, 0.52, 0), 0.70, 0.70, 0.06, 1, 14)
+	m.paint(Color("ff7a1c") if eye.g < 0.9 else eye, 2.0).tube(Vector3(0, 0.56, 0), 0.50, 0.40, 0.06, 1, 14)
+	m.paint(Color("8d9296"), 1.0).tube(Vector3(0, 0.74, 0), 0.26, 0.03, 0.46, 1, 8)
+	for i in 6:
+		m.at = Transform3D(Basis(Vector3.UP, i * TAU / 6.0), Vector3.ZERO)
+		m.paint(eye, 2.0).box(Vector3(0, 0.28, -0.83), Vector3(0.20, 0.09, 0.06))
+	m.at = Transform3D.IDENTITY
+	o.head = m.mesh()
+	m = mk()                                             # a jaw, hinged at the rim
+	m.at = Transform3D(Basis.IDENTITY, Vector3(0, 0.46, -0.66))
+	m.paint(c.lightened(0.05), 0.0, 0.7).plate(Vector3(0, 0.40, 0), Vector3(0.74, 0.86, 0.22), 0.07, Vector2(0.36, 0.8), Vector2(0, 0.20))
+	for s in [-1, 0, 1]:
+		m.paint(Color("c8ccc8"), 1.0).plate(Vector3(s * 0.16, 0.56 - absf(s) * 0.22, 0.24), Vector3(0.08, 0.10, 0.24), 0.02, Vector2(0.6, 0.6))
+	m.at = Transform3D.IDENTITY
+	o.jaw = m.mesh()
+	m = mk()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 9
+	for i in 9:
+		var a := i * TAU / 9.0
+		var far := 0.0 if i == 0 else dice.randf_range(0.7, 1.35)
+		m.paint(Color("4e4034").lightened(dice.randf() * 0.12), 4.0, 1.0).rock(Vector3(cos(a) * far, 0.0, sin(a) * far), Vector3(0.75, 0.62 - far * 0.22, 0.75), dice)
+	o.mound = m.mesh()
+	return o
+
+## A burnt-out car that is none: four legs under the floor, eyes under the hood.
+static func wreck(c: Color, eye: Color) -> Dictionary:
+	var o := {}
+	var m := mk()
+	var glass := Color("12181c")
+	m.paint(c, 0.0, 1.0).plate(Vector3(0, 0.72, 0.45), Vector3(1.92, 0.60, 3.40), 0.14, Vector2(0.94, 0.985))
+	m.paint(c.darkened(0.25), 0.0, 0.8).plate(Vector3(0, 0.42, 0), Vector3(1.96, 0.24, 4.30), 0.05)
+	m.paint(JOINT, 1.0).box(Vector3(0, 0.66, -1.50), Vector3(1.60, 0.34, 1.10))
+	m.paint(glass, 1.0).plate(Vector3(0, 1.27, 0.35), Vector3(1.64, 0.56, 2.1), 0.08, Vector2(0.80, 0.72))
+	m.paint(c, 0.0, 1.0).plate(Vector3(0, 1.57, 0.35), Vector3(1.32, 0.09, 1.50), 0.03)
+	for s in [-1, 1]:
+		m.paint(c.darkened(0.1), 0.0, 1.0).plate(Vector3(s * 0.86, 0.74, -1.52), Vector3(0.24, 0.52, 1.20), 0.06)
+		m.paint(Color("7a1c14"), 1.0).box(Vector3(s * 0.70, 0.80, 2.17), Vector3(0.30, 0.15, 0.05))
+		for z in [-1.34, 1.34]:
+			m.paint(Color("0a0a0a"), 1.0).box(Vector3(s * 0.86, 0.58, z), Vector3(0.40, 0.34, 0.92))
+			m.paint(Color("15130f"), 1.0).tube(Vector3(s * 0.88, 0.36, z), 0.36, 0.36, 0.26, 0, 10)
+	for i in 4:                                          # teeth where the grille was
+		m.paint(Color("a8a498"), 1.0).plate(Vector3((i - 1.5) * 0.36, 0.72, -2.08), Vector3(0.16, 0.34, 0.12), 0.02, Vector2(0.2, 0.6))
+	o.torso = m.mesh()
+	m = mk()                                             # the hood, hinged at the back
+	m.paint(c.lightened(0.03), 0.0, 1.0).plate(Vector3(0, 0.02, -0.62), Vector3(1.74, 0.14, 1.32), 0.05, Vector2(0.95, 0.95))
+	for i in 4:
+		m.paint(Color("a8a498"), 1.0).plate(Vector3((i - 1.5) * 0.36 + 0.1, -0.13, -1.20), Vector3(0.14, 0.24, 0.10), 0.02, Vector2(1.0, 1.0))
+	o.hood = m.mesh()
+	m = mk()
+	m.paint(DARK, 1.0).plate(Vector3(0, 0, 0.10), Vector3(0.80, 0.34, 0.50), 0.08)
+	for i in 3:
+		m.paint(eye, 2.0).tube(Vector3((i - 1) * 0.26, 0.03, -0.18), 0.11, 0.09, 0.08, 2, 10)
+	o.head = m.mesh()
+	m = mk()
+	m.paint(JOINT, 1.0).tube(Vector3.ZERO, 0.19, 0.19, 0.30, 2, 8)
+	m.paint(DARK.lightened(0.08), 1.0).plate(Vector3(0.46, 0, 0), Vector3(0.94, 0.26, 0.30), 0.06)
+	o.thigh = m.mesh()
+	m = mk()
+	m.paint(DARK, 1.0).tube(Vector3.ZERO, 0.15, 0.15, 0.32, 2, 8)
+	m.paint(c.darkened(0.35), 0.0, 1.0).plate(Vector3(0, -0.66, 0), Vector3(0.12, 1.44, 0.16), 0.03, Vector2(2.4, 2.0))
+	o.shin = m.mesh()
 	return o
 
 ## The truck you walk beside: six wheels, a load of seed crates, blue lights so that nobody takes it for a target.

@@ -470,6 +470,10 @@
    "guess_person": 10
   }
  },
+ "options_general": {
+  "what": "Options: the General section (language, sign in, account, legal pages) and the song title pop-up off / top / bottom (home_kit.gd _opt_general, STANDARDS 7.1a, 2026-12-31). The 51 games of the UX sweep before Dots and Boxes have the menu without it.",
+  "since": {}
+ },
  "options_menu": {
   "what": "One folding Options menu: Display / Text & buttons / Audio + Song / Controls / Profile / the game's own (home_kit.gd _show_options, STANDARDS 7.1a, 2026-12-31)",
   "since": {
