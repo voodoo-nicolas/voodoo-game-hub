@@ -1263,7 +1263,9 @@ class MenuLanding extends Control:
 					col = Color(0.08, 0.08, 0.12)
 					b.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.5))
 			elif e.kind == "resume" and not style in ["slabs", "holo", "ransom", "tavern", "stagger"]:
-				col = kit.GO if not on else kit.GO.lightened(0.3)
+				col = kit.play_colour() if not on else kit.play_colour().lightened(0.3)
+			if style == "tavern" and e.kind == "hub":   # it hangs on the dark planks, off the parchment: brown ink was unreadable
+				col = Color("f0ddb4")
 			b.add_theme_stylebox_override("normal", normal)
 			if style != "slabs" and not bare:
 				b.add_theme_stylebox_override("hover", normal)
@@ -1276,6 +1278,15 @@ class MenuLanding extends Control:
 				b.add_theme_color_override(c, col)
 			b.add_theme_color_override("font_pressed_color", col.lightened(0.3))
 			b.add_theme_color_override("font_hover_pressed_color", col.lightened(0.3))
+		# §9.8 (2026-12-29): the dominant way in wears the game's PLAY look, not one more tile.
+		var lead := _leads()
+		# 2026-12-31: the line-of-text styles (ghost, monument, cinema, rail, ring, brass...) too, once the game names its look.
+		var boxy := style in ["bento", "marquee", "stickers", "slabs", "split", "ransom", "holo", "stagger"]
+		if not lead.is_empty() and kit.has_method("dress_play") and (boxy or kit.cfg.has("play_look") or kit.cfg.has("play_dress")):
+			var le: Dictionary = entries[lead[0]]
+			if le.has("row_frame") and not boxy:
+				(le.row_frame as CanvasItem).visible = false
+			kit.dress_play(le.btn)
 
 	## S6: a chunky stone slab: bevel (light top, dark bottom), dark outline.
 	func _slab(c: Color, down: bool) -> StyleBoxFlat:
@@ -1423,8 +1434,46 @@ class MenuLanding extends Control:
 		if kit.cfg.has("art_title") and not style in ["marquee", "brass"]:
 			title.visible = not bool(kit.cfg.get("hide_title", false)) and painted_title_band().x < 0.0
 		call("_lay_" + style, W, H, wide)
+		_grow_lead(W, H, wide)
 		_paint()
 		back.queue_redraw()
+
+	## The styles whose way in was one more line of text: with a PLAY look (cfg "play_look", §9.8a) it is a
+	## real button, taller and wider than the lines; the lines under it move down as far as there is room.
+	func _grow_lead(W: float, H: float, wide: bool) -> void:
+		if style in BOX_STYLES or not (kit.cfg.has("play_look") or kit.cfg.has("play_dress")):
+			return
+		var lead := _leads()
+		if lead.is_empty() or entries[lead[0]].icon:
+			return
+		var b: Button = entries[lead[0]].btn
+		var r := Rect2(b.position, b.size)
+		var below: Array = []
+		var last := r.end.y
+		var floor_y := H - 22.0
+		for e in entries:
+			var o: Button = e.btn
+			if not e.shown or o == b or o.position.y < r.position.y + 4.0:
+				continue
+			if e.icon:
+				floor_y = minf(floor_y, o.position.y - 24.0)
+			elif absf(o.position.x - r.position.x) < r.size.x:
+				below.append(o)
+				last = maxf(last, o.position.y + o.size.y)
+		var room := maxf(0.0, floor_y - last)
+		var d := minf(maxf(0.0, clampf(minf(W, H) * 0.16, 84.0, 124.0) - r.size.y), room)
+		for o in below:
+			_put(o, Rect2(o.position + Vector2(0, d + minf(8.0, room - d)), o.size))
+		if style == "diamond" and below.is_empty():
+			back.deco_rect = Rect2()
+		r.size.y += d
+		var w := maxf(r.size.x, minf(W * (0.4 if wide else 0.7), r.size.y * 4.4))
+		if absf(r.get_center().x - W * 0.5) < 20.0 or b.alignment == HORIZONTAL_ALIGNMENT_CENTER:
+			r.position.x = maxf(16.0, r.position.x - (w - r.size.x) * 0.5)
+		r.size.x = minf(w, W - 16.0 - r.position.x)
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.add_theme_font_size_override("font_size", int(r.size.y * 0.36))
+		_put(b, r)
 
 	func _place_title(r: Rect2) -> float:
 		title.position = r.position
@@ -1718,7 +1767,7 @@ class MenuLanding extends Control:
 				break
 			var e: Dictionary = mains[i]
 			var w := base_w * (1.0 - 0.07 * float(mini(i, 4)))
-			e["slab"] = kit.GO.darkened(0.25) if e.kind == "resume" else (palette[i % palette.size()] as Color).darkened(0.35)
+			e["slab"] = kit.play_colour().darkened(0.25) if e.kind == "resume" else (palette[i % palette.size()] as Color).darkened(0.35)
 			var b: Button = e.btn
 			b.add_theme_font_size_override("font_size", fs)
 			_put(b, Rect2((W - w) * 0.5, y, w, sh))
@@ -1779,10 +1828,10 @@ class MenuLanding extends Control:
 			_put_logo(Rect2(W * 0.18, bar + 10.0, W * 0.64, maxf(0.0, ty - bar - 20.0)))
 
 
-	## The colour of item i: the title palette, Resume always green.
+	## The colour of item i: the title palette, Resume in the PLAY colour.
 	func _tint(e: Dictionary, i: int) -> Color:
 		var pal: Array = kit.cfg.get("title_colors", [hi])
-		var c: Color = kit.GO.darkened(0.2) if e.kind == "resume" else pal[i % pal.size()]
+		var c: Color = kit.play_colour().darkened(0.2) if e.kind == "resume" else pal[i % pal.size()]
 		e["tint"] = c
 		return c
 

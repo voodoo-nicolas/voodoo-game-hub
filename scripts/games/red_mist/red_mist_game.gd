@@ -46,6 +46,11 @@ const PROGRESS_PATH := "user://red_mist_progress.json"
 const PREFS_PATH := "user://red_mist_prefs.json"
 const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"  # [Dec-2026 audit] STANDARDS §18; APK-side, load() guarded
 
+const NoiseCover = preload("res://scripts/games/red_mist/red_mist_noise.gd")
+const LOOK_SIDE := 350.0      # how far past the old picture's sides the view may turn
+const LOOK_UP := 60.0         # picture y: up into the sky
+const LOOK_DOWN := 1100.0     # picture y: down to the foot of the hide
+const FEED_S := 4.5           # seconds a kill card stays at the side
 const ZOOM_MIN := 1.0
 const ZOOM_SCOPE := 1.6       # at or above this the view is through the scope
 const TAP_PX := 16.0
@@ -160,6 +165,9 @@ var clean_score := 0                # the score when it was called in: the one t
 var help_btn: Button
 var again_btn: Button
 var floating: Array = []            # {"text", "p" (world), "t"}
+var feed: Array = []                # the cards at the side: {"head", "detail", "pts", "extra", "col", "t"}
+var noise: Node = null              # the sounds that cover a shot (red_mist_noise.gd)
+var _thunder_was := false
 
 # Input
 var fingers: Dictionary = {}        # touch index -> position
@@ -834,8 +842,9 @@ func _tick_always(delta: float) -> void:
 			flash_t = randf_range(4.0, 10.0) if randf() > 0.3 else 0.22      # often it strikes twice
 			bolt = Vector2(randf_range(150.0, 2250.0), randf()) if randf() < 0.75 else Vector2.ZERO
 			view.bolt(bolt)
-			if playing and not get_tree().paused:
-				SoundLib.play(self, "scifi/low_frequency_explosion", -16.0, "game", 0.5)
+			#   if playing and not get_tree().paused:
+			#   	SoundLib.play(self, "scifi/low_frequency_explosion", -16.0, "game", 0.5)
+			# (2026-12-30) only the thunder that covers a shot is heard: _noise_sounds()
 		flash = maxf(0.0, flash - delta * 3.0)
 	if home and home.is_home_visible():
 		# The Landing: a slow pan across the valley at the naked eye.
@@ -867,6 +876,8 @@ func _tick_always(delta: float) -> void:
 	elif cover.visible:
 		cover.modulate.a = move_toward(cover.modulate.a, 0.0, delta * 3.0)
 		cover.visible = cover.modulate.a > 0.0
+	if noise and (not playing or briefing or coaching or get_tree().paused or (home and home.is_home_visible())):
+		noise.hush()
 	# Behind the Landing's picture nobody sees the world: it rests.
 	var seen: bool = _load_step < 3 and view.engine != null and not (home and home.is_home_visible() and _landing_art() != null)
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if seen else SubViewport.UPDATE_DISABLED
@@ -902,6 +913,7 @@ func _process(delta: float) -> void:
 	_handle_events()
 	view.sync(delta)
 	_body_sounds()
+	_noise_sounds()
 	_pad_aim(delta)
 	zoom = lerpf(zoom, zoom_target, minf(1.0, delta * 12.0))
 	recoil = move_toward(recoil, 0.0, delta * 9.0)
@@ -1045,9 +1057,10 @@ func _aim_world() -> Vector2:
 func _apply_camera() -> void:
 	var s := size if size.x > 0.0 else Vector2(1280, 720)
 	var sc := _scale()
-	var half := s / (2.0 * sc)
-	cam.x = clampf(cam.x, minf(half.x, E.W * 0.5), maxf(E.W - half.x, E.W * 0.5))
-	cam.y = clampf(cam.y, minf(half.y, E.H * 0.5), maxf(E.H - half.y, E.H * 0.5))
+	# Owner 2026-12-30: "you can barely turn the camera". It was held so the screen never left the old flat picture; the 3D
+	# world goes on well past it, so now the middle of the view may go anywhere in it, zoomed or not.
+	cam.x = clampf(cam.x, -LOOK_SIDE, E.W + LOOK_SIDE)
+	cam.y = clampf(cam.y, LOOK_UP, LOOK_DOWN)
 	if not bcam.is_empty():
 		world.scale = Vector2.ONE       # what is still written in the air stands in the middle of the picture
 		world.position = Vector2.ZERO
@@ -1074,32 +1087,39 @@ func _handle_events() -> void:
 				if not ev.get("civ", false):
 					hit_t = 1.0
 					hit_head = bool(ev.head)
-					_float_text(("+%d" % int(ev.points)) + ("  " + tr("HEADSHOT") if ev.head else ""), p + Vector2(0, -1.2 * u))
+					# one card at the side, never two texts on top of each other (owner 2026-12-30)
+					var bonus := 0
+					if tagged.has(int(ev.id)):
+						bonus = int(int(ev.points) * 0.25)
+						engine.score += bonus
+					var head: String = tr("Officer down!") if ev.primary else (tr("HEADSHOT") if ev.head else tr("Target down"))
+					var who: String = tr(_tag_kind(tg)) if not tg.is_empty() else ""
+					if ev.primary and ev.head:
+						who += "  ·  " + tr("HEADSHOT")
+					_feed(head, who, float(ev.d), int(ev.points) + bonus, tr("Tagged +%d") % bonus if bonus > 0 else "",
+						Color(1.0, 0.8, 0.25) if ev.head or ev.primary else Color(1.0, 0.45, 0.35))
 				SoundLib.play(self, "impact/soft_heavy", -12.0 if float(ev.d) < 400.0 else -18.0)
 				if ev.primary:
 					_banner(tr("Officer down!"))
-				if tagged.has(int(ev.id)) and not ev.get("civ", false):
-					var bonus := int(int(ev.points) * 0.25)
-					engine.score += bonus
-					_float_text(tr("TAGGED +%d") % bonus, p + Vector2(0, -2.0 * u))
 				tagged.erase(int(ev.id))
 				_vibrate(30)
 			"bonus":
 				var p := _prop_at(int(ev.id), 0.6)
 				_add_effect("mist" if int(prefs.get("effect", 0)) == 0 else "dust", p, float(ev.d), 1.2)
-				_float_text("+%d  " % int(ev.points) + tr("BONUS"), p)
+				_feed(tr("BONUS"), tr("Lookout"), float(ev.d), int(ev.points))
 				_banner(tr("Bonus: the far lookout!"))
 				tagged.erase(int(ev.id))
 			"gen":
 				var pr := _prop(int(ev.id))
 				_add_effect("spark", _prop_at(int(ev.id), 0.6), float(pr.d), 0.8)
 				SoundLib.play(self, "impact/metal_heavy", -10.0)
-				_banner(tr("Generator down: no more cover for your shots"))
+				_feed(tr("Destroyed"), tr("Generator"), float(pr.d), int(ev.get("points", 0)))
+				_banner(tr("Generator down: no more cover from it"))
 				tagged.erase(int(ev.id))
 			"search":
 				var p := _prop_at(int(ev.id), 0.0)
 				_add_effect("spark", p, float(ev.d), 1.0)
-				_float_text("+%d" % int(ev.points), p)
+				_feed(tr("Destroyed"), tr("Searchlight"), float(ev.d), int(ev.points))
 				SoundLib.play(self, "impact/glass_light", -6.0)
 				_banner(tr("Searchlight out: they fire into the dark"))
 				tagged.erase(int(ev.id))
@@ -1131,11 +1151,21 @@ func _handle_events() -> void:
 			"cab":
 				var p := _prop_at(int(ev.id), 2.0)
 				_add_effect("spark", p, float(ev.d), 0.8)
-				_float_text("+%d  " % int(ev.points) + tr("DRIVER"), p)
+				_feed(tr("DRIVER"), tr("Vehicle"), float(ev.d), int(ev.points))
 				SoundLib.play(self, "impact/glass_light", -8.0)
 				_banner(tr("Truck stopped!"))
+			"siren":
+				var p := _prop_at(int(ev.id), 3.8)
+				_add_effect("spark", p, float(ev.d), 1.0)
+				SoundLib.play(self, "impact/metal_heavy", -10.0)
+				_feed(tr("Destroyed"), tr("Siren"), float(ev.d), int(ev.points))
+				_banner(tr("Siren silenced"))
+				tagged.erase(int(ev.id))
 			"boom":
 				tagged.erase(int(ev.id))
+				var what := _prop(int(ev.id))
+				if str(what.get("kind", "")) in ["drum", "car"]:
+					_feed(tr("Explosion"), tr(_tag_kind(what)), float(ev.d), 60 if what.kind == "car" else 40, "", Color(1.0, 0.65, 0.2))
 				var p := _prop_at(int(ev.id), 0.6)
 				_add_effect("boom", p, float(ev.d), 2.2)
 				get_tree().create_timer(float(ev.d) / 343.0, false).timeout.connect(_boom_sound)
@@ -1164,6 +1194,12 @@ func _target(id: int) -> Dictionary:
 
 func _boom_sound() -> void:
 	SoundLib.play(self, "scifi/explosion_crunch", -6.0)
+
+## A card at the side of the screen: what was done, to whom, how far, for how much (owner 2026-12-30).
+func _feed(head: String, detail: String, d: float, pts: int, extra: String = "", col: Color = Color(1.0, 0.8, 0.25)) -> void:
+	feed.push_front({"head": head, "detail": (detail + "  ·  " if detail != "" else "") + "%d m" % int(round(d)), "pts": "+%d" % pts, "extra": extra, "col": col, "t": 0.0})
+	while feed.size() > 4:
+		feed.pop_back()
 
 func _banner(text: String) -> void:
 	banner = text
@@ -1197,6 +1233,10 @@ func _step_effects(delta: float) -> void:
 		f.t += delta
 		if f.t > 1.6:
 			floating.erase(f)
+	for f in feed.duplicate():
+		f.t += delta
+		if f.t > FEED_S:
+			feed.erase(f)
 
 ## Bullet traces and the floating score text, over everything in the world.
 func _draw_world_fx_top(ci: CanvasItem) -> void:
@@ -1518,7 +1558,7 @@ func _draw_hud() -> void:
 		var tl: float = engine.time_left()
 		var urgent := tl < 15.0
 		var clock := "⏱ %d:%02d" % [int(tl) / 60, int(tl) % 60]
-		_text_c(font, Vector2(s.x * 0.5, 120 if banner_t <= 0.0 else 168), clock, 30 if urgent else 24, RED if urgent and fmod(anim_t, 0.6) < 0.3 else white)
+		_text_c(font, Vector2(s.x * 0.5, 192 if banner_t <= 0.0 else 236), clock, 30 if urgent else 24, RED if urgent and fmod(anim_t, 0.6) < 0.3 else white)
 	# Alarm bar.
 	if engine.mode != "survival":
 		var bar := Rect2(x0, y0 + 58, 180, 8)
@@ -1566,6 +1606,8 @@ func _draw_hud() -> void:
 	# Zoom readout by the slider.
 	if zoom_slider.visible:
 		_text(font, zoom_slider.position + Vector2(-6, -12), "%.1f×" % zoom_target, 16, white)
+	_draw_cover()
+	_draw_feed()
 	# Banner (officer down, ran for it...).
 	if banner_t > 0.0:
 		# Look pass: the banner wipes open from the centre (eased), a strip that
@@ -1575,7 +1617,7 @@ func _draw_hud() -> void:
 		var open := 1.0 - pow(1.0 - clampf(banner_age / 0.22, 0.0, 1.0), 3.0)
 		var cx := s.x * 0.5
 		var hw := bw * 0.5 * open
-		var y := 96.0
+		var y := 160.0
 		var mid := Color(0, 0, 0, 0.7 * a)
 		var clear := Color(0, 0, 0, 0)
 		hud.draw_polygon(PackedVector2Array([Vector2(cx - hw, y), Vector2(cx, y), Vector2(cx, y + 46), Vector2(cx - hw, y + 46)]), PackedColorArray([clear, mid, mid, clear]))
@@ -1588,6 +1630,52 @@ func _draw_hud() -> void:
 			var ta := a * clampf((open - 0.6) / 0.4, 0.0, 1.0)
 			hud.draw_string_outline(bf, Vector2(cx - bw * 0.5, y + 32), banner, HORIZONTAL_ALIGNMENT_CENTER, bw, 26, 6, Color(0, 0, 0, ta))
 			hud.draw_string(bf, Vector2(cx - bw * 0.5, y + 32), banner, HORIZONTAL_ALIGNMENT_CENTER, bw, 26, Color(1.0, 0.88, 0.78, ta))
+
+## Under the pause button: whether a shot fired now would be heard (owner 2026-12-30).
+func _draw_cover() -> void:
+	if engine.mode == "survival":
+		return
+	var font := ThemeDB.fallback_font
+	var now: Dictionary = engine.cover_now()
+	var text := ""
+	if not now.is_empty():
+		text = "🔊 " + tr("%s · FIRE NOW, not heard (%d s)") % [tr(str(now.name)), int(ceil(float(now.left)))]
+	else:
+		var next: Dictionary = engine.cover_next()
+		if next.is_empty():
+			return
+		text = tr("🔈 Next noise: %s in %d s") % [tr(str(next.name)), int(ceil(float(next["in"])))]
+		if engine.combat:
+			return              # they know where you are: waiting for a noise no longer matters
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 28.0
+	var r := Rect2(size.x * 0.5 - w * 0.5, 122.0, w, 30.0)
+	_glass_card(r)
+	if not now.is_empty():
+		hud.draw_rect(Rect2(r.position + Vector2(10, 26), Vector2((w - 20.0) * clampf(float(now.left) / 8.0, 0.0, 1.0), 2.5)), Color(0.45, 1.0, 0.55))
+	_text_c(font, Vector2(size.x * 0.5, r.position.y + 21.0), text, 17, Color(0.55, 1.0, 0.65) if not now.is_empty() else Color(1, 1, 1, 0.65))
+
+## The kill cards, down the side away from the zoom bar.
+func _draw_feed() -> void:
+	var font := ThemeDB.fallback_font
+	var w := 270.0
+	var x: float = size.x - w - 24.0 if prefs.get("left", false) else 16.0
+	var y := 142.0
+	var bottom := hold_btn.position.y - 6.0
+	for f in feed:
+		var h := 80.0 if str(f.extra) != "" else 58.0
+		if y + h > bottom:
+			break
+		var a := clampf((FEED_S - float(f.t)) / 0.6, 0.0, 1.0)
+		var slide := 1.0 - pow(1.0 - clampf(float(f.t) / 0.18, 0.0, 1.0), 3.0)
+		var px := x + (1.0 - slide) * (40.0 if prefs.get("left", false) else -40.0)
+		hud.draw_rect(Rect2(px, y, w, h), Color(0.03, 0.02, 0.03, 0.62 * a))
+		hud.draw_rect(Rect2(px, y, 4, h), Color(f.col, a))
+		_text(font, Vector2(px + 14, y + 23), str(f.head), 18, Color(f.col, a))
+		_text_r(font, Vector2(px + w - 12, y + 23), str(f.pts), 20, Color(1, 1, 1, a))
+		_text(font, Vector2(px + 14, y + 46), str(f.detail), 16, Color(1, 1, 1, 0.8 * a))
+		if str(f.extra) != "":
+			_text(font, Vector2(px + 14, y + 68), str(f.extra), 15, Color(0.55, 1.0, 0.65, a))
+		y += h + 8.0
 
 var _card_sb: StyleBoxFlat = null
 var _title_font: Font = null
@@ -1654,12 +1742,22 @@ func _tag() -> void:
 	else:
 		var bd := 70.0
 		for o in engine.targets + engine.props:
-			if not _taggable(o):
+			if not _taggable(o) or str(o.get("kind", "")) == "site":
 				continue
 			var dd := _world_to_screen(_tag_world(o, false)).distance_to(c)
 			if dd < bd:
 				bd = dd
 				best = int(o.id)
+		if best < 0:          # no person or object there: the building under the reticle
+			var nearest := INF
+			for o in engine.props:
+				if str(o.get("kind", "")) != "site" or float(o.d) >= nearest:
+					continue
+				var u := E.upm(float(o.d))
+				var foot: float = engine.y_of(o, float(o.x))
+				if Rect2(float(o.x) - float(o.w) * 0.5 * u, foot - float(o.tall) * u, float(o.w) * u, float(o.tall) * u).has_point(aim):
+					nearest = float(o.d)
+					best = int(o.id)
 	if best < 0:
 		_hint(tr("Nothing to tag: put the reticle on it"), 1.5)
 		return
@@ -1668,14 +1766,17 @@ func _tag() -> void:
 		_hint(tr("Tag removed"), 1.0)
 		return
 	tagged[best] = true
-	tags_made += 1   # counts toward "Targets tagged" (achievement), saved at the end of the contract
-	engine.score += 10
 	var o: Dictionary = engine._find(best)
-	_float_text(tr("TAGGED +10"), _tag_world(o, true))
+	if str(o.get("kind", "")) == "site":      # a building is a note on the map, not a target: no points
+		_hint(tr("Marked: %s, %d m") % [tr(_tag_kind(o)), int(o.d)], 2.0)
+	else:
+		tags_made += 1   # counts toward "Targets tagged" (achievement), saved at the end of the contract
+		engine.score += 10
+		_feed(tr("TAGGED"), tr(_tag_kind(o)), float(o.d), 10, "", _tag_color(o))
 	_vibrate(15)
 
 func _taggable(o: Dictionary) -> bool:
-	if o.has("kind") and o.kind in ["drum", "gen", "bonus", "search"]:
+	if o.has("kind") and o.kind in ["drum", "gen", "bonus", "search", "dish", "siren", "car", "site"]:
 		return bool(o.alive)
 	if o.has("kind") and o.kind == "truck":   # vehicles can be tagged too (owner 2026-11-30)
 		return str(o.get("state", "")) == "drive"
@@ -1692,12 +1793,29 @@ func _tag_world(o: Dictionary, top: bool) -> Vector2:
 		return engine.target_pos(o) + Vector2(0, -(2.3 * duck if top else 1.2 * duck) * u)
 	if str(o.get("kind", "")) == "truck":
 		return engine.truck_pos(o) + Vector2(0, -(3.6 if top else 1.4) * u)
+	match str(o.get("kind", "")):
+		"site":
+			return Vector2(float(o.x), engine.y_of(o, float(o.x)) - (float(o.tall) + 0.8 if top else float(o.tall) * 0.5) * u)
+		"siren":
+			return Vector2(float(o.x), engine.y_of(o, float(o.x)) - (5.4 if top else 4.0) * u)
+		"car":
+			return Vector2(float(o.x), engine.y_of(o, float(o.x)) - (2.4 if top else 0.9) * u)
 	return Vector2(float(o.x), engine.y_of(o, float(o.x)) - (1.6 if top else 0.5) * u)
 
 func _tag_kind(o: Dictionary) -> String:
 	if o.has("civ"):
 		return "Civilian" if o.civ else ("Officer" if o.kind == "officer" else ("Marksman" if o.get("marksman", false) else "Guard"))
-	return {"drum": "Explosive", "gen": "Generator", "bonus": "Lookout", "truck": "Vehicle", "search": "Searchlight"}.get(str(o.kind), "Object")
+	if str(o.kind) == "site":
+		return SITE_NAMES.get(str(o.t), "Building")
+	return {"drum": "Explosive", "gen": "Generator", "bonus": "Lookout", "truck": "Vehicle", "search": "Searchlight",
+		"dish": "Radio dish", "siren": "Siren", "car": "Parked vehicle"}.get(str(o.kind), "Object")
+
+const SITE_NAMES := {"cabin": "Cabin", "hut": "Hut", "tent": "Tent", "tower": "Watchtower", "sandbags": "Sandbags", "truck": "Parked truck",
+	"jeep": "Jeep", "mast": "Mast", "tank": "Storage tank", "flare": "Flare stack", "containers": "Containers", "crane": "Crane", "ship": "Ship",
+	"lighthouse": "Lighthouse", "station": "Station", "watertower": "Water tower", "railcar": "Rail wagon", "trestle": "Rail bridge",
+	"ruin": "Ruin", "stilt": "Stilt house", "temple": "Temple", "block": "Building", "chapel": "Chapel", "barn": "Barn", "fort": "Fort",
+	"pumpjack": "Oil pump", "wreck": "Wreck", "warehouse": "Warehouse", "mine": "Mine", "bunker": "Bunker", "wall": "Wall",
+	"light": "Floodlight", "gate": "Gate", "falls": "Waterfall", "statue": "Statue", "scaffold": "Scaffolding"}
 
 func _tag_color(o: Dictionary) -> Color:
 	match _tag_kind(o):
@@ -1711,8 +1829,12 @@ func _tag_color(o: Dictionary) -> Color:
 			return Color(0.45, 1.0, 0.5)
 		"Searchlight":
 			return Color(0.80, 0.90, 1.0)
-		"Vehicle":
+		"Vehicle", "Parked vehicle":
 			return Color(1.0, 0.6, 0.2)
+		"Radio dish", "Siren":
+			return Color(0.8, 0.65, 1.0)
+	if str(o.get("kind", "")) == "site":
+		return Color(0.85, 0.88, 0.9)
 	return Color(1.0, 0.35, 0.25)
 
 ## Tagged things stay marked wherever they go, through cover and walls; off the
@@ -1773,6 +1895,14 @@ func _draw_intel(o: Dictionary, p: Vector2) -> void:
 		rows.append([tr("Hazard"), tr("On your hide: shots count double")])
 	elif o.kind == "drum":
 		rows.append([tr("Hazard"), tr("Blast radius 6 m")])
+	elif o.kind == "car":
+		rows.append([tr("Weak spot"), tr("Red fuel can")])
+	elif o.kind == "dish":
+		rows.append([tr("Shoot it"), tr("Alarm quiet 20 s")])
+	elif o.kind == "siren":
+		rows.append([tr("Shoot it"), tr("No more siren cover")])
+	elif o.kind == "site":
+		rows.append([tr("Against bullets"), tr("Stops bullets") if str(o.t) in E.SOLID else tr("Shots pass")])
 	rows.append([tr("Distance"), "%d m" % int(o.d)])
 	var w := 250.0
 	var h := 14.0 + rows.size() * 22.0
@@ -1980,7 +2110,7 @@ func _draw_scope_readout() -> void:
 		else:
 			line2 = tr("Drop %.1f mil · wind %s %.1f mil") % [-imp.y, arrow, absf(wind_mil)]
 	if engine.masked():
-		line2 += ("    " if line2 != "" else "") + tr("🔊 Generator masks your shot")
+		line2 += ("    " if line2 != "" else "") + tr("🔊 Your shot is covered")
 	if line2 != "":
 		_text_c(font, c + Vector2(0, r * 0.86 - 22.0), line2, 14, Color(1.0, 0.88, 0.6, 0.9))
 
@@ -2100,7 +2230,47 @@ func _pick_level(i: int) -> void:
 	prefs["level"] = level
 	SaveUtil.write(PREFS_PATH, prefs)
 
+## What each control does, per device (owner 2026-12-30: "for any device there should be a controls tab in the options").
+const CONTROL_TABS := ["Touch", "Mouse and keys", "Controller"]
+const CONTROLS := [
+	[["Look around", "Drag"], ["Look through the scope", "Tap a spot, or pinch out"], ["Zoom", "Pinch, or the zoom bar"], ["Aim", "Drag"],
+		["Fire", "FIRE button"], ["Steady the aim", "Hold 🫁 Hold breath"], ["Tag an enemy or object", "Reticle on it, then 🏷 TAG"], ["Pause", "⏸ button"]],
+	[["Look around", "Drag, arrows or WASD"], ["Look through the scope", "Click a spot, or mouse wheel"], ["Zoom", "Mouse wheel, + and -"], ["Aim", "Drag, arrows or WASD"],
+		["Fire", "Click, Enter or F"], ["Steady the aim", "Hold right button or Space"], ["Tag an enemy or object", "Reticle on it, then T"], ["Pause", "⏸ button"]],
+	[["Look around", "Either stick"], ["Look through the scope", "RT or A"], ["Zoom", "LB / RB, D-pad up / down"], ["Aim", "Either stick"],
+		["Fire", "RT or A"], ["Steady the aim", "Hold LT, B or X"], ["Tag an enemy or object", "Reticle on it, then Y"], ["Pause", "Start"]],
+]
+var _controls_list: VBoxContainer = null
+
+## The tab for what is in your hands now.
+func _device_tab() -> int:
+	if not Input.get_connected_joypads().is_empty():
+		return 2
+	return 0 if DisplayServer.is_touchscreen_available() else 1
+
+func _show_controls(tab: int) -> void:
+	if not is_instance_valid(_controls_list):
+		return
+	for c in _controls_list.get_children():
+		c.queue_free()
+	for row in CONTROLS[tab]:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 14)
+		var what := HomeKit.label(tr(str(row[0])), 20, HomeKit.DIM, true)
+		what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var how := HomeKit.label(tr(str(row[1])), 20, Color.WHITE, true)
+		how.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		how.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		line.add_child(what)
+		line.add_child(how)
+		_controls_list.add_child(line)
+
 func _add_game_options(body: VBoxContainer) -> void:
+	body.add_child(home.section("Controls"))
+	body.add_child(home.choice_row(CONTROL_TABS, _device_tab(), _show_controls))
+	_controls_list = VBoxContainer.new()
+	body.add_child(_controls_list)
+	_show_controls(_device_tab())
 	body.add_child(home.section("Graphics"))
 	body.add_child(home.choice_row(["Auto", "Low", "Medium", "High"], clampi(int(prefs.get("gfx", 0)), 0, 3), _pick_gfx))
 	body.add_child(home.section("Hit effect"))
@@ -2395,6 +2565,7 @@ func _begin() -> void:
 	lamp_told = false
 	banner_t = 0.0                     # nothing shouted over from the contract before
 	tags_made = 0
+	feed.clear()
 	helped = false
 	clean_score = 0
 	hurt_t = 0.0
@@ -2472,6 +2643,8 @@ func _on_begin() -> void:
 	briefing = false
 	_wind_sound(true)
 	_hint(tr("Pinch (or tap) to look through the scope."), 3.5)
+	if engine.mode != "survival" and not tutorial:
+		_hint(tr("A shot in the quiet starts a firefight. Fire while something loud sounds and nobody hears it."), 7.0)
 
 func _on_pause() -> void:
 	engine.hold_breath(false)
@@ -2812,6 +2985,22 @@ func _body_sounds() -> void:
 	if engine.gasp_t > 0.0 and not was_gasping:
 		_play(snd_breath, -10.0, 0.9)
 	was_gasping = engine.gasp_t > 0.0
+
+## What can be heard now: the sound that covers a shot, the same one the card under the pause button names.
+func _noise_sounds() -> void:
+	if noise == null:
+		noise = NoiseCover.new()
+		add_child(noise)
+	var now: Dictionary = {} if engine.over or briefing or engine.mode == "survival" else engine.cover_now()
+	var kind := str(now.get("kind", ""))
+	var thunder := kind == "thunder"
+	if thunder and not _thunder_was:
+		flash = 1.0
+		bolt = Vector2(randf_range(150.0, 2250.0), randf())
+		view.bolt(bolt)
+		SoundLib.play(self, "scifi/low_frequency_explosion", -8.0, "game", 0.5)
+	_thunder_was = thunder
+	noise.play(kind, float(now.get("left", 0.0)))
 
 ## A wind loop, louder in stronger wind (made once, from The Hunt's recipe).
 func _wind_sound(on: bool) -> void:

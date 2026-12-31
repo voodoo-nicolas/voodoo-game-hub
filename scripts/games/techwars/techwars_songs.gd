@@ -22,6 +22,11 @@ var _wait := 0.0
 
 func _init(g: Node) -> void:
 	game = g
+	read()
+
+## The hub's own Options menu writes the same file (since 2026-12-31): look again before using or changing it.
+func read() -> void:
+	taste = {}
 	var d = SaveUtil.read(PATH)
 	if d is Dictionary:
 		for k in d:
@@ -44,6 +49,7 @@ func level(name_: String = title) -> int:
 func rate(v: int) -> void:
 	if title == "":
 		return
+	read()
 	if v == 0:
 		taste.erase(title)
 	else:
@@ -78,6 +84,7 @@ func next(fade: float = 1.0) -> void:
 	var m = _music()
 	if m == null:
 		return
+	read()
 	var l := _list(m)
 	var sum := 0.0
 	for x in l:
@@ -116,6 +123,7 @@ func tick(dt: float) -> void:
 		return
 	title = now
 	fresh = true
+	read()
 	if _asked < 4 and randf() > float(ODDS[level()]):     # one you did not want: on to another
 		_asked += 1
 		fresh = false

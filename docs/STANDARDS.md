@@ -231,6 +231,12 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
 - **6.7 Old pause list** (games not yet audited only): Resume · helps · Restart · How to Play · 🏆 Leaderboard · 📊
   Stats · 📸 Screenshot · ⚙ Options · 🏠 Home. §19f applies to it too. `[boxes]`
 
+- **6.8 No other game is offered during play** (owner 2026-12-31). From the moment a round starts until its result
+  screen, pause, pop-ups, loading between levels and tutorials included, nothing suggests or links to another game.
+  Allowed: the hub, the Landing's "← Hub", and a result screen the player is still looking at. GameInfo's promo card
+  (2 s after a round ends) does not come once the player has pressed anything, and goes away when he presses beside it
+  (the kit does the same on older apps). `[review]`
+
 ### 6b. Game-over / result screen
 - **6b.1** Fits a 360-dp-wide phone at text scale 1.4: every label wraps (`AUTOWRAP_WORD_SMART`), no button wider
   than the screen minus margins. `[shot]`
@@ -259,6 +265,23 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
 | Default difficulty / mode | Per game (feeds PLAY) |
 | Game-specific toggles (hints, timer, auto-complete...) | Per game, declared with kit cfg `"options"` |
 
+- **7.1a One Options menu, the same in every game** (owner 2026-12-31, UX sweep). The kit builds it (`home_kit.gd`
+  `_show_options`): folding sections, bare headers with an icon and an arrow, all closed when it opens, one open at a
+  time, always in this order. A section with nothing in it is not shown. `[shot]` `[boxes: max 3 with a section open]`
+
+| Section | What is in it |
+|---|---|
+| Display | Look (Classic / Skull mode), effects, reduce motion, keep screen on, fullscreen (PC), rotate screen |
+| Text & buttons | text and button size |
+| Audio | sound, volume, one slider per kind of sound (0 = off), vibration; Song: next, more / normal / less / never, show song names |
+| Controls (games with the shared Pad) | show joystick, show buttons, opacity, size, layout, look, right-handed, floating sticks, 8-way, button map, dead zone, reset |
+| Profile & social | who is signed in, game invites |
+| *the game's name* | the game's own choices: kit cfg `"options": func(body)`, built with `home.section()`, `choice_row()`, `opt_switch()`, `opt_slider()`, `opt_cycle()` |
+
+- **7.1b** A game never builds a second Options screen, and a setting has one place only. A new app-wide setting goes
+  into its section in the kit, never into one game. At most 2 levels; 2 taps from the Landing and from pause. `[review]`
+- **7.1c Songs**: what the player thinks of a song is kept by title in `user://music_taste.json` (1 more often,
+  -1 less, -2 never) for all games together; `Music` obeys it (older apps: the kit does). `[review]`
 - **7.2** Default controller layout: stick + 4 buttons; shooters twin sticks; no D-pad. `[review]`
 
 ## 8. Layout
@@ -297,8 +320,19 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
   voodoo doll. (The Lips motif is not built: art not delivered.) `[review]`
 - **9.7** Skins live in the Landing kit: ⚙ Options ▸ Look per game; the game's `_set_skin("classic"|"voodoo")`
   re-skins in place, with no scene reload. Guides: `reference/art/skins/CLASSIC.md`, `VOODOO.md`. `[review]`
-- **9.8** The kit's own screens use one blue button colour (`HomeKit.BUTTON`); green (`HomeKit.GO`) only for
-  ▶ Start / Resume. Picked or pressed buttons keep white text. `[shot]`
+- **9.8** The kit's own screens use one blue button colour (`HomeKit.BUTTON`). ▶ Start (setup), RESUME (pause) and the
+  result card's main action wear the same look and colour as the game's PLAY (§9.8a; was: green, until the UX sweep of
+  2026-12-31). Picked or pressed buttons keep white text. `[shot]`
+- **9.8a The Landing's PLAY / Resume button varies** (owner 2026-12-29: "vary it up, I'm tired of it"). Never
+  the big green button. Its shape is one of the kit's looks (`HomeKit.PLAY_LOOKS`: ticket, arrow, ribbon, slash,
+  keycap, plaque, brush, chevrons, medal; and, since 2026-12-31, things from the games' own worlds: chip, card, plank,
+  stone, pencil, tiles, bubble, neon, bulbs, scroll, hazard, pixel, candy, die, gem, wave, flag, target, chalk, patch,
+  rope, paper, bolt, planet, leaf, bone, hud, domino, brick, book, crown, bar, kerb, film) or a button designed for that game, and its colour is the game's own,
+  not the old green. The kit does both by itself from the game's id; a new or edited game checks the result and
+  sets cfg `"play_look"` / `"play_color"` when another suits its art better (`"own"` = the game draws it;
+  `"play_dress": func(button)` = the game dresses all of them itself, Start and RESUME too). A
+  designed Landing with its own button calls `kit.dress_play(button)` or draws something else again. Two games
+  in one category should not end up with the same look and colour. `[lint E: hard-coded green PLAY]` `[shot]`
 - **9.9** The retro-arcade Classic filter covers the game, never the kit's screens. `[shot]`
 - **9.10 Default backgrounds** for a game with no art of its own: green felt for card games (`HomeKit.FELT_GAMES`),
   dark leather for the rest. A game with its own `"art"` keeps it. `[review]`

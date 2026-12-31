@@ -1,0 +1,1026 @@
+file,line,kind,text
+CLAUDE.md,49,"code, id, file name or note","- `moon-lander.md`: Moon Lander (id `moon_lander`: Classic stays as it is; RELOADED in 3D with campaign, expedition, rescue, races, daily, hangar)"
+archive/city_defense/city_defense_backdrop.gd,3,"code, id, file name or note","## City Defense RELOADED backdrops, painted once into one picture per mission"
+docs/STANDARDS.md,347,"code, id, file name or note","- **9.16 Classic and Reloaded** (owner 2026-12-29): in a game that has both, a request to improve graphics or play"
+docs/STANDARDS.md,348,"code, id, file name or note","means **Reloaded only**, unless the owner says otherwise. Classic stays as classic as possible (look, rules, controls),"
+docs/STANDARDS_HISTORY.md,656,"code, id, file name or note","- The animated ""Skull Mode"" badge on the Landing of games with the Voodoo/Reloaded skin: one click/tap toggles Skull mode for"
+docs/audit/LESSONS.md,20,"code, id, file name or note","| 2026-12-15 | all five (process) | first screenshot run failed: ""Preload file .../sound_lib.gd does not exist"" | the game preloaded its sound_lib.gd before `hu"
+docs/audit/LESSONS.md,121,"code, id, file name or note","| 2026-12-21 | air_hockey | owner: slow load for the intro video (37 s of black on a first launch, 2.5 s later) | the 3D arcade was built and drawn in `_ready`:"
+docs/audit/LESSONS.md,140,"code, id, file name or note","| 2026-12-22 | wolf_pack | Sable vanished from the pack when a world was reloaded at Challenger rank or above | the pack was rebuilt from the rank's roster, and"
+docs/audit/LESSONS.md,180,"code, id, file name or note","| 2026-12-24 | block_drop | the Landing had no PLAY button: the biggest one was the Reloaded mode, and Start sat inside 'Single player' | an extra mode was adde"
+docs/audit/LESSONS.md,181,"code, id, file name or note","| 2026-12-24 | block_drop | the cloud copy was compared by the Classic best only, so a phone with better Reloaded / Colour Mix bests could lose them | `_progres"
+docs/audit/LESSONS.md,310,"code, id, file name or note","| 2026-12-30 | city_defense | owner: RELOADED is ""far too easy"", you can ""just sit back and watch your defenses do the work"" | the balance bot always kept tappi"
+docs/claude/core-pack.md,22,"code, id, file name or note","preload. Proved on Godot 4.7.2 with compiled scripts (a replaced autoload, a preloaded helper, the main scene's"
+docs/claude/games-notes.md,51,"code, id, file name or note","- Brick Breaker (Dec-2026 audit + tier perks, 2026-12-24): menus = stock carousel (`brick_breaker_carousel.gd`, was Marquee) with the owner's picture whole on t"
+docs/claude/games-notes.md,53,"code, id, file name or note","- Block Drop (Dec-2026 audit + tier perks, 2026-12-24): menus = stock carousel (`block_drop_carousel.gd`, was S10 Bento, whose biggest button was Reloaded and w"
+docs/claude/games-notes.md,56,"code, id, file name or note","- Star Runner Reloaded = planets since 2026-12-13 (owner swapped it with Sky Strike's city): `star_runner_world.gd` `PLANETS` (Red Dunes, Ice Moon, Lava World, "
+docs/claude/games-notes.md,177,"code, id, file name or note","- **Ball Drop** (`tower_drop`, arcade; was ""Tower Drop"", renamed 2026-12-01). **Classic stays classic (owner, 2026-12-29): never restyle it**; only Reloaded and"
+docs/claude/games-notes.md,178,"code, id, file name or note","- 🌀 Reloaded (`tower_drop_helix.gd` rules, no nodes; `tower_drop_world.gd` 3D view in a SubViewport; `tower_drop_looks.gd` the eight worlds' colours, texts and "
+docs/claude/games-notes.md,183,"code, id, file name or note","- **Ball Climb** (`bouncy_ball`, arcade). *Classic* (2D): auto-bounce upward, steer; colour-matched pads = big bounce + combo, other colours crack. Camera follo"
+docs/claude/games-notes.md,189,"code, id, file name or note","- 2026-12-12 look pass (owner: ""fix the graphics"", ""platforms not just a flat plane"", ""balls look better"", trails, music): Reloaded ledges are stone with a lip,"
+docs/claude/games-notes.md,262,"code, id, file name or note","## City Defense RELOADED: the look (`city_defense`, 2026-12-30; Classic is not touched)"
+docs/claude/games-notes.md,263,"code, id, file name or note","- `city_defense_view.gd` draws everything of RELOADED (the screen only calls `set_town`, `clear`, `event`, `step`, `redraw`; the engine knows nothing of it). Th"
+docs/claude/moon-lander.md,4,"code, id, file name or note","""the classic versions should stay as classic as possible"" (STANDARDS §9.16). **RELOADED** is everything below."
+docs/claude/moon-lander.md,8,"code, id, file name or note","| `moon_lander_reloaded.gd` | rules, flat and unseen: maps, missions, hull, abilities, dangers, `events`, `snapshot()` / `restore()` |"
+docs/claude/moon-lander.md,17,"code, id, file name or note","| `moon_lander_reloaded_view.gd` | the old 2D look of RELOADED (until pack v19), no longer used |"
+docs/claude/moon-lander.md,20,"code, id, file name or note","under par), Expedition (the old RELOADED: endless, 3 landers, score), Rescue (against the clock), Gate Race (8 tracks, medals),"
+docs/claude/moon-lander.md,34,"code, id, file name or note","- The hub's leaderboard stays Classic's ""Best score"" (same lander for everyone); RELOADED scores are personal records."
+docs/claude/neon-blast.md,49,"code, id, file name or note","- **RELOADED mode (owner 2026-12-02)**: second Landing row (🔥 Easy/Normal/Hard, keys `reloaded_<d>`); `sky_raider_reloaded.gd` draws the SAME engine as a real 3"
+docs/claude/neon-blast.md,50,"code, id, file name or note","- **RELOADED is the neon city since 2026-12-13** (owner: ""star runner should be on different planets... sky strike should be in the city!""; the canyon idea went"
+docs/claude/neon-blast.md,53,"code, id, file name or note","- **Colour code (owner 2026-12-26: ""way too hard to see things, hard to tell what is what, and what to avoid"")**, the same in Classic and RELOADED: red = hurts "
+docs/claude/neon-blast.md,55,"code, id, file name or note","Sky Strike tier perks (2026-12-23): the one help is a Continue on the game-over card (`_help_continue`, engine `revive()`: 1 life, bullets cleared, 2.5 s safe),"
+docs/claude/pad.md,100,"code, id, file name or note","| Moon Lander | stick left/right tilts, A or stick up = engine; RELOADED also B boost, X shield, Y hover (each shown once it is earned) |"
+docs/play/index.js,1,"code, id, file name or note",var Godot=(()=>{var _scriptName=globalThis.document?.currentScript?.src;return async function(moduleArg={}){var moduleRtn;var Module=moduleArg;var ENVIRONMENT_I
+docs/play/index.js,217,"code, id, file name or note",this.preloadedFiles = [];
+docs/play/index.js,223,"code, id, file name or note",me.preloadedFiles.push({
+docs/play/index.js,235,"code, id, file name or note",this.preloadedFiles.push({
+docs/play/index.js,794,"code, id, file name or note",for (const file of preloader.preloadedFiles) {
+docs/play/index.js,797,"code, id, file name or note",preloader.preloadedFiles.length = 0; // Clear memory
+docs/wolf_pack/OVERHAUL.md,27,"code, id, file name or note","- **Progress blocker**: the Challenger's roster has no Sable; a world reloaded after task 8 had lost her, and tasks"
+games/brick_breaker/review/box_report.json,64,"code, id, file name or note","""id"": ""reloaded"","
+games/brick_breaker/review/box_report.json,72,"code, id, file name or note","""id"": ""reloaded_over"","
+games/brick_breaker/review/box_report.json,140,"code, id, file name or note","""id"": ""reloaded"","
+games/brick_breaker/review/box_report.json,148,"code, id, file name or note","""id"": ""reloaded_over"","
+games/brick_breaker/review/box_report.json,216,"code, id, file name or note","""id"": ""reloaded"","
+games/brick_breaker/review/box_report.json,224,"code, id, file name or note","""id"": ""reloaded_over"","
+games/moon_lander/MENU_MAP.md,3,"code, id, file name or note","**Tier: flagship** (skill §6 step 0): two games in one, five RELOADED modes, a hangar. Shared base `menu_carousel.gd`;"
+games/moon_lander/MENU_MAP.md,7,"code, id, file name or note","Before (until 2026-12-29): S4 ""Monument"" Landing (`menu_styles.gd`): Play / RELOADED / Resume rows, 🏆 📊 ❓ ⚙."
+games/moon_lander/MENU_MAP.md,14,"code, id, file name or note","| Landing 🚀 RELOADED | Endless run of worlds | MODES, slide Expedition, START |"
+games/moon_lander/MENU_MAP.md,21,"code, id, file name or note",| Game over card | Play Again / Continue / Home | Classic: same card. RELOADED: its own card |
+games/sky_raider/MENU_MAP.md,3,"code, id, file name or note","**Tier: STOCK** (2026-12-13). An arcade shooter with two ways to play (Classic, RELOADED) and one setup"
+games/sky_raider/MENU_MAP.md,11,"code, id, file name or note","| Landing: Resume / Quick Play | carry on / replay last way to play | Landing: PLAY (RESUME when a run is saved, else the last way played, else RELOADED Normal)"
+games/sky_raider/MENU_MAP.md,13,"code, id, file name or note",| Landing: reloaded row 🔥 RELOADED Easy / Normal / Hard | the 3D neon-city run | Landing: RELOADED -> RELOADED slide: 3 doors |
+games/sky_raider/MENU_MAP.md,24,"code, id, file name or note","| Landing | PLAY + 2 secondary (RELOADED, CLASSIC) + 🏆 ⚙ + ← | SKY STRIKE | the neon city at night over the bay (wide shot), searchlights | a jet streaks across"
+games/sky_raider/MENU_MAP.md,25,"code, id, file name or note","| RELOADED (setup) | 3 doors, one decision | RELOADED | flying low between the towers (close, street lights) | the jet climbs in |"
+games/sky_raider/review/box_report.json,14,"code, id, file name or note","""id"": ""reloaded"","
+games/sky_raider/review/box_report.json,90,"code, id, file name or note","""id"": ""reloaded"","
+games/sky_raider/review/box_report.json,162,"code, id, file name or note","""id"": ""reloaded"","
+games/sky_raider/review/menu_report.json,27,"code, id, file name or note","""id"": ""reloaded"","
+games/sky_raider/review/menu_report.json,33,"code, id, file name or note","""shot"": ""01_reloaded"","
+games/sky_raider/review/menu_report.json,153,"code, id, file name or note","""id"": ""reloaded"","
+games/sky_raider/review/menu_report.json,159,"code, id, file name or note","""shot"": ""01_reloaded"","
+games/sky_raider/review/shots/portrait_1.0/metrics.json,24,"code, id, file name or note","""id"": ""reloaded"","
+games/sky_raider/review/shots/portrait_1.0/metrics.json,30,"code, id, file name or note","""shot"": ""01_reloaded"","
+games/sky_raider/review/shots/portrait_1.4/metrics.json,24,"code, id, file name or note","""id"": ""reloaded"","
+games/sky_raider/review/shots/portrait_1.4/metrics.json,30,"code, id, file name or note","""shot"": ""01_reloaded"","
+manifest.json,107,text a player may see,"{""id"": ""brick_breaker"", ""desc"": ""Bounce the ball off your paddle and smash every brick. Go Reloaded for lasers, fireballs and explosions!"", ""desc_es"": ""Haz rebo"
+manifest.json,117,text a player may see,"{""id"": ""city_defense"", ""tile_art"": ""res://media/hub/game_art/city_defense/tile.webp"", ""hero_art"": ""res://media/hub/game_art/city_defense/hero.webp"", ""desc"": ""Pl"
+manifest.json,119,text a player may see,"{""id"": ""moon_lander"", ""desc"": ""Ease your lander down onto a pad: gentle on the engine, gentle on the ground. RELOADED takes you across strange worlds in 3D: mis"
+manifest.json,121,text a player may see,"{""id"": ""sky_hop"", ""tile_art"": ""res://media/hub/game_art/sky_hop/tile.webp"", ""hero_art"": ""res://media/hub/game_art/sky_hop/hero.webp"", ""quick"": true, ""title"": ""S"
+manifest.json,136,text a player may see,"{""id"": ""tower_drop"", ""tile_art"": ""res://media/hub/game_art/tower_drop/tile.webp"", ""hero_art"": ""res://media/hub/game_art/tower_drop/hero.webp"", ""desc"": ""Drop a b"
+manifest.json,148,text a player may see,"{""id"": ""star_runner"", ""tile_art"": ""res://media/hub/game_art/star_runner/tile.webp"", ""hero_art"": ""res://media/hub/game_art/star_runner/hero.webp"", ""desc"": ""A fas"
+manifest.json,149,text a player may see,"{""id"": ""sky_raider"", ""tile_art"": ""res://media/hub/game_art/sky_raider/tile.webp"", ""hero_art"": ""res://media/hub/game_art/sky_raider/hero.webp"", ""desc"": ""A neon v"
+media/CREDITS.json,12239,text a player may see,"""what"": ""Sky Strike RELOADED: the player's jet (Spaceship3)"","
+media/CREDITS.json,12250,text a player may see,"""what"": ""Star Runner Reloaded: the player's ship and wingmen (Omen)"","
+media/CREDITS.json,12261,text a player may see,"""what"": ""Star Runner Reloaded: boulders, asteroids and rock arches (Rock_1, Rock_4, Rock_6)"","
+media/CREDITS.json,13936,text a player may see,"""what"": ""City Defense RELOADED: twelve towns, planes, boss ships, guns, bombs, bursts, flames, smoke and clouds (pictures rendered from the game's own 3D models"
+media/CREDITS.json,13947,text a player may see,"""what"": ""The trees standing in the rendered towns of City Defense RELOADED (city0-5.webp)"","
+scripts/common/settings_drawer.gd,347,"code, id, file name or note",# The reloaded scene's _ready() re-locks its default orientation; the
+scripts/games/air_hockey/air_hockey_game.gd,22,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/air_hockey/air_hockey_game.gd,48,"code, id, file name or note",## preloaded: packs also run on apps without voodoo.gd (they keep the plain puck).
+scripts/games/alien_attack/alien_attack_game.gd,13,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/alien_attack/alien_attack_game.gd,44,"code, id, file name or note","## preloaded: packs also run on apps before v0.21, which keep the aliens."
+scripts/games/anagrams/anagrams_game.gd,16,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/anagrams/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/ancient_assassins/ancient_assassins_game.gd,35,"code, id, file name or note",## Not preloaded: older apps don't have them (packs run on any app version).
+scripts/games/archery/archery_game.gd,115,"code, id, file name or note","## pole whose flame streams downwind. Loaded, never preloaded (older apps lack voodoo.gd)."
+scripts/games/arrow_cube/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/arrow_pop/arrow_pop_game.gd,20,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/arrow_pop/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/arrows/arrows_game.gd,22,"code, id, file name or note",## How to Play + stats. Not preloaded: older apps may not have it.
+scripts/games/arrows/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/backgammon/backgammon_game.gd,22,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/backgammon/backgammon_game.gd,25,"code, id, file name or note",## Not preloaded either: apps older than v0.14 don't have it (no Online button).
+scripts/games/backgammon/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/barrel_climb/barrel_climb_game.gd,15,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/beached2/beached2_game.gd,44,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/beached2/beached2_game.gd,51,"code, id, file name or note","## ship on the horizon, skull wisps. Loaded, never preloaded (older apps lack voodoo.gd)."
+scripts/games/binary_grid/binary_grid_game.gd,16,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/binary_grid/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/bird_hop/bird_hop_game.gd,13,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/blackjack/blackjack_game.gd,17,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/block_drop/block_drop_carousel.gd,5,"code, id, file name or note","## Screens: Landing (the owner's picture, whole, never cropped) -> MODES (Classic / Reloaded / Colour Mix, each with"
+scripts/games/block_drop/block_drop_carousel.gd,75,text a player may see,"_mode_door(ms, ""Reloaded"", ""Reloaded"", ""Blocks turn to sand"", ""sand"")"
+scripts/games/block_drop/block_drop_game.gd,5,"code, id, file name or note","## 2026-12-12 (owner: ""classic and skull mode dont have much of a difference"", ""add a reloaded"
+scripts/games/block_drop/block_drop_game.gd,9,"code, id, file name or note",##   - ⏳ Reloaded (block_drop_sand.gd): each piece is one colour and crumbles into sand when it
+scripts/games/block_drop/block_drop_game.gd,11,"code, id, file name or note","## 2026-12-13 (owner: Reloaded ""too easy... more colors should start""; also try primary colours"
+scripts/games/block_drop/block_drop_game.gd,12,"code, id, file name or note","## that mix, ""try both methods and see which is better""): Reloaded adds a colour every level;"
+scripts/games/block_drop/block_drop_game.gd,27,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/block_drop/block_drop_game.gd,41,"code, id, file name or note","## Hard at 50); Reloaded every 4 clears (Normal at 8 clears, Hard at 20)."
+scripts/games/block_drop/block_drop_game.gd,55,"code, id, file name or note","## Reloaded sand colours (classic, voodoo), in the order they join: Easy and Normal start with 3,"
+scripts/games/block_drop/block_drop_game.gd,86,"code, id, file name or note","var mode := ""classic""       # ""classic"" | ""sand"" (Reloaded)"
+scripts/games/block_drop/block_drop_game.gd,94,"code, id, file name or note",var sand_mix := false       # Reloaded's Colour Mix trial (owner 2026-12-13)
+scripts/games/block_drop/block_drop_game.gd,173,"code, id, file name or note",board.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # Reloaded's sand picture: crisp grains
+scripts/games/block_drop/block_drop_game.gd,617,"code, id, file name or note","## Reloaded: the colours in play as little swatches (Colour Mix: the three primaries, then the"
+scripts/games/block_drop/block_drop_game.gd,631,"code, id, file name or note",# ---------- Reloaded (sand) ----------
+scripts/games/block_drop/block_drop_game.gd,741,text a player may see,"info.high(""Reloaded best"", best_sand)"
+scripts/games/block_drop/block_drop_game.gd,885,"code, id, file name or note",home.play_now(_start_reloaded)
+scripts/games/block_drop/block_drop_game.gd,946,"code, id, file name or note","# 2026-12-12 (owner: Reloaded must be an option on the Landing; since 2026-12-24 on MODES, one tap from"
+scripts/games/block_drop/block_drop_game.gd,948,text a player may see,"{""text"": ""⏳ Reloaded"", ""sub"": ""Blocks turn to sand"", ""action"": _start_reloaded},"
+scripts/games/block_drop/block_drop_game.gd,997,"code, id, file name or note",func _start_reloaded() -> void:
+scripts/games/block_drop/block_drop_game.gd,1043,text a player may see,"tag = (tr(""🎨 Colour Mix"") if bool(d.get(""mix"", false)) else tr(""⏳ Reloaded"")) + ""  """
+scripts/games/block_drop/block_drop_game.gd,1118,"code, id, file name or note",# Reloaded: the bottom three rows' worth of sand goes; the rest falls.
+scripts/games/block_drop/block_drop_help.gd,18,text a player may see,"""⏳ Reloaded: every piece is one colour and crumbles into sand when it lands. The sand trickles into gaps. Join one colour from the left wall to the right wall a"
+scripts/games/block_drop/block_drop_help.gd,27,text a player may see,"""In Reloaded, sand piles into slopes: drop a piece on a slope's high side and its sand runs down to fill the low side."","
+scripts/games/block_drop/block_drop_help.gd,30,text a player may see,"const STATS := [""Best score"", ""Most lines"", ""Games played"", ""Reloaded best"", ""Most sand clears"", ""Most colours"", ""Colour Mix best"", ""Most mixes""]"
+scripts/games/block_drop/block_drop_i18n.gd,70,text a player may see,"""In Reloaded, sand piles into slopes: drop a piece on a slope's high side and its sand runs down to fill the low side."": ""En Recargado, la arena forma pendiente"
+scripts/games/block_drop/block_drop_i18n.gd,127,text a player may see,"""Reloaded"": ""Recargado"","
+scripts/games/block_drop/block_drop_i18n.gd,128,text a player may see,"""Reloaded best"": ""Mejor en Recargado"","
+scripts/games/block_drop/block_drop_i18n.gd,175,text a player may see,"""⏳ Reloaded"": ""⏳ Recargado"","
+scripts/games/block_drop/block_drop_i18n.gd,176,text a player may see,"""⏳ Reloaded: every piece is one colour and crumbles into sand when it lands. The sand trickles into gaps. Join one colour from the left wall to the right wall a"
+scripts/games/block_drop/block_drop_sand.gd,3,"code, id, file name or note","## Block Drop RELOADED (owner 2026-12-12): the falling pieces are the same four-square pieces, but"
+scripts/games/block_escape/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/bouncy_ball/bouncy_ball_climb.gd,3,"code, id, file name or note","## Ball Climb Reloaded (owner, 2026-12-02): climb a 3D castle tower. The ball rolls on"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,5,"code, id, file name or note","## 🏰 Reloaded (owner, 2026-12-02: ""the real mode""): a 3D castle-tower climb, level after"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,54,"code, id, file name or note","var mode := ""classic""        # ""classic"" or ""reloaded"""
+scripts/games/bouncy_ball/bouncy_ball_game.gd,69,"code, id, file name or note","var win_dialog: Control      # Reloaded level climbed: a small card, ▶ Next level first (owner 2026-12-04)"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,70,"code, id, file name or note",var play_level := 0          # Reloaded: the level to play next (0 = the furthest one)
+scripts/games/bouncy_ball/bouncy_ball_game.gd,71,"code, id, file name or note",var mode_switch: CheckButton # Landing: Classic ◀▶ Reloaded (Reloaded is the default)
+scripts/games/bouncy_ball/bouncy_ball_game.gd,174,"code, id, file name or note","# One ▶ Play with a Classic / Reloaded switch under it (owner 2026-12-04: ""do the toggle"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,176,"code, id, file name or note","# ""play"": [{""text"": ""🏰  "" + tr(""Reloaded""), ""sub"": ""Climb the 3D castle tower"", ""action"": _start_reloaded}],"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,193,text a player may see,"""helps"": [{""text"": ""❤ Continue"", ""how"": ""When a climb ends, carry on from there: a pad catches the ball (Reloaded: one heart on your last safe ledge). Once a ru"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,218,"code, id, file name or note",func _start_reloaded() -> void:
+scripts/games/bouncy_ball/bouncy_ball_game.gd,219,"code, id, file name or note","mode = ""reloaded"""
+scripts/games/bouncy_ball/bouncy_ball_game.gd,228,"code, id, file name or note",_start_reloaded()
+scripts/games/bouncy_ball/bouncy_ball_game.gd,231,"code, id, file name or note","mode = ""reloaded"""
+scripts/games/bouncy_ball/bouncy_ball_game.gd,236,"code, id, file name or note","mode = ""reloaded"""
+scripts/games/bouncy_ball/bouncy_ball_game.gd,241,"code, id, file name or note","view_box.visible = mode == ""reloaded"""
+scripts/games/bouncy_ball/bouncy_ball_game.gd,242,"code, id, file name or note","if mode == ""reloaded"":"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,328,"code, id, file name or note","if started or helped or not (climb.over if mode == ""reloaded"" else engine.over):"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,331,"code, id, file name or note","if mode == ""reloaded"":"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,378,"code, id, file name or note","if mode == ""reloaded"":"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,386,"code, id, file name or note","if mode == ""reloaded"":"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,396,"code, id, file name or note","## Reloaded: hold and drag sideways to roll, a quick tap jumps (a second finger also jumps);"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,419,"code, id, file name or note","if started and mode == ""reloaded"" and event is InputEventKey and event.pressed and not event.echo:"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,426,"code, id, file name or note","if mode == ""reloaded"":"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,454,"code, id, file name or note","if started and mode == ""reloaded"":"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,460,"code, id, file name or note","if started and mode == ""reloaded"":"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,568,text a player may see,"info.high(""Best level (Reloaded)"", lv)"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,645,"code, id, file name or note","if mode == ""reloaded"":"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,673,"code, id, file name or note","if mode == ""reloaded"":"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,742,"code, id, file name or note","## Reloaded HUD: hearts and coins under the top bar, the climb's progress bar on the side."
+scripts/games/bouncy_ball/bouncy_ball_game.gd,895,"code, id, file name or note",## Which copy has more progress: coins ever earned plus Reloaded levels reached.
+scripts/games/bouncy_ball/bouncy_ball_game.gd,983,text a player may see,"var how := HomeKit.label(tr(""Earn coins in Reloaded: pick them up on the ledges, plus 5 + the level for climbing it.""), 20, Color(1, 1, 1, 0.7))"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,1208,"code, id, file name or note",## A Classic ◀▶ Reloaded slider under ▶ Play on the Landing.
+scripts/games/bouncy_ball/bouncy_ball_game.gd,1227,text a player may see,"var l2 := _mode_label(tr(""Reloaded""), true)"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,1234,"code, id, file name or note","func _mode_label(t: String, reloaded: bool) -> Button:"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,1242,"code, id, file name or note",b.pressed.connect(func(): mode_switch.button_pressed = reloaded)
+scripts/games/bouncy_ball/bouncy_ball_game.gd,1272,text a player may see,"body.add_child(HomeKit.label(tr(""Reloaded: clear a level to open the next.""), 20, Color(1, 1, 1, 0.7), true, true))"
+scripts/games/bouncy_ball/bouncy_ball_game.gd,1297,"code, id, file name or note","mode = ""reloaded"""
+scripts/games/bouncy_ball/bouncy_ball_game.gd,1304,"code, id, file name or note",home.play_now(_start_reloaded)
+scripts/games/bouncy_ball/bouncy_ball_game.gd,1368,"code, id, file name or note","mode = ""reloaded"""
+scripts/games/bouncy_ball/bouncy_ball_help.gd,9,text a player may see,"""🏰 Reloaded: climb to the flag at the top of 20 places: castles, city blocks, cliffs, shafts, a dam, a space station and more. Hold and drag sideways to roll th"
+scripts/games/bouncy_ball/bouncy_ball_help.gd,27,text a player may see,"""Reloaded: jump from the edge of a ledge, and roll in mid-air to line up the landing."","
+scripts/games/bouncy_ball/bouncy_ball_help.gd,34,text a player may see,"const STATS := [""Best level (Reloaded)"", ""Best height"", ""Best score (Easy)"", ""Best score (Normal)"", ""Best score (Hard)"", ""Best combo"", ""Colour matches"", ""Games "
+scripts/games/bouncy_ball/bouncy_ball_help.gd,39,text a player may see,"{""id"": ""tower_top"", ""icon"": ""🏰"", ""title"": ""Tower Top"", ""key"": ""Best level (Reloaded)"", ""at"": 10, ""xp"": 40},"
+scripts/games/bouncy_ball/bouncy_ball_i18n.gd,32,text a player may see,"""Best level (Reloaded)"": ""Mejor nivel (Recargado)"","
+scripts/games/bouncy_ball/bouncy_ball_i18n.gd,69,text a player may see,"""Earn coins in Reloaded: pick them up on the ledges, plus 5 + the level for climbing it."": ""Gana monedas en Reloaded: recógelas en las cornisas, y 5 + el nivel "
+scripts/games/bouncy_ball/bouncy_ball_i18n.gd,176,text a player may see,"""Reloaded"": ""Recargado"","
+scripts/games/bouncy_ball/bouncy_ball_i18n.gd,177,text a player may see,"""Reloaded: clear a level to open the next."": ""Recargado: supera un nivel para abrir el siguiente."","
+scripts/games/bouncy_ball/bouncy_ball_i18n.gd,178,text a player may see,"""Reloaded: jump from the edge of a ledge, and roll in mid-air to line up the landing."": ""Reloaded: salta desde el borde de la cornisa y rueda en el aire para al"
+scripts/games/bouncy_ball/bouncy_ball_i18n.gd,238,text a player may see,"""When a climb ends, carry on from there: a pad catches the ball (Reloaded: one heart on your last safe ledge). Once a run. Your records stay as they were before"
+scripts/games/bouncy_ball/bouncy_ball_i18n.gd,268,text a player may see,"""🏰 Reloaded: climb to the flag at the top of 20 places: castles, city blocks, cliffs, shafts, a dam, a space station and more. Hold and drag sideways to roll th"
+scripts/games/bouncy_ball/bouncy_ball_world.gd,3,"code, id, file name or note","## Ball Climb Reloaded: the wall you climb, its ledges, coins, the flag, the ball and the"
+scripts/games/box_pusher/box_pusher_game.gd,15,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/box_pusher/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/brick_breaker/brick_breaker_carousel.gd,6,"code, id, file name or note","## Reloaded, each with its picture and one short line)."
+scripts/games/brick_breaker/brick_breaker_carousel.gd,71,text a player may see,"_mode_door(ms, 1, ""Reloaded"", ""Power-ups, multi-ball, explosions. Wild!"", ""reloaded"")"
+scripts/games/brick_breaker/brick_breaker_carousel.gd,126,"code, id, file name or note",_start(1 if g.last_reloaded else 0)
+scripts/games/brick_breaker/brick_breaker_carousel.gd,193,"code, id, file name or note","## kind: thread, hero_landing, hero_modes, classic / reloaded (doors)."
+scripts/games/brick_breaker/brick_breaker_carousel.gd,317,"code, id, file name or note","var re := kind == ""reloaded"""
+scripts/games/brick_breaker/brick_breaker_engine.gd,11,"code, id, file name or note",## Two modes (set `reloaded` before reset()):
+scripts/games/brick_breaker/brick_breaker_engine.gd,13,"code, id, file name or note","## - Reloaded: broken bricks drop power-ups (catch them with the paddle),"
+scripts/games/brick_breaker/brick_breaker_engine.gd,31,"code, id, file name or note",# ---- Reloaded ----
+scripts/games/brick_breaker/brick_breaker_engine.gd,58,"code, id, file name or note",var reloaded := false
+scripts/games/brick_breaker/brick_breaker_engine.gd,121,"code, id, file name or note","return {""reloaded"": reloaded, ""field"": field.x, ""paddle"": paddle_x, ""stuck"": stuck, ""lives"": lives, ""score"": score, ""level"": level,"
+scripts/games/brick_breaker/brick_breaker_engine.gd,128,"code, id, file name or note","reloaded = bool(d.get(""reloaded"", false))"
+scripts/games/brick_breaker/brick_breaker_engine.gd,224,"code, id, file name or note",var tnt := reloaded and not steel and hp == 1 and cut < 0 and rng.randf() < TNT_CHANCE
+scripts/games/brick_breaker/brick_breaker_engine.gd,317,"code, id, file name or note",if reloaded:
+scripts/games/brick_breaker/brick_breaker_engine.gd,462,"code, id, file name or note",if reloaded:
+scripts/games/brick_breaker/brick_breaker_engine.gd,466,"code, id, file name or note",if not reloaded:
+scripts/games/brick_breaker/brick_breaker_game.gd,13,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/brick_breaker/brick_breaker_game.gd,50,"code, id, file name or note",# ---- Reloaded mode (power-ups + the warping grid) ----
+scripts/games/brick_breaker/brick_breaker_game.gd,67,"code, id, file name or note",var reloaded := false
+scripts/games/brick_breaker/brick_breaker_game.gd,68,"code, id, file name or note",var best_reloaded: int = 0
+scripts/games/brick_breaker/brick_breaker_game.gd,94,"code, id, file name or note","last_reloaded = prefs is Dictionary and bool(prefs.get(""reloaded"", false))"
+scripts/games/brick_breaker/brick_breaker_game.gd,220,"code, id, file name or note",if best_reloaded > 0:
+scripts/games/brick_breaker/brick_breaker_game.gd,221,text a player may see,"info.high(""Reloaded best"", best_reloaded)"
+scripts/games/brick_breaker/brick_breaker_game.gd,240,"code, id, file name or note",func _start_reloaded() -> void:
+scripts/games/brick_breaker/brick_breaker_game.gd,245,"code, id, file name or note",_start_mode(reloaded)
+scripts/games/brick_breaker/brick_breaker_game.gd,249,"code, id, file name or note",if r != last_reloaded:
+scripts/games/brick_breaker/brick_breaker_game.gd,250,"code, id, file name or note",last_reloaded = r
+scripts/games/brick_breaker/brick_breaker_game.gd,251,"code, id, file name or note","SaveUtil.write(PREFS_PATH, {""reloaded"": r})"
+scripts/games/brick_breaker/brick_breaker_game.gd,254,"code, id, file name or note",reloaded = r
+scripts/games/brick_breaker/brick_breaker_game.gd,255,"code, id, file name or note",engine.reloaded = r
+scripts/games/brick_breaker/brick_breaker_game.gd,266,text a player may see,"banner = tr(""RELOADED!"")"
+scripts/games/brick_breaker/brick_breaker_game.gd,288,"code, id, file name or note",return best_reloaded if reloaded else best
+scripts/games/brick_breaker/brick_breaker_game.gd,294,"code, id, file name or note","## right for Classic mode, but it would kill Reloaded's glow, so Reloaded"
+scripts/games/brick_breaker/brick_breaker_game.gd,305,"code, id, file name or note","home._set_retro(not reloaded and skin != ""voodoo"")"
+scripts/games/brick_breaker/brick_breaker_game.gd,357,"code, id, file name or note",elif reloaded and engine.score > best_reloaded:
+scripts/games/brick_breaker/brick_breaker_game.gd,358,"code, id, file name or note",best_reloaded = engine.score
+scripts/games/brick_breaker/brick_breaker_game.gd,359,"code, id, file name or note",elif not reloaded and engine.score > best:
+scripts/games/brick_breaker/brick_breaker_game.gd,362,"code, id, file name or note","SaveUtil.write(BEST_PATH, {""best"": best, ""best_reloaded"": best_reloaded})"
+scripts/games/brick_breaker/brick_breaker_game.gd,367,"code, id, file name or note",if reloaded:
+scripts/games/brick_breaker/brick_breaker_game.gd,368,text a player may see,"info.best(""Reloaded best"", best_reloaded)"
+scripts/games/brick_breaker/brick_breaker_game.gd,404,"code, id, file name or note",if reloaded:
+scripts/games/brick_breaker/brick_breaker_game.gd,411,"code, id, file name or note",if reloaded:
+scripts/games/brick_breaker/brick_breaker_game.gd,424,"code, id, file name or note",if reloaded:
+scripts/games/brick_breaker/brick_breaker_game.gd,427,"code, id, file name or note","if reloaded and engine.has_power(""laser""):"
+scripts/games/brick_breaker/brick_breaker_game.gd,439,"code, id, file name or note",if reloaded:
+scripts/games/brick_breaker/brick_breaker_game.gd,443,"code, id, file name or note","var bc := Color.from_hsv(fmod(t * 0.8, 1.0), 0.6, 1.0) if reloaded else Color(1, 0.9, 0.4)"
+scripts/games/brick_breaker/brick_breaker_game.gd,450,"code, id, file name or note",if not reloaded:
+scripts/games/brick_breaker/brick_breaker_game.gd,477,"code, id, file name or note",if reloaded and b.tnt:
+scripts/games/brick_breaker/brick_breaker_game.gd,492,"code, id, file name or note",if reloaded:
+scripts/games/brick_breaker/brick_breaker_game.gd,505,"code, id, file name or note",elif reloaded and b.tnt:
+scripts/games/brick_breaker/brick_breaker_game.gd,602,"code, id, file name or note","var r := BBEngine.BALL_R * s * (0.6 + 1.2 * f) * (1.6 if reloaded and engine.has_power(""pierce"") else 1.0)"
+scripts/games/brick_breaker/brick_breaker_game.gd,606,"code, id, file name or note",if reloaded:
+scripts/games/brick_breaker/brick_breaker_game.gd,633,"code, id, file name or note",if not reloaded:
+scripts/games/brick_breaker/brick_breaker_game.gd,764,"code, id, file name or note",var last_reloaded := false   # the last mode played
+scripts/games/brick_breaker/brick_breaker_game.gd,780,text a player may see,"return tr(""Reloaded"" if bool(d.get(""reloaded"", false)) else ""Classic"") + ""  "" + tr(""Score: %d"") % int(d.get(""score"", 0))"
+scripts/games/brick_breaker/brick_breaker_game.gd,785,"code, id, file name or note",_start_mode(last_reloaded)
+scripts/games/brick_breaker/brick_breaker_game.gd,787,"code, id, file name or note",reloaded = engine.reloaded
+scripts/games/brick_breaker/brick_breaker_game.gd,802,"code, id, file name or note",func review_reloaded() -> void:
+scripts/games/brick_breaker/brick_breaker_game.gd,820,"code, id, file name or note",best_reloaded = 123450
+scripts/games/brick_breaker/brick_breaker_game.gd,866,text a player may see,"{""text"": ""⚡  Reloaded"", ""sub"": ""Power-ups, multi-ball, explosions. Wild!"", ""action"": _start_reloaded},"
+scripts/games/brick_breaker/brick_breaker_game.gd,928,"code, id, file name or note",# shards when a brick breaks; Reloaded adds the warping grid (explosions
+scripts/games/brick_breaker/brick_breaker_game.gd,941,"code, id, file name or note",if reloaded and grid_nx > 0:
+scripts/games/brick_breaker/brick_breaker_game.gd,998,"code, id, file name or note",if not reloaded or grid_nx == 0:
+scripts/games/brick_breaker/brick_breaker_game.gd,1031,"code, id, file name or note","_shatter(br, col, 10 if reloaded else 6)"
+scripts/games/brick_breaker/brick_breaker_game.gd,1032,"code, id, file name or note",if not reloaded:
+scripts/games/brick_breaker/brick_breaker_game.gd,1046,"code, id, file name or note","_burst(p, Color.WHITE, 6 if reloaded else 4, 180.0)"
+scripts/games/brick_breaker/brick_breaker_game.gd,1080,"code, id, file name or note",if reloaded:
+scripts/games/brick_breaker/brick_breaker_game.gd,1097,"code, id, file name or note",## Level clear in Reloaded: the whole field goes up.
+scripts/games/brick_breaker/brick_breaker_game.gd,1100,"code, id, file name or note",if reloaded:
+scripts/games/brick_breaker/brick_breaker_game.gd,1141,"code, id, file name or note","best_reloaded = int(data.get(""best_reloaded"", 0))"
+scripts/games/brick_breaker/brick_breaker_game.gd,1149,"code, id, file name or note","for k in [""best"", ""best_reloaded""]:"
+scripts/games/brick_breaker/brick_breaker_help.gd,16,text a player may see,"""Reloaded mode: broken bricks drop power-ups. Catch them with the paddle."","
+scripts/games/brick_breaker/brick_breaker_help.gd,26,text a player may see,"""In Reloaded, aim for TNT bricks: one hit can clear a whole corner."","
+scripts/games/brick_breaker/brick_breaker_help.gd,29,text a player may see,"const STATS := [""Best score"", ""Reloaded best"", ""Highest level"", ""Games played""]"
+scripts/games/brick_breaker/brick_breaker_help.gd,36,text a player may see,"{""id"": ""goal4"", ""icon"": ""⚡"", ""title"": ""Reloaded"", ""key"": ""Reloaded best"", ""at"": 1500},"
+scripts/games/brick_breaker/brick_breaker_help.gd,37,text a player may see,"{""id"": ""goal5"", ""icon"": ""💥"", ""title"": ""Total Mayhem"", ""key"": ""Reloaded best"", ""at"": 6000},"
+scripts/games/brick_breaker/brick_breaker_i18n.gd,59,text a player may see,"""In Reloaded, aim for TNT bricks: one hit can clear a whole corner."": ""En Recargado, apunta a los ladrillos TNT: un golpe puede limpiar toda una esquina."","
+scripts/games/brick_breaker/brick_breaker_i18n.gd,113,text a player may see,"""RELOADED!"": ""¡RECARGADO!"","
+scripts/games/brick_breaker/brick_breaker_i18n.gd,116,text a player may see,"""Reloaded"": ""Recargado"","
+scripts/games/brick_breaker/brick_breaker_i18n.gd,117,text a player may see,"""Reloaded best"": ""Mejor en Recargado"","
+scripts/games/brick_breaker/brick_breaker_i18n.gd,118,text a player may see,"""Reloaded mode: broken bricks drop power-ups. Catch them with the paddle."": ""Modo Recargado: los ladrillos rotos sueltan potenciadores. Atrápalos con la paleta."
+scripts/games/brick_breaker/brick_breaker_i18n.gd,184,text a player may see,"""⚡  Reloaded"": ""⚡  Recargado"","
+scripts/games/bridge_master/bridge_master_game.gd,22,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/bubble_pop/bubble_pop_game.gd,16,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/bug_chain/bug_chain_game.gd,18,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/bunco/bunco_game.gd,16,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/calcudoku/calcudoku_game.gd,14,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/calcudoku/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/cannon_duel/cannon_duel_game.gd,26,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/charades/charades_game.gd,16,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/checkers/checkers_game.gd,12,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/checkers/checkers_game.gd,20,"code, id, file name or note","## Not preloaded: apps older than v0.14 don't have it, and the game must still"
+scripts/games/checkers/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/chess/chess_game.gd,21,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/chess/chess_game.gd,26,"code, id, file name or note","## Not preloaded: apps older than v0.14 don't have it, and the game must still"
+scripts/games/chess/chess_game.gd,2866,"code, id, file name or note","home.help_toast(tr(""No connection: your move wasn't sent."") if not ok else tr(""That move didn't go through: the game was reloaded.""))"
+scripts/games/chess/chess_i18n.gd,385,"code, id, file name or note","""That move didn't go through: the game was reloaded."": ""Esa jugada no se registró: la partida se volvió a cargar."","
+scripts/games/chinchon/chinchon_game.gd,21,"code, id, file name or note","## Not preloaded: apps before v0.20 don't have it, and the game must still run there."
+scripts/games/city_defense/city_defense_game.gd,15,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/city_defense/city_defense_game.gd,21,"code, id, file name or note","## RELOADED mode (owner 2026-12-03): four missions with coins, building and"
+scripts/games/city_defense/city_defense_game.gd,22,"code, id, file name or note","## upgrades, farm fields to a neon city (city_defense_reloaded*.gd)."
+scripts/games/city_defense/city_defense_game.gd,23,"code, id, file name or note","const Reloaded = preload(""res://scripts/games/city_defense/city_defense_reloaded.gd"")"
+scripts/games/city_defense/city_defense_game.gd,25,"code, id, file name or note","const RlEngine = preload(""res://scripts/games/city_defense/city_defense_reloaded_engine.gd"")"
+scripts/games/city_defense/city_defense_game.gd,40,"code, id, file name or note",var cloud: Node = null  # CloudSave: RELOADED missions opened + best coins follow the account
+scripts/games/city_defense/city_defense_game.gd,47,"code, id, file name or note",var rl                 # RELOADED screen
+scripts/games/city_defense/city_defense_game.gd,48,"code, id, file name or note",var reloaded := false  # a RELOADED mission is on screen
+scripts/games/city_defense/city_defense_game.gd,66,"code, id, file name or note","# RELOADED reads its progress file fresh each time (Reloaded.progress()), so a pulled copy needs"
+scripts/games/city_defense/city_defense_game.gd,69,"code, id, file name or note","cloud.setup(""city_defense"", Reloaded.PROGRESS_PATH, _cloud_score)"
+scripts/games/city_defense/city_defense_game.gd,105,"code, id, file name or note",if is_node_ready() and home and (started or (reloaded and rl.running and not rl.result_done)):
+scripts/games/city_defense/city_defense_game.gd,167,"code, id, file name or note",rl = Reloaded.new()
+scripts/games/city_defense/city_defense_game.gd,186,"code, id, file name or note",# Owner 2026-12-04: RELOADED is the default -- first and biggest; Classic under it.
+scripts/games/city_defense/city_defense_game.gd,188,text a player may see,"""play"": [{""text"": ""🔥  RELOADED"", ""sub"": ""Build, upgrade, beat the boss"", ""action"": _open_missions,"
+scripts/games/city_defense/city_defense_game.gd,199,"code, id, file name or note","# (until 2026-12-24: ""helps"": [{""text"": ""🏙 Rebuild a city"", ""how"": ""Brings back one destroyed city (RELOADED: repairs the city by 25 and puts out every fire)."","
+scripts/games/city_defense/city_defense_game.gd,202,text a player may see,"""helps"": [{""text"": ""❤ Continue"", ""how"": ""When everything has fallen, the city stands again and you play on. RELOADED: at half strength, with every fire out. Cla"
+scripts/games/city_defense/city_defense_game.gd,226,"code, id, file name or note",reloaded = false
+scripts/games/city_defense/city_defense_game.gd,236,"code, id, file name or note",## New game / Restart / Play again: the same mode (RELOADED: the same mission from its start).
+scripts/games/city_defense/city_defense_game.gd,238,"code, id, file name or note",if reloaded:
+scripts/games/city_defense/city_defense_game.gd,262,"code, id, file name or note",# The kit's Classic retro filter flattens colours: RELOADED's skylines play without it.
+scripts/games/city_defense/city_defense_game.gd,265,"code, id, file name or note",rf.visible = false   # Classic Mode too since 2026-12-24: it smeared the bursts and the pop-ups (was: not reloaded)
+scripts/games/city_defense/city_defense_game.gd,416,"code, id, file name or note","## One save file for both modes: Classic's keys at the top (as always), a RELOADED mission"
+scripts/games/city_defense/city_defense_game.gd,440,"code, id, file name or note",## RELOADED: the mission as it stood at its last build break.
+scripts/games/city_defense/city_defense_game.gd,442,"code, id, file name or note",if reloaded:
+scripts/games/city_defense/city_defense_game.gd,473,"code, id, file name or note",reloaded = true
+scripts/games/city_defense/city_defense_game.gd,478,"code, id, file name or note",reloaded = false
+scripts/games/city_defense/city_defense_game.gd,506,"code, id, file name or note",if reloaded:
+scripts/games/city_defense/city_defense_game.gd,545,"code, id, file name or note","## 🏙 help until 2026-12-24 (the one help is now ❤ Continue): one destroyed city is rebuilt (RELOADED: +25 city, every fire out)."
+scripts/games/city_defense/city_defense_game.gd,547,"code, id, file name or note",if reloaded:
+scripts/games/city_defense/city_defense_game.gd,558,"code, id, file name or note",# ---------- RELOADED ----------
+scripts/games/city_defense/city_defense_game.gd,562,text a player may see,"var parts: Array = home.card(""🔥 RELOADED"")"
+scripts/games/city_defense/city_defense_game.gd,564,text a player may see,"if l.text.ends_with(""RELOADED"") and size.x < 620.0:   # broke into RELOAD / ED at text size 1.4"
+scripts/games/city_defense/city_defense_game.gd,565,text a player may see,"l.text = ""RELOADED"""
+scripts/games/city_defense/city_defense_game.gd,568,"code, id, file name or note",var p: Dictionary = Reloaded.progress()
+scripts/games/city_defense/city_defense_game.gd,611,"code, id, file name or note",Reloaded.set_difficulty(i)
+scripts/games/city_defense/city_defense_game.gd,620,"code, id, file name or note",var p: Dictionary = Reloaded.progress()
+scripts/games/city_defense/city_defense_game.gd,673,"code, id, file name or note",home.play_now(_start_reloaded.bind(i))
+scripts/games/city_defense/city_defense_game.gd,675,"code, id, file name or note",func _start_reloaded(i: int) -> void:
+scripts/games/city_defense/city_defense_game.gd,676,"code, id, file name or note",reloaded = true
+scripts/games/city_defense/city_defense_game.gd,705,"code, id, file name or note",home.play_now(_start_reloaded.bind(3))
+scripts/games/city_defense/city_defense_help.gd,17,"code, id, file name or note","# ""🔥 RELOADED: four missions, from farm fields at dusk to a neon metropolis. Planes fly over and drop bombs or fire missiles."","
+scripts/games/city_defense/city_defense_help.gd,18,"code, id, file name or note","# ""🔥 RELOADED: missions from farm fields at dusk to a capital under siege. Planes fly over and drop bombs or fire missiles."","
+scripts/games/city_defense/city_defense_help.gd,19,text a player may see,"""🔥 RELOADED: twelve missions, from farm fields at dusk to the last city standing. Planes fly over and drop bombs or fire missiles."","
+scripts/games/city_defense/city_defense_help.gd,20,text a player may see,"""RELOADED: pick Easy, Normal or Hard above the mission list. ★ shows the hardest one you have cleared a mission on."","
+scripts/games/city_defense/city_defense_help.gd,21,text a player may see,"""RELOADED: on Normal and Hard, a plane brought down by an automatic gun earns fewer coins than one you shoot yourself, and each automatic gun of a kind costs mo"
+scripts/games/city_defense/city_defense_help.gd,22,text a player may see,"""RELOADED: watch for special enemies. A Jammer silences every automatic gun below it, an Ironclad shrugs off light automatic shells, an Ace weaves past guns tha"
+scripts/games/city_defense/city_defense_help.gd,23,text a player may see,"""RELOADED: from Riverside City on, some rooftops are fortified build pads (🏰). Only they can hold a fortified tower, and anything built up there is armoured (+2"
+scripts/games/city_defense/city_defense_help.gd,24,text a player may see,"""RELOADED: tap the sky and your nearest ready cannon fires a shell there. A plane shot down is worth coins (most 10), a bomb or missile 1."","
+scripts/games/city_defense/city_defense_help.gd,25,text a player may see,"""RELOADED: tap a build pad on the ground to build a cannon, upgrade it or sell it. Pads glow when you can afford something."","
+scripts/games/city_defense/city_defense_help.gd,26,text a player may see,"""RELOADED: between waves you have time to build and upgrade. The clock waits while a build pad is open; ⚔ Go! starts the next wave at once."","
+scripts/games/city_defense/city_defense_help.gd,27,text a player may see,"""RELOADED: anything that lands damages the city and starts a fire. Fires drain 1 coin at a time (-1) until they burn out; the fire crew puts them out faster."","
+scripts/games/city_defense/city_defense_help.gd,28,"code, id, file name or note","# ""RELOADED: Old Town adds the fire crew, Riverside City flak guns and flares (they lure missiles away), the Neon Metropolis SAM launchers."","
+scripts/games/city_defense/city_defense_help.gd,29,text a player may see,"""RELOADED: build a whole defence system. Auto cannons and Civil Defence posts (they slowly repair the city while nothing is hitting it) from the start; Old Town"
+scripts/games/city_defense/city_defense_help.gd,30,text a player may see,"""RELOADED: after the waves a boss ship comes in. Destroy it to clear the mission and open the next one. If the city reaches 0% the mission is lost. Leave any ti"
+scripts/games/city_defense/city_defense_help.gd,36,text a player may see,"""RELOADED: an upgraded cannon reloads much faster. Two strong cannons can beat four weak ones."","
+scripts/games/city_defense/city_defense_help.gd,37,text a player may see,"""RELOADED: a drone bay works for you while you aim: upgrade it for more ammo, a faster refill, then double damage."","
+scripts/games/city_defense/city_defense_help.gd,38,text a player may see,"""RELOADED: a Jammer first, always: every second it lives, your automatic guns below it do nothing."","
+scripts/games/city_defense/city_defense_help.gd,39,text a player may see,"""RELOADED: automatic guns help, but keep two strong cannons of your own for whatever gets past them."","
+scripts/games/city_defense/city_defense_help.gd,40,text a player may see,"""RELOADED: shoot the plane before it drops its bombs: 10 coins, and no fires to pay for."","
+scripts/games/city_defense/city_defense_help.gd,42,text a player may see,"const STATS := [""Best score"", ""Highest wave"", ""Games played"", ""Best mission (Reloaded)"", ""Missions cleared (Reloaded)"", ""Missions lost (Reloaded)"", ""Best Reload"
+scripts/games/city_defense/city_defense_i18n.gd,32,text a player may see,"""Best Reloaded score"": ""Mejor puntuación RELOADED"","
+scripts/games/city_defense/city_defense_i18n.gd,33,text a player may see,"""Best mission (Reloaded)"": ""Mejor misión (RELOADED)"","
+scripts/games/city_defense/city_defense_i18n.gd,133,text a player may see,"""Missions cleared (Reloaded)"": ""Misiones superadas (RELOADED)"","
+scripts/games/city_defense/city_defense_i18n.gd,134,text a player may see,"""Missions lost (Reloaded)"": ""Misiones perdidas (RELOADED)"","
+scripts/games/city_defense/city_defense_i18n.gd,174,text a player may see,"""RELOADED"": ""RECARGADO"","
+scripts/games/city_defense/city_defense_i18n.gd,175,text a player may see,"""RELOADED: a Jammer first, always: every second it lives, your automatic guns below it do nothing."": ""RELOADED: primero el Inhibidor, siempre: mientras siga en "
+scripts/games/city_defense/city_defense_i18n.gd,176,text a player may see,"""RELOADED: a drone bay works for you while you aim: upgrade it for more ammo, a faster refill, then double damage."": ""RELOADED: una base de drones trabaja por t"
+scripts/games/city_defense/city_defense_i18n.gd,177,text a player may see,"""RELOADED: after the waves a boss ship comes in. Destroy it to clear the mission and open the next one. If the city reaches 0% the mission is lost. Leave any ti"
+scripts/games/city_defense/city_defense_i18n.gd,178,text a player may see,"""RELOADED: an upgraded cannon reloads much faster. Two strong cannons can beat four weak ones."": ""RELOADED: un cañón mejorado recarga mucho más rápido. Dos caño"
+scripts/games/city_defense/city_defense_i18n.gd,179,text a player may see,"""RELOADED: anything that lands damages the city and starts a fire. Fires drain 1 coin at a time (-1) until they burn out; the fire crew puts them out faster."": "
+scripts/games/city_defense/city_defense_i18n.gd,180,text a player may see,"""RELOADED: automatic guns help, but keep two strong cannons of your own for whatever gets past them."": ""RELOADED: las armas automáticas ayudan, pero conserva do"
+scripts/games/city_defense/city_defense_i18n.gd,181,text a player may see,"""RELOADED: between waves you have time to build and upgrade. The clock waits while a build pad is open; ⚔ Go! starts the next wave at once."": ""RELOADED: entre o"
+scripts/games/city_defense/city_defense_i18n.gd,182,text a player may see,"""RELOADED: build a whole defence system. Auto cannons and Civil Defence posts (they slowly repair the city while nothing is hitting it) from the start; Old Town"
+scripts/games/city_defense/city_defense_i18n.gd,183,text a player may see,"""RELOADED: from Riverside City on, some rooftops are fortified build pads (🏰). Only they can hold a fortified tower, and anything built up there is armoured (+2"
+scripts/games/city_defense/city_defense_i18n.gd,184,text a player may see,"""RELOADED: on Normal and Hard, a plane brought down by an automatic gun earns fewer coins than one you shoot yourself, and each automatic gun of a kind costs mo"
+scripts/games/city_defense/city_defense_i18n.gd,185,text a player may see,"""RELOADED: pick Easy, Normal or Hard above the mission list. ★ shows the hardest one you have cleared a mission on."": ""RELOADED: elige Fácil, Normal o Difícil s"
+scripts/games/city_defense/city_defense_i18n.gd,186,text a player may see,"""RELOADED: shoot the plane before it drops its bombs: 10 coins, and no fires to pay for."": ""RELOADED: derriba el avión antes de que suelte sus bombas: 10 moneda"
+scripts/games/city_defense/city_defense_i18n.gd,187,text a player may see,"""RELOADED: tap a build pad on the ground to build a cannon, upgrade it or sell it. Pads glow when you can afford something."": ""RELOADED: toca una base de obra e"
+scripts/games/city_defense/city_defense_i18n.gd,188,text a player may see,"""RELOADED: tap the sky and your nearest ready cannon fires a shell there. A plane shot down is worth coins (most 10), a bomb or missile 1."": ""RELOADED: toca el "
+scripts/games/city_defense/city_defense_i18n.gd,189,text a player may see,"""RELOADED: watch for special enemies. A Jammer silences every automatic gun below it, an Ironclad shrugs off light automatic shells, an Ace weaves past guns tha"
+scripts/games/city_defense/city_defense_i18n.gd,260,text a player may see,"""When everything has fallen, the city stands again and you play on. RELOADED: at half strength, with every fire out. Classic Mode: three cities, from the start "
+scripts/games/city_defense/city_defense_i18n.gd,310,text a player may see,"""🔥  RELOADED"": ""🔥  RELOADED"","
+scripts/games/city_defense/city_defense_i18n.gd,311,text a player may see,"""🔥 RELOADED"": ""🔥 RELOADED"","
+scripts/games/city_defense/city_defense_i18n.gd,312,text a player may see,"""🔥 RELOADED: twelve missions, from farm fields at dusk to the last city standing. Planes fly over and drop bombs or fire missiles."": ""🔥 RELOADED: doce misiones,"
+scripts/games/city_defense/city_defense_reloaded.gd,3,"code, id, file name or note","## City Defense RELOADED screen (owner 2026-12-03): HUD, build pads, shop"
+scripts/games/city_defense/city_defense_reloaded.gd,4,"code, id, file name or note",## panel for city_defense_reloaded_engine.gd. Lives on top of
+scripts/games/city_defense/city_defense_reloaded.gd,9,"code, id, file name or note","const RlEngine = preload(""res://scripts/games/city_defense/city_defense_reloaded_engine.gd"")"
+scripts/games/city_defense/city_defense_reloaded.gd,15,"code, id, file name or note","const PROGRESS_PATH := ""user://city_defense_reloaded.json"""
+scripts/games/city_defense/city_defense_reloaded.gd,629,text a player may see,"info.add(""Missions cleared (Reloaded)"")"
+scripts/games/city_defense/city_defense_reloaded.gd,630,text a player may see,"info.high(""Best mission (Reloaded)"", m + 1)"
+scripts/games/city_defense/city_defense_reloaded.gd,632,text a player may see,"info.high(""Best Reloaded score"", engine.earned)"
+scripts/games/city_defense/city_defense_reloaded.gd,664,text a player may see,"info.add(""Missions lost (Reloaded)"")"
+scripts/games/city_defense/city_defense_reloaded.gd,717,"code, id, file name or note",## The 🏙 help in RELOADED. (Not used since 2026-12-24: the one help is ❤ Continue.)
+scripts/games/city_defense/city_defense_reloaded_engine.gd,3,"code, id, file name or note","## City Defense RELOADED (owner 2026-12-03): four missions, farm fields to a"
+scripts/games/city_defense/city_defense_view.gd,3,"code, id, file name or note","## What City Defense RELOADED looks like (owner 2026-12-30, ""make the graphics better""): the town, sky,"
+scripts/games/city_defense/city_defense_view.gd,14,"code, id, file name or note","const RlEngine = preload(""res://scripts/games/city_defense/city_defense_reloaded_engine.gd"")"
+scripts/games/city_defense/city_defense_view.gd,64,"code, id, file name or note",var rl                       # the RELOADED screen
+scripts/games/city_defense/city_defense_view.gd,973,"code, id, file name or note",var bar := -1.0        # what is being reloaded: a thin bar under the gun
+scripts/games/code_breaker/code_breaker_game.gd,15,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/code_breaker/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/color_clash/color_clash_game.gd,15,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/color_clash/color_clash_game.gd,354,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/color_sort/color_sort_game.gd,25,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/color_sort/color_sort_game.gd,27,"code, id, file name or note","## Skulls, bones, dolls for the Voodoo skin. Loaded, never preloaded: apps before v0.21 lack it."
+scripts/games/color_sort/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/connect4/connect4_game.gd,13,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/connect4/connect4_game.gd,16,"code, id, file name or note",## Voodoo Mode (skulls vs voodoo dolls); not preloaded either (apps before v0.21).
+scripts/games/connect4/connect4_game.gd,20,"code, id, file name or note","## Not preloaded: apps older than v0.14 don't have it, and the game must still"
+scripts/games/crazy_eights/crazy_eights_game.gd,19,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/creation/creation_game.gd,24,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/crossword/crossword_game.gd,15,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/crossword/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/crypt_crawler/crypt_crawler_game.gd,23,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/cryptogram/cryptogram_game.gd,18,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/cryptogram/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/digit_recall/digit_recall_game.gd,16,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/digit_recall/digit_recall_game.gd,463,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/dominoes/dominoes_game.gd,24,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/dots_boxes/dots_boxes_game.gd,12,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/dots_boxes/dots_boxes_game.gd,20,"code, id, file name or note","## Not preloaded: apps older than v0.14 don't have it, and the game must still"
+scripts/games/dots_boxes/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/el_9/el_9_game.gd,20,"code, id, file name or note","## Not preloaded: apps before v0.20 don't have it, and the game must still run there."
+scripts/games/emoji_guess/emoji_guess_game.gd,19,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/evolution/evolution_game.gd,30,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/farkle/farkle_game.gd,21,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/fastest_finger/fastest_finger_game.gd,19,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/fifteen_puzzle/fifteen_puzzle_game.gd,18,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/fifteen_puzzle/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/five_in_row/five_in_row_game.gd,19,"code, id, file name or note",## Not preloaded: apps before v0.20 / v0.14 don't have these.
+scripts/games/five_in_row/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/flood_it/flood_it_game.gd,19,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/flood_it/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/fortune_ball/fortune_ball_game.gd,19,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/freecell/freecell_game.gd,19,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/frog_crossing/frog_crossing_game.gd,16,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/g2048/g2048_game.gd,14,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/gem_match/gem_match_game.gd,19,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/gem_match/gem_match_game.gd,22,"code, id, file name or note","## Skull mode skin. Loaded, never preloaded: packs also run on apps before"
+scripts/games/geometry_wars/geometry_wars_game.gd,52,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/gin_rummy/gin_rummy_game.gd,20,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/go_fish/go_fish_game.gd,19,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/hangman/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/hangman/hangman_game.gd,10,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/hanoi/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/hanoi/hanoi_game.gd,17,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/hearts/hearts_game.gd,21,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/hex/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/hex/hex_game.gd,20,"code, id, file name or note",## Not preloaded: apps before v0.20 / v0.14 don't have these.
+scripts/games/hidato/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/hidato/hidato_game.gd,19,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/ink_ninja/ink_ninja_game.gd,228,"code, id, file name or note","# _music(""calm"", ""asian"")   # 🏠 Home reloaded the scene: no film again"
+scripts/games/ink_ninja/ink_ninja_game.gd,229,"code, id, file name or note",_menu_music()   # 🏠 Home reloaded the scene: no film again
+scripts/games/kakuro/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/kakuro/kakuro_game.gd,14,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/kings_cup/kings_cup_game.gd,7,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/knot_untie/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/last_shift/last_shift_achievements.gd,61,"code, id, file name or note","## ids are these achievement ids (CHALLENGES in last_shift_help.gd). APK-side: never preloaded, and"
+scripts/games/last_shift/last_shift_game.gd,33,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/last_shift2/last_shift2_achievements.gd,61,"code, id, file name or note","## ids are these achievement ids (CHALLENGES in last_shift2_help.gd). APK-side: never preloaded, and"
+scripts/games/last_shift2/last_shift2_game.gd,33,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/liars_dice/liars_dice_game.gd,26,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/lights_out/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/lights_out/lights_out_game.gd,10,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/lot_escape/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/mahjong/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/mahjong/mahjong_game.gd,19,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/mancala/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/mancala/mancala_game.gd,12,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/mancala/mancala_game.gd,20,"code, id, file name or note","## Not preloaded: apps older than v0.14 don't have it, and the game must still"
+scripts/games/maze_muncher/maze_muncher_game.gd,21,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/maze_paint/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/maze_trail/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/maze_trail/maze_trail_game.gd,20,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/memory/memory_game.gd,15,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/memory/memory_game.gd,18,"code, id, file name or note",## Not preloaded either: apps older than v0.14 don't have it (no Online button).
+scripts/games/memory_grid/memory_grid_game.gd,15,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/memory_grid/memory_grid_game.gd,419,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/minesweeper/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/minesweeper/minesweeper_game.gd,20,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/mini_golf/mini_golf_game.gd,22,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/mini_golf_3d/mini_golf_3d_game.gd,33,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/moon_lander/moon_lander_carousel.gd,10,"code, id, file name or note","const Rules = preload(""res://scripts/games/moon_lander/moon_lander_reloaded.gd"")"
+scripts/games/moon_lander/moon_lander_flight.gd,3,"code, id, file name or note","## Moon Lander RELOADED, the playing part: the 3D world in its own viewport, the readouts, the modes, the result"
+scripts/games/moon_lander/moon_lander_flight.gd,7,"code, id, file name or note","const Rules = preload(""res://scripts/games/moon_lander/moon_lander_reloaded.gd"")"
+scripts/games/moon_lander/moon_lander_flight.gd,76,text a player may see,"name = ""Reloaded"""
+scripts/games/moon_lander/moon_lander_flight.gd,222,text a player may see,"""expedition"": return tr(""Best: %s"") % str(_stat(""RELOADED best score""))"
+scripts/games/moon_lander/moon_lander_flight.gd,274,"code, id, file name or note",game.enter_reloaded()
+scripts/games/moon_lander/moon_lander_flight.gd,425,text a player may see,"info.add(""RELOADED landings"")"
+scripts/games/moon_lander/moon_lander_flight.gd,511,text a player may see,"_record(""RELOADED best score"", e.score, note)"
+scripts/games/moon_lander/moon_lander_flight.gd,513,text a player may see,"info.add(""RELOADED games"")"
+scripts/games/moon_lander/moon_lander_flight.gd,514,text a player may see,"info.high(""RELOADED highest level"", e.level)"
+scripts/games/moon_lander/moon_lander_flight.gd,645,"code, id, file name or note","SaveUtil.write(game.SAVE_PATH, {""reloaded"": true, ""mode"": mode, ""score"": e.score, ""level"": e.level, ""landers"": e.landers,"
+scripts/games/moon_lander/moon_lander_fx.gd,3,"code, id, file name or note","## Moon Lander RELOADED: smoke, dust, sparks and pieces. Two pools of soft discs (see-through and glowing), each"
+scripts/games/moon_lander/moon_lander_game.gd,6,"code, id, file name or note","## Two games in one: Classic is drawn and run here, as it always was; RELOADED (3D, modes, hangar) is"
+scripts/games/moon_lander/moon_lander_game.gd,21,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/moon_lander/moon_lander_game.gd,35,"code, id, file name or note","const PAINTS := Ships.PAINTS          # [name, Classic outline, RELOADED foil, RELOADED cabin, price]"
+scripts/games/moon_lander/moon_lander_game.gd,50,"code, id, file name or note",var reloaded := false
+scripts/games/moon_lander/moon_lander_game.gd,216,text a player may see,"{""text"": ""🚀  "" + tr(""RELOADED""), ""sub"": ""Huge maps, deep canyons, a new look"", ""action"": rl.play_mode.bind(""expedition"")}],"
+scripts/games/moon_lander/moon_lander_game.gd,245,"code, id, file name or note","## too, which squashed Classic to a strip). RELOADED has its own screen."
+scripts/games/moon_lander/moon_lander_game.gd,283,"code, id, file name or note","touch_pad.button_pressed.connect(_on_pad_button)   # RELOADED's abilities: B boost, X shield, Y hover"
+scripts/games/moon_lander/moon_lander_game.gd,341,"code, id, file name or note",if reloaded:
+scripts/games/moon_lander/moon_lander_game.gd,346,"code, id, file name or note",func enter_reloaded() -> void:
+scripts/games/moon_lander/moon_lander_game.gd,348,"code, id, file name or note",reloaded = true
+scripts/games/moon_lander/moon_lander_game.gd,360,"code, id, file name or note",reloaded = false
+scripts/games/moon_lander/moon_lander_game.gd,380,"code, id, file name or note","# RELOADED's warm worlds (Mars, Dune World) the whole map turned one flat orange with no"
+scripts/games/moon_lander/moon_lander_game.gd,381,"code, id, file name or note","# definition (owner 2026-12-11, ""level 10, 11 ... all just yellow, orange""). RELOADED"
+scripts/games/moon_lander/moon_lander_game.gd,385,"code, id, file name or note",rf.visible = false   # Classic too since 2026-12-24: it ate the shading (was: not reloaded)
+scripts/games/moon_lander/moon_lander_game.gd,520,"code, id, file name or note",if reloaded:
+scripts/games/moon_lander/moon_lander_game.gd,763,"code, id, file name or note",if reloaded:
+scripts/games/moon_lander/moon_lander_game.gd,773,"code, id, file name or note","SaveUtil.write(SAVE_PATH, {""reloaded"": false, ""score"": engine.score, ""level"": engine.level + (1 if engine.state == ""landed"" else 0),"
+scripts/games/moon_lander/moon_lander_game.gd,780,"code, id, file name or note","if bool(d.get(""reloaded"", false)):"
+scripts/games/moon_lander/moon_lander_game.gd,786,"code, id, file name or note","if d != null and bool(d.get(""reloaded"", false)):"
+scripts/games/moon_lander/moon_lander_help.gd,15,text a player may see,"""🚀 RELOADED flies through eight worlds in 3D. In the Campaign every mission asks something else: land, collect crystals, pick up people, carry crates, fly throu"
+scripts/games/moon_lander/moon_lander_help.gd,31,text a player may see,"const STATS := [""Best score"", ""Highest level"", ""Landings"", ""Landings on ×5 pads"", ""Games played"", ""RELOADED best score"", ""RELOADED highest level"", ""RELOADED gam"
+scripts/games/moon_lander/moon_lander_help.gd,32,text a player may see,"""RELOADED landings"", ""Campaign stars"", ""People rescued"", ""Best rescue"", ""Race gold medals"", ""Daily flights""]"
+scripts/games/moon_lander/moon_lander_help.gd,34,text a player may see,"const NO_TIER_BADGES := [""RELOADED best score"", ""RELOADED highest level"", ""RELOADED games"", ""RELOADED landings"", ""Campaign stars"","
+scripts/games/moon_lander/moon_lander_hud.gd,3,"code, id, file name or note","## Moon Lander RELOADED's readouts, drawn over the 3D view: fuel and hull, the three numbers that decide a landing"
+scripts/games/moon_lander/moon_lander_hud.gd,8,"code, id, file name or note","const Rules = preload(""res://scripts/games/moon_lander/moon_lander_reloaded.gd"")"
+scripts/games/moon_lander/moon_lander_i18n.gd,227,text a player may see,"""RELOADED"": ""RECARGADO"","
+scripts/games/moon_lander/moon_lander_i18n.gd,228,text a player may see,"""RELOADED best score"": ""Mejor puntaje RECARGADO"","
+scripts/games/moon_lander/moon_lander_i18n.gd,229,text a player may see,"""RELOADED games"": ""Partidas RECARGADO"","
+scripts/games/moon_lander/moon_lander_i18n.gd,230,text a player may see,"""RELOADED highest level"": ""Nivel más alto RECARGADO"","
+scripts/games/moon_lander/moon_lander_i18n.gd,231,text a player may see,"""RELOADED landings"": ""Aterrizajes RECARGADO"","
+scripts/games/moon_lander/moon_lander_i18n.gd,237,text a player may see,"""Reloaded"": ""Recargado"","
+scripts/games/moon_lander/moon_lander_i18n.gd,347,text a player may see,"""🚀 RELOADED flies through eight worlds in 3D. In the Campaign every mission asks something else: land, collect crystals, pick up people, carry crates, fly throu"
+scripts/games/moon_lander/moon_lander_land.gd,3,"code, id, file name or note","## Moon Lander RELOADED: the ground, the mountains behind it and the sky, all made in code from the"
+scripts/games/moon_lander/moon_lander_land.gd,4,"code, id, file name or note","## rules engine's line of heights (moon_lander_reloaded.gd `terrain`), painted by moon_lander_paint.gd. 1 = ten of the engine's units;"
+scripts/games/moon_lander/moon_lander_models.gd,3,"code, id, file name or note","## Moon Lander RELOADED: every object of the 3D view, made in code (no model files but the two rovers):"
+scripts/games/moon_lander/moon_lander_paint.gd,3,"code, id, file name or note","## Moon Lander RELOADED: how the eight worlds are painted (owner 2026-12-30: ""do another run on the graphics"")."
+scripts/games/moon_lander/moon_lander_progress.gd,3,"code, id, file name or note","## Moon Lander RELOADED: what the player keeps: stars per mission, credits, landers, upgrades, paints, race times,"
+scripts/games/moon_lander/moon_lander_progress.gd,9,"code, id, file name or note","const Rules = preload(""res://scripts/games/moon_lander/moon_lander_reloaded.gd"")"
+scripts/games/moon_lander/moon_lander_reloaded.gd,3,"code, id, file name or note",## Moon Lander RELOADED: the flight rules on a world three screens wide and two screens
+scripts/games/moon_lander/moon_lander_reloaded_view.gd,3,"code, id, file name or note",## Moon Lander RELOADED look: a camera that follows the lander (zooming out high
+scripts/games/moon_lander/moon_lander_result.gd,3,"code, id, file name or note","## Moon Lander RELOADED's result card: three stars (or a medal), a few lines, one main button (the word on its landing pad) and bare words"
+scripts/games/moon_lander/moon_lander_ships.gd,3,"code, id, file name or note","## Moon Lander RELOADED: the hangar's goods. Four landers and six upgrades, all bought with"
+scripts/games/moon_lander/moon_lander_world.gd,3,"code, id, file name or note","## Moon Lander RELOADED in 3D (owner 2026-12-29: ""make moon lander better, improve its graphics""). It only"
+scripts/games/moon_lander/moon_lander_world.gd,4,"code, id, file name or note","## LOOKS at the rules engine (moon_lander_reloaded.gd): `setup` builds a map, `tick` moves everything to"
+scripts/games/morris/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/morris/morris_game.gd,14,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/morris/morris_game.gd,17,"code, id, file name or note",## Not preloaded either: apps older than v0.14 don't have it (no Online button).
+scripts/games/most_likely_to/most_likely_to_game.gd,11,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/never_have_i_ever/never_have_i_ever_game.gd,11,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/nonogram/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/nonogram/nonogram_game.gd,14,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/number_series/number_series_game.gd,15,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/number_series/number_series_game.gd,439,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/paddle_ball/paddle_ball_game.gd,18,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/paint_numbers/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/party_spinner/party_spinner_game.gd,16,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/peg_solitaire/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/peg_solitaire/peg_solitaire_game.gd,14,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/pig/pig_game.gd,42,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/pipe_flow/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/pipe_flow/pipe_flow_game.gd,22,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/pool/pool_game.gd,22,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/pyramid/pyramid_game.gd,18,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/quick_math/quick_math_game.gd,15,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/quick_math/quick_math_game.gd,495,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/reaction_test/reaction_test_game.gd,12,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/reaction_test/reaction_test_game.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/rectangles/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/rectangles/rectangles_game.gd,20,"code, id, file name or note",## How to Play + stats. Not preloaded: older apps may not have it.
+scripts/games/red_or_black/red_or_black_game.gd,7,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/reversi/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/reversi/reversi_game.gd,12,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/reversi/reversi_game.gd,15,"code, id, file name or note",## Voodoo Mode (black and white skulls); not preloaded either (apps before v0.21).
+scripts/games/reversi/reversi_game.gd,22,"code, id, file name or note","## Not preloaded: apps older than v0.14 don't have it, and the game must still"
+scripts/games/ride_the_bus/ride_the_bus_game.gd,12,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/road_rage/road_rage_game.gd,38,"code, id, file name or note",## How to Play + stats. Not preloaded: older apps may not have it.
+scripts/games/road_rage/road_rage_game.gd,43,"code, id, file name or note",## Tables of 2-6 people over the internet. Not preloaded: older apps lack it (then no Online).
+scripts/games/rock_blaster/rock_blaster_game.gd,18,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/rummy/rummy_game.gd,20,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/runner2/runner2_game.gd,53,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/same_game/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/same_game/same_game_game.gd,16,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/sea_battle/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/sea_battle/sea_battle_game.gd,14,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/sevens/sevens_game.gd,20,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/ship_captain_crew/ship_captain_crew_game.gd,28,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/shut_the_box/shut_the_box_game.gd,30,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/simon/simon_game.gd,13,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/simon/simon_game.gd,17,"code, id, file name or note","## Skull mode drawings. Loaded, never preloaded (apps before v0.21)."
+scripts/games/sketch_it/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/sketch_it/sketch_it_game.gd,20,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/sky_archers/sky_archers_game.gd,65,"code, id, file name or note","## night with a moon and bats. Loaded, never preloaded (older apps lack voodoo.gd)."
+scripts/games/sky_hop/sky_hop_game.gd,5,"code, id, file name or note","## 🗼 Reloaded (owner 2026-12-08): a 3D stone tower in the sky to climb, level by"
+scripts/games/sky_hop/sky_hop_game.gd,19,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/sky_hop/sky_hop_game.gd,24,"code, id, file name or note","const RL_PATH := ""user://sky_hop_reloaded.json"""
+scripts/games/sky_hop/sky_hop_game.gd,29,"code, id, file name or note",var cloud: Node = null       # cloud copy of RL_PATH (Reloaded level + Landing pick)
+scripts/games/sky_hop/sky_hop_game.gd,36,"code, id, file name or note",## Hopper colours a subscriber can pick (looks only): Classic's hopper and Reloaded's scarf.
+scripts/games/sky_hop/sky_hop_game.gd,52,"code, id, file name or note","var mode := ""classic""        # ""classic"" or ""reloaded"""
+scripts/games/sky_hop/sky_hop_game.gd,57,"code, id, file name or note","var rl := {""level"": 1, ""pick"": ""classic""}   # Reloaded progress: the furthest level reached; ""pick"" = the Landing switch"
+scripts/games/sky_hop/sky_hop_game.gd,58,"code, id, file name or note",var mode_switch: Control     # Landing: Classic / Reloaded slider (owner 2026-12-09)
+scripts/games/sky_hop/sky_hop_game.gd,87,"code, id, file name or note","rl[""pick""] = ""reloaded"" if str(d.get(""pick"", ""classic"")) == ""reloaded"" else ""classic"""
+scripts/games/sky_hop/sky_hop_game.gd,94,"code, id, file name or note",## Cloud save: the further Reloaded level wins.
+scripts/games/sky_hop/sky_hop_game.gd,115,"code, id, file name or note",# Reloaded: the 3D tower behind the HUD (hidden in Classic).
+scripts/games/sky_hop/sky_hop_game.gd,199,"code, id, file name or note","""ring_foot"": 128.0,   # the Classic / Reloaded switch"
+scripts/games/sky_hop/sky_hop_game.gd,211,"code, id, file name or note",# One PLAY: the slider under the title picks Classic or 🗼 Reloaded (owner 2026-12-09;
+scripts/games/sky_hop/sky_hop_game.gd,212,"code, id, file name or note","# Reloaded used to be its own row: ""play"": [{""text"": ""🗼  Reloaded"", ... _start_reloaded}])."
+scripts/games/sky_hop/sky_hop_game.gd,225,text a player may see,"""helps"": [{""text"": ""❤ Continue"", ""how"": ""After a fall ends your climb, a new ledge catches you and you hop on from there (Reloaded: three hearts on the last sto"
+scripts/games/sky_hop/sky_hop_game.gd,236,"code, id, file name or note",# ---------- Landing: Classic / Reloaded slider ----------
+scripts/games/sky_hop/sky_hop_game.gd,261,"code, id, file name or note","var pick := ""reloaded"" if rl.pick == ""classic"" else ""classic"""
+scripts/games/sky_hop/sky_hop_game.gd,263,"code, id, file name or note","var side := ""reloaded"" if event.position.x > mode_switch.size.x / 2.0 else ""classic"""
+scripts/games/sky_hop/sky_hop_game.gd,297,text a player may see,"var names := [tr(""Classic""), ""🗼 "" + tr(""Reloaded"")]"
+scripts/games/sky_hop/sky_hop_game.gd,311,"code, id, file name or note","if rl.pick == ""reloaded"":"
+scripts/games/sky_hop/sky_hop_game.gd,312,"code, id, file name or note",_start_reloaded()
+scripts/games/sky_hop/sky_hop_game.gd,322,"code, id, file name or note",func _start_reloaded() -> void:
+scripts/games/sky_hop/sky_hop_game.gd,323,"code, id, file name or note","mode = ""reloaded"""
+scripts/games/sky_hop/sky_hop_game.gd,328,"code, id, file name or note","mode = ""reloaded"""
+scripts/games/sky_hop/sky_hop_game.gd,332,"code, id, file name or note",## Play Again / Restart: the same mode (Reloaded: the same level).
+scripts/games/sky_hop/sky_hop_game.gd,334,"code, id, file name or note","if mode == ""reloaded"":"
+scripts/games/sky_hop/sky_hop_game.gd,341,"code, id, file name or note","view_box.visible = mode == ""reloaded"""
+scripts/games/sky_hop/sky_hop_game.gd,344,"code, id, file name or note","rf.visible = false   # Classic too since 2026-12-24 (was: mode != ""reloaded"")"
+scripts/games/sky_hop/sky_hop_game.gd,345,"code, id, file name or note","if mode == ""reloaded"":"
+scripts/games/sky_hop/sky_hop_game.gd,362,"code, id, file name or note","if mode == ""reloaded"":"
+scripts/games/sky_hop/sky_hop_game.gd,391,"code, id, file name or note","# 3D sky out): Reloaded plays without it, like Sky Strike RELOADED."
+scripts/games/sky_hop/sky_hop_game.gd,395,"code, id, file name or note","if mode == ""reloaded"":"
+scripts/games/sky_hop/sky_hop_game.gd,396,"code, id, file name or note","_process_reloaded(delta, s)"
+scripts/games/sky_hop/sky_hop_game.gd,415,"code, id, file name or note","func _process_reloaded(delta: float, s: float) -> void:"
+scripts/games/sky_hop/sky_hop_game.gd,467,text a player may see,"info.high(""Best level (Reloaded)"", lv)"
+scripts/games/sky_hop/sky_hop_game.gd,484,"code, id, file name or note","var sc: int = tower.score() if mode == ""reloaded"" else engine.score()"
+scripts/games/sky_hop/sky_hop_game.gd,486,"code, id, file name or note","if mode == ""reloaded"":"
+scripts/games/sky_hop/sky_hop_game.gd,490,"code, id, file name or note","if mode == ""reloaded"" and info.has_method(""fail""):"
+scripts/games/sky_hop/sky_hop_game.gd,548,"code, id, file name or note","return not helped and (tower.over if mode == ""reloaded"" else engine.over)"
+scripts/games/sky_hop/sky_hop_game.gd,573,"code, id, file name or note","end_dialog.get_meta(""message_label"").text = tr(""Height: %d"") % engine.score() if mode != ""reloaded"" else tr(""Out of hearts!"")   # room for the lines above"
+scripts/games/sky_hop/sky_hop_game.gd,577,"code, id, file name or note","## A new ledge (Reloaded: three hearts on the last stone), and up again. Once a climb."
+scripts/games/sky_hop/sky_hop_game.gd,581,"code, id, file name or note","if mode == ""reloaded"":"
+scripts/games/sky_hop/sky_hop_game.gd,627,"code, id, file name or note",func review_reloaded() -> void:
+scripts/games/sky_hop/sky_hop_game.gd,628,"code, id, file name or note",home.play_now(_start_reloaded)
+scripts/games/sky_hop/sky_hop_game.gd,698,"code, id, file name or note","if mode == ""reloaded"":"
+scripts/games/sky_hop/sky_hop_game.gd,699,"code, id, file name or note",_draw_reloaded_hud()
+scripts/games/sky_hop/sky_hop_game.gd,760,"code, id, file name or note","## Reloaded HUD over the 3D view: height bar on the right, power-up timers, toast."
+scripts/games/sky_hop/sky_hop_game.gd,761,"code, id, file name or note",func _draw_reloaded_hud() -> void:
+scripts/games/sky_hop/sky_hop_game.gd,823,"code, id, file name or note",# Reloaded keeps only the level reached (RL_PATH): a level restarts from its foot.
+scripts/games/sky_hop/sky_hop_game.gd,824,"code, id, file name or note","if not started or engine.over or mode == ""reloaded"":"
+scripts/games/sky_hop/sky_hop_help.gd,14,text a player may see,"""❤ Continue: after a fall ends your climb, a new ledge catches you (Reloaded: three hearts on the last stone). Once a climb. Your best score stays as it was bef"
+scripts/games/sky_hop/sky_hop_help.gd,16,text a player may see,"""🗼 Reloaded: climb a 3D stone tower in the sky. Hold left or right to run round it; reach the golden top with the glowing ring to clear the level. Every level i"
+scripts/games/sky_hop/sky_hop_help.gd,17,text a player may see,"""Reloaded traps: wooden trapdoors open and shut (open = you drop through), metal spikes pop up (landing on them costs a heart), sandy stones crumble, blue stone"
+scripts/games/sky_hop/sky_hop_help.gd,18,text a player may see,"""Reloaded's levels come in worlds, each with its own colours and extra traps: saw blades that circle the tower (touching one costs a heart), slippery ice (you s"
+scripts/games/sky_hop/sky_hop_help.gd,19,text a player may see,"""Reloaded pick-ups: gold rings for points, 🚀 rocket, 🛡 shield (saves you from one hit or fall), 🪶 feather (higher jumps), 🧲 magnet (pulls rings in), ❤ heart. Yo"
+scripts/games/sky_hop/sky_hop_help.gd,25,text a player may see,"""Reloaded: watch a trapdoor's rhythm before landing on it; there is always a plain stone near every trap."","
+scripts/games/sky_hop/sky_hop_help.gd,27,text a player may see,"const STATS := [""Best score"", ""Games played"", ""Best level (Reloaded)"", ""Towers climbed""]"
+scripts/games/sky_hop/sky_hop_i18n.gd,10,text a player may see,"""After a fall ends your climb, a new ledge catches you and you hop on from there (Reloaded: three hearts on the last stone). Once a climb. Your best score stays"
+scripts/games/sky_hop/sky_hop_i18n.gd,22,text a player may see,"""Best level (Reloaded)"": ""Mejor nivel (Recargado)"","
+scripts/games/sky_hop/sky_hop_i18n.gd,116,text a player may see,"""Reloaded"": ""Recargado"","
+scripts/games/sky_hop/sky_hop_i18n.gd,117,text a player may see,"""Reloaded pick-ups: gold rings for points, 🚀 rocket, 🛡 shield (saves you from one hit or fall), 🪶 feather (higher jumps), 🧲 magnet (pulls rings in), ❤ heart. Yo"
+scripts/games/sky_hop/sky_hop_i18n.gd,118,text a player may see,"""Reloaded traps: wooden trapdoors open and shut (open = you drop through), metal spikes pop up (landing on them costs a heart), sandy stones crumble, blue stone"
+scripts/games/sky_hop/sky_hop_i18n.gd,119,text a player may see,"""Reloaded's levels come in worlds, each with its own colours and extra traps: saw blades that circle the tower (touching one costs a heart), slippery ice (you s"
+scripts/games/sky_hop/sky_hop_i18n.gd,120,text a player may see,"""Reloaded: watch a trapdoor's rhythm before landing on it; there is always a plain stone near every trap."": ""Reloaded: mira el ritmo de una trampilla antes de c"
+scripts/games/sky_hop/sky_hop_i18n.gd,182,text a player may see,"""❤ Continue: after a fall ends your climb, a new ledge catches you (Reloaded: three hearts on the last stone). Once a climb. Your best score stays as it was bef"
+scripts/games/sky_hop/sky_hop_i18n.gd,206,text a player may see,"""🗼 Reloaded: climb a 3D stone tower in the sky. Hold left or right to run round it; reach the golden top with the glowing ring to clear the level. Every level i"
+scripts/games/sky_hop/sky_hop_tower.gd,3,"code, id, file name or note","## Sky Hop RELOADED: climb a 3D stone tower in the sky (owner 2026-12-08: ""like the"
+scripts/games/sky_hop/sky_hop_world.gd,3,"code, id, file name or note","## Sky Hop RELOADED: the 3D scene. A ruined stone tower rising out of the clouds,"
+scripts/games/sky_raider/sky_raider_carousel.gd,5,"code, id, file name or note","## Screens: Landing -> RELOADED (Easy / Normal / Hard, the 3D neon-city run) or CLASSIC (the same, flat"
+scripts/games/sky_raider/sky_raider_carousel.gd,49,"code, id, file name or note","# Landing: the city at night, the title, one PLAY, RELOADED + CLASSIC, 🏆 ⚙."
+scripts/games/sky_raider/sky_raider_carousel.gd,55,text a player may see,"var rel := pill(kit.tr(""RELOADED""), PINK, 34, 96, false)"
+scripts/games/sky_raider/sky_raider_carousel.gd,56,text a player may see,"rel.name = ""Reloaded"""
+scripts/games/sky_raider/sky_raider_carousel.gd,58,"code, id, file name or note","rel.pressed.connect(kit.go_screen.bind(""reloaded""))"
+scripts/games/sky_raider/sky_raider_carousel.gd,59,"code, id, file name or note","# §19f (2026-12-22): only PLAY keeps a box; RELOADED, CLASSIC, 🏆, ⚙ and ← are bare glowing words."
+scripts/games/sky_raider/sky_raider_carousel.gd,76,"code, id, file name or note","# RELOADED and CLASSIC: how hard (one decision, three doors)."
+scripts/games/sky_raider/sky_raider_carousel.gd,77,"code, id, file name or note","for look in [""reloaded"", ""classic""]:"
+scripts/games/sky_raider/sky_raider_carousel.gd,80,text a player may see,"title(sc, kit.tr(""RELOADED"") if look == ""reloaded"" else kit.tr(""Classic"").to_upper())"
+scripts/games/sky_raider/sky_raider_carousel.gd,84,"code, id, file name or note","_bare(door(row, kit.tr([""Easy"", ""Normal"", ""Hard""][i]).to_upper(), Art.new(""%s%d"" % [look.substr(0, 1), i + 1]), _start.bind(i, look == ""reloaded"")), DIFF_COLORS"
+scripts/games/sky_raider/sky_raider_carousel.gd,127,"code, id, file name or note","## cfg ""modes"": three Classic (row ""diff"") then three RELOADED (row ""reloaded""), Easy..Hard."
+scripts/games/sky_raider/sky_raider_carousel.gd,157,text a player may see,"var r: Control = land.get_node(""Reloaded"")"
+scripts/games/sky_raider/sky_raider_carousel.gd,172,"code, id, file name or note","## Every menu picture, drawn in code. kind: jet (thread), hero_landing, hero_reloaded, hero_classic,"
+scripts/games/sky_raider/sky_raider_carousel.gd,173,"code, id, file name or note","## r1..r3 (RELOADED doors), c1..c3 (CLASSIC doors)."
+scripts/games/sky_raider/sky_raider_carousel.gd,218,"code, id, file name or note","""hero_reloaded"":"
+scripts/games/sky_raider/sky_raider_carousel.gd,381,"code, id, file name or note","## RELOADED: low between the towers, the street running to the horizon, the jet climbing out."
+scripts/games/sky_raider/sky_raider_carousel.gd,463,"code, id, file name or note","## A door: a scene (mini skyline for RELOADED, grid for CLASSIC) and 1-3 chevrons stacking up."
+scripts/games/sky_raider/sky_raider_game.gd,18,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/sky_raider/sky_raider_game.gd,24,"code, id, file name or note","## RELOADED mode (owner 2026-12-02): the 3D run, sky_raider_reloaded.gd (neon city since 2026-12-13)."
+scripts/games/sky_raider/sky_raider_game.gd,25,"code, id, file name or note","const Reloaded = preload(""res://scripts/games/sky_raider/sky_raider_reloaded.gd"")"
+scripts/games/sky_raider/sky_raider_game.gd,26,"code, id, file name or note","const ROCK := Color(""ff8a3a"")   # Reloaded: its Landing buttons"
+scripts/games/sky_raider/sky_raider_game.gd,31,"code, id, file name or note",## and RELOADED; nothing in the scenery may use these colours:
+scripts/games/sky_raider/sky_raider_game.gd,69,"code, id, file name or note",var reloaded := false   # this run is the RELOADED neon-city run (the canyon until 2026-12-13)
+scripts/games/sky_raider/sky_raider_game.gd,70,"code, id, file name or note",var rl                  # Reloaded renderer
+scripts/games/sky_raider/sky_raider_game.gd,71,"code, id, file name or note","var streaks: Array = [] # Reloaded anamorphic streaks: [pos, life, size, color]"
+scripts/games/sky_raider/sky_raider_game.gd,147,"code, id, file name or note",rl = Reloaded.new()
+scripts/games/sky_raider/sky_raider_game.gd,188,text a player may see,"modes.append({""text"": ""🔥 RELOADED"", ""sub"": DIFF_NAMES[i], ""row"": ""reloaded"", ""key"": ""reloaded_%d"" % i,"
+scripts/games/sky_raider/sky_raider_game.gd,348,"code, id, file name or note",reloaded = rel
+scripts/games/sky_raider/sky_raider_game.gd,352,"code, id, file name or note","_new_game(engine.diff, reloaded)"
+scripts/games/sky_raider/sky_raider_game.gd,361,"code, id, file name or note",rl.set_on(reloaded)
+scripts/games/sky_raider/sky_raider_game.gd,362,"code, id, file name or note",_set_engine_roar(reloaded)
+scripts/games/sky_raider/sky_raider_game.gd,369,"code, id, file name or note",if reloaded:
+scripts/games/sky_raider/sky_raider_game.gd,375,"code, id, file name or note",## RELOADED: an engine roar under the synth pulse.
+scripts/games/sky_raider/sky_raider_game.gd,384,"code, id, file name or note",## RELOADED: a synth (techno) pulse all the way.
+scripts/games/sky_raider/sky_raider_game.gd,386,"code, id, file name or note","_music(""play"", ""techno"" if reloaded else ""lively"", engine.stage - 1 + (3 if reloaded else 0))"
+scripts/games/sky_raider/sky_raider_game.gd,404,"code, id, file name or note",if reloaded:
+scripts/games/sky_raider/sky_raider_game.gd,417,"code, id, file name or note",if started and reloaded:
+scripts/games/sky_raider/sky_raider_game.gd,427,"code, id, file name or note",# RELOADED's 3D city plays without it.
+scripts/games/sky_raider/sky_raider_game.gd,430,"code, id, file name or note",rf.visible = not reloaded
+scripts/games/sky_raider/sky_raider_game.gd,431,"code, id, file name or note",if reloaded:
+scripts/games/sky_raider/sky_raider_game.gd,491,"code, id, file name or note",if reloaded:
+scripts/games/sky_raider/sky_raider_game.gd,506,"code, id, file name or note",if reloaded:
+scripts/games/sky_raider/sky_raider_game.gd,527,"code, id, file name or note","if reloaded and o.kind == ""bomber"":"
+scripts/games/sky_raider/sky_raider_game.gd,537,"code, id, file name or note",## RELOADED: a lens flare stretched sideways (anamorphic streak).
+scripts/games/sky_raider/sky_raider_game.gd,552,"code, id, file name or note",if reloaded:
+scripts/games/sky_raider/sky_raider_game.gd,553,text a player may see,"info.high(""Best score (RELOADED)"", engine.score)"
+scripts/games/sky_raider/sky_raider_game.gd,618,"code, id, file name or note",_set_engine_roar(reloaded)
+scripts/games/sky_raider/sky_raider_game.gd,662,"code, id, file name or note",if reloaded:
+scripts/games/sky_raider/sky_raider_game.gd,663,"code, id, file name or note","_draw_reloaded_overlay(c, k, s)"
+scripts/games/sky_raider/sky_raider_game.gd,718,"code, id, file name or note",## RELOADED: the world is 3D (sky_raider_reloaded.gd); the field only adds
+scripts/games/sky_raider/sky_raider_game.gd,720,"code, id, file name or note","func _draw_reloaded_overlay(c: CanvasItem, k: float, s: Vector2) -> void:"
+scripts/games/sky_raider/sky_raider_game.gd,952,"code, id, file name or note","""power"": engine.power, ""diff"": engine.diff, ""reloaded"": reloaded, ""helped"": helped})"
+scripts/games/sky_raider/sky_raider_game.gd,958,text a player may see,"return (""🔥 RELOADED   ·   "" if bool(d.get(""reloaded"", false)) else """") + tr(""Stage %d"") % int(d.get(""stage"", 1)) + ""   ·   "" + tr(""Score: %d"") % int(d.get(""scor"
+scripts/games/sky_raider/sky_raider_game.gd,967,"code, id, file name or note","reloaded = bool(d.get(""reloaded"", false))"
+scripts/games/sky_raider/sky_raider_help.gd,18,text a player may see,"""🔥 RELOADED: the same fight in 3D. Your jet races down a neon megacity at night: towers with lit windows, glowing signs, sky bridges overhead, traffic far below"
+scripts/games/sky_raider/sky_raider_help.gd,27,text a player may see,"const STATS := [""Best score"", ""Best score (RELOADED)"", ""Highest stage"", ""Planes shot down"", ""Battleships sunk"", ""Bombs used"", ""Games played""]"
+scripts/games/sky_raider/sky_raider_i18n.gd,27,text a player may see,"""Best score (RELOADED)"": ""Mejor puntuación (RELOADED)"","
+scripts/games/sky_raider/sky_raider_i18n.gd,110,text a player may see,"""RELOADED"": ""RECARGADO"","
+scripts/games/sky_raider/sky_raider_i18n.gd,113,text a player may see,"""Reloaded"": ""Recargado"","
+scripts/games/sky_raider/sky_raider_i18n.gd,197,text a player may see,"""🔥 RELOADED"": ""🔥 RELOADED"","
+scripts/games/sky_raider/sky_raider_i18n.gd,198,text a player may see,"""🔥 RELOADED   ·   "": ""🔥 RELOADED   ·   "","
+scripts/games/sky_raider/sky_raider_i18n.gd,199,text a player may see,"""🔥 RELOADED: the same fight in 3D. Your jet races down a neon megacity at night: towers with lit windows, glowing signs, sky bridges overhead, traffic far below"
+scripts/games/sky_raider/sky_raider_reloaded.gd,3,"code, id, file name or note","## Sky Strike RELOADED (owner 2026-12-02: ""the ship flies through a 3D world"")."
+scripts/games/snake/snake_game.gd,20,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/snake/snake_game.gd,23,"code, id, file name or note",## Online play. Not preloaded either (apps before v0.14 don't have it).
+scripts/games/sniper_hold/sniper_hold_game.gd,30,"code, id, file name or note",## Not preloaded: older apps may not have them.
+scripts/games/sniper_shot/sniper_shot_game.gd,29,"code, id, file name or note",## Not preloaded: older apps may not have them.
+scripts/games/solitaire/solitaire_game.gd,17,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/speed/speed_game.gd,18,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/spider/spider_game.gd,18,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/spin_the_bottle/spin_the_bottle_game.gd,11,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/spirit_board/spirit_board_game.gd,17,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/stack_tower/stack_tower_game.gd,14,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/star_runner/star_runner_game.gd,6,"code, id, file name or note",## Reloaded (owner 2026-12-02): the same game in 3D (star_runner_world.gd). Since 2026-12-13
+scripts/games/star_runner/star_runner_game.gd,24,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/star_runner/star_runner_game.gd,39,"code, id, file name or note","## Reloaded (planets, 2026-12-13): the same stage looks over each world."
+scripts/games/star_runner/star_runner_game.gd,71,"code, id, file name or note",var city_view := true         # Reloaded 3D worlds (the name is from the city days); false = Retro (Classic 2D) look
+scripts/games/star_runner/star_runner_game.gd,236,"code, id, file name or note","# ""subtitle"": ""Reloaded: full throttle through a neon megacity. Grab power-ups, shoot everything, beat the bosses."","
+scripts/games/star_runner/star_runner_game.gd,388,"code, id, file name or note","# Reloaded: which world, and how you fly it."
+scripts/games/star_runner/star_runner_game.gd,1175,"code, id, file name or note",# ---------- Reloaded: the 3D look (owner 2026-12-02; planets since 2026-12-13) ----------
+scripts/games/star_runner/star_runner_game.gd,1187,text a player may see,"_show_banner(tr(""Reloaded: alien worlds"") if city_view else tr(""Retro look""), 1.5)"
+scripts/games/star_runner/star_runner_help.gd,6,text a player may see,"const TITLE := ""Star Runner Reloaded"""
+scripts/games/star_runner/star_runner_i18n.gd,138,text a player may see,"""Reloaded: alien worlds"": ""Recargado: mundos alienígenas"","
+scripts/games/star_runner/star_runner_i18n.gd,173,text a player may see,"""Star Runner Reloaded"": ""Carrera estelar recargada"","
+scripts/games/star_runner/star_runner_world.gd,3,"code, id, file name or note",## Star Runner Reloaded: the rail shooter drawn in 3D. Reads star_runner_engine.gd
+scripts/games/sudoku/sudoku_game.gd,18,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/sudoku/sudoku_home.gd,10,"code, id, file name or note","## Shared pieces are load()ed, never preloaded (packs run on older apps):"
+scripts/games/tarot/tarot_game.gd,21,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/techwars/techwars_game.gd,36,"code, id, file name or note",## Not preloaded: older apps may not have them.
+scripts/games/the_runner/the_runner_game.gd,42,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/three_man/three_man_game.gd,7,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/throttle/throttle_game.gd,37,"code, id, file name or note",## How to Play + stats. Not preloaded: older apps may not have it.
+scripts/games/throttle/throttle_game.gd,40,"code, id, file name or note",## Tables of 2-6 people over the internet. Not preloaded: older apps lack it (then no Online).
+scripts/games/tictactoe/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/tictactoe/tictactoe_game.gd,16,"code, id, file name or note","## Not preloaded: apps older than v0.14 don't have it, and the game must still"
+scripts/games/tictactoe/tictactoe_game.gd,19,"code, id, file name or note",## How to Play + stats; not preloaded for the same reason (apps before v0.20).
+scripts/games/tictactoe/tictactoe_game.gd,21,"code, id, file name or note",## Voodoo Mode (crossbones vs skulls); not preloaded either (apps before v0.21).
+scripts/games/tilt_maze/tilt_maze_game.gd,20,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/tower_drop/tower_drop_game.gd,9,"code, id, file name or note","## 🌀 Reloaded mode (3D screw pillar, levels, gaps and traps:"
+scripts/games/tower_drop/tower_drop_game.gd,12,"code, id, file name or note","## 2026-12-29 (owner: ""expand this game, work on the graphics""): Reloaded is eight worlds of ten levels with crystals and"
+scripts/games/tower_drop/tower_drop_game.gd,14,"code, id, file name or note","## Classic keeps its old look, rules and controls (owner: Classic stays classic). Modes: ""classic"", ""reloaded"", ""abyss"" (_is_3d())."
+scripts/games/tower_drop/tower_drop_game.gd,60,"code, id, file name or note","var mode := ""classic""       # ""classic"", ""reloaded"" or ""abyss"""
+scripts/games/tower_drop/tower_drop_game.gd,65,"code, id, file name or note","var progress := {}          # wallet, earned, ball, owned, up, level (Reloaded), best_level"
+scripts/games/tower_drop/tower_drop_game.gd,78,"code, id, file name or note","var win_dialog: Control      # Reloaded level cleared: a small card, ▶ Next level first (owner 2026-12-04)"
+scripts/games/tower_drop/tower_drop_game.gd,79,"code, id, file name or note",var mode_switch: CheckButton # Landing: Classic ◀▶ Reloaded (Reloaded is the default)
+scripts/games/tower_drop/tower_drop_game.gd,80,"code, id, file name or note",var play_level := 0          # Reloaded: the level to play next (0 = the furthest one)
+scripts/games/tower_drop/tower_drop_game.gd,196,"code, id, file name or note",# Owner 2026-12-04: Reloaded is the default -- one ▶ Play with a Classic / Reloaded switch.
+scripts/games/tower_drop/tower_drop_game.gd,201,"code, id, file name or note",# Reloaded moved to the front page (owner 2026-12-02):
+scripts/games/tower_drop/tower_drop_game.gd,202,"code, id, file name or note","# {""text"": ""🌀  "" + tr(""Reloaded""), ""sub"": ""Levels down a 3D screw pillar"", ""action"": _start_reloaded},"
+scripts/games/tower_drop/tower_drop_game.gd,204,"code, id, file name or note","# ""play"": [{""text"": ""🌀  "" + tr(""Reloaded""), ""sub"": ""Levels down a 3D screw pillar"", ""action"": _start_reloaded}],"
+scripts/games/tower_drop/tower_drop_game.gd,214,text a player may see,"""helps"": [{""text"": ""❤ Continue"", ""how"": ""When a run ends, carry on from the same floor: the crusher goes back up and you have a heart (Reloaded: one heart on th"
+scripts/games/tower_drop/tower_drop_game.gd,236,"code, id, file name or note",func _start_reloaded() -> void:
+scripts/games/tower_drop/tower_drop_game.gd,237,"code, id, file name or note","mode = ""reloaded"""
+scripts/games/tower_drop/tower_drop_game.gd,261,"code, id, file name or note",_start_reloaded()
+scripts/games/tower_drop/tower_drop_game.gd,265,"code, id, file name or note","mode = ""reloaded"""
+scripts/games/tower_drop/tower_drop_game.gd,270,"code, id, file name or note","mode = ""reloaded"""
+scripts/games/tower_drop/tower_drop_game.gd,274,"code, id, file name or note",## Play again / Restart: the same mode; in Reloaded the level you are on (the next one after a clear).
+scripts/games/tower_drop/tower_drop_game.gd,276,"code, id, file name or note","if mode == ""reloaded"" and started:"
+scripts/games/tower_drop/tower_drop_game.gd,428,"code, id, file name or note",## Press and drag sideways = move the ball (Classic) or turn the pillar (Reloaded);
+scripts/games/tower_drop/tower_drop_game.gd,455,"code, id, file name or note",## Reloaded controls (owner 2026-12-05): left / right turn the pillar (default) or move the ball
+scripts/games/tower_drop/tower_drop_game.gd,461,text a player may see,"body.add_child(home.section(""Reloaded controls""))"
+scripts/games/tower_drop/tower_drop_game.gd,563,"code, id, file name or note","if mode == ""reloaded"" and helix.gems == helix.gems_all:"
+scripts/games/tower_drop/tower_drop_game.gd,630,"code, id, file name or note","# if info.high(""Best level (Reloaded)"", lv):"
+scripts/games/tower_drop/tower_drop_game.gd,633,text a player may see,"info.high(""Best level (Reloaded)"", lv)"
+scripts/games/tower_drop/tower_drop_game.gd,746,"code, id, file name or note",_draw_reloaded_hud()
+scripts/games/tower_drop/tower_drop_game.gd,826,"code, id, file name or note","## Reloaded and The Abyss: progress bar under the top bar, the laser's nearness, popups, red flash on a trap."
+scripts/games/tower_drop/tower_drop_game.gd,827,"code, id, file name or note",func _draw_reloaded_hud() -> void:
+scripts/games/tower_drop/tower_drop_game.gd,936,text a player may see,"{""id"": ""jump"", ""name"": ""Jump Power"", ""how"": ""Every rank: Reloaded bounces 6% higher, more time to line up the next gap."", ""max"": 5, ""base"": 25, ""step"": 15},"
+scripts/games/tower_drop/tower_drop_game.gd,937,text a player may see,"{""id"": ""speed"", ""name"": ""Ball Speed"", ""how"": ""Every rank: the ball slides (Classic) and the pillar turns (Reloaded) 12% faster."", ""max"": 5, ""base"": 25, ""step"": "
+scripts/games/tower_drop/tower_drop_game.gd,938,text a player may see,"{""id"": ""magnet"", ""name"": ""Crystal Magnet"", ""how"": ""Every rank: Reloaded crystals fly to the ball from one slab further away."", ""max"": 2, ""base"": 60, ""step"": 60}"
+scripts/games/tower_drop/tower_drop_game.gd,949,"code, id, file name or note",## Which copy has more progress: coins ever earned plus Reloaded levels reached.
+scripts/games/tower_drop/tower_drop_game.gd,1053,text a player may see,"var how := HomeKit.label(tr(""Earn coins by playing: Classic 1 per 5 floors; Reloaded 1 per 4 rings and 1 per crystal, 5 + the level for clearing it, 5 per new s"
+scripts/games/tower_drop/tower_drop_game.gd,1244,"code, id, file name or note","mode = ""reloaded"""
+scripts/games/tower_drop/tower_drop_game.gd,1248,"code, id, file name or note",## A Classic ◀▶ Reloaded slider under ▶ Play on the Landing.
+scripts/games/tower_drop/tower_drop_game.gd,1264,text a player may see,"var l2 := HomeKit.label(tr(""Reloaded""), 22, Color.WHITE)"
+scripts/games/tower_drop/tower_drop_game.gd,1289,"code, id, file name or note",home.play_now(_start_reloaded)
+scripts/games/tower_drop/tower_drop_helix.gd,3,"code, id, file name or note",## Ball Drop Reloaded (owner 2026-12-01): the ball bounces down a 3D screw-shaped
+scripts/games/tower_drop/tower_drop_help.gd,16,text a player may see,"""Reloaded: the ball bounces on its own down a 3D screw-shaped pillar. Drag left or right to turn the pillar so a gap comes under the ball. Red spiked slabs are "
+scripts/games/tower_drop/tower_drop_help.gd,17,text a player may see,"""Reloaded has eight worlds of ten levels, each with its own trick: cracked slabs that break after one bounce, green springs, shutters that slide open and shut, "
+scripts/games/tower_drop/tower_drop_help.gd,20,text a player may see,"""🛒 Shop: earn coins in every mode (Classic 1 per 5 floors; Reloaded and The Abyss 1 per 4 rings and 1 per crystal; a cleared level pays 5 + its number, each new"
+scripts/games/tower_drop/tower_drop_help.gd,22,text a player may see,"""A run lasts a few minutes, so it isn't saved: ⏸ freezes it, and leaving to the Landing ends it, with its coins and floors kept. Reloaded remembers which level "
+scripts/games/tower_drop/tower_drop_help.gd,28,text a player may see,"""Reloaded: turn the pillar while the ball is high in its bounce, not as it lands."","
+scripts/games/tower_drop/tower_drop_help.gd,29,text a player may see,"""Reloaded: a cracked slab is a way down too: bounce on it twice."","
+scripts/games/tower_drop/tower_drop_help.gd,32,text a player may see,"const STATS := [""Best floors"", ""Best score (Easy)"", ""Best score (Normal)"", ""Best score (Hard)"", ""Best combo"", ""Floors dropped"", ""Best level (Reloaded)"", ""Best d"
+scripts/games/tower_drop/tower_drop_help.gd,40,text a player may see,"{""id"": ""reloaded_ten"", ""icon"": ""🌀"", ""title"": ""Screw Loose"", ""key"": ""Best level (Reloaded)"", ""at"": 10, ""xp"": 35},"
+scripts/games/tower_drop/tower_drop_i18n.gd,12,text a player may see,"""A run lasts a few minutes, so it isn't saved: ⏸ freezes it, and leaving to the Landing ends it, with its coins and floors kept. Reloaded remembers which level "
+scripts/games/tower_drop/tower_drop_i18n.gd,33,text a player may see,"""Best level (Reloaded)"": ""Mejor nivel (Recargado)"","
+scripts/games/tower_drop/tower_drop_i18n.gd,67,text a player may see,"""Earn coins by playing: Classic 1 per 5 floors; Reloaded 1 per 4 rings and 1 per crystal, 5 + the level for clearing it, 5 per new star."": ""Gana monedas jugando"
+scripts/games/tower_drop/tower_drop_i18n.gd,74,text a player may see,"""Every rank: Reloaded bounces 6% higher, more time to line up the next gap."": ""Cada nivel: en Recargado rebotas un 6% más alto, más tiempo para alinear el sigui"
+scripts/games/tower_drop/tower_drop_i18n.gd,75,text a player may see,"""Every rank: Reloaded crystals fly to the ball from one slab further away."": ""Cada nivel: los cristales de Reloaded vuelan a la bola desde una losa más lejos."","
+scripts/games/tower_drop/tower_drop_i18n.gd,76,text a player may see,"""Every rank: the ball slides (Classic) and the pillar turns (Reloaded) 12% faster."": ""Cada nivel: la pelota se desliza (Clásico) y el pilar gira (Recargado) un "
+scripts/games/tower_drop/tower_drop_i18n.gd,166,text a player may see,"""Reloaded"": ""Recargado"","
+scripts/games/tower_drop/tower_drop_i18n.gd,167,text a player may see,"""Reloaded controls"": ""Controles de Reloaded"","
+scripts/games/tower_drop/tower_drop_i18n.gd,168,text a player may see,"""Reloaded has eight worlds of ten levels, each with its own trick: cracked slabs that break after one bounce, green springs, shutters that slide open and shut, "
+scripts/games/tower_drop/tower_drop_i18n.gd,169,text a player may see,"""Reloaded: a cracked slab is a way down too: bounce on it twice."": ""Reloaded: una losa agrietada también es una salida: rebota en ella dos veces."","
+scripts/games/tower_drop/tower_drop_i18n.gd,170,text a player may see,"""Reloaded: the ball bounces on its own down a 3D screw-shaped pillar. Drag left or right to turn the pillar so a gap comes under the ball. Red spiked slabs are "
+scripts/games/tower_drop/tower_drop_i18n.gd,171,text a player may see,"""Reloaded: turn the pillar while the ball is high in its bounce, not as it lands."": ""Recargado: gira el pilar cuando la pelota está alta en el rebote, no cuando"
+scripts/games/tower_drop/tower_drop_i18n.gd,230,text a player may see,"""When a run ends, carry on from the same floor: the crusher goes back up and you have a heart (Reloaded: one heart on the same ring). Once a run. Your records s"
+scripts/games/tower_drop/tower_drop_i18n.gd,276,text a player may see,"""🛒 Shop: earn coins in every mode (Classic 1 per 5 floors; Reloaded and The Abyss 1 per 4 rings and 1 per crystal; a cleared level pays 5 + its number, each new"
+scripts/games/tower_drop/tower_drop_world.gd,3,"code, id, file name or note","## Ball Drop Reloaded: the 3D pillar, its screw rings, the ball and the camera."
+scripts/games/tri_peaks/tri_peaks_game.gd,20,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/trivia/trivia_game.gd,15,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/trivia/trivia_game.gd,427,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/trivia_battle/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/trivia_battle/trivia_battle_game.gd,19,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/truco/truco_game.gd,20,"code, id, file name or note","## Not preloaded: apps before v0.20 don't have it, and the game must still run there."
+scripts/games/truth_or_dare/truth_or_dare_game.gd,15,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/turned/turned_game.gd,32,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/video_poker/video_poker_game.gd,44,"code, id, file name or note",## Not preloaded: apps before v0.20 / v0.14 don't have them.
+scripts/games/voodoo_iq/voodoo_iq_awards.gd,14,"code, id, file name or note",## APK-side: never preloaded (packs run on older apps).
+scripts/games/voodoo_iq/voodoo_iq_game.gd,27,"code, id, file name or note","## How to Play + stats. Not preloaded, like every game (see GameInfo's header)."
+scripts/games/war/war_game.gd,13,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/water_flow/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/wave_kings/wave_kings_game.gd,40,"code, id, file name or note",## How to Play + stats. Not preloaded: older apps may not have it.
+scripts/games/wave_kings/wave_kings_game.gd,43,"code, id, file name or note",## Tables of 2-6 people over the internet. Not preloaded: older apps lack it (then no Online).
+scripts/games/whack_a_mole/whack_a_mole_game.gd,11,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/whack_a_mole/whack_a_mole_game.gd,25,"code, id, file name or note","## preloaded: packs also run on apps before v0.21, which keep the moles."
+scripts/games/who_am_i/who_am_i_game.gd,19,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/wilson/wilson_game.gd,43,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/wilson/wilson_game.gd,50,"code, id, file name or note","## ship on the horizon, skull wisps. Loaded, never preloaded (older apps lack voodoo.gd)."
+scripts/games/wolf_pack/wolf_pack_engine.gd,457,"code, id, file name or note","# roster (in the campaign she is the one you face), so a world reloaded at that rank had lost her."
+scripts/games/word_chain/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/word_chain/word_chain_game.gd,18,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/word_hunt/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/word_hunt/word_hunt_game.gd,17,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/word_ladder/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/word_ladder/word_ladder_game.gd,19,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/word_search/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/word_search/word_search_game.gd,17,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/word_wheel/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+scripts/games/wordle/wordle_game.gd,17,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/games/would_you_rather/would_you_rather_game.gd,12,"code, id, file name or note",## How to Play + stats. Not preloaded: apps before v0.20 don't have it.
+scripts/games/yacht/yacht_game.gd,23,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+scripts/hub/hub.gd,926,"code, id, file name or note",scene = ResourceLoader.load_threaded_get(OPTIONS_SCENE)   # preloaded while the home showed
+scripts/hub/layout_d.gd,160,"code, id, file name or note",## Holds the preloaded category pictures (load() then finds them in the cache).
+tools/bake_moon_lander.gd,8,"code, id, file name or note","const E := preload(""res://scripts/games/moon_lander/moon_lander_reloaded.gd"")"
+tools/bake_moon_lander_far.gd,3,"code, id, file name or note","## Moon Lander RELOADED's far mountains, one wide see-through picture per world, made here in code (self-made, no outside art):"
+tools/box_steps.json,79,text a player may see,"""sky_raider"": [""press:Reloaded"", ""wait:40"", ""boxes:reloaded"", ""shot:reloaded"", ""back"", ""wait:20"", ""press:Classic"", ""wait:40"", ""boxes:classic"", ""shot:classic"", """
+tools/box_steps.json,89,"code, id, file name or note","""brick_breaker"": [""press:Modes"", ""wait:30"", ""boxes:modes"", ""shot:modes"", ""back"", ""wait:20"", ""press:Records"", ""wait:30"", ""boxes:records"", ""shot:records"", ""back"","
+tools/city_defense_art/bake.py,1,"code, id, file name or note","""""""City Defense RELOADED's pictures: renders the 3D studio (bake.gd) on a hidden desktop, then cuts, shrinks and packs."
+tools/city_defense_art/cities.gd,2,"code, id, file name or note","## The six towns of City Defense RELOADED, one per mission. x -90..90, y up, z = 0 is the line the guns"
+tools/city_defense_art/fx.py,1,"code, id, file name or note","""""""City Defense RELOADED's effect pictures, made from noise (no outside art):"
+tools/city_defense_art/project.godot,1,"code, id, file name or note",; The studio that renders City Defense RELOADED's pictures (run by bake.py). Not part of the hub.
+tools/hub.py,1353,"code, id, file name or note","""sky_raider"": ""arcade runs in two looks (Reloaded, Classic), no levels or unlocks; only the run in progress is saved (Resume); best scores are kit stats (synced"
+tools/hub.py,1362,"code, id, file name or note","# (2026-12-02: Reloaded saves coins, upgrades and level: now cloud-saved) ""bouncy_ball"": ""endless climbs, nothing kept between runs; best height is a kit stat ("
+tools/hub.py,3910,"code, id, file name or note","p = sub.add_parser(""options-scan"", help=""lists of every game's options, main buttons, suggestions, RELOADED (docs/audit/ux_jan2027)"")"
+tools/i18n/es.json,238,text a player may see,"""⏳ Reloaded: every piece is one colour and crumbles into sand when it lands. The sand trickles into gaps. Join one colour from the left wall to the right wall a"
+tools/i18n/es.json,241,text a player may see,"""⏳ Reloaded: every piece is one colour and crumbles into sand when it lands. The sand trickles into gaps. Join one colour from the left wall to the right wall a"
+tools/i18n/es.json,13868,text a player may see,"""In Reloaded, aim for TNT bricks: one hit can clear a whole corner."": ""En Recargado, apunta a los ladrillos TNT: un golpe puede limpiar toda una esquina."","
+tools/i18n/es.json,13871,text a player may see,"""RELOADED!"": ""¡RECARGADO!"","
+tools/i18n/es.json,13872,text a player may see,"""Reloaded"": ""Recargado"","
+tools/i18n/es.json,13873,text a player may see,"""Reloaded best"": ""Mejor en Recargado"","
+tools/i18n/es.json,13874,text a player may see,"""Reloaded mode: broken bricks drop power-ups. Catch them with the paddle."": ""Modo Recargado: los ladrillos rotos sueltan potenciadores. Atrápalos con la paleta."
+tools/i18n/es.json,13883,text a player may see,"""⚡  Reloaded"": ""⚡  Recargado"","
+tools/i18n/es.json,14064,"code, id, file name or note","""That move didn't go through: the game was reloaded."": ""Esa jugada no se registró: la partida se volvió a cargar."","
+tools/i18n/es.json,14944,text a player may see,"""Shoves the crusher two floors back up (Reloaded: shields you from the next trap)."": ""Sube la prensa dos pisos (en Recargado: te protege de la próxima trampa)."""
+tools/i18n/es.json,14949,text a player may see,"""Earn coins by playing: Classic 1 per 5 floors; Reloaded 1 per 4 rings, plus 5 + the level for clearing it."": ""Gana monedas jugando: Clásico 1 cada 5 pisos; Rec"
+tools/i18n/es.json,14959,text a player may see,"""Every rank: Reloaded bounces 6% higher, more time to line up the next gap."": ""Cada nivel: en Recargado rebotas un 6% más alto, más tiempo para alinear el sigui"
+tools/i18n/es.json,14960,text a player may see,"""Every rank: the ball slides (Classic) and the pillar turns (Reloaded) 12% faster."": ""Cada nivel: la pelota se desliza (Clásico) y el pilar gira (Recargado) un "
+tools/i18n/es.json,14962,text a player may see,"""Best level (Reloaded)"": ""Mejor nivel (Recargado)"","
+tools/i18n/es.json,14966,text a player may see,"""🌀 Reloaded: the ball bounces on its own down a 3D screw-shaped pillar. Drag left or right to turn the pillar so a gap comes under the ball. Red spiked slabs ar"
+tools/i18n/es.json,14967,text a player may see,"""🛒 Shop: earn coins in both modes (Classic 1 per 5 floors; Reloaded 1 per 4 rings, plus 5 + the level for clearing it). Buy ball skins, Jump Power (Reloaded bou"
+tools/i18n/es.json,14969,text a player may see,"""A run lasts a few minutes, so it isn't saved: ⏸ freezes it, and leaving to the Landing ends it. Reloaded remembers which level you are on; a level restarts fro"
+tools/i18n/es.json,14970,text a player may see,"""Reloaded: turn the pillar while the ball is high in its bounce, not as it lands."": ""Recargado: gira el pilar cuando la pelota está alta en el rebote, no cuando"
+tools/i18n/es.json,15154,text a player may see,"""🏰 Reloaded: climb to the flag at the top of 20 places: castles, city blocks, cliffs, shafts, a dam, a space station and more. Hold and drag sideways to roll th"
+tools/i18n/es.json,15168,text a player may see,"""Earn coins in Reloaded: pick them up on the ledges, plus 5 + the level for climbing it."": ""Gana monedas en Reloaded: recógelas en las cornisas, y 5 + el nivel "
+tools/i18n/es.json,15177,text a player may see,"""Reloaded: jump from the edge of a ledge, and roll in mid-air to line up the landing."": ""Reloaded: salta desde el borde de la cornisa y rueda en el aire para al"
+tools/i18n/es.json,15180,text a player may see,"""The next time you fall, a bounce pad catches you once (Reloaded: the next fall costs no heart)."": ""La próxima vez que caigas, una plataforma te atrapa una vez "
+tools/i18n/es.json,15183,text a player may see,"""🏰 Reloaded: climb a 3D castle tower to the flag at the top. Hold and drag sideways to roll the ball round the tower, tap to jump (or the arrow keys / A and D, "
+tools/i18n/es.json,15185,text a player may see,"""Star Runner Reloaded"": ""Carrera estelar recargada"","
+tools/i18n/es.json,15191,text a player may see,"""Reloaded: neon city"": ""Recargado: ciudad de neón"","
+tools/i18n/es.json,15192,text a player may see,"""Reloaded: full throttle through a neon megacity. Steer, shoot, fly through the rings."": ""Recargado: a toda velocidad por una megaciudad de neón. Dirige, dispar"
+tools/i18n/es.json,15193,text a player may see,"""🔥 RELOADED"": ""🔥 RELOADED"","
+tools/i18n/es.json,15196,text a player may see,"""Best score (RELOADED)"": ""Mejor puntuación (RELOADED)"","
+tools/i18n/es.json,15197,text a player may see,"""🔥 RELOADED   ·   "": ""🔥 RELOADED   ·   "","
+tools/i18n/es.json,15198,text a player may see,"""🔥 RELOADED: the same fight in 3D. Your fighter flies down a deep canyon lit by glowing seams, under rock arches and past floating boulders, to a synth score an"
+tools/i18n/es.json,15237,text a player may see,"""Reloaded: full throttle through a neon megacity. Grab power-ups, shoot everything, beat the bosses."": ""Recargado: a toda velocidad por una megaciudad de neón. "
+tools/i18n/es.json,15254,text a player may see,"""Best Reloaded score"": ""Mejor puntuación RELOADED"","
+tools/i18n/es.json,15255,text a player may see,"""Best mission (Reloaded)"": ""Mejor misión (RELOADED)"","
+tools/i18n/es.json,15257,text a player may see,"""Brings back one destroyed city (RELOADED: repairs the city by 25 and puts out every fire)."": ""Reconstruye una ciudad destruida (RELOADED: repara la ciudad 25 y"
+tools/i18n/es.json,15279,text a player may see,"""Missions cleared (Reloaded)"": ""Misiones superadas (RELOADED)"","
+tools/i18n/es.json,15280,text a player may see,"""Missions lost (Reloaded)"": ""Misiones perdidas (RELOADED)"","
+tools/i18n/es.json,15285,text a player may see,"""RELOADED: Old Town adds the fire crew, Riverside City flak guns and flares (they lure missiles away), the Neon Metropolis SAM launchers."": ""RELOADED: Pueblo vi"
+tools/i18n/es.json,15286,text a player may see,"""RELOADED: after the waves a boss ship comes in. Destroy it to clear the mission and open the next one. If the city reaches 0% the mission is lost; a mission yo"
+tools/i18n/es.json,15287,text a player may see,"""RELOADED: an upgraded cannon reloads much faster. Two strong cannons can beat four weak ones."": ""RELOADED: un cañón mejorado recarga mucho más rápido. Dos caño"
+tools/i18n/es.json,15288,text a player may see,"""RELOADED: anything that lands damages the city and starts a fire. Fires drain 1 coin at a time (-1) until they burn out; the fire crew puts them out faster."": "
+tools/i18n/es.json,15289,text a player may see,"""RELOADED: shoot the plane before it drops its bombs: 10 coins, and no fires to pay for."": ""RELOADED: derriba el avión antes de que suelte sus bombas: 10 moneda"
+tools/i18n/es.json,15290,text a player may see,"""RELOADED: tap a build pad on the ground to build a cannon, upgrade it or sell it. Pads glow when you can afford something."": ""RELOADED: toca una base de obra e"
+tools/i18n/es.json,15291,text a player may see,"""RELOADED: tap the sky and your nearest ready cannon fires a shell there. A plane shot down is worth coins (most 10), a bomb or missile 1."": ""RELOADED: toca el "
+tools/i18n/es.json,15311,text a player may see,"""🔥  RELOADED"": ""🔥  RELOADED"","
+tools/i18n/es.json,15312,text a player may see,"""🔥 RELOADED: four missions, from farm fields at dusk to a neon metropolis. Planes fly over and drop bombs or fire missiles."": ""🔥 RELOADED: cuatro misiones, desd"
+tools/i18n/es.json,15314,text a player may see,"""Reloaded: %d levels. Clear one to open the next."": ""Recargado: %d niveles. Supera uno para abrir el siguiente."","
+tools/i18n/es.json,15336,text a player may see,"""Reloaded controls"": ""Controles de Reloaded"","
+tools/i18n/es.json,15353,text a player may see,"""RELOADED: build a whole defence system. Auto cannons and Civil Defence posts (they slowly repair the city while nothing is hitting it) from the start; Old Town"
+tools/i18n/es.json,15354,text a player may see,"""RELOADED: a drone bay works for you while you aim: upgrade it for more ammo, a faster refill, then double damage."": ""RELOADED: una base de drones trabaja por t"
+tools/i18n/es.json,15518,text a player may see,"""🗼 Reloaded: climb a 3D stone tower in the sky. Hold left or right to run round it; reach the golden top with the glowing ring to clear the level. Every level i"
+tools/i18n/es.json,15519,text a player may see,"""Reloaded traps: wooden trapdoors open and shut (open = you drop through), metal spikes pop up (landing on them costs a heart), sandy stones crumble, blue stone"
+tools/i18n/es.json,15520,text a player may see,"""Reloaded pick-ups: gold rings for points, 🚀 rocket, 🛡 shield (saves you from one hit or fall), 🪶 feather (higher jumps), 🧲 magnet (pulls rings in), ❤ heart. Yo"
+tools/i18n/es.json,15521,text a player may see,"""Reloaded: watch a trapdoor's rhythm before landing on it; there is always a plain stone near every trap."": ""Reloaded: mira el ritmo de una trampilla antes de c"
+tools/i18n/es.json,15522,text a player may see,"""RELOADED"": ""RECARGADO"","
+tools/i18n/es.json,15524,text a player may see,"""RELOADED best score"": ""Mejor puntaje RECARGADO"","
+tools/i18n/es.json,15525,text a player may see,"""RELOADED highest level"": ""Nivel más alto RECARGADO"","
+tools/i18n/es.json,15526,text a player may see,"""RELOADED games"": ""Partidas RECARGADO"","
+tools/i18n/es.json,15533,text a player may see,"""🚀 RELOADED: huge maps three screens wide that scroll with you, deep canyons, mesas, spires, craters and cliff staircases. Every level is the same map each time"
+tools/i18n/es.json,15546,text a player may see,"""🔥 RELOADED: six missions, from farm fields at dusk to a capital under siege. Planes fly over and drop bombs or fire missiles."": ""🔥 RELOADED: seis misiones, des"
+tools/i18n/es.json,15550,text a player may see,"""RELOADED: from Riverside City on, some rooftops are fortified build pads (🏰). Only they can hold a fortified tower, and anything built up there is armoured (+2"
+tools/i18n/es.json,15551,text a player may see,"""Reloaded's levels come in worlds, each with its own colours and extra traps: saw blades that circle the tower (touching one costs a heart), slippery ice (you s"
+tools/i18n/es.json,15616,text a player may see,"""In Reloaded, sand piles into slopes: drop a piece on a slope's high side and its sand runs down to fill the low side."": ""En Recargado, la arena forma pendiente"
+tools/i18n/es.json,15625,text a player may see,"""⏳ Reloaded"": ""⏳ Recargado"","
+tools/i18n/es.json,15626,text a player may see,"""⏳ Reloaded: every piece is one colour and crumbles into sand when it lands. The sand trickles into gaps. Join one colour from the left wall to the right wall a"
+tools/i18n/es.json,15984,text a player may see,"""🔥 RELOADED: the same fight in 3D. Your jet races down a neon megacity at night: towers with lit windows, glowing signs, sky bridges overhead, traffic far below"
+tools/i18n/es.json,15985,text a player may see,"""Reloaded: alien worlds"": ""Recargado: mundos alienígenas"","
+tools/i18n/es.json,18418,text a player may see,"""🔥 RELOADED: missions from farm fields at dusk to a capital under siege. Planes fly over and drop bombs or fire missiles."": ""🔥 RELOADED: misiones desde los camp"
+tools/i18n/es.json,18419,text a player may see,"""RELOADED: after the waves a boss ship comes in. Destroy it to clear the mission and open the next one. If the city reaches 0% the mission is lost. Leave any ti"
+tools/i18n/es.json,18420,text a player may see,"""RELOADED: between waves you have time to build and upgrade. The clock waits while a build pad is open; ⚔ Go! starts the next wave at once."": ""RELOADED: entre o"
+tools/i18n/es.json,18451,"code, id, file name or note","""reloaded_%d"": null,"
+tools/i18n/es.json,19168,text a player may see,"""When everything has fallen, the city stands again and you play on. RELOADED: at half strength, with every fire out. Classic Mode: three cities, from the start "
+tools/i18n/es.json,19181,text a player may see,"""After a fall ends your climb, a new ledge catches you and you hop on from there (Reloaded: three hearts on the last stone). Once a climb. Your best score stays"
+tools/i18n/es.json,19182,text a player may see,"""❤ Continue: after a fall ends your climb, a new ledge catches you (Reloaded: three hearts on the last stone). Once a climb. Your best score stays as it was bef"
+tools/i18n/es.json,19266,text a player may see,"""When a run ends, carry on from the same floor: the crusher goes back up and you have a heart (Reloaded: one heart on the same ring). Once a run. Your records s"
+tools/i18n/es.json,19268,text a player may see,"""A run lasts a few minutes, so it isn't saved: ⏸ freezes it, and leaving to the Landing ends it, with its coins and floors kept. Reloaded remembers which level "
+tools/i18n/es.json,19272,text a player may see,"""Reloaded: clear a level to open the next."": ""Recargado: supera un nivel para abrir el siguiente."","
+tools/i18n/es.json,19273,text a player may see,"""When a climb ends, carry on from there: a pad catches the ball (Reloaded: one heart on your last safe ledge). Once a run. Your records stay as they were before"
+tools/i18n/es.json,21988,text a player may see,"""🔥 RELOADED: twelve missions, from farm fields at dusk to the last city standing. Planes fly over and drop bombs or fire missiles."": ""🔥 RELOADED: doce misiones,"
+tools/i18n/es.json,21989,text a player may see,"""RELOADED: pick Easy, Normal or Hard above the mission list. ★ shows the hardest one you have cleared a mission on."": ""RELOADED: elige Fácil, Normal o Difícil s"
+tools/i18n/es.json,21990,text a player may see,"""RELOADED: on Normal and Hard, a plane brought down by an automatic gun earns fewer coins than one you shoot yourself, and each automatic gun of a kind costs mo"
+tools/i18n/es.json,21991,text a player may see,"""RELOADED: watch for special enemies. A Jammer silences every automatic gun below it, an Ironclad shrugs off light automatic shells, an Ace weaves past guns tha"
+tools/i18n/es.json,21992,text a player may see,"""RELOADED: a Jammer first, always: every second it lives, your automatic guns below it do nothing."": ""RELOADED: primero el Inhibidor, siempre: mientras siga en "
+tools/i18n/es.json,21993,text a player may see,"""RELOADED: automatic guns help, but keep two strong cannons of your own for whatever gets past them."": ""RELOADED: las armas automáticas ayudan, pero conserva do"
+tools/i18n/es.json,22071,text a player may see,"""RELOADED landings"": ""Aterrizajes RECARGADO"","
+tools/i18n/es.json,22121,text a player may see,"""🚀 RELOADED flies through eight worlds in 3D. In the Campaign every mission asks something else: land, collect crystals, pick up people, carry crates, fly throu"
+tools/i18n/es.json,22173,text a player may see,"""Every rank: Reloaded crystals fly to the ball from one slab further away."": ""Cada nivel: los cristales de Reloaded vuelan a la bola desde una losa más lejos."","
+tools/i18n/es.json,22174,text a player may see,"""Earn coins by playing: Classic 1 per 5 floors; Reloaded 1 per 4 rings and 1 per crystal, 5 + the level for clearing it, 5 per new star."": ""Gana monedas jugando"
+tools/i18n/es.json,22178,text a player may see,"""Reloaded: the ball bounces on its own down a 3D screw-shaped pillar. Drag left or right to turn the pillar so a gap comes under the ball. Red spiked slabs are "
+tools/i18n/es.json,22179,text a player may see,"""Reloaded has eight worlds of ten levels, each with its own trick: cracked slabs that break after one bounce, green springs, shutters that slide open and shut, "
+tools/i18n/es.json,22182,text a player may see,"""🛒 Shop: earn coins in every mode (Classic 1 per 5 floors; Reloaded and The Abyss 1 per 4 rings and 1 per crystal; a cleared level pays 5 + its number, each new"
+tools/i18n/es.json,22183,text a player may see,"""Reloaded: a cracked slab is a way down too: bounce on it twice."": ""Reloaded: una losa agrietada también es una salida: rebota en ella dos veces."","
+tools/look_city_defense.gd,3,"code, id, file name or note","## Pictures and speed of City Defense RELOADED, every mission (run by tools/look_city_defense.py)."
+tools/look_city_defense.gd,5,"code, id, file name or note","## An older version = its city_defense_reloaded.gd and backdrop in a folder of this checkout, shown in place of today's."
+tools/look_city_defense.gd,8,"code, id, file name or note","const NOW := ""res://scripts/games/city_defense/city_defense_reloaded.gd"""
+tools/look_city_defense.gd,10,"code, id, file name or note","var rl: Control          # the RELOADED screen alone, without the game around it"
+tools/look_city_defense.gd,15,"code, id, file name or note","_run(a[1].split("",""), a[2].split("",""), a[3].split("",""), load(a[4].path_join(""city_defense_reloaded.gd"") if a.size() > 4 else NOW))"
+tools/look_city_defense.py,1,"code, id, file name or note","""""""Pictures and speed of City Defense RELOADED (tools/look_city_defense.gd) on a hidden desktop, without sound,"
+tools/look_city_defense.py,5,"code, id, file name or note",[--mobile | --web] [--old=<folder in this checkout with an older city_defense_reloaded.gd and backdrop>]
+tools/perf_ball_climb.gd,27,"code, id, file name or note","g.mode = ""reloaded"""
+tools/render_sky_raider_hero.gd,3,"code, id, file name or note",## Renders Sky Strike's 16:9 hero picture from the real RELOADED 3D world
+tools/shot_ball_climb.gd,3,"code, id, file name or note","## Landing, Reloaded (levels 1, 14, 37, part way up), balls with trails, Skull Mode, Classic, Shop."
+tools/shot_ball_climb.gd,37,"code, id, file name or note","g.mode = ""reloaded"""
+tools/shot_ball_climb.gd,45,"code, id, file name or note","_snap(out, ""reloaded_%d"" % lv)"
+tools/shot_ball_climb.gd,51,"code, id, file name or note","g.mode = ""reloaded"""
+tools/shot_ball_climb_places.gd,28,"code, id, file name or note","g.mode = ""reloaded"""
+tools/shot_brick_breaker.gd,2,"code, id, file name or note","## Brick Breaker look screenshots: Classic + Reloaded mid-game, with an explosion."
+tools/shot_brick_breaker.gd,34,"code, id, file name or note","var tag := ""reloaded"" if mode else ""classic"""
+tools/shot_city_defense.gd,111,"code, id, file name or note",g.home.play_now(g._start_reloaded.bind(1))
+tools/shot_city_defense.gd,119,text a player may see,"_check(""RELOADED save: Resume names the mission ("" + g._resume_text() + "")"", g.tr(""Mission %d"") % 2 in g._resume_text())"
+tools/shot_city_defense.gd,122,"code, id, file name or note","_check(""back in the build break of wave 1 with the cannon and 40 coins"", g.reloaded and e.state == ""prep"" and e.wave == 0 and e.coins == 40 and e.slots[0].kind "
+tools/shot_city_defense.gd,132,text a player may see,"_check(""lost: one result card, RELOADED save gone, Classic save kept"", g.rl.end_dialog != null and ""1234"" in g._resume_text())"
+tools/shot_city_defense.gd,135,"code, id, file name or note","_check(""Resume then opens Classic"", not g.reloaded and g.started and g.engine.score == 1234)"
+tools/shot_city_defense_war.gd,3,"code, id, file name or note","## City Defense RELOADED: the new enemies, bosses and skylines (missions 7-12, owner 2026-12-30), one picture each,"
+tools/shot_city_defense_war.gd,47,"code, id, file name or note",g.home.play_now(g._start_reloaded.bind(m))
+tools/shot_moon_lander.gd,3,"code, id, file name or note","## Pictures of Moon Lander RELOADED's 3D view without playing: one map per level given, the lander put near its goal."
+tools/shot_moon_lander.gd,7,"code, id, file name or note","const E := preload(""res://scripts/games/moon_lander/moon_lander_reloaded.gd"")"
+tools/shot_sky_raider.gd,93,"code, id, file name or note","await _run(args[1] == ""reloaded"", args[1])"
+tools/shot_sky_raider.py,1,"code, id, file name or note","""""""Sky Strike pictures of play: python tools/shot_sky_raider.py <out_dir> [classic] [skull] [reloaded]"
+tools/shot_sky_raider.py,18,"code, id, file name or note","for mode in sys.argv[2:] or [""classic"", ""skull"", ""reloaded""]:"
+tools/shot_star_runner.gd,2,"code, id, file name or note",## Star Runner Reloaded screenshots: godot --path . --resolution 540x1170 --script res://tools/shot_star_runner.gd -- <out_dir>
+tools/templates/game.gd.tmpl,13,"code, id, file name or note","## How to Play + stats. Not preloaded: apps before v0.20 don't have it,"
+tools/templates/game_extras.gd,21,"code, id, file name or note","const VOODOO_PATH := ""res://scripts/common/voodoo.gd""   # loaded, never preloaded (apps before v0.21)"
+tools/test_block_drop_continue.gd,91,"code, id, file name or note","{""classic"": g._start_level.bind(0), ""sand"": g._start_reloaded, ""mix"": g._start_mix}[mode].call()"
+tools/test_block_drop_continue.gd,121,text a player may see,"await scene(""sand"", ""best_sand"", ""Reloaded best"")"
+tools/test_block_drop_sand.gd,3,"code, id, file name or note",## Headless test for Block Drop Reloaded (scripts/games/block_drop/block_drop_sand.gd)
+tools/test_bouncy_ball.gd,85,"code, id, file name or note",# Reloaded
+tools/test_bouncy_ball.gd,87,"code, id, file name or note",g._start_reloaded()
+tools/test_bouncy_ball.gd,88,"code, id, file name or note","await _shot(""4_reloaded"", 2.0)"
+tools/test_bouncy_ball.gd,100,text a player may see,"ok(g.started and g.climb.hearts == 1 and not g.climb.over, ""Reloaded: one heart on the last safe ledge"")"
+tools/test_bouncy_ball.gd,104,text a player may see,"ok(int(g.progress.level) == 2 and _stat(""Best level (Reloaded)"") == 0 and int(g.progress.wallet) == 12, ""the next level opens, the record does not move"")"
+tools/test_brick_breaker.gd,4,"code, id, file name or note",## (Classic + Reloaded power-ups).
+tools/test_brick_breaker.gd,39,"code, id, file name or note",# --- Reloaded ---
+tools/test_brick_breaker.gd,41,"code, id, file name or note",r.reloaded = true
+tools/test_brick_breaker_continue.gd,24,"code, id, file name or note",e.reloaded = seed_ % 2 == 1
+tools/test_brick_breaker_continue.gd,30,"code, id, file name or note",if e.reloaded:
+tools/test_brick_breaker_continue.gd,47,"code, id, file name or note",if not e.reloaded:   # Classic has no chance in play: the same path
+tools/test_brick_breaker_continue.gd,71,"code, id, file name or note","var mode := ""reloaded"" if r else ""classic"""
+tools/test_brick_breaker_continue.gd,89,"code, id, file name or note","ok(g.last_reloaded == r and not FileAccess.file_exists(SAVE), mode + "": clean start, mode remembered"")"
+tools/test_brick_breaker_continue.gd,102,"code, id, file name or note","ok(g.helped and g.running and g.engine.score == 700 and g.reloaded == r and g.hold > 0.5, mode + "": Resume, Continue remembered"")"
+tools/test_brick_breaker_continue.gd,112,"code, id, file name or note","ok(g.running and not g.helped and g.engine.score == 0 and g.reloaded == r, mode + "": Play Again is a clean game, same mode"")"
+tools/test_brick_breaker_continue.gd,134,text a player may see,"await scene(true, ""best_reloaded"", ""Reloaded best"")"
+tools/test_chess_daily.gd,167,"code, id, file name or note","check(row(1).ply == 3 and g.ucis == [""e2e4"", ""e7e5"", ""g1f3""], ""stale move refused, board reloaded"")"
+tools/test_city_defense.gd,3,"code, id, file name or note","## City Defense tier perks (2026-12-24): Continue once a game (Classic Mode) or mission (RELOADED), records stay as they"
+tools/test_city_defense.gd,63,"code, id, file name or note",# RELOADED
+tools/test_city_defense.gd,64,"code, id, file name or note",g.home.play_now(g._start_reloaded.bind(0))
+tools/test_city_defense.gd,72,"code, id, file name or note","await _shot(""2_reloaded"", 0.5)"
+tools/test_city_defense.gd,76,text a player may see,"ok(g.rl.result_done and _stat(""Missions lost (Reloaded)"") == 1, ""RELOADED: the mission is lost"")"
+tools/test_city_defense.gd,80,text a player may see,"ok(e.helped and e.integrity == 50 and e.can_play() and not g.rl.result_done, ""RELOADED Continue: half strength, on it goes"")"
+tools/test_city_defense.gd,87,text a player may see,"ok(g.rl.result_done and _stat(""Missions lost (Reloaded)"") == 1, ""the second fall is the same mission"")"
+tools/test_city_defense.gd,93,text a player may see,"ok(_stat(""Best Reloaded score"") == 0 and _stat(""Missions cleared (Reloaded)"") == 1, ""won with a Continue: the next mission opens, no record"")"
+tools/test_city_defense_balance.gd,3,"code, id, file name or note","## City Defense RELOADED balance check (owner 2026-12-11: ""level 4 is pretty hard"")."
+tools/test_city_defense_balance.gd,19,"code, id, file name or note","const E = preload(""res://scripts/games/city_defense/city_defense_reloaded_engine.gd"")"
+tools/test_city_defense_defence.gd,3,"code, id, file name or note","## City Defense RELOADED defence system (owner 2026-12-05): drone bays, fortified"
+tools/test_city_defense_defence.gd,9,"code, id, file name or note","const E = preload(""res://scripts/games/city_defense/city_defense_reloaded_engine.gd"")"
+tools/test_city_defense_harder.gd,3,"code, id, file name or note","## City Defense RELOADED, the harder rules (owner 2026-12-30): each new enemy does what the game says, difficulties"
+tools/test_city_defense_harder.gd,7,"code, id, file name or note","const E = preload(""res://scripts/games/city_defense/city_defense_reloaded_engine.gd"")"
+tools/test_city_defense_harder.gd,8,"code, id, file name or note","const R = preload(""res://scripts/games/city_defense/city_defense_reloaded.gd"")"
+tools/test_city_defense_roofs.gd,3,"code, id, file name or note",## City Defense RELOADED fortified rooftops (owner 2026-12-09): lays out every
+tools/test_city_defense_roofs.gd,8,"code, id, file name or note","const E = preload(""res://scripts/games/city_defense/city_defense_reloaded_engine.gd"")"
+tools/test_moon_lander.gd,3,"code, id, file name or note","## Moon Lander RELOADED: a test pilot flies every mission of the rules engine (no pictures, no saves)."
+tools/test_moon_lander.gd,9,"code, id, file name or note","const E := preload(""res://scripts/games/moon_lander/moon_lander_reloaded.gd"")"
+tools/test_moon_lander_flow.gd,3,"code, id, file name or note","## Moon Lander's whole game scene, played by calls: menus, every RELOADED mode to its card, Continue, save and"
+tools/test_moon_lander_flow.gd,164,"code, id, file name or note","ok(g.started and not g.reloaded and g.classic.visible and not g.rl.visible, ""Classic starts"")"
+tools/test_moon_lander_flow.gd,170,"code, id, file name or note","FileAccess.open(""user://moon_lander_save.json"", FileAccess.WRITE).store_string(JSON.stringify({""reloaded"": true, ""score"": 900, ""level"": 6, ""landers"": 2, ""helped"
+tools/test_sky_hop.gd,39,"code, id, file name or note","if g.mode == ""reloaded"":"
+tools/test_sky_hop.gd,88,"code, id, file name or note",g._start_reloaded()
+tools/test_sky_hop.gd,90,"code, id, file name or note","await _shot(""5_reloaded"", 1.5)"
+tools/test_sky_hop.gd,92,text a player may see,"ok(not g.started and _stat(""Games played"") == 2, ""Reloaded: out of hearts"")"
+tools/test_sky_hop.gd,95,"code, id, file name or note",g._start_reloaded()
+tools/test_sky_hop.gd,102,text a player may see,"ok(g.started and g.tower.hearts == 3 and g.helped, ""Reloaded Continue: three hearts"")"
+tools/test_sky_hop.gd,104,"code, id, file name or note","await _shot(""6_rose_reloaded"", 1.0)"
+tools/test_sky_hop.gd,107,text a player may see,"ok(_stat(""Best level (Reloaded)"") == 0, ""a helped level opens the next one but sets no record"")"
+tools/test_sky_raider_continue.gd,42,text a player may see,"ok(int(g.info.stats.get(""Best score"", -1)) == s0 and int(g.info.stats.get(""Best score (RELOADED)"", -1)) == s0, ""records set at the end of the run"")"
+tools/test_sky_raider_continue.gd,45,text a player may see,"ok(g.started and g.helped and g.reloaded and g.engine.state == ""play"" and g.engine.lives == 1, ""flying again, still RELOADED"")"
+tools/test_sky_raider_continue.gd,52,"code, id, file name or note","ok(g.helped and g.started and g.reloaded, ""a saved run remembers its Continue"")"
+tools/test_sky_raider_continue.gd,56,text a player may see,"ok(int(g.info.stats.get(""Best score"", -1)) == s0 and int(g.info.stats.get(""Best score (RELOADED)"", -1)) == s0 and int(g.info.stats.get(""Highest stage"", -1)) < 9"
+tools/test_star_runner_continue.gd,3,"code, id, file name or note","## Star Runner Reloaded in the real scene: the Continue help, the record rule, the save. Use a throwaway APPDATA."
+tools/test_tower_drop.gd,54,"code, id, file name or note",g.home.play_now(g._start_reloaded)
+tools/test_tower_drop.gd,85,"code, id, file name or note","g.mode = ""reloaded"""
+tools/test_tower_drop.gd,173,"code, id, file name or note",# Reloaded
+tools/test_tower_drop.gd,175,"code, id, file name or note",g._start_reloaded()
+tools/test_tower_drop.gd,176,"code, id, file name or note","await _shot(""4_reloaded"", 1.0)"
+tools/test_tower_drop.gd,182,text a player may see,"ok(g.started and g.helix.hearts == 1 and not g.helix.over, ""Reloaded: one heart on the same ring"")"
+tools/test_tower_drop.gd,187,text a player may see,"ok(int(g.progress.level) == 2 and _stat(""Best level (Reloaded)"") == 0, ""the next level opens, the record does not move"")"
+tools/test_tower_drop_rules.gd,2,"code, id, file name or note","## Ball Drop Reloaded rules, no window: every level can be cleared by a simple player, crystals can all be reached,"

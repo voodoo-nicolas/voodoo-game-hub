@@ -373,6 +373,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "plaque", "play_color": Color("b8842f"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "Unscramble the letters. Ten words a round.",
 		"logo": _draw_home_logo,

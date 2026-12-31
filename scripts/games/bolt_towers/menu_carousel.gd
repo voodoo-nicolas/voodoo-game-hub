@@ -201,6 +201,7 @@ func icon(glyph: String, cb: Callable) -> Button:
 func go_button(text: String, cb: Callable, h: float = 120.0) -> Button:
 	var b := pill(kit.tr(text), GO, 46, h, true)
 	b.name = "Start"
+	b.set_meta("go", true)
 	kit.role(b, "dominant")
 	b.pressed.connect(cb)
 	return b
@@ -349,6 +350,11 @@ func _layout() -> void:
 					c.size = Vector2(colw, 120)
 					c.position = Vector2(cx, maxf(s.y * 0.66, s.y * 0.92 - 120.0))  # below doors grown at text 1.4
 	layout_extra(s)
+	if kit.has_method("dress_play"):
+		for id in screens:   # the Landing's PLAY and every other screen's Start (§9.8a)
+			for b in (screens[id] as Control).find_children("*", "Button", true, false):
+				if b.has_meta("go"):
+					kit.dress_play(b)
 	_place_badge()
 
 ## The kit's Skull Mode badge: small, top-right, on the Landing only (never over PLAY or a door).

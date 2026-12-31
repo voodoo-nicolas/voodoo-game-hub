@@ -121,7 +121,7 @@ class AmazoniaLanding extends Control:
 		_col = VBoxContainer.new()
 		_col.add_theme_constant_override("separation", 10)
 		add_child(_col)
-		_resume = _button(_col, "▶  " + kit.tr("Resume"), GREEN, Callable(kit, "_on_resume"))
+		_resume = _button(_col, "▶  " + kit.tr("Resume"), GOLD, Callable(kit, "_on_resume"))
 		_rows.append(_resume)
 		var single := [
 			["📜  " + kit.tr("Contracts"), _contract],
@@ -236,7 +236,7 @@ class AmazoniaLanding extends Control:
 
 	## A head row that opens a drawer of sub-buttons under it.
 	func _group(text: String, items: Array) -> void:
-		var head := _button(_col, text + "", LEAF, Callable())
+		var head := _button(_col, text + "", Color.WHITE, Callable())
 		head.pressed.connect(_toggle.bind(_groups.size()))
 		_rows.append(head)
 		var holder := Control.new()          # its height animates; clips the drawer
@@ -439,7 +439,23 @@ class AmazoniaLanding extends Control:
 		_resume.visible = kit.resume_btn.visible
 		var w = kit.cfg.get("aa_wallet")
 		_shop.text = "🛒  " + kit.tr("Shop") + ("     ⭐ %d" % int(w.call()) if w is Callable else "")
+		_dress_lead()
 		_layout()
+
+	## The row that starts play is a wooden plank (owner 2026-12-31, STANDARDS §9.8a: never the green go):
+	## Resume when there is a fight to go back to, else Single player. The other rows stay bare words.
+	func _dress_lead() -> void:
+		if not kit.has_method("dress_play"):
+			return
+		var heads := [_resume, _groups[0][0]]
+		var lead: Button = heads[0] if _resume.visible else heads[1]
+		for b in heads:
+			if b == lead:
+				kit.dress_play(b)
+			elif b.has_node("PlayPlate"):
+				var plate: Node = b.get_node("PlayPlate")
+				b.remove_child(plate)
+				plate.queue_free()
 
 	func set_active(_on: bool) -> void:
 		pass

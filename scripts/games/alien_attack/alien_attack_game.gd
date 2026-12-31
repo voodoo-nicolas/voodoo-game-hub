@@ -559,6 +559,7 @@ func _build_home() -> void:
 		"retro": true,
 		"help": preload("res://scripts/games/alien_attack/alien_attack_help.gd"),
 		"info": info,
+		"play_look": "pixel", "play_color": Color("9b6bff"),  # STANDARDS §9.8a
 		"accent": HomeKit.LIME,
 		"subtitle": "Slide to aim. Your cannon fires by itself — dodge the bombs!",
 		"logo": _draw_home_logo,

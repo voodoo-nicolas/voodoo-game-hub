@@ -73,6 +73,25 @@ MUSIC_STYLES = ("", "off", "calm", "lively", "techno")
 MUSIC_LICENCES = ("own", "cc0", "cc-by", "cc-by-3", "royalty-free", "bought", "ai")
 TEMPLATES = ROOT / "tools/templates"
 PACKS_OUT = ROOT / "builds/packs"
+
+
+# A virus scan or a running Godot can hold a file for a moment: every write tries again for a few seconds (2026-12-31).
+_write_text_once = Path.write_text
+
+
+def _write_text_patiently(self, *args, **kwargs):
+    for _ in range(10):
+        try:
+            return _write_text_once(self, *args, **kwargs)
+        except (PermissionError, OSError) as e:
+            if e.errno not in (13, 22):
+                raise
+            time.sleep(0.5)
+    return _write_text_once(self, *args, **kwargs)
+
+
+Path.write_text = _write_text_patiently
+
 KNOWN_GODOT = Path(os.path.expandvars(
     r"%LOCALAPPDATA%\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe"
     r"\Godot_v4.7.2-stable_win64_console.exe"))
@@ -1107,6 +1126,7 @@ def validate() -> tuple[list[str], list[str]]:
     errors += lint_own_backgrounds(m)
     errors += lint_helps(m)
     errors += lint_landing_names()  # an unknown cfg "landing" must fail, not fall back to the stack
+    errors += lint_play_button(catalog_ids(m))  # §9.8a: the Landing PLAY is never a hand-made green pill
     errors += lint_menus(m)
     warnings += lint_menu_layout(m)  # MENU007-010, measured by contact-sheet
     warnings += lint_legal()
@@ -1470,6 +1490,26 @@ def lint_helps(m: dict) -> list[str]:
                        if f.name not in ("home_kit.gd", "sound_lib.gd", "sprite_lib.gd", "landing_styles.gd", "fx_lib.gd", "menu_styles.gd", "menu_carousel.gd", "game_extras.gd"))
         if '"helps":' not in text and "helps_left(" not in text:
             errors.append(f"{gid}: no helps (STANDARDS §17) -- add cfg \"helps\" or list it in NO_HELPS with the reason")
+    return errors
+
+
+# §9.8a (owner 2026-12-29): no more hand-made green PLAY on a Landing. Old ones leave this set when edited.
+PLAY_GREEN_OLD = {"video_poker"}
+
+
+def lint_play_button(ids: list[str]) -> list[str]:
+    errors = []
+    kit = (TEMPLATES / "home_kit.gd").read_text(encoding="utf-8")
+    listed = re.search(r"const PLAY_LOOKS := \[(.*?)\]", kit, re.S)
+    looks = set(re.findall(r'"(\w+)"', listed.group(1) if listed else "")) | {"own"}
+    for gid in ids:
+        text = "\n".join(f.read_text(encoding="utf-8") for f in (ROOT / "scripts/games" / gid).glob("*.gd")
+                         if f.name not in MENU_KIT_COPIES)
+        for look in re.findall(r'"play_look"\s*:\s*"(\w*)"', text):
+            if look not in looks:
+                errors.append(f'{gid}: unknown "play_look" "{look}" (STANDARDS §9.8a)')
+        if gid not in PLAY_GREEN_OLD and re.search(r'pill\([^\n]*"(?:PLAY|Play|Resume)"[^\n]*(?:2bd46a|2bff88|\bGO\b)', text):
+            errors.append(f"{gid}: a hand-made green PLAY on the Landing (STANDARDS §9.8a): use go_button() or kit.dress_play()")
     return errors
 
 
@@ -2255,6 +2295,12 @@ def box_hash(gid: str) -> str:
         h.update(f.name.encode())
         h.update(f.read_bytes().replace(b"\r\n", b"\n"))
     return h.hexdigest()[:16]
+
+
+def cmd_options_scan(args) -> None:
+    sys.path.insert(0, str(ROOT / "tools"))
+    import options_scan
+    options_scan.main(set(args.ids))
 
 
 def cmd_boxes(args) -> None:
@@ -3861,6 +3907,9 @@ def main() -> int:
     p.add_argument("ids", nargs="+")
     p.add_argument("--show", action="store_true", help="open the windows on this desktop (default: a hidden one)")
     p.set_defaults(fn=cmd_boxes)
+    p = sub.add_parser("options-scan", help="lists of every game's options, main buttons, suggestions, RELOADED (docs/audit/ux_jan2027)")
+    p.add_argument("ids", nargs="*")
+    p.set_defaults(fn=cmd_options_scan)
     sub.add_parser("sync").set_defaults(fn=cmd_sync)
     p = sub.add_parser("contact-sheet", help="render every menu screen of a game for review (menu-redesign skill)")
     p.add_argument("id")

@@ -251,6 +251,7 @@ func _build_ui() -> void:
 		"play_sub": _play_text,
 		"restart": _restart,
 		"options": _options,
+		"own_songs": true,                             # the visor names the song and techwars_songs.gd picks the next
 		"daily_helps": true,
 		"helps": [{"text": "🔧 Repair Kit", "how": "Gives back 60% of your armor, the whole shield, and cools the guns.", "action": _help_repair}],
 		"board": "Best score",
@@ -1385,19 +1386,13 @@ func _restart() -> void:
 # ================================================================ options, skins, sound
 
 func _options(body: VBoxContainer) -> void:
-	if songs.title != "":
-		body.add_child(home.section(tr("Now playing: %s") % songs.nice(songs.title)))
-		body.add_child(home.choice_row(["Never", "Less", "Fine", "More"], Songs.LEVELS.find(songs.level()), _pick_song))
-	body.add_child(home.section("Look speed"))
+	body.add_child(home.section("Look speed"))         # the song is in the kit's own Options > Audio
 	body.add_child(home.choice_row(["Slow", "Normal", "Fast"], int(prefs.look), _pick_look))
 	if DisplayServer.is_touchscreen_available():
 		body.add_child(home.section("Right arm fires by itself"))
 		body.add_child(home.choice_row(["On", "Off"], 0 if bool(prefs.auto) else 1, _pick_auto))
 	body.add_child(home.section("Picture"))
 	body.add_child(home.choice_row(["Auto", "Low", "Medium", "High"], int(prefs.pic), _pick_pic))
-
-func _pick_song(i: int) -> void:
-	songs.rate(Songs.LEVELS[i])
 
 ## In the pause menu, under the title: the song that plays, and a word for it.
 func _song_panel() -> Control:
@@ -1440,6 +1435,10 @@ class SongPanel extends VBoxContainer:
 			return
 		var v: int = {"Less": -1, "Never": -2, "More": 1}[w]
 		game.songs.rate(0 if game.songs.level() == v else v)
+
+	func _notification(what: int) -> void:         # back from Options, where the song can be judged too
+		if what == NOTIFICATION_VISIBILITY_CHANGED and game != null and is_visible_in_tree():
+			game.songs.read()
 
 	func _process(_dt: float) -> void:
 		if not is_visible_in_tree():

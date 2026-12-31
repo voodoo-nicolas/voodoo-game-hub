@@ -569,6 +569,7 @@ func _build_home() -> void:
 		"help": preload("res://scripts/games/g2048/g2048_help.gd"),
 		"info": info,
 		"accent": HomeKit.GOLD,
+		"play_look": "tiles", "play_colors": [Color("ffb347"), Color("ff6b5a"), Color("ffe36b")],
 		"subtitle": "Slide and merge the tiles. Can you reach 2048?",
 		"logo": _draw_home_logo,
 		"modes": [{"text": "▶  New game", "sub": "4 × 4", "action": _new_2048}],

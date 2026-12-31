@@ -1,6 +1,6 @@
 {
- "hash": "499d7b4409954052",
- "date": "2026-12-30",
+ "hash": "dff2fbf234dc4d06",
+ "date": "2026-12-31",
  "screens": [
   {
    "id": "landing",
@@ -67,7 +67,7 @@
    "names": [
     "@PanelContainer@55 (PanelContainer)",
     "▶ Next contract (Button)",
-    "@PanelContainer@661 (PanelContainer)"
+    "@PanelContainer@765 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -136,7 +136,7 @@
    "names": [
     "@PanelContainer@55 (PanelContainer)",
     "▶ Next contract (Button)",
-    "@PanelContainer@669 (PanelContainer)"
+    "@PanelContainer@773 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -205,7 +205,7 @@
    "names": [
     "@PanelContainer@55 (PanelContainer)",
     "▶ Next contract (Button)",
-    "@PanelContainer@669 (PanelContainer)"
+    "@PanelContainer@773 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

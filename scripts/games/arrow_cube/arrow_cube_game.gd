@@ -237,6 +237,7 @@ func _build_ui() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "gem", "play_color": Color("1fa89a"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Turn the shape. Find the arrow with a clear way out.",
 		"logo": _draw_home_logo,

@@ -229,10 +229,11 @@ func _build_ui() -> void:
 		"menu_color": ORANGE,
 		"help": HELP,
 		"info": info,
+		"play_look": "arrow", "play_color": Color("e0702a"),  # STANDARDS §9.8a
 		"accent": ORANGE,
 		"solo_heading": "Levels",
 		"subtitle": "Shoot the enemy archers off their islands. They shoot back in real time.",
-		"options": _add_controls_options,
+		"options_controls": _add_controls_options,
 		# "logo": _draw_home_logo,  (off: the art carries the title)
 		"modes": modes,
 		"save_path": SAVE_PATH,
@@ -902,23 +903,10 @@ func _draw_pause_icon() -> void:
 
 ## ⚙ Options (STANDARDS §19a.4): this game's own on-screen buttons fade 0-100 %; faded ones still work, ⏸ stays.
 func _add_controls_options(body: VBoxContainer) -> void:
-	body.add_child(home.section(tr("Controls")))
-	var lbl := Label.new()
-	lbl.text = tr("Button opacity: %d%%") % btn_opacity
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	body.add_child(lbl)
-	var sl := HSlider.new()
-	sl.min_value = 0
-	sl.max_value = 100
-	sl.step = 5
-	sl.value = btn_opacity
-	sl.custom_minimum_size = Vector2(320, 48)
-	sl.value_changed.connect(_on_opacity.bind(lbl))
-	body.add_child(sl)
+	body.add_child(home.opt_slider(tr("Opacity (0 = invisible, still works)"), btn_opacity / 100.0, 0.0, 1.0, 0.05, _on_opacity))
 
-func _on_opacity(v: float, lbl: Label) -> void:
-	btn_opacity = int(v)
-	lbl.text = tr("Button opacity: %d%%") % btn_opacity
+func _on_opacity(v: float) -> void:
+	btn_opacity = roundi(v * 100.0)
 	_apply_opacity()
 	SaveUtil.write(PREFS_PATH, {"opacity": btn_opacity})
 

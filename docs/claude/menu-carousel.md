@@ -44,7 +44,7 @@ class Menu extends Base:
 | Screen root + router | `add_screen(id, type, hero, thread=true)` | registers with the kit; adds a `Thread` slot |
 | ← corner | `corner(parent, "←", cb)` | 96 px (≥ 48 dp), role nav, placed top-left |
 | Title | `title(parent, text)` | fits its row at every text size, never clipped |
-| Buttons | `pill()`, `round_button()`, `icon()` (Landing, max 2), `go_button()` (green, dominant, named Start) |
+| Buttons | `pill()`, `round_button()`, `icon()` (Landing, max 2), `go_button()` (dominant, named Start; green on setup screens, the game's PLAY look on the landing screen, STANDARDS §9.8a) |
 | Doors | `door_row(parent)` + `door(row, word, art, cb, sub)` | one label size per row; `mark(b, on)` = picked |
 | Layout | automatic for Corner / Keyword / Thread / Doors / Start; `layout_extra(s)` for the rest |
 | Skull badge | automatic: small, top-right, Landing only |

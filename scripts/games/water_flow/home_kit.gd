@@ -151,6 +151,10 @@ extends Control
 
 const SOUND_OPTIONS_PATH := "res://scripts/common/sound_options.gd"
 const PAD_OPTIONS_PATH := "res://scripts/common/pad/pad_options.gd"
+const PAD_PREFS_PATH := "res://scripts/common/pad/pad_prefs.gd"
+const PAD_LAYOUTS_PATH := "res://scripts/common/pad/pad_layouts.gd"
+const PAD_DRAW_PATH := "res://scripts/common/pad/pad_draw.gd"
+const PAD_CONTROLLER_PATH := "res://scripts/common/pad/pad_controller.gd"
 const VOODOO_PATH := "res://scripts/common/voodoo.gd"
 const FOOTER_LOGO := "res://media/hub/brand/viral_skull_gray.png"  # APK side (app 0.50+); load() guarded
 const FOOTER_MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -482,6 +486,15 @@ func _ready() -> void:
 	call_deferred("_remove_drawer")
 	call_deferred("_apply_skin_pref")
 	call_deferred("_check_demo_card")
+	if info is Node:
+		info.child_entered_tree.connect(_on_info_child)
+	var songs := Timer.new()
+	songs.wait_time = 0.5
+	songs.autostart = true
+	songs.timeout.connect(_song_watch)
+	add_child(songs)
+	get_tree().node_added.connect(_on_game_node)
+	_dress_results.call_deferred(get_parent())
 
 func _exit_tree() -> void:
 	_unpause()
@@ -1203,7 +1216,13 @@ func _on_pause_help(action: Callable) -> void:
 
 ## A section heading in the kit's style, for a game's "extra" controls.
 func section(text: String) -> Label:
-	return _section(tr(text))
+	var l := _section(tr(text))
+	if _opt_building:   # in ⚙ Options: in line with the kit's own rows
+		var inset := StyleBoxEmpty.new()
+		inset.content_margin_left = 14
+		inset.content_margin_top = 8
+		l.add_theme_stylebox_override("normal", inset)
+	return l
 
 ## A row of toggle buttons for a game's own option (cfg "extra"): `names`
 ## are English, `current` the chosen index; `on_pick` gets the new index.
@@ -1219,10 +1238,741 @@ func choice_row(names: Array, current: int, on_pick: Callable, _color: Color = C
 		b.button_pressed = i == current
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		# _style_toggle(b, BUTTON)  # was: a box per choice (Options went over the §19f budget)
-		bare_button(b, BUTTON)  # §19f: bare text, the picked one coloured and underlined
+		bare_button(b, play_colour() if _opt_building else BUTTON)  # §19f: bare text, the picked one coloured and underlined
 		b.pressed.connect(on_pick.bind(i))
 		row.add_child(b)
 	return row
+
+## The stock stack's dominant button: Resume, else Quick Play, else the first way to play.
+func _dress_stack() -> void:
+	if home == null or resume_btn == null or quick_btn == null or resume_btn.get_parent() == null:
+		return
+	var box := resume_btn.get_parent()
+	var main: Button = null
+	for n in box.get_children():
+		if n.get_index() >= resume_btn.get_index() and n is Button and n.visible and n != _more_toggle:
+			main = n
+			break
+	for n in box.get_children():
+		if n is Button and n != main and n.has_node("PlayPlate"):
+			n.get_node("PlayPlate").free()
+			style_button(n, BUTTON)
+	if main != null:
+		# The one main button is never the thinnest row; "Play / 7 ways to play" gets room for both lines.
+		var fs := main.get_theme_font_size("font_size")
+		var tall: float = fs * (3.4 if "\n" in main.text else 2.2) + 24.0
+		if main.size.x > 120.0:   # a long second line wraps: room for every line
+			tall = maxf(tall, main.get_theme_font("font").get_multiline_string_size(main.text, HORIZONTAL_ALIGNMENT_CENTER, main.size.x - 60.0, fs).y + fs * 0.6 + 24.0)
+		main.custom_minimum_size.y = maxf(main.custom_minimum_size.y, tall)
+		dress_play(main)
+
+# ---------- the Landing's PLAY button (owner 2026-12-29: STANDARDS §9.8, no more one green button) ----------
+
+## The looks a Landing's PLAY / Resume button can take. A game picks one with cfg "play_look"
+## (cfg "play_color" for its colour); without it, the look and colour come from the game's id, so
+## games differ on their own. "own" = the game draws its button itself.
+## The second list (2026-12-31, UX sweep) are things out of the games' own worlds: pick the one that fits.
+const PLAY_LOOKS := ["ticket", "arrow", "ribbon", "slash", "keycap", "plaque", "brush", "chevrons", "medal",
+	"chip", "card", "plank", "stone", "pencil", "tiles", "bubble", "neon", "bulbs", "scroll", "hazard", "pixel",
+	"candy", "die", "gem", "wave", "flag", "target", "chalk", "patch", "rope", "paper", "bolt", "planet", "leaf",
+	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film"]
+## Only these nine are ever picked by themselves; the others are chosen for a game (cfg "play_look").
+const PLAY_AUTO := 9
+const PLAY_COLOURS := [Color("ff8a2a"), Color("ff4d5e"), Color("ec4fa8"), Color("9b4dff"), Color("2aa8ff"), Color("17c3c9"), Color("ffc533")]
+
+func play_look() -> String:
+	var want: String = str(cfg.get("play_look", ""))
+	if want == "own" or PLAY_LOOKS.has(want):
+		return want
+	return PLAY_LOOKS[absi(_game_id().hash()) % PLAY_AUTO]
+
+func play_colour() -> Color:
+	if cfg.has("play_color"):
+		return cfg.play_color
+	var c: Color = cfg.get("menu_color", accent)
+	# The game's own colour, unless it has none (the kit's cyan), is greyish, or is the old green.
+	if c != CYAN and c.s > 0.35 and c.v > 0.4 and (c.h < 0.2 or c.h > 0.47):
+		return c
+	return PLAY_COLOURS[absi((_game_id() + "*").hash()) % PLAY_COLOURS.size()]
+
+## Gives the Landing's one dominant button its look. Safe to call again after a restyle.
+func dress_play(b: Button) -> void:
+	if cfg.has("play_dress"):   # cfg "play_dress": func(button) -- the game dresses its own (Landing, Start, Resume)
+		cfg.play_dress.call(b)
+		return
+	var look := play_look()
+	if look != "own":
+		dress_button(b, look, play_colour())
+		b.get_node("PlayPlate").colors = cfg.get("play_colors", [])
+		if look == "neon" and bool(cfg.get("retro", false)):   # the retro filter paints a tinted fill and tinted words one flat colour
+			b.get_node("PlayPlate").dark = true
+			for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+				b.add_theme_color_override(k, Color.WHITE)
+
+## The result card's main action (Play Again, Next Level...) wears it too, in every game with a look of its
+## own: the one button of the card that has a box (§19f), found by its words. cfg "result_own": true = leave them.
+const RESULT_WORDS := ["Play Again", "Play again", "Next Level", "Next level", "Try Again", "Try again", "New Game", "Retry", "Rematch", "REMATCH", "Next contract", "Continue",
+	"Next puzzle", "Next Puzzle", "Next hand", "Next Hand", "Next round", "New round", "NEXT RACE", "NEXT CUP", "Next picture",
+	"Next maze", "Next hole", "Next battle", "Next mission", "Next night", "New night", "Another word", "Another reading"]
+
+func _on_game_node(n: Node) -> void:
+	if n is Button:
+		_dress_result.call_deferred(n)
+
+func _dress_results(n: Node) -> void:
+	for c in n.get_children():
+		if c is Button:
+			_dress_result(c)
+		if c != self:
+			_dress_results(c)
+
+func _dress_result(b: Variant) -> void:
+	if not is_instance_valid(b) or not b.is_inside_tree() or b.has_node("PlayPlate"):
+		return
+	if not (cfg.has("play_look") or cfg.has("play_dress")) or bool(cfg.get("result_own", false)) or not get_parent().is_ancestor_of(b):
+		return
+	if b.flat or b.toggle_mode or b.get_theme_stylebox("normal") is StyleBoxEmpty:
+		return
+	var t: String = b.text.lstrip("▶↺⟲↻🔁⏭🌙🔮 ")
+	# "Start": a setup screen of the game's own. "I'm ready": pass-the-phone games.
+	var start := t.strip_edges().to_upper() in [tr("Start").to_upper(), tr("I'm ready").to_upper()]
+	if is_ancestor_of(b) and not start:   # the kit dresses its own; a game's overlay (_overlay) may hold a Start
+		return
+	if not b.has_meta("go") and not start and not RESULT_WORDS.any(func(w): return t.to_upper().begins_with(tr(w).to_upper())):
+		return
+	var h := 84.0 if get_viewport_rect().size.y >= 620.0 else 56.0   # a low window (large text) keeps the row low
+	b.custom_minimum_size = Vector2(maxf(b.custom_minimum_size.x, 230.0), maxf(b.custom_minimum_size.y, h))
+	dress_play(b)
+
+static func dress_button(b: Button, look: String, color: Color) -> void:
+	var plate: Control = b.get_node_or_null("PlayPlate")
+	if plate == null:
+		plate = _PlayPlate.new()
+		plate.name = "PlayPlate"
+		plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		plate.show_behind_parent = true
+		b.add_child(plate)
+		plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		b.draw.connect(plate.queue_redraw)
+	plate.look = look
+	plate.color = color
+	plate.queue_redraw()
+	var h := maxf(b.size.y, b.custom_minimum_size.y)
+	var left: float = {"medal": h + 8.0, "slash": 44.0, "ticket": 34.0, "ribbon": 40.0, "chevrons": 52.0,
+		"chip": h + 10.0, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
+		"bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0, "domino": h * 0.72, "book": 46.0, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4,
+		"paper": 50.0, "hud": 34.0}.get(look, 24.0)
+	var right: float = {"arrow": h * 0.4 + 10.0, "ticket": 64.0, "ribbon": 40.0, "chevrons": 52.0, "slash": 30.0,
+		"pencil": h * 0.85, "scroll": 44.0, "hazard": 54.0, "flag": h * 0.95, "bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0,
+		"domino": h * 0.72, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4, "hud": 34.0}.get(look, 24.0)
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		var sb := StyleBoxEmpty.new()
+		sb.content_margin_left = left
+		sb.content_margin_right = right
+		sb.content_margin_top = {"crown": h * 0.2, "film": h * 0.14, "kerb": h * 0.1}.get(look, 4.0)
+		sb.content_margin_bottom = {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0}.get(look, 4.0)
+		b.add_theme_stylebox_override(st, sb)
+	var bare := look in ["chevrons", "medal", "chip", "die", "planet", "target", "neon", "hud", "chalk"]  # text on the background itself
+	var ink := Color.WHITE if bare or color.get_luminance() < 0.55 else Color("14121c")
+	match look:
+		"card", "domino", "bone":  # ivory things
+			ink = color.darkened(0.45) if color.get_luminance() > 0.35 else color
+		"paper":
+			ink = Color("1d2a5c")
+		"scroll":
+			ink = Color("3a2310")
+		"neon":
+			ink = color.lerp(Color.WHITE, 0.55)
+		"plank", "stone", "brick", "book", "hazard", "kerb", "film", "bulbs":  # drawn darker than the colour itself
+			ink = Color("fff6e0")
+	var hide := look == "tiles"  # the plate writes the word itself, a letter to a tile
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(k, Color(ink, 0.0) if hide else ink)
+	for c in b.get_children():
+		if c is Label:   # the small line under PLAY ("Normal", "Level 12")
+			c.add_theme_color_override("font_color", Color(ink, 0.9))
+	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.0 if hide else 0.85) if ink.get_luminance() > 0.5 else Color(1, 1, 1, 0.25))
+	b.add_theme_constant_override("outline_size", 0 if hide else (10 if bare else 4))
+	if b.has_meta("go"):
+		b.clip_text = true   # a carousel screen gives it its width: long words shrink, they never push it wider
+	_fit_dressed(b, left + right)
+	var fit := _fit_dressed.bind(b, left + right)
+	if not b.has_meta("fitted"):
+		b.set_meta("fitted", true)
+		b.resized.connect(fit)
+
+## The words of a dressed button never run off its shape: smaller letters when they would.
+static func _fit_dressed(b: Button, margins: float) -> void:
+	if b.size.x < 60.0 or (b.clip_text and not b.has_meta("go")) or b.autowrap_mode != TextServer.AUTOWRAP_OFF:
+		return
+	var font := b.get_theme_font("font")
+	var fs := b.get_theme_font_size("font_size")
+	if b.has_meta("fit_to") and int(b.get_meta("fit_to")) == fs:
+		fs = int(b.get_meta("fit_from"))
+	var want := fs
+	var room := b.size.x - margins - 4.0
+	while fs > 16:
+		var w := 0.0
+		for line in b.text.split("\n"):
+			w = maxf(w, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		if w <= room:
+			break
+		fs -= 1
+	b.set_meta("fit_from", want)
+	b.set_meta("fit_to", fs)
+	if b.get_theme_font_size("font_size") != fs:
+		b.add_theme_font_size_override("font_size", fs)
+
+## Draws the shape behind a dressed PLAY button (a handful of polygons, redrawn only on state change).
+class _PlayPlate extends Control:
+	var dark := false   # neon in a retro-filter game: a near-black fill
+	var look := "ticket"
+	var colors: Array = []   # "tiles": a colour per letter (cfg "play_colors"), else all the same
+	var color := Color("ff8a2a")
+
+	func _pts(list: Array, off: Vector2 = Vector2.ZERO) -> PackedVector2Array:
+		var out := PackedVector2Array()
+		for p in list:
+			out.append((p as Vector2) + off)
+		return out
+
+	func _shape(list: Array, fill: Color, off: Vector2 = Vector2.ZERO) -> void:
+		var pts := _pts(list, off)
+		draw_colored_polygon(pts, fill)
+		pts.append(pts[0])
+		draw_polyline(pts, fill.lightened(0.25), 1.5, true)
+
+	func _draw() -> void:
+		var b := get_parent() as Button
+		if b == null or size.x < 8.0 or size.y < 8.0:
+			return
+		var down := b.get_draw_mode() in [BaseButton.DRAW_PRESSED, BaseButton.DRAW_HOVER_PRESSED]
+		var w := size.x
+		var h := size.y
+		var c := color.darkened(0.18) if down else color
+		var shade := color.darkened(0.55)
+		var drop := Vector2(0, 2 if down else 6)
+		var sink := Vector2(0, 4 if down else 0)
+		match look:
+			"ticket":  # a stub with a bitten notch each side and a perforation
+				var r := h * 0.17
+				var pts: Array = [Vector2(0, 0), Vector2(w, 0)]
+				for i in 9:
+					var a := lerpf(-PI / 2.0, -PI * 1.5, i / 8.0)
+					pts.append(Vector2(w, h * 0.5) + Vector2(cos(a), sin(a)) * r)
+				pts.append_array([Vector2(w, h), Vector2(0, h)])
+				for i in 9:
+					var a := lerpf(PI / 2.0, -PI / 2.0, i / 8.0)
+					pts.append(Vector2(0, h * 0.5) + Vector2(cos(a), sin(a)) * r)
+				_shape(pts, shade, drop)
+				_shape(pts, c)
+				for i in 7:
+					var y := h * (0.08 + 0.13 * i)
+					draw_line(Vector2(w - 52, y), Vector2(w - 52, y + h * 0.07), Color(shade, 0.8), 3.0)
+			"arrow":
+				var tip := h * 0.42
+				var pts: Array = [Vector2(0, 0), Vector2(w - tip, 0), Vector2(w, h * 0.5), Vector2(w - tip, h), Vector2(0, h)]
+				_shape(pts, shade, drop)
+				_shape(pts, c, sink * 0.5)
+			"ribbon":  # swallowtail banner with folded ends behind
+				var t := 26.0
+				for side in [0.0, 1.0]:
+					var x := 0.0 if side == 0.0 else w
+					var d := 1.0 if side == 0.0 else -1.0
+					_shape([Vector2(x - d * 16, h * 0.24), Vector2(x + d * 34, h * 0.24), Vector2(x + d * 34, h * 1.1),
+						Vector2(x - d * 16, h * 1.1), Vector2(x + d * 2, h * 0.67)], shade)
+				_shape([Vector2(t, 0), Vector2(w - t, 0), Vector2(w - t, h * 0.9), Vector2(t, h * 0.9)], c, sink)
+				draw_line(Vector2(t + 6, h * 0.1) + sink, Vector2(w - t - 6, h * 0.1) + sink, Color(1, 1, 1, 0.45), 2.0)
+				draw_line(Vector2(t + 6, h * 0.8) + sink, Vector2(w - t - 6, h * 0.8) + sink, Color(1, 1, 1, 0.45), 2.0)
+			"slash":  # a leaning block with speed lines behind it
+				var k := h * 0.36
+				var pts: Array = [Vector2(28 + k, 0), Vector2(w, 0), Vector2(w - k, h), Vector2(28, h)]
+				_shape(pts, shade, Vector2(8, 6))
+				_shape(pts, c, sink * 0.5)
+				for i in 3:
+					var y := h * (0.26 + 0.25 * i)
+					draw_line(Vector2(i * 7.0, y), Vector2(20 + k * (1.0 - y / h), y), color, 5.0)
+			"keycap":  # a fat key that sinks under the finger
+				var base := StyleBoxFlat.new()
+				base.bg_color = shade
+				base.set_corner_radius_all(16)
+				draw_style_box(base, Rect2(0, 8, w, h - 8))
+				var top := StyleBoxFlat.new()
+				top.bg_color = c
+				top.set_corner_radius_all(16)
+				top.border_width_top = 3
+				top.border_color = color.lightened(0.45)
+				draw_style_box(top, Rect2(3, 6 if down else 0, w - 6, h - 12))
+			"plaque":  # cut corners, an inner line, four rivets
+				var k := h * 0.26
+				var pts: Array = [Vector2(k, 0), Vector2(w - k, 0), Vector2(w, k), Vector2(w, h - k),
+					Vector2(w - k, h), Vector2(k, h), Vector2(0, h - k), Vector2(0, k)]
+				_shape(pts, shade, drop)
+				_shape(pts, c)
+				var inner := PackedVector2Array()
+				for p in pts:
+					inner.append((p as Vector2).move_toward(Vector2(clampf(p.x, k, w - k), h * 0.5), 7.0))
+				inner.append(inner[0])
+				draw_polyline(inner, Color(shade, 0.85), 2.0, true)
+				for p in [Vector2(k, 14), Vector2(w - k, 14), Vector2(k, h - 14), Vector2(w - k, h - 14)]:
+					draw_circle(p, 3.5, color.lightened(0.6))
+			"brush":  # a rough painted stroke
+				var top_y := [0.14, 0.02, 0.1, 0.0, 0.07, 0.01, 0.12, 0.04, 0.16]
+				var bot_y := [0.9, 0.99, 0.88, 0.96, 0.9, 1.0, 0.86, 0.95, 0.8]
+				var pts: Array = []
+				for i in 9:
+					pts.append(Vector2(8 + (w - 30) * i / 8.0, h * top_y[i]))
+				pts.append_array([Vector2(w, h * 0.3), Vector2(w - 18, h * 0.46), Vector2(w - 2, h * 0.62)])
+				for i in range(8, -1, -1):
+					pts.append(Vector2(20 + (w - 32) * i / 8.0, h * bot_y[i]))
+				pts.append_array([Vector2(0, h * 0.72), Vector2(16, h * 0.55), Vector2(2, h * 0.34)])
+				_shape(pts, c, sink * 0.5)
+				draw_line(Vector2(w * 0.55, h * 0.93), Vector2(w * 0.97, h * 0.86), Color(color, 0.7), 4.0)
+			"chevrons":  # no plate: big words between arrows, a glowing line under them
+				for i in 3:
+					var a := Color(c, 0.35 + 0.3 * i)
+					for side in [-1.0, 1.0]:
+						var x: float = w * 0.5 + side * (w * 0.5 - 40 + i * 14)
+						draw_polyline(PackedVector2Array([Vector2(x + side * 9, h * 0.3), Vector2(x - side * 3, h * 0.5),
+							Vector2(x + side * 9, h * 0.7)]), a, 5.0, true)
+				draw_line(Vector2(56, h - 6), Vector2(w - 56, h - 6), Color(c, 0.25), 12.0)
+				draw_line(Vector2(56, h - 6), Vector2(w - 56, h - 6), c, 4.0)
+			"medal":  # a round play disc, the word beside it
+				var r := h * 0.48
+				var mid := Vector2(r + 2, h * 0.5) + sink * 0.5
+				draw_circle(mid + drop, r, shade)
+				draw_circle(mid, r, c)
+				draw_arc(mid, r - 7, 0, TAU, 40, Color(1, 1, 1, 0.5), 2.0, true)
+				draw_colored_polygon(PackedVector2Array([mid + Vector2(-r * 0.24, -r * 0.4),
+					mid + Vector2(r * 0.46, 0), mid + Vector2(-r * 0.24, r * 0.4)]), Color.WHITE)
+				draw_line(Vector2(h + 14, h * 0.86), Vector2(w - 8, h * 0.86), c, 4.0)
+			"chip":  # a casino chip, the word on a dark strip of table
+				var r := h * 0.48
+				var mid := Vector2(r + 2, h * 0.5) + sink * 0.5
+				_round(Rect2(r, h * 0.14, w - r, h * 0.72), Color(0, 0, 0, 0.55), h * 0.36)
+				draw_circle(mid + drop, r, shade)
+				draw_circle(mid, r, c)
+				for i in 8:
+					var a := TAU * i / 8.0
+					var pts: Array = []
+					for q in [[-0.17, 1.0], [0.17, 1.0], [0.17, 0.78], [-0.17, 0.78]]:
+						pts.append(mid + Vector2(cos(a + q[0]), sin(a + q[0])) * r * q[1])
+					draw_colored_polygon(_pts(pts), Color("fff8e8"))
+				draw_circle(mid, r * 0.66, Color("fff8e8"))
+				draw_circle(mid, r * 0.6, c)
+				_tri(mid, r * 0.42, Color("fff8e8"))
+			"card":  # a playing card on its side, a pip in two corners
+				_round(Rect2(0, 6, w, h - 6), Color(0, 0, 0, 0.5), 16)
+				_round(Rect2(Vector2(0, 0) + sink, Vector2(w, h - 8)), Color("fffaf0"), 16)
+				_frame(Rect2(Vector2(7, 7) + sink, Vector2(w - 14, h - 22)), c, 2.0, 10)
+				_heart(Vector2(h * 0.24, h * 0.26) + sink, h * 0.11, c)
+				_heart(Vector2(w - h * 0.24, h * 0.66) + sink, h * 0.11, c)
+			"plank":  # a sawn board, two nails
+				var wood := c.darkened(0.25)
+				var pts: Array = [Vector2(4, h * 0.06), Vector2(w * 0.5, 0), Vector2(w - 2, h * 0.04), Vector2(w - 8, h * 0.4),
+					Vector2(w, h * 0.72), Vector2(w - 5, h * 0.96), Vector2(w * 0.45, h), Vector2(0, h * 0.95), Vector2(8, h * 0.55)]
+				_shape(pts, shade, drop)
+				_shape(pts, wood, sink * 0.5)
+				for i in 4:
+					var y := h * (0.2 + 0.2 * i)
+					draw_polyline(PackedVector2Array([Vector2(16, y), Vector2(w * 0.3, y + 4), Vector2(w * 0.62, y - 3), Vector2(w - 18, y + 2)]), Color(shade, 0.55), 2.0)
+				for x in [20.0, w - 20.0]:
+					draw_circle(Vector2(x, h * 0.5), 6.0, Color(0, 0, 0, 0.5))
+					draw_circle(Vector2(x - 1, h * 0.5 - 1), 4.5, Color("b9c0c8"))
+			"stone":  # a chiselled slab
+				var rock := c.darkened(0.3)
+				var pts: Array = [Vector2(w * 0.03, h * 0.1), Vector2(w * 0.2, 0), Vector2(w * 0.72, h * 0.03), Vector2(w * 0.96, h * 0.08), Vector2(w, h * 0.4),
+					Vector2(w * 0.97, h * 0.9), Vector2(w * 0.7, h), Vector2(w * 0.24, h * 0.96), Vector2(w * 0.02, h * 0.88), Vector2(0, h * 0.45)]
+				_shape(pts, shade, drop)
+				_shape(pts, rock, sink * 0.5)
+				draw_polyline(_pts(pts.slice(0, 4)), rock.lightened(0.45), 5.0)
+				draw_polyline(_pts(pts.slice(5, 9)), Color(0, 0, 0, 0.4), 5.0)
+				draw_polyline(PackedVector2Array([Vector2(w * 0.86, h * 0.06), Vector2(w * 0.84, h * 0.24), Vector2(w * 0.88, h * 0.34)]), Color(0, 0, 0, 0.45), 2.5)
+				draw_polyline(PackedVector2Array([Vector2(w * 0.1, h * 0.92), Vector2(w * 0.13, h * 0.74), Vector2(w * 0.09, h * 0.64)]), Color(0, 0, 0, 0.45), 2.5)
+			"pencil":
+				var e := h * 0.3
+				var tip := h * 0.8
+				_round(Rect2(6, 8, w - tip, h - 8), Color(0, 0, 0, 0.4), 12)
+				_round(Rect2(0, 0, e + 14, h - 6), Color("f58aa0"), 14)
+				draw_rect(Rect2(e, 0, h * 0.16, h - 6), Color("b9c0c8"))
+				draw_line(Vector2(e + h * 0.05, 0), Vector2(e + h * 0.05, h - 6), Color("7b838c"), 3.0)
+				var bx := e + h * 0.16
+				draw_rect(Rect2(bx, 0, w - tip - bx, h - 6), c)
+				draw_rect(Rect2(bx, 0, w - tip - bx, (h - 6) * 0.2), color.lightened(0.3))
+				draw_rect(Rect2(bx, (h - 6) * 0.8, w - tip - bx, (h - 6) * 0.2), color.darkened(0.25))
+				draw_colored_polygon(PackedVector2Array([Vector2(w - tip, 0), Vector2(w, (h - 6) * 0.5), Vector2(w - tip, h - 6)]), Color("f3d3a2"))
+				draw_colored_polygon(PackedVector2Array([Vector2(w - tip * 0.34, (h - 6) * 0.33), Vector2(w, (h - 6) * 0.5), Vector2(w - tip * 0.34, (h - 6) * 0.67)]), shade)
+			"tiles":  # the word on letter tiles
+				_tiles(b, c, shade, sink, w, h)
+			"bubble":  # a glossy pill
+				_round(Rect2(0, 8, w, h - 8), shade, h * 0.5)
+				_round(Rect2(Vector2.ZERO + sink * 0.5, Vector2(w, h - 6)), c, h * 0.5)
+				_round(Rect2(h * 0.32, h * 0.08 + sink.y * 0.5, w - h * 0.64, h * 0.26), Color(1, 1, 1, 0.32), h * 0.13)
+				draw_circle(Vector2(w - h * 0.3, h * 0.62), h * 0.05, Color(1, 1, 1, 0.5))
+			"neon":  # a glass tube, no fill
+				var box := Rect2(8, 8, w - 16, h - 16)
+				_round(box, Color(c.darkened(0.88 if dark else 0.68), 0.9), h * 0.3)
+				for g in [[18.0, 0.10], [11.0, 0.2], [6.0, 0.55]]:
+					_frame(box, Color(c, g[1]), g[0], h * 0.3)
+				_frame(box.grow(-2), color.lerp(Color.WHITE, 0.7), 2.0, h * 0.28)
+			"bulbs":  # a theatre sign
+				_round(Rect2(0, 6, w, h - 6), Color(0, 0, 0, 0.5), 14)
+				_round(Rect2(0, 0, w, h - 6), c.darkened(0.35), 14)
+				_round(Rect2(16, 16, w - 32, h - 38), c.darkened(0.62), 8)
+				var nx := maxi(6, int(w / 30.0))
+				for i in nx + 1:
+					var x := lerpf(10.0, w - 10.0, float(i) / nx)
+					for y in [9.0, h - 15.0]:
+						_bulb(Vector2(x, y), i % 2 == 0)
+				var ny := maxi(1, int(h / 34.0))
+				for i in range(1, ny):
+					for x in [10.0, w - 10.0]:
+						_bulb(Vector2(x, lerpf(9.0, h - 15.0, float(i) / ny)), i % 2 == 0)
+			"scroll":  # parchment on two rollers
+				draw_rect(Rect2(14, h * 0.1 + 6, w - 28, h * 0.8), Color(0, 0, 0, 0.45))
+				draw_rect(Rect2(14, h * 0.1, w - 28, h * 0.8), Color("ecd6a4"))
+				draw_rect(Rect2(14, h * 0.1, w - 28, h * 0.1), Color(0, 0, 0, 0.12))
+				draw_line(Vector2(38, h * 0.18), Vector2(w - 38, h * 0.18), Color(color, 0.7), 2.0)
+				draw_line(Vector2(38, h * 0.82), Vector2(w - 38, h * 0.82), Color(color, 0.7), 2.0)
+				for x in [0.0, w - 28.0]:
+					_round(Rect2(x, 0, 28, h), Color("c9a565") if not down else Color("b08d50"), 12)
+					_round(Rect2(x + 6, 4, 7, h - 8), Color(1, 1, 1, 0.3), 4)
+					_round(Rect2(x + 4, -5, 20, 10), color.darkened(0.3), 5)
+					_round(Rect2(x + 4, h - 5, 20, 10), color.darkened(0.3), 5)
+			"hazard":  # a steel hatch with warning stripes
+				_round(Rect2(0, 6, w, h - 6), Color(0, 0, 0, 0.55), 8)
+				_round(Rect2(Vector2.ZERO + sink * 0.5, Vector2(w, h - 6)), Color("343b45"), 8)
+				for side in [0.0, w - 38.0]:
+					var n := int(h / 22.0) + 1
+					for i in n:
+						var y0 := (h - 8.0) * i / n
+						var y1 := y0 + (h - 8.0) / n * 0.5
+						draw_colored_polygon(PackedVector2Array([Vector2(side + 6, y0 + 8), Vector2(side + 32, y0), Vector2(side + 32, y1), Vector2(side + 6, y1 + 8)]), c)
+				draw_line(Vector2(48, 7), Vector2(w - 48, 7), Color(1, 1, 1, 0.25), 2.0)
+				draw_line(Vector2(48, h - 14), Vector2(w - 48, h - 14), c, 3.0)
+			"pixel":  # stepped corners, two flat tones
+				var u := maxf(5.0, roundf(h / 13.0))
+				for lay in [[Vector2(0, u), shade], [sink * 0.5, c]]:
+					var o: Vector2 = lay[0]
+					draw_rect(Rect2(o + Vector2(u * 2, 0), Vector2(w - u * 4, h - u)), lay[1])
+					draw_rect(Rect2(o + Vector2(u, u), Vector2(w - u * 2, h - u * 3)), lay[1])
+					draw_rect(Rect2(o + Vector2(0, u * 2), Vector2(w, h - u * 5)), lay[1])
+				draw_rect(Rect2(Vector2(u * 2, u) + sink * 0.5, Vector2(w - u * 4, u)), color.lightened(0.5))
+				draw_rect(Rect2(Vector2(u, u * 2) + sink * 0.5, Vector2(u, u * 2)), color.lightened(0.5))
+				draw_rect(Rect2(Vector2(u * 2, h - u * 3) + sink * 0.5, Vector2(w - u * 4, u)), color.darkened(0.3))
+			"candy":  # a wrapped sweet with stripes
+				for side in [0.0, 1.0]:
+					var x := 0.0 if side == 0.0 else w
+					var d := 1.0 if side == 0.0 else -1.0
+					_shape([Vector2(x, h * 0.12), Vector2(x + d * 34, h * 0.42), Vector2(x + d * 34, h * 0.58), Vector2(x, h * 0.88), Vector2(x + d * 9, h * 0.5)], color.lightened(0.35))
+				_round(Rect2(22, 7, w - 44, h - 7), shade, h * 0.34)
+				_round(Rect2(Vector2(22, 0) + sink * 0.5, Vector2(w - 44, h - 7)), c, h * 0.34)
+				for x in [h * 0.55, h * 0.85, w - h * 0.98, w - h * 0.68]:
+					draw_colored_polygon(PackedVector2Array([Vector2(x + 12, 2), Vector2(x + 24, 2), Vector2(x + 6, h - 9), Vector2(x - 6, h - 9)]), Color(1, 1, 1, 0.38))
+				_round(Rect2(h * 0.5, h * 0.09, w - h, h * 0.1), Color(1, 1, 1, 0.4), h * 0.05)
+			"die":  # a die beside the word
+				var r := h * 0.86
+				var at := Vector2(4, h * 0.05) + sink * 0.5
+				_round(Rect2(r * 0.5, h * 0.2, w - r * 0.5, h * 0.62), Color(0, 0, 0, 0.5), 16)
+				draw_line(Vector2(r + 14, h * 0.82), Vector2(w - 12, h * 0.82), c, 4.0)
+				_round(Rect2(at + Vector2(0, 7), Vector2(r, r)), shade, r * 0.2)
+				_round(Rect2(at, Vector2(r, r)), c, r * 0.2)
+				for q in [Vector2(0.25, 0.25), Vector2(0.75, 0.25), Vector2(0.5, 0.5), Vector2(0.25, 0.75), Vector2(0.75, 0.75)]:
+					draw_circle(at + q * r, r * 0.095, Color.WHITE if color.get_luminance() < 0.7 else Color("22202a"))
+			"gem":  # a long cut stone
+				var k := h * 0.32
+				var pts: Array = [Vector2(k, 0), Vector2(w - k, 0), Vector2(w, h * 0.42), Vector2(w - k, h - 4), Vector2(k, h - 4), Vector2(0, h * 0.42)]
+				_shape(pts, shade, drop)
+				_shape(pts, c, sink * 0.5)
+				draw_colored_polygon(PackedVector2Array([pts[0], pts[1], Vector2(w - k * 1.7, h * 0.2), Vector2(k * 1.7, h * 0.2)]), Color(1, 1, 1, 0.42))
+				draw_colored_polygon(PackedVector2Array([pts[0], Vector2(k * 1.7, h * 0.2), Vector2(k * 0.95, h * 0.42), pts[5]]), Color(1, 1, 1, 0.22))
+				draw_colored_polygon(PackedVector2Array([pts[1], pts[2], Vector2(w - k * 0.95, h * 0.42), Vector2(w - k * 1.7, h * 0.2)]), Color(1, 1, 1, 0.1))
+				draw_colored_polygon(PackedVector2Array([pts[5], Vector2(k * 0.95, h * 0.42), Vector2(k * 1.7, h * 0.78), pts[4]]), Color(0, 0, 0, 0.12))
+				draw_colored_polygon(PackedVector2Array([pts[4], Vector2(k * 1.7, h * 0.78), Vector2(w - k * 1.7, h * 0.78), pts[3]]), Color(0, 0, 0, 0.25))
+			"wave":  # a tank of water
+				var fill := PackedVector2Array()
+				var line := PackedVector2Array()
+				for i in 41:
+					var q := Vector2(w * i / 40.0, h * 0.14 + sin(i * 0.75) * h * 0.07 + sink.y)
+					fill.append(q)
+					line.append(q)
+				fill.append(Vector2(w, h - 14))
+				fill.append(Vector2(w - 14, h))
+				fill.append(Vector2(14, h))
+				fill.append(Vector2(0, h - 14))
+				draw_colored_polygon(fill, c)
+				draw_rect(Rect2(14, h * 0.76, w - 28, h * 0.24 - 1), Color(shade, 0.35))
+				draw_polyline(line, Color(1, 1, 1, 0.9), 4.0, true)
+				for q in [Vector2(0.07, 0.5), Vector2(0.1, 0.72), Vector2(0.92, 0.45), Vector2(0.95, 0.68)]:
+					draw_arc(Vector2(q.x * w, q.y * h), h * 0.05, 0, TAU, 14, Color(1, 1, 1, 0.7), 2.0, true)
+			"flag":  # a race start: the end of the plate is chequered
+				var k := h * 0.2
+				var pts: Array = [Vector2(k, 0), Vector2(w, 0), Vector2(w - k, h - 6), Vector2(0, h - 6)]
+				_shape(pts, shade, drop)
+				_shape(pts, c, sink * 0.5)
+				var cell := (h - 6.0) / 4.0
+				for row in 4:
+					for col in 3:
+						var x := w - k - cell * 3.0 + col * cell + k * (1.0 - (row + 0.5) / 4.0) - 2.0
+						draw_rect(Rect2(x, row * cell, cell, cell), Color.WHITE if (row + col) % 2 == 0 else Color("15151b"))
+			"target":  # a bullseye, an arrow shaft under the word
+				var r := h * 0.46
+				var mid := Vector2(r + 3, h * 0.5)
+				draw_circle(mid + drop, r, Color(0, 0, 0, 0.5))
+				var tones := [Color.WHITE, c, Color.WHITE, c]
+				for i in 4:
+					draw_circle(mid, r * (1.0 - i * 0.25), tones[i])
+				var y := h * 0.86
+				draw_line(mid, Vector2(h * 1.02, y), Color("4b2f17"), 5.0)
+				draw_line(Vector2(h * 1.0, y), Vector2(w - 26, y), Color("8a5a2b"), 5.0)
+				for i in 3:
+					var x := w - 34 + i * 10
+					draw_line(Vector2(x, y), Vector2(x + 10, y - 11), c, 4.0)
+					draw_line(Vector2(x, y), Vector2(x + 10, y + 11), c, 4.0)
+			"chalk":  # drawn on the board by hand
+				for lay in [[0.0, 0.9], [4.0, 0.45]]:
+					var o: float = lay[0]
+					draw_polyline(PackedVector2Array([Vector2(10 + o, 12), Vector2(w * 0.4, 6 + o), Vector2(w - 9 - o, 10), Vector2(w - 5, h * 0.5 + o), Vector2(w - 12, h - 9 - o),
+						Vector2(w * 0.55, h - 5 - o), Vector2(7 + o, h - 10), Vector2(11, h * 0.45 - o), Vector2(13 + o, 7)]), Color(color.lerp(Color.WHITE, 0.45), lay[1] * (0.7 if down else 1.0)), 4.0, true)
+				for i in 5:
+					var x := w * 0.06 + i * 7.0
+					draw_line(Vector2(x, h - 20), Vector2(x + 12, h - 34), Color(color.lerp(Color.WHITE, 0.45), 0.35), 3.0)
+			"patch":  # felt, stitched on
+				_round(Rect2(0, 6, w, h - 6), Color(0, 0, 0, 0.45), 20)
+				_round(Rect2(Vector2.ZERO + sink * 0.5, Vector2(w, h - 6)), c, 20)
+				_dashes(Rect2(9, 9, w - 18, h - 24), color.lerp(Color.WHITE, 0.75), 14.0, 9.0, 3.0)
+			"rope":  # a board with a rope laid round it
+				_round(Rect2(4, 8, w - 8, h - 8), Color(0, 0, 0, 0.45), 14)
+				_round(Rect2(4, 2, w - 8, h - 10), c.darkened(0.12), 14)
+				_frame(Rect2(5, 3, w - 10, h - 12), Color("a97c43"), 10.0, 14)
+				_dashes(Rect2(5, 3, w - 10, h - 12), Color("e8c88f"), 9.0, 6.0, 6.0)
+			"paper":  # a torn sheet from an exercise book
+				var pts: Array = [Vector2(0, 2), Vector2(w - 6, 0)]
+				for i in 9:
+					pts.append(Vector2(w - (0.0 if i % 2 == 0 else 9.0), h * (0.08 + 0.1 * i)))
+				pts.append_array([Vector2(w - 4, h - 6), Vector2(3, h - 4)])
+				_shape(pts, Color(0, 0, 0, 0.4), Vector2(4, 6))
+				_shape(pts, Color("fdfbf1") if not down else Color("e9e5d3"))
+				for i in 4:
+					draw_line(Vector2(6, h * (0.22 + 0.2 * i)), Vector2(w - 14, h * (0.22 + 0.2 * i)), Color(0.35, 0.55, 0.9, 0.35), 2.0)
+				draw_line(Vector2(38, 4), Vector2(38, h - 7), Color(color, 0.8), 2.5)
+				for i in 3:
+					draw_circle(Vector2(19, h * (0.2 + 0.3 * i)), 5.5, Color(0, 0, 0, 0.35))
+			"bolt":  # both ends jagged like a flash
+				var pts: Array = [Vector2(26, 0), Vector2(w - 4, 0), Vector2(w - 24, h * 0.38), Vector2(w - 8, h * 0.44), Vector2(w - 34, h - 5),
+					Vector2(4, h - 5), Vector2(24, h * 0.6), Vector2(8, h * 0.54)]
+				_shape(pts, shade, drop)
+				_shape(pts, c, sink * 0.5)
+				draw_line(Vector2(32, 6), Vector2(w - 18, 6), Color(1, 1, 1, 0.5), 3.0)
+			"planet":  # a ringed world, the word in the sky beside it
+				var r := h * 0.34
+				var mid := Vector2(h * 0.62, h * 0.5)
+				draw_circle(mid, r + 7, Color(c, 0.18))
+				draw_arc(mid, r * 1.0, 0, TAU, 40, Color(c, 0.6), 3.0, true)
+				_ring(mid, r * 1.75, r * 0.5, PI, TAU, color.lerp(Color.WHITE, 0.6))
+				draw_circle(mid, r, c)
+				draw_circle(mid + Vector2(-r * 0.25, -r * 0.28), r * 0.5, Color(1, 1, 1, 0.18))
+				draw_circle(mid + Vector2(r * 0.35, r * 0.3), r * 0.18, Color(shade, 0.5))
+				_ring(mid, r * 1.75, r * 0.5, 0.0, PI, color.lerp(Color.WHITE, 0.6))
+				draw_line(Vector2(h * 1.3, h * 0.86), Vector2(w - 10, h * 0.86), Color(c, 0.9), 3.0)
+				for q in [Vector2(0.97, 0.2), Vector2(0.9, 0.12), Vector2(0.5, 0.08)]:
+					draw_circle(Vector2(q.x * w, q.y * h), 2.5, Color.WHITE)
+			"leaf":  # one long leaf, its vein under the word
+				var top_line := PackedVector2Array()
+				var under := PackedVector2Array()
+				for i in 21:
+					var f := i / 20.0
+					top_line.append(Vector2(w * f, h * 0.5 - pow(sin(PI * f), 0.42) * h * 0.48))
+					under.append(Vector2(w * f, h * 0.5 + pow(sin(PI * f), 0.42) * h * 0.46))
+				under.reverse()
+				var all := top_line.duplicate()
+				all.append_array(under.slice(1, 20))
+				var low := PackedVector2Array()
+				for q in all:
+					low.append(q + Vector2(0, 5))
+				draw_colored_polygon(low, shade)
+				draw_colored_polygon(all, c)
+				for i in range(2, 9):
+					var x := w * i / 10.0
+					draw_line(Vector2(x, h * 0.84), Vector2(x + h * 0.14, h * 0.7), Color(shade, 0.4), 2.0)
+				draw_line(Vector2(w * 0.1, h * 0.84), Vector2(w * 0.9, h * 0.84), Color(shade, 0.55), 3.0)
+			"bone":
+				var ivory := Color("f1e9d2") if not down else Color("d8cfb6")
+				for lay in [[drop, Color(0, 0, 0, 0.5)], [Vector2.ZERO, ivory]]:
+					var o: Vector2 = lay[0]
+					for x in [h * 0.25, w - h * 0.25]:
+						draw_circle(o + Vector2(x, h * 0.26), h * 0.24, lay[1])
+						draw_circle(o + Vector2(x, h * 0.70), h * 0.24, lay[1])
+					draw_rect(Rect2(o + Vector2(h * 0.25, h * 0.12), Vector2(w - h * 0.5, h * 0.72)), lay[1])
+				draw_line(Vector2(h * 0.6, h * 0.77), Vector2(w - h * 0.6, h * 0.77), Color(color, 0.5), 3.0)
+			"hud":  # targeting brackets, a scan line
+				# Solid enough to read over a busy picture (Ball Drop's phone Landing, 2026-12-31): deep colour, bright edge.
+				draw_rect(Rect2(10, 8, w - 20, h - 16), Color(c.darkened(0.62 if not down else 0.45), 0.93))
+				draw_rect(Rect2(10, 8, w - 20, (h - 16) * 0.5), Color(c, 0.16))
+				draw_rect(Rect2(10, 8, w - 20, h - 16), Color(c, 0.75), false, 2.0)
+				var k := h * 0.26
+				for q in [[Vector2(4, 4), 1, 1], [Vector2(w - 4, 4), -1, 1], [Vector2(4, h - 4), 1, -1], [Vector2(w - 4, h - 4), -1, -1]]:
+					var a: Vector2 = q[0]
+					draw_polyline(PackedVector2Array([a + Vector2(k * q[1], 0), a, a + Vector2(0, k * q[2])]), c.lightened(0.2), 5.0)
+				for i in int(h / 9.0) - 1:
+					draw_line(Vector2(12, 12 + i * 9), Vector2(w - 12, 12 + i * 9), Color(c, 0.09), 2.0)
+				_tri(Vector2(20, h * 0.5), 7.0, c.lightened(0.3))
+				draw_line(Vector2(w - 24, h * 0.38), Vector2(w - 24, h * 0.62), c.lightened(0.3), 4.0)
+			"domino":  # a domino tile, pips on both ends
+				_round(Rect2(0, 7, w, h - 7), shade, 16)
+				_round(Rect2(Vector2.ZERO + sink * 0.5, Vector2(w, h - 7)), Color("fbf5e4"), 16)
+				var e := h * 0.62
+				for x in [e, w - e]:
+					draw_line(Vector2(x, 9), Vector2(x, h - 16), Color(color, 0.7), 3.0)
+				for q in [Vector2(0.28, 0.24), Vector2(0.72, 0.24), Vector2(0.5, 0.47), Vector2(0.28, 0.7), Vector2(0.72, 0.7)]:
+					draw_circle(Vector2(q.x * e, q.y * h), h * 0.055, c)
+				for q in [Vector2(0.28, 0.24), Vector2(0.5, 0.47), Vector2(0.72, 0.7)]:
+					draw_circle(Vector2(w - e + q.x * e, q.y * h), h * 0.055, c)
+			"brick":
+				_round(Rect2(0, 6, w, h - 6), Color(0, 0, 0, 0.5), 6)
+				var bh := (h - 6.0) / 4.0
+				draw_rect(Rect2(0, 0, w, h - 6), c.darkened(0.6))
+				var bw := maxf(48.0, w / 7.0)
+				for row in 4:
+					var x := -bw * 0.5 if row % 2 == 1 else 0.0
+					var i := 0
+					while x < w - 2.0:
+						var x0 := maxf(x, 0.0) + 2.0
+						var x1 := minf(x + bw, w) - 2.0
+						if x1 > x0:
+							draw_rect(Rect2(x0, row * bh + 2.0, x1 - x0, bh - 4.0), c.darkened(0.22 + 0.07 * ((i + row) % 3)))
+						x += bw
+						i += 1
+			"book":  # a leather cover, gilt lines
+				_round(Rect2(6, 8, w - 8, h - 8), Color("f3ead2"), 8)
+				_round(Rect2(Vector2.ZERO + sink * 0.5, Vector2(w - 6, h - 8)), c.darkened(0.3), 10)
+				draw_rect(Rect2(20, 0, 5, h - 8), Color(0, 0, 0, 0.35))
+				_frame(Rect2(34, 9, w - 52, h - 26), Color("e8c56a"), 2.5, 6)
+				for q in [Vector2(34, 9), Vector2(w - 18, 9), Vector2(34, h - 17), Vector2(w - 18, h - 17)]:
+					draw_circle(q, 5.0, Color("e8c56a"))
+			"crown":  # five points and a jewelled band
+				var pts: Array = [Vector2(0, h * 0.1), Vector2(w * 0.14, h * 0.28), Vector2(w * 0.26, h * 0.02), Vector2(w * 0.38, h * 0.26), Vector2(w * 0.5, 0),
+					Vector2(w * 0.62, h * 0.26), Vector2(w * 0.74, h * 0.02), Vector2(w * 0.86, h * 0.28), Vector2(w, h * 0.1), Vector2(w * 0.97, h - 6), Vector2(w * 0.03, h - 6)]
+				_shape(pts, shade, drop)
+				_shape(pts, c, sink * 0.5)
+				draw_line(Vector2(w * 0.035, h * 0.87), Vector2(w * 0.965, h * 0.87), Color(shade, 0.7), 4.0)
+				for i in 5:
+					draw_circle([Vector2(4, h * 0.1), Vector2(w * 0.26, h * 0.04), Vector2(w * 0.5, h * 0.03), Vector2(w * 0.74, h * 0.04), Vector2(w - 4, h * 0.1)][i], 6.0, color.lightened(0.6))
+			"bar":  # an ingot
+				var k := h * 0.26
+				_shape([Vector2(k, 0), Vector2(w - k, 0), Vector2(w, h - 4), Vector2(0, h - 4)], shade, drop * 0.5)
+				_shape([Vector2(k, 0), Vector2(w - k, 0), Vector2(w - k * 0.45, h * 0.78), Vector2(k * 0.45, h * 0.78)], c)
+				draw_colored_polygon(PackedVector2Array([Vector2(k * 0.45, h * 0.78), Vector2(w - k * 0.45, h * 0.78), Vector2(w, h - 4), Vector2(0, h - 4)]), color.darkened(0.3))
+				draw_colored_polygon(PackedVector2Array([Vector2(w * 0.72, 3), Vector2(w * 0.78, 3), Vector2(w * 0.72, h * 0.76), Vector2(w * 0.66, h * 0.76)]), Color(1, 1, 1, 0.3))
+			"kerb":  # a strip of track between two kerbs
+				draw_rect(Rect2(0, 0, w, h), Color("26282e") if not down else Color("1a1b20"))
+				var n := maxi(6, int(w / 44.0))
+				for i in n:
+					for y in [0.0, h * 0.89]:
+						draw_rect(Rect2(w * i / n, y, w / n + 0.5, h * 0.11), c if i % 2 == 0 else Color.WHITE)
+				for i in 3:
+					draw_rect(Rect2(12 + i * 9, h * 0.5 - 2, 5, 4), Color(1, 1, 1, 0.5))
+					draw_rect(Rect2(w - 17 - i * 9, h * 0.5 - 2, 5, 4), Color(1, 1, 1, 0.5))
+			"film":  # a strip of film
+				draw_rect(Rect2(0, 0, w, h), Color("14141a"))
+				draw_rect(Rect2(8, h * 0.17, w - 16, h * 0.66), c.darkened(0.25 if not down else 0.45))
+				var n := maxi(8, int(w / 30.0))
+				for i in n:
+					for y in [h * 0.05, h * 0.87]:
+						_round(Rect2(w * (i + 0.22) / n, y, w / n * 0.56, h * 0.08), Color("f3efe4"), 3)
+
+	func _round(r: Rect2, col: Color, rad: float) -> void:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = col
+		sb.set_corner_radius_all(int(minf(rad, minf(r.size.x, r.size.y) * 0.5)))
+		draw_style_box(sb, r)
+
+	func _frame(r: Rect2, col: Color, width: float, rad: float) -> void:
+		var sb := StyleBoxFlat.new()
+		sb.draw_center = false
+		sb.border_color = col
+		sb.set_border_width_all(int(maxf(1.0, width)))
+		sb.set_corner_radius_all(int(rad + width * 0.5))
+		draw_style_box(sb, r.grow(width * 0.5))
+
+	func _tri(at: Vector2, r: float, col: Color) -> void:
+		draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.6, -r * 0.9), at + Vector2(r, 0), at + Vector2(-r * 0.6, r * 0.9)]), col)
+
+	func _heart(at: Vector2, r: float, col: Color) -> void:
+		draw_circle(at + Vector2(-r * 0.5, -r * 0.3), r * 0.56, col)
+		draw_circle(at + Vector2(r * 0.5, -r * 0.3), r * 0.56, col)
+		draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 1.0, -r * 0.05), at + Vector2(0, -r * 0.35), at + Vector2(r * 1.0, -r * 0.05), at + Vector2(0, r * 1.1)]), col)
+
+	func _bulb(at: Vector2, lit: bool) -> void:
+		draw_circle(at, 7.0, Color(1.0, 0.85, 0.4, 0.3 if lit else 0.0))
+		draw_circle(at, 4.0, Color("fff3c4") if lit else Color("c98f3a"))
+
+	func _ring(mid: Vector2, rx: float, ry: float, a0: float, a1: float, col: Color) -> void:
+		var pts := PackedVector2Array()
+		for i in 21:
+			var a := lerpf(a0, a1, i / 20.0)
+			pts.append(mid + Vector2(cos(a) * rx, sin(a) * ry).rotated(-0.32))
+		draw_polyline(pts, col, 5.0, true)
+
+	## Stitches round a rectangle, all in one draw call.
+	func _dashes(r: Rect2, col: Color, dash: float, space: float, width: float) -> void:
+		var pts := PackedVector2Array()
+		var corners := [r.position, r.position + Vector2(r.size.x, 0), r.end, r.position + Vector2(0, r.size.y), r.position]
+		for i in 4:
+			var a: Vector2 = corners[i]
+			var d: Vector2 = (corners[i + 1] - a)
+			var length := d.length()
+			d = d.normalized()
+			var t := 10.0
+			while t + dash < length - 6.0:
+				pts.append(a + d * t)
+				pts.append(a + d * (t + dash))
+				t += dash + space
+		if pts.size() > 1:
+			draw_multiline(pts, col, width)
+
+	func _tiles(b: Button, c: Color, shade: Color, sink: Vector2, w: float, h: float) -> void:
+		var lines := b.text.split("\n", false)
+		var word := lines[0].replace("▶", "").replace("⚡", "").strip_edges().to_upper() if lines.size() > 0 else ""
+		if word == "":
+			return
+		var sub: String = lines[1].strip_edges() if lines.size() > 1 else ""
+		var th := h * (0.70 if sub != "" else 0.92)
+		var n := word.length()
+		var units := float(n) - 0.55 * word.count(" ")   # a space is not a whole tile
+		var t := minf(th, (w - 8.0) / units - 5.0)
+		var x := (w - units * (t + 5.0) + 5.0) * 0.5
+		var font := b.get_theme_font("font")
+		var fs := int(t * 0.68)
+		var y0 := (th - t) * 0.5
+		var cut := word.find(" ")   # two words stand on two lines when that makes bigger tiles
+		var t2 := minf(th * 0.5 - 3.0, (w - 8.0) / maxf(cut, n - cut - 1) - 5.0)
+		var two := cut > 0 and word.count(" ") == 1 and t2 > t * 1.05
+		if two:
+			t = t2
+			fs = int(t * 0.68)
+			x = (w - cut * (t + 5.0) + 5.0) * 0.5
+			y0 = th * 0.5 - t - 4.0
+		for i in n:
+			if word[i] == " " and two:
+				x = (w - (n - cut - 1) * (t + 5.0) + 5.0) * 0.5 - t - 5.0
+				y0 = th * 0.5 + 1.0
+			elif word[i] == " ":
+				x -= (t + 5.0) * 0.55
+			else:
+				if not colors.is_empty():
+					c = colors[i % colors.size()]
+					shade = c.darkened(0.5)
+				var o := Vector2(x, y0 + (2.0 if i % 2 == 0 else -1.0)) + sink * 0.5
+				_round(Rect2(o + Vector2(0, 5), Vector2(t, t)), shade, t * 0.14)
+				_round(Rect2(o, Vector2(t, t - 1)), c, t * 0.14)
+				_round(Rect2(o + Vector2(3, 2), Vector2(t - 6, t * 0.12)), Color(1, 1, 1, 0.4), 3)
+				var cw := font.get_string_size(word[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				draw_string(font, o + Vector2((t - cw) * 0.5, t * 0.75), word[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("22180e") if c.get_luminance() > 0.4 else Color.WHITE)
+			x += t + 5.0
+		if sub != "":
+			draw_string_outline(font, Vector2(0, h - 6), sub, HORIZONTAL_ALIGNMENT_CENTER, w, int(h * 0.17), 8, Color(0, 0, 0, 0.8))
+			draw_string(font, Vector2(0, h - 6), sub, HORIZONTAL_ALIGNMENT_CENTER, w, int(h * 0.17), Color.WHITE)
 
 ## Re-reads the save and the stats (called every time the Landing shows).
 func refresh() -> void:
@@ -1246,6 +1996,8 @@ func refresh() -> void:
 		quick_btn.text = "⚡  " + tr("Quick Play") + "\n" + tr(str(last.get("text", ""))).strip_edges()
 	if _style != null:
 		_style.refresh()
+	else:
+		_dress_stack()
 	_submit_board()
 
 # ---------- Landing ----------
@@ -1984,6 +2736,7 @@ func _open_setup(multi: bool) -> void:
 	var start := neon_button("▶  " + tr("Start"), GO, 32, 90)
 	start.pressed.connect(_on_setup_start.bind(chosen))
 	col.add_child(start)
+	dress_play(start)
 	_show_overlay(parts[0])
 
 func _on_setup_pick(m: Dictionary, chosen: Dictionary) -> void:
@@ -2316,58 +3069,696 @@ func _opt_note(body: Control, text: String) -> void:
 	if not _records_on():
 		body.add_child(label(text, 22, DIM, true))
 
-func _show_options() -> void:
+## One menu for every game (STANDARDS §7, 2026-12-31): folding sections, all closed when it opens, one open
+## at a time, same order everywhere: Display, Text & buttons, Audio, Controls, Profile & social, then the
+## game's own (cfg "options": func(body); its own touch controls go in Controls, cfg "options_controls": func(body)). A section with nothing in it is not shown. The values are the
+## app-wide ones (the hub's Options shows the same); only Look and the last section belong to this game.
+var _opt_secs: Array = []          # [{key, head, box, build}]
+var _opt_open := ""
+var _opt_building := false
+var _opt_overlay: Control = null
+var _opt_pad: Dictionary = {}      # the controller prefs while the menu is up
+var _opt_preview: Control = null
+
+func _show_options(open_at: String = "") -> void:
+	if is_instance_valid(_opt_overlay) and not _opt_overlay.is_queued_for_deletion() and _opt_overlay.visible:
+		if open_at == "":
+			open_at = _opt_open   # a game rebuilding the menu after a pick: same section again
+		_opt_overlay.queue_free()
 	var parts := _overlay(tr("⚙ Options"), BUTTON, true)
 	var body: VBoxContainer = parts[1]
-	if _has_skins() and not _occult_blocked():
-		body.add_child(_section(tr("Look")))
-		body.add_child(choice_row(["Classic", "💀 Voodoo"], 1 if skin_name() == "voodoo" else 0, _on_skin_pick, BUTTON))
-		_opt_note(body, tr("Classic: the game's traditional colours. Voodoo: neon on black, with skulls."))
-	# The game's own choices (cfg "options": func(body)): toggles, panels...
+	body.add_theme_constant_override("separation", 0)
+	_opt_overlay = parts[0]
+	_opt_secs.clear()
+	_opt_open = ""
+	var st := get_node_or_null("/root/Settings")
+	_opt_section(body, "display", tr("Display"), _opt_display)
+	if st != null and st.has_method("set_text_size") and "TEXT_SIZE_NAMES" in st:
+		_opt_section(body, "text", tr("Text & buttons"), _opt_text)
+	if st != null and st.has_method("set_sound"):
+		_opt_section(body, "audio", tr("Audio"), _opt_audio)
+	if (_game_pad() != null and "prefs" in _game_pad()) or cfg.has("options_controls"):
+		_opt_section(body, "controls", tr("Controls"), _opt_controls)
+	if st != null and st.has_method("set_invites") and "INVITE_MODES" in st:
+		_opt_section(body, "social", tr("Profile & social"), _opt_social)
 	if cfg.has("options"):
-		cfg.options.call(body)
-	if _style != null:
-		cfg.landing_style.options(self, body)   # ✨ Effects: Full / Reduced
-	if ResourceLoader.exists(ORIENTATION_PATH) and not bool(cfg.get("no_rotate", false)):  # cfg "no_rotate": portrait-locked games
-		body.add_child(_section(tr("Screen")))
-		var rot := neon_button(tr("🔄 Rotate Screen"), BUTTON, 26, 70)
-		bare_button(rot, BUTTON)  # §19f
-		rot.pressed.connect(_rotate)
-		body.add_child(rot)
-	var pad := _game_pad()
-	if pad != null and ResourceLoader.exists(PAD_OPTIONS_PATH):
-		var ps := get_node_or_null("/root/Settings")
-		if ps != null:
-			body.add_child(_section(tr("🎮 Controls")))
-			body.add_child(label(tr("These controls are shared: they change every game that uses the shared controller."), 22, DIM, true))
-			var pad_opts: VBoxContainer = load(PAD_OPTIONS_PATH).new(ps.DARK if "DARK" in ps else ps.palette(), pad)
-			pad_opts.columns = 1
-			body.add_child(pad_opts)
-	var last := _last_mode()
-	if not last.is_empty():
-		body.add_child(_section(tr("Quick Play")))
-		body.add_child(label(tr(str(last.get("text", ""))).strip_edges(), 25, WHITE, true))
-		_opt_note(body, tr("Whatever you start from a setup screen becomes Quick Play."))
-	var s := get_node_or_null("/root/Settings")
-	if s:
-		body.add_child(gap(6))
-		_opt_note(body, tr("These settings are app-wide: they change every game."))
-		if s.has_method("set_text_size") and "TEXT_SIZE_NAMES" in s:
-			body.add_child(_section(tr("Text & button size")))
-			body.add_child(choice_row(s.TEXT_SIZE_NAMES, int(s.text_size), _on_text_size, BUTTON))
-		if s.has_method("set_vibrate"):
-			body.add_child(_section(tr("Vibration")))
-			body.add_child(choice_row(["On", "Off"], 0 if s.vibrate else 1, _on_vibrate, GO))
-		if s.has_method("set_keep_awake"):
-			body.add_child(_section(tr("Keep screen on")))
-			body.add_child(choice_row(["On", "Off"], 0 if s.keep_awake else 1, _on_keep_awake, GO))
-		if s.has_method("set_invites") and "INVITE_MODES" in s:
-			body.add_child(_section(tr("🔔 Game invites")))
-			body.add_child(choice_row(s.INVITE_MODE_NAMES, maxi(0, s.INVITE_MODES.find(s.invites)), _on_invites, BUTTON))
-		if ResourceLoader.exists(SOUND_OPTIONS_PATH):
-			body.add_child(_section(tr("🔊 Sound")))
-			body.add_child(load(SOUND_OPTIONS_PATH).new(s.DARK if "DARK" in s else s.palette(), false))
+		var called := str(cfg.get("options_title", cfg.get("title", consts.get("TITLE", "")))).strip_edges()
+		if called == "":   # the name is painted in the Landing's picture (cfg "title": " ")
+			called = _game_id().capitalize()
+		var own := _opt_section(body, "game", tr(called), Callable())
+		_opt_building = true
+		cfg.options.call(own.box)
+		_opt_building = false
+		if own.box.get_child_count() == 0:
+			own.head.queue_free()
+			own.box.queue_free()
+			_opt_secs.erase(own)
 	_show_overlay(parts[0])
+	if open_at != "":
+		_opt_toggle(open_at, false)
+
+func _opt_section(body: Control, key: String, title: String, build: Callable) -> Dictionary:
+	var head := Button.new()
+	head.name = "Opt_" + key
+	head.text = title
+	head.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	head.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	head.focus_mode = Control.FOCUS_NONE
+	head.clip_text = true
+	head.mouse_filter = Control.MOUSE_FILTER_PASS   # a finger that starts on a header still scrolls the list
+	head.custom_minimum_size = Vector2(0, MIN_TAP)
+	head.add_theme_font_size_override("font_size", 32)
+	_opt_empty(head, 78, 60)
+	var art := _OptHead.new()
+	art.kind = key
+	art.color = play_colour()
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(art)
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	body.add_child(head)
+	var box := VBoxContainer.new()
+	box.name = "OptBox_" + key
+	box.add_theme_constant_override("separation", 10)
+	box.visible = false
+	body.add_child(box)
+	var sec := {"key": key, "head": head, "box": box, "art": art, "build": build}
+	_opt_secs.append(sec)
+	head.pressed.connect(_opt_toggle.bind(key))
+	return sec
+
+## Opens a section and closes the others; the open one again = closed.
+func _opt_toggle(key: String, scroll_to: bool = true) -> void:
+	_opt_open = "" if _opt_open == key else key
+	for s in _opt_secs:
+		var on: bool = s.key == _opt_open
+		if on and s.build.is_valid():
+			_opt_rebuild(s)
+		s.box.visible = on
+		s.art.open = on
+		s.art.queue_redraw()
+		if on:
+			_opt_pass(s.box)
+			if scroll_to:
+				get_tree().process_frame.connect(_opt_scroll_to.bind(s.head), CONNECT_ONE_SHOT)
+
+func _opt_rebuild(s: Dictionary) -> void:
+	for c in s.box.get_children():
+		s.box.remove_child(c)
+		c.queue_free()
+	_opt_building = true
+	s.build.call(s.box)
+	_opt_building = false
+	s.box.add_child(gap(18))
+	_opt_pass(s.box)
+
+func _opt_refresh(key: String) -> void:
+	for s in _opt_secs:
+		if s.key == key and s.box.visible and s.build.is_valid():
+			_opt_rebuild(s)
+
+func _opt_scroll_to(head: Control) -> void:
+	if not is_instance_valid(head):
+		return
+	var p := head.get_parent()
+	while p != null and not (p is ScrollContainer):
+		p = p.get_parent()
+	if p != null:
+		p.scroll_vertical = int(head.position.y)
+
+## Buttons let a drag through to the list (Godot then drops the press by itself).
+func _opt_pass(n: Node) -> void:
+	for c in n.get_children():
+		if c is BaseButton and c.mouse_filter == Control.MOUSE_FILTER_STOP:
+			c.mouse_filter = Control.MOUSE_FILTER_PASS
+		_opt_pass(c)
+
+static func _opt_empty(b: Button, left: float, right: float) -> void:
+	var none := StyleBoxEmpty.new()
+	none.content_margin_left = left
+	none.content_margin_right = right
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, none)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(k, WHITE)
+
+# ---- the rows
+
+## "Name ........ (o  )": the whole line is the button. on_change(bool).
+func opt_switch(text: String, on: bool, on_change: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	b.toggle_mode = true
+	b.button_pressed = on
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.focus_mode = Control.FOCUS_NONE
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.custom_minimum_size = Vector2(0, 88)
+	b.add_theme_font_size_override("font_size", 26)
+	_opt_empty(b, 14, 118)
+	var art := _OptSwitch.new()
+	art.color = play_colour()
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(art)
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.toggled.connect(on_change)
+	b.toggled.connect(art.queue_redraw.unbind(1))
+	return b
+
+## A name and its value over a slider. on_change(value, save): save is true once, on release.
+func opt_slider(text: String, value: float, lo: float, hi: float, step: float, on_change: Callable) -> Control:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	var top := MarginContainer.new()
+	for side in ["left", "right"]:
+		top.add_theme_constant_override("margin_" + side, 14)
+	col.add_child(top)
+	var row := HBoxContainer.new()
+	top.add_child(row)
+	var l := label(text, 26, WHITE, true)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(l)
+	var pct := label("", 24, DIM)
+	row.add_child(pct)
+	var pad_x := MarginContainer.new()
+	for side in ["left", "right"]:
+		pad_x.add_theme_constant_override("margin_" + side, 14)
+	col.add_child(pad_x)
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = step
+	s.value = value
+	s.custom_minimum_size = Vector2(0, 64)
+	s.focus_mode = Control.FOCUS_NONE
+	s.scrollable = false
+	var c := play_colour()
+	for part in [["slider", Color(1, 1, 1, 0.16)], ["grabber_area", c], ["grabber_area_highlight", c]]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = part[1]
+		sb.set_corner_radius_all(6)
+		sb.content_margin_top = 5
+		sb.content_margin_bottom = 5
+		s.add_theme_stylebox_override(part[0], sb)
+	var knob := _opt_knob()
+	for k in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		s.add_theme_icon_override(k, knob)
+	pad_x.add_child(s)
+	var scale_by := 100.0 / hi if hi > 1.5 else 100.0
+	var show_it := func(v: float) -> void: pct.text = "%d%%" % int(round(v * scale_by))
+	show_it.call(value)
+	s.value_changed.connect(show_it)
+	s.value_changed.connect(func(v: float) -> void: on_change.call(v, false))
+	s.drag_ended.connect(func(_c: bool) -> void: on_change.call(s.value, true))
+	return col
+
+static var _knob_tex: ImageTexture = null
+
+static func _opt_knob() -> ImageTexture:
+	if _knob_tex == null:
+		var img := Image.create(36, 36, false, Image.FORMAT_RGBA8)
+		for y in 36:
+			for x in 36:
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(17.0 - Vector2(x - 17.5, y - 17.5).length(), 0.0, 1.0)))
+		_knob_tex = ImageTexture.create_from_image(img)
+	return _knob_tex
+
+## "‹  Name  ›": one of many, a step at a time. on_pick(index).
+func opt_cycle(names: Array, current: int, on_pick: Callable) -> Control:
+	var row := HBoxContainer.new()
+	var name_label := label(tr(str(names[current])), 26, WHITE, true, true)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for d in [-1, 1]:
+		var b := opt_button("‹" if d < 0 else "›", on_pick.bind(posmod(current + d, names.size())))
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.custom_minimum_size = Vector2(96, 88)
+		b.add_theme_font_size_override("font_size", 44)
+		row.add_child(b)
+		if d < 0:
+			row.add_child(name_label)
+	return row
+
+## A bare line of text to tap.
+func opt_button(text: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 88)
+	b.add_theme_font_size_override("font_size", 26)
+	_opt_empty(b, 14, 14)
+	b.add_theme_color_override("font_color", play_colour().lerp(Color.WHITE, 0.4))
+	b.pressed.connect(action)
+	return b
+
+func _opt_caption(text: String) -> Control:
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_left", 14)
+	m.add_theme_constant_override("margin_top", 8)
+	m.add_child(_section(text))
+	return m
+
+# ---- the sections
+
+func _opt_display(box: Control) -> void:
+	var st := get_node_or_null("/root/Settings")
+	if _has_skins() and not _occult_blocked():
+		box.add_child(_opt_caption(tr("Look")))
+		box.add_child(choice_row(["Classic", "💀 Voodoo"], 1 if skin_name() == "voodoo" else 0, _on_skin_pick, BUTTON))
+	if _style != null:
+		cfg.landing_style.options(self, box)   # ✨ Effects: Full / Reduced
+	if st != null and st.has_method("set_reduce_motion"):
+		box.add_child(opt_switch(tr("Reduce motion"), bool(st.reduce_motion), _on_reduce_motion))
+	if st != null and st.has_method("set_keep_awake"):
+		box.add_child(opt_switch(tr("Keep screen on"), bool(st.keep_awake), _on_keep_awake_on))
+	if OS.has_feature("pc") and not OS.has_feature("web"):
+		var mode := DisplayServer.window_get_mode()
+		box.add_child(opt_switch(tr("Fullscreen"), mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN, _on_fullscreen))
+	if ResourceLoader.exists(ORIENTATION_PATH) and not bool(cfg.get("no_rotate", false)):  # cfg "no_rotate": portrait-locked games
+		box.add_child(opt_button(tr("🔄 Rotate Screen"), _rotate))
+
+func _opt_text(box: Control) -> void:
+	var st := get_node("/root/Settings")
+	box.add_child(_opt_caption(tr("Text & button size")))
+	box.add_child(choice_row(st.TEXT_SIZE_NAMES, int(st.text_size), _on_text_size, BUTTON))
+
+func _opt_audio(box: Control) -> void:
+	var st := get_node("/root/Settings")
+	box.add_child(opt_switch(tr("Sound"), bool(st.sound), _on_sound_on))
+	if st.sound:
+		box.add_child(opt_slider(tr("Volume"), float(st.volume), 0, 100, 5, _on_volume))
+		# music first, then the kinds of sound
+		var groups: Array = st.SOUND_GROUPS.duplicate()
+		groups.sort_custom(func(a, _b): return a[0] == "music")
+		for g in groups:
+			var v: float = float(st.group_volume(g[0])) if st.group_on(g[0]) else 0.0   # off = 0 on its slider
+			box.add_child(opt_slider(tr(g[1]), v, 0, 100, 5, _on_group_volume.bind(str(g[0]))))
+	if st.has_method("set_vibrate"):
+		box.add_child(opt_switch(tr("Vibration"), bool(st.vibrate), _on_vibrate_on))
+	if st.sound and _music() != null:
+		_opt_song(box)
+
+func _opt_song(box: Control) -> void:
+	var title := song_title()
+	box.add_child(_opt_caption(tr("Song")))
+	if title == "":
+		var none := MarginContainer.new()
+		none.add_theme_constant_override("margin_left", 14)
+		none.add_child(label(tr("No song is playing."), 24, DIM, true))
+		box.add_child(none)
+	else:
+		box.add_child(opt_button("♪  " + title + "   ⏭", _on_next_song))
+		box.add_child(choice_row(["More", "Normal", "Less", "Never"], [1, 0, -1, -2].find(song_level(title)), _on_rate_song.bind(title), BUTTON))
+	box.add_child(opt_switch(tr("Show song names"), _song_names(), _on_song_names))
+
+func _opt_controls(box: Control) -> void:
+	if cfg.has("options_controls"):   # func(body): a game's own touch controls (opacity of its buttons...)
+		cfg.options_controls.call(box)
+	var pad := _game_pad()
+	if pad == null:
+		return
+	_opt_pad = pad.prefs.duplicate()
+	if _opt_pad.is_empty() and ResourceLoader.exists(PAD_PREFS_PATH):
+		_opt_pad = load(PAD_PREFS_PATH).load_prefs()
+	var fixed: Dictionary = pad.prefs_override if "prefs_override" in pad else {}
+	var has := func(key: String) -> bool: return _opt_pad.has(key) and not fixed.has(key)
+	if has.call("show_stick"):
+		box.add_child(opt_switch(tr("Show joystick"), bool(_opt_pad.show_stick), _on_pad_pref.bind("show_stick")))
+	if has.call("show_buttons"):
+		box.add_child(opt_switch(tr("Show buttons"), bool(_opt_pad.show_buttons), _on_pad_pref.bind("show_buttons")))
+	if has.call("opacity"):
+		box.add_child(opt_slider(tr("Opacity (0 = invisible, still works)"), float(_opt_pad.opacity), 0.0, 1.0, 0.05, _on_pad_slider.bind("opacity")))
+	if has.call("size"):
+		box.add_child(opt_slider(tr("Size"), float(_opt_pad.size), 0.6, 1.4, 0.05, _on_pad_slider.bind("size")))
+	_opt_preview = null
+	var own_layout: bool = ("custom_layout" in pad and not (pad.custom_layout as Dictionary).is_empty()) or ("layout_override" in pad and str(pad.layout_override) != "")
+	if not own_layout and has.call("layout") and ResourceLoader.exists(PAD_LAYOUTS_PATH):
+		var ids: Array = []
+		var names: Array = []
+		var allowed: Array = pad.allowed_layouts if "allowed_layouts" in pad else []
+		for l in load(PAD_LAYOUTS_PATH).LAYOUTS:
+			if allowed.is_empty() or allowed.has(l["id"]):
+				ids.append(str(l["id"]))
+				names.append(str(l["name"]))
+		if ids.size() > 1:
+			var at := maxi(0, ids.find(str(_opt_pad.layout)))
+			box.add_child(_opt_caption(tr("Layout")))
+			box.add_child(opt_cycle(names, at, _on_pad_layout.bind(ids)))
+			box.add_child(_opt_pad_picture(ids[at]))
+	if has.call("skin") and ResourceLoader.exists(PAD_DRAW_PATH):
+		var draw_lib = load(PAD_DRAW_PATH)
+		var skins: Array = draw_lib.skin_ids()
+		var skin_names: Array = skins.map(func(s): return draw_lib.skin(s)["name"])
+		box.add_child(_opt_caption(tr("Look")))
+		box.add_child(choice_row(skin_names, skins.find(str(_opt_pad.skin)), _on_pad_skin.bind(skins), BUTTON))
+	for spec in [["right_handed", "Right-handed"], ["floating", "Floating sticks"], ["dpad8", "8-way D-pad"], ["show_map", "Show button map"]]:
+		if has.call(spec[0]) and (spec[0] != "dpad8" or _pad_has_dpad(pad)):
+			box.add_child(opt_switch(tr(spec[1]), bool(_opt_pad[spec[0]]), _on_pad_pref.bind(spec[0])))
+	if has.call("deadzone"):
+		box.add_child(opt_slider(tr("Dead zone"), float(_opt_pad.deadzone), 0.05, 0.4, 0.01, _on_pad_slider.bind("deadzone")))
+	box.add_child(opt_button(tr("Reset controls"), _on_pad_reset))
+	_opt_note(box, tr("These controls are shared: they change every game that uses the shared controller."))
+
+func _pad_has_dpad(pad: Control) -> bool:
+	return not pad.has_method("parts") or pad.parts().any(func(el): return str(el.get("kind", "")) == "dpad")
+
+func _opt_pad_picture(id: String) -> Control:
+	var frame := Control.new()
+	frame.custom_minimum_size = Vector2(0, 200)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.clip_contents = true
+	var p: Control = load(PAD_CONTROLLER_PATH).new()
+	p.preview = true
+	p.layout_override = id
+	p.prefs = _opt_pad.duplicate()
+	p.prefs["show_map"] = false
+	p.prefs["opacity"] = 1.0
+	p.prefs["floating"] = false
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.anchor_left = 0.5
+	p.anchor_right = 0.5
+	p.offset_left = -200.0
+	p.offset_right = 200.0
+	p.offset_top = 4.0
+	p.offset_bottom = 194.0
+	frame.add_child(p)
+	_opt_preview = p
+	return frame
+
+func _opt_social(box: Control) -> void:
+	var st := get_node("/root/Settings")
+	var auth := get_node_or_null("/root/Auth")
+	if auth != null and auth.has_method("is_logged_in"):
+		var who := MarginContainer.new()
+		who.add_theme_constant_override("margin_left", 14)
+		who.add_theme_constant_override("margin_top", 8)
+		who.add_child(label((tr("Signed in as %s") % str(auth.get("display_name"))) if auth.is_logged_in() else tr("Playing as a guest"), 26, WHITE, true))
+		box.add_child(who)
+	box.add_child(_opt_caption(tr("Game invites")))
+	box.add_child(choice_row(st.INVITE_MODE_NAMES, maxi(0, st.INVITE_MODES.find(st.invites)), _on_invites, BUTTON))
+
+# ---- what the rows do
+
+func _set_app(method: String, args: Array) -> void:
+	var st := get_node_or_null("/root/Settings")
+	if st != null and st.has_method(method):
+		st.callv(method, args)
+
+func _on_reduce_motion(on: bool) -> void:
+	_set_app("set_reduce_motion", [on])
+
+func _on_keep_awake_on(on: bool) -> void:
+	_set_app("set_keep_awake", [on])
+
+func _on_vibrate_on(on: bool) -> void:
+	_set_app("set_vibrate", [on])
+
+func _on_fullscreen(on: bool) -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+
+func _on_sound_on(on: bool) -> void:
+	_set_app("set_sound", [on])
+	_opt_refresh.call_deferred("audio")
+
+func _on_volume(v: float, save: bool) -> void:
+	_set_app("set_volume", [int(v), save])
+	if save:
+		_opt_sample("taps")
+
+func _on_group_volume(v: float, save: bool, id: String) -> void:
+	var st := get_node_or_null("/root/Settings")
+	if st == null:
+		return
+	if v > 0.0 and not st.group_on(id):
+		st.set_group_on(id, true)
+	st.set_group_volume(id, int(v), save)
+	if save and v > 0.0:
+		_opt_sample(id)
+
+## Each kind of sound is heard once at its new level.
+func _opt_sample(id: String) -> void:
+	var node := _music() if id == "music" else get_node_or_null("/root/Sfx")
+	if node == null:
+		return
+	if id == "music":
+		if node.has_method("preview"):
+			node.preview()
+	elif node.has_method("play"):
+		node.play({"taps": "tap", "game": "card_deal", "results": "win", "alerts": "notify"}.get(id, "tap"))
+
+func _on_pad_pref(on: Variant, key: String) -> void:
+	_opt_pad[key] = on
+	_pad_commit()
+
+func _on_pad_slider(v: float, _save: bool, key: String) -> void:
+	_opt_pad[key] = v
+	_pad_commit()
+
+func _on_pad_layout(i: int, ids: Array) -> void:
+	_opt_pad["layout"] = ids[i]
+	_pad_commit()
+	_opt_refresh.call_deferred("controls")
+
+func _on_pad_skin(i: int, skins: Array) -> void:
+	_opt_pad["skin"] = skins[i]
+	_pad_commit()
+
+func _on_pad_reset() -> void:
+	if ResourceLoader.exists(PAD_PREFS_PATH):
+		_opt_pad = load(PAD_PREFS_PATH).DEFAULTS.duplicate()
+		_pad_commit()
+		_opt_refresh.call_deferred("controls")
+
+func _pad_commit() -> void:
+	var pad := _game_pad()
+	if pad != null and pad.has_method("apply_prefs"):
+		pad.apply_prefs(_opt_pad.duplicate())
+	if is_instance_valid(_opt_preview):
+		for k in ["skin", "right_handed", "show_stick", "show_buttons", "size"]:
+			if _opt_pad.has(k):
+				_opt_preview.prefs[k] = _opt_pad[k]
+		_opt_preview.queue_redraw()
+
+# ---- songs (user://music_taste.json, by title: 1 more often, -1 less, -2 never; every game reads the same file)
+
+const SONG_PATH := "user://music_taste.json"
+const SONG_NAMES_PATH := "user://song_names.json"
+const SONG_ODDS := {-2: 0.0, -1: 0.2, 0: 1.0, 1: 3.0}
+var _song_seen := ""
+var _song_picked := false
+var _song_tag: Label = null
+
+func _music() -> Node:
+	var m := get_node_or_null("/root/Music")
+	return m if m != null and m.has_method("now_playing") else null
+
+func song_title() -> String:
+	var m := _music()
+	return str(m.now_playing()) if m != null else ""
+
+func _song_taste() -> Dictionary:
+	var text := FileAccess.get_file_as_string(SONG_PATH) if FileAccess.file_exists(SONG_PATH) else ""
+	var d = JSON.parse_string(text) if text != "" else null
+	return d if d is Dictionary else {}
+
+func song_level(title: String) -> int:
+	var v = _song_taste().get(title, 0)
+	return clampi(int(v), -2, 1) if v is float or v is int else 0
+
+func _on_rate_song(i: int, title: String) -> void:
+	var level: int = [1, 0, -1, -2][i]
+	var m := _music()
+	if m != null and m.has_method("rate_song"):
+		m.rate_song(title, level)
+	else:
+		var d := _song_taste()
+		if level == 0:
+			d.erase(title)
+		else:
+			d[title] = level
+		var f := FileAccess.open(SONG_PATH, FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify(d))
+	if level == -2 and song_title() == title:
+		_on_next_song()
+
+func _on_next_song() -> void:
+	next_song()
+	_opt_refresh.call_deferred("audio")
+
+## The next track, chosen by what the player thinks of them. Older apps have no choice of their own
+## (Music.rate_song): the kit picks for them, from the tracks that are on the phone.
+func next_song() -> void:
+	var m := _music()
+	if m == null:
+		return
+	if m.has_method("next_song"):
+		m.next_song()
+		return
+	var lib = m.get("library")
+	var style := str(m.get("_style"))
+	if lib != null and lib.has_method("ready_tracks") and not style in ["", "hub"] and m.has_method("_play"):
+		var who: Node = m._owner_now()
+		var genre := str(m.get("_genre"))
+		var list: Array = lib.ready_tracks(style, [genre] if genre != "" else lib.setting_for(who if who != null else get_parent()).genres)
+		var taste := _song_taste()
+		var now := song_title()
+		var odds := list.map(func(t): return 0.0 if str(t.get("title", "")) == now else float(SONG_ODDS.get(clampi(int(taste.get(str(t.get("title", "")), 0)), -2, 1), 1.0)))
+		var at: float = randf() * float(odds.reduce(func(a, b): return a + b, 0.0))
+		for i in list.size():
+			at -= odds[i]
+			if odds[i] > 0.0 and at <= 0.0:
+				_song_picked = true
+				m._play(style, who, i, 1.0, genre, bool(m.get("_auto")))
+				return
+	if m.has_method("_next_track"):
+		m._next_track(1.0)
+
+func _song_names() -> bool:
+	return FileAccess.file_exists(SONG_NAMES_PATH)
+
+func _on_song_names(on: bool) -> void:
+	if on:
+		var f := FileAccess.open(SONG_NAMES_PATH, FileAccess.WRITE)
+		if f:
+			f.store_string("{}")
+	elif _song_names():
+		DirAccess.remove_absolute(SONG_NAMES_PATH)
+
+## Twice a second: has the song changed? Then its name, if the player wants names, and on older apps
+## a song he wants less of (or never) gives way.
+func _song_watch() -> void:
+	if bool(cfg.get("own_songs", false)):
+		return
+	var title := song_title()
+	if title == _song_seen:
+		return
+	_song_seen = title
+	if title == "":
+		return
+	var picked := _song_picked
+	_song_picked = false
+	if not picked and not _music().has_method("rate_song"):
+		var taste := _song_taste()
+		if not taste.is_empty():
+			var top := 3.0 if taste.values().has(1.0) else 1.0
+			if randf() > float(SONG_ODDS.get(song_level(title), 1.0)) / top:
+				next_song()
+				if song_title() != title:
+					return
+	if _song_names():
+		_show_song_name(title)
+
+func _show_song_name(title: String) -> void:
+	if is_instance_valid(_song_tag):
+		_song_tag.queue_free()
+	_song_tag = label("♪ " + title, 22, Color(1, 1, 1, 0.85))
+	_song_tag.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_song_tag.add_theme_constant_override("outline_size", 8)
+	_song_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_song_tag)
+	_song_tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_song_tag.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_song_tag.position += Vector2(16, -44)
+	var tw := _song_tag.create_tween()
+	tw.tween_interval(3.0)
+	tw.tween_property(_song_tag, "modulate:a", 0.0, 0.8)
+	tw.tween_callback(_song_tag.queue_free)
+
+# ---------- no other game is offered during play (STANDARDS §11, owner 2026-12-31) ----------
+
+var _last_press_ms := -100000
+
+## A press after the round ended = the player has moved on: a card that offers another game
+## (GameInfo's promo card, 2 s after the end) must not come, or goes away.
+func _input(event: InputEvent) -> void:
+	var press: bool = (event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventKey or event is InputEventJoypadButton) and event.is_pressed()
+	if not press:
+		return
+	_last_press_ms = Time.get_ticks_msec()
+	var card := _promo_card()
+	if card != null and not ("position" in event and card.get_global_rect().has_point(event.position)):
+		_drop_promo()
+
+func _promo_card() -> Control:
+	var p = info.get("_promo_panel") if info != null else null
+	return p if is_instance_valid(p) else null
+
+func _drop_promo() -> void:
+	var card := _promo_card()
+	if card != null and info.has_method("_end_promo"):
+		card.hide()
+		info._end_promo(card)
+
+func _on_info_child(_n: Node) -> void:
+	_check_promo.call_deferred()
+
+func _check_promo() -> void:
+	if _promo_card() != null and (pause_overlay.visible or _last_press_ms > int(info.get("_promo_msec"))):
+		_drop_promo()
+
+## A folding section's icon, arrow and hairline.
+class _OptHead extends Control:
+	var kind := ""
+	var color := Color.WHITE
+	var open := false
+
+	func _draw() -> void:
+		var c := color.lerp(Color.WHITE, 0.25)
+		var m := Vector2(36, size.y * 0.5)
+		match kind:
+			"display":
+				draw_arc(m + Vector2(0, 11), 21, PI * 1.17, PI * 1.83, 18, c, 3.5, true)
+				draw_arc(m + Vector2(0, -11), 21, PI * 0.17, PI * 0.83, 18, c, 3.5, true)
+				draw_circle(m, 6, c)
+			"text":
+				var f := get_theme_default_font()
+				draw_string(f, m + Vector2(-20, 13), "A", HORIZONTAL_ALIGNMENT_LEFT, -1, 38, c)
+				draw_string(f, m + Vector2(6, 13), "a", HORIZONTAL_ALIGNMENT_LEFT, -1, 27, c)
+			"audio":
+				draw_colored_polygon(PackedVector2Array([m + Vector2(-18, -6), m + Vector2(-10, -6), m + Vector2(0, -15), m + Vector2(0, 15), m + Vector2(-10, 6), m + Vector2(-18, 6)]), c)
+				draw_arc(m, 9, -0.9, 0.9, 10, c, 3.5, true)
+				draw_arc(m, 17, -0.9, 0.9, 14, c, 3.5, true)
+			"controls":
+				var sb := StyleBoxFlat.new()
+				sb.draw_center = false
+				sb.border_color = c
+				sb.set_border_width_all(4)
+				sb.set_corner_radius_all(13)
+				draw_style_box(sb, Rect2(m - Vector2(22, 13), Vector2(44, 26)))
+				draw_line(m + Vector2(-16, 0), m + Vector2(-6, 0), c, 3.5)
+				draw_line(m + Vector2(-11, -5), m + Vector2(-11, 5), c, 3.5)
+				draw_circle(m + Vector2(8, 3), 3, c)
+				draw_circle(m + Vector2(14, -3), 3, c)
+			"social":
+				draw_circle(m + Vector2(0, -8), 8, c)
+				draw_arc(m + Vector2(0, 18), 15, PI * 1.05, PI * 1.95, 18, c, 5.0, true)
+			_:  # the game's own: a counter with a star's five points
+				var pts := PackedVector2Array()
+				for i in 11:
+					var a := -PI / 2.0 + TAU * i / 10.0
+					pts.append(m + Vector2(cos(a), sin(a)) * (18.0 if i % 2 == 0 else 8.5))
+				draw_polyline(pts, c, 3.5, true)
+		var at := Vector2(size.x - 30, size.y * 0.5)
+		var tip := [Vector2(-10, -5), Vector2(0, 6), Vector2(10, -5)] if open else [Vector2(-5, -10), Vector2(6, 0), Vector2(-5, 10)]
+		draw_polyline(PackedVector2Array([at + tip[0], at + tip[1], at + tip[2]]), Color.WHITE if open else Color(1, 1, 1, 0.6), 4.0, true)
+		draw_line(Vector2(0, size.y - 1), Vector2(size.x, size.y - 1), Color(color, 0.9) if open else Color(1, 1, 1, 0.12), 2.0)
+
+class _OptSwitch extends Control:
+	var color := Color.WHITE
+
+	func _draw() -> void:
+		var on: bool = (get_parent() as BaseButton).button_pressed
+		var y := size.y * 0.5
+		var a := Vector2(size.x - 80, y)
+		var b := Vector2(size.x - 40, y)
+		var track := color if on else Color("3a3d48")
+		draw_circle(a, 18, track)
+		draw_circle(b, 18, track)
+		draw_rect(Rect2(a.x, y - 18, 40, 36), track)
+		draw_circle(b if on else a, 14, Color.WHITE)
 
 ## The game's shared on-screen controller (scripts/common/pad/pad_controller.gd), or null.
 ## A game may define `_pad() -> Control`; otherwise any Pad inside the game is found by its group
@@ -2642,6 +4033,8 @@ func _build_pause_overlay() -> void:
 		var b := neon_button(s[0], s[1], 28, 74)
 		b.pressed.connect(s[2])
 		pause_grid.add_child(b)
+		if s == specs[0]:
+			dress_play(b)
 		if s.size() > 3:
 			_help_btns.append([b, s[0], false])
 	refresh_helps()
@@ -2677,6 +4070,8 @@ func _build_pause_carousel(box: VBoxContainer, title: Label) -> void:
 	role(resume, "dominant")
 	resume.pressed.connect(resume_play)
 	box.add_child(resume)
+	if not cfg.get("pause_plain", false) or cfg.has("play_look") or cfg.has("play_dress"):
+		dress_play(resume)
 	pause_grid = GridContainer.new()
 	pause_grid.columns = 2
 	pause_grid.add_theme_constant_override("h_separation", 14)
@@ -2720,7 +4115,8 @@ func _build_pause_carousel(box: VBoxContainer, title: Label) -> void:
 		_pause_corner.add_child(ib)
 	if cfg.get("pause_plain", false):
 		for b in [resume] + pause_grid.get_children() + _pause_corner.get_children():
-			plain_button(b, GO if b == resume else BUTTON)
+			if not b.has_node("PlayPlate"):
+				plain_button(b, play_colour() if b == resume else BUTTON)
 	refresh_helps()
 	_toast = label("", 24, GO, true, true)
 	_toast.visible = false

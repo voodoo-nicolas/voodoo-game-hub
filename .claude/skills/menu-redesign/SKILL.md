@@ -26,7 +26,7 @@ few choices, lots of empty space, and a visual thread that carries over to the n
 
 | Screen | Budget |
 |---|---|
-| **Landing** | Title · **1 dominant PLAY** (= Resume if a save exists, else Quick Play; shows context e.g. "Level 28") · ≤ 2 secondary (e.g. MODES, MULTIPLAYER) · **≤ 2 icons: 🏆 RECORDS, ⚙ OPTIONS** · small ← Hub corner arrow. ≤ 10 visible words excluding the title. No tagline. |
+| **Landing** | Title · **1 dominant PLAY** (= Resume if a save exists, else Quick Play; shows context e.g. "Level 28") · ≤ 2 secondary (e.g. MODES, MULTIPLAYER) · **≤ 2 icons: 🏆 RECORDS, ⚙ OPTIONS** · small ← Hub corner arrow. ≤ 10 visible words excluding the title. No tagline. PLAY is never the big green button: a kit look or the game's own design (STANDARDS §9.8a). |
 | **Modes** | 2–4 tiles, each with its **own** illustration (not identical rectangles). |
 | **Setup** | **One decision per slide**, ≤ 4 options, shown visually (difficulty = 4/6/8/10 vials, not the word only). Start always visible. Last choice remembered (feeds PLAY). Max 2 setup slides before play (STANDARDS N6). |
 | **Level select** | Map / path / constellation — never a numbered list or grid of identical boxes. Horizontal scroll OK. Current level centred on open. |

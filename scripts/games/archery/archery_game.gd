@@ -275,9 +275,11 @@ func _build_ui() -> void:
 		"pause_look": Callable(Carousel, "pause_look"),
 		"thread": Callable(Carousel, "thread"),
 		"title": " ",
+		"options_title": "Archery Master",   # the name of its own section in ⚙ Options
 		"logo_height": 230,
 		"help": HELP,
 		"info": info,
+		"play_look": "target", "play_color": Color("d8432f"),  # STANDARDS §9.8a
 		"accent": GOLD_C,  # (was P_COLORS[0]: the menus' gold now)
 		"solo_heading": "vs Computer",
 		"subtitle": "Read the wind. Hit the gold.",
