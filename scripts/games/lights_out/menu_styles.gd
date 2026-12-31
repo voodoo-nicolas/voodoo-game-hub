@@ -2181,6 +2181,13 @@ class MenuLanding extends Control:
 				var pale := W * (0.62 - 0.24 * y / H) + 12.0
 				if W - 8.0 - pale >= b.get_combined_minimum_size().x:
 					r = Rect2(maxf(x, pale), y, W - 8.0 - maxf(x, pale), r.size.y)
+					# a long word (MULTIJUGADOR) in smaller letters, not cut off (its minimum size says nothing: clip_text)
+					var f := b.get_theme_font("font")
+					var small := fs
+					var icon_w := (float(fs) * 1.7 if b.icon != null else 0.0) + 28.0
+					while small > 16 and f.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x + icon_w > r.size.x:
+						small -= 1
+					b.add_theme_font_size_override("font_size", small)
 			_put(b, r)
 			b.pivot_offset = r.size * 0.5
 			b.rotation = deg_to_rad(-3.0 if i % 2 == 0 else 2.5)
