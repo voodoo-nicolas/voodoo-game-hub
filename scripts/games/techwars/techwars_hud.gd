@@ -316,7 +316,7 @@ func _cross(e, k: float) -> void:
 	text(o + Vector2(120, 25) * u, tr("HEIGHT"), 14, Color(BONE, 0.65 * k), HORIZONTAL_ALIGNMENT_LEFT, 130 * u)
 	if e.night and not e.melted:
 		var seen: bool = e.loud > 0.0 or e.robots.any(func(q): return q.team == 1 and q.state == "walk" and q.sees and q.kind != "core")
-		mid(o.y + 128 * u, tr("THEY SEE YOU") if seen else (tr("IN THE LIGHT") if e.lit else tr("UNSEEN")), 17, Color(RED if seen else (AMBER if e.lit else GREEN), 0.9 * k))
+		mid(o.y + 128 * u, tr("THEY SEE YOU") if seen else (tr("UNDER A LAMP") if e.lit else tr("UNSEEN")), 17, Color(RED if seen else (AMBER if e.lit else GREEN), 0.9 * k))
 	var hc := AMBER.lerp(RED, clampf((hot - 0.5) * 2.0, 0.0, 1.0))
 	if e.melted and fmod(clock, 0.3) < 0.15:
 		hc = BONE

@@ -1,61 +1,47 @@
 {
- "hash": "25e42ccb7785ac14",
+ "hash": "3136b96e6c7eeaac",
  "date": "2026-12-30",
  "screens": [
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "PLAY /   (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "modes",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "campaign",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "race",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "hangar",
-   "boxes": 1,
-   "names": [
-    "FLYING THIS ONE (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "upgrades",
-   "boxes": 1,
-   "names": [
-    "BUY 60 (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "paint",
-   "boxes": 1,
-   "names": [
-    "PAINTED (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -84,26 +70,20 @@
   },
   {
    "id": "won",
-   "boxes": 1,
-   "names": [
-    "NEXT (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "lost",
-   "boxes": 1,
-   "names": [
-    "CONTINUE  ❤ 1 (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "lost_out",
-   "boxes": 1,
-   "names": [
-    "PLAY AGAIN (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -116,66 +96,52 @@
    "id": "classic_over",
    "boxes": 3,
    "names": [
-    "@PanelContainer@136 (PanelContainer)",
+    "@PanelContainer@138 (PanelContainer)",
     "Play Again (Button)",
-    "@PanelContainer@638 (PanelContainer)"
+    "@PanelContainer@641 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "PLAY /   (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "modes",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "campaign",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "race",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "hangar",
-   "boxes": 1,
-   "names": [
-    "FLYING THIS ONE (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "upgrades",
-   "boxes": 1,
-   "names": [
-    "BUY 60 (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "paint",
-   "boxes": 1,
-   "names": [
-    "PAINTED (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -204,26 +170,20 @@
   },
   {
    "id": "won",
-   "boxes": 1,
-   "names": [
-    "NEXT (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "lost",
-   "boxes": 1,
-   "names": [
-    "CONTINUE  ❤ 1 (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "lost_out",
-   "boxes": 1,
-   "names": [
-    "PLAY AGAIN (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -236,66 +196,52 @@
    "id": "classic_over",
    "boxes": 3,
    "names": [
-    "@PanelContainer@136 (PanelContainer)",
+    "@PanelContainer@138 (PanelContainer)",
     "Play Again (Button)",
-    "@PanelContainer@638 (PanelContainer)"
+    "@PanelContainer@641 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "PLAY /   (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "modes",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "campaign",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "race",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "hangar",
-   "boxes": 1,
-   "names": [
-    "FLYING THIS ONE (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "upgrades",
-   "boxes": 1,
-   "names": [
-    "BUY 60 (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "paint",
-   "boxes": 1,
-   "names": [
-    "PAINTED (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -324,26 +270,20 @@
   },
   {
    "id": "won",
-   "boxes": 1,
-   "names": [
-    "NEXT (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "lost",
-   "boxes": 1,
-   "names": [
-    "CONTINUE  ❤ 1 (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "lost_out",
-   "boxes": 1,
-   "names": [
-    "PLAY AGAIN (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -356,9 +296,9 @@
    "id": "classic_over",
    "boxes": 3,
    "names": [
-    "@PanelContainer@136 (PanelContainer)",
+    "@PanelContainer@138 (PanelContainer)",
     "Play Again (Button)",
-    "@PanelContainer@638 (PanelContainer)"
+    "@PanelContainer@641 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

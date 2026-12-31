@@ -95,7 +95,14 @@ func gravity() -> float:
 	return GRAVITY_BASE * float(world().g) * (0.7 + 0.3 * ramp()) * (1.0 + 0.12 * inside) * (1.0 + 0.08 * lap())
 
 func max_fuel() -> float:
-	return maxf(150.0, lerpf(330.0, 290.0, tour()) - lap() * 20.0) * float(stats.fuel)   # the world is bigger: more to fly
+	return maxf(150.0, lerpf(330.0, 290.0, tour()) - lap() * 20.0) * float(stats.fuel) * (1.0 + EASY_FUEL * easy())   # the world is bigger: more to fly
+
+## How much the first campaign missions help: 1 on missions 1-3, then less each mission, 0 from mission 9 (the second world).
+## Owner 2026-12-30: "for the first few missions, give us more fuel/shields".
+const EASY_FUEL := 0.5           # so much more in the tank at 1
+const EASY_HULL := 0.5           # so much more hull
+func easy() -> float:
+	return clampf((9.0 - level) / 6.0, 0.0, 1.0) if mode == "campaign" else 0.0
 
 ## Side push right now (+ = to the right): gusts that swell and turn.
 func wind_now() -> float:
@@ -247,8 +254,8 @@ const MISSIONS := [
 	["rescue", "cargo", "race", "fuel", "collect", "rescue", "race", "cargo"],
 	["precision", "collect", "cargo", "race", "rescue", "fuel", "cargo", "rescue"],
 ]
-## Abilities open as the first world goes on (missions done).
-const UNLOCKS := {"hover": 2, "boost": 4, "shield": 6}
+## Abilities open as the first world goes on (missions done). The shield is there from the start (until 2026-12-30: after 6).
+const UNLOCKS := {"shield": 0, "hover": 2, "boost": 4}
 const HOLD := {"boost": 0.9, "shield": 6.0, "hover": 3.5}      # seconds each one lasts
 const SEATS := 3
 const RESCUE_TIME := 100.0
@@ -262,6 +269,7 @@ var stats := Ships.stats("pioneer", {})
 var open_abilities: Array = ["hover", "boost", "shield"]
 var assist := true               # the nose settles where the stick points, upright when let go
 
+var god := false                 # the testing panel: nothing hurts, the tank stays full
 var hull := 100.0
 var charges := {"boost": 1, "shield": 1, "hover": 1}
 var active := {"boost": 0.0, "shield": 0.0, "hover": 0.0}
@@ -328,10 +336,11 @@ func safe_tilt() -> float:
 	return lerpf(0.4, 0.26, ramp())
 
 func max_hull() -> float:
-	return float(stats.hull)
+	return float(stats.hull) * (1.0 + EASY_HULL * easy())
 
-func max_charges() -> int:
-	return int(stats.charges)
+## Charges an ability starts with: the first missions bring more shields (two more on 1-4, one more on 5-8).
+func max_charges(which: String = "") -> int:
+	return int(stats.charges) + ((2 if level <= 4 else 1) if which == "shield" and easy() > 0.0 else 0)
 
 func _pick_mission() -> void:
 	match mode:
@@ -426,7 +435,7 @@ func _fill_map() -> void:
 	damage_taken = 0.0
 	hull = max_hull()
 	for k in charges:
-		charges[k] = max_charges()
+		charges[k] = max_charges(k)
 	goal_pad = _pad_index({"precision": 5, "fuel": 5, "cargo": 5, "race": 3, "rescue": 2}.get(mission, 2))
 	var h := world_level()
 	var w := world_index()
@@ -622,6 +631,8 @@ func fly(dt: float, turn: float, thrust: bool) -> String:
 		return ""
 	clock += dt
 	flight_time += dt
+	if god:
+		fuel = max_fuel()
 	hurt_t = maxf(0.0, hurt_t - dt)
 	_bump_t = maxf(0.0, _bump_t - dt)
 	for k in active:
@@ -723,7 +734,7 @@ func _touch(dt: float) -> void:
 				_hurt((hard - 14.0) * 1.2, "ground")
 
 func _hurt(amount: float, why: String) -> void:
-	if hurt_t > 0.0 or amount <= 0.0 or state != "flying":
+	if hurt_t > 0.0 or amount <= 0.0 or state != "flying" or god:
 		return
 	if active.shield > 0.0:
 		events.append(["blocked", why])
@@ -827,7 +838,7 @@ func _pick_up() -> void:
 				"repair": hull = minf(max_hull(), hull + 45.0)
 				"battery":
 					for k in charges:
-						charges[k] = mini(max_charges(), int(charges[k]) + 1)
+						charges[k] = mini(max_charges(k), int(charges[k]) + 1)
 	if gate_i < gates.size():
 		var g: Dictionary = gates[gate_i]
 		if pos.distance_to(g.pos) < GATE_R:
@@ -868,19 +879,37 @@ func meteor() -> Dictionary:
 	var t := fmod(clock, meteor_every)
 	if t > WARN + METEOR_FALL:
 		return {}
-	var x := fposmod(sin(float(n) * 78.233 + level * 3.7) * 43758.5453, 1.0) * (size.x - 300.0) + 150.0
-	if n % 2 == 0:                   # every other one comes down where you are heading
-		x = clampf(_meteor_aim(n), 150.0, size.x - 150.0)
+	var x := meteor_x(n)
 	var to := Vector2(x, ground_at(x))
 	return {"n": n, "from": to + Vector2(-420.0 if n % 3 else 420.0, -1100.0), "to": to, "k": (t - WARN) / METEOR_FALL}
 
-var _aim_n := -1
+## Where meteor n comes down: anywhere on the map, never aimed at the lander (owner 2026-12-30; until then every other
+## one came down where it was heading). A pad or a spot with people gets half as many as open ground: every
+## second one that would hit it comes down somewhere else.
+func meteor_x(n: int) -> float:
+	var x := _meteor_roll(n, 0)
+	if _on_base(x) and _meteor_dice(n, 9) < 0.5:
+		for t in range(1, 9):
+			x = _meteor_roll(n, t)
+			if not _on_base(x):
+				break
+	return x
+
+func _meteor_dice(n: int, t: int) -> float:
+	return fposmod(sin(float(n) * 78.233 + level * 3.7 + t * 12.9898) * 43758.5453, 1.0)
+
+func _meteor_roll(n: int, t: int) -> float:
+	return _meteor_dice(n, t) * (size.x - 300.0) + 150.0
+
+func _on_base(x: float) -> bool:
+	for d in pads + zones:
+		if x > d.x0 - METEOR_R and x < d.x1 + METEOR_R:
+			return true
+	return false
+
+const METEOR_R := 34.0           # a lander this close to it is hit
+var _aim_n := -1                 # lightning
 var _aim_x := 0.0
-func _meteor_aim(n: int) -> float:
-	if n != _aim_n:
-		_aim_n = n
-		_aim_x = pos.x + vel.x * 1.2
-	return _aim_x
 
 ## The next lightning: {"n", "x", "k"} (k 0..1 = the warning, 1.. = the strike), or {}.
 func bolt() -> Dictionary:
@@ -928,7 +957,7 @@ func _world_harm(dt: float) -> void:
 	var m := meteor()
 	if not m.is_empty() and m.k > 0.0 and m.n != _hit_n:
 		var p: Vector2 = m.from.lerp(m.to, minf(1.0, m.k))
-		if pos.distance_to(p) < 34.0:
+		if pos.distance_to(p) < METEOR_R:
 			_hit_n = m.n
 			vel += Vector2(m.to - m.from).normalized() * 60.0
 			_hurt(38.0, "meteor")
@@ -989,6 +1018,18 @@ func path_ahead(n: int = 16, dt: float = 0.16) -> PackedVector2Array:
 		out.append(p)
 	return out
 
+## The x where it meets the ground with the engine off (ten seconds ahead at most).
+func falls_to() -> float:
+	var p := pos
+	var v := vel
+	for i in 50:
+		v = (v + Vector2(wind_now(), gravity()) * 0.2).limit_length(280.0)
+		p += v * 0.2
+		p.x = clampf(p.x, 20.0, size.x - 20.0)
+		if p.y + LANDER_H >= ground_at(p.x):
+			break
+	return p.x
+
 func landing_points_on(deck: Dictionary, vy: float) -> int:
 	return int(50 * int(deck.get("mult", 1)) + fuel * 0.6 + clampf(1.0 - vy / safe_vy(), 0.0, 1.0) * 50.0)
 
@@ -1036,7 +1077,7 @@ const PARS := [
 
 # ---------- a flight kept on disk ----------
 
-const NOT_KEPT := ["noise", "rng", "stats", "open_abilities", "assist", "events", "ship"]
+const NOT_KEPT := ["noise", "rng", "stats", "open_abilities", "assist", "events", "ship", "god"]
 
 ## Everything about this moment, as text (Resume goes on exactly here).
 func snapshot() -> String:
