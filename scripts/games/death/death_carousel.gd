@@ -390,6 +390,8 @@ class Menu extends Base:
 		box.position = Vector2(col.position.x + (col.size.x - w) / 2.0,
 				maxf(col.position.y, col.position.y + (col.size.y - bh) / 2.0))
 		Base.fit(pop_go, 40, w - 60.0)
+		if kit.has_method("dress_play"):
+			kit.dress_play(pop_go)   # §9.8a: the coffin, like the Landing
 
 	func _on_mission(i: int) -> void:
 		if kit.cfg.has("pick_mission"):
