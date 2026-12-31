@@ -113,7 +113,7 @@ var result_label: Label
 var result_buttons: VBoxContainer
 var home  # HomeKit
 ## The strips above and below the board: [top, bottom], each
-## {"box", "name", "rating", "captured", "clock"}.
+## {"box", "name", "rating", "captured", "clock", "row", "lines"}.
 var strips: Array = []
 var eval_bar: Control
 var moves_scroll: ScrollContainer
@@ -215,6 +215,16 @@ func _fit_layout() -> void:
 	var s0: Control = strips[0].box
 	var s1: Control = strips[1].box
 	var mp: Control = moves_scroll.get_parent()
+	# The side column is too narrow for name + pieces + clock on one line (the pieces got 60 px and none was drawn,
+	# found 2026-12-31): there they have a line of their own under the name.
+	for s in strips:
+		var cap: Control = s.captured
+		cap.get_parent().remove_child(cap)
+		if wide:
+			s.lines.add_child(cap)
+		else:
+			s.row.add_child(cap)
+			s.row.move_child(cap, 1)
 	for n in [s0, s1, mp]:
 		n.get_parent().remove_child(n)
 	if wide:
@@ -315,7 +325,7 @@ func _build_ui() -> void:
 	board_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mid.add_child(board_view)
 	_side = VBoxContainer.new()
-	_side.custom_minimum_size = Vector2(320, 0)
+	_side.custom_minimum_size = Vector2(380, 0)  # was 320
 	_side.add_theme_constant_override("separation", 10)
 	_side.visible = false
 	_mid.add_child(_side)
@@ -544,9 +554,12 @@ func _build_strip(parent: Control) -> Dictionary:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", _strip_style())
 	parent.add_child(panel)
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override("separation", 2)
+	panel.add_child(lines)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	panel.add_child(row)
+	lines.add_child(row)
 	var who := VBoxContainer.new()
 	who.add_theme_constant_override("separation", 0)
 	who.custom_minimum_size.x = 215   # was 170  # a clipped name has no width of its own
@@ -558,7 +571,7 @@ func _build_strip(parent: Control) -> Dictionary:
 	var rating_l := HomeKit.label("", 18, Color(0.78, 0.72, 0.6))
 	who.add_child(rating_l)
 	var cap := PieceRow.new()
-	cap.custom_minimum_size = Vector2(60, 40)
+	cap.custom_minimum_size = Vector2(60, 44)
 	cap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(cap)
 	var clock_l := HomeKit.label("", 30, Color(0.96, 0.93, 0.86))
@@ -571,7 +584,7 @@ func _build_strip(parent: Control) -> Dictionary:
 	clock_bg.content_margin_right = 8
 	clock_l.add_theme_stylebox_override("normal", clock_bg)
 	row.add_child(clock_l)
-	return {"box": panel, "name": name_l, "rating": rating_l, "captured": cap, "clock": clock_l}
+	return {"box": panel, "name": name_l, "rating": rating_l, "captured": cap, "clock": clock_l, "row": row, "lines": lines}
 
 ## The side shown at the bottom of the board (White unless flipped).
 func _bottom_side() -> int:
@@ -609,11 +622,23 @@ func _update_info() -> void:
 		s.name.text = _side_name(side)
 		s.rating.text = _side_rating(side)
 		var cap: PieceRow = s.captured
-		cap.types = engine.lost_pieces(-side)
-		cap.white = side == ChessEngine.BLACK  # the pieces it took are the other colour
-		cap.style = _piece_style()
 		var mine: int = lead if side == ChessEngine.WHITE else -lead
-		cap.lead = mine if mine > 0 else 0
+		cap.style = _piece_style()
+		# [2026-12-31, owner] Two players on one phone: each side's strip shows what THAT side has lost, in its own
+		# colour, under words that say so. Against the computer or online it stays the pieces the player has taken.
+		var losses: bool = mode == "local" and not _is_online() and progress.panel_on("captured")
+		s.name.get_parent().custom_minimum_size.x = 150 if losses else 215
+		if losses:
+			cap.types = engine.lost_pieces(side)
+			cap.white = side == ChessEngine.WHITE
+			cap.lead = 0
+			s.rating.text = tr("Pieces lost") if not cap.types.is_empty() else tr("No pieces lost")
+			if mine > 0:
+				s.name.text += "  +%d" % mine
+		else:
+			cap.types = engine.lost_pieces(-side)
+			cap.white = side == ChessEngine.BLACK  # the pieces it took are the other colour
+			cap.lead = mine if mine > 0 else 0
 		cap.queue_redraw()
 	_update_clocks()
 	_update_moves()
@@ -1720,8 +1745,8 @@ func _draw_swatch(pic: Control, kind: String, id: String) -> void:
 		for c in 2:
 			pic.draw_rect(Rect2(Vector2(c, r) * s, Vector2(s, s)), b.dark if (r + c) % 2 == 1 else b.light)
 	var st: Dictionary = ChessStyles.pieces(id if kind == "pieces" else progress.pieces_id())
-	ChessPieces.draw(pic, ChessEngine.KING, true, Rect2(Vector2(0, s), Vector2(s, s)), st.white)
-	ChessPieces.draw(pic, ChessEngine.KNIGHT, false, Rect2(Vector2(s, 0), Vector2(s, s)), st.black)
+	ChessPieces.draw(pic, ChessEngine.KING, true, Rect2(Vector2(0, s), Vector2(s, s)), st.white, true)
+	ChessPieces.draw(pic, ChessEngine.KNIGHT, false, Rect2(Vector2(s, 0), Vector2(s, s)), st.black, true)
 
 # ---------- save / load ----------
 
@@ -1842,24 +1867,29 @@ class PieceRow extends Control:
 	var style: Dictionary = {}
 	var lead := 0
 
+	## All of them always fit: a long row gets smaller pieces instead of leaving some out (2026-12-31).
 	func _draw() -> void:
-		var h: float = minf(size.y, 34.0)
-		var step: float = h * 0.55
+		var kinds := 0
+		for i in types.size():
+			if i > 0 and types[i] != types[i - 1]:
+				kinds += 1
+		var room: float = size.x - (48.0 if lead > 0 else 0.0)
+		var units: float = maxf(1.0, 1.0 + 0.5 * (types.size() - 1) + 0.2 * kinds)  # widths in piece heights
+		var h: float = minf(minf(size.y, 48.0), room / units)
 		var x := 0.0
 		var y: float = (size.y - h) / 2.0
-		var last := -1
-		for t in types:
-			if last != -1 and t != last:
-				x += h * 0.25  # a gap between kinds
-			if x + h > size.x - 44.0:
-				break
-			Pieces.draw(self, t, white, Rect2(Vector2(x, y), Vector2(h, h)), style.get("white" if white else "black", {}))
-			x += step
-			last = t
+		# A soft light behind each piece: black ones were lost on the dark screen.
+		var halo := Color(1, 0.93, 0.78, 0.25 if white else 1.0)
+		for i in types.size():
+			if i > 0:
+				x += h * (0.5 if types[i] == types[i - 1] else 0.7)  # a gap between kinds
+			Pieces.draw(self, types[i], white, Rect2(Vector2(x, y), Vector2(h, h)), style.get("white" if white else "black", {}), false, halo)
+		if not types.is_empty():
+			x += h
 		if lead > 0:
 			var font := ThemeDB.fallback_font
 			var fs := 20
-			draw_string(font, Vector2(x + h * 0.6, y + h * 0.5 + font.get_ascent(fs) * 0.4), "+%d" % lead,
+			draw_string(font, Vector2(x + 4.0, size.y * 0.5 + font.get_ascent(fs) * 0.4), "+%d" % lead,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.95, 0.9, 0.75))
 
 ## The evaluation bar: White's share from the left (from the right when the
