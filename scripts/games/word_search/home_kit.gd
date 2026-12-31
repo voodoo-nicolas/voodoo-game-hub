@@ -1276,7 +1276,7 @@ const PLAY_LOOKS := ["ticket", "arrow", "ribbon", "slash", "keycap", "plaque", "
 	"chip", "card", "plank", "stone", "pencil", "tiles", "bubble", "neon", "bulbs", "scroll", "hazard", "pixel",
 	"candy", "die", "gem", "wave", "flag", "target", "chalk", "patch", "rope", "paper", "bolt", "planet", "leaf",
 	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton", "piece", "bullet", "coffin", "buzzer", "cell", "gostone", "rack",
-	"fan", "heart", "fish", "hexes", "photo", "marble", "candle", "wheel", "grid"]
+	"fan", "heart", "fish", "hexes", "photo", "marble", "candle", "wheel", "grid", "path", "clue", "pads"]
 ## Only these nine are ever picked by themselves; the others are chosen for a game (cfg "play_look").
 const PLAY_AUTO := 9
 const PLAY_COLOURS := [Color("ff8a2a"), Color("ff4d5e"), Color("ec4fa8"), Color("9b4dff"), Color("2aa8ff"), Color("17c3c9"), Color("ffc533")]
@@ -1365,7 +1365,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	plate.queue_redraw()
 	var h := maxf(b.size.y, b.custom_minimum_size.y)
 	var left: float = {"medal": h + 8.0, "slash": 44.0, "ticket": 34.0, "ribbon": 40.0, "chevrons": 52.0,
-		"chip": h + 10.0, "piece": h + 10.0, "gostone": h + 10.0, "rack": h * 0.92, "fan": h * 1.25, "fish": h * 0.84, "grid": h * 1.12, "hexes": h * 1.25, "photo": h * 1.0, "marble": h + 10.0, "candle": h * 0.62, "wheel": h + 10.0, "heart": h * 1.05, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
+		"chip": h + 10.0, "piece": h + 10.0, "gostone": h + 10.0, "rack": h * 0.92, "fan": h * 1.25, "fish": h * 0.84, "grid": h * 1.12, "path": h * 1.55, "clue": h * 1.04, "pads": h + 8.0, "hexes": h * 1.25, "photo": h * 1.0, "marble": h + 10.0, "candle": h * 0.62, "wheel": h + 10.0, "heart": h * 1.05, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
 		"bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0, "domino": h * 0.72, "book": 46.0, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4,
 		"paper": 50.0, "hud": 34.0, "carton": 58.0, "bullet": h * 0.32, "coffin": h * 0.42, "buzzer": h * 0.4, "cell": h * 1.0}.get(look, 24.0)
 	var right: float = {"arrow": h * 0.4 + 10.0, "ticket": 64.0, "ribbon": 40.0, "chevrons": 52.0, "slash": 30.0,
@@ -1376,17 +1376,19 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 		sb.content_margin_left = left
 		sb.content_margin_right = right
 		sb.content_margin_top = {"crown": h * 0.2, "film": h * 0.14, "kerb": h * 0.1}.get(look, 4.0)
-		sb.content_margin_bottom = h * 0.26 if look in ["crown", "coffin", "cell", "photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "fan", "marble", "candle", "wheel"] and b.get_children().any(func(k): return k is Label and k.visible) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0, "buzzer": h * 0.24}.get(look, 4.0)
+		sb.content_margin_bottom = h * 0.26 if look in ["crown", "coffin", "cell", "photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "path", "clue", "pads", "fan", "marble", "candle", "wheel"] and b.get_children().any(func(k): return k is Label and k.visible) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0, "buzzer": h * 0.24}.get(look, 4.0)
 		b.add_theme_stylebox_override(st, sb)
-	if look in ["medal", "chip"] and b.text.begins_with("▶"):   # they carry a triangle of their own
+	if look in ["medal", "chip", "hexes", "pads"] and b.text.begins_with("▶"):   # they carry a triangle of their own
 		b.text = b.text.trim_prefix("▶").strip_edges()
-	var bare := look in ["chevrons", "medal", "chip", "piece", "die", "planet", "target", "neon", "hud", "chalk", "fan", "marble", "candle", "wheel"]  # text on the background itself
+	var bare := look in ["chevrons", "medal", "chip", "piece", "die", "planet", "target", "neon", "hud", "chalk", "path", "pads", "fan", "marble", "candle", "wheel"]  # text on the background itself
 	var ink := Color.WHITE if bare or color.get_luminance() < 0.55 else Color("14121c")
 	match look:
 		"card", "domino", "bone":  # ivory things
 			ink = color.darkened(0.45) if color.get_luminance() > 0.35 else color
 		"paper":
 			ink = Color("1d2a5c")
+		"clue":
+			ink = Color("23262f")
 		"scroll", "carton", "gostone":
 			ink = Color("3a2310")
 		"neon":
@@ -1399,7 +1401,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	for c in b.get_children():
 		if c is Label:   # the small line under PLAY ("Normal", "Level 12")
 			c.add_theme_color_override("font_color", Color(ink, 0.9))
-			if look in ["photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "fan", "marble", "candle", "wheel"] and not c.has_meta("shifted"):   # under the word, inside the shape
+			if look in ["photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "path", "clue", "pads", "fan", "marble", "candle", "wheel"] and not c.has_meta("shifted"):   # under the word, inside the shape
 				c.set_meta("shifted", true)
 				c.offset_left += left
 				c.offset_right -= right
@@ -1621,6 +1623,42 @@ class _PlayPlate extends Control:
 						draw_colored_polygon(_pts([Vector2(-s, s * 0.1), Vector2(0, -s * 1.1), Vector2(s, s * 0.1), Vector2(0, s * 0.5)], sp), Color("22222c"))
 						_tri_up(sp + Vector2(0, s * 1.0), s * 0.6, Color("22222c"))
 				draw_set_transform(Vector2.ZERO)
+			"clue":  # a cross-sums clue square (two sums over a diagonal), then a run of white squares
+				_round(Rect2(drop, Vector2(w, h)), shade, 6)
+				_round(Rect2(sink, Vector2(w, h)), Color("fffdf4"), 6)
+				var sq := Rect2(sink, Vector2(h, h))
+				_round(sq, Color("23262f"), 6)
+				draw_colored_polygon(PackedVector2Array([sq.position + Vector2(h * 0.1, h * 0.04), sq.position + Vector2(h * 0.96, h * 0.04), sq.position + Vector2(h * 0.96, h * 0.9)]), c)
+				draw_line(sq.position + Vector2(h * 0.05, h * 0.05), sq.end - Vector2(h * 0.05, h * 0.05), Color("fffdf4"), 3.0, true)
+				draw_string(ThemeDB.fallback_font, sq.position + Vector2(h * 0.46, h * 0.42), "9", HORIZONTAL_ALIGNMENT_CENTER, h * 0.5, int(h * 0.32), Color("14121c") if c.get_luminance() > 0.45 else Color.WHITE)
+				draw_string(ThemeDB.fallback_font, sq.position + Vector2(h * 0.02, h * 0.88), "16", HORIZONTAL_ALIGNMENT_CENTER, h * 0.56, int(h * 0.32), Color.WHITE)
+				var gx := h * 2.0
+				while gx < w - 6.0:
+					draw_line(Vector2(gx, 4) + sink, Vector2(gx, h - 4) + sink, Color(0.1, 0.1, 0.14, 0.13), 2.0)
+					gx += h
+			"pads":  # four coloured pads round a button (Simon says), the word on a dark strip
+				var r := h * 0.48
+				var mid := Vector2(r + 2, h * 0.5) + sink * 0.5
+				_round(Rect2(r, h * 0.14, w - r, h * 0.72), Color(0, 0, 0, 0.5), h * 0.36)
+				draw_rect(Rect2(h * 1.1, h * 0.82, w - h * 1.4, 3), c)
+				draw_circle(mid + Vector2(0, 4), r, Color(0, 0, 0, 0.45))
+				draw_circle(mid, r, Color("15161c"))
+				var pad := [Color("e8413c"), Color("2f7de8"), Color("f7c92e"), Color("2fb457")]
+				for i in 4:
+					draw_arc(mid, r * 0.64, TAU * i / 4.0 - PI / 2.0 + 0.1, TAU * (i + 1) / 4.0 - PI / 2.0 - 0.1, 14, pad[i], r * 0.44, true)
+				_tri(mid, r * 0.22, Color("fff6e0"))
+			"path":  # numbered steps joined by a line (Hidato), the word on a dark strip
+				_round(Rect2(h * 0.4, h * 0.14, w - h * 0.4, h * 0.72), Color(0, 0, 0, 0.5), h * 0.36)
+				draw_rect(Rect2(h * 1.5, h * 0.82, w - h * 1.8, 3), c)
+				var at := [Vector2(h * 0.30, h * 0.64) + sink, Vector2(h * 0.78, h * 0.34) + sink, Vector2(h * 1.24, h * 0.62) + sink]
+				draw_polyline(PackedVector2Array(at), c.lightened(0.3), h * 0.09, true)
+				var step := [Color("2fbf86"), Color("8a5cf0"), c]
+				for i in 3:
+					var r := h * (0.24 + 0.02 * i)
+					draw_circle(at[i] + Vector2(1, 4), r, Color(0, 0, 0, 0.45))
+					draw_circle(at[i], r, (step[i] as Color).darkened(0.35))
+					draw_circle(at[i], r * 0.84, step[i])
+					draw_string(ThemeDB.fallback_font, at[i] + Vector2(-r, r * 0.42), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(r * 1.2), Color("14121c") if (step[i] as Color).get_luminance() > 0.45 else Color.WHITE)
 			"grid":  # a board cut into numbered rectangles (Gridmaster), the word in the big one
 				var u := h / 2.0
 				_round(Rect2(drop, Vector2(w, h)), shade, 8)
