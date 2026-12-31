@@ -1796,7 +1796,10 @@ class _PlayPlate extends Control:
 					draw_rect(Rect2(o + Vector2(h * 0.25, h * 0.12), Vector2(w - h * 0.5, h * 0.72)), lay[1])
 				draw_line(Vector2(h * 0.6, h * 0.77), Vector2(w - h * 0.6, h * 0.77), Color(color, 0.5), 3.0)
 			"hud":  # targeting brackets, a scan line
-				draw_rect(Rect2(10, 8, w - 20, h - 16), Color(c, 0.16 if not down else 0.35))
+				# Solid enough to read over a busy picture (Ball Drop's phone Landing, 2026-12-31): deep colour, bright edge.
+				draw_rect(Rect2(10, 8, w - 20, h - 16), Color(c.darkened(0.62 if not down else 0.45), 0.93))
+				draw_rect(Rect2(10, 8, w - 20, (h - 16) * 0.5), Color(c, 0.16))
+				draw_rect(Rect2(10, 8, w - 20, h - 16), Color(c, 0.75), false, 2.0)
 				var k := h * 0.26
 				for q in [[Vector2(4, 4), 1, 1], [Vector2(w - 4, 4), -1, 1], [Vector2(4, h - 4), 1, -1], [Vector2(w - 4, h - 4), -1, -1]]:
 					var a: Vector2 = q[0]
