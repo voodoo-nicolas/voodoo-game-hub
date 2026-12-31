@@ -1,12 +1,11 @@
 {
- "hash": "3e3495a4189c127b",
- "date": "2026-12-24",
+ "hash": "d10b2839bbdf7be4",
+ "date": "2026-12-31",
  "screens": [
   {
    "id": "landing",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "PLAY (Button)",
     "VS CPU (Button)",
     "2 PLAYERS (Button)"
    ],
@@ -50,19 +49,17 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "Panel (PanelContainer)",
-    "PLAY AGAIN (Button)",
-    "@PanelContainer@286 (PanelContainer)"
+    "@PanelContainer@217 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "PLAY (Button)",
     "VS CPU (Button)",
     "2 PLAYERS (Button)"
    ],
@@ -106,19 +103,17 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "Panel (PanelContainer)",
-    "PLAY AGAIN (Button)",
-    "@PanelContainer@293 (PanelContainer)"
+    "@PanelContainer@215 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "PLAY (Button)",
     "VS CPU (Button)",
     "2 PLAYERS (Button)"
    ],
@@ -162,11 +157,10 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "Panel (PanelContainer)",
-    "PLAY AGAIN (Button)",
-    "@PanelContainer@286 (PanelContainer)"
+    "@PanelContainer@215 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

@@ -409,6 +409,7 @@ func _build_home() -> void:
 		"retro": true,
 		"help": preload("res://scripts/games/charades/charades_help.gd"),
 		"info": info,
+		"play_look": "bulbs", "play_color": Color("e0394f"),  # STANDARDS §9.8a
 		"accent": HomeKit.PINK,
 		"subtitle": "Phone on your forehead, friends act it out. 60 seconds a round!",
 		# "logo": _draw_home_logo,  # off: the owner picture paints its own title (2026-12-02)

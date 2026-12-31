@@ -180,6 +180,7 @@ func _build_ui() -> void:
 		"retro": true,
 		"help": HELP,
 		"info": info,
+		"play_look": "hud", "play_color": Color("ff8a2a"),  # STANDARDS §9.8a
 		"accent": MINE,
 		"subtitle": "Tap the sky to stop the missiles. Save the cities.",
 		"logo": _draw_home_logo,
@@ -205,6 +206,7 @@ func _build_ui() -> void:
 	add_child(home)
 	rl.info = info
 	rl.home = home
+	home.dress_play(rl.go_btn)   # §9.8a: the same lit frame as RELOADED and RESUME, never the green box
 	_apply_burst()
 	rl.on_pause = home.pause
 	rl.on_home = _go_home

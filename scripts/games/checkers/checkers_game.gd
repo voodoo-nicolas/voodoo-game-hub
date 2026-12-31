@@ -237,6 +237,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "piece", "play_color": Color("d8344a"),  # STANDARDS §9.8a
 		"accent": COLOR_P1,
 		"solo_heading": "vs Computer",
 		"subtitle": "Jump, capture, crown your kings. Beat the computer or a friend.",

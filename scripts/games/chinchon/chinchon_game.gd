@@ -162,6 +162,7 @@ func _build_home() -> void:
 		"menu_color": Color("ffd23c"),
 		"help": HELP,
 		"info": info,
+		"play_look": "medal", "play_color": Color("f0b429"),  # STANDARDS §9.8a
 		"accent": HomeKit.PINK,
 		"subtitle": "Make groups, close the hand, stay under 100. You vs the computer.",
 		"logo": _draw_home_logo,

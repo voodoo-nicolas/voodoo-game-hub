@@ -1275,7 +1275,7 @@ func _dress_stack() -> void:
 const PLAY_LOOKS := ["ticket", "arrow", "ribbon", "slash", "keycap", "plaque", "brush", "chevrons", "medal",
 	"chip", "card", "plank", "stone", "pencil", "tiles", "bubble", "neon", "bulbs", "scroll", "hazard", "pixel",
 	"candy", "die", "gem", "wave", "flag", "target", "chalk", "patch", "rope", "paper", "bolt", "planet", "leaf",
-	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton"]
+	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton", "piece"]
 ## Only these nine are ever picked by themselves; the others are chosen for a game (cfg "play_look").
 const PLAY_AUTO := 9
 const PLAY_COLOURS := [Color("ff8a2a"), Color("ff4d5e"), Color("ec4fa8"), Color("9b4dff"), Color("2aa8ff"), Color("17c3c9"), Color("ffc533")]
@@ -1333,7 +1333,7 @@ func _dress_result(b: Variant) -> void:
 		return
 	if b.flat or b.toggle_mode or b.get_theme_stylebox("normal") is StyleBoxEmpty:
 		return
-	var t: String = b.text.lstrip("▶↺⟲↻🔁⏭🌙🔮 ")
+	var t: String = b.text.lstrip("▶↺⟲↻🔁⏭🌙🔮❤️ ")
 	# "Start": a setup screen of the game's own. "I'm ready": pass-the-phone games.
 	var start := t.strip_edges().to_upper() in [tr("Start").to_upper(), tr("I'm ready").to_upper()]
 	if is_ancestor_of(b) and not start:   # the kit dresses its own; a game's overlay (_overlay) may hold a Start
@@ -1359,7 +1359,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	plate.queue_redraw()
 	var h := maxf(b.size.y, b.custom_minimum_size.y)
 	var left: float = {"medal": h + 8.0, "slash": 44.0, "ticket": 34.0, "ribbon": 40.0, "chevrons": 52.0,
-		"chip": h + 10.0, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
+		"chip": h + 10.0, "piece": h + 10.0, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
 		"bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0, "domino": h * 0.72, "book": 46.0, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4,
 		"paper": 50.0, "hud": 34.0, "carton": 58.0}.get(look, 24.0)
 	var right: float = {"arrow": h * 0.4 + 10.0, "ticket": 64.0, "ribbon": 40.0, "chevrons": 52.0, "slash": 30.0,
@@ -1370,9 +1370,11 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 		sb.content_margin_left = left
 		sb.content_margin_right = right
 		sb.content_margin_top = {"crown": h * 0.2, "film": h * 0.14, "kerb": h * 0.1}.get(look, 4.0)
-		sb.content_margin_bottom = {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0}.get(look, 4.0)
+		sb.content_margin_bottom = h * 0.26 if look == "crown" and b.get_children().any(func(k): return k is Label) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0}.get(look, 4.0)
 		b.add_theme_stylebox_override(st, sb)
-	var bare := look in ["chevrons", "medal", "chip", "die", "planet", "target", "neon", "hud", "chalk"]  # text on the background itself
+	if look in ["medal", "chip"] and b.text.begins_with("▶"):   # they carry a triangle of their own
+		b.text = b.text.trim_prefix("▶").strip_edges()
+	var bare := look in ["chevrons", "medal", "chip", "piece", "die", "planet", "target", "neon", "hud", "chalk"]  # text on the background itself
 	var ink := Color.WHITE if bare or color.get_luminance() < 0.55 else Color("14121c")
 	match look:
 		"card", "domino", "bone":  # ivory things
@@ -1400,10 +1402,12 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	if not b.has_meta("fitted"):
 		b.set_meta("fitted", true)
 		b.resized.connect(fit)
+		if b.has_meta("fit"):   # a menu that sets the letter size after the button's size
+			b.theme_changed.connect(fit)
 
 ## The words of a dressed button never run off its shape: smaller letters when they would.
 static func _fit_dressed(b: Button, margins: float) -> void:
-	if b.size.x < 60.0 or (b.clip_text and not b.has_meta("go")) or b.autowrap_mode != TextServer.AUTOWRAP_OFF:
+	if b.size.x < 60.0 or (b.clip_text and not b.has_meta("go") and not b.has_meta("fit")) or b.autowrap_mode != TextServer.AUTOWRAP_OFF:
 		return
 	var font := b.get_theme_font("font")
 	var fs := b.get_theme_font_size("font_size")
@@ -1561,6 +1565,17 @@ class _PlayPlate extends Control:
 				draw_circle(mid, r * 0.66, Color("fff8e8"))
 				draw_circle(mid, r * 0.6, c)
 				_tri(mid, r * 0.42, Color("fff8e8"))
+			"piece":  # a turned draughts piece, crowned, the word on a dark strip of board
+				var r := h * 0.48
+				var mid := Vector2(r + 2, h * 0.5 - 2.0) + sink * 0.5
+				_round(Rect2(r, h * 0.14, w - r, h * 0.72), Color(0, 0, 0, 0.55), h * 0.2)
+				draw_circle(mid + Vector2(0, h * 0.09), r * 0.96, shade)
+				draw_circle(mid, r * 0.96, c)
+				draw_circle(mid, r * 0.80, c.darkened(0.28))
+				draw_circle(mid, r * 0.74, c.lightened(0.06))
+				draw_arc(mid, r * 0.88, PI * 1.05, PI * 1.75, 20, Color(1, 1, 1, 0.45), 3.0, true)
+				draw_colored_polygon(_pts([Vector2(-0.42, 0.30), Vector2(-0.46, -0.22), Vector2(-0.20, 0.02), Vector2(0.0, -0.38),
+					Vector2(0.20, 0.02), Vector2(0.46, -0.22), Vector2(0.42, 0.30)].map(func(p): return p * r), mid), Color("ffd66b"))
 			"card":  # a playing card on its side, a pip in two corners
 				_round(Rect2(0, 6, w, h - 6), Color(0, 0, 0, 0.5), 16)
 				_round(Rect2(Vector2(0, 0) + sink, Vector2(w, h - 8)), Color("fffaf0"), 16)
@@ -1860,7 +1875,8 @@ class _PlayPlate extends Control:
 					Vector2(w * 0.62, h * 0.26), Vector2(w * 0.74, h * 0.02), Vector2(w * 0.86, h * 0.28), Vector2(w, h * 0.1), Vector2(w * 0.97, h - 6), Vector2(w * 0.03, h - 6)]
 				_shape(pts, shade, drop)
 				_shape(pts, c, sink * 0.5)
-				draw_line(Vector2(w * 0.035, h * 0.87), Vector2(w * 0.965, h * 0.87), Color(shade, 0.7), 4.0)
+				if not b.get_children().any(func(k): return k is Label and k.text != ""):
+					draw_line(Vector2(w * 0.035, h * 0.87), Vector2(w * 0.965, h * 0.87), Color(shade, 0.7), 4.0)
 				for i in 5:
 					draw_circle([Vector2(4, h * 0.1), Vector2(w * 0.26, h * 0.04), Vector2(w * 0.5, h * 0.03), Vector2(w * 0.74, h * 0.04), Vector2(w - 4, h * 0.1)][i], 6.0, color.lightened(0.6))
 			"bar":  # an ingot
@@ -4115,6 +4131,9 @@ func _build_pause_carousel(box: VBoxContainer, title: Label) -> void:
 	resume.pressed.connect(resume_play)
 	box.add_child(resume)
 	if not cfg.get("pause_plain", false) or cfg.has("play_look") or cfg.has("play_dress"):
+		resume.autowrap_mode = TextServer.AUTOWRAP_OFF   # smaller letters on a narrow shape, never two lines
+		resume.clip_text = true
+		resume.set_meta("fit", true)
 		dress_play(resume)
 	pause_grid = GridContainer.new()
 	pause_grid.columns = 2

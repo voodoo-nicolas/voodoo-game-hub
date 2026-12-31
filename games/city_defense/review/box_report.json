@@ -1,6 +1,6 @@
 {
- "hash": "81c7c228d4b512bd",
- "date": "2026-12-30",
+ "hash": "10f7ae205e4bc044",
+ "date": "2026-12-31",
  "screens": [
   {
    "id": "landing",
@@ -34,35 +34,30 @@
   },
   {
    "id": "play_break",
-   "boxes": 1,
-   "names": [
-    "⚔ Go! (27) (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "pad",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "⚔ Go! (27) (Button)",
     "@PanelContainer@62 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "roof",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "⚔ Go! (27) (Button)",
     "@PanelContainer@62 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "upgrade",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "⚔ Go! (27) (Button)",
     "@PanelContainer@62 (PanelContainer)"
    ],
    "run": "phone 405x720"
@@ -81,19 +76,17 @@
   },
   {
    "id": "win",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "@PanelContainer@461 (PanelContainer)",
-    "▶ Next mission (Button)"
+    "@PanelContainer@390 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "lose",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "@PanelContainer@468 (PanelContainer)",
-    "❤ Continue  1 (Button)"
+    "@PanelContainer@397 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -111,10 +104,9 @@
   },
   {
    "id": "classic_over",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "@PanelContainer@478 (PanelContainer)",
-    "❤ Continue  1 (Button)"
+    "@PanelContainer@407 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -150,35 +142,30 @@
   },
   {
    "id": "play_break",
-   "boxes": 1,
-   "names": [
-    "⚔ Go! (27) (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "pad",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "⚔ Go! (27) (Button)",
     "@PanelContainer@62 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "roof",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "⚔ Go! (27) (Button)",
     "@PanelContainer@62 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "upgrade",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "⚔ Go! (27) (Button)",
     "@PanelContainer@62 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
@@ -197,19 +184,17 @@
   },
   {
    "id": "win",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "@PanelContainer@461 (PanelContainer)",
-    "▶ Next mission (Button)"
+    "@PanelContainer@390 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "lose",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "@PanelContainer@468 (PanelContainer)",
-    "❤ Continue  1 (Button)"
+    "@PanelContainer@397 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -227,10 +212,9 @@
   },
   {
    "id": "classic_over",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "@PanelContainer@478 (PanelContainer)",
-    "❤ Continue  1 (Button)"
+    "@PanelContainer@407 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -266,35 +250,30 @@
   },
   {
    "id": "play_break",
-   "boxes": 1,
-   "names": [
-    "⚔ Go! (26) (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "pad",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "⚔ Go! (26) (Button)",
     "@PanelContainer@62 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "roof",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "⚔ Go! (26) (Button)",
     "@PanelContainer@62 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "upgrade",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "⚔ Go! (26) (Button)",
     "@PanelContainer@62 (PanelContainer)"
    ],
    "run": "PC 1540x720"
@@ -313,19 +292,17 @@
   },
   {
    "id": "win",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "@PanelContainer@461 (PanelContainer)",
-    "▶ Next mission (Button)"
+    "@PanelContainer@390 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "lose",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "@PanelContainer@468 (PanelContainer)",
-    "❤ Continue  1 (Button)"
+    "@PanelContainer@397 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
@@ -343,10 +320,9 @@
   },
   {
    "id": "classic_over",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "@PanelContainer@478 (PanelContainer)",
-    "❤ Continue  1 (Button)"
+    "@PanelContainer@407 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }
