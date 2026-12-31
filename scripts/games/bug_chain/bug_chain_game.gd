@@ -262,6 +262,7 @@ func _build_ui() -> void:
 		"menu_color": Color("ffd83c"),
 		"help": HELP,
 		"info": info,
+		"play_look": "leaf", "play_color": Color("f0932b"),  # STANDARDS §9.8a
 		"accent": Color("ff5a4a"),
 		"subtitle": "Fire bugs into the crawling chain. Three of a colour pop. Keep them out of the pit!",
 		"logo": _draw_home_logo,
@@ -270,7 +271,7 @@ func _build_ui() -> void:
 			{"text": "♾ Endless", "sub": "Wave after wave, faster and faster", "action": _new_endless},
 		],
 		"play": [
-			{"text": "📋 Level Select", "sub": "Replay any level you have reached", "action": _open_level_select, "card": true},
+			{"text": "📋 Level Select", "sub": "Replay any level you have reached", "action": _open_level_select, "card": true, "after": true},
 		],
 		"extra": _add_extra,
 		"save_path": SAVE_PATH,
