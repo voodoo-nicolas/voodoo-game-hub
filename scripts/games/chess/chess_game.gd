@@ -386,6 +386,17 @@ func _build_ui() -> void:
 		add_child(info)
 	add_child(SettingsDrawer.new())
 	_apply_panels()
+	_test_label()
+
+## A PC test build (pc-test/chess-v31-test1 ...) says which one it is: the first line of the VERSION.txt beside it.
+func _test_label() -> void:
+	var path := OS.get_executable_path().get_base_dir().path_join("VERSION.txt")
+	if not OS.has_feature("pc_build") or not FileAccess.file_exists(path):
+		return
+	var l := HomeKit.label(FileAccess.get_file_as_string(path).get_slice("\n", 0).strip_edges(), 16, Color(1, 1, 1, 0.55))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
+	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 6)
 
 func _build_home() -> void:
 	var modes: Array = []
