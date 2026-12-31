@@ -1,21 +1,17 @@
 {
- "hash": "607dd4f3e0512fdb",
+ "hash": "4fde458fe725a369",
  "date": "2026-12-31",
  "screens": [
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "PLAY (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "campaign",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -26,34 +22,26 @@
   },
   {
    "id": "shop",
-   "boxes": 1,
-   "names": [
-    "200 XP short (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "hangar",
-   "boxes": 1,
-   "names": [
-    "FITTED (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "survival",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "online",
-   "boxes": 1,
-   "names": [
-    "HOST (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -64,12 +52,8 @@
   },
   {
    "id": "options",
-   "boxes": 3,
-   "names": [
-    "Mono (Button)",
-    "Neon (Button)",
-    "Outline (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -89,7 +73,7 @@
    "boxes": 2,
    "names": [
     "NEXT MISSION (Button)",
-    "@PanelContainer@498 (PanelContainer)"
+    "@PanelContainer@394 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -98,24 +82,20 @@
    "boxes": 2,
    "names": [
     "TRY AGAIN (Button)",
-    "@PanelContainer@577 (PanelContainer)"
+    "@PanelContainer@474 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "PLAY (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "campaign",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -126,34 +106,26 @@
   },
   {
    "id": "shop",
-   "boxes": 1,
-   "names": [
-    "200 XP short (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "hangar",
-   "boxes": 1,
-   "names": [
-    "FITTED (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "survival",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "online",
-   "boxes": 1,
-   "names": [
-    "HOST (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -185,7 +157,7 @@
    "boxes": 2,
    "names": [
     "NEXT MISSION (Button)",
-    "@PanelContainer@507 (PanelContainer)"
+    "@PanelContainer@394 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -194,24 +166,20 @@
    "boxes": 2,
    "names": [
     "TRY AGAIN (Button)",
-    "@PanelContainer@544 (PanelContainer)"
+    "@PanelContainer@473 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "PLAY (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "campaign",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -222,34 +190,26 @@
   },
   {
    "id": "shop",
-   "boxes": 1,
-   "names": [
-    "200 XP short (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "hangar",
-   "boxes": 1,
-   "names": [
-    "FITTED (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "survival",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "online",
-   "boxes": 1,
-   "names": [
-    "HOST (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -281,7 +241,7 @@
    "boxes": 2,
    "names": [
     "NEXT MISSION (Button)",
-    "@PanelContainer@503 (PanelContainer)"
+    "@PanelContainer@396 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
@@ -290,7 +250,7 @@
    "boxes": 2,
    "names": [
     "TRY AGAIN (Button)",
-    "@PanelContainer@584 (PanelContainer)"
+    "@PanelContainer@472 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }
