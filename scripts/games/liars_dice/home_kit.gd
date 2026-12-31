@@ -1409,19 +1409,21 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	if not b.has_meta("fitted"):
 		b.set_meta("fitted", true)
 		b.resized.connect(fit)
-		if b.has_meta("fit"):   # a menu that sets the letter size after the button's size
-			b.theme_changed.connect(fit)
+		b.theme_changed.connect(fit)   # a menu may set the letter size after the button's size
 
 ## The words of a dressed button never run off its shape: smaller letters when they would.
 static func _fit_dressed(b: Button, margins: float) -> void:
-	if b.size.x < 60.0 or (b.clip_text and not b.has_meta("go") and not b.has_meta("fit")) or b.autowrap_mode != TextServer.AUTOWRAP_OFF:
+	if b.size.x < 60.0 or b.autowrap_mode != TextServer.AUTOWRAP_OFF:
 		return
 	var font := b.get_theme_font("font")
 	var fs := b.get_theme_font_size("font_size")
 	if b.has_meta("fit_to") and int(b.get_meta("fit_to")) == fs:
 		fs = int(b.get_meta("fit_from"))
 	var want := fs
-	var room := b.size.x - margins - 4.0
+	var box := b.get_theme_stylebox("normal")   # the margins as they are now (a menu may have dressed it again, taller)
+	var room := b.size.x - (box.content_margin_left + box.content_margin_right if box else margins) - 4.0
+	if b.icon != null:
+		room -= minf(b.icon.get_width(), float(b.get_theme_constant("icon_max_width")) if b.get_theme_constant("icon_max_width") > 0 else INF) + b.get_theme_constant("h_separation")
 	while fs > 16:
 		var w := 0.0
 		for line in b.text.split("\n"):
