@@ -31,6 +31,7 @@ the owner's reference picture is another game's advert: the feel only).
 - The world's ghosts are off (`SERVER := false` in `_ghosts.gd`): they need a database change. Only the own ghost shows.
 - `_set_skin` also calls the menu's `skin_changed()`, or the Landing keeps the old look until another screen opens.
 - PLAY, START, RESUME and the card's next step are a school ruler (`Style.ruler`, `Style.dress` for the kit's RESUME), like the one over the start line.
+- `mini_racers_curtain.gd`: the photo card over the wait while a race is built; it is painted by hand with `force_draw()` before the work starts.
 - Text size 1.4 leaves 514 units of height sideways: sizes in the menu are multiplied by `k` (= height / 720).
 - Paint slots on a sculpted mesh follow its corners: a small dark shape cut into a body comes out torn. Make it a part of its
   own (the Stripe's grille, 2026-12-31).

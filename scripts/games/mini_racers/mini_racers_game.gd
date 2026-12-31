@@ -29,6 +29,7 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## build handed over (owner 2026-12-27: a version number on everything).
 const BUILD := "1.1"
 const Style = preload("res://scripts/games/mini_racers/mini_racers_style.gd")
+const Curtain = preload("res://scripts/games/mini_racers/mini_racers_curtain.gd")
 const Carousel = preload("res://scripts/games/mini_racers/mini_racers_carousel.gd")
 ## Home screen + pause menu, copied into this game's folder by `hub.py sync`.
 const HomeKit = preload("res://scripts/games/mini_racers/home_kit.gd")
@@ -427,6 +428,7 @@ func start(p_mode: String, p_track: int) -> void:
 	_begin(p_mode, int(prefs.track), opts)
 
 func _begin(p_mode: String, p_track: int, opts: Dictionary = {}) -> void:
+	Curtain.raise(self, Tracks.TRACKS[p_track], str(skin) == "voodoo")
 	mode = p_mode
 	track_i = p_track
 	race_opts = opts

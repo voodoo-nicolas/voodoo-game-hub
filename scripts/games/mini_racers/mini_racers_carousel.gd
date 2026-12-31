@@ -249,7 +249,9 @@ class Menu extends Base:
 		version_lbl.name = "Version"
 		version_lbl.text = "TEST v" + str(g.BUILD)
 		var cat = g.get_node_or_null("/root/Catalog")
-		version_lbl.visible = cat != null and cat.has_method("get_game") and int(cat.get_game("mini_racers").get("version", 0)) < int(float(g.BUILD))
+		# newer than the pack that is out, or not out at all (a published game has a date in the list)
+		var out: Dictionary = cat.get_game("mini_racers") if cat != null and cat.has_method("get_game") else {}
+		version_lbl.visible = cat != null and (int(out.get("version", 0)) < int(float(g.BUILD)) or str(out.get("updated", "-")) == "")
 		version_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		version_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		version_lbl.add_theme_font_size_override("font_size", 20)
