@@ -21,6 +21,13 @@ const GRAV := 21.0
 const COOL := 21.0               # heat a second
 const HOT := 100.0
 const START := Vector3(0, 0, 80)
+const SPRINT := 1.42             # how much faster you run
+const SPRINT_COST := 26.0        # running energy a second
+const DARK := 48.0               # at night they do not see you from farther away, as long as you do not shoot
+const WASP_V := 27.0
+const WASP_T := 9.0
+const WASP_DMG := 300.0
+const DOME_R := 8.5
 
 var mission := -1                # -1 = Survival
 var goals: Array = []            # the objectives, one after the other (Data.goals)
@@ -53,7 +60,22 @@ var hp_max := 100.0
 var shield := 50.0
 var shield_max := 50.0
 var quiet := 9.0                 # seconds since the last hit
-var energy := 100.0
+var st := {}                     # what the build and the chips add up to (_stats)
+var pace := 1.0                  # weight against legs
+var energy := 100.0              # for running: dash and sprint
+var run_max := 100.0
+var fuel := 100.0                # for the jets
+var jet_max := 100.0
+var sprint := false
+var running := false
+var ammo := [0.0, 0.0]
+var ammo_max := [1.0, 1.0]
+var wet := false                 # in the canal
+var night := false
+var nv := false                  # night vision
+var lit := false                 # at night: you stand under a burning street lamp, and everybody sees you
+var loud := 0.0                  # seconds they still know where you are, at night
+var jammed := false              # a Static stands near
 var heat := 0.0
 var melted := false              # too hot: weapons off until it is cool again
 var wait := [0.0, 0.0]
@@ -89,12 +111,30 @@ var streak_t := 0.0
 var scrap := 0                   # XP shot loose
 var cars_hit := 0                # for the feats
 var air_kills := 0
+var falling: Array = []          # what is coming down: {b: box or p: post, d, t}
+var felled := 0                  # houses brought down
+var squashed := 0                # robots under them
+var route := PackedVector3Array()  # the way of the Hauler
+var route_i := 0
+var crate = null                 # the yellow crate of this mission: {p, b: the box it stands on or -1}
+var crate_got := false
+# the drone
+var drone_wait := 0.0
+var wasp = null                  # the one you fly: {p, yaw, pitch, t}
+var wasp_kills := 0
+var over_t := 0.0                # the picture from above goes on
+var scan_t := 0.0                # what the Eagle has seen stays marked
+var gunner_t := 0.0
+var medic_t := 0.0
+var decoy = null                 # {p, yaw, t}
+var _gun_cd := 0.0
 var points: Array = []           # the lights of a run, in order
 var point_i := 0
 var aim_at := Vector3.ZERO       # what the cross lies on
 var aim_robot = null
 var aim_part := ""
 var aim_dist := 0.0
+var aim_box := -1                # the house the cross lies on
 var locked = null                # what the missiles will follow
 var _uid := 0
 var _slow := 0                   # robots look around in turns
@@ -120,13 +160,63 @@ func begin(p_mission: int, p_zone: int, p_level: int, seed_: int, weapons: Array
 	kit = p_kit
 	mod = str(kit.get("mod", ""))
 	arms = [Data.weapon(weapons[0]), Data.weapon(weapons[1])]
-	hp_max = 100.0 + 20.0 * int(kit.get("plate", 0))
-	shield_max = 50.0 + 15.0 * int(kit.get("shield", 0))
+	_stats()
 	hp = hp_max
 	shield = shield_max
+	energy = run_max
+	fuel = jet_max
+	ammo = ammo_max.duplicate()
+	night = mission in Data.NIGHT
 	pos = START
 	map.aim_flow(pos)
+	if mission >= 0 and bool(kit.get("crate", false)):
+		_hide_crate()
 	_open(0)
+
+## The kit as numbers: the build (Data.FRAMES), the chips that are fitted ({stat: how much}) and the bought steps.
+func _stats() -> void:
+	st = {}
+	for k in ["armor", "shield", "speed", "jump", "cool", "ammo", "steady", "jet", "run", "charge", "limb", "force", "wreck", "warhead", "bay", "xp", "gel", "sight", "ram"]:
+		st[k] = 0.0
+	var build: Dictionary = Data.START_BUILD.duplicate()
+	if kit.get("build") is Dictionary:
+		for s in Data.SLOTS:
+			var f := Data.frame(str(kit.build.get(s, "")))
+			if not f.is_empty() and f.slot == s:
+				build[s] = f.id
+	for s in Data.SLOTS:
+		var f := Data.frame(build[s])
+		for k in st:
+			if k != "speed" or s != "legs":              # (the legs' own speed is in pace)
+				st[k] += float(f.get(k, 0.0))
+	if kit.get("chips") is Dictionary:
+		for k in kit.chips:
+			if st.has(k):
+				st[k] += float(kit.chips[k])
+	kit["build"] = build
+	pace = Data.pace(build, [arms[0].id, arms[1].id]) * (1.0 + st.speed)
+	hp_max = maxf(40.0, 100.0 + 20.0 * int(kit.get("plate", 0)) + st.armor)
+	shield_max = 50.0 + 15.0 * int(kit.get("shield", 0)) + st.shield
+	run_max = 100.0 + st.run
+	jet_max = 100.0 + st.jet + 12.0 * int(kit.get("jets", 0))
+	for i in 2:
+		ammo_max[i] = float(int(arms[i].ammo * (1.0 + st.ammo)))
+
+func _hide_crate() -> void:
+	var dice := RandomNumberGenerator.new()              # its own: the fight stays the same with and without it
+	dice.seed = seed_used + 99
+	var roofs := []
+	for i in map.boxes.size():
+		var b: Dictionary = map.boxes[i]
+		var c: Vector3 = (b.a + b.b) * 0.5
+		if b.k in ["low", "crate", "block", "tank"] and b.b.y > 2.5 and b.b.y < 14.0 and b.a.y < 1.0 and c.distance_to(START) > 45.0 and minf(b.b.x - b.a.x, b.b.z - b.a.z) > 2.4 and map.solid_at(Vector3(c.x, b.b.y + 0.8, c.z)) < 0 and map.solid_at(Vector3(c.x, b.b.y + 3.5, c.z)) < 0:
+			roofs.append(i)
+	if not roofs.is_empty() and dice.randf() < 0.45:
+		var i: int = roofs[dice.randi() % roofs.size()]
+		var b: Dictionary = map.boxes[i]
+		crate = {"p": Vector3((b.a.x + b.b.x) * 0.5, b.b.y + (b.b.x - b.a.x) * 0.06 * float(b.k == "tank"), (b.a.z + b.b.z) * 0.5), "b": i}
+	else:
+		crate = {"p": map.open_spot(Vector3(0, 0, -20), 10.0, 95.0, dice), "b": -1}
 
 ## Objective n begins. The first finds its Beacon or Reactors standing; later ones come down from the sky.
 func _open(n: int) -> void:
@@ -137,7 +227,17 @@ func _open(n: int) -> void:
 	hold_t = float(spec.get("secs", 0))
 	points.clear()
 	point_i = 0
-	if spec.type == "hold":
+	route.clear()
+	route_i = 0
+	if spec.type == "escort":
+		_plan_route(float(spec.metres))
+		var h := _spawn("hauler", route[0])
+		h.team = 0
+		h.yaw = atan2(-(route[1] - route[0]).x, -(route[1] - route[0]).z)
+		if n == 0:
+			h.state = "walk"
+			h.pos.y = 0.0
+	elif spec.type == "hold":
 		var b := _spawn("beacon", _clear_middle())
 		b.team = 0
 		if n == 0:
@@ -178,6 +278,31 @@ func _open(n: int) -> void:
 			points.append(best)
 			last = best
 
+## A way through the streets for the Hauler, about `long` metres, beginning near the suit.
+func _plan_route(long: float) -> void:
+	var from := map.open_spot(Vector3(pos.x, 0, pos.z), 9.0, 26.0, rng)
+	map.aim_flow(from)
+	var to := from
+	var best := 1e9
+	for k in 26:
+		var q := map.open_spot(from, 45.0, 180.0, rng)
+		var d := map.flow[Map.cell_of(q.x, q.z)] * Map.CELL
+		if absf(d - long) < best and d < 9999.0:
+			best = absf(d - long)
+			to = q
+	route = PackedVector3Array([to])
+	var p := to
+	for k in 200:
+		var w := map.way(p)
+		if w == Vector3.ZERO or p.distance_to(from) < 5.0:
+			break
+		p = Map.middle_of(Map.cell_of(p.x + w.x * 4.1, p.z + w.z * 4.1))
+		route.append(p)
+	route.reverse()
+	if route.size() < 2:
+		route = PackedVector3Array([from, from + Vector3(0, 0, -4.0)])
+	map.aim_flow(pos)
+
 ## This objective is done: some repairs, then the next one, or the mission is won.
 func _goal_done() -> void:
 	var b = beacon()
@@ -190,6 +315,8 @@ func _goal_done() -> void:
 		robots.erase(b)
 	hp = minf(hp_max, hp + hp_max * 0.35)
 	shield = shield_max
+	for i in 2:
+		ammo[i] = minf(ammo_max[i], ammo[i] + ammo_max[i] * 0.5)
 	score += 150
 	_ev.append({"e": "goal", "n": stage + 1, "of": goals.size()})
 	_open(stage + 1)
@@ -205,27 +332,52 @@ func to_dict() -> Dictionary:
 		var pp := {}
 		for k in r.parts:
 			pp[k] = r.parts[k].hp
-		list.append({"k": r.kind, "p": [r.pos.x, r.pos.y, r.pos.z], "yaw": r.yaw, "hp": r.hp, "parts": pp, "team": r.team, "called": r.called})
+		list.append({"k": r.kind, "p": [r.pos.x, r.pos.y, r.pos.z], "yaw": r.yaw, "hp": r.hp, "parts": pp, "team": r.team, "called": r.called, "roof": r.roof})
 	var lights := []
 	for p in points:
 		lights.append([p.x, p.z])
-	return {"v": 2, "stage": stage, "lights": lights, "low": beacon_low, "falls": falls, "paid": paid.duplicate(), "walked": walked, "blooms": blooms, "mission": mission, "zone": zone, "level": level, "seed": seed_used, "arms": [arms[0].id, arms[1].id], "kit": kit, "pos": [pos.x, pos.y, pos.z], "yaw": yaw, "pitch": pitch,
+	var way_ := []
+	for p in route:
+		way_.append([p.x, p.z])
+	return {"v": 3, "fell": map.fell.duplicate(true), "route": way_, "route_i": route_i, "ammo": ammo.duplicate(), "fuel": fuel, "nv": nv, "crate_got": crate_got, "felled": felled, "squashed": squashed, "wasps": wasp_kills, "drone": drone_wait, "stage": stage, "lights": lights, "low": beacon_low, "falls": falls, "paid": paid.duplicate(), "walked": walked, "blooms": blooms, "mission": mission, "zone": zone, "level": level, "seed": seed_used, "arms": [arms[0].id, arms[1].id], "kit": kit, "pos": [pos.x, pos.y, pos.z], "yaw": yaw, "pitch": pitch,
 		"hp": hp, "shield": shield, "energy": energy, "heat": heat, "t": t, "wave": wave, "wave_wait": wave_wait, "hold": hold_t, "score": score, "kills": kills, "off": parts_off, "hits": hits, "fired": fired,
 		"scrap": scrap, "in": damage_in, "cars": cars_hit, "air": air_kills, "point": point_i, "wind": saved_once, "robots": list}
 
-## Fights saved before missions had objectives (v 1) are only good in Survival.
+## A fight saved before the field had canals and lamps (v 2, up to pack 3) goes on at its objective, on the new field.
 static func usable(d: Dictionary) -> bool:
-	return int(d.get("v", 0)) == 2 or int(d.get("v", 0)) == 1 and int(d.get("mission", 0)) == -1
+	return int(d.get("v", 0)) in [2, 3] or int(d.get("v", 0)) == 1 and int(d.get("mission", 0)) == -1
 
 func from_dict(d: Dictionary) -> bool:
 	if not usable(d) or int(d.get("mission", -2)) < -1 or int(d.get("mission", 0)) >= Data.MISSIONS.size() or not (d.get("robots") is Array) or not (d.get("arms") is Array) or d.arms.size() != 2 or not (d.get("pos") is Array):
 		return false
 	begin(int(d.mission), clampi(int(d.zone), 0, Data.ZONES.size() - 1), int(d.level), int(d.seed), [str(d.arms[0]), str(d.arms[1])], d.get("kit", {}))
+	var old := int(d.v) < 3
 	robots.clear()
-	stage = clampi(int(d.get("stage", 0)), 0, goals.size() - 1)
-	spec = goals[stage]
-	points.clear()
-	for p in d.get("lights", []):
+	map.again(d.get("fell", []))
+	if old:
+		_ev.clear()
+		_open(clampi(int(d.get("stage", 0)), 0, goals.size() - 1))
+	else:
+		stage = clampi(int(d.get("stage", 0)), 0, goals.size() - 1)
+		spec = goals[stage]
+		points.clear()
+		route.clear()
+		for p in d.get("route", []):
+			route.append(Vector3(p[0], 0, p[1]))
+		route_i = clampi(int(d.get("route_i", 0)), 0, maxi(0, route.size() - 1))
+		if spec.type == "escort" and route.size() < 2:
+			return false
+	crate_got = bool(d.get("crate_got", false))
+	if crate_got:
+		crate = null
+	elif crate != null and crate.b >= 0 and map.boxes[crate.b].gone:
+		crate = {"p": Vector3(crate.p.x, 2.4, crate.p.z), "b": -1}
+	felled = int(d.get("felled", 0))
+	squashed = int(d.get("squashed", 0))
+	wasp_kills = int(d.get("wasps", 0))
+	nv = bool(d.get("nv", false))
+	drone_wait = float(d.get("drone", 0.0))
+	for p in d.get("lights", []) if not old else []:
 		points.append(Vector3(p[0], 0, p[1]))
 	if spec.type in ["run", "go"] and points.is_empty():
 		return false
@@ -234,17 +386,22 @@ func from_dict(d: Dictionary) -> bool:
 	paid = d.get("paid", {})
 	walked = float(d.get("walked", 0.0))
 	blooms = int(d.get("blooms", 0))
-	pos = Vector3(d.pos[0], d.pos[1], d.pos[2])
+	pos = Vector3(d.pos[0], d.pos[1], d.pos[2]) if not old else START
 	yaw = d.yaw
 	pitch = d.pitch
 	hp = clampf(d.hp, 1.0, hp_max)
 	shield = clampf(d.shield, 0.0, shield_max)
-	energy = d.energy
+	energy = clampf(d.energy, 0.0, run_max)
+	fuel = clampf(float(d.get("fuel", jet_max)), 0.0, jet_max)
+	if d.get("ammo") is Array and d.ammo.size() == 2:
+		for i in 2:
+			ammo[i] = clampf(float(d.ammo[i]), 0.0, ammo_max[i])
 	heat = minf(d.heat, 90.0)
 	t = d.t
-	wave = int(d.wave)
-	wave_wait = d.wave_wait
-	hold_t = d.hold
+	if not old:
+		wave = int(d.wave)
+		wave_wait = d.wave_wait
+		hold_t = d.hold
 	score = int(d.score)
 	kills = int(d.kills)
 	parts_off = int(d.off)
@@ -256,10 +413,12 @@ func from_dict(d: Dictionary) -> bool:
 	air_kills = int(d.get("air", 0))
 	point_i = clampi(int(d.get("point", 0)), 0, maxi(0, points.size() - 1))
 	saved_once = bool(d.get("wind", false))
-	for s in d.robots:
+	for s in d.robots if not old else []:
 		if not Data.ROBOTS.has(str(s.k)):
 			continue
 		var r := _spawn(str(s.k), Vector3(s.p[0], 0, s.p[2]))
+		r.base = float(s.p[1]) if Data.ROBOTS[r.kind].get("perch", false) else 0.0
+		r.roof = int(s.get("roof", -1))
 		r.pos.y = s.p[1]
 		r.state = "walk"
 		r.yaw = s.yaw
@@ -278,6 +437,10 @@ func from_dict(d: Dictionary) -> bool:
 # ================================================================ the suit
 
 func look(dx: float, dy: float) -> void:
+	if wasp != null:                                 # you are flying the drone
+		wasp.yaw = wrapf(wasp.yaw - dx, -PI, PI)
+		wasp.pitch = clampf(wasp.pitch - dy, -1.4, 1.2)
+		return
 	yaw = wrapf(yaw - dx, -PI, PI)
 	pitch = clampf(pitch - dy, -1.1, 1.25)
 
@@ -296,12 +459,12 @@ func muzzle(i: int) -> Vector3:
 
 ## A burst to the side (or forward when standing still). Runs robots over.
 func dash() -> bool:
-	if dash_t > 0.0 or energy < DASH_COST * 0.6 or over:
+	if dash_t > 0.0 or energy < DASH_COST * 0.6 or over or wasp != null:
 		return false
 	var m := move if move.length() > 0.2 else Vector2(0, 1)
 	dash_dir = (right() * m.x + Vector3(-sin(yaw), 0, -cos(yaw)) * m.y).normalized()
 	dash_t = DASH_T
-	energy = maxf(0.0, energy - DASH_COST * (1.0 - 0.07 * int(kit.get("jets", 0))))
+	energy = maxf(0.0, energy - DASH_COST)
 	_ev.append({"e": "dash"})
 	for s in shots:                                 # missiles lose you
 		if s.team == 1 and s.kind == "missile":
@@ -316,21 +479,28 @@ func repair(k: float) -> void:
 
 func _suit(dt: float) -> void:
 	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
-	var want := (right() * move.x + fwd * move.y) * WALK
+	var busy := wasp != null or over_t > 0.0             # your eyes are somewhere else: the suit stands still
+	var mv := move if not busy else Vector2.ZERO
+	var fast := WALK * pace * (0.55 if wet else 1.0)
+	running = sprint and mv.length() > 0.3 and energy > 1.0 and on_ground and not wet
+	if running:
+		fast *= SPRINT
+		energy = maxf(0.0, energy - SPRINT_COST * dt)
+	var want := (right() * mv.x + fwd * mv.y) * fast
 	var grip := 9.0 if on_ground else 3.5
 	vel.x = lerpf(vel.x, want.x, minf(1.0, grip * dt))
 	vel.z = lerpf(vel.z, want.z, minf(1.0, grip * dt))
 	jets = false
 	var saver := 1.0 - 0.09 * int(kit.get("jets", 0))
-	if jump and not over:
+	if jump and not over and not busy:
 		if on_ground:
-			vel.y = 8.5
+			vel.y = 8.5 * (1.0 + 0.6 * st.jump)
 			on_ground = false
 			_ev.append({"e": "jump"})
-		elif energy > 1.0:
+		elif fuel > 1.0:
 			jets = true
 			vel.y = minf(vel.y + 34.0 * dt, 9.5)
-			energy = maxf(0.0, energy - JET_COST * saver * dt)
+			fuel = maxf(0.0, fuel - JET_COST * saver * dt)
 	vel.y -= GRAV * dt * (0.55 if jets else 1.0)
 	var go := vel
 	if dash_t > 0.0:
@@ -342,8 +512,12 @@ func _suit(dt: float) -> void:
 	var was := pos
 	pos += go * dt
 	pos = map.push_out(pos, R, TALL)
+	if go.length() > 3.0 and pos.y < 4.0:             # lamps and dry trees give way
+		var pi := map.post_at(pos + Vector3(0, 1.0, 0), 1.5)
+		if pi >= 0:
+			_push_post(pi, go)
 	for r in robots:                                 # not through each other
-		if r.state in ["dead", "drop"] or r.body == "drone":
+		if r.state in ["dead", "drop"] or r.air:
 			continue
 		var gap: float = R + r.r
 		var d := Vector3(pos.x - r.pos.x, 0, pos.z - r.pos.z)
@@ -352,14 +526,25 @@ func _suit(dt: float) -> void:
 			pos = map.push_out(pos + out * (gap - d.length()), R, TALL)
 	walked += Vector2(pos.x - was.x, pos.z - was.z).length()
 	var floor_y := map.floor_at(pos.x, pos.z, was.y + 0.05)
+	if kit.build.legs == "hover":
+		floor_y = maxf(floor_y, 0.0)
 	if pos.y <= floor_y:
 		if not on_ground and vel.y < -6.0:
 			_ev.append({"e": "land", "v": -vel.y})
-		pos.y = floor_y
+		pos.y = floor_y if floor_y - pos.y < 1.0 else minf(floor_y, pos.y + 11.0 * dt)     # climbing out of the canal
 		vel.y = 0.0
 		on_ground = true
 	elif pos.y > floor_y + 0.25:
 		on_ground = false
+	var in_ := pos.y < -0.6 and map.in_canal(pos.x, pos.z)
+	if in_ and not wet:
+		_ev.append({"e": "splash", "p": pos, "hot": map.hot})
+	wet = in_
+	if wet and map.hot:
+		_burn_t += dt
+		if _burn_t > 0.4:
+			_burn_t = 0.0
+			_hurt(6.0, pos)
 	if on_ground:
 		var v := Vector2(vel.x, vel.z).length()
 		stride += v * dt / 4.4
@@ -372,18 +557,25 @@ func _suit(dt: float) -> void:
 				c.flat = true
 				cars_hit += 1
 				_ev.append({"e": "crush", "c": c})
-	energy = minf(100.0, energy + (0.0 if jets else 24.0 + 3.0 * int(kit.get("jets", 0))) * dt)
+	energy = minf(run_max, energy + (0.0 if running else 24.0 * (1.0 + st.charge)) * dt)
+	fuel = minf(jet_max, fuel + (0.0 if jets else (30.0 if on_ground else 7.0) * (1.0 + st.charge)) * dt)
+	loud = maxf(0.0, loud - dt)
+	lit = night and pos.y < 6.0 and map.posts.any(func(q): return q.k == "lamp" and not q.down and Vector2(q.p.x + sin(q.yaw) * 2.0 - pos.x, q.p.z + cos(q.yaw) * 2.0 - pos.z).length() < 5.0)
 	quiet += dt
 	if mod == "nano" and quiet > 2.0 and hp < hp_max:
 		hp = minf(hp_max, hp + hp_max * 0.011 * dt)
+	if medic_t > 0.0 and hp > 0.0:
+		hp = minf(hp_max, hp + hp_max * 0.025 * dt)
 	if quiet > 4.0 - 0.3 * int(kit.get("shield", 0)) and shield < shield_max:
 		if shield <= 0.0:
 			_ev.append({"e": "shield_up"})
-		shield = minf(shield_max, shield + (12.0 + 3.0 * int(kit.get("shield", 0))) * dt)
-	heat = maxf(0.0, heat - COOL * (1.0 + 0.14 * int(kit.get("cool", 0))) * (1.6 if melted else 1.0) * dt)
+		shield = minf(shield_max, shield + (12.0 + 3.0 * int(kit.get("shield", 0))) * (1.0 + st.charge) * dt)
+	heat = maxf(0.0, heat - COOL * (1.0 + 0.14 * int(kit.get("cool", 0)) + st.cool) * (2.4 if wet and not map.hot else 1.0) * (1.6 if melted else 1.0) * dt)
 	if melted and heat < 25.0:
 		melted = false
 		_ev.append({"e": "cool"})
+
+var _burn_t := 0.0
 
 ## Dashing into a robot hurts it, and throws light ones off their feet.
 func _ram() -> void:
@@ -393,7 +585,7 @@ func _ram() -> void:
 		if Vector2(r.pos.x - pos.x, r.pos.z - pos.z).length() < R + r.r + 1.1 and absf(pos.y - r.pos.y) < 3.5 * r.size:
 			r.rammed = 0.8
 			_ev.append({"e": "ram", "p": r.pos + Vector3(0, 2, 0)})
-			_harm(r, "core", 135.0 if mod == "ram" else 45.0, r.pos + Vector3(0, 2.4 * r.size, 0))
+			_harm(r, "core", (135.0 if mod == "ram" else 45.0) * (1.0 + st.ram), r.pos + Vector3(0, 2.4 * r.size, 0))
 			if not r.boss:
 				r.stun = 1.1
 				r.push = dash_dir * 14.0
@@ -427,10 +619,17 @@ func _aim() -> void:
 				aim_robot = r
 				aim_part = k
 	aim_at = o + d * aim_dist
+	aim_box = map.solid_at(aim_at + d * 0.15) if aim_robot == null and aim_dist < 200.0 else -1
+	if aim_robot != null and aim_robot.hid > 0.7 and aim_dist > 26.0:
+		aim_robot = null                                 # you look right through it
 	var best := 0.30
 	locked = null
+	jammed = false
 	for r in robots:
-		if r.state == "dead" or r.team == 0 or not r.sees:
+		if r.team == 1 and r.state == "walk" and Data.ROBOTS[r.kind].get("jam", false) and r.pos.distance_to(pos) < 75.0:
+			jammed = true
+	for r in robots:
+		if r.state == "dead" or r.team == 0 or not r.sees or r.hid > 0.5 or jammed:
 			continue
 		var to: Vector3 = middle(r) - o
 		var a := d.angle_to(to)
@@ -474,11 +673,20 @@ func _target() -> Vector3:
 func _fire(dt: float) -> void:
 	for i in 2:
 		wait[i] = maxf(0.0, wait[i] - dt)
-		if not trigger[i] or melted or over:
-			continue
 		var w: Dictionary = arms[i]
+		if wait[i] <= 0.0:                               # the suit makes rounds while the arm rests
+			ammo[i] = minf(ammo_max[i], ammo[i] + w.make * (0.5 if trigger[i] else 1.0) * dt)
+		if not trigger[i] or melted or over or wasp != null or over_t > 0.0:
+			continue
 		if wait[i] > 0.0:
 			continue
+		var use: float = Data.DRINK * dt if w.kind in ["flame", "beam"] else (float(w.n) if w.kind == "missile" else 1.0)
+		if ammo[i] < use:
+			wait[i] = 0.5
+			_ev.append({"e": "empty", "arm": i})
+			continue
+		ammo[i] -= use
+		loud = 3.0
 		var from := muzzle(i)
 		match w.kind:
 			"flame":
@@ -490,21 +698,35 @@ func _fire(dt: float) -> void:
 				var b := _trace(eye(), (to - eye()).normalized(), w.reach, 0.05)
 				_ev.append({"e": "beam", "from": from, "to": b.p, "arm": i})
 				if b.r != null:
-					_harm(b.r, b.part, w.dmg * dt, b.p)
+					_harm(b.r, b.part, w.dmg * dt * (1.0 + st.force), b.p)
+				elif b.get("dome") != null:
+					_hit_dome(b.dome, w.dmg * dt, b.p)
+				else:
+					_knock(map.solid_at(b.p + (to - eye()).normalized() * 0.15), w.dmg * dt * 0.5, to - eye())
 			"rail":
 				wait[i] = w.gap
 				heat += w.heat
 				fired += 1
 				var d := (_target() - eye()).normalized()
 				var end := eye() + d * map.ray(eye(), d, w.reach)
+				var veil := _veil(eye(), d, end.distance_to(eye()))
+				if veil.r != null:
+					end = eye() + d * veil.d
+					_hit_dome(veil.r, w.dmg, end)
 				var far := end.distance_to(eye())
+				if veil.r == null:
+					_knock(map.solid_at(end + d * 0.15), w.dmg * 1.1, d)
+				for m in int(minf(far, 90.0)):
+					var pi := map.post_at(eye() + d * float(m))
+					if pi >= 0:
+						_hit_post(pi, 99.0, d)
 				for r in robots.duplicate():
 					if r.state == "dead" or r.team == 0:
 						continue
 					var h := _pierce(r, eye(), d, far)
 					if h.part != "":
 						hits += 1
-						_harm(r, h.part, w.dmg, h.p)
+						_harm(r, h.part, w.dmg * (1.0 + st.force), h.p)
 				_ev.append({"e": "shot", "arm": i, "w": w, "from": from, "to": end})
 			_:
 				wait[i] = w.gap
@@ -514,7 +736,7 @@ func _fire(dt: float) -> void:
 				if aim_dist < 5.0:
 					d = forward()
 				for k in w.n:
-					var s: Dictionary = {"team": 0, "kind": w.kind, "p": from, "dmg": w.dmg, "blast": w.blast, "life": w.reach / w.speed, "arm": i, "limb": w.get("limb", 1.0)}
+					var s: Dictionary = {"team": 0, "kind": w.kind, "p": from, "dmg": w.dmg * (1.0 + st.force), "blast": w.blast, "life": w.reach / w.speed, "arm": i, "limb": w.get("limb", 1.0)}
 					var dd := d
 					if w.kind == "missile":
 						dd = (d + right() * (k - (w.n - 1) * 0.5) * (0.10 if w.n < 6 else 0.055) + Vector3(0, 0.16 + 0.05 * (k % 2), 0)).normalized()
@@ -526,7 +748,7 @@ func _fire(dt: float) -> void:
 						dd = (d + Vector3(0, 0.10 + clampf(flat / 230.0, 0.0, 0.6), 0)).normalized()
 						s.life = 8.0
 					else:
-						dd = _spread(d, w.spread)
+						dd = _spread(d, w.spread * (1.0 - minf(0.9, st.steady)))
 					s.v = dd * w.speed
 					shots.append(s)
 				_ev.append({"e": "shot", "arm": i, "w": w, "from": from, "to": aim_at})
@@ -552,6 +774,10 @@ func _flame(from: Vector3, w: Dictionary, dt: float) -> void:
 			continue
 		var to := middle(r) - from
 		var l := to.length()
+		if r.dome > 0.0 and from.distance_to(middle(r)) > DOME_R:
+			if l < w.reach + DOME_R - 2.0 and d.angle_to(to) < 0.4:
+				_hit_dome(r, w.dmg * dt, from + d * (l - DOME_R))
+			continue
 		if l > w.reach + r.r or d.angle_to(to) > w.spread + 1.4 * r.r / maxf(l, 1.0) or not map.sees(from, middle(r)):
 			continue
 		var k := "core"
@@ -565,6 +791,10 @@ func _flame(from: Vector3, w: Dictionary, dt: float) -> void:
 func _trace(o: Vector3, d: Vector3, reach: float, fat: float = 0.0) -> Dictionary:
 	var far := map.ray(o, d, reach)
 	var out := {"r": null, "part": "", "p": o + d * far}
+	var veil := _veil(o, d, far)
+	if veil.r != null:
+		far = veil.d
+		out = {"r": null, "part": "", "p": o + d * far, "dome": veil.r}
 	for r in robots:
 		if r.state == "dead" or r.team == 0:
 			continue
@@ -573,6 +803,30 @@ func _trace(o: Vector3, d: Vector3, reach: float, fat: float = 0.0) -> Dictionar
 			far = h.d
 			out = {"r": r, "part": h.part, "p": h.p}
 	return out
+
+## The nearest bubble of an Umbrella that a line enters from outside.
+func _veil(o: Vector3, d: Vector3, far: float) -> Dictionary:
+	var out := {"r": null, "d": far}
+	for r in robots:
+		if r.dome <= 0.0 or r.state != "walk":
+			continue
+		var c := middle(r)
+		if o.distance_to(c) <= DOME_R:
+			continue
+		var q := _ball(o, d, c, DOME_R)
+		if q >= 0.0 and q < out.d:
+			out = {"r": r, "d": q}
+	return out
+
+func _hit_dome(r: Dictionary, d: float, at: Vector3) -> void:
+	if d <= 0.0 or r.dome <= 0.0:
+		return
+	r.dome -= d
+	r.dome_t = 0.0
+	_ev.append({"e": "dome", "r": r, "p": at, "d": d})
+	if r.dome <= 0.0:
+		r.dome = 0.0
+		_ev.append({"e": "dome_down", "r": r, "p": middle(r)})
 
 ## Which part of r a line meets first.
 func _pierce(r: Dictionary, o: Vector3, d: Vector3, far: float, fat: float = 0.0) -> Dictionary:
@@ -617,11 +871,57 @@ func _spawn(kind: String, at: Vector3) -> Dictionary:
 		big = maxf(big, mid.distance_to(parts[id].c) + parts[id].r)
 	var r := {"id": _uid, "kind": kind, "body": k.body, "size": size, "team": 1, "pos": at, "yaw": rng.randf() * TAU, "hp": full, "max": full, "parts": parts, "r": (1.2 if k.body == "biped" else 1.35) * size, "big": big,
 		"state": "drop", "v": Vector3.ZERO, "push": Vector3.ZERO, "cd": rng.randf_range(1.0, 2.6), "act": "", "act_t": 0.0, "act_n": 0, "turn_no": 0, "side": 1.0 if rng.randf() < 0.5 else -1.0, "side_t": rng.randf_range(1.0, 3.0),
-		"sees": false, "stun": 0.0, "burn": 0.0, "rammed": 0.0, "slow": 1.0, "blind": false, "boss": bool(k.get("boss", false)), "called": false, "hit_t": 9.0, "aim": Vector3.ZERO, "fly": 9.0 + rng.randf() * 6.0, "walk": 0.0, "at_beacon": rng.randf() < 0.65, "dead_t": 0.0}
-	r.pos.y = 75.0 + rng.randf() * 25.0 if k.body != "drone" else 40.0
+		"sees": false, "stun": 0.0, "burn": 0.0, "rammed": 0.0, "slow": 1.0, "blind": false, "boss": bool(k.get("boss", false)), "called": false, "hit_t": 9.0, "aim": Vector3.ZERO, "fly": 9.0 + rng.randf() * 6.0, "walk": 0.0, "at_beacon": rng.randf() < 0.65, "dead_t": 0.0,
+		"air": k.body in ["drone", "flyer"], "base": 0.0, "roof": -1, "hid": 0.0, "dome": float(k.get("dome", 0.0)) * Data.TOUGH[level], "dome_max": float(k.get("dome", 0.0)) * Data.TOUGH[level], "dome_t": 0.0, "mend": null, "on_t": 0.0, "lost": 0.0}
+	if k.body == "tank":
+		r.parts.reactor.c = Vector3(0, 1.9, 1.75) * size
+	if k.body == "flyer":
+		r.fly = 17.0 + rng.randf() * 5.0
+	if k.get("perch", false) and mission > -2:
+		_perch(r)
+	r.pos.y = (75.0 + rng.randf() * 25.0 if not r.air else 40.0) + r.base
 	robots.append(r)
 	_ev.append({"e": "spawn", "r": r})
 	return r
+
+## A roof with a good view of you.
+func _perch(r: Dictionary) -> void:
+	var best := -1.0
+	for i in map.boxes.size():
+		var b: Dictionary = map.boxes[i]
+		if b.gone or b.a.y > 1.0 or not (b.k in ["tower", "low", "block", "rock", "crate"]) or b.b.y < 5.5 or b.b.y > 21.0:
+			continue
+		var c := Vector3((b.a.x + b.b.x) * 0.5, b.b.y, (b.a.z + b.b.z) * 0.5)
+		var d := Vector2(c.x - pos.x, c.z - pos.z).length()
+		if d < 35.0 or d > 105.0 or robots.any(func(o): return o.roof == i and o.state != "dead"):
+			continue
+		var k := rng.randf() + (0.8 if map.sees(c + Vector3(0, 3, 0), eye()) else 0.0) - d * 0.004
+		if k > best:
+			best = k
+			r.roof = i
+			var to := Vector2(pos.x - c.x, pos.z - c.z).normalized()
+			var half := Vector2(b.b.x - b.a.x, b.b.z - b.a.z) * 0.5 - Vector2(1.6, 1.6)
+			r.pos.x = c.x + clampf(to.x * 30.0, -maxf(half.x, 0.0), maxf(half.x, 0.0))
+			r.pos.z = c.z + clampf(to.y * 30.0, -maxf(half.y, 0.0), maxf(half.y, 0.0))
+			r.base = b.b.y
+
+## A Roofjack that has not seen you for a while leaps: to a roof with a view, or down into the street. (Without this a
+## mission could wait for ever for one that nobody finds.)
+func _leap(r: Dictionary) -> void:
+	r.lost = 0.0
+	var was: int = r.roof
+	r.roof = -1
+	r.base = 0.0
+	_perch(r)
+	if r.roof < 0 or r.roof == was or not map.sees(Vector3(r.pos.x, r.base + 3.0, r.pos.z), eye()):
+		r.roof = -1
+		r.base = 0.0
+		var p := map.open_spot(Vector3(pos.x, 0, pos.z), 26.0, 60.0, rng)
+		r.pos.x = p.x
+		r.pos.z = p.z
+	r.pos.y = r.base + 34.0
+	r.state = "drop"
+	r.act = ""
 
 func middle(r: Dictionary) -> Vector3:
 	return r.pos + r.parts.core.c.rotated(Vector3.UP, r.yaw)
@@ -638,7 +938,7 @@ func alive() -> int:
 
 func beacon():
 	for r in robots:
-		if r.kind == "beacon" and r.state != "dead":
+		if r.kind in ["beacon", "hauler"] and r.state != "dead":
 			return r
 	return null
 
@@ -659,8 +959,11 @@ func _harm(r: Dictionary, part: String, d: float, at: Vector3) -> void:
 	if r.state == "dead" or r.team == 0:
 		return
 	var p: Dictionary = r.parts[part]
+	var front: float = Data.ROBOTS[r.kind].get("front", 1.0)
+	if front < 1.0 and part != "head" and part != "reactor" and (at - r.pos).rotated(Vector3.UP, -r.yaw).z < -0.4:
+		d *= front
 	if part != "core":
-		d *= 1.0 + 0.06 * int(kit.get("optics", 0))
+		d *= 1.0 + 0.06 * int(kit.get("optics", 0)) + st.limb
 		var took := minf(d, maxf(p.hp, 0.0))
 		p.hp -= d
 		r.hp -= took * p.k
@@ -712,9 +1015,12 @@ func _kill(r: Dictionary) -> void:
 	score += pay
 	scrap += int(Data.ROBOTS[r.kind].pay * (Data.SCRAP if mission >= 0 else Data.SCRAP_SURVIVAL))
 	_ev.append({"e": "kill", "r": r, "pay": pay, "p": middle(r)})
-	_blast(middle(r), 6.5 if r.kind == "core" else 3.0 * r.size, 60.0 if r.kind == "core" else 14.0, r)
+	_blast(middle(r), 6.5 if r.kind in ["core", "roller"] else 3.0 * r.size, 60.0 if r.kind in ["core", "roller"] else 14.0, r)
+	var at := Vector3(r.pos.x, map.floor_at(r.pos.x, r.pos.z, 1.0), r.pos.z)
 	if r.boss or hp < hp_max * 0.75 and rng.randf() < 0.34 or r.kind == "brute":
-		drops.append({"p": Vector3(r.pos.x, maxf(0.0, r.pos.y if r.body != "drone" else 0.0), r.pos.z), "t": 26.0})
+		drops.append({"p": at, "t": 26.0})
+	elif mission > -2 and (rng.randf() < 0.13 or minf(ammo[0] / ammo_max[0], ammo[1] / ammo_max[1]) < 0.25 and rng.randf() < 0.4):
+		drops.append({"p": at, "t": 26.0, "k": "ammo"})
 
 ## An explosion that hurts robots (ours) or everybody (a reactor).
 func _blast(p: Vector3, rad: float, dmg: float, but = null) -> void:
@@ -740,7 +1046,7 @@ func _blast(p: Vector3, rad: float, dmg: float, but = null) -> void:
 func _hurt(d: float, from: Vector3) -> void:
 	if over:
 		return
-	d *= Data.HURT[level]
+	d *= Data.HURT[level] * (0.5 if wasp != null or over_t > 0.0 else 1.0)
 	if mission < 0:
 		d *= 1.0 + 0.02 * maxi(wave, 0)
 	quiet = 0.0
@@ -769,6 +1075,8 @@ func _down() -> void:
 
 func _prey(r: Dictionary) -> Vector3:
 	var b = beacon()
+	if decoy != null and r.pos.distance_to(decoy.p) < 80.0:
+		return decoy.p + Vector3(0, 3.0, 0)
 	if b != null and r.at_beacon and r.pos.distance_to(pos) > 14.0:
 		return b.pos + Vector3(0, 2.4, 0)
 	return eye() - Vector3(0, 0.9, 0)
@@ -778,24 +1086,40 @@ func _robot(r: Dictionary, dt: float) -> void:
 	r.rammed = maxf(0.0, r.rammed - dt)
 	if r.state == "dead":
 		r.dead_t += dt
-		if r.body == "drone" and r.pos.y > 0.4:
+		if r.air and r.pos.y > 0.4:
 			r.pos.y = maxf(0.4, r.pos.y - (6.0 + r.dead_t * 22.0) * dt)
 			if r.pos.y <= 0.4:
 				_ev.append({"e": "boom", "p": r.pos, "r": 2.0})
 		return
 	if r.state == "drop":
-		var floor_y: float = 0.0 if r.body != "drone" else r.fly
-		r.pos.y -= (52.0 if r.body != "drone" else 16.0) * dt
+		var floor_y: float = r.base if not r.air else r.fly
+		r.pos.y -= (52.0 if not r.air else 16.0) * dt
 		if r.pos.y <= floor_y:
 			r.pos.y = floor_y
 			r.state = "walk"
-			if r.body != "drone":
+			if not r.air:
 				_ev.append({"e": "arrive", "p": r.pos, "size": r.size})
 				if r.boss and pos.distance_to(r.pos) < 60.0:
 					waves_out.append({"p": r.pos, "r": 2.0, "dmg": 8.0, "hit": false, "far": 24.0})
 		return
+	if r.kind == "hauler":
+		_haul(r, dt)
+		return
 	if r.team == 0 or r.kind == "core":
 		return
+	if r.dome_max > 0.0:
+		r.dome_t += dt
+		if r.dome_t > 6.0 and r.dome < r.dome_max:
+			r.dome = minf(r.dome_max, r.dome + r.dome_max * 0.35 * dt)
+	if Data.ROBOTS[r.kind].get("hide", false):
+		r.hid = move_toward(r.hid, 1.0 if r.act == "" and r.hit_t > 1.2 and r.stun <= 0.0 and r.burn <= 0.0 and r.pos.distance_to(pos) > 7.0 else 0.0, 2.2 * dt)
+	if r.roof >= 0 and map.boxes[r.roof].gone:           # its house is not there any more
+		r.roof = -1
+		r.base = 0.0
+		_squash(r, 999.0)
+		if r.state == "dead":
+			r.pos.y = 0.0
+			return
 	if r.burn > 0.0:
 		r.burn -= dt
 		_harm(r, "core", 5.0 * dt, middle(r))
@@ -816,10 +1140,17 @@ func _robot(r: Dictionary, dt: float) -> void:
 	var dir := to / maxf(d, 0.01)
 	if (_slow + r.id) % 12 == 0:
 		r.sees = map.sees(middle(r) + Vector3(0, 0.8 * r.size, 0), eye())
+		if r.sees and night and loud <= 0.0 and not lit and d > DARK:
+			r.sees = false
 		if not r.sees and d < 30.0:                      # face to face under a pipe
 			r.sees = map.sees(r.pos + Vector3(0, 2.2, 0), pos + Vector3(0, 2.2, 0))
+	if k.get("perch", false) and mission > -2:
+		r.lost = 0.0 if r.sees else r.lost + dt
+		if r.lost > 13.0 and r.act == "":
+			_leap(r)
+			return
 	var turn: float = k.turn * (1.0 if not r.act == "lance" else 0.65)
-	if not (r.act == "charge" and r.act_t < 1.0) and not (r.act == "lance" and r.act_t < 0.32):
+	if r.on_t <= 0.0 and not (r.act == "charge" and r.act_t < 1.0) and not (r.act == "lance" and r.act_t < 0.32):
 		r.yaw += clampf(wrapf(atan2(-dir.x, -dir.z) - r.yaw, -PI, PI), -turn * dt, turn * dt)
 	var facing := absf(wrapf(atan2(-dir.x, -dir.z) - r.yaw, -PI, PI))
 	# half down: a boss calls for help once and gets angry
@@ -831,30 +1162,40 @@ func _robot(r: Dictionary, dt: float) -> void:
 		_ev.append({"e": "rage", "r": r})
 	var speed: float = k.speed * r.slow
 	var go := Vector3.ZERO
+	if k.gun == "mend":
+		_mend(r, k, dt)
 	if r.act == "":
 		r.side_t -= dt
 		if r.side_t <= 0.0:
 			r.side_t = rng.randf_range(1.4, 3.6)
 			r.side = -r.side
-		if r.body == "drone":
+		if r.body == "flyer":                            # over your head and on, a wide turn, and back
+			r.side_t = maxf(r.side_t, 0.0) if d < 60.0 else 0.0
+			if d < 14.0:
+				r.on_t = 2.6
+			r.on_t = maxf(0.0, r.on_t - dt)
+			go = Vector3(-sin(r.yaw), 0, -cos(r.yaw))
+		elif r.body == "drone":
 			go = dir * (1.0 if d > k.far else (-1.0 if d < k.near else 0.0)) + Vector3(dir.z, 0, -dir.x) * r.side * 0.8
-		elif not r.sees and not (r.at_beacon and beacon() != null) or d > k.far:
+		elif not r.sees and not (r.at_beacon and beacon() != null) or d > k.far or absf(map.canal) < Map.HALF and (r.pos.z > map.canal) != (goal.z > map.canal) and d > 9.0 and k.gun in ["bite", "boom", "scatter", "boss"]:
 			go = map.way(r.pos) if not (r.at_beacon and beacon() != null) else dir
+			if r.at_beacon and spec.type == "escort" and d > 45.0:
+				go = map.way(r.pos)
 			if go == Vector3.ZERO:
 				go = dir
 		elif d < k.near:
 			go = -dir * 0.7 + Vector3(dir.z, 0, -dir.x) * r.side * 0.4
-		elif k.gun != "bite":
+		elif not (k.gun in ["bite", "boom"]):
 			go = Vector3(dir.z, 0, -dir.x) * r.side * 0.55
 		else:
 			go = dir
 		r.cd -= dt * (1.35 if r.called else 1.0)
-		if r.cd <= 0.0 and facing < 0.5 and speed >= 0.0:
+		if r.cd <= 0.0 and (facing < 0.5 or k.gun in ["mortar", "bombs", "boom"]) and speed >= 0.0:
 			_start(r, k, d)
 	else:
 		go = _act(r, k, d, dir, dt)
 	for o in robots:                                  # elbow room
-		if o == r or o.state in ["dead", "drop"] or (o.body == "drone") != (r.body == "drone"):
+		if o == r or o.state in ["dead", "drop"] or o.air != r.air or r.roof >= 0:
 			continue
 		var a: Vector3 = r.pos - o.pos
 		a.y = 0.0
@@ -864,8 +1205,12 @@ func _robot(r: Dictionary, dt: float) -> void:
 	var want := go.limit_length(3.6) * speed if r.act == "charge" else go.limit_length(1.0) * speed
 	r.v = r.v.lerp(want, minf(1.0, 6.0 * dt))
 	if speed > 0.0:
-		r.pos += Vector3(r.v.x, 0, r.v.z) * dt
-		if r.body == "drone":
+		var stood: Vector3 = r.pos
+		var slow := 1.0
+		if not r.air and r.size < 1.6 and map.floor_at(r.pos.x, r.pos.z, 0.0) > 0.4:
+			slow = 0.4                                   # climbing over a log
+		r.pos += Vector3(r.v.x, 0, r.v.z) * dt * slow
+		if r.air:
 			r.pos.x = clampf(r.pos.x, -100, 100)
 			r.pos.z = clampf(r.pos.z, -100, 100)
 			var high: float = r.fly
@@ -873,7 +1218,11 @@ func _robot(r: Dictionary, dt: float) -> void:
 				high = maxf(high, b + 3.0)
 			r.pos.y = lerpf(r.pos.y, minf(high, 46.0), 1.8 * dt)
 		else:
-			r.pos = map.push_out(r.pos, minf(r.r, 2.6), 4.0 * r.size)
+			r.pos = map.dry(stood, map.push_out(r.pos, minf(r.r, 2.6), 4.0 * r.size))
+			if r.size > 1.4 and r.v.length() > 1.0:
+				var pi := map.post_at(r.pos + Vector3(0, 1, 0), 1.7)
+				if pi >= 0:
+					_push_post(pi, r.v)
 	r.walk += r.v.length() * dt
 
 func _busy() -> int:
@@ -887,6 +1236,26 @@ func _busy() -> int:
 func _start(r: Dictionary, k: Dictionary, d: float) -> void:
 	var gun: String = k.gun
 	var near_beacon: bool = r.at_beacon and beacon() != null
+	if gun in ["", "mend"]:
+		r.cd = 2.0
+		return
+	if gun == "boom":
+		if d < 4.6:
+			_begin(r, "boom", 0.55)
+			_ev.append({"e": "charge_up", "r": r})
+		return
+	if gun == "bombs":
+		if d < 26.0 and r.on_t <= 0.0:
+			_begin(r, "bombs", 0.10)
+			r.act_n = 6
+		else:
+			r.cd = 0.2
+		return
+	if gun == "mortar" and d < k.far * 1.4 and _busy() < Data.SHOOTERS[level] + 1:
+		_begin(r, "mortar", 0.8)
+		r.act_n = 3
+		_ev.append({"e": "warn", "r": r})
+		return
 	if gun == "bite":
 		if d < 4.2 * r.size + 1.0:
 			_begin(r, "bite", 0.35)
@@ -910,6 +1279,9 @@ func _start(r: Dictionary, k: Dictionary, d: float) -> void:
 			r.cd = 0.5
 		return
 	match gun:
+		"cannon":
+			_begin(r, "cannon", 1.0)
+			_ev.append({"e": "charge_up", "r": r})
 		"burst":
 			_begin(r, "burst", 0.45)
 			r.act_n = 4 if not r.boss else 9
@@ -945,7 +1317,7 @@ func _done(r: Dictionary) -> void:
 ## Where robot shots come from.
 func barrel(r: Dictionary, arm: String = "arm_r") -> Vector3:
 	var k := arm if r.parts.has(arm) and r.parts[arm].hp > 0.0 else "core"
-	if r.body in ["turret", "crab", "drone"]:
+	if r.body in ["turret", "crab", "drone", "mast", "flyer"]:
 		k = "head" if r.parts.head.hp > 0.0 else "core"
 	return spot(r, k) + Vector3(-sin(r.yaw), 0, -cos(r.yaw)) * (r.parts[k].r + 0.7 * r.size)
 
@@ -959,6 +1331,52 @@ func _act(r: Dictionary, k: Dictionary, d: float, dir: Vector3, dt: float) -> Ve
 	var goal := _prey(r)
 	var side: Vector3 = Vector3(dir.z, 0, -dir.x) * float(r.side)
 	match r.act:
+		"boom":
+			if r.act_t <= 0.0:
+				var at := middle(r)
+				_ev.append({"e": "boom", "p": at, "r": 6.5})
+				var far := maxf(0.0, (pos + Vector3(0, 2.0, 0)).distance_to(at) - 1.8)
+				if far < 6.5:
+					_hurt(k.dmg * (1.0 - 0.5 * far / 6.5), at)
+				var b = beacon()
+				if b != null and b.pos.distance_to(r.pos) < 7.5:
+					_hit_beacon(b, k.dmg)
+				_shake_walls(at, 6.5, 60.0, dir)
+				r.hp = 0.0
+				r.state = "dead"
+				r.dead_t = 0.0
+				_ev.append({"e": "kill", "r": r, "pay": 0, "p": at})
+				_blast(at, 6.0, 60.0, r)
+			return dir * 0.3
+		"cannon":
+			if r.act_t <= 0.0:
+				_throw(r, "cannon", barrel(r), goal, 80.0, k.dmg, 0.016, 4.5)
+				_ev.append({"e": "robot_shot", "r": r, "p": barrel(r), "big": true})
+				r.push = Vector3(sin(r.yaw), 0, cos(r.yaw)) * 3.0
+				_done(r)
+			return Vector3.ZERO
+		"bombs":
+			if r.act_t <= 0.0:
+				shots.append({"team": 1, "kind": "bomb", "p": r.pos - Vector3(0, 1.0, 0), "v": Vector3(r.v.x, -3.0, r.v.z) * 0.8, "dmg": k.dmg, "blast": 4.5, "life": 6.0, "lost": true, "arm": 0})
+				_ev.append({"e": "robot_missile", "r": r, "p": r.pos})
+				r.act_n -= 1
+				r.act_t = 0.17
+				if r.act_n <= 0:
+					_done(r)
+			return Vector3(-sin(r.yaw), 0, -cos(r.yaw))
+		"mortar":
+			if r.act_t <= 0.0:
+				var to := goal + Vector3(rng.randf_range(-6, 6), 0, rng.randf_range(-6, 6))
+				to.y = 0.0
+				var from := barrel(r) + Vector3(0, 1.4, 0)
+				var tt := 2.5
+				shots.append({"team": 1, "kind": "lob", "p": from, "v": (to - from) / tt + Vector3(0, 13.0 * tt, 0), "dmg": k.dmg, "blast": 5.5, "life": tt + 1.0, "mark": to, "lost": true, "arm": 0})
+				_ev.append({"e": "robot_missile", "r": r, "p": from, "lob": true})
+				r.act_n -= 1
+				r.act_t = 0.45
+				if r.act_n <= 0:
+					_done(r)
+			return Vector3.ZERO
 		"burst":
 			if r.act_t <= 0.0:
 				var arm: String = "arm_r" if r.act_n % 2 == 0 or not r.boss else "arm_l"
@@ -1072,7 +1490,7 @@ func _hit_beacon(b: Dictionary, d: float) -> void:
 		b.hp = 0.0
 		b.state = "dead"
 		_ev.append({"e": "boom", "p": b.pos + Vector3(0, 3, 0), "r": 9.0})
-		_end(false, "beacon")
+		_end(false, str(b.kind))
 
 # ================================================================ things that fly
 
@@ -1092,7 +1510,7 @@ func _shots(dt: float) -> void:
 			continue
 		if s.kind == "missile":
 			_steer(s, dt)
-		elif s.kind == "shell":
+		elif s.kind in ["shell", "bomb", "lob"]:
 			s.v.y -= 26.0 * dt
 		var way: Vector3 = s.v * dt
 		var l := way.length()
@@ -1100,7 +1518,15 @@ func _shots(dt: float) -> void:
 		var end := 2.0                                 # 0..1 along the way where it stops
 		var who = null
 		var part := ""
+		var hit_box := -1
+		var hit_post := -1
 		if s.team == 0:
+			var veil := _veil(s.p, d, l + 0.05)
+			if veil.r != null:
+				if s.blast > 0.0:
+					_ev.append({"e": "boom", "p": s.p + d * veil.d, "r": s.blast, "kind": s.kind})
+				_hit_dome(veil.r, s.dmg * (1.0 if s.blast <= 0.0 else 1.5), s.p + d * veil.d)
+				continue
 			for r in robots:
 				if r.state == "dead" or r.team == 0:
 					continue
@@ -1128,7 +1554,11 @@ func _shots(dt: float) -> void:
 			if u >= end:
 				break
 			var p: Vector3 = s.p + way * u
-			if p.y <= 0.02 or map.solid_at(p) >= 0:
+			if s.kind == "lob" and s.v.y > 0.0:             # over the roofs
+				continue
+			hit_box = map.solid_at(p)
+			hit_post = map.post_at(p) if hit_box < 0 else -1
+			if p.y <= 0.02 or hit_box >= 0 or hit_post >= 0:
 				end = u
 				who = null
 				break
@@ -1137,8 +1567,12 @@ func _shots(dt: float) -> void:
 			keep.append(s)
 			continue
 		var at: Vector3 = s.p + way * minf(end, 1.0)
+		if hit_post >= 0 and s.dmg > 0.0:
+			_hit_post(hit_post, s.dmg * (1.0 if s.blast <= 0.0 else 3.0), d)
+		elif hit_box >= 0 and s.blast <= 0.0:
+			_knock(hit_box, s.dmg * (0.25 if s.team == 0 else 0.12), d)
 		if s.blast > 0.0:
-			_burst(s, at, who if who is Dictionary else null, part)
+			_burst(s, at, who if who is Dictionary else null, part, d)
 			if who is String and who == "beacon":
 				_hit_beacon(b, s.dmg)
 			continue
@@ -1173,17 +1607,268 @@ func _steer(s: Dictionary, dt: float) -> void:
 	var a := d.angle_to(to)
 	s.v = (d.slerp(to, minf(1.0, bend / a)) if a > 0.01 and a < 3.1 else to) * sp
 
-func _burst(s: Dictionary, at: Vector3, who = null, part: String = "") -> void:
+func _burst(s: Dictionary, at: Vector3, who = null, part: String = "", d: Vector3 = Vector3.ZERO) -> void:
 	_ev.append({"e": "boom", "p": at, "r": s.blast, "kind": s.kind})
+	if s.dmg > 0.0:
+		_shake_walls(at, s.blast, s.dmg * (2.0 if s.team == 0 else 0.9), d if d != Vector3.ZERO else s.get("v", Vector3.ZERO))
 	if s.team == 0:
 		if who != null:
 			hits += 1
 			_harm(who, part, s.dmg, at)
 		_blast(at, s.blast, s.dmg * 0.7, who)
 	else:
-		var d := maxf(0.0, (pos + Vector3(0, 2.4, 0)).distance_to(at) - 1.8)
-		if d < s.blast:
-			_hurt(s.dmg * (1.0 - 0.5 * d / s.blast), at)
+		var far := maxf(0.0, (pos + Vector3(0, 2.4, 0)).distance_to(at) - 1.8)
+		if far < s.blast:
+			_hurt(s.dmg * (1.0 - 0.5 * far / s.blast), at)
+
+# ================================================================ what falls down
+
+## A house takes a hit; when it has had enough it comes down the way it was pushed.
+func _knock(i: int, d: float, push: Vector3) -> void:
+	if i < 0 or d <= 0.0:
+		return
+	var b: Dictionary = map.boxes[i]
+	if b.gone or b.hp > 1e8 or b.hp <= 0.0:
+		return
+	var was: float = b.hp
+	b.hp -= d * (1.0 + st.wreck)
+	if b.hp <= 0.0:
+		_topple(i, Map.lean(push))
+	elif was > b.max * 0.5 and b.hp <= b.max * 0.5:
+		_ev.append({"e": "crack", "b": i})
+
+func _shake_walls(at: Vector3, rad: float, d: float, push: Vector3) -> void:
+	for x in map.near(at, rad):
+		var b: Dictionary = map.boxes[x[0]]
+		var way_ := push
+		if Vector2(push.x, push.z).length() < 0.05:
+			way_ = (b.a + b.b) * 0.5 - at
+		_knock(x[0], d * (1.0 - 0.5 * x[1] / rad), way_)
+	for a in 6:
+		var pi := map.post_at(at + Vector3(cos(a * TAU / 6.0), 0, sin(a * TAU / 6.0)) * rad * 0.6, rad * 0.5)
+		if pi >= 0:
+			_push_post(pi, map.posts[pi].p - at)
+
+func _topple(i: int, d: Vector3) -> void:
+	var b: Dictionary = map.boxes[i]
+	b.hp = 0.0
+	var high: float = b.b.y - b.a.y
+	falling.append({"b": i, "d": d, "t": clampf(0.35 + high * 0.035, 0.45, 1.5)})
+	_ev.append({"e": "fall", "b": i, "d": d, "secs": falling[-1].t, "heap": map.heap_of(i, d)})
+
+func _hit_post(i: int, d: float, push: Vector3) -> void:
+	map.posts[i].hp -= d
+	if map.posts[i].hp <= 0.0:
+		_push_post(i, push)
+
+func _push_post(i: int, push: Vector3) -> void:
+	var p: Dictionary = map.posts[i]
+	if p.down or p.has("going"):
+		return
+	p["going"] = true
+	var d := Map.lean(push)
+	falling.append({"p": i, "d": d, "t": 0.75})
+	_ev.append({"e": "timber", "i": i, "d": d})
+
+## Something heavy lands on robot r.
+func _squash(r: Dictionary, d: float) -> void:
+	r.dome = 0.0
+	_harm(r, "core", d, r.pos + Vector3(0, 5.0 * r.size, 0))
+	if r.state == "dead":
+		squashed += 1
+		_ev.append({"e": "squash", "r": r, "p": r.pos})
+	elif not r.boss:
+		r.stun = maxf(r.stun, 2.0)
+
+func _crush(a: Vector3, b: Vector3, d: float, me: float) -> void:
+	for r in robots.duplicate():
+		if r.state in ["dead", "drop"] or r.team == 0 or r.roof >= 0 or r.pos.y > b.y + 7.0:
+			continue
+		if r.pos.x > a.x - r.r * 0.7 and r.pos.x < b.x + r.r * 0.7 and r.pos.z > a.z - r.r * 0.7 and r.pos.z < b.z + r.r * 0.7:
+			_squash(r, d)
+	if hp > 0.0 and pos.y < b.y + 2.0 and pos.x > a.x - 0.8 and pos.x < b.x + 0.8 and pos.z > a.z - 0.8 and pos.z < b.z + 0.8:
+		_hurt(me, pos + Vector3(0, 9, 0))
+	for c in map.cars:
+		if not c.flat and c.p.x > a.x and c.p.x < b.x and c.p.z > a.z and c.p.z < b.z:
+			c.flat = true
+			_ev.append({"e": "crush", "c": c, "house": true})
+
+func _fall(dt: float) -> void:
+	for f in falling.duplicate():
+		f.t -= dt
+		if f.t > 0.0:
+			continue
+		falling.erase(f)
+		if f.has("p"):
+			var n := map.fell_post(f.p, f.d)
+			if n >= 0:
+				_crush(map.boxes[n].a, map.boxes[n].b, 110.0, 8.0)
+			_ev.append({"e": "log", "i": f.p, "p": map.posts[f.p].p + f.d * 4.0})
+			continue
+		var b: Dictionary = map.boxes[f.b]
+		var heap := map.heap_of(f.b, f.d)
+		var tops := []                                  # what stood on it
+		for i in map.boxes.size():
+			var o: Dictionary = map.boxes[i]
+			if i != f.b and not o.gone and o.hp > 0.0 and o.a.y > 2.0 and o.a.y >= b.b.y - 0.6 and o.a.x < b.b.x and o.b.x > b.a.x and o.a.z < b.b.z and o.b.z > b.a.z:
+				tops.append(i)
+		var made := map.topple(f.b, f.d)
+		felled += 1
+		var c: Vector3 = (b.a + b.b) * 0.5
+		if b.k == "bridge":
+			for r in robots.duplicate():                    # who stood on it goes with it
+				if r.state == "walk" and not r.air and r.team == 1 and r.pos.x > b.a.x and r.pos.x < b.b.x and r.pos.z > b.a.z + 0.8 and r.pos.z < b.b.z - 0.8:
+					_squash(r, 999.0 if not r.boss else 400.0)
+		else:
+			if b.a.y < 2.0:
+				_crush(Vector3(b.a.x, 0, b.a.z), Vector3(b.b.x, 2.0, b.b.z), 300.0, 12.0)
+			if not heap.is_empty():
+				_crush(heap.a, heap.b, 460.0, 30.0)
+			elif b.k in ["beam", "road"]:
+				_crush(Vector3(b.a.x, 0, b.a.z), Vector3(b.b.x, 2.0, b.b.z), 400.0, 30.0)
+		_ev.append({"e": "fell", "b": f.b, "d": f.d, "made": made, "p": Vector3(c.x, 0, c.z), "high": b.b.y - b.a.y})
+		for i in tops:
+			_topple(i, f.d)
+		if b.k == "tank":                               # it was full
+			var at := Vector3(c.x, 3.0, c.z)
+			_ev.append({"e": "boom", "p": at, "r": 10.0})
+			_blast(at, 13.0, 170.0)
+			_shake_walls(at, 11.0, 90.0, Vector3.ZERO)
+			var far := (pos + Vector3(0, 2, 0)).distance_to(at)
+			if far < 14.0:
+				_hurt(26.0 * (1.0 - far / 18.0), at)
+		if crate != null and crate.b == f.b:
+			crate = {"p": Vector3(crate.p.x, 2.4, crate.p.z), "b": -1}
+		for i in range(point_i, points.size()):             # no light under the rubble
+			if not map.open_at(points[i].x, points[i].z):
+				points[i] = map.open_spot(points[i], 0.0, 26.0, rng)
+
+# ================================================================ our drones
+
+func drone_id() -> String:
+	return str(kit.get("drone", "scout"))
+
+func launch() -> bool:
+	if wasp != null:                                  # a second press: now
+		_sting(wasp.p, null, "")
+		return true
+	if over_t > 0.0:
+		over_t = 0.0
+		return true
+	if drone_wait > 0.0 or over or hp <= 0.0:
+		return false
+	var id := drone_id()
+	drone_wait = float(Data.drone(id).wait) / (1.0 + st.bay)
+	match id:
+		"scout":
+			over_t = 7.0
+			scan_t = 32.0
+		"wasp":
+			wasp = {"p": eye() + forward() * 3.0 + Vector3(0, 1.2, 0), "yaw": yaw, "pitch": clampf(pitch, -0.5, 0.5), "t": WASP_T}
+		"gunner":
+			gunner_t = 25.0
+		"medic":
+			medic_t = 12.0
+		"decoy":
+			var at := map.push_out(pos + Vector3(-sin(yaw), 0, -cos(yaw)) * 9.0, R, TALL)
+			decoy = {"p": Vector3(at.x, 0, at.z), "yaw": yaw, "t": 11.0}
+	_ev.append({"e": "drone", "id": id, "p": eye() + Vector3(0, 1.5, 0)})
+	return true
+
+func wasp_way() -> Vector3:
+	return Vector3(-sin(wasp.yaw) * cos(wasp.pitch), sin(wasp.pitch), -cos(wasp.yaw) * cos(wasp.pitch))
+
+func _sting(at: Vector3, who, part: String) -> void:
+	var had := kills
+	wasp = null
+	_burst({"team": 0, "kind": "wasp", "dmg": WASP_DMG * (1.0 + st.warhead), "blast": 9.0, "v": forward()}, at, who, part)
+	wasp_kills += kills - had
+	_ev.append({"e": "sting", "p": at, "kills": kills - had})
+
+func _drones(dt: float) -> void:
+	drone_wait = maxf(0.0, drone_wait - dt)
+	over_t = maxf(0.0, over_t - dt)
+	scan_t = maxf(0.0, scan_t - dt)
+	medic_t = maxf(0.0, medic_t - dt)
+	if hp <= 0.0 or over:
+		over_t = 0.0
+	if wasp != null:
+		wasp.t -= dt
+		var d := wasp_way()
+		var go := (WASP_V + 14.0 * maxf(0.0, move.y)) * dt
+		var h := _trace(wasp.p, d, go + 0.6, 0.5)
+		var far: float = h.p.distance_to(wasp.p)
+		if h.r != null or far < go + 0.5 or wasp.t <= 0.0 or hp <= 0.0 or over or trigger[0] or trigger[1]:
+			_sting(h.p if h.r != null or far < go + 0.5 else wasp.p, h.r, h.part)
+		else:
+			wasp.p += d * go
+			wasp.p.y = clampf(wasp.p.y, 0.4, 60.0)
+			wasp.p.x = clampf(wasp.p.x, -Map.HALF, Map.HALF)
+			wasp.p.z = clampf(wasp.p.z, -Map.HALF, Map.HALF)
+	if decoy != null:
+		decoy.t -= dt
+		if decoy.t <= 0.0:
+			decoy = null
+	if gunner_t > 0.0:
+		gunner_t -= dt
+		_gun_cd -= dt
+		if _gun_cd <= 0.0 and not over:
+			_gun_cd = 0.17
+			var from := wing()
+			var best = aim_robot
+			var near := 75.0
+			if best == null:
+				for r in robots:
+					if r.team == 1 and r.state == "walk" and r.sees and r.hid < 0.5 and middle(r).distance_to(from) < near:
+						near = middle(r).distance_to(from)
+						best = r
+			if best != null and best.state == "walk":
+				var d: Vector3 = (middle(best) + best.v * 0.12 - from).normalized()
+				shots.append({"team": 0, "kind": "slug", "p": from, "v": _spread(d, 0.015) * 190.0, "dmg": 7.0 * (1.0 + st.warhead), "blast": 0.0, "life": 0.6, "arm": 0, "limb": 1.0})
+				_ev.append({"e": "wing", "p": from})
+
+## Where the Wingman flies.
+func wing() -> Vector3:
+	return eye() + right() * 2.8 + Vector3(sin(t * 1.3) * 0.3, 1.7 + sin(t * 2.1) * 0.2, 0) + Vector3(-sin(yaw), 0, -cos(yaw)) * 2.0
+
+## A Welder looks after the most battered one.
+func _mend(r: Dictionary, k: Dictionary, dt: float) -> void:
+	if (_slow + r.id) % 12 == 0:
+		r.mend = null
+		var worst := 0.98
+		for o in robots:
+			if o != r and o.team == 1 and o.state == "walk" and o.kind != "core" and o.hp / o.max < worst and middle(o).distance_to(r.pos) < 48.0:
+				worst = o.hp / o.max
+				r.mend = o
+	if r.mend != null and r.mend.state == "walk" and r.stun <= 0.0:
+		r.mend.hp = minf(r.mend.max, r.mend.hp + k.dmg * (1.0 if not r.mend.boss else 2.0) * dt)
+		_ev.append({"e": "mend", "from": r.pos, "to": middle(r.mend)})
+	else:
+		r.mend = null
+
+## The Hauler follows its way; it crawls while they are on it.
+func _haul(r: Dictionary, dt: float) -> void:
+	if route_i >= route.size() - 1 or over:
+		return
+	var speed: float = Data.ROBOTS.hauler.speed
+	for o in robots:
+		if o.team == 1 and o.state == "walk" and not o.air and o.pos.distance_to(r.pos) < 13.0:
+			speed *= 0.4
+			break
+	if pos.distance_to(r.pos) < 4.6:                  # you stand in its way
+		var ahead: Vector3 = route[route_i + 1] - r.pos
+		if ahead.dot(pos - r.pos) > 0.0:
+			speed = 0.0
+	var to: Vector3 = route[route_i + 1] - r.pos
+	to.y = 0.0
+	r.v = to.normalized() * speed
+	r.walk += speed * dt
+	r.pos += r.v * dt
+	r.pos.y = maxf(0.0, map.floor_at(r.pos.x, r.pos.z, 0.3)) if map.in_canal(r.pos.x, r.pos.z) else 0.0
+	if speed > 0.0:
+		r.yaw = lerp_angle(r.yaw, atan2(-to.x, -to.z), minf(1.0, 2.6 * dt))
+	if to.length() < 0.6:
+		route_i += 1
 
 func _rings(dt: float) -> void:
 	for w in waves_out.duplicate():
@@ -1191,9 +1876,10 @@ func _rings(dt: float) -> void:
 		var d := Vector2(pos.x - w.p.x, pos.z - w.p.z).length()
 		if not w.hit and absf(d - w.r) < 1.3 and pos.y < 0.9:
 			w.hit = true
-			_hurt(w.dmg, w.p)
-			vel.y = 5.0
-			on_ground = false
+			_hurt(w.dmg * (0.5 if kit.build.legs == "quad" else 1.0), w.p)
+			if kit.build.legs != "quad":
+				vel.y = 5.0
+				on_ground = false
 		if w.r > w.far:
 			waves_out.erase(w)
 
@@ -1213,7 +1899,7 @@ func _send(list: Dictionary) -> void:
 			elif k == "turret" and not guard.is_empty():
 				at = map.open_spot(guard[i % guard.size()], 7.0, 13.0, rng)
 				i += 1
-			elif spec.type == "hold" and beacon() != null:
+			elif spec.type in ["hold", "escort"] and beacon() != null:
 				at = map.open_spot(beacon().pos, 40.0, 70.0, rng)
 			elif spec.type in ["run", "go"]:         # round the next light
 				at = map.open_spot(points[point_i], 8.0, 34.0, rng)
@@ -1254,6 +1940,18 @@ func _mission(dt: float) -> void:
 			wave_wait -= dt
 			if (left <= 1 and wave_wait < 0.0) or wave_wait < -17.0 and left < 9:
 				wave_wait = 1.5
+				wave += 1
+				_send(spec.waves[wave % spec.waves.size()])
+		"escort":
+			if route_i >= route.size() - 1:
+				for r in robots.duplicate():
+					if r.team == 1 and r.state != "dead":
+						_kill(r)
+				_goal_done()
+				return
+			wave_wait -= dt
+			if (left <= 1 and wave_wait < 0.0) or wave_wait < -19.0 and left < 8:
+				wave_wait = 2.5
 				wave += 1
 				_send(spec.waves[wave % spec.waves.size()])
 		"run", "go":
@@ -1322,6 +2020,12 @@ func step(dt: float) -> Array:
 		_suit(dt)
 		_aim()
 		_fire(dt)
+	_drones(dt)
+	_fall(dt)
+	if crate != null and hp > 0.0 and crate.p.distance_to(pos) < 3.6:
+		crate = null
+		crate_got = true
+		_ev.append({"e": "crate", "mission": mission})
 	for r in robots.duplicate():
 		_robot(r, dt)
 	_shots(dt)
@@ -1329,10 +2033,23 @@ func step(dt: float) -> Array:
 	for p in drops.duplicate():
 		p.t -= dt
 		var to: Vector3 = pos - p.p
+		if p.get("k", "") == "ammo":
+			if hp > 0.0 and (ammo[0] < ammo_max[0] * 0.98 or ammo[1] < ammo_max[1] * 0.98):
+				if to.length() < 14.0:
+					p.p += to.normalized() * minf(16.0 * dt, to.length())
+				if to.length() < 3.2:
+					for i in 2:
+						ammo[i] = minf(ammo_max[i], ammo[i] + ammo_max[i] * 0.4)
+					_ev.append({"e": "loaded", "p": p.p})
+					drops.erase(p)
+					continue
+			if p.t <= 0.0:
+				drops.erase(p)
+			continue
 		if not p.get("pad", false) and to.length() < 14.0 and hp > 0.0 and hp < hp_max:
 			p.p += to.normalized() * minf(16.0 * dt, to.length())
 		if to.length() < 3.2 and hp > 0.0 and hp < hp_max:
-			hp = minf(hp_max, hp + hp_max * 0.25)
+			hp = minf(hp_max, hp + hp_max * 0.25 * (1.0 + st.gel))
 			_ev.append({"e": "fixed", "p": p.p})
 			drops.erase(p)
 		elif p.t <= 0.0:

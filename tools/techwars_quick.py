@@ -26,7 +26,8 @@ def one(part: str) -> tuple[int, str]:
     try:
         r = subprocess.run([hub.godot(), "--headless", "--path", str(root), "--script", "res://tools/test_techwars.gd", "--", part],
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=400, env=env)
-        return r.returncode, "\n".join(l for l in (r.stdout + r.stderr).splitlines() if l.strip() and not l.startswith("Godot Engine"))
+        bad = r.returncode or int("SCRIPT ERROR" in r.stdout + r.stderr)       # a script that does not compile tests nothing
+        return bad, "\n".join(l for l in (r.stdout + r.stderr).splitlines() if l.strip() and not l.startswith("Godot Engine"))
     except subprocess.TimeoutExpired as e:
         return 1, f"TIMEOUT {part}\n" + str((e.stdout or b"").decode("utf-8", "replace") if isinstance(e.stdout, bytes) else e.stdout or "")[-1500:]
 
@@ -38,5 +39,5 @@ with ThreadPoolExecutor(2) as pool:                    # each part is told as so
         code, text = job.result()
         worst = max(worst, code)
         print(f"== {jobs[job]}: {'ok' if code == 0 else 'WRONG'}")
-        print("\n".join(text.splitlines()[:40]), flush=True)
+        print("\n".join(text.splitlines()[-14:]), flush=True)
 sys.exit(worst)

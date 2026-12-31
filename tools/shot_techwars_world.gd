@@ -14,6 +14,7 @@ var quality := 1
 var skin := "classic"
 var zone := 0
 var no := 0
+var _seed := -1
 
 var alive := 0
 var was := 0
@@ -30,7 +31,7 @@ func _process(_dt: float) -> bool:
 
 func _initialize() -> void:
 	alive = Time.get_ticks_msec()
-	for f in ["look", "build", "fx", "robot", "world"]:
+	for f in ["look", "build", "fx", "parts", "robot", "map", "engine", "world"]:
 		var g = load("res://scripts/games/techwars/techwars_%s.gd" % f)
 		if g == null or not g.can_instantiate():
 			quit(1)
@@ -57,7 +58,7 @@ func _build(arms: Array = ["autocannon", "missiles"], mission: int = -1) -> void
 		world.queue_free()
 		await _wait(2)
 	engine = E.new()
-	engine.begin(mission, zone, 1, 11 + zone, arms, {})
+	engine.begin(mission, zone, 1, _seed if _seed >= 0 else 11 + zone, arms, {"crate": mission >= 0})
 	if bare:
 		engine.map.boxes.clear()
 		for sq in engine.map._in:
@@ -139,6 +140,136 @@ func _run(steps: Array) -> void:
 				zone = int(str(s).right(1))
 				await _build()
 				await _shot("%s_start" % s)
+			"land0", "land1", "land2", "land3", "land4":       # the giant of that place, and a street with shops and cars
+				zone = int(str(s).right(1))
+				await _build()
+				engine.robots.clear()
+				engine.wave_wait = 99.0
+				engine.pos = Vector3(18, 0, -36) if zone in [0, 2, 4] else Vector3(-18, 0, -36)
+				_look(load("res://scripts/games/techwars/techwars_build.gd").LAND[zone] + Vector3(0, 34, 0))
+				await _go(0.3)
+				await _shot("land%d" % zone)
+				for b in engine.map.boxes:
+					if b.k in ["tower", "low"] and b.a.y < 1.0 and b.b.x - b.a.x > 11.0 and absf(b.a.x) < 60.0:
+						var c: Vector3 = (b.a + b.b) * 0.5
+						engine.pos = engine.map.push_out(Vector3(c.x + 9.0, 0, b.b.z + 13.0), 1.5, 4.6)
+						_look(Vector3(c.x, minf(b.b.y, 9.0), b.b.z))
+						await _go(0.2)
+						await _shot("shops%d" % zone)
+						break
+			"new":                                             # the machines of pack 4
+				await _build()
+				engine.robots.clear()
+				var list := ["roller", "ghost", "sniper", "welder", "howitzer", "static", "umbrella", "tank", "hauler", "bomber"]
+				for i in list.size():
+					var r := _place(list[i], Vector3((i % 5 - 2) * 6.2, 0, 62.0 - (i / 5) * 9.0), PI + 0.45)
+					r.sees = true
+					if r.air:
+						r.pos.y = 4.5 if list[i] == "welder" else 8.0
+				world.free_cam = true
+				world.hands.visible = false
+				world.cam.position = Vector3(0, 5.2, 79)
+				world.cam.rotation = Vector3(-0.10, 0, 0)
+				world.cam.fov = 62
+				for i in 12:
+					world.sync(0.05)
+				await _shot("new")
+				world.hands.visible = true
+				world.free_cam = false
+			"suits":                                           # builds side by side, front and back
+				await _build()
+				engine.robots.clear()
+				world.free_cam = true
+				world.hands.visible = false
+				var D = world.Data
+				var sets := [
+					[{"head": "visor", "torso": "pilot", "back": "pack", "legs": "strider"}, ["autocannon", "missiles"], 0],
+					[{"head": "hawk", "torso": "cage", "back": "wings", "legs": "runner"}, ["railgun", "beam"], 1],
+					[{"head": "horn", "torso": "bunker", "back": "drum", "legs": "pillar"}, ["mortar", "doomsday"], 2],
+					[{"head": "owl", "torso": "twin", "back": "radiator", "legs": "quad"}, ["plasma", "flamer"], 3],
+					[{"head": "visor", "torso": "twin", "back": "hive", "legs": "hover"}, ["swarm", "scatter"], 4]]
+				for turn in 2:
+					var made := []
+					for i in 5:
+						var n = world.Robot.new()
+						world.stage.add_child(n)
+						var c: Dictionary = D.PAINTS[sets[i][2] % D.PAINTS.size()]
+						n.setup_suit(sets[i][0], sets[i][1], world.look, quality > 1, Color(c.col), Color(c.trim))
+						n.follow({"pos": Vector3((i - 2) * 4.6, 0, 62), "yaw": PI + 0.5 if turn == 0 else 0.5, "v": Vector3(0, 0, 3) if turn == 1 else Vector3.ZERO, "hit_t": 9.0, "state": "walk", "hp": 1.0, "max": 1.0, "stun": 0.0, "act": "", "act_t": 0.0, "slow": 1.0, "sees": true, "boss": false}, 0.3, Vector3.ZERO)
+						made.append(n)
+					world.cam.position = Vector3(0, 3.0, 76)
+					world.cam.rotation = Vector3(-0.02, 0, 0)
+					world.cam.fov = 56
+					for i in 4:
+						world.sync(0.05)
+					await _shot("suits%d" % turn)
+					for n in made:
+						n.queue_free()
+				world.hands.visible = true
+				world.free_cam = false
+			"fall":                                            # a tower comes down beside you
+				await _build()
+				engine.robots.clear()
+				engine.wave_wait = 99.0
+				var best := -1
+				for i in engine.map.boxes.size():
+					var b: Dictionary = engine.map.boxes[i]
+					var c: Vector3 = (b.a + b.b) * 0.5
+					if b.a.y < 1.0 and b.b.y > 13.0 and b.k in ["tower", "block", "stack"] and (best < 0 or c.distance_to(engine.pos) < ((engine.map.boxes[best].a + engine.map.boxes[best].b) * 0.5).distance_to(engine.pos)):
+						best = i
+				var b: Dictionary = engine.map.boxes[best]
+				var o: Vector3 = (b.a + b.b) * 0.5
+				var d := Vector3(0, 0, 1)
+				engine.pos = engine.map.push_out(Vector3(o.x + 26.0, 0, o.z + 24.0), 1.5, 4.6)
+				_look(Vector3(o.x, b.b.y * 0.35, o.z + 4.0))
+				await _go(0.2)
+				await _shot("fall0")
+				engine._knock(best, 99999.0, d)
+				await _go(0.9)
+				await _shot("fall1")
+				await _go(1.0)
+				await _shot("fall2")
+				await _go(3.0)
+				await _shot("fall3")
+			"canal", "bridge", "road":
+				for sd in 60:
+					var M = load("res://scripts/games/techwars/techwars_map.gd")
+					var mm = M.new(zone, sd, false)
+					if s == "road" and mm.boxes.any(func(b): return b.k == "road") or s != "road" and absf(mm.canal) < 100.0:
+						_seed = sd
+						break
+				await _build()
+				_seed = -1
+				engine.robots.clear()
+				engine.wave_wait = 99.0
+				if s == "road":
+					var z := 0.0
+					for b in engine.map.boxes:
+						if b.k == "road":
+							z = (b.a.z + b.b.z) * 0.5
+					engine.pos = Vector3(-36, 0, z + 30.0)
+					_look(Vector3(0, 7, z))
+				else:
+					engine.pos = Vector3(-14, 0, engine.map.canal + 13.0)
+					_look(Vector3(0, 0.5, engine.map.canal))
+				await _go(0.3)
+				await _shot(str(s))
+			"night":
+				await _build(["autocannon", "missiles"], [5, 20, 37, 51, 67][zone])
+				engine.robots.clear()
+				_place("grunt", engine.pos + Vector3(-4, 0, -22), PI)
+				_place("brute", engine.pos + Vector3(7, 0, -34), PI)
+				await _go(0.2)
+				await _shot("night_dark")
+				engine.nv = true
+				await _go(0.6)
+				await _shot("night_nv")
+			"over":
+				await _build()
+				await _go(1.5)
+				engine.over_t = 7.0
+				await _go(2.0)
+				await _shot("over")
 			"lineup", "bosses":
 				await _build()
 				engine.robots.clear()
@@ -173,7 +304,7 @@ func _run(steps: Array) -> void:
 				var o: Vector3 = engine.pos
 				var suit = world.Robot.new()
 				world.add_child(suit)
-				suit.setup("hero", world.look, quality > 1, Color(world.paint.col), Color(world.paint.trim))
+				suit.setup_suit(world.Data.START_BUILD, ["autocannon", "missiles"], world.look, quality > 1, Color(world.paint.col), Color(world.paint.trim))
 				suit.position = o + Vector3(-2.5, 0, -6.4)
 				suit.rotation.y = -0.55
 				suit.j.arm_r.rotation.x = 0.80

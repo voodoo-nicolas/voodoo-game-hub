@@ -6,6 +6,7 @@ extends Node3D
 
 const Look = preload("res://scripts/games/techwars/techwars_look.gd")
 const Data = preload("res://scripts/games/techwars/techwars_data.gd")
+const Parts = preload("res://scripts/games/techwars/techwars_parts.gd")
 const DARK := Color("26282b")
 const JOINT := Color("17181a")
 
@@ -22,6 +23,8 @@ var flash := 0.0
 var fall := 0.0
 var fall_side := 1.0
 var spin := 0.0
+var legs := ""                   # of a suit: which ones
+var hip := 1.95
 var t := randf() * 10.0
 
 # ================================================================ the plates
@@ -35,7 +38,7 @@ static func meshes(p_kind: String, skull: bool, col: Color = Color.BLACK, trim: 
 	if skull and p_kind != "hero":
 		c = c.lerp(Color("d8d0bc"), 0.55) if d.body != "core" else Color("1c1626")
 	var eye := Color("39ff88") if skull else (Color("ff2f1c") if d.get("boss", false) or p_kind != "hero" else Color("63e8ff"))
-	if p_kind in ["hero", "beacon"]:
+	if p_kind in ["hero", "beacon", "hauler"]:
 		eye = Color("63e8ff")
 	var out := {}
 	match str(d.body):
@@ -49,6 +52,16 @@ static func meshes(p_kind: String, skull: bool, col: Color = Color.BLACK, trim: 
 			out = _core(c, Color("ff7a1c") if not skull else Color("39ff88"))
 		"beacon":
 			out = _beacon(c)
+		"ball":
+			out = Parts.ball(c, eye)
+		"tank":
+			out = Parts.tank(c, eye)
+		"flyer":
+			out = Parts.flyer(c, eye)
+		"mast":
+			out = Parts.mast(p_kind, c, eye)
+		"hauler":
+			out = Parts.hauler(c)
 		_:
 			out = _biped(p_kind, c, eye, skull, trim)
 	_kept[key] = out
@@ -61,7 +74,7 @@ static func _mk() -> Look.Maker:
 static func _biped(k: String, c: Color, eye: Color, skull: bool, trim: Color) -> Dictionary:
 	var o := {}
 	var heavy := k in ["brute", "king", "furnace", "foreman", "smelter", "bulwark"]
-	var slim := k in ["lancer", "ace"]
+	var slim := k in ["lancer", "ace", "ghost", "sniper"]
 	var w := 1.22 if heavy else (0.84 if slim else 1.0)
 	# hips
 	var m := _mk()
@@ -81,6 +94,23 @@ static func _biped(k: String, c: Color, eye: Color, skull: bool, trim: Color) ->
 		m.paint(JOINT, 1.0).tube(Vector3(s * 0.96 * w, 0.78, 0), 0.24, 0.24, 0.36, 0, 8)
 	for i in 3:
 		m.paint(DARK, 1.0).box(Vector3(0, 0.42 + i * 0.13, -0.79 + i * 0.03), Vector3(0.52 * w, 0.05, 0.05))
+	m.paint(DARK, 1.0).tube(Vector3(0, 1.02, -0.06), 0.36 * w, 0.28 * w, 0.22, 1, 10)          # a collar
+	for s in [-1, 1]:                                  # pistons at the waist, a lamp on the chest, intakes
+		m.paint(Color("8d9296"), 1.0).tube(Vector3(s * 0.36 * w, 0.08, -0.32), 0.045, 0.045, 0.5, 1, 6)
+		m.paint(JOINT, 1.0).plate(Vector3(s * 0.62 * w, 0.46, -0.57), Vector3(0.26, 0.30, 0.10), 0.03)
+		m.paint(eye, 2.0).box(Vector3(s * 0.62 * w, 0.66, -0.60), Vector3(0.18, 0.035, 0.05))
+	if k in ["grunt", "warden", "brute", "bulwark"]:       # the stripes of the factory
+		m.paint(Color("d99a12"), 3.0).box(Vector3(0, 0.17, -0.55), Vector3(1.05 * w, 0.10, 0.20))
+	if k == "sniper":                                  # a cape of net, and a long mast
+		for i in 5:
+			m.paint(c.darkened(0.25), 0.0, 1.0).plate(Vector3((i - 2) * 0.30, 0.30 - (i % 2) * 0.12, 0.72), Vector3(0.28, 1.30, 0.06), 0.02, Vector2(1.0, 1.0), Vector2(0, -0.14))
+		m.paint(DARK, 1.0).tube(Vector3(0.5, 1.7, 0.4), 0.03, 0.01, 1.5, 1, 5)
+	elif k == "ghost":                                 # blades down its back
+		for i in 4:
+			m.paint(c.lightened(0.15), 0.0, 0.4).plate(Vector3(0, 1.10 - i * 0.26, 0.66 + i * 0.03), Vector3(0.07, 0.40, 0.46), 0.02, Vector2(1.0, 0.2), Vector2(0, 0.26))
+	elif not heavy and not slim:                       # an ordinary one carries its battery
+		m.paint(c.darkened(0.2), 0.0, 0.8).plate(Vector3(0, 0.62, 0.66), Vector3(0.70, 0.66, 0.28), 0.07)
+		m.paint(DARK, 1.0).tube(Vector3(-0.52, 1.36, 0.36), 0.022, 0.010, 0.8, 1, 5)
 	if heavy:
 		m.paint(c.darkened(0.2), 0.0, 0.8).plate(Vector3(0, 1.12, 0.10), Vector3(1.5, 0.40, 0.95), 0.10, Vector2(0.8, 0.8))
 	if k in ["king", "foreman"]:
@@ -123,6 +153,11 @@ static func _biped(k: String, c: Color, eye: Color, skull: bool, trim: Color) ->
 		m = _mk()
 		m.paint(c, 0.0, 0.7).plate(Vector3(s * 0.10, 0.06, 0), Vector3(0.70, 0.62, 0.84), 0.12, Vector2(0.82, 0.82))
 		m.paint(c.darkened(0.2), 0.0, 0.8).plate(Vector3(s * 0.12, 0.42, 0), Vector3(0.52, 0.14, 0.62), 0.05)
+		m.paint(trim if k != "grunt" else c.lightened(0.12), 0.0, 0.9).plate(Vector3(s * 0.48, 0.04, 0), Vector3(0.07, 0.42, 0.58), 0.02)      # a plate on the plate
+		m.paint(Color("8d9296"), 1.0).tube(Vector3(s * 0.08, -0.44, 0.22), 0.045, 0.045, 0.6, 1, 6)
+		if heavy:
+			for a in 3:
+				m.paint(DARK, 1.0).plate(Vector3(s * 0.16, 0.56, (a - 1) * 0.26), Vector3(0.16, 0.26, 0.14), 0.03, Vector2(0.3, 0.3))
 		m.paint(JOINT, 1.0).tube(Vector3(s * 0.08, -0.40, 0.0), 0.17, 0.15, 0.6, 1, 8)
 		m.paint(trim, 1.0).tube(Vector3(s * 0.08, -0.72, 0.0), 0.21, 0.21, 0.34, 0, 8)
 		var gun := Vector3(s * 0.08, -0.74, -0.44)
@@ -134,6 +169,8 @@ static func _biped(k: String, c: Color, eye: Color, skull: bool, trim: Color) ->
 	m.paint(JOINT, 1.0).tube(Vector3(0, 0, 0), 0.22, 0.22, 0.42, 0, 8)
 	m.paint(c, 0.0, 0.7).plate(Vector3(0, -0.42, -0.02), Vector3(0.46 * w, 0.76, 0.56), 0.09, Vector2(1.15, 1.1))
 	m.paint(trim, 1.0).tube(Vector3(0, -0.90, 0), 0.20, 0.20, 0.50 * w, 0, 8)
+	m.paint(c.lightened(0.05), 0.0, 0.8).plate(Vector3(0, -0.36, -0.32), Vector3(0.34 * w, 0.52, 0.10), 0.04, Vector2(1.1, 1.0))
+	m.paint(Color("8d9296"), 1.0).tube(Vector3(0, -0.46, 0.31), 0.045, 0.045, 0.6, 1, 6)
 	o.thigh = m.mesh()
 	m = _mk()
 	m.paint(c.darkened(0.06), 0.0, 0.85).plate(Vector3(0, -0.40, 0.03), Vector3(0.58 * w, 0.80, 0.62), 0.10, Vector2(0.80, 0.80))
@@ -169,6 +206,17 @@ static func _biped(k: String, c: Color, eye: Color, skull: bool, trim: Color) ->
 
 static func _weapon(m: Look.Maker, k: String, s: int, g: Vector3, eye: Color) -> void:
 	match k:
+		"sniper":
+			if s > 0:
+				m.paint(DARK, 1.0).tube(g + Vector3(0, 0, -1.55), 0.07, 0.055, 2.7, 2, 8)
+				m.paint(JOINT, 1.0).tube(g + Vector3(0, 0, -2.90), 0.11, 0.11, 0.26, 2, 8)
+				m.paint(eye, 2.0).tube(g + Vector3(0, 0.34, -0.30), 0.09, 0.09, 0.5, 2, 10)
+			else:
+				m.paint(DARK, 1.0).plate(g + Vector3(0, 0, -0.40), Vector3(0.30, 0.20, 0.50), 0.05)
+		"ghost":
+			for a in 2:                                    # two long blades
+				m.paint(Color("a8b4bc"), 1.0).plate(g + Vector3((a - 0.5) * 0.20, -0.04, -0.98), Vector3(0.04, 0.20, 1.30), 0.015, Vector2(1.0, 0.9), Vector2(0, 0.06))
+			m.paint(eye, 2.0).box(g + Vector3(0, 0.24, -0.20), Vector3(0.05, 0.03, 0.50))
 		"lancer":
 			if s > 0:
 				m.paint(DARK, 1.0).tube(g + Vector3(0, 0, -1.10), 0.13, 0.10, 1.9, 2, 8)
@@ -235,6 +283,12 @@ static func _crab(k: String, c: Color, eye: Color, skull: bool) -> Dictionary:
 			m.paint(c.darkened(0.25), 0.0, 1.0).plate(Vector3((i - 2) * 0.26, 0.52 - absf(i - 2) * 0.08, -0.34), Vector3(0.16, 0.52, 0.20), 0.03, Vector2(0.3, 0.4), Vector2(0, 0.16))
 		for s in [-1, 1]:
 			m.paint(DARK, 1.0).tube(Vector3(s * 0.62, 0.20, -0.55), 0.09, 0.08, 0.7, 2, 8)
+	elif k == "howitzer":                              # a short fat gun that looks at the sky
+		m.at = Transform3D(Basis(Vector3.RIGHT, 0.85), Vector3(0, 0.60, 0.10))
+		m.paint(DARK, 1.0).tube(Vector3(0, 0, -0.50), 0.36, 0.30, 1.30, 2, 12)
+		m.paint(JOINT, 1.0).tube(Vector3(0, 0, -1.16), 0.25, 0.25, 0.03, 2, 12)
+		m.paint(Color("d99a12"), 3.0).tube(Vector3(0, 0, -0.95), 0.345, 0.335, 0.16, 2, 12)
+		m.at = Transform3D.IDENTITY
 	elif k == "widow":
 		m.paint(Color("7fd4ff"), 2.0).plate(Vector3(0, 0.62, 0.72), Vector3(0.62, 0.70, 0.62), 0.16, Vector2(0.5, 0.5))
 	o.torso = m.mesh()
@@ -327,6 +381,44 @@ static func _beacon(c: Color) -> Dictionary:
 
 # ================================================================ standing it up
 
+## Your own suit (or another pilot's), built from its parts. arms = two weapon ids.
+func setup_suit(build: Dictionary, arms: Array, look: Dictionary, real: bool, col: Color, trim: Color) -> void:
+	kind = "hero"
+	body = "suit"
+	legs = str(build.legs)
+	var skull := bool(look.neon)
+	mat = Look.surface(Look.HULL, look, real)
+	var key := "suit/%s/%s/%s/%s" % [build.values(), col.to_html(false), trim.to_html(false), skull]
+	if not _kept.has(key):
+		_kept[key] = Parts.hero(build, col, trim, skull)
+		if _kept[key].head == null:
+			var m := _mk()
+			_skull(m, Color("e4dcc4"), Color("39ff88"), 1.0)
+			_kept[key].head = m.mesh()
+	var m: Dictionary = _kept[key]
+	hip = Parts.hip(legs)
+	_node("hips", null, Vector3(0, hip, 0), m.hips)
+	_node("torso", j.hips, Vector3(0, 0.42, 0), m.torso)
+	_node("head", j.torso, Vector3(0, 1.36, -0.12), m.head)
+	for s in ["r", "l"]:
+		var k := 1.0 if s == "r" else -1.0
+		_node("arm_" + s, j.torso, Vector3(k * (1.34 if build.torso == "bunker" else 1.20), 0.82, 0), m["arm_" + s])
+		var g := _node("gun_" + s, j["arm_" + s], Vector3(k * 0.10, -0.78, -0.34), arm_mesh(str(arms[0 if s == "r" else 1]), col, trim, skull, k))
+		g.scale = Vector3.ONE * 0.92
+	if legs == "quad":
+		for i in 4:
+			var h := _node("hip%d" % i, j.hips, Vector3((0.56 if i < 2 else -0.56), -0.06, (i % 2 - 0.5) * 1.10), m.thigh)
+			h.rotation.y = [-0.7, 0.7, PI + 0.7, PI - 0.7][i] * -1.0
+			_node("knee%d" % i, h, Vector3(1.0, 0.02, 0), m.shin)
+	elif legs != "hover":
+		var wide := 0.60 if legs == "pillar" else 0.46
+		for s in ["r", "l"]:
+			_node("leg_" + s, j.hips, Vector3(wide if s == "r" else -wide, -0.08, 0), m.thigh)
+			_node("shin_" + s, j["leg_" + s], Vector3(0, -0.90, 0), m.shin)
+			_node("foot_" + s, j["shin_" + s], Vector3(0, -0.86, 0), m.foot)
+	for k in j:
+		(j[k] as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if real else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 func setup(p_kind: String, look: Dictionary, real: bool, col: Color = Color.BLACK, trim: Color = DARK) -> void:
 	kind = p_kind
 	var d: Dictionary = Data.ROBOTS.get(kind, {"body": "biped", "size": 1.0})
@@ -367,6 +459,33 @@ func setup(p_kind: String, look: Dictionary, real: bool, col: Color = Color.BLAC
 		"turret":
 			_node("torso", null, Vector3.ZERO, m.torso)
 			_node("head", j.torso, Vector3(0, 2.3, 0), m.head)
+		"ball":
+			_node("hull", null, Vector3(0, 1.0, 0), null)
+			_node("torso", j.hull, Vector3.ZERO, m.torso)
+			_node("head", j.hull, Vector3(0, 0.05, -0.92), m.head)
+		"tank":
+			_node("torso", null, Vector3.ZERO, m.torso)
+			_node("head", j.torso, Vector3(0, 1.72, 0.10), m.head)
+			_node("arm_r", j.head, Vector3(0, 0.10, -1.40), m.arm)
+			_node("leg_r", j.torso, Vector3(1.42, 0.55, 0), m.track)
+			_node("leg_l", j.torso, Vector3(-1.42, 0.55, 0), m.track)
+			_node("reactor", j.torso, Vector3(0, 1.36, 1.90), _reactor())
+		"flyer":
+			_node("torso", null, Vector3.ZERO, m.torso)
+			_node("head", j.torso, Vector3(0, -0.05, -1.36), m.head)
+			_node("leg_r", j.torso, Vector3(1.55, 0.08, 0.22), m.wing_r)
+			_node("leg_l", j.torso, Vector3(-1.55, 0.08, 0.22), m.wing_l)
+			_node("rotor_r", j.leg_r, Vector3.ZERO, m.rotor)
+			_node("rotor_l", j.leg_l, Vector3.ZERO, m.rotor)
+		"mast":
+			_node("torso", null, Vector3(0, 1.45, 0), m.torso)
+			_node("head", j.torso, Vector3(0, 1.62, 0), m.head)
+			_node("leg_r", j.torso, Vector3(0.82, -0.26, 0.10), m.leg)
+			_node("leg_l", j.torso, Vector3(-0.82, -0.26, 0.10), m.leg)
+		"hauler":
+			_node("torso", null, Vector3.ZERO, m.torso)
+			for i in 6:
+				_node("wheel%d" % i, j.torso, Vector3(1.18 if i % 2 == 0 else -1.18, 0.66, [-2.3, 0.9, 2.5][i / 2]), m.wheel)
 		_:
 			_node("torso", null, Vector3.ZERO, m.torso)
 	for k in j:
@@ -381,6 +500,14 @@ func _node(name_: String, under, at: Vector3, m: Mesh) -> MeshInstance3D:
 	(under if under != null else self).add_child(n)
 	j[name_] = n
 	return n
+
+static func _reactor() -> Mesh:
+	if not _kept.has("reactor"):
+		var m := _mk()
+		m.paint(DARK, 1.0).tube(Vector3.ZERO, 0.42, 0.42, 0.50, 2, 12)
+		m.paint(Color("ff7a1c"), 2.0).tube(Vector3(0, 0, 0.26), 0.30, 0.24, 0.08, 2, 12)
+		_kept["reactor"] = {"mesh": m.mesh()}
+	return _kept["reactor"].mesh
 
 ## The pieces that go when a part breaks. Returns the nodes (still in place), already out of our hands.
 func loose(part: String) -> Array:
@@ -422,7 +549,52 @@ func follow(r: Dictionary, dt: float, prey: Vector3) -> void:
 	if prey != Vector3.ZERO:
 		var to: Vector3 = prey - (r.pos + Vector3(0, 2.8 * size, 0))
 		pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.7, 0.8)
+	var seen: float = 1.0 - r.get("hid", 0.0)
+	mat.set_shader_parameter("ghost", r.get("hid", 0.0))
+	if seen < 1.0:
+		mat.set_shader_parameter("power", 0.25 + seen)
 	match body:
+		"suit":
+			_walk_suit(r, dt, speed, pitch)
+		"ball":
+			j.hull.position.y = 1.0 + (0.12 * absf(sin(t * 30.0)) if r.act == "boom" else 0.0)
+			j.torso.rotation.x = -walk / 1.05
+			if r.act == "boom":
+				mat.set_shader_parameter("hurt", 0.5 + 0.5 * signf(sin(t * 40.0)))
+		"tank":
+			j.torso.rotation = Vector3(sin(walk * 1.3) * 0.012, 0, sin(walk * 0.9) * 0.012 + (0.05 if r.slow < 1.0 else 0.0) * fall_side)
+			if j.has("head"):
+				var turn := 0.0
+				if prey != Vector3.ZERO:
+					turn = clampf(wrapf(atan2(-(prey.x - r.pos.x), -(prey.z - r.pos.z)) - r.yaw, -PI, PI), -1.2, 1.2)
+				j.head.rotation.y = lerp_angle(j.head.rotation.y, turn, minf(1.0, dt * 2.5))
+				if j.has("arm_r"):
+					j.arm_r.rotation.x = clampf(pitch, -0.1, 0.6)
+					j.arm_r.position.z = -1.40 + kick * 0.5
+		"flyer":
+			var bank: float = clampf(wrapf(r.yaw - _yaw, -PI, PI) / maxf(dt, 0.001), -1.6, 1.6)
+			_yaw = r.yaw
+			j.torso.rotation = Vector3(-0.10 + (0.12 if r.act == "bombs" else 0.0), 0, lerpf(j.torso.rotation.z, bank * 0.45, minf(1.0, dt * 3.0)))
+			j.torso.position.y = sin(t * 1.7) * 0.18
+			spin += dt * 30.0
+			for k in ["rotor_r", "rotor_l"]:
+				if j.has(k):
+					j[k].rotation.y = spin
+		"mast":
+			var go := clampf(speed / 5.0, 0.0, 1.2)
+			var ph := walk * 1.3
+			j.torso.position.y = 1.45 + absf(cos(ph)) * 0.10 * go - (0.25 if r.stun > 0.0 else 0.0)
+			j.torso.rotation = Vector3(0.04 * go, 0, sin(ph) * 0.05 * go + (0.14 if r.slow < 1.0 else 0.0) * fall_side)
+			for s in ["r", "l"]:
+				if j.has("leg_" + s):
+					j["leg_" + s].rotation.x = sin(ph + (0.0 if s == "r" else PI)) * 0.45 * go
+			if j.has("head"):
+				j.head.rotation.y = t * (1.6 if kind == "static" else 0.5)
+		"hauler":
+			j.torso.position.y = sin(walk * 2.1) * 0.03
+			j.torso.rotation = Vector3(sin(walk * 0.8) * 0.010, 0, sin(walk * 1.1) * 0.012)
+			for i in 6:
+				j["wheel%d" % i].rotation.x = -walk * 1.45
 		"biped":
 			_walk_biped(r, dt, speed, pitch)
 		"crab":
@@ -442,6 +614,43 @@ func follow(r: Dictionary, dt: float, prey: Vector3) -> void:
 			mat.set_shader_parameter("power", 0.75 + 0.35 * sin(t * 3.0) + hurt * 0.6)
 		"beacon":
 			mat.set_shader_parameter("power", 0.4 + 0.9 * pow(maxf(0.0, sin(t * 2.2)), 4.0))
+
+var _yaw := 0.0
+
+func _walk_suit(r: Dictionary, dt: float, speed: float, pitch: float) -> void:
+	if legs in ["quad", "hover"]:
+		var go := clampf(speed / 6.0, 0.0, 1.3)
+		var ph := walk * 1.3
+		if legs == "hover":
+			j.hips.position.y = hip + sin(t * 1.9) * 0.10
+			var tilt: Vector3 = (r.v as Vector3).rotated(Vector3.UP, -r.yaw) * 0.018
+			j.hips.rotation = Vector3(tilt.z, 0, -tilt.x)
+		else:
+			j.hips.position.y = hip + absf(sin(ph)) * 0.05 * go
+			for i in 4:
+				var a := ph + (0.0 if i in [0, 3] else PI)
+				var lift := maxf(0.0, cos(a)) * 0.30 * go
+				var base: float = [-0.7, 0.7, PI + 0.7, PI - 0.7][i] * -1.0
+				j["hip%d" % i].rotation = Vector3(0, base + sin(a) * 0.26 * go * (1.0 if i < 2 else -1.0), 0.34 + lift)
+				j["knee%d" % i].rotation.z = -0.34 - lift * 1.3 + 0.05
+		j.torso.rotation = Vector3(kick * 0.05, 0, 0)
+		if j.has("head"):
+			j.head.rotation = Vector3(pitch * 0.6, sin(t * 0.7) * 0.10, 0)
+		for s in ["r", "l"]:
+			if j.has("arm_" + s):
+				j["arm_" + s].rotation.x = lerpf(j["arm_" + s].rotation.x, pitch, minf(1.0, dt * 9.0))
+				j["arm_" + s].position.z = kick * 0.16
+		return
+	_walk_biped(r, dt, speed, pitch)
+	j.hips.position.y += hip - 1.95
+	if legs == "runner":                              # bent backwards
+		for s in ["r", "l"]:
+			if j.has("leg_" + s):
+				j["leg_" + s].rotation.x += 0.62
+			if j.has("shin_" + s):
+				j["shin_" + s].rotation.x -= 1.16
+				j["foot_" + s].rotation.x += 0.54
+		j.hips.position.y -= 0.12
 
 func _walk_biped(r: Dictionary, dt: float, speed: float, pitch: float) -> void:
 	var go := clampf(speed / 5.0, 0.0, 1.35)
@@ -532,9 +741,27 @@ func _fallen(dt: float, r: Dictionary) -> void:
 	var k := fall * fall
 	mat.set_shader_parameter("burnt", minf(1.0, fall * 1.4))
 	mat.set_shader_parameter("power", maxf(0.0, 1.0 - fall * 0.6) * clampf(1.5 - float(r.get("dead_t", 0.0)) / 6.0, 0.0, 1.0))      # the embers go out
+	if body == "suit" and not j.has("leg_r") and not j.has("leg_l"):
+		j.hips.position.y = lerpf(hip, 0.9, k)
+		j.hips.rotation = Vector3(-0.35 * k, 0, 0.30 * k * fall_side)
+		return
 	match body:
-		"biped":
-			j.hips.position.y = lerpf(1.95, 0.62, k)
+		"ball":
+			j.hull.position.y = 1.0 - 0.35 * k
+			j.torso.scale = Vector3(1.0, lerpf(1.0, 0.7, k), 1.0)
+		"tank":
+			j.torso.rotation = Vector3(0.05 * k, 0, 0.08 * k * fall_side)
+			if j.has("head"):
+				j.head.rotation.x = 0.16 * k
+				j.head.position = Vector3(0.2 * k * fall_side, 1.72 + 0.05 * k, 0.10)
+		"flyer":
+			rotation.z = 0.7 * k * fall_side
+			rotation.x = -0.4 * k
+		"mast":
+			j.torso.position.y = lerpf(1.45, 0.62, k)
+			j.torso.rotation = Vector3(-0.5 * k, 0, 0.6 * k * fall_side)
+		"biped", "suit":
+			j.hips.position.y = lerpf(hip, 0.62, k)
 			j.hips.rotation = Vector3(-1.25 * k, 0, 0.35 * k * fall_side)
 			j.torso.rotation = Vector3(-0.25 * k, 0.4 * k * fall_side, 0)
 			for s in ["r", "l"]:
@@ -562,12 +789,12 @@ func _fallen(dt: float, r: Dictionary) -> void:
 # ================================================================ the arms you look along
 
 ## What hangs on your own arm: side r or l. The camera carries it, so it points along -z from the elbow (the origin).
-static func arm_mesh(weapon: String, col: Color, trim: Color, skull: bool) -> ArrayMesh:
-	var key := "arm/%s/%s/%s" % [weapon, col.to_html(false), skull]
+static func arm_mesh(weapon: String, col: Color, trim: Color, skull: bool, side: float = 0.0) -> ArrayMesh:
+	var key := "arm/%s/%s/%s/%s/%s" % [weapon, col.to_html(false), trim.to_html(false), skull, side]
 	if _kept.has(key):
 		return _kept[key].mesh
 	var w := Data.weapon(weapon)
-	var s := 1.0 if w.side == "r" else -1.0
+	var s := side if side != 0.0 else (1.0 if w.side == "r" else -1.0)
 	var m := _mk()
 	var glow := Color("39ff88") if skull else Color("63e8ff")
 	m.paint(col, 0.0, 0.8).plate(Vector3(0, 0, 0.10), Vector3(0.52, 0.46, 1.30), 0.08, Vector2(0.86, 0.96))

@@ -4,21 +4,30 @@ extends RefCounted
 ## LANDING (PLAY, ONLINE, SHOP, 🏆 ⚙) -> CAMPAIGN (one mission at a time on the picture of its place, five to a page, the
 ## fifth a boss) -> START; from there SURVIVAL: a place you have won, and START.
 ## ONLINE: a place, equal mechs or everyone's own, HOST; or join with a code (the hub's table lobby takes over).
-## SHOP: right arm, left arm, parts, modules, paint, feats; one thing at a time beside your own suit, turning in 3D (Show).
-## Buying takes two taps (BUY n, then CONFIRM n). What only a feat brings shows the feat and how far you are.
+## HANGAR: your own mech in 3D with its nine places round it (head, body, back, legs, both arms, drone, paint, trim). Tap a
+## place, go through what fits there: it is on the mech at once, bought or not. Buying takes two taps (BUY n, CONFIRM n).
+## UPGRADES, from there: steps, modules, the chips found on missions, feats.
+## What only a feat or a boss brings shows that instead of a price.
 ## Thread: a cog that turns. Records, Options, Pause are the kit's cards.
 
 const Base = preload("res://scripts/games/techwars/menu_carousel.gd")
 const Data = preload("res://scripts/games/techwars/techwars_data.gd")
 const Look = preload("res://scripts/games/techwars/techwars_look.gd")
 const Robot = preload("res://scripts/games/techwars/techwars_robot.gd")
+const Parts = preload("res://scripts/games/techwars/techwars_parts.gd")
 const World = preload("res://scripts/games/techwars/techwars_world.gd")
 const AMBER := Color("ffb347")
 const BONE := Color("eef3f2")
 const RED := Color("ff4a36")
+const YELLOW := Color("ffd84a")
 const DARK := Color("0b0d0f")
-const TABS := ["Right arm", "Left arm", "Parts", "Modules", "Paint", "Feats"]
-const KINDS := ["w", "w", "u", "m", "p", "f"]
+const TABS := ["Upgrades", "Modules", "Chips", "Feats"]
+const KINDS := ["u", "m", "c", "x"]
+## The places of the mech: [id, word, left or right of it, how high its word stands (share of the screen), where the line
+## goes on the mech (metres, before it turns)].
+const PLACES := [
+	["head", "Helmet", 0, 0.32, Vector3(0, 3.75, -0.2)], ["arm_r", "Right arm", 0, 0.46, Vector3(1.55, 2.5, -0.5)], ["torso", "Torso", 0, 0.60, Vector3(0.3, 3.0, -0.6)], ["legs", "Legs", 0, 0.74, Vector3(0.6, 1.0, 0)],
+	["back", "Rear", 1, 0.26, Vector3(-0.3, 3.2, 0.9)], ["arm_l", "Left arm", 1, 0.40, Vector3(-1.55, 2.5, -0.5)], ["drone", "Drone", 1, 0.54, Vector3(-2.1, 4.3, 0.2)], ["paint", "Paint", 1, 0.68, Vector3(-0.7, 1.4, 0)], ["trim", "Trim", 1, 0.82, Vector3(-0.6, 0.4, 0)]]
 const PAGE := 5                  # missions on one page of the way
 
 static func build(kit, home: Control) -> Control:
@@ -84,11 +93,12 @@ class Show extends SubViewportContainer:
 	var stage: Node3D                # made with the view, when the Shop first opens: nodes without a parent are never freed
 	var cam: Camera3D
 	var suit: Node3D
-	var arm: MeshInstance3D
 	var mat: ShaderMaterial
 	var look: Dictionary
 	var wide := false
 	var key := ""
+	var turn := 0.45
+	var want := 0.45              # which side it shows: the back for a back part
 	var t := 0.0
 	var skin := "classic"
 
@@ -138,36 +148,41 @@ class Show extends SubViewportContainer:
 		hall.mesh = m.mesh()
 		hall.material_override = city
 		stage.add_child(hall)
-		arm = MeshInstance3D.new()
-		arm.material_override = mat
-		stage.add_child(arm)
+		drone = MeshInstance3D.new()
+		drone.material_override = mat
+		stage.add_child(drone)
 		suit = null
 		key = ""
 
-	func show_suit(paint: Dictionary) -> void:
-		var k := "s" + str(paint.id)
+	var drone: MeshInstance3D
+	var drone_id := ""
+
+	## build = the four parts, arms = two weapon ids, paint and trim: colours.
+	func show_suit(build: Dictionary, arms: Array, col: Color, trim: Color, p_drone: String) -> void:
+		var k := "%s%s%s%s%s" % [build.values(), arms, col.to_html(false), trim.to_html(false), p_drone]
 		if key == k:
 			return
+		var turned: float = suit.rotation.y if suit != null else PI + 0.35
 		key = k
-		arm.visible = false
 		if suit != null:
 			suit.queue_free()
 		suit = Robot.new()
 		stage.add_child(suit)
-		suit.setup("hero", look, false, Color(paint.col), Color(paint.trim))
+		suit.setup_suit(build, arms, look, false, col, trim)
+		suit.rotation.y = turned
 		suit.j.arm_r.rotation.x = 0.10
 		suit.j.arm_l.rotation.x = -0.12
+		if build.legs == "hover":
+			suit.position.y = 0.25
+		drone_id = p_drone
+		drone.mesh = Parts.drone(p_drone if p_drone != "decoy" else "scout", col)
 
-	func show_arm(id: String, paint: Dictionary) -> void:
-		var k := "a" + id + str(paint.id)
-		if key == k:
-			return
-		key = k
-		if suit != null:
-			suit.queue_free()
-			suit = null
-		arm.visible = true
-		arm.mesh = Robot.arm_mesh(id, Color(paint.col), Color(paint.trim), skin == "voodoo")
+	## Where a point of the mech is on the screen.
+	func at(p: Vector3) -> Vector2:
+		if suit == null or cam == null or cam.position.length() < 1.0:
+			return size * 0.3
+		var q: Vector3 = p.rotated(Vector3.UP, suit.rotation.y)
+		return cam.unproject_position(q) * size / Vector2(view.size)
 
 	func _process(dt: float) -> void:
 		if view == null or not is_visible_in_tree():
@@ -176,16 +191,14 @@ class Show extends SubViewportContainer:
 		var asp := size.x / maxf(size.y, 1.0)
 		var tall := 6.6
 		var mid := Vector3(0, 2.75, 0)
-		if arm.visible:
-			tall = 3.3
-			mid = Vector3(0, 1.25, 0)
-			arm.position = Vector3(0, 1.25 + 0.04 * sin(t * 1.1), 0)
-			arm.rotation = Vector3(0.10 * sin(t * 0.5), -1.95 + 0.55 * sin(t * 0.45), 0)
-			arm.position += arm.basis * Vector3(0, 0, 0.45)
-		elif suit != null:
-			suit.rotation.y = PI + 0.35 + sin(t * 0.35) * 0.75
-			suit.j.hips.position.y = 1.95 + 0.02 * sin(t * 1.6)
+		if suit != null:
+			turn = lerp_angle(turn, want, minf(1.0, dt * 3.0))
+			suit.rotation.y = PI + turn + sin(t * 0.35) * 0.22
+			suit.j.hips.position.y = suit.hip + 0.02 * sin(t * 1.6)
 			suit.j.head.rotation.y = 0.25 * sin(t * 0.8)
+			var o := Vector3(-2.1, 4.3 + 0.12 * sin(t * 1.7), 0.2).rotated(Vector3.UP, suit.rotation.y)
+			drone.position = o
+			drone.rotation.y = suit.rotation.y + PI * 0.0
 		if not wide:
 			tall *= 2.1
 		elif asp * 0.55 < 0.8:
@@ -194,8 +207,31 @@ class Show extends SubViewportContainer:
 		cam.position = mid + Vector3(0, 0.30, d)
 		cam.look_at(mid)
 		var hh := tan(deg_to_rad(cam.fov * 0.5)) * d
-		cam.h_offset = hh * asp * 0.40 if wide else 0.0
+		cam.h_offset = hh * asp * 0.42 if wide else 0.0
 		cam.v_offset = 0.0 if wide else -hh * 0.40
+
+## Thin lines from the words to the places on the mech.
+class Lines extends Control:
+	var menu
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(_dt: float) -> void:
+		if is_visible_in_tree():
+			queue_redraw()
+
+	func _draw() -> void:
+		for i in PLACES.size():
+			var b: Button = menu.place_btns[i]
+			var on: bool = i == menu.slot
+			var a := Vector2(b.position.x + (b.size.x + 4.0 if PLACES[i][2] == 0 else -4.0), b.position.y + b.size.y * 0.5)
+			var to: Vector2 = menu.show.at(PLACES[i][4])
+			var c := Color(AMBER, 0.95) if on else Color(BONE, 0.28)
+			var bend := Vector2(lerpf(a.x, to.x, 0.35), a.y)
+			draw_line(a, bend, c, 2.6 if on else 1.4)
+			draw_line(bend, to, c, 2.6 if on else 1.4)
+			draw_rect(Rect2(to - Vector2.ONE * (5.0 if on else 2.6), Vector2.ONE * (10.0 if on else 5.2)), c)
 
 ## Words on the left, bars or marks on the right.
 class Marks extends Control:
@@ -342,7 +378,16 @@ class Menu extends Base:
 	var marks: Marks
 	var tab_btns: Array = []
 	var tab := 0
-	var at := [0, 0, 0, 0, 0, 0]
+	var at := [0, 0, 0, 0]
+	var place_btns: Array = []
+	var slot := 0                 # which place of the mech
+	var pick := {}                # place -> which one you are looking at
+	var hang_btn: Button          # from the Campaign screen
+	var more_btn: Button          # to the Upgrades
+	var lines: Lines
+	var hang_marks: Marks
+	var hang_purse: Label
+	var hang_cancel: Button
 	var cancel_btn: Button
 	var confirm := ""
 	var mission := 0
@@ -392,7 +437,7 @@ class Menu extends Base:
 		online_btn = _word(kit.tr("Online").to_upper(), kit.go_screen.bind("online"), "primary")
 		online_btn.visible = g.has_online()
 		land.add_child(online_btn)
-		shop_btn = _word(kit.tr("Shop").to_upper(), kit.go_screen.bind("shop"), "primary")
+		shop_btn = _word(kit.tr("Hangar").to_upper(), kit.go_screen.bind("hangar"), "primary")
 		shop_btn.draw.connect(_draw_dot)
 		land.add_child(shop_btn)
 		icons = HBoxContainer.new()
@@ -416,9 +461,41 @@ class Menu extends Base:
 		story_btn = _word(kit.tr("Story"), Callable(g, "read_story"), "primary")
 		story_btn.name = "Story"
 		camp.add_child(story_btn)
+		hang_btn = _word(kit.tr("Hangar"), kit.go_screen.bind("hangar"), "primary")
+		hang_btn.name = "Hangar"
+		camp.add_child(hang_btn)
 		stars_lbl = _corner_words(camp)
 
-		var gar := _stepper("shop", kit.tr("Shop").to_upper(), _step_shop, "BUY", _shop_action)
+		var han := _stepper("hangar", kit.tr("Hangar").to_upper(), _step_part, "BUY", _part_action)
+		lines = Lines.new()
+		lines.menu = self
+		var round_ := Control.new()                      # the words round the mech come in together, not one by one
+		round_.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		han.add_child(round_)
+		han.move_child(round_, 0)
+		round_.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		round_.add_child(lines)
+		lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		for i in PLACES.size():
+			var b := _word(kit.tr(PLACES[i][1]), _pick_place.bind(i), "choice")
+			b.alignment = HORIZONTAL_ALIGNMENT_RIGHT if PLACES[i][2] == 0 else HORIZONTAL_ALIGNMENT_LEFT
+			b.add_theme_constant_override("outline_size", 8)
+			b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+			round_.add_child(b)
+			place_btns.append(b)
+		hang_marks = Marks.new()
+		han.add_child(hang_marks)
+		hang_cancel = _word(kit.tr("Cancel"), _cancel, "choice")
+		hang_cancel.name = "Cancel"
+		hang_cancel.visible = false
+		han.add_child(hang_cancel)
+		hang_purse = _corner_words(han)
+		more_btn = _word(kit.tr("Upgrades"), kit.go_screen.bind("shop"), "primary")
+		more_btn.name = "Upgrades"
+		more_btn.draw.connect(_draw_more)
+		han.add_child(more_btn)
+
+		var gar := _stepper("shop", kit.tr("Upgrades").to_upper(), _step_shop, "BUY", _shop_action)
 		for i in TABS.size():
 			var b := _word(kit.tr(TABS[i]), _pick_tab.bind(i), "choice")
 			gar.add_child(b)
@@ -546,21 +623,177 @@ class Menu extends Base:
 	func _host() -> void:
 		g.online_host(net_place, bool(g.prefs.equal))
 
-	# ---------- the Shop ----------
+	# ---------- the Hangar ----------
+
+	## What fits at a place, what you have first where it matters.
+	func _fits(i: int) -> Array:
+		match str(PLACES[i][0]):
+			"arm_r":
+				return Data.arm("r")
+			"arm_l":
+				return Data.arm("l")
+			"drone":
+				return Data.DRONES
+			"paint", "trim":
+				return Data.PAINTS
+		return Data.frames(PLACES[i][0])
+
+	## What the mech wears there now.
+	func _worn(i: int) -> String:
+		var d: Dictionary = g.progress.data
+		var id: String = PLACES[i][0]
+		if id == "trim" and str(d.trim) == "":
+			return str(d.paint)
+		return str(d[id]) if d.has(id) else str(d.build[id])
+
+	func _kind(i: int) -> String:
+		return {"arm_r": "w", "arm_l": "w", "drone": "d", "paint": "p", "trim": "p"}.get(PLACES[i][0], "f")
+
+	## Everything as it is worn; the place you are at shows what you are looking at.
+	func _open_hangar() -> void:
+		for i in PLACES.size():
+			var l := _fits(i)
+			pick[i] = 0
+			for k in l.size():
+				if l[k].id == _worn(i):
+					pick[i] = k
+
+	func _pick_place(i: int) -> void:
+		_open_hangar()
+		slot = i
+		confirm = ""
+		show.want = {"back": 2.6, "arm_l": -0.75, "arm_r": 0.75}.get(PLACES[i][0], 0.45)
+		_refresh()
+
+	func _step_part(d: int) -> void:
+		pick[slot] = posmod(int(pick.get(slot, 0)) + d, _fits(slot).size())
+		confirm = ""
+		g._sfx("tap")
+		_refresh()
+
+	func _part_action() -> void:
+		var p = g.progress
+		var d: Dictionary = _fits(slot)[pick[slot]]
+		var kind := _kind(slot)
+		if p.has(kind, d.id):
+			_wear(d.id)
+			g.SoundLib.play(g, "rpg/metal_latch", -4.0)
+		elif confirm != kind + ":" + d.id:
+			if p.cost(kind, d.id) > 0 and p.xp() >= p.cost(kind, d.id):
+				confirm = kind + ":" + d.id
+				g._sfx("tap")
+		else:
+			confirm = ""
+			var was: Dictionary = p.data.duplicate(true)
+			if p.buy(kind, d.id):
+				for k in ["arm_r", "arm_l", "paint"]:       # buying puts it where you are looking, nowhere else
+					p.data[k] = was[k]
+				_wear(d.id)
+				g.SoundLib.play(g, "rpg/handle_coins")
+		_refresh()
+
+	func _wear(id: String) -> void:
+		var place_: String = PLACES[slot][0]
+		var p = g.progress
+		match place_:
+			"arm_r", "arm_l":
+				p.wear("w", id, place_.right(1))
+			"trim":
+				p.wear("t", id)
+			_:
+				p.wear(_kind(slot), id)
+		g.save_progress()
+
+	func _show_hangar() -> void:
+		var p = g.progress
+		if show.view == null or show.skin != g._current_skin():
+			show.setup(g._current_skin())
+		if pick.is_empty():
+			_open_hangar()
+		hang_purse.text = kit.tr("%d XP") % p.xp()
+		fit(hang_purse, 32, 290.0)
+		for i in PLACES.size():
+			place_btns[i].add_theme_color_override("font_color", AMBER if i == slot else Color(BONE, 0.85))
+		hang_cancel.visible = confirm != ""
+		var d: Dictionary = _fits(slot)[pick[slot]]
+		var kind := _kind(slot)
+		# the mech with this on it
+		var build: Dictionary = p.data.build.duplicate()
+		var arms := [str(p.data.arm_r), str(p.data.arm_l)]
+		var col: Dictionary = Data.paint(str(p.data.paint))
+		var edge := Color(Data.paint(str(p.data.trim)).col) if str(p.data.trim) != "" else Color(col.trim)
+		var fly := str(p.data.drone)
+		match str(PLACES[slot][0]):
+			"arm_r":
+				arms[0] = d.id
+			"arm_l":
+				arms[1] = d.id
+			"drone":
+				fly = d.id
+			"paint":
+				col = d
+				if str(p.data.trim) == "":
+					edge = Color(d.trim)
+			"trim":
+				edge = Color(d.col)
+			_:
+				build[PLACES[slot][0]] = d.id
+		show.show_suit(build, arms, Color(col.col), edge, fly)
+		name_lbl.hangar.text = kit.tr(d.name)
+		var shut: bool = d.has("feat") and not g.Progress.feat_done(p.data, d.feat) or d.has("won") and not p.has(kind, d.id)
+		sub_lbl.hangar.text = kit.tr(d.what) if d.has("what") else ""
+		if shut:
+			sub_lbl.hangar.text = "🔒 " + (_feat_line(d.feat) if d.has("feat") else kit.tr("Win mission %d: %s") % [int(d.won) + 1, kit.tr(Data.MISSIONS[int(d.won)].name)])
+		# numbers: of the arm, or of the whole mech
+		var now_build: Dictionary = p.data.build
+		var now_arms := [str(p.data.arm_r), str(p.data.arm_l)]
+		var load_ := float(Data.frame(build.legs).load)
+		var kg := Data.weight(build, arms)
+		var heavy := [kit.tr("Weight"), kg / load_, 0, AMBER if kg <= load_ else RED, Data.weight(now_build, now_arms) / float(Data.frame(now_build.legs).load)]
+		match kind:
+			"w":
+				var now := Data.weapon(now_arms[0 if PLACES[slot][0] == "arm_r" else 1])
+				hang_marks.put([_mark(kit.tr("Damage"), _dps(d), _dps(now), 130.0), _mark(kit.tr("Reach"), d.reach, now.reach, 260.0), _mark(kit.tr("Heat"), _hps(d), _hps(now), 30.0, RED), [kit.tr("Ammo"), str(int(d.ammo))], heavy])
+			"f":
+				var a := _sum(build)
+				var b := _sum(now_build)
+				hang_marks.put([_mark(kit.tr("Armor"), 100.0 + a.armor, 100.0 + b.armor, 200.0), _mark(kit.tr("Speed"), Data.pace(build, arms), Data.pace(now_build, now_arms), 1.35), _mark(kit.tr("Jets"), 100.0 + a.jet, 100.0 + b.jet, 170.0), heavy])
+			"d":
+				hang_marks.put([[kit.tr("Ready again"), kit.tr("%d s") % int(d.wait)]])
+			_:
+				hang_marks.put([])
+		_go_button(starts.hangar, kind, d, shut, p.has(kind, d.id), _worn(slot) == d.id)
+
+	func _sum(build: Dictionary) -> Dictionary:
+		var out := {"armor": 0.0, "jet": 0.0}
+		for k in build:
+			for q in out:
+				out[q] += float(Data.frame(str(build[k])).get(q, 0.0))
+		return out
+
+	## The green button: BUY n, CONFIRM n, FIT, FITTED, how far a feat is.
+	func _go_button(go: Button, kind: String, d: Dictionary, shut: bool, mine: bool, on: bool) -> void:
+		var c: int = g.progress.cost(kind, d.id)
+		if shut:
+			go.text = _feat_far(d.feat) if d.has("feat") else kit.tr("LOCKED")
+			go.disabled = true
+		elif mine:
+			go.text = (kit.tr("Fitted") if on else kit.tr("Fit it")).to_upper()
+			go.disabled = on
+		elif c == 0:
+			go.text = kit.tr("Full").to_upper()
+			go.disabled = true
+		elif g.progress.xp() < c:
+			go.text = kit.tr("%d XP short") % (c - g.progress.xp())
+			go.disabled = true
+		else:
+			go.text = kit.tr("CONFIRM  %d" if confirm != "" else "BUY  %d") % c
+			go.disabled = false
+
+	# ---------- the Upgrades ----------
 
 	func _list() -> Array:
-		match tab:
-			0:
-				return Data.WEAPONS.filter(func(w): return w.side == "r")
-			1:
-				return Data.WEAPONS.filter(func(w): return w.side == "l")
-			2:
-				return Data.UPGRADES
-			3:
-				return Data.MODULES
-			5:
-				return Data.FEATS
-		return Data.PAINTS
+		return [Data.UPGRADES, Data.MODULES, Data.CHIPS, Data.FEATS][tab]
 
 	func _pick_tab(i: int) -> void:
 		tab = i
@@ -581,7 +814,13 @@ class Menu extends Base:
 		var p = g.progress
 		var kind: String = KINDS[tab]
 		var id: String = _list()[at[tab]].id
-		if kind == "f":
+		if kind == "x":
+			return
+		if kind == "c":
+			if p.toggle_chip(id):
+				g.SoundLib.play(g, "rpg/metal_latch", -4.0)
+				g.save_progress()
+			_refresh()
 			return
 		if p.has(kind, id):
 			p.wear(kind, id)
@@ -607,8 +846,8 @@ class Menu extends Base:
 		if id == "":
 			id = "landing"
 		show.wide = size.x > size.y * 1.1
-		show.visible = id == "shop"
-		back.visible = id != "shop"
+		show.visible = id in ["shop", "hangar"]
+		back.visible = not show.visible
 		back.g = g
 		lettering.g = g
 		lettering.visible = id == "landing" and back.owner_pic == null      # the owner's picture carries its own name
@@ -625,6 +864,8 @@ class Menu extends Base:
 				back.show_zone(net_place)
 			"shop":
 				_show_shop()
+			"hangar":
+				_show_hangar()
 			_:
 				back.show_zone(-1)
 		get_node("Shade").queue_redraw()
@@ -705,7 +946,17 @@ class Menu extends Base:
 		var f: Dictionary = Data.feat(id)
 		return "%d / %d" % [mini(g.Progress.feat_count(g.progress.data, id), int(f.goal)), int(f.goal)]
 
-	func _show_feat(d: Dictionary, worn: Dictionary) -> void:
+	## Your mech as it is, or with what a feat brings.
+	func _show_mine(gives: PackedStringArray = PackedStringArray(["", ""])) -> void:
+		var d: Dictionary = g.progress.data
+		var col := Data.paint(gives[1] if gives[0] == "p" else str(d.paint))
+		var edge := Color(Data.paint(str(d.trim)).col) if str(d.trim) != "" else Color(col.trim)
+		var arms := [str(d.arm_r), str(d.arm_l)]
+		if gives[0] == "w":
+			arms[0 if Data.weapon(gives[1]).side == "r" else 1] = gives[1]
+		show.show_suit(d.build, arms, Color(col.col), edge, str(d.drone))
+
+	func _show_feat(d: Dictionary) -> void:
 		var gives: PackedStringArray = str(d.gives).split(":")
 		var what := ""
 		for l in [Data.WEAPONS, Data.UPGRADES, Data.MODULES, Data.PAINTS]:
@@ -714,15 +965,35 @@ class Menu extends Base:
 					what = kit.tr(x.name)
 		if gives[0] == "u":
 			what += " +1"
-		if gives[0] == "w":
-			show.show_arm(gives[1], worn)
-		else:
-			show.show_suit(Data.paint(gives[1]) if gives[0] == "p" else worn)
+		_show_mine(gives)
 		sub_lbl.shop.text = kit.tr(d.what)
 		marks.put([[kit.tr("Brings"), what], _mark(kit.tr("Progress"), g.Progress.feat_count(g.progress.data, d.id), 0.0, float(d.goal)).slice(0, 4)])
 		var done: bool = g.Progress.feat_done(g.progress.data, d.id)
 		starts.shop.text = kit.tr("DONE") if done else _feat_far(d.id)
 		starts.shop.disabled = true
+
+	## A chip: found in the yellow crates of the missions, the same one again makes it stronger.
+	func _show_chip(d: Dictionary) -> void:
+		var p = g.progress
+		var n: int = p.mark(d.id)
+		var on: bool = d.id in p.data.chips
+		var left := []
+		for i in Data.MISSIONS.size():
+			if Data.chip_of(i).id == d.id and not p.has_crate(i):
+				left.append(i + 1)
+		sub_lbl.shop.text = kit.tr(d.what) + ("\n" + kit.tr("Next crate: mission %d") % left[0] if not left.is_empty() else "")
+		marks.put([[kit.tr("Mark"), n, 5, YELLOW], [kit.tr("Chips fitted"), p.data.chips.size(), Data.CHIP_SLOTS, AMBER]])
+		var go: Button = starts.shop
+		if n == 0:
+			go.text = kit.tr("NOT FOUND YET")
+			go.disabled = true
+		elif on:
+			go.text = kit.tr("TAKE OUT")
+			go.disabled = false
+		else:
+			var room: bool = p.data.chips.size() < Data.CHIP_SLOTS
+			go.text = kit.tr("Fit it").to_upper() if room else kit.tr("ALL PLACES TAKEN")
+			go.disabled = not room
 
 	func _show_shop() -> void:
 		var p = g.progress
@@ -736,53 +1007,19 @@ class Menu extends Base:
 		var d: Dictionary = _list()[at[tab]]
 		var kind: String = KINDS[tab]
 		name_lbl.shop.text = kit.tr(d.name)
-		if tab == 5:
-			_show_feat(d, Data.paint(str(p.data.paint)))
+		if tab == 3:
+			_show_feat(d)
+			return
+		_show_mine()
+		if tab == 2:
+			_show_chip(d)
 			return
 		var shut: bool = d.has("feat") and not g.Progress.feat_done(p.data, d.feat)       # only its feat brings it
 		if kind == "u":
 			shut = shut and p.step_of(d.id) >= Data.STEP_PRICES.size()
 		sub_lbl.shop.text = ("🔒 " + _feat_line(d.feat)) if shut else (kit.tr(d.what) if d.has("what") else "")
-		var c: int = p.cost(kind, d.id)
-		var mine := false
-		var on := false
-		var worn: Dictionary = Data.paint(str(p.data.paint))
-		match tab:
-			0, 1:
-				var now := Data.weapon(str(p.data["arm_r" if tab == 0 else "arm_l"]))
-				show.show_arm(d.id, worn)
-				mine = p.has_weapon(d.id)
-				on = now.id == d.id
-				marks.put([_mark(kit.tr("Damage"), _dps(d), _dps(now), 130.0), _mark(kit.tr("Reach"), d.reach, now.reach, 260.0), _mark(kit.tr("Heat"), _hps(d), _hps(now), 30.0, RED)])
-			2:
-				show.show_suit(worn)
-				marks.put([[kit.tr("Level"), p.steps(d.id), 6, AMBER]])
-			3:
-				show.show_suit(worn)
-				mine = p.has_module(d.id)
-				on = str(p.data.mod) == d.id
-				marks.put([])
-			4:
-				show.show_suit(d)
-				mine = p.has_paint(d.id)
-				on = worn.id == d.id
-				marks.put([])
-		var go: Button = starts.shop
-		if shut:
-			go.text = _feat_far(d.feat)
-			go.disabled = true
-		elif mine:
-			go.text = (kit.tr("In use") if on else kit.tr("Select")).to_upper()
-			go.disabled = on
-		elif c == 0:
-			go.text = kit.tr("Full").to_upper()
-			go.disabled = true
-		elif p.xp() < c:
-			go.text = kit.tr("%d XP short") % (c - p.xp())
-			go.disabled = true
-		else:
-			go.text = kit.tr("CONFIRM  %d" if confirm != "" else "BUY  %d") % c
-			go.disabled = false
+		marks.put([[kit.tr("Level"), p.steps(d.id), 6, AMBER]] if tab == 0 else [])
+		_go_button(starts.shop, kind, d, shut, tab == 1 and p.has_module(d.id), tab == 1 and str(p.data.mod) == d.id)
 
 	static func _dps(w: Dictionary) -> float:
 		return w.dmg if w.gap == 0.0 else w.dmg * w.n / w.gap
@@ -801,6 +1038,17 @@ class Menu extends Base:
 		play_sub.text = str(kit.cfg["resume_text" if resume else "play_sub"].call())
 		shop_btn.queue_redraw()
 		_refresh()
+
+	## The same dot on UPGRADES, when a step or a module is within reach.
+	func _draw_more() -> void:
+		if g == null or g.progress == null:
+			return
+		var p = g.progress
+		var can := false
+		for u in Data.UPGRADES:
+			can = can or p.cost("u", u.id) > 0 and p.xp() >= p.cost("u", u.id)
+		if can:
+			more_btn.draw_circle(Vector2(more_btn.size.x - 8.0, 20.0), 6.5, AMBER)
 
 	## A dot at the corner of the word SHOP: something there is within your XP.
 	func _draw_dot() -> void:
@@ -821,22 +1069,17 @@ class Menu extends Base:
 			mission = g.progress.next_mission()
 		elif id == "survival":
 			place = g.progress.open_zones() - 1
+		elif id == "hangar":
+			_open_hangar()
+			_pick_place(slot)
 		elif id == "shop":
-			for k in 2:                                   # opens on what you carry
-				tab = k
-				for i in _list().size():
-					if _list()[i].id == str(g.progress.data["arm_r" if k == 0 else "arm_l"]):
-						at[k] = i
-			tab = 0
-			for i in Data.PAINTS.size():
-				if Data.PAINTS[i].id == str(g.progress.data.paint):
-					at[4] = i
+			show.want = 0.45
 			for i in Data.MODULES.size():
 				if Data.MODULES[i].id == str(g.progress.data.mod):
-					at[3] = i
+					at[1] = i
 			for i in range(Data.FEATS.size() - 1, -1, -1):      # the first feat still to do
 				if not g.Progress.feat_done(g.progress.data, Data.FEATS[i].id):
-					at[5] = i
+					at[3] = i
 		_refresh()
 
 	func reskin() -> void:
@@ -849,6 +1092,7 @@ class Menu extends Base:
 		var lw := minf(s.x * 0.42, 580.0) if wide else minf(s.x - 60.0, 620.0)
 		var lx := s.x * 0.965 - lw if wide else (s.x - lw) / 2.0
 		var row := s.y - 100.0 if wide else s.y - 236.0
+		var tap := maxf(70.0, s.y * 0.1367) if wide else 72.0      # 48 dp high on a phone held sideways, whatever the text size
 		play_btn.custom_minimum_size.y = 100.0
 		play_btn.size = Vector2(lw, 100)
 		play_btn.position = Vector2(lx, row - 108.0)
@@ -859,7 +1103,7 @@ class Menu extends Base:
 		var k := minf(1.0, (rw - (iw if wide else 0.0)) / (wa + wb))
 		var right := lx + lw - (iw if wide else (lw - (wa + wb) * k) * 0.5)
 		for b in [[online_btn, wa * k, right - (wa + wb) * k], [shop_btn, wb * k, right - wb * k]]:
-			b[0].size = Vector2(b[1], 88)
+			b[0].size = Vector2(b[1], maxf(88.0, tap))
 			b[0].position = Vector2(b[2], row)
 			b[0].add_theme_font_size_override("font_size", int(38.0 * k))
 		icons.size = Vector2(iw, 88)
@@ -869,7 +1113,7 @@ class Menu extends Base:
 			var kw: Control = screens[id].get_node_or_null("Keyword")
 			if kw != null and id != "landing":
 				kw.position.x = 128.0
-				kw.size.x = s.x - 128.0 - (250.0 if id == "campaign" else (x * -1.0 + s.x if id == "shop" and wide else 128.0))
+				kw.size.x = s.x - 128.0 - (250.0 if id == "campaign" else (x * -1.0 + s.x if id in ["shop", "hangar"] and wide else 128.0))
 				fit(kw, 64, kw.size.x - (190.0 if wide else 0.0))      # the cogs stand on its left, clear of the back arrow
 				if th != null:
 					th.size = Vector2(72, 72)
@@ -882,36 +1126,41 @@ class Menu extends Base:
 		for id in starts:
 			var st: Control = starts[id]
 			st.size = Vector2(cw, gh)
-			st.position = Vector2(x, bottom - gh - (68.0 if id == "online" else 0.0))      # the word JOIN stands under HOST
+			st.position = Vector2(x, bottom - gh - (tap - 6.0 if id == "online" else 0.0))      # the word JOIN stands under HOST
 			var top := s.y * 0.30 if wide else bottom - gh - 260.0
-			if id == "shop":
-				top = (s.y * (0.335 if low else 0.36) if wide else bottom - gh - 280.0)
+			if id in ["shop", "hangar"]:
+				top = (s.y * (0.24 if low else 0.27) if wide else bottom - gh - 280.0)
 			if id == "online" and (low or not wide):      # one row more than the others
 				top = 120.0 if wide else top - 84.0
 			name_lbl[id].position = Vector2(x, top)
 			name_lbl[id].size = Vector2(cw, 60)
 			sub_lbl[id].position = Vector2(x, top + 62.0)
 			sub_lbl[id].size = Vector2(cw, 100)
-			sub_lbl[id].set_meta("high", 50.0 if id == "shop" else (st.position.y - 78.0 - top - 62.0))
+			sub_lbl[id].set_meta("high", 62.0 if id in ["shop", "hangar"] else (st.position.y - tap - 12.0 - top - 62.0))
 			for i in 2:
 				var a: Control = steps[id][i]
 				a.size = Vector2(110, 110)
 				a.position = Vector2(s.x * 0.02 if i == 0 else (x - 122.0 if wide else s.x - 122.0), s.y * 0.44 if wide else s.y * 0.30)
+				if id in ["shop", "hangar"] and wide:   # on both sides of the name
+					a.size = Vector2(tap, tap)
+					a.position = Vector2(x - 16.0 if i == 0 else x + cw + 16.0 - tap, top + 30.0 - tap * 0.5)
+					name_lbl[id].position.x = x + tap - 14.0
+					name_lbl[id].size.x = cw - (tap - 14.0) * 2.0
 				if id == "campaign":                    # below the path, so they never lie on a node
 					a.position.y = s.y - 126.0 if wide else s.y * 0.47
 		for id in levels:
 			for i in 3:
 				var b: Button = levels[id][i]
-				b.size = Vector2(cw / 3.0, 66)
-				b.position = Vector2(x + cw / 3.0 * i, starts[id].position.y - 74.0)
+				b.size = Vector2(cw / 3.0, tap)
+				b.position = Vector2(x + cw / 3.0 * i, starts[id].position.y - tap - 6.0)
 				fit(b, 30, cw / 3.0 - 16.0)
-		_row(even_btns, x, starts.online.position.y - 74.0, cw, 66, 31)
-		join_btn.size = Vector2(cw, 66)
-		join_btn.position = Vector2(x, starts.online.position.y + gh + 6.0)
+		_row(even_btns, x, starts.online.position.y - tap - 6.0, cw, tap, 31)
+		join_btn.size = Vector2(cw, tap)
+		join_btn.position = Vector2(x, starts.online.position.y + gh + 2.0)
 		fit(join_btn, 34, cw - 20.0)
 		var arrow: Control = steps.campaign[0]
 		var gap_w: float = steps.campaign[1].position.x - arrow.position.x - 110.0
-		_row([story_btn, survival_btn], arrow.position.x + 110.0, arrow.position.y + 17.0, gap_w, 76, 34)
+		_row([story_btn, survival_btn, hang_btn], arrow.position.x + 110.0, arrow.position.y + 55.0 - tap * 0.5, gap_w, tap, 34)
 		path.position = Vector2(s.x * 0.01, s.y * 0.17) if wide else Vector2(8.0, s.y * 0.13)
 		path.size = Vector2(x - s.x * 0.03, s.y * 0.68) if wide else Vector2(s.x - 16.0, s.y * 0.34)
 		stars_lbl.size = Vector2(290, 44)
@@ -919,13 +1168,32 @@ class Menu extends Base:
 		purse.size = Vector2(290, 44)                 # your XP: low on the left, away from the six words
 		purse.position = Vector2(36.0, s.y - 72.0) if wide else Vector2((s.x - 290.0) / 2.0, name_lbl.shop.position.y - 62.0)
 		purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER
-		for i in 2:                                   # two rows of three words
-			_row(tab_btns.slice(i * 3, i * 3 + 3), x, (name_lbl.shop.position.y - 134.0 if wide else 124.0) + 62.0 * i, cw, 60, 27)
-		marks.position = Vector2(x, sub_lbl.shop.position.y + (44.0 if low else 58.0))
-		marks.size = Vector2(cw, maxf(30.0, starts.shop.position.y - marks.position.y - 14.0))
-		cancel_btn.size = Vector2(150, 72)
-		cancel_btn.position = Vector2(x + cw - 150.0, starts.shop.position.y - 70.0) if not wide else Vector2(x - 170.0, starts.shop.position.y + 14.0)
-		fit(cancel_btn, 30, 140.0)
+		_row(tab_btns, x, name_lbl.shop.position.y + 28.0 - tap * 1.5 if wide else 124.0, cw, tap, 29)
+		for q in [[marks, sub_lbl.shop, starts.shop, cancel_btn], [hang_marks, sub_lbl.hangar, starts.hangar, hang_cancel]]:
+			q[0].position = Vector2(x, q[1].position.y + (62.0 if low else 74.0))
+			q[0].size = Vector2(cw, maxf(30.0, q[2].position.y - q[0].position.y - 14.0))
+			q[3].size = Vector2(150, 72)
+			q[3].position = Vector2(x + cw - 150.0, q[2].position.y - 70.0) if not wide else Vector2(x - 170.0, q[2].position.y + 14.0)
+			fit(q[3], 30, 140.0)
+		hang_purse.size = purse.size
+		hang_purse.position = Vector2(s.x - 290.0 - 36.0, 56.0) if wide else purse.position
+		more_btn.size = Vector2(230, tap)
+		more_btn.position = Vector2(30.0, s.y - tap - 10.0) if wide else Vector2((s.x - 230.0) * 0.5, 120.0)
+		fit(more_btn, 34, 220.0)
+		var pw := s.x * 0.125 if wide else s.x * 0.24        # the words round the mech
+		var back: Control = screens.hangar.get_node_or_null("Corner")
+		var from := maxf(s.y * 0.32, (back.position.y + back.size.y if back != null else 0.0) + tap * 0.5 + 1.0)      # the left words start under the back arrow
+		var till := minf(maxf(s.y * 0.74, from + tap * 3.0 + 3.0), more_btn.position.y - tap * 0.5 - 1.0)                                           # and end above Upgrades
+		var nth := 0
+		for i in PLACES.size():
+			var b: Button = place_btns[i]
+			b.size = Vector2(pw, tap)
+			b.clip_text = true
+			fit(b, 28, pw - 6.0)
+			b.position = Vector2((s.x * 0.016 if PLACES[i][2] == 0 else (x - 14.0 - pw if wide else s.x * 0.984 - pw)), s.y * float(PLACES[i][3]) * (1.0 if wide else 0.62) - tap * 0.5)
+			if wide and PLACES[i][2] == 0:
+				b.position.y = lerpf(from, till, nth / 3.0) - tap * 0.5
+				nth += 1
 		if g != null:
 			_refresh()
 

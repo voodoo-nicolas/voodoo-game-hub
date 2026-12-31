@@ -25,12 +25,21 @@ const ZONES := [
 const NEON := {"sky": ["06030c", "14082a", "4a0f5a"], "sun": ["b48cff", 0.55, 40.0, -2.2], "amb": ["3a2c5c", "2a0f34"], "fog": ["200a34", 0.0075], "cloud": 0.6,
 	"dirt": ["120e1c", "251c36"], "road": "0c0a14", "glow": "39ff88", "wet": ["39ff88", 1.2], "bits": ["39ff88", 1.3, -0.3, 0.05]}
 
-static func of(zone: int, skin: String) -> Dictionary:
+## Without night vision there is only this: a moon behind clouds.
+const NIGHT := {"sky": ["04060c", "080c16", "0e1422"], "sun": ["8ea6e0", 0.10, 38.0, -2.2], "amb": ["262d3c", "14161e"], "fog": ["080b12", 0.0085], "cloud": 0.75}
+
+static func of(zone: int, skin: String, night: bool = false) -> Dictionary:
 	var l: Dictionary = ZONES[zone].duplicate(true)
 	if skin == "voodoo":
 		for k in NEON:
 			l[k] = NEON[k]
 		l.wall = l.wall.map(func(c): return Color(c).lerp(Color("1a1428"), 0.72).to_html(false))
+	l["night"] = night
+	if night:
+		for k in NIGHT:
+			l[k] = NIGHT[k]
+		l.wet = [l.wet[0], float(l.wet[1]) * 0.22]
+		l.bits = [l.bits[0], float(l.bits[1]) * 0.25, l.bits[2], l.bits[3]]
 	l.neon = skin == "voodoo"
 	return l
 
@@ -91,6 +100,7 @@ const HULL := """
 uniform float hurt = 0.0;             // flashes white-hot when hit
 uniform float burnt = 0.0;
 uniform float power = 1.0;            // how strongly its lights burn
+uniform float ghost = 0.0;            // 1 = nearly not there
 uniform float near_cam = 0.0;         // 1 = the arms in front of the camera: no haze
 varying vec3 at;
 varying vec3 own;
@@ -121,7 +131,7 @@ void fragment() {
 	float worn = COLOR.a;
 	if (kind < 0.5) {
 		vec4 tiny = texture(noise_tex, q * 4.3 + 0.4);
-		float chip = smoothstep(0.745, 0.765, fine.g * 0.46 + big.r * 0.44 + tiny.g * 0.26 + worn * 0.12);
+		float chip = smoothstep(0.800, 0.822, fine.g * 0.46 + big.r * 0.44 + tiny.g * 0.26 + worn * 0.12);
 		float rust = smoothstep(0.50, 0.80, big.b * 0.75 + fine.r * 0.35);
 		float pale = 0.22 + 0.78 * smoothstep(0.05, 0.12, dot(col, vec3(0.3333)));   // black paint stays black: less rust, no shine
 		col *= 0.80 + 0.40 * big.g;
@@ -146,6 +156,17 @@ void fragment() {
 	} else if (kind < 2.5) {
 		glow = col * col * (2.1 * power + 0.1);
 		col *= 0.25;
+	} else {                                             // warning stripes: the colour and black
+		float st = step(0.5, fract((q.x + q.y) * 3.1));
+		float off = smoothstep(0.60, 0.68, fine.g * 0.6 + big.r * 0.45);
+		col = mix(mix(vec3(0.03), col, st), vec3(0.20, 0.17, 0.15), off * 0.8);
+		rough = 0.7;
+		metal = 0.2;
+	}
+	if (ghost > 0.01) {                                  // seen through: only its edges and a shimmer are left
+		float web = fract(sin(dot(floor(FRAGCOORD.xy * 0.5), vec2(12.99, 78.23))) * 43758.5);
+		float edge = pow(1.0 - abs(dot(n, normalize(CAMERA_POSITION_WORLD - at))), 2.5);
+		if (web < ghost * (0.93 - 0.5 * edge)) discard;
 	}
 	col = mix(col, vec3(0.016, 0.014, 0.013) * (0.5 + fine.r), burnt * (0.72 + 0.28 * big.r));
 	glow *= 1.0 - burnt;
@@ -384,6 +405,78 @@ void fragment() {
 	glow += pool_col * neon * (smoothstep(0.06, 0.0, net.x) + smoothstep(0.06, 0.0, net.y)) * 0.22 * exp(-d * 0.03);
 """
 
+## The canal: dark water that mirrors the haze, or slag that glows.
+const WATER := """
+uniform vec3 deep : source_color = vec3(0.05, 0.09, 0.09);
+uniform float hot = 0.0;
+varying vec3 at;
+void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec4 a = texture(noise_tex, at.xz * vec2(0.035, 0.09) + vec2(TIME * 0.012, TIME * 0.004));
+	vec4 b = texture(noise_tex, at.xz * vec2(0.11, 0.19) - vec2(TIME * 0.02, 0.0));
+	vec2 rip = (a.rg + b.gb - 1.0) * 0.22;
+	vec3 n = normalize(vec3(rip.x, 1.0, rip.y));
+	vec3 v = normalize(at - CAMERA_POSITION_WORLD);
+	float mirror = pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 3.0);
+	vec3 col = mix(deep * (0.6 + 0.8 * a.r), haze_col(reflect(v, n)) * 0.75, clamp(mirror * 0.95 + 0.05, 0.0, 0.9));
+	float foam = smoothstep(0.66, 0.72, b.g * 0.6 + a.g * 0.45);
+	col = mix(col, amb_up * 1.3, foam * 0.25 * (1.0 - hot));
+	float crust = smoothstep(0.42, 0.62, a.r * 0.65 + b.r * 0.40);
+	vec3 glow = mix(vec3(0.0), mix(vec3(2.2, 0.55, 0.06), vec3(0.16, 0.02, 0.0), crust), hot);
+	col = mix(col, vec3(0.03), hot);
+	float rough = 0.12;
+	float metal = 0.6 * (1.0 - hot);
+	float shade = 1.0;
+	float occ = 1.0;
+"""
+
+## The bubble of an Umbrella.
+const DOME := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+uniform vec3 col : source_color = vec3(0.3, 0.8, 1.0);
+uniform float full = 1.0;
+uniform float hit = 0.0;
+varying vec3 at;
+varying vec3 wn;
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+void fragment() {
+	float e = 1.0 - abs(dot(normalize(wn), normalize(CAMERA_POSITION_WORLD - at)));
+	vec2 h = vec2(UV.x * 40.0, UV.y * 20.0);
+	h.x += 0.5 * step(0.5, fract(h.y * 0.5));
+	vec2 f = abs(fract(h) - 0.5);
+	float web = smoothstep(0.42, 0.49, max(f.x, f.y));
+	ALBEDO = col * (pow(e, 2.5) * 0.9 + web * (0.10 + 0.6 * hit) + 0.03 + hit * 0.25) * (0.35 + 0.65 * full);
+}
+"""
+
+## The light under a street lamp: a cone in the air (UV2.x 0) and a pool on the ground (1).
+const GLOW := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+uniform vec3 lamp : source_color = vec3(1.0, 0.8, 0.5);
+uniform float strong = 1.0;
+varying float far;
+void vertex() {
+	far = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+}
+void fragment() {
+	float a;
+	if (UV2.x > 0.5) {
+		float r = length(UV * 2.0 - 1.0);
+		a = pow(max(1.0 - r, 0.0), 1.6) * 0.55;
+	} else {
+		float rim = abs(dot(normalize(NORMAL), normalize(VIEW)));
+		a = pow(1.0 - UV.y, 1.5) * rim * rim * 0.34;
+	}
+	a *= smoothstep(1.0, 6.0, far) * exp(-far * 0.011) * strong;
+	ALBEDO = lamp * a;
+}
+"""
+
 const SKY := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
@@ -512,7 +605,7 @@ static func shader(code: String) -> Shader:
 		_codes[code] = s
 	return _codes[code]
 
-## body: HULL, CITY or GROUND. real: the sun is a real light with shadows.
+## body: HULL, CITY, GROUND or WATER. real: the sun is a real light with shadows.
 static func surface(body: String, l: Dictionary, real: bool, more: Dictionary = {}) -> ShaderMaterial:
 	var head := "shader_type spatial;\nrender_mode %s;\n" % ("diffuse_lambert, specular_schlick_ggx, fog_disabled, ambient_light_disabled" if real else "unshaded, fog_disabled, shadows_disabled")
 	if body == HULL:
