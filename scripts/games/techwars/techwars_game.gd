@@ -1419,11 +1419,11 @@ class SongPanel extends VBoxContainer:
 		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		head.add_theme_font_size_override("font_size", 22)
 		head.add_theme_color_override("font_color", Color("ff9ac6"))
-		add_child(head)
 		row = HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_theme_constant_override("separation", 10)
 		add_child(row)
+		row.add_child(head)                            # one line: the song, then what to do with it
 		for w in ["Next song", "Less", "Never", "More"]:
 			var b := Button.new()
 			b.text = tr(w)
@@ -1445,15 +1445,13 @@ class SongPanel extends VBoxContainer:
 		if not is_visible_in_tree():
 			return
 		game.songs.tick(_dt)
-		var short := get_viewport_rect().size.y < 560.0
-		if short and head.get_parent() == self:        # a low screen: everything on one line
-			head.reparent(row)
-			row.move_child(head, 0)
+		var high := get_viewport_rect().size.y
+		var tap := maxf(70.0, high * 0.1367) if get_viewport_rect().size.x > high else 72.0
+		for b in btns:
+			b.custom_minimum_size.y = tap
 		var big = game.home.get("_pause_resume")       # room for this panel: the kit's RESUME is a little lower
-		if big is Button and big.custom_minimum_size.y > 120.0:
-			big.custom_minimum_size.y = 112.0
-		if short and big is Button and big.custom_minimum_size.y > 80.0:
-			big.custom_minimum_size.y = 76.0
+		if big is Button:
+			big.custom_minimum_size.y = tap
 		var v: int = game.songs.level()
 		var now := "%s|%d" % [game.songs.title, v]
 		if now == shown:

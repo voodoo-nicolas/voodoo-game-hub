@@ -26,8 +26,8 @@ const KINDS := ["u", "m", "c", "x"]
 ## The places of the mech: [id, word, left or right of it, how high its word stands (share of the screen), where the line
 ## goes on the mech (metres, before it turns)].
 const PLACES := [
-	["head", "Helmet", 0, 0.24, Vector3(0, 3.75, -0.2)], ["arm_r", "Right arm", 0, 0.40, Vector3(1.55, 2.5, -0.5)], ["torso", "Torso", 0, 0.56, Vector3(0.3, 3.0, -0.6)], ["legs", "Legs", 0, 0.72, Vector3(0.6, 1.0, 0)],
-	["back", "Rear", 1, 0.24, Vector3(-0.3, 3.2, 0.9)], ["arm_l", "Left arm", 1, 0.40, Vector3(-1.55, 2.5, -0.5)], ["drone", "Drone", 1, 0.56, Vector3(-2.1, 4.3, 0.2)], ["paint", "Paint", 1, 0.70, Vector3(-0.7, 1.4, 0)], ["trim", "Trim", 1, 0.84, Vector3(-0.6, 0.4, 0)]]
+	["head", "Helmet", 0, 0.32, Vector3(0, 3.75, -0.2)], ["arm_r", "Right arm", 0, 0.46, Vector3(1.55, 2.5, -0.5)], ["torso", "Torso", 0, 0.60, Vector3(0.3, 3.0, -0.6)], ["legs", "Legs", 0, 0.74, Vector3(0.6, 1.0, 0)],
+	["back", "Rear", 1, 0.26, Vector3(-0.3, 3.2, 0.9)], ["arm_l", "Left arm", 1, 0.40, Vector3(-1.55, 2.5, -0.5)], ["drone", "Drone", 1, 0.54, Vector3(-2.1, 4.3, 0.2)], ["paint", "Paint", 1, 0.68, Vector3(-0.7, 1.4, 0)], ["trim", "Trim", 1, 0.82, Vector3(-0.6, 0.4, 0)]]
 const PAGE := 5                  # missions on one page of the way
 
 static func build(kit, home: Control) -> Control:
@@ -469,15 +469,19 @@ class Menu extends Base:
 		var han := _stepper("hangar", kit.tr("Hangar").to_upper(), _step_part, "BUY", _part_action)
 		lines = Lines.new()
 		lines.menu = self
-		han.add_child(lines)
-		han.move_child(lines, 0)
+		var round_ := Control.new()                      # the words round the mech come in together, not one by one
+		round_.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		han.add_child(round_)
+		han.move_child(round_, 0)
+		round_.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		round_.add_child(lines)
 		lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		for i in PLACES.size():
 			var b := _word(kit.tr(PLACES[i][1]), _pick_place.bind(i), "choice")
 			b.alignment = HORIZONTAL_ALIGNMENT_RIGHT if PLACES[i][2] == 0 else HORIZONTAL_ALIGNMENT_LEFT
 			b.add_theme_constant_override("outline_size", 8)
 			b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-			han.add_child(b)
+			round_.add_child(b)
 			place_btns.append(b)
 		hang_marks = Marks.new()
 		han.add_child(hang_marks)
@@ -1088,6 +1092,7 @@ class Menu extends Base:
 		var lw := minf(s.x * 0.42, 580.0) if wide else minf(s.x - 60.0, 620.0)
 		var lx := s.x * 0.965 - lw if wide else (s.x - lw) / 2.0
 		var row := s.y - 100.0 if wide else s.y - 236.0
+		var tap := maxf(70.0, s.y * 0.1367) if wide else 72.0      # 48 dp high on a phone held sideways, whatever the text size
 		play_btn.custom_minimum_size.y = 100.0
 		play_btn.size = Vector2(lw, 100)
 		play_btn.position = Vector2(lx, row - 108.0)
@@ -1098,7 +1103,7 @@ class Menu extends Base:
 		var k := minf(1.0, (rw - (iw if wide else 0.0)) / (wa + wb))
 		var right := lx + lw - (iw if wide else (lw - (wa + wb) * k) * 0.5)
 		for b in [[online_btn, wa * k, right - (wa + wb) * k], [shop_btn, wb * k, right - wb * k]]:
-			b[0].size = Vector2(b[1], 88)
+			b[0].size = Vector2(b[1], maxf(88.0, tap))
 			b[0].position = Vector2(b[2], row)
 			b[0].add_theme_font_size_override("font_size", int(38.0 * k))
 		icons.size = Vector2(iw, 88)
@@ -1121,7 +1126,7 @@ class Menu extends Base:
 		for id in starts:
 			var st: Control = starts[id]
 			st.size = Vector2(cw, gh)
-			st.position = Vector2(x, bottom - gh - (68.0 if id == "online" else 0.0))      # the word JOIN stands under HOST
+			st.position = Vector2(x, bottom - gh - (tap - 6.0 if id == "online" else 0.0))      # the word JOIN stands under HOST
 			var top := s.y * 0.30 if wide else bottom - gh - 260.0
 			if id in ["shop", "hangar"]:
 				top = (s.y * (0.24 if low else 0.27) if wide else bottom - gh - 280.0)
@@ -1131,31 +1136,31 @@ class Menu extends Base:
 			name_lbl[id].size = Vector2(cw, 60)
 			sub_lbl[id].position = Vector2(x, top + 62.0)
 			sub_lbl[id].size = Vector2(cw, 100)
-			sub_lbl[id].set_meta("high", 62.0 if id in ["shop", "hangar"] else (st.position.y - 78.0 - top - 62.0))
+			sub_lbl[id].set_meta("high", 62.0 if id in ["shop", "hangar"] else (st.position.y - tap - 12.0 - top - 62.0))
 			for i in 2:
 				var a: Control = steps[id][i]
 				a.size = Vector2(110, 110)
 				a.position = Vector2(s.x * 0.02 if i == 0 else (x - 122.0 if wide else s.x - 122.0), s.y * 0.44 if wide else s.y * 0.30)
 				if id in ["shop", "hangar"] and wide:   # on both sides of the name
-					a.size = Vector2(74, 84)
-					a.position = Vector2(x - 8.0 if i == 0 else x + cw - 66.0, top - 12.0)
-					name_lbl[id].position.x = x + 72.0
-					name_lbl[id].size.x = cw - 144.0
+					a.size = Vector2(tap, tap)
+					a.position = Vector2(x - 16.0 if i == 0 else x + cw + 16.0 - tap, top + 30.0 - tap * 0.5)
+					name_lbl[id].position.x = x + tap - 14.0
+					name_lbl[id].size.x = cw - (tap - 14.0) * 2.0
 				if id == "campaign":                    # below the path, so they never lie on a node
 					a.position.y = s.y - 126.0 if wide else s.y * 0.47
 		for id in levels:
 			for i in 3:
 				var b: Button = levels[id][i]
-				b.size = Vector2(cw / 3.0, 66)
-				b.position = Vector2(x + cw / 3.0 * i, starts[id].position.y - 74.0)
+				b.size = Vector2(cw / 3.0, tap)
+				b.position = Vector2(x + cw / 3.0 * i, starts[id].position.y - tap - 6.0)
 				fit(b, 30, cw / 3.0 - 16.0)
-		_row(even_btns, x, starts.online.position.y - 74.0, cw, 66, 31)
-		join_btn.size = Vector2(cw, 66)
-		join_btn.position = Vector2(x, starts.online.position.y + gh + 6.0)
+		_row(even_btns, x, starts.online.position.y - tap - 6.0, cw, tap, 31)
+		join_btn.size = Vector2(cw, tap)
+		join_btn.position = Vector2(x, starts.online.position.y + gh + 2.0)
 		fit(join_btn, 34, cw - 20.0)
 		var arrow: Control = steps.campaign[0]
 		var gap_w: float = steps.campaign[1].position.x - arrow.position.x - 110.0
-		_row([story_btn, survival_btn, hang_btn], arrow.position.x + 110.0, arrow.position.y + 17.0, gap_w, 76, 34)
+		_row([story_btn, survival_btn, hang_btn], arrow.position.x + 110.0, arrow.position.y + 55.0 - tap * 0.5, gap_w, tap, 34)
 		path.position = Vector2(s.x * 0.01, s.y * 0.17) if wide else Vector2(8.0, s.y * 0.13)
 		path.size = Vector2(x - s.x * 0.03, s.y * 0.68) if wide else Vector2(s.x - 16.0, s.y * 0.34)
 		stars_lbl.size = Vector2(290, 44)
@@ -1163,7 +1168,7 @@ class Menu extends Base:
 		purse.size = Vector2(290, 44)                 # your XP: low on the left, away from the six words
 		purse.position = Vector2(36.0, s.y - 72.0) if wide else Vector2((s.x - 290.0) / 2.0, name_lbl.shop.position.y - 62.0)
 		purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER
-		_row(tab_btns, x, name_lbl.shop.position.y - 82.0 if wide else 124.0, cw, 60, 29)
+		_row(tab_btns, x, name_lbl.shop.position.y + 28.0 - tap * 1.5 if wide else 124.0, cw, tap, 29)
 		for q in [[marks, sub_lbl.shop, starts.shop, cancel_btn], [hang_marks, sub_lbl.hangar, starts.hangar, hang_cancel]]:
 			q[0].position = Vector2(x, q[1].position.y + (62.0 if low else 74.0))
 			q[0].size = Vector2(cw, maxf(30.0, q[2].position.y - q[0].position.y - 14.0))
@@ -1172,16 +1177,16 @@ class Menu extends Base:
 			fit(q[3], 30, 140.0)
 		hang_purse.size = purse.size
 		hang_purse.position = Vector2(s.x - 290.0 - 36.0, 56.0) if wide else purse.position
-		more_btn.size = Vector2(230, 72)
-		more_btn.position = Vector2(30.0, s.y - 88.0) if wide else Vector2((s.x - 230.0) * 0.5, 120.0)
+		more_btn.size = Vector2(230, tap)
+		more_btn.position = Vector2(30.0, s.y - tap - 10.0) if wide else Vector2((s.x - 230.0) * 0.5, 120.0)
 		fit(more_btn, 34, 220.0)
 		var pw := s.x * 0.125 if wide else s.x * 0.24        # the words round the mech
 		for i in PLACES.size():
 			var b: Button = place_btns[i]
-			b.size = Vector2(pw, 64.0)
+			b.size = Vector2(pw, tap)
 			b.clip_text = true
 			fit(b, 28, pw - 6.0)
-			b.position = Vector2((s.x * 0.016 if PLACES[i][2] == 0 else (x - 14.0 - pw if wide else s.x * 0.984 - pw)), s.y * float(PLACES[i][3]) * (1.0 if wide else 0.62) - 32.0)
+			b.position = Vector2((s.x * 0.016 if PLACES[i][2] == 0 else (x - 14.0 - pw if wide else s.x * 0.984 - pw)), s.y * float(PLACES[i][3]) * (1.0 if wide else 0.62) - tap * 0.5)
 		if g != null:
 			_refresh()
 
