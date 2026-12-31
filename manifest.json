@@ -270,7 +270,7 @@
     "flood_it": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/flood_it.pck", "scene": "res://scenes/games/flood_it/flood_it.tscn", "updated": "2026-12-31"},
     "same_game": {"version": 16, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/same_game.pck", "scene": "res://scenes/games/same_game/same_game.tscn", "updated": "2026-12-31"},
     "binary_grid": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/binary_grid.pck", "scene": "res://scenes/games/binary_grid/binary_grid.tscn", "updated": "2026-12-31"},
-    "hex": {"version": 15, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/hex.pck", "scene": "res://scenes/games/hex/hex.tscn", "updated": "2026-12-25"},
+    "hex": {"version": 16, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/hex.pck", "scene": "res://scenes/games/hex/hex.tscn", "updated": "2026-12-31"},
     "truth_or_dare": {"version": 14, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/truth_or_dare.pck", "scene": "res://scenes/games/truth_or_dare/truth_or_dare.tscn", "updated": "2026-12-24"},
     "video_poker": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/video_poker.pck", "scene": "res://scenes/games/video_poker/video_poker.tscn", "updated": "2026-12-25"},
     "air_hockey": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/air_hockey.pck", "scene": "res://scenes/games/air_hockey/air_hockey.tscn", "updated": "2026-12-31"},
