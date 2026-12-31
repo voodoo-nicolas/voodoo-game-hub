@@ -1276,7 +1276,7 @@ const PLAY_LOOKS := ["ticket", "arrow", "ribbon", "slash", "keycap", "plaque", "
 	"chip", "card", "plank", "stone", "pencil", "tiles", "bubble", "neon", "bulbs", "scroll", "hazard", "pixel",
 	"candy", "die", "gem", "wave", "flag", "target", "chalk", "patch", "rope", "paper", "bolt", "planet", "leaf",
 	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton", "piece", "bullet", "coffin", "buzzer", "cell", "gostone", "rack",
-	"fan", "heart", "fish", "hexes", "photo", "marble", "candle", "wheel", "grid", "path", "clue", "pads"]
+	"fan", "heart", "fish", "hexes", "photo", "marble", "candle", "wheel", "grid", "path", "clue", "pads", "synapse"]
 ## Only these nine are ever picked by themselves; the others are chosen for a game (cfg "play_look").
 const PLAY_AUTO := 9
 const PLAY_COLOURS := [Color("ff8a2a"), Color("ff4d5e"), Color("ec4fa8"), Color("9b4dff"), Color("2aa8ff"), Color("17c3c9"), Color("ffc533")]
@@ -1365,7 +1365,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	plate.queue_redraw()
 	var h := maxf(b.size.y, b.custom_minimum_size.y)
 	var left: float = {"medal": h + 8.0, "slash": 44.0, "ticket": 34.0, "ribbon": 40.0, "chevrons": 52.0,
-		"chip": h + 10.0, "piece": h + 10.0, "gostone": h + 10.0, "rack": h * 0.92, "fan": h * 1.25, "fish": h * 0.84, "grid": h * 1.12, "path": h * 1.55, "clue": h * 1.04, "pads": h + 8.0, "hexes": h * 1.25, "photo": h * 1.0, "marble": h + 10.0, "candle": h * 0.62, "wheel": h + 10.0, "heart": h * 1.05, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
+		"chip": h + 10.0, "piece": h + 10.0, "gostone": h + 10.0, "rack": h * 0.92, "fan": h * 1.25, "fish": h * 0.84, "grid": h * 1.12, "path": h * 1.55, "clue": h * 1.04, "pads": h + 8.0, "synapse": h * 1.05, "hexes": h * 1.25, "photo": h * 1.0, "marble": h + 10.0, "candle": h * 0.62, "wheel": h + 10.0, "heart": h * 1.05, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
 		"bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0, "domino": h * 0.72, "book": 46.0, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4,
 		"paper": 50.0, "hud": 34.0, "carton": 58.0, "bullet": h * 0.32, "coffin": h * 0.42, "buzzer": h * 0.4, "cell": h * 1.0}.get(look, 24.0)
 	var right: float = {"arrow": h * 0.4 + 10.0, "ticket": 64.0, "ribbon": 40.0, "chevrons": 52.0, "slash": 30.0,
@@ -1376,7 +1376,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 		sb.content_margin_left = left
 		sb.content_margin_right = right
 		sb.content_margin_top = {"crown": h * 0.2, "film": h * 0.14, "kerb": h * 0.1}.get(look, 4.0)
-		sb.content_margin_bottom = h * 0.26 if look in ["crown", "coffin", "cell", "photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "path", "clue", "pads", "fan", "marble", "candle", "wheel"] and b.get_children().any(func(k): return k is Label and k.visible) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0, "buzzer": h * 0.24}.get(look, 4.0)
+		sb.content_margin_bottom = h * 0.26 if look in ["crown", "coffin", "cell", "photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "path", "clue", "pads", "synapse", "fan", "marble", "candle", "wheel"] and b.get_children().any(func(k): return k is Label and k.visible) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0, "buzzer": h * 0.24}.get(look, 4.0)
 		b.add_theme_stylebox_override(st, sb)
 	if look in ["medal", "chip", "hexes", "pads"] and b.text.begins_with("▶"):   # they carry a triangle of their own
 		b.text = b.text.trim_prefix("▶").strip_edges()
@@ -1401,7 +1401,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	for c in b.get_children():
 		if c is Label:   # the small line under PLAY ("Normal", "Level 12")
 			c.add_theme_color_override("font_color", Color(ink, 0.9))
-			if look in ["photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "path", "clue", "pads", "fan", "marble", "candle", "wheel"] and not c.has_meta("shifted"):   # under the word, inside the shape
+			if look in ["photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "path", "clue", "pads", "synapse", "fan", "marble", "candle", "wheel"] and not c.has_meta("shifted"):   # under the word, inside the shape
 				c.set_meta("shifted", true)
 				c.offset_left += left
 				c.offset_right -= right
@@ -1647,6 +1647,24 @@ class _PlayPlate extends Control:
 				for i in 4:
 					draw_arc(mid, r * 0.64, TAU * i / 4.0 - PI / 2.0 + 0.1, TAU * (i + 1) / 4.0 - PI / 2.0 - 0.1, 14, pad[i], r * 0.44, true)
 				_tri(mid, r * 0.22, Color("fff6e0"))
+			"synapse":  # a lit nerve cell and its threads (IQ Test), the word on a dark strip
+				_round(Rect2(drop, Vector2(w, h)), shade, h * 0.3)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.62), h * 0.3)
+				_frame(Rect2(sink, Vector2(w, h)), c, 3.0, h * 0.3)
+				var cell := Vector2(h * 0.55, h * 0.5) + sink
+				var far := [Vector2(h * 0.14, h * 0.2), Vector2(h * 0.2, h * 0.86), Vector2(h * 0.62, h * 0.1), Vector2(h * 0.98, h * 0.2), Vector2(h * 1.02, h * 0.82), Vector2(h * 0.58, h * 0.92)]
+				for i in far.size():
+					var q: Vector2 = far[i] + sink
+					var bend := cell.lerp(q, 0.55) + (q - cell).orthogonal() * (0.16 if i % 2 else -0.16)
+					draw_polyline(PackedVector2Array([cell, bend, q]), c.lightened(0.25), maxf(2.0, h * 0.04), true)
+					draw_circle(q, h * 0.055, [Color("ffb14a"), Color("4ad6ff")][i % 2])
+				draw_circle(cell, h * 0.24, c)
+				draw_circle(cell, h * 0.17, c.lightened(0.45))
+				draw_circle(cell, h * 0.08, Color.WHITE)
+				for i in 3:   # threads running out of the other end
+					var y0 := h * (0.3 + 0.2 * i)
+					draw_polyline(PackedVector2Array([Vector2(w - h * 0.62, h * 0.5) + sink, Vector2(w - h * 0.4, y0) + sink, Vector2(w - h * 0.18, y0) + sink]), Color(c.lightened(0.25), 0.7), maxf(2.0, h * 0.03), true)
+					draw_circle(Vector2(w - h * 0.18, y0) + sink, h * 0.05, [Color("4ad6ff"), Color("ffb14a"), Color("ff5fa8")][i])
 			"path":  # numbered steps joined by a line (Hidato), the word on a dark strip
 				_round(Rect2(h * 0.4, h * 0.14, w - h * 0.4, h * 0.72), Color(0, 0, 0, 0.5), h * 0.36)
 				draw_rect(Rect2(h * 1.5, h * 0.82, w - h * 1.8, 3), c)

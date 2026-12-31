@@ -7553,6 +7553,24 @@
    "processed_by": "scaled to 1920x1080 WebP (Claude Code)"
   },
   {
+   "file": "games/chess/pieces.png",
+   "what": "Chess pieces as light layers (body, light, shine, outline, glow, shadow), tinted per piece set",
+   "source": "Made in code: tools/chess_pieces_bake.py",
+   "author": "Viral (Claude Code)",
+   "licence": "own work",
+   "url": "",
+   "date": "2026-12-31"
+  },
+  {
+   "file": "games/chess/grain.png",
+   "what": "Wood grain and marble veins of the chess boards (alpha only)",
+   "source": "Made in code: tools/chess_pieces_bake.py",
+   "author": "Viral (Claude Code)",
+   "licence": "own work",
+   "url": "",
+   "date": "2026-12-31"
+  },
+  {
    "file": "games/chess/puzzles.json",
    "what": "Chess 🧩 Puzzles: 3,060 puzzles (FEN, moves, rating, themes) chosen by tools/chess_puzzles.py",
    "source": "Lichess puzzle database, file of 2026-11-01, downloaded 2026-11-25",
