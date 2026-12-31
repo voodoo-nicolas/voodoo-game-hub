@@ -215,6 +215,13 @@ Sharpness: the Garage view and, on quality 2, the race views set `scaling_3d_sca
 - **Knockout** (`rule "ko"`): the last kart at each red gate is out. Online ONE phone judges (`ko_judge`) and its list
   (`ko_log`) travels with every message: each phone deciding for itself gave a different order.
 - **Mid-race save**: `engine.snapshot()` / `restore()`; taken up again with a 3-2-1.
+- **The word** (2026-12-31, also in Wave King and Throttle): the judge's phone writes the final order and times down when its race has
+  ended (`engine.net_word`) and every phone that has it sends it on in each "k" message ("f"); the first word stands, `net_hear`. Before,
+  each phone kept its own order: two finishes in the same thousandth, a finish still on its way or computer drivers still out gave
+  different cards, and two phones could both count the win. The card waits up to 3 s for it (`WORD_WAIT`). Finish times are kept in
+  thousandths, as they are sent. Wave King and Throttle still send "fin" for older games; Road Rage never had one, so a table with an
+  older host keeps each phone's own order. In a Knockout the judge waits 0.35 s at the finish line (`KO_WAIT`).
+  Test: `tools/test_race_finish_online.gd -- --game=<id>`: three phones moved on by hand, with late and lost messages.
 - **Host leaves online**: the first person still there drives the computer's karts on (`adopt` / `release`).
 - **Ghosts** (`road_rage_ghosts.gd`): 5 points a second, packed; own best on the device, world best + dev team's best
   from the server (`supabase/migrations/20261226000000_race_ghosts.sql`; until that has been run only the own ghost
