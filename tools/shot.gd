@@ -93,6 +93,15 @@ func _run(scene: String, steps: Array) -> void:
 				b.pressed.emit()
 			for i in 12:
 				await process_frame
+		elif step == "skip_film":
+			# Four games' lists start with it (tools/box_steps.json) but it was never here, so their count failed.
+			# An intro film closes itself on the first press; games that skip it under --script have none up.
+			for f in root.find_children("*", "VideoStreamPlayer", true, false):
+				if f.is_visible_in_tree():
+					f.stop()
+					f.finished.emit()
+			for i in 12:
+				await process_frame
 		elif step == "scale":
 			print("SCALE ", root.content_scale_factor, " visible ", root.get_visible_rect().size, " window ", DisplayServer.window_get_size())
 		elif step == "buttons":

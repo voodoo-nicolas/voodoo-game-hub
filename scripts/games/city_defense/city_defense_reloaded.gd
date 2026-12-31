@@ -16,7 +16,21 @@ const PROGRESS_PATH := "user://city_defense_reloaded.json"
 
 const COIN := Color("ffcf3a")
 const BOSS_NAMES := {"zeppelin": "Iron Zeppelin", "fortress": "Sky Fortress", "carrier": "Gunship Carrier", "dreadnought": "Dreadnought",
-	"battleship": "Sky Battleship", "mothership": "Mothership"}
+	"battleship": "Sky Battleship", "mothership": "Mothership",
+	"scorpion": "Desert Scorpion", "iceclad": "Iceclad", "firehawk": "Fire Hawk", "hivequeen": "Hive Queen",
+	"stormcrown": "Storm Crown", "leviathan": "Leviathan"}
+## The new enemies (owner 2026-12-30): name and what to do about it, shown the first time one is met.
+const KIND_NAMES := {"jammer": "Jammer", "ironclad": "Ironclad", "ace": "Ace", "diver": "Diver", "hive": "Hive"}
+const KIND_TIPS := {
+	"jammer": "It silences automatic guns. Shoot it yourself!",
+	"ironclad": "Light automatic shells bounce off its armour.",
+	"ace": "It weaves: automatic guns miss it.",
+	"diver": "It dives at your buildings. Stop it!",
+	"hive": "It bursts into drones when it falls.",
+}
+## Missions under a dark sky (light bombs, searchlights) and the weather over each.
+const NIGHT := [false, false, true, true, true, true, false, false, true, true, true, true]
+const WEATHER := ["", "", "", "rain", "", "rain", "", "snow", "ash", "", "", "rain"]
 # const BUILD_NAMES := {"cannon": "🎯 Cannon", "auto": "🤖 Auto cannon", "flak": "💥 Flak gun", "sam": "🚀 SAM launcher"}
 const BUILD_NAMES := {"cannon": "🎯 Cannon", "auto": "🤖 Auto cannon", "flak": "💥 Flak gun", "sam": "🚀 SAM launcher",
 	"drone": "🛸 Drone bay", "tower": "🏢 Fortified tower", "civil": "⛑ Civil Defence"}
@@ -30,7 +44,8 @@ const BUILD_HOW := {
 	"civil": "Slowly repairs the city, but only while nothing is hitting the ground.",
 }
 ## Music per mission: a calm, nostalgic start, louder as the war grows.
-const MUSIC := [["calm", 0], ["lively", 1], ["lively", 2], ["techno", 1], ["lively", 1], ["techno", 0]]
+const MUSIC := [["calm", 0], ["lively", 1], ["lively", 2], ["techno", 1], ["lively", 1], ["techno", 0],
+	["lively", 2], ["calm", 1], ["techno", 2], ["lively", 0], ["techno", 1], ["techno", 0]]
 
 var engine
 var info = null
@@ -87,7 +102,24 @@ static func progress() -> Dictionary:
 	var best: Array = d.get("best", [])
 	while best.size() < RlEngine.MISSIONS.size():
 		best.append(0)
-	return {"unlocked": clampi(int(d.get("unlocked", 1)), 1, RlEngine.MISSIONS.size()), "best": best}
+	# "stars": the hardest difficulty each mission was cleared on (0 not yet, 1 Easy, 2 Normal, 3 Hard).
+	# Wins from before the difficulties (2026-12-30) were on what is now Easy.
+	var stars: Array = d.get("stars", [])
+	while stars.size() < RlEngine.MISSIONS.size():
+		stars.append(1 if int(best[stars.size()]) > 0 else 0)
+	# A cleared mission opens the next one, also when that one was added later: whoever had won the
+	# last of the first four missions stayed locked out of 5 and 6 ("unlocked" was saved as 4).
+	var open := clampi(int(d.get("unlocked", 1)), 1, RlEngine.MISSIONS.size())
+	for i in RlEngine.MISSIONS.size():
+		if int(stars[i]) > 0 or int(best[i]) > 0:
+			open = maxi(open, mini(i + 2, RlEngine.MISSIONS.size()))
+	return {"unlocked": open, "best": best, "stars": stars, "diff": clampi(int(d.get("diff", 1)), 0, RlEngine.DIFFICULTY.size() - 1),
+		"met": d.get("met", [])}
+
+static func set_difficulty(i: int) -> void:
+	var p := progress()
+	p.diff = i
+	_save_progress(p)
 
 static func _save_progress(p: Dictionary) -> void:
 	SaveUtil.write(PROGRESS_PATH, p)
@@ -197,8 +229,9 @@ func _panel_style() -> StyleBoxFlat:
 
 # ---------- missions ----------
 
-## Starts mission m (0-3) from its beginning.
+## Starts mission m from its beginning, on the difficulty picked on the mission list.
 func start(m: int) -> void:
+	engine.difficulty = int(progress().diff)
 	visible = true
 	running = true
 	result_done = false
@@ -265,7 +298,7 @@ func _update_hud() -> void:
 			t = tr("Build!") + "  " + tr("Wave %d / %d") % [mini(engine.wave + 1, engine.waves()), engine.waves()] if engine.wave < engine.waves() else tr("Build!") + "  " + tr("Boss next")
 		_:
 			t = tr("Wave %d / %d") % [engine.wave, engine.waves()]
-	wave_label.text = tr("Mission %d") % (engine.mission + 1) + "\n" + t
+	wave_label.text = tr("Mission %d") % (engine.mission + 1) + "  ·  " + tr(engine.diff().name) + "\n" + t
 	var b: Array = engine.builds()
 	flare_btn.visible = "flares" in b
 	flare_buy_btn.visible = "flares" in b
@@ -505,6 +538,14 @@ func _process(delta: float) -> void:
 				_snd("impact/punch_heavy", -14.0, 0.1, 1.4)
 			"sam":
 				_snd("scifi/laser_large", -10.0, 0.2)
+			"clink":
+				_snd("impact/tin_medium", -14.0, 0.12, 1.9)
+			"rage":
+				_sfx("notify")
+				shake = maxf(shake, 0.5)
+				_show_banner(tr("The boss is furious!"), 1.6)
+			"new_kind":
+				_meet(e[1])
 			"mg":
 				_snd("impact/tin_medium", -18.0, 0.07, 1.6)
 			"drone_out":
@@ -539,6 +580,16 @@ func _process(delta: float) -> void:
 	_update_hud()
 	field.queue_redraw()
 
+## The first time a new enemy flies in, its name and what to do about it.
+func _meet(kind: String) -> void:
+	var p := progress()
+	if kind in p.met:
+		return
+	p.met.append(kind)
+	_save_progress(p)
+	_sfx("notify")
+	_show_banner("⚠ " + tr(KIND_NAMES[kind]) + "\n" + tr(KIND_TIPS[kind]), 3.6)
+
 func _mission_won(bonus: int) -> void:
 	if result_done:
 		return
@@ -556,6 +607,7 @@ func _mission_won(bonus: int) -> void:
 		p.best[m] = engine.earned
 		best_new = true
 	p.unlocked = maxi(int(p.unlocked), mini(m + 2, RlEngine.MISSIONS.size()))
+	p.stars[m] = maxi(int(p.stars[m]), engine.difficulty + 1)
 	_save_progress(p)
 	var cs := get_tree().get_first_node_in_group("cloud_save")  # [Dec-2026 audit] push the new progress
 	if cs != null and cs.has_method("saved"):
@@ -568,7 +620,8 @@ func _mission_won(bonus: int) -> void:
 	_win_card(m, bonus, best_new)
 
 func _win_card(m: int, bonus: int, best_new: bool) -> void:
-	var msg := tr("City bonus +%d") % bonus + "\n" + tr("Coins won: %d") % engine.earned
+	var msg := tr("Cleared on %s") % tr(engine.diff().name) + " " + "★".repeat(engine.difficulty + 1)
+	msg += "\n" + tr("City bonus +%d") % bonus + "\n" + tr("Coins won: %d") % engine.earned
 	if best_new:
 		msg += "\n" + tr("New best!")
 	elif engine.helped:
@@ -579,7 +632,8 @@ func _win_card(m: int, bonus: int, best_new: bool) -> void:
 		buttons.append({"text": "▶ " + tr("Next mission"), "action": start.bind(m + 1)})
 	else:
 		title = tr("The war is won!")
-		msg = tr("You held the line from the farms to the neon city.") + "\n" + msg
+		# msg = tr("You held the line from the farms to the neon city.") + "\n" + msg
+		msg = tr("You held the line from the farms to the last city.") + "\n" + msg
 	buttons.append({"text": "↻ " + tr("Replay mission"), "action": start.bind(m)})
 	buttons.append({"text": "🏠 " + tr("Home"), "action": _go_home})
 	_show_end(title, msg, buttons)
@@ -665,11 +719,14 @@ func _draw_field() -> void:
 		field.draw_texture_rect(backdrop, Rect2(Vector2.ZERO, baked_for), false)
 	else:
 		field.draw_rect(Rect2(Vector2.ZERO, s), Color(0.02, 0.02, 0.06))
-	var night: bool = engine.mission >= 2
+	var night: bool = NIGHT[engine.mission]
 	_draw_sky_fx(s, night)
-	if engine.mission == 3 or engine.mission == 5:
-		_draw_rain(s)
+	match WEATHER[engine.mission]:
+		"rain": _draw_rain(s)
+		"snow": _draw_flakes(s, Color(1, 1, 1, 0.6), 70.0)
+		"ash": _draw_flakes(s, Color(1.0, 0.55, 0.25, 0.55), 38.0)
 	var g: float = engine.ground
+	_draw_jams(g)
 	_draw_fires(g)
 	_draw_slots(g)
 	for p in engine.planes:
@@ -716,6 +773,29 @@ func _draw_rain(s: Vector2) -> void:
 		pts.append(Vector2(x - 4, y + 16))
 	field.draw_multiline(pts, Color(0.6, 0.8, 1.0, 0.25), 1.0)
 
+## Snow, or glowing ash: the rain's drops, slow and square.
+func _draw_flakes(s: Vector2, col: Color, fall: float) -> void:
+	if s.x <= 0.0 or s.y <= 0.0:
+		return
+	for i in rain.size():
+		var d: Vector2 = rain[i]
+		var k := 0.6 + 0.4 * float(i % 5) / 4.0
+		var y := fmod(d.y * s.y + anim * fall * k, s.y)
+		var x := fmod(d.x * s.x + sin(anim * 0.8 + i) * 14.0 + anim * 12.0, s.x)
+		field.draw_rect(Rect2(x, y, 2.0 + 2.0 * k, 2.0 + 2.0 * k), col)
+
+## The silent strip under a jammer: automatic guns inside it don't fire.
+func _draw_jams(g: float) -> void:
+	for j in engine.jams:
+		var x0: float = maxf(0.0, j.x - j.y)
+		var x1: float = minf(field.size.x, j.x + j.y)
+		field.draw_rect(Rect2(x0, 0, x1 - x0, g), Color(0.72, 0.4, 1.0, 0.10 + 0.03 * sin(anim * 9.0)))
+		for k in 5:   # scan lines running down
+			var y := fmod(anim * 150.0 + k * g / 5.0, g)
+			field.draw_line(Vector2(x0, y), Vector2(x1, y), Color(0.82, 0.6, 1.0, 0.28), 1.5)
+		field.draw_line(Vector2(x0, 0), Vector2(x0, g), Color(0.82, 0.6, 1.0, 0.45), 1.5)
+		field.draw_line(Vector2(x1, 0), Vector2(x1, g), Color(0.82, 0.6, 1.0, 0.45), 1.5)
+
 func _draw_bars(s: Vector2, font: Font) -> void:
 	# City health, top left.
 	var w := minf(220.0, s.x * 0.4)
@@ -729,6 +809,12 @@ func _draw_bars(s: Vector2, font: Font) -> void:
 		var bp: Dictionary = engine.boss_ref
 		var bw := s.x * 0.6
 		var bx := (s.x - bw) / 2.0
+		if s.x > s.y:   # a wide window: along the top edge, the bar lay across the boss itself
+			field.draw_rect(Rect2(bx, 10, bw, 12), Color(0, 0, 0, 0.6))
+			field.draw_rect(Rect2(bx, 10, bw * float(bp.hp) / float(bp.max), 12), HomeKit.PINK)
+			field.draw_string_outline(font, Vector2(bx + bw + 10, 22), tr(BOSS_NAMES[bp.kind]), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0, 0, 0, 0.7))
+			field.draw_string(font, Vector2(bx + bw + 10, 22), tr(BOSS_NAMES[bp.kind]), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, HomeKit.PINK)
+			return
 		field.draw_rect(Rect2(bx, s.y * 0.06 + 40, bw, 12), Color(0, 0, 0, 0.6))
 		field.draw_rect(Rect2(bx, s.y * 0.06 + 40, bw * float(bp.hp) / float(bp.max), 12), HomeKit.PINK)
 		field.draw_string(font, Vector2(bx, s.y * 0.06 + 34), tr(BOSS_NAMES[bp.kind]), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, HomeKit.PINK)
@@ -797,6 +883,8 @@ func _draw_slots(g0: float) -> void:
 				_draw_tower(s, g)
 			"civil":
 				_draw_civil(s, g)
+		if s.kind in RlEngine.AUTOMATIC and engine.jammed(x):
+			field.draw_string(font, Vector2(x - 20, g - 44), "⚡", HORIZONTAL_ALIGNMENT_CENTER, 40, 24, Color(0.85, 0.65, 1.0, 0.5 + 0.5 * pulse))
 		if s.kind != "":
 			for k in int(s.lvl):
 				field.draw_rect(Rect2(x - 20 + k * 9, g + 10, 7, 5), COIN)
@@ -1023,7 +1111,7 @@ func _draw_plane(p: Dictionary, night: bool) -> void:
 	var d := float(p.dir)
 	var w: float = p.w
 	var body := Color("1a1222") if not night else Color("5a6290")
-	if engine.mission >= 3:
+	if engine.mission >= 3 and engine.mission <= 5:
 		body = Color("2a2f55")
 	if float(p.flash) > 0.0:
 		body = Color.WHITE
@@ -1068,6 +1156,53 @@ func _draw_plane(p: Dictionary, night: bool) -> void:
 			field.draw_colored_polygon(pts, Color(body, 0.75))
 			field.draw_line(pts[0], pts[1], Color(HomeKit.PURPLE, 0.8), 1.5)
 			field.draw_line(pts[0], pts[3], Color(HomeKit.PURPLE, 0.8), 1.5)
+		"jammer":   # a fat transport with a spinning radar dish on its back
+			field.draw_rect(Rect2(c.x - w / 2, c.y - 6, w, 13), body)
+			field.draw_rect(Rect2(c.x - d * w / 2 - 4, c.y - 18, 9, 16), body)
+			field.draw_rect(Rect2(c.x - 3, c.y - 14, 6, 8), body.lightened(0.2))
+			var dish := 26.0 * absf(cos(anim * 3.0)) + 4.0
+			field.draw_rect(Rect2(c.x - dish, c.y - 20, dish * 2.0, 6), Color("b06cff"))
+			for k in 3:
+				var rr := fmod(anim * 40.0 + k * 14.0, 42.0)
+				field.draw_rect(Rect2(c.x - rr, c.y - 17 - rr * 0.35, rr * 2.0, rr * 0.7), Color(0.72, 0.45, 1.0, 0.6 * (1.0 - rr / 42.0)), false, 1.5)
+		"ironclad":   # riveted steel plates, four engines
+			var steel := Color("7d8794") if float(p.flash) <= 0.0 else Color.WHITE
+			field.draw_rect(Rect2(c.x - w / 2, c.y - 10, w, 20), steel.darkened(0.35))
+			for k in 5:
+				field.draw_rect(Rect2(c.x - w / 2 + 2 + k * (w - 4) / 5.0, c.y - 8, (w - 4) / 5.0 - 2, 16), steel)
+				field.draw_rect(Rect2(c.x - w / 2 + 2 + k * (w - 4) / 5.0, c.y - 8, (w - 4) / 5.0 - 2, 3), steel.lightened(0.35))
+			field.draw_line(c, c + Vector2(-d * 12, -22), steel.darkened(0.2), 9.0)
+			field.draw_line(c, c + Vector2(-d * 12, 22), steel.darkened(0.2), 9.0)
+			field.draw_rect(Rect2(c.x - d * w / 2 - 5, c.y - 22, 10, 16), steel.darkened(0.2))
+		"ace":   # a red racer with swept wings and a white trail that shows its weave
+			var red := Color("ff4a4a") if float(p.flash) <= 0.0 else Color.WHITE
+			var climb := cos(float(p.wob) * 4.2) * 7.0
+			field.draw_line(c - Vector2(d * w * 0.5, 0), c - Vector2(d * (w * 0.5 + 34), climb * 2.4), Color(1, 1, 1, 0.35), 2.0)
+			field.draw_line(c - Vector2(d * w * 0.5, climb), c + Vector2(d * w * 0.5, climb), red, 7.0)
+			field.draw_line(c, c + Vector2(-d * 17, 13), red.darkened(0.25), 4.0)
+			field.draw_line(c, c + Vector2(-d * 17, -13), red.darkened(0.25), 4.0)
+			field.draw_rect(Rect2(c.x + d * 6 - 3, c.y - 5, 6, 3), Color(0.8, 0.95, 1.0))
+		"diver":   # gull wings, a shark-yellow nose; turns over and points where it dives
+			var fly := Vector2(d, 0.0)
+			if p.dive != null:
+				fly = ((p.dive as Vector2) - c).normalized()
+				field.draw_line(c, p.dive, Color(1, 0.25, 0.2, 0.22 + 0.18 * sin(anim * 16.0)), 2.0)
+			var up := fly.orthogonal()
+			var skin := Color("e8a02e") if float(p.flash) <= 0.0 else Color.WHITE
+			field.draw_line(c - fly * w * 0.5, c + fly * w * 0.35, body.lightened(0.15), 8.0)
+			field.draw_line(c + fly * w * 0.35, c + fly * w * 0.55, skin, 6.0)
+			field.draw_line(c - up * 18.0 - fly * 6.0, c + fly * 4.0, skin.darkened(0.2), 5.0)
+			field.draw_line(c + up * 18.0 - fly * 6.0, c + fly * 4.0, skin.darkened(0.2), 5.0)
+		"hive":   # a slow drone nest: honeycomb cells that glow
+			field.draw_rect(Rect2(c.x - w / 2, c.y - 13, w, 26), body)
+			field.draw_rect(Rect2(c.x - w / 2 + 8, c.y - 19, w - 16, 38), body.darkened(0.15))
+			for r in 3:
+				for k in 5:
+					var on := (k + r + int(anim * 5.0)) % 4 == 0
+					field.draw_rect(Rect2(c.x - 34 + k * 14 + (r % 2) * 5, c.y - 14 + r * 10, 9, 7), Color("ffd23a") if on else Color("9a6a1a"))
+			var fl := 20.0 * absf(cos(anim * 24.0))
+			for k in [-1.0, 1.0]:
+				field.draw_line(c + Vector2(k * w * 0.4 - fl, -23), c + Vector2(k * w * 0.4 + fl, -23), Color(0.85, 0.85, 0.95, 0.7), 2.0)
 	# Blinking nav lights.
 	if fmod(anim + float(p.id) * 0.37, 1.0) < 0.5:
 		field.draw_rect(Rect2(c.x - 2, c.y - 2, 4, 4), trim)
@@ -1113,6 +1248,87 @@ func _draw_boss(p: Dictionary, body: Color) -> void:
 				field.draw_line(Vector2(rx - rl, c.y - 26), Vector2(rx + rl, c.y - 26), Color(0.8, 0.8, 0.9, 0.7), 2.0)
 			for k in 8:
 				field.draw_rect(Rect2(c.x - w / 2 + 14 + k * (w - 28) / 8.0, c.y - 4, 8, 6), Color(HomeKit.CYAN, 0.8))
+		"scorpion":   # sand-brown gunship: claws in front, a jointed tail with a glowing sting
+			var sand := body if body == Color.WHITE else Color("8a5a2c")
+			field.draw_rect(Rect2(c.x - w * 0.32, c.y - 16, w * 0.64, 32), sand)
+			field.draw_rect(Rect2(c.x - w * 0.32, c.y - 16, w * 0.64, 6), sand.lightened(0.25))
+			for k in [-1.0, 1.0]:
+				var elbow := c + Vector2(d * w * 0.42, k * 26.0)
+				field.draw_line(c + Vector2(d * w * 0.3, k * 8.0), elbow, sand.darkened(0.2), 9.0)
+				field.draw_line(elbow, elbow + Vector2(d * 26.0, -k * 12.0), sand.lightened(0.1), 8.0)
+				field.draw_line(elbow, elbow + Vector2(d * 24.0, k * 6.0), sand.lightened(0.1), 6.0)
+			var at := c + Vector2(-d * w * 0.32, -4)
+			for k in 5:
+				var nx := at + Vector2(-d * (22.0 - k * 9.0), -15.0 - sin(anim * 2.0 + k) * 2.0)
+				field.draw_line(at, nx, sand.darkened(0.1 * (k % 2)), 14.0 - k * 1.6)
+				at = nx
+			field.draw_rect(Rect2(at - Vector2(6, 6), Vector2(12, 12)), Color(1.0, 0.35, 0.15, 0.7 + 0.3 * sin(anim * 9.0)))
+			for k in 5:
+				field.draw_rect(Rect2(c.x - w * 0.26 + k * w * 0.11, c.y - 2, 9, 5), HomeKit.GOLD)
+		"iceclad":   # a flying icebreaker: steel under slabs of ice
+			var ice := body if body == Color.WHITE else Color("a9d8ee")
+			field.draw_rect(Rect2(c.x - w / 2, c.y - 14, w, 34), Color("35506a") if body != Color.WHITE else body)
+			for k in 8:
+				var ih := 12.0 + float((k * 7) % 5) * 5.0
+				field.draw_rect(Rect2(c.x - w / 2 + k * w / 8.0, c.y - 14 - ih, w / 8.0 - 3, ih + 8), ice.darkened(0.08 * (k % 3)))
+				field.draw_rect(Rect2(c.x - w / 2 + k * w / 8.0, c.y - 14 - ih, w / 8.0 - 3, 3), Color.WHITE)
+				field.draw_line(Vector2(c.x - w / 2 + (k + 0.4) * w / 8.0, c.y + 20), Vector2(c.x - w / 2 + (k + 0.4) * w / 8.0, c.y + 30 + (k % 3) * 6), ice, 4.0)
+			field.draw_line(c + Vector2(d * w / 2, -14), c + Vector2(d * (w / 2 + 34), 18), ice, 9.0)
+			field.draw_line(c + Vector2(d * w / 2, 18), c + Vector2(d * (w / 2 + 34), 18), ice.darkened(0.2), 7.0)
+			for k in 6:
+				field.draw_rect(Rect2(c.x - w * 0.36 + k * w * 0.13, c.y + 4, 10, 5), HomeKit.CYAN)
+		"firehawk":   # a burning bird that beats its wings
+			var fire := body if body == Color.WHITE else Color("ff6a1e")
+			var flap := sin(anim * 5.0) * 26.0
+			field.draw_colored_polygon(PackedVector2Array([c + Vector2(d * w * 0.5, 0), c + Vector2(d * w * 0.1, -16), c + Vector2(-d * w * 0.4, -8), c + Vector2(-d * w * 0.4, 10), c + Vector2(d * w * 0.1, 16)]), fire)
+			field.draw_colored_polygon(PackedVector2Array([c + Vector2(d * w * 0.16, -8), c + Vector2(-d * w * 0.16, -8), c + Vector2(-d * w * 0.3, -44 - flap)]), fire.darkened(0.2))
+			field.draw_colored_polygon(PackedVector2Array([c + Vector2(d * w * 0.1, 8), c + Vector2(-d * w * 0.16, 8), c + Vector2(-d * w * 0.26, 34 + flap * 0.6)]), fire.darkened(0.35))
+			for k in 6:
+				var fl := 20.0 + 26.0 * absf(sin(anim * 11.0 + k * 1.9))
+				field.draw_line(c + Vector2(-d * w * 0.38, -10 + k * 4.0), c + Vector2(-d * (w * 0.38 + fl), -14 + k * 5.5), Color(1.0, 0.8, 0.25, 0.8), 4.0)
+			field.draw_rect(Rect2(c.x + d * w * 0.34 - 4, c.y - 7, 8, 5), Color.WHITE)
+		"hivequeen":   # a honeycomb fortress with a crown of rotors
+			field.draw_rect(Rect2(c.x - w / 2, c.y - 22, w, 44), body)
+			field.draw_rect(Rect2(c.x - w * 0.34, c.y - 40, w * 0.68, 80), body.darkened(0.12))
+			for r in 6:
+				for k in 14:
+					var on := (k * 3 + r * 5 + int(anim * 6.0)) % 7 == 0
+					field.draw_rect(Rect2(c.x - w * 0.32 + k * w * 0.045 + (r % 2) * 6, c.y - 35 + r * 12, 10, 8), Color("ffe05a") if on else Color("a8701a"))
+			for k in 4:
+				var qx := c.x - w * 0.45 + k * w * 0.3
+				var ql := 30.0 * absf(cos(anim * 22.0 + k))
+				field.draw_line(Vector2(qx - ql, c.y - 46), Vector2(qx + ql, c.y - 46), Color(0.9, 0.9, 1.0, 0.7), 2.0)
+			field.draw_rect(Rect2(c.x + d * w * 0.4 - 8, c.y - 8, 16, 12), HomeKit.PINK)
+		"stormcrown":   # a crowned storm disc; lightning runs along it while it jams
+			var hull := body if body == Color.WHITE else Color("3b3f7a")
+			field.draw_colored_polygon(PackedVector2Array([c + Vector2(-w / 2, 0), c + Vector2(-w * 0.32, -18), c + Vector2(w * 0.32, -18), c + Vector2(w / 2, 0), c + Vector2(w * 0.3, 20), c + Vector2(-w * 0.3, 20)]), hull)
+			for k in 5:
+				var hx := c.x + (k - 2) * w * 0.13
+				var hy := 30.0 + (14.0 if k % 2 == 0 else 0.0)
+				field.draw_line(Vector2(hx, c.y - 16), Vector2(hx, c.y - 16 - hy), HomeKit.GOLD, 7.0)
+				field.draw_rect(Rect2(hx - 5, c.y - 22 - hy, 10, 10), Color("b06cff"))
+			var jam_on := fmod(float(p.wob), 8.0) < 4.0
+			for k in 7:
+				field.draw_rect(Rect2(c.x - w * 0.36 + k * w * 0.115, c.y - 3, 12, 5), Color("c79bff") if jam_on else HomeKit.CYAN)
+			if jam_on:
+				var last := Vector2(c.x - w * 0.45, c.y + 26)
+				for k in 9:
+					var nx := Vector2(c.x - w * 0.45 + (k + 1) * w * 0.1, c.y + 26 + (12.0 if (k + int(anim * 14.0)) % 2 == 0 else -4.0))
+					field.draw_line(last, nx, Color(0.85, 0.7, 1.0, 0.9), 2.5)
+					last = nx
+		"leviathan":   # the last boss: an armoured whale of a warship with rows of eyes
+			var deep := body if body == Color.WHITE else Color("23424a")
+			field.draw_colored_polygon(PackedVector2Array([c + Vector2(d * w / 2, 4), c + Vector2(d * w * 0.38, -34), c + Vector2(-d * w * 0.1, -44), c + Vector2(-d * w * 0.42, -14),
+				c + Vector2(-d * w * 0.42, 14), c + Vector2(0, 38), c + Vector2(d * w * 0.4, 30)]), deep)
+			field.draw_colored_polygon(PackedVector2Array([c + Vector2(-d * w * 0.4, 0), c + Vector2(-d * w * 0.56, -38 + sin(anim * 3.0) * 8.0), c + Vector2(-d * w * 0.5, 0), c + Vector2(-d * w * 0.56, 34 + sin(anim * 3.0) * 8.0)]), deep.darkened(0.2))
+			for k in 6:   # armour plates along the back
+				var px := c.x + d * (w * 0.3 - k * w * 0.11)
+				field.draw_rect(Rect2(px - 15, c.y - 40 + absf(k - 1.5) * 4.0, 30, 9), Color("6f8f96") if body != Color.WHITE else body)
+			for k in 4:
+				field.draw_rect(Rect2(c.x + d * (w * 0.36 - k * 20.0) - 6, c.y - 10, 12, 8), Color(1.0, 0.25, 0.2, 0.75 + 0.25 * sin(anim * 7.0 + k)))
+			for k in 9:
+				field.draw_rect(Rect2(c.x - w * 0.34 + k * w * 0.075, c.y + 12, 11, 4), Color("58ffd0"))
+			field.draw_line(c + Vector2(d * w * 0.12, 30), c + Vector2(-d * w * 0.06, 58), deep.lightened(0.1), 12.0)
 		_:
 			var pts := PackedVector2Array([c + Vector2(d * w / 2, 6), c + Vector2(d * w * 0.3, -22), c + Vector2(-d * w / 2, -26),
 				c + Vector2(-d * w / 2, 26), c + Vector2(d * w * 0.3, 24)])

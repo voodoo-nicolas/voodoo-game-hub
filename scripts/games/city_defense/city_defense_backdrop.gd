@@ -8,6 +8,13 @@ extends RefCounted
 ##   3 Neon Metropolis: tall towers lit cyan / pink / gold, signs, a pink haze
 ##   4 Harbour Docks: moonlit sea, cranes, stacked containers, a lighthouse
 ##   5 Capital Siege: blood-red dusk, a domed capitol, columns, an obelisk
+##   (owner 2026-12-30, "more levels":)
+##   6 Dune Refinery: a low sun over dunes, storage tanks, pipes, burning flare stacks
+##   7 Frozen Pass: pale mountains, snowed-in lodges, pines, a cable car
+##   8 Volcano Island: an erupting cone, lava streams, black rock, bunkers
+##   9 Night Airport: runway lights, a control tower, hangars, parked airliners
+##   10 Rocket Coast: dawn over the sea, rockets on their gantries, a radar dish
+##   11 The Last City: broken towers under a green storm, one lit block still standing
 ## Everything is drawn in code here (no picture files).
 
 ## Roof tops of the front buildings in the last bake, Vector2(middle x, roof y):
@@ -28,7 +35,13 @@ static func bake(m: int, size: Vector2, ground: float, seed_: int = 7) -> ImageT
 		2: _city(img, r, g)
 		3: _metro(img, r, g)
 		4: _harbour(img, r, g)
-		_: _capital(img, r, g)
+		5: _capital(img, r, g)
+		6: _dunes(img, r, g)
+		7: _pass(img, r, g)
+		8: _volcano(img, r, g)
+		9: _airport(img, r, g)
+		10: _rockets(img, r, g)
+		_: _last_city(img, r, g)
 	return ImageTexture.create_from_image(img)
 
 # ---------- painting helpers ----------
@@ -452,3 +465,318 @@ static func _capital(img: Image, r: RandomNumberGenerator, g: int) -> void:
 	_rect(img, 0, g, w, 3, Color("c8502a"))
 	for k in range(0, w, 28):
 		_rect(img, k, g + 22, 1, h - g - 22, Color(1, 0.5, 0.3, 0.08))
+
+# ---------- shared by 6 to 11 ----------
+
+## Where a tall flat roof must stand so each of the four rooftop pads has one: Vector2(middle x, height).
+static func _pad_spots(r: RandomNumberGenerator, w: int) -> Array:
+	var out: Array = []
+	for j in 4:
+		out.append(Vector2(w * (j + 0.5) / 4.0 + r.randi_range(-18, 18), r.randi_range(122, 190)))
+	return out
+
+## A soft round glow (stacked bands; _glow alone leaves a square edge).
+static func _halo(img: Image, cx: float, cy: float, rad: float, c: Color) -> void:
+	for k in 5:
+		var rr := rad * (1.0 - k * 0.18)
+		var y := -rr
+		while y < rr:
+			var hw := sqrt(maxf(0.0, rr * rr - y * y))
+			_glow(img, int(cx - hw), int(cy + y), int(hw * 2.0), 4, Color(c, c.a / 5.0))
+			y += 4.0
+
+## A wavy strip of land from its top edge down to the ground.
+static func _hills(img: Image, g: int, up: float, a: float, b: float, ph: float, c: Color) -> void:
+	for x in img.get_width():
+		var hy := g - up - a * sin(x * 0.007 + ph) - b * sin(x * 0.019 + ph * 2.3)
+		_rect(img, x, int(hy), 1, g - int(hy), c)
+
+## A jagged mountain with a snow (or lava-lit) cap.
+static func _peak(img: Image, r: RandomNumberGenerator, cx: float, top: int, half: float, g: int, rock: Color, cap: Color, cap_h: int) -> void:
+	_tri(img, cx, top, half, g, rock)
+	for y in range(top, mini(g, top + cap_h)):
+		var hw := half * float(y - top) / maxf(1.0, g - top)
+		var cut := hw * clampf(1.6 - float(y - top) / cap_h * 1.4 + r.randf_range(-0.12, 0.12), 0.0, 1.0)
+		_rect(img, int(cx - hw), y, maxi(1, int(cut + hw * 0.4)), 1, cap)
+
+# ---------- 6: Dune Refinery ----------
+
+static func _dunes(img: Image, r: RandomNumberGenerator, g: int) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	_sky(img, [Color("40304f"), Color("8c4a4a"), Color("d9803f"), Color("f6bf6a"), Color("fde3a4")], g)
+	_disc(img, w * 0.3, g - 110.0, 62.0, Color("ffd98c"))
+	_disc(img, w * 0.3, g - 110.0, 52.0, Color("fff3cf"))
+	for i in 6:
+		_glow(img, r.randi_range(-60, w), r.randi_range(int(g * 0.2), int(g * 0.6)), r.randi_range(140, 300), 3, Color(1, 0.9, 0.7, 0.3))
+	_hills(img, g, 84.0, 22.0, 8.0, 0.4, Color("c98048"))
+	_hills(img, g, 46.0, 18.0, 7.0, 2.1, Color("a35f38"))
+	var steel := Color("4a3236")
+	var lit := Color("7a4d44")
+	for sp in _pad_spots(r, w):
+		# A round storage tank as tall as the pad needs, with a stair and a rail.
+		var bh := int(sp.y)
+		var x0 := int(sp.x) - 40
+		_rect(img, x0, g - bh, 80, bh, steel)
+		_rect(img, x0, g - bh, 14, bh, lit)
+		_rect(img, x0 + 66, g - bh, 14, bh, steel.darkened(0.3))
+		for k in range(24, bh, 26):
+			_rect(img, x0, g - k, 80, 2, steel.darkened(0.35))
+		_line(img, Vector2(x0 + 6, g - 2), Vector2(x0 + 74, g - bh + 10), 2, Color("c98a4a"))
+		roofs.append(Vector2(sp.x, g - bh))
+	# Pipes and flare stacks between them.
+	for y in [18, 30, 42]:
+		_rect(img, 0, g - y, w, 5, Color("5e4038"))
+		_rect(img, 0, g - y, w, 1, Color("b87a50"))
+	for k in 5:
+		var sx := int(w * (0.02 + k * 0.245))
+		var sh := r.randi_range(150, 215)
+		_rect(img, sx, g - sh, 6, sh, Color("38262c"))
+		for y in range(20, sh, 22):
+			_line(img, Vector2(sx - 7, g - y), Vector2(sx + 12, g - y - 18), 1, Color("38262c"))
+		_halo(img, sx + 3, g - sh - 12, 30.0, Color(1, 0.6, 0.15, 0.5))
+		_tri(img, sx + 3, g - sh - 30, 7.0, g - sh, Color("ff9a2e"))
+		_tri(img, sx + 3, g - sh - 18, 4.0, g - sh, Color("fff0a0"))
+	_rect(img, 0, g, w, h - g, Color("4a2c22"))
+	_rect(img, 0, g, w, 3, Color("d9914f"))
+	for i in 60:
+		_rect(img, r.randi_range(0, w), g + r.randi_range(8, maxi(9, h - g - 4)), r.randi_range(14, 50), 1, Color("7a4a34"))
+
+# ---------- 7: Frozen Pass ----------
+
+static func _pass(img: Image, r: RandomNumberGenerator, g: int) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	_sky(img, [Color("3a5478"), Color("6f93b4"), Color("a9c6d8"), Color("dce9ee")], g)
+	var x := -60.0
+	while x < w + 60:
+		_peak(img, r, x, g - r.randi_range(int(g * 0.42), int(g * 0.6)), r.randf_range(120, 200), g, Color("7f9cb8"), Color("eef5fa"), 90)
+		x += r.randf_range(110, 190)
+	x = -20.0
+	while x < w + 60:
+		_peak(img, r, x, g - r.randi_range(int(g * 0.24), int(g * 0.36)), r.randf_range(90, 150), g, Color("56718e"), Color("dcebf4"), 60)
+		x += r.randf_range(120, 210)
+	# The cable car's line across the valley.
+	_line(img, Vector2(0, g * 0.5), Vector2(w, g * 0.62), 2, Color("33475c"))
+	for k in 3:
+		var cx := w * (0.2 + 0.3 * k)
+		var cy := g * lerpf(0.5, 0.62, cx / w)
+		_rect(img, int(cx), int(cy), 2, 14, Color("33475c"))
+		_rect(img, int(cx) - 12, int(cy) + 14, 26, 18, Color("b8433a"))
+		_rect(img, int(cx) - 9, int(cy) + 17, 20, 7, Color("ffe6a8"))
+	# Pines.
+	x = 4.0
+	while x < w:
+		var th := r.randi_range(34, 74)
+		for k in 3:
+			_tri(img, x, g - th + k * th / 4, 9.0 + k * 4.0, g - th + (k + 2) * th / 4, Color("24404a"))
+			_tri(img, x, g - th + k * th / 4, 4.0 + k * 1.5, g - th + k * th / 4 + 7, Color("e8f2f7"))
+		x += r.randf_range(16, 46)
+	# Stone lodges with flat, snowed-in roofs.
+	for sp in _pad_spots(r, w):
+		var bh := int(sp.y)
+		var x0 := int(sp.x) - 38
+		_rect(img, x0, g - bh, 76, bh, Color("46505f"))
+		_rect(img, x0, g - bh, 8, bh, Color("5b6777"))
+		_windows(img, r, x0 + 6, g - bh + 8, 64, bh - 30, 9, 12, 8, 12, 0.65, [Color("ffd98a"), Color("ffeab8")], Color("2c3440"))
+		_rect(img, x0 - 4, g - bh - 3, 84, 9, Color("f4f9fc"))
+		for k in 9:
+			_rect(img, x0 - 2 + k * 9, g - bh + 6, 2, r.randi_range(3, 11), Color("d3e8f3"))
+		roofs.append(Vector2(sp.x, g - bh))
+	_rect(img, 0, g, w, h - g, Color("c3d7e3"))
+	_rect(img, 0, g, w, 4, Color("ffffff"))
+	for i in 70:
+		_rect(img, r.randi_range(0, w), g + r.randi_range(8, maxi(9, h - g - 4)), r.randi_range(10, 40), 2, Color("a5bfd0"))
+
+# ---------- 8: Volcano Island ----------
+
+static func _volcano(img: Image, r: RandomNumberGenerator, g: int) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	_sky(img, [Color("0c0710"), Color("26101c"), Color("5a1a1c"), Color("a8381c")], g)
+	_stars(img, r, 40, int(g * 0.3), 0.5)
+	var vx := w * 0.55
+	var top := int(g * 0.34)
+	# Smoke and the glow over the crater.
+	for i in 26:
+		var k := i / 26.0
+		_glow(img, int(vx - 30 - k * 130 + sin(i * 0.9) * 24.0), int(top - k * top), int(60 + k * 260), int(top / 20.0) + 6, Color(0.16, 0.08, 0.1, 0.32))
+	_halo(img, vx, top - 10, 130.0, Color(1.0, 0.4, 0.1, 0.5))
+	for y in range(top, g):   # a cone with its top blown off
+		var hw := lerpf(34.0, w * 0.36, float(y - top) / maxf(1.0, g - top))
+		_rect(img, int(vx - hw), y, int(hw * 2.0), 1, Color("1c1016"))
+	_rect(img, int(vx) - 30, top - 2, 60, 5, Color("ffb83a"))
+	# Fountain of lava and streams down the slope.
+	for i in 60:
+		var a := r.randf_range(-1.1, 1.1)
+		var d := r.randf_range(10, 90)
+		_rect(img, int(vx + sin(a) * d), int(top - cos(a) * d), 3, 3, [Color("ffd24a"), Color("ff7a1e"), Color("ff4a1a")][r.randi_range(0, 2)])
+	for k in 4:
+		var lx := vx + (k - 1.5) * 16.0
+		for y in range(top, g, 2):
+			lx += (k - 1.5) * 0.55 + sin(y * 0.05 + k * 2.0) * 1.1
+			var lw := 3 + int(5.0 * float(y - top) / (g - top))
+			_glow(img, int(lx) - 5, y, lw + 10, 2, Color(1, 0.35, 0.05, 0.16))
+			_rect(img, int(lx), y, lw, 2, Color("ff7a1e") if (y / 6) % 3 != 0 else Color("ffc23a"))
+	_hills(img, g, 34.0, 12.0, 7.0, 1.2, Color("150c12"))
+	# Concrete bunkers with lit slits.
+	for sp in _pad_spots(r, w):
+		var bh := int(sp.y)
+		var x0 := int(sp.x) - 42
+		_rect(img, x0, g - bh, 84, bh, Color("2f2a33"))
+		_rect(img, x0, g - bh, 84, 5, Color("5a4d55"))
+		_rect(img, x0, g - bh, 6, bh, Color("453c46"))
+		for y in range(20, bh - 14, 24):
+			_glow(img, x0 + 10, g - bh + y - 3, 64, 12, Color(1, 0.6, 0.2, 0.14))
+			for k in 3:
+				_rect(img, x0 + 14 + k * 21, g - bh + y, 14, 5, Color("ffb45a") if r.randf() < 0.75 else Color("1a161d"))
+		roofs.append(Vector2(sp.x, g - bh))
+	_rect(img, 0, g, w, h - g, Color("0e080c"))
+	_rect(img, 0, g, w, 3, Color("ff6a1e"))
+	for i in 26:
+		var cx := r.randi_range(0, w)
+		_line(img, Vector2(cx, g + r.randi_range(10, 40)), Vector2(cx + r.randi_range(-50, 50), g + r.randi_range(30, maxi(31, h - g - 4))), 2, Color("8c2a10"))
+
+# ---------- 9: Night Airport ----------
+
+static func _airport(img: Image, r: RandomNumberGenerator, g: int) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	_sky(img, [Color("03060f"), Color("0a1328"), Color("142444"), Color("24406a")], g)
+	_stars(img, r, 130, int(g * 0.65), 0.8)
+	_hills(img, g, 50.0, 10.0, 6.0, 0.8, Color("0a1424"))
+	for i in 60:
+		_rect(img, r.randi_range(0, w), g - r.randi_range(26, 52), 2, 2, [Color("ffd98a"), Color("8ad4ff")][r.randi_range(0, 1)])
+	var spots := _pad_spots(r, w)
+	for j in spots.size():
+		var sp: Vector2 = spots[j]
+		var bh := int(sp.y)
+		if j == 1:   # the control tower: a stem, a glass cab, a flat roof
+			_rect(img, int(sp.x) - 13, g - bh, 26, bh, Color("7f8ca0"))
+			_rect(img, int(sp.x) - 13, g - bh, 7, bh, Color("9cabbf"))
+			_glow(img, int(sp.x) - 48, g - bh - 4, 96, 40, Color(0.5, 0.9, 1.0, 0.16))
+			_rect(img, int(sp.x) - 38, g - bh + 6, 76, 22, Color("9be8ff"))
+			for k in 6:
+				_rect(img, int(sp.x) - 38 + k * 15, g - bh + 6, 2, 22, Color("2a3a50"))
+			_rect(img, int(sp.x) - 42, g - bh, 84, 7, Color("5d6a7e"))
+			_rect(img, int(sp.x) - 32, g - bh + 28, 64, 7, Color("5d6a7e"))
+		else:   # terminal blocks
+			var x0 := int(sp.x) - 46
+			_rect(img, x0, g - bh, 92, bh, Color("1a2538"))
+			_rect(img, x0, g - bh, 92, 4, Color("4f8fd0"))
+			_windows(img, r, x0 + 2, g - bh + 4, 88, bh - 24, 12, 8, 5, 9, 0.6, [Color("cfe9ff"), Color("ffe3a8"), Color("8fc4ff")], Color("0f1726"))
+		roofs.append(Vector2(sp.x, g - bh))
+	# Parked airliners between them.
+	for k in 3:
+		var ax := int(w * (0.25 + 0.25 * k)) - 42
+		_rect(img, ax, g - 26, 84, 14, Color("d5dde8"))
+		_tri(img, ax + 6, g - 52, 9.0, g - 26, [Color("ff6a5a"), Color("5ac8ff"), Color("ffc24a")][k])
+		_rect(img, ax + 82, g - 23, 8, 9, Color("d5dde8"))
+		for q in 9:
+			_rect(img, ax + 14 + q * 7, g - 22, 4, 3, Color("28405e"))
+		_rect(img, ax + 30, g - 13, 24, 5, Color("8c98aa"))
+		for q in [18, 60]:
+			_rect(img, ax + q, g - 9, 5, 9, Color("10151f"))
+	# Runway with edge lights.
+	_rect(img, 0, g, w, h - g, Color("10141c"))
+	_rect(img, 0, g, w, 3, Color("4f8fd0"))
+	for k in range(0, w, 46):
+		_rect(img, k, g + 40, 26, 4, Color("e8eef6"))
+	for k in range(0, w, 32):
+		for y in [14, 68]:
+			_glow(img, k - 4, g + y - 4, 12, 12, Color(0.4, 0.7, 1.0, 0.3))
+			_rect(img, k, g + y, 4, 4, Color("9ad0ff") if (k / 32) % 4 != 0 else Color("7dff8a"))
+
+# ---------- 10: Rocket Coast ----------
+
+static func _rockets(img: Image, r: RandomNumberGenerator, g: int) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	_sky(img, [Color("0a1030"), Color("2a2458"), Color("6b3a72"), Color("c8647a"), Color("f0a070")], g)
+	_stars(img, r, 90, int(g * 0.45), 0.7)
+	_disc(img, w * 0.86, g * 0.2, 17.0, Color("f3ead6"))
+	# The sea and its glitter.
+	_rect(img, 0, g - 62, w, 62, Color("3a3566"))
+	for i in 130:
+		_rect(img, r.randi_range(0, w), g - r.randi_range(4, 60), r.randi_range(6, 24), 1, Color(1.0, 0.75, 0.6, r.randf_range(0.2, 0.6)))
+	var spots := _pad_spots(r, w)
+	for j in spots.size():
+		var sp: Vector2 = spots[j]
+		var bh := int(sp.y)
+		var x0 := int(sp.x) - 36
+		if j % 2 == 0:   # an assembly hall
+			_rect(img, x0 - 6, g - bh, 84, bh, Color("cfd3e2"))
+			_rect(img, x0 - 6, g - bh, 10, bh, Color("eef0f8"))
+			_rect(img, x0 + 66, g - bh, 12, bh, Color("8e93b0"))
+			_rect(img, x0 + 16, g - bh + 22, 40, bh - 22, Color("4a4e70"))
+			for y in range(30, bh, 14):
+				_rect(img, x0 + 16, g - bh + y, 40, 2, Color("6a6f96"))
+			_rect(img, x0 + 6, g - bh + 8, 60, 6, Color("e0574a"))
+		else:   # a gantry with a flat service deck
+			_rect(img, x0 + 6, g - bh, 60, 7, Color("b8543c"))
+			for k in 3:
+				_rect(img, x0 + 10 + k * 24, g - bh, 5, bh, Color("8c3f30"))
+			for y in range(8, bh - 10, 26):
+				_line(img, Vector2(x0 + 12, g - y), Vector2(x0 + 60, g - y - 24), 2, Color("a84c38"))
+				_line(img, Vector2(x0 + 60, g - y), Vector2(x0 + 12, g - y - 24), 2, Color("a84c38"))
+		roofs.append(Vector2(sp.x, g - bh))
+	# Rockets on their pads, steaming.
+	for k in 3:
+		var rx := w * (0.25 + 0.25 * k)
+		var rh := r.randi_range(170, 230)
+		for i in 5:
+			_glow(img, int(rx) - 34 + i * 6, g - 12 - i * 4, 50, 14, Color(1, 1, 1, 0.12))
+		_rect(img, int(rx) - 12, g - rh, 24, rh - 14, Color("f2f2f6"))
+		_rect(img, int(rx) + 5, g - rh, 7, rh - 14, Color("b9bccd"))
+		_tri(img, rx, g - rh - 34, 12.0, g - rh, Color("e0574a"))
+		_rect(img, int(rx) - 12, g - rh + 30, 24, 8, Color("20243c"))
+		_rect(img, int(rx) - 12, g - 70, 24, 10, Color("20243c"))
+		_tri(img, rx - 14, g - 60, 9.0, g - 14, Color("e0574a"))
+		_tri(img, rx + 14, g - 60, 9.0, g - 14, Color("e0574a"))
+		_rect(img, int(rx) - 26, g - 14, 52, 14, Color("3a3c52"))
+	_rect(img, 0, g, w, h - g, Color("232338"))
+	_rect(img, 0, g, w, 3, Color("f0a070"))
+	for k in range(0, w, 36):
+		_rect(img, k, g + 34, 18, 6, Color("e8b23a"))
+
+# ---------- 11: The Last City ----------
+
+static func _last_city(img: Image, r: RandomNumberGenerator, g: int) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	_sky(img, [Color("04100f"), Color("0c2623"), Color("1d4a40"), Color("4f7a52")], g)
+	for i in 34:   # storm clouds
+		_glow(img, r.randi_range(-120, w), r.randi_range(0, int(g * 0.34)), r.randi_range(120, 340), r.randi_range(10, 26), Color(0.02, 0.08, 0.07, 0.35))
+	# Ruined towers: slanted, broken tops, dead windows.
+	for layer in 2:
+		var x := -20
+		while x < w:
+			var bw := r.randi_range(38, 70)
+			var bh := r.randi_range(90, int(g * (0.52 - 0.14 * layer)))
+			var body := Color("15302c") if layer == 0 else Color("0c1d1c")
+			var slope := r.randf_range(-0.8, 0.8)
+			for k in bw:
+				var cut := int(absf(slope) * (k if slope > 0 else bw - k)) + r.randi_range(0, 5)
+				_rect(img, x + k, g - bh + cut, 1, bh - cut, body)
+			_windows(img, r, x + 4, g - bh + 40, bw - 8, maxi(10, bh - 44), 4, 6, 6, 8, 0.05, [Color("ff8a4a")], body.darkened(0.35))
+			x += bw + r.randi_range(4, 22)
+	# Fires in the ruins.
+	for k in 7:
+		var fx := r.randi_range(10, w - 10)
+		_halo(img, fx, g - 14, 40.0, Color(1, 0.45, 0.1, 0.45))
+		_tri(img, fx, g - 30, 9.0, g, Color("ff7a2a"))
+		_tri(img, fx, g - 18, 5.0, g, Color("ffd25a"))
+	# The blocks still standing, every window lit.
+	for sp in _pad_spots(r, w):
+		var bh := int(sp.y)
+		var x0 := int(sp.x) - 38
+		_glow(img, x0 - 16, g - bh - 14, 108, bh + 14, Color(0.45, 1.0, 0.8, 0.07))
+		_rect(img, x0, g - bh, 76, bh, Color("10262c"))
+		_windows(img, r, x0 + 2, g - bh + 6, 72, bh - 10, 7, 8, 6, 7, 0.88, [Color("ffe6a0"), Color("fff5d8"), Color("9dffe0")], Color("0a181c"))
+		_glow(img, x0 - 3, g - bh - 4, 82, 8, Color(0.35, 1.0, 0.8, 0.4))
+		_rect(img, x0, g - bh - 1, 76, 3, Color("58ffd0"))
+		roofs.append(Vector2(sp.x, g - bh))
+	_rect(img, 0, g, w, h - g, Color("08110f"))
+	_rect(img, 0, g, w, 3, Color("58ffd0"))
+	for i in 60:   # rubble
+		_rect(img, r.randi_range(0, w), g + r.randi_range(6, maxi(7, h - g - 6)), r.randi_range(4, 16), r.randi_range(2, 6), Color("1b302b"))

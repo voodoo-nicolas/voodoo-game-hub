@@ -15,7 +15,11 @@ const HOW := [
 	"The game ends when the last city falls. ⏸ pauses; Resume on the Home screen restarts the wave you were on, with your cities and score.",
 	"❤ Continue, once a game or mission: when everything has fallen, the city stands again and you play on. A Continue never raises a record.",
 	# "🔥 RELOADED: four missions, from farm fields at dusk to a neon metropolis. Planes fly over and drop bombs or fire missiles.",
-	"🔥 RELOADED: missions from farm fields at dusk to a capital under siege. Planes fly over and drop bombs or fire missiles.",
+	# "🔥 RELOADED: missions from farm fields at dusk to a capital under siege. Planes fly over and drop bombs or fire missiles.",
+	"🔥 RELOADED: twelve missions, from farm fields at dusk to the last city standing. Planes fly over and drop bombs or fire missiles.",
+	"RELOADED: pick Easy, Normal or Hard above the mission list. ★ shows the hardest one you have cleared a mission on.",
+	"RELOADED: on Normal and Hard, a plane brought down by an automatic gun earns fewer coins than one you shoot yourself, and each automatic gun of a kind costs more than the last.",
+	"RELOADED: watch for special enemies. A Jammer silences every automatic gun below it, an Ironclad shrugs off light automatic shells, an Ace weaves past guns that lead it, a Diver crashes into your buildings and a Hive bursts into drones. Your own cannon works against all of them.",
 	"RELOADED: from Riverside City on, some rooftops are fortified build pads (🏰). Only they can hold a fortified tower, and anything built up there is armoured (+2 HP).",
 	"RELOADED: tap the sky and your nearest ready cannon fires a shell there. A plane shot down is worth coins (most 10), a bomb or missile 1.",
 	"RELOADED: tap a build pad on the ground to build a cannon, upgrade it or sell it. Pads glow when you can afford something.",
@@ -31,6 +35,8 @@ const TIPS := [
 	"Save a few shots for the end of the wave — that's when the fast ones come.",
 	"RELOADED: an upgraded cannon reloads much faster. Two strong cannons can beat four weak ones.",
 	"RELOADED: a drone bay works for you while you aim: upgrade it for more ammo, a faster refill, then double damage.",
+	"RELOADED: a Jammer first, always: every second it lives, your automatic guns below it do nothing.",
+	"RELOADED: automatic guns help, but keep two strong cannons of your own for whatever gets past them.",
 	"RELOADED: shoot the plane before it drops its bombs: 10 coins, and no fires to pay for.",
 ]
 const STATS := ["Best score", "Highest wave", "Games played", "Best mission (Reloaded)", "Missions cleared (Reloaded)", "Missions lost (Reloaded)", "Best Reloaded score"]
