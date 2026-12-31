@@ -309,6 +309,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help (money model, owner 2026-12-23)
 		"help": preload("res://scripts/games/color_clash/color_clash_help.gd"),
 		"info": info,
+		"play_look": "brush", "play_color": Color("ff4fa0"),  # STANDARDS §9.8a
 		"accent": HomeKit.MAGENTA,
 		"subtitle": "Does the word match its ink? Answer fast — 45 seconds.",
 		"logo": _draw_home_logo,
