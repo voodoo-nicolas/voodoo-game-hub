@@ -197,7 +197,7 @@
     "memory": {"version": 23, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/memory.pck", "scene": "res://scenes/games/memory/memory.tscn", "updated": "2026-12-25"},
     "simon": {"version": 23, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/simon.pck", "scene": "res://scenes/games/simon/simon.tscn", "updated": "2026-12-24"},
     "hangman": {"version": 25, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/hangman.pck", "scene": "res://scenes/games/hangman/hangman.tscn", "updated": "2026-12-25"},
-    "checkers": {"version": 23, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/checkers.pck", "scene": "res://scenes/games/checkers/checkers.tscn", "updated": "2026-12-25"},
+    "checkers": {"version": 24, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/checkers.pck", "scene": "res://scenes/games/checkers/checkers.tscn", "updated": "2026-12-31"},
     "reversi": {"version": 24, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/reversi.pck", "scene": "res://scenes/games/reversi/reversi.tscn", "updated": "2026-12-25"},
     "reaction_test": {"version": 21, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/reaction_test.pck", "scene": "res://scenes/games/reaction_test/reaction_test.tscn", "updated": "2026-12-24"},
     "lights_out": {"version": 21, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/lights_out.pck", "scene": "res://scenes/games/lights_out/lights_out.tscn", "updated": "2026-12-25"},
