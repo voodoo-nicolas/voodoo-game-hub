@@ -377,6 +377,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "clue", "play_color": Color("ff8a3c"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Fill the white squares with 1–9 so every run adds up to its clue.",
 		"logo": _draw_home_logo,
