@@ -2174,6 +2174,13 @@ class MenuLanding extends Control:
 			b.add_theme_font_size_override("font_size", fs)
 			var x := W - pad - bw - float(i % 2) * W * 0.05 - float(i) * W * 0.015
 			var r := Rect2(x, y, bw, pitch - 14.0)
+			if i == 0:
+				b.alignment = HORIZONTAL_ALIGNMENT_CENTER   # the word in the middle of its PLAY look
+			elif not wide:
+				# 2026-12-31: black words stood on the coloured side of a phone; they start right of the slash
+				var pale := W * (0.62 - 0.24 * y / H) + 12.0
+				if W - 8.0 - pale >= b.get_combined_minimum_size().x:
+					r = Rect2(maxf(x, pale), y, W - 8.0 - maxf(x, pale), r.size.y)
 			_put(b, r)
 			b.pivot_offset = r.size * 0.5
 			b.rotation = deg_to_rad(-3.0 if i % 2 == 0 else 2.5)
