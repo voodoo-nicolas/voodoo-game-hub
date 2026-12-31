@@ -1,13 +1,11 @@
 {
- "hash": "528e80f6a675c019",
- "date": "2026-12-25",
+ "hash": "74264c94a8cf6226",
+ "date": "2026-12-31",
  "screens": [
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "♥  NEW GAME (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -28,20 +26,17 @@
   },
   {
    "id": "win",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@41 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@185 (PanelContainer)"
+    "@PanelContainer@186 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "♥  NEW GAME (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -62,20 +57,17 @@
   },
   {
    "id": "win",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@41 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@185 (PanelContainer)"
+    "@PanelContainer@186 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "♥  NEW GAME (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -96,11 +88,10 @@
   },
   {
    "id": "win",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@41 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@185 (PanelContainer)"
+    "@PanelContainer@186 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }
