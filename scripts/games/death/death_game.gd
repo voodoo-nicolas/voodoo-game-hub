@@ -226,11 +226,13 @@ func _build_ui() -> void:
 		"landing_style": Carousel,
 		"records": true,
 		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words, only RESUME keeps a shape
 		"card_look": Callable(Carousel, "card_look"),
 		"pause_look": Callable(Carousel, "pause_look"),
 		"thread": Callable(Carousel, "thread"),
 		"help": preload("res://scripts/games/death/death_help.gd"),
 		"info": info,
+		"play_look": "coffin", "play_color": Color("a8683c"),  # STANDARDS §9.8a
 		"accent": HomeKit.MAGENTA,
 		"subtitle": "Skeleton crews. Destructible graveyards. Mind the wind.",
 		# "logo": _draw_home_logo,  (off: the carousel Landing shows the owner's picture, title painted in)
@@ -260,7 +262,7 @@ func _build_ui() -> void:
 		"board": "Wins",
 		"extra": _add_setup,
 		# "options": _add_options,  (owner 2026-12-15: match settings are not Options; they live in CREATE GAME)
-		"options": _add_controls_options,  # Dec-2026 audit (STANDARDS §19a): only the on-screen buttons' opacity
+		"options_controls": _add_controls_options,  # Dec-2026 audit (STANDARDS §19a): only the on-screen buttons' opacity
 		"custom_get": _custom_get,         # CREATE GAME reads and changes the crews and rules here
 		"custom_set": _custom_set,
 		"restart": _restart,
@@ -554,6 +556,9 @@ func _layout() -> void:
 	btn_fuse.position = Vector2(s.end.x - 200 - 96 - 4, s.position.y)
 	btn_tilt.position = btn_fuse.position
 	btn_weapon.position.x = btn_fuse.position.x - 236
+	# 2026-12-31: on a 16:9 screen the weapon button hid half the wind gauge
+	wind_bar.position.x = maxf(s.position.x + 262, minf(wind_bar.position.x, btn_weapon.position.x - 12 - wind_bar.size.x))
+	lbl_wind.position.x = wind_bar.position.x + wind_bar.size.x / 2.0 - 20
 	var b := s.end
 	hud.get_node("Left").position = Vector2(s.position.x, b.y - 96)
 	hud.get_node("Right").position = Vector2(s.position.x + 108, b.y - 96)
@@ -722,23 +727,10 @@ func _load_prefs() -> void:
 ## ⚙ Options (Dec-2026 audit, STANDARDS §19a): DEATH's own on-screen buttons are not the shared Pad, so they get the
 ## Pad's opacity slider here: 0-100 % in steps of 5, live. Faded buttons still work; ⏸ never goes below 40 %.
 func _add_controls_options(body: VBoxContainer) -> void:
-	body.add_child(home.section(tr("Controls")))
-	var lbl := Label.new()
-	lbl.text = tr("Button opacity: %d%%") % ctl_opacity
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	body.add_child(lbl)
-	var sl := HSlider.new()
-	sl.min_value = 0
-	sl.max_value = 100
-	sl.step = 5
-	sl.value = ctl_opacity
-	sl.custom_minimum_size = Vector2(320, 48)
-	sl.value_changed.connect(_on_opacity.bind(lbl))
-	body.add_child(sl)
+	body.add_child(home.opt_slider(tr("Opacity (0 = invisible, still works)"), ctl_opacity / 100.0, 0.0, 1.0, 0.05, _on_opacity))
 
-func _on_opacity(v: float, lbl: Label) -> void:
-	ctl_opacity = int(v)
-	lbl.text = tr("Button opacity: %d%%") % ctl_opacity
+func _on_opacity(v: float) -> void:
+	ctl_opacity = roundi(v * 100.0)
 	_apply_opacity()
 	_save_prefs()   # (a tap on the bar changes it without a drag: save every step, the file is tiny)
 
@@ -799,6 +791,16 @@ func _rng() -> RandomNumberGenerator:
 
 func _team_names() -> Array:
 	return DeathEngine.TEAM_NAMES.map(func(n): return tr(n))
+
+## For the screen pictures (tools/box_steps.json).
+func review_win() -> void:
+	mission = 0
+	home.play_now(_start_campaign)
+	_on_over.call_deferred(0)
+
+func review_lose() -> void:
+	home.play_now(_start_campaign)
+	_on_over.call_deferred(1)
 
 func _start_quick(level: int) -> void:
 	quick_level = clampi(level, 0, 3)
@@ -1082,6 +1084,7 @@ func _match_ready(real: bool) -> void:
 	btn_next.visible = false
 	btn_again.text = tr("▶ Play again")
 	btn_again.visible = true
+	_one_lead()
 	tray.visible = false
 	charging = false
 	cpu_state = ""
@@ -1364,7 +1367,14 @@ func _campaign_result(w: int) -> void:
 		if st == 3:
 			info.add("Flawless missions")
 	btn_next.visible = mission + 1 < Campaign.count()
+	_one_lead()
 	call_deferred("_layout")
+
+## One coffin on the result card: Next mission wears it when there is one, Play again is then plain text (§9.8a).
+func _one_lead() -> void:
+	var plate = btn_again.get_node_or_null("PlayPlate")
+	if plate:
+		plate.visible = not btn_next.visible
 
 func _new_match_quiet_later() -> void:
 	var t := create_tween()
