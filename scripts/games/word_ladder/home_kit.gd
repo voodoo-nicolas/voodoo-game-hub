@@ -1649,7 +1649,8 @@ class _PlayPlate extends Control:
 						var y1 := y0 + (h - 8.0) / n * 0.5
 						draw_colored_polygon(PackedVector2Array([Vector2(side + 6, y0 + 8), Vector2(side + 32, y0), Vector2(side + 32, y1), Vector2(side + 6, y1 + 8)]), c)
 				draw_line(Vector2(48, 7), Vector2(w - 48, 7), Color(1, 1, 1, 0.25), 2.0)
-				draw_line(Vector2(48, h - 14), Vector2(w - 48, h - 14), c, 3.0)
+				if not b.get_children().any(func(k): return k is Label and k.text != ""):   # the small line under PLAY stands there
+					draw_line(Vector2(48, h - 14), Vector2(w - 48, h - 14), c, 3.0)
 			"pixel":  # stepped corners, two flat tones
 				var u := maxf(5.0, roundf(h / 13.0))
 				for lay in [[Vector2(0, u), shade], [sink * 0.5, c]]:
