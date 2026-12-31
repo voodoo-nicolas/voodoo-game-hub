@@ -306,7 +306,12 @@ func net_in(seat: int, event: String, p: Dictionary) -> void:
 	q.jets = f & 4 != 0
 	q.safe = f & 8 != 0
 	if p.get("b") is Array and p.b.size() == 4:
-		q["build"] = [str(p.b[0]), str(p.b[1]), str(p.b[2]), str(p.b[3])]
+		var made: Dictionary = Data.START_BUILD.duplicate()
+		for i in 4:
+			var part := Data.frame(str(p.b[i]))
+			if not part.is_empty() and part.slot == Data.SLOTS[i]:
+				made[part.slot] = part.id
+		q["build"] = made
 	if p.get("w") is Array and p.w.size() == 2:
 		q.arms = [Data.weapon(str(p.w[0])), Data.weapon(str(p.w[1]))]
 	var is_down := f & 16 != 0
@@ -314,6 +319,8 @@ func net_in(seat: int, event: String, p: Dictionary) -> void:
 	if r == null and not is_down:                        # new here, or back on their feet
 		r = _spawn("pilot", q.pos)
 		r["seat"] = seat
+		r["build"] = q.get("build", Data.START_BUILD)
+		r["arms"] = [q.arms[0].id, q.arms[1].id]
 		r.pos = q.pos
 		r.yaw = q.yaw
 		r.state = "walk"

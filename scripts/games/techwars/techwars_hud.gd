@@ -2,6 +2,10 @@ extends Control
 
 ## TechWars: what the visor shows. Bars and marks are thin lines and segments on the glass, no boxes; the frame of the
 ## helmet round it swings a little when you turn. Reads the game and the rules, changes nothing.
+## Top: a compass band with everything that matters on it, under it what to do (DESTROY red, PROTECT blue, GATHER pink,
+## REACH yellow; the same colours on the marks in the world and on the map). Top right: a map of the streets that turns with
+## you. Round the cross: jets and running energy on the left, heat on the right, speed, height, rounds of both arms.
+## Bottom: shield and armor. The Wasp and the Eagle have a picture of their own.
 
 const Data = preload("res://scripts/games/techwars/techwars_data.gd")
 const AMBER := Color("ffb347")
@@ -9,7 +13,23 @@ const ICE := Color("8fe8ff")
 const BONE := Color("eef3f2")
 const RED := Color("ff4a36")
 const GREEN := Color("55f09a")
+const YELLOW := Color("ffd84a")
+const PINK := Color("ff9ac6")
+const BLUE := Color("5cc4ff")
 const DARK := Color(0.02, 0.025, 0.03)
+const Map = preload("res://scripts/games/techwars/techwars_map.gd")
+## What to do, by kind of objective: [the word, what with, colour, sign].
+const TASKS := {
+	"clear": ["DESTROY", "every machine", RED, "x"],
+	"hunt": ["DESTROY", "the hunter", RED, "x"],
+	"boss": ["DESTROY", "the boss", RED, "x"],
+	"cores": ["DESTROY", "the Reactors", RED, "x"],
+	"hold": ["PROTECT", "the Beacon", BLUE, "shield"],
+	"escort": ["PROTECT", "the Hauler", BLUE, "shield"],
+	"go": ["GATHER", "the Rustblooms", PINK, "flower"],
+	"run": ["REACH", "the lights", YELLOW, "flag"],
+	"survival": ["SURVIVE", "as long as you can", AMBER, "x"],
+}
 const BOOT := 2.4                # seconds the suit takes to wake up
 
 var game
@@ -34,6 +54,10 @@ var crack := 0.0
 var shown := {"hp": 1.0, "shield": 1.0, "score": 0.0}
 var frame: Frame
 var glass: Cracks
+var mini: Mini
+var task_t := 9.0                # seconds since this objective was announced
+var song := ""
+var song_t := 0.0
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -46,6 +70,10 @@ func _ready() -> void:
 	add_child(frame)
 	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	frame.show_behind_parent = true
+	mini = Mini.new()
+	mini.hud = self
+	add_child(mini)
+	mini.show_behind_parent = true
 	glass.show_behind_parent = true
 
 func reset() -> void:
@@ -58,6 +86,16 @@ func reset() -> void:
 	red = 0.0
 	boot = 9.0
 	shown = {"hp": 1.0, "shield": 1.0, "score": 0.0}
+	task_t = 9.0
+	mini.old = true
+
+## The objective, big, for a moment.
+func announce() -> void:
+	task_t = 0.0
+
+func now_song(title: String) -> void:
+	song = title
+	song_t = 7.0
 
 func start(short: bool) -> void:
 	boot = BOOT - 0.7 if short else 0.0
@@ -102,6 +140,8 @@ func tick(dt: float) -> void:
 	note_t = maxf(0.0, note_t - dt)
 	talk_t = maxf(0.0, talk_t - dt)
 	talk_age += dt
+	task_t += dt
+	song_t = maxf(0.0, song_t - dt)
 	hit_t = maxf(0.0, hit_t - dt)
 	red = maxf(0.0, red - dt * 1.4)
 	for x in feeds.duplicate():
@@ -116,6 +156,9 @@ func tick(dt: float) -> void:
 	var e = game.engine
 	var on: bool = e != null and game.phase in ["fight", "end"]
 	frame.visible = on
+	mini.visible = on and game.phase == "fight" and boot > 2.0 and e.wasp == null and e.over_t <= 0.0 and e.hp > 0.0
+	if mini.visible:
+		mini.follow(e)
 	glass.visible = on and e.hp < e.hp_max * 0.45
 	if on:
 		main = GREEN if game.skin == "voodoo" else ICE
@@ -206,15 +249,26 @@ func _draw() -> void:
 	if game.phase == "end":
 		return
 	var k := clampf((boot - 1.95) * 2.5, 0.0, 1.0)
+	if e.wasp != null and not e.over:
+		_wasp_view(e)
+		_song(1.0)
+		return
+	if game.world._over > 0.35 and not e.over:
+		_eagle_view(e)
+		return
 	if k > 0.0:
 		_foes(e, k)
 		_cross(e, k)
 		_body(e, k)
 		_radar(e, k)
 		_goal(e, k)
+		_compass(e, k)
 		_light(e, k)
+		_things(e, k)
+		_task(e, k)
+		_song(k)
 		for i in feeds.size():
-			text(Vector2(34, 128 + i * 30) * u, feeds[i][0], 21, Color(feeds[i][1], k * clampf(feeds[i][2], 0.0, 1.0)))
+			text(Vector2(34, 164 + i * 30) * u, feeds[i][0], 21, Color(feeds[i][1], k * clampf(feeds[i][2], 0.0, 1.0)))
 		_from(e)
 		for p in pops:
 			var at: Vector2 = game.world.spot(p.p)
@@ -222,7 +276,7 @@ func _draw() -> void:
 				text(at + Vector2(-150 * u, (p.t - 1.3) * 60.0 * u), p.text, 24, Color(p.col, clampf(p.t * 2.0, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, 300 * u)
 	if boot < BOOT:
 		_wake()
-	if note_t > 0.0 and k > 0.5:
+	if note_t > 0.0 and k > 0.5 and task_t > 3.4:
 		mid(size.y * 0.30, note, 32, Color(note_col, clampf(note_t * 2.0, 0.0, 1.0)))
 	if talk_t > 0.0 and k > 0.3:
 		_radio()
@@ -248,9 +302,21 @@ func _cross(e, k: float) -> void:
 		draw_line(o + d * spread * u, o + d * (spread + 11.0) * u, Color(DARK, 0.6 * k), 5.0 * u)
 		draw_line(o + d * spread * u, o + d * (spread + 11.0) * u, col, 2.4 * u)
 	draw_line(o - Vector2(1.6, 0) * u, o + Vector2(1.6, 0) * u, col, 3.2 * u)
-	# energy on the left, heat on the right
+	# on the left the jets and, inside, running energy; heat on the right
 	var hot: float = e.heat / 100.0
-	_bow(o, 92 * u, true, e.energy / 100.0, Color(main if e.energy > 34.0 else AMBER, 0.9 * k))
+	_bow(o, 104 * u, true, e.fuel / e.jet_max, Color(main if e.fuel > e.jet_max * 0.2 else RED, 0.9 * k))
+	_bow(o, 90 * u, true, e.energy / e.run_max, Color(GREEN if e.energy > 34.0 else AMBER, 0.9 * k))
+	text(o + Vector2(-206, 76) * u, tr("JETS"), 15, Color(main, 0.85 * k), HORIZONTAL_ALIGNMENT_RIGHT, 112 * u)
+	text(o + Vector2(-174, 94) * u, tr("RUN"), 15, Color(GREEN, 0.85 * k), HORIZONTAL_ALIGNMENT_RIGHT, 112 * u)
+	text(o + Vector2(80, 76) * u, tr("HEAT"), 15, Color(AMBER, 0.85 * k), HORIZONTAL_ALIGNMENT_LEFT, 112 * u)
+	# how fast, how high
+	text(o + Vector2(-250, 8) * u, str(int(round(Vector2(e.vel.x, e.vel.z).length() * 3.6))), 25, Color(BONE, 0.95 * k), HORIZONTAL_ALIGNMENT_RIGHT, 130 * u)
+	text(o + Vector2(-250, 25) * u, "km/h", 14, Color(BONE, 0.65 * k), HORIZONTAL_ALIGNMENT_RIGHT, 130 * u)
+	text(o + Vector2(120, 8) * u, str(maxi(0, int(round(e.pos.y)))) + " m", 25, Color(BONE, 0.95 * k), HORIZONTAL_ALIGNMENT_LEFT, 130 * u)
+	text(o + Vector2(120, 25) * u, tr("HEIGHT"), 14, Color(BONE, 0.65 * k), HORIZONTAL_ALIGNMENT_LEFT, 130 * u)
+	if e.night and not e.melted:
+		var seen: bool = e.loud > 0.0 or e.robots.any(func(q): return q.team == 1 and q.state == "walk" and q.sees and q.kind != "core")
+		mid(o.y + 128 * u, tr("THEY SEE YOU") if seen else tr("UNSEEN"), 17, Color(RED if seen else GREEN, 0.9 * k))
 	var hc := AMBER.lerp(RED, clampf((hot - 0.5) * 2.0, 0.0, 1.0))
 	if e.melted and fmod(clock, 0.3) < 0.15:
 		hc = BONE
@@ -272,26 +338,52 @@ func _body(e, k: float) -> void:
 	var hp: float = e.hp / e.hp_max
 	_bar(at + Vector2(0, 24 * u), w, 16 * u, hp * k, 10, BONE if hp > 0.35 else (RED if fmod(clock, 0.6) < 0.4 else AMBER), shown.hp)
 	_bar(at + Vector2(0, 8 * u), w, 7 * u, e.shield / e.shield_max * k, 10, main if e.quiet > 0.3 else BONE)
-	text(at + Vector2(w + 14 * u, 40 * u), str(ceili(e.hp)), 26, Color(BONE, k))
-	# a cross for the armor, drawn
-	var c := at + Vector2(-22 * u, 32 * u)
-	draw_line(c - Vector2(9, 0) * u, c + Vector2(9, 0) * u, Color(BONE, k), 6 * u)
-	draw_line(c - Vector2(0, 9) * u, c + Vector2(0, 9) * u, Color(BONE, k), 6 * u)
-	# the arms: how soon they fire again
+	text(at + Vector2(w + 14 * u, 40 * u), str(ceili(e.hp)), 28, Color(BONE if hp > 0.35 else RED, k))
+	text(at + Vector2(w + 14 * u, 15 * u), tr("ARMOR"), 14, Color(BONE, 0.7 * k))
+	text(at + Vector2(-144 * u, 40 * u), str(ceili(e.shield)), 28, Color(main if e.quiet > 0.3 else BONE, k), HORIZONTAL_ALIGNMENT_RIGHT, 130 * u)
+	text(at + Vector2(-144 * u, 15 * u), tr("SHIELD"), 14, Color(main, 0.75 * k), HORIZONTAL_ALIGNMENT_RIGHT, 130 * u)
+	# the arms: rounds left, and how soon they fire again
 	for i in 2:
 		var a: Dictionary = e.arms[i]
-		if a.gap < 0.6:
-			continue
-		var ready: float = 1.0 - clampf(e.wait[i] / a.gap, 0.0, 1.0)
-		var x := size.x * 0.5 + (1.0 if i == 0 else -1.0) * 128.0 * u
-		var y := size.y * 0.5 + 44.0 * u
-		draw_line(Vector2(x - 18 * u, y), Vector2(x + 18 * u, y), Color(DARK, 0.5 * k), 7 * u)
-		draw_line(Vector2(x - 18 * u, y), Vector2(x - 18 * u + 36 * u * ready, y), Color(main if ready >= 1.0 else AMBER, 0.9 * k), 4 * u)
+		var side := 1.0 if i == 0 else -1.0
+		var x := size.x * 0.5 + side * 118.0 * u
+		var y := size.y * 0.5 + 128.0 * u
+		var left: float = e.ammo[i] / e.ammo_max[i]
+		var dry: bool = e.ammo[i] < (1.0 if a.gap > 0.0 else 3.0)
+		var c := RED if dry else (AMBER if left < 0.25 else BONE)
+		if dry and fmod(clock, 0.5) < 0.2:
+			c = Color(RED, 0.4)
+		text(Vector2(x - (0.0 if i == 0 else 150.0 * u), y), str(int(e.ammo[i])), 30, Color(c, c.a * k), HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT, 150 * u)
+		text(Vector2(x - (0.0 if i == 0 else 150.0 * u), y + 18 * u), tr("EMPTY") if dry else tr(a.name), 14, Color(c, 0.75 * k), HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT, 150 * u)
+		if a.gap >= 0.6:
+			var ready: float = 1.0 - clampf(e.wait[i] / a.gap, 0.0, 1.0)
+			draw_line(Vector2(x, y + 27 * u), Vector2(x + side * 60 * u, y + 27 * u), Color(DARK, 0.5 * k), 6 * u)
+			draw_line(Vector2(x, y + 27 * u), Vector2(x + side * 60 * u * ready, y + 27 * u), Color(main if ready >= 1.0 else AMBER, 0.9 * k), 3.4 * u)
+	_gear(e, k)
+
+## The drone and the night glasses, under the map: a word, how long it still takes, and its key on a PC.
+func _gear(e, k: float) -> void:
+	if e.spec.type == "battle" and e.kit.get("drone", "") == "":
+		return
+	var x := size.x - 300.0 * u
+	var y := 252.0 * u
+	var keys: bool = not game._touch() and not game._gamepad()
+	var on: bool = e.gunner_t > 0.0 or e.medic_t > 0.0 or e.decoy != null or e.scan_t > 0.0
+	var c := GREEN if on else (BONE if e.drone_wait <= 0.0 else Color(BONE, 0.55))
+	var line: String = tr(Data.drone(e.drone_id()).name)
+	if e.drone_wait > 0.0:
+		line += "  %d" % ceili(e.drone_wait)
+	elif keys:
+		line += "  [F]"
+	text(Vector2(x, y), line, 19, Color(c, c.a * k), HORIZONTAL_ALIGNMENT_RIGHT, 266 * u)
+	if e.night or e.nv:
+		text(Vector2(x, y + 25 * u), tr("Night vision") + ("  [V]" if keys else ""), 19, Color(GREEN if e.nv else BONE, k), HORIZONTAL_ALIGNMENT_RIGHT, 266 * u)
 
 ## Marks on the robots: a corner bracket round the one you aim at, a line for its life, arrows to those you do not see.
 func _foes(e, k: float) -> void:
 	var o := size * 0.5
 	var ring := minf(size.x, size.y) * 0.36
+	var last: bool = e.spec.type in ["clear", "hunt", "boss"] and e.alive() <= 3     # the last ones are always marked
 	for r in e.robots:
 		if r.state == "dead":
 			continue
@@ -300,7 +392,11 @@ func _foes(e, k: float) -> void:
 		var at: Vector2 = game.world.spot(mid3)
 		var seen := at.x >= 0.0 and at.x <= size.x and at.y >= 0.0 and at.y <= size.y
 		var col := RED if r.team == 1 else ICE
-		var goal: bool = r.kind in ["core", "beacon"] or r.boss
+		if r.team == 0 and not r.has("seat"):
+			continue                                      # what you protect has its own mark (_things)
+		if r.hid > 0.5 and e.scan_t <= 0.0:
+			continue
+		var goal: bool = r.kind == "core" or r.boss or last
 		if r.has("seat"):
 			if not r.sees and r != e.aim_robot:
 				continue                                  # no looking through walls at other pilots
@@ -311,11 +407,11 @@ func _foes(e, k: float) -> void:
 			var a: float = atan2(to.x, -to.z) + e.yaw
 			var dir := Vector2(sin(a), -cos(a))
 			if d < 75.0 or goal:
-				_tri(o + dir * ring, dir, (11.0 if not goal else 15.0) * u, Color(col if r.kind != "core" else AMBER, (0.85 if r.act != "" or goal else 0.5) * k))
+				_tri(o + dir * ring, dir, (11.0 if not goal else 15.0) * u, Color(col, (0.85 if r.act != "" or goal else 0.5) * k))
 			continue
 		var px: float = clampf(r.big / maxf(d, 1.0) * size.y / (2.0 * tan(deg_to_rad(game.world.cam.fov * 0.5))) * 1.15, 14.0 * u, size.y * 0.42)
-		if r == e.aim_robot or r.boss or r.kind in ["core", "beacon"]:
-			var c := Color(col if r.kind != "core" else AMBER, (0.95 if r == e.aim_robot else 0.45) * k)
+		if r == e.aim_robot or r.boss or r.kind == "core":
+			var c := Color(col, (0.95 if r == e.aim_robot else 0.45) * k)
 			for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 				var p: Vector2 = at + q * px
 				draw_line(p, p - Vector2(q.x * px * 0.35, 0), c, 2.4 * u)
@@ -325,9 +421,11 @@ func _foes(e, k: float) -> void:
 			var y := at.y - px - 9.0 * u
 			draw_line(Vector2(at.x - w * 0.5, y), Vector2(at.x + w * 0.5, y), Color(DARK, 0.6 * k), 7 * u)
 			draw_line(Vector2(at.x - w * 0.5, y), Vector2(at.x - w * 0.5 + w * r.hp / r.max, y), Color(RED, 0.95 * k), 4 * u)
-		elif r.kind == "core":
-			text(Vector2(at.x - 90 * u, maxf(at.y - px - 12 * u, 104 * u)), "%d m" % int(d), 19, Color(AMBER, 0.9 * k), HORIZONTAL_ALIGNMENT_CENTER, 180 * u)
-		if r == e.locked and r != e.aim_robot and e.arms[1].kind == "missile":
+		if r.kind == "core" or last and d > 40.0 or e.scan_t > 0.0 and not r.sees:
+			var y := maxf(at.y - px - 14 * u, 150 * u)
+			_sign("x", Vector2(at.x, y - 22 * u), 8.0 * u, Color(RED, 0.9 * k))
+			text(Vector2(at.x - 90 * u, y), "%d m" % int(d), 18, Color(RED.lerp(BONE, 0.35), 0.95 * k), HORIZONTAL_ALIGNMENT_CENTER, 180 * u)
+		if r == e.locked and r != e.aim_robot and (e.arms[0].kind == "missile" or e.arms[1].kind == "missile"):
 			for i in 4:                                  # the missiles want this one
 				var a0 := i * PI * 0.5
 				var p0 := at + Vector2(cos(a0), sin(a0)) * px * 1.15
@@ -336,13 +434,19 @@ func _foes(e, k: float) -> void:
 				draw_line(p1, p1.lerp(p0, 0.36), Color(AMBER, 0.7 * k), 2.2 * u)
 	if e.aim_robot != null and e.aim_robot.state != "dead":
 		var r = e.aim_robot
-		var x := size.x * 0.5 + 170.0 * u
-		var y := size.y * 0.5 - 62.0 * u
+		var x := size.x * 0.5 + 130.0 * u
+		var y := size.y * 0.5 - 66.0 * u
 		text(Vector2(x, y), tr(Data.ROBOTS[r.kind].name) if not r.has("seat") else str(r.get("name", "")), 21, Color(BONE, 0.95 * k))
 		if e.aim_part != "core" and e.aim_part != "" and not r.has("seat"):
 			var p: Dictionary = r.parts[e.aim_part]
 			text(Vector2(x, y + 24 * u), part_name(e.aim_part), 18, Color(AMBER if p.k > 1.3 else BONE, 0.9 * k))
 			_bar(Vector2(x, y + 31 * u), 92 * u, 5 * u, p.hp / p.max, 5, AMBER)
+	elif e.aim_box >= 0 and e.aim_box < e.map.boxes.size() and e.aim_dist < 130.0:
+		var b: Dictionary = e.map.boxes[e.aim_box]
+		if not b.gone and b.max < 1e8 and b.hp < b.max:     # this house is coming down
+			var x := size.x * 0.5 + 130.0 * u
+			text(Vector2(x, size.y * 0.5 - 66.0 * u), tr("Bridge") if b.k in ["bridge", "road"] else tr("Building"), 21, Color(BONE, 0.9 * k))
+			_bar(Vector2(x, size.y * 0.5 - 58.0 * u), 92 * u, 5 * u, b.hp / b.max, 5, YELLOW)
 	# a beam is being aimed at you
 	for r in e.robots:
 		if r.act == "lance" and r.state != "dead" and not (r.at_beacon and e.beacon() != null):
@@ -369,46 +473,277 @@ func part_name(k: String) -> String:
 			return tr("Reactor")
 	return ""
 
+const MINI_R := 78.0
+
+func map_middle() -> Vector2:
+	return Vector2(size.x - (MINI_R + 34.0) * u, (MINI_R + 30.0) * u)
+
+func map_reach(e) -> float:
+	return 58.0 + float(e.st.get("sight", 0.0)) * 0.7
+
+## What stands on the map (the streets themselves are Mini, one picture that turns).
 func _radar(e, k: float) -> void:
-	var r := 62.0 * u
-	var o := Vector2(size.x - r - 34.0 * u, r + 34.0 * u)
+	var r := MINI_R * u
+	var o := map_middle()
+	var far := map_reach(e)
 	var pts := PackedVector2Array()
-	for i in 33:
-		var a := i * TAU / 32.0
+	for i in 41:
+		var a := i * TAU / 40.0
 		pts.append(o + Vector2(cos(a), sin(a)) * r)
-	draw_colored_polygon(pts, Color(DARK, 0.42 * k))
-	draw_polyline(pts, Color(main, 0.55 * k), 2.0 * u)
-	var half := deg_to_rad(game.world.cam.fov * size.aspect() * 0.5) * 0.8
-	for s in [-1, 1]:
-		draw_line(o, o + Vector2(sin(half * s), -cos(half * s)) * r * 0.96, Color(main, 0.22 * k), 1.5 * u)
-	var sweep := fmod(clock * 1.6, TAU)
-	draw_line(o, o + Vector2(sin(sweep), -cos(sweep)) * r * 0.96, Color(main, 0.30 * k), 2.0 * u)
-	for x in e.robots:
-		if x.state == "dead" or x.has("seat") and not x.sees and x.pos.distance_to(e.pos) > 35.0:
-			continue
-		var to: Vector2 = Vector2(x.pos.x - e.pos.x, x.pos.z - e.pos.z).rotated(e.yaw) / 90.0
-		var at: Vector2 = o + to.limit_length(0.94) * r
-		var big: float = 3.2 + (2.2 if x.boss or x.kind in ["core", "beacon"] else 0.0)
-		draw_rect(Rect2(at - Vector2.ONE * big * u, Vector2.ONE * big * 2.0 * u), Color(ICE if x.team == 0 else (AMBER if x.kind == "core" else RED), k))
-	for d in e.drops:
-		var at: Vector2 = o + (Vector2(d.p.x - e.pos.x, d.p.z - e.pos.z).rotated(e.yaw) / 90.0).limit_length(0.94) * r
-		draw_line(at - Vector2(4, 0) * u, at + Vector2(4, 0) * u, Color(GREEN, k), 3 * u)
-		draw_line(at - Vector2(0, 4) * u, at + Vector2(0, 4) * u, Color(GREEN, k), 3 * u)
-	if e.point_i < e.points.size():
-		var at: Vector2 = o + (Vector2(e.points[e.point_i].x - e.pos.x, e.points[e.point_i].z - e.pos.z).rotated(e.yaw) / 90.0).limit_length(0.94) * r
-		draw_rect(Rect2(at - Vector2.ONE * 5.0 * u, Vector2.ONE * 10.0 * u), Color(AMBER, k))
-	_tri(o, Vector2(0, -1), 6.0 * u, Color(BONE, k))
+	draw_polyline(pts, Color(main, 0.6 * k), 2.4 * u)
+	if e.jammed:
+		if fmod(clock, 0.8) < 0.55:
+			text(o + Vector2(-r, 8 * u), tr("NO SIGNAL"), 20, Color(RED, k), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0)
+	else:
+		var half := deg_to_rad(game.world.cam.fov * size.aspect() * 0.5) * 0.8
+		draw_multiline(PackedVector2Array([o, o + Vector2(sin(half), -cos(half)) * r * 0.96, o, o + Vector2(-sin(half), -cos(half)) * r * 0.96]), Color(main, 0.30 * k), 1.6 * u)
+		for x in e.robots:
+			if x.state == "dead" or x.has("seat") and not x.sees and x.pos.distance_to(e.pos) > 35.0 or x.hid > 0.5 and e.scan_t <= 0.0:
+				continue
+			var at := _on_map(e, x.pos, o, r, far)
+			if x.team == 0 and not x.has("seat"):
+				_sign("shield", at, 8.0 * u, Color(BLUE, k))
+				continue
+			var big: float = (3.0 + (2.4 if x.boss or x.kind == "core" else 0.0)) * u
+			var c := RED if x.team == 1 else ICE
+			if x.kind == "core":
+				_sign("x", at, 6.0 * u, Color(c, k))
+			else:
+				draw_rect(Rect2(at - Vector2.ONE * (big + 1.4 * u), Vector2.ONE * (big + 1.4 * u) * 2.0), Color(DARK, 0.8 * k))
+				draw_rect(Rect2(at - Vector2.ONE * big, Vector2.ONE * big * 2.0), Color(c, k))
+		for d in e.drops:
+			var at := _on_map(e, d.p, o, r, far)
+			var c := YELLOW if d.get("k", "") == "ammo" else GREEN
+			draw_line(at - Vector2(4, 0) * u, at + Vector2(4, 0) * u, Color(c, k), 3 * u)
+			draw_line(at - Vector2(0, 4) * u, at + Vector2(0, 4) * u, Color(c, k), 3 * u)
+		if e.crate != null and (e.scan_t > 0.0 or e.crate.p.distance_to(e.pos) < 45.0):
+			draw_rect(Rect2(_on_map(e, e.crate.p, o, r, far) - Vector2.ONE * 4.5 * u, Vector2.ONE * 9.0 * u), Color(YELLOW, k))
+		if e.point_i < e.points.size():
+			_sign("flower" if e.spec.type == "go" else "flag", _on_map(e, e.points[e.point_i], o, r, far), 8.0 * u, Color(TASKS[e.spec.type][2], k))
+	_tri(o, Vector2(0, -1), 7.0 * u, Color(BONE, k))
 	if e.spec.type != "battle":
-		text(Vector2(o.x - r, o.y + r + 28 * u), str(int(round(shown.score))), 26, Color(BONE, k), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0)
+		text(Vector2(o.x - r, o.y + r + 26 * u), str(int(round(shown.score))), 24, Color(BONE, k), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0)
+
+func _on_map(e, p: Vector3, o: Vector2, r: float, far: float) -> Vector2:
+	return o + (Vector2(p.x - e.pos.x, p.z - e.pos.z).rotated(e.yaw) / far).limit_length(0.93) * r
+
+## Small signs: x = destroy, shield = protect, flower, flag, box.
+func _sign(kind: String, at: Vector2, r: float, col: Color) -> void:
+	var back := Color(0, 0, 0, 0.6 * col.a)
+	match kind:
+		"x":
+			for w in [[back, 0.75], [col, 0.42]]:
+				draw_line(at - Vector2(r, r) * 0.8, at + Vector2(r, r) * 0.8, w[0], r * w[1])
+				draw_line(at - Vector2(r, -r) * 0.8, at + Vector2(r, -r) * 0.8, w[0], r * w[1])
+		"shield":
+			var tone := PackedColorArray([col, col, col, col])
+			draw_primitive(PackedVector2Array([at + Vector2(-0.86, -0.9) * r, at + Vector2(0.86, -0.9) * r, at + Vector2(0.80, 0.2) * r, at + Vector2(-0.80, 0.2) * r]), tone, PackedVector2Array())
+			draw_primitive(PackedVector2Array([at + Vector2(-0.80, 0.2) * r, at + Vector2(0.80, 0.2) * r, at + Vector2(0, 1.1) * r]), PackedColorArray([col, col, col]), PackedVector2Array())
+			draw_line(at + Vector2(0, -0.55) * r, at + Vector2(0, 0.45) * r, back, r * 0.26)
+			draw_line(at + Vector2(-0.42, -0.18) * r, at + Vector2(0.42, -0.18) * r, back, r * 0.26)
+		"flower":
+			for i in 5:
+				var d := Vector2.from_angle(i * TAU / 5.0 - PI * 0.5)
+				_tri(at + d * r * 0.45, d, r * 0.62, col)
+			draw_rect(Rect2(at - Vector2.ONE * r * 0.24, Vector2.ONE * r * 0.48), Color(YELLOW, col.a))
+		"flag":
+			for q in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:
+				draw_line(at + q * r, at + Vector2(-q.y, q.x) * r, back, r * 0.55)
+			for q in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:
+				draw_line(at + q * r, at + Vector2(-q.y, q.x) * r, col, r * 0.34)
+		"box":
+			draw_rect(Rect2(at - Vector2.ONE * r, Vector2.ONE * r * 2.0), back)
+			draw_rect(Rect2(at - Vector2.ONE * r * 0.75, Vector2.ONE * r * 1.5), col)
+
+## The band of the compass: 130 degrees of it, with a mark for all that counts.
+func _compass(e, k: float) -> void:
+	var w := minf(size.x * 0.42, 540.0 * u)
+	var y := 40.0 * u
+	var half := deg_to_rad(65.0)
+	var x0 := size.x * 0.5
+	var ticks := PackedVector2Array()
+	for i in 24:
+		var off := wrapf(i * TAU / 24.0 + e.yaw, -PI, PI)
+		if absf(off) < half:
+			var x := x0 + off / half * w * 0.5
+			ticks.append_array([Vector2(x, y), Vector2(x, y - (11.0 if i % 3 == 0 else 6.0) * u)])
+			if i % 3 == 0:
+				var a := (1.0 - absf(off) / half * 0.7) * k
+				text(Vector2(x - 40 * u, y - 14 * u), tr(["N", "NE", "E", "SE", "S", "SW", "W", "NW"][i / 3]), 18 if i % 6 == 0 else 14, Color(BONE, a), HORIZONTAL_ALIGNMENT_CENTER, 80 * u)
+	draw_line(Vector2(x0 - w * 0.5, y + 1.0), Vector2(x0 + w * 0.5, y + 1.0), Color(DARK, 0.5 * k), 5.0 * u)
+	draw_line(Vector2(x0 - w * 0.5, y), Vector2(x0 + w * 0.5, y), Color(main, 0.55 * k), 2.0 * u)
+	if not ticks.is_empty():
+		draw_multiline(ticks, Color(main, 0.8 * k), 2.0 * u)
+	_tri(Vector2(x0, y + 7 * u), Vector2(0, -1), 6.0 * u, Color(BONE, k))
+	if e.jammed:
+		return
+	for r in e.robots:
+		if r.state == "dead" or r.has("seat") and not r.sees or r.hid > 0.5 and e.scan_t <= 0.0:
+			continue
+		if r.team == 0:
+			if not r.has("seat"):
+				_on_band(e, r.pos, "shield", BLUE, 9.0, w, y, half, k, true)
+		elif r.kind == "core":
+			_on_band(e, r.pos, "x", RED, 7.0, w, y, half, k, true)
+		else:
+			_on_band(e, r.pos, "", RED, 5.0 if not r.boss else 9.0, w, y, half, k * clampf(1.3 - r.pos.distance_to(e.pos) / 130.0, 0.3, 1.0), r.boss)
+	if e.point_i < e.points.size():
+		_on_band(e, e.points[e.point_i], TASKS[e.spec.type][3], TASKS[e.spec.type][2], 9.0, w, y, half, k, true)
+	if e.crate != null and (e.scan_t > 0.0 or e.crate.p.distance_to(e.pos) < 45.0):
+		_on_band(e, e.crate.p, "box", YELLOW, 6.0, w, y, half, k, true)
+
+func _on_band(e, p: Vector3, kind: String, c: Color, r: float, w: float, y: float, half: float, k: float, stay: bool) -> void:
+	var off := wrapf(atan2(p.x - e.pos.x, -(p.z - e.pos.z)) + e.yaw, -PI, PI)
+	if absf(off) > half:
+		if not stay:
+			return
+		off = half * signf(off) * 1.03                    # behind you: it waits at the end of the band
+	var at := Vector2(size.x * 0.5 + off / half * w * 0.5, y + 1.0)
+	if kind == "":
+		_tri(at + Vector2(0, -3 * u), Vector2(0, 1), r * u, Color(c, k))
+	else:
+		_sign(kind, at, r * u, Color(c, k))
+
+## The objective in big letters, when it begins.
+func _task(e, k: float) -> void:
+	if task_t > 3.4 or not TASKS.has(e.spec.type):
+		return
+	var q: Array = TASKS[e.spec.type]
+	var a := clampf(task_t * 5.0, 0.0, 1.0) * clampf((3.4 - task_t) * 2.5, 0.0, 1.0) * k
+	var y := size.y * 0.30
+	_sign(q[3], Vector2(size.x * 0.5, y - 66 * u), 21.0 * u * (1.0 + 0.5 * maxf(0.0, 0.25 - task_t) * 4.0), Color(q[2], a))
+	mid(y, tr(q[0]), 60, Color(q[2], a))
+	var what: String = tr(q[1])
+	if e.spec.type in ["boss", "hunt"]:
+		for r in e.robots:
+			if r.boss and r.state != "dead":
+				what = tr(Data.ROBOTS[r.kind].name)
+	mid(y + 38 * u, what, 28, Color(BONE, a))
+
+## What you look after, with its life over it; the yellow crate when it is near.
+func _things(e, k: float) -> void:
+	for r in e.robots:
+		if r.team != 0 or r.has("seat") or r.state == "dead":
+			continue
+		var p: Vector3 = r.pos + Vector3(0, 6.5 if r.kind == "hauler" else 9.0, 0)
+		var at := _mark(e, p, "shield", BLUE, k, tr("PROTECT"))
+		if at.x >= 0.0:
+			var low: bool = r.hp < r.max * 0.5
+			_bar(at + Vector2(-46 * u, 14 * u), 92 * u, 7 * u, r.hp / r.max, 8, BLUE if not low else (RED if fmod(clock, 0.5) < 0.3 else AMBER))
+	if e.crate != null and (e.scan_t > 0.0 or e.crate.p.distance_to(e.pos) < 34.0):
+		_mark(e, e.crate.p + Vector3(0, 2.4, 0), "box", YELLOW, k, tr("CRATE"))
+
+## A sign over something in the world, or an arrow on the ring when it is out of sight. Returns where, or (-1, -1).
+func _mark(e, p: Vector3, kind: String, c: Color, k: float, word: String) -> Vector2:
+	var d: float = Vector2(p.x - e.pos.x, p.z - e.pos.z).length()
+	var at: Vector2 = game.world.spot(p)
+	if at.x >= 0.0 and at.x <= size.x and at.y >= 0.0 and at.y <= size.y:
+		at.y = maxf(at.y, 176.0 * u)
+		_sign(kind, at + Vector2(0, -12 * u), 13.0 * u, Color(c, k))
+		text(at + Vector2(-110 * u, -36 * u), "%s  %d m" % [word, int(d)], 19, Color(c, k), HORIZONTAL_ALIGNMENT_CENTER, 220 * u)
+		return at
+	var to: Vector3 = p - e.pos
+	var a: float = atan2(to.x, -to.z) + e.yaw
+	var dir := Vector2(sin(a), -cos(a))
+	var ring := minf(size.x, size.y) * 0.36
+	_tri(size * 0.5 + dir * ring, dir, 17.0 * u, Color(c, k))
+	_sign(kind, size * 0.5 + dir * (ring - 30.0 * u), 9.0 * u, Color(c, k))
+	text(size * 0.5 + dir * (ring - 58.0 * u) + Vector2(-60 * u, 7 * u), "%d m" % int(d), 18, Color(c, k), HORIZONTAL_ALIGNMENT_CENTER, 120 * u)
+	return Vector2(-1, -1)
+
+func _song(k: float) -> void:
+	if song_t <= 0.0 or song == "":
+		return
+	var a := clampf(song_t, 0.0, 1.0) * clampf((7.0 - song_t) * 3.0, 0.0, 1.0) * k
+	var o := Vector2(46, 122) * u
+	for i in 2:                                          # two notes, drawn
+		var x := o.x + i * 11.0 * u
+		draw_line(Vector2(x, o.y - 18 * u), Vector2(x, o.y - 2 * u), Color(PINK, a), 2.6 * u)
+		draw_line(Vector2(x - 6 * u, o.y - 2 * u), Vector2(x, o.y - 3 * u), Color(PINK, a), 6.0 * u)
+	draw_line(Vector2(o.x, o.y - 17 * u), Vector2(o.x + 11 * u, o.y - 19 * u), Color(PINK, a), 4.0 * u)
+	text(o + Vector2(24, 0) * u, song, 20, Color(BONE, a), HORIZONTAL_ALIGNMENT_LEFT, 300 * u)
+	if not game._touch() and not game._gamepad():
+		text(o + Vector2(24, 22) * u, tr("N: next song   B: play it less"), 14, Color(BONE, 0.7 * a), HORIZONTAL_ALIGNMENT_LEFT, 300 * u)
+
+# ------------------------------------------------ through the eyes of a drone
+
+func _frame_marks(c: Color) -> void:
+	var m := Vector2(70, 56) * u
+	for q in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
+		var p := Vector2(lerpf(m.x, size.x - m.x, q.x), lerpf(m.y, size.y - m.y, q.y))
+		var d := Vector2(1.0 - 2.0 * q.x, 1.0 - 2.0 * q.y)
+		draw_line(p, p + Vector2(d.x * 70 * u, 0), c, 3.0 * u)
+		draw_line(p, p + Vector2(0, d.y * 50 * u), c, 3.0 * u)
+
+func _wasp_view(e) -> void:
+	var o := size * 0.5
+	_frame_marks(Color(AMBER, 0.8))
+	for r in e.robots:
+		if r.state == "dead":
+			continue
+		var at: Vector2 = game.world.spot(e.middle(r))
+		if at.x < 0.0 or at.x > size.x or at.y < 0.0 or at.y > size.y:
+			continue
+		var d: float = e.middle(r).distance_to(e.wasp.p)
+		var c := RED if r.team == 1 else BLUE
+		var h := clampf(r.big / maxf(d, 1.0) * size.y * 0.6, 9.0 * u, size.y * 0.4)
+		for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+			draw_line(at + q * h, at + q * h - Vector2(q.x * h * 0.4, 0), Color(c, 0.9), 2.2 * u)
+			draw_line(at + q * h, at + q * h - Vector2(0, q.y * h * 0.4), Color(c, 0.9), 2.2 * u)
+		text(at + Vector2(-60 * u, -h - 6 * u), "%d m" % int(d), 16, Color(c.lerp(BONE, 0.4), 0.95), HORIZONTAL_ALIGNMENT_CENTER, 120 * u)
+	for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+		draw_line(o + d * 14 * u, o + d * 34 * u, AMBER, 2.6 * u)
+	draw_line(o - Vector2(1.6, 0) * u, o + Vector2(1.6, 0) * u, AMBER, 3.4 * u)
+	mid(92 * u, tr("WASP"), 34, AMBER)
+	var left: float = clampf(e.wasp.t / 9.0, 0.0, 1.0)
+	var w := minf(size.x * 0.34, 400.0 * u)
+	_bar(Vector2((size.x - w) * 0.5, 106 * u), w, 9 * u, left, 18, AMBER if left > 0.3 else RED)
+	mid(size.y - 78 * u, tr("Steer it into them. FIRE blows it up now."), 22, BONE)
+
+func _eagle_view(e) -> void:
+	_frame_marks(Color(main, 0.8))
+	mid(92 * u, tr("EAGLE"), 34, main)
+	var n := 0
+	for r in e.robots:
+		if r.state == "dead":
+			continue
+		var at: Vector2 = game.world.spot(r.pos)
+		if at.x < 0.0:
+			continue
+		if r.team == 0:
+			_sign("shield", at, 13.0 * u, BLUE)
+			continue
+		n += 1
+		if r.kind == "core":
+			_sign("x", at, 12.0 * u, RED)
+			continue
+		var h: float = (7.0 + 5.0 * r.size) * u
+		for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+			draw_line(at + q * h, at + q * h - Vector2(q.x * h * 0.7, 0), RED, 2.6 * u)
+			draw_line(at + q * h, at + q * h - Vector2(0, q.y * h * 0.7), RED, 2.6 * u)
+	if e.crate != null:
+		var at: Vector2 = game.world.spot(e.crate.p)
+		_sign("box", at, 9.0 * u, YELLOW)
+		text(at + Vector2(-80 * u, -16 * u), tr("CRATE"), 17, YELLOW, HORIZONTAL_ALIGNMENT_CENTER, 160 * u)
+	if e.point_i < e.points.size():
+		_sign(TASKS[e.spec.type][3], game.world.spot(e.points[e.point_i]), 13.0 * u, TASKS[e.spec.type][2])
+	_tri(game.world.spot(e.pos), Vector2(0, -1), 14.0 * u, BONE)
+	mid(size.y - 104 * u, tr("%d machines on the field") % n, 24, BONE)
+	mid(size.y - 76 * u, tr("They stay marked for a while. Launch again to come back."), 18, Color(BONE, 0.8))
 
 func _goal(e, k: float) -> void:
-	var y := 46.0 * u
+	var y := 74.0 * u
 	var line := ""
+	var clock_ := "%d:%02d" % [int(ceil(e.hold_t)) / 60, int(ceil(e.hold_t)) % 60]
 	match str(e.spec.type):
 		"clear":
 			line = tr("Wave %d / %d") % [clampi(e.wave + 1, 1, e.spec.waves.size()), e.spec.waves.size()]
+			if e.wave >= 0:
+				line += "  ·  " + tr("%d left") % e.alive()
 		"hold":
-			line = tr("Hold the Beacon") + "   %d:%02d" % [int(ceil(e.hold_t)) / 60, int(ceil(e.hold_t)) % 60]
+			line = tr("Beacon") + "  " + clock_
+		"escort":
+			line = tr("Hauler") + "  " + tr("%d m to go") % int(maxf(0.0, (e.route.size() - 1 - e.route_i) * Map.CELL))
 		"cores":
 			line = tr("Reactors left: %d") % e.cores_left()
 		"survival":
@@ -416,28 +751,37 @@ func _goal(e, k: float) -> void:
 		"go":
 			line = tr("Rustblooms: %d / %d") % [e.point_i, e.points.size()]
 		"run":
-			line = tr("Lights: %d / %d") % [e.point_i, e.points.size()] + "   %d:%02d" % [int(ceil(e.hold_t)) / 60, int(ceil(e.hold_t)) % 60]
+			line = tr("Lights: %d / %d") % [e.point_i, e.points.size()] + "  " + clock_
 		"battle":
 			var s := int(ceil(e.left))
 			line = "%d:%02d" % [s / 60, s % 60]
 			_table(e, k, y + 34.0 * u)
 	var big: Array = []
 	for r in e.robots:
-		if r.boss and r.state != "dead" and r.state != "drop" or r.kind == "beacon" and r.state != "dead":
+		if r.boss and r.state != "dead" and r.state != "drop":
 			big.append(r)
-	if e.goals.size() > 1 and e.mission >= 0:
-		mid(32.0 * u, tr("Objective %d / %d") % [e.stage + 1, e.goals.size()], 23, Color(AMBER, 0.95 * k), size.x * 0.40)
-		y += 16.0 * u
-	if line != "":
+	if TASKS.has(e.spec.type):                           # the word for what to do, then how far it is
+		var q: Array = TASKS[e.spec.type]
+		var word: String = tr(q[0])
+		var fs := int(24 * u)
+		var wa := f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var wb := f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var x := (size.x - wa - wb - 40.0 * u) * 0.5
+		_sign(q[3], Vector2(x + 8 * u, y - 8 * u), 9.0 * u, Color(q[2], k))
+		text(Vector2(x + 24 * u, y), word, 24, Color(q[2], k))
+		text(Vector2(x + wa + 40 * u, y), line, 24, Color(BONE, 0.95 * k))
+		y += 22.0 * u
+		if e.goals.size() > 1 and e.mission >= 0:
+			mid(y, tr("Objective %d / %d") % [e.stage + 1, e.goals.size()], 16, Color(BONE, 0.7 * k), size.x * 0.40)
+			y += 14.0 * u
+	elif line != "":
 		mid(y, line, 25, Color(BONE, 0.95 * k), size.x * 0.44)
 		y += 14.0 * u
 	for r in big:
-		var w := minf(size.x * 0.40, 460.0 * u)
-		if r.boss:
-			mid(y, tr(Data.ROBOTS[r.kind].name).to_upper(), 23, Color(BONE, k), w)
-			y += 11.0 * u
-		_bar(Vector2((size.x - w) * 0.5, y), w, 10 * u, r.hp / r.max, 20, RED if r.boss else ICE)
-		y += 36.0 * u
+		var w := minf(size.x * 0.36, 420.0 * u)
+		mid(y + 8 * u, tr(Data.ROBOTS[r.kind].name).to_upper(), 21, Color(BONE, k), w)
+		_bar(Vector2((size.x - w) * 0.5, y + 15 * u), w, 9 * u, r.hp / r.max, 20, RED)
+		y += 42.0 * u
 
 ## Online: everybody's take-downs in one row, the best one hot.
 func _table(e, k: float, y: float) -> void:
@@ -452,27 +796,12 @@ func _table(e, k: float, y: float) -> void:
 			c = Color(BONE, 0.35)
 		text(Vector2(size.x * 0.5 + (s - n * 0.5) * w + 8 * u, y), "%s  %d" % [game._name(s), e.kills_of(s)], 23 if s != game.my_seat else 26, Color(c, c.a * k), HORIZONTAL_ALIGNMENT_CENTER, w - 16 * u)
 
-## A run: where the next light is.
+## A walk or a run: where the next bloom or light is.
 func _light(e, k: float) -> void:
 	if not e.spec.type in ["run", "go"] or e.point_i >= e.points.size() or e.over:
 		return
-	var p: Vector3 = e.points[e.point_i] + Vector3(0, 3.0, 0)
-	var d: float = Vector2(p.x - e.pos.x, p.z - e.pos.z).length()
-	var at: Vector2 = game.world.spot(p)
-	var hue: Color = Color("ff9ac6") if e.spec.type == "go" else AMBER
-	if at.x >= 0.0 and at.x <= size.x and at.y >= 0.0 and at.y <= size.y:
-		at.y = maxf(at.y, 150.0 * u)
-		for q in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:      # a diamond
-			var a: Vector2 = at + q * 15.0 * u
-			draw_line(a, at + Vector2(-q.y, q.x) * 15.0 * u, Color(hue, k), 3.0 * u)
-		text(at + Vector2(-90 * u, -24 * u), "%d m" % int(d), 21, Color(hue, k), HORIZONTAL_ALIGNMENT_CENTER, 180 * u)
-		return
-	var to: Vector3 = p - e.pos
-	var a: float = atan2(to.x, -to.z) + e.yaw
-	var dir := Vector2(sin(a), -cos(a))
-	var ring := minf(size.x, size.y) * 0.36
-	_tri(size * 0.5 + dir * ring, dir, 17.0 * u, Color(hue, k))
-	text(size * 0.5 + dir * (ring - 34.0 * u) + Vector2(-60 * u, 7 * u), "%d m" % int(d), 19, Color(hue, k), HORIZONTAL_ALIGNMENT_CENTER, 120 * u)
+	var q: Array = TASKS[e.spec.type]
+	_mark(e, e.points[e.point_i] + Vector3(0, 3.6, 0), q[3], q[2], k, tr(q[0]))
 
 ## Where a hit came from: a red wedge on a ring round the cross.
 func _from(e) -> void:
@@ -565,6 +894,81 @@ class Frame extends Control:
 			draw_polyline(side.slice(1, 5), lit, 4.0 * k)
 			for i in 3:                                # bolts
 				draw_circle(Vector2(x - s * (44 + i * 26) * k, (36 - i * 11.0) * k), 3.6 * k, lit)
+
+## The streets round you, turning with you: one picture of the field, cut round by a shader.
+class Mini extends Control:
+	var hud
+	var old := true
+	var tex: ImageTexture
+	var _gone := -1
+	var _map = null
+
+	const CODE := """
+shader_type canvas_item;
+uniform sampler2D field : filter_linear, repeat_disable;
+uniform vec2 at;
+uniform float yaw;
+uniform float reach;
+uniform float jam;
+uniform vec4 tint : source_color;
+void fragment() {
+	vec2 q = UV * 2.0 - 1.0;
+	float d = length(q);
+	if (d > 1.0) discard;
+	float s = sin(yaw), c = cos(yaw);
+	vec2 w = vec2(q.x * c + q.y * s, -q.x * s + q.y * c);
+	vec2 uv = at + w * reach;
+	vec4 m = texture(field, uv);
+	float in_it = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+	vec3 col = mix(vec3(0.02, 0.025, 0.03), m.rgb, in_it);
+	float n = fract(sin(dot(floor(q * 38.0) + floor(TIME * 14.0), vec2(12.98, 78.23))) * 43758.5);
+	col = mix(col, vec3(n * 0.45), jam);
+	COLOR = vec4(col + tint.rgb * 0.05, 0.74 - 0.20 * smoothstep(0.8, 1.0, d));
+}
+"""
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var m := ShaderMaterial.new()
+		m.shader = Shader.new()
+		m.shader.code = CODE
+		material = m
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color.WHITE)
+
+	func follow(e) -> void:
+		var r: float = MINI_R * hud.u
+		if size.x != r * 2.0:
+			size = Vector2.ONE * r * 2.0
+			queue_redraw()
+		position = hud.map_middle() - Vector2.ONE * r
+		if old or _map != e.map or _gone != e.map.fell.size():
+			_paint(e.map, Color(hud.main))
+			_map = e.map
+			_gone = e.map.fell.size()
+			old = false
+		var all := Map.HALF * 2.0
+		material.set_shader_parameter("at", Vector2(e.pos.x + Map.HALF, e.pos.z + Map.HALF) / all)
+		material.set_shader_parameter("yaw", e.yaw)
+		material.set_shader_parameter("reach", hud.map_reach(e) / all)
+		material.set_shader_parameter("jam", 1.0 if e.jammed else 0.0)
+
+	func _paint(map, tint: Color) -> void:
+		var n := 330
+		var q := n / (Map.HALF * 2.0)
+		var img := Image.create(n, n, false, Image.FORMAT_RGB8)
+		img.fill(Color("171b1d"))
+		if absf(map.canal) < Map.HALF:
+			img.fill_rect(Rect2i(0, int((map.canal - Map.BANK + Map.HALF) * q), n, int(Map.BANK * 2.0 * q)), Color("8a3a12") if map.hot else Color("1d4a66"))
+		for b in map.boxes:
+			if b.gone:
+				continue
+			var c := Color("4a4038") if b.k in ["rubble", "log"] else (Color("59646a") if b.k in ["bridge", "road"] else tint.darkened(0.62).lerp(tint, clampf(b.b.y / 50.0, 0.0, 0.45)))
+			var box := Rect2i(Vector2i(Vector2(b.a.x + Map.HALF, b.a.z + Map.HALF) * q), Vector2i((Vector2(b.b.x - b.a.x, b.b.z - b.a.z) * q).ceil()))
+			img.fill_rect(box, c)
+		tex = ImageTexture.create_from_image(img)
+		material.set_shader_parameter("field", tex)
 
 ## Cracks in the glass, the same ones each time.
 class Cracks extends Control:

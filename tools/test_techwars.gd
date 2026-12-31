@@ -539,8 +539,13 @@ func _bot(mis: int, level: int, runs: int = 2, zone: int = 0) -> void:
 		var worst := 0
 		var all := 0
 		var n := 0
-		var nav := Map.new(e.zone, e.seed_used, Data.is_boss(mis))
+		var nav := Map.new(e.zone, e.seed_used, Data.MISSIONS[mis].type in ["boss", "hunt"] if mis >= 0 else false)
+		var fell := 0
 		while not e.over and e.t < CAP:
+			if e.map.fell.size() != fell:                # a house came down: the streets are not what they were
+				fell = e.map.fell.size()
+				nav = Map.new(e.zone, e.seed_used, Data.MISSIONS[mis].type in ["boss", "hunt"] if mis >= 0 else false)
+				nav.again(e.map.fell)
 			var t0 := Time.get_ticks_usec()
 			var ev := e.step(1.0 / 30.0)
 			worst = maxi(worst, Time.get_ticks_usec() - t0)
@@ -613,7 +618,7 @@ func _bot(mis: int, level: int, runs: int = 2, zone: int = 0) -> void:
 			nav.aim_flow(e.pos)
 			for r in e.robots:
 				if r.state != "dead":
-					for b in e.map.boxes:
+					for b in e.map.boxes if r.roof < 0 else []:
 						if b.b.x > r.pos.x - 3.0 and b.a.x < r.pos.x + 3.0 and b.b.z > minf(r.pos.z, e.pos.z) - 1.0 and b.a.z < maxf(r.pos.z, e.pos.z) + 1.0:
 							print("      box %s %s - %s" % [b.k, b.a, b.b])
 					print("    left: %s at %s, %s, %d m, flow %d, act %s stun %.1f sees %s; pilot at %s" % [r.kind, r.pos, r.state, r.pos.distance_to(e.pos), nav.flow[nav.cell_of(r.pos.x, r.pos.z)], r.act, r.stun, r.sees, e.pos])

@@ -870,7 +870,7 @@ func _spawn(kind: String, at: Vector3) -> Dictionary:
 	var r := {"id": _uid, "kind": kind, "body": k.body, "size": size, "team": 1, "pos": at, "yaw": rng.randf() * TAU, "hp": full, "max": full, "parts": parts, "r": (1.2 if k.body == "biped" else 1.35) * size, "big": big,
 		"state": "drop", "v": Vector3.ZERO, "push": Vector3.ZERO, "cd": rng.randf_range(1.0, 2.6), "act": "", "act_t": 0.0, "act_n": 0, "turn_no": 0, "side": 1.0 if rng.randf() < 0.5 else -1.0, "side_t": rng.randf_range(1.0, 3.0),
 		"sees": false, "stun": 0.0, "burn": 0.0, "rammed": 0.0, "slow": 1.0, "blind": false, "boss": bool(k.get("boss", false)), "called": false, "hit_t": 9.0, "aim": Vector3.ZERO, "fly": 9.0 + rng.randf() * 6.0, "walk": 0.0, "at_beacon": rng.randf() < 0.65, "dead_t": 0.0,
-		"air": k.body in ["drone", "flyer"], "base": 0.0, "roof": -1, "hid": 0.0, "dome": float(k.get("dome", 0.0)) * Data.TOUGH[level], "dome_max": float(k.get("dome", 0.0)) * Data.TOUGH[level], "dome_t": 0.0, "mend": null, "on_t": 0.0}
+		"air": k.body in ["drone", "flyer"], "base": 0.0, "roof": -1, "hid": 0.0, "dome": float(k.get("dome", 0.0)) * Data.TOUGH[level], "dome_max": float(k.get("dome", 0.0)) * Data.TOUGH[level], "dome_t": 0.0, "mend": null, "on_t": 0.0, "lost": 0.0}
 	if k.body == "tank":
 		r.parts.reactor.c = Vector3(0, 1.9, 1.75) * size
 	if k.body == "flyer":
@@ -887,7 +887,7 @@ func _perch(r: Dictionary) -> void:
 	var best := -1.0
 	for i in map.boxes.size():
 		var b: Dictionary = map.boxes[i]
-		if b.gone or b.a.y > 1.0 or not (b.k in ["tower", "low", "block", "rock", "crate"]) or b.b.y < 5.5 or b.b.y > 34.0:
+		if b.gone or b.a.y > 1.0 or not (b.k in ["tower", "low", "block", "rock", "crate"]) or b.b.y < 5.5 or b.b.y > 21.0:
 			continue
 		var c := Vector3((b.a.x + b.b.x) * 0.5, b.b.y, (b.a.z + b.b.z) * 0.5)
 		var d := Vector2(c.x - pos.x, c.z - pos.z).length()
@@ -902,6 +902,24 @@ func _perch(r: Dictionary) -> void:
 			r.pos.x = c.x + clampf(to.x * 30.0, -maxf(half.x, 0.0), maxf(half.x, 0.0))
 			r.pos.z = c.z + clampf(to.y * 30.0, -maxf(half.y, 0.0), maxf(half.y, 0.0))
 			r.base = b.b.y
+
+## A Roofjack that has not seen you for a while leaps: to a roof with a view, or down into the street. (Without this a
+## mission could wait for ever for one that nobody finds.)
+func _leap(r: Dictionary) -> void:
+	r.lost = 0.0
+	var was: int = r.roof
+	r.roof = -1
+	r.base = 0.0
+	_perch(r)
+	if r.roof < 0 or r.roof == was or not map.sees(Vector3(r.pos.x, r.base + 3.0, r.pos.z), eye()):
+		r.roof = -1
+		r.base = 0.0
+		var p := map.open_spot(Vector3(pos.x, 0, pos.z), 26.0, 60.0, rng)
+		r.pos.x = p.x
+		r.pos.z = p.z
+	r.pos.y = r.base + 34.0
+	r.state = "drop"
+	r.act = ""
 
 func middle(r: Dictionary) -> Vector3:
 	return r.pos + r.parts.core.c.rotated(Vector3.UP, r.yaw)
@@ -1124,6 +1142,11 @@ func _robot(r: Dictionary, dt: float) -> void:
 			r.sees = false
 		if not r.sees and d < 30.0:                      # face to face under a pipe
 			r.sees = map.sees(r.pos + Vector3(0, 2.2, 0), pos + Vector3(0, 2.2, 0))
+	if k.get("perch", false) and mission > -2:
+		r.lost = 0.0 if r.sees else r.lost + dt
+		if r.lost > 13.0 and r.act == "":
+			_leap(r)
+			return
 	var turn: float = k.turn * (1.0 if not r.act == "lance" else 0.65)
 	if r.on_t <= 0.0 and not (r.act == "charge" and r.act_t < 1.0) and not (r.act == "lance" and r.act_t < 0.32):
 		r.yaw += clampf(wrapf(atan2(-dir.x, -dir.z) - r.yaw, -PI, PI), -turn * dt, turn * dt)
@@ -1695,10 +1718,11 @@ func _fall(dt: float) -> void:
 				if r.state == "walk" and not r.air and r.team == 1 and r.pos.x > b.a.x and r.pos.x < b.b.x and r.pos.z > b.a.z + 0.8 and r.pos.z < b.b.z - 0.8:
 					_squash(r, 999.0 if not r.boss else 400.0)
 		else:
-			_crush(Vector3(b.a.x, 0, b.a.z), Vector3(b.b.x, 2.0, b.b.z), 300.0, 12.0)
+			if b.a.y < 2.0:
+				_crush(Vector3(b.a.x, 0, b.a.z), Vector3(b.b.x, 2.0, b.b.z), 300.0, 12.0)
 			if not heap.is_empty():
 				_crush(heap.a, heap.b, 460.0, 30.0)
-			elif b.k == "beam":
+			elif b.k in ["beam", "road"]:
 				_crush(Vector3(b.a.x, 0, b.a.z), Vector3(b.b.x, 2.0, b.b.z), 400.0, 30.0)
 		_ev.append({"e": "fell", "b": f.b, "d": f.d, "made": made, "p": Vector3(c.x, 0, c.z), "high": b.b.y - b.a.y})
 		for i in tops:

@@ -39,6 +39,7 @@ func _init(p_zone: int, seed_: int, open_middle: bool) -> void:
 	rng.seed = seed_ * 7919 + p_zone * 101 + 5
 	_blocks(open_middle)
 	_water()
+	_overpass()
 	for b in boxes:
 		b.hp = strength(b)
 		b.max = b.hp
@@ -70,6 +71,10 @@ static func strength(b: Dictionary) -> float:
 			return 110.0 + 8.0 * s.y
 		"beam":
 			return 200.0
+		"road":
+			return 210.0
+		"pillar":
+			return 120.0
 	return 1e9
 
 ## A canal along a street in most places, with three bridges over it.
@@ -89,6 +94,27 @@ func _water() -> void:
 	for x in [-72.0, 0.0, 72.0]:
 		boxes.append({"a": Vector3(x - 5.0, -0.9, canal - BANK - 0.6), "b": Vector3(x + 5.0, 0.12, canal + BANK + 0.6), "k": "bridge", "s": int(x) + 100})
 	cars = cars.filter(func(c): return absf(c.p.z - canal) > BANK + 1.5)
+
+## In the cities an old high road crosses the field: ramps at its ends (jets help), gaps in it, pillars you can shoot away.
+func _overpass() -> void:
+	if not (zone in [0, 1, 4]) or rng.randf() > [0.75, 0.6, 0, 0, 0.7][zone]:
+		return
+	var z := 0.0 if zone != 0 else (36.0 if canal == -36.0 else -36.0)
+	var gap := rng.randi() % 9
+	for i in 9:
+		var x := -81.0 + i * 18.0
+		if i == gap or i == (gap + 4) % 9 and rng.randf() < 0.5:
+			continue
+		var a := Vector3(x - 9.0, 8.6, z - 4.4)
+		var b := Vector3(x + 9.0, 9.7, z + 4.4)
+		var hits := false
+		for q in boxes:
+			hits = hits or q.b.x > a.x and q.a.x < b.x and q.b.z > a.z and q.a.z < b.z and q.b.y > 0.5
+		if hits:
+			continue
+		boxes.append({"a": a, "b": b, "k": "road", "s": i * 13 + 5})
+		for e in [-1, 1]:
+			boxes.append({"a": Vector3(x + e * 7.2 - 0.8, 0, z - 0.8), "b": Vector3(x + e * 7.2 + 0.8, 8.6, z + 0.8), "k": "pillar", "s": i * 13 + 6 + e})
 
 func in_canal(x: float, z: float) -> bool:
 	return absf(z - canal) < BANK and absf(x) < HALF
@@ -320,7 +346,7 @@ static func lean(d: Vector3) -> Vector3:
 func heap_of(i: int, d: Vector3) -> Dictionary:
 	var b: Dictionary = boxes[i]
 	var s: Vector3 = b.b - b.a
-	if s.y < 9.0 or b.k in ["bridge", "beam", "rock"] or b.a.y > 2.0:
+	if s.y < 9.0 or b.k in ["bridge", "beam", "rock", "pillar"] or b.a.y > 2.0:
 		return {}
 	var long := minf(s.y * 0.72, 26.0)
 	var a := Vector3(b.a.x, 0, b.a.z)
@@ -364,7 +390,11 @@ func topple(i: int, d: Vector3) -> Array:
 	var heap := heap_of(i, d)
 	_take(i)
 	var out := []
-	if b.k == "bridge" or b.a.y > 2.0:
+	if b.k == "road":                                       # the slab lies in the street, broken in two
+		out.append(_new(Vector3(b.a.x + 0.8, 0, b.a.z + 0.6), Vector3(b.a.x + 8.2, 1.2, b.b.z - 0.6), "rubble", int(b.s)))
+		out.append(_new(Vector3(b.b.x - 7.6, 0, b.a.z + 0.2), Vector3(b.b.x - 0.6, 1.6, b.b.z - 1.0), "rubble", int(b.s) + 3))
+		return out
+	if b.k in ["bridge", "pillar"] or b.a.y > 2.0:
 		return out
 	var s: Vector3 = b.b - b.a
 	if s.y > 3.0 and s.x > 2.5 and s.z > 2.5:              # the stump
@@ -380,6 +410,7 @@ func fell_post(i: int, d: Vector3) -> int:
 	if p.down:
 		return -1
 	p.down = true
+	p["d"] = lean(d)
 	fell.append(["p", i, int(signf(d.x)) if absf(d.x) > absf(d.z) else 0, int(signf(d.z)) if absf(d.x) <= absf(d.z) else 0])
 	var way_ := lean(d)
 	var to: Vector3 = p.p + way_ * float(p.h)

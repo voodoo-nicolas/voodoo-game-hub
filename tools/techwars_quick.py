@@ -39,5 +39,5 @@ with ThreadPoolExecutor(2) as pool:                    # each part is told as so
         code, text = job.result()
         worst = max(worst, code)
         print(f"== {jobs[job]}: {'ok' if code == 0 else 'WRONG'}")
-        print("\n".join(text.splitlines()[:40]), flush=True)
+        print("\n".join(text.splitlines()[-14:]), flush=True)
 sys.exit(worst)
