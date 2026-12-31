@@ -207,6 +207,7 @@ func _build_ui() -> void:
 		"menu_color": Color("ff8a2a"),
 		"help": HELP,
 		"info": info,
+		"play_look": "die", "play_color": Color("e0394f"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Six rounds, six numbers. Roll a Bunco!",
 		# "logo": _draw_home_logo,
