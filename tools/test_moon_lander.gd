@@ -4,6 +4,7 @@ extends SceneTree
 ## Proves each one can be finished, and measures the time behind the third star.
 ##   godot --headless --path . --script res://tools/test_moon_lander.gd -- [par] [from] [to]
 ## `up` gives it the upgrades a player has bought by the last worlds. It never dodges and uses no abilities.
+## `lakes` checks only where lava and acid lie.
 ## `par` prints the PARS / RACE_PAR tables (hazards off, so a time is the way flown, not luck).
 
 const E := preload("res://scripts/games/moon_lander/moon_lander_reloaded.gd")
@@ -18,6 +19,9 @@ func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
 	var par := a.has("par")
 	trace = a.has("trace")
+	if a.has("lakes"):              # only this part (seconds)
+		quit(1 if _lakes() else 0)
+		return
 	var nums: Array = Array(a).filter(func(x): return x.is_valid_int())
 	var from: int = int(nums[0]) if nums.size() > 0 else 1
 	var to: int = int(nums[1]) if nums.size() > 1 else 64
@@ -119,6 +123,61 @@ func _rules() -> int:
 		bad += _expect(e.pads.size() == 3, "level %d has three pads" % lv)
 		if e.mission in ["rescue", "cargo"]:
 			bad += _expect(e.zones.size() >= 1, "level %d has a place to go" % lv)
+	return bad + _lakes()
+
+## Lava and acid: never under or next to a pad or a person, and they cost hull (owner 2026-12-31).
+func _lakes() -> int:
+	var bad := 0
+	var e = E.new()
+	for q in [["campaign", 0], ["expedition", 0], ["rescue", 0], ["race", 0], ["daily", 20260], ["daily", 20263], ["daily", 20270]]:
+		for lv in range(1, 129 if q[0] == "expedition" else 65):
+			e.prepare(q[0], lv, "pioneer", {}, q[1])
+			var hot: bool = e.world_index() in [3, 6]
+			bad += _expect(hot == (e.lake_y > 0.0), "%s %d: lava / acid only on its own worlds" % [q[0], lv])
+			if not hot:
+				continue
+			var n := 0
+			for p in e.terrain:
+				n += int(p.y > e.lake_y)
+			var part: float = 100.0 * n / e.terrain.size()
+			if q[0] == "campaign":
+				print("level %d %-9s %-10s %4.1f%% under %s" % [lv, e.level_kind(), e.mission, part, e.liquid()])
+			bad += _expect(part > 0.5 and part < 45.0, "%s %d: %.0f%% of the map under %s" % [q[0], lv, part, e.liquid()])
+			for d in e.pads + e.zones:
+				var x: float = d.x0 - 36.0
+				while x <= d.x1 + 36.0:
+					if not d.get("air", false) and x > 0.0 and x < e.size.x:
+						bad += _expect(not e.wet(x), "%s %d: dry rock at %d round a pad or person" % [q[0], lv, int(x)])
+					if x >= d.x0 and x <= d.x1 and not d.get("air", false):
+						bad += _expect(absf(e.solid_at(x) - d.y) < 0.5, "%s %d: the deck is level" % [q[0], lv])
+					x += 12.0
+	# down into it: the hull goes, the engine gets it out again
+	e.prepare("campaign", 30)
+	e.vents = []
+	e.meteor_every = 0.0
+	var x := 0.0
+	while not (e.wet(x - 40.0) and e.wet(x) and e.wet(x + 40.0)):
+		x += 12.0
+	e.pos = Vector2(x, e.lake_y - 40.0)
+	e.vel = Vector2.ZERO
+	for i in 60:
+		e.fly(DT, 0.0, false)
+	print("two seconds from just over the lava: hull %.0f, feet %.0f deep" % [e.hull, e.pos.y + e.LANDER_H - e.lake_y])
+	bad += _expect(e.state == "flying" and e.hull < 80.0 and e.hull > 20.0 and e.in_lake, "lava eats the hull")
+	var had: float = e.hull
+	e.use("shield")
+	for i in 30:
+		e.fly(DT, 0.0, false)
+	bad += _expect(e.hull == had, "the shield keeps lava off")
+	e.active.shield = 0.0
+	for i in 45:
+		e.fly(DT, 0.0, true)
+	bad += _expect(not e.in_lake and e.hull > 0.0, "the engine lifts it out")
+	e.pos = Vector2(x, e.lake_y - 40.0)
+	e.vel = Vector2.ZERO
+	for i in 200:
+		e.fly(DT, 0.0, false)
+	bad += _expect(e.state in ["crashed", "over"], "staying in it is a crash")
 	return bad
 
 func _best(mode: String, lv: int, sd: int, calm: bool) -> Dictionary:

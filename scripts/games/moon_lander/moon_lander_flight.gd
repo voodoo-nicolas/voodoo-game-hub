@@ -388,8 +388,14 @@ func _event(ev: Array) -> void:
 		"bump":
 			_sound("impact/metal_heavy" if float(ev[1]) > 40.0 else "impact/metal_medium", -4.0)
 			_buzz(40)
+		"splash": _sound("impact/soft_heavy" if ev[1] == "lava" else "scifi/slime", -3.0, 0.7)
+		"burn":
+			_sound("scifi/thruster_fire" if not ev[3] else "scifi/force_field", -8.0, 0.8)
+			if not ev[3]:
+				_buzz(35)
+				hud.say(tr("Lava! Get out!") if ev[1] == "lava" else tr("Acid! Get out!"), "", Hud.BAD, 0.7)
 		"hurt":
-			if str(ev[2]) != "gas":
+			if not str(ev[2]) in Rules.STEADY:
 				_sound("impact/plate_heavy", -4.0)
 				_buzz(60)
 			hud.hit = maxf(hud.hit, clampf(float(ev[1]) / 30.0, 0.25, 1.0))

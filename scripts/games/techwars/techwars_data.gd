@@ -4,7 +4,7 @@ extends RefCounted
 ## Append to lists, never reorder ZONES / MISSIONS: progress is kept by place and number in it, key().
 
 ## Shown on the Shop screen and the loading screen: raise it with every build that is handed out.
-const VERSION := "PACK 5 / TRY 1"
+const VERSION := "PACK 6 / TRY 1"
 
 ## side r = right arm (gun), l = left arm (heavy). kind: slug, rail, plasma, missile, flame, beam, shell.
 ## dmg a hit, gap = seconds between shots, heat a shot (flame and beam: a second), spread in radians,
@@ -33,23 +33,23 @@ const DRINK := 12.0                      # what fire and beam use up in a second
 ## steady, bay are shares (0.1 = 10% more). price in XP, or won = the mission whose boss leaves it behind (Data.key order).
 const FRAMES := [
 	{"id": "strider", "slot": "legs", "name": "Strider Legs", "what": "Two good legs. They have never complained.", "kg": 0, "load": 100, "price": 0},
-	{"id": "runner", "slot": "legs", "name": "Runner Legs", "what": "Bent backwards like a bird's: faster, and they jump higher.", "kg": 0, "load": 84, "speed": 0.17, "jump": 0.35, "armor": -10, "price": 500},
-	{"id": "pillar", "slot": "legs", "name": "Pillar Legs", "what": "The Rust King's own. They carry anything, slowly.", "kg": 0, "load": 150, "speed": -0.13, "armor": 35, "price": 0, "won": 9},
-	{"id": "quad", "slot": "legs", "name": "Quad Legs", "what": "Four legs from the Harbor Claw. Steady aim, and no wave knocks you over.", "kg": 0, "load": 128, "speed": -0.05, "steady": 0.6, "price": 0, "won": 24},
-	{"id": "hover", "slot": "legs", "name": "Hover Skirt", "what": "Floats: over water, over fire, over wreckage.", "kg": 0, "load": 92, "speed": 0.10, "jump": -0.2, "price": 1500},
+	{"id": "runner", "slot": "legs", "name": "Runner Legs", "what": "Bent backwards like a bird's: faster, and they jump higher.", "kg": 0, "load": 100, "speed": 0.17, "jump": 0.35, "price": 500},
+	{"id": "pillar", "slot": "legs", "name": "Pillar Legs", "what": "The Rust King's own. They carry anything.", "kg": 0, "load": 150, "armor": 35, "price": 0, "won": 9},
+	{"id": "quad", "slot": "legs", "name": "Quad Legs", "what": "Four legs from the Harbor Claw. Steady aim, and no wave knocks you over.", "kg": 0, "load": 128, "steady": 0.6, "price": 0, "won": 24},
+	{"id": "hover", "slot": "legs", "name": "Hover Skirt", "what": "Floats: over water, over fire, over wreckage.", "kg": 0, "load": 106, "speed": 0.10, "price": 1500},
 	{"id": "pilot", "slot": "torso", "name": "Pilot Core", "what": "What you woke up in.", "kg": 26, "price": 0},
-	{"id": "cage", "slot": "torso", "name": "Wasp Cage", "what": "Hardly there. Neither is the weight.", "kg": 12, "armor": -20, "run": 30, "price": 400},
-	{"id": "bunker", "slot": "torso", "name": "Bunker", "what": "A small house with a door for one.", "kg": 48, "armor": 55, "price": 1200},
-	{"id": "twin", "slot": "torso", "name": "Twin Reactor", "what": "Torn out of the Furnace. Energy and shield come back faster.", "kg": 36, "charge": 0.45, "shield": 20, "cool": 0.1, "price": 0, "won": 39},
+	{"id": "cage", "slot": "torso", "name": "Wasp Cage", "what": "Hardly there. Neither is the weight.", "kg": 12, "run": 30, "price": 400},
+	{"id": "bunker", "slot": "torso", "name": "Bunker", "what": "A small house with a door for one.", "kg": 36, "armor": 55, "price": 1200},
+	{"id": "twin", "slot": "torso", "name": "Twin Reactor", "what": "Torn out of the Furnace. Energy and shield come back faster.", "kg": 30, "charge": 0.45, "shield": 20, "cool": 0.1, "price": 0, "won": 39},
 	{"id": "visor", "slot": "head", "name": "Visor", "what": "Two eyes and a windscreen wiper.", "kg": 6, "price": 0},
 	{"id": "owl", "slot": "head", "name": "Owl Eyes", "what": "Sees far in the dark, and the map reaches further.", "kg": 7, "sight": 60, "price": 300},
-	{"id": "horn", "slot": "head", "name": "Hound Horns", "what": "The Iron Hound will not miss them. A dash hits twice as hard.", "kg": 14, "armor": 15, "ram": 1.0, "price": 0, "won": 4},
+	{"id": "horn", "slot": "head", "name": "Hound Horns", "what": "The Iron Hound will not miss them. A dash hits twice as hard.", "kg": 9, "armor": 15, "ram": 1.0, "price": 0, "won": 4},
 	{"id": "hawk", "slot": "head", "name": "Hawk Scope", "what": "+12% damage to robot parts.", "kg": 9, "limb": 0.12, "price": 800},
 	{"id": "pack", "slot": "back", "name": "Jet Pack", "what": "Up, and mostly down again.", "kg": 10, "price": 0},
-	{"id": "wings", "slot": "back", "name": "Big Wings", "what": "+60 jet fuel: much longer flights.", "kg": 18, "jet": 60, "price": 700},
-	{"id": "radiator", "slot": "back", "name": "Radiator", "what": "Guns cool 30% faster.", "kg": 14, "cool": 0.3, "price": 600},
-	{"id": "drum", "slot": "back", "name": "Ammo Drum", "what": "60% more ammo for both arms.", "kg": 20, "ammo": 0.6, "price": 600},
-	{"id": "hive", "slot": "back", "name": "Drone Hive", "what": "Drones are ready again in half the time.", "kg": 16, "bay": 1.0, "price": 900},
+	{"id": "wings", "slot": "back", "name": "Big Wings", "what": "+60 jet fuel: much longer flights.", "kg": 13, "jet": 60, "price": 700},
+	{"id": "radiator", "slot": "back", "name": "Radiator", "what": "Guns cool 30% faster.", "kg": 12, "cool": 0.3, "price": 600},
+	{"id": "drum", "slot": "back", "name": "Ammo Drum", "what": "60% more ammo for both arms.", "kg": 14, "ammo": 0.6, "price": 600},
+	{"id": "hive", "slot": "back", "name": "Drone Hive", "what": "Drones are ready again in half the time.", "kg": 13, "bay": 1.0, "price": 900},
 ]
 const SLOTS := ["head", "torso", "back", "legs"]
 const START_BUILD := {"head": "visor", "torso": "pilot", "back": "pack", "legs": "strider"}
@@ -58,7 +58,7 @@ const START_BUILD := {"head": "visor", "torso": "pilot", "back": "pack", "legs":
 const DRONES := [
 	{"id": "scout", "name": "Eagle Drone", "what": "Climbs up and shows you the whole field from above. What it has seen stays marked for a while.", "wait": 40.0, "price": 0},
 	{"id": "wasp", "name": "Wasp Drone", "what": "You fly it yourself. Steer it into something: it explodes.", "wait": 28.0, "price": 500},
-	{"id": "gunner", "name": "Wingman", "what": "Flies beside you for 25 seconds and shoots what you shoot.", "wait": 55.0, "price": 1000},
+	{"id": "gunner", "name": "Wingman", "what": "Flies beside you for 25 seconds and shoots any machine near you.", "wait": 55.0, "price": 1000},
 	{"id": "medic", "name": "Welder Drone", "what": "Mends your armor for 12 seconds.", "wait": 60.0, "price": 900},
 	{"id": "decoy", "name": "Decoy", "what": "A suit made of light. The machines shoot at it, not at you.", "wait": 42.0, "price": 700},
 ]
@@ -89,15 +89,20 @@ const CRATE_XP := 60                     # what a crate pays on top
 ## Missions at night: without night vision there is nothing to see but eyes and fire.
 const NIGHT := [5, 10, 20, 25, 37, 43, 51, 53, 67, 72]
 
-## Five steps each for XP; the sixth, a prototype, comes with a feat (whatever step you are on).
+## Five steps each for XP; the sixth, a prototype, comes with a feat (whatever step you are on). They go on the suit you have,
+## whatever it is built of, and each is a plain gain (owner 2026-12-31): the only price is a little weight (kg), and the Engine
+## carries that. gives: what a step adds to the numbers of suit(); load = how much more it can carry.
 const UPGRADES := [
-	{"id": "plate", "name": "Armor Plates", "what": "+20 armor a step", "feat": "hunter"},
-	{"id": "shield", "name": "Shield Coil", "what": "+15 shield a step, and it comes back sooner", "feat": "wall"},
-	{"id": "cool", "name": "Cooling", "what": "Weapons cool 14% faster a step", "feat": "collector"},
-	{"id": "jets", "name": "Jets", "what": "More jet fuel, and it lasts longer", "feat": "eagle"},
-	{"id": "optics", "name": "Targeting", "what": "+6% damage to robot parts a step", "feat": "duelist"},
+	{"id": "plate", "name": "Armor Plates", "what": "+20 armor a step, and a little more to carry", "feat": "hunter", "kg": 3, "gives": {"armor": 20.0}},
+	{"id": "engine", "name": "Engine", "what": "Carries more and walks faster", "kg": 0, "gives": {"load": 8.0, "speed": 0.02}},
+	{"id": "guns", "name": "Gun Power", "what": "+5% weapon damage a step", "kg": 1, "gives": {"force": 0.05}},
+	{"id": "shield", "name": "Shield Coil", "what": "+15 shield a step, and it comes back sooner", "feat": "wall", "kg": 1, "gives": {"shield": 15.0}},
+	{"id": "mags", "name": "Magazines", "what": "+12% ammo a step for both arms", "kg": 1, "gives": {"ammo": 0.12}},
+	{"id": "cool", "name": "Cooling", "what": "Weapons cool 14% faster a step", "feat": "collector", "kg": 1, "gives": {"cool": 0.14}},
+	{"id": "jets", "name": "Jets", "what": "More jet fuel, and it lasts longer", "feat": "eagle", "kg": 1, "gives": {"jet": 12.0}},
+	{"id": "optics", "name": "Targeting", "what": "+6% damage to robot parts a step", "feat": "duelist", "kg": 0, "gives": {"limb": 0.06}},
 ]
-const STEP_PRICES := [200, 400, 700, 1100, 1700]
+const STEP_PRICES := [80, 160, 320, 600, 1000]          # the first one is within reach after the first mission
 
 ## One module at a time. What each does is in the rules (techwars_engine.gd, "mod").
 const MODULES := [
@@ -180,6 +185,21 @@ const BODIES := {
 		"head": [Vector3(0, 3.3, 0), 0.75, 0.45, 1.5],
 		"leg_r": [Vector3(1.35, 0.8, 0), 0.62, 0.40, 0.5],
 		"leg_l": [Vector3(-1.35, 0.8, 0), 0.62, 0.40, 0.5]},
+	"mite": {
+		"core": [Vector3(0, 0.75, 0), 0.85, 0.0, 1.0]},
+	"hopper": {
+		"core": [Vector3(0, 1.65, 0.1), 0.90, 0.0, 1.0],
+		"head": [Vector3(0, 1.85, -1.15), 0.44, 0.30, 1.8],
+		"leg_r": [Vector3(0.95, 1.6, 0.75), 0.60, 0.36, 0.5],
+		"leg_l": [Vector3(-0.95, 1.6, 0.75), 0.60, 0.36, 0.5]},
+	"worm": {
+		"core": [Vector3(0, 1.7, 0), 1.05, 0.0, 1.0],
+		"head": [Vector3(0, 3.7, -0.75), 0.74, 0.45, 1.8]},
+	"car": {
+		"core": [Vector3(0, 1.75, 0.1), 1.25, 0.0, 1.0],
+		"head": [Vector3(0, 1.65, -2.05), 0.50, 0.30, 1.8],
+		"leg_r": [Vector3(1.45, 0.9, 0), 0.75, 0.36, 0.5],
+		"leg_l": [Vector3(-1.45, 0.9, 0), 0.75, 0.36, 0.5]},
 	"core": {
 		"core": [Vector3(0, 2.2, 0), 1.7, 0.0, 1.0]},
 	"beacon": {
@@ -191,6 +211,9 @@ const BODIES := {
 ## front = the share of a hit from the front that gets through; hide = nearly unseen until it strikes or is hit; jam = your
 ## map, compass and missiles are blind while it stands near; dome = a bubble that stops shots from outside; perch = stands on a
 ## roof. guns: boom (runs up and explodes), cannon, bombs (over your head), mend (its friends), mortar (over the roofs).
+## Pack 6: mites come three at a time; dig = goes under the street and comes up beside you; leap = over the houses; sleep = a
+## wrecked car until you are close; fly = a walker on jets (shoot a leg off and it falls); arc = drains your jets and running
+## energy; hive = lets mites out until the core on its back is gone; hurl = throws cars.
 ## near / far = the distance it likes to keep. gun = its attack. pay = points (SCRAP of that in XP).
 const ROBOTS := {
 	"skitter": {"name": "Skitter", "body": "crab", "size": 0.85, "hp": 46.0, "speed": 11.0, "turn": 5.0, "near": 0.0, "far": 4.0, "gun": "bite", "dmg": 9.0, "gap": 1.1, "pay": 40, "col": "94602a"},
@@ -208,6 +231,14 @@ const ROBOTS := {
 	"static": {"name": "Static Mast", "body": "mast", "size": 1.15, "hp": 110.0, "speed": 5.5, "turn": 2.2, "near": 28.0, "far": 58.0, "gun": "burst", "dmg": 4.0, "gap": 3.0, "pay": 130, "col": "5a4a8a", "jam": true},
 	"umbrella": {"name": "Umbrella Mast", "body": "mast", "size": 1.45, "hp": 190.0, "speed": 3.8, "turn": 1.6, "near": 14.0, "far": 34.0, "gun": "", "dmg": 0.0, "gap": 9.0, "pay": 160, "col": "2f7a86", "dome": 220.0},
 	"sniper": {"name": "Roofjack", "body": "biped", "size": 1.0, "hp": 62.0, "speed": 0.0, "turn": 2.4, "near": 0.0, "far": 130.0, "gun": "lance", "dmg": 22.0, "gap": 4.4, "pay": 110, "col": "8a7e60", "perch": true},
+	"mite": {"name": "Mite", "body": "mite", "size": 0.9, "hp": 17.0, "speed": 13.0, "turn": 7.0, "near": 0.0, "far": 3.0, "gun": "bite", "dmg": 4.5, "gap": 1.0, "pay": 14, "col": "a8741c"},
+	"hopper": {"name": "Leaper", "body": "hopper", "size": 1.15, "hp": 78.0, "speed": 6.0, "turn": 3.6, "near": 18.0, "far": 44.0, "gun": "leap", "dmg": 15.0, "gap": 2.4, "pay": 85, "col": "5e7a34"},
+	"wreck": {"name": "Junker", "body": "car", "size": 1.0, "hp": 135.0, "speed": 10.5, "turn": 2.6, "near": 0.0, "far": 5.0, "gun": "ram", "dmg": 17.0, "gap": 1.9, "pay": 95, "col": "7c4430", "sleep": true},
+	"jet": {"name": "Jet Trooper", "body": "biped", "size": 1.0, "hp": 82.0, "speed": 9.0, "turn": 3.0, "near": 16.0, "far": 42.0, "gun": "burst", "dmg": 5.0, "gap": 2.2, "pay": 95, "col": "8c3a34", "fly": 10.0},
+	"coil": {"name": "Coil", "body": "mast", "size": 1.2, "hp": 125.0, "speed": 7.0, "turn": 2.6, "near": 7.0, "far": 13.0, "gun": "arc", "dmg": 8.0, "gap": 2.6, "pay": 120, "col": "2f5f88"},
+	"hurler": {"name": "Hurler", "body": "biped", "size": 1.6, "hp": 300.0, "speed": 4.2, "turn": 1.5, "near": 24.0, "far": 62.0, "gun": "hurl", "dmg": 24.0, "gap": 3.8, "pay": 190, "col": "77663a", "reactor": true},
+	"digger": {"name": "Digger", "body": "worm", "size": 1.2, "hp": 170.0, "speed": 11.0, "turn": 2.6, "near": 0.0, "far": 30.0, "gun": "dig", "dmg": 20.0, "gap": 1.6, "pay": 150, "col": "7a4a2c", "dig": true},
+	"hive": {"name": "Hive", "body": "crab", "size": 1.9, "hp": 300.0, "speed": 3.4, "turn": 1.3, "near": 30.0, "far": 62.0, "gun": "hive", "dmg": 5.0, "gap": 6.0, "pay": 200, "col": "84642a", "reactor": true},
 	"turret": {"name": "Sentry Gun", "body": "turret", "size": 1.1, "hp": 120.0, "speed": 0.0, "turn": 1.8, "near": 0.0, "far": 75.0, "gun": "burst", "dmg": 6.0, "gap": 2.0, "pay": 60, "col": "74694a"},
 	"core": {"name": "Reactor", "body": "core", "size": 1.0, "hp": 240.0, "speed": 0.0, "turn": 0.0, "near": 0.0, "far": 0.0, "gun": "", "dmg": 0.0, "gap": 9.0, "pay": 120, "col": "4a4e52"},
 	"beacon": {"name": "Beacon", "body": "beacon", "size": 1.0, "hp": 850.0, "speed": 0.0, "turn": 0.0, "near": 0.0, "far": 0.0, "gun": "", "dmg": 0.0, "gap": 9.0, "pay": 0, "col": "8c9298"},
@@ -453,12 +484,48 @@ static func goals(i: int) -> Array:
 			g["par"] = int(m.par) if int(m.par) > 0 else int(m.get("secs", 60)) + 5
 			if i > 4 and not m.has("boss"):           # one of the special ones joins each later wave
 				g.waves = g.waves.duplicate(true)
+				for k in g.waves.size():                 # and some of the plain ones make room for the newer machines
+					for plain in {"skitter": ["mite", "hopper", "digger"], "grunt": ["jet", "hopper"], "drone": ["jet"]}.keys() if rng.randf() < 0.6 else []:
+						if int(g.waves[k].get(plain, 0)) < 2:
+							continue
+						var may: Array = {"skitter": ["mite", "hopper", "digger"], "grunt": ["jet", "hopper"], "drone": ["jet"]}[plain].filter(func(q): return FROM[q] <= i)
+						if may.is_empty() or m.name in ["Buzzard Season"]:
+							continue
+						var pick: String = may[rng.randi() % may.size()]
+						var give := mini(int(g.waves[k][plain]), clampi(roundi(COST[pick] / COST[plain]), 1, 3))
+						g.waves[k][plain] -= give
+						if g.waves[k][plain] <= 0:
+							g.waves[k].erase(plain)
+						g.waves[k][pick] = int(g.waves[k].get(pick, 0)) + 1
+						break
 				for k in range(1, g.waves.size()):
 					var h := helper(i, 9.0, rng)
 					if h != "":
 						g.waves[k][h] = int(g.waves[k].get(h, 0)) + 1
 		out.append(g)
 	return out
+
+## In these missions you begin outside the city wall and choose where you go in.
+const WAYS_IN := [
+	{"id": "gate", "name": "Main gate", "guard": "Heavy guard", "gift": "Ammo and repairs inside"},
+	{"id": "side", "name": "Side street", "guard": "One marksman", "gift": "Nothing to pick up"},
+	{"id": "breach", "name": "Hole in the wall", "guard": "A swarm of small ones", "gift": "Ammo inside"},
+]
+static func sneak(i: int) -> bool:
+	if i < 0 or i in NIGHT or not (i % PER_PLACE in [2, 5, 6, 8, 11, 12]):
+		return false
+	var first := str(MISSIONS[i].way).get_slice("/", 0).get_slice(":", 0)
+	return (first if first != "main" else str(MISSIONS[i].type)) in ["clear", "cores", "go"]
+
+## Who stands at way in k of mission i.
+static func guards(i: int, k: int) -> Dictionary:
+	var z := i / PER_PLACE
+	match k:
+		0:
+			return {"turret": 2, "grunt": 2 + z / 2}
+		1:
+			return {"sniper": 1} if i >= HELPERS_FROM.sniper else {"grunt": 1}
+	return {"mite": 5 + z}
 
 static func _goal(type: String, what: String, i: int, rng: RandomNumberGenerator) -> Dictionary:
 	var n := int(what)
@@ -496,11 +563,15 @@ static func _goal(type: String, what: String, i: int, rng: RandomNumberGenerator
 			g["par"] = 90
 	return g
 
-const COST := {"skitter": 0.7, "roller": 0.8, "grunt": 1.2, "drone": 1.0, "lancer": 2.0, "ghost": 2.2, "warden": 2.4, "tank": 3.4, "brute": 4.0}
-const FROM := {"skitter": 0, "grunt": 0, "drone": 2, "roller": 3, "brute": 7, "tank": 10, "lancer": 15, "warden": 30, "ghost": 31}
+const COST := {"skitter": 0.7, "roller": 0.8, "mite": 0.9, "grunt": 1.2, "drone": 1.0, "hopper": 1.6, "jet": 1.8, "lancer": 2.0, "ghost": 2.2, "warden": 2.4, "digger": 2.6, "tank": 3.4, "brute": 4.0}
+const FROM := {"skitter": 0, "grunt": 0, "mite": 1, "drone": 2, "roller": 3, "brute": 7, "hopper": 8, "tank": 10, "jet": 13, "lancer": 15, "digger": 24, "warden": 30, "ghost": 31}
+const PACK := {"mite": 3}               # so many come for one
+const SWARM := 2                        # never more than so many packs in a wave
+## Who can lead: a captain is bigger, wears a golden crest, and the others shoot faster while it stands.
+const LEADERS := ["grunt", "skitter", "hopper", "jet", "lancer", "warden", "brute", "tank", "hurler"]
 ## Robots that make the others worse: never more than two of them in a wave.
-const HELPERS := {"sniper": 1.6, "welder": 1.6, "static": 2.0, "howitzer": 2.2, "bomber": 2.4, "umbrella": 2.4}
-const HELPERS_FROM := {"sniper": 5, "howitzer": 11, "bomber": 17, "welder": 21, "static": 32, "umbrella": 35}
+const HELPERS := {"wreck": 1.4, "sniper": 1.6, "welder": 1.6, "coil": 1.9, "static": 2.0, "howitzer": 2.2, "bomber": 2.4, "umbrella": 2.4, "hurler": 3.2, "hive": 3.2}
+const HELPERS_FROM := {"sniper": 5, "wreck": 6, "howitzer": 11, "bomber": 17, "coil": 19, "welder": 21, "hurler": 22, "hive": 28, "static": 32, "umbrella": 35}
 
 static func helper(i: int, left: float, rng: RandomNumberGenerator) -> String:
 	var can := HELPERS.keys().filter(func(q): return HELPERS_FROM[q] <= i and HELPERS[q] <= left)
@@ -522,9 +593,13 @@ static func squad(i: int, k: float, rng: RandomNumberGenerator) -> Dictionary:
 		can = ["skitter"]
 	var a: String = can[rng.randi() % can.size()]
 	var b: String = can[rng.randi() % can.size()]
+	if a == b:                                       # two faces when there are two
+		b = can[rng.randi() % can.size()]
 	var total := 0
 	while left > 0.3 and total < 8:
 		var q: String = a if total % 2 == 0 else b
+		if q == "mite" and int(w.get("mite", 0)) >= SWARM:
+			q = b if q == a and b != "mite" else ("skitter" if a == "mite" else a)
 		if COST[q] > left + 0.5:
 			q = a if COST[a] < COST[b] else b
 			if COST[q] > left + 0.5:
@@ -542,8 +617,14 @@ static func par(i: int) -> int:
 		return 0
 	var n := 0
 	for g in goals(i):
-		n += int(g.par) + 4
+		n += int(g.par) + 4 + (22 if g.type == "cores" else 0)
+	n += 45 if sneak(i) else 0
 	return n
+
+## What is written over a robot. (Look for this one, not for ROBOTS[..].name, wherever players read it.)
+static func title(r: Dictionary) -> String:
+	var n := str(TranslationServer.translate(ROBOTS[r.kind].name))
+	return str(TranslationServer.translate("%s Captain")) % n if r.get("cap", false) else n
 
 static func paint(id: String) -> Dictionary:
 	for p in PAINTS:
@@ -559,8 +640,8 @@ static func survival_wave(n: int, rng: RandomNumberGenerator) -> Dictionary:
 		return {"hound": 1} if n == 4 else {"ace": 1 + n / 20, "drone": 2}
 	var w := {}
 	var left := 3.0 + n * 1.15
-	var from := {"skitter": 0, "grunt": 1, "drone": 2, "roller": 2, "lancer": 3, "warden": 5, "brute": 6, "tank": 7, "ghost": 8}
-	var late := {"sniper": 3, "howitzer": 5, "bomber": 6, "welder": 7, "static": 9, "umbrella": 10}
+	var from := {"skitter": 0, "grunt": 1, "drone": 2, "roller": 2, "lancer": 3, "warden": 5, "brute": 6, "tank": 7, "ghost": 8, "mite": 1, "hopper": 4, "jet": 5, "digger": 7}
+	var late := {"sniper": 3, "howitzer": 5, "bomber": 6, "welder": 7, "static": 9, "umbrella": 10, "wreck": 2, "coil": 5, "hurler": 7, "hive": 8}
 	for k in 2:
 		var may := late.keys().filter(func(q): return late[q] <= n)
 		if not may.is_empty() and rng.randf() < 0.6:
@@ -571,6 +652,8 @@ static func survival_wave(n: int, rng: RandomNumberGenerator) -> Dictionary:
 	while left > 0.0 and total < 9:
 		var can := COST.keys().filter(func(k): return from[k] <= n)
 		var k: String = can[rng.randi() % can.size()]
+		if k == "mite" and int(w.get(k, 0)) >= SWARM:
+			k = "skitter"
 		w[k] = int(w.get(k, 0)) + 1
 		left -= COST[k]
 		total += 1
@@ -604,8 +687,10 @@ static func chip_of(i: int) -> Dictionary:
 	return CHIPS[i % CHIPS.size()]
 
 ## What a suit weighs, and what its legs carry. build = {head, torso, back, legs}, two weapon ids.
-static func weight(build: Dictionary, arms: Array) -> int:
+static func weight(build: Dictionary, arms: Array, kit: Dictionary = {}) -> int:
 	var n := 0
+	for u in UPGRADES:
+		n += int(u.kg) * int(kit.get(u.id, 0))
 	for s in SLOTS:
 		n += int(frame(str(build[s])).kg)
 	for a in arms:
@@ -613,6 +698,32 @@ static func weight(build: Dictionary, arms: Array) -> int:
 	return n
 
 ## How the weight changes the walk: a light suit is a little faster, an overloaded one a lot slower.
-static func pace(build: Dictionary, arms: Array) -> float:
-	var k := weight(build, arms) / float(frame(str(build.legs)).load)
+static func pace(build: Dictionary, arms: Array, kit: Dictionary = {}) -> float:
+	var k := weight(build, arms, kit) / carries(build, kit)
 	return clampf(1.0 + (0.76 - k) * 0.22 if k <= 1.0 else 0.947 - (k - 1.0) * 1.1, 0.5, 1.12) * (1.0 + float(frame(str(build.legs)).get("speed", 0.0)))
+
+static func carries(build: Dictionary, kit: Dictionary = {}) -> float:
+	return float(frame(str(build.legs)).load) + 8.0 * int(kit.get("engine", 0))
+
+const STATS := ["armor", "shield", "speed", "jump", "cool", "ammo", "steady", "jet", "run", "charge", "limb", "force", "wreck", "warhead", "bay", "xp", "gel", "sight", "ram"]
+
+## The kit as numbers: the parts of the build, the chips ({stat: how much}) and the bought steps, added up. (The speed of the
+## legs is in pace().)
+static func suit(kit: Dictionary) -> Dictionary:
+	var out := {}
+	for k in STATS:
+		out[k] = 0.0
+	for s in SLOTS:
+		var f := frame(str(kit.build[s]))
+		for k in STATS:
+			if k != "speed" or s != "legs":
+				out[k] += float(f.get(k, 0.0))
+	if kit.get("chips") is Dictionary:
+		for k in kit.chips:
+			if out.has(k):
+				out[k] += float(kit.chips[k])
+	for u in UPGRADES:
+		for k in u.gives:
+			if out.has(k):
+				out[k] += float(u.gives[k]) * int(kit.get(u.id, 0))
+	return out

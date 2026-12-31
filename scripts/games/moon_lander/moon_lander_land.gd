@@ -26,7 +26,7 @@ const LOOK := [
 	{"c1": "f2f7fb", "c2": "c3dcee", "c3": "74c3e4", "c4": "1f6fa8", "top": "dfeaf2", "side": "5b9fc6", "rim": "ffffff", "sun": "ffe4c8", "e": 1.55, "at": [62, 28], "amb": "5c8ed0", "bounce": "2a5a80", "ae": 0.65,
 		"haze": "7fb4d4", "lo": "b6dcea", "hi": "050c24", "neb": "20b89a", "stars": 0.9, "body": 2, "detail": "cracks", "size": 17.0, "grain": 0.35, "glow": 0, "gcol": "38b8ff", "rocks": "shard", "air": "snow", "gloss": 0.3},
 	{"c1": "57504e", "c2": "332d30", "c3": "6a5a55", "c4": "231c20", "top": "4e4644", "side": "2c2528", "rim": "ffb080", "sun": "ffc09a", "e": 2.0, "at": [58, 32], "amb": "4a4260", "bounce": "6a1c08", "ae": 0.6,
-		"haze": "64301f", "lo": "e06a2a", "hi": "0e0608", "neb": "8a2410", "stars": 0.15, "body": 3, "detail": "cracks", "size": 12.0, "grain": 0.6, "glow": 1, "gcol": "ff4e0c", "rocks": "column", "air": "ash", "gloss": 0.08},
+		"haze": "64301f", "lo": "e06a2a", "hi": "0e0608", "neb": "8a2410", "stars": 0.15, "body": 3, "detail": "cracks", "size": 12.0, "grain": 0.6, "glow": 1, "gcol": "ff4e0c", "rocks": "column", "fire": "ff9636", "air": "ash", "gloss": 0.08},
 	{"c1": "ecc384", "c2": "d6a05e", "c3": "eccb98", "c4": "a4633a", "top": "e2b878", "side": "b07a48", "rim": "fff2cf", "sun": "fff0cc", "e": 1.85, "at": [68, 28], "amb": "6a6ea6", "bounce": "7a4a24", "ae": 0.6,
 		"haze": "e8c79a", "lo": "f8dca8", "hi": "2f6ba6", "neb": "f0d0a0", "stars": 0.0, "body": 4, "detail": "ripples", "size": 9.0, "grain": 0.45, "glow": 0, "gcol": "ffe0a0", "rocks": "rock", "air": "dust", "gloss": 0.0},
 	{"c1": "6a5e9c", "c2": "413f7c", "c3": "5a4690", "c4": "261d50", "top": "6456a0", "side": "3a2c70", "rim": "f3dcff", "sun": "ffdcf0", "e": 2.0, "at": [60, 32], "amb": "4a48ac", "bounce": "4a1a60", "ae": 0.7,
@@ -117,8 +117,9 @@ static func prop_mat(look: Dictionary, tint_gloss := 0.0) -> ShaderMaterial:
 	m.set_shader_parameter("fbm", fbm())
 	m.set_shader_parameter("to_sun", Paint.to_sun(look))
 	m.set_shader_parameter("gloss", tint_gloss)
-	for k in [["amb", "amb"], ["haze", "haze"], ["gl", "gcol"]]:
+	for k in [["amb", "amb"], ["haze", "haze"]]:
 		m.set_shader_parameter(k[0], Color(look[k[1]]).srgb_to_linear())
+	m.set_shader_parameter("gl", Color(look.get("fire", look.gcol)).srgb_to_linear())
 	m.set_shader_parameter("sun_col", Color(look.sun).srgb_to_linear() * float(look.e))
 	return m
 
@@ -128,6 +129,8 @@ var xs := PackedFloat32Array()     # columns
 var hs: Array = []                 # one PackedFloat32Array of heights per row of ROWS
 var low_y := 0.0
 var high_y := 0.0
+var lake := -999.0                 # the height of the lava / acid
+var lake_mat: ShaderMaterial
 
 func height(x: float, z: float) -> float:
 	var i := clampi(xs.bsearch(x) - 1, 0, xs.size() - 2)
@@ -257,7 +260,57 @@ func make(e, look: Dictionary) -> MeshInstance3D:
 					if q < 1.5:
 						row[i] += float(c[3]) * ((-1.0 + 1.4 * q * q) if q < 1.0 else 0.4 * pow((1.5 - q) / 0.5, 2.0))
 		hs.append(row)
-	return _mesh(cols, e, look)
+	lake = (e.size.y - e.lake_y) * U if e.lake_y > 0.0 else -999.0
+	var mi := _mesh(cols, e, look)
+	if lake > -900.0:
+		mi.add_child(_lake(cols, e, look))
+	return mi
+
+## The surface of the lava or acid: the ground's own grid, flat, only where the ground lies under it.
+func _lake(cols: int, e, look: Dictionary) -> MeshInstance3D:
+	var rows := ROWS.size()
+	var verts := PackedVector3Array()
+	var deep := PackedVector2Array()
+	verts.resize(rows * cols)
+	deep.resize(rows * cols)
+	for r in rows:
+		for i in cols:
+			verts[r * cols + i] = Vector3(xs[i], lake, ROWS[r])
+			deep[r * cols + i] = Vector2(lake - hs[r][i], 0.0)
+	var idx := PackedInt32Array()
+	for r in rows - 1:
+		for i in cols - 1:
+			var a := r * cols + i
+			var b := a + cols
+			if maxf(maxf(deep[a].x, deep[a + 1].x), maxf(deep[b].x, deep[b + 1].x)) > 0.0:
+				idx.append_array([a, b, a + 1, a + 1, b, b + 1])
+	var mi := MeshInstance3D.new()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lake_mat = ShaderMaterial.new()
+	lake_mat.shader = Paint.shader("lake")
+	lake_mat.set_shader_parameter("cells", detail("cracks"))
+	lake_mat.set_shader_parameter("fbm", fbm())
+	lake_mat.set_shader_parameter("haze_", Color(look.haze))
+	lake_mat.set_shader_parameter("sky_", Color(look.lo))
+	lake_mat.set_shader_parameter("acid", e.liquid() == "acid")
+	mi.material_override = lake_mat
+	if idx.is_empty():
+		return mi
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_TEX_UV2] = deep
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	mi.mesh = m
+	return mi
+
+## Would a stone of this size stand here, not hang on a wall or lie under the lava?
+func _stands(x: float, z: float, s: float) -> bool:
+	var w := maxf(0.8, s)
+	var y := height(x, z)
+	return y > lake - 0.2 and absf(height(x + w, z) - height(x - w, z)) < w * 1.9 and absf(height(x, z + w) - height(x, z - w)) < w * 2.2
 
 ## The mesh, and the picture painted on it (moon_lander_paint.gd BAKE, drawn once by the graphics chip).
 func _mesh(cols: int, e, look: Dictionary) -> MeshInstance3D:
@@ -272,6 +325,34 @@ func _mesh(cols: int, e, look: Dictionary) -> MeshInstance3D:
 	uvs.resize(rows * cols)
 	uv2.resize(rows * cols)
 	data.resize(rows * cols)
+	# across the picture = the way along the surface too: a cliff that is one column wide and thirty units high
+	# was a smear (until 2026-12-31 every column had the same share)
+	var across := PackedFloat32Array()
+	across.resize(cols)
+	var sum := 0.0
+	var steep: Array = [ROWS.find(20.3), ROWS.find(11.7), ROWS.find(6.7), ROWS.find(2.7), ROWS.find(-9.4)]
+	for i in cols:
+		if i > 0:
+			var up_ := 0.0
+			var most := 0.0
+			for r in steep:
+				var u: float = absf(hs[r][i] - hs[r][i - 1])
+				up_ += u * 0.4 / steep.size()
+				most = maxf(most, u)
+			up_ += most * 0.6
+			var in_map := i > EXTRA and i < cols - EXTRA
+			sum += minf(3.2, sqrt(1.0 + pow(0.75 * up_ / (xs[i] - xs[i - 1]), 2.0))) * (1.0 if in_map else 0.55)
+		across[i] = sum
+	for i in cols:
+		across[i] = across[i] / sum
+	var where_x := PackedFloat32Array()      # and back: a place across the picture -> the column
+	where_x.resize(ACROSS)
+	var ci := 1
+	for j in ACROSS:
+		var s := (j + 0.5) / ACROSS
+		while ci < cols - 1 and across[ci] < s:
+			ci += 1
+		where_x[j] = (ci - 1 + clampf((s - across[ci - 1]) / (across[ci] - across[ci - 1]), 0.0, 1.0) + 0.5) / cols
 	for r in rows:
 		var row: PackedFloat32Array = hs[r]
 		var up: PackedFloat32Array = hs[maxi(0, r - 1)]
@@ -285,8 +366,8 @@ func _mesh(cols: int, e, look: Dictionary) -> MeshInstance3D:
 			var v := Vector3(xs[i], row[i], z)
 			verts[k] = v
 			norms[k] = Vector3(-(row[i1] - row[i0]) / (xs[i1] - xs[i0]), 1.0, -(up[i] - dn[i]) / dz).normalized()
-			uvs[k] = Vector2((i + 0.5) / cols, (r + 0.5) / rows)
-			uv2[k] = Vector2(norms[k].y, 0.0)
+			uvs[k] = Vector2(across[i], (r + 0.5) / rows)
+			uv2[k] = Vector2(norms[k].y, absf(norms[k].x))
 			data[k] = v.y
 	# down the picture = the way along the surface: steep walls get their share of dots, what is far away less
 	var line := PackedFloat32Array()
@@ -294,12 +375,24 @@ func _mesh(cols: int, e, look: Dictionary) -> MeshInstance3D:
 	var share := PackedFloat32Array()
 	for r in rows:
 		share.append(1.0 if float(ROWS[r]) < 24.0 and float(ROWS[r]) > -11.0 else (0.45 if float(ROWS[r]) > 0.0 else (0.45 if float(ROWS[r]) > -45.0 else 0.2)))
+	# (neighbours share their measure: where each column had its own, the picture was sheared over every ridge and smeared)
+	var ways: Array = [PackedFloat32Array()]
+	ways[0].resize(cols)
+	for r in range(1, rows):
+		var step := PackedFloat32Array()
+		step.resize(cols)
+		var dz: float = float(ROWS[r - 1]) - float(ROWS[r])
+		for i in cols:
+			step[i] = maxf(0.3, Vector2(dz, hs[r][i] - hs[r - 1][i]).length()) * minf(share[r], share[r - 1])
+		step = _blur(_blur(step, 7), 5)
+		for i in cols:
+			step[i] += ways[r - 1][i]
+		ways.append(step)
 	var way := PackedFloat32Array()
 	way.resize(rows)
 	for i in cols:
-		way[0] = 0.0
-		for r in range(1, rows):
-			way[r] = way[r - 1] + maxf(0.3, Vector2(float(ROWS[r - 1]) - float(ROWS[r]), hs[r][i] - hs[r - 1][i]).length()) * minf(share[r], share[r - 1])
+		for r in rows:
+			way[r] = ways[r][i]
 		var total := way[rows - 1]
 		for r in rows:
 			uvs[r * cols + i].y = (way[r] / total * (DOTS - 1) + 0.5) / DOTS
@@ -355,6 +448,8 @@ func _mesh(cols: int, e, look: Dictionary) -> MeshInstance3D:
 	paint.set_shader_parameter("pos", pos)
 	paint.set_shader_parameter("high", ImageTexture.create_from_image(Image.create_from_data(cols, rows, false, Image.FORMAT_RF, data.to_byte_array())))
 	paint.set_shader_parameter("row_of", ImageTexture.create_from_image(Image.create_from_data(580, 1, false, Image.FORMAT_RF, where.to_byte_array())))
+	paint.set_shader_parameter("col_at", ImageTexture.create_from_image(Image.create_from_data(ACROSS, 1, false, Image.FORMAT_RF, where_x.to_byte_array())))
+	paint.set_shader_parameter("lake", lake if lake > -900.0 else -500.0)
 	paint.set_shader_parameter("grid", Vector2(cols, rows))
 	paint.set_shader_parameter("extra", float(EXTRA))
 	paint.set_shader_parameter("dot_", Vector2.ONE / Vector2(BAKE_SIZE[fine]))
@@ -394,7 +489,7 @@ func _mesh(cols: int, e, look: Dictionary) -> MeshInstance3D:
 
 ## The picture is painted tile by tile, one a frame: a small graphics chip that works on one drawing for more than two
 ## seconds is reset by Windows, and the game dies with it (seen 2026-12-30 on an Intel UHD 600).
-const TILES := Vector2i(5, 3)
+const TILES := Vector2i(6, 3)
 var _todo: Array = []
 var _tile: ColorRect
 var _begun := false
@@ -410,7 +505,8 @@ func paint_next() -> bool:
 	port.render_target_update_mode = SubViewport.UPDATE_ONCE
 	return true
 
-const BAKE_SIZE := [Vector2i(1520, 768), Vector2i(2160, 1200), Vector2i(3450, 2040)]      # (each divides by TILES: else thin black seams)
+const BAKE_SIZE := [Vector2i(1920, 768), Vector2i(2880, 1200), Vector2i(4080, 2040)]      # (each divides by TILES: else thin black seams)
+const ACROSS := 1024
 const DOTS := 128                  # places looked up down the picture
 static var fine := 2               # how finely the ground is painted (set before the map is made)
 var port: SubViewport
@@ -444,6 +540,8 @@ func scatter(e, look: Dictionary, parent: Node3D, many: int) -> Array:
 			if look.rocks in ["shard", "crystal"]:
 				s *= 1.6
 			var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * r.randf_range(0.7, 1.2), s))
+			if not _stands(x, z, s):
+				continue
 			list.append(Transform3D(b, Vector3(x, height(x, z) - s * 0.12, z)))
 		_many(parent, Models.stone(look, kind), list, stone)
 	# landmarks: a few big things behind the line, small ones in front
@@ -458,7 +556,7 @@ func scatter(e, look: Dictionary, parent: Node3D, many: int) -> Array:
 			var s := r.randf_range(0.75, 1.25) * (0.55 if front else lerpf(1.0, 1.7, clampf(-z / 46.0, 0.0, 1.0)))
 			# on a slope it would hang in the air: the lowest ground under it counts
 			var y := minf(height(x, z), minf(height(x - 2.0 * s, z), height(x + 2.0 * s, z)))
-			if height(x, z) - y > 3.0 * s:
+			if height(x, z) - y > 2.2 * s or y < lake - 1.5:
 				continue
 			list.append(Transform3D(Basis(Vector3.UP, r.randf_range(-0.7, 0.7)).scaled(Vector3.ONE * s), Vector3(x, y - 0.2, z)))
 		_many(parent, Models.landmark(e.world_index(), kind), list, stone)
@@ -648,7 +746,7 @@ void fragment() {
 		vec2 q = (p - c) / (r * 0.95);
 		float d = length(q);
 		float ang = atan(q.y, q.x) / 6.28318;
-		float rays = texture(fbm, vec2(ang * 3.0, 0.2 + d * 0.05)).r * 0.6 + texture(fbm, vec2(ang * 9.0, 0.6 + d * 0.09)).r * 0.4;
+		float rays = textureLod(fbm, vec2(ang * 3.0, 0.2 + d * 0.05), 0.0).r * 0.6 + textureLod(fbm, vec2(ang * 9.0, 0.6 + d * 0.09), 0.0).r * 0.4;
 		col += vec3(1.0, 0.36, 0.08) * exp(-max(d - 1.0, 0.0) * (1.2 + 3.4 * rays)) * 0.85;
 		float grit = texture(fbm, q * 1.1 / (1.35 - 0.5 * d)).r * 0.6 + texture(fbm, q * 2.9).r * 0.4;
 		float limb = sqrt(max(0.0, 1.0 - d * d));

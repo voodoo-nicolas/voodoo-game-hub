@@ -179,6 +179,7 @@ func new_terrain() -> void:
 		h[i] = clampf(h[i], top_y, floor_y)
 	var used := _place_pads(h, n)
 	_place_zones(h, n, used)
+	_flood(h, n)
 	terrain = PackedVector2Array()
 	for i in n + 1:
 		terrain.append(Vector2(i * CELL, h[i]))
@@ -217,8 +218,88 @@ func _place_pads(h: Array, n: int) -> Dictionary:
 		pads.append({"x0": best * CELL, "x1": (best + cells) * CELL, "y": y, "mult": mult, "vx": 0.0})
 	return used
 
-## Straight index into the evenly spaced points (the base walks the list).
+## Worlds with something that burns in their lowest places: lava (red) and acid (green).
+const LIQUID := {3: "lava", 6: "acid"}
+const SHELF := 62.0              # how high a pad's rock stands over it
+const SHORE := 4                 # so many cells of dry rock on each side of a pad or a person
+var lake_y := 0.0                # the height of its surface, 0 = none on this map
+
+func liquid() -> String:
+	return LIQUID.get(world_index(), "") if lake_y > 0.0 else ""
+
+## The lowest places of the map lie under lava / acid. Pads and people never do (owner 2026-12-31: "there should
+## NOT be any landing where the lava is"): their ground is lifted to a shelf of rock that joins the nearest dry land.
+func _flood(h: Array, n: int) -> void:
+	lake_y = 0.0
+	if not LIQUID.has(world_index()):
+		return
+	var by_depth := h.duplicate()
+	by_depth.sort()
+	var decks: Array = pads + zones
+	var was: Array = decks.map(func(d): return d.y)
+	var least := lerpf(0.10, 0.16, float(world_level() - 1) / float(LEVELS_PER_WORLD - 1))      # so much of it stays open
+	var best_y := 0.0
+	var best_part := -1.0
+	for part in [0.16, 0.22, 0.28, 0.34, 0.40, 0.46]:      # higher until enough is left between the shelves
+		for i in decks.size():
+			decks[i].y = was[i]
+		var g := h.duplicate()
+		lake_y = minf(by_depth[int((n + 1) * (1.0 - part))], float(by_depth[n]) - 40.0)
+		_shelves(g, n, decks)
+		var open := 0
+		for y in g:
+			open += int(y > lake_y + 6.0)
+		if float(open) / n > best_part:
+			best_part = float(open) / n
+			best_y = lake_y
+		if best_part >= least:
+			break
+	lake_y = best_y
+	for i in decks.size():
+		decks[i].y = was[i]
+	_shelves(h, n, decks)
+
+func _shelves(h: Array, n: int, decks: Array) -> void:
+	var top := lake_y - SHELF
+	for d in decks:
+		var a := int(round(float(d.x0) / CELL))
+		var b := int(round(float(d.x1) / CELL))
+		if float(d.y) <= top:             # high enough: only its edges must not dip in
+			for i in range(maxi(0, a - SHORE), mini(n, b + SHORE) + 1):
+				h[i] = minf(h[i], lake_y - 20.0)
+			continue
+		d.y = top
+		# which side is land nearer on?
+		var l := a
+		while l > 0 and h[l] > top:
+			l -= 1
+		var r := b
+		while r < n and h[r] > top:
+			r += 1
+		var left: bool = l > 0 and (a - l <= r - b or r >= n)
+		var from := maxi(0, l if left else a - SHORE)
+		var to := mini(n, b + SHORE if left or r >= n else r)
+		for i in range(from, to + 1):
+			h[i] = minf(h[i], top)
+		for i in range(1, 4):             # and down again, steep but no wall
+			for k in [from - i, to + i]:
+				if k >= 0 and k <= n:
+					h[k] = minf(h[k], top + SHELF * 0.45 * i)
+	# another pad's shelf may have grown over one: its deck stays level
+	for d in decks:
+		for i in range(int(round(float(d.x0) / CELL)), int(round(float(d.x1) / CELL)) + 1):
+			h[i] = d.y
+
+## Is there lava / acid at x?
+func wet(x: float) -> bool:
+	return lake_y > 0.0 and solid_at(x) > lake_y
+
+## What lies under a lander at x: rock, or the surface of lava / acid.
 func ground_at(x: float) -> float:
+	return minf(solid_at(x), lake_y) if lake_y > 0.0 else solid_at(x)
+
+## Straight index into the evenly spaced points (the base walks the list).
+func solid_at(x: float) -> float:
 	if terrain.is_empty():
 		return size.y
 	var i := clampi(int(x / CELL), 0, terrain.size() - 2)
@@ -237,7 +318,7 @@ func top_between(x0: float, x1: float) -> float:
 	var y := size.y
 	for i in range(clampi(int(x0 / CELL), 0, terrain.size() - 1), clampi(int(x1 / CELL) + 1, 0, terrain.size() - 1) + 1):
 		y = minf(y, terrain[i].y)
-	return y
+	return minf(y, lake_y) if lake_y > 0.0 else y
 
 # ---------- modes and missions ----------
 
@@ -585,6 +666,7 @@ func _spawn() -> void:
 	fuel = max_fuel() * (0.42 if mission == "fuel" else 1.0)
 	_hit_n = -1
 	hurt_t = 0.0
+	in_lake = false
 	state = "flying"
 
 ## A Continue: whole again above the last safe place, everything done so far kept.
@@ -680,6 +762,8 @@ func fly(dt: float, turn: float, thrust: bool) -> String:
 		vel.y = maxf(vel.y, 0.0)
 	_pick_up()
 	_world_harm(dt)
+	if lake_y > 0.0 and state == "flying":
+		_burn_in(dt)
 	if state == "flying":
 		_touch(dt)
 	if state == "crashed":
@@ -712,13 +796,13 @@ func _touch(dt: float) -> void:
 	var at := pos.x
 	for o in [Vector2(-12, LANDER_H), Vector2(12, LANDER_H), Vector2(-13, 0), Vector2(13, 0)]:
 		var q: Vector2 = pos + o
-		var deep: float = q.y - ground_at(q.x)
+		var deep: float = q.y - solid_at(q.x)
 		if deep > worst:
 			worst = deep
 			at = q.x
 	if worst <= 0.0:
 		return
-	var slope := (ground_at(at + 7.0) - ground_at(at - 7.0)) / 14.0
+	var slope := (solid_at(at + 7.0) - solid_at(at - 7.0)) / 14.0
 	var n := Vector2(slope, -1.0).normalized()
 	pos += n * (worst * absf(n.y) + 0.5)
 	var vn := vel.dot(n)
@@ -728,11 +812,41 @@ func _touch(dt: float) -> void:
 		vel = vel.lerp(Vector2.ZERO, clampf(dt * 6.0, 0.0, 1.0))
 		if _bump_t <= 0.0 and hard > 14.0:
 			_bump_t = 0.25
-			events.append(["bump", hard, Vector2(at, ground_at(at))])
+			events.append(["bump", hard, Vector2(at, solid_at(at))])
 			if active.shield <= 0.0:
 				hurt_t = 0.0
 				_hurt((hard - 14.0) * 1.2, "ground")
 
+## In the lava or the acid: it holds the lander up like thick mud, and eats the hull until the engine lifts it out.
+const LAKE_BURN := {"lava": 32.0, "acid": 24.0}      # hull a second
+const LAKE_SINK := 13.0                               # how deep the feet go in
+var in_lake := false
+var _lake_t := 0.0
+func _burn_in(dt: float) -> void:
+	var feet := pos.y + LANDER_H
+	var was := in_lake
+	in_lake = feet > lake_y and solid_at(pos.x) > lake_y
+	if not in_lake:
+		_lake_t = 0.0
+		return
+	var what := liquid()
+	if not was:
+		events.append(["splash", what, Vector2(pos.x, lake_y)])
+	vel.x *= maxf(0.0, 1.0 - 2.6 * dt)
+	if vel.y > 0.0:
+		vel.y *= maxf(0.0, 1.0 - 9.0 * dt)
+	if feet > lake_y + LAKE_SINK:
+		pos.y = lake_y + LAKE_SINK - LANDER_H
+		vel.y = minf(vel.y, 0.0)
+	_lake_t -= dt
+	if _lake_t <= 0.0:
+		_lake_t = 0.4
+		events.append(["burn", what, Vector2(pos.x, lake_y), active.shield > 0.0])
+	if active.shield <= 0.0:
+		hurt_t = 0.0                     # a knock a moment ago is no protection
+		_hurt(float(LAKE_BURN[what]) * dt, what)
+
+const STEADY := ["gas", "lava", "acid"]          # these eat the hull bit by bit, every frame
 func _hurt(amount: float, why: String) -> void:
 	if hurt_t > 0.0 or amount <= 0.0 or state != "flying" or god:
 		return
@@ -742,7 +856,7 @@ func _hurt(amount: float, why: String) -> void:
 		return
 	hull = maxf(0.0, hull - amount)
 	damage_taken += amount
-	hurt_t = 0.7 if why != "gas" else 0.0
+	hurt_t = 0.0 if why in STEADY else 0.7
 	events.append(["hurt", amount, why])
 	if hull <= 0.0:
 		state = "crashed"
@@ -949,7 +1063,7 @@ func whirl_x(w: Dictionary) -> float:
 func _world_harm(dt: float) -> void:
 	for v in vents:
 		if v.kind != "ice" and vent_power(v) >= 1.0 and absf(pos.x - v.x) < 27.0 and pos.y < v.y and pos.y > v.y - VENT_TALL * (0.8 if v.kind == "lava" else 0.6):
-			_hurt((26.0 if v.kind == "lava" else 15.0) * (1.0 if v.kind == "lava" else dt), str(v.kind))
+			_hurt((26.0 if v.kind == "lava" else 15.0) * (1.0 if v.kind == "lava" else dt), "jet" if v.kind == "lava" else str(v.kind))
 	for w in wells:
 		if pos.distance_to(w.pos) < 30.0:
 			_hurt(30.0, "well")
@@ -1069,10 +1183,10 @@ const PARS := [
 	30, 100, 30, 95, 130, 60, 160, 165,
 	55, 70, 50, 105, 35, 30, 165, 50,
 	30, 95, 155, 70, 55, 50, 110, 270,
-	65, 105, 135, 40, 50, 35, 110, 160,
+	90, 105, 135, 50, 50, 35, 110, 160,
 	40, 95, 60, 140, 30, 130, 145, 135,
 	60, 100, 65, 165, 155, 115, 30, 150,
-	90, 90, 70, 40, 110, 110, 125, 170,
+	90, 90, 80, 40, 125, 110, 125, 170,
 	30, 220, 105, 115, 125, 40, 115, 150]
 
 # ---------- a flight kept on disk ----------
@@ -1094,6 +1208,8 @@ func restore(text: String) -> void:
 	for k in d:
 		if k in self and not NOT_KEPT.has(k) and typeof(d[k]) == typeof(get(k)):
 			set(k, d[k])
+	if not d.has("lake_y"):          # a flight from before 2026-12-31: its map has no lava to burn in
+		lake_y = 0.0
 	# the deck it stands on is one of the pads or spots, not a copy
 	if not docked.is_empty():
 		var x: float = docked.x0

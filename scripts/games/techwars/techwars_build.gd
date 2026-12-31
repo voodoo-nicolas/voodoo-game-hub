@@ -5,6 +5,7 @@ extends RefCounted
 
 const Look = preload("res://scripts/games/techwars/techwars_look.gd")
 const Map = preload("res://scripts/games/techwars/techwars_map.gd")
+const Town = preload("res://scripts/games/techwars/techwars_town.gd")
 
 static func _wall(l: Dictionary, s: int) -> Color:
 	return Color(l.wall[s % l.wall.size()])
@@ -46,6 +47,8 @@ static func dress(m: Look.Maker, b: Dictionary, l: Dictionary, more: bool) -> vo
 			m.paint(Color("d99a12"), 1.0).box(Vector3(o.x, 1.5, o.z), Vector3(s.x + 0.06, 0.5, s.z + 0.06))
 		"rubble":
 			_rubble(m, b, c, l, rng, more)
+		"house", "water", "hulk", "mound", "radome", "canopy", "leg", "deck", "hall", "silo", "cooler", "spire", "rampart":
+			Town.dress(m, b.k, o, s, c, rng, l, more)
 		"log":
 			pass                                           # the lamp or tree itself lies there
 		"beam":
@@ -56,7 +59,7 @@ static func dress(m: Look.Maker, b: Dictionary, l: Dictionary, more: bool) -> vo
 				m.box(Vector3(x, o.y + 2.6, o.z), Vector3(0.3, 2.6, 0.3))
 			m.box(Vector3(o.x, o.y + 3.9, o.z), Vector3(s.x, 0.4, 0.8))
 			m.paint(Color("2c2a28"), 1.0).box(Vector3(o.x + s.x * 0.3, o.y - 6.0, o.z), Vector3(0.12, 9.0, 0.12))
-	if b.a.y < 0.5 and not (b.k in ["pylon", "rock", "crate", "bridge", "road", "rubble", "log"]):
+	if b.a.y < 0.5 and not (b.k in ["pylon", "rock", "crate", "bridge", "road", "rubble", "log", "mound", "canopy", "leg", "hulk", "house", "rampart"]):
 		_skirt(m, o, s, c, rng, 10 if more else 5)
 
 static func _bridge(m: Look.Maker, b: Dictionary, c: Color, l: Dictionary, more: bool) -> void:
@@ -131,14 +134,14 @@ static func canal(m: Look.Maker, map: Map, zone: int, l: Dictionary, more: bool)
 	var c := Color(l.wall[1])
 	for e in [-1, 1]:
 		var z: float = map.canal + e * (Map.BANK + 0.5)
-		for i in 20:
-			var x := -109.0 + i * 11.4
+		for i in 32:
+			var x := -Map.HALF + i * Map.HALF / 16.0
 			m.no = float(i * 3 + e)
 			m.paint(c.darkened(rng.randf_range(0.0, 0.14)), 8.0 if zone < 2 else 3.0).box(Vector3(x + 5.7, -1.6, z), Vector3(11.4, 3.2, 1.0))
 			m.paint(c.lightened(0.08), 3.0).box(Vector3(x + 5.7, 0.10, z), Vector3(11.3, 0.36, 1.3))
 			var on := false
 			for b in map.boxes:
-				on = on or b.k == "bridge" and x + 11.4 > b.a.x - 0.5 and x < b.b.x + 0.5
+				on = on or b.k == "bridge" and x + 11.375 > b.a.x - 0.5 and x < b.b.x + 0.5
 			if on or rng.randf() < 0.3:
 				continue
 			m.paint(Color("5a4636"), 1.0)
@@ -148,12 +151,13 @@ static func canal(m: Look.Maker, map: Map, zone: int, l: Dictionary, more: bool)
 			if more:
 				m.box(Vector3(x + 5.8, 0.80, z), Vector3(9.8, 0.06, 0.06))
 	for e in [-1, 1]:                                      # where it leaves the field
-		m.paint(c, 3.0).box(Vector3(e * 114.0, -0.6, map.canal), Vector3(4.0, 5.2, Map.BANK * 2.0 + 2.0))
-		m.paint(Color("0a0a0a"), 9.0).box(Vector3(e * 111.9, -1.2, map.canal), Vector3(0.2, 2.8, 7.0))
+		m.paint(c, 3.0).box(Vector3(e * (Map.HALF + 4.0), -0.6, map.canal), Vector3(4.0, 5.2, Map.BANK * 2.0 + 2.0))
+		m.paint(Color("0a0a0a"), 9.0).box(Vector3(e * (Map.HALF + 1.9), -1.2, map.canal), Vector3(0.2, 2.8, 7.0))
 
 ## One lamp, tree or mast at the origin, h metres high (the world draws them all in one go).
 static func post(k: String, zone: int, l: Dictionary, more: bool) -> ArrayMesh:
 	var m := Look.Maker.new()
+	m.coarse = not more
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3 + zone
 	match k:
@@ -191,7 +195,7 @@ static func post(k: String, zone: int, l: Dictionary, more: bool) -> ArrayMesh:
 						m.at = Transform3D(Basis(Quaternion(Vector3.UP, q)), p + q * long * 0.5)
 						m.paint(bark, 3.0).tube(Vector3.ZERO, 0.11, 0.03, long, 1, 5, false)
 						m.at = Transform3D.IDENTITY
-						_leaves(m, p + q * long, rng, zone, 5 if more else 3)
+						_leaves(m, p + q * long, rng, zone, 5 if more else 2)
 				was = p
 			if fir:
 				for i in 5:
@@ -316,13 +320,13 @@ static func _bill(m: Look.Maker, o: Vector3, s: Vector3, rng: RandomNumberGenera
 ## One giant per place, behind the rim: you see it from almost everywhere, and know where you are.
 ## City: a colossus that sat down and never got up. Harbor: a stranded freighter. Foundry: the great wheel.
 ## Ice: the listening dish. Core: the tower with its rings.
-const LAND := [Vector3(-96, 0, -152), Vector3(100, 0, -150), Vector3(-104, 0, -150), Vector3(96, 0, -156), Vector3(-70, 0, -170)]
+const LAND := [Vector3(-134, 0, -232), Vector3(140, 0, -232), Vector3(-146, 0, -228), Vector3(134, 0, -236), Vector3(-98, 0, -250)]
 
 static func landmark(m: Look.Maker, zone: int, l: Dictionary) -> void:
 	var at: Vector3 = LAND[zone]
 	var face := atan2(-at.x, -at.z)                    # looks at the middle of the field
 	m.no = 11.0
-	m.at = Transform3D(Basis(Vector3.UP, face).scaled(Vector3.ONE * [1.75, 1.35, 1.0, 1.0, 1.0][zone]), at * [1.12, 1.1, 1.0, 1.0, 1.0][zone])
+	m.at = Transform3D(Basis(Vector3.UP, face).scaled(Vector3.ONE * [2.3, 1.75, 1.4, 1.4, 1.35][zone]), at * [1.12, 1.1, 1.0, 1.0, 1.0][zone])
 	match zone:
 		0:
 			var c := Color("6a5a4a")
@@ -438,11 +442,12 @@ static func landmark(m: Look.Maker, zone: int, l: Dictionary) -> void:
 
 static func _leaves(m: Look.Maker, p: Vector3, rng: RandomNumberGenerator, zone: int, n: int) -> void:
 	var tones: Array = [[Color("b0702a"), Color("8a5a24"), Color("c89a3a")], [Color("5c7a3a"), Color("86903c"), Color("4a6034")], [Color("6a4a2a"), Color("7a3a1c"), Color("5a4a34")], [Color("dfe9f0"), Color("dfe9f0"), Color("a8c0b0")], [Color("4a6a8a"), Color("7a4a8a"), Color("3a8a8a")]][zone]
-	for i in n * 7:
+	var big := 1.5 if m.coarse else 1.0                    # weak chips: fewer leaves, but bigger ones
+	for i in n * (4 if m.coarse else 7):
 		var o := p + Vector3(randfn_(rng, 0.62), randfn_(rng, 0.45), randfn_(rng, 0.62))
 		var a := rng.randf() * TAU
-		var u := Vector3(cos(a), rng.randf_range(-0.6, 0.6), sin(a)) * 0.19
-		var w := Vector3(-sin(a), rng.randf_range(-0.6, 0.6), cos(a)) * 0.13
+		var u := Vector3(cos(a), rng.randf_range(-0.6, 0.6), sin(a)) * 0.19 * big
+		var w := Vector3(-sin(a), rng.randf_range(-0.6, 0.6), cos(a)) * 0.13 * big
 		m.paint(tones[rng.randi() % 3].darkened(rng.randf() * 0.2), 10.0, 0.6)
 		m.quad(o - u, o - w, o + u, o + w, m.col)                 # pointed at both ends
 		m.quad(o + w, o + u, o - w, o - u, m.col)
@@ -673,8 +678,21 @@ static func _pylon(m: Look.Maker, o: Vector3, s: Vector3, c: Color) -> void:
 	m.paint(c.darkened(0.3), 3.0).box(Vector3(o.x, 0.4, o.z), Vector3(s.x + 1.0, 0.8, s.z + 1.0))
 
 ## Three sorts of dead cars.
+## A lump torn out of the street, with bars of steel in it.
+static func lump(l: Dictionary) -> ArrayMesh:
+	var m := Look.Maker.new()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 21
+	m.paint(Color("77706a").lerp(Color(l.dirt[1]), 0.3), 0.0, 1.0).rock(Vector3.ZERO, Vector3(1.5, 1.1, 1.3), dice, 0.34)
+	for i in 5:
+		m.at = Transform3D(Basis.from_euler(Vector3(dice.randf() * TAU, dice.randf() * TAU, 0)), Vector3.ZERO)
+		m.paint(Color("6a4030"), 1.0).tube(Vector3(0, 1.3, 0), 0.04, 0.04, 1.5, 1, 5)
+	m.at = Transform3D.IDENTITY
+	return m.mesh()
+
 static func car(k: int, l: Dictionary) -> ArrayMesh:
 	var m := Look.Maker.new()
+	m.coarse = Look.plainly
 	var c: Color = [Color("8a3a26"), Color("4c6a72"), Color("8f7a44")][k].lerp(Color(l.dirt[0]), 0.22)
 	var long: float = [4.3, 4.7, 6.6][k]
 	var glass := Color("12181c")
@@ -697,7 +715,7 @@ static func car(k: int, l: Dictionary) -> ArrayMesh:
 	else:                                              # a van with a box behind
 		m.paint(c, 0.0, 1.0).plate(Vector3(0, 1.20, -long * 0.36), Vector3(1.94, 1.5, long * 0.27), 0.16, Vector2(0.92, 0.72), Vector2(0, 0.2))
 		m.paint(glass, 1.0).plate(Vector3(0, 1.55, -long * 0.415), Vector3(1.62, 0.62, long * 0.17), 0.06, Vector2(0.9, 0.7), Vector2(0, 0.16))
-		m.paint(Color("b0a890").lerp(Color(l.dirt[0]), 0.25), 5.0).box(Vector3(0, 1.62, long * 0.14), Vector3(2.1, 2.1, long * 0.70))
+		m.paint(Color("b0a890").lerp(Color(l.dirt[0]), 0.25), 0.0, 0.9).box(Vector3(0, 1.62, long * 0.14), Vector3(2.1, 2.1, long * 0.70))
 		m.paint(c, 0.0, 1.0).box(Vector3(0, 1.5, long * 0.14), Vector3(2.14, 0.34, long * 0.70), 0b000011)
 		m.paint(Color("24211e"), 1.0).box(Vector3(0, 0.50, 0), Vector3(1.5, 0.24, long * 0.96))
 	for i in 4:
@@ -732,17 +750,15 @@ static func _drum(m: Look.Maker, p: Vector3, rng: RandomNumberGenerator) -> void
 		m.paint(m.col.darkened(0.3), 1.0).tube(p + Vector3(0, 0.8, 0), 0.45, 0.45, 0.07, 1, 9, false)
 
 ## Kerbs, cables, barriers, drums, pipes: small things without weight in the streets (a suit walks through them).
-## part 0..3 = a quarter of the field.
+## part 0..15 = two by two blocks.
 static func street(m: Look.Maker, map: Map, zone: int, l: Dictionary, part: int, more: bool) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = map.boxes.size() * 57 + zone * 13 + part
 	var c := Color(l.wall[0]).lerp(Color(l.dirt[1]), 0.25)
-	for ix in range(-3, 3):
-		for iz in range(-3, 3):
-			if (1 if ix >= 0 else 0) + (2 if iz >= 0 else 0) != part:
-				continue
+	for ix in range(-Map.BLOCKS + part % 4 * 2, -Map.BLOCKS + part % 4 * 2 + 2):
+		for iz in range(-Map.BLOCKS + part / 4 * 2, -Map.BLOCKS + part / 4 * 2 + 2):
 			var o := Vector3((ix + 0.5) * 36.0, 0, (iz + 0.5) * 36.0)
-			m.no = float((ix + 3) * 6 + iz + 3)
+			m.no = float((ix + 4) * 8 + iz + 4)
 			if zone != 3:                              # the kerb, with pieces missing
 				for side in 4:
 					var k := 1.0 if side % 2 == 0 else -1.0
@@ -752,6 +768,7 @@ static func street(m: Look.Maker, map: Map, zone: int, l: Dictionary, part: int,
 						var u := (i - 1.5) * 6.0
 						m.paint(c.darkened(rng.randf_range(0.0, 0.25)), 3.0)
 						m.box(o + (Vector3(u, 0.08, k * 12.2) if side < 2 else Vector3(k * 12.2, 0.08, u)), Vector3(5.9, 0.26, 0.42) if side < 2 else Vector3(0.42, 0.26, 5.9), 0b111011)
+			Town.corner(m, map, o, zone, l, rng, more)
 			for i in (4 if more else 2):               # things at the edge of the block
 				var a := (i + rng.randf_range(0.1, 0.9)) * TAU * (0.25 if more else 0.5)
 				var d := Vector3(cos(a), 0, sin(a))
@@ -790,7 +807,7 @@ static func street(m: Look.Maker, map: Map, zone: int, l: Dictionary, part: int,
 			var q := o + Vector3(12.9, 0, 0)
 			match zone:
 				0, 1:                                  # cables from house to house
-					if more and iz < 2 and ix % 2 == 0:
+					if more and ix < Map.BLOCKS - 1 and ix % 2 == 0:
 						_wire(m, o + Vector3(7.0, 13.0, 4.0), o + Vector3(29.0, 11.0, rng.randf_range(-6.0, 8.0)), rng.randf_range(1.2, 2.6))
 				2, 4:                                  # pipes on frames, over head height where they cross a street
 					if ix % 2 == 0:
@@ -813,11 +830,12 @@ static func rim(m: Look.Maker, side: int, l: Dictionary, seed_: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_ + side * 77
 	var ice: bool = Color(l.dirt[1]).v > 0.8
-	var n := 19
+	var n := 30
 	for i in n:
 		var u := (i + rng.randf_range(0.2, 0.8)) / n * 2.0 - 1.0
-		var r := Map.HALF + rng.randf_range(0.0, 7.0)
-		var p := Vector3(u * 118.0, 0, r) if side == 0 else (Vector3(u * 118.0, 0, -r) if side == 1 else (Vector3(r, 0, u * 118.0) if side == 2 else Vector3(-r, 0, u * 118.0)))
+		var r := Map.HALF + rng.randf_range(1.0, 9.0)
+		var w := Map.HALF + 8.0
+		var p := Vector3(u * w, 0, r) if side == 0 else (Vector3(u * w, 0, -r) if side == 1 else (Vector3(r, 0, u * w) if side == 2 else Vector3(-r, 0, u * w)))
 		var k := rng.randf_range(7.0, 15.0)
 		m.paint(Color("dfeaf2") if ice else Color(l.wall[i % 4]).lerp(Color(l.dirt[0]), 0.55), 6.0 if ice else 3.0)
 		m.rock(p, Vector3(k * 1.3, k * rng.randf_range(0.5, 1.0), k * 1.3), rng, 0.24, 7, 4)
@@ -835,16 +853,16 @@ static func far(m: Look.Maker, zone: int, l: Dictionary, seed_: int, many: int) 
 	for i in many:
 		var a := TAU * (i + rng.randf_range(-0.3, 0.3)) / many
 		var near := i % 3 != 0
-		var d := rng.randf_range(150.0, 230.0) if near else rng.randf_range(260.0, 430.0)
+		var d := rng.randf_range(270.0, 350.0) if near else rng.randf_range(380.0, 560.0)
 		var p := Vector3(cos(a) * d, 0, sin(a) * d)
 		m.no = i
-		if near and p.distance_to(LAND[zone]) < 78.0:  # room for the giant
+		if near and p.distance_to(LAND[zone]) < 112.0:  # room for the giant
 			continue
 		if zone == 3:
-			m.paint(Color("c4d4e2"), 6.0).rock(p, Vector3(d * 0.42, d * rng.randf_range(0.30, 0.62), d * 0.42), rng, 0.20, 7, 4)
+			m.paint(Color("c4d4e2"), 6.0).rock(p, Vector3(d * 0.40, d * rng.randf_range(0.24, 0.50), d * 0.40), rng, 0.20, 7, 4)
 			continue
-		var w := rng.randf_range(12.0, 30.0) * (1.0 if near else 1.7)
-		var h := rng.randf_range(18.0, 70.0) * (0.8 if near else 1.9) * (1.0 if zone != 1 else 0.6)
+		var w := rng.randf_range(16.0, 38.0) * (1.0 if near else 1.7)
+		var h := rng.randf_range(24.0, 90.0) * (0.8 if near else 1.9) * (1.0 if zone != 1 else 0.6)
 		var c := _wall(l, i)
 		if zone in [1, 2, 4] and i % 4 == 0:
 			m.paint(c, 3.0).tube(p + Vector3(0, h * 0.7, 0), w * 0.20, w * 0.13, h * 1.4, 1, 8)
@@ -859,21 +877,23 @@ static func far(m: Look.Maker, zone: int, l: Dictionary, seed_: int, many: int) 
 class Plan extends Control:
 	var map: Map
 	var sun := Vector3.UP
-	var span := 240.0
+	var span := Map.HALF * 2.0 + 20.0
 
 	func _p(x: float, z: float) -> Vector2:
 		return Vector2(x / span + 0.5, z / span + 0.5) * size
 
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 0, 0))
-		for i in range(-3, 4):                         # streets every 36 m, 11 m wide
+		for i in range(-Map.BLOCKS, Map.BLOCKS + 1):   # streets every 36 m, 11 m wide; four of them lead out of the city
 			var c := i * 36.0
-			draw_rect(Rect2(_p(c - 5.5, -119.0), Vector2(11.0, 238.0) / span * size), Color(1, 1, 0))
-			draw_rect(Rect2(_p(-119.0, c - 5.5), Vector2(238.0, 11.0) / span * size), Color(1, 1, 0))
+			var e := Map.HALF + 10.0 if i in [0, -3, 3] else Map.TOWN + 5.5
+			draw_rect(Rect2(_p(c - 5.5, -e), Vector2(11.0, e * 2.0) / span * size), Color(1, 1, 0))
+			e = Map.HALF + 10.0 if i == 0 else Map.TOWN + 5.5
+			draw_rect(Rect2(_p(-e, c - 5.5), Vector2(e * 2.0, 11.0) / span * size), Color(1, 1, 0))
 		var rng := RandomNumberGenerator.new()
 		rng.seed = map.boxes.size() * 31 + map.zone
-		for i in 26:                                   # shell craters
-			var q := _p(rng.randf_range(-105, 105), rng.randf_range(-105, 105))
+		for i in 64:                                   # shell craters
+			var q := _p(rng.randf_range(-175, 175), rng.randf_range(-175, 175))
 			var r := rng.randf_range(1.2, 4.2) / span * size.x
 			for k in 5:
 				var on := rng.randf_range(0.2, 0.3)
@@ -881,12 +901,12 @@ class Plan extends Control:
 		var throw := Vector2(-sun.x, -sun.z) / maxf(sun.y, 0.12)
 		for soft in [1.8, 0.9, 0.0]:                   # the dark round the foot of every wall
 			for b in map.boxes:
-				if b.a.y > 2.0 or b.gone or b.k in ["bridge", "log"]:
+				if b.a.y > 2.0 or b.gone or b.k in ["bridge", "log", "mound"]:
 					continue
 				var r := Rect2(_p(b.a.x - soft, b.a.z - soft), Vector2(b.b.x - b.a.x + soft * 2.0, b.b.z - b.a.z + soft * 2.0) / span * size)
 				draw_rect(r, Color(0.45, 0.0, 0.0, 0.30))
 		for b in map.boxes:                            # what the sun does not reach
-			if b.gone or b.k in ["bridge", "log"]:
+			if b.gone or b.k in ["bridge", "log", "mound"]:
 				continue
 			var h0 := minf(b.a.y, 60.0)
 			var h1 := minf(b.b.y, 60.0)

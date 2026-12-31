@@ -31,6 +31,7 @@ const TASKS := {
 	"escort": ["PROTECT", "the Hauler", BLUE, "shield"],
 	"go": ["GATHER", "the Rustblooms", PINK, "flower"],
 	"run": ["REACH", "the lights", YELLOW, "flag"],
+	"in": ["REACH", "the city", YELLOW, "flag"],
 	"survival": ["SURVIVE", "as long as you can", AMBER, "x"],
 }
 const BOOT := 2.4                # seconds the suit takes to wake up
@@ -447,7 +448,7 @@ func _target(e, k: float) -> void:
 			left[id] = 0.0
 	_figure(r.parts, left, o + Vector2(50 * u, h * 0.5), Vector2(41, 47) * u, a, e.aim_part if r == e.aim_robot else "")
 	var x := o.x + 100 * u
-	text(Vector2(x, o.y + 25 * u), str(r.get("name", "")) if r.has("seat") else tr(Data.ROBOTS[r.kind].name), 19, Color(BONE, a), HORIZONTAL_ALIGNMENT_LEFT, 140 * u)
+	text(Vector2(x, o.y + 25 * u), str(r.get("name", "")) if r.has("seat") else Data.title(r), 19, Color(BONE, a), HORIZONTAL_ALIGNMENT_LEFT, 140 * u)
 	if dead:
 		text(Vector2(x, o.y + 58 * u), tr("DESTROYED"), 19, Color(RED, a), HORIZONTAL_ALIGNMENT_LEFT, 140 * u)
 		return
@@ -623,7 +624,7 @@ func _foes(e, k: float) -> void:
 	for r in e.robots:
 		if r.act == "lance" and r.state != "dead" and not (r.at_beacon and e.beacon() != null):
 			var fast := 0.14 if r.act_t < 0.5 else 0.34
-			mid(size.y * 0.5 - 140 * u, tr("DASH!") if r.act_t < 0.55 else tr("BEAM LOCK"), 34 if r.act_t < 0.55 else 24, RED if fmod(clock, fast) < fast * 0.6 else Color(RED, 0.25))
+			mid(size.y * 0.5 + (-140 if task_t > 3.4 else 150) * u, tr("DASH!") if r.act_t < 0.55 else tr("BEAM LOCK"), 34 if r.act_t < 0.55 else 24, RED if fmod(clock, fast) < fast * 0.6 else Color(RED, 0.25))
 			break
 	for w in e.waves_out:
 		var far: float = Vector2(w.p.x - e.pos.x, w.p.z - e.pos.z).length() - w.r
@@ -686,8 +687,8 @@ func _radar(e, k: float) -> void:
 			if x.team == 0 and not x.has("seat"):
 				_sign("shield", at, 8.0 * u, Color(BLUE, k))
 				continue
-			var big: float = (3.0 + (2.4 if x.boss or x.kind == "core" else 0.0)) * u
-			var c := RED if x.team == 1 else ICE
+			var big: float = (3.0 + (2.4 if x.boss or x.kind == "core" else (1.2 if x.cap else (-1.0 if x.kind == "mite" else 0.0)))) * u
+			var c := (YELLOW if x.cap else RED) if x.team == 1 else ICE
 			if x.kind == "core":
 				_sign("x", at, 6.0 * u, Color(c, k))
 			else:
@@ -772,7 +773,9 @@ func _compass(e, k: float) -> void:
 			_on_band(e, r.pos, "x", RED, 7.0, w, y, half, k, true)
 		else:
 			_on_band(e, r.pos, "", RED, 5.0 if not r.boss else 9.0, w, y, half, k * clampf(1.3 - r.pos.distance_to(e.pos) / 130.0, 0.3, 1.0), r.boss)
-	if e.point_i < e.points.size():
+	if _now(e) == "in":
+		_on_band(e, _gate(e), "flag", YELLOW, 9.0, w, y, half, k, true)
+	elif e.point_i < e.points.size():
 		_on_band(e, e.points[e.point_i], TASKS[e.spec.type][3], TASKS[e.spec.type][2], 9.0, w, y, half, k, true)
 	if e.crate != null and (e.scan_t > 0.0 or e.crate.p.distance_to(e.pos) < 45.0):
 		_on_band(e, e.crate.p, "box", YELLOW, 6.0, w, y, half, k, true)
@@ -789,17 +792,25 @@ func _on_band(e, p: Vector3, kind: String, c: Color, r: float, w: float, y: floa
 	else:
 		_sign(kind, at, r * u, Color(c, k))
 
+## The kind of objective; "in" while you are still outside the wall.
+func _now(e) -> String:
+	return "in" if not e.inside and e.entry >= 0 else str(e.spec.type)
+
+func _gate(e) -> Vector3:
+	return e.map.gates[e.entry].in
+
 ## The objective in big letters, when it begins.
 func _task(e, k: float) -> void:
-	if task_t > 3.4 or not TASKS.has(e.spec.type):
+	var now := _now(e)
+	if task_t > 3.4 or not TASKS.has(now):
 		return
-	var q: Array = TASKS[e.spec.type]
+	var q: Array = TASKS[now]
 	var a := clampf(task_t * 5.0, 0.0, 1.0) * clampf((3.4 - task_t) * 2.5, 0.0, 1.0) * k
 	var y := size.y * 0.30
 	_sign(q[3], Vector2(size.x * 0.5, y - 66 * u), 21.0 * u * (1.0 + 0.5 * maxf(0.0, 0.25 - task_t) * 4.0), Color(q[2], a))
 	mid(y, tr(q[0]), 60, Color(q[2], a))
 	var what: String = tr(q[1])
-	if e.spec.type in ["boss", "hunt"]:
+	if now in ["boss", "hunt"]:
 		for r in e.robots:
 			if r.boss and r.state != "dead":
 				what = tr(Data.ROBOTS[r.kind].name)
@@ -920,7 +931,9 @@ func _goal(e, k: float) -> void:
 	var y := 94.0 * u
 	var line := ""
 	var clock_ := "%d:%02d" % [int(ceil(e.hold_t)) / 60, int(ceil(e.hold_t)) % 60]
-	match str(e.spec.type):
+	match _now(e):
+		"in":
+			line = tr(Data.WAYS_IN[e.entry].name) + "  %d m" % int(Vector2(_gate(e).x - e.pos.x, _gate(e).z - e.pos.z).length())
 		"clear":
 			line = tr("Wave %d / %d") % [clampi(e.wave + 1, 1, e.spec.waves.size()), e.spec.waves.size()]
 			if e.wave >= 0:
@@ -945,8 +958,8 @@ func _goal(e, k: float) -> void:
 	for r in e.robots:
 		if r.boss and r.state != "dead" and r.state != "drop":
 			big.append(r)
-	if TASKS.has(e.spec.type):                           # the word for what to do, then how far it is
-		var q: Array = TASKS[e.spec.type]
+	if TASKS.has(_now(e)):                               # the word for what to do, then how far it is
+		var q: Array = TASKS[_now(e)]
 		var word: String = tr(q[0])
 		var fs := int(24 * u)
 		var wa := f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
@@ -983,6 +996,9 @@ func _table(e, k: float, y: float) -> void:
 
 ## A walk or a run: where the next bloom or light is.
 func _light(e, k: float) -> void:
+	if _now(e) == "in":
+		_mark(e, _gate(e) + Vector3(0, 5.0, 0), "flag", YELLOW, k, tr("REACH"))
+		return
 	if not e.spec.type in ["run", "go"] or e.point_i >= e.points.size() or e.over:
 		return
 	var q: Array = TASKS[e.spec.type]
@@ -1124,7 +1140,7 @@ void fragment() {
 		material.set_shader_parameter("jam", 1.0 if e.jammed else 0.0)
 
 	func _paint(map, tint: Color) -> void:
-		var n := 330
+		var n := 512
 		var q := n / (Map.HALF * 2.0)
 		var img := Image.create(n, n, false, Image.FORMAT_RGB8)
 		img.fill(Color("171b1d"))

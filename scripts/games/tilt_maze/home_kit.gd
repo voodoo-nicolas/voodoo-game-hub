@@ -3177,7 +3177,7 @@ func _opt_note(body: Control, text: String) -> void:
 		body.add_child(label(text, 22, DIM, true))
 
 ## One menu for every game (STANDARDS §7, 2026-12-31): folding sections, all closed when it opens, one open
-## at a time, same order everywhere: Display, Text & buttons, Audio, Controls, Profile & social, then the
+## at a time, same order everywhere: Display, Text & buttons, Audio, Controls, Profile & social, General, then the
 ## game's own (cfg "options": func(body); its own touch controls go in Controls, cfg "options_controls": func(body)). A section with nothing in it is not shown. The values are the
 ## app-wide ones (the hub's Options shows the same); only Look and the last section belong to this game.
 var _opt_secs: Array = []          # [{key, head, box, build}]
@@ -3208,6 +3208,8 @@ func _show_options(open_at: String = "") -> void:
 		_opt_section(body, "controls", tr("Controls"), _opt_controls)
 	if st != null and st.has_method("set_invites") and "INVITE_MODES" in st:
 		_opt_section(body, "social", tr("Profile & social"), _opt_social)
+	if _opt_general_has():
+		_opt_section(body, "general", tr("General"), _opt_general)
 	if cfg.has("options"):
 		var called := str(cfg.get("options_title", cfg.get("title", consts.get("TITLE", "")))).strip_edges()
 		if called == "":   # the name is painted in the Landing's picture (cfg "title": " ")
@@ -3478,7 +3480,8 @@ func _opt_song(box: Control) -> void:
 	else:
 		box.add_child(opt_button("♪  " + title + "   ⏭", _on_next_song))
 		box.add_child(choice_row(["More", "Normal", "Less", "Never"], [1, 0, -1, -2].find(song_level(title)), _on_rate_song.bind(title), BUTTON))
-	box.add_child(opt_switch(tr("Show song names"), _song_names(), _on_song_names))
+	box.add_child(_opt_caption(tr("Song title pop-up")))
+	box.add_child(choice_row(["Off", "At the top", "At the bottom"], ["", "top", "bottom"].find(_song_names()), _on_song_names, BUTTON))
 
 func _opt_controls(box: Control) -> void:
 	if cfg.has("options_controls"):   # func(body): a game's own touch controls (opacity of its buttons...)
@@ -3565,6 +3568,51 @@ func _opt_social(box: Control) -> void:
 		box.add_child(who)
 	box.add_child(_opt_caption(tr("Game invites")))
 	box.add_child(choice_row(st.INVITE_MODE_NAMES, maxi(0, st.INVITE_MODES.find(st.invites)), _on_invites, BUTTON))
+
+## Language and account leave or rebuild the game, so they are offered from the Landing only: a round is never lost.
+const HUB_OPTIONS_SCENE := "res://scenes/hub/options.tscn"
+const ACCOUNT_SCENE := "res://scenes/account/account.tscn"
+const CONFIG_PATH := "res://scripts/common/config.gd"
+
+func _on_landing() -> bool:
+	return is_home_visible() and not (pause_overlay != null and pause_overlay.visible)
+
+func _opt_general_has() -> bool:
+	return solo() == null and ResourceLoader.exists(CONFIG_PATH) or _on_landing() and get_node_or_null("/root/Lang") != null
+
+func _opt_general(box: Control) -> void:
+	var lang := get_node_or_null("/root/Lang")
+	if _on_landing() and lang != null and lang.has_method("set_language") and "SUPPORTED" in lang:
+		box.add_child(_opt_caption(tr("Language")))
+		box.add_child(choice_row(lang.SUPPORTED.map(func(c): return lang.NAMES.get(c, c)), lang.SUPPORTED.find(lang.current), _on_language, BUTTON))
+	if solo() != null:   # a standalone app has its own account and legal rows
+		return
+	var auth := get_node_or_null("/root/Auth")
+	if _on_landing() and auth != null and auth.has_method("is_logged_in"):
+		if not auth.is_logged_in() and ResourceLoader.exists(ACCOUNT_SCENE):
+			box.add_child(opt_button(tr("Sign In"), _leave_to.bind(ACCOUNT_SCENE)))
+		if ResourceLoader.exists(HUB_OPTIONS_SCENE):
+			box.add_child(opt_button(tr("Account and credits (hub)"), _leave_to.bind(HUB_OPTIONS_SCENE)))
+	if ResourceLoader.exists(CONFIG_PATH):
+		var web: Dictionary = load(CONFIG_PATH).get_script_constant_map()
+		for d in [["Terms and EULA", "TERMS_URL"], ["Privacy Policy", "PRIVACY_URL"]]:
+			if web.has(d[1]):
+				box.add_child(opt_button(tr(d[0]) + "  ↗", _open_web.bind(str(web[d[1]]))))
+
+func _on_language(i: int) -> void:
+	var lang := get_node("/root/Lang")
+	var code: String = lang.SUPPORTED[i]
+	if code != lang.current:
+		lang.set_language(code)
+		get_tree().paused = false   # (the Landing holds the game still)
+		get_tree().reload_current_scene.call_deferred()   # every word on the Landing is written again
+
+func _leave_to(scene: String) -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file.call_deferred(scene)
+
+func _open_web(url: String) -> void:
+	OS.shell_open(url)
 
 # ---- what the rows do
 
@@ -3723,15 +3771,20 @@ func next_song() -> void:
 	if m.has_method("_next_track"):
 		m._next_track(1.0)
 
-func _song_names() -> bool:
-	return FileAccess.file_exists(SONG_NAMES_PATH)
+## Where a new song shows its name: "" (off, the default), "top" or "bottom". (An empty file = switched on
+## before there was a choice: bottom.)
+func _song_names() -> String:
+	if not FileAccess.file_exists(SONG_NAMES_PATH):
+		return ""
+	var d = JSON.parse_string(FileAccess.get_file_as_string(SONG_NAMES_PATH))
+	return "top" if d is Dictionary and str(d.get("at", "")) == "top" else "bottom"
 
-func _on_song_names(on: bool) -> void:
-	if on:
+func _on_song_names(i: int) -> void:
+	if i > 0:
 		var f := FileAccess.open(SONG_NAMES_PATH, FileAccess.WRITE)
 		if f:
-			f.store_string("{}")
-	elif _song_names():
+			f.store_string(JSON.stringify({"at": ["", "top", "bottom"][i]}))
+	elif _song_names() != "":
 		DirAccess.remove_absolute(SONG_NAMES_PATH)
 
 ## Twice a second: has the song changed? Then its name, if the player wants names, and on older apps
@@ -3755,7 +3808,7 @@ func _song_watch() -> void:
 				next_song()
 				if song_title() != title:
 					return
-	if _song_names():
+	if _song_names() != "":
 		_show_song_name(title)
 
 func _show_song_name(title: String) -> void:
@@ -3766,12 +3819,18 @@ func _show_song_name(title: String) -> void:
 	_song_tag.add_theme_constant_override("outline_size", 8)
 	_song_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_song_tag)
-	_song_tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_song_tag.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_song_tag.position += Vector2(16, -44)
+	if _song_names() == "top":   # under the top row (pause, score), in the middle
+		_song_tag.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		_song_tag.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_song_tag.position += Vector2(0, 108)
+	else:
+		_song_tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+		_song_tag.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_song_tag.position += Vector2(16, -44)
+	var st := get_node_or_null("/root/Settings")
 	var tw := _song_tag.create_tween()
 	tw.tween_interval(3.0)
-	tw.tween_property(_song_tag, "modulate:a", 0.0, 0.8)
+	tw.tween_property(_song_tag, "modulate:a", 0.0, 0.0 if st != null and "reduce_motion" in st and st.reduce_motion else 0.8)
 	tw.tween_callback(_song_tag.queue_free)
 
 # ---------- no other game is offered during play (STANDARDS §11, owner 2026-12-31) ----------
@@ -3842,6 +3901,12 @@ class _OptHead extends Control:
 			"social":
 				draw_circle(m + Vector2(0, -8), 8, c)
 				draw_arc(m + Vector2(0, 18), 15, PI * 1.05, PI * 1.95, 18, c, 5.0, true)
+			"general":   # a globe
+				draw_arc(m, 17, 0, TAU, 32, c, 3.5, true)
+				draw_line(m + Vector2(-17, 0), m + Vector2(17, 0), c, 3.0)
+				draw_line(m + Vector2(0, -17), m + Vector2(0, 17), c, 3.0)
+				draw_arc(m + Vector2(12, 0), 20, PI * 0.68, PI * 1.32, 14, c, 3.0, true)
+				draw_arc(m + Vector2(-12, 0), 20, -PI * 0.32, PI * 0.32, 14, c, 3.0, true)
 			_:  # the game's own: a counter with a star's five points
 				var pts := PackedVector2Array()
 				for i in 11:
