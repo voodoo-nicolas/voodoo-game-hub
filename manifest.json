@@ -229,7 +229,7 @@
     "speed": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/speed.pck", "scene": "res://scenes/games/speed/speed.tscn", "updated": "2026-12-25"},
     "word_search": {"version": 22, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/word_search.pck", "scene": "res://scenes/games/word_search/word_search.tscn", "updated": "2026-12-25"},
     "crossword": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/crossword.pck", "scene": "res://scenes/games/crossword/crossword.tscn", "updated": "2026-12-25"},
-    "anagrams": {"version": 18, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/anagrams.pck", "scene": "res://scenes/games/anagrams/anagrams.tscn", "updated": "2026-12-25"},
+    "anagrams": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/anagrams.pck", "scene": "res://scenes/games/anagrams/anagrams.tscn", "updated": "2026-12-31"},
     "word_hunt": {"version": 22, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/word_hunt.pck", "scene": "res://scenes/games/word_hunt/word_hunt.tscn", "updated": "2026-12-25"},
     "block_drop": {"version": 25, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/block_drop.pck", "scene": "res://scenes/games/block_drop/block_drop.tscn", "updated": "2026-12-24"},
     "paddle_ball": {"version": 18, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/paddle_ball.pck", "scene": "res://scenes/games/paddle_ball/paddle_ball.tscn", "updated": "2026-12-24"},
