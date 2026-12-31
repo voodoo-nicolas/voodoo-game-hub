@@ -1291,7 +1291,7 @@ class MenuLanding extends Control:
 		var boxy := style in ["bento", "marquee", "stickers", "slabs", "split", "ransom", "holo", "stagger"]
 		if not lead.is_empty() and kit.has_method("dress_play") and (boxy or kit.cfg.has("play_look") or kit.cfg.has("play_dress")):
 			var le: Dictionary = entries[lead[0]]
-			if le.has("row_frame") and not boxy:
+			if le.has("row_frame"):
 				(le.row_frame as CanvasItem).visible = false
 			(le.btn as Button).set_meta("fit", true)
 			kit.dress_play(le.btn)
