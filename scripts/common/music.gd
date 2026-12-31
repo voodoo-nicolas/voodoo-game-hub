@@ -314,6 +314,47 @@ func now_playing() -> String:
 func is_paused() -> bool:
 	return _paused
 
+# ---------- songs: next, more / less / never (STANDARDS §7, 2026-12-31) ----------
+
+## What the player thinks of a song, by title: 1 more often, 0 (not in the file), -1 less, -2 never.
+## Every game's ⚙ Options writes the same file; the kit does this by itself on apps without rate_song().
+const TASTE_PATH := "user://music_taste.json"
+const TASTE_ODDS := {-2: 0.0, -1: 0.2, 0: 1.0, 1: 3.0}
+
+func song_taste() -> Dictionary:
+	var text := FileAccess.get_file_as_string(TASTE_PATH) if FileAccess.file_exists(TASTE_PATH) else ""
+	var d = JSON.parse_string(text) if text != "" else null
+	return d if d is Dictionary else {}
+
+func rate_song(title: String, level: int) -> void:
+	var d := song_taste()
+	if level == 0:
+		d.erase(title)
+	else:
+		d[title] = clampi(level, -2, 1)
+	var f := FileAccess.open(TASTE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(d))
+
+## The next song now (Options > Audio > Song).
+func next_song() -> void:
+	if _key != "":
+		_next_track(1.0)
+
+## Which of the tracks on the phone comes next: the usual turn (`turn`) while the player has rated none of
+## them, else by lot, a liked one three times as often, "less" a fifth, "never" not at all.
+func _pick_song(ready: Array, turn: int) -> int:
+	var taste := song_taste()
+	if not ready.any(func(t): return taste.has(str(t.get("title", "")))):
+		return posmod(turn, ready.size())
+	var odds := ready.map(func(t): return 0.0 if str(t.id) == _dl and ready.size() > 1 else float(TASTE_ODDS.get(clampi(int(taste.get(str(t.get("title", "")), 0)), -2, 1), 1.0)))
+	var at := randf() * float(odds.reduce(func(a, b): return a + b, 0.0))
+	for i in ready.size():
+		at -= odds[i]
+		if odds[i] > 0.0 and at <= 0.0:
+			return i
+	return posmod(turn, ready.size())
+
 ## Pauses / resumes whatever plays, where it is (no fade, keeps the position).
 func set_paused(on: bool) -> void:
 	_paused = on
@@ -423,7 +464,8 @@ func _play_downloaded(style: String, index: int, fade: float, genres: Array) -> 
 	if ready.is_empty():
 		return false
 	var slot := style + ":dl"
-	var i := posmod(index if index >= 0 else int(_last_index.get(slot, -1)) + 1, ready.size())
+	# var i := posmod(index if index >= 0 else int(_last_index.get(slot, -1)) + 1, ready.size())
+	var i := posmod(index, ready.size()) if index >= 0 else _pick_song(ready, int(_last_index.get(slot, -1)) + 1)
 	_last_index[slot] = i
 	var t: Dictionary = ready[i]
 	var key := "%s:dl:%s" % [style, t.id]

@@ -23373,8 +23373,6 @@
  "Alarm quiet 20 s": "Alarma callada 20 s",
  "Against bullets": "Ante las balas",
  "Barn": "Granero",
- "Building": "Edificio",
- "Bunker": "Búnker",
  "Cabin": "Cabaña",
  "Chapel": "Capilla",
  "Church bell": "Campana de la iglesia",
@@ -23450,5 +23448,15 @@
  "🔈 Next noise: %s in %d s": "🔈 Próximo ruido: %s en %d s",
  "🔊 A shot in the quiet starts a firefight. Loud things cover it: a plane going over, a train on the bridge, a siren, a church bell, a ship's horn, thunder, or the broken generator that coughs into life. Fire while one sounds and nobody hears you. The bar under the pause button says which is sounding and when the next comes. Explosions are always heard.": "🔊 Un disparo en silencio inicia un tiroteo. Los ruidos fuertes lo tapan: un avión que pasa, un tren en el puente, una sirena, una campana, la bocina de un barco, un trueno o el generador averiado cuando arranca. Dispara mientras suena uno y nadie te oirá. La barra bajo el botón de pausa dice cuál suena y cuándo llega el próximo. Las explosiones siempre se oyen.",
  "🔊 Your shot is covered": "🔊 Tu disparo no se oirá",
- "TAGGED": "MARCADO"
+ "TAGGED": "MARCADO",
+ "Audio": "Sonido y música",
+ "Fullscreen": "Pantalla completa",
+ "Game invites": "Invitaciones a jugar",
+ "No song is playing.": "No suena ninguna canción.",
+ "Playing as a guest": "Juegas como invitado",
+ "Profile & social": "Perfil y amigos",
+ "Reduce motion": "Menos movimiento",
+ "Show song names": "Mostrar el nombre de la canción",
+ "Song": "Canción",
+ "Text & buttons": "Texto y botones"
 }
