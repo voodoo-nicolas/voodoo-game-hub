@@ -274,11 +274,11 @@ class Menu extends Base:
 		play_btn.custom_minimum_size.y = ph       # else its own 132 keeps it taller than the room at text size 1.4
 		play_btn.size = Vector2(cw, ph)
 		play_btn.position = Vector2(cx, y)
-		play_sub.position = Vector2(20.0, ph - 40.0)
-		play_sub.size = Vector2(cw - 40.0, 30.0)
+		play_sub.position = Vector2(ph, ph - 42.0)   # under the word, right of the cell's nucleus
+		play_sub.size = Vector2(cw - ph * 1.45, 30.0)
 		# the context line sits under the word, so the word moves up a little when there is one
 		for st in ["normal", "hover", "pressed", "focus"]:
-			var sb: StyleBoxFlat = play_btn.get_theme_stylebox(st)
+			var sb: StyleBox = play_btn.get_theme_stylebox(st)   # (the PLAY look, §9.8a, has no flat box)
 			sb.content_margin_bottom = 30.0 if play_sub.visible else 0.0
 		y += ph + 14.0
 		var half := (cw - 14.0) / 2.0

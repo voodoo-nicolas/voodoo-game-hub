@@ -427,6 +427,7 @@ func _build_home() -> void:
 		"menu_color": Color("2ee6c8"),
 		"help": preload("res://scripts/games/go_fish/go_fish_help.gd"),
 		"info": info,
+		"play_look": "fish", "play_color": Color("2fb8e8"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Ask for ranks, collect books of four. You vs the computer.",
 		"logo": _draw_home_logo,

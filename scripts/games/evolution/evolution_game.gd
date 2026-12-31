@@ -775,6 +775,7 @@ func _build_ui() -> void:
 		"retro": true,
 		"help": HELP,
 		"info": info,
+		"play_look": "cell", "play_color": Color("3cc8ff"),  # STANDARDS §9.8a
 		"accent": MINE,
 		"menu_color": MINE,
 		"subtitle": "Eat to grow. Evolve. Don't get eaten.",
@@ -1445,6 +1446,8 @@ func _update_ailments() -> void:
 		(ail_box.get_child(i * 2 + 1) as ProgressBar).value = clampf(left / full, 0.0, 1.0)
 
 func _update_missions() -> void:
+	if not is_inside_tree():
+		return
 	get_tree().call_group("ev_mission_pic", "queue_redraw")      # the mission pictures swim in place
 	var rows: Array = engine.mission_rows()
 	var sig := ""
@@ -2699,6 +2702,15 @@ func review_play() -> void:
 	for id in ["burst", "tail", "second_eye", "fins", "jaws", "growth", "growth_4", "growth_5"]:
 		engine.buy(id)
 	_update_hud()
+
+## For the screen pictures (tools/box_steps.json): Easy, which the hub demo allows, and the end card.
+func review_easy() -> void:
+	_start_run("easy")
+	home.hide_home()
+
+func review_end() -> void:
+	end_dialog.get_meta("message_label").text = tr("Game over")
+	end_dialog.visible = true
 
 ## How your creature looks on the menus: as it is in your saved run, or (no run) a young one with a tail and an eye.
 func menu_look() -> Dictionary:

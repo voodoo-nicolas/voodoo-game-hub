@@ -558,6 +558,7 @@ func _build_home() -> void:
 		"menu_color": Color("ffc83c"),
 		"help": preload("res://scripts/games/farkle/farkle_help.gd"),
 		"info": info,
+		"play_look": "die", "play_color": Color("ffc83c"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "Push your luck with six dice. First to 10,000 wins.",
 		"logo": _draw_home_logo,

@@ -214,6 +214,7 @@ func _build_ui() -> void:
 		"pause_plain": true,   # §19f: bare words
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"info": info,
+		"play_look": "grid", "play_color": Color("2c4a7a"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Cut the grid into rectangles. Each number is its own size.",
 		"logo": _draw_home_logo,

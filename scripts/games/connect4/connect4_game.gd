@@ -254,6 +254,7 @@ func _build_home() -> void:
 		"menu_font": true,
 		"help": preload("res://scripts/games/connect4/connect4_help.gd"),
 		"info": info,
+		"play_look": "rack", "play_color": Color("1f5fe0"),  # STANDARDS §9.8a
 		"accent": COLOR_RED,
 		"solo_heading": "vs Computer",
 		"subtitle": "Drop discs, line up four. Beat the computer or a friend.",

@@ -191,6 +191,7 @@ func _build_ui() -> void:
 		"landing_colors": [Color("14030a"), Color("40081e")],
 		"help": HELP,
 		"info": info,
+		"play_look": "heart", "play_color": Color("e0305a"),  # STANDARDS §9.8a
 		"accent": HomeKit.PINK,
 		"solo_heading": "vs Computer",
 		"subtitle": "Dodge the hearts and the Queen of Spades — or take them all.",

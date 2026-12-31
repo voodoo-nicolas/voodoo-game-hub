@@ -478,6 +478,7 @@ func _build_home() -> void:
 		"landing_colors": [Color("0b0f1e"), Color("1b2448")],
 		"help": preload("res://scripts/games/wordle/wordle_help.gd"),
 		"info": info,
+		"play_look": "tiles", "play_color": Color("e8b93a"),  # STANDARDS §9.8a
 		"accent": HomeKit.LIME,
 		"subtitle": "Guess the five-letter word in six tries.",
 		"logo": _draw_home_logo,
@@ -541,6 +542,7 @@ func _open_days() -> void:
 	go.disabled = r >= 0
 	go.pressed.connect(_play_day.bind(today))
 	body.add_child(go)
+	home.dress_play(go)   # §9.8a: like the Landing's first row
 	if r >= 0:
 		body.add_child(HomeKit.label(tr("A new word comes at midnight."), 24, HomeKit.DIM, true))
 	if HomeKit.full_access() or home.can_offer():
