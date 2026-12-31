@@ -62,6 +62,14 @@ static func meshes(p_kind: String, skull: bool, col: Color = Color.BLACK, trim: 
 			out = Parts.mast(p_kind, c, eye)
 		"hauler":
 			out = Parts.hauler(c)
+		"mite":
+			out = Parts.mite(c, eye)
+		"hopper":
+			out = Parts.hopper(c, eye)
+		"worm":
+			out = Parts.worm(c, eye)
+		"car":
+			out = Parts.wreck(c, eye)
 		_:
 			out = _biped(p_kind, c, eye, skull, trim)
 	_kept[key] = out
@@ -73,7 +81,7 @@ static func _mk() -> Look.Maker:
 ## All measures at size 1: hips 1.95 m up, shoulders 3.15, head 3.95.
 static func _biped(k: String, c: Color, eye: Color, skull: bool, trim: Color) -> Dictionary:
 	var o := {}
-	var heavy := k in ["brute", "king", "furnace", "foreman", "smelter", "bulwark"]
+	var heavy := k in ["brute", "king", "furnace", "foreman", "smelter", "bulwark", "hurler"]
 	var slim := k in ["lancer", "ace", "ghost", "sniper"]
 	var w := 1.22 if heavy else (0.84 if slim else 1.0)
 	# hips
@@ -108,11 +116,30 @@ static func _biped(k: String, c: Color, eye: Color, skull: bool, trim: Color) ->
 	elif k == "ghost":                                 # blades down its back
 		for i in 4:
 			m.paint(c.lightened(0.15), 0.0, 0.4).plate(Vector3(0, 1.10 - i * 0.26, 0.66 + i * 0.03), Vector3(0.07, 0.40, 0.46), 0.02, Vector2(1.0, 0.2), Vector2(0, 0.26))
+	elif k == "jet":                                   # two jet pods with fins, and air intakes over the shoulders
+		m.paint(DARK, 1.0).plate(Vector3(0, 0.66, 0.68), Vector3(0.80, 0.66, 0.30), 0.06)
+		for s in [-1, 1]:
+			m.at = Transform3D(Basis(Vector3(1, 0, 0), 0.16), Vector3(s * 0.62, 0.66, 0.92))
+			m.paint(c.lightened(0.05), 0.0, 0.6).tube(Vector3.ZERO, 0.30, 0.34, 1.35, 1, 12)
+			m.paint(JOINT, 1.0).tube(Vector3(0, 0.70, 0), 0.25, 0.25, 0.10, 1, 12)
+			m.paint(DARK, 1.0).tube(Vector3(0, -0.80, 0), 0.32, 0.22, 0.30, 1, 12)
+			m.paint(Color("ff8a2a"), 2.0).tube(Vector3(0, -0.96, 0), 0.22, 0.22, 0.03, 1, 12)
+			m.paint(Color("e8e0d0"), 0.0, 0.6).plate(Vector3(s * 0.52, 0.10, 0.10), Vector3(0.72, 0.60, 0.07), 0.02, Vector2(0.4, 1.0), Vector2(s * 0.20, 0))
+			m.paint(Color("d99a12"), 3.0).tube(Vector3(0, 0.36, 0), 0.345, 0.345, 0.14, 1, 12)
+			m.at = Transform3D.IDENTITY
 	elif not heavy and not slim:                       # an ordinary one carries its battery
 		m.paint(c.darkened(0.2), 0.0, 0.8).plate(Vector3(0, 0.62, 0.66), Vector3(0.70, 0.66, 0.28), 0.07)
 		m.paint(DARK, 1.0).tube(Vector3(-0.52, 1.36, 0.36), 0.022, 0.010, 0.8, 1, 5)
 	if heavy:
 		m.paint(c.darkened(0.2), 0.0, 0.8).plate(Vector3(0, 1.12, 0.10), Vector3(1.5, 0.40, 0.95), 0.10, Vector2(0.8, 0.8))
+	if k == "hurler":                                  # a cage over its head, and what it means to throw next
+		var dice := RandomNumberGenerator.new()
+		dice.seed = 5
+		for s in [-1, 1]:
+			m.paint(DARK, 1.0).tube(Vector3(s * 0.62, 1.42, -0.20), 0.05, 0.05, 0.9, 1, 6)
+			m.paint(DARK, 1.0).tube(Vector3(s * 0.62, 1.86, 0.20), 0.05, 0.05, 0.9, 2, 6)
+			m.paint(Color("6a6258"), 0.0, 1.0).rock(Vector3(s * 0.36, 1.40, 0.62), Vector3(0.36, 0.34, 0.36), dice)
+		m.paint(DARK, 1.0).tube(Vector3(0, 1.86, -0.24), 0.05, 0.05, 1.3, 0, 6)
 	if k in ["king", "foreman"]:
 		for i in 5:
 			m.paint(trim, 1.0).plate(Vector3((i - 2) * 0.36, 1.56 - absf(i - 2) * 0.10, 0.36), Vector3(0.14, 0.62, 0.14), 0.03, Vector2(0.3, 0.3))
@@ -234,6 +261,13 @@ static func _weapon(m: Look.Maker, k: String, s: int, g: Vector3, eye: Color) ->
 		"bulwark":
 			for a in 2:
 				m.paint(DARK, 1.0).tube(g + Vector3((a - 0.5) * 0.26, 0.04, -0.80), 0.11, 0.10, 1.0, 2, 8)
+		"hurler":                                          # two grabbers
+			m.paint(c_dark(eye), 1.0).tube(g + Vector3(0, 0, -0.42), 0.32, 0.26, 0.4, 2, 10)
+			for a in 4:
+				m.at = Transform3D(Basis(Vector3.BACK, a * PI * 0.5 + PI * 0.25), g + Vector3(0, 0, -0.60))
+				m.paint(Color("8a8f92"), 1.0).plate(Vector3(0, 0.30, -0.16), Vector3(0.20, 0.13, 0.66), 0.03, Vector2(0.9, 1.0), Vector2(0, -0.05))
+				m.paint(DARK, 1.0).plate(Vector3(0, 0.20, -0.58), Vector3(0.15, 0.26, 0.15), 0.03, Vector2(0.7, 0.7))
+			m.at = Transform3D.IDENTITY
 		"brute":
 			m.paint(DARK, 0.0, 0.9).plate(g + Vector3(s * 0.05, 0.30, -0.10), Vector3(0.62, 0.62, 0.90), 0.06)
 			for a in 4:
@@ -250,6 +284,9 @@ static func _weapon(m: Look.Maker, k: String, s: int, g: Vector3, eye: Color) ->
 			m.paint(DARK, 1.0).tube(g + Vector3(0, 0.04, -0.72), 0.11, 0.09, 0.95, 2, 8)
 			m.paint(JOINT, 1.0).tube(g + Vector3(0, 0.04, -1.18), 0.13, 0.13, 0.14, 2, 8)
 			m.paint(DARK, 1.0).plate(g + Vector3(0, -0.26, -0.20), Vector3(0.22, 0.26, 0.40), 0.04)
+
+static func c_dark(_eye: Color) -> Color:
+	return DARK
 
 static func _claw(m: Look.Maker, g: Vector3, k: float = 1.0) -> void:
 	for a in 3:
@@ -289,6 +326,17 @@ static func _crab(k: String, c: Color, eye: Color, skull: bool) -> Dictionary:
 		m.paint(JOINT, 1.0).tube(Vector3(0, 0, -1.16), 0.25, 0.25, 0.03, 2, 12)
 		m.paint(Color("d99a12"), 3.0).tube(Vector3(0, 0, -0.95), 0.345, 0.335, 0.16, 2, 12)
 		m.at = Transform3D.IDENTITY
+	elif k == "hive":                                  # a comb of cells on its back, with a light in the open ones
+		m.paint(c.darkened(0.15), 0.0, 0.8).plate(Vector3(0, 0.92, 0.42), Vector3(1.50, 1.20, 1.46), 0.34, Vector2(0.62, 0.62))
+		for s in [-1, 1]:
+			for i in 7:
+				var at := Vector3(s * 0.70, 0.60 + (i / 3) * 0.34, 0.02 + (i % 3) * 0.38 + (0.19 if (i / 3) % 2 else 0.0))
+				if i == 6:
+					at = Vector3(s * 0.55, 1.28, 0.42)
+				m.at = Transform3D(Basis(Vector3.BACK, -s * 0.16), at)
+				m.paint(DARK, 1.0).tube(Vector3.ZERO, 0.17, 0.17, 0.16, 0, 6)
+				m.paint(Color("ffb02a") if (i + (0 if s > 0 else 1)) % 2 == 0 else JOINT, 2.0 if (i + (0 if s > 0 else 1)) % 2 == 0 else 1.0).tube(Vector3(s * 0.07, 0, 0), 0.12, 0.12, 0.05, 0, 6)
+				m.at = Transform3D.IDENTITY
 	elif k == "widow":
 		m.paint(Color("7fd4ff"), 2.0).plate(Vector3(0, 0.62, 0.72), Vector3(0.62, 0.70, 0.62), 0.16, Vector2(0.5, 0.5))
 	o.torso = m.mesh()
@@ -451,6 +499,37 @@ func setup(p_kind: String, look: Dictionary, real: bool, col: Color = Color.BLAC
 				var hip := _node("hip%d" % i, j.torso, Vector3(s * 0.56, -0.04, (i % 3 - 1) * 0.58 + 0.05), m.thigh)
 				hip.rotation = Vector3(0, (0.0 if s > 0 else PI) - (i % 3 - 1) * 0.55 * s * -1.0, 0)
 				_node("knee%d" % i, hip, Vector3(0.92, 0, 0), m.shin)
+			if kind == "hive":
+				_node("reactor", j.torso, Vector3(0, 0.92, 1.22), _reactor())
+		"mite":
+			_node("torso", null, Vector3(0, 0.62, 0), m.torso)
+			_node("feet_a", j.torso, Vector3.ZERO, m.feet)
+			_node("feet_b", j.torso, Vector3.ZERO, m.feet2)
+		"hopper":
+			_node("torso", null, Vector3(0, 1.62, 0), m.torso)
+			_node("head", j.torso, Vector3(0, 0.20, -1.12), m.head)
+			for s in ["r", "l"]:
+				var h := _node("leg_" + s, j.torso, Vector3(0.62 if s == "r" else -0.62, 0.0, 0.50), m.thigh)
+				_node("shin_" + s, h, Vector3(0.10 if s == "r" else -0.10, 1.12, 0.74), m.shin)
+		"worm":
+			_node("mound", null, Vector3.ZERO, m.mound)
+			var up: Node3D = null
+			for i in 4:
+				up = _node("seg%d" % i, up, Vector3(0, 0.35 if i == 0 else 0.86, 0), m.ring)
+				up.scale = Vector3.ONE * (1.0 if i == 0 else 0.93)
+			_node("head", up, Vector3(0, 0.72, 0), m.head)
+			for i in 4:
+				var h := _node("jaw%d" % i, j.head, Vector3.ZERO, m.jaw)
+				h.rotation.y = i * PI * 0.5 + PI * 0.25
+		"car":
+			_node("torso", null, Vector3.ZERO, m.torso)
+			_node("hood", j.torso, Vector3(0, 0.98, -0.86), m.hood)
+			_node("head", j.torso, Vector3(0, 0.72, -1.60), m.head)
+			for i in 4:
+				var s := 1.0 if i < 2 else -1.0
+				var h := _node("hip%d" % i, j.torso, Vector3(s * 0.80, 0.42, (i % 2 - 0.5) * 2.5), m.thigh)
+				h.rotation = Vector3(0, 0.0 if s > 0 else PI, 0)
+				_node("knee%d" % i, h, Vector3(0.92, 0, 0), m.shin)
 		"drone":
 			_node("torso", null, Vector3.ZERO, m.torso)
 			_node("head", j.torso, Vector3(0, -0.1, -0.62), m.head)
@@ -501,6 +580,19 @@ func _node(name_: String, under, at: Vector3, m: Mesh) -> MeshInstance3D:
 	j[name_] = n
 	return n
 
+## The golden crest of a captain, on top of whatever it is.
+func crown() -> void:
+	if not _kept.has("crest"):
+		var m := _mk()
+		m.paint(Color("e8b63a"), 1.0).plate(Vector3(0, 0.10, 0), Vector3(0.70, 0.12, 0.30), 0.03)
+		for i in 5:
+			m.paint(Color("ffcf50"), 1.0).plate(Vector3((i - 2) * 0.22, 0.46 - absf(i - 2) * 0.09, 0), Vector3(0.13, 0.66 - absf(i - 2) * 0.16, 0.09), 0.02, Vector2(0.25, 0.6))
+		m.paint(Color("ffe28a"), 2.0).box(Vector3(0, 0.12, -0.16), Vector3(0.50, 0.05, 0.03))
+		_kept["crest"] = {"mesh": m.mesh()}
+	var on: Node3D = j.get("torso", j.get("seg3", j.get("hull")))
+	var at: Vector3 = {"biped": Vector3(0, 1.72, 0.40), "crab": Vector3(0, 0.62, 0.1), "tank": Vector3(0, 2.7, 0.5), "hopper": Vector3(0, 0.62, 0.2)}.get(body, Vector3(0, 1.0, 0))
+	_node("crest", on, at, _kept["crest"].mesh)
+
 static func _reactor() -> Mesh:
 	if not _kept.has("reactor"):
 		var m := _mk()
@@ -516,6 +608,10 @@ func loose(part: String) -> Array:
 	if body == "crab" and part.begins_with("leg"):
 		names = ["hip0", "hip1", "hip2"] if part == "leg_r" else ["hip3", "hip4", "hip5"]
 		names = names.slice(0, 2)
+	elif body == "car" and part.begins_with("leg"):
+		names = ["hip0"] if part == "leg_r" else ["hip2"]
+	elif body == "hopper" and part.begins_with("leg"):
+		names = ["shin_" + part.right(1)]
 	elif body == "biped" and part.begins_with("leg"):
 		names = ["shin_" + part.right(1)]          # it limps on the stump
 	for n in names:
@@ -549,8 +645,9 @@ func follow(r: Dictionary, dt: float, prey: Vector3) -> void:
 	if prey != Vector3.ZERO:
 		var to: Vector3 = prey - (r.pos + Vector3(0, 2.8 * size, 0))
 		pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.7, 0.8)
-	var seen: float = 1.0 - r.get("hid", 0.0)
-	mat.set_shader_parameter("ghost", r.get("hid", 0.0))
+	var hid: float = r.get("hid", 0.0) if kind == "ghost" or body == "suit" else 0.0      # (the others are only not noticed)
+	var seen: float = 1.0 - hid
+	mat.set_shader_parameter("ghost", hid)
 	if seen < 1.0:
 		mat.set_shader_parameter("power", 0.25 + seen)
 	match body:
@@ -597,8 +694,32 @@ func follow(r: Dictionary, dt: float, prey: Vector3) -> void:
 				j["wheel%d" % i].rotation.x = -walk * 1.45
 		"biped":
 			_walk_biped(r, dt, speed, pitch)
+			if r.get("air", false):                       # it hangs under its jets
+				var tilt: Vector3 = (r.v as Vector3).rotated(Vector3.UP, -r.yaw) * 0.035
+				j.hips.rotation = Vector3(tilt.z - 0.10, 0, -tilt.x)
+				j.hips.position.y = 1.95 + sin(t * 2.2) * 0.14
+				for s in ["r", "l"]:
+					if j.has("leg_" + s):
+						j["leg_" + s].rotation.x = 0.30 + (0.16 if s == "r" else -0.10) + sin(t * 1.7 + (0.0 if s == "r" else 1.4)) * 0.06
+					if j.has("shin_" + s):
+						j["shin_" + s].rotation.x = -0.75 + (0.2 if s == "r" else 0.0)
+						j["foot_" + s].rotation.x = -0.55
 		"crab":
 			_walk_crab(r, speed)
+			if kind == "hive" and str(r.act) == "brood":   # it lifts its back
+				j.torso.rotation.x += 0.30 * sin(minf(1.0, 1.0 - r.act_t) * PI)
+		"mite":
+			var go := clampf(speed / 6.0, 0.0, 1.0)
+			j.torso.position.y = 0.62 + absf(sin(walk * 2.6)) * 0.06 * go
+			j.torso.rotation = Vector3(0.35 * smoothstep(0.3, 0.0, r.act_t) if str(r.act) == "bite" else 0.0, 0, sin(walk * 2.6) * 0.06 * go)
+			j.feet_a.rotation = Vector3(0, sin(walk * 2.6) * 0.42 * go, 0)
+			j.feet_b.rotation = Vector3(0, -sin(walk * 2.6) * 0.42 * go, 0)
+		"hopper":
+			_walk_hopper(r, dt, speed)
+		"worm":
+			_walk_worm(r, dt)
+		"car":
+			_walk_car(r, dt, speed)
 		"drone":
 			var tilt: Vector3 = r.v.rotated(Vector3.UP, -r.yaw) * 0.03
 			j.torso.rotation = Vector3(tilt.z, 0, -tilt.x)
@@ -674,6 +795,11 @@ func _walk_biped(r: Dictionary, dt: float, speed: float, pitch: float) -> void:
 			crouch = 0.22
 		"lance":
 			crouch = 0.28
+		"hurl":                                            # up over its head with it, and away
+			var lift := smoothstep(1.45, 0.8, r.act_t)
+			arms.x = lerpf(pitch, 2.55, lift) if r.act_t > 0.22 else lerpf(0.2, 2.55, clampf((r.act_t - 0.08) / 0.14, 0.0, 1.0))
+			lean = -0.20 * lift if r.act_t > 0.22 else 0.38
+			crouch = 0.35 * sin(clampf((1.5 - r.act_t) / 0.6, 0.0, 1.0) * PI)
 		"bite":
 			arms.x = 1.3 - 2.6 * smoothstep(0.3, 0.0, r.act_t)
 			lean = 0.2
@@ -736,6 +862,77 @@ func _walk_crab(r: Dictionary, speed: float) -> void:
 		j["hip%d" % i].rotation = Vector3(0, yaw0 + sin(a) * 0.30 * go * s, up)
 		j["knee%d" % i].rotation.z = -up + 0.18 - lift * 0.5
 
+func _walk_hopper(r: Dictionary, dt: float, speed: float) -> void:
+	var act := str(r.act)
+	var go := clampf(speed / 6.0, 0.0, 1.2) if act != "leap" else 0.0
+	var ph := walk * 1.4
+	var low := 0.45 * smoothstep(0.65, 0.1, r.act_t) if act == "crouch" else (0.3 if r.stun > 0.0 else 0.0)
+	var out := 0.0                                       # how far the legs are stretched
+	var nose := 0.0
+	if act == "leap":
+		var k: float = 1.0 - clampf(r.act_t / maxf(0.1, float(r.get("span", 1.0))), 0.0, 1.0)
+		out = 1.0 - smoothstep(0.0, 0.35, k) * 0.55
+		nose = lerpf(0.55, -0.45, k)
+	_ease = lerpf(_ease, out, minf(1.0, dt * 16.0))
+	j.torso.position.y = 1.62 - low * 0.9 + absf(sin(ph)) * 0.10 * go
+	j.torso.rotation = Vector3(nose + low * 0.3 + (0.3 * smoothstep(0.35, 0.0, r.act_t) if act == "bite" else 0.0), 0, sin(ph) * 0.05 * go + (0.16 if r.slow < 1.0 else 0.0) * fall_side)
+	for s in ["r", "l"]:
+		if j.has("leg_" + s):
+			var a := sin(ph + (0.0 if s == "r" else PI)) * 0.30 * go
+			j["leg_" + s].rotation.x = a - low * 0.55 + 2.0 * _ease
+			if j.has("shin_" + s):
+				j["shin_" + s].rotation.x = -a * 0.6 + low * 0.9 - 2.2 * _ease
+
+var _ease := 0.0
+
+## Out of the ground its rings sway one after the other; the head opens when it spits. In the ground there is only the mound.
+func _walk_worm(r: Dictionary, dt: float) -> void:
+	var deep: float = r.get("deep", 0.0)
+	var act := str(r.act)
+	j.mound.visible = deep > 0.25 and r.state != "dead"
+	j.mound.position = Vector3(0, (4.8 * deep) - 0.12 + 0.10 * sin(t * 21.0), 0)
+	j.mound.scale = Vector3(1, 0.7 + 0.3 * sin(t * 13.0), 1) * (1.5 if act == "rise" else 1.0)
+	j.mound.rotation.y = t * 1.3
+	for i in 4:
+		var n: Node3D = j["seg%d" % i]
+		n.visible = deep < 0.95
+		n.rotation = Vector3(-(0.05 + 0.13 * i) + sin(t * 1.9 - i * 0.7) * 0.07, t * (3.0 if act in ["rise", "dive"] else 0.0) + (0.0 if i else 0.0), sin(t * 1.3 - i * 0.8) * 0.09)
+	kick = maxf(kick, 0.0)
+	if j.has("head"):
+		j.head.rotation.x = -0.72
+		var open := 0.18 + 0.75 * kick + (0.5 if act == "up" and fmod(r.act_t, 1.15) < 0.3 else 0.0)
+		for i in 4:
+			if j.has("jaw%d" % i):
+				j["jaw%d" % i].rotation.x = lerpf(j["jaw%d" % i].rotation.x, open, minf(1.0, dt * 9.0))
+
+## Asleep it is a car in the street. Then it gets up.
+func _walk_car(r: Dictionary, dt: float, speed: float) -> void:
+	_ease = move_toward(_ease, 0.0 if r.get("sleep", false) else 1.0, dt * 1.5)
+	var up := smoothstep(0.0, 1.0, _ease)
+	var go := clampf(speed / 7.0, 0.0, 1.3) * up
+	var ph := walk * 1.25
+	mat.set_shader_parameter("burnt", 0.35 * (1.0 - up))
+	if up < 0.05:
+		mat.set_shader_parameter("power", 0.0)
+	j.torso.position.y = up * (0.92 - (0.2 if r.slow < 1.0 or r.stun > 0.0 else 0.0)) + absf(sin(ph)) * 0.08 * go
+	j.torso.rotation = Vector3((0.16 if str(r.act) == "charge" else 0.0) + sin(ph * 2.0) * 0.03 * go, 0, sin(ph) * 0.05 * go + (0.12 if r.slow < 1.0 else 0.0) * fall_side)
+	if j.has("hood"):                                    # its mouth
+		j.hood.rotation.x = up * (0.28 + 0.06 * sin(t * 3.0)) + (0.7 * smoothstep(0.0, 0.25, r.act_t) if str(r.act) == "bite" else 0.0)
+	if j.has("head"):
+		j.head.visible = up > 0.1
+		j.head.position = Vector3(0, 0.66 + 0.10 * up, -1.20 - 0.75 * up)
+	for i in 4:
+		if j.has("hip%d" % i):
+			var s := 1.0 if i < 2 else -1.0
+			var a := ph + (0.0 if i in [0, 3] else PI)
+			var lift := maxf(0.0, cos(a)) * 0.36 * go
+			var yaw0: float = (0.0 if s > 0 else PI) + (0.5 - i % 2) * 1.0 * s
+			var h: Node3D = j["hip%d" % i]
+			h.visible = up > 0.08
+			h.scale = Vector3.ONE * lerpf(0.55, 1.15, up)
+			h.rotation = Vector3(0, yaw0 + sin(a) * 0.32 * go * s, lerpf(-0.10, 0.46 + lift, up))
+			j["knee%d" % i].rotation.z = lerpf(2.6, -0.30 - lift * 0.5, up)
+
 func _fallen(dt: float, r: Dictionary) -> void:
 	fall = minf(1.0, fall + dt * (1.5 if size < 2.0 else 0.8))
 	var k := fall * fall
@@ -776,6 +973,26 @@ func _fallen(dt: float, r: Dictionary) -> void:
 				if j.has("hip%d" % i):
 					j["hip%d" % i].rotation.z = lerpf(0.42, 0.95, k)
 					j["knee%d" % i].rotation.z = lerpf(-0.3, -1.5, k)
+		"mite":
+			j.torso.position.y = lerpf(0.62, 0.40, k)
+			j.torso.rotation = Vector3(0, 0, PI * k * fall_side)
+		"hopper":
+			j.torso.position.y = lerpf(1.62, 0.62, k)
+			j.torso.rotation = Vector3(0.25 * k, 0, 1.15 * k * fall_side)
+		"worm":
+			j.mound.visible = false
+			for i in 4:
+				j["seg%d" % i].rotation = Vector3(-(0.15 + 0.52 * i * 0.6) * k, 0, 0.22 * k * fall_side)
+			for i in 4:
+				if j.has("jaw%d" % i):
+					j["jaw%d" % i].rotation.x = lerpf(0.2, 1.0, k)
+		"car":
+			j.torso.position.y = lerpf(0.92, -0.10, k)
+			j.torso.rotation = Vector3(0.04 * k, 0, 0.12 * k * fall_side)
+			for i in 4:
+				if j.has("hip%d" % i):
+					j["hip%d" % i].rotation.z = lerpf(0.46, 1.0, k)
+					j["knee%d" % i].rotation.z = lerpf(-0.3, -1.7, k)
 		"drone":
 			rotation.z = 0.7 * k * fall_side
 		"turret":

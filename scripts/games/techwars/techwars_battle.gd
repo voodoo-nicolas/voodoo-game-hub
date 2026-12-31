@@ -264,7 +264,7 @@ static func _num(v) -> float:
 static func _vec(v) -> Vector3:
 	if not (v is Array) or v.size() != 3:
 		return Vector3.ZERO
-	return Vector3(clampf(_num(v[0]), -130, 130), clampf(_num(v[1]), -130, 130), clampf(_num(v[2]), -130, 130))
+	return Vector3(clampf(_num(v[0]), -200, 200), clampf(_num(v[1]), -200, 200), clampf(_num(v[2]), -200, 200))
 
 func net_in(seat: int, event: String, p: Dictionary) -> void:
 	if seat == me or seat < 0 or seat >= people:

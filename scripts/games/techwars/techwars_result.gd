@@ -69,8 +69,8 @@ func _brought(feats: Array) -> String:
 	return tr("Feat done! New in the Hangar: %s") % ", ".join(PackedStringArray(got)) if not got.is_empty() else ""
 
 ## A guest before the host has begun.
-func wait_for_host() -> void:
-	_battle_card(tr("Online battle").to_upper(), AMBER, tr("Waiting for the host…"), false)
+func wait_for_host(why: String = "") -> void:
+	_battle_card(tr("Online battle").to_upper(), AMBER, why if why != "" else tr("Waiting for the host…"), false)
 
 func _battle_card(p_head: String, col: Color, p_note: String, host: bool) -> void:
 	lines.clear()
@@ -81,7 +81,7 @@ func _battle_card(p_head: String, col: Color, p_note: String, host: bool) -> voi
 	total = -1
 	again.visible = host
 	again.text = tr("NEXT BATTLE")
-	shop.text = tr("Hangar").to_upper()
+	shop.text = tr("Upgrades" if game.progress.can_step() else "Hangar").to_upper()
 	shop.set_meta("dot", game.progress.can_afford_any())
 	home_btn.text = "🏠 " + tr("Home")
 	shown = 0.0
@@ -139,7 +139,7 @@ func open(e, mission: int, got: Array, was: int, pay: int, best: bool, feats: Ar
 	if not feats.is_empty():
 		note = _brought(feats)
 	again.text = tr("NEXT MISSION") if e.won and mission + 1 < Data.MISSIONS.size() and mission >= 0 else (tr("GO ON") if e.stage > 0 else tr("TRY AGAIN")) if not e.won and mission >= 0 else tr("PLAY AGAIN")
-	shop.text = tr("Hangar").to_upper()
+	shop.text = tr("Upgrades" if game.progress.can_step() else "Hangar").to_upper()
 	shop.set_meta("dot", game.progress.can_afford_any())
 	home_btn.text = "🏠 " + tr("Home")
 	shown = 0.0
