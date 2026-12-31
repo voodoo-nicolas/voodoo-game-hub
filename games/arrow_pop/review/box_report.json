@@ -1,13 +1,11 @@
 {
- "hash": "93f8e4d4780f52ac",
- "date": "2026-12-25",
+ "hash": "42c563af8c8be033",
+ "date": "2026-12-31",
  "screens": [
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "🎮  Single player (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -26,7 +24,7 @@
    "id": "levels",
    "boxes": 1,
    "names": [
-    "@PanelContainer@327 (PanelContainer)"
+    "@PanelContainer@256 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -44,20 +42,17 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@42 (PanelContainer)",
-    "Next level (Button)",
-    "@PanelContainer@355 (PanelContainer)"
+    "@PanelContainer@284 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "🎮  Single player (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -76,7 +71,7 @@
    "id": "levels",
    "boxes": 1,
    "names": [
-    "@PanelContainer@327 (PanelContainer)"
+    "@PanelContainer@256 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -94,20 +89,17 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@42 (PanelContainer)",
-    "Next level (Button)",
-    "@PanelContainer@355 (PanelContainer)"
+    "@PanelContainer@284 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "🎮  Single player (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -126,7 +118,7 @@
    "id": "levels",
    "boxes": 1,
    "names": [
-    "@PanelContainer@327 (PanelContainer)"
+    "@PanelContainer@256 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
@@ -144,11 +136,10 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@42 (PanelContainer)",
-    "Next level (Button)",
-    "@PanelContainer@355 (PanelContainer)"
+    "@PanelContainer@284 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }
