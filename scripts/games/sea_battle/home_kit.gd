@@ -1301,7 +1301,7 @@ func dress_play(b: Button) -> void:
 
 ## The result card's main action (Play Again, Next Level...) wears it too, in every game with a look of its
 ## own: the one button of the card that has a box (§19f), found by its words. cfg "result_own": true = leave them.
-const RESULT_WORDS := ["Play Again", "Play again", "Next Level", "Next level", "Try Again", "Try again", "New Game", "Retry", "Rematch", "Next contract"]
+const RESULT_WORDS := ["Play Again", "Play again", "Next Level", "Next level", "Try Again", "Try again", "New Game", "Retry", "Rematch", "Next contract", "Continue"]
 
 func _on_game_node(n: Node) -> void:
 	if n is Button:
@@ -3052,7 +3052,7 @@ func _opt_note(body: Control, text: String) -> void:
 
 ## One menu for every game (STANDARDS §7, 2026-12-31): folding sections, all closed when it opens, one open
 ## at a time, same order everywhere: Display, Text & buttons, Audio, Controls, Profile & social, then the
-## game's own (cfg "options": func(body)). A section with nothing in it is not shown. The values are the
+## game's own (cfg "options": func(body); its own touch controls go in Controls, cfg "options_controls": func(body)). A section with nothing in it is not shown. The values are the
 ## app-wide ones (the hub's Options shows the same); only Look and the last section belong to this game.
 var _opt_secs: Array = []          # [{key, head, box, build}]
 var _opt_open := ""
@@ -3078,7 +3078,7 @@ func _show_options(open_at: String = "") -> void:
 		_opt_section(body, "text", tr("Text & buttons"), _opt_text)
 	if st != null and st.has_method("set_sound"):
 		_opt_section(body, "audio", tr("Audio"), _opt_audio)
-	if _game_pad() != null and "prefs" in _game_pad():
+	if (_game_pad() != null and "prefs" in _game_pad()) or cfg.has("options_controls"):
 		_opt_section(body, "controls", tr("Controls"), _opt_controls)
 	if st != null and st.has_method("set_invites") and "INVITE_MODES" in st:
 		_opt_section(body, "social", tr("Profile & social"), _opt_social)
@@ -3352,6 +3352,8 @@ func _opt_song(box: Control) -> void:
 	box.add_child(opt_switch(tr("Show song names"), _song_names(), _on_song_names))
 
 func _opt_controls(box: Control) -> void:
+	if cfg.has("options_controls"):   # func(body): a game's own touch controls (opacity of its buttons...)
+		cfg.options_controls.call(box)
 	var pad := _game_pad()
 	if pad == null:
 		return
