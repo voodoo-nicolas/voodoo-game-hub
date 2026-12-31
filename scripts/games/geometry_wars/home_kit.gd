@@ -1259,7 +1259,10 @@ func _dress_stack() -> void:
 			style_button(n, BUTTON)
 	if main != null:
 		# The one main button is never the thinnest row; "Play / 7 ways to play" gets room for both lines.
-		var tall: float = main.get_theme_font_size("font_size") * (3.4 if "\n" in main.text else 2.2) + 24.0
+		var fs := main.get_theme_font_size("font_size")
+		var tall: float = fs * (3.4 if "\n" in main.text else 2.2) + 24.0
+		if main.size.x > 120.0:   # a long second line wraps: room for every line
+			tall = maxf(tall, main.get_theme_font("font").get_multiline_string_size(main.text, HORIZONTAL_ALIGNMENT_CENTER, main.size.x - 60.0, fs).y + fs * 0.6 + 24.0)
 		main.custom_minimum_size.y = maxf(main.custom_minimum_size.y, tall)
 		dress_play(main)
 
@@ -1601,7 +1604,7 @@ class _PlayPlate extends Control:
 				draw_circle(Vector2(w - h * 0.3, h * 0.62), h * 0.05, Color(1, 1, 1, 0.5))
 			"neon":  # a glass tube, no fill
 				var box := Rect2(8, 8, w - 16, h - 16)
-				_round(box, Color(0, 0, 0, 0.62), h * 0.3)
+				_round(box, Color(c.darkened(0.68), 0.9), h * 0.3)
 				for g in [[18.0, 0.10], [11.0, 0.2], [6.0, 0.55]]:
 					_frame(box, Color(c, g[1]), g[0], h * 0.3)
 				_frame(box.grow(-2), color.lerp(Color.WHITE, 0.7), 2.0, h * 0.28)
