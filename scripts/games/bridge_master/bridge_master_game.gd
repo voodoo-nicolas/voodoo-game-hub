@@ -357,6 +357,7 @@ func _build_ui() -> void:
 		"pause_plain": true,   # §19f: bare words
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"info": info,
+		"play_look": "rope", "play_color": Color("b5713a"),  # STANDARDS §9.8a
 		"accent": ACCENT,
 		"subtitle": "Build it, then drive across.",
 		"art": ART_LANDING,
@@ -382,6 +383,7 @@ func _build_ui() -> void:
 	})
 	add_child(home)
 	home.track_help_button(skip_btn, "⏭")
+	home.dress_play(test_btn)   # the rope-bound board, like Campaign and RESUME
 	if info:
 		add_child(info)
 
@@ -396,6 +398,11 @@ func _toast_place(over_card: bool) -> void:
 	toast_label.offset_top = 240 if over_card and not wide else 96
 	toast_label.offset_left = 40
 	toast_label.offset_right = -size.x * 0.76 if over_card and wide else -40.0
+
+## Upright: the finished objectives stand below the card (two of them ran over its title).
+func _toast_under_card(panel: Control) -> void:
+	if size.x <= size.y:
+		toast_label.offset_top = (size.y + panel.size.y) * 0.5 + 18.0
 
 func _hide_toast() -> void:
 	toast_t = 0.0
@@ -1203,6 +1210,7 @@ func _show_card(title_text: String, stars_text: String, msg: String, buttons: Ar
 	sb.content_margin_bottom = 18
 	panel.add_theme_stylebox_override("panel", sb)
 	center.add_child(panel)
+	panel.resized.connect(_toast_under_card.bind(panel))
 	# Panel pops in; the dim backdrop fades up.
 	if not LandingSlabs.reduced():
 		panel.resized.connect(_center_pivot.bind(panel))
@@ -1266,6 +1274,7 @@ func _show_card(title_text: String, stars_text: String, msg: String, buttons: Ar
 		grid.add_child(b)
 		if first:
 			LandingSlabs.dress(b, "go")
+			home.dress_play(b)
 		else:
 			_bare([b])   # one boxed button
 		first = false
