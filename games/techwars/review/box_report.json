@@ -1,5 +1,5 @@
 {
- "hash": "ebbf9af7c8e464b2",
+ "hash": "607dd4f3e0512fdb",
  "date": "2026-12-31",
  "screens": [
   {
@@ -89,7 +89,7 @@
    "boxes": 2,
    "names": [
     "NEXT MISSION (Button)",
-    "@PanelContainer@499 (PanelContainer)"
+    "@PanelContainer@498 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -98,7 +98,7 @@
    "boxes": 2,
    "names": [
     "TRY AGAIN (Button)",
-    "@PanelContainer@582 (PanelContainer)"
+    "@PanelContainer@577 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -185,7 +185,7 @@
    "boxes": 2,
    "names": [
     "NEXT MISSION (Button)",
-    "@PanelContainer@499 (PanelContainer)"
+    "@PanelContainer@507 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -194,7 +194,7 @@
    "boxes": 2,
    "names": [
     "TRY AGAIN (Button)",
-    "@PanelContainer@579 (PanelContainer)"
+    "@PanelContainer@544 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -281,7 +281,7 @@
    "boxes": 2,
    "names": [
     "NEXT MISSION (Button)",
-    "@PanelContainer@501 (PanelContainer)"
+    "@PanelContainer@503 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
@@ -290,7 +290,7 @@
    "boxes": 2,
    "names": [
     "TRY AGAIN (Button)",
-    "@PanelContainer@581 (PanelContainer)"
+    "@PanelContainer@584 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }
