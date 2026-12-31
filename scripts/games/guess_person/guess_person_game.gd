@@ -218,6 +218,7 @@ func _build_ui() -> void:
 		"menu_color": Color("ffd23d"),
 		"help": HELP,
 		"info": info,
+		"play_look": "photo", "play_color": Color("d8a52c"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "Ask yes or no. Knock down the faces. Name the person.",
 		"logo": _draw_home_logo,
