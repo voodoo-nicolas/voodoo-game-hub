@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Mini Racers: pictures of the courses for review, without playing.
 ##   --script res://tools/mini_racers_shots.gd -- --out=DIR [--tracks=0,3] [--at=0.02,0.3] [--skin=voodoo] [--size=1280x720]
-##   [--top] a map view from above · [--beasts] each animal at its best moment · [--time] prints how long building took
+##   [--top] a map view from above · [--beasts] each animal at its best moment · [--front] seen from ahead of the car (hub pictures) · [--time] prints how long building took
 ## Run it windowed on a hidden desktop (tools/hidden_run.py) with --audio-driver Dummy.
 
 const Eng = preload("res://scripts/games/mini_racers/mini_racers_engine.gd")
@@ -113,6 +113,16 @@ func _run() -> void:
 				w.update(0.5)
 				w.snap_cameras()
 				w.update(0.0)
+				if args.has("front"):      # the hub's tile and cover: low, ahead of the car, the beast behind it
+					var q: PackedStringArray = str(args.front).split(",") if str(args.front) != "1" else PackedStringArray(["6.0", "1.3", "2.2", "2.6"])
+					var k = e.karts[0]
+					var f := Vector3(cos(k.a), 0, sin(k.a))
+					var r := Vector3(-f.z, 0, f.x)
+					var at := Vector3(k.pos.x, k.y, k.pos.y)
+					var cam: Camera3D = w.cams[0].cam
+					cam.global_position = at + f * float(q[0]) + r * float(q[2]) + Vector3.UP * float(q[1])
+					cam.look_at(at + Vector3.UP * float(q[3]) - f * 4.0)
+					cam.fov = 62.0
 				await _snap("%02d_%s_%s%d" % [ti, id, b.kind, b.id])
 			continue
 		for f in str(args.get("at", "0.02,0.25,0.5,0.75")).split(","):
@@ -127,7 +137,7 @@ func _run() -> void:
 func _place(e, i: int) -> void:
 	var n := int(e.track.n)
 	for k in e.karts:
-		var j: int = posmod(i + [0, 4, 7, 12, 17, 25][k.id], n)
+		var j: int = posmod(i + [0, 4, 7, 12, 17, 25][k.id] * (-1 if args.has("front") else 1), n)
 		var d: float = [0.0, 2.6, -2.8, 1.0, -1.5, 2.0][k.id]
 		var p: Vector3 = Tracks.at(e.track, j, d)
 		if e.track.hole[j] == 1:

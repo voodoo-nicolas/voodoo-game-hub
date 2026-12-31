@@ -29,6 +29,7 @@ const PAINTS := [
 	[Color("1f55c4"), Color("f4f4f0")], [Color("d8281f"), Color("f4f4f0")], [Color("f5b81a"), Color("23232b")], [Color("1f9a56"), Color("f3e7b8")],
 	[Color("f3efe2"), Color("d8281f")], [Color("ff7a1f"), Color("23232b")], [Color("7fd3e8"), Color("ffffff")], [Color("f48ab4"), Color("ffffff")],
 	[Color("7a45c8"), Color("ffd23f")], [Color("23252e"), Color("d8281f")], [Color("9ad14a"), Color("ffffff")], [Color("9c1f3a"), Color("e8c88a")]]
+const PAINT_NAMES := ["Blueberry", "Tomato", "Mustard", "Pea Green", "Cream", "Tangerine", "Soap Blue", "Bubblegum", "Plum", "Liquorice", "Lime", "Cherry Jam"]
 const SEATS := [Color("5a2a1c"), Color("23232b"), Color("7a1f1a"), Color("c9a878")]
 
 ## The little people behind the wheel.

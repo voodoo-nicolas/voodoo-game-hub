@@ -587,7 +587,7 @@ func _drive(k: Kart, dt: float) -> void:
 	if new_lap > old_lap and not k.finished:
 		if new_lap >= laps:
 			k.finished = true
-			k.finish_time = t
+			k.finish_time = snappedf(t, 0.001)      # as the other phones will hear it, or a photo finish differs
 			finish_count += 1
 			if k.human and _own_finish < 0.0:
 				_own_finish = t
@@ -1409,7 +1409,7 @@ func _ahead(a: Kart, b: Kart) -> bool:
 	if a.finished != b.finished:
 		return a.finished
 	if a.finished:
-		return a.finish_time < b.finish_time
+		return a.finish_time < b.finish_time if absf(a.finish_time - b.finish_time) > 0.0005 else a.id < b.id
 	return a.prog + a.along > b.prog + b.along
 
 func _end_race() -> void:

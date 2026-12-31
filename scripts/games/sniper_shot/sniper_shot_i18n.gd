@@ -100,6 +100,7 @@ const STRINGS := {
 		"Grew up on the docks. Never missed a gull.": "Creció en los muelles. Nunca se le escapó una gaviota.",
 		"Grips": "Empuñadura",
 		"HEADSHOT!": "¡A LA CABEZA!",
+		"HOST": "CREAR PARTIDA",
 		"Halfway Up": "A media escalera",
 		"Hard": "Difícil",
 		"Hates walls.": "Odia los muros.",

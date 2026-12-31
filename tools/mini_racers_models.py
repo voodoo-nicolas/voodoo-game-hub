@@ -129,7 +129,6 @@ def car_stripe():
         d = melt(d, box(P, (0, 0.735, -0.86), (0.17, 0.055, 0.20), 0.05), 0.05)          # the scoop on the bonnet
         d = carve(d, box(P, (0, 0.755, -1.09), (0.125, 0.028, 0.08), 0.02), 0.01)
         d = carve(d, box(P, (0, 0.93, 0.27), (0.43, 0.40, 0.40), 0.13), 0.03)             # the cockpit
-        d = carve(d, egg(P, (0, 0.455, -1.60), (0.31, 0.115, 0.20)), 0.02)                 # the mouth
         d = carve(d, box(M, (0.62, 0.52, -0.44), (0.09, 0.085, 0.115), 0.02, rx(0.2)), 0.012)   # the vents behind the front wheels
         d = carve(d, box(M, (0.66, 0.56, 0.36), (0.07, 0.06, 0.10), 0.03), 0.02)             # and before the back ones
         return wells(P, d, wh, 0.40)
@@ -140,7 +139,6 @@ def car_stripe():
         s[(x > 0.055) & (x < 0.205) & (N[:, 1] > -0.35)] = SECOND
         inside = (x < 0.425) & (V[:, 2] > -0.12) & (V[:, 2] < 0.665) & (V[:, 1] < 0.715)
         s[inside & (V[:, 1] > 0.25)] = INK
-        s[(x < 0.31) & (V[:, 2] < -1.42) & (np.abs(V[:, 1] - 0.455) < 0.1) & (N[:, 2] > -0.75)] = INK
         for z, y in wh:
             s[(np.hypot(V[:, 1] - y, V[:, 2] - z) < y + 0.044) & (x < 0.70) & ((N[:, 1] * (V[:, 1] - y) + N[:, 2] * (V[:, 2] - z)) < 0)] = INK
         s[(V[:, 1] < 0.24) & (N[:, 1] < -0.3)] = INK
@@ -160,9 +158,18 @@ def car_stripe():
     # the aerial with its red ball
     fit.append(tube([(0.50, 0.70, 1.05), (0.53, 1.05, 1.10), (0.58, 1.38, 1.20)], 0.010, INK, 4))
     fit.append(solid(lambda P: ball(P, (0.585, 1.42, 1.21), 0.055), (0.52, 1.36, 1.15), (0.65, 1.48, 1.27), 0.034, TAIL))
+    # the grille: a part of its own (cut into the body its edge came out torn): dark oval, chrome rim, three thin bars
+    face = lambda x, y: -1.604 + 0.62 * x * x + 0.5 * (y - 0.455) ** 2
+    oval = [(np.cos(a) * 0.275, 0.455 + np.sin(a) * 0.098) for a in np.linspace(0, 2 * np.pi, 33)]
+    grille = [solid(lambda P: egg(P, (0, 0.455, -1.505), (0.325, 0.128, 0.092)), (-0.34, 0.31, -1.61), (0.34, 0.60, -1.40), 0.024, INK),
+              tube([(x, y, face(x, y)) for x, y in oval], 0.021, CHROME, 6)]
+    for y in (0.405, 0.455, 0.505):
+        w = 0.265 * np.sqrt(1 - ((y - 0.455) / 0.098) ** 2)
+        grille.append(tube([(x, y, face(x, y) + 0.004) for x in np.linspace(-w, w, 9)], 0.008, CHROME, 4))
+    fit += grille
     lo, hi = wheelbox((0.86, 0.9, -1.62, 1.52))
     put("car_stripe", {}, solid(body, lo, hi, 0.050, paint), *fit)
-    put("car_stripe~", {}, solid(body, lo, hi, 0.078, paint), *fit[:2], *fit[2:4], fit[7], fit[8], fit[9], fit[10])
+    put("car_stripe~", {}, solid(body, lo, hi, 0.078, paint), *fit[:2], *fit[2:4], fit[7], fit[8], fit[9], fit[10], *grille[:2])
 
 
 def _car(name, wh, width, low, high, z0, z1, r, more, paint2, fit, winner, cock, cell=0.052, light=0.08):

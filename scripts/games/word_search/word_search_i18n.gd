@@ -50,6 +50,7 @@ const STRINGS := {
 		"Jun": "Jun",
 		"Keep playing to find out.": "Sigue jugando para descubrirlo.",
 		"Keep screen on": "Mantener la pantalla encendida",
+		"Kitchen": "Cocina",
 		"Leave whenever you like: Resume carries on from there. The words are hidden while paused.": "Sal cuando quieras: Seguir continúa desde ahí. Las palabras se ocultan en la pausa.",
 		"Loading...": "Cargando...",
 		"Locked": "Bloqueados",

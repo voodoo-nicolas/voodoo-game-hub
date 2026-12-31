@@ -112,7 +112,7 @@ func _ready() -> void:
 			for lv in 7:
 				_env.set_glow_level(lv, 1.0 if lv in [2, 4] else 0.0)
 	if quality == 2:
-		_env.ssao_enabled = true
+		_env.ssao_enabled = str(RenderingServer.get_current_rendering_method()) == "forward_plus"
 		_env.ssao_radius = 2.2
 		_env.ssao_intensity = 2.4
 		_env.ssao_power = 1.5
@@ -517,7 +517,7 @@ func _lay_skid_mesh() -> void:
 func lay_skid(p: Vector3, heading: float, length: float) -> void:
 	if _skids == null:
 		return
-	_skids.set_instance_transform(_skid_i % SKIDS, Transform3D(Basis(Vector3.UP, -heading - PI / 2.0).scaled(Vector3(1, 1, maxf(length, 0.3))), p))
+	_skids.set_instance_transform(_skid_i % SKIDS, Transform3D(Basis(Vector3.UP, -heading - PI / 2.0).scaled_local(Vector3(1, 1, maxf(length, 0.3))), p))
 	_skid_i += 1
 	_skids.visible_instance_count = mini(_skid_i, SKIDS)
 
@@ -579,27 +579,29 @@ func preview(car: String, col: Color, more: Dictionary = {}) -> void:
 	engine = null
 	root = Node3D.new()
 	add_child(root)
-	light = (Looks.LIGHTS["evening"] as Dictionary).duplicate()
-	if skull():
-		light.merge(Looks.SKULL, true)
+	track = {"id": "garage", "on": "", "place": 0, "light": "morning"}
+	light = Looks.light_of(track, skull())
+	light.yaw = 152.0        # from over the shoulder of whoever looks
+	light.high = 44.0
 	_apply_light()
 	_env.fog_enabled = false
 	_env.glow_enabled = quality > 0
 	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = Color("1a1024") if skull() else Color("23304a")
-	_sun.rotation_degrees = Vector3(-46, 150, 0)
-	_sun.light_energy = 1.25
+	_env.background_color = Color("1a1024") if skull() else Color("4f9ea3")
 	_sun.directional_shadow_max_distance = 34.0
 	var st := new_st()       # a china saucer on a checked cloth
-	cyl(st, at(0, -0.62, 0), 2.2, 3.6, 0.5, Color("f6f3ea"), 44)
+	cyl(st, at(0, -0.62, 0), 2.2, 3.6, 0.5, Color("cbc3b0"), 44)
 	cyl(st, at(0, -0.13, 0), 3.6, 3.56, 0.12, Color("4a86c4") if not skull() else Color("2a8a12"), 44)
-	cyl(st, at(0, -0.02, 0), 3.2, 3.2, 0.02, Color("fbf9f2"), 44)
+	cyl(st, at(0, -0.02, 0), 3.2, 3.2, 0.02, Color("d3cbb8"), 44)
 	for x in range(-9, 9):
 		for z in range(-9, 9):
 			var c := Color("d8483c") if (x + z) % 2 == 0 else Color("f3ead6")
 			quad(st, Vector3(x * 1.6, -0.63, z * 1.6), Vector3(x * 1.6 + 1.6, -0.63, z * 1.6), Vector3(x * 1.6 + 1.6, -0.63, z * 1.6 + 1.6), Vector3(x * 1.6, -0.63, z * 1.6 + 1.6), c.darkened(0.25 if not skull() else 0.6), Vector3.UP)
+	for x in range(-14, 14):      # the kitchen wall far behind, in stripes, and its shelf
+		quad(st, Vector3(x * 3.0 + 3.0, -2.0, 22.0), Vector3(x * 3.0, -2.0, 22.0), Vector3(x * 3.0, 16.0, 22.0), Vector3(x * 3.0 + 3.0, 16.0, 22.0), (Color("6fbcbf") if x % 2 == 0 else Color("5fabaf")) if not skull() else (Color("2a1a44") if x % 2 == 0 else Color("23153a")), Vector3(0, 0, -1))
+	box(st, at(0, 5.6, 20.5), Vector3(80, 0.4, 3.0), Color("a8703f") if not skull() else Color("3a2650"))
 	mesh_of(st, lit_mat)
-	for q in [["mug_a", Vector3(-6.6, -0.6, 6.0), 0.45], ["jam_a", Vector3(6.4, -0.6, 6.4), 0.42], ["sugar", Vector3(-4.6, -0.6, 2.4), 0.5], ["cookie", Vector3(4.9, -0.6, 2.6), 0.5]]:
+	for q in [["mug_a", Vector3(-7.0, 5.8, 20.4), 0.9], ["jam_a", Vector3(-11.0, 5.8, 20.4), 0.8], ["sugar", Vector3(6.0, 5.8, 20.4), 0.8], ["jam_a", Vector3(10.5, 5.8, 20.4), 0.8], ["mug_a", Vector3(-6.6, -0.6, 6.0), 0.45], ["jam_a", Vector3(6.4, -0.6, 6.4), 0.42], ["sugar", Vector3(-4.6, -0.6, 2.4), 0.5], ["cookie", Vector3(4.9, -0.6, 2.6), 0.5]]:
 		var mi := MeshInstance3D.new()
 		mi.mesh = Parts.mesh(q[0])
 		mi.material_override = thing_mat
@@ -836,7 +838,7 @@ func _make_wheel() -> ArrayMesh:
 	var deep := Color(0.42, 0.44, 0.48, 0.67)
 	var prof := [[-0.2, 0.0, tyre], [-0.2, 0.7, tyre], [-0.17, 0.92, tyre], [-0.1, 1.0, tyre], [0.1, 1.0, tyre], [0.17, 0.92, tyre],
 		[0.2, 0.72, tyre], [0.19, 0.67, rim], [0.12, 0.6, rim], [0.08, 0.56, deep], [0.08, 0.0, deep]]
-	var seg := 20
+	var seg := 28
 	for i in prof.size() - 1:
 		var p0: Array = prof[i]
 		var p1: Array = prof[i + 1]
