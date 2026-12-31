@@ -16,7 +16,18 @@ const PROGRESS_PATH := "user://city_defense_reloaded.json"
 
 const COIN := Color("ffcf3a")
 const BOSS_NAMES := {"zeppelin": "Iron Zeppelin", "fortress": "Sky Fortress", "carrier": "Gunship Carrier", "dreadnought": "Dreadnought",
-	"battleship": "Sky Battleship", "mothership": "Mothership"}
+	"battleship": "Sky Battleship", "mothership": "Mothership",
+	"scorpion": "Desert Scorpion", "iceclad": "Iceclad", "firehawk": "Fire Hawk", "hivequeen": "Hive Queen",
+	"stormcrown": "Storm Crown", "leviathan": "Leviathan"}
+## The new enemies (owner 2026-12-30): name and what to do about it, shown the first time one is met.
+const KIND_NAMES := {"jammer": "Jammer", "ironclad": "Ironclad", "ace": "Ace", "diver": "Diver", "hive": "Hive"}
+const KIND_TIPS := {
+	"jammer": "It silences automatic guns. Shoot it yourself!",
+	"ironclad": "Light automatic shells bounce off its armour.",
+	"ace": "It weaves: automatic guns miss it.",
+	"diver": "It dives at your buildings. Stop it!",
+	"hive": "It bursts into drones when it falls.",
+}
 # const BUILD_NAMES := {"cannon": "🎯 Cannon", "auto": "🤖 Auto cannon", "flak": "💥 Flak gun", "sam": "🚀 SAM launcher"}
 const BUILD_NAMES := {"cannon": "🎯 Cannon", "auto": "🤖 Auto cannon", "flak": "💥 Flak gun", "sam": "🚀 SAM launcher",
 	"drone": "🛸 Drone bay", "tower": "🏢 Fortified tower", "civil": "⛑ Civil Defence"}
@@ -30,7 +41,8 @@ const BUILD_HOW := {
 	"civil": "Slowly repairs the city, but only while nothing is hitting the ground.",
 }
 ## Music per mission: a calm, nostalgic start, louder as the war grows.
-const MUSIC := [["calm", 0], ["lively", 1], ["lively", 2], ["techno", 1], ["lively", 1], ["techno", 0]]
+const MUSIC := [["calm", 0], ["lively", 1], ["lively", 2], ["techno", 1], ["lively", 1], ["techno", 0],
+	["lively", 2], ["calm", 1], ["techno", 2], ["lively", 0], ["techno", 1], ["techno", 0]]
 
 var engine
 var info = null
@@ -86,7 +98,24 @@ static func progress() -> Dictionary:
 	var best: Array = d.get("best", [])
 	while best.size() < RlEngine.MISSIONS.size():
 		best.append(0)
-	return {"unlocked": clampi(int(d.get("unlocked", 1)), 1, RlEngine.MISSIONS.size()), "best": best}
+	# "stars": the hardest difficulty each mission was cleared on (0 not yet, 1 Easy, 2 Normal, 3 Hard).
+	# Wins from before the difficulties (2026-12-30) were on what is now Easy.
+	var stars: Array = d.get("stars", [])
+	while stars.size() < RlEngine.MISSIONS.size():
+		stars.append(1 if int(best[stars.size()]) > 0 else 0)
+	# A cleared mission opens the next one, also when that one was added later: whoever had won the
+	# last of the first four missions stayed locked out of 5 and 6 ("unlocked" was saved as 4).
+	var open := clampi(int(d.get("unlocked", 1)), 1, RlEngine.MISSIONS.size())
+	for i in RlEngine.MISSIONS.size():
+		if int(stars[i]) > 0 or int(best[i]) > 0:
+			open = maxi(open, mini(i + 2, RlEngine.MISSIONS.size()))
+	return {"unlocked": open, "best": best, "stars": stars, "diff": clampi(int(d.get("diff", 1)), 0, RlEngine.DIFFICULTY.size() - 1),
+		"met": d.get("met", [])}
+
+static func set_difficulty(i: int) -> void:
+	var p := progress()
+	p.diff = i
+	_save_progress(p)
 
 static func _save_progress(p: Dictionary) -> void:
 	SaveUtil.write(PROGRESS_PATH, p)
@@ -196,8 +225,9 @@ func _panel_style() -> StyleBoxFlat:
 
 # ---------- missions ----------
 
-## Starts mission m (0-3) from its beginning.
+## Starts mission m from its beginning, on the difficulty picked on the mission list.
 func start(m: int) -> void:
+	engine.difficulty = int(progress().diff)
 	visible = true
 	running = true
 	result_done = false
@@ -275,7 +305,7 @@ func _update_hud() -> void:
 			t = tr("Build!") + "  " + tr("Wave %d / %d") % [mini(engine.wave + 1, engine.waves()), engine.waves()] if engine.wave < engine.waves() else tr("Build!") + "  " + tr("Boss next")
 		_:
 			t = tr("Wave %d / %d") % [mini(engine.wave, engine.waves()), engine.waves()]   # the last wave stays on show once the boss is down
-	wave_label.text = tr("Mission %d") % (engine.mission + 1) + "\n" + t
+	wave_label.text = tr("Mission %d") % (engine.mission + 1) + "  ·  " + tr(engine.diff().name) + "\n" + t
 	var b: Array = engine.builds()
 	flare_btn.visible = "flares" in b
 	flare_buy_btn.visible = "flares" in b
@@ -517,6 +547,14 @@ func _process(delta: float) -> void:
 				_snd("impact/punch_heavy", -14.0, 0.1, 1.4)
 			"sam":
 				_snd("scifi/laser_large", -10.0, 0.2)
+			"clink":
+				_snd("impact/tin_medium", -14.0, 0.12, 1.9)
+			"rage":
+				_sfx("notify")
+				shake = maxf(shake, 0.5)
+				_show_banner(tr("The boss is furious!"), 1.6)
+			"new_kind":
+				_meet(e[1])
 			"mg":
 				_snd("impact/tin_medium", -18.0, 0.07, 1.6)
 			"drone_out":
@@ -555,6 +593,16 @@ func _process(delta: float) -> void:
 	view.step(delta)
 	view.redraw()
 
+## The first time a new enemy flies in, its name and what to do about it.
+func _meet(kind: String) -> void:
+	var p := progress()
+	if kind in p.met:
+		return
+	p.met.append(kind)
+	_save_progress(p)
+	_sfx("notify")
+	_show_banner("⚠ " + tr(KIND_NAMES[kind]) + "\n" + tr(KIND_TIPS[kind]), 3.6)
+
 func _mission_won(bonus: int) -> void:
 	if result_done:
 		return
@@ -572,6 +620,7 @@ func _mission_won(bonus: int) -> void:
 		p.best[m] = engine.earned
 		best_new = true
 	p.unlocked = maxi(int(p.unlocked), mini(m + 2, RlEngine.MISSIONS.size()))
+	p.stars[m] = maxi(int(p.stars[m]), engine.difficulty + 1)
 	_save_progress(p)
 	var cs := get_tree().get_first_node_in_group("cloud_save")  # [Dec-2026 audit] push the new progress
 	if cs != null and cs.has_method("saved"):
@@ -584,7 +633,8 @@ func _mission_won(bonus: int) -> void:
 	_win_card(m, bonus, best_new)
 
 func _win_card(m: int, bonus: int, best_new: bool) -> void:
-	var msg := tr("City bonus +%d") % bonus + "\n" + tr("Coins won: %d") % engine.earned
+	var msg := tr("Cleared on %s") % tr(engine.diff().name) + " " + "★".repeat(engine.difficulty + 1)
+	msg += "\n" + tr("City bonus +%d") % bonus + "\n" + tr("Coins won: %d") % engine.earned
 	if best_new:
 		msg += "\n" + tr("New best!")
 	elif engine.helped:
@@ -595,7 +645,8 @@ func _win_card(m: int, bonus: int, best_new: bool) -> void:
 		buttons.append({"text": "▶ " + tr("Next mission"), "action": start.bind(m + 1)})
 	else:
 		title = tr("The war is won!")
-		msg = tr("You held the line from the farms to the neon city.") + "\n" + msg
+		# msg = tr("You held the line from the farms to the neon city.") + "\n" + msg
+		msg = tr("You held the line from the farms to the last city.") + "\n" + msg
 	buttons.append({"text": "↻ " + tr("Replay mission"), "action": start.bind(m)})
 	buttons.append({"text": "🏠 " + tr("Home"), "action": _go_home})
 	_show_end(title, msg, buttons)

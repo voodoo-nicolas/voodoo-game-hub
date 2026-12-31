@@ -527,11 +527,11 @@ func _walk_crab(r: Dictionary, speed: float) -> void:
 		j["hip%d" % i].rotation = Vector3(0, yaw0 + sin(a) * 0.30 * go * s, up)
 		j["knee%d" % i].rotation.z = -up + 0.18 - lift * 0.5
 
-func _fallen(dt: float, _r: Dictionary) -> void:
+func _fallen(dt: float, r: Dictionary) -> void:
 	fall = minf(1.0, fall + dt * (1.5 if size < 2.0 else 0.8))
 	var k := fall * fall
 	mat.set_shader_parameter("burnt", minf(1.0, fall * 1.4))
-	mat.set_shader_parameter("power", maxf(0.0, 1.0 - fall * 0.6))
+	mat.set_shader_parameter("power", maxf(0.0, 1.0 - fall * 0.6) * clampf(1.5 - float(r.get("dead_t", 0.0)) / 6.0, 0.0, 1.0))      # the embers go out
 	match body:
 		"biped":
 			j.hips.position.y = lerpf(1.95, 0.62, k)

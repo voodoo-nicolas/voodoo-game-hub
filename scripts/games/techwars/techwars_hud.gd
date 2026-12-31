@@ -326,7 +326,7 @@ func _foes(e, k: float) -> void:
 			draw_line(Vector2(at.x - w * 0.5, y), Vector2(at.x + w * 0.5, y), Color(DARK, 0.6 * k), 7 * u)
 			draw_line(Vector2(at.x - w * 0.5, y), Vector2(at.x - w * 0.5 + w * r.hp / r.max, y), Color(RED, 0.95 * k), 4 * u)
 		elif r.kind == "core":
-			text(at + Vector2(-90 * u, -px - 12 * u), "%d m" % int(d), 19, Color(AMBER, 0.9 * k), HORIZONTAL_ALIGNMENT_CENTER, 180 * u)
+			text(Vector2(at.x - 90 * u, maxf(at.y - px - 12 * u, 104 * u)), "%d m" % int(d), 19, Color(AMBER, 0.9 * k), HORIZONTAL_ALIGNMENT_CENTER, 180 * u)
 		if r == e.locked and r != e.aim_robot and e.arms[1].kind == "missile":
 			for i in 4:                                  # the missiles want this one
 				var a0 := i * PI * 0.5
@@ -394,7 +394,7 @@ func _radar(e, k: float) -> void:
 		var at: Vector2 = o + (Vector2(d.p.x - e.pos.x, d.p.z - e.pos.z).rotated(e.yaw) / 90.0).limit_length(0.94) * r
 		draw_line(at - Vector2(4, 0) * u, at + Vector2(4, 0) * u, Color(GREEN, k), 3 * u)
 		draw_line(at - Vector2(0, 4) * u, at + Vector2(0, 4) * u, Color(GREEN, k), 3 * u)
-	if e.point_i < e.points.size() and e.spec.type == "run":
+	if e.point_i < e.points.size():
 		var at: Vector2 = o + (Vector2(e.points[e.point_i].x - e.pos.x, e.points[e.point_i].z - e.pos.z).rotated(e.yaw) / 90.0).limit_length(0.94) * r
 		draw_rect(Rect2(at - Vector2.ONE * 5.0 * u, Vector2.ONE * 10.0 * u), Color(AMBER, k))
 	_tri(o, Vector2(0, -1), 6.0 * u, Color(BONE, k))
@@ -413,6 +413,8 @@ func _goal(e, k: float) -> void:
 			line = tr("Reactors left: %d") % e.cores_left()
 		"survival":
 			line = tr("Wave %d") % maxi(1, e.wave + 1)
+		"go":
+			line = tr("Rustblooms: %d / %d") % [e.point_i, e.points.size()]
 		"run":
 			line = tr("Lights: %d / %d") % [e.point_i, e.points.size()] + "   %d:%02d" % [int(ceil(e.hold_t)) / 60, int(ceil(e.hold_t)) % 60]
 		"battle":
@@ -423,6 +425,9 @@ func _goal(e, k: float) -> void:
 	for r in e.robots:
 		if r.boss and r.state != "dead" and r.state != "drop" or r.kind == "beacon" and r.state != "dead":
 			big.append(r)
+	if e.goals.size() > 1 and e.mission >= 0:
+		mid(32.0 * u, tr("Objective %d / %d") % [e.stage + 1, e.goals.size()], 23, Color(AMBER, 0.95 * k), size.x * 0.40)
+		y += 16.0 * u
 	if line != "":
 		mid(y, line, 25, Color(BONE, 0.95 * k), size.x * 0.44)
 		y += 14.0 * u
@@ -449,24 +454,25 @@ func _table(e, k: float, y: float) -> void:
 
 ## A run: where the next light is.
 func _light(e, k: float) -> void:
-	if e.spec.type != "run" or e.point_i >= e.points.size() or e.over:
+	if not e.spec.type in ["run", "go"] or e.point_i >= e.points.size() or e.over:
 		return
 	var p: Vector3 = e.points[e.point_i] + Vector3(0, 3.0, 0)
 	var d: float = Vector2(p.x - e.pos.x, p.z - e.pos.z).length()
 	var at: Vector2 = game.world.spot(p)
+	var hue: Color = Color("ff9ac6") if e.spec.type == "go" else AMBER
 	if at.x >= 0.0 and at.x <= size.x and at.y >= 0.0 and at.y <= size.y:
 		at.y = maxf(at.y, 150.0 * u)
 		for q in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:      # a diamond
 			var a: Vector2 = at + q * 15.0 * u
-			draw_line(a, at + Vector2(-q.y, q.x) * 15.0 * u, Color(AMBER, k), 3.0 * u)
-		text(at + Vector2(-90 * u, -24 * u), "%d m" % int(d), 21, Color(AMBER, k), HORIZONTAL_ALIGNMENT_CENTER, 180 * u)
+			draw_line(a, at + Vector2(-q.y, q.x) * 15.0 * u, Color(hue, k), 3.0 * u)
+		text(at + Vector2(-90 * u, -24 * u), "%d m" % int(d), 21, Color(hue, k), HORIZONTAL_ALIGNMENT_CENTER, 180 * u)
 		return
 	var to: Vector3 = p - e.pos
 	var a: float = atan2(to.x, -to.z) + e.yaw
 	var dir := Vector2(sin(a), -cos(a))
 	var ring := minf(size.x, size.y) * 0.36
-	_tri(size * 0.5 + dir * ring, dir, 17.0 * u, Color(AMBER, k))
-	text(size * 0.5 + dir * (ring - 34.0 * u) + Vector2(-60 * u, 7 * u), "%d m" % int(d), 19, Color(AMBER, k), HORIZONTAL_ALIGNMENT_CENTER, 120 * u)
+	_tri(size * 0.5 + dir * ring, dir, 17.0 * u, Color(hue, k))
+	text(size * 0.5 + dir * (ring - 34.0 * u) + Vector2(-60 * u, 7 * u), "%d m" % int(d), 19, Color(hue, k), HORIZONTAL_ALIGNMENT_CENTER, 120 * u)
 
 ## Where a hit came from: a red wedge on a ring round the cross.
 func _from(e) -> void:

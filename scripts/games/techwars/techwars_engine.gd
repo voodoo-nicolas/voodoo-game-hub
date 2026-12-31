@@ -23,7 +23,15 @@ const HOT := 100.0
 const START := Vector3(0, 0, 80)
 
 var mission := -1                # -1 = Survival
-var spec: Dictionary = {}
+var goals: Array = []            # the objectives, one after the other (Data.goals)
+var stage := 0                   # which one it is now
+var spec: Dictionary = {}        # that one: type, waves, points...
+var par := 0                     # seconds for the time star, 0 = the star is for the Beacon
+var blooms := 0                  # Rustblooms gathered on the walks
+var beacon_low := false          # a Beacon was half gone when its time was up
+var falls := 0                   # how often this mission went on from a checkpoint
+var paid := {}                   # what an earlier try of this mission has been paid for already (XP, counters)
+var walked := 0.0                # metres on foot
 var zone := 0
 var level := 1
 var seed_used := 0
@@ -98,10 +106,17 @@ func begin(p_mission: int, p_zone: int, p_level: int, seed_: int, weapons: Array
 	mission = p_mission
 	level = clampi(p_level, 0, 2)
 	seed_used = seed_
-	spec = Data.MISSIONS[mission] if mission >= 0 else {"z": p_zone, "type": "survival", "name": "Survival", "waves": [], "par": 0, "brief": ""}
-	zone = int(spec.z)
+	var type := "survival"
+	zone = p_zone
+	par = 0
+	goals = [{"type": "survival", "waves": []}]
+	if mission >= 0:
+		type = Data.MISSIONS[mission].type
+		zone = int(Data.MISSIONS[mission].z)
+		par = Data.par(mission)
+		goals = Data.goals(mission)
 	rng.seed = seed_ + 17
-	map = Map.new(zone, seed_, spec.type in ["boss", "hunt"])
+	map = Map.new(zone, seed_, type in ["boss", "hunt"])
 	kit = p_kit
 	mod = str(kit.get("mod", ""))
 	arms = [Data.weapon(weapons[0]), Data.weapon(weapons[1])]
@@ -109,14 +124,25 @@ func begin(p_mission: int, p_zone: int, p_level: int, seed_: int, weapons: Array
 	shield_max = 50.0 + 15.0 * int(kit.get("shield", 0))
 	hp = hp_max
 	shield = shield_max
-	hold_t = float(spec.get("secs", 0))
 	pos = START
 	map.aim_flow(pos)
+	_open(0)
+
+## Objective n begins. The first finds its Beacon or Reactors standing; later ones come down from the sky.
+func _open(n: int) -> void:
+	stage = n
+	spec = goals[n]
+	wave = -1
+	wave_wait = 2.4 if n == 0 else 3.2
+	hold_t = float(spec.get("secs", 0))
+	points.clear()
+	point_i = 0
 	if spec.type == "hold":
 		var b := _spawn("beacon", _clear_middle())
 		b.team = 0
-		b.state = "walk"
-		b.pos.y = 0.0
+		if n == 0:
+			b.state = "walk"
+			b.pos.y = 0.0
 	elif spec.type == "cores":
 		var at := []
 		for i in int(spec.cores):
@@ -124,7 +150,7 @@ func begin(p_mission: int, p_zone: int, p_level: int, seed_: int, weapons: Array
 			var room := -1.0
 			for k in 14:                              # spread out over the map
 				var p := map.open_spot(Vector3(0, 0, -5), 24.0, 92.0, rng)
-				var d := p.distance_to(START) - 25.0
+				var d := p.distance_to(Vector3(pos.x, 0, pos.z)) - 25.0
 				for q in at:
 					d = minf(d, p.distance_to(q))
 				if d > room:
@@ -132,24 +158,41 @@ func begin(p_mission: int, p_zone: int, p_level: int, seed_: int, weapons: Array
 					best = p
 			at.append(best)
 			var c := _spawn("core", best)
-			c.state = "walk"
-			c.pos.y = 0.0
-	elif spec.type == "run":
-		points.clear()
-		var last := START
+			if n == 0:
+				c.state = "walk"
+				c.pos.y = 0.0
+	elif spec.type in ["run", "go"]:
+		var last := Vector3(pos.x, 0, pos.z)
+		var start := last
 		for i in int(spec.points):
 			var best := Vector3.ZERO
 			var room := -1.0
-			for k in 10:                              # each a good walk from the last two
-				var p := map.open_spot(last, 42.0, 95.0, rng)
+			for k in 10 if spec.type == "run" else 18:    # each a good walk from the last two
+				var p := map.open_spot(last, 42.0 if spec.type == "run" else 75.0, 95.0 if spec.type == "run" else 170.0, rng)
 				var d := p.distance_to(last)
 				if i > 0:
-					d = minf(d, p.distance_to(points[i - 2] if i > 1 else START))
+					d = minf(d, p.distance_to(points[i - 2] if i > 1 else start) * (1.0 if spec.type == "run" else 1.6))
 				if d > room:
 					room = d
 					best = p
 			points.append(best)
 			last = best
+
+## This objective is done: some repairs, then the next one, or the mission is won.
+func _goal_done() -> void:
+	var b = beacon()
+	if b != null and b.hp < b.max * 0.5:
+		beacon_low = true
+	if stage + 1 >= goals.size():
+		_end(true, "done")
+		return
+	if b != null:
+		robots.erase(b)
+	hp = minf(hp_max, hp + hp_max * 0.35)
+	shield = shield_max
+	score += 150
+	_ev.append({"e": "goal", "n": stage + 1, "of": goals.size()})
+	_open(stage + 1)
 
 func _clear_middle() -> Vector3:
 	return map.open_spot(Vector3.ZERO, 0.0, 14.0, rng)
@@ -163,15 +206,34 @@ func to_dict() -> Dictionary:
 		for k in r.parts:
 			pp[k] = r.parts[k].hp
 		list.append({"k": r.kind, "p": [r.pos.x, r.pos.y, r.pos.z], "yaw": r.yaw, "hp": r.hp, "parts": pp, "team": r.team, "called": r.called})
-	return {"v": 1, "mission": mission, "zone": zone, "level": level, "seed": seed_used, "arms": [arms[0].id, arms[1].id], "kit": kit, "pos": [pos.x, pos.y, pos.z], "yaw": yaw, "pitch": pitch,
+	var lights := []
+	for p in points:
+		lights.append([p.x, p.z])
+	return {"v": 2, "stage": stage, "lights": lights, "low": beacon_low, "falls": falls, "paid": paid.duplicate(), "walked": walked, "blooms": blooms, "mission": mission, "zone": zone, "level": level, "seed": seed_used, "arms": [arms[0].id, arms[1].id], "kit": kit, "pos": [pos.x, pos.y, pos.z], "yaw": yaw, "pitch": pitch,
 		"hp": hp, "shield": shield, "energy": energy, "heat": heat, "t": t, "wave": wave, "wave_wait": wave_wait, "hold": hold_t, "score": score, "kills": kills, "off": parts_off, "hits": hits, "fired": fired,
 		"scrap": scrap, "in": damage_in, "cars": cars_hit, "air": air_kills, "point": point_i, "wind": saved_once, "robots": list}
 
+## Fights saved before missions had objectives (v 1) are only good in Survival.
+static func usable(d: Dictionary) -> bool:
+	return int(d.get("v", 0)) == 2 or int(d.get("v", 0)) == 1 and int(d.get("mission", 0)) == -1
+
 func from_dict(d: Dictionary) -> bool:
-	if int(d.get("v", 0)) != 1 or int(d.get("mission", -2)) < -1 or int(d.get("mission", 0)) >= Data.MISSIONS.size() or not (d.get("robots") is Array) or not (d.get("arms") is Array) or d.arms.size() != 2 or not (d.get("pos") is Array):
+	if not usable(d) or int(d.get("mission", -2)) < -1 or int(d.get("mission", 0)) >= Data.MISSIONS.size() or not (d.get("robots") is Array) or not (d.get("arms") is Array) or d.arms.size() != 2 or not (d.get("pos") is Array):
 		return false
 	begin(int(d.mission), clampi(int(d.zone), 0, Data.ZONES.size() - 1), int(d.level), int(d.seed), [str(d.arms[0]), str(d.arms[1])], d.get("kit", {}))
 	robots.clear()
+	stage = clampi(int(d.get("stage", 0)), 0, goals.size() - 1)
+	spec = goals[stage]
+	points.clear()
+	for p in d.get("lights", []):
+		points.append(Vector3(p[0], 0, p[1]))
+	if spec.type in ["run", "go"] and points.is_empty():
+		return false
+	beacon_low = bool(d.get("low", false))
+	falls = int(d.get("falls", 0))
+	paid = d.get("paid", {})
+	walked = float(d.get("walked", 0.0))
+	blooms = int(d.get("blooms", 0))
 	pos = Vector3(d.pos[0], d.pos[1], d.pos[2])
 	yaw = d.yaw
 	pitch = d.pitch
@@ -288,6 +350,7 @@ func _suit(dt: float) -> void:
 		if d.length() < gap and absf(pos.y - r.pos.y) < 4.0 * r.size:
 			var out := d.normalized() if d.length() > 0.01 else Vector3(1, 0, 0)
 			pos = map.push_out(pos + out * (gap - d.length()), R, TALL)
+	walked += Vector2(pos.x - was.x, pos.z - was.z).length()
 	var floor_y := map.floor_at(pos.x, pos.z, was.y + 0.05)
 	if pos.y <= floor_y:
 		if not on_ground and vel.y < -6.0:
@@ -647,7 +710,7 @@ func _kill(r: Dictionary) -> void:
 	streak_t = 6.0
 	var pay := int(Data.ROBOTS[r.kind].pay * (1.0 + 0.1 * mini(streak - 1, 10)))
 	score += pay
-	scrap += int(Data.ROBOTS[r.kind].pay / 4.0)
+	scrap += int(Data.ROBOTS[r.kind].pay * (Data.SCRAP if mission >= 0 else Data.SCRAP_SURVIVAL))
 	_ev.append({"e": "kill", "r": r, "pay": pay, "p": middle(r)})
 	_blast(middle(r), 6.5 if r.kind == "core" else 3.0 * r.size, 60.0 if r.kind == "core" else 14.0, r)
 	if r.boss or hp < hp_max * 0.75 and rng.randf() < 0.34 or r.kind == "brute":
@@ -1152,7 +1215,7 @@ func _send(list: Dictionary) -> void:
 				i += 1
 			elif spec.type == "hold" and beacon() != null:
 				at = map.open_spot(beacon().pos, 40.0, 70.0, rng)
-			elif spec.type == "run":                 # round the next light
+			elif spec.type in ["run", "go"]:         # round the next light
 				at = map.open_spot(points[point_i], 8.0, 34.0, rng)
 			_spawn(k, at)
 	_ev.append({"e": "wave", "n": wave})
@@ -1178,7 +1241,7 @@ func _mission(dt: float) -> void:
 			elif wave < spec.waves.size():
 				_send(spec.waves[wave])
 			else:
-				_end(true, "done")
+				_goal_done()
 		"hold":
 			hold_t -= dt
 			if hold_t <= 0.0:
@@ -1186,16 +1249,16 @@ func _mission(dt: float) -> void:
 				for r in robots.duplicate():
 					if r.team == 1 and r.state != "dead":
 						_kill(r)
-				_end(true, "done")
+				_goal_done()
 				return
 			wave_wait -= dt
 			if (left <= 1 and wave_wait < 0.0) or wave_wait < -17.0 and left < 9:
 				wave_wait = 1.5
 				wave += 1
 				_send(spec.waves[wave % spec.waves.size()])
-		"run":
+		"run", "go":
 			hold_t -= dt
-			if hold_t <= 0.0:
+			if hold_t <= 0.0 and spec.type == "run":
 				hold_t = 0.0
 				_end(false, "late")
 				return
@@ -1205,14 +1268,15 @@ func _mission(dt: float) -> void:
 					wave = 0
 					_send(spec.waves[0])
 			if hp > 0.0 and Vector2(points[point_i].x - pos.x, points[point_i].z - pos.z).length() < 5.0:
-				_ev.append({"e": "point", "n": point_i + 1, "of": points.size(), "p": points[point_i]})
+				_ev.append({"e": "point", "n": point_i + 1, "of": points.size(), "p": points[point_i], "bloom": spec.type == "go"})
+				blooms += 1 if spec.type == "go" else 0
 				score += 100
-				scrap += 15
+				scrap += 5
 				if point_i + 1 >= points.size():
 					for r in robots.duplicate():
 						if r.team == 1 and r.state != "dead":
 							_kill(r)
-					_end(true, "done")
+					_goal_done()
 					return
 				point_i += 1
 				wave += 1
@@ -1223,7 +1287,7 @@ func _mission(dt: float) -> void:
 				for r in robots.duplicate():
 					if r.team == 1 and r.state != "dead":
 						_kill(r)
-				_end(true, "done")
+				_goal_done()
 				return
 			wave_wait -= dt
 			if (left == 0 and wave_wait < 0.0) or (wave_wait < -26.0 and left < 8):
@@ -1240,14 +1304,13 @@ func _end(ok: bool, reason: String) -> void:
 	trigger = [false, false]
 	hits = mini(hits, fired)
 	if ok:
-		score += int(150 * hp / hp_max) + (maxi(0, int(spec.par - t)) * 3 if int(spec.par) > 0 else 0)
+		score += int(150 * hp / hp_max) + (maxi(0, int(par - t)) * 3 if par > 0 else 0)
 	_ev.append({"e": "over", "won": ok, "why": reason})
 
-## Three stars: done; armor at least half full (or the Beacon); in time (or without the Beacon below half).
+## Three stars: done; armor at least half full, without going down on the way; in time (or no Beacon below half).
 func stars() -> Array:
-	var b = beacon()
-	var second := hp >= hp_max * 0.5
-	var third: bool = t <= float(spec.par) if int(spec.par) > 0 else (b != null and b.hp >= b.max * 0.5)
+	var second := hp >= hp_max * 0.5 and falls == 0
+	var third: bool = t <= float(par) if par > 0 else not beacon_low
 	return [won, won and second, won and third]
 
 func step(dt: float) -> Array:

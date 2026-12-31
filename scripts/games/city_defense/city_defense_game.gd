@@ -566,24 +566,71 @@ func _open_missions() -> void:
 			l.add_theme_font_size_override("font_size", 27)
 	var body: Control = parts[1]
 	var p: Dictionary = Reloaded.progress()
-	var intro := HomeKit.label(tr("Shoot down planes (10 coins) and their bombs and missiles (1 coin). Spend coins on more cannons and upgrades, then destroy the boss."), 18, Color(1, 1, 1, 0.75), true)
-	body.add_child(intro)
+	# var intro := HomeKit.label(tr("Shoot down planes (10 coins) and their bombs and missiles (1 coin). Spend coins on more cannons and upgrades, then destroy the boss."), 18, Color(1, 1, 1, 0.75), true)
+	# body.add_child(intro)   # (until 2026-12-30; it is in How to Play. Its place is the difficulty's)
+	# Twelve missions (owner 2026-12-30): the difficulty, then six at a time.
+	var wide := size.x > size.y
+	var picks: BoxContainer = HBoxContainer.new() if wide else VBoxContainer.new()
+	picks.add_theme_constant_override("separation", 40 if wide else 0)
+	body.add_child(picks)
+	var names: Array = []
+	for d in RlEngine.DIFFICULTY:
+		names.append(d.name)
+	var how_hard := HomeKit.label(tr(DIFF_SUBS[int(p.diff)]), 17, Color(1, 1, 1, 0.75), true)
+	var levels: Control = home.choice_row(names, int(p.diff), _on_difficulty.bind(how_hard))
+	levels.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	picks.add_child(levels)
+	if not wide:
+		picks.add_child(how_hard)
+	var acts: Control = home.choice_row([tr("Missions %d-%d") % [1, 6], tr("Missions %d-%d") % [7, 12]], 0 if _first_act(p) else 1, _show_act.bind(parts))
+	acts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	picks.add_child(acts)
+	for row in [levels, acts]:   # low rows: all six missions fit under them without scrolling
+		for b in row.get_children():
+			b.custom_minimum_size.y = 56
+	if wide:
+		body.add_child(how_hard)
 	var grid := GridContainer.new()
-	grid.columns = 2 if size.x > size.y else 1   # a wide window: two columns, no scrolling
+	grid.name = "Missions"
+	grid.columns = 2 if wide else 1   # a wide window: two columns, no scrolling
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 40 if size.x >= 1100.0 else 16)
-	grid.add_theme_constant_override("v_separation", 14 if size.x >= 1100.0 or grid.columns == 1 else 4)
+	grid.add_theme_constant_override("v_separation", 6 if grid.columns == 1 else 4)
 	body.add_child(grid)
-	for i in RlEngine.MISSIONS.size():
+	_mission_grid = grid
+	_show_act(0 if _first_act(p) else 1, parts)
+	home.show_card(parts[0])
+
+var _mission_grid: GridContainer
+
+## The page the list opens on: the one with the newest open mission.
+func _first_act(p: Dictionary) -> bool:
+	return int(p.unlocked) <= 6 or _review
+
+func _on_difficulty(i: int, how_hard: Label) -> void:
+	Reloaded.set_difficulty(i)
+	how_hard.text = tr(DIFF_SUBS[i])
+
+## Fills the list with missions 1-6 (act 0) or 7-12 (act 1).
+func _show_act(act: int, parts: Array) -> void:
+	var grid := _mission_grid
+	for c in grid.get_children():
+		grid.remove_child(c)
+		c.queue_free()
+	var p: Dictionary = Reloaded.progress()
+	for i in range(act * 6, mini(act * 6 + 6, RlEngine.MISSIONS.size())):
 		var md: Dictionary = RlEngine.MISSIONS[i]
 		var b := Button.new()
 		var open: bool = i < int(p.unlocked) or _review
 		var best: int = int(p.best[i]) if not _review else 640 + i * 90
+		var stars: int = int(p.stars[i]) if not _review else i % 3 + 1
 		b.text = ("%d · " % (i + 1)) + tr(md.name) + ("" if open else "  🔒")
+		if open and stars > 0:
+			b.text += "  " + "★".repeat(stars)   # one star Easy, two Normal, three Hard
 		if open and best > 0:
-			b.text += "   ·   " + tr("Best: %d") % best
+			b.text += "  ·  " + tr("Best: %d") % best
 		b.disabled = not open
-		b.custom_minimum_size = Vector2(0, 58)
+		b.custom_minimum_size = Vector2(0, 48)
 		b.add_theme_font_size_override("font_size", 20 if grid.columns == 2 and size.x < 1100.0 else 25)   # text size 1.4 sideways
 		b.pressed.connect(_pick_mission.bind(i, parts[0]))
 		Result.bare(b, MISSION_COLORS[i], HORIZONTAL_ALIGNMENT_LEFT)   # §19f: rows of text, no box each
@@ -593,13 +640,19 @@ func _open_missions() -> void:
 		cell.add_child(b)
 		var how := MarginContainer.new()
 		how.add_theme_constant_override("margin_left", 14)
-		how.add_child(HomeKit.label(tr(MISSION_SUBS[i]), 17, Color(1, 1, 1, 0.68), true))
+		how.add_child(HomeKit.label(tr(MISSION_SUBS[i]), 14 if grid.columns == 2 and size.x < 1400.0 else 17, Color(1, 1, 1, 0.68), true))
 		cell.add_child(how)
 		grid.add_child(cell)
-	home.show_card(parts[0])
+
+const DIFF_SUBS := [
+	"★ The original battle. Automatic guns earn full coins.",
+	"★★ New enemies, bigger waves, tougher bosses. Automatic guns earn less: your own shots pay best.",
+	"★★★ Huge waves and furious bosses. Every shot counts.",
+]
 
 ## Each mission's row in the colour of its own sky.
-const MISSION_COLORS := [Color("ffb04a"), Color("ff8f6a"), Color("ffd76a"), Color("5ce8ff"), Color("9ab8ff"), Color("ff6a6a")]
+const MISSION_COLORS := [Color("ffb04a"), Color("ff8f6a"), Color("ffd76a"), Color("5ce8ff"), Color("9ab8ff"), Color("ff6a6a"),
+	Color("ffc07a"), Color("cfeaff"), Color("ff8a4a"), Color("7fc4ff"), Color("ff9fb0"), Color("7dffd8")]
 const MISSION_SUBS := [
 	"Quiet farmland at dusk. One cannon, slow planes.",
 	"A small old town. Money for 2 cannons, faster attacks, a fire crew.",
@@ -607,6 +660,12 @@ const MISSION_SUBS := [
 	"The neon metropolis: everything, little space, all-out war.",
 	"Moonlit docks: fortified crane tops, gunships and a sky battleship.",
 	"The capital under siege: every enemy at once and the Mothership.",
+	"Oil tanks in the desert. Divers aim for your guns.",
+	"A snowed-in valley. Armoured planes shrug off light shells.",
+	"An erupting island. Aces weave past automatic guns.",
+	"Runway lights in the dark. Hives burst into drones.",
+	"Rockets ready to launch. Jammers silence your guns.",
+	"The last lights still on. Everything comes, and the Leviathan.",
 ]
 
 func _pick_mission(i: int, c: Control) -> void:
@@ -630,7 +689,8 @@ func _cloud_score(d: Dictionary) -> int:
 	if best is Array:
 		for b in best:
 			total += int(b)
-	return int(d.get("unlocked", 1)) * 100000 + mini(total, 99999)
+	# return int(d.get("unlocked", 1)) * 100000 + mini(total, 99999)   # twelve missions' coins can pass 99,999
+	return int(d.get("unlocked", 1)) * 1000000 + mini(total, 999999)
 
 
 # ---------- screens for `hub.py boxes` / tools/shot.gd (never called by the game) ----------

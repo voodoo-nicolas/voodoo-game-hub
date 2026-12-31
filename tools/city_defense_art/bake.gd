@@ -1,11 +1,13 @@
 extends SceneTree
 ## Renders the pictures: godot --path tools/city_defense_art --script res://bake.gd -- <out> <what> [px]
-## what: comma list of sprite names, "sprites", or city0..city5. Three pictures each:
+## what: comma list of sprite names, "sprites", "war" (the harder game's enemies), or city0..city11. Three pictures each:
 ## <name>_c.png colours, <name>_m.png mask, <name>_l.png lights only (cities). <name>.json = spots.
 
 const Kit := preload("res://kit.gd")
 const Sprites := preload("res://sprites.gd")
 const Cities := preload("res://cities.gd")
+const War := preload("res://sprites_war.gd")         # the harder game's enemies and towns 6-11 (owner 2026-12-30)
+const WarCities := preload("res://cities_war.gd")
 var out := ""
 var vp: SubViewport
 var world: Node3D
@@ -22,6 +24,8 @@ func _run(what: PackedStringArray, px: float) -> void:
 	for w in what:
 		if w == "sprites":
 			list.append_array(Sprites.SPECS.keys())
+		elif w == "war":
+			list.append_array(War.WAR.keys())
 		else:
 			list.append(w)
 	for w in list:
@@ -96,7 +100,7 @@ func _sun(rot: Vector3, c: Color, k: float, shadow := true, far := 60.0) -> Dire
 	return l
 
 func _sprite(w: String, px: float) -> void:
-	var s: Dictionary = Sprites.SPECS[w]
+	var s: Dictionary = War.WAR[w] if War.WAR.has(w) else Sprites.SPECS[w]
 	var size: Vector2 = s.size          # game units /10
 	px = minf(px, float(s.get("px", px)))
 	await _stage(Vector2i(size * px))
@@ -110,7 +114,7 @@ func _sprite(w: String, px: float) -> void:
 	var body := Node3D.new()
 	world.add_child(body)
 	k.at = body
-	Sprites.new().make(k, w)
+	(War if War.WAR.has(w) else Sprites).new().make(k, w)
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = size.y
@@ -142,8 +146,8 @@ func _mask_pass(we: WorldEnvironment, body: Node, path: String) -> void:
 	await _shoot(path)
 
 func _city(i: int, px: float) -> void:
-	var c = Cities.new()
-	var L: Dictionary = Cities.LOOK[i]
+	var c = Cities.new() if i < 6 else WarCities.new()
+	var L: Dictionary = Cities.LOOK[i] if i < 6 else WarCities.LOOK_WAR[i - 6]
 	var W := Cities.WIDE
 	var up := Cities.UP
 	var down := Cities.DOWN

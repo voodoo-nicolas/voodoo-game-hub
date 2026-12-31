@@ -9,6 +9,7 @@ extends Control
 ## bursts light the town (`_lit`), smoke trails are ribbons (`_ribbons`), a boss breaks in two, lightning in mission 4.
 
 const Data = preload("res://scripts/games/city_defense/city_defense_art_data.gd")
+const War = preload("res://scripts/games/city_defense/city_defense_art_war.gd")   # the harder game: five planes, six bosses, towns 7-12
 const HomeKit = preload("res://scripts/games/city_defense/home_kit.gd")
 const RlEngine = preload("res://scripts/games/city_defense/city_defense_reloaded_engine.gd")
 const ART := "res://games/city_defense/art/"
@@ -25,15 +26,37 @@ const SKY := [
 	{"c": ["05030f", "120a30", "2f1250", "6a2470"], "stars": 0.5, "orb": [0.8, -1.0, 0.0, "ffffff", 0.0], "cloud": "b45cd8", "belly": "1e0c3c", "cloud_a": 0.78, "deck": 0.8, "deck_c": "8a2fa8"},
 	{"c": ["040a18", "0a1f3e", "1c4468", "3f769c"], "stars": 0.9, "orb": [0.78, -1.0, 33.0, "f6f3e2", 0.7], "cloud": "b8d4ec", "belly": "17324e", "cloud_a": 0.75, "deck": 0.4, "deck_c": "5a8cb4", "milky": 1.0},
 	{"c": ["150812", "441422", "9a2f24", "ee7a3c"], "stars": 0.15, "orb": [0.30, 150.0, 58.0, "ffb27a", 0.8], "cloud": "e0683c", "belly": "2a0e18", "cloud_a": 0.95, "deck": 1.0, "deck_c": "ff7a3c", "rays": 0.35},
+	# Missions 7-12 (owner 2026-12-30: "more levels"): desert, snow, volcano, airport, launch coast, the last city.
+	{"c": ["3a6aa8", "7aa4c8", "ecca98", "ffdf9a"], "stars": 0.0, "orb": [0.74, 170.0, 36.0, "fff4d0", 1.0], "cloud": "fff0d8", "belly": "b8927a", "cloud_a": 0.8, "deck": 0.35, "deck_c": "ffe0b0", "rays": 0.4},
+	{"c": ["38589a", "7894cc", "c4c2e2", "f4cfca"], "stars": 0.1, "orb": [0.2, 250.0, 30.0, "fff0e6", 0.8], "cloud": "ffffff", "belly": "8498c4", "cloud_a": 0.9, "deck": 0.5, "deck_c": "ffe4e0", "rays": 0.25},
+	{"c": ["0c0614", "2c0e20", "6a1c20", "c8481e"], "stars": 0.35, "orb": [0.62, -1.0, 0.0, "ffffff", 0.0], "cloud": "b04a30", "belly": "1c0c16", "cloud_a": 0.95, "deck": 1.0, "deck_c": "d8502a"},
+	{"c": ["050818", "101a44", "26357a", "5a64b0"], "stars": 0.9, "orb": [0.82, -1.0, 26.0, "f2f0e0", 0.5], "cloud": "8a9ae0", "belly": "18204c", "cloud_a": 0.7, "deck": 0.4, "deck_c": "5a68b8", "milky": 0.5},
+	{"c": ["061218", "0e3038", "1f5a60", "5a9a90"], "stars": 0.2, "orb": [0.3, -1.0, 0.0, "ffffff", 0.0], "cloud": "9fd0c8", "belly": "12282e", "cloud_a": 0.95, "deck": 1.0, "deck_c": "6aa8a0"},
+	{"c": ["16264a", "3a4a80", "c07a5a", "ffcf7a"], "stars": 0.4, "orb": [0.5, 190.0, 54.0, "fff0c0", 1.0], "cloud": "ffc890", "belly": "4a3c5c", "cloud_a": 0.92, "deck": 0.7, "deck_c": "ffb070", "rays": 0.5},
 ]
+## What the air does over each mission (index), and which skies have a moon, searchlights, lightning, chimneys.
+const WEATHER := {3: "rain", 5: "embers", 7: "snow", 8: "embers", 10: "rain"}
+const MOON := [2, 4, 9]
+const BEAMS := [2, 3, 5, 9, 11]
+const STORM := [3, 10]
+const CHIMNEYS := [0, 1, 7]
 ## Water or a wet road in front: how far under the ground line it starts, how strong, its colour, how lively.
-const WATER := {2: [21.0, 1.0, "0a1430", 1.0], 3: [6.0, 0.34, "0a0618", 0.35], 4: [23.0, 1.0, "08192e", 1.3]}
+const WATER := {2: [21.0, 1.0, "0a1430", 1.0], 3: [6.0, 0.34, "0a0618", 0.35], 4: [23.0, 1.0, "08192e", 1.3],
+	8: [24.0, 1.0, "1a0c18", 1.0], 10: [24.0, 1.0, "08222a", 1.5]}
 ## Daylight on the planes and guns of each mission.
-const TINT := [Color(1.0, 0.94, 0.86), Color(0.98, 0.87, 0.86), Color(0.80, 0.86, 1.0), Color(0.88, 0.84, 1.0), Color(0.84, 0.92, 1.0), Color(1.0, 0.86, 0.80)]
-const LIGHTS := [0.55, 0.55, 0.62, 0.62, 0.62, 0.55]
+const TINT := [Color(1.0, 0.94, 0.86), Color(0.98, 0.87, 0.86), Color(0.80, 0.86, 1.0), Color(0.88, 0.84, 1.0), Color(0.84, 0.92, 1.0), Color(1.0, 0.86, 0.80),
+	Color(1.0, 0.95, 0.86), Color(0.96, 0.97, 1.0), Color(1.0, 0.84, 0.80), Color(0.84, 0.88, 1.0), Color(0.86, 0.97, 0.96), Color(1.0, 0.92, 0.84)]
+const LIGHTS := [0.55, 0.55, 0.62, 0.62, 0.62, 0.55, 0.45, 0.45, 0.7, 0.62, 0.6, 0.55]
 ## How each plane was photographed (yaw, seen from below, in degrees), its propellers [x, y, z, radius] and jets.
-const POSE := {"duster": [-20.0, 18.0], "fighter": [-16.0, 24.0], "bomber": [-16.0, 24.0], "heli": [-18.0, 12.0], "jet": [-14.0, 26.0], "stealth": [-18.0, 28.0]}
-const PROPS := {"duster": [[2.15, 0, 0, 1.25]], "fighter": [[2.0, 0, 0, 1.15]], "bomber": [[2.05, 0.1, 1.5, 0.95], [1.75, 0.17, 2.9, 0.95], [2.05, 0.1, -1.5, 0.95], [1.75, 0.17, -2.9, 0.95]]}
+const POSE := {"duster": [-20.0, 18.0], "fighter": [-16.0, 24.0], "bomber": [-16.0, 24.0], "heli": [-18.0, 12.0], "jet": [-14.0, 26.0], "stealth": [-18.0, 28.0],
+	"jammer": [-18.0, 20.0], "ironclad": [-16.0, 24.0], "ace": [-14.0, 26.0], "diver": [-18.0, 24.0], "hive": [-16.0, 16.0]}
+const PROPS := {"duster": [[2.15, 0, 0, 1.25]], "fighter": [[2.0, 0, 0, 1.15]], "bomber": [[2.05, 0.1, 1.5, 0.95], [1.75, 0.17, 2.9, 0.95], [2.05, 0.1, -1.5, 0.95], [1.75, 0.17, -2.9, 0.95]],
+	"jammer": [[1.6, 0.42, 1.7, 0.95], [1.6, 0.42, -1.7, 0.95]], "ace": [[2.3, 0, 0, 1.05]], "diver": [[2.05, -0.12, 0, 1.15]],
+	"ironclad": [[2.2, 0.08, 1.6, 0.95], [1.9, 0.16, 3.1, 0.9], [2.2, 0.08, -1.6, 0.95], [1.9, 0.16, -3.1, 0.9]]}
+## Rotors that lie flat (the hive): [x, y, z, radius].
+const ROTORS := {"hive": [[-2.9, 1.75, 2.0, 1.5], [2.7, 1.75, 2.0, 1.5], [-2.9, 1.75, -2.0, 1.5], [2.7, 1.75, -2.0, 1.5]]}
+## Where a boss's engines burn, and in what light, where it is not the usual orange.
+const BOSS_FIRE := {"iceclad": Color(0.4, 0.8, 1.0), "leviathan": Color(0.35, 1.0, 0.8), "stormcrown": Color(0.7, 0.5, 1.0)}
 
 const FLY := 1.28      # planes are drawn a little larger than their hit width, guns than they were modelled
 const GUN := 1.2
@@ -52,6 +75,7 @@ var mid: Control
 var glow: Control
 var top: Control
 var t_sprites: Texture2D
+var t_war: Texture2D
 var t_fx: Texture2D
 var t_clouds: Texture2D
 var t_town: Texture2D
@@ -179,6 +203,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	t_sprites = _pic("sprites")
+	t_war = _pic("war")
 	t_fx = _pic("fx")
 	t_clouds = _pic("clouds")
 	sky_port = SubViewport.new()
@@ -236,11 +261,19 @@ static func lay_out(m: int, s: Vector2, ground: float) -> Array:
 	var kk := maxf(clampf(ground / 620.0, 1.0, 1.3), (s.x + 24.0) / WIDE)   # 24: the scene is a little wider than the battlefield, and shakes
 	var o := Vector2(s.x * 0.5 - WIDE * kk * 0.5, ground - UP * kk)
 	var sp := {}
-	for n in Data.SPOTS[m]:
+	var all: Dictionary = Data.SPOTS[m] if m < Data.SPOTS.size() else War.SPOTS[m - Data.SPOTS.size()]
+	for n in all:
 		sp[n] = []
-		for q in Data.SPOTS[m][n]:
+		for q in all[n]:
 			sp[n].append(Vector2(s.x * 0.5 + float(q[0]) * kk, ground - float(q[1]) * kk))
 	return [kk, o, sp["roofs"], sp]
+
+## The share of a town's picture that is empty air at its top.
+static func air(m: int) -> float:
+	return float(Data.TOPS[m] if m < Data.TOPS.size() else War.TOPS[m - Data.TOPS.size()])
+
+static func boss_cut(kind: String) -> Array:
+	return Data.BOSS[kind] if Data.BOSS.has(kind) else War.BOSS[kind]
 
 func set_town(m: int, s: Vector2, ground: float) -> void:
 	var up := -bleed.position.y      # how far the scene runs on above, beside and below the battlefield
@@ -292,7 +325,7 @@ func set_town(m: int, s: Vector2, ground: float) -> void:
 	sm.set_shader_parameter("orb_r", maxf(1.0, float(orb[2])))
 	sm.set_shader_parameter("orb_c", Color(orb[3]))
 	sm.set_shader_parameter("halo", orb[4])
-	sm.set_shader_parameter("moon", 1.0 if m in [2, 4] else 0.0)
+	sm.set_shader_parameter("moon", 1.0 if m in MOON else 0.0)
 	water.visible = WATER.has(m)
 	if water.visible:
 		var w: Array = WATER[m]
@@ -361,6 +394,8 @@ func event(e: Array, before: Array) -> void:
 			spray(e[1], 12 if e[2] else 5, 210.0 if e[2] else 130.0, Color(1.0, 0.8, 0.45))
 			if e[2]:
 				debris(e[1], 4, 150.0, 5.0)
+		"clink":                                             # a light shell off steel plate
+			spray(e[1], 6, 150.0, Color(0.85, 0.92, 1.0), 30.0, 0.35)
 		"plane_down":
 			for p in before:
 				if p.hp <= 0 and p.p == e[2]:
@@ -453,7 +488,7 @@ func step(dt: float) -> void:
 	shards = live
 	flash = maxf(0.0, flash - dt * 1.8)
 	_step_trails(dt)
-	if engine.mission == 3 and not calm:
+	if engine.mission in STORM and not calm:
 		bolt_t += dt
 		if bolt_t >= 0.0 and bolt.is_empty():
 			_new_bolt()
@@ -477,7 +512,13 @@ func step(dt: float) -> void:
 		for p in roofs_lit:
 			if rng.randf() < 0.5:
 				puff(p + Vector2(0, -14), Vector2(rng.randf_range(6, 20), rng.randf_range(-40, -26)), 3.0, 16, 80, Color(0.15, 0.13, 0.15, 0.5))
-		if engine.mission < 2 and rng.randf() < 0.5 and not spots.smoke.is_empty():
+		if engine.mission == 8:            # the volcano smokes, and throws sparks now and then
+			for c8 in spots.smoke:
+				if rng.randf() < 0.5:
+					puff(c8 + Vector2(rng.randf_range(-14, 14), 0) * k, Vector2(rng.randf_range(4, 22), rng.randf_range(-44, -26)), 3.4, 26.0 * k, 110.0 * k, Color(0.16, 0.1, 0.12, 0.5))
+			if rng.randf() < 0.12 and not spots.smoke.is_empty():
+				spray(spots.smoke[0], 12, 130.0 * k, Color(1.0, 0.6, 0.2), 120.0, 1.6)
+		if engine.mission in CHIMNEYS and rng.randf() < 0.5 and not spots.smoke.is_empty():
 			var c: Vector2 = spots.smoke[rng.randi_range(0, spots.smoke.size() - 1)]
 			if c.x > 0.0 and c.x < size.x:
 				puff(c, Vector2(9, -18), 3.0, 7, 30, Color(0.9, 0.86, 0.86, 0.3))
@@ -579,7 +620,7 @@ func _muzzle(s: Dictionary, i: int) -> Vector2:
 
 ## Roofs that burn as the town is hurt: one more for every bit of health gone.
 func _burning_roofs() -> Array:
-	var all: Array = spots.get("burn", []) + spots.get("roofs", []) + (spots.get("smoke", []) if engine.mission < 2 else [])
+	var all: Array = spots.get("burn", []) + spots.get("roofs", []) + (spots.get("smoke", []) if engine.mission in CHIMNEYS else [])
 	var seen: Array = []
 	for p in all:
 		if p.x > 20.0 and p.x < size.x - 20.0:
@@ -597,10 +638,11 @@ func _base(c: CanvasItem) -> void:
 	c.draw_set_transform(shake)
 
 func _spr(c: CanvasItem, n: String, p: Vector2, ang := 0.0, sc := 1.0, flip := false, col := Color.WHITE) -> void:
-	var q: Array = Data.CUTS[n]
+	var war: bool = War.CUTS.has(n)
+	var q: Array = War.CUTS[n] if war else Data.CUTS[n]
 	var f: float = sc / Data.SMALL
 	c.draw_set_transform_matrix(Transform2D(ang, Vector2(-f if flip else f, f), 0.0, p + shake))
-	c.draw_texture_rect_region(t_sprites, Rect2(-q[4], -q[5], q[2], q[3]), Rect2(q[0], q[1], q[2], q[3]), col)
+	c.draw_texture_rect_region(t_war if war else t_sprites, Rect2(-q[4], -q[5], q[2], q[3]), Rect2(q[0], q[1], q[2], q[3]), col)
 
 func _fx(c: CanvasItem, n: String, p: Vector2, s: Vector2, col: Color, ang := 0.0) -> void:
 	var q: Array = Data.FX[n]
@@ -614,14 +656,14 @@ func _light(c: CanvasItem, p: Vector2, r: float, col: Color) -> void:
 func _town(c: CanvasItem, t: Texture2D, col: Color) -> void:
 	var ts := t.get_size()
 	var full := Rect2(origin, Vector2(WIDE, TALL) * k)
-	var y := maxf(bleed.position.y - 8.0, full.position.y + full.size.y * float(Data.TOPS[loaded]))
+	var y := maxf(bleed.position.y - 8.0, full.position.y + full.size.y * air(loaded))
 	var r := Rect2(bleed.position.x - 8.0, y, bleed.size.x + 16.0, bleed.end.y + 12.0 - y).intersection(full)
 	c.draw_texture_rect_region(t, r, Rect2((r.position - origin) / full.size * ts, r.size / full.size * ts), col)
 
 ## Light on the town round a burst: the town's own picture again, added, bright in the middle and gone at the rim.
 func _lit(p: Vector2, r: float, col: Color) -> void:
 	var full := Rect2(origin, Vector2(WIDE, TALL) * k)
-	if p.y + r < full.position.y + full.size.y * float(Data.TOPS[loaded]) or col.a < 0.02:
+	if p.y + r < full.position.y + full.size.y * air(loaded) or col.a < 0.02:
 		return
 	var pts := PackedVector2Array([p])
 	var cols := PackedColorArray([Color(col.r * col.a, col.g * col.a, col.b * col.a)])
@@ -703,7 +745,7 @@ func _draw_back() -> void:
 		for i in bolt.size():
 			back.draw_polyline(bolt[i], Color(0.72, 0.55, 1.0, 0.35 * bl), 11.0 if i == 0 else 6.0)
 			back.draw_polyline(bolt[i], Color(0.96, 0.92, 1.0, bl), 3.0 if i == 0 else 1.6)
-	if engine.mission in [2, 3, 5]:
+	if engine.mission in BEAMS:
 		for i in 3:
 			var ang := sin(anim * (0.33 + i * 0.13) + i * 2.1) * 0.55
 			var foot := Vector2(size.x * (0.16 + 0.34 * i), g - 60.0 * k)
@@ -795,6 +837,8 @@ func _draw_mid() -> void:
 		for i in n:
 			var edge := absf(i - (n - 1) * 0.5)
 			_flame(Vector2(f.x + (i - (n - 1) * 0.5) * 13.0, g + 3.0), (24.0 + sz * 3.4) * (1.0 - 0.18 * edge), i + int(f.x))
+	for i in spots.get("flare", []).size():                 # the refinery burns off its gas
+		_flame(spots.flare[i] + Vector2(0, 4), (44.0 + 6.0 * sin(anim * 3.0 + i * 2.0)) * k, i * 3 + 1)
 	for i in ruined:
 		var r: Dictionary = engine.slots[i]
 		if r.kind == "":
@@ -831,8 +875,9 @@ func _draw_mid() -> void:
 		var dark := Color(0.10, 0.09, 0.11, sa)
 		mid.draw_primitive(PackedVector2Array([Vector2(-q.s, -q.s * 0.2), Vector2(q.s * 0.2, -q.s * 0.55), Vector2(q.s, q.s * 0.1), Vector2(-q.s * 0.3, q.s * 0.5)]),
 			PackedColorArray([hot, dark, dark, hot]), PackedVector2Array())
-	if engine.mission == 3:
-		_draw_rain()
+	match WEATHER.get(engine.mission, ""):
+		"rain": _draw_rain()
+		"snow": _draw_snow()
 
 func _flame(p: Vector2, h: float, seed_: int) -> void:
 	_fx(mid, "flame%d" % ((int(anim * 15.0) + seed_ * 5) % 16), p + Vector2(0, -h * 0.5), Vector2(h * 0.64, h), Color.WHITE)
@@ -859,6 +904,17 @@ func _draw_rain() -> void:
 		pts.append(Vector2(x, y))
 		pts.append(Vector2(x - 4, y + 20))
 	mid.draw_multiline(pts, Color(0.7, 0.8, 1.0, 0.28), 1.0)
+
+## Snow: the rain's places, slow and swaying, near flakes larger and faster.
+func _draw_snow() -> void:
+	if size.x <= 0.0 or size.y <= 0.0:
+		return
+	for i in rl.rain.size():
+		var d: Vector2 = rl.rain[i]
+		var near := 0.5 + 0.5 * float(i % 5) / 4.0
+		var y := fmod(d.y * size.y + anim * 78.0 * near, size.y)
+		var x := fmod(d.x * size.x + sin(anim * 0.8 + i) * 16.0 + anim * 14.0 * near + 40.0, size.x)
+		_fx(mid, "disc", Vector2(x, y), Vector2.ONE * (2.5 + 4.5 * near), Color(1, 1, 1, 0.45 + 0.4 * near))
 
 func _draw_slots(tint: Color) -> void:
 	var font := ThemeDB.fallback_font
@@ -933,6 +989,9 @@ func _draw_slots(tint: Color) -> void:
 			mid.draw_rect(Rect2(at.x - 25, y + 14, 50, 6), Color(0.02, 0.03, 0.06, 0.72))
 			for j in mx:
 				mid.draw_rect(Rect2(at.x - 24 + j * w, y + 15, w - 2, 4), HomeKit.LIME if j < int(s.hp) else Color(1, 0.3, 0.3, 0.75))
+		if s.kind in RlEngine.AUTOMATIC and engine.jammed(at.x):       # silenced by a jammer
+			mid.draw_string_outline(font, at + Vector2(-30, -50), "⚡", HORIZONTAL_ALIGNMENT_CENTER, 60, 28, 6, Color(0.1, 0.02, 0.2, 0.8))
+			mid.draw_string(font, at + Vector2(-30, -50), "⚡", HORIZONTAL_ALIGNMENT_CENTER, 60, 28, Color(0.88, 0.7, 1.0, 0.5 + 0.5 * pulse))
 		var up: int = engine.upgrade_cost(i)
 		if up > 0 and engine.coins >= up and engine.can_play():
 			mid.draw_string_outline(font, at + Vector2(27, -42 - 3.0 * pulse), "⬆", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, Color(0, 0, 0, 0.6))
@@ -965,13 +1024,22 @@ func _draw_plane(p: Dictionary, tint: Color) -> void:
 	var d := float(p.dir)
 	var col := Color(2.4, 2.4, 2.4) if float(p.flash) > 0.0 else tint
 	if p.boss:
-		_boss_pic(c + Vector2(0, sin(anim * 0.9) * 4.0), sin(anim * 0.6) * 0.012, d < 0.0, col)
+		var lean := sin(anim * 0.6) * 0.012 + (cos(float(p.wob) * 1.1) * 0.10 * d if RlEngine.BOSSES[p.kind].get("weave", false) else 0.0)
+		_boss_pic(c + Vector2(0, sin(anim * 0.9) * 4.0), lean, d < 0.0, col)
 		return
 	var tilt := sin(anim * 1.8 + float(p.id)) * 0.04
+	if p.kind == "ace":          # it leans into its weave
+		tilt = cos(float(p.wob) * 4.2) * 0.45 * d
+	elif p.get("dive") != null:   # it points where it dives
+		var way: Vector2 = (p.dive as Vector2) - c
+		tilt = way.angle() if d > 0.0 else wrapf(way.angle() - PI, -PI, PI)
 	_spr(mid, p.kind, c, tilt, FLY, d < 0.0, col)
 	for q in PROPS.get(p.kind, []):
 		var o := on_plane(p.kind, Vector3(q[0], q[1], q[2]), d) * FLY
 		_fx(mid, "rotor", c + o, Vector2(float(q[3]) * 25.0, 8.0), Color(0.9, 0.92, 0.95, 0.75), PI * 0.5 + tilt - 0.12 * d)
+	for q in ROTORS.get(p.kind, []):
+		var o2 := on_plane(p.kind, Vector3(q[0], q[1], q[2]), d) * FLY
+		_fx(mid, "rotor", c + o2, Vector2(float(q[3]) * 26.0 * (0.86 + 0.14 * sin(anim * 47.0 + float(q[0]))), 9.0), Color(0.9, 0.88, 0.8, 0.9), tilt)
 	if p.kind == "heli":
 		var h := on_plane("heli", Vector3(-0.15, 1.32, 0), d) * FLY
 		var beat := 0.86 + 0.14 * sin(anim * 47.0)
@@ -979,14 +1047,14 @@ func _draw_plane(p: Dictionary, tint: Color) -> void:
 		_fx(mid, "rotor", c + on_plane("heli", Vector3(-3.1, 0.75, 0.1), d) * FLY, Vector2(20, 20 * beat), Color(0.85, 0.88, 0.92, 0.6))
 
 func _boss_pic(p: Vector2, ang: float, flip: bool, col: Color) -> void:
-	var q: Array = Data.BOSS[str(RlEngine.MISSIONS[loaded].boss)]
+	var q: Array = boss_cut(str(RlEngine.MISSIONS[loaded].boss))
 	var f: float = 1.0 / Data.BIG
 	mid.draw_set_transform_matrix(Transform2D(ang, Vector2(-f if flip else f, f), 0.0, p + shake))
 	mid.draw_texture_rect_region(t_boss, Rect2(-q[4], -q[5], q[2], q[3]), Rect2(q[0], q[1], q[2], q[3]), col)
 
 ## A beaten boss breaks in two along a jagged line; the halves drift apart, burning at the break.
 func _boss_halves(w: Dictionary, col: Color) -> void:
-	var q: Array = Data.BOSS[str(RlEngine.MISSIONS[loaded].boss)]
+	var q: Array = boss_cut(str(RlEngine.MISSIONS[loaded].boss))
 	var f: float = 1.0 / Data.BIG
 	var ts := t_boss.get_size()
 	var cut: float = q[4] + q[2] * 0.03
@@ -1048,6 +1116,9 @@ func _draw_glow() -> void:
 	for p in roofs_lit:
 		_light(glow, p + Vector2(0, -10), 44.0, Color(1.0, 0.42, 0.12, 0.4))
 	_ribbons(glow, true)
+	_draw_jams(g)
+	for p in spots.get("flare", []):
+		_light(glow, p + Vector2(0, -18.0 * k), (70.0 + 8.0 * sin(anim * 13.0 + p.x)) * k, Color(1.0, 0.5, 0.15, 0.5))
 	for p in engine.planes:
 		_plane_lights(p)
 	for p in engine.projs:       # red = this one hurts you
@@ -1095,7 +1166,7 @@ func _draw_glow() -> void:
 	for q in sparks:
 		var a3: float = 1.0 - q.t / q.life
 		_fx(glow, "streak", q.p, Vector2(6.0 + q.v.length() * 0.07, 3.4), Color(q.c, a3), q.v.angle())
-	if engine.mission == 5:                               # embers over the burning capital
+	if WEATHER.get(engine.mission, "") == "embers":       # embers over the burning capital, and by the volcano
 		for i in rl.rain.size() / 2:
 			var e: Vector2 = rl.rain[i]
 			var x := fmod(e.x * size.x + anim * (14.0 + 22.0 * e.y) + 14.0 * sin(anim + i), size.x)
@@ -1105,6 +1176,22 @@ func _draw_glow() -> void:
 		var s: Dictionary = engine.slots[i]
 		if s.kind == "civil" and engine.quiet_t >= RlEngine.CIVIL_QUIET and engine.integrity < RlEngine.CITY_MAX:
 			_light(glow, Vector2(float(s.x), g - 26.0), 46.0, Color(0.25, 1.0, 0.4, 0.16 + 0.12 * sin(anim * 4.0)))
+
+## The silent strip under a jammer: automatic guns inside it don't fire. Violet light with lines running down.
+func _draw_jams(g: float) -> void:
+	_base(glow)
+	for j in engine.jams:
+		var x0: float = maxf(0.0, j.x - j.y)
+		var x1: float = minf(size.x, j.x + j.y)
+		if x1 <= x0:
+			continue
+		var a := 0.13 + 0.03 * sin(anim * 9.0)
+		glow.draw_rect(Rect2(x0, bleed.position.y, x1 - x0, g - bleed.position.y), Color(0.5, 0.2, 0.9, a))
+		for i in 6:
+			var y := fmod(anim * 150.0 + i * g / 6.0, g)
+			glow.draw_rect(Rect2(x0, y, x1 - x0, 2.0), Color(0.6, 0.35, 1.0, 0.16))
+		for x in [x0, x1 - 2.0]:
+			glow.draw_rect(Rect2(x, bleed.position.y, 2.0, g - bleed.position.y), Color(0.6, 0.35, 1.0, 0.32))
 
 ## The hot middle of a burst.
 func _shine(p: Vector2, r: float, t: float, c: Color) -> void:
@@ -1118,7 +1205,8 @@ func _plane_lights(p: Dictionary) -> void:
 	var d := float(p.dir)
 	if p.boss:
 		var w := float(p.w)
-		_light(glow, c - Vector2(d * w * 0.48, 0), 26.0 + 3.0 * sin(anim * 23.0), Color(1.0, 0.6, 0.3, 0.6))
+		_light(glow, c - Vector2(d * w * 0.48, 0), 26.0 + 3.0 * sin(anim * 23.0), Color(BOSS_FIRE.get(p.kind, Color(1.0, 0.6, 0.3)), 0.6))
+		_boss_shine(p, c, d, w)
 		var hurt := 1.0 - float(p.hp) / float(p.max)
 		for i in int(hurt * 5.0):
 			var at := c + Vector2(sin(i * 2.3 + 0.6) * w * 0.32, cos(i * 1.7) * 14.0)
@@ -1129,10 +1217,47 @@ func _plane_lights(p: Dictionary) -> void:
 			var tail := on_plane("jet", Vector3(-2.4, 0, 0), d) * FLY
 			_fx(glow, "streak", c + tail - Vector2(d * 17.0, 0), Vector2(40.0 + 5.0 * sin(anim * 40.0), 10), Color(1.0, 0.62, 0.25, 0.95), 0.0 if d > 0.0 else PI)
 			_light(glow, c + tail, 12.0, Color(1.0, 0.7, 0.35))
+		"jammer":                                             # rings of silence run out from its dish
+			var dish := c + on_plane("jammer", Vector3(-0.4, 1.9, 0), d) * FLY
+			for i in 3:
+				var t := fmod(anim * 0.9 + i / 3.0, 1.0)
+				_fx(glow, "ring", dish, Vector2(150.0, 60.0) * t, Color(0.75, 0.45, 1.0, 0.9 * (1.0 - t)))
+			_light(glow, dish, 34.0, Color(0.7, 0.4, 1.0, 0.5))
+		"diver":
+			if p.get("dive") != null:
+				var way: Vector2 = (p.dive as Vector2) - c
+				_fx(glow, "streak", c + way * 0.5, Vector2(way.length(), 5.0), Color(1.0, 0.25, 0.15, 0.35 + 0.25 * sin(anim * 16.0)), way.angle())
+				_light(glow, c, 26.0, Color(1.0, 0.3, 0.15, 0.7))
+		"hive":
+			_light(glow, c, 58.0, Color(1.0, 0.65, 0.15, 0.22 + 0.08 * sin(anim * 4.0)))
 		"stealth":
 			_light(glow, c, 46.0, Color(0.55, 0.3, 1.0, 0.22 + 0.08 * sin(anim * 3.0)))
 	if fmod(anim + float(p.id) * 0.37, 1.0) < 0.4:       # the blinking lamp
 		_light(glow, c + Vector2(-d * float(p.w) * 0.3, -5), 9.0, Color(1.0, 0.25, 0.2))
+
+## What burns and crackles on the bosses of missions 7-12.
+func _boss_shine(p: Dictionary, c: Vector2, d: float, w: float) -> void:
+	match p.kind:
+		"scorpion":                                          # the sting
+			_light(glow, c + Vector2(-d * 58.0, -78.0), 26.0 + 5.0 * sin(anim * 9.0), Color(1.0, 0.45, 0.15, 0.8))
+		"firehawk":                                          # flames blow back off its tail and wing
+			for i in 6:
+				var f := fmod(anim * 1.6 + i * 0.37, 1.0)
+				var from := Vector2(-d * w * (0.34 if i < 3 else 0.02), [-4.0, 6.0, 14.0, -62.0, -44.0, -26.0][i])
+				_light(glow, c + from + Vector2(-d * 90.0 * f, 14.0 * sin(anim * 7.0 + i * 2.0) * f), 30.0 * (1.0 - 0.7 * f), Color(1.0, 0.5 - 0.3 * f, 0.1, 0.75 * (1.0 - f)))
+		"hivequeen":
+			_light(glow, c, 120.0, Color(1.0, 0.6, 0.12, 0.2 + 0.08 * sin(anim * 3.0)))
+		"stormcrown":
+			_light(glow, c + Vector2(0, 38), 60.0, Color(0.7, 0.4, 1.0, 0.45 + 0.2 * sin(anim * 5.0)))
+	if RlEngine.BOSSES[p.kind].get("jam", false) and not engine.jams.is_empty():   # lightning runs along it while it jams
+		_base(glow)
+		for row in 2:
+			var line := PackedVector2Array()
+			for i in 12:
+				var j := sin(float(i) * 12.9 + floorf(anim * 16.0) * 7.7 + row * 40.0)
+				line.append(c + Vector2(w * (-0.48 + 0.96 * i / 11.0), (34.0 if row == 0 else -20.0) + 15.0 * j))
+			glow.draw_polyline(line, Color(0.6, 0.35, 1.0, 0.35), 9.0)
+			glow.draw_polyline(line, Color(0.95, 0.85, 1.0, 0.95), 2.2)
 
 # ---------- top: health, boss, words ----------
 
@@ -1156,8 +1281,13 @@ func _draw_top() -> void:
 		var b: Dictionary = engine.boss_ref
 		var w := s.x * 0.6
 		var at := Vector2((s.x - w) * 0.5, maxf(s.y * 0.06 + 40.0, 98.0))   # under the fire warning, also in a low window
+		var words := at - Vector2(0, 7)
+		if s.x > s.y and bleed.position.y < -70.0:      # a wide window: up between the coins and the mission's name; lower down it lay across the boss
+			w = s.x * 0.48
+			at = Vector2(s.x * 0.26, -70.0)
+			words = at + Vector2(0, 36)
 		_bar(Rect2(at, Vector2(w, 12)), float(b.hp) / float(b.max), HomeKit.PINK)
-		_words(font, at - Vector2(0, 7), tr(rl.BOSS_NAMES[b.kind]), 18, HomeKit.PINK)
+		_words(font, words, tr(rl.BOSS_NAMES[b.kind]), 18, HomeKit.PINK)
 	if rl.banner != "":
 		var lines: PackedStringArray = rl.banner.split("\n")
 		var tall := 46.0 * lines.size()
@@ -1177,6 +1307,8 @@ func _shades() -> void:
 	var b := 84.0
 	top.draw_polygon(PackedVector2Array([Vector2(l, a), Vector2(r, a), Vector2(r, b), Vector2(l, b)]), PackedColorArray([dark, dark, none, none]))
 	a = size.y - 34.0
+	if bleed.end.y <= size.y + 1.0:       # no room under the battlefield (also for one frame while the window changes)
+		return
 	b = size.y + (bleed.end.y - size.y) * 0.45
 	var deep := Color(0.01, 0.01, 0.04, 0.82)
 	top.draw_polygon(PackedVector2Array([Vector2(l, a), Vector2(r, a), Vector2(r, b), Vector2(r, bleed.end.y), Vector2(l, bleed.end.y), Vector2(l, b)]),

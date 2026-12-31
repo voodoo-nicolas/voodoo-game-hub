@@ -10,6 +10,11 @@ extends RefCounted
 ## shrinks until it is out. After the waves a boss ship comes in: destroy it
 ## to clear the mission. City damage at 0 = mission lost.
 ## Pure simulation in world units (no Nodes), stepped by the game screen.
+##
+## Harder (owner 2026-12-30: "far too easy ... needs more enemies, more levels, more
+## difficulty"; "cool that you can invest in automatic cannons and just sit back", but too
+## easy): twelve missions, five new enemies that automatic guns can't handle alone, and
+## three difficulties (DIFFICULTY). Easy plays missions 1-5 exactly as they were; 6 lost its 9-drone swarms.
 
 ## One entry per mission. "builds": what the shop offers there.
 const MISSIONS := [
@@ -38,14 +43,47 @@ const MISSIONS := [
 		"builds": ["cannon", "auto", "flak", "sam", "drone", "tower", "civil", "crew", "flares"], "roofs": 3},
 	# More levels (owner 2026-12-09). Balance not yet checked with the aim-bot.
 	{"name": "Harbour Docks", "slots": 7, "coins": 260, "free_cannon": false, "waves": 6,
-		"speed": 1.4, "gap": 1.2, "count": 11, "count_step": 4, "boss": "battleship",
+		"speed": 1.4, "gap": 1.2, "count": 11, "count_step": 4, "boss": "battleship", "ramp": 0.7,
 		"builds": ["cannon", "auto", "flak", "sam", "drone", "tower", "civil", "crew", "flares"], "roofs": 3},
 	# Easier start (owner 2026-12-12: "start off with a free turret or two, a lil extra cash";
 	# the balance bot won 0/12 here). "free": buildings already standing when it starts.
 	# Was: coins 320, no free buildings.
 	{"name": "Capital Siege", "slots": 7, "coins": 420, "free_cannon": false, "waves": 7, "free": ["cannon", "auto"],
-		"speed": 1.5, "gap": 1.1, "count": 12, "count_step": 4, "boss": "mothership",
+		"speed": 1.5, "gap": 1.1, "count": 12, "count_step": 4, "boss": "mothership", "ramp": 0.75, "swarm": 5,   # swarm was 9 (4 + mission), from wave 1: a wall harder than missions 7-12
 		"builds": ["cannon", "auto", "flak", "sam", "drone", "tower", "civil", "crew", "flares"], "roofs": 4},
+	# Six more (owner 2026-12-30: "more levels").
+	{"name": "Dune Refinery", "slots": 7, "coins": 440, "free_cannon": false, "waves": 6, "free": ["cannon", "auto"],
+		"speed": 1.4, "gap": 1.1, "count": 12, "count_step": 4, "boss": "scorpion", "swarm": 4,
+		"builds": ["cannon", "auto", "flak", "sam", "drone", "tower", "civil", "crew", "flares"], "roofs": 4},
+	{"name": "Frozen Pass", "slots": 7, "coins": 460, "free_cannon": false, "waves": 6, "free": ["cannon", "flak"],
+		"speed": 1.4, "gap": 1.08, "count": 12, "count_step": 4, "boss": "iceclad", "swarm": 4,
+		"builds": ["cannon", "auto", "flak", "sam", "drone", "tower", "civil", "crew", "flares"], "roofs": 4},
+	{"name": "Volcano Island", "slots": 7, "coins": 480, "free_cannon": false, "waves": 7, "free": ["cannon", "auto"],
+		"speed": 1.45, "gap": 1.05, "count": 13, "count_step": 4, "boss": "firehawk", "swarm": 5,
+		"builds": ["cannon", "auto", "flak", "sam", "drone", "tower", "civil", "crew", "flares"], "roofs": 4},
+	{"name": "Night Airport", "slots": 8, "coins": 500, "free_cannon": false, "waves": 7, "free": ["cannon", "auto"],
+		"speed": 1.45, "gap": 1.0, "count": 13, "count_step": 5, "boss": "hivequeen", "swarm": 5,
+		"builds": ["cannon", "auto", "flak", "sam", "drone", "tower", "civil", "crew", "flares"], "roofs": 4},
+	{"name": "Rocket Coast", "slots": 8, "coins": 520, "free_cannon": false, "waves": 7, "free": ["cannon", "cannon"],
+		"speed": 1.5, "gap": 0.98, "count": 13, "count_step": 5, "boss": "stormcrown", "swarm": 5, "ramp": 0.85,
+		"builds": ["cannon", "auto", "flak", "sam", "drone", "tower", "civil", "crew", "flares"], "roofs": 4},
+	{"name": "The Last City", "slots": 8, "coins": 560, "free_cannon": false, "waves": 8, "free": ["cannon", "cannon", "auto"],
+		"speed": 1.5, "gap": 0.95, "count": 14, "count_step": 5, "boss": "leviathan", "swarm": 6,
+		"builds": ["cannon", "auto", "flak", "sam", "drone", "tower", "civil", "crew", "flares"], "roofs": 4},
+]
+
+## Easy / Normal / Hard (owner 2026-12-30). Multipliers on the mission's own numbers;
+## "count", "gap" and "every" grow into theirs wave by wave (ramp()): the first wave is only
+## a little harder, before there are coins to answer with, the last one feels all of it.
+## "count" planes in a wave, "gap" seconds between them, "speed" of everything that flies,
+## "every" seconds between a plane's attacks, "boss" hit points, "escort" how rarely planes
+## join the boss. "pay": the share of a plane's coins when an automatic gun shot it down
+## (your own shells always earn all of it). "price": how much dearer each automatic gun
+## gets for every one of its kind already standing. "extra": MIX_EXTRA flies too.
+const DIFFICULTY := [
+	{"name": "Easy", "count": 1.0, "gap": 1.0, "speed": 1.0, "every": 1.0, "boss": 1.0, "escort": 3.5, "pay": 1.0, "price": 0.0, "extra": false, "rage": false},
+	{"name": "Normal", "count": 1.8, "gap": 0.55, "speed": 1.0, "every": 0.75, "boss": 1.8, "escort": 2.6, "pay": 0.6, "price": 0.2, "extra": true, "rage": true},
+	{"name": "Hard", "count": 2.3, "gap": 0.42, "speed": 1.05, "every": 0.62, "boss": 2.5, "escort": 2.0, "pay": 0.5, "price": 0.4, "extra": true, "rage": true},
 ]
 
 ## Which planes each mission sends: [kind, from wave, weight].
@@ -57,7 +95,25 @@ const MIX := [
 	# until 2026-12-22 swarms came from wave 2.
 	[["fighter", 1, 3], ["bomber", 1, 2], ["heli", 1, 3], ["jet", 2, 3], ["swarm", 3, 1], ["stealth", 3, 2]],
 	[["fighter", 1, 3], ["bomber", 1, 3], ["heli", 1, 4], ["jet", 2, 3], ["stealth", 3, 2]],
-	[["fighter", 1, 3], ["bomber", 1, 2], ["heli", 1, 3], ["jet", 1, 3], ["swarm", 1, 2], ["stealth", 2, 3]],
+	[["fighter", 1, 3], ["bomber", 1, 2], ["heli", 1, 3], ["jet", 1, 3], ["swarm", 2, 2], ["stealth", 2, 3]],
+	# 7 to 12 (owner 2026-12-30): each brings one of the new enemies to the front. Jammers thicken in the
+	# last waves (a second row): without them, sitting back behind a good defence still won 6, 9 and 10.
+	[["fighter", 1, 3], ["bomber", 1, 3], ["heli", 1, 2], ["diver", 1, 3], ["jet", 2, 2], ["ironclad", 3, 2], ["jammer", 4, 1]],
+	[["fighter", 1, 3], ["bomber", 1, 2], ["ironclad", 1, 3], ["heli", 2, 3], ["jet", 2, 2], ["jammer", 3, 1]],
+	[["jet", 1, 3], ["ace", 1, 3], ["bomber", 1, 3], ["diver", 2, 2], ["stealth", 3, 2], ["swarm", 3, 1], ["jammer", 4, 2]],
+	[["fighter", 1, 3], ["heli", 1, 3], ["hive", 1, 2], ["swarm", 2, 1], ["ace", 2, 2], ["jammer", 3, 1], ["stealth", 3, 2], ["jammer", 5, 2]],
+	[["jet", 1, 3], ["jammer", 1, 2], ["ironclad", 1, 2], ["bomber", 1, 3], ["diver", 2, 2], ["ace", 3, 2], ["stealth", 3, 2]],
+	[["jet", 1, 3], ["bomber", 1, 3], ["ace", 1, 2], ["ironclad", 1, 2], ["diver", 1, 2], ["jammer", 2, 2], ["hive", 2, 2], ["stealth", 2, 2], ["swarm", 3, 1]],
+]
+
+## The new enemies join missions 1-6 too, on Normal and Hard.
+const MIX_EXTRA := [
+	[["diver", 3, 2]],
+	[["diver", 2, 2], ["jammer", 3, 2]],
+	[["jammer", 2, 1], ["ironclad", 3, 2], ["diver", 2, 1]],
+	[["ace", 2, 2], ["jammer", 2, 1], ["ironclad", 3, 1]],
+	[["diver", 2, 2], ["ironclad", 3, 2], ["hive", 4, 1], ["jammer", 3, 1]],
+	[["ace", 2, 1], ["jammer", 3, 1], ["ironclad", 3, 1], ["hive", 4, 1], ["jammer", 5, 2]],
 ]
 
 ## Planes. "attack": what it drops or fires; "every": seconds between attacks.
@@ -68,7 +124,24 @@ const PLANES := {
 	"heli": {"hp": 4, "speed": 42.0, "coins": 25, "attack": "rockets", "every": 5.5, "w": 58.0},
 	"jet": {"hp": 2, "speed": 190.0, "coins": 15, "attack": "homing", "every": 3.5, "w": 48.0},
 	"stealth": {"hp": 4, "speed": 80.0, "coins": 30, "attack": "cluster", "every": 5.0, "w": 84.0},
+	# Five that a wall of automatic guns can't handle alone (owner 2026-12-30: "just sit back
+	# and watch your defences do the work, but it's too easy"):
+	# Jammer: every automatic gun below it falls silent (JAM_HALF each side). Only your cannons fire there.
+	"jammer": {"hp": 3, "speed": 58.0, "coins": 35, "attack": "", "every": 9.0, "w": 66.0},
+	# Ironclad: light automatic shells (damage 1) bounce off. Your cannons, SAMs and upgraded guns hurt it.
+	"ironclad": {"hp": 6, "speed": 46.0, "coins": 40, "attack": "stick", "every": 4.6, "w": 82.0},
+	# Ace: weaves up and down, so guns that lead its flight miss it.
+	"ace": {"hp": 2, "speed": 135.0, "coins": 25, "attack": "homing", "every": 4.0, "w": 44.0},
+	# Diver: turns over and dives into one of your buildings (automatic guns first).
+	"diver": {"hp": 2, "speed": 105.0, "coins": 20, "attack": "dive", "every": 2.6, "w": 40.0},
+	# Hive: launches drones, and three more burst out when it falls.
+	"hive": {"hp": 7, "speed": 36.0, "coins": 45, "attack": "drones", "every": 6.0, "w": 88.0},
 }
+const ARMOURED := ["ironclad", "iceclad", "leviathan"]
+const AUTOMATIC := ["auto", "drone", "tower", "flak", "sam"]
+## Half the width of the silent strip under a jammer, as a share of the field.
+const JAM_HALF := 0.16
+const DIVE_SPEED := 215.0
 
 ## Boss ships: they sweep back and forth until destroyed.
 const BOSSES := {
@@ -79,10 +152,18 @@ const BOSSES := {
 	"mothership": {"hp": 200, "speed": 28.0, "coins": 450, "w": 320.0, "every": 1.2, "attacks": ["homing", "cluster", "drones", "rockets", "stick"]},
 	# Mission 4's boss, eased with it (owner 2026-12-11). Was: hp 140, every 1.35.
 	"dreadnought": {"hp": 130, "speed": 34.0, "coins": 350, "w": 290.0, "every": 1.6, "attacks": ["homing", "cluster", "drones", "rockets", "stick"]},
+	# Missions 7-12 (owner 2026-12-30). "jam": it silences the automatic guns under it, 4 s on, 4 s off;
+	# "weave": it climbs and drops as it sweeps; ARMOURED ones shrug off light automatic shells.
+	"scorpion": {"hp": 170, "speed": 40.0, "coins": 420, "w": 280.0, "every": 1.5, "attacks": ["rockets", "dive", "stick", "homing"]},
+	"iceclad": {"hp": 150, "speed": 26.0, "coins": 440, "w": 310.0, "every": 1.5, "attacks": ["stick", "cluster", "rockets", "missile"]},
+	"firehawk": {"hp": 180, "speed": 62.0, "coins": 460, "w": 260.0, "every": 1.4, "attacks": ["cluster", "stick", "homing", "dive"], "weave": true},
+	"hivequeen": {"hp": 210, "speed": 30.0, "coins": 480, "w": 300.0, "every": 1.5, "attacks": ["drones", "drones", "homing", "rockets"]},
+	"stormcrown": {"hp": 220, "speed": 34.0, "coins": 500, "w": 300.0, "every": 1.4, "attacks": ["homing", "cluster", "missile", "stick"], "jam": true},
+	"leviathan": {"hp": 260, "speed": 28.0, "coins": 700, "w": 350.0, "every": 1.3, "attacks": ["homing", "cluster", "drones", "rockets", "stick", "dive"], "jam": true},
 }
 
 ## Damage to the city (and fire size) when it reaches the ground.
-const HIT := {"bomb": 3, "missile": 3, "rocket": 2, "homing": 4, "cluster": 4, "bomblet": 2, "drone": 3}
+const HIT := {"bomb": 3, "missile": 3, "rocket": 2, "homing": 4, "cluster": 4, "bomblet": 2, "drone": 3, "diver": 5}
 const PROJ_COINS := 1
 const DRONE_COINS := 3
 
@@ -137,6 +218,9 @@ const PREP_TIME := 30.0
 const CITY_MAX := 100
 
 var mission: int = 0
+var difficulty: int = 1    # DIFFICULTY; set before reset()
+var jams: Array = []       # Vector2(x, half width): the strips where automatic guns are silent
+var seen: Array = []       # new enemies already met this mission (the screen explains each once)
 var size := Vector2(720, 1000)
 var ground: float = 900.0
 var coins: int = 0
@@ -171,6 +255,8 @@ var _next_id := 1
 
 func reset(m: int, world: Vector2, seed_: int = -1) -> void:
 	helped = false
+	jams = []
+	seen = []
 	if seed_ >= 0:
 		rng.seed = seed_
 	else:
@@ -238,7 +324,7 @@ func snapshot() -> Dictionary:
 	for s in slots:
 		b.append([s.kind, int(s.lvl), int(s.spent), int(s.hp)])
 	return {"mission": mission, "wave": wave, "coins": coins, "earned": earned, "city": integrity,
-		"crew": crew, "flares": flares, "slots": b, "helped": helped}
+		"crew": crew, "flares": flares, "slots": b, "helped": helped, "difficulty": difficulty}
 
 ## Back into a saved mission, at the start of its build break. False = the save doesn't fit.
 func restore(d: Dictionary, world: Vector2) -> bool:
@@ -246,6 +332,7 @@ func restore(d: Dictionary, world: Vector2) -> bool:
 	var b = d.get("slots", [])
 	if m < 0 or m >= MISSIONS.size() or not (b is Array):
 		return false
+	difficulty = clampi(int(d.get("difficulty", 0)), 0, DIFFICULTY.size() - 1)   # older saves: the old balance = Easy
 	reset(m, world)
 	for i in slots.size():
 		var row = b[i] if i < b.size() else ["", 0, 0, 0]
@@ -283,8 +370,18 @@ func waves() -> int:
 func builds() -> Array:
 	return MISSIONS[mission].builds
 
+func diff() -> Dictionary:
+	return DIFFICULTY[difficulty]
+
+## A DIFFICULTY multiplier as it stands in this wave: none of its effect in the first wave, all of it in the
+## last, most of it late (the bot lost nearly all its games in waves 1-3 when it was the same all through).
+## A mission's "ramp" tones it down where the mission is steep already.
+func ramp(key: String) -> float:
+	var k := clampf(float(wave - 1) / maxf(1.0, waves() - 1), 0.0, 1.0)
+	return lerpf(1.0, float(diff()[key]), pow(k, 1.4) * float(MISSIONS[mission].get("ramp", 1.0)))
+
 func speed_k() -> float:
-	return float(MISSIONS[mission].speed)
+	return float(MISSIONS[mission].speed) * float(diff().speed)
 
 # ---------- shop ----------
 
@@ -296,7 +393,18 @@ func _put(i: int, kind: String) -> void:
 	s.reload = 0.0
 	s.aim = Vector2(0, -1)
 
+## On Normal and Hard each automatic gun of a kind costs more than the last one.
 func build_cost(kind: String) -> int:
+	var c := _base_cost(kind)
+	if kind in AUTOMATIC and float(diff().price) > 0.0:
+		var n := 0
+		for s in slots:
+			if s.kind == kind:
+				n += 1
+		c = int(round(c * (1.0 + float(diff().price) * n) / 5.0)) * 5
+	return c
+
+func _base_cost(kind: String) -> int:
 	match kind:
 		"cannon": return CANNON_COST
 		"auto": return AUTO_COST
@@ -564,24 +672,29 @@ func _start_wave(ev: Array) -> void:
 		var b: Dictionary = BOSSES[MISSIONS[mission].boss]
 		var dir := 1 if rng.randf() < 0.5 else -1
 		var plane := _make_plane(MISSIONS[mission].boss, Vector2(-b.w * 0.6 if dir > 0 else size.x + b.w * 0.6, ground * 0.2), dir, true)
+		plane.hp = int(round(plane.hp * float(diff().boss)))
+		plane.max = plane.hp
 		boss_ref = plane
 		spawn_t = 4.0
 		ev.append(["boss"])
 		return
 	state = "wave"
 	var md: Dictionary = MISSIONS[mission]
-	to_spawn = int(md.count) + int(md.count_step) * (wave - 1)
+	to_spawn = int(round((int(md.count) + int(md.count_step) * (wave - 1)) * ramp("count")))
 	spawn_t = 0.8
 	ev.append(["wave", wave])
 
 func _gap() -> float:
-	var g := float(MISSIONS[mission].gap) * (1.0 - 0.07 * (wave - 1))
-	return maxf(0.45, g) * rng.randf_range(0.7, 1.3)
+	var g := float(MISSIONS[mission].gap) * ramp("gap") * (1.0 - 0.07 * (wave - 1))
+	return maxf(0.45 * ramp("gap"), g) * rng.randf_range(0.7, 1.3)
 
 func _pick_kind() -> String:
 	var pool: Array = []
 	var total := 0
-	for e in MIX[mission]:
+	var mix: Array = MIX[mission]
+	if bool(diff().extra) and mission < MIX_EXTRA.size():
+		mix = mix + MIX_EXTRA[mission]
+	for e in mix:
 		if wave >= int(e[1]) or state == "boss":
 			pool.append(e)
 			total += int(e[2])
@@ -601,12 +714,14 @@ func _spawn_one() -> void:
 		return
 	var dir := 1 if rng.randf() < 0.5 else -1
 	var y := rng.randf_range(0.07, 0.38) * ground
+	if kind == "ace":
+		y = rng.randf_range(0.14, 0.34) * ground   # room to weave
 	_make_plane(kind, Vector2(-40.0 if dir > 0 else size.x + 40.0, y), dir, false)
 
 func _make_plane(kind: String, p: Vector2, dir: int, boss: bool) -> Dictionary:
 	var d: Dictionary = BOSSES[kind] if boss else PLANES[kind]
 	var plane := {"id": _next_id, "kind": kind, "p": p, "dir": dir, "hp": int(d.hp), "max": int(d.hp),
-		"t": rng.randf_range(0.6, 1.4) * float(d.every), "boss": boss, "flash": 0.0, "w": float(d.w)}
+		"t": rng.randf_range(0.6, 1.4) * float(d.every), "boss": boss, "flash": 0.0, "w": float(d.w), "wob": fmod(_next_id * 2.4, TAU), "rage": false, "dive": null}
 	_next_id += 1
 	planes.append(plane)
 	return plane
@@ -651,12 +766,53 @@ func _attack(plane: Dictionary, what: String) -> void:
 		"drones":
 			for k in 3:
 				_add_proj("drone", p + Vector2((k - 1) * 20, 0), _target())
+		"dive":
+			if plane.boss:   # a boss sends one out
+				var d := _make_plane("diver", p + Vector2(0, 20), int(plane.dir), false)
+				d.dive = _dive_target()
+			else:
+				plane.dive = _dive_target()
+
+## Where a diver comes down: an automatic gun if there is one, else any building, else the town.
+func _dive_target() -> Vector2:
+	var guns: Array = []
+	var others: Array = []
+	for s in slots:
+		if s.kind in AUTOMATIC:
+			guns.append(s)
+		elif s.kind != "":
+			others.append(s)
+	var pool: Array = guns if not guns.is_empty() else others
+	if pool.is_empty():
+		return Vector2(rng.randf_range(0.1, 0.9) * size.x, ground)
+	return Vector2(float(pool[rng.randi_range(0, pool.size() - 1)].x), ground)
+
+## Is an automatic gun at x silenced by a jammer?
+func jammed(x: float) -> bool:
+	for j in jams:
+		if absf(x - j.x) < j.y:
+			return true
+	return false
+
+func _find_jams() -> void:
+	jams = []
+	for p in planes:
+		if p.p.x < 0.0 or p.p.x > size.x:
+			continue
+		if p.kind == "jammer":
+			jams.append(Vector2(p.p.x, size.x * JAM_HALF))
+		elif p.boss and bool(BOSSES[p.kind].get("jam", false)) and fmod(float(p.wob), 8.0) < 4.0:
+			jams.append(Vector2(p.p.x, size.x * JAM_HALF))
+
+## Armour: a light automatic hit does nothing.
+func bounces(kind: String, dmg: int) -> bool:
+	return dmg < 2 and kind in ARMOURED
 
 # ---------- one frame ----------
 
 ## Events: ["shot"], ["boom", pos, big], ["plane_down", kind, pos], ["proj_down"],
 ## ["hit", pos], ["lost_building", i], ["wave", n], ["wave_clear", n, bonus],
-## ["boss"], ["won", bonus], ["lost"], ["drain"].
+## ["boss"], ["won", bonus], ["lost"], ["drain"], ["new_kind", kind], ["clink"], ["rage"].
 func step(dt: float) -> Array:
 	var ev: Array = []
 	_step_fx(dt, ev)
@@ -682,9 +838,10 @@ func step(dt: float) -> Array:
 		"boss":
 			spawn_t -= dt
 			if spawn_t <= 0.0 and boss_ref != null:
-				spawn_t = _gap() * 3.5
+				spawn_t = _gap() * float(diff().escort)
 				_spawn_one()
-	_step_planes(dt)
+	_step_planes(dt, ev)
+	_find_jams()
 	_step_projs(dt, ev)
 	_step_shells(dt, ev)
 	_step_auto(dt, ev)
@@ -750,13 +907,31 @@ func _step_fx(dt: float, ev: Array) -> void:
 			keep.append(f)
 	fires = keep
 
-func _step_planes(dt: float) -> void:
+func _step_planes(dt: float, ev: Array) -> void:
 	var keep: Array = []
 	for p in planes:
 		p.flash = maxf(0.0, float(p.flash) - dt)
 		var d: Dictionary = BOSSES[p.kind] if p.boss else PLANES[p.kind]
 		var sp := float(d.speed) * speed_k()
+		p.wob += dt
+		if p.kind in ["jammer", "ironclad", "ace", "diver", "hive"] and not p.kind in seen and p.p.x > 0.0 and p.p.x < size.x:
+			seen.append(p.kind)
+			ev.append(["new_kind", p.kind])
+		if p.dive != null:
+			p.p = p.p.move_toward(p.dive, DIVE_SPEED * speed_k() * dt)
+			if p.p.y >= ground - 6.0:
+				_hit_ground({"p": p.p, "kind": "diver"}, ev)
+				continue
+			keep.append(p)
+			continue
 		p.p.x += float(p.dir) * sp * dt
+		if p.kind == "ace":
+			p.p.y = maxf(30.0, p.p.y + cos(p.wob * 4.2) * 200.0 * dt)
+		elif p.boss and bool(d.get("weave", false)):
+			p.p.y += cos(p.wob * 1.1) * 60.0 * dt
+		if p.boss and not p.rage and bool(diff().rage) and p.hp * 2 < p.max:
+			p.rage = true
+			ev.append(["rage"])
 		if p.kind == "heli":
 			p.p.y += sin(p.p.x * 0.03) * 12.0 * dt
 		if p.boss:
@@ -768,7 +943,9 @@ func _step_planes(dt: float) -> void:
 		p.t -= dt
 		var over_town: bool = p.p.x > size.x * 0.06 and p.p.x < size.x * 0.94
 		if p.t <= 0.0 and over_town:
-			p.t = float(d.every) * rng.randf_range(0.8, 1.2) / (1.0 + 0.05 * (wave - 1))
+			p.t = float(d.every) * ramp("every") * rng.randf_range(0.8, 1.2) / (1.0 + 0.05 * (wave - 1))
+			if p.rage:
+				p.t *= 0.65   # under half its strength a boss fires faster
 			if p.boss:
 				var atk: Array = d.attacks
 				_attack(p, atk[rng.randi_range(0, atk.size() - 1)])
@@ -834,7 +1011,7 @@ func _hit_ground(p: Dictionary, ev: Array) -> void:
 	for i in slots.size():
 		var s: Dictionary = slots[i]
 		if s.kind != "" and absf(float(s.x) - at.x) < 26.0:
-			s.hp -= 1
+			s.hp -= 2 if p.kind == "diver" else 1
 			if s.hp <= 0:
 				_drop_drones(i)
 				s.kind = ""
@@ -848,9 +1025,13 @@ func _proj_down(p: Dictionary, ev: Array) -> void:
 	ev.append(["proj_down"])
 	blasts.append({"p": p.p, "t": 0.0, "dur": 0.45, "r": 22.0, "dmg": 0, "hit": [], "kind": "chain"})
 
-func _plane_down(p: Dictionary, ev: Array) -> void:
+## `auto`: an automatic gun did it, which on Normal and Hard pays only part of the coins.
+func _plane_down(p: Dictionary, ev: Array, auto: bool = false) -> void:
 	var d: Dictionary = BOSSES[p.kind] if p.boss else PLANES[p.kind]
-	_coin(int(d.coins), p.p)
+	_coin(ceili(int(d.coins) * (float(diff().pay) if auto and not p.boss else 1.0)), p.p)
+	if p.kind == "hive":
+		for k in 3:
+			_add_proj("drone", p.p + Vector2((k - 1) * 24, 0), _target())
 	ev.append(["plane_down", p.kind, p.p])
 	ev.append(["boom", p.p, true])
 	blasts.append({"p": p.p, "t": 0.0, "dur": 1.0 if p.boss else 0.7, "r": 120.0 if p.boss else 40.0, "dmg": 0, "hit": [], "kind": "enemy"})
@@ -867,7 +1048,7 @@ func _step_shells(dt: float, ev: Array) -> void:
 	for s in shells:
 		var stp: Vector2 = s.v * dt
 		if s.p.distance_to(s.to) <= stp.length():
-			blasts.append({"p": s.to, "t": 0.0, "dur": 0.7, "r": s.r, "dmg": s.dmg, "hit": [], "kind": "player"})
+			blasts.append({"p": s.to, "t": 0.0, "dur": 0.7, "r": s.r, "dmg": s.dmg, "hit": [], "kind": "player", "auto": s.get("auto", false)})
 			ev.append(["boom", s.to, false])
 			continue
 		s.p += stp
@@ -883,7 +1064,7 @@ func _step_shells(dt: float, ev: Array) -> void:
 		var hit := false
 		for p in planes:
 			if absf(p.p.x - m.p.x) < float(p.w) * 0.5 and absf(p.p.y - m.p.y) < (40.0 if p.boss else 16.0):
-				blasts.append({"p": m.p, "t": 0.0, "dur": 0.6, "r": 40.0, "dmg": m.dmg, "hit": [], "kind": "player"})
+				blasts.append({"p": m.p, "t": 0.0, "dur": 0.6, "r": 40.0, "dmg": m.dmg, "hit": [], "kind": "player", "auto": true})
 				ev.append(["boom", m.p, false])
 				hit = true
 				break
@@ -895,11 +1076,15 @@ func _step_shells(dt: float, ev: Array) -> void:
 ## Flak guns, auto cannons and SAM launchers fire on their own.
 func _step_auto(_dt: float, ev: Array) -> void:
 	for s in slots:
+		if s.kind in ["auto", "flak", "sam"] and jammed(float(s.x)):
+			continue   # a jammer overhead
 		if s.kind == "auto" and float(s.reload) <= 0.0 and not planes.is_empty():
 			var from3 := Vector2(s.x, base_y(s) - 30.0)
 			var tgt = null
 			var td := INF
 			for p in planes:
+				if bounces(p.kind, 1 if int(s.lvl) < 3 else 2):
+					continue   # it knows its shells would bounce off
 				var d3: float = from3.distance_to(p.p)
 				if d3 < td:
 					td = d3
@@ -912,7 +1097,7 @@ func _step_auto(_dt: float, ev: Array) -> void:
 				to.y = minf(to.y, ground - 60.0)
 				s.reload = auto_reload(lvl3)
 				s.aim = (to - from3).normalized()
-				shells.append({"p": from3 + s.aim * 18.0, "to": to, "v": s.aim * sp3, "r": 30.0 + 6.0 * (lvl3 - 1), "dmg": 1 if lvl3 < 3 else 2})
+				shells.append({"p": from3 + s.aim * 18.0, "to": to, "v": s.aim * sp3, "r": 30.0 + 6.0 * (lvl3 - 1), "dmg": 1 if lvl3 < 3 else 2, "auto": true})
 				ev.append(["auto"])
 		elif s.kind == "flak" and float(s.reload) <= 0.0:
 			var from := Vector2(s.x, base_y(s) - 26.0)
@@ -934,7 +1119,7 @@ func _step_auto(_dt: float, ev: Array) -> void:
 				s.reload = 1.1 - 0.18 * (int(s.lvl) - 1)
 				s.aim = (best - from).normalized()
 				tracers.append({"a": from, "b": best, "t": 0.12})
-				blasts.append({"p": best, "t": 0.0, "dur": 0.4, "r": 24.0 + 3.0 * int(s.lvl), "dmg": 1, "hit": [], "kind": "flak"})
+				blasts.append({"p": best, "t": 0.0, "dur": 0.4, "r": 24.0 + 3.0 * int(s.lvl), "dmg": 1, "hit": [], "kind": "flak", "auto": true})
 				ev.append(["flak"])
 		elif s.kind == "sam" and float(s.reload) <= 0.0 and not planes.is_empty():
 			var target = planes[0]
@@ -984,11 +1169,14 @@ func _bullet(from: Vector2, t: Dictionary, dmg: int, ev: Array) -> void:
 		projs.erase(t)
 		_proj_down(t, ev)
 	elif planes.has(t):
+		if bounces(t.kind, dmg):
+			ev.append(["clink", t.p])
+			return
 		t.hp -= dmg
 		t.flash = 0.12
 		if int(t.hp) <= 0:
 			planes.erase(t)
-			_plane_down(t, ev)
+			_plane_down(t, ev, true)
 
 func _step_defence(dt: float, ev: Array) -> void:
 	quiet_t += dt
@@ -1008,7 +1196,7 @@ func _step_defence(dt: float, ev: Array) -> void:
 				else:
 					s.reload = maxf(float(s.reload), 0.5)
 			"drone", "tower":
-				if s.kind == "tower" and float(s.get("mg", 0.0)) <= 0.0:
+				if s.kind == "tower" and float(s.get("mg", 0.0)) <= 0.0 and not jammed(float(s.x)):
 					var top := Vector2(float(s.x), base_y(s) - (20.0 if s.fort else 92.0))
 					var t = _nearest_threat(top, tower_range(s.lvl))
 					if t != null:
@@ -1046,7 +1234,7 @@ func _step_defence(dt: float, ev: Array) -> void:
 			goal.y = clampf(goal.y, 60.0, ground - 120.0)
 			d.p = d.p.move_toward(goal, 170.0 * dt)
 		d.fire_t -= dt
-		if d.fire_t <= 0.0:
+		if d.fire_t <= 0.0 and not jammed(d.p.x):
 			var t2 = _nearest_threat(d.p, 230.0)
 			if t2 != null:
 				d.fire_t = 0.45
@@ -1081,12 +1269,15 @@ func _step_blasts(_dt: float, ev: Array) -> void:
 					var dx := maxf(0.0, absf(p.p.x - b.p.x) - float(p.w) * 0.5)
 					var dy := maxf(0.0, absf(p.p.y - b.p.y) - (30.0 if p.boss else 8.0))
 					if Vector2(dx, dy).length() < r:
-						hit_it = true
 						b.hit.append(p.id)
-						p.hp -= int(b.dmg)
-						p.flash = 0.15
+						if b.get("auto", false) and bounces(p.kind, int(b.dmg)):
+							ev.append(["clink", p.p])
+						else:
+							hit_it = true
+							p.hp -= int(b.dmg)
+							p.flash = 0.15
 				if hit_it and p.hp <= 0:
-					_plane_down(p, ev)
+					_plane_down(p, ev, b.get("auto", false))
 				else:
 					alive.append(p)
 			planes = alive
