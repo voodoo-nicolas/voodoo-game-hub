@@ -197,6 +197,7 @@ func _build_ui() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "bubble", "play_color": Color("f0524f"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Fire each arrow at its own colour. Never hit another colour.",
 		# "logo": _draw_home_logo,  # [2026-11-20] off: the landing art (landing.jpg) is the hero picture now

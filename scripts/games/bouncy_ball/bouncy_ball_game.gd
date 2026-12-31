@@ -166,6 +166,7 @@ func _build_ui() -> void:
 		"menu_color": Color("3dc8ff"),
 		"help": HELP,
 		"info": info,
+		"play_look": "candy", "play_color": Color("f0622a"),  # STANDARDS §9.8a
 		"accent": Color("3dc8ff"),
 		# "subtitle": "Bounce up. Match the colours. Don't fall.",  (Classic)
 		# "subtitle": "Climb the castle tower. Jump the gaps. Reach the flag.",  (one tower, until 2026-12-29)

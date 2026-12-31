@@ -159,6 +159,7 @@ func _build_ui() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "tiles", "play_color": Color("35d6ee"), "play_colors": [Color("35d6ee"), Color("e23fd0")],  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Two colours, half and half, never three in a row.",
 		"logo": _draw_home_logo,

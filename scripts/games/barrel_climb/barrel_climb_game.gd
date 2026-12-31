@@ -256,6 +256,7 @@ func _build_ui() -> void:
 		"retro": false,   # until 2026-12-24 true; both looks set their own colours
 		"help": HELP,
 		"info": info,
+		"play_look": "bone", "play_color": Color("e8741a"),  # STANDARDS §9.8a
 		"accent": GIRDER,
 		# "art": "res://games/barrel_climb/landing_bg.jpg",
 		# "art": "res://games/barrel_climb/landing_owner.jpg",

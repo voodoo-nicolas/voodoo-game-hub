@@ -350,10 +350,11 @@ func _layout() -> void:
 					c.size = Vector2(colw, 120)
 					c.position = Vector2(cx, maxf(s.y * 0.66, s.y * 0.92 - 120.0))  # below doors grown at text 1.4
 	layout_extra(s)
-	if screens.has("landing") and kit.has_method("dress_play"):
-		for b in (screens["landing"] as Control).find_children("*", "Button", true, false):
-			if b.has_meta("go"):
-				kit.dress_play(b)
+	if kit.has_method("dress_play"):
+		for id in screens:   # the Landing's PLAY and every other screen's Start (§9.8a)
+			for b in (screens[id] as Control).find_children("*", "Button", true, false):
+				if b.has_meta("go"):
+					kit.dress_play(b)
 	_place_badge()
 
 ## The kit's Skull Mode badge: small, top-right, on the Landing only (never over PLAY or a door).

@@ -1,0 +1,372 @@
+id,title,label,look,where
+g2048,2048,(shared look),tiles,cfg play_look
+air_hockey,Air Hockey,PLAY,,scripts/games/air_hockey/air_hockey_carousel.gd:64
+air_hockey,Air Hockey,(shared look),neon #ff3da8,cfg play_look
+alien_attack,Alien Attack,Play,,scripts/games/alien_attack/alien_attack_carousel.gd:49
+alien_attack,Alien Attack,(shared look),pixel #9b6bff,cfg play_look
+ancient_assassins,Amazonia,Resume,,scripts/games/ancient_assassins/aa_landing.gd:124
+ancient_assassins,Amazonia,Play Again,green (GO),scripts/games/ancient_assassins/ancient_assassins_game.gd:695
+ancient_assassins,Amazonia,Start,green (GO),scripts/games/ancient_assassins/ancient_assassins_game.gd:1063
+ancient_assassins,Amazonia,(shared look),plank #c0692e,cfg play_look
+anagrams,Anagrams,(shared look),plaque #b8842f,cfg play_look
+sky_archers,Archery Clash 2D,PLAY,,scripts/games/sky_archers/sky_archers_carousel.gd:75
+sky_archers,Archery Clash 2D,(shared look),own / automatic,cfg play_look
+archery,Archery Master,PLAY,,scripts/games/archery/archery_carousel.gd:78
+archery,Archery Master,(shared look),own / automatic,cfg play_look
+arrow_cube,Arrow Cube,(shared look),own / automatic,cfg play_look
+arrow_pop,Arrow Pop,(shared look),own / automatic,cfg play_look
+arrows,Arrows,(shared look),own / automatic,cfg play_look
+backgammon,Backgammon,(shared look),own / automatic,cfg play_look
+bouncy_ball,Ball Climb,❤ Continue,,scripts/games/bouncy_ball/bouncy_ball_game.gd:205
+bouncy_ball,Ball Climb,Play,,scripts/games/bouncy_ball/bouncy_ball_game.gd:1212
+bouncy_ball,Ball Climb,(shared look),own / automatic,cfg play_look
+tower_drop,Ball Drop,❤ Continue,,scripts/games/tower_drop/tower_drop_game.gd:223
+tower_drop,Ball Drop,Play,,scripts/games/tower_drop/tower_drop_game.gd:1252
+tower_drop,Ball Drop,(shared look),own / automatic,cfg play_look
+ball_run,Ball Run,Next level,,scripts/games/ball_run/ball_run_game.gd:731
+ball_run,Ball Run,(shared look),own / automatic,cfg play_look
+barrel_climb,Barrel Climb,(shared look),own / automatic,cfg play_look
+beached2,Beached,Go to bed,,scripts/games/beached2/beached2_data.gd:627
+beached2,Beached,Tired? Go to bed: 💤 (or the Y button).,,scripts/games/beached2/beached2_data.gd:627
+beached2,Beached,Resume,,scripts/games/beached2/beached2_landing.gd:119
+beached2,Beached,(shared look),own / automatic,cfg play_look
+wilson,Beached 2D,Go to bed,,scripts/games/wilson/wilson_data.gd:549
+wilson,Beached 2D,Tired? Go to bed: 💤 (or the Y button).,,scripts/games/wilson/wilson_data.gd:549
+wilson,Beached 2D,Resume,,scripts/games/wilson/wilson_landing.gd:97
+wilson,Beached 2D,(shared look),own / automatic,cfg play_look
+binary_grid,Binary Grid,(shared look),own / automatic,cfg play_look
+bird_hop,Bird Hop,Play,,scripts/games/bird_hop/bird_hop_carousel.gd:61
+bird_hop,Bird Hop,(shared look),own / automatic,cfg play_look
+blackjack,Blackjack,Play,,scripts/games/blackjack/blackjack_carousel.gd:60
+blackjack,Blackjack,(shared look),own / automatic,cfg play_look
+same_game,Block Collapse,(shared look),own / automatic,cfg play_look
+block_drop,Block Drop,Play,,scripts/games/block_drop/block_drop_carousel.gd:56
+block_drop,Block Drop,(shared look),own / automatic,cfg play_look
+block_escape,Block Escape,(shared look),own / automatic,cfg play_look
+bolt_towers,Bolt Towers,PLAY,,scripts/games/bolt_towers/bolt_towers_carousel.gd:281
+bolt_towers,Bolt Towers,(shared look),own / automatic,cfg play_look
+whack_a_mole,Bop the Mole,(shared look),own / automatic,cfg play_look
+box_pusher,Box Pusher,(shared look),own / automatic,cfg play_look
+brick_breaker,Brick Breaker,Play,,scripts/games/brick_breaker/brick_breaker_carousel.gd:53
+brick_breaker,Brick Breaker,(shared look),own / automatic,cfg play_look
+bridge_master,Bridge Master,Next level,,scripts/games/bridge_master/bridge_master_game.gd:1131
+bridge_master,Bridge Master,(shared look),own / automatic,cfg play_look
+bubble_pop,Bubble Pop,(shared look),own / automatic,cfg play_look
+bug_chain,Bug Chain,(shared look),own / automatic,cfg play_look
+bunco,Bunco,(shared look),own / automatic,cfg play_look
+calcudoku,Calcudoku,(shared look),own / automatic,cfg play_look
+hue_hunt,Camera Hunter,Play,,scripts/games/hue_hunt/hue_hunt_carousel.gd:64
+hue_hunt,Camera Hunter,Play again,,scripts/games/hue_hunt/hue_hunt_game.gd:951
+hue_hunt,Camera Hunter,(shared look),own / automatic,cfg play_look
+cannon_duel,Cannon Duel,PLAY,,scripts/games/cannon_duel/cannon_duel_carousel.gd:72
+cannon_duel,Cannon Duel,(shared look),own / automatic,cfg play_look
+charades,Charades,Play,,scripts/games/charades/charades_carousel.gd:65
+charades,Charades,(shared look),own / automatic,cfg play_look
+checkers,Checkers,(shared look),own / automatic,cfg play_look
+chess,Chess,PLAY,,scripts/games/chess/chess_carousel.gd:65
+chess,Chess,Play Again,green (GO),scripts/games/chess/chess_game.gd:1180
+chess,Chess,(shared look),own / automatic,cfg play_look
+chinchon,Chinchón,(shared look),own / automatic,cfg play_look
+city_defense,City Defense,❤ Continue,,scripts/games/city_defense/city_defense_game.gd:327
+city_defense,City Defense,❤ Continue,,scripts/games/city_defense/city_defense_reloaded.gd:682
+city_defense,City Defense,(shared look),own / automatic,cfg play_look
+code_breaker,Code Breaker,(shared look),own / automatic,cfg play_look
+color_clash,Color Clash,(shared look),own / automatic,cfg play_look
+flood_it,Color Flood,(shared look),own / automatic,cfg play_look
+color_sort,Color Sort,Next level,,scripts/games/color_sort/color_sort_game.gd:1955
+color_sort,Color Sort,Next level,,scripts/games/color_sort/color_sort_game.gd:1965
+color_sort,Color Sort,Next level,,scripts/games/color_sort/color_sort_game.gd:2003
+color_sort,Color Sort,PLAY,,scripts/games/color_sort/color_sort_menu.gd:364
+color_sort,Color Sort,START,,scripts/games/color_sort/color_sort_menu.gd:569
+color_sort,Color Sort,(shared look),own / automatic,cfg play_look
+crazy_eights,Crazy Eights,(shared look),own / automatic,cfg play_look
+creation,Creation,(shared look),own / automatic,cfg play_look
+crossword,Crossword,(shared look),own / automatic,cfg play_look
+crypt_crawler,Crypt Crawler,(shared look),own / automatic,cfg play_look
+cryptogram,Cryptogram,(shared look),own / automatic,cfg play_look
+sniper_shot,Deadly Divas,PLAY,,scripts/games/sniper_shot/sniper_shot_carousel.gd:312
+sniper_shot,Deadly Divas,(shared look),own / automatic,cfg play_look
+death,DEATH,PLAY,,scripts/games/death/death_carousel.gd:118
+death,DEATH,START,,scripts/games/death/death_carousel.gd:179
+death,DEATH,START,,scripts/games/death/death_carousel.gd:215
+death,DEATH,Start,,scripts/games/death/death_carousel.gd:502
+death,DEATH,START,,scripts/games/death/death_carousel.gd:502
+death,DEATH,"▲ ▼ aim, or drag from your skeleton. Hold 🔥 to charge the power and let go to fire. The weapon button opens the weapon grid; ×2 means your crew has 2 left this match.",,scripts/games/death/death_help.gd:12
+death,DEATH,(shared look),own / automatic,cfg play_look
+digit_danger,Digit Danger,Play,,scripts/games/digit_danger/digit_danger_carousel.gd:60
+digit_danger,Digit Danger,Play Again,,scripts/games/digit_danger/digit_danger_game.gd:450
+digit_danger,Digit Danger,(shared look),own / automatic,cfg play_look
+digit_recall,Digit Recall,(shared look),own / automatic,cfg play_look
+dominoes,Dominoes,(shared look),own / automatic,cfg play_look
+dots_boxes,Dots and Boxes,(shared look),own / automatic,cfg play_look
+el_9,El 9,(shared look),own / automatic,cfg play_look
+emoji_guess,Emoji Guess,Play,,scripts/games/emoji_guess/emoji_guess_carousel.gd:64
+emoji_guess,Emoji Guess,Start,,scripts/games/emoji_guess/emoji_guess_carousel.gd:85
+emoji_guess,Emoji Guess,(shared look),own / automatic,cfg play_look
+evolution,Evolution,PLAY,,scripts/games/evolution/evolution_carousel.gd:78
+evolution,Evolution,(shared look),own / automatic,cfg play_look
+farkle,Farkle,(shared look),own / automatic,cfg play_look
+fastest_finger,Fastest Finger,Play,,scripts/games/fastest_finger/fastest_finger_carousel.gd:64
+fastest_finger,Fastest Finger,Start,,scripts/games/fastest_finger/fastest_finger_carousel.gd:85
+fastest_finger,Fastest Finger,(shared look),own / automatic,cfg play_look
+five_in_row,Five in a Row,(shared look),own / automatic,cfg play_look
+wordle,Five Letters,(shared look),own / automatic,cfg play_look
+fortune_ball,Fortune Ball,Play,,scripts/games/fortune_ball/fortune_ball_carousel.gd:64
+fortune_ball,Fortune Ball,(shared look),own / automatic,cfg play_look
+connect4,Four in a Row,(shared look),own / automatic,cfg play_look
+freecell,FreeCell,(shared look),own / automatic,cfg play_look
+gem_match,Gem Match,(shared look),own / automatic,cfg play_look
+gin_rummy,Gin Rummy,(shared look),own / automatic,cfg play_look
+go_fish,Go Fish,(shared look),own / automatic,cfg play_look
+rectangles,Gridmaster,(shared look),own / automatic,cfg play_look
+guess_person,Guess the Person,PLAY,,scripts/games/guess_person/guess_person_menu.gd:145
+guess_person,Guess the Person,(shared look),own / automatic,cfg play_look
+hangman,Hangman,(shared look),own / automatic,cfg play_look
+hearts,Hearts,Play Again,,scripts/games/hearts/hearts_game.gd:339
+hearts,Hearts,(shared look),own / automatic,cfg play_look
+hesperia,Hesperia,(shared look),own / automatic,cfg play_look
+hex,Hex,(shared look),own / automatic,cfg play_look
+hidato,Hidato,(shared look),own / automatic,cfg play_look
+ink_ninja,Ink Ninja,(shared look),own / automatic,cfg play_look
+voodoo_iq,IQ Test,start,,scripts/games/voodoo_iq/voodoo_iq_game.gd:539
+voodoo_iq,IQ Test,start,,scripts/games/voodoo_iq/voodoo_iq_game.gd:719
+voodoo_iq,IQ Test,I can hear it: start,,scripts/games/voodoo_iq/voodoo_iq_game.gd:1134
+voodoo_iq,IQ Test,"), player.play, T.sec_color(",,scripts/games/voodoo_iq/voodoo_iq_game.gd:1377
+voodoo_iq,IQ Test,Continue,,scripts/games/voodoo_iq/voodoo_iq_game.gd:1527
+voodoo_iq,IQ Test,How to Play,,scripts/games/voodoo_iq/voodoo_iq_game.gd:1530
+voodoo_iq,IQ Test,(shared look),own / automatic,cfg play_look
+kakuro,Kakuro,(shared look),own / automatic,cfg play_look
+knot_untie,Knot Untie,PLAY,,scripts/games/knot_untie/knot_untie_carousel.gd:109
+knot_untie,Knot Untie,(shared look),own / automatic,cfg play_look
+last_shift,Last Shift,Start,green (GO),scripts/games/last_shift/last_shift_game.gd:244
+last_shift,Last Shift,The mission log (top right) lists what to do next; emails and notes start new tasks. The map button (left of pause) shows the building.,,scripts/games/last_shift/last_shift_help.gd:20
+last_shift,Last Shift,(shared look),own / automatic,cfg play_look
+last_shift2,Last Shift 3D,Start,green (GO),scripts/games/last_shift2/last_shift2_game.gd:254
+last_shift2,Last Shift 3D,The mission log (top right) lists what to do next; emails and notes start new tasks. The map button (left of pause) shows the building.,,scripts/games/last_shift2/last_shift2_help.gd:23
+last_shift2,Last Shift 3D,(shared look),own / automatic,cfg play_look
+liars_dice,Liar's Dice,(shared look),own / automatic,cfg play_look
+lights_out,Light Flip,(shared look),own / automatic,cfg play_look
+lot_escape,Lot Escape,(shared look),own / automatic,cfg play_look
+mahjong,Mahjong Solitaire,(shared look),own / automatic,cfg play_look
+mancala,Mancala,(shared look),own / automatic,cfg play_look
+maze_muncher,Maze Muncher,(shared look),own / automatic,cfg play_look
+maze_paint,Maze Paint,(shared look),own / automatic,cfg play_look
+maze_trail,Maze Trail,Play again,,scripts/games/maze_trail/maze_trail_game.gd:564
+maze_trail,Maze Trail,(shared look),own / automatic,cfg play_look
+memory_grid,Memory Grid,(shared look),own / automatic,cfg play_look
+simon,Memory Lights,(shared look),own / automatic,cfg play_look
+memory,Memory Match,(shared look),own / automatic,cfg play_look
+minesweeper,Mines,(shared look),own / automatic,cfg play_look
+mini_golf,Mini Golf,PLAY,,scripts/games/mini_golf/mini_golf_carousel.gd:82
+mini_golf,Mini Golf,(shared look),own / automatic,cfg play_look
+mini_golf_3d,Mini Golf 3D,PLAY,,scripts/games/mini_golf_3d/mini_golf_3d_carousel.gd:295
+mini_golf_3d,Mini Golf 3D,(shared look),own / automatic,cfg play_look
+moon_lander,Moon Lander,PLAY,,scripts/games/moon_lander/moon_lander_carousel.gd:252
+moon_lander,Moon Lander,START,,scripts/games/moon_lander/moon_lander_carousel.gd:314
+moon_lander,Moon Lander,(shared look),own,cfg play_look
+geometry_wars,Neon Blast,Play,green (GO),scripts/games/geometry_wars/geometry_wars_campaign.gd:940
+geometry_wars,Neon Blast,PLAY,,scripts/games/geometry_wars/geometry_wars_carousel.gd:80
+geometry_wars,Neon Blast,Play Again,,scripts/games/geometry_wars/geometry_wars_game.gd:1873
+geometry_wars,Neon Blast,The pause button keeps the game; Resume on the Home screen picks it up.,,scripts/games/geometry_wars/geometry_wars_help.gd:30
+geometry_wars,Neon Blast,(shared look),own / automatic,cfg play_look
+morris,Nine Men's Morris,(shared look),own / automatic,cfg play_look
+nonogram,Nonogram,(shared look),own / automatic,cfg play_look
+number_series,Number Series,(shared look),own / automatic,cfg play_look
+sea_battle,Ocean Battle,(shared look),own / automatic,cfg play_look
+paddle_ball,Paddle Ball,Play,,scripts/games/paddle_ball/paddle_ball_carousel.gd:51
+paddle_ball,Paddle Ball,(shared look),own / automatic,cfg play_look
+paint_numbers,Paint by Numbers,(shared look),own / automatic,cfg play_look
+party_spinner,Party Spinner,Play,,scripts/games/party_spinner/party_spinner_carousel.gd:65
+party_spinner,Party Spinner,(shared look),own / automatic,cfg play_look
+peg_solitaire,Peg Solitaire,(shared look),own / automatic,cfg play_look
+pig,Pig,(shared look),own / automatic,cfg play_look
+video_poker,Poker,▶ Play,,scripts/games/video_poker/video_poker_career_screen.gd:132
+video_poker,Poker,PLAY,,scripts/games/video_poker/video_poker_carousel.gd:519
+video_poker,Poker,PLAY,,scripts/games/video_poker/video_poker_carousel.gd:609
+video_poker,Poker,START,,scripts/games/video_poker/video_poker_carousel.gd:710
+video_poker,Poker,"Play with a coach: win chance, pot odds and advice on every decision",,scripts/games/video_poker/video_poker_training.gd:109
+video_poker,Poker,Play again,,scripts/games/video_poker/video_poker_training.gd:302
+video_poker,Poker,(shared look),own / automatic,cfg play_look
+pool,Pool,(shared look),own / automatic,cfg play_look
+pyramid,Pyramid Solitaire,(shared look),own / automatic,cfg play_look
+quick_math,Quick Math,(shared look),own / automatic,cfg play_look
+reaction_test,Reaction Test,(shared look),own / automatic,cfg play_look
+red_mist,Red Mist,↺ Try again,,scripts/games/red_mist/red_mist_game.gd:406
+red_mist,Red Mist,↺ Try again,,scripts/games/red_mist/red_mist_game.gd:410
+red_mist,Red Mist,Welcome to Red Mist. This is a quick tour of the screen. Tap Next (or press Enter / the A button) to go on.,,scripts/games/red_mist/red_mist_game.gd:3375
+red_mist,Red Mist,"HOLD BREATH freezes the breathing for about 3 seconds of steady aim, then the shakes start, and at 6 seconds you gasp. On PC: hold Space or the right mouse button. On a controller: hold the left trigger, B or X.",,scripts/games/red_mist/red_mist_game.gd:3379
+red_mist,Red Mist,(shared look),own / automatic,cfg play_look
+reversi,Reversi,(shared look),own / automatic,cfg play_look
+frog_crossing,Road Hopper,Play,,scripts/games/frog_crossing/frog_crossing_carousel.gd:58
+frog_crossing,Road Hopper,(shared look),own / automatic,cfg play_look
+road_rage,Road Rage,go,,scripts/games/road_rage/road_rage_carousel.gd:419
+road_rage,Road Rage,PLAY,,scripts/games/road_rage/road_rage_carousel.gd:436
+road_rage,Road Rage,START,,scripts/games/road_rage/road_rage_carousel.gd:540
+road_rage,Road Rage,START,,scripts/games/road_rage/road_rage_carousel.gd:565
+road_rage,Road Rage,go,,scripts/games/road_rage/road_rage_result.gd:23
+road_rage,Road Rage,(shared look),own / automatic,cfg play_look
+rock_blaster,Rock Blaster,(shared look),own / automatic,cfg play_look
+rummy,Rummy,Play Again,,scripts/games/rummy/rummy_game.gd:410
+rummy,Rummy,(shared look),own / automatic,cfg play_look
+techwars,Rust Pilot,PLAY,,scripts/games/techwars/techwars_carousel.gd:424
+techwars,Rust Pilot,"PC: W A S D walk, the mouse looks, left button right arm, right button or E left arm, Shift held to run, Shift tapped to dash, Space jets, F drone, V night vision, N next song, B play it less, Esc pause.",,scripts/games/techwars/techwars_help.gd:36
+techwars,Rust Pilot,(shared look),own / automatic,cfg play_look
+sevens,Sevens,(shared look),own / automatic,cfg play_look
+ship_captain_crew,"Ship, Captain, Crew",(shared look),own / automatic,cfg play_look
+shut_the_box,Shut the Box,(shared look),own / automatic,cfg play_look
+sketch_it,Sketch It,✏️ Start drawing,,scripts/games/sketch_it/sketch_it_game.gd:367
+sketch_it,Sketch It,(shared look),own / automatic,cfg play_look
+sky_hop,Sky Hop,(shared look),own / automatic,cfg play_look
+sky_raider,Sky Strike,PLAY,,scripts/games/sky_raider/sky_raider_carousel.gd:53
+sky_raider,Sky Strike,(shared look),own / automatic,cfg play_look
+fifteen_puzzle,Sliding 15-Puzzle,(shared look),own / automatic,cfg play_look
+snake,Snake,Play,,scripts/games/snake/snake_carousel.gd:51
+snake,Snake,Start,,scripts/games/snake/snake_game.gd:399
+snake,Snake,Start,,scripts/games/snake/snake_game.gd:785
+snake,Snake,(shared look),own / automatic,cfg play_look
+solitaire,Solitaire,(shared look),own / automatic,cfg play_look
+speed,Speed,(shared look),own / automatic,cfg play_look
+spider,Spider Solitaire,(shared look),own / automatic,cfg play_look
+spirit_board,Spirit Board,Play,,scripts/games/spirit_board/spirit_board_carousel.gd:64
+spirit_board,Spirit Board,(shared look),own / automatic,cfg play_look
+stack_tower,Stack Tower,(shared look),own / automatic,cfg play_look
+star_runner,Star Runner Reloaded,PLAY,,scripts/games/star_runner/star_runner_carousel.gd:60
+star_runner,Star Runner Reloaded,(shared look),own / automatic,cfg play_look
+wolf_pack,Stonewater,Start,green (GO),scripts/games/wolf_pack/wolf_pack_game.gd:1066
+wolf_pack,Stonewater,Start,green (GO),scripts/games/wolf_pack/wolf_pack_game.gd:1088
+wolf_pack,Stonewater,Erase it and start new,green (GO),scripts/games/wolf_pack/wolf_pack_game.gd:1158
+wolf_pack,Stonewater,Try Again,,scripts/games/wolf_pack/wolf_pack_game.gd:2440
+wolf_pack,Stonewater,(shared look),own / automatic,cfg play_look
+sudoku,Sudoku,PLAY,,scripts/games/sudoku/sudoku_carousel.gd:124
+sudoku,Sudoku,(shared look),own / automatic,cfg play_look
+tank_clash,Tank Clash,PLAY,,scripts/games/tank_clash/tank_clash_carousel.gd:57
+tank_clash,Tank Clash,(shared look),own / automatic,cfg play_look
+tarot,Tarot of Destiny,Play,,scripts/games/tarot/tarot_carousel.gd:75
+tarot,Tarot of Destiny,(shared look),own / automatic,cfg play_look
+sniper_hold,The Hunt,PLAY,,scripts/games/sniper_hold/sniper_hold_carousel.gd:378
+sniper_hold,The Hunt,(shared look),own / automatic,cfg play_look
+runner2,The Runner,go,,scripts/games/runner2/runner2_battle_view.gd:199
+runner2,The Runner,PLAY,,scripts/games/runner2/runner2_carousel.gd:62
+runner2,The Runner,go,,scripts/games/runner2/runner2_computer.gd:117
+runner2,The Runner,go,,scripts/games/runner2/runner2_computer.gd:166
+runner2,The Runner,go,,scripts/games/runner2/runner2_computer.gd:292
+runner2,The Runner,go,,scripts/games/runner2/runner2_create.gd:278
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:119
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:122
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:307
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:345
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:356
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:372
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:433
+runner2,The Runner,Let go,,scripts/games/runner2/runner2_dock.gd:437
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:486
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:490
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:496
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:597
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:653
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:687
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:692
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:702
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:727
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:757
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:760
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:780
+runner2,The Runner,go,,scripts/games/runner2/runner2_dock.gd:783
+runner2,The Runner,go,,scripts/games/runner2/runner2_game.gd:1518
+runner2,The Runner,"⚙ Options: 3D space or the flat map of before, the view you start in, and FIRE button or auto-fire.",,scripts/games/runner2/runner2_help.gd:28
+runner2,The Runner,(shared look),own / automatic,cfg play_look
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_battle_view.gd:198
+the_runner,The Runner 2D,PLAY,,scripts/games/the_runner/the_runner_carousel.gd:60
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_computer.gd:62
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_computer.gd:117
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_computer.gd:167
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_computer.gd:282
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_computer.gd:296
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_computer.gd:308
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_create.gd:101
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_create.gd:158
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_create.gd:182
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_create.gd:243
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_create.gd:266
+the_runner,The Runner 2D,Start the run,,scripts/games/the_runner/the_runner_create.gd:300
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_create.gd:300
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_dock.gd:109
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_dock.gd:112
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_dock.gd:153
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_dock.gd:306
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_dock.gd:344
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_dock.gd:354
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_dock.gd:369
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_dock.gd:372
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_dock.gd:376
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_dock.gd:378
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_dock.gd:430
+the_runner,The Runner 2D,Let go,,scripts/games/the_runner/the_runner_dock.gd:434
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_dock.gd:478
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_dock.gd:502
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_dock.gd:542
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_dock.gd:592
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_dock.gd:619
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_dock.gd:688
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_dock.gd:744
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_game.gd:536
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_game.gd:550
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_game.gd:571
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_game.gd:586
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_game.gd:740
+the_runner,The Runner 2D,Continue,,scripts/games/the_runner/the_runner_game.gd:792
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_game.gd:792
+the_runner,The Runner 2D,Continue,,scripts/games/the_runner/the_runner_game.gd:912
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_game.gd:912
+the_runner,The Runner 2D,"⚙ Options: 3D space or the flat map of before, the view you start in, and FIRE button or auto-fire.",,scripts/games/the_runner/the_runner_help.gd:21
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_shop.gd:172
+the_runner,The Runner 2D,go,,scripts/games/the_runner/the_runner_shop.gd:284
+the_runner,The Runner 2D,(shared look),own / automatic,cfg play_look
+throttle,Throttle,go,,scripts/games/throttle/throttle_carousel.gd:306
+throttle,Throttle,PLAY,,scripts/games/throttle/throttle_carousel.gd:332
+throttle,Throttle,START,,scripts/games/throttle/throttle_carousel.gd:392
+throttle,Throttle,START,,scripts/games/throttle/throttle_carousel.gd:411
+throttle,Throttle,%d m to go,,scripts/games/throttle/throttle_hud.gd:298
+throttle,Throttle,go,,scripts/games/throttle/throttle_result.gd:23
+throttle,Throttle,(shared look),own / automatic,cfg play_look
+hover_duel,Thrust - Zero-G Duels,Play Again,,scripts/games/hover_duel/hover_duel_game.gd:298
+hover_duel,Thrust - Zero-G Duels,(shared look),own / automatic,cfg play_look
+tictactoe,Tic-Tac-Toe,(shared look),own / automatic,cfg play_look
+tilt_maze,Tilt Maze,Play again,,scripts/games/tilt_maze/tilt_maze_game.gd:611
+tilt_maze,Tilt Maze,(shared look),own / automatic,cfg play_look
+hanoi,Tower of Hanoi,(shared look),own / automatic,cfg play_look
+trace_it,Trace It,(shared look),own / automatic,cfg play_look
+tri_peaks,Tri-Peaks,(shared look),own / automatic,cfg play_look
+trivia,Trivia,(shared look),own / automatic,cfg play_look
+trivia_battle,Trivia Battle,(shared look),own / automatic,cfg play_look
+truco,Truco Argentino,(shared look),own / automatic,cfg play_look
+truth_or_dare,Truth or Dare,Play,,scripts/games/truth_or_dare/truth_or_dare_carousel.gd:64
+truth_or_dare,Truth or Dare,(shared look),own / automatic,cfg play_look
+turned2,Turned,PLAY,,scripts/games/turned2/turned2_carousel.gd:291
+turned2,Turned,"Hold the phone sideways. The stick (lower left) walks; hold the Run button to run. Drag anywhere else to turn the view, two fingers bring it nearer or further. A says what it does: Examine, Read, Take, Talk, Go in.",,scripts/games/turned2/turned2_help.gd:11
+turned2,Turned,play,,scripts/games/turned2/turned2_world.gd:1492
+turned2,Turned,(shared look),own / automatic,cfg play_look
+turned,TURNED 2D,play,,scripts/games/turned/turned_world.gd:890
+turned,TURNED 2D,(shared look),own / automatic,cfg play_look
+war,War,(shared look),own / automatic,cfg play_look
+water_flow,Water Flow,PLAY,,scripts/games/water_flow/water_flow_carousel.gd:178
+water_flow,Water Flow,(shared look),own / automatic,cfg play_look
+wave_kings,Wave King,go,,scripts/games/wave_kings/wave_kings_carousel.gd:305
+wave_kings,Wave King,PLAY,,scripts/games/wave_kings/wave_kings_carousel.gd:331
+wave_kings,Wave King,START,,scripts/games/wave_kings/wave_kings_carousel.gd:391
+wave_kings,Wave King,START,,scripts/games/wave_kings/wave_kings_carousel.gd:407
+wave_kings,Wave King,%d m to go,,scripts/games/wave_kings/wave_kings_hud.gd:306
+wave_kings,Wave King,go,,scripts/games/wave_kings/wave_kings_result.gd:23
+wave_kings,Wave King,(shared look),own / automatic,cfg play_look
+who_am_i,Who Am I?,Play,,scripts/games/who_am_i/who_am_i_carousel.gd:64
+who_am_i,Who Am I?,Start,,scripts/games/who_am_i/who_am_i_carousel.gd:85
+who_am_i,Who Am I?,(shared look),own / automatic,cfg play_look
+pipe_flow,Wire Up,Next level,,scripts/games/pipe_flow/pipe_flow_game.gd:706
+pipe_flow,Wire Up,Play again,,scripts/games/pipe_flow/pipe_flow_game.gd:715
+pipe_flow,Wire Up,(shared look),own / automatic,cfg play_look
+word_chain,Word Chain,(shared look),own / automatic,cfg play_look
+word_hunt,Word Hunt,(shared look),own / automatic,cfg play_look
+word_ladder,Word Ladder,(shared look),own / automatic,cfg play_look
+word_search,Word Search,(shared look),own / automatic,cfg play_look
+word_wheel,Word Wheel,(shared look),own / automatic,cfg play_look
+yacht,Yacht Dice,(shared look),own / automatic,cfg play_look

@@ -1264,6 +1264,8 @@ class MenuLanding extends Control:
 					b.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.5))
 			elif e.kind == "resume" and not style in ["slabs", "holo", "ransom", "tavern", "stagger"]:
 				col = kit.play_colour() if not on else kit.play_colour().lightened(0.3)
+			if style == "tavern" and e.kind == "hub":   # it hangs on the dark planks, off the parchment: brown ink was unreadable
+				col = Color("f0ddb4")
 			b.add_theme_stylebox_override("normal", normal)
 			if style != "slabs" and not bare:
 				b.add_theme_stylebox_override("hover", normal)

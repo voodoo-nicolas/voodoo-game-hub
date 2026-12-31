@@ -1258,6 +1258,12 @@ func _dress_stack() -> void:
 			n.get_node("PlayPlate").free()
 			style_button(n, BUTTON)
 	if main != null:
+		# The one main button is never the thinnest row; "Play / 7 ways to play" gets room for both lines.
+		var fs := main.get_theme_font_size("font_size")
+		var tall: float = fs * (3.4 if "\n" in main.text else 2.2) + 24.0
+		if main.size.x > 120.0:   # a long second line wraps: room for every line
+			tall = maxf(tall, main.get_theme_font("font").get_multiline_string_size(main.text, HORIZONTAL_ALIGNMENT_CENTER, main.size.x - 60.0, fs).y + fs * 0.6 + 24.0)
+		main.custom_minimum_size.y = maxf(main.custom_minimum_size.y, tall)
 		dress_play(main)
 
 # ---------- the Landing's PLAY button (owner 2026-12-29: STANDARDS §9.8, no more one green button) ----------
@@ -1298,10 +1304,16 @@ func dress_play(b: Button) -> void:
 	if look != "own":
 		dress_button(b, look, play_colour())
 		b.get_node("PlayPlate").colors = cfg.get("play_colors", [])
+		if look == "neon" and bool(cfg.get("retro", false)):   # the retro filter paints a tinted fill and tinted words one flat colour
+			b.get_node("PlayPlate").dark = true
+			for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+				b.add_theme_color_override(k, Color.WHITE)
 
 ## The result card's main action (Play Again, Next Level...) wears it too, in every game with a look of its
 ## own: the one button of the card that has a box (§19f), found by its words. cfg "result_own": true = leave them.
-const RESULT_WORDS := ["Play Again", "Play again", "Next Level", "Next level", "Try Again", "Try again", "New Game", "Retry", "Rematch"]
+const RESULT_WORDS := ["Play Again", "Play again", "Next Level", "Next level", "Try Again", "Try again", "New Game", "Retry", "Rematch", "REMATCH", "Next contract", "Continue",
+	"Next puzzle", "Next Puzzle", "Next hand", "Next Hand", "Next round", "New round", "NEXT RACE", "NEXT CUP", "Next picture",
+	"Next maze", "Next hole", "Next battle", "Next mission", "Next night", "New night", "Another word", "Another reading"]
 
 func _on_game_node(n: Node) -> void:
 	if n is Button:
@@ -1315,16 +1327,21 @@ func _dress_results(n: Node) -> void:
 			_dress_results(c)
 
 func _dress_result(b: Variant) -> void:
-	if not is_instance_valid(b) or not b.is_inside_tree() or b.has_node("PlayPlate") or is_ancestor_of(b):
+	if not is_instance_valid(b) or not b.is_inside_tree() or b.has_node("PlayPlate"):
 		return
 	if not (cfg.has("play_look") or cfg.has("play_dress")) or bool(cfg.get("result_own", false)) or not get_parent().is_ancestor_of(b):
 		return
 	if b.flat or b.toggle_mode or b.get_theme_stylebox("normal") is StyleBoxEmpty:
 		return
-	var t: String = b.text.lstrip("▶↺🔁⏭ ")
-	if not RESULT_WORDS.any(func(w): return t.begins_with(tr(w))):
+	var t: String = b.text.lstrip("▶↺⟲↻🔁⏭🌙🔮 ")
+	# "Start": a setup screen of the game's own. "I'm ready": pass-the-phone games.
+	var start := t.strip_edges().to_upper() in [tr("Start").to_upper(), tr("I'm ready").to_upper()]
+	if is_ancestor_of(b) and not start:   # the kit dresses its own; a game's overlay (_overlay) may hold a Start
 		return
-	b.custom_minimum_size = Vector2(maxf(b.custom_minimum_size.x, 230.0), maxf(b.custom_minimum_size.y, 84.0))
+	if not b.has_meta("go") and not start and not RESULT_WORDS.any(func(w): return t.to_upper().begins_with(tr(w).to_upper())):
+		return
+	var h := 84.0 if get_viewport_rect().size.y >= 620.0 else 56.0   # a low window (large text) keeps the row low
+	b.custom_minimum_size = Vector2(maxf(b.custom_minimum_size.x, 230.0), maxf(b.custom_minimum_size.y, h))
 	dress_play(b)
 
 static func dress_button(b: Button, look: String, color: Color) -> void:
@@ -1371,8 +1388,13 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	var hide := look == "tiles"  # the plate writes the word itself, a letter to a tile
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, Color(ink, 0.0) if hide else ink)
+	for c in b.get_children():
+		if c is Label:   # the small line under PLAY ("Normal", "Level 12")
+			c.add_theme_color_override("font_color", Color(ink, 0.9))
 	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.0 if hide else 0.85) if ink.get_luminance() > 0.5 else Color(1, 1, 1, 0.25))
 	b.add_theme_constant_override("outline_size", 0 if hide else (10 if bare else 4))
+	if b.has_meta("go"):
+		b.clip_text = true   # a carousel screen gives it its width: long words shrink, they never push it wider
 	_fit_dressed(b, left + right)
 	var fit := _fit_dressed.bind(b, left + right)
 	if not b.has_meta("fitted"):
@@ -1381,7 +1403,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 
 ## The words of a dressed button never run off its shape: smaller letters when they would.
 static func _fit_dressed(b: Button, margins: float) -> void:
-	if b.size.x < 60.0 or b.clip_text or b.autowrap_mode != TextServer.AUTOWRAP_OFF:
+	if b.size.x < 60.0 or (b.clip_text and not b.has_meta("go")) or b.autowrap_mode != TextServer.AUTOWRAP_OFF:
 		return
 	var font := b.get_theme_font("font")
 	var fs := b.get_theme_font_size("font_size")
@@ -1403,6 +1425,7 @@ static func _fit_dressed(b: Button, margins: float) -> void:
 
 ## Draws the shape behind a dressed PLAY button (a handful of polygons, redrawn only on state change).
 class _PlayPlate extends Control:
+	var dark := false   # neon in a retro-filter game: a near-black fill
 	var look := "ticket"
 	var colors: Array = []   # "tiles": a colour per letter (cfg "play_colors"), else all the same
 	var color := Color("ff8a2a")
@@ -1588,7 +1611,7 @@ class _PlayPlate extends Control:
 				draw_circle(Vector2(w - h * 0.3, h * 0.62), h * 0.05, Color(1, 1, 1, 0.5))
 			"neon":  # a glass tube, no fill
 				var box := Rect2(8, 8, w - 16, h - 16)
-				_round(box, Color(0, 0, 0, 0.45), h * 0.3)
+				_round(box, Color(c.darkened(0.88 if dark else 0.68), 0.9), h * 0.3)
 				for g in [[18.0, 0.10], [11.0, 0.2], [6.0, 0.55]]:
 					_frame(box, Color(c, g[1]), g[0], h * 0.3)
 				_frame(box.grow(-2), color.lerp(Color.WHITE, 0.7), 2.0, h * 0.28)
@@ -1783,7 +1806,10 @@ class _PlayPlate extends Control:
 					draw_rect(Rect2(o + Vector2(h * 0.25, h * 0.12), Vector2(w - h * 0.5, h * 0.72)), lay[1])
 				draw_line(Vector2(h * 0.6, h * 0.77), Vector2(w - h * 0.6, h * 0.77), Color(color, 0.5), 3.0)
 			"hud":  # targeting brackets, a scan line
-				draw_rect(Rect2(10, 8, w - 20, h - 16), Color(c, 0.16 if not down else 0.35))
+				# Solid enough to read over a busy picture (Ball Drop's phone Landing, 2026-12-31): deep colour, bright edge.
+				draw_rect(Rect2(10, 8, w - 20, h - 16), Color(c.darkened(0.62 if not down else 0.45), 0.93))
+				draw_rect(Rect2(10, 8, w - 20, (h - 16) * 0.5), Color(c, 0.16))
+				draw_rect(Rect2(10, 8, w - 20, h - 16), Color(c, 0.75), false, 2.0)
 				var k := h * 0.26
 				for q in [[Vector2(4, 4), 1, 1], [Vector2(w - 4, 4), -1, 1], [Vector2(4, h - 4), 1, -1], [Vector2(w - 4, h - 4), -1, -1]]:
 					var a: Vector2 = q[0]
@@ -3045,7 +3071,7 @@ func _opt_note(body: Control, text: String) -> void:
 
 ## One menu for every game (STANDARDS §7, 2026-12-31): folding sections, all closed when it opens, one open
 ## at a time, same order everywhere: Display, Text & buttons, Audio, Controls, Profile & social, then the
-## game's own (cfg "options": func(body)). A section with nothing in it is not shown. The values are the
+## game's own (cfg "options": func(body); its own touch controls go in Controls, cfg "options_controls": func(body)). A section with nothing in it is not shown. The values are the
 ## app-wide ones (the hub's Options shows the same); only Look and the last section belong to this game.
 var _opt_secs: Array = []          # [{key, head, box, build}]
 var _opt_open := ""
@@ -3071,12 +3097,15 @@ func _show_options(open_at: String = "") -> void:
 		_opt_section(body, "text", tr("Text & buttons"), _opt_text)
 	if st != null and st.has_method("set_sound"):
 		_opt_section(body, "audio", tr("Audio"), _opt_audio)
-	if _game_pad() != null and "prefs" in _game_pad():
+	if (_game_pad() != null and "prefs" in _game_pad()) or cfg.has("options_controls"):
 		_opt_section(body, "controls", tr("Controls"), _opt_controls)
 	if st != null and st.has_method("set_invites") and "INVITE_MODES" in st:
 		_opt_section(body, "social", tr("Profile & social"), _opt_social)
 	if cfg.has("options"):
-		var own := _opt_section(body, "game", tr(str(cfg.get("title", consts.get("TITLE", "")))), Callable())
+		var called := str(cfg.get("options_title", cfg.get("title", consts.get("TITLE", "")))).strip_edges()
+		if called == "":   # the name is painted in the Landing's picture (cfg "title": " ")
+			called = _game_id().capitalize()
+		var own := _opt_section(body, "game", tr(called), Callable())
 		_opt_building = true
 		cfg.options.call(own.box)
 		_opt_building = false
@@ -3345,6 +3374,8 @@ func _opt_song(box: Control) -> void:
 	box.add_child(opt_switch(tr("Show song names"), _song_names(), _on_song_names))
 
 func _opt_controls(box: Control) -> void:
+	if cfg.has("options_controls"):   # func(body): a game's own touch controls (opacity of its buttons...)
+		cfg.options_controls.call(box)
 	var pad := _game_pad()
 	if pad == null:
 		return

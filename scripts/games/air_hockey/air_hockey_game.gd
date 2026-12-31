@@ -194,6 +194,7 @@ func _build_ui() -> void:
 		# so the game takes the skin itself through _set_skin (owner 2026-12-12).
 		"help": HELP,
 		"info": info,
+		"play_look": "neon", "play_color": Color("ff3da8"),  # STANDARDS §9.8a
 		"accent": P_COLORS[0],
 		"solo_heading": "vs Computer",
 		"subtitle": "Drag your mallet, smash the puck, first to 7.",

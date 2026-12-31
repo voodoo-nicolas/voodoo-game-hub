@@ -514,6 +514,7 @@ func _build_home() -> void:
 		"retro": true,
 		"help": preload("res://scripts/games/bird_hop/bird_hop_help.gd"),
 		"info": info,
+		"play_look": "neon", "play_color": Color("35c8ff"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		# "art": "res://games/bird_hop/landing_bg.jpg",   (before the owner's neon picture, 2026-12-02)
 		"art": "res://games/bird_hop/landing_owner.jpg",

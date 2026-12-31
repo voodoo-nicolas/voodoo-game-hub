@@ -1,0 +1,123 @@
+setting,section,type,from,games
+Classic,Display,choice_row,shared,every game that has it
+Reduce motion,Display,opt_switch,shared,every game that has it
+Keep screen on,Display,opt_switch,shared,every game that has it
+Fullscreen,Display,opt_switch,shared,every game that has it
+🔄 Rotate Screen,Display,opt_button,shared,every game that has it
+Sound,Audio,opt_switch,shared,every game that has it
+Volume,Audio,opt_slider,shared,every game that has it
+Vibration,Audio,opt_switch,shared,every game that has it
+More,Audio,choice_row,shared,every game that has it
+Show song names,Audio,opt_switch,shared,every game that has it
+Show joystick,Controls,opt_switch,shared,every game that has it
+Show buttons,Controls,opt_switch,shared,every game that has it
+"Opacity (0 = invisible, still works)",Controls,opt_slider,shared,every game that has it
+Size,Controls,opt_slider,shared,every game that has it
+Dead zone,Controls,opt_slider,shared,every game that has it
+Reset controls,Controls,opt_button,shared,every game that has it
+) if iq_mode else T.t(,the game's own,section,game,voodoo_iq
+3D space,the game's own,choice_row,game,runner2 the_runner
+Accelerate by itself,the game's own,section,game,road_rage throttle wave_kings
+Account,the game's own,section,game,ink_ninja
+Aim speed,the game's own,section,game,sniper_shot
+Arrow colors,the game's own,section,game,arrows
+Arrow feathers,the game's own,section,game,archery
+Auto,the game's own,choice_row,game,red_mist sniper_hold techwars turned2
+Background,the game's own,section,game,color_clash digit_recall memory_grid number_series quick_math trivia
+Balance help in the air,the game's own,section,game,throttle wave_kings
+Ball,the game's own,section,game,mini_golf mini_golf_3d
+Betting,the game's own,section,game,video_poker
+Board colours,the game's own,section,game,digit_danger
+Bubble colours,the game's own,section,game,bubble_pop
+Bullet cam,the game's own,section,game,red_mist
+Bullet film,the game's own,section,game,sniper_shot
+Burst colour,the game's own,section,game,city_defense
+Camera,the game's own,section,game,wolf_pack
+Color names,the game's own,section,game,color_sort
+Color-blind shapes,the game's own,section,game,bolt_towers color_sort
+Colors,the game's own,section,game,color_sort
+Colour-blind shapes,the game's own,section,game,block_escape
+Controls,the game's own,section,game,death maze_muncher red_mist sky_archers tilt_maze wolf_pack
+Cue,the game's own,choice_row,game,pool
+Disc colours,the game's own,section,game,connect4
+Display,the game's own,section,game,wolf_pack
+FIRE button,the game's own,choice_row,game,runner2 the_runner
+First person,the game's own,choice_row,game,air_hockey
+Flat,the game's own,choice_row,game,hesperia
+Game,the game's own,section,game,video_poker
+Gem colours,the game's own,section,game,gem_match
+Ghost in Practice,the game's own,section,game,throttle wave_kings
+Ghosts in Time Trial,the game's own,section,game,road_rage
+Graphics,the game's own,section,game,red_mist
+Guns,the game's own,section,game,runner2 the_runner
+Hide,the game's own,choice_row,game,turned2
+Hit effect,the game's own,section,game,red_mist
+Hold button and zoom,the game's own,section,game,red_mist
+Hopper,the game's own,section,game,sky_hop
+Ink,the game's own,choice_row,game,arrows
+Launcher,the game's own,section,game,bug_chain
+Left and right,the game's own,section,game,tilt_maze
+Look speed,the game's own,section,game,sniper_hold techwars
+"Look up / down (drag, stick, keys)",the game's own,section,game,red_mist
+Looking around,the game's own,section,game,turned2
+Mole,the game's own,section,game,whack_a_mole
+Mouse aim,the game's own,section,game,sniper_shot
+Muncher,the game's own,section,game,maze_muncher
+Never,the game's own,choice_row,game,techwars
+No names,the game's own,choice_row,game,color_sort
+Normal,the game's own,choice_row,game,red_mist sudoku tilt_maze
+Now playing: %s,the game's own,section,game,techwars
+Numbers,the game's own,section,game,sudoku
+Nut finish,the game's own,section,game,bolt_towers
+Off,the game's own,choice_row,game,block_escape bolt_towers
+On,the game's own,choice_row,game,chess color_sort rectangles red_mist road_rage sniper_hold sniper_shot techwars throttle wave_kings
+On-screen controls,the game's own,section,game,turned turned2
+Outfit,the game's own,section,game,barrel_climb
+Outside the ship,the game's own,choice_row,game,runner2 the_runner
+Over the shoulder,the game's own,choice_row,game,turned2
+Pad,the game's own,section,game,reaction_test
+Pad colours,the game's own,section,game,simon
+Picture,the game's own,section,game,sniper_hold techwars turned2
+Portrait (swipe),the game's own,choice_row,game,maze_muncher
+Race speed,the game's own,section,game,throttle wave_kings
+Red mist,the game's own,choice_row,game,red_mist
+Reloaded controls,the game's own,section,game,tower_drop
+Reticle dot,the game's own,section,game,red_mist
+Right arm fires by itself,the game's own,section,game,techwars
+Right hand,the game's own,choice_row,game,red_mist
+See-through film,the game's own,section,game,sniper_hold
+Shape helper,the game's own,section,game,rectangles
+Show,the game's own,section,game,chess turned
+Single player difficulty,the game's own,section,game,ancient_assassins
+Slab colours,the game's own,section,game,stack_tower
+Slow,the game's own,choice_row,game,sniper_hold sniper_shot techwars turned2
+Space,the game's own,section,game,runner2 the_runner
+Spaceship,the game's own,section,game,rock_blaster
+Speed class,the game's own,section,game,road_rage
+Standard,the game's own,choice_row,game,color_sort
+Story,the game's own,section,game,runner2
+Table,the game's own,section,game,video_poker
+Tile colours,the game's own,section,game,g2048
+Tilt sensitivity,the game's own,section,game,tilt_maze
+Tilt the phone,the game's own,choice_row,game,tilt_maze
+Torchlight,the game's own,section,game,crypt_crawler
+Turn the pillar,the game's own,choice_row,game,tower_drop
+Turning,the game's own,section,game,wolf_pack
+Up and down,the game's own,section,game,tilt_maze
+Up is up,the game's own,choice_row,game,turned2
+View,the game's own,section,game,hesperia runner2 the_runner turned2
+View distance,the game's own,section,game,wolf_pack
+Your amazon,the game's own,section,game,ancient_assassins
+Your cannon,the game's own,section,game,cannon_duel
+Your mallet,the game's own,section,game,air_hockey
+Your name,the game's own,section,game,road_rage throttle wave_kings
+Zoom,the game's own,section,game,wolf_pack
+level,the game's own,choice_row,game,video_poker
+opps,the game's own,choice_row,game,video_poker
+sens,the game's own,choice_row,game,tilt_maze
+speed,the game's own,choice_row,game,road_rage
+tspeed,the game's own,choice_row,game,video_poker
+tstack,the game's own,choice_row,game,video_poker
+🎥 View,the game's own,section,game,air_hockey pool
+🏹 Bow,the game's own,section,game,archery
+🙂 Easy,the game's own,choice_row,game,ancient_assassins

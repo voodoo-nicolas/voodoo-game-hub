@@ -1,12 +1,11 @@
 {
- "hash": "188bcf2d0ca2d5a6",
- "date": "2026-12-30",
+ "hash": "b8acede063d5ce0c",
+ "date": "2026-12-31",
  "screens": [
   {
    "id": "landing",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "▶  Play / Starts slow, gets faster and faster (Button)",
     "🛒 Shop / Balls and ball effects (Button)",
     "☰  More (Button)"
    ],
@@ -14,9 +13,8 @@
   },
   {
    "id": "home",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "▶  Play / Starts slow, gets faster and faster (Button)",
     "🛒 Shop / Balls and ball effects (Button)",
     "☰  More (Button)"
    ],
@@ -50,25 +48,23 @@
    "id": "pause",
    "boxes": 1,
    "names": [
-    "@PanelContainer@569 (PanelContainer)"
+    "@PanelContainer@511 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@71 (PanelContainer)",
-    "▶  Continue from 500 m (Button)",
-    "@PanelContainer@580 (PanelContainer)"
+    "@PanelContainer@522 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "▶  Play / Starts slow, gets faster and faster (Button)",
     "🛒 Shop / Balls and ball effects (Button)",
     "☰  More (Button)"
    ],
@@ -76,9 +72,8 @@
   },
   {
    "id": "home",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "▶  Play / Starts slow, gets faster and faster (Button)",
     "🛒 Shop / Balls and ball effects (Button)",
     "☰  More (Button)"
    ],
@@ -112,25 +107,23 @@
    "id": "pause",
    "boxes": 1,
    "names": [
-    "@PanelContainer@591 (PanelContainer)"
+    "@PanelContainer@510 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@71 (PanelContainer)",
-    "▶  Continue from 500 m (Button)",
-    "@PanelContainer@603 (PanelContainer)"
+    "@PanelContainer@518 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "▶  Play / Starts slow, gets faster and faster (Button)",
     "🛒 Shop / Balls and ball effects (Button)",
     "☰  More (Button)"
    ],
@@ -138,9 +131,8 @@
   },
   {
    "id": "home",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "▶  Play / Starts slow, gets faster and faster (Button)",
     "🛒 Shop / Balls and ball effects (Button)",
     "☰  More (Button)"
    ],
@@ -174,17 +166,16 @@
    "id": "pause",
    "boxes": 1,
    "names": [
-    "@PanelContainer@580 (PanelContainer)"
+    "@PanelContainer@515 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@71 (PanelContainer)",
-    "▶  Continue from 500 m (Button)",
-    "@PanelContainer@601 (PanelContainer)"
+    "@PanelContainer@527 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

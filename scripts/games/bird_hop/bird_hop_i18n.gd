@@ -71,6 +71,7 @@ const STRINGS := {
 		"Never": "Nunca",
 		"New Game": "Nueva partida",
 		"Next Level": "Siguiente nivel",
+		"Next contract": "Siguiente contrato",
 		"Next help in %d h %d min.": "La próxima ayuda en %d h %d min.",
 		"Next level": "Siguiente nivel",
 		"No friends on this board yet.": "Aún no hay amigos en esta tabla.",
