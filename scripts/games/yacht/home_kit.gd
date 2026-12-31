@@ -1301,7 +1301,7 @@ func dress_play(b: Button) -> void:
 
 ## The result card's main action (Play Again, Next Level...) wears it too, in every game with a look of its
 ## own: the one button of the card that has a box (§19f), found by its words. cfg "result_own": true = leave them.
-const RESULT_WORDS := ["Play Again", "Play again", "Next Level", "Next level", "Try Again", "Try again", "New Game", "Retry", "Rematch"]
+const RESULT_WORDS := ["Play Again", "Play again", "Next Level", "Next level", "Try Again", "Try again", "New Game", "Retry", "Rematch", "Next contract"]
 
 func _on_game_node(n: Node) -> void:
 	if n is Button:
@@ -1315,16 +1315,20 @@ func _dress_results(n: Node) -> void:
 			_dress_results(c)
 
 func _dress_result(b: Variant) -> void:
-	if not is_instance_valid(b) or not b.is_inside_tree() or b.has_node("PlayPlate") or is_ancestor_of(b):
+	if not is_instance_valid(b) or not b.is_inside_tree() or b.has_node("PlayPlate"):
 		return
 	if not (cfg.has("play_look") or cfg.has("play_dress")) or bool(cfg.get("result_own", false)) or not get_parent().is_ancestor_of(b):
 		return
 	if b.flat or b.toggle_mode or b.get_theme_stylebox("normal") is StyleBoxEmpty:
 		return
 	var t: String = b.text.lstrip("▶↺🔁⏭ ")
-	if not RESULT_WORDS.any(func(w): return t.begins_with(tr(w))):
+	var start := t.strip_edges().to_upper() == tr("Start").to_upper()   # a setup screen of the game's own
+	if is_ancestor_of(b) and not start:   # the kit dresses its own; a game's overlay (_overlay) may hold a Start
 		return
-	b.custom_minimum_size = Vector2(maxf(b.custom_minimum_size.x, 230.0), maxf(b.custom_minimum_size.y, 84.0))
+	if not b.has_meta("go") and not start and not RESULT_WORDS.any(func(w): return t.to_upper().begins_with(tr(w).to_upper())):
+		return
+	var h := 84.0 if get_viewport_rect().size.y >= 620.0 else 56.0   # a low window (large text) keeps the row low
+	b.custom_minimum_size = Vector2(maxf(b.custom_minimum_size.x, 230.0), maxf(b.custom_minimum_size.y, h))
 	dress_play(b)
 
 static func dress_button(b: Button, look: String, color: Color) -> void:
@@ -1371,6 +1375,9 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	var hide := look == "tiles"  # the plate writes the word itself, a letter to a tile
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, Color(ink, 0.0) if hide else ink)
+	for c in b.get_children():
+		if c is Label:   # the small line under PLAY ("Normal", "Level 12")
+			c.add_theme_color_override("font_color", Color(ink, 0.9))
 	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.0 if hide else 0.85) if ink.get_luminance() > 0.5 else Color(1, 1, 1, 0.25))
 	b.add_theme_constant_override("outline_size", 0 if hide else (10 if bare else 4))
 	_fit_dressed(b, left + right)
@@ -1588,7 +1595,7 @@ class _PlayPlate extends Control:
 				draw_circle(Vector2(w - h * 0.3, h * 0.62), h * 0.05, Color(1, 1, 1, 0.5))
 			"neon":  # a glass tube, no fill
 				var box := Rect2(8, 8, w - 16, h - 16)
-				_round(box, Color(0, 0, 0, 0.45), h * 0.3)
+				_round(box, Color(0, 0, 0, 0.62), h * 0.3)
 				for g in [[18.0, 0.10], [11.0, 0.2], [6.0, 0.55]]:
 					_frame(box, Color(c, g[1]), g[0], h * 0.3)
 				_frame(box.grow(-2), color.lerp(Color.WHITE, 0.7), 2.0, h * 0.28)

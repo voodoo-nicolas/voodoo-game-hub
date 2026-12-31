@@ -73,6 +73,25 @@ MUSIC_STYLES = ("", "off", "calm", "lively", "techno")
 MUSIC_LICENCES = ("own", "cc0", "cc-by", "cc-by-3", "royalty-free", "bought", "ai")
 TEMPLATES = ROOT / "tools/templates"
 PACKS_OUT = ROOT / "builds/packs"
+
+
+# A virus scan or a running Godot can hold a file for a moment: every write tries again for a few seconds (2026-12-31).
+_write_text_once = Path.write_text
+
+
+def _write_text_patiently(self, *args, **kwargs):
+    for _ in range(10):
+        try:
+            return _write_text_once(self, *args, **kwargs)
+        except (PermissionError, OSError) as e:
+            if e.errno not in (13, 22):
+                raise
+            time.sleep(0.5)
+    return _write_text_once(self, *args, **kwargs)
+
+
+Path.write_text = _write_text_patiently
+
 KNOWN_GODOT = Path(os.path.expandvars(
     r"%LOCALAPPDATA%\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe"
     r"\Godot_v4.7.2-stable_win64_console.exe"))
@@ -905,14 +924,7 @@ def sync_home_kits(ids: list[str]) -> None:
     for kit_file in KITS:
         text = kit_file.read_text(encoding="utf-8")
         for kit in stale_home_kits(ids, kit_file):
-            for attempt in range(8):   # a virus scan or a running Godot can hold the file for a moment (2026-12-31)
-                try:
-                    kit.write_text(text, encoding="utf-8", newline="\n")
-                    break
-                except OSError:
-                    if attempt == 7:
-                        raise
-                    time.sleep(0.5)
+            kit.write_text(text, encoding="utf-8", newline="\n")
             print(f"  {kit.relative_to(ROOT)} updated from the template")
 
 

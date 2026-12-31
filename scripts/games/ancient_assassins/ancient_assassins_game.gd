@@ -432,6 +432,7 @@ func _build_ui() -> void:
 		"menu_color": GOLD,
 		"help": HELP,
 		"info": info,
+		"play_look": "plank", "play_color": Color("c0692e"),  # STANDARDS §9.8a
 		"accent": GOLD,
 		"solo_heading": "Single player",
 		"subtitle": "Hold, aim, release. Mind the drop.",

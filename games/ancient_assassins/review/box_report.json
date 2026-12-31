@@ -1,6 +1,6 @@
 {
- "hash": "7f166ce09faf750a",
- "date": "2026-12-30",
+ "hash": "bfc1f21199105be4",
+ "date": "2026-12-31",
  "screens": [
   {
    "id": "landing",
@@ -32,7 +32,7 @@
    "id": "shop",
    "boxes": 1,
    "names": [
-    "@Panel@661 (Panel)"
+    "@Panel@586 (Panel)"
    ],
    "run": "phone 405x720"
   },
@@ -40,8 +40,8 @@
    "id": "buy",
    "boxes": 3,
    "names": [
-    "@Panel@661 (Panel)",
-    "@PanelContainer@1788 (PanelContainer)",
+    "@Panel@586 (Panel)",
+    "@PanelContainer@1713 (PanelContainer)",
     "Buy (Button)"
    ],
    "run": "phone 405x720"
@@ -60,10 +60,9 @@
   },
   {
    "id": "result",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "Next contract (Button)",
-    "@PanelContainer@2069 (PanelContainer)"
+    "@PanelContainer@1853 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -97,7 +96,7 @@
    "id": "shop",
    "boxes": 1,
    "names": [
-    "@Panel@662 (Panel)"
+    "@Panel@589 (Panel)"
    ],
    "run": "landscape 1280x720"
   },
@@ -105,8 +104,8 @@
    "id": "buy",
    "boxes": 3,
    "names": [
-    "@Panel@662 (Panel)",
-    "@PanelContainer@1789 (PanelContainer)",
+    "@Panel@589 (Panel)",
+    "@PanelContainer@1716 (PanelContainer)",
     "Buy (Button)"
    ],
    "run": "landscape 1280x720"
@@ -125,10 +124,9 @@
   },
   {
    "id": "result",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "Next contract (Button)",
-    "@PanelContainer@1921 (PanelContainer)"
+    "@PanelContainer@2003 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -162,7 +160,7 @@
    "id": "shop",
    "boxes": 1,
    "names": [
-    "@Panel@661 (Panel)"
+    "@Panel@589 (Panel)"
    ],
    "run": "PC 1540x720"
   },
@@ -170,8 +168,8 @@
    "id": "buy",
    "boxes": 3,
    "names": [
-    "@Panel@661 (Panel)",
-    "@PanelContainer@1788 (PanelContainer)",
+    "@Panel@589 (Panel)",
+    "@PanelContainer@1716 (PanelContainer)",
     "Buy (Button)"
    ],
    "run": "PC 1540x720"
@@ -190,10 +188,9 @@
   },
   {
    "id": "result",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "Next contract (Button)",
-    "@PanelContainer@1920 (PanelContainer)"
+    "@PanelContainer@1862 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }
