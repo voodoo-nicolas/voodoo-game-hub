@@ -1,0 +1,7 @@
+id,title,code,where
+chess,Chess,_show_promotion_dialog(),scripts/games/chess/chess_game.gd:956
+chess,Chess,func _show_promotion_dialog() -> void:,scripts/games/chess/chess_game.gd:973
+chess,Chess,"var is_promo: bool = engine.is_promotion_move(from, to)",scripts/games/chess/chess_game.gd:3107
+chess,Chess,"var mine := ChessEngine.uci(from, to, promo if is_promo else 0)",scripts/games/chess/chess_game.gd:3108
+chess,Chess,var right: bool = mine == expected or (from == want.from and to == want.to and not is_promo),scripts/games/chess/chess_game.gd:3109
+chess,Chess,"_pz_play(from, to, promo if is_promo else ChessEngine.QUEEN)",scripts/games/chess/chess_game.gd:3119

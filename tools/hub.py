@@ -2297,6 +2297,12 @@ def box_hash(gid: str) -> str:
     return h.hexdigest()[:16]
 
 
+def cmd_options_scan(args) -> None:
+    sys.path.insert(0, str(ROOT / "tools"))
+    import options_scan
+    options_scan.main(set(args.ids))
+
+
 def cmd_boxes(args) -> None:
     """Counts the boxes (STANDARDS §19f, max 3) on a game's screens at a phone, a sideways phone and
     a PC window, and saves games/<id>/review/box_report.json for `check`. The Landing is always
@@ -3901,6 +3907,9 @@ def main() -> int:
     p.add_argument("ids", nargs="+")
     p.add_argument("--show", action="store_true", help="open the windows on this desktop (default: a hidden one)")
     p.set_defaults(fn=cmd_boxes)
+    p = sub.add_parser("options-scan", help="lists of every game's options, main buttons, suggestions, RELOADED (docs/audit/ux_jan2027)")
+    p.add_argument("ids", nargs="*")
+    p.set_defaults(fn=cmd_options_scan)
     sub.add_parser("sync").set_defaults(fn=cmd_sync)
     p = sub.add_parser("contact-sheet", help="render every menu screen of a game for review (menu-redesign skill)")
     p.add_argument("id")
