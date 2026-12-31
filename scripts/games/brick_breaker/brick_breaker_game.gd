@@ -858,6 +858,7 @@ func _build_home() -> void:
 		"retro": true,
 		"help": preload("res://scripts/games/brick_breaker/brick_breaker_help.gd"),
 		"info": info,
+		"play_look": "brick", "play_color": Color("ff6a2a"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Slide the paddle, tap to launch. Smash every brick!",
 		"logo": _draw_home_logo,
