@@ -931,6 +931,7 @@ func _build_home() -> void:
 		"retro": true,
 		"help": preload("res://scripts/games/block_drop/block_drop_help.gd"),
 		"info": info,
+		"play_look": "tiles", "play_color": Color("35c8ff"), "play_colors": [Color("35c8ff"), Color("ffcf3a"), Color("ff4fa0"), Color("8f6bff")],  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"art": "res://games/block_drop/landing_bg.jpg",
 		"subtitle": "Fill whole rows to clear them. Tap to rotate, drag to move, flick down to drop.",
