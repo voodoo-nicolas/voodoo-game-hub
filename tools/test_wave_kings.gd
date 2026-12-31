@@ -399,7 +399,7 @@ func _online() -> void:
 		if a.done and c.done:
 			break
 	_check(a.done and c.done, "online: the race did not end on both phones")
-	c.net_final(JSON.parse_string(JSON.stringify(a.results())))
+	c.net_hear(JSON.parse_string(JSON.stringify(a.net_word(1))))
 	_check(a.results() == c.results(), "online: results differ %s %s" % [str(a.results()), str(c.results())])
 	print("  online: a boat is at most %.1f m away on the other phone" % worst)
 	_check(worst < 18.0, "online: %.1f m apart" % worst)

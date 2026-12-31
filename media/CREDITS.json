@@ -7553,6 +7553,24 @@
    "processed_by": "scaled to 1920x1080 WebP (Claude Code)"
   },
   {
+   "file": "games/chess/pieces.png",
+   "what": "Chess pieces as light layers (body, light, shine, outline, glow, shadow), tinted per piece set",
+   "source": "Made in code: tools/chess_pieces_bake.py",
+   "author": "Viral (Claude Code)",
+   "licence": "own work",
+   "url": "",
+   "date": "2026-12-31"
+  },
+  {
+   "file": "games/chess/grain.png",
+   "what": "Wood grain and marble veins of the chess boards (alpha only)",
+   "source": "Made in code: tools/chess_pieces_bake.py",
+   "author": "Viral (Claude Code)",
+   "licence": "own work",
+   "url": "",
+   "date": "2026-12-31"
+  },
+  {
    "file": "games/chess/puzzles.json",
    "what": "Chess 🧩 Puzzles: 3,060 puzzles (FEN, moves, rating, themes) chosen by tools/chess_puzzles.py",
    "source": "Lichess puzzle database, file of 2026-11-01, downloaded 2026-11-25",
@@ -14478,6 +14496,50 @@
    "file": "games/mini_racers/sfx/",
    "what": "Mini Racers sounds: engines, tyres, gravel, wind, fizz, cat, dog, spider, springs, splats, bubbles, wind-up toy, cheer (all computed, no recordings)",
    "source": "made by code: tools/mini_racers_sounds.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-31",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/chess_3d/models/",
+   "what": "Chess 3D figures: pawn and rider (Knight), bishop (Mage), queen (Rogue, gown and crown added), king (Ranger, crown added, white hair) with swords, shields and staff, merged into one mesh each and recoloured per army",
+   "source": "KayKit Adventurers 2.0 FREE (owner's copy D:/dev/3d/kaykit/adventurers)",
+   "author": "Kay Lousberg (www.kaylousberg.com)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/kaykit_adventurers_CC0.txt",
+   "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+   "date": "2026-12-31",
+   "processed_by": "tools/chess_3d_bake.gd"
+  },
+  {
+   "file": "games/chess_3d/models/people.res",
+   "what": "Chess 3D: walking, fighting, casting, falling and cheering animations of the figures",
+   "source": "KayKit Character Animations 1.1, Rig_Medium (owner's copy D:/dev/3d/kaykit/character-animations)",
+   "author": "Kay Lousberg (www.kaylousberg.com)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/kaykit_character_animations_CC0.txt",
+   "url": "https://kaylousberg.itch.io/kaykit-character-animations",
+   "date": "2026-12-31",
+   "processed_by": "tools/chess_3d_bake.gd"
+  },
+  {
+   "file": "games/chess_3d/models/horse.scn",
+   "what": "Chess 3D: the knights' horse (horse_anims.res = its animations)",
+   "source": "Ultimate Animated Animals (owner's copy D:/dev/3d/quaternius/ultimateanimatedanimals)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+   "date": "2026-12-31",
+   "processed_by": "tools/chess_3d_bake.gd: colours recoloured per army"
+  },
+  {
+   "file": "games/chess_3d/models/rook.scn",
+   "what": "Chess 3D: the walking stone tower",
+   "source": "made by code: tools/chess_3d_bake.gd",
    "author": "Viral (self-made)",
    "licence": "own work",
    "proof": "media/licenses/OWNER_GAME_ART.md",
