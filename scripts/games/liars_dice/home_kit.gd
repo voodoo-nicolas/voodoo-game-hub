@@ -1275,7 +1275,7 @@ func _dress_stack() -> void:
 const PLAY_LOOKS := ["ticket", "arrow", "ribbon", "slash", "keycap", "plaque", "brush", "chevrons", "medal",
 	"chip", "card", "plank", "stone", "pencil", "tiles", "bubble", "neon", "bulbs", "scroll", "hazard", "pixel",
 	"candy", "die", "gem", "wave", "flag", "target", "chalk", "patch", "rope", "paper", "bolt", "planet", "leaf",
-	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton"]
+	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton", "piece"]
 ## Only these nine are ever picked by themselves; the others are chosen for a game (cfg "play_look").
 const PLAY_AUTO := 9
 const PLAY_COLOURS := [Color("ff8a2a"), Color("ff4d5e"), Color("ec4fa8"), Color("9b4dff"), Color("2aa8ff"), Color("17c3c9"), Color("ffc533")]
@@ -1359,7 +1359,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	plate.queue_redraw()
 	var h := maxf(b.size.y, b.custom_minimum_size.y)
 	var left: float = {"medal": h + 8.0, "slash": 44.0, "ticket": 34.0, "ribbon": 40.0, "chevrons": 52.0,
-		"chip": h + 10.0, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
+		"chip": h + 10.0, "piece": h + 10.0, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
 		"bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0, "domino": h * 0.72, "book": 46.0, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4,
 		"paper": 50.0, "hud": 34.0, "carton": 58.0}.get(look, 24.0)
 	var right: float = {"arrow": h * 0.4 + 10.0, "ticket": 64.0, "ribbon": 40.0, "chevrons": 52.0, "slash": 30.0,
@@ -1372,7 +1372,9 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 		sb.content_margin_top = {"crown": h * 0.2, "film": h * 0.14, "kerb": h * 0.1}.get(look, 4.0)
 		sb.content_margin_bottom = {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0}.get(look, 4.0)
 		b.add_theme_stylebox_override(st, sb)
-	var bare := look in ["chevrons", "medal", "chip", "die", "planet", "target", "neon", "hud", "chalk"]  # text on the background itself
+	if look in ["medal", "chip"] and b.text.begins_with("▶"):   # they carry a triangle of their own
+		b.text = b.text.trim_prefix("▶").strip_edges()
+	var bare := look in ["chevrons", "medal", "chip", "piece", "die", "planet", "target", "neon", "hud", "chalk"]  # text on the background itself
 	var ink := Color.WHITE if bare or color.get_luminance() < 0.55 else Color("14121c")
 	match look:
 		"card", "domino", "bone":  # ivory things
@@ -1563,6 +1565,17 @@ class _PlayPlate extends Control:
 				draw_circle(mid, r * 0.66, Color("fff8e8"))
 				draw_circle(mid, r * 0.6, c)
 				_tri(mid, r * 0.42, Color("fff8e8"))
+			"piece":  # a turned draughts piece, crowned, the word on a dark strip of board
+				var r := h * 0.48
+				var mid := Vector2(r + 2, h * 0.5 - 2.0) + sink * 0.5
+				_round(Rect2(r, h * 0.14, w - r, h * 0.72), Color(0, 0, 0, 0.55), h * 0.2)
+				draw_circle(mid + Vector2(0, h * 0.09), r * 0.96, shade)
+				draw_circle(mid, r * 0.96, c)
+				draw_circle(mid, r * 0.80, c.darkened(0.28))
+				draw_circle(mid, r * 0.74, c.lightened(0.06))
+				draw_arc(mid, r * 0.88, PI * 1.05, PI * 1.75, 20, Color(1, 1, 1, 0.45), 3.0, true)
+				draw_colored_polygon(_pts([Vector2(-0.42, 0.30), Vector2(-0.46, -0.22), Vector2(-0.20, 0.02), Vector2(0.0, -0.38),
+					Vector2(0.20, 0.02), Vector2(0.46, -0.22), Vector2(0.42, 0.30)].map(func(p): return p * r), mid), Color("ffd66b"))
 			"card":  # a playing card on its side, a pip in two corners
 				_round(Rect2(0, 6, w, h - 6), Color(0, 0, 0, 0.5), 16)
 				_round(Rect2(Vector2(0, 0) + sink, Vector2(w, h - 8)), Color("fffaf0"), 16)

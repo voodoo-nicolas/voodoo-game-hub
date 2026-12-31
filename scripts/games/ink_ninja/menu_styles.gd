@@ -1478,7 +1478,12 @@ class MenuLanding extends Control:
 		var w := maxf(r.size.x, minf(W * (0.4 if wide else 0.7), r.size.y * 4.4))
 		if absf(r.get_center().x - W * 0.5) < 20.0 or b.alignment == HORIZONTAL_ALIGNMENT_CENTER:
 			r.position.x = maxf(16.0, r.position.x - (w - r.size.x) * 0.5)
-		r.size.x = minf(w, W - 16.0 - r.position.x)
+		var stop := W - 16.0
+		for e in entries:   # a second column beside it (a low wide window): stay out of it
+			var o: Button = e.btn
+			if e.shown and o != b and o.position.x > r.position.x + 40.0 and o.position.y < r.end.y and o.position.y + o.size.y > r.position.y:
+				stop = minf(stop, o.position.x - 14.0)
+		r.size.x = minf(w, stop - r.position.x)
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.add_theme_font_size_override("font_size", int(r.size.y * 0.36))
 		_put(b, r)
