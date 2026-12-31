@@ -1832,15 +1832,19 @@ class _PlayPlate extends Control:
 			"brick":
 				_round(Rect2(0, 6, w, h - 6), Color(0, 0, 0, 0.5), 6)
 				var bh := (h - 6.0) / 4.0
-				draw_rect(Rect2(0, 0, w, h - 6), c.darkened(0.6))
-				var bw := maxf(48.0, w / 7.0)
+				draw_rect(Rect2(0, 0, w, h - 6), Color("0c0a12"))   # bricks knocked out in the middle: the word stands in the hole
+				var bw := maxf(34.0, w / 10.0)
+				var word_w := 0.0
+				for part in b.text.split("\n"):
+					word_w = maxf(word_w, b.get_theme_font("font").get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x)
 				for row in 4:
 					var x := -bw * 0.5 if row % 2 == 1 else 0.0
 					var i := 0
 					while x < w - 2.0:
 						var x0 := maxf(x, 0.0) + 2.0
 						var x1 := minf(x + bw, w) - 2.0
-						if x1 > x0:
+						var hole := (row == 1 or row == 2) and x1 > w * 0.5 - word_w * 0.5 - 8.0 and x0 < w * 0.5 + word_w * 0.5 + 8.0
+						if x1 > x0 and not hole:
 							draw_rect(Rect2(x0, row * bh + 2.0, x1 - x0, bh - 4.0), c.darkened(0.22 + 0.07 * ((i + row) % 3)))
 						x += bw
 						i += 1
