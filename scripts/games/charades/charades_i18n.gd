@@ -113,6 +113,7 @@ const STRINGS := {
 		"Sports": "Deportes",
 		"Start": "Empezar",
 		"Stats": "Estadísticas",
+		"Tent": "Carpa",
 		"Text & button size": "Tamaño del texto y botones",
 		"The most words guessed in one 60-second round.": "La mayor cantidad de palabras acertadas en una ronda de 60 segundos.",
 		"These controls are shared: they change every game that uses the shared controller.": "Estos controles son compartidos: cambian en todos los juegos que usan el mando compartido.",

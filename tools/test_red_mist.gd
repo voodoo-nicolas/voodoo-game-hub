@@ -27,6 +27,7 @@ func _init() -> void:
 	_kit()
 	_cover()
 	_fight()
+	_noise()
 	print("RED MIST TEST: %s (%d failures)" % ["OK" if fails == 0 else "FAILED", fails])
 	quit(1 if fails > 0 else 0)
 
@@ -113,7 +114,8 @@ func _contracts() -> void:
 				if tg.civ:
 					civ += 1
 				elif tg.state != "walk":
-					_ok(float(tg.d) >= float(cd.near) and float(tg.d) <= float(cd.far), "contract %d target in range (%d)" % [c + 1, int(tg.d)])
+					# a big garrison widens the band a little (2026-12-30)
+					_ok(float(tg.d) >= float(cd.near) * 0.75 - 4.0 and float(tg.d) <= float(cd.far) * 1.45 + 4.0, "contract %d target in range (%d)" % [c + 1, int(tg.d)])
 			_ok(prim == (0 if cd.goal == "convoy" else 1), "contract %d: %d officer(s) for goal %s" % [c + 1, prim, cd.goal])
 			_ok(civ == int(cd.civ), "contract %d civilians %d of %d" % [c + 1, civ, int(cd.civ)])
 			_ok(e.trucks_total() == int(cd.trucks), "contract %d trucks" % (c + 1))
@@ -160,8 +162,9 @@ func _shooting() -> void:
 	var r: Dictionary = e.fire(e.target_pos(tg) + Vector2(0, -1.25 * E.upm(far)), far)
 	if far > 500.0:
 		_ok(r.get("kind", "") != "target" or int(r.id) != int(tg.id), "Hard: no hold-over at %d m misses" % int(far))
-	# A miss next to someone sends them into cover.
+	# A miss next to someone sends them into cover (with nothing loud going on).
 	e.reset("contract", 1, 0)
+	_hush(e)
 	var g: Dictionary = e.targets[0]
 	e.wind_base = 0.0
 	e.wind = 0.0
@@ -175,6 +178,12 @@ func _shooting() -> void:
 	for i in 120:
 		e.step(0.01)
 	_ok(not e.fire(beside, g.d).is_empty(), "fires again after the bolt")
+
+## No generator: at the start of a contract nothing else is sounding yet.
+func _hush(e) -> void:
+	for pr in e.props:
+		if pr.kind == "gen":
+			pr.alive = false
 
 func _officer(e) -> Dictionary:
 	for tg in e.targets:
@@ -235,7 +244,8 @@ func _civilian() -> void:
 	e.reset("contract", 1, 7)
 	var cv: Dictionary = {}
 	for tg in e.targets:
-		if tg.civ:
+		# one that nothing stands in front of just now
+		if tg.civ and e._cover_hit(e.target_pos(tg) + Vector2(0, -1.25 * E.upm(tg.d)), float(tg.d), float(tg.d)).is_empty():
 			cv = tg
 			break
 	_ok(not cv.is_empty(), "contract 8 has a civilian")
@@ -340,6 +350,7 @@ func _fight() -> void:
 		for pr in e.props.duplicate():
 			if pr.kind == "truck":
 				e.props.erase(pr)
+		_hush(e)
 		e.fire(Vector2(5, 5), 300.0)
 		var up := {}
 		var hurt := 0.0
@@ -405,6 +416,57 @@ func _fight() -> void:
 			b.step(1.0 / 30.0)
 		for tg in b.targets:
 			_ok(float(tg.x) > 0.0 and float(tg.x) < E.W, "contract %d: they fight on after loading" % (c + 1))
+
+## A shot under a loud noise starts nothing; in the quiet it starts the fight. And the new things can be hit.
+func _noise() -> void:
+	for c in [0, 5, 12, 17, 22, 27]:
+		var e := E.new()
+		e.reset("contract", 1, c)
+		_hush(e)
+		_ok(e.cover_now().is_empty(), "contract %d: quiet at the start" % (c + 1))
+		var kind: String = e.noises()[0]
+		e.t = 0.0
+		var wait: float = e.noise_state(kind)[1]
+		_ok(wait > 0.0 and wait < 30.0, "contract %d: the first noise comes soon (%.0f s)" % [c + 1, wait])
+		e.t = wait + 0.5
+		_ok(e.masked(), "contract %d: the %s covers" % [c + 1, kind])
+		var r: Dictionary = e.fire(Vector2(20.0, 20.0), 300.0)
+		_ok(r.get("quiet", false) and not e.combat and e.alarm == 0.0, "contract %d: a shot under it is not heard" % (c + 1))
+		var q := E.new()
+		q.reset("contract", 1, c)
+		_hush(q)
+		q.fire(Vector2(20.0, 20.0), 300.0)
+		_ok(q.combat, "contract %d: a shot in the quiet starts the fight" % (c + 1))
+		var kinds := {}
+		for pr in q.props:
+			kinds[pr.kind] = int(kinds.get(pr.kind, 0)) + 1
+		_ok(int(kinds.get("site", 0)) > 5, "contract %d: buildings can be tagged (%s)" % [c + 1, str(kinds)])
+		print("contract %d: %d guards, %d civilians, %s, noises %s" % [c + 1, q.count_targets(), q.targets.size() - q.count_targets(), str(kinds), str(q.noises())])
+
+	# every fuel can and siren post can really be shot from the hide (nothing solid in front)
+	var cans := 0
+	var sirens := 0
+	for c in E.CONTRACTS.size():
+		var e := E.new()
+		e.reset("contract", 0, c)
+		for pr in e.props.duplicate():
+			if not pr.kind in ["car", "siren"]:
+				continue
+			var up := 0.85 if pr.kind == "car" else 4.1
+			var aim := Vector2(float(pr.x), e.y_of(pr, float(pr.x)) - up * E.upm(float(pr.d)))
+			e.bolt_t = 0.0
+			e.reload_t = 0.0
+			e.mag = 5
+			e.ammo = -1
+			for tg in e.targets:
+				tg.state = "gone"
+			var r: Dictionary = e.fire(aim, float(pr.d))
+			_ok(r.get("kind", "") == pr.kind, "contract %d: the %s at %d m can be hit (%s %s)" % [c + 1, pr.kind, int(pr.d), r.get("kind", "?"), r.get("what", "")])
+			if pr.kind == "car":
+				cans += 1
+			else:
+				sirens += 1
+	print("shot at: %d fuel cans, %d sirens" % [cans, sirens])
 
 ## The searchlight: only at night, in plain view, it comes round to the hide, and shooting it out ends it.
 func _search() -> void:

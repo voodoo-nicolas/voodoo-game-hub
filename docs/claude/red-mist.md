@@ -50,6 +50,18 @@ out (`idle`, the only time he shoots), steps back (`cover`). No corner near, or 
 (Easy / Normal / Hard), the last 3.2 with a glint (`tg.glint`, event "glint"), then 85% to hit for 16 / 22 / 28. A near miss or
 cover spoils his aim. 100 points more. The test prints the harm per minute for each contract.
 
+## Cover noise, tags, camera (owner's list, 2026-12-30; on the branch, check `manifest.json` for what is live)
+- A shot under a loud noise starts no firefight and raises no alarm (`engine.cover_now()`): `NOISE` per place (`NOISES`: plane, train,
+  siren, church bell, ship horn, thunder in storms) plus the broken generator (5 s of every 19). Sounds are made in code
+  (`red_mist_noise.gd`); plane and train are drawn (`view._sync_noise`). Explosions always start the fight. A quiet kill is noticed
+  only by someone within about 6 m.
+- Garrison: `MORE_GUARDS` 7 / 9 / 11 on top of a contract's "n"; more than `CROWD` (5) shooters share their hit chance, so harm
+  per minute did not rise. The range band widens a little to fit them.
+- Everything can be tagged: props `site` (every building, no points), `car` (parked truck or jeep: red fuel can, blows up),
+  `siren`, the dish. Kills and bonuses are cards at the side with the distance (`feed`), not text over the target.
+- Camera: `LOOK_SIDE` / `LOOK_UP` / `LOOK_DOWN`; the view is no longer held inside the old flat picture.
+- Options has a Controls section (Touch / Mouse and keys / Controller, `CONTROLS`): change it with the controls.
+
 ## Skins
 Classic = natural light. Skull = black with neon wires; height lines on slopes, a grid on level ground.
 

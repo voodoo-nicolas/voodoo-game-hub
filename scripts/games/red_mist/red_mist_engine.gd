@@ -48,6 +48,8 @@ const HEAD_R := 0.13
 const BODY_W := 0.52
 const TRUCK_L := 6.5        # truck length, m
 const LEVELS := ["Easy", "Normal", "Hard"]
+const MORE_GUARDS := [7, 9, 11]     # on top of a contract's "n", per level
+const CROWD := 5.0                  # as many guards as this shoot at full aim; more of them share it out
 const SWAY_K := [0.7, 1.15, 1.5]   # owner 2026-11-29: harder (was 0.6, 1.0, 1.35)
 const LOCATIONS := ["alpine", "desert", "harbour", "canyon", "jungle", "city"]
 const LOC_NAMES := {"alpine": "Alpine Pass", "desert": "Dust Basin", "harbour": "Grey Harbour",
@@ -538,7 +540,7 @@ func reset(p_mode: String, p_level: int, p_contract: int = 0, p_seed: int = 0, p
 	tod = c.tod
 	wx = c.wx
 	goal = c.goal
-	limit = float(c.limit) * ([1.4, 1.0, 0.85][level] if c.limit > 0 else 0.0)
+	limit = float(c.limit) * ([1.4, 1.0, 0.85][level] * 1.6 if c.limit > 0 else 0.0)    # 1.6: there are more to take (2026-12-30)
 	alarm_k = float(c.alarm)
 	gust = float(c.gust)
 	var lay: Dictionary = LAYOUT[loc]
@@ -561,7 +563,9 @@ func reset(p_mode: String, p_level: int, p_contract: int = 0, p_seed: int = 0, p
 	# Owner 2026-11-29: more enemies (+1 Easy, +2 Normal, +3 Hard on top of the table) and one more patrol than the table says.
 	#   _place_targets(int(c.n) + [1, 2, 3][level], float(c.near), float(c.far), int(c.walk) + 1, int(c.civ), goal != "convoy")
 	# Owner 2026-11-30: denser again (+2 Easy, +3 Normal, +4 Hard) and two more patrols.
-	_place_targets(int(c.n) + [2, 3, 4][level], float(c.near), float(c.far), int(c.walk) + 2, int(c.civ), goal != "convoy")
+	#   _place_targets(int(c.n) + [2, 3, 4][level], float(c.near), float(c.far), int(c.walk) + 2, int(c.civ), goal != "convoy")
+	# Owner 2026-12-30: "4 enemies is not enough for 1 level": +7 Easy, +9 Normal, +11 Hard, three more patrols.
+	_place_targets(int(c.n) + MORE_GUARDS[level], float(c.near), float(c.far), int(c.walk) + 3, int(c.civ), goal != "convoy")
 	_pick_marksman()
 	for i in int(c.trucks):
 		_add_truck(i)
@@ -587,6 +591,23 @@ func _add_extras(lay: Dictionary) -> void:
 		props.append({"id": _new_id(), "kind": "drum", "x": float(p[0]) + r.randf_range(2.5, 4.0) * (1.0 if r.randf() < 0.5 else -1.0) * upm(d), "d": d, "h": 0.0, "alive": true, "gas": true})
 	var bx := r.randf_range(1500.0, 2200.0) if loc == "alpine" else r.randf_range(300.0, 2100.0)
 	props.append({"id": _new_id(), "kind": "bonus", "x": bx, "d": r.randf_range(1050.0, 1250.0), "h": 0.0, "alive": true})
+	_add_marks(lay, r)
+
+## What else can be tagged or shot (owner 2026-12-30): every building ("site", to tag), the parked vehicles (a can of fuel
+## strapped to the back: a shot in it blows them up) and, where a siren sounds, its post.
+func _add_marks(lay: Dictionary, r: RandomNumberGenerator) -> void:
+	for s in lay.structures:
+		var d := float(s.d)
+		if str(s.t) in ["truck", "jeep"]:
+			props.append({"id": _new_id(), "kind": "car", "t": str(s.t), "x": float(s.x) - float(s.w) * 0.3 * upm(d), "d": d - 1.6, "h": 0.0, "alive": true})
+		if not str(s.t) in ["pipes", "pylon", "billboard", "watertank"]:
+			props.append({"id": _new_id(), "kind": "site", "t": str(s.t), "x": float(s.x), "d": d, "h": 0.0, "alive": true,
+				"w": minf(float(s.get("w", 4.0)), 40.0), "tall": float(s.get("h", 4.0)) + float(s.get("base", 0.0))})
+	if "siren" in (NOISES[loc] as Array):
+		var posts: Array = lay.posts.filter(func(p): return float(p[2]) == 0.0 and float(p[1]) < 700.0)
+		var p: Array = posts[r.randi() % posts.size()]
+		var d := float(p[1]) + 4.0
+		props.append({"id": _new_id(), "kind": "siren", "x": float(p[0]) + (7.0 if r.randf() < 0.5 else -7.0) * upm(d), "d": d, "h": 0.0, "alive": true})
 
 ## At night a searchlight on a mast sweeps the valley (its own numbers, so the contract layouts stay as they were).
 const SEARCH_AT := {"alpine": [1010, 306], "desert": [1560, 428], "harbour": [1330, 330], "canyon": [1400, 336], "jungle": [1140, 306], "city": [1220, 252]}
@@ -619,15 +640,85 @@ func search_out() -> bool:
 			return not pr.alive
 	return false
 
-## A generator runs 12 s, rests 6 s; while one runs, shots raise far less alarm.
+#   ## A generator runs 12 s, rests 6 s; while one runs, shots raise far less alarm.
+## The broken generator coughs into life for GEN_ON seconds of every GEN_EVERY; while it runs a shot is not heard.
+const GEN_EVERY := 19.0
+const GEN_ON := 5.0
 func gen_on(pr: Dictionary) -> bool:
-	return pr.alive and fposmod(t + float(pr.get("phase", 0.0)), 18.0) < 12.0
+	return pr.alive and fposmod(t + float(pr.get("phase", 0.0)), GEN_EVERY) < GEN_ON
 
-func masked() -> bool:
+## Loud things that come and go (owner 2026-12-30): a shot fired while one sounds is not heard at all, so no firefight starts.
+## every = seconds from one start to the next, lasts = how long it sounds.
+const NOISE := {
+	"plane": {"name": "Plane overhead", "every": 38.0, "lasts": 6.0},
+	"train": {"name": "Train passing", "every": 42.0, "lasts": 8.0},
+	"siren": {"name": "Siren", "every": 34.0, "lasts": 5.0},
+	"bell": {"name": "Church bell", "every": 39.0, "lasts": 5.0},
+	"horn": {"name": "Ship horn", "every": 35.0, "lasts": 4.0},
+	"thunder": {"name": "Thunder", "every": 19.0, "lasts": 3.0},
+}
+const NOISES := {"alpine": ["plane", "bell"], "desert": ["plane", "siren"], "harbour": ["horn", "plane"], "canyon": ["train", "siren"],
+	"jungle": ["plane", "siren"], "city": ["plane", "siren"]}
+
+## The noises of this valley.
+func noises() -> Array:
+	var out: Array = (NOISES[loc] as Array).duplicate()
+	if wx == "storm":
+		out.append("thunder")
+	return out
+
+## [seconds of it left (0 = quiet), seconds until it starts again (0 = sounding)]
+func noise_state(kind: String) -> Array:
+	var n: Dictionary = NOISE[kind]
+	var i := noises().find(kind)
+	# the first one starts 6 to 14 seconds in, the others follow on
+	var first := 6.0 + float((seed_used + i * 5) % 9) + i * 9.0
+	var since := t - first
+	if since < 0.0:
+		return [0.0, -since]
+	var at := fposmod(since, float(n.every))
+	if at < float(n.lasts):
+		return [float(n.lasts) - at, 0.0]
+	return [0.0, float(n.every) - at]
+
+func _siren_cut(kind: String) -> bool:
+	if kind != "siren":
+		return false
+	for pr in props:
+		if pr.kind == "siren":
+			return not pr.alive
+	return false
+
+## The sound that covers a shot now: {"kind", "name", "left"}, the longest one if several; {} when it is quiet.
+func cover_now() -> Dictionary:
+	var best := {}
+	for kind in noises():
+		var left: float = noise_state(kind)[0]
+		if left > 0.0 and not _siren_cut(kind) and (best.is_empty() or left > float(best.left)):
+			best = {"kind": kind, "name": NOISE[kind].name, "left": left}
 	for pr in props:
 		if pr.kind == "gen" and gen_on(pr):
-			return true
-	return false
+			var left := GEN_ON - fposmod(t + float(pr.get("phase", 0.0)), GEN_EVERY)
+			if best.is_empty() or left > float(best.left):
+				best = {"kind": "gen", "name": "Generator", "left": left}
+	return best
+
+## The next one to start: {"name", "in"}; {} if none will.
+func cover_next() -> Dictionary:
+	var best := {}
+	for kind in noises():
+		var wait: float = noise_state(kind)[1]
+		if wait > 0.0 and not _siren_cut(kind) and (best.is_empty() or wait < float(best["in"])):
+			best = {"name": NOISE[kind].name, "in": wait}
+	for pr in props:
+		if pr.kind == "gen" and pr.alive and not gen_on(pr):
+			var wait := GEN_EVERY - fposmod(t + float(pr.get("phase", 0.0)), GEN_EVERY)
+			if best.is_empty() or wait < float(best["in"]):
+				best = {"name": "Generator", "in": wait}
+	return best
+
+func masked() -> bool:
+	return not cover_now().is_empty()
 
 ## Combat begins with the first shot: each guard still standing (not ducked in
 ## cover) gets his own trigger timer. Nearer guards hit more often. Health only
@@ -691,6 +782,11 @@ func _start_combat() -> void:
 func _step_return_fire(dt: float) -> void:
 	var shooters := 0
 	var light := 1.25 if lit_up() else (0.7 if search_out() else 1.0)    # on your hide, or shot out
+	var crowd := 0
+	for tg in targets:
+		if _live(tg) and not tg.civ:
+			crowd += 1
+	var share := minf(1.0, CROWD / maxf(1.0, float(crowd)))
 	if combat:
 		for tg in targets:
 			if not _live(tg) or tg.civ or tg.state == "flee":
@@ -717,7 +813,7 @@ func _step_return_fire(dt: float) -> void:
 			var gap: Array = GUN_GAP[level]
 			tg.gun_t = rng.randf_range(gap[0], gap[1])
 			tg.flash = 0.12
-			var hit: bool = rng.randf() < GUN_HIT[level] * clampf(1.6 - float(tg.d) / 500.0, 0.5, 1.3) * light
+			var hit: bool = rng.randf() < GUN_HIT[level] * clampf(1.6 - float(tg.d) / 500.0, 0.5, 1.3) * light * share
 			if hit:
 				health = maxf(0.0, health - GUN_DMG[level])
 			events.append({"e": "incoming", "hit": hit, "id": tg.id})
@@ -754,9 +850,17 @@ func _target(kind: String, x: float, d: float, h: float, cover: float) -> Dictio
 func _place_targets(n: int, dmin: float, dmax: float, patrols: int, civ: int, officer: bool) -> void:
 	var lay: Dictionary = LAYOUT[loc]
 	var posts: Array = []
-	for p in lay.posts:
-		if float(p[1]) >= dmin and float(p[1]) <= dmax:
-			posts.append(p)
+	# A bigger garrison needs more places to stand: widen the range band until there are enough.
+	var lo := dmin
+	var hi := dmax
+	for widen in 8:
+		posts = lay.posts.filter(func(p): return float(p[1]) >= lo and float(p[1]) <= hi)
+		if posts.size() >= n - patrols:
+			break
+		lo = maxf(minf(150.0, dmin), maxf(dmin * 0.75, lo * 0.9))
+		hi = maxf(dmax, minf(dmax * 1.45, hi * 1.1))
+	dmin = lo
+	dmax = hi
 	var paths: Array = []
 	for p in lay.paths:
 		if float(p[2]) >= dmin and float(p[2]) <= dmax:
@@ -776,7 +880,9 @@ func _place_targets(n: int, dmin: float, dmax: float, patrols: int, civ: int, of
 			break
 		var p: Array = posts[i % posts.size()]
 		var dd := float(p[1]) + rng.randf_range(-3.0, 3.0)
-		var off := rng.randf_range(2.5, 6.0) * (1.0 if rng.randf() < 0.5 else -1.0)
+		# each new round of the posts stands a little farther out, the other side from the last
+		var ring := i / posts.size()
+		var off := (rng.randf_range(2.4, 3.6) + 2.6 * float(ring / 2)) * (1.0 if ring % 2 == 0 else -1.0)
 		targets.append(_target("guard", float(p[0]) + off * upm(dd), dd, float(p[2]), float(p[3])))
 	# Civilians walk the remaining paths (or the used ones, offset), in hi-vis vests.
 	for i in civ:
@@ -997,7 +1103,9 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 	if not can_fire():
 		return {}
 	shots += 1
-	if not combat and mode != "survival":
+	# A shot under a loud noise is not heard: no firefight, no alarm (owner 2026-12-30).
+	var quiet := masked()
+	if not combat and not quiet and mode != "survival":
 		_start_combat()
 	if ammo > 0:
 		ammo -= 1
@@ -1007,8 +1115,10 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 		reload_t = reload_s
 	var calm := steady()
 	heart += 9.0 + (1.0 - calm) * 4.0
-	# A running generator masks the crack of the shot: far less alarm.
-	_raise_alarm([5.0, 9.0, 12.0][level] * shot_alarm_k * (0.25 if masked() else 1.0) * (2.0 if lit_up() else 1.0))
+	#   A running generator masks the crack of the shot: far less alarm.
+	#   _raise_alarm([5.0, 9.0, 12.0][level] * shot_alarm_k * (0.25 if masked() else 1.0) * (2.0 if lit_up() else 1.0))
+	if not quiet:
+		_raise_alarm([5.0, 9.0, 12.0][level] * shot_alarm_k * (2.0 if lit_up() else 1.0))
 	# The nearest thing on the bullet's line wins.
 	var best := {}
 	var best_d := INF
@@ -1037,7 +1147,15 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 		var u := upm(d)
 		var ip := aim + impact_mils(d, lased) * MIL
 		var hit := ""
-		if pr.kind == "drum":
+		if pr.kind == "car":
+			var base := Vector2(pr.x, y_of(pr, pr.x))
+			if Rect2(base.x - 0.35 * u, base.y - 1.25 * u, 0.7 * u, 0.75 * u).has_point(ip):
+				hit = "car"
+		elif pr.kind == "siren":
+			var base := Vector2(pr.x, y_of(pr, pr.x))
+			if Rect2(base.x - 0.5 * u, base.y - 4.6 * u, 1.0 * u, 1.1 * u).has_point(ip):
+				hit = "siren"
+		elif pr.kind == "drum":
 			var base := Vector2(pr.x, y_of(pr, pr.x))
 			if Rect2(base.x - 0.32 * u, base.y - 0.9 * u, 0.64 * u, 0.9 * u).has_point(ip):
 				hit = "drum"
@@ -1071,17 +1189,20 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 	var wall := _cover_hit(aim, lased, best_d)
 	if not wall.is_empty():
 		var res2 := {"kind": "miss", "blocked": true, "id": 0, "what": wall.what, "head": false, "d": float(wall.d), "impact": wall.impact, "tof": tof(float(wall.d)), "points": 0}
-		_scare(float(wall.impact.x), float(wall.d), 6.0, 40.0)
+		_scare(float(wall.impact.x), float(wall.d), 6.0, 40.0, not quiet)
+		res2["quiet"] = quiet
 		return res2
 	if best.is_empty():
 		var gd: float = land.seen_at(aim.x, aim.y)
 		var res := {"kind": "miss", "id": 0, "head": false, "d": gd, "impact": aim + impact_mils(gd, lased) * MIL if gd > 0.0 else aim, "tof": tof(gd if gd > 0.0 else 800.0), "points": 0}
 		if gd > 0.0:
-			_scare(res.impact.x, gd, 6.0, 40.0)
+			_scare(res.impact.x, gd, 6.0, 40.0, not quiet)
+		res["quiet"] = quiet
 		return res
 	best["tof"] = tof(best.d)
 	best["points"] = 0
 	best["calm"] = calm
+	best["quiet"] = quiet
 	match str(best.kind):
 		"target", "civilian":
 			var tg := _find(best.id)
@@ -1107,6 +1228,12 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 		"gen":
 			hits += 1
 			best.points = 30
+		"siren":
+			hits += 1
+			best.points = 30
+		"car":
+			hits += 1
+			best.points = 60
 		"search":
 			hits += 1
 			best.points = SEARCH_POINTS
@@ -1117,7 +1244,7 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 		_:
 			hits += 1
 			best.points = 60
-	pending.append({"t": best.tof, "kind": best.kind, "id": best.id, "head": best.head, "d": best.d, "points": best.points, "x": best.impact.x})
+	pending.append({"t": best.tof, "kind": best.kind, "id": best.id, "head": best.head, "d": best.d, "points": best.points, "x": best.impact.x, "quiet": quiet})
 	return best
 
 ## Kinds of structure a bullet can't pass through (masts, cranes and the trestle's
@@ -1161,7 +1288,11 @@ func _find(id: int) -> Dictionary:
 	return {}
 
 ## A bullet cracked past or a body fell near (x, d): the ones close by duck.
-func _scare(x: float, d: float, metres: float, depth: float) -> void:
+func _scare(x: float, d: float, metres: float, depth: float, loud: bool = true) -> void:
+	if not loud:                # nothing was heard: only somebody right there notices
+		metres = minf(metres, 1.5)
+		depth = minf(depth, 6.0)
+	var seen := false
 	for tg in targets:
 		if not _live(tg) or tg.state == "flee":
 			continue
@@ -1172,7 +1303,9 @@ func _scare(x: float, d: float, metres: float, depth: float) -> void:
 				tg.aim_t = 0.0          # a bullet that close spoils his aim
 				tg.glint = 0.0
 			events.append({"e": "cover", "id": tg.id})
-	_raise_alarm([6.0, 12.0, 16.0][level])
+			seen = true
+	if loud or seen:
+		_raise_alarm([6.0, 12.0, 16.0][level])
 
 func step(dt: float) -> void:
 	if over:
@@ -1214,7 +1347,7 @@ func _land_bullets(dt: float) -> void:
 			continue
 		match p.kind:
 			"target":
-				_down(o, bool(p.head), int(p.points), float(p.d))
+				_down(o, bool(p.head), int(p.points), float(p.d), not bool(p.get("quiet", false)))
 			"civilian":
 				_down(o, bool(p.head), 0, float(p.d))
 				events.append({"e": "civilian", "id": o.id})
@@ -1226,6 +1359,19 @@ func _land_bullets(dt: float) -> void:
 				o.alive = false
 				score += int(p.points)
 				_blast(o)
+			"car":
+				if not o.alive:
+					continue
+				o.alive = false
+				score += int(p.points)
+				_blast(o)
+			"siren":
+				if not o.alive:
+					continue
+				o.alive = false
+				score += int(p.points)
+				events.append({"e": "siren", "id": o.id, "x": o.x, "d": o.d, "points": p.points})
+				_scare(o.x, o.d, 10.0, 30.0, not bool(p.get("quiet", false)))
 			"tank":
 				if o.state != "drive":
 					continue
@@ -1256,8 +1402,9 @@ func _land_bullets(dt: float) -> void:
 					continue
 				o.alive = false
 				score += int(p.points)
-				events.append({"e": "gen", "id": o.id, "x": o.x, "d": o.d})
-				_raise_alarm(10.0)
+				events.append({"e": "gen", "id": o.id, "x": o.x, "d": o.d, "points": p.points})
+				if not bool(p.get("quiet", false)):
+					_raise_alarm(10.0)
 			"search":
 				if not o.alive:
 					continue
@@ -1275,6 +1422,9 @@ func _land_bullets(dt: float) -> void:
 
 ## A drum or a truck's fuel tank goes up: anyone within 6 m goes down with it.
 func _blast(o: Dictionary) -> void:
+	# Nothing hides an explosion: they know now.
+	if not combat and mode != "survival":
+		_start_combat()
 	events.append({"e": "boom", "id": o.id, "x": o.x, "d": o.d, "h": float(o.get("h", 0.0))})
 	for tg in targets:
 		if not _live(tg):
@@ -1300,7 +1450,7 @@ func _after_truck() -> void:
 func _live(tg: Dictionary) -> bool:
 	return tg.state != "down" and tg.state != "gone" and not tg.get("doomed", false)
 
-func _down(tg: Dictionary, head: bool, points: int, d: float) -> void:
+func _down(tg: Dictionary, head: bool, points: int, d: float, loud: bool = true) -> void:
 	if tg.state == "down" or tg.state == "gone":
 		return
 	tg.state = "down"
@@ -1314,8 +1464,8 @@ func _down(tg: Dictionary, head: bool, points: int, d: float) -> void:
 			heads += 1
 		longest = maxf(longest, d)
 	events.append({"e": "down", "id": tg.id, "head": head, "points": points, "x": tg.x, "d": tg.d, "primary": tg.primary, "civ": tg.civ})
-	_scare(tg.x, d, 12.0, 60.0)
-	if tg.primary and mode != "survival" and goal == "officer":
+	_scare(tg.x, d, 12.0, 60.0, loud)
+	if tg.primary and loud and mode != "survival" and goal == "officer":
 		# The rest panic and run for it.
 		for o in targets:
 			if not _live(o) or o.civ:
@@ -1632,7 +1782,7 @@ func range_at(aim: Vector2) -> float:
 	for pr in props:
 		var d: float = pr.d
 		var u := upm(d)
-		if d >= best:
+		if d >= best or pr.kind == "site":
 			continue
 		if pr.kind == "truck":
 			if pr.state in ["wait", "gone"]:

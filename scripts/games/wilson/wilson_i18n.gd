@@ -788,6 +788,7 @@ const STRINGS := {
 		"Tap the castaway. Someone has to get this day started.": "Toca al náufrago. Alguien tiene que arrancar este día.",
 		"Tap the notebook, top right. Quests and news live there.": "Toca el cuaderno, arriba a la derecha. Ahí viven las misiones y las novedades.",
 		"Tap the wrecked crate to open it.": "Toca el cajón del naufragio para abrirlo.",
+		"Tent": "Carpa",
 		"Tent + frond mattress": "Carpa + colchón de hojas",
 		"Text & button size": "Tamaño del texto y botones",
 		"That palm is a stump now.": "Esa palmera ahora es un tocón.",

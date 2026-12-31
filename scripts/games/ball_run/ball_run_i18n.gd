@@ -114,6 +114,7 @@ const STRINGS := {
 		"Normal": "Normal",
 		"Not enough coins yet: play a few more runs.": "Aún no tienes monedas suficientes: juega unas partidas más.",
 		"Nov": "Nov",
+		"ON": "SÍ",
 		"Oct": "Oct",
 		"Off": "No",
 		"On": "Sí",

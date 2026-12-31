@@ -943,6 +943,7 @@ const STRINGS := {
 		"Tap the shelter (or tap her) and choose Sleep. Six hours, warm and dry.": "Toca el refugio (o tócala a ella) y elige Dormir. Seis horas, calentita y seca.",
 		"Tap the wrecked crate to open it.": "Toca el cajón del naufragio para abrirlo.",
 		"Ten fronds from the pile under the palms.": "Diez hojas del montón bajo las palmeras.",
+		"Tent": "Carpa",
 		"Tent + frond mattress": "Carpa + colchón de hojas",
 		"Text & button size": "Tamaño del texto y botones",
 		"That palm is a stump now.": "Esa palmera ahora es un tocón.",

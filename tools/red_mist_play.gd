@@ -94,6 +94,34 @@ func _process(_d: float) -> bool:
 		for tg in g.engine.targets:
 			if tg.get("marksman", false): tg.aim_t = E.SNIPE_S[g.level] - E.GLINT_S - 1.0
 		g.zoom_target = 1.0; wait = int(2.5 * maxf(Engine.get_frames_per_second(), 8.0))
+	elif s.begins_with("look"):                # lookX_Y: the middle of the view (picture units), at the naked eye
+		g.zoom_target = 1.0; g.zoom = 1.0; g.cam = Vector2(float(s.substr(4).get_slice("_", 0)), float(s.substr(4).get_slice("_", 1))); wait = 8
+	elif s.begins_with("noise"):               # noiseplane, noisetrain...: its start is now
+		var k := s.substr(5)
+		var at: float = g.engine.noise_state(k)[1]
+		g.engine.t += at + float(E.NOISE[k].lasts) * 0.5; wait = 10
+	elif s.begins_with("thing"):               # thingcar, thingsiren: through the scope on one
+		var kind := s.substr(5)
+		for pr in g.engine.props:
+			if pr.kind == kind:
+				_at(pr, 7.0); g.cam = g._tag_world(pr, false); break
+		wait = 12
+	elif s == "tagcar":                        # through the scope on a parked vehicle or the siren, and tag it
+		for pr in g.engine.props:
+			if pr.kind in ["car", "siren"]:
+				_at(pr, 6.0); g.cam = g._tag_world(pr, false); g._tag(); break
+		wait = 10
+	elif s == "tagsite":
+		for pr in g.engine.props:
+			if pr.kind == "site" and str(pr.t) in ["cabin", "hut", "tower", "tank", "block"]:
+				g.zoom_target = 6.0; g.zoom = 6.0; g.cam = g._tag_world(pr, false); g.engine.breath_t = E.BREATH * 0.9; g._tag(); break
+		wait = 10
+	elif s == "kill":                          # tagged, then taken with a head shot: what the side card says
+		var tg := _pick(false)
+		g.tagged[int(tg.id)] = true
+		g.engine._down(tg, true, 232, float(tg.d))
+		wait = 6
+	elif s == "options": g._on_pause(); g.home._show_options(); wait = 14
 	elif s == "marksman":
 		for tg in g.engine.targets:
 			if tg.get("marksman", false): _at(tg, 14.0)
