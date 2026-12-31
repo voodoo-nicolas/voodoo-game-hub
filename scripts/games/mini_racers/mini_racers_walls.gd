@@ -298,7 +298,9 @@ func _climbers() -> void:
 				by[key] = []
 			by[key].append(xf)
 		for key in by:
-			w.many(Parts.mesh(q[0]), by[key], w.plant_mat, root)
+			var node: MultiMeshInstance3D = w.many(Parts.mesh(q[0]), by[key], w.plant_mat, root)
+			if w.quality < 2:
+				node.visibility_range_end = 260.0
 
 # ---------- the finish of a one-way course ----------
 

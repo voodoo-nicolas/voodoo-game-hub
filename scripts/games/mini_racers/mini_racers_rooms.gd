@@ -622,7 +622,7 @@ func _beds(b: Dictionary) -> void:
 	for key in patches:
 		var node: MultiMeshInstance3D = w.many(Parts.mesh(key[0]), patches[key], w.plant_mat, root)
 		var high: float = Parts.mesh(key[0]).get_aabb().size.y
-		node.visibility_range_end = 120.0 if high < 5.0 else (175.0 if high < 16.0 else 330.0)
+		node.visibility_range_end = (120.0 if high < 5.0 else (175.0 if high < 16.0 else 330.0)) * (1.0 if w.quality == 2 else 0.72)
 
 ## The nearest road sample * 2, + 1 when p lies to its right.
 func _nearest(p: Vector2) -> int:

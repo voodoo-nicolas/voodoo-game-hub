@@ -55,6 +55,8 @@ replaces them: the cat. **Cat Chase** (rule `cat`, only and always on the three 
   (`bounce`), windows are mirrored in shiny things (`panes`).
 - `mini_racers_shots.gd -- --time` prints what a frame costs; measure again after touching a shader in `_looks.gd`;
   `--bare` leaves the garden's beds out, to see what they cost.
+- Plants have their own shader on weak chips (`LEAF`, light per corner) and end sooner in the haze. UHD 600, 1280x720, full
+  sharpness, 2026-12-31: Backyard 65 ms (53 without the beds), Garden Getaway 66 ms (55); in play the sharpness adapts.
 
 ## Tools
 `test_mini_racers.gd` (`--rules`, `--tracks=a-b`), `test_mini_racers_flow.gd` (`-- cup | starts | shop | trial`, side by side),
