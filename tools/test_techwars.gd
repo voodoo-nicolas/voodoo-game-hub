@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## TechWars: the rules without a window.  python tools/hunt_run.py res://tools/test_techwars.gd --timeout 100 [part]
-## Parts: map | parts | save | money | net:<people>[:seed] (an online battle between computer pilots, messages 90 ms late) | bot:<from>:<to>[:level] (a simple computer pilot plays those missions).
+## Parts: map | parts | chain | fall | things | haul:0 | haul:1 | save | money | net:<people>[:seed] (an online battle between computer pilots, messages 90 ms late) | bot:<from>:<to>[:level] (a simple computer pilot plays those missions).
 
 const E = preload("res://scripts/games/techwars/techwars_engine.gd")
 const Data = preload("res://scripts/games/techwars/techwars_data.gd")
@@ -25,6 +25,14 @@ func _initialize() -> void:
 		_map()
 	elif part == "parts":
 		_parts()
+	elif part == "chain":
+		_chain()
+	elif part == "fall":
+		_falls()
+	elif part == "things":
+		_new_things()
+	elif part.begins_with("haul"):              # haul:0 / haul:1 = every other mission with a Hauler
+		_hauls(int(part.split(":")[1]))
 	elif part == "save":
 		_save()
 	elif part == "money":
@@ -79,7 +87,7 @@ func _fresh(mis: int = 0, level: int = 1) -> E:
 
 func _parts() -> void:
 	for k in Data.ROBOTS:
-		if k in ["beacon", "pilot"]:
+		if k in ["beacon", "pilot", "hauler"]:
 			continue
 		for part in E.new().Data.BODIES[Data.ROBOTS[k].body]:
 			var e := _fresh()
@@ -87,7 +95,7 @@ func _parts() -> void:
 			r.pos.y = 0.0
 			r.state = "walk"
 			var core: float = r.hp
-			e._harm(r, part, r.parts[part].max + 1.0 if part != "core" else 10.0, e.spot(r, part))
+			e._harm(r, part, r.parts[part].max / Data.ROBOTS[k].get("front", 1.0) + 1.0 if part != "core" else 10.0, e.spot(r, part))
 			if part == "core":
 				ok(r.hp == core - 10.0, "core takes it all")
 			else:
@@ -100,6 +108,8 @@ func _parts() -> void:
 		var e := E.new()
 		e.begin(0, 0, 1, 11, [w.id if w.side == "r" else "autocannon", w.id if w.side == "l" else "missiles"], {})
 		e.map.boxes.clear()
+		e.map.posts.clear()
+		e.map.canal = 999.0
 		e.map._index()
 		var r := e._spawn("brute", Vector3(0, 0, 66))
 		r.pos.y = 0.0
@@ -151,7 +161,6 @@ func _parts() -> void:
 	er.hold_t = 0.01
 	er.step(0.02)
 	ok(er.over and not er.won and er.why == "late", "too late")
-	_chain()
 	# jump over a shock wave, dash
 	var e := _fresh()
 	e.waves_out.append({"p": e.pos + Vector3(0, 0, -10), "r": 2.0, "dmg": 20.0, "hit": false, "far": 40.0})
@@ -167,9 +176,178 @@ func _parts() -> void:
 		e.step(1.0 / 60.0)
 	ok(e.pos.distance_to(p0) > 6.0, "dash moves %.1f m" % e.pos.distance_to(p0))
 
+## Ammo, builds, drones, falling houses, canals, crates, night.
+func _new_things() -> void:
+	# ammo runs out, and comes back
+	var e := _fresh()
+	e.wave_wait = 99.0
+	e.robots.clear()
+	e.trigger = [true, false]
+	e.ammo[0] = 3.0
+	for i in 60:
+		e.heat = 0.0
+		e.step(1.0 / 60.0)
+	ok(e.fired <= 7 and e.fired >= 3, "three rounds are three shots: %d" % e.fired)
+	e.trigger = [false, false]
+	for i in 120:
+		e.step(1.0 / 60.0)
+	ok(e.ammo[0] > 20.0, "the suit makes new rounds: %.0f" % e.ammo[0])
+	# sprint eats running energy, jets eat fuel
+	e = _fresh()
+	e.move = Vector2(0, -1)
+	e.sprint = true
+	for i in 90:
+		e.step(1.0 / 60.0)
+	ok(e.energy < 75.0 and e.fuel > 99.0, "running: %.0f / %.0f" % [e.energy, e.fuel])
+	e.sprint = false
+	e.jump = true
+	for i in 60:
+		e.step(1.0 / 60.0)
+	ok(e.fuel < 80.0 and e.pos.y > 1.0, "flying: %.0f" % e.fuel)
+	# every build walks, weighs something and is worth something
+	for f in Data.FRAMES:
+		var b: Dictionary = Data.START_BUILD.duplicate()
+		b[f.slot] = f.id
+		var x := E.new()
+		x.begin(0, 0, 1, 11, ["autocannon", "missiles"], {"build": b})
+		ok(x.pace > 0.6 and x.pace < 1.3 and x.hp_max >= 60.0, "%s: pace %.2f armor %d" % [f.id, x.pace, x.hp_max])
+	var heavy := Data.pace({"head": "horn", "torso": "bunker", "back": "drum", "legs": "runner"}, ["doomsday", "mortar"])
+	ok(heavy < 0.75, "too heavy for its legs: %.2f" % heavy)
+	_drones()
+
+## Falling houses, in every place.
+func _falls() -> void:
+	for z in 5:
+		var x := E.new()
+		x.begin(z * 15, 0, 1, 21, ["autocannon", "missiles"], {})
+		x.wave_wait = 99.0
+		x.robots.clear()
+		var n := x.map.boxes.size()
+		var done := 0
+		for i in n:
+			var b: Dictionary = x.map.boxes[i]
+			if b.gone or b.hp > 1e8 or b.hp <= 0.0:
+				continue
+			done += 1
+			if done % 6 == 0:
+				x._knock(i, 99999.0, Vector3(randf() - 0.5, 0, randf() - 0.5))
+		for i in 150:
+			x.step(1.0 / 60.0)
+			x.hp = x.hp_max
+		ok(x.felled >= done / 6, "place %d: %d of %d houses came down" % [z, x.felled, n])
+		var f := E.new()
+		ok(f.from_dict(JSON.parse_string(JSON.stringify(x.to_dict()))) and f.map.fell == x.map.fell.map(func(q): return q) or f.map.fell.size() == x.map.fell.size(), "the ruins are saved")
+		ok(f.map._shut == x.map._shut and f.map.boxes.size() == x.map.boxes.size(), "and the same ways are open")
+		ok(x.map.posts.size() > 15, "lamps and trees: %d" % x.map.posts.size())
+		x.map.aim_flow(E.START)                          # can you still get around?
+		var free := 0
+		var cut := 0
+		for c in Map.N * Map.N:
+			if x.map._shut[c] == 0:
+				free += 1
+				cut += int(x.map.flow[c] > 9000)
+		ok(cut < free * 0.14, "place %d: %d of %d squares cut off" % [z, cut, free])
+		print("  place %d: canal %.0f, %d boxes, %d posts, %d felled, %d of %d squares cut off" % [z, x.map.canal, n, x.map.posts.size(), x.felled, cut, free])
+	# one falls on a robot
+	var e := _fresh()
+	e.robots.clear()
+	e.wave_wait = 99.0
+	var tower := -1
+	for i in e.map.boxes.size():
+		var b: Dictionary = e.map.boxes[i]
+		if b.k == "tower" and b.b.y > 14.0 and b.a.y < 1.0 and tower < 0 and not e.map.heap_of(i, Vector3(1, 0, 0)).is_empty():
+			tower = i
+	var heap := e.map.heap_of(tower, Vector3(1, 0, 0))
+	var r := e._spawn("grunt", (heap.a + heap.b) * 0.5)
+	r.state = "walk"
+	r.stun = 99.0
+	r.pos = Vector3((heap.a.x + heap.b.x) * 0.5, 0, (heap.a.z + heap.b.z) * 0.5)
+	e._knock(tower, 99999.0, Vector3(1, 0, 0.2))
+	for i in 120:
+		e.step(1.0 / 60.0)
+	ok(r.state == "dead" and e.squashed == 1, "a tower on a Grunt")
+	# a bridge
+	for s in 40:
+		var m := Map.new(1, s, false)
+		var over := -1
+		for i in m.boxes.size():
+			if m.boxes[i].k == "bridge":
+				over = i
+		if over < 0:
+			continue
+		var c := Vector3((m.boxes[over].a.x + m.boxes[over].b.x) * 0.5, 0, m.canal)
+		ok(m.open_at(c.x, c.z) and m.floor_at(c.x, c.z, 0.5) > 0.0, "a bridge can be walked on")
+		m.topple(over, Vector3(0, 0, 1))
+		ok(not m.open_at(c.x, c.z) and m.floor_at(c.x, c.z, 0.5) < -2.0, "and then it can not")
+		break
+
+func _drones() -> void:
+	for d in Data.DRONES:
+		var x := E.new()
+		x.begin(0, 0, 1, 11, ["autocannon", "missiles"], {"drone": d.id})
+		x.robots.clear()
+		x.wave_wait = 99.0
+		ok(x.launch() and x.drone_wait > 5.0, "%s flies" % d.id)
+		if d.id == "wasp":
+			var g := x._spawn("brute", x.pos + Vector3(0, 0, -30))
+			g.pos.y = 0.0
+			g.state = "walk"
+			g.stun = 99.0
+			var hp0: float = g.hp
+			var to: Vector3 = x.middle(g) - x.wasp.p
+			x.wasp.yaw = atan2(-to.x, -to.z)
+			x.wasp.pitch = asin(to.normalized().y)
+			for i in 200:
+				g.stun = 99.0
+				x.step(1.0 / 60.0)
+			ok(x.wasp == null and g.hp < hp0 - 150.0, "the Wasp stings: %.0f" % (hp0 - g.hp))
+		else:
+			for i in 300:
+				x.step(1.0 / 60.0)
+			ok(not x.launch() or d.id == "scout", "one at a time")
+	# crates: always somewhere, and found by walking there
+	for i in Data.MISSIONS.size():
+		var x := E.new()
+		x.begin(i, 0, 1, 40 + i, ["autocannon", "missiles"], {"crate": true})
+		ok(x.crate != null and absf(x.crate.p.x) < 105.0 and absf(x.crate.p.z) < 105.0, "a crate in mission %d" % i)
+		x.robots.clear()
+		x.wave_wait = 99.0
+		x.pos = x.crate.p
+		x.step(0.01)
+		ok(x.crate_got, "found, mission %d: %s, pilot at %s" % [i, x.crate, x.pos])
+	# in the dark they do not see you from afar until you shoot
+	var e := E.new()
+	e.begin(10, 0, 1, 11, ["autocannon", "missiles"], {})
+	ok(e.night, "Night Market is at night")
+
+## A Hauler gets there when nobody bothers it.
+func _hauls(half: int) -> void:
+	var n := 0
+	for i in Data.MISSIONS.size():
+		var gs: Array = Data.goals(i)
+		for g in gs.size():
+			if gs[g].type != "escort":
+				continue
+			n += 1
+			if n % 2 != half:
+				continue
+			var x := E.new()
+			x.begin(i, 0, 1, 40 + i, ["autocannon", "missiles"], {})
+			x.goals = [gs[g]]
+			x._open(0)
+			var secs := 0.0
+			while not x.over and secs < 200.0:
+				x.robots = x.robots.filter(func(q): return q.team == 0)
+				x.hp = x.hp_max
+				x.pos = Vector3(-100, 0, -100)
+				x.step(0.05)
+				secs += 0.05
+			ok(x.won, "the Hauler of mission %d arrives after %.0f s" % [i, secs])
+
 ## Every mission: enough objectives, each of them opens, the next one follows, the last one wins; a checkpoint loads.
 func _chain() -> void:
 	var least := 99
+	var escorts := 0
 	var all := 0
 	for m in Data.MISSIONS.size():
 		var gs: Array = Data.goals(m)
@@ -184,7 +362,13 @@ func _chain() -> void:
 		for g in gs.size():
 			ok(e.stage == g and not e.over and e.spec.type == gs[g].type, "mission %d objective %d" % [m + 1, g + 1])
 			ok(not e.spec.waves.is_empty() and e.spec.waves.all(func(w): return not w.is_empty()), "it sends robots")
-			ok((e.beacon() != null) == (gs[g].type == "hold"), "a Beacon only when it is needed")
+			ok((e.beacon() != null) == (gs[g].type in ["hold", "escort"]), "a Beacon only when it is needed")
+			if gs[g].type == "escort":
+				escorts += 1
+				var way_ := 0.0
+				for q in range(1, e.route.size()):
+					way_ += e.route[q].distance_to(e.route[q - 1])
+				ok(way_ > 60.0 and way_ < 320.0, "a way for the Hauler: %.0f m of %d" % [way_, gs[g].metres])
 			if gs[g].type == "cores":
 				ok(e.cores_left() == int(gs[g].cores) and e.spec.waves.size() > 1, "Reactors")
 			if gs[g].type in ["run", "go"]:
@@ -203,7 +387,7 @@ func _chain() -> void:
 			e._goal_done()
 			ok(e.over or e.hp > 50.0, "repairs")
 		ok(e.won and e.stars()[0], "the last objective wins mission %d" % (m + 1))
-	print("  %d missions, %d objectives, at least %d each" % [Data.MISSIONS.size(), all, least])
+	print("  %d missions, %d objectives, at least %d each, %d with a Hauler" % [Data.MISSIONS.size(), all, least, escorts])
 
 func _save() -> void:
 	for m in [0, 1, 2, 3, 9, 44, 74, -1]:
@@ -252,6 +436,20 @@ func _money() -> void:
 	var m: Dictionary = P.merge(a, b)
 	ok(m.earned == 9000 and m.paid.has("w:railgun") and m.paid.has("w:beam") and int(m.stars["1"]) == 7, "two phones merge")
 	ok(P.clean({"arm_r": "railgun"}).arm_r == "autocannon", "nobody wears what they do not own")
+	# the hangar
+	p.wear("w", "railgun", "l")
+	ok(p.data.arm_l == "railgun" and P.clean(p.data).arm_l == "railgun", "any weapon on any arm")
+	ok(not p.has("f", "horn") and not p.has("f", "runner") and p.has("f", "strider"), "frames")
+	p.data.stars[Data.key(4)] = 1
+	ok(p.has("f", "horn"), "the Hound leaves its horns")
+	p.wear("f", "horn")
+	ok(P.clean(JSON.parse_string(JSON.stringify(p.data))).build.head == "horn" and P.clean({"build": {"head": "horn", "legs": "runner"}}).build == Data.START_BUILD, "a build is kept, a stolen one is not")
+	ok(p.mark("plating") == 0 and p.found_crate(0) and not p.found_crate(0) and p.mark("plating") == 1 and p.data.chips == ["plating"], "a crate gives a chip once, and it is fitted")
+	ok(p.found_crate(15) and p.mark("plating") == 2 and is_equal_approx(p.kit().chips.armor, 16.0), "the second one makes it stronger")
+	ok(p.toggle_chip("plating") and p.data.chips.is_empty() and p.kit().chips.is_empty(), "and it comes out again")
+	var two: Dictionary = P.merge(p.data, P.clean({"crates": {Data.key(1): 1}}))
+	ok(two.crates.size() == 3, "crates of two phones add up")
+	ok(p.data.drone == "scout" and P.clean({"drone": "wasp"}).drone == "scout", "a drone has to be bought")
 	var all := 0
 	for w in Data.WEAPONS:
 		all += w.price
@@ -259,7 +457,7 @@ func _money() -> void:
 		all += x.price
 	for s in Data.STEP_PRICES:
 		all += s * Data.UPGRADES.size()
-	for x in Data.MODULES:
+	for x in Data.MODULES + Data.FRAMES + Data.DRONES:
 		all += x.price
 	print("  everything costs %d XP" % all)
 	# feats

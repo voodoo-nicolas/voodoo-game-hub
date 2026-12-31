@@ -3,6 +3,8 @@ extends RefCounted
 ## TechWars: one battlefield, made from a seed. Everything solid is an upright box (a = low corner, b = high corner);
 ## the 3D world dresses each box by its kind. Also: what stands where (for the rules), and the way to the player for
 ## robots that cannot see them (a flow field over 4 m squares). No nodes.
+## The field is not for ever: boxes have hp; topple() lays a house down as rubble, a bridge falls into the canal, a post
+## (lamp or tree) becomes a log. What fell is kept in `fell`, in order, so that a saved fight finds the same ruins.
 
 const HALF := 110.0
 const CELL := 4.0
@@ -10,7 +12,14 @@ const N := 55
 const STEP := 0.7                # what a suit steps over without jumping
 
 var zone := 0
-var boxes: Array = []            # {a, b, k, s}: k = tower low wall crate tank stack rock block pylon
+const DEEP := -2.5               # the bottom of the canal
+const BANK := 5.0                # half as wide as the canal
+
+var canal := 999.0               # z of its middle line; 999 = there is none
+var hot := false                 # it is not water
+var posts: Array = []            # {p, k: lamp / tree / mast, h, yaw, hp, down}: lamps and trees along the streets
+var fell: Array = []             # [what "b"ox or "p"ost, number, dx, dz]
+var boxes: Array = []            # {a, b, k, s, hp, max, gone}: k = tower low wall crate tank stack rock block pylon beam bridge rubble log
 var cars: Array = []             # {p, yaw, k, flat}: no obstacle, they get crushed
 var rng := RandomNumberGenerator.new()
 var _in: Array = []              # square -> boxes that touch it
@@ -22,13 +31,88 @@ var _q := PackedInt32Array()
 var _i := 0
 var _any := PackedByteArray()    # square -> 1 when a box touches it
 var _lim := PackedFloat32Array() # the six sides of every box
+var _post_at := {}               # square -> numbers of the posts in it
 const SHUT := 100000
 
 func _init(p_zone: int, seed_: int, open_middle: bool) -> void:
 	zone = p_zone
 	rng.seed = seed_ * 7919 + p_zone * 101 + 5
 	_blocks(open_middle)
+	_water()
+	for b in boxes:
+		b.hp = strength(b)
+		b.max = b.hp
+		b.gone = false
+	_posts()
 	_index()
+
+## How much a box takes before it comes down.
+static func strength(b: Dictionary) -> float:
+	var s: Vector3 = b.b - b.a
+	match str(b.k):
+		"tower":
+			return 250.0 + 6.0 * s.y
+		"block":
+			return 380.0 + 7.0 * s.y
+		"stack":
+			return 280.0
+		"low":
+			return 340.0
+		"rock":
+			return 260.0 + 9.0 * s.y
+		"tank":
+			return 130.0
+		"bridge":
+			return 240.0
+		"pylon":
+			return 150.0
+		"wall", "crate":
+			return 110.0 + 8.0 * s.y
+		"beam":
+			return 200.0
+	return 1e9
+
+## A canal along a street in most places, with three bridges over it.
+func _water() -> void:
+	if rng.randf() > [0.6, 1.0, 0.6, 0.55, 0.6][zone]:
+		return
+	canal = 36.0 if rng.randf() < 0.5 else -36.0
+	hot = zone in [2, 4]
+	for i in boxes.size():                             # nothing stands in it
+		var b: Dictionary = boxes[i]
+		if b.b.z > canal - BANK - 1.0 and b.a.z < canal + BANK + 1.0 and b.a.y < 5.0:
+			if (b.a.z + b.b.z) * 0.5 < canal:
+				b.b.z = minf(b.b.z, canal - BANK - 1.0)
+			else:
+				b.a.z = maxf(b.a.z, canal + BANK + 1.0)
+	boxes = boxes.filter(func(b): return b.b.z - b.a.z > 0.8)
+	for x in [-72.0, 0.0, 72.0]:
+		boxes.append({"a": Vector3(x - 5.0, -0.9, canal - BANK - 0.6), "b": Vector3(x + 5.0, 0.12, canal + BANK + 0.6), "k": "bridge", "s": int(x) + 100})
+	cars = cars.filter(func(c): return absf(c.p.z - canal) > BANK + 1.5)
+
+func in_canal(x: float, z: float) -> bool:
+	return absf(z - canal) < BANK and absf(x) < HALF
+
+## Lamps and trees at the edge of the streets.
+func _posts() -> void:
+	var kinds: Array = [["lamp", "lamp", "tree"], ["lamp"], ["tree", "mast"], ["tree", "tree", "mast"], ["lamp"]][zone]
+	for ix in range(-3, 4):
+		for iz in range(-3, 3):
+			for turn in 2:                               # along a street that runs in z, and one that runs in x
+				if rng.randf() < 0.22:
+					continue
+				var side := 1.0 if rng.randf() < 0.5 else -1.0
+				var u := (iz + 0.5) * 36.0 + rng.randf_range(-13.0, 13.0)
+				var p := Vector3(ix * 36.0 + side * 6.4, 0, u) if turn == 0 else Vector3(u, 0, ix * 36.0 + side * 6.4)
+				if absf(p.x) > HALF - 7.0 or absf(p.z) > HALF - 7.0 or p.distance_to(Vector3(0, 0, 80)) < 9.0 or absf(p.z - canal) < BANK + 0.8:
+					continue
+				var shut := false
+				for b in boxes:
+					shut = shut or p.x > b.a.x - 1.0 and p.x < b.b.x + 1.0 and p.z > b.a.z - 1.0 and p.z < b.b.z + 1.0 and b.a.y < 9.0
+				if shut:
+					continue
+				var k: String = kinds[rng.randi() % kinds.size()]
+				posts.append({"p": p, "k": k, "h": rng.randf_range(7.0, 10.5) if k == "tree" else 8.6, "yaw": (atan2(-side, 0.0) if turn == 0 else (PI if side > 0.0 else 0.0)), "hp": 28.0 if k != "tree" else 40.0, "down": false})
 
 func _add(k: String, x: float, z: float, w: float, d: float, h: float, y: float = 0.0) -> void:
 	boxes.append({"a": Vector3(x - w * 0.5, y, z - d * 0.5), "b": Vector3(x + w * 0.5, y + h, z + d * 0.5), "k": k, "s": rng.randi() % 10000})
@@ -156,31 +240,204 @@ func _index() -> void:
 	flow.resize(N * N)
 	for i in N * N:
 		_in[i] = PackedInt32Array()
-	for i in boxes.size():
-		var b: Dictionary = boxes[i]
-		for z in range(maxi(0, int((b.a.z + HALF) / CELL)), mini(N - 1, int((b.b.z + HALF) / CELL)) + 1):
-			for x in range(maxi(0, int((b.a.x + HALF) / CELL)), mini(N - 1, int((b.b.x + HALF) / CELL)) + 1):
-				_in[z * N + x].append(i)
-		if b.a.y > 5.0:
-			continue
-		for z in range(maxi(0, int((b.a.z - 1.2 + HALF) / CELL)), mini(N - 1, int((b.b.z + 1.2 + HALF) / CELL)) + 1):
-			for x in range(maxi(0, int((b.a.x - 1.2 + HALF) / CELL)), mini(N - 1, int((b.b.x + 1.2 + HALF) / CELL)) + 1):
-				var m := middle_of(z * N + x)
-				if m.x > b.a.x - 1.4 and m.x < b.b.x + 1.4 and m.z > b.a.z - 1.4 and m.z < b.b.z + 1.4:
-					_shut[z * N + x] = 1
-	for i in N:                                       # the rim
-		for c in [i, (N - 1) * N + i, i * N, i * N + N - 1]:
-			_shut[c] = 1
 	_any.resize(N * N)
 	_blank.resize(N * N)
 	_lim.clear()
-	for i in N * N:
-		_any[i] = 0 if _in[i].is_empty() else 1
-		_blank[i] = SHUT if _shut[i] == 1 else 99999
+	for i in boxes.size():
+		_put(i)
+	for c in N * N:
+		_judge(c)
 	_next.resize(N * N)
 	flow = _blank.duplicate()
-	for b in boxes:
-		_lim.append_array(PackedFloat32Array([b.a.x, b.a.y, b.a.z, b.b.x, b.b.y, b.b.z]))
+	_post_at.clear()
+	for i in posts.size():
+		var c := cell_of(posts[i].p.x, posts[i].p.z)
+		if not _post_at.has(c):
+			_post_at[c] = []
+		_post_at[c].append(i)
+
+func _cells(b: Dictionary, more: float) -> Array:
+	var out := []
+	for z in range(maxi(0, int((b.a.z - more + HALF) / CELL)), mini(N - 1, int((b.b.z + more + HALF) / CELL)) + 1):
+		for x in range(maxi(0, int((b.a.x - more + HALF) / CELL)), mini(N - 1, int((b.b.x + more + HALF) / CELL)) + 1):
+			out.append(z * N + x)
+	return out
+
+func _put(i: int) -> void:
+	var b: Dictionary = boxes[i]
+	_lim.append_array(PackedFloat32Array([b.a.x, b.a.y, b.a.z, b.b.x, b.b.y, b.b.z]))
+	for c in _cells(b, 0.0):
+		_in[c].append(i)
+
+## Can a robot walk on square c?
+func _judge(c: int) -> void:
+	var x := c % N
+	var z := c / N
+	var m := middle_of(c)
+	var shut := x == 0 or z == 0 or x == N - 1 or z == N - 1
+	var over := false                                 # a bridge
+	if not shut:
+		for oz in [-1, 0, 1]:
+			for ox in [-1, 0, 1]:
+				for i in _in[c + ox + oz * N]:
+					var b: Dictionary = boxes[i]
+					var on: bool = m.x > b.a.x - 1.4 and m.x < b.b.x + 1.4 and m.z > b.a.z - 1.4 and m.z < b.b.z + 1.4
+					if b.k == "bridge":
+						over = over or on and m.x > b.a.x + 1.0 and m.x < b.b.x - 1.0
+					elif on and b.a.y <= 5.0:
+						shut = true
+	if not shut and absf(m.z - canal) < BANK + 1.4 and not over:
+		shut = true
+	_shut[c] = 1 if shut else 0
+	_any[c] = 0 if _in[c].is_empty() else 1
+	_blank[c] = SHUT if shut else 99999
+
+## Box i is not there any more.
+func _take(i: int) -> void:
+	var b: Dictionary = boxes[i]
+	b.gone = true
+	for c in _cells(b, 0.0):
+		var l: PackedInt32Array = _in[c]
+		var at := l.find(i)
+		if at >= 0:
+			l.remove_at(at)
+			_in[c] = l
+	for c in _cells(b, 6.0):
+		_judge(c)
+
+func _new(a: Vector3, b: Vector3, k: String, s: int) -> int:
+	boxes.append({"a": a, "b": b, "k": k, "s": s, "hp": 1e9, "max": 1e9, "gone": false})
+	_put(boxes.size() - 1)
+	for c in _cells(boxes[-1], 6.0):
+		_judge(c)
+	return boxes.size() - 1
+
+## The way a house falls: along x or z, whichever the push is closer to.
+static func lean(d: Vector3) -> Vector3:
+	return Vector3(signf(d.x), 0, 0) if absf(d.x) > absf(d.z) else Vector3(0, 0, signf(d.z) if d.z != 0.0 else 1.0)
+
+## What lies there when box i has fallen towards d (one of the four ways): {a, b} of the long heap, or {} when it sinks into itself.
+func heap_of(i: int, d: Vector3) -> Dictionary:
+	var b: Dictionary = boxes[i]
+	var s: Vector3 = b.b - b.a
+	if s.y < 9.0 or b.k in ["bridge", "beam", "rock"] or b.a.y > 2.0:
+		return {}
+	var long := minf(s.y * 0.72, 26.0)
+	var a := Vector3(b.a.x, 0, b.a.z)
+	var c := Vector3(b.b.x, 1.7, b.b.z)
+	if d.x > 0.0:
+		a.x = b.b.x
+		c.x = b.b.x + long
+	elif d.x < 0.0:
+		c.x = b.a.x
+		a.x = b.a.x - long
+	elif d.z > 0.0:
+		a.z = b.b.z
+		c.z = b.b.z + long
+	else:
+		c.z = b.a.z
+		a.z = b.a.z - long
+	if d.x != 0.0:                                    # a little narrower than the house
+		a.z += s.z * 0.12
+		c.z -= s.z * 0.12
+	else:
+		a.x += s.x * 0.12
+		c.x -= s.x * 0.12
+	var m := HALF - 8.0
+	a.x = clampf(a.x, -m, m)
+	a.z = clampf(a.z, -m, m)
+	c.x = clampf(c.x, -m, m)
+	c.z = clampf(c.z, -m, m)
+	if absf(canal) < HALF and a.z < canal + BANK + 1.0 and c.z > canal - BANK - 1.0:      # it stops at the water
+		if (b.a.z + b.b.z) * 0.5 < canal:
+			c.z = minf(c.z, canal - BANK - 1.0)
+		else:
+			a.z = maxf(a.z, canal + BANK + 1.0)
+	return {"a": a, "b": c} if c.x - a.x > 1.5 and c.z - a.z > 1.5 else {}
+
+## Box i comes down towards d; the new boxes that lie there instead.
+func topple(i: int, d: Vector3) -> Array:
+	var b: Dictionary = boxes[i]
+	if b.gone:
+		return []
+	fell.append(["b", i, int(d.x), int(d.z)])
+	var heap := heap_of(i, d)
+	_take(i)
+	var out := []
+	if b.k == "bridge" or b.a.y > 2.0:
+		return out
+	var s: Vector3 = b.b - b.a
+	if s.y > 3.0 and s.x > 2.5 and s.z > 2.5:              # the stump
+		var low := 1.5 if s.y < 9.0 else 2.3
+		out.append(_new(Vector3(b.a.x + s.x * 0.06, 0, b.a.z + s.z * 0.06), Vector3(b.b.x - s.x * 0.06, low, b.b.z - s.z * 0.06), "rubble", int(b.s)))
+	if not heap.is_empty():
+		out.append(_new(heap.a, heap.b, "rubble", int(b.s) + 7))
+	return out
+
+## Post i falls towards d (any way); it lies as a log along x or z.
+func fell_post(i: int, d: Vector3) -> int:
+	var p: Dictionary = posts[i]
+	if p.down:
+		return -1
+	p.down = true
+	fell.append(["p", i, int(signf(d.x)) if absf(d.x) > absf(d.z) else 0, int(signf(d.z)) if absf(d.x) <= absf(d.z) else 0])
+	var way_ := lean(d)
+	var to: Vector3 = p.p + way_ * float(p.h)
+	var a := Vector3(minf(p.p.x, to.x), 0, minf(p.p.z, to.z)) - Vector3(absf(way_.z), 0, absf(way_.x)) * 0.45
+	var b := Vector3(maxf(p.p.x, to.x), 0.62, maxf(p.p.z, to.z)) + Vector3(absf(way_.z), 0, absf(way_.x)) * 0.45
+	if in_canal(to.x, to.z) or absf(to.x) > HALF - 6.0 or absf(to.z) > HALF - 6.0:
+		return -1
+	return _new(a, b, "log", i)
+
+## The post a point is in, or -1.
+func post_at(p: Vector3, r: float = 0.55) -> int:
+	if p.y > 10.5 or absf(p.x) >= HALF or absf(p.z) >= HALF:
+		return -1
+	var c := cell_of(p.x, p.z)
+	if not _post_at.has(c):
+		return -1
+	for i in _post_at[c]:
+		var q: Dictionary = posts[i]
+		if not q.down and p.y < q.h and Vector2(p.x - q.p.x, p.z - q.p.z).length() < r:
+			return i
+	return -1
+
+## A saved fight: everything that had come down, once more.
+func again(list: Array) -> void:
+	for f in list:
+		if not (f is Array) or f.size() < 4:
+			continue
+		var d := Vector3(float(f[2]), 0, float(f[3]))
+		if str(f[0]) == "b" and int(f[1]) >= 0 and int(f[1]) < boxes.size():
+			topple(int(f[1]), d)
+		elif str(f[0]) == "p" and int(f[1]) >= 0 and int(f[1]) < posts.size():
+			fell_post(int(f[1]), d)
+
+## Boxes within r of p: [number, distance].
+func near(p: Vector3, r: float) -> Array:
+	var out := []
+	var done := {}
+	for c in _cells({"a": p, "b": p}, r):
+		for i in _in[c]:
+			if done.has(i):
+				continue
+			done[i] = true
+			var b: Dictionary = boxes[i]
+			var q := p.clamp(b.a, b.b)
+			var d := q.distance_to(p)
+			if d < r:
+				out.append([i, d])
+	return out
+
+## Keeps something that walks out of the canal, except on a bridge.
+func dry(was: Vector3, p: Vector3) -> Vector3:
+	if absf(p.z - canal) >= BANK + 0.4 or floor_at(p.x, p.z, 0.5) > 0.0:
+		return p
+	if absf(was.z - canal) >= BANK + 0.4:
+		p.z = canal + signf(was.z - canal) * (BANK + 0.4)
+	elif floor_at(was.x, was.z, 0.5) > 0.0:          # on a bridge: not over its side
+		p.x = was.x
+	return p
 
 func open_at(x: float, z: float) -> bool:
 	return _shut[cell_of(x, z)] == 0
@@ -200,7 +457,7 @@ func solid_at(p: Vector3) -> int:
 
 ## The highest thing to stand on under feet at height y.
 func floor_at(x: float, z: float, y: float) -> float:
-	var top := 0.0
+	var top := DEEP if absf(z - canal) < BANK and absf(x) < HALF else 0.0
 	for i in _in[cell_of(x, z)]:
 		var b: Dictionary = boxes[i]
 		if b.b.y <= y + STEP and b.b.y > top and x > b.a.x and x < b.b.x and z > b.a.z and z < b.b.z:
