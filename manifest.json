@@ -217,7 +217,7 @@
     "morris": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/morris.pck", "scene": "res://scenes/games/morris/morris.tscn", "updated": "2026-12-25"},
     "peg_solitaire": {"version": 18, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/peg_solitaire.pck", "scene": "res://scenes/games/peg_solitaire/peg_solitaire.tscn", "updated": "2026-12-25"},
     "box_pusher": {"version": 22, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/box_pusher.pck", "scene": "res://scenes/games/box_pusher/box_pusher.tscn", "updated": "2026-12-31"},
-    "kakuro": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/kakuro.pck", "scene": "res://scenes/games/kakuro/kakuro.tscn", "updated": "2026-12-25"},
+    "kakuro": {"version": 21, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/kakuro.pck", "scene": "res://scenes/games/kakuro/kakuro.tscn", "updated": "2026-12-31"},
     "nonogram": {"version": 18, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/nonogram.pck", "scene": "res://scenes/games/nonogram/nonogram.tscn", "updated": "2026-12-25"},
     "code_breaker": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/code_breaker.pck", "scene": "res://scenes/games/code_breaker/code_breaker.tscn", "updated": "2026-12-31"},
     "hanoi": {"version": 18, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/hanoi.pck", "scene": "res://scenes/games/hanoi/hanoi.tscn", "updated": "2026-12-25"},
