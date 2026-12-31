@@ -1,6 +1,7 @@
 extends Control
 
 const IntroFilm = preload("res://scripts/games/creation/intro_film.gd")
+const MenuStyles = preload("res://scripts/games/creation/menu_styles.gd")
 
 ## Creation -- start with Earth, Fire, Wind and Water and combine items to
 ## discover everything (the item total grows with updates). The whole UI is built in code; the logic
@@ -554,6 +555,8 @@ func _build_ui() -> void:
 		fit.stretch_mode = AspectRatioContainer.STRETCH_FIT
 		fit.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		fit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fit.offset_left = -44   # a little left of the middle: clear of the 💡 on a phone
+		fit.offset_right = -44
 		header.add_child(fit)
 		var logo := Control.new()
 		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -594,7 +597,7 @@ func _build_ui() -> void:
 	head_margin.add_theme_constant_override("margin_bottom", 10)
 	header.add_child(head_margin)
 	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 8)
+	top.add_theme_constant_override("separation", 2)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head_margin.add_child(top)
 	top.add_child(_icon_button("⏸", _on_pause))
@@ -613,10 +616,10 @@ func _build_ui() -> void:
 		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		top.add_child(gap)
 	hint_btn = _icon_button("💡", _on_hint)
-	hint_btn.custom_minimum_size = Vector2(104, 62)
+	hint_btn.custom_minimum_size = Vector2(88, 62)
 	top.add_child(hint_btn)
 	top.add_child(_icon_button("📖", _show_collection))
-	top.add_child(_icon_button("⚙", _show_settings))
+	top.add_child(_icon_button("⚙", _open_options))
 
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_top", 4)
@@ -734,6 +737,8 @@ func _build_ui() -> void:
 	tier_opt.item_selected.connect(_on_filter_changed.unbind(1))
 	tools.add_child(tier_opt)
 	_fill_tier_options()
+	for b in [sort_opt, view_opt, tier_opt, table.clear_btn]:
+		_bare(b)
 
 	info_label = Label.new()
 	info_label.add_theme_font_size_override("font_size", 18)
@@ -782,12 +787,24 @@ func _shrinkable(o: OptionButton) -> void:
 	o.clip_text = true
 	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
+## §19f (2026-12-31): header icons, filters and Clear all are bare; nine boxes stood on the play screen.
+## Only the frame goes, the theme keeps the colours (Light has dark words).
+func _bare(b: Button, side: float = 8.0) -> void:
+	var none := StyleBoxEmpty.new()
+	none.content_margin_left = side
+	none.content_margin_right = side
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, none)
+
 func _icon_button(text: String, handler: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(70, 62)
+	b.custom_minimum_size = Vector2(60, 62)   # was 70: the 💡 stood over the logo's last letters on a phone
 	b.add_theme_font_size_override("font_size", 28)
 	b.pressed.connect(handler)
+	_bare(b, 4.0)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(c, Color.WHITE)   # the header band is dark in every theme
 	return b
 
 func _fit_layout() -> void:
@@ -809,15 +826,24 @@ func _build_home() -> void:
 	home = HomeKit.new({
 		"help": Help,
 		"info": info,
+		"play_look": "gem", "play_color": Color("9b6bff"),  # STANDARDS §9.8a
+		"landing": "crest",   # S12 Filigree Crest over the key art (2026-12-31): six boxes and a scrolling list before (§19f)
+		"landing_style": MenuStyles,
+		"title_colors": [Color("ffb14a"), Color("8fd16a"), Color("bfe6ff"), Color("4aa8ff")],   # fire, earth, wind, water
+		"landing_art_alpha": 0.85,
+		"records": true,
+		"pause": "carousel",
+		"pause_plain": true,   # §19f: bare words
 		"accent": HomeKit.LIME,
 		"subtitle": "Combine four elements into everything.",
 		# The key art already shows the four elements: no drawn logo (the old one stays below).
 		"art": "res://games/creation/landing_bg.jpg",
-		"modes": [{"text": "▶  Play", "sub": "Combine items to discover new ones", "action": _on_play}],
+		"modes": [{"text": "Play", "glyph": "", "sub": "", "action": _on_play}],
 		"save_path": SAVE_PATH,
 		"resume": _on_play,
 		"quick_with_save": false,
 		"restart": _restart_table,
+		"options": _own_options,
 		"board": "Discoveries",
 		"board_note": "How many items you have discovered.",
 	})
@@ -1557,54 +1583,38 @@ func _show_collection() -> void:
 
 # ---------------------------------------------------------------- settings
 
-func _show_settings() -> void:
-	var box := _open_modal(tr("Settings"))
-	box.add_child(_body_label(tr("Item names"), pal.text, 22))
-	box.add_child(_segmented([tr("Auto"), "English", "Español"], ["auto", "en", "es"], str(engine.settings.lang), _on_lang_pick))
-	box.add_child(_body_label(tr("Item and tier names only. The app's language is in Options."), pal.dim, 17))
-	box.add_child(_body_label(tr("Theme"), pal.text, 22))
-	box.add_child(_segmented([tr("Auto"), tr("Dark"), tr("Light")], ["auto", "dark", "light"], str(engine.settings.theme), _on_theme_pick))
-	if skin == "voodoo":
-		box.add_child(_body_label(tr("The Voodoo look is always dark."), pal.dim, 17))
-	if engine.paywall_on and not engine.has_full():
-		var unlock := Button.new()
-		unlock.text = tr("Unlock the Full Game")
-		unlock.custom_minimum_size = Vector2(0, 60)
-		unlock.pressed.connect(_show_unlock)
-		box.add_child(unlock)
-	var reset := Button.new()
-	reset.text = tr("Reset progress")
-	reset.custom_minimum_size = Vector2(0, 60)
-	reset.pressed.connect(_confirm_reset)
-	box.add_child(reset)
-	_finish_modal(box)
+## 2026-12-31: the game's own settings live in the shared Options menu, last section (STANDARDS §7);
+## ⚙ over the table opens it there. Before: a pop-up of its own beside the kit's Options.
+func _open_options() -> void:
+	home._show_options("game")
+	var ov = home.get("_opt_overlay")
+	if ov != null and ov.has_meta("nav") and not ov.get_meta("nav").has_meta("glyph"):
+		ov.get_meta("nav").text = "‹  " + tr("Back")   # it goes back to the table, not Home
 
-func _segmented(labels: Array, values: Array, current: String, handler: Callable) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	for i in labels.size():
-		var b := Button.new()
-		b.text = labels[i]
-		b.toggle_mode = true
-		b.button_pressed = values[i] == current
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 56)
-		b.pressed.connect(handler.bind(values[i]))
-		row.add_child(b)
-	return row
+func _own_options(body: Control) -> void:
+	body.add_child(home._opt_caption("Item names"))
+	body.add_child(home.choice_row(["Auto", "English", "Español"], maxi(0, ["auto", "en", "es"].find(str(engine.settings.lang))),
+		func(i): _on_lang_pick(["auto", "en", "es"][i])))
+	body.add_child(home.label("Item and tier names only. The app's language is in Options.", 20, HomeKit.DIM, true))
+	body.add_child(home._opt_caption("Theme"))
+	body.add_child(home.choice_row(["Auto", "Dark", "Light"], maxi(0, ["auto", "dark", "light"].find(str(engine.settings.theme))),
+		func(i): _on_theme_pick(["auto", "dark", "light"][i])))
+	if skin == "voodoo":
+		body.add_child(home.label("The Voodoo look is always dark.", 20, HomeKit.DIM, true))
+	if engine.paywall_on and not engine.has_full():
+		body.add_child(home.opt_button(tr("Unlock the Full Game"), _show_unlock))
+	body.add_child(home.opt_button(tr("Reset progress"), _confirm_reset))
 
 func _on_lang_pick(value: String) -> void:
 	engine.settings.lang = value
 	lang = engine.resolve_lang(TranslationServer.get_locale())
 	_rename_everything()
 	_save_game()
-	_show_settings()
 
 func _on_theme_pick(value: String) -> void:
 	engine.settings.theme = value
 	_set_skin(skin)
 	_save_game()
-	_show_settings()
 
 ## Item names changed language: redraw chips, shelf and tier filter.
 func _rename_everything() -> void:

@@ -430,6 +430,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "paper", "play_color": Color("f4efe0"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Fill the grid from the clues.",
 		"logo": _draw_home_logo,
@@ -512,6 +513,7 @@ func _open_days() -> void:
 	go.disabled = r >= 0
 	go.pressed.connect(_play_day.bind(today))
 	body.add_child(go)
+	home.dress_play(go)   # §9.8a: the notebook page, like the Landing
 	if r >= 0:
 		body.add_child(HomeKit.label(tr("A new crossword comes at midnight."), 24, HomeKit.DIM, true))
 	if HomeKit.full_access() or home.can_offer():

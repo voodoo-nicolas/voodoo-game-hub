@@ -347,6 +347,7 @@ func _build_ui() -> void:
 		"retro": false,   # until 2026-12-24 true; both looks set their own light
 		"help": HELP,
 		"info": info,
+		"play_look": "stone", "play_color": Color("8d86a8"),  # STANDARDS §9.8a
 		"accent": WALL_X,
 		"solo_heading": "Endless",
 		# Owner 2026-12-12: a story with levels, checkpoints, weapons and bosses, before the endless descent.

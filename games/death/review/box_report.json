@@ -1,0 +1,33 @@
+{
+ "hash": "731b4bec113cc691",
+ "date": "2026-12-31",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 2,
+   "names": [
+    "QUICK GAME (Button)",
+    "CREATE GAME (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 2,
+   "names": [
+    "QUICK GAME (Button)",
+    "CREATE GAME (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 2,
+   "names": [
+    "QUICK GAME (Button)",
+    "CREATE GAME (Button)"
+   ],
+   "run": "PC 1540x720"
+  }
+ ]
+}
