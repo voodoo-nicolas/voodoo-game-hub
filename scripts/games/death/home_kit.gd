@@ -1275,7 +1275,7 @@ func _dress_stack() -> void:
 const PLAY_LOOKS := ["ticket", "arrow", "ribbon", "slash", "keycap", "plaque", "brush", "chevrons", "medal",
 	"chip", "card", "plank", "stone", "pencil", "tiles", "bubble", "neon", "bulbs", "scroll", "hazard", "pixel",
 	"candy", "die", "gem", "wave", "flag", "target", "chalk", "patch", "rope", "paper", "bolt", "planet", "leaf",
-	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton", "piece", "bullet", "coffin", "buzzer", "cell"]
+	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton", "piece", "bullet", "coffin", "buzzer", "cell", "gostone"]
 ## Only these nine are ever picked by themselves; the others are chosen for a game (cfg "play_look").
 const PLAY_AUTO := 9
 const PLAY_COLOURS := [Color("ff8a2a"), Color("ff4d5e"), Color("ec4fa8"), Color("9b4dff"), Color("2aa8ff"), Color("17c3c9"), Color("ffc533")]
@@ -1359,7 +1359,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	plate.queue_redraw()
 	var h := maxf(b.size.y, b.custom_minimum_size.y)
 	var left: float = {"medal": h + 8.0, "slash": 44.0, "ticket": 34.0, "ribbon": 40.0, "chevrons": 52.0,
-		"chip": h + 10.0, "piece": h + 10.0, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
+		"chip": h + 10.0, "piece": h + 10.0, "gostone": h + 10.0, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
 		"bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0, "domino": h * 0.72, "book": 46.0, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4,
 		"paper": 50.0, "hud": 34.0, "carton": 58.0, "bullet": h * 0.32, "coffin": h * 0.42, "buzzer": h * 0.4, "cell": h * 1.0}.get(look, 24.0)
 	var right: float = {"arrow": h * 0.4 + 10.0, "ticket": 64.0, "ribbon": 40.0, "chevrons": 52.0, "slash": 30.0,
@@ -1381,7 +1381,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 			ink = color.darkened(0.45) if color.get_luminance() > 0.35 else color
 		"paper":
 			ink = Color("1d2a5c")
-		"scroll", "carton":
+		"scroll", "carton", "gostone":
 			ink = Color("3a2310")
 		"neon":
 			ink = color.lerp(Color.WHITE, 0.55)
@@ -1582,6 +1582,21 @@ class _PlayPlate extends Control:
 				draw_arc(mid, r * 0.88, PI * 1.05, PI * 1.75, 20, Color(1, 1, 1, 0.45), 3.0, true)
 				draw_colored_polygon(_pts([Vector2(-0.42, 0.30), Vector2(-0.46, -0.22), Vector2(-0.20, 0.02), Vector2(0.0, -0.38),
 					Vector2(0.20, 0.02), Vector2(0.46, -0.22), Vector2(0.42, 0.30)].map(func(p): return p * r), mid), Color("ffd66b"))
+			"gostone":  # a polished stone set on a strip of the wooden board (Five in a Row)
+				var r := h * 0.46
+				var strip := Rect2(Vector2(r, h * 0.10) + sink, Vector2(w - r, h * 0.76))
+				_round(Rect2(strip.position + Vector2(0, h * 0.08), strip.size), Color("7a5228"), 8)
+				_round(strip, Color("e6bf86"), 8)
+				draw_line(strip.position + Vector2(0, strip.size.y * 0.5), strip.position + Vector2(strip.size.x - 4.0, strip.size.y * 0.5), Color(0.35, 0.2, 0.05, 0.22), 2.0)
+				var gx := strip.position.x + h * 0.9
+				while gx < w - 10.0:
+					draw_line(Vector2(gx, strip.position.y), Vector2(gx, strip.end.y), Color(0.35, 0.2, 0.05, 0.22), 2.0)
+					gx += h * 0.72
+				var mid := Vector2(r + 2, h * 0.48) + sink
+				draw_circle(mid + Vector2(2, h * 0.07), r * 0.97, Color(0, 0, 0, 0.4))
+				draw_circle(mid, r * 0.97, c.darkened(0.22))
+				draw_circle(mid - Vector2(r, r) * 0.06, r * 0.88, c)
+				draw_circle(mid - Vector2(r, r) * 0.30, r * 0.34, Color(1, 1, 1, 0.55))
 			"card":  # a playing card on its side, a pip in two corners
 				_round(Rect2(0, 6, w, h - 6), Color(0, 0, 0, 0.5), 16)
 				_round(Rect2(Vector2(0, 0) + sink, Vector2(w, h - 8)), Color("fffaf0"), 16)
