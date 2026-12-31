@@ -206,7 +206,7 @@ func _build_ui() -> void:
 		"play": [{"text": "▶  " + tr("Play"), "action": _play_chosen}],
 		"more": [["🗺 Levels", GOLD, _open_levels], ["🌀 The Abyss", GOLD, _open_abyss], ["🛒 Shop", GOLD, _open_shop]],
 		"restart": _again,
-		"options": _add_game_options,
+		"options_controls": _add_game_options,
 		"pause": "carousel",
 		"pause_plain": true,   # §19f: bare words
 		"records": true,
