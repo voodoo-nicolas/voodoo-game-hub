@@ -104,6 +104,7 @@ const STRINGS := {
 		"Graphics": "Gráficos",
 		"Gravity always pulls you down. Without fuel the engine stops.": "La gravedad siempre te jala hacia abajo. Sin combustible, el motor se apaga.",
 		"Gravity on the Moon is about one sixth of Earth's.": "La gravedad en la Luna es más o menos un sexto de la de la Tierra.",
+		"Grid": "Cuadrícula",
 		"HOME": "MENÚ",
 		"Hangar": "Hangar",
 		"Hard": "Difícil",
