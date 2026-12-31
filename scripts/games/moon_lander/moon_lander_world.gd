@@ -25,6 +25,7 @@ var menu := ""                        # "" = the flight, "home" / "hangar" = beh
 
 var _env: Environment
 var _sun: DirectionalLight3D
+var _glow_up: DirectionalLight3D
 var _sky: MeshInstance3D
 var _sky_mat: ShaderMaterial          # paints the picture
 var _sky_port: SubViewport
@@ -102,6 +103,12 @@ func _ready() -> void:
 	_sun.shadow_bias = 0.08
 	_sun.shadow_normal_bias = 1.2
 	add_child(_sun)
+	_glow_up = DirectionalLight3D.new()       # lava and acid light the lander and the pads from below
+	_glow_up.shadow_enabled = false
+	_glow_up.light_energy = 0.42
+	_glow_up.basis = Basis.looking_at(Vector3(0.15, 1.0, -0.45))
+	_glow_up.visible = false
+	add_child(_glow_up)
 	cam = Camera3D.new()
 	cam.fov = 32.0
 	cam.near = 1.0
@@ -344,6 +351,10 @@ func setup(engine, foil: Color, cabin: Color) -> void:
 	_lit = land.scatter(e, look, _map, [90, 170, 320][quality])
 	_lit.append(land.ranges(e, look, _map))
 	_lit.append(_ground)
+	_glow_up.visible = land.lake_mat != null
+	if land.lake_mat:
+		_lit.append(land.lake_mat)
+		_glow_up.light_color = Color(look.gcol)
 	_make_pads()
 	_make_things()
 	_make_air()
@@ -436,6 +447,7 @@ func _make_things() -> void:
 		g.turn(Vector3(0, 0.32, 0), [[0.95, 0.0], [0.0, 0.03]], 10, {"ice": Color(0.6, 0.9, 1.0), "lava": Color(1.0, 0.4, 0.1), "gas": Color(0.5, 1.0, 0.2)}[v.kind], true)
 		g.into(mouth, Models.mat("light"), false)
 		mouth.position = W(Vector2(v.x, v.y))
+		mouth.visible = not e.wet(v.x)       # out of the lake it comes without a mouth
 		_map.add_child(mouth)
 		_vents.append(n)
 	_whirls = []
@@ -593,12 +605,30 @@ func tick(dt: float, thrust: bool) -> void:
 	for m in _lit:
 		m.set_shader_parameter("flash", _flash)
 	_ground.set_shader_parameter("under", Vector4(lander.position.x + (lander.position.y - _floor_at(lander.position.x)) * 0.12, lander.position.y - 1.0, 0.62 if lander.visible else 0.0, _flame_k))
+	if land.lake_mat:
+		land.lake_mat.set_shader_parameter("under", _ground.get_shader_parameter("under"))
+		_tick_lake(dt)
 	_ground.set_shader_parameter("burn_", _burn.light_color)
 	_sun.light_energy = SUN * float(look.e) + _flash * 2.0
 	if _air:
 		(_air.material_override as ShaderMaterial).set_shader_parameter("middle", Vector3(cam.position.x, cam.position.y - 8.0, 14.0))
 		var wide := maxf(_wide * 1.4, _wide * 1.4 * picture.x / picture.y)
 		(_air.material_override as ShaderMaterial).set_shader_parameter("box", Vector3(wide, _wide * 1.5 * maxf(1.0, picture.y / picture.x), 60.0))
+
+## Sparks and bubbles over the lava / acid, somewhere in the picture.
+func _tick_lake(dt: float) -> void:
+	if quality == 0 or randf() > dt * 7.0:
+		return
+	var at := Vector3(cam.position.x + randf_range(-0.6, 0.6) * _wide, land.lake + 0.2, randf_range(-30.0, 34.0))
+	if land.height(at.x, at.z) > land.lake - 0.6:
+		return
+	if e.liquid() == "lava":
+		for i in 4:
+			fx.puff(true, at, Vector3(randf_range(-2.5, 2.5), randf_range(4, 10), randf_range(-1, 1)), randf_range(0.8, 1.6), 0.45, 0.1, Color(1.0, 0.55, 0.15, 0.95), 0.3, 7.0)
+		fx.puff(true, at, Vector3(0, 0.6, 0), 0.7, 0.8, 3.4, Color(1.0, 0.5, 0.1, 0.5), 1.0)
+	else:
+		fx.puff(true, at, Vector3(0, 0.5, 0), 0.8, 0.5, 2.0, Color(0.6, 1.0, 0.3, 0.45), 1.0)
+		fx.puff(false, at + Vector3(0, 0.6, 0), Vector3(randf_range(0.5, 1.5), 1.6, 0), 2.6, 1.4, 6.0, Color(0.55, 0.85, 0.3, 0.13), 0.4)
 
 func _floor_at(x: float) -> float:
 	return (e.size.y - e.ground_at(x / U)) * U
@@ -625,7 +655,7 @@ func _flame(dt: float, on: bool, boost: bool) -> void:
 		return
 	_dust_t = 0.0
 	var down := lander.basis * Vector3(0, -1, 0)
-	fx.puff(false, lander.position + down * (2.0 + long) + Vector3(0, 0, -0.5), down * 7.0 + Vector3(randf_range(-1, 1), 0, 0), 0.9, 0.6, 2.4, Color(0.75, 0.75, 0.8, 0.13))
+	fx.puff(false, lander.position + down * (2.0 + long) + Vector3(0, 0, -0.5), down * 7.0 + Vector3(randf_range(-1, 1), 0, 0), 0.9, 0.6, 2.4, Color(Color(look.haze).lightened(0.35), 0.09))
 	var gy := _floor_at(lander.position.x)
 	var h := lander.position.y - 1.8 - gy
 	if h < 11.0:                        # the engine blows dust along the ground
@@ -876,9 +906,18 @@ func on_event(ev: Array) -> void:
 			fx.ring(W(ev[2]), Color(Color(look.top), 0.4), 8, 7.0)
 			_shake = maxf(_shake, clampf(float(ev[1]) / 90.0, 0.25, 0.9))
 		"hurt":
-			if str(ev[2]) != "gas":
+			if not str(ev[2]) in e.STEADY:
 				_shake = maxf(_shake, 0.6)
 				fx.sparks(at, Color(1.0, 0.6, 0.25), 14, 13.0)
+		"splash", "burn":
+			var hot: bool = ev[1] == "lava"
+			var q := W(ev[2], 1.6)
+			var c := Color(1.0, 0.5, 0.12, 0.95) if hot else Color(0.6, 1.0, 0.25, 0.9)
+			for i in (16 if ev[0] == "splash" else 6):
+				fx.puff(true, q + Vector3(randf_range(-2.0, 2.0), 0, 0), Vector3(randf_range(-7, 7), randf_range(5, 14), randf_range(-1, 3)), randf_range(0.5, 1.1), 0.9, 0.2, c, 0.4, 16.0)
+			for i in 3:
+				fx.puff(false, q + Vector3(randf_range(-1.5, 1.5), 1.0, 0), Vector3(randf_range(-1, 1), randf_range(4, 8), 0), 1.4, 1.2, 5.0, Color(0.12, 0.10, 0.10, 0.45) if hot else Color(0.6, 0.85, 0.35, 0.3), 1.0)
+			_shake = maxf(_shake, 0.45 if ev[0] == "splash" else 0.25)
 		"blocked":
 			fx.puff(true, at + Vector3(0, 0, 2), Vector3.ZERO, 0.35, 6.0, 10.0, Color(0.35, 0.8, 1.0, 0.7))
 		"use":
