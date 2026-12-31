@@ -1304,6 +1304,10 @@ func dress_play(b: Button) -> void:
 	if look != "own":
 		dress_button(b, look, play_colour())
 		b.get_node("PlayPlate").colors = cfg.get("play_colors", [])
+		if look == "neon" and bool(cfg.get("retro", false)):   # the retro filter paints a tinted fill and tinted words one flat colour
+			b.get_node("PlayPlate").dark = true
+			for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+				b.add_theme_color_override(k, Color.WHITE)
 
 ## The result card's main action (Play Again, Next Level...) wears it too, in every game with a look of its
 ## own: the one button of the card that has a box (§19f), found by its words. cfg "result_own": true = leave them.
@@ -1421,6 +1425,7 @@ static func _fit_dressed(b: Button, margins: float) -> void:
 
 ## Draws the shape behind a dressed PLAY button (a handful of polygons, redrawn only on state change).
 class _PlayPlate extends Control:
+	var dark := false   # neon in a retro-filter game: a near-black fill
 	var look := "ticket"
 	var colors: Array = []   # "tiles": a colour per letter (cfg "play_colors"), else all the same
 	var color := Color("ff8a2a")
@@ -1606,7 +1611,7 @@ class _PlayPlate extends Control:
 				draw_circle(Vector2(w - h * 0.3, h * 0.62), h * 0.05, Color(1, 1, 1, 0.5))
 			"neon":  # a glass tube, no fill
 				var box := Rect2(8, 8, w - 16, h - 16)
-				_round(box, Color(c.darkened(0.68), 0.9), h * 0.3)
+				_round(box, Color(c.darkened(0.88 if dark else 0.68), 0.9), h * 0.3)
 				for g in [[18.0, 0.10], [11.0, 0.2], [6.0, 0.55]]:
 					_frame(box, Color(c, g[1]), g[0], h * 0.3)
 				_frame(box.grow(-2), color.lerp(Color.WHITE, 0.7), 2.0, h * 0.28)
