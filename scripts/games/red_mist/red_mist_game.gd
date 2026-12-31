@@ -40,6 +40,7 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 const UI = preload("res://scripts/common/ui.gd")
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const LANDING_ART := "res://games/red_mist/landing.jpg"
+const Landing = preload("res://scripts/games/red_mist/red_mist_landing.gd")
 const SAVE_PATH := "user://red_mist_save.json"
 const PROGRESS_PATH := "user://red_mist_progress.json"
 const PREFS_PATH := "user://red_mist_prefs.json"
@@ -433,7 +434,8 @@ func _build_ui() -> void:
 		# Menu style (docs/MENU_STYLES.md): S7 Diegetic Cinema; colours: blood red + dusk amber on the live valley.
 		#"landing": "cinema",  # [Dec-2026 audit] cinema = 12 text rows, and Archery Clash 2D uses it too
 		"landing": "brass",  # brass = the cartridge on the key art; utilities as icons
-		"landing_style": MenuStyles,
+		# "landing_style": MenuStyles,
+		"landing_style": Landing,   # 2026-12-30: the menu keeps off the painted title
 		"title_font": "res://games/red_mist/title.ttf",
 		"hide_title": ResourceLoader.exists(LANDING_ART),  # the key art shows "RED MIST" itself
 		"title_colors": [Color("ff4a3a"), Color("ffb26a")],
@@ -2037,15 +2039,25 @@ func _draw_landing_scene(c: Control) -> void:
 		# fading into the dark on the left where the menu sits; tall screens fill with it.
 		c.draw_rect(Rect2(Vector2.ZERO, s), Color("0a0706"))
 		if s.x > s.y:
-			var side := minf(s.y * 1.05, s.x)
-			var x0 := s.x - side
-			c.draw_texture_rect(art, Rect2(x0, (s.y - side) * 0.5, side, side), false)
+			var r: Rect2 = Landing.pic(s)
+			var side := r.size.x
+			var x0 := r.position.x
+			c.draw_texture_rect(art, r, false)
 			var bg := Color("0a0706")
 			var clear := Color(bg, 0.0)
+			if r.position.y > 0.0:   # squarish screens: the top and bottom edges melt too
+				var fh := side * 0.12
+				c.draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), Vector2(r.end.x, r.position.y + fh), Vector2(x0, r.position.y + fh)]), PackedColorArray([bg, bg, clear, clear]))
+				c.draw_polygon(PackedVector2Array([Vector2(x0, r.end.y - fh), Vector2(r.end.x, r.end.y - fh), r.end, Vector2(x0, r.end.y)]), PackedColorArray([clear, clear, bg, bg]))
 			c.draw_polygon(PackedVector2Array([Vector2(x0, 0), Vector2(x0 + side * 0.3, 0), Vector2(x0 + side * 0.3, s.y), Vector2(x0, s.y)]), PackedColorArray([bg, clear, clear, bg]))
 		else:
-			c.draw_texture_rect(art, Rect2((s.x - s.y) * 0.5, 0, s.y, s.y), false)
-			c.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.35))
+			# Until 2026-12-30 it filled the height, dimmed, and both ends of the painted title were cut.
+			var r: Rect2 = Landing.pic(s)
+			c.draw_texture_rect(art, r, false)
+			var bg := Color("0a0706")
+			var clear := Color(bg, 0.0)
+			var y0 := r.end.y - r.size.y * 0.3
+			c.draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(s.x, y0), Vector2(s.x, r.end.y), Vector2(0, r.end.y)]), PackedColorArray([clear, clear, bg, bg]))
 		c.draw_set_transform_matrix(Transform2D.IDENTITY)
 		return
 	c.draw_texture_rect(vp.get_texture(), Rect2(Vector2.ZERO, s), false)

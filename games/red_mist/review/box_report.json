@@ -1,6 +1,6 @@
 {
- "hash": "757b161b6d771ef0",
- "date": "2026-12-29",
+ "hash": "499d7b4409954052",
+ "date": "2026-12-30",
  "screens": [
   {
    "id": "landing",
@@ -136,7 +136,7 @@
    "names": [
     "@PanelContainer@55 (PanelContainer)",
     "▶ Next contract (Button)",
-    "@PanelContainer@661 (PanelContainer)"
+    "@PanelContainer@669 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },

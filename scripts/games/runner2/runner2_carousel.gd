@@ -54,7 +54,7 @@ class Menu extends Base:
 		var land := add_screen("landing", "landing", hero, false)
 		# §19f: only PLAY keeps a box; ←, NEW RUN, 🏆 and ⚙ are bare glowing glyphs.
 		_bare(corner(land, "←", kit._on_hub_pressed), Color.WHITE)
-		var tl := title(land, kit.tr("The Runner 2").to_upper())
+		var tl := title(land, kit.tr("The Runner").to_upper())
 		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		tl.add_theme_color_override("font_color", Color("eaf6ff"))
 		tl.add_theme_color_override("font_outline_color", Color("04101c"))
@@ -184,6 +184,9 @@ class Menu extends Base:
 		rec.position = Vector2(opt.position.x - rec.size.x - 18.0, opt.position.y)
 		footer.size = Vector2(s.x * 0.5, 30)
 		footer.position = Vector2(left + colw + 30.0, s.y - 40.0)
+		if s.x < s.y:   # upright: a line of its own under PLAY (it ran off the right edge)
+			footer.size.x = s.x - 2.0 * left
+			footer.position.x = left
 		Base.fit(footer, 17, footer.size.x)
 
 ## The Landing's live picture: the ship cruising past a world, the camera drifting round her. A dark

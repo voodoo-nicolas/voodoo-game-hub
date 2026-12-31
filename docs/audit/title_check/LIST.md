@@ -41,6 +41,8 @@ Cause: `tools/hub_preview_art.py` crops from the middle by default (pictures imp
 - Truth or Dare (`truth_or_dare`)
 
 ## Landings
+FIXED and LIVE 2026-12-30 (owner: "Fix the Landings"): Barrel Climb pack v17, Red Mist v14, DEATH v15, Beached 2D v31, The Runner v7. The Runner's "THE RUNNER 2" is fixed too. Pictures: `landings_before_after.jpg`.
+
 - Barrel Climb (`barrel_climb`), sideways and PC: the lower half of the painted title shows at the top, behind the written title. Upright is fine.
 - Red Mist (`red_mist`), sideways and PC: title whole, the tagline runs over the bottom of the letters. Upright: title cut at both sides, behind the menu.
 - DEATH (`death`), upright: no title, buttons squashed and partly off screen. Sideways and PC are fine.

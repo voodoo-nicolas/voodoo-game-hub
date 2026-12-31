@@ -16,6 +16,8 @@ const Castaway = preload("res://scripts/games/beached2/beached2_castaway.gd")
 const Solids = preload("res://scripts/games/beached2/beached2_solids.gd")
 const Nature = preload("res://scripts/games/beached2/beached2_nature.gd")
 const Land = preload("res://scripts/games/beached2/beached2_land.gd")
+const Flora = preload("res://scripts/games/beached2/beached2_flora.gd")
+const Shade = preload("res://scripts/games/beached2/beached2_shade.gd")
 
 const U := 60.0              # island units per metre
 # the island outline: a rounded box (|x/RX|^3 + |(z-CZ)/RZ|^3 = 1), metres
@@ -105,25 +107,17 @@ uniform float stars = 0.0;
 uniform float cloudiness = 0.2;
 uniform vec3 cloud_col : source_color = vec3(1.0);
 uniform float curse = 0.0;
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 sea_col : source_color = vec3(0.4, 0.6, 0.75);   // the far sea, as the sea shader paints it
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-float fbm(vec2 p) {
-	float v = 0.0;
-	float a = 0.5;
-	for (int i = 0; i < 3; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
-	return v;
-}
 void vertex() {
 	v_dir = VERTEX;
 }
 void fragment() {
 	vec3 d = normalize(v_dir);
+	if (d.y < -0.01) {      // under the horizon the sea lies over it: no clouds or stars worked out for nothing
+		ALBEDO = sea_col;
+	} else {
 	float h = clamp(d.y, 0.0, 1.0);
 	vec3 col = mix(horizon, top, pow(h, 0.5));
 	float up = smoothstep(-0.02, 0.06, d.y);
@@ -151,15 +145,33 @@ void fragment() {
 	lit = mix(lit, 1.0, curse);
 	col = mix(col, mix(col + vec3(0.04), mcol, lit), inside);
 	col += mcol * pow(max(dot(d, md), 0.0), 60.0) * 0.12 * up * step(0.0, md.y);
-	// clouds
-	vec2 cuv = d.xz / (d.y + 0.18) * 1.3 + vec2(TIME * 0.006, TIME * 0.002);
-	float c = fbm(cuv * 1.6);
-	float cov = smoothstep(0.78 - cloudiness * 0.55, 1.0 - cloudiness * 0.45, c + 0.18);
-	col = mix(col, cloud_col, cov * smoothstep(0.0, 0.14, d.y) * 0.92);
+	// clouds (2026-12-30: heaped fair-weather clouds with lit tops and grey undersides, read from the noise
+	// picture; the old ones were three rounds of noise maths per pixel and looked smeared)
+	vec2 cuv = d.xz / (d.y + 0.22) + vec2(TIME * 0.0035, TIME * 0.0012);
+	float c1 = texture(noise_tex, cuv * 0.21).r;
+	float c2 = texture(noise_tex, cuv * 0.83 + 0.37).r;
+	float c3 = texture(noise_tex, cuv * 0.21 + sun_dir.xz * 0.028).r;
+	float dens = c1 * 0.74 + c2 * 0.26;
+	float at = 0.70 - cloudiness * 0.44;
+	float cov = smoothstep(at, at + 0.10, dens);
+	float thick = smoothstep(at, at + 0.30, dens);
+	float lit_side = clamp(0.62 + (c1 - c3) * 3.2, 0.0, 1.0);
+	vec3 low_col = mix(cloud_col * vec3(0.66, 0.73, 0.82), horizon, 0.25);
+	vec3 cl = mix(low_col, cloud_col, clamp(lit_side + 0.30 - thick * 0.45, 0.0, 1.0));
+	col = mix(col, cl, cov * smoothstep(0.03, 0.20, d.y) * 0.95);
+	// a bank of far heaps standing on the horizon
+	vec2 ring = normalize(d.xz + 0.0001);
+	float heap = texture(noise_tex, ring * 0.33 + vec2(TIME * 0.0006, 0.2)).r;
+	float puff = texture(noise_tex, vec2(ring.x * 2.6 + ring.y * 1.9, d.y * 3.4) + 0.1).r;
+	float tall = max(heap - 0.42, 0.0) * (0.26 + cloudiness * 0.20) + (puff - 0.5) * 0.07;
+	float bank = smoothstep(0.0, 0.016, tall - d.y) * smoothstep(-0.01, 0.03, d.y);
+	vec3 bc = mix(mix(horizon, cloud_col, 0.45), cloud_col, clamp(d.y / max(tall, 0.03) * 0.9 + (puff - 0.5) * 1.3, 0.0, 1.0));
+	col = mix(col, bc, bank * 0.85);
 	// under the horizon: the far sea, so it reaches all the way round (the sea mesh stops at the camera's far
 	// distance); a hair-thin soft edge keeps the line from shimmering
 	col = mix(col, sea_col, 1.0 - smoothstep(-0.0025, 0.0012, d.y));
 	ALBEDO = col;
+	}
 }
 """
 
@@ -196,6 +208,17 @@ var _rim_focus: ShaderMaterial
 var _rimmed := {}            # node -> which rim it wears now
 var _arrows: Array = []
 var _dolphin: Node3D
+var flora                    # beached2_flora.gd: palms, undergrowth, bamboo, driftwood, barrels (2026-12-30)
+var shade                    # beached2_shade.gd: the painted shade on the sand (2026-12-30)
+var _cave_mat: ShaderMaterial
+var _standing: Array = []    # scenery that never moves, for the shade: {"p", "r", "h", ...}
+var _shade_dirty := true
+var _shade_wait := 0.0
+var _shade_way := Vector2.INF      # the sun the shade was painted for
+var _shade_sun := -1.0
+var _sun_from := Vector3.UP        # where the light comes from now, and how strong it is (0..1)
+var _sun_now := 0.0
+var _foot := {}              # node -> [radius, height] for the shade
 var land                     # beached2_land.gd: sand, sea and rock materials, boulders, bamboo (2026-12-22)
 var _sand_mat: ShaderMaterial
 var nature                   # beached2_nature.gd: weather you see and hear, the island's animals (2026-12-16)
@@ -338,6 +361,9 @@ func setup(e) -> void:
 	add_child(root)
 	sorted = root
 	land = Land.new()
+	land.lite = _kept_quality == 2
+	flora = Flora.new(land.noise_tex())
+	shade = Shade.new()
 	_build_env()
 	_build_terrain()
 	_build_sea()
@@ -347,10 +373,12 @@ func setup(e) -> void:
 	_build_scenery()
 	for id in D.PALMS:
 		var spec: Array = M.PALMS[id]
-		var p := _fit(_model(spec[0]), float(spec[1]))
+		# var p := _fit(_model(spec[0]), float(spec[1]))      # the kit's palms, until 2026-12-30
+		var kind := int(str(spec[0]).trim_prefix("#palm"))
+		var p: Node3D = flora.palm(kind, float(spec[1]), false)
 		p.position = to3(D.PALMS[id].pos, -0.1)
 		p.rotation.y = deg_to_rad(float(spec[2]))
-		p.scale = Vector3(TREE_SLIM, 1.0, TREE_SLIM)      # owner 2026-12-15: "make the trees a little thinner"
+		p.set_meta("palm", _palm_shade(kind, float(spec[1]), p.rotation.y, D.PALMS[id].pos))
 		root.add_child(p)
 		_palms[id] = p
 		Solids.add(D.PALMS[id].pos, PALM_SOLID * U)
@@ -451,6 +479,10 @@ func _set_quality(q: int) -> void:
 		sun.shadow_blur = 1.6 if quality == 0 else 0.6
 	if env:
 		env.glow_enabled = quality < 2
+	if land:
+		land.set_lite(quality == 2)
+	if flora:
+		flora.thin(quality == 2)
 
 ## Starts on the lightest picture and climbs while there is room (owner's PC, 2026-12-14: starting on the
 ## full picture and stepping down left a weak chip crawling for many seconds, and never stepped down at all
@@ -489,7 +521,12 @@ func _build_env() -> void:
 	sm.height = 880.0
 	sm.radial_segments = 32
 	sm.rings = 16
+	_sky_mat.set_shader_parameter("noise_tex", land.noise_tex())
 	_dome.mesh = sm
+	# drawn before every other see-through thing: a shader without depth writing counts as see-through, and sorted by
+	# distance (0: the camera is its middle) the dome was painted OVER the sea wherever no sand lies under it. The
+	# whole far sea was the dome's flat blue until 2026-12-30
+	_sky_mat.render_priority = -100
 	_dome.material_override = _sky_mat
 	_dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_dome.extra_cull_margin = 1000.0
@@ -529,6 +566,8 @@ func _build_terrain() -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = land.terrain_mesh(ground_h, n_of, U)
 	_sand_mat = land.sand_material()
+	_sand_mat.set_shader_parameter("shade_tex", shade.tex)
+	_sand_mat.set_shader_parameter("shade_rect", shade.rect())
 	mi.material_override = _sand_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
@@ -631,10 +670,13 @@ func _build_scenery() -> void:
 		var p := Vector2(x, z) * U
 		if n_of(p) > 0.86:
 			continue
-		var t := _fit(_model(M.JUNGLE_TREES[rng.randi() % M.JUNGLE_TREES.size()]), rng.randf_range(5.5, 9.5))
+		# var t := _fit(_model(M.JUNGLE_TREES[rng.randi() % M.JUNGLE_TREES.size()]), rng.randf_range(5.5, 9.5))
+		var kind := rng.randi() % M.JUNGLE_TREES.size()      # the same draws as the kit trees took: each stays where it was
+		var tall := rng.randf_range(5.5, 9.5)
+		var t: Node3D = flora.palm(kind, tall, true)
 		t.position = to3(p, -0.1)
 		t.rotation.y = rng.randf() * TAU
-		t.scale = Vector3(TREE_SLIM, 1.0, TREE_SLIM)
+		_standing.append(_palm_shade(kind, tall, t.rotation.y, p))
 		root.add_child(t)
 		Solids.add(p, TREE_SOLID * U)
 	# bushes: smaller and more of them (owner 2026-12-15: "make the green bushes smaller and more plentiful";
@@ -649,26 +691,16 @@ func _build_scenery() -> void:
 		rng.randi()
 		rng.randf_range(0.6, 1.5)
 		rng.randf()
-	for i in BUSH_COUNT:
-		var x := brng.randf_range(-25.0, 26.0)
-		var z := brng.randf_range(-22.5, -12.8)
-		var p := Vector2(x, z) * U
-		if n_of(p) > 0.89:
-			continue
-		var b := _fit(_model(M.BUSHES[brng.randi() % M.BUSHES.size()]), brng.randf_range(0.3, 0.8))
-		b.position = to3(p)
-		b.rotation.y = brng.randf() * TAU
-		root.add_child(b)
-	for i in 60:
+	# (the kits' paper bushes stood here until 2026-12-30: `_undergrowth` plants ferns, broad leaves, hibiscus and grass)
+	_undergrowth(brng)
+	for i in 60:      # replay the old flower draws, so the rocks after them stay put
 		var x := rng.randf_range(-24.0, 25.0)
 		var z := rng.randf_range(-20.0, -11.5)
-		var p := Vector2(x, z) * U
-		if n_of(p) > 0.84:
+		if n_of(Vector2(x, z) * U) > 0.84:
 			continue
-		var f := _fit(_model(M.FLOWERS[rng.randi() % M.FLOWERS.size()]), rng.randf_range(0.25, 0.5))
-		f.position = to3(p)
-		f.rotation.y = rng.randf() * TAU
-		root.add_child(f)
+		rng.randi()
+		rng.randf_range(0.25, 0.5)
+		rng.randf()
 	# the cave rock: cliffs piled round a dark mouth that faces the camp
 	for c in [[0, 0.0, 0.0, 7.0, 0], [1, -3.2, 1.6, 5.2, 80], [2, 2.6, -2.2, 5.8, 200], [3, -1.0, -3.4, 6.4, 130], [1, 2.8, 2.6, 3.6, 300]]:
 		# var cl := _fit(_model(M.CLIFFS[int(c[0])]), float(c[3]))      # the kit's flat grey cliffs
@@ -676,19 +708,39 @@ func _build_scenery() -> void:
 		cl.position = Vector3(ROCK.x + float(c[1]), ground_h(Vector2(ROCK.x + float(c[1]), ROCK.z + float(c[2])) * U) - 0.5, ROCK.z + float(c[2]))
 		cl.rotation.y = deg_to_rad(float(c[4]))
 		root.add_child(cl)
+		_standing.append({"p": Vector2(cl.position.x, cl.position.z), "r": _footprint(cl), "h": float(c[3]) * 0.6})
 		Solids.add(Vector2(ROCK.x + float(c[1]), ROCK.z + float(c[2])) * U, _footprint(cl) * U)
+	# broken pillars leaning on the domes: [x, z from the middle, width, height, lean] (2026-12-30: the cave rock was a
+	# pile of smooth lumps; the Landing picture shows grey crags)
+	for c in [[-0.6, -1.4, 2.9, 6.4, 0.05], [1.2, -2.3, 2.5, 5.4, -0.10], [-2.2, -0.2, 2.6, 4.9, 0.13], [-1.2, 1.5, 2.3, 4.3, 0.10], [0.7, 0.5, 2.3, 5.2, -0.05],
+			[-3.6, 1.6, 2.2, 3.3, 0.16], [-3.0, 3.0, 1.9, 2.1, 0.10], [-1.2, 3.3, 1.8, 2.7, 0.04], [0.8, 3.0, 1.7, 3.1, -0.06], [2.3, -3.4, 2.1, 4.0, -0.14],
+			[3.7, -2.0, 1.8, 2.9, -0.16], [2.2, -0.9, 2.0, 4.4, -0.08], [-4.3, -0.6, 1.9, 2.4, 0.18], [0.2, -4.4, 2.4, 3.8, 0.0]]:
+		var px := ROCK.x + float(c[0])
+		var pz := ROCK.z + float(c[1])
+		var pl: Node3D = land.crag(int(c[2] * 10.0) + int(c[3] * 10.0), float(c[2]), float(c[3]))
+		pl.position = Vector3(px, ground_h(Vector2(px, pz) * U) - 0.2, pz)
+		pl.rotation = Vector3(float(c[4]) * 0.6, float(c[2]) * 9.0, float(c[4]))
+		root.add_child(pl)
 	var mouth := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 1.25
 	sm.height = 2.9
 	mouth.mesh = sm
-	var mm := StandardMaterial3D.new()
-	mm.albedo_color = Color(0.03, 0.03, 0.05)
-	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mouth.material_override = mm
+	_cave_mat = land.cave_material()
+	mouth.material_override = _cave_mat
+	mouth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mouth.position = to3(D.CAVE.pos, 0.9) + Vector3(-0.9, 0, -0.5)
 	mouth.scale = Vector3(1.0, 1.0, 0.7)
 	root.add_child(mouth)
+	# broken stone round the mouth, so it is a hole in the rock and not a black egg on it (2026-12-30)
+	var face := Vector3(mouth.position.x - ROCK.x, 0, mouth.position.z - ROCK.z).normalized()
+	var across := Vector3(-face.z, 0, face.x)
+	for f in [[-10.0, 1.05, 0.95], [18.0, 0.85, 0.9], [50.0, 0.95, 0.85], [84.0, 1.25, 0.8], [118.0, 1.0, 0.85], [150.0, 0.9, 0.95], [186.0, 1.1, 1.0]]:
+		var a := deg_to_rad(float(f[0]))
+		var st: Node3D = land.rock(70 + int(f[0]), float(f[1]), float(f[2]), float(f[1]) * 0.9)
+		st.position = mouth.position + across * cos(a) * 1.35 + Vector3(0, sin(a) * 1.50 - 0.45, 0) + face * 0.10
+		st.rotation.y = a * 2.0
+		root.add_child(st)
 	# rocks: along the far ends of the beach and out in the water
 	for i in 34:
 		var ang := rng.randf() * TAU
@@ -707,6 +759,8 @@ func _build_scenery() -> void:
 		r.position = to3(p, -0.25)
 		r.rotation.y = rng.randf() * TAU
 		root.add_child(r)
+		if n_of(p) < 1.05:
+			_standing.append({"p": p / U, "r": rh * 0.55, "h": rh * 0.7})
 	# no shipwreck and no lifeboat (owner 2026-12-15: "it makes you think she could escape the island. THERE IS NO
 	# ESCAPE. plus people will want to get in it. same w the broken boat, they will want to explore it").
 	# Only the buoy comes, with a storm (Engine.WASHED_IN).
@@ -739,13 +793,69 @@ func _build_scenery() -> void:
 	for nd in _curse_nodes:
 		nd.visible = false
 
+## Ferns, broad leaves, hibiscus and grass behind the beach (`rng` = the bushes' own stream), dry beach grass where the
+## sand begins. Nothing grows on a spot she works at. Low and plentiful (owner 2026-12-15).
+func _undergrowth(rng: RandomNumberGenerator) -> void:
+	var noise := FastNoiseLite.new()      # the terrain mesh's own noise: plants stand where the ground is green
+	noise.seed = 7
+	noise.frequency = 0.09
+	var keep: Array = []
+	for lot in [D.SPOTS, D.PALMS, D.LOOKS, D.CAMP]:
+		for id in lot:
+			keep.append(lot[id].pos / U)
+			if lot[id].has("stand"):
+				keep.append(lot[id].stand / U)
+	keep.append(D.CAVE.pos / U)
+	keep.append(D.CAVE.stand / U)
+	var spots: Array = []
+	for i in 1500:
+		var x := rng.randf_range(-27.0, 27.0)
+		var z := rng.randf_range(-24.0, -8.5)
+		var p := Vector2(x, z)
+		var pick := rng.randf()
+		var size := rng.randf()
+		var turn := rng.randf() * TAU
+		var n := n_of(p * U)
+		if n > 0.90 or Vector2(x - ROCK.x, z - ROCK.z).length() < ROCK_R:
+			continue
+		var green := smoothstep(-9.5, -14.0, z + noise.get_noise_2d(x, z) * 3.0) * (1.0 - smoothstep(0.76, 0.9, n))
+		var kind := 5
+		if green < 0.12:
+			continue
+		if green < 0.42:
+			if pick > 0.55:
+				continue
+			kind = 6
+		elif pick < 0.19:
+			kind = 0
+		elif pick < 0.31:
+			kind = 1
+		elif pick < 0.42:
+			kind = 2 + (i % 3)
+		var tall: float = [lerpf(0.7, 1.25, size), lerpf(0.75, 1.3, size), 0.75 + 0.4 * size, 0.75 + 0.4 * size, 0.75 + 0.4 * size, lerpf(0.35, 0.75, size), lerpf(0.3, 0.6, size)][kind]
+		var free := true
+		for k in keep:
+			if p.distance_squared_to(k) < pow(0.55 + (tall * 0.7 if kind < 5 else 0.0), 2.0):
+				free = false
+				break
+		if not free:
+			continue
+		spots.append([kind, to3(p * U, -0.03), tall, turn])
+		if kind < 5:
+			_standing.append({"p": p, "r": tall * 0.32, "h": tall * 0.35})
+	flora.undergrowth(root, spots)
+
 # ================================================================ models
 
 func _model(key: String) -> Node3D:
-	if key == "#bamboo":
-		return land.bamboo()
+	# if key == "#bamboo":
+	# 	return land.bamboo()
+	if key.begins_with("#pebble"):
+		var k := int(key.trim_prefix("#pebble"))
+		return land.rock(k + 20, 1.0, 0.42 + 0.06 * (k % 3), 0.85)
 	if key.begins_with("#"):
-		return _shape(key)
+		var own: Node3D = flora.piece(key)
+		return own if own else _shape(key)
 	if not _packed.has(key):
 		var path := M.BASE + key + ".glb"
 		if not ResourceLoader.exists(path):
@@ -758,7 +868,33 @@ func _model(key: String) -> Node3D:
 	if not _matte.has(key):      # the kits' files leave "metallic" at glTF's default (1 = black without reflections)
 		_matte[key] = true
 		_make_matte(n)
+		if key.get_slice("/", 0) in ["ksurv", "kpir", "knat", "qsurv"]:
+			_paint_kit(n, not PLAIN.any(func(w): return w in key))
+			if "stump" in key or "/log" in key:      # pale pink in the kit: wood all over
+				_all_wood(n)
 	return n
+
+## Kit models that keep their own colours (no weathered wood): flags, food, plants, glass.
+const PLAIN := ["flag", "ksurv/fish", "crop", "bottle", "ghost", "flower", "grass", "plant", "tree_", "Backpack", "Knife", "Radio", "statue", "stone"]
+
+static func _all_wood(n: Node) -> void:
+	if n is MeshInstance3D and n.mesh:
+		for s in n.mesh.get_surface_count():
+			var m: Material = n.mesh.surface_get_material(s)
+			if m is ShaderMaterial:
+				m.set_shader_parameter("weather", 2.0)
+	for c in n.get_children():
+		_all_wood(c)
+
+## The kits' toy colours in this island's paint (Flora.PROP_SHADER). The meshes are shared, so once per model.
+func _paint_kit(n: Node, old: bool) -> void:
+	if n is MeshInstance3D and n.mesh:
+		for s in n.mesh.get_surface_count():
+			var m: Material = n.mesh.surface_get_material(s)
+			if m is BaseMaterial3D and m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+				n.mesh.surface_set_material(s, flora.prop_mat(m, old))
+	for c in n.get_children():
+		_paint_kit(c, old)
 
 static func _make_matte(n: Node) -> void:
 	if n is MeshInstance3D and n.mesh:
@@ -814,6 +950,10 @@ static func _tint(n: Node, c: Color) -> void:
 			if m is BaseMaterial3D:
 				var d: BaseMaterial3D = m.duplicate()
 				d.albedo_color = d.albedo_color * c
+				n.set_surface_override_material(s, d)
+			elif m is ShaderMaterial and m.get_shader_parameter("base") != null:      # a kit model in our own paint
+				var d: ShaderMaterial = m.duplicate()
+				d.set_shader_parameter("tint", c)
 				n.set_surface_override_material(s, d)
 	for ch in n.get_children():
 		_tint(ch, c)
@@ -1213,6 +1353,7 @@ func hammock_rest() -> Array:
 
 ## Matches what is on screen to the engine: debris, palms, structures, piles, the fire.
 func sync() -> void:
+	_shade_dirty = true      # looked at again within half a second (`_shade_tick`)
 	for id in _debris:
 		_debris[id].visible = engine.debris.get(id, false)
 	for k in _washed:
@@ -1228,6 +1369,8 @@ func sync() -> void:
 				fire = Fire.new()
 				fire.position = to3(D.CAMP[id].pos)
 				root.add_child(fire)
+				_make_matte(fire)
+				_paint_kit(fire, true)
 				_props[id] = fire
 			elif id == "hammock":
 				_hammock = _make_hammock()
@@ -1274,6 +1417,10 @@ func in_hammock() -> bool:
 	var bed := str(engine.sleep.get("bed", ""))
 	return bed == "hammock" or (bed == "shade" and engine.structures.has("hammock"))
 
+## Asleep on the frond bed right now.
+func on_frond_bed() -> bool:
+	return not engine.sleep.is_empty() and str(engine.sleep.get("bed", "")) == "frond_bed"
+
 ## The sky and the light for this moment (the game works them out from the real clock):
 ## `sky` = the day's keyframe colours, `sun_arc` / `moon_arc` = x 0..1 across the sky, y = height (below 0 = down).
 func set_sky(sky: Dictionary, sun_arc: Vector2, moon_arc: Vector2, moon_phase: float, stars: float, cloudiness: float,
@@ -1288,7 +1435,7 @@ func set_sky(sky: Dictionary, sun_arc: Vector2, moon_arc: Vector2, moon_phase: f
 	var top: Color = sky.sky_top
 	var hor: Color = sky.horizon
 	if wet:
-		var grey := Color(0.5, 0.55, 0.6) * lerpf(0.25, 1.0, inten)
+		var grey := (Color(0.34, 0.39, 0.45) if weather == "storm" else Color(0.5, 0.55, 0.6)) * lerpf(0.25, 1.0, inten)
 		top = top.lerp(grey, 0.6)
 		hor = hor.lerp(grey.lightened(0.15), 0.6)
 	if eclipse > 0.0:
@@ -1314,6 +1461,10 @@ func set_sky(sky: Dictionary, sun_arc: Vector2, moon_arc: Vector2, moon_phase: f
 	sun.visible = day > 0.01
 	if sun.visible:
 		sun.look_at_from_position(_key_from(sd) * 50.0, Vector3.ZERO, Vector3.UP)
+	_sun_from = _key_from(sd)
+	_sun_now = 0.0 if wet else snappedf(day * (1.0 - eclipse), 0.25)
+	if _cave_mat:
+		_cave_mat.set_shader_parameter("light", lerpf(0.12, 1.0, inten))
 	sun.light_color = Color(1.0, 0.96, 0.88).lerp(tint, 0.75)
 	sun.light_energy = 1.0 * day * (0.45 if wet else 1.0) * (1.0 - eclipse * 0.9)
 	sun.shadow_opacity = 0.75 if not wet else 0.4
@@ -1335,12 +1486,14 @@ func set_sky(sky: Dictionary, sun_arc: Vector2, moon_arc: Vector2, moon_phase: f
 	env.ambient_light_color = amb
 	env.ambient_light_energy = lerpf(0.7, 0.5, day)
 	env.fog_light_color = hor
-	env.fog_density = {"fog": 0.03, "storm": 0.012, "rain": 0.008, "drizzle": 0.005, "overcast": 0.004}.get(weather, 0.0015)
+	env.fog_density = {"fog": 0.03, "storm": 0.008, "rain": 0.006, "drizzle": 0.005, "overcast": 0.004}.get(weather, 0.0015)
 	_sea_mat.set_shader_parameter("horizon_col", hor)
+	_sea_mat.set_shader_parameter("top_col", top)
 	_sea_mat.set_shader_parameter("sun_dir", sd)
 	_sea_mat.set_shader_parameter("sun_col", Color(1.0, 0.93, 0.78).lerp(tint, 0.5))
 	_sea_mat.set_shader_parameter("sun_on", 0.0 if wet else day)
 	if _sand_mat:
+		_sand_mat.set_shader_parameter("caustic", 0.0 if wet else day)
 		_sand_mat.set_shader_parameter("rain", 1.0 if weather in ["rain", "storm", "drizzle"] else 0.0)
 	var water_light := (tint * lerpf(0.3, 1.0, inten)).lerp(Color(0.6, 0.64, 0.7) * lerpf(0.3, 1.0, inten), 0.5 if wet else 0.0)
 	if skull:
@@ -1402,6 +1555,8 @@ func tick(night: float, sea_amp: float, wind: float) -> void:
 	if _sand_mat:
 		_sand_mat.set_shader_parameter("level", tide)
 	land.rock_material().set_shader_parameter("level", tide)
+	flora.set_wind(wind)
+	_shade_tick(dt)
 	var k := 0
 	for id in _palms:
 		k += 1
@@ -1422,6 +1577,62 @@ func tick(night: float, sea_amp: float, wind: float) -> void:
 		var fl: float = nature.flash()
 		if fl > 0.0:      # lightning lights the whole island for a moment
 			env.ambient_light_energy = lerpf(env.ambient_light_energy, 2.2, fl)
+
+# ================================================================ the shade on the sand (2026-12-30)
+
+## What the shade painter needs to know about a palm: where its crown hangs from its foot, which star it throws.
+func _palm_shade(kind: int, h: float, turn: float, at: Vector2) -> Dictionary:
+	var top: Vector3 = flora.palm_heart(kind, h).rotated(Vector3.UP, turn)
+	return {"p": at / U, "r": 0.28, "h": h - 0.9, "kind": kind % Flora.PALM_KINDS, "top": Vector2(top.x, top.z), "turn": turn}
+
+## [radius, height] of a placed thing (measured once).
+func _foot_of(n: Node3D) -> Array:
+	if not _foot.has(n):
+		var acc := [null]
+		_aabb_of(n, n.transform.affine_inverse(), acc)
+		var b: AABB = acc[0] if acc[0] != null else AABB(Vector3.ZERO, Vector3.ONE * 0.4)
+		_foot[n] = [clampf((b.size.x + b.size.z) / 4.0 * 0.8, 0.12, 1.4), b.end.y]
+	return _foot[n]
+
+## Paints the shade again when the sun has moved on, its strength changed, or something was built or taken away.
+func _shade_tick(dt: float) -> void:
+	if castaway:      # her own shadow goes with her
+		var at: Vector3 = castaway.spot3()
+		var here := Vector2(at.x, at.z)
+		var on: bool = castaway.visible_on_land()
+		var ln := _ground_way() * (1.45 if on and not castaway.lying() else 0.25)
+		_sand_mat.set_shader_parameter("feet", Vector4(here.x, here.y, ln.x, ln.y) if on else Vector4(999.0, 999.0, 0.1, 0.0))
+		_sand_mat.set_shader_parameter("feet_on", _sun_now if quality == 2 else 0.0)
+	_shade_wait -= dt
+	if _shade_wait > 0.0:
+		return
+	_shade_wait = 0.5
+	var strength := _sun_now if quality == 2 else 0.0
+	var way := _ground_way()
+	if not _shade_dirty and strength == _shade_sun and (strength == 0.0 or way.distance_to(_shade_way) < 0.06):
+		return
+	_shade_dirty = false
+	_shade_sun = strength
+	_shade_way = way
+	var things := _standing.duplicate()
+	for id in _palms:
+		if _palms[id].visible:
+			things.append(_palms[id].get_meta("palm"))
+		else:
+			things.append({"p": D.PALMS[id].pos / U, "r": 0.3, "h": 0.4})
+	for lot in [_debris, _props, _piles]:
+		for id in lot:
+			var n: Node3D = lot[id]
+			if n.visible and n != _hammock and not id in ["fish_trap", "raft_section", "submarine", "seaweed"]:
+				var f := _foot_of(n)
+				things.append({"p": Vector2(n.position.x, n.position.z), "r": f[0], "h": f[1]})
+	if _shore.visible:
+		things.append({"p": Vector2(_shore.position.x, _shore.position.z), "r": 0.6, "h": 0.4})
+	shade.paint(things, way, strength)
+
+## Where shadows fall: metres on the ground per metre of height.
+func _ground_way() -> Vector2:
+	return (Vector2(-_sun_from.x, -_sun_from.z) / maxf(_sun_from.y, 0.1)).limit_length(1.9)
 
 func _follow(dt: float) -> void:
 	if cam_free:
@@ -1674,6 +1885,9 @@ func burst(p: Vector2, kind: String) -> void:
 	if kind == "spark":
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	q.material = m
+	if not kind in ["spark", "chips"]:      # dust: soft puffs, not little squares
+		q.size *= 2.2
+		q.material = Fire.puff_material()
 	c.mesh = q
 	c.color = col
 	var ramp := Gradient.new()

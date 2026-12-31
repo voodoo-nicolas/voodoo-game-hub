@@ -243,7 +243,8 @@ func _build_ui() -> void:
 		# which the kit shows only where the painted one is cropped away (the PC window).
 		# 2026-12-24: bare rows beside and under the painted title (Corner Ghost) instead of the old boxed kit Landing (§19f).
 		"landing": "ghost",
-		"landing_style": MenuStyles,
+		# "landing_style": MenuStyles,
+		"landing_style": preload("res://scripts/games/barrel_climb/barrel_climb_landing.gd"),   # 2026-12-30: the painted title whole on wide screens too
 		"landing_art_alpha": 0.8,
 		"title": TITLE_FOR_HOME,
 		"art_title": [0.15, 0.36],

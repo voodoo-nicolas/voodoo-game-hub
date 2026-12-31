@@ -176,3 +176,6 @@ Records' picture is dark.
 
 ## Not built yet (after M4 so far)
 Phone testing (online between real phones above all).
+
+## Upright Landing (owner 2026-12-30, "Fix the Landings")
+A narrow PC window (phones are locked sideways): the painted title across the top (`_red_only`: only its red letters), the skeleton under it (`Art.landing_rect`), the menu across the bottom. Sideways nothing changed.

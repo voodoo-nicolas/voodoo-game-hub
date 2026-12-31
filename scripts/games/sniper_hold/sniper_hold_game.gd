@@ -20,6 +20,7 @@ const Result = preload("res://scripts/games/sniper_hold/sniper_hold_result.gd")
 const Progress = preload("res://scripts/games/sniper_hold/sniper_hold_progress.gd")
 const Carousel = preload("res://scripts/games/sniper_hold/sniper_hold_carousel.gd")
 const Sound = preload("res://scripts/games/sniper_hold/sniper_hold_sound.gd")
+const Lens = preload("res://scripts/games/sniper_hold/sniper_hold_lens.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## Home screen + pause menu, copied into this game's folder by `hub.py sync`.
@@ -54,6 +55,10 @@ var world
 var view: SubViewport
 var box: SubViewportContainer
 var gun_pic: TextureRect
+var lens                         # glare, flash, smoke, the rim of the scope
+var _sun_in := 0                 # frames until it looks again whether the sun is hidden
+var _sun_to := 0.0
+var _ms := 33.0                  # what a frame of the hunt takes, evened out
 var hud
 var result
 var pad = null
@@ -144,9 +149,13 @@ func _build_ui() -> void:
 	gun_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gun_pic.visible = false
 	add_child(gun_pic)
+	lens = Lens.new()
+	add_child(lens)
+	lens.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud = Hud.new()
 	hud.game = self
 	add_child(hud)
+	hud.add_child(lens.glass)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if ResourceLoader.exists(PAD_PATH):
 		_add_pad()
@@ -323,6 +332,7 @@ func _begin(saved) -> void:
 	result.visible = false
 	box.visible = false
 	hud.reset()
+	lens.reset()
 
 func _load(_dt: float) -> void:
 	_load_step += 1
@@ -335,6 +345,11 @@ func _load(_dt: float) -> void:
 		engine = e
 		region = e.region
 		_fit_view()
+		var ids := {}
+		for a in e.animals:
+			ids[a.id] = true
+		Sound.hold(ids.keys(), e.rifles.map(func(x): return Data.find(Data.RIFLES, x).power))                   # files first, then shaders (see Look.hold)
+		Lens.pictures()
 		world.build(e, skin, quality())
 		load_k = 0.3
 		return
@@ -342,6 +357,13 @@ func _load(_dt: float) -> void:
 	while Time.get_ticks_msec() - t0 < 24:
 		if not world.build_step():
 			if not world.ready_step():
+				return
+			if Sound.make_one():                 # the voices of this region, one after the other
+				continue
+			# everything once in front of the camera, hidden by the loading screen: no shader is built later on
+			view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			load_k = 0.3 + 0.7 * world.progress()
+			if not world.warm_step():
 				return
 			Sound.wave("shot%d" % int(engine.rifle.power))
 			_enter()
@@ -365,6 +387,33 @@ func _show_gun() -> void:
 	gun_pic.position = r.position + world.gun_off * size.y
 	gun_pic.pivot_offset = r.size
 	gun_pic.rotation = world.gun_turn
+
+## The glare of the sun, and where the barrel ends.
+func _light(dt: float) -> void:
+	lens.visible = phase == "hunt"
+	if phase != "hunt":
+		lens.tick(dt)
+		return
+	if gun_pic.visible:
+		var h = world.hands
+		lens.muzzle = gun_pic.get_transform() * ((h.muzzle - h.part.position) * (gun_pic.size.y / maxf(h.part.size.y, 1.0)))
+	else:
+		lens.muzzle = Vector2(size.x * 0.54, size.y * 0.60)
+	var to: Vector3 = World.Look.sun_dir(world.look)
+	var see: float = -world.cam.global_basis.z.dot(to)
+	_sun_in -= 1
+	if _sun_in <= 0:
+		_sun_in = 8
+		_sun_to = 0.0
+		if see > 0.45 and not engine.scoped and not world.look.neon:
+			var eye: Vector3 = engine.eye()
+			_sun_to = engine.land.clear(eye, eye + to * 90.0)
+			_sun_to = _sun_to if _sun_to > 0.99 else 0.0
+	lens.sun_k = move_toward(lens.sun_k, _sun_to * smoothstep(0.45, 0.95, see) * (0.0 if engine.scoped else 1.0), dt * 3.0)
+	if lens.sun_k > 0.003:
+		lens.sun_at = world.cam.unproject_position(world.cam.global_position + to * 100.0) / Vector2(view.size) * size
+		lens.sun_col = Color(world.look.sun[0])
+	lens.tick(dt)
 
 func _enter() -> void:
 	phase = "hunt"
@@ -396,6 +445,7 @@ func _process(dt: float) -> void:
 		"load":
 			_load(dt)
 		"hunt":
+			_ms = lerpf(_ms, dt * 1000.0, 0.04)
 			_controls(dt)
 			# the rules take small steps, however slow the picture is
 			var n := ceili(dt / 0.034)
@@ -414,6 +464,7 @@ func _process(dt: float) -> void:
 			var skip: bool = _tap.has("fire") or _tap.has("skip")
 			_tap.clear()
 			film_now = world.film_step(dt, skip)
+			_finer(world.studio)
 			if film_now.is_empty():
 				phase = "hunt"
 				_tell(film_ev)
@@ -422,6 +473,7 @@ func _process(dt: float) -> void:
 		"end":
 			world.sync(dt)
 	_show_gun()
+	_light(dt)
 	_show_pad(phase == "hunt" and not engine.over)
 	if pad != null and pad.visible:
 		var now := [engine.scoped, engine.crouch, engine.bolt > 0.0, engine.call_t > 0.0, _hold, int(round(engine.zoom))]
@@ -430,6 +482,14 @@ func _process(dt: float) -> void:
 			pad.queue_redraw()
 	_catch_mouse(_mouse and phase in ["hunt", "film"] and not get_tree().paused)
 	hud.tick(dt)
+
+## In the dark room of the film there is little to draw: a device that has time left draws it sharper, a slow one stays quick.
+func _finer(on: bool) -> void:
+	var k: float = World.fine(Vector2(DisplayServer.window_get_size()), quality())
+	if on:
+		k = minf(k * clampf(30.0 / maxf(_ms, 1.0), 1.0, 1.6), 1.0)
+	if not is_equal_approx(view.scaling_3d_scale, k):
+		view.scaling_3d_scale = k
 
 func _show_pad(on: bool) -> void:
 	if pad == null:
@@ -530,6 +590,7 @@ func _shoot() -> void:
 	if e.fire(ev):
 		Sound.shot(self, int(e.rifle.power))
 		world.recoil()
+		lens.fire(float(e.rifle.power), e.scoped)
 		_buzz(30 + 14 * int(e.rifle.power))
 		_hold = false
 		if info:
