@@ -1682,6 +1682,10 @@ func review_part(n: int, d: int) -> void:
 	_menu()._step_part(d)
 	_menu().show.turn = _menu().show.want
 
+## The next fight has this drone along.
+func review_drone(id: String) -> void:
+	progress.data.drone = id
+
 ## A robot d metres in front of you, looking at you.
 func review_robot(kind: String, d: float, side: float = 0.0) -> Dictionary:
 	engine.yaw = 0.0

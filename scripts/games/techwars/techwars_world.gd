@@ -743,7 +743,7 @@ func sync(dt: float) -> void:
 	_robots(dt)
 	_flying(dt)
 	_drones(dt)
-	nv = move_toward(nv, 1.0 if e.nv and e.wasp == null else 0.0, dt * 5.0)
+	nv = move_toward(nv, 1.0 if (e.nv if e.wasp == null else e.night) else 0.0, dt * 5.0)   # the Wasp has its own eyes for the dark
 	if _env != null:                                   # night vision makes the most of what light there is; fire blinds it
 		_blind = maxf(0.0, _blind - dt * 1.6)
 		if _glow_mat != null:
