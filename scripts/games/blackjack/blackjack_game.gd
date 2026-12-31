@@ -597,6 +597,7 @@ func _build_home() -> void:
 		"landing_colors": [Color("1a0404"), Color("4a1208")],
 		"help": preload("res://scripts/games/blackjack/blackjack_help.gd"),
 		"info": info,
+		"play_look": "card", "play_color": Color("8b2fe0"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "Beat the dealer to 21. Your chips carry over between visits.",
 		"logo": _draw_home_logo,
