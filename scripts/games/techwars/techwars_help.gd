@@ -58,13 +58,13 @@ const CHALLENGES := [
 	{"id": "boss", "icon": "👑", "title": "Kingbreaker", "desc": "Bring down a boss.", "xp": 40},
 	{"id": "wave10", "icon": "🌊", "title": "Still Standing", "desc": "Reach wave 10 in Survival.", "xp": 50},
 	{"id": "net_win", "icon": "📡", "title": "Live Wire", "desc": "Win an online battle.", "xp": 30},
-	{"id": "timber", "icon": "🏚️", "title": "Timber!", "desc": "Crush a robot under a falling building.", "xp": 30},
-	{"id": "wasp", "icon": "🐝", "title": "Bee Sting", "desc": "Destroy a robot with a Wasp Drone.", "xp": 20},
-	{"id": "own_mech", "icon": "🔧", "title": "Made at Home", "desc": "Win a mission in a mech with four parts of your own choice.", "xp": 20},
-	{"id": "night_owl", "icon": "🌙", "title": "Night Owl", "desc": "Win a night mission.", "xp": 30},
+	{"id": "timber", "icon": "🏚️", "title": "Timber!", "desc": "Crush a robot under a falling building.", "xp": 20},
+	{"id": "wasp", "icon": "🐝", "title": "Bee Sting", "desc": "Destroy a robot with a Wasp Drone.", "xp": 10},
+	{"id": "own_mech", "icon": "🔧", "title": "Made at Home", "desc": "Win a mission in a mech with four parts of your own choice.", "xp": 10},
+	{"id": "night_owl", "icon": "🌙", "title": "Night Owl", "desc": "Win a night mission.", "xp": 20},
 	{"id": "hard_boss", "icon": "🔥", "title": "Iron Nerves", "desc": "Bring down a boss on Hard.", "xp": 70},
-	{"id": "free_world", "icon": "🌍", "title": "Off Switch", "desc": "Win every mission of the campaign.", "xp": 100},
-	{"id": "all_stars", "icon": "🏆", "title": "All of Them", "desc": "Win every star of every mission.", "xp": 120},
+	{"id": "free_world", "icon": "🌍", "title": "Off Switch", "desc": "Win every mission of the campaign.", "xp": 70},
+	{"id": "all_stars", "icon": "🏆", "title": "All of Them", "desc": "Win every star of every mission.", "xp": 90},
 ]
 
 ## Learning hook (STANDARDS §15): checked facts only.

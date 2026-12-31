@@ -1181,12 +1181,19 @@ class Menu extends Base:
 		more_btn.position = Vector2(30.0, s.y - tap - 10.0) if wide else Vector2((s.x - 230.0) * 0.5, 120.0)
 		fit(more_btn, 34, 220.0)
 		var pw := s.x * 0.125 if wide else s.x * 0.24        # the words round the mech
+		var back: Control = screens.hangar.get_node_or_null("Corner")
+		var from := maxf(s.y * 0.32, (back.position.y + back.size.y if back != null else 0.0) + tap * 0.5 + 1.0)      # the left words start under the back arrow
+		var till := minf(maxf(s.y * 0.74, from + tap * 3.0 + 3.0), more_btn.position.y - tap * 0.5 - 1.0)                                           # and end above Upgrades
+		var nth := 0
 		for i in PLACES.size():
 			var b: Button = place_btns[i]
 			b.size = Vector2(pw, tap)
 			b.clip_text = true
 			fit(b, 28, pw - 6.0)
 			b.position = Vector2((s.x * 0.016 if PLACES[i][2] == 0 else (x - 14.0 - pw if wide else s.x * 0.984 - pw)), s.y * float(PLACES[i][3]) * (1.0 if wide else 0.62) - tap * 0.5)
+			if wide and PLACES[i][2] == 0:
+				b.position.y = lerpf(from, till, nth / 3.0) - tap * 0.5
+				nth += 1
 		if g != null:
 			_refresh()
 
