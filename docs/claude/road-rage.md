@@ -215,11 +215,11 @@ Sharpness: the Garage view and, on quality 2, the race views set `scaling_3d_sca
 - **Knockout** (`rule "ko"`): the last kart at each red gate is out. Online ONE phone judges (`ko_judge`) and its list
   (`ko_log`) travels with every message: each phone deciding for itself gave a different order.
 - **Mid-race save**: `engine.snapshot()` / `restore()`; taken up again with a 3-2-1.
-- **The word** (2026-12-31, also in Wave King and Throttle): the judge's phone writes the final order and times down when its race has
+- **The word** (2026-12-31, also in Wave King, Throttle and Mini Racers): the judge's phone writes the final order and times down when its race has
   ended (`engine.net_word`) and every phone that has it sends it on in each "k" message ("f"); the first word stands, `net_hear`. Before,
   each phone kept its own order: two finishes in the same thousandth, a finish still on its way or computer drivers still out gave
   different cards, and two phones could both count the win. The card waits up to 3 s for it (`WORD_WAIT`). Finish times are kept in
-  thousandths, as they are sent. Wave King and Throttle still send "fin" for older games; Road Rage never had one, so a table with an
+  thousandths, as they are sent. Wave King and Throttle still send "fin" for older games; Road Rage and Mini Racers never had one, so a table with an
   older host keeps each phone's own order. In a Knockout the judge waits 0.35 s at the finish line (`KO_WAIT`).
   Test: `tools/test_race_finish_online.gd -- --game=<id>`: three phones moved on by hand, with late and lost messages.
 - **Host leaves online**: the first person still there drives the computer's karts on (`adopt` / `release`).

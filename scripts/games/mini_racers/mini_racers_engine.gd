@@ -193,6 +193,8 @@ func setup(track_index: int, humans: int, p_speed_class: int, solo: bool = false
 	ko_log.clear()
 	ko_judge = true
 	_own_finish = -1.0
+	_ko_seen = -1.0
+	word = []
 	_next_obj = 1
 	objs.clear()
 	karts.clear()
@@ -312,7 +314,8 @@ func step(dt: float) -> void:
 		for k in karts:
 			if k.human and not k.finished and not k.gone:
 				all_in = false
-		if all_in or (_own_finish >= 0.0 and t > _own_finish + 25.0):
+		# (a Knockout ends with the judge's last verdict)
+		if (all_in and rule != "ko") or (_own_finish >= 0.0 and t > _own_finish + 25.0):
 			_end_race()
 	elif not done:
 		var all_in := true
@@ -586,14 +589,17 @@ func _drive(k: Kart, dt: float) -> void:
 	var new_lap := lap_of(k)
 	if new_lap > old_lap and not k.finished:
 		if new_lap >= laps:
-			k.finished = true
-			k.finish_time = snappedf(t, 0.001)      # as the other phones will hear it, or a photo finish differs
-			finish_count += 1
-			if k.human and _own_finish < 0.0:
-				_own_finish = t
-			events.append(["finish", k.id, finish_count])
+			_finish(k)
 		else:
 			events.append(["lap", k.id, new_lap + 1])
+
+func _finish(k: Kart) -> void:
+	k.finished = true
+	k.finish_time = snappedf(t, 0.001)      # as the other phones will hear it, or a photo finish differs
+	finish_count += 1
+	if k.human and _own_finish < 0.0:
+		_own_finish = t
+	events.append(["finish", k.id, finish_count])
 
 ## How high the ground is at sample fi: the road, its ramps, and nothing at all over a hole.
 func ground(fi: float) -> float:
@@ -672,6 +678,8 @@ func ko_alive() -> int:
 ## would put out another one. Its verdicts travel with every message, so a lost one does no harm.
 var ko_judge := true
 var ko_log: Array = []       # [kart, race clock] in the order they went out
+const KO_WAIT := 0.35
+var _ko_seen := -1.0
 
 func net_ko(list: Array) -> void:
 	for i in range(ko_log.size(), list.size()):
@@ -694,6 +702,11 @@ func _knockout() -> void:
 			last = k
 	if through < alive - 1:
 		return
+	if net and alive == 2:      # over the finish: a rival who was there first may still be on the way in a message
+		if _ko_seen < 0.0:
+			_ko_seen = t
+		if t < _ko_seen + KO_WAIT:
+			return
 	_put_out(last, t)
 
 func _put_out(last: Kart, at: float) -> void:
@@ -1288,7 +1301,7 @@ func net_apply(list: Array) -> void:
 		k.hop_t = float(raw[22])
 		if int(raw[20]) == 1 and not k.finished:
 			k.finished = true
-			k.finish_time = float(raw[21])
+			k.finish_time = snappedf(float(raw[21]), 0.001)
 			finish_count += 1
 			events.append(["finish", k.id, finish_count])
 
@@ -1396,6 +1409,10 @@ func net_gone(id: int) -> void:
 # ---------- places ----------
 
 func _rank() -> void:
+	if done and not word.is_empty():
+		for i in word[1].size():
+			karts[word[1][i]].place = i + 1
+		return
 	var order := karts.duplicate()
 	order.sort_custom(_ahead)
 	for i in order.size():
@@ -1405,7 +1422,7 @@ func _ahead(a: Kart, b: Kart) -> bool:
 	if a.out != b.out:
 		return b.out
 	if a.out:
-		return a.finish_time > b.finish_time    # Knockout: who lasted longer
+		return a.finish_time > b.finish_time or (a.finish_time == b.finish_time and a.id < b.id)    # Knockout: who lasted longer
 	if a.finished != b.finished:
 		return a.finished
 	if a.finished:
@@ -1413,17 +1430,56 @@ func _ahead(a: Kart, b: Kart) -> bool:
 	return a.prog + a.along > b.prog + b.along
 
 func _end_race() -> void:
+	if done:
+		return
 	done = true
+	_done_t = t
 	events.append(["over", -1, 0])
 
 ## Finishing order as kart ids (first = winner).
 func results() -> Array:
+	if done and not word.is_empty():
+		return word[1].duplicate()
 	var order := karts.duplicate()
 	order.sort_custom(_ahead)
 	var ids: Array = []
 	for k in order:
 		ids.append(k.id)
 	return ids
+
+## What the result card says about it: the time, -1 = out, -2 = not in yet. Online the word has it.
+func final_time(k: Kart) -> float:
+	if done and not word.is_empty():
+		return float(word[2][word[1].find(k.id)])
+	return -1.0 if k.out else (k.finish_time if k.finished else -2.0)
+
+## The word: the order everybody came in, for all phones the same. Each phone's own idea of it can differ (a finish
+## still on its way, the computer's karts still out there), so the phone that judges writes it down a moment after its
+## race has ended (who comes in till then still gets a time), and every phone that has it sends it on with each
+## message: one that got lost does no harm.
+## [seat whose phone wrote it, ids with the winner first, their final_time]
+var word: Array = []
+var _done_t := 0.0
+const WORD_T := 1.5
+
+func net_word(seat: int) -> Array:
+	if word.is_empty() and done and ko_judge and (rule == "ko" or t > _done_t + WORD_T):
+		var ids := results()
+		word = [seat, ids, ids.map(func(id): return snappedf(final_time(karts[id]), 0.001))]
+	return word
+
+## Another phone's word. The first one stands; should two phones have written one, the lower seat's. True = it is new.
+func net_hear(w: Array) -> bool:
+	if w.size() < 3 or not (w[1] is Array) or not (w[2] is Array) or w[1].size() != karts.size() or w[2].size() != karts.size():
+		return false
+	var ids: Array = w[1].map(func(x): return int(x))
+	for k in karts:
+		if not (k.id in ids):
+			return false
+	if not word.is_empty() and int(word[0]) <= int(w[0]):
+		return false
+	word = [int(w[0]), ids, w[2].map(func(x): return snappedf(float(x), 0.001))]
+	return true
 
 # ---------- the computer drivers ----------
 

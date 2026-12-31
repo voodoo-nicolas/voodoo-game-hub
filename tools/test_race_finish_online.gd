@@ -1,15 +1,16 @@
 extends SceneTree
 
-## Close finishes online: does every phone show the same final order? Wave King, Throttle and Road Rage.
+## Close finishes online: does every phone show the same final order? Wave King, Throttle, Road Rage and
+## Mini Racers.
 ##   godot --headless --path . --script res://tools/test_race_finish_online.gd -- --game=wave_kings
-##   (or throttle / road_rage; APPDATA on an empty folder: it writes stats and prefs)
+##   (or throttle / road_rage / mini_racers; APPDATA on an empty folder: it writes stats and prefs)
 ## Three copies of the game at one table (the fake server of tools/test_online_table.gd), moved on by hand in steps of
 ## 40 ms, so nothing depends on how busy the PC is. The server here can be late for one phone (`late`) or lose a
 ## message (`lose`), as the real one does. The boats do not have to be driven round: `_cross` puts one over the line.
 
 const T = preload("res://tools/test_online_table.gd")
 const STEP := 0.04          # (the games cut it into two steps of 20 ms)
-const KINDS := {"wave_kings": "boats", "throttle": "bikes", "road_rage": "karts"}
+const KINDS := {"wave_kings": "boats", "throttle": "bikes", "road_rage": "karts", "mini_racers": "karts"}
 
 ## The fake server on this test's clock: race messages wait their turn, everything else goes at once.
 class SlowServer extends "res://tools/test_online_table.gd".FakeServer:
@@ -221,7 +222,7 @@ func _run() -> void:
 	await _play(9.0, true)
 	_same("knockout, late news", 4)
 
-	print("3. everybody is in, two computer drivers still race; one phone hears nothing for two seconds, \"fin\" is lost")
+	print("3. everybody is in, two computer drivers still race; one phone hears nothing for three seconds, \"fin\" is lost")
 	await _race("race")
 	server.lose = ["fin"]
 	for who in [3, 4, 5]:
@@ -230,7 +231,7 @@ func _run() -> void:
 	_cross(0, 0)
 	_cross(2, 2)
 	await _play(0.4)
-	server.late[_room(1)] = 2.0
+	server.late[_room(1)] = 3.0
 	_place(_units(games[0].engine)[5], 260, 0.0)      # the last one passes the others: phone 1 does not know yet
 	_cross(1, 1)
 	await _play(9.0, true)
