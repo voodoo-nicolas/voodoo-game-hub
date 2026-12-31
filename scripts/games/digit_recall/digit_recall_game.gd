@@ -420,6 +420,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help (money model, owner 2026-12-23)
 		"help": preload("res://scripts/games/digit_recall/digit_recall_help.gd"),
 		"info": info,
+		"play_look": "pixel", "play_color": Color("ff5a5f"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Remember the number, then type it back. It grows every round.",
 		"logo": _draw_home_logo,
