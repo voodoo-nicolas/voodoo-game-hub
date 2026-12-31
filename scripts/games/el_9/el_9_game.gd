@@ -160,6 +160,7 @@ func _build_home() -> void:
 		"menu_color": Color("ffd23c"),
 		"help": HELP,
 		"info": info,
+		"play_look": "chip", "play_color": Color("ffd23c"),  # STANDARDS §9.8a
 		"accent": HomeKit.LIME,
 		"subtitle": "Start from the 9 of oros and build the ladders. First out wins.",
 		"logo": _draw_home_logo,
