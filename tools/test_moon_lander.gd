@@ -91,6 +91,29 @@ func _rules() -> int:
 	e.state = "crashed"
 	e.next()
 	bad += _expect(e.state == "flying" and e.gate_i == 2, "a race crash goes on from the last gate")
+	# the first missions help: more fuel, hull and shields, less each mission
+	var full := []
+	for lv in [1, 3, 5, 8, 9]:
+		e.prepare("campaign", lv)
+		full.append([snappedf(e.fuel, 1.0), snappedf(e.hull, 1.0), int(e.charges.shield)])
+	print("fuel, hull, shields on missions 1 3 5 8 9: ", full)
+	bad += _expect(full[1][0] > 480.0 and full[1][1] == 150.0 and full[1][2] == 3 and full[2][2] == 2, "missions 1-3 have half as much again")
+	bad += _expect(full[4][1] == 100.0 and full[4][2] == 1, "from mission 9 on it is as before")
+	# meteors do not aim, and spare the bases half of the time
+	for lv in [5, 28, 54]:
+		e.prepare("campaign", lv)
+		e.clock = 30.0
+		var a: float = e.meteor_x(7)
+		e.pos = Vector2(a + 900.0, 300.0)
+		e.vel = Vector2(200, 0)
+		bad += _expect(e.meteor_x(7) == a, "a meteor falls where it falls, wherever the lander is")
+		var on := 0
+		var plain := 0
+		for n in 4000:
+			on += int(e._on_base(e.meteor_x(n)))
+			plain += int(e._on_base(e._meteor_roll(n, 0)))
+		print("meteors on a base, level %d: %.1f%% (evenly spread: %.1f%%)" % [lv, on / 40.0, plain / 40.0])
+		bad += _expect(on > plain * 0.4 and on < plain * 0.6, "half as many meteors on the bases")
 	for lv in range(1, 65):
 		e.prepare("campaign", lv)
 		bad += _expect(e.pads.size() == 3, "level %d has three pads" % lv)

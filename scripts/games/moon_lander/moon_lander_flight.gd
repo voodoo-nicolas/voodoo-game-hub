@@ -64,6 +64,13 @@ var _slow_t := 0.0
 var _shown := ""                      # which lander + paint hangs in the hangar
 var _low_said := false
 var _pads_seen := {}
+var dev := false                      # the testing panel was used: nothing counts until the menus
+var dev_box: Control
+var _dev_frozen := false
+var _dev_slow := false
+var _dev_god := false
+var _dev_marks := {}                  # the switches' buttons
+var _dev_taps: Array = []
 
 func _init() -> void:
 	name = "Reloaded"
@@ -112,6 +119,7 @@ func _fit() -> void:
 	if size.x < 8.0:
 		return
 	world.resize(size)
+	_dev_fit()
 	hud.top = 96.0
 	hud.bottom = 300.0
 	var tall := size.y > size.x * 0.9
@@ -257,7 +265,7 @@ func start(m: String, lv: int, sd: int = 0) -> void:
 	paid = 0
 	run_credits = 0
 	e = Rules.new()
-	e.open_abilities = prog.abilities()
+	e.open_abilities = Rules.UNLOCKS.keys() if dev else prog.abilities()
 	e.assist = steady
 	e.prepare(m, lv, prog.ship(), prog.ranks(), sd)
 	_begin()
@@ -265,6 +273,10 @@ func start(m: String, lv: int, sd: int = 0) -> void:
 func _begin() -> void:
 	game.enter_reloaded()
 	started = true
+	_dev_frozen = false
+	e.god = _dev_god
+	hud.dev = dev
+	_dev_words()
 	over_t = 0.0
 	next_t = 0.0
 	_card = {}
@@ -304,6 +316,8 @@ func leave() -> void:
 	hud.visible = false
 	pause_btn.visible = false
 	card.visible = false
+	if dev_box:
+		dev_box.visible = false
 	_quiet()
 
 # ---------- flying ----------
@@ -313,6 +327,11 @@ func _process(dt: float) -> void:
 		return
 	_adapt(dt)
 	dt = minf(dt, 0.05)
+	if _dev_frozen:                  # the testing panel holds the world still
+		_quiet_loops()
+		return
+	if _dev_slow:
+		dt *= 0.35
 	var v: Vector2 = game.stick()
 	thrust_now = game.thrust
 	var res: String = ""
@@ -387,7 +406,7 @@ func _event(ev: Array) -> void:
 		"deliver":
 			_sound("reward/accomplished", -5.0)
 			hud.say(tr("Delivered!"), "", Hud.OK, 1.2)
-			if mode == "rescue" and info:
+			if mode == "rescue" and info and not dev:
 				info.add("People rescued", int(ev[1]))
 		"wave": hud.say(tr("More people are calling!"), "", Hud.GOLD, 1.8)
 		"item":
@@ -402,10 +421,10 @@ func _landed() -> void:
 	world.on_event(["land", e.soft])
 	_sound("impact/soft_heavy", -3.0)
 	if mode != "race":
-		if info:
+		if info and not dev:
 			info.add("RELOADED landings")
 	if mode == "expedition":
-		var c := 5 * int(e.last_pad.get("mult", 1))
+		var c := 5 * int(e.last_pad.get("mult", 1)) if not dev else 0
 		prog.earn(c)
 		run_credits += c
 		prog.save()
@@ -449,6 +468,9 @@ func _go_on() -> void:
 ## Books everything at once (leaving during the last seconds loses nothing); the card follows.
 func _finish(good: bool) -> void:
 	SaveUtil.delete(game.SAVE_PATH)
+	if dev:
+		_dev_card(good)
+		return
 	var c := {"title": "", "more": [], "main": ["again", tr("TRY AGAIN")]}
 	var home_word := ["home", tr("Home")]
 	var gained := 0
@@ -574,7 +596,7 @@ func _show_card() -> void:
 			if left <= 0:
 				m.append(true)
 	# a long run is worth the help: there Continue is the big button; a mission is simply flown again
-	if left > 0 and not helped and mode in ["expedition", "rescue"]:
+	if left > 0 and not helped and not dev and mode in ["expedition", "rescue"]:
 		c.more = [c.main] + c.more.filter(func(m): return m[0] != "continue")
 		c.more[0] = ["again", tr("Again")]
 		c.main = ["continue", tr("Continue").to_upper() + "  ❤ %d" % left]
@@ -621,7 +643,7 @@ func save_run() -> void:
 	if e.state != "flying":
 		return
 	SaveUtil.write(game.SAVE_PATH, {"reloaded": true, "mode": mode, "score": e.score, "level": e.level, "landers": e.landers,
-		"helped": helped, "seed": seed_add, "paid": paid, "credits": run_credits, "flight": e.snapshot()})
+		"helped": helped, "seed": seed_add, "paid": paid, "credits": run_credits, "dev": dev, "flight": e.snapshot()})
 
 func resume_text(d: Dictionary) -> String:
 	var lv := int(d.get("level", 1))
@@ -637,10 +659,11 @@ func load_run(d: Dictionary) -> void:
 	level = int(d.get("level", 1))
 	seed_add = int(d.get("seed", 0))
 	helped = bool(d.get("helped", false))
+	dev = bool(d.get("dev", false))
 	paid = int(d.get("paid", 0))
 	run_credits = int(d.get("credits", 0))
 	e = Rules.new()
-	e.open_abilities = prog.abilities()
+	e.open_abilities = Rules.UNLOCKS.keys() if dev else prog.abilities()
 	e.prepare(mode, level, prog.ship(), prog.ranks(), seed_add)
 	if d.has("flight"):
 		e.restore(str(d.flight))
@@ -728,10 +751,159 @@ func _quiet() -> void:
 		_loops[k].queue_free()
 	_loops = {}
 
+func _quiet_loops() -> void:
+	for k in _loops:
+		_loops[k].stream_paused = true
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PAUSED:          # the kit's pause menu
-		for k in _loops:
-			_loops[k].stream_paused = true
+		_quiet_loops()
+
+# ---------- testing panel (owner 2026-12-30) ----------
+# F9 on a PC, or 5 quick taps on the clock at the top. English only, like the other games' panels. Anything pressed
+# marks the flights as DEV until the menus: no stars, credits, records or badges.
+
+func _input(ev: InputEvent) -> void:
+	if not started or not (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT):
+		return
+	var at: Vector2 = (make_input_local(ev) as InputEventMouseButton).position
+	if absf(at.x - size.x / 2.0) > 110.0 or at.y > 90.0:
+		return
+	var now := Time.get_ticks_msec()
+	_dev_taps.append(now)
+	_dev_taps = _dev_taps.filter(func(x): return now - x < 2500)
+	if _dev_taps.size() >= 5:
+		_dev_taps.clear()
+		toggle_dev()
+
+func toggle_dev() -> void:
+	if e == null or not (started or card.visible):
+		return
+	if dev_box == null:
+		_build_dev()
+	else:
+		dev_box.visible = not dev_box.visible
+	if not dev_box.visible:
+		_dev_frozen = false            # nothing stays frozen behind a closed panel
+	_dev_words()
+
+func _build_dev() -> void:
+	dev_box = PanelContainer.new()
+	dev_box.name = "Dev"
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.1, 0.02, 0.05, 0.86)
+	sb.border_color = Color("ff4f9a")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.set_content_margin_all(8)
+	dev_box.add_theme_stylebox_override("panel", sb)
+	var col := VBoxContainer.new()
+	dev_box.add_child(col)
+	var head := Label.new()
+	head.text = "DEV (F9) · nothing counts"
+	head.add_theme_font_size_override("font_size", 18)
+	col.add_child(head)
+	var grid := GridContainer.new()
+	grid.name = "Grid"
+	col.add_child(grid)
+	for q in [["Freeze", _dev_freeze], ["Slow", _dev_slower], ["Fuel full", _dev_fuel], ["Hull full", _dev_hull], ["Abilities +3", _dev_charges], ["God", _dev_godly],
+			["‹ Mission", _dev_go.bind(-1)], ["Skip mission ›", _dev_go.bind(1)], ["‹ World", _dev_go.bind(-8)], ["World ›", _dev_go.bind(8)],
+			["To the goal", _dev_goal], ["Again", restart], ["Win", _dev_end.bind(true)], ["Crash", _dev_end.bind(false)]]:
+		var b := Button.new()
+		b.name = str(q[0]).validate_node_name()
+		b.text = q[0]
+		b.flat = true                  # STANDARDS §19f: words in one panel
+		b.custom_minimum_size = Vector2(136, 46)
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 18)
+		b.pressed.connect(_dev_do.bind(q[1]))
+		grid.add_child(b)
+		_dev_marks[q[0]] = b
+	game.add_child(dev_box)            # over the pad and the result card, under the kit
+	game.move_child(dev_box, card.get_index() + 1)
+	_dev_fit()
+
+## A tall window: two columns under the readouts; a wide one: four, so that it ends above the bottom.
+func _dev_fit() -> void:
+	if dev_box == null:
+		return
+	(dev_box.find_child("Grid", true, false) as GridContainer).columns = 4 if size.x > size.y else 2
+	dev_box.reset_size()
+	dev_box.position = Vector2(14, 316)
+
+func _dev_do(what: Callable) -> void:
+	dev = true
+	hud.dev = true
+	what.call()
+	_dev_words()
+
+func _dev_words() -> void:
+	for q in [["Freeze", _dev_frozen], ["Slow", _dev_slow], ["God", _dev_god]]:
+		if _dev_marks.has(q[0]):
+			_dev_marks[q[0]].text = q[0] + (": ON" if q[1] else ": off")
+
+func _dev_freeze() -> void:
+	_dev_frozen = started and not _dev_frozen
+
+func _dev_slower() -> void:
+	_dev_slow = not _dev_slow
+
+func _dev_godly() -> void:
+	_dev_god = not _dev_god
+	e.god = _dev_god
+
+func _dev_fuel() -> void:
+	e.fuel = e.max_fuel()
+	hud.queue_redraw()
+
+func _dev_hull() -> void:
+	e.hull = e.max_hull()
+	hud.queue_redraw()
+
+func _dev_charges() -> void:
+	e.open_abilities = Rules.UNLOCKS.keys()
+	for k in e.charges:
+		e.charges[k] = int(e.charges[k]) + 3
+	_pad_parts()
+
+## So many missions on (8 = the next world); in the modes without missions: the next track, world or day.
+func _dev_go(by: int) -> void:
+	match mode:
+		"race", "rescue": start(mode, posmod(level - 1 + 8 * signi(by), Rules.LEVELS) + 1)
+		"daily": start(mode, posmod((seed_add + by) * 11, Rules.LEVELS) + 1, seed_add + by)
+		_: start(mode, clampi((e.level if mode == "expedition" else level) + by, 1, Rules.LEVELS))
+
+func _dev_flies() -> bool:
+	return started and over_t <= 0.0 and next_t <= 0.0 and e.state == "flying"
+
+func _dev_goal() -> void:
+	var g: Dictionary = e.goal()
+	if not _dev_flies() or g.is_empty():
+		return
+	e.docked = {}
+	e.vel = Vector2.ZERO
+	e.angle = 0.0
+	e.pos = g.pos - Vector2(0, 110.0 if g.kind in ["pad", "person", "crate"] else 60.0)
+
+func _dev_end(good: bool) -> void:
+	if not _dev_flies():
+		return
+	_dev_frozen = false
+	if good:
+		e.state = "landed"
+		e.soft = true
+		e.last_pad = e.pads[e.goal_pad]
+		_landed()
+	else:
+		e.state = "crashed"
+		e.landers -= 1
+		_crashed()
+
+func _dev_card(good: bool) -> void:
+	var on := mode == "campaign" and level < Rules.LEVELS
+	_card = {"title": tr("Mission done") if good else tr("Crashed!"), "lines": "DEV · nothing counted", "good": good,
+		"main": ["next", tr("NEXT")] if good and on else ["again", tr("TRY AGAIN")],
+		"more": ([["again", tr("Again")]] if good and on else []) + [["home", tr("Home")]]}
 
 # ---------- options ----------
 

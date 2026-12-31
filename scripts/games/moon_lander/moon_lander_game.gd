@@ -68,9 +68,32 @@ func _ready() -> void:
 	if m:
 		m.play("calm", self, 2, 2.0)
 	_build_ui()
+	_test_build_name()
 	var r := RandomNumberGenerator.new()
 	for i in 80:
 		stars.append([Vector2(r.randf(), r.randf() * 0.6), r.randf_range(0.5, 1.6)])
+
+## A test build names itself: the first line of VERSION.txt beside the program, small in a corner (owner 2026-12-27: a
+## visible version number on every build). Phones and the hub have no such file and show nothing.
+func _test_build_name() -> void:
+	if OS.has_feature("mobile") or OS.has_feature("web") or OS.has_feature("editor"):
+		return
+	var path := OS.get_executable_path().get_base_dir().path_join("VERSION.txt")
+	if not FileAccess.file_exists(path):
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 90
+	add_child(layer)
+	var l := Label.new()
+	l.text = FileAccess.open(path, FileAccess.READ).get_line().strip_edges().left(60)
+	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_color_override("font_color", Color(1, 1, 1, 0.65))
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	l.add_theme_constant_override("outline_size", 3)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	l.position += Vector2(8, -6)
+	layer.add_child(l)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -187,6 +210,7 @@ func _build_ui() -> void:
 		"help": HELP,
 		"info": info,
 		"accent": LANDER,
+		"play_look": "own",    # STANDARDS §9.8a: the menus draw their own PLAY (moon_lander_plate.gd)
 		"subtitle": "Gentle on the engine, gentle on the ground. Land on a pad.",
 		"modes": [{"text": "▶  " + tr("Play"), "sub": "3 landers · new terrain every landing", "action": _new_game},
 			{"text": "🚀  " + tr("RELOADED"), "sub": "Huge maps, deep canyons, a new look", "action": rl.play_mode.bind("expedition")}],
@@ -290,6 +314,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_SHIFT, KEY_E, KEY_Q:
 				if event.pressed and not event.echo:
 					rl.use(ABILITY_KEYS[event.keycode])
+			KEY_F9:
+				if event.pressed and not event.echo:
+					rl.toggle_dev()
 
 func _on_pad_button(id: String) -> void:
 	for k in Flight.PAD_OF:
@@ -559,6 +586,13 @@ func review_end(how: String) -> void:
 	rl.e.state = "landed" if how == "won" else "crashed"
 	rl._finish(how == "won")
 	rl._show_card()
+
+## The testing panel: "" opens or closes it, else the name of one of its buttons.
+func review_dev(what: String) -> void:
+	if what == "":
+		rl.toggle_dev()
+	else:
+		rl._dev_marks[what].pressed.emit()
 
 func review_no_help() -> void:
 	while HomeKit.use_help(home._game_id()):
