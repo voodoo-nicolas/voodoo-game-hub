@@ -1333,7 +1333,7 @@ func _dress_result(b: Variant) -> void:
 		return
 	if b.flat or b.toggle_mode or b.get_theme_stylebox("normal") is StyleBoxEmpty:
 		return
-	var t: String = b.text.lstrip("▶↺⟲↻🔁⏭🌙🔮 ")
+	var t: String = b.text.lstrip("▶↺⟲↻🔁⏭🌙🔮❤️ ")
 	# "Start": a setup screen of the game's own. "I'm ready": pass-the-phone games.
 	var start := t.strip_edges().to_upper() in [tr("Start").to_upper(), tr("I'm ready").to_upper()]
 	if is_ancestor_of(b) and not start:   # the kit dresses its own; a game's overlay (_overlay) may hold a Start

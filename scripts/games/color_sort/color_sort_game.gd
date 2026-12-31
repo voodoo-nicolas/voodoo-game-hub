@@ -312,6 +312,7 @@ func _build_ui() -> void:
 		"pause_plain": true,   # §19f: bare words
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"info": info,
+		"play_look": "bubble", "play_color": Color("ffc83d"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"art": "res://games/color_sort/landing_bg.jpg",
 		"subtitle": "Pour the colors until every vial is one color.",
