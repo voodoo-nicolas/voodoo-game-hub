@@ -268,6 +268,7 @@ func _build_ui() -> void:
 		"menu_font": true,
 		"help": HELP,
 		"info": info,
+		"play_look": "candy", "play_color": Color("ff6fb5"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "Guess the word or phrase hidden in the emoji.",
 		"logo": _draw_home_logo,
