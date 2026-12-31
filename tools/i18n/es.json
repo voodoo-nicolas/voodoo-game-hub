@@ -23617,5 +23617,8 @@
  "Soap Blue": "Azul jabón",
  "Liquorice": "Regaliz",
  "Cherry Jam": "Mermelada de cereza",
- "Curtain": null
+ "Curtain": null,
+ "shader_type not_yet;": null,
+ "\\buniform\\s+(?:(?:lowp|mediump|highp)\\s+": null,
+ "Scene": null
 }

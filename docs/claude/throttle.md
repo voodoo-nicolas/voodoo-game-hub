@@ -174,3 +174,4 @@ maker, race or rider is ever named.
 - Checked: courses 1, 16, 7 (jungle), 10 (snow) at quality 2, 1 at quality 1, 16 at quality 0, Skull mode on 16; lava on 12 unchanged.
 - Frame time at quality 1 "weak" on course 16, hidden window: 44-51 ms new, 42-70 old (noise).
 - Not done: no free-falling water or cliffs; the rocks do not stop a bike (there are none on the trail); no sound of falling water.
+- **First start** (2026-12-31): `warm_start.gd` (games-notes.md "First start without a freeze"). Every shader through `Fx._shader`; a new kind of StandardMaterial3D = a line in `PLAIN` (`throttle_game.gd`); the race is built in parts under one root, `world.race_root()`.

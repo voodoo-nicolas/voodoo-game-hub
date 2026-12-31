@@ -49,3 +49,4 @@ is our own; no real maker, race or driver is ever named.
 20-40 s on the owner's PC), `test_wave_kings_flow.gd`, `test_wave_kings_online.gd` (both with APPDATA on an empty folder),
 `look_wave_kings.gd` (rides, features, tricks, boats close up), `bake_wave_kings.gd` (menu pictures), `shot_wave_kings.gd` (screens in Spanish),
 `wave_kings_sounds.py` (all sounds, `--check` measures them), `wave_kings_art.py` (water and ground pictures).
+- **First start** (2026-12-31): `warm_start.gd` (games-notes.md "First start without a freeze"). Every shader through `Fx._shader`; a new kind of StandardMaterial3D = a line in `PLAIN` (`wave_kings_game.gd`); the race is built in parts under one root, `world.race_root()`.

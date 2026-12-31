@@ -52,6 +52,7 @@ var _rows: Array = []        # things to show together, the same kind of paint: 
 var _at := 0                 # how many of them are through this step
 var _by := {}                # the same while it is being collected: kind -> nodes
 var _seen := {}
+var _worn_by := {}           # every material of the world
 var _made := false           # they went through MAKE: they have their shape, but nobody sees them yet
 var _asleep := false         # the worker threads are done, the materials get their shaders
 var _mats := {}              # the ShaderMaterials of the world
@@ -87,6 +88,8 @@ var _card_t := 0.0
 static var hold := false
 static var _queue: Array = []        # [Shader, code]
 static var _loose: Array = []        # watch()
+static var _alive: Array = []        # the materials of the last world that had to be made: thrown away while the driver is
+                                     # still at them (20 s after a first start), leaving the race stood still for 21 s
 static var _brewing := {}            # Shader -> true: handed in, perhaps not compiled yet
 static var _plain: Array = []        # the game's StandardMaterials, one of each kind: while they live, their shaders do
 static var _sure := false            # `_plain` is done, this start is known to be a first one or not
@@ -230,6 +233,7 @@ func take(root: Node3D, views: Array, more: Array = []) -> void:
 func _out(root: Node3D) -> void:
 	if not is_instance_valid(root) or root != _root:
 		return
+	_worn_by.clear()
 	_strip([root] + _more)
 	_rows = _by.values()
 	_seen.clear()
@@ -263,6 +267,8 @@ func _strip(roots: Array) -> void:
 			_seen[n] = true
 			var mats := mats_of(n)
 			for m in mats:
+				if m != null:
+					_worn_by[m] = true
 				if m is ShaderMaterial and m.shader != null:
 					_mats[m] = true
 			var key := kind_of(n, mats)
@@ -551,6 +557,7 @@ func _process(delta: float) -> void:
 				if cold:
 					_motor_on()
 					_made = true
+					_alive = _worn_by.keys()
 					_marks.clear()
 					_go(MAKE)
 				else:
