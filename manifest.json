@@ -222,7 +222,7 @@
     "hanoi": {"version": 18, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/hanoi.pck", "scene": "res://scenes/games/hanoi/hanoi.tscn", "updated": "2026-12-25"},
     "calcudoku": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/calcudoku.pck", "scene": "res://scenes/games/calcudoku/calcudoku.tscn", "updated": "2026-12-31"},
     "crazy_eights": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/crazy_eights.pck", "scene": "res://scenes/games/crazy_eights/crazy_eights.tscn", "updated": "2026-12-31"},
-    "go_fish": {"version": 21, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/go_fish.pck", "scene": "res://scenes/games/go_fish/go_fish.tscn", "updated": "2026-12-25"},
+    "go_fish": {"version": 22, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/go_fish.pck", "scene": "res://scenes/games/go_fish/go_fish.tscn", "updated": "2026-12-31"},
     "gin_rummy": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/gin_rummy.pck", "scene": "res://scenes/games/gin_rummy/gin_rummy.tscn", "updated": "2026-12-31"},
     "spider": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/spider.pck", "scene": "res://scenes/games/spider/spider.tscn", "updated": "2026-12-25"},
     "freecell": {"version": 21, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/freecell.pck", "scene": "res://scenes/games/freecell/freecell.tscn", "updated": "2026-12-31"},
