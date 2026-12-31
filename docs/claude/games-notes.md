@@ -117,6 +117,7 @@ a bar meanwhile. In: Red Mist, Sky Hop, Throttle, Wave King, Road Rage. How to u
   Label3D are one: unshaded, transparent, both vertex colour flags, **`texture_repeat` false**. A new kind in a game = one line
   there, or a stop of up to some seconds.
 - A material that may end up on nothing in a world: `Warm.watch(m)`. A copy: `Warm.twin(m)` (`duplicate()` loses the settings).
+- Flat effects (blur, scope, vignette) seen for the first time during the wait stand in the same queue: `Warm` draws each once as a dot first.
 - A shader with empty code never reaches its materials later (grey world): the placeholder must hold something.
 - MSAA other than the project's = pipelines are built at the draw, not ahead: `Warm.smooth(view)`.
 - **Quitting while shaders are being made hangs Godot 4.7.2 for good** (empty project too): `Warm.Closing` on the root waits,
