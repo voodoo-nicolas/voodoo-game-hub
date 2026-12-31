@@ -215,6 +215,7 @@ func _build_ui() -> void:
 		"menu_color": GOLD,
 		"help": HELP,
 		"info": info,
+		"play_look": "bullet", "play_color": Color("d9a441"),  # STANDARDS §9.8a
 		"accent": GOLD,
 		"subtitle": "Three shots each. The cover breaks. One walks away.",
 		"logo": _draw_home_logo,
@@ -228,6 +229,7 @@ func _build_ui() -> void:
 		"play_sub": _play_text,
 		"restart": _restart,
 		"options": _options,
+		"options_controls": _options_controls,
 		"board": "Wins",
 		"board_note": "Duels won, against the computer or a friend.",
 	})
@@ -1118,10 +1120,13 @@ func _on_pause() -> void:
 	home.pause()
 
 func _options(body: VBoxContainer) -> void:
-	body.add_child(home.section("Aim speed"))
-	body.add_child(home.choice_row(["Slow", "Normal", "Fast"], int(prefs.aim), _pick_aim))
 	body.add_child(home.section("Bullet film"))
 	body.add_child(home.choice_row(["On", "Off"], 0 if bool(prefs.film) else 1, _pick_film))
+
+## Options > Controls (STANDARDS §7)
+func _options_controls(body: VBoxContainer) -> void:
+	body.add_child(home.section("Aim speed"))
+	body.add_child(home.choice_row(["Slow", "Normal", "Fast"], int(prefs.aim), _pick_aim))
 	if mouse_seen or not DisplayServer.is_touchscreen_available():
 		body.add_child(home.section("Mouse aim"))
 		body.add_child(home.choice_row(["On", "Off"], 0 if bool(prefs.mouse) else 1, _pick_mouse))
@@ -1532,6 +1537,7 @@ class ResultCard extends Control:
 		next_btn.visible = next_text != ""
 		visible = true
 		_place()
+		game.home.dress_play(next_btn)   # §9.8a: the cartridge, like PLAY and RESUME (its word comes late, the kit missed it)
 		queue_redraw()
 
 	## The column of text and buttons: the lower half upright, the right side in a wide window.

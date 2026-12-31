@@ -160,6 +160,7 @@ func _build_ui() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "wave", "play_color": Color("2aa8ff"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Pick a colour, grow the flood. Fill the board before you run out of moves.",
 		"logo": _draw_home_logo,

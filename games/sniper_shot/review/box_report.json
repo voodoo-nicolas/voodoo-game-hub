@@ -1,15 +1,26 @@
 {
- "hash": "5058fb843a729dc3",
- "date": "2026-12-29",
+ "hash": "8427124e1deb238e",
+ "date": "2026-12-31",
  "screens": [
   {
    "id": "landing",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "PLAY (Button)",
     "DUELS (Button)",
     "SHOP • (Button)"
    ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "modes",
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -32,29 +43,35 @@
   },
   {
    "id": "win",
-   "boxes": 2,
-   "names": [
-    "REMATCH (Button)",
-    "@PanelContainer@1240 (PanelContainer)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "lose",
-   "boxes": 1,
-   "names": [
-    "REMATCH (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "PLAY (Button)",
     "DUELS (Button)",
     "SHOP • (Button)"
    ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "modes",
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -77,29 +94,35 @@
   },
   {
    "id": "win",
-   "boxes": 2,
-   "names": [
-    "REMATCH (Button)",
-    "@PanelContainer@1227 (PanelContainer)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "lose",
-   "boxes": 1,
-   "names": [
-    "REMATCH (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "PLAY (Button)",
     "DUELS (Button)",
     "SHOP • (Button)"
    ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "options",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "modes",
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -122,19 +145,14 @@
   },
   {
    "id": "win",
-   "boxes": 2,
-   "names": [
-    "REMATCH (Button)",
-    "@PanelContainer@1222 (PanelContainer)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "lose",
-   "boxes": 1,
-   "names": [
-    "REMATCH (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   }
  ]

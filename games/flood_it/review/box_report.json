@@ -1,13 +1,11 @@
 {
- "hash": "ce21e5f43d86a575",
- "date": "2026-12-25",
+ "hash": "520bfd5e09d4d9e2",
+ "date": "2026-12-31",
  "screens": [
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "Easy (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -36,20 +34,17 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@40 (PanelContainer)",
-    "Next puzzle (Button)",
-    "@PanelContainer@334 (PanelContainer)"
+    "@PanelContainer@263 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "Easy (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -78,20 +73,17 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@40 (PanelContainer)",
-    "Next puzzle (Button)",
-    "@PanelContainer@335 (PanelContainer)"
+    "@PanelContainer@264 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "Easy (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -120,11 +112,10 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@40 (PanelContainer)",
-    "Next puzzle (Button)",
-    "@PanelContainer@335 (PanelContainer)"
+    "@PanelContainer@264 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

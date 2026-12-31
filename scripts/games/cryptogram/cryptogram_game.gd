@@ -185,6 +185,7 @@ func _build_ui() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "scroll", "play_color": Color("e2c48a"),  # STANDARDS §9.8a
 		# deeper than HomeKit.MAGENTA: S14 paints its left half in the accent, and the footer sits there (2026-12-16 audit)
 		"accent": Color("b0127f"),
 		"subtitle": "Every letter is swapped. Crack the code.",

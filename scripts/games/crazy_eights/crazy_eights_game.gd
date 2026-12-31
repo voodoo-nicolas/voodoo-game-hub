@@ -486,6 +486,7 @@ func _build_home() -> void:
 		"menu_color": Color("ffd23c"),
 		"help": preload("res://scripts/games/crazy_eights/crazy_eights_help.gd"),
 		"info": info,
+		"play_look": "card", "play_color": Color("c0392b"),  # STANDARDS §9.8a
 		"accent": HomeKit.PINK,
 		"subtitle": "Match the suit or the rank — eights are wild. You vs two computers.",
 		"logo": _draw_home_logo,
