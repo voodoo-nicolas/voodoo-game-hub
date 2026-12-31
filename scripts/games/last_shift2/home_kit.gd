@@ -1258,8 +1258,9 @@ func _dress_stack() -> void:
 			n.get_node("PlayPlate").free()
 			style_button(n, BUTTON)
 	if main != null:
-		if "\n" in main.text:   # "Play / 7 ways to play": room for both lines inside the shape
-			main.custom_minimum_size.y = maxf(main.custom_minimum_size.y, main.get_theme_font_size("font_size") * 3.4 + 24.0)
+		# The one main button is never the thinnest row; "Play / 7 ways to play" gets room for both lines.
+		var tall: float = main.get_theme_font_size("font_size") * (3.4 if "\n" in main.text else 2.2) + 24.0
+		main.custom_minimum_size.y = maxf(main.custom_minimum_size.y, tall)
 		dress_play(main)
 
 # ---------- the Landing's PLAY button (owner 2026-12-29: STANDARDS §9.8, no more one green button) ----------
