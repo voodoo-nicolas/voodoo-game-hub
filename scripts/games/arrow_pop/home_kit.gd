@@ -1370,7 +1370,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 		sb.content_margin_left = left
 		sb.content_margin_right = right
 		sb.content_margin_top = {"crown": h * 0.2, "film": h * 0.14, "kerb": h * 0.1}.get(look, 4.0)
-		sb.content_margin_bottom = {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0}.get(look, 4.0)
+		sb.content_margin_bottom = h * 0.26 if look == "crown" and b.get_children().any(func(k): return k is Label) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0}.get(look, 4.0)
 		b.add_theme_stylebox_override(st, sb)
 	if look in ["medal", "chip"] and b.text.begins_with("▶"):   # they carry a triangle of their own
 		b.text = b.text.trim_prefix("▶").strip_edges()
@@ -1875,7 +1875,8 @@ class _PlayPlate extends Control:
 					Vector2(w * 0.62, h * 0.26), Vector2(w * 0.74, h * 0.02), Vector2(w * 0.86, h * 0.28), Vector2(w, h * 0.1), Vector2(w * 0.97, h - 6), Vector2(w * 0.03, h - 6)]
 				_shape(pts, shade, drop)
 				_shape(pts, c, sink * 0.5)
-				draw_line(Vector2(w * 0.035, h * 0.87), Vector2(w * 0.965, h * 0.87), Color(shade, 0.7), 4.0)
+				if not b.get_children().any(func(k): return k is Label and k.text != ""):
+					draw_line(Vector2(w * 0.035, h * 0.87), Vector2(w * 0.965, h * 0.87), Color(shade, 0.7), 4.0)
 				for i in 5:
 					draw_circle([Vector2(4, h * 0.1), Vector2(w * 0.26, h * 0.04), Vector2(w * 0.5, h * 0.03), Vector2(w * 0.74, h * 0.04), Vector2(w - 4, h * 0.1)][i], 6.0, color.lightened(0.6))
 			"bar":  # an ingot
