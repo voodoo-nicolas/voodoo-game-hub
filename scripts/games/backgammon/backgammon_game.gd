@@ -640,6 +640,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "plank", "play_color": Color("a23c26"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Race your checkers home and bear them off first.",
 		"logo": _draw_home_logo,
