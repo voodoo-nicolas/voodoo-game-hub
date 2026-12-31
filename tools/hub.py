@@ -22,6 +22,7 @@ chore that used to be a hand-edit across several files.
     python tools/hub.py verify                check live release assets match local builds
     python tools/hub.py publish-packs ID...   upload packs to the GitHub pack release
     python tools/hub.py release               create the GitHub release for the current APK
+    python tools/hub.py tidy [--apply]        clean the disk after finished work: old checkouts, published PC test builds
     python tools/hub.py music-drop [--shortcut]   open Viral Music Drop (add music to the shared library) [make its desktop shortcut]
 
 Sources of truth (edit these by hand):
@@ -1321,7 +1322,6 @@ NO_CLOUD_SAVE = {
     "mini_golf_3d": "only a mid-round resume save; best round and holes in one are GameInfo stats",
     "pool": "only a mid-match resume save (no progress to keep); results are GameInfo stats",
     "stack_tower": "no progress to keep: one tower per game; the best score and best streak are GameInfo stats the app already syncs; the saved tower is a quick resume",
-    "moon_lander": "no progress to keep: worlds follow one another inside a run (no unlocks); the best score is a GameInfo stat the app already syncs; the saved run is a quick resume",
     "maze_muncher": "no progress to keep: endless levels; the best score is a GameInfo stat the app already syncs; the saved run is a quick resume",
     "rock_blaster": "no progress to keep: endless waves; the best score is a GameInfo stat the app already syncs; the saved run is a quick resume",
     "reaction_test": "no progress of its own: the fastest time lives in GameInfo stats, which the app already syncs",
@@ -2664,6 +2664,14 @@ def cmd_cache(args) -> None:
     print(f"lock: {'free' if lock_is_free() else 'HELD by a running Godot'}")
 
 
+def cmd_tidy(args) -> None:
+    """Old checkouts, published PC test builds and this checkout's leftovers (tools/tidy.py has the rules)."""
+    import tidy
+    private = {rel: (private_store() / rel).is_file() for rels in PRIVATE_FILES.values() for rel in rels}
+    if tidy.run(ROOT, private, apply=args.apply, days=args.days):
+        raise ToolError("some folders could not be removed (listed above)")
+
+
 # ---- godot-driven commands
 
 def godot() -> str:
@@ -3910,6 +3918,10 @@ def main() -> int:
     p.add_argument("action", nargs="?", default="status", choices=["status", "link"])
     p.add_argument("paths", nargs="*", help="checkouts to link (default: this one)")
     p.set_defaults(fn=cmd_cache)
+    p = sub.add_parser("tidy", help="clean the disk: old checkouts, published PC test builds (default: only show)")
+    p.add_argument("--apply", action="store_true", help="remove what the list shows")
+    p.add_argument("--days", type=float, default=2, help="a checkout used in the last DAYS days stays (default 2)")
+    p.set_defaults(fn=cmd_tidy)
     sub.add_parser("pc").set_defaults(fn=cmd_pc)
     sub.add_parser("pc-zip").set_defaults(fn=cmd_pc_zip)
     p = sub.add_parser("web")

@@ -301,6 +301,10 @@ func _notification(what: int) -> void:
 
 # ---------- UI ----------
 
+## 3D dots to suit the chip and the window (AaWorld.fine).
+func _fit_3d() -> void:
+	view3d.scaling_3d_scale = AaWorld.fine(Vector2(view3d.size))
+
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
@@ -318,6 +322,8 @@ func _build_ui() -> void:
 	var msaa_gpu := RenderingServer.get_video_adapter_name()
 	view3d.msaa_3d = Viewport.MSAA_DISABLED if ("Adreno" in msaa_gpu and msaa_gpu.to_int() < 700) else Viewport.MSAA_2X
 	vc.add_child(view3d)
+	vc.resized.connect(_fit_3d)
+	_fit_3d()
 	world = AaWorld.new()
 	view3d.add_child(world)
 	world.setup(engine, _defs(), false)
@@ -2310,12 +2316,12 @@ func _draw_hud() -> void:
 		# The weapon in hand and what a body hit with it takes off (2026-12-13 audit: the chips showed ammo only).
 		var wpn: Dictionary = AaEngine.WEAPONS[int(f.weapon)]
 		var body_dmg: int = engine.damage(engine.turn, 1 - engine.turn, wpn, "body")
-		_text(c, ui_bold, Vector2(mid, sz.y - 104), tr(str(wpn.name)).to_upper() + "  ·  −%d" % body_dmg, 21, Color(GOLD, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 400, 5)
+		_text(c, ui_bold, Vector2(mid, sz.y - 104), tr(str(wpn.name)).to_upper() + "  ·  −%d" % body_dmg, 22, GOLD.lightened(0.45), HORIZONTAL_ALIGNMENT_CENTER, 400, 9)
 		if not holding and held.is_empty():
-			var pulse := 0.7 + 0.3 * sin(Time.get_ticks_msec() / 320.0)
+			var pulse := 0.86 + 0.14 * sin(Time.get_ticks_msec() / 320.0)   # was down to 0.4: lost on bright grass
 			var hint := tr("Hold, drag up or down, let go to throw")
-			var hfs := _fit(ui_font, hint, 18, sz.x - 60.0)
-			_text(c, ui_font, Vector2(mid, minf(sz.y * 0.78 + 5, sz.y - 142.0)), hint, hfs, Color(1, 0.96, 0.88, pulse), HORIZONTAL_ALIGNMENT_CENTER, 600, 6)
+			var hfs := _fit(ui_bold, hint, 20, sz.x - 60.0)
+			_text(c, ui_bold, Vector2(mid, minf(sz.y * 0.78 + 5, sz.y - 142.0)), hint, hfs, Color(1, 0.97, 0.9, pulse), HORIZONTAL_ALIGNMENT_CENTER, 600, 9)
 	if _is_online() and not engine.is_over():
 		_text(c, ui_font, Vector2(mid, sz.y - 136), online.status_text(engine.turn == my_seat, _name(engine.turn)), 18, Color.WHITE)
 	_draw_floats(c)

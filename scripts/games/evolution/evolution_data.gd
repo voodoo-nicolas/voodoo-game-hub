@@ -444,7 +444,7 @@ const ABILITIES := {
 	"harpoon": {"name": "Harpoon", "kind": "off", "cost": 35.0, "time": 6.0},
 	"shock": {"name": "Electric shock", "kind": "off", "cost": 45.0, "time": 3.0, "radius": 420.0},
 	"lure": {"name": "Lure", "kind": "off", "cost": 30.0, "time": 8.0, "radius": 650.0},
-	"suction": {"name": "Suction feed", "kind": "off", "cost": 30.0, "time": 2.5, "radius": 380.0},
+	"suction": {"name": "Suction feed", "kind": "off", "cost": 30.0, "time": 2.5, "radius": 430.0},      # (380 before 2026-12-29)
 	"grab": {"name": "Grab tentacles", "kind": "off", "cost": 35.0, "time": 3.0, "radius": 320.0},
 	"spine": {"name": "Spine burst", "kind": "def", "cost": 40.0, "time": 2.5, "radius": 280.0},
 	"ink": {"name": "Ink cloud", "kind": "def", "cost": 40.0, "time": 6.0, "radius": 280.0},
@@ -482,7 +482,7 @@ const SPECIALS := [
 const AILMENTS := {
 	"glow": {"name": "Glow", "desc": "You glow: hunters see you from far away, and more of them come for you.", "time": 25.0},
 	"brittle": {"name": "Brittle", "desc": "You take double damage and slowly lose health.", "time": 25.0},
-	"appetite": {"name": "Bottomless appetite", "desc": "Eating only counts half, and the worm weighs you down: you swim at half speed.", "time": 25.0},
+	"appetite": {"name": "Bottomless appetite", "desc": "Eating only counts half, and the worm weighs you down: you swim a third slower.", "time": 25.0},      # ("at half speed" before 2026-12-29)
 	"slow_heal": {"name": "Slow healing", "desc": "You barely heal at all.", "time": 25.0},
 }
 const AILMENT_ORDER := ["glow", "brittle", "appetite", "slow_heal"]

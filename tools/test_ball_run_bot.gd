@@ -7,7 +7,7 @@ extends SceneTree
 ## "the red lines near 1 km, how do you pass it?").
 const E = preload("res://scripts/games/ball_run/ball_run_engine.gd")
 const SEEDS := 24
-const RUN_M := 4600.0   # reaches the 9th level (Twister Heights, 4000-4500 m)
+const RUN_M := 8000.0   # through all 16 levels
 const BOT_RATE := 3.2
 const MAX_HITS_100M := 1.0
 const MIN_GAP_S := 0.45      # hazards closer in time than this count as "too tight"
@@ -84,13 +84,12 @@ func _danger_now(e) -> bool:
 					return false
 	return false
 
-func _initialize() -> void:
+func _one(n: int, res: Array) -> void:
 	var hits := {}
 	var metres := {}
-	var fails := 0
 	var tight := {}
 	var gaps := {}
-	for seed in range(1, SEEDS + 1):
+	for seed in range(n + 1, n + 2):
 		var e = E.new()
 		e.reset(seed, 1)
 		var steps := 0
@@ -98,7 +97,7 @@ func _initialize() -> void:
 		var seen := {}
 		var plan: Array = []     # targets decided REACT seconds ago
 		var jumps: Array = []    # frames until a decided jump happens
-		while e.dist < RUN_M and steps < 60 * 400:
+		while e.dist < RUN_M and steps < 60 * 700:
 			steps += 1
 			var best: float = e.x
 			var bc: float = INF
@@ -140,6 +139,26 @@ func _initialize() -> void:
 					hits[z] = int(hits.get(z, 0)) + 1
 			if e.over:
 				e.revive()
+	res[n] = [hits, metres, tight, gaps]
+
+func _initialize() -> void:
+	var hits := {}
+	var metres := {}
+	var fails := 0
+	var tight := {}
+	var gaps := {}
+	var res: Array = []
+	res.resize(SEEDS)
+	# (A thread for each road: they share the processor's cores.)
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(_one.bind(res), SEEDS, -1, true))
+	for r in res:
+		if r == null:
+			print("FAIL: a run did not finish")
+			fails += 1
+			continue
+		for pair in [[hits, r[0]], [metres, r[1]], [tight, r[2]], [gaps, r[3]]]:
+			for z in pair[1]:
+				pair[0][z] = pair[0].get(z, 0) + pair[1][z]
 		# Hazard spacing in time: no two hazards closer than MIN_GAP_S at the speed you meet them.
 	var worst := 0.0
 	for z in E.ZONES.size():

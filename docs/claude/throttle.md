@@ -117,8 +117,8 @@ maker, race or rider is ever named.
   trophy changes). Sounds: `tools/throttle_sounds.py`. Detail pictures: `tools/throttle_art.py`, leaves `tools/throttle_leaves.py`.
 
 ## Not built
-- Hub tile and preview pictures and a painted Landing (prompts ready in `games/throttle/ART_REQUESTS.md`); until then the
-  Landing is a photo of the game.
+- (Done 2026-12-30: the owner's picture is the Landing, `landing_bg.jpg`, name painted in, shown whole in both looks, buttons on the empty
+  trail at its lower right, `_place_on_picture`; hub tile and preview are cut from the same picture.)
 - World-best ghosts (Road Rage has them; they need a server table), hidden shortcuts, a second gamepad for player 2.
 - 18 of the old scenery models in `games/throttle/models/` are no longer used (the plants replaced them); still in the pack.
 - Not hand-played, not phone-tested.
@@ -155,3 +155,22 @@ maker, race or rider is ever named.
 - **Forest far mountains**: grey-blue rock (`world` base colour, `Fx.ridges` haze towards the sky) instead of the beige of the haze.
 - Checked on courses 0, 1, 2, 18 (forest) and 12, 13, 25, 27 (volcano) at quality 2, 0 / 12 at quality 1, 1 / 13 at quality 0, and in Skull mode. Frame time at quality 1 "weak" in a hidden window: inside the noise (forest 47-73 ms new, 49-53 old; volcano 48-66 new, 50-68 old).
 - Not done: no smoke or sparks rising from the vents; the volcano's sky is still one red sweep with stars; the Wilderness country was not touched.
+
+## Pack v9: rivers and the Wilderness (owner 2026-12-29 "fix the rivers. they look like puddles that start on either side of the track", "fix the wilderness"; LIVE 2026-12-29)
+- **What was wrong**: a stream was a wide pond on the trail (half width 13.6 m, a river 23 m) with two thin arms of 5 m that climbed and fell with the hills, 96 m long at most; where an arm climbed, the next point's bed filled the last one's, so the bed lay dry. The water's pattern was round blobs.
+- **The course** (`land._arm`, streams and rivers only; lava and gorges keep the old code): one river from end to end. It comes down one side, crosses, and runs on down the side it pushes the bikes to (`flow` >= 0 = arm 1). Its level only ever falls with the current (3 to 50 cm every 4 m), it steers by the ground ahead (downhill with the current, up the valley against it, away from other stretches of the trail), runs up to 232 m or into the lake, keeps 62% of its ford width, and its bends are smoothed.
+- **The valley** (`land._valley`): every spot of ground within 30 m follows the nearest point of the river (bed 1.5 m under the water, banks up to the old land), so water never climbs a slope or hangs over a hollow. Beside the trail only 13 m, as before.
+- **The water** (`WATER_SHADER`): `UV.y` is metres down the river, `COLOR.g` half the width / 40, `COLOR.r` how steeply it falls. Everything is drawn out along the current and travels at 3 to 5 m/s; threads of foam ride it, more where it falls; clear over the stones at the bank, dark in the channel. The lake (`flow` 0) looks as before.
+- **Wilderness**: needle litter in the grass (`litter` 0.75), young firs and larches, heather in purple and rust drifts, brown caps at the trail's edge, twice the ferns, more stumps, logs and dead trees.
+- `tools/look_throttle.gd land:<course> water` also takes a picture from above and one further down each river.
+- Checked: rivers on courses 1 (forest), 16 (wilderness), 7 (jungle), 10 (snow) at quality 2, 1 at quality 1, 16 at quality 0 and in Skull mode; lava on 12 unchanged. Frame time at quality 1 "weak": 88-107 ms new, 84-106 old on a busy PC.
+- Not done: no rocks standing in mid-stream, no waterfalls; a river that meets another stretch of the trail still just ends there; the bikes' spray and the push are unchanged.
+
+## Pack v10: rocks in the rivers and waterfalls (owner 2026-12-29 "add rocks in the rivers and waterfalls"; LIVE 2026-12-29)
+- **Waterfalls** (`land._arm`): where the ground steps by more than 2.6 m, and one on each side of the trail whatever the ground does (40 m up the river, 58 m down it), at least 44 m apart, never where the lake is less than 3.4 m below. The level steps 3 to 4.5 m over 3 m of length, so it is a steep white cascade and not a free fall: the land grid (6 m) could not stand a wall behind one. An arm is now `[points, widths, falls]`; `falls` holds k where points k and k + 1 are the two ends.
+- **Their water**: the two rows of the ribbon at a fall carry `COLOR.b` 1; the shader turns that white in ropes that race down, and it fades out over the next rows below.
+- **Rocks** (`scenery._in_stream`, called from `_shore`): boulders standing half in the current beyond the trail's own width (never within 4 m of it: they have no collision), the water foaming round them at quality 1 and 2 (the depth rim); at each fall two big ones at the ends and five in the fall. `_spray` hangs mist over the foot of each fall (quality 2 only).
+- `tools/look_throttle.gd land:<course> water` also takes each river's first waterfall from below.
+- Checked: courses 1, 16, 7 (jungle), 10 (snow) at quality 2, 1 at quality 1, 16 at quality 0, Skull mode on 16; lava on 12 unchanged.
+- Frame time at quality 1 "weak" on course 16, hidden window: 44-51 ms new, 42-70 old (noise).
+- Not done: no free-falling water or cliffs; the rocks do not stop a bike (there are none on the trail); no sound of falling water.

@@ -37,6 +37,7 @@ class BeachedLanding extends Control:
 
 	var kit
 	var _art: TextureRect
+	var _sky: TextureRect      # upright: plain sky above the picture (its own top edge, stretched)
 	var _col: VBoxContainer
 	var _resume: Button
 
@@ -64,7 +65,17 @@ class BeachedLanding extends Control:
 		if ResourceLoader.exists(ART):
 			_art.texture = load(ART)
 		add_child(_art)
-		_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_art.stretch_mode = TextureRect.STRETCH_SCALE   # placed by _place_art() (2026-12-30; was a centred crop)
+		if _art.texture != null:
+			var strip := AtlasTexture.new()
+			strip.atlas = _art.texture
+			strip.region = Rect2(0, 0, _art.texture.get_width(), 2)
+			_sky = TextureRect.new()
+			_sky.texture = strip
+			_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			_sky.stretch_mode = TextureRect.STRETCH_SCALE
+			add_child(_sky)
 		# a soft dark band on the left so the buttons read over any part of the art
 		var shade := TextureRect.new()
 		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -115,7 +126,25 @@ class BeachedLanding extends Control:
 		_col.add_child(b)
 		return b
 
+	## The picture fills the screen from its top edge down, so the painted title keeps its air (the centred crop
+	## pushed it against the top on a wide phone). Upright, the picture is as big as the whole title allows and
+	## the sky goes on above it (owner 2026-12-30: "Fix the Landings").
+	const TITLE_W := 0.4       # the painted title with its margins, as a share of the picture's width
+	func _place_art() -> void:
+		if _art == null or _art.texture == null or size.x < 40.0:
+			return
+		var ts := Vector2(_art.texture.get_size())
+		var k := minf(maxf(size.x / ts.x, size.y / ts.y), size.x / (ts.x * TITLE_W))
+		var ps := ts * k
+		var top := maxf(0.0, size.y - ps.y)
+		_art.position = Vector2((size.x - ps.x) * 0.5, top)
+		_art.size = ps
+		_sky.visible = top > 0.0
+		_sky.position = Vector2(_art.position.x, 0.0)
+		_sky.size = Vector2(ps.x, top + 1.0)
+
 	func _layout() -> void:
+		_place_art()
 		var vs := size
 		var w := clampf(vs.x * 0.32, 280.0, 420.0)
 		_col.custom_minimum_size.x = w

@@ -36,6 +36,7 @@ const THUMBS := "res://games/death/maps/thumbs/%s.webp"           # tools/death_
 const STEP := 240.0                                  # plot spacing on the CAMPAIGN cemetery (was 190 before the baked stones)
 ## Where things sit in the picture (fractions of landing_bg.webp, measured from its pixels):
 const TITLE_BOX := Rect2(0.32, 0.015, 0.345, 0.215)   # the painted "Death"
+const SKELETON_X := 0.79                              # the middle of the skeleton
 const MENU_X := Vector2(0.04, 0.6)                    # the empty smoke left of the skeleton
 
 static func build(kit, home: Control) -> Control:
@@ -77,6 +78,7 @@ class Menu extends Base:
 	var footer: Control
 	var heroes := {}
 	var title_art: TextureRect
+	var _red_only: ShaderMaterial
 	var scroll: ScrollContainer
 	var path: GravePath
 	var stars_lbl: Label
@@ -564,9 +566,20 @@ class Menu extends Base:
 		var land: Control = screens["landing"]
 		var ar := Rect2(Vector2.ZERO, s)
 		if title_art != null:
-			ar = Art.art_rect(s, title_art.texture.atlas)
+			ar = Art.landing_rect(s, title_art.texture.atlas)
 			title_art.position = ar.position + TITLE_BOX.position * ar.size
 			title_art.size = TITLE_BOX.size * ar.size
+			title_art.material = null
+			if s.x < s.y:   # upright: the painted title across the top, over the skeleton
+				if _red_only == null:   # only its red letters, not the smoke round them
+					var sh := Shader.new()
+					sh.code = "shader_type canvas_item;\nvoid fragment() {\n\tvec4 c = texture(TEXTURE, UV);\n\tc.a *= smoothstep(0.05, 0.3, c.r - max(c.g, c.b));\n\tCOLOR = c;\n}\n"
+					_red_only = ShaderMaterial.new()
+					_red_only.shader = sh
+				title_art.material = _red_only
+				var tw := s.x * 0.76
+				title_art.size = Vector2(tw, tw * title_art.texture.get_height() / title_art.texture.get_width())
+				title_art.position = Vector2((s.x - tw) / 2.0, s.y * 0.1)
 		# the menu column: the empty smoke left of the skeleton, under the painted title
 		var left := maxf(ar.position.x + ar.size.x * MENU_X.x, 24.0)
 		var right := minf(ar.position.x + ar.size.x * MENU_X.y, s.x * 0.62)
@@ -576,16 +589,23 @@ class Menu extends Base:
 		var cn: Control = land.get_node("Corner")
 		if cx < cn.position.x + cn.size.x + 8.0:
 			top = maxf(top, cn.position.y + cn.size.y + 12.0)   # never under the ← corner (text 1.4)
-		var foot_h := 44.0
-		var bottom := s.y - foot_h - 18.0
-		menu_col = Rect2(cx, top, colw, bottom - top)
-		if camp_pop != null and camp_pop.visible:
-			_layout_pop(s)
 		var c: Button = land.get_node("Cpu")
 		var t: Button = land.get_node("Two")
 		var mk: Button = land.get_node("Create")
 		var rec: Control = land.get_node("Records")
 		var opt: Control = land.get_node("Options")
+		var foot_h := 44.0
+		var bottom := s.y - foot_h - 18.0
+		if s.x < s.y:   # upright (a narrow PC window): the menu across the bottom, over the skeleton's legs
+			colw = minf(s.x - 48.0, 640.0)
+			cx = (s.x - colw) / 2.0
+			var rows: float = maxf(84.0, play_btn.get_combined_minimum_size().y) + 72.0 + rec.size.y + 28.0
+			if c.visible:
+				rows += rec.size.y + 14.0
+			top = minf(s.y * 0.65, bottom - rows)
+		menu_col = Rect2(cx, top, colw, bottom - top)
+		if camp_pop != null and camp_pop.visible:
+			_layout_pop(s)
 		# heights shrink to the room left (text 1.4 shrinks the canvas), never under a 48 dp tap target
 		# with a saved battle: CAMPAIGN shares the 🏆 ⚙ row (review 2026-12-15: a row of its own pushed the
 		# icons off the bottom at text 1.4), QUICK GAME | CREATE GAME under it; else QUICK | CREATE, then 🏆 ⚙
@@ -624,7 +644,7 @@ class Menu extends Base:
 		if not c.visible:
 			rec.position = Vector2(cx, y)
 			opt.position = Vector2(cx + rec.size.x + 20.0, y)
-		if not c.visible and y + rec.size.y > footer.position.y - 4.0:
+		if s.x >= s.y and not c.visible and y + rec.size.y > footer.position.y - 4.0:
 			# no room under the icons (text 1.4): the footer sits beside them
 			var fx := opt.position.x + opt.size.x + 20.0
 			fw = maxf(cx + colw - fx, 160.0)
@@ -910,6 +930,15 @@ class Art extends Control:
 
 	## Where the picture lands on a screen of size s: fit to the height; a screen narrower than the picture
 	## keeps its right side (the skeleton), a wider one centres it and fades its edges into black.
+	## The Landing's picture: as art_rect, but on an upright screen smaller, lower and centred on the skeleton,
+	## so the whole painted title fits above it (2026-12-30; before, there was no title and no room for the menu).
+	static func landing_rect(s: Vector2, tex: Texture2D) -> Rect2:
+		if s.x >= s.y:
+			return art_rect(s, tex)
+		var ph := s.y * 0.8
+		var pw := ph * tex.get_width() / tex.get_height()
+		return Rect2(s.x * 0.5 - pw * SKELETON_X, s.y * 0.19, pw, ph)
+
 	static func art_rect(s: Vector2, tex: Texture2D) -> Rect2:
 		var ts := tex.get_size()
 		var k := s.y / ts.y
@@ -989,8 +1018,25 @@ class Art extends Control:
 		draw_rect(Rect2(Vector2.ZERO, s), Color.BLACK)
 		if tex == null:
 			return
-		var r: Rect2 = art_rect(s, tex)
+		# var r: Rect2 = art_rect(s, tex)
+		var r: Rect2 = landing_rect(s, tex)
 		draw_texture_rect(tex, r, false)
+		if s.x < s.y:
+			# the title painted in the picture is drawn whole at the top instead: its cut half goes black here
+			var cut := r.position + Vector2(TITLE_BOX.end.x, TITLE_BOX.end.y + 0.02) * r.size
+			draw_rect(Rect2(0, 0, cut.x, cut.y), Color.BLACK)
+			var off := Color(0, 0, 0, 0)
+			var fx := r.size.x * 0.012   # its edges melt into the smoke: right (up to the grenade's ring), below, and the picture's top
+			var fy := r.size.y * 0.12
+			draw_polygon(PackedVector2Array([Vector2(cut.x, 0), Vector2(cut.x + fx, 0), Vector2(cut.x + fx, cut.y), cut]), PackedColorArray([Color.BLACK, off, off, Color.BLACK]))
+			draw_polygon(PackedVector2Array([Vector2(0, cut.y), cut, Vector2(cut.x, cut.y + fy), Vector2(0, cut.y + fy)]), PackedColorArray([Color.BLACK, Color.BLACK, off, off]))
+			draw_polygon(PackedVector2Array([cut, Vector2(cut.x + fx, cut.y), Vector2(cut.x, cut.y + fy)]), PackedColorArray([Color.BLACK, off, off]))
+			draw_polygon(PackedVector2Array([Vector2(0, r.position.y), Vector2(s.x, r.position.y), Vector2(s.x, r.position.y + fy * 0.6), Vector2(0, r.position.y + fy * 0.6)]), PackedColorArray([Color.BLACK, Color.BLACK, off, off]))
+			var y0 := s.y * 0.58   # black melts in under the menu
+			var dim := Color(0, 0, 0, 0.85)
+			draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(s.x, y0), Vector2(s.x, s.y * 0.8), Vector2(0, s.y * 0.8)]), PackedColorArray([Color(dim, 0.0), Color(dim, 0.0), dim, dim]))
+			draw_rect(Rect2(0, s.y * 0.8, s.x, s.y * 0.2), dim)
+			return
 		# a wider screen than the picture: its edges melt into the black (one smooth gradient each side)
 		if r.position.x > 0.0:
 			var fw := r.size.x * 0.08

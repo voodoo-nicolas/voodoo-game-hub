@@ -7,6 +7,8 @@ Rules: **ask the owner before `release` / `bump-app`** (CLAUDE.md). One line per
 When an item ships, move it to "Shipped" with the version, or delete the line.
 
 ## Ready (code done, waiting for the release)
+- **34 hub tiles and teasers: the whole painted title shows** (owner 2026-12-30, "Move them down"): `media/hub/game_art/<id>/` tile + hero, same pictures moved down (`tools/hub_preview_art.py`; list: `docs/audit/title_check/LIST.md`). Until then apps show the cut titles.
+- **Throttle, Wave King and Rust Pilot hub pictures** (owner art 2026-12-30): `media/hub/game_art/throttle/`, `wave_kings/`, `techwars/` tile + hero. Until then apps show their 🏍 🚤 🤖 icons.
 - **More hub music from the music list** (2026-12-28, owner "tired of the music"): `music.gd` (`HUB_GENRE` "menu", `_hub_list()`, hub tracks play once then the next, another first track each start), `music_library.gd` (games never get `menu` tracks). Out as core pack 4 for build 78 since 2026-12-28. Test: `tools/test_music_split.gd` (its two pause checks failed before this change too).
 - **Gamepad: Start pauses and the menu stays open** (2026-12-28, found in Turned): `scripts/common/gamepad_cursor.gd`. After a gamepad had worked a menu, the pointer took a Start still held from the game for its own "back" and closed the pause menu at once, in every Pad game. Test in `tools/test_gamepad.gd`. Turned (pack v4) works round it on 0.53.0.
 - **Deadly Divas hub pictures** (2026-12-24, on master): `media/hub/game_art/sniper_shot/` tile + hero (the owner's picture, name lettered). Until then apps show its 🎯 icon.

@@ -37,6 +37,89 @@ func _on(n: Node, what: String) -> void:
 		if (b as Button).is_visible_in_tree() and (b as Button).text != "":
 			ok(g.get_global_rect().grow(2.0).encloses((b as Button).get_global_rect()), "on screen: " + what + " " + (b as Button).text)
 
+## 2026-12-29: worlds, stars, crystals, The Abyss, trails, the level map; pictures of real play by the rules test's player.
+func _new_things() -> void:
+	g.home.show_home()
+	paused = false
+	var Player = load("res://tools/test_tower_drop_rules.gd")
+	g.progress["level"] = 34
+	g.progress["stars"] = {"31": 3, "32": 2, "33": 1}
+	g.progress["wallet"] = 500
+	Kit.access_test = 0
+	g._buy_trail(2)
+	ok(g._worn_trail() == 2 and int(g.progress.wallet) == 460 and g.world.trail_shape == 2, "a trail is bought and worn")
+	g._buy_up("magnet")
+	ok(g._up("magnet") == 1, "Crystal Magnet")
+	var before := int(g.progress.wallet)
+	g.home.play_now(g._start_reloaded)
+	await _wait(3)
+	g.play_level = 33
+	g._new_game()
+	ok(g.helix.level == 33 and g.helix.world == 3 and g.helix.magnet == 1, "level 33: Jungle Temple")
+	g.helix.gems = g.helix.gems_all
+	g.helix.won = true
+	g.helix.over = true
+	g._level_over(true)
+	await _wait(80)
+	ok(int(g.progress.stars["33"]) == 3 and int(g.progress.wallet) == before + 5 + 33 + 5 + 10, "three stars, two of them new: 10 coins (%d)" % (int(g.progress.wallet) - before))
+	await _shot("10_win_stars")
+	_on(g.win_dialog, "win")
+	g._load_progress()
+	ok(int(g.progress.stars["33"]) == 3 and int(g.progress.trail) == 2, "stars and trail are saved")
+	g._start_abyss()
+	ok(g.mode == "abyss" and g.helix.endless and g.view_box.visible, "The Abyss starts")
+	await _play_a_bit(Player, 9.0)
+	await _shot("11_abyss", 0.0)
+	g.helix.laser = g.helix.y + 1.6
+	await _shot("12_abyss_laser", 0.05)
+	g.helix.passed = maxi(g.helix.passed, 7)
+	for i in 80:   # held on the ball: set only once, a slow frame lets a falling ball drop out from under it
+		if g.started:
+			g.helix.laser = g.helix.y
+		await process_frame
+	ok(not g.started and _stat("Best depth (Abyss)") >= 7, "the laser ends it, the depth is kept")
+	await _shot("13_abyss_over")
+	_on(g.end_dialog, "abyss over")
+	for lv in [3, 14, 25, 36, 47, 58, 69, 77]:
+		g.play_level = lv
+		g.mode = "reloaded"
+		g._new_game()
+		await _play_a_bit(Player, 2.6)
+		await _shot("play_%d" % lv, 0.0)
+	for w in 3:
+		g._start(1)
+		g.engine.depth = w * 50 + 27
+		for k in 12:
+			g.engine.floors[k] = g.engine._make_floor(20 + k)
+		g.engine.room = 1.9 - w * 0.4
+		await _wait(12)
+		g._slam()
+		await _shot("classic_%d" % w, 0.12)
+	g.home.show_home()
+	await _wait(3)
+	g._open_levels()
+	await _shot("14_levels")
+	var map: Control = g.home.find_children("*", "", true, false).filter(func(n): return n.has_method("world_name"))[0]
+	map.turn(-1)
+	await _shot("14b_levels", 0.3)
+	ok(map.page == 2, "the map turns its page")
+	map.turn(-1)
+	map.turn(-1)
+	await _shot("14c_levels", 0.3)
+	var sc: ScrollContainer = map.get_parent().get_parent()
+	ok(sc.get_v_scroll_bar().max_value <= sc.size.y + 1.0, "the map does not scroll")
+	_on(map, "map")
+
+func _play_a_bit(Player, secs: float) -> void:
+	var p = Player.new()
+	var t := 0.0
+	while t < secs and not g.helix.over:
+		g.helix.turn(p.steer(g.helix, 5.0, 0.03))
+		g.helix.hearts = 3
+		await process_frame
+		t += root.get_process_delta_time()
+	p.free()
+
 func _run() -> void:
 	var args := Array(OS.get_cmdline_user_args())
 	await _wait(3)
@@ -122,5 +205,6 @@ func _run() -> void:
 	await _shot("8_pause")
 	g.home._show_options()
 	await _shot("9_options")
+	await _new_things()
 	print("SOLO OK" if fails == 0 else "SOLO %d FAILED" % fails)
 	quit(1 if fails else 0)

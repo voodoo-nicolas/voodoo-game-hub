@@ -262,5 +262,24 @@ func _land(args: PackedStringArray) -> void:
 				var d: Vector3 = pts[mini(12, pts.size() - 1)]
 				cam.look_at_from_position(c + side * 3.0 + Vector3(0, 1.9, 0), d + Vector3(0, 0.2, 0))
 				await _shot("%s/land_%s_water%d_out.png" % [args[0], ti, k])
+				for ai in 2:
+					var arm: Array = st.arms[ai]
+					if arm.size() > 2 and arm[2].size() > 0:
+						var lo: Vector3 = arm[0][arm[2][0]]
+						var hi: Vector3 = arm[0][arm[2][0] + 1]
+						if lo.y > hi.y:
+							var sw := lo
+							lo = hi
+							hi = sw
+						var back := Vector3(lo.x - hi.x, 0, lo.z - hi.z).normalized()
+						cam.look_at_from_position(lo + back * 20.0 + Vector3(0, 3.2, 0) + back.cross(Vector3.UP) * 5.0, (lo + hi) * 0.5)
+						await _shot("%s/land_%s_water%d_fall%d.png" % [args[0], ti, k, ai])
+				var ford: Vector3 = st.arms[0][0][0]
+				cam.look_at_from_position(ford + Vector3(-60, 170, 110), ford)
+				await _shot("%s/land_%s_water%d_top.png" % [args[0], ti, k])
+				var e2: Vector3 = pts[mini(22, pts.size() - 1)]
+				var e1: Vector3 = pts[mini(14, pts.size() - 2)]
+				cam.look_at_from_position(e1 + Vector3(0, 5.0, 0) + side * 6.0, e2 + Vector3(0, 0.5, 0))
+				await _shot("%s/land_%s_water%d_far.png" % [args[0], ti, k])
 				k += 1
 		cam.queue_free()

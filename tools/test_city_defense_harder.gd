@@ -102,7 +102,8 @@ func _init() -> void:
 				if row[0] in R.KIND_NAMES:
 					bad += 1
 	ok(bad == 0, "mission tables name real planes and bosses")
-	ok([R.MUSIC, R.NIGHT, R.WEATHER, E.MIX].all(func(a): return a.size() == E.MISSIONS.size()), "one music, sky, weather and mix per mission")
+	const V = preload("res://scripts/games/city_defense/city_defense_view.gd")
+	ok([R.MUSIC, V.SKY, V.TINT, V.LIGHTS, E.MIX].all(func(a): return a.size() == E.MISSIONS.size()) and V.Data.SPOTS.size() + V.War.SPOTS.size() == E.MISSIONS.size(), "one music, sky, light, town and mix per mission")
 	# Saves
 	e = _field("cannon", 2, 2)
 	e.state = "prep"

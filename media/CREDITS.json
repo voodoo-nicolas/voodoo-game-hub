@@ -5533,6 +5533,106 @@
    "date": "2026-11-13"
   },
   {
+   "file": "games/pool/tex/wood.jpg",
+   "what": "Pool: rail and panel wood",
+   "source": "Drawn by tools/pool_3d_art.py (code, no outside source), 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/pool/tex/floor.jpg",
+   "what": "Pool: floor boards",
+   "source": "Drawn by tools/pool_3d_art.py (code, no outside source), 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/pool/tex/cloth.jpg",
+   "what": "Pool: weave of the cloth",
+   "source": "Drawn by tools/pool_3d_art.py (code, no outside source), 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/pool/tex/balls.png",
+   "what": "Pool: numbers on the balls",
+   "source": "Drawn by tools/pool_3d_art.py, 2026-12-30; digits set in Russo One (OFL-1.1, credited as games/checkers/title.ttf)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/pool/tex/sign_tube_en.png",
+   "what": "Pool: neon sign (tube, en)",
+   "source": "Drawn by tools/pool_3d_art.py, 2026-12-30; letters set in Lobster (OFL-1.1, credited as games/pool/title.ttf)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/pool/tex/sign_glow_en.png",
+   "what": "Pool: neon sign (glow, en)",
+   "source": "Drawn by tools/pool_3d_art.py, 2026-12-30; letters set in Lobster (OFL-1.1, credited as games/pool/title.ttf)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/pool/tex/sign_tube_es.png",
+   "what": "Pool: neon sign (tube, es)",
+   "source": "Drawn by tools/pool_3d_art.py, 2026-12-30; letters set in Lobster (OFL-1.1, credited as games/pool/title.ttf)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/pool/tex/sign_glow_es.png",
+   "what": "Pool: neon sign (glow, es)",
+   "source": "Drawn by tools/pool_3d_art.py, 2026-12-30; letters set in Lobster (OFL-1.1, credited as games/pool/title.ttf)",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/pool/tex/logo_classic.jpg",
+   "what": "Pool: the owner's skull V on the cloth (classic)",
+   "source": "cut out of games/pool/table_classic.jpg (owner's art) by tools/pool_3d_art.py",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/pool/tex/logo_voodoo.jpg",
+   "what": "Pool: the owner's skull V on the cloth (voodoo)",
+   "source": "cut out of games/pool/table_voodoo.jpg (owner's art) by tools/pool_3d_art.py",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30"
+  },
+  {
    "file": "games/tilt_maze/title.ttf",
    "what": "Title font of the tilt_maze Landing (menu style, docs/MENU_STYLES.md)",
    "source": "Google Fonts: Monoton",
@@ -7363,6 +7463,41 @@
    "processed_by": "left 434 px of the 1672x941 art, scaled to 720x1560 JPEG (Claude Code)"
   },
   {
+   "file": "games/sniper_hold/landing_bg.jpg",
+   "what": "The Hunt Landing picture (owner's painting: a hunter, a red stag, the name lettered in; the same picture the hub tile and preview are cut from)",
+   "source": "owner's folder D:/dev/Minigame Art/The Hunt.png",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-29",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied",
+   "processed_by": "re-saved whole as JPEG q88, 1536x1024, not cropped (Claude Code)"
+  },
+  {
+   "file": "games/sniper_hold/beasts/",
+   "what": "The Hunt: 62 animals with fur colours, bones, joints and the places of their organs, and the organs' shapes",
+   "source": "sculpted by code: tools/hunt_species.py, tools/hunt_beasts.py, tools/hunt_beasts.gd",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-29",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/sniper_hold/art/",
+   "what": "The Hunt: leaves, boughs, bark, grass and whole trees (flora.webp), turf, forest floor and rock (turf.webp), noise (grain.webp) and clouds (skies.webp)",
+   "source": "painted by code: tools/hunt_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "processed_by": "Claude Code"
+  },
+  {
    "file": "games/sniper_hold/landing.jpg",
    "what": "The Hunt (sniper_hold) Landing picture: the game's own dusk valley, drawn in code (sniper_hold_scenery.gd) and captured from the game",
    "source": "rendered from the game's own code, 2026-11-22",
@@ -7573,7 +7708,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-11-30",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -7584,7 +7719,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-11-30",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -7595,7 +7730,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-11-30",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -7606,7 +7741,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-11-30",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -7617,7 +7752,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-11-30",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -7628,7 +7763,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-11-30",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -7705,7 +7840,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-11-30",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -7716,7 +7851,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-11-30",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -8361,6 +8496,17 @@
    "processed_by": "re-encoded (Claude Code)"
   },
   {
+   "file": "games/bouncy_ball/tex/",
+   "what": "Ball Climb: 31 seamless surfaces with relief (places.pak: castle stone, brick, moss, canyon, brass, glass, ice, books, basalt, candy, temple, dam, crystal, station, bark, marble, gold ...), all painted in code (self-made)",
+   "source": "self-made (tools/ball_climb_textures.py)",
+   "author": "Viral",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-29",
+   "processed_by": "tools/ball_climb_textures.py"
+  },
+  {
    "file": "games/bouncy_ball/landing_bg.jpg",
    "what": "Ball Climb: Landing key art (tower re-framed for portrait, title cut out and placed on top)",
    "source": "owner picture D:/Dev/Minigame Art/ball climb/landing.jpg",
@@ -8767,7 +8913,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-03",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -8778,7 +8924,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-03",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -8863,7 +9009,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -8874,7 +9020,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -8907,7 +9053,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -8918,7 +9064,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -8929,7 +9075,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -8940,7 +9086,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -8951,7 +9097,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -8962,7 +9108,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -8973,7 +9119,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -8984,7 +9130,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -8995,7 +9141,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9006,7 +9152,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9039,7 +9185,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9050,7 +9196,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9083,7 +9229,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9094,7 +9240,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9105,7 +9251,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9116,7 +9262,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9127,7 +9273,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9138,7 +9284,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9149,7 +9295,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9160,7 +9306,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9171,7 +9317,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9182,7 +9328,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9303,7 +9449,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9314,7 +9460,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9435,7 +9581,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9446,7 +9592,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9457,7 +9603,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9468,7 +9614,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9677,7 +9823,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9688,7 +9834,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9831,7 +9977,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9842,7 +9988,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9897,7 +10043,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9908,7 +10054,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9919,7 +10065,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9930,7 +10076,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9941,7 +10087,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9952,7 +10098,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9985,7 +10131,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -9996,7 +10142,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -10051,7 +10197,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -10062,7 +10208,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -10073,7 +10219,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -10084,7 +10230,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -10095,7 +10241,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -10106,7 +10252,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -10183,7 +10329,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -10194,7 +10340,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -10271,7 +10417,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -10282,7 +10428,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -10381,7 +10527,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -10392,7 +10538,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -10447,7 +10593,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -10458,7 +10604,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -10469,7 +10615,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 320x180 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -10480,7 +10626,7 @@
    "licence": "owner-proprietary",
    "proof": "media/licenses/HUB_GAME_ART.md",
    "url": "",
-   "date": "2026-12-07",
+   "date": "2026-12-30",
    "processed_by": "cover-cropped to 16:9, 960x540 WebP q85 (tools/hub_preview_art.py)"
   },
   {
@@ -11373,6 +11519,17 @@
    "processed_by": "Claude Code"
   },
   {
+   "file": "games/moon_lander/art/",
+   "what": "Moon Lander pictures: the menus (eight worlds, eight race tracks, six modes) and the far mountains of each world (far_*)",
+   "source": "made in the game by code: tools/bake_moon_lander.gd, tools/bake_moon_lander_far.gd",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-29",
+   "processed_by": "Claude Code"
+  },
+  {
    "file": "games/throttle/pics/",
    "what": "Throttle menu pictures: course photos, bikes, riders, trophies, the Landing scene",
    "source": "taken in the game by code: tools/bake_throttle.gd",
@@ -11381,6 +11538,92 @@
    "proof": "media/licenses/OWNER_GAME_ART.md",
    "url": "",
    "date": "2026-12-26",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/wave_kings/fonts/title.ttf",
+   "what": "Wave Kings: title font",
+   "source": "Google Fonts: Shrikhand",
+   "author": "Jonny Pinhorn",
+   "licence": "OFL-1.1",
+   "proof": "media/licenses/fonts/shrikhand-OFL.txt",
+   "url": "https://github.com/google/fonts/tree/main/ofl/shrikhand",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/wave_kings/fonts/race.ttf",
+   "what": "Wave Kings: menu and race screen font",
+   "source": "Google Fonts: Racing Sans One",
+   "author": "Impallari Type",
+   "licence": "OFL-1.1",
+   "proof": "media/licenses/fonts/racingsansone-OFL.txt",
+   "url": "https://github.com/google/fonts/tree/main/ofl/racingsansone",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "games/wave_kings/models/",
+   "what": "Wave Kings 3D scenery on the shores: a bush, a cactus, two palms, a pine, a tree stump, a willow (7 models; baked into the game's own meshes, colours replaced in code)",
+   "source": "Ultimate Nature (owner's copy D:/Dev/3d/quaternius/ultimatenature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatenature.html",
+   "date": "2026-12-30",
+   "processed_by": "unchanged"
+  },
+  {
+   "file": "games/wave_kings/models/parts.bin",
+   "what": "Wave Kings: sculpted parts of the drivers (a copy of games/throttle/models/parts.bin)",
+   "source": "made by code: tools/throttle_models.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/wave_kings/sfx/",
+   "what": "Wave Kings sounds: engines (idle, low, mid, high, throttle closed, turbine), hull, slaps, spray, rapids, wind, crowd, nitro, backfires, splash, landing, crash, brush, thud, cheer, start beeps, checkpoint chime (all computed, no recordings)",
+   "source": "made by code: tools/wave_kings_sounds.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/wave_kings/art/leaves.webp",
+   "what": "Wave Kings plants: a copy of games/throttle/art/leaves.webp (one grey picture with a fir branch, a spray of leaves, a frond and bark; textures only, shrunk, colour removed)",
+   "source": "Ultimate Stylized Nature (owner's copy D:/dev/3d/quaternius/ultimatestylizednature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_ultimatestylizednature_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatestylizednature.html",
+   "date": "2026-12-30",
+   "processed_by": "tools/throttle_leaves.py"
+  },
+  {
+   "file": "games/wave_kings/art/",
+   "what": "Wave Kings detail pictures: water ripples and foam, ground, a sky of clouds (painted by code)",
+   "source": "painted by code: tools/wave_kings_art.py, tools/throttle_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/wave_kings/pics/",
+   "what": "Wave Kings menu pictures: course photos, boats, drivers, trophies, the Landing scene",
+   "source": "taken in the game by code: tools/bake_wave_kings.gd",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
    "processed_by": "Claude Code"
   },
   {
@@ -13107,7 +13350,7 @@
    "proof": "media/licenses/models/quaternius_CC0.txt",
    "date": "2026-12-24",
    "url": "https://quaternius.com/packs/universalbasecharacters.html",
-   "processed_by": "unchanged"
+   "processed_by": "tools/sniper_shot_art.py (arms, neck, waist, jaw and legs trimmed)"
   },
   {
    "file": "games/sniper_shot/models/hair_long.gltf",
@@ -13209,8 +13452,19 @@
    "processed_by": "unchanged"
   },
   {
+   "file": "games/sniper_shot/models/decor/Bush_Leaves.glb",
+   "what": "Deadly Divas: leafy bush",
+   "source": "Ultimate Stylized Nature (owner's copy D:/dev/3d/quaternius/ultimatestylizednature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_ultimatestylizednature_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatestylizednature.html",
+   "date": "2026-12-29",
+   "processed_by": "unchanged"
+  },
+  {
    "file": "games/sniper_shot/models/world/",
-   "what": "Sniper Shot: ground, brick, crate, barrel and window textures",
+   "what": "Sniper Shot: ground, stone, wave, brick, crate, barrel and window textures",
    "source": "drawn by code",
    "author": "Viral",
    "licence": "owner-proprietary",
@@ -13632,6 +13886,497 @@
    "url": "https://www.mixamo.com",
    "date": "2026-12-27",
    "processed_by": "tools/last_shift2_zombies.gd: moved onto the bones of the game's own people, pictures shrunk, cyan eyes added"
+  },
+  {
+   "file": "games/red_mist/art/leaves.webp",
+   "what": "Red Mist plants: one grey picture with a fir branch, a spray of leaves, a frond and bark (the same as Throttle's)",
+   "source": "Ultimate Stylized Nature (owner's copy D:/dev/3d/quaternius/ultimatestylizednature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_ultimatestylizednature_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatestylizednature.html",
+   "date": "2026-12-29",
+   "processed_by": "tools/throttle_leaves.py"
+  },
+  {
+   "file": "games/red_mist/art/",
+   "what": "Red Mist surfaces: 20 building materials (walls.pak), ground, stones and a sky of clouds, all painted by code",
+   "source": "painted by code: tools/red_mist_art.py, tools/throttle_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-29",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/red_mist/people/",
+   "what": "Red Mist: guards, scout, officer, worker and their hats: Quaternius' base bodies, heads, hair, skin and eye pictures; the uniforms, vests and hats are made in code and painted by the tool (self-made)",
+   "source": "Universal Base Characters [Standard] (free tier), owner's copy D:/dev/3d/quaternius/universalbasecharacters",
+   "author": "Quaternius (bodies); Viral (clothes)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.itch.io/universal-base-characters",
+   "date": "2026-12-29",
+   "processed_by": "tools/red_mist_people.py"
+  },
+  {
+   "file": "games/red_mist/people/anims.res",
+   "what": "Red Mist: 19 animation clips (idle, walk, jog, sprint, crouch, talk, hits, death ...)",
+   "source": "Universal Animation Library 1 + 2 [Standard] (free tier), owner's copies D:/dev/3d/quaternius/universalanimationlibrary, universalanimationlibrary2",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.itch.io/universal-animation-library",
+   "date": "2026-12-29",
+   "processed_by": "tools/red_mist_anims.gd"
+  },
+  {
+   "file": "games/city_defense/art/",
+   "what": "City Defense RELOADED: twelve towns, planes, boss ships, guns, bombs, bursts, flames, smoke and clouds (pictures rendered from the game's own 3D models)",
+   "source": "modelled and painted by code: tools/city_defense_art/ (bake.py)",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/city_defense/art/",
+   "what": "The trees standing in the rendered towns of City Defense RELOADED (city0-5.webp)",
+   "source": "Ultimate Nature (owner's copy D:/Dev/3d/quaternius/ultimatenature)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimatenature.html",
+   "date": "2026-12-30",
+   "processed_by": "rendered into the town pictures with Godot 4.7.2; no model file ships"
+  },
+  {
+   "file": "games/ball_run/models/parts.bin",
+   "what": "Ball Run's scenery outside the city: palms, huts, boats, peaks, firs, jungle trees, temple, mesas, corals, fish, wreck, volcano, asteroids, station, rock gates (61 shapes)",
+   "source": "modelled by code: tools/ball_run_places.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/ball_run/models/parts.bin",
+   "what": "Statue, column, two cacti and a desert bush of Ball Run's jungle and canyon (5 shapes)",
+   "source": "Kenney Nature Kit (owner's copy D:/Dev/3d/kenney/nature-kit)",
+   "author": "Kenney (kenney.nl)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/kenney_nature_kit_CC0.txt",
+   "url": "https://kenney.nl/assets/nature-kit",
+   "date": "2026-12-30",
+   "processed_by": "tools/ball_run_places.py (recoloured, packed into one file)"
+  },
+  {
+   "file": "games/techwars/title.ttf",
+   "what": "Rust Pilot: title font",
+   "source": "Google Fonts: Russo One",
+   "author": "Jovanny Lemonad",
+   "licence": "OFL-1.1",
+   "proof": "media/licenses/fonts/russoone-OFL.txt",
+   "url": "https://github.com/google/fonts/tree/main/ofl/russoone",
+   "date": "2026-12-30"
+  },
+  {
+   "file": "reference/art/games/techwars_landing_own.webp",
+   "what": "Rust Pilot Landing picture: the player's suit in Rust City",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,z0,poster"
+  },
+  {
+   "file": "reference/art/games/techwars_landing_skull_own.webp",
+   "what": "Rust Pilot Landing picture for Skull mode: the suit in the Foundry",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,z4,skull,poster"
+  },
+  {
+   "file": "games/techwars/story/00.webp",
+   "what": "Rust Pilot story picture, chapter 0",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,story"
+  },
+  {
+   "file": "games/techwars/story/01.webp",
+   "what": "Rust Pilot story picture, chapter 1",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,story"
+  },
+  {
+   "file": "games/techwars/story/02.webp",
+   "what": "Rust Pilot story picture, chapter 2",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,story"
+  },
+  {
+   "file": "games/techwars/story/03.webp",
+   "what": "Rust Pilot story picture, chapter 3",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,story"
+  },
+  {
+   "file": "games/techwars/story/04.webp",
+   "what": "Rust Pilot story picture, chapter 4",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,story"
+  },
+  {
+   "file": "games/techwars/story/05.webp",
+   "what": "Rust Pilot story picture, chapter 5",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,story"
+  },
+  {
+   "file": "games/techwars/story/06.webp",
+   "what": "Rust Pilot story picture, chapter 6",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,story"
+  },
+  {
+   "file": "games/techwars/story/07.webp",
+   "what": "Rust Pilot story picture, chapter 7",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,story"
+  },
+  {
+   "file": "games/techwars/story/08.webp",
+   "what": "Rust Pilot story picture, chapter 8",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,story"
+  },
+  {
+   "file": "games/techwars/story/09.webp",
+   "what": "Rust Pilot story picture, chapter 9",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,story"
+  },
+  {
+   "file": "games/techwars/story/10.webp",
+   "what": "Rust Pilot story picture, chapter 10",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,story"
+  },
+  {
+   "file": "games/techwars/story/11.webp",
+   "what": "Rust Pilot story picture, chapter 11",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,story"
+  },
+  {
+   "file": "games/techwars/story/12.webp",
+   "what": "Rust Pilot story picture, chapter 12",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,story"
+  },
+  {
+   "file": "games/techwars/story/13.webp",
+   "what": "Rust Pilot story picture, chapter 13",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,story"
+  },
+  {
+   "file": "games/techwars/story/14.webp",
+   "what": "Rust Pilot story picture, chapter 14",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,story"
+  },
+  {
+   "file": "games/techwars/story/15.webp",
+   "what": "Rust Pilot story picture, chapter 15",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,story"
+  },
+  {
+   "file": "games/techwars/zone0.webp",
+   "what": "Rust Pilot menu and loading picture: Rust City",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,cards"
+  },
+  {
+   "file": "games/techwars/zone1.webp",
+   "what": "Rust Pilot menu and loading picture: Toxic Harbor",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,cards"
+  },
+  {
+   "file": "games/techwars/zone2.webp",
+   "what": "Rust Pilot menu and loading picture: Ash Refinery",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,cards"
+  },
+  {
+   "file": "games/techwars/zone3.webp",
+   "what": "Rust Pilot menu and loading picture: Frozen Line",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,cards"
+  },
+  {
+   "file": "games/techwars/zone4.webp",
+   "what": "Rust Pilot menu and loading picture: The Foundry",
+   "source": "rendered from the game's own code, 2026-12-30",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "none (code-drawn)",
+   "processed_by": "tools/techwars_lab.py steps q2,cards"
+  },
+  {
+   "file": "media/hub/game_art/techwars/tile.webp",
+   "what": "Hub art for techwars (tile 16:9)",
+   "source": "reference/art/games/techwars_landing_src.png",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "scaled whole (no crop) to 320x180 WebP q85",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "media/hub/game_art/techwars/hero.webp",
+   "what": "Hub art for techwars (preview 16:9)",
+   "source": "reference/art/games/techwars_landing_src.png",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "scaled whole (no crop) to 960x540 WebP q85",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "games/throttle/landing_bg.jpg",
+   "what": "Throttle Landing background (owner picture \"Throttle.png\")",
+   "source": "reference/art/games/throttle_landing_src.png",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "processed_by": "whole picture, same size, JPEG q88",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "media/hub/game_art/throttle/tile.webp",
+   "what": "Hub art for throttle (tile 16:9)",
+   "source": "reference/art/games/throttle_landing_src.png",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "scaled whole (no crop) to 320x180 WebP q85",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "media/hub/game_art/throttle/hero.webp",
+   "what": "Hub art for throttle (preview 16:9)",
+   "source": "reference/art/games/throttle_landing_src.png",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "scaled whole (no crop) to 960x540 WebP q85",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "games/wave_kings/landing_bg.jpg",
+   "what": "Wave King Landing background (owner picture \"waveking.png\")",
+   "source": "reference/art/games/wave_kings_landing_src.png",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "processed_by": "whole picture, same size, JPEG q88",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "media/hub/game_art/wave_kings/tile.webp",
+   "what": "Hub art for wave_kings (tile 16:9)",
+   "source": "reference/art/games/wave_kings_landing_src.png",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "scaled whole (no crop) to 320x180 WebP q85",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "media/hub/game_art/wave_kings/hero.webp",
+   "what": "Hub art for wave_kings (preview 16:9)",
+   "source": "reference/art/games/wave_kings_landing_src.png",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "processed_by": "scaled whole (no crop) to 960x540 WebP q85",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "games/techwars/landing_bg.jpg",
+   "what": "Rust Pilot Landing background (owner picture \"rust pilot.png\")",
+   "source": "reference/art/games/techwars_landing_src.png",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "processed_by": "whole picture, same size, JPEG q88",
+   "author": "Viral (owner)",
+   "licence": "owner-proprietary",
+   "url": "",
+   "date": "2026-12-30",
+   "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
+   "ai_plan": "owner-supplied"
   }
  ]
 }

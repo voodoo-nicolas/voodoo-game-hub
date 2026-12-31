@@ -31,15 +31,21 @@ float coast_n(vec2 xz) {
 
 const SAND_SHADER := """
 shader_type spatial;
+//lite
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D ripple_tex : repeat_enable, filter_linear_mipmap, hint_normal;
-uniform vec3 sand_a : source_color = vec3(0.93, 0.85, 0.66);
-uniform vec3 sand_b : source_color = vec3(0.85, 0.74, 0.52);
-uniform vec3 grass_a : source_color = vec3(0.44, 0.64, 0.26);
-uniform vec3 grass_b : source_color = vec3(0.24, 0.46, 0.17);
-uniform vec3 bed : source_color = vec3(0.80, 0.80, 0.64);
+uniform sampler2D shade_tex : repeat_disable, filter_linear, hint_default_white;      // beached2_shade.gd
+uniform vec4 shade_rect = vec4(-36.0, -28.0, 0.0139, 0.0238);
+uniform vec3 sand_a : source_color = vec3(0.95, 0.86, 0.67);
+uniform vec3 sand_b : source_color = vec3(0.86, 0.73, 0.51);
+uniform vec3 grass_a : source_color = vec3(0.45, 0.60, 0.24);
+uniform vec3 grass_b : source_color = vec3(0.20, 0.37, 0.14);
+uniform vec3 bed : source_color = vec3(0.82, 0.86, 0.70);
 uniform float level = 0.0;      // the tide (metres)
 uniform float rain = 0.0;       // 1 = the whole beach is wet
+uniform vec4 feet = vec4(0.0, 0.0, 0.0, 0.0);      // where she stands (x, z) and where her shadow falls from there
+uniform float feet_on = 0.0;    // 0 = real shadows are on
+uniform float caustic = 1.0;    // the net of light on the bed of the shallows
 varying vec3 wp;
 void vertex() {
 	wp = VERTEX;
@@ -51,31 +57,54 @@ void fragment() {
 	float n1 = texture(noise_tex, wp.xz * 0.031).r;
 	float n2 = texture(noise_tex, wp.xz * 0.19 + vec2(0.37, 0.11)).r;
 	float n3 = texture(noise_tex, wp.xz * 1.63).r;
-	vec3 dry = mix(sand_b, sand_a, smoothstep(0.25, 0.75, n1));
+	vec3 dry = mix(sand_b, sand_a, smoothstep(0.22, 0.70, n1 * 0.6 + n2 * 0.4));
 	dry *= 0.90 + 0.20 * n3;
-	dry = mix(dry, dry * vec3(0.95, 0.91, 0.84), smoothstep(0.5, 0.75, n2) * 0.55);
+	// shell crumbs and dark grains
+	dry = mix(dry, vec3(1.0, 0.95, 0.88), smoothstep(0.735, 0.80, n3) * 0.7);
+	dry *= 1.0 - 0.28 * smoothstep(0.27, 0.20, n3);
 	float hw = wp.y - level;                                   // height above the water right now
 	float lap = 0.035 * sin(TIME * 0.8 + wp.x * 0.27 + n1 * 6.0);   // the last film of each wave
 	float damp = 1.0 - smoothstep(0.08, 0.50 + 0.22 * (n2 - 0.5), hw);
 	float wet = 1.0 - smoothstep(0.0, 0.07 + lap, hw);
 	damp = max(damp, rain * 0.85);
-	vec3 col = mix(dry, dry * vec3(0.76, 0.70, 0.60), damp);
-	col = mix(col, dry * vec3(0.56, 0.52, 0.47), wet);
+	vec3 col = mix(dry, dry * vec3(0.78, 0.71, 0.60), damp);
+	col = mix(col, dry * vec3(0.58, 0.53, 0.47), wet);
 	// the wrack line: dark specks of weed and shell where the last high tide stopped
-	float wr = smoothstep(0.045, 0.0, abs(hw - 0.50 - 0.10 * (n2 - 0.5))) * step(0.60, n3);
-	col = mix(col, vec3(0.20, 0.15, 0.09), wr * 0.6);
-	// grass comes in through the noise, in tufts, not along a line
-	float gm = smoothstep(0.40, 0.62, g + (n2 - 0.5) * 0.55 + (n3 - 0.5) * 0.25);
-	vec3 grass = mix(grass_b, grass_a, n1) * (0.78 + 0.44 * n3);
+	float wr = smoothstep(0.022, 0.0, abs(hw - 0.50 - 0.16 * (n2 - 0.5))) * smoothstep(0.58, 0.70, n3);
+	col = mix(col, vec3(0.24, 0.18, 0.10), wr * 0.55);
+	// grass comes in through the noise, in tufts, not along a line; dark earth shows at its edge
+	float gg = g + (n2 - 0.5) * 0.55 + (n3 - 0.5) * 0.25;
+	col = mix(col, dry * vec3(0.62, 0.52, 0.38), smoothstep(0.28, 0.44, gg) * 0.6);
+	float gm = smoothstep(0.40, 0.62, gg);
+	vec3 grass = mix(grass_b, grass_a, smoothstep(0.25, 0.75, n1 * 0.5 + n3 * 0.5)) * (0.70 + 0.50 * n2);
 	col = mix(col, grass, gm);
-	// under the water the bed is paler and a little green
+	// under the water the bed is paler and a little green, with a moving net of light
+	float under = smoothstep(0.02, -0.25, hw);
 	col = mix(col, bed, smoothstep(0.0, -1.4, hw) * 0.7);
-	ALBEDO = col;
+	if (under > 0.01) {
+		float net = 1.0 - abs(textureLod(noise_tex, wp.xz * 0.29 + vec2(TIME * 0.021, TIME * 0.013), 0.5).r + n2 - 1.0) * 5.5;
+		col *= 1.0 + 0.55 * caustic * under * smoothstep(0.45, 1.0, net);
+	}
+	// painted shade: where things touch the ground, and what the sun throws when there are no real shadows
+	float lit = texture(shade_tex, (wp.xz - shade_rect.xy) * shade_rect.zw).r;
+	vec2 q = wp.xz - feet.xy;
+	float along = clamp(dot(q, feet.zw) / max(dot(feet.zw, feet.zw), 0.001), 0.0, 1.0);
+	float off = length(q - feet.zw * along) / mix(0.24, 0.17, along);
+	lit *= 1.0 - feet_on * 0.50 * smoothstep(1.35, 0.55, off);
+	lit *= 1.0 - 0.40 * smoothstep(0.46, 0.10, length(q));
+	col *= mix(vec3(0.34, 0.37, 0.50), vec3(1.0), lit);      // shade is cool, not just darker
 	float gloss = max(wet, damp * 0.35) * (1.0 - gm);
-	ROUGHNESS = mix(0.96, 0.22, gloss);
-	SPECULAR = mix(0.25, 0.65, gloss);
+#ifdef LITE
+	// weak chips: no ripples in the light and no real shine, only the sky's brightness on wet sand
+	float slope = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	ALBEDO = col + vec3(0.16, 0.20, 0.22) * gloss * slope * slope;
+#else
+	ALBEDO = col;
+	ROUGHNESS = mix(0.96, 0.18, gloss);
+	SPECULAR = mix(0.20, 0.65, gloss);
 	NORMAL_MAP = texture(ripple_tex, wp.xz * 0.55).rgb;
-	NORMAL_MAP_DEPTH = mix(0.30, 0.08, max(damp, gm));
+	NORMAL_MAP_DEPTH = mix(0.38, 0.08, max(damp, gm));
+#endif
 }
 """
 
@@ -88,6 +117,7 @@ uniform vec3 shallow : source_color = vec3(0.42, 0.90, 0.84);
 uniform vec3 mid : source_color = vec3(0.10, 0.66, 0.78);
 uniform vec3 deep : source_color = vec3(0.04, 0.33, 0.60);
 uniform vec3 horizon_col : source_color = vec3(0.8, 0.93, 0.95);
+uniform vec3 top_col : source_color = vec3(0.24, 0.6, 0.84);
 uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 far_col : source_color = vec3(0.27, 0.53, 0.72);   // the open sea far out (the sky dome uses it too)
 uniform vec3 fog_col : source_color = vec3(0.8, 0.93, 0.95);
@@ -106,52 +136,66 @@ void fragment() {
 	float o = n - 1.0;
 	float depth = level + 2.3 * o + 9.0 * max(o, 0.0) * max(o, 0.0);   // metres of water here (the sand's own slope)
 	float d = (o + level / 2.3) * 17.0;                                  // about metres out from the waterline
-	// two layers of slow swell: their sum shades the water, their slopes tilt its mirror
-	vec2 u1 = wp.xz * 0.043 + vec2(TIME * 0.011, TIME * 0.006);
-	vec2 u2 = wp.xz * 0.117 - vec2(TIME * 0.015, -TIME * 0.009);
-	float w1 = texture(noise_tex, u1).r;
-	float w2 = texture(noise_tex, u2).r;
-	vec2 slope = (texture(wave_tex, u1 * 2.3).rg + texture(wave_tex, u2 * 2.9).rg - 1.0) * (0.35 + amp * 0.5);
+	vec3 to_cam = CAMERA_POSITION_WORLD - wp;
+	float dist = length(to_cam.xz);
+	vec3 v = normalize(to_cam);
+	// three layers of waves, the long ones drawn out along the shore: their slopes tilt the water's mirror.
+	// The small ones die with distance (they would only shimmer), the long ones carry on to the horizon
+	// how sharp a picture to read is worked out from the distance: left to itself the chip goes by the long way of a
+	// pixel lying flat on the sea and blurs every wave into one blue slab a few metres out (2026-12-30)
+	float lod = log2(max(dist, 1.0)) - 1.6;
+	float w1 = texture(noise_tex, wp.xz * 0.043 + vec2(TIME * 0.011, TIME * 0.006)).r;
+	vec2 s1 = textureLod(wave_tex, wp.xz * vec2(0.17, 0.30) + vec2(TIME * 0.020, -TIME * 0.030), lod - 0.4).rg - 0.5;
+	vec2 s2 = textureLod(wave_tex, wp.xz * vec2(0.050, 0.095) + vec2(-TIME * 0.009, -TIME * 0.016), lod - 2.0).rg - 0.5;
+	vec2 s3 = textureLod(wave_tex, wp.xz * vec2(0.011, 0.024) + vec2(TIME * 0.002, -TIME * 0.005), lod - 4.0).rg - 0.5;
+	vec2 slope = (s1 * 1.2 * exp(-dist * 0.030) + s2 * 1.6 * exp(-dist * 0.006) + s3 * 1.7) * (0.65 + amp * 0.75);
 	vec3 col = mix(shallow, mid, smoothstep(0.0, 1.0, depth));
-	col = mix(col, deep, smoothstep(0.7, 3.2, depth));
-	col *= 0.93 + 0.14 * (w1 + w2 - 1.0) * (0.6 + amp);
+	col = mix(col, deep, smoothstep(0.7, 3.4, depth));
+	col *= 0.90 + 0.20 * w1;
+	col *= 1.0 - slope.y * 0.75;                                         // the side of a wave that faces you is darker
+	col += (mid - col) * 0.35 * clamp(-slope.y * 2.0, 0.0, 1.0);         // light comes through the crests
 	col *= tint;
-	// the sky in the water: more of it the flatter you look
-	vec3 v = normalize(CAMERA_POSITION_WORLD - wp);
+	// the sky in the water: more of it the flatter you look, pale near the horizon, blue from higher up
 	vec3 nrm = normalize(vec3(slope.x, 1.0, slope.y));
 	float fres = pow(1.0 - clamp(dot(v, nrm), 0.0, 1.0), 4.0);
-	col = mix(col, horizon_col * mix(tint, vec3(1.0), 0.4), fres * 0.62);
-	// the sun's glitter path by day, a few plankton glints by night
 	vec3 r = reflect(-v, nrm);
+	vec3 sky = mix(horizon_col, top_col, sqrt(clamp(r.y * 1.3, 0.0, 1.0)));
+	col = mix(col, sky, clamp(fres * 0.72 + 0.03, 0.0, 0.72));
+	// the sun's glitter path by day, a few plankton glints by night
 	float sd = max(dot(r, normalize(sun_dir)), 0.0);
-	col += sun_col * (pow(sd, 240.0) * 1.5 + pow(sd, 22.0) * 0.05) * sun_on;
-	float glint = smoothstep(0.80, 0.93, texture(noise_tex, wp.xz * 0.71 + vec2(TIME * 0.02, 0.0)).r)
-		* pow(max(0.0, sin(TIME * 1.4 + w1 * 31.0)), 6.0);
-	col += vec3(0.25, 0.95, 0.85) * glint * night * 0.5 * (1.0 - smoothstep(4.0, 30.0, d));
-	// rollers that follow the shore and break up into lace as they die on the sand
+	col += sun_col * (pow(sd, 180.0) * 2.2 + pow(sd, 18.0) * 0.10) * sun_on;
 	float lace = texture(noise_tex, wp.xz * 0.36 + vec2(TIME * 0.025, TIME * 0.012)).r;
+	float glint = smoothstep(0.80, 0.93, lace) * pow(max(0.0, sin(TIME * 1.4 + w1 * 31.0)), 6.0);
+	col += vec3(0.25, 0.95, 0.85) * glint * night * 0.5 * (1.0 - smoothstep(4.0, 30.0, d));
+	// rollers that follow the shore, glow green as they rise and break up into lace as they die on the sand
 	float wob = (w1 - 0.5) * 5.0;
-	float band = sin(d * 1.7 + wob + TIME * (0.9 + amp * 0.9));
-	float foam = smoothstep(0.78 - amp * 0.2, 1.0, band + (lace - 0.5) * 0.8)
-		* (1.0 - smoothstep(0.3, 4.0 + amp * 5.0, d)) * step(0.0, d) * smoothstep(0.30, 0.55, lace + 0.12);
+	float ph = d * 1.7 + wob + TIME * (0.9 + amp * 0.9);
+	float band = sin(ph);
+	float near = 1.0 - smoothstep(0.3, 4.0 + amp * 5.0, d);
+	col += (shallow * tint - col) * 0.30 * smoothstep(0.1, 0.9, sin(ph + 1.1)) * (1.0 - smoothstep(2.0, 12.0, d)) * step(0.0, d);
+	float foam = smoothstep(0.78 - amp * 0.2, 1.0, band + (lace - 0.5) * 0.8) * near * step(0.0, d) * smoothstep(0.30, 0.55, lace + 0.12);
+	float trail = smoothstep(0.54, 0.62, lace) * smoothstep(-0.7, 0.6, sin(ph - 0.9)) * near * step(0.0, d) * 0.45;      // what a wave leaves behind it
 	float edge = (1.0 - smoothstep(0.0, 0.40 + 0.35 * lace, d)) * step(-0.3, d);
-	float white = clamp(foam * 0.8 + edge * 0.85, 0.0, 1.0);
+	float caps = smoothstep(0.62, 0.75, w1 + slope.y * 0.5) * smoothstep(0.60, 0.72, lace) * smoothstep(0.45, 0.9, amp) * smoothstep(6.0, 14.0, d);
+	float white = clamp(foam * 0.85 + trail + edge * 0.85 + caps * 0.8, 0.0, 1.0);
 	col = mix(col, vec3(1.0) * mix(tint, vec3(1.0), 0.35), white);
 	// far out it settles to the open-sea colour, then the weather's haze: the sky dome paints the same colour
 	// under its horizon, so the sea never ends and meets the sky in one clean line (owner 2026-12-15)
-	float dist = length(wp.xz - CAMERA_POSITION_WORLD.xz);
-	col = mix(col, far_col, smoothstep(40.0, 300.0, dist));
+	vec3 far = far_col * (1.0 - slope.y * 1.1 * (1.0 - smoothstep(180.0, 430.0, dist)));
+	col = mix(col, far, smoothstep(70.0, 400.0, dist));
 	col = mix(col, fog_col, 1.0 - exp(-fog_d * min(dist, 440.0)));
 	ALBEDO = col;
-	ALPHA = clamp(mix(0.30, 0.97, smoothstep(0.0, 1.3, depth)) + white * 0.5 + fres * 0.3, 0.0, 1.0);
+	ALPHA = clamp(mix(0.22, 1.0, smoothstep(0.0, 1.5, depth)) + white * 0.6 + fres * 0.3, 0.0, 1.0);
 }
 """
 
 const ROCK_SHADER := """
 shader_type spatial;
+//lite
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
-uniform vec3 rock_a : source_color = vec3(0.60, 0.56, 0.50);
-uniform vec3 rock_b : source_color = vec3(0.46, 0.43, 0.41);
+uniform sampler2D relief_tex : repeat_enable, filter_linear_mipmap;
+uniform vec3 rock_a : source_color = vec3(0.72, 0.68, 0.61);
+uniform vec3 rock_b : source_color = vec3(0.56, 0.53, 0.50);
 uniform vec3 moss : source_color = vec3(0.40, 0.47, 0.22);
 uniform float level = 0.0;
 varying vec3 wp;
@@ -160,27 +204,49 @@ void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
-float tri(vec3 p, vec3 b, float s) {
-	return texture(noise_tex, p.zy * s).r * b.x + texture(noise_tex, p.xz * s).r * b.y + texture(noise_tex, p.xy * s).r * b.z;
-}
 void fragment() {
 	vec3 b = pow(abs(wn), vec3(4.0));
 	b /= (b.x + b.y + b.z);
-	float n1 = tri(wp, b, 0.27);
-	float n2 = tri(wp, b, 1.9);
-	float strata = 0.5 + 0.5 * sin(wp.y * 6.0 + n1 * 7.0);
-	vec3 col = mix(rock_b, rock_a, smoothstep(0.15, 0.85, n1));
-	col *= 0.88 + 0.22 * n2;
-	col *= 1.0 - strata * 0.10;
-	float top = smoothstep(0.45, 0.9, wn.y);
-	col = mix(col, col * 1.22 + vec3(0.03, 0.025, 0.0), top * 0.6);          // bleached by the sun
-	col = mix(col, moss, top * smoothstep(0.60, 0.74, n2) * 0.4);            // lichen on the flats
+	float n1 = texture(noise_tex, vec2(wp.x + wp.z * 0.6, wp.y + (wp.z - wp.x) * 0.35) * 0.27).r;      // big soft stains: one skewed read does for every side
+	// the relief: slopes read from the ripple picture, pushed into the surface and into its colour (worn edges
+	// light, cracks dark)
+	vec2 fx = texture(relief_tex, wp.zy * vec2(0.42, 0.62)).rg - 0.5;
+	vec2 fy = texture(relief_tex, wp.xz * 0.45).rg - 0.5;
+	vec2 fz = texture(relief_tex, wp.xy * vec2(0.42, 0.62)).rg - 0.5;
+	vec2 f = fx * b.x + fy * b.y + fz * b.z;
+	float n2 = clamp(0.5 + (f.x + f.y) * 1.3, 0.0, 1.0);
+	float strata = sin(wp.y * 5.2 + n1 * 9.0 + (wp.x + wp.z) * 0.25);
+	vec3 col = mix(rock_b, rock_a, smoothstep(0.20, 0.80, n1));
+	col *= 0.86 + 0.28 * n2;
+	col *= 0.92 + 0.10 * strata;
+	float crack = smoothstep(0.032, 0.0, abs(n1 - 0.46)) * (1.0 - b.y);
+	col *= 1.0 - 0.48 * crack;
+	float top = smoothstep(0.35, 0.85, wn.y);
+	col = mix(col, col * vec3(1.32, 1.27, 1.14), top * 0.7);                  // bleached by the sun
+	col = mix(col, moss * (0.7 + 0.6 * n2), top * smoothstep(0.60, 0.74, n1) * 0.45);      // lichen on the flats
+	col *= 0.70 + 0.30 * smoothstep(-0.5, 0.35, wn.y);                        // undersides see the sand, not the sky
 	float hw = wp.y - level;
 	float wet = 1.0 - smoothstep(0.02, 0.55, hw + (n2 - 0.5) * 0.35);       // the dark wet skirt at the waterline
 	col = mix(col, col * 0.48 + vec3(0.0, 0.03, 0.015), wet);
+	vec3 nw = wn + (vec3(0.0, fx.g, fx.r) * b.x + vec3(fy.r, 0.0, fy.g) * b.y + vec3(fz.r, fz.g, 0.0) * b.z) * 1.0;
+	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	ALBEDO = col;
+#ifndef LITE
 	ROUGHNESS = mix(0.93, 0.35, wet);
-	SPECULAR = mix(0.3, 0.6, wet);
+	SPECULAR = mix(0.25, 0.6, wet);
+#endif
+}
+"""
+
+## The dark inside the cave: black in the middle, the rock's own shade towards its rim.
+const CAVE_SHADER := """
+shader_type spatial;
+render_mode unshaded;
+uniform vec3 rim : source_color = vec3(0.20, 0.18, 0.17);
+uniform float light = 1.0;
+void fragment() {
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
+	ALBEDO = mix(vec3(0.006, 0.006, 0.010), rim * light, f);
 }
 """
 
@@ -250,8 +316,29 @@ func _shader_mat(code: String) -> ShaderMaterial:
 	m.shader = sh
 	return m
 
+## The lightest picture (World.quality 2) has its own sand and stone: same look, but no shine to work out and, on
+## the sand, no ripples in the light.
+const LITE := "#define LITE\nrender_mode specular_disabled, diffuse_lambert;\n"
+var lite := false      # set before the first material is made, then by set_lite
+var _lite := {}      # material -> [full shader, light shader]
+
+func set_lite(on: bool) -> void:
+	lite = on
+	for m: ShaderMaterial in _lite:
+		var two: Array = _lite[m]
+		if two[int(on)] == null:
+			two[int(on)] = Shader.new()
+			two[int(on)].code = String(two[2]).replace("//lite", LITE if on else "")      # no line end in the search: git gives these files either kind
+		m.shader = two[int(on)]
+
+func _two_way(code: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	_lite[m] = [null, null, code]
+	set_lite(lite)
+	return m
+
 func sand_material() -> ShaderMaterial:
-	var m := _shader_mat(SAND_SHADER)
+	var m := _two_way(SAND_SHADER)
 	m.set_shader_parameter("noise_tex", noise_tex())
 	m.set_shader_parameter("ripple_tex", ripple_tex())
 	return m
@@ -265,8 +352,9 @@ func sea_material() -> ShaderMaterial:
 ## One stone material for every rock (the tide reaches it through `level`).
 func rock_material() -> ShaderMaterial:
 	if _rock_mat == null:
-		_rock_mat = _shader_mat(ROCK_SHADER)
+		_rock_mat = _two_way(ROCK_SHADER)
 		_rock_mat.set_shader_parameter("noise_tex", noise_tex())
+		_rock_mat.set_shader_parameter("relief_tex", wave_tex())
 	return _rock_mat
 
 ## The island's ground as one mesh: `cell` metres a square, heights from `height` (island units -> metres),
@@ -314,6 +402,9 @@ func terrain_mesh(height: Callable, dist: Callable, units: float, cell := 0.5) -
 	for j in nz:
 		for i in nx:
 			var a := j * (nx + 1) + i
+			# nothing under the deep sea, where the water hides it: half the squares, and no sand lit for nothing
+			if cols[a].r > 0.68 and cols[a + 1].r > 0.68 and cols[a + nx + 1].r > 0.68 and cols[a + nx + 2].r > 0.68:
+				continue
 			idx[w] = a
 			idx[w + 1] = a + 1
 			idx[w + 2] = a + nx + 1
@@ -321,6 +412,7 @@ func terrain_mesh(height: Callable, dist: Callable, units: float, cell := 0.5) -
 			idx[w + 4] = a + nx + 2
 			idx[w + 5] = a + nx + 1
 			w += 6
+	idx.resize(w)
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
@@ -347,7 +439,7 @@ func rock_mesh(seed: int, detail := 1) -> ArrayMesh:
 	noise.frequency = 0.55
 	noise.fractal_octaves = 3
 	var cuts: Array = []
-	for c in 6:
+	for c in (6 if detail < 2 else 15):      # the cave's cliffs: many flat faces, like broken stone (owner 2026-12-30)
 		var nk := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.25, 0.9), rng.randf_range(-1.0, 1.0)).normalized()
 		cuts.append([nk, rng.randf_range(0.62, 0.92)])
 	var verts := PackedVector3Array()
@@ -406,15 +498,86 @@ func rock_mesh(seed: int, detail := 1) -> ArrayMesh:
 			norms[idx[t + q]] -= fn      # the shading normal points out
 	for k in norms.size():
 		norms[k] = norms[k].normalized()
+	# each face keeps part of its own flatness: planes and edges read as stone, not as clay
+	var fv := PackedVector3Array()
+	var fns := PackedVector3Array()
+	for t in range(0, idx.size(), 3):
+		var face := -(verts[idx[t + 1]] - verts[idx[t]]).cross(verts[idx[t + 2]] - verts[idx[t]]).normalized()
+		for q in 3:
+			fv.append(verts[idx[t + q]])
+			fns.append((norms[idx[t + q]] * 0.55 + face * 0.45).normalized())
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_NORMAL] = norms
-	arr[Mesh.ARRAY_INDEX] = idx
+	arr[Mesh.ARRAY_VERTEX] = fv
+	arr[Mesh.ARRAY_NORMAL] = fns
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	_rocks[key] = mesh
 	return mesh
+
+## A broken pillar of stone, 1 unit tall and about 1 wide: seven flat sides, a slanted top. The cave is built of them.
+func crag_mesh(seed: int) -> ArrayMesh:
+	var key := "crag%d" % seed
+	if _rocks.has(key):
+		return _rocks[key]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 700 + seed
+	var sides := 7
+	var ys := [-0.1, 0.34, 0.68, 0.90]
+	var tilt := Vector2(rng.randf_range(-0.22, 0.22), rng.randf_range(-0.22, 0.22))
+	var rows: Array = []
+	var turn: Array = []
+	var reach: Array = []
+	for s in sides:
+		turn.append(TAU * (s + rng.randf_range(-0.28, 0.28)) / sides)
+		reach.append(rng.randf_range(0.42, 0.56))
+	for j in ys.size():
+		var row := PackedVector3Array()
+		for s in sides:
+			var r: float = float(reach[s]) * [1.08, 0.98, 0.86, 0.62][j] * rng.randf_range(0.93, 1.07)
+			var x := cos(turn[s]) * r
+			var z := sin(turn[s]) * r
+			row.append(Vector3(x, float(ys[j]) + (x * tilt.x + z * tilt.y) * float(ys[j]) + (rng.randf_range(-0.05, 0.05) if j in [1, 2] else 0.0), z))
+		rows.append(row)
+	var peak := Vector3(rng.randf_range(-0.1, 0.1), 1.0, rng.randf_range(-0.1, 0.1))
+	var fv := PackedVector3Array()
+	var fns := PackedVector3Array()
+	var tri := func(a: Vector3, b: Vector3, c: Vector3) -> void:
+		var nm := (b - a).cross(c - a).normalized()
+		var mid := (a + b + c) / 3.0 - Vector3(0, 0.45, 0)
+		if nm.dot(mid) > 0.0:      # clockwise from outside
+			var t := b
+			b = c
+			c = t
+		else:
+			nm = -nm
+		for p: Vector3 in [a, b, c]:
+			fv.append(p)
+			fns.append((nm * 0.82 + Vector3(p.x, 0.1, p.z).normalized() * 0.18).normalized())
+	for j in rows.size() - 1:
+		for s in sides:
+			var s1 := (s + 1) % sides
+			tri.call(rows[j][s], rows[j][s1], rows[j + 1][s1])
+			tri.call(rows[j][s], rows[j + 1][s1], rows[j + 1][s])
+	for s in sides:
+		tri.call(rows[-1][s], rows[-1][(s + 1) % sides], peak)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = fv
+	arr[Mesh.ARRAY_NORMAL] = fns
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_rocks[key] = mesh
+	return mesh
+
+func crag(seed: int, wide: float, tall: float) -> Node3D:
+	var n := Node3D.new()
+	var mi := MeshInstance3D.new()
+	mi.mesh = crag_mesh(seed)
+	mi.material_override = rock_material()
+	mi.scale = Vector3(wide, tall, wide)
+	n.add_child(mi)
+	return n
 
 ## A boulder standing on the ground at its own centre: `size` = its width, `tall` = its height, `deep` = its depth (m).
 func rock(seed: int, size: float, tall: float, deep := 0.0, detail := 1) -> Node3D:
@@ -429,7 +592,10 @@ func rock(seed: int, size: float, tall: float, deep := 0.0, detail := 1) -> Node
 	pivot.add_child(mi)
 	return pivot
 
-## A few bamboo canes with leaves, 1 unit tall (the world's `_fit` scales it): one mesh, two surfaces.
+func cave_material() -> ShaderMaterial:
+	return _shader_mat(CAVE_SHADER)
+
+## (Retired 2026-12-30: Flora.bamboo draws the clump now.) A few bamboo canes with leaves, 1 unit tall (the world's `_fit` scales it): one mesh, two surfaces.
 func bamboo() -> Node3D:
 	if _bamboo == null:
 		var rng := RandomNumberGenerator.new()

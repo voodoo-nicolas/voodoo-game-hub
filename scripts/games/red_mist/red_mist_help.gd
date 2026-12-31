@@ -4,13 +4,13 @@ extends RefCounted
 
 const ID := "red_mist"
 const TITLE := "Red Mist"
-const GOAL := "From a hide above the valley, finish each contract: take down the officer with the red armband, clear everyone out, beat the clock or stop the trucks. 30 contracts in 6 places."
+const GOAL := "From a hide above the valley, finish each contract: take down the officer with the red beret, clear everyone out, beat the clock or stop the trucks. 30 contracts in 6 places."
 const HOW := [
 	"Hold the phone sideways. Drag to look around the valley. Pinch out (or tap a spot, or use the zoom bar) to look through the scope; pinch in to take your eye off it.",
 	"Through the scope, drag to aim: the gun follows your finger (drag right, it turns right; up is up). Press FIRE to shoot at the centre of the reticle.",
 	"Scan first: put the reticle on an enemy and press 🏷 TAG. A tagged enemy stays marked even behind cover or walls, his weapon, alert state and range show when you aim near him, and taking him down pays 25% more. Drums, gas bottles, generators, trucks and the far lookout can be tagged too. Every new tag counts toward the 🏷 Spotter medal.",
 	"The radar (bottom left) shows the valley ahead of you, what you are looking at, the objective, tagged enemies and the generator, with the alarm round its rim and whether they know you are there (Hidden, Suspicious, Alerted). A tagged enemy is a small arrow pointing the way he faces: yellow = hostile but not looking for you, red with a ring = searching for you, pulsing red = he has found you and is shooting.",
-	"When the alarm is high, the guards still standing shoot back at your hide. Your health is in the bottom card with your pulse and rounds; it comes back while the alarm is low. At zero the contract is over.",
+	"Your first shot starts a firefight: the guards run for the corner of the nearest building, lean out to shoot at your hide and step back behind it. Catch them when they lean out. Your health is in the bottom card with your pulse and rounds; at zero the contract is over.",
 	"A running generator (green light, exhaust) masks the crack of your shots: fire while it runs and the alarm barely moves. Shoot it and that cover is gone. Gas bottles explode like the red drums. Far out on every map a lookout lies with a spotting scope: a hard bonus shot worth 300 points and more.",
 	"Your aim moves with your breathing. The breath gauge fills as you breathe; its green part is the pause after breathing out, when the aim goes still and the ring round the dot turns green. Fire then.",
 	"Hold 🫁 Hold breath to freeze your breathing: steady for about 3 seconds, then the shakes grow, and after 6 seconds you gasp for air. Each shot makes your heart beat faster for a while, so the aim shakes more.",
@@ -18,6 +18,8 @@ const HOW := [
 	"Easy: no drop and no wind. Normal: the scope sets itself for the range under the reticle, so you only aim into the wind. Hard: aim high for the drop as well; the range and the drop in mils are shown, and the reticle has a mark every mil.",
 	"Shots raise the alarm. A near miss sends the guards close to it into cover for a few seconds. When the alarm is full, the officer runs for the edge of the valley. Shoot the radio dish to quieten the alarm for 20 seconds.",
 	"Red drums explode and take down anyone standing next to them.",
+	"🔆 From the second place on, one guard is a marksman. In a firefight a light glints in his lens for 3 seconds before he fires, and he rarely misses. Take him down first (100 points more), or put a bullet close by to spoil his aim.",
+	"💡 At night a searchlight sweeps the valley. While it stands on your hide, a shot alarms them twice as much and they aim better. Hold your fire until it moves on, or shoot it out (120 points): then they fire into the dark.",
 	"🗺 Contracts: 30 jobs, 5 in each of 6 places (Alpine Pass, Dust Basin, Grey Harbour, Canyon Railway, Jungle Temple, Night City), at dawn, by day, at dusk or at night, in fog, snow, rain, dust or storms. Each has a goal: 🎖 the officer (the others may run), 👥 everyone (nobody may get away), ⏱ everyone before the clock runs out, 🚚 stop the trucks before they leave.",
 	"🚚 A truck stops when you hit its red-and-white striped fuel tank (it blows up) or the driver through the cab window.",
 	"Some contracts have civilians in hi-vis vests and white hard hats. Hitting one ends the contract.",
@@ -27,9 +29,10 @@ const HOW := [
 	"📅 Daily contract: the same contract for everyone today.",
 	"Each contract opens with a briefing: the goal, the time of day, the weather, the wind and your rounds. Tap ▶ Begin when you're ready.",
 	"🛠 Armory: won contracts pay cash (a third of the score, half the first time you win one; survival pays too). Spend it on the rifle: a scope that zooms further, a bipod for a steadier aim, a faster bolt, a suppressor that keeps the alarm down. Three upgrades each.",
-	"Bullet cam: headshots, shots of 500 m or more, the officer and the shot that finishes a contract follow the bullet in slow motion. Tap to skip; turn it off in ⚙ Options.",
+	"Bullet cam: headshots, shots of 500 m or more, the officer and the shot that finishes a contract fly behind the bullet in slow motion. Tap to skip; turn it off in ⚙ Options.",
 	"🔭 Spotter: for 20 seconds a red diamond shows exactly where to aim. A contract won with it earns 1 star at most, and only the points from before it count for your best score.",
 	"⏸ pauses; Resume on the Landing carries on the same contract.",
+	"⚙ Options has a Graphics row: Auto picks what your device can draw; choose Low if it stutters.",
 	"🎓 Tutorial: a quick intro level that explains every gauge and button on the screen, then lets you take one practice shot. It starts by itself the first time; replay it from the Landing.",
 	"PC: arrow keys or WASD (or dragging) aim; mouse wheel, + and - zoom; left click or Enter fires; T tags; right click or Space holds your breath. Controller: sticks aim, RT or A fires, Y tags, LT, B or X holds breath, LB and RB zoom, D-pad up and down zoom. ⚙ Options can invert the up / down direction.",
 ]
@@ -37,7 +40,7 @@ const TIPS := [
 	"Breathe out, wait for the green ring, then press FIRE.",
 	"Tag everyone before the first shot: they stay marked when they duck behind cover.",
 	"Wait for the generator to start before you fire: the alarm hardly moves.",
-	"Shoot the officer first if he is in the open: the others panic and run once he is down.",
+	"Shoot the officer first if he is in the open: on 🎖 contracts his fall wins the job.",
 	"Patrols turn at the ends of their walk: aim where they will be when the bullet gets there.",
 	"Into the wind: aim on the side the wind is coming from.",
 	"A guard behind sandbags only shows his head and shoulders: wait for him to stand up, or try a headshot.",

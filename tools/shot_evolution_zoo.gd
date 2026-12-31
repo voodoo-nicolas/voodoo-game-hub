@@ -147,6 +147,36 @@ func _initialize() -> void:
 		g.engine.owned[id] = 3
 	if args.size() > 2:
 		g.engine.owned["plan_" + args[2]] = 1
+	# the mission list with every kind of picture (third argument "missions"): missions_1.png .. missions_3.png
+	if args.size() > 2 and args[2] == "missions":
+		g.engine.owned.erase("plan_missions")
+		var e = g.engine
+		var sets := [
+			[{"kind": "jolts", "target": 500000, "text": "Move around", "reward": "none"},
+			{"kind": "rare", "target": 1, "text": "Investigate that strange creature", "reward": "dna"},
+			{"kind": "pearls", "target": 3, "text": "Find 3 deep pearls", "reward": "dna"},
+			{"kind": "surface", "target": 2, "text": "Touch the surface", "reward": "dna"},
+			{"kind": "depth", "target": 9000000.0, "text": "Dive deeper", "reward": "dna"}],
+			[{"kind": "value", "target": 900000, "text": "Evolve", "reward": "tail"},
+			{"kind": "value", "target": 900000, "text": "Evolve further", "reward": "eye"},
+			{"kind": "mass", "target": 99, "text": "Grow to size %d", "args": [9], "reward": "dna"},
+			{"kind": "value", "target": 900000, "text": "Feast on creatures", "reward": "dna"},
+			{"kind": "rare", "target": 1, "text": "Catch a Golden spore", "reward": "dna", "icon": "gold"}],
+			[{"kind": "species", "species": "vampiresquid", "target": 1, "text": "Eat a %s", "args": ["Vampire squid"], "reward": "dna"},
+			{"kind": "species", "species": "clownfish", "target": 1, "text": "Eat a %s", "args": ["Clownfish"], "reward": "dna"},
+			{"kind": "species", "species": "isopod", "target": 4, "text": "Hunt: %s ×%d", "args": ["Giant isopod", 4], "reward": "hunt", "until": 99999.0, "span": 99999.0},
+			{"kind": "boss", "species": "snapjaw", "target": 1, "text": "Defeat %s", "args": ["Old Snapjaw"], "reward": ""},
+			{"kind": "boss", "species": "kraken", "target": 1, "text": "Defeat %s", "args": ["The Kraken"], "reward": ""},
+			{"kind": "boss", "species": "leviathan", "target": 1, "text": "Defeat %s", "args": ["Leviathan"], "reward": ""}]]
+		for i in sets.size():
+			e.missions.clear()
+			for m in sets[i]:
+				e._add_mission(m)
+			await _wait(4)
+			_close_popups()
+			await _shot("missions_%d" % (i + 1), 6)
+		quit()
+		return
 	# [name, sizes to add, depth in metres]
 	for step in [["play_1_size2_surface", 1, 4.0], ["play_2_size3_15m", 1, 15.0], ["play_3_size5_60m", 2, 60.0], ["play_4_size7_120m", 2, 120.0], ["play_5_size9_240m", 2, 240.0]]:
 		for i in int(step[1]):
@@ -170,7 +200,7 @@ func _initialize() -> void:
 		# the same water again without the backdrop's layers, to see what each costs (TIME_LAYERS=1)
 		if OS.get_environment("TIME_LAYERS") == "1":
 			var Backdrop = load("res://scripts/games/evolution/evolution_backdrop.gd")
-			for mask in [0, 1, 2, 4, 8, 15]:
+			for mask in [0, 1, 2, 4, 8, 16, 32, 63]:
 				Backdrop.layers = mask
 				await _wait(5)
 				var t1 := Time.get_ticks_usec()

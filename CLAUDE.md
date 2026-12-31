@@ -14,6 +14,7 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
 - Cost-conscious: free/CC0/self-made assets first; record every asset's licence.
 - Don't skip small steps. Changing a standard = update `docs/STANDARDS.md` in the same commit. If a request contradicts a standard, say so and propose the fix; don't silently pick.
 - After each step: `python tools/hub.py check` + `python tools/hub.py test <id>` on touched games, commit, summarize in ≤ 5 lines.
+- **Clean up when the work is finished** (owner 2026-12-30): once everything is committed and pushed, the last step is `python tools/hub.py tidy --apply` (in the background, it can take minutes): it removes old checkouts, PC test builds whose pack is live and this checkout's test leftovers; never unsaved work, store bundles or anything an open session uses. Also delete your own scratch folders under `D:\code\worktrees\`. Name PC test builds `pc-test/<game id or title>-v<pack>-test<n>`, or it cannot tell when they are published (docs/claude/build-ship.md "Tidy").
 - The owner also works in Claude chat (Drive tracker, scheduled audit tasks, skills). When something you find or decide affects those, end your message with a block headed TELL CLAUDE CHAT: with ready-to-paste text.
 - **Ask before**: `publish-packs`, `release`, `bump-app major`, deleting anything, Supabase schema changes, store-listing text.
 - At the start of each v2 phase (`docs/HUB_V2_PLAN.md` §2) propose a task list and wait for OK.
@@ -45,10 +46,15 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
   - `camera-hunter.md`: Camera Hunter (id `hue_hunt`: colour engine, room state machine, power-ups, Object rounds + ObjectJudge, shared CameraService; decisions in `docs/hue_hunt/`)
   - `stonewater.md`: Stonewater (id `wolf_pack`: the 3D world over the flat engine, ground / water shaders, scenery recipe, coats, foxes, model library `D:/dev/3d`)
   - `ink-ninja.md`: Ink Ninja (round 11: structures, lakes + drawbridge, spike boards, night stages, torch, secrets)
+  - `moon-lander.md`: Moon Lander (id `moon_lander`: Classic stays as it is; RELOADED in 3D with campaign, expedition, rescue, races, daily, hangar)
   - `death.md`: DEATH (id `death`: skeleton artillery; sprite bake from the 3D skeleton, map maker, terrain shader, computer player, milestones M0-M4)
   - `road-rage.md`: Road Rage (id `road_rage`: 3D kart racing with items; track data, race engine, 3D world, computer drivers, what is not built)
   - `throttle.md`: Throttle (id `throttle`: 3D dirt-bike racing built on Road Rage; courses, jump and trick physics, land shader, practice medals, what is not built)
+  - `wave-kings.md`: Wave King (id `wave_kings`, "Wave Kings" until 2026-12-30: 3D powerboat racing built on Throttle; water and waves shared by engine and shader, three hulls, river runs, tests)
   - `sniper-shot.md`: Deadly Divas (id `sniper_shot`, was "Sniper Shot": 1v1 sniper duel, breaking cover, shop, online; rules engine, 3D world, painted women, tests)
+  - `the-hunt.md`: The Hunt (id `sniper_hold`, Adventure, free: hunts on foot in seven regions; animals with bones and organs, see-through shot film, shop, Guide; engine, 3D, tools)
+  - `red-mist.md`: Red Mist (id `red_mist`: sniper contracts; flat rules engine under a 3D world, land and line of sight, quality levels, firefight and marksman, tools)
+  - `techwars.md`: Rust Pilot (id `techwars`, was "TechWars" until 2026-12-30, Action: first-person robot armor, missions as chains of objectives; rules engine, online battles, 3D world and robots built in code, HUD, tools)
   - `neon-blast.md` (+ Sky Strike) · `poker.md` · `voodoo-iq.md` · `trace-it.md` · `creation.md` (alchemy game: data pipeline, tiers, monetization seam)
   - `menu-carousel.md`: the shared carousel menu base (`menu_carousel.gd`: screens, title, doors, layout, kit card look); with the `menu-redesign` skill
   - `model-library.md`: the 3D model library (owner's disk `D:/dev/3d`, 43 packs: Quaternius, Kenney, KayKit, Sketchfab; every model by pack, licences, which packs may not go in the repo); search with `python tools/model_lib.py find <words>`

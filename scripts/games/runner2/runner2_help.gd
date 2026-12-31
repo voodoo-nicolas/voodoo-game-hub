@@ -8,7 +8,7 @@ extends RefCounted
 ## and one economics fact (the markets); STANDARDS §15.
 
 const ID := "runner2"
-const TITLE := "The Runner 2"
+const TITLE := "The Runner"   # with a 2 at the end until 2026-12-23
 const GOAL := "Make a Terran captain, walk your ship and the ports of the Spiral, fly a broke courier's ship, run cargo the law doesn't like, pick your side (or both) and grow rich without getting caught."
 const HOW := [
 	"A new run starts with your captain: a name, a home faction and two perks of your choice. For now every captain is a Terran; the other races crew your ship and run the ports.",

@@ -18,6 +18,7 @@ func _init() -> void:
 	_contracts()
 	_shooting()
 	_drum()
+	_search()
 	_save()
 	_survival()
 	_civilian()
@@ -25,6 +26,7 @@ func _init() -> void:
 	_clock()
 	_kit()
 	_cover()
+	_fight()
 	print("RED MIST TEST: %s (%d failures)" % ["OK" if fails == 0 else "FAILED", fails])
 	quit(1 if fails > 0 else 0)
 
@@ -195,7 +197,7 @@ func _drum() -> void:
 	tg.state = "idle"
 	tg.cover = 0.0
 	tg.primary = false
-	var aim := Vector2(drum.x, E.ground_y(drum.d) - 0.45 * E.upm(drum.d))
+	var aim := Vector2(drum.x, e.foot_y(drum.x, drum.d) - 0.45 * E.upm(drum.d))
 	var r: Dictionary = e.fire(aim, drum.d)
 	_ok(r.get("kind", "") == "drum", "the drum is hit (%s)" % r.get("kind", "?"))
 	for i in 100:
@@ -317,8 +319,148 @@ func _cover() -> void:
 	var e := E.new()
 	e.reset("contract", 0, 0)
 	var u := E.upm(210.0)
-	var r: Dictionary = e.fire(Vector2(640.0, E.ground_y(210.0) - 1.2 * u), 210.0)
+	var r: Dictionary = e.fire(Vector2(640.0, e.foot_y(640.0, 210.0) - 1.2 * u), 210.0)
 	_ok(r.get("kind", "") == "miss" and r.get("blocked", false), "a shot into a cabin wall is blocked (%s)" % str(r))
 	e.bolt_t = 0.0
 	var r2: Dictionary = e.fire(Vector2(1200.0, 120.0), 0.0)
 	_ok(not r2.get("blocked", false), "a shot into the sky isn't blocked")
+
+## A minute of fighting in every contract with nobody shooting back at them: everyone comes out of cover again and again,
+## stays inside the picture, the marksman glints before he fires, and the lead for a runner stops at his corner.
+func _fight() -> void:
+	var nooks := 0
+	var men := 0
+	var snipers := 0
+	var line := ""
+	for c in E.CONTRACTS.size():
+		var e := E.new()
+		e.reset("contract", 1, c)
+		e.limit = 0.0
+		e.goal = "all"
+		for pr in e.props.duplicate():
+			if pr.kind == "truck":
+				e.props.erase(pr)
+		e.fire(Vector2(5, 5), 300.0)
+		var up := {}
+		var hurt := 0.0
+		var glints := 0
+		var sniped := 0
+		var wild := 0
+		for i in 1800:
+			e.health = 100.0
+			e.step(1.0 / 30.0)
+			hurt += 100.0 - e.health if e.health < 100.0 else 0.0
+			for ev in e.events:
+				if ev.e == "glint":
+					glints += 1
+				elif ev.e == "incoming" and ev.get("marksman", false):
+					sniped += 1
+			e.events.clear()
+			for tg in e.targets:
+				if tg.civ:
+					continue
+				if float(tg.x) < 20.0 or float(tg.x) > E.W - 20.0:
+					wild += 1
+				if tg.state == "idle" and i % 5 == 0:
+					up[tg.id] = int(up.get(tg.id, 0)) + 1
+				if tg.state == "dash":
+					var far: float = e.target_pos(tg, 30.0).x
+					_ok(absf(far - float(tg.to)) < 0.01, "contract %d: a runner's lead ends at his corner" % (c + 1))
+		for tg in e.targets:
+			if tg.civ:
+				continue
+			men += 1
+			if not tg.nook.is_empty():
+				nooks += 1
+			_ok(int(up.get(tg.id, 0)) > 100, "contract %d: guard %d shows himself a third of the time (%d of 360)" % [c + 1, tg.id, int(up.get(tg.id, 0))])
+			if tg.get("marksman", false):
+				snipers += 1
+				_ok(sniped >= 2 and glints >= sniped, "contract %d: the marksman glints (%d) before he fires (%d)" % [c + 1, glints, sniped])
+		_ok(wild == 0, "contract %d: nobody runs out of the picture" % (c + 1))
+		_ok(not e.over, "contract %d: still going (%s)" % [c + 1, e.reason])
+		line += "%d " % int(hurt)
+	print("fight: %d guards, %d with a corner to fight from, %d marksmen; harm in a minute per contract: %s" % [men, nooks, snipers, line])
+	# a bullet close by spoils the marksman's aim
+	var e := E.new()
+	e.reset("contract", 1, 12)
+	e._start_combat()
+	for tg in e.targets:
+		if tg.get("marksman", false):
+			tg.aim_t = 9.0
+			e._scare(tg.x, tg.d, 6.0, 40.0)
+			_ok(float(tg.aim_t) == 0.0 and tg.state == "cover", "a near miss spoils the marksman's aim")
+	# saved in the middle of it, read back from the file's JSON, and fought on
+	for c in [2, 8, 17, 26]:
+		var a := E.new()
+		a.reset("contract", 2, c)
+		a._start_combat()
+		for i in 200:
+			a.health = 100.0
+			a.step(1.0 / 30.0)
+		var b := E.new()
+		b.from_dict(JSON.parse_string(JSON.stringify(a.to_dict())))
+		_ok(b.targets.size() == a.targets.size(), "contract %d: everyone is still there after loading" % (c + 1))
+		for i in 600:
+			b.health = 100.0
+			b.step(1.0 / 30.0)
+		for tg in b.targets:
+			_ok(float(tg.x) > 0.0 and float(tg.x) < E.W, "contract %d: they fight on after loading" % (c + 1))
+
+## The searchlight: only at night, in plain view, it comes round to the hide, and shooting it out ends it.
+func _search() -> void:
+	var nights := 0
+	for c in E.CONTRACTS.size():
+		var e := E.new()
+		e.reset("contract", 1, c)
+		var lamp := {}
+		for pr in e.props:
+			if pr.kind == "search":
+				lamp = pr
+		_ok(lamp.is_empty() == (e.tod != "night"), "contract %d: a searchlight at night and only then" % (c + 1))
+		if lamp.is_empty():
+			continue
+		nights += 1
+		for s in E.LAYOUT[e.loc].structures:
+			if absf(float(s.d) - float(lamp.d)) < 8.0:
+				_ok(absf(float(s.x) - float(lamp.x)) > (float(s.get("w", 4.0)) * 0.5 + 1.0) * E.upm(float(s.d)), "contract %d: its mast stands clear of the %s" % [c + 1, s.t])
+		var seen: float = e.land.seen_at(float(lamp.x), e.y_of(lamp, float(lamp.x)) + 1.0 * E.upm(float(lamp.d)))
+		_ok(seen == 0.0 or seen > float(lamp.d), "contract %d: no hill hides it (%d of %d m)" % [c + 1, int(seen), int(lamp.d)])
+		var lit := 0
+		var n := int(E.SEARCH_ROUND * 20.0)
+		for i in n:
+			e.t = i / 20.0
+			lit += 1 if e.lit_up() else 0
+			var at: Dictionary = e.search_at(lamp)
+			_ok(float(at.d) > 60.0 and float(at.d) < float(lamp.d) and float(at.x) > 0.0 and float(at.x) < E.W, "contract %d: it lights the ground before it" % (c + 1))
+		_ok(lit > n * 0.12 and lit < n * 0.30, "contract %d: on the hide %d%% of the time" % [c + 1, lit * 100 / n])
+		# a shot in the light alarms them twice as much
+		var by := [0.0, 0.0]
+		for k in 2:
+			var q := E.new()
+			q.reset("contract", 1, c)
+			for pr in q.props:
+				if pr.kind == "gen":
+					pr.alive = false
+				if pr.kind == "search":
+					pr.phase = 13.5 if k == 1 else 0.0
+			for tg in q.targets:
+				tg.state = "gone"          # nobody near enough to duck and add to it
+			q.fire(Vector2(20.0, 20.0), 300.0)
+			by[k] = q.alarm
+		_ok(absf(by[1] - by[0] - 9.0 * e.shot_alarm_k * e.alarm_k) < 0.1, "contract %d: seen in its light, a shot counts double (%.1f, %.1f)" % [c + 1, by[0], by[1]])
+		# shot out
+		e.t = 0.0
+		e.wind = 0.0
+		e.wind_base = 0.0
+		var d := float(lamp.d)
+		for tg in e.targets:
+			tg.state = "gone"
+		var aim: Vector2 = Vector2(float(lamp.x), e.y_of(lamp, float(lamp.x))) - e.impact_mils(d, d) * E.MIL
+		var r: Dictionary = e.fire(aim, d)
+		_ok(r.get("kind", "") == "search", "contract %d: it can be hit (%s %s)" % [c + 1, r.get("kind", "?"), r.get("what", "")])
+		e._land_bullets(9.0)
+		_ok(e.search_out() and not e.lit_up() and e.score >= E.SEARCH_POINTS, "contract %d: and goes out" % (c + 1))
+		var b := E.new()
+		b.from_dict(JSON.parse_string(JSON.stringify(e.to_dict())))
+		_ok(b.search_out(), "contract %d: still out after loading" % (c + 1))
+	print("searchlight: %d night contracts" % nights)

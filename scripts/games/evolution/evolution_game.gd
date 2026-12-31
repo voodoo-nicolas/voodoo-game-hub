@@ -13,6 +13,7 @@ const Controls = preload("res://scripts/games/evolution/evolution_controls.gd")
 const Screens = preload("res://scripts/games/evolution/evolution_screens.gd")
 const Sound = preload("res://scripts/games/evolution/evolution_sound.gd")
 const BossArt = preload("res://scripts/games/evolution/evolution_boss_art.gd")
+const Icons = preload("res://scripts/games/evolution/evolution_icons.gd")
 const Backdrop = preload("res://scripts/games/evolution/evolution_backdrop.gd")     # far silhouettes, bubbles, deep lights (2026-12-29)
 const EAT_SOUNDS := ["chomp", "slurp", "munch"]
 var _eat_snd := 0
@@ -1479,8 +1480,11 @@ func _update_missions() -> void:
 		l.add_theme_font_size_override("font_size", 18)
 		l.add_theme_color_override("font_color", Color(1, 1, 1, 0.5) if r.done else Color.WHITE)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if r.has("species") and str(r.species) != "":
-			# owner 2026-12-19 ("eat a euglena... we have no idea what they are"): a small picture of the creature
+		#if r.has("species") and str(r.species) != "":
+		# owner 2026-12-19 ("eat a euglena... we have no idea what they are"): a small picture of the creature.
+		# owner 2026-12-29: every mission has a picture now (an animal, a boss, or a sign), and a mission for an
+		# animal that lives only deep down (or only near the surface) says so under its line.
+		if true:
 			var line := HBoxContainer.new()
 			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			line.add_theme_constant_override("separation", 6)
@@ -1488,16 +1492,34 @@ func _update_missions() -> void:
 			pic.custom_minimum_size = Vector2(MISSION_PIC, MISSION_PIC)
 			pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			pic.draw.connect(_draw_mission_pic.bind(pic, str(r.species), bool(r.done)))
+			#pic.draw.connect(_draw_mission_pic.bind(pic, str(r.species), bool(r.done)))
+			pic.draw.connect(_draw_mission_pic.bind(pic, r.duplicate()))
 			pic.modulate.a = 0.5 if r.done else 1.0
 			pic.add_to_group("ev_mission_pic")
 			l.custom_minimum_size = Vector2(260 - MISSION_PIC - 6, 0)
 			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			line.add_child(pic)
-			line.add_child(l)
+			if r.has("deep") or r.has("shallow"):
+				var col2 := VBoxContainer.new()
+				col2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				col2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				col2.add_theme_constant_override("separation", 0)
+				col2.add_child(l)
+				var where := Label.new()
+				where.text = (tr("Deep water: below %d m") % int(r.deep)) if r.has("deep") else (tr("Shallow water: above %d m") % int(r.shallow))
+				where.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				where.custom_minimum_size = Vector2(260 - MISSION_PIC - 6, 0)
+				where.add_theme_font_size_override("font_size", 15)
+				where.add_theme_color_override("font_color", Color("7ec8ff") if r.has("deep") else Color("ffe08a"))
+				where.modulate.a = 0.5 if r.done else 1.0
+				where.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				col2.add_child(where)
+				line.add_child(col2)
+			else:
+				line.add_child(l)
 			mission_box.add_child(line)
-		else:
-			mission_box.add_child(l)
+		#else:
+		#	mission_box.add_child(l)
 		var bar := _bar(Color("ffc233") if not r.done else Color("6fbf5a"))
 		bar.custom_minimum_size = Vector2(0, 8)
 		bar.value = r.frac
@@ -1513,9 +1535,25 @@ const MISSION_PIC := 40.0
 
 ## The creature a mission asks for, drawn small beside it the way it looks in the water right now
 ## (a toxic or rare one has its animal form once you are size 3+).
-func _draw_mission_pic(c: Control, id: String, done: bool) -> void:
-	var sp := Data.species_of(id)
+#func _draw_mission_pic(c: Control, id: String, done: bool) -> void:
+func _draw_mission_pic(c: Control, row: Dictionary) -> void:
+	var done: bool = row.done
 	var o := c.size / 2.0
+	var kind: String = str(row.get("pic", "species"))
+	if kind == "boss":            # the boss itself, at rest
+		Art.disc(c, o, c.size.x * 0.5, Color(0.12, 0.0, 0.02, 0.3 if done else 0.6))
+		var still := {"id": str(row.get("boss", "")), "state": "idle", "t": 0.0, "dur": 1.0, "face": 0.0, "hit": 0.0, "stun": 0.0,
+			"aim": 0.0, "grab": 0.0, "minions": [], "r": c.size.x * 0.2}
+		BossArt.draw(c, o, c.size.x * 0.2, still, pulse, voodoo)
+		return
+	if kind != "species" or str(row.get("species", "")) == "":
+		Art.disc(c, o, c.size.x * 0.5, Color(0.0, 0.03, 0.08, 0.3 if done else 0.6))
+		c.draw_set_transform(o, 0.0, Vector2.ONE * c.size.x / 40.0)
+		Icons.mission(c, kind, pulse)
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+	var id: String = str(row.species)
+	var sp := Data.species_of(id)
 	var lvl: int = engine.level()
 	if sp.role != "toxic" and sp.role != "rare" and typeof(sp.get("mass")) == TYPE_ARRAY:
 		lvl = EvEngine.size_level((float(sp.mass[0]) + float(sp.mass[1])) * 0.5)
@@ -1523,6 +1561,14 @@ func _draw_mission_pic(c: Control, id: String, done: bool) -> void:
 	if not done:
 		Art.draw_halo(c, o, c.size.x * 0.2, str(sp.role), pulse)
 	Art.draw_creature(c, o, c.size.x * 0.3, sp, 0.0, pulse, 3.0, voodoo, lvl, false)
+	# lives only deep down: a blue arrow down in the corner (only near the surface: a yellow one up)
+	if row.has("deep") or row.has("shallow"):
+		var down: float = 1.0 if row.has("deep") else -1.0
+		var ac := Color("7ec8ff") if row.has("deep") else Color("ffe08a")
+		var tip := Vector2(c.size.x - 6.0, c.size.y * 0.5 + down * (c.size.y * 0.5 - 4.0))
+		c.draw_line(tip - Vector2(0.0, down * 11.0), tip, ac, 2.5, true)
+		c.draw_line(tip, tip + Vector2(-4.5, -down * 5.0), ac, 2.5, true)
+		c.draw_line(tip, tip + Vector2(4.5, -down * 5.0), ac, 2.5, true)
 
 func _open_info() -> void:
 	if screens.visible or not started or not engine.has_bars():
@@ -2089,6 +2135,9 @@ func _draw_field() -> void:
 			Art.disc(field, c, pr * 1.15, Color(BG, 0.55))
 			Art.arc(field, c, pr * 1.3, 0.0, TAU, 24, Color(1, 1, 1, 0.3), 2.0, true)
 	Art.deep = 0.0         # (the menus draw creatures too: they are never in the deep)
+	# round 3 (2026-12-29): big soft bubbles and sun specks pass in front of everything, faintly
+	if engine.has_bars():
+		Backdrop.draw_front(field, s, engine.player.pos, zoom, pulse, float(EvEngine.TUNING.units_per_m), voodoo)
 
 func _update_overlay(s: Vector2) -> void:
 	var blur: float = Data.BLUR[engine.clarity()]

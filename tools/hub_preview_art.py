@@ -2,7 +2,7 @@
 media/hub/game_art/<id>/tile.webp (320x180) + hero.webp (960x540), with CREDITS entries.
     python tools/hub_preview_art.py            every game in ART
     python tools/hub_preview_art.py <id> ...   only these games (others keep their files and credits)
-A plain black frame around the picture is trimmed first.
+A plain black frame around the picture is trimmed first (not for entries marked WHOLE).
 """
 import sys
 import json
@@ -12,36 +12,52 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = Path("D:/Dev/Minigame Art")
+WHOLE = "whole"  # third value of an ART entry: skip trim_frame (it cuts the title off some full pictures)
 ART = {
     "five_in_row": "5inarow.jpg",
-    "tictactoe": "tictactoe.jpg",
+    # "tictactoe": "tictactoe.jpg",
+    "tictactoe": ("tictactoe.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
     "dots_boxes": "DotsnBoxes.jpg",
-    "mancala": "Mancala.jpg",
-    "morris": "ninemen.jpg",
-    "lights_out": "lightflip.jpg",
-    "fifteen_puzzle": "sliding15.jpg",
-    "g2048": "2048.jpg",
+    # "mancala": "Mancala.jpg",
+    "mancala": ("Mancala.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
+    # "morris": "ninemen.jpg",
+    "morris": ("ninemen.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
+    # "lights_out": "lightflip.jpg",
+    "lights_out": ("lightflip.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
+    # "fifteen_puzzle": "sliding15.jpg",
+    "fifteen_puzzle": ("sliding15.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
+    # "g2048": "2048.jpg",
+    "g2048": ("2048.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
     "kakuro": "kakuro.jpg",
-    "mahjong": "mahjongsol.jpg",
+    # "mahjong": "mahjongsol.jpg",
+    "mahjong": ("mahjongsol.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
     "flood_it": "color flood.jpg",
-    "hex": "hex.jpg",
-    "maze_paint": "mazepaint.jpg",
-    "knot_untie": "knot.jpg",
-    "paint_numbers": "Paintbynumber.jpg",
-    "water_flow": "Waterflow.jpg",
+    # "hex": "hex.jpg",
+    "hex": ("hex.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
+    # "maze_paint": "mazepaint.jpg",
+    "maze_paint": ("mazepaint.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
+    # "knot_untie": "knot.jpg",
+    "knot_untie": ("knot.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
+    # "paint_numbers": "Paintbynumber.jpg",
+    "paint_numbers": ("Paintbynumber.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
+    # "water_flow": "Waterflow.jpg",
+    "water_flow": ("Waterflow.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
     "trivia": "Trivia.jpg",
     "quick_math": "quickmath.jpg",
     "memory_grid": "memorygrid.jpg",
     "color_clash": "color clash.jpg",
     "number_series": "numberseries.jpg",
-    "digit_recall": "digitrecall.jpg",
+    # "digit_recall": "digitrecall.jpg",
+    "digit_recall": ("digitrecall.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
     "sketch_it": "Sketch.jpg",
     "trace_it": "traceit.jpg",
     "trivia_battle": "triviabattle.jpg",
     "hidato": "hidato.jpg",
     "war": "war_cards.jpg",
-    "crazy_eights": "crazyeights.jpg",
-    "go_fish": "gofish.jpg",
+    # "crazy_eights": "crazyeights.jpg",
+    "crazy_eights": ("crazyeights.jpg", 0.1, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
+    # "go_fish": "gofish.jpg",
+    "go_fish": ("gofish.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
     "gin_rummy": "ginrummy.jpg",
     "spider": "spidersol.jpg",
     "freecell": "freecell.jpg",
@@ -51,57 +67,75 @@ ART = {
     "tri_peaks": "tripeaks.jpg",
     "hearts": "Hearts.jpg",
     "sevens": "sevens.jpg",
-    "rummy": "Rummy.jpg",
+    # "rummy": "Rummy.jpg",
+    "rummy": ("Rummy.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
     "truco": "trucoargentino.jpg",
     "el_9": "el nuevo.jpg",
     "chinchon": "chinchon_good.jpg",
     "hangman": "Hangman.jpg",
     "wordle": "fiveletters.png",
     "word_search": "Wordsearch.jpg",
-    "crossword": "crossword.jpg",
+    # "crossword": "crossword.jpg",
+    "crossword": ("crossword.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
     "word_hunt": "Wordhunt.jpg",
     "word_ladder": "wordladder.jpg",
-    "cryptogram": "cryptogram.jpg",
-    "word_chain": "Wordchain.jpg",
-    "word_wheel": "wordwheel.jpg",
+    # "cryptogram": "cryptogram.jpg",
+    "cryptogram": ("cryptogram.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
+    # "word_chain": "Wordchain.jpg",
+    "word_chain": ("Wordchain.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
+    # "word_wheel": "wordwheel.jpg",
+    "word_wheel": ("wordwheel.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
     "paddle_ball": "paddleball.jpg",
-    "gem_match": "gemmatch.jpg",
+    # "gem_match": "gemmatch.jpg",
+    "gem_match": ("gemmatch.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
     "simon": "memorylights.jpg",
     "reaction_test": "ReactionTest.jpg",
-    "rock_blaster": "rockblaster.jpg",
-    "moon_lander": "moonlander.jpg",
-    "stack_tower": "stacktower.jpg",
+    # "rock_blaster": "rockblaster.jpg",
+    "rock_blaster": ("rockblaster.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
+    # "moon_lander": "moonlander.jpg",
+    "moon_lander": ("moonlander.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
+    # "stack_tower": "stacktower.jpg",
+    "stack_tower": ("stacktower.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
     "sky_hop": "skyhop.jpg",
     "hover_duel": "Thrust preview Image.jpg",
     "mini_golf_3d": "minigolf3d.png",
-    "sniper_hold": "The Hunt.png",
+    # "sniper_hold": "The Hunt.png",
+    "sniper_hold": ("The Hunt.png", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
     "tank_clash": "tankclash2.jpg",
     # "crypt_crawler": "cryptscrawler.jpg",
     "crypt_crawler": ("cryptscrawler.jpg", 0.0),  # owner 2026-12-15: picture down, the whole title shows
     "yacht": "Yacht Dice.png",
     "farkle": "farkle.jpg",
-    "liars_dice": "liarsdice.jpg",
+    # "liars_dice": "liarsdice.jpg",
+    "liars_dice": ("liarsdice.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
     "shut_the_box": "shutthebox.jpg",
     "pig": "pig.jpg",
     "ship_captain_crew": "shipcapt.jpg",
     "party_spinner": "partyspinner.jpg",
-    "truth_or_dare": "truth.jpg",
+    # "truth_or_dare": "truth.jpg",
+    "truth_or_dare": ("truth.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
     "fastest_finger": "fastestfinger.png",
     "emoji_guess": "Emojiguess.png",
-    "who_am_i": "whoami.jpg",
-    "guess_person": "guesstheperson.jpg",
+    # "who_am_i": "whoami.jpg",
+    "who_am_i": ("whoami.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
+    # "guess_person": "guesstheperson.jpg",
+    "guess_person": ("guesstheperson.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
     "rectangles": "Gridmaster.jpg",
     "block_escape": "Block Escape/Preview.png",
     "arrows": "Arrows/Preview Arrows.png",
-    "arrow_cube": "Arrow Cube/landing.png",
-    "brick_breaker": "Brick Breaker.jpg",
-    "red_mist": "Red Mist/Gemini_Generated_Image_rt9lntrt9lntrt9l.jpg",
+    # "arrow_cube": "Arrow Cube/landing.png",
+    "arrow_cube": ("Arrow Cube/landing.png", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
+    # "brick_breaker": "Brick Breaker.jpg",
+    "brick_breaker": ("Brick Breaker.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
+    # "red_mist": "Red Mist/Gemini_Generated_Image_rt9lntrt9lntrt9l.jpg",
+    "red_mist": ("Red Mist/Gemini_Generated_Image_rt9lntrt9lntrt9l.jpg", 0.42, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
     "hue_hunt": "Camera Hunt/CameraHuntPreview.png",
     # "last_shift": "Last Shift Preview Image.jpg",
     "last_shift": ("Last Shift Preview Image.jpg", 0.0),  # owner 2026-12-15: picture down, the whole title shows
     "archery": "3/drive-download-20261130T014148Z-1-001/Archery/Archery Master.jpg",
     "sky_archers": "3/drive-download-20261130T014148Z-1-001/Archery Clash/Archery Clash preview.jpg",
-    "wolf_pack": "Stonewater preview.jpg",
+    # "wolf_pack": "Stonewater preview.jpg",
+    "wolf_pack": ("Stonewater preview.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
     "fortune_ball": "Fortune Ball.jpg",
     "ink_ninja": "ink ninja/Ink Ninja Preview Image.jpg",
     "air_hockey": ("Air Hockey.png", 0.1),  # (file, crop anchor 0 top .. 1 bottom): keep the title
@@ -119,7 +153,8 @@ ART = {
     "calcudoku": "Calcudoku.jpg",
     "cannon_duel": "Cannon Duel.jpg",
     "dominoes": "Dominos/dominoes title.jpg",
-    "lot_escape": "Lot Escape/Lot escape.jpg",
+    # "lot_escape": "Lot Escape/Lot escape.jpg",
+    "lot_escape": ("Lot Escape/Lot escape.jpg", 0.0, WHOLE),  # owner 2026-12-30: picture down, the whole title shows
     "city_defense": ("City defense.jpg", 0.0),  # keep the title
     "mini_golf": "Minigolf/minigolf2.jpg",
     "charades": ("charades.jpg", 0.12),
@@ -206,8 +241,10 @@ only = sys.argv[1:]
 for gid, rel in ART.items():
     if only and gid not in only:
         continue
-    rel, ay = rel if isinstance(rel, tuple) else (rel, 0.5)
-    src = trim_frame(Image.open(SRC / rel).convert("RGB"))
+    rel, ay, *flags = rel if isinstance(rel, tuple) else (rel, 0.5)
+    src = Image.open(SRC / rel).convert("RGB")
+    if WHOLE not in flags:
+        src = trim_frame(src)
     out = ROOT / "media/hub/game_art" / gid
     out.mkdir(parents=True, exist_ok=True)
     for name, (w, h) in {"tile.webp": (320, 180), "hero.webp": (960, 540)}.items():

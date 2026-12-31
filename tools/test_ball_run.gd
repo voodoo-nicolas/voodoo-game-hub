@@ -2,17 +2,21 @@ extends SceneTree
 ## Ball Run engine test: godot --headless --path . --script res://tools/test_ball_run.gd
 ## Many seeds: the road stays sane (orthonormal frames, no NaN, never crosses back),
 ## every row of blocks leaves a lane, ramp gaps are clearable, and a shielded autopilot
-## rolls 3 km per seed meeting every piece and object kind.
+## rolls 3 km per seed meeting every piece and object kind (from 0, 2.7 or 5.4 km on, so all 16 levels).
+## The runs share the processor's cores (a thread each).
 const E = preload("res://scripts/games/ball_run/ball_run_engine.gd")
 
-func _initialize() -> void:
+const Places = preload("res://scripts/games/ball_run/ball_run_places.gd")
+
+func _one(n: int, res: Array) -> void:
 	var fails := 0
 	var seen := {}
-	for seed in range(1, 41):
+	for seed in range(n + 1, n + 2):
 		var e = E.new()
-		e.reset(seed, seed % 3)
+		var from := float(seed % 3) * 2700.0
+		e.reset(seed, int(seed / 3.0) % 3, from)
 		var steps := 0
-		while e.dist < 3000.0 and steps < 40000:
+		while e.dist < from + 3000.0 and steps < 40000:
 			steps += 1
 			e.shield_t = 99.0                 # autopilot never dies; we test the world, not the driving
 			if e.kind_at(e.s + 2.0) == E.GAP and e.kind_at(e.s) != E.RAMP and e.on_ground():
@@ -35,6 +39,19 @@ func _initialize() -> void:
 			seen["piece_" + e.last_piece] = true
 			# Street level and Underground: the road stays at street height (ramps and loops
 			# rise above it, nothing sinks under), tunnels only where there is a street.
+			# A place outside the city: the road never dips into its ground.
+			if steps % 120 == 0:
+				for lv in e.zone_y:
+					var pl: String = E.place_at(float(lv) * E.ZONE_LEN - 1.0)
+					if pl == "" or int(Places.PLACES[pl].ground) == 0:
+						continue
+					seen["place_" + pl] = true
+					var top: float = float(e.zone_y[lv]) - float(Places.PLACES[pl].y) + float(Places.PLACES[pl].cap)
+					for k3 in range(maxi(0, (lv - 1) * int(E.ZONE_LEN) - e.s0), mini(e.pts.size(), lv * int(E.ZONE_LEN) - e.s0), 3):
+						if (e.pts[k3] as Vector3).y < top + 0.8:
+							print("FAIL seed %d: road in the ground of the %s at %d (%.1f m)" % [seed, pl, e.s0 + k3, (e.pts[k3] as Vector3).y - top])
+							fails += 1
+							break
 			if steps % 120 == 0:
 				for k2 in range(0, e.pts.size(), 3):
 					var gy: float = e.gys[k2]
@@ -78,7 +95,7 @@ func _initialize() -> void:
 							fails += 1
 		for m in e.piece_marks:
 			seen["piece_" + str(m.k)] = true
-		if e.dist < 3000.0:
+		if e.dist < from + 3000.0:
 			print("FAIL seed %d: stuck at %.0f m" % [seed, e.dist])
 			fails += 1
 		# Heading stays within the forward half-plane (the road never doubles back).
@@ -87,6 +104,21 @@ func _initialize() -> void:
 		if absf(f.y) < 0.5 and f.z > 0.2 and not (e.last_piece in E.SPECIALS and not e.steps.is_empty()):
 			print("FAIL seed %d: road heads back (%s)" % [seed, f])
 			fails += 1
+	res[n] = [fails, seen]
+
+func _initialize() -> void:
+	var fails := 0
+	var seen := {}
+	var res: Array = []
+	res.resize(42)
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(_one.bind(res), 42, -1, true))
+	for r in res:
+		if r == null:
+			print("FAIL: a run did not finish")
+			fails += 1
+			continue
+		fails += r[0]
+		seen.merge(r[1])
 	# Rows of blocks always leave a lane.
 	var e2 = E.new()
 	e2.reset(7, 2)
@@ -109,7 +141,7 @@ func _initialize() -> void:
 	if flight < 7.0:
 		print("FAIL: slowest ramp flight %.1f m" % flight)
 		fails += 1
-	for k in ["street", "tube_1", "tube_2", "piece_bend", "piece_sbend", "piece_loop", "piece_twist", "piece_cork", "piece_helix", "piece_twist2", "piece_loop2", "checkpoint", "piece_jump", "piece_gap", "obj_saw", "obj_laser", "obj_boost", "obj_slow", "obj_shield", "obj_magnet", "obj_gate", "gem", "boost", "smash", "launch", "land"]:
+	for k in ["place_beach", "place_snow", "place_jungle", "place_canyon", "place_reef", "place_lava", "street", "tube_1", "tube_2", "piece_bend", "piece_sbend", "piece_loop", "piece_twist", "piece_cork", "piece_helix", "piece_twist2", "piece_loop2", "checkpoint", "piece_jump", "piece_gap", "obj_saw", "obj_laser", "obj_boost", "obj_slow", "obj_shield", "obj_magnet", "obj_gate", "gem", "boost", "smash", "launch", "land"]:
 		if not seen.has(k):
 			print("FAIL: never saw %s" % k)
 			fails += 1

@@ -150,6 +150,8 @@ func _shore() -> void:
 						elif not hot and y > p.y - 0.3 and y < p.y + 0.7:
 							var k3 := r.randf_range(0.8, 1.5)
 							reeds.append(Transform3D(turn.scaled(Vector3(k3, k3, k3)), Vector3(x, maxf(y, p.y - 0.15) - 0.03, z)))
+	if not hot:
+		_in_stream(big, r)
 	for kind in 2:
 		var some := big.filter(func(t): return (int(absf(t.origin.x) * 7.0) + kind) % 2 == 0)
 		if not some.is_empty():
@@ -159,6 +161,68 @@ func _shore() -> void:
 	if not reeds.is_empty():
 		var leaf: Color = {"snow": Color("a89a6a"), "wild": Color("a88f42"), "desert": Color("8f9a4a"), "jungle": Color("3f9a3a")}.get(str(tr.theme), Color("5f8f3a"))
 		w._place(Plants.grass(47, 1.15, 0.55, [7, 10, 14][w.quality], leaf.darkened(dim)), null, reeds, w._leaf_mat)
+
+## Rocks standing in the current, the water breaking white round them; at every waterfall a ledge of big ones at both
+## ends and in the fall itself, and spray hanging over the foot of it.
+func _in_stream(big: Array, r: RandomNumberGenerator) -> void:
+	for st in l.streams:
+		for arm in st.arms:
+			if arm.size() < 3:
+				continue
+			var pts: Array = arm[0]
+			for k in range(2, pts.size() - 2):
+				var p: Vector3 = pts[k]
+				var f := Vector2(pts[k + 1].x - pts[k - 1].x, pts[k + 1].z - pts[k - 1].z).normalized()
+				var sd := Vector2(-f.y, f.x)
+				var half: float = arm[1][k]
+				var at_fall: bool = k in arm[2]
+				var spots: Array = []
+				if at_fall:
+					var low: float = minf(p.y, pts[k + 1].y)
+					for u in [-1.0, -0.72, -0.4, -0.05, 0.3, 0.62, 1.0]:
+						var edge: bool = absf(u) > 0.9
+						spots.append([float(u) + r.randf_range(-0.07, 0.07), r.randf_range(0.6, 2.4), low + (1.6 if edge else r.randf_range(0.4, 2.2)), r.randf_range(3.0, 4.0) if edge else r.randf_range(1.5, 2.6)])
+					var foot: Vector3 = p - Vector3(f.x, 0, f.y) * 1.5 if p.y < pts[k + 1].y else pts[k + 1] + Vector3(f.x, 0, f.y) * 1.5
+					_spray(foot, sd, half, low)
+				elif r.randf() < (0.55 if w.quality > 0 else 0.3):
+					spots.append([r.randf_range(-0.72, 0.72), r.randf_range(-2.0, 2.0), p.y, 0.0])
+				for s in spots:
+					var x: float = p.x + f.x * float(s[1]) + sd.x * float(s[0]) * half
+					var z: float = p.z + f.y * float(s[1]) + sd.y * float(s[0]) * half
+					if not l.inside(x, z, 8.0) or l.away(x, z) < float(tr.limit) + 4.0:
+						continue
+					var k1: float = float(s[3]) if float(s[3]) > 0.0 else r.randf_range(1.0, 2.5)
+					var y: float = float(s[2]) - 0.3 - 0.1 * k1      # half in the water, as the ones at the bank
+					big.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(k1, k1 * r.randf_range(0.75, 1.0), k1)), Vector3(x, y, z)))
+
+func _spray(at: Vector3, across: Vector2, half: float, low: float) -> void:
+	if w.quality < 2 or w.get("_puff_mesh") == null:
+		return
+	var p := CPUParticles3D.new()
+	p.amount = 22
+	p.lifetime = 2.2
+	p.preprocess = 2.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(half * 0.8, 0.3, 1.2)
+	p.direction = Vector3.UP
+	p.spread = 35.0
+	p.gravity = Vector3(0, -0.5, 0)
+	p.initial_velocity_min = 0.8
+	p.initial_velocity_max = 2.2
+	p.scale_amount_min = 1.6
+	p.scale_amount_max = 3.6
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.2, 1.0])
+	var c := Color(1, 1, 1, 0.3).darkened(dim)
+	fade.colors = PackedColorArray([Color(c, 0.0), c, Color(c, 0.0)])
+	p.color_ramp = fade
+	p.mesh = w._puff_mesh
+	p.material_override = w._puff_mat
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.basis = Basis(Vector3(across.x, 0, across.y), Vector3.UP, Vector3(-across.y, 0, across.x))
+	p.position = Vector3(at.x, low + 0.4, at.z)
+	p.visibility_range_end = 170.0
+	w._root.add_child(p)
 
 # ---------- the countries ----------
 
@@ -209,13 +273,25 @@ func _wild() -> void:
 	_grow(_trees(Color("e0b23a"), Color("e2ddd2"), 8.0, true), 1, 150, 1.2, 50.0, 0.8, 1.3, 0.7)
 	_grow(_shrubs(Color("a8402a"), 1.1), 1, 220, 0.2, 26.0, 0.5, 1.4, 1.0)
 	_grow(_shrubs(Color("b98a30"), 1.2), 1, 160, 0.2, 26.0, 0.5, 1.3, 1.0)
-	_grow(_ferns(Color("b8823a"), 0.75), 1, 260, 0.0, 14.0, 0.6, 1.3, 0.9)
+	_grow(_ferns(Color("b8823a"), 0.75), 2, 520, 0.0, 18.0, 0.6, 1.4, 0.9)
+	# under the big trees: young firs and larches, heather in purple and rust drifts, brown caps at the trail's edge
+	_grow(_firs(Color("2f6a44"), bark, 3.0, 1.1), 2, 300, 0.8, 34.0, 0.6, 1.4, 0.9)
+	_grow(_firs(Color("e0a836"), bark, 2.8, 1.1), 2, 220, 0.8, 34.0, 0.6, 1.4, 0.9)
+	for k in 3:
+		var bloom: Color = [Color("a868c8"), Color("c8503a"), Color("8a4ab0")][k]
+		w._place(Plants.grass(71 + k, 0.45, 1.6, [14, 22, 30][w.quality], Color("8a7a3c").darkened(dim), bloom.darkened(dim)), null, _spots(200, -1.0, 20.0, 0.8, 1.6, 0.9, {"sink": 0.02}), w._leaf_mat)
+	var cap: SurfaceTool = w.new_st()
+	for q in [[0.0, 0.0, 1.0], [0.28, 0.1, 0.7], [-0.2, 0.24, 0.55]]:
+		var big: float = q[2]
+		w.cyl(cap, w.at(q[0], -0.05, q[1]), 0.06 * big, 0.05 * big, 0.3 * big, Color("e8dcc0").darkened(dim), 6)
+		w.ball(cap, Transform3D(Basis.from_scale(Vector3(1, 0.5, 1)), Vector3(q[0], 0.26 * big, q[1])), 0.2 * big, Color("8a4a26").darkened(dim), 9, 5)
+	w._place(cap, null, _spots(140, -1.2, 9.0, 0.55, 1.1, 0.8, {"sink": 0.0}))
 	_meadow(4200, 0.5, Color("b0984a"), [Color("e8d9a0")])
 	_stones(3, 2.4, 460, 0.3, 60.0, 0.25, 2.6, 2.4)
 	_stones(2, 6.5, 80, 4.0, 80.0, 0.6, 1.7, 2.4, 1.1)
 	_stones(2, 0.5, 700, -1.6, 5.0, 0.4, 1.6, 2.4, 0.6)
-	_put(["TreeStump", "WoodLog"], 0.9, 100, 0.5, 24.0, 0.8, 1.4, 0.7)
-	_put(["CommonTree_Dead_2"], 6.5, 40, 1.4, 50.0, 0.7, 1.3, 0.8)
+	_put(["TreeStump", "WoodLog"], 0.9, 180, 0.5, 26.0, 0.8, 1.5, 0.7)
+	_put(["CommonTree_Dead_2"], 6.5, 90, 1.4, 60.0, 0.7, 1.4, 0.8)
 	_arches("wood")
 	_cabin(0.52, Color("6a4830"), Color("4a4f45"), false)
 

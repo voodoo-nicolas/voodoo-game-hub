@@ -1,4 +1,7 @@
 {
+ "\tALBEDO = pow(max(ALBEDO, vec3(0.0)), vec3(%s));\n}\n": [
+  "scripts\\games\\ball_run\\ball_run_look.gd"
+ ],
  "  DEV": [
   "scripts\\games\\ball_run\\ball_run_game.gd"
  ],
@@ -104,6 +107,9 @@
  ],
  "#a9b8ff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
+ ],
+ "#air": [
+  "scripts\\games\\ball_run\\ball_run_look.gd"
  ],
  "#bfe9ff": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
@@ -402,6 +408,9 @@
  "Backdrop_": [
   "scripts\\games\\mini_golf\\mini_golf_carousel.gd"
  ],
+ "Ball Run: %s is missing": [
+  "scripts\\games\\ball_run\\ball_run_places.gd"
+ ],
  "Best round: ": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_game.gd"
  ],
@@ -444,9 +453,6 @@
  ],
  "COLOR\nSORT": [
   "scripts\\games\\color_sort\\color_sort_menu.gd"
- ],
- "CONTROLS\nTouch: drag to aim (the gun follows your finger), pinch to zoom, FIRE to shoot, TAG to mark.\nMouse: drag or the arrow keys / WASD to aim, wheel to zoom, left click or Enter to fire, T to tag, right click or Space to hold breath.\nController: sticks aim, RT or A fires, Y tags, LT / B / X holds breath, LB / RB zoom out / in, D-pad up / down zoom.\nOptions can flip the up / down direction.": [
-  "scripts\\games\\red_mist\\red_mist_game.gd"
  ],
  "Casual game": [
   "scripts\\games\\chess\\chess_engine.gd",
@@ -660,9 +666,6 @@
  "Public domain": [
   "scripts\\common\\third_party.gd"
  ],
- "RED MIST": [
-  "scripts\\games\\red_mist\\red_mist_game.gd"
- ],
  "RIM#": [
   "scripts\\common\\game_logos_rest.gd"
  ],
@@ -734,9 +737,6 @@
  ],
  "TEST 1.99": [
   "scripts\\common\\store_billing.gd"
- ],
- "THR_AT": [
-  "scripts\\games\\throttle\\throttle_game.gd"
  ],
  "Tank: add me": [
   "scripts\\games\\evolution\\evolution_game.gd"
@@ -846,6 +846,9 @@
  "already registered": [
   "scripts\\common\\auth.gd"
  ],
+ "at half speed": [
+  "scripts\\games\\evolution\\evolution_data.gd"
+ ],
  "at size 10 it says grow to size 11... there is no size 11": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
@@ -884,6 +887,9 @@
  ],
  "core.v%d.pck": [
   "scripts\\common\\core_update.gd"
+ ],
+ "could be a little stronger": [
+  "scripts\\games\\evolution\\evolution_engine.gd"
  ],
  "ddddddddddddhhhhaaaqqBBBCCCqqqqqqaaahhhddddddddddddddddddseeeeeeeeeeeesssssskfff": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
@@ -947,9 +953,6 @@
  ],
  "emloiiffdaaasssppprrrpssvwgabbaagggppppppttAAhhhhhhhhhhhhbfcjoCAxeeeee..........": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
- ],
- "fans|%s|%.2f": [
-  "scripts\\games\\road_rage\\road_rage_crowd.gd"
  ],
  "fast, agile": [
   "scripts\\games\\evolution\\evolution_engine.gd"
@@ -1152,9 +1155,6 @@
  "in the menus": [
   "scripts\\hub\\hub.gd"
  ],
- "insula%d": [
-  "scripts\\games\\road_rage\\road_rage_rome.gd"
- ],
  "invalid format": [
   "scripts\\common\\auth.gd"
  ],
@@ -1262,8 +1262,8 @@
   "scripts\\games\\evolution\\evolution_boss.gd",
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],
- "make the laps 25% bigger": [
-  "scripts\\games\\road_rage\\road_rage_tracks.gd"
+ "make them a little more rare": [
+  "scripts\\games\\evolution\\evolution_engine.gd"
  ],
  "mateIn1": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
@@ -1325,15 +1325,6 @@
  "password should be": [
   "scripts\\common\\auth.gd"
  ],
- "peak|%s|%d|%.0f|%.0f|%.2f|%d": [
-  "scripts\\games\\road_rage\\road_rage_peaks.gd"
- ],
- "pinch to zoom": [
-  "scripts\\games\\sniper_hold\\sniper_hold_game.gd"
- ],
- "podium|%s|%d": [
-  "scripts\\games\\road_rage\\road_rage_podium.gd"
- ],
  "pppppppppnnnssssssnnppppppppnnnsssssAnnnnssssssnnnxxxxxxsdxxxxsxxxdppppppppppnns": [
   "scripts\\games\\paint_numbers\\paint_numbers_pictures.gd"
  ],
@@ -1388,32 +1379,20 @@
  "resume last game": [
   "scripts\\hub\\hub.gd"
  ],
- "rim%d": [
-  "scripts\\games\\tower_drop\\tower_drop_world.gd"
- ],
  "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1": [
   "scripts\\games\\chess\\chess_engine.gd"
  ],
  "road_paths = ": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
  ],
- "rome|%s|%s": [
-  "scripts\\games\\road_rage\\road_rage_rome.gd"
- ],
- "row|%d|%.2f|%s": [
-  "scripts\\games\\road_rage\\road_rage_fx.gd"
- ],
  "sea/%s.webp": [
   "scripts\\games\\wilson\\wilson_world.gd"
- ],
- "season%d": [
-  "scripts\\games\\sniper_hold\\sniper_hold_game.gd"
  ],
  "sea|%d|%s": [
   "scripts\\games\\mini_golf_3d\\mini_golf_3d_world.gd"
  ],
- "sight|%s|%.2f": [
-  "scripts\\games\\road_rage\\road_rage_sights.gd"
+ "slow down the rare creatures just a little bit": [
+  "scripts\\games\\evolution\\evolution_engine.gd"
  ],
  "smotheredMate": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"
@@ -1456,9 +1435,6 @@
  ],
  "the time limit is a bit short": [
   "scripts\\games\\evolution\\evolution_engine.gd"
- ],
- "toga%d": [
-  "scripts\\games\\road_rage\\road_rage_rome.gd"
  ],
  "trappedPiece": [
   "scripts\\games\\chess\\chess_puzzle_bank.gd"

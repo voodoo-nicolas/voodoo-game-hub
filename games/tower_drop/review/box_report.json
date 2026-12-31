@@ -1,13 +1,13 @@
 {
- "hash": "0b1cf6aa25cfee5a",
- "date": "2026-12-25",
+ "hash": "d5e8da4e00cf0d43",
+ "date": "2026-12-29",
  "screens": [
   {
    "id": "landing",
    "boxes": 3,
    "names": [
     "▶  Play (Button)",
-    "@CheckButton@186 (CheckButton)",
+    "@CheckButton@198 (CheckButton)",
     "☰  More (Button)"
    ],
    "run": "phone 405x720"
@@ -17,7 +17,7 @@
    "boxes": 3,
    "names": [
     "▶  Play (Button)",
-    "@CheckButton@186 (CheckButton)",
+    "@CheckButton@198 (CheckButton)",
     "☰  More (Button)"
    ],
    "run": "phone 405x720"
@@ -62,9 +62,9 @@
    "id": "win",
    "boxes": 3,
    "names": [
-    "@PanelContainer@58 (PanelContainer)",
+    "@PanelContainer@64 (PanelContainer)",
     "▶  Next level (Button)",
-    "@PanelContainer@701 (PanelContainer)"
+    "@PanelContainer@556 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -72,9 +72,17 @@
    "id": "result",
    "boxes": 3,
    "names": [
-    "@PanelContainer@49 (PanelContainer)",
+    "@PanelContainer@55 (PanelContainer)",
     "❤ Continue (1) (Button)",
-    "@PanelContainer@701 (PanelContainer)"
+    "@PanelContainer@556 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "abyss",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@588 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -83,7 +91,7 @@
    "boxes": 3,
    "names": [
     "▶  Play (Button)",
-    "@CheckButton@186 (CheckButton)",
+    "@CheckButton@198 (CheckButton)",
     "☰  More (Button)"
    ],
    "run": "landscape 1280x720"
@@ -93,7 +101,7 @@
    "boxes": 3,
    "names": [
     "▶  Play (Button)",
-    "@CheckButton@186 (CheckButton)",
+    "@CheckButton@198 (CheckButton)",
     "☰  More (Button)"
    ],
    "run": "landscape 1280x720"
@@ -138,9 +146,9 @@
    "id": "win",
    "boxes": 3,
    "names": [
-    "@PanelContainer@58 (PanelContainer)",
+    "@PanelContainer@64 (PanelContainer)",
     "▶  Next level (Button)",
-    "@PanelContainer@701 (PanelContainer)"
+    "@PanelContainer@556 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -148,9 +156,17 @@
    "id": "result",
    "boxes": 3,
    "names": [
-    "@PanelContainer@49 (PanelContainer)",
+    "@PanelContainer@55 (PanelContainer)",
     "❤ Continue (1) (Button)",
-    "@PanelContainer@701 (PanelContainer)"
+    "@PanelContainer@556 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "abyss",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@588 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -159,7 +175,7 @@
    "boxes": 3,
    "names": [
     "▶  Play (Button)",
-    "@CheckButton@186 (CheckButton)",
+    "@CheckButton@198 (CheckButton)",
     "☰  More (Button)"
    ],
    "run": "PC 1540x720"
@@ -169,7 +185,7 @@
    "boxes": 3,
    "names": [
     "▶  Play (Button)",
-    "@CheckButton@186 (CheckButton)",
+    "@CheckButton@198 (CheckButton)",
     "☰  More (Button)"
    ],
    "run": "PC 1540x720"
@@ -214,9 +230,9 @@
    "id": "win",
    "boxes": 3,
    "names": [
-    "@PanelContainer@58 (PanelContainer)",
+    "@PanelContainer@64 (PanelContainer)",
     "▶  Next level (Button)",
-    "@PanelContainer@701 (PanelContainer)"
+    "@PanelContainer@557 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
@@ -224,9 +240,17 @@
    "id": "result",
    "boxes": 3,
    "names": [
-    "@PanelContainer@49 (PanelContainer)",
+    "@PanelContainer@55 (PanelContainer)",
     "❤ Continue (1) (Button)",
-    "@PanelContainer@701 (PanelContainer)"
+    "@PanelContainer@557 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "abyss",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@589 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

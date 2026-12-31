@@ -4,6 +4,9 @@
 # Build output -- these get distributed via GitHub Releases, not committed to the repo
 builds/
 
+# Python's compiled copies of the tools
+__pycache__/
+
 # OS junk
 Thumbs.db
 .DS_Store

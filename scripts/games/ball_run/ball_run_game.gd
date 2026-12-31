@@ -159,14 +159,14 @@ func _build_ui() -> void:
 	view_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
-	# MSAA loses the Vulkan device on older Adreno drivers (Adreno 618 / Galaxy A52: every 3D game died
-	# ~2 s into play; off = no crash, checked on the phone 2026-12-13), so those phones go without it.
-	var msaa_gpu := RenderingServer.get_video_adapter_name()
-	vp.msaa_3d = Viewport.MSAA_DISABLED if ("Adreno" in msaa_gpu and msaa_gpu.to_int() < 700) else Viewport.MSAA_2X
 	view_box.add_child(vp)
 	world = World.new()
 	vp.add_child(world)
 	world.setup(engine)
+	# MSAA loses the Vulkan device on older Adreno drivers (Adreno 618 / Galaxy A52: every 3D game died
+	# ~2 s into play; off = no crash, checked on the phone 2026-12-13), so those phones go without it (fit_view).
+	world.fit_view(vp, vp.size)
+	vp.size_changed.connect(func() -> void: world.fit_view(vp, vp.size))
 	_apply_ball()
 	field = Control.new()
 	field.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -248,7 +248,7 @@ func _build_ui() -> void:
 		"help": HELP,
 		"info": info,
 		"accent": HomeKit.CYAN,
-		"subtitle": "Roll the neon roads of the megacity. Loops, saws, lasers: how far can you go?",
+		"subtitle": "Neon roads from the megacity to the beach, the peaks and space. How far can you go?",
 		# "logo": _draw_home_logo,  # [2026-12-02] off: the key art is the hero picture now
 		# [2026-12-02] Owner: one Play button; the speed starts slow and keeps rising.
 		# "modes": [
@@ -419,6 +419,14 @@ func _update() -> void:
 	# coin_label.text = "%d 🪙" % (int(progress.get("wallet", 0)) + (engine.gems if started else 0))
 	coin_label.text = "%d 🪙" % (int(progress.get("wallet", 0)) + (maxi(0, engine.gems - gems_paid) if started else 0))
 
+## Glowing words with a dark rim: they must read against a bright sky too (the beach, the snow).
+func _bright_text(center: Vector2, text: String, font_size: int, color: Color) -> void:
+	var font := ThemeDB.fallback_font
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var pos := Vector2(center.x - w / 2.0, center.y - font.get_height(font_size) / 2.0 + font.get_ascent(font_size))
+	field.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, maxi(7, int(font_size / 3.5)), Color(0, 0, 0, 0.75 * color.a))
+	HomeKit.glow_text(field, center, text, font_size, color)
+
 func _pop(t: String) -> void:
 	popup = t
 	popup_t = 1.0
@@ -474,6 +482,7 @@ func _on_over() -> void:
 		_game_over()
 
 func _on_event(e: String) -> void:
+	world.burst(e)
 	match e:
 		"zone":
 			_lib("reward/powerup", -6.0)
@@ -800,7 +809,8 @@ func _tick_weather(dt: float) -> void:
 	var s := field.size
 	if s.x <= 0.0:
 		return
-	var want := 140 if skin == "classic" else 70
+	# Each district has its own weather; none of it gets into a tunnel.
+	var want := int((140.0 if skin == "classic" else 90.0) * world.rain)
 	while drops.size() < want:
 		drops.append([Vector2(randf() * s.x, randf() * s.y), randf_range(900.0, 1500.0), randf_range(14.0, 34.0)])
 	while drops.size() > want:
@@ -868,9 +878,9 @@ func _draw_field() -> void:
 		_draw_health(s)
 		_draw_powerups(s)
 		if engine.dist < 60.0:
-			HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.82), tr("Drag to steer · tap to jump"), 26, Color(1, 1, 1, 0.85))
+			_bright_text(Vector2(s.x / 2.0, s.y * 0.82), tr("Drag to steer · tap to jump"), 26, Color(1, 1, 1, 0.85))
 	if popup_t > 0.0 and popup != "":
-		HomeKit.glow_text(field, Vector2(s.x / 2.0, s.y * 0.3 - (1.0 - popup_t) * 40.0), popup, 40, Color(HomeKit.GOLD, minf(1.0, popup_t * 1.5)))
+		_bright_text(Vector2(s.x / 2.0, s.y * 0.3 - (1.0 - popup_t) * 40.0), popup, 40, Color(HomeKit.GOLD, minf(1.0, popup_t * 1.5)))
 	if flash > 0.0:
 		field.draw_rect(Rect2(Vector2.ZERO, s), Color(flash_col, flash * 0.35))
 	if shake > 0.0:
@@ -911,7 +921,7 @@ func _draw_powerups(s: Vector2) -> void:
 	var x := s.x / 2.0 - items.size() * 50.0
 	for it in items:
 		var r := Rect2(x + 6.0, y + 34.0, 88.0, 6.0)
-		HomeKit.glow_text(field, Vector2(x + 50.0, y + 16.0), str(it[0]), 26, it[2])
+		_bright_text(Vector2(x + 50.0, y + 16.0), str(it[0]), 26, it[2])
 		field.draw_rect(r, Color(1, 1, 1, 0.15))
 		field.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(float(it[1]), 0.0, 1.0), r.size.y)), it[2])
 		x += 100.0

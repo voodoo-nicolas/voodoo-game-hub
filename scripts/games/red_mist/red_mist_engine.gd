@@ -5,7 +5,8 @@ extends RefCounted
 ## One static scene per contract: a valley seen from a hide 15 m above its floor.
 ## The world is a 2400 x 1080 picture in "world units". A thing D metres away
 ## that is M metres wide is M * F / D units wide; its foot sits on
-## HORIZON + CAM_H * F / D. Angles are in milliradians (mils): one mil is
+## HORIZON + CAM_H * F / D on level ground; hills lift it (red_mist_land.gd: foot_y()
+## is the one to use for anything that stands somewhere). Angles are in milliradians (mils): one mil is
 ## MIL world units at every range, so the reticle's mil dots, the sway, the
 ## drop and the wind all share one unit.
 ##
@@ -20,6 +21,8 @@ extends RefCounted
 ## every truck before it leaves; a shot in the fuel tank blows it up, a shot
 ## through the cab window stops it). Some contracts have civilians in hi-vis
 ## vests: hitting one ends the contract.
+
+const Land = preload("res://scripts/games/red_mist/red_mist_land.gd")
 
 const W := 2400.0
 const H := 1080.0
@@ -85,12 +88,20 @@ const LAYOUT := {
 			{"t": "jeep", "x": 2150, "d": 470, "w": 4.5, "h": 2.0},
 			{"t": "hut", "x": 1900, "d": 760, "w": 7, "h": 3.5},
 			{"t": "sandbags", "x": 620, "d": 680, "w": 6, "h": 1.1},
+			{"t": "chapel", "x": 1180, "d": 655, "w": 9, "h": 17},
+			{"t": "barn", "x": 2260, "d": 640, "w": 12, "h": 8},
+			{"t": "bunker", "x": 1010, "d": 770, "w": 9, "h": 2.6},
+			{"t": "cabin", "x": 1500, "d": 985, "w": 11, "h": 5},
+			{"t": "pylon", "x": 330, "d": 480, "w": 2, "h": 15},
+			{"t": "pylon", "x": 190, "d": 800, "w": 2, "h": 16},
+			{"t": "pylon", "x": 80, "d": 1150, "w": 2, "h": 18},
 		],
 		"road": [[-80, 150], [520, 200], [1000, 300], [1400, 470], [1650, 700], [1800, 1000]],
 		"posts": [[720, 204, 0.0, 0.0], [1120, 290, 8.0, 0.35], [1480, 326, 0.0, 0.0], [985, 422, 0.0, 0.45],
 			[1820, 256, 0.0, 0.0], [820, 565, 0.0, 0.0], [1700, 625, 0.0, 0.0], [420, 760, 9.0, 0.35],
 			[1360, 882, 0.0, 0.0], [2020, 902, 0.0, 0.45],
-			[300, 342, 0.0, 0.0], [1260, 242, 0.0, 0.45], [2120, 472, 0.0, 0.0], [620, 682, 0.0, 0.45], [1860, 762, 0.0, 0.0]],
+			[350, 336, 0.0, 0.0], [1260, 242, 0.0, 0.45], [2120, 472, 0.0, 0.0], [620, 682, 0.0, 0.45], [1860, 762, 0.0, 0.0],
+			[1180, 654, 9.2, 0.4], [2190, 634, 0.0, 0.0], [1010, 769, 2.6, 0.0], [1540, 980, 0.0, 0.0]],
 		"paths": [[480, 900, 250], [1300, 1800, 380], [560, 1100, 600], [1480, 2000, 700], [900, 1500, 950]],
 		"drums": [[1870, 252], [1460, 560], [1010, 888], [2180, 474], [660, 684]],
 		"dish": [1720, 620, 18.0],
@@ -114,12 +125,20 @@ const LAYOUT := {
 			{"t": "tent", "x": 1450, "d": 410, "w": 7, "h": 3},
 			{"t": "hut", "x": 2200, "d": 620, "w": 7, "h": 3.5},
 			{"t": "jeep", "x": 1000, "d": 760, "w": 4.5, "h": 2.0},
+			{"t": "fort", "x": 1500, "d": 890, "w": 46, "h": 8},
+			{"t": "pumpjack", "x": 1480, "d": 590, "w": 5, "h": 8},
+			{"t": "pumpjack", "x": 2060, "d": 730, "w": 5, "h": 8},
+			{"t": "pumpjack", "x": 640, "d": 690, "w": 5, "h": 8},
+			{"t": "wreck", "x": 560, "d": 960, "w": 28, "h": 5},
+			{"t": "wall", "x": 1650, "d": 300, "w": 8, "h": 1.2},
+			{"t": "tent", "x": 340, "d": 610, "w": 8, "h": 3},
 		],
 		"road": [[-80, 170], [700, 210], [1300, 280], [2480, 330]],
 		"posts": [[1110, 226, 0.0, 0.0], [1400, 264, 0.0, 0.45], [700, 296, 0.0, 0.0], [1940, 376, 0.0, 0.0],
 			[600, 300, 10.0, 0.0], [450, 522, 0.0, 0.0], [850, 600, 9.0, 0.35], [1620, 516, 0.0, 0.0],
 			[1950, 852, 0.0, 0.45], [330, 902, 0.0, 0.0],
-			[300, 252, 0.0, 0.0], [820, 362, 0.0, 0.45], [1480, 412, 0.0, 0.0], [2160, 622, 0.0, 0.0], [1040, 762, 0.0, 0.0]],
+			[300, 252, 0.0, 0.0], [820, 362, 0.0, 0.45], [1480, 412, 0.0, 0.0], [2160, 622, 0.0, 0.0], [1040, 762, 0.0, 0.0],
+			[1445, 889, 8.0, 0.35], [1560, 889, 8.0, 0.35], [1500, 880, 0.0, 0.0], [640, 950, 0.0, 0.0], [1650, 302, 0.0, 0.5]],
 		"paths": [[800, 1350, 240], [1500, 2100, 340], [500, 1000, 450], [1100, 1650, 640], [400, 1100, 820]],
 		"drums": [[1150, 236], [1780, 524], [1900, 846], [860, 364], [2240, 624]],
 		"dish": [300, 900, 16.0],
@@ -140,15 +159,24 @@ const LAYOUT := {
 			{"t": "truck", "x": 1000, "d": 300, "w": 6, "h": 2.8},
 			{"t": "hut", "x": 1600, "d": 470, "w": 7, "h": 3.5},
 			{"t": "containers", "x": 600, "d": 430, "w": 14, "h": 7.8},
+			{"t": "warehouse", "x": 130, "d": 420, "w": 36, "h": 11},
+			{"t": "warehouse", "x": 2270, "d": 440, "w": 34, "h": 11},
+			{"t": "containers", "x": 1330, "d": 510, "w": 12, "h": 2.6},
+			{"t": "containers", "x": 960, "d": 565, "w": 12, "h": 5.2},
+			{"t": "crane", "x": 420, "d": 570, "w": 12, "h": 35},
+			{"t": "light", "x": 880, "d": 400, "w": 1, "h": 15},
+			{"t": "light", "x": 1730, "d": 335, "w": 1, "h": 15},
+			{"t": "light", "x": 360, "d": 470, "w": 1, "h": 15},
 		],
 		"road": [[-80, 300], [2480, 300]],
 		"sea": 600,
 		"posts": [[1200, 242, 0.0, 0.45], [600, 246, 0.0, 0.0], [500, 250, 5.2, 0.0], [1500, 360, 7.8, 0.0],
 			[1400, 356, 0.0, 0.0], [850, 516, 0.0, 0.0], [1100, 420, 0.0, 0.0], [1450, 680, 8.0, 0.3],
 			[1600, 680, 8.0, 0.3], [1960, 562, 0.0, 0.0],
-			[2050, 268, 0.0, 0.0], [300, 332, 0.0, 0.45], [2100, 270, 5.2, 0.0], [1640, 472, 0.0, 0.0], [600, 430, 7.8, 0.0]],
+			[2050, 268, 0.0, 0.0], [300, 332, 0.0, 0.45], [2100, 270, 5.2, 0.0], [1640, 472, 0.0, 0.0], [600, 430, 7.8, 0.0],
+			[190, 419, 11.0, 0.3], [2230, 439, 11.0, 0.3], [1330, 510, 2.6, 0.0], [960, 565, 5.2, 0.0]],
 		"paths": [[300, 950, 285], [1250, 2000, 285], [600, 1300, 480], [1300, 1900, 580], [1300, 1620, 680, 8.0]],
-		"drums": [[650, 254], [1640, 364], [960, 524], [2160, 274], [1560, 474]],
+		"drums": [[650, 254], [1640, 364], [960, 524], [2160, 266], [1655, 474]],
 		"dish": [1900, 560, 33.0],
 		"wind": 1.2,
 	},
@@ -168,14 +196,20 @@ const LAYOUT := {
 			{"t": "sandbags", "x": 1250, "d": 470, "w": 6, "h": 1.1},
 			{"t": "hut", "x": 700, "d": 700, "w": 7, "h": 3.5},
 			{"t": "railcar", "x": 2250, "d": 440, "w": 14, "h": 4},
+			{"t": "mine", "x": 1860, "d": 520, "w": 8, "h": 6},
+			{"t": "hut", "x": 1000, "d": 545, "w": 7, "h": 3.5},
+			{"t": "tank", "x": 410, "d": 425, "w": 7, "h": 6},
+			{"t": "tent", "x": 1500, "d": 760, "w": 7, "h": 3},
+			{"t": "wall", "x": 1050, "d": 300, "w": 8, "h": 1.2},
 		],
 		"road": [[-80, 380], [2480, 380]],
 		"posts": [[1240, 252, 0.0, 0.0], [1500, 302, 0.0, 0.45], [560, 298, 9.0, 0.35], [900, 430, 4.0, 0.0],
 			[1650, 440, 4.0, 0.0], [400, 522, 0.0, 0.0], [2050, 560, 14.0, 0.35], [1100, 650, 22.0, 0.3],
 			[1320, 650, 22.0, 0.3], [2180, 822, 0.0, 0.0],
-			[2030, 292, 0.0, 0.0], [790, 252, 0.0, 0.0], [1250, 472, 0.0, 0.45], [740, 702, 0.0, 0.0], [2250, 440, 4.0, 0.0]],
+			[2080, 288, 0.0, 0.0], [790, 252, 0.0, 0.0], [1250, 472, 0.0, 0.45], [740, 702, 0.0, 0.0], [2250, 440, 4.0, 0.0],
+			[1860, 513, 0.0, 0.0], [1045, 540, 0.0, 0.0], [410, 425, 6.0, 0.0], [1050, 302, 0.0, 0.5]],
 		"paths": [[700, 1200, 340], [1350, 1950, 360], [500, 1000, 500], [1000, 1480, 650, 22.0], [1500, 2000, 560]],
-		"drums": [[1560, 300], [960, 436], [1180, 258], [720, 254], [1290, 474]],
+		"drums": [[1560, 300], [960, 436], [1180, 258], [675, 248], [1290, 474]],
 		"dish": [2150, 820, 16.0],
 		"wind": 1.4,
 	},
@@ -193,14 +227,21 @@ const LAYOUT := {
 			{"t": "stilt", "x": 1450, "d": 520, "w": 8, "h": 7},
 			{"t": "jeep", "x": 2200, "d": 300, "w": 4.5, "h": 2.0},
 			{"t": "ruin", "x": 1850, "d": 780, "w": 12, "h": 1.2},
+			{"t": "falls", "x": 720, "d": 600, "w": 30, "h": 19},
+			{"t": "statue", "x": 1020, "d": 625, "w": 6, "h": 9},
+			{"t": "statue", "x": 1600, "d": 640, "w": 6, "h": 9},
+			{"t": "gate", "x": 1275, "d": 560, "w": 12, "h": 9},
+			{"t": "ruin", "x": 1660, "d": 440, "w": 10, "h": 1.3},
+			{"t": "stilt", "x": 290, "d": 470, "w": 8, "h": 7},
 		],
 		"road": [[-80, 200], [800, 260], [1250, 420], [1300, 700]],
 		"posts": [[1450, 252, 0.0, 0.45], [600, 280, 7.0, 0.3], [1000, 382, 0.0, 0.5], [1850, 400, 7.0, 0.3],
 			[530, 602, 0.0, 0.5], [2050, 620, 9.0, 0.35], [1300, 722, 10.0, 0.0], [1220, 722, 20.0, 0.0],
 			[1300, 722, 30.0, 0.0], [1700, 300, 0.0, 0.0],
-			[1180, 242, 0.0, 0.0], [300, 332, 0.0, 0.45], [1450, 520, 7.0, 0.3], [2160, 302, 0.0, 0.0], [1850, 782, 0.0, 0.5]],
+			[1220, 238, 0.0, 0.0], [300, 332, 0.0, 0.45], [1450, 520, 7.0, 0.3], [2160, 302, 0.0, 0.0], [1850, 782, 0.0, 0.5],
+			[290, 470, 7.0, 0.3], [1660, 442, 0.0, 0.5], [1060, 618, 0.0, 0.0], [1560, 634, 0.0, 0.0]],
 		"paths": [[700, 1300, 270], [1100, 1800, 330], [600, 1100, 480], [1500, 2100, 560], [1100, 1500, 740]],
-		"drums": [[1500, 254], [1900, 404], [700, 604], [2240, 304], [340, 334]],
+		"drums": [[1500, 254], [1900, 404], [470, 590], [2240, 304], [340, 334]],
 		"dish": [2050, 620, 12.0],
 		"wind": 0.8,
 	},
@@ -220,15 +261,22 @@ const LAYOUT := {
 			{"t": "sandbags", "x": 700, "d": 240, "w": 6, "h": 1.1},
 			{"t": "block", "x": 2300, "d": 380, "w": 20, "h": 16},
 			{"t": "watertank", "x": 2330, "d": 380, "w": 4, "h": 6, "base": 16},
-			{"t": "block", "x": 1100, "d": 820, "w": 30, "h": 40},
+			{"t": "block", "x": 940, "d": 820, "w": 30, "h": 40},
+			{"t": "scaffold", "x": 1440, "d": 440, "w": 18, "h": 24},
+			{"t": "block", "x": 1920, "d": 980, "w": 38, "h": 52},
+			{"t": "block", "x": 2380, "d": 760, "w": 30, "h": 44},
+			{"t": "block", "x": 60, "d": 420, "w": 26, "h": 28},
+			{"t": "wall", "x": 980, "d": 250, "w": 8, "h": 1.2},
+			{"t": "billboard", "x": 1150, "d": 382, "w": 14, "h": 6, "base": 22},
 		],
 		"road": [[-80, 240], [2480, 240]],
 		"posts": [[440, 260, 22.0, 0.3], [530, 260, 22.0, 0.3], [1150, 380, 34.0, 0.3], [1230, 380, 34.0, 0.3],
 			[1800, 300, 18.0, 0.3], [760, 620, 48.0, 0.3], [1560, 700, 60.0, 0.3], [2150, 520, 30.0, 0.3],
 			[300, 900, 70.0, 0.3], [1000, 232, 0.0, 0.0],
-			[1460, 234, 0.0, 0.0], [700, 242, 0.0, 0.45], [2280, 378, 16.0, 0.3], [1100, 818, 40.0, 0.3]],
+			[1460, 234, 0.0, 0.0], [700, 242, 0.0, 0.45], [2280, 378, 16.0, 0.3], [940, 818, 40.0, 0.3],
+			[1400, 439, 12.0, 0.3], [1480, 439, 18.0, 0.3], [1920, 978, 52.0, 0.3], [90, 418, 28.0, 0.3], [980, 252, 0.0, 0.5]],
 		"paths": [[150, 1100, 232], [1300, 2250, 236], [1080, 1250, 380, 34.0], [690, 830, 620, 48.0], [1520, 1680, 700, 60.0]],
-		"drums": [[820, 234], [1950, 238], [1190, 380, 34.0], [1550, 238], [660, 244]],
+		"drums": [[820, 234], [1950, 238], [1190, 380, 34.0], [1550, 238], [635, 244]],
 		"dish": [1700, 702, 70.0],
 		"wind": 1.5,
 	},
@@ -280,6 +328,7 @@ var tod := "day"            # dawn, day, dusk, night
 var wx := "clear"           # clear, fog, snow, rain, dust, storm
 var goal := "officer"       # officer, all, timed, convoy
 var limit := 0.0            # timed goal: seconds allowed (0 = none)
+var land: RefCounted = null  # the ground (red_mist_land.gd)
 var alarm_k := 1.0
 var gust := 1.0
 var rng := RandomNumberGenerator.new()
@@ -341,7 +390,33 @@ static func ground_y(d: float) -> float:
 static func upm(d: float) -> float:
 	return F / maxf(d, 1.0)
 
-## The range of the ground seen at world height y (0 above the horizon).
+## The picture's y of the ground at (x, d), hills and all.
+func foot_y(x: float, d: float) -> float:
+	return HORIZON + (CAM_H - land.height(x, d)) * F / maxf(d, 1.0)
+
+## Metres above the valley floor that a building stands at (a ship floats at the quay).
+func stand_y(s: Dictionary) -> float:
+	return 0.0 if str(s.t) == "ship" else float(land.height(float(s.x), float(s.d)))
+
+## The picture's y of the foot of a target or prop at x. Up on a roof, a tower or a mast the height counts from
+## the foot of that building ("gy", looked up once), not from the ground straight below.
+func y_of(o: Dictionary, x: float) -> float:
+	var d := float(o.d)
+	var up := float(o.get("h", 0.0))
+	if up <= 0.0:
+		return foot_y(x, d)
+	if not o.has("gy"):
+		o["gy"] = land.height(x, d)
+		var best := 40.0
+		for s in LAYOUT[loc].structures:
+			var off := absf(float(s.x) - x) / upm(d) - float(s.get("w", 4.0)) * 0.5
+			var gap := absf(float(s.d) - d) + maxf(off, 0.0)
+			if float(s.get("base", 0.0)) <= 0.0 and gap < best:
+				best = gap
+				o["gy"] = stand_y(s)
+	return HORIZON + (CAM_H - float(o.gy) - up) * upm(d)
+
+## The range of LEVEL ground seen at world height y (0 above the horizon). With hills: land.seen_at(x, y).
 static func depth_at_y(y: float) -> float:
 	if y <= HORIZON + 1.0:
 		return 0.0
@@ -467,6 +542,7 @@ func reset(p_mode: String, p_level: int, p_contract: int = 0, p_seed: int = 0, p
 	alarm_k = float(c.alarm)
 	gust = float(c.gust)
 	var lay: Dictionary = LAYOUT[loc]
+	land = Land.of(loc, lay)
 	_build_road(lay.road)
 	wind_base = rng.randf_range(0.4, 1.0) * float(c.wind) * float(lay.get("wind", 1.0)) * (1.0 if rng.randf() < 0.5 else -1.0)
 	if wx == "storm":
@@ -479,16 +555,19 @@ func reset(p_mode: String, p_level: int, p_contract: int = 0, p_seed: int = 0, p
 	props.append({"id": _new_id(), "kind": "dish", "x": float(dish[0]), "d": float(dish[1]), "h": float(dish[2]), "alive": true})
 	_add_extras(lay)
 	if mode == "survival":
+		_add_search()
 		ammo = -1
 		return
 	# Owner 2026-11-29: more enemies (+1 Easy, +2 Normal, +3 Hard on top of the table) and one more patrol than the table says.
 	#   _place_targets(int(c.n) + [1, 2, 3][level], float(c.near), float(c.far), int(c.walk) + 1, int(c.civ), goal != "convoy")
 	# Owner 2026-11-30: denser again (+2 Easy, +3 Normal, +4 Hard) and two more patrols.
 	_place_targets(int(c.n) + [2, 3, 4][level], float(c.near), float(c.far), int(c.walk) + 2, int(c.civ), goal != "convoy")
+	_pick_marksman()
 	for i in int(c.trucks):
 		_add_truck(i)
 	var spare: int = [6, 4, 3][level] + (1 if int(c.trucks) > 0 else 0)
 	ammo = count_targets() + int(c.trucks) + spare
+	_add_search()
 
 ## The extras every valley gets (own random stream so the contract layouts stay
 ## as they were): a noise generator by a post, two more explosive drums next to
@@ -509,6 +588,37 @@ func _add_extras(lay: Dictionary) -> void:
 	var bx := r.randf_range(1500.0, 2200.0) if loc == "alpine" else r.randf_range(300.0, 2100.0)
 	props.append({"id": _new_id(), "kind": "bonus", "x": bx, "d": r.randf_range(1050.0, 1250.0), "h": 0.0, "alive": true})
 
+## At night a searchlight on a mast sweeps the valley (its own numbers, so the contract layouts stay as they were).
+const SEARCH_AT := {"alpine": [1010, 306], "desert": [1560, 428], "harbour": [1330, 330], "canyon": [1400, 336], "jungle": [1140, 306], "city": [1220, 252]}
+const SEARCH_ROUND := 17.0     # seconds for one round
+const SEARCH_POINTS := 120
+func _add_search() -> void:
+	if tod != "night":
+		return
+	var p: Array = SEARCH_AT[loc]
+	var d := float(p[1])
+	props.append({"id": _new_id(), "kind": "search", "x": float(p[0]), "d": d, "h": 5.5, "gy": land.height(float(p[0]), d), "alive": true, "phase": float(seed_used % 9)})
+
+## Where a searchlight points now: the ground at x, d, and how far it has turned on to your hide (0..1).
+func search_at(pr: Dictionary) -> Dictionary:
+	var p := fposmod(t + float(pr.get("phase", 0.0)), SEARCH_ROUND)
+	var a := p / SEARCH_ROUND * TAU
+	return {"x": 1200.0 + 820.0 * sin(a * 2.0), "d": float(pr.d) * 0.62 + 34.0 * sin(a * 3.0), "hide": smoothstep(10.6, 12.2, p) * (1.0 - smoothstep(15.0, 16.4, p))}
+
+## The searchlight stands on your hide: a shot now gives you away.
+func lit_up() -> bool:
+	for pr in props:
+		if pr.kind == "search" and pr.alive and float(search_at(pr).hide) > 0.8:
+			return true
+	return false
+
+## It was shot out: they fire into the dark.
+func search_out() -> bool:
+	for pr in props:
+		if pr.kind == "search":
+			return not pr.alive
+	return false
+
 ## A generator runs 12 s, rests 6 s; while one runs, shots raise far less alarm.
 func gen_on(pr: Dictionary) -> bool:
 	return pr.alive and fposmod(t + float(pr.get("phase", 0.0)), 18.0) < 12.0
@@ -523,9 +633,53 @@ func masked() -> bool:
 ## cover) gets his own trigger timer. Nearer guards hit more often. Health only
 ## comes back while nobody is shooting (before combat or once none is left).
 ## Owner 2026-11-29 (was: only above 60% alarm, one shared timer).
-const GUN_GAP := [[6.0, 10.0], [4.5, 8.0], [4.0, 7.0]]   # seconds between one guard's shots, per level
+const GUN_GAP := [[4.5, 7.5], [3.4, 6.0], [3.0, 5.2]]   # seconds between one guard's shots, per level
 const GUN_HIT := [0.16, 0.24, 0.28]                       # hit chance at 300 m
 const GUN_DMG := [6.0, 9.0, 12.0]
+# (pack v11: gaps 6-10, 4.5-8, 4-7 s; shorter since v12, because a guard now ducks about 40% of the time and only shoots standing)
+
+## The marksman (from the second place on; one per contract): a guard far out with a rifle like yours. In a fight he takes
+## SNIPE_S seconds to aim, the last GLINT_S with the sun in his lens, then nearly always hits, hard. A bullet close by spoils
+## his aim; so does taking him down.
+const SNIPE_S := [13.0, 10.5, 8.5]
+const GLINT_S := 3.2
+const SNIPE_DMG := [16.0, 22.0, 28.0]
+const SNIPE_BONUS := 100
+
+func _pick_marksman() -> void:
+	if contract < PER_PLACE:
+		return
+	var best := {}
+	for tg in targets:
+		if not tg.civ and not tg.primary and tg.state == "idle" and float(tg.d) >= 240.0 and (best.is_empty() or float(tg.d) > float(best.d)):
+			best = tg
+	if not best.is_empty():
+		best["marksman"] = true
+		best["aim_t"] = 0.0
+
+func _step_marksman(tg: Dictionary, dt: float) -> void:
+	if tg.state != "idle":
+		tg.aim_t = maxf(0.0, float(tg.aim_t) - dt * 0.5)
+		tg.glint = 0.0
+		return
+	var was := float(tg.aim_t)
+	tg.aim_t = was + dt
+	var from: float = SNIPE_S[level] - GLINT_S
+	tg.glint = clampf((float(tg.aim_t) - from) / GLINT_S, 0.0, 1.0)
+	if was < from and float(tg.aim_t) >= from:
+		tg.st = GLINT_S + 1.0            # he stays up for the shot
+		events.append({"e": "glint", "id": tg.id})
+	if float(tg.aim_t) < SNIPE_S[level]:
+		return
+	tg.aim_t = 0.0
+	tg.glint = 0.0
+	tg.flash = 0.12
+	var hit: bool = rng.randf() < 0.85
+	if hit:
+		health = maxf(0.0, health - SNIPE_DMG[level])
+	events.append({"e": "incoming", "hit": hit, "id": tg.id, "marksman": true})
+	if health <= 0.0 and not over:
+		_end(false, "hit")
 
 func _start_combat() -> void:
 	combat = true
@@ -536,11 +690,25 @@ func _start_combat() -> void:
 
 func _step_return_fire(dt: float) -> void:
 	var shooters := 0
+	var light := 1.25 if lit_up() else (0.7 if search_out() else 1.0)    # on your hide, or shot out
 	if combat:
 		for tg in targets:
-			if not _live(tg) or tg.civ or tg.state == "flee" or tg.state == "cover":
+			if not _live(tg) or tg.civ or tg.state == "flee":
+				continue
+			if tg.state in ["cover", "dash"]:
+				if tg.get("marksman", false):
+					_step_marksman(tg, dt)
+				if tg.has("flash"):
+					tg.flash = 0.0
+				shooters += 1       # he is only down for a moment: no breather for you
 				continue
 			shooters += 1
+			if tg.get("marksman", false):
+				tg.flash = maxf(0.0, float(tg.get("flash", 0.0)) - dt)
+				_step_marksman(tg, dt)
+				if over:
+					return
+				continue
 			tg.gun_t = float(tg.get("gun_t", 2.0)) - dt
 			if tg.has("flash"):
 				tg.flash = maxf(0.0, float(tg.flash) - dt)
@@ -549,7 +717,7 @@ func _step_return_fire(dt: float) -> void:
 			var gap: Array = GUN_GAP[level]
 			tg.gun_t = rng.randf_range(gap[0], gap[1])
 			tg.flash = 0.12
-			var hit: bool = rng.randf() < GUN_HIT[level] * clampf(1.6 - float(tg.d) / 500.0, 0.5, 1.3)
+			var hit: bool = rng.randf() < GUN_HIT[level] * clampf(1.6 - float(tg.d) / 500.0, 0.5, 1.3) * light
 			if hit:
 				health = maxf(0.0, health - GUN_DMG[level])
 			events.append({"e": "incoming", "hit": hit, "id": tg.id})
@@ -616,7 +784,7 @@ func _place_targets(n: int, dmin: float, dmax: float, patrols: int, civ: int, of
 		targets.append(_walker("civilian", p))
 	if targets.is_empty() or not officer:
 		return
-	# The primary: the farthest standing target in a contract (an officer, red armband).
+	# The primary: the farthest standing target in a contract (an officer, red beret).
 	var best := -1
 	for i in targets.size():
 		if targets[i].civ:
@@ -692,8 +860,8 @@ func _place_truck(tr: Dictionary) -> void:
 func truck_pos(tr: Dictionary, ahead: float = 0.0) -> Vector2:
 	if ahead > 0.0 and tr.state == "drive":
 		var r := road_at(float(tr.s) + float(tr.dir) * float(tr.speed) * ahead)
-		return Vector2(float(r[0]), ground_y(float(r[1])))
-	return Vector2(float(tr.x), ground_y(float(tr.d)))
+		return Vector2(float(r[0]), foot_y(float(r[0]), float(r[1])))
+	return Vector2(float(tr.x), foot_y(float(tr.x), float(tr.d)))
 
 func trucks_total() -> int:
 	var n := 0
@@ -800,12 +968,14 @@ func can_fire() -> bool:
 ## The world position of a target's feet now (or `ahead` seconds from now, if it keeps going).
 func target_pos(tg: Dictionary, ahead: float = 0.0) -> Vector2:
 	var x: float = tg.x
-	if ahead > 0.0 and tg.state in ["walk", "flee"]:
+	if ahead > 0.0 and tg.state in ["walk", "flee", "dash"]:
 		var v := float(tg.face) * float(tg.speed) * upm(tg.d)
 		x += v * ahead
 		if tg.state == "walk":
 			x = clampf(x, tg.x1, tg.x2)
-	return Vector2(x, ground_y(tg.d) - float(tg.h) * upm(tg.d))
+		elif tg.state == "dash":
+			x = minf(x, tg.to) if tg.face > 0 else maxf(x, tg.to)
+	return Vector2(x, y_of(tg, x))
 
 ## How much of a target shows above its cover: 1 standing, ~0.3 ducked.
 func exposed(tg: Dictionary) -> float:
@@ -838,7 +1008,7 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 	var calm := steady()
 	heart += 9.0 + (1.0 - calm) * 4.0
 	# A running generator masks the crack of the shot: far less alarm.
-	_raise_alarm([5.0, 9.0, 12.0][level] * shot_alarm_k * (0.25 if masked() else 1.0))
+	_raise_alarm([5.0, 9.0, 12.0][level] * shot_alarm_k * (0.25 if masked() else 1.0) * (2.0 if lit_up() else 1.0))
 	# The nearest thing on the bullet's line wins.
 	var best := {}
 	var best_d := INF
@@ -868,19 +1038,22 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 		var ip := aim + impact_mils(d, lased) * MIL
 		var hit := ""
 		if pr.kind == "drum":
-			var base := Vector2(pr.x, ground_y(d) - float(pr.h) * u)
+			var base := Vector2(pr.x, y_of(pr, pr.x))
 			if Rect2(base.x - 0.32 * u, base.y - 0.9 * u, 0.64 * u, 0.9 * u).has_point(ip):
 				hit = "drum"
 		elif pr.kind == "dish":
-			var base := Vector2(pr.x, ground_y(d) - float(pr.h) * u)
+			var base := Vector2(pr.x, y_of(pr, pr.x))
 			if ip.distance_to(base + Vector2(0.0, -0.6 * u)) <= 0.75 * u:
 				hit = "dish"
 		elif pr.kind == "gen":
-			var base := Vector2(pr.x, ground_y(d))
+			var base := Vector2(pr.x, foot_y(pr.x, d))
 			if Rect2(base.x - 0.7 * u, base.y - 1.1 * u, 1.4 * u, 1.1 * u).has_point(ip):
 				hit = "gen"
+		elif pr.kind == "search":
+			if ip.distance_to(Vector2(pr.x, y_of(pr, pr.x))) <= 0.6 * u:
+				hit = "search"
 		elif pr.kind == "bonus":
-			var base := Vector2(pr.x, ground_y(d) - float(pr.h) * u)
+			var base := Vector2(pr.x, y_of(pr, pr.x))
 			if ip.distance_to(base + Vector2(0.0, -0.45 * u)) <= 0.5 * u:
 				hit = "bonus"
 		elif pr.kind == "truck" and pr.state == "drive" and not pr.get("doomed", false):
@@ -897,11 +1070,11 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 	# a tank, a container stack... A thing standing on it is nearer, so it isn't blocked.
 	var wall := _cover_hit(aim, lased, best_d)
 	if not wall.is_empty():
-		var res2 := {"kind": "miss", "blocked": true, "id": 0, "head": false, "d": float(wall.d), "impact": wall.impact, "tof": tof(float(wall.d)), "points": 0}
+		var res2 := {"kind": "miss", "blocked": true, "id": 0, "what": wall.what, "head": false, "d": float(wall.d), "impact": wall.impact, "tof": tof(float(wall.d)), "points": 0}
 		_scare(float(wall.impact.x), float(wall.d), 6.0, 40.0)
 		return res2
 	if best.is_empty():
-		var gd := depth_at_y(aim.y)
+		var gd: float = land.seen_at(aim.x, aim.y)
 		var res := {"kind": "miss", "id": 0, "head": false, "d": gd, "impact": aim + impact_mils(gd, lased) * MIL if gd > 0.0 else aim, "tof": tof(gd if gd > 0.0 else 800.0), "points": 0}
 		if gd > 0.0:
 			_scare(res.impact.x, gd, 6.0, 40.0)
@@ -922,6 +1095,8 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 					pts += 30
 				if tg.primary:
 					pts *= 2
+				if tg.get("marksman", false):
+					pts += SNIPE_BONUS
 				best.points = pts
 		"drum":
 			hits += 1
@@ -932,6 +1107,9 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 		"gen":
 			hits += 1
 			best.points = 30
+		"search":
+			hits += 1
+			best.points = SEARCH_POINTS
 		"tank", "cab":
 			hits += 1
 			best.points = 200 + int(float(best.d) / 4.0) + (60 if best.kind == "cab" else 0)
@@ -944,7 +1122,7 @@ func fire(aim: Vector2, lased: float = 0.0) -> Dictionary:
 
 ## Kinds of structure a bullet can't pass through (masts, cranes and the trestle's
 ## open timbers let it by).
-const SOLID := ["cabin", "hut", "station", "block", "tank", "containers", "railcar", "ship", "temple", "truck", "jeep", "watertower", "sandbags", "ruin", "tent", "lighthouse", "stilt"]
+const SOLID := ["cabin", "hut", "station", "block", "tank", "chapel", "barn", "fort", "warehouse", "bunker", "wall", "wreck", "statue", "falls", "mine", "containers", "railcar", "ship", "temple", "truck", "jeep", "watertower", "sandbags", "ruin", "tent", "lighthouse", "stilt"]
 
 ## The nearest solid structure the shot meets before range `max_d`: {"d", "impact"} or {}.
 func _cover_hit(aim: Vector2, lased: float, max_d: float) -> Dictionary:
@@ -957,16 +1135,16 @@ func _cover_hit(aim: Vector2, lased: float, max_d: float) -> Dictionary:
 			continue
 		var u := upm(d)
 		var ip := aim + impact_mils(d, lased) * MIL
-		var foot_y := ground_y(d) - float(st.get("base", 0.0)) * u
+		var y0 := HORIZON + (CAM_H - stand_y(st) - float(st.get("base", 0.0))) * u
 		var w := float(st.get("w", 4.0)) * u
 		var h := float(st.get("h", 4.0)) * u
 		if st.t == "ship":
 			h = 8.0 * u  # the hull; the deck above is open
 		if st.t == "stilt":
-			foot_y -= h * 0.55  # the hut on its stilts, not the gap below
+			y0 -= h * 0.45  # the hut on its stilts, not the gap below
 			h *= 0.55
-		if Rect2(float(st.x) - w * 0.5, foot_y - h, w, h).has_point(ip):
-			best = {"d": d, "impact": ip}
+		if Rect2(float(st.x) - w * 0.5, y0 - h, w, h).has_point(ip):
+			best = {"d": d, "impact": ip, "what": str(st.t)}
 	return best
 
 func _raise_alarm(by: float) -> void:
@@ -990,6 +1168,9 @@ func _scare(x: float, d: float, metres: float, depth: float) -> void:
 		if absf(float(tg.d) - d) <= depth and absf(float(tg.x) - x) <= metres * upm(d) * 4.0:
 			tg.state = "cover"
 			tg.st = rng.randf_range(2.5, 4.5)
+			if tg.has("aim_t"):
+				tg.aim_t = 0.0          # a bullet that close spoils his aim
+				tg.glint = 0.0
 			events.append({"e": "cover", "id": tg.id})
 	_raise_alarm([6.0, 12.0, 16.0][level])
 
@@ -1077,6 +1258,12 @@ func _land_bullets(dt: float) -> void:
 				score += int(p.points)
 				events.append({"e": "gen", "id": o.id, "x": o.x, "d": o.d})
 				_raise_alarm(10.0)
+			"search":
+				if not o.alive:
+					continue
+				o.alive = false
+				score += int(p.points)
+				events.append({"e": "search", "id": o.id, "x": o.x, "d": o.d, "points": p.points})
 			"dish":
 				if not o.alive:
 					continue
@@ -1141,6 +1328,9 @@ func _step_targets(dt: float) -> void:
 			tg.panic -= dt
 			if tg.panic <= 0.0:
 				_run(tg)
+		if combat and not tg.civ and mode != "survival" and tg.state in ["idle", "walk", "cover", "dash"]:
+			_step_fight(tg, dt)
+			continue
 		match tg.state:
 			"down":
 				tg.down_t += dt
@@ -1183,12 +1373,109 @@ func _step_targets(dt: float) -> void:
 			if tg.primary and _live(tg) and tg.state != "flee":
 				_run(tg)
 
+## A firefight: whoever has a wall, a stack or a truck in front of him and near runs to its corner, leans out to shoot and
+## steps back behind it; the others drop to a knee between their shots, or right down behind their parapet.
+func _step_fight(tg: Dictionary, dt: float) -> void:
+	if not tg.has("nook"):
+		tg["nook"] = _nook(tg)
+		if tg.nook.is_empty():
+			if tg.state != "cover":
+				tg.state = "idle"
+				tg.st = rng.randf_range(2.0, 4.0)
+		elif tg.state != "cover":
+			_dash(tg, 0, "idle")
+	match str(tg.state):
+		"dash":
+			tg.walk += dt * float(tg.speed)
+			if not is_equal_approx(float(tg.x), float(tg.to)):       # along the front first
+				tg.x = move_toward(float(tg.x), float(tg.to), float(tg.speed) * upm(tg.d) * dt)
+			elif not is_equal_approx(float(tg.d), float(tg.to_d)):   # then round the corner, nearer or farther
+				var mx := (float(tg.x) - W * 0.5) / upm(tg.d)
+				tg.deep = 1 if float(tg.to_d) > float(tg.d) else -1
+				tg.d = move_toward(float(tg.d), float(tg.to_d), float(tg.speed) * dt)
+				tg.x = W * 0.5 + mx * upm(tg.d)
+				tg.to = tg.x
+			else:
+				tg.deep = 0
+				tg.state = tg.then
+				tg.st = _up_time() if tg.then == "idle" else rng.randf_range(1.4, 2.8)
+				tg.speed = 0.0
+		"cover":
+			tg.st -= dt
+			if tg.st <= 0.0:
+				if tg.nook.is_empty():
+					tg.state = "idle"
+					tg.st = _up_time()
+				else:
+					_dash(tg, 0, "idle")
+		_:
+			tg.st -= dt
+			if tg.st <= 0.0:
+				if tg.nook.is_empty():
+					tg.state = "cover"
+					tg.st = rng.randf_range(1.2, 2.4)
+				else:
+					_dash(tg, 1, "cover")
+
+func _up_time() -> float:
+	return rng.randf_range(3.2, 5.5) + [1.6, 0.6, 0.0][level]
+
+## To the corner's `which` place: 0 leaning out, 1 behind the wall.
+func _dash(tg: Dictionary, which: int, then: String) -> void:
+	tg.state = "dash"
+	tg.to = W * 0.5 + float(tg.nook[which]) * upm(tg.d)
+	tg.to_d = tg.nook[2]
+	tg.then = then
+	tg.speed = [2.8, 3.4, 3.9][level]
+	tg.face = 1 if float(tg.to) > float(tg.x) else -1
+
+## The nearest corner to fight from: [metres right of the middle leaning out, the same behind the wall, range], or [] when
+## nothing solid stands near.
+func _nook(tg: Dictionary) -> Array:
+	if float(tg.h) > 0.0:
+		return []
+	var d := float(tg.d)
+	var mx := (float(tg.x) - W * 0.5) / upm(d)
+	var best: Array = []
+	var near := 45.0
+	var row: int = int(tg.id) % 3
+	for s: Dictionary in LAYOUT[loc].structures:
+		if not str(s.t) in SOLID or str(s.t) in ["ship", "falls", "sandbags"] or float(s.get("base", 0.0)) > 0.0:
+			continue
+		if float(s.get("w", 4.0)) < 2.4 or float(s.get("h", 4.0)) < 1.9:
+			continue
+		var sd := float(s.d)
+		var to_d: float = d if d - sd > 0.8 and d - sd < 25.0 else sd + 1.2 + 0.7 * row
+		for side: float in [-1.0, 1.0]:
+			var edge: float = (float(s.x) - W * 0.5) / upm(sd) + side * float(s.get("w", 4.0)) * 0.5
+			# seen from the hide the corner hides less the farther behind it one stands
+			edge *= to_d / sd
+			var out: float = edge + side * (0.75 + 0.9 * row)
+			var way := absf(out - mx) + absf(to_d - d)
+			var x: float = W * 0.5 + out * upm(to_d)
+			if way >= near or x < 40.0 or x > W - 40.0 or absf(land.height(x, to_d) - land.height(float(tg.x), d)) > 4.0 or _taken(x, to_d, s):
+				continue
+			near = way
+			best = [out, edge - side * 0.95, to_d]
+	return best
+
+## Is there another building, or water, where he would stand?
+func _taken(x: float, d: float, but: Dictionary) -> bool:
+	for s: Dictionary in LAYOUT[loc].structures:
+		if s != but and absf(float(s.d) - d) < 9.0 and absf(float(s.x) - x) < (float(s.get("w", 4.0)) * 0.5 + 1.0) * upm(d):
+			return true
+	for w: Array in land.waters:
+		if Vector2((x - float(w[0])) / float(w[2]), (d - float(w[1])) / float(w[3])).length() < 1.05:
+			return true
+	return land.sea > -900.0 and land.height(x, d) < land.sea + 0.5
+
 func _run(tg: Dictionary) -> void:
 	if combat and mode != "survival":
 		tg.erase("panic")   # they stand and fight instead (owner 2026-11-29)
 		return
 	tg.state = "flee"
 	tg.h = 0.0
+	tg.erase("gy")
 	tg.cover = 0.0
 	tg.speed = 3.2 if level > 0 else 2.2
 	tg.face = -1 if tg.exit < tg.x else 1
@@ -1354,7 +1641,7 @@ func range_at(aim: Vector2) -> float:
 			if Rect2(foot.x - TRUCK_L * 0.5 * u, foot.y - 3.0 * u, TRUCK_L * u, 3.0 * u).has_point(aim):
 				best = d
 			continue
-		var c := Vector2(pr.x, ground_y(d) - float(pr.h) * u - 0.5 * u)
+		var c := Vector2(pr.x, y_of(pr, pr.x) - 0.5 * u)
 		if absf(aim.x - c.x) <= 1.0 * u and absf(aim.y - c.y) <= 1.0 * u:
 			best = d
 	for s in LAYOUT[loc].structures:
@@ -1366,12 +1653,12 @@ func range_at(aim: Vector2) -> float:
 		if s.t == "crane":
 			w *= 4.0  # the boom reaches out
 		var top := float(s.h) + float(s.get("base", 0.0))
-		var r := Rect2(float(s.x) - w * 0.5, ground_y(float(s.d)) - top * u, w, top * u)
+		var r := Rect2(float(s.x) - w * 0.5, HORIZON + (CAM_H - stand_y(s) - top) * u, w, top * u)
 		if r.has_point(aim):
 			best = float(s.d)
 	if best < INF:
 		return best
-	return depth_at_y(aim.y)
+	return land.seen_at(aim.x, aim.y)
 
 # ---------- save ----------
 
@@ -1392,6 +1679,7 @@ func from_dict(d: Dictionary) -> void:
 	limit = float(d.get("limit", limit))
 	alarm_k = float(d.get("alarm_k", alarm_k))
 	gust = float(d.get("gust", gust))
+	land = Land.of(loc, LAYOUT[loc])
 	_build_road(LAYOUT[loc].road)
 	targets = []
 	for tg in d.get("targets", []):

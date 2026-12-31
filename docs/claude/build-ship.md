@@ -33,13 +33,21 @@
 - `python tools/hub.py cache` = status (shared folder, this checkout linked or not, lock). `hub.py cache link [paths]` links checkouts that already have their own folder (kept as `imported.old`, never deleted). `hub.py --fresh <cmd>` (or `HUB_FRESH_CACHE=1`) uses a private cache, for a branch whose import settings differ.
 - Two branches with different versions of the same asset overwrite each other's cached copy (keyed by path): each re-imports that one file, seconds, not an hour.
 
+## Tidy (owner 2026-12-30: D: had filled up with 88 checkouts and 21 PC test builds)
+- `python tools/hub.py tidy` lists what can go and why the rest stays; `--apply` removes it; `--days N` = how long a checkout must be unused (default 2). Rules and code: `tools/tidy.py`; tests: `python tools/test_tidy.py`.
+- An old checkout goes when no open session uses it (read from the Claude app's own session records; no records = nothing goes), every commit is on GitHub and nothing really changed. Its branch stays.
+- Windows line endings: git calls hundreds of `.import` and `_i18n.gd` files "changed" although the content is the same. The app then keeps an archived session's checkout for good. `tidy` compares the content, and settles this in its own checkout so the app can remove it.
+- It stays with: a real change, a new file outside `games/<id>/review/`, an unknown ignored file, a store bundle (`builds/**/*-v*.aab`; move or delete it once uploaded). Backups of older packs in `builds/` move to `D:\code\worktrees\_rollback`.
+- Never delete a checkout by hand with a tool that follows links: `.godot/imported` is a link to the cache all checkouts share, and `builds` can be one too.
+- Not covered: loose folders in `D:\code\worktrees\` (`_look_*`, `_shots`...). Whoever makes one deletes it.
+
 ## Shipping a change
 1. Headless logic test: throwaway `SceneTree` script, `godot --headless --script path/test.gd`; randomness → hundreds/thousands of trials asserting invariants.
 2. Boot test: `python tools/hub.py test <id>` (none = hub, account screen, every game); fails on `SCRIPT ERROR`/`Parse Error`.
 3. Version: game changed → `python tools/hub.py bump-pack <id>`; anything APK-side (`scripts/common/`, `scripts/hub/`, `scripts/account/`, `project.godot`) → `python tools/hub.py bump-app [patch|minor|major]` (bumps `VERSION` + `BUILD_NUMBER`, syncs preset).
 4. Build: `python tools/hub.py export <id>...|--all`; `python tools/hub.py apk` (release-signed; fails if arm64-v8a, armeabi-v7a or x86_64 missing; copies to `builds/voodoo-vX.Y.Z.apk`).
    **Never build the APK, AAB, PC pack or game packs in a web worktree**: `web_shrink.py` caps pictures at 1024-1600 px, and 0.43.1-0.43.3 shipped that way (PC Beached drew a half-size island). `export` / `apk` / `aab` / `pc` / `release` now refuse any size-capped or changed texture `.import` (`require_full_pictures`).
-5. **Ask owner**, then `python tools/hub.py publish-packs <id>...` (media packs too).
+5. **Ask owner**, then `python tools/hub.py publish-packs <id>...` (media packs too). Don't download the live pack right before uploading: GitHub then served that old copy to the same client for 2-3 minutes after the upload (Red Mist v12, 2026-12-29). Before pushing the manifest, compare the sha256 of the public link with the local pack.
 6. Commit + push source incl. `manifest.json` **last** (not `builds/`, gitignored); pushing it announces versions, so only after packs are uploaded.
 7. **Ask owner**, then (if the app was bumped) `python tools/hub.py release --notes "..."`.
 8. `python tools/hub.py verify` compares live manifest + pack URLs with local builds.

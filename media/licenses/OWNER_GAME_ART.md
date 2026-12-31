@@ -149,3 +149,11 @@ not apply). Generic pool hall and tables, no brand on them.
   cut from. Shipped whole as the Landing picture `games/mini_golf_3d/landing_bg.jpg` (JPEG q84,
   not cropped), on the owner's request of 2026-12-23 ("put my artwork back as the landing screen").
 - Owner's AI art (Gemini or ChatGPT).
+
+## Throttle, Wave King, Rust Pilot (2026-12-30)
+- `throttle_landing_src.png`, `wave_kings_landing_src.png`, `techwars_landing_src.png` (1672x941 each): dirt bikes on a
+  mountain trail, two race boats before a grandstand, two robots fighting in a ruined city; each with its name painted in.
+  The owner's pictures `D:/dev/minigame art/` `Throttle.png`, `waveking.png`, `rust pilot.png`. Shipped whole as the Landing
+  pictures `games/<id>/landing_bg.jpg` (JPEG q88, not cropped) and scaled whole as hub tile (320x180) and preview (960x540)
+  in `media/hub/game_art/<id>/` (proof `HUB_GAME_ART.md`).
+- Owner's AI art (Gemini or ChatGPT).

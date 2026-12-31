@@ -17,6 +17,7 @@ extends SceneTree
 ## difficulty (0 Easy, 1 Normal, 2 Hard; default 1).
 
 const E = preload("res://scripts/games/city_defense/city_defense_reloaded_engine.gd")
+const View = preload("res://scripts/games/city_defense/city_defense_view.gd")
 var SEEDS := 12
 var TAPS_PER_S := 3.0
 var AIM_ERR := 22.0
@@ -163,6 +164,7 @@ func _init() -> void:
 			if "difficulty" in e:
 				e.difficulty = DIFF
 			e.reset(m, FIELD, 100 + sd)
+			e.place_roofs(View.lay_out(m, FIELD, e.ground)[2])   # the roofs of the town on the screen
 			var rng := RandomNumberGenerator.new()
 			rng.seed = 900 + sd
 			var t := 0.0

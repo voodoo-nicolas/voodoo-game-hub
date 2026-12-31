@@ -79,6 +79,7 @@ var result_t := 0.0
 var floats: Array = []       # [text, world pos, age, colour]
 var banner := ""
 var banner_t := 0.0
+var mark_at := Vector2.ZERO     # where the enemy marker was drawn this frame
 var skin := "classic"
 var online = null            # OnlineMatch; null on apps without it
 var my_seat := 0             # online: 0 = host, 1 = guest
@@ -152,6 +153,10 @@ func _notification(what: int) -> void:
 		if is_node_ready() and started and home and not _is_online():
 			_on_pause()
 
+## 3D dots to suit the chip and the window (TcWorld.fine).
+func _fit_3d() -> void:
+	view3d.scaling_3d_scale = TcWorld.fine(Vector2(view3d.size))
+
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = HomeKit.neon_theme()
@@ -164,9 +169,11 @@ func _build_ui() -> void:
 	view3d.own_world_3d = true
 	# MSAA loses the Vulkan device on older Adreno drivers (Adreno 618 / Galaxy A52: every 3D game died
 	# ~2 s into play; off = no crash, checked on the phone 2026-12-13), so those phones go without it.
-	var msaa_gpu := RenderingServer.get_video_adapter_name()
-	view3d.msaa_3d = Viewport.MSAA_DISABLED if ("Adreno" in msaa_gpu and msaa_gpu.to_int() < 700) else Viewport.MSAA_2X
+	view3d.msaa_3d = Viewport.MSAA_DISABLED if TcWorld.old_adreno() or TcWorld.is_weak() else Viewport.MSAA_2X
+	if TcWorld.is_weak():
+		view3d.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	vc.add_child(view3d)
+	vc.resized.connect(_fit_3d)
 	world = TcWorld.new()
 	view3d.add_child(world)
 	world.setup(engine, false)
@@ -705,7 +712,7 @@ func _landed(r: Dictionary) -> void:
 	for c in r.get("cluster", []):
 		hurt[int(c[0])] = int(hurt.get(int(c[0]), 0)) + int(c[1])
 	for bp in r.get("bomblets", []):
-		world.burst(bp, false)
+		world.burst(bp, false, 0.5)
 	for k in hurt:
 		floats.append(["✳ -%d" % int(hurt[k]), engine.base(int(k)) + Vector3(0, 3.4, 0), 0.0, Color("ffd23a")])
 
@@ -801,7 +808,13 @@ func _version_text() -> String:
 	var g = cat.get_game(HELP.ID)
 	return cat.version_text(g) if g is Dictionary and not g.is_empty() else ""
 
+## A tank's colour on the bars and the marker: its trim, or its paint where the trim is too dark to see (Gold Plate).
+func _tank_tone(i: int) -> Color:
+	var pt := TcWorld.paint(int(engine.tanks[i].get("paint", i)))
+	return pt.trim if (pt.trim as Color).get_luminance() > 0.12 else pt.body
+
 func _draw_hud() -> void:
+	mark_at = Vector2(-999, -999)
 	var sz := hud.size
 	var font := ThemeDB.fallback_font
 	# Armour bars.
@@ -811,7 +824,7 @@ func _draw_hud() -> void:
 		var x := 100.0 if i == 0 else sz.x - 16.0 - w
 		var r := Rect2(x, 30, w, 18)
 		hud.draw_rect(r.grow(3), Color(0, 0, 0, 0.5))
-		hud.draw_rect(Rect2(r.position, Vector2(r.size.x * hp, r.size.y)), TcWorld.paint(int(engine.tanks[i].get("paint", i))).trim)
+		hud.draw_rect(Rect2(r.position, Vector2(r.size.x * hp, r.size.y)), _tank_tone(i))
 		var fl_up := "  🎆" if int(engine.tanks[i].get("flare_up", 0)) == 1 else ""
 		hud.draw_string(font, Vector2(x, 72), _who(i) + "  %d" % int(engine.tanks[i].hp) + fl_up, HORIZONTAL_ALIGNMENT_LEFT, w, 18, Color.WHITE)
 	_draw_wind(Vector2(sz.x / 2.0, 120), font)
@@ -825,8 +838,9 @@ func _draw_hud() -> void:
 		var mp = world.screen_of(engine.base(foe) + Vector3(0, 4.2, 0))
 		if mp != null:
 			var m: Vector2 = mp
+			mark_at = m
 			var bob := sin(Time.get_ticks_msec() / 250.0) * 4.0
-			var tc: Color = TcWorld.paint(int(engine.tanks[foe].get("paint", foe))).trim
+			var tc: Color = _tank_tone(foe)
 			hud.draw_colored_polygon(PackedVector2Array([m + Vector2(-14, -18 + bob), m + Vector2(14, -18 + bob), m + Vector2(0, 2 + bob)]), tc)
 			hud.draw_polyline(PackedVector2Array([m + Vector2(-14, -18 + bob), m + Vector2(14, -18 + bob), m + Vector2(0, 2 + bob), m + Vector2(-14, -18 + bob)]), Color(0, 0, 0, 0.8), 2.0)
 			hud.draw_string(font, m + Vector2(-80, -26 + bob), "%d m" % int(roundf(engine.base(foe).distance_to(engine.base(1 - foe)))), HORIZONTAL_ALIGNMENT_CENTER, 160, 18, Color.WHITE)
@@ -922,7 +936,10 @@ func _draw_yaw_ruler(sz: Vector2, font: Font) -> void:
 		var lx := lerpf(x0, x1, (float(lt.yaw) / 10.0 - lo) / (hi - lo))
 		hud.draw_line(Vector2(lx, y - 2), Vector2(lx, y + 26), Color(1, 1, 1, 0.6), 3.0)
 	var yaw: float = engine.yaw_of(engine.turn)
-	_ruler_tag(Vector2(lerpf(x0, x1, (yaw - lo) / (hi - lo)), y + 44), ("%+d°" % int(roundf(yaw))) if absf(yaw) >= 0.5 else "0°", font, true)
+	var tag := Vector2(lerpf(x0, x1, (yaw - lo) / (hi - lo)), y + 44)
+	if absf(mark_at.x - tag.x) < 74.0 and mark_at.y - tag.y > -16.0 and mark_at.y - tag.y < 66.0:
+		tag.x = mark_at.x + (74.0 if tag.x >= mark_at.x else -74.0)      # beside the enemy's distance, not on it
+	_ruler_tag(tag, ("%+d°" % int(roundf(yaw))) if absf(yaw) >= 0.5 else "0°", font, true)
 
 func _ruler_tag(p: Vector2, txt: String, font: Font, centred: bool) -> void:
 	# plain white number, no yellow box (owner 2026-12-10); a dark outline keeps it readable on the sky

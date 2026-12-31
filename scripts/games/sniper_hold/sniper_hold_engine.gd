@@ -1,660 +1,861 @@
 extends RefCounted
 
-## The Hunt (id sniper_hold) -- pure logic, no Nodes (headless-testable: tools/test_sniper_hold.gd).
+## The Hunt: the rules of one hunt. Pure logic, no nodes: a walk through a region (sniper_hold_land.gd) with its animals
+## (sniper_hold_data.gd, bodies in sniper_hold_rig.gd), what they see, smell and hear of you, the rifle, the bullet and
+## what it meets inside the body, and the points. step() returns the events the game turns into sound, words and film.
 ##
-## The world is one fixed valley, W x H world units (16:9). Depth is in metres: an animal at
-## distance d stands on the ground line ground_y(d) and is drawn PX_M / d world units per metre.
-## That makes 1 mil (1 m at 1000 m) exactly PX_M / 1000 world units at every distance, so the
-## scope's mil-dots are real: a hold of 2 dots is 2 m at 1000 m, 1 m at 500 m.
-##
-## Sway: the aim wanders on a slow Lissajous curve whose size follows the breath cycle
-## (inhale -> exhale -> a short natural pause where it is calm). Holding the breath calms it
-## to a tenth for a few seconds; then the lungs give out, the sway grows and you must breathe.
-## Every heartbeat gives a small kick. The game draws the view at aim = camera + sway().
-##
-## Ballistics (Normal, Hard): the rifle is zeroed at ZERO_M. A bullet flies at MUZZLE m/s, so
-## far shots land low (drop) and drift with the wind; the animal keeps moving while the bullet
-## flies (lead it). Easy: no drop, no wind. Shots resolve when the bullet arrives.
+## yaw 0 looks along -z; a yaw of +90 degrees looks along -x. An animal's own yaw turns its +x (the nose) instead.
 
-const W := 1600.0
-const H := 900.0
-const HORIZON := 470.0
-const K_GROUND := 31200.0       # ground_y(d) = HORIZON + K_GROUND / d
-const PX_M := 6000.0            # world units per metre at 1 m (scale(d) = PX_M / d)
-const MIL := PX_M / 1000.0      # 1 mil in world units, at any distance
-const MUZZLE := 850.0           # m/s
-const GRAVITY := 9.81
-const ZERO_M := 200.0
-const D_MIN := 70.0
-const D_MAX := 660.0
-const BOLT_TIME := 1.1          # seconds to work the bolt after a shot
-const WIND_K := 0.35            # drift (m) = wind (m/s) * flight time^2 * WIND_K (a game simplification)
+const Data = preload("res://scripts/games/sniper_hold/sniper_hold_data.gd")
+const Land = preload("res://scripts/games/sniper_hold/sniper_hold_land.gd")
+const Rig = preload("res://scripts/games/sniper_hold/sniper_hold_rig.gd")
 
-const DIFFS := ["Easy", "Normal", "Hard"]
-const SWAY_AMP := [3.6, 5.2, 7.0]        # world units (MIL = 6)
-const HOLD_MAX := [5.0, 4.0, 3.0]        # seconds of held breath
-const DIFF_MULT := [1.0, 1.5, 2.0]       # Open Season score multiplier
-const ENVS := ["dawn", "noon", "autumn", "dusk", "winter"]
-
-## Animal kinds: size in metres, speeds (m/s), points. "legal": false = protected everywhere.
-const KINDS := {
-	"buck": {"len": 1.6, "h": 1.0, "walk": 1.1, "run": 11.0, "pts": 150, "legal": true},
-	"doe": {"len": 1.45, "h": 0.92, "walk": 1.0, "run": 10.5, "pts": 100, "legal": true},
-	"fawn": {"len": 0.95, "h": 0.62, "walk": 1.0, "run": 9.0, "pts": -200, "legal": false},
-	"boar": {"len": 1.4, "h": 0.85, "walk": 0.9, "run": 8.0, "pts": 140, "legal": true},
-	"fox": {"len": 0.75, "h": 0.4, "walk": 1.3, "run": 9.5, "pts": 90, "legal": true},
-	"hare": {"len": 0.55, "h": 0.32, "walk": 0.0, "run": 8.5, "pts": 70, "legal": true},
-}
-const KIND_NAMES := {"buck": "Stag", "doe": "Doe", "fawn": "Fawn", "boar": "Boar", "fox": "Fox", "hare": "Hare"}
-
-## Contracts (Campaign): env, targets {kind: n}, forbidden kinds, rounds, seconds, d range, max wind m/s,
-## difficulty used for sway/ballistics.
-const CONTRACTS := [
-	{"env": "dawn", "take": {"hare": 1}, "forbid": [], "rounds": 5, "time": 120, "d": [80, 180], "wind": 0, "diff": 0},
-	{"env": "noon", "take": {"fox": 1}, "forbid": [], "rounds": 5, "time": 120, "d": [90, 220], "wind": 1, "diff": 0},
-	{"env": "autumn", "take": {"doe": 1}, "forbid": ["fawn"], "rounds": 5, "time": 120, "d": [100, 240], "wind": 1, "diff": 0},
-	{"env": "dusk", "take": {"boar": 1}, "forbid": [], "rounds": 5, "time": 120, "d": [100, 250], "wind": 2, "diff": 1},
-	{"env": "winter", "take": {"hare": 2}, "forbid": [], "rounds": 6, "time": 140, "d": [100, 260], "wind": 2, "diff": 1},
-	{"env": "dawn", "take": {"buck": 1}, "forbid": ["doe", "fawn"], "rounds": 5, "time": 150, "d": [140, 300], "wind": 2, "diff": 1},
-	{"env": "noon", "take": {"fox": 2}, "forbid": ["hare"], "rounds": 6, "time": 150, "d": [120, 320], "wind": 3, "diff": 1},
-	{"env": "autumn", "take": {"boar": 2}, "forbid": ["fawn"], "rounds": 6, "time": 150, "d": [150, 340], "wind": 3, "diff": 1},
-	{"env": "dusk", "take": {"doe": 2}, "forbid": ["buck", "fawn"], "rounds": 6, "time": 150, "d": [160, 360], "wind": 3, "diff": 1},
-	{"env": "winter", "take": {"buck": 1, "boar": 1}, "forbid": ["fawn"], "rounds": 6, "time": 160, "d": [180, 380], "wind": 4, "diff": 1},
-	{"env": "dawn", "take": {"hare": 3}, "forbid": ["fox"], "rounds": 7, "time": 160, "d": [150, 380], "wind": 4, "diff": 1},
-	{"env": "noon", "take": {"buck": 2}, "forbid": ["doe", "fawn"], "rounds": 6, "time": 170, "d": [200, 420], "wind": 4, "diff": 1},
-	{"env": "autumn", "take": {"fox": 1, "hare": 1, "boar": 1}, "forbid": ["fawn"], "rounds": 7, "time": 180, "d": [180, 420], "wind": 5, "diff": 2},
-	{"env": "dusk", "take": {"boar": 2}, "forbid": ["doe", "fawn"], "rounds": 5, "time": 170, "d": [220, 460], "wind": 5, "diff": 2},
-	{"env": "winter", "take": {"doe": 2}, "forbid": ["buck", "fawn"], "rounds": 5, "time": 170, "d": [240, 480], "wind": 5, "diff": 2},
-	{"env": "dawn", "take": {"fox": 2}, "forbid": ["hare"], "rounds": 5, "time": 170, "d": [250, 500], "wind": 6, "diff": 2},
-	{"env": "noon", "take": {"buck": 1}, "forbid": ["doe", "fawn"], "rounds": 3, "time": 150, "d": [350, 540], "wind": 6, "diff": 2},
-	{"env": "autumn", "take": {"hare": 2}, "forbid": ["fox"], "rounds": 4, "time": 170, "d": [280, 520], "wind": 6, "diff": 2},
-	{"env": "dusk", "take": {"buck": 1, "doe": 1}, "forbid": ["fawn"], "rounds": 4, "time": 170, "d": [300, 560], "wind": 7, "diff": 2},
-	{"env": "winter", "take": {"boar": 3}, "forbid": ["fawn"], "rounds": 5, "time": 190, "d": [300, 580], "wind": 7, "diff": 2},
-	{"env": "dawn", "take": {"fox": 1, "boar": 1}, "forbid": ["doe", "fawn"], "rounds": 3, "time": 170, "d": [380, 600], "wind": 7, "diff": 2},
-	{"env": "noon", "take": {"hare": 1}, "forbid": ["fox"], "rounds": 2, "time": 150, "d": [450, 620], "wind": 8, "diff": 2},
-	{"env": "autumn", "take": {"buck": 2}, "forbid": ["doe", "fawn"], "rounds": 3, "time": 200, "d": [420, 640], "wind": 8, "diff": 2},
-	{"env": "dusk", "take": {"buck": 1, "boar": 1, "fox": 1}, "forbid": ["doe", "fawn", "hare"], "rounds": 4, "time": 220, "d": [420, 650], "wind": 9, "diff": 2},
-]
+const G := 9.81
+const TALL := 1.62               # eye height standing / crouching
+const LOW := 0.95
+const WALK := 3.0
+const RUN := 6.2
+const CREEP := 1.35
+const LUNGS := 5.0               # seconds you can hold your breath
+const ZERO := {"r22": 60.0, "r243": 120.0, "r308": 120.0, "r300": 150.0, "r338": 200.0, "r416": 100.0}
+const SPOT_T := 0.7              # seconds in the scope until you know what it is
+const CHARGE_AT := 2.4           # metres at which a charge ends the hunt
+const KEEP := 0.7                # what you keep of the hunt's points then
+const NEAR := 210.0              # bodies further away than this are only moved now and then
 
 var rng := RandomNumberGenerator.new()
-var mode := "season"            # "season" (Open Season), "contract", "practice"
-var diff := 1
-var level := 0                  # contract index
-var env := "dawn"
-var d_range := [D_MIN, 420.0]
-var wind_max := 4.0
 var seed_used := 1
+var region := 0
+var land: Land
+var gear := {}                   # id -> steps bought
+var rifles: Array = []           # ids you own
+var rifle := {}                  # the one in your hands (Data.RIFLES)
+var known := {}                  # species taken before this hunt (for the new-species bonus)
 
-var t := 0.0
-var time_left := 180.0
-var rounds := 10
-var score := 0
-var shots := 0
-var hits := 0
-var clean := 0                  # vital-zone takes
-var misses := 0
-var longest := 0.0
-var taken := {}                 # kind -> n
-var strikes := 0                # protected / forbidden animals hit (contract: 1 = failed)
-var over := false
-var won := false
-var end_reason := ""            # "done", "time", "ammo", "forbidden"
+var pos := Vector3.ZERO
+var yaw := 0.0
+var pitch := 0.0
+var crouch := false
+var move := Vector2.ZERO         # x right, y forward, length 0..1
+var run := false
+var vel := Vector3.ZERO
+var eye_h := TALL
+var walked := 0.0                # metres, for steps and the bobbing of the hands
+var noise := 0.0                 # 0 still .. 1.7 running
+var scoped := false
+var zoom := 4.0
+var holding := false
+var lungs := 1.0
+var gasp := 0.0
+var pulse := 72.0
+var strain := 0.0                # out of breath from running, 0..1
+var bolt := 0.0
+var mag := 5
+var kick := 0.0
+var _beat := 0.0
 
-var wind := 0.0                 # m/s, + = blowing to the right
-var _wind_target := 0.0
+var wind := Vector2.ZERO         # m/s, where it blows TO (x, z)
+var _wind_to := Vector2.ZERO
 var _wind_t := 0.0
 
-var holding := false
-var lungs := 1.0                # 1 = full breath available to hold
-var gasp := 0.0                 # > 0: out of breath, can't hold
-var held := 0.0                 # seconds of the current hold
-var heart_rate := 70.0
-var _heart_phase := 0.0
-var bolt := 0.0                 # > 0: working the bolt
+var animals: Array = []
+var tracks: Array = []           # {p, yaw, herd, id, age}: prints on the ground
+var bullets: Array = []
+var time_left := 0.0
+var t := 0.0
+var rounds := 0
+var tags := 0
+var points := 0
+var shots := 0
+var hits := 0
+var bag: Array = []              # {id, organ, d, pts, calm, far, fresh}
+var fined := 0
+var over := false
+var why := ""                    # "tags", "rounds", "time", "protected", "charged", "home"
+var call_t := 0.0
+var helped := 0.0                # seconds the Eagle Eye still shows the nearest game
+var focus = null                 # the animal in the middle of the scope
+var _uid := 1
+var _slot := 0
+var _track_t := 0.0
 
-var animals: Array = []         # dicts, see _spawn()
-var cover: Array = []           # [x, d, half width m, height m]: bushes, rocks, logs, trunks (set by the game)
-var bullets: Array = []         # {"aim": [x, y], "t": arrival time, "d": metres}
-var _next_id := 1
-var _spawn_t := 0.0
-
-# ---------------------------------------------------------------- setup
-
-func reset(p_mode: String, p_diff: int, p_level: int, p_seed: int) -> void:
+func begin(p_region: int, p_seed: int, p_rifles: Array, p_rifle: String, p_gear: Dictionary, p_known: Dictionary) -> void:
+	region = p_region
 	seed_used = p_seed
 	rng.seed = p_seed
-	mode = p_mode
-	level = clampi(p_level, 0, CONTRACTS.size() - 1)
-	t = 0.0
-	score = 0
-	shots = 0
-	hits = 0
-	clean = 0
-	misses = 0
-	longest = 0.0
-	taken = {}
-	strikes = 0
-	over = false
-	won = false
-	end_reason = ""
-	holding = false
-	lungs = 1.0
-	gasp = 0.0
-	held = 0.0
-	heart_rate = 70.0
-	_heart_phase = 0.0
-	bolt = 0.0
-	animals = []
-	bullets = []
-	_next_id = 1
-	_spawn_t = 3.0
-	_wind_t = 0.0
-	if mode == "contract":
-		var c: Dictionary = CONTRACTS[level]
-		diff = int(c.diff)
-		env = str(c.env)
-		rounds = int(c.rounds)
-		time_left = float(c.time)
-		d_range = [float(c.d[0]), float(c.d[1])]
-		wind_max = float(c.wind)
-	else:
-		diff = clampi(p_diff, 0, 2)
-		env = ENVS[rng.randi() % ENVS.size()]
-		rounds = 10 if mode == "season" else 999
-		time_left = 180.0 if mode == "season" else 0.0
-		d_range = [D_MIN, [300.0, 460.0, 620.0][diff]]
-		wind_max = [0.0, 4.0, 8.0][diff]
-	if diff == 0:
-		wind_max = 0.0
-	wind = rng.randf_range(-wind_max, wind_max)
-	_wind_target = wind
-	# A few animals already in the meadow, more walk in later.
-	for i in 4:
-		_spawn(true)
-	_ensure_targets()
+	rifles = p_rifles.duplicate()
+	gear = p_gear.duplicate()
+	known = p_known.duplicate()
+	take_rifle(p_rifle)
+	land = Land.new()
+	land.make(Data.REGIONS[region].land, p_seed % 5)          # five different grounds a region
+	pos = land.start
+	yaw = land.start_yaw
+	time_left = Data.DAY
+	rounds = Data.ROUNDS
+	tags = Data.TAGS
+	var a := rng.randf() * TAU
+	wind = Vector2.from_angle(a) * rng.randf_range(1.0, 3.6)
+	_wind_to = wind
+	_populate()
 
-## Contract helpers.
-func targets() -> Dictionary:
-	if mode == "contract":
-		return CONTRACTS[level].take
-	return {}
+func take_rifle(id: String) -> void:
+	rifle = Data.find(Data.RIFLES, id)
+	mag = mini(int(rifle.mag), maxi(rounds, 1))
+	zoom = minf(maxf(zoom, 3.0), rifle.zoom)
+	bolt = 0.8
 
-func forbidden() -> Array:
-	if mode == "contract":
-		return CONTRACTS[level].forbid
-	return ["fawn"]
+func step_of(g: String) -> float:
+	return float(gear.get(g, 0)) * float(Data.find(Data.GEAR, g).add)
 
-func remaining(kind: String) -> int:
-	return maxi(0, int(targets().get(kind, 0)) - int(taken.get(kind, 0)))
+func eye() -> Vector3:
+	return pos + Vector3(0, eye_h, 0)
 
-func is_target(kind: String) -> bool:
-	if mode == "contract":
-		return remaining(kind) > 0
-	return bool(KINDS[kind].legal)
+static func facing(p_yaw: float, p_pitch: float) -> Vector3:
+	return Vector3(-sin(p_yaw) * cos(p_pitch), sin(p_pitch), -cos(p_yaw) * cos(p_pitch))
 
-# ---------------------------------------------------------------- geometry
+# ------------------------------------------------ the animals
 
-static func ground_y(d: float) -> float:
-	return HORIZON + K_GROUND / d
+func _populate() -> void:
+	var r: Dictionary = Data.REGIONS[region]
+	var most: int = Data.RIFLES.filter(func(x): return x.id in rifles).reduce(func(a, x): return maxi(a, int(x.power)), 1)
+	for id in r.animals:
+		var a := Data.animal(id)
+		var groups := 1
+		if int(a.find) == 3:
+			groups = 3 if int(a.size) <= most else 2
+		elif int(a.find) == 2:
+			groups = 2 if int(a.size) <= most else 1
+		elif rng.randf() > 0.72:                       # the rare ones are not there every day
+			groups = 0
+		for g in groups:
+			_herd(id, int(a.find))
+	var safe: Array = r.safe.duplicate()
+	var first: String = safe[rng.randi() % safe.size()]
+	_herd(first, 1)
+	if rng.randf() < 0.35:
+		safe.erase(first)
+		_herd(safe[rng.randi() % safe.size()], 1)
 
-## Distance (m) of the ground seen at world height y; INF above the far edge of the meadow.
-static func dist_at_y(y: float) -> float:
-	if y <= HORIZON + K_GROUND / D_MAX * 0.6:
-		return INF
-	return K_GROUND / (y - HORIZON)
+func _herd(id: String, rare: int) -> void:
+	var a := Data.animal(id)
+	var best := Vector3.ZERO
+	var top := -INF
+	for k in 90:
+		var x := rng.randf_range(-Land.PLAY + 14.0, Land.PLAY - 14.0)
+		var z := rng.randf_range(-Land.PLAY + 14.0, Land.PLAY - 14.0)
+		var d := Vector2(x - pos.x, z - pos.z).length()
+		if d < (75.0 if rare > 1 else 170.0):
+			continue
+		var s := land.suits(a.home, x, z) + rng.randf() * 0.35
+		for o in animals:
+			if o.leader and Vector2(o.pos.x - x, o.pos.z - z).length() < 46.0:
+				s -= 0.7
+		if s > top:
+			top = s
+			best = land.ground(x, z)
+	var n := rng.randi_range(a.herd[0], a.herd[1])
+	var herd := _uid
+	for i in n:
+		var p := best
+		if i > 0:
+			var gap: float = 2.0 + 2.2 * float(Rig.all()[id].h)
+			p += Vector3(rng.randf_range(-gap, gap) * 1.6, 0, rng.randf_range(-gap, gap) * 1.6)
+			p = land.slide(p, land.ground(p.x, p.z), 0.6, Land.PLAY - 4.0)
+		animals.append(_animal(id, p, herd, i == 0))
+	_trail(id, best, herd)
 
-static func scale_at(d: float) -> float:
-	return PX_M / d
+func _animal(id: String, p: Vector3, herd: int, leader: bool) -> Dictionary:
+	var rig := Rig.new()
+	rig.setup(id, rng.randf())
+	var a := {"uid": _uid, "id": id, "herd": herd, "leader": leader, "pos": p, "yaw": rng.randf() * TAU, "state": "graze", "t": rng.randf_range(1.0, 9.0),
+		"sus": 0.0, "speed": 0.0, "go": p, "rig": rig, "spotted": false, "look": 0.0, "slow": 0.0, "pitch": 0.0, "voice": rng.randf_range(6.0, 40.0), "hit": {}, "wait": 0.0}
+	_uid += 1
+	return a
 
-## Seconds the bullet takes to reach d metres.
-static func flight(d: float) -> float:
-	return d / MUZZLE
+## Where the herd came from: prints that lead to it, freshest near the herd.
+func _trail(id: String, to: Vector3, herd: int) -> void:
+	var h: float = Rig.all()[id].h
+	var stride := clampf(h * 1.5, 0.7, 2.6)
+	var a := rng.randf() * TAU
+	if rng.randf() < 0.6:                              # more often than not the trail passes on your side
+		a = atan2(pos.z - to.z, pos.x - to.x) + rng.randf_range(-0.7, 0.7)
+	var p := to
+	var len_ := rng.randf_range(90.0, 150.0)
+	var s := 0.0
+	var side := 1.0
+	while s < len_:
+		a += rng.randf_range(-0.12, 0.12)
+		var q := p + Vector3(cos(a), 0, sin(a)) * stride
+		if absf(q.x) > Land.PLAY or absf(q.z) > Land.PLAY or land.water_edge(q.x, q.z) < 0.5:
+			a += 0.5
+			s += stride
+			continue
+		var back := Vector2(p.x - q.x, p.z - q.z).normalized()
+		var off := Vector3(-back.y, 0, back.x) * side * 0.10 * h
+		side = -side
+		var g := land.ground(q.x + off.x, q.z + off.z)
+		tracks.append({"p": g, "yaw": atan2(-back.y, back.x), "herd": herd, "id": id, "age": s / len_})
+		p = q
+		s += stride
 
-## How far below the crosshair (metres) the bullet is at d, rifle zeroed at ZERO_M.
-func drop_m(d: float) -> float:
-	if diff == 0:
-		return 0.0
-	var tf := flight(d)
-	var tz := flight(ZERO_M)
-	return 0.5 * GRAVITY * tf * tf - 0.5 * GRAVITY * tz * tz * d / ZERO_M
+func alive(a: Dictionary) -> bool:
+	return a.state != "dead" and a.state != "gone"
 
-## Sideways drift (metres) at d: + = to the right.
-func drift_m(d: float) -> float:
-	if diff == 0:
-		return 0.0
-	var tf := flight(d)
-	return wind * tf * tf * WIND_K
+## An animal's body in the world now (or `ahead` seconds from now, if it keeps its way).
+func placed(a: Dictionary, ahead: float = 0.0) -> Transform3D:
+	var p: Vector3 = a.pos
+	if ahead > 0.0 and a.speed > 0.2:
+		p += Vector3(cos(a.yaw), 0, -sin(a.yaw)) * a.speed * ahead
+		p.y = land.height(p.x, p.z)
+	return a.rig.place(p, a.yaw, a.pitch)
 
-## Holdover in mils: x + = aim right (into a wind from the right), y + = aim higher.
-func hold_mils(d: float) -> Vector2:
-	return Vector2(-drift_m(d), drop_m(d)) / d * 1000.0
+func middle(a: Dictionary) -> Vector3:
+	return placed(a) * a.rig.organ_at("lung_r")
 
-# ---------------------------------------------------------------- breath & sway
+func _turn(a: Dictionary, want: float, rate: float, dt: float) -> void:
+	a.yaw = wrapf(a.yaw + clampf(wrapf(want - a.yaw, -PI, PI), -rate * dt, rate * dt), -PI, PI)
 
-## 0..1 through a 4.6 s breath: inhale 0-0.4, exhale 0.4-0.8, natural pause 0.8-1.
-func breath_phase() -> float:
-	return fposmod(t / 4.6, 1.0)
-
-## How much the aim moves right now (1 = normal).
-func sway_level() -> float:
-	if gasp > 0.0:
-		return 1.9
-	if holding:
-		var k := held / float(HOLD_MAX[diff])
-		return lerpf(0.1, 0.25, k * k)
-	if breath_phase() >= 0.8:
-		return 0.38
-	return 1.0
-
-## The aim's offset from the camera centre, in world units.
-func sway() -> Vector2:
-	var a := float(SWAY_AMP[diff]) * sway_level()
-	var s := Vector2(
-		sin(t * 1.13) + 0.55 * sin(t * 2.31 + 1.0) + 0.25 * sin(t * 4.7 + 2.0),
-		0.75 * sin(t * 1.71 + 0.5) + 0.4 * sin(t * 3.07) + 0.2 * sin(t * 5.3 + 1.3)) * a * 0.55
-	# Breathing lifts the rifle as the chest rises and lowers it as it falls.
-	if not holding and gasp <= 0.0:
-		var p := breath_phase()
-		var lift := 0.0
-		if p < 0.4:
-			lift = -sin(p / 0.4 * PI * 0.5)
-		elif p < 0.8:
-			lift = -cos((p - 0.4) / 0.4 * PI * 0.5)
-		s.y += lift * a * 0.9
-	# Heartbeat: a short upward kick.
-	var hb := fposmod(_heart_phase, 1.0)
-	if hb < 0.12:
-		s.y -= sin(hb / 0.12 * PI) * a * (0.12 if holding else 0.2)
-	return s
-
-func set_hold(on: bool) -> void:
-	if on and (gasp > 0.0 or lungs < 0.15 or over):
-		on = false
-	if on and not holding:
-		held = 0.0
-	holding = on
-
-func can_fire() -> bool:
-	return not over and bolt <= 0.0 and rounds > 0
-
-# ---------------------------------------------------------------- loop
-
-## Advances the world; returns events: {"type": "hit"|"miss"|"over", ...}.
-func step(dt: float) -> Array:
-	var ev: Array = []
-	if dt <= 0.0:
-		return ev
-	t += dt
-	_heart_phase += dt * heart_rate / 60.0
-	if bolt > 0.0:
-		bolt = maxf(0.0, bolt - dt)
-	# Breath.
-	if holding:
-		held += dt
-		lungs = maxf(0.0, lungs - dt / float(HOLD_MAX[diff]))
-		heart_rate = minf(110.0, heart_rate + dt * 6.0)
-		if lungs <= 0.0:
-			holding = false
-			gasp = 1.6
-	else:
-		if gasp > 0.0:
-			gasp = maxf(0.0, gasp - dt)
-		lungs = minf(1.0, lungs + dt / 3.0)
-		heart_rate = maxf(70.0, heart_rate - dt * 4.0)
-	# The wind changes now and then.
-	_wind_t -= dt
-	if _wind_t <= 0.0:
-		_wind_t = rng.randf_range(6.0, 14.0)
-		_wind_target = clampf(wind + rng.randf_range(-wind_max, wind_max) * 0.6, -wind_max, wind_max)
-	wind = move_toward(wind, _wind_target, dt * 0.4)
-	# Bullets arrive.
-	for b in bullets.duplicate():
-		if t >= float(b.t):
-			bullets.erase(b)
-			ev.append(_resolve(b))
-	_step_animals(dt)
-	# Spawning keeps the meadow alive.
-	_spawn_t -= dt
-	if _spawn_t <= 0.0:
-		_spawn_t = rng.randf_range(4.0, 8.0)
-		if _alive_count() < 6:
-			_spawn(false)
-	_ensure_targets()
-	# Clock and rounds.
-	if not over and mode != "practice":
-		if time_left > 0.0:
-			time_left = maxf(0.0, time_left - dt)
-		if time_left <= 0.0 and bullets.is_empty():
-			_finish("time", ev)
-		elif rounds <= 0 and bullets.is_empty():
-			_finish("ammo", ev)
-	return ev
-
-func _alive_count() -> int:
-	var n := 0
-	for a in animals:
-		if a.state != "down":
-			n += 1
-	return n
-
-## Contracts: every still-needed kind has at least one live animal in the meadow.
-func _ensure_targets() -> void:
-	if mode != "contract" or over:
+func _step_animal(a: Dictionary, dt: float, ev: Array) -> void:
+	var d: Dictionary = Data.animal(a.id)
+	var rig: Rig = a.rig
+	var to_me := Vector2(pos.x - a.pos.x, pos.z - a.pos.z)
+	var dist := to_me.length()
+	a.t -= dt
+	if a.state == "dead":
+		if rig.fall < 1.0:
+			rig.fall = minf(rig.fall + dt / (0.55 + 0.35 * rig.h), 1.0)
+			rig.pose()
 		return
-	for k in targets():
-		if remaining(k) <= 0:
-			continue
-		var have := false
-		for a in animals:
-			if a.kind == k and a.state != "down" and a.state != "flee":
-				have = true
-		if not have:
-			_spawn(false, k)
+	if a.state == "gone":
+		return
+	if a.has("falls"):                          # hit for good: it goes down after its last steps, whatever it was doing
+		a.falls -= dt
+		if a.falls <= 0.0:
+			_drop(a, ev)
+			return
+	_senses(a, d, dist, to_me, dt, ev)
+	var want := 0.0
+	rig.want_graze = 0.0
+	rig.want_alert = 0.0
+	rig.want_look = 0.0
+	match a.state:
+		"graze":
+			rig.want_graze = 1.0 if a.wait <= 0.0 else 0.0
+			a.wait -= dt
+			if a.wait <= -7.0 - fmod(a.uid * 1.7, 5.0):          # now and then the head comes up
+				a.wait = 1.6 + fmod(a.uid * 0.7, 1.5)
+			if a.t <= 0.0:
+				a.state = "walk"
+				a.go = _next_place(a, d)
+				a.t = 24.0
+		"walk":
+			want = d.walk
+			if _reached(a, 1.4) or a.t <= 0.0:
+				a.state = "graze"
+				a.t = rng.randf_range(6.0, 20.0)
+		"called":
+			want = d.walk * 1.25
+			if _reached(a, 3.0) or a.t <= 0.0:
+				a.state = "alert"
+				a.t = 3.5
+				a.sus = maxf(a.sus, 0.35)
+		"alert":
+			rig.want_alert = 1.0
+			var ang := atan2(-to_me.y, to_me.x)
+			rig.want_look = clampf(wrapf(a.yaw - ang, -PI, PI), -1.2, 1.2)
+			if absf(wrapf(ang - a.yaw, -PI, PI)) > 1.3:
+				_turn(a, ang, 0.8, dt)
+			if a.sus < 0.30 and a.t <= 0.0:
+				a.state = "graze"
+				a.t = rng.randf_range(4.0, 12.0)
+		"flee", "hurt":
+			want = d.run
+			if a.state == "hurt" and a.has("falls"):
+				want *= clampf(0.55 + a.falls * 0.12, 0.45, 0.95)
+			if _reached(a, 6.0) or a.t <= 0.0:
+				if a.t > 0.0 and dist < 120.0:
+					a.go = _away(a, 70.0)
+				elif a.state == "flee" or not a.has("falls"):
+					a.state = "alert"
+					a.t = 6.0
+					a.sus = 0.6
+		"charge":
+			want = d.run * 0.92
+			a.go = pos
+			if dist < CHARGE_AT + rig.long * 0.4:
+				ev.append({"e": "charged", "a": a})
+				_finish("charged", ev)
+				return
+			if a.t <= 0.0:
+				a.state = "flee"
+				a.go = _away(a, 90.0)
+				a.t = 14.0
+	if want > 0.0:
+		_walk(a, d, want, dt)
+	else:
+		a.speed = move_toward(a.speed, 0.0, dt * 9.0)
+	rig.speed = a.speed
+	# its voice
+	a.voice -= dt
+	if a.voice <= 0.0:
+		a.voice = rng.randf_range(35.0, 80.0)
+		if a.leader and a.state in ["graze", "walk"] and dist < 230.0:
+			ev.append({"e": "voice", "a": a, "d": dist})
 
-func _pick_kind() -> String:
-	var pool: Array = ["buck", "doe", "doe", "boar", "fox", "hare", "hare"]
-	if mode == "contract":
-		for k in targets():
-			if remaining(k) > 0:
-				pool.append(k)
-				pool.append(k)
-		for k in forbidden():
-			if k != "fawn":
-				pool.append(k)
-	return pool[rng.randi() % pool.size()]
+func _reached(a: Dictionary, r: float) -> bool:
+	return Vector2(a.go.x - a.pos.x, a.go.z - a.pos.z).length() < r
 
-## A new animal. `inside` = already in the meadow (start of a hunt), else it walks in from a side.
-func _spawn(inside: bool, kind: String = "") -> void:
-	if kind == "":
-		kind = _pick_kind()
-	var d := rng.randf_range(float(d_range[0]), float(d_range[1]))
-	var dir := 1 if rng.randf() < 0.5 else -1
-	var s := scale_at(d)
-	var x := rng.randf_range(W * 0.12, W * 0.88) if inside else (-40.0 - s * 1.2 if dir > 0 else W + 40.0 + s * 1.2)
-	var a := {
-		"id": _next_id, "kind": kind, "x": x, "d": d, "dir": dir,
-		"state": "graze" if inside else "walk", "st": rng.randf_range(2.0, 6.0) if inside else rng.randf_range(7.0, 12.0),
-		"phase": rng.randf() * TAU, "speed": 0.0, "fall": 0.0, "zone": "",
-	}
-	_next_id += 1
-	animals.append(a)
-	# A doe sometimes has her fawn with her (protected: never shoot it).
-	if kind == "doe" and rng.randf() < 0.45:
-		var f := a.duplicate()
-		f.id = _next_id
-		_next_id += 1
-		f.kind = "fawn"
-		f.x = x - dir * s * 1.9
-		f.d = d + 2.0
-		f.phase = rng.randf() * TAU
-		animals.append(f)
+func _walk(a: Dictionary, d: Dictionary, want: float, dt: float) -> void:
+	var to := Vector2(a.go.x - a.pos.x, a.go.z - a.pos.z)
+	var dir := to.normalized() if to.length() > 0.1 else Vector2(cos(a.yaw), -sin(a.yaw))
+	# around trunks, away from water
+	for tr in land.near(a.pos.x + dir.x * 3.0, a.pos.z + dir.y * 3.0, 1.6 + a.rig.h * 0.4):
+		var q := Vector2(a.pos.x - tr.p.x, a.pos.z - tr.p.z)
+		var side := signf(dir.cross(-q))
+		dir = (dir + Vector2(dir.y, -dir.x) * (side if side != 0.0 else 1.0) * 0.9).normalized()
+	if land.height(a.pos.x + dir.x * 5.0, a.pos.z + dir.y * 5.0) < 0.0:
+		dir = dir.rotated(1.1 if a.uid % 2 == 0 else -1.1)
+	_turn(a, atan2(-dir.y, dir.x), 2.2 if a.speed < 4.0 else 3.4, dt)
+	a.speed = move_toward(a.speed, want, dt * (2.0 if want < 3.0 else 11.0))
+	var f := Vector3(cos(a.yaw), 0, -sin(a.yaw))
+	var from: Vector3 = a.pos
+	var next := land.slide(from, from + f * a.speed * dt, 0.35, Land.HALF - 12.0)
+	if from.distance_to(next) < a.speed * dt * 0.25:       # stuck: try somewhere else
+		a.slow += dt
+		if a.slow > 0.8:
+			a.slow = 0.0
+			a.go = _away(a, 40.0) if want > 4.0 else _next_place(a, d)
+	else:
+		a.slow = 0.0
+	a.pos = next
+	var up := land.height(next.x + f.x * 1.2, next.z + f.z * 1.2) - land.height(next.x - f.x * 1.2, next.z - f.z * 1.2)
+	a.pitch = lerpf(a.pitch, clampf(atan2(up, 2.4), -0.5, 0.5), 1.0 - exp(-dt * 6.0))
 
-func _step_animals(dt: float) -> void:
-	for a in animals.duplicate():
-		var k: Dictionary = KINDS[a.kind]
-		var s := scale_at(a.d)
-		a.phase += dt
-		match a.state:
-			"down":
-				a.fall = minf(1.0, a.fall + dt * 2.5)
-				a.st -= dt
-				if a.st <= 0.0:
-					animals.erase(a)
-				continue
-			"walk":
-				if a.kind == "hare":
-					# Hares hop in short bursts.
-					a.speed = 3.2 if fposmod(a.phase, 1.6) < 0.35 else move_toward(a.speed, 0.0, dt * 12.0)
-				else:
-					a.speed = move_toward(a.speed, float(k.walk), dt * 2.0)
-				a.st -= dt
-				if a.st <= 0.0:
-					a.state = "graze"
-					a.st = rng.randf_range(2.5, 7.0)
-			"graze":
-				a.speed = move_toward(a.speed, 0.0, dt * 3.0)
-				a.st -= dt
-				if a.st <= 0.0:
-					a.state = "walk"
-					a.st = rng.randf_range(3.0, 9.0)
-					if rng.randf() < 0.3:
-						a.dir = -a.dir
-			"alert":
-				a.speed = move_toward(a.speed, 0.0, dt * 4.0)
-				a.st -= dt
-				if a.st <= 0.0:
-					a.state = "graze"
-					a.st = rng.randf_range(1.5, 4.0)
-			"flee":
-				a.speed = move_toward(a.speed, float(k.run), dt * 9.0)
-		a.x += a.dir * a.speed * s * dt
-		# Wandering animals turn back at the meadow's edges; fleeing ones leave.
-		if a.state == "flee":
-			var margin := 60.0 + s * 2.0
-			if a.x < -margin or a.x > W + margin:
-				animals.erase(a)
-		elif a.state == "walk" and ((a.x < W * 0.05 and a.dir < 0) or (a.x > W * 0.95 and a.dir > 0)):
-			a.dir = -a.dir
+func _leader(a: Dictionary) -> Dictionary:
+	for o in animals:
+		if o.herd == a.herd and o.leader and alive(o):
+			return o
+	return a
 
-## Fires at `aim` (world units). Returns false if the rifle can't fire now.
-func fire(aim: Vector2) -> bool:
-	if not can_fire():
-		return false
-	shots += 1
-	if mode != "practice":
-		rounds -= 1
-	bolt = BOLT_TIME
-	# Flight time: to the nearest animal near the line of fire, else to the ground under the aim.
-	var d := dist_at_y(aim.y)
-	var hit_d := d if d < INF else 900.0
-	for a in animals:
-		if a.state == "down":
-			continue
-		var s := scale_at(a.d)
-		if absf(aim.x - a.x) < s * 2.0 and absf(aim.y - (ground_y(a.d) - s)) < s * 2.0:
-			hit_d = minf(hit_d, float(a.d))
-	bullets.append({"aim": [aim.x, aim.y], "t": t + flight(minf(hit_d, 900.0)), "d": hit_d})
-	# The crack makes every animal look up.
-	for a in animals:
-		if a.state in ["walk", "graze"]:
-			a.state = "alert"
-			a.st = rng.randf_range(1.5, 3.0)
-	return true
-
-## Where the bullet actually is when it reaches distance d (world units).
-func impact_point(aim: Vector2, d: float) -> Vector2:
-	return aim + Vector2(drift_m(d), drop_m(d)) * scale_at(d)
-
-## Body parts in metres (x towards the head, y up from the ground), shared with the drawing.
-func parts(a: Dictionary) -> Dictionary:
-	var k: Dictionary = KINDS[a.kind]
-	var L: float = k.len
-	var h: float = k.h
-	var head := Vector2(L * 0.62, h * 1.32)
-	var hr := h * 0.17
-	if a.kind == "boar":
-		head = Vector2(L * 0.6, h * 0.72)
-		hr = h * 0.24
-	elif a.kind in ["fox", "hare"]:
-		head = Vector2(L * 0.58, h * 1.05)
-		hr = h * 0.26
-	if a.state == "graze":
-		if a.kind in ["buck", "doe", "fawn"]:
-			head = Vector2(L * 0.68, h * 0.25)
-		elif a.kind == "hare":
-			head.y -= h * 0.25
-	var body := Vector2(0.0, h * 0.78)
-	var body_r := Vector2(L * 0.5, h * 0.3)
-	if a.kind in ["buck", "doe", "fawn"]:
-		body = Vector2(0.0, h * 0.8)
-		body_r = Vector2(L * 0.46, h * 0.25)
-	return {
-		"body": body, "body_r": body_r,
-		"head": head, "head_r": hr,
-		"vital": Vector2(L * 0.22, h * 0.76), "vital_r": h * 0.19,
-	}
-
-## Which part of the animal (if any) a world point is in: "vital", "head", "body" or "".
-func zone_at(a: Dictionary, p: Vector2) -> String:
-	var s := scale_at(a.d)
-	var l := Vector2((p.x - a.x) / s * a.dir, (ground_y(a.d) - p.y) / s)
-	var pt := parts(a)
-	if l.distance_to(pt.vital) <= float(pt.vital_r):
-		return "vital"
-	if l.distance_to(pt.head) <= float(pt.head_r):
-		return "head"
-	var q: Vector2 = (l - (pt.body as Vector2)) / (pt.body_r as Vector2)
-	if q.length() <= 1.0:
-		return "body"
-	return ""
-
-func _resolve(b: Dictionary) -> Dictionary:
-	var aim := Vector2(b.aim[0], b.aim[1])
-	# Nearest animal first: it shields anything behind it.
-	var order := animals.filter(func(a): return a.state != "down")
-	order.sort_custom(func(a, c): return a.d < c.d)
-	var stop := _cover_hit(aim, 900.0)
-	for a in order:
-		var p := impact_point(aim, a.d)
-		var z := zone_at(a, p)
-		if z != "":
-			if stop.size() > 0 and float(stop[1]) < float(a.d):
-				break
-			return _take(a, z, p)
-	# A miss: where did it land?
-	var gd: float = float(b.d) if float(b.d) < 900.0 else 650.0
-	var blocked := false
-	if stop.size() > 0 and float(stop[1]) < gd + 1.0:
-		gd = float(stop[1])
-		blocked = true
-	var p2 := impact_point(aim, gd)
-	misses += 1
-	# Animals close to the impact bolt.
-	for a in animals:
-		if a.state == "down":
-			continue
-		if absf(p2.x - a.x) < scale_at(a.d) * 6.0 and absf(a.d - gd) < 120.0:
-			a.state = "flee"
-			a.dir = 1 if a.x >= p2.x else -1
-	return {"type": "miss", "pos": [p2.x, p2.y], "d": gd, "blocked": blocked}
-
-## The nearest cover the bullet runs into before `max_d`: [x, d] or [].
-func _cover_hit(aim: Vector2, max_d: float) -> Array:
-	var best: Array = []
-	for cv in cover:
-		var d: float = cv[1]
-		if d >= max_d or (best.size() > 0 and d >= float(best[1])):
-			continue
-		var p := impact_point(aim, d)
-		var s := scale_at(d)
-		var gy := ground_y(d)
-		if absf(p.x - float(cv[0])) <= float(cv[2]) * s and p.y <= gy and p.y >= gy - float(cv[3]) * s:
-			best = [cv[0], d]
+func _next_place(a: Dictionary, d: Dictionary) -> Vector3:
+	var l := _leader(a)
+	if l != a:
+		return land.ground(l.pos.x + rng.randf_range(-9, 9), l.pos.z + rng.randf_range(-9, 9))
+	var best: Vector3 = a.pos
+	var top := -INF
+	for k in 8:
+		var an := rng.randf() * TAU
+		var r := rng.randf_range(12.0, 34.0)
+		var x := clampf(a.pos.x + cos(an) * r, -Land.PLAY + 6.0, Land.PLAY - 6.0)
+		var z := clampf(a.pos.z + sin(an) * r, -Land.PLAY + 6.0, Land.PLAY - 6.0)
+		var s := land.suits(d.home, x, z) + rng.randf() * 0.4
+		if s > top:
+			top = s
+			best = land.ground(x, z)
 	return best
 
-func _take(a: Dictionary, zone: String, p: Vector2) -> Dictionary:
-	a.state = "down"
-	a.zone = zone
-	a.fall = 0.0
-	a.st = 14.0
-	var kind: String = a.kind
-	var d: float = a.d
-	var ok := is_target(kind) and not (kind in forbidden())
-	var pts := 0
-	var label := ""
-	if not ok:
-		strikes += 1
-		pts = -200 if mode != "practice" else 0
-		label = "Protected!" if not bool(KINDS[kind].legal) else "Wrong animal!"
-	else:
-		hits += 1
-		if zone == "vital":
-			clean += 1
-		longest = maxf(longest, d)
-		taken[kind] = int(taken.get(kind, 0)) + 1
-		var zm: float = {"vital": 2.0, "head": 1.5, "body": 1.0}[zone]
-		pts = int(round((float(KINDS[kind].pts) * zm + d * 0.5) * (DIFF_MULT[diff] if mode == "season" else 1.0)))
-		if mode == "practice":
-			pts = 0
-		label = {"vital": "Clean shot", "head": "Head shot", "body": "Body shot"}[zone]
-	score = maxi(0, score + pts)
-	# Everything else runs.
-	for o in animals:
-		if o != a and o.state != "down":
-			o.state = "flee"
-			o.dir = 1 if o.x >= a.x else -1
-	return {"type": "hit", "kind": kind, "zone": zone, "d": d, "pts": pts, "ok": ok, "label": label, "pos": [p.x, p.y], "id": a.id}
+func _away(a: Dictionary, r: float) -> Vector3:
+	var from := Vector2(a.pos.x - pos.x, a.pos.z - pos.z)
+	var an := from.angle() + rng.randf_range(-0.7, 0.7)
+	for k in 6:
+		var x: float = a.pos.x + cos(an) * r
+		var z: float = a.pos.z + sin(an) * r
+		if absf(x) < Land.PLAY - 2.0 and absf(z) < Land.PLAY - 2.0 and land.water_edge(x, z) > 2.0:
+			return land.ground(x, z)
+		an += 0.9 * (1.0 if a.uid % 2 == 0 else -1.0)
+	return land.ground(clampf(a.pos.x, -200, 200), clampf(a.pos.z, -200, 200))
 
-func contract_done() -> bool:
-	if mode != "contract":
+## What it notices of you. "sus" goes from 0 (calm) over 0.45 (head up) to 1 (it runs, or it comes for you).
+func _senses(a: Dictionary, d: Dictionary, dist: float, to_me: Vector2, dt: float, ev: Array) -> void:
+	a.look -= dt
+	if a.look <= 0.0:
+		a.look = 0.35 + fmod(a.uid * 0.13, 0.2)
+		var gain := 0.0
+		var sees := sight_of(a, d)
+		if dist < sees:
+			var head: Vector3 = placed(a) * (a.rig.glob[5].origin)
+			if land.clear(head, eye()) >= 0.999:
+				gain += 0.20 + 0.85 * pow(1.0 - dist / sees, 1.4)
+		var nose := smell_of(a, d, to_me)
+		if dist < nose:
+			gain += 0.10 + 0.55 * (1.0 - dist / nose)
+		var ears := hear_of(d)
+		if dist < ears:
+			gain += 0.15 + 0.9 * (1.0 - dist / ears)
+		a.gain = gain
+	var g: float = a.get("gain", 0.0)
+	a.sus = clampf(a.sus + (g if g > 0.0 else -0.07) * dt, 0.0, 1.0)
+	if a.state in ["graze", "walk", "called"] and a.sus > 0.45:
+		a.state = "alert"
+		a.t = 4.0
+		ev.append({"e": "alert", "a": a, "d": dist})
+	elif a.state == "alert" and a.sus >= 1.0:
+		startle(a, dist, ev)
+
+func sight_of(a: Dictionary, d: Dictionary) -> float:
+	var s: float = d.sight * (1.0 - step_of("camo"))
+	s *= 0.52 if crouch else 1.0
+	s *= 0.72 if vel.length() < 0.2 else (1.25 if run and vel.length() > 4.0 else 1.0)
+	if land.cover(eye(), a.pos) > 0.0:
+		s *= 0.6
+	if a.state == "graze" and a.wait <= 0.0:
+		s *= 0.62
+	return s
+
+func smell_of(_a: Dictionary, d: Dictionary, to_me: Vector2) -> float:
+	# the wind has to carry you to it: from me to the animal, along the wind
+	var along := (-to_me.normalized()).dot(wind.normalized())
+	return d.nose * (1.0 - step_of("scent")) * smoothstep(0.55, 0.95, along) * clampf(wind.length() / 2.0, 0.3, 1.0)
+
+func hear_of(d: Dictionary) -> float:
+	return d.ear * noise * (1.0 - step_of("boots"))
+
+func startle(a: Dictionary, dist: float, ev: Array) -> void:
+	var d := Data.animal(a.id)
+	if float(d.danger) > 0.2 and dist < 42.0 and rng.randf() < float(d.danger) * 0.8 and a.state != "hurt":
+		a.state = "charge"
+		a.t = 16.0
+		ev.append({"e": "charge", "a": a, "d": dist})
+		return
+	for o in animals:
+		if o.herd == a.herd and o.state in ["graze", "walk", "called", "alert"] and Vector2(o.pos.x - a.pos.x, o.pos.z - a.pos.z).length() < 70.0:
+			o.state = "flee"
+			o.sus = 1.0
+			o.t = rng.randf_range(12.0, 20.0)
+			o.go = _away(o, rng.randf_range(80.0, 130.0))
+	ev.append({"e": "flee", "a": a, "d": dist})
+
+func _drop(a: Dictionary, ev: Array) -> void:
+	a.state = "dead"
+	a.speed = 0.0
+	a.rig.speed = 0.0
+	a.rig.side = 1.0 if a.uid % 2 == 0 else -1.0
+	ev.append({"e": "down", "a": a})
+
+# ------------------------------------------------ you
+
+func breath() -> float:
+	return sin(t * (1.5 + strain * 2.2))
+
+## The drift of the sights, radians (x right, y up).
+func sway() -> Vector2:
+	var k := 0.0042 * float(rifle.sway) * (1.0 - step_of("rest"))
+	k *= 0.55 if crouch else 1.0
+	k *= 1.0 + strain * 1.6 + clampf(vel.length() / 3.0, 0.0, 1.5)
+	if holding and gasp <= 0.0:
+		k *= 0.12
+	elif gasp > 0.0:
+		k *= 1.9
+	var o := Vector2(sin(t * 0.83) + 0.45 * sin(t * 1.9 + 1.0), 0.75 * sin(t * 1.21 + 0.6) + breath() * 0.55) * k
+	o.y += _thump() * 0.00055 * (1.0 + strain)
+	return o
+
+func _thump() -> float:
+	var f := fmod(_beat, 1.0)
+	return exp(-f * 14.0) + 0.55 * exp(-absf(f - 0.28) * 22.0)
+
+func set_hold(on: bool) -> void:
+	holding = on and gasp <= 0.0 and lungs > 0.02
+
+## Along which way the rifle points right now.
+func aim() -> Vector3:
+	var s := sway() if scoped else Vector2.ZERO
+	return facing(yaw - s.x, pitch + s.y + kick * 0.035 * float(rifle.kick))
+
+func drop_at(d: float) -> float:
+	var v: float = rifle.speed
+	var tt := d / v * (1.0 + d * 0.0004)
+	return 0.5 * G * tt * tt
+
+## Radians the bullet lands under the cross at d metres (less than 0 = above).
+func hold_over(d: float) -> float:
+	var z: float = ZERO[rifle.id]
+	return drop_at(d) / d - drop_at(z) / z
+
+func can_fire() -> bool:
+	return not over and bolt <= 0.0 and rounds > 0 and tags > 0
+
+func fire(ev: Array) -> bool:
+	if not can_fire():
 		return false
-	for k in targets():
-		if remaining(k) > 0:
-			return false
+	rounds -= 1
+	mag -= 1
+	shots += 1
+	bolt = rifle.bolt
+	if mag <= 0 and rounds > 0:
+		bolt = 2.4
+		mag = mini(int(rifle.mag), rounds)
+		ev.append({"e": "reload"})
+	var from := eye()
+	var dir := aim()
+	# the barrel sits a little up, so that it hits the cross at the distance it is sighted in for
+	var z: float = ZERO[rifle.id]
+	var up := dir.cross(Vector3.UP).cross(dir).normalized()
+	dir = (dir + up * (drop_at(z) / z)).normalized()
+	var res := trace(from, dir)
+	bullets.append(res)
+	kick = 1.0
+	ev.append({"e": "shot", "res": res})
+	# the crack of it
+	for a in animals:
+		if not alive(a) or a.state in ["hurt", "charge", "flee"]:
+			continue
+		var d := Vector2(a.pos.x - pos.x, a.pos.z - pos.z).length()
+		if d < float(rifle.loud):
+			a.sus = 1.0
+			a.scare = d / 340.0 + 0.15
+		elif d < float(rifle.loud) * 1.7:
+			a.sus = maxf(a.sus, 0.5)
 	return true
 
-## Contracts end on the first protected / forbidden hit, or when every target is taken.
-## The game calls this once the hit has been shown (so the last animal falls first).
-func check_end() -> Array:
+## The way of a bullet: {"t": seconds, "p": where it ends, "path": points, "a": animal or null, "hit": strike, "d": metres, "what": "animal" / "ground" / "wood" / "sky"}
+func trace(from: Vector3, dir: Vector3) -> Dictionary:
+	var p := from
+	var v: Vector3 = dir * float(rifle.speed)
+	var tt := 0.0
+	var path: Array = [from]
+	var push := Vector3(wind.x, 0, wind.y)
+	while tt < 1.6 and p.distance_to(from) < 700.0:
+		var dt := 0.012
+		var q := p + v * dt + Vector3(0, -0.5 * G * dt * dt, 0)
+		var part := 1.0
+		var got = null
+		var strike := {}
+		for a in animals:
+			if not alive(a):
+				continue
+			var c: Vector3 = a.pos + Vector3(0, a.rig.h * 0.7, 0)
+			var near := Geometry3D.get_closest_point_to_segment(c, p, q)
+			if near.distance_to(c) > a.rig.long + 2.5:
+				continue
+			a.rig.pose()
+			var inv := placed(a, tt).affine_inverse()
+			var s: Dictionary = a.rig.strike(inv * p, inv.basis * (q - p), Data.ORGANS.keys())
+			if not s.is_empty() and s.t < part:
+				part = s.t
+				got = a
+				strike = s
+				strike["from"] = inv * p
+				strike["way"] = (inv.basis * (q - p)).normalized()
+				strike["enter"] = inv * (p + (q - p) * s.t)
+		var block := land.clear(p, q)
+		if block < part and block < 0.999:
+			p += (q - p) * block
+			path.append(p)
+			return {"t": tt + dt * block, "p": p, "path": path, "a": null, "hit": {}, "d": p.distance_to(from), "what": "ground" if p.y < land.height(p.x, p.z) + 0.15 else "wood"}
+		if got != null:
+			p += (q - p) * part
+			path.append(p)
+			return {"t": tt + dt * part, "p": p, "path": path, "a": got, "hit": strike, "d": p.distance_to(from), "what": "animal"}
+		p = q
+		path.append(p)
+		v += Vector3(0, -G * dt, 0) + push * dt * 0.9
+		v *= 1.0 - 0.00045 * v.length() * dt
+		tt += dt
+		if absf(p.x) > Land.HALF or absf(p.z) > Land.HALF:
+			break
+	return {"t": tt, "p": p, "path": path, "a": null, "hit": {}, "d": p.distance_to(from), "what": "sky"}
+
+## Too small a rifle: one size under it only the heart and the brain count, two sizes under nothing does.
+static func reaches(power: int, size: int, organ: String) -> bool:
+	if organ == "muscle":
+		return false
+	if power >= size:
+		return true
+	return power == size - 1 and organ in ["heart", "brain"]
+
+func _land_hit(b: Dictionary, ev: Array) -> void:
+	var a: Dictionary = b.a
+	if not alive(a):
+		return
+	var d := Data.animal(a.id)
+	var organ: String = b.hit.organ
+	var o: Dictionary = Data.ORGANS[organ]
+	var calm: bool = a.state in ["graze", "walk", "called"] or (a.state == "alert" and a.sus < 1.0)
+	if a.has("falls"):                          # it was already going down
+		return
+	hits += 1
+	var good := reaches(int(rifle.power), int(d.size), organ)
+	var card := {"id": a.id, "organ": organ, "d": b.d, "calm": calm, "fresh": false, "pts": 0, "small": false, "big": false, "legal": Data.legal(a.id), "organs": b.hit.organs, "far": 0.0}
+	a.hit = b.hit
+	a.sus = 1.0
+	if not good:
+		card.small = organ != "muscle"
+		a.state = "flee"
+		a.t = 25.0
+		a.go = _away(a, 140.0)
+		if float(d.danger) >= 0.3 and b.d < 90.0:
+			a.state = "charge"
+			a.t = 18.0
+		ev.append({"e": "hit", "a": a, "b": b, "card": card, "kill": false})
+		return
+	if not card.legal:
+		fined += Data.FINE
+		points -= Data.FINE
+		card.pts = -Data.FINE
+	else:
+		card.fresh = not known.has(a.id)
+		known[a.id] = true
+		card.big = int(rifle.power) - int(d.size) >= 2
+		card.far = clampf((b.d - 80.0) / 400.0, 0.0, 0.5)
+		var k: float = o.mult * (1.0 + card.far + (Data.CALM_BONUS if calm else 0.0) + (Data.NEW_BONUS if card.fresh else 0.0))
+		if card.big:
+			k *= 0.5
+		card.pts = maxi(int(round(d.pts * k / 5.0)) * 5, 5)
+		points += card.pts
+		tags -= 1
+		bag.append(card)
+	var secs: float = o.run
+	if secs <= 0.0:
+		_drop(a, ev)
+	else:
+		a.falls = secs
+		a.state = "hurt" if a.state != "charge" else "charge"
+		a.t = secs + 5.0
+		if a.state == "hurt":
+			a.go = _away(a, 90.0)
+	ev.append({"e": "hit", "a": a, "b": b, "card": card, "kill": true})
+
+## The hunter's own call: game nearby that is still calm comes to have a look. Returns how many heard it (-1: not yet).
+func call_out() -> int:
+	if call_t > 0.0 or int(gear.get("calls", 0)) <= 0:
+		return -1
+	call_t = 18.0
+	var n := 0
+	for a in animals:
+		if a.state in ["graze", "walk"] and Data.legal(a.id):
+			var d := Vector2(a.pos.x - pos.x, a.pos.z - pos.z).length()
+			if d < 80.0 + 50.0 * int(gear.calls) and rng.randf() < 0.25 + step_of("calls"):
+				a.state = "called"
+				a.t = 30.0
+				var k := clampf(1.0 - 38.0 / maxf(d, 40.0), 0.0, 0.8)
+				a.go = land.ground(lerpf(a.pos.x, pos.x, k), lerpf(a.pos.z, pos.z, k))
+				n += 1
+	return n
+
+func nearest_game() -> Dictionary:
+	var best := {}
+	var top := INF
+	for a in animals:
+		if alive(a) and Data.legal(a.id) and not a.has("falls") and int(Data.animal(a.id).size) <= best_power():
+			var d := Vector2(a.pos.x - pos.x, a.pos.z - pos.z).length()
+			if d < top:
+				top = d
+				best = a
+	return best
+
+func best_power() -> int:
+	var p := 1
+	for r in Data.RIFLES:
+		if r.id in rifles:
+			p = maxi(p, r.power)
+	return p
+
+## Prints on the ground close enough to see: {} or {id, yaw, age, herd, d}.
+func track_here() -> Dictionary:
+	var see := 7.0 * (1.0 + step_of("tracker"))
+	var best := {}
+	var top := see
+	for k in tracks:
+		var d := Vector2(k.p.x - pos.x, k.p.z - pos.z).length()
+		if d < top:
+			top = d
+			best = {"id": k.id, "yaw": k.yaw, "age": k.age, "herd": k.herd, "d": d}
+	return best
+
+func look(dx: float, dy: float) -> void:
+	yaw = wrapf(yaw - dx, -PI, PI)
+	pitch = clampf(pitch - dy, -1.2, 1.2)
+
+func step(dt: float) -> Array:
 	var ev: Array = []
-	if over or mode != "contract":
+	if over:
 		return ev
-	if strikes > 0:
-		_finish("forbidden", ev)
-	elif contract_done() and bullets.is_empty():
-		won = true
-		_finish("done", ev)
+	t += dt
+	time_left -= dt
+	call_t = maxf(call_t - dt, 0.0)
+	helped = maxf(helped - dt, 0.0)
+	# breath and heart
+	if holding:
+		lungs -= dt / LUNGS
+		if lungs <= 0.0:
+			lungs = 0.0
+			holding = false
+			gasp = 2.2
+			ev.append({"e": "gasp"})
+	else:
+		lungs = minf(lungs + dt / 4.0, 1.0)
+	gasp = maxf(gasp - dt, 0.0)
+	strain = clampf(strain + (0.16 if vel.length() > 4.0 else -0.12) * dt, 0.0, 1.0)
+	pulse = lerpf(pulse, 68.0 + strain * 62.0 + (14.0 if scoped else 0.0), 1.0 - exp(-dt * 0.8))
+	var b0 := int(_beat)
+	_beat += pulse / 60.0 * dt
+	if int(_beat) != b0:
+		ev.append({"e": "beat"})
+	kick = move_toward(kick, 0.0, dt * 3.2)
+	bolt = maxf(bolt - dt, 0.0)
+	# the wind turns slowly
+	_wind_t -= dt
+	if _wind_t <= 0.0:
+		_wind_t = rng.randf_range(25.0, 50.0)
+		_wind_to = wind.rotated(rng.randf_range(-0.7, 0.7)).normalized() * rng.randf_range(0.8, 4.0)
+	wind = wind.lerp(_wind_to, 1.0 - exp(-dt * 0.12))
+	# walking
+	var top := CREEP if crouch else (RUN if run and not scoped else WALK)
+	if scoped:
+		top *= 0.45
+	var m := move.limit_length(1.0)
+	var f := Vector3(-sin(yaw), 0, -cos(yaw))
+	var r := Vector3(cos(yaw), 0, -sin(yaw))
+	var go := (f * m.y + r * m.x) * top
+	go *= clampf(1.0 - land.steep(pos.x, pos.z) * 1.4, 0.45, 1.0)
+	if land.height(pos.x, pos.z) < -0.05:
+		go *= 0.55
+	vel = vel.lerp(go, 1.0 - exp(-dt * 9.0))
+	var was := pos
+	if vel.length() > 0.02:
+		pos = land.slide(pos, pos + vel * dt, 0.38)
+	pos.y = land.height(pos.x, pos.z)
+	var w0 := walked
+	walked += Vector2(pos.x - was.x, pos.z - was.z).length()
+	var stride := 1.5 if run and not crouch else 0.85
+	if int(walked / stride) != int(w0 / stride):
+		ev.append({"e": "step", "water": pos.y < 0.0})
+	var sp := vel.length()
+	noise = lerpf(noise, 0.0 if sp < 0.2 else (0.22 if crouch else (1.65 if sp > 4.0 else 0.72)), 1.0 - exp(-dt * 5.0))
+	eye_h = lerpf(eye_h, LOW if crouch else TALL, 1.0 - exp(-dt * 8.0))
+	# the animals: those far off think in turns (four times slower, with four times the time)
+	for i in animals.size():
+		var a: Dictionary = animals[i]
+		if a.state == "gone" or (a.state == "dead" and a.rig.fall >= 1.0):
+			continue
+		a.owed = a.get("owed", 0.0) + dt
+		var close: bool = absf(a.pos.x - pos.x) + absf(a.pos.z - pos.z) < 95.0 or a.state in ["charge", "hurt", "dead"] or (focus != null and a.uid == focus.uid)
+		if not close and (i + _slot) % 4 != 0:
+			continue
+		var due: float = a.owed
+		a.owed = 0.0
+		if a.has("scare"):
+			a.scare -= due
+			if a.scare <= 0.0:
+				a.erase("scare")
+				if a.state in ["graze", "walk", "called", "alert"]:
+					startle(a, Vector2(a.pos.x - pos.x, a.pos.z - pos.z).length(), ev)
+		_step_animal(a, due, ev)
+		if over:
+			return ev
+		if a.state != "dead":
+			a.rig.tick(due)
+	_slot += 1
+	# bullets on their way
+	for b in bullets.duplicate():
+		b.t -= dt
+		if b.t <= 0.0:
+			bullets.erase(b)
+			if b.a != null:
+				_land_hit(b, ev)
+			else:
+				ev.append({"e": "miss", "p": b.p, "what": b.what, "d": b.d})
+	_spot(dt, ev)
+	if not over:
+		_ends(ev)
 	return ev
+
+## What the scope rests on: after a moment you know what it is.
+func _spot(dt: float, ev: Array) -> void:
+	focus = null
+	if not scoped:
+		return
+	var from := eye()
+	var dir := facing(yaw, pitch)
+	var top := 0.9
+	for a in animals:
+		if not alive(a):
+			continue
+		var c := middle(a)
+		var to := c - from
+		var d := to.length()
+		var ang := acos(clampf(to.normalized().dot(dir), -1.0, 1.0))
+		var size: float = a.rig.long * 0.75 / d
+		if ang < size + 0.012 and ang / (size + 0.012) < top and land.clear(from, c) >= 0.99:
+			top = ang / (size + 0.012)
+			focus = a
+	if focus != null:
+		focus.seen = focus.get("seen", 0.0) + dt
+		if focus.seen > SPOT_T and not focus.spotted:
+			focus.spotted = true
+			ev.append({"e": "spot", "a": focus})
+
+func _ends(ev: Array) -> void:
+	for a in animals:
+		if a.has("falls") and alive(a):
+			return                                   # let it fall first
+	if not bullets.is_empty():
+		return
+	if fined > 0:
+		_finish("protected", ev)
+	elif tags <= 0:
+		_finish("tags", ev)
+	elif rounds <= 0:
+		_finish("rounds", ev)
+	elif time_left <= 0.0:
+		_finish("time", ev)
+
+func go_home(ev: Array) -> void:
+	_finish("home", ev)
 
 func _finish(reason: String, ev: Array) -> void:
 	if over:
 		return
 	over = true
-	end_reason = reason
-	holding = false
-	if mode == "season":
-		won = true
-	ev.append({"type": "over", "reason": reason})
+	why = reason
+	if reason == "charged":
+		points = int(points * KEEP) if points > 0 else points
+	ev.append({"e": "over", "why": reason})
 
-## Contract stars: 1 done, +1 no missed shots, +1 every take a clean shot.
-func stars() -> int:
-	if mode != "contract" or not won:
-		return 0
-	var s := 1
-	if misses == 0:
-		s += 1
-	if clean == hits and hits > 0:
-		s += 1
-	return s
-
-# ---------------------------------------------------------------- save
+# ------------------------------------------------ save
 
 func to_dict() -> Dictionary:
-	return {
-		"mode": mode, "diff": diff, "level": level, "env": env, "seed": seed_used, "t": t,
-		"time_left": time_left, "rounds": rounds, "score": score, "shots": shots, "hits": hits,
-		"clean": clean, "misses": misses, "longest": longest, "taken": taken, "strikes": strikes,
-		"wind": wind,
-	}
+	var list: Array = []
+	for a in animals:
+		if a.state == "gone":
+			continue
+		list.append([a.id, a.herd, a.leader, snappedf(a.pos.x, 0.01), snappedf(a.pos.z, 0.01), snappedf(a.yaw, 0.001), a.state if a.state in ["dead", "graze"] else "graze", a.spotted, a.uid])
+	return {"v": 2, "region": region, "seed": seed_used, "rifles": rifles, "rifle": rifle.id, "gear": gear, "known": known, "x": pos.x, "z": pos.z, "yaw": yaw, "pitch": pitch,
+		"crouch": crouch, "wx": wind.x, "wz": wind.y, "time": time_left, "t": t, "rounds": rounds, "mag": mag, "tags": tags, "points": points, "shots": shots, "hits": hits,
+		"bag": bag, "animals": list}
 
-func from_dict(dd: Dictionary) -> void:
-	reset(str(dd.get("mode", "season")), int(dd.get("diff", 1)), int(dd.get("level", 0)), int(dd.get("seed", 1)) + 7)
-	env = str(dd.get("env", env))
-	t = float(dd.get("t", 0.0))
-	time_left = float(dd.get("time_left", time_left))
-	rounds = int(dd.get("rounds", rounds))
-	score = int(dd.get("score", 0))
-	shots = int(dd.get("shots", 0))
-	hits = int(dd.get("hits", 0))
-	clean = int(dd.get("clean", 0))
-	misses = int(dd.get("misses", 0))
-	longest = float(dd.get("longest", 0.0))
-	taken = {}
-	var tk = dd.get("taken", {})
-	if tk is Dictionary:
-		for k in tk:
-			taken[str(k)] = int(tk[k])
-	strikes = int(dd.get("strikes", 0))
-	wind = clampf(float(dd.get("wind", 0.0)), -wind_max, wind_max)
-	_wind_target = wind
-	_ensure_targets()
+func from_dict(d: Dictionary) -> bool:
+	if int(d.get("v", 0)) != 2 or int(d.get("region", -1)) < 0 or int(d.region) >= Data.REGIONS.size():
+		return false
+	begin(int(d.region), int(d.seed), d.rifles, d.rifle, d.gear, d.known)
+	animals.clear()
+	for l in d.animals:
+		if not Data.ANIMALS.has(l[0]):
+			continue
+		var a := _animal(l[0], land.ground(l[3], l[4]), int(l[1]), l[2])
+		a.uid = int(l[8])
+		a.yaw = l[5]
+		a.state = l[6]
+		a.spotted = l[7]
+		if a.state == "dead":
+			a.rig.side = 1.0 if a.uid % 2 == 0 else -1.0
+			a.rig.fall = 1.0
+			a.rig.pose()
+		animals.append(a)
+	pos = land.ground(d.x, d.z)
+	yaw = d.yaw
+	pitch = d.pitch
+	crouch = d.crouch
+	wind = Vector2(d.wx, d.wz)
+	time_left = d.time
+	t = d.t
+	rounds = int(d.rounds)
+	mag = int(d.mag)
+	tags = int(d.tags)
+	points = int(d.points)
+	shots = int(d.shots)
+	hits = int(d.hits)
+	bag = d.bag
+	return true

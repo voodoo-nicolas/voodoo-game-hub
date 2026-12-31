@@ -40,7 +40,9 @@ const TUNING := {
 	"revive_grace": 5.0,        # endless mode: seconds nothing can hurt you after coming back
 	"hunter_weight": 5.0,       # x the difficulty share: how often a predator species is picked
 	"toxic_chance": 0.05,
-	"rare_chance": 0.012,
+	#"rare_chance": 0.012,
+	"rare_chance": 0.009,       # owner 2026-12-29: "make them a little more rare" (0.012 before)
+	"rare_speed": 0.9,          # a fleeing rare creature swims at this share of the speed it had (owner 2026-12-29: "slow down the rare creatures just a little bit")
 	"rare_max": 1,              # never more than this many rare creatures alive at once (owner 2026-10-29: schools of them)
 	"min_npc_mass": 2.0,
 	"player_speed": 360.0,      # x MOVE_MULT[rank]
@@ -97,7 +99,8 @@ const TUNING := {
 	"decoy_speed": 150.0,
 	"limb_hp": 2.0,
 	"limb_stun": 1.5,
-	"suction_pull": 260.0,
+	#"suction_pull": 260.0,
+	"suction_pull": 340.0,      # owner 2026-12-29: "could be a little stronger" (260 before; the reach went 380 -> 430 in Data.ABILITIES)
 	"grab_pull": 220.0,
 	"shell_mult": 0.75,
 	"slime_slow": 3.0,
@@ -121,7 +124,9 @@ const TUNING := {
 	"brittle_floor": 0.15,
 	"slow_heal_mult": 0.05,     # was 0.25: "the slow health regen needs to be slower"
 	"appetite_mult": 0.5,
-	"appetite_slow": 0.5,       # the gut worm weighs you down: you swim at this share of your speed ("one needs to slow you... a lot")
+	#"appetite_slow": 0.5,
+	# owner 2026-12-29: "the speed penalty from being poisoned is a little too strong": 0.5 -> 0.65
+	"appetite_slow": 0.65,      # the gut worm weighs you down: you swim at this share of your speed ("one needs to slow you... a lot")
 	"photo_rate": 0.003,        # share of the current size's xp per second (Photosynthesis)
 	"magnet_range": 190.0,      # rank 1 (it had one rank)
 	"magnet_ranges": [95.0, 145.0, 210.0],   # Food magnet ranks 1-3 (owner 2026-10-31: the range grows with each rank; 2026-11-01: range and strength -50%, was 190 / 290 / 420)
@@ -1397,7 +1402,8 @@ func _think(delta: float) -> void:
 			speed = t("lure_pull")
 		elif n.get("flees", role == "rare") and d < sight * 0.7 and can_eat(player.mass, n.mass, ratio):
 			steer = -to_p / maxf(d, 0.001)                    # flee
-			speed = _npc_speed(n.mass, base_speed * (1.0 if role == "rare" else t("flee_frac")))
+			#speed = _npc_speed(n.mass, base_speed * (1.0 if role == "rare" else t("flee_frac")))
+			speed = _npc_speed(n.mass, base_speed * (t("rare_speed") if role == "rare" else t("flee_frac")))
 		else:
 			if n.t <= 0.0:
 				n.wander = Vector2.RIGHT.rotated(rng.randf() * TAU)
@@ -2395,7 +2401,32 @@ func _met(id: String) -> void:
 			else:
 				_add_mission({"kind": "species", "species": id, "target": 1, "text": "Catch: %s", "args": [sp.name], "reward": "dna"})
 
-## Fields for the HUD: each mission as {text, args, frac (0..1, shown as a bar), done, kind}.
+## Which picture a mission gets beside its line: "species" (the animal itself), "boss" (the boss itself) or the
+## name of a drawn sign in evolution_icons.gd `mission`.
+func mission_pic(m: Dictionary) -> String:
+	match str(m.kind):
+		"species":
+			return "species"
+		"rare":
+			return "species" if m.has("icon") else "mystery"
+		"boss":
+			return "boss"
+		"jolts":
+			return "move"
+		"pearls":
+			return "pearl"
+		"surface":
+			return "surface"
+		"depth":
+			return "dive"
+		"mass":
+			return "grow"
+		"value":
+			return "tail" if str(m.get("reward", "")) == "tail" else ("eye" if str(m.get("reward", "")) == "eye" else "feast")
+	return "feast"
+
+## Fields for the HUD: each mission as {text, args, frac (0..1, shown as a bar), done, kind, pic}; a mission for
+## one kind of animal also has `species`, and `deep` / `shallow` (metres) when that kind lives only there.
 func mission_rows() -> Array:
 	var out: Array = []
 	for m in missions:
@@ -2407,6 +2438,16 @@ func mission_rows() -> Array:
 		var row := {"text": m.text, "args": m.args, "frac": frac, "done": m.done, "kind": m.kind}
 		if m.kind == "species" or m.has("icon"):
 			row["species"] = str(m.get("icon", m.get("species", "")))    # the game draws a small picture of it (owner 2026-12-19)
+			# owner 2026-12-29: "mark the deep sea missions so the players know where the species lives"
+			var msp := Data.species_of(str(row.species))
+			if msp.has("deep"):
+				row["deep"] = float(msp.deep)
+			elif msp.has("shallow"):
+				row["shallow"] = float(msp.shallow)
+		# every mission gets a picture (owner 2026-12-29): the game picks it by `pic` (evolution_icons.gd `mission`)
+		row["pic"] = mission_pic(m)
+		if m.kind == "boss":
+			row["boss"] = str(m.get("species", ""))
 		if m.has("until") and not m.done:
 			row["left"] = clampf((float(m.until) - time) / maxf(float(m.get("span", 1.0)), 0.001), 0.0, 1.0)   # a hunt's clock
 		out.append(row)
