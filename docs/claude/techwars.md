@@ -84,6 +84,7 @@ before a release. Id, files and save keys stay `techwars`.
 - **Field** 364 m across (`Map.HALF`), the city stands in the middle (`Map.TOWN`), open land round it. `techwars_town.gd` = the newer houses, wall, gates, street corners.
 - **Ways in** (`Data.sneak(i)`, `WAYS_IN`, `techwars_entry.gd`): 23 missions begin outside the wall. Phase "choose": the camera hangs over the city, three
   marks, GO IN. Guards (`post`) stand still until they see or hear you (event `alarm`). Engine: `sneaky`, `entry` (-1 = not chosen), `enter(k)`.
+  `map.limit` keeps every objective of such a mission inside the wall (`open_spot`); the canal also runs through the open land, out of it only with a jump.
 - **Upgrades** only add: frames take nothing away any more, `Data.suit(kit)` = the numbers, `UPGRADES[].gives / kg`. The Shop shows "120 → 140".
 - **Wingman** (`gunner`) picks the nearest robot it can see by itself, not what you aim at.
 - **Enemies**: mite, hopper (Leaper), wreck (Junker, sleeps as a car), jet, coil (drains jets), hurler (throws cars), digger (under the street), hive (lets mites out).

@@ -1182,7 +1182,7 @@ class Menu extends Base:
 				var a: Control = steps[id][i]
 				a.size = Vector2(110, 110)
 				a.position = Vector2(s.x * 0.02 if i == 0 else (x - 122.0 if wide else s.x - 122.0), s.y * 0.44 if wide else s.y * 0.30)
-				if id in ["shop", "hangar"] and wide:   # on both sides of the name
+				if id in ["shop", "hangar"]:            # on both sides of the name
 					a.size = Vector2(tap, tap)
 					a.position = Vector2(x - 16.0 if i == 0 else x + cw + 16.0 - tap, top + 30.0 - tap * 0.5)
 					name_lbl[id].position.x = x + tap - 14.0

@@ -186,7 +186,7 @@ func _draw() -> void:
 	var h := size.y * 0.24
 	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, h), Vector2(0, h)]), PackedColorArray([c1, c1, c0, c0]))
 	draw_polygon(PackedVector2Array([Vector2(0, size.y - h * 1.5), Vector2(size.x, size.y - h * 1.5), size, Vector2(0, size.y)]), PackedColorArray([c0, c0, c1, c1]))
-	_say(f, Vector2(size.x * 0.5, _inset().y + 56.0 * u), tr("YOUR WAY IN"), 62.0 * u, Color(BONE, a), size.x - 2.0 * (back.size.x + _inset().x) - 20.0 if size.x > size.y else size.x * 0.9)
+	_say(f, Vector2(size.x * 0.5, _inset().y + 56.0 * u if size.x > size.y else back.position.y + back.size.y + 62.0 * u), tr("YOUR WAY IN"), 62.0 * u, Color(BONE, a), size.x - 2.0 * (back.size.x + _inset().x) - 20.0 if size.x > size.y else size.x * 0.9)
 	for i in 3:
 		var on: bool = i == at
 		var c := AMBER if on else BONE

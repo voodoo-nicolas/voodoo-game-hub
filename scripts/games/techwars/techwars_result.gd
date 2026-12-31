@@ -165,6 +165,10 @@ func _place() -> void:
 	var c := _col()
 	again.size = Vector2(c.size.x, 92)
 	again.position = Vector2(c.position.x, c.end.y - 92 - 66)
+	again.set_meta("go", true)
+	again.custom_minimum_size = again.size
+	if game.home != null:
+		game.home.dress_play(again)                              # the same look as PLAY, START and RESUME
 	shop.size = Vector2(c.size.x * 0.5, 66)
 	shop.position = Vector2(c.position.x, c.end.y - 62)
 	home_btn.size = Vector2(c.size.x * 0.5, 66)

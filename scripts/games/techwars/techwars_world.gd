@@ -112,7 +112,7 @@ func build(e: E, p_skin: String, p_quality: int, p_paint: Dictionary) -> void:
 	_packs.clear()
 	_glow_mat = null
 	_post_in.clear()
-	for d in [_spans, _made, _posts, _glow, _domes, _own]:
+	for d in [_spans, _made, _posts, _glow, _domes, _own, _big]:
 		d.clear()
 	for d in [_falls, _post_no, _post_falls, _ammo]:
 		d.clear()
@@ -420,6 +420,7 @@ func _make_far() -> void:
 	Build.landmark(g, engine.zone, look)
 	var mat := _city.duplicate() as ShaderMaterial
 	mat.set_shader_parameter("fog_k", float(look.fog[1]) * (0.40 if engine.zone != 3 else 0.30))
+	_big[mat] = mat.get_shader_parameter("fog_k")
 	_mesh(g.mesh(), mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _make_cars() -> void:
@@ -493,6 +494,7 @@ func _make_giant() -> void:
 	g.rotation = Vector3(0.12, a + 0.5, -0.20)
 	g.mat.set_shader_parameter("burnt", 0.4)
 	g.mat.set_shader_parameter("power", 0.0)
+	_big[g.mat] = g.mat.get_shader_parameter("fog_k")
 	if g.j.has("arm_l"):
 		g.j.arm_l.rotation.x = 1.9
 		g.j.head.rotation = Vector3(-0.5, 0.3, 0.2)
@@ -1232,7 +1234,11 @@ func _flying(dt: float) -> void:
 			fx.glow(_packs[i].position, 1.9, Color("30ff78"), 0.55)
 
 ## The field from above, to choose your way in: the camera stands high behind the first gate, the haze lifts.
+var _big := {}                   # what is as big as a hill, far out: its material -> its haze
+
 func show_entries(on: bool) -> void:
+	for m in _big:
+		m.set_shader_parameter("fog_k", float(look.fog[1]) * 0.12 if on else _big[m])
 	free_cam = on
 	hands.visible = not on
 	var thin: float = float(look.fog[1]) * (0.12 if on else 1.0)
@@ -1240,8 +1246,8 @@ func show_entries(on: bool) -> void:
 		m.set_shader_parameter("fog_k", thin)
 	if on:
 		var ratio := cam.get_viewport().get_visible_rect().size.aspect() if cam.is_inside_tree() else 1.7
-		cam.fov = 52.0
-		var far := clampf(1.62 / ratio, 0.90, 2.3)          # a narrow screen from further away
+		cam.fov = 52.0 if ratio > 1.0 else 76.0
+		var far := clampf(1.62 / ratio, 0.90, 1.7) if ratio > 1.0 else clampf(0.78 / ratio, 0.90, 1.6)      # a narrow screen: a wider lens and further away, but never out of the sky's dome (700 m)
 		cam.look_at_from_position(Vector3(0, 262.0 * far, 78.0 + 235.0 * far), Vector3(0, 0, 78.0), Vector3.UP)
 
 ## Where a point of the field is on the screen (behind the camera: (-1, -1)).
