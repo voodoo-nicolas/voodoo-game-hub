@@ -1532,14 +1532,15 @@ func review_demo(on: bool = true) -> void:
 
 func review_cost() -> void:                        # what the visor costs: on and off in turns, so that a busy PC harms both alike
 	var sum := [0.0, 0.0]
-	for turn in 12:
+	for turn in 10:
 		hud.visible = turn % 2 == 0
-		for i in 6:
+		engine.hp = engine.hp_max                    # or the fight is over first
+		for i in 4:
 			await get_tree().process_frame
 		var t0 := Time.get_ticks_usec()
-		for i in 30:
+		for i in 20:
 			await get_tree().process_frame
-		sum[turn % 2] += (Time.get_ticks_usec() - t0) / 180000.0
+		sum[turn % 2] += (Time.get_ticks_usec() - t0) / 100000.0
 	hud.visible = true
 	print("COST a picture takes %.1f ms with the visor, %.1f without" % sum)
 
