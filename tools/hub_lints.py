@@ -69,6 +69,7 @@ def _functions(text: str) -> list[tuple[int, str]]:
 # STANDARDS §12.5 (owner OK 2026-12-19). Guess the Person: a real line break inside tr("...") on a
 # CR+LF checkout held "\r\n", so the key no longer matched es.json and the title stayed English.
 
+@functools.lru_cache(maxsize=None)   # the same kit copy sits in every game
 def string_line_breaks(text: str) -> list[int]:
     """Line numbers where a "..." or '...' string literal starts and then runs over the line end.
     Triple-quoted strings, a backslash at the line end (continuation) and shader source
