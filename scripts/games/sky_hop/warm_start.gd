@@ -56,6 +56,7 @@ var _worn_by := {}           # every material of the world
 var _made := false           # they went through MAKE: they have their shape, but nobody sees them yet
 var _asleep := false         # the worker threads are done, the materials get their shaders
 var _mats := {}              # the ShaderMaterials of the world
+var _before: Array = []      # the same of what take() replaces
 var _bare: Array = []        # those without their shader for now
 var _fps := -1               # the game's own max_fps while the card slows it down
 var _step_at := 0
@@ -70,6 +71,7 @@ var _then := Callable()      # what PLAY wanted, while PROBE runs
 var _ahead: Array = []       # [plain, steps, root_of, may]
 var _todo: Array = []
 var _dot: ColorRect
+var _flat: Array = []        # the flat effects still to be drawn once (_find_flat)
 var _look: Dictionary = {}
 var _under: Node = null
 var _kit: Node = null
@@ -215,9 +217,18 @@ func card(look: Dictionary, under: Node, kit: Node = null) -> void:
 func take(root: Node3D, views: Array, more: Array = []) -> void:
 	if not _can():
 		return
+	# What it was preparing behind the menu, perhaps half of it, makes way: its materials must not ask for a shader that
+	# is still being made either (they share them with the new world; 5 s of standing still).
+	var before: Array = _bare
+	_bare = []
+	for m in _mats:
+		before.append(m)
+	if step == BUILD:
+		_by.clear()
 	_let_go()
 	busy = true
 	_slow_down(true)
+	_before = before
 	_root = root
 	_views = views
 	for v in views:
@@ -247,6 +258,12 @@ func _out(root: Node3D) -> void:
 		if w.get_ref() != null:
 			_mats[w.get_ref()] = true
 	_loose.clear()
+	for m in _before:                 # still without its shader: that goes back unless it is being made
+		if _brewing.has(m.shader):
+			_mats[m] = true
+		else:
+			_clothe(m)
+	_before = []
 	for m in _mats:
 		if _brewing.has(m.shader):
 			_bare.append(m)
@@ -451,13 +468,14 @@ func _tick_ahead(now: int) -> void:
 					_frames = 0
 					return
 				elif _frames == 1:
-					_dot_on()
+					_find_flat()
 					return
-				elif _frames < 6:                # the menu has been drawn: its own small shaders do not queue behind ours
+				elif _dot_on() or _frames < 6:   # the menu has been drawn: its own small shaders do not queue behind ours
 					return
 				if _dot != null:
 					_dot.queue_free()
 					_dot = null
+				_flat.clear()
 				_asked = true
 				_files = _cached()
 				for q in _ahead[0]:
@@ -511,21 +529,35 @@ func _undress() -> void:
 	for m in _plain:
 		RenderingServer.material_set_shader(m.get_rid(), RID())
 
-## Draws one dot with the pause menu's blur before the world's shaders are asked for: it would wait behind them all
-## (10 s of standing still when Back was pressed during a first load, Amazonia 2026-12-30).
-func _dot_on() -> void:
-	var over = _kit.get("pause_overlay") if _kit != null else null
-	if _dot != null or not over is Control or over.get_child_count() == 0:
+## The flat effects of the game (the pause menu's blur, a scope, a vignette), each drawn once as a dot before the world's
+## shaders are asked for: whichever is first seen during the wait would stand in the queue behind them all (10 s of standing
+## still when Back was pressed during a first load, Amazonia 2026-12-30; 7-12 s after PLAY, Red Mist 2026-12-31).
+func _find_flat() -> void:
+	_flat.clear()
+	if _kit == null or _kit.get_parent() == null:
 		return
-	var blur := over.get_child(0) as CanvasItem
-	if blur == null or blur.material == null:
-		return
-	_dot = ColorRect.new()
-	_dot.material = blur.material
-	_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dot.size = Vector2(1, 1)
-	_dot.z_index = 100
-	_kit.get_parent().add_child(_dot)
+	var had := {}
+	var todo: Array = [_kit.get_parent()]
+	while not todo.is_empty():
+		var n: Node = todo.pop_back()
+		if n is CanvasItem and n.material is ShaderMaterial and n.material.shader != null and not had.has(n.material.shader):
+			had[n.material.shader] = true
+			_flat.append(n.material)
+		todo.append_array(n.get_children())
+
+## One a frame. True = there are more.
+func _dot_on() -> bool:
+	if _flat.is_empty():
+		return false
+	if _dot == null:
+		_dot = ColorRect.new()
+		_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_dot.size = Vector2(1, 1)
+		_dot.z_index = 100
+		_kit.get_parent().add_child(_dot)
+	_dot.material = _flat.pop_back()
+	_frames = 2                          # the last one is drawn too before the queue begins
+	return true
 
 # ---------- every frame ----------
 
