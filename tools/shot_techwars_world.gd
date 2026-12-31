@@ -140,6 +140,23 @@ func _run(steps: Array) -> void:
 				zone = int(str(s).right(1))
 				await _build()
 				await _shot("%s_start" % s)
+			"land0", "land1", "land2", "land3", "land4":       # the giant of that place, and a street with shops and cars
+				zone = int(str(s).right(1))
+				await _build()
+				engine.robots.clear()
+				engine.wave_wait = 99.0
+				engine.pos = Vector3(18, 0, -36) if zone in [0, 2, 4] else Vector3(-18, 0, -36)
+				_look(load("res://scripts/games/techwars/techwars_build.gd").LAND[zone] + Vector3(0, 34, 0))
+				await _go(0.3)
+				await _shot("land%d" % zone)
+				for b in engine.map.boxes:
+					if b.k in ["tower", "low"] and b.a.y < 1.0 and b.b.x - b.a.x > 11.0 and absf(b.a.x) < 60.0:
+						var c: Vector3 = (b.a + b.b) * 0.5
+						engine.pos = engine.map.push_out(Vector3(c.x + 9.0, 0, b.b.z + 13.0), 1.5, 4.6)
+						_look(Vector3(c.x, minf(b.b.y, 9.0), b.b.z))
+						await _go(0.2)
+						await _shot("shops%d" % zone)
+						break
 			"new":                                             # the machines of pack 4
 				await _build()
 				engine.robots.clear()

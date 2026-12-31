@@ -453,6 +453,30 @@ void fragment() {
 }
 """
 
+## The light under a street lamp: a cone in the air (UV2.x 0) and a pool on the ground (1).
+const GLOW := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+uniform vec3 lamp : source_color = vec3(1.0, 0.8, 0.5);
+uniform float strong = 1.0;
+varying float far;
+void vertex() {
+	far = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+}
+void fragment() {
+	float a;
+	if (UV2.x > 0.5) {
+		float r = length(UV * 2.0 - 1.0);
+		a = pow(max(1.0 - r, 0.0), 1.6) * 0.55;
+	} else {
+		float rim = abs(dot(normalize(NORMAL), normalize(VIEW)));
+		a = pow(1.0 - UV.y, 1.5) * rim * rim * 0.34;
+	}
+	a *= smoothstep(1.0, 6.0, far) * exp(-far * 0.011) * strong;
+	ALBEDO = lamp * a;
+}
+"""
+
 const SKY := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;

@@ -198,6 +198,244 @@ static func post(k: String, zone: int, l: Dictionary, more: bool) -> ArrayMesh:
 					m.paint(Color("dfe9f0") if i % 2 else Color("4c6a5c"), 6.0 if i % 2 else 3.0).tube(Vector3(0, 2.4 + i * 1.35, 0), 1.9 - i * 0.34, 0.15, 1.7, 1, 8, false)
 	return m.mesh()
 
+## The light a lamp throws, in the lamp's own place.
+static func glow() -> ArrayMesh:
+	var m := Look.Maker.new()
+	var top := Vector3(0, 8.3, 2.05)
+	var seg := 14
+	for i in seg:
+		var a := TAU * i / seg
+		var b := TAU * (i + 1) / seg
+		var k := m.v.size()
+		for q in [[a, 0.25, 0.0], [b, 0.25, 0.0], [b, 3.9, 1.0], [a, 3.9, 1.0]]:
+			var d := Vector3(cos(q[0]), 0, sin(q[0]))
+			m.v.append(top + d * q[1] - Vector3(0, 8.2 * q[2], 0))
+			m.n.append(d)
+			m.c.append(Color.WHITE)
+			m.uv.append(Vector2(0, q[2]))
+			m.uv2.append(Vector2(0, 0))
+		m.idx.append_array(PackedInt32Array([k, k + 1, k + 2, k, k + 2, k + 3]))
+	var g := m.v.size()
+	for q in [[-1, -1], [1, -1], [1, 1], [-1, 1]]:
+		m.v.append(Vector3(top.x + q[0] * 6.0, 0.14, top.z + q[1] * 6.0))
+		m.n.append(Vector3.UP)
+		m.c.append(Color.WHITE)
+		m.uv.append(Vector2(q[0] * 0.5 + 0.5, q[1] * 0.5 + 0.5))
+		m.uv2.append(Vector2(1, 0))
+	m.idx.append_array(PackedInt32Array([g, g + 1, g + 2, g, g + 2, g + 3]))
+	return m.mesh()
+
+## A faded advertisement: made-up pictures only (sun, hills, flower, robot, planet). Lies flat on z, looks to +z.
+static func _poster(m: Look.Maker, w: float, h: float, rng: RandomNumberGenerator) -> void:
+	var sets := [["d9a441", "7a2c1c", "f0dcb0"], ["3f7f8c", "e8d8b0", "c2452c"], ["c86a3a", "2c3a4a", "f0d8a0"], ["6c8a4a", "e6dcc0", "8a3020"], ["8a7a9a", "2a2438", "e8b04a"]]
+	var t: Array = sets[rng.randi() % sets.size()].map(func(x): return Color(x).lerp(Color("8a7f70"), 0.28))
+	m.paint(Color("3a342e"), 1.0).box(Vector3(0, 0, -0.06), Vector3(w + 0.3, h + 0.3, 0.12), 0b111111)
+	m.paint(t[0], 3.0).box(Vector3(0, 0, 0.02), Vector3(w, h, 0.06), 0b100000)
+	var z := 0.07
+	match rng.randi() % 5:
+		0:                                             # hills and a sun
+			_disc(m, Vector3(w * 0.2, h * 0.12, z), h * 0.22, t[2])
+			_tri(m, Vector3(-w * 0.5, -h * 0.5, z + 0.01), Vector3(w * 0.1, -h * 0.5, z + 0.01), Vector3(-w * 0.22, h * 0.1, z + 0.01), t[1])
+			_tri(m, Vector3(-w * 0.15, -h * 0.5, z + 0.02), Vector3(w * 0.5, -h * 0.5, z + 0.02), Vector3(w * 0.2, -h * 0.08, z + 0.02), t[1].darkened(0.25))
+		1:                                             # a flower
+			for i in 6:
+				var a := TAU * i / 6.0
+				_disc(m, Vector3(-w * 0.2 + cos(a) * h * 0.17, sin(a) * h * 0.17, z), h * 0.11, t[1])
+			_disc(m, Vector3(-w * 0.2, 0, z + 0.01), h * 0.11, t[2])
+		2:                                             # a friendly robot
+			m.paint(t[1], 3.0).box(Vector3(-w * 0.22, 0, z), Vector3(h * 0.62, h * 0.52, 0.02), 0b100000)
+			for e in [-1, 1]:
+				_disc(m, Vector3(-w * 0.22 + e * h * 0.15, h * 0.08, z + 0.02), h * 0.075, t[2])
+			m.paint(t[2], 3.0).box(Vector3(-w * 0.22, -h * 0.13, z + 0.02), Vector3(h * 0.34, h * 0.05, 0.02), 0b100000)
+		3:                                             # a planet with a ring
+			_disc(m, Vector3(-w * 0.2, 0, z), h * 0.27, t[2])
+			var was := m.at
+			m.at = m.at * Transform3D(Basis(Vector3(0, 0, 1), 0.35), Vector3(-w * 0.2, 0, z + 0.02))
+			m.paint(t[1], 3.0).box(Vector3.ZERO, Vector3(h * 0.92, h * 0.05, 0.02), 0b100000)
+			m.at = was
+		4:                                             # stripes
+			for i in 4:
+				m.paint(t[1] if i % 2 else t[2], 3.0).box(Vector3(-w * 0.5 + w * 0.14 + i * w * 0.11, 0, z), Vector3(w * 0.07, h, 0.02), 0b100000)
+	for i in 3:                                        # lines nobody can read any more
+		var long := w * rng.randf_range(0.16, 0.32)
+		m.paint(t[2] if i else t[1], 3.0).box(Vector3(w * 0.12 + long * 0.5, h * (0.26 - i * 0.2) if h < w else -h * (0.28 + i * 0.07), z + 0.03), Vector3(long, h * (0.10 if i == 0 else 0.05), 0.02), 0b100000)
+	if rng.randf() < 0.6:                              # a piece has come off
+		var u := rng.randf_range(-0.3, 0.3)
+		_tri(m, Vector3(w * (u - 0.16), h * 0.5, z + 0.05), Vector3(w * (u + 0.05), -h * rng.randf_range(0.0, 0.4), z + 0.05), Vector3(w * (u + 0.2), h * 0.5, z + 0.05), Color("4a443c"))
+
+static func _disc(m: Look.Maker, o: Vector3, r: float, c: Color) -> void:
+	for i in 5:
+		var a := PI * i / 5.0
+		var b := PI * (i + 1) / 5.0
+		m.quad(o + Vector3(cos(a), sin(a), 0) * r, o + Vector3(cos(b), sin(b), 0) * r, o + Vector3(cos(b), -sin(b), 0) * r, o + Vector3(cos(a), -sin(a), 0) * r, Color(c, 0.5), 3.0)
+
+static func _tri(m: Look.Maker, a: Vector3, b: Vector3, d: Vector3, c: Color) -> void:
+	if (b - a).cross(d - a).z < 0.0:
+		var x := b
+		b = d
+		d = x
+	m.quad(a, b, d, d, Color(c, 0.5), 3.0)
+
+## Shops in the street floor, on the side that looks to +z or -z, and posters on the bare walls.
+static func _shops(m: Look.Maker, o: Vector3, s: Vector3, c: Color, rng: RandomNumberGenerator, more: bool) -> void:
+	for k in [1.0, -1.0]:
+		m.at = Transform3D(Basis(Vector3.UP, 0.0 if k > 0.0 else PI), Vector3(o.x, 0, o.z + k * (s.z * 0.5 + 0.02)))
+		var n := maxi(1, int(s.x / 6.5))
+		for i in n:
+			if rng.randf() < 0.25:
+				continue
+			var w := s.x / n
+			var x := ((i + 0.5) / n - 0.5) * s.x
+			var tint: Color = [Color("8a3524"), Color("2f5f66"), Color("a8812c"), Color("5a6b3a"), Color("6a4a6a")][rng.randi() % 5]
+			m.paint(Color("0b0e10"), 9.0).box(Vector3(x, 2.2, 0.2), Vector3(w * 0.80, 2.9, 0.14), 0b100011)
+			m.paint(tint.darkened(0.35), 1.0)
+			for e in [-1, 0, 1]:
+				m.box(Vector3(x + e * w * 0.40, 2.2, 0.3), Vector3(0.16, 2.9, 0.12), 0b100011)
+			m.paint(tint, 1.0).box(Vector3(x, 4.95, 0.45), Vector3(w * 0.84, 0.85, 0.16))
+			if more:                                   # what is left of the letters
+				for j in 5:
+					if rng.randf() < 0.75:
+						m.paint(Color("d8ccb0"), 1.0).box(Vector3(x + (j - 2) * w * 0.13, 4.95, 0.55), Vector3(w * rng.randf_range(0.05, 0.09), 0.42, 0.06), 0b100000)
+			if rng.randf() < 0.6:                      # an awning, some torn down on one side
+				m.at = m.at * Transform3D(Basis.from_euler(Vector3(0.42, 0, 0.0 if rng.randf() < 0.65 else rng.randf_range(-0.16, 0.16))), Vector3(x, 3.75, 1.0))
+				for j in 6:
+					m.paint(tint if j % 2 else Color("cfc4ac"), 3.0).box(Vector3((j - 2.5) * w * 0.14, 0, 0), Vector3(w * 0.14, 0.06, 1.7), 0b111100)
+				m.at = Transform3D(Basis(Vector3.UP, 0.0 if k > 0.0 else PI), Vector3(o.x, 0, o.z + k * (s.z * 0.5 + 0.02)))
+	m.at = Transform3D.IDENTITY
+
+static func _bill(m: Look.Maker, o: Vector3, s: Vector3, rng: RandomNumberGenerator, y: float) -> void:
+	var side := rng.randi() % 4
+	var long: float = s.x if side < 2 else s.z
+	var w := minf(long * 0.62, rng.randf_range(5.0, 8.0))
+	var turn: float = [0.0, PI, PI * 0.5, -PI * 0.5][side]
+	var out: float = (s.z if side < 2 else s.x) * 0.5 + 0.16
+	m.at = Transform3D(Basis(Vector3.UP, turn), Vector3(o.x, y, o.z) + Basis(Vector3.UP, turn) * Vector3(rng.randf_range(-0.15, 0.15) * long, 0, out))
+	_poster(m, w, w * (0.55 if rng.randf() < 0.6 else 1.25), rng)
+	m.at = Transform3D.IDENTITY
+
+## One giant per place, behind the rim: you see it from almost everywhere, and know where you are.
+## City: a colossus that sat down and never got up. Harbor: a stranded freighter. Foundry: the great wheel.
+## Ice: the listening dish. Core: the tower with its rings.
+const LAND := [Vector3(-96, 0, -152), Vector3(100, 0, -150), Vector3(-104, 0, -150), Vector3(96, 0, -156), Vector3(-70, 0, -170)]
+
+static func landmark(m: Look.Maker, zone: int, l: Dictionary) -> void:
+	var at: Vector3 = LAND[zone]
+	var face := atan2(-at.x, -at.z)                    # looks at the middle of the field
+	m.no = 11.0
+	m.at = Transform3D(Basis(Vector3.UP, face).scaled(Vector3.ONE * [1.75, 1.35, 1.0, 1.0, 1.0][zone]), at * [1.12, 1.1, 1.0, 1.0, 1.0][zone])
+	match zone:
+		0:
+			var c := Color("6a5a4a")
+			m.paint(c, 7.0)
+			var body := m.at
+			m.at = body * Transform3D(Basis.from_euler(Vector3(0.16, 0, 0.07)), Vector3(0, 6, 0))
+			m.plate(Vector3(0, 12, 0), Vector3(26, 16, 18), 2.0, Vector2(1.25, 1.1))
+			m.plate(Vector3(0, 32, 1), Vector3(40, 26, 24), 3.5, Vector2(0.92, 0.8))
+			m.paint(c.darkened(0.3), 5.0).plate(Vector3(0, 31, 12.6), Vector3(20, 12, 4), 1.0)
+			m.paint(Color("ff7a3a").darkened(0.45), 2.0).box(Vector3(0, 33, 14.8), Vector3(9, 1.0, 0.4))
+			var trunk := m.at
+			m.paint(c.darkened(0.3), 5.0).tube(Vector3(0, 47, 2), 5.5, 4.2, 9, 1, 9)
+			m.at = trunk * Transform3D(Basis.from_euler(Vector3(0.38, 0.3, 0.1)), Vector3(0, 47, 4))
+			m.paint(c.lightened(0.06), 7.0).plate(Vector3(0, 6, 0), Vector3(15, 13, 15), 2.0, Vector2(0.8, 0.8))
+			m.paint(Color("121416"), 1.0).box(Vector3(0, 6.6, 7.0), Vector3(11, 2.6, 1.4))
+			m.paint(Color("ff5a2a"), 2.0).box(Vector3(3.0, 6.6, 7.8), Vector3(2.0, 1.2, 0.3))      # one eye still burns
+			m.paint(c.darkened(0.2), 1.0).box(Vector3(5, 17, -2), Vector3(0.6, 11, 0.6))
+			m.at = trunk
+			for e in [-1, 1]:
+				m.paint(c.lightened(0.03), 7.0).plate(Vector3(e * 26, 40, 0), Vector3(15, 13, 17), 2.0, Vector2(0.8, 0.85))
+				m.paint(c.darkened(0.15), 5.0)
+				if e < 0:                              # one arm hangs, its fist on the ground
+					m.tube(Vector3(-28, 25, 3), 4.4, 4.0, 22, 1, 9)
+					m.plate(Vector3(-28, 6, 6), Vector3(12, 20, 12), 1.6)
+				else:                                  # the other is gone
+					m.tube(Vector3(28, 30, 0), 3.4, 2.4, 9, 1, 8)
+			m.at = body
+			for e in [-1, 1]:                          # legs stretched out in front
+				m.paint(c, 7.0).plate(Vector3(e * 11, 9, 16), Vector3(12, 12, 30), 1.6)
+				m.paint(c.darkened(0.2), 7.0).plate(Vector3(e * 13, 9, 33), Vector3(14, 15, 9), 1.6)
+		1:
+			m.at = m.at * Transform3D(Basis.from_euler(Vector3(0.03, 0.5, 0.13)), Vector3(0, -3, 0))
+			m.paint(Color("6a2f22"), 5.0).plate(Vector3(0, 11, 0), Vector3(118, 24, 24), 3.0, Vector2(1.06, 1.15))
+			m.paint(Color("2c3436"), 5.0).box(Vector3(0, 23.4, 0), Vector3(124, 1.6, 27))
+			m.paint(Color("b8b0a0"), 4.0).box(Vector3(-46, 34, 0), Vector3(17, 21, 22))
+			m.box(Vector3(-45, 46, 0), Vector3(13, 4, 27))
+			m.paint(Color("8a3a22"), 3.0).tube(Vector3(-55, 47, 0), 3.4, 3.0, 14, 1, 10)
+			var tones := [Color("8a4a2a"), Color("2f5a66"), Color("9a7a34"), Color("5a6a4a")]
+			for i in 7:
+				for j in 1 + (i * 5) % 4:
+					for e in [-1, 1]:
+						m.paint(tones[(i + j + (1 if e > 0 else 0)) % 4], 5.0).box(Vector3(-28 + i * 12.6, 27.6 + j * 7.2, e * 6.4), Vector3(12, 7, 12))
+			m.paint(Color("c8a020").darkened(0.25), 1.0)
+			for e in [-1, 1]:                          # a crane bent over it
+				m.box(Vector3(34, 34, e * 17), Vector3(2.4, 76, 2.4))
+			m.box(Vector3(34, 72, 0), Vector3(3, 4, 96))
+			m.box(Vector3(34, 60, 24), Vector3(0.6, 24, 0.6))
+		2:
+			var c := Color("6a4634")
+			m.paint(c.darkened(0.2), 5.0)
+			for e in [-1, 1]:
+				m.box(Vector3(e * 17, 24, 0), Vector3(6, 50, 14))
+			m.at = m.at * Transform3D(Basis(Vector3.UP, 0.45), Vector3(0, 46, 0))
+			for i in 20:                               # the wheel, with its buckets
+				var a := TAU * i / 20.0
+				var was := m.at
+				m.at = was * Transform3D(Basis(Vector3(0, 0, 1), a), Vector3.ZERO)
+				m.paint(c, 5.0).box(Vector3(0, 36, 0), Vector3(12.0, 4.6, 9))
+				if i % 2:
+					m.paint(c.lightened(0.1), 7.0).plate(Vector3(0, 41.5, 0), Vector3(7, 7, 11), 1.0, Vector2(0.7, 0.9))
+				else:
+					m.paint(c.darkened(0.25), 1.0).box(Vector3(0, 18, 0), Vector3(1.8, 34, 3.0))
+				m.at = was
+			m.paint(Color("ff6a1c"), 2.0).tube(Vector3(0, 0, 0), 6.0, 6.0, 11, 2, 14)
+			m.paint(c.darkened(0.3), 1.0).tube(Vector3(0, 0, 0), 8.5, 8.5, 9, 2, 14)
+		3:
+			m.paint(Color("9aa8b4"), 5.0).tube(Vector3(0, 14, 0), 15, 9, 30, 1, 12)
+			m.paint(Color("dfe9f0"), 6.0).tube(Vector3(0, 3, 0), 24, 16, 9, 1, 12)
+			m.at = m.at * Transform3D(Basis.from_euler(Vector3(0.75, 0, 0.12)), Vector3(0, 38, 4))
+			var was := Vector2(3.0, 0.0)               # the bowl, seen from both sides
+			for r in 4:
+				var now := Vector2([14.0, 25.0, 35.0, 43.0][r], [1.6, 5.0, 10.4, 17.0][r])
+				for i in 24:
+					if r == 3 and i in [3, 4, 5, 15]:      # panels the storm took
+						continue
+					var a := TAU * i / 24.0
+					var b := TAU * (i + 1) / 24.0
+					var p := [Vector3(cos(a) * was.x, was.y, sin(a) * was.x), Vector3(cos(b) * was.x, was.y, sin(b) * was.x), Vector3(cos(b) * now.x, now.y, sin(b) * now.x), Vector3(cos(a) * now.x, now.y, sin(a) * now.x)]
+					var c := Color("c8d2da") if (i + r) % 5 else Color("93a0ac")
+					m.quad(p[0], p[1], p[2], p[3], Color(c, 0.5), 5.0)
+					m.quad(p[3], p[2], p[1], p[0], Color(c.darkened(0.3), 0.5), 5.0)
+				was = now
+			m.paint(Color("6a7680"), 1.0)
+			for i in 3:
+				var a := TAU * i / 3.0
+				var foot := Vector3(cos(a) * 30, 8, sin(a) * 30)
+				var d := Vector3(0, 40, 0) - foot
+				var keep := m.at
+				m.at = keep * Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())), foot + d * 0.5)
+				m.box(Vector3.ZERO, Vector3(1.0, d.length(), 1.0), 0b110011)
+				m.at = keep
+			m.paint(Color("ff5040"), 2.0).tube(Vector3(0, 40, 0), 2.4, 1.4, 4, 1, 8)
+		4:
+			var c := Color("2c3150")
+			m.paint(c, 7.0).tube(Vector3(0, 55, 0), 15, 5, 110, 1, 8)
+			for i in 4:
+				var a := TAU * (i + 0.5) / 4.0
+				m.paint(c.darkened(0.2), 7.0).box(Vector3(cos(a) * 15, 16, sin(a) * 15), Vector3(6, 34, 6))
+			for q in [[34.0, 25.0, 0.10], [62.0, 21.0, -0.16], [88.0, 15.0, 0.22]]:
+				var was := m.at
+				m.at = was * Transform3D(Basis.from_euler(Vector3(q[2], 0, q[2] * 0.6)), Vector3(0, q[0], 0))
+				for i in 18:
+					var a := TAU * i / 18.0
+					var keep := m.at
+					m.at = keep * Transform3D(Basis(Vector3.UP, a), Vector3.ZERO)
+					var wide: float = q[1] * 0.36
+					m.paint(c.lightened(0.08), 5.0).box(Vector3(0, 0, q[1]), Vector3(wide, 2.6, 3.2))
+					m.paint(Color(l.glow), 2.0).box(Vector3(0, 0, q[1] + 1.7), Vector3(wide * 0.98, 0.5, 0.2))
+					m.at = keep
+				m.at = was
+			m.paint(Color("ff4a78"), 2.0).tube(Vector3(0, 112, 0), 3.0, 0.2, 9, 1, 8)
+	m.at = Transform3D.IDENTITY
+
 static func _leaves(m: Look.Maker, p: Vector3, rng: RandomNumberGenerator, zone: int, n: int) -> void:
 	var tones: Array = [[Color("b0702a"), Color("8a5a24"), Color("c89a3a")], [Color("5c7a3a"), Color("86903c"), Color("4a6034")], [Color("6a4a2a"), Color("7a3a1c"), Color("5a4a34")], [Color("dfe9f0"), Color("dfe9f0"), Color("a8c0b0")], [Color("4a6a8a"), Color("7a4a8a"), Color("3a8a8a")]][zone]
 	for i in n * 7:
@@ -271,6 +509,9 @@ static func _tower(m: Look.Maker, o: Vector3, s: Vector3, c: Color, rng: RandomN
 			m.at = Transform3D(Basis.from_euler(Vector3(0, 0, rng.randf_range(-0.18, 0.18) if rng.randf() < 0.5 else 0.0)), p)
 			m.box(Vector3.ZERO, Vector3(3.4, 0.25, 1.4) if side < 2 else Vector3(1.4, 0.25, 3.4))
 		m.at = Transform3D.IDENTITY
+	_shops(m, o, s, c, rng, more)
+	if body > 13.0 and rng.randf() < 0.6:
+		_bill(m, o, s, rng, minf(body - 5.0, rng.randf_range(8.5, 15.0)))
 
 ## A block of ice: splinters that lean on each other, snow heaped against the foot.
 static func _iceberg(m: Look.Maker, o: Vector3, s: Vector3, rng: RandomNumberGenerator, more: bool) -> void:
@@ -343,6 +584,16 @@ static func _low(m: Look.Maker, o: Vector3, s: Vector3, c: Color, rng: RandomNum
 					m.box(p + Vector3(0, 3.5, 0), Vector3(1.0, 0.07, 0.07))
 				3:
 					m.paint(c.darkened(0.15), 3.0).box(p + Vector3(0, 0.45, 0), Vector3(2.6, 0.9, 1.8))
+	if s.x > 9.0 and rng.randf() < 0.45:               # a billboard on the roof
+		var turn := rng.randi() % 4 * PI * 0.5
+		m.at = Transform3D(Basis(Vector3.UP, turn), Vector3(o.x, top, o.z))
+		m.paint(Color("3a342e"), 1.0)
+		for e in [-1, 1]:
+			m.box(Vector3(e * 2.8, 1.0, -0.2), Vector3(0.24, 2.4, 0.24), 0b110011)
+			m.box(Vector3(e * 2.8, 2.4, -0.9), Vector3(0.14, 0.14, 1.6))
+		m.at = m.at * Transform3D(Basis.IDENTITY, Vector3(0, 4.2, 0))
+		_poster(m, 8.2, 4.2, rng)
+		m.at = Transform3D.IDENTITY
 	if rng.randf() < 0.5:
 		m.paint(Color(l.glow), 2.0).box(Vector3(o.x - s.x * 0.3, top - 0.9, o.z + s.z * 0.5 + 0.1), Vector3(0.8, 0.16, 0.08))
 
@@ -424,16 +675,36 @@ static func _pylon(m: Look.Maker, o: Vector3, s: Vector3, c: Color) -> void:
 ## Three sorts of dead cars.
 static func car(k: int, l: Dictionary) -> ArrayMesh:
 	var m := Look.Maker.new()
-	var c: Color = [Color("7a4630"), Color("6c7470"), Color("8a7a4c")][k].lerp(Color(l.dirt[0]), 0.35)
-	var long: float = [4.2, 4.6, 6.4][k]
-	var high: float = [0.7, 0.75, 1.9][k]
-	m.paint(c, 0.0, 1.0).plate(Vector3(0, 0.35 + high * 0.5, 0), Vector3(1.9, high, long), 0.12, Vector2(0.94, 0.97))
+	var c: Color = [Color("8a3a26"), Color("4c6a72"), Color("8f7a44")][k].lerp(Color(l.dirt[0]), 0.22)
+	var long: float = [4.3, 4.7, 6.6][k]
+	var glass := Color("12181c")
 	if k < 2:
-		m.paint(Color("15171a"), 1.0).plate(Vector3(0, 0.35 + high + 0.28, 0.25), Vector3(1.62, 0.62, long * 0.5), 0.10, Vector2(0.80, 0.68))
-	else:
-		m.paint(Color("15171a"), 1.0).box(Vector3(0, 0.35 + high * 0.72, -long * 0.5 - 0.01), Vector3(1.5, 0.6, 0.04))
+		m.paint(c, 0.0, 1.0).plate(Vector3(0, 0.72, 0), Vector3(1.92, 0.62, long), 0.14, Vector2(0.94, 0.985))
+		m.paint(c.darkened(0.25), 0.0, 0.6).plate(Vector3(0, 0.40, 0), Vector3(1.98, 0.22, long * 1.01), 0.05)
+		var cab := long * (0.48 if k == 0 else 0.62)
+		var back := 0.25 if k == 0 else 0.55
+		m.paint(glass, 1.0).plate(Vector3(0, 1.27, back), Vector3(1.64, 0.56, cab), 0.08, Vector2(0.80, 0.70 if k == 0 else 0.84))
+		m.paint(c, 0.0, 1.0).plate(Vector3(0, 1.57, back), Vector3(1.32, 0.09, cab * (0.70 if k == 0 else 0.84)), 0.03)
+		for e in [-1, 1]:                              # the posts between the windows
+			for z in [-0.42, 0.02, 0.42]:
+				m.at = Transform3D(Basis(Vector3(0, 0, 1), e * 0.27), Vector3(e * 0.745, 1.27, back + z * cab * 0.86))
+				m.box(Vector3.ZERO, Vector3(0.05, 0.62, 0.09))
+			m.at = Transform3D.IDENTITY
+			m.paint(Color("d8d2c0"), 1.0).box(Vector3(e * 0.66, 0.78, -long * 0.5 - 0.01), Vector3(0.36, 0.17, 0.05))
+			m.paint(Color("7a1c14"), 1.0).box(Vector3(e * 0.70, 0.80, long * 0.5 + 0.01), Vector3(0.30, 0.15, 0.05))
+			m.paint(c, 0.0, 1.0)
+		m.paint(Color("2a2a2a"), 1.0).box(Vector3(0, 0.76, -long * 0.5 - 0.005), Vector3(0.84, 0.18, 0.04))
+	else:                                              # a van with a box behind
+		m.paint(c, 0.0, 1.0).plate(Vector3(0, 1.20, -long * 0.36), Vector3(1.94, 1.5, long * 0.27), 0.16, Vector2(0.92, 0.72), Vector2(0, 0.2))
+		m.paint(glass, 1.0).plate(Vector3(0, 1.55, -long * 0.415), Vector3(1.62, 0.62, long * 0.17), 0.06, Vector2(0.9, 0.7), Vector2(0, 0.16))
+		m.paint(Color("b0a890").lerp(Color(l.dirt[0]), 0.25), 5.0).box(Vector3(0, 1.62, long * 0.14), Vector3(2.1, 2.1, long * 0.70))
+		m.paint(c, 0.0, 1.0).box(Vector3(0, 1.5, long * 0.14), Vector3(2.14, 0.34, long * 0.70), 0b000011)
+		m.paint(Color("24211e"), 1.0).box(Vector3(0, 0.50, 0), Vector3(1.5, 0.24, long * 0.96))
 	for i in 4:
-		m.paint(Color("101010"), 1.0).tube(Vector3((i % 2 - 0.5) * 1.75, 0.32, (i / 2 - 0.5) * long * 0.62), 0.33, 0.33, 0.24, 0, 9)
+		var o := Vector3((i % 2 - 0.5) * 1.72, 0.36, (i / 2 - 0.5) * long * 0.62)
+		m.paint(Color("0a0a0a"), 1.0).box(o + Vector3(0, 0.22, 0), Vector3(0.40, 0.34, 0.92))
+		m.paint(Color("15130f"), 1.0).tube(o, 0.36, 0.36, 0.26, 0, 10)
+		m.paint(Color("8a847a"), 1.0).tube(o, 0.17, 0.17, 0.28, 0, 7)
 	return m.mesh()
 
 ## A sagging cable.
@@ -567,6 +838,8 @@ static func far(m: Look.Maker, zone: int, l: Dictionary, seed_: int, many: int) 
 		var d := rng.randf_range(150.0, 230.0) if near else rng.randf_range(260.0, 430.0)
 		var p := Vector3(cos(a) * d, 0, sin(a) * d)
 		m.no = i
+		if near and p.distance_to(LAND[zone]) < 78.0:  # room for the giant
+			continue
 		if zone == 3:
 			m.paint(Color("c4d4e2"), 6.0).rock(p, Vector3(d * 0.42, d * rng.randf_range(0.30, 0.62), d * 0.42), rng, 0.20, 7, 4)
 			continue

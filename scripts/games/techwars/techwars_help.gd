@@ -26,7 +26,7 @@ const HOW := [
 	"One yellow crate is hidden in every mission. It holds a chip. Fit up to three chips in the Hangar, under Upgrades; the same chip found again gets stronger.",
 	"Drones: the Eagle shows the whole field from above, the Wasp you fly yourself into a robot, the others fight beside you, mend you or draw fire. After a flight a drone needs some time.",
 	"Shoot the foot of a building and it falls away from you: robots under it are crushed, and its rubble blocks the street. Bridges can be blown up too, then robots have to go round. Lamp posts and trees fall across the road.",
-	"At night you see little, and so do they: stay out of the lamps and they find you late. Night vision shows everything in green, but a bright flash blinds it.",
+	"At night you see little, and so do they: stay out of the lamps and they find you late. Night vision shows everything in green, but a bright flash blinds it. Shoot a street lamp and its light goes out.",
 	"The song's name stands on the screen when it starts. Play it less there or in the pause menu and it comes up rarely; Never and More are there too.",
 	"Some things are never sold: a feat brings them, like shooting off 150 robot parts or winning an online battle. The Hangar shows each feat and how far you are.",
 	"A module changes how the suit works, for example armor that mends itself. You can carry one at a time.",

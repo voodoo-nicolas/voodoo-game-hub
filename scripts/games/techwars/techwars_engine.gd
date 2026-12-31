@@ -73,6 +73,7 @@ var ammo_max := [1.0, 1.0]
 var wet := false                 # in the canal
 var night := false
 var nv := false                  # night vision
+var lit := false                 # at night: you stand under a burning street lamp, and everybody sees you
 var loud := 0.0                  # seconds they still know where you are, at night
 var jammed := false              # a Static stands near
 var heat := 0.0
@@ -559,6 +560,7 @@ func _suit(dt: float) -> void:
 	energy = minf(run_max, energy + (0.0 if running else 24.0 * (1.0 + st.charge)) * dt)
 	fuel = minf(jet_max, fuel + (0.0 if jets else (30.0 if on_ground else 7.0) * (1.0 + st.charge)) * dt)
 	loud = maxf(0.0, loud - dt)
+	lit = night and pos.y < 6.0 and map.posts.any(func(q): return q.k == "lamp" and not q.down and Vector2(q.p.x + sin(q.yaw) * 2.0 - pos.x, q.p.z + cos(q.yaw) * 2.0 - pos.z).length() < 5.0)
 	quiet += dt
 	if mod == "nano" and quiet > 2.0 and hp < hp_max:
 		hp = minf(hp_max, hp + hp_max * 0.011 * dt)
@@ -1138,7 +1140,7 @@ func _robot(r: Dictionary, dt: float) -> void:
 	var dir := to / maxf(d, 0.01)
 	if (_slow + r.id) % 12 == 0:
 		r.sees = map.sees(middle(r) + Vector3(0, 0.8 * r.size, 0), eye())
-		if r.sees and night and loud <= 0.0 and d > DARK:
+		if r.sees and night and loud <= 0.0 and not lit and d > DARK:
 			r.sees = false
 		if not r.sees and d < 30.0:                      # face to face under a pipe
 			r.sees = map.sees(r.pos + Vector3(0, 2.2, 0), pos + Vector3(0, 2.2, 0))

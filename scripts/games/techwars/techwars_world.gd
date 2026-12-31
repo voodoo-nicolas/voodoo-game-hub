@@ -275,6 +275,13 @@ func _post_at(i: int, k: float) -> Transform3D:
 		b = Basis((p.d as Vector3).cross(Vector3.UP) * -1.0, k * 1.52) * b
 	return Transform3D(b, p.p + Vector3(0, 0.25 * k, 0))
 
+var _glow: MultiMesh
+var _glow_mat: ShaderMaterial
+const GLOW_K := 0.62
+
+func _light_at(i: int) -> Transform3D:
+	return Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3(0, -50, 0)) if engine.map.posts[i].down else _post_at(i, 0.0)
+
 func _make_posts() -> void:
 	var by := {}
 	for i in engine.map.posts.size():
@@ -297,6 +304,21 @@ func _make_posts() -> void:
 		node.custom_aabb = AABB(Vector3(-125, -5, -125), Vector3(250, 30, 250))
 		stage.add_child(node)
 		_posts[k] = mm
+		if k == "lamp" and (look.night or look.neon or engine.zone == 4):      # they burn: the light goes out when they fall
+			_glow = MultiMesh.new()
+			_glow.transform_format = MultiMesh.TRANSFORM_3D
+			_glow.mesh = Build.glow()
+			_glow.instance_count = by[k].size()
+			for n in by[k].size():
+				_glow.set_instance_transform(n, _light_at(by[k][n]))
+			var g := MultiMeshInstance3D.new()
+			g.multimesh = _glow
+			_glow_mat = Look.plain(Look.GLOW, look, {"lamp": Color(look.glow).lerp(Color("ffc98a"), 0.0 if look.neon else (0.85 if look.night else 0.4))})
+			_glow_mat.set_shader_parameter("strong", GLOW_K)
+			g.material_override = _glow_mat
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			g.custom_aabb = node.custom_aabb
+			stage.add_child(g)
 
 ## The yellow crate, and your drones: made now, so that nothing stops the picture later.
 func _make_things() -> void:
@@ -347,6 +369,11 @@ func _make_far() -> void:
 	var m := Look.Maker.new()
 	Build.far(m, engine.zone, look, engine.seed_used, [54, 80, 110][quality])
 	_mesh(m.mesh(), _city)
+	var g := Look.Maker.new()                          # the giant stands clear of the haze
+	Build.landmark(g, engine.zone, look)
+	var mat := _city.duplicate() as ShaderMaterial
+	mat.set_shader_parameter("fog_k", float(look.fog[1]) * (0.42 if engine.zone != 3 else 0.30))
+	_mesh(g.mesh(), mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _make_cars() -> void:
 	var mat := Look.surface(Look.HULL, look, _real(), {"burnt": 0.35, "power": 0.0})
@@ -682,6 +709,8 @@ func _falling(dt: float) -> void:
 		q[1] += dt / 0.75
 		var p: Dictionary = engine.map.posts[q[0]]
 		p["d"] = q[2]
+		if p.k == "lamp" and _glow != null:
+			_glow.set_instance_transform(_post_no[q[0]], _light_at(q[0]))
 		(_posts[p.k] as MultiMesh).set_instance_transform(_post_no[q[0]], _post_at(q[0], minf(1.0, q[1] * q[1])))
 		if q[1] >= 1.0:
 			_post_falls.erase(q)
@@ -717,6 +746,8 @@ func sync(dt: float) -> void:
 	nv = move_toward(nv, 1.0 if e.nv and e.wasp == null else 0.0, dt * 5.0)
 	if _env != null:                                   # night vision makes the most of what light there is; fire blinds it
 		_blind = maxf(0.0, _blind - dt * 1.6)
+		if _glow_mat != null:
+			_glow_mat.set_shader_parameter("strong", GLOW_K * lerpf(1.0, 0.09, nv))
 		_env.tonemap_exposure = lerpf(1.0, 13.0 if e.night else 1.7, nv) * (1.0 + _blind * 1.5 * nv)
 	_smoke_t -= dt
 	if _smoke_t <= 0.0:
