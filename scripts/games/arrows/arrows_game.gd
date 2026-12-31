@@ -269,6 +269,7 @@ func _build_ui() -> void:
 		"pause_plain": true,   # §19f: bare words
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"info": info,
+		"play_look": "keycap", "play_color": Color("f2a516"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Clear the board. Tap an arrow only when its way out is free.",
 		# "logo": _draw_home_logo,  # [2026-11-20] off: the landing art (landing.jpg) is the hero picture now
