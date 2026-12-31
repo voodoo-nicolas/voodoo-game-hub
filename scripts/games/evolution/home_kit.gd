@@ -1322,7 +1322,8 @@ func _dress_result(b: Variant) -> void:
 	if b.flat or b.toggle_mode or b.get_theme_stylebox("normal") is StyleBoxEmpty:
 		return
 	var t: String = b.text.lstrip("▶↺🔁⏭ ")
-	var start := t.strip_edges().to_upper() == tr("Start").to_upper()   # a setup screen of the game's own
+	# "Start": a setup screen of the game's own. "I'm ready": pass-the-phone games.
+	var start := t.strip_edges().to_upper() in [tr("Start").to_upper(), tr("I'm ready").to_upper()]
 	if is_ancestor_of(b) and not start:   # the kit dresses its own; a game's overlay (_overlay) may hold a Start
 		return
 	if not b.has_meta("go") and not start and not RESULT_WORDS.any(func(w): return t.to_upper().begins_with(tr(w).to_upper())):
@@ -1380,6 +1381,8 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 			c.add_theme_color_override("font_color", Color(ink, 0.9))
 	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.0 if hide else 0.85) if ink.get_luminance() > 0.5 else Color(1, 1, 1, 0.25))
 	b.add_theme_constant_override("outline_size", 0 if hide else (10 if bare else 4))
+	if b.has_meta("go"):
+		b.clip_text = true   # a carousel screen gives it its width: long words shrink, they never push it wider
 	_fit_dressed(b, left + right)
 	var fit := _fit_dressed.bind(b, left + right)
 	if not b.has_meta("fitted"):
@@ -1388,7 +1391,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 
 ## The words of a dressed button never run off its shape: smaller letters when they would.
 static func _fit_dressed(b: Button, margins: float) -> void:
-	if b.size.x < 60.0 or b.clip_text or b.autowrap_mode != TextServer.AUTOWRAP_OFF:
+	if b.size.x < 60.0 or (b.clip_text and not b.has_meta("go")) or b.autowrap_mode != TextServer.AUTOWRAP_OFF:
 		return
 	var font := b.get_theme_font("font")
 	var fs := b.get_theme_font_size("font_size")
@@ -3083,7 +3086,10 @@ func _show_options(open_at: String = "") -> void:
 	if st != null and st.has_method("set_invites") and "INVITE_MODES" in st:
 		_opt_section(body, "social", tr("Profile & social"), _opt_social)
 	if cfg.has("options"):
-		var own := _opt_section(body, "game", tr(str(cfg.get("title", consts.get("TITLE", "")))), Callable())
+		var called := str(cfg.get("options_title", cfg.get("title", consts.get("TITLE", "")))).strip_edges()
+		if called == "":   # the name is painted in the Landing's picture (cfg "title": " ")
+			called = _game_id().capitalize()
+		var own := _opt_section(body, "game", tr(called), Callable())
 		_opt_building = true
 		cfg.options.call(own.box)
 		_opt_building = false
