@@ -5,6 +5,9 @@ extends RefCounted
 ## 1 x 1 box (y down, base at 0.93), filled with a left-to-right gradient so
 ## they look turned, a clean outer outline, and a few detail lines.
 ## A piece set (chess_styles.gd) only changes the colours.
+## [2026-12-31] Drawn from games/chess/pieces.png now: solid turned pieces, lit from the upper left
+## (tools/chess_pieces_bake.py). The picture holds only light, one layer per row, tinted here with the set's
+## colours. The polygons below stay as the fallback when the picture is missing.
 ##
 ##     ChessPieces.draw(canvas, ChessEngine.KNIGHT, true, Rect2(...), style)
 ##     style = {"light": Color, "dark": Color, "line": Color, "detail": Color,
@@ -22,7 +25,44 @@ static var _shapes: Dictionary = {}
 ## Detail lines per piece type: [[Vector2, Vector2], ...].
 static var _details: Dictionary = {}
 
-static func draw(c: CanvasItem, ptype: int, white: bool, r: Rect2, style: Dictionary) -> void:
+const SHEET := "res://games/chess/pieces.png"
+const CELL := 256.0
+## Column of each piece type in the sheet, and the rows.
+const COLUMN := {PAWN: 0, KNIGHT: 1, BISHOP: 2, ROOK: 3, QUEEN: 4, KING: 5}
+enum Layer {BASE, LIGHT, SHINE, LINE, GLOW, SHADOW}
+static var _sheet: Texture2D
+static var _looked := false
+
+## `halo` = a soft light behind the piece (dark pieces on a dark screen); `shadow` = on the board under it.
+static func draw(c: CanvasItem, ptype: int, white: bool, r: Rect2, style: Dictionary, shadow := false, halo := Color.TRANSPARENT) -> void:
+	if not _looked:
+		_looked = true
+		if ResourceLoader.exists(SHEET):
+			_sheet = load(SHEET)
+	if _sheet == null or not COLUMN.has(ptype):
+		_draw_flat(c, ptype, white, r, style)
+		return
+	c.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if shadow:
+		_layer(c, ptype, Layer.SHADOW, r, Color(0, 0, 0, 0.75))
+	if halo.a > 0.0:
+		_layer(c, ptype, Layer.GLOW, r, halo)
+	var line: Color = style.get("line", Color.BLACK)
+	if style.has("glow"):
+		line = style.glow
+		_layer(c, ptype, Layer.GLOW, r, Color(line, 0.75))
+	_layer(c, ptype, Layer.LINE, r, Color(line, line.a * 0.9))
+	_layer(c, ptype, Layer.BASE, r, style.get("dark", Color.GRAY))
+	_layer(c, ptype, Layer.LIGHT, r, style.get("light", Color.WHITE))
+	_layer(c, ptype, Layer.SHINE, r, Color(style.get("shine", Color.WHITE), style.get("gloss", 0.8)))
+
+static func _layer(c: CanvasItem, ptype: int, row: int, r: Rect2, col: Color) -> void:
+	# The cell's top is left out: drawn small, the row above bled in there as a faint line. A shadow is only at the foot.
+	var cut: float = 0.5 if row == Layer.SHADOW else 5.0 / CELL
+	c.draw_texture_rect_region(_sheet, Rect2(r.position + Vector2(0, r.size.y * cut), Vector2(r.size.x, r.size.y * (1.0 - cut))),
+		Rect2(COLUMN[ptype] * CELL, (row + cut) * CELL, CELL, CELL * (1.0 - cut)), col)
+
+static func _draw_flat(c: CanvasItem, ptype: int, _white: bool, r: Rect2, style: Dictionary) -> void:
 	if _shapes.is_empty():
 		_build()
 	var shapes: Array = _shapes.get(ptype, [])
