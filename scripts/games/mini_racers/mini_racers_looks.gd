@@ -581,7 +581,8 @@ static func _lean(code: String) -> String:
 static func shader(code: String) -> Shader:
 	if not _shaders.has(code):
 		var s := Shader.new()
-		s.code = code.replace("AIR\n", AIR + "\n").replace("CULL;", "cull_back;")
+		# git checks this file out with Windows line ends: without the first step AIR is never put in and the shader fails
+		s.code = code.replace("\r\n", "\n").replace("AIR\n", AIR + "\n").replace("CULL;", "cull_back;")
 		if lean and code in [FLOOR, ROAD, WALL, THING, THING2]:
 			s.code = _lean(s.code)
 		_shaders[code] = s
