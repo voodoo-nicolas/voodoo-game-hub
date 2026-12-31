@@ -1937,7 +1937,12 @@ class _PlayPlate extends Control:
 		if word == "":
 			return
 		var sub: String = lines[1].strip_edges() if lines.size() > 1 else ""
-		var th := h * (0.70 if sub != "" else 0.92)
+		var heart := word.find("❤")   # "CONTINUE  ❤ 1": the word on tiles, the hearts left under it
+		if heart > 0:
+			sub = word.substr(heart)
+			word = word.left(heart).strip_edges()
+		var small := 0.3 if heart > 0 else 0.17
+		var th := h * ((0.66 if heart > 0 else 0.70) if sub != "" else 0.92)
 		var n := word.length()
 		var units := float(n) - 0.55 * word.count(" ")   # a space is not a whole tile
 		var t := minf(th, (w - 8.0) / units - 5.0)
@@ -1953,6 +1958,23 @@ class _PlayPlate extends Control:
 			fs = int(t * 0.68)
 			x = (w - cut * (t + 5.0) + 5.0) * 0.5
 			y0 = th * 0.5 - t - 4.0
+		if t < 26.0:   # too many letters for tiles a phone can show: one long tile with the word on it
+			if not colors.is_empty():
+				c = colors[0]
+				shade = c.darkened(0.5)
+			if heart > 0:
+				word += "  " + sub
+				sub = ""
+				th = h * 0.94
+			_round(Rect2(0, 6, w, th - 4), shade, 12)
+			_round(Rect2(Vector2.ZERO + sink * 0.5, Vector2(w, th - 5)), c, 12)
+			fs = int(th * 0.5)
+			while fs > 14 and font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 28.0:
+				fs -= 1
+			var at := Vector2(0, th * 0.5 + fs * 0.34)
+			draw_string_outline(font, at, word, HORIZONTAL_ALIGNMENT_CENTER, w, fs, 8, Color(0.05, 0.05, 0.09))
+			draw_string(font, at, word, HORIZONTAL_ALIGNMENT_CENTER, w, fs, Color.WHITE)
+			n = 0
 		for i in n:
 			if word[i] == " " and two:
 				x = (w - (n - cut - 1) * (t + 5.0) + 5.0) * 0.5 - t - 5.0
@@ -1971,8 +1993,8 @@ class _PlayPlate extends Control:
 				draw_string(font, o + Vector2((t - cw) * 0.5, t * 0.75), word[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("22180e") if c.get_luminance() > 0.4 else Color.WHITE)
 			x += t + 5.0
 		if sub != "":
-			draw_string_outline(font, Vector2(0, h - 6), sub, HORIZONTAL_ALIGNMENT_CENTER, w, int(h * 0.17), 8, Color(0, 0, 0, 0.8))
-			draw_string(font, Vector2(0, h - 6), sub, HORIZONTAL_ALIGNMENT_CENTER, w, int(h * 0.17), Color.WHITE)
+			draw_string_outline(font, Vector2(0, h - 6), sub, HORIZONTAL_ALIGNMENT_CENTER, w, int(h * small), 8, Color(0, 0, 0, 0.8))
+			draw_string(font, Vector2(0, h - 6), sub, HORIZONTAL_ALIGNMENT_CENTER, w, int(h * small), Color.WHITE)
 
 ## Re-reads the save and the stats (called every time the Landing shows).
 func refresh() -> void:
