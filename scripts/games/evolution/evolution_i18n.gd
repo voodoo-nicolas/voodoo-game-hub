@@ -234,6 +234,7 @@ const STRINGS := {
 		"Full! Buy Growth in the 🧬 tree to grow": "¡Lleno! Compra Crecimiento en el árbol 🧬 para crecer",
 		"Fullscreen": "Pantalla completa",
 		"Game invites": "Invitaciones a jugar",
+		"Game over": "Fin del juego",
 		"Games played": "Partidas jugadas",
 		"General": "General",
 		"Get away from a bigger creature that was chasing you": "Escapa de una criatura más grande que te perseguía",
