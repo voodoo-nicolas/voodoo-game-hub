@@ -14377,6 +14377,113 @@
    "date": "2026-12-30",
    "ai_tool": "Gemini or ChatGPT (owner; which one not recorded per picture)",
    "ai_plan": "owner-supplied"
+  },
+  {
+   "file": "games/mini_racers/fonts/title.ttf",
+   "what": "Mini Racers: title font",
+   "source": "Google Fonts: Titan One",
+   "author": "Rodrigo Fuenzalida",
+   "licence": "OFL-1.1",
+   "proof": "media/licenses/fonts/titanone-OFL.txt",
+   "url": "https://github.com/google/fonts/tree/main/ofl/titanone",
+   "date": "2026-12-31"
+  },
+  {
+   "file": "games/mini_racers/fonts/menu.ttf",
+   "what": "Mini Racers: menu and race screen font",
+   "source": "Google Fonts: Concert One",
+   "author": "Johan Kallas, Mihkel Virkus",
+   "licence": "OFL-1.1",
+   "proof": "media/licenses/fonts/concertone-OFL.txt",
+   "url": "https://github.com/google/fonts/tree/main/ofl/concertone",
+   "date": "2026-12-31"
+  },
+  {
+   "file": "games/mini_racers/models/dog.glb",
+   "what": "Mini Racers: the dog (Shiba Inu) with its walk and idle animations",
+   "source": "Ultimate Animated Animals, owner's copy D:/dev/3d/quaternius/ultimateanimatedanimals",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+   "date": "2026-12-31"
+  },
+  {
+   "file": "games/mini_racers/models/parts.bin",
+   "what": "Mini Racers: sculpted parts of the cars, drivers, cat, spider and insects",
+   "source": "made by code: tools/mini_racers_models.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-31",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/mini_racers/props.bin",
+   "what": "Mini Racers: household objects, plants and toys",
+   "source": "made by code: tools/mini_racers_props.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-31",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/mini_racers/art/",
+   "what": "Mini Racers: surface grain picture",
+   "source": "painted by code: tools/mini_racers_art.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-31",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/mini_racers/pics/",
+   "what": "Mini Racers menu pictures: courses, modes, cars",
+   "source": "taken in the game by code: tools/mini_racers_shots.gd, tools/bake_mini_racers.gd",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-31",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "media/hub/game_art/mini_racers/tile.webp",
+   "what": "Mini Racers hub tile",
+   "source": "taken in the game by code: tools/mini_racers_shots.gd, title set by tools/mini_racers_cover.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-31",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "media/hub/game_art/mini_racers/hero.webp",
+   "what": "Mini Racers hub cover",
+   "source": "taken in the game by code: tools/mini_racers_shots.gd, title set by tools/mini_racers_cover.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-31",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/mini_racers/sfx/",
+   "what": "Mini Racers sounds: engines, tyres, gravel, wind, fizz, cat, dog, spider, springs, splats, bubbles, wind-up toy, cheer (all computed, no recordings)",
+   "source": "made by code: tools/mini_racers_sounds.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2026-12-31",
+   "processed_by": "Claude Code"
   }
  ]
 }
