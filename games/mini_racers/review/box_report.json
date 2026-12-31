@@ -1,5 +1,5 @@
 {
- "hash": "ce3d55064084cf3e",
+ "hash": "4b03f7367aa43cc1",
  "date": "2026-12-31",
  "screens": [
   {
@@ -72,7 +72,7 @@
    "id": "cup_over",
    "boxes": 1,
    "names": [
-    "@PanelContainer@2171 (PanelContainer)"
+    "@PanelContainer@2161 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -220,7 +220,7 @@
    "id": "cup_over",
    "boxes": 1,
    "names": [
-    "@PanelContainer@2314 (PanelContainer)"
+    "@PanelContainer@2171 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }
