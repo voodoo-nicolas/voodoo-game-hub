@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## TechWars: the rules without a window.  python tools/hunt_run.py res://tools/test_techwars.gd --timeout 100 [part]
-## Parts: map | parts | chain | fall | things | haul:0 | haul:1 | save | money | net:<people>[:seed] (an online battle between computer pilots, messages 90 ms late) | bot:<from>:<to>[:level] (a simple computer pilot plays those missions).
+## Parts: map | parts | chain (or chain:0, chain:1 = halves) | fall | things | haul:0 | haul:1 | save | money | net:<people>[:seed] (an online battle between computer pilots, messages 90 ms late) | bot:<from>:<to>[:level] (a simple computer pilot plays those missions).
 
 const E = preload("res://scripts/games/techwars/techwars_engine.gd")
 const Data = preload("res://scripts/games/techwars/techwars_data.gd")
@@ -25,8 +25,8 @@ func _initialize() -> void:
 		_map()
 	elif part == "parts":
 		_parts()
-	elif part == "chain":
-		_chain()
+	elif part.begins_with("chain"):             # chain, or chain:0 / chain:1 = every other mission
+		_chain(int(part.split(":")[1]) if ":" in part else -1)
 	elif part == "fall":
 		_falls()
 	elif part == "things":
@@ -345,11 +345,13 @@ func _hauls(half: int) -> void:
 			ok(x.won, "the Hauler of mission %d arrives after %.0f s" % [i, secs])
 
 ## Every mission: enough objectives, each of them opens, the next one follows, the last one wins; a checkpoint loads.
-func _chain() -> void:
+func _chain(half := -1) -> void:
 	var least := 99
 	var escorts := 0
 	var all := 0
 	for m in Data.MISSIONS.size():
+		if half >= 0 and m % 2 != half:
+			continue
 		var gs: Array = Data.goals(m)
 		least = mini(least, gs.size())
 		all += gs.size()
