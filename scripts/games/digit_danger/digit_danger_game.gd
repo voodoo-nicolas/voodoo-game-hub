@@ -231,6 +231,7 @@ func _build_home() -> void:
 		"title_font": "res://games/digit_danger/title.ttf",
 		"help": HELP,
 		"info": info,
+		"play_look": "hazard", "play_color": Color("ffd23f"),  # STANDARDS §9.8a
 		"accent": YELLOW,
 		"subtitle": "Keep the right digits. Erase the rest.",
 		"logo": _draw_home_logo,
