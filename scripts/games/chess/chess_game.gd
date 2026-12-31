@@ -400,6 +400,7 @@ func _build_home() -> void:
 		"records_more": [["📜 My Games", HomeKit.PURPLE, _open_archive]],
 		"help": preload("res://scripts/games/chess/chess_help.gd"),
 		"info": info,
+		"play_look": "crown", "play_color": Color("d9a93a"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"solo_heading": "vs Computer",
 		"subtitle": "Play the computer or a friend, or learn step by step.",
