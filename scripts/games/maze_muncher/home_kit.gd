@@ -1275,7 +1275,7 @@ func _dress_stack() -> void:
 const PLAY_LOOKS := ["ticket", "arrow", "ribbon", "slash", "keycap", "plaque", "brush", "chevrons", "medal",
 	"chip", "card", "plank", "stone", "pencil", "tiles", "bubble", "neon", "bulbs", "scroll", "hazard", "pixel",
 	"candy", "die", "gem", "wave", "flag", "target", "chalk", "patch", "rope", "paper", "bolt", "planet", "leaf",
-	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film"]
+	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton"]
 ## Only these nine are ever picked by themselves; the others are chosen for a game (cfg "play_look").
 const PLAY_AUTO := 9
 const PLAY_COLOURS := [Color("ff8a2a"), Color("ff4d5e"), Color("ec4fa8"), Color("9b4dff"), Color("2aa8ff"), Color("17c3c9"), Color("ffc533")]
@@ -1361,10 +1361,10 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	var left: float = {"medal": h + 8.0, "slash": 44.0, "ticket": 34.0, "ribbon": 40.0, "chevrons": 52.0,
 		"chip": h + 10.0, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
 		"bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0, "domino": h * 0.72, "book": 46.0, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4,
-		"paper": 50.0, "hud": 34.0}.get(look, 24.0)
+		"paper": 50.0, "hud": 34.0, "carton": 58.0}.get(look, 24.0)
 	var right: float = {"arrow": h * 0.4 + 10.0, "ticket": 64.0, "ribbon": 40.0, "chevrons": 52.0, "slash": 30.0,
 		"pencil": h * 0.85, "scroll": 44.0, "hazard": 54.0, "flag": h * 0.95, "bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0,
-		"domino": h * 0.72, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4, "hud": 34.0}.get(look, 24.0)
+		"domino": h * 0.72, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4, "hud": 34.0, "carton": 58.0}.get(look, 24.0)
 	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		var sb := StyleBoxEmpty.new()
 		sb.content_margin_left = left
@@ -1379,7 +1379,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 			ink = color.darkened(0.45) if color.get_luminance() > 0.35 else color
 		"paper":
 			ink = Color("1d2a5c")
-		"scroll":
+		"scroll", "carton":
 			ink = Color("3a2310")
 		"neon":
 			ink = color.lerp(Color.WHITE, 0.55)
@@ -1881,6 +1881,23 @@ class _PlayPlate extends Control:
 				for i in n:
 					for y in [h * 0.05, h * 0.87]:
 						_round(Rect2(w * (i + 0.22) / n, y, w / n * 0.56, h * 0.08), Color("f3efe4"), 3)
+			"carton":  # a taped cardboard box, printed like a parcel
+				_round(Rect2(0, 6, w, h - 6), Color(0, 0, 0, 0.5), 4)
+				var o := Vector2(0, sink.y * 0.5)
+				_round(Rect2(o, Vector2(w, h - 6)), c, 4)
+				draw_rect(Rect2(o + Vector2(0, h * 0.80), Vector2(w, h * 0.2 - 7)), color.darkened(0.22))   # the side below the lid
+				draw_line(o + Vector2(0, h * 0.80), o + Vector2(w, h * 0.80), color.darkened(0.45), 2.0)
+				draw_line(o + Vector2(3, 2), o + Vector2(w - 3, 2), Color(1, 1, 1, 0.45), 2.0)
+				for side in [0.0, w - 20.0]:   # packing tape over both ends
+					draw_rect(Rect2(o + Vector2(side, 0), Vector2(20, h - 6)), Color(0.96, 0.89, 0.70, 0.75))
+					draw_line(o + Vector2(side + 5, 0), o + Vector2(side + 5, h - 6), Color(1, 1, 1, 0.5), 2.0)
+				var print_ink := Color(color.darkened(0.72), 0.85)
+				for x in [32.0, w - 50.0]:   # this way up
+					for i in 2:
+						var ax: float = x + i * 11.0
+						draw_colored_polygon(_pts([Vector2(ax - 5, h * 0.40), Vector2(ax, h * 0.27), Vector2(ax + 5, h * 0.40)], o), print_ink)
+						draw_rect(Rect2(o + Vector2(ax - 1.5, h * 0.39), Vector2(3, h * 0.19)), print_ink)
+					draw_rect(Rect2(o + Vector2(x - 6, h * 0.62), Vector2(23, 2.5)), print_ink)
 
 	func _round(r: Rect2, col: Color, rad: float) -> void:
 		var sb := StyleBoxFlat.new()
