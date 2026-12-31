@@ -1275,7 +1275,8 @@ func _dress_stack() -> void:
 const PLAY_LOOKS := ["ticket", "arrow", "ribbon", "slash", "keycap", "plaque", "brush", "chevrons", "medal",
 	"chip", "card", "plank", "stone", "pencil", "tiles", "bubble", "neon", "bulbs", "scroll", "hazard", "pixel",
 	"candy", "die", "gem", "wave", "flag", "target", "chalk", "patch", "rope", "paper", "bolt", "planet", "leaf",
-	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton", "piece", "bullet", "coffin", "buzzer", "cell", "gostone"]
+	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton", "piece", "bullet", "coffin", "buzzer", "cell", "gostone", "rack",
+	"fan", "heart", "fish", "hexes", "photo", "marble", "candle", "wheel"]
 ## Only these nine are ever picked by themselves; the others are chosen for a game (cfg "play_look").
 const PLAY_AUTO := 9
 const PLAY_COLOURS := [Color("ff8a2a"), Color("ff4d5e"), Color("ec4fa8"), Color("9b4dff"), Color("2aa8ff"), Color("17c3c9"), Color("ffc533")]
@@ -1359,12 +1360,12 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	plate.queue_redraw()
 	var h := maxf(b.size.y, b.custom_minimum_size.y)
 	var left: float = {"medal": h + 8.0, "slash": 44.0, "ticket": 34.0, "ribbon": 40.0, "chevrons": 52.0,
-		"chip": h + 10.0, "piece": h + 10.0, "gostone": h + 10.0, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
+		"chip": h + 10.0, "piece": h + 10.0, "gostone": h + 10.0, "rack": h * 0.92, "fan": h * 1.25, "fish": h * 0.95, "hexes": h * 1.25, "photo": h * 1.0, "marble": h + 10.0, "candle": h * 0.62, "wheel": h + 10.0, "heart": h * 1.05, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
 		"bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0, "domino": h * 0.72, "book": 46.0, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4,
 		"paper": 50.0, "hud": 34.0, "carton": 58.0, "bullet": h * 0.32, "coffin": h * 0.42, "buzzer": h * 0.4, "cell": h * 1.0}.get(look, 24.0)
 	var right: float = {"arrow": h * 0.4 + 10.0, "ticket": 64.0, "ribbon": 40.0, "chevrons": 52.0, "slash": 30.0,
 		"pencil": h * 0.85, "scroll": 44.0, "hazard": 54.0, "flag": h * 0.95, "bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0,
-		"domino": h * 0.72, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4, "hud": 34.0, "carton": 58.0, "bullet": h * 0.95, "coffin": h * 0.95, "buzzer": h * 0.4, "cell": h * 0.45}.get(look, 24.0)
+		"domino": h * 0.72, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4, "hud": 34.0, "carton": 58.0, "bullet": h * 0.95, "coffin": h * 0.95, "buzzer": h * 0.4, "cell": h * 0.45, "rack": h * 0.92, "fish": h * 0.6, "hexes": h * 0.3, "photo": h * 0.3, "heart": h * 0.3}.get(look, 24.0)
 	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		var sb := StyleBoxEmpty.new()
 		sb.content_margin_left = left
@@ -1374,7 +1375,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 		b.add_theme_stylebox_override(st, sb)
 	if look in ["medal", "chip"] and b.text.begins_with("▶"):   # they carry a triangle of their own
 		b.text = b.text.trim_prefix("▶").strip_edges()
-	var bare := look in ["chevrons", "medal", "chip", "piece", "die", "planet", "target", "neon", "hud", "chalk"]  # text on the background itself
+	var bare := look in ["chevrons", "medal", "chip", "piece", "die", "planet", "target", "neon", "hud", "chalk", "fan", "marble", "candle", "wheel"]  # text on the background itself
 	var ink := Color.WHITE if bare or color.get_luminance() < 0.55 else Color("14121c")
 	match look:
 		"card", "domino", "bone":  # ivory things
@@ -1385,7 +1386,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 			ink = Color("3a2310")
 		"neon":
 			ink = color.lerp(Color.WHITE, 0.55)
-		"plank", "stone", "brick", "book", "coffin", "hazard", "kerb", "film", "bulbs", "buzzer", "cell":  # drawn darker than the colour itself
+		"plank", "stone", "brick", "book", "coffin", "hazard", "kerb", "film", "bulbs", "buzzer", "cell", "rack", "fish", "hexes", "photo", "heart":  # drawn darker than the colour itself
 			ink = Color("fff6e0")
 	var hide := look == "tiles"  # the plate writes the word itself, a letter to a tile
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
@@ -1582,6 +1583,129 @@ class _PlayPlate extends Control:
 				draw_arc(mid, r * 0.88, PI * 1.05, PI * 1.75, 20, Color(1, 1, 1, 0.45), 3.0, true)
 				draw_colored_polygon(_pts([Vector2(-0.42, 0.30), Vector2(-0.46, -0.22), Vector2(-0.20, 0.02), Vector2(0.0, -0.38),
 					Vector2(0.20, 0.02), Vector2(0.46, -0.22), Vector2(0.42, 0.30)].map(func(p): return p * r), mid), Color("ffd66b"))
+			"fan":  # a hand of three cards, the word on a dark strip
+				var y0 := h * 0.5 + sink.y * 0.5
+				_round(Rect2(h * 0.6, h * 0.14, w - h * 0.6, h * 0.72), Color(0, 0, 0, 0.5), h * 0.14)
+				draw_rect(Rect2(h * 1.2, h * 0.84, w - h * 1.3, 3), c)
+				var cw := h * 0.52
+				var ch := h * 0.78
+				for i in 3:
+					draw_set_transform(Vector2(h * (0.36 + 0.24 * i), y0 + absf(i - 1.0) * h * 0.05), (i - 1) * 0.26)
+					_round(Rect2(-cw / 2.0 + 2, -ch / 2.0 + 4, cw, ch), Color(0, 0, 0, 0.35), 7)
+					_round(Rect2(-cw / 2.0, -ch / 2.0, cw, ch), Color("fffaf0"), 7)
+					_frame(Rect2(-cw / 2.0 + 1, -ch / 2.0 + 1, cw - 2, ch - 2), c if i == 2 else c.lerp(Color("fffaf0"), 0.5), 2.0, 6)
+					if i == 2:
+						_heart(Vector2(0, -h * 0.02), h * 0.13, Color("d92b3a"))
+					elif i == 0:
+						_heart(Vector2(-cw * 0.28, -ch * 0.30), h * 0.055, Color("d92b3a"))
+					else:   # a spade: a heart upside down on a foot
+						var sp := Vector2(-cw * 0.24, -ch * 0.29)
+						var s := h * 0.06
+						draw_circle(sp + Vector2(-s * 0.5, s * 0.3), s * 0.56, Color("22222c"))
+						draw_circle(sp + Vector2(s * 0.5, s * 0.3), s * 0.56, Color("22222c"))
+						draw_colored_polygon(_pts([Vector2(-s, s * 0.1), Vector2(0, -s * 1.1), Vector2(s, s * 0.1), Vector2(0, s * 0.5)], sp), Color("22222c"))
+						_tri_up(sp + Vector2(0, s * 1.0), s * 0.6, Color("22222c"))
+				draw_set_transform(Vector2.ZERO)
+			"heart":  # a velvet bar with a big glossy heart at its head
+				_round(Rect2(h * 0.4, h * 0.14 + 6, w - h * 0.4, h * 0.74), shade, h * 0.2)
+				_round(Rect2(Vector2(h * 0.4, h * 0.12) + sink, Vector2(w - h * 0.4, h * 0.74)), c.darkened(0.35), h * 0.2)
+				_frame(Rect2(Vector2(h * 0.4 + 5, h * 0.12 + 5) + sink, Vector2(w - h * 0.4 - 10, h * 0.74 - 10)), Color(1, 0.86, 0.6, 0.5), 2.0, h * 0.15)
+				var mid := Vector2(h * 0.5, h * 0.46) + sink
+				_heart(mid + Vector2(0, 5), h * 0.44, shade)
+				_heart(mid, h * 0.44, c)
+				draw_circle(mid + Vector2(-h * 0.24, -h * 0.2), h * 0.08, Color(1, 1, 1, 0.55))
+			"fish":  # a fish swimming left, tail at the end, the word along its side
+				var pts: Array = []
+				var bx := w - h * 0.62
+				for i in 25:   # the body: nose on the left, thin at the tail
+					var a := PI - TAU * 0.5 * i / 24.0
+					pts.append(Vector2(bx * 0.5 + cos(a) * bx * 0.5, h * 0.5 - sin(a) * h * (0.46 if cos(a) < 0.4 else lerpf(0.46, 0.30, (cos(a) - 0.4) / 0.6))))
+				pts.append_array([Vector2(bx + h * 0.02, h * 0.40), Vector2(w, h * 0.06), Vector2(w - h * 0.16, h * 0.5), Vector2(w, h * 0.94), Vector2(bx + h * 0.02, h * 0.60)])
+				for i in range(1, 24):
+					var a := -TAU * 0.5 * i / 24.0
+					pts.append(Vector2(bx * 0.5 + cos(a) * bx * 0.5, h * 0.5 - sin(a) * h * (0.46 if cos(a) < 0.4 else lerpf(0.46, 0.30, (cos(a) - 0.4) / 0.6))))
+				_shape(pts, shade, drop)
+				_shape(pts, c.darkened(0.2), sink)
+				for i in 3:
+					draw_arc(Vector2(h * (0.52 + 0.0 * i), h * 0.5) + sink, h * 0.30, -PI * 0.38, PI * 0.38, 14, c.lightened(0.3), 3.0, true)
+				draw_circle(Vector2(h * 0.38, h * 0.38) + sink, h * 0.095, Color.WHITE)
+				draw_circle(Vector2(h * 0.36, h * 0.38) + sink, h * 0.05, Color("10131c"))
+				for i in 3:
+					draw_line(Vector2(w - h * 0.42, h * (0.42 + 0.08 * i)) + sink, Vector2(w - h * 0.14, h * (0.24 + 0.26 * i)) + sink, Color(shade, 0.6), 2.0)
+			"hexes":  # a honeycomb plate: a lit cell at the head, half cells behind the word
+				var hexa := func(at: Vector2, r: float) -> Array:
+					var out: Array = []
+					for i in 6:
+						out.append(at + Vector2.UP.rotated(TAU * i / 6.0) * r)
+					return out
+				var cut := h * 0.28
+				var plate: Array = [Vector2(h * 0.5, h * 0.14), Vector2(w - cut, h * 0.14), Vector2(w, h * 0.5), Vector2(w - cut, h * 0.86), Vector2(h * 0.5, h * 0.86)]
+				_shape(plate, shade, drop)
+				_shape(plate, c.darkened(0.35), sink)
+				var mid := Vector2(h * 0.48, h * 0.5) + sink
+				_shape(hexa.call(mid, h * 0.52), shade, Vector2(0, 4))
+				_shape(hexa.call(mid, h * 0.52), c)
+				_shape(hexa.call(mid, h * 0.38), c.lightened(0.25))
+				_tri(mid, h * 0.16, shade)
+			"photo":  # a snapshot with a face, clipped to a card
+				_round(Rect2(h * 0.4, h * 0.16 + 6, w - h * 0.4, h * 0.70), shade, 10)
+				_round(Rect2(Vector2(h * 0.4, h * 0.14) + sink, Vector2(w - h * 0.4, h * 0.70)), c.darkened(0.25), 10)
+				draw_set_transform(Vector2(h * 0.46, h * 0.5) + sink, -0.08)
+				_round(Rect2(-h * 0.36 + 3, -h * 0.46 + 4, h * 0.72, h * 0.92), Color(0, 0, 0, 0.4), 4)
+				_round(Rect2(-h * 0.36, -h * 0.46, h * 0.72, h * 0.92), Color("fbf7ec"), 4)
+				_round(Rect2(-h * 0.30, -h * 0.40, h * 0.60, h * 0.64), c.lightened(0.35), 2)
+				draw_circle(Vector2(0, -h * 0.13), h * 0.14, shade)
+				_round(Rect2(-h * 0.22, h * 0.04, h * 0.44, h * 0.20), shade, h * 0.10)
+				draw_set_transform(Vector2.ZERO)
+			"marble":  # a glass marble with a swirl, its track under the word
+				var r := h * 0.46
+				var mid := Vector2(r + 3, h * 0.48) + sink
+				_round(Rect2(r, h * 0.12, w - r - 4, h * 0.70), Color(0, 0, 0, 0.45), h * 0.14)
+				_round(Rect2(r, h * 0.80, w - r - 4, 4), c, 2)
+				draw_circle(mid + Vector2(2, 5), r, Color(0, 0, 0, 0.4))
+				draw_circle(mid, r, c.darkened(0.35))
+				draw_circle(mid + Vector2(r, r) * 0.05, r * 0.86, c)
+				draw_arc(mid + Vector2(-r * 0.5, r * 0.25), r * 0.8, -PI * 0.42, PI * 0.22, 18, Color(1, 1, 1, 0.75), r * 0.2, true)
+				draw_arc(mid + Vector2(-r * 0.2, r * 0.4), r * 0.7, -PI * 0.42, PI * 0.12, 18, c.darkened(0.5), r * 0.13, true)
+				draw_circle(mid - Vector2(r, r) * 0.38, r * 0.2, Color(1, 1, 1, 0.85))
+			"candle":  # a candle burning at the head of a line of melted wax
+				var x := h * 0.26
+				for i in 4:
+					draw_circle(Vector2(x, h * 0.24), h * (0.42 - 0.08 * i), Color(c, 0.07 + 0.03 * i))
+				_round(Rect2(0, h * 0.86, w, 5), Color(c, 0.75), 3)
+				_round(Rect2(x - h * 0.13, h * 0.42, h * 0.26, h * 0.48), Color("efe4cc"), 6)
+				_round(Rect2(x - h * 0.13, h * 0.42, h * 0.08, h * 0.26), Color("fffaf0"), 4)
+				_round(Rect2(x - h * 0.22, h * 0.82, h * 0.44, h * 0.09), Color("d8c9a8"), 6)
+				draw_line(Vector2(x, h * 0.42), Vector2(x, h * 0.33), Color("2a1c14"), 3.0)
+				_shape([Vector2(x, h * 0.02), Vector2(x + h * 0.085, h * 0.22), Vector2(x + h * 0.06, h * 0.33), Vector2(x, h * 0.37), Vector2(x - h * 0.06, h * 0.33), Vector2(x - h * 0.085, h * 0.22)], c)
+				_shape([Vector2(x, h * 0.14), Vector2(x + h * 0.04, h * 0.26), Vector2(x, h * 0.35), Vector2(x - h * 0.04, h * 0.26)], Color("fff6d0"))
+			"wheel":  # a prize wheel with its pointer
+				var r := h * 0.47
+				var mid := Vector2(r + 3, h * 0.5) + sink * 0.5
+				_round(Rect2(r, h * 0.16, w - r, h * 0.68), Color(0, 0, 0, 0.5), h * 0.2)
+				draw_rect(Rect2(h * 1.1, h * 0.82, w - h * 1.2, 3), c)
+				draw_circle(mid, r, Color("fff2d0"))
+				var seg := [c, Color("ffd23c"), Color("35c2e8"), Color("ff7a3c")]
+				for i in 8:
+					var a0 := TAU * i / 8.0
+					var wedge := PackedVector2Array([mid])
+					for k in 6:
+						wedge.append(mid + Vector2.RIGHT.rotated(a0 + TAU / 8.0 * k / 5.0) * r * 0.9)
+					draw_colored_polygon(wedge, seg[i % 4])
+				draw_circle(mid, r * 0.26, Color("fff2d0"))
+				_tri(mid, r * 0.14, shade)
+				_shape([mid + Vector2(-r * 0.16, -r * 1.06), mid + Vector2(r * 0.16, -r * 1.06), mid + Vector2(0, -r * 0.7)], Color("d3202a"))
+			"rack":  # the blue rack of Four in a Row: a red disc in the hole on the left, a yellow one on the right
+				_round(Rect2(0, h * 0.10, w, h * 0.90), c.darkened(0.55), h * 0.16)
+				_round(Rect2(sink, Vector2(w, h * 0.92)), c, h * 0.16)
+				_round(Rect2(Vector2(6, 5) + sink, Vector2(w - 12, 5)), c.lightened(0.35), 3)
+				var r := h * 0.33
+				for d in [[r + h * 0.14, Color("e8322e")], [w - r - h * 0.14, Color("ffcf1f")]]:
+					var mid := Vector2(d[0], h * 0.47) + sink
+					draw_circle(mid, r * 1.10, c.darkened(0.45))
+					draw_circle(mid, r, d[1])
+					draw_arc(mid, r * 0.68, 0.0, TAU, 28, (d[1] as Color).darkened(0.22), maxf(2.0, r * 0.12), true)
+					draw_arc(mid, r * 0.88, PI * 1.05, PI * 1.6, 14, Color(1, 1, 1, 0.55), maxf(2.0, r * 0.08), true)
 			"gostone":  # a polished stone set on a strip of the wooden board (Five in a Row)
 				var r := h * 0.46
 				var strip := Rect2(Vector2(r, h * 0.10) + sink, Vector2(w - r, h * 0.76))
@@ -2026,6 +2150,9 @@ class _PlayPlate extends Control:
 
 	func _tri(at: Vector2, r: float, col: Color) -> void:
 		draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.6, -r * 0.9), at + Vector2(r, 0), at + Vector2(-r * 0.6, r * 0.9)]), col)
+
+	func _tri_up(at: Vector2, r: float, col: Color) -> void:
+		draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r * 0.8, r * 0.5), at + Vector2(-r * 0.8, r * 0.5)]), col)
 
 	func _heart(at: Vector2, r: float, col: Color) -> void:
 		draw_circle(at + Vector2(-r * 0.5, -r * 0.3), r * 0.56, col)
