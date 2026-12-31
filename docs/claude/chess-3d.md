@@ -31,3 +31,6 @@ colours, their alpha says what an army recolours (KEEP / CLOTH / METAL; `LOOK` i
 ## Not built
 Skull mode, playing a friend or online, clocks, puzzles, cloud save, own hub pictures (tile and hero are Chess's), more fight variants. Not hand-played,
 not tried on a phone, sounds unheard.
+
+## First start (measured 2026-12-31, blanca, exported PC build, Forward+)
+True first start: the Landing stands still 14.9 s + 5.5 s once (shaders), then the first fight's longest stop is 1.0 s. Second start: 1.8 s. About 20 pictures a second at 1280x720 on the UHD 600. The shared kit `warm_start.gd` (not on master yet on that day) is the way to hide it.
