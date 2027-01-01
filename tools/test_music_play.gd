@@ -42,6 +42,10 @@ func _run() -> void:
 		quit(1)
 		return
 	var lib: Node = music.library
+	for c in lib.get_children():   # the live list must not replace the test one halfway
+		if c is HTTPRequest:
+			c.cancel_request()
+			c.free()
 	lib.clear()
 	check(lib != null and lib.enabled, "Music has its library")
 	lib._apply(list)
@@ -74,10 +78,10 @@ func _run() -> void:
 	check(music._key == "", "a game set off gets no music")
 	simon.free()
 
-	# "Where it plays": the hub has calm, Arcade lively (+ snake lo-fi).
+	# "Where it plays": the hub has its own style, Arcade lively (+ snake lo-fi).
 	var hub := _screen("res://scenes/hub/hub.tscn")
 	music._on_scene_changed()
-	check(music._auto and music._style == "calm" and music._owner_ref == null, "hub screens get calm by themselves")
+	check(music._auto and music._style == music.HUB_STYLE and music._owner_ref == null, "hub screens get the hub's own music by themselves")
 	var key_hub: String = music._key
 	var opts := _screen("res://scenes/hub/options.tscn")
 	hub.free()

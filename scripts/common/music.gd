@@ -346,7 +346,9 @@ func next_song() -> void:
 func _pick_song(ready: Array, turn: int) -> int:
 	var taste := song_taste()
 	if not ready.any(func(t): return taste.has(str(t.get("title", "")))):
-		return posmod(turn, ready.size())
+		# A song that just landed moves the others along in the list: never the one playing again (2027-01-01).
+		var i := posmod(turn, ready.size())
+		return posmod(i + 1, ready.size()) if ready.size() > 1 and str(ready[i].id) == _dl else i
 	var odds := ready.map(func(t): return 0.0 if str(t.id) == _dl and ready.size() > 1 else float(TASTE_ODDS.get(clampi(int(taste.get(str(t.get("title", "")), 0)), -2, 1), 1.0)))
 	var at := randf() * float(odds.reduce(func(a, b): return a + b, 0.0))
 	for i in ready.size():
