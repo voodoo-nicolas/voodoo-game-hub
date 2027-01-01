@@ -356,6 +356,7 @@ func _build_home() -> void:
 		"menu_color": Color("a6ff3c"),
 		"help": preload("res://scripts/games/spider/spider_help.gd"),
 		"info": info,
+		"play_look": "web", "play_color": Color("b48cff"),  # STANDARDS §9.8a
 		"accent": HomeKit.PURPLE,
 		"subtitle": "Build King-to-Ace runs in one suit to clear them away.",
 		"logo": _draw_home_logo,
@@ -421,6 +422,7 @@ func _open_daily() -> void:
 	var today := _day_back(0)
 	body.add_child(HomeKit.label(tr("The same cards for everyone, new every day."), 24, HomeKit.DIM, true, true))
 	var go := HomeKit.neon_button("▶ " + tr("Today") + ("  ✔" if done.has(today) else ""), HomeKit.GO, 32, 96)
+	home.dress_play(go)
 	go.name = "Today"
 	go.pressed.connect(_play_day.bind(today, parts[0]))
 	body.add_child(go)

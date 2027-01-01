@@ -41,3 +41,4 @@ word_ladder|one Options menu, a ladder on its side for Easy / Resume / Play Agai
 word_search|one Options menu, a strip of the letter grid with a marker ring for Easy / Resume / Next Puzzle instead of green, no suggestions during play|game
 word_wheel|one Options menu, a colourful wheel for Play / Resume / Next level instead of green, no suggestions during play|game
 yacht|one Options menu, a red die for NEW GAME / Start / Resume / Play Again instead of green, no suggestions during play|game
+mini_racers|one Options menu with the controls in their own section, the yellow ruler for every main button and a toy blue instead of green, no suggestions during play|controls
