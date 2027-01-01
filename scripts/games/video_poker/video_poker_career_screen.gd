@@ -13,6 +13,7 @@ const Table = preload("res://scripts/games/video_poker/video_poker_table.gd")
 const HomeKit = preload("res://scripts/games/video_poker/home_kit.gd")
 const PokerFx = preload("res://scripts/games/video_poker/video_poker_fx.gd")
 
+var kit: Node             # the Landing kit, for the look of Play
 var profile
 var variant := "holdem"
 var title_label: Label
@@ -137,4 +138,6 @@ func _card(index: int, step: int, st: Dictionary, earned: Dictionary, current: b
 	go.disabled = not open_stage
 	go.pressed.connect(start_pressed.emit.bind(str(st.id)))
 	v.add_child(go)
+	if open_stage and current and is_instance_valid(kit):
+		kit.dress_play(go)   # like PLAY (§9.8a)
 	return panel

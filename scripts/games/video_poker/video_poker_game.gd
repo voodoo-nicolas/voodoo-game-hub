@@ -482,6 +482,7 @@ func _build_ui() -> void:
 	home = HomeKit.new({
 		"help": HELP,
 		"info": info,
+		"play_look": "chip", "play_color": Color("e0384a"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"art": LANDING_ART,  # the Classic picture; _set_skin swaps in the Voodoo one
 		"subtitle": "Hold'em, Omaha, Draw, Stud and more. Play chips only.",
@@ -920,7 +921,9 @@ func _open_menu(v: String) -> void:
 	mode = ""
 	home.hide_home()
 	_show_screen("menu")
-	menu.open(v, _menu_data(v))
+	var md: Dictionary = _menu_data(v)
+	md["kit"] = home   # its Quick game is dressed like PLAY
+	menu.open(v, md)
 
 func _menu_data(v: String) -> Dictionary:
 	var hands: Array = History.load_all().filter(func(h): return str(h.get("variant", "holdem")) == v and int(h.get("hero", -1)) >= 0)
@@ -1085,6 +1088,7 @@ func _open_sheet(title: String, build: Callable, start_text: String, start: Call
 	var go := HomeKit.neon_button(tr(start_text), HomeKit.LIME, 32, 84)
 	go.pressed.connect(start)
 	box.add_child(go)
+	home.dress_play(go)   # like PLAY (§9.8a)
 	var cancel := HomeKit.neon_button(tr("Cancel"), HomeKit.DIM, 26, 66)
 	HomeKit.bare_button(cancel, HomeKit.GOLD)
 	cancel.pressed.connect(_cancel_sheet)
@@ -1293,6 +1297,7 @@ func _open_career() -> void:
 	mode = "career"
 	home.hide_home()
 	_show_screen("career")
+	career_screen.kit = home
 	career_screen.open(profile, str(prefs.variant))
 
 func _leave_career() -> void:
