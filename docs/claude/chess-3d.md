@@ -34,3 +34,9 @@ not tried on a phone, sounds unheard.
 
 ## First start (measured 2026-12-31, blanca, exported PC build, Forward+)
 True first start: the Landing stands still 14.9 s + 5.5 s once (shaders), then the first fight's longest stop is 1.0 s. Second start: 1.8 s. About 20 pictures a second at 1280x720 on the UHD 600. The shared kit `warm_start.gd` (not on master yet on that day) is the way to hide it.
+
+## v2 (owner 2026-12-31: slimmer bishop hats, bigger board, taller king / queen / knights, pick your colour)
+- Hat: `_slim_hat` in `tools/chess_3d_bake.gd` draws the brim in (re-bake, then only bishop.scn changes).
+- Sizes: `SIZE`, `HORSE_SIZE`, `SEAT` in `chess_3d_figure.gd`; `half()` = room in a fight.
+- Bigger board: thinner frame, a longer lens (30 degrees) and, on a wide window, words and buttons beside the board (`_fit` / `SIDE` in `chess_3d_game.gd`) so it gets the whole height.
+- Colours: `COLORS` in `chess_3d_figure.gd` (name, cloth, the enemy's colour); `paint(color, army)` dyes both armies, `sign_look` the flat signs. White keeps light armour, Black dark. Pref `color`.

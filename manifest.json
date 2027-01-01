@@ -258,7 +258,7 @@
     "sketch_it": {"version": 15, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/sketch_it.pck", "scene": "res://scenes/games/sketch_it/sketch_it.tscn", "updated": "2026-12-25"},
     "five_in_row": {"version": 16, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/five_in_row.pck", "scene": "res://scenes/games/five_in_row/five_in_row.tscn", "updated": "2026-12-31"},
     "dominoes": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/dominoes.pck", "scene": "res://scenes/games/dominoes/dominoes.tscn", "updated": "2026-12-31"},
-    "mahjong": {"version": 15, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/mahjong.pck", "scene": "res://scenes/games/mahjong/mahjong.tscn", "updated": "2026-12-25"},
+    "mahjong": {"version": 16, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/mahjong.pck", "scene": "res://scenes/games/mahjong/mahjong.tscn", "updated": "2026-12-31"},
     "tri_peaks": {"version": 16, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/tri_peaks.pck", "scene": "res://scenes/games/tri_peaks/tri_peaks.tscn", "updated": "2026-12-25"},
     "hearts": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/hearts.pck", "scene": "res://scenes/games/hearts/hearts.tscn", "updated": "2026-12-31"},
     "rock_blaster": {"version": 14, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/rock_blaster.pck", "scene": "res://scenes/games/rock_blaster/rock_blaster.tscn", "updated": "2026-12-24"},
@@ -319,7 +319,7 @@
     "hesperia": {"version": 18, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/hesperia.pck", "scene": "res://scenes/games/hesperia/hesperia.tscn", "updated": "2026-12-28"},
     "arrows": {"version": 10, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/arrows.pck", "scene": "res://scenes/games/arrows/arrows.tscn", "updated": "2026-12-31"},
     "block_escape": {"version": 12, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/block_escape.pck", "scene": "res://scenes/games/block_escape/block_escape.tscn", "updated": "2026-12-31"},
-    "lot_escape": {"version": 6, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/lot_escape.pck", "scene": "res://scenes/games/lot_escape/lot_escape.tscn", "updated": "2026-12-25"},
+    "lot_escape": {"version": 7, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/lot_escape.pck", "scene": "res://scenes/games/lot_escape/lot_escape.tscn", "updated": "2026-12-31"},
     "ancient_assassins": {"version": 24, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/ancient_assassins.pck", "scene": "res://scenes/games/ancient_assassins/ancient_assassins.tscn", "updated": "2026-12-31"},
     "sniper_hold": {"version": 8, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/sniper_hold.pck", "scene": "res://scenes/games/sniper_hold/sniper_hold.tscn", "updated": "2026-12-30"},
     "red_mist": {"version": 15, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/red_mist.pck", "scene": "res://scenes/games/red_mist/red_mist.tscn", "updated": "2026-12-31"},
@@ -351,6 +351,6 @@
     "wave_kings": {"version": 2, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/wave_kings.pck", "scene": "res://scenes/games/wave_kings/wave_kings.tscn", "updated": "2026-12-30"},
     "techwars": {"version": 6, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/techwars.pck", "scene": "res://scenes/games/techwars/techwars.tscn", "updated": "2026-12-31"},
     "mini_racers": {"version": 1, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/mini_racers.pck", "scene": "res://scenes/games/mini_racers/mini_racers.tscn", "updated": "2026-12-31"},
-    "chess_3d": {"version": 1, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/chess_3d.pck", "scene": "res://scenes/games/chess_3d/chess_3d.tscn", "updated": "2026-12-31"}
+    "chess_3d": {"version": 2, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/chess_3d.pck", "scene": "res://scenes/games/chess_3d/chess_3d.tscn", "updated": "2026-12-31"}
   }
 }

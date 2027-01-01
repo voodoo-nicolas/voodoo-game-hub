@@ -99,7 +99,7 @@ func _image(mat: Material) -> Image:
 	return null
 
 ## Adds a mesh. `rigid` >= 0: the whole of it hangs on that bind; else its own bones, renumbered with `remap`.
-func _add(mesh: Mesh, xf: Transform3D, rigid: int, remap: Dictionary = {}, tint: Callable = Callable()) -> void:
+func _add(mesh: Mesh, xf: Transform3D, rigid: int, remap: Dictionary = {}, tint: Callable = Callable(), warp: Callable = Callable()) -> void:
 	for si in mesh.get_surface_count():
 		var a := mesh.surface_get_arrays(si)
 		var mat := mesh.surface_get_material(si)
@@ -112,7 +112,7 @@ func _add(mesh: Mesh, xf: Transform3D, rigid: int, remap: Dictionary = {}, tint:
 		var ws = a[Mesh.ARRAY_WEIGHTS]
 		var per: int = 0 if bs == null else bs.size() / vs.size()
 		for i in vs.size():
-			v.append(xf * vs[i])
+			v.append(warp.call(xf * vs[i]) if warp.is_valid() else xf * vs[i])
 			n.append((xf.basis * ns[i]).normalized())
 			var c := Color.WHITE
 			if im != null and uv != null:
@@ -357,7 +357,8 @@ func _init() -> void:
 			var mine := _binds(mi.skin, skel)
 			for k in mine:
 				remap[mine[k]] = b[k]
-			_add(mi.mesh, Transform3D(), -1, remap, _old_hair if name == "king" and String(mi.name).ends_with("_Head") else Callable())
+			_add(mi.mesh, Transform3D(), -1, remap, _old_hair if name == "king" and String(mi.name).ends_with("_Head") else Callable(),
+				_slim_hat if name == "bishop" and String(mi.name).ends_with("_Hat") else Callable())
 		for g in spec[2]:
 			var gear := _load(KAY + "Assets/gltf/" + g[0] + ".gltf")
 			var hang := skel.get_bone_global_rest(skel.find_bone(g[1]))
@@ -429,6 +430,15 @@ func _init() -> void:
 	for key in hl.get_animation_list():
 		print("  horse %s %.2f s" % [key, hl.get_animation(key).length])
 	quit()
+
+## The wizard's hat is a metre and a half wide as it comes (owner 2026-12-31: "less wide"): the brim is drawn in to
+## just outside his head, the leaning tip stays.
+func _slim_hat(p: Vector3) -> Vector3:
+	var r := Vector2(p.x, p.z).length()
+	if r < 0.55 or p.y > 2.32:
+		return p
+	var k := (0.55 + (r - 0.55) * 0.36) / r
+	return Vector3(p.x * k, p.y, p.z * k)
 
 ## The king is an old man: his brown hair and beard turn white.
 func _old_hair(c: Color, _mat: Material) -> Color:
