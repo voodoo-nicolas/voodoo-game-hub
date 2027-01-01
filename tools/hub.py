@@ -985,13 +985,14 @@ def sound_takes(sound_id: str) -> list[str]:
 def game_sounds(gid: str) -> tuple[list[str], list[str]]:
     """(library files a game's pack carries, ids it names that the library lacks).
     Only games that use sound_lib.gd; ids are "<set>/<name>" string literals
-    whose <set> is a library folder."""
+    whose <set> is a library folder. A game's data-only sets
+    (games/<id>/sets/*/set.json, Chess 3D) name sounds the same way."""
     if not SFX_LIB.is_dir() or gid not in home_kit_users([gid], SOUND_LIB):
         return [], []
     sets = {p.name for p in SFX_LIB.iterdir() if p.is_dir()}
     files: list[str] = []
     missing: list[str] = []
-    for f in sorted((ROOT / "scripts/games" / gid).glob("*.gd")):
+    for f in sorted((ROOT / "scripts/games" / gid).glob("*.gd")) + sorted((ROOT / "games" / gid).glob("sets/*/set.json")):
         if f.name == SOUND_LIB.name:
             continue
         for set_name, name in SOUND_ID_RE.findall(f.read_text(encoding="utf-8")):

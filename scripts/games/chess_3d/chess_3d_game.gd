@@ -5,7 +5,8 @@ extends Control
 ## Rules + computer player: chess_3d_engine.gd (Chess 3D's own copy). The game itself, as data and events:
 ## chess_3d_match.gd; this file is the screen round it and listens to its events. Board, figures, fights, camera:
 ## chess_3d_world.gd (one SubViewport, also the Landing's picture) and chess_3d_figure.gd.
-## Figures: games/chess_3d/models/, baked by tools/chess_3d_bake.gd (KayKit + Quaternius, CC0).
+## Figures: the set in use (games/chess_3d/sets/<id>/, chess_3d_sets.gd); the basic set is baked by
+## tools/chess_3d_bake.gd (KayKit + Quaternius, CC0).
 ## Round the board: chess_3d_hud.gd (clocks, fallen pieces, move line, evaluation bar). What the player has built up
 ## (points, rating, unlocked sets; cloud name "chess_3d"): chess_3d_progress.gd.
 ## Menus: carousel standard (chess_3d_carousel.gd, games/chess_3d/MENU_MAP.md). One look (no Skull mode yet).
@@ -28,6 +29,7 @@ const Progress = preload("res://scripts/games/chess_3d/chess_3d_progress.gd")
 const Shelf = preload("res://scripts/games/chess_3d/chess_3d_shelf.gd")
 const Flat = preload("res://scripts/games/chess_3d/chess_3d_flat.gd")
 const School = preload("res://scripts/games/chess_3d/chess_3d_school.gd")
+const Sets = preload("res://scripts/games/chess_3d/chess_3d_sets.gd")
 const Styles = preload("res://scripts/games/chess_3d/chess_3d_styles.gd")
 const ANIMS := ["Full", "Fast", "Off"]
 const FAST := 2.5
@@ -168,7 +170,7 @@ func _ready() -> void:
 	game.ended.connect(_on_ended)
 	_load_prefs()
 	_build_ui()
-	apply_look()
+	apply_set()
 	if reopen_lessons:
 		reopen_lessons = false
 		school.open_list.call_deferred()
@@ -677,6 +679,26 @@ func pick_clock(i: int) -> void:
 func _pick_clock_row(i: int, r: int) -> void:
 	pick_clock(r * 4 + i)
 
+## The set on the 3D board (chess_3d_sets.gd): the one the player uses, or one being tried for a game.
+var set_on := ""
+
+func set_wanted() -> String:
+	var id: String = progress.set_id()
+	return id if Sets.has(id) else Sets.BASIC
+
+## Puts a set on the board: its figures, its army colours (the player's own colour only where the set takes one),
+## its board.
+func apply_set(id: String = "") -> void:
+	if id == "":
+		id = set_wanted()
+	if world == null:
+		return
+	if id != set_on:
+		set_on = id
+		world.use_set(Sets.kit(id))
+	_paint()
+	apply_look()
+
 ## Skull mode, from the kit (the Landing's badge, Options > Look).
 func _set_skin(skin: String) -> void:
 	skull = skin == "voodoo"
@@ -690,8 +712,11 @@ func apply_look() -> void:
 	flat.board_style = Styles.VOODOO_BOARD if skull else Styles.board(progress.board_id())
 	flat.piece_style = Styles.VOODOO_PIECES if skull else Styles.pieces(progress.pieces_id())
 	flat.queue_redraw()
+	var own: Dictionary = World.Figure.kit.get("board", {})
 	if skull:
 		world.set_board_look(Styles.VOODOO_BOARD, true)
+	elif own.has("light") and own.has("dark"):      # a set that brings its own board
+		world.set_board_look(own)
 	else:      # Classic Wood is the board as it was built
 		world.set_board_look({} if progress.board_id() == "wood" else Styles.board(progress.board_id()))
 	backdrop.queue_redraw()
@@ -755,7 +780,8 @@ func pick_color(i: int) -> void:
 	_sfx("tap")
 
 func _paint() -> void:
-	world.paint(color, game.side if playing else side)
+	if bool(World.Figure.kit.get("recolour", true)):      # else the set's own two armies stay as they are
+		world.paint(color, game.side if playing else side)
 	_fill_rows()
 
 func _pick_fights(i: int) -> void:

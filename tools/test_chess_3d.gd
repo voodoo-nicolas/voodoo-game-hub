@@ -1,5 +1,8 @@
 extends SceneTree
 ## Chess 3D without a window. Parts can run side by side: -- world <seed>   |   -- flat <seed>   |   -- rules [full]   |   -- match   |   -- lessons   |   -- game
+##   sets:  the basic set's folder is sound; made-up sets that leave things out get them from the basic set; a set
+##          with a broken folder is told so; whole random games with another set on the board; only the set in use
+##          is kept in memory
 ##   lessons: every lesson board and 400 days of Daily Lessons: a legal set-up, the hint solves it, the par is the
 ##          fewest moves; each one is then played through a match, as the screen does; points and the shop
 ##   flat:  the same for the 2D view, which keeps its own copy of the position and changes it only from a move's
@@ -16,6 +19,7 @@ const World = preload("res://scripts/games/chess_3d/chess_3d_world.gd")
 const Match = preload("res://scripts/games/chess_3d/chess_3d_match.gd")
 const Flat = preload("res://scripts/games/chess_3d/chess_3d_flat.gd")
 const Lessons = preload("res://scripts/games/chess_3d/chess_3d_lessons.gd")
+const Sets = preload("res://scripts/games/chess_3d/chess_3d_sets.gd")
 const Progress = preload("res://scripts/games/chess_3d/chess_3d_progress.gd")
 var bad := 0
 var done := 0
@@ -36,6 +40,7 @@ func _run() -> void:
 		"world": await _world(int(a[1]) if a.size() > 1 else 1)
 		"flat": await _flat(int(a[1]) if a.size() > 1 else 1)
 		"lessons": _lessons()
+		"sets": await _sets(int(a[1]) if a.size() > 1 else 1)
 		"rules": _rules(a.size() > 1 and a[1] == "full")
 		"match": _match()
 		"game": await _game()
@@ -328,6 +333,128 @@ func same(w: Node3D, e: E, what: String) -> void:
 				check(f.position.distance_to(World.spot(Vector2i(r, c))) < 0.02, what + ": stands on its square %s %s" % [f.type, f.position])
 				check(f.at_rest() or e.game_over, what + ": at rest, plays " + f.clip)
 	check(w.figures.size() == n and w._loose.is_empty() and not w.busy(), what + ": nothing left over")
+
+## A made-up set in a folder of its own: `files` = [basic file, name in the set].
+func _fixture(root_dir: String, id: String, manifest: Dictionary, files: Array = []) -> void:
+	var dir := root_dir.path_join(id)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+	manifest["id"] = id
+	var f := FileAccess.open(dir.path_join("set.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(manifest))
+	f.close()
+	for pair in files:
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(Sets.ROOT + "basic/" + str(pair[0])), ProjectSettings.globalize_path(dir.path_join(str(pair[1]))))
+
+func _sets(seed_value: int) -> void:
+	seed(seed_value)
+	var Figure = World.Figure
+	var shipped: Array = Sets.all()
+	check(not shipped.is_empty() and str(shipped[0].id) == "basic", "the basic set is there, and first")
+	for m in shipped:
+		var bad: Array = Sets.problems(str(m.id))
+		check(bad.is_empty(), "set %s: %s" % [m.id, ", ".join(bad)])
+		check(Sets.text(m) != "" and str(m.get("name_es", "")) != "", "set %s has a name in both languages" % m.id)
+		var u = m.get("unlock")
+		check(u is Array and not u.is_empty(), "set %s says how it is unlocked" % m.id)
+	check((shipped[0].unlock as Array).any(func(x): return str(x.get("type", "")) == "free"), "the basic set is free")
+	var basic: Dictionary = Sets.kit("basic")
+	check(Sets.kit("no_such_set").id == "basic", "a set that is gone gives the basic set")
+	check(basic.pieces[1][2].mount.bone == "Torso2" and basic.pieces[-1][4].stone and basic.pieces[1][3].ranged and basic.fight[1].size() == 2
+		and basic.answer[5] == "slice" and basic.signature.has("5>5") and basic.recolour, "the basic set's data reads as the game was")
+	# made-up sets
+	var tmp := "user://test_chess_3d_sets"
+	_fixture(tmp, "bare", {"name": "Bare", "name_es": "Pelado", "unlock": [{"type": "purchase"}]})
+	_fixture(tmp, "mixed", {"name": "Mixed", "name_es": "Mezcla", "unlock": [{"type": "purchase"}], "anims": "moves",
+		"clips": {"slash": "chop", "idle": "idle2"},
+		"pieces": {"king": {"model": "chief", "size": 0.7, "idle": "idle"}, "pawn": {"model": "grunt", "size": 0.3}},
+		"dark": {"pieces": {"pawn": {"model": "imp", "size": 0.33, "deaths": ["death2"]}}},
+		"look": {"dark": {"cloth": "00ff00"}},
+		"fight": {"pawn": [["no_such_clip", "hit"], ["stab", "kill"]]},
+		"signature": {"pawn>queen": [["leap", "kill"]]},
+		"board": {"light": "ffeecc", "dark": "334455"}, "sfx": {"sword/clash": "impact/wood_heavy"}},
+		[["bishop.scn", "chief.scn"], ["pawn.scn", "grunt.scn"], ["rider.scn", "imp.scn"], ["people.res", "moves.res"]])
+	_fixture(tmp, "broken", {"name": "Broken", "unlock": [], "pieces": {"rook": {"model": "nothing_here"}, "dragon": {}},
+		"fight": {"queen": [["slash", "block"]], "wizard": []}})
+	_fixture(tmp, "other_name", {"name": "X"})
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp.path_join("other_name")), ProjectSettings.globalize_path(tmp.path_join("misfiled")))
+	Sets.roots = [Sets.ROOT, tmp + "/"]
+	Sets.reset()
+	var ids: Array = Sets.all().map(func(m): return str(m.id))
+	check(ids[0] == "basic" and ids.has("bare") and ids.has("mixed") and ids.has("broken") and not ids.has("other_name") and not ids.has("misfiled"),
+		"sets are found by their folders; a folder whose name is not its id is left out: %s" % str(ids))
+	check(Sets.problems("bare").is_empty(), "a set with a name and nothing else is whole: %s" % str(Sets.problems("bare")))
+	var bare: Dictionary = Sets.kit("bare")
+	var same_as_basic := true
+	for army in [1, -1]:
+		for type in Sets.NAMES:
+			same_as_basic = same_as_basic and bare.pieces[army][type].scene == basic.pieces[army][type].scene and bare.pieces[army][type].anims == basic.pieces[army][type].anims
+	check(same_as_basic and bare.fight == basic.fight and bare.answer == basic.answer and bare.look[1].cloth == basic.look[1].cloth and not bare.recolour,
+		"what it leaves out is the basic set's: figures, clips, fights, colours")
+	check(Sets.problems("mixed").is_empty(), "the mixed set is whole: %s" % str(Sets.problems("mixed")))
+	var mixed: Dictionary = Sets.kit("mixed")
+	check(mixed.pieces[1][6].scene.ends_with("mixed/chief.scn") and mixed.pieces[1][6].anims.ends_with("mixed/moves.res") and is_equal_approx(mixed.pieces[1][6].size, 0.7),
+		"its own king comes from its own folder, with its own clips")
+	check(mixed.pieces[1][5].scene == basic.pieces[1][5].scene and mixed.pieces[1][5].anims == basic.pieces[1][5].anims and mixed.pieces[1][5].clips.is_empty(),
+		"the queen it does not have is the basic set's, with the basic set's clips")
+	check(mixed.pieces[1][1].scene.ends_with("grunt.scn") and mixed.pieces[-1][1].scene.ends_with("imp.scn") and mixed.pieces[-1][1].deaths == ["death2"]
+		and is_equal_approx(mixed.pieces[-1][1].size, 0.33), "the dark army may have figures of its own")
+	check(mixed.look[-1].cloth == Color("00ff00") and mixed.look[-1].metal == basic.look[-1].metal and mixed.look[1].cloth == basic.look[1].cloth, "one colour changed, the rest kept")
+	check(mixed.signature.has("1>5") and mixed.board.light == Color("ffeecc") and mixed.sfx["sword/clash"] == "impact/wood_heavy", "signature kill, board and sounds are read")
+	var bad: Array = Sets.problems("broken")
+	print("the broken set: ", bad)
+	check(bad.size() >= 5 and not str(bad).contains("people.res") and str(bad).contains("nothing_here") and str(bad).contains("dragon") and str(bad).contains("wizard") and str(bad).contains("kill") and str(bad).contains("unlock"),
+		"a broken folder is told what is wrong with it")
+	# the mixed set on the board: whole games, fights and all
+	var w := World.new()
+	root.add_child(w)
+	w.set_process(false)
+	w.use_set(mixed)
+	var game := Match.new()
+	game.start({"mode": "local"})
+	w.show_board(game.engine.board)
+	check(Figure.kit.id == "mixed" and Figure.LOOK[-1].cloth == Color("00ff00"), "the set is in use, with its colours")
+	var king = w.figures[Vector2i(7, 4)]
+	var pawn = w.figures[Vector2i(6, 0)]
+	check(is_equal_approx(king.body.scale.x, 0.7) and king._clip("slash") == "chop" and king._clip("idle") == "idle2", "its king has its size, and its own names for the clips")
+	check(pawn._clip("no_such_clip") == "" and pawn._clip("spin2") == "spin2" and pawn._clip("stab") == "stab", "a clip nobody has is not played")
+	check(w.figures[Vector2i(1, 0)].cfg.scene.ends_with("imp.scn") and w.figures[Vector2i(0, 3)].cfg.scene == basic.pieces[-1][5].scene, "dark pawns are imps, the dark queen the basic one")
+	var loaded: Array = Figure._scenes.keys()
+	check(loaded.size() == 8 and loaded.all(func(p): return str(p).contains("/mixed/") or str(p).contains("/basic/")), "figures in memory: %d files" % loaded.size())
+	var until := Time.get_ticks_msec() + 30000
+	var moves := 0
+	for g in 4:
+		game.start({"mode": "local"})
+		var e: E = game.engine
+		w.show_board(e.board)
+		var n := 0
+		while not e.game_over and n < 140 and Time.get_ticks_msec() < until:
+			var all: Array = e.get_all_legal_moves(e.current_player)
+			var caps := all.filter(func(x): return x.move.is_capture)
+			var m: Dictionary = (caps if not caps.is_empty() and randf() < 0.6 else all).pick_random()
+			w.play(game.play(m.from, m.move.to, [5, 4, 3, 2].pick_random()))
+			n += 1
+			moves += 1
+			if n == 20:            # the set changes in the middle of a game: every figure stands where it stood
+				w.use_set(bare if g % 2 == 0 else basic)
+				same(w, e, "after a change of set")
+				check(w.figures.values().all(func(f): return f.cfg.scene.contains("/basic/")) and not Figure._scenes.keys().any(func(p): return str(p).contains("/mixed/")),
+					"the old set's figures are let go")
+				w.use_set(mixed)
+			w.finish()
+			same(w, e, "mixed set, game %d move %d" % [g, n])
+		await process_frame
+	print("moves with the mixed set: %d" % moves)
+	check(moves > 100, "whole games were played with it")
+	w.use_set(basic)
+	w.queue_free()
+	Sets.roots = [Sets.ROOT]
+	Sets.reset()
+	var da := DirAccess.open(tmp)
+	for d in da.get_directories():
+		for file in DirAccess.get_files_at(tmp.path_join(d)):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp.path_join(d).path_join(file)))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp.path_join(d)))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 
 func _lessons() -> void:
 	var n := 0

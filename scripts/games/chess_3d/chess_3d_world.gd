@@ -15,15 +15,9 @@ const Signs = preload("res://scripts/games/chess_3d/chess_3d_signs.gd")
 const NONE := Vector2i(-1, -1)
 enum Mark { NO, PICKED, DOT, RING, LAST, CHECK, HINT, STAR }   # STAR: a lesson's square to step on
 
-## attacker -> [[clip, what the other one does], ...]; the last blow always kills
-const FIGHT := {
-	1: [["slash", "block"], ["stab", "kill"]],
-	2: [["butt", "hit"], ["chop", "kill"]],
-	4: [["punch", "block"], ["chop2", "kill"]],
-	5: [["slash", "block"], ["spin2", "kill"]],
-	6: [["slice2", "block"], ["chop2", "kill"]],
-}
-const ANSWER := {1: "", 2: "slash", 3: "", 4: "punch", 5: "slice", 6: "slice2"}   # a strong defender hits back once
+## The fights are the set's data (chess_3d_sets.gd, `Figure.kit`): "fight" = attacker -> [[clip, what the other
+## one does], ...], the last blow always kills; "answer" = a strong defender hits back once; "signature" = the
+## rounds when one given piece takes another given piece. Sounds: the set's "sfx" names another for any of ours.
 
 const BOARD_CODE := """
 shader_type spatial;
@@ -447,6 +441,30 @@ func clear_plan() -> void:
 		_drop(f)
 	_loose = []
 
+## Another set on the board: its figures stand where the old ones stood (a move being shown is finished first).
+func use_set(k: Dictionary) -> void:
+	if busy():
+		finish()
+	clear_plan()
+	var stood := {}
+	for sq in figures:
+		stood[sq] = [figures[sq].type, figures[sq].side]
+		_drop(figures[sq])
+	figures = {}
+	Figure.use(k)
+	for i in 2:
+		var army: int = [1, -1][i]
+		((_chunks[i] as CPUParticles3D).mesh as BoxMesh).material.albedo_color = Figure.LOOK[army].metal.lerp(Figure.LOOK[army].deep, 0.35)
+	for sq in stood:
+		_place(sq, stood[sq][0], stood[sq][1])
+	if _sheet != null:
+		_sheet.get_child(0).queue_redraw()
+		_sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+## The set's own sound for one of ours, if it names one.
+func _sfx(id: String) -> String:
+	return str(Figure.kit.get("sfx", {}).get(id, id))
+
 func _drop(f) -> void:
 	if is_instance_valid(f):
 		_signs.erase(f)
@@ -550,7 +568,8 @@ func mark_at(sq: Vector2i) -> int:
 func _at(t: float, what: Callable) -> void:
 	_plan.append([t, what])
 
-func _sound(t: float, id: String, db: float = 0.0, pitch: float = 1.0) -> void:
+func _sound(t: float, id0: String, db: float = 0.0, pitch: float = 1.0) -> void:
+	var id := _sfx(id0)
 	if plain:
 		return
 	_at(t, SoundLib.play.bind(self, id, db, "game", pitch * randf_range(0.94, 1.06)))
@@ -566,7 +585,7 @@ func _walk(t: float, f: Figure, a: Vector3, b: Vector3, arc: float = 0.0) -> flo
 	_walks.append([f, a, b, t, t + secs, arc])
 	if arc > 0.0:
 		_at(t + 0.1, func(): f.play("jump", 1.0))
-	if f.type == Figure.ROOK:
+	if f.cfg.heavy:
 		var s := t + 0.2
 		while s < t + secs:
 			_sound(s, "impact/footstep_concrete", 0.0, 0.6)
@@ -634,7 +653,7 @@ func play_move(rec: Dictionary) -> void:
 	if victim != null:
 		t = _fight(t, f, victim, a, b)
 	else:
-		t = _walk(t, f, a, b, 0.75 if f.type == Figure.KNIGHT else 0.0)
+		t = _walk(t, f, a, b, 0.75 if f.cfg.leaps else 0.0)
 	_settle_figure(t, f)
 	if rec.is_castle:
 		var rf: Vector2i = rec.castle_rook_from
@@ -730,10 +749,10 @@ func _fight(t: float, f: Figure, v: Figure, a: Vector3, b: Vector3) -> float:
 	var dir := (vp3 - a)
 	var gap := dir.length()
 	dir = dir / gap
-	var mage := f.type == Figure.BISHOP
+	var mage: bool = f.cfg.ranged
 	var reach := minf(gap, 1.9) if mage else minf(1.0, f.half() + v.half())
 	var p := vp3 - dir * reach
-	var arc := 0.55 if f.type == Figure.KNIGHT else 0.0
+	var arc := 0.55 if f.cfg.leaps else 0.0
 	_at(t, func(): f.facing = angle_to(a, vp3))
 	if full_fights:
 		# seen from the side that keeps the player's own view: never from behind the board
@@ -744,17 +763,18 @@ func _fight(t: float, f: Figure, v: Figure, a: Vector3, b: Vector3) -> float:
 	var there := _walk(t, f, a, p, arc if gap - reach > 0.5 else 0.0)
 	_at(maxf(t, there - 0.45), func():
 		v.facing = angle_to(vp3, p)
-		v.play("guard" if v.type != Figure.ROOK else "idle", 1.0, 0.2))
+		v.play(v.cfg.guard, 1.0, 0.2))
 	t = there + 0.12
 	if mage:
 		t = _spell(t, f, v, p, vp3)
 	else:
-		var rounds: Array = FIGHT[f.type]
+		var rounds: Array = Figure.kit.signature.get("%d>%d" % [f.type, v.type], Figure.kit.fight[f.type])
+		var answer: String = Figure.kit.answer[v.type]
 		if not full_fights:
 			rounds = [rounds[-1]]
 		for i in rounds.size():
-			if i == rounds.size() - 1 and full_fights and ANSWER[v.type] != "":
-				t = _blow(t, v, f, ANSWER[v.type], "block", vp3, p)
+			if i == rounds.size() - 1 and full_fights and answer != "":
+				t = _blow(t, v, f, answer, "block", vp3, p)
 				_at(t, func(): f.play("guard", 1.0, 0.1))
 			t = _blow(t, f, v, rounds[i][0], rounds[i][1], p, vp3)
 	_at(t, func():
@@ -765,11 +785,11 @@ func _fight(t: float, f: Figure, v: Figure, a: Vector3, b: Vector3) -> float:
 ## One blow; returns when the next one may start.
 func _blow(t: float, who: Figure, other: Figure, clip: String, effect: String, at: Vector3, target: Vector3) -> float:
 	var speed := 1.15
-	var land := t + (0.45 if clip == "butt" else Figure.blow(clip)) / speed
+	var land := t + who.blow(clip) / speed
 	var push := (target - at).normalized()
 	var spark := at.lerp(target, 0.62) + Vector3(0, 0.55, 0)
 	_at(t, func(): who.play(clip, speed, 0.1))
-	var heavy := who.type == Figure.ROOK
+	var heavy: bool = who.cfg.heavy
 	if clip == "butt":
 		_sound(t, "creature/grunt", -6.0, 1.2)
 	elif not heavy:
@@ -779,9 +799,9 @@ func _blow(t: float, who: Figure, other: Figure, clip: String, effect: String, a
 	match effect:
 		"block":
 			_at(land, func():
-				other.play("block" if other.type != Figure.ROOK else "hit", 1.2, 0.05)
+				other.play(other.cfg.block, 1.2, 0.05)
 				_spark(spark))
-			if heavy or other.type == Figure.ROOK:
+			if heavy or other.cfg.stone:
 				_sound(land, "impact/metal_heavy", -2.0, 0.8)
 			else:
 				_sound(land, "sword/clash", -3.0)
@@ -795,7 +815,7 @@ func _blow(t: float, who: Figure, other: Figure, clip: String, effect: String, a
 			_flash(land, other)
 			return land + 0.55
 	_kill(land, other, target, push, heavy)
-	return maxf(land + 0.5, t + Figure.clips("people").get_animation(clip).length / speed * 0.72)
+	return maxf(land + 0.5, t + who.length(clip) / speed * 0.72)
 
 func _push(t: float, f: Figure, a: Vector3, b: Vector3) -> void:
 	_walks.append([f, a, b, t, t + 0.12, 0.0])
@@ -808,7 +828,7 @@ func _flash(t: float, f: Figure) -> void:
 func _kill(t: float, v: Figure, at: Vector3, push: Vector3, heavy: bool) -> void:
 	_flash(t, v)
 	_sound(t, "sword/clash_axe", 0.0, 0.8)
-	if v.type == Figure.ROOK:                # stone falls to pieces
+	if v.cfg.stone:                          # stone falls to pieces
 		_at(t, func():
 			v.play("hit", 0.6, 0.05)
 			_chunk(v.side, at)
@@ -818,11 +838,11 @@ func _kill(t: float, v: Figure, at: Vector3, push: Vector3, heavy: bool) -> void
 		_fades.append([v, t + 0.05, t + 0.55])
 		return
 	_at(t, func():
-		v.play("death2" if randf() < 0.5 and v.type != Figure.KNIGHT else "death", 1.3, 0.05)
+		v.play(str((v.cfg.deaths as Array).pick_random()), 1.3, 0.05)
 		_puff(at + Vector3(0, 0.3, 0))
 		_shake = 0.12 if heavy else 0.035)
 	_walks.append([v, at, at + push * (0.30 if heavy else 0.16), t, t + 0.3, 0.0])
-	if v.type != Figure.KNIGHT:
+	if not v.cfg.quiet:
 		_sound(t + 0.05, "creature/grunt", -5.0, 1.0)
 	if heavy:
 		_boom(t, at, 1.0)

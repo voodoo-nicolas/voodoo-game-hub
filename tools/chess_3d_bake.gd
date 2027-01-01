@@ -1,5 +1,5 @@
 extends SceneTree
-## Bakes Chess 3D's fighters out of the owner's model library (D:/dev/3d, all CC0) into games/chess_3d/models/:
+## Bakes Chess 3D's fighters out of the owner's model library (D:/dev/3d, all CC0) into games/chess_3d/sets/basic/:
 ## - pawn, knight (rider), bishop, queen, king: KayKit Adventurers 2.0 (Knight, Mage, Rogue, Ranger) with weapon,
 ##   shield and crown, each merged into ONE skinned mesh without pictures: the palette is read into the corner
 ##   colours, and the colour's alpha says what a team recolours (KEEP / CLOTH / METAL), see chess_3d_figure.gd;
@@ -7,7 +7,7 @@ extends SceneTree
 ## - horse: Quaternius Ultimate Animated Animals;
 ## - people.res / horse.res: the clips. meta "hit" = clip -> second at which the blow lands (fastest hand).
 ## Run (from any empty project, or here):
-##   godot --headless --path . --script res://tools/chess_3d_bake.gd -- D:/dev/3d <checkout>/games/chess_3d/models
+##   godot --headless --path . --script res://tools/chess_3d_bake.gd -- D:/dev/3d <checkout>/games/chess_3d/sets/basic
 
 const KAY := "kaykit/adventurers/KayKit_Adventurers_2.0_FREE/"
 const KAY_ANIM := "kaykit/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_"
@@ -51,7 +51,7 @@ const HORSE_CLIPS := {"idle": ["Idle", true], "idle2": ["Idle_2", true], "walk":
 	"hit": ["Idle_HitReact_Left", false], "death": ["Death", false]}
 
 var lib := "D:/dev/3d/"
-var out := "res://games/chess_3d/models/"
+var out := "res://games/chess_3d/sets/basic/"
 
 ## A mesh being put together.
 var v := PackedVector3Array()

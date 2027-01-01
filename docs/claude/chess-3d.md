@@ -29,7 +29,7 @@ stays in the dev category until he says it passed testing; own save files and ow
 pieces; the others fall and dissolve). The second a blow lands is measured by the bake tool (fastest hand) and kept in `people.res` meta "hit".
 Options: Fights Full / Short, Fight camera, Piece signs.
 
-## Figures (`games/chess_3d/models/`, 1.4 MB, no pictures, need no import)
+## Figures (`games/chess_3d/sets/basic/`, 1.4 MB, no pictures, need no import)
 `tools/chess_3d_bake.gd` (runs from an empty project): KayKit Knight = pawn and rider, Mage = bishop, Rogue + gown + crown = queen, Ranger + crown +
 white hair = king, the rook built block by block on the same skeleton, Quaternius horse. Each is one mesh, one material: the palette is in the corner
 colours, their alpha says what an army recolours (KEEP / CLOTH / METAL; `LOOK` in `_figure`).
@@ -61,6 +61,15 @@ True first start: the Landing stands still 14.9 s + 5.5 s once (shaders), then t
 - Colours: `COLORS` in `chess_3d_figure.gd` (name, cloth, the enemy's colour); `paint(color, army)` dyes both armies, `sign_look` the flat signs. White keeps light armour, Black dark. Pref `color`.
 
 ## Where the build stands (second work order; update after every step)
+- 2027-01-01 step 9 done: sets as data. `games/chess_3d/sets/<id>/set.json` + the baked figures it names; `_sets` reads them
+  (`all()` = the manifests only; `kit(id)` = one set made whole; `problems(id)` = what is wrong with a folder). The old
+  `models/` folder is now `sets/basic/`, and everything `_figure` and `_world` had as tables (sizes, idle clips, the horse, FIGHT,
+  ANSWER, who is stone / heavy / ranged / leaps, blow times) is in its `set.json`. **A set names only what it has**: a piece it
+  leaves out is the basic set's figure with the basic set's clips; a piece with its own figure and no clips of its own uses the
+  basic set's clips (same skeleton); a clip its list lacks is replaced by the nearest it has (`Sets.INSTEAD`). `dark` = other
+  figures for the dark army; `signature` = rounds for one piece taking another; `board` = its own squares; `sfx` = its own sound
+  for any of ours (`hub.py` reads `sets/*/set.json` for sound ids too). `Figure.use(kit)` keeps only the set in use in memory;
+  `world.use_set(kit)` swaps figures where they stand. Test: `-- sets` (made-up sets in user://, whole games with one).
 - 2027-01-01 step 8 done: lessons, the Daily Lesson, the points shop and Skull mode. `_school` (controller, like `_shelf`) over `_lessons`
   (the 43 boards, Chess 3D's own copy; its daily seed differs from Chess's). **A lesson board is a match** started `"free"` from the
   board's position (no kings needed), so either view shows it and a capture is a fight. `_apply` hands the move to `school.move`, which
