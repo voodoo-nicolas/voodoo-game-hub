@@ -822,6 +822,7 @@ const Air = preload("res://scripts/games/wolf_pack/wolf_pack_air.gd")
 const Wild3D = preload("res://scripts/games/wolf_pack/wolf_pack_wild3d.gd")
 const Meet3D = preload("res://scripts/games/wolf_pack/wolf_pack_meet3d.gd")
 const Ravens = preload("res://scripts/games/wolf_pack/wolf_pack_ravens.gd")
+const Warm = preload("res://scripts/games/wolf_pack/warm_start.gd")
 
 var game                       # wolf_pack_game.gd (for the map and settings)
 var cam: Camera3D
@@ -861,6 +862,11 @@ func setup(g) -> void:
 	_bump.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_bump.frequency = 0.16
 	_bump.fractal_octaves = 2
+	_patch = FastNoiseLite.new()
+	_patch.seed = 4242
+	_patch.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_patch.frequency = 0.011
+	_patch.fractal_octaves = 2
 	var nz := FastNoiseLite.new()
 	nz.seed = 5
 	nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -879,7 +885,7 @@ func setup(g) -> void:
 	var sky := Sky.new()
 	sky_mat = ShaderMaterial.new()
 	var sh := Shader.new()
-	sh.code = SKY_SHADER
+	Warm.code(sh, SKY_SHADER)
 	sky_mat.shader = sh
 	sky_mat.set_shader_parameter("cloud_tex", _noise_tex)
 	sky.sky_material = sky_mat
@@ -1113,7 +1119,69 @@ func _type() -> String:
 	var ty := str(game.engine.mapd.get("type", "hills"))
 	return ty if LOOKS.has(ty) else "hills"
 
+## Building without a standstill (2026-12-31): while the loading card is up (`sliced`) every builder gives a frame back
+## when it has had SLICE_US; otherwise (tests, tools, settings changed in play) breath() returns at once and everything
+## is built in one go, as it always was.
+const SLICE_US := 12000
+var sliced := false
+var _slice_t := 0
+var built := 0                      # breaths taken, for the card's bar
+var lt = null                       # the land the ground functions read: the one shown, or the one being made ahead
+var pre = null                      # wolf_pack_prep.gd: shapes made ahead (null = work them out here)
+static var kept := {}               # {t, coarse, rim, season, info, coast, map}: the shapes of the last land, for the next start of this session
+func breath() -> void:
+	built += 1
+	if not sliced or Time.get_ticks_usec() - _slice_t < SLICE_US:
+		return
+	await get_tree().process_frame
+	_slice_t = Time.get_ticks_usec()
+
+## The ground functions below read this land from now on.
+func land_is(t) -> void:
+	lt = t
+	_wnx = int(ceil(t.world.x / STEP)) + 1
+	_wny = int(ceil(t.world.y / STEP)) + 1
+
+## The numbers the shapes depend on besides the scripts (none of them is a setting today).
+func land_key() -> int:
+	return hash([STEP, TCHUNK, COARSE, HS, S])
+
+func squares() -> Vector2i:
+	return Vector2i(ceili(float(_wnx - 1) / TCHUNK), ceili(float(_wny - 1) / TCHUNK))
+
+## The shapes of one square, ground and water, as arrays for a mesh ([] = none). `store`: the caller's own water levels.
+func square_arrays(c: Vector2i, full: bool, store: Dictionary) -> Array:
+	var x0 := c.x * TCHUNK
+	var y0 := c.y * TCHUNK
+	var x1 := mini(x0 + TCHUNK, _wnx - 1)
+	var y1 := mini(y0 + TCHUNK, _wny - 1)
+	return [_chunk_arrays(x0, y0, x1, y1, 1 if full else COARSE, SKIRT if full else 0.0), _water_arrays(x0, y0, x1, y1, 1 if full else COARSE, store)]
+
+static func _mesh_of(arr: Array) -> ArrayMesh:
+	if arr.is_empty():
+		return null
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return mesh
+
+## The squares _stream builds in full round a spot.
+func fine_round(at: Vector2) -> Array:
+	var out: Array = []
+	var hm: Vector2 = at * S
+	var chunk_m: float = TCHUNK * STEP * S
+	var rf: float = clampf(vis_far * 0.8, 60.0, 150.0)
+	for cy in range(maxi(floori((hm.y - rf) / chunk_m), 0), floori((hm.y + rf) / chunk_m) + 1):
+		for cx in range(maxi(floori((hm.x - rf) / chunk_m), 0), floori((hm.x + rf) / chunk_m) + 1):
+			if cx * TCHUNK >= _wnx - 1 or cy * TCHUNK >= _wny - 1:
+				continue
+			var r := Rect2(Vector2(cx, cy) * chunk_m, Vector2(chunk_m, chunk_m))
+			if hm.distance_to(hm.clamp(r.position, r.end)) <= rf:
+				out.append(Vector2i(cx, cy))
+	return out
+
 func rebuild() -> void:
+	_slice_t = Time.get_ticks_usec()
+	built = 0
 	if is_instance_valid(land):
 		land.queue_free()
 	for w in wolves:
@@ -1123,32 +1191,50 @@ func rebuild() -> void:
 		b.queue_free()
 	beasts.clear()
 	for f in foxes:
-		f.n.queue_free()
+		if f.n != null:
+			f.n.queue_free()
 	foxes.clear()
+	for n in _fox_pool:
+		n.queue_free()
+	_fox_pool.clear()
 	land = Node3D.new()
 	add_child(land)
 	var t = game.engine.terrain
 	_clock_vals = {}
 	_clock_was = -1.0
+	land_is(t)
+	if pre != null and pre.t != t:
+		pre = null
 	_mood(t.snowy, sky_id())
-	_build_ground(t)
-	_build_rim(t)
+	await breath()
+	await _build_ground(t)
+	await _build_rim(t)
 	_build_water(t)
 	_build_sea(t)
 	_build_horizon(t)
 	_build_mud()
-	_build_places(t)
-	_build_poi(t)
+	await breath()
+	await _build_places(t)
+	await _build_poi(t)
 	_build_scenery(t)
-	_build_extras(t)
+	await breath()
+	await _build_extras(t)
 	_streamed_at = game.engine.hero.p
-	_stream(true)
-	wild3d.rebuild(t)
+	await _stream(true)
+	await wild3d.rebuild(t)
 	meet3d.rebuild(t)
 	ravens = Ravens.new()
 	ravens.setup(self)
-	_spawn_foxes(t)
+	await breath()
+	await _spawn_foxes(t)
 	air.rebuild(look)
+	await breath()
+	if sliced:
+		# The animals' models, one at a time: the first frame of play would read them all at once.
+		for m in ["Wolf", "Deer", "Stag", "Bull", "Horse", "Cow"]:
+			_scene(m)
+			await breath()
+	pre = null
 	var h: Dictionary = game.engine.hero
 	cam_yaw = atan2(h.face.x, h.face.y)
 	snap()
@@ -1314,7 +1400,7 @@ func set_clock(c: float) -> void:
 
 ## Ground height in metres: the map's height plus small bumps (none in water, so beds stay under the sheet).
 func ground_y(p: Vector2) -> float:
-	var t = game.engine.terrain
+	var t = lt
 	var b := _bump.get_noise_2d(p.x * S, p.y * S) * 0.22
 	# return t.height_at(p) * HS + b * (1.0 - clampf(t.water_at(p) * 8.0, 0.0, 1.0))
 	# 2026-12-29, the tide: the water as the land was made (a square built at high tide is the one built at low
@@ -1332,15 +1418,145 @@ func _shader_mat(key: String, code: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	if not _mats.has("sh:" + key):
 		var sh := Shader.new()
-		sh.code = code
+		Warm.code(sh, code)
 		_mats["sh:" + key] = sh
+	else:
+		Warm.need(_mats["sh:" + key])
 	m.shader = _mats["sh:" + key]
+	Warm.watch(m)
 	return m
+
+func _far_code() -> String:
+	return FAR2_SHADER.replace("RAMP", RAMP_GLSL).replace("TIER", TIER_GLSL)
+
+func _leaf_code(cover: bool) -> String:
+	return LEAF2_SHADER.replace("RAMP", RAMP_GLSL).replace("TIER", TIER_GLSL).replace("CULL", "cull_disabled" if cover else "cull_back").replace("NEAR_A", "0.4" if cover else "0.6").replace("NEAR_B", "1.1" if cover else "1.8")
+
+func _surf_code() -> String:
+	return SURF_SHADER.replace("TIER", TIER_GLSL)
+
+# ---------- one of everything, for a first start (2026-12-31) ----------
+
+## warm_start.gd prepares these behind the menu (wolf_pack_game.gd _prep_ahead): the same shaders on the same kinds of
+## shape as the world will have, never seen, so PLAY does not wait for the driver. One missing here only means that the
+## card stays a few seconds longer. `plain` = the game's list of StandardMaterial3D kinds.
+var _ones: Node3D = null
+func ones() -> Node3D:
+	return _ones
+
+func ones_steps(plain: Array) -> Array:
+	_ones = Node3D.new()
+	_ones.visible = false
+	add_child(_ones)
+	var out: Array = [_one_land, _one_wood.bind("surf", false), _one_wood.bind("surf", true), _one_wood.bind("leaf2", false), _one_wood.bind("leaf2", true), _one_wood.bind("leaf2_cover", false), _one_wood.bind("leaf2_cover", true), _one_far, _one_air]
+	for name in ["Wolf", "Deer"]:
+		out.append(_one_beast.bind(name))
+	out.append(_one_plain.bind(plain))
+	return out
+
+## A single triangle with the parts `bits` (Mesh.ARRAY_FORMAT_*) says.
+func _one_tri(bits: int, packed: bool) -> ArrayMesh:
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3(1, 0, 0), Vector3(0, 1, 1)])
+	a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP])
+	if bits & Mesh.ARRAY_FORMAT_COLOR:
+		a[Mesh.ARRAY_COLOR] = PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE])
+	if bits & Mesh.ARRAY_FORMAT_TEX_UV:
+		a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2.ZERO, Vector2(1, 0), Vector2(0, 1)])
+	if bits & Mesh.ARRAY_FORMAT_TEX_UV2:
+		a[Mesh.ARRAY_TEX_UV2] = PackedVector2Array([Vector2.ZERO, Vector2(1, 0), Vector2(0, 1)])
+	if bits & Mesh.ARRAY_FORMAT_INDEX:
+		a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2])
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if packed else 0)
+	return m
+
+func _one(mesh: Mesh, mat: Material, many: bool = false) -> GeometryInstance3D:
+	var n: GeometryInstance3D
+	if many:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = mesh
+		mm.instance_count = 1
+		n = MultiMeshInstance3D.new()
+		n.multimesh = mm
+	else:
+		n = MeshInstance3D.new()
+		n.mesh = mesh
+	n.material_override = mat
+	_ones.add_child(n)
+	return n
+
+func _one_land() -> void:
+	_one(_one_tri(Mesh.ARRAY_FORMAT_INDEX, false), _shader_mat("ground", GROUND_SHADER))
+	_one(_one_tri(Mesh.ARRAY_FORMAT_COLOR | Mesh.ARRAY_FORMAT_TEX_UV, false), _shader_mat("water", WATER_SHADER))
+
+func _one_wood(key: String, many: bool) -> void:
+	var m := _shader_mat(key, _surf_code() if key == "surf" else _leaf_code(key == "leaf2_cover"))
+	for packed in [false, true]:
+		_one(_one_tri(Mesh.ARRAY_FORMAT_INDEX, packed), m, many)
+	if key == "surf":
+		_one(_one_tri(Mesh.ARRAY_FORMAT_INDEX | Mesh.ARRAY_FORMAT_TEX_UV, true), m, many)
+
+func _one_far() -> void:
+	var tree := _one_tri(Mesh.ARRAY_FORMAT_TEX_UV | Mesh.ARRAY_FORMAT_TEX_UV2, false)
+	_one(tree, _shader_mat("far2", _far_code()), true)
+	_one(tree, _hull_mat(), true).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	_one(QuadMesh.new(), _shader_mat("twinkle", TWINKLE_SHADER)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not _mats.has("horizon_sh"):
+		var sh := Shader.new()
+		Warm.code(sh, HORIZON_SHADER)
+		_mats["horizon_sh"] = sh
+	var m := ShaderMaterial.new()
+	m.shader = _mats["horizon_sh"]
+	_one(QuadMesh.new(), Warm.watch(m)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## The mist, prints and trail of the air (made with the world, drawn by shaders of their own).
+func _one_air() -> void:
+	if air == null:
+		return
+	for n in air.find_children("*", "GeometryInstance3D", true, false):
+		if n.material_override is ShaderMaterial or (n is MultiMeshInstance3D and n.multimesh != null and n.multimesh.mesh != null and n.multimesh.mesh.get_surface_count() > 0 and n.multimesh.mesh.surface_get_material(0) is ShaderMaterial):
+			_ones.add_child(n.duplicate(0))
+
+func _one_beast(name: String) -> void:
+	var b := _beast(name, 1.0)
+	var ap = b.get_meta("ap") if b.has_meta("ap") else null
+	if ap is AnimationMixer:
+		(ap as AnimationMixer).active = false
+	b.reparent(_ones, false)
+
+func _one_plain(plain: Array) -> void:
+	for q in plain:
+		var m := StandardMaterial3D.new()
+		for k in q:
+			m.set(k, q[k])
+		if int(q.get("billboard_mode", 0)) >= 2:
+			var cp := CPUParticles3D.new()
+			cp.emitting = false
+			cp.amount = 1
+			cp.mesh = QuadMesh.new()
+			cp.material_override = m
+			cp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_ones.add_child(cp)
+			continue
+		_one(SphereMesh.new(), m)
+		if q.size() == 0 or q.has("rim_enabled") or q == {"cull_mode": 2}:      # fur and clothes: a body that bends
+			var b := _beast("Fox", 1.0)
+			for mi in b.find_children("*", "MeshInstance3D", true, false):
+				(mi as MeshInstance3D).material_override = m
+			var ap = b.get_meta("ap") if b.has_meta("ap") else null
+			if ap is AnimationMixer:
+				(ap as AnimationMixer).active = false
+			b.reparent(_ones, false)
 
 func _ground_material(t) -> ShaderMaterial:
 	var m := _shader_mat("ground", GROUND_SHADER)
 	var lk: Dictionary = LOOKS[_type()]
-	var info := ImageTexture.create_from_image(t.info_image())
+	var info := ImageTexture.create_from_image(pre.info_img if pre != null and pre.info_img != null else t.info_image())
 	m.set_shader_parameter("info_tex", info)
 	m.set_shader_parameter("noise_tex", _noise_tex)
 	m.set_shader_parameter("grid", Vector2(t.gw, t.gh))
@@ -1363,7 +1579,7 @@ func _ground_material(t) -> ShaderMaterial:
 	m.set_shader_parameter("nrm_tex", _nrm_tex)
 	m.set_shader_parameter("detail", 1.0 if detail_on else 0.0)
 	# The shore's sand and salt marsh (2026-12-28).
-	var cimg: Image = t.coast_image() if t.has_method("coast_image") else null
+	var cimg: Image = pre.coast_img if pre != null and pre.info_img != null else (t.coast_image() if t.has_method("coast_image") else null)
 	m.set_shader_parameter("coast", 1.0 if cimg != null else 0.0)
 	if cimg != null:
 		m.set_shader_parameter("coast_tex", ImageTexture.create_from_image(cimg))
@@ -1406,44 +1622,51 @@ var _sea := PackedByteArray()
 var _sea_w := 0
 var _sea_h := 0
 var _sea_px := 1.0
-var _patch: FastNoiseLite
+var _patch: FastNoiseLite             # (made in setup: the land's thread reads it too)
 
 func _build_season(t) -> void:
 	_season = _type() == "hills" and not (game.engine.mapd.get("regions", []) as Array).is_empty()
 	_sea = PackedByteArray()
-	if _patch == null:
-		_patch = FastNoiseLite.new()
-		_patch.seed = 4242
-		_patch.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-		_patch.frequency = 0.011
-		_patch.fractal_octaves = 2
 	if not _season:
 		return
 	_sea_w = int(ceil(float(t.gw) / SEASON_STEP)) + 1
 	_sea_h = int(ceil(float(t.gh) / SEASON_STEP)) + 1
 	_sea_px = float(t.CELL) * SEASON_STEP
-	var east: Dictionary = game.engine.region("east")
-	var ex: float = (east.rect as Rect2).position.x if not east.is_empty() else 1e12
+	_sea = pre.season if pre != null and not pre.season.is_empty() else season_bytes(t, game.engine.mapd)
+	var img := Image.create_from_data(_sea_w, _sea_h, false, Image.FORMAT_RGBA8, _sea)
+	_season_tex = ImageTexture.create_from_image(img)
+
+## The season's picture as bytes (empty = this map has none). wolf_pack_prep.gd works it out on its thread.
+func season_bytes(t, map_d: Dictionary) -> PackedByteArray:
+	var sea := PackedByteArray()
+	if str(map_d.get("type", "hills")) != "hills" or (map_d.get("regions", []) as Array).is_empty():
+		return sea
+	var w := int(ceil(float(t.gw) / SEASON_STEP)) + 1
+	var h := int(ceil(float(t.gh) / SEASON_STEP)) + 1
+	var px := float(t.CELL) * SEASON_STEP
+	var ex: float = 1e12
+	for rg in map_d.get("regions", []):
+		if str(rg.id) == "east":
+			ex = (rg.rect as Rect2).position.x
 	var ring: Array = []
 	for i in 8:
 		ring.append(Vector2.from_angle(TAU * float(i) / 8.0))
-	_sea.resize(_sea_w * _sea_h * 4)
-	for y in _sea_h:
-		for x in _sea_w:
-			var p := Vector2(x, y) * _sea_px
+	sea.resize(w * h * 4)
+	for y in h:
+		for x in w:
+			var p := Vector2(x, y) * px
 			var c: float = float(t.snow_at(p))
 			if c < 0.98:
 				for d in ring:
 					c = maxf(c, 0.72 * float(t.snow_at(p + (d as Vector2) * 1600.0)))
 					c = maxf(c, 0.45 * float(t.snow_at(p + (d as Vector2).rotated(0.39) * 3300.0)))
 					c = maxf(c, 0.2 * float(t.snow_at(p + (d as Vector2) * 5200.0)))
-			var i4 := (y * _sea_w + x) * 4
-			_sea[i4] = int(clampf(c, 0.0, 1.0) * 255.0)
-			_sea[i4 + 1] = int(smoothstep(ex - 2600.0, ex + 3400.0, p.x) * 255.0)
-			_sea[i4 + 2] = int(clampf(_patch.get_noise_2d(p.x * S * 2.3 + 91.0, p.y * S * 2.3) * 0.9 + 0.5, 0.0, 1.0) * 255.0)
-			_sea[i4 + 3] = 255
-	var img := Image.create_from_data(_sea_w, _sea_h, false, Image.FORMAT_RGBA8, _sea)
-	_season_tex = ImageTexture.create_from_image(img)
+			var i4 := (y * w + x) * 4
+			sea[i4] = int(clampf(c, 0.0, 1.0) * 255.0)
+			sea[i4 + 1] = int(smoothstep(ex - 2600.0, ex + 3400.0, p.x) * 255.0)
+			sea[i4 + 2] = int(clampf(_patch.get_noise_2d(p.x * S * 2.3 + 91.0, p.y * S * 2.3) * 0.9 + 0.5, 0.0, 1.0) * 255.0)
+			sea[i4 + 3] = 255
+	return sea
 
 func _sea_at(p: Vector2, ch: int) -> float:
 	if _sea.is_empty():
@@ -1474,7 +1697,7 @@ func warm_at(p: Vector2) -> float:
 	return (1.0 - smoothstep(0.08, 0.5, _sea_at(p, 0))) * (1.0 - _sea_at(p, 1))
 
 ## A grid of heights -> one mesh (smooth normals from the neighbours).
-func _grid_mesh(nx: int, ny: int, x0: int, y0: int, x1: int, y1: int, hs: PackedFloat32Array, origin: Vector2, step_m: float, skip: Callable = Callable()) -> ArrayMesh:
+func _grid_arrays(nx: int, ny: int, x0: int, y0: int, x1: int, y1: int, hs: PackedFloat32Array, origin: Vector2, step_m: float, skip: Callable = Callable()) -> Array:
 	var w := x1 - x0 + 1
 	var hgt := y1 - y0 + 1
 	var verts := PackedVector3Array()
@@ -1500,15 +1723,13 @@ func _grid_mesh(nx: int, ny: int, x0: int, y0: int, x1: int, y1: int, hs: Packed
 			var a := y * w + x
 			idx.append_array(PackedInt32Array([a, a + 1, a + w, a + 1, a + w + 1, a + w]))
 	if idx.is_empty():
-		return null
+		return []
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = norms
 	arr[Mesh.ARRAY_INDEX] = idx
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return mesh
+	return arr
 
 ## The ground (2026-12-16, the big land; owner: "the map needs to be DOUBLE the size... perhaps breaking it up into 5
 ## parts, that load individually"). Not five parts with a load between them: the land is cut into squares that load
@@ -1529,7 +1750,7 @@ var _stream_busy := false         # squares still waiting to be built (stream ag
 
 ## Ground height (m) at a corner of the fine grid.
 func _gh(x: int, y: int) -> float:
-	var t = game.engine.terrain
+	var t = lt
 	return ground_y(Vector2(minf(x * STEP, t.world.x - 1.0), minf(y * STEP, t.world.y - 1.0)))
 
 ## The corners from a to b every `step` (b always included).
@@ -1543,8 +1764,7 @@ static func _steps(a: int, b: int, step: int) -> PackedInt32Array:
 	return out
 
 func _build_ground(t) -> void:
-	_wnx = int(ceil(t.world.x / STEP)) + 1
-	_wny = int(ceil(t.world.y / STEP)) + 1
+	# (_wnx and _wny, the fine grid's corners: land_is)
 	_wlc.clear()
 	_coarse.clear()
 	_coarse_w.clear()
@@ -1552,12 +1772,16 @@ func _build_ground(t) -> void:
 	_cells.clear()
 	_ground_mat = _ground_material(t)
 	_water_mat = null
+	await breath()
 	for cy in range(0, _wny - 1, TCHUNK):
 		for cx in range(0, _wnx - 1, TCHUNK):
 			var c := Vector2i(cx / TCHUNK, cy / TCHUNK)
 			var x1 := mini(cx + TCHUNK, _wnx - 1)
 			var y1 := mini(cy + TCHUNK, _wny - 1)
-			var mesh := _chunk_mesh(cx, cy, x1, y1, COARSE, 0.0)
+			# var mesh := _chunk_mesh(cx, cy, x1, y1, COARSE, 0.0)
+			await breath()
+			var made: Array = pre.coarse.get(c, []) if pre != null else []
+			var mesh := _mesh_of(made[0]) if not made.is_empty() else _chunk_mesh(cx, cy, x1, y1, COARSE, 0.0)
 			if mesh != null:
 				var mi := MeshInstance3D.new()
 				mi.mesh = mesh
@@ -1565,19 +1789,23 @@ func _build_ground(t) -> void:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				land.add_child(mi)
 				_coarse[c] = mi
-			var wm := _water_mesh(cx, cy, x1, y1, COARSE)
+			var wm := _mesh_of(made[1]) if not made.is_empty() else _water_mesh(cx, cy, x1, y1, COARSE)
 			if wm != null:
 				_coarse_w[c] = _water_node(wm)
 
 ## One square of ground from fine grid corner (x0, y0) to (x1, y1), a corner every `step`; smooth normals from
 ## the neighbours (a ring of heights round the square, so squares meet without a seam in the light).
 func _chunk_mesh(x0: int, y0: int, x1: int, y1: int, step: int, skirt: float) -> ArrayMesh:
+	return _mesh_of(_chunk_arrays(x0, y0, x1, y1, step, skirt))
+
+## Its arrays ([] = nothing there). No node and no mesh is touched here: wolf_pack_prep.gd runs it on its own thread.
+func _chunk_arrays(x0: int, y0: int, x1: int, y1: int, step: int, skirt: float) -> Array:
 	var xs := _steps(x0, x1, step)
 	var ys := _steps(y0, y1, step)
 	var w := xs.size()
 	var hn := ys.size()
 	if w < 2 or hn < 2:
-		return null
+		return []
 	var rx := PackedInt32Array([maxi(xs[0] - step, 0)])
 	rx.append_array(xs)
 	rx.append(mini(xs[w - 1] + step, _wnx - 1))
@@ -1634,9 +1862,7 @@ func _chunk_mesh(x0: int, y0: int, x1: int, y1: int, step: int, skirt: float) ->
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = norms
 	arr[Mesh.ARRAY_INDEX] = idx
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return mesh
+	return arr
 
 ## Builds the full-detail ground and water of one square and hides the coarse square under it.
 func _fine_chunk(c: Vector2i) -> void:
@@ -1645,7 +1871,8 @@ func _fine_chunk(c: Vector2i) -> void:
 	var x1 := mini(cx + TCHUNK, _wnx - 1)
 	var y1 := mini(cy + TCHUNK, _wny - 1)
 	var g: MeshInstance3D = null
-	var mesh := _chunk_mesh(cx, cy, x1, y1, 1, SKIRT)
+	var made: Array = pre.fine.get(c, []) if pre != null else []
+	var mesh := _mesh_of(made[0]) if not made.is_empty() else _chunk_mesh(cx, cy, x1, y1, 1, SKIRT)
 	if mesh != null:
 		g = MeshInstance3D.new()
 		g.mesh = mesh
@@ -1653,7 +1880,7 @@ func _fine_chunk(c: Vector2i) -> void:
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # 2026-12-22: 2,000+ triangles a square into every shadow sheet, for almost no shadow
 		land.add_child(g)
 	var wn: MeshInstance3D = null
-	var wm := _water_mesh(cx, cy, x1, y1, 1)
+	var wm := _mesh_of(made[1]) if not made.is_empty() else _water_mesh(cx, cy, x1, y1, 1)
 	if wm != null:
 		wn = _water_node(wm)
 	_fine[c] = [g, wn]
@@ -1720,6 +1947,8 @@ func _stream(force: bool) -> void:
 		if not force and Time.get_ticks_usec() - t0 > 5000:
 			_stream_busy = true
 			break
+		if force:
+			await breath()
 		if int(wv[1]) == 0:
 			_fine_chunk(wv[2])
 		else:
@@ -1745,6 +1974,17 @@ var _streamed_at := Vector2(-1e9, -1e9)
 
 ## Hills beyond the map edge, so the land does not end in sky: the edge's own height, rising outwards.
 func _build_rim(t) -> void:
+	for arr in (pre.rim if pre != null else rim_arrays(t, int(game.engine.seed_used))):
+		await breath()
+		var mi := MeshInstance3D.new()
+		mi.mesh = _mesh_of(arr)
+		mi.material_override = _ground_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		land.add_child(mi)
+
+## Their shapes (wolf_pack_prep.gd works them out on its thread).
+func rim_arrays(t, seed_v: int) -> Array:
+	var out: Array = []
 	var step_m := 8.0
 	var wm: Vector2 = t.world * S
 	var x_lo := -int(RIM_M / step_m)
@@ -1754,7 +1994,7 @@ func _build_rim(t) -> void:
 	var hs := PackedFloat32Array()
 	hs.resize(nx * ny)
 	var nz := FastNoiseLite.new()
-	nz.seed = int(game.engine.seed_used) + 3
+	nz.seed = seed_v + 3
 	nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	nz.frequency = 0.012
 	nz.fractal_octaves = 3
@@ -1779,14 +2019,10 @@ func _build_rim(t) -> void:
 	# 2026-12-22: in squares of RIM_CHUNK quads, so the part behind the camera or past the haze is not drawn.
 	for cy in range(0, ny - 1, RIM_CHUNK):
 		for cx in range(0, nx - 1, RIM_CHUNK):
-			var mesh := _grid_mesh(nx, ny, cx, cy, mini(cx + RIM_CHUNK, nx - 1), mini(cy + RIM_CHUNK, ny - 1), hs, origin, step_m, skip)
-			if mesh == null:
-				continue
-			var mi := MeshInstance3D.new()
-			mi.mesh = mesh
-			mi.material_override = _ground_mat
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			land.add_child(mi)
+			var arr := _grid_arrays(nx, ny, cx, cy, mini(cx + RIM_CHUNK, nx - 1), mini(cy + RIM_CHUNK, ny - 1), hs, origin, step_m, skip)
+			if not arr.is_empty():
+				out.append(arr)
+	return out
 const RIM_CHUNK := 16
 
 ## The open sea past the map's edge (2026-12-28, the Saltwind Shore): the map's own water stops at its last row, so
@@ -1877,13 +2113,13 @@ func _tick_cloud_shadow(delta: float) -> void:
 var _wlc := {}                    # fine corner index -> water level (m), -INF = none
 
 func _wet(x: int, y: int) -> float:
-	var t = game.engine.terrain
+	var t = lt
 	# return t.water_at(Vector2(minf(x * STEP, t.world.x - 1.0), minf(y * STEP, t.world.y - 1.0)))
 	return t.water0_at(Vector2(minf(x * STEP, t.world.x - 1.0), minf(y * STEP, t.world.y - 1.0)))   # 2026-12-29: not the tide's
 
 ## Is this corner the sea's (2026-12-29): its water lies at the tide's level, not at its own bed's.
 func _sea_corner(x: int, y: int) -> bool:
-	var t = game.engine.terrain
+	var t = lt
 	if int(t.shore_rows) <= 0 or t.frozen:
 		return false
 	var p := Vector2(minf(x * STEP, t.world.x - 1.0), minf(y * STEP, t.world.y - 1.0))
@@ -1958,7 +2194,7 @@ func _horizon_card(c: Vector3, w: float, h: float, kind: float, far: float, snow
 	var m := ShaderMaterial.new()
 	if not _mats.has("horizon_sh"):
 		var sh := Shader.new()
-		sh.code = HORIZON_SHADER
+		Warm.code(sh, HORIZON_SHADER)
 		_mats["horizon_sh"] = sh
 	m.shader = _mats["horizon_sh"]
 	m.set_shader_parameter("noise_tex", _noise_tex)
@@ -2069,7 +2305,7 @@ func _tick_horizon() -> void:
 
 ## The sea's level in metres: as the land was made (the mean tide), and now.
 func sea0_y() -> float:
-	return float(game.engine.terrain.sea0) * HS
+	return float(lt.sea0) * HS
 
 func sea_y() -> float:
 	return float(game.engine.terrain.sea_level()) * HS
@@ -2085,16 +2321,16 @@ func _tick_tide() -> void:
 		_sea_y_was = y
 		_water_mat.set_shader_parameter("sea_y", y)
 
-func _wlevel(x: int, y: int) -> float:
+func _wlevel(x: int, y: int, store: Dictionary = _wlc) -> float:
 	x = clampi(x, 0, _wnx - 1)
 	y = clampi(y, 0, _wny - 1)
 	var i := y * _wnx + x
-	if _wlc.has(i):
-		return _wlc[i]
-	if _wlc.size() > 400000:
-		_wlc.clear()   # a long run across the land: start the store again rather than grow it for ever
+	if store.has(i):
+		return store[i]
+	if store.size() > 400000:
+		store.clear()   # a long run across the land: start the store again rather than grow it for ever
 	var v := -INF
-	if not game.engine.terrain.frozen:
+	if not lt.frozen:
 		if _wet(x, y) > 0.1:
 			v = _gh(x, y) + 0.34
 		else:
@@ -2109,13 +2345,16 @@ func _wlevel(x: int, y: int) -> float:
 						n += 1
 			if n > 0:
 				v = sum / n
-	_wlc[i] = v
+	store[i] = v
 	return v
 
 ## The water of one square (corners every `step`), or null when it has none.
 func _water_mesh(x0: int, y0: int, x1: int, y1: int, step: int) -> ArrayMesh:
-	if game.engine.terrain.frozen:
-		return null
+	return _mesh_of(_water_arrays(x0, y0, x1, y1, step, _wlc))
+
+func _water_arrays(x0: int, y0: int, x1: int, y1: int, step: int, store: Dictionary) -> Array:
+	if lt.frozen:
+		return []
 	var xs := _steps(x0, x1, step)
 	var ys := _steps(y0, y1, step)
 	var w := xs.size()
@@ -2136,7 +2375,7 @@ func _water_mesh(x0: int, y0: int, x1: int, y1: int, step: int) -> ArrayMesh:
 	var tans := PackedFloat32Array()
 	var uvs := PackedVector2Array()
 	var sm := STEP * S
-	var has_sea: bool = "shore_rows" in game.engine.terrain and int(game.engine.terrain.shore_rows) > 0
+	var has_sea: bool = "shore_rows" in lt and int(lt.shore_rows) > 0
 	# 2026-12-29, the tide: a corner of the sea (_sea_corner) lies at the sea's level and carries its bed's height;
 	# the sea's sheet also covers the strip of beach a high tide reaches (it is under the sand until then).
 	var seac := PackedByteArray()
@@ -2146,7 +2385,7 @@ func _water_mesh(x0: int, y0: int, x1: int, y1: int, step: int) -> ArrayMesh:
 	var any_sea := false
 	var hi: float = 0.0
 	if has_sea:
-		hi = (float(game.engine.terrain.sea0) + float(game.engine.terrain.TIDE_H)) * HS + 0.03
+		hi = (float(lt.sea0) + float(lt.TIDE_H)) * HS + 0.03
 		for j in hn:
 			for i in w:
 				seac[j * w + i] = 1 if _sea_corner(xs[i], ys[j]) else 0
@@ -2154,7 +2393,7 @@ func _water_mesh(x0: int, y0: int, x1: int, y1: int, step: int) -> ArrayMesh:
 					beds[j * w + i] = _gh(xs[i], ys[j])
 					any_sea = true
 	if not any and not any_sea:
-		return null
+		return []
 	var lvl0: float = sea0_y() if has_sea else 0.0
 	for j in hn - 1:
 		for i in w - 1:
@@ -2179,7 +2418,7 @@ func _water_mesh(x0: int, y0: int, x1: int, y1: int, step: int) -> ArrayMesh:
 					lv.append(lvl0)
 					sea4.append(true)
 					continue
-				var l := _wlevel(q[k].x, q[k].y)
+				var l := _wlevel(q[k].x, q[k].y, store)
 				if l == -INF:
 					# A dry corner up the beach in a square the sea reaches: the sea's too (its bed is above the tide).
 					if not sea_any:
@@ -2198,14 +2437,14 @@ func _water_mesh(x0: int, y0: int, x1: int, y1: int, step: int) -> ArrayMesh:
 				var wv: float = wet[ids[k]]
 				# cols.append(Color(1, 1, 1, clampf(wv, 0.0, 1.0) if wv > 0.1 else 0.0))
 				# 2026-12-28: red 0 = the sea (its own colours and surf in the shader), 1 = a lake or river.
-				# var fresh: float = 0.0 if (has_sea and float(game.engine.terrain.coast_at(Vector2(q[k]) * STEP)) > -0.012) else 1.0
+				# var fresh: float = 0.0 if (has_sea and float(lt.coast_at(Vector2(q[k]) * STEP)) > -0.012) else 1.0
 				var fresh: float = 0.0 if bool(sea4[k]) else 1.0
 				cols.append(Color(fresh, 1, 1, clampf(wv, 0.0, 1.0) if wv > 0.1 else 0.0))
 				uvs.append(Vector2(beds[ids[k]] if bool(sea4[k]) else 0.0, 0.0))
 				norms.append(Vector3.UP)
 				tans.append_array(PackedFloat32Array([1.0, 0.0, 0.0, 1.0]))
 	if verts.is_empty():
-		return null
+		return []
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
@@ -2213,9 +2452,7 @@ func _water_mesh(x0: int, y0: int, x1: int, y1: int, step: int) -> ArrayMesh:
 	arr[Mesh.ARRAY_TANGENT] = tans
 	arr[Mesh.ARRAY_COLOR] = cols
 	arr[Mesh.ARRAY_TEX_UV] = uvs
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return mesh
+	return arr
 
 var _water_sky := Color(-1, -1, -1)
 func _water_node(mesh: ArrayMesh) -> MeshInstance3D:
@@ -2961,7 +3198,7 @@ func _make_stand_in(src: Node3D) -> Array:
 	var mesh2 := ArrayMesh.new()
 	mesh2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	# var fm := _shader_mat("far", FAR_SHADER.replace("RAMP", RAMP_GLSL))
-	var fm := _shader_mat("far2", FAR2_SHADER.replace("RAMP", RAMP_GLSL).replace("TIER", TIER_GLSL))
+	var fm := _shader_mat("far2", _far_code())
 	_tier_mats.append(fm)
 	fm.set_shader_parameter("tier_a", _tier_a)
 	fm.set_shader_parameter("tint", tint)
@@ -3217,6 +3454,7 @@ func _build_places(t) -> void:
 	var out_k: float = 2.2 if not game.engine.hollows.is_empty() else 1.0   # outside the hollow's wall
 	_prop("WoodLog_Snow" if t.snowy else "WoodLog_Moss", den + Vector2(150, -120) * out_k, 0.6, 0.8)
 	_prop("TreeStump_Snow" if t.snowy else "TreeStump_Moss", den + Vector2(-170, 110) * out_k, 0.55, 2.0)
+	await breath()
 	var lm: Vector2 = game.engine.landmark
 	var spire := _prop("Rock_2" if not t.snowy else "Rock_Snow_2", lm, 7.5, 0.3)
 	if spire:
@@ -3229,6 +3467,7 @@ func _build_places(t) -> void:
 	for po in game.engine.posts:
 		_prop("TreeStump_Snow" if t.snowy else "TreeStump_Moss" if not _warm else "TreeStump", po.p, 0.95, pi * 1.9)
 		pi += 1
+		await breath()
 
 ## Open ground round the big land's places (2026-12-16), world px.
 const CLEAR_R := {"landmark": 480.0, "lookout": 280.0, "oldden": 360.0, "spring": 240.0, "hcamp": 650.0, "peak": 320.0,
@@ -3239,6 +3478,7 @@ const CLEAR_R := {"landmark": 480.0, "lookout": 280.0, "oldden": 360.0, "spring"
 func _build_poi(t) -> void:
 	_cell_props.clear()
 	for pl in game.engine.places:
+		await breath()
 		var p: Vector2 = pl.p
 		var sn: bool = t.snowy or float(t.snow_at(p)) > 0.4
 		var rk: String = "Rock_Snow_%d" if sn else ("Rock_%d" if _warm else "Rock_Moss_%d")
@@ -3423,6 +3663,8 @@ func _scene(name: String) -> Node3D:
 	_scenes[name] = n
 	return n
 
+var _raw_mats: Array = []             # the models' own materials, kept (see below)
+
 ## Swaps a scenery mesh's materials for ours: brighter colours, per-plant tint, swaying leaves.
 func _recolor(model: String, mesh: Mesh) -> void:
 	var cover := model.begins_with("Grass") or model.begins_with("Plant") or model.begins_with("Flowers") or model == "Wheat"
@@ -3461,7 +3703,7 @@ func _recolor(model: String, mesh: Mesh) -> void:
 			var m: Material
 			if leafy:
 				# var sm := _shader_mat("leaf_cover" if cover else "leaf", LEAF_SHADER.replace("RAMP", RAMP_GLSL).replace("CULL", "cull_disabled" if cover else "cull_back").replace("NEAR_A", "0.6" if cover else "2.5").replace("NEAR_B", "1.6" if cover else "6.5"))
-				var sm := _shader_mat("leaf2_cover" if cover else "leaf2", LEAF2_SHADER.replace("RAMP", RAMP_GLSL).replace("TIER", TIER_GLSL).replace("CULL", "cull_disabled" if cover else "cull_back").replace("NEAR_A", "0.4" if cover else "0.6").replace("NEAR_B", "1.1" if cover else "1.8"))   # (the look pass had 0.6 / 2.5 and 1.6 / 6.5: see see_keep)
+				var sm := _shader_mat("leaf2_cover" if cover else "leaf2", _leaf_code(cover))   # (the look pass had 0.6 / 2.5 and 1.6 / 6.5: see see_keep)
 				sm.set_shader_parameter("crown", 0.0 if cover else 1.0)
 				sm.set_shader_parameter("noise_tex", _noise_tex)
 				sm.set_shader_parameter("detail", 1.0 if detail_on else 0.0)
@@ -3485,7 +3727,7 @@ func _recolor(model: String, mesh: Mesh) -> void:
 				# m = st
 				# 2026-12-22 (look pass): the surface shader (grain, bumps, moss, snow, rim; it thins out next to the
 				# camera the same way).
-				var su := _shader_mat("surf", SURF_SHADER.replace("TIER", TIER_GLSL))
+				var su := _shader_mat("surf", _surf_code())
 				var stone: bool = mname == "Rock" or model.begins_with("Rock")
 				var woody: bool = mname == "Wood" or mname == "LightWood"
 				su.set_shader_parameter("tint", col)
@@ -3506,6 +3748,7 @@ func _recolor(model: String, mesh: Mesh) -> void:
 			m.set_meta("swc", col)
 			m.set_meta("sws", shade)
 			_mats[key] = m
+		_raw_mats.append(old)          # thrown away while shaders are being made, it stops the picture until all are done (6 s)
 		mesh.surface_set_material(s, _mats[key])
 
 # ---------- animals ----------
@@ -4331,6 +4574,7 @@ func _build_extras(t) -> void:
 	_berry_n.clear()
 	var e = game.engine
 	for fd in e.finds:
+		await breath()
 		var fm := _find_model(str(fd.kind))
 		fm.position = to3(fd.p, 0.02)
 		fm.rotation.y = float(hash(str(fd.id)) % 628) / 100.0
@@ -4340,6 +4584,7 @@ func _build_extras(t) -> void:
 		_near_only(fm, 70.0)   # 120 more of them since the big land (2026-12-16): small things, drawn only near
 		_finds_n[fd.id] = fm
 	for cc in e.carcasses:
+		await breath()
 		var km: Array = _kill_model()
 		var kn: Node3D = km[0]
 		kn.position = to3(cc.p, 0.0)
@@ -4349,6 +4594,7 @@ func _build_extras(t) -> void:
 		_near_only(kn, 90.0)
 		_kills_n.append(km)
 	for bb in e.berries:
+		await breath()
 		var full := _prop("BushBerries_1", bb.p, 1.3, fposmod((bb.p as Vector2).y * 0.01, TAU))
 		var bare := _prop("Bush_1", bb.p, 1.25, fposmod((bb.p as Vector2).y * 0.01, TAU))
 		_near_only(full, 90.0)
@@ -4358,6 +4604,7 @@ func _build_extras(t) -> void:
 	for pl in e.places:
 		if str(pl.kind) != "cave":
 			continue
+		await breath()
 		if not e.hollow_at(pl.p).is_empty():
 			continue   # the big land's hidden caves are hollows (wolf_pack_meet3d.gd)
 		var c: Vector2 = pl.p
@@ -4434,9 +4681,36 @@ func _spawn_foxes(t) -> void:
 		p = t.dry_spot(p)
 		if p.distance_to(game.engine.den) < 1500.0:
 			continue
-		var b := _beast("Fox", 0.95)
-		_coat(b, ["e6e9ec", "fafbfc"] if t.snowy else ["c9682c", "f0e6d6"])
-		foxes.append({"p": p, "v": Vector2.ZERO, "home": p, "t": r.randf() * 3.0, "flee": 0.0, "dir": Vector2.from_angle(r.randf() * TAU), "walk": false, "n": b})
+		# var b := _beast("Fox", 0.95)   (2026-12-31: a hundred animals built, one or two ever seen at a time: see _fox_node)
+		foxes.append({"p": p, "v": Vector2.ZERO, "home": p, "t": r.randf() * 3.0, "flee": 0.0, "dir": Vector2.from_angle(r.randf() * TAU), "walk": false, "n": null})
+		await breath()
+	for i in mini(3, foxes.size()):
+		_fox_pool.append(_new_fox())
+		await breath()
+
+## A fox gets its body when it comes into sight and gives it back when it is out of it: a few are enough for all.
+var _fox_pool: Array = []
+func _new_fox() -> Node3D:
+	var b := _beast("Fox", 0.95)
+	_coat(b, ["e6e9ec", "fafbfc"] if game.engine.terrain.snowy else ["c9682c", "f0e6d6"])
+	_fox_sleeps(b, true)
+	return b
+
+func _fox_sleeps(b: Node3D, on: bool) -> void:
+	b.visible = not on
+	var ap = b.get_meta("ap") if b.has_meta("ap") else null
+	if ap is AnimationMixer:
+		(ap as AnimationMixer).active = not on
+
+func _fox_node(f: Dictionary) -> Node3D:
+	var b: Node3D = _fox_pool.pop_back() if not _fox_pool.is_empty() else _new_fox()
+	_fox_sleeps(b, false)
+	for k in ["lp", "sp", "px"]:       # what _animate remembers of the last one
+		if b.has_meta(k):
+			b.remove_meta(k)
+	b.rotation = Vector3(0.0, atan2((f.dir as Vector2).x, (f.dir as Vector2).y), 0.0)
+	f.n = b
+	return b
 
 func _tick_foxes(delta: float) -> void:
 	var e = game.engine
@@ -4445,19 +4719,14 @@ func _tick_foxes(delta: float) -> void:
 	# one out of sight waits where it is, hidden, its animation still.
 	var sight2: float = pow((vis_far + 40.0) / S, 2)
 	for f in foxes:
-		var fn: Node3D = f.n
 		if (f.p as Vector2).distance_squared_to(e.hero.p) > sight2:
-			if fn.visible:
-				fn.visible = false
-				var apf = fn.get_meta("ap") if fn.has_meta("ap") else null
-				if apf is AnimationMixer:
-					(apf as AnimationMixer).active = false
+			if f.n != null:
+				_fox_sleeps(f.n, true)
+				_fox_pool.append(f.n)
+				f.n = null
 			continue
-		if not fn.visible:
-			fn.visible = true
-			var apn = fn.get_meta("ap") if fn.has_meta("ap") else null
-			if apn is AnimationMixer:
-				(apn as AnimationMixer).active = true
+		if f.n == null:
+			_fox_node(f)
 		var near := INF
 		var from := Vector2.ZERO
 		var ws: Array = [e.hero]
