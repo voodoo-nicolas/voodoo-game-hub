@@ -316,6 +316,7 @@ func _build_home() -> void:
 		"menu_color": Color("ffb03c"),
 		"help": preload("res://scripts/games/pyramid/pyramid_help.gd"),
 		"info": info,
+		"play_look": "pyramid", "play_color": Color("e8b25a"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "Pair cards that add up to 13 and clear the pyramid.",
 		"logo": _draw_home_logo,
