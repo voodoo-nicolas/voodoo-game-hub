@@ -214,7 +214,12 @@ func _town() -> void:
 			for r in w._npcs:
 				if r.visible and r.has_meta("pid"):
 					was[r.get_meta("pid")] = r.position
-			await go(3.0)
+			var far := {}                                     # (who turns round at the end of a beat is back where they were after 3 s: so each second counts)
+			for _i in 3:
+				await go(1.0)
+				for r in w._npcs:
+					if r.visible and was.has(r.get_meta("pid", "")):
+						far[r.get_meta("pid")] = maxf(far.get(r.get_meta("pid"), 0.0), r.position.distance_to(was[r.get_meta("pid")]))
 			for r in w._npcs:
 				if not r.visible or not r.has_meta("pid"):
 					continue
@@ -223,7 +228,7 @@ func _town() -> void:
 				var st: Dictionary = folk().state(pid)
 				ok(absf(r.position.y - w.area.ground(r.position)) < 0.5, "%s %.1f h: %s is in the air (%s)" % [q[0], h, pid, r.position])
 				if st.has("way"):
-					ok(was.has(pid) and r.position.distance_to(was[pid]) > 1.0 or not was.has(pid), "%s %.1f h: %s does not get on (%s)" % [q[0], h, pid, st.at])
+					ok(not was.has(pid) or far.get(pid, 0.0) > 1.0, "%s %.1f h: %s does not get on (%s)" % [q[0], h, pid, st.at])
 					ok(w.area.is_free(r.position, 0.10), "%s %.1f h: %s walks through something at %s" % [q[0], h, pid, r.position])
 				_says(r, "%s %.1f h" % [q[0], h])
 			print("   %s %s %.1f h: %d people" % [q[0], q[2], h, seen().size()])
@@ -256,6 +261,15 @@ func _doors() -> void:
 			if not (folk().behind(d)[0] as Array).is_empty():
 				h = t
 				break
+		if h < 0.0:                                                       # (some are in for an hour or two only: the whole day, then)
+			var up: PackedStringArray = []
+			for i in 144:
+				w.clock.hour = i / 6.0
+				if not (folk().behind(d)[0] as Array).is_empty():
+					h = w.clock.hour if h < 0.0 else h
+					up.append("%.1f" % w.clock.hour)
+			print("   %s: up at home at %s" % [d, " ".join(up)])
+			w.clock.hour = maxf(h, 0.0)
 		if not ok(h >= 0.0, "nobody is ever up behind %s" % d):
 			continue
 		await area(street, "at_" + d, h)
