@@ -305,7 +305,7 @@ class Menu extends Base:
 	func _go(word: String, cb: Callable) -> Button:
 		var b = S.RaceButton.make("go", kit.tr(word), cb)
 		b.name = "Go"
-		b.tint = S.GO
+		b.tint = S.PLAY
 		kit.role(b, "dominant")
 		return b
 
@@ -727,7 +727,7 @@ class Menu extends Base:
 			var word: String = {"own": kit.tr("Already yours"), "free": kit.tr("Get it"), "earn": kit.tr("Earn it")}.get(st, kit.tr("Buy"))
 			r.act.say(word.to_upper() if st != "buy" else "%s  %d" % [word.to_upper(), int(it.price)], "", "coin" if st == "buy" else "")
 			r.act.disabled = st in ["own", "earn"] or (st == "buy" and g.coins() < int(it.price) and not HomeKit.can_offer())
-			r.act.tint = S.GO if st != "buy" else GOLD
+			r.act.tint = S.PLAY if st != "buy" else GOLD
 			r.act.queue_redraw()
 			match st:
 				"earn": r.need.text = "★ " + g.need_text(it.need)

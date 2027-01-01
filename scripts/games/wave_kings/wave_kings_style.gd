@@ -10,6 +10,8 @@ const AQUA := Color("23d3f5")             # the light colour of edges and signs
 const GOLD := Color("ffd23f")
 const RED := Color("f0432e")
 const GO := Color("55d13a")
+const PLAY := Color("23d3f5")             # the big button: lagoon blue (owner 2026-12-31: no green PLAY)
+const PLAY_INK := Color("03222f")
 const SKY := Color("63d3ff")             # the nitro
 const LEAN := 0.16
 const FACE := "res://games/wave_kings/fonts/race.ttf"
@@ -119,7 +121,7 @@ static func accent(skull: bool) -> Color:
 class RaceButton extends Button:
 	const S = preload("res://scripts/games/wave_kings/wave_kings_style.gd")
 	var kind := "side"
-	var tint := Color("55d13a")
+	var tint := PLAY
 	var word := ""          # what it says (Button.text stays empty: the letters are drawn here)
 	var sub := ""           # a second, small line
 	var glyph := ""         # "coin" or a sign in front of the word
@@ -175,8 +177,8 @@ class RaceButton extends Button:
 			draw_rect(Rect2(0, 0, s.x - deep * 1.02, s.y * 0.46), Color(1, 1, 1, 0.13))
 			# the crests, rolling
 			var tw := minf(s.y * 1.35, s.x * 0.24)
-			S.wash(self, Rect2(s.x - deep - tw, s.y * 0.30, tw, s.y * 0.40), Color(0.0, 0.16, 0.08, 0.5 if not disabled else 0.25), t * (0.7 if not hot else 1.9))
-			_words(Rect2(16.0, 0, s.x - deep - tw - 22.0, s.y), fs, Color("0c1f06") if not disabled else Color(1, 1, 1, 0.55), 0.0)
+			S.wash(self, Rect2(s.x - deep - tw, s.y * 0.30, tw, s.y * 0.40), Color(0.0, 0.14, 0.24, 0.55 if not disabled else 0.25), t * (0.7 if not hot else 1.9))
+			_words(Rect2(16.0, 0, s.x - deep - tw - 22.0, s.y), fs, S.PLAY_INK if not disabled else Color(1, 1, 1, 0.55), 0.0)
 		elif kind == "side":
 			var edge: Color = S.accent(skull)
 			var deep := minf(s.y * 0.32, s.x * 0.08)
