@@ -215,7 +215,7 @@
     "sea_battle": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/sea_battle.pck", "scene": "res://scenes/games/sea_battle/sea_battle.tscn", "updated": "2026-12-31"},
     "backgammon": {"version": 22, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/backgammon.pck", "scene": "res://scenes/games/backgammon/backgammon.tscn", "updated": "2026-12-31"},
     "morris": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/morris.pck", "scene": "res://scenes/games/morris/morris.tscn", "updated": "2026-12-31"},
-    "peg_solitaire": {"version": 18, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/peg_solitaire.pck", "scene": "res://scenes/games/peg_solitaire/peg_solitaire.tscn", "updated": "2026-12-25"},
+    "peg_solitaire": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/peg_solitaire.pck", "scene": "res://scenes/games/peg_solitaire/peg_solitaire.tscn", "updated": "2027-01-01"},
     "box_pusher": {"version": 22, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/box_pusher.pck", "scene": "res://scenes/games/box_pusher/box_pusher.tscn", "updated": "2026-12-31"},
     "kakuro": {"version": 21, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/kakuro.pck", "scene": "res://scenes/games/kakuro/kakuro.tscn", "updated": "2026-12-31"},
     "nonogram": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/nonogram.pck", "scene": "res://scenes/games/nonogram/nonogram.tscn", "updated": "2026-12-31"},
