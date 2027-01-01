@@ -31,3 +31,6 @@ trivia_battle|one Options menu, a yellow lightning bolt for MULTIPLAYER / Resume
 truco|one Options menu, a Spanish card with gold coins for PLAY / Resume / Next hand / Play Again instead of green, no suggestions during play|game
 truth_or_dare|one Options menu, a campfire with sparks for PLAY / Resume instead of green, no suggestions during play|game
 war|one Options menu, a red slash like the Landing's for PLAY / Resume / Play Again instead of green, no suggestions during play|game
+water_flow|one Options menu, a glass pipe full of water for PLAY / Resume / Next level instead of green, no suggestions during play|game
+wave_kings|one Options menu with the controls in their own section, a blue wave for PLAY / START / Next / Resume instead of green, no suggestions during play|controls
+who_am_i|one Options menu, a glowing portal with the hooded figure for PLAY / Start / Resume / Play Again instead of green, no suggestions during play|game
