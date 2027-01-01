@@ -320,6 +320,7 @@ func _build_ui() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "wire", "play_color": Color("ffb42e"),  # STANDARDS §9.8a
 		"accent": CUR[2],
 		"subtitle": "Turn the wires and light every bulb.",
 		"logo": _draw_home_logo,
