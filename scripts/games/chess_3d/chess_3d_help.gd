@@ -6,7 +6,7 @@ const ID := "chess_3d"
 const TITLE := "Chess 3D"
 const GOAL := "Checkmate the enemy king. Every capture is a fight on the board."
 const HOW := [
-	"Tap one of your pieces. Green dots show where it can go, red rings show whom it can attack.",
+	"Tap one of your pieces. Dots show where it can go, rings show whom it can attack.",
 	"The foot soldiers are the pawns, the riders the knights, the wizards the bishops, the stone towers the rooks. The queen and the king wear crowns: the king is the old man with the big sword.",
 	"When a piece captures, it walks over and fights. The attacker always wins, as in any chess game.",
 	"Tap during a fight to speed it up. Options has shorter fights and the fight camera.",
@@ -17,7 +17,7 @@ const HOW := [
 	"↶ Undo takes back your last move. 💡 Hint shows a good move. A game with either of them does not count as a win.",
 	"Modes has two players on one phone: White sits at the bottom, and View has a camera from the other seat.",
 	"The ⏱ chip in Modes sets a clock, such as 3+2: three minutes each and two seconds added after every move. Run out of time and you lose. A fight costs nobody time.",
-	"More has the draw offer and Resign. The computer takes a draw only when it stands worse.",
+	"More has the draw offer and Resign. The computer takes a draw when it stands worse, or in a long game that is level.",
 	"A clean win against the computer moves your rating and earns points.",
 	"Up to six games stay where you left them: Modes > Ongoing. Starting a new game keeps the others; Restart in the pause menu replaces the one on the board.",
 	"Your last 50 finished games are in Records > My Games. Tap one to watch it again on the board, fights and all, or paste a game (PGN) or a position (FEN) copied from another chess app.",

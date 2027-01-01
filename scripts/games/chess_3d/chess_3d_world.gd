@@ -936,9 +936,11 @@ func _run_plan(dt: float) -> void:
 	for e in _plan:
 		(due if e[0] <= _clock else later).append(e)
 	_plan = later
-	due.sort_custom(func(x, y): return x[0] < y[0])
+	for i in due.size():           # two steps of the same second keep the order they were planned in (the sort is not stable)
+		due[i] = [due[i][0], i, due[i][1]]
+	due.sort_custom(func(x, y): return x[0] < y[0] or (x[0] == y[0] and x[1] < y[1]))
 	for e in due:
-		e[1].call()
+		e[2].call()
 	var still: Array = []
 	for w in _walks:
 		if not is_instance_valid(w[0]):

@@ -1,7 +1,7 @@
 # Chess 3D (id `chess_3d`, in development)
 
 Owner 2026-12-31: "Start making a 3d chess, that's animated, where the pieces actually attack each other. For now, just a simple player vs computer
-game. Send to IN DEV category." The 2D game keeps id `chess` and is untouched. One look (no Skull mode), portrait on phones, any window on PC.
+game. Send to IN DEV category." The 2D game keeps id `chess` and is untouched. Two looks since 2027-01-01 (Classic, Skull), portrait on phones, any window on PC.
 
 **Owner 2026-12-31, second work order: a complete chess game with swappable animated sets.** Plan, his answers and the build order:
 `docs/chess_3d/AUDIT_AND_PLAN.md`; his set ideas: `docs/chess_3d/SET_IDEAS.md`. Hard rules: **the original Chess is read-only** (never
@@ -61,6 +61,41 @@ True first start: the Landing stands still 14.9 s + 5.5 s once (shaders), then t
 - Colours: `COLORS` in `chess_3d_figure.gd` (name, cloth, the enemy's colour); `paint(color, army)` dyes both armies, `sign_look` the flat signs. White keeps light armour, Black dark. Pref `color`.
 
 ## Where the build stands (second work order; update after every step)
+- 2027-01-01 step 12 (bug-test pass + new-game-requirements): two screen tests joined `tools/test_chess_3d.gd`.
+  `-- levels <seed>`: a bot taps a WHOLE game against Easy, Normal and Hard, each in the 3D and the 2D view, at every animation
+  speed and with every shipped set, leaves and resumes each game once (about 12 minutes). `-- ends`: every special move and
+  every way a game ends (mate, stalemate, three times the same position, 50 moves, too little to mate, both castlings for both
+  armies, taking in passing, a pawn becoming each piece) tapped on the screen in 3D, 3D without animation and 2D.
+  **Found and fixed by them**: after the first counted game no result card ever came again (the kit docks the card by moving its
+  panel; the screen looked the title up by position: now `_dialog_box`, docs/audit/LESSONS.md 2027-01-01).
+  **Also found in this pass** (all in docs/audit/LESSONS.md 2027-01-01): the SETS card crashed Godot in a square window (the
+  picture's height followed its width inside the scrolling card and chased the scrollbar: the height is now worked out once;
+  never `EXPAND_FIT_HEIGHT_PROPORTIONAL` there); the line under the title was cut at text size 1.4 (fitted before the hub
+  shrank the screen: `_fit_lines` runs on every resize); the Daily Lesson paid its points twice (copied from Chess, which
+  still does); a game that ended while the app was closed during the last move was never counted (`_count_if_over`).
+  `CHESS_TEST_TRACE=1` makes the test print every check, to find where a crash comes.
+  Pictures of the play screens at text size 1.4 and in Spanish come from a throwaway settings folder (APPDATA with
+  `settings.json` `{"text_size": 2}` / `language.json`), steps `review_play`, `review_two`, `review_film`, `review_lesson`, `review_win`.
+  From the LESSONS check: no 💡 with two players; the Daily Lesson paid its points twice (copied from Chess, which still does);
+  a promotion hint names the piece; the fallen-pieces rows wait for the blow; an app closed during the last move still counts
+  the game (`_count_if_over`); lesson boards count wrong tries for the kit (`level_start` / `fail`); Spanish: fights
+  "Full-length" = "Completas", the long clock "Classical" = "Clásica".
+  Own copies of the two hub pictures: `media/hub/game_art/chess_3d/` (the manifest still names the Chess files until an app
+  release carries them). **Open**: the first start still stands still (see "First start"; `warm_start.gd` not adopted);
+  text size 1.4 and Spanish not looked at on every screen; no phone, no sound check, not hand-played.
+- 2027-01-01 step 11 done: three more sets, all from free (CC0) models, and the SETS card as a shop. How to add one:
+  `docs/chess_3d/ADD_A_SET.md`. **Hollowmere Crypt** (`crypt`: badge `crypt_crawler/story`, or bought): skeletons of the
+  Quaternius Pirate Kit on their own skeleton and clips (`crypt_anims.res`): pawn, a headless knight on foot (`leaps`), a bishop
+  with a pointed hat and a staff, queen, king; the rook is the basic stone tower. **Ink Clan** (`ninja`: owns Ink Ninja, or
+  bought): KayKit adventurers on the basic skeleton, so no clips of its own: hooded pawn, knight under a straw hat (on foot),
+  a monk, queen, king. **Pirates** (`pirates`: bought only): captain, queen, bard, shark knight, bony deckhands with a head
+  cloth in the army's colour, and a powder keg on legs as the rook (made by code on the basic skeleton: `"anims": ""`).
+  Recipes are `SETS` in `tools/chess_3d_bake.gd` (`kay` / `quat` / `made`); the basic set's path there is untouched.
+  **The card** (`_wardrobe`) shows ONE set per page: its picture (`preview.webp`, made by `tools/look_chess_3d.py <id> --preview`:
+  the six light figures over the six dark ones), name, every way to get it, Use / Buy / Try, the code box only on a set an owned
+  game opens; arrows and a swipe turn the page. Tests: `-- world <seed> <set id>` plays whole games with a set.
+  Still to do when the game goes live: `"gifts": [{"game": "crypt", ...}]` on the `chess_3d` manifest entry (the banner in
+  Crypt Crawler), the Play products, the server. A better crypt needs KayKit Skeletons (not in `D:/dev/3d`).
 - 2027-01-01 step 10 done: who may use a set. **The rule** is in `_sets` (`entries`, `met`, `open_by`, `sku`, `in_season`): a set's
   `"unlock"` list, ANY entry opens it: `free`, `purchase` (one-time product `chess_set_<id>`), `ownsGame {game}`,
   `achievement {game, flag}`, `season {from, to}`; `"earnOnly": true` drops the purchase. No `subscriber` entry: the subscription

@@ -1,5 +1,5 @@
 {
- "hash": "b34186c337048c30",
+ "hash": "92e1a7ca3a6ab342",
  "date": "2027-01-01",
  "screens": [
   {
@@ -15,6 +15,12 @@
    "run": "phone 405x720"
   },
   {
+   "id": "sets_locked",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
    "id": "modes",
    "boxes": 0,
    "names": [],
@@ -135,8 +141,8 @@
    "id": "win",
    "boxes": 2,
    "names": [
-    "@PanelContainer@1077 (PanelContainer)",
-    "@PanelContainer@1703 (PanelContainer)"
+    "@PanelContainer@1087 (PanelContainer)",
+    "@PanelContainer@1713 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -153,6 +159,12 @@
    "run": "landscape 1280x720"
   },
   {
+   "id": "sets_locked",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
    "id": "modes",
    "boxes": 0,
    "names": [],
@@ -273,8 +285,8 @@
    "id": "win",
    "boxes": 2,
    "names": [
-    "@PanelContainer@1077 (PanelContainer)",
-    "@PanelContainer@1695 (PanelContainer)"
+    "@PanelContainer@1193 (PanelContainer)",
+    "@PanelContainer@1819 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -291,6 +303,12 @@
    "run": "PC 1540x720"
   },
   {
+   "id": "sets_locked",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
    "id": "modes",
    "boxes": 0,
    "names": [],
@@ -411,8 +429,8 @@
    "id": "win",
    "boxes": 2,
    "names": [
-    "@PanelContainer@1077 (PanelContainer)",
-    "@PanelContainer@1703 (PanelContainer)"
+    "@PanelContainer@1089 (PanelContainer)",
+    "@PanelContainer@1715 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

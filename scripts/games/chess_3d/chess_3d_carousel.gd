@@ -337,12 +337,12 @@ class Menu extends Base:
 		var rows := [door_row(cs), door_row(cs)]
 		rows[1].name = "Doors2"
 		var keys := ["nolimit", "blitz", "rapid", "classic"]
-		var names := ["No limit", "Blitz", "Rapid", "Classic"]
+		var names := ["No limit", "Blitz", "Rapid", "Classical"]
 		var parts := [0.0, 0.1, 0.34, 1.0]
 		for i in 4:
 			clock_doors[keys[i]] = door(rows[i / 2], kit.tr(names[i]).to_upper(), Dial.new(parts[i]), _on_clock.bind(keys[i]))
 			clock_doors[keys[i]].name = "Clock" + names[i].replace(" ", "")
-		var ar := _slide("army", kit.tr("YOUR ARMY"), false)
+		var ar := _slide("army", kit.tr("ARMY"), false)
 		stepper = Stepper.new(g)
 		ar.add_child(stepper)
 		stepper.changed.connect(_dye)

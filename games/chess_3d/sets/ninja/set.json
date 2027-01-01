@@ -1,0 +1,117 @@
+{
+	"id": "ninja",
+	"name": "Ink Clan",
+	"name_es": "Clan de Tinta",
+	"about": "Two clans, paper white and ink black. The one under the straw hat is the knight: he jumps.",
+	"about_es": "Dos clanes, blanco papel y negro tinta. El del sombrero de paja es el caballo: salta.",
+	"order": 20,
+	"unlock": [
+		{
+			"type": "ownsGame",
+			"game": "ink_ninja"
+		},
+		{
+			"type": "purchase"
+		}
+	],
+	"recolour": false,
+	"pieces": {
+		"pawn": {
+			"model": "pawn",
+			"size": 0.36,
+			"idle": "idle",
+			"room": 0.36,
+			"height": 0.8
+		},
+		"knight": {
+			"model": "knight",
+			"size": 0.42,
+			"idle": "idle2",
+			"room": 0.4,
+			"height": 1.0,
+			"leaps": true
+		},
+		"bishop": {
+			"model": "bishop",
+			"size": 0.45,
+			"idle": "idle2",
+			"room": 0.41,
+			"height": 1.0,
+			"ranged": true
+		},
+		"queen": {
+			"model": "queen",
+			"size": 0.53,
+			"idle": "idle2",
+			"room": 0.43,
+			"height": 1.32
+		},
+		"king": {
+			"model": "king",
+			"size": 0.6,
+			"idle": "idle",
+			"room": 0.47,
+			"height": 1.5
+		}
+	},
+	"look": {
+		"light": {
+			"cloth": "e6dfca",
+			"metal": "cfd3da",
+			"deep": "5b5f6a",
+			"edge": "ff5a4a"
+		},
+		"dark": {
+			"cloth": "24242e",
+			"metal": "5a5e6e",
+			"deep": "101016",
+			"edge": "ff2f2f"
+		}
+	},
+	"fight": {
+		"pawn": [
+			[
+				"slash",
+				"block"
+			],
+			[
+				"stab",
+				"kill"
+			]
+		],
+		"knight": [
+			[
+				"leap",
+				"hit"
+			],
+			[
+				"slice",
+				"kill"
+			]
+		],
+		"queen": [
+			[
+				"slice",
+				"block"
+			],
+			[
+				"stab",
+				"hit"
+			],
+			[
+				"slash",
+				"kill"
+			]
+		]
+	},
+	"answer": {
+		"knight": "slash",
+		"queen": "slice",
+		"king": "slice2"
+	},
+	"board": {
+		"light": "ece4cf",
+		"dark": "55504a"
+	},
+	"sfx": {}
+}

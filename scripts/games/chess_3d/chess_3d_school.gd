@@ -188,6 +188,8 @@ func load_board(i: int) -> void:
 	note.add_theme_color_override("font_color", CALM)
 	hint_btn.disabled = false
 	next_btn.text = t("Next ›") if board_i + 1 < lesson.boards.size() else t("Finish ✓")
+	if g.info and g.info.has_method("level_start"):      # the kit counts the wrong tries of this board (STANDARDS §6b.4)
+		g.info.level_start("%s:%d" % [lesson.get("id", "lesson"), board_i])
 	g.begin_lesson_board(str(b.fen))
 
 ## The line under the title.
@@ -321,6 +323,8 @@ func _matches(b: Dictionary, from: Vector2i, to: Vector2i, promo: int) -> bool:
 func _wrong(before: Dictionary, why: String) -> void:
 	say(why, BAD)
 	g._sfx("invalid")
+	if g.info and g.info.has_method("fail"):
+		g.info.fail()
 	busy = true
 	_snap = before
 	_pending = "undo"
@@ -399,8 +403,7 @@ func _complete() -> void:
 		var pts: int = g.progress.finish_daily()
 		if pts > 0:
 			if g.info:
-				g.info.add("Daily lessons")
-			g.progress.earn(pts)
+				g.info.add("Daily lessons")          # the points are already paid: progress.finish_daily() earns them
 			lines.append(t("Daily lesson done!"))
 			lines.append(t("Streak: %d days") % g.progress.daily_streak())
 			lines.append(t("+%d ⭐ points") % pts)

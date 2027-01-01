@@ -24,7 +24,9 @@ static var facts_test: Dictionary = {}
 
 var g                              # the game screen
 var body: VBoxContainer
+var page := ""                     # the set the card shows
 var _note := ""
+var _swipe_from := 0.0
 
 func _init(screen) -> void:
 	g = screen
@@ -108,6 +110,7 @@ func open() -> void:
 	sync()
 	var parts: Array = g.home.card(t("Sets"))
 	body = parts[1]
+	page = g.progress.set_id() if Sets.has(g.progress.set_id()) else Sets.BASIC
 	_note = ""
 	var s := _store()
 	if s != null and s.has_method("want_prices"):
@@ -173,56 +176,191 @@ func _day(mmdd: String) -> String:
 		"%d October", "%d November", "%d December"]
 	return t(MONTHS[clampi(int(mmdd.substr(0, 2)) - 1, 0, 11)]) % int(mmdd.substr(3, 2))
 
+## The card shows ONE set at a time (its picture, its name, how to get it, what to do with it); the arrows and a
+## swipe on the picture turn to the next. A list of all of them scrolled and showed no figure.
+func show_set(id: String) -> void:
+	if not Sets.has(id) or body == null or not is_instance_valid(body):
+		return
+	page = id
+	_note = ""
+	_fill()
+
+func _step(by: int) -> void:
+	var ids: Array = Sets.all().map(func(m): return str(m.id))
+	show_set(str(ids[posmod(ids.find(page) + by, ids.size())]))
+
 func _fill() -> void:
 	for c in body.get_children():
 		c.queue_free()
+	if not Sets.has(page):
+		page = Sets.BASIC
 	var f := facts()
-	if g.view_2d:
-		body.add_child(HomeKit.label(t("Sets show on the 3D board (Options > Board view)."), 21, HomeKit.GOLD, true))
-	if _note != "":
-		body.add_child(HomeKit.label(_note, 22, HomeKit.GOLD, true))
-	for m in Sets.all():
-		body.add_child(_set_block(m, f))
-	# Bought one of our games in its own app, on another account: its code marks the game as owned here.
-	var s := _store()
-	if s != null and s.has_method("redeem_code") and Sets.all().any(func(m): return Sets.entries(m).any(func(e): return str(e.type) == "ownsGame")):
+	var m := Sets.manifest(page)
+	var wide: bool = g.size.x > g.size.y
+	var pic := _picture(m, wide)
+	var words := _set_block(m, f)
+	if wide:
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		var box := LineEdit.new()
-		box.name = "code"
-		box.placeholder_text = t("I have a code")
-		box.max_length = 14
-		box.custom_minimum_size = Vector2(0, 64)
-		box.add_theme_font_size_override("font_size", 24)
-		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(box)
-		var ok := Shelf.word_button(t("Use code"), HomeKit.BUTTON, 24, 64)
-		ok.pressed.connect(_redeem.bind(box))
-		row.add_child(ok)
+		row.add_theme_constant_override("separation", 36)
+		pic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		# A sideways window is short: the buttons stand under the picture, so the words beside it (name, text, ways to
+		# get it, the code box) fit without scrolling and no action is ever below the edge.
+		var acts := words.get_node_or_null("actions")
+		if acts != null:
+			words.remove_child(acts)
+			pic.add_child(acts)
+		row.add_child(pic)
+		row.add_child(words)
 		body.add_child(row)
+	else:
+		body.add_child(pic)
+		body.add_child(words)
+	_fit_in = 4                    # once the card is laid out (wrapped lines need their width first: 2 frames measured
+	                               # them too tall), the picture gives up what the page is too tall by
+	var tree: SceneTree = g.get_tree()
+	if tree != null and not tree.process_frame.is_connected(_fit_tick):
+		tree.process_frame.connect(_fit_tick)
 
+var _fit_in := 0
+
+func _fit_tick() -> void:
+	_fit_in -= 1
+	if _fit_in > 0:
+		return
+	var tree: SceneTree = g.get_tree() if is_instance_valid(g) else null
+	if tree != null and tree.process_frame.is_connected(_fit_tick):
+		tree.process_frame.disconnect(_fit_tick)
+	_fit_page()
+
+## ONE step, never a loop (see _picture): how much taller the page is than the card shows comes off the picture,
+## so a page with a long text or big letters (text size 1.4, a sideways phone) needs no scrolling where that is enough.
+func _fit_page() -> void:
+	if body == null or not is_instance_valid(body) or not body.is_inside_tree():
+		return
+	var pic := body.find_child("picture", true, false) as Control
+	var sc: Node = body.get_parent()
+	var inner: Control = body
+	while sc != null and not (sc is ScrollContainer):
+		inner = sc as Control
+		sc = sc.get_parent()
+	if pic == null or sc == null or inner == null or (sc as Control).size.y < 80.0:
+		return
+	var over: float = inner.get_combined_minimum_size().y - (sc as Control).size.y
+	var col := pic.get_parent() as Control
+	if col is HBoxContainer:       # the wide layout: < picture >, inside the picture's column
+		col = col.get_parent() as Control
+	if col != null and col.get_parent() is HBoxContainer:       # side by side: only down to the words' height
+		for other in col.get_parent().get_children():
+			if other != col and other is Control and not other.is_queued_for_deletion():
+				over = minf(over, col.get_combined_minimum_size().y - (other as Control).get_combined_minimum_size().y)
+	if over > 0.5:
+		pic.custom_minimum_size.y = maxf(120.0, pic.custom_minimum_size.y - over - 2.0)
+
+## The set's picture (its six figures, light army over dark) with the arrows under it (sideways: beside it).
+func _picture(m: Dictionary, wide: bool) -> Control:
+	var id := str(m.id)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	var room: float = body.size.x if body != null and body.size.x > 200.0 else g.size.x - 64.0
+	var w: float = (room - 36.0) * 0.5 - 2.0 * 100.0 if wide else minf(room, 640.0)  # wide: half the row, an arrow each side
+	var path := Sets.preview(m)
+	var frame: Control
+	if path != "":
+		var tr := TextureRect.new()
+		tr.texture = load(path)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		# The height is worked out ONCE from the width the picture is about to get. It must never follow the real width
+		# (EXPAND_FIT_HEIGHT_PROPORTIONAL, or a `resized` handler): in this scrolling card the scrollbar coming and going
+		# changes that width by 8, the height follows, the scrollbar goes again... and Godot crashed (1280 x 1280 window).
+		var t: Texture2D = tr.texture
+		var h := w * 0.5 if t == null or t.get_width() <= 0 else w * t.get_height() / float(t.get_width())
+		tr.custom_minimum_size.y = roundf(minf(h, g.size.y * 0.5))
+		frame = tr
+	else:                                   # a set without a picture: a corner of its board
+		frame = Control.new()
+		frame.custom_minimum_size = Vector2(0, minf(w * 0.5, 220.0))
+		frame.draw.connect(_draw_swatch.bind(frame, id))
+	frame.name = "picture"
+	frame.mouse_filter = Control.MOUSE_FILTER_STOP
+	frame.gui_input.connect(_on_swipe)
+	var all: Array = Sets.all()
+	if all.size() <= 1:
+		col.add_child(frame)
+		return col
+	var dots := Control.new()
+	dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dots.draw.connect(_draw_dots.bind(dots, all.map(func(x): return str(x.id)).find(id), all.size()))
+	if wide:                       # < picture > and the dots under it: a row of arrows under the picture costs height
+		var flank := HBoxContainer.new()
+		flank.add_theme_constant_override("separation", 4)
+		flank.add_child(_arrow("prev", -1, 96))
+		frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		flank.add_child(frame)
+		flank.add_child(_arrow("next", 1, 96))
+		col.add_child(flank)
+		dots.custom_minimum_size = Vector2(30.0 * all.size(), 26)
+		dots.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(dots)
+	else:
+		col.add_child(frame)
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_child(_arrow("prev", -1))
+		dots.custom_minimum_size = Vector2(30.0 * all.size(), 72)
+		row.add_child(dots)
+		row.add_child(_arrow("next", 1))
+		col.add_child(row)
+	return col
+
+## A page arrow: a drawn gold chevron (the font's ‹ › are hairlines), on a button big enough for a thumb.
+func _arrow(arrow_name: String, by: int, wide_px: float = 132.0) -> Button:
+	var b := Shelf.word_button("", HomeKit.BUTTON, 28, 84)
+	b.name = arrow_name
+	b.custom_minimum_size.x = wide_px
+	b.pressed.connect(_step.bind(by))
+	b.draw.connect(_draw_arrow.bind(b, by))
+	return b
+
+func _draw_arrow(b: Button, by: int) -> void:
+	var c := b.size * 0.5
+	var w := 15.0 * by
+	for side in [-1.0, 1.0]:       # two strokes meeting at the tip
+		b.draw_line(c + Vector2(w, 0), c + Vector2(-w, 26.0 * side), HomeKit.GOLD, 7.0, true)
+	b.draw_rect(Rect2(c + Vector2(w, 0) - Vector2(3.5, 3.5), Vector2(7, 7)), HomeKit.GOLD)
+
+func _draw_dots(dots: Control, at: int, count: int) -> void:
+	for i in count:
+		var c := Vector2(15.0 + 30.0 * i, dots.size.y * 0.5)
+		var r := 8.0 if i == at else 5.0
+		dots.draw_rect(Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), HomeKit.GOLD if i == at else Color(1, 1, 1, 0.3))
+
+## A swipe across the picture turns to the next set (phones send the mouse too: only the mouse is read).
+func _on_swipe(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			_swipe_from = e.position.x
+		elif absf(e.position.x - _swipe_from) > 48.0:
+			_step(1 if e.position.x < _swipe_from else -1)
+
+## The set's words: its name, what it is, every way to get it, and what the player can do with it now.
 func _set_block(m: Dictionary, f: Dictionary) -> Control:
 	var id := str(m.id)
 	var open_set := usable(id)
 	var in_use: bool = g.progress.set_id() == id or (id == Sets.BASIC and not Sets.has(g.progress.set_id()))
 	var box := VBoxContainer.new()
 	box.name = "set_" + id
-	box.add_theme_constant_override("separation", 4)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 14)
-	var pic := Control.new()
-	pic.custom_minimum_size = Vector2(104, 104)
-	pic.draw.connect(_draw_swatch.bind(pic, id))
-	head.add_child(pic)
-	var words := VBoxContainer.new()
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.add_child(HomeKit.label(Sets.text(m) + ("  ✓" if in_use else ""), 28, HomeKit.GOLD if in_use else HomeKit.WHITE, true))
+	box.add_theme_constant_override("separation", 6)
+	box.add_child(HomeKit.label(Sets.text(m) + ("  ✓" if in_use else ""), 38, HomeKit.GOLD if in_use else HomeKit.WHITE, true))
 	var about := Sets.text(m, "about")
 	if about != "":
-		words.add_child(HomeKit.label(about, 20, HomeKit.DIM, true))
-	head.add_child(words)
-	box.add_child(head)
+		box.add_child(HomeKit.label(about, 22, HomeKit.DIM, true))
+	if g.view_2d:
+		box.add_child(HomeKit.label(t("Sets show on the 3D board (Options > Board view)."), 21, HomeKit.GOLD, true))
 	if not Sets.is_free(m):
+		if not open_set:               # without this lead a line about a game that is not out yet reads as news
+			box.add_child(HomeKit.label(t("Locked. Ways to get it:"), 23, HomeKit.GOLD, true))
 		for e in Sets.entries(m):
 			var w: Array = way_text(e, m, f, open_set)
 			if str(w[0]) == "":
@@ -232,14 +370,17 @@ func _set_block(m: Dictionary, f: Dictionary) -> Control:
 			line.fit_content = true
 			line.scroll_active = false
 			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			line.add_theme_font_size_override("normal_font_size", 21)
+			line.add_theme_font_size_override("normal_font_size", 23)
 			line.add_theme_color_override("default_color", HomeKit.GO.lerp(Color.WHITE, 0.35) if w[1] else Color(0.86, 0.86, 0.92))
 			line.text = ("✓ " if w[1] else "· ") + str(w[0])
 			box.add_child(line)
+	if _note != "":
+		box.add_child(HomeKit.label(_note, 22, HomeKit.GOLD, true))
 	var row := HBoxContainer.new()
+	row.name = "actions"
 	row.add_theme_constant_override("separation", 10)
 	if open_set:
-		var use := Shelf.word_button(t("✓ In use") if in_use else t("Use"), HomeKit.BUTTON, 24, 64)
+		var use := Shelf.word_button(t("✓ In use") if in_use else t("Use"), HomeKit.GO if not in_use else HomeKit.BUTTON, 28, 72)
 		use.name = "use_" + id
 		use.disabled = in_use
 		use.pressed.connect(_use.bind(id))
@@ -247,29 +388,44 @@ func _set_block(m: Dictionary, f: Dictionary) -> Control:
 	else:
 		if Sets.entries(m).any(func(e): return str(e.type) == "purchase"):
 			var p := _price(m)
-			var buy := Shelf.word_button((t("Buy") + " " + p).strip_edges(), HomeKit.GO, 24, 64)
+			var buy := Shelf.word_button((t("Buy") + " " + p).strip_edges(), HomeKit.GO, 28, 72)
 			buy.name = "buy_" + id
 			buy.pressed.connect(_buy.bind(id))
 			row.add_child(buy)
-		var try := Shelf.word_button(t("Try it for one game"), HomeKit.BUTTON, 24, 64)
+		var try := Shelf.word_button(t("Try it for one game"), HomeKit.BUTTON, 26, 72)
 		try.name = "try_" + id
 		try.pressed.connect(_try.bind(id))
 		row.add_child(try)
-	for b in row.get_children():
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for b in row.get_children():               # the last one takes the room: "Try it for one game" stays on one line
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL if b == row.get_child(row.get_child_count() - 1) else Control.SIZE_SHRINK_BEGIN
 	box.add_child(row)
-	var rule := HSeparator.new()
-	rule.modulate = Color(1, 0.85, 0.55, 0.35)
-	box.add_child(rule)
+	# Bought our other game in its own app, on another account: its code marks the game as owned here.
+	var s := _store()
+	if not open_set and s != null and s.has_method("redeem_code") and Sets.entries(m).any(func(e): return str(e.type) == "ownsGame"):
+		var code_row := HBoxContainer.new()
+		code_row.add_theme_constant_override("separation", 10)
+		var code := LineEdit.new()
+		code.name = "code"
+		code.placeholder_text = t("I have a code")
+		code.max_length = 14
+		code.custom_minimum_size = Vector2(0, 64)
+		code.add_theme_font_size_override("font_size", 24)
+		code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		code_row.add_child(code)
+		var ok := Shelf.word_button(t("Use code"), HomeKit.BUTTON, 24, 64)
+		ok.pressed.connect(_redeem.bind(code))
+		code_row.add_child(ok)
+		box.add_child(code_row)
 	return box
 
 ## A corner of the set's board with its light king and its dark knight.
 func _draw_swatch(pic: Control, id: String) -> void:
 	var k: Dictionary = Sets.kit(id)
-	var s: float = pic.size.x / 2.0
+	var s: float = pic.size.y / 2.0
 	var light: Color = k.board.get("light", Color("d8c39a"))
 	var dark: Color = k.board.get("dark", Color("2c3350"))
-	pic.draw_rect(Rect2(Vector2.ZERO, pic.size).grow(2), Color("3a2418"))
+	pic.draw_set_transform(Vector2((pic.size.x - s * 2.0) * 0.5, 0))
+	pic.draw_rect(Rect2(Vector2.ZERO, Vector2(s, s) * 2.0).grow(2), Color("3a2418"))
 	for r in 2:
 		for c in 2:
 			pic.draw_rect(Rect2(Vector2(c, r) * s, Vector2(s, s)), dark if (r + c) % 2 == 1 else light)

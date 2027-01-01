@@ -8,6 +8,9 @@ extends SceneTree
 ## - people.res / horse.res: the clips. meta "hit" = clip -> second at which the blow lands (fastest hand).
 ## Run (from any empty project, or here):
 ##   godot --headless --path . --script res://tools/chess_3d_bake.gd -- D:/dev/3d <checkout>/games/chess_3d/sets/basic
+## The other sets are RECIPES below (`SETS`), one per set: a third argument names it and only its figures are made:
+##   ... --script res://tools/chess_3d_bake.gd -- D:/dev/3d <checkout>/games/chess_3d/sets/pirates pirates
+## A new set = a new recipe here + its set.json (docs/chess_3d/ADD_A_SET.md). No game code.
 
 const KAY := "kaykit/adventurers/KayKit_Adventurers_2.0_FREE/"
 const KAY_ANIM := "kaykit/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_"
@@ -49,6 +52,49 @@ const LEGS := ["root", "hips", "upperleg.l", "lowerleg.l", "foot.l", "toes.l", "
 const HORSE_CLIPS := {"idle": ["Idle", true], "idle2": ["Idle_2", true], "walk": ["Walk", true], "run": ["Gallop", true],
 	"jump": ["Gallop_Jump", false], "butt": ["Attack_Headbutt", false], "kick": ["Attack_Kick", false],
 	"hit": ["Idle_HitReact_Left", false], "death": ["Death", false]}
+
+const QUAT := "quaternius/piratekit/glb/"
+## set -> {"kay": figures on the adventurers' skeleton (the basic set's clips fit them, so the set needs none of its own):
+##              file name -> [model, meshes left out, gear [file, bone], crown radius, extras]
+##         "quat": figures of the Quaternius Pirate Kit, with their own skeleton: file name -> [model, size of a crown or 0, extras]
+##         "quat_clips": our clip name -> [theirs, loops]; saved as <set>_anims.res with the blow times}
+## extras: "kasa" (a wide straw hat), "gown", "hood" (a cowl in the army's colour), "bone" (everything bone-white, eyes glow)
+const SETS := {
+	"ninja": {
+		"kay": {
+			"pawn": ["Rogue_Hooded", ["RogueHooded_Cape"], [["dagger", "handslot.r"]], 0.0, []],
+			"knight": ["Rogue_Hooded", [], [["sword_1handed", "handslot.r"], ["smokebomb", "handslot.l"]], 0.0, ["kasa"]],
+			"bishop": ["Mage", ["Mage_Hat", "Mage_Cape"], [["staff", "handslot.r"]], 0.0, []],
+			"queen": ["Rogue", [], [["dagger", "handslot.r"], ["dagger", "handslot.l"]], 0.38, []],
+			"king": ["Barbarian", ["Barbarian_BearHat"], [["sword_2handed", "handslot.r"]], 0.46, []],
+		},
+	},
+	"crypt": {
+		"quat": {
+			"pawn": ["Characters_Skeleton", 0.0, ["bone"]],
+			"knight": ["Characters_Skeleton_Headless", 0.0, ["bone", "hood"]],
+			"bishop": ["Characters_Skeleton", 0.0, ["bone", "hat", "staff"]],
+			"queen": ["Characters_Skeleton", 0.15, ["bone", "gown"]],
+			"king": ["Characters_Skeleton", 0.19, ["bone", "hood"]],
+		},
+		"quat_clips": {"idle": ["Idle", true], "walk": ["Walk", true], "run": ["Run", true], "jump": ["Jump", false],
+			"slash": ["Sword", false], "punch": ["Punch", false], "hit": ["HitReact", false], "death": ["Death", false],
+			"cheer": ["Yes", true], "block": ["Duck", false]},
+	},
+	"pirates": {
+		"quat": {
+			"pawn": ["Characters_Skeleton", 0.0, ["bone", "bandana"]],
+			"bishop": ["Characters_Henry", 0.0, []],
+			"knight": ["Characters_Mako", 0.0, []],
+			"queen": ["Characters_Anne", 0.17, ["bandana"]],
+			"king": ["Characters_Captain_Barbarossa", 0.0, []],
+		},
+		"made": {"rook": "keg"},
+		"quat_clips": {"idle": ["Idle", true], "walk": ["Walk", true], "run": ["Run", true], "jump": ["Jump", false],
+			"slash": ["Sword", false], "punch": ["Punch", false], "hit": ["HitReact", false], "death": ["Death", false],
+			"cheer": ["Wave", true], "block": ["Duck", false]},
+	},
+}
 
 var lib := "D:/dev/3d/"
 var out := "res://games/chess_3d/sets/basic/"
@@ -330,7 +376,8 @@ func _put(lib_out: AnimationLibrary, key: String, ap: AnimationPlayer, name: Str
 	lib_out.add_animation(key, a)
 
 ## The second at which the right hand moves fastest: that is when the blow lands.
-func _blow(skel: Skeleton3D, a: Animation, bone: String) -> float:
+## `middle`: another maker's skeleton (its axes are not ours): look only at the middle of the clip, wherever the hand is.
+func _blow(skel: Skeleton3D, a: Animation, bone: String, middle: bool = false) -> float:
 	var best := 0.0
 	var at := a.length * 0.5
 	var last := Vector3.INF
@@ -353,12 +400,211 @@ func _blow(skel: Skeleton3D, a: Animation, bone: String) -> float:
 			b = skel.get_bone_parent(b)
 		if last != Vector3.INF:
 			var speed := (xf.origin - last).length()
-			if speed > best and xf.origin.z > -0.2:
+			if speed > best and ((middle and t > a.length * 0.2 and t < a.length * 0.8) or (not middle and xf.origin.z > -0.2)):
 				best = speed
 				at = t
 		last = xf.origin
 		t += 1.0 / 60.0
 	return snappedf(at, 0.01)
+
+# ---------- the other sets ----------
+
+## A wide straw hat: a shallow cone, seen from above as a disc (the knight of a set whose pawn wears a hood).
+func _kasa(bind: int, y: float, r: float) -> void:
+	var straw := Color(0.80, 0.66, 0.36, KEEP)
+	_prism(Transform3D(Basis(), Vector3(0, y, 0)), Vector2(r, r), Vector2(r * 0.12, r * 0.12), r * 0.42, 12, straw, bind)
+	_prism(Transform3D(Basis(), Vector3(0, y - 0.02, 0)), Vector2(r * 1.02, r * 1.02), Vector2(r, r), 0.03, 12, Color(0.5, 0.1, 0.1, CLOTH), bind)
+
+func _gown(bind: int, k: float) -> void:
+	var gown := Color(0.8, 0.15, 0.2, CLOTH)
+	_prism(Transform3D(Basis(), Vector3(0, 0.05 * k, 0)), Vector2(0.52, 0.5) * k, Vector2(0.36, 0.33) * k, 0.42 * k, 12, gown, bind)
+	_prism(Transform3D(Basis(), Vector3(0, 0.47 * k, 0)), Vector2(0.36, 0.33) * k, Vector2(0.27, 0.24) * k, 0.3 * k, 12, gown.darkened(0.12), bind)
+
+## One figure on the adventurers' skeleton, as the basic set's are made.
+func _kay_figure(name: String, spec: Array) -> void:
+	var sc := _load(KAY + "Characters/gltf/" + spec[0] + ".glb")
+	var skel: Skeleton3D = sc.find_children("*", "Skeleton3D", true, false)[0]
+	_clear()
+	var skin: Skin = null
+	var b := {}
+	for mi: MeshInstance3D in sc.find_children("*", "MeshInstance3D", true, false):
+		if String(mi.name) in spec[1]:
+			continue
+		if skin == null:
+			skin = mi.skin
+			b = _binds(skin, skel)
+		var remap := {}
+		var mine := _binds(mi.skin, skel)
+		for k in mine:
+			remap[mine[k]] = b[k]
+		_add(mi.mesh, Transform3D(), -1, remap)
+	for g in spec[2]:
+		var gear := _load(KAY + "Assets/gltf/" + g[0] + ".gltf")
+		var hang := skel.get_bone_global_rest(skel.find_bone(g[1]))
+		for mi: MeshInstance3D in gear.find_children("*", "MeshInstance3D", true, false):
+			_add(mi.mesh, hang * _global(mi), b[g[1]])
+		gear.free()
+	if spec[3] > 0.0:
+		_crown(spec[3], 2.02, b["head"])
+	if "kasa" in spec[4]:
+		_kasa(b["head"], 1.98, 0.86)
+	if "gown" in spec[4]:
+		_gown(b["hips"], 1.0)
+	_finish(skel, skin, name, _global(skel))
+	sc.free()
+
+## Where a mesh that hangs on a bone sits, in the skeleton's own space at rest, and the bone's name.
+func _hung(mi: MeshInstance3D, skel: Skeleton3D) -> Array:
+	var xf := mi.transform
+	var p := mi.get_parent()
+	while p != null and p != skel and not (p is BoneAttachment3D):
+		if p is Node3D:
+			xf = (p as Node3D).transform * xf
+		p = p.get_parent()
+	if p is BoneAttachment3D:
+		var bone := String((p as BoneAttachment3D).bone_name)
+		return [skel.get_bone_global_rest(skel.find_bone(bone)) * xf, bone]
+	return [xf, ""]
+
+func _bone_tint(c: Color, _mat: Material) -> Color:
+	if c.v < 0.2:
+		return Color(c.r, c.g, c.b, KEEP)
+	return Color(c.v, c.v, c.v, METAL)            # bone: the army's "metal" (pale or dark)
+
+## One figure of the Pirate Kit: its skinned meshes and the weapon in its hand, merged into one mesh.
+func _quat_figure(name: String, spec: Array) -> Skeleton3D:
+	var sc := _load(QUAT + spec[0] + ".glb")
+	var skel: Skeleton3D = sc.find_children("*", "Skeleton3D", true, false)[0]
+	_clear()
+	var skin: Skin = null
+	var b := {}
+	var tint := _bone_tint if "bone" in spec[2] else Callable()
+	var rigid: Array = []
+	for mi: MeshInstance3D in sc.find_children("*", "MeshInstance3D", true, false):
+		if mi.skin == null:
+			rigid.append(mi)
+			continue
+		if skin == null:
+			skin = mi.skin
+			b = _binds(skin, skel)
+		var remap := {}
+		var mine := _binds(mi.skin, skel)
+		for k in mine:
+			if b.has(k):
+				remap[mine[k]] = b[k]
+		_add(mi.mesh, Transform3D(), -1, remap, tint)
+	for mi: MeshInstance3D in rigid:
+		var h: Array = _hung(mi, skel)
+		if not b.has(h[1]):
+			print("  %s: %s hangs on no bone of the skin (left out)" % [name, mi.name])
+		elif "staff" in spec[2]:                # a staff in place of the blade (the blade's long side is its z)
+			var along: Transform3D = h[0] * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, -0.5))
+			_prism(along, Vector2(0.035, 0.035), Vector2(0.03, 0.03), 1.5, 6, Color(0.36, 0.24, 0.14, KEEP), b[h[1]])
+			_prism(along * Transform3D(Basis(), Vector3(0, 1.48, 0)), Vector2(0.04, 0.04), Vector2(0.1, 0.1), 0.08, 6, Color(0.5, 0.1, 0.5, CLOTH), b[h[1]])
+			_prism(along * Transform3D(Basis(), Vector3(0, 1.56, 0)), Vector2(0.1, 0.1), Vector2(0.02, 0.02), 0.16, 6, Color(1.0, 0.75, 0.25, 0.75), b[h[1]])
+		else:
+			_add(mi.mesh, h[0], b[h[1]])
+	# the crown of the head: the highest corner near the middle (the arms are out to the sides)
+	var top := 0.0
+	for p in v:
+		if absf(p.x) < 0.3 and p.y > top:
+			top = p.y
+	if "bandana" in spec[2]:                # a head cloth in the army's colour: from above it says whose piece this is
+		var r: float = maxf(spec[1] * 1.45, 0.21)
+		var band := Color(0.75, 0.12, 0.16, CLOTH)
+		_prism(Transform3D(Basis(), Vector3(0, top - 0.17, 0.0)), Vector2(r, r * 1.05), Vector2(r * 0.72, r * 0.76), 0.19, 10, band, b["Head"])
+		_prism(Transform3D(Basis.from_euler(Vector3(-0.9, 0, 0)), Vector3(0, top - 0.1, -r * 0.95)), Vector2(0.05, 0.03), Vector2(0.07, 0.02), 0.2, 4, band.darkened(0.15), b["Head"])
+	if "hat" in spec[2]:                    # a pointed hat in the army's colour
+		var felt := Color(0.5, 0.12, 0.5, CLOTH)
+		_prism(Transform3D(Basis(), Vector3(0, top - 0.12, 0)), Vector2(0.36, 0.36), Vector2(0.34, 0.34), 0.03, 10, felt.darkened(0.15), b["Head"])
+		_prism(Transform3D(Basis.from_euler(Vector3(-0.12, 0, 0)), Vector3(0, top - 0.09, 0)), Vector2(0.2, 0.2), Vector2(0.03, 0.03), 0.46, 10, felt, b["Head"])
+	if spec[1] > 0.0:
+		_crown(spec[1], top - 0.03, b["Head"])
+	if "gown" in spec[2]:
+		_gown(b["Hips"], 0.72)
+	if "hood" in spec[2]:                   # a cape down the back, in the army's colour
+		var cloth := Color(0.5, 0.12, 0.5, CLOTH)
+		_prism(Transform3D(Basis(), Vector3(0, 0.1, -0.17)), Vector2(0.36, 0.06), Vector2(0.24, 0.05), top * 0.62, 6, cloth, b["Torso"])
+		_prism(Transform3D(Basis(), Vector3(0, top * 0.62 + 0.1, -0.12)), Vector2(0.3, 0.12), Vector2(0.2, 0.1), 0.08, 6, cloth.darkened(0.2), b["Torso"])
+	_finish(skel, skin, name, _global(skel))
+	print("  %s: top of the head %.2f, binds %d" % [name, top, b.size()])
+	return skel
+
+## A powder keg with arms and legs (the pirates' rook), on the adventurers' skeleton as the stone tower is.
+## Seen from above it is a round lid in the army's colour.
+func _keg(b: Dictionary, at: Dictionary) -> void:
+	var wood := Color(0.52, 0.34, 0.18, KEEP)
+	var dark := Color(0.36, 0.23, 0.12, KEEP)
+	var iron := Color(0.5, 0.5, 0.52, METAL)
+	var paint := Color(0.7, 0.14, 0.18, CLOTH)
+	var up := Transform3D()
+	for part in [[0.34, 0.44, 0.58, 0.44], [0.78, 0.58, 0.62, 0.5], [1.28, 0.62, 0.58, 0.5], [1.78, 0.58, 0.44, 0.34]]:
+		up.origin.y = part[0]
+		_prism(up, Vector2(part[1], part[1] * 0.92), Vector2(part[2], part[2] * 0.92), part[3], 12, wood if part[0] != 1.28 else wood.lightened(0.06), b["chest"])
+	for ring in [0.74, 1.74]:                            # the hoops
+		up.origin.y = ring
+		_prism(up, Vector2(0.61, 0.56), Vector2(0.61, 0.56), 0.09, 12, iron, b["chest"])
+	up.origin.y = 1.22                                   # a painted band round the middle
+	_prism(up, Vector2(0.645, 0.595), Vector2(0.645, 0.595), 0.14, 12, paint, b["chest"])
+	up.origin.y = 2.12                                   # the lid
+	_prism(up, Vector2(0.47, 0.43), Vector2(0.4, 0.37), 0.06, 12, paint.lightened(0.1), b["chest"])
+	_box(Vector3(0, 2.28, 0), Vector3(0.1, 0.2, 0.1), dark, b["chest"])                                  # the bung
+	_box(Vector3(0, 1.52, 0.55), Vector3(0.56, 0.2, 0.12), Color(0.08, 0.07, 0.07, KEEP), b["chest"])   # a slot to look out of
+	for x in [-0.14, 0.14]:
+		_box(Vector3(x, 1.52, 0.6), Vector3(0.13, 0.1, 0.05), Color(1.0, 0.75, 0.25, 0.75), b["chest"])
+	for side in [["l", 1.0], ["r", -1.0]]:
+		var k: String = side[0]
+		var x: float = side[1]
+		var sh: Vector3 = at["upperarm." + k]
+		var el: Vector3 = at["lowerarm." + k]
+		var ha: Vector3 = at["hand." + k]
+		_box((sh + el) * 0.5 + Vector3(0.06 * x, 0, 0), Vector3(0.3, 0.2, 0.2), dark, b["upperarm." + k])
+		_box((el + ha) * 0.5, Vector3(0.28, 0.24, 0.24), wood, b["lowerarm." + k])
+		_box(ha + Vector3(0.12 * x, 0, 0), Vector3(0.3, 0.34, 0.34), iron, b["hand." + k])              # fists like cannon balls
+		var hip: Vector3 = at["upperleg." + k]
+		_box(Vector3(hip.x + 0.04 * x, 0.34, 0), Vector3(0.24, 0.22, 0.26), dark, b["upperleg." + k])
+		_box(Vector3(hip.x + 0.05 * x, 0.1, 0.05), Vector3(0.32, 0.2, 0.42), iron, b["foot." + k])
+
+## A figure built here, block by block, on the adventurers' skeleton (it plays the basic set's clips).
+func _made_figure(name: String, what: String) -> void:
+	var sc := _load(KAY + "Characters/gltf/Knight.glb")
+	var skel: Skeleton3D = sc.find_children("*", "Skeleton3D", true, false)[0]
+	var first: MeshInstance3D = sc.find_children("*", "MeshInstance3D", true, false)[0]
+	var b := _binds(first.skin, skel)
+	var at := {}
+	for i in skel.get_bone_count():
+		at[skel.get_bone_name(i)] = skel.get_bone_global_rest(i).origin
+	_clear()
+	call("_" + what, b, at)
+	_finish(skel, first.skin, name, _global(skel))
+	sc.free()
+
+func _bake_set(id: String) -> void:
+	var recipe: Dictionary = SETS[id]
+	for name in recipe.get("kay", {}):
+		_kay_figure(name, recipe.kay[name])
+	for name in recipe.get("made", {}):
+		_made_figure(name, recipe.made[name])
+	var rig: Skeleton3D = null
+	var first := ""
+	for name in recipe.get("quat", {}):
+		var sk := _quat_figure(name, recipe.quat[name])
+		if rig == null or sk.get_bone_count() > rig.get_bone_count():
+			rig = sk
+			first = str(recipe.quat[name][0])
+	if recipe.has("quat_clips"):
+		var ap: AnimationPlayer = _load(QUAT + first + ".glb").find_child("AnimationPlayer", true, false)
+		var lo := AnimationLibrary.new()
+		for key in recipe.quat_clips:
+			_put(lo, key, ap, recipe.quat_clips[key][0], recipe.quat_clips[key][1])
+		var hits := {}
+		for key in ["slash", "punch"]:
+			hits[key] = _blow(rig, lo.get_animation(key), "LowerArm.R", true)
+		lo.set_meta("hit", hits)
+		print("hits ", hits)
+		for key in lo.get_animation_list():
+			print("  %s %.2f s, %d tracks" % [key, lo.get_animation(key).length, lo.get_animation(key).get_track_count()])
+		print("%s_anims.res err=%d" % [id, ResourceSaver.save(lo, out + id + "_anims.res", ResourceSaver.FLAG_COMPRESS)])
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -367,6 +613,13 @@ func _init() -> void:
 	if args.size() > 1:
 		out = args[1].trim_suffix("/") + "/"
 	DirAccess.make_dir_recursive_absolute(out)
+	if args.size() > 2 and args[2] != "basic":
+		if not SETS.has(args[2]):
+			push_error("no recipe for a set called " + args[2])
+		else:
+			_bake_set(args[2])
+		quit()
+		return
 	var rig: Skeleton3D = null
 	for name in PEOPLE:
 		var spec: Array = PEOPLE[name]

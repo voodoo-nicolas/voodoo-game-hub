@@ -14564,6 +14564,61 @@
    "url": "",
    "date": "2026-12-31",
    "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/chess_3d/sets/ninja/",
+   "what": "Chess 3D, the Ink Clan set: pawn and knight (Rogue_Hooded; the knight's straw hat is made by code), bishop (Mage without hat and cape, with a staff), queen (Rogue, crown added), king (Barbarian, crown added) with daggers, swords and a smoke bomb, merged into one mesh each and recoloured per army",
+   "source": "KayKit Adventurers 2.0 FREE (owner's copy D:/dev/3d/kaykit/adventurers)",
+   "author": "Kay Lousberg (www.kaylousberg.com)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/kaykit_adventurers_CC0.txt",
+   "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+   "date": "2027-01-01",
+   "processed_by": "tools/chess_3d_bake.gd"
+  },
+  {
+   "file": "games/chess_3d/sets/crypt/",
+   "what": "Chess 3D, the Hollowmere Crypt set: skeleton pawn, knight (the headless skeleton with its axe, cape added), bishop (pointed hat and staff added), queen (crown and gown added) and king (crown and cape added), merged into one mesh each, bone recoloured per army; crypt_anims.res = their animations",
+   "source": "Pirate Kit, Characters_Skeleton and Characters_Skeleton_Headless (owner's copy D:/dev/3d/quaternius/piratekit)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_piratekit_CC0.txt",
+   "url": "https://quaternius.com/packs/piratekit.html",
+   "date": "2027-01-01",
+   "processed_by": "tools/chess_3d_bake.gd"
+  },
+  {
+   "file": "games/chess_3d/sets/pirates/",
+   "what": "Chess 3D, the Pirates set: pawn (Skeleton, head cloth added), knight (Mako), bishop (Henry), queen (Anne, head cloth and crown added), king (Captain Barbarossa), each merged with its weapon into one mesh and recoloured per army; pirates_anims.res = their animations. The rook (a powder keg on legs) is made by code on the skeleton of the KayKit Adventurers Knight (CC0, media/licenses/models/kaykit_adventurers_CC0.txt)",
+   "source": "Pirate Kit (owner's copy D:/dev/3d/quaternius/piratekit)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_piratekit_CC0.txt",
+   "url": "https://quaternius.com/packs/piratekit.html",
+   "date": "2027-01-01",
+   "processed_by": "tools/chess_3d_bake.gd"
+  },
+  {
+   "file": "media/hub/game_art/chess_3d/tile.webp",
+   "what": "Hub art for chess_3d (tile 16:9): its own copy of the Chess tile, until the owner makes a picture for it",
+   "source": "owner preview picture D:/Dev/Minigame Art/Previews/Chess.png, copied from media/hub/game_art/chess/ (owner 2026-12-31: 'Copy the ones we are using now, for now')",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2027-01-01",
+   "processed_by": "byte copy"
+  },
+  {
+   "file": "media/hub/game_art/chess_3d/hero.webp",
+   "what": "Hub art for chess_3d (hero 16:9): its own copy of the Chess hero, until the owner makes a picture for it",
+   "source": "owner preview picture D:/Dev/Minigame Art/Previews/Chess.png, copied from media/hub/game_art/chess/ (owner 2026-12-31: 'Copy the ones we are using now, for now')",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2027-01-01",
+   "processed_by": "byte copy"
   }
  ]
 }

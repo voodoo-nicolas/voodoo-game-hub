@@ -1,0 +1,129 @@
+{
+	"id": "crypt",
+	"name": "Hollowmere Crypt",
+	"name_es": "Cripta de Hollowmere",
+	"about": "The dead of the crypt walk again: a king with no flesh on his bones, and a knight who lost his head.",
+	"about_es": "Los muertos de la cripta caminan de nuevo: un rey sin carne en los huesos y un caballo que perdió la cabeza.",
+	"order": 10,
+	"unlock": [
+		{
+			"type": "achievement",
+			"game": "crypt_crawler",
+			"flag": "story",
+			"text": "Finish the story of Crypt Crawler",
+			"text_es": "Termina la historia de Crypt Crawler"
+		},
+		{
+			"type": "purchase"
+		}
+	],
+	"recolour": false,
+	"anims": "crypt_anims",
+	"pieces": {
+		"pawn": {
+			"model": "pawn",
+			"size": 0.53,
+			"room": 0.36,
+			"height": 0.8
+		},
+		"knight": {
+			"model": "knight",
+			"size": 0.66,
+			"room": 0.4,
+			"height": 0.85,
+			"leaps": true
+		},
+		"bishop": {
+			"model": "bishop",
+			"size": 0.62,
+			"room": 0.4,
+			"height": 1.25,
+			"ranged": true
+		},
+		"queen": {
+			"model": "queen",
+			"size": 0.8,
+			"room": 0.42,
+			"height": 1.28
+		},
+		"king": {
+			"model": "king",
+			"size": 0.88,
+			"room": 0.45,
+			"height": 1.45
+		}
+	},
+	"look": {
+		"light": {
+			"cloth": "3fb8a8",
+			"metal": "efe9d6",
+			"deep": "8f896f",
+			"edge": "9ff5e0"
+		},
+		"dark": {
+			"cloth": "6a2d8f",
+			"metal": "6f6a80",
+			"deep": "1b1824",
+			"edge": "b46bff"
+		}
+	},
+	"fight": {
+		"pawn": [
+			[
+				"punch",
+				"block"
+			],
+			[
+				"slash",
+				"kill"
+			]
+		],
+		"queen": [
+			[
+				"slash",
+				"block"
+			],
+			[
+				"punch",
+				"hit"
+			],
+			[
+				"slash",
+				"kill"
+			]
+		],
+		"king": [
+			[
+				"punch",
+				"block"
+			],
+			[
+				"slash",
+				"kill"
+			]
+		],
+		"knight": [
+			[
+				"jump",
+				"hit"
+			],
+			[
+				"slash",
+				"kill"
+			]
+		]
+	},
+	"answer": {
+		"queen": "slash",
+		"king": "slash",
+		"knight": "slash"
+	},
+	"deaths": [
+		"death"
+	],
+	"board": {
+		"light": "b9b6a8",
+		"dark": "36454a"
+	},
+	"sfx": {}
+}

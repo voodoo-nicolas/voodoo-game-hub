@@ -78,6 +78,12 @@ static func text(m: Dictionary, key: String = "name") -> String:
 	var lang := TranslationServer.get_locale().substr(0, 2)
 	return str(m.get(key + "_" + lang, m.get(key, "")))
 
+## The set's picture for the SETS card: "preview" in set.json, else preview.webp in its folder ("" = it has none;
+## tools/look_chess_3d.py <id> --preview makes one).
+static func preview(m: Dictionary) -> String:
+	var p := str(m.get("dir", "")) + str(m.get("preview", "preview.webp"))
+	return p if ResourceLoader.exists(p) else ""
+
 static func _colour(v, fallback: Color) -> Color:
 	return Color(str(v)) if v is String and Color.html_is_valid(str(v)) else fallback
 

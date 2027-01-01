@@ -43,7 +43,18 @@ Built up step by step with the game (docs/claude/chess-3d.md "Where the build st
 | LEARN | 3 doors | a pawn under a star / a calendar leaf / a corner of a board with a coin | knight |
 | LEVEL | 3 doors + army chip | pawn / knight + bishop / rook + queen + king | knight |
 | CLOCK | 4 doors, 2 x 2 | clock faces: the red slice is the time | knight |
-| YOUR ARMY | 2 arrows + 2 doors | a light king, a dark king in the picked colour | the kings |
+| ARMY (was YOUR ARMY until 2027-01-01: two words fitted beside the arrow came out under 8% of the height) | 2 arrows + 2 doors | a light king, a dark king in the picked colour | the kings |
+| SETS (card) | one set per page: 2 drawn arrows (and a swipe) + up to 2 actions (Use, or Buy + Try it for one game) + a code box where an owned game opens the set | the set's six figures, its light army over its dark one (`preview.webp`) | the figures |
 | Records, Options, Pause | kit cards | kit | knight |
 
-Boxes (§19f, 2026-12-31): every slide, play, pause 0; More, promotion and result cards 2 (the card and its main button).
+Boxes (§19f, 2027-01-01): every slide, play, pause and the SETS card (a set in use, a locked set) 0; More, promotion and result cards 2 (the card and its main button).
+
+Independent review (menu-redesign §7a, pictures only), 2027-01-01. Round 1: 10 of 14 screens passed. Round 2, on the four that
+failed: LEVEL passes (three doors + the army chip = four; one decision is made here), the SETS card passes ("Locked. Ways to
+get it:" over the ways, drawn arrows; sideways the arrows stand beside the picture and the buttons under it). Two blockers are
+left for the owner to decide, nothing was changed for them:
+- MODES: the clock chip is a fifth thing to tap beside the four doors (budget: four). It could live only in Options > Clock.
+- ARMY: two decisions on one slide (the army's colour with < >, and WHITE / BLACK). The colour is also in Options > Your color.
+Nits from both rounds: the trophy and gear on the Landing are small at text 1.0; the chips on MODES and LEVEL show no sign that
+they can be tapped; labels stand far under their pictures at text 1.4; on the SETS card "Try it for one game" reads as plain
+text, the check mark shows twice on the set in use, and the picture is smaller on a page with more text.

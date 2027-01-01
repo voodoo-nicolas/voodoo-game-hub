@@ -9,7 +9,7 @@ extends Control
 ## tools/chess_3d_bake.gd (KayKit + Quaternius, CC0).
 ## Round the board: chess_3d_hud.gd (clocks, fallen pieces, move line, evaluation bar). What the player has built up
 ## (points, rating, unlocked sets; cloud name "chess_3d"): chess_3d_progress.gd.
-## Menus: carousel standard (chess_3d_carousel.gd, games/chess_3d/MENU_MAP.md). One look (no Skull mode yet).
+## Menus: carousel standard (chess_3d_carousel.gd, games/chess_3d/MENU_MAP.md). Two looks: Classic and Skull (a neon board in both views).
 ## Helps: 💡 Hint (kit counter). ↶ Undo is free. A game with a hint or a take-back counts for no win.
 ## Two ways to play: against the computer, or two players on one phone. Clocks: CLOCK_PRESETS.
 ## Two views of the same game, picked in Options: the 3D world and the flat 2D board (chess_3d_flat.gd). Both are fed
@@ -140,6 +140,7 @@ var _quiet := false                # the match is being set up: its "rewound" is
 var picked := NONE
 var pending := []                  # [from, to] waiting for the promotion card
 var hint := []                     # [from, to] glowing
+var hint_into := 0                 # the piece a hinted pawn should become, when that is not a queen
 var eye := 0                       # which of the three cameras
 var _thread: Thread = null
 var _token := 0                    # a computer move thought up for an older position is thrown away
@@ -341,8 +342,11 @@ func _build_ui() -> void:
 	for d in [end_dialog, promo_dialog, more_dialog, ask_dialog, film_dialog, lesson_dialog]:
 		d.color = Color(0, 0, 0, 0.45)
 		add_child(d)
+		# Kept now, never looked up by position later: after a counted game the kit moves the result card's panel
+		# to a corner (game_info.gd _dock_card), and the next game's end then found no title and showed no card.
+		d.set_meta("box", d.get_child(0).get_child(0).get_child(0))   # overlay > centre > panel > box
 		_bare_dialog(d)
-	for c in ask_dialog.get_child(0).get_child(0).get_child(0).get_children():
+	for c in _dialog_box(ask_dialog).get_children():
 		if c is Button and _ask_btn == null:
 			_ask_btn = c
 
@@ -399,6 +403,7 @@ func _fit() -> void:
 	var at := HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER
 	title_label.horizontal_alignment = at
 	state_label.horizontal_alignment = at
+	_fit_lines()
 	actions.vertical = wide
 	if wide:                       # the words and buttons stand beside the board, which gets the whole height
 		bottom_margin.add_theme_constant_override("margin_left", int(size.x - SIDE))
@@ -406,7 +411,7 @@ func _fit() -> void:
 	var filming := not film.is_empty()
 	var learning: bool = school.on
 	undo_btn.visible = progress.panel_on("takebacks") and not filming and not learning
-	hint_btn.visible = not filming and not learning
+	hint_btn.visible = not filming and not learning and game.vs_computer()   # two players: no help for either (LESSONS 2026-12-24)
 	view_btn.visible = not filming and not view_2d
 	more_btn.visible = not learning
 	for b in film_buttons:
@@ -505,7 +510,7 @@ func _button(text: String, action: Callable) -> Button:
 
 ## On a card only the main action (the first button) keeps its box (§19f).
 func _bare_dialog(dialog: Control) -> void:
-	var box: Node = dialog.get_child(0).get_child(0).get_child(0)  # overlay > centre > panel > box
+	var box := _dialog_box(dialog)
 	var first := true
 	for c in box.get_children():
 		if c is Button:
@@ -513,8 +518,11 @@ func _bare_dialog(dialog: Control) -> void:
 				HomeKit.bare_button(c, INK)
 			first = false
 
+func _dialog_box(dialog: Control) -> Node:
+	return dialog.get_meta("box") as Node
+
 func _dialog_title(dialog: Control) -> Label:
-	return dialog.get_child(0).get_child(0).get_child(0).get_child(0) as Label
+	return _dialog_box(dialog).get_child(0) as Label
 
 func _on_pause() -> void:
 	home.pause()
@@ -651,7 +659,7 @@ func _add_options(body: VBoxContainer) -> void:
 	body.add_child(home.section("Your color"))
 	body.add_child(Carousel.Swatches.new(self))
 	body.add_child(home.section("Fights"))
-	body.add_child(home.choice_row(["Full", "Short"], 0 if full_fights else 1, _pick_fights))
+	body.add_child(home.choice_row(["Full-length", "Short"], 0 if full_fights else 1, _pick_fights))
 	body.add_child(home.section("Fight camera"))
 	body.add_child(home.choice_row(["Off", "On"], 1 if fight_camera else 0, _pick_camera))
 	body.add_child(home.section("Piece signs"))
@@ -1020,7 +1028,7 @@ func show_lesson_end(text: String, nxt: Dictionary) -> void:
 	_dialog_title(lesson_dialog).text = tr(school.lesson.title)
 	lesson_dialog.get_meta("message_label").text = text
 	var first: Button = null
-	for c in lesson_dialog.get_child(0).get_child(0).get_child(0).get_children():
+	for c in _dialog_box(lesson_dialog).get_children():
 		if c is Button and first == null:
 			first = c
 	if first != null:
@@ -1090,14 +1098,19 @@ func _refresh() -> void:
 		text = tr("Your move")
 	else:
 		text = tr("White to move") if game.to_move() == E.WHITE else tr("Black to move")
+	if not hint.is_empty() and not school.on and film.is_empty():
+		match hint_into:               # the glowing squares cannot say this
+			E.KNIGHT: text = tr("Hint: make the pawn a knight")
+			E.ROOK: text = tr("Hint: make the pawn a rook")
+			E.BISHOP: text = tr("Hint: make the pawn a bishop")
 	state_label.text = text
-	Carousel.Base.fit(state_label, 27, 215.0 if _wide() else maxf(120.0, size.x - 232.0))
-	Carousel.Base.fit(title_label, 38, 215.0 if _wide() else maxf(120.0, size.x - 232.0))
+	_fit_lines()
 	undo_btn.disabled = game.takeback_size() == 0
 	more_btn.disabled = not playing and film.is_empty()
 	for b in film_buttons:
 		b.queue_redraw()
-	_fill_rows()
+	if not stage.busy():           # the fallen pieces and the lead follow the board: not before the blow has landed
+		_fill_rows()
 	var marks := {}
 	if not moves.is_empty():
 		var m := E.parse_uci(moves[-1])
@@ -1125,6 +1138,20 @@ func _refresh() -> void:
 		if k != picked:
 			marks[k] = World.Mark.CHECK
 	stage.set_marks(marks)
+
+## Also on every resize: the hub's text size shrinks the screen a few frames after the scene starts, and a line
+## fitted before that stayed too big (a lesson's line was cut at both ends at text size 1.4).
+func _fit_lines() -> void:
+	if state_label == null or title_label == null:
+		return
+	Carousel.Base.fit(state_label, 27, _line_room(state_label))
+	Carousel.Base.fit(title_label, 38, _line_room(title_label))
+
+## How wide a line at the top may be: the label's own width once it is laid out (with bigger text, or the clocks
+## beside it, that is less than the screen's width minus the pause button; a lesson's line was cut at both ends).
+func _line_room(l: Control) -> float:
+	var w := 215.0 if _wide() else maxf(120.0, size.x - 232.0)
+	return minf(w, l.size.x - 8.0) if l.size.x > 60.0 else w
 
 func _on_square(sq: Vector2i) -> void:
 	if not _my_turn():
@@ -1293,7 +1320,7 @@ func _hint_now() -> bool:
 	if school.on:              # a lesson's hint is its own, and free
 		school.hint()
 		return false
-	if not _my_turn():
+	if not _my_turn() or not game.vs_computer():
 		return false
 	var r := RandomNumberGenerator.new()
 	r.seed = 7
@@ -1302,6 +1329,7 @@ func _hint_now() -> bool:
 		return false
 	helped = true
 	hint = [mv.from, mv.to]
+	hint_into = int(mv.get("promo", 0))
 	picked = NONE
 	_sfx("powerup")
 	_refresh()
@@ -1529,7 +1557,19 @@ func _buzz(ms: int) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		_count_if_over()
 		_save_game()
+
+## The app closes while the last move is still being shown: the finished game is counted and kept now, not at a
+## card that may never come (its save is already gone). Going Home does the same through show_start().
+func _count_if_over() -> void:
+	if game == null or stage == null or engine == null or not engine.game_over or _counted:
+		return
+	if _show or not film.is_empty() or school.on:
+		return
+	if stage.busy():
+		stage.finish()
+	_finish_game()
 
 func _save_game() -> void:
 	if not playing or engine == null or engine.game_over or moves.is_empty() or not film.is_empty() or school.on:

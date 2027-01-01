@@ -27,7 +27,11 @@ var done := 0
 func _initialize() -> void:
 	_run()
 
+var _trace := OS.has_environment("CHESS_TEST_TRACE")
+
 func check(ok: bool, what: String) -> void:
+	if _trace:                     # CHESS_TEST_TRACE=1: every check is printed, to find where a crash comes
+		print("  . ", what)
 	done += 1
 	if not ok:
 		bad += 1
@@ -44,6 +48,8 @@ func _run() -> void:
 		"rules": _rules(a.size() > 1 and a[1] == "full")
 		"match": _match()
 		"game": await _game()
+		"levels": await _levels(int(a[1]) if a.size() > 1 else 1)
+		"ends": await _ends()
 	print("TEST %s: %d checks, %d failed" % [a, done, bad])
 	quit(1 if bad > 0 else 0)
 
@@ -1082,6 +1088,180 @@ func _game() -> void:
 	await _sets_on_screen(current_scene)
 
 ## The SETS card on the real screen, with a made-up paid set and made-up facts (no store in a test).
+## The bug-test pass: a WHOLE game against the computer at every level, in both views, on the real screen, at each
+## animation speed and with every shipped set (`-- levels <seed>`; several minutes). A bot sits in the player's
+## chair and taps squares as a player does: against Easy it plays like Hard (the player wins), against Hard like
+## Easy (the player loses), against Normal like Normal. Each game is left and resumed once from its save.
+func _levels(seed_value: int) -> void:
+	seed(seed_value)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	change_scene_to_file("res://scenes/games/chess_3d/chess_3d.tscn")
+	await _wait(func(): return current_scene != null and current_scene.get("home") != null, 20.0)
+	var g = current_scene
+	if g.info and g.info.has_method("close"):
+		g.info.close()
+	var keys := ["white_win", "white_draw", "white_loss", "black_win", "black_draw", "black_loss"]
+	var total := func() -> int:
+		var n := 0
+		for k in keys:
+			n += g.progress.record(k)
+		return n
+	var sets: Array = Sets.all().map(func(m): return str(m.id))
+	var ends := {}
+	var n_game := 0
+	g.pick_clock(0)
+	for lv in g.LEVELS.size():
+		for flat in [false, true]:
+			var what := "%s, %s view" % [g.LEVELS[lv], "2D" if flat else "3D"]
+			var army: int = 1 if n_game % 2 == 0 else -1
+			var set_id := str(sets[n_game % sets.size()])
+			var before: int = total.call()
+			g.pick_army(army)
+			g._trial_next = "" if set_id == Sets.BASIC else set_id
+			if n_game == 0:
+				g.home.play_now(g.start_cpu.bind(lv))
+			else:
+				g.end_dialog.visible = false
+				g.start_cpu(lv)
+			await _wait(func(): return g.playing, 5.0)
+			g._pick_view(1 if flat else 0)
+			g._pick_anim(n_game % 3)
+			check(g.playing and g.game.level == lv and g.view_2d == flat and str(World.Figure.kit.id) == set_id, what + ": the game runs, set " + set_id)
+			var bot: int = 2 - lv
+			var plies := 0
+			var resumed := false
+			var started := Time.get_ticks_msec()
+			while g.playing and plies < 170:
+				if not await _wait(func(): return g._my_turn() or not g.playing, 60.0):
+					check(false, what + ": stuck waiting for the computer at move %d" % g.moves.size())
+					break
+				if not g.playing:
+					break
+				if not resumed and g.moves.size() >= 12:      # away and back: the save gives the same game
+					resumed = true
+					var fen: String = g.engine.to_fen()
+					var list: Array = g.moves.duplicate()
+					g._save_game()
+					g._load_saved_game()
+					check(g.engine.to_fen() == fen and g.moves == list and g.playing and g.game.level == lv, what + ": left and resumed, the same game")
+					await _wait(func(): return g._my_turn(), 10.0)
+				var mv: Dictionary = g.engine.clone().cpu_move(bot, rng)
+				var had: int = g.moves.size()
+				g._on_square(mv.from)
+				g._on_square(mv.to)
+				if g.promo_dialog.visible:
+					g._promote(int(mv.get("promo", E.QUEEN)))
+				check(g.moves.size() == had + 1, what + ": the tapped move %d is played" % (had + 1))
+				if g.moves.size() != had + 1:
+					break
+				plies += 1
+			if g.playing:                                       # a game that will not end: the player gives up
+				await _wait(func(): return g._my_turn(), 60.0)
+				g._on_resign()
+				g.ask_dialog.visible = false
+				g._ask_done()
+			await _wait(func(): return g.end_dialog.visible, 30.0)
+			if g.stage.busy():
+				g.stage.finish()
+			var reason: String = g.engine.result_reason
+			ends[reason] = int(ends.get(reason, 0)) + 1
+			check(g.end_dialog.visible and not g.playing and g.engine.game_over, what + ": the game ends with its card (%s)" % reason)
+			check(total.call() == before + (0 if g.helped else 1), what + ": counted once")
+			if flat:
+				same_flat(g.flat, g.engine, what + ": the last position")
+			else:
+				same(g.world, g.engine, what + ": the last position")
+			print("  %s: %d moves, %s, winner %d, as %s, set %s, speed %s, %.0f s" % [what, g.moves.size(), reason, g.engine.winner,
+				"light" if army == 1 else "dark", set_id, g.ANIMS[n_game % 3], (Time.get_ticks_msec() - started) / 1000.0])
+			n_game += 1
+	g.end_dialog.visible = false
+	g._pick_view(0)
+	g._pick_anim(0)
+	print("endings seen: ", ends)
+
+## Every special move and every way a game ends, tapped on the real screen in both views (`-- ends`): two players
+## on one phone from a set position, so nothing waits for the computer.
+func _ends() -> void:
+	change_scene_to_file("res://scenes/games/chess_3d/chess_3d.tscn")
+	await _wait(func(): return current_scene != null and current_scene.get("home") != null, 20.0)
+	var g = current_scene
+	if g.info and g.info.has_method("close"):
+		g.info.close()
+	# [what, position ("" = the start), the taps, how it ends ("" = it goes on), winner, a square and the piece on it]
+	var cases := [
+		["checkmate", "", ["f2f3", "e7e5", "g2g4", "d8h4"], "checkmate", E.BLACK, "", 0],
+		["stalemate", "7k/8/5QK1/8/8/8/8/8 w - - 0 1", ["f6f7"], "stalemate", 0, "", 0],
+		["the same position three times", "", ["g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8"], "draw_repetition", 0, "", 0],
+		["fifty moves", "8/8/4k3/8/8/4K3/8/R7 w - - 98 60", ["a1a2", "e6e7"], "draw_50move", 0, "", 0],
+		["too little to mate", "8/8/4k3/8/8/8/1r2K3/B7 w - - 0 1", ["a1b2"], "draw_insufficient_material", 0, "", 0],
+		# the rook that has just castled looks down the file the other king would cross: each army castles its own way
+		["castling: light short, dark long", "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", ["e1g1", "e8c8"], "", 0, "d8", E.ROOK],
+		["castling: light long, dark short", "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", ["e1c1", "e8g8"], "", 0, "f8", E.ROOK],
+		["taking in passing", "4k3/3p4/8/4P3/8/8/8/4K3 b - - 0 1", ["d7d5", "e5d6"], "", 0, "d5", 0],
+		# the dark pawn keeps the game alive: a bishop or a knight alone cannot mate, and that is a draw at once
+		["a pawn becomes a queen", "8/P6k/8/8/8/7p/8/K7 w - - 0 1", ["a7a8q"], "", 0, "a8", E.QUEEN],
+		["a pawn becomes a rook", "8/P6k/8/8/8/7p/8/K7 w - - 0 1", ["a7a8r"], "", 0, "a8", E.ROOK],
+		["a pawn becomes a bishop", "8/P6k/8/8/8/7p/8/K7 w - - 0 1", ["a7a8b"], "", 0, "a8", E.BISHOP],
+		["a pawn becomes a knight", "8/P6k/8/8/8/7p/8/K7 w - - 0 1", ["a7a8n"], "", 0, "a8", E.KNIGHT],
+		["a pawn becomes a lone knight: a draw", "8/P6k/8/8/8/8/8/K7 w - - 0 1", ["a7a8n"], "draw_insufficient_material", 0, "", 0],
+		["the dark pawn becomes a queen", "k7/8/8/8/8/8/p6K/8 b - - 0 1", ["a2a1q"], "", 0, "a1", E.QUEEN],
+	]
+	var first := true
+	for flat in [false, true]:
+		for speed in ([0, 2] if not flat else [0]):
+			for c in cases:
+				var what := "%s, %s view%s" % [c[0], "2D" if flat else "3D", ", animation off" if speed == 2 else ""]
+				g.end_dialog.visible = false
+				g.last_mode = "local"
+				var cfg := {"mode": "local", "fen": c[1], "side": E.WHITE, "clock_limit": 0, "increment": 0}
+				if first:                       # off the Landing, as PLAY does: the tree is paused under it
+					first = false
+					g.home.play_now(g._start.bind(cfg))
+				else:
+					g._start(cfg)
+				await _wait(func(): return g.playing, 5.0)
+				g._pick_view(1 if flat else 0)
+				g._pick_anim(speed)
+				check(g.playing and g.game.mode == "local", what + ": the board is set")
+				var all_played := true
+				for u in c[2]:
+					if not await _wait(func(): return g._my_turn(), 20.0):
+						all_played = false
+						break
+					var m := E.parse_uci(u)
+					var had: int = g.moves.size()
+					g._on_square(m.from)
+					g._on_square(m.to)
+					if g.promo_dialog.visible:
+						g._promote(int(m.get("promo", E.QUEEN)))
+					elif u.length() == 5:
+						check(false, what + ": no card asks what the pawn becomes")
+					all_played = all_played and g.moves.size() == had + 1
+				check(all_played, what + ": every tap is a move")
+				if str(c[3]) != "":
+					await _wait(func(): return g.end_dialog.visible, 30.0)
+					check(g.end_dialog.visible and not g.playing and g.engine.result_reason == str(c[3]) and g.engine.winner == int(c[4]),
+						what + ": it ends (%s, winner %d)" % [g.engine.result_reason, g.engine.winner])
+				else:
+					await _wait(func(): return not g.stage.busy(), 30.0)
+					check(g.playing and not g.engine.game_over, what + ": the game goes on")
+					var sq: Vector2i = E.square_from_name(str(c[5]))
+					check(absi(int(g.engine.board[sq.x][sq.y])) == int(c[6]), what + ": %s holds piece %d, got %d" % [c[5], c[6], g.engine.board[sq.x][sq.y]])
+				if g.stage.busy():
+					g.stage.finish()
+				if flat:
+					same_flat(g.flat, g.engine, what)
+				else:
+					same(g.world, g.engine, what)
+				if g.slot_id != "":
+					g.shelf.drop(g.slot_id)
+					g.slot_id = ""
+	g.playing = false
+	g.end_dialog.visible = false
+	g._pick_view(0)
+	g._pick_anim(0)
+
 func _sets_on_screen(g) -> void:
 	var tmp := "user://test_chess_3d_sets2"
 	_fixture(tmp, "paid", {"name": "Paid", "name_es": "De pago", "order": 5, "recolour": false, "board": {"light": "c9d6c0", "dark": "31402f"},
@@ -1098,10 +1278,20 @@ func _sets_on_screen(g) -> void:
 	g.wardrobe.open()
 	var card: Node = g.wardrobe.body
 	await process_frame
-	check(card.find_child("buy_paid", true, false) != null and card.find_child("try_paid", true, false) != null and card.find_child("use_paid", true, false) == null,
-		"a locked set offers Buy and Try, not Use")
+	check(g.wardrobe.page == "basic" and card.find_child("set_basic", true, false) != null and card.find_child("set_paid", true, false) == null,
+		"the card opens on the set in use, one set at a time")
 	check(card.find_child("use_basic", true, false) != null and card.find_child("use_basic", true, false).disabled and card.find_child("buy_basic", true, false) == null,
 		"the basic set is the one in use, with nothing to buy")
+	check(card.find_child("prev", true, false) != null and card.find_child("next", true, false) != null, "arrows turn to the other sets")
+	card.find_child("next", true, false).pressed.emit()
+	await process_frame
+	await process_frame
+	check(g.wardrobe.page == str(Sets.all()[1].id) and card.find_child("set_basic", true, false) == null, "the arrow turns to the next set")
+	g.wardrobe.show_set("paid")
+	await process_frame
+	await process_frame
+	check(card.find_child("buy_paid", true, false) != null and card.find_child("try_paid", true, false) != null and card.find_child("use_paid", true, false) == null,
+		"a locked set offers Buy and Try, not Use")
 	var m: Dictionary = Sets.manifest("paid")
 	var lines: Array = Sets.entries(m).map(func(e): return g.wardrobe.way_text(e, m, W.facts_test, false))
 	check(lines.size() == 3 and str(lines[1][0]).contains("Ink Ninja") and not bool(lines[1][1]), "the card says: free if you own the linked game")
@@ -1133,7 +1323,9 @@ func _sets_on_screen(g) -> void:
 	check(not g.wardrobe.usable("paid") and g.progress.set_id() == "basic" and str(Figure.kit.id) == "basic", "refunded: locked again, and the board is back on the basic set")
 	# the linked game, then its badge
 	W.facts_test.games = {"ink_ninja": true}
-	check(g.wardrobe.sync(false) == ["paid"] and str(g.progress.set_record("paid").how) == "ownsGame", "owning the linked game opens it")
+	opened = g.wardrobe.sync(false)          # every set that game opens: the made-up one and the Ink Clan
+	check(opened.has("paid") and str(g.progress.set_record("paid").how) == "ownsGame", "owning the linked game opens it")
+	check(not Sets.has("ninja") or (opened.has("ninja") and g.wardrobe.usable("ninja")), "and the shipped set that names the same game")
 	lines = Sets.entries(m).map(func(e): return g.wardrobe.way_text(e, m, W.facts_test, true))
 	check(bool(lines[1][1]) and str(lines[0][0]).contains("Buy") and not bool(lines[0][1]), "got another way: the purchase line is no longer the way in")
 	W.facts_test.flags = {"crypt_crawler/story": true}
@@ -1149,7 +1341,8 @@ func _sets_on_screen(g) -> void:
 	Sets.reset()
 	g.wardrobe.sync(false)
 	check(g.progress.set_id() == "basic" and str(Figure.kit.id) == "basic", "a set that no longer exists: back to the basic set")
-	g.progress.lock_set("paid")
+	for id in ["paid", "ninja", "crypt"]:
+		g.progress.lock_set(id)
 	W.facts_test = {}
 	for file in DirAccess.get_files_at(tmp.path_join("paid")):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp.path_join("paid").path_join(file)))

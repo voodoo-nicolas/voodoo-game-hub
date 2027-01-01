@@ -1,9 +1,11 @@
 extends SceneTree
 ## Pictures of Chess 3D's board and fights, without the game around them (tools/look_chess_3d.py runs it).
-##   -- <out> <shots: start,top,fen:<fen>@<uci>@<t1/t2/...>[@yaw]...>     (top = the camera from above)
+##   -- <out> <shots: start,top,fen:<fen>@<uci>@<t1/t2/...>[@yaw]...> [set id]     (top = the camera from above)
+##   row:<fen>@<yaw>@<pitch>@<distance> = a still of that position with nothing marked (a set's picture for the SETS card)
 const World = preload("res://scripts/games/chess_3d/chess_3d_world.gd")
 const E = preload("res://scripts/games/chess_3d/chess_3d_engine.gd")
 const Match = preload("res://scripts/games/chess_3d/chess_3d_match.gd")
+const Sets = preload("res://scripts/games/chess_3d/chess_3d_sets.gd")
 var world: Node3D
 var out := ""
 
@@ -25,11 +27,17 @@ func _run() -> void:
 	root.add_child(world)
 	world.vp = null
 	world.area = Rect2(0.02, 0.12, 0.96, 0.76)
+	if a.size() > 2:
+		var kit: Dictionary = Sets.kit(a[2])
+		world.use_set(kit)
+		if kit.board.has("light") and kit.board.has("dark"):
+			world.set_board_look(kit.board)
+		print("LOOK set ", kit.id, " problems: ", Sets.problems(a[2]))
 	var n := 0
 	for job in a[1].split(","):
 		var p: PackedStringArray = job.split("@")
 		var game := Match.new()
-		game.start({"mode": "local", "fen": p[0].substr(4).replace("_", " ") if p[0].begins_with("fen:") else ""})
+		game.start({"mode": "local", "fen": p[0].substr(4).replace("_", " ") if p[0].begins_with("fen:") or p[0].begins_with("row:") else ""})
 		var e: E = game.engine
 		world.show_board(e.board)
 		world.home_view()
@@ -40,6 +48,13 @@ func _run() -> void:
 		if n == 0:
 			print("LOOK built in ", Time.get_ticks_msec() - t0, " ms")
 		n += 1
+		if p[0].begins_with("row:"):
+			world.set_signs(false)
+			world.set_view(float(p[1]), float(p[2]), float(p[3]))
+			for i in 8:
+				world._process(0.05)
+			await _shot("%d_row" % n)
+			continue
 		if p.size() > 3:
 			world.set_view(float(p[3]), 0.45, 2.2)
 		if p.size() > 1 and p[1] != "":
