@@ -113,6 +113,8 @@ var lazy := 3                                 # a standing figure moves every `l
 var figures := {}                             # Vector2i -> Figure
 var legal: Array = []                         # squares a picked figure may go to: these win a tap
 var spin := 0.0                               # the Landing's slow turn, radians a second
+var pace := 1.0                               # animation speed: 1 full, 2.5 fast
+var plain := false                            # animation off: a move is simply made (no walk, fight, sound of battle or sparks)
 
 var cam: Camera3D
 var _board_mat: ShaderMaterial
@@ -505,6 +507,8 @@ func _at(t: float, what: Callable) -> void:
 	_plan.append([t, what])
 
 func _sound(t: float, id: String, db: float = 0.0, pitch: float = 1.0) -> void:
+	if plain:
+		return
 	_at(t, SoundLib.play.bind(self, id, db, "game", pitch * randf_range(0.94, 1.06)))
 
 ## Figure walks a -> b from second t on; returns when it gets there.
@@ -568,7 +572,7 @@ func play_move(rec: Dictionary) -> void:
 	if busy():
 		finish()
 	_clock = 0.0
-	_rush = 1.0
+	_rush = pace
 	var from: Vector2i = rec.from
 	var to: Vector2i = rec.to
 	var f: Figure = figures[from]
@@ -612,6 +616,14 @@ func play_move(rec: Dictionary) -> void:
 	if int(rec.get("over", 0)) != 0:
 		t = _surrender(t + 0.2, int(rec.over))
 	_end = t + 0.08
+	if plain:                      # one knock of wood, and everything is where it ends up (not inside this call: the screen finishes its turn first)
+		SoundLib.play(self, "impact/wood_medium" if victim != null else "impact/wood_light", 0.0, "game")
+		_finish_plain.call_deferred()
+
+func _finish_plain() -> void:
+	finish()
+	_shake = 0.0
+	_close = 0.0
 
 ## An end that is no move (time ran out, a player gave up): the beaten king falls all the same.
 func give_up(winner: int) -> void:
@@ -810,21 +822,29 @@ func _pick_fx(pool: Array, key: String):
 	return pool[i]
 
 func _spark(at: Vector3) -> void:
+	if plain:
+		return
 	var p: CPUParticles3D = _pick_fx(_sparks, "s")
 	p.position = at
 	p.restart()
 
 func _puff(at: Vector3) -> void:
+	if plain:
+		return
 	var p: CPUParticles3D = _pick_fx(_dust, "d")
 	p.position = at
 	p.restart()
 
 func _chunk(army: int, at: Vector3) -> void:
+	if plain:
+		return
 	var p: CPUParticles3D = _chunks[0 if army > 0 else 1]
 	p.position = at + Vector3(0, 0.55, 0)
 	p.restart()
 
 func _ring_at(t: float, at: Vector3, tint: Color) -> void:
+	if plain:
+		return
 	_at(t, func():
 		var r: Array = _pick_fx(_rings, "r")
 		r[0].position = at + Vector3(0, 0.03, 0)

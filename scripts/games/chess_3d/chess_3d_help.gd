@@ -22,6 +22,7 @@ const HOW := [
 	"Up to six games stay where you left them: Modes > Ongoing. Starting a new game keeps the others; Restart in the pause menu replaces the one on the board.",
 	"Your last 50 finished games are in Records > My Games. Tap one to watch it again on the board, fights and all, or paste a game (PGN) or a position (FEN) copied from another chess app.",
 	"More also copies the game (PGN) or the position (FEN) for other chess apps.",
+	"Options > Board view switches between the 3D battle and a classic flat board, also in the middle of a game. Animation: Full, Fast, or Off for pieces that simply move.",
 ]
 const TIPS := [
 	"Bring out knights and bishops before the queen.",

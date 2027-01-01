@@ -23792,5 +23792,9 @@
  "ONGOING": "EN CURSO",
  "Up to six games stay where you left them: Modes > Ongoing. Starting a new game keeps the others; Restart in the pause menu replaces the one on the board.": "Hasta seis partidas quedan donde las dejaste: Modos > En curso. Empezar una nueva conserva las demás; Reiniciar, en el menú de pausa, reemplaza la del tablero.",
  "Your last 50 finished games are in Records > My Games. Tap one to watch it again on the board, fights and all, or paste a game (PGN) or a position (FEN) copied from another chess app.": "Tus últimas 50 partidas terminadas están en Récords > Mis partidas. Toca una para verla otra vez en el tablero, con sus peleas, o pega una partida (PGN) o una posición (FEN) copiada de otra app de ajedrez.",
- "More also copies the game (PGN) or the position (FEN) for other chess apps.": "Más también copia la partida (PGN) o la posición (FEN) para otras apps de ajedrez."
+ "More also copies the game (PGN) or the position (FEN) for other chess apps.": "Más también copia la partida (PGN) o la posición (FEN) para otras apps de ajedrez.",
+ "Board view": "Vista del tablero",
+ "Animation": "Movimiento de las piezas",
+ "2D": null,
+ "Options > Board view switches between the 3D battle and a classic flat board, also in the middle of a game. Animation: Full, Fast, or Off for pieces that simply move.": "Opciones > Vista del tablero cambia entre la batalla en 3D y un tablero plano clásico, también en medio de una partida. Movimiento de las piezas: completo, rápido, o sin él para que las piezas simplemente se muevan."
 }

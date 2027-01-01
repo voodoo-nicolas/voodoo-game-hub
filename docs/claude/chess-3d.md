@@ -57,6 +57,12 @@ True first start: the Landing stands still 14.9 s + 5.5 s once (shaders), then t
 - Colours: `COLORS` in `chess_3d_figure.gd` (name, cloth, the enemy's colour); `paint(color, army)` dyes both armies, `sign_look` the flat signs. White keeps light armour, Black dark. Pref `color`.
 
 ## Where the build stands (second work order; update after every step)
+- 2026-12-31 step 7 done: the second view. `_flat` (the classic flat board, with `_pieces` and the pictures `games/chess_3d/pieces.png`,
+  `grain.png`: Chess 3D's own copies) answers to the same calls as `_world`; the screen talks to `stage`, which is the flat board when
+  Options > Board view is 2D and the world otherwise (always the world under the Landing). The flat board keeps its own copy of the
+  position and changes it only from a move's events (`flat <seed>` test: whole random games). While it is up the 3D picture is not made
+  (`_apply_view`). Options > Animation: Full, Fast (`pace` 2.5 on both views), Off (`plain`: the move is made and everything stands at
+  its end a frame later; one knock of wood instead of the fight's sounds). Not chosen = Off when the hub's Reduce motion is on.
 - 2026-12-31 step 6 done: `_shelf` (the kit cards for Ongoing Games and My Games, paste PGN / FEN) over `_slots` (six games at once;
   `slot_id` = the one on the board; a new game from the menus keeps the old one, Restart replaces it, an ended game frees its slot and
   RESUME points at the most recent one left) and `_archive` (50 finished games). "The film" (`film` in `_game`): a finished game played

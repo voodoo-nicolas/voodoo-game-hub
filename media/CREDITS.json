@@ -7571,6 +7571,24 @@
    "date": "2026-12-31"
   },
   {
+   "file": "games/chess_3d/pieces.png",
+   "what": "Chess 3D, 2D view: the flat pieces as light layers (Chess 3D's own copy of games/chess/pieces.png)",
+   "source": "Made in code: tools/chess_pieces_bake.py",
+   "author": "Viral (Claude Code)",
+   "licence": "own work",
+   "url": "",
+   "date": "2026-12-31"
+  },
+  {
+   "file": "games/chess_3d/grain.png",
+   "what": "Chess 3D, 2D view: wood grain and marble veins of the flat boards (Chess 3D's own copy of games/chess/grain.png)",
+   "source": "Made in code: tools/chess_pieces_bake.py",
+   "author": "Viral (Claude Code)",
+   "licence": "own work",
+   "url": "",
+   "date": "2026-12-31"
+  },
+  {
    "file": "games/chess/puzzles.json",
    "what": "Chess 🧩 Puzzles: 3,060 puzzles (FEN, moves, rating, themes) chosen by tools/chess_puzzles.py",
    "source": "Lichess puzzle database, file of 2026-11-01, downloaded 2026-11-25",

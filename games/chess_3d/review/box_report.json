@@ -1,6 +1,6 @@
 {
- "hash": "bf3120d2cbd1d62c",
- "date": "2026-12-31",
+ "hash": "ef90ddde0faf98a2",
+ "date": "2027-01-01",
  "screens": [
   {
    "id": "landing",
@@ -45,10 +45,16 @@
    "run": "phone 405x720"
   },
   {
+   "id": "flat",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
    "id": "more",
    "boxes": 2,
    "names": [
-    "@PanelContainer@159 (PanelContainer)",
+    "@PanelContainer@160 (PanelContainer)",
     "Back to the game (Button)"
    ],
    "run": "phone 405x720"
@@ -63,7 +69,7 @@
    "id": "promo",
    "boxes": 2,
    "names": [
-    "@PanelContainer@151 (PanelContainer)",
+    "@PanelContainer@152 (PanelContainer)",
     "A queen (Button)"
    ],
    "run": "phone 405x720"
@@ -84,8 +90,8 @@
    "id": "win",
    "boxes": 2,
    "names": [
-    "@PanelContainer@135 (PanelContainer)",
-    "@PanelContainer@1014 (PanelContainer)"
+    "@PanelContainer@136 (PanelContainer)",
+    "@PanelContainer@1115 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -132,10 +138,16 @@
    "run": "landscape 1280x720"
   },
   {
+   "id": "flat",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
    "id": "more",
    "boxes": 2,
    "names": [
-    "@PanelContainer@159 (PanelContainer)",
+    "@PanelContainer@160 (PanelContainer)",
     "Back to the game (Button)"
    ],
    "run": "landscape 1280x720"
@@ -150,7 +162,7 @@
    "id": "promo",
    "boxes": 2,
    "names": [
-    "@PanelContainer@151 (PanelContainer)",
+    "@PanelContainer@152 (PanelContainer)",
     "A queen (Button)"
    ],
    "run": "landscape 1280x720"
@@ -171,8 +183,8 @@
    "id": "win",
    "boxes": 2,
    "names": [
-    "@PanelContainer@135 (PanelContainer)",
-    "@PanelContainer@1014 (PanelContainer)"
+    "@PanelContainer@136 (PanelContainer)",
+    "@PanelContainer@1115 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -219,10 +231,16 @@
    "run": "PC 1540x720"
   },
   {
+   "id": "flat",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
    "id": "more",
    "boxes": 2,
    "names": [
-    "@PanelContainer@159 (PanelContainer)",
+    "@PanelContainer@160 (PanelContainer)",
     "Back to the game (Button)"
    ],
    "run": "PC 1540x720"
@@ -237,7 +255,7 @@
    "id": "promo",
    "boxes": 2,
    "names": [
-    "@PanelContainer@151 (PanelContainer)",
+    "@PanelContainer@152 (PanelContainer)",
     "A queen (Button)"
    ],
    "run": "PC 1540x720"
@@ -258,8 +276,8 @@
    "id": "win",
    "boxes": 2,
    "names": [
-    "@PanelContainer@135 (PanelContainer)",
-    "@PanelContainer@1014 (PanelContainer)"
+    "@PanelContainer@136 (PanelContainer)",
+    "@PanelContainer@1115 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

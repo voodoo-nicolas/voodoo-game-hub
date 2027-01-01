@@ -25,6 +25,7 @@ Built up step by step with the game (docs/claude/chess-3d.md "Where the build st
 | (new) | My Games (last 50): replay on the board, paste PGN / FEN, play a pasted position | 🏆 Records > All stats > My Games |
 | (new) | Replay: first, back, play / stop, on, last; copy PGN / FEN | the play screen's bottom row while a finished game is watched; result card > Replay |
 | (new) | Copy PGN, copy FEN | play screen, More |
+| (new) | Board view 3D / 2D; Animation Full / Fast / Off | ⚙ Options (top two rows) |
 | *(coming)* | Lessons, daily lesson, points shop | MODES > LEARN |
 | *(coming)* | Sets: pick, try, unlock | Landing > SETS |
 

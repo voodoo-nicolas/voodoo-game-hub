@@ -11,6 +11,8 @@ extends Control
 ## Menus: carousel standard (chess_3d_carousel.gd, games/chess_3d/MENU_MAP.md). One look (no Skull mode yet).
 ## Helps: 💡 Hint (kit counter). ↶ Undo is free. A game with a hint or a take-back counts for no win.
 ## Two ways to play: against the computer, or two players on one phone. Clocks: CLOCK_PRESETS.
+## Two views of the same game, picked in Options: the 3D world and the flat 2D board (chess_3d_flat.gd). Both are fed
+## the match's events and answer to the same calls; `stage` is the one in use. Animation speed: full, fast or off.
 ## Kept games (chess_3d_shelf.gd): up to six going at once, the last 50 finished ones, and "the film": a finished
 ## game played again on this same board, fights and all.
 
@@ -22,6 +24,10 @@ const World = preload("res://scripts/games/chess_3d/chess_3d_world.gd")
 const Hud = preload("res://scripts/games/chess_3d/chess_3d_hud.gd")
 const Progress = preload("res://scripts/games/chess_3d/chess_3d_progress.gd")
 const Shelf = preload("res://scripts/games/chess_3d/chess_3d_shelf.gd")
+const Flat = preload("res://scripts/games/chess_3d/chess_3d_flat.gd")
+const Styles = preload("res://scripts/games/chess_3d/chess_3d_styles.gd")
+const ANIMS := ["Full", "Fast", "Off"]
+const FAST := 2.5
 const Signs = preload("res://scripts/games/chess_3d/chess_3d_signs.gd")
 const HELP = preload("res://scripts/games/chess_3d/chess_3d_help.gd")
 const HomeKit = preload("res://scripts/games/chess_3d/home_kit.gd")
@@ -78,6 +84,15 @@ var film_dialog: ColorRect
 var _film_timer: Timer
 var world: World
 var view: SubViewport
+var view_box: SubViewportContainer
+var touch: Control
+var flat: Flat
+var view_2d := false               # Options > Board view
+var anim := -1                     # Options > Animation: 0 full, 1 fast, 2 off; -1 = not chosen (off when the hub's Reduce motion is on)
+## The view in use: the flat board, or the 3D world (always the world under the Landing, which shows its battle).
+var stage:
+	get:
+		return flat if view_2d and not _show and flat != null else world
 var backdrop: Control
 var rows: Array = []               # [the far army's row, the near army's] (chess_3d_hud.gd SideRow)
 var move_line: Hud.MoveLine
@@ -160,6 +175,7 @@ func _build_ui() -> void:
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var vc := SubViewportContainer.new()
+	view_box = vc
 	vc.stretch = true
 	vc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(vc)
@@ -183,11 +199,16 @@ func _build_ui() -> void:
 	world.tapped.connect(_on_square)
 	world.settled.connect(_on_settled)
 
-	var touch := Control.new()
+	touch = Control.new()
 	touch.mouse_filter = Control.MOUSE_FILTER_STOP
 	touch.gui_input.connect(world.handle_input)
 	add_child(touch)
 	touch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	flat = Flat.new()
+	flat.visible = false
+	flat.tapped.connect(_on_square)
+	flat.settled.connect(_on_settled)
+	add_child(flat)
 
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -360,7 +381,7 @@ func _fit() -> void:
 	var filming := not film.is_empty()
 	undo_btn.visible = progress.panel_on("takebacks") and not filming
 	hint_btn.visible = not filming
-	view_btn.visible = not filming
+	view_btn.visible = not filming and not view_2d
 	for b in film_buttons:
 		b.visible = filming
 	move_line.visible = progress.panel_on("moves") or filming
@@ -401,6 +422,14 @@ func _fit() -> void:
 		area = Rect2(0.0, 166.0 / size.y, 1.0, (low - 168.0) / size.y)
 	if not _show:
 		world.area = area
+	# the flat board is a square with upright edges: beside the title it must start further right, or under it
+	var fr := Rect2(area.position * size, area.size * size)
+	if wide:
+		var under := Rect2(SIDE, 122.0, size.x - 2.0 * SIDE, size.y - 130.0)
+		var beside := Rect2(SIDE + 150.0, size.y * 0.02, size.x - 2.0 * SIDE - 150.0, size.y * 0.96)
+		fr = under if minf(under.size.x, under.size.y) > minf(beside.size.x, beside.size.y) else beside
+	flat.position = fr.position.floor()
+	flat.size = fr.size.floor()
 	_fill_rows()
 
 const SIDE := 215.0
@@ -573,6 +602,10 @@ func _fill_eval() -> void:
 # ---------- options ----------
 
 func _add_options(body: VBoxContainer) -> void:
+	body.add_child(home.section("Board view"))
+	body.add_child(home.choice_row(["3D", "2D"], 1 if view_2d else 0, _pick_view))
+	body.add_child(home.section("Animation"))
+	body.add_child(home.choice_row(ANIMS, anim_mode(), _pick_anim))
 	body.add_child(home.section("Your color"))
 	body.add_child(Carousel.Swatches.new(self))
 	body.add_child(home.section("Fights"))
@@ -610,9 +643,57 @@ func pick_clock(i: int) -> void:
 func _pick_clock_row(i: int, r: int) -> void:
 	pick_clock(r * 4 + i)
 
+## 3D or 2D. The position goes over to the other view as it stands; a move still on its way arrives first.
+func _pick_view(i: int) -> void:
+	if view_2d == (i == 1):
+		return
+	if stage.busy():
+		stage.finish()
+	view_2d = i == 1
+	_save_prefs()
+	_apply_view()
+	if not _show:
+		stage.interactive = true
+		stage.flipped = game.side == E.BLACK
+		stage.show_board(engine.board)
+		_fit()
+		_refresh()
+
+## Which view is drawn and gets the taps. The 3D picture is not made at all while the flat board is up.
+func _apply_view() -> void:
+	var two: bool = view_2d and not _show
+	flat.visible = two
+	view_box.visible = not two
+	view.render_target_update_mode = SubViewport.UPDATE_DISABLED if two else SubViewport.UPDATE_ALWAYS
+	world.process_mode = Node.PROCESS_MODE_DISABLED if two else (Node.PROCESS_MODE_ALWAYS if _show else Node.PROCESS_MODE_INHERIT)
+	touch.mouse_filter = Control.MOUSE_FILTER_IGNORE if two else Control.MOUSE_FILTER_STOP
+	flat.board_style = Styles.board(progress.board_id())
+	flat.piece_style = Styles.pieces(progress.pieces_id())
+	flat.set_coords(progress.panel_on("coords"))
+
+## 0 full, 1 fast, 2 off. Until the player picks one it follows the hub's Reduce motion.
+func anim_mode() -> int:
+	if anim >= 0:
+		return anim
+	var st = get_node_or_null("/root/Settings")
+	return 2 if st != null and "reduce_motion" in st and st.reduce_motion else 0
+
+func _pick_anim(i: int) -> void:
+	anim = clampi(i, 0, 2)
+	_save_prefs()
+	_apply_anim()
+
+## The Landing's battle always runs at full speed.
+func _apply_anim() -> void:
+	var a := 0 if _show else anim_mode()
+	for s in [world, flat]:
+		s.pace = FAST if a == 1 else 1.0
+		s.plain = a == 2
+
 func _pick_panel(i: int, key: String) -> void:
 	progress.set_panel(key, i == 0)
 	world.set_coords(progress.panel_on("coords"))
+	flat.set_coords(progress.panel_on("coords"))
 	_fit()
 	_refresh()
 
@@ -652,10 +733,12 @@ func _load_prefs() -> void:
 		signs = bool(d.get("signs", false))
 		last_mode = "local" if str(d.get("mode", "cpu")) == "local" else "cpu"
 		clock = clampi(int(d.get("clock", 0)), 0, CLOCK_PRESETS.size() - 1)
+		view_2d = int(d.get("view", 0)) == 1
+		anim = clampi(int(d.get("anim", -1)), -1, 2)
 
 func _save_prefs() -> void:
 	SaveUtil.write(PREFS_PATH, {"level": level, "side": side, "color": color, "fights": full_fights, "camera": fight_camera,
-		"signs": signs, "mode": last_mode, "clock": clock})
+		"signs": signs, "mode": last_mode, "clock": clock, "view": 1 if view_2d else 0, "anim": anim})
 
 # ---------- the Landing's battle ----------
 
@@ -664,15 +747,19 @@ func show_start() -> void:
 		return
 	_stop_thinking()
 	playing = false
+	if stage.busy():
+		stage.finish()
 	_show = true
+	_apply_view()
+	_apply_anim()
 	world.process_mode = Node.PROCESS_MODE_ALWAYS   # the kit pauses the tree while the Landing is up
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	world.interactive = false
-	world.flipped = false
+	stage.interactive = false
+	stage.flipped = false
 	world.full_fights = true
 	world.fight_camera = false
 	world.lazy = 3
-	world.legal = []
+	stage.legal = []
 	world.set_view(0.55, 0.62)
 	world.spin = 0.05
 	_show_deal()
@@ -684,16 +771,18 @@ func _show_deal() -> void:
 		_show_game.play_uci(SHOW[i])
 	_show_at = SHOW_FROM
 	_show_wait = 1.4
-	world.show_board(_show_game.engine.board)
-	world.set_marks({})
+	stage.show_board(_show_game.engine.board)
+	stage.set_marks({})
 
 func show_stop() -> void:
 	if not _show:
 		return
 	_show = false
 	world.process_mode = Node.PROCESS_MODE_INHERIT
+	_apply_view()
+	_apply_anim()
 	process_mode = Node.PROCESS_MODE_INHERIT
-	world.interactive = true
+	stage.interactive = true
 	world.spin = 0.0
 	world.full_fights = full_fights
 	world.fight_camera = fight_camera
@@ -703,7 +792,7 @@ func _process(dt: float) -> void:
 	if not _show:
 		_run_clock(dt)
 		return
-	if world.busy():
+	if stage.busy():
 		return
 	_show_wait -= dt
 	if _show_wait > 0.0:
@@ -711,7 +800,7 @@ func _process(dt: float) -> void:
 	if _show_at >= SHOW.size():
 		_show_deal()
 		return
-	world.play(_show_game.play_uci(SHOW[_show_at]))
+	stage.play(_show_game.play_uci(SHOW[_show_at]))
 	_show_at += 1
 	_show_wait = 0.7 if _show_at < SHOW.size() else 3.0
 
@@ -719,7 +808,7 @@ func _process(dt: float) -> void:
 
 ## The time of the side to move runs while nothing moves on the board: a fight costs nobody time.
 func _run_clock(dt: float) -> void:
-	if not playing or world.busy():
+	if not playing or stage.busy():
 		return
 	var p := engine.current_player
 	var before: float = game.clocks[p]
@@ -785,6 +874,8 @@ func _start(cfg: Dictionary) -> void:
 
 func _begin_play() -> void:
 	show_stop()
+	_apply_view()
+	_apply_anim()
 	for d in [end_dialog, promo_dialog, more_dialog, ask_dialog, film_dialog]:
 		d.visible = false
 	_film_timer.stop()
@@ -792,12 +883,13 @@ func _begin_play() -> void:
 	hint = []
 	picked = NONE
 	playing = not engine.game_over
-	world.interactive = true
-	world.flipped = game.side == E.BLACK
+	stage.interactive = true
+	stage.flipped = game.side == E.BLACK
 	_paint()
 	world.set_signs(signs)
 	world.set_coords(progress.panel_on("coords"))
-	world.show_board(engine.board)
+	flat.set_coords(progress.panel_on("coords"))
+	stage.show_board(engine.board)
 	eye = 0
 	world.home_view()
 	_fit()
@@ -806,7 +898,7 @@ func _begin_play() -> void:
 	_maybe_computer()
 
 func _my_turn() -> bool:
-	return playing and game.human_to_move() and not world.busy() and pending.is_empty()
+	return playing and game.human_to_move() and not stage.busy() and pending.is_empty()
 
 func _refresh() -> void:
 	title_label.text = tr(LEVELS[game.level]) if game.vs_computer() else tr("2 Players")
@@ -841,22 +933,22 @@ func _refresh() -> void:
 	if not hint.is_empty():
 		marks[hint[0]] = World.Mark.HINT
 		marks[hint[1]] = World.Mark.HINT
-	world.legal = []
+	stage.legal = []
 	if picked != NONE:
 		marks[picked] = World.Mark.PICKED
 		for m in engine.legal_moves_for(picked.x, picked.y):
 			marks[m.to] = World.Mark.RING if m.is_capture else World.Mark.DOT
-			world.legal.append(m.to)
-	if not world.busy() and engine.is_in_check(engine.current_player):
+			stage.legal.append(m.to)
+	if not stage.busy() and engine.is_in_check(engine.current_player):
 		var k := engine.find_king(engine.current_player)
 		if k != picked:
 			marks[k] = World.Mark.CHECK
-	world.set_marks(marks)
+	stage.set_marks(marks)
 
 func _on_square(sq: Vector2i) -> void:
 	if not _my_turn():
 		return
-	if picked != NONE and sq in world.legal:
+	if picked != NONE and sq in stage.legal:
 		if engine.is_promotion_move(picked, sq):
 			pending = [picked, sq]
 			promo_dialog.visible = true
@@ -887,12 +979,12 @@ func _on_turn(t: Dictionary) -> void:
 	picked = NONE
 	hint = []
 	if not film.is_empty():          # a game being watched: nothing is counted or saved
-		world.play(t)
+		stage.play(t)
 		_refresh()
 		return
 	if info and game.vs_computer() and int(t.side) == game.side and not Match.event_of(t, "capture").is_empty():
 		info.add("Captures")
-	world.play(t)
+	stage.play(t)
 	if engine.game_over:
 		playing = false
 	else:
@@ -917,9 +1009,9 @@ func _on_ended(winner: int, reason: String) -> void:
 	picked = NONE
 	hint = []
 	if winner != 0:
-		world.give_up(winner)
+		stage.give_up(winner)
 	_refresh()
-	if not world.busy():
+	if not stage.busy():
 		_finish_game()
 
 func _on_settled() -> void:
@@ -943,7 +1035,7 @@ func _on_rewound() -> void:
 		return
 	picked = NONE
 	hint = []
-	world.show_board(engine.board)
+	stage.show_board(engine.board)
 	_refresh()
 
 func _maybe_computer() -> void:
@@ -973,7 +1065,7 @@ func _thought(mv: Dictionary, token: int) -> void:
 	if not playing or mv.is_empty() or not game.computer_to_move():
 		return
 	_reply = mv
-	if not world.busy():
+	if not stage.busy():
 		_play_reply()
 
 func _play_reply() -> void:
@@ -1108,8 +1200,8 @@ func _film_go(step: int) -> void:
 		film.auto = false
 		_refresh()
 		return
-	if world.busy():
-		world.finish()
+	if stage.busy():
+		stage.finish()
 	if to == at + 1:
 		game.play_uci(str(film.ucis[at]))
 	else:
@@ -1308,10 +1400,16 @@ func review_two() -> void:
 		_start({"mode": "local", "clock_limit": 180, "increment": 2})
 		for u in SHOW.slice(0, 12):
 			game.play_uci(u)
-		world.finish())
+		stage.finish())
 
 func review_more() -> void:
 	_on_more()
+
+func review_flat() -> void:
+	_pick_view(1)
+
+func review_3d() -> void:
+	_pick_view(0)
 
 ## The Landing's battle as a film, a few moves in.
 func review_film() -> void:
@@ -1334,4 +1432,4 @@ func review_win() -> void:
 	promo_dialog.visible = false
 	review_from(["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6"])
 	_apply(E.square_from_name("h5"), E.square_from_name("f7"), E.QUEEN)
-	world.finish()
+	stage.finish()

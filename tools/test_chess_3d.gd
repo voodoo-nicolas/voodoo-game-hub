@@ -1,5 +1,7 @@
 extends SceneTree
-## Chess 3D without a window. Parts can run side by side: -- world <seed>   |   -- rules [full]   |   -- match   |   -- game
+## Chess 3D without a window. Parts can run side by side: -- world <seed>   |   -- flat <seed>   |   -- rules [full]   |   -- match   |   -- game
+##   flat:  the same for the 2D view, which keeps its own copy of the position and changes it only from a move's
+##          events: after every move of whole random games it holds exactly the engine's position
 ##   world: whole random games through the 3D view: after every move the figures stand exactly where the engine's
 ##          pieces stand, nothing is left over, also when the move is cut short; plus castling, en passant, promotion
 ##   rules: the rules are right: perft counts on the six standard positions (about 40 s; `full` = all 20 counts,
@@ -10,6 +12,7 @@ extends SceneTree
 const E = preload("res://scripts/games/chess_3d/chess_3d_engine.gd")
 const World = preload("res://scripts/games/chess_3d/chess_3d_world.gd")
 const Match = preload("res://scripts/games/chess_3d/chess_3d_match.gd")
+const Flat = preload("res://scripts/games/chess_3d/chess_3d_flat.gd")
 var bad := 0
 var done := 0
 
@@ -27,6 +30,7 @@ func _run() -> void:
 	var a := OS.get_cmdline_user_args()
 	match a[0] if a.size() > 0 else "world":
 		"world": await _world(int(a[1]) if a.size() > 1 else 1)
+		"flat": await _flat(int(a[1]) if a.size() > 1 else 1)
 		"rules": _rules(a.size() > 1 and a[1] == "full")
 		"match": _match()
 		"game": await _game()
@@ -320,6 +324,102 @@ func same(w: Node3D, e: E, what: String) -> void:
 				check(f.at_rest() or e.game_over, what + ": at rest, plays " + f.clip)
 	check(w.figures.size() == n and w._loose.is_empty() and not w.busy(), what + ": nothing left over")
 
+func same_flat(f: Flat, e: E, what: String) -> void:
+	var ok := f.board.size() == 8 and not f.busy()
+	for r in 8:
+		for c in 8:
+			ok = ok and int(f.board[r][c]) == int(e.board[r][c])
+	check(ok, what + ": the flat board holds the engine's position")
+
+func _flat(seed_value: int) -> void:
+	seed(seed_value)
+	var f := Flat.new()
+	f.size = Vector2(640, 640)
+	f.mute = true
+	root.add_child(f)
+	var heard := [0]
+	f.settled.connect(func(): heard[0] += 1)
+	for spec in [["r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "e1g1"], ["r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1", "e8c8"],
+			["4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "e5d6"], ["3rk3/4P3/8/8/8/8/8/4K3 w - - 0 1", "e7d8n"], ["4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a7a8q"]]:
+		var g := Match.new()
+		g.start({"mode": "local", "fen": spec[0]})
+		f.show_board(g.engine.board)
+		f.play(g.play_uci(spec[1]))
+		check(f.busy(), spec[1] + ": on its way")
+		f.finish()
+		same_flat(f, g.engine, spec[1])
+	check(heard[0] == 5, "each move settles once: %d" % heard[0])
+	# squares and taps, from both sides of the board
+	for flip in [false, true]:
+		f.flipped = flip
+		var all_ok := true
+		for r in 8:
+			for c in 8:
+				all_ok = all_ok and f.square_at(f.square_rect(Vector2i(r, c)).get_center()) == Vector2i(r, c)
+		check(all_ok, "every square is found under its own middle (flipped %s)" % flip)
+	check(f.square_at(Vector2(2, 2)) == Flat.NONE, "the rim is no square")
+	f.flipped = false
+	var taps: Array = []
+	f.tapped.connect(func(sq): taps.append(sq))
+	var g0 := Match.new()
+	g0.start({"mode": "local"})
+	f.show_board(g0.engine.board)
+	var e2 := Vector2i(6, 4)
+	var e4 := Vector2i(4, 4)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = f.square_rect(e2).get_center()
+	f._gui_input(press)
+	check(taps == [e2], "a press picks: %s" % [taps])
+	f.set_marks({e2: Flat.Mark.PICKED, e4: Flat.Mark.DOT})
+	f.legal = [e4]
+	f._gui_input(press)
+	check(taps == [e2], "a press on the picked piece waits (it may be dragged)")
+	var drag := InputEventMouseMotion.new()
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	drag.position = f.square_rect(e4).get_center()
+	f._gui_input(drag)
+	check(f.dragging, "it is dragged")
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = drag.position
+	f._gui_input(up)
+	check(taps == [e2, e4] and not f.dragging, "and dropped on a square it may go to: %s" % [taps])
+	f._gui_input(press)
+	up.position = press.position
+	f._gui_input(up)
+	check(taps == [e2, e4, e2], "a tap on the picked piece puts it down")
+	# whole games: sliding, cut short by the next move, and with animation off
+	var until := Time.get_ticks_msec() + 30000
+	var moves := 0
+	for g in 40:
+		var game := Match.new()
+		game.start({"mode": "local"})
+		var e: E = game.engine
+		f.show_board(e.board)
+		f.plain = g % 3 == 2
+		f.pace = 2.5 if g % 3 == 1 else 1.0
+		var n := 0
+		while not e.game_over and n < 200 and Time.get_ticks_msec() < until:
+			var all: Array = e.get_all_legal_moves(e.current_player)
+			var caps := all.filter(func(x): return x.move.is_capture)
+			var m: Dictionary = (caps if not caps.is_empty() and randf() < 0.5 else all).pick_random()
+			f.play(game.play(m.from, m.move.to, [5, 4, 3, 2].pick_random()))
+			n += 1
+			moves += 1
+			if n % 5 == 0:
+				continue                   # the next move cuts this one short
+			if n % 5 == 1:
+				await process_frame        # it slides for a frame (animation off: it settles by itself)
+			f.finish()
+			same_flat(f, e, "game %d move %d" % [g, n])
+		if e.game_over and e.winner != 0:
+			check(f._fallen == e.find_king(-e.winner), "the beaten king lies down")
+	print("flat: %d moves" % moves)
+	f.queue_free()
+
 func _world(seed_value: int) -> void:
 	seed(seed_value)
 	var w := World.new()
@@ -550,6 +650,47 @@ func _game() -> void:
 	g.game.resign(g.game.to_move())
 	g.world.finish()
 	check(Slots.load_all().size() == 2 and g._resume_text() != "", "a finished game frees its slot; RESUME has the next one")
+	# the 2D view: the same screen, the other stage
+	g._pick_view(1)
+	check(g.stage == g.flat and g.flat.visible and not g.view_box.visible and not g.view_btn.visible, "Options > Board view > 2D: the flat board is up")
+	check(g.view.render_target_update_mode == SubViewport.UPDATE_DISABLED, "and the 3D picture is no longer made")
+	g.start_two()
+	for uci in ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6"]:
+		g._on_square(E.square_from_name(uci.substr(0, 2)))
+		g._on_square(E.square_from_name(uci.substr(2, 2)))
+		check(g.flat.busy(), uci + " slides")
+		g.flat.finish()
+	var flat_ok := true
+	for r in 8:
+		for c in 8:
+			flat_ok = flat_ok and int(g.flat.board[r][c]) == int(g.engine.board[r][c])
+	check(flat_ok and g.moves.size() == 6, "six moves on the flat board, as in the engine")
+	check(g.flat.mark_at(E.square_from_name("f6")) == World.Mark.LAST, "the last move is marked")
+	g._on_square(E.square_from_name("h5"))
+	check(g.flat.mark_at(E.square_from_name("h5")) == World.Mark.PICKED and g.flat.mark_at(E.square_from_name("f7")) == World.Mark.RING, "a picked piece shows where it may go")
+	g._pick_view(0)
+	check(g.stage == g.world and g.world.figures.has(E.square_from_name("h5")) and g.world.figures.size() == 32 and g.picked == E.square_from_name("h5"), "back to 3D in the middle of a move: same position, same pick")
+	g._pick_view(1)
+	g._on_square(E.square_from_name("f7"))
+	g.flat.finish()
+	check(g.end_dialog.visible and g.engine.winner == 1 and g.flat._fallen == E.square_from_name("e8"), "checkmate on the flat board: the king lies down, the result card is up")
+	g._pick_view(0)
+	# animation speed
+	check(g.anim_mode() == 0 and g.world.pace == 1.0 and not g.world.plain, "animation: full until chosen")
+	g._pick_anim(1)
+	check(g.world.pace == 2.5 and g.flat.pace == 2.5, "fast")
+	g._pick_anim(2)
+	g.start_two()
+	g._on_square(E.square_from_name("e2"))
+	g._on_square(E.square_from_name("e4"))
+	check(g.world.busy(), "animation off: the move is made")
+	await process_frame
+	await process_frame
+	var pawn = g.world.figures.get(E.square_from_name("e4"))
+	check(not g.world.busy() and pawn != null and pawn.position.distance_to(World.spot(E.square_from_name("e4"))) < 0.02, "and stands there at once, with nothing to wait for")
+	g._pick_anim(0)
+	var prefs = JSON.parse_string(FileAccess.get_file_as_string(g.PREFS_PATH))
+	check(int(prefs.view) == 0 and int(prefs.anim) == 0, "both choices are kept")
 	g.home.go_home()       # loads the scene again
 	await _wait(func(): return current_scene != null and is_instance_valid(current_scene) and current_scene.get("_show") == true, 15.0)
 	check(current_scene != null and current_scene.get("_show") == true, "the Landing's battle again")
