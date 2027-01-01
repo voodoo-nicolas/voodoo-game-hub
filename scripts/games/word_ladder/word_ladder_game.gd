@@ -195,6 +195,7 @@ func _build_ui() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "rungs", "play_color": Color("ffb03c"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "Change one letter at a time. Every step a real word.",
 		"logo": _draw_home_logo,

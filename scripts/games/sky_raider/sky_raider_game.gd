@@ -207,6 +207,7 @@ func _build_ui() -> void:
 		"retro": true,
 		"help": HELP,
 		"info": info,
+		"play_look": "jet", "play_color": Color("4ab8ff"),  # STANDARDS §9.8a
 		"accent": PLAYER,
 		"solo_heading": "Take off",
 		"subtitle": "Slide to dodge, the guns fire themselves. Power up and sink the battleship.",

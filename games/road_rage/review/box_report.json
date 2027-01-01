@@ -1,6 +1,6 @@
 {
- "hash": "fdffd0b874c8cf14",
- "date": "2026-12-28",
+ "hash": "ab25c15b317c1099",
+ "date": "2027-01-01",
  "screens": [
   {
    "id": "landing",
@@ -76,23 +76,31 @@
   },
   {
    "id": "knockout",
-   "boxes": 0,
-   "names": [],
+   "boxes": 3,
+   "names": [
+    "Sign In (Button)",
+    "Restore purchases (Button)",
+    "Not now (Button)"
+   ],
    "run": "phone 405x720"
   },
   {
    "id": "cup_over",
-   "boxes": 1,
+   "boxes": 3,
    "names": [
-    "@PanelContainer@7977 (PanelContainer)"
+    "Sign In (Button)",
+    "Restore purchases (Button)",
+    "Not now (Button)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "bonus_over",
-   "boxes": 1,
+   "boxes": 3,
    "names": [
-    "@PanelContainer@11567 (PanelContainer)"
+    "Sign In (Button)",
+    "Restore purchases (Button)",
+    "Not now (Button)"
    ],
    "run": "phone 405x720"
   },
@@ -170,23 +178,31 @@
   },
   {
    "id": "knockout",
-   "boxes": 0,
-   "names": [],
+   "boxes": 3,
+   "names": [
+    "Sign In (Button)",
+    "Restore purchases (Button)",
+    "Not now (Button)"
+   ],
    "run": "landscape 1280x720"
   },
   {
    "id": "cup_over",
-   "boxes": 1,
+   "boxes": 3,
    "names": [
-    "@PanelContainer@7974 (PanelContainer)"
+    "Sign In (Button)",
+    "Restore purchases (Button)",
+    "Not now (Button)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "bonus_over",
-   "boxes": 1,
+   "boxes": 3,
    "names": [
-    "@PanelContainer@11586 (PanelContainer)"
+    "Sign In (Button)",
+    "Restore purchases (Button)",
+    "Not now (Button)"
    ],
    "run": "landscape 1280x720"
   },
@@ -264,23 +280,31 @@
   },
   {
    "id": "knockout",
-   "boxes": 0,
-   "names": [],
+   "boxes": 3,
+   "names": [
+    "Sign In (Button)",
+    "Restore purchases (Button)",
+    "Not now (Button)"
+   ],
    "run": "PC 1540x720"
   },
   {
    "id": "cup_over",
-   "boxes": 1,
+   "boxes": 3,
    "names": [
-    "@PanelContainer@7975 (PanelContainer)"
+    "Sign In (Button)",
+    "Restore purchases (Button)",
+    "Not now (Button)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "bonus_over",
-   "boxes": 1,
+   "boxes": 3,
    "names": [
-    "@PanelContainer@11604 (PanelContainer)"
+    "Sign In (Button)",
+    "Restore purchases (Button)",
+    "Not now (Button)"
    ],
    "run": "PC 1540x720"
   }

@@ -1,6 +1,6 @@
 extends Node3D
 
-## Mini Racers: checkpoint gates, Coin Rush coins, the Knockout gate and the wind lines of the slipstream
+## Mini Racers: checkpoint gates, Coin Rush coins, the Knockout's red flags and the wind lines of the slipstream
 ## (coins, gate and wind from Road Rage's road_rage_extras.gd, 2026-12-31). `w` = mini_racers_world.gd.
 
 const Tracks = preload("res://scripts/games/mini_racers/mini_racers_tracks.gd")
@@ -19,7 +19,7 @@ var gate_for := -1
 var streaks: Array = []
 
 func build() -> void:
-	if w.engine.rule != "coins":
+	if w.engine.rule not in ["coins", "ko"]:      # (a Knockout has its red flags instead)
 		_checks()
 	if not w.engine.coins.is_empty():
 		_coins()
@@ -43,8 +43,9 @@ func _checks() -> void:
 				w.cyl(st, w.at(sx * hw, foot - tr.pos[i].y + 0.5 + k * 1.2, 0), 0.34, 0.34, 1.2, Color("f7f4ec") if k % 2 == 0 else pal[c % 5], 12)
 		var high: float = foot - tr.pos[i].y + 8.4
 		var last := Vector3(-hw, high, 0)
-		for k in range(1, 13):
-			var u := k / 12.0
+		var hung: bool = not w.engine.hunted()      # nothing across the road that the cat would run into
+		for k in (range(1, 13) if hung else []):
+			var u: float = k / 12.0
 			var p := Vector3(lerpf(-hw, hw, u), high - 1.5 * sin(u * PI), 0)
 			w.rod(st, last, p, 0.06, Color("e9dfc8"), 4)
 			if k != 7 and k != 6:
@@ -52,10 +53,15 @@ func _checks() -> void:
 				var x := (p.x - last.x) * 0.40
 				w.quad(st, m + Vector3(-x, -0.05, 0), m + Vector3(x, -0.05, 0), m + Vector3(0, -1.9, 0), m + Vector3(0, -1.9, 0), pal[k % 5], Vector3.BACK)
 			last = p
-		w.rbox(st, w.at(0, high - 2.3, 0), Vector3(2.9, 2.5, 0.16), Color("fbf6e8"), 0.07)
+		if hung:
+			w.rbox(st, w.at(0, high - 2.3, 0), Vector3(2.9, 2.5, 0.16), Color("fbf6e8"), 0.07)
+		else:
+			for sx in [-1.0, 1.0]:
+				w.rbox(st, w.at(sx * (hw + 1.7), high - 1.4, 0), Vector3(2.9, 2.5, 0.16), Color("fbf6e8"), 0.07)
 		w.mesh_of(st, w.lit_mat, self).transform = xf
 		for back in [0.0, PI]:
-			w.word(str(c + 1), xf * Transform3D(Basis(Vector3.UP, back), Basis(Vector3.UP, back) * Vector3(0, high - 2.3, 0.12)), 2.0, Color("c03a22"), self)
+			for sx in ([0.0] if hung else [-1.0, 1.0]):
+				w.word(str(c + 1), xf * Transform3D(Basis(Vector3.UP, back), Vector3(sx * (hw + 1.7), high - (2.3 if hung else 1.4), 0.12 if back == 0.0 else -0.12)), 2.0, Color("c03a22"), self)
 		var ln: SurfaceTool = w.new_st()
 		var half: float = tr.half
 		for k in 12:
@@ -204,26 +210,34 @@ func _gate(dt: float) -> void:
 	if e.rule != "ko":
 		return
 	if gate == null:
-		gate = Node3D.new()
-		var hw: float = float(w.track.half) + 0.7
+		gate = Node3D.new()      # a tall red flag on each side and a red line: the cat eats whoever is last here
+		var hw: float = float(w.track.half) + 2.6
 		var st: SurfaceTool = w.new_st()
 		var gl: SurfaceTool = w.new_st()
 		for sx in [-1.0, 1.0]:
-			w.cyl(st, w.at(sx * hw, -0.5, 0), 0.5, 0.42, 6.6, Color("2a2a33"), 8)
-			for k in 4:
-				w.cyl(gl, w.at(sx * hw, 0.8 + k * 1.4, 0), 0.56, 0.56, 0.35, Color("ff2f2f"), 8)
-		w.box(st, w.at(0, 6.6, 0), Vector3(hw * 2.0 + 1.4, 1.5, 0.5), Color("1a1a22"))
-		w.box(gl, w.at(0, 5.75, 0), Vector3(hw * 2.0 + 0.6, 0.16, 0.55), Color("ff2f2f"))
-		# a cross in the middle: who is last here is out
-		for a in [PI / 4.0, -PI / 4.0]:
-			w.box(gl, Transform3D(Basis(Vector3.BACK, a), Vector3(0, 6.6, 0.28)), Vector3(1.35, 0.26, 0.06), Color("ff2f2f"))
+			w.ball(st, Transform3D(Basis.from_scale(Vector3(1, 0.6, 1)), Vector3(sx * hw, 0.2, 0)), 1.4, Color("3a2a30"), 12, 7)
+			for k in 9:
+				w.cyl(st, w.at(sx * hw, k * 1.35, 0), 0.36, 0.36, 1.35, Color("f7f4ec") if k % 2 == 0 else Color("d8281f"), 10)
+			for k in 6:          # the cloth, in waves
+				var x0: float = sx * (hw + k * 0.95)
+				var x1: float = sx * (hw + (k + 1) * 0.95)
+				var z0 := 0.35 * sin(k * 1.2)
+				var z1 := 0.35 * sin((k + 1) * 1.2)
+				w.quad(gl, Vector3(x0, 12.0 - k * 0.12, z0), Vector3(x1, 12.0 - (k + 1) * 0.12, z1), Vector3(x1, 7.6 + (k + 1) * 0.12, z1), Vector3(x0, 7.6 + k * 0.12, z0), Color("e02418").darkened(0.12 * (k % 2)), Vector3.BACK)
+			var eye := Vector3(sx * (hw + 2.6), 9.8, 0.55)      # the cat's head on it, in white
+			w.ball(gl, Transform3D(Basis.from_scale(Vector3(1.15, 1.0, 0.2)), eye), 1.15, Color.WHITE, 14, 8)
+			for q in [-1.0, 1.0]:
+				w.quad(gl, eye + Vector3(q * 0.35, 0.75, 0), eye + Vector3(q * 1.15, 0.45, 0), eye + Vector3(q * 1.12, 1.75, 0), eye + Vector3(q * 1.12, 1.75, 0), Color.WHITE, Vector3.BACK)
+				w.ball(gl, Transform3D(Basis.from_scale(Vector3(0.6, 1.0, 0.3)), eye + Vector3(q * 0.45, 0.1, 0.22)), 0.3, Color("5a0a08"), 8, 6)
+		var half: float = w.track.half
+		w.quad(gl, Vector3(-half, 0.05, -0.8), Vector3(half, 0.05, -0.8), Vector3(half, 0.05, 0.8), Vector3(-half, 0.05, 0.8), Color("e02418"), Vector3.UP)
 		w.mesh_of(st, w.lit_mat, gate)
-		w.mesh_of(gl, w.glow_mat, gate).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		w.mesh_of(gl, w.lit_mat, gate).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(gate)
 	if gate_for != int(e.ko_next):
 		gate_for = int(e.ko_next)
 		var i := int(round(e.ko_at(gate_for)))
-		var last: bool = i >= int(e.laps) * int(w.track.n) - 2
+		var last: bool = i >= int(e.race_len()) - 2
 		var si := posmod(i, int(w.track.n))
 		var d: Vector2 = w.track.dir[si]
 		gate.transform = Transform3D(Basis.looking_at(Vector3(d.x, 0, d.y), Vector3.UP), w.track.pos[si])

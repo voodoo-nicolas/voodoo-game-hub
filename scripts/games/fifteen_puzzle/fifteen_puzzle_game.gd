@@ -319,6 +319,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "tiles", "play_color": Color("ffb347"),  # STANDARDS §9.8a
 		"accent": HomeKit.BLUE,
 		"subtitle": "Slide the tiles back into order, 1 to 15.",
 		"logo": _draw_home_logo,

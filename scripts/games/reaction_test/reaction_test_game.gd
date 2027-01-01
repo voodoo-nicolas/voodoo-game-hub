@@ -374,6 +374,7 @@ func _build_home() -> void:
 		"retro": true,
 		"help": preload("res://scripts/games/reaction_test/reaction_test_help.gd"),
 		"info": info,
+		"play_look": "signal", "play_color": Color("ff4a4a"),  # STANDARDS §9.8a
 		"records": true,       # one 🏆 screen: leaderboard, badges, stats
 		"pause": "carousel",
 		"pause_plain": true,   # §19f: bare words

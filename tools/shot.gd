@@ -138,6 +138,14 @@ func _run(scene: String, steps: Array) -> void:
 				current_scene.callv(bits[0], vals)
 			else:
 				print("STEP FAILED: no method ", arg)
+		elif step.begins_with("song:"):
+			# The song title pop-up at "top" or "bottom", as a player who switched it on sees it.
+			var sk := _find_kit(root)
+			if sk == null or not sk.has_method("_show_song_name"):
+				print("STEP FAILED: no song title")
+			else:
+				sk._on_song_names(1 if arg == "top" else 2)
+				sk._show_song_name("Midnight over the Old Harbour")
 		elif step == "options" or step.begins_with("options:"):
 			# ⚙ Options of the kit, closed ("options") or with one section open ("options:audio"): display, text,
 			# audio, controls, social, game. A game without that section: "SKIP".

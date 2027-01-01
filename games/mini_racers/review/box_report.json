@@ -1,6 +1,6 @@
 {
- "hash": "ff6f0d6dc9aa8125",
- "date": "2026-12-31",
+ "hash": "af380574cc991f13",
+ "date": "2027-01-01",
  "screens": [
   {
    "id": "landing",
@@ -72,7 +72,7 @@
    "id": "cup_over",
    "boxes": 1,
    "names": [
-    "@PanelContainer@1853 (PanelContainer)"
+    "@PanelContainer@2170 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -146,7 +146,7 @@
    "id": "cup_over",
    "boxes": 1,
    "names": [
-    "@PanelContainer@1981 (PanelContainer)"
+    "@PanelContainer@2160 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -220,7 +220,7 @@
    "id": "cup_over",
    "boxes": 1,
    "names": [
-    "@PanelContainer@1853 (PanelContainer)"
+    "@PanelContainer@2170 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

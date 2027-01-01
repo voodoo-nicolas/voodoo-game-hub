@@ -184,6 +184,7 @@ func _build_ui() -> void:
 		"menu_color": GOLD,
 		"help": HELP,
 		"info": info,
+		"play_look": "lodge", "play_color": Color("d89a4a"),  # STANDARDS §9.8a
 		"accent": GOLD,
 		"subtitle": "Seven regions. Read the wind, follow the tracks, know the heart.",
 		"logo": _draw_home_logo,
@@ -194,6 +195,7 @@ func _build_ui() -> void:
 		"play_sub": _play_text,
 		"restart": _restart,
 		"options": _options,
+		"options_controls": _options_controls,
 		"daily_helps": true,
 		"helps": [{"text": "🦅 Eagle Eye", "how": "For 30 seconds a gold mark shows the nearest animal your rifles can take.", "action": _help_eagle}],
 		"board": "Best score",
@@ -967,9 +969,11 @@ func _restart() -> void:
 
 # ================================================================ options, skins, sound
 
-func _options(body: VBoxContainer) -> void:
+func _options_controls(body: VBoxContainer) -> void:
 	body.add_child(home.section("Look speed"))
 	body.add_child(home.choice_row(["Slow", "Normal", "Fast"], int(prefs.look), _pick_look))
+
+func _options(body: VBoxContainer) -> void:
 	body.add_child(home.section("See-through film"))
 	body.add_child(home.choice_row(["On", "Off"], 0 if bool(prefs.film) else 1, _pick_film))
 	body.add_child(home.section("Picture"))

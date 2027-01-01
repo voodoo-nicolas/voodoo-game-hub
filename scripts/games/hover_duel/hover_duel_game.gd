@@ -246,6 +246,7 @@ func _build_ui() -> void:
 		# "retro": true,   # (pixel look dropped: it made the Landing art blocky, 2026-11-16)
 		"help": HELP,
 		"info": info,
+		"play_look": "hud", "play_color": Color("3cd2ff"),  # STANDARDS §9.8a
 		"accent": Color("4ab0ff"),
 		"solo_heading": "vs Computer",
 		"subtitle": "Fast one-on-one hovercraft duels over hills, rivers and rock.",
@@ -308,10 +309,14 @@ func _bare(b: Button, col: Color, line := false) -> void:
 ## The result card keeps one box: Next battle when there is one, else Play Again.
 func _dress_again() -> void:
 	if next_btn.visible:
+		if again_btn.has_node("PlayPlate"):   # the dressed plate belongs to the main step only
+			again_btn.get_node("PlayPlate").free()
 		_bare(again_btn, Color.WHITE)
 		return
 	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
 		again_btn.remove_theme_stylebox_override(st)
+	if home:
+		home.dress_play.call_deferred(again_btn)
 
 func _find_button(n: Node, text: String) -> Button:
 	for ch in n.get_children():
@@ -484,6 +489,7 @@ func _build_briefing() -> void:
 	sc.add_child(brief_text)
 	var go := HomeKit.neon_button("▶ " + tr("Fight!"), HomeKit.LIME, 28, 70)
 	go.pressed.connect(_end_briefing)
+	(func() -> void: home.dress_play(go)).call_deferred()   # the kit is made after this card
 	col.add_child(go)
 
 func _end_briefing() -> void:

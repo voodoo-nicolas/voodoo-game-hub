@@ -248,6 +248,7 @@ const STRINGS := {
 		"NEXT RACE": "SIGUIENTE CARRERA",
 		"Never": "Nunca",
 		"New Game": "Nueva partida",
+		"New deal": "Nuevo reparto",
 		"New round": "Nueva ronda",
 		"Next Hand": "Siguiente mano",
 		"Next Level": "Siguiente nivel",

@@ -240,6 +240,7 @@ func _build_ui() -> void:
 		# Own skins (_set_skin): the kit's retro filter flattened the course art.
 		"help": HELP,
 		"info": info,
+		"play_look": "tee", "play_color": Color("ffb02e"),  # STANDARDS §9.8a
 		"accent": GREEN,
 		"solo_heading": "Solo",
 		"multi_heading": "Pass the phone",

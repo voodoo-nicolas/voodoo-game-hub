@@ -1,12 +1,11 @@
 {
- "hash": "8a674f0105f3f585",
- "date": "2026-12-24",
+ "hash": "1932b4dcfefc620d",
+ "date": "2026-12-31",
  "screens": [
   {
    "id": "landing",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "PLAY (Button)",
     "FRONT 9 (Button)",
     "1 PLAYER (Button)"
    ],
@@ -38,29 +37,26 @@
   },
   {
    "id": "over",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@45 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@340 (PanelContainer)"
+    "@PanelContainer@272 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "card_four",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@45 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@340 (PanelContainer)"
+    "@PanelContainer@272 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "PLAY (Button)",
     "FRONT 9 (Button)",
     "1 PLAYER (Button)"
    ],
@@ -92,29 +88,26 @@
   },
   {
    "id": "over",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@45 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@340 (PanelContainer)"
+    "@PanelContainer@272 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "card_four",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@45 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@340 (PanelContainer)"
+    "@PanelContainer@272 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "PLAY (Button)",
     "FRONT 9 (Button)",
     "1 PLAYER (Button)"
    ],
@@ -146,21 +139,19 @@
   },
   {
    "id": "over",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@45 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@340 (PanelContainer)"
+    "@PanelContainer@272 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "card_four",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@45 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@340 (PanelContainer)"
+    "@PanelContainer@272 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

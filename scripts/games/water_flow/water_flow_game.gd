@@ -220,6 +220,7 @@ func _build_ui() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "pipe", "play_color": Color("3cb4ff"),  # STANDARDS §9.8a
 		"accent": Color("3dc8ff"),
 		"subtitle": "Draw the way. Pour. Fill the glass.",
 		"logo": _draw_home_logo,

@@ -270,6 +270,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "discs", "play_color": Color("b8763a"),  # STANDARDS §9.8a
 		"accent": HomeKit.LIME,
 		"solo_heading": "vs Computer",
 		"subtitle": "Trap and flip. Own the board when it's full.",

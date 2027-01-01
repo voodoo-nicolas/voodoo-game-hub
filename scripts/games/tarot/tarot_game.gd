@@ -236,6 +236,7 @@ func _build_ui() -> void:
 		"pause": "carousel", "pause_plain": true,  # STANDARDS §19f: pause menu as bare words, no boxes
 		"help": preload("res://scripts/games/tarot/tarot_help.gd"),
 		"info": info,
+		"play_look": "arcana", "play_color": Color("f2c85a"),  # STANDARDS §9.8a
 		"accent": HomeKit.PURPLE,
 		"art": "res://games/tarot/landing_portrait.jpg",   # was landing_bg.jpg with "art_title" [0.116, 0.157]: the title is landing_title.webp now
 		# Round floating Landing (docs/claude/landing-styles.md); "art" above is the stack's fallback.

@@ -18,7 +18,7 @@ const CAT_R := 4.6
 const DOG_SPEED := 9.0
 const DOG_WAIT := 2.4          # it sniffs about at each end
 const DOG_PAWS := [Vector2(4.1, 10.5), Vector2(-4.1, 10.5), Vector2(4.1, -10.5), Vector2(-4.1, -10.5)]   # sideways, forward
-const SPIDER_DROP := 0.55
+const SPIDER_DROP := 0.42
 const SPIDER_STAY := 4.6
 const SPIDER_UP := 1.4
 const SPIDER_AHEAD := 17       # samples in front of the car it frightens
@@ -56,7 +56,7 @@ static func setup(t: Dictionary, defs: Array) -> Array:
 			"spider":
 				b["reach"] = 60.0
 				b["go"] = -1.0       # race clock when it dropped
-				b["lap"] = 1         # the lap it lies in wait on (0 = the first)
+				b["lap"] = 0 if bool(t.open) else 1         # the lap it lies in wait on (0 = the first)
 				b["done"] = false
 			"ants":
 				b["way"] = 30.0
@@ -195,8 +195,28 @@ static func spider(b: Dictionary, T: float) -> Dictionary:
 		y = 46.0 * pow((s - SPIDER_DROP - SPIDER_STAY) / SPIDER_UP, 2.0)
 	else:
 		y = 1.2 * exp(-(s - SPIDER_DROP) * 4.0) * absf(sin((s - SPIDER_DROP) * 11.0))
-	var x := sin(maxf(0.0, s - SPIDER_DROP - 0.9) * 1.5) * float(b.half) * 0.62 if y < 2.0 else 0.0
-	return {"y": y, "at": on_road(b, x, 0.0), "leg": clampf(1.0 - y / 10.0, 0.0, 1.0), "age": s}
+	# it stands and shows its fangs; then it darts from side to side, dead still between two dashes
+	var x := 0.0
+	var dash := 0.0
+	var turn := 0.0
+	var u := (s - SPIDER_DROP - 1.25) / 0.62
+	if u > 0.0 and s < SPIDER_DROP + SPIDER_STAY + 0.2:
+		var i := floorf(u)
+		var from := _dart(b, i - 1.0)
+		var to := _dart(b, i)
+		var f := smoothstep(0.0, 0.42, u - i)
+		x = lerpf(from, to, f) * float(b.half) * 0.62
+		dash = sin(clampf((u - i) / 0.42, 0.0, 1.0) * PI)
+		turn = (from - to) * 0.22 * dash
+	elif u > 0.0:
+		x = _dart(b, floorf((SPIDER_STAY + 0.2 - 1.25) / 0.62)) * float(b.half) * 0.62
+	return {"y": y, "at": on_road(b, x, 0.0), "leg": clampf(1.0 - y / 10.0, 0.0, 1.0), "age": s, "dash": dash, "turn": turn}
+
+## Where the spider stands after its i-th dash, -1..1 across the road.
+static func _dart(b: Dictionary, i: float) -> float:
+	if i < 0.0:
+		return 0.0
+	return (1.0 if int(i) % 2 == 0 else -1.0) * (0.35 + 0.65 * _hash(i * 3.7 + float(b.seed)))
 
 # ---------- touching ----------
 
@@ -217,7 +237,7 @@ static func touch(b: Dictionary, T: float) -> Array:
 		"spider":
 			var q := spider(b, T)
 			if not q.is_empty() and float(q.y) < 3.0:
-				out.append([q.at.x, q.at.y, 3.6, "flip"])
+				out.append([q.at.x, q.at.y, 3.9, "flip"])
 		"ants":
 			for k in ANTS:
 				if T - float(b.down.get(k, -99.0)) > 2.6:

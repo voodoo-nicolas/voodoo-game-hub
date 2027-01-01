@@ -37,9 +37,13 @@ extends Node
 ## same frame. No ahead() / first(), and no StandardMaterial3D, Label3D or Sprite3D in it: those bring engine shaders
 ## that only ahead() sends in front.
 
+## A world that takes long to build itself (Stonewater: seconds of sums) puts the card up before it begins, and says how
+## far it is: work(0.0) ... work(1.0), from a loop that gives a frame back every few milliseconds; then take(), or done()
+## where nothing has to be prepared. One card, one bar, from PLAY to the first picture.
+
 signal finished
 
-enum {OFF, ASK, MAKE, SHOW, PROBE, BUILD}
+enum {OFF, ASK, MAKE, SHOW, PROBE, BUILD, WORK}
 const MEET_MS := 250         # how long the workers wait for each other (_idle)
 const GIVE_UP_MS := 120000   # something else keeps a worker busy: go on, at worst the picture stops for a while
 const NOTE_S := 3.0
@@ -87,6 +91,7 @@ var _bar: ProgressBar
 var _title: Label
 var _note: Label
 var _card_t := 0.0
+var _from := 0.0             # how far the bar was when the building was over (work)
 
 # ---------- shaders on hold ----------
 
@@ -201,6 +206,32 @@ func rest(views: Array, on: bool) -> void:
 	for v in views:
 		v.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_WHEN_VISIBLE
 
+# ---------- a world that is still being built ----------
+
+## See the top. `part` 0..1. Works everywhere, also where no shader can be prepared (take() says so itself).
+func work(part: float) -> void:
+	if step != WORK:
+		if step != OFF:              # what it was preparing behind the menu makes way: as in take(), and what first() said stays
+			var held := hold
+			_before = _in_the_make()
+			_let_go()
+			hold = held
+		_from = 0.0
+		if _card == null or not busy:
+			_show_card()
+		busy = true
+		_go(WORK)
+	_from = maxf(_from, clampf(part, 0.0, 1.0) * (0.45 if cold else 0.9))
+
+## Built, and nothing to prepare: the card goes.
+func done() -> void:
+	if step == WORK:
+		_let_go()
+		for m in _before:
+			_clothe(m)
+		_before = []
+		finished.emit()
+
 # ---------- a world to be shown ----------
 
 ## Whatever it was preparing is not wanted any more (another skin). Behind the menu it begins again when that suits.
@@ -241,15 +272,12 @@ func _guard() -> void:
 ## with 3D things of their own (a small SubViewport).
 func take(root: Node3D, views: Array, more: Array = []) -> void:
 	if not _can():
+		done()
 		return
+	var from := _from if step == WORK else 0.0
 	# What it was preparing behind the menu, perhaps half of it, makes way: its materials must not ask for a shader that
 	# is still being made either (they share them with the new world; 5 s of standing still).
-	var before: Array = _bare
-	_bare = []
-	for m in _mats:
-		before.append(m)
-	if step == BUILD:
-		_by.clear()
+	var before: Array = _before + _in_the_make()
 	_let_go()
 	busy = true
 	if not _quick:
@@ -259,12 +287,24 @@ func take(root: Node3D, views: Array, more: Array = []) -> void:
 	_views = views
 	for v in views:
 		v.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_show_card()
+	if from <= 0.0:
+		_show_card()
+	_from = from
 	step = ASK
 	_step_at = Time.get_ticks_msec()
 	_frames = 0
 	_more = more
 	_out.call_deferred(root)      # deferred: the caller may still be adding to it, but before this frame is drawn
+
+## The materials it is busy with. They stay without their shader for now.
+func _in_the_make() -> Array:
+	var out: Array = _bare
+	_bare = []
+	for m in _mats:
+		out.append(m)
+	if step == BUILD:
+		_by.clear()
+	return out
 
 ## Out of the 3D scene: no pipeline is asked for before its shader is there (that would stop the picture).
 func _out(root: Node3D) -> void:
@@ -602,6 +642,9 @@ func _process(delta: float) -> void:
 		_tick_ahead(now)
 		_tick_card(delta)
 		return
+	if step == WORK:
+		_tick_card(delta)
+		return
 	if not is_instance_valid(_root) or not _root.is_inside_tree():
 		_let_go()                    # the game threw it away
 		return
@@ -675,12 +718,14 @@ func _tick_card(delta: float) -> void:
 func progress() -> float:
 	var t := float(Time.get_ticks_msec() - _step_at)
 	var part := _at / maxf(_rows.size(), 1.0)
+	var p := 0.0
 	match step:
+		WORK: return _from
 		PROBE: return 0.12 * (1.0 - exp(-t / 5000.0))
-		ASK: return 0.12 + 0.28 * (1.0 - exp(-t / 9000.0))
-		MAKE: return 0.4 + 0.5 * part
-		SHOW: return 0.9 + 0.1 * part
-	return 0.0
+		ASK: p = 0.12 + 0.28 * (1.0 - exp(-t / 9000.0))
+		MAKE: p = 0.4 + 0.5 * part
+		SHOW: p = 0.9 + 0.1 * part
+	return _from + (1.0 - _from) * p
 
 # ---------- are the worker threads done? ----------
 

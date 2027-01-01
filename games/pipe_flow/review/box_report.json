@@ -1,13 +1,11 @@
 {
- "hash": "76c3dd422824aa8d",
- "date": "2026-12-25",
+ "hash": "d66253a0da89e93a",
+ "date": "2027-01-01",
  "screens": [
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "🎮  SINGLE PLAYER (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -32,7 +30,7 @@
    "id": "workshop",
    "boxes": 1,
    "names": [
-    "@PanelContainer@613 (PanelContainer)"
+    "@PanelContainer@543 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -54,20 +52,17 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "@PanelContainer@669 (PanelContainer)",
-    "@PanelContainer@672 (PanelContainer)",
-    "Next level (Button)"
+    "@PanelContainer@599 (PanelContainer)",
+    "@PanelContainer@602 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "🎮  SINGLE PLAYER (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -92,7 +87,7 @@
    "id": "workshop",
    "boxes": 1,
    "names": [
-    "@PanelContainer@614 (PanelContainer)"
+    "@PanelContainer@544 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -114,20 +109,17 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "@PanelContainer@670 (PanelContainer)",
-    "@PanelContainer@673 (PanelContainer)",
-    "Next level (Button)"
+    "@PanelContainer@600 (PanelContainer)",
+    "@PanelContainer@603 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "🎮  SINGLE PLAYER (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -152,7 +144,7 @@
    "id": "workshop",
    "boxes": 1,
    "names": [
-    "@PanelContainer@614 (PanelContainer)"
+    "@PanelContainer@544 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
@@ -174,9 +166,10 @@
   },
   {
    "id": "result",
-   "boxes": 1,
+   "boxes": 2,
    "names": [
-    "@PanelContainer@670 (PanelContainer)"
+    "@PanelContainer@622 (PanelContainer)",
+    "@PanelContainer@603 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

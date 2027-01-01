@@ -145,6 +145,7 @@ func _build_ui() -> void:
 		"retro": true,
 		"help": HELP,
 		"info": info,
+		"play_look": "asteroid", "play_color": Color("ff8a3c"),  # STANDARDS §9.8a
 		"accent": SHIP_COLOR,
 		"subtitle": "Fly, aim and split the rocks before they split you.",
 		"logo": _draw_home_logo,

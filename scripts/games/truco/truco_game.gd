@@ -167,6 +167,7 @@ func _build_home() -> void:
 		"menu_color": Color("74acdf"),
 		"help": HELP,
 		"info": info,
+		"play_look": "card", "play_color": Color("3c78d8"), "play_colors": ["oros"],  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Envido, truco, and a good poker face. You vs the computer, to 15.",
 		"logo": _draw_home_logo,

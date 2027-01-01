@@ -7,17 +7,23 @@ extends RefCounted
 ## A course: "place" (index into PLACES), "road" = what it is laid out with (see mini_racers_road.gdshader), "light" = time
 ## of day, "beasts" = the animals and rolling things on it as [kind, lap fraction, extra] (mini_racers_beasts.gd),
 ## "wet" = slow sticky patches as [lap fraction, sideways in road widths, radius].
+## "open": a one-way course, from one end of the room to a mouse hole at the other, with the cat behind the field (Cat
+## Chase, owner 2026-12-31). Its samples still count from the start line: 0 .. "finish" is the race, then RUN samples to
+## roll out on ("seam" is the last), and the LEAD samples behind the start line close the list, so that -5 means five
+## samples before the start here as on a lap. Nothing joins the seam to what follows it.
 ## Names are shown through tr() by the game (tools/i18n/es.json).
 
 const Courses = preload("res://scripts/games/mini_racers/mini_racers_courses.gd")
 
 const STEP := 2.0
 ## Which shape the laps have (best times and a race kept in the middle belong to one shape): +1 whenever they change.
-const VERSION := 1
+const VERSION := 2       # 2 (2026-12-31): no more things to throw, a boost pad where each row of presents stood
 const SHOULDER := 6.0    # the slow strip between the road and the bumpers, where the road lies on the floor
 const RAISED := 1.2      # a road higher than this has no shoulder: you fall off
 const LIP := 5           # samples a jump's ramp is long
 const LIP_H := 2.2       # and how high
+const LEAD := 42         # one-way courses: tools/mini_racers_courses.py has the same two
+const RUN := 32
 
 ## The rooms of the house and what is behind it.
 const PLACES := [
@@ -66,14 +72,20 @@ const TRACKS := [
 		"beasts": [["ants", 0.18], ["dog", 0.44], ["beetle", 0.62], ["roller", 0.9, "ball"]], "wet": [[0.3, -0.2, 2.8, "mud"]]},
 	{"id": "anthill", "name": "Ant Hill Trail", "place": 5, "road": "dirt", "light": "evening", "width": 13.5, "grip": 0.96,
 		"beasts": [["ants", 0.14], ["beetle", 0.4], ["ants", 0.56], ["snail", 0.74], ["ants", 0.9]], "wet": [[0.66, 0.2, 2.8, "mud"]]},
+	{"id": "getaway", "name": "Garden Getaway", "place": 5, "road": "dirt", "light": "day", "width": 13.5, "grip": 0.96, "open": true,
+		"beasts": [["ants", 0.14], ["roller", 0.27, "ball"], ["beetle", 0.4], ["dog", 0.52], ["ants", 0.66], ["ladybug", 0.8]], "wet": [[0.33, 0.22, 2.8, "mud"], [0.6, -0.22, 2.8, "mud"]]},
+	{"id": "backdoor", "name": "Back Door Dash", "place": 0, "road": "paper", "light": "morning", "width": 13.0, "grip": 1.0, "open": true,
+		"beasts": [["roller", 0.15, "orange"], ["ants", 0.29], ["roach", 0.42], ["roller", 0.55, "tomato"], ["vacuum", 0.68], ["roach", 0.82]], "wet": [[0.35, -0.22, 2.6, "jam"], [0.62, 0.22, 2.4, "honey"]]},
+	{"id": "hallway", "name": "Carpet Escape", "place": 1, "road": "wood", "light": "evening", "width": 13.0, "grip": 1.0, "open": true,
+		"beasts": [["ladybug", 0.14], ["roller", 0.27, "marble"], ["spider", 0.42], ["vacuum", 0.56], ["roach", 0.68], ["roller", 0.82, "ball"]], "wet": []},
 ]
 
-## The campaign: every room is a cup of its three courses, then the whole house. "ko": which races are a Knockout;
+## The campaign: every room is a cup of its three courses (three rooms end with a Cat Chase), then the whole house. "ko": which races are a Knockout;
 ## "bonus": the course of the Coin Rush that closes it. Reach the top three of one to open the next.
 const CUPS := [
-	{"id": "kitchen", "name": "Kitchen Cup", "tracks": [0, 1, 2], "bonus": 0, "top": 25.0, "skill": 0.86, "class": 0, "ko": []},
-	{"id": "garden", "name": "Garden Cup", "tracks": [15, 16, 17], "bonus": 15, "top": 26.5, "skill": 0.90, "class": 0, "ko": []},
-	{"id": "living", "name": "Living Room Cup", "tracks": [3, 4, 5], "bonus": 3, "top": 28.0, "skill": 0.93, "class": 1, "ko": [2]},
+	{"id": "kitchen", "name": "Kitchen Cup", "tracks": [0, 1, 2, 19], "bonus": 0, "top": 25.0, "skill": 0.86, "class": 0, "ko": []},
+	{"id": "garden", "name": "Garden Cup", "tracks": [15, 16, 17, 18], "bonus": 15, "top": 26.5, "skill": 0.90, "class": 0, "ko": []},
+	{"id": "living", "name": "Living Room Cup", "tracks": [3, 4, 5, 20], "bonus": 3, "top": 28.0, "skill": 0.93, "class": 1, "ko": [2]},
 	{"id": "play", "name": "Playroom Cup", "tracks": [6, 7, 8], "bonus": 7, "top": 29.0, "skill": 0.95, "class": 1, "ko": []},
 	{"id": "bath", "name": "Bathroom Cup", "tracks": [9, 10, 11], "bonus": 11, "top": 30.5, "skill": 0.96, "class": 1, "ko": [1]},
 	{"id": "attic", "name": "Attic Cup", "tracks": [12, 13, 14], "bonus": 13, "top": 32.0, "skill": 0.98, "class": 2, "ko": [2]},
@@ -83,8 +95,23 @@ const CUPS := [
 static func count() -> int:
 	return TRACKS.size()
 
+## The round courses of a room.
 static func courses_of(place: int) -> Array:
-	return range(TRACKS.size()).filter(func(i): return int(TRACKS[i].place) == place)
+	return range(TRACKS.size()).filter(func(i): return int(TRACKS[i].place) == place and not is_open(i))
+
+static func is_open(index: int) -> bool:
+	return bool(TRACKS[index].get("open", false))
+
+## The one-way courses.
+static func chases() -> Array:
+	return range(TRACKS.size()).filter(is_open)
+
+## The course after this one of the same kind.
+static func after(index: int) -> int:
+	var i := (index + 1) % TRACKS.size()
+	while is_open(i) != is_open(index):
+		i = (i + 1) % TRACKS.size()
+	return i
 
 static func place_of(index: int) -> Dictionary:
 	return PLACES[int(TRACKS[index].place)]
@@ -93,7 +120,7 @@ static func place_of(index: int) -> Dictionary:
 static func race_of(cup: int, race: int) -> Dictionary:
 	var c: Dictionary = CUPS[cup]
 	var ti := int(c.tracks[race])
-	return {"track": ti, "mirror": bool(c.get("mirror", false)), "laps": 3, "ko": (c.ko as Array).has(race)}
+	return {"track": ti, "mirror": bool(c.get("mirror", false)), "laps": 3, "ko": (c.ko as Array).has(race), "cat": is_open(ti)}
 
 static func _cr(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Vector2:
 	return 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t * t * t)
@@ -104,21 +131,30 @@ static func build(index: int, mirror: bool = false) -> Dictionary:
 	var shape: Dictionary = Courses.SHAPES[def.id]
 	var pts: Array = shape.pts
 	var m := pts.size()
+	var open := is_open(index)
 	var dense := PackedVector2Array()
-	for i in m:
+	var pt := func(i: int) -> Vector2:
+		if open and i < 0:             # the ends of a one-way course go on straight
+			return 2.0 * Vector2(pts[0][0], pts[0][1] * flip) - Vector2(pts[1][0], pts[1][1] * flip)
+		if open and i >= m:
+			return 2.0 * Vector2(pts[m - 1][0], pts[m - 1][1] * flip) - Vector2(pts[m - 2][0], pts[m - 2][1] * flip)
+		return Vector2(pts[posmod(i, m)][0], pts[posmod(i, m)][1] * flip)
+	for i in (m - 1 if open else m):
 		var p: Array = []
 		for k in [-1, 0, 1, 2]:
-			var q: Array = pts[(i + k + m) % m]
-			p.append(Vector2(q[0], q[1] * flip))
+			p.append(pt.call(i + k))
 		for j in 16:
 			dense.append(_cr(p[0], p[1], p[2], p[3], j / 16.0))
+	if open:
+		dense.append(pt.call(m - 1))
 	var total := 0.0
 	var acc := PackedFloat32Array([0.0])
-	for i in dense.size():
+	for i in (dense.size() - 1 if open else dense.size()):
 		total += dense[i].distance_to(dense[(i + 1) % dense.size()])
 		acc.append(total)
 	var n := int(round(total / STEP))
 	var step := total / n
+	var lead := LEAD if open else 0
 	var pos := PackedVector3Array()
 	var j := 0
 	for i in n:
@@ -126,21 +162,27 @@ static func build(index: int, mirror: bool = false) -> Dictionary:
 		while acc[j + 1] < want:
 			j += 1
 		var q := dense[j].lerp(dense[(j + 1) % dense.size()], (want - acc[j]) / maxf(acc[j + 1] - acc[j], 0.0001))
-		pos.append(Vector3(q.x, _lift(want, total, shape.lifts), q.y))
+		pos.append(Vector3(q.x, _lift(fposmod(want - lead * step, total), total, shape.lifts), q.y))
+	if open:
+		pos = pos.slice(lead) + pos.slice(0, lead)
+	var seam := n - 1 - lead if open else -1
 	var dir := PackedVector2Array()
 	var right := PackedVector2Array()
 	var curv := PackedFloat32Array()
 	for i in n:
-		var a := pos[(i - 1 + n) % n]
-		var b := pos[(i + 1) % n]
+		var a := pos[(i - 1 + n) % n] if not open or i != seam + 1 else pos[i]
+		var b := pos[(i + 1) % n] if i != seam else pos[i]
 		var d := Vector2(b.x - a.x, b.z - a.z).normalized()
 		dir.append(d)
 		right.append(Vector2(-d.y, d.x))
 	for i in n:
 		curv.append(dir[(i - 1 + n) % n].angle_to(dir[(i + 1) % n]) / (2.0 * step))
 	var half: float = float(def.width) / 2.0
-	var t := {"n": n, "pos": pos, "dir": dir, "right": right, "curv": curv, "step": step, "length": total, "index": index, "mirror": mirror,
-		"half": half, "limit": half + SHOULDER, "laps": 3}
+	if open:
+		for k in range(-1, 3):
+			curv[seam + k] = 0.0
+	var t := {"n": n, "open": open, "seam": seam, "finish": seam - RUN if open else n, "pos": pos, "dir": dir, "right": right, "curv": curv, "step": step, "length": total, "index": index, "mirror": mirror,
+		"half": half, "limit": half + SHOULDER, "laps": 1 if open else 3}
 	for key in ["id", "name", "place", "road", "light", "width", "grip"]:
 		t[key] = def[key]
 	t["on"] = str(def.get("on", "floor"))
@@ -173,11 +215,6 @@ static func build(index: int, mirror: bool = false) -> Dictionary:
 	for b in shape.pads:
 		boosts.append({"i": int(float(b[0]) * n) % n, "d": float(b[1]) * float(def.width) * flip})
 	t["boosts"] = boosts
-	var boxes: Array = []
-	for f in shape.boxes:
-		for lane in [-0.3, -0.1, 0.1, 0.3]:
-			boxes.append({"i": int(float(f) * n) % n, "d": lane * float(def.width)})
-	t["boxes"] = boxes
 	var mud: Array = []
 	for z in def.wet:
 		mud.append({"i": flat_spot(t, float(z[0]), 6), "d": float(z[1]) * float(def.width) * flip, "r": float(z[2]), "kind": str(z[3])})
@@ -196,7 +233,7 @@ static func _lift(s: float, total: float, lifts: Array) -> float:
 	return y
 
 ## The sample nearest to a lap fraction where the road lies flat on the floor for `room` samples both ways, clear of the
-## start, the jumps and where they land, the pads and the boxes.
+## start, the jumps and where they land, and the pads.
 static func flat_spot(t: Dictionary, frac: float, room: int, straight: float = 0.05) -> int:
 	var n: int = t.n
 	var want := int(frac * n)
@@ -204,7 +241,7 @@ static func flat_spot(t: Dictionary, frac: float, room: int, straight: float = 0
 		for off in range(0, n / 2):
 			for s in [1, -1]:
 				var i := posmod(want + off * s, n)
-				if i < 14 or i > n - 26 or absf(float(t.curv[i])) > straight * relax:
+				if i < 14 or i > (n - 26 if not bool(t.open) else int(t.finish) - 12) or absf(float(t.curv[i])) > straight * relax:
 					continue
 				var ok := true
 				for k in range(-room, room + 1):
@@ -214,17 +251,15 @@ static func flat_spot(t: Dictionary, frac: float, room: int, straight: float = 0
 				for q in t.jumps:
 					var a := i - int(q.i)
 					ok = ok and not (a > -room - LIP - 3 and a < room + 20)
-				for b in t.boxes:
-					ok = ok and absi(i - int(b.i)) > 4 + room / 3
 				for b in t.boosts:
 					ok = ok and absi(i - int(b.i)) > 4 + room / 3
 				if ok:
 					return i
 	return want
 
-## Checkpoints of a lap as samples: every 330 units or so, on a straight, off the pads, boxes and jumps.
+## Checkpoints of a lap as samples: every 330 units or so, on a straight, off the pads and jumps.
 static func _checks(t: Dictionary) -> Array:
-	var n: int = t.n
+	var n: int = t.finish
 	var many := clampi(int(round(float(t.length) / 330.0)) - 1, 2, 5)
 	var out: Array = []
 	for c in many:
@@ -234,7 +269,7 @@ static func _checks(t: Dictionary) -> Array:
 		for off in range(-50, 51, 2):
 			var i := want + off
 			var s := -absf(off) * 0.1 - absf(float(t.curv[i])) * 150.0
-			for b in t.boxes + t.boosts:
+			for b in t.boosts:
 				if absf(int(b.i) - i) < 7.0:
 					s -= 30.0
 			for q in t.jumps:
@@ -255,6 +290,8 @@ static func at(t: Dictionary, fi: float, d: float) -> Vector3:
 	var u := fi - i
 	var a := posmod(i, n)
 	var b := posmod(i + 1, n)
+	if a == int(t.seam):             # the end of a one-way course: nothing follows
+		b = a
 	var p: Vector3 = t.pos[a].lerp(t.pos[b], u)
 	var r: Vector2 = t.right[a].lerp(t.right[b], u)
 	# a cliff, or the lip of a jump, is a step and not a slope

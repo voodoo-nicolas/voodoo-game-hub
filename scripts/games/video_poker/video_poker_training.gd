@@ -106,7 +106,7 @@ func show_menu() -> void:
 	rankings.visible = false
 	for c in menu_box.get_children():
 		c.queue_free()
-	var coach := HomeKit.neon_button(tr("🎓 Coach table") + "\n" + tr("Play with a coach: win chance, pot odds and advice on every decision"), HomeKit.LIME, 26, 104)
+	var coach := HomeKit.neon_button(tr("🎓 Coach table") + "\n" + tr("Play with a coach: win chance, pot odds and advice on every decision"), HomeKit.GOLD, 26, 104)
 	coach.pressed.connect(practice_pressed.emit)   # the one boxed row; the others are bare words (§19f)
 	menu_box.add_child(coach)
 	var rk := HomeKit.neon_button(tr("📖 Hand rankings") + "\n" + tr("Which hand beats which, with examples"), HomeKit.CYAN, 26, 100)

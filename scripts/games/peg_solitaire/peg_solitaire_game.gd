@@ -303,6 +303,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "marble", "play_color": Color("3cd9b0"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "Jump pegs to remove them. End with one in the centre.",
 		"logo": _draw_home_logo,

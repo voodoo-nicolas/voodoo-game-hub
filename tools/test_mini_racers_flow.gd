@@ -97,7 +97,7 @@ func _cup() -> void:
 	for i in 60 * 30:
 		g.engine.step(1.0 / 60.0)
 		g._events()
-	var was: Array = g.engine.karts.map(func(k): return [k.pos, k.prog, k.place, k.item])
+	var was: Array = g.engine.karts.map(func(k): return [k.pos, k.prog, k.place])
 	var t_was: float = g.engine.t
 	g._save_game()
 	await _new_game()
@@ -105,13 +105,14 @@ func _cup() -> void:
 	ok(absf(g.engine.t - t_was) < 0.01 and g._hold > 0.0, "a race is taken up where it was left (%.2f, %.2f)" % [g.engine.t, t_was])
 	for i in 6:
 		var k = g.engine.kart(i)
-		ok(k.pos.distance_to(was[i][0]) < 0.05 and absf(k.prog - was[i][1]) < 0.05 and k.place == was[i][2] and k.item == was[i][3], "kart %d is back in its place" % i)
+		ok(k.pos.distance_to(was[i][0]) < 0.05 and absf(k.prog - was[i][1]) < 0.05 and k.place == was[i][2], "kart %d is back in its place" % i)
 	ok(g.engine.kart(0).human and not g.engine.kart(1).human or true, "")
 	# the whole cup, won
-	for r in 3:
+	var many: int = Tracks.CUPS[0].tracks.size()
+	for r in many:
 		ok(g.track_i == int(Tracks.CUPS[0].tracks[r]), "race %d runs on its track" % (r + 1))
 		_drive(1)
-		if r < 2:
+		if r < many - 1:
 			g.on_next()
 	ok(g.cup_place(0) == 1 and g.cup_open(1), "winning the first cup opens the second")
 	ok(g.owns("color", "copper") and not g.owns("racer", "gnome"), "Copper Pan is earned with it, the Gnome is not")
@@ -146,17 +147,30 @@ func _starts() -> void:
 			g.gp.race = r
 			g._gp_stage()
 			var want: Dictionary = Tracks.race_of(c, r) if r < Tracks.CUPS[c].tracks.size() else {"mirror": false, "ko": false}
-			ok(bool(g.engine.track.mirror) == bool(want.mirror) and (g.engine.rule == "ko") == bool(want.ko), "cup %d race %d has the wrong rule" % [c, r])
+			ok(bool(g.engine.track.mirror) == bool(want.mirror) and (g.engine.rule == "ko") == bool(want.ko) and (g.engine.rule == "cat") == bool(want.get("cat", false)), "cup %d race %d has the wrong rule" % [c, r])
 	# Single Race and Knockout are two doors; the race that starts has the rule of the door
 	var menu = _menu_of(g)
 	for rule in ["ko", "race"]:
 		menu._open_race(rule)
 		await _frames(2)
-		ok(not menu.rule_btn.visible, "the Course screen asks only for the course")
+		ok(menu.rule_btn.visible == (rule == "race"), "alone only a Single Race can be turned into a Time Trial (%s)" % rule)
 		menu._start_track()
 		await _frames(2)
 		ok(g.racing and g.mode == "race" and str(g.engine.rule) == rule, "the %s door starts a race of its kind (%s)" % [rule, g.engine.rule])
 		g.home.show_home()
+	menu._open_race("race")
+	menu._step_rule()
+	menu._start_track()
+	await _frames(2)
+	ok(g.racing and g.mode == "trial", "3 LAPS turned into a Time Trial starts one (%s)" % g.mode)
+	g.home.show_home()
+	menu._open_tracks("chase")
+	await _frames(2)
+	ok(not menu.rule_btn.visible, "a Cat Chase asks only for the course")
+	menu._start_track()
+	await _frames(2)
+	ok(g.racing and Tracks.is_open(g.track_i) and str(g.engine.rule) == "cat", "the Cat Chase door starts one (%d, %s)" % [g.track_i, g.engine.rule])
+	g.home.show_home()
 	menu._open_tracks("versus")
 	await _frames(2)
 	ok(menu.rule_btn.visible, "against a friend the kind of race is still there to pick")
@@ -235,7 +249,7 @@ func _trial() -> void:
 	var m: Dictionary = g._merge_progress(a, b)
 	ok(int(m.cups.kitchen) == 1 and int(m.cups.garden) == 1 and "scout" in m.owned and "buggy" in m.owned and int(m.rush_best) == 30, "two devices' progress is put together (%s)" % str(m))
 
-## A name in the results, coins for hits and for slipstream seconds, the smaller Skyfall ring.
+## A name in the results, coins for slipstream seconds; nothing is paid for a rival's bad luck.
 func _rewards() -> void:
 	g.prefs.name = ""
 	ok(not str(g.my_name()).contains("@"), "name: an email shows")
@@ -248,14 +262,14 @@ func _rewards() -> void:
 	await _frames(2)
 	var e = g.engine
 	e.t = 5.0
-	g.race_coins = {"hits": 0, "slip": 0}
+	g.race_coins = {"slip": 0}
 	g.slip_secs = [0.0, 0.0]
 	var before: int = g.coins()
 	e.events.clear()
-	e.events.append(["flip", 2, 0])       # mine
-	e.events.append(["spin", 3, 1])       # a rival's: pays nothing
+	e.events.append(["flip", 2, 0])
+	e.events.append(["spin", 3, 1])
 	g._events()
-	ok(int(g.race_coins.hits) == g.HIT_COINS, "hits: %s" % [g.race_coins])
+	ok(not g.race_coins.has("hits") and int(g.race_coins.slip) == 0, "a rival's bad luck pays nothing: %s" % [g.race_coins])
 	e.kart(0).drafting = true
 	for i in 126:                          # 2.1 seconds
 		g._slip_coins(1.0 / 60.0)
@@ -263,7 +277,6 @@ func _rewards() -> void:
 	g._slip_coins(1.0)
 	ok(int(g.race_coins.slip) == 2, "slipstream: %s" % [g.race_coins])
 	g._finish_card("", "", [], "", 100)
-	ok(g.coins() == before + 100 + g.HIT_COINS + 2, "rewards paid %d" % (g.coins() - before))
+	ok(g.coins() == before + 100 + 2, "rewards paid %d" % (g.coins() - before))
 	g._finish_card("", "", [], "", 0)
-	ok(g.coins() == before + 100 + g.HIT_COINS + 2, "rewards paid twice")
-	ok(e.SKY_R < 5.0, "Skyfall ring")
+	ok(g.coins() == before + 100 + 2, "rewards paid twice")

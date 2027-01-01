@@ -172,6 +172,7 @@ func _build_ui() -> void:
 		"menu_color": Color("ff4d5e"),
 		"help": HELP,
 		"info": info,
+		"play_look": "card", "play_color": Color("e0394f"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "Open the suits from the sevens. Be first to play every card.",
 		"logo": _draw_home_logo,

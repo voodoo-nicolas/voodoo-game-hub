@@ -237,6 +237,7 @@ func _build_ui() -> void:
 		"menu_color": Color("ffb03c"),
 		"help": preload("res://scripts/games/trace_it/trace_it_help.gd"),
 		"info": info,
+		"play_look": "brush", "play_color": Color("ff7a59"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Learn to draw: trace any picture onto paper, step by step.",
 		"logo": _draw_home_logo,
@@ -607,6 +608,7 @@ func _build_lesson_card() -> void:
 	box.add_child(lesson_text)
 	lesson_go = _btn(tr("✏ Draw it"), HomeKit.LIME, _on_lesson_go, 28, 84)
 	box.add_child(lesson_go)
+	(func() -> void: home.dress_play(lesson_go)).call_deferred()   # the kit is made after this card
 	box.add_child(_btn(tr("Back"), HomeKit.DIM, _close_lesson, 24, 64))
 
 
@@ -1571,7 +1573,9 @@ func _build_results() -> void:
 	res_tpl = _res_image(240)
 	res_tpl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	drow.add_child(res_tpl)
-	box.add_child(_btn(tr("✏ Try again on a new sheet"), HomeKit.LIME, _on_res_again, 26, 80))
+	var res_again := _btn(tr("✏ Try again on a new sheet"), HomeKit.LIME, _on_res_again, 26, 80)
+	box.add_child(res_again)
+	(func() -> void: home.dress_play(res_again)).call_deferred()
 	box.add_child(_btn(tr("💾 Save the result"), HomeKit.CYAN, _on_res_save, 24, 70))
 	box.add_child(_btn(tr("🖼 Draw another"), HomeKit.CYAN, _on_res_another, 24, 70))
 	box.add_child(_btn(tr("🏠 Home"), HomeKit.DIM, _on_done_home, 24, 64))

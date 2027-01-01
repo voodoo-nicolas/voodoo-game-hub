@@ -14512,7 +14512,7 @@
   },
   {
    "file": "games/mini_racers/sfx/",
-   "what": "Mini Racers sounds: engines, tyres, gravel, wind, fizz, cat, dog, spider, springs, splats, bubbles, wind-up toy, cheer (all computed, no recordings)",
+   "what": "Mini Racers sounds: engines, tyres, gravel, wind, cat (yowl, growl, bite, paws), dog, spider (screech, hiss), springs, splats, cheer (all computed, no recordings)",
    "source": "made by code: tools/mini_racers_sounds.py",
    "author": "Viral (self-made)",
    "licence": "own work",

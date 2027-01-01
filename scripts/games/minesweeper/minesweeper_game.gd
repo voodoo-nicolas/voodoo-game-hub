@@ -427,6 +427,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "mine", "play_color": Color("e8503c"),  # STANDARDS §9.8a
 		"accent": HomeKit.PINK,
 		"subtitle": "Dig every safe square. Numbers count the mines next door.",
 		"art": ART,

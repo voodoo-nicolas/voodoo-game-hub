@@ -211,6 +211,7 @@ func _build_ui() -> void:
 		"info": info,
 		"accent": LANDER,
 		"play_look": "own",    # STANDARDS §9.8a: the menus draw their own PLAY (moon_lander_plate.gd)
+		"play_dress": _dress_resume,
 		"subtitle": "Gentle on the engine, gentle on the ground. Land on a pad.",
 		"modes": [{"text": "▶  " + tr("Play"), "sub": "3 landers · new terrain every landing", "action": _new_game},
 			{"text": "🚀  " + tr("RELOADED"), "sub": "Huge maps, deep canyons, a new look", "action": rl.play_mode.bind("expedition")}],
@@ -804,3 +805,8 @@ func _sfx(sound: String) -> void:
 	if s:
 		s.play(sound)
 
+## The pause menu's RESUME stands on the landing pad like PLAY; the menus dress their own buttons, Classic's cards stay.
+func _dress_resume(b: Button) -> void:
+	if b == home._pause_resume and not b.has_node("Plate"):
+		b.text = b.text.trim_prefix("▶").strip_edges()
+		load("res://scripts/games/moon_lander/moon_lander_plate.gd").dress(b, 64)

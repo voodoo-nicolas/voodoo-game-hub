@@ -3,11 +3,13 @@ extends Control
 ## Mini Racers: you are six centimetres long and race a little convertible round a house where everything is huge.
 ## The race itself is mini_racers_engine.gd (pure logic); mini_racers_world.gd shows it in a SubViewport; this script owns
 ## the modes, the controls, sounds, saving and stats. It grew out of Road Rage's (2026-12-31).
-## Modes: Cups (the campaign: a cup for each room, then the whole house; points, some races a Knockout, a Coin Rush at the
-## end), Single Race, Time Trial (alone, three Fizz, one speed for everyone; your best run drives along as a ghost),
+## It is a race, not a battle (owner 2026-12-31): nothing to pick up, throw or drop. The house and its animals are the danger.
+## Modes: Cups (the campaign: a cup for each room, then the whole house; points, some races a Knockout or a Cat Chase, a Coin
+## Rush at the end), Single Race, Knockout (the cat eats whoever is last at each red flag), Cat Chase (one way to the mouse
+## hole, the cat behind you all), Time Trial (alone, one speed for everyone; your best run drives along as a ghost),
 ## 2 Players (split screen, one device) and Online (2 to 4 people, each on their own phone; see "online" below).
-## Controls, one player: the shared Pad (stick + GAS / BRAKE / DRIFT / ITEM) or the keyboard (A D or arrows steer, W / Up
-## gas, S / Down brake, Space drift, E item) or a gamepad. Two players: each half of the screen has its own buttons and
+## Controls, one player: the shared Pad (stick + GAS / BRAKE / DRIFT / LOOK BACK) or the keyboard (A D or arrows steer, W / Up
+## gas, S / Down brake, Space drift, E look back) or a gamepad. Two players: each half of the screen has its own buttons and
 ## the cars accelerate by themselves; on a keyboard P1 = W A S D + Left Shift + E, P2 = arrows + Right Shift + Enter.
 ## Menus: carousel standard, flagship tier: the house cut open like a doll's house is the Landing and the cup screen
 ## (mini_racers_carousel.gd, games/mini_racers/MENU_MAP.md).
@@ -27,7 +29,7 @@ const SaveUtil = preload("res://scripts/common/save_util.gd")
 ## The build being tested: next pack number, then a count of the builds made for it. The Landing shows it in the
 ## corner only while it is newer than the published pack (whose number the footer shows). Raise it with every
 ## build handed over (owner 2026-12-27: a version number on everything).
-const BUILD := "1.1"
+const BUILD := "2.1"
 const Style = preload("res://scripts/games/mini_racers/mini_racers_style.gd")
 const Curtain = preload("res://scripts/games/mini_racers/mini_racers_curtain.gd")
 const Carousel = preload("res://scripts/games/mini_racers/mini_racers_carousel.gd")
@@ -38,12 +40,11 @@ const RaceAudio = preload("res://scripts/games/mini_racers/mini_racers_audio.gd"
 ## How to Play + stats. Not preloaded: older apps may not have it.
 const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const PAD_PATH := "res://scripts/common/pad/pad_controller.gd"
-## Gamepad button -> part of the Pad (a gas, b brake, x drift, y item): RT, LT, A, X, B.
+## Gamepad button -> part of the Pad (a gas, b brake, x drift, y look back): RT, LT, A, X, B.
 const JOY_MAP := {"fire": "a", "lt": "b", "a": "x", "x": "y", "b": "y"}
 ## Tables of 2-6 people over the internet. Not preloaded: older apps lack it (then no Online).
 const ONLINE_TABLE_PATH := "res://scripts/common/online_table.gd"
 const MUSIC := "lively"
-const HIT_COINS := 5           # coins for a weapon hit on a rival; a slipstream pays one a second
 const NAME_MAX := 14
 const ONLINE_MAX := 4          # people in one race (message volume: see the notes)
 const NET_SEND_SEC := 0.2      # each phone tells the others where its karts are this often
@@ -75,10 +76,10 @@ var pad = null            # the shared Pad (one player)
 ## "color": the player's paint (index into Cars.PAINTS; the first six are the old kart colours, so
 ## an old save keeps its colour). "car" / "owned" / "coins": the Garage.
 var prefs := {"mode": "gp", "track": 0, "cup": 0, "speed": 1, "color": 0, "best": {}, "car": "stripe", "owned": ["stripe"], "coins": 0,
-	"racer": "pip", "trail": "none", "owned_racer": [], "owned_trail": [], "got": [], "rule": "race", "ghosts": true,
+	"racer": "pip", "trail": "none", "owned_racer": [], "owned_trail": [], "got": [], "rule": "race", "chase": 18, "ghosts": true,
 	"cups": {}, "rush": {}, "rush_best": 0, "feats": {}, "name": "", "starts": 0}
 ## "cups": cup id -> best final place · "rush": cup id -> most coins in its Coin Rush · "feats": counters for the earned
-## items · "got" ("kind:id"): what a subscriber took from the Shop for nothing.
+## items · "chase": the one-way course picked last · "got" ("kind:id"): what a subscriber took from the Shop for nothing.
 var cloud = null
 var ghosts: Ghosts
 var race_opts := {}       # what this race was started with (engine.setup's opts)
@@ -90,7 +91,7 @@ var net_looks := {}       # online: kart id -> [vehicle id, paint index] as the 
 var mode := "gp"          # gp / race / trial / versus / online
 var tbl = null            # OnlineTable; null on apps without it
 var my_id := 0            # the kart this phone drives (online: seat - 1)
-var race_coins := {"hits": 0, "slip": 0}      # earned on the road in this race, paid on the result card
+var race_coins := {"slip": 0}      # earned on the road in this race, paid on the result card
 var slip_secs: Array = [0.0, 0.0]             # seconds in a slipstream not paid yet, per person on this device
 var net_state := {}       # online: the race everyone is in {"r" id, "track", "speed", "n" people}
 var _net_send := 0.0
@@ -110,7 +111,7 @@ var touch: Array = []     # TouchPad x2
 var pause_btn: Button
 var result: Control
 var audio: RaceAudio      # engines and tyres (before 2026-12-26: engine_snd, one short hum)
-var use_prev := [false, false]
+var net_track := 0        # online: the course the host picked
 var _over_tw: Tween
 ## Weak built-in chips draw the 3D view smaller than the screen. How much smaller follows the frame time
 ## (2026-12-26; it was a fixed 0.6): sharper when there is time to spare, softer when it gets slow.
@@ -145,6 +146,11 @@ func _check_prefs() -> void:
 	prefs.color = int(prefs.color) if int(prefs.color) >= 0 and int(prefs.color) < Unlocks.list("color").size() else 0
 	prefs.speed = clampi(int(prefs.speed), 0, 2)
 	prefs.track = clampi(int(prefs.track), 0, Tracks.count() - 1)
+	if Tracks.is_open(int(prefs.track)):
+		prefs.track = 0
+	prefs.chase = clampi(int(prefs.get("chase", 0)), 0, Tracks.count() - 1)
+	if not Tracks.is_open(int(prefs.chase)):
+		prefs.chase = int(Tracks.chases()[0])
 	prefs.cup = clampi(int(prefs.cup), 0, Tracks.CUPS.size() - 1)
 	for key in ["cups", "rush", "feats", "best"]:
 		if not prefs.get(key) is Dictionary:
@@ -269,9 +275,9 @@ func _build_ui() -> void:
 			pad.set_state("a", {"sub": tr("Gas").to_upper()})
 			pad.set_state("b", {"sub": tr("Brake").to_upper()})
 			pad.set_state("x", {"sub": tr("Drift").to_upper()})
-			pad.set_state("y", {"sub": tr("Item").to_upper()})
+			pad.set_state("y", {"sub": tr("Look back").to_upper()})
 		# A gamepad (owner, 2026-12-28): right trigger = gas, left trigger = brake, A = handbrake (drift),
-		# X / B / Y = use the item. Older apps have no joy_map: there A B X Y stay gas, brake, drift, item.
+		# X / B / Y = look back. Older apps have no joy_map: there A B X Y stay gas, brake, drift, look back.
 		_pad_maps = "joy_map" in pad
 		if _pad_maps:
 			pad.joy_map = JOY_MAP.duplicate()
@@ -328,11 +334,12 @@ func _build_ui() -> void:
 		"help": HELP,
 		"info": info,
 		"accent": Color("ff7a3c"),
-		"subtitle": "Tiny convertibles, a giant house: race past the cat, the dog and the spider.",
+		"subtitle": "Tiny convertibles, a giant house: race before the cat gets you.",
 		"logo": _draw_home_logo,
 		"modes": [
 			{"text": "🏆  Cups", "action": start_gp_last},
 			{"text": "🏁  Single Race", "action": start.bind("race", -1)},
+			{"text": "🐱  Cat Chase", "action": start.bind("chase", -1)},
 			{"text": "⏱  Time Trial", "action": start.bind("trial", -1)},
 			{"text": "👥  2 Players", "action": start.bind("versus", -1), "multi": true},
 		],
@@ -342,8 +349,9 @@ func _build_ui() -> void:
 		"play_sub": _play_text,
 		"restart": _restart,
 		"options": _options,
+		"options_controls": _options_controls,
 		"play_look": "own", "play_dress": _dress_play, "result_own": true,   # STANDARDS §9.8a: a ruler, as over the start line
-		"helps": [{"text": "🥤 Triple Fizz", "how": "Puts a Triple Fizz in your empty item slot.", "action": _help_nitro}],
+		"helps": [{"text": "⚡ Speed Burst", "how": "Three seconds of full speed, right away.", "action": _help_burst}],
 		"daily_helps": true,   # the money model (2026-12-23): 1 help, back after 12 h; subscribers 5 a day
 		"board": "Wins",
 		"board_note": "Races you finished first, in any mode against rivals. A race with a help does not count.",
@@ -426,9 +434,12 @@ func in_bonus() -> bool:
 ## p_track -1 = the track picked last.
 func start(p_mode: String, p_track: int) -> void:
 	if p_track >= 0:
-		prefs.track = clampi(p_track, 0, Tracks.count() - 1)
+		p_track = clampi(p_track, 0, Tracks.count() - 1)
+		prefs["chase" if Tracks.is_open(p_track) else "track"] = p_track
 	var opts := {"rule": str(prefs.rule)} if p_mode in ["race", "versus"] else {}
-	_begin(p_mode, int(prefs.track), opts)
+	if p_track < 0:
+		p_track = int(prefs.chase) if p_mode == "chase" or (p_mode == "versus" and str(prefs.rule) == "cat") else int(prefs.track)
+	_begin(p_mode, p_track, opts)
 
 func _begin(p_mode: String, p_track: int, opts: Dictionary = {}) -> void:
 	Curtain.raise(self, Tracks.TRACKS[p_track], str(skin) == "voodoo")
@@ -436,7 +447,7 @@ func _begin(p_mode: String, p_track: int, opts: Dictionary = {}) -> void:
 	track_i = p_track
 	race_opts = opts
 	helped = false
-	race_coins = {"hits": 0, "slip": 0}
+	race_coins = {"slip": 0}
 	slip_secs = [0.0, 0.0]
 	had = Unlocks.earned(prefs)
 	_hold = 0.0
@@ -483,7 +494,6 @@ func _begin(p_mode: String, p_track: int, opts: Dictionary = {}) -> void:
 		_over_tw.kill()
 	for h in huds:
 		h.reset()
-	use_prev = [false, false]
 	_layout_views()
 	_music("play", MUSIC, int(Tracks.TRACKS[track_i].place))
 	if info and info.has_method("level_start"):
@@ -627,16 +637,17 @@ func _restart() -> void:
 # The host picks the track and the speed class, opens a table (OnlineTable: code, seats, Start)
 # and tells everyone the race {"r", "track", "speed", "n"}; a new "r" starts that race on every
 # phone. Seat n drives kart n - 1; the host's phone also drives the computer karts. While racing
-# each phone sends its karts every NET_SEND_SEC ("k"), and at once the items it uses ("use"),
-# the hits its karts take ("hit") and the things they ran into ("gone"). Nothing is stored.
+# each phone sends its karts every NET_SEND_SEC ("k"), and at once the
+# hits its karts take ("hit"). Nothing is stored.
 
 func online_host(p_track: int) -> void:
 	if tbl == null:
 		return
-	prefs.track = clampi(p_track, 0, Tracks.count() - 1)
+	net_track = clampi(p_track, 0, Tracks.count() - 1)
+	prefs["chase" if Tracks.is_open(net_track) else "track"] = net_track
 	save_prefs()
 	net_state = {}
-	tbl.host_table(ONLINE_MAX, tr(str(Tracks.TRACKS[int(prefs.track)].name)) + " · " + tr(SPEED_NAMES[mini(int(prefs.speed), 2)]))
+	tbl.host_table(ONLINE_MAX, tr(str(Tracks.TRACKS[net_track].name)) + " · " + tr(SPEED_NAMES[mini(int(prefs.speed), 2)]))
 
 func online_join() -> void:
 	if tbl != null:
@@ -653,7 +664,7 @@ func _on_table_started(my_player: int) -> void:
 	my_id = clampi(my_player - 1, 0, ONLINE_MAX - 1)
 	home.hide_home()
 	if tbl.is_host() and not tbl.adopting:
-		_net_new_race(int(prefs.track))
+		_net_new_race(net_track)
 	elif net_state.is_empty():
 		_net_wait_screen()
 
@@ -696,7 +707,7 @@ func _on_remote_event(event: String, _from: int, p: Dictionary) -> void:
 		"k":
 			if p.get("s") is Array:
 				engine.net_apply(p.s)
-			if p.get("x") is Array and engine.rule == "ko" and not engine.ko_judge:
+			if p.get("x") is Array and engine.hunted() and not engine.ko_judge:
 				engine.net_ko(p.x)
 			if p.get("f") is Array:      # the word on the final order (engine.net_word); empty while the race is on
 				_word_on = _word_on or _from == 1 or not tbl.host_here()      # an older host never sends one
@@ -709,12 +720,8 @@ func _on_remote_event(event: String, _from: int, p: Dictionary) -> void:
 				if net_looks.get(id) != look:
 					net_looks[id] = look
 					world.set_look(id, str(Cars.CARS[Cars.index_of(look[0])].id), Unlocks.color(look[1]), {"shine": Unlocks.shines(look[1]), "racer": str(Unlocks.item("racer", look[2]).id), "trail": str(Unlocks.item("trail", look[3]).id)})
-		"use":
-			engine.net_use(p)
 		"hit":
 			engine.net_hit(p)
-		"gone":
-			engine.net_gone(int(p.get("o", -1)))
 
 func _on_table_status() -> void:
 	if mode == "online" and started and tbl != null and not tbl.host_here() and not tbl.is_host() and huds.size() > 0:
@@ -753,7 +760,7 @@ func _net_frame(dt: float) -> void:
 	if _net_send <= 0.0:
 		_net_send = NET_SEND_SEC
 		var msg := {"r": r, "s": engine.net_pack(), "v": worn("car"), "c": paint_i(), "w": worn("racer"), "t": worn("trail"), "f": engine.net_word(my_id + 1)}
-		if engine.rule == "ko" and engine.ko_judge:
+		if engine.hunted() and engine.ko_judge:
 			msg["x"] = engine.ko_log
 		tbl.send_event("k", msg)
 
@@ -780,7 +787,7 @@ func _load_saved_game() -> void:
 		_hold = 3.0
 		helped = bool(d.get("helped", false))
 		if d.get("race_coins") is Dictionary:
-			race_coins = {"hits": int(d.race_coins.get("hits", 0)), "slip": int(d.race_coins.get("slip", 0))}
+			race_coins = {"slip": int(d.race_coins.get("slip", 0))}
 		for i in engine.coins.size():
 			if engine.coins[i].got:
 				world.extras.take_coin(i, true)
@@ -818,6 +825,8 @@ func _play_text() -> String:
 			return tr(str(Tracks.CUPS[int(prefs.cup)].name))
 		"versus":
 			return tr("2 Players")
+		"chase":
+			return tr(str(Tracks.TRACKS[int(prefs.chase)].name))
 	return tr(str(Tracks.TRACKS[int(prefs.track)].name))
 
 ## PLAY on the Landing with no saved cup: whatever was played last.
@@ -949,26 +958,26 @@ func _read_input(p: int) -> void:
 	var gas := false
 	var brake := false
 	var drift := false
-	var use := false
+	var look := false
 	if mode == "versus":
 		if p == 0:
 			steer = float(_key(KEY_D)) - float(_key(KEY_A))
 			gas = _key(KEY_W)
 			brake = _key(KEY_S)
 			drift = _left_shift
-			use = _key(KEY_E)
+			look = _key(KEY_E)
 		else:
 			steer = float(_key(KEY_RIGHT)) - float(_key(KEY_LEFT))
 			gas = _key(KEY_UP)
 			brake = _key(KEY_DOWN)
 			drift = _right_shift
-			use = _key(KEY_ENTER) or _key(KEY_KP_ENTER)
+			look = _key(KEY_ENTER) or _key(KEY_KP_ENTER)
 	else:
 		steer = float(_key(KEY_RIGHT)) - float(_key(KEY_LEFT))
 		gas = _key(KEY_UP)
 		brake = _key(KEY_DOWN)
 		drift = _key(KEY_SPACE) or Input.is_key_pressed(KEY_SHIFT)
-		use = _key(KEY_E) or _key(KEY_ENTER) or _key(KEY_CTRL)
+		look = _key(KEY_E) or _key(KEY_ENTER) or _key(KEY_CTRL)
 		if pad != null and pad.visible:
 			var v: Vector2 = pad.get_vector("move")
 			steer += v.x
@@ -979,14 +988,14 @@ func _read_input(p: int) -> void:
 				gas = gas or pad.is_down("a") or (v.y < -0.6 and not joy)
 				brake = brake or pad.is_down("b") or (v.y > 0.6 and not joy)
 				drift = drift or pad.is_down("x")
-				use = use or pad.is_down("y")
+				look = look or pad.is_down("y")
 			else:
 				# An app whose Pad has no joy_map turns the gamepad's A B X Y into its own a b x y (gas, brake,
-				# drift, item): a part counts only while the gamepad button behind it is up, i.e. a finger has it.
+				# drift, look back): a part counts only while the gamepad button behind it is up, i.e. a finger has it.
 				gas = gas or (pad.is_down("a") and not j.a) or (v.y < -0.6 and not joy)
 				brake = brake or (pad.is_down("b") and not j.b) or (v.y > 0.6 and not joy)
 				drift = drift or (pad.is_down("x") and not j.x)
-				use = use or (pad.is_down("y") and not j.y)
+				look = look or (pad.is_down("y") and not j.y)
 				if not pad.has_method("gamepad_active"):     # an app from before gamepads: the stick too
 					steer += float(j.steer)
 			# The gamepad itself, read here as well (owner, 2026-12-29: on his app the triggers did nothing and
@@ -994,21 +1003,21 @@ func _read_input(p: int) -> void:
 			gas = gas or j.rt
 			brake = brake or j.lt
 			drift = drift or j.a
-			use = use or j.x or j.b or j.y
+			look = look or j.x or j.b or j.y
 		else:
 			var j2 := _joy_read()
 			steer += float(j2.steer)
 			gas = gas or j2.rt
 			brake = brake or j2.lt
 			drift = drift or j2.a
-			use = use or j2.x or j2.b or j2.y
+			look = look or j2.x or j2.b or j2.y
 	var tp: TouchPad = touch[p]
 	var auto := bool(prefs.auto_gas)
 	if tp.visible:
 		steer += float(tp.down("right")) - float(tp.down("left"))
 		drift = drift or tp.down("drift")
-		use = use or tp.down("item")
-		gas = gas or tp.down("drift") or tp.down("item") or tp.down("left") or tp.down("right") if engine.t < 0.0 else gas
+		look = look or tp.down("look")
+		gas = gas or tp.down("drift") or tp.down("left") or tp.down("right") if engine.t < 0.0 else gas
 		auto = true
 	if auto and engine.t >= 0.0 and not brake:
 		gas = true
@@ -1016,9 +1025,8 @@ func _read_input(p: int) -> void:
 	k.in_gas = gas
 	k.in_brake = brake
 	k.in_drift = drift
-	if use and not use_prev[p]:
-		k.in_use = true
-	use_prev[p] = use
+	if p < world.cams.size():
+		world.cams[p].back = look and engine.t > -3.0
 
 var _right_shift := false
 var _pad_maps := false     # the app's Pad takes a button map (joy_map, app 0.51.1 and later)
@@ -1060,7 +1068,7 @@ func _events() -> void:
 		var who := int(ev[1])
 		var mine: bool = who >= 0 and is_mine(who)
 		# Nothing but the countdown before GO; nothing from a kart that is over the line (the computer drives it
-		# on and still takes boxes), and nothing at all once everyone here has finished (owner, 2026-12-28).
+		# on), and nothing at all once everyone here has finished (owner, 2026-12-28).
 		var kind := str(ev[0])
 		_mute = false
 		if not (kind in ["count", "go", "finish", "over", "left"]):
@@ -1109,44 +1117,10 @@ func _events() -> void:
 			"pad":
 				if h:
 					audio.nitro(0.6)
-			"box":
-				if h:
-					_lib("reward/coin_plingy", -6.0)
-			"item":
-				if h:
-					_lib("reward/powerup", -6.0)
-			"use":
-				var it := int(ev[2])
-				if h:
-					if it == Eng.SEEKER:
-						audio.shot("windup", -2.0)
-					elif it == Eng.BOUNCER:
-						_lib("impact/glass_light", -4.0)
-					elif it in [Eng.NITRO, Eng.TRIPLE]:
-						audio.nitro(1.0)
-						audio.shot("fizz", -3.0)
-					elif it == Eng.SHIELD:
-						audio.shot("bubble_on")
-					elif it == Eng.SLICK:
-						audio.shot("splat", -4.0)
-					else:
-						audio.shot("whoosh", -3.0)
 			"spin", "flip":
 				if h:
 					h.say(tr("OUCH!"), RED)
 					audio.shot("boing", -2.0)
-				var by := int(ev[2])
-				if by >= 0 and by != who and is_mine(by) and (by < 2 or mode == "online"):
-					race_coins.hits = int(race_coins.hits) + HIT_COINS
-					huds[0 if mode == "online" else by].say(tr("HIT!") + "  +%d" % HIT_COINS, GO)
-					_sfx("hit")
-					_stat("Hits landed")
-			"shield_pop":
-				if h:
-					h.say(tr("BLOCKED!"), Color("9be8ff"))
-					audio.shot("bubble_pop")
-				var pk = engine.kart(who)
-				world.blast(pk.pos, pk.y + 0.4, 3.4, Color(0.5, 0.92, 1.0, 0.7))
 			"wall":
 				world.karts[who].scrape = 0.18
 				if h and audio.may_knock():
@@ -1193,25 +1167,32 @@ func _events() -> void:
 					h.scare = 1.0
 					h.say(tr("SPIDER!"), RED)
 					audio.shot("screech", 2.0)
+					audio.shot("hiss", 1.0)
 					world.shake = maxf(world.shake, 1.0)
 					Input.vibrate_handheld(220)
 					_stat("Spider scares")
 			"coin":
 				world.extras.take_coin(int(ev[2][0]))
 				_lib("reward/coin_plingy", -9.0 if int(ev[2][1]) == 1 else -4.0)
-			"knocked":
-				var out_k = engine.kart(who)
-				world.blast(out_k.pos, out_k.y + 0.6, 4.0, Color(1.0, 0.3, 0.2, 0.8))
+			"cat_go":
+				audio.shot("growl", 2.0)
+				for hh in huds:
+					hh.say(tr("HERE COMES THE CAT!"), RED)
+			"knocked":          # the cat is in the air
+				audio.shot("growl", 4.0 if h else 0.0, 1.25)
 				if h:
-					h.say(tr("KNOCKED OUT!"), RED)
-					_sfx("lose")
+					h.say(tr("THE CAT HAS YOU!"), RED)
+					Input.vibrate_handheld(260)
+			"gulp":
+				audio.shot("chomp", 3.0 if h else -2.0)
+				world.shake = maxf(world.shake, 1.0 if h else 0.3)
+				world.critters.crumbs(who)
+				if h:
+					h.say(tr("EATEN!"), RED)
 				else:
 					for hh in huds:
-						hh.say(tr("%s is out!") % kart_name(who), GOLD)
+						hh.say(tr("%s was eaten!") % kart_name(who), GOLD)
 					_sfx("notify")
-			"blast":
-				world.blast(ev[2][0], float(ev[2][1]))
-				audio.shot("splat", 0.0)
 			"over":
 				racing = false
 				_over_tw = create_tween()
@@ -1246,7 +1227,7 @@ var _mute := false
 
 func _all_done() -> bool:
 	for k in engine.karts:
-		if is_mine(k.id) and not k.finished:
+		if is_mine(k.id) and not k.finished and not (k.out and engine.show_t <= 0.0):
 			return false
 	return true
 
@@ -1260,7 +1241,7 @@ func _stat(key: String) -> void:
 
 func _final_text(k) -> String:
 	var secs: float = engine.final_time(k)
-	return tr("OUT") if is_equal_approx(secs, -1.0) else ("-" if secs < 0.0 else time_text(secs))
+	return tr("EATEN") if is_equal_approx(secs, -1.0) else ("-" if secs < 0.0 else time_text(secs))
 
 ## The word on the order came after the card was up: its lines are written again.
 func _net_card() -> void:
@@ -1337,6 +1318,8 @@ func _show_result() -> void:
 			if engine.rule == "ko" and me.place == 1:
 				_feat("ko")
 				_stat("Knockouts won")
+			if engine.rule == "cat" and me.finished:
+				_stat("Cat escapes")
 		else:
 			_stat("2-player races")
 	if mode == "gp":
@@ -1405,17 +1388,12 @@ func _finish_card(head: String, note: String, lines: Array, next_text: String, p
 			var kind := str(key).get_slice(":", 0)
 			lines.append({"place": 0, "id": -1, "gold": true, "text": "★ " + tr("New in the Garage: %s") % tr(str(Unlocks.item(kind, str(key).get_slice(":", 1)).name))})
 			_sfx("record")
-	# weapon hits and slipstream seconds (owner 2026-12-26)
-	var extra := int(race_coins.hits) + int(race_coins.slip)
+	# slipstream seconds (owner 2026-12-26)
+	var extra := int(race_coins.slip)
 	if extra > 0:
-		var parts: Array = []
-		if int(race_coins.hits) > 0:
-			parts.append(tr("Hits +%d") % int(race_coins.hits))
-		if int(race_coins.slip) > 0:
-			parts.append(tr("Slipstream +%d") % int(race_coins.slip))
-		lines.append({"place": 0, "id": -1, "text": "   ".join(parts)})
+		lines.append({"place": 0, "id": -1, "text": tr("Slipstream +%d") % extra})
 		pay += extra
-		race_coins = {"hits": 0, "slip": 0}
+		race_coins = {"slip": 0}
 	if pay > 0:
 		_earn(pay)
 		lines.append({"place": 0, "id": -1, "text": tr("+%d coins") % pay + "   (" + tr("%d coins") % coins() + ")"})
@@ -1444,7 +1422,7 @@ func _bonus_result() -> void:
 func on_next() -> void:
 	if mode == "online" or (tbl != null and tbl.is_online()):
 		if tbl.is_host() and started:
-			_net_new_race((track_i + 1) % Tracks.count())   # the table tours the tracks
+			_net_new_race(Tracks.after(track_i))   # the table tours the tracks
 		return
 	result.visible = false
 	if mode == "gp":
@@ -1479,6 +1457,9 @@ func _on_pause() -> void:
 func _dress_play(b: Button) -> void:
 	Style.dress(b, str(skin) == "voodoo")
 
+func _options_controls(body: VBoxContainer) -> void:
+	body.add_child(home.opt_switch(tr("Accelerate by itself"), bool(prefs.auto_gas), _pick_auto))
+
 func _options(body: VBoxContainer) -> void:
 	body.add_child(home.section(tr("Your name")))
 	var nm := LineEdit.new()
@@ -1498,7 +1479,6 @@ func _options(body: VBoxContainer) -> void:
 	body.add_child(nm)
 	body.add_child(home.section(tr("Speed class")))
 	body.add_child(home.choice_row(SPEED_NAMES, int(prefs.speed), _pick.bind("speed")))
-	body.add_child(home.opt_switch(tr("Accelerate by itself"), bool(prefs.auto_gas), _pick_auto))
 	body.add_child(home.opt_switch(tr("Ghosts in Time Trial"), bool(prefs.ghosts), _pick_ghosts))
 	# paint and vehicle: the Garage (Landing)
 
@@ -1514,15 +1494,15 @@ func _pick_auto(on: bool) -> void:
 	prefs.auto_gas = on
 	save_prefs()
 
-## 🥤 help: a Triple Fizz in an empty item slot.
-func _help_nitro() -> bool:
+## ⚡ help: three seconds of full speed.
+func _help_burst() -> bool:
 	if not racing or engine == null or engine.t < 0.0 or mode in ["online", "versus", "trial"] or in_bonus():
 		return false      # against people, or for a time or a coin count: no helps
 	var k = engine.kart(0)
-	if k.item >= 0 or k.roul > 0.0 or k.finished:
+	if k.finished or k.out or k.fall_t > 0.0 or k.boost_t > 1.0:
 		return false
-	k.item = Eng.TRIPLE
-	k.item_n = 3
+	engine._boost(k, 3.0, 0.6)
+	audio.nitro(1.0)
 	helped = true
 	return true
 
@@ -1579,8 +1559,8 @@ func review_screen(id: String) -> void:
 			if n.has_method("_refresh_garage"):
 				_review_menu = n
 			todo.append_array(n.get_children())
-	_review_menu.pick_mode = "trial" if id == "trial" else "race"
-	home.go_screen("track" if id == "trial" else id)
+	_review_menu.pick_mode = id if id in ["trial", "chase"] else "race"
+	home.go_screen("track" if id in ["trial", "chase"] else id)
 
 ## Review: the text size (index into Settings.TEXT_SCALES).
 func review_text(i: int) -> void:
@@ -1609,9 +1589,26 @@ func review_spider() -> void:
 func review_ko() -> void:
 	review_track(2, 12.0, {"rule": "ko"})
 
+## Review: a Cat Chase under way, the cat close behind.
+func review_chase() -> void:
+	review_track(18, 16.0)
+	world.cams[0].kart = engine._hindmost().id
+	engine.hunter.s = engine._hindmost().prog - 9.0
+	world.update(0.1)
+	world.snap_cameras()
+
+func review_chase_back() -> void:
+	review_chase()
+	world.cams[0].back = true
+
+## Review: the cat has the last car.
+func review_eaten() -> void:
+	review_chase()
+	engine._put_out(engine._hindmost(), engine.t)
+
 func review_coins() -> void:
 	start_gp(0)
-	gp.race = 3
+	gp.race = Tracks.CUPS[0].tracks.size()
 	_gp_stage()
 	review_auto()
 
@@ -1630,7 +1627,7 @@ func review_cup_over(cup: int = 0, place: int = 1) -> void:
 		k.finish_time = 60.0 + i
 		k.place = i + 1
 	engine.finish_count = 6
-	race_coins = {"hits": 15, "slip": 7}
+	race_coins = {"slip": 7}
 	engine._end_race()
 
 func review_bonus_over() -> void:
@@ -1652,7 +1649,7 @@ func review_auto_mine() -> void:
 	engine.kart(my_id).human = false
 
 func review_next_track() -> void:
-	_begin("race", (track_i + 1) % Tracks.count())
+	_begin("race", Tracks.after(track_i))
 	engine.t = -0.2
 	review_auto()
 
@@ -1677,16 +1674,9 @@ func review_versus() -> void:
 	engine.t = -0.2
 	review_auto()
 
-func review_items() -> void:
-	for i in engine.karts.size():
-		var k = engine.kart(i)
-		k.item = [Eng.SEEKER, Eng.SLICK, Eng.SHIELD, Eng.BOUNCER, Eng.NITRO, Eng.SKYFALL][i % 6]
-		k.item_n = 1
-		k.in_use = true
-
 func review_finish() -> void:
 	for k in engine.karts:
-		k.prog = float(engine.laps * int(engine.track.n) - 3)
+		k.prog = engine.race_len() - 3.0
 
 ## Review: the Garage; every further call shows the next vehicle (RR_CAR = the id to start from,
 ## RR_PAINT = a paint number).
@@ -1708,12 +1698,10 @@ func review_garage() -> void:
 	elif _review_menu != null:
 		_review_menu._step_worn("car", 1)
 
-# (item pictures: mini_racers_tiles.gd)
-
 # ---------- touch buttons for one half of a split screen ----------
 
 class TouchPad extends Control:
-	const ZONES := {"left": Rect2(0.0, 0.7, 0.19, 0.3), "right": Rect2(0.19, 0.7, 0.19, 0.3), "drift": Rect2(0.6, 0.7, 0.2, 0.3), "item": Rect2(0.8, 0.7, 0.2, 0.3)}
+	const ZONES := {"left": Rect2(0.0, 0.7, 0.19, 0.3), "right": Rect2(0.19, 0.7, 0.19, 0.3), "drift": Rect2(0.6, 0.7, 0.2, 0.3), "look": Rect2(0.8, 0.7, 0.2, 0.3)}
 	var fingers := {}   # touch index -> zone
 
 	func _init() -> void:
@@ -1758,6 +1746,6 @@ class TouchPad extends Control:
 			var on := down(z)
 			draw_rect(r, Color(1, 1, 1, 0.3 if on else 0.12))
 			draw_rect(r, Color(1, 1, 1, 0.5), false, 3.0)
-			var word := {"left": "<", "right": ">", "drift": tr("Drift").to_upper(), "item": tr("Item").to_upper()}[z] as String
+			var word := {"left": "<", "right": ">", "drift": tr("Drift").to_upper(), "look": tr("Look back").to_upper()}[z] as String
 			var fs := int(minf(r.size.y * 0.3, r.size.x * 0.24)) if word.length() > 1 else int(r.size.y * 0.5)
 			draw_string(font, r.position + Vector2(0, r.size.y / 2.0 + fs * 0.35), word, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, Color(1, 1, 1, 0.85))

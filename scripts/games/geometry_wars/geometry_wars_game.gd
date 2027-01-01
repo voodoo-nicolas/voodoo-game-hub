@@ -1870,7 +1870,11 @@ func _show_result() -> void:
 	else:
 		# Wide enough that "Play Again" (ES "Jugar de nuevo") stays on one line once GameInfo docks
 		# the card and shrinks it to 3/4.
-		row.add_child(_result_button("Play Again", HomeKit.LIME, _restart_current, 240.0))
+		var again := _result_button("Play Again", HomeKit.LIME, _restart_current, 290.0)
+		again.autowrap_mode = TextServer.AUTOWRAP_OFF   # smaller letters before a second line (§9.8a frame)
+		again.clip_text = true
+		again.set_meta("fit", true)
+		row.add_child(again)
 	var home_b := _result_button("🏠 Home", HomeKit.PURPLE, _go_home)
 	HomeKit.bare_button(home_b, HomeKit.PURPLE)
 	row.add_child(home_b)
@@ -2803,6 +2807,7 @@ func _build_home() -> void:
 		"pause_top": _make_star_bar,
 		"help": HELP,
 		"info": info,
+		"play_look": "hud", "play_color": Color("ff2bd6"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "A neon voodoo shooter. Break the swarm with a storm of pins.",
 		"logo": _draw_home_logo,
@@ -2815,6 +2820,7 @@ func _build_home() -> void:
 		"helps": [{"text": "❤ Extra life", "how": "Gives you one more life, right now.", "action": _help_life}],
 		"board_note": "Your best Endless score.",
 	})
+	campaign.kit = home
 	add_child(home)
 
 ## Endless and the Campaign, then every classic mode a campaign boss has

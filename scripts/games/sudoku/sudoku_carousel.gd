@@ -172,7 +172,9 @@ class Menu extends Base:
 			# best times are in 🏆 Records (no description lines on doors, skill §2)
 			var b := door(rows[i / 2], kit.tr(d.capitalize()).to_upper(), art, _start.bind(d))
 			for st in ["normal", "hover", "pressed", "focus"]:
-				var sb: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
+				var sb := b.get_theme_stylebox(st).duplicate() as StyleBoxFlat
+				if sb == null:
+					continue
 				sb.set_corner_radius_all(36)  # a rounded card, not a circle when the door is narrow
 				b.add_theme_stylebox_override(st, sb)
 		# The subscribers' extra level; a free player's tap opens the hub's card. Not shown on an app
@@ -224,7 +226,7 @@ class Menu extends Base:
 	## The big word a little higher: a small line sits under it.
 	func _raise(b: Button) -> void:
 		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
-			var sb: StyleBoxFlat = b.get_theme_stylebox(st)
+			var sb := b.get_theme_stylebox(st)
 			sb.content_margin_top = 0.0
 			sb.content_margin_bottom = 34.0
 

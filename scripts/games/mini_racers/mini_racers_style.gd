@@ -12,6 +12,7 @@ const GOLD := Color("ffc81e")
 const TANG := Color("ff7a3c")
 const RED := Color("e8404f")
 const GO := Color("46c25a")
+const PLAY := Color("3a9bf0")   # START / NEXT (STANDARDS §9.8a: never the big green button); a toy blue beside the yellow ruler
 const TAPE := Color("f3e2b0")
 const NIGHT := Color("191129")
 const LIME := Color("7cff4a")

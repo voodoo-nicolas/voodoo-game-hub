@@ -274,6 +274,7 @@ func _build_home() -> void:
 		"no_rotate": true,  # portrait-locked
 		"help": preload("res://scripts/games/sudoku/sudoku_help.gd"),
 		"info": info,
+		"play_look": "nine", "play_color": Color("3c8cff"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Fill the grid. Every row, column and box: 1 to 9.",
 		"modes": modes,
@@ -734,6 +735,7 @@ func _build_win_dialog() -> void:
 
 	var again_btn := Button.new()
 	again_btn.text = tr("New Puzzle")   # was: tr("Play Again")
+	again_btn.set_meta("go", true)   # the kit dresses it like PLAY
 	again_btn.custom_minimum_size = Vector2(220, 56)
 	again_btn.add_theme_font_size_override("font_size", 28)
 	again_btn.pressed.connect(func():

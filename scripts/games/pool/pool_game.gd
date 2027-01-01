@@ -250,6 +250,7 @@ func _build_ui() -> void:
 		"art": ART,
 		"help": HELP,
 		"info": info,
+		"play_look": "pool", "play_color": Color("2a6fc4"),  # STANDARDS §9.8a
 		"accent": HomeKit.LIME,
 		"solo_heading": "vs Computer",
 		"subtitle": "8-ball. Solids or stripes, then the black. Chalk up.",

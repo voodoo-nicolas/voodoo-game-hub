@@ -171,6 +171,7 @@ func _build_ui() -> void:
 		"menu_color": Color("a6e22e"),
 		"help": HELP,
 		"info": info,
+		"play_look": "peaks", "play_color": Color("5aa8ff"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "One up or one down. Clear the three peaks.",
 		"logo": _draw_home_logo,

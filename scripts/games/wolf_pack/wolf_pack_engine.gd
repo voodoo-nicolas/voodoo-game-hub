@@ -439,7 +439,8 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 	# posts and rival packs that come with them, added after the map's own (their ids keep their numbers).
 	poi = []
 	if bool(map_d.get("poi", false)):
-		var gen: Dictionary = Places.generate(terrain, map_d)
+		# var gen: Dictionary = Places.generate(terrain, map_d)
+		var gen: Dictionary = Places.ready_for(terrain, map_d)   # 2026-12-31: made ahead, kept with the land
 		poi = gen.places
 		for key in ["herds", "fish", "finds", "carcasses", "berries", "posts", "rivals"]:
 			if not map_d.has(key):
@@ -546,6 +547,10 @@ func start(map_d: Dictionary, mission_d: Dictionary, rank_v: int, role_v: String
 		var x: float = W - 90.0 if den.x < W / 2.0 else 90.0
 		raid_points = [Vector2(x, H * 0.2), Vector2(x, H * 0.5), Vector2(x, H * 0.8)]
 	_reveal()
+
+## A map of wolf_pack_data.gd in world px, as start() makes it.
+static func stretched(map_d: Dictionary) -> Dictionary:
+	return _stretch(map_d, WORLD_K * float(map_d.get("grow", 1.0)))
 
 ## A copy of a map / mission dictionary with every position (Vector2, Rect2) and the map size
 ## multiplied by k. Radii, counts and times stay as they are.

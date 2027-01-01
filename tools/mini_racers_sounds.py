@@ -111,39 +111,66 @@ def squash():
     return fade(norm(np.sin(ph) * np.exp(-t * 14) + 0.5 * click, -20), 0.002, 0.08)
 
 
-def windup():
-    """The mouse: a key ratchets round, then the spring lets go."""
-    n, t = ax(0.95)
-    x = np.zeros(n)
-    for k in range(9):
-        at = int((0.02 + 0.045 * k) * SR)
-        m = int(0.02 * SR)
-        c = np.arange(m) / SR
-        x[at:at + m] += (np.sin(2 * np.pi * 2300 * c) + 0.6 * np.sin(2 * np.pi * 3900 * c) + 0.5 * rng.standard_normal(m)) * np.exp(-c * 330)
-    w = np.maximum(t - 0.46, 0)
-    whirr = 2 * ((np.cumsum(240 + 330 * np.minimum(w * 4, 1)) / SR) % 1) - 1
-    x += (t > 0.46) * band(whirr, lambda f: bump(f, 1500, 900)) * np.exp(-w * 4) * 1.2
-    return fade(norm(x, -18), 0.001, 0.15)
-
-
-def fizz():
-    """A bottle cap and soda rushing out."""
-    n, t = ax(1.0)
-    foam = band(rng.standard_normal(n), lambda f: bump(f, 6200, 2600) + 0.5 * bump(f, 3000, 900))
-    foam /= np.abs(foam).max()
-    drops = np.zeros(n)
-    for _ in range(90):
-        at = int(rng.uniform(0.05, 0.85) * SR)
-        m = int(0.012 * SR)
-        c = np.arange(m) / SR
-        drops[at:at + m] += np.sin(2 * np.pi * rng.uniform(1400, 4200) * c * (1 + 9 * c)) * np.exp(-c * 260) * rng.uniform(0.2, 0.7)
-    pop = np.sin(2 * np.pi * np.cumsum(500 + 800 * np.exp(-t * 60)) / SR) * np.exp(-t * 55)
-    return fade(norm(foam * np.exp(-t * 3.2) + 0.5 * drops + 1.3 * pop, -18), 0.001, 0.3)
-
-
 def whoosh():
     n, t = ax(0.5)
     return fade(norm(swept(n, 300, 1700, 1.2, lambda u: np.sin(np.pi * u)) * np.sin(np.pi * t / t[-1]) ** 1.3, -20), 0.02, 0.15)
+
+
+def growl():
+    """The cat, deep in its chest: a slow rattle of the throat that swells, teeth bared at the end."""
+    n, t = ax(1.35)
+    note = 62 + 26 * np.sin(np.pi * t / t[-1]) + 3 * np.sin(2 * np.pi * 5 * t)
+    x = throat(note, 0.55, [(np.full(n, 330.0), 170, 1.0), (np.full(n, 860.0), 260, 0.55), (np.full(n, 2300.0), 700, 0.22)], n)
+    x *= 0.55 + 0.45 * np.abs(np.sin(np.pi * 23 * t + 1.5 * np.sin(2 * np.pi * 3 * t)))
+    hiss = band(rng.standard_normal(n), lambda f: bump(f, 5200, 1900))
+    hiss /= np.abs(hiss).max()
+    swell = np.minimum(t / 0.35, 1) * np.minimum((t[-1] - t) / 0.35, 1)
+    return fade(norm((x + 0.22 * hiss * (t > 0.7) * np.minimum((t - 0.7).clip(0) * 4, 1)) * swell, -15), 0.02, 0.2)
+
+
+def chomp():
+    """Teeth meeting on tin, a second bite, and down it goes."""
+    n, t = ax(1.05)
+    x = np.zeros(n)
+    for at, g in ((0.0, 1.0), (0.22, 0.7)):
+        w = (t - at).clip(0)
+        on = t >= at
+        crack = band(rng.standard_normal(n) * np.exp(-w * 70) * on, lambda f: bump(f, 2600, 1500) + 0.5 * bump(f, 700, 300))
+        x += g * crack / np.abs(crack).max()
+        x += g * on * 0.8 * np.sin(2 * np.pi * np.cumsum(70 + 130 * np.exp(-w * 30)) / SR) * np.exp(-w * 20)
+        for f0 in (1310, 2090, 3370):
+            x += g * on * 0.10 * np.sin(2 * np.pi * f0 * w) * np.exp(-w * 22)
+    w = (t - 0.55).clip(0)
+    gulp_ = np.sin(2 * np.pi * np.cumsum(210 - 120 * np.minimum(w / 0.12, 1) + 190 * ((w - 0.14) / 0.12).clip(0, 1)) / SR)
+    x += 0.9 * gulp_ * (t >= 0.55) * np.minimum(w * 60, 1) * np.exp(-((w - 0.12) / 0.11) ** 2)
+    return fade(norm(x, -15), 0.001, 0.12)
+
+
+def paws():
+    """Two big soft feet landing, one just after the other."""
+    n, t = ax(0.34)
+    x = np.zeros(n)
+    for at, g in ((0.0, 1.0), (0.085, 0.75)):
+        w = (t - at).clip(0)
+        on = t >= at
+        pad = band(rng.standard_normal(n) * np.exp(-w * 45) * on, lambda f: bump(f, 260, 180))
+        x += g * (on * np.sin(2 * np.pi * np.cumsum(44 + 70 * np.exp(-w * 35)) / SR) * np.exp(-w * 17) + 0.35 * pad / np.abs(pad).max())
+    return fade(norm(x, -17), 0.002, 0.08)
+
+
+def hiss():
+    """The spider close by: a dry breath through its fangs and the ticking of eight feet."""
+    n, t = ax(1.5)
+    x = band(rng.standard_normal(n), lambda f: bump(f, 6800, 2600) + 0.35 * bump(f, 3100, 900))
+    x /= np.abs(x).max()
+    x *= np.minimum(t / 0.08, 1) * (0.65 + 0.35 * np.sin(2 * np.pi * 38 * t)) * np.exp(-t * 1.7)
+    for k in range(34):
+        at = int((0.05 + 0.041 * k + rng.uniform(-0.01, 0.01)) * SR)
+        m = int(0.009 * SR)
+        c = np.arange(m) / SR
+        if at + m < n:
+            x[at:at + m] += (np.sin(2 * np.pi * rng.uniform(1900, 3600) * c) + 0.5 * rng.standard_normal(m)) * np.exp(-c * 700) * rng.uniform(0.25, 0.6)
+    return fade(norm(x, -18), 0.004, 0.3)
 
 
 rr.LOOPS = {
@@ -156,8 +183,8 @@ rr.LOOPS = {
     "gravel": lambda: gravel(2.0, -18),
     "wind": lambda: wind(3.0, -20),
 }
-rr.SHOTS = {"nitro": rr.nitro, "backfire_1": lambda: rr.backfire(0), "bubble_on": rr.bubble_on, "bubble_out": rr.bubble_out, "bubble_pop": rr.bubble_pop,
-            "meow": meow, "woof": woof, "screech": screech, "boing": boing, "splat": splat, "squash": squash, "windup": windup, "fizz": fizz, "whoosh": whoosh}
+rr.SHOTS = {"nitro": rr.nitro, "backfire_1": lambda: rr.backfire(0), 
+            "meow": meow, "woof": woof, "screech": screech, "boing": boing, "splat": splat, "squash": squash, "whoosh": whoosh, "growl": growl, "chomp": chomp, "paws": paws, "hiss": hiss}
 rr.LATER = {"crowd_cheer": rr.crowd_cheer}
 
 if __name__ == "__main__":

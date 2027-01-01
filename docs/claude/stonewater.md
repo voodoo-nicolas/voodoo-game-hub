@@ -674,3 +674,18 @@ Tests: `tools/test_wolf_isles.gd` (new, 254 checks; `-- --map` prints the band a
   puffins too); the far outlines are simple drawn shapes, not the islands' true outlines; the 2D map shows the mean
   tide; a lone wolf may turn up by the islands' herds (left as is); the Tide Cave is a cave like the Sea Cave,
   nothing in it follows the tide.
+
+## A start without a standstill (pack v33, 2026-12-31; owner: "Fix Stonewater")
+Until v32, PLAY stood still for about 93 s on the owner's PC on every start (104-165 s on a first one). Same land, same look:
+the built world was compared item by item (8,242 lines: heights, places, meshes, trees, props), with and without the stored land.
+- **Never shown, yet painted at every start**: the flat ground and corner map (`CORNER_MAP`), the flat den and spire. About 45 s. Off.
+- **`wolf_pack_prep.gd`**: land, places, ground shapes, hills, season and map pictures on a thread of its own, started behind the
+  menu. Kept in `user://wolf_pack_land.bin` (6 MB); the name inside holds a hash of the map and of the five scripts that make the land
+  (`MAKERS`): change one and it is made afresh. **A new script that shapes the land goes into `MAKERS`.**
+- **`world.rebuild()` is a coroutine**: `await breath()` between things gives a frame back every 12 ms while `world.sliced`. In tests and
+  tools (headless or `--script`) it never waits, so the world is there when the call returns, as before. `await` it all the same.
+- **Ground functions read `world.lt`** (the land being built), not `game.engine.terrain`: the thread uses them before the engine has it.
+- Nothing runs or saves while `loading or warm.busy`.
+- **Foxes** (about 100) get a body only in sight, from a small pool.
+- **First start**: `warm_start.gd` with `PLAIN` and `ones_steps()` (one hidden example of each shader on each kind of shape), after the film.
+  A new shader or material kind in the world = one line in each. `_recolor` keeps the models' own materials (`_raw_mats`).
