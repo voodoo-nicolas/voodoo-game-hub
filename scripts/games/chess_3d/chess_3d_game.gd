@@ -30,6 +30,7 @@ const Shelf = preload("res://scripts/games/chess_3d/chess_3d_shelf.gd")
 const Flat = preload("res://scripts/games/chess_3d/chess_3d_flat.gd")
 const School = preload("res://scripts/games/chess_3d/chess_3d_school.gd")
 const Sets = preload("res://scripts/games/chess_3d/chess_3d_sets.gd")
+const Wardrobe = preload("res://scripts/games/chess_3d/chess_3d_wardrobe.gd")
 const Styles = preload("res://scripts/games/chess_3d/chess_3d_styles.gd")
 const ANIMS := ["Full", "Fast", "Off"]
 const FAST := 2.5
@@ -82,6 +83,9 @@ var progress: Progress
 var cloud: Node = null
 var shelf: Shelf
 var school: School
+var wardrobe: Wardrobe
+var trial_set := ""                # a set the player does not have, on the board for this one game
+var _trial_next := ""
 var lesson_dialog: ColorRect
 var skull := false                 # Skull mode: the neon board in both views
 static var reopen_lessons := false # back on the Landing after a lesson: its list opens again (the scene is loaded anew)
@@ -164,6 +168,7 @@ func _ready() -> void:
 	shelf = Shelf.new(self)
 	shelf.migrate()
 	school = School.new(self)
+	wardrobe = Wardrobe.new(self)
 	game = Match.new()
 	game.turn.connect(_on_turn)
 	game.rewound.connect(_on_rewound)
@@ -171,6 +176,7 @@ func _ready() -> void:
 	_load_prefs()
 	_build_ui()
 	apply_set()
+	wardrobe.sync.call_deferred()
 	if reopen_lessons:
 		reopen_lessons = false
 		school.open_list.call_deferred()
@@ -689,7 +695,7 @@ func set_wanted() -> String:
 ## Puts a set on the board: its figures, its army colours (the player's own colour only where the set takes one),
 ## its board.
 func apply_set(id: String = "") -> void:
-	if id == "":
+	if id == "" or not Sets.has(id):
 		id = set_wanted()
 	if world == null:
 		return
@@ -698,6 +704,18 @@ func apply_set(id: String = "") -> void:
 		world.use_set(Sets.kit(id))
 	_paint()
 	apply_look()
+
+## One game against the computer with a set the player has not got (the SETS card): the next game or the Landing
+## puts their own back.
+func try_set(id: String) -> void:
+	_trial_next = id
+	home.play_now(_try_start)
+
+func _try_start() -> void:
+	last_mode = "cpu"
+	_start({"mode": "cpu", "level": level, "side": side, "clock_limit": 0, "increment": 0})
+	if trial_set != "":
+		home.help_toast(tr("Trying the %s set for this game") % Sets.text(Sets.manifest(trial_set)), 3.0)
 
 ## Skull mode, from the kit (the Landing's badge, Options > Look).
 func _set_skin(skin: String) -> void:
@@ -829,6 +847,9 @@ func show_start() -> void:
 		stage.finish()
 	school.stop()
 	_show = true
+	trial_set = ""
+	_trial_next = ""
+	apply_set()
 	_apply_view()
 	_apply_anim()
 	world.process_mode = Node.PROCESS_MODE_ALWAYS   # the kit pauses the tree while the Landing is up
@@ -949,6 +970,8 @@ func _start(cfg: Dictionary) -> void:
 	slot_id = ""
 	film = {}
 	_counted = false
+	trial_set = _trial_next
+	_trial_next = ""
 	_quiet = true
 	game.start(cfg)
 	_quiet = false
@@ -960,10 +983,12 @@ func begin_lesson_board(fen: String) -> void:
 	film = {}
 	slot_id = ""
 	_counted = true
+	trial_set = ""
 	_quiet = true
 	game.start({"mode": "local", "fen": fen, "free": true, "side": E.WHITE})
 	_quiet = false
 	show_stop()
+	apply_set()
 	_apply_view()
 	_apply_anim()
 	for d in [end_dialog, promo_dialog, more_dialog, ask_dialog, film_dialog, lesson_dialog]:
@@ -1016,6 +1041,7 @@ func _back_to_lessons() -> void:
 func _begin_play() -> void:
 	show_stop()
 	school.stop()
+	apply_set(trial_set)
 	_apply_view()
 	_apply_anim()
 	for d in [end_dialog, promo_dialog, more_dialog, ask_dialog, film_dialog, lesson_dialog]:
@@ -1333,6 +1359,7 @@ func _replay_last() -> void:
 
 func _begin_film(e: Dictionary) -> void:
 	_stop_thinking()
+	trial_set = ""
 	var fen := str(e.get("fen", ""))
 	# the moves as "e2e4": kept with the game, or read from its notation (a pasted PGN)
 	var probe := Match.new()
@@ -1525,6 +1552,7 @@ func _resume_text() -> String:
 func _load_saved_game() -> void:
 	_stop_thinking()
 	film = {}
+	trial_set = ""
 	var d = SaveUtil.read(SAVE_PATH)
 	_quiet = true
 	var ok := game.from_save(d)
@@ -1586,6 +1614,9 @@ func review_lesson_end() -> void:
 	school.move(E.square_from_name("b1"), E.square_from_name("e1"), E.QUEEN)
 	stage.finish()
 	school.next()
+
+func review_sets() -> void:
+	wardrobe.open()
 
 func review_skull() -> void:
 	_set_skin("voodoo")

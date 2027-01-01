@@ -38,6 +38,16 @@ extends Node
 ##
 ## Games never reference Store (packs run on older apps): only the hub,
 ## Options, the paywall and GameInfo do.
+##
+## ONE-TIME ITEMS and OWNED GAMES (owner 2026-12-31, docs/BILLING.md; first user: Chess 3D's sets). A game
+## asks these the pack-safe way (`has_method`): an app without them = nothing bought.
+## - owns_item(product), item_price(product), want_prices([products]), buy_item(product): a product of
+##   Config.STORE_ITEM_PREFIXES, bought once (entitlement kind "item"). Subscribers do NOT get items.
+## - owns_game(id): the player BOUGHT that game (its own Play app's full version: kind "solo"; or the
+##   single game when those were sold: kind "game"). A subscription is not owning.
+## - items_fresh(): the server answered in this run, so "not owned" is news (a refund) and not an old copy.
+## - redeem_code(code, on_done): a code our server gave out in a game's own app marks it owned here.
+## - report_purchase(product, token): a game's own app tells the server about its purchase (solo.gd).
 
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const Config = preload("res://scripts/common/config.gd")
@@ -188,6 +198,80 @@ static func _live(e: Dictionary, now: int) -> bool:
 		return true
 	var exp = e.get("expires", null)
 	return exp == null or int(exp) > now
+
+# ---------- one-time items, owned games ----------
+
+static func is_item(product_id: String) -> bool:
+	for p in Config.STORE_ITEM_PREFIXES:
+		if product_id.begins_with(p) and product_id.length() > str(p).length():
+			return true
+	return false
+
+func owns_item(product_id: String) -> bool:
+	for e in status.get("entitlements", []):
+		if e is Dictionary and str(e.get("kind", "")) == "item" and str(e.get("product_id", "")) == product_id and _live(e, server_now()):
+			return true
+	return false
+
+func owns_game(id: String) -> bool:
+	for e in status.get("entitlements", []):
+		if e is Dictionary and ["game", "solo"].has(str(e.get("kind", ""))) and str(e.get("game", "")) == id and _live(e, server_now()):
+			return true
+	return false
+
+func items_fresh() -> bool:
+	return _last_fetch_msec >= 0
+
+## "" until Play has told the price.
+func item_price(product_id: String) -> String:
+	return str(prices.get(product_id, ""))
+
+func want_prices(product_ids: Array) -> void:
+	var ids := product_ids.filter(func(p): return is_item(str(p)))
+	if billing.available and not ids.is_empty():
+		billing.query_prices(ids, HUB_PRODUCT)
+	refresh()
+
+func buy_item(product_id: String) -> void:
+	if is_item(product_id):
+		_start_purchase(product_id, false)
+
+func report_purchase(product_id: String, token: String) -> void:
+	if token == "" or token.begins_with("fake-") or _verified.has(token):
+		return
+	_pending_purchases[token] = product_id
+	_save()
+	_verify(product_id, token)
+
+## `on_done.call(ok: bool, message: String)`.
+func redeem_code(code: String, on_done: Callable) -> void:
+	if not Auth.is_logged_in():
+		_done_text(on_done, false, tr("Sign in first, so your purchase follows you to every device."))
+		return
+	var http := HTTPRequest.new()
+	http.timeout = Config.HTTP_TIMEOUT
+	add_child(http)
+	http.request_completed.connect(_on_code.bind(http, on_done))
+	var headers := PackedStringArray(["apikey: " + Config.SUPABASE_ANON_KEY, "Authorization: Bearer " + Auth.access_token, "Content-Type: application/json"])
+	if http.request(Config.SUPABASE_URL + "/functions/v1/owned-code", headers, HTTPClient.METHOD_POST,
+			JSON.stringify({"action": "redeem", "code": code.strip_edges().to_upper()})) != OK:
+		http.queue_free()
+		_done_text(on_done, false, tr("No connection. Try again in a moment."))
+
+func _on_code(result: int, code: int, _h: PackedStringArray, raw: PackedByteArray, http: HTTPRequest, on_done: Callable) -> void:
+	http.queue_free()
+	var data = JSON.parse_string(raw.get_string_from_utf8())
+	if result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300 and data is Dictionary and data.get("status") is Dictionary:
+		_apply_status(data.status)
+		_done_text(on_done, true, "")
+		return
+	var err := str(data.get("error", "")) if data is Dictionary else ""
+	_done_text(on_done, false, tr("That code was already used on another account.") if err == "code_used"
+		else (tr("That code is not known. Check it and try again.") if err == "bad_code" else tr("No connection. Try again in a moment.")))
+
+static func _done_text(cb: Callable, ok: bool, text: String) -> void:
+	if cb.is_valid():
+		cb.call(ok, text)
 
 func is_subscribed() -> bool:
 	return access_state({"id": "_any"}, status, server_now(), {"enabled": true}, true).state == "subscribed"
@@ -479,6 +563,11 @@ func _grant_fake(product_id: String) -> void:
 	if not status.has("entitlements"):
 		status["entitlements"] = []
 	var hub := product_id == HUB_PRODUCT
+	if is_item(product_id):     # bought once, kept
+		status.entitlements.append({"product_id": product_id, "kind": "item", "game": null, "state": "active", "expires": null, "fake": true})
+		changed.emit()
+		purchase_done.emit(product_id)
+		return
 	status.entitlements.append({"product_id": product_id, "kind": "hub" if hub else "game",
 			"game": null if hub else game_of(product_id), "state": "active",
 			"expires": server_now() + 30 * 86400, "fake": true})  # games are monthly too

@@ -37,7 +37,7 @@ func _run() -> void:
 	await process_frame
 	var a := OS.get_cmdline_user_args()
 	match a[0] if a.size() > 0 else "world":
-		"world": await _world(int(a[1]) if a.size() > 1 else 1)
+		"world": await _world(int(a[1]) if a.size() > 1 else 1, a[2] if a.size() > 2 else "")
 		"flat": await _flat(int(a[1]) if a.size() > 1 else 1)
 		"lessons": _lessons()
 		"sets": await _sets(int(a[1]) if a.size() > 1 else 1)
@@ -357,6 +357,7 @@ func _sets(seed_value: int) -> void:
 		var u = m.get("unlock")
 		check(u is Array and not u.is_empty(), "set %s says how it is unlocked" % m.id)
 	check((shipped[0].unlock as Array).any(func(x): return str(x.get("type", "")) == "free"), "the basic set is free")
+	_unlock_rules(shipped)
 	var basic: Dictionary = Sets.kit("basic")
 	check(Sets.kit("no_such_set").id == "basic", "a set that is gone gives the basic set")
 	check(basic.pieces[1][2].mount.bone == "Torso2" and basic.pieces[-1][4].stone and basic.pieces[1][3].ranged and basic.fight[1].size() == 2
@@ -455,6 +456,40 @@ func _sets(seed_value: int) -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp.path_join(d).path_join(file)))
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp.path_join(d)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
+
+## Who may use a set: the rule alone (chess_3d_sets.gd), asked with made-up facts.
+func _unlock_rules(shipped: Array) -> void:
+	var none := {"items": {}, "games": {}, "flags": {}, "live": {}, "day": "06-15"}
+	var paid := {"id": "paid", "unlock": [{"type": "purchase"}]}
+	var linked := {"id": "linked", "unlock": [{"type": "purchase"}, {"type": "ownsGame", "game": "ink_ninja"}, {"type": "achievement", "game": "crypt_crawler", "flag": "story"}]}
+	var earned := {"id": "earned", "earnOnly": true, "unlock": [{"type": "purchase"}, {"type": "achievement", "game": "crypt_crawler", "flag": "story"}]}
+	var yule := {"id": "yule", "unlock": [{"type": "purchase"}, {"type": "season", "from": "12-01", "to": "01-06"}]}
+	check(Sets.sku(paid) == "chess_set_paid" and Sets.sku({"id": "x", "unlock": [{"type": "purchase", "sku": "chess_set_other"}]}) == "chess_set_other", "a set's product id")
+	check(Sets.open_by({"id": "b", "unlock": [{"type": "free"}]}, none) == "free" and Sets.is_free({"id": "b", "unlock": [{"type": "free"}]}), "free is open to all")
+	check(Sets.open_by(paid, none) == "" and not Sets.is_free(paid), "a paid set is locked with nothing in hand")
+	check(Sets.open_by(paid, {"items": {"chess_set_paid": true}}) == "purchase", "bought: open")
+	check(Sets.open_by(paid, {"items": {"chess_set_linked": true}, "games": {"ink_ninja": true}, "flags": {"crypt_crawler/story": true}}) == "", "another set's purchase, a game, a badge: not this set")
+	check(Sets.open_by(linked, {"games": {"ink_ninja": true}}) == "ownsGame", "owning the linked game opens it")
+	check(Sets.open_by(linked, {"games": {"chess": true}}) == "", "owning another game does not")
+	check(Sets.open_by(linked, {"flags": {"crypt_crawler/story": true}}) == "achievement", "the badge opens it")
+	check(Sets.open_by(linked, {"flags": {"crypt_crawler/other": true, "ink_ninja/story": true}}) == "", "another badge does not")
+	check(Sets.open_by(linked, {"items": {"chess_set_linked": true}, "flags": {"crypt_crawler/story": true}}) == "achievement", "bought AND earned: kept as earned, the one that stays")
+	check(Sets.entries(earned).size() == 1 and Sets.open_by(earned, {"items": {"chess_set_earned": true}}) == "", "earn only: no purchase way in")
+	check(Sets.open_by(earned, {"flags": {"crypt_crawler/story": true}}) == "achievement", "earn only: the badge")
+	for day in ["12-01", "12-25", "12-31", "01-01", "01-06"]:
+		check(Sets.open_by(yule, {"day": day}) == "season", "a season set is open on " + day)
+	for day in ["11-30", "01-07", "06-15", "", "1-1"]:
+		check(Sets.open_by(yule, {"day": day}) == "", "and closed on '%s'" % day)
+	check(Sets.in_season("07-04", "07-01", "07-31") and not Sets.in_season("08-01", "07-01", "07-31"), "a season inside one year")
+	check(Sets.open_by({"id": "s", "unlock": [{"type": "subscriber"}]}, {"items": {}, "games": {}, "subscriber": true}) == "", "a subscription opens no set (owner): the entry type is not known")
+	check(Sets.open_by({"id": "s", "unlock": "free"}, none) == "" and Sets.open_by({"id": "s"}, none) == "", "a broken unlock list opens nothing")
+	check(not Sets.linked_live(linked.unlock[1], none) and Sets.linked_live(linked.unlock[1], {"live": {"ink_ninja": true}}), "is the linked game out yet")
+	for m in shipped:
+		for e in m.get("unlock", []):
+			check(e is Dictionary and Sets.TYPES.has(str(e.get("type", ""))), "set %s: unlock type %s is known" % [m.id, str(e.get("type", "")) if e is Dictionary else "?"])
+			if e is Dictionary and ["ownsGame", "achievement"].has(str(e.get("type", ""))):
+				check(str(e.get("game", "")) != "" and (str(e.type) == "ownsGame" or str(e.get("flag", "")) != ""), "set %s: the linked game (and badge) is named" % m.id)
+		check(Sets.is_free(m) or not Sets.entries(m).is_empty(), "set %s can be had some way" % m.id)
 
 func _lessons() -> void:
 	var n := 0
@@ -680,11 +715,16 @@ func _flat(seed_value: int) -> void:
 	print("flat: %d moves" % moves)
 	f.queue_free()
 
-func _world(seed_value: int) -> void:
+## `set_id`: whole games with that set on the board (`-- world 3 pirates`); "" = the basic set.
+func _world(seed_value: int, set_id: String = "") -> void:
 	seed(seed_value)
 	var w := World.new()
 	root.add_child(w)
 	w.set_process(false)
+	if set_id != "":
+		check(Sets.has(set_id) and Sets.problems(set_id).is_empty(), "set %s is whole: %s" % [set_id, ", ".join(Sets.problems(set_id))])
+		w.use_set(Sets.kit(set_id))
+		check(str(World.Figure.kit.id) == set_id, "the set is on the board")
 	var longest := 0.0
 	for spec in [["r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "e1g1"], ["r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1", "e8c8"],
 			["4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "e5d6"], ["3rk3/4P3/8/8/8/8/8/4K3 w - - 0 1", "e7d8n"], ["4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a7a8q"]]:
@@ -1039,3 +1079,79 @@ func _game() -> void:
 	g.home.go_home()       # loads the scene again
 	await _wait(func(): return current_scene != null and is_instance_valid(current_scene) and current_scene.get("_show") == true, 15.0)
 	check(current_scene != null and current_scene.get("_show") == true, "the Landing's battle again")
+	await _sets_on_screen(current_scene)
+
+## The SETS card on the real screen, with a made-up paid set and made-up facts (no store in a test).
+func _sets_on_screen(g) -> void:
+	var tmp := "user://test_chess_3d_sets2"
+	_fixture(tmp, "paid", {"name": "Paid", "name_es": "De pago", "order": 5, "recolour": false, "board": {"light": "c9d6c0", "dark": "31402f"},
+		"unlock": [{"type": "purchase"}, {"type": "ownsGame", "game": "ink_ninja"}, {"type": "achievement", "game": "crypt_crawler", "flag": "story"}]})
+	Sets.roots = [Sets.ROOT, tmp]
+	Sets.reset()
+	var W = g.Wardrobe
+	var Figure = World.Figure
+	W.facts_test = {"fresh": true, "items": {}, "games": {}, "flags": {}, "live": {"ink_ninja": true}, "day": "06-15"}
+	g.progress.lock_set("paid")
+	g.progress.use_set("basic")
+	check(g.wardrobe.sync(false).is_empty() and not g.wardrobe.usable("paid") and g.wardrobe.usable("basic"), "a set nobody gave is locked; the basic set is open")
+	check(g.find_child("Sets", true, false) != null, "the Landing has the SETS button")
+	g.wardrobe.open()
+	var card: Node = g.wardrobe.body
+	await process_frame
+	check(card.find_child("buy_paid", true, false) != null and card.find_child("try_paid", true, false) != null and card.find_child("use_paid", true, false) == null,
+		"a locked set offers Buy and Try, not Use")
+	check(card.find_child("use_basic", true, false) != null and card.find_child("use_basic", true, false).disabled and card.find_child("buy_basic", true, false) == null,
+		"the basic set is the one in use, with nothing to buy")
+	var m: Dictionary = Sets.manifest("paid")
+	var lines: Array = Sets.entries(m).map(func(e): return g.wardrobe.way_text(e, m, W.facts_test, false))
+	check(lines.size() == 3 and str(lines[1][0]).contains("Ink Ninja") and not bool(lines[1][1]), "the card says: free if you own the linked game")
+	check(str(lines[2][0]).contains("coming soon") and str(lines[2][0]).contains("Crypt Crawler"), "a linked game that is not out reads 'coming soon'")
+	# try it for one game
+	g.wardrobe._try("paid")
+	await _wait(func(): return g.playing and g.trial_set == "paid", 5.0)
+	check(g.playing and g.trial_set == "paid" and str(Figure.kit.id) == "paid" and g.game.mode == "cpu", "trying a set: one game against the computer, with it on the board")
+	check(g.progress.set_id() == "basic" and not g.wardrobe.usable("paid"), "trying gives nothing to keep")
+	check(g.world._board_mat.get_shader_parameter("light_a") != null, "the set's own board is on the table")
+	g.start_two()
+	check(g.trial_set == "" and str(Figure.kit.id) == "basic" and g.world.figures.size() == 32, "the next game is back on the player's own set")
+	# bought
+	W.facts_test.items = {"chess_set_paid": true}
+	var opened: Array = g.wardrobe.sync(false)
+	check(opened == ["paid"] and g.wardrobe.usable("paid") and str(g.progress.set_record("paid").get("how", "")) == "purchase", "bought: open, and kept with how it was got")
+	check(g.wardrobe.sync(false).is_empty(), "asked again: nothing new")
+	g.wardrobe._use("paid")
+	check(g.progress.set_id() == "paid" and str(Figure.kit.id) == "paid" and g.world.figures.size() == 32, "Use puts it on the board")
+	lines = Sets.entries(m).map(func(e): return g.wardrobe.way_text(e, m, W.facts_test, true))
+	check(bool(lines[0][1]) and not bool(lines[1][1]), "the card marks the way it was got")
+	# no answer from the store: the last word holds; a refund: locked again
+	W.facts_test.items = {}
+	W.facts_test.fresh = false
+	g.wardrobe.sync(false)
+	check(g.wardrobe.usable("paid") and g.progress.set_id() == "paid", "offline, a bought set stays")
+	W.facts_test.fresh = true
+	g.wardrobe.sync(false)
+	check(not g.wardrobe.usable("paid") and g.progress.set_id() == "basic" and str(Figure.kit.id) == "basic", "refunded: locked again, and the board is back on the basic set")
+	# the linked game, then its badge
+	W.facts_test.games = {"ink_ninja": true}
+	check(g.wardrobe.sync(false) == ["paid"] and str(g.progress.set_record("paid").how) == "ownsGame", "owning the linked game opens it")
+	lines = Sets.entries(m).map(func(e): return g.wardrobe.way_text(e, m, W.facts_test, true))
+	check(bool(lines[1][1]) and str(lines[0][0]).contains("Buy") and not bool(lines[0][1]), "got another way: the purchase line is no longer the way in")
+	W.facts_test.flags = {"crypt_crawler/story": true}
+	g.wardrobe.sync(false)
+	check(str(g.progress.set_record("paid").how) == "achievement", "earned as well: kept as earned")
+	W.facts_test.games = {}
+	W.facts_test.flags = {}
+	g.wardrobe.sync(false)
+	check(g.wardrobe.usable("paid"), "an earned set stays for good")
+	# a set that is gone from the pack: the board falls back
+	g.wardrobe._use("paid")
+	Sets.roots = [Sets.ROOT]
+	Sets.reset()
+	g.wardrobe.sync(false)
+	check(g.progress.set_id() == "basic" and str(Figure.kit.id) == "basic", "a set that no longer exists: back to the basic set")
+	g.progress.lock_set("paid")
+	W.facts_test = {}
+	for file in DirAccess.get_files_at(tmp.path_join("paid")):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp.path_join("paid").path_join(file)))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp.path_join("paid")))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))

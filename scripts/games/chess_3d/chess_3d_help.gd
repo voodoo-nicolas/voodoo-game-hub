@@ -22,6 +22,7 @@ const HOW := [
 	"Up to six games stay where you left them: Modes > Ongoing. Starting a new game keeps the others; Restart in the pause menu replaces the one on the board.",
 	"Your last 50 finished games are in Records > My Games. Tap one to watch it again on the board, fights and all, or paste a game (PGN) or a position (FEN) copied from another chess app.",
 	"More also copies the game (PGN) or the position (FEN) for other chess apps.",
+	"Sets on the first screen changes the armies of the 3D board. The Royal Guard is free. A locked set says every way to get it, and you can try it for one game first. Sets change the look only: rules, levels and take-backs are the same with all of them.",
 	"Options > Board view switches between the 3D battle and a classic flat board, also in the middle of a game. Animation: Full, Fast, or Off for pieces that simply move.",
 	"Modes > Learn has 43 lesson boards, from how each piece moves to checkmate in two, and a Daily Lesson of three boards. A hint is free there and halves the board's points.",
 	"Points buy boards and flat piece sets in Modes > Learn > Shop. A board shows in both views. They never buy anything that changes the game.",

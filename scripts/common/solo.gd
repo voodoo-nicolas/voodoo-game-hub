@@ -199,6 +199,39 @@ func _refresh_hub() -> void:
 
 func _on_signed_in() -> void:
 	_refresh_hub()
+	_tell_hub()
+
+## The hub account learns that this game is OWNED (owner 2026-12-31, docs/BILLING.md "Owned games"): signed in
+## with the hub account, the purchase goes to our server once, which checks it with Google. In the hub that
+## opens what owning this game gives (a chess set in Chess 3D). A refund takes it away again (Google tells the server).
+func _tell_hub() -> void:
+	var store := get_parent()
+	var auth := get_node_or_null("/root/Auth")
+	if owned and _token != "" and not _token.begins_with("fake-") and auth != null and auth.is_logged_in() \
+			and store != null and store.has_method("report_purchase"):
+		store.report_purchase(product(), _token)
+
+## For a player who does not sign in here: our server checks this phone's purchase with Google and gives out a
+## code; typed into the hub (Chess 3D > Sets > I have a code) it marks the game as owned on that account, once.
+## `on_done.call(code: String)`, "" = no purchase or no connection.
+func hub_code(on_done: Callable) -> void:
+	if not owned or _token == "" or _token.begins_with("fake-"):
+		on_done.call("")
+		return
+	var http := HTTPRequest.new()
+	http.timeout = Config.HTTP_TIMEOUT
+	add_child(http)
+	http.request_completed.connect(_on_hub_code.bind(http, on_done))
+	var headers := PackedStringArray(["apikey: " + Config.SUPABASE_ANON_KEY, "Authorization: Bearer " + Config.SUPABASE_ANON_KEY, "Content-Type: application/json"])
+	if http.request(Config.SUPABASE_URL + "/functions/v1/owned-code", headers, HTTPClient.METHOD_POST,
+			JSON.stringify({"action": "issue", "product_id": product(), "token": _token})) != OK:
+		http.queue_free()
+		on_done.call("")
+
+func _on_hub_code(result: int, code: int, _h: PackedStringArray, raw: PackedByteArray, http: HTTPRequest, on_done: Callable) -> void:
+	http.queue_free()
+	var data = JSON.parse_string(raw.get_string_from_utf8())
+	on_done.call(str(data.get("code", "")) if result == HTTPRequest.RESULT_SUCCESS and code < 300 and data is Dictionary else "")
 
 func _on_store_changed() -> void:
 	changed.emit()
@@ -221,6 +254,7 @@ func _on_purchased(product_id: String, token: String) -> void:
 	owned = true
 	_token = token
 	_save()
+	_tell_hub()
 	if not was:
 		changed.emit()
 		message.emit(tr("Unlocked. Thank you!"))
@@ -317,10 +351,27 @@ func build_unlock(body: Control, opts: Dictionary = {}) -> Button:
 		_style(opts, "bare", b)
 		b.pressed.connect(l[1])
 		row.add_child(b)
+	# Bought here, playing in the hub on another account (or not signed in here): a code from our server
+	# marks this game as owned there (hub_code()).
+	var code_btn := Button.new()
+	code_btn.text = tr("Code for %s") % Brand.NAME
+	code_btn.flat = true
+	code_btn.custom_minimum_size = Vector2(0, 48)
+	code_btn.add_theme_font_size_override("font_size", 20)
+	_style(opts, "bare", code_btn)
+	code_btn.visible = false
+	row.add_child(code_btn)
+	var show_code := func(code: String) -> void:
+		if is_instance_valid(note):
+			note.text = (tr("Your code: %s. Type it in %s: Chess 3D > Sets > I have a code. It works once.") % [code, Brand.NAME]) if code != "" \
+				else tr("No connection. Try again in a moment.")
+			note.visible = true
+	code_btn.pressed.connect(func() -> void: hub_code(show_code))
 	var state := {"done": false}
 	var redraw := func() -> void:
 		if not is_instance_valid(main):
 			return
+		code_btn.visible = owned and not _token.begins_with("fake-") and _token != ""
 		if unlocked():
 			main.text = tr("Unlocked. Play on")
 			if not state.done:

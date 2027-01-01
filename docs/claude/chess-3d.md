@@ -61,6 +61,20 @@ True first start: the Landing stands still 14.9 s + 5.5 s once (shaders), then t
 - Colours: `COLORS` in `chess_3d_figure.gd` (name, cloth, the enemy's colour); `paint(color, army)` dyes both armies, `sign_look` the flat signs. White keeps light armour, Black dark. Pref `color`.
 
 ## Where the build stands (second work order; update after every step)
+- 2027-01-01 step 10 done: who may use a set. **The rule** is in `_sets` (`entries`, `met`, `open_by`, `sku`, `in_season`): a set's
+  `"unlock"` list, ANY entry opens it: `free`, `purchase` (one-time product `chess_set_<id>`), `ownsGame {game}`,
+  `achievement {game, flag}`, `season {from, to}`; `"earnOnly": true` drops the purchase. No `subscriber` entry: the subscription
+  opens no set, and a subscriber does not own games (owner). **The facts** are gathered by `_wardrobe` (the SETS card): `Store.owns_item`
+  / `owns_game` asked with `has_method` (an app without them = nothing bought, the card says "Buy it in the Google Play version"), badges
+  read from the other game's stats file (`user://stats_<game>.json` `_ach`), released = in the catalog and not in dev. `sync()` writes
+  what is open into `_progress` (`sets: {id: {how, at}}`, cloud-saved): a badge's unlock stays for good; a purchase, an owned game and
+  a season are asked again whenever the store answered from the server in this run (`items_fresh`), so a refund locks the set and the
+  board goes back to the basic set. "Try it for one game" = one game against the computer with `trial_set` on the board; nothing is kept.
+  Hub side (next app release or a core pack; docs/BILLING.md "One-time items", "Owned games"): `store.gd`, `solo.gd`, `game_info.gd`
+  (a badge that opens a set shows a banner with "Open <game>" when the game's manifest entry lists it under `"gifts"`), server
+  `purchase-verify` / `play-rtdn` / `owned-code` + migration `20270101000000_store_items.sql`. NOT deployed, NOT in any app yet.
+  Tests: `-- sets` (the rule with made-up facts), `-- game` (the card on the real screen: try, buy, refund, badge), `tools/test_store.gd`,
+  `supabase/functions/_tests/store_test.ts` (runs under Node: `node supabase/functions/_tests/node/run.mjs store_test.ts`).
 - 2027-01-01 step 9 done: sets as data. `games/chess_3d/sets/<id>/set.json` + the baked figures it names; `_sets` reads them
   (`all()` = the manifests only; `kit(id)` = one set made whole; `problems(id)` = what is wrong with a folder). The old
   `models/` folder is now `sets/basic/`, and everything `_figure` and `_world` had as tables (sizes, idle clips, the horse, FIGHT,

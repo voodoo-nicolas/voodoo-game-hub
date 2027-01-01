@@ -18,8 +18,37 @@ export function gameOf(productId: string): string {
   return GAME_PRODUCT.exec(productId)?.[1] ?? "";
 }
 
+// One-time items (owner 2026-12-31): a chess set for Chess 3D, bought once and kept; NOT part of the
+// subscription. Keep in step with config.gd STORE_ITEM_PREFIXES.
+const ITEM_PRODUCT = /^chess_set_[a-z0-9_]{1,40}$/;
+
+export function isItem(productId: string): boolean {
+  return ITEM_PRODUCT.test(productId);
+}
+
+// The full version of a game's own Play app (docs/BILLING.md "Standalone apps"): bought once in ANOTHER
+// package. Verified here only so the hub account can be told "owns this game" (kind 'solo'); it opens
+// what owning that game gives in the hub (a chess set), nothing else. Keep in step with config.gd SOLO.
+export const SOLO_PRODUCTS: Record<string, { game: string; pkg: string }> = {
+  inkninja_unlock: { game: "ink_ninja", pkg: "com.viral.inkninja" },
+  iqtest_unlock: { game: "voodoo_iq", pkg: "com.viral.iqtest" },
+};
+
+/** The Play package a product is sold in (undefined = the hub's own). */
+export function packageOf(productId: string): string | undefined {
+  return SOLO_PRODUCTS[productId]?.pkg;
+}
+
 export function isProduct(productId: string): boolean {
-  return productId === HUB_PRODUCT || gameOf(productId) !== "";
+  return productId === HUB_PRODUCT || gameOf(productId) !== "" || isItem(productId) || productId in SOLO_PRODUCTS;
+}
+
+/** kind + game of a one-time product's row. */
+export function kindOf(productId: string): { kind: string; game: string | null } {
+  if (isItem(productId)) return { kind: "item", game: null };
+  const solo = SOLO_PRODUCTS[productId];
+  if (solo) return { kind: "solo", game: solo.game };
+  return { kind: "game", game: gameOf(productId) };
 }
 
 /** Play's subscriptionState -> our state column. Only active / grace / canceled give access. */
@@ -81,7 +110,7 @@ export async function saveProduct(db: Db, play: PlayApi, uid: string, productId:
   const state = p.purchaseState === 0 ? "active" : "revoked";
   if (state === "active" && p.acknowledgementState === 0) await play.ackProduct(productId, token);
   must(await db.from("store_entitlements").upsert({
-    user_id: uid, product_id: productId, kind: "game", game: gameOf(productId), state, expires_at: null,
+    user_id: uid, product_id: productId, ...kindOf(productId), state, expires_at: null,
     source: "play", purchase_token: token, order_id: p.orderId ?? null, updated_at: new Date().toISOString(),
   }, { onConflict: "purchase_token" }));
   return state;

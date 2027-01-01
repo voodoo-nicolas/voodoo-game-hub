@@ -246,6 +246,7 @@ class Menu extends Base:
 	var play_btn: Button
 	var play_sub: Label
 	var modes_btn: Button
+	var sets_btn: Button
 	var icons: HBoxContainer
 	var hero: Hero
 	var level_doors: Array = []
@@ -288,6 +289,11 @@ class Menu extends Base:
 		kit.role(modes_btn, "primary")
 		modes_btn.pressed.connect(kit.go_screen.bind("modes"))
 		land.add_child(modes_btn)
+		sets_btn = unbox(pill(kit.tr("SETS"), accent(), 40, 100, false))
+		sets_btn.name = "Sets"
+		kit.role(sets_btn, "primary")
+		sets_btn.pressed.connect(_on_sets)
+		land.add_child(sets_btn)
 		icons = HBoxContainer.new()
 		icons.name = "Icons"
 		icons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -384,6 +390,9 @@ class Menu extends Base:
 	func _on_ongoing() -> void:
 		g.shelf.open_ongoing()
 
+	func _on_sets() -> void:
+		g.wardrobe.open()
+
 	func _on_lessons() -> void:
 		g.school.open_list()
 
@@ -424,6 +433,7 @@ class Menu extends Base:
 	func on_screen(id: String) -> void:
 		super(id)
 		if id == "army":
+			stepper.visible = bool(g.World.Figure.kit.get("recolour", true))      # a set with armies of its own takes no colour
 			_dye()
 		_marks()
 		if id == "landing":
@@ -485,8 +495,10 @@ class Menu extends Base:
 				Base.fit(kw, int(kh), kw.size.x)
 			icons.size = Vector2(colw, 96)
 			icons.position = Vector2(cx, s.y - 64.0 - 96.0)
-			modes_btn.size = Vector2(colw * 0.7, 92)
-			modes_btn.position = Vector2(cx + colw * 0.15, icons.position.y - 98.0)
+			modes_btn.size = Vector2(colw * 0.48, 92)
+			modes_btn.position = Vector2(cx, icons.position.y - 98.0)
+			sets_btn.size = modes_btn.size
+			sets_btn.position = Vector2(cx + colw * 0.52, modes_btn.position.y)
 			play_btn.size = Vector2(colw, 150)
 			play_btn.position = Vector2(cx, modes_btn.position.y - 162.0)
 			var top := 128.0 + kh * 1.3
@@ -505,8 +517,10 @@ class Menu extends Base:
 			y += kh * 1.3 + 16.0
 			play_btn.size = Vector2(w, 150)
 			play_btn.position = Vector2(x, y)
-			modes_btn.size = Vector2(w * 0.7, 92)
-			modes_btn.position = Vector2(x + w * 0.15, y + 160.0)
+			modes_btn.size = Vector2(w * 0.48, 92)
+			modes_btn.position = Vector2(x, y + 160.0)
+			sets_btn.size = modes_btn.size
+			sets_btn.position = Vector2(x + w * 0.52, y + 160.0)
 			icons.size = Vector2(w, 96)
 			icons.position = Vector2(x, y + 258.0)
 			if g._show or not g.playing:

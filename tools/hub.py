@@ -1143,6 +1143,7 @@ def validate() -> tuple[list[str], list[str]]:
     if render_presets(catalog_ids(m)) != current:
         errors.append("export_presets.cfg is out of date (pack presets, Android version or app name) -- run sync")
     errors += lint_store(m)
+    errors += lint_store_items()
     errors += lint_solo()
     errors += lint_credits()
     errors += lint_music(m)
@@ -1228,6 +1229,49 @@ HUB_PRODUCT = "hub_monthly"
 GAME_PRODUCT = "game_%s_monthly"
 HUB_PRICE_USD = "4.99"
 GAME_PRICE_USD = "1.00"
+# One-time items (owner 2026-12-31): bought once, kept, not part of the subscription. A chess set for
+# Chess 3D is `chess_set_<set id>`; the set's folder under games/chess_3d/sets/ names the id.
+ITEM_PREFIXES = ["chess_set_"]
+
+
+def lint_store_items() -> list[str]:
+    """One-time items agree everywhere: config.gd, the server's copy, and every set that is for sale has
+    an id that makes a valid Play product id. The standalone apps' products are known to the server."""
+    errors = []
+    cfg = CONFIG_GD.read_text(encoding="utf-8")
+    want = "const STORE_ITEM_PREFIXES := [%s]" % ", ".join(f'"{p}"' for p in ITEM_PREFIXES)
+    if want not in cfg:
+        errors.append(f"config.gd STORE_ITEM_PREFIXES differs from tools/hub.py ITEM_PREFIXES ({ITEM_PREFIXES})")
+    ts = ROOT / "supabase/functions/_shared/store.ts"
+    t = ts.read_text(encoding="utf-8") if ts.is_file() else ""
+    if t:
+        for p in ITEM_PREFIXES:
+            if f"/^{p}[a-z0-9_]{{1,40}}$/" not in t:
+                errors.append(f"supabase/functions/_shared/store.ts does not know the one-time items '{p}<id>'")
+        for gid, info in STANDALONE.items():
+            prod, pkg = str(info.get("product", "")), str(info.get("package", ""))
+            if prod and f'{prod}: {{ game: "{gid}", pkg: "{pkg}" }}' not in t:
+                errors.append(f"supabase/functions/_shared/store.ts SOLO_PRODUCTS lacks {prod} ({gid}, {pkg}): owning that game would not reach the hub account")
+    sets = ROOT / "games/chess_3d/sets"
+    if sets.is_dir():
+        for f in sorted(sets.glob("*/set.json")):
+            try:
+                m = json.loads(f.read_text(encoding="utf-8"))
+            except ValueError:
+                errors.append(f"{f.relative_to(ROOT).as_posix()}: not valid JSON")
+                continue
+            sid = str(m.get("id", ""))
+            unlock = m.get("unlock") if isinstance(m.get("unlock"), list) else []
+            for e in unlock:
+                if not isinstance(e, dict):
+                    continue
+                if e.get("type") == "subscriber":
+                    errors.append(f"chess set {sid}: the hub subscription opens no set (owner 2026-12-31): remove the 'subscriber' unlock")
+                if e.get("type") == "purchase":
+                    sku = str(e.get("sku", ITEM_PREFIXES[0] + sid))
+                    if not re.fullmatch(r"chess_set_[a-z0-9_]{1,40}", sku):
+                        errors.append(f"chess set {sid}: '{sku}' is not a valid product id (chess_set_ + lower-case letters, digits, _)")
+    return errors
 
 
 def lint_store(m: dict) -> list[str]:
@@ -2406,12 +2450,23 @@ def cmd_products(_args) -> None:
     rows = [("product_id", "type", "base_plan", "title", "price_usd", "offers"),
             (HUB_PRODUCT, "subscription", "monthly", "Viral Gaming Hub", HUB_PRICE_USD,
              "ONE offer: 15-day free trial, then $2.99/month for 3 billing periods (new subscribers)")]
+    # One-time items (owner 2026-12-31): one product per chess set that can be bought. Price: the owner's, in Play Console.
+    items = 0
+    for f in sorted((ROOT / "games/chess_3d/sets").glob("*/set.json")):
+        m = json.loads(f.read_text(encoding="utf-8"))
+        if m.get("earnOnly"):
+            continue
+        for e in m.get("unlock", []):
+            if isinstance(e, dict) and e.get("type") == "purchase":
+                rows.append((str(e.get("sku", ITEM_PREFIXES[0] + str(m.get("id", "")))), "in-app product (one-time, non-consumable)", "",
+                             "Chess 3D set: " + str(m.get("name", m.get("id", ""))), "", "not part of the subscription"))
+                items += 1
     out = ROOT / "builds/play_products.csv"
     out.parent.mkdir(exist_ok=True)
     import csv
     with out.open("w", encoding="utf-8", newline="") as f:
         csv.writer(f).writerows(rows)
-    print(f"  1 hub subscription -> {out.relative_to(ROOT)}")
+    print(f"  1 hub subscription, {items} one-time item(s) -> {out.relative_to(ROOT)}")
 
 
 # The two tiers (owner 2026-12-23; the tracker's "Tier" column is the source): these 12 are a demo

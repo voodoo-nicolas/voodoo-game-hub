@@ -32,13 +32,13 @@ Built up step by step with the game (docs/claude/chess-3d.md "Where the build st
 | (new) | In a lesson: Hint (free), Retry, Next | the play screen's bottom row, in place of Undo / Hint / More |
 | (new) | After a lesson: Next lesson, Lessons, Home | the lesson's end card |
 | (new) | Skull mode (the neon board) | the Landing's 💀 badge; ⚙ Options > Look |
-| *(coming)* | Sets: pick, try, unlock | Landing > SETS |
+| (new) | Sets: use one, try one for a game, every way to get one, buy, a code from a game's own app | Landing > SETS (a card) |
 
 ## Screens
 
 | Screen | Budget | Picture | Thread |
 |---|---|---|---|
-| Landing | PLAY + 1 (MODES; SETS coming) + 2 icons | the live board, a battle playing itself | the figures |
+| Landing | PLAY + 2 (MODES, SETS) + 2 icons | the live board, a battle playing itself | the figures |
 | MODES | 4 doors, 2 x 2, + clock chip | rook and knight / a light and a dark king / three pawns / a bishop under a star | knight |
 | LEARN | 3 doors | a pawn under a star / a calendar leaf / a corner of a board with a coin | knight |
 | LEVEL | 3 doors + army chip | pawn / knight + bishop / rook + queen + king | knight |

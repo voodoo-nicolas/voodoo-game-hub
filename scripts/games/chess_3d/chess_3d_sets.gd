@@ -222,6 +222,79 @@ static func problems(id: String) -> Array:
 			out.append("fight %s: the last round must be a \"kill\"" % NAMES[type])
 	return out
 
+# ---------- who may use a set ----------
+# "unlock" is a list; ANY entry that is met opens the set (owner's work order 2026-12-31):
+#   {"type": "free"}
+#   {"type": "purchase"}                      a one-time product, `chess_set_<id>` ("sku" names another); subscribers do NOT get sets
+#   {"type": "ownsGame", "game": "<id>"}      the player bought that game of ours (not: is a subscriber)
+#   {"type": "achievement", "game": "<id>", "flag": "<badge id>"}     earned in another game of ours
+#   {"type": "season", "from": "12-01", "to": "01-06"}                 open on those days of every year
+# "earnOnly": true takes the purchase entry away. Only sets built on our own games have ownsGame / achievement.
+# The facts come from the screen (chess_3d_wardrobe.gd); here is only the rule, so a test can ask it anything:
+#   {"items": {sku: true}, "games": {id: true}, "flags": {"<game>/<flag>": true}, "day": "MM-DD", "live": {game id: true}}
+const SKU := "chess_set_%s"
+const TYPES := ["free", "purchase", "ownsGame", "achievement", "season"]
+## Unlocks that stay once given; the others are asked again (a refund, the end of a season, closes the set).
+const FOR_GOOD := ["free", "achievement"]
+
+static func sku(m: Dictionary) -> String:
+	for e in m.get("unlock", []):
+		if e is Dictionary and str(e.get("type", "")) == "purchase":
+			return str(e.get("sku", SKU % str(m.id)))
+	return SKU % str(m.get("id", ""))
+
+## The unlock list as it counts: known types only, no purchase on an earn-only set.
+static func entries(m: Dictionary) -> Array:
+	var out: Array = []
+	var list = m.get("unlock", [])
+	if not list is Array:
+		return out
+	for e in list:
+		if not e is Dictionary or not TYPES.has(str(e.get("type", ""))):
+			continue
+		if str(e.type) == "purchase" and bool(m.get("earnOnly", false)):
+			continue
+		out.append(e)
+	return out
+
+static func in_season(day: String, from: String, to: String) -> bool:
+	if day.length() != 5 or from.length() != 5 or to.length() != 5:
+		return false
+	return (day >= from and day <= to) if from <= to else (day >= from or day <= to)      # Dec 1 .. Jan 6 runs over the new year
+
+static func met(e: Dictionary, m: Dictionary, facts: Dictionary) -> bool:
+	match str(e.get("type", "")):
+		"free":
+			return true
+		"purchase":
+			return bool(facts.get("items", {}).get(sku(m), false))
+		"ownsGame":
+			return bool(facts.get("games", {}).get(str(e.get("game", "")), false))
+		"achievement":
+			return bool(facts.get("flags", {}).get("%s/%s" % [str(e.get("game", "")), str(e.get("flag", ""))], false))
+		"season":
+			return in_season(str(facts.get("day", "")), str(e.get("from", "")), str(e.get("to", "")))
+	return false
+
+## "" = locked; else the type of the entry that opens the set (one that stays for good comes first).
+static func open_by(m: Dictionary, facts: Dictionary) -> String:
+	var found := ""
+	for e in entries(m):
+		if met(e, m, facts):
+			if FOR_GOOD.has(str(e.type)):
+				return str(e.type)
+			if found == "":
+				found = str(e.type)
+	return found
+
+## A set every player has: nothing to unlock, nothing to keep.
+static func is_free(m: Dictionary) -> bool:
+	return entries(m).any(func(e): return str(e.type) == "free")
+
+## Does the linked game of an entry count as released (its set line reads "coming soon" if not)?
+static func linked_live(e: Dictionary, facts: Dictionary) -> bool:
+	return bool(facts.get("live", {}).get(str(e.get("game", "")), false))
+
 ## The clip of `lib` to play for what the fight asks (`want`): the set's own name for it, or the nearest it has. "" = none.
 static func find_clip(lib: AnimationLibrary, names: Dictionary, want: String) -> String:
 	for w in [want] + INSTEAD.get(want, []):

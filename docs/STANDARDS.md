@@ -449,7 +449,16 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
 - **13.1** Every Supabase table that stores anything about a player is listed in
   `supabase/functions/delete-account/handler.ts` (`USER_ROWS`) and in `docs/ACCOUNT_DELETION.md` in the commit that
   creates it. Deletion keeps nothing. `[review]`
-- **13.2** Store products are subscriptions only; their ids live only in `Config.STORE_*` and `docs/BILLING.md`. `[lint E]`
+- **13.2** The hub sells the subscription and **one-time items** (owner 2026-12-31; first: Chess 3D's sets,
+  `chess_set_<id>`). Product ids live only in `Config.STORE_*` and `docs/BILLING.md`; `tools/hub.py` and the server's
+  `_shared/store.ts` carry copies. `[lint E: lint_store, lint_store_items]`
+- **13.2a** A one-time item is a look, never play: it is bought once and kept, it is NOT part of the subscription
+  (a subscriber buys it like anyone else), and it never locks rules, levels, difficulty or take-backs. `[review]`
+- **13.2b** "Owned" is the store's word only: a one-time item, or a game bought in its own Play app (told to the
+  hub account by our server, which checks the purchase with Google). An installed app or pack is not owned; a
+  subscriber does not own the games. A refund takes the item back. `[test: store_test.ts, test_chess_3d.gd sets]`
+- **13.2c** What a one-time item or another game's badge unlocks is kept in the unlocking game's cloud save with how
+  it was got; a badge's unlock stays for good, a purchase's is asked again whenever the store has answered. `[review]`
 - **13.3** The paywall always shows price, trial length, trial end date and "cancel any time in Google Play". `[review]`
 - **13.4** The remembered-accounts list never shows a full email. `[test: test_known_accounts.gd]`
 - **13.5** When another account signs in on a device with progress, uploads wait until the player answers "Add the
