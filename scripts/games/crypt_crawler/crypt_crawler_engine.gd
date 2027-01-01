@@ -80,20 +80,32 @@ const TRAP_DMG := 10
 ## The Warden's story: 12 floors, 3 per chapter. kinds = the monsters this floor can have
 ## (weighted as in SPAWN), mons = how many, weapon = one to find here, key = the exit is sealed
 ## until you find the silver key, boss = the exit is sealed until it falls, traps = spike traps.
+## quest (2027-01-01) = the floor's side quest, one of QUESTS.
 const STORY := [
-	{"ch": 0, "size": 13, "mons": 5, "kinds": ["skull", "rat"]},
-	{"ch": 0, "size": 15, "mons": 7, "kinds": ["skull", "rat", "bat"], "weapon": "staff", "key": true},
-	{"ch": 0, "size": 15, "mons": 6, "kinds": ["skull", "rat", "skeleton"], "boss": "warden"},
-	{"ch": 1, "size": 17, "mons": 9, "kinds": ["skull", "bat", "wraith", "skeleton"], "traps": 2},
-	{"ch": 1, "size": 19, "mons": 10, "kinds": ["wraith", "skeleton", "specter", "bat"], "weapon": "crossbow", "key": true, "traps": 2},
-	{"ch": 1, "size": 19, "mons": 9, "kinds": ["specter", "monk", "wraith", "skeleton"], "boss": "queen", "traps": 2},
-	{"ch": 2, "size": 21, "mons": 12, "kinds": ["brute", "skeleton", "spore", "gargoyle"], "traps": 4},
-	{"ch": 2, "size": 21, "mons": 13, "kinds": ["knight", "spore", "brute", "bat"], "weapon": "tome", "key": true, "traps": 5},
-	{"ch": 2, "size": 21, "mons": 12, "kinds": ["knight", "gargoyle", "spore", "wraith"], "boss": "colossus", "traps": 4},
-	{"ch": 3, "size": 23, "mons": 15, "kinds": ["knight", "monk", "specter", "brute", "wraith"], "traps": 6},
-	{"ch": 3, "size": 25, "mons": 17, "kinds": ["knight", "monk", "specter", "brute", "gargoyle", "spore", "skeleton"], "key": true, "traps": 7},
-	{"ch": 3, "size": 23, "mons": 14, "kinds": ["knight", "monk", "specter", "gargoyle"], "boss": "abbot", "traps": 5},
+	{"ch": 0, "size": 13, "mons": 5, "kinds": ["skull", "rat"], "quest": "candles"},
+	{"ch": 0, "size": 15, "mons": 7, "kinds": ["skull", "rat", "bat"], "weapon": "staff", "key": true, "quest": "gems"},
+	{"ch": 0, "size": 15, "mons": 6, "kinds": ["skull", "rat", "skeleton"], "boss": "warden", "quest": "hunt"},
+	{"ch": 1, "size": 17, "mons": 9, "kinds": ["skull", "bat", "wraith", "skeleton"], "traps": 2, "quest": "rescue"},
+	{"ch": 1, "size": 19, "mons": 10, "kinds": ["wraith", "skeleton", "specter", "bat"], "weapon": "crossbow", "key": true, "traps": 2, "quest": "hunt"},
+	{"ch": 1, "size": 19, "mons": 9, "kinds": ["specter", "monk", "wraith", "skeleton"], "boss": "queen", "traps": 2, "quest": "candles"},
+	{"ch": 2, "size": 21, "mons": 12, "kinds": ["brute", "skeleton", "spore", "gargoyle"], "traps": 4, "quest": "gems"},
+	{"ch": 2, "size": 21, "mons": 13, "kinds": ["knight", "spore", "brute", "bat"], "weapon": "tome", "key": true, "traps": 5, "quest": "rescue"},
+	{"ch": 2, "size": 21, "mons": 12, "kinds": ["knight", "gargoyle", "spore", "wraith"], "boss": "colossus", "traps": 4, "quest": "hunt"},
+	{"ch": 3, "size": 23, "mons": 15, "kinds": ["knight", "monk", "specter", "brute", "wraith"], "traps": 6, "quest": "swift"},
+	{"ch": 3, "size": 25, "mons": 17, "kinds": ["knight", "monk", "specter", "brute", "gargoyle", "spore", "skeleton"], "key": true, "traps": 7, "quest": "candles"},
+	{"ch": 3, "size": 23, "mons": 14, "kinds": ["knight", "monk", "specter", "gargoyle"], "boss": "abbot", "traps": 5, "quest": "rescue"},
 ]
+## Side quests (owner 2027-01-01: "make quests, collectables, everything"): every floor has one, never
+## needed to go down. candles = light every votive candle; rescue = find the caged soul and let it
+## out; hunt = destroy so many of one kind of monster; gems = gather every soul gem; swift = reach
+## the exit before the sand runs out; purge = leave no monster standing (small floors only).
+## Done: QUEST_SCORE + QUEST_SCORE_FLOOR per floor, and QUEST_HEAL health back.
+const QUESTS := ["candles", "rescue", "hunt", "gems", "swift", "purge"]
+const QUEST_SCORE := 300
+const QUEST_SCORE_FLOOR := 50
+const QUEST_HEAL := 20
+const CHEST_SCORE := 150      # the floor's treasure chest (the game adds a relic when it holds one)
+const TORCH_REACH := 3.6      # how far a wall torch lights the floor, in cells
 const CHAPTERS := 4
 ## Which monsters a floor can have: [kind, first floor, weight].
 const SPAWN := [
@@ -131,9 +143,20 @@ var pos := Vector2(1.5, 1.5)
 var angle: float = 0.0
 var exit_cell := Vector2i(1, 1)
 var monsters: Array = []      # {"pos", "kind", "hp", "cool", "hurt", "bob"}
-var items: Array = []         # {"pos", "kind": "health" | "gem"}
+var items: Array = []         # {"pos", "kind": "health" | "gem" | "weapon" | "charge" | "key" | "shrine" | "chest" | "candle" | "cage"}
 var bolts: Array = []         # monster fireballs: {"pos", "vel"}
 var decor: Array = []         # props, only drawn: {"pos", "kind"}
+## The floor's side quest: {"kind", "need", "have", "done", "failed"} plus "target" (hunt: the
+## monster kind) or "time" (swift: seconds on the floor's clock). Empty = none.
+var quest: Dictionary = {}
+var torches: Array = []       # wall torches, only light and looks: {"cell": Vector2i, "pos": Vector2}
+## Torchlight reaching each cell, 0..1 (walls 0): wall torches, lit shrines and lit candles, stopped
+## by walls. The game lights the floor, walls and sprites with it; light_rev counts its rebuilds.
+var light: PackedFloat32Array = PackedFloat32Array()
+var light_rev: int = 0
+## Where something just happened, for the game's sparks: {"pos", "kind", "what": "hit" | "kill" |
+## "burst"}. The game empties it every frame; it never grows past 32.
+var spots: Array = []
 var fire_cool: float = 0.0
 var hurt_t: float = 0.0       # red flash when hit
 var level_kills: int = 0
@@ -285,8 +308,19 @@ func new_level() -> void:
 	for i in dist.size():
 		if dist[i] > dist[far]:
 			far = i
-	exit_cell = Vector2i(far % size, far / size)
+	# (until 2027-01-01 the boss's kind was read after the exit was set, and the exit of a boss floor
+	#  was the farthest cell by the walk alone. That cell can lie two steps from the start through a
+	#  wall: the hall opened around it then swallowed the start, so you began beside the boss, with
+	#  no shrine on the floor. A boss floor now takes the farthest cell in the far half of the map.)
 	var boss_kind: String = str(sf.get("boss", "")) if not sf.is_empty() else endless_boss()
+	if boss_kind != "":
+		var far_b := -1
+		for i in dist.size():
+			if dist[i] > 0 and maxi(absi(i % size - 1), absi(i / size - 1)) >= size / 2 and (far_b < 0 or dist[i] > dist[far_b]):
+				far_b = i
+		if far_b >= 0:
+			far = far_b
+	exit_cell = Vector2i(far % size, far / size)
 	if boss_kind != "":
 		# The boss waits in a hall around the exit.
 		for y in range(exit_cell.y - 3, exit_cell.y + 4):
@@ -372,15 +406,241 @@ func new_level() -> void:
 		free.remove_at(best)
 		if sealed == "":
 			sealed = "key"
+	# A treasure chest at the end of the longest side way, then the floor's side quest.
+	var chest_i := _far_off_path(free, path)
+	if chest_i >= 0:
+		items.append({"pos": _center(free[chest_i]), "kind": "chest", "open": false})
+		free.remove_at(chest_i)
+	_make_quest(sf, free, path, boss_kind)
 	var n_traps: int = int(sf.get("traps", 0)) if not sf.is_empty() else (0 if level < 4 else mini(level / 3, 8))
 	for i in mini(n_traps, free.size()):
 		var tc: int = free.pop_back()
 		traps.append({"cell": Vector2i(tc % size, tc / size), "phase": rng.randf() * TRAP_CYCLE, "hit": -9.0})
 	for i in mini(3 + level, free.size()):
 		decor.append({"pos": _center(free.pop_back()), "kind": DECOR[rng.randi_range(0, DECOR.size() - 1)]})
+	_place_torches()
+	build_light()
+	spots = []
 	level_kills = 0
 	state = "play"
 	_mark_seen()
+
+# ---------- side quests, the chest, torchlight (2027-01-01) ----------
+
+## Index into `free` of the cell farthest from the way to the exit (-1 if `free` is empty):
+## where a chest or a cage hides.
+func _far_off_path(free: Array, path: Array) -> int:
+	if free.is_empty():
+		return -1
+	var d := PackedInt32Array()
+	d.resize(size * size)
+	d.fill(-1)
+	var q: Array = []
+	for c in path:
+		d[c] = 0
+		q.append(c)
+	if q.is_empty():
+		d[size + 1] = 0
+		q.append(size + 1)
+	var head := 0
+	while head < q.size():
+		var c: int = q[head]
+		head += 1
+		for n in [c - 1, c + 1, c - size, c + size]:
+			if n >= 0 and n < d.size() and grid[n] == 0 and d[n] < 0:
+				d[n] = d[c] + 1
+				q.append(n)
+	var best := 0
+	for i in free.size():
+		if d[free[i]] > d[free[best]]:
+			best = i
+	return best
+
+## The floor's side quest: the story table names it, endless draws one.
+func _make_quest(sf: Dictionary, free: Array, path: Array, boss_kind: String) -> void:
+	quest = {}
+	var kind: String = str(sf.get("quest", ""))
+	if sf.is_empty():
+		var pool: Array = ["candles", "rescue", "hunt", "gems"]
+		if boss_kind == "":
+			pool.append("swift")
+		if level <= 3:
+			pool.append("purge")
+		kind = pool[rng.randi_range(0, pool.size() - 1)]
+	if kind == "hunt":
+		# The kind there is most of (never the boss, never a spore cap: those burst by themselves).
+		var count := {}
+		for m in monsters:
+			if not is_boss(m) and m.kind != "spore":
+				count[m.kind] = int(count.get(m.kind, 0)) + 1
+		var target := ""
+		for row in SPAWN:
+			if int(count.get(row[0], 0)) > int(count.get(target, 0)):
+				target = str(row[0])
+		if target == "":
+			kind = "gems"
+		else:
+			quest = {"kind": "hunt", "target": target, "need": mini(int(count[target]), 4)}
+	if kind == "rescue":
+		var ci := _far_off_path(free, path)
+		if ci < 0:
+			kind = "gems"
+		else:
+			items.append({"pos": _center(free[ci]), "kind": "cage", "open": false})
+			free.remove_at(ci)
+			quest = {"kind": "rescue", "need": 1}
+	if kind == "candles":
+		var n := mini(3 if size < 21 else 4, free.size())
+		for i in n:
+			items.append({"pos": _center(free.pop_back()), "kind": "candle", "lit": false})
+		if n > 0:
+			quest = {"kind": "candles", "need": n}
+	if kind == "swift":
+		quest = {"kind": "swift", "need": 1, "time": roundf(path.size() * 0.9 + 25.0)}
+	if kind == "purge":
+		var n := 0
+		for m in monsters:
+			if m.kind != "spore":
+				n += 1
+		if n > 0:
+			quest = {"kind": "purge", "need": n}
+	if kind == "gems" or quest.is_empty():
+		var n := 0
+		for it in items:
+			if it.kind == "gem":
+				n += 1
+		if n > 0:
+			quest = {"kind": "gems", "need": n}
+	if not quest.is_empty():
+		quest.have = 0
+		quest.done = false
+		quest.failed = false
+
+## One step of the quest done (a candle lit, a gem found...).
+func _quest_add(ev: Array, n: int = 1) -> void:
+	if quest.is_empty() or quest.done or quest.failed:
+		return
+	quest.have = mini(int(quest.need), int(quest.have) + n)
+	if int(quest.have) >= int(quest.need):
+		_quest_done(ev)
+	else:
+		ev.append("quest_step")
+
+func _quest_done(ev: Array) -> void:
+	if quest.is_empty() or quest.done or quest.failed:
+		return
+	quest.have = quest.need
+	quest.done = true
+	score += QUEST_SCORE + level * QUEST_SCORE_FLOOR
+	if hp > 0:
+		hp = mini(MAX_HP, hp + QUEST_HEAL)
+	ev.append("quest_done")
+
+## Seconds left on a swift quest (0 when it is another kind, done or lost).
+func quest_time_left() -> float:
+	if quest.get("kind", "") != "swift" or quest.done or quest.failed:
+		return 0.0
+	return maxf(0.0, float(quest.time) - clock)
+
+## Quests that are not counted one step at a time: the sand-glass and the purge.
+func _step_quest(ev: Array) -> void:
+	if quest.is_empty() or quest.done or quest.failed:
+		return
+	if quest.kind == "swift" and clock > float(quest.time):
+		quest.failed = true
+		ev.append("quest_fail")
+	elif quest.kind == "purge":
+		var left := 0
+		for m in monsters:
+			if m.kind != "spore":
+				left += 1
+		var have: int = maxi(0, int(quest.need) - left)
+		if left == 0:
+			_quest_done(ev)
+		elif have > int(quest.have):
+			quest.have = have
+			ev.append("quest_step")
+
+## Torches on the walls: one by the start, the rest spread over the floor, four steps apart or more.
+func _place_torches() -> void:
+	torches = []
+	var cells: Array = []
+	for y in range(1, size - 1):
+		for x in range(1, size - 1):
+			if not is_wall(x, y) and not (x == 1 and y == 1):
+				cells.append(Vector2i(x, y))
+	_shuffle(cells)
+	cells.push_front(Vector2i(1, 1))
+	var want := maxi(4, size * size / 26)
+	for c in cells:
+		if torches.size() >= want:
+			break
+		var near := false
+		for t in torches:
+			if absi(t.cell.x - c.x) + absi(t.cell.y - c.y) < 4:
+				near = true
+				break
+		if near:
+			continue
+		var walls: Array = []
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if is_wall(c.x + d.x, c.y + d.y):
+				walls.append(d)
+		if walls.is_empty():
+			continue
+		var w: Vector2i = walls[rng.randi_range(0, walls.size() - 1)]
+		torches.append({"cell": c, "pos": Vector2(c) + Vector2(0.5, 0.5) + Vector2(w) * 0.4})
+
+## Works out `light`: every torch, lit shrine and lit candle lights the cells it can see.
+func build_light() -> void:
+	light = PackedFloat32Array()
+	light.resize(size * size)
+	var src: Array = []
+	for t in torches:
+		src.append([t.pos, 1.0])
+	for it in items:
+		if it.kind == "shrine" and it.lit:
+			src.append([it.pos, 1.0])
+		elif it.kind == "candle" and it.lit:
+			src.append([it.pos, 0.85])
+	for s in src:
+		var p: Vector2 = s[0]
+		var cx := int(p.x)
+		var cy := int(p.y)
+		for y in range(cy - 4, cy + 5):
+			for x in range(cx - 4, cx + 5):
+				if is_wall(x, y):
+					continue
+				var c := Vector2(x + 0.5, y + 0.5)
+				var d := c.distance_to(p)
+				if d >= TORCH_REACH or (d > 0.8 and not line_of_sight(p, c)):
+					continue
+				var k := 1.0 - d / TORCH_REACH
+				light[y * size + x] = minf(1.0, light[y * size + x] + k * k * float(s[1]) * 1.15)
+	light_rev += 1
+
+func _light_cell(x: int, y: int) -> float:
+	if x < 0 or y < 0 or x >= size or y >= size:
+		return 0.0
+	return light[y * size + x]
+
+## Torchlight at a point, smoothed between cell middles (as a linear texture of `light` reads).
+func light_at(p: Vector2) -> float:
+	if light.size() != size * size:
+		return 0.0
+	var fx := p.x - 0.5
+	var fy := p.y - 0.5
+	var x0 := int(floorf(fx))
+	var y0 := int(floorf(fy))
+	var tx := fx - x0
+	var ty := fy - y0
+	return lerpf(lerpf(_light_cell(x0, y0), _light_cell(x0 + 1, y0), tx),
+		lerpf(_light_cell(x0, y0 + 1), _light_cell(x0 + 1, y0 + 1), tx), ty)
+
+func _spot(p: Vector2, kind: String, what: String) -> void:
+	spots.append({"pos": p, "kind": kind, "what": what})
+	if spots.size() > 32:
+		spots.pop_front()
 
 ## A monster kind for this floor, by the SPAWN weights (a story floor: only its own kinds).
 func pick_kind(only: Array = []) -> String:
@@ -513,6 +773,8 @@ func line_of_sight(a: Vector2, b: Vector2) -> bool:
 ## "block" (a shield stopped the hit), "burst" (a spore cap went off), "weapon" (a new one
 ## in hand), "charge", "key", "checkpoint", "sealed" (walked onto a closed exit),
 ## "boss_down", "trap", "empty" (out of charges: back to the wand).
+## 2027-01-01: "chest" (opened), "candle" (lit), "freed" (the cage opened), "quest_step",
+## "quest_done", "quest_fail" (the sand ran out).
 func step(dt: float, fwd: float, strafe: float, turn: float, fire: bool) -> Array:
 	var ev: Array = []
 	if state != "play":
@@ -547,6 +809,8 @@ func step(dt: float, fwd: float, strafe: float, turn: float, fire: bool) -> Arra
 					items.erase(it)
 					score += 50
 					ev.append("gem")
+					if quest.get("kind", "") == "gems":
+						_quest_add(ev)
 				"weapon":
 					items.erase(it)
 					_give_weapon(str(it.w), ev)
@@ -566,9 +830,30 @@ func step(dt: float, fwd: float, strafe: float, turn: float, fire: bool) -> Arra
 						check_angle = angle
 						hp = maxi(hp, 60)
 						ev.append("checkpoint")
+						build_light()
+				"chest":
+					if not it.open:
+						# The chest stays, open and empty.
+						it.open = true
+						score += CHEST_SCORE
+						ev.append("chest")
+				"candle":
+					if not it.lit:
+						it.lit = true
+						ev.append("candle")
+						build_light()
+						if quest.get("kind", "") == "candles":
+							_quest_add(ev)
+				"cage":
+					if not it.open:
+						it.open = true
+						ev.append("freed")
+						if quest.get("kind", "") == "rescue":
+							_quest_add(ev)
 	_step_traps(ev)
 	_step_monsters(dt, ev)
 	_step_bolts(dt, ev)
+	_step_quest(ev)
 	var on_exit := Vector2i(int(pos.x), int(pos.y)) == exit_cell
 	if hp <= 0 and state == "play":
 		state = "dead"
@@ -580,6 +865,8 @@ func step(dt: float, fwd: float, strafe: float, turn: float, fire: bool) -> Arra
 		state = "won"
 		score += 500 + level * 100
 		ev.append("exit")
+		if quest.get("kind", "") == "swift":
+			_quest_done(ev)   # out before the sand ran through
 	_on_exit = on_exit
 	return ev
 
@@ -657,12 +944,15 @@ func _hit(m: Dictionary, dmg: int, ev: Array) -> void:
 	m.hp -= dmg
 	m.hurt = 0.25
 	m.awake = true
+	_spot(m.pos, m.kind, "kill" if m.hp <= 0 else "hit")
 	if m.hp <= 0:
 		monsters.erase(m)
 		score += MONSTERS[m.kind].score
 		kills += 1
 		level_kills += 1
 		ev.append("kill")
+		if quest.get("kind", "") == "hunt" and m.kind == str(quest.target):
+			_quest_add(ev)
 		if ai.has("burst"):
 			ev.append("burst")
 			if pos.distance_to(m.pos) < float(ai.burst):
@@ -694,6 +984,7 @@ func _step_monsters(dt: float, ev: Array) -> void:
 			if dist < float(ai.burst):
 				gone.append(m)
 				ev.append("burst")
+				_spot(m.pos, m.kind, "burst")
 				_hurt(int(roundf(float(MONSTERS[m.kind].dmg) * d.dmg)), ev)
 			continue
 		if not m.awake:
