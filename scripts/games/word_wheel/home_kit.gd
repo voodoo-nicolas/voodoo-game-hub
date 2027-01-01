@@ -4765,6 +4765,13 @@ func _song_spot(tag: Vector2, top: bool) -> Vector2:
 	else:
 		img = null
 	var px := img.get_data() if img != null else PackedByteArray()
+	var rim := []   # how light the edge of the screen is: a place much lighter, darker or mixed lies on a thing (a wheel, blocks)
+	if img != null:
+		for qx in small.x:
+			rim.append_array([px[small.x + qx], px[(small.y - 2) * small.x + qx]])
+		for py in small.y:
+			rim.append_array([px[py * small.x + 1], px[py * small.x + small.x - 2]])
+		rim.sort()
 	var best := Vector2(-1, -1)
 	var least := INF
 	var steps := int(view.y * 0.45 / 12.0)
@@ -4779,25 +4786,40 @@ func _song_spot(tag: Vector2, top: bool) -> Vector2:
 				var a := Vector2i(r.position / 8.0).clamp(Vector2i.ZERO, small - Vector2i(2, 2))
 				var b := Vector2i(r.end / 8.0).clamp(a + Vector2i.ONE, small - Vector2i.ONE)
 				var sum := 0
+				var light := 0
+				var lo := 255
+				var hi := 0
 				for py in range(a.y, b.y):
 					for qx in range(a.x, b.x):
 						var at := py * small.x + qx
 						sum += absi(px[at] - px[at + 1]) + absi(px[at] - px[at + small.x])
-				busy += sum / float((b.x - a.x) * (b.y - a.y))
+						light += px[at]
+						lo = mini(lo, px[at])
+						hi = maxi(hi, px[at])
+				var cells := float((b.x - a.x) * (b.y - a.y))
+				if hi - lo > 60 or absf(light / cells - float(rim[rim.size() / 2])) > 45.0:
+					continue
+				busy += sum / cells
 			if busy < least:
 				least = busy
 				best = r.position
 	return best
 
-## Everything a player reads or presses: words, buttons, and smaller controls that take a finger.
+## Everything a player reads or presses: words, buttons, controls that take a finger, the parts of a pad.
 func _song_taken(n: Node, view: Vector2, out: Array[Rect2]) -> void:
 	if n == _song_tag or n is CanvasItem and not n.visible or n is CanvasLayer and not n.visible:
 		return
 	if n is Control:
 		var r: Rect2 = n.get_global_rect()
 		var words: bool = (n is Label or n is RichTextLabel) and n.text != ""
-		if words or n is BaseButton or (n.mouse_filter == Control.MOUSE_FILTER_STOP and r.get_area() < view.x * view.y * 0.25):
+		if words or n is BaseButton or (n.mouse_filter == Control.MOUSE_FILTER_STOP and r.get_area() < view.x * view.y * 0.6):
 			out.append(r.grow(4))
+		if n.has_method("gamepad_active") and n.has_method("parts"):   # the shared pad
+			for p in n.parts():
+				if p.kind == "pill":
+					out.append(Rect2(r.position + p.rect.position, p.rect.size))
+				elif p.kind != "plate" and p.has("r"):
+					out.append(Rect2(r.position + p.pos - Vector2.ONE * float(p.r), Vector2.ONE * float(p.r) * 2.0))
 	for c in n.get_children():
 		_song_taken(c, view, out)
 
