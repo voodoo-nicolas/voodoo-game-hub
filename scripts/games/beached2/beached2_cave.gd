@@ -1,14 +1,16 @@
 extends Node3D
 
 ## Beached (id beached2): the picture of the three rooms in the big rock (rules and places: beached2_cave_data.gd).
-## Each room is a shell of rock whose faces only show from inside: from behind the near wall the camera looks straight
-## in, like into a doll's house, and everything round it is dark. Only the room she is in is shown, and a room is built
+## Each room is a shell of rock that leaves out whatever stands between the camera and the room (WALL_CUT): from behind
+## the near wall the camera looks straight in, like into a doll's house. Round it lies the rock it was cut from (_solid),
+## so no view shows an empty background (tools/shot_beached2_quests.py edges measures it). Only the room she is in is shown, and a room is built
 ## the first time she walks into it. World (beached2_world.gd) asks this node for what can be tapped.
 
 const Cave = preload("res://scripts/games/beached2/beached2_cave_data.gd")
 const Fire = preload("res://scripts/games/beached2/beached2_fire.gd")
 const U := 60.0
 const ICONS := "res://games/beached2/art/icons/%s.webp"
+const SOLID_R := 22.0        # the rock round a room (m): she is up to 6.6 m from its middle, the camera up to 10 m from her
 
 const ROCK_SHADER := """
 shader_type spatial;
@@ -21,6 +23,7 @@ uniform float moss_amount = 0.0;
 uniform float wet = 0.0;
 uniform vec3 shine : source_color = vec3(0.1, 0.6, 0.7);
 uniform float caustic = 0.0;
+//WALL_PARAMS
 varying vec3 wp;
 varying vec3 wn;
 void vertex() {
@@ -31,6 +34,7 @@ float tri(vec3 p, vec3 w) {
 	return texture(noise_tex, p.zy).r * w.x + texture(noise_tex, p.xz).r * w.y + texture(noise_tex, p.xy).r * w.z;
 }
 void fragment() {
+	//WALL_CUT
 	vec3 w = abs(wn);
 	w /= w.x + w.y + w.z;
 	float n = tri(wp * 0.16, w);
@@ -49,6 +53,44 @@ void fragment() {
 		float net = pow(1.0 - clamp(abs(a - b) * 4.0, 0.0, 1.0), 6.0) * smoothstep(0.35, 0.65, n);
 		EMISSION = shine * net * caustic;
 	}
+}
+"""
+
+## The walls: the rock, without the part whose outside the camera sees. Judged by the room's smooth outline, not by each
+## bumpy triangle: that left loose shards hanging in front of the doors.
+const WALL_PARAMS := """
+uniform vec3 room_at;
+uniform vec3 room_r;
+"""
+const WALL_CUT := """
+	vec3 q = wp - room_at;
+	vec3 out_way = vec3(2.0 * q.x / (room_r.x * room_r.x), 2.4 * pow(clamp(q.y / room_r.y, 0.0, 1.0), 1.4) / room_r.y, 2.0 * q.z / (room_r.z * room_r.z));
+	if (dot(normalize(out_way), normalize(CAMERA_POSITION_WORLD - wp)) > -0.12) { discard; }      // and the strip seen edge-on
+"""
+
+## The solid rock round a room: the same stone, dim and without the room's lights on it.
+const SOLID_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+uniform vec3 base : source_color = vec3(0.2);
+uniform vec3 dark : source_color = vec3(0.1);
+varying vec3 wp;
+varying vec3 wn;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+float tri(vec3 p, vec3 w) {
+	return texture(noise_tex, p.zy).r * w.x + texture(noise_tex, p.xz).r * w.y + texture(noise_tex, p.xy).r * w.z;
+}
+void fragment() {
+	vec3 w = abs(wn);
+	w /= w.x + w.y + w.z;
+	float n = tri(wp * 0.07, w);
+	float f = tri(wp * 0.36 + 0.3, w);
+	vec3 c = mix(dark, base, smoothstep(0.30, 0.68, n * 0.6 + f * 0.4)) * (0.8 + 0.45 * f);
+	ALBEDO = c * (0.93 + 0.07 * sin(wp.y * 5.0 + n * 14.0));
 }
 """
 
@@ -75,7 +117,7 @@ void fragment() {
 
 const HOLE_SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode unshaded, cull_back;      // from behind, through the cut wall, she shows through the ring of stones
 uniform vec3 col : source_color = vec3(0.1);
 uniform vec3 edge : source_color = vec3(0.02);
 uniform float flood = 0.0;      // how high the sea stands in it (0..1)
@@ -367,7 +409,12 @@ func _shell(id: String) -> void:
 				tri.call(pts[j][i], pts[j + 1][k], pts[j + 1][i])
 	var wall := _mi(_mesh_of(vs, ns), _rock_mat(id))
 	wall.position = Vector3(Cave.ROOMS[id].c.x / U, 0, Cave.ROOMS[id].c.y / U)
+	var cut: ShaderMaterial = wall.material_override
+	cut.shader.code = ROCK_SHADER.replace("cull_back", "cull_disabled").replace("//WALL_PARAMS", WALL_PARAMS).replace("//WALL_CUT", WALL_CUT)
+	cut.set_shader_parameter("room_at", wall.position)
+	cut.set_shader_parameter("room_r", Vector3(Cave.ROOMS[id].r.x, Cave.ROOMS[id].high, Cave.ROOMS[id].r.y) * Vector3(1.05, 1.0, 1.05))
 	_rooms[id].add_child(wall)
+	_solid(id)
 	# the floor, up to the foot of the wall
 	var rings := 24
 	var fv := PackedVector3Array()
@@ -393,6 +440,20 @@ func _shell(id: String) -> void:
 	(fl.material_override as ShaderMaterial).shader.code = ROCK_SHADER.replace("cull_back", "cull_disabled")
 	fl.position = wall.position
 	_rooms[id].add_child(fl)
+
+## The rock the room was cut out of: a ball round everywhere the camera can stand, so there is always stone behind the
+## edge of the room and under it, never nothing.
+func _solid(id: String) -> void:
+	var ball := SphereMesh.new()
+	ball.radius = SOLID_R
+	ball.height = SOLID_R * 2.0
+	ball.radial_segments = 32
+	ball.rings = 16
+	var cols: Array = {"hall": [Color(0.30, 0.22, 0.15), Color(0.15, 0.10, 0.07)], "tide": [Color(0.13, 0.19, 0.18), Color(0.05, 0.08, 0.09)],
+		"glow": [Color(0.09, 0.11, 0.19), Color(0.03, 0.04, 0.08)]}[id]
+	var n := _mi(ball, _sm(SOLID_SHADER, {"base": cols[0], "dark": cols[1]}))
+	n.position = Vector3(Cave.ROOMS[id].c.x / U, 0, Cave.ROOMS[id].c.y / U)
+	_rooms[id].add_child(n)
 
 ## Broken stone from the ceiling and along the back wall, in the room's own rock.
 func _teeth(id: String, n: int) -> void:
