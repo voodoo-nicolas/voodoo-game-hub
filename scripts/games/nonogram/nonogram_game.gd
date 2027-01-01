@@ -333,6 +333,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "pixel", "play_color": Color("ff5fa2"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Use the number clues to fill in the hidden picture.",
 		"logo": _draw_home_logo,
