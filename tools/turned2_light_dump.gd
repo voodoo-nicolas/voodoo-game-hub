@@ -7,22 +7,17 @@ extends SceneTree
 ## <place>.json: its box and its lamps.
 
 const Area = preload("res://scripts/games/turned2/turned2_area.gd")
-const PLACES := {"street": "Town", "works": "Works", "harbor": "Town", "night_road": "Town", "priest_house": "Act2", "greenhouse": "Act2",
-	"house": "Rooms", "bar": "Rooms", "cigar_shop": "Rooms", "bakery": "Rooms", "apothecary": "Act3", "church": "Act3",
-	"library": "Act4", "institute": "Act4", "sanatorium": "Act4", "mill": "Act4", "hunter_home": "Act4", "vampires": "Act4", "research": "Act4", "devotees": "Act4", "home_a": "Act4", "home_b": "Act4", "home_c": "Act4"}
-const PLAN := {"Town": preload("res://scripts/games/turned2/turned2_town.gd"), "Works": preload("res://scripts/games/turned2/turned2_works.gd"), "Rooms": preload("res://scripts/games/turned2/turned2_rooms.gd"),
-	"Act2": preload("res://scripts/games/turned2/turned2_act2_rooms.gd"), "Act3": preload("res://scripts/games/turned2/turned2_act3_rooms.gd"),
-	"Act4": preload("res://scripts/games/turned2/turned2_act4_rooms.gd")}
+const Plans = preload("res://scripts/games/turned2/turned2_plans.gd")
 const KINDS := {"s": 0, "leaf": 1, "glass": 2, "pane": 3, "water": 4}
 const KEPT := ["vine_door", "front_shut"]            # a loose piece that stands there while the place is played in; the others come and go
 
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
-	var ids: Array = Array(a.slice(1)) if a.size() > 1 else PLACES.keys()
+	var ids: Array = Array(a.slice(1)) if a.size() > 1 else Plans.OF.keys()
 	for id in ids:
 		var t := Time.get_ticks_msec()
 		var ar := Area.new()
-		PLAN[PLACES[id]].new().plan(ar, id)
+		Plans.planner(id).plan(ar, id)
 		var v := PackedVector3Array()
 		var ix := PackedInt32Array()
 		var info := PackedByteArray()
@@ -56,7 +51,7 @@ func _initialize() -> void:
 ## The number the light file of a place carries: another one = the place was changed after its light was worked out.
 static func mark(id: String) -> int:
 	var ar := Area.new()
-	PLAN[PLACES[id]].new().plan(ar, id)
+	Plans.planner(id).plan(ar, id)
 	var builds: Array = [ar.b]
 	for n in ar.singles:
 		if n in KEPT:

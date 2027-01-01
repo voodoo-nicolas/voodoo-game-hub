@@ -91,6 +91,21 @@ for _i, _k in enumerate("""
     h_docker_a w_docker_b h_docker_b
 """.split()):
     SMALL["H.%d" % (100 + _i)] = ("again", _k)
+# the bigger city (V.100 on): the new people, the new places
+for _i, _k in enumerate("""w_candlemaker h_candlemaker w_candle_wife h_candle_wife w_bellringer h_bellringer w_choirmaster h_choirmaster w_pilgrim h_pilgrim w_copyist h_copyist
+    w_glazier h_glazier w_landlady h_landlady w_embroiderer h_embroiderer w_housekeeper h_housekeeper w_judge h_judge w_piano_teacher h_piano_teacher
+    w_gravedigger h_gravedigger w_stonecutter h_stonecutter w_sleepless h_sleepless w_almswoman h_almswoman w_almsman h_almsman w_old_sailor h_old_sailor
+    w_knitter h_knitter w_beadle h_beadle w_stationmaster h_stationmaster w_trunkmaker h_trunkmaker w_hotel_porter h_hotel_porter w_traveler h_traveler
+    w_lady_suitcase h_lady_suitcase w_salesman h_salesman w_signalman h_signalman w_ticket_clerk h_ticket_clerk w_stoker h_stoker w_stoker_n h_stoker_n
+    w_gas_collector h_gas_collector w_navvy h_navvy w_cinder_woman h_cinder_woman w_coalman h_coalman w_laundress h_laundress w_engine_driver
+    h_engine_driver w_fortune_teller h_fortune_teller w_wheeltapper h_wheeltapper w_tosher w_tosher_b w_fire_woman w_ratcatcher w_beggar w_beggar_b
+    w_flusher w_lost_man w_smuggler w_smuggler_b""".split()):
+    SMALL["V.%d" % (100 + _i)] = ("again", _k)
+for _i, _k in enumerate("""hill rail sewer crypt shut_house sleeper loft home:hl_s1 home:hl_s2 home:hl_s3 home:hl_s4 home:hl_s5 home:hl_s6 home:hl_s7 home:hl_w1 home:hl_e2
+    home:hl_e3 home:hl_e4 home:hl_n1 home:hl_n2 home:hl_n3 home:hl_a1 home:hl_a2 home:hl_a3 home:hl_a4 home:hl_a5 home:hl_a6 home:rl_n1 home:rl_n2
+    home:rl_hotel home:rl_n4 home:rl_e1 home:rl_w1 home:rl_w2 home:rl_s1 home:rl_c1 home:rl_c2 home:rl_c3 home:rl_c4 home:rl_c5 home:rl_c6 home:rl_c7
+    home:rl_c8""".split()):
+    SMALL["V.%d" % (300 + _i)] = ("places", _k)
 SMALL["H.439"] = ("again", "way_dead")
 SMALL["H.440"] = ("again", "paper_dead")
 for _i, _k in enumerate("""

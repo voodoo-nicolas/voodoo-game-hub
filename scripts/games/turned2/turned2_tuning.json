@@ -162,7 +162,16 @@
     "lost_s": 5.0,
     "caught_blood_frac": 0.3,
     "caught_h": 3.0,
-    "rat_blood": 8.0
+    "rat_blood": 8.0,
+    "back_h": 72.0,
+    "star_again_s": 240.0
+  },
+  "shelter": {
+    "lasts_h": 24.0,
+    "sun_k": 0.5,
+    "rats_frac": 0.25,
+    "law_k": 0.5,
+    "quiet_k": 0.35
   },
   "lesson": {
     "sees_m": 14.0,

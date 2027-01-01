@@ -66,7 +66,7 @@ func _until(cond: Callable, frames: int = 900) -> bool:
 func _test_light() -> void:
 	var dump = load("res://tools/turned2_light_dump.gd")
 	var air = load("res://scripts/games/turned2/turned2_air.gd")
-	for id in dump.PLACES:
+	for id in load("res://scripts/games/turned2/turned2_plans.gd").OF:
 		for lv in [0, 2]:
 			var a: Dictionary = air.read(id, lv)
 			check(a.has("l") and a.has("s") and a.has("d") and a.has("e") == (lv == 2), "light of %s at level %d" % [id, lv])
@@ -78,7 +78,7 @@ func _test_words() -> void:
 	var es: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/i18n/es.json"))
 	es.merge(JSON.parse_string(FileAccess.get_file_as_string("res://tools/i18n/es_games.json")).turned2)      # this game's own
 	var words: Array = []
-	for d in [Text.DIALOGUE, Text.INNER, Text.MISSIONS, Text.SPEAKERS, Text.PLACES]:
+	for d in [Text.DIALOGUE, Text.INNER, Text.MISSIONS, Text.SPEAKERS, Text.PLACES, Text.MAP]:
 		for k in d:
 			if d[k] is String:
 				words.append(d[k])

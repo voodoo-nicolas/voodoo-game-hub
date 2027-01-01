@@ -11,6 +11,7 @@ const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 
 var id := ""
 var indoor := false
+var under := false              # the sewer: a roof over it like a room (indoor), but as wide as a quarter, with people on their way
 var close := false             # out of doors as far as light and sky go, but as narrow as a room (the greenhouse): the camera stays near
 var spawns := {}               # name -> [Vector3, yaw]
 var interacts: Array = []      # {"id", "pos", "r", "verb", "mark" (Vector3: where the golden light hangs)}
@@ -222,6 +223,8 @@ func ground(p: Vector3) -> float:
 
 ## The sound of a step here (a name in turned2_sfx.gd).
 func step_sound(p: Vector3) -> String:
+	if under:
+		return "step_stone"
 	if indoor:
 		if low < 0.0 and stairs.has_point(Vector2(p.x, p.z)):
 			return "step_carpet"

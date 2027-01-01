@@ -24,12 +24,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 TMP = os.path.join(tempfile.gettempdir(), "turned2_map")
 OUT = os.path.join(ROOT, "games", "turned2", "tex", "map.webp")
-SIZE = (2048, 1476)
-# place: metres x0, z0, x1, z1 -> pixels x, y of the corner, pixels to the metre. "street" also holds the new quarter ("works"),
-# which has the same metres; the harbour is an inset, smaller, in the corner where there is no city
-FRAMES = {"street": ((-61.0, -33.0, 130.0, 104.0), (12, 12), 10.6), "harbor": ((-8.0, -13.5, 108.0, 20.5), (12, 1253), 6.2)}
-EMPTY = (-61.0, 58.5, 5.0, 104.0)             # metres of "street": the harbour, the compass rose and what the marks mean lie here
-MIDDLE_EAST = 104.95                         # turned2_tunnels.gd middle(EAST).x
+SIZE = (2816, 2030)
+# place: metres x0, z0, x1, z1 -> pixels x, y of the corner, pixels to the metre. "street" holds all four quarters (CITY), which have
+# the same metres; the harbour and the sewer (drawn as a plan: plan()) are insets beside them, the sewer with the metres of the city
+FRAMES = {"street": ((-122.0, -102.0, 128.0, 154.0), (10, 12), 7.8), "harbor": ((-8.0, -13.5, 108.0, 20.5), (1974, 1700), 7.1), "sewer": ((-95.0, -93.0, 153.0, 149.0), (1974, 12), 3.3)}
+CITY = ("street", "works", "hill", "rail")
+MIDDLE_EAST = 112.95                         # turned2_tunnels.gd middle(EAST).x
 COBBLE, FLAG, DIRT, GRASS, GRAVEL = 0, 1, 16, 17, 27
 rng = np.random.default_rng(1888)
 
@@ -119,15 +119,42 @@ def lines(shape, pitch, angle, width, bend):
 
 
 def both(box, m):
-    """The old city and the new quarter on one sheet: every pixel from the place it belongs to (Tunnels.side)."""
-    a, b = above("street", box, m), above("works", box, m)
-    zz, xx = np.mgrid[0 : a[0].shape[0], 0 : a[0].shape[1]].astype("f4")
+    """The four quarters on one sheet: every pixel from the place it belongs to (the same lines as in Tunnels.side)."""
+    of = {p: above(p, box, m) for p in CITY}
+    shape = of["street"][0].shape
+    zz, xx = np.mgrid[0 : shape[0], 0 : shape[1]].astype("f4")
     x, z = xx / m + box[0], zz / m + box[1]
-    new = np.where(x < 60.0, (z > 69.5) | (z > 57.0) & (x > 6.5), (z > 33.4) | (z > 28.5) & (x < MIDDLE_EAST))
-    out = [np.where(new, q, p) for p, q in zip(a, b)]
-    hole = (x < EMPTY[2]) & (z > EMPTY[1])
-    out[0][hole], out[1][hole], out[2][hole] = 0.0, 254, 8            # (nothing at all, not even roofs behind roofs)
-    return out
+    works = np.where(x < 60.0, (z > 69.5) | (z > 57.0) & (x > 6.5), (z > 33.4) | (z > 28.5) & (x < MIDDLE_EAST))
+    hill = (z < -11.0) & np.where(x < -2.5, (z < -16.4) | (x < -17.0), (z < -35.6) | (z < -22.5) & (x < 91.3))
+    west = (x < -2.5) & (z > 57.0)
+    rail = west & np.where(x > -30.0, (z > 68.0) | (x < -15.6), (z > 68.4) | (z > 63.6) & (x < -55.5))
+    pick = np.select([hill, rail, works & ~west & (z >= -11.0)], [2, 3, 1], 0)
+    return [np.choose(pick, [of[p][k] for p in CITY]) for k in range(3)]
+
+
+def plan(box, m):
+    """What lies under the city, as a builder would draw it: the walls in ink, the rock round them hatched, water in the middle."""
+    t, f = read("sewer")
+    x0, z0, x1, z1 = box
+    w, h = round((x1 - x0) * m), round((z1 - z0) * m)
+    sheet = Image.new("L", (w, h), 0)
+    dr = ImageDraw.Draw(sheet)
+    p = np.dstack([(t[..., 0] - x0) * m, (t[..., 2] - z0) * m])
+    low = t[..., 1].max(1) < 0.9
+    for want, ink in ((low & (f[:, 4] != 4), 1), (low & (f[:, 4] == 4), 2)):
+        for q in p[want].reshape(-1, 6).tolist():
+            dr.polygon(q, fill=ink)
+    a = np.asarray(sheet)
+    room, wet = closed(a > 0, round(0.5 * m)), opened(a == 2, 1)
+    bend = wob((h, w), 60, 2.0)
+    near = nd.distance_transform_edt(~room) / m
+    ink = lines((h, w), 0.95 * m, 0.80, 0.13 * m, bend) * np.clip(1.5 - near / 3.2, 0, 0.8) * ~room
+    wall = grow(room, max(1, round(0.28 * m))) & ~room
+    ink = np.maximum(ink, nd.gaussian_filter(wall.astype("f4"), 0.6) * 1.1)
+    wash = np.ones((h, w, 3), "f4")
+    wash[wet] *= np.array([0.60, 0.74, 0.76])
+    ink = np.maximum(ink, wet * lines((h, w), 1.3 * m, np.pi / 2, 0.12 * m, bend) * 0.4)
+    return np.clip(ink, 0, 1), wash
 
 
 def engrave(y, lay, kind, m):
@@ -322,13 +349,16 @@ def draw(job):
     global rng
     rng = np.random.default_rng(1888 + len(place))
     kept = os.path.join(TMP, place + ".npz")
-    if keep and os.path.exists(kept) and list(np.load(kept)["box"]) == [*box, m]:
+    if place == "sewer":
+        ink, wash = plan(box, m)
+    elif keep and os.path.exists(kept) and list(np.load(kept)["box"]) == [*box, m]:
         q = np.load(kept)
         y, lay, kind = q["y"], q["lay"], q["kind"]
     else:
         y, lay, kind = both(box, m) if place == "street" else above(place, box, m)
         np.savez(kept, y=y, lay=lay, kind=kind, box=np.array([*box, m]))
-    ink, wash = engrave(y, lay, kind, m)
+    if place != "sewer":
+        ink, wash = engrave(y, lay, kind, m)
     h, w = ink.shape
     yy, xx = np.mgrid[0:h, 0:w].astype("f4")
     # the drawing ends raggedly before the edge, like a plate that was not wiped quite clean
@@ -348,7 +378,7 @@ def main():
     if not a.keep:
         import hub
 
-        code, out = hub.run_godot("--script", "res://tools/turned2_light_dump.gd", "--", TMP, *FRAMES, "works", timeout=600)
+        code, out = hub.run_godot("--script", "res://tools/turned2_light_dump.gd", "--", TMP, *dict.fromkeys([*FRAMES, *CITY]), timeout=600)
         if code:
             sys.exit(out)
     ss = 2
@@ -362,7 +392,7 @@ def main():
             print(place, q.shape[1] // ss, "x", q.shape[0] // ss, "at", at, round(time.time() - t0), "s")
     im = Image.fromarray(big)
     dr = ImageDraw.Draw(im)
-    rose(dr, (122 * ss, 1106 * ss), 96 * ss)
+    rose(dr, (2130 * ss, 1180 * ss), 150 * ss)
     im = im.resize(SIZE, Image.LANCZOS)
     im.save(OUT, "webp", quality=88, method=4)
     print(OUT, os.path.getsize(OUT) // 1024, "KB")

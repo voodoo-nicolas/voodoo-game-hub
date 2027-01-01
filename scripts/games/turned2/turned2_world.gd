@@ -13,7 +13,6 @@ extends Node3D
 const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
 const Text = preload("res://scripts/games/turned2/turned2_text.gd")
 const Area = preload("res://scripts/games/turned2/turned2_area.gd")
-const Rooms = preload("res://scripts/games/turned2/turned2_rooms.gd")
 const Town = preload("res://scripts/games/turned2/turned2_town.gd")
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 const Look = preload("res://scripts/games/turned2/turned2_look.gd")
@@ -29,14 +28,11 @@ const Save = preload("res://scripts/games/turned2/turned2_save.gd")
 const InputMapper = preload("res://scripts/games/turned2/turned2_input.gd")
 const DialogueScript = preload("res://scripts/games/turned2/turned2_dialogue.gd")
 const Cards = preload("res://scripts/games/turned2/turned2_cards.gd")
-const Works = preload("res://scripts/games/turned2/turned2_works.gd")
+const Plans = preload("res://scripts/games/turned2/turned2_plans.gd")
 const Tunnels = preload("res://scripts/games/turned2/turned2_tunnels.gd")
-const Act2Rooms = preload("res://scripts/games/turned2/turned2_act2_rooms.gd")
 const Act4 = preload("res://scripts/games/turned2/turned2_act4.gd")
-const Act3Rooms = preload("res://scripts/games/turned2/turned2_act3_rooms.gd")
-const Act4Rooms = preload("res://scripts/games/turned2/turned2_act4_rooms.gd")
 
-const OUTDOOR := ["street", "harbor", "night_road", "works"]
+const OUTDOOR := Plans.OUTDOOR
 const SIGN_FONT := "res://games/turned2/art/cinzel.ttf"      # (title.ttf until v4 test 3: pretty, and nobody could read a shop by it)
 const SCARF := Color(0.30, 0.31, 0.33)       # grey wool (Text.INNER.scarf)
 
@@ -477,7 +473,7 @@ func _restore_hud() -> void:
 # ---------------------------------------------------------------- places
 
 static func _planned(id: String, a: Area, lv: int) -> void:
-	var plan: Object = (Works if id == "works" else (Town if id in OUTDOOR else (Act2Rooms if id in Act4.PLACES else (Act3Rooms if id in Act4.MORE else (Act4Rooms if id in Act4.NEW_ROOMS else Rooms))))).new()
+	var plan: Object = Plans.planner(id)
 	plan.plan(a, id)
 	a.planner = plan
 	a.light = Mats.Air.read(id, lv)
@@ -540,19 +536,20 @@ func _take_plan(id: String) -> Area:
 	p.area.finish(mats, _sign_font(), [70.0, 110.0, 0.0, 0.0][level])
 	return p.area
 
-## The covered ways between the old streets and the new quarter (turned2_tunnels.gd). While she walks towards one the place
+## The covered ways between the quarters (turned2_tunnels.gd). While she walks towards one the place
 ## at its other end is planned on a thread, then made a few milliseconds a frame; in the middle of the way it takes this
 ## one's stead: no black screen, and she does not even slow down.
-const NEXT_DOOR := {"street": "works", "works": "street"}
-
 func _tick_ways() -> void:
 	if not _late.is_empty():
 		_sweep()
-	if not NEXT_DOOR.has(area.id) or not act2.ways_open():
+	if area.id not in Plans.CITY or not act2.ways_open() or mode == "transition":      # (on her way somewhere already: that plan must not be dropped for the next quarter's)
 		return
-	var other: String = NEXT_DOOR[area.id]
+	var way := Tunnels.next(player.position, area.id)        # [metres to its middle, the place at its other end, the middle]
+	if way.is_empty():
+		return
+	var other: String = way[1]
 	if not _keep.has(other):
-		if Tunnels.away(player.position) > T.f("world.ahead_m"):
+		if way[0] > T.f("world.ahead_m"):
 			return
 		_begin_load(other)
 		if _planned_yet(other):
@@ -560,7 +557,7 @@ func _tick_ways() -> void:
 			if p.thread != null:
 				p.thread.wait_to_finish()
 				p.thread = null
-			var until := Time.get_ticks_usec() + int([3000, 4000, 5000, 6000][level] if Tunnels.away(player.position) > 14.0 else 14000)
+			var until := Time.get_ticks_usec() + int([3000, 4000, 5000, 6000][level] if way[0] > 14.0 else 14000)
 			while Time.get_ticks_usec() < until:
 				if p.area.finish_some(mats, _sign_font(), [70.0, 110.0, 0.0, 0.0][level]):
 					_plans.erase(other)
@@ -1790,7 +1787,7 @@ func _after_dialogue_step() -> void:
 		elif s.begins_with("sfx:"):
 			TSfx.play(self, s.substr(4), -6.0)
 		elif s.begins_with("area:"):
-			_dlg_area = s.substr(5)
+			_dlg_area = s.substr(5).replace("here:", str(area.id) + ":")
 			_begin_load(_dlg_area.get_slice(":", 0))       # the next place gets built while they talk
 		elif s.begins_with("hold:"):
 			_dlg_hold = s.substr(5).to_float()
@@ -2293,6 +2290,7 @@ func _tick_transition(delta: float) -> void:
 				_tr_phase = 1
 				_tr_t = 0.0
 		1:
+			_begin_load(_tr_area)                               # (nothing to do if it is under way)
 			if not _load_ready(_tr_area):
 				if _tr_t > 0.7:
 					hud.loading = minf(1.0, hud.loading + delta * 2.0)
@@ -2504,6 +2502,8 @@ func _tick_dying(delta: float) -> void:
 	if not _die_done:
 		_die_done = true
 		_respawn()
+		if mode != "dying":
+			return
 	hud.fade = clampf(1.0 - (_die_t - half) / half, 0.0, 1.0)
 	if _die_t >= total:
 		hud.fade = 0.0
@@ -2511,6 +2511,14 @@ func _tick_dying(delta: float) -> void:
 
 ## Back in the same place, moved to the nearest shade within 3 m (else the nearest shade anywhere nearby).
 func _respawn() -> void:
+	if act2.city.shelters.carried():                          # (on the road of the three: where she slept last)
+		engine.apply_death()
+		player.who.play("Idle_Loop", 0.0)
+		stat_event.emit("died")
+		var to: Array = act2.city.shelters.home()
+		_go_area(to[0], to[1], true)
+		_tr_t = 0.5                                             # (it is black already)
+		return
 	var spot := area.nearest_shade(player.position, T.f("death.shade_radius_m"), sun_dir())
 	if spot == Vector3.INF:
 		spot = area.nearest_shade(player.position, T.f("death.fallback_shade_radius_m"), sun_dir())

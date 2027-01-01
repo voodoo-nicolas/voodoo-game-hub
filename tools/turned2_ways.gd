@@ -7,8 +7,7 @@ extends SceneTree
 ## The game only reads the file; tools/test_turned2_folk.gd checks that it still fits the houses.
 
 const Area = preload("res://scripts/games/turned2/turned2_area.gd")
-const Town = preload("res://scripts/games/turned2/turned2_town.gd")
-const Works = preload("res://scripts/games/turned2/turned2_works.gd")
+const Plans = preload("res://scripts/games/turned2/turned2_plans.gd")
 const Tunnels = preload("res://scripts/games/turned2/turned2_tunnels.gd")
 const Folk = preload("res://scripts/games/turned2/turned2_folk.gd")
 const Data = preload("res://scripts/games/turned2/turned2_folk_data.gd")
@@ -16,7 +15,10 @@ const Finds = preload("res://scripts/games/turned2/turned2_finds.gd")
 const OUT := "res://games/turned2/ways.json"
 const CELL := 0.25
 const BODY := 0.30                      # how near a wall somebody's middle may come
-const SHUT := ["market_shut", "bridge_shut", "gatehouse_shut", "park_gate_shut"]
+const SHUT := ["market_shut", "bridge_shut", "gatehouse_shut", "park_gate_shut", "arches_shut", "passage_shut", "tower_shut"]
+const MAPS := ["city", "harbor", "sewer"]
+## The ground each map covers.
+const LAND := {"city": Rect2(-121.5, -98.0, 248.5, 248.5), "harbor": Rect2(-3.5, -6.5, 107.5, 17.5), "sewer": Rect2(-94.5, -92.0, 246.5, 240.5)}
 
 var spots := {}                         # "city" / "harbor" -> name -> [Vector2, yaw]
 var paths := {}                         # the old rounds: name -> [Vector2]
@@ -25,8 +27,9 @@ func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
 	var t := Time.get_ticks_msec()
 	var maps := {}
-	for id in ["city", "harbor"]:
+	for id in MAPS:
 		maps[id] = grid(id)
+		print("%s planned, %d ms" % [id, Time.get_ticks_msec() - t])
 	if a.size() > 1 and a[0] == "map":
 		for id in maps:
 			picture(maps[id], a[1].replace(".png", "_%s.png" % id))
@@ -40,7 +43,7 @@ func _initialize() -> void:
 		for i in pts.size():
 			if pts.size() < 2:
 				break
-			var w := search(maps.city, pts[i], pts[(i + 1) % pts.size()], true)
+			var w := search(maps["sewer" if (r as String).begins_with("sw_") else "city"], pts[i], pts[(i + 1) % pts.size()], true)
 			if w.is_empty():
 				bad += 1
 				print("NO ROUND ", r, " ", pts[i], " -> ", pts[(i + 1) % pts.size()])
@@ -50,8 +53,8 @@ func _initialize() -> void:
 			print("NO ROUND ", r)
 			continue
 		out.rounds[r] = _flat(ring)
-		out.nodes["walk:" + str(r)] = [snappedf(ring[0].x, 0.01), snappedf(ring[0].y, 0.01), 0.0, 0]
-		on["walk:" + str(r)] = "city"
+		out.nodes["walk:" + str(r)] = [snappedf(ring[0].x, 0.01), snappedf(ring[0].y, 0.01), 0.0, 2 if (r as String).begins_with("sw_") else 0]
+		on["walk:" + str(r)] = "sewer" if (r as String).begins_with("sw_") else "city"
 	for n in need.nodes:
 		if out.nodes.has(n):
 			continue
@@ -60,7 +63,7 @@ func _initialize() -> void:
 			bad += 1
 			print("NO PLACE ", n)
 			continue
-		out.nodes[n] = [snappedf(q[0].x, 0.01), snappedf(q[0].y, 0.01), snappedf(q[1], 0.001), 1 if q[2] == "harbor" else 0]
+		out.nodes[n] = [snappedf(q[0].x, 0.01), snappedf(q[0].y, 0.01), snappedf(q[1], 0.001), MAPS.find(q[2])]
 		on[n] = q[2]
 	var far := 0.0
 	for k in need.ways:
@@ -98,9 +101,9 @@ static func _flat(w: PackedVector2Array) -> Array:
 		flat.append(snappedf(p.y, 0.01))
 	return flat
 
-## [point, which way one looks there, "city" | "harbor"]: a front door (the way in), a place before one, a spot.
+## [point, which way one looks there, one of MAPS]: a front door (the way in), a place before one, a spot.
 func _node(n: String, maps: Dictionary) -> Array:
-	for m in ["city", "harbor"]:
+	for m in MAPS:
 		var d: Dictionary = spots[m]
 		if n.begins_with("front:"):
 			var q: Array = d.get("d/" + n.substr(6), [])
@@ -121,27 +124,31 @@ func _node(n: String, maps: Dictionary) -> Array:
 			return [d[n][0], d[n][1], m]
 	return []
 
-## {"g": AStarGrid2D, "at": corner, "n": size}: the streets of the city (both places in one) or the harbour.
+## {"g": AStarGrid2D, "at": corner, "n": size}: the streets of the city (all quarters in one), the harbour or the sewer.
 func grid(id: String) -> Dictionary:
-	var lo := Vector2(-52.0, -21.5) if id == "city" else Vector2(-3.5, -6.5)
-	var hi := Vector2(127.0, 96.0) if id == "city" else Vector2(104.0, 11.0)
+	var lo: Vector2 = LAND[id].position
+	var hi: Vector2 = LAND[id].end
 	var n := Vector2i(((hi - lo) / CELL).ceil())
 	var block := PackedByteArray()                           # 1 = something stands there
 	block.resize(n.x * n.y)
 	var road := PackedByteArray()
 	road.resize(n.x * n.y)
 	spots[id] = {}
+	var of := PackedByteArray()                              # which quarter a cell belongs to (its number in Plans.CITY)
 	if id == "city":
+		of.resize(n.x * n.y)
+		for i in of.size():
+			of[i] = Plans.CITY.find(Tunnels.side(lo.x + (i % n.x + 0.5) * CELL, lo.y + (i / n.x + 0.5) * CELL))
 		for d in Data.DOORS:
 			spots[id]["d/" + str(d)] = [Vector2(Data.DOORS[d][0], Data.DOORS[d][1]), Data.DOORS[d][2]]
 		for p in Data.POSTS:
 			spots[id][p] = [Vector2(Data.POSTS[p][0], Data.POSTS[p][1]), Data.POSTS[p][2]]
 	for w in Finds.YAWS:
-		if (Finds.WHERE[w][0] == "harbor") == (id == "harbor"):
+		if (Finds.WHERE[w][0] == "harbor") == (id == "harbor") and id != "sewer":
 			spots[id][w] = [Vector2(Finds.WHERE[w][1].x, Finds.WHERE[w][1].z), Finds.YAWS[w]]
-	for q in ([["street", Town], ["works", Works]] if id == "city" else [["harbor", Town]]):
+	for q in (Plans.CITY.map(func(c): return [c]) if id == "city" else [[id]]):
 		var ar := Area.new()
-		var pl = q[1].new()
+		var pl = Plans.planner(q[0])
 		pl.plan(ar, q[0])
 		var solids: Array = ar.b.solids.duplicate()
 		for s in ar.singles:
@@ -149,21 +156,37 @@ func grid(id: String) -> Dictionary:
 				for w in ar.singles[s][0].solids:
 					solids.append([ar.singles[s][1] * (w[0] as Transform3D), w[1]])
 		for s in solids:
-			_mark(block, n, lo, s, str(q[0]) if id == "city" else "")
+			_mark(block, n, lo, s, of, Plans.CITY.find(q[0]))
 		if id == "city":
 			for w in ([[Vector3(-26.55, 0.5, 13.18), Vector3(1.3, 1.0, 0.6)], [Vector3(-19.2, 0.5, 36.75), Vector3(0.8, 1.2, 0.8)]] if q[0] == "street" else []):
-				_mark(block, n, lo, [Transform3D(Basis.IDENTITY, w[0]), w[1]], "street")      # the toy maker's table, the camera (turned2_errands.gd)
+				_mark(block, n, lo, [Transform3D(Basis.IDENTITY, w[0]), w[1]], of, 0)      # the toy maker's table, the camera (turned2_errands.gd)
+			var mine := Plans.CITY.find(q[0])
 			for i in n.x * n.y:                              # nothing to walk on there (yards, the canal)
+				if of[i] != mine or block[i] == 1:
+					continue
 				var p := lo + Vector2(i % n.x + 0.5, i / n.x + 0.5) * CELL
-				if Tunnels.side(p.x, p.y) == q[0] and (not ar.bounds.has_point(Vector3(p.x, 0.5, p.y)) and not (p.x > -3.4 and p.x < 16.5 and p.y > 41.0) or ar.ground(Vector3(p.x, 0, p.y)) < -0.3):
+				if not ar.bounds.has_point(Vector3(p.x, 0.5, p.y)) and not Tunnels.inside(p.x, p.y) or ar.ground(Vector3(p.x, 0, p.y)) < -0.3:
 					block[i] = 1
-				if Tunnels.side(p.x, p.y) == q[0] and _carriage(p):
+				if _carriage(p):
 					road[i] = 1
 		else:
-			for i in n.x * n.y:
-				var p := lo + Vector2(i % n.x + 0.5, i / n.x + 0.5) * CELL
-				if not ar.bounds.has_point(Vector3(p.x, 0.5, p.y)):
-					block[i] = 1
+			if id == "sewer":                                # only where the tunnels and the halls are
+				var dug := PackedByteArray()
+				dug.resize(n.x * n.y)
+				for g in pl._rects:
+					var from := Vector2i((((pl._rects[g][0] as Rect2).position - lo) / CELL).round())
+					var to := Vector2i((((pl._rects[g][0] as Rect2).end - lo) / CELL).round())
+					for j in range(maxi(from.y, 0), mini(to.y, n.y)):
+						for i in range(maxi(from.x, 0), mini(to.x, n.x)):
+							dug[j * n.x + i] = 1
+				for i in n.x * n.y:
+					if dug[i] == 0:
+						block[i] = 1
+			else:
+				for i in n.x * n.y:
+					var p := lo + Vector2(i % n.x + 0.5, i / n.x + 0.5) * CELL
+					if not ar.bounds.has_point(Vector3(p.x, 0.5, p.y)):
+						block[i] = 1
 		for d in pl.k.doors:
 			spots[id]["d/" + str(d)] = [Vector2(pl.k.doors[d][0].x, pl.k.doors[d][0].z), pl.k.doors[d][1]]
 		for w in ar.spots:
@@ -182,6 +205,8 @@ func grid(id: String) -> Dictionary:
 		for j in range(n.y) if turn == 0 else range(n.y - 1, -1, -1):
 			for i in range(n.x) if turn == 0 else range(n.x - 1, -1, -1):
 				var c: int = j * n.x + i
+				if far[c] == 0:
+					continue
 				for d in ([[-1, 0, 3], [0, -1, 3], [-1, -1, 4], [1, -1, 4]] if turn == 0 else [[1, 0, 3], [0, 1, 3], [1, 1, 4], [-1, 1, 4]]):
 					var x: int = i + d[0]
 					var y: int = j + d[1]
@@ -194,12 +219,14 @@ func grid(id: String) -> Dictionary:
 	g.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	g.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	g.update()
+	g.fill_solid_region(g.region, true)
 	for i in far.size():
+		if far[i] == 0:
+			continue
 		var c := Vector2i(i % n.x, i / n.x)
 		var m := far[i] / 3.0 * CELL
-		if m <= BODY:
-			g.set_point_solid(c)
-		else:
+		if m > BODY:
+			g.set_point_solid(c, false)
 			g.set_point_weight_scale(c, 1.0 + 2.2 * clampf((1.0 - m) / 0.7, 0.0, 1.0) + (1.1 if road[i] == 1 else 0.0))
 	return {"g": g, "at": lo, "n": n, "far": far, "road": road}
 
@@ -207,7 +234,7 @@ func grid(id: String) -> Dictionary:
 static func _carriage(p: Vector2) -> bool:
 	return p.x > 0.0 and p.x < 88.0 and absf(p.y) < 3.1 or p.x > 17.0 and p.x < 62.0 and p.y > 79.6 and p.y < 84.4
 
-static func _mark(block: PackedByteArray, n: Vector2i, lo: Vector2, s: Array, place: String) -> void:
+static func _mark(block: PackedByteArray, n: Vector2i, lo: Vector2, s: Array, of: PackedByteArray, mine: int) -> void:
 	var t: Transform3D = s[0]
 	var h: Vector3 = (s[1] as Vector3) * 0.5
 	var low := INF
@@ -226,7 +253,7 @@ static func _mark(block: PackedByteArray, n: Vector2i, lo: Vector2, s: Array, pl
 	for j in range(a.y, mini(e.y, n.y)):
 		for i in range(a.x, mini(e.x, n.x)):
 			var p := lo + Vector2(i + 0.5, j + 0.5) * CELL
-			if place != "" and Tunnels.side(p.x, p.y) != place:
+			if not of.is_empty() and of[j * n.x + i] != mine:
 				continue
 			var q := inv * Vector3(p.x, t.origin.y, p.y)
 			if absf(q.x) <= h.x + 0.02 and absf(q.z) <= h.z + 0.02:
@@ -275,13 +302,17 @@ static func _straight(m: Dictionary, way: PackedVector2Array) -> PackedVector2Ar
 	var i := 0
 	while i < way.size() - 1:
 		var j := mini(i + 90, way.size() - 1)
-		while j > i + 1:
-			if _line(m, way[i], way[j]) <= (cost[j] - cost[i]) * 1.02 + 0.05:
-				break
-			j -= 1
+		var top := j
+		while j > i + 1 and not _short(m, way, cost, i, j):      # in strides, then back step by step
+			j = maxi(i + 1, j - 6)
+		while j < top and j > i + 1 and _short(m, way, cost, i, j + 1):
+			j += 1
 		out.append(way[j])
 		i = j
 	return out
+
+static func _short(m: Dictionary, way: PackedVector2Array, cost: PackedFloat32Array, i: int, j: int) -> bool:
+	return _line(m, way[i], way[j]) <= (cost[j] - cost[i]) * 1.02 + 0.05
 
 static func _w(m: Dictionary, p: Vector2) -> float:
 	var c := cell(m, p)
