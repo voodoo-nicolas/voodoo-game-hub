@@ -179,6 +179,7 @@ func _build_ui() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "mahjong", "play_color": Color("1f9a62"),  # STANDARDS §9.8a
 		"accent": HomeKit.LIME,
 		"subtitle": "Match free tiles in pairs until the table is clear.",
 		"logo": _draw_home_logo,
