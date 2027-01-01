@@ -3,15 +3,24 @@
 Owner 2026-12-31: "Start making a 3d chess, that's animated, where the pieces actually attack each other. For now, just a simple player vs computer
 game. Send to IN DEV category." The 2D game keeps id `chess` and is untouched. One look (no Skull mode), portrait on phones, any window on PC.
 
+**Owner 2026-12-31, second work order: a complete chess game with swappable animated sets.** Plan, his answers and the build order:
+`docs/chess_3d/AUDIT_AND_PLAN.md`; his set ideas: `docs/chess_3d/SET_IDEAS.md`. Hard rules: **the original Chess is read-only** (never
+edit, move or refactor its files); everything is COPIED into Chess 3D, **nothing imported or shared between the two games**; Chess 3D
+stays in the dev category until he says it passed testing; own save files and own cloud-save name. "Where the build stands" below.
+
 ## Files (`scripts/games/chess_3d/`)
-- `_engine`: Chess's `chess_engine.gd` word for word (rules, computer player). Fix a rule in both; the `rules` test compares them. `_signs` = Chess's
-  drawn pieces (doors, fallen pieces, Piece signs option).
-- `_world`: board, camera, fights, touch. It knows squares, not rules: `show_board(board)`, `play_move(record)`, `set_marks({square: Mark})`,
+- `_engine`: rules and computer player. Copied from Chess and Chess 3D's OWN file since 2026-12-31: a change here never goes into Chess.
+  It differs in `position_key` (an en-passant square counts only when a pawn can take there) and `cpu_move` (answer carries `promo`;
+  the computer takes a knight or a rook when that is better). `_signs` = Chess's drawn pieces (doors, fallen pieces, Piece signs option).
+- `_match`: ONE game as data and events, no nodes: moves, notation, clocks, take-back, resign, save. Every move is a turn
+  `{ply, side, uci, san, events}`; its events (`move`, `capture` with attacker and victim, `castle`, `promote`, `check`, `mate`, `draw`)
+  also go out on their own signals, then `turn`, then `ended`. The screen and the views listen; nothing else tells them about a move.
+- `_world`: board, camera, fights, touch. It knows squares, not rules: `show_board(board)`, `play(turn)`, `set_marks({square: Mark})`,
   signals `tapped(square)` / `settled`. **A move is a plan**: a list of [second, Callable] plus walks, one clock. `rush()` = a tap during a fight (4x),
   `finish()` = all of it now, `clear_plan()` = drop it. No tweens or awaits: add a step with `_at(t, func)`, `_walk`, `_blow`, `_sound`.
 - `_figure`: one piece; `play(clip)`, the knight's horse and rider translate clips into their own. Standing figures step every `lazy`-th frame.
-- `_game`: the game, the computer in a thread (it thinks while the figures still fight; `_token` throws away late answers), the Landing's battle
-  (`SHOW`, the same world and SubViewport as the game), undo = the move list played again.
+- `_game`: the screen round a `_match` (`game`), the computer in a thread (it thinks while the figures still fight; `_token` throws away late
+  answers), the Landing's battle (`SHOW`, a match of its own in the same world and SubViewport), undo = `game.take_back()`.
 
 ## Fights
 `FIGHT` (attacker -> blows; the last one kills), `ANSWER` (strong defenders hit back once), `_spell` (wizard: from a distance), `_kill` (rook: falls to
@@ -24,7 +33,11 @@ white hair = king, the rook built block by block on the same skeleton, Quaterniu
 colours, their alpha says what an army recolours (KEEP / CLOTH / METAL; `LOOK` in `_figure`).
 
 ## Tests and pictures
-- `tools/test_chess_3d.gd -- world <seed>` (random games: figures = pieces after every move, about 35 s), `-- rules`, `-- game` (real scene, throwaway APPDATA).
+- `tools/test_chess_3d.gd -- world <seed>` (random games through the match's events: figures = pieces after every move, about 35 s),
+  `-- rules` (perft on the six standard positions + every draw and special move, about 40 s; `rules full` = all 20 counts, 2.5 min),
+  `-- match` (events, take-back, clocks, resign, save), `-- game` (real scene, throwaway APPDATA).
+- `python tools/chess_3d_copy.py` makes a small copy of the game (default `D:/code/worktrees/_chess3d/proj`) that Godot runs at once, with
+  no import and no shared lock: all four tests run there (`godot --headless --audio-driver Dummy --path <copy> --script res://tools/test_chess_3d.gd -- match`).
 - `python tools/look_chess_3d.py <name> "<shots>"`: board and any fight from a FEN + move at given seconds, hidden desktop. `--project <folder>` with a
   copy of the game's files runs without import and without the shared lock.
 
@@ -40,3 +53,9 @@ True first start: the Landing stands still 14.9 s + 5.5 s once (shaders), then t
 - Sizes: `SIZE`, `HORSE_SIZE`, `SEAT` in `chess_3d_figure.gd`; `half()` = room in a fight.
 - Bigger board: thinner frame, a longer lens (30 degrees) and, on a wide window, words and buttons beside the board (`_fit` / `SIDE` in `chess_3d_game.gd`) so it gets the whole height.
 - Colours: `COLORS` in `chess_3d_figure.gd` (name, cloth, the enemy's colour); `paint(color, army)` dyes both armies, `sign_look` the flat signs. White keeps light armour, Black dark. Pref `color`.
+
+## Where the build stands (second work order; update after every step)
+- 2026-12-31 step 1 done: own engine test (93 checks with `rules full`), two rule fixes in the copy, `_match` with events, the screen and the
+  3D view run on it. Next: gap list (cloud save, two players, clocks, resign / draw, panels, six games at once, archive + replay + PGN / FEN),
+  the flat view + View / Animation speed options, lessons + points shop + Skull look, sets as data, unlocks + shop, three extra sets.
+

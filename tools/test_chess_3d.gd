@@ -1,11 +1,15 @@
 extends SceneTree
-## Chess 3D without a window. Parts can run side by side: -- world <seed>   |   -- rules   |   -- game
+## Chess 3D without a window. Parts can run side by side: -- world <seed>   |   -- rules [full]   |   -- match   |   -- game
 ##   world: whole random games through the 3D view: after every move the figures stand exactly where the engine's
 ##          pieces stand, nothing is left over, also when the move is cut short; plus castling, en passant, promotion
-##   rules: the engine is Chess's engine, word for word (needs the real project)
+##   rules: the rules are right: perft counts on the six standard positions (about 40 s; `full` = all 20 counts,
+##          about 2.5 min), every kind of draw, the special moves, the computer's promotions
+##   match: the events of a game (chess_3d_match.gd), take-back, clocks, resign, save and load
+##   rules, match and world also run from a small copy without import or lock: tools/chess_3d_copy.py
 ##   game:  the real scene: a game against the computer, undo, save and resume, checkmate (throwaway APPDATA!)
 const E = preload("res://scripts/games/chess_3d/chess_3d_engine.gd")
 const World = preload("res://scripts/games/chess_3d/chess_3d_world.gd")
+const Match = preload("res://scripts/games/chess_3d/chess_3d_match.gd")
 var bad := 0
 var done := 0
 
@@ -23,15 +27,275 @@ func _run() -> void:
 	var a := OS.get_cmdline_user_args()
 	match a[0] if a.size() > 0 else "world":
 		"world": await _world(int(a[1]) if a.size() > 1 else 1)
-		"rules": _rules()
+		"rules": _rules(a.size() > 1 and a[1] == "full")
+		"match": _match()
 		"game": await _game()
 	print("TEST %s: %d checks, %d failed" % [a, done, bad])
 	quit(1 if bad > 0 else 0)
 
-func _rules() -> void:
-	var one := FileAccess.get_file_as_string("res://scripts/games/chess/chess_engine.gd").replace("\r", "")
-	var two := FileAccess.get_file_as_string("res://scripts/games/chess_3d/chess_3d_engine.gd").replace("\r", "")
-	check(two.ends_with(one.substr(one.find("\n") + 1)), "chess_3d_engine.gd is chess_engine.gd")
+## Every position reachable in `depth` half-moves, a promotion counted once per piece: the standard count.
+func perft(e: E, side: int, depth: int) -> int:
+	if depth == 0:
+		return 1
+	var n := 0
+	for r in 8:
+		for c in 8:
+			if e.owner_of(e.board[r][c]) != side:
+				continue
+			var from := Vector2i(r, c)
+			for m in e._pseudo_legal_moves_for(r, c):
+				for k in ([E.QUEEN, E.ROOK, E.BISHOP, E.KNIGHT] if m.promotes else [E.QUEEN]):
+					var rec: Dictionary = e._make_move_raw(from, m, k)
+					if not e.is_in_check(side):
+						n += perft(e, -side, depth - 1)
+					e._unmake_move_raw(rec)
+	return n
+
+## The published perft numbers (chessprogramming.org "Perft Results"), positions 1 to 6.
+const PERFT := [
+	["start", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", [20, 400, 8902, 197281], 3],
+	["kiwipete", "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", [48, 2039, 97862], 2],
+	["position 3", "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1", [14, 191, 2812, 43238], 4],
+	["position 4", "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1", [6, 264, 9467], 3],
+	["position 5", "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8", [44, 1486, 62379], 2],
+	["position 6", "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10", [46, 2079, 89890], 2],
+]
+
+func at(fen: String) -> E:
+	var e := E.new()
+	e.load_fen(fen)
+	return e
+
+func go(e: E, list: Array) -> Dictionary:
+	var r := {}
+	for u in list:
+		var m := E.parse_uci(u)
+		r = e.move(m.from, m.to, m.promo if m.promo > 0 else E.QUEEN)
+	return r
+
+func _rules(full: bool) -> void:
+	for p in PERFT:
+		var e := at(p[1])
+		for d in (p[2].size() if full else int(p[3])):
+			var n := perft(e, e.current_player, d + 1)
+			check(n == p[2][d], "perft %s depth %d: %d, should be %d" % [p[0], d + 1, n, p[2][d]])
+	# the ends of a game
+	var e := E.new()
+	e.reset()
+	go(e, ["f2f3", "e7e5", "g2g4", "d8h4"])
+	check(e.game_over and e.result_reason == "checkmate" and e.winner == E.BLACK, "fool's mate")
+	e = at("7k/8/6K1/8/8/8/8/5Q2 w - - 0 1")
+	go(e, ["f1f7"])
+	check(e.game_over and e.result_reason == "stalemate" and e.winner == 0, "stalemate")
+	e = E.new()
+	e.reset()
+	go(e, ["g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1"])
+	check(not e.game_over, "no draw before the third time")
+	go(e, ["f6g8"])
+	check(e.game_over and e.result_reason == "draw_repetition", "the same position three times")
+	# a double step nobody can take does not make a new position: the one after 1.a4 counts as the first time
+	e = E.new()
+	e.reset()
+	go(e, ["a2a4", "g8f6", "g1f3", "f6g8", "f3g1"])
+	check(not e.game_over, "after 1.a4 and the knights out and back: twice")
+	go(e, ["g8f6", "g1f3", "f6g8", "f3g1"])
+	check(e.game_over and e.result_reason == "draw_repetition", "and once more: the third time, counted from 1.a4")
+	e = at("4k3/8/8/8/1p6/8/P7/4K1Nn w - - 0 1")
+	go(e, ["a2a4"])        # Black's b4 pawn may take on a3: a different position from the same one without that right
+	var with_right := e.position_key()
+	go(e, ["h1g3", "g1h3", "g3h1", "h3g1"])
+	check(e.position_key() != with_right, "a real en-passant right makes a different position")
+	e = at("4k3/8/8/8/8/8/P7/4K1Nn w - - 0 1")
+	go(e, ["a2a4"])        # nobody can take on a3
+	var no_right := e.position_key()
+	go(e, ["h1g3", "g1h3", "g3h1", "h3g1"])
+	check(e.position_key() == no_right, "a double step nobody can take is the same position again")
+	e = at("8/8/4k3/8/8/4K3/8/R7 w - - 98 60")
+	go(e, ["a1a2"])
+	check(not e.game_over, "99 half-moves: no draw yet")
+	go(e, ["e6e7"])
+	check(e.game_over and e.result_reason == "draw_50move", "50 moves without a capture or a pawn move")
+	e = at("8/8/4k3/8/8/8/1r2K3/B7 w - - 0 1")
+	go(e, ["a1b2"])
+	check(e.game_over and e.result_reason == "draw_insufficient_material", "king and bishop against king")
+	for f in [["8/8/4k3/8/8/4K3/8/N6n w - - 0 1", true, "knight each"], ["8/8/4k3/8/8/4K3/8/NN6 w - - 0 1", true, "two knights"],
+			["8/8/4k3/8/8/4K3/8/BN6 w - - 0 1", false, "bishop and knight"], ["8/8/4k3/8/8/4K3/8/B1B5 w - - 0 1", true, "bishops on one colour"],
+			["8/8/4k3/8/8/4K3/8/BB6 w - - 0 1", false, "bishops on both colours"], ["8/8/4k3/8/8/4K3/P7/8 w - - 0 1", false, "a pawn"],
+			["8/8/4k3/8/8/4K3/8/R7 w - - 0 1", false, "a rook"]]:
+		check(at(f[0])._is_insufficient_material() == f[1], "enough to mate, %s: draw %s" % [f[2], f[1]])
+	e = at("8/8/4k3/8/8/4K3/8/R7 w - - 0 1")
+	e.flag_fall(E.BLACK)
+	check(e.winner == E.WHITE and e.result_reason == "timeout", "out of time against a rook: lost")
+	e = at("8/8/4k3/8/8/4K3/8/N7 w - - 0 1")
+	e.flag_fall(E.BLACK)
+	check(e.winner == 0 and e.result_reason == "draw_timeout", "out of time against a lone knight: a draw")
+	# the special moves
+	e = at("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1")
+	check(go(e, ["e1g1"]).is_castle and e.board[7][5] == E.ROOK and e.board[7][6] == E.KING, "castling short")
+	check(go(e, ["e8c8"]).is_castle and e.board[0][3] == -E.ROOK and e.board[0][2] == -E.KING, "castling long")
+	for f in [["r3k2r/8/8/8/8/8/8/R3K1NR w KQkq - 0 1", "e1g1", "a piece in the way"], ["4k3/8/8/8/8/8/8/R3K2r w Q - 0 1", "e1c1", "out of check"],
+			["3rk3/8/8/8/8/8/8/R3K3 w Q - 0 1", "e1c1", "through an attacked square"], ["2r1k3/8/8/8/8/8/8/R3K3 w Q - 0 1", "e1c1", "into check"],
+			["4k3/8/8/8/8/8/8/R3K3 w - - 0 1", "e1c1", "without the right"]]:
+		check(not go(at(f[0]), [f[1]]).valid, "no castling " + f[2])
+	check(go(at("1r2k3/8/8/8/8/8/8/R3K3 w Q - 0 1"), ["e1c1"]).valid, "castling long while b1 is attacked")
+	e = at("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1")
+	check(go(e, ["e5d6"]).is_en_passant and e.board[3][3] == 0, "en passant takes the pawn beside it")
+	e = at("4k3/8/8/3pP3/8/8/8/4K3 w - - 0 1")
+	check(not go(e, ["e5d6"]).valid, "no en passant a move late")
+	e = at("8/8/8/KPp4r/8/8/8/4k3 w - c6 0 1")
+	check(not go(e, ["b5c6"]).valid, "no en passant that opens the king to a rook")
+	for k in [[E.QUEEN, "q"], [E.ROOK, "r"], [E.BISHOP, "b"], [E.KNIGHT, "n"]]:
+		e = at("8/P7/8/8/8/8/k6K/8 w - - 0 1")
+		check(go(e, ["a7a8" + k[1]]).promotes and e.board[0][0] == k[0], "a pawn becomes piece %d" % k[0])
+	# the computer
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	e = at("7b/5Ppk/6pp/8/2B5/8/8/7K w - - 0 1")      # f8=N is mate, f8=Q is not
+	var mv: Dictionary = e.clone().cpu_move(2, rng)
+	check(int(mv.get("promo", 0)) == E.KNIGHT and E.square_name(mv.to) == "f8", "the computer takes a knight when that is mate: %s" % [mv])
+	e = at("8/P7/8/8/8/8/k6K/8 w - - 0 1")
+	mv = e.clone().cpu_move(2, rng)
+	check(int(mv.get("promo", 0)) == E.QUEEN, "and a queen otherwise: %s" % [mv])
+	for lv in 3:
+		e = E.new()
+		e.reset()
+		for n in 12:
+			if e.game_over:
+				break
+			mv = e.clone().cpu_move(lv, rng)
+			check(not mv.is_empty() and e.move(mv.from, mv.to, int(mv.promo)).valid, "level %d: the computer's move %d is legal" % [lv, n])
+
+# ---------- the match: events, take-back, clocks, save ----------
+
+var _seen: Array = []
+func _note(ev, kind: String) -> void:
+	_seen.append(kind if not ev is Dictionary else str(ev.type))
+
+func listen(m: Match) -> void:
+	_seen = []
+	for s in ["moved", "captured", "castled", "promoted", "checked", "mated", "drawn"]:
+		m.connect(s, _note.bind(s))
+	m.turn.connect(func(_t): _seen.append("turn"))
+	m.ended.connect(func(w, why): _seen.append("ended %d %s" % [w, why]))
+	m.rewound.connect(func(): _seen.append("rewound"))
+
+func _match() -> void:
+	var m := Match.new()
+	listen(m)
+	m.start({"mode": "local"})
+	check(_seen == ["rewound"] and m.human_to_move() and not m.computer_to_move(), "a new game on one phone")
+	_seen = []
+	var t: Dictionary = m.play_uci("e2e4")
+	check(_seen == ["move", "turn"] and t.san == "e4" and t.ply == 1 and t.side == E.WHITE, "a plain move: %s" % [_seen])
+	check(m.play_uci("e2e4").is_empty() and m.ucis.size() == 1, "a move that is not legal changes nothing")
+	m.play_uci("d7d5")
+	_seen = []
+	t = m.play_uci("e4d5")
+	var cap := Match.event_of(t, "capture")
+	check(_seen == ["move", "capture", "turn"] and cap.attacker == E.PAWN and cap.victim == -E.PAWN and cap.square == E.square_from_name("d5"),
+		"a capture names attacker and victim: %s" % [_seen])
+	m.start({"mode": "local", "fen": "r3k2r/8/8/3pP3/8/8/8/R3K2R w KQkq d6 0 1"})
+	t = m.play_uci("e5d6")
+	cap = Match.event_of(t, "capture")
+	check(cap.en_passant and cap.square == E.square_from_name("d5") and t.san == "exd6", "en passant: the victim's own square")
+	m.play_uci("e8g8")
+	_seen = []
+	t = m.play_uci("e1c1")
+	var cas := Match.event_of(t, "castle")
+	check(_seen == ["move", "castle", "turn"] and not cas.king_side and cas.rook_from == E.square_from_name("a1") and cas.rook_to == E.square_from_name("d1") and t.san == "O-O-O",
+		"castling moves the rook: %s" % [_seen])
+	m.start({"mode": "local", "fen": "3rk3/4P3/8/8/8/8/8/4K3 w - - 0 1"})
+	_seen = []
+	t = m.play_uci("e7d8r")
+	check(_seen == ["move", "capture", "promote", "check", "turn"] and Match.event_of(t, "promote").into == E.ROOK and t.uci == "e7d8r",
+		"capture, promotion and check in one move: %s" % [_seen])
+	m.start({"mode": "local"})
+	for u in ["f2f3", "e7e5", "g2g4"]:
+		m.play_uci(u)
+	_seen = []
+	t = m.play_uci("d8h4")
+	check(_seen == ["move", "mate", "turn", "ended -1 checkmate"] and t.san == "Qh4#" and m.over(), "mate: %s" % [_seen])
+	check(m.play_uci("a2a3").is_empty(), "no move after the end")
+	m.start({"mode": "local", "fen": "7k/8/6K1/8/8/8/8/5Q2 w - - 0 1"})
+	_seen = []
+	m.play_uci("f1f7")
+	check(_seen == ["move", "draw", "turn", "ended 0 stalemate"], "a draw: %s" % [_seen])
+	# resign, agreed draw
+	m.start({"mode": "local"})
+	_seen = []
+	m.resign(E.WHITE)
+	check(_seen == ["ended -1 resign"] and m.over(), "resigning")
+	m.start({"mode": "local"})
+	_seen = []
+	m.agree_draw()
+	check(_seen == ["draw", "ended 0 draw_agreed"], "an agreed draw: %s" % [_seen])
+	# clocks
+	m.start({"mode": "local", "clock_limit": 60, "increment": 2})
+	m.tick(5.0)
+	check(is_equal_approx(m.clocks[E.WHITE], 60.0), "the clocks wait for the first move")
+	m.play_uci("e2e4")
+	check(is_equal_approx(m.clocks[E.WHITE], 62.0), "the increment is added")
+	m.tick(10.0)
+	check(is_equal_approx(m.clocks[E.BLACK], 50.0) and is_equal_approx(m.clocks[E.WHITE], 62.0), "only the side to move loses time")
+	_seen = []
+	m.tick(51.0)
+	check(_seen == ["ended 1 timeout"] and m.engine.winner == E.WHITE, "out of time: %s" % [_seen])
+	m.start({"mode": "local", "fen": "8/8/4k3/4p3/8/4K3/8/N7 w - - 0 1", "clock_limit": 10})
+	m.play_uci("a1b3")
+	_seen = []
+	m.tick(11.0)
+	check(_seen == ["draw", "ended 0 draw_timeout"], "out of time against a lone knight: %s" % [_seen])
+	m.start({"mode": "local"})
+	m.play_uci("e2e4")
+	m.tick(3.0)
+	check(is_equal_approx(m.clocks[E.BLACK], 3.0), "without a limit the clocks count the time used")
+	# take-back
+	m.start({"mode": "cpu", "side": E.WHITE, "level": 0})
+	check(m.takeback_size() == 0 and not m.take_back(), "nothing to take back yet")
+	m.play_uci("e2e4")
+	check(m.computer_to_move() and not m.human_to_move() and m.takeback_size() == 1, "the computer to move")
+	m.play_uci("e7e5")
+	m.play_uci("g1f3")
+	m.play_uci("b8c6")
+	_seen = []
+	check(m.take_back() and m.ucis == ["e2e4", "e7e5"] and m.sans == ["e4", "e5"] and m.helped and m.takebacks == 1 and _seen == ["rewound"],
+		"against the computer a take-back undoes my move and its answer")
+	check(m.last.uci == "e7e5" and m.to_move() == E.WHITE, "and leaves me to move")
+	m.start({"mode": "cpu", "side": E.BLACK, "level": 0})
+	m.play_uci("e2e4")
+	check(m.takeback_size() == 0, "as Black: the computer's opening move stays")
+	m.play_uci("e7e5")
+	m.play_uci("g1f3")
+	check(m.take_back() and m.ucis == ["e2e4"], "as Black: back to my first turn")
+	m.start({"mode": "local"})
+	m.play_uci("e2e4")
+	m.play_uci("e7e5")
+	check(m.take_back() and m.ucis == ["e2e4"], "on one phone a take-back undoes one move")
+	m.start({"mode": "cpu", "side": E.WHITE})
+	for u in ["f2f3", "e7e5", "g2g4", "d8h4"]:
+		m.play_uci(u)
+	check(m.over() and m.take_back() and not m.over() and m.ucis == ["f2f3", "e7e5"], "a take-back after being mated")
+	# save and load
+	m.start({"mode": "cpu", "side": E.BLACK, "level": 2, "clock_limit": 300, "increment": 3})
+	for u in ["e2e4", "c7c5", "g1f3"]:
+		m.play_uci(u)
+	m.tick(7.0)
+	m.helped = true
+	var text := JSON.stringify(m.to_save())
+	var fen := m.engine.to_fen()
+	var two := Match.new()
+	check(two.from_save(JSON.parse_string(text)), "a saved game loads")
+	check(two.engine.to_fen() == fen and two.ucis == m.ucis and two.sans == m.sans and two.mode == "cpu" and two.side == E.BLACK and two.level == 2
+		and two.helped and two.clock_limit == 300 and two.increment == 3 and is_equal_approx(two.clocks[E.BLACK], m.clocks[E.BLACK]),
+		"and is the same game")
+	check(two.from_save({"moves": ["e2e4", "e7e5"], "level": 0, "side": 1, "helped": false}) and two.ucis.size() == 2 and two.mode == "cpu",
+		"a save from before the match layer loads")
+	check(not two.from_save({"level": 1}) and not two.from_save(null), "rubbish is refused")
+	check(two.from_save({"moves": ["e2e4", "e7e5", "a1a8", "g1f3"]}) and two.ucis == ["e2e4", "e7e5"], "a broken move list stops at the last legal move")
+	m.start({"mode": "local", "fen": "4k3/8/8/8/8/8/4P3/4K3 b - - 0 1"})
+	m.play_uci("e8d7")
+	two.from_save(JSON.parse_string(JSON.stringify(m.to_save())))
+	check(two.engine.to_fen() == m.engine.to_fen() and two.start_fen == m.start_fen, "a game from a set-up position loads")
 
 func same(w: Node3D, e: E, what: String) -> void:
 	var n := 0
@@ -49,12 +313,6 @@ func same(w: Node3D, e: E, what: String) -> void:
 				check(f.at_rest() or e.game_over, what + ": at rest, plays " + f.clip)
 	check(w.figures.size() == n and w._loose.is_empty() and not w.busy(), what + ": nothing left over")
 
-func rec_of(e: E) -> Dictionary:
-	var rec: Dictionary = e.move_history[-1].duplicate()
-	rec["check"] = e.find_king(e.current_player) if e.is_in_check(e.current_player) else Vector2i(-1, -1)
-	rec["over"] = e.winner if e.game_over else 0
-	return rec
-
 func _world(seed_value: int) -> void:
 	seed(seed_value)
 	var w := World.new()
@@ -63,20 +321,20 @@ func _world(seed_value: int) -> void:
 	var longest := 0.0
 	for spec in [["r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "e1g1"], ["r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1", "e8c8"],
 			["4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "e5d6"], ["3rk3/4P3/8/8/8/8/8/4K3 w - - 0 1", "e7d8n"], ["4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a7a8q"]]:
-		var e := E.new()
-		e.reset()
-		e.load_fen(spec[0])
-		w.show_board(e.board)
-		var m := E.parse_uci(spec[1])
-		check(e.move(m.from, m.to, m.promo if m.promo > 0 else 5).valid, "legal " + spec[1])
-		w.play_move(rec_of(e))
+		var g := Match.new()
+		g.start({"mode": "local", "fen": spec[0]})
+		w.show_board(g.engine.board)
+		var t: Dictionary = g.play_uci(spec[1])
+		check(not t.is_empty(), "legal " + spec[1])
+		w.play(t)
 		w.finish()
-		same(w, e, spec[1])
+		same(w, g.engine, spec[1])
 	var kills := {}
 	var until := Time.get_ticks_msec() + 35000
 	for g in 6:
-		var e := E.new()
-		e.reset()
+		var game := Match.new()
+		game.start({"mode": "local"})
+		var e: E = game.engine
 		w.show_board(e.board)
 		w.full_fights = g % 3 != 2
 		var n := 0
@@ -84,11 +342,11 @@ func _world(seed_value: int) -> void:
 			var all: Array = e.get_all_legal_moves(e.current_player)
 			var caps := all.filter(func(x): return x.move.is_capture)
 			var m: Dictionary = (caps if not caps.is_empty() and randf() < 0.6 else all).pick_random()
-			e.move(m.from, m.move.to, [5, 4, 3, 2].pick_random())
-			var rec := rec_of(e)
-			w.play_move(rec)
-			if int(rec.captured_piece) != 0:
-				kills["%d>%d" % [absi(rec.piece), absi(rec.captured_piece)]] = true
+			var t: Dictionary = game.play(m.from, m.move.to, [5, 4, 3, 2].pick_random())
+			w.play(t)
+			var cap := Match.event_of(t, "capture")
+			if not cap.is_empty():
+				kills["%d>%d" % [absi(cap.attacker), absi(cap.victim)]] = true
 			n += 1
 			longest = maxf(longest, w._end)
 			if n % 7 == 0:

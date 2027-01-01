@@ -3,6 +3,7 @@ extends SceneTree
 ##   -- <out> <shots: start,fen:<fen>@<uci>@<t1/t2/...>[@yaw]...>
 const World = preload("res://scripts/games/chess_3d/chess_3d_world.gd")
 const E = preload("res://scripts/games/chess_3d/chess_3d_engine.gd")
+const Match = preload("res://scripts/games/chess_3d/chess_3d_match.gd")
 var world: Node3D
 var out := ""
 
@@ -27,10 +28,9 @@ func _run() -> void:
 	var n := 0
 	for job in a[1].split(","):
 		var p: PackedStringArray = job.split("@")
-		var e := E.new()
-		e.reset()
-		if p[0].begins_with("fen:"):
-			e.load_fen(p[0].substr(4).replace("_", " "))
+		var game := Match.new()
+		game.start({"mode": "local", "fen": p[0].substr(4).replace("_", " ") if p[0].begins_with("fen:") else ""})
+		var e: E = game.engine
 		world.show_board(e.board)
 		world.home_view()
 		world.set_signs(n == 0 and job.ends_with("signs"))
@@ -41,15 +41,11 @@ func _run() -> void:
 		if p.size() > 3:
 			world.set_view(float(p[3]), 0.45, 2.2)
 		if p.size() > 1 and p[1] != "":
-			var m := E.parse_uci(p[1])
-			var r: Dictionary = e.move(m.from, m.to, m.promo if m.promo > 0 else 5)
-			if not r.valid:
+			var turn: Dictionary = game.play_uci(p[1])
+			if turn.is_empty():
 				print("REFUSED ", p[1])
 				continue
-			var rec: Dictionary = e.move_history[-1].duplicate()
-			rec["check"] = e.find_king(e.current_player) if e.is_in_check(e.current_player) else Vector2i(-1, -1)
-			rec["over"] = e.winner if e.game_over else 0
-			world.play_move(rec)
+			world.play(turn)
 			var t := 0.0
 			for want in p[2].split("/"):
 				while t < float(want):

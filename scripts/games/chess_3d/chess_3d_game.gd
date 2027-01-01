@@ -2,7 +2,8 @@ extends Control
 
 ## Chess 3D (owner 2026-12-31: "a 3d chess, that's animated, where the pieces actually attack each other. For now
 ## just a simple player vs computer game"). In development.
-## Rules + computer player: chess_3d_engine.gd (the same as Chess's). Board, figures, fights, camera:
+## Rules + computer player: chess_3d_engine.gd (Chess 3D's own copy). The game itself, as data and events:
+## chess_3d_match.gd; this file is the screen round it and listens to its events. Board, figures, fights, camera:
 ## chess_3d_world.gd (one SubViewport, also the Landing's picture) and chess_3d_figure.gd.
 ## Figures: games/chess_3d/models/, baked by tools/chess_3d_bake.gd (KayKit + Quaternius, CC0).
 ## Menus: carousel standard, stock tier (chess_3d_carousel.gd, games/chess_3d/MENU_MAP.md). One look (no Skull mode yet).
@@ -11,6 +12,7 @@ extends Control
 const SoundLib = preload("res://scripts/games/chess_3d/sound_lib.gd")
 const Carousel = preload("res://scripts/games/chess_3d/chess_3d_carousel.gd")
 const E = preload("res://scripts/games/chess_3d/chess_3d_engine.gd")
+const Match = preload("res://scripts/games/chess_3d/chess_3d_match.gd")
 const World = preload("res://scripts/games/chess_3d/chess_3d_world.gd")
 const Signs = preload("res://scripts/games/chess_3d/chess_3d_signs.gd")
 const HELP = preload("res://scripts/games/chess_3d/chess_3d_help.gd")
@@ -34,7 +36,21 @@ const SHOW_FROM := 8
 
 var info = null
 var home
-var engine: E
+## The game being played: rules, moves, clocks, take-back, save (chess_3d_match.gd). What follows reads from it.
+var game: Match
+var engine: E:
+	get:
+		return game.engine
+## The game's moves as text ("e2e4"), from the start.
+var moves: Array:
+	get:
+		return game.ucis
+## A hint or a take-back in this game: no win counted.
+var helped: bool:
+	get:
+		return game.helped
+	set(v):
+		game.helped = v
 var world: World
 var view: SubViewport
 var backdrop: Control
@@ -50,16 +66,15 @@ var end_dialog: ColorRect
 var promo_dialog: ColorRect
 var my_buttons: Array = []
 
-var level := 1
-var side := E.WHITE                # the player's army
+var level := 1                     # the level and army a NEW game starts with (kept in the prefs)
+var side := E.WHITE
 var color := 0                     # its colour (chess_3d_figure.gd COLORS)
 var full_fights := true
 var fight_camera := true
 var signs := false
 
 var playing := false
-var helped := false                # a hint or a take-back in this game: no win counted
-var moves: Array = []              # UCI, the whole game: the save and the take-back replay it
+var _quiet := false                # the match is being set up: its "rewound" is not for the screen yet
 var picked := NONE
 var pending := []                  # [from, to] waiting for the promotion card
 var hint := []                     # [from, to] glowing
@@ -72,14 +87,15 @@ var _counted := false
 var _show := false                 # the Landing's battle is on
 var _show_at := 0
 var _show_wait := 0.0
-var _show_engine: E
+var _show_game: Match             # the Landing's battle is a match too: the same events, nobody playing
 
 func _ready() -> void:
 	if ResourceLoader.exists(I18N_PATH):
 		load(I18N_PATH).install(self)
 	Orientation.lock_portrait()
-	engine = E.new()
-	engine.reset()
+	game = Match.new()
+	game.turn.connect(_on_turn)
+	game.rewound.connect(_on_rewound)
 	_load_prefs()
 	_build_ui()
 	var m = get_node_or_null("/root/Music")
@@ -440,14 +456,13 @@ func show_start() -> void:
 	_show_deal()
 
 func _show_deal() -> void:
-	_show_engine = E.new()
-	_show_engine.reset()
+	_show_game = Match.new()
+	_show_game.start({"mode": "local"})
 	for i in SHOW_FROM:
-		var m := E.parse_uci(SHOW[i])
-		_show_engine.move(m.from, m.to)
+		_show_game.play_uci(SHOW[i])
 	_show_at = SHOW_FROM
 	_show_wait = 1.4
-	world.show_board(_show_engine.board)
+	world.show_board(_show_game.engine.board)
 	world.set_marks({})
 
 func show_stop() -> void:
@@ -471,10 +486,8 @@ func _process(dt: float) -> void:
 	if _show_at >= SHOW.size():
 		_show_deal()
 		return
-	var m := E.parse_uci(SHOW[_show_at])
+	world.play(_show_game.play_uci(SHOW[_show_at]))
 	_show_at += 1
-	_show_engine.move(m.from, m.to)
-	world.play_move(_record(_show_engine))
 	_show_wait = 0.7 if _show_at < SHOW.size() else 3.0
 
 # ---------- a game ----------
@@ -487,11 +500,10 @@ func start_with(lv: int, army: int) -> void:
 
 func _new_game() -> void:
 	_stop_thinking()
-	engine = E.new()
-	engine.reset()
-	moves = []
-	helped = false
 	_counted = false
+	_quiet = true
+	game.start({"mode": "cpu", "level": level, "side": side})
+	_quiet = false
 	_begin_play()
 
 func _restart() -> void:
@@ -518,22 +530,22 @@ func _begin_play() -> void:
 	_maybe_computer()
 
 func _my_turn() -> bool:
-	return playing and engine.current_player == side and not world.busy() and pending.is_empty()
+	return playing and game.human_to_move() and not world.busy() and pending.is_empty()
 
 func _refresh() -> void:
-	title_label.text = tr(LEVELS[level])
+	title_label.text = tr(LEVELS[game.level])
 	var text := ""
 	if engine.game_over:
 		text = tr("Game over")
-	elif engine.current_player != side:
+	elif game.computer_to_move():
 		text = tr("The enemy is thinking...")
-	elif engine.is_in_check(side):
+	elif engine.is_in_check(game.to_move()):
 		text = tr("Check! Save your king")
 	else:
 		text = tr("Your move")
 	state_label.text = text
 	Carousel.Base.fit(state_label, 27, 215.0 if _wide() else maxf(120.0, size.x - 232.0))
-	undo_btn.disabled = moves.size() < (2 if side == E.WHITE else 3)
+	undo_btn.disabled = game.takeback_size() == 0
 	lost_strip.queue_redraw()
 	var marks := {}
 	if not moves.is_empty():
@@ -565,7 +577,7 @@ func _on_square(sq: Vector2i) -> void:
 			return
 		_apply(picked, sq, E.QUEEN)
 		return
-	if sq != NONE and sq != picked and engine.owner_of(engine.board[sq.x][sq.y]) == side:
+	if sq != NONE and sq != picked and engine.owner_of(engine.board[sq.x][sq.y]) == game.to_move():
 		picked = sq
 		SoundLib.play(self, "sword/draw_rpg", -14.0, "game", 1.2)
 		_buzz(10)
@@ -580,25 +592,17 @@ func _promote(into: int) -> void:
 		pending = []
 		_apply(p[0], p[1], into)
 
-## The engine's record of its last move, with what the 3D view needs to know on top.
-static func _record(e: E) -> Dictionary:
-	var rec: Dictionary = e.move_history[-1].duplicate()
-	rec["check"] = e.find_king(e.current_player) if e.is_in_check(e.current_player) else NONE
-	rec["over"] = e.winner if e.game_over else 0
-	return rec
-
+## Every move of a game goes through here, the player's and the computer's: the match plays it and tells.
 func _apply(from: Vector2i, to: Vector2i, into: int) -> void:
-	var promotes := engine.is_promotion_move(from, to)
-	var mine := engine.current_player == side
-	var r := engine.move(from, to, into)
-	if not r.valid:
-		return
-	moves.append(E.uci(from, to, into if promotes else 0))
+	game.play(from, to, into)
+
+## The match's word that a move was made: the view stages it, the screen follows.
+func _on_turn(t: Dictionary) -> void:
 	picked = NONE
 	hint = []
-	if info and mine and r.is_capture:
+	if info and game.vs_computer() and int(t.side) == game.side and not Match.event_of(t, "capture").is_empty():
 		info.add("Captures")
-	world.play_move(_record(engine))
+	world.play(t)
 	if engine.game_over:
 		playing = false
 		SaveUtil.delete(SAVE_PATH)
@@ -618,20 +622,29 @@ func _on_settled() -> void:
 
 # ---------- the computer ----------
 
+## The position jumped (a take-back): the figures stand anew.
+func _on_rewound() -> void:
+	if _quiet:
+		return
+	picked = NONE
+	hint = []
+	world.show_board(engine.board)
+	_refresh()
+
 func _maybe_computer() -> void:
-	if not playing or engine.current_player == side or _thinking:
+	if not playing or not game.computer_to_move() or _thinking:
 		return
 	_thinking = true
 	_reply = {}
 	_token += 1
 	var copy = engine.clone()
 	if OS.has_feature("web"):   # no threads in the browser build
-		_think(copy, level, randi(), _token)
+		_think(copy, game.level, randi(), _token)
 		return
 	if _thread != null and _thread.is_started():
 		_thread.wait_to_finish()
 	_thread = Thread.new()
-	_thread.start(_think.bind(copy, level, randi(), _token))
+	_thread.start(_think.bind(copy, game.level, randi(), _token))
 
 func _think(copy, lv: int, seed_value: int, token: int) -> void:
 	var r := RandomNumberGenerator.new()
@@ -642,7 +655,7 @@ func _thought(mv: Dictionary, token: int) -> void:
 	if token != _token:
 		return
 	_thinking = false
-	if not playing or mv.is_empty() or engine.current_player == side:
+	if not playing or mv.is_empty() or not game.computer_to_move():
 		return
 	_reply = mv
 	if not world.busy():
@@ -651,7 +664,7 @@ func _thought(mv: Dictionary, token: int) -> void:
 func _play_reply() -> void:
 	var mv := _reply
 	_reply = {}
-	_apply(mv.from, mv.to, E.QUEEN)
+	_apply(mv.from, mv.to, int(mv.get("promo", E.QUEEN)))
 
 func _stop_thinking() -> void:
 	_token += 1
@@ -664,33 +677,18 @@ func _exit_tree() -> void:
 
 # ---------- undo, hint, camera ----------
 
-## Back to the player's last turn: the position is played again from the start.
+## Back to the player's last turn: the match plays the game again from the start up to there.
 func _on_undo() -> void:
-	var back := 2 if engine.current_player == side else 1
-	if pending.size() > 0 or moves.size() < back or (moves.size() - back) % 2 != (0 if side == E.WHITE else 1):
+	if pending.size() > 0 or game.takeback_size() == 0:
 		return
 	_stop_thinking()
-	helped = true
-	var keep := moves.slice(0, moves.size() - back)
-	_replay(keep)
+	game.take_back()
 	playing = true
-	picked = NONE
-	hint = []
 	end_dialog.visible = false
-	world.show_board(engine.board)
 	_sfx("back")
 	_refresh()
 	_save_game()
-
-func _replay(list: Array) -> void:
-	engine = E.new()
-	engine.reset()
-	moves = []
-	for u in list:
-		var m := E.parse_uci(str(u))
-		if m.is_empty() or not engine.move(m.from, m.to, m.promo if m.promo > 0 else E.QUEEN).valid:
-			return
-		moves.append(str(u))
+	_maybe_computer()
 
 func _on_hint() -> void:
 	if _my_turn() and hint.is_empty():
@@ -726,7 +724,7 @@ func _on_view() -> void:
 func _finish_game() -> void:
 	if end_dialog.visible or not engine.game_over:
 		return
-	var won := engine.winner == side
+	var won := engine.winner == game.side
 	var title := tr("Victory!") if won else (tr("It's a draw") if engine.winner == 0 else tr("Defeat"))
 	var why := ""
 	match engine.result_reason:
@@ -746,7 +744,7 @@ func _finish_game() -> void:
 			info.celebrate(tr("Victory!"))
 		else:
 			info.result("win" if won else ("draw" if engine.winner == 0 else "loss"))
-			if won and level == 2:
+			if won and game.level == 2:
 				info.add("Wins on Hard")
 
 func _sfx(sound: String) -> void:
@@ -768,24 +766,24 @@ func _notification(what: int) -> void:
 func _save_game() -> void:
 	if not playing or engine == null or engine.game_over or moves.is_empty():
 		return
-	SaveUtil.write(SAVE_PATH, {"moves": moves, "level": level, "side": side, "helped": helped})
+	SaveUtil.write(SAVE_PATH, game.to_save())
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
 	return tr(LEVELS[clampi(int(d.get("level", 1)), 0, 2)]) if d is Dictionary else ""
 
 func _load_saved_game() -> void:
-	var d = SaveUtil.read(SAVE_PATH)
-	if not d is Dictionary or not d.get("moves") is Array:
+	_stop_thinking()
+	_quiet = true
+	var ok := game.from_save(SaveUtil.read(SAVE_PATH))
+	_quiet = false
+	if not ok:
 		SaveUtil.delete(SAVE_PATH)
 		_new_game()
 		return
-	_stop_thinking()
-	level = clampi(int(d.get("level", 1)), 0, 2)
-	side = E.BLACK if int(d.get("side", 1)) < 0 else E.WHITE
-	helped = bool(d.get("helped", false))
+	level = game.level
+	side = game.side
 	_counted = false
-	_replay(d.moves)
 	_begin_play()
 
 # ---------- review (tools/box_steps.json, tools/test_chess_3d.gd) ----------
@@ -795,9 +793,10 @@ func review_from(list: Array, lv: int = 1, army: int = 1) -> void:
 		_stop_thinking()
 		level = lv
 		side = army
-		helped = false
 		_counted = false
-		_replay(list)
+		_quiet = true
+		game.from_save({"moves": list, "level": lv, "side": army})
+		_quiet = false
 		_begin_play())
 
 func review_play() -> void:

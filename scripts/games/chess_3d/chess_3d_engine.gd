@@ -1,7 +1,10 @@
 extends RefCounted
 
-## Chess 3D's rules and computer player: the same file as scripts/games/chess/chess_engine.gd (a pack
-## cannot reach into another game's). Fix a rule in both; tools/test_chess_3d.gd compares them.
+## Chess 3D's rules and computer player. Copied from Chess (scripts/games/chess/chess_engine.gd) and, since
+## 2026-12-31 (owner: the two games share nothing), its own file: a change here never touches Chess, and the
+## other way round. Proven by tools/test_chess_3d.gd -- rules (perft counts + known positions).
+## Differs from Chess's in: position_key (an en-passant square counts only when a pawn can take there) and
+## cpu_move (the computer may promote to a knight or a rook; the answer carries "promo").
 
 ## Signed-int board: 0 empty, positive = White, negative = Black, magnitude =
 ## piece type. Row 0 is Black's back rank, row 7 is White's -- White moves
@@ -71,7 +74,29 @@ func reset() -> void:
 ## Same pieces on the same squares, same side to move, same castling and
 ## en-passant rights = the same position for repetition purposes.
 func position_key() -> String:
-	return "%s|%d|%s|%s" % [str(board), current_player, str(castling_rights), str(en_passant_target)]
+	return "%s|%d|%s|%s" % [str(board), current_player, str(castling_rights), str(_en_passant_open())]
+
+## The en-passant square, but only when the side to move has a pawn that may really take there. Two positions
+## that differ only in a square nobody can use are the same position for the repetition rule.
+func _en_passant_open() -> Vector2i:
+	var ep := en_passant_target
+	if ep.x < 0:
+		return ep
+	var dir: int = -1 if current_player == WHITE else 1
+	var r: int = ep.x - dir
+	for dc in [-1, 1]:
+		var c: int = ep.y + dc
+		if not _in_bounds(r, c) or board[r][c] != PAWN * current_player:
+			continue
+		var m := _blank_move(ep)
+		m.is_capture = true
+		m.is_en_passant = true
+		var rec: Dictionary = _make_move_raw(Vector2i(r, c), m, QUEEN)
+		var safe := not is_in_check(current_player)
+		_unmake_move_raw(rec)
+		if safe:
+			return ep
+	return Vector2i(-1, -1)
 
 func record_position() -> void:
 	var key := position_key()
@@ -559,8 +584,9 @@ func clone():
 	e.game_over = game_over
 	return e
 
-## {from, to} for the side to move, or {} if it has no move. Run it on a
-## clone() -- the game does, in a thread.
+## {from, to, promo} for the side to move, or {} if it has no move. `promo` is the piece a pawn
+## becomes (QUEEN unless a knight or a rook does better: a knight's check, a queen that would
+## stalemate). Run it on a clone() -- the game does, in a thread.
 func cpu_move(level: int, rng: RandomNumberGenerator) -> Dictionary:
 	level = clampi(level, 0, 2)
 	var side := current_player
@@ -569,7 +595,15 @@ func cpu_move(level: int, rng: RandomNumberGenerator) -> Dictionary:
 		return {}
 	if rng.randf() < _CPU_SLIP[level]:
 		var pick: Dictionary = moves[rng.randi() % moves.size()]
-		return {"from": pick.from, "to": pick.move.to}
+		return {"from": pick.from, "to": pick.move.to, "promo": QUEEN}
+	# a promotion is tried as a queen (first, so it wins a tie), a knight and a rook; deeper in the
+	# search every promotion is a queen
+	var under: Array = []
+	for m in moves:
+		if m.move.promotes:
+			for piece in [KNIGHT, ROOK]:
+				under.append({"from": m.from, "move": m.move, "promo": piece})
+	moves.append_array(under)
 	_q_limit = _Q_DEPTH[level]
 	_deadline = Time.get_ticks_msec() + _CPU_BUDGET_MS[level]
 	_aborted = false
@@ -580,7 +614,7 @@ func cpu_move(level: int, rng: RandomNumberGenerator) -> Dictionary:
 		var best: Array = []
 		var alpha := -_MATE * 2
 		for m in moves:
-			var rec: Dictionary = _make_move_raw(m.from, m.move, QUEEN)
+			var rec: Dictionary = _make_move_raw(m.from, m.move, int(m.get("promo", QUEEN)))
 			var s: int = -_negamax(-side, depth - 1, -_MATE * 2, -alpha + 1, 1)
 			_unmake_move_raw(rec)
 			if _aborted:
@@ -594,12 +628,16 @@ func cpu_move(level: int, rng: RandomNumberGenerator) -> Dictionary:
 			alpha = maxi(alpha, s)
 		if _aborted or best.is_empty():
 			break
+		# among equal moves a queen beats a smaller piece
+		var queens := best.filter(func(x): return not x.has("promo"))
+		if not queens.is_empty():
+			best = queens
 		chosen = best[rng.randi() % best.size()]
 		if best_score >= _MATE - 100:
 			break  # a forced mate: no need to look further
 		# the next, deeper pass looks at this pass's best moves first
 		moves.sort_custom(func(a, b): return a.get("s", -_MATE * 3) > b.get("s", -_MATE * 3))
-	return {"from": chosen.from, "to": chosen.move.to}
+	return {"from": chosen.from, "to": chosen.move.to, "promo": int(chosen.get("promo", QUEEN))}
 
 func _negamax(side: int, depth: int, alpha: int, beta: int, ply: int) -> int:
 	if _aborted or Time.get_ticks_msec() > _deadline:

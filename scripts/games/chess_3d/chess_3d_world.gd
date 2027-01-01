@@ -1,7 +1,7 @@
 extends Node3D
 
-## Chess 3D's board, figures, fights and camera. Knows squares and moves, not the rules: the game hands it the
-## engine's move record (`play_move`) and hears `tapped(square)` and `settled` back.
+## Chess 3D's board, figures, fights and camera. Knows squares and moves, not the rules: the game hands it a
+## turn of the match (`play`: the move's events, chess_3d_match.gd) and hears `tapped(square)` and `settled` back.
 ## A move is a plan: a list of [second, Callable] plus walks, run by one clock in _process. That makes it easy to
 ## speed up (a tap), to drop (new game, undo) and to test without a window. No tweens, no awaits.
 ## Squares are Vector2i(row, column) as in the engine: x = column - 3.5, z = row - 3.5 (Light's home is +z).
@@ -527,6 +527,34 @@ func _settle_figure(t: float, f: Figure) -> void:
 	_at(t, func():
 		f.facing = home_angle(f.side)
 		f.rest())
+
+## A move as the match tells it (chess_3d_match.gd): one turn = its events. The view needs nothing else.
+func play(t: Dictionary) -> void:
+	var rec := {"captured_piece": 0, "captured_square": NONE, "is_castle": false, "castle_rook_from": NONE, "castle_rook_to": NONE,
+		"is_en_passant": false, "promoted": false, "promotion_piece": 0, "check": NONE, "over": 0}
+	for ev in t.get("events", []):
+		match str(ev.type):
+			"move":
+				rec["from"] = ev.from
+				rec["to"] = ev.to
+				rec["piece"] = ev.piece
+			"capture":
+				rec["captured_piece"] = ev.victim
+				rec["captured_square"] = ev.square
+				rec["is_en_passant"] = ev.en_passant
+			"castle":
+				rec["is_castle"] = true
+				rec["castle_rook_from"] = ev.rook_from
+				rec["castle_rook_to"] = ev.rook_to
+			"promote":
+				rec["promoted"] = true
+				rec["promotion_piece"] = ev.into
+			"check":
+				rec["check"] = ev.king
+			"mate":
+				rec["over"] = ev.winner
+	if rec.has("from"):
+		play_move(rec)
 
 ## `rec` = the engine's move record + "check" (square of a king now attacked, or NONE) and "over" (winner or 0).
 func play_move(rec: Dictionary) -> void:
