@@ -389,6 +389,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help (money model, owner 2026-12-23)
 		"help": preload("res://scripts/games/number_series/number_series_help.gd"),
 		"info": info,
+		"play_look": "chalk", "play_color": Color("ffd75e"),  # STANDARDS §9.8a
 		"accent": HomeKit.LIME,
 		"subtitle": "Spot the pattern, pick the next number.",
 		"logo": _draw_home_logo,

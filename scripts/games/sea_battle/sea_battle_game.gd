@@ -444,6 +444,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "sonar", "play_color": Color("2ec8e8"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"compact": true,   # §19f (2026-12-25): Play and More instead of eight boxes over the picture
 		"art": "res://games/sea_battle/landing_bg.jpg",  # owner's console picture (2026-11-08)
