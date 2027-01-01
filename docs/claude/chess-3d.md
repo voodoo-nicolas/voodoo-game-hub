@@ -52,6 +52,9 @@ True first start: the Landing stands still 14.9 s + 5.5 s once (shaders), then t
 
 ## v2 (owner 2026-12-31: slimmer bishop hats, bigger board, taller king / queen / knights, pick your colour)
 - Hat: `_slim_hat` in `tools/chess_3d_bake.gd` draws the brim in (re-bake, then only bishop.scn changes).
+- Knight's crest (owner 2027-01-01: "the 3d pawn and 3d knight ... from above, they look very similar"): `_crest` in the bake tool puts a
+  fin of horsehair on the rider's helmet, in the army's colour; the pawn's helmet stays bare. A re-bake changes a few bytes in every file:
+  copy only the file that was meant to change (here rider.scn). Pictures from above: `look_chess_3d.py <name> top`.
 - Sizes: `SIZE`, `HORSE_SIZE`, `SEAT` in `chess_3d_figure.gd`; `half()` = room in a fight.
 - Bigger board: thinner frame, a longer lens (30 degrees) and, on a wide window, words and buttons beside the board (`_fit` / `SIDE` in `chess_3d_game.gd`) so it gets the whole height.
 - Colours: `COLORS` in `chess_3d_figure.gd` (name, cloth, the enemy's colour); `paint(color, army)` dyes both armies, `sign_look` the flat signs. White keeps light armour, Black dark. Pref `color`.

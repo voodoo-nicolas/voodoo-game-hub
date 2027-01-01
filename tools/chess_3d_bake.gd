@@ -194,6 +194,34 @@ func _crown(r: float, y: float, bind: int) -> void:
 		if i % 2 == 0:
 			_box(gem + xf.origin, Vector3(0.07, 0.07, 0.07), Color(0.85, 0.1, 0.2, CLOTH), bind)
 
+## The rider's helmet crest: a fin of horsehair from the brow over the top down to the neck, in the army's colour
+## (owner 2027-01-01: seen from above the knight and the pawn looked alike; the pawn's helmet stays bare).
+func _crest(bind: int) -> void:
+	var hair := Color(0.8, 0.15, 0.2, CLOTH)
+	var mid := Vector3(0, 1.80, 0.03)            # the helmet is near enough a ball round this point
+	var half := 0.20
+	var xf := Transform3D()
+	var inner: Array = []
+	var outer: Array = []
+	var steps := 9
+	for i in steps + 1:
+		var u := float(i) / steps
+		var a := lerpf(deg_to_rad(42.0), deg_to_rad(-112.0), u)      # from straight up; + leans to the face
+		var dir := Vector3(0, cos(a), sin(a))
+		inner.append(mid + dir * 0.52)
+		outer.append(mid + dir * (0.62 + 0.16 + 0.36 * pow(sin(PI * u), 0.6)))
+	var side := Vector3(half, 0, 0)
+	for i in steps:
+		var shade := hair.darkened(0.10 * float(i % 2))              # bands, like bunches of hair
+		for s in [1.0, -1.0]:                                         # both faces of each wall: it is seen from every side
+			_quad(xf, inner[i] + side * s, inner[i + 1] + side * s, outer[i + 1] + side * s, outer[i] + side * s, shade, bind)
+			_quad(xf, inner[i + 1] + side * s, inner[i] + side * s, outer[i] + side * s, outer[i + 1] + side * s, shade, bind)
+		_quad(xf, outer[i] + side, outer[i + 1] + side, outer[i + 1] - side, outer[i] - side, shade.lightened(0.14), bind)
+		_quad(xf, outer[i + 1] + side, outer[i] + side, outer[i] - side, outer[i + 1] - side, shade.lightened(0.14), bind)
+	for i in [0, steps]:
+		_quad(xf, inner[i] + side, outer[i] + side, outer[i] - side, inner[i] - side, hair.darkened(0.1), bind)
+		_quad(xf, outer[i] + side, inner[i] + side, inner[i] - side, outer[i] - side, hair.darkened(0.1), bind)
+
 ## The rook: a castle tower with arms and legs. Binds by bone name; positions are the T-pose of the rig.
 func _tower(b: Dictionary, at: Dictionary) -> void:
 	var s := Color(0.62, 0.61, 0.6, METAL)
@@ -373,6 +401,8 @@ func _init() -> void:
 			_prism(Transform3D(Basis(), Vector3(0, 0.03, 0)), Vector2(0.55, 0.53), Vector2(0.52, 0.5), 0.07, 12, Color(1.0, 0.76, 0.2, KEEP), b["hips"])
 		if spec[3] > 0.0:
 			_crown(spec[3], 2.02, b["head"])
+		if name == "rider":
+			_crest(b["head"])
 		_finish(skel, skin, name, _global(skel))
 		if name == "pawn":
 			rig = skel

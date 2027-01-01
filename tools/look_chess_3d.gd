@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of Chess 3D's board and fights, without the game around them (tools/look_chess_3d.py runs it).
-##   -- <out> <shots: start,fen:<fen>@<uci>@<t1/t2/...>[@yaw]...>
+##   -- <out> <shots: start,top,fen:<fen>@<uci>@<t1/t2/...>[@yaw]...>     (top = the camera from above)
 const World = preload("res://scripts/games/chess_3d/chess_3d_world.gd")
 const E = preload("res://scripts/games/chess_3d/chess_3d_engine.gd")
 const Match = preload("res://scripts/games/chess_3d/chess_3d_match.gd")
@@ -33,6 +33,8 @@ func _run() -> void:
 		var e: E = game.engine
 		world.show_board(e.board)
 		world.home_view()
+		if p[0].begins_with("top"):          # the game's camera from above
+			world.set_view(0.0, 1.45)
 		world.set_signs(n == 0 and job.ends_with("signs"))
 		world.set_process(false)
 		if n == 0:
