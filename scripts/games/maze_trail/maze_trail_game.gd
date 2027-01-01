@@ -198,6 +198,7 @@ func _build_ui() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "signpost", "play_color": Color("b87a3e"),  # STANDARDS §9.8a
 		"accent": TIER_COLORS[0],
 		"subtitle": "Find the way out, from very easy to insane.",
 		"art": ART_CLASSIC,
