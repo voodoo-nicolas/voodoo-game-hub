@@ -1,0 +1,25 @@
+rock_blaster|one Options menu, a cratered rock streaking past for PLAY / Resume / Play Again instead of green, no suggestions during play|controls
+rummy|one Options menu, a hand of three cards for New match / Resume / Play Again instead of green, no suggestions during play|game
+techwars|one Options menu with look speed and auto-fire in Controls, amber chevrons for RESUME as on PLAY / START, no suggestions during play|controls
+sevens|one Options menu, a playing card for EASY / Resume / Play Again instead of green, no suggestions during play|game
+ship_captain_crew|one Options menu, a ship's wheel for EASY / Start / Resume / Play Again instead of green, no suggestions during play|game
+shut_the_box|one Options menu, the numbered flaps of the box for Solo / Start / Resume / Play Again instead of green, no suggestions during play|game
+sketch_it|one Options menu, a yellow pencil for MULTIPLAYER / Resume / Play Again instead of green, no suggestions during play|display
+sky_hop|one Options menu, a white cloud for PLAY / Resume / Play Again instead of green, no suggestions during play|display
+sky_raider|one Options menu, a jet for PLAY / Resume / Play Again instead of green, no suggestions during play|controls
+fifteen_puzzle|one Options menu, sliding tiles that spell New puzzle / Resume / Play Again instead of green, no suggestions during play|game
+snake|one Options menu, a snake curled round PLAY / Start / Resume / Play Again reaching for its apple, no suggestions during play|controls
+solitaire|one Options menu, a golden crown for New deal / Resume and the win card instead of green, no suggestions during play|game
+speed|one Options menu, racing chevrons for the main level / Start / Resume / Play Again instead of green, no suggestions during play|game
+spider|one Options menu, a cobweb and its spider for DAILY DEAL / Today / Resume / Play Again instead of green, no suggestions during play|game
+spirit_board|one Options menu, the planchette on old wood for PLAY / Resume, no suggestions during play|display
+stack_tower|one Options menu, a pile of slabs for Play / Resume / Play Again instead of green, no suggestions during play|display
+star_runner|one Options menu, a ship at warp speed for PLAY / Resume / Play Again instead of green, no suggestions during play|controls
+sudoku|one Options menu, a box of nine squares for PLAY / TODAY / Resume / New Puzzle instead of green, no suggestions during play|game
+tank_clash|one Options menu, a desert tank on a riveted plate for PLAY / Resume / Play again instead of green, no suggestions during play|controls
+tarot|one Options menu, a gilt tarot card with sun, moon and stars for PLAY / Resume instead of green, no suggestions during play|game
+sniper_hold|one Options menu with the controls in their own section, a sawn log with antlers for PLAY / Resume / Hunt again instead of green, no suggestions during play|controls
+throttle|one Options menu with the controls in their own section, a torn orange tyre-track banner for PLAY / START / Next and an orange slash for Resume instead of green, no suggestions during play|controls
+hover_duel|one Options menu, a cockpit display frame for CAMPAIGN / Fight! / Resume / Next battle instead of green, one highlighted button on the result card, no suggestions during play|controls
+tictactoe|one Options menu, a red card with a game of noughts and crosses for Easy / Resume / Play Again instead of green, no suggestions during play|game
+tilt_maze|one Options menu with the controls in their own section, a blue glass marble for LEVEL SELECT / Resume / Next maze instead of green, no suggestions during play|controls
