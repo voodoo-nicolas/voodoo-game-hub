@@ -1,12 +1,11 @@
 {
- "hash": "22d5eab6dc5b4eee",
- "date": "2026-12-25",
+ "hash": "31d853a83f71dccd",
+ "date": "2026-12-31",
  "screens": [
   {
    "id": "landing",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "⚓  Play / vs the computer (Button)",
     "👥 2 Players / Pass the phone; no peeking (Button)",
     "@PanelContainer@87 (PanelContainer)"
    ],
@@ -38,19 +37,17 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@46 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@316 (PanelContainer)"
+    "@PanelContainer@246 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "⚓  Play / vs the computer (Button)",
     "👥 2 Players / Pass the phone; no peeking (Button)"
    ],
    "run": "landscape 1280x720"
@@ -81,19 +78,17 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@46 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@317 (PanelContainer)"
+    "@PanelContainer@247 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "⚓  Play / vs the computer (Button)",
     "👥 2 Players / Pass the phone; no peeking (Button)"
    ],
    "run": "PC 1540x720"
@@ -124,11 +119,10 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@46 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@317 (PanelContainer)"
+    "@PanelContainer@247 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }
