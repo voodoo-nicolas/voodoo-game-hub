@@ -135,3 +135,14 @@ Owner, 2026-12-13: "make it as a new game, hidden in dev mode in the hub, Beache
 - **Notifications on a phone with the game closed: not built.** They need the notifications permission and Android's alarm in the app itself (an app release, owner's OK).
 - **Animations**: every job photographed with the clip it plays (`... jobs`); listening at the rock played the idle clip, fixed.
 - Cave: proposal in `docs/beached2/CAVE_IDEAS.md`, not built.
+
+## Three Rooms: the cave (2027-01-01, pack v21; owner: "Build Three Rooms", idea B of docs/beached2/CAVE_IDEAS.md)
+- **Files**: `beached2_cave_data.gd` = rules without nodes (rooms, doors, things, walking, notes, paintings, labels, what she says); `beached2_cave.gd` = the picture (rooms built the first time she enters, doors, `Mural` with the paintings, pools, nest, mushrooms, the way in at the rock). The rooms lie on the same island plane far west (x < -9000); `Cave.room_of(p)` tells which.
+- **Where she is**: `engine.place` ("" island, "hall", "tide", "glow"), saved. Only `engine.cave_go(to)` changes it; the game's `_move_place` fades and calls `world.go`. Her work waits during the fade. Work on the island brings her out by itself, the moss bed brings her in.
+- **Hall**: 12 paintings that fill up from `stats` / `flags.odd` (`engine.deed(p)`), 16 exhibits with labels (`put_exhibit`), the letter stone with the Tenant's notes.
+- **Tide Room**: open while `tide(t) < Cave.TIDE_OPEN` (about 5 h 20 min of every 12 h 25 min; `tide_off` shifts it). Shut: a menu with the time and "Doze until the tide goes out" (`wait_for_tide`; in the quests C06-C11 the clock flies). The sea comes back: she is put in the Hall. Three pools, full once per tide; nest: fence with 4 sticks, hatches after 6 h; bridge over the channel.
+- **Glow Room**: desk, pool (mood), best bed on the island (`moss_bed`, top of `BED_RANK`). The first visit opens the gap to the Hall (`flags.cave_short`), so the bed never waits for the tide.
+- **Quests C01-C12** after T20 (a story finished in an older version goes on at C01). Goals may name a place: `_route()` turns a goal in another room into the door that leads there. Recipes with `"quest"` stay unknown until that quest; `"station": "cave"`. What a quest needs and the sea brings: `_quest_supply`.
+- **Measured** (2027-01-01, owner's PC, real time): every cave quest 4 to 25 seconds; rooms 196-286 draw calls, the island at the rock 225.
+- **Tests**: `test_cave_places`, `test_cave_rules`, `test_cave_story` in `tools/test_beached2.gd`; `tools/shot_beached2_quests.py cave | live | live2 | rooms | phone` (glow only, real time with X in two halves, pictures, phone size in Spanish: `LOOK_RES=844x390`).
+- **Not built**: the Office (idea C) and the Deep (E); `tenant_key` / `hour_stones` are only kept in `decor`, nothing is drawn for them.

@@ -169,6 +169,7 @@ const STRUCTURE_NAMES := {
 	"sos_flag": "SOS flag", "garden_plot": "Garden plot", "canopy": "Canopy",
 	"water_still": "Water still", "smokehouse": "Smokehouse", "kiln": "Kiln", "sundial": "Sundial",
 	"raft_section": "Raft section", "wood_chest": "Storage chest", "birdcage": "Birdcage",
+	"cave_way": "Cave entrance", "cave_bridge": "Bridge", "moss_bed": "Glowing moss bed",
 }
 
 ## Island layout in plate pixels (games/beached2/art/plate.webp, 2087x768 since 2026-11-10; the old 1376 plate is plate_old.webp; old x were mapped x*1.1+250).
@@ -277,6 +278,10 @@ const CAMP := {
 	"seagull_post": {"pos": Vector2(560, -90), "stand": Vector2(540, -10)},
 	"arcade": {"pos": Vector2(-330, -60), "stand": Vector2(-330, 20)},
 	"cinema": {"pos": Vector2(-620, 160), "stand": Vector2(-560, 230)},
+	# the cave (2027-01-01; rooms far west on the same plane, beached2_cave_data.gd; drawn by beached2_cave.gd)
+	"cave_way": {"pos": Vector2(-974, -330), "stand": Vector2(-918, -266)},
+	"cave_bridge": {"pos": Vector2(-21192, -30), "stand": Vector2(-21084, -30)},
+	"moss_bed": {"pos": Vector2(-24180, -96), "stand": Vector2(-24108, -42)},
 }
 ## Structures drawn from the owner's camp-builds sheet: [sprite, width on screen in plate pixels,
 ## lift (hanging hammock)].
@@ -326,6 +331,8 @@ const ACT := {
 	"nap": {"min": 30.0, "energy": 0.0},
 	"empty_trap": {"min": 0.3, "energy": 1.0},
 	"spear": {"min": 0.5, "energy": 2.0},
+	"enter": {"min": 0.015, "energy": 0.0},      # through a door of the cave
+	"cave": {"min": 0.06, "energy": 0.0},        # look at, bathe in or reach into something in there
 	"plant": {"min": 0.3, "energy": 2.0},
 	"harvest": {"min": 0.3, "energy": 1.5},
 }
@@ -417,9 +424,9 @@ const NAUSEA_H := 3.0
 ## Sleeping and asleep drain: food / water drain at half speed while asleep or napping (design gap).
 const SLEEP_DRAIN_MULT := 0.5
 ## Beds from worst to best (balance.json sleep_restore_per_h keys + frond_shelter from the errata).
-const BED_RANK := ["sand", "frond_bed", "hammock", "frond_shelter", "tent", "tent_mattress", "treehouse"]
-const SHADED_BEDS := ["hammock", "frond_shelter", "tent", "tent_mattress", "treehouse"]
-const SHELTERED_BEDS := ["frond_shelter", "tent", "tent_mattress", "treehouse"]
+const BED_RANK := ["sand", "frond_bed", "hammock", "frond_shelter", "tent", "tent_mattress", "treehouse", "moss_bed"]
+const SHADED_BEDS := ["hammock", "frond_shelter", "tent", "tent_mattress", "treehouse", "moss_bed"]
+const SHELTERED_BEDS := ["frond_shelter", "tent", "tent_mattress", "treehouse", "moss_bed"]
 const RESTED_H := 16.0           # how long the Rested buff lasts
 const SANDY_H := 8.0             # how long Sandy lasts
 const COLLAPSE_WAKE_ENERGY := 40.0  # collapse: sleeps on the sand until this much energy
@@ -471,6 +478,18 @@ const QUEST_HINTS := {
 	# "T19": "Wait for the plants (about a day), then harvest the garden plot.",
 	"T19": "The first crop is a fast one: about ten minutes. Then harvest the garden plot.",
 	"T20": "Drag a stick onto a stone in the 🎒 bag to work out the sundial, then build it (1 stick, 12 stones).",
+	"C01": "Something hums behind the camp. Go to the big rock and listen.",
+	"C02": "🔨 Craft a torch (stick + cloth scrap + fish oil). If a part is missing, look at the shore pile.",
+	"C03": "🔨 Craft the cave entrance (3 planks + rope, with the torch in the bag).",
+	"C04": "Go into the big rock and look at the painted wall.",
+	"C05": "Put three different finds on the shelves in the Hall: a shell, driftwood, sea glass... Each gets its label.",
+	"C06": "The dark door in the Hall leads to the Tide Room. It is open only while the tide is low. If it is shut, doze at the door: the clock flies.",
+	"C07": "Look into the three tide pools. Every low tide fills them again.",
+	"C08": "Turtle eggs, out in the open. Put a fence round them (4 sticks).",
+	"C09": "Build a bridge over the channel: 🔨 Craft it in the Tide Room (2 trunks + 2 rope).",
+	"C10": "Somebody lives behind the Tide Room. Cross the bridge and look at the desk.",
+	"C11": "Make a bed of glowing moss: 🔨 Craft it in the Glow Room (10 fronds + 4 seaweed).",
+	"C12": "Lie down on the moss bed. The clock flies while she sleeps.",
 }
 
 const DEBRIS_NAMES := {"crate": "wrecked crate", "planks": "pile of planks", "sailcloth": "torn sailcloth",
@@ -500,6 +519,18 @@ const QUEST_JOURNAL := [
 	"Planted. Now we wait. I am excellent at waiting.",
 	"Sweet potatoes. I grew food. On purpose.",
 	"A sundial. Now I know exactly how late nobody is.",
+	"I knocked on the big rock. It answered. In writing.",
+	"A torch. Darkness: you have been warned.",
+	"The way into the rock is open. Two torches and some planks. Very welcoming. Very ominous.",
+	"The walls are covered in paintings. Of me. The likeness is rude.",
+	"Opened an exhibition. Admission is free. Attendance is me.",
+	"The sea left the room, so I walked in.",
+	"Three tide pools, three little worlds. I am the weather in all of them.",
+	"Built a fence for some eggs. Best neighbours I have had.",
+	"A bridge. It holds. I am as surprised as the bridge.",
+	"Found the Tenant. It is me. It has apparently always been me.",
+	"A bed of glowing moss. My own night light, and I can lie on it.",
+	"Slept under the glow. Woke up to a letter from myself. I write well.",
 ]
 
 # ------------------------------------------------------------------ lines (DIALOGUE.md, EN; ES in es.json)
@@ -806,4 +837,7 @@ const QUEST_SHORT := {
 	"T09": "Build a shelter", "S01": "Weave a basket", "T10": "Open a bottle", "T11": "Take a nap", "T12": "Tally your days",
 	"T13": "Cook a fish", "T14": "Build a rain catcher", "T15": "Build a fish trap", "T16": "Make a shovel",
 	"T17": "Dig a garden plot", "T18": "Plant some seeds", "T19": "Harvest the garden", "T20": "Build a sundial",
+	"C01": "Listen at the rock", "C02": "Make a torch", "C03": "Open the cave", "C04": "Look at the paintings",
+	"C05": "Fill three shelves", "C06": "Enter the Tide Room", "C07": "Search three tide pools", "C08": "Fence the nest",
+	"C09": "Build a bridge", "C10": "Look at the desk", "C11": "Make a moss bed", "C12": "Sleep on the moss",
 }

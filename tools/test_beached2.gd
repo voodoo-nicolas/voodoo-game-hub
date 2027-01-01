@@ -78,6 +78,9 @@ func _init() -> void:
 	test_regrowth()
 	test_quest_waits()
 	test_quest_supply()
+	test_cave_places()
+	test_cave_rules()
+	test_cave_story()
 	print("beached2: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -257,7 +260,7 @@ func test_json() -> void:
 		for k in ["tool", "needs"]:
 			if r.has(k):
 				ok(ids.has(r[k]), "recipe %s %s %s exists" % [r.id, k, r[k]])
-	ok(rids.size() == 56, "56 recipes (got %d)" % rids.size())      # +wood_chest, birdcage (2026-12-16)
+	ok(rids.size() == 59, "59 recipes (got %d)" % rids.size())      # the cave: way in, bridge, moss bed (2027-01-01)      # +wood_chest, birdcage (2026-12-16)
 	for k in D.json("recipes").debris_loot:
 		for pair in D.json("recipes").debris_loot[k]:
 			ok(ids.has(pair[0]), "debris %s loot %s exists" % [k, pair[0]])
@@ -266,7 +269,7 @@ func test_json() -> void:
 		ok(not qids.has(q.id), "no duplicate quest id")
 		qids[q.id] = true
 		ok(D.QUEST_HINTS.has(q.id), "quest %s has a hint" % q.id)
-	ok(qids.size() == 21, "21 story quests")
+	ok(qids.size() == 33, "33 story quests (21 and the 12 of the cave)")
 	for q in D.quests():
 		ok(q.journal_en in D.QUEST_JOURNAL, "quest %s journal line listed for i18n" % q.id)
 
@@ -424,7 +427,7 @@ func test_tutorial() -> void:
 	ok(old.from_dict(od), "old-order save loads")
 	ok(old.quest == "T14", "old-order save: the skipped rain catcher quest comes back (%s)" % old.quest)
 	old._emit("structure_built", {"id": "rain_catcher"})
-	ok(old.quest == "" and "T15" in old.quests_done, "old-order save: the fish trap it has counts, the story ends (%s)" % old.quest)
+	ok(old.quest == "C01" and "T15" in old.quests_done, "old-order save: the fish trap it has counts, on to the cave (%s)" % old.quest)
 	ok("tally_marks" in e.decor, "tally decor")
 	ok(e.enqueue("tally") != "", "one tally per day")
 
@@ -509,7 +512,7 @@ func test_m3_combine() -> void:
 	ok(h.ok and h.recipe == "rope_fiber" and h.queued, "fiber + fiber = rope")
 	ok(g.undiscovered().size() > 0, "some recipes left to find")
 
-## Every one of the 56 recipes can be made: give its parts, build its station, play it through.
+## Every one of the 59 recipes can be made: give its parts, build its station, play it through.
 func test_m3_all_recipes() -> void:
 	ok(D.MAX_TIER == 4, "all four tiers on")
 	var made := 0
@@ -526,6 +529,10 @@ func test_m3_all_recipes() -> void:
 			e.structures[D.STATION_STRUCTURE[st]] = {"built": e.t}
 		if st == "campfire":
 			e.structures["campfire"] = {"built": e.t, "fuel_until": e.t + 99999.0}
+		if r.has("quest"):      # the cave's own: known from its quest on, two of them made inside
+			ok(e.craft_block(r.id) == "Not known yet.", "%s waits for its quest" % r.id)
+			e.quests_done.append(r.quest)
+			e.place = {"cave_bridge": "tide", "moss_bed": "glow"}.get(r.out, "")
 		var why: String = e.enqueue("craft", r.id)
 		ok(why == "", "recipe %s queues: %s" % [r.id, why])
 		e.advance(e.t + 4 * 3600.0, true)
@@ -536,7 +543,7 @@ func test_m3_all_recipes() -> void:
 		else:
 			ok(e.count(r.out) >= int(r.get("qty", 1)), "recipe %s made %s" % [r.id, r.out])
 		made += 1
-	ok(made == 56, "56 recipes made (got %d)" % made)
+	ok(made == 59, "59 recipes made (got %d)" % made)
 
 func test_m3_wear_spoil() -> void:
 	var e = fresh(at(2026, 6, 21, 9))
@@ -1723,7 +1730,7 @@ func test_story_chapter_two() -> void:
 		ok(str(q.journal_en) in D.QUEST_JOURNAL, "quest %s journal line is in QUEST_JOURNAL" % q.id)
 		for nx in q.next:
 			ok(D.quest(str(nx)).size() > 0, "quest %s leads to a real quest" % q.id)
-	ok(seen.size() == 21, "21 story quests")
+	ok(seen.size() == 33, "33 story quests")
 	# an old save: tutorial finished, a fish trap already built, fish already cooked
 	var e = fresh(at(2026, 6, 21, 9))
 	e.quest = ""
@@ -1758,11 +1765,16 @@ func test_story_chapter_two() -> void:
 	e2.advance(e2.t + 60.0, true)
 	ok(e2.quest == "T20", "T19 harvested (%s)" % e2.quest)
 	e2._emit("structure_built", {"id": "sundial"})
-	ok(e2.quest == "" and e2.quests_done.size() == 21 and "hour_stones" in e2.decor, "T20: the story is done (%d)" % e2.quests_done.size())
+	ok(e2.quest == "C01" and e2.quests_done.size() == 21 and "hour_stones" in e2.decor, "T20: on to the cave (%d)" % e2.quests_done.size())
 	# a finished save stays finished
 	var e3 = Engine_.new()
 	e3.from_dict(JSON.parse_string(JSON.stringify(e2.to_dict())))
-	ok(e3.quest == "" and e3.quests_done.size() == 21, "a finished story is not restarted")
+	ok(e3.quest == "C01" and e3.quests_done.size() == 21, "a save at the cave stays there")
+	# a story finished before the cave existed goes on with it
+	var e4 = Engine_.new()
+	e2.quest = ""
+	e4.from_dict(JSON.parse_string(JSON.stringify(e2.to_dict())))
+	ok(e4.quest == "C01", "a story finished in an older version goes on at the cave (%s)" % e4.quest)
 
 func test_new_quests_data() -> void:
 	var ids := {}
@@ -1912,3 +1924,181 @@ func test_eggs_and_notices() -> void:
 		if ev.type == "ready" and ev.what == "trap":
 			full += 1
 	ok(full == 1, "the full trap says so once (%d)" % full)
+
+# ================================================================ 2027-01-01: Three Rooms (the cave)
+
+const Cave = preload("res://scripts/games/beached2/beached2_cave_data.gd")
+
+## Every door and thing can be reached, and she walks over the bridge.
+func test_cave_places() -> void:
+	for bridged in [false, true]:
+		Cave.bridged = bridged
+		for room in Cave.DOORS:
+			for to in Cave.DOORS[room]:
+				var p: Vector2 = Cave.door_stand(room, to)
+				ok(Cave.walkable(p) and Cave.room_of(p) == room, "she can stand at the door %s -> %s" % [room, to])
+		for id in Cave.THINGS:
+			var st: Vector2 = Cave.thing_stand(id)
+			ok(Cave.walkable(st) and Cave.room_of(st) == Cave.THINGS[id].room, "she can stand at " + id)
+			for other in Cave.SOLID:
+				ok(st.distance_to(Cave.thing_pos(other)) >= float(Cave.SOLID[other]) * 60.0, "%s: %s is not in the way" % [id, other])
+		for c in ["cave_bridge", "moss_bed"]:
+			ok(Cave.walkable(D.CAMP[c].stand), "she can stand at the " + c)
+		for from in ["", "hall", "tide", "glow"]:
+			for to in ["hall", "tide", "glow"]:
+				if from != to:
+					var a: Vector2 = Cave.arrive(from, to, true)
+					ok(Cave.room_of(a) == to and (Cave.walkable(a) or not bridged), "%s -> %s: she arrives on the floor" % [from, to])
+	Cave.bridged = true
+	for way in [[Vector2(3, 2.5), Vector2(-5.7, -0.5)], [Vector2(-5.5, 1.5), Vector2(2, -2)], [Vector2(-3, -0.5), Vector2(3, 0)]]:
+		var p: Vector2 = Cave.at("tide", way[0])
+		var goal: Vector2 = Cave.at("tide", way[1])
+		var wet := false
+		for i in 1200:
+			if p.distance_to(goal) < 4.0:
+				break
+			p += p.direction_to(Cave.via(p, goal)) * 3.0
+			wet = wet or not Cave.walkable(p)
+		ok(p.distance_to(goal) < 4.0 and not wet, "over the bridge with dry feet (%s)" % str(way))
+	Cave.bridged = false
+	ok(not Cave.walkable(Cave.at("tide", Vector2(-3, -0.5))), "no bridge, no way across")
+	ok(Cave.next_door("", "glow", true) == "cave" and Cave.next_door("hall", "glow", false) == "door:tide" and Cave.next_door("hall", "glow", true) == "door:glow"
+		and Cave.next_door("glow", "", true) == "door:hall" and Cave.next_door("tide", "", false) == "door:hall" and Cave.next_door("hall", "", false) == "door:out", "the doors lead the right way")
+
+func test_cave_rules() -> void:
+	var e = fresh(at(2026, 6, 21, 9))
+	ok(e.enter_block("hall") != "", "the rock is shut at first")
+	e.structures["cave_way"] = {"built": e.t}
+	ok(e.enqueue("enter", "hall") == "", "open: in she goes")
+	e.advance(e.t + 5.0, true)
+	ok(e.place == "hall", "in the Hall (%s)" % e.place)
+	# the tide
+	var open := 0
+	for i in 745:
+		open += 1 if e.tide_open(e.t + i * 60.0) else 0
+	ok(open > 300 and open < 345, "the Tide Room is open about 5 h 20 min of every tide (%d min)" % open)
+	e.tide_off = -e.t / 60.0      # high tide now
+	ok(not e.tide_open() and e.enter_block("tide") != "", "high tide: shut")
+	var w: float = e.tide_opens_at()
+	ok(e.tide_open(w) and not e.tide_open(w - 300.0) and w - e.t < 5 * 3600.0, "and it says when it opens (%.1f h)" % ((w - e.t) / 3600.0))
+	e.wait_for_tide()
+	ok(not e.sleep.is_empty() and e.story_wait().is_empty(), "she dozes; outside the story the clock does not race")
+	e.quest = "C06"
+	ok(not e.story_wait().is_empty(), "in the story it does")
+	e.quest = ""
+	e.advance(w + 120.0, true)
+	ok(e.sleep.is_empty() and e.tide_open() and e.place == "hall", "awake, and it is open")
+	e.cave_go("tide")
+	ok(e.enter_block("glow") != "", "no bridge: no Glow Room")
+	# pools: once a tide
+	e.bars.energy = 100.0
+	ok(e.enqueue("cave", "pool_a") == "", "a pool")
+	e.advance(e.t + 20.0, true)
+	ok(not e.pool_full("pool_a") and e.pool_full("pool_b") and e.enqueue("cave", "pool_a") != "", "empty until the next tide")
+	# the nest
+	ok(e.enqueue("cave", "nest") != "", "a fence takes sticks")
+	e.add("stick", 4)
+	ok(e.enqueue("cave", "nest") == "", "fenced")
+	e.advance(e.t + 20.0, true)
+	ok(e.nest_state() == "waiting" and e.count("stick") == 0, "waiting for the turtles")
+	# the sea comes back: out she goes
+	e.pop_events()
+	e.advance(e.t + 7 * 3600.0, true)
+	ok(e.place == "hall", "the sea came back: she is in the Hall (%s)" % e.place)
+	ok(e.nest_state() == "hatched", "and the turtles have hatched")
+	e.advance(e.tide_opens_at() + 60.0, true)
+	ok(e.pool_full("pool_a"), "a new tide: the pool is full again")
+	e.sleep = {}
+	e.bars.energy = 100.0
+	e.cave_go("tide")
+	ok(e.enqueue("cave", "nest") == "", "go and look")
+	e.advance(e.t + 20.0, true)
+	ok(e.nest_state() == "gone", "they left")
+	# the shelves
+	for x in Cave.EXHIBITS:
+		ok(not D.item(x[0]).is_empty(), "exhibit %s is an item" % x[0])
+		e.add(x[0], 1)
+	ok(e.exhibits_to_put().size() == Cave.EXHIBITS.size(), "everything can go on the shelves")
+	for x in Cave.EXHIBITS:
+		ok(e.put_exhibit(x[0]) and not e.put_exhibit(x[0]), "%s goes up once" % x[0])
+	ok(e.exhibits().size() == 16 and e.count("golden_coconut") == 1, "full, and the tenth earned something")
+	# the bed, and work elsewhere
+	e.structures["cave_bridge"] = {"built": e.t}
+	e.cave_go("glow")
+	ok(bool(e.flags.cave_short) and not e.bed_available("moss_bed"), "the gap is found; no bed yet")
+	e.structures["moss_bed"] = {"built": e.t}
+	ok(e.best_bed() == "moss_bed" and e.sleep_rate("moss_bed") > e.sleep_rate("treehouse"), "the best bed there is")
+	ok(e.enqueue("gather", "stones") == "" and e.place == "", "work on the beach brings her out")
+	e.advance(e.t + 60.0, true)
+	e.start_sleep("moss_bed", 2.0)
+	ok(e.place == "glow", "her bed brings her in, whatever the tide")
+	e.flags["notes"] = [0, 1]
+	var f = Engine_.new()
+	f.from_dict(JSON.parse_string(JSON.stringify(e.to_dict())))
+	ok(f.place == "glow" and f.flags.notes == [0, 1] and f.exhibits().size() == 16 and f.pool_full("pool_b") == e.pool_full("pool_b"), "all of it survives a save")
+	var old: Dictionary = fresh(at(2026, 6, 21, 9)).to_dict()
+	old.erase("place")
+	ok(f.from_dict(old) and f.place == "", "an older save is on the island")
+
+## C01 to C12 with only what the quests themselves bring (and wood, rope, fronds from the island).
+func test_cave_story() -> void:
+	var e = fresh(at(2026, 6, 21, 9))
+	for q in D.quests():
+		if not str(q.id).begins_with("C"):
+			e.quests_done.append(q.id)
+	e.quest = e._next_quest()
+	ok(e.quest == "C01", "the cave comes after the sundial")
+	var go := func(kind: String, target: String) -> void:
+		e.bars.energy = 100.0
+		var why: String = e.enqueue(kind, target)
+		ok(why == "", "%s: %s %s (%s)" % [e.quest, kind, target, why])
+		e.advance(e.t + 200.0, true)
+	go.call("inspect", "")
+	ok(e.quest == "C02" and int(e.shore.pile.get("cloth_scrap", 0)) == 1 and int(e.shore.pile.get("fish_oil", 0)) == 1, "C02: the sea brings rag and oil")
+	go.call("shore", "")
+	e.add("stick", 1)
+	go.call("craft", "torch")
+	ok(e.quest == "C03" and int(e.shore.pile.get("plank", 0)) >= 3, "C03: and planks")
+	for i in 2:
+		if not e.shore.pile.is_empty():
+			go.call("shore", "")
+	e._quest_supply()
+	if not e.shore.pile.is_empty():
+		go.call("shore", "")
+	go.call("craft", "cave_way")
+	ok(e.quest == "C04" and e.flags.notes.size() == 2, "C04, two notes")
+	go.call("enter", "hall")
+	go.call("cave", "paintings")
+	ok(e.quest == "C05" and int(e.shore.pile.get("driftwood", 0)) + e.count("driftwood") >= 1 and int(e.shore.pile.get("sea_glass", 0)) + e.count("sea_glass") >= 1, "C05: two finds come ashore")
+	go.call("shore", "")
+	e.add("shell", 1)
+	for x in ["shell", "driftwood", "sea_glass"]:
+		ok(e.put_exhibit(x), "%s on the shelf" % x)
+	ok(e.quest == "C06", "C06 (%s)" % e.quest)
+	e.cave_go("hall")
+	if not e.tide_open():
+		e.wait_for_tide()
+		e.advance(e.tide_opens_at() + 120.0, true)
+	go.call("enter", "tide")
+	ok(e.quest == "C07", "C07 (%s)" % e.quest)
+	for p in Cave.POOLS:
+		go.call("cave", p)
+	ok(e.quest == "C08" and e.count("pearl") >= 1, "C08 (%s)" % e.quest)
+	e.add("stick", 4)
+	go.call("cave", "nest")
+	ok(e.quest == "C09", "C09 (%s)" % e.quest)
+	e.add("trunk", 2)
+	e.add("rope", 2)
+	go.call("craft", "cave_bridge")
+	ok(e.quest == "C10", "C10 (%s)" % e.quest)
+	go.call("enter", "glow")
+	go.call("cave", "desk")
+	ok(e.quest == "C11" and e.flags.notes.size() == 5, "C11 (%s)" % e.quest)
+	e.add("frond", 10)
+	e.add("seaweed", 4)
+	go.call("craft", "moss_bed")
+	ok(e.quest == "C12", "C12 (%s)" % e.quest)
+	e.start_sleep("moss_bed", e.sleep_hours_for("moss_bed"))
+	ok(not e.story_wait().is_empty(), "the night races by")
+	e.advance(e.t + 7 * 3600.0, true)
+	ok(e.quest == "" and e.quests_done.size() == 33 and e.flags.notes.size() == 6 and e.count("golden_coconut") == 1, "the end: six notes (%s)" % e.quest)

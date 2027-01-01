@@ -56,5 +56,8 @@
 {"id":"birdcage","out":"birdcage","qty":1,"out_type":"structure","in":[["bamboo_pole",6],["rope",2]],"station":"camp","min":12,"en":3,"tier":2,"note":"the wild parrot moves in: a pet that cheers her up a little every day (2026-12-16)"},
 {"id":"bamboo_pole","out":"bamboo_pole","qty":2,"out_type":"item","in":[["bamboo",1]],"tool":"knife","station":"hands","min":4,"en":2,"tier":1},
 {"id":"bamboo_bundle","out":"bamboo_bundle","qty":1,"out_type":"item","in":[["bamboo_pole",4],["rope",1]],"station":"hands","min":8,"en":3,"tier":1},
-{"id":"bamboo_fishing_pole","out":"fishing_pole","qty":1,"out_type":"item","in":[["bamboo_pole",1],["rope",1],["hook",1]],"tool":"knife","station":"hands","min":6,"en":3,"tier":1,"note":"a lighter pole: quicker and cheaper than the stick one"}
+{"id":"bamboo_fishing_pole","out":"fishing_pole","qty":1,"out_type":"item","in":[["bamboo_pole",1],["rope",1],["hook",1]],"tool":"knife","station":"hands","min":6,"en":3,"tier":1,"note":"a lighter pole: quicker and cheaper than the stick one"},
+{"id":"cave_way","out":"cave_way","qty":1,"out_type":"structure","in":[["plank",3],["rope",1]],"needs":"torch","station":"cave","min":5,"en":4,"tier":1,"quest":"C03"},
+{"id":"cave_bridge","out":"cave_bridge","qty":1,"out_type":"structure","in":[["trunk",2],["rope",2]],"station":"cave","min":6,"en":6,"tier":1,"quest":"C09"},
+{"id":"moss_bed","out":"moss_bed","qty":1,"out_type":"structure","in":[["frond",10],["seaweed",4]],"station":"cave","min":5,"en":4,"tier":1,"quest":"C11"}
 ]}

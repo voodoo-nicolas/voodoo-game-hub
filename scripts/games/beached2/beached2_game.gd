@@ -72,7 +72,8 @@ const AWAY_GAP := 4.0
 const ICONS := {"haul": "📦", "gather": "✋", "shake": "🌴", "chop": "🪓", "fish": "🎣", "seawater": "🥥",
 	"craft": "🔨", "fuel": "🔥", "light": "🔥", "tally": "✏", "shore": "🌊", "inspect": "👂", "sleep": "💤", "nap": "😴", "pastime": "🧘",
 	"spear": "🔱", "plant": "🌱", "harvest": "🧺", "empty_trap": "🪤",
-	"look": "👀", "dismantle": "🧺"}
+	"look": "👀", "dismantle": "🧺", "enter": "🚪", "cave": "🕯"}
+const Cave = preload("res://scripts/games/beached2/beached2_cave_data.gd")
 const BAR_COLORS := {"hp": Color("e0524a"), "food": Color("e8a23a"), "energy": Color("f2d43c"), "water": Color("4ab4e8")}
 const BAR_ICONS := {"hp": "❤", "food": "🐟", "energy": "⚡", "water": "💧"}
 
@@ -575,6 +576,7 @@ func _clear_play() -> void:
 	_sky_layer = null
 	_world_layer = null
 	_hud = null
+	_fade = null
 	pad = null
 	world = null
 	_popup = null
@@ -642,6 +644,7 @@ func _process(dt: float) -> void:
 		if _debug and _debug.visible:
 			_debug.refresh()
 	_layout()
+	_move_place(dt)
 	_update_sky()
 	_track_walk()
 	_update_johnny()
@@ -660,6 +663,46 @@ func _at_work() -> bool:
 		return true
 	var a: Dictionary = engine.active()
 	return not a.is_empty() and world.castaway.position.distance_to(_stand_spot(a.kind, a.target)) <= 3.0
+
+## Through a door of the cave: the engine says where she is (`engine.place`), the picture follows behind a short fade.
+const FADE_S := 0.28
+var _fade: ColorRect = null
+var _fade_t := 0.0
+func _move_place(dt: float) -> void:
+	if _fade == null:
+		if engine.place == world.place:
+			return
+		_fade = ColorRect.new()
+		_fade.color = Color(0, 0, 0, 0)
+		_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_hud.add_child(_fade)
+		_hud.move_child(_fade, 0)
+		_fade_t = 0.0
+		_close_popup()
+		SoundLib.play(self, "rpg/door_open", -8.0)
+	_fade_t += minf(dt, 0.05)      # building a room the first time takes a moment: the fade waits for it
+	if engine.place != world.place:
+		_fade.color.a = clampf(_fade_t / FADE_S, 0.0, 1.0)
+		if _fade_t >= FADE_S:
+			_show_place()
+			_fade_t = 0.0
+		return
+	_fade.color.a = 1.0 - clampf(_fade_t / FADE_S, 0.0, 1.0)
+	if _fade_t >= FADE_S:
+		_fade.queue_free()
+		_fade = null
+
+## Puts the room she is in on the screen, with her at the door she came through.
+func _show_place() -> void:
+	var from: String = world.place
+	var to: String = engine.place
+	var short := bool(engine.flags.get("cave_short", false))
+	world.go(to, D.CAVE.stand if to == "" else Cave.arrive(from, to, short))
+	_goals_at = -1000
+	after_change()
+
+func _in_cave() -> bool:
+	return engine != null and engine.place != ""
 
 ## The opening's first step: walking a few metres (with the stick, WASD or taps) counts.
 var _walk_last := Vector2.INF
@@ -723,7 +766,7 @@ func _update_sky() -> void:
 	var cloudiness: float = {"clear": 0.2, "cloudy": 0.6, "overcast": 0.9, "drizzle": 0.8, "rain": 0.95, "storm": 1.0, "fog": 0.7}.get(w, 0.35)
 	world.set_sky(sky, Astro.sun_arc(h, dy, engine.hemisphere), Astro.moon_arc(h, phase), phase,
 		Astro.star_alpha(h, dy, engine.hemisphere), cloudiness, w, engine.hemisphere == "south", engine.eclipse_amount(), voodoo_on)
-	var wet: bool = w in ["rain", "storm"]
+	var wet: bool = w in ["rain", "storm"] and world.place == ""      # no rain to be heard in the rock
 	if wet and (_rain == null or not is_instance_valid(_rain)):
 		_rain = SoundLib.loop(self, "weather/thunder_rain", -6.0 if w == "storm" else -14.0)
 	elif not wet and _rain != null and is_instance_valid(_rain):
@@ -871,8 +914,79 @@ func _objective_ids() -> Array:
 	if ms - _goals_at > 200:
 		_goals_at = ms
 		_craft_goal = ""
-		_goals = _find_goals()
+		_goals = _route(_find_goals())
 	return _goals
+
+## A goal in another room of the cave (or outside): the door that leads there is the goal. "place:<room>" = just go there.
+func _route(ids: Array) -> Array:
+	if engine.place == "" and not engine.cave_open():
+		return ids
+	var out: Array = []
+	var short := bool(engine.flags.get("cave_short", false))
+	for id in ids:
+		var s := str(id)
+		var to := ""
+		if s in ["johnny", "craft"] or s.begins_with("bag:"):
+			to = engine.place
+		elif s.begins_with("place:"):
+			to = s.substr(6)
+		elif s.begins_with("thing:"):
+			to = str(Cave.THINGS[s.substr(6)].room)
+		elif s == "structure:moss_bed":
+			to = "glow"
+		var g: String = s if to == engine.place else Cave.next_door(engine.place, to, short)
+		if not g in out:
+			out.append(g)
+	return out
+
+## What the cave's quests ask for (C01 - C12).
+func _cave_goals() -> Array:
+	match engine.quest:
+		"C01":
+			return ["cave"]
+		"C02":
+			return _need_marks("torch")
+		"C03":
+			return _need_marks("cave_way")
+		"C04":
+			return ["thing:paintings"]
+		"C05":
+			var need: int = Cave.QUEST_EXHIBITS - engine.exhibits().size()
+			var have: int = engine.exhibits_to_put().size()
+			if have >= need or (have > 0 and engine.place == "hall"):
+				return ["thing:shelves"]
+			var out: Array = []
+			for it in ["shell", "driftwood", "sea_glass"]:
+				if not it in engine.exhibits() and engine.count(it) <= 0:
+					out.append_array(_source_marks(it))
+			return out
+		"C06":
+			return ["place:tide"]
+		"C07":
+			var left: Array = []
+			for id in Cave.POOLS:
+				if not engine.flags.get("pools_seen", {}).has(id):
+					left.append("thing:" + str(id))
+			return left
+		"C08":
+			return ["thing:nest"] if engine.count("stick") >= Cave.NEST_STICKS or engine.nest_state() != "" else ["spot:sticks"]
+		"C09":
+			return _make_in("cave_bridge", "tide")
+		"C10":
+			return ["thing:desk"]
+		"C11":
+			return _make_in("moss_bed", "glow")
+		"C12":
+			return ["structure:moss_bed"]
+	return []
+
+## Built in one of the rooms: first its parts, then the room, and only there the 🔨 button.
+func _make_in(rid: String, room: String) -> Array:
+	var m := _need_marks(rid)
+	if m == ["craft"] and _craft_goal == rid and engine.place != room:
+		_craft_goal = ""
+		return ["place:" + room]
+	return m
 
 ## Owner 2027-01-01: "the quest objectives all glow when they are the current objective". Every step and quest is worked
 ## back from what it asks for: a thing to make marks what it still lacks (the pile, the wreck, a palm, the coconut in the
@@ -927,6 +1041,8 @@ func _find_goals() -> Array:
 			"slept":
 				return ["structure:frond_bed"] if engine.structures.has("frond_bed") else ["johnny"]
 		return []
+	if str(engine.quest).begins_with("C"):
+		return _cave_goals()
 	match engine.quest:
 		"T01":
 			return ["johnny"]
@@ -984,6 +1100,12 @@ func _step_recipe(ts: Dictionary) -> String:
 ## piles on the sand are picked up bending down (never the reach-up fruit clip).
 func _job_look(kind: String, target: String, base: String) -> String:
 	match kind:
+		"cave":
+			if target == "bath":
+				return "cave_bath"
+			if target in ["paintings", "shelves"]:
+				return "cave_look"
+			return "cave_read" if target in ["letters", "desk"] else "cave_reach"
 		"craft":
 			var r: Dictionary = D.recipe(target)
 			var station := str(r.get("station", ""))
@@ -1222,7 +1344,12 @@ func _pad_use() -> void:
 	elif bid == "shore":
 		_try("shore", "")
 	elif bid == "cave":
-		_try("inspect", "")
+		# _try("inspect", "")
+		_use_rock(scr)
+	elif bid.begins_with("door:"):
+		_use_door(bid.substr(5), scr)
+	elif bid.begins_with("thing:"):
+		_try("cave", bid.substr(6))
 	elif bid == "shallows":
 		_shallows_menu(scr)
 	else:
@@ -1293,6 +1420,10 @@ func _face_point(kind: String, target: String):
 			return D.SHORE.pos
 		"inspect":
 			return D.CAVE.pos
+		"enter":
+			return D.CAVE.pos if engine.place == "" else Cave.door_pos(engine.place, target)
+		"cave":
+			return Cave.thing_pos(target)
 		"craft":
 			var r := D.recipe(target)
 			var st: String = str(r.get("station", "hands"))
@@ -1331,6 +1462,10 @@ func _stand_spot(kind: String, target: String) -> Vector2:
 			return D.SHORE.stand
 		"inspect":
 			return D.CAVE.stand
+		"enter":
+			return D.CAVE.stand if engine.place == "" else Cave.door_stand(engine.place, target)
+		"cave":
+			return Cave.thing_stand(target)
 		"pastime":
 			if target == "grab_crab":
 				return _crab_spot if _crab_spot != Vector2.ZERO else (world.castaway.position if world else D.START_POS)
@@ -1355,7 +1490,11 @@ func _bed_spot(bed: String) -> Vector2:
 	match bed:
 		"hammock":
 			return D.CAMP.hammock.pos + Vector2(0, -6)
+		"moss_bed":
+			return D.CAMP.moss_bed.pos
 		"shade":
+			if _in_cave():
+				return world.castaway.position
 			if engine.structures.has("hammock"):
 				return D.CAMP.hammock.pos + Vector2(0, -6)
 			return Vector2(-469, -165)
@@ -1370,6 +1509,8 @@ func _bed_spot(bed: String) -> Vector2:
 func _place_johnny_now() -> void:
 	if world == null:
 		return
+	if engine.place != world.place:
+		_show_place()
 	var c = world.castaway
 	c.walking = false
 	if not engine.sleep.is_empty():
@@ -1380,6 +1521,16 @@ func _place_johnny_now() -> void:
 func _update_johnny() -> void:
 	var c = world.castaway
 	c.mood = engine.mood
+	if engine.place != world.place or _fade != null:      # on her way through a door: her work waits
+		c.walking = false
+		c.pose = "idle"
+		var job: Dictionary = engine.active()
+		if not job.is_empty():
+			var wait_s: float = get_process_delta_time() * time_scale
+			job.start = float(job.start) + wait_s
+			job.end = float(job.end) + wait_s
+		if engine.place != world.place or engine.sleep.is_empty():
+			return
 	if not engine.sleep.is_empty():
 		c.walking = false
 		var kind := str(engine.sleep.kind)
@@ -1539,6 +1690,17 @@ func _handle_events(evs: Array) -> void:
 				world.castaway.react("cheer", 2.0)
 			"cave_listen":
 				_odd("knock")
+			"tenant":
+				_show_note(str(Cave.NOTES[int(e.n)]), "✉ " + tr("A note from the Tenant"))
+				_sfx("record")
+			"cave_line":
+				var cl: String = str(Cave.LINES[str(e.line)])
+				_say_now(cl)
+				if str(e.line) == "hatched":
+					_sfx("win")
+					world.castaway.react("cheer", 2.5)
+			"cave":
+				_cave_used(str(e.id))
 
 ## Owner 2027-01-01: "See if we can make the game offer notifications when the player has completed all actions." When the
 ## last job on the list is over (not after each little tap: two jobs or more, or one of a quarter of a minute) a toast,
@@ -1683,7 +1845,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# 	return
 	# Beached 2: the tap is a ray into the 3D scene (what it hits first), else the spot on the sand under it
 	var p: Vector2 = world.from_screen(event.position)
-	if engine.tut < 0 and world.nature:      # the opening keeps its taps for the story
+	if engine.tut < 0 and world.nature and world.place == "":      # the opening keeps its taps for the story
 		var beast: String = world.nature.wildlife.at_screen(event.position)
 		# a job keeps its tap: what the quest marks always, anything else she can use once the animal is an old friend
 		var under: Dictionary = world.hit_screen(event.position)
@@ -1695,6 +1857,122 @@ func _unhandled_input(event: InputEvent) -> void:
 			_meet(beast)
 			return
 	_on_tap(p, event.position, world.hit_screen(event.position))
+
+# ================================================================ the cave (beached2_cave_data.gd)
+
+## The big rock from outside: shut, she listens at it; open, she goes in (and may still listen, while nobody has answered).
+func _use_rock(screen: Vector2) -> void:
+	if not engine.cave_open():
+		_try("inspect", "")
+	elif engine.flags.get("odd", {}).has("knock") or str(engine.quest).begins_with("C"):
+		_try("enter", "hall")
+	else:
+		_popup_at(screen, tr("The big rock"), [_opt("enter", "hall"), _opt("inspect", "")])
+
+func _use_door(to: String, screen: Vector2) -> void:
+	if to == "tide" and not engine.tide_open():
+		_popup_at(screen, "🌊 " + tr("The sea is in there. It leaves in %s.") % _mins_text((engine.tide_opens_at() - engine.t) / 60.0),
+			[["💤 " + tr("Doze until the tide goes out"), _wait_for_tide, ""]])
+		return
+	_try("enter", to)
+
+func _wait_for_tide() -> void:
+	_close_popup()
+	engine.wait_for_tide()
+	_handle_events(engine.pop_events())
+	after_change()
+
+## She has looked at (or reached into) something in the cave.
+func _cave_used(id: String) -> void:
+	match id:
+		"paintings":
+			_open_paintings()
+		"shelves":
+			_open_shelves()
+		"letters":
+			_open_letters()
+		"desk":
+			_say_now(Cave.LINES.desk)
+			_open_letters()
+		"bath":
+			_say_now(Cave.LINES.bath[randi() % Cave.LINES.bath.size()])
+			world.castaway.react("cheer", 2.0)
+		"nest":
+			if engine.nest_state() == "waiting":
+				_say_now(Cave.LINES.nest)
+		_:
+			_say_now(Cave.LINES.pool[randi() % Cave.LINES.pool.size()])
+	after_change()
+
+func _wrapped(body: Control, text: String, size := 24, col := Color.WHITE) -> Label:
+	var l := Label.new()
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", size)
+	l.text = text
+	l.modulate = col
+	body.add_child(l)
+	return l
+
+func _open_paintings() -> void:
+	var body := _open_panel("🖌 " + tr("The paintings"))
+	var blank := 0
+	for p in Cave.PAINTINGS:
+		var n: int = engine.deed(p)
+		if n <= 0:
+			blank += 1
+			continue
+		_wrapped(body, "• " + (tr(str(p.en)) % n if p.get("n", false) else tr(str(p.en))))
+	if blank > 0:
+		_wrapped(body, tr("There is room on the wall for %d more. It seems to be waiting.") % blank, 21, Color(0.75, 0.85, 1.0))
+
+## The shelves: what is in the bag and not here yet goes up with a tap, the rest stands there with its label.
+func _open_shelves() -> void:
+	var have: Array = engine.exhibits()
+	var body := _open_panel("🏺 " + tr("The shelves") + "  %d/%d" % [have.size(), Cave.EXHIBITS.size()])
+	for id in engine.exhibits_to_put():
+		var b := Button.new()
+		b.text = tr("Put on the shelf: %s") % _name(str(id))
+		b.icon = Slot.icon_of(str(id))
+		b.expand_icon = true
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(0, 52)
+		b.pressed.connect(_put_exhibit.bind(str(id)))
+		body.add_child(b)
+	for id in have:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var ic := TextureRect.new()
+		ic.texture = Slot.icon_of(str(id))
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.custom_minimum_size = Vector2(48, 48)
+		row.add_child(ic)
+		var l := _wrapped(row, tr(Cave.label(str(id))), 23)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		body.add_child(row)
+	if have.size() < Cave.EXHIBITS.size() and engine.exhibits_to_put().is_empty():
+		_wrapped(body, tr("Nothing new in the bag for the shelves. The beach has more."), 21, Color(0.75, 0.85, 1.0))
+
+func _put_exhibit(id: String) -> void:
+	if not engine.put_exhibit(id):
+		return
+	_sfx("click")
+	var evs: Array = engine.pop_events()
+	after_change()
+	_open_shelves()
+	if engine.exhibits().size() == Cave.EXHIBITS.size():
+		_show_toast("🏺 " + tr("The shelves are full. Somebody should charge admission."))
+		_sfx("win")
+	_handle_events(evs)      # a finished quest's note opens over the shelves
+
+func _open_letters() -> void:
+	var body := _open_panel("✉ " + tr("The Tenant's notes"))
+	var notes: Array = engine.flags.get("notes", [])
+	for i in notes:
+		_wrapped(body, "\"%s\"" % tr(str(Cave.NOTES[int(i)])), 24)
+	if notes.is_empty():
+		_wrapped(body, tr("Nothing here yet. Somebody took the pen."))
 
 ## Tapped an animal (or Gary, the duck, the buoy): she says something true about it, and the journal counts it.
 func _meet(id: String) -> void:
@@ -1824,7 +2102,12 @@ func _on_tap(p: Vector2, screen: Vector2, pre: Dictionary = {}) -> void:
 		"shore":
 			_try("shore", "")
 		"cave":
-			_try("inspect", "")
+			# _try("inspect", "")
+			_use_rock(screen)
+		"door":
+			_use_door(str(h.id), screen)
+		"thing":
+			_try("cave", str(h.id))
 		"shallows":
 			_shallows_menu(screen)
 		_:
@@ -1991,6 +2274,18 @@ func action_label(kind: String, target: String) -> String:
 			return tr("Haul in the shore delivery")
 		"inspect":
 			return tr("Listen at the big rock")
+		"enter":
+			if target == "out":
+				return tr("Back outside")
+			return tr("Go into the rock") if engine.place == "" else tr("Go to: %s") % tr(str(Cave.ROOMS[target].en))
+		"cave":
+			if target in Cave.POOLS:
+				return tr("Look into the tide pool")
+			if target == "nest" and engine.nest_state() == "":
+				return tr("Put a fence round the nest (4 sticks)")
+			if target == "bath":
+				return tr("Take a bath")
+			return tr("Look at: %s") % tr(str(Cave.THINGS[target].en))
 		"look":
 			return tr("Look around")
 		"dismantle":
@@ -2209,7 +2504,7 @@ func _structure_menu(id: String, screen: Vector2) -> void:
 					opts.append(_opt("plant", ""))
 		"canopy":
 			opts.append(_opt("nap", ""))
-		"hammock", "frond_bed", "frond_shelter", "tent", "treehouse":
+		"hammock", "frond_bed", "frond_shelter", "tent", "treehouse", "moss_bed":
 			var bed := id
 			if id in ["tent", "frond_bed"] and engine.bed_available("tent_mattress"):
 				bed = "tent_mattress"
@@ -2799,7 +3094,7 @@ func _refresh_queue() -> void:
 	if not engine.sleep.is_empty():
 		var s: Dictionary = engine.sleep
 		var left_s := maxf(0.0, float(s.until) - engine.t)
-		var kind: String = {"nap": "😴 " + tr("Power nap"), "collapse": "😵 " + tr("Collapsed"), "faint": "😵 " + tr("Fainted")}.get(str(s.kind), "💤 " + action_label("sleep", str(s.bed)))
+		var kind: String = {"nap": "😴 " + tr("Power nap"), "collapse": "😵 " + tr("Collapsed"), "faint": "😵 " + tr("Fainted"), "tide": "💤 " + tr("Waiting for the tide")}.get(str(s.kind), "💤 " + action_label("sleep", str(s.bed)))
 		texts.append("%s  ·  %s  ✕" % [kind, _countdown_text(left_s)])
 		sig += "sleep:%s:%s|" % [s.kind, s.bed]
 	var at: float = engine.t
@@ -3486,6 +3781,13 @@ func _open_journal() -> void:
 				cl2.modulate = Color(0.75, 0.85, 1.0)
 				body.add_child(cl2)
 				break
+	if engine.cave_open():
+		var ch := Label.new()
+		ch.text = "🕯 " + tr("The cave")
+		ch.add_theme_color_override("font_color", ACCENT)
+		body.add_child(ch)
+		_wrapped(body, tr("Rooms %d/%d, shelves %d/%d, notes %d/%d") % [engine.flags.get("rooms", {}).size(), Cave.ROOMS.size(),
+			engine.exhibits().size(), Cave.EXHIBITS.size(), engine.flags.get("notes", []).size(), Cave.NOTES.size()], 18, Color(1, 1, 1, 0.75))
 	var jh := Label.new()
 	jh.text = "📓 " + tr("Lately")
 	jh.add_theme_color_override("font_color", ACCENT)
@@ -3592,8 +3894,8 @@ func _show_away(entries: Array) -> void:
 	for e in entries.slice(maxi(0, entries.size() - 40)):
 		body.add_child(_journal_line(e))
 
-func _show_note(text: String) -> void:
-	var body := _open_panel("🍾 " + tr("Message in a bottle"))
+func _show_note(text: String, title := "") -> void:
+	var body := _open_panel(title if title != "" else "🍾 " + tr("Message in a bottle"))
 	var l := Label.new()
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_font_size_override("font_size", 26)

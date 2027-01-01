@@ -4,7 +4,8 @@ extends SceneTree
 ## asks the game what glows (`_find_goals`), checks that each of those really is on the island, in the bag or can be made,
 ## does that and nothing else, until the story is over. Fails when a step has nothing glowing, a glow with nothing under
 ## it, or a glow that does not help. Prints the island time each step took. Pictures of a few on the way.
-##   -- <out_dir> [view: story | zoo | odd | jobs | lapse]      (started by tools/look_beached2.py's runner on a hidden desktop)
+##   -- <out_dir> [view: story | cave | rooms | zoo | odd | jobs | lapse]      (started by tools/look_beached2.py's runner on a hidden desktop)
+## "cave": the same player, from the first of the cave's quests on. "live": the cave in real time, with the X button, the doors' fade and walking into every wall. "rooms": pictures of the three rooms, empty and finished, by day and by night.
 ## "lapse": how many real seconds the story's own waits take. "jobs": her at every kind of work, with the clip she plays. "zoo": a picture of every animal; "odd": the easter eggs, the notices, the journal.
 
 var out_dir := ""
@@ -37,6 +38,8 @@ func bad(text: String) -> void:
 func _run(what: String) -> void:
 	await _wait(3)
 	set_meta("intro_left_beached2", Time.get_ticks_msec() + 3600000)
+	if what == "phone":
+		TranslationServer.set_locale("es")
 	change_scene_to_file("res://scenes/games/beached2/beached2.tscn")
 	await _wait(12)
 	game = current_scene
@@ -61,6 +64,20 @@ func _run(what: String) -> void:
 	print("LOOK castaway: mixamo body %s, %d clips" % [game.world.castaway._mix, game.world.castaway._ap.get_animation_list().size()])
 	if what == "story":
 		await _story()
+	elif what == "cave":
+		await _settle(14.0)
+		_to_the_cave()
+		await _story()
+		if game.engine.quest != "" or not "C12" in game.engine.quests_done:
+			bad("the cave's story did not end: " + str(game.engine.quest))
+	elif what == "rooms":
+		await _rooms()
+	elif what == "live":
+		await _live("C06")
+	elif what == "live2":
+		await _live("")
+	elif what == "phone":
+		await _phone()
 	elif what == "zoo":
 		await _zoo()
 	elif what == "lapse":
@@ -85,6 +102,7 @@ func _play_on() -> void:
 		for k in ["energy", "food", "water", "hp"]:
 			e.bars[k] = maxf(e.bars[k], 70.0)
 	game.clock_offset = e.t - Time.get_unix_time_from_system()
+	game._show_place() if e.place != game.world.place else null
 	game._handle_events(e.pop_events())
 	game._close_panel()
 	game.after_change()
@@ -94,6 +112,20 @@ func _do(goal: String) -> String:
 	var id := goal.get_slice(":", 1)
 	var st := str(e.tut_step().get("id", ""))
 	match goal.get_slice(":", 0):
+		"cave":
+			return e.enqueue("enter", "hall") if e.cave_open() else e.enqueue("inspect", "")
+		"door":
+			if id == "tide" and not e.tide_open():
+				e.wait_for_tide()
+				return "" if not e.sleep.is_empty() else "she does not wait for the tide"
+			return e.enqueue("enter", id)
+		"thing":
+			if id == "shelves":
+				var to_put: Array = e.exhibits_to_put()
+				for it in to_put:
+					e.put_exhibit(it)
+				return "" if not to_put.is_empty() else "nothing to put on the shelves"
+			return e.enqueue("cave", id)
 		"spot":
 			return e.enqueue("gather", id)
 		"palm":
@@ -222,6 +254,263 @@ func _story() -> void:
 		_play_on()
 	print("LOOK the whole story took %.1f island hours" % ((e.t - story_from) / 3600.0))
 	print("LOOK quests done: ", e.quests_done if "quests_done" in e else "")
+
+# ---------------------------------------------------------------- the cave
+
+## A save at the end of the old story: everything up to the sundial done.
+func _to_the_cave() -> void:
+	var e = game.engine
+	for q in load("res://scripts/games/beached2/beached2_data.gd").quests():
+		if not str(q.id).begins_with("C"):
+			e.quests_done.append(q.id)
+	for st in load("res://scripts/games/beached2/beached2_data.gd").INTRO:      # the Day 1 checklist
+		e.stats[str(st.key)] = int(st.need)
+	for s in ["campfire", "hammock", "frond_shelter", "crafting_stump", "rain_catcher", "fish_trap", "garden_plot", "sundial"]:
+		e.structures[s] = {"built": e.t, "fuel_until": e.t + 90000.0}
+	e.add("stone_axe", 1)
+	e.add("knife", 1)
+	e.add("fishing_pole", 1)
+	e.quest = e._next_quest()
+	e._quest_supply()
+	game.after_change()
+
+func _goto(room: String) -> void:
+	var e = game.engine
+	e.queue.clear()
+	e.sleep = {}
+	e.cave_go(room)
+	game._show_place()
+	e.pop_events()
+	await _wait(10)
+
+func _rooms() -> void:
+	await _settle(13.0)
+	_to_the_cave()
+	var e = game.engine
+	var w = game.world
+	var D = load("res://scripts/games/beached2/beached2_data.gd")
+	var Cave = load("res://scripts/games/beached2/beached2_cave_data.gd")
+	e.structures["cave_way"] = {"built": e.t}
+	e.tide_off = 745.0 / 2.0 - fmod(e.t / 60.0, 745.0)      # the lowest tide right now
+	w.sync()
+	w.castaway.position = D.CAVE.stand + Vector2(60, 90)
+	w.cam_yaw = 0.7
+	w._cam_foc = Vector3.INF
+	await _wait(25)
+	await _shot("a_mouth")
+	var ms0 := Time.get_ticks_msec()
+	await _wait(40)
+	print("LOOK island at the rock: %.1f ms a frame, %d draw calls, quality %d" % [(Time.get_ticks_msec() - ms0) / 40.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), w.quality])
+	for turn in ["empty", "full"]:
+		if turn == "full":
+			for p in Cave.PAINTINGS:
+				if str(p.stat) != "" and not str(p.stat).begins_with("#") and not str(p.stat).begins_with("odd"):
+					e.stats[str(p.stat)] = 7
+			e.catches = 12
+			e.flags["odd"] = {"gary": true}
+			e.start_day -= 23
+			e.flags["exhibits"] = Cave.EXHIBITS.map(func(x): return x[0])
+			e.flags["notes"] = [0, 1, 2, 3, 4, 5]
+			e.flags["nest"] = e.t - 90000.0
+			e.structures["cave_bridge"] = {"built": e.t}
+			e.structures["moss_bed"] = {"built": e.t}
+			e.flags["cave_short"] = true
+		for room in ["hall", "tide", "glow"]:
+			await _goto(room)
+			w.castaway.position = Cave.at(room, Vector2(0.8, 1.2))
+			await _wait(20)
+			await _shot("%s_%s" % [room, turn])
+			var ms := Time.get_ticks_msec()
+			await _wait(40)
+			print("LOOK %s %s: %.1f ms a frame, %d draw calls" % [room, turn, (Time.get_ticks_msec() - ms) / 40.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+			if turn == "empty":
+				continue
+			for near in {"hall": ["paintings", "shelves", "letters"], "tide": ["pool_a", "nest"], "glow": ["desk", "bath"]}[room]:
+				var at: Vector3 = w.to3(Cave.thing_pos(near), 1.2 if room == "hall" and near != "letters" else 0.5)
+				var off: Vector2 = (Cave.thing_stand(near) - Cave.thing_pos(near)).normalized() * 3.6
+				w.castaway.position = Cave.thing_stand(near) + Vector2(70, 10)
+				_look(at, Vector3(off.x, 0.9, off.y))
+				await _wait(3)
+				await _shot("%s_%s" % [room, near])
+			w.cam_free = false
+	w.cam_free = false
+	e.start_sleep("moss_bed", 5.0)
+	await _wait(25)
+	await _shot("glow_sleep")
+	e.sleep = {}
+	# the panels
+	await _goto("hall")
+	for p in ["_open_paintings", "_open_shelves", "_open_letters"]:
+		game.call(p)
+		await _wait(6)
+		await _shot("panel" + p)
+	game._close_panel()
+	await _goto("")
+	await _settle(23.0)
+	e.tide_off = 745.0 / 2.0 - fmod(e.t / 60.0, 745.0)
+	w.castaway.position = D.CAVE.stand + Vector2(60, 90)
+	w.cam_yaw = 0.7
+	w._cam_foc = Vector3.INF
+	await _wait(25)
+	await _shot("night_mouth")
+	for room in ["hall", "tide"]:
+		await _goto(room)
+		w.castaway.position = Cave.at(room, Vector2(0.8, 1.2))
+		await _wait(20)
+		await _shot("night_" + room)
+
+## Phone size, in Spanish: the panels, the journal and the shut door.
+func _phone() -> void:
+	await _settle(13.0)
+	_to_the_cave()
+	var e = game.engine
+	var Cave = load("res://scripts/games/beached2/beached2_cave_data.gd")
+	e.structures["cave_way"] = {"built": e.t}
+	e.flags["notes"] = [0, 1, 2, 3, 4]
+	e.flags["exhibits"] = Cave.EXHIBITS.slice(0, 9).map(func(x): return x[0])
+	for x in Cave.EXHIBITS.slice(9):
+		e.add(x[0], 1)
+	e.stats["slept"] = 9
+	e.catches = 4
+	e.tide_off = -e.t / 60.0 - 30.0
+	for q in ["C01", "C02", "C03", "C04", "C05"]:
+		e.quests_done.append(q)
+	e.quest = "C06"
+	await _goto("hall")
+	game.world.castaway.position = Cave.door_stand("hall", "tide")
+	await _wait(12)
+	await _shot("ph_goal")
+	game._use_door("tide", Vector2(700, 300))
+	await _wait(6)
+	await _shot("ph_door")
+	game._close_popup()
+	for p in ["_open_paintings", "_open_shelves", "_open_letters", "_open_journal", "_open_craft"]:
+		game.call(p)
+		await _wait(6)
+		await _shot("ph" + p)
+	game._close_panel()
+	game._handle_events([{"type": "tenant", "n": 4}])
+	await _wait(6)
+	await _shot("ph_note")
+
+## The cave in real time: she is put in front of what glows, X is pressed, the clock runs as it does for a player. Measures
+## the real seconds of every step; then she is pushed at the walls of every room from its middle, all round.
+func _live(until: String) -> void:
+	await _settle(14.0)
+	_to_the_cave()
+	var e = game.engine
+	var D = load("res://scripts/games/beached2/beached2_data.gd")
+	var Cave = load("res://scripts/games/beached2/beached2_cave_data.gd")
+	for it in [["cloth_scrap", 1], ["fish_oil", 1], ["plank", 3], ["rope", 6], ["shell", 1], ["driftwood", 1], ["sea_glass", 1], ["stick", 8], ["trunk", 2], ["frond", 10], ["seaweed", 4]]:
+		e.add(it[0], it[1])
+	if until == "":      # the second half: from the Tide Room on, the first half done
+		for q in ["C01", "C02", "C03", "C04", "C05"]:
+			e.quests_done.append(q)
+		e.quest = "C06"
+		e.structures["cave_way"] = {"built": e.t}
+		e.flags["exhibits"] = ["shell", "driftwood", "sea_glass"]
+		e.flags["rooms"] = {"hall": true}
+		await _goto("hall")
+	e.tide_off = -e.t / 60.0 - 30.0      # high tide: the door of the Tide Room is shut when she gets there
+	game.after_change()
+	var from := Time.get_ticks_msec()
+	var last := str(e.quest)
+	var since := from
+	var moves := 0
+	while e.quest != until and Time.get_ticks_msec() - from < 105000 and moves < 60:
+		moves += 1
+		game._goals_at = -1000
+		var goals: Array = game._objective_ids()
+		if goals.is_empty():
+			bad("%s: nothing glows" % e.quest)
+			break
+		var g := str(goals[0])
+		var c = game.world.castaway
+		if g == "craft":
+			var why: String = e.enqueue("craft", game._craft_goal)
+			if why != "":
+				bad("%s: craft %s: %s" % [e.quest, game._craft_goal, why])
+				break
+		else:
+			var id := g.get_slice(":", 1)
+			if g == "cave":
+				c.position = D.CAVE.stand
+			elif g.begins_with("door:"):
+				c.position = Cave.door_stand(e.place, id)
+			elif g.begins_with("thing:"):
+				c.position = Cave.thing_stand(id)
+			elif g == "structure:moss_bed":
+				c.position = D.CAMP.moss_bed.stand
+			var what: Dictionary = {}
+			for it in game.world.interactables():
+				if str(it.id) == g:
+					what = it
+			if what.is_empty():
+				bad("%s: %s cannot be used" % [e.quest, g])
+				break
+			c.face_to(what.probe)
+			await _wait(2)
+			var near: Dictionary = game.nearest_interactable(game.PAD_REACH)
+			if str(near.get("id", "")) != g:
+				bad("%s: X would use %s, not %s" % [e.quest, near.get("id", "nothing"), g])
+				break
+			game._pad_use()
+			await _wait(1)
+			if game._popup:      # a shut door: wait for the tide; the bed: lie down
+				if g == "door:tide":
+					await _shot("live_shut_door")
+					game._wait_for_tide()
+				elif g == "structure:moss_bed":
+					game._close_popup()
+					game._try("sleep", "moss_bed")
+				else:
+					bad("%s: a menu for %s" % [e.quest, g])
+					game._close_popup()
+		await _wait(3)
+		var ms := Time.get_ticks_msec()
+		while (not e.queue.is_empty() or not e.sleep.is_empty() or e.place != game.world.place or game._fade != null) and Time.get_ticks_msec() - ms < 30000:
+			await process_frame
+		if Time.get_ticks_msec() - ms >= 30000:
+			bad("%s: %s took more than 30 s (%s %s)" % [e.quest, g, e.queue, e.sleep])
+			break
+		await _wait(2)
+		if g == "thing:shelves":
+			await _shot("live_shelves")
+			for b in game._panel.find_children("*", "Button", true, false):
+				if b.text.begins_with("Put on"):
+					b.pressed.emit()
+					await _wait(2)
+					break
+		if e.quest != last:
+			print("LOOK live %s: %.1f real seconds" % [last, (Time.get_ticks_msec() - since) / 1000.0])
+			await _shot("live_" + last)
+			last = str(e.quest)
+			since = Time.get_ticks_msec()
+		game._close_panel()
+	if e.quest != until:
+		bad("stopped at " + str(e.quest))
+	if until == "":
+		return
+	# at the walls
+	for room in ["hall", "tide", "glow"]:
+		await _goto(room)
+		var c = game.world.castaway
+		for k in 16:
+			c.position = Cave.at(room, Vector2(0.5, 1.5))
+			var ang := TAU * k / 16.0
+			for act in [["pad_move_left", -cos(ang)], ["pad_move_right", cos(ang)], ["pad_move_up", -sin(ang)], ["pad_move_down", sin(ang)]]:
+				if float(act[1]) > 0.05:
+					Input.action_press(act[0], float(act[1]))
+				else:
+					Input.action_release(act[0])
+			for i in 90:
+				game._pad_process(0.1)
+				if not Cave.walkable(c.position) or Cave.room_of(c.position) != room:
+					bad("%s: she walked through the wall at %s" % [room, c.position - Cave.ROOMS[room].c])
+					break
+		for act in ["pad_move_left", "pad_move_right", "pad_move_up", "pad_move_down"]:
+			Input.action_release(act)
+		print("LOOK walls of %s tried" % room)
 
 # ---------------------------------------------------------------- the animals
 

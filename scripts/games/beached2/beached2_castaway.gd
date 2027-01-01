@@ -119,7 +119,7 @@ const POSE_ANIM := {"idle": "Idle_Loop", "walk": "Walk_Loop", "run": "Jog_Fwd_Lo
 # const JOB_ANIM := {"gather": "PickUp_Table", "haul": "Push_Loop", "shake": "Push_Loop", "shore": "PickUp_Table",
 # owner 2026-12-16: "open the crate - shes pushing", "on the cloth" too, "shaking a palm... This is when she could
 # push!": the crate is opened (lid), other salvage picked up, palms pushed; the opening's look-around spots
-const JOB_ANIM := {"gather": "PickUp_Table", "haul": "PickUp_Table", "open_crate": "Open_Box", "shake": "Push_Loop",
+const JOB_ANIM := {"cave_look": "Look_Out", "cave_reach": "Kneel_Work", "cave_read": "Interact", "cave_bath": "Kneel_Work", "gather": "PickUp_Table", "haul": "PickUp_Table", "open_crate": "Open_Box", "shake": "Push_Loop",
 	"look": "Look_Out", "dismantle": "PickUp_Table", "shore": "PickUp_Table",
 	"seawater": "PickUp_Table", "empty_trap": "PickUp_Table", "plant": "Farm_PlantSeed", "harvest": "Farm_Harvest",
 	"spear": "Sword_Attack", "inspect": "Idle_Torch_Loop", "tally": "Interact", "fish": "@fish",
@@ -560,7 +560,7 @@ func _process(dt: float) -> void:
 			arrived.emit()
 		else:
 			# round the palms, trees and rocks in the way (owner 2026-12-15: "i can walk right thru it")
-			position = Solids.push_out(position + Solids.steer(position, target) * step)
+			position = Solids.push_out(position + Solids.steer(position, world.via(position, target)) * step)
 			var left := position.distance_to(target)
 			if left < _stuck_d - 4.0:
 				_stuck_d = left
@@ -634,6 +634,9 @@ func _place() -> void:
 		_want_yaw = 0.0 if _mix else PI / 2.0      # the blonde's sleeping clip lies sideways to the others' (she hung across it)
 	elif cp == "sleep" and world.on_frond_bed():      # on top of the fronds, along them (she lay inside the bed until 2026-12-30)
 		at.y += 0.10
+		_want_yaw = 0.0 if _mix else PI / 2.0
+	elif cp == "sleep" and world.on_moss_bed():
+		at.y += 0.34
 		_want_yaw = 0.0 if _mix else PI / 2.0
 	elif _swimming():
 		# out in the water (owner 2026-12-15: "make sure she can get in the water and swim/float a little"):

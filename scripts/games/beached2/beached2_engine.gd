@@ -16,6 +16,7 @@ const Astro = preload("res://scripts/games/beached2/beached2_sky.gd")
 const Quests = preload("res://scripts/games/beached2/beached2_quests.gd")
 const Projects = preload("res://scripts/games/beached2/beached2_projects.gd")
 const Pastimes = preload("res://scripts/games/beached2/beached2_pastimes.gd")
+const Cave = preload("res://scripts/games/beached2/beached2_cave_data.gd")
 
 const SAVE_VERSION := 1
 const STEP := 600.0  # simulation step, seconds
@@ -61,6 +62,7 @@ var pinned := ""             # wishlist: the pinned project id
 var stats := {}              # counters the side quests watch (beached2_quests.gd)
 var side_done: Array = []    # finished side quest ids
 var _was_low := false
+var place := ""              # where she is: "" the island, or a room of the cave (beached2_cave_data.gd ROOMS)
 var tallies: Array = []      # local day indexes scratched on the stump
 var weather := "clear"
 var weather_auto := false    # true = the controller drives `weather` (the game sets it); the debug panel can force one
@@ -103,6 +105,7 @@ func reset(now: float, tz_seconds: int = 0, hemi: String = "south", seed_value: 
 	naps = {"day": -1, "n": 0}
 	buffs = {}
 	flags = {}
+	place = ""
 	quest = "T01"
 	tut = -1
 	quests_done = []
@@ -774,6 +777,7 @@ func advance(to: float, online: bool = true) -> void:
 			elif sleep.kind == "collapse" and bars.energy >= D.COLLAPSE_WAKE_ENERGY:
 				wake()
 		_daily()
+		_tide_tick()
 		if online:
 			_check_collapse()
 	_start_next()
@@ -1387,6 +1391,8 @@ func bed_available(bed: String) -> bool:
 			return true
 		"tent_mattress":
 			return structures.has("tent") and structures.has("frond_bed")
+		"moss_bed":      # in the Glow Room: reached through the gap in the Hall, whatever the tide does
+			return structures.has("moss_bed") and bool(flags.get("cave_short", false))
 		_:
 			return structures.has(bed)
 
@@ -1400,6 +1406,8 @@ func best_bed() -> String:
 
 ## Energy per hour on `bed` right now (balance.json sleep_restore_per_h x sleep_modifiers).
 func sleep_rate(bed: String, at: float = -1.0) -> float:
+	if bed == "moss_bed":      # no sun, no rain, no wind in there
+		return Cave.MOSS_RATE
 	var bal := D.balance()
 	var rate := float(bal.get("sleep_restore_per_h", {}).get(bed, 6))
 	if bed == "treehouse":
@@ -1422,6 +1430,8 @@ func sleep_rate(bed: String, at: float = -1.0) -> float:
 func sleep_hours_for(bed: String) -> float:
 	if tut >= 0 and D.OPENING_SLEEP_H.has(bed):      # the opening's sleeps have set lengths (owner 2026-12-16)
 		return float(D.OPENING_SLEEP_H[bed])
+	if bed == "moss_bed" and quest == "C12":
+		return Cave.MOSS_SLEEP_H
 	var h := hour()
 	if h >= sunset_h() - 1.0 or h < sunrise_h():
 		return (next_hour(sunrise_h() + 0.5) - t) / 3600.0
@@ -1429,7 +1439,11 @@ func sleep_hours_for(bed: String) -> float:
 	return clampf((100.0 - bars.energy) / rate, 0.5, D.DAY_NAP_MAX_H)
 
 func start_sleep(bed: String, hours: float) -> void:
-	sleep = {"kind": "sleep", "bed": bed, "start": t, "until": t + hours * 3600.0, "story": tut >= 0 and D.OPENING_SLEEP_H.has(bed)}
+	sleep = {"kind": "sleep", "bed": bed, "start": t, "until": t + hours * 3600.0, "story": (tut >= 0 and D.OPENING_SLEEP_H.has(bed)) or (bed == "moss_bed" and quest == "C12")}
+	if bed == "moss_bed":
+		cave_go("glow")
+	elif structures.has(bed) or bed == "tent_mattress":
+		cave_go("")
 	stats["slept:" + bed] = 1
 	stats["slept"] = int(stats.get("slept", 0)) + 1
 	var kinds := 0
@@ -1481,8 +1495,10 @@ func wake() -> void:
 			if hrs >= float(pn.get("minutes", 30)) / 60.0 - 0.01:
 				var gain := float(pn.get("energy", 15)) if int(naps.n) == 1 else float(pn.get("second_nap_energy", 8))
 				bars.energy = clampf(bars.energy + gain, 0.0, 100.0)
-			log_entry("Took a power nap in the shade.")
+			log_entry("Took a power nap in the shade." if place == "" else "Took a power nap in the cave.")
 			_emit("nap_taken", {})
+		"tide":
+			log_entry("Dozed until the sea went out.")
 		"faint":
 			bars.hp = maxf(bars.hp, D.FAINT_WAKE_HP)
 			log_entry("Woke up. Still alive. Still here.")
@@ -1543,6 +1559,8 @@ func recipe_unlocked(r: Dictionary) -> bool:
 	if int(r.get("tier", 9)) > D.MAX_TIER:
 		return false
 	if r.id in D.reward_recipes() and not r.id in unlocked:
+		return false
+	if r.has("quest") and quest != str(r.quest) and not str(r.quest) in quests_done:      # the cave's own: not before its quest
 		return false
 	return true
 
@@ -1720,6 +1738,10 @@ func craft_block(rid: String, self_q = null) -> String:
 		if tool != "" and count(tool) <= 0:
 			return "Needs a %s." % D.item_name(tool)
 	var st: String = str(r.get("station", "hands"))
+	if r.out == "cave_bridge" and place != "tide":
+		return "That goes in the Tide Room."
+	if r.out == "moss_bed" and place != "glow":
+		return "That goes in the Glow Room."
 	if D.STATION_STRUCTURE.has(st) and not structures.has(D.STATION_STRUCTURE[st]):
 		return "Needs a %s." % D.item_name(D.STATION_STRUCTURE[st])
 	if st == "campfire" and not fire_lit():
@@ -1782,6 +1804,10 @@ func action_block(kind: String, target: String, extra: Dictionary = {}, self_q =
 		"look":
 			if not D.LOOKS.has(target):
 				return "Nothing there."
+		"enter":
+			return enter_block(target)
+		"cave":
+			return cave_block(target, self_q)
 		"dismantle":
 			if not structures.has(target) or dismantle_recipe(target).is_empty():
 				return "Nothing to take apart."
@@ -1882,6 +1908,8 @@ func _cost(kind: String, target: String) -> float:
 func _minutes(kind: String, target: String) -> float:
 	if kind == "pastime":
 		return float(Pastimes.get_pastime(target).get("min", 10.0))
+	if kind == "cave" and target in ["paintings", "shelves", "letters", "desk"]:      # a glance: what there is to read opens at once
+		return 0.02
 	if kind == "craft":
 		var r := D.recipe(target)
 		var m := float(r.get("min", 5))
@@ -1927,6 +1955,9 @@ func _start_next() -> void:
 			queue.pop_front()
 			start_sleep(q.target, float(q.extra.get("hours", sleep_hours_for(q.target))))
 			return
+		var where := action_place(q)
+		if where != place:      # the work is on the other side of the rock: she goes there
+			cave_go(where)
 		if q.kind == "nap":
 			queue.pop_front()
 			start_nap()
@@ -2130,6 +2161,11 @@ func _finish(q: Dictionary) -> void:
 			# say("cave")      # the rock answers a little more each time now (beached2_eggs.gd "knock")
 			events.append({"type": "cave_listen"})
 			log_entry("Listened at the big rock. It sounds hollow.")
+			_emit("cave_listened", {})
+		"enter":
+			cave_go("" if tgt == "out" else tgt)
+		"cave":
+			_finish_cave(tgt)
 		"look":
 			stats["looked:" + tgt] = 1
 			events.append({"type": "say", "text": str(D.LOOKS[tgt].line)})
@@ -2543,6 +2579,12 @@ func _complete(q: Dictionary, ev: String, data: Dictionary) -> void:
 	var dec: String = str(rw.get("decor", ""))
 	if dec != "" and not dec in decor:
 		decor.append(dec)
+	if rw.has("note"):      # the Tenant wrote again
+		var notes: Array = flags.get("notes", [])
+		if not int(rw.note) in notes:
+			notes.append(int(rw.note))
+		flags["notes"] = notes
+		events.append({"type": "tenant", "n": int(rw.note)})
 	if q.has("journal_en"):
 		log_entry(str(q.journal_en))
 	# var nxt: Array = q.get("next", [])
@@ -2557,27 +2599,54 @@ func _complete(q: Dictionary, ev: String, data: Dictionary) -> void:
 ## the wreck's went into something else, seeds for an empty garden plot.
 func _quest_supply() -> void:
 	var want := ""
+	var n := 1
 	match quest:
 		"T10":
 			want = "bottle_note"
 		"T14":
 			want = "barrel" if not structures.has("rain_catcher") and not debris.get("barrel", false) else ""
+		"C02":      # a torch wants a rag and a little oil, and only luck brings those
+			if count("torch") <= 0:
+				for need in ["cloth_scrap", "fish_oil"]:
+					if want == "" and count(need) <= 0 and int(shore.pile.get(need, 0)) <= 0:
+						want = need
+		"C03":
+			if not structures.has("cave_way"):
+				if count("torch") <= 0:
+					want = "torch"
+				elif count("plank") < 3:
+					want = "plank"
+					n = 3
+				elif count("rope") < 1:
+					want = "rope"
+		"C05":      # two finds that only the sea brings, for the shelves
+			if exhibits().size() < Cave.QUEST_EXHIBITS:
+				for find in ["driftwood", "sea_glass"]:
+					if want == "" and not find in exhibits() and count(find) <= 0 and int(shore.pile.get(find, 0)) <= 0:
+						want = find
+		"C09":
+			if not structures.has("cave_bridge") and count("rope") < 2:
+				want = "rope"
+				n = 2
 		"T18", "T19":
 			want = "seeds" if structures.has("garden_plot") and garden_state() == "empty" else ""
-	if want == "" or count(want) > 0 or int(shore.pile.get(want, 0)) > 0:
+	# if want == "" or count(want) > 0 or int(shore.pile.get(want, 0)) > 0:
+	if want == "" or count(want) >= n or int(shore.pile.get(want, 0)) >= n:
 		return
 	for a in queue:
 		if a.kind == "plant":
 			return      # the seeds are in her hand
-	shore.pile[want] = 1
+	# shore.pile[want] = 1
+	shore.pile[want] = n
 	log_entry("Something washed ashore.")
 	events.append({"type": "shore"})
+	_quest_supply()      # a quest may want two things at once
 
 ## The story wait the clock may race through now: {"start", "end"} ({} = none). The opening's sleeps and its shelter,
 ## and the nap of quest T11; a sleep of the player's own never (the days count for real).
 func story_wait() -> Dictionary:
 	if not sleep.is_empty():
-		if bool(sleep.get("story", false)) or (str(sleep.kind) == "nap" and quest == "T11"):
+		if bool(sleep.get("story", false)) or (str(sleep.kind) == "nap" and quest == "T11") or (str(sleep.kind) == "tide" and quest in Cave.TIDE_QUESTS):
 			return {"start": float(sleep.start), "end": float(sleep.until)}
 		return {}
 	var a := active()
@@ -2633,6 +2702,196 @@ func pop_events() -> Array:
 	events = []
 	return e
 
+# ================================================================ the cave (beached2_cave_data.gd)
+
+func cave_open() -> bool:
+	return structures.has("cave_way")
+
+func tide_open(at: float = -1.0) -> bool:
+	return tide_level(at) < Cave.TIDE_OPEN
+
+## Unix time the Tide Room opens next (now, when it is open).
+func tide_opens_at() -> float:
+	var x := t
+	for i in 13 * 30:
+		if tide_open(x):
+			return x
+		x += 120.0
+	return x
+
+## Which low tide this is: the pools fill once in each.
+func tide_turn(at: float = -1.0) -> int:
+	return int(floor(((t if at < 0.0 else at) / 60.0 + tide_off) / D.TIDE_MIN))
+
+## "" when she can go through the door to `to` from where she is now.
+func enter_block(to: String) -> String:
+	if to == "out":
+		return ""
+	if not Cave.ROOMS.has(to):
+		return "Nothing there."
+	if place == "" and not cave_open():
+		return "The way in is still shut."
+	if to == "tide" and not tide_open():
+		return "The sea is in there. It did not knock either."
+	if to == "glow" and place == "tide" and not structures.has("cave_bridge"):
+		return "Too deep and too wide. This wants a bridge."
+	if to == "glow" and place == "hall" and not bool(flags.get("cave_short", false)):
+		return "Just a wall. With a draught. Suspicious."
+	return ""
+
+func cave_go(to: String) -> void:
+	if to == place:
+		return
+	var was := place
+	place = to
+	events.append({"type": "place", "from": was, "to": to})
+	if to == "":
+		return
+	if to == "glow" and not bool(flags.get("cave_short", false)):
+		flags["cave_short"] = true
+		log_entry("The Glow Room has a second way out: a gap behind the moss, straight to the Hall.")
+	var rooms: Dictionary = flags.get("rooms", {})
+	if not rooms.has(to):
+		rooms[to] = true
+		flags["rooms"] = rooms
+		events.append({"type": "cave_line", "line": to})
+	_emit("entered", {"id": to})
+
+## Where the action happens: "" the island, a room, or where she stands for work that needs only her hands.
+func action_place(q: Dictionary) -> String:
+	match str(q.kind):
+		"enter", "nap":
+			return place
+		"cave":
+			return str(Cave.THINGS[q.target].room) if Cave.THINGS.has(q.target) else place
+		"craft":
+			var r := D.recipe(str(q.target))
+			if r.get("out_type", "") == "structure":
+				return {"cave_bridge": "tide", "moss_bed": "glow"}.get(str(r.out), "")
+			return place if str(r.get("station", "hands")) == "hands" else ""
+	return ""
+
+## The sea comes back into the Tide Room: she is carried out to the Hall, unless she is busy (then it waits for her).
+func _tide_tick() -> void:
+	if place == "tide" and queue.is_empty() and not tide_open():
+		cave_go("hall")
+		log_entry("The sea came back into the Tide Room. I left. Quickly.")
+		events.append({"type": "cave_line", "line": "flood"})
+
+## Lie down until the tide lets her in. In the story the clock races through it (story_wait).
+func wait_for_tide() -> void:
+	if tide_open() or not sleep.is_empty() or not queue.is_empty():
+		return
+	sleep = {"kind": "tide", "bed": "shade", "start": t, "until": tide_opens_at() + 60.0}
+	events.append({"type": "sleep"})
+	events.append({"type": "cave_line", "line": "wait"})
+
+func pool_full(id: String) -> bool:
+	return int(flags.get("pools", {}).get(id, -1)) != tide_turn()
+
+## The turtles' nest: "" not fenced yet, "waiting", "hatched" (go and look), "gone".
+func nest_state() -> String:
+	if bool(flags.get("nest_gone", false)):
+		return "gone"
+	if not flags.has("nest"):
+		return ""
+	return "hatched" if t >= float(flags.nest) + Cave.HATCH_H * 3600.0 else "waiting"
+
+func cave_block(id: String, self_q = null) -> String:
+	if not Cave.THINGS.has(id):
+		return "Nothing there."
+	if place != str(Cave.THINGS[id].room):
+		return "That is in the cave."
+	for q in queue:
+		if q.kind == "cave" and q.target == id and not is_same(q, self_q):
+			return "Already queued."
+	if id in Cave.POOLS and not pool_full(id):
+		return "I've had everything out of this one. The next tide brings more."
+	if id == "nest" and nest_state() == "" and count("stick") < Cave.NEST_STICKS:
+		return "A fence takes 4 sticks."
+	return ""
+
+func _finish_cave(id: String) -> void:
+	match id:
+		"pool_a", "pool_b", "pool_c":
+			var pools: Dictionary = flags.get("pools", {})
+			pools[id] = tide_turn()
+			flags["pools"] = pools
+			var seen: Dictionary = flags.get("pools_seen", {})
+			seen[id] = true
+			flags["pools_seen"] = seen
+			for i in 2:
+				add(_roll(Cave.POOL_TABLE), 1)
+			_xp("foraging", 1)
+			log_entry("Went through a tide pool. Politely.")
+			if seen.size() == Cave.POOLS.size():
+				_emit("pools_ready", {})
+		"nest":
+			match nest_state():
+				"":
+					if not remove("stick", Cave.NEST_STICKS):
+						return
+					flags["nest"] = t
+					log_entry("Put a fence round a turtle's nest.")
+				"hatched":
+					flags["nest_gone"] = true
+					mood = clampf(mood + 10.0, 0.0, 100.0)
+					_xp("foraging", 10)
+					log_entry("The turtles hatched. Six of them. All of them left without saying goodbye.")
+					events.append({"type": "cave_line", "line": "hatched"})
+		"bath":
+			buffs.erase("sandy")
+			_fun_lift("bath")
+			log_entry("Took a bath in the glowing pool.")
+	events.append({"type": "cave", "id": id})
+	_emit("cave_seen", {"id": id})
+
+func exhibits() -> Array:
+	return flags.get("exhibits", [])
+
+## What is in the bag and not on the shelves yet.
+func exhibits_to_put() -> Array:
+	var out := []
+	for e in Cave.EXHIBITS:
+		if not e[0] in exhibits() and count(str(e[0])) > 0:
+			out.append(str(e[0]))
+	return out
+
+func put_exhibit(id: String) -> bool:
+	if id in exhibits() or Cave.label(id) == "" or not remove(id, 1):
+		return false
+	var ex: Array = exhibits()
+	ex.append(id)
+	flags["exhibits"] = ex
+	stats["exhibits"] = ex.size()
+	log_entry("Put a %s on the shelf.", ["@" + id])
+	match ex.size():
+		5:
+			_xp("foraging", 10)
+		10:
+			give_list([["golden_coconut", 1]])
+		_:
+			if ex.size() == Cave.EXHIBITS.size():
+				mood = 100.0
+				_xp("foraging", 30)
+	_emit("exhibit", {"id": id})
+	if ex.size() >= Cave.QUEST_EXHIBITS:
+		_emit("exhibits_ready", {})
+	return true
+
+## How far a painting's deed has come (0 = not painted yet).
+func deed(p: Dictionary) -> int:
+	match str(p.stat):
+		"":
+			return 1
+		"#catches":
+			return catches
+		"#days":
+			return day_number()
+	if str(p.stat).begins_with("odd:"):
+		return 1 if flags.get("odd", {}).has(str(p.stat).substr(4)) else 0
+	return int(stats.get(str(p.stat), 0))
+
 # ================================================================ debug (dev panel)
 
 func debug_set_bar(k: String, v: float) -> void:
@@ -2649,7 +2908,7 @@ func to_dict() -> Dictionary:
 		"v": SAVE_VERSION, "t": t, "tz": tz, "hemisphere": hemisphere, "look": look, "cname": cname, "start_day": start_day,
 		"bars": bars, "mood": mood, "slots": slots, "slot_count": slot_count, "stash": stash, "ground": ground,
 		"structures": structures, "debris": debris, "palms": palms, "spots": spots, "queue": queue,
-		"sleep": sleep, "naps": naps, "buffs": buffs, "flags": flags, "quest": quest, "tut": tut,
+		"sleep": sleep, "naps": naps, "buffs": buffs, "flags": flags, "place": place, "quest": quest, "tut": tut,
 		"quests_done": quests_done, "xp": xp, "gags": gags, "decor": decor, "unlocked": unlocked, "discovered": discovered,
 		"fire_fails": fire_fails, "catches": catches, "raw_eaten": raw_eaten, "tallies": tallies,
 		"projects": projects, "pinned": pinned, "streak": streak, "dstats": dstats, "dq": dq, "dq_done": dq_done, "weather": weather, "weather_auto": weather_auto, "stats": stats, "side_done": side_done, "wseed": wseed, "tide_off": tide_off, "shore": shore, "journal": journal, "rng_seed": str(rng.seed),
@@ -2690,6 +2949,11 @@ func from_dict(d: Dictionary) -> bool:
 	naps = d.get("naps", {"day": -1, "n": 0})
 	buffs = d.get("buffs", {})
 	flags = d.get("flags", {})
+	if flags.has("notes"):
+		flags["notes"] = flags.notes.map(func(x): return int(x))
+	place = str(d.get("place", ""))
+	if place != "" and not Cave.ROOMS.has(place):
+		place = ""
 	quest = str(d.get("quest", ""))
 	tut = int(d.get("tut", -1))
 	quests_done = d.get("quests_done", [])

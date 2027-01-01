@@ -1,4 +1,6 @@
-# The cave: what to do with it (proposal, 2027-01-01; nothing here is built)
+# The cave: what to do with it (proposal, 2027-01-01)
+
+**Built: B, with D as its first room and the notes of A, all three rooms in one go (owner, 2027-01-01: "Build Three Rooms"; pack v21, docs/claude/beached2.md "Three Rooms"). C and E are still ideas.**
 
 Today: a dark mouth in the big rock on the west side. She can only listen at it. Since pack v21 something knocks back.
 Fixed points: no escape from the island, ever. Only the blonde. No horror, no alcohol. Funny, a little cynical, and logical.

@@ -18,6 +18,8 @@ const Nature = preload("res://scripts/games/beached2/beached2_nature.gd")
 const Land = preload("res://scripts/games/beached2/beached2_land.gd")
 const Flora = preload("res://scripts/games/beached2/beached2_flora.gd")
 const Shade = preload("res://scripts/games/beached2/beached2_shade.gd")
+const Cave = preload("res://scripts/games/beached2/beached2_cave_data.gd")
+const CaveView = preload("res://scripts/games/beached2/beached2_cave.gd")
 
 const U := 60.0              # island units per metre
 # the island outline: a rounded box (|x/RX|^3 + |(z-CZ)/RZ|^3 = 1), metres
@@ -212,6 +214,7 @@ var _dolphin: Node3D
 var flora                    # beached2_flora.gd: palms, undergrowth, bamboo, driftwood, barrels (2026-12-30)
 var shade                    # beached2_shade.gd: the painted shade on the sand (2026-12-30)
 var _cave_mat: ShaderMaterial
+var _mouth: MeshInstance3D   # the dark way into the rock: it glows when the rock is the goal
 var _standing: Array = []    # scenery that never moves, for the shade: {"p", "r", "h", ...}
 var _shade_dirty := true
 var _shade_wait := 0.0
@@ -223,6 +226,9 @@ var _foot := {}              # node -> [radius, height] for the shade
 var land                     # beached2_land.gd: sand, sea and rock materials, boulders, bamboo (2026-12-22)
 var _sand_mat: ShaderMaterial
 var nature                   # beached2_nature.gd: weather you see and hear, the island's animals (2026-12-16)
+var cave                     # beached2_cave.gd: the three rooms in the rock (2027-01-01)
+var place := ""              # the room on screen ("" = the island); the game moves it after engine.place, behind a fade
+var _cam_out := [0.0, 0.343, 8.92]      # how the player had the camera outside
 var cam_free := false        # tools: the camera stays where the tool put it
 ## The player turns the camera round the castaway (owner, 2026-12-14): `cam_yaw` 0 = from the sea looking
 ## inland, `cam_pitch` = how high it looks down from, `cam_dist` = how far back (metres).
@@ -281,6 +287,8 @@ static func n_of(p: Vector2) -> float:
 	# var x := absf(p.x / U / RX)
 	# var z := absf((p.y / U - CZ) / RZ)
 	# return pow(x * x * x + z * z * z, 1.0 / 3.0)
+	if p.x < -9000.0:      # in the cave: no sea there
+		return 0.0
 	var xx := p.x / U / RX
 	var zz := (p.y / U - CZ) / RZ
 	var x := absf(xx)
@@ -289,6 +297,8 @@ static func n_of(p: Vector2) -> float:
 
 ## Ground height in metres at an island-unit spot (the sea is at 0, plus the tide).
 static func ground_h(p: Vector2) -> float:
+	if p.x < -9000.0:
+		return Cave.floor_h(p)
 	var n := n_of(p)
 	if n >= 1.0:
 		# return maxf(-(n - 1.0) * 4.0, -3.0)
@@ -306,6 +316,8 @@ static func ground_h(p: Vector2) -> float:
 	return h
 
 static func walkable(p: Vector2) -> bool:
+	if p.x < -9000.0:
+		return Cave.walkable(p) and not Solids.blocked(p)
 	if n_of(p) > WADE:      # the whole island, jungle and ridge included (owner, 2026-12-14); NORTH_LIMIT is retired
 		return false
 	return Vector2(p.x / U - ROCK.x, p.y / U - ROCK.z).length() > ROCK_R and not Solids.blocked(p)
@@ -315,6 +327,8 @@ static func walk_point(p: Vector2) -> Vector2:
 	if walkable(p):
 		return p
 	var a := Vector2(0, -60)
+	if p.x < -9000.0:
+		a = Cave.ROOMS[Cave.room_of(p)].c
 	var lo := 0.0
 	var hi := 1.0
 	for i in 18:
@@ -324,6 +338,10 @@ static func walk_point(p: Vector2) -> Vector2:
 		else:
 			hi = mid
 	return a.lerp(p, lo)
+
+## Where to head for on the way from `a` to `b` (the cave's bridge).
+func via(a: Vector2, b: Vector2) -> Vector2:
+	return Cave.via(a, b) if a.x < -9000.0 else b
 
 ## Standing by the water (close enough to fish from here).
 static func near_water(p: Vector2) -> bool:
@@ -397,6 +415,8 @@ func setup(e) -> void:
 	for id in D.LOOKS:
 		_looks[id] = _look_ring(D.LOOKS[id].pos)
 	_shore = _group(M.SHORE, D.SHORE.pos)
+	for id in Cave.SOLID:
+		Solids.add(Cave.thing_pos(id), float(Cave.SOLID[id]) * U)
 	castaway = Castaway.new()
 	castaway.world = self
 	castaway.look = engine.look
@@ -427,6 +447,9 @@ func setup(e) -> void:
 		a.visible = false
 		root.add_child(a)
 		_arrows.append(a)
+	cave = CaveView.new()
+	cave.world = self
+	root.add_child(cave)
 	nature = Nature.new()
 	add_child(nature)
 	nature.setup(self)
@@ -730,6 +753,7 @@ func _build_scenery() -> void:
 	mouth.mesh = sm
 	_cave_mat = land.cave_material()
 	mouth.material_override = _cave_mat
+	_mouth = mouth
 	mouth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mouth.position = to3(D.CAVE.pos, 0.9) + Vector3(-0.9, 0, -0.5)
 	mouth.scale = Vector3(1.0, 1.0, 0.7)
@@ -1364,7 +1388,11 @@ func sync() -> void:
 		var felled: bool = float(engine.palms[id].felled) > 0.0
 		_palms[id].visible = not felled
 		_stumps[id].visible = felled
+	if cave:
+		cave.sync()
 	for id in D.CAMP:
+		if id in Cave.BUILT:      # the cave draws its own
+			continue
 		var built: bool = engine.structures.has(id)
 		if built and not _props.has(id):
 			if id == "campfire":
@@ -1414,12 +1442,15 @@ func sync() -> void:
 
 ## Sleeping or napping in the hammock right now.
 func in_hammock() -> bool:
-	if engine.sleep.is_empty():
+	if engine.sleep.is_empty() or place != "":
 		return false
 	var bed := str(engine.sleep.get("bed", ""))
 	return bed == "hammock" or (bed == "shade" and engine.structures.has("hammock"))
 
 ## Asleep on the frond bed right now.
+func on_moss_bed() -> bool:
+	return not engine.sleep.is_empty() and str(engine.sleep.get("bed", "")) == "moss_bed"
+
 func on_frond_bed() -> bool:
 	return not engine.sleep.is_empty() and str(engine.sleep.get("bed", "")) == "frond_bed"
 
@@ -1518,6 +1549,41 @@ func set_sky(sky: Dictionary, sun_arc: Vector2, moon_arc: Vector2, moon_phase: f
 	for l in _lamps:
 		if is_instance_valid(l):
 			l.light_energy = 2.5 * (1.0 - day)
+	cave.day = day * (1.0 - eclipse) * (0.6 if wet else 1.0)
+	if place != "":      # in the rock there is no sun, no rain and no sky
+		sun.visible = false
+		moon.visible = false
+		_rain.emitting = false
+		cave.apply_air(env)
+
+## Shows a room of the cave ("" = the island again) and puts her at `at`. The game calls it behind its fade.
+func go(to: String, at: Vector2) -> void:
+	if place == "" and to != "":
+		_cam_out = [cam_yaw, cam_pitch, cam_dist]
+	elif place != "" and to == "":
+		cam_yaw = _cam_out[0]
+		cam_pitch = _cam_out[1]
+		cam_dist = _cam_out[2]
+	if to != "" and to != place:
+		cam_yaw = 0.0
+		cam_pitch = 0.34
+		cam_dist = 7.6
+	place = to
+	var out := to == ""
+	cam.far = 500.0 if out else 60.0      # the rooms stand 300 m from the island: nothing of it gets drawn
+	_dome.visible = out
+	water.visible = out
+	_rain.visible = out
+	env.fog_enabled = out
+	if nature:
+		nature.rest(not out)
+	cave.show_room(to)
+	castaway.walking = false
+	castaway.position = at
+	castaway.face_to(at + Vector2(0, 60) if out else Cave.ROOMS[to].c)
+	castaway._place()      # the body goes at once: the camera set off from where it stood (300 m away) and showed nothing for a second
+	_cam_foc = Vector3.INF
+	sync()
 
 ## A sky arc (x 0..1 from rise to set, y = height) as a direction in the sky the camera sees (over the far
 ## sea): up on the right, over the top, down on the left, so sunrise and sunset are on screen.
@@ -1558,7 +1624,9 @@ func tick(night: float, sea_amp: float, wind: float) -> void:
 		_sand_mat.set_shader_parameter("level", tide)
 	land.rock_material().set_shader_parameter("level", tide)
 	flora.set_wind(wind)
-	_shade_tick(dt)
+	if place == "":
+		_shade_tick(dt)
+	cave.tick(dt)
 	var k := 0
 	for id in _palms:
 		k += 1
@@ -1574,7 +1642,7 @@ func tick(night: float, sea_amp: float, wind: float) -> void:
 		fire.wind = wind
 	_follow(dt)
 	_update_glows()
-	if nature:
+	if nature and place == "":
 		nature.tick(dt)
 		var fl: float = nature.flash()
 		if fl > 0.0:      # lightning lights the whole island for a moment
@@ -1645,7 +1713,7 @@ func _follow(dt: float) -> void:
 	foc.y = maxf(foc.y, 0.0)
 	_cam_foc = foc if _cam_foc == Vector3.INF else _cam_foc.lerp(foc, clampf(dt * 4.0, 0.0, 1.0))
 	var at := _cam_foc + cam_offset()
-	at.y = maxf(at.y, maxf(ground_h(Vector2(at.x, at.z) * U), 0.0) + 0.6)      # never under the sand or the sea
+	at.y = maxf(at.y, maxf(ground_h(Vector2(at.x, at.z) * U) if place == "" else 0.0, 0.0) + 0.6)      # never under the sand or the sea
 	cam.position = at
 	cam.look_at(_cam_foc + Vector3(0, 1.3, 0))
 	var fwd := -cam.global_transform.basis.z
@@ -1659,7 +1727,7 @@ func cam_offset() -> Vector3:
 func turn_camera(d_yaw: float, d_pitch: float, d_dist := 0.0) -> void:
 	cam_yaw = wrapf(cam_yaw + d_yaw, -PI, PI)
 	cam_pitch = clampf(cam_pitch + d_pitch, CAM_PITCH_MIN, CAM_PITCH_MAX)
-	cam_dist = clampf(cam_dist + d_dist, CAM_DIST_MIN, CAM_DIST_MAX)
+	cam_dist = clampf(cam_dist + d_dist, CAM_DIST_MIN, CAM_DIST_MAX if place == "" else 10.0)
 
 ## A stick direction (x right, y down on the screen) as an island direction, for the way the camera faces.
 func stick_to_island(v: Vector2) -> Vector2:
@@ -1671,6 +1739,8 @@ func set_wave_color(_c: Color) -> void:
 # ================================================================ tapping
 
 func _targets() -> Array:
+	if place != "":
+		return cave.targets()
 	var out: Array = []
 	for id in _debris:
 		if _debris[id].visible:
@@ -1694,6 +1764,8 @@ func interactables() -> Array:
 	for t in _targets():
 		var p: Vector2 = t.pos
 		out.append({"probe": p, "id": t.id, "rect": Rect2(p - Vector2(40, 40), Vector2(80, 80))})
+	if place != "":
+		return out
 	out.append({"probe": D.SHALLOWS.pos, "id": "shallows", "rect": Rect2(D.SHALLOWS.pos - Vector2(120, 40), Vector2(240, 80))})
 	out.append({"probe": D.CAVE.pos, "id": "cave", "rect": Rect2(D.CAVE.pos - Vector2(80, 80), Vector2(160, 160))})
 	return out
@@ -1705,7 +1777,8 @@ static func _hit_of(id: String) -> Dictionary:
 
 func _box(n: Node3D) -> AABB:
 	var acc := [null]
-	_aabb_of(n, Transform3D.IDENTITY, acc)      # includes n's own transform (its parent is `root` at the origin)
+	# _aabb_of(n, Transform3D.IDENTITY, acc)
+	_aabb_of(n, n.get_parent_node_3d().global_transform if n.get_parent_node_3d() else Transform3D.IDENTITY, acc)      # includes n's own transform (its parent is `root` at the origin)
 	return acc[0] if acc[0] != null else AABB(n.position - Vector3(0.4, 0, 0.4), Vector3(0.8, 0.8, 0.8))
 
 ## What is under a screen point: {"type": ..., "id": ...}; type "" = open ground.
@@ -1732,6 +1805,8 @@ func hit_screen(sp: Vector2) -> Dictionary:
 			best = _hit_of(str(t.id))
 	if str(best.type) != "":
 		return best
+	if place != "":
+		return hit(from_screen(sp))
 	var cave = AABB(ROCK + Vector3(-ROCK_R, 0, -ROCK_R), Vector3(ROCK_R * 2.0, 6.0, ROCK_R * 2.0)).intersects_ray(o, dir)
 	if cave != null:
 		return {"type": "cave"}
@@ -1744,6 +1819,8 @@ func hit(p: Vector2) -> Dictionary:
 	for t in _targets():
 		if p.distance_to(t.pos) < (70.0 if str(t.id).begins_with("structure") else 55.0):
 			return _hit_of(str(t.id))
+	if place != "":
+		return {"type": ""}
 	if p.distance_to(D.CAVE.pos) < 140.0:
 		return {"type": "cave"}
 	var n := n_of(p)
@@ -1774,6 +1851,8 @@ func set_focus(_r: Rect2, id: String = "") -> void:
 func _node_of(id: String) -> Node3D:
 	if id == "johnny":
 		return castaway
+	if id == "cave":
+		return _mouth if place == "" else null
 	for t in _targets():
 		if str(t.id) == id:
 			return t.node

@@ -680,6 +680,18 @@ func tick(dt: float) -> void:
 	_animals_tick(dt)
 	wildlife.tick(dt, _day, weather)
 
+## In the cave (`on`) the weather and the animals are out of sight and earshot; World stops calling `tick` meanwhile.
+func rest(on: bool) -> void:
+	if not on:
+		return
+	for p in [_dust, _leaves, _splash]:
+		p.emitting = false
+	_bolt.visible = false
+	_rainbow.visible = false
+	_flash = 0.0
+	_wind_player.volume_db = -60.0
+	_wind_player.stop()
+
 ## How bright the lightning flash is now (World adds it to the light).
 func flash() -> float:
 	return _flash
