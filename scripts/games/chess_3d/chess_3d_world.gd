@@ -12,10 +12,6 @@ signal settled
 const Figure = preload("res://scripts/games/chess_3d/chess_3d_figure.gd")
 const SoundLib = preload("res://scripts/games/chess_3d/sound_lib.gd")
 const Signs = preload("res://scripts/games/chess_3d/chess_3d_signs.gd")
-const SIGN_LOOK := [
-	{"light": Color("ffffff"), "dark": Color("dfe8ff"), "line": Color("16305e")},
-	{"light": Color("5a1018"), "dark": Color("2a070b"), "line": Color("ffb0a0")},
-]
 const NONE := Vector2i(-1, -1)
 enum Mark { NO, PICKED, DOT, RING, LAST, CHECK, HINT }
 
@@ -172,9 +168,9 @@ static func angle_to(a: Vector3, b: Vector3) -> float:
 
 func _build_stage() -> void:
 	cam = Camera3D.new()
-	cam.fov = 38.0
+	cam.fov = 30.0      # a long lens: the far squares stay big
 	cam.near = 0.2
-	cam.far = 60.0
+	cam.far = 90.0
 	add_child(cam)
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
@@ -193,7 +189,7 @@ func _build_stage() -> void:
 	sun.shadow_enabled = true
 	sun.shadow_opacity = 0.8
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 26.0
+	sun.directional_shadow_max_distance = 44.0
 	add_child(sun)
 
 	var top := MeshInstance3D.new()
@@ -216,18 +212,18 @@ func _build_stage() -> void:
 	stone.roughness = 0.9
 	for i in 4:
 		var turn := Basis(Vector3.UP, PI * 0.5 * i)
-		_block(Vector3(8.98, 0.34, 0.46), turn * Vector3(0, -0.13, 4.26), turn, wood)
+		_block(Vector3(8.7, 0.34, 0.34), turn * Vector3(0, -0.13, 4.19), turn, wood)
 		_block(Vector3(8.1, 0.05, 0.05), turn * Vector3(0, 0.0, 4.02), turn, gold)
-		_block(Vector3(9.0, 0.05, 0.05), turn * Vector3(0, 0.0, 4.48), turn, gold)
-		var corner := turn * Vector3(4.5, 0, 4.5)
-		_block(Vector3(0.62, 0.5, 0.62), corner + Vector3(0, -0.12, 0), turn, stone)
+		_block(Vector3(8.72, 0.05, 0.05), turn * Vector3(0, 0.0, 4.35), turn, gold)
+		var corner := turn * Vector3(4.33, 0, 4.33)
+		_block(Vector3(0.48, 0.5, 0.48), corner + Vector3(0, -0.12, 0), turn, stone)
 		_brazier(corner, stone, i)
-	_block(Vector3(9.3, 0.5, 9.3), Vector3(0, -0.55, 0), Basis(), stone)
-	_block(Vector3(9.9, 0.6, 9.9), Vector3(0, -1.1, 0), Basis(), stone)
+	_block(Vector3(8.9, 0.5, 8.9), Vector3(0, -0.55, 0), Basis(), stone)
+	_block(Vector3(9.3, 0.6, 9.3), Vector3(0, -1.1, 0), Basis(), stone)
 	for i in 8:
 		for near in [1.0, -1.0]:
-			_letter("abcdefgh"[i], Vector3(i - 3.5, 0.045, 4.26 * near), near)
-			_letter(str(8 - i), Vector3(4.26 * near, 0.045, i - 3.5), near)
+			_letter("abcdefgh"[i], Vector3(i - 3.5, 0.045, 4.19 * near), near)
+			_letter(str(8 - i), Vector3(4.19 * near, 0.045, i - 3.5), near)
 
 	for i in 4:
 		_sparks.append(_burst(14, 0.45, _glow_quad(0.07, Color(1.0, 0.8, 0.35)), 2.6, -5.0, 70.0))
@@ -292,8 +288,8 @@ func _letter(text: String, at: Vector3, near: float) -> void:
 func _brazier(at: Vector3, stone: Material, i: int) -> void:
 	var bowl := MeshInstance3D.new()
 	var c := CylinderMesh.new()
-	c.top_radius = 0.27
-	c.bottom_radius = 0.13
+	c.top_radius = 0.22
+	c.bottom_radius = 0.11
 	c.height = 0.24
 	c.radial_segments = 10
 	bowl.mesh = c
@@ -302,13 +298,13 @@ func _brazier(at: Vector3, stone: Material, i: int) -> void:
 	add_child(bowl)
 	var fire := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.62, 0.8)
+	q.size = Vector2(0.52, 0.7)
 	fire.mesh = q
 	var m := ShaderMaterial.new()
 	m.shader = _shader("flame", FLAME_CODE)
 	m.set_shader_parameter("seed", i * 3.7)
 	fire.material_override = m
-	fire.position = at + Vector3(0, 0.72, 0)
+	fire.position = at + Vector3(0, 0.68, 0)
 	add_child(fire)
 	var lamp := OmniLight3D.new()
 	lamp.light_color = Color("ff9a45")
@@ -459,13 +455,26 @@ func _sign_picture(type: int, army: int) -> AtlasTexture:
 		c.draw.connect(func():
 			for t in 6:
 				for k in 2:
-					Signs.draw(c, t + 1, k == 0, Rect2(t * 96 + 8, k * 96 + 8, 80, 80), SIGN_LOOK[k]))
+					Signs.draw(c, t + 1, k == 0, Rect2(t * 96 + 8, k * 96 + 8, 80, 80), sign_look(1 if k == 0 else -1)))
 		_sheet.add_child(c)
 		add_child(_sheet)
 	var a := AtlasTexture.new()
 	a.atlas = _sheet.get_texture()
 	a.region = Rect2((type - 1) * 96, 0 if army > 0 else 96, 96, 96)
 	return a
+
+static func sign_look(army: int) -> Dictionary:
+	return Figure.sign_look(Figure.LOOK[army].cloth, army > 0)
+
+## The armies' colours. `army` = the player's; the other side takes the colour that stands out against it.
+func paint(color: int, army: int) -> void:
+	Figure.paint(color, army)
+	for f in figures.values() + _loose:
+		if is_instance_valid(f):
+			f.repaint()
+	if _sheet != null:
+		_sheet.get_child(0).queue_redraw()
+		_sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func busy() -> bool:
 	return _end >= 0.0
@@ -552,7 +561,7 @@ func play_move(rec: Dictionary) -> void:
 		figures[rt] = rook
 		var t2 := t + 0.05
 		_at(t2, func(): rook.facing = angle_to(spot(rf), spot(rt)))
-		t2 = _walk(t2, rook, spot(rf), spot(rt), 1.3)      # over the king
+		t2 = _walk(t2, rook, spot(rf), spot(rt), 1.8)      # over the king
 		_boom(t2, spot(rt), 0.6)
 		_settle_figure(t2, rook)
 		t = t2 + 0.1
@@ -610,7 +619,7 @@ func _look(t: float, at: Vector3, yaw: float, span: float = 0.8) -> void:
 	if not fight_camera:
 		return
 	_at(t, func():
-		_focus = at + Vector3(0, 0.35, 0)
+		_focus = at + Vector3(0, 0.47, 0)
 		_fight_yaw = yaw
 		_span = span
 		_close_to = 1.0)
@@ -621,7 +630,7 @@ func _fight(t: float, f: Figure, v: Figure, a: Vector3, b: Vector3) -> float:
 	var gap := dir.length()
 	dir = dir / gap
 	var mage := f.type == Figure.BISHOP
-	var reach := minf(gap, 1.9) if mage else (0.92 if f.type == Figure.KNIGHT or v.type == Figure.KNIGHT else 0.78)
+	var reach := minf(gap, 1.9) if mage else minf(1.0, f.half() + v.half())
 	var p := vp3 - dir * reach
 	var arc := 0.55 if f.type == Figure.KNIGHT else 0.0
 	_at(t, func(): f.facing = angle_to(a, vp3))
@@ -891,15 +900,15 @@ func _fit() -> void:
 	var basis := Basis.looking_at(-_dir(_yaw, _pitch))
 	var inv := basis.inverse()
 	var pts: Array = []
-	for x in [-4.55, 4.55]:
-		for z in [-4.55, 4.55]:
+	for x in [-4.45, 4.45]:
+		for z in [-4.45, 4.45]:
 			pts.append(inv * Vector3(x, -0.3, z))
-			pts.append(inv * Vector3(x * 0.87, 1.1, z * 0.87))
+			pts.append(inv * Vector3(x * 0.87, 1.5, z * 0.87))
 	var tan_y := tan(deg_to_rad(cam.fov) * 0.5)
 	var tan_x := tan_y * size.x / size.y
 	var c := Vector2(area.get_center().x * 2.0 - 1.0, 1.0 - area.get_center().y * 2.0)
 	var lo := 5.0
-	var hi := 60.0
+	var hi := 90.0
 	var off := Vector2.ZERO
 	for k in 18:
 		var d := (lo + hi) * 0.5
@@ -922,7 +931,7 @@ func _aim() -> void:
 	var yaw := _yaw + _fight_yaw * e
 	var pitch := lerpf(_pitch, minf(_pitch, 0.50), e)
 	var size := Vector2(vp.size) if vp != null else Vector2(400, 700)
-	var near := maxf(5.0, (_span + 1.5) / (2.0 * tan(deg_to_rad(cam.fov) * 0.5) * size.x / maxf(size.y, 1.0)))
+	var near := maxf(6.8, (_span + 1.7) / (2.0 * tan(deg_to_rad(cam.fov) * 0.5) * size.x / maxf(size.y, 1.0)))
 	var dist := lerpf(_base.x / _zoom, near, e)
 	var target := Vector3.ZERO.lerp(_focus, e)
 	var basis := Basis.looking_at(-_dir(yaw, pitch))
@@ -996,7 +1005,7 @@ func pick(at: Vector2) -> Vector2i:
 		var f: Figure = figures[sq]
 		var a := f.position + Vector3(0, 0.1, 0)
 		var b := f.position + Vector3(0, f.height() * 0.85, 0)
-		var pts := Geometry3D.get_closest_points_between_segments(a, b, o, o + d * 60.0)
+		var pts := Geometry3D.get_closest_points_between_segments(a, b, o, o + d * 90.0)
 		if pts[0].distance_to(pts[1]) < 0.27:
 			var far := o.distance_to(pts[1])
 			if far < near:
