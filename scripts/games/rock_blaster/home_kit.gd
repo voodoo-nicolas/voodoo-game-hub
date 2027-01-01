@@ -1784,13 +1784,13 @@ class _PlayPlate extends Control:
 				_round(Rect2(bl + Vector2(-h * 0.1, h * 0.2), Vector2(h * 0.2, h * 0.15)), Color("8a97aa"), 3)
 			"rungs":  # a ladder lying on its side
 				_round(Rect2(Vector2(0, h * 0.1) + sink, Vector2(w, h * 0.8)), c.darkened(0.7), 6)
-				var rx: float = h * 0.24
-				while rx < w - h * 0.1:
-					if rx < h * 0.5 or rx > w - h * 0.5:
+				var steps := maxi(3, int(round((w - h * 0.57) / (h * 0.42))))   # the same gap all along, a bright step at each end
+				for i in steps + 1:
+					var rx: float = h * 0.24 + (w - h * 0.57) * i / float(steps)
+					if i == 0 or i == steps:
 						_round(Rect2(Vector2(rx, h * 0.08) + sink, Vector2(h * 0.09, h * 0.84)), c.darkened(0.1), 3)
 					else:
 						draw_rect(Rect2(Vector2(rx, h * 0.15) + sink, Vector2(h * 0.08, h * 0.7)), Color(c, 0.16))
-					rx += h * 0.42
 				for y9 in [0.0, h * 0.83]:
 					_round(Rect2(Vector2(0, y9 + 4) + sink, Vector2(w, h * 0.17)), Color(0, 0, 0, 0.4), 6)
 					_round(Rect2(Vector2(0, y9) + sink, Vector2(w, h * 0.17)), c, 6)

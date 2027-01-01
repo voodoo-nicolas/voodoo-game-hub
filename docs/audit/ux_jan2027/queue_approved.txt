@@ -37,3 +37,4 @@ who_am_i|one Options menu, a glowing portal with the hooded figure for PLAY / St
 pipe_flow|one Options menu, a battery wired to a lit bulb for SINGLE PLAYER / Resume / Next level instead of green, no suggestions during play|game
 word_chain|one Options menu, three gold chain links for EASY / Resume / Play Again instead of green, no suggestions during play|game
 word_hunt|one Options menu, yellow letter tiles for PLAY / Resume instead of green, no suggestions during play|game
+word_ladder|one Options menu, a ladder on its side for Easy / Resume / Play Again instead of green, no suggestions during play|game
