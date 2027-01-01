@@ -90,6 +90,7 @@ func _build_ui() -> void:
 	home = HomeKit.new({
 		"help": HELP,
 		"info": info,
+		"play_look": "flame", "play_color": Color("ff6a2a"),  # STANDARDS §9.8a
 		"accent": ACCENT,
 		# "solo_heading": "🌙 New night",
 		"play": [{"text": "🌙 New night", "action": _open_new_night, "card": true}],
@@ -182,6 +183,10 @@ func _strip_landing_boxes() -> void:
 		return
 	home._set_more_open(true)
 	toggle.visible = false
+	var resume: Button = home.get("resume_btn")
+	if resume != null:   # one line inside the burning plate: smaller letters rather than a second line
+		resume.autowrap_mode = TextServer.AUTOWRAP_OFF
+		resume.clip_text = true
 	# tighter, so the column (with ▶ Resume too) and the age line under it fit a 720-high screen
 	more.add_theme_constant_override("v_separation", 0)
 	var column := more.get_parent().get_parent() as BoxContainer
@@ -241,9 +246,10 @@ func _open_new_night() -> void:
 	if FileAccess.file_exists(LsSave.PATH):
 		body.add_child(HomeKit.gap(12))
 		body.add_child(HomeKit.label(tr("A new night replaces the saved one."), 22, HomeKit.DIM, true, true))
-	var start := HomeKit.neon_button("▶  " + tr("Start"), HomeKit.GO, 32, 90)
+	var start := HomeKit.neon_button("▶  " + tr("Start"), HomeKit.BUTTON, 32, 90)
 	start.pressed.connect(_start_new_night.bind(parts[0]))
 	(parts[2] as Control).add_child(start)
+	home.dress_play(start)   # §9.8a: the burning plate, like the Landing
 	home.show_card(parts[0])
 
 func _pick_diff(i: int) -> void:

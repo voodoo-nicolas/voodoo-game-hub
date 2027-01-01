@@ -893,12 +893,13 @@ func _knock(b: Bike, at: float) -> void:
 	b.place = bikes.size() - out_count + 1
 	b.finish_time = at
 	ko_log.append([b.id, snappedf(at, 0.01)])
+	_use_word()
 	events.append(["knocked", b.id, b.place])
 
 func _finish(b: Bike) -> void:
 	b.finished = true
 	if not done:      # after the end the time worked out for it stands
-		b.finish_time = t
+		b.finish_time = snappedf(t, 0.001)      # as it goes to the other phones: two in the same thousandth are level on every one
 	finish_count += 1
 	events.append(["finish", b.id, finish_count])
 
@@ -924,13 +925,19 @@ func _before(a: Bike, b: Bike) -> bool:
 
 func results() -> Array:
 	var order := bikes.duplicate()
-	order.sort_custom(func(a, b): return a.place < b.place)
+	order.sort_custom(func(a, b): return a.place < b.place or (a.place == b.place and a.id < b.id))
 	return order.map(func(b): return b.id)
+
+## What the result card says about it: the time, or -1 for "out". Online the word has it, the same on every phone.
+func final_time(b: Bike) -> float:
+	if done and not word.is_empty() and word[2].size() == bikes.size():
+		return float(word[2][word[1].find(b.id)])
+	return -1.0 if b.out or b.gone else b.finish_time
 
 func _ending(_dt: float) -> void:
 	if done:
 		return
-	var people := bikes.filter(func(b): return (b.human or b.remote) and not b.gone and _is_person(b))
+	var people := bikes.filter(func(b): return (net or b.human or b.remote) and not b.gone and _is_person(b))
 	var waiting := people.filter(func(b): return not b.finished and not b.out)
 	if waiting.is_empty() and not people.is_empty():
 		if human_done_t < 0.0:
@@ -964,6 +971,7 @@ func _end_race() -> void:
 	order.sort_custom(func(a, b): return b.gone if a.gone != b.gone else (a.finish_time < b.finish_time or (a.finish_time == b.finish_time and a.id < b.id)))
 	for i in order.size():
 		order[i].place = i + 1
+	_use_word()
 	events.append(["over", -1, 0])
 
 # ---------- bikes against bikes ----------
@@ -1136,7 +1144,8 @@ func net_apply(list: Array) -> void:
 		b.trick_dir = float(m[17])
 		if bits & 8 and not b.finished:
 			_finish(b)
-			b.finish_time = float(m[14])
+			if not done:
+				b.finish_time = snappedf(float(m[14]), 0.001)
 
 func _remote(b: Bike, dt: float) -> void:
 	b.n_age += dt
@@ -1181,14 +1190,37 @@ func release(from_id: int) -> void:
 		bikes[i].remote = true
 	ko_judge = 0 in owned
 
-## The host's word on the order everybody came in (the computer's bikes still out there differ a little per phone).
-func net_final(order: Array) -> void:
-	if order.size() != bikes.size():
-		return
-	for i in order.size():
-		var id := int(order[i])
-		if id >= 0 and id < bikes.size():
-			bikes[id].place = i + 1
+## The word: the order everybody came in, for all phones the same. Each phone's own idea of it can differ (a finish
+## still on its way, the computer's bikes still out there), so the phone that judges writes it down when its race ends,
+## and every phone that has it sends it on with each message: one that got lost does no harm.
+## [seat whose phone wrote it, ids with the winner first, their times (-1 = out; none from a phone with an older game)]
+var word: Array = []
+
+func net_word(seat: int) -> Array:
+	if word.is_empty() and done and ko_judge:
+		var ids := results()
+		var times := ids.map(func(id): return snappedf(final_time(bikes[id]), 0.001))
+		word = [seat, ids, times]
+	return word
+
+## Another phone's word. The first one stands; should two phones have written one, the lower seat's. True = it is new.
+func net_hear(w: Array) -> bool:
+	if w.size() < 3 or not (w[1] is Array) or not (w[2] is Array) or w[1].size() != bikes.size():
+		return false
+	var ids: Array = w[1].map(func(x): return int(x))
+	for b in bikes:
+		if not (b.id in ids):
+			return false
+	if not word.is_empty() and int(word[0]) <= int(w[0]):
+		return false
+	word = [int(w[0]), ids, w[2].map(func(x): return snappedf(float(x), 0.001))]
+	_use_word()
+	return true
+
+func _use_word() -> void:
+	if done and not word.is_empty():
+		for i in word[1].size():
+			bikes[word[1][i]].place = i + 1
 
 func net_leave(id: int) -> void:
 	if id >= 0 and id < bikes.size() and not bikes[id].gone and not bikes[id].finished:
