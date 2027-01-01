@@ -366,10 +366,23 @@ real purchase or `ownsGame` can be tested; D6 before step 5.
 
 ## 8. Decisions for the owner
 
-**Owner 2026-12-31: "yes, start on building it all"**, with a list of set ideas (`docs/chess_3d/SET_IDEAS.md`). D1-D7 were not
-answered, so the build runs on the recommended column below until a decision blocks: D3 baked models, D4 lessons after the sets and
-no Skull look, D5 a subscriber does not count as owning a game. D1 and D2 (server, store code, money) are NOT built on a guess:
-Chess 3D gets the unlock entries and the shop with test billing, and the real purchase and `ownsGame` routes wait for the owner.
+**Owner 2026-12-31: "yes, start on building it all"**, with a list of set ideas (`docs/chess_3d/SET_IDEAS.md`), then his answers:
+
+| # | Decision | Owner's answer 2026-12-31 |
+|---|---|---|
+| D1 | `ownsGame` route | **A**, checked by our server ("go with ur suggestion"). He asked whether a one-time code is feasible: yes, as a code OUR SERVER issues after it has checked the purchase with Google (typed into the hub once; for players who do not sign in inside the paid game). A code the app makes by itself is not used: it can be copied, one code would open the set for everyone, and a refund could not re-lock it. Both ways are built: same account, or the code |
+| D2 | One-time `chess_set_<id>` products | Yes. **Subscribers do NOT get all sets.** So no `subscriber` entry on sets, and the money model's "vanity items free for subscribers" does not cover chess sets: `docs/STANDARDS.md` + `docs/BILLING.md` are changed in the commit that adds the products. Price: still open |
+| D3 | Baked models from `.glb` sources | Yes ("sure") |
+| D4 | Lessons, Daily Lesson, points shop for boards; Skull look | **Yes, copy them. Yes, Skull look** |
+| D5 | Does a subscriber count as owning a game | No |
+| D6 | First extra set | **All three**: Hollowmere crypt, Ink Ninja clan, Pirates |
+| D7 | Own tile, hero, Landing pictures | "Copy the ones we are using now, for now": Chess 3D gets its own copies of the pictures it shows today |
+
+Still open: the price of a set; for holiday sets, whether the set is free to play in its season or only on sale then (SET_IDEAS.md).
+The server and store work for D1 and D2 is written as files for the owner to deploy (no access to the live database from here) and
+ships with an app release or core pack, each on his go.
+
+The table below is the list as it was put to him.
 
 | # | Decision | Recommended |
 |---|---|---|
