@@ -2460,8 +2460,14 @@ class _PlayPlate extends Control:
 				_round(Rect2(0, 6, w, h - 6), Color(0, 0, 0, 0.5), 16)
 				_round(Rect2(Vector2(0, 0) + sink, Vector2(w, h - 8)), Color("fffaf0"), 16)
 				_frame(Rect2(Vector2(7, 7) + sink, Vector2(w - 14, h - 22)), c, 2.0, 10)
-				_heart(Vector2(h * 0.24, h * 0.26) + sink, h * 0.11, c)
-				_heart(Vector2(w - h * 0.24, h * 0.66) + sink, h * 0.11, c)
+				for pip in [Vector2(h * 0.24, h * 0.26) + sink, Vector2(w - h * 0.24, h * 0.66) + sink]:
+					if colors.has("oros"):   # cfg "play_colors": ["oros"] -- a Spanish deck has coins, not hearts
+						draw_circle(pip, h * 0.12, Color("b8790e"))
+						draw_circle(pip, h * 0.1, Color("ffc93c"))
+						draw_arc(pip, h * 0.06, 0.0, TAU, 20, Color("b8790e"), maxf(1.5, h * 0.018), true)
+						draw_circle(pip, h * 0.025, Color("b8790e"))
+					else:
+						_heart(pip, h * 0.11, c)
 			"plank":  # a sawn board, two nails
 				var wood := c.darkened(0.25)
 				var pts: Array = [Vector2(4, h * 0.06), Vector2(w * 0.5, 0), Vector2(w - 2, h * 0.04), Vector2(w - 8, h * 0.4),
