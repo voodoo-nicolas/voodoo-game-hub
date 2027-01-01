@@ -10,7 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PARTS = ["scripts/games/chess_3d", "scripts/common", "games/chess_3d", "scenes/games/chess_3d"]
-TOOLS = ["test_chess_3d.gd", "look_chess_3d.gd", "shot.gd", "chess_3d_bake.gd"]
+TOOLS = ["test_chess_3d.gd", "look_chess_3d.gd", "shot.gd", "chess_3d_bake.gd",
+         "chess_3d_shapes.gd", "chess_3d_parts.gd", "chess_3d_beasts.gd", "chess_3d_folk.gd"]
 # the real project's window settings, so a picture of the copy is laid out as the game is
 PROJECT = ('config_version=5\n\n[application]\nconfig/name="chess-3d-copy"\n\n[display]\nwindow/size/viewport_width=720\n'
            'window/size/viewport_height=1280\nwindow/stretch/mode="canvas_items"\nwindow/stretch/aspect="expand"\n')

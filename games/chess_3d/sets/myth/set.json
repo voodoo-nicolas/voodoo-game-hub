@@ -1,0 +1,96 @@
+{
+	"id": "myth",
+	"name": "Gods and Monsters",
+	"name_es": "Dioses y Monstruos",
+	"about": "Jupiter, Juno and a winged horse against Pluto, Medusa and the hound with three heads. Roman myth, more or less.",
+	"about_es": "Júpiter, Juno y un caballo alado contra Plutón, Medusa y el perro de tres cabezas. Mitología romana, más o menos.",
+	"order": 60,
+	"unlock": [{"type": "purchase"}],
+	"recolour": false,
+	"anims": "../basic/people",
+	"pieces": {
+		"pawn": {"model": "pawn", "variants": ["pawn", "pawn_b", "pawn_c"], "size": 0.37, "idle": "guard", "room": 0.38, "height": 0.88},
+		"knight": {
+			"model": "pegasus",
+			"anims": "../basic/horse_anims",
+			"size": 0.26,
+			"tall": 1.25,
+			"idle": "idle",
+			"calm": 0.6,
+			"room": 0.62,
+			"height": 1.75,
+			"leaps": true,
+			"quiet": true,
+			"guard": "idle",
+			"block": "hit",
+			"deaths": ["death"]
+		},
+		"bishop": {
+			"model": "bishop",
+			"size": 0.66,
+			"tall": 1.36,
+			"idle": "idle",
+			"room": 0.45,
+			"height": 2.0,
+			"ranged": true,
+			"bolt": {"shape": "orb", "color": "ffb04a"}
+		},
+		"rook": {
+			"model": "rook",
+			"size": 0.62,
+			"tall": 1.55,
+			"idle": "idle",
+			"room": 0.46,
+			"height": 2.15,
+			"stone": true,
+			"heavy": true,
+			"guard": "idle",
+			"block": "hit"
+		},
+		"queen": {"model": "queen", "size": 0.8, "tall": 1.5, "idle": "idle2", "room": 0.52, "height": 2.8},
+		"king": {"model": "king", "size": 0.92, "tall": 1.7, "idle": "idle", "room": 0.52, "height": 3.75}
+	},
+	"dark": {
+		"pieces": {
+			"pawn": {"model": "bones", "variants": ["bones", "bones_b", "bones_c"], "size": 0.37, "idle": "guard", "room": 0.38, "height": 0.88},
+			"knight": {
+				"model": "cerberus",
+				"anims": "hound_anims",
+				"size": 0.4,
+				"tall": 1.5,
+				"idle": "idle",
+				"calm": 0.6,
+				"room": 0.66,
+				"height": 1.65,
+				"leaps": true,
+				"quiet": true,
+				"guard": "idle",
+				"block": "hit",
+				"deaths": ["death"]
+			},
+			"bishop": {"model": "bishop_dark", "size": 0.66, "tall": 1.36, "idle": "idle", "room": 0.45, "height": 2.0, "bolt": {"shape": "orb", "color": "8dff7a"}},
+			"rook": {
+				"model": "rook_dark",
+				"size": 0.62,
+				"tall": 1.55,
+				"idle": "idle",
+				"room": 0.46,
+				"height": 2.15,
+				"stone": true,
+				"heavy": true,
+				"guard": "idle",
+				"block": "hit"
+			},
+			"queen": {"model": "queen_dark", "size": 0.8, "tall": 1.45, "idle": "idle2", "room": 0.52, "height": 2.75},
+			"king": {"model": "king_dark", "size": 0.92, "tall": 1.7, "idle": "idle", "room": 0.52, "height": 3.85}
+		}
+	},
+	"look": {
+		"light": {"cloth": "2f74c8", "metal": "f0eadb", "deep": "847c6c", "edge": "ffe08a", "robe": "f1e9d6"},
+		"dark": {"cloth": "7c1d3c", "metal": "7a7686", "deep": "1c1822", "edge": "86f07a", "robe": "232029"}
+	},
+	"fight": {"knight": [["butt", "hit"], ["butt", "kill"]], "pawn": [["slash", "block"], ["stab", "kill"]], "queen": [["slash", "block"], ["stab", "kill"]]},
+	"answer": {"knight": "butt"},
+	"board": {"light": "ebe6da", "dark": "7d6f86"},
+	"sfx": {}
+}

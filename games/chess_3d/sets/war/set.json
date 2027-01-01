@@ -1,0 +1,57 @@
+{
+	"id": "war",
+	"name": "Toy Soldiers",
+	"name_es": "Soldaditos",
+	"about": "Straight out of the bag: tan plastic against green plastic, a flying ace for a queen and a general with too many medals.",
+	"about_es": "Recién salidos de la bolsa: plástico arena contra plástico verde, una as de la aviación por dama y un general con demasiadas medallas.",
+	"order": 70,
+	"unlock": [{"type": "purchase"}],
+	"recolour": false,
+	"anims": "../basic/people",
+	"pieces": {
+		"pawn": {"model": "pawn", "variants": ["pawn", "pawn_b", "pawn_c", "pawn_d"], "size": 0.37, "idle": "idle", "room": 0.38, "height": 0.88},
+		"knight": {
+			"model": "rider",
+			"size": 0.46,
+			"idle": "ride",
+			"room": 0.66,
+			"height": 1.85,
+			"leaps": true,
+			"deaths": ["death"],
+			"quiet": true,
+			"mount": {"model": "horse", "anims": "../basic/horse_anims", "size": [0.235, 0.28, 0.235], "seat": [0, 0.63, -0.03], "bone": "Torso2"}
+		},
+		"bishop": {
+			"model": "bishop",
+			"size": 0.66,
+			"tall": 1.36,
+			"idle": "idle",
+			"room": 0.45,
+			"height": 2.0,
+			"ranged": true,
+			"bolt": {"shape": "ball", "color": "33352e"}
+		},
+		"rook": {
+			"model": "rook",
+			"size": 0.62,
+			"tall": 1.3,
+			"idle": "idle",
+			"room": 0.46,
+			"height": 2.2,
+			"stone": true,
+			"heavy": true,
+			"guard": "idle",
+			"block": "hit"
+		},
+		"queen": {"model": "queen", "size": 0.8, "tall": 1.5, "idle": "idle2", "room": 0.52, "height": 2.8},
+		"king": {"model": "king", "size": 0.92, "tall": 1.7, "idle": "idle", "room": 0.52, "height": 3.8}
+	},
+	"look": {
+		"light": {"cloth": "d9b36c", "metal": "d9b36c", "deep": "7a5f33", "edge": "fff0c0", "robe": "d9b36c"},
+		"dark": {"cloth": "4b7d38", "metal": "4b7d38", "deep": "1f3517", "edge": "c6ff9a", "robe": "4b7d38"}
+	},
+	"fight": {"pawn": [["stab", "block"], ["punch", "kill"]], "knight": [["butt", "hit"], ["chop", "kill"]], "king": [["punch", "block"], ["chop2", "kill"]]},
+	"answer": {"king": "punch"},
+	"board": {"light": "d8cda6", "dark": "6d7a55"},
+	"sfx": {}
+}

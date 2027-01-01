@@ -14534,7 +14534,7 @@
   },
   {
    "file": "games/chess_3d/sets/basic/",
-   "what": "Chess 3D figures: pawn and rider (Knight), bishop (Mage), queen (Rogue, gown and crown added), king (Ranger, crown added, white hair) with swords, shields and staff, merged into one mesh each and recoloured per army",
+   "what": "Chess 3D, the Royal Guard set: pawns (Knight and Barbarian parts, four variants), rider (Knight), bishop (Mage), queens (Rogue), kings (Ranger, Barbarian) with swords, shields and staff; crowns, helmets, gowns, capes, the elephant (elephant.scn, on the Bull's skeleton) and its trappings are made by code; merged into one mesh each and recoloured per army",
    "source": "KayKit Adventurers 2.0 FREE (owner's copy D:/dev/3d/kaykit/adventurers)",
    "author": "Kay Lousberg (www.kaylousberg.com)",
    "licence": "CC0 1.0",
@@ -14556,7 +14556,7 @@
   },
   {
    "file": "games/chess_3d/sets/basic/horse.scn",
-   "what": "Chess 3D: the knights' horse (horse_anims.res = its animations)",
+   "what": "Chess 3D: the knights' horse and the animations of horse and bull (horse_anims.res, bull_anims.res); the elephant walks on the bull's skeleton",
    "source": "Ultimate Animated Animals (owner's copy D:/dev/3d/quaternius/ultimateanimatedanimals)",
    "author": "Quaternius",
    "licence": "CC0 1.0",
@@ -14578,7 +14578,7 @@
   },
   {
    "file": "games/chess_3d/sets/ninja/",
-   "what": "Chess 3D, the Ink Clan set: pawn and knight (Rogue_Hooded; the knight's straw hat is made by code), bishop (Mage without hat and cape, with a staff), queen (Rogue, crown added), king (Barbarian, crown added) with daggers, swords and a smoke bomb, merged into one mesh each and recoloured per army",
+   "what": "Chess 3D, the Ink Clan set: pawns and bishop (Rogue_Hooded), queen (Rogue), kings (Barbarian, samurai armour, horns and mask made by code) with daggers, throwing stars, swords and a smoke bomb; the dragon and the pagoda are made by code; merged into one mesh each and recoloured per army",
    "source": "KayKit Adventurers 2.0 FREE (owner's copy D:/dev/3d/kaykit/adventurers)",
    "author": "Kay Lousberg (www.kaylousberg.com)",
    "licence": "CC0 1.0",
@@ -14589,7 +14589,7 @@
   },
   {
    "file": "games/chess_3d/sets/crypt/",
-   "what": "Chess 3D, the Hollowmere Crypt set: skeleton pawn, knight (the headless skeleton with its axe, cape added), bishop (pointed hat and staff added), queen (crown and gown added) and king (crown and cape added), merged into one mesh each, bone recoloured per army; crypt_anims.res = their animations",
+   "what": "Chess 3D, the Hollowmere Crypt set: skeleton pawns (four variants, one without a head), riders, bishop, queens and kings (robes, gowns, hats, crowns, horns and capes made by code), merged into one mesh each, bone recoloured per army; crypt_anims.res = their animations. Horse and bull: see the entry for horse.scn and bull.scn",
    "source": "Pirate Kit, Characters_Skeleton and Characters_Skeleton_Headless (owner's copy D:/dev/3d/quaternius/piratekit)",
    "author": "Quaternius",
    "licence": "CC0 1.0",
@@ -14608,6 +14608,105 @@
    "url": "https://quaternius.com/packs/piratekit.html",
    "date": "2027-01-01",
    "processed_by": "tools/chess_3d_bake.gd"
+  },
+  {
+   "file": "games/chess_3d/sets/crypt/horse.scn",
+   "what": "Chess 3D, the Hollowmere Crypt set: the riders' horse and bull (horse.scn, bull.scn)",
+   "source": "Ultimate Animated Animals (owner's copy D:/dev/3d/quaternius/ultimateanimatedanimals)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+   "date": "2027-01-01",
+   "processed_by": "tools/chess_3d_bake.gd: reshaped and recoloured"
+  },
+  {
+   "file": "games/chess_3d/sets/soccer/",
+   "what": "Chess 3D, the Soccer set: heads of Knight, Ranger, Rogue and Mage, and the adventurers' skeleton; bodies, kits, ball, cup, crowns and the floodlight tower are made by code. No real club, country, crest, kit maker or player",
+   "source": "KayKit Adventurers 2.0 FREE (owner's copy D:/dev/3d/kaykit/adventurers)",
+   "author": "Kay Lousberg (www.kaylousberg.com)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/kaykit_adventurers_CC0.txt",
+   "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+   "date": "2027-01-01",
+   "processed_by": "tools/chess_3d_bake.gd"
+  },
+  {
+   "file": "games/chess_3d/sets/soccer/horse.scn",
+   "what": "Chess 3D, the Soccer set: the two mascots, a horse and a bull (horse.scn, bull.scn)",
+   "source": "Ultimate Animated Animals (owner's copy D:/dev/3d/quaternius/ultimateanimatedanimals)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+   "date": "2027-01-01",
+   "processed_by": "tools/chess_3d_bake.gd: reshaped and recoloured"
+  },
+  {
+   "file": "games/chess_3d/sets/holiday/",
+   "what": "Chess 3D, the Winter Holidays set: heads of Knight, Ranger, Rogue, Mage and Barbarian, and the adventurers' skeleton; bodies, clothes, hats, toys, nutcracker and toy bag are made by code",
+   "source": "KayKit Adventurers 2.0 FREE (owner's copy D:/dev/3d/kaykit/adventurers)",
+   "author": "Kay Lousberg (www.kaylousberg.com)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/kaykit_adventurers_CC0.txt",
+   "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+   "date": "2027-01-01",
+   "processed_by": "tools/chess_3d_bake.gd"
+  },
+  {
+   "file": "games/chess_3d/sets/holiday/stag.scn",
+   "what": "Chess 3D, the Winter Holidays set: the two stags (stag.scn, stag_dark.scn) and their animations (stag_anims.res)",
+   "source": "Ultimate Animated Animals (owner's copy D:/dev/3d/quaternius/ultimateanimatedanimals)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+   "date": "2027-01-01",
+   "processed_by": "tools/chess_3d_bake.gd: reshaped and recoloured"
+  },
+  {
+   "file": "games/chess_3d/sets/myth/",
+   "what": "Chess 3D, the Gods and Monsters set: heads of Knight, Ranger, Rogue and Barbarian, and the adventurers' skeleton; bodies, armour, clothes, snakes, crowns and temples are made by code. Skulls: Quaternius Pirate Kit (CC0, media/licenses/models/quaternius_piratekit_CC0.txt)",
+   "source": "KayKit Adventurers 2.0 FREE (owner's copy D:/dev/3d/kaykit/adventurers)",
+   "author": "Kay Lousberg (www.kaylousberg.com)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/kaykit_adventurers_CC0.txt",
+   "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+   "date": "2027-01-01",
+   "processed_by": "tools/chess_3d_bake.gd"
+  },
+  {
+   "file": "games/chess_3d/sets/myth/pegasus.scn",
+   "what": "Chess 3D, the Gods and Monsters set: the winged horse (Horse, wings made by code) and the three-headed hound (Wolf: cerberus.scn, hound_anims.res)",
+   "source": "Ultimate Animated Animals (owner's copy D:/dev/3d/quaternius/ultimateanimatedanimals)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+   "date": "2027-01-01",
+   "processed_by": "tools/chess_3d_bake.gd: reshaped and recoloured"
+  },
+  {
+   "file": "games/chess_3d/sets/war/",
+   "what": "Chess 3D, the Toy Soldiers set: heads of Knight, Ranger, Rogue and Barbarian, and the adventurers' skeleton; bodies, uniforms, helmets, gear and watchtower are made by code. No real army, badge or weapon",
+   "source": "KayKit Adventurers 2.0 FREE (owner's copy D:/dev/3d/kaykit/adventurers)",
+   "author": "Kay Lousberg (www.kaylousberg.com)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/kaykit_adventurers_CC0.txt",
+   "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+   "date": "2027-01-01",
+   "processed_by": "tools/chess_3d_bake.gd"
+  },
+  {
+   "file": "games/chess_3d/sets/war/horse.scn",
+   "what": "Chess 3D, the Toy Soldiers set: the trooper's horse",
+   "source": "Ultimate Animated Animals (owner's copy D:/dev/3d/quaternius/ultimateanimatedanimals)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+   "date": "2027-01-01",
+   "processed_by": "tools/chess_3d_bake.gd: reshaped and recoloured"
   },
   {
    "file": "media/hub/game_art/chess_3d/tile.webp",

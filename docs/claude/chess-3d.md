@@ -33,10 +33,10 @@ not tried on a phone, sounds unheard.
 pieces; the others fall and dissolve). The second a blow lands is measured by the bake tool (fastest hand) and kept in `people.res` meta "hit".
 Options: Fights Full / Short, Fight camera, Piece signs.
 
-## Figures (`games/chess_3d/sets/basic/`, 1.4 MB, no pictures, need no import)
-`tools/chess_3d_bake.gd` (runs from an empty project): KayKit Knight = pawn and rider, Mage = bishop, Rogue + gown + crown = queen, Ranger + crown +
-white hair = king, the rook built block by block on the same skeleton, Quaternius horse. Each is one mesh, one material: the palette is in the corner
-colours, their alpha says what an army recolours (KEEP / CLOTH / METAL; `LOOK` in `_figure`).
+## Figures (`games/chess_3d/sets/<id>/`, no pictures, need no import)
+`tools/chess_3d_bake.gd` (runs from an empty project): parts of KayKit adventurers and Quaternius animals and skeletons, and a good deal made by code
+(since v4: crowns, capes, gowns, animals' trappings, whole people). Each is one mesh, one material: the palette is in the corner
+colours, their alpha says what an army recolours (KEEP / ROBE / CLOTH / METAL / GLOW; `LOOK` in `_figure`).
 
 ## Tests and pictures
 - `tools/test_chess_3d.gd -- world <seed>` (random games through the match's events: figures = pieces after every move, about 35 s),
@@ -96,9 +96,32 @@ board a moment (under 1.7 s) after the Landing instead of with it.
 - Bigger board: thinner frame, a longer lens (30 degrees) and, on a wide window, words and buttons beside the board (`_fit` / `SIDE` in `chess_3d_game.gd`) so it gets the whole height.
 - Colours: `COLORS` in `chess_3d_figure.gd` (name, cloth, the enemy's colour); `paint(color, army)` dyes both armies, `sign_look` the flat signs. White keeps light armour, Black dark. Pref `color`.
 
+## v4 (owner 2027-01-01: every set redone, four new ones)
+His words, in short: calmer and slower idling; "a more dramatic change in sizes" (rook 2x, bishop 1.8x, queen 2x, king 2.5x the old
+heights); Royal Guard, Crypt and Ink Clan redressed after his chess-set photo; "start making some of the other sets" (soccer,
+holidays, mythology, war). Eight sets now: `basic ninja crypt pirates soccer holiday myth war`.
+- **Sizes are data**: in `set.json` `size` x `tall` (see ADD_A_SET.md). `tall` stretches the body only; the head keeps its own
+  proportions (`_keep_head` in `_figure`). Height = size x (1.24 x tall + what is above the head bone at y 1.24).
+- **Tall pieces hide small ones**, so: the start view looks down more steeply (`World.HOME_PITCH`), and a tall figure gets a soft
+  see-through **window** where it stands before a smaller piece or a legal square (`_windows` / `_who_hides`, ten times a second),
+  and before the two fighters during a fight (`_duel_windows`). The window is cut in the "gone" shader (`hole[2]`, screen
+  positions), so it costs no shader of its own. A tap goes to what is seen in the window (`pick`); a second tap on the picked
+  piece reaches the one behind it. `plain_windows = true` = none (pictures of a set).
+- **Idle**: each piece's `calm` (0.45 = under half speed; animals 0.6), blended in over half a second. Figures now step every
+  frame (`world.lazy` 1; was every second one, which made them jerk).
+- **Variants**: a piece may have several figures (`"variants"`), one per column; they stay with their piece for the whole game.
+  Guard: shield shapes and armour shades; Crypt: one without a head; soccer: numbers and faces; holiday, myth, war: what they carry.
+- **Wear and tear** is painted by the figure shader from two numbers in the mesh (UV2: how worn, how much warmer or colder), so it
+  needs no picture. Bishops have a colour band of their own (`robe` in `look`: soft beige / near black), trimmed in the team's.
+- Castling: the rook now walks round its king along the edge of the board; it no longer jumps over someone four times a pawn's height.
+- **The bake tool is five files**, each extending the one before: `chess_3d_shapes.gd` (lathes, tubes, balls, boxes, letters),
+  `chess_3d_parts.gd` (library parts, crowns, capes, gowns, weapons), `chess_3d_beasts.gd` (animals), `chess_3d_folk.gd` (`_doll`: a
+  whole person from code with a library head; soccer, holiday, myth, war), `chess_3d_bake.gd` (recipes `SETS`, saving).
+- Not from any real club, country, army or film: no crests, badges or real names (docs/chess_3d/SET_IDEAS.md).
+
 ## Where the build stands (second work order; update after every step)
 - 2027-01-01 step 12 (bug-test pass + new-game-requirements): two screen tests joined `tools/test_chess_3d.gd`.
-  `-- levels <seed>`: a bot taps a WHOLE game against Easy, Normal and Hard, each in the 3D and the 2D view, at every animation
+  `-- levels <seed> [1 / 2 = one half]`: a bot taps a WHOLE game against Easy, Normal and Hard, each in the 3D and the 2D view, at every animation
   speed and with every shipped set, leaves and resumes each game once (about 12 minutes). `-- ends`: every special move and
   every way a game ends (mate, stalemate, three times the same position, 50 moves, too little to mate, both castlings for both
   armies, taking in passing, a pawn becoming each piece) tapped on the screen in 3D, 3D without animation and 2D.

@@ -2,31 +2,44 @@
 	"id": "basic",
 	"name": "Royal Guard",
 	"name_es": "Guardia Real",
-	"about": "Knights, wizards and stone towers: the set every game starts with.",
-	"about_es": "Caballeros, magos y torres de piedra: el juego con el que empieza toda partida.",
+	"about": "Knights, wizards and stone towers: the set every game starts with. The dark army rides to war on an elephant.",
+	"about_es": "Caballeros, magos y torres de piedra: el juego con el que empieza toda partida. El ejército oscuro va a la guerra en elefante.",
 	"order": 0,
 	"unlock": [{"type": "free"}],
 	"recolour": true,
 	"anims": "people",
 	"pieces": {
-		"pawn": {"model": "pawn", "size": 0.37, "idle": "idle", "room": 0.38, "height": 0.81},
-		"knight": {"model": "rider", "size": 0.39, "idle": "ride", "room": 0.54, "height": 1.36, "leaps": true, "deaths": ["death"], "quiet": true,
-			"mount": {"model": "horse", "anims": "horse_anims", "size": [0.19, 0.21, 0.185], "seat": [0, 0.445, -0.045], "bone": "Torso2",
-				"clips": {
-					"walk": ["ride", "walk"], "run": ["ride", "run"], "jump": ["ride", "jump"],
-					"slash": ["ride_slash", "idle"], "stab": ["ride_slash", "idle"], "slice": ["ride_slash", "idle"],
-					"chop": ["ride_chop", "idle"], "leap": ["ride_chop", "idle"], "butt": ["ride", "butt"],
-					"hit": ["ride_hit", "hit"], "hit2": ["ride_hit", "hit"], "block": ["ride_hit", "hit"],
-					"death": ["death2", "death"], "death2": ["death2", "death"], "cheer": ["ride_cheer", "idle2"]
-				}}},
-		"bishop": {"model": "bishop", "size": 0.45, "idle": "idle2", "room": 0.41, "height": 1.12, "ranged": true},
-		"rook": {"model": "rook", "size": 0.49, "idle": "idle", "room": 0.41, "height": 1.08, "stone": true, "heavy": true, "guard": "idle", "block": "hit"},
-		"queen": {"model": "queen", "size": 0.56, "idle": "idle2", "room": 0.45, "height": 1.4},
-		"king": {"model": "king", "size": 0.62, "idle": "idle", "room": 0.47, "height": 1.55}
+		"pawn": {"model": "pawn", "variants": ["pawn", "pawn_b", "pawn_c", "pawn_d"], "size": 0.37, "idle": "guard", "room": 0.38, "height": 0.81},
+		"knight": {
+			"model": "rider",
+			"size": 0.46,
+			"idle": "ride",
+			"room": 0.66,
+			"height": 1.95,
+			"leaps": true,
+			"deaths": ["death"],
+			"quiet": true,
+			"mount": {"model": "horse", "anims": "horse_anims", "size": [0.235, 0.28, 0.235], "seat": [0, 0.63, -0.03], "bone": "Torso2"}
+		},
+		"bishop": {"model": "bishop", "size": 0.66, "tall": 1.32, "idle": "idle2", "room": 0.45, "height": 2.0, "ranged": true},
+		"rook": {
+			"model": "rook",
+			"size": 0.62,
+			"tall": 1.63,
+			"idle": "idle",
+			"room": 0.45,
+			"height": 2.16,
+			"stone": true,
+			"heavy": true,
+			"guard": "idle",
+			"block": "hit"
+		},
+		"queen": {"model": "queen", "size": 0.8, "tall": 1.5, "idle": "idle2", "room": 0.52, "height": 2.8},
+		"king": {"model": "king", "size": 0.92, "tall": 1.7, "idle": "idle_2h", "room": 0.56, "height": 3.85}
 	},
 	"look": {
-		"light": {"cloth": "2f6fe0", "metal": "e3d8bd", "deep": "6f6654", "edge": "ffd98a"},
-		"dark": {"cloth": "b3202c", "metal": "4a4a5c", "deep": "15131d", "edge": "ff5a3c"}
+		"light": {"cloth": "2f6fe0", "metal": "e3d8bd", "deep": "6f6654", "edge": "ffd98a", "robe": "efe3c8"},
+		"dark": {"cloth": "b3202c", "metal": "4a4a5c", "deep": "15131d", "edge": "ff5a3c", "robe": "24222c"}
 	},
 	"fight": {
 		"pawn": [["slash", "block"], ["stab", "kill"]],
@@ -37,9 +50,18 @@
 	},
 	"answer": {"knight": "slash", "rook": "punch", "queen": "slice", "king": "slice2"},
 	"deaths": ["death", "death2"],
-	"signature": {
-		"queen>queen": [["slice", "block"], ["slash", "block"], ["spin2", "kill"]]
-	},
+	"signature": {"queen>queen": [["slice", "block"], ["slash", "block"], ["spin2", "kill"]]},
 	"hit": {"shoot": 0.28, "summon": 1.6, "cast": 0.9, "butt": 0.45},
-	"sfx": {}
+	"sfx": {},
+	"dark": {
+		"pieces": {
+			"knight": {
+				"mount": {"model": "elephant", "anims": "bull_anims", "size": [0.2, 0.25, 0.18], "seat": [0, 0.95, -0.05], "bone": "Torso2", "at": [0, 0, -0.06]},
+				"height": 2.25,
+				"room": 0.68
+			},
+			"queen": {"model": "queen_dark", "size": 0.78, "tall": 1.36, "idle": "idle2", "room": 0.52, "height": 2.9},
+			"king": {"model": "king_dark", "size": 0.92, "tall": 1.8, "idle": "idle_2h", "room": 0.56, "height": 3.7}
+		}
+	}
 }
