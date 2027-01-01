@@ -1962,7 +1962,7 @@ class _PlayPlate extends Control:
 				_round(Rect2(drop, Vector2(w, h)), shade, h * 0.45)
 				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.4), h * 0.45)
 				for i in 3:
-					draw_arc(Vector2(w - h * (0.36 + 0.06 * i), h * (0.12 + 0.2 * i)) + sink, h * 0.17, PI * 0.2, PI * 0.8, 12, c.lightened(0.25), 3.0, true)
+					draw_arc(Vector2(w - h * [0.34, 0.26, 0.34][i], h * (0.12 + 0.2 * i)) + sink, h * 0.15, PI * 0.2, PI * 0.8, 12, c.lightened(0.25), 3.0, true)
 				var pad3 := PackedVector2Array([Vector2(h * 0.6, h * 0.55) + sink])
 				for i in 25:
 					var a3 := -0.25 + (TAU - 0.6) * i / 24.0 + 0.35
