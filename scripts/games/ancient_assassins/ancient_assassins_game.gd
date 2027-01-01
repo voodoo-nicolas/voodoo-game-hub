@@ -1075,6 +1075,7 @@ func _open_contracts() -> void:
 		col.add_child(ladder_info)
 		col.add_child(go)
 	go.pressed.connect(_on_ladder_start.bind(ov))
+	home.dress_play.call_deferred(go)   # the main action of this screen wears the game's own plank, not green (STANDARDS §9.8a)
 	_on_ladder_pick(_next_contract())
 	home._show_overlay(ov)
 
