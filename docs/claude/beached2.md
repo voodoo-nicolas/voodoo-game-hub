@@ -136,7 +136,7 @@ Owner, 2026-12-13: "make it as a new game, hidden in dev mode in the hub, Beache
 - **Animations**: every job photographed with the clip it plays (`... jobs`); listening at the rock played the idle clip, fixed.
 - Cave: proposal in `docs/beached2/CAVE_IDEAS.md`, not built.
 
-## Three Rooms: the cave (2027-01-01, pack v21; owner: "Build Three Rooms", idea B of docs/beached2/CAVE_IDEAS.md)
+## Three Rooms: the cave (2027-01-01, pack v21 LIVE; owner: "Build Three Rooms", idea B of docs/beached2/CAVE_IDEAS.md)
 - **Files**: `beached2_cave_data.gd` = rules without nodes (rooms, doors, things, walking, notes, paintings, labels, what she says); `beached2_cave.gd` = the picture (rooms built the first time she enters, doors, `Mural` with the paintings, pools, nest, mushrooms, the way in at the rock). The rooms lie on the same island plane far west (x < -9000); `Cave.room_of(p)` tells which.
 - **Where she is**: `engine.place` ("" island, "hall", "tide", "glow"), saved. Only `engine.cave_go(to)` changes it; the game's `_move_place` fades and calls `world.go`. Her work waits during the fade. Work on the island brings her out by itself, the moss bed brings her in.
 - **Hall**: 12 paintings that fill up from `stats` / `flags.odd` (`engine.deed(p)`), 16 exhibits with labels (`put_exhibit`), the letter stone with the Tenant's notes.
