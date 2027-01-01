@@ -223,6 +223,7 @@ func _build_ui() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "chain", "play_color": Color("ffb347"),  # STANDARDS §9.8a
 		"accent": HomeKit.LIME,
 		"subtitle": "Start your word where the last one ended.",
 		"logo": _draw_home_logo,
