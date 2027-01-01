@@ -1,6 +1,6 @@
 {
- "hash": "7038bdeb8ade0123",
- "date": "2026-12-31",
+ "hash": "eb2548c646561a83",
+ "date": "2027-01-01",
  "screens": [
   {
    "id": "landing",
@@ -78,7 +78,7 @@
    "id": "won",
    "boxes": 1,
    "names": [
-    "@PanelContainer@495 (PanelContainer)"
+    "@PanelContainer@487 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -86,7 +86,7 @@
    "id": "lost",
    "boxes": 1,
    "names": [
-    "@PanelContainer@656 (PanelContainer)"
+    "@PanelContainer@642 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -166,7 +166,7 @@
    "id": "won",
    "boxes": 1,
    "names": [
-    "@PanelContainer@496 (PanelContainer)"
+    "@PanelContainer@486 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -174,7 +174,7 @@
    "id": "lost",
    "boxes": 1,
    "names": [
-    "@PanelContainer@656 (PanelContainer)"
+    "@PanelContainer@546 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -254,7 +254,7 @@
    "id": "won",
    "boxes": 1,
    "names": [
-    "@PanelContainer@493 (PanelContainer)"
+    "@PanelContainer@490 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
@@ -262,7 +262,7 @@
    "id": "lost",
    "boxes": 1,
    "names": [
-    "@PanelContainer@648 (PanelContainer)"
+    "@PanelContainer@540 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }
