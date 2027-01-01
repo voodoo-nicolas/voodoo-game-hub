@@ -432,7 +432,7 @@ class Menu extends Base:
 		var land := add_screen("landing", "landing", hero, false)
 		land.add_child(hero)
 		_bare(corner(land, "←", kit._on_hub_pressed))
-		title_lbl = title(land, kit.tr("ROAD RAGE"))
+		title_lbl = title(land, kit.tr("KARTING CHAOS"))
 		title_lbl.add_theme_color_override("font_color", GOLD)
 		play_btn = _go("PLAY", _on_play)
 		play_btn.name = "Play"
@@ -1149,34 +1149,34 @@ class Menu extends Base:
 				painted.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				title_lbl.get_parent().add_child(painted)
 			var pr: Rect2 = hero.pic_rect()
-			painted.position = pr.position + pr.size * Vector2(0.18, 0.08)
-			painted.size = pr.size * Vector2(0.65, 0.3)
+			painted.position = pr.position + pr.size * Vector2(0.16, 0.01)
+			painted.size = pr.size * Vector2(0.69, 0.42)
 		if hero.pic != null:
-			# The owner's picture: its title and karts stay clear. On a wide screen the buttons sit over the
-			# empty road in its lower right corner, Records / Options in its lower left; upright, under it.
+			# The owner's picture: its title and drivers stay clear. On a wide screen one low row, Records / Options /
+			# Garage / Shop at the left and the race buttons beside them, over wheels and road; upright, under it.
 			var r: Rect2 = hero.pic_rect()
 			if wide:
-				cw = r.size.x * 0.29
-				x = r.position.x + r.size.x * 0.685
-				y = r.position.y + r.size.y * 0.63
-				var ph := r.size.y * 0.17
-				var sh := maxf(r.size.y * 0.115, 98.0)      # 48 dp at the least
-				play_btn.position = Vector2(x, y)
-				play_btn.size = Vector2(cw, ph)
-				race_btn.position = Vector2(x, y + ph + 10.0)
-				race_btn.size = Vector2(cw / 2.0 - 6.0, sh)
-				duo_btn.position = Vector2(x + cw / 2.0 + 6.0, y + ph + 10.0)
-				duo_btn.size = Vector2(cw / 2.0 - 6.0, sh)
-				# on a small window the buttons keep their least height: stack by what they really got,
-				# and lift the stack if it would leave the picture
-				var real_ph := play_btn.size.y
-				var real_sh := race_btn.size.y
-				y = minf(y, r.end.y - real_ph - 10.0 - real_sh - 14.0)
-				play_btn.position.y = y
-				race_btn.position.y = y + real_ph + 10.0
-				duo_btn.position.y = y + real_ph + 10.0
+				var sh := maxf(r.size.y * 0.14, 98.0)      # 48 dp at the least
+				var foot := s.y - 44.0      # the small footer line lies under the buttons
 				icons.size = Vector2(392, 96)
-				icons.position = Vector2(r.position.x + r.size.x * 0.02, r.end.y - 96.0 - r.size.y * 0.03)
+				icons.position = Vector2(r.position.x + r.size.x * 0.015, foot - 96.0)
+				x = maxf(r.position.x + r.size.x * 0.34, icons.position.x + 408.0)
+				var row := r.end.x - r.size.x * 0.015 - x
+				y = foot - sh
+				if row >= 620.0:
+					var pw := row * 0.42
+					play_btn.position = Vector2(x, y)
+					play_btn.size = Vector2(pw, sh)
+					x += pw + 14.0
+					cw = row - pw - 14.0
+				else:      # large text or a narrow window: PLAY on its own line above the other two
+					cw = row
+					play_btn.position = Vector2(x, y - sh - 10.0)
+					play_btn.size = Vector2(cw, sh)
+				race_btn.position = Vector2(x, y)
+				race_btn.size = Vector2(cw / 2.0 - 6.0, sh)
+				duo_btn.position = Vector2(x + cw / 2.0 + 6.0, y)
+				duo_btn.size = Vector2(cw / 2.0 - 6.0, sh)
 			else:
 				y = r.end.y + 16.0
 				play_btn.position = Vector2(x, y)

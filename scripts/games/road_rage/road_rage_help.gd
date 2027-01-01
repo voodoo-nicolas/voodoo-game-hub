@@ -4,7 +4,7 @@ extends RefCounted
 ## Written from road_rage_engine.gd / road_rage_game.gd; keep it in step with them.
 
 const ID := "road_rage"
-const TITLE := "Road Rage"
+const TITLE := "Karting Chaos"
 const GOAL := "Finish ahead of five rivals, using the items you pick up on the way."
 const HOW := [
 	"Hold the phone sideways. The stick steers; GAS, BRAKE, DRIFT and ITEM are the four buttons. With 'Accelerate by itself' on (Options), the kart drives without GAS.",

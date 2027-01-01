@@ -48,7 +48,7 @@ Monetization is built but **not live**: `store.gd`, `store_billing.gd`, `paywall
   - `ink-ninja.md`: Ink Ninja (round 11: structures, lakes + drawbridge, spike boards, night stages, torch, secrets)
   - `moon-lander.md`: Moon Lander (id `moon_lander`: Classic stays as it is; RELOADED in 3D with campaign, expedition, rescue, races, daily, hangar)
   - `death.md`: DEATH (id `death`: skeleton artillery; sprite bake from the 3D skeleton, map maker, terrain shader, computer player, milestones M0-M4)
-  - `road-rage.md`: Road Rage (id `road_rage`: 3D kart racing with items; track data, race engine, 3D world, computer drivers, what is not built)
+  - `road-rage.md`: Karting Chaos (id `road_rage`, "Road Rage" until 2027-01-01: 3D kart racing with items; track data, race engine, 3D world, computer drivers, what is not built)
   - `throttle.md`: Muddy Throttle (id `throttle`, "Throttle" until 2027-01-01: 3D dirt-bike racing built on Road Rage; courses, jump and trick physics, land shader, practice medals, what is not built)
   - `wave-kings.md`: Wave King (id `wave_kings`, "Wave Kings" until 2026-12-30: 3D powerboat racing built on Throttle; water and waves shared by engine and shader, three hulls, river runs, tests)
   - `mini-racers.md`: Mini Racers (id `mini_racers`: tiny convertibles in a giant house, built on Road Rage; courses and animals as data, sculpted shapes, shaders, tools, tests)

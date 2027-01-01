@@ -163,3 +163,9 @@ not apply). Generic pool hall and tables, no brand on them.
   picture `D:/dev/minigame art/road rage/muddy.png`. Replaces Throttle's pictures of 2026-12-30: Landing
   `games/throttle/landing_bg.jpg` (JPEG q88, not cropped), hub tile (320x180) and preview (960x540) scaled whole.
 - Owner's AI art (Gemini or ChatGPT).
+
+## Karting Chaos (2027-01-01)
+- `karting_chaos_landing_src.png` (1672x941): karts with items on a coast track, "Karting Chaos" painted in. The owner's
+  picture `D:/dev/minigame art/road rage/karting.png`. Replaces Road Rage's pictures: Landing
+  `games/road_rage/landing_bg.jpg` (JPEG q88, not cropped), hub tile (320x180) and preview (960x540) scaled whole.
+- Owner's AI art (Gemini or ChatGPT).
