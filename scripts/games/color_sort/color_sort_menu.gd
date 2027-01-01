@@ -843,6 +843,8 @@ class StepArt extends Control:
 
 ## Every control the kit adds to a card later: the game's palette, round pills, its font on headings.
 static func card_restyle(n: Node) -> void:
+	if _in_options(n):
+		return   # the rows of the Options menu keep the plain letters, all of them; its headings wear the title font
 	if n is Button:
 		var b: Button = n
 		var radius := int(maxf(b.custom_minimum_size.y, 56.0) / 2.0)
@@ -872,6 +874,15 @@ static func card_restyle(n: Node) -> void:
 			sb.set_corner_radius_all(24)
 			sb.border_color = Color(CYAN, 0.35)
 			n.add_theme_stylebox_override("panel", sb)
+
+## True for what sits inside a section ("OptBox_...") of the folding Options menu.
+static func _in_options(n: Node) -> bool:
+	var p := n.get_parent()
+	while p != null:
+		if p.name.begins_with("OptBox_"):
+			return true
+		p = p.get_parent()
+	return false
 
 static func card_restyle_later(n: Node) -> void:
 	card_restyle.call_deferred(n)
