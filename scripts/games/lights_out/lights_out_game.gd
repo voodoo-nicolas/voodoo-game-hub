@@ -285,6 +285,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "lamps", "play_color": Color("ffb42e"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "Tap to flip a light and its neighbours. Turn them all off.",
 		"logo": _draw_home_logo,
