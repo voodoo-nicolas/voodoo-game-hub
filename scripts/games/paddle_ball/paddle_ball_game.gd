@@ -378,6 +378,7 @@ func _build_home() -> void:
 		"retro": true,
 		"help": preload("res://scripts/games/paddle_ball/paddle_ball_help.gd"),
 		"info": info,
+		"play_look": "neon", "play_color": Color("3cd2ff"),  # STANDARDS §9.8a
 		"accent": HomeKit.PINK,
 		"subtitle": "First to 7 points. Slide to move your paddle.",
 		"logo": _draw_home_logo,
