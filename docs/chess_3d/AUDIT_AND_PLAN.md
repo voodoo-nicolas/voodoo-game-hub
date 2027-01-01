@@ -366,6 +366,11 @@ real purchase or `ownsGame` can be tested; D6 before step 5.
 
 ## 8. Decisions for the owner
 
+**Owner 2026-12-31: "yes, start on building it all"**, with a list of set ideas (`docs/chess_3d/SET_IDEAS.md`). D1-D7 were not
+answered, so the build runs on the recommended column below until a decision blocks: D3 baked models, D4 lessons after the sets and
+no Skull look, D5 a subscriber does not count as owning a game. D1 and D2 (server, store code, money) are NOT built on a guess:
+Chess 3D gets the unlock entries and the shop with test billing, and the real purchase and `ownsGame` routes wait for the owner.
+
 | # | Decision | Recommended |
 |---|---|---|
 | D1 | `ownsGame` route: A server-checked / B cloud flag / C phone bridge (5.3) | A |
