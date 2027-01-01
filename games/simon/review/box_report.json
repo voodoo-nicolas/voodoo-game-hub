@@ -1,13 +1,11 @@
 {
- "hash": "efec26278199fd08",
- "date": "2026-12-24",
+ "hash": "6011a1604041ff13",
+ "date": "2026-12-31",
  "screens": [
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "▶  PLAY (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -36,30 +34,26 @@
   },
   {
    "id": "over",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@45 (PanelContainer)",
-    "CONTINUE  ❤ 1 (Button)",
-    "@PanelContainer@309 (PanelContainer)"
+    "@PanelContainer@239 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "over_out",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@45 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@309 (PanelContainer)"
+    "@PanelContainer@239 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "▶  PLAY (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -88,30 +82,26 @@
   },
   {
    "id": "over",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@45 (PanelContainer)",
-    "CONTINUE  ❤ 1 (Button)",
-    "@PanelContainer@309 (PanelContainer)"
+    "@PanelContainer@239 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "over_out",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@45 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@309 (PanelContainer)"
+    "@PanelContainer@239 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "▶  PLAY (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -140,21 +130,19 @@
   },
   {
    "id": "over",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@45 (PanelContainer)",
-    "CONTINUE  ❤ 1 (Button)",
-    "@PanelContainer@309 (PanelContainer)"
+    "@PanelContainer@239 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "over_out",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@45 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@309 (PanelContainer)"
+    "@PanelContainer@239 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

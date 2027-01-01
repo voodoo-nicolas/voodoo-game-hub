@@ -553,6 +553,7 @@ func _build_home() -> void:
 		"retro": true,
 		"help": preload("res://scripts/games/simon/simon_help.gd"),
 		"info": info,
+		"play_look": "pads", "play_color": Color("35c2e8"),  # STANDARDS §9.8a
 		"accent": HomeKit.LIME,
 		"subtitle": "Watch the lights, then repeat the sequence. It grows every round.",
 		"logo": _draw_home_logo,
