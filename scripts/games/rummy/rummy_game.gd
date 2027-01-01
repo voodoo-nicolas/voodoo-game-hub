@@ -198,6 +198,7 @@ func _build_ui() -> void:
 		"menu_color": Color("3c9bff"),
 		"help": HELP,
 		"info": info,
+		"play_look": "fan", "play_color": Color("d0455a"),  # STANDARDS §9.8a
 		"accent": HomeKit.PINK,
 		"solo_heading": "vs Computer",
 		"subtitle": "Draw, meld, lay off and discard. Go out first.",
