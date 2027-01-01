@@ -373,6 +373,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help (money model, owner 2026-12-23)
 		"help": preload("res://scripts/games/trivia/trivia_help.gd"),
 		"info": info,
+		"play_look": "buzzer", "play_color": Color("ff4f6d"),  # STANDARDS §9.8a
 		"accent": HomeKit.PURPLE,
 		"subtitle": "Ten questions. Answer fast for more points.",
 		"logo": _draw_home_logo,
