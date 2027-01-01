@@ -489,6 +489,7 @@ func _build_home() -> void:
 		"landing_colors": [Color("07021a"), Color("200a44")],
 		"help": preload("res://scripts/games/yacht/yacht_help.gd"),
 		"info": info,
+		"play_look": "die", "play_color": Color("e0594a"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "Five dice, three rolls, thirteen boxes to fill.",
 		"logo": _draw_home_logo,
