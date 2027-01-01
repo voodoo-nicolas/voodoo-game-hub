@@ -258,7 +258,6 @@ func _build_ui() -> void:
 	next_btn.add_theme_font_size_override("font_size", 34)
 	next_btn.visible = false
 	next_btn.focus_mode = Control.FOCUS_NONE
-	_go_look(next_btn, 48)   # the same solid green as HIT (the theme's see-through button was lost on the grass)
 	next_btn.pressed.connect(_next_hole)
 	add_child(next_btn)
 	next_btn.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -294,6 +293,7 @@ func _build_ui() -> void:
 		# Own skins (_set_skin): the course is lit in 3D, the kit filter would flatten it.
 		"help": HELP,
 		"info": info,
+		"play_look": "candy", "play_color": Color("ff6fb5"),  # STANDARDS §9.8a
 		"accent": PINK,
 		#"subtitle": "Ramps, loops and a windmill tunnel, floating over the clouds.",
 		"subtitle": "Ramps, loops and a windmill tunnel, floating high over a candy sea.",
@@ -319,6 +319,7 @@ func _build_ui() -> void:
 		"board_note": "Holes you finished under par, in any round.",
 	})
 	add_child(home)
+	home.dress_play(next_btn)   # Next hole looks like PLAY (§9.8a)
 	home.track_help_button(undo_btn, "↩")
 	if info:
 		add_child(info)
@@ -335,7 +336,7 @@ func _fit_wide() -> void:
 	card.offset_left = maxf(16.0, (size.x - 680.0) / 2.0)
 	card.offset_right = -card.offset_left
 
-## The solid green look of the two main buttons (HIT, Next hole).
+## The solid green look of HIT.
 func _go_look(b: Button, radius: int) -> void:
 	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var sb := StyleBoxFlat.new()
