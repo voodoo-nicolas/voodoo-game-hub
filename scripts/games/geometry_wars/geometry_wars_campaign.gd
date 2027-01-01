@@ -24,6 +24,8 @@ extends Control
 signal play_level(id: int, hardcore: bool, drone: String)
 signal closed
 
+var kit: Control   # the game's Landing kit: dresses this screen's Play like the Landing's
+
 const HomeKit = preload("res://scripts/games/geometry_wars/home_kit.gd")
 const Levels = preload("res://scripts/games/geometry_wars/geometry_wars_levels.gd")
 const Drones = preload("res://scripts/games/geometry_wars/geometry_wars_drones.gd")
@@ -939,6 +941,8 @@ func _show_card(id: int) -> void:
 	row.add_child(close)
 	var play := HomeKit.neon_button("▶  " + tr("Play"), HomeKit.GO, 28, 64)
 	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if kit:
+		kit.dress_play(play)
 	play.pressed.connect(_on_play.bind(id))
 	row.add_child(play)
 	_finish_card()   # was: _card.visible = true
