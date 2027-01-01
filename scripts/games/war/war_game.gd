@@ -380,6 +380,7 @@ func _build_home() -> void:
 		"menu_color": Color("ff3b30"),
 		"help": preload("res://scripts/games/war/war_help.gd"),
 		"info": info,
+		"play_look": "slash", "play_color": Color("e0394f"),  # STANDARDS §9.8a
 		"accent": HomeKit.PINK,
 		"subtitle": "Flip, compare, win the cards. Take all 52!",
 		"logo": _draw_home_logo,
