@@ -216,6 +216,7 @@ func _build_ui() -> void:
 		"retro": true,
 		"help": HELP,
 		"info": info,
+		"play_look": "cloud", "play_color": Color("e8f4ff"),  # STANDARDS §9.8a
 		"accent": HOPPER,
 		"subtitle": "Bounce up and up. Hold a side of the screen to steer.",
 		"logo": _draw_home_logo,
