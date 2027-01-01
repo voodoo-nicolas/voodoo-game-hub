@@ -926,6 +926,7 @@ func _build_home() -> void:
 		"menu_color": Color("ffd23c"),
 		"help": preload("res://scripts/games/solitaire/solitaire_help.gd"),
 		"info": info,
+		"play_look": "crown", "play_color": Color("e8b93a"),  # STANDARDS §9.8a
 		"accent": HomeKit.LIME,
 		"subtitle": "Classic Klondike: build up the foundations from Ace to King.",
 		"logo": _draw_home_logo,

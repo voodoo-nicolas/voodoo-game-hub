@@ -416,6 +416,7 @@ func _build_home() -> void:
 		"menu_color": Color("ff8a1e"),
 		"help": preload("res://scripts/games/speed/speed_help.gd"),
 		"info": info,
+		"play_look": "chevrons", "play_color": Color("ff5a3c"),  # STANDARDS §9.8a
 		"accent": HomeKit.PINK,
 		"subtitle": "No turns — race the computer to empty your hand.",
 		"logo": _draw_home_logo,
@@ -492,6 +493,8 @@ func _help_play() -> bool:
 ## §19f: only the first button of a pop-up keeps its box.
 func _bare_dialog(d: Control) -> void:
 	for b in d.find_children("*", "Button", true, false).slice(1):
+		if b.text == tr("Start"):   # the card's main button: the level line above it is the bare one
+			continue
 		HomeKit.bare_button(b, HomeKit.BUTTON)
 
 ## ⚙ Options: the card backs (subscriber looks).
