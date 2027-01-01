@@ -227,6 +227,7 @@ func _build_ui() -> void:
 		"landing_art": true,
 		"help": HELP,
 		"info": info,
+		"play_look": "marble", "play_color": Color("4aa8ff"),  # STANDARDS §9.8a
 		"accent": Color("4fc3f7"),
 		"subtitle": "Tilt your phone, roll the marble home, miss the holes.",
 		"logo": _draw_home_logo,
@@ -250,7 +251,7 @@ func _build_ui() -> void:
 		"helps": [{"text": "💡 Hint", "how": "Shows the way ahead for a few seconds. A maze cleared with a hint opens the next one but does not count on the leaderboard.", "action": _hint_now}],
 		"board": "Mazes cleared",
 		"board_note": "Mazes cleared in any mode.",
-		"options": _add_game_options,
+		"options_controls": _add_game_options,
 	}
 	cfg["art"] = ART
 	home = HomeKit.new(cfg)
@@ -290,7 +291,6 @@ func _layout() -> void:
 	board.queue_redraw()
 
 func _add_game_options(body: VBoxContainer) -> void:
-	body.add_child(home.section("Controls"))
 	body.add_child(home.choice_row(["Tilt the phone", "Touch joystick"], 1 if _touch_pref() else 0, _pick_controls))
 	body.add_child(HomeKit.label(tr("Tilt needs a motion sensor. Without one (PC, some browsers) the touch joystick is used anyway."), 22, HomeKit.DIM, true))
 	body.add_child(home.section("Tilt sensitivity"))
