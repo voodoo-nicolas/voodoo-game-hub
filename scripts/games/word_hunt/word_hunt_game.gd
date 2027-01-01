@@ -512,6 +512,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "tiles", "play_color": Color("ffcf5a"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Drag across touching letters to make words. Three minutes!",
 		"logo": _draw_home_logo,
