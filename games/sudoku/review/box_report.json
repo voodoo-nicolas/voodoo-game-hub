@@ -1,18 +1,21 @@
 {
- "hash": "638bf916f897a74e",
- "date": "2026-12-23",
+ "hash": "4713fbee64d5170f",
+ "date": "2027-01-01",
  "screens": [
   {
    "id": "landing",
-   "boxes": 2,
-   "names": [
-    "PLAY (Button)",
-    "NEW PUZZLE (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "level",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "daily",
    "boxes": 0,
    "names": [],
    "run": "phone 405x720"
@@ -27,19 +30,50 @@
    "id": "options",
    "boxes": 0,
    "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "hint",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@37 (PanelContainer)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "result",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@338 (PanelContainer)"
+   ],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 2,
-   "names": [
-    "PLAY (Button)",
-    "NEW PUZZLE (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "level",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "daily",
    "boxes": 0,
    "names": [],
    "run": "landscape 1280x720"
@@ -54,19 +88,50 @@
    "id": "options",
    "boxes": 0,
    "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "hint",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@37 (PanelContainer)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "result",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@339 (PanelContainer)"
+   ],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 2,
-   "names": [
-    "PLAY (Button)",
-    "NEW PUZZLE (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "level",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "daily",
    "boxes": 0,
    "names": [],
    "run": "PC 1540x720"
@@ -81,6 +146,34 @@
    "id": "options",
    "boxes": 0,
    "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "play",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "hint",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@37 (PanelContainer)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "pause",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "result",
+   "boxes": 1,
+   "names": [
+    "@PanelContainer@339 (PanelContainer)"
+   ],
    "run": "PC 1540x720"
   }
  ]
