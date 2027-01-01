@@ -70,8 +70,7 @@ void fragment() {
 static var _shader: Shader
 static func _material(w, kind: int) -> Material:
 	if _shader == null:
-		_shader = Shader.new()
-		_shader.code = SHADER
+		_shader = w.Fx._shader(SHADER)
 	var m := ShaderMaterial.new()
 	m.shader = _shader
 	m.set_shader_parameter("kind", kind)

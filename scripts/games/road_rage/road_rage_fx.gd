@@ -9,6 +9,7 @@ extends RefCounted
 ## - ridges(): hills in three hazy layers. furniture(): tyre stacks, arrow boards, a grandstand, start lamps.
 ## - air(): petals, snow, embers, dust or fireflies drifting round the camera.
 
+const Warm = preload("res://scripts/games/road_rage/warm_start.gd")
 const ART := "res://games/road_rage/art/"
 const Tracks = preload("res://scripts/games/road_rage/road_rage_tracks.gd")
 const Crowd = preload("res://scripts/games/road_rage/road_rage_crowd.gd")       # the spectators
@@ -179,8 +180,10 @@ static var _shaders := {}
 static func _shader(code: String) -> Shader:
 	if not _shaders.has(code):
 		var s := Shader.new()
-		s.code = code
+		Warm.code(s, code)       # may wait for its turn (warm_start.gd)
 		_shaders[code] = s
+	else:
+		Warm.need(_shaders[code])
 	return _shaders[code]
 
 static func road_material(w) -> Material:
@@ -215,6 +218,7 @@ static func ground_material(w, tint: Color) -> Material:
 		return null
 	var m := ShaderMaterial.new()
 	m.shader = _shader(GROUND_SHADER)
+	Warm.watch(m)
 	m.set_shader_parameter("detail", tex)
 	m.set_shader_parameter("tint", tint)
 	var theme := str(w.track.theme)
@@ -841,8 +845,7 @@ static func confetti(w, kart: Node3D) -> void:
 
 ## A kart made of light: clear in the middle, bright at its edges, thin lines running down it.
 static func ghost_material(col: Color) -> ShaderMaterial:
-	var sh := Shader.new()
-	sh.code = """shader_type spatial;
+	var sh := _shader("""shader_type spatial;
 render_mode unshaded, cull_back, blend_add, depth_draw_never, shadows_disabled;
 uniform vec3 tint : source_color = vec3(0.4, 0.9, 1.0);
 uniform float strength = 1.0;
@@ -856,7 +859,7 @@ void fragment() {
 	ALBEDO = tint * (0.16 + edge * 0.95) * lines;
 	ALPHA = strength;
 }
-"""
+""")
 	var m := ShaderMaterial.new()
 	m.shader = sh
 	m.set_shader_parameter("tint", col)

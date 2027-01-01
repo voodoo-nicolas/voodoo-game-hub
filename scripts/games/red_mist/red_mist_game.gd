@@ -34,6 +34,15 @@ const Rifle = preload("res://scripts/games/red_mist/red_mist_rifle.gd")
 const HELP = preload("res://scripts/games/red_mist/red_mist_help.gd")
 const MenuStyles = preload("res://scripts/games/red_mist/menu_styles.gd")
 const HomeKit = preload("res://scripts/games/red_mist/home_kit.gd")
+const Warm = preload("res://scripts/games/red_mist/warm_start.gd")
+## Every kind of StandardMaterial3D the world uses, for warm_start.gd (Warm.plain_of lists them; a kind missing here
+## only means a short stop on a first start).
+const PLAIN := [
+	{"cull_mode": 2},                                          # the people as they come out of their files
+	{"cull_mode": 2, "vertex_color_use_as_albedo": true},
+	{"disable_fog": true, "shading_mode": 0},
+	{"shading_mode": 0},
+]
 const SoundLib = preload("res://scripts/games/red_mist/sound_lib.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
@@ -107,6 +116,7 @@ var layers_live: Array = []
 var view                            # the 3D world (red_mist_world.gd)
 var rifle_vp                        # the rifle at the naked eye (red_mist_rifle.gd)
 var lip_vp                         # what you lie behind (Rifle.Lip)
+var warm                            # warm_start.gd: no freeze when the shaders are new
 var cover: ColorRect                # over the view while a place is being built
 var brief_go: Button
 var _load_step := 0                 # frames left until the new place is built and drawn once
@@ -291,6 +301,9 @@ func _build_ui() -> void:
 	wait.offset_top = -80
 	wait.offset_bottom = -30
 	cover.add_child(wait)
+	warm = Warm.new()
+	add_child(warm)
+	warm.finished.connect(_on_warm)
 
 	_build_coach()
 	hint = HomeKit.label("", 26, Color(1, 1, 1, 0.92), true, true)
@@ -482,6 +495,8 @@ func _build_ui() -> void:
 		"records": true,  # [Dec-2026 audit] STANDARDS §3: one 🏆 RECORDS (was 3 rows: 12 rows on the Landing)
 	})
 	add_child(home)
+	warm.card({"title": tr("Getting the mission ready…"), "color": Color("ffb27a"), "dark": Color("0a0706"), "art": LANDING_ART, "top": 0.8}, warm, home)
+	warm.ahead(PLAIN, _ahead_steps, func(): return view, func() -> bool: return not playing)
 	home.track_help_button(help_btn, "🔭")
 	if info:
 		add_child(info)
@@ -786,20 +801,43 @@ func _build_world() -> void:
 	brief_go.disabled = true
 
 func _step_loading() -> void:
+	if _load_step == 3 and warm.first(func() -> void: pass):
+		return                          # is this a first start? A moment
+	if _load_step == 2 and warm.busy:
+		return                          # a first start: its shaders are being made
 	if _load_step == 2 and not view.ready_step():
 		return                          # its shadows are being drawn: a few frames more
 	_load_step -= 1
 	if _load_step == 2:
 		var q := _gfx()
-		view.build(engine, pal, skin, q)
+		var fresh: bool = view.build(engine, pal, skin, q)
 		view.sync(0.0)
 		rifle_vp.make(view, progress.kit)
 		lip_vp.make(view)
-		vp.msaa_3d = Viewport.MSAA_2X if q > 0 else Viewport.MSAA_DISABLED
+		vp.msaa_3d = Viewport.MSAA_DISABLED
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		if q > 0:
+			Warm.smooth(vp)
+		if fresh or warm.pending():
+			rifle_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			lip_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			warm.take(view, [], [rifle_vp, lip_vp])
+		else:
+			Warm.hold = false
 		_apply_camera()
 	elif _load_step == 0:
 		brief_go.disabled = false
+
+## The driver has everything: the two small pictures can be drawn too.
+func _on_warm() -> void:
+	rifle_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	lip_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+## First start only (warm_start.gd): the place PLAY would go to, built behind the menu.
+func _ahead_steps() -> Array:
+	var e = E.new()
+	e.reset("contract", level, mini(int(progress.reached), E.CONTRACTS.size() - 1))
+	return [view.build.bind(e, Scenery.palette(e.loc, skin, e.tod, e.wx), skin, _gfx()), func() -> void: view.sync(0.0)]
 
 ## How finely the world is drawn: 0 low, 1 middle, 2 high. Options: Auto goes by the graphics chip.
 func _gfx() -> int:
@@ -879,7 +917,7 @@ func _tick_always(delta: float) -> void:
 	if noise and (not playing or briefing or coaching or get_tree().paused or (home and home.is_home_visible())):
 		noise.hush()
 	# Behind the Landing's picture nobody sees the world: it rests.
-	var seen: bool = _load_step < 3 and view.engine != null and not (home and home.is_home_visible() and _landing_art() != null)
+	var seen: bool = _load_step < 3 and not warm.hidden() and view.engine != null and not (home and home.is_home_visible() and _landing_art() != null)
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if seen else SubViewport.UPDATE_DISABLED
 	if seen:
 		vp.scaling_3d_scale = view.fine(Vector2(vp.size))

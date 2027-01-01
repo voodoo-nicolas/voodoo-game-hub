@@ -10,6 +10,7 @@ extends RefCounted
 ## Look: throttle_style.gd · drawn parts: throttle_tiles.gd · pictures: tools/bake_throttle.gd.
 
 const Base = preload("res://scripts/games/throttle/menu_carousel.gd")
+const Warm = preload("res://scripts/games/throttle/warm_start.gd")
 const Tracks = preload("res://scripts/games/throttle/throttle_tracks.gd")
 const Unlocks = preload("res://scripts/games/throttle/throttle_unlocks.gd")
 const HomeKit = preload("res://scripts/games/throttle/home_kit.gd")
@@ -621,7 +622,7 @@ class Menu extends Base:
 		if stand == null:
 			var v := SubViewport.new()
 			v.own_world_3d = true
-			v.msaa_3d = Viewport.MSAA_2X
+			Warm.smooth(v)      # (until 2026-12-31: MSAA 2X everywhere)
 			v.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 			# menus are drawn larger than their own units on big windows: draw the 3D view at the screen's real size, or
 			# it shows as blocks (weak built-in chips: at its own size)

@@ -6,6 +6,7 @@ extends RefCounted
 ## Kinds: 0 plain, 1 metal, 2 a light that burns when it is dark, 3 a light that always burns, 4 glass.
 ## Surface WINDOWS: UV counts windows, the shader paints them; UV2.y = kind 5 + 8 * the wall's surface.
 
+const Warm = preload("res://scripts/games/red_mist/warm_start.gd")
 const Land = preload("res://scripts/games/red_mist/red_mist_land.gd")
 const PAK := "res://games/red_mist/art/walls.pak"
 const ART := "res://games/red_mist/art/"
@@ -114,8 +115,10 @@ static var _shaders := {}
 static func shader(code: String) -> Shader:
 	if not _shaders.has(code):
 		var s := Shader.new()
-		s.code = code
+		Warm.code(s, code)       # may wait for its turn (warm_start.gd)
 		_shaders[code] = s
+	else:
+		Warm.need(_shaders[code])
 	return _shaders[code]
 
 static func art(name: String) -> Texture2D:

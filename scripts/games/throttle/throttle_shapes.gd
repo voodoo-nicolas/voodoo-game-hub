@@ -185,6 +185,9 @@ static func plant(st: SurfaceTool, name: String, h: float, dim: float = 0.0, lea
 	var b := Basis(Vector3.UP, yaw).scaled(Vector3(k, k, k))
 	return model(st, name, Transform3D(b, Vector3(x, 0, z) - b * Vector3(mid.x, box.position.y, mid.z)), dim, leaf)
 
+## The models' own materials are never drawn, but thrown away while their shader is still being compiled the game stands
+## still until it is done (5 s on a first start, 2026-12-31).
+static var _model_mats: Array = []
 static func _read_model(name: String) -> Array:
 	var path := MODELS + name + ".glb"
 	if not ResourceLoader.exists(path):
@@ -211,6 +214,7 @@ static func _read_model(name: String) -> Array:
 				var norms = arr[Mesh.ARRAY_NORMAL]
 				var idx = arr[Mesh.ARRAY_INDEX]
 				var mat := mesh.surface_get_material(si)
+				_model_mats.append(mat)
 				var col := Color(0.6, 0.6, 0.6)
 				if mat is BaseMaterial3D:
 					col = (mat as BaseMaterial3D).albedo_color

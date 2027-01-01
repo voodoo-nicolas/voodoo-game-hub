@@ -75,3 +75,4 @@ New contracts or places, moving trains, online duels, cloud save of a contract i
 
 ## Landing (owner 2026-12-30, "Fix the Landings")
 `red_mist_landing.gd` = Brass Plaque with its column placed beside the owner's picture: wide = the dark part left of the bullet, upright = under the bullet. `pic(size)` says where the picture goes; `red_mist_game.gd` `_draw_landing_scene` draws it there.
+- **First start** (2026-12-31): `warm_start.gd` (games-notes.md "First start without a freeze"): shaders through `M.shader`, plain kinds in `PLAIN` (`red_mist_game.gd`), a mission is prepared behind the menu; `warm.take(view, ...)` takes the view itself, the people hang beside `stage`.

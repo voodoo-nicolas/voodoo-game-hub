@@ -173,6 +173,7 @@ func _build_ui() -> void:
 		"retro": true,
 		"help": HELP,
 		"info": info,
+		"play_look": "dots", "play_color": Color("3e6cff"),  # STANDARDS §9.8a
 		"accent": PLAYER,
 		"subtitle": "Eat every dot. Power dots scare the spirits.",
 		"logo": _draw_home_logo,
@@ -189,7 +190,8 @@ func _build_ui() -> void:
 		"daily_helps": true,
 		"helps": [{"text": "❤ Continue", "how": "After game over, you get three lives back and play on in the same maze. Once a game. Your best score stays as it was before the Continue.", "action": _help_continue, "pause": false}],
 		"board": "Best score",
-		"options": _add_game_options,
+		"options": _add_muncher_options,
+		"options_controls": _add_control_options,
 	})
 	add_child(home)
 	if info:
@@ -237,11 +239,10 @@ func _update_layout() -> void:
 		hint_box.visible = not wide
 
 ## ⚙ Options → Controls: portrait with swipes, or landscape with the D-pad.
-func _add_game_options(body: VBoxContainer) -> void:
-	body.add_child(home.section("Controls"))
+## Options > Controls
+func _add_control_options(body: VBoxContainer) -> void:
 	body.add_child(home.choice_row(["Portrait (swipe)", "Landscape (D-pad)"], 1 if landscape_pref else 0, _pick_controls))
 	body.add_child(HomeKit.label(tr("Landscape turns the phone sideways and adds arrow buttons beside the maze."), 22, HomeKit.DIM, true))
-	_add_muncher_options(body)
 
 func _pick_controls(i: int) -> void:
 	var want := i == 1
