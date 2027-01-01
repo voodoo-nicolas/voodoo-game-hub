@@ -1,13 +1,11 @@
 {
- "hash": "81aac34e2f5832ca",
- "date": "2026-12-24",
+ "hash": "7eccf6023fd9358f",
+ "date": "2027-01-01",
  "screens": [
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "PLAY (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -60,18 +58,14 @@
   },
   {
    "id": "landing_saved",
-   "boxes": 1,
-   "names": [
-    "RESUME (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "PLAY (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -124,18 +118,14 @@
   },
   {
    "id": "landing_saved",
-   "boxes": 1,
-   "names": [
-    "RESUME (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "PLAY (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -188,10 +178,8 @@
   },
   {
    "id": "landing_saved",
-   "boxes": 1,
-   "names": [
-    "RESUME (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   }
  ]

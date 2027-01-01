@@ -191,6 +191,7 @@ func _build_ui() -> void:
 		"retro": true,
 		"help": HELP,
 		"info": info,
+		"play_look": "bonfire", "play_color": Color("ff8a3c"),  # STANDARDS §9.8a
 		"accent": DARE,
 		"multi_heading": "Pick the cards",
 		"subtitle": "Pass the phone. Tell the truth — or take the dare.",
