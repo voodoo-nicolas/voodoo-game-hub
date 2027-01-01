@@ -42,7 +42,6 @@ color_sort
 crazy_eights
 creation
 crossword
-crypt_crawler
 cryptogram
 sniper_shot
 death
