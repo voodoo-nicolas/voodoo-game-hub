@@ -341,6 +341,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "ringed", "play_color": Color("ff6fa8"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Find every hidden word in the grid.",
 		"logo": _draw_home_logo,
