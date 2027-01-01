@@ -39,6 +39,32 @@ const Art = preload("res://scripts/games/wolf_pack/wolf_pack_art.gd")
 ## overlays (marks, trail, HUD), projected through world.screen_xy(); the painted sprites are unused.
 const WpWorld = preload("res://scripts/games/wolf_pack/wolf_pack_world.gd")
 const USE_3D := true
+const Warm = preload("res://scripts/games/wolf_pack/warm_start.gd")
+const Prep = preload("res://scripts/games/wolf_pack/wolf_pack_prep.gd")
+## Every kind of StandardMaterial3D the world uses, for warm_start.gd (Warm.plain_of lists them; a kind missing here
+## only means a short stop on a first start).
+const PLAIN := [
+	{},
+	{"vertex_color_use_as_albedo": true},                      # the deer as it comes out of its file
+	{"cull_mode": 2},
+	{"rim_enabled": true},                                     # fur
+	{"emission_enabled": true},
+	{"transparency": 1},
+	{"transparency": 1, "cull_mode": 2},
+	{"transparency": 1, "emission_enabled": true},
+	{"transparency": 1, "blend_mode": 1, "cull_mode": 2, "shading_mode": 0},
+	{"transparency": 1, "blend_mode": 1, "cull_mode": 2, "shading_mode": 0, "disable_fog": true},
+	{"transparency": 1, "blend_mode": 1, "shading_mode": 0, "billboard_mode": 1},
+	{"transparency": 1, "shading_mode": 0, "billboard_mode": 2},
+	{"transparency": 1, "shading_mode": 0, "billboard_mode": 3},
+	{"transparency": 1, "shading_mode": 0, "vertex_color_use_as_albedo": true, "billboard_mode": 3},
+	{"transparency": 1, "shading_mode": 0, "vertex_color_use_as_albedo": true, "billboard_mode": 3, "disable_fog": true},
+	{"transparency": 1, "shading_mode": 0, "vertex_color_use_as_albedo": true, "billboard_mode": 3, "disable_fog": true, "billboard_keep_scale": true},
+]
+var warm                            # warm_start.gd: the loading card, and no freeze when the shaders are new
+var prep = null                     # wolf_pack_prep.gd: the land, made on its own thread
+var loading := false                # a world is being built: nothing runs and nothing is saved
+var force_slices := false           # the comparison tool: build in steps without a screen
 var world: Node3D
 var view3d: SubViewport
 const TERRAIN_SHADER = preload("res://scripts/games/wolf_pack/wolf_pack_terrain.gdshader")
@@ -339,6 +365,9 @@ func _migrate_old_save() -> void:
 			SaveUtil.delete(SAVE_PATH)
 
 func _exit_tree() -> void:
+	if prep != null:
+		prep.join(true)
+		prep = null
 	_dip_remove()
 	IntroFilm.note_exit(get_tree(), "wolf_pack")   # 🏠 Home reloads the scene: no film then
 
@@ -546,6 +575,8 @@ func _build_ui() -> void:
 		world = WpWorld.new()
 		view3d.add_child(world)
 		world.setup(self)
+	warm = Warm.new()
+	add_child(warm)
 	terrain = Control.new()
 	terrain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	terrain.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -679,6 +710,8 @@ func _build_ui() -> void:
 		"pause": "carousel", "pause_plain": true,
 	})
 	add_child(home)
+	warm.card({"title": tr("Waking the valley…"), "color": Color("ffd9a0"), "dark": Color("0b0f16"), "art": LANDING_ART, "top": 0.72}, warm, home)
+	_prep_ahead()
 	get_viewport().size_changed.connect(_fit_landing_art_later)
 	_fit_landing_art_later()
 	if info:
@@ -1177,6 +1210,87 @@ func _demo_over(n: int) -> bool:
 	return n >= DEMO_TASKS and HomeKit.demo("wolf_pack")
 
 ## The open world: carries on from its own save, or begins with Sable's first lesson.
+# ---------- a start without a standstill (2026-12-31) ----------
+
+## The world is built in steps under the loading card. Not in the tests and tools (no screen, or run with --script):
+## there everything is there when the call comes back, as it always was.
+func _stepwise() -> bool:
+	return force_slices or (USE_3D and DisplayServer.get_name() != "headless" and not "--script" in OS.get_cmdline_args())
+
+## Behind the menu: the open world's land, on a thread, with the ground round the den and round where the wolf was saved.
+func _prep_ahead() -> void:
+	if not _stepwise():
+		return
+	warm.ahead(PLAIN, world.ones_steps.bind(PLAIN), world.ones, func() -> bool: return not started and not _film_on())
+	if OS.has_feature("web"):
+		return                          # one thread there: it would stand still in the menu instead
+	var at: Array = [_den_of(Data.MAPS.home)]
+	var d = SaveUtil.read(WORLD_PATH)
+	if d is Dictionary and d.has("engine"):
+		at.append(_saved_spot(d.engine))
+	prep = Prep.new(world, Data.MAPS.home, at, true)
+	prep.start()
+
+## The film of the opening is on the screen (it would jerk while shaders are made).
+func _film_on() -> bool:
+	for n in get_children():
+		if n is CanvasLayer and n.layer == 99:
+			return true
+	return false
+
+func _den_of(map_raw: Dictionary) -> Vector2:
+	return E.stretched({"grow": map_raw.get("grow", 1.0), "den": map_raw.den}).den
+
+func _saved_spot(e: Dictionary) -> Vector2:
+	var h = e.get("hero", [])
+	return Vector2(float(h[0]), float(h[1])) if h is Array and h.size() > 1 else Vector2.ZERO
+
+signal left                         # never sent: what waits for it is over
+
+## The card goes up, and the land is waited for (or made now: another map, another spot).
+func _load_land(map_raw: Dictionary, at: Vector2, leaves: bool) -> void:
+	loading = true
+	if not _stepwise():
+		return
+	warm.work(0.0)
+	view3d.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	world.sliced = true
+	for i in 2:
+		await get_tree().process_frame      # the card is on the screen
+		if not is_inside_tree():
+			await left                      # the player left the game meanwhile: this goes no further
+	if prep == null or not prep.fits(map_raw, at):
+		if prep != null:
+			prep.join(true)
+		prep = Prep.new(world, map_raw, [at], leaves)
+		prep.start()
+	while not prep.ready:
+		warm.work(0.5 * float(prep.part))
+		await get_tree().process_frame
+		if not is_inside_tree():
+			await left
+	world.pre = prep
+	warm.work(0.5)
+
+## Everything stands: the driver gets its shaders ready, then the card goes.
+func _loaded() -> void:
+	loading = false
+	if not _stepwise():
+		Warm.hold = false
+		return
+	world.tick(0.016, view_i, float(ZOOMS[zoom_i]))      # who is near gets its body, under the card
+	world.sliced = false
+	for v in 2:                        # the small pictures of the screen, so the first frame of play does not wait for them
+		Art.mote(v)
+	Art.vignette()
+	Art.tex("soft", 0)
+	Art.tex("shadow", 0)
+	_head()
+	_paw_big()
+	_compass_art()
+	view3d.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	warm.take(world, [view3d])
+
 func _start_world() -> void:
 	setup = {"kind": "world"}
 	var d = SaveUtil.read(WORLD_PATH)
@@ -1184,13 +1298,17 @@ func _start_world() -> void:
 		home.show_home()
 		home.open_full("wolf_pack", home._demo_opened)
 		return
+	if warm.first(_start_world):
+		return                          # is this a first start? A moment
 	if d is Dictionary and d.has("engine"):
 		world_n = clampi(int(d.get("n", 0)), 0, Data.WORLD_TASKS.size())
+		await _load_land(Data.MAPS.home, _saved_spot(d.engine), true)
 		_build_world(setup)
 		engine.from_dict(d.engine)
 		_begin(false)
 		return
 	world_n = 0
+	await _load_land(Data.MAPS.home, _den_of(Data.MAPS.home), true)
 	_build_world(setup)
 	engine.set_task(Data.WORLD_TASKS[0])
 	_begin()
@@ -1211,10 +1329,21 @@ func _build_world(s: Dictionary) -> void:
 		engine.start(q.map, q.mission, q.rank, q.role, Data.quick_roster(str(s.role)))
 
 func _start_setup(s: Dictionary) -> void:
+	if warm.first(_start_setup.bind(s)):
+		return
 	SaveUtil.delete(SAVE_PATH)
 	setup = s
+	await _load_land(_map_of(s), _den_of(_map_of(s)), false)
 	_build_world(s)
 	_begin()
+
+## The map a setup is played on, as it stands in the data.
+func _map_of(s: Dictionary) -> Dictionary:
+	if str(s.get("kind", "")) == "world":
+		return Data.MAPS.home
+	if str(s.get("kind", "")) == "campaign":
+		return Data.map_for(Data.mission(str(s.mission)))
+	return Data.quick_setup(str(s.type), str(s.role), int(s.seed)).map
 
 func _restart() -> void:
 	if str(setup.get("kind", "")) == "world":
@@ -1260,7 +1389,9 @@ func _begin(fresh: bool = true) -> void:
 	chunks.clear()
 	_build_terrain()
 	if USE_3D:
-		world.rebuild()
+		if world.sliced:
+			_work_bar()
+		await world.rebuild()
 	prints.clear()
 	flakes.clear()
 	cam_prev = cam
@@ -1279,6 +1410,14 @@ func _begin(fresh: bool = true) -> void:
 		_show_banner(t, 4.5)
 	if pc_keys.has("y"):
 		(pc_keys["y"] as Button).text = "%s  ·  Q" % tr("Howl") if engine.role != "leader" else "%s  ·  Q  (%s)" % [tr("Howl"), tr("hold: orders")]
+	_loaded()
+
+## The second half of the bar: how many of the builders' steps are done (about as many as there are things to put down).
+func _work_bar() -> void:
+	var all: float = 420.0 + engine.places.size() + engine.finds.size() + engine.posts.size()
+	while loading and is_inside_tree():
+		warm.work(0.5 + 0.5 * minf(1.0, world.built / all))
+		await get_tree().process_frame
 
 ## "text" - Who. The quote is translated, the author's name is kept as it is.
 func _quote_line(i: int) -> String:
@@ -1580,6 +1719,8 @@ func _wheel_radius() -> float:
 # ---------- loop ----------
 
 func _process(delta: float) -> void:
+	if loading or warm.busy:
+		return                          # the card is up
 	if _demo_t > 0.0 and not get_tree().paused:
 		_demo_t -= delta
 		if _demo_t <= 0.0:
@@ -2671,6 +2812,9 @@ var _fog_img: Image
 var _fog_gen := -1
 
 func _update_fog() -> void:
+	if not CORNER_MAP:
+		engine.revealed_new.clear()     # nobody looks (the big map has its own marks)
+		return
 	var unseen := Color(0.03, 0.04, 0.06)
 	var fw: int = engine.FOG_W
 	if _fog_img == null or _fog_gen != engine.revealed_gen or _fog_img.get_width() != fw or _fog_img.get_height() != engine.FOG_H:
@@ -2703,7 +2847,12 @@ func _fog_col(i: int) -> Color:
 
 ## Builds the ground pictures once per map (one soft blur pass, blown up 4x with cubic
 ## filtering so the shader sees smooth slopes, not cells) and the minimap colours.
+## 2026-12-31: only for the flat 2D game and the corner map. Neither has been on the screen since 2026-12-13 (USE_3D,
+## CLEAN_HUD), yet they were painted at every start: about 40 of its 90 seconds on the owner's PC.
+const CORNER_MAP := not (USE_3D and CLEAN_HUD)
 func _build_terrain() -> void:
+	if USE_3D and not CORNER_MAP:
+		return
 	var t = engine.terrain
 	var key := "%s:%d:%d:%d" % [str(engine.mapd.get("type", "")), engine.seed_used, engine.W, engine.H]
 	if key == terrain_key and height_tex != null:
@@ -2984,9 +3133,9 @@ func _draw_order_marker(c: CanvasItem) -> void:
 func _draw_den(c: CanvasItem) -> void:
 	var p := _w2s(engine.den)
 	var k := zoom
-	var tex := Art.den()
-	var sz := tex.get_size() * 1.2 * k
-	if not USE_3D:
+	if not USE_3D:                      # (2026-12-31: the picture was painted, dot by dot, and then not used)
+		var tex := Art.den()
+		var sz := tex.get_size() * 1.2 * k
 		c.draw_texture_rect(Art.tex("shadow", 0), Rect2(p + Vector2(-sz.x * 0.45, -sz.y * 0.2), Vector2(sz.x * 1.05, sz.y * 0.75)), false)
 		c.draw_texture_rect(tex, Rect2(p - Vector2(sz.x / 2.0, sz.y * 0.62), sz), false)
 	_place_label(c, p + Vector2(0, 78) * k, tr("Den"), k, _label_alpha(engine.den))
@@ -2996,9 +3145,9 @@ func _draw_den(c: CanvasItem) -> void:
 func _draw_landmark(c: CanvasItem) -> void:
 	var p := _w2s(engine.landmark)
 	var k := zoom
-	var tex := Art.spire()
-	var sz := tex.get_size() * 1.1 * k
 	if not USE_3D:
+		var tex := Art.spire()
+		var sz := tex.get_size() * 1.1 * k
 		c.draw_texture_rect(Art.tex("shadow", 0), Rect2(p + Vector2(-sz.x * 0.3, -sz.y * 0.15), Vector2(sz.x * 1.2, sz.y * 0.45)), false)
 		c.draw_texture_rect(tex, Rect2(p - Vector2(sz.x / 2.0, sz.y * 0.88), sz), false)
 	_place_label(c, p + Vector2(0, 54) * k, tr("Howl Point"), k, _label_alpha(engine.landmark))
@@ -3968,7 +4117,17 @@ func _draw_map() -> void:
 	if map_page == 1 and engine.life != null:
 		_draw_pack_page(c, font)
 		return
-	if map_tex == null or _map_tex_key != str(engine.seed_used) + str(engine.W):
+	# if map_tex == null or _map_tex_key != str(engine.seed_used) + str(engine.W):
+	var mkey := str(engine.seed_used) + str(engine.W)
+	var mine: bool = prep != null and prep.t == engine.terrain and (prep.map_img != null or not prep.over)
+	if mine and _map_tex_key != mkey:
+		# 2026-12-31: painted by the land's thread (it took seconds here, the first time the map was opened).
+		if prep.map_img != null:
+			map_tex = ImageTexture.create_from_image(prep.map_img)
+			_map_tex_key = mkey
+		else:
+			_map_dirty = true       # a moment: the marks are there already, the land under them comes
+	elif _map_tex_key != mkey:
 		# Its own picture of the whole land (the old corner map's colours are sampled every 32 px, which covers
 		# only a corner of a land this size). 480 px across since the land doubled and the map zooms (360 before).
 		var iw := 480
@@ -3986,7 +4145,8 @@ func _draw_map() -> void:
 	var sc: float = f[1]
 	var area: Rect2 = f[2]
 	var land_r := Rect2(org, Vector2(engine.W, engine.H) * sc)
-	c.draw_texture_rect(map_tex, land_r, false, Color(0.8, 0.86, 0.9))
+	if _map_tex_key == mkey:
+		c.draw_texture_rect(map_tex, land_r, false, Color(0.8, 0.86, 0.9))
 	c.draw_rect(land_r, Color(0.75, 0.82, 0.9, 0.1))   # a thin haze, as if seen from high up
 	for rg in engine.regions:
 		if not bool(rg.open):
@@ -4591,7 +4751,7 @@ func _shore_stats() -> void:
 			break
 
 func _save_game() -> void:
-	if not started or engine.is_over() or setup.is_empty():
+	if loading or not started or engine.is_over() or setup.is_empty():
 		return
 	SaveUtil.write(SAVE_PATH, {"setup": setup, "engine": engine.to_dict()})
 	if str(setup.get("kind", "")) == "world":
@@ -4626,6 +4786,9 @@ func _load_saved_game() -> void:
 		SaveUtil.delete(SAVE_PATH)       # an older campaign mission that no longer exists
 		_quick_start_last()
 		return
+	if warm.first(_load_saved_game):
+		return
+	await _load_land(_map_of(setup), _saved_spot(d.engine), false)
 	_build_world(setup)
 	engine.from_dict(d.engine)
 	_begin(false)
@@ -4965,8 +5128,13 @@ func review_play() -> void:
 func _review_world() -> void:
 	setup = {}          # an empty setup is never saved
 	world_n = 9
+	await _load_land(Data.MAPS.home, _den_of(Data.MAPS.home), true)
 	_build_world({"kind": "world"})
 	_begin()
+
+## The card is gone and the world is being played (`until:review_ready` in tools/box_steps.json).
+func review_ready() -> bool:
+	return started and not loading and (warm == null or not warm.busy)
 
 func review_close() -> void:
 	if map_open:

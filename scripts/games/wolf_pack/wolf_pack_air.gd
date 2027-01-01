@@ -12,6 +12,7 @@ extends Node3D
 ##   place, and the pack's real tracks in snow
 ## Each is one MultiMesh (one draw call); the plume and prints are moved on the CPU every frame.
 
+const Warm = preload("res://scripts/games/wolf_pack/warm_start.gd")
 const PLUME_N := 44          # wisps curling off the scent ribbon
 const PUFF_N := 8            # the cloud at the end of the plume
 const TRAIL_N := 70          # puffs behind animals (Sense)
@@ -206,7 +207,7 @@ func _multi(n: int, mesh: Mesh, mat: Material) -> MultiMesh:
 func _wisp_mat(near_a: float, near_b: float, far_a: float, far_b: float, ragged: float, drift: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	var sh := Shader.new()
-	sh.code = WISP_SHADER
+	Warm.code(sh, WISP_SHADER)
 	m.shader = sh
 	m.set_shader_parameter("noise_tex", world._noise_tex)
 	m.set_shader_parameter("near_a", near_a)
@@ -220,7 +221,7 @@ func _wisp_mat(near_a: float, near_b: float, far_a: float, far_b: float, ragged:
 func _print_mat(life: float, wave: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	var sh := Shader.new()
-	sh.code = PRINT_SHADER
+	Warm.code(sh, PRINT_SHADER)
 	m.shader = sh
 	m.set_shader_parameter("tex", paw_texture())
 	m.set_shader_parameter("life", life)
@@ -246,7 +247,7 @@ func rebuild(sky: Dictionary) -> void:
 	_ribbon = ArrayMesh.new()
 	_ribbon_mat = ShaderMaterial.new()
 	var rsh := Shader.new()
-	rsh.code = RIBBON_SHADER
+	Warm.code(rsh, RIBBON_SHADER)
 	_ribbon_mat.shader = rsh
 	_ribbon_mat.set_shader_parameter("noise_tex", world._noise_tex)
 	_ribbon_mi = MeshInstance3D.new()

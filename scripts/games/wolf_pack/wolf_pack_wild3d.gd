@@ -227,6 +227,7 @@ func rebuild(t) -> void:
 	for pl in e.places:
 		var id: String = str(pl.id)
 		if id.begins_with("site_"):
+			await world.breath()
 			_build_site(str(pl.kind), pl.p, sl)
 		elif str(pl.kind) == "bear":
 			_bear_den(t, pl.p)
@@ -239,6 +240,7 @@ func rebuild(t) -> void:
 		var step: float = 150.0
 		var y := r2.position.y + step * 0.5
 		while y < r2.end.y:
+			await world.breath()
 			var x := r2.position.x + step * 0.5
 			while x < r2.end.x:
 				var p := Vector2(x, y)
@@ -254,11 +256,13 @@ func rebuild(t) -> void:
 		# for k in by:
 		#	world._multi(k, by[k], 160.0, false)
 		for blk in by:
+			await world.breath()
 			for k in by[blk]:
 				world._multi(k, by[blk][k], 85.0, false)
 		fi += 1
 	# The den's things.
 	for th in e.wild.things:
+		await world.breath()
 		var out := _thing_model(str(th.id))
 		out.position = world.to3(th.p, 0.02)
 		root.add_child(out)
@@ -300,12 +304,16 @@ func rebuild(t) -> void:
 		root.add_child(home)
 		_things_den[str(th.id)] = home
 	for pp in e.wild.people:
+		await world.breath()
 		_people.append(_person(pp))
 	for b in e.wild.bears:
+		await world.breath()
 		_bears.append(make(str(b.kind)))
 	for dg in e.wild.dogs:
+		await world.breath()
 		var hn: Node3D = world._beast("Husky", 1.25)
 		_dogs.append(hn)
+	await world.breath()
 	_flash = piece(root, _sph, Vector3.ZERO, Vector3.ONE * 0.5, mat("ffd27a", 6.0))
 	_flash.visible = false
 	_spawn_ambient()

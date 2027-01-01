@@ -2543,10 +2543,6 @@
  "Subtitle": [
   "scripts\\games\\tarot\\landing_styles.gd"
  ],
- "Swatches": [
-  "scripts\\games\\chess_3d\\chess_3d_carousel.gd",
-  "scripts\\games\\evolution\\evolution_carousel.gd"
- ],
  "TERMS_URL": [
   "scripts\\games\\chess\\home_kit.gd",
   "scripts\\games\\sudoku\\home_kit.gd",
@@ -2769,7 +2765,8 @@
   "scripts\\games\\red_mist\\warm_start.gd",
   "scripts\\games\\road_rage\\warm_start.gd",
   "scripts\\games\\throttle\\warm_start.gd",
-  "scripts\\games\\wave_kings\\warm_start.gd"
+  "scripts\\games\\wave_kings\\warm_start.gd",
+  "scripts\\games\\wolf_pack\\warm_start.gd"
  ],
  "a LONG TENTACLE OR TWO you can slap / grab with": [
   "scripts\\games\\evolution\\evolution_engine.gd"

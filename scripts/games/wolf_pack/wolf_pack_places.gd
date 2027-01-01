@@ -151,6 +151,18 @@ static func land_of(p: Vector2, map_d: Dictionary) -> String:
 			return str(rg.id)
 	return "valley"
 
+## The places of a built land, kept with it: the same map always gets the same ones (wolf_pack_prep.gd makes them ahead).
+## A copy each time, as a game marks what it has found on them.
+static func ready_for(t, map_d: Dictionary) -> Dictionary:
+	var key: int = map_d.hash()
+	if t.places_for != key or t.places_made.is_empty():
+		var made := generate(t, map_d)
+		if t.halt:
+			return made                    # cut short: nobody wants it
+		t.places_made = made
+		t.places_for = key
+	return (t.places_made as Dictionary).duplicate(true)
+
 static func generate(t, map_d: Dictionary) -> Dictionary:
 	var g := Gen.new()
 	g.t = t
@@ -553,6 +565,8 @@ class Gen:
 	## A spot for one place: the best of a dozen candidates on good ground in the wanted land (`want` = a land id or a
 	## list of them, "any" for all), the one furthest from its own tier, never inside another place's clear ring.
 	func _spread(kind: String, tier: String, name: String, want, clear: float, extra: Dictionary):
+		if t.halt:
+			return null
 		var lands: Array = want if want is Array else [want]
 		var best = null
 		var best_d := -1.0
