@@ -218,6 +218,7 @@ func _build_panel() -> void:
 
 	box.add_child(HomeKit.gap(4))
 	var again := HomeKit.neon_button(tr("🃏  New deal"), HomeKit.LIME, 32, 88)
+	again.set_meta("go", true)   # the kit dresses it like the Landing's main button
 	again.pressed.connect(func(): new_deal.emit())
 	box.add_child(again)
 	var row := HBoxContainer.new()
