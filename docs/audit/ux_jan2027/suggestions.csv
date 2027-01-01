@@ -1,7 +1,8 @@
 id,title,code,where
-chess,Chess,_show_promotion_dialog(),scripts/games/chess/chess_game.gd:956
-chess,Chess,func _show_promotion_dialog() -> void:,scripts/games/chess/chess_game.gd:973
-chess,Chess,"var is_promo: bool = engine.is_promotion_move(from, to)",scripts/games/chess/chess_game.gd:3107
-chess,Chess,"var mine := ChessEngine.uci(from, to, promo if is_promo else 0)",scripts/games/chess/chess_game.gd:3108
-chess,Chess,var right: bool = mine == expected or (from == want.from and to == want.to and not is_promo),scripts/games/chess/chess_game.gd:3109
-chess,Chess,"_pz_play(from, to, promo if is_promo else ChessEngine.QUEEN)",scripts/games/chess/chess_game.gd:3119
+chess,Chess,_show_promotion_dialog(),scripts/games/chess/chess_game.gd:993
+chess,Chess,func _show_promotion_dialog() -> void:,scripts/games/chess/chess_game.gd:1010
+chess,Chess,"var is_promo: bool = engine.is_promotion_move(from, to)",scripts/games/chess/chess_game.gd:3149
+chess,Chess,"var mine := ChessEngine.uci(from, to, promo if is_promo else 0)",scripts/games/chess/chess_game.gd:3150
+chess,Chess,var right: bool = mine == expected or (from == want.from and to == want.to and not is_promo),scripts/games/chess/chess_game.gd:3151
+chess,Chess,"_pz_play(from, to, promo if is_promo else ChessEngine.QUEEN)",scripts/games/chess/chess_game.gd:3161
+chess_3d,Chess 3D,func review_promo() -> void:,scripts/games/chess_3d/chess_3d_game.gd:813
