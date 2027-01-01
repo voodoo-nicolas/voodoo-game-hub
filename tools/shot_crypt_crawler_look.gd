@@ -2,7 +2,9 @@ extends SceneTree
 
 ## Crypt Crawler's 2027 look in a real window: the Landing picture, torch-lit floors, the pixel-art
 ## monsters and pickups, each weapon in hand (idle and firing), a quest under the map, a relic
-## found, the big map and the 👑 Relics card (needs a window, not --headless):
+## found, the big map and the 👑 Relics card; since the second pass of 2027-01-01 also urns, armor
+## plates, materials, the offering bowl, the lost soul, a champion, the Forge's weapons, the pack
+## on the view and the Forge's four pages, and how long a frame's rays take (needs a window, not --headless):
 ##   godot --path . --resolution 405x720 --script res://tools/shot_crypt_crawler_look.gd -- <out_dir> [classic|voodoo]
 ## Starts games, so the saves (user://crypt_crawler_save.json, _story.json) are backed up and put
 ## back. The game's CloudSave node is taken out first and no relic is written: a signed-in account
@@ -13,14 +15,26 @@ const SCENE := "res://scenes/games/crypt_crawler/crypt_crawler.tscn"
 
 var out_dir := ""
 var game: Control
+var perf := false              # third argument "perf": no pictures, only how fast it runs
+
+## Frames a second over two seconds of the game as it stands.
+func _fps(what: String) -> void:
+	await _wait(20)
+	var t0 := Time.get_ticks_usec()
+	await _wait(100)
+	var ms := (Time.get_ticks_usec() - t0) / 100000.0
+	print("PERF %s: %.1f ms a frame, %.0f fps" % [what, ms, 1000.0 / ms])
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	out_dir = args[0] if args.size() > 0 else "user://crypt_crawler_shots"
 	DirAccess.make_dir_recursive_absolute(out_dir)
+	perf = args.size() > 2 and args[2] == "perf"
 	_run(args[1] if args.size() > 1 else "classic")
 
 func _shot(name: String) -> void:
+	if perf:
+		return
 	await _wait(3)
 	root.get_texture().get_image().save_png(out_dir.path_join(name + ".png"))
 	print("SHOT ", name)
@@ -50,17 +64,66 @@ func _clear() -> void:
 	e.decor = []
 	e.traps = []
 
-func _monster(kind: String, dist: float, side: float = 0.0) -> void:
+func _monster(kind: String, dist: float, side: float = 0.0, more: Dictionary = {}) -> void:
 	var e = game.engine
 	var d: Vector2 = e.dir()
 	var p: Vector2 = e.pos + d * dist + Vector2(-d.y, d.x) * side
-	e.monsters.append({"pos": p, "kind": kind, "hp": 9, "cool": 99.0, "hurt": 0.0, "bob": 0.4, "awake": true, "call": 99.0})
+	var m := {"pos": p, "kind": kind, "hp": 9, "cool": 99.0, "hurt": 0.0, "bob": 0.4, "awake": true, "call": 99.0,
+		"stun": 0.0, "slow": 0.0, "elite": false}
+	m.merge(more, true)
+	e.monsters.append(m)
+
+func _decor(kind: String, dist: float, side: float = 0.0) -> void:
+	var e = game.engine
+	var d: Vector2 = e.dir()
+	e.decor.append({"pos": e.pos + d * dist + Vector2(-d.y, d.x) * side, "kind": kind})
 
 func _item(it: Dictionary, dist: float, side: float = 0.0) -> void:
 	var e = game.engine
 	var d: Vector2 = e.dir()
 	it["pos"] = e.pos + d * dist + Vector2(-d.y, d.x) * side
 	e.items.append(it)
+
+## Real play for a while (perf run): every floor kind, walking and firing with each weapon, using
+## every item, forging everything. Any script error shows in the output.
+func _play() -> void:
+	var e = game.engine
+	for lvl in [2, 4, 5, 9]:
+		e.level = lvl
+		e.new_level()
+		e.hp = 100
+		game.review_forge()
+		e.mats = {"bone": 60, "iron": 60, "essence": 60, "gem": 60}   # after it: the review pack is a small one
+		await _wait(3)
+		for r in e.RECIPES:
+			game._forge_make(str(r.id))
+		for pg in 4:
+			game._forge_page(pg)
+			await _wait(2)
+		game.review_forge_close()
+		e.gear = {"elixir": 3, "bomb": 3, "eye": 3, "bell": 3}
+		var owned: Array = e.owned.keys()
+		for i in 420:
+			e.hp = maxi(e.hp, 40)
+			game.held = {"fire": true, "fw": true}
+			if i % 90 < 30:
+				game.held["tr"] = true
+			if i % 60 == 0:
+				e.weapon = owned[(i / 60) % owned.size()]
+				game._update_hud()
+			if i % 100 == 50:
+				game._use_gear(e.GEAR[(i / 100) % 4])
+			await process_frame
+			if e.state != "play":
+				break
+		game.held = {}
+		print("PLAY floor %d: state %s, kills %d, armor %s %d, charms %s, quest %s" % [lvl, e.state, e.kills, e.armor_kind, e.armor, str(e.charms), str(e.quest.get("kind", ""))])
+		e.state = "play"
+		game.after = 0.0
+		game.banner = ""
+		if game.end_dialog.visible:
+			game.end_dialog.visible = false
+	await _fps("real play on floor 9")
 
 func _no_cloud() -> void:
 	if game.cloud != null:
@@ -135,6 +198,56 @@ func _run(skin: String) -> void:
 	e.quest = {"kind": "swift", "need": 1, "have": 0, "done": false, "failed": false, "time": e.clock + 47.0}
 	await _wait(2)
 	await _shot("32_weapons_lying")
+	# Second pass: urns, an armor plate, what the dead leave, the offering bowl, the lost soul.
+	_clear()
+	_monster("urn", 1.7, -0.3, {"awake": false})
+	_monster("urn", 2.3, 0.32, {"awake": false})
+	_decor("urn_broken", 1.5, 0.3)
+	_item({"kind": "shard"}, 1.4, 0.0)
+	_item({"kind": "mat", "m": "bone"}, 1.9, -0.1)
+	_item({"kind": "mat", "m": "iron"}, 1.9, 0.12)
+	_item({"kind": "mat", "m": "essence"}, 2.4, 0.0)
+	_item({"kind": "bowl", "done": false}, 3.0, -0.1)
+	e.quest = {"kind": "offering", "mat": "bone", "need": 3, "done": false, "failed": false}
+	e.mats = {"bone": 2, "iron": 1, "essence": 0, "gem": 4}
+	await _wait(2)
+	await _shot("35_gear_things")
+	_clear()
+	_decor("pillar", 2.2, -0.32)
+	_decor("barrel", 1.7, 0.3)
+	_decor("rack", 2.8, 0.1)
+	_decor("vine", 1.6, -0.1)
+	_item({"kind": "lost"}, 2.0, 0.0)
+	e.quest = {"kind": "guide", "need": 2, "with": false, "done": false, "failed": false}
+	await _wait(2)
+	await _shot("36_props_lost_soul")
+	# A champion, a chilled skull, a skeleton held by the bell, one falling apart, a blow's number.
+	_clear()
+	_monster("brute", minf(2.4, room - 0.5), 0.0, {"elite": true})
+	_monster("skull", 1.8, -0.32, {"slow": 3.0})
+	_monster("skeleton", 1.9, 0.34, {"stun": 3.0})
+	e.quest = {"kind": "bounty", "need": 1, "have": 0, "done": false, "failed": false}
+	e.armor_kind = "plate"
+	e.armor = 70
+	e.gear = {"elixir": 2, "bomb": 1, "bell": 1}
+	game._update_hud()
+	game._note_gain("bone", 2)
+	game._note_gain("gear:bomb", 1)
+	game.ghosts.append({"pos": e.pos + e.dir() * 1.5 + Vector2(-e.dir().y, e.dir().x) * 0.05, "kind": "rat", "t": 0.1})
+	game._float(e.pos + e.dir() * 2.3, 0.95, "6", Color("ffe9a0"))
+	await _shot("37_champion_pack")
+	e.quest = {"kind": "careful", "hits": 2, "max": 4, "done": false, "failed": false}
+	e.hp = 24
+	game._update_hud()
+	await _wait(2)
+	await _shot("38_low_health")
+	e.hp = 100
+	_clear()
+	_item({"kind": "weapon", "w": "maul"}, 1.6, -0.28)
+	_item({"kind": "weapon", "w": "scepter"}, 2.1, 0.0)
+	_item({"kind": "weapon", "w": "cannon"}, 1.6, 0.28)
+	await _wait(2)
+	await _shot("39_forge_weapons_lying")
 	# The way out, open and sealed.
 	_clear()
 	var d0: Vector2 = e.dir()
@@ -150,7 +263,7 @@ func _run(skin: String) -> void:
 	# Each weapon in hand, idle and as it fires.
 	_clear()
 	_monster("skeleton", minf(2.6, room - 0.5))
-	for w in ["wand", "staff", "crossbow", "tome"]:
+	for w in ["wand", "staff", "crossbow", "tome", "maul", "scepter", "cannon"]:
 		e.owned[w] = 40 if w != "wand" else -1
 		e.weapon = w
 		game._update_hud()
@@ -160,6 +273,51 @@ func _run(skin: String) -> void:
 		game.flash_t = 0.16
 		await _shot("41_fire_" + w)
 	e.weapon = "wand"
+	# How long the rays of a frame take (the shader does the rest on the graphics card).
+	var dir0: Vector2 = e.dir()
+	var pl0: Vector2 = e.plane() * game.plane_k
+	var t0 := Time.get_ticks_usec()
+	for i in 200:
+		game._cast_columns(dir0, pl0)
+	print("rays: %d columns, %.2f ms a frame" % [game.cols, (Time.get_ticks_usec() - t0) / 200000.0])
+	if perf:
+		await _fps("corridor")
+		for k in ["skeleton", "skull", "brute", "bat", "rat", "monk"]:
+			_monster(k, randf_range(1.5, 4.0), randf_range(-0.4, 0.4))
+		await _fps("corridor + 7 monsters")
+		game.floor_rect.visible = false
+		await _fps("the same without the stone shader")
+		game.floor_rect.visible = true
+		game.view.visible = false
+		await _fps("the same without the drawn view")
+		game.view.visible = true
+		await _play()
+	# The Forge, page by page.
+	game.review_forge()
+	await _wait(6)
+	await _shot("45_forge_armor")
+	for pg in [1, 2, 3]:
+		game._forge_page(pg)
+		await _wait(6)
+		await _shot("46_forge_page_%d" % pg)
+	# The same at text size 1.4 (everything a factor larger): the way back must still be on the screen.
+	# (Settings is asked to lay the screen out at its largest size; nothing is saved.)
+	var st = root.get_node_or_null("Settings")
+	var was: int = st.text_size if st else 0
+	if st:
+		st.text_size = 2
+		st._fit_scene()
+	game._forge_page(0)
+	await _wait(12)
+	await _shot("47_forge_text_1_4")
+	var go: Control = game.forge_go
+	print("forge at text 1.4: way back ", "on screen" if go.get_global_rect().end.y <= game.size.y + 1.0 and go.get_global_rect().position.y >= 0.0 else "OFF SCREEN", "  ", go.get_global_rect(), " in ", game.size)
+	print("scale ", root.content_scale_factor)
+	if st:
+		st.text_size = was
+		st._fit_scene()
+	await _wait(6)
+	game.review_forge_close()
 	# Sparks, a relic held up, the big map.
 	game._burst(e.pos + e.dir() * 1.4, 0.5, 40, Color("e8e0cc"), 1.0, 1.4, 0.05)
 	await _shot("50_sparks")

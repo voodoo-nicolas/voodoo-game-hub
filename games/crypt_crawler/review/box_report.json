@@ -1,5 +1,5 @@
 {
- "hash": "cba9125b21987042",
+ "hash": "d1605e0a87f175b0",
  "date": "2027-01-01",
  "screens": [
   {
@@ -33,6 +33,14 @@
    "run": "phone 405x720"
   },
   {
+   "id": "forge",
+   "boxes": 1,
+   "names": [
+    "Back to the crypt (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
    "id": "pause",
    "boxes": 0,
    "names": [],
@@ -42,8 +50,8 @@
    "id": "over",
    "boxes": 2,
    "names": [
-    "@PanelContainer@56 (PanelContainer)",
-    "@PanelContainer@327 (PanelContainer)"
+    "@PanelContainer@70 (PanelContainer)",
+    "@PanelContainer@412 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -51,8 +59,8 @@
    "id": "over_out",
    "boxes": 2,
    "names": [
-    "@PanelContainer@56 (PanelContainer)",
-    "@PanelContainer@327 (PanelContainer)"
+    "@PanelContainer@70 (PanelContainer)",
+    "@PanelContainer@412 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -87,6 +95,14 @@
    "run": "landscape 1280x720"
   },
   {
+   "id": "forge",
+   "boxes": 1,
+   "names": [
+    "Back to the crypt (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
    "id": "pause",
    "boxes": 0,
    "names": [],
@@ -96,8 +112,8 @@
    "id": "over",
    "boxes": 2,
    "names": [
-    "@PanelContainer@56 (PanelContainer)",
-    "@PanelContainer@327 (PanelContainer)"
+    "@PanelContainer@70 (PanelContainer)",
+    "@PanelContainer@412 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -105,8 +121,8 @@
    "id": "over_out",
    "boxes": 2,
    "names": [
-    "@PanelContainer@56 (PanelContainer)",
-    "@PanelContainer@327 (PanelContainer)"
+    "@PanelContainer@70 (PanelContainer)",
+    "@PanelContainer@412 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -141,6 +157,14 @@
    "run": "PC 1540x720"
   },
   {
+   "id": "forge",
+   "boxes": 1,
+   "names": [
+    "Back to the crypt (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
    "id": "pause",
    "boxes": 0,
    "names": [],
@@ -150,8 +174,8 @@
    "id": "over",
    "boxes": 2,
    "names": [
-    "@PanelContainer@56 (PanelContainer)",
-    "@PanelContainer@327 (PanelContainer)"
+    "@PanelContainer@70 (PanelContainer)",
+    "@PanelContainer@412 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
@@ -159,8 +183,8 @@
    "id": "over_out",
    "boxes": 2,
    "names": [
-    "@PanelContainer@56 (PanelContainer)",
-    "@PanelContainer@327 (PanelContainer)"
+    "@PanelContainer@70 (PanelContainer)",
+    "@PanelContainer@412 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }
