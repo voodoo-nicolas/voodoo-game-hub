@@ -173,6 +173,7 @@ const STRINGS := {
 		"New Game": "Nueva partida",
 		"New best!": "¡Nuevo récord!",
 		"New dead: fallen knights block half the wand, staff and tome hits with their shields (the crossbow goes through), glowing spore caps burst when you walk close (shoot them from afar), and spike traps on the floor rise and fall.": "Nuevos muertos: los caballeros caídos paran con el escudo la mitad de los golpes de varita, bastón y tomo (la ballesta los atraviesa), los hongos brillantes revientan cuando te acercas (dispárales de lejos) y las trampas de pinchos del suelo suben y bajan.",
+		"New deal": "Nuevo reparto",
 		"New round": "Nueva ronda",
 		"New weapon: %s": "Arma nueva: %s",
 		"Next Hand": "Siguiente mano",
