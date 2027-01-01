@@ -1,0 +1,24 @@
+{
+ "hash": "151801864aef0e79",
+ "date": "2027-01-01",
+ "screens": [
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "landing",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  }
+ ]
+}
