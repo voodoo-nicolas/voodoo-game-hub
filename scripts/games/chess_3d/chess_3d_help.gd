@@ -15,6 +15,10 @@ const HOW := [
 	"Castling and en passant work as usual: tap the king, then the square two steps to the side.",
 	"Drag to turn the board, pinch or use the wheel to zoom. View switches between three cameras.",
 	"↶ Undo takes back your last move. 💡 Hint shows a good move. A game with either of them does not count as a win.",
+	"Modes has two players on one phone: White sits at the bottom, and View has a camera from the other seat.",
+	"The ⏱ chip in Modes sets a clock, such as 3+2: three minutes each and two seconds added after every move. Run out of time and you lose. A fight costs nobody time.",
+	"More has the draw offer and Resign. The computer takes a draw only when it stands worse.",
+	"A clean win against the computer moves your rating and earns points.",
 ]
 const TIPS := [
 	"Bring out knights and bishops before the queen.",
@@ -22,9 +26,10 @@ const TIPS := [
 	"Before you move, look at what the enemy's last move attacks.",
 	"Not sure who is who? Turn on Piece signs in Options.",
 ]
-const STATS := ["Wins", "Losses", "Draws", "Best streak", "Captures", "Wins on Hard"]
+const STATS := ["Wins", "Losses", "Draws", "Best streak", "Captures", "Wins on Hard", "White wins", "Black wins"]
 ## STANDARDS §3b (1000 points per game): these counters get no tier badges.
-const NO_TIER_BADGES := ["Captures", "Losses", "Draws", "Wins on Hard"]
+## "White wins" / "Black wins" count games of two players on one phone.
+const NO_TIER_BADGES := ["Captures", "Losses", "Draws", "Wins on Hard", "White wins", "Black wins"]
 
 const ACHIEVEMENTS := [
 	{"id": "first", "icon": "⚔", "title": "First Strike", "desc": "Win a fight on the board", "key": "Captures", "at": 1},

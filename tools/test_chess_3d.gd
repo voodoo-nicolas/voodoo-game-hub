@@ -380,7 +380,9 @@ func _game() -> void:
 	for u in g.SHOW:
 		var m := E.parse_uci(u)
 		check(e.move(m.from, m.to).valid, "the Landing's move " + u)
-	g.home.play_now(g.start_with.bind(0, 1))
+	g.pick_army(1)
+	g.pick_clock(0)
+	g.home.play_now(g.start_cpu.bind(0))
 	await _wait(func(): return g.playing, 3.0)
 	check(not paused and not g._show and g.playing, "a game runs")
 	for n in 3:
@@ -406,6 +408,7 @@ func _game() -> void:
 	check(g.moves.size() == 4 and g._my_turn() and g.helped, "undo takes back two moves")
 	check(g._hint_now() and g.hint.size() == 2, "a hint glows")
 	var fig = g.World.Figure
+	g.playing = false          # as on the menus: the colour goes to the army picked for the next game
 	for a in [1, -1]:
 		g.side = a
 		for i in fig.COLORS.size():
@@ -415,14 +418,63 @@ func _game() -> void:
 	g.color = 0
 	g._load_prefs()
 	check(g.color == fig.COLORS.size() - 1, "the colour is kept")
+	g.pick_army(1)
 	g._new_game()
-	g.side = -1
+	g.pick_army(-1)
 	g._new_game()
 	await _wait(func(): return g._my_turn(), 12.0)
 	check(g.moves.size() == 1 and g.world.flipped, "the dark army: the computer opens")
+	# giving up against the computer
+	g._on_resign()
+	check(g.ask_dialog.visible, "resigning asks first")
+	g.ask_dialog.visible = false
+	g._ask_done()
+	g.world.finish()
+	await _wait(func(): return g.end_dialog.visible, 5.0)
+	check(g.end_dialog.visible and g.engine.result_reason == "resign" and g.engine.winner == 1 and not g.playing, "giving up ends the game: %s" % g.engine.result_reason)
+	check(g.progress.record("black_loss") == 1 and g.progress.rating() < 1200, "a lost game is in the record and the rating")
+	# two players on one phone, with a clock
+	g.pick_clock(4)
+	g.start_two()
+	check(g.playing and g.game.mode == "local" and not g.world.flipped and g.game.clock_limit == 180 and g.game.increment == 2, "two players: 3+2")
+	check(g.quick_text().contains("3+2") and g.last_mode == "local", "PLAY would start the same again: %s" % g.quick_text())
+	g._run_clock(5.0)
+	check(is_equal_approx(g.game.clocks[1], 180.0), "the clock waits for the first move")
+	for u in ["e2e4", "e7e5"]:
+		var m2 := E.parse_uci(u)
+		check(g._my_turn(), "both sides are played by hand")
+		g._on_square(m2.from)
+		g._on_square(m2.to)
+		g.world.finish()
+	check(g.moves.size() == 2 and is_equal_approx(g.game.clocks[1], 182.0), "two moves, the increment is added")
+	g._run_clock(4.0)
+	check(is_equal_approx(g.game.clocks[1], 178.0) and g.rows[1].clock == "2:58" and g.rows[1].running and not g.rows[0].running, "White's clock runs: %s" % g.rows[1].clock)
+	check(g.state_label.text == g.tr("White to move"), "the line says whose move it is")
+	g._on_undo()
+	check(g.moves.size() == 1 and g.game.to_move() == -1, "on one phone a take-back undoes one move")
+	g._on_draw()
+	check(g.ask_dialog.visible, "a draw is asked of both players")
+	g.ask_dialog.visible = false
+	g._ask_yes = Callable()
+	var saved2: Dictionary = g.game.to_save()
+	check(saved2.mode == "local" and int(saved2.clock_limit) == 180, "the save knows the mode and the clock")
+	g._run_clock(200.0)
+	g.world.finish()
+	await _wait(func(): return g.end_dialog.visible, 5.0)
+	check(g.end_dialog.visible and g.engine.result_reason == "timeout" and g.engine.winner == 1, "Black ran out of time")
+	check(g._dialog_title(g.end_dialog).text == g.tr("White wins!"), "the card says who won")
+	g.pick_clock(0)
+	g.last_mode = "cpu"
+	g.pick_army(1)
+	check(g.progress.points() == 0, "no points yet")
 	g.review_win()
 	await _wait(func(): return g.end_dialog.visible, 5.0)
 	check(g.end_dialog.visible and g.engine.winner == 1 and not FileAccess.file_exists(g.SAVE_PATH), "checkmate ends the game")
+	check(g.progress.points() == 15 and g.progress.record("white_win") == 1, "a clean win on Normal earns 15 points: %d" % g.progress.points())
+	var kept = load("res://scripts/games/chess_3d/chess_3d_progress.gd")
+	var both: Dictionary = kept.merge({"owned": ["board:wood"], "sets": {"pirates": {"how": "purchase"}}, "points": 5},
+		{"owned": ["board:wood", "board:ocean"], "solved_list": ["a", "b"], "sets": {"crypt": {"how": "achievement"}}, "points": 40})
+	check(both.sets.has("pirates") and both.sets.has("crypt") and both.owned.has("board:ocean") and int(both.points) == 40, "device and account copies are merged, no set is lost")
 	g.home.go_home()       # loads the scene again
 	await _wait(func(): return current_scene != null and is_instance_valid(current_scene) and current_scene.get("_show") == true, 15.0)
 	check(current_scene != null and current_scene.get("_show") == true, "the Landing's battle again")

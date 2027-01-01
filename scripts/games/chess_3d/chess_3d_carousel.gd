@@ -1,8 +1,9 @@
 extends RefCounted
 
-## Chess 3D's menus on the shared base menu_carousel.gd, stock tier (games/chess_3d/MENU_MAP.md).
-## Landing: the game's own board with a battle going on; PLAY / RESUME, NEW GAME, 🏆 ⚙.
-## NEW GAME: LEVEL (three doors) -> YOUR ARMY (two doors) -> play. Thread: a chess piece.
+## Chess 3D's menus on the shared base menu_carousel.gd (games/chess_3d/MENU_MAP.md).
+## Landing: the game's own board with a battle going on; PLAY / RESUME, MODES, 🏆 ⚙.
+## MODES: COMPUTER -> LEVEL (three doors, each starts; a chip opens YOUR ARMY) · 2 PLAYERS (starts);
+## a ⏱ chip opens CLOCK (four doors). Thread: a chess piece.
 
 const Base = preload("res://scripts/games/chess_3d/menu_carousel.gd")
 const Signs = preload("res://scripts/games/chess_3d/chess_3d_signs.gd")
@@ -10,6 +11,8 @@ const ACCENT := Color("e6b04a")
 const CREAM := Color("fff3dc")
 const LIGHT_LOOK := {"light": Color("ffffff"), "dark": Color("b9c6e6"), "line": Color("16305e")}
 const DARK_LOOK := {"light": Color("8c1f2a"), "dark": Color("3b0a10"), "line": Color("ffb0a0")}
+## The CLOCK slide's four doors: key -> index in the game's CLOCK_PRESETS (all twelve are in Options).
+const CLOCK_DOORS := {"nolimit": 0, "blitz": 4, "rapid": 7, "classic": 10}
 
 static func build(kit, home: Control) -> Control:
 	var m := Menu.new(kit)
@@ -35,6 +38,7 @@ static func pause_look(title_lbl: Label) -> void:
 class Piece extends Control:
 	var kinds := [2]
 	var light := true
+	var both := false         # the armies take turns: light, dark, light...
 	var look := {}            # empty: the standard blue / red
 
 	func _init(k: Array = [2], l: bool = true) -> void:
@@ -49,7 +53,35 @@ class Piece extends Control:
 			return
 		var x := (size.x - u * (0.55 + 0.45 * n)) * 0.5
 		for i in n:
-			Signs.draw(self, kinds[i], light, Rect2(x + i * u * 0.45 - u * 0.0, (size.y - u) * 0.5, u, u), look if not look.is_empty() else (LIGHT_LOOK if light else DARK_LOOK))
+			var l: bool = light if not both else i % 2 == 0
+			Signs.draw(self, kinds[i], l, Rect2(x + i * u * 0.45 - u * 0.0, (size.y - u) * 0.5, u, u), look if not look.is_empty() else (LIGHT_LOOK if l else DARK_LOOK))
+
+## A clock face for a CLOCK door: the dark slice is how long a player has. 0 = no limit: an empty face.
+class Dial extends Control:
+	var part := 0.0
+
+	func _init(p: float) -> void:
+		part = p
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var r := minf(size.x, size.y) * 0.42
+		if r < 6.0:
+			return
+		var mid := size * 0.5
+		draw_circle(mid, r + 5.0, Color("0d0b1c"), true, -1.0, true)
+		draw_circle(mid, r, CREAM, true, -1.0, true)
+		if part > 0.0:
+			var pts := PackedVector2Array([mid])
+			var steps := maxi(3, int(48.0 * part))
+			for i in steps + 1:
+				var a := -PI * 0.5 + TAU * part * i / steps
+				pts.append(mid + Vector2(cos(a), sin(a)) * r * 0.9)
+			draw_colored_polygon(pts, Color("b3202c"))
+		draw_line(mid, mid + Vector2(0, -r * 0.8), Color("0d0b1c"), maxf(3.0, r * 0.07), true)
+		var a2 := -PI * 0.5 + TAU * maxf(part, 0.125)
+		draw_line(mid, mid + Vector2(cos(a2), sin(a2)) * r * 0.6, Color("0d0b1c"), maxf(3.0, r * 0.07), true)
+		draw_circle(mid, r * 0.09, Color("0d0b1c"), true, -1.0, true)
 
 ## The colours to pick from: a row of round shields, the picked one ringed.
 class Swatches extends HBoxContainer:
@@ -169,14 +201,17 @@ class BattleSky extends Control:
 class Menu extends Base:
 	var play_btn: Button
 	var play_sub: Label
-	var new_btn: Button
+	var modes_btn: Button
 	var icons: HBoxContainer
 	var hero: Hero
 	var level_doors: Array = []
 	var side_doors: Array = []
+	var clock_doors := {}
+	var clock_chip: Button
+	var army_chip: Button
+	var army_king: Piece
 	var kings: Array = []
 	var stepper: Stepper
-	var pick := 1
 
 	func accent() -> Color:
 		return ACCENT
@@ -204,11 +239,11 @@ class Menu extends Base:
 		play_sub.anchor_right = 0.78       # under the word: the rest is the flag's chequer
 		play_sub.offset_top = -44
 		play_sub.offset_bottom = -10
-		new_btn = unbox(pill(kit.tr("NEW GAME"), accent(), 40, 100, false))
-		new_btn.name = "NewGame"
-		kit.role(new_btn, "primary")
-		new_btn.pressed.connect(kit.go_screen.bind("level"))
-		land.add_child(new_btn)
+		modes_btn = unbox(pill(kit.tr("MODES"), accent(), 40, 100, false))
+		modes_btn.name = "Modes"
+		kit.role(modes_btn, "primary")
+		modes_btn.pressed.connect(kit.go_screen.bind("modes"))
+		land.add_child(modes_btn)
 		icons = HBoxContainer.new()
 		icons.name = "Icons"
 		icons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -217,12 +252,34 @@ class Menu extends Base:
 		icons.add_child(icon("⚙", kit.go_screen.bind("options")))
 		land.add_child(icons)
 
+		# MODES: whom to play; the clock chip is for both
+		var ms := _slide("modes", kit.tr("MODES"))
+		var row := door_row(ms)
+		door(row, kit.tr("Computer").to_upper(), Piece.new([4, 2]), kit.go_screen.bind("level")).name = "Computer"
+		var pair := Piece.new([6, 6])
+		pair.both = true
+		door(row, kit.tr("2 Players").to_upper(), pair, _on_two).name = "TwoPlayers"
+		clock_chip = _chip(ms, "ClockChip", "clock")
+		# LEVEL: a door starts the game; the chip picks the army first
 		var lv := _slide("level", kit.tr("LEVEL"))
-		var row := door_row(lv)
+		row = door_row(lv)
 		var art := [[1], [2, 3], [4, 5, 6]]
 		for i in 3:
 			level_doors.append(door(row, kit.tr(g.LEVELS[i]).to_upper(), Piece.new(art[i]), _on_level.bind(i)))
 			level_doors[i].name = "Level%d" % i
+		army_chip = _chip(lv, "ArmyChip", "army")
+		army_king = Piece.new([6])
+		army_chip.add_child(army_king)
+		# CLOCK: four doors in two rows; picking one goes back
+		var cs := _slide("clock", kit.tr("CLOCK"))
+		var rows := [door_row(cs), door_row(cs)]
+		rows[1].name = "Doors2"
+		var keys := ["nolimit", "blitz", "rapid", "classic"]
+		var names := ["No limit", "Blitz", "Rapid", "Classic"]
+		var parts := [0.0, 0.1, 0.34, 1.0]
+		for i in 4:
+			clock_doors[keys[i]] = door(rows[i / 2], kit.tr(names[i]).to_upper(), Dial.new(parts[i]), _on_clock.bind(keys[i]))
+			clock_doors[keys[i]].name = "Clock" + names[i].replace(" ", "")
 		var ar := _slide("army", kit.tr("YOUR ARMY"), false)
 		stepper = Stepper.new(g)
 		ar.add_child(stepper)
@@ -253,19 +310,41 @@ class Menu extends Base:
 		title(c, word)
 		return c
 
+	## A chip under the doors: one more choice, a slide away (it comes back here).
+	func _chip(parent: Control, id: String, target: String) -> Button:
+		var b := unbox(pill("", accent(), 32, 96, false))
+		b.name = id
+		kit.role(b, "primary")
+		b.pressed.connect(kit.go_screen.bind(target))
+		parent.add_child(b)
+		return b
+
 	func _on_level(i: int) -> void:
-		pick = i
-		_marks()
-		kit.go_screen("army")
+		kit.play_now(g.start_cpu.bind(i))
+
+	func _on_two() -> void:
+		kit.play_now(g.start_two)
 
 	func _on_army(army: int) -> void:
-		kit.play_now(g.start_with.bind(pick, army))
+		g.pick_army(army)
+		kit.back_screen()
+
+	func _on_clock(key: String) -> void:
+		g.pick_clock(CLOCK_DOORS[key])
+		kit.back_screen()
 
 	func _marks() -> void:
 		for i in 3:
-			mark(level_doors[i], i == pick)
+			mark(level_doors[i], i == g.level)
 		for i in 2:
 			mark(side_doors[i], g.side == (1 if i == 0 else -1))
+		for k in clock_doors:
+			mark(clock_doors[k], CLOCK_DOORS[k] == g.clock)
+		clock_chip.text = "⏱ " + g.clock_name(g.clock)
+		army_chip.text = kit.tr("White").to_upper() if g.side > 0 else kit.tr("Black").to_upper()
+		army_king.light = g.side > 0
+		army_king.look = g.World.Figure.sign_look(g.World.Figure.COLORS[g.color][1], g.side > 0)
+		army_king.queue_redraw()
 
 	func _can_resume() -> bool:
 		return FileAccess.file_exists(str(kit.cfg.save_path))
@@ -278,12 +357,11 @@ class Menu extends Base:
 		super(id)
 		if id == "army":
 			_dye()
+		_marks()
 		if id == "landing":
 			var resume := _can_resume()
 			play_btn.text = kit.tr("RESUME") if resume else kit.tr("PLAY")
-			play_sub.text = g._resume_text() if resume else g.tr(g.LEVELS[g.level])
-			pick = g.level
-			_marks()
+			play_sub.text = g._resume_text() if resume else g.quick_text()
 			g.show_start()
 
 	func layout_extra(s: Vector2) -> void:
@@ -299,7 +377,27 @@ class Menu extends Base:
 			var kings_row: Control = screens.army.get_node_or_null("Doors")
 			if kings_row != null:
 				kings_row.position.y = maxf(s.y * 0.28, stepper.position.y + stepper.size.y + 26.0)
-		for id in ["level"]:     # the knight stands under the title, also on a low window
+		var colw0 := minf(s.x - pad * 2.0, 620.0)
+		var cx0 := (s.x - colw0) / 2.0
+		var two: Control = screens.clock      # two rows of doors
+		var rh := s.y * 0.23
+		var ry := s.y * 0.27
+		for nm in ["Doors", "Doors2"]:
+			var r: Control = two.get_node(nm)
+			for b in r.get_children():
+				b.custom_minimum_size.y = rh
+			var h2 := maxf(rh, r.get_combined_minimum_size().y)
+			r.size = Vector2(colw0, h2)
+			r.position = Vector2(cx0, ry)
+			ry += h2 + 24.0
+		for pairing in [[screens.modes, clock_chip], [screens.level, army_chip]]:     # a chip under the doors
+			var dr: Control = pairing[0].get_node("Doors")
+			var chip: Button = pairing[1]
+			chip.size = Vector2(colw0 * 0.7, 96)
+			chip.position = Vector2((s.x - chip.size.x) / 2.0, dr.position.y + maxf(dr.size.y, dr.get_combined_minimum_size().y) + 40.0)
+		army_king.size = Vector2(72, 72)
+		army_king.position = Vector2(20, 12)
+		for id in ["level", "modes", "clock"]:     # the knight stands under the title, also on a low window
 			var th: Control = screens[id].get_node_or_null("Thread")
 			var word: Control = screens[id].get_node_or_null("Keyword")
 			if th != null and word != null:
@@ -318,10 +416,10 @@ class Menu extends Base:
 				Base.fit(kw, int(kh), kw.size.x)
 			icons.size = Vector2(colw, 96)
 			icons.position = Vector2(cx, s.y - 64.0 - 96.0)
-			new_btn.size = Vector2(colw * 0.7, 92)
-			new_btn.position = Vector2(cx + colw * 0.15, icons.position.y - 98.0)
+			modes_btn.size = Vector2(colw * 0.7, 92)
+			modes_btn.position = Vector2(cx + colw * 0.15, icons.position.y - 98.0)
 			play_btn.size = Vector2(colw, 150)
-			play_btn.position = Vector2(cx, new_btn.position.y - 162.0)
+			play_btn.position = Vector2(cx, modes_btn.position.y - 162.0)
 			var top := 128.0 + kh * 1.3
 			if g._show or not g.playing:
 				g.world.area = Rect2(0.05, top / s.y, 0.9, maxf(0.15, (play_btn.position.y - 10.0 - top) / s.y))
@@ -338,8 +436,8 @@ class Menu extends Base:
 			y += kh * 1.3 + 16.0
 			play_btn.size = Vector2(w, 150)
 			play_btn.position = Vector2(x, y)
-			new_btn.size = Vector2(w * 0.7, 92)
-			new_btn.position = Vector2(x + w * 0.15, y + 160.0)
+			modes_btn.size = Vector2(w * 0.7, 92)
+			modes_btn.position = Vector2(x + w * 0.15, y + 160.0)
 			icons.size = Vector2(w, 96)
 			icons.position = Vector2(x, y + 258.0)
 			if g._show or not g.playing:

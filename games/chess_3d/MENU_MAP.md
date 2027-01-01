@@ -1,26 +1,39 @@
 # Chess 3D: menus
 
-Tier: **stock** (one mode, two choices). Base `menu_carousel.gd`; the game's own board is the Landing's picture.
+Tier: **flagship** since 2026-12-31 (second work order: a complete chess game with sets; many ways to play). Base
+`menu_carousel.gd`; the game's own board is the Landing's picture. Before: stock (one mode, two choices).
+Built up step by step with the game (docs/claude/chess-3d.md "Where the build stands"); rows marked *(coming)* have no door yet.
 
 ## Action map
 
 | Old location | Action | New location |
 |---|---|---|
-| (new game) | Play / resume | Landing, PLAY / RESUME (last level and army) |
-| (new game) | Pick the level | Landing > NEW GAME > LEVEL (three doors) |
-| (new game) | Pick the army | LEVEL > YOUR ARMY (two doors), starts the game |
-| (v2) | Pick the colour | YOUR ARMY, ‹ shield › above the doors (kept; the enemy's colour follows); all six at once in Options > Chess 3D |
-| (new game) | Records, achievements, stats | Landing 🏆, pause |
-| (new game) | Fights full / short, fight camera, piece signs | Options > Chess 3D |
-| (new game) | Undo, hint, camera | play screen, bottom row; hint also in pause |
-| (new game) | How to Play | first play, pause ❓, Records |
-| (new game) | Back to the hub | Landing ← |
+| Landing PLAY / RESUME | Play / resume | Landing, PLAY / RESUME (the saved game, else the last way played: level or 2 Players, clock) |
+| Landing > NEW GAME > LEVEL | Pick the level | Landing > MODES > COMPUTER > LEVEL (three doors; a door starts the game) |
+| LEVEL > YOUR ARMY (started the game) | Pick the army | LEVEL > army chip > YOUR ARMY (two doors; picks and goes back) |
+| YOUR ARMY, < shield > | Pick the colour | same place (kept; the enemy's colour follows); all six at once in Options > Chess 3D |
+| (new) | Two players on one phone | MODES > 2 PLAYERS (starts) |
+| (new) | Clock | MODES > clock chip > CLOCK (four doors: No limit / Blitz 3+2 / Rapid 10+0 / Classic 30+0); all twelve in Options > Chess 3D > Clock |
+| (new) | Offer a draw, resign | play screen, More |
+| (new) | Clocks, captured pieces, move list, evaluation bar, coordinates, take-backs: on / off | Options > Chess 3D > Show |
+| Landing 🏆, pause | Records, achievements, stats | same |
+| Options > Chess 3D | Fights full / short, fight camera, piece signs | same |
+| play screen, bottom row | Undo, hint, camera | same (Undo hides with Show > Take-backs off) |
+| first play, pause ❓, Records | How to Play | same |
+| Landing ← | Back to the hub | same |
+| *(coming)* | Ongoing games, My Games + replay + PGN / FEN | MODES > ONGOING; Records > stats > My Games |
+| *(coming)* | Lessons, daily lesson, points shop | MODES > LEARN |
+| *(coming)* | Sets: pick, try, unlock | Landing > SETS |
 
 ## Screens
 
 | Screen | Budget | Picture | Thread |
 |---|---|---|---|
-| Landing | PLAY + 1 + 2 icons | the live board, a battle playing itself | the figures |
-| LEVEL | 3 doors | pawn / knight + bishop / rook + queen + king | knight |
+| Landing | PLAY + 1 (MODES; SETS coming) + 2 icons | the live board, a battle playing itself | the figures |
+| MODES | 2 doors (4 when ONGOING and LEARN are in) + clock chip | rook and knight / a light and a dark king | knight |
+| LEVEL | 3 doors + army chip | pawn / knight + bishop / rook + queen + king | knight |
+| CLOCK | 4 doors, 2 x 2 | clock faces: the red slice is the time | knight |
 | YOUR ARMY | 2 arrows + 2 doors | a light king, a dark king in the picked colour | the kings |
 | Records, Options, Pause | kit cards | kit | knight |
+
+Boxes (§19f, 2026-12-31): every slide, play, pause 0; More, promotion and result cards 2 (the card and its main button).

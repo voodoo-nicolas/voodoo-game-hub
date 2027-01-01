@@ -55,6 +55,11 @@ True first start: the Landing stands still 14.9 s + 5.5 s once (shaders), then t
 - Colours: `COLORS` in `chess_3d_figure.gd` (name, cloth, the enemy's colour); `paint(color, army)` dyes both armies, `sign_look` the flat signs. White keeps light armour, Black dark. Pref `color`.
 
 ## Where the build stands (second work order; update after every step)
+- 2026-12-31 steps 4 + 5 of the plan done (gap list, first half): `_progress` (points, rating, record by colour, unlocked sets; merged with
+  the account copy under the cloud name `chess_3d`), two players on one phone, twelve clocks (`CLOCK_PRESETS`; the time runs only while
+  nothing moves on the board), resign and draw offer (play screen > More), `_hud` (each army's row with clock, fallen pieces and lead;
+  move line; evaluation bar), Options > Show, board letters on / off. Menus: MODES, LEVEL + army chip, CLOCK.
+  `_styles`, `_slots`, `_archive` are copied in and not used yet.
 - 2026-12-31 step 1 done: own engine test (93 checks with `rules full`), two rule fixes in the copy, `_match` with events, the screen and the
   3D view run on it. Next: gap list (cloud save, two players, clocks, resign / draw, panels, six games at once, archive + replay + PGN / FEN),
   the flat view + View / Animation speed options, lessons + points shop + Skull look, sets as data, unlocks + shop, three extra sets.

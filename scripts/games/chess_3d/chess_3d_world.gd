@@ -150,6 +150,7 @@ var _touches := {}
 var _marks := PackedInt32Array()
 var _signs := {}                              # Figure -> Sprite3D
 var signs_on := false
+var _letters: Array = []                      # the a-h and 1-8 on the board's rim
 
 func _init() -> void:
 	_marks.resize(64)
@@ -284,6 +285,12 @@ func _letter(text: String, at: Vector3, near: float) -> void:
 	l.position = at
 	l.rotation = Vector3(-PI * 0.5, 0.0 if near > 0.0 else PI, 0)
 	add_child(l)
+	_letters.append(l)
+
+## The letters and numbers on the rim (Options > Show > Coordinates).
+func set_coords(on: bool) -> void:
+	for l in _letters:
+		l.visible = on
 
 func _brazier(at: Vector3, stone: Material, i: int) -> void:
 	var bowl := MeshInstance3D.new()
@@ -605,6 +612,16 @@ func play_move(rec: Dictionary) -> void:
 	if int(rec.get("over", 0)) != 0:
 		t = _surrender(t + 0.2, int(rec.over))
 	_end = t + 0.08
+
+## An end that is no move (time ran out, a player gave up): the beaten king falls all the same.
+func give_up(winner: int) -> void:
+	if winner == 0:
+		return
+	if busy():
+		finish()
+	_clock = 0.0
+	_rush = 1.0
+	_end = _surrender(0.1, winner) + 0.08
 
 ## The beaten king falls, the winners cheer.
 func _surrender(t: float, winner: int) -> float:

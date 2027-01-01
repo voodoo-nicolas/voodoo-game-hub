@@ -6,14 +6,19 @@ extends Control
 ## chess_3d_match.gd; this file is the screen round it and listens to its events. Board, figures, fights, camera:
 ## chess_3d_world.gd (one SubViewport, also the Landing's picture) and chess_3d_figure.gd.
 ## Figures: games/chess_3d/models/, baked by tools/chess_3d_bake.gd (KayKit + Quaternius, CC0).
-## Menus: carousel standard, stock tier (chess_3d_carousel.gd, games/chess_3d/MENU_MAP.md). One look (no Skull mode yet).
+## Round the board: chess_3d_hud.gd (clocks, fallen pieces, move line, evaluation bar). What the player has built up
+## (points, rating, unlocked sets; cloud name "chess_3d"): chess_3d_progress.gd.
+## Menus: carousel standard (chess_3d_carousel.gd, games/chess_3d/MENU_MAP.md). One look (no Skull mode yet).
 ## Helps: 💡 Hint (kit counter). ↶ Undo is free. A game with a hint or a take-back counts for no win.
+## Two ways to play: against the computer, or two players on one phone. Clocks: CLOCK_PRESETS.
 
 const SoundLib = preload("res://scripts/games/chess_3d/sound_lib.gd")
 const Carousel = preload("res://scripts/games/chess_3d/chess_3d_carousel.gd")
 const E = preload("res://scripts/games/chess_3d/chess_3d_engine.gd")
 const Match = preload("res://scripts/games/chess_3d/chess_3d_match.gd")
 const World = preload("res://scripts/games/chess_3d/chess_3d_world.gd")
+const Hud = preload("res://scripts/games/chess_3d/chess_3d_hud.gd")
+const Progress = preload("res://scripts/games/chess_3d/chess_3d_progress.gd")
 const Signs = preload("res://scripts/games/chess_3d/chess_3d_signs.gd")
 const HELP = preload("res://scripts/games/chess_3d/chess_3d_help.gd")
 const HomeKit = preload("res://scripts/games/chess_3d/home_kit.gd")
@@ -24,6 +29,14 @@ const GAME_INFO_PATH := "res://scripts/common/game_info.gd"
 const I18N_PATH := "res://scripts/games/chess_3d/chess_3d_i18n.gd"
 const SAVE_PATH := "user://chess_3d_save.json"
 const PREFS_PATH := "user://chess_3d_prefs.json"
+const CLOUD_SAVE := "res://scripts/common/cloud_save.gd"   # APK-side: load() guarded (STANDARDS §18)
+## The clock choices: [seconds each, seconds added after every move]. [0, 0] = no limit.
+const CLOCK_PRESETS := [[0, 0], [60, 0], [120, 1], [180, 0], [180, 2], [300, 0], [300, 3],
+	[600, 0], [600, 5], [900, 10], [1800, 0], [3600, 0]]
+## Below this many seconds left a clock turns red and ticks.
+const LOW_TIME := 10.0
+## Ends that come with a move: the view stages them first (the king falls), then the result shows.
+const MOVE_ENDS := ["checkmate", "stalemate", "draw_repetition", "draw_50move", "draw_insufficient_material"]
 const LEVELS := ["Easy", "Normal", "Hard"]
 const NONE := Vector2i(-1, -1)
 const INK := Color("fff3dc")
@@ -51,19 +64,28 @@ var helped: bool:
 		return game.helped
 	set(v):
 		game.helped = v
+var progress: Progress
+var cloud: Node = null
 var world: World
 var view: SubViewport
 var backdrop: Control
-var lost_strip: Control
+var rows: Array = []               # [the far army's row, the near army's] (chess_3d_hud.gd SideRow)
+var move_line: Hud.MoveLine
+var eval_bar: Hud.EvalBar
 var title_label: Label
 var state_label: Label
 var undo_btn: Button
 var hint_btn: Button
 var view_btn: Button
+var more_btn: Button
 var bottom_margin: MarginContainer
 var actions: BoxContainer
 var end_dialog: ColorRect
 var promo_dialog: ColorRect
+var more_dialog: ColorRect
+var ask_dialog: ColorRect
+var _ask_btn: Button
+var _ask_yes := Callable()
 var my_buttons: Array = []
 
 var level := 1                     # the level and army a NEW game starts with (kept in the prefs)
@@ -72,6 +94,8 @@ var color := 0                     # its colour (chess_3d_figure.gd COLORS)
 var full_fights := true
 var fight_camera := true
 var signs := false
+var last_mode := "cpu"             # what PLAY starts: "cpu" or "local"
+var clock := 0                     # the clock a new game gets (CLOCK_PRESETS)
 
 var playing := false
 var _quiet := false                # the match is being set up: its "rewound" is not for the screen yet
@@ -84,6 +108,9 @@ var _token := 0                    # a computer move thought up for an older pos
 var _thinking := false
 var _reply := {}
 var _counted := false
+var _eval_key := ""
+var _evaluation := {}
+var _clock_key := ""
 var _show := false                 # the Landing's battle is on
 var _show_at := 0
 var _show_wait := 0.0
@@ -93,9 +120,17 @@ func _ready() -> void:
 	if ResourceLoader.exists(I18N_PATH):
 		load(I18N_PATH).install(self)
 	Orientation.lock_portrait()
+	progress = Progress.new()
+	if ResourceLoader.exists(CLOUD_SAVE):
+		cloud = load(CLOUD_SAVE).new()
+		cloud.setup(Progress.CLOUD_NAME, Progress.PATH, Callable(Progress, "score"), progress.load_file)
+		if "merge_fn" in cloud:     # apps before the merge keep the fuller copy instead
+			cloud.merge_fn = Callable(Progress, "merge")
+		add_child(cloud)
 	game = Match.new()
 	game.turn.connect(_on_turn)
 	game.rewound.connect(_on_rewound)
+	game.ended.connect(_on_ended)
 	_load_prefs()
 	_build_ui()
 	var m = get_node_or_null("/root/Music")
@@ -174,11 +209,14 @@ func _build_ui() -> void:
 	gap.custom_minimum_size = Vector2(96, 0)
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_child(gap)
-	lost_strip = Control.new()
-	lost_strip.custom_minimum_size = Vector2(0, 40)
-	lost_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lost_strip.draw.connect(_draw_lost)
-	root.add_child(lost_strip)
+	for i in 2:                        # placed by _fit, like the move line and the bar: no part of the column
+		var row := Hud.SideRow.new()
+		add_child(row)
+		rows.append(row)
+	move_line = Hud.MoveLine.new()
+	add_child(move_line)
+	eval_bar = Hud.EvalBar.new()
+	add_child(eval_bar)
 
 	var space := Control.new()
 	space.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -194,7 +232,8 @@ func _build_ui() -> void:
 	undo_btn = _button(tr("↶ Undo"), _on_undo)
 	hint_btn = _button(tr("💡 Hint"), _on_hint)
 	view_btn = _button(tr("View"), _on_view)
-	for b in [undo_btn, hint_btn, view_btn]:
+	more_btn = _button(tr("More"), _on_more)
+	for b in [undo_btn, hint_btn, view_btn, more_btn]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		actions.add_child(b)
 
@@ -208,10 +247,22 @@ func _build_ui() -> void:
 		{"text": tr("A bishop"), "action": _promote.bind(E.BISHOP)},
 		{"text": tr("A knight"), "action": _promote.bind(E.KNIGHT)},
 	])
-	for d in [end_dialog, promo_dialog]:
+	more_dialog = UI.build_dialog(tr("This game"), [
+		{"text": tr("Back to the game"), "action": Callable()},
+		{"text": tr("½ Offer a draw"), "action": _on_draw},
+		{"text": tr("🏳 Resign"), "action": _on_resign},
+	])
+	ask_dialog = UI.build_dialog(" ", [
+		{"text": tr("Yes"), "action": _ask_done},
+		{"text": tr("Cancel"), "action": Callable()},
+	], true)
+	for d in [end_dialog, promo_dialog, more_dialog, ask_dialog]:
 		d.color = Color(0, 0, 0, 0.45)
 		add_child(d)
 		_bare_dialog(d)
+	for c in ask_dialog.get_child(0).get_child(0).get_child(0).get_children():
+		if c is Button and _ask_btn == null:
+			_ask_btn = c
 
 	if ResourceLoader.exists(GAME_INFO_PATH):
 		info = load(GAME_INFO_PATH).new(HELP)
@@ -270,13 +321,46 @@ func _fit() -> void:
 	if wide:                       # the words and buttons stand beside the board, which gets the whole height
 		bottom_margin.add_theme_constant_override("margin_left", int(size.x - SIDE))
 		bottom_margin.add_theme_constant_override("margin_right", 10)
+	undo_btn.visible = progress.panel_on("takebacks")
+	move_line.visible = progress.panel_on("moves")
+	eval_bar.visible = progress.panel_on("eval")
+	var area: Rect2
+	if wide:                       # rows, moves and the bar in the left column, under the title
+		var w := SIDE - 12.0
+		rows[0].position = Vector2(6, 116)
+		rows[0].size = Vector2(w, 156)
+		var low := size.y - 12.0
+		rows[1].size = Vector2(w, 156)
+		rows[1].position = Vector2(6, low - 156.0)
+		low -= 162.0
+		if eval_bar.visible:
+			eval_bar.size = Vector2(w - 8.0, 22)
+			eval_bar.position = Vector2(10, low - 24.0)
+			low -= 30.0
+		move_line.position = Vector2(6, 278)
+		move_line.size = Vector2(w, maxf(30.0, low - 282.0))
+		area = Rect2(SIDE / size.x, 0.02, 1.0 - 2.0 * SIDE / size.x, 0.96)
+	else:                          # from the board down: my row, the bar, the moves, the buttons
+		var w := minf(size.x, 900.0)
+		var x0 := (size.x - w) * 0.5
+		rows[0].position = Vector2(x0, 122)
+		rows[0].size = Vector2(w, 42)
+		var low := size.y - 118.0
+		if move_line.visible:
+			low -= 34.0
+			move_line.position = Vector2(x0, low)
+			move_line.size = Vector2(w, 34)
+		if eval_bar.visible:
+			low -= 28.0
+			eval_bar.position = Vector2(x0 + 14.0, low + 2.0)
+			eval_bar.size = Vector2(w - 28.0, 22)
+		low -= 44.0
+		rows[1].position = Vector2(x0, low)
+		rows[1].size = Vector2(w, 42)
+		area = Rect2(0.0, 166.0 / size.y, 1.0, (low - 168.0) / size.y)
 	if not _show:
-		if wide:
-			world.area = Rect2(SIDE / size.x, 0.02, 1.0 - 2.0 * SIDE / size.x, 0.96)
-		else:
-			var t := 160.0 / size.y
-			world.area = Rect2(0.0, t, 1.0, 1.0 - t - 118.0 / size.y)
-	lost_strip.queue_redraw()
+		world.area = area
+	_fill_rows()
 
 const SIDE := 215.0
 
@@ -368,22 +452,58 @@ func _draw_pause(b: Button) -> void:
 		b.draw_rect(Rect2(c.x + dx - 2.0, c.y - 17.0, 10.0, 34.0), Color(0, 0, 0, 0.6))
 		b.draw_rect(Rect2(c.x + dx, c.y - 15.0, 6.0, 30.0), Color.WHITE)
 
-## Who has fallen: the enemy's from the left, the player's own from the right.
-func _draw_lost() -> void:
-	if not playing and moves.is_empty():
+## Each army's row: its clock, the pieces it has lost, how far it is ahead. Then the moves and the bar.
+func _fill_rows() -> void:
+	if rows.size() < 2 or game == null:
 		return
-	var wide := _wide()
-	var w := lost_strip.size.x if wide else minf(lost_strip.size.x, 900.0)
-	var x0 := (lost_strip.size.x - w) * 0.5
-	for own in [false, true]:
-		var army: int = side if own else -side
-		var fallen: Array = engine.lost_pieces(army)
-		var row := 6 if wide else 16           # beside the board: short rows, one under the other
-		var step := minf(30.0, (w * 0.5 - 40.0) / maxf(1.0, fallen.size())) if not wide else 30.0
-		for i in fallen.size():
-			var dx := (i % row) * step
-			var x := x0 + 18.0 + dx if not own else x0 + w - 18.0 - 32.0 - dx
-			Signs.draw(lost_strip, fallen[i], army > 0, Rect2(x, 3 + (i / row) * 36, 32, 32), World.sign_look(army))
+	var lead: int = engine.material(E.WHITE) - engine.material(E.BLACK)
+	var shown: bool = playing or not moves.is_empty()
+	for i in 2:
+		var army: int = -game.side if i == 0 else game.side
+		var row: Hud.SideRow = rows[i]
+		row.show_fallen = shown and progress.panel_on("captured")
+		row.fallen = engine.lost_pieces(army)
+		row.light = army > 0
+		row.look = World.sign_look(army)
+		row.lead = maxi(0, lead * army)
+		row.queue_redraw()
+	_clock_key = ""
+	_fill_clocks()
+	move_line.sans = game.sans if shown else []
+	move_line.first_ply = 0 if game.first_to_move() == E.WHITE else 1
+	move_line.queue_redraw()
+	_fill_eval()
+
+## The clocks show when the game has a time limit. Redrawn only when a second passes or the turn changes.
+func _fill_clocks() -> void:
+	var on: bool = progress.panel_on("clocks") and game.clock_limit > 0 and (playing or not moves.is_empty())
+	var key := ""
+	for i in 2:
+		var army: int = -game.side if i == 0 else game.side
+		var row: Hud.SideRow = rows[i]
+		var secs: float = game.clocks[army]
+		row.clock = Hud.T.clock_text(secs, true) if on else ""
+		row.running = playing and engine.current_player == army and not moves.is_empty()
+		row.low = secs <= LOW_TIME
+		key += "%s%s|" % [row.clock, row.running]
+	if key != _clock_key:
+		_clock_key = key
+		for row in rows:
+			row.queue_redraw()
+
+## Worked out once per position (a tap that only picks a piece changes nothing).
+func _fill_eval() -> void:
+	if not eval_bar.visible:
+		return
+	var key: String = engine.position_key() + str(engine.game_over)
+	if key != _eval_key:
+		_eval_key = key
+		_evaluation = engine.evaluation(120)
+	eval_bar.score = float(_evaluation.get("score", 0.0))
+	eval_bar.mate = int(_evaluation.get("mate", 0))
+	eval_bar.over = int(_evaluation.get("over", 99)) if engine.game_over else 99
+	eval_bar.flipped = game.side == E.BLACK
+	eval_bar.queue_redraw()
 
 # ---------- options ----------
 
@@ -396,6 +516,40 @@ func _add_options(body: VBoxContainer) -> void:
 	body.add_child(home.choice_row(["Off", "On"], 1 if fight_camera else 0, _pick_camera))
 	body.add_child(home.section("Piece signs"))
 	body.add_child(home.choice_row(["Off", "On"], 1 if signs else 0, _pick_signs))
+	body.add_child(home.section("Clock"))      # all twelve; the CLOCK slide has the four usual ones
+	var group := ButtonGroup.new()
+	for r in 3:
+		var names: Array = []
+		for i in 4:
+			names.append(clock_name(r * 4 + i))
+		var row: HBoxContainer = home.choice_row(names, -1, _pick_clock_row.bind(r))
+		for i in 4:
+			var b: Button = row.get_child(i)
+			b.button_group = group
+			b.button_pressed = r * 4 + i == clock
+		body.add_child(row)
+	body.add_child(home.section("Show"))
+	for key in Progress.PANELS:
+		body.add_child(HomeKit.label(tr(Progress.PANEL_NAMES[key]), 24, HomeKit.WHITE, true))
+		body.add_child(home.choice_row(["On", "Off"], 0 if progress.panel_on(key) else 1, _pick_panel.bind(key)))
+
+## "3+2": minutes each + seconds added after every move.
+func clock_name(i: int) -> String:
+	var p: Array = CLOCK_PRESETS[clampi(i, 0, CLOCK_PRESETS.size() - 1)]
+	return tr("No limit") if p[0] == 0 else "%d+%d" % [p[0] / 60, p[1]]
+
+func pick_clock(i: int) -> void:
+	clock = clampi(i, 0, CLOCK_PRESETS.size() - 1)
+	_save_prefs()
+
+func _pick_clock_row(i: int, r: int) -> void:
+	pick_clock(r * 4 + i)
+
+func _pick_panel(i: int, key: String) -> void:
+	progress.set_panel(key, i == 0)
+	world.set_coords(progress.panel_on("coords"))
+	_fit()
+	_refresh()
 
 func pick_color(i: int) -> void:
 	color = i
@@ -404,8 +558,8 @@ func pick_color(i: int) -> void:
 	_sfx("tap")
 
 func _paint() -> void:
-	world.paint(color, side)
-	lost_strip.queue_redraw()
+	world.paint(color, game.side if playing else side)
+	_fill_rows()
 
 func _pick_fights(i: int) -> void:
 	full_fights = i == 0
@@ -431,9 +585,12 @@ func _load_prefs() -> void:
 		full_fights = bool(d.get("fights", true))
 		fight_camera = bool(d.get("camera", true))
 		signs = bool(d.get("signs", false))
+		last_mode = "local" if str(d.get("mode", "cpu")) == "local" else "cpu"
+		clock = clampi(int(d.get("clock", 0)), 0, CLOCK_PRESETS.size() - 1)
 
 func _save_prefs() -> void:
-	SaveUtil.write(PREFS_PATH, {"level": level, "side": side, "color": color, "fights": full_fights, "camera": fight_camera, "signs": signs})
+	SaveUtil.write(PREFS_PATH, {"level": level, "side": side, "color": color, "fights": full_fights, "camera": fight_camera,
+		"signs": signs, "mode": last_mode, "clock": clock})
 
 # ---------- the Landing's battle ----------
 
@@ -478,7 +635,10 @@ func show_stop() -> void:
 	_fit()
 
 func _process(dt: float) -> void:
-	if not _show or world.busy():
+	if not _show:
+		_run_clock(dt)
+		return
+	if world.busy():
 		return
 	_show_wait -= dt
 	if _show_wait > 0.0:
@@ -492,35 +652,69 @@ func _process(dt: float) -> void:
 
 # ---------- a game ----------
 
-func start_with(lv: int, army: int) -> void:
-	level = lv
-	side = army
+## The time of the side to move runs while nothing moves on the board: a fight costs nobody time.
+func _run_clock(dt: float) -> void:
+	if not playing or world.busy():
+		return
+	var p := engine.current_player
+	var before: float = game.clocks[p]
+	game.tick(dt)
+	if game.clock_limit > 0 and game.clocks[p] <= LOW_TIME and int(ceil(before)) != int(ceil(game.clocks[p])) and game.human_to_move():
+		_sfx("tick")
+	_fill_clocks()
+
+## Against the computer, at this level (the army and the clock are the last ones picked).
+func start_cpu(lv: int) -> void:
+	level = clampi(lv, 0, 2)
+	last_mode = "cpu"
 	_save_prefs()
 	_new_game()
 
+func pick_army(army: int) -> void:
+	side = E.BLACK if army < 0 else E.WHITE
+	_save_prefs()
+
+## Two players on one phone: White sits at the bottom.
+func start_two() -> void:
+	last_mode = "local"
+	_save_prefs()
+	_new_game()
+
+## What PLAY on the Landing starts when no game is saved.
+func quick_text() -> String:
+	var text := tr("2 Players") if last_mode == "local" else tr(LEVELS[level])
+	return text + (" · " + clock_name(clock) if clock > 0 else "")
+
 func _new_game() -> void:
+	var p: Array = CLOCK_PRESETS[clampi(clock, 0, CLOCK_PRESETS.size() - 1)]
+	_start({"mode": last_mode, "level": level, "side": side if last_mode == "cpu" else E.WHITE,
+		"clock_limit": p[0], "increment": p[1] if p[0] > 0 else 0})
+
+## The same kind of game again: its mode, level, army and clock.
+func _restart() -> void:
+	_start({"mode": game.mode, "level": game.level, "side": game.side, "clock_limit": game.clock_limit, "increment": game.increment})
+
+func _start(cfg: Dictionary) -> void:
 	_stop_thinking()
 	_counted = false
 	_quiet = true
-	game.start({"mode": "cpu", "level": level, "side": side})
+	game.start(cfg)
 	_quiet = false
 	_begin_play()
 
-func _restart() -> void:
-	_new_game()
-
 func _begin_play() -> void:
 	show_stop()
-	end_dialog.visible = false
-	promo_dialog.visible = false
+	for d in [end_dialog, promo_dialog, more_dialog, ask_dialog]:
+		d.visible = false
 	pending = []
 	hint = []
 	picked = NONE
 	playing = not engine.game_over
 	world.interactive = true
-	world.flipped = side == E.BLACK
+	world.flipped = game.side == E.BLACK
 	_paint()
 	world.set_signs(signs)
+	world.set_coords(progress.panel_on("coords"))
 	world.show_board(engine.board)
 	eye = 0
 	world.home_view()
@@ -533,7 +727,7 @@ func _my_turn() -> bool:
 	return playing and game.human_to_move() and not world.busy() and pending.is_empty()
 
 func _refresh() -> void:
-	title_label.text = tr(LEVELS[game.level])
+	title_label.text = tr(LEVELS[game.level]) if game.vs_computer() else tr("2 Players")
 	var text := ""
 	if engine.game_over:
 		text = tr("Game over")
@@ -541,12 +735,15 @@ func _refresh() -> void:
 		text = tr("The enemy is thinking...")
 	elif engine.is_in_check(game.to_move()):
 		text = tr("Check! Save your king")
-	else:
+	elif game.vs_computer():
 		text = tr("Your move")
+	else:
+		text = tr("White to move") if game.to_move() == E.WHITE else tr("Black to move")
 	state_label.text = text
 	Carousel.Base.fit(state_label, 27, 215.0 if _wide() else maxf(120.0, size.x - 232.0))
 	undo_btn.disabled = game.takeback_size() == 0
-	lost_strip.queue_redraw()
+	more_btn.disabled = not playing
+	_fill_rows()
 	var marks := {}
 	if not moves.is_empty():
 		var m := E.parse_uci(moves[-1])
@@ -610,6 +807,25 @@ func _on_turn(t: Dictionary) -> void:
 		_save_game()
 	_refresh()
 	_maybe_computer()          # thinks while the figures still walk and fight
+
+## Every end of a game. One that came with a move is staged by the view first (see _on_settled); time running
+## out, giving up and an agreed draw show at once (the beaten king still falls).
+func _on_ended(winner: int, reason: String) -> void:
+	playing = false
+	_stop_thinking()
+	SaveUtil.delete(SAVE_PATH)
+	for d in [promo_dialog, more_dialog, ask_dialog]:
+		d.visible = false
+	pending = []
+	if reason in MOVE_ENDS:
+		return
+	picked = NONE
+	hint = []
+	if winner != 0:
+		world.give_up(winner)
+	_refresh()
+	if not world.busy():
+		_finish_game()
 
 func _on_settled() -> void:
 	if _show:
@@ -711,41 +927,115 @@ func _hint_now() -> bool:
 	_save_game()
 	return true
 
+## Three cameras; on one phone a fourth from the other player's seat.
 func _on_view() -> void:
-	eye = (eye + 1) % 3
-	var yaw := PI if side == E.BLACK else 0.0
+	eye = (eye + 1) % (3 if game.vs_computer() else 4)
+	var yaw := PI if game.side == E.BLACK else 0.0
 	match eye:
 		0: world.home_view()
 		1: world.set_view(yaw, 1.45)
 		2: world.set_view(yaw + 0.6, 0.55, 1.15)
+		3: world.set_view(yaw + PI, 0.92)
+
+# ---------- more: a draw, giving up ----------
+
+func _on_more() -> void:
+	if playing and pending.is_empty():
+		more_dialog.visible = true
+
+## A question with one answer that acts: `title` in big, `text` under it.
+func _ask(title: String, text: String, yes: String, action: Callable) -> void:
+	_dialog_title(ask_dialog).text = title
+	ask_dialog.get_meta("message_label").text = text
+	_ask_btn.text = yes
+	_ask_yes = action
+	ask_dialog.visible = true
+
+func _ask_done() -> void:
+	var action := _ask_yes
+	_ask_yes = Callable()
+	if action.is_valid():
+		action.call()
+
+## Who gives up from this phone: the player against the computer, else the side to move.
+func _on_resign() -> void:
+	if not playing:
+		return
+	var who: int = game.side if game.vs_computer() else game.to_move()
+	var text := tr("The enemy wins this game.")
+	if not game.vs_computer():
+		text = tr("White gives up: Black wins.") if who == E.WHITE else tr("Black gives up: White wins.")
+	_ask(tr("Resign?"), text, tr("🏳 Resign"), game.resign.bind(who))
+
+## The computer takes a draw when it stands worse, or late in a level game. Two players agree between themselves.
+func _on_draw() -> void:
+	if not playing:
+		return
+	if not game.vs_computer():
+		_ask(tr("A draw?"), tr("Do both players agree to a draw?"), tr("½ Draw"), game.agree_draw)
+		return
+	var mine: float = float(engine.evaluation(150).get("score", 0.0)) * game.side
+	if mine >= 1.0 or (game.sans.size() >= 60 and absf(mine) <= 0.3):
+		game.agree_draw()
+	else:
+		home.help_toast(tr("The enemy declines the draw: it wants to fight on."))
 
 # ---------- the end ----------
 
 func _finish_game() -> void:
 	if end_dialog.visible or not engine.game_over:
 		return
-	var won := engine.winner == game.side
-	var title := tr("Victory!") if won else (tr("It's a draw") if engine.winner == 0 else tr("Defeat"))
+	var w: int = engine.winner
+	var two := not game.vs_computer()
+	var won := w == game.side and not two
+	var title := tr("It's a draw")
+	if w != 0:
+		title = (tr("White wins!") if w == E.WHITE else tr("Black wins!")) if two else (tr("Victory!") if won else tr("Defeat"))
 	var why := ""
 	match engine.result_reason:
-		"checkmate": why = tr("Checkmate: the enemy king has fallen.") if won else tr("Checkmate: your king has fallen.")
+		"checkmate": why = tr("Checkmate.") if two else (tr("Checkmate: the enemy king has fallen.") if won else tr("Checkmate: your king has fallen."))
 		"stalemate": why = tr("Stalemate: no legal move is left.")
 		"draw_repetition": why = tr("The same position came up three times.")
 		"draw_50move": why = tr("50 moves without a capture or a pawn move.")
-		_: why = tr("Nobody has enough pieces left to win.")
-	if won and helped:
-		why += "\n" + tr("With a hint or a take-back it does not count as a win.")
-	_dialog_title(end_dialog).text = title
-	end_dialog.get_meta("message_label").text = why
-	end_dialog.visible = true
-	if info and not _counted:
+		"draw_insufficient_material": why = tr("Nobody has enough pieces left to win.")
+		"timeout": why = (tr("Black ran out of time.") if w == E.WHITE else tr("White ran out of time.")) if two else (tr("The enemy ran out of time.") if won else tr("You ran out of time."))
+		"draw_timeout": why = tr("Out of time, but the other side has nothing left to give mate with.")
+		"resign": why = (tr("Black gave up.") if w == E.WHITE else tr("White gave up.")) if two else tr("You gave up the battle.")
+		"draw_agreed": why = tr("Both sides agreed to a draw.")
+		_: why = tr("Game over")
+	if not _counted:
 		_counted = true
-		if won and helped:
+		why += _count_game(w, two, won)
+		end_dialog.set_meta("why", why)
+	_dialog_title(end_dialog).text = title
+	end_dialog.get_meta("message_label").text = str(end_dialog.get_meta("why", why))
+	end_dialog.visible = true
+
+## A finished game goes into the records once. Returns the lines it adds to the result card.
+## Two players: only who won is counted. Against the computer with a hint or a take-back: nothing is.
+func _count_game(w: int, two: bool, won: bool) -> String:
+	if two:
+		if info and w != 0:
+			info.add("White wins" if w == E.WHITE else "Black wins")
+		return ""
+	if helped:
+		if won and info:
 			info.celebrate(tr("Victory!"))
-		else:
-			info.result("win" if won else ("draw" if engine.winner == 0 else "loss"))
-			if won and game.level == 2:
-				info.add("Wins on Hard")
+		return "\n" + tr("With a hint or a take-back it does not count as a win.") if won else ""
+	var result := "win" if won else ("draw" if w == 0 else "loss")
+	var score := 1.0 if won else (0.5 if w == 0 else 0.0)
+	var change: int = progress.rate(game.level, score)
+	progress.count_game(game.side == E.WHITE, result)
+	var pts: int = Progress.POINTS_WIN[game.level] if won else (Progress.POINTS_WIN[game.level] / 2 if w == 0 else 0)
+	var text := "\n" + tr("Rating %d (%s)") % [progress.rating(), ("+%d" % change) if change >= 0 else str(change)]
+	if pts > 0:
+		progress.earn(pts)
+		text += "\n" + tr("+%d ⭐ points") % pts
+	if info:
+		info.result(result)
+		if won and game.level == 2:
+			info.add("Wins on Hard")
+	return text
 
 func _sfx(sound: String) -> void:
 	var s = get_node_or_null("/root/Sfx")
@@ -770,7 +1060,11 @@ func _save_game() -> void:
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
-	return tr(LEVELS[clampi(int(d.get("level", 1)), 0, 2)]) if d is Dictionary else ""
+	if not d is Dictionary:
+		return ""
+	var text := tr("2 Players") if str(d.get("mode", "cpu")) == "local" else tr(LEVELS[clampi(int(d.get("level", 1)), 0, 2)])
+	var limit := int(d.get("clock_limit", 0))
+	return text + (" · %d+%d" % [limit / 60, int(d.get("increment", 0))] if limit > 0 else "")
 
 func _load_saved_game() -> void:
 	_stop_thinking()
@@ -781,8 +1075,9 @@ func _load_saved_game() -> void:
 		SaveUtil.delete(SAVE_PATH)
 		_new_game()
 		return
-	level = game.level
-	side = game.side
+	if game.vs_computer():
+		level = game.level
+		side = game.side
 	_counted = false
 	_begin_play()
 
@@ -801,6 +1096,17 @@ func review_from(list: Array, lv: int = 1, army: int = 1) -> void:
 
 func review_play() -> void:
 	review_from(SHOW.slice(0, 18))
+
+## Two players with a clock, a few moves in.
+func review_two() -> void:
+	home.play_now(func():
+		_start({"mode": "local", "clock_limit": 180, "increment": 2})
+		for u in SHOW.slice(0, 12):
+			game.play_uci(u)
+		world.finish())
+
+func review_more() -> void:
+	_on_more()
 
 func review_pick() -> void:
 	_on_square(Vector2i(7, 5) if engine.board[7][5] != 0 else Vector2i(6, 3))

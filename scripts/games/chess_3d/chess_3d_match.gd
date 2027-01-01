@@ -226,14 +226,17 @@ func takeback_size() -> int:
 		return 0       # it would leave the computer to move from a position it already answered
 	return n
 
+## Who made the game's first move: White, unless it began from a set-up position with Black to move.
+func first_to_move() -> int:
+	if start_fen == "":
+		return E.WHITE
+	var e := E.new()
+	e.load_fen(start_fen)
+	return e.current_player
+
 ## 0 when the player's side makes the even half-moves (0, 2, ...), 1 when the odd ones.
 func _first_mover_offset() -> int:
-	var first := E.WHITE
-	if start_fen != "":
-		var e := E.new()
-		e.load_fen(start_fen)
-		first = e.current_player
-	return 0 if first == side else 1
+	return 0 if first_to_move() == side else 1
 
 func take_back() -> bool:
 	var n := takeback_size()
