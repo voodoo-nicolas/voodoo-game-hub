@@ -173,6 +173,7 @@ func _build_ui() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "wheel", "play_color": Color("9b6bff"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "Swipe the letters. Fill the crossword.",
 		"logo": _draw_home_logo,
