@@ -1,6 +1,6 @@
 {
- "hash": "6a7b8b096427f8d3",
- "date": "2026-12-25",
+ "hash": "83e704e44c98fa4d",
+ "date": "2027-01-01",
  "screens": [
   {
    "id": "landing",
@@ -34,11 +34,10 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@59 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@318 (PanelContainer)"
+    "@PanelContainer@248 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -74,11 +73,10 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@59 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@318 (PanelContainer)"
+    "@PanelContainer@248 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -114,11 +112,10 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@59 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@318 (PanelContainer)"
+    "@PanelContainer@248 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

@@ -110,7 +110,7 @@ Measured on the Intel UHD 600 PC (about a mid-range phone), 1600x720, vsync off,
 ## First start without a freeze (`tools/templates/warm_start.gd`, 2026-12-31)
 On a first start the driver builds every shader of a 3D world: 25-60 s on the owner's UHD 600, inside one frame unless the
 game prevents it. `warm_start.gd` (copied into a game by `hub.py sync` once a script of it names the file) shows a card with
-a bar meanwhile. In: Red Mist, Sky Hop, Throttle, Wave King, Road Rage. How to use it: its header. What we learned:
+a bar meanwhile. In: Red Mist, Sky Hop, Throttle, Wave King, Road Rage, Stonewater. How to use it: its header. What we learned:
 - The engine compiles on worker threads, one queue. The main thread stops **wherever it needs a shader that is not done**:
   loading a model with materials, giving a mesh a material (Label3D too), any uniform set on a material whose shader just got
   its code, freeing a material whose shader is still compiling (keep it: `_model_mats` in the racing games), the next draw.
@@ -125,6 +125,13 @@ a bar meanwhile. In: Red Mist, Sky Hop, Throttle, Wave King, Road Rage. How to u
 - MSAA other than the project's = pipelines are built at the draw, not ahead: `Warm.smooth(view)`.
 - **Quitting while shaders are being made hangs Godot 4.7.2 for good** (empty project too): `Warm.Closing` on the root waits,
   with the window already gone. Desktop only; not tried on phones.
+- **A world whose own sums take long** (Stonewater, 2026-12-31): `warm.work(part)` puts the card up before the building begins and
+  moves its bar; then `take()` or `done()`. The sums go on a `Thread` of their own, not a WorkerThreadPool job (the kit asks the pool
+  whether the shaders are done); the node building gives a frame back every 12 ms (`world.breath()`).
+- **Nothing to prepare ahead because the world is too big?** A hidden example of each shader on each kind of shape (vertex format,
+  MultiMesh or not, bones) does it: `ones_steps()` in `wolf_pack_world.gd`.
+- `PLAIN` must include the materials inside **particle meshes** (each missing one: 5.6 s of standing still).
+- Measure what is made but never shown first: Stonewater painted an old flat map and two old pictures, 45 of its 93 seconds.
 - Honest first start for measuring: a value of `rendering/reflections/sky_reflections/roughness_layers` never used before
   (override.cfg) changes every shader's text. High values make the sky's first frame slow (3-5 s): that stop is not real.
 

@@ -248,6 +248,7 @@ func _build_ui() -> void:
 		"menu_color": AMBER,
 		"help": HELP,
 		"info": info,
+		"play_look": "chevrons", "play_color": Color("ffb02e"),  # STANDARDS §9.8a
 		"accent": AMBER,
 		"subtitle": "Twenty tons of armor. One pilot. You.",
 		"logo": _draw_home_logo,
@@ -258,6 +259,7 @@ func _build_ui() -> void:
 		"play_sub": _play_text,
 		"restart": _restart,
 		"options": _options,
+		"options_controls": _options_controls,
 		"own_songs": true,                             # the visor names the song and techwars_songs.gd picks the next
 		"daily_helps": true,
 		"helps": [{"text": "🔧 Repair Kit", "how": "Gives back 60% of your armor, the whole shield, and cools the guns.", "action": _help_repair}],
@@ -1504,12 +1506,14 @@ func _restart() -> void:
 
 # ================================================================ options, skins, sound
 
-func _options(body: VBoxContainer) -> void:
+func _options_controls(body: VBoxContainer) -> void:
 	body.add_child(home.section("Look speed"))         # the song is in the kit's own Options > Audio
 	body.add_child(home.choice_row(["Slow", "Normal", "Fast"], int(prefs.look), _pick_look))
 	if DisplayServer.is_touchscreen_available():
 		body.add_child(home.section("Right arm fires by itself"))
 		body.add_child(home.choice_row(["On", "Off"], 0 if bool(prefs.auto) else 1, _pick_auto))
+
+func _options(body: VBoxContainer) -> void:
 	body.add_child(home.section("Picture"))
 	body.add_child(home.choice_row(["Auto", "Low", "Medium", "High"], int(prefs.pic), _pick_pic))
 

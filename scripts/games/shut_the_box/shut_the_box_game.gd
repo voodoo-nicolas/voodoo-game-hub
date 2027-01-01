@@ -493,6 +493,7 @@ func _build_home() -> void:
 		"menu_color": Color("ffb347"),
 		"help": preload("res://scripts/games/shut_the_box/shut_the_box_help.gd"),
 		"info": info,
+		"play_look": "flaps", "play_color": Color("c98a4a"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "Roll the dice and flip down tiles that add up. Shut them all!",
 		"logo": _draw_home_logo,

@@ -77,6 +77,8 @@ var core_gw: int = 0                 # the old land's grid size (it never change
 var core_gh: int = 0
 var frozen := false                  # water is ice: walkable, slippery
 var _path_grid: AStarGrid2D = null
+var places_made := {}                # wolf_pack_places.gd ready_for(): this land's places, and for which map
+var places_for := 0
 
 ## What each map type does to the ground (2026-12-12 world-gen pass): tiers = ledges (more = more
 ## stepped), cliff = how many ledge edges are sharp cliffs (0 = all soft ramps), rivers / lakes =
@@ -267,18 +269,45 @@ static func _edge_point(r: RandomNumberGenerator) -> Vector2:
 	return Vector2(1.0, r.randf_range(0.1, 0.9))
 
 static var _cache := {}
+static var halt := false                # the land being built is not wanted any more (wolf_pack_prep.gd): stop at the next row
 
 ## Built maps are kept (one per recipe seed, type and size): building one takes a moment.
 static func get_map(map_d: Dictionary):
-	# var key := "%d_%s_%d_%d_%d_%d_%d_%d" % [int(map_d.seed), str(map_d.get("type", "")), int(map_d.w), int(map_d.h), int(map_d.get("north", 0.0)), int(map_d.get("east", 0.0)), int(map_d.get("south", 0.0)), int(map_d.get("shore", 0.0))]
-	var key := "%d_%s_%d_%d_%d_%d_%d_%d_%d" % [int(map_d.seed), str(map_d.get("type", "")), int(map_d.w), int(map_d.h), int(map_d.get("north", 0.0)), int(map_d.get("east", 0.0)), int(map_d.get("south", 0.0)), int(map_d.get("shore", 0.0)), int(map_d.get("far", 0.0))]
+	var key := _map_key(map_d)
 	if not _cache.has(key):
 		if _cache.size() > 6:
 			_cache.clear()
 		var t = load("res://scripts/games/wolf_pack/wolf_pack_terrain.gd").new()
 		t.build(Vector2(float(map_d.w), float(map_d.h)), recipe_for(map_d))
+		if halt:
+			return t
 		_cache[key] = t
 	return _cache[key]
+
+## The map if it was built before in this session, else null.
+static func made(map_d: Dictionary):
+	return _cache.get(_map_key(map_d))
+
+## A land read back from the disk (wolf_pack_prep.gd): what packed() gave.
+static func restored(map_d: Dictionary, d: Dictionary):
+	var t = load("res://scripts/games/wolf_pack/wolf_pack_terrain.gd").new()
+	for k in d:
+		t.set(k, d[k])
+	_cache[_map_key(map_d)] = t
+	return t
+
+## Everything build() worked out, by the name of its variable.
+func packed() -> Dictionary:
+	var out := {}
+	for q in get_property_list():
+		if q.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not q.name in ["_path_grid", "places_made", "places_for", "halt", "_cache"]:
+			out[str(q.name)] = get(q.name)
+	return out
+
+static func _map_key(map_d: Dictionary) -> String:
+	# var key := "%d_%s_%d_%d_%d_%d_%d_%d" % [int(map_d.seed), str(map_d.get("type", "")), int(map_d.w), int(map_d.h), int(map_d.get("north", 0.0)), int(map_d.get("east", 0.0)), int(map_d.get("south", 0.0)), int(map_d.get("shore", 0.0))]
+	var key := "%d_%s_%d_%d_%d_%d_%d_%d_%d" % [int(map_d.seed), str(map_d.get("type", "")), int(map_d.w), int(map_d.h), int(map_d.get("north", 0.0)), int(map_d.get("east", 0.0)), int(map_d.get("south", 0.0)), int(map_d.get("shore", 0.0)), int(map_d.get("far", 0.0))]
+	return key
 
 func build(size: Vector2, recipe: Dictionary) -> void:
 	world = size
@@ -383,6 +412,8 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 	var ridge_gap: float = float(ridge.get("gap", 0.5))
 	# 1. Raw height: noise over a tilt towards one corner (high country), a hill under Howl Point.
 	for y in gh:
+		if halt:
+			return
 		if far_rows > 0 and y >= far_y0:
 			# which islands can reach this row at all (most rows: none, or one)
 			_row_isles.clear()
@@ -584,6 +615,8 @@ func build(size: Vector2, recipe: Dictionary) -> void:
 	# 6. Forest: clumps, none in water, on the trail, at the den or in the meadow.
 	var fk: float = float(kn.forest)
 	for y in gh:
+		if halt:
+			return
 		for x in gw:
 			var i := y * gw + x
 			if far_rows > 0 and y >= far_y0 and _far_kind[(y - far_y0) * gw + x] == 0:
@@ -1010,6 +1043,8 @@ func _noise(sd: int, freq: float, octaves: int) -> PackedFloat32Array:
 		var base := (y + _noise_rows) * gw
 		for x in cw:
 			out[base + x] = raw[(y * cw + x) * bpp] / 255.0
+	if halt:
+		return out
 	if cw < gw or core_h + _noise_rows < gh or _noise_rows > 0:
 		var lo := INF
 		var hi := -INF

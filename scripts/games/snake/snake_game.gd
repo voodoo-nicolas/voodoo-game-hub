@@ -239,6 +239,7 @@ func _build_start_overlay() -> void:
 		b.pressed.connect(_start_game.bind(spec[1]))
 		box.add_child(b)
 		start_buttons.append(b)
+	start_buttons[0].set_meta("go", true)   # Start / Solo: dressed like the Landing's PLAY
 
 	online_btn = Button.new()
 	online_btn.text = tr("🌐 Play Online")
@@ -949,6 +950,7 @@ func _build_home() -> void:
 		"retro": true,
 		"help": preload("res://scripts/games/snake/snake_help.gd"),
 		"info": info,
+		"play_look": "snake", "play_color": Color("8fd03c"),  # STANDARDS §9.8a
 		"accent": HomeKit.LIME,
 		"subtitle": "Eat, grow, don't crash. Swipe anywhere to turn.",
 		"art": ART,

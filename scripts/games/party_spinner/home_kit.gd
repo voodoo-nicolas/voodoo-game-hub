@@ -1276,7 +1276,7 @@ const PLAY_LOOKS := ["ticket", "arrow", "ribbon", "slash", "keycap", "plaque", "
 	"chip", "card", "plank", "stone", "pencil", "tiles", "bubble", "neon", "bulbs", "scroll", "hazard", "pixel",
 	"candy", "die", "gem", "wave", "flag", "target", "chalk", "patch", "rope", "paper", "bolt", "planet", "leaf",
 	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton", "piece", "bullet", "coffin", "buzzer", "cell", "gostone", "rack",
-	"fan", "heart", "fish", "hexes", "photo", "marble", "candle", "wheel", "grid", "path", "clue", "pads", "synapse", "cord", "flame", "cup", "lamps", "recall", "mahjong", "seeds", "dots", "signpost", "pair", "mine", "tee", "sonar", "palette", "pool", "pyramid", "discs", "signal", "scope", "lily", "asteroid", "helm", "cloud", "pig", "calc", "flaps", "snake", "jet", "planchette", "warp", "nine", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo"]
+	"fan", "heart", "fish", "hexes", "photo", "marble", "candle", "wheel", "grid", "path", "clue", "pads", "synapse", "cord", "flame", "cup", "lamps", "recall", "mahjong", "seeds", "dots", "signpost", "pair", "mine", "tee", "sonar", "palette", "pool", "pyramid", "discs", "signal", "scope", "lily", "asteroid", "helm", "cloud", "pig", "calc", "flaps", "snake", "jet", "planchette", "warp", "nine", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo", "web", "slabs", "peaks", "chain"]
 ## Only these nine are ever picked by themselves; the others are chosen for a game (cfg "play_look").
 const PLAY_AUTO := 9
 const PLAY_COLOURS := [Color("ff8a2a"), Color("ff4d5e"), Color("ec4fa8"), Color("9b4dff"), Color("2aa8ff"), Color("17c3c9"), Color("ffc533")]
@@ -1310,7 +1310,7 @@ func dress_play(b: Button) -> void:
 	if look != "own":
 		dress_button(b, look, play_colour())
 		b.get_node("PlayPlate").colors = cfg.get("play_colors", [])
-		if look == "neon" and bool(cfg.get("retro", false)):   # the retro filter paints a tinted fill and tinted words one flat colour
+		if look in ["neon", "jet", "slabs"] and bool(cfg.get("retro", false)):   # the retro filter paints a tinted fill and tinted words one flat colour
 			b.get_node("PlayPlate").dark = true
 			for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 				b.add_theme_color_override(k, Color.WHITE)
@@ -1318,7 +1318,7 @@ func dress_play(b: Button) -> void:
 ## The result card's main action (Play Again, Next Level...) wears it too, in every game with a look of its
 ## own: the one button of the card that has a box (§19f), found by its words. cfg "result_own": true = leave them.
 const RESULT_WORDS := ["Play Again", "Play again", "Next Level", "Next level", "Try Again", "Try again", "New Game", "Retry", "Rematch", "REMATCH", "Next contract", "Continue",
-	"Next puzzle", "Next Puzzle", "Next hand", "Next Hand", "Next round", "New round", "NEXT RACE", "NEXT CUP", "Next picture",
+	"Next puzzle", "Next Puzzle", "Next hand", "Next Hand", "New deal", "Next round", "New round", "NEXT RACE", "NEXT CUP", "Next picture",
 	"Next maze", "Next hole", "Next battle", "Next mission", "Next night", "New night", "Another word", "Another reading", "Next word"]
 
 func _on_game_node(n: Node) -> void:
@@ -1365,10 +1365,10 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	plate.queue_redraw()
 	var h := maxf(b.size.y, b.custom_minimum_size.y)
 	var left: float = {"medal": h + 8.0, "slash": 44.0, "ticket": 34.0, "ribbon": 40.0, "chevrons": 52.0,
-		"chip": h + 10.0, "piece": h + 10.0, "gostone": h + 10.0, "rack": h * 0.92, "fan": h * 1.25, "fish": h * 0.84, "grid": h * 1.12, "path": h * 1.55, "clue": h * 1.22, "pads": h + 8.0, "synapse": h * 1.05, "cord": h * 0.95, "flame": h * 0.5, "cup": h * 1.3, "lamps": h * 1.25, "recall": h * 1.25, "mahjong": h * 0.95, "seeds": h * 1.15, "dots": h * 0.95, "signpost": h * 0.5, "pair": h * 1.3, "mine": h * 1.1, "tee": h * 0.95, "sonar": h * 1.05, "palette": h * 1.35, "pool": h * 0.9, "pyramid": h * 1.35, "discs": h * 1.35, "signal": h * 1.25, "scope": h * 1.1, "lily": h * 1.3, "asteroid": h * 1.15, "helm": h * 1.1, "cloud": h * 0.6, "pig": h * 1.15, "calc": h * 1.15, "flaps": h * 0.4, "snake": h * 1.1, "jet": h * 1.25, "planchette": h * 1.1, "warp": h * 1.0, "nine": h * 1.15, "tank": h * 1.35, "arcana": h * 1.0, "lodge": h * 1.15, "pipe": h * 0.9, "wire": h * 0.9, "rungs": h * 0.55, "bonfire": h * 1.1, "portal": h * 1.1, "discs3": h * 1.2, "xo": h * 1.15, "hexes": h * 1.25, "photo": h * 1.0, "marble": h + 10.0, "candle": h * 0.62, "wheel": h + 10.0, "heart": h * 1.05, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
+		"chip": h + 10.0, "piece": h + 10.0, "gostone": h + 10.0, "rack": h * 0.92, "fan": h * 1.25, "fish": h * 0.84, "grid": h * 1.12, "path": h * 1.55, "clue": h * 1.22, "pads": h + 8.0, "synapse": h * 1.05, "cord": h * 0.95, "flame": h * 0.5, "cup": h * 1.3, "lamps": h * 1.25, "recall": h * 1.25, "mahjong": h * 0.95, "seeds": h * 1.15, "dots": h * 0.95, "signpost": h * 0.5, "pair": h * 1.3, "mine": h * 1.1, "tee": h * 0.95, "sonar": h * 1.05, "palette": h * 1.35, "pool": h * 0.9, "pyramid": h * 1.35, "discs": h * 1.35, "signal": h * 1.25, "scope": h * 1.1, "lily": h * 1.3, "asteroid": h * 1.15, "helm": h * 1.1, "cloud": h * 0.6, "pig": h * 1.15, "calc": h * 1.15, "flaps": h * 0.4, "snake": h * 1.1, "jet": h * 1.25, "planchette": h * 1.1, "warp": h * 1.0, "nine": h * 1.15, "tank": h * 1.35, "arcana": h * 1.0, "lodge": h * 1.15, "pipe": h * 0.9, "wire": h * 0.9, "rungs": h * 0.55, "bonfire": h * 1.1, "portal": h * 1.1, "discs3": h * 1.2, "xo": h * 1.15, "web": h * 1.1, "slabs": h * 1.2, "peaks": h * 1.45, "chain": h * 1.35, "hexes": h * 1.25, "photo": h * 1.0, "marble": h + 10.0, "candle": h * 0.62, "wheel": h + 10.0, "heart": h * 1.05, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
 		"bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0, "domino": h * 0.72, "book": 46.0, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4,
 		"paper": 50.0, "hud": 34.0, "carton": 58.0, "bullet": h * 0.32, "coffin": h * 0.42, "buzzer": h * 0.4, "cell": h * 1.0}.get(look, 24.0)
-	var right: float = {"arrow": h * 0.4 + 10.0, "ticket": 64.0, "ribbon": 40.0, "chevrons": 52.0, "slash": 30.0, "flame": h * 0.5, "seeds": h * (1.15 if h < 90.0 else 0.4), "dots": h * 0.95, "signpost": h * 0.6, "pool": h * 0.9, "tee": h * 0.8, "jet": h * 0.3, "pipe": h * 0.6, "wire": h * 0.9, "rungs": h * 0.55, "arcana": h * 0.35, "warp": h * 0.3, "cloud": h * 0.6, "snake": h * 0.5, "lily": h * 0.4,
+	var right: float = {"arrow": h * 0.4 + 10.0, "ticket": 64.0, "ribbon": 40.0, "chevrons": 52.0, "slash": 30.0, "flame": h * 0.5, "seeds": h * (1.15 if h < 90.0 else 0.4), "dots": h * 0.95, "signpost": h * 0.6, "pool": h * 0.9, "tee": h * 0.8, "jet": h * 0.3, "pipe": h * 0.6, "wire": h * 0.9, "rungs": h * 0.55, "arcana": h * 0.5, "warp": h * 0.3, "cloud": h * 0.6, "snake": h * 0.5, "lily": h * 0.6,
 		"pencil": h * 0.85, "scroll": 44.0, "hazard": 54.0, "flag": h * 0.95, "bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0,
 		"domino": h * 0.72, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4, "hud": 34.0, "carton": 58.0, "bullet": h * 0.95, "coffin": h * 0.95, "buzzer": h * 0.4, "cell": h * 0.45, "rack": h * 0.92, "fish": h * 0.88, "grid": h * 0.62, "hexes": h * 0.3, "photo": h * 0.3, "heart": h * 0.3}.get(look, 24.0)
 	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
@@ -1376,9 +1376,9 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 		sb.content_margin_left = left
 		sb.content_margin_right = right
 		sb.content_margin_top = {"crown": h * 0.2, "flame": h * 0.24, "cloud": h * 0.22, "flaps": h * 0.24, "snake": h * 0.14, "film": h * 0.14, "kerb": h * 0.1}.get(look, 4.0)
-		sb.content_margin_bottom = h * 0.26 if look in ["crown", "coffin", "cell", "photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "path", "clue", "pads", "synapse", "cord", "flame", "cup", "lamps", "recall", "mahjong", "seeds", "dots", "signpost", "pair", "mine", "tee", "sonar", "palette", "pool", "pyramid", "discs", "signal", "scope", "lily", "asteroid", "helm", "cloud", "pig", "calc", "flaps", "snake", "jet", "planchette", "warp", "nine", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo", "fan", "marble", "candle", "wheel"] and b.get_children().any(func(k): return k is Label and k.visible) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0, "buzzer": h * 0.24}.get(look, 4.0)
+		sb.content_margin_bottom = h * 0.26 if look in ["crown", "coffin", "cell", "photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "path", "clue", "pads", "synapse", "cord", "flame", "cup", "lamps", "recall", "mahjong", "seeds", "dots", "signpost", "pair", "mine", "tee", "sonar", "palette", "pool", "pyramid", "discs", "signal", "scope", "lily", "asteroid", "helm", "cloud", "pig", "calc", "flaps", "snake", "jet", "planchette", "warp", "nine", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo", "web", "slabs", "peaks", "chain", "fan", "marble", "candle", "wheel"] and b.get_children().any(func(k): return k is Label and k.visible) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0, "buzzer": h * 0.24}.get(look, 4.0)
 		b.add_theme_stylebox_override(st, sb)
-	if look in ["medal", "chip", "hexes", "pads", "dots", "pool"] and b.text.begins_with("▶"):   # they carry a triangle of their own
+	if look in ["medal", "chip", "hexes", "pads", "dots", "pool", "lily", "web"] and b.text.begins_with("▶"):   # they carry a triangle of their own
 		b.text = b.text.trim_prefix("▶").strip_edges()
 	var bare := look in ["chevrons", "medal", "chip", "piece", "die", "planet", "target", "neon", "hud", "chalk", "path", "pads", "cord", "dots", "fan", "marble", "candle", "wheel"]  # text on the background itself
 	var ink := Color.WHITE if bare or color.get_luminance() < 0.55 else Color("14121c")
@@ -1393,7 +1393,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 			ink = Color("3a2310")
 		"neon":
 			ink = color.lerp(Color.WHITE, 0.55)
-		"plank", "stone", "brick", "book", "coffin", "hazard", "kerb", "film", "bulbs", "buzzer", "cell", "rack", "fish", "hexes", "photo", "heart", "grid", "flame", "cup", "lamps", "recall", "seeds", "signpost", "pair", "mine", "sonar", "pool", "tee", "discs", "signal", "scope", "asteroid", "helm", "calc", "flaps", "snake", "lily", "pyramid", "jet", "planchette", "warp", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo":  # drawn darker than the colour itself
+		"plank", "stone", "brick", "book", "coffin", "hazard", "kerb", "film", "bulbs", "buzzer", "cell", "rack", "fish", "hexes", "photo", "heart", "grid", "flame", "cup", "lamps", "recall", "seeds", "signpost", "pair", "mine", "sonar", "pool", "tee", "discs", "signal", "scope", "asteroid", "helm", "calc", "flaps", "snake", "lily", "pyramid", "jet", "planchette", "warp", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo", "web", "slabs", "peaks", "chain":  # drawn darker than the colour itself
 			ink = Color("fff6e0")
 	var hide := look == "tiles"  # the plate writes the word itself, a letter to a tile
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
@@ -1401,7 +1401,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	for c in b.get_children():
 		if c is Label:   # the small line under PLAY ("Normal", "Level 12")
 			c.add_theme_color_override("font_color", Color(ink, 0.9))
-			if look in ["photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "path", "clue", "pads", "synapse", "cord", "flame", "cup", "lamps", "recall", "mahjong", "seeds", "dots", "signpost", "pair", "mine", "tee", "sonar", "palette", "pool", "pyramid", "discs", "signal", "scope", "lily", "asteroid", "helm", "cloud", "pig", "calc", "flaps", "snake", "jet", "planchette", "warp", "nine", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo", "fan", "marble", "candle", "wheel"] and not c.has_meta("shifted"):   # under the word, inside the shape
+			if look in ["photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "path", "clue", "pads", "synapse", "cord", "flame", "cup", "lamps", "recall", "mahjong", "seeds", "dots", "signpost", "pair", "mine", "tee", "sonar", "palette", "pool", "pyramid", "discs", "signal", "scope", "lily", "asteroid", "helm", "cloud", "pig", "calc", "flaps", "snake", "jet", "planchette", "warp", "nine", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo", "web", "slabs", "peaks", "chain", "fan", "marble", "candle", "wheel"] and not c.has_meta("shifted"):   # under the word, inside the shape
 				c.set_meta("shifted", true)
 				c.offset_left += left
 				c.offset_right -= right
@@ -1453,7 +1453,7 @@ static func _fit_dressed(b: Button, margins: float) -> void:
 
 ## Draws the shape behind a dressed PLAY button (a handful of polygons, redrawn only on state change).
 class _PlayPlate extends Control:
-	var dark := false   # neon in a retro-filter game: a near-black fill
+	var dark := false   # neon, jet or slabs in a retro-filter game: a near-black fill
 	var look := "ticket"
 	var colors: Array = []   # "tiles": a colour per letter (cfg "play_colors"), else all the same
 	var color := Color("ff8a2a")
@@ -1649,7 +1649,7 @@ class _PlayPlate extends Control:
 				_tri(mid, r * 0.22, Color("fff6e0"))
 			"jet":  # a fighter crossing the night, its trail under the word
 				_round(Rect2(Vector2(h * 0.3, h * 0.14) + drop, Vector2(w - h * 0.3, h * 0.72)), shade, 8)
-				_round(Rect2(Vector2(h * 0.3, h * 0.14) + sink, Vector2(w - h * 0.3, h * 0.72)), c.darkened(0.68), 8)
+				_round(Rect2(Vector2(h * 0.3, h * 0.14) + sink, Vector2(w - h * 0.3, h * 0.72)), c.darkened(0.88 if dark else 0.68), 8)
 				_frame(Rect2(Vector2(h * 0.3, h * 0.14) + sink, Vector2(w - h * 0.3, h * 0.72)), c, 3.0, 8)
 				for i in 3:
 					draw_line(Vector2(h * 1.2, h * (0.3 + 0.2 * i)) + sink, Vector2(w - h * (0.3 + 0.3 * ((i + 1) % 2)), h * (0.3 + 0.2 * i)) + sink, Color(c, 0.22), 3.0, true)
@@ -1734,7 +1734,7 @@ class _PlayPlate extends Control:
 				draw_circle(su, h * 0.165, Color("2e1656"))
 				draw_circle(su, h * 0.125, Color("fff0c0"))
 				draw_circle(su + Vector2(h * 0.06, -h * 0.03), h * 0.105, Color("2e1656"))
-				for s4 in [[0.42, 0.34, 0.09], [0.3, 0.66, 0.06], [0.6, 0.7, 0.045]]:
+				for s4 in [[0.3, 0.32, 0.085], [0.22, 0.68, 0.055], [0.4, 0.74, 0.04]]:
 					var p7 := Vector2(w - h * s4[0], h * s4[1]) + sink
 					var r7: float = h * s4[2]
 					draw_colored_polygon(PackedVector2Array([p7 + Vector2(0, -r7), p7 + Vector2(r7 * 0.25, -r7 * 0.25), p7 + Vector2(r7, 0), p7 + Vector2(r7 * 0.25, r7 * 0.25), p7 + Vector2(0, r7), p7 + Vector2(-r7 * 0.25, r7 * 0.25), p7 + Vector2(-r7, 0), p7 + Vector2(-r7 * 0.25, -r7 * 0.25)]), c)
@@ -1758,12 +1758,11 @@ class _PlayPlate extends Control:
 				_round(Rect2(Vector2(h * 0.2, h * 0.14) + sink, Vector2(w - h * 0.4, h * 0.72)), Color("0a1c30"), 8)
 				var surf := PackedVector2Array([Vector2(w - h * 0.3, h * 0.84) + sink, Vector2(h * 0.3, h * 0.84) + sink])
 				for i in 25:
-					surf.append(Vector2(h * 0.3 + (w - h * 0.6) * i / 24.0, h * (0.68 + 0.035 * sin(i * 1.1))) + sink)
-				draw_colored_polygon(surf, Color(c, 0.62))
+					surf.append(Vector2(h * 0.3 + (w - h * 0.6) * i / 24.0, h * (0.225 + 0.022 * sin(i * 1.1))) + sink)   # nearly full: the surface runs above the words, never through them
+				draw_colored_polygon(surf, c.darkened(0.58))
 				draw_polyline(surf.slice(2), c.lightened(0.5), 3.0, true)
-				for b5 in [[0.24, 0.77, 0.035], [0.3, 0.52, 0.03], [0.72, 0.77, 0.035], [0.8, 0.5, 0.03]]:
-					draw_arc(Vector2(w * b5[0], h * b5[1]) + sink, h * b5[2], 0, TAU, 14, Color(1, 1, 1, 0.6), 2.0, true)
-				draw_line(Vector2(h * 0.7, h * 0.24) + sink, Vector2(w - h * 0.7, h * 0.24) + sink, Color(1, 1, 1, 0.35), 4.0, true)
+				for b5 in [[h * 0.62, 0.74, 0.04], [h * 0.74, 0.55, 0.025], [w - h * 0.62, 0.7, 0.03], [w - h * 0.7, 0.42, 0.02]]:   # by the joints, clear of the words
+					draw_arc(Vector2(b5[0], h * b5[1]) + sink, h * b5[2], 0, TAU, 14, Color(1, 1, 1, 0.5), 1.5, true)
 				for x8 in [0.0, w - h * 0.5]:
 					_round(Rect2(Vector2(x8, h * 0.04) + sink + Vector2(0, 5), Vector2(h * 0.5, h * 0.92)), Color(0, 0, 0, 0.4), 8)
 					_round(Rect2(Vector2(x8, h * 0.04) + sink, Vector2(h * 0.5, h * 0.92)), Color("8a97aa"), 8)
@@ -1852,6 +1851,64 @@ class _PlayPlate extends Control:
 						draw_line(cm + Vector2(-r9, r9), cm + Vector2(r9, -r9), Color("ffd23c"), 4.0, true)
 					elif i in [2, 3]:
 						draw_arc(cm, r9, 0, TAU, 18, Color("7fe8ff"), 4.0, true)
+			"web":  # a cobweb in the corner, its owner hanging from a thread
+				_round(Rect2(drop, Vector2(w, h)), shade, 14)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.72), 14)
+				_frame(Rect2(sink, Vector2(w, h)), c, 3.0, 14)
+				var wc := Vector2(6, 6) + sink
+				var silk := Color(1, 1, 1, 0.6)
+				for i in 5:
+					draw_line(wc, wc + Vector2.RIGHT.rotated(PI * 0.5 * i / 4.0) * h * (0.86 if i in [0, 4] else 0.98), silk, 2.0, true)
+				for ring in 4:
+					var rr: float = h * (0.24 + 0.2 * ring)
+					for i in 4:
+						var w1 := wc + Vector2.RIGHT.rotated(PI * 0.5 * i / 4.0) * rr
+						var w2 := wc + Vector2.RIGHT.rotated(PI * 0.5 * (i + 1) / 4.0) * rr
+						draw_polyline(PackedVector2Array([w1, (w1 + w2) / 2.0 + (wc - (w1 + w2) / 2.0) * 0.1, w2]), silk, 2.0, true)
+				var sp := Vector2(h * 0.84, h * 0.62) + sink
+				draw_line(Vector2(sp.x, 4.0 + sink.y), sp, silk, 2.0, true)
+				for side in [-1.0, 1.0]:
+					for i in 4:
+						var ly := (i - 1.5) * h * 0.055
+						var knee := sp + Vector2(side * h * 0.15, ly * 2.0 - h * 0.05)
+						draw_polyline(PackedVector2Array([sp + Vector2(0, ly * 0.5), knee, knee + Vector2(side * h * 0.05, h * 0.1)]), c.lightened(0.25), 3.0, true)
+				draw_circle(sp + Vector2(0, h * 0.06), h * 0.11, c)
+				draw_circle(sp - Vector2(0, h * 0.06), h * 0.07, c.lightened(0.2))
+				for side in [-1.0, 1.0]:
+					draw_circle(sp + Vector2(side * h * 0.028, -h * 0.07), h * 0.018, Color.WHITE)
+			"slabs":  # slabs piled up, each a little off the one below
+				_round(Rect2(drop, Vector2(w, h)), shade, 10)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.88 if dark else 0.55), 10)
+				_frame(Rect2(sink, Vector2(w, h)), c, 3.0, 10)
+				for i in 5:
+					var bw: float = h * (0.86 - 0.11 * i)
+					var bp := Vector2(h * 0.62 - bw / 2.0 + [0.0, 0.04, -0.02, 0.03, -0.01][i] * h, h * (0.76 - 0.155 * i)) + sink
+					var bc := Color.from_hsv(fmod(c.h + 0.07 * i, 1.0), 0.62, 0.98)
+					draw_rect(Rect2(bp, Vector2(bw, h * 0.14)), bc.darkened(0.28))
+					draw_rect(Rect2(bp, Vector2(bw, h * 0.07)), bc)
+					draw_rect(Rect2(bp + Vector2(bw - h * 0.07, 0), Vector2(h * 0.07, h * 0.14)), Color(0, 0, 0, 0.22))
+			"peaks":  # three snow-capped peaks under a low moon
+				_round(Rect2(drop, Vector2(w, h)), shade, 12)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.6), 12)
+				draw_circle(Vector2(h * 1.3, h * 0.26) + sink, h * 0.1, Color("fff0c0"))
+				for pk in [[0.36, 0.34, 0.34], [1.08, 0.4, 0.34], [0.72, 0.16, 0.44]]:
+					var top := Vector2(h * pk[0], h * pk[1]) + sink
+					var foot: float = h * 0.93 + sink.y
+					var half: float = h * pk[2] * 0.95
+					var slope: float = half / (foot - top.y)
+					draw_colored_polygon(PackedVector2Array([top, Vector2(top.x + half, foot), Vector2(maxf(8.0, top.x - half), foot)]), c.darkened(0.12))
+					draw_colored_polygon(PackedVector2Array([top, Vector2(top.x + half, foot), Vector2(top.x + half * 0.1, foot)]), c.darkened(0.38))
+					var cap := h * 0.2
+					draw_colored_polygon(PackedVector2Array([top, top + Vector2(slope * cap, cap), top + Vector2(slope * cap * 0.35, cap * 0.72), top + Vector2(0, cap * 1.1), top + Vector2(-slope * cap * 0.4, cap * 0.7), top + Vector2(-slope * cap, cap)]), Color("f8fbff"))
+				_frame(Rect2(sink, Vector2(w, h)), c, 3.0, 12)
+			"chain":  # links of a chain, each through the next
+				_round(Rect2(drop, Vector2(w, h)), shade, h * 0.5)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.62), h * 0.5)
+				_frame(Rect2(sink, Vector2(w, h)), c, 3.0, h * 0.5)
+				for i in 3:
+					var lk := Rect2(Vector2(h * (0.2 + 0.31 * i), h * (0.3 if i != 1 else 0.41)) + sink, Vector2(h * 0.46, h * (0.4 if i != 1 else 0.18)))
+					_frame(lk.grow(1.0), Color(0, 0, 0, 0.45), h * 0.1 + 2.0, h * 0.2)
+					_frame(lk, c.lightened(0.15) if i != 1 else c.lightened(0.55), h * 0.085, h * 0.2)
 			"pyramid":  # sandstone blocks, a pyramid against the sun at one end
 				_round(Rect2(drop, Vector2(w, h)), shade, 6)
 				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.45), 6)
@@ -1904,7 +1961,7 @@ class _PlayPlate extends Control:
 				_round(Rect2(drop, Vector2(w, h)), shade, h * 0.45)
 				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.4), h * 0.45)
 				for i in 3:
-					draw_arc(Vector2(w - h * (0.36 + 0.06 * i), h * (0.12 + 0.2 * i)) + sink, h * 0.17, PI * 0.2, PI * 0.8, 12, c.lightened(0.25), 3.0, true)
+					draw_arc(Vector2(w - h * [0.34, 0.26, 0.34][i], h * (0.12 + 0.2 * i)) + sink, h * 0.15, PI * 0.2, PI * 0.8, 12, c.lightened(0.25), 3.0, true)
 				var pad3 := PackedVector2Array([Vector2(h * 0.6, h * 0.55) + sink])
 				for i in 25:
 					var a3 := -0.25 + (TAU - 0.6) * i / 24.0 + 0.35
@@ -2402,8 +2459,14 @@ class _PlayPlate extends Control:
 				_round(Rect2(0, 6, w, h - 6), Color(0, 0, 0, 0.5), 16)
 				_round(Rect2(Vector2(0, 0) + sink, Vector2(w, h - 8)), Color("fffaf0"), 16)
 				_frame(Rect2(Vector2(7, 7) + sink, Vector2(w - 14, h - 22)), c, 2.0, 10)
-				_heart(Vector2(h * 0.24, h * 0.26) + sink, h * 0.11, c)
-				_heart(Vector2(w - h * 0.24, h * 0.66) + sink, h * 0.11, c)
+				for pip in [Vector2(h * 0.24, h * 0.26) + sink, Vector2(w - h * 0.24, h * 0.66) + sink]:
+					if colors.has("oros"):   # cfg "play_colors": ["oros"] -- a Spanish deck has coins, not hearts
+						draw_circle(pip, h * 0.12, Color("b8790e"))
+						draw_circle(pip, h * 0.1, Color("ffc93c"))
+						draw_arc(pip, h * 0.06, 0.0, TAU, 20, Color("b8790e"), maxf(1.5, h * 0.018), true)
+						draw_circle(pip, h * 0.025, Color("b8790e"))
+					else:
+						_heart(pip, h * 0.11, c)
 			"plank":  # a sawn board, two nails
 				var wood := c.darkened(0.25)
 				var pts: Array = [Vector2(4, h * 0.06), Vector2(w * 0.5, 0), Vector2(w - 2, h * 0.04), Vector2(w - 8, h * 0.4),

@@ -236,6 +236,7 @@ func _build_ui() -> void:
 		"pause_plain": true,   # §19f: bare words
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "pencil", "play_color": Color("ffc83c"),  # STANDARDS §9.8a
 		"accent": HomeKit.MAGENTA,
 		"subtitle": "Draw the secret word. Your team shouts guesses before time runs out.",
 		"logo": _draw_home_logo,

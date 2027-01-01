@@ -220,6 +220,7 @@ func _build_ui() -> void:
 		"menu_color": Color("ff7ab6"),
 		"help": HELP,
 		"info": info,
+		"play_look": "pig", "play_color": Color("ff9ab8"),  # STANDARDS §9.8a
 		"accent": HomeKit.PINK,
 		"subtitle": "Roll again, or hold? Don't get greedy.",
 		"logo": _draw_home_logo,

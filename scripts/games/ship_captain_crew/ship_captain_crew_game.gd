@@ -224,6 +224,7 @@ func _build_ui() -> void:
 		"menu_color": Color("ffcc4d"),
 		"help": HELP,
 		"info": info,
+		"play_look": "helm", "play_color": Color("2f7ac8"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Find a 6, a 5 and a 4, then fill the hold with cargo.",
 		"logo": _draw_home_logo,

@@ -10,6 +10,8 @@ const BLUE := Color("22d3ff")
 const GOLD := Color("ffc81e")
 const RED := Color("ff3b30")
 const GO := Color("2bd46a")
+const PLAY := Color("ff4632")             # the big button: racing red (owner 2026-12-31: no green PLAY)
+const PLAY_INK := Color("fff6ea")
 const LEAN := 0.24          # how far things lean, as a share of their height
 
 static var _fonts := {}
@@ -78,12 +80,12 @@ static func accent(skull: bool) -> Color:
 
 # ---------- buttons ----------
 
-## A leaning button. kind: "go" (the one big action: a lit green slab with a chequered tail), "side" (dark glass with
+## A leaning button. kind: "go" (the one big action: a lit racing-red slab with a chequered tail), "side" (dark glass with
 ## a light edge) or "bare" (just letters).
 class RaceButton extends Button:
 	const S = preload("res://scripts/games/road_rage/road_rage_style.gd")
 	var kind := "side"
-	var tint := Color("2bd46a")
+	var tint := PLAY
 	var word := ""          # what it says (Button.text stays empty: the letters are drawn here)
 	var sub := ""           # a second, small line
 	var glyph := ""         # "coin", "lock" or a sign in front of the word
@@ -144,7 +146,7 @@ class RaceButton extends Button:
 				var u := fmod(t * 0.42, 1.9)
 				if u < 1.0:
 					S.fill(self, S.strip(Rect2(u * (r.size.x - tail - 44.0), 0, 26.0, s.y)), Color(1, 1, 1, 0.24 * sin(u * PI)))
-			_words(Rect2(lean * 0.7, 0, r.size.x - tail - lean * 0.7 - 10.0, s.y), fs, Color("06180e") if not disabled else Color(1, 1, 1, 0.55), 0.0)
+			_words(Rect2(lean * 0.7, 0, r.size.x - tail - lean * 0.7 - 10.0, s.y), fs, (S.PLAY_INK if tint == S.PLAY else Color("06180e")) if not disabled else Color(1, 1, 1, 0.55), 0.0)
 		elif kind == "side":
 			var edge: Color = S.accent(skull)
 			S.fill(self, S.strip(r), Color(0.05, 0.09, 0.17, 0.9) if not hot else Color(0.08, 0.16, 0.28, 0.95), Color(0.05, 0.09, 0.17, 0.62))

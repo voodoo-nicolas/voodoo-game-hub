@@ -1,6 +1,6 @@
 {
- "hash": "71d11238559b68c8",
- "date": "2026-12-24",
+ "hash": "1cb4dd616bf12dcf",
+ "date": "2027-01-01",
  "screens": [
   {
    "id": "landing",
@@ -16,12 +16,8 @@
   },
   {
    "id": "options",
-   "boxes": 3,
-   "names": [
-    "Mono (Button)",
-    "Neon (Button)",
-    "Outline (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -38,21 +34,19 @@
   },
   {
    "id": "over",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@35 (PanelContainer)",
-    "CONTINUE  ❤ 1 (Button)",
-    "@PanelContainer@320 (PanelContainer)"
+    "@PanelContainer@218 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "over_out",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@35 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@320 (PanelContainer)"
+    "@PanelContainer@218 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -88,21 +82,19 @@
   },
   {
    "id": "over",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@35 (PanelContainer)",
-    "CONTINUE  ❤ 1 (Button)",
-    "@PanelContainer@320 (PanelContainer)"
+    "@PanelContainer@218 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "over_out",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@35 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@320 (PanelContainer)"
+    "@PanelContainer@218 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -138,21 +130,19 @@
   },
   {
    "id": "over",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@35 (PanelContainer)",
-    "CONTINUE  ❤ 1 (Button)",
-    "@PanelContainer@320 (PanelContainer)"
+    "@PanelContainer@218 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "over_out",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
     "@PanelContainer@35 (PanelContainer)",
-    "Play Again (Button)",
-    "@PanelContainer@320 (PanelContainer)"
+    "@PanelContainer@218 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }
