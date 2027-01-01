@@ -31,6 +31,11 @@ func _process(dt: float) -> void:
 		var n: Node3D = c.n
 		if c.held:
 			continue
+		var now := Time.get_ticks_msec() / 1000.0
+		if now < _dance_until:
+			n.position = world.to3(c.p, 0.02 + 0.14 * absf(sin(now * 7.0)))
+			n.rotation.y += dt * (5.0 if fmod(now, 2.0) < 1.0 else -5.0)
+			continue
 		c.wait -= dt
 		if c.wait <= 0.0:
 			var np: Vector2 = c.p + c.v * dt
@@ -53,9 +58,52 @@ func _spawn() -> void:
 		if world.walkable(p) and world.n_of(p) > 0.78:
 			break
 	var n := _make()
+	var king := randf() < 0.1      # one in ten wears a crown (beached2_eggs.gd "crown")
+	if king:
+		_crown(n)
 	world.root.add_child(n)
 	n.position = world.to3(p, 0.02)
-	_crabs.append({"n": n, "p": p, "v": Vector2(randf_range(45.0, 80.0), 0).rotated(randf() * TAU), "wait": 0.0, "t": 0.0, "held": false})
+	_crabs.append({"n": n, "p": p, "v": Vector2(randf_range(45.0, 80.0), 0).rotated(randf() * TAU), "wait": 0.0, "t": 0.0, "held": false, "king": king})
+
+## A little gold crown.
+func _crown(n: Node3D) -> void:
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color(1.0, 0.80, 0.2)
+	gold.metallic = 0.5
+	gold.roughness = 0.3
+	gold.emission_enabled = true
+	gold.emission = Color(0.5, 0.35, 0.05)
+	for k in 5:
+		var mi := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = 0.0
+		c.bottom_radius = 0.022
+		c.height = 0.08
+		c.radial_segments = 4
+		mi.mesh = c
+		mi.material_override = gold
+		mi.position = Vector3(sin(k * TAU / 5.0) * 0.045, 0.235, cos(k * TAU / 5.0) * 0.045 - 0.02)
+		n.add_child(mi)
+	var band := MeshInstance3D.new()
+	var b := CylinderMesh.new()
+	b.top_radius = 0.06
+	b.bottom_radius = 0.06
+	b.height = 0.03
+	b.radial_segments = 10
+	band.mesh = b
+	band.material_override = gold
+	band.position = Vector3(0, 0.205, -0.02)
+	n.add_child(band)
+
+func is_king(i: int) -> bool:
+	return bool(_crabs[i].get("king", false))
+
+## Everybody dances (beached2_eggs.gd "dance"): the crabs stop, turn and hop for `secs`.
+var _dance_until := 0.0
+func dance(secs: float) -> void:
+	_dance_until = Time.get_ticks_msec() / 1000.0 + secs
+	while _crabs.size() < 6:
+		_spawn()
 
 static func _ball(r: Vector3, c: Color) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()

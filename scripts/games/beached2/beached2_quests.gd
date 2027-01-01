@@ -42,7 +42,7 @@ const LIST := [
 		"reward": {"gag": "boot_camp"}},
 	{"id": "S22", "en": "Big Catch", "es": "Gran captura", "goal": "Catch a big fish.", "stat": "ev:caught:fish_big", "need": 1,
 		"reward": {"items": [["fish_oil", 1]], "decor": "fish_trophy"}},
-	{"id": "S15", "en": "Hoarder", "es": "Acumulador", "goal": "Get your bag up to 32 slots.", "stat": "capacity", "need": 32,
+	{"id": "S15", "en": "Hoarder", "es": "Acumulador", "goal": "Carry 25 different things at once.", "stat": "kinds", "need": 25,
 		"reward": {"items": [["cloth_scrap", 2]]}},
 	{"id": "S16", "en": "Pole Position", "es": "Pole position", "goal": "Sleep on 5 kinds of bed.", "stat": "bed_kinds", "need": 5,
 		"reward": {"gag": "bed_tester"}},

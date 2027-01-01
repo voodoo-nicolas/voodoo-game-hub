@@ -22,6 +22,8 @@ const HELP = preload("res://scripts/games/beached2/beached2_help.gd")
 const Engine_ = preload("res://scripts/games/beached2/beached2_engine.gd")
 const D = preload("res://scripts/games/beached2/beached2_data.gd")
 const Quests = preload("res://scripts/games/beached2/beached2_quests.gd")
+const Eggs = preload("res://scripts/games/beached2/beached2_eggs.gd")
+const Watch = preload("res://scripts/games/beached2/beached2_watch.gd")
 ## Messages (toast, tutorial card) end this far above the bottom edge: the Pad's pause / menu pills live below.
 const MSG_BOTTOM := 112
 const Projects = preload("res://scripts/games/beached2/beached2_projects.gd")
@@ -141,6 +143,9 @@ func _ready() -> void:
 	Orientation.lock_landscape()
 	preload("res://scripts/games/beached2/beached2_i18n.gd").install(self)
 	_load_debug()
+	var w := Watch.new()
+	w.game = self
+	add_child(w)
 	# the root Control defaulted to STOP and swallowed every click, so taps on the island never reached
 	# _unhandled_input: nothing opened anywhere (owner, 2026-11-20). Only the Pad worked.
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -521,6 +526,10 @@ func _continue_game() -> void:
 	if not (str(engine.look) in Castaway.PICK):      # only the blonde for now: an older island gets her too
 		engine.look = Castaway.PICK[0]
 	started = true
+	# the clock's offset is kept on the device, the island also in the cloud: on another device the island was ahead of
+	# the clock and stood still until the real time caught up (2027-01-01)
+	if engine.t > now():
+		clock_offset += engine.t - now()
 	_start_play()
 	catch_up(false)
 	engine.checkin()
@@ -616,6 +625,13 @@ func _process(dt: float) -> void:
 		catch_up(true)
 	else:
 		clock_offset += dt * (time_scale - 1.0)
+		# the story's own waits fly by (owner 2027-01-01: "make the time delay for quests not excessive"): the island's
+		# clock races through the opening's sleeps, its shelter and the nap quest, and the sun with it
+		var wait: Dictionary = engine.story_wait()
+		if not wait.is_empty() and _at_work():
+			var whole: float = float(wait.end) - float(wait.start)
+			clock_offset += clampf(dt, 0.0, 0.1) * maxf(0.0, whole / D.STORY_LAPSE_S - 1.0)
+			clock_offset = minf(clock_offset, float(wait.end) + 1.0 - Time.get_unix_time_from_system())
 		engine.advance(now(), true)
 		_handle_events(engine.pop_events())
 	_sync_timer -= dt
@@ -634,7 +650,16 @@ func _process(dt: float) -> void:
 	_update_marks()
 	_tut_pulse()
 	_pulse_bars()
+	_watch_jobs()
+	_odd_tick(dt)
 	_update_bubble()
+
+## She is where the job is (not still walking to it), or asleep.
+func _at_work() -> bool:
+	if not engine.sleep.is_empty():
+		return true
+	var a: Dictionary = engine.active()
+	return not a.is_empty() and world.castaway.position.distance_to(_stand_spot(a.kind, a.target)) <= 3.0
 
 ## The opening's first step: walking a few metres (with the stick, WASD or taps) counts.
 var _walk_last := Vector2.INF
@@ -656,6 +681,7 @@ func _track_walk() -> void:
 		_try("look", lk)
 
 func after_change() -> void:
+	_goals_at = -1000      # the goal may have moved on
 	if world:
 		world.sync()
 	_refresh_hud()
@@ -834,9 +860,24 @@ func nearest_interactable(reach: float, facing_only := false) -> Dictionary:
 			best = it
 	return best
 
-## What the current objective points at: ids from world.interactables(), plus "johnny" / "shallows",
-## and "craft" when the answer is on the 🔨 button. The Day 1 checklist comes first.
+## What the current objective points at: ids from world.interactables(), plus "johnny" / "shallows", "craft" when the
+## answer is on the 🔨 button (`_craft_goal` is then the recipe, whose row glows in the list) and "bag:<item>" when it is
+## in the bag. The Day 1 checklist comes first. Worked out again five times a second and after every change.
+var _goals: Array = []
+var _goals_at := -1000
+var _craft_goal := ""
 func _objective_ids() -> Array:
+	var ms := Time.get_ticks_msec()
+	if ms - _goals_at > 200:
+		_goals_at = ms
+		_craft_goal = ""
+		_goals = _find_goals()
+	return _goals
+
+## Owner 2027-01-01: "the quest objectives all glow when they are the current objective". Every step and quest is worked
+## back from what it asks for: a thing to make marks what it still lacks (the pile, the wreck, a palm, the coconut in the
+## bag), its bench, its tool, the fire if that is out, and only then the 🔨 button and the recipe's row.
+func _find_goals() -> Array:
 	var ts: Dictionary = engine.tut_step()
 	if not ts.is_empty():
 		# the opening (owner 2026-12-16): "look" = the next look-around spot, "chop" = every palm that may be
@@ -853,10 +894,20 @@ func _objective_ids() -> Array:
 					if lk != "":
 						out.append("look:" + lk)
 				"chop":
-					for pid in engine.choppable_palms():
-						out.append("palm:" + str(pid))
+					out.append_array(_source_marks("trunk"))
+				"craft":
+					out.append_array(_need_marks(_step_recipe(ts)))
+				"palm:E":      # a coconut: any palm that still has one
+					out.append_array(_source_marks("coconut"))
+				"structure:campfire":
+					out.append_array(_need_marks("cook_fish"))
+				"shallows":
+					out.append_array(_source_marks("fish_small"))
 				_:
 					if str(o).begins_with("spot:") and str(D.SPOTS[str(o).substr(5)].item) in met:
+						continue
+					if str(o).begins_with("bag:") and engine.count(str(o).substr(4)) <= 0:
+						out.append_array(_source_marks(str(o).substr(4)))      # eaten or thrown away: back to where it comes from
 						continue
 					out.append(o)
 		return out
@@ -872,45 +923,60 @@ func _objective_ids() -> Array:
 			"salvage:crate":
 				return ["debris:crate"]
 			"made:frond_bed":
-				return ["craft"]
+				return _need_marks("frond_bed")
+			"slept":
+				return ["structure:frond_bed"] if engine.structures.has("frond_bed") else ["johnny"]
 		return []
 	match engine.quest:
 		"T01":
 			return ["johnny"]
 		"T02":
 			return ["debris:crate"]
-		# "T03", "T05", "T09", "S01":
-		"T03", "T05", "T09":
-			return ["craft"]
-		"S01":
-			return _need_marks("palm_basket")
 		"T04":
-			return ["shallows"]
-		"T06", "T07":
-			return ["palm:A", "palm:B"]
+			return _source_marks("fish_small")
+		"T07":
+			return ["bag:coconut"] if engine.count("coconut") > 0 else _source_marks("coconut")
 		"T08":
-			# return ["palm:C"]
-			return engine.choppable_palms().map(func(pid): return "palm:" + str(pid))
+			return _source_marks("trunk")
 		"T10":
-			return ["shore"]
-		"T12", "T16":
-			return ["structure:crafting_stump"]
+			return ["bag:bottle_note"] if engine.count("bottle_note") > 0 else ["shore"]
+		"T11":      # the nap: wherever there is shade to lie in
+			for bed in ["hammock", "frond_shelter", "tent", "canopy"]:
+				if engine.structures.has(bed):
+					return ["structure:" + bed]
+			return ["johnny"]
+		"T12":
+			return ["structure:crafting_stump"] if engine.structures.has("crafting_stump") else _need_marks("crafting_stump")
 		"T13":
-			return ["structure:campfire"]
-		# "T14", "T17":
-		"T17":
-			return ["craft"]
-		"T14":
-			return _need_marks("rain_catcher")
-		"T15":
-			# return ["shallows"]
-			var fm := _need_marks("fish_trap")
-			return ["shallows"] if fm == ["craft"] else fm
-		"T18", "T19":
+			return _need_marks("cook_fish")
+		"T18":
+			if not engine.structures.has("garden_plot"):
+				return _need_marks("seed_plot")
+			return ["structure:garden_plot"] if engine.count("seeds") > 0 or engine.garden_state() != "empty" else ["shore"]
+		"T19":
+			if not engine.structures.has("garden_plot"):
+				return _need_marks("seed_plot")
+			if engine.garden_state() == "empty" and engine.count("seeds") <= 0:
+				return ["shore"]
 			return ["structure:garden_plot"]
-		"T20":
-			return ["craft"] if "sundial" in engine.discovered else []
-	return []
+	# all the others make or build one thing: the trigger names it (T03, T05, T06, T09, T14 - T17, S01, T20)
+	var made := str(D.quest(engine.quest).get("trigger", {}).get("id", ""))
+	var rc: Dictionary = D.recipe_for(made) if made != "" else {}
+	return _need_marks(str(rc.id)) if not rc.is_empty() else []
+
+## The recipe an opening step asks for ("made:<recipe>", "ev:crafted:<item>", "ev:structure_built:<thing>"), out of the
+## ones the opening has handed out (the fishing pole is the bamboo one here).
+func _step_recipe(ts: Dictionary) -> String:
+	for r in ts.get("reqs", []):
+		var key := str(r[0])
+		var want := key.get_slice(":", key.get_slice_count(":") - 1)
+		for rid in engine.opening_crafts():
+			if str(rid) == want or str(D.recipe(str(rid)).get("out", "")) == want:
+				return str(rid)
+		var rc := D.recipe_for(want)
+		if not rc.is_empty():
+			return str(rc.id)
+	return ""
 
 ## Owner 2026-12-22: "make sure the animations are correct for each action". The castaway picks her clip by
 ## job name, and "craft" / "gather" each covered very different work: now building a structure is done kneeling
@@ -935,36 +1001,82 @@ func _job_look(kind: String, target: String, base: String) -> String:
 ## Owner 2026-12-22 ("make sure the quest items/locations are marked"): a quest that asks for something to
 ## be made marks where the parts it still lacks come from (the pile, the wreck, a palm, the coconut in the
 ## bag); only when the bag holds everything does the 🔨 button glow.
-func _need_marks(rid: String) -> Array:
+## Since 2027-01-01 also its bench, its tool and the fire it needs, each worked back the same way.
+func _need_marks(rid: String, deep := 0) -> Array:
 	var r: Dictionary = D.recipe(rid)
+	if r.is_empty() or deep > 4:
+		return ["craft"]
+	var bench := str(D.STATION_STRUCTURE.get(str(r.get("station", "")), ""))
+	if bench != "" and not engine.structures.has(bench):
+		return _need_marks(str(D.recipe_for(bench).get("id", "")), deep + 1)
+	for k in ["tool", "needs"]:
+		var tool := str(r.get(k, ""))
+		if tool != "" and engine.count(tool) <= 0:
+			return _source_marks(tool, deep + 1)
 	var out: Array = []
 	for p in r.get("in", []):
 		if engine.count(str(p[0])) < int(p[1]):
-			for m in _source_marks(str(p[0])):
+			for m in _source_marks(str(p[0]), deep + 1):
 				if not m in out:
 					out.append(m)
-	return out if not out.is_empty() else ["craft"]
+	if not out.is_empty():
+		return out
+	if bench == "campfire":      # cooked at the fire: its menu does it (and lights it again)
+		return ["structure:campfire"]
+	if not engine.recipe_known(r) and r.get("in", []).size() >= 2:      # still to be worked out: two things to put together in the bag
+		return ["bag:" + str(r["in"][0][0]), "bag:" + str(r["in"][1][0])]
+	_craft_goal = rid
+	return ["craft"]
 
-func _source_marks(item: String) -> Array:
+## Where `item` comes from, as marks. [] = nowhere on the island right now.
+func _source_marks(item: String, deep := 0) -> Array:
 	for sid in D.SPOTS:
 		if str(D.SPOTS[sid].item) == item:
 			return ["spot:" + str(sid)]
 	if engine.debris.get(item, false):
 		return ["debris:" + item]
+	if item in ["plank", "nail"] and engine.debris.get("planks", false):
+		return ["debris:planks"]
+	if item in ["rope", "hook", "knife"] and engine.debris.get("crate", false):
+		return ["debris:crate"]
+	if int(engine.shore.pile.get(item, 0)) > 0:
+		return ["shore"]
 	match item:
-		"rope":
-			if engine.count("husk_fiber") >= 6:
-				return ["craft"]
-			if engine.count("coconut") > 0:
-				return ["bag:coconut"]
+		"coconut":
 			var palms: Array = []
+			var any: Array = []
 			for pid in D.PALMS:
 				if float(engine.palms[pid].felled) <= 0.0:
-					palms.append("palm:" + str(pid))
-			return palms
+					any.append("palm:" + str(pid))
+					if float(engine.palms[pid].coco) >= 1.0:
+						palms.append("palm:" + str(pid))
+			return palms if not palms.is_empty() else any
+		"husk_fiber", "coconut_shell":
+			return ["bag:coconut"] if engine.count("coconut") > 0 else _source_marks("coconut", deep)
+		"rope":
+			if engine.count("husk_fiber") >= 6:
+				_craft_goal = "rope_fiber"
+				return ["craft"]
+			return _source_marks("husk_fiber", deep)
 		"trunk":
+			if engine.count("stone_axe") <= 0:
+				return _need_marks("stone_axe", deep + 1)
 			return engine.choppable_palms().map(func(pid): return "palm:" + str(pid))
-	return []
+		"fish_small", "fish_big", "fish_guts", "crab":
+			if engine.structures.has("fish_trap") and not engine.structures.fish_trap.get("catch", []).is_empty():
+				return ["structure:fish_trap"]
+			if engine.count("fishing_pole") > 0 or engine.count("spear") > 0:
+				return ["shallows"]
+			var poles: Array = ["bamboo_fishing_pole"] if engine.tut >= 0 or engine.count("bamboo_pole") > 0 else ["fishing_pole"]
+			return _need_marks(poles[0], deep + 1)
+		"fish_bone":
+			return ["bag:fish_cooked"] if engine.count("fish_cooked") > 0 else _need_marks("cook_fish", deep + 1)
+		"seawater":
+			return ["shallows"]
+	var rc := D.recipe_for(item)
+	if not rc.is_empty() and deep < 4:
+		return _need_marks(str(rc.id), deep + 1)
+	return ["shore"]
 
 func _update_marks() -> void:
 	if world == null:
@@ -986,6 +1098,10 @@ func _update_marks() -> void:
 				# the arrow sat on the sand, on her own legs, where she stands to fish (owner's photo 2026-11-20): over the water now
 				rects.append(Rect2(D.SHALLOWS.pos + Vector2(-120, 30), Vector2(240, 70)))
 				mids.append("shallows")
+			_ when str(id).begins_with("look:"):      # its ring only shows while it is marked, so it is not among the
+				mids.append(str(id))                  # interactables yet: these steps never had a marker (found 2027-01-01)
+				var lp: Vector2 = D.LOOKS[str(id).substr(5)].pos
+				rects.append(Rect2(lp - Vector2(40, 40), Vector2(80, 80)))
 			_:
 				for it in world.interactables():
 					if it.id == id:
@@ -1128,6 +1244,7 @@ func _pad_back() -> void:
 		engine.cancel(0)
 		after_change()
 	elif world and world.castaway:
+		_count_step("crouch")
 		world.castaway.toggle_crouch()
 
 ## A: jump (a menu open: close it first).
@@ -1137,6 +1254,7 @@ func _pad_jump() -> void:
 		return
 	if world and world.castaway and engine.sleep.is_empty() and not engine.busy():
 		world.castaway.jump()
+		_count_step("jump")
 
 ## Y: the crafting screen, once the tutorial has shown it (the 🔨 button).
 func _pad_craft() -> void:
@@ -1310,7 +1428,9 @@ func _update_johnny() -> void:
 			c.face_to(D.CAMP.campfire.pos)
 		return
 	# c.pose = {"chop": "chop", "fish": "fish", "spear": "fish", "shake": "wave", "inspect": "idle", "empty_trap": "work"}.get(a.kind, "work")
-	c.pose = {"chop": "chop", "fish": "fish", "spear": "fish", "inspect": "idle", "empty_trap": "work"}.get(a.kind, "work")
+	# c.pose = {"chop": "chop", "fish": "fish", "spear": "fish", "inspect": "idle", "empty_trap": "work"}.get(a.kind, "work")
+	# 2027-01-01: "idle" kept her from playing the listening clip at the big rock: she just stood about there
+	c.pose = {"chop": "chop", "fish": "fish", "spear": "fish", "empty_trap": "work"}.get(a.kind, "work")
 
 ## Little bursts where something just happened (dust when gathering / salvaging, sparks when made, chips for the crate).
 func _fx_event(e: Dictionary) -> void:
@@ -1409,6 +1529,36 @@ func _handle_events(evs: Array) -> void:
 				_sfx("record")
 			"low":
 				_sfx("notify")
+			"ready":
+				_show_toast({"garden": "🧺 " + tr("The garden is ready to harvest."), "trap": "🪤 " + tr("The fish trap is full."),
+					"rain": "💧 " + tr("The rain catcher is full.")}.get(str(e.what), ""))
+				_sfx("notify")
+			"dailies_done":
+				_show_toast("🌟 " + tr("Everything on today's list is done!"))
+				_sfx("win")
+				world.castaway.react("cheer", 2.0)
+			"cave_listen":
+				_odd("knock")
+
+## Owner 2027-01-01: "See if we can make the game offer notifications when the player has completed all actions." When the
+## last job on the list is over (not after each little tap: two jobs or more, or one of a quarter of a minute) a toast,
+## a chime and now and then a word from her. With the window in the background see beached2_watch.gd.
+var _jobs_n := 0
+var _jobs_from := 0
+var _jobs_on := false
+func _watch_jobs() -> void:
+	var on: bool = not engine.queue.is_empty() or not engine.sleep.is_empty()
+	if on and not _jobs_on:
+		_jobs_from = Time.get_ticks_msec()
+		_jobs_n = 0
+	if on:
+		_jobs_n = maxi(_jobs_n, engine.queue.size())
+	elif _jobs_on and engine.tut < 0 and (_jobs_n >= 2 or Time.get_ticks_msec() - _jobs_from > 15000):
+		_show_toast("✔ " + tr("All done. Nothing left on the list."))
+		_sfx("notify")
+		if _bubble_queue.is_empty() and randf() < 0.5:
+			_bubble_queue.append(D.LINES.all_done[randi() % D.LINES.all_done.size()])
+	_jobs_on = on
 
 func _update_bubble() -> void:
 	var t := Time.get_ticks_msec() / 1000.0
@@ -1533,7 +1683,113 @@ func _unhandled_input(event: InputEvent) -> void:
 	# 	return
 	# Beached 2: the tap is a ray into the 3D scene (what it hits first), else the spot on the sand under it
 	var p: Vector2 = world.from_screen(event.position)
+	if engine.tut < 0 and world.nature:      # the opening keeps its taps for the story
+		var beast: String = world.nature.wildlife.at_screen(event.position)
+		# a job keeps its tap: what the quest marks always, anything else she can use once the animal is an old friend
+		var under: Dictionary = world.hit_screen(event.position)
+		var what := str(under.get("type", ""))
+		var uid := what + (":" + str(under.id) if under.has("id") else "")
+		if uid in world.mark_ids or (what != "" and not beast.begins_with("!") and engine.flags.get("met", {}).has(beast)):
+			beast = ""
+		if beast != "" and (_crabs == null or _crabs.hit(p) < 0):
+			_meet(beast)
+			return
 	_on_tap(p, event.position, world.hit_screen(event.position))
+
+## Tapped an animal (or Gary, the duck, the buoy): she says something true about it, and the journal counts it.
+func _meet(id: String) -> void:
+	if id.begins_with("!"):
+		_odd(id.substr(1))
+		return
+	var a: Dictionary = Eggs.ANIMALS.get(id, {})
+	if a.is_empty():
+		return
+	_say_now(str(a.fact))
+	if id in ["gull", "parrot"]:
+		world.nature._play("gull" if id == "gull" else "squawk", -12.0)
+	if engine.meet(id):
+		_show_toast("🐾 " + tr("New animal: %s") % tr(str(a.en)) + "  (%d/%d)" % [engine.flags.met.size(), Eggs.ANIMALS.size()])
+		_sfx("record")
+		after_change()
+
+## Her next line, before anything that waits.
+func _say_now(text: String) -> void:
+	_bubble_queue.push_front(text)
+	_bubble_until = 0.0
+
+## Something silly happened (beached2_eggs.gd ODD): each time her next line about it; the last line is the find.
+func _odd(id: String, line := "") -> void:
+	var says: Array = [line] if line != "" else Eggs.SAYS.get(id, [])
+	var k := "odd:" + id
+	var n := int(engine.stats.get(k, 0))
+	engine.stats[k] = n + 1
+	if not says.is_empty():
+		_say_now(str(says[mini(n, says.size() - 1)]))
+	match id:
+		"gary":
+			if n >= says.size() - 1:
+				world.nature.wildlife.gary_blink = 0.25
+		"duck":
+			world.nature._play("squeak", -8.0)
+		"dance":
+			_crabs.dance(9.0)
+			world.castaway.react("cheer", 3.0)
+	if n >= says.size() - 1 and engine.found_odd(id):
+		_show_toast("🥚 " + tr("Odd thing found: %s") % tr(str(Eggs.odd(id).en)) + "  (%d/%d)" % [engine.flags.odd.size(), Eggs.ODD.size()])
+		_sfx("record")
+		after_change()
+
+var _jumps := 0
+var _steps_ab: Array = []      # when she last jumped / crouched, for the crab dance
+var _idle_s := 0.0
+var _odd_wait := 5.0
+## The odd things nobody taps: looked for a few times a minute, never during the opening.
+func _odd_tick(dt: float) -> void:
+	if engine.tut >= 0 or _panel or _popup:
+		_idle_s = 0.0
+		return
+	_idle_s = _idle_s + dt if engine.queue.is_empty() and engine.sleep.is_empty() and not world.castaway.walking else 0.0
+	if _idle_s > 180.0:
+		_idle_s = -600.0
+		_odd("stare")
+	_odd_wait -= dt
+	if _odd_wait > 0.0 or not engine.sleep.is_empty():
+		return
+	_odd_wait = 4.0
+	var have: Dictionary = engine.flags.get("odd", {})
+	var d := Time.get_datetime_dict_from_system()
+	var key := Eggs.day_key(d)
+	if key != "" and str(engine.flags.get("odd_day", "")) != "%d-%s" % [int(d.year), key]:
+		engine.flags["odd_day"] = "%d-%s" % [int(d.year), key]
+		_odd("calendar", str(Eggs.DAYS[key]))
+	elif int(d.hour) == 3 and not have.has("late"):
+		_odd("late")
+	elif not have.has("name") and Eggs.name_line(engine.cname) != "":
+		_odd("name", Eggs.name_line(engine.cname))
+	elif not have.has("answer") and int(engine.stats.get("got:stone", 0)) >= 42:
+		_odd("answer")
+	elif not have.has("sticks") and engine.count("stick") >= 100:
+		_odd("sticks")
+	elif not have.has("boots") and engine.count("boot") >= 2:
+		_odd("boots")
+	elif not have.has("sea_level") and int(engine.stats.get("sunk:stone", 0)) >= 10:
+		_odd("sea_level")
+
+## Jumping and crouching count (Space / C, the Pad's A / B).
+func _count_step(what: String) -> void:
+	if engine == null or engine.tut >= 0:
+		return
+	if what == "jump":
+		_jumps += 1
+		if _jumps == 30:
+			_odd("gravity")
+	var now := Time.get_ticks_msec()
+	if not _steps_ab.is_empty() and (str(_steps_ab[-1][0]) == what or now - int(_steps_ab[-1][1]) > 2500):
+		_steps_ab.clear()
+	_steps_ab.append([what, now])
+	if _steps_ab.size() >= 6:
+		_steps_ab.clear()
+		_odd("dance")
 
 func _on_tap(p: Vector2, screen: Vector2, pre: Dictionary = {}) -> void:
 	var ci: int = _crabs.hit(p) if _crabs != null and is_instance_valid(_crabs) and not _crabs.held() else -1
@@ -1541,6 +1797,10 @@ func _on_tap(p: Vector2, screen: Vector2, pre: Dictionary = {}) -> void:
 		var why: String = engine.pastime_block("grab_crab")
 		if why == "":
 			_crab_spot = World.walk_point(_crabs.hold(ci))
+		if _crabs.is_king(ci):      # nobody eats the king
+			_odd("crown")
+			_crabs.release(false)
+			return
 		_try("pastime", "grab_crab")
 		if engine.queue.filter(func(q): return q.kind == "pastime" and q.target == "grab_crab").is_empty():
 			_crabs.release(false)
@@ -1568,6 +1828,7 @@ func _on_tap(p: Vector2, screen: Vector2, pre: Dictionary = {}) -> void:
 		"shallows":
 			_shallows_menu(screen)
 		_:
+			_idle_s = 0.0
 			_walk_to(p)
 
 func _walk_to(p: Vector2) -> void:
@@ -1892,7 +2153,7 @@ func _palm_menu(id: String, screen: Vector2) -> void:
 	var p: Dictionary = engine.palms[id]
 	var title := tr("Palm %s") % id
 	if float(p.felled) > 0.0:
-		title += "  ·  " + tr("stump (regrows in a week)")
+		title += "  ·  " + tr("stump (back by tomorrow)")
 	else:
 		title += "  ·  🥥 %d" % int(floor(float(p.coco)))
 	_popup_at(screen, title, opts)
@@ -1972,6 +2233,12 @@ func _structure_menu(id: String, screen: Vector2) -> void:
 		"cinema":          # GP12 (2026-12-16)
 			opts.append(["🎬 " + tr("Watch a film"), _watch_film, ""])
 	if opts.is_empty():
+		if id == "sundial" and not engine.is_day():
+			_odd("sundial")
+			return
+		if id == "sos_flag" and engine.is_day() and engine.tut < 0:
+			_odd("flag")
+			return
 		for pr in Projects.LIST:
 			if pr.key == id:
 				_show_toast("%s: %s" % [Projects.project_name(pr), tr(str(pr.effect))])
@@ -2454,13 +2721,19 @@ func _on_tut_ack() -> void:
 
 ## The item the current step wants used from the bag ("" = none): its step has an objective "bag:<item>".
 func _bag_goal() -> String:
+	var all := _bag_goals()
+	return all[0] if not all.is_empty() else ""
+
+## All of them: the sundial is worked out by putting two things together, so both glow.
+func _bag_goals() -> Array:
+	var out: Array = []
 	if engine == null:
-		return ""
+		return out
 	# for o in engine.tut_step().get("objective", []):
 	for o in _objective_ids():
 		if str(o).begins_with("bag:"):
-			return str(o).substr(4)
-	return ""
+			out.append(str(o).substr(4))
+	return out
 
 ## The HUD part the current step is about pulses (a soft glow, not a box).
 func _tut_pulse() -> void:
@@ -2701,7 +2974,7 @@ func _close_panel() -> void:
 
 func _open_bag() -> void:
 	engine.tut_event("bag")
-	var body := _open_panel("🎒 " + tr("Bag") + "  (%d/%d)" % [engine.slots.size(), maxi(engine.capacity(), engine.slots.size())])
+	var body := _open_panel("🎒 " + tr("Bag"))      # no "12/16" any more: the bag holds everything (owner 2027-01-01)
 	var hint := Label.new()
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 22)
@@ -2729,7 +3002,7 @@ func _open_bag() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if id == _combine_from:
 			b.modulate = Color(1.0, 0.85, 0.5)
-		elif id == _bag_goal():      # the step's item: gold, so it is found at a glance
+		elif id in _bag_goals():      # the step's item: gold, so it is found at a glance
 			b.modulate = Color(1.3, 1.12, 0.6)
 		b.pressed.connect(_item_menu.bind(id))
 		b.combined.connect(_combine)
@@ -2826,11 +3099,11 @@ func _item_menu(id: String) -> void:
 	c.pressed.connect(_start_combine.bind(id))
 	col.add_child(c)
 	# letting go of things (owner, 2026-11-21: "can't drop? can't trash? can't store it?")
-	if engine.can_stash(id):
-		var st := Button.new()
-		st.text = "📦 " + tr("Store at camp")
-		st.pressed.connect(_store_item.bind(id))
-		col.add_child(st)
+	# if engine.can_stash(id):      # nothing needs storing since the bag has no limit (2027-01-01)
+	# 	var st := Button.new()
+	# 	st.text = "📦 " + tr("Store at camp")
+	# 	st.pressed.connect(_store_item.bind(id))
+	# 	col.add_child(st)
 	var d1 := Button.new()
 	d1.text = "🌊 " + tr("Throw one away")
 	d1.pressed.connect(_discard_item.bind(id, 1))
@@ -2853,6 +3126,7 @@ func _store_item(id: String) -> void:
 
 func _discard_item(id: String, n: int) -> void:
 	if engine.discard(id, n):
+		engine.stats["sunk:" + id] = int(engine.stats.get("sunk:" + id, 0)) + n
 		_show_toast("🌊 " + tr("Thrown away: %s") % ("%s ×%d" % [D.item_name(id), n]))
 	if engine.count(id) > 0:
 		_item_menu(id)
@@ -2901,6 +3175,8 @@ func _use_item(id: String) -> void:
 func _drink_from(sid: String) -> void:
 	_close_popup()
 	var why: String = engine.drink_from(sid)
+	if why == "" and sid == "rain_catcher" and str(engine.weather) in D.RAINY and engine.tut < 0:
+		_odd("barrel")
 	if why != "":
 		_show_toast(_why(why))
 	_handle_events(engine.pop_events())
@@ -2911,9 +3187,15 @@ func _open_craft() -> void:
 	var list: Array = engine.craft_visible_list()
 	# what is already standing is done: it does not sit in the list as a greyed-out "Already built" row
 	list = list.filter(func(r): return not (str(r.get("out_type", "")) == "structure" and engine.structures.has(str(r.out))))
-	list.sort_custom(func(a, b): return [0 if engine.craft_block(str(a.id)) == "" else 1, int(a.tier), str(a.id)] < [0 if engine.craft_block(str(b.id)) == "" else 1, int(b.tier), str(b.id)])
+	_goals_at = -1000
+	_objective_ids()
+	var goal := _craft_goal
+	var pulse: Array = []
+	list.sort_custom(func(a, b): return [0 if str(a.id) == goal else 1, 0 if engine.craft_block(str(a.id)) == "" else 1, int(a.tier), str(a.id)] < [0 if str(b.id) == goal else 1, 0 if engine.craft_block(str(b.id)) == "" else 1, int(b.tier), str(b.id)])
 	for r in list:
 		var row := HBoxContainer.new()
+		if str(r.id) == goal:      # what the quest waits for: on top and glowing (owner 2027-01-01)
+			pulse.append(row)
 		row.add_theme_constant_override("separation", 10)
 		body.add_child(row)
 		var ic := TextureRect.new()
@@ -2944,6 +3226,8 @@ func _open_craft() -> void:
 		b.custom_minimum_size = Vector2(220, 50)
 		b.pressed.connect(_craft_from_panel.bind(str(r.id)))
 		row.add_child(b)
+		if row in pulse:
+			_glow_row(row)
 	if list.is_empty():
 		var none := Label.new()
 		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2966,6 +3250,13 @@ func _open_craft() -> void:
 	more.add_theme_color_override("font_color", Color(0.75, 0.85, 1.0))
 	more.text = "\n" + tr("More ideas show up as you find materials. Drag two materials together in the bag to discover recipes.")
 	body.add_child(more)
+
+## A soft gold pulse on a row of a list, for as long as the row is there.
+func _glow_row(row: Control) -> void:
+	row.modulate = Color(1.3, 1.12, 0.6)
+	var tw := row.create_tween().set_loops()
+	tw.tween_property(row, "modulate", Color.WHITE, 0.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(row, "modulate", Color(1.3, 1.12, 0.6), 0.6).set_trans(Tween.TRANS_SINE)
 
 func _craft_from_panel(rid: String) -> void:
 	var why: String = engine.enqueue("craft", rid)
@@ -3016,7 +3307,7 @@ func _project_card(body: VBoxContainer, p: Dictionary) -> void:
 	var ml := Label.new()
 	ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ml.add_theme_font_size_override("font_size", 17)
-	ml.text = "  ·  ".join(mats) + "\n" + tr("Takes %d days to build.") % int(p.days)
+	ml.text = "  ·  ".join(mats) + "\n" + tr("Takes %d hours to build.") % int(round(float(p.days) * D.PROJECT_DAY_H))
 	box.add_child(ml)
 	if id == engine.pinned and not miss.is_empty():
 		for m in miss:
@@ -3167,6 +3458,34 @@ func _open_journal() -> void:
 	for k in D.SKILLS:
 		body.add_child(_skill_row(k))
 	body.add_child(_sea_report())
+	# animals met and odd things found (2027-01-01); the next odd thing only as a clue
+	var met: Dictionary = engine.flags.get("met", {})
+	var odd: Dictionary = engine.flags.get("odd", {})
+	if engine.tut < 0:
+		for part in [["🐾 " + tr("Animals met"), met, Eggs.ANIMALS.size()], ["🥚 " + tr("Odd things found"), odd, Eggs.ODD.size()]]:
+			var ph := Label.new()
+			ph.text = "%s  %d/%d" % [part[0], part[1].size(), part[2]]
+			ph.add_theme_color_override("font_color", ACCENT)
+			body.add_child(ph)
+			var names: Array = []
+			for id in part[1]:
+				names.append(tr(str(Eggs.ANIMALS[id].en if Eggs.ANIMALS.has(id) else Eggs.odd(str(id)).get("en", ""))))
+			var pl := Label.new()
+			pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			pl.text = ", ".join(names) if not names.is_empty() else (tr("Tap an animal to meet it.") if part[1] == met and part[2] == Eggs.ANIMALS.size() else "")
+			pl.modulate = Color(1, 1, 1, 0.75)
+			if pl.text != "":
+				body.add_child(pl)
+			else:
+				pl.free()
+		for o in Eggs.ODD:
+			if not odd.has(o.id):
+				var cl2 := Label.new()
+				cl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				cl2.text = "? " + tr(str(o.clue))
+				cl2.modulate = Color(0.75, 0.85, 1.0)
+				body.add_child(cl2)
+				break
 	var jh := Label.new()
 	jh.text = "📓 " + tr("Lately")
 	jh.add_theme_color_override("font_color", ACCENT)

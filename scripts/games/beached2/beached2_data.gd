@@ -119,10 +119,10 @@ const SMOKEHOUSE_SPOIL_MULT := 4.0
 const WATER_MAX := 4
 const WATER_PER_DRINK := 25.0
 const RAIN_FILL_PER_H := {"drizzle": 0.5, "rain": 1.0, "storm": 2.0}
-const STILL_H := 3.0            # the water still makes one drink every 3 h of daylight
-## Fish trap: one catch every 6 h, holds 3.
-const TRAP_H := 6.0
-const TRAP_MAX := 3
+const STILL_H := 1.5            # the water still makes one drink every 1.5 h of daylight (3 h before 2027-01-01)
+## Fish trap: one catch every 2 h, holds 4 (6 h and 3 before 2027-01-01).
+const TRAP_H := 2.0
+const TRAP_MAX := 4
 const TRAP_TABLE := [["fish_small", 80], ["fish_big", 12], ["boot", 4], ["seaweed", 4]]
 
 ## Skills (GDD §10). Level n needs 10 * n * (n + 1) / 2 XP (10, 30, 60...), max 10; each level makes
@@ -200,8 +200,12 @@ const PALMS := {
 const PALM_STAND := {"A": Vector2(-487, -261), "B": Vector2(-255, -261), "C": Vector2(751, -128), "D": Vector2(943, 16),
 	"E": Vector2(250, -278), "F": Vector2(-701, -44)}
 const PALM_COCONUTS := 3          # coconuts a palm holds
-const COCONUT_REGROW_H := 8.0     # one coconut back every 8 h
-const PALM_REGROW_DAYS := 7.0     # GDD §13: saplings regrow in ~7 days
+# const COCONUT_REGROW_H := 8.0     # one coconut back every 8 h
+# const PALM_REGROW_DAYS := 7.0     # GDD §13: saplings regrow in ~7 days
+## Owner 2027-01-01: "make sure the resources grow back at a good rate". A palm is full of coconuts again in about
+## four hours, and a chopped palm stands again the next morning at the latest.
+const COCONUT_REGROW_H := 1.25
+const PALM_REGROW_DAYS := 0.5
 
 ## Wreck debris on Day 1 (ref_04_island_debris): sprite, position, and the stand spot.
 const DEBRIS := {
@@ -213,14 +217,15 @@ const DEBRIS := {
 }
 
 ## Gather spots (CRAFTING.md Tier 0: pick up at spots, 2-5 min each). Amount per trip, stock, regrowth.
+## Owner 2027-01-01 ("grow back at a good rate"): an emptied pile is full again in about an hour (it took 10 to 15 h).
 const SPOTS := {
-	"stones": {"pos": Vector2(-884, 264), "stand": Vector2(-838, 336), "item": "stone", "n": 3, "max": 30, "per_h": 3.0, "min": 3},
-	"sticks": {"pos": Vector2(-403, -286), "stand": Vector2(-403, -209), "item": "stick", "n": 3, "max": 24, "per_h": 2.0, "min": 3},
-	"fronds": {"pos": Vector2(-610, -275), "stand": Vector2(-600, -209), "item": "frond", "n": 4, "max": 30, "per_h": 2.0, "min": 3},
-	"dry_fronds": {"pos": Vector2(-58, -286), "stand": Vector2(-58, -209), "item": "dry_frond", "n": 2, "max": 10, "per_h": 1.0, "min": 3},
-	"shells": {"pos": Vector2(541, 374), "stand": Vector2(503, 358), "item": "shell", "n": 2, "max": 16, "per_h": 1.0, "min": 3},
-	"bamboo": {"pos": Vector2(97, -253), "stand": Vector2(97, -168), "item": "bamboo", "n": 2, "max": 12, "per_h": 1.0, "min": 4},
-	"seaweed": {"pos": Vector2(185, 594), "stand": Vector2(185, 509), "item": "seaweed", "n": 2, "max": 12, "per_h": 1.0, "min": 3},
+	"stones": {"pos": Vector2(-884, 264), "stand": Vector2(-838, 336), "item": "stone", "n": 3, "max": 30, "per_h": 24.0, "min": 3},
+	"sticks": {"pos": Vector2(-403, -286), "stand": Vector2(-403, -209), "item": "stick", "n": 3, "max": 24, "per_h": 20.0, "min": 3},
+	"fronds": {"pos": Vector2(-610, -275), "stand": Vector2(-600, -209), "item": "frond", "n": 4, "max": 30, "per_h": 24.0, "min": 3},
+	"dry_fronds": {"pos": Vector2(-58, -286), "stand": Vector2(-58, -209), "item": "dry_frond", "n": 2, "max": 10, "per_h": 12.0, "min": 3},
+	"shells": {"pos": Vector2(541, 374), "stand": Vector2(503, 358), "item": "shell", "n": 2, "max": 16, "per_h": 12.0, "min": 3},
+	"bamboo": {"pos": Vector2(97, -253), "stand": Vector2(97, -168), "item": "bamboo", "n": 2, "max": 12, "per_h": 10.0, "min": 4},
+	"seaweed": {"pos": Vector2(185, 594), "stand": Vector2(185, 509), "item": "seaweed", "n": 2, "max": 12, "per_h": 12.0, "min": 3},
 }
 ## The shallows (fishing, seawater) and the sealed rock (GDD §13: cave opens in M7).
 const SHALLOWS := {"pos": Vector2(-563, 650), "stand": Vector2(-563, 520)}
@@ -310,8 +315,8 @@ const ACT := {
 	"dismantle": {"min": 0.2, "energy": 1.0},  # take a built thing apart (the frond bed, for the shelter roof)
 	"gather": {"min": 0.2, "energy": 1.5},
 	"shake": {"min": 0.2, "energy": 1.5},
-	"chop": {"min": 6.0, "energy": 6.0},
-	"fish": {"min": 3.0, "energy": 3.0},
+	"chop": {"min": 0.9, "energy": 6.0},
+	"fish": {"min": 0.7, "energy": 3.0},
 	"seawater": {"min": 0.1, "energy": 1.0},
 	"inspect": {"min": 0.1, "energy": 0.0},
 	"fuel": {"min": 0.1, "energy": 0.0},
@@ -320,14 +325,25 @@ const ACT := {
 	"shore": {"min": 0.5, "energy": 3.0},
 	"nap": {"min": 30.0, "energy": 0.0},
 	"empty_trap": {"min": 0.3, "energy": 1.0},
-	"spear": {"min": 1.0, "energy": 2.0},
+	"spear": {"min": 0.5, "energy": 2.0},
 	"plant": {"min": 0.3, "energy": 2.0},
 	"harvest": {"min": 0.3, "energy": 1.5},
 }
 ## The wrecked crate is one of the first missions: 5 seconds flat (owner 2026-12-26; other salvage keeps "haul").
 const CRATE_SECS := 5.0
-## Crafting: tier 1-2 recipes take this fraction of the design's minutes (tiers 3-4 keep theirs).
-const CRAFT_EARLY_MULT := 0.2
+## Crafting: tier 1-2 recipes take this fraction of the design's minutes, tiers 3-4 the second one.
+## Owner 2027-01-01: "make the time delay for quests not excessive" (chop was 6 min, fish 3, tiers 1-2 0.2, 3-4 full).
+# const CRAFT_EARLY_MULT := 0.2
+const CRAFT_EARLY_MULT := 0.06
+const CRAFT_LATE_MULT := 0.2
+## The story's own waits (the opening's three sleeps, its one-hour shelter, the nap quest) keep their length on the
+## island's clock, but the clock races through each in about this many seconds: the sun visibly flies across the sky.
+const STORY_LAPSE_S := 10.0
+## A Grand Project's "days" in beached2_projects.gd are this many hours each (real days until 2027-01-01).
+const PROJECT_DAY_H := 4.0
+## The palm basket: this many more per gathering trip. The storage chest: chance that a use of a tool does not wear it.
+const BASKET_EXTRA := 2
+const CHEST_TOOL_SAVE := 0.5
 ## What chopping a palm gives (CRAFTING.md: trunk from chopped palms).
 const CHOP_LOOT := [["trunk", 2], ["frond", 6], ["stick", 4]]
 ## Fishing (GDD §5 / QUESTS S19 boot): weights out of 100. The first catch is always a small fish.
@@ -337,8 +353,11 @@ const FISH_TABLE := [["fish_small", 70], ["fish_big", 8], ["boot", 5], ["tin_can
 ## comes up empty and a big fish is this many times as likely. The spear is quicker and needs no bait.
 const BAIT_BIG_MULT := 2
 const SPEAR_TABLE := [["fish_small", 45], ["crab", 25], ["fish_big", 12], ["", 18]]
-## The garden plot: seeds become sweet potatoes after this many hours (half with compost dug in).
-const GARDEN_GROW_H := 20.0
+## The garden plot: seeds become sweet potatoes after this many hours (half with compost dug in); the very first
+## crop is the quest's and comes up in GARDEN_FIRST_H.
+# const GARDEN_GROW_H := 20.0
+const GARDEN_GROW_H := 6.0
+const GARDEN_FIRST_H := 0.15
 const COMPOST_GROW_MULT := 0.5
 const GARDEN_YIELD := 3            # +1 with compost; one seed always comes back
 ## Wax: the palms' wild bees. Chance a shake also brings down a lump of old comb (never the first shake).
@@ -435,9 +454,10 @@ const QUEST_HINTS := {
 	# "T09": "Build a frond shelter (25 fronds, 6 sticks, 4 rope).",
 	"T09": "Build a frond shelter on the crafting stump (20 fronds, 6 sticks, 4 rope, 1 trunk).",
 	# "S01": "Bag too full? Weave a palm basket (6 fronds, 1 rope): +18 bag slots while it is in the bag.",
-	"S01": "Weave a palm basket (6 fronds, 1 rope): +18 bag slots. Rope: drink coconuts, then twist 6 husk fibres in 🔨 Craft.",
-	"T10": "The sea brings a bottle every morning. Haul it in and open it.",
-	"T11": "Take a power nap in the shade.",
+	# "S01": "Weave a palm basket (6 fronds, 1 rope): +18 bag slots. Rope: drink coconuts, then twist 6 husk fibres in 🔨 Craft.",
+	"S01": "Weave a palm basket (6 fronds, 1 rope): every gathering trip brings 2 more. Rope: drink coconuts, then twist 6 husk fibres in 🔨 Craft.",
+	"T10": "The sea brings a bottle every morning. Haul in the pile by the water, then tap the bottle in the 🎒 bag.",
+	"T11": "Take a power nap in the shade: tap the hammock (or tap her). The clock flies while she dozes.",
 	# "T12": "Build a crafting stump, then scratch a tally mark on it.",
 	"T12": "Tap the crafting stump and scratch a tally mark on it.",
 	"T13": "Cook a fish on the campfire: tap the fire while it burns.",
@@ -448,7 +468,8 @@ const QUEST_HINTS := {
 	"T16": "Make a shell shovel at the crafting stump (shell, stick, rope).",
 	"T17": "Dig a garden plot: 🔨 Craft, needs the shovel.",
 	"T18": "Plant seeds: tap the garden plot. Compost in the bag makes them grow twice as fast.",
-	"T19": "Wait for the plants (about a day), then harvest the garden plot.",
+	# "T19": "Wait for the plants (about a day), then harvest the garden plot.",
+	"T19": "The first crop is a fast one: about ten minutes. Then harvest the garden plot.",
 	"T20": "Drag a stick onto a stone in the 🎒 bag to work out the sundial, then build it (1 stick, 12 stones).",
 }
 
@@ -484,6 +505,9 @@ const QUEST_JOURNAL := [
 # ------------------------------------------------------------------ lines (DIALOGUE.md, EN; ES in es.json)
 
 const LINES := {
+	# everything she was told to do is done (owner 2027-01-01: "notifications when the player has completed all actions")
+	"all_done": ["Done. All of it. What now, boss?", "To-do list: empty. Like the horizon.", "Finished! I accept payment in sandwiches.",
+		"That's everything. I'd clock out, but I live here."],
 	# her own cheers and grumbles (owner 2026-12-16): idle by mood, and now and then when told to do something
 	"idle_happy": ["Woo! Still alive!", "Look at me, thriving.", "Best. Island. Ever.", "Who needs Wi-Fi?"],
 	"idle_elated": ["WOOHOO! I LOVE THIS ROCK!", "I am the queen of this beach!", "Nothing can stop me now!"],
@@ -507,7 +531,9 @@ const LINES := {
 	# "day1": ["Day 1. Still here. Shocking."],
 	# her very first words on a new island (owner 2026-12-16: "first thing she says... doesnt make any sense!")
 	"day1": ["Ugh... where am I? A beach. A wreck. Okay. Okay. Don't panic."],
-	"idle": ["If I stare at the horizon long enough, it'll blink.", "I name this rock Gary.", "Seagull: 1. Me: 0.",
+	"idle": ["I have a five-year plan. Year one: sand. Years two to five: more sand.", "Day job: castaway. Benefits: coconuts.", "If a palm falls and only I hear it, can I send myself the bill?",
+		"I'd complain to the management, but I think that's me.", "Somewhere, someone is stuck in a meeting. I win.",
+		"If I stare at the horizon long enough, it'll blink.", "I name this rock Gary.", "Seagull: 1. Me: 0.",
 		"Is that a ship? ...No. Cloud. Always a cloud."],
 	"fire_fail": ["Humanity's first invention. I'm failing humanity's first invention.", "Fire! ...Smoke. It's mostly smoke.",
 		"Spark. Spark. Spark. Nothing. Classic."],
@@ -563,6 +589,16 @@ const BOTTLE_NOTES := [
 	"A reef knot joins two ropes of the same thickness. Right over left, then left over right.",
 	"Smoke by day and fire by night are the classic signals for rescue.",
 	"Fish spoil fast in the heat: cook them, or dry them in the sun and wind.",
+	# 2027-01-01 (owner: "whimsycal, cynical, humorous, or logical!")
+	"Dear finder: the warranty on your island has expired.",
+	"Your message is important to us. You are number 4,812 in the queue. Please hold.",
+	"Help! I am trapped in a bottle factory. They make us write these.",
+	"Out of office: I am on a desert island without email. I have never been happier.",
+	"We tried to deliver your rescue, but nobody was home. Next attempt: soon.",
+	"Congratulations! You are our 1,000,000th castaway. Collect your prize on the mainland.",
+	"The stars do not twinkle. It is the moving air between you and them.",
+	"Island review: one star. No Wi-Fi, too much beach. The crab was rude.",
+	"If you can read this, the bottle worked. If you cannot, please say so.",
 ]
 
 ## --- Weather controller + tides (M4, GDD section 4 and 8) ---
@@ -593,7 +629,7 @@ const WIND_REGROW_MULT := 2.0
 ## --- Grand Projects (beached2_projects.gd) ---
 const TREEHOUSE_RATE := 26.0       # 20 energy an hour x1.3 (GDD / CRAFTING.md GP07)
 const DESALINATOR_THIRST := 0.4    # thirst drains 60 % slower
-const CELLAR_SLOTS := 20
+# const CELLAR_SLOTS := 20      # no bag limit since 2027-01-01
 const PARROT_MOOD := 4.0      # the pet parrot in its cage lifts her mood a little (2026-12-16)
 const SHRINE_LUCK := 1.1           # uncommon / rare / mythic weights x1.1 on the shore roll
 const TOWER_FORECAST_H := 6

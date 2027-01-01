@@ -73,6 +73,11 @@ func _init() -> void:
 	test_review_misc()
 	test_story_chapter_two()
 	test_new_quests_data()
+	test_eggs_and_notices()
+	test_no_bag_limit()
+	test_regrowth()
+	test_quest_waits()
+	test_quest_supply()
 	print("beached2: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -311,17 +316,14 @@ func test_queue_offline() -> void:
 		if D.item(id).get("r", "") in ["R", "M"]:
 			rare = true
 	ok(rare, "pity: day 14 without a rare gives one")
-	# inventory: 16 slots (12 before 2026-11-21), overflow on the sand, pulled back
+	# inventory: no limit (owner 2027-01-01); was 16 slots, the 17th kind on the sand
 	var b = fresh(at(2026, 6, 21, 9))
 	for id in ["stick", "stone", "frond", "shell", "sand", "seaweed", "rope", "plank", "nail", "salt", "clay", "wax", "coconut", "husk_fiber", "sailcloth", "cloth_scrap"]:
 		b.add(id, 1)
 	ok(b.slots.size() == 16, "16 slots full")
-	b.add("pearl", 2)
-	ok(b.ground.get("pearl", 0) == 2, "17th item type goes on the sand")
-	b.remove("wax", 1)
-	ok(b.count("pearl") == 2 and b.ground.is_empty(), "freed slot pulls it back")
-	b.add("stick", 40)
-	ok(b.count("stick") == 30 and b.ground.get("stick", 0) == 11, "stick stacks to 30, the rest on the sand")
+	ok(b.add("pearl", 2) == 0 and b.count("pearl") == 2 and b.ground.is_empty(), "the 17th kind fits too")
+	b.add("stick", 400)
+	ok(b.count("stick") == 401 and b.ground.is_empty() and b.slots.size() == 17, "401 sticks in one place, nothing on the sand")
 
 # ---------------------------------------------------------------- M2 tutorial T01-T12 end to end
 
@@ -336,7 +338,6 @@ func test_tutorial() -> void:
 	ok(e.quest == "T03", "T02 done (crate)")
 	ok(e.count("rope") == 10, "T02 loot not given twice (rope 10, got %d)" % e.count("rope"))
 	act("haul", "barrel")
-	ok(e.capacity() == 36, "barrel in the bag: 16 + 20 slots")
 	act("gather", "sticks")
 	act("craft", "fishing_pole")
 	ok(e.quest == "T04", "T03 done")
@@ -581,7 +582,8 @@ func test_m3_structures() -> void:
 	var t = fresh(at(2026, 6, 21, 9))
 	t.structures["fish_trap"] = {"built": t.t}
 	t.advance(t.t + 13 * 3600.0, false)
-	ok(t.structures.fish_trap.catch.size() == 2, "trap: 2 catches in 13 h")
+	# ok(t.structures.fish_trap.catch.size() == 2, "trap: 2 catches in 13 h")      # before the faster trap (2027-01-01)
+	ok(t.structures.fish_trap.catch.size() == D.TRAP_MAX, "trap: full (%d) after 13 h, it holds no more" % D.TRAP_MAX)
 	t.advance(t.t + 30 * 3600.0, false)
 	ok(t.structures.fish_trap.catch.size() == D.TRAP_MAX, "trap holds 3")
 	t.bars.energy = 80.0
@@ -598,18 +600,24 @@ func test_m3_skills_storage() -> void:
 	ok(e.skill_level("fishing") == 1, "29 xp = level 1")
 	e.xp["fishing"] = 30
 	ok(e.skill_level("fishing") == 2, "30 xp = level 2")
-	var base := 3.0 * 60.0
+	var base := float(D.ACT.fish.min) * 60.0
 	near(e.duration_of("fish", ""), base * (1.0 - 2 * D.SKILL_SPEED), 0.01, "fishing level 2: 6% faster")
 	e.xp["fishing"] = 99999
 	ok(e.skill_level("fishing") == D.SKILL_MAX, "skill caps at 10")
 	var c = fresh(at(2026, 6, 21, 9))
-	ok(c.capacity() == 16, "16 slots")
-	c.add("clay_jar", 2)
-	ok(c.capacity() == 36, "two clay jars: +20")
-	c.add("barrel", 1)
-	ok(c.capacity() == 56, "plus a barrel: +20")
+	# the basket: 2 more a trip; the chest: tools last about twice as long (2027-01-01, they gave slots)
 	c.add("palm_basket", 1)
-	ok(c.capacity() == 74, "plus a palm basket: +18")
+	c.enqueue("gather", "stones")
+	c.advance(c.t + 30.0, true)
+	ok(c.count("stone") == int(D.SPOTS.stones.n) + D.BASKET_EXTRA, "the basket brings 2 more (%d)" % c.count("stone"))
+	c.discard("stone", 99)
+	c.structures["wood_chest"] = {"built": c.t}
+	c.add("stone_axe", 1)
+	var hits := 0
+	while c.count("stone_axe") > 0 and hits < 200:
+		hits += 1
+		c._wear("stone_axe")
+	ok(hits > int(D.TOOL_USES.stone_axe) and hits < 60, "the chest saves the axe now and then (%d uses)" % hits)
 	# letting go (owner, 2026-11-21): throw away, camp stash, take back
 	c.add("stone", 5)
 	ok(c.discard("stone", 2) and c.count("stone") == 3, "throw two stones away")
@@ -620,7 +628,7 @@ func test_m3_skills_storage() -> void:
 	c.store("stone")
 	var c2 = Engine_.new()
 	c2.from_dict(c.to_dict())
-	ok(int(c2.stash.get("stone", 0)) == 3, "the stash survives a save")
+	ok(c2.stash.is_empty() and c2.count("stone") == 3, "a loaded island: the stash comes back into the bag")
 
 func test_m4_weather_tides() -> void:
 	var a = fresh(at(2026, 6, 21, 9))
@@ -754,7 +762,15 @@ func test_m5b_more_quests() -> void:
 	g.add("clay_jar", 2)
 	g.add("barrel", 1)
 	g._check_side()
-	ok("S15" in g.side_done, "S15 at 32+ slots")
+	# ok("S15" in g.side_done, "S15 at 32+ slots")      # counts different things now (2027-01-01, no bag limit)
+	ok(not "S15" in g.side_done, "S15 is not done with two kinds of thing")
+	var kinds := 0
+	for id in D.items():
+		if kinds < 25:
+			g.add(id, 1)
+			kinds += 1
+	g._check_side()
+	ok("S15" in g.side_done, "S15 with 25 different things")
 
 func test_m6_projects() -> void:
 	var P = load("res://scripts/games/beached2/beached2_projects.gd")
@@ -774,15 +790,13 @@ func test_m6_projects() -> void:
 		e.slot_count = 80
 		e.add(str(m[0]), int(m[1]))
 	ok(e.project_block("GP06") == "", "cellar: all materials in the bag")
-	var cap0: int = e.capacity()
 	ok(e.start_project("GP06") == "", "cellar build starts")
 	ok(e.count("salt") == 0 and e.count("stone") == 0, "materials spent")
 	ok(e.project_block("GP02") == "Only one build at a time. Two hands.", "one build at a time")
-	e.advance(e.t + 1.5 * 86400.0, false)
-	ok(not e.structures.has("cellar") and e.project_progress("GP06") > 0.5, "half-built after 1.5 of 2 days")
-	e.advance(e.t + 0.6 * 86400.0, false)
-	ok(e.structures.has("cellar") and e.projects.is_empty(), "cellar done after 2 days")
-	ok(e.capacity() == 80 + D.CELLAR_SLOTS and cap0 > 80, "cellar: +20 slots (the jars were spent)")
+	e.advance(e.t + 1.5 * D.PROJECT_DAY_H * 3600.0, false)
+	ok(not e.structures.has("cellar") and e.project_progress("GP06") > 0.5, "half-built after 6 of 8 hours")
+	e.advance(e.t + 0.6 * D.PROJECT_DAY_H * 3600.0, false)
+	ok(e.structures.has("cellar") and e.projects.is_empty(), "cellar done after 8 hours")
 	ok(e._spoil_at("fish_small") == 0.0, "cellar: food never spoils")
 	ok("G06" in e.side_done, "G06 quest paid")
 	# treehouse bed
@@ -1378,7 +1392,7 @@ func test_opening_full_bag() -> void:
 	e.reset(at(2026, 6, 21, 6, 30), 0, "south", 7)
 	for id in junk:
 		e.add(id, 1)
-	ok(e.slots.size() == 16 and e.capacity() == 16, "a full bag before the first step")
+	ok(e.slots.size() == 16, "16 kinds of junk before the first step")
 	e.start_opening()
 	tut = e
 	_fill()
@@ -1410,15 +1424,13 @@ func test_opening_full_bag() -> void:
 				act(str(s[0]), str(s[1]))
 	ok(e.tut == -1 and e.quest == "T14", "full bag: the whole opening can be played (%s)" % str(e.tut_step().get("id", "over")))
 	ok(junk.all(func(id): return e.count(id) >= 1), "full bag: nothing of hers was pushed out (%s)" % str(junk.map(func(id): return e.count(id))))
-	# what the story does not need still goes on the sand, and so does everything once it is over
+	# an island saved with things on the sand or in the stash gets them back
 	var o = Engine_.new()
 	ok(o.from_dict(at_stump.duplicate(true)) and str(o.tut_step().get("id", "")) == "stump", "the save at the stump step loads")
-	ok(o.add("pearl", 1) == 1 and int(o.ground.get("pearl", 0)) == 1, "opening: a pearl does not fit in a full bag")
+	ok(o.add("pearl", 1) == 0 and o.ground.is_empty(), "opening: a pearl fits as well")
 	o.stash["rope"] = 2
 	var ropes: int = o.count("rope")
 	ok(o.take("rope") == 2 and o.count("rope") == ropes + 2, "opening: story things come back from the stash")
-	e.discard("trunk", e.count("trunk"))
-	ok(e.slots.size() >= e.capacity() and e.add("trunk", 1) == 1, "after the opening a trunk needs a free place too")
 	# an island already stuck (trunk on the sand, saved by pack v19 or older) goes on when it is loaded
 	var trunks := 0
 	for i in range(at_stump.slots.size() - 1, -1, -1):
@@ -1551,6 +1563,7 @@ func test_garden() -> void:
 	var e = fresh(at(2026, 6, 21, 9))
 	ok(e.garden_state() == "" and e.action_block("plant", "") != "", "no garden plot: no planting")
 	e.structures["garden_plot"] = {"built": e.t}
+	e.stats["harvests"] = 1      # not the quest's quick first crop
 	ok(e.garden_state() == "empty" and e.action_block("plant", "").begins_with("No seeds"), "needs seeds")
 	e.add("seeds", 1)
 	ok(e.enqueue("plant") == "", "planting queues")
@@ -1645,11 +1658,7 @@ func test_spear_bait_food() -> void:
 func test_review_misc() -> void:
 	# food that was lying on the sand still spoils once it is back in the bag
 	var e = fresh(at(2026, 6, 21, 9))
-	for i in e.capacity():
-		e.slots.append({"id": "junk%d" % i, "n": 1})
-	e.add("fish_small", 2)
-	ok(int(e.ground.get("fish_small", 0)) == 2, "bag full: the fish lie on the sand")
-	e.slots.pop_back()
+	e.ground["fish_small"] = 2      # saved there by pack v20 or older
 	e._settle_ground()
 	var back := {}
 	for s in e.slots:
@@ -1741,7 +1750,8 @@ func test_story_chapter_two() -> void:
 	e2.enqueue("plant")
 	e2.advance(e2.t + 60.0, true)
 	ok(e2.quest == "T19", "T18 planted")
-	e2.advance(e2.t + (D.GARDEN_GROW_H + 1.0) * 3600.0, false)
+	e2.advance(e2.t + D.GARDEN_FIRST_H * 3600.0 + 30.0, false)
+	ok(e2.garden_state() == "ready", "the quest's first crop is up within ten minutes")
 	e2.bars.energy = 100.0
 	e2.sleep = {}
 	e2.enqueue("harvest")
@@ -1771,3 +1781,134 @@ func test_new_quests_data() -> void:
 		ok(not D.item(id).is_empty(), "food %s is an item" % id)
 	for id in D.SPOIL_H:
 		ok(not D.item(id).is_empty(), "spoiling %s is an item" % id)
+
+# ================================================================ 2027-01-01: the polish round
+
+## Owner: "Make sure the inventory problem is solved. Inventory space should NOT be a problem."
+func test_no_bag_limit() -> void:
+	var e = fresh(at(2026, 6, 21, 9))
+	var n := 0
+	for id in D.items():
+		n += 1
+		ok(e.add(id, 50) == 0, "50 of %s fit" % id)
+	ok(e.ground.is_empty() and e.kinds_held() == n, "one of everything in the bag (%d kinds), nothing on the sand" % n)
+	ok("S15" in e.side_done or int(e.stats.kinds) >= 25, "Hoarder counts kinds")
+	# an old save: full stacks in several places, things on the sand, a stash
+	var d: Dictionary = fresh(at(2026, 6, 21, 9)).to_dict()
+	d.slots = [{"id": "stone", "n": 30}, {"id": "stone", "n": 30}, {"id": "stone", "n": 5}, {"id": "stone_axe", "n": 1, "dur": 3}, {"id": "stone_axe", "n": 1, "dur": 8}]
+	d.ground = {"trunk": 2}
+	d.stash = {"rope": 7}
+	var o = Engine_.new()
+	ok(o.from_dict(JSON.parse_string(JSON.stringify(d))), "old save loads")
+	ok(o.count("stone") == 65 and o.count("trunk") == 2 and o.count("rope") == 7 and o.ground.is_empty() and o.stash.is_empty(), "old save: everything is in the bag")
+	ok(o.slots.size() == 5 and o.count("stone_axe") == 2, "old save: one place per kind, each axe its own (%d)" % o.slots.size())
+	# an old save without the bamboo spot gets a full one
+	d.spots.erase("bamboo")
+	var b = Engine_.new()
+	b.from_dict(JSON.parse_string(JSON.stringify(d)))
+	ok(float(b.spots.get("bamboo", 0.0)) == float(D.SPOTS.bamboo.max), "old save: the bamboo is there")
+
+## Owner: "make sure the resources grow back at a good rate."
+func test_regrowth() -> void:
+	var e = fresh(at(2026, 6, 21, 9))
+	for id in e.spots:
+		e.spots[id] = 0.0
+	for p in e.palms:
+		e.palms[p].coco = 0.0
+	e.palms["C"].felled = e.t
+	e.advance(e.t + 1800.0, false)
+	for id in D.SPOTS:
+		ok(float(e.spots[id]) >= float(D.SPOTS[id].n), "%s: a trip's worth is back after half an hour (%.1f)" % [id, e.spots[id]])
+	e.advance(e.t + 3600.0, false)
+	for id in D.SPOTS:
+		ok(float(e.spots[id]) >= float(D.SPOTS[id].max) * 0.9, "%s: full again after an hour and a half" % id)
+	ok(float(e.palms["E"].coco) >= 1.0, "a palm has a coconut again after an hour and a half")
+	e.advance(e.t + 12.0 * 3600.0, false)
+	ok(float(e.palms["C"].felled) == 0.0, "a chopped palm is back within a day")
+
+## Owner: "make the time delay for quests not excessive": what one job costs in real seconds.
+func test_quest_waits() -> void:
+	var e = fresh(at(2026, 6, 21, 9))
+	for k in D.ACT:
+		if k != "nap":
+			ok(e.duration_of(k, "C" if k in ["chop", "shake"] else ("stones" if k == "gather" else "")) <= 60.0, "%s takes a minute at most" % k)
+	for r in D.recipes().values():
+		if r.has("fixed_min"):
+			continue
+		var s: float = e.duration_of("craft", str(r.id))
+		ok(s <= (480.0 if int(r.tier) <= 2 else 1200.0), "%s: %.0f s" % [r.id, s])
+	for q in D.quests():
+		var made := str(q.get("trigger", {}).get("id", ""))
+		var r := D.recipe_for(made) if made != "" else {}
+		if not r.is_empty() and not r.has("fixed_min"):
+			ok(e.duration_of("craft", str(r.id)) <= 200.0, "quest %s: its job takes %.0f s" % [q.id, e.duration_of("craft", str(r.id))])
+	# the story waits the clock may race through, and nothing else
+	ok(e.story_wait().is_empty(), "nothing to race through")
+	e.start_sleep("sand", 3.0)
+	ok(e.story_wait().is_empty(), "a sleep of her own runs on the real clock")
+	e.wake()
+	e.quest = "T11"
+	e.enqueue("nap")
+	e.advance(e.t + 1.0, true)
+	ok(not e.story_wait().is_empty() and absf(float(e.story_wait().end) - float(e.story_wait().start) - 1800.0) < 0.5, "the nap quest's nap is a story wait")
+	var o = Engine_.new()
+	o.reset(at(2026, 6, 21, 6, 30), 0, "south", 7)
+	o.start_opening()
+	o.start_sleep("frond_bed", o.sleep_hours_for("frond_bed") if o.structures.has("frond_bed") else 0.5)
+	ok(not o.story_wait().is_empty(), "the opening's sleeps are story waits")
+
+## A story quest never waits for luck: what it needs comes ashore.
+func test_quest_supply() -> void:
+	var e = fresh(at(2026, 6, 21, 9))
+	e.tut = -1
+	e.quest = "T15"
+	for id in ["T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09", "T14", "S01"]:
+		e.quests_done.append(id)
+	ok(e.shore.pile.is_empty(), "nothing on the shore")
+	e._emit("structure_built", {"id": "fish_trap"})
+	ok(e.quest == "T10" and int(e.shore.pile.get("bottle_note", 0)) == 1, "the bottle quest brings its bottle at once (%s)" % str(e.shore.pile))
+	e._quest_supply()
+	ok(int(e.shore.pile.get("bottle_note", 0)) == 1, "only one")
+	var b = fresh(at(2026, 6, 21, 9))
+	b.debris.erase("barrel")
+	b.quest = "T14"
+	b._quest_supply()
+	ok(int(b.shore.pile.get("barrel", 0)) == 1, "no barrel left: one washes ashore for the rain catcher")
+	b.quest = "T18"
+	b.structures["garden_plot"] = {"built": b.t}
+	b._quest_supply()
+	ok(int(b.shore.pile.get("seeds", 0)) == 1, "no seeds: some wash ashore")
+
+## Animals to meet, odd things to find, and the notices when everything is done (2027-01-01).
+func test_eggs_and_notices() -> void:
+	var Eggs = load("res://scripts/games/beached2/beached2_eggs.gd")
+	var e = fresh(at(2026, 6, 21, 9))
+	ok(e.meet("gull") and not e.meet("gull") and int(e.stats.animals_met) == 1, "an animal is new once")
+	var m: float = e.mood
+	ok(e.found_odd("gary") and not e.found_odd("gary") and e.mood >= m, "an odd thing is found once and cheers her up")
+	var f = Engine_.new()
+	f.from_dict(JSON.parse_string(JSON.stringify(e.to_dict())))
+	ok(not f.meet("gull") and not f.found_odd("gary"), "both survive a save")
+	var ids := {}
+	for o in Eggs.ODD:
+		ok(not ids.has(o.id), "odd id %s once" % o.id)
+		ids[o.id] = true
+		ok(Eggs.SAYS.has(o.id) or o.id in ["calendar", "name"], "%s has words" % o.id)
+	ok(Eggs.day_key({"month": 1, "day": 1, "weekday": 5}) == "1-1" and Eggs.day_key({"month": 8, "day": 13, "weekday": 5}) == "fri13" and Eggs.day_key({"month": 8, "day": 13, "weekday": 4}) == "", "special days")
+	ok(Eggs.name_line("  GARY ") != "" and Eggs.name_line("Robin") == "", "names")
+	var g = fresh(at(2026, 6, 21, 9))
+	near(g.busy_until(), 0.0, 1e-6, "nothing to do: nothing to wait for")
+	ok(g.enqueue("gather", "stones") == "" and g.enqueue("gather", "sticks") == "", "two jobs")
+	var until: float = g.busy_until()
+	g.advance(until - 1.0, true)
+	ok(not g.queue.is_empty(), "still busy a second before busy_until")
+	g.advance(until + 1.0, true)
+	ok(g.queue.is_empty(), "done at busy_until")
+	g.pop_events()
+	g.structures["fish_trap"] = {"built": g.t}
+	g.advance(g.t + 12 * 3600.0, true)
+	var full := 0
+	for ev in g.pop_events():
+		if ev.type == "ready" and ev.what == "trap":
+			full += 1
+	ok(full == 1, "the full trap says so once (%d)" % full)

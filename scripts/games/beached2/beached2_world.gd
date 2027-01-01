@@ -207,6 +207,7 @@ var _rim_mark: ShaderMaterial
 var _rim_focus: ShaderMaterial
 var _rimmed := {}            # node -> which rim it wears now
 var _arrows: Array = []
+var _goal_rings: Array = []  # a gold ring on the sand round each goal, under its arrow (2027-01-01)
 var _dolphin: Node3D
 var flora                    # beached2_flora.gd: palms, undergrowth, bamboo, driftwood, barrels (2026-12-30)
 var shade                    # beached2_shade.gd: the painted shade on the sand (2026-12-30)
@@ -409,7 +410,8 @@ func setup(e) -> void:
 	cam.position = to3(D.START_POS) + CAM_OFF
 	cam.look_at(to3(D.START_POS, 1.3))
 	cam.make_current()
-	for i in 4:
+	for i in 6:      # 4 until 2027-01-01: six palms may have a coconut
+		_goal_rings.append(_look_ring(Vector2.ZERO))
 		var a := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
 		cm.top_radius = 0.26
@@ -1770,6 +1772,8 @@ func set_focus(_r: Rect2, id: String = "") -> void:
 	focus_id = id
 
 func _node_of(id: String) -> Node3D:
+	if id == "johnny":
+		return castaway
 	for t in _targets():
 		if str(t.id) == id:
 			return t.node
@@ -1830,9 +1834,25 @@ func _update_glows() -> void:
 			_arrows[i].visible = true
 			_arrows[i].position = at + Vector3(0, 0.15 * sin(_t * 4.0), 0)
 			_arrows[i].rotation.y = _t * 2.0
+			var ring: Node3D = _goal_rings[i]
+			ring.visible = not str(id).begins_with("look:")      # that one is a ring already
+			ring.position = Vector3(at.x, 0.0, at.z)
+			var wide := 1.2
+			if str(id) == "shallows":
+				ring.position.y = water.position.y + 0.12
+				wide = 1.9
+			else:
+				ring.position = to3(Vector2(at.x, at.z) * U, 0.06)
+				var nd := _node_of(str(id))
+				if nd and nd != castaway and not str(id).begins_with("palm:"):
+					wide = clampf(float(_foot_of(nd)[0]) * 1.9, 1.0, 3.2)
+				elif str(id) == "cave":
+					ring.visible = false
+			ring.scale = Vector3.ONE * wide * (1.0 + 0.06 * sin(_t * 4.0))
 			i += 1
 	while i < _arrows.size():
 		_arrows[i].visible = false
+		_goal_rings[i].visible = false
 		i += 1
 
 ## Where the goal arrows are right now (the game points to them when they are off the screen).

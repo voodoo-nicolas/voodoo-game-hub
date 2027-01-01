@@ -12,9 +12,11 @@ extends Node3D
 ## The crabs (beached2_crabs.gd) and the dolphin (World) are older and stay where they are.
 
 const D = preload("res://scripts/games/beached2/beached2_data.gd")
+const Wildlife = preload("res://scripts/games/beached2/beached2_wildlife.gd")
 const U := 60.0
 
 var world                     # beached2_world.gd
+var wildlife                  # beached2_wildlife.gd
 var weather := "clear"
 var _was := ""                # last frame's weather (a rainbow when the rain stops)
 var _t := 0.0
@@ -59,6 +61,9 @@ func setup(w) -> void:
 	world = w
 	_build_weather()
 	_build_animals()
+	wildlife = Wildlife.new()      # fish, birds and the rest (2027-01-01)
+	add_child(wildlife)
+	wildlife.setup(w, self)
 
 # ================================================================ weather
 
@@ -673,6 +678,7 @@ func tick(dt: float) -> void:
 	_t += dt
 	_weather_tick(dt)
 	_animals_tick(dt)
+	wildlife.tick(dt, _day, weather)
 
 ## How bright the lightning flash is now (World adds it to the light).
 func flash() -> float:
@@ -727,6 +733,20 @@ static func _sound(id: String) -> AudioStreamWAV:
 				var saw := fmod(f * t, 1.0) * 2.0 - 1.0
 				var env := sin(clampf(t / 0.35, 0.0, 1.0) * PI) * 0.3
 				data.append((saw * 0.7 + rng.randf_range(-0.3, 0.3)) * env)
+		"hoot":      # an owl: hoo, hoo-hoo
+			for i in int(rate * 1.5):
+				var t := float(i) / rate
+				var v := 0.0
+				for beat in [[0.0, 0.35], [0.62, 0.22], [0.92, 0.45]]:
+					var k: float = (t - beat[0]) / beat[1]
+					if k > 0.0 and k < 1.0:
+						v = sin(TAU * lerpf(390.0, 350.0, k) * t) * sin(k * PI) * 0.4
+				data.append(v)
+		"squeak":      # a rubber duck
+			for i in int(rate * 0.28):
+				var t := float(i) / rate
+				var f := 900.0 + 700.0 * sin(t / 0.28 * PI)
+				data.append((fmod(f * t, 1.0) * 2.0 - 1.0) * 0.22 * sin(t / 0.28 * PI))
 		_:
 			for i in rate / 10:
 				data.append(0.0)

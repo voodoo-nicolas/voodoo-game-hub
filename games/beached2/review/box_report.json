@@ -1,6 +1,6 @@
 {
- "hash": "42e85c4f30256f8b",
- "date": "2026-12-30",
+ "hash": "d9f2273eb5dd5728",
+ "date": "2027-01-01",
  "screens": [
   {
    "id": "landing",
@@ -20,7 +20,7 @@
    "id": "play",
    "boxes": 1,
    "names": [
-    "@PanelContainer@841 (PanelContainer)"
+    "@PanelContainer@880 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -52,7 +52,7 @@
    "id": "her_menu",
    "boxes": 1,
    "names": [
-    "@PanelContainer@1046 (PanelContainer)"
+    "@PanelContainer@1082 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -60,7 +60,7 @@
    "id": "fire_menu",
    "boxes": 1,
    "names": [
-    "@PanelContainer@1054 (PanelContainer)"
+    "@PanelContainer@1090 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -88,7 +88,7 @@
    "id": "play",
    "boxes": 1,
    "names": [
-    "@PanelContainer@841 (PanelContainer)"
+    "@PanelContainer@880 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -96,7 +96,7 @@
    "id": "bag",
    "boxes": 1,
    "names": [
-    "@PanelContainer@868 (PanelContainer)"
+    "@PanelContainer@907 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -104,7 +104,7 @@
    "id": "item_menu",
    "boxes": 1,
    "names": [
-    "@PanelContainer@918 (PanelContainer)"
+    "@PanelContainer@955 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -112,7 +112,7 @@
    "id": "craft",
    "boxes": 1,
    "names": [
-    "@PanelContainer@937 (PanelContainer)"
+    "@PanelContainer@973 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -120,7 +120,7 @@
    "id": "journal",
    "boxes": 1,
    "names": [
-    "@PanelContainer@985 (PanelContainer)"
+    "@PanelContainer@1019 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -128,7 +128,7 @@
    "id": "her_menu",
    "boxes": 1,
    "names": [
-    "@PanelContainer@1048 (PanelContainer)"
+    "@PanelContainer@1084 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -136,7 +136,7 @@
    "id": "fire_menu",
    "boxes": 1,
    "names": [
-    "@PanelContainer@1056 (PanelContainer)"
+    "@PanelContainer@1092 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -164,16 +164,15 @@
    "id": "play",
    "boxes": 1,
    "names": [
-    "@PanelContainer@841 (PanelContainer)"
+    "@PanelContainer@880 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "bag",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "@PanelContainer@841 (PanelContainer)",
-    "@PanelContainer@868 (PanelContainer)"
+    "@PanelContainer@907 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
@@ -181,7 +180,7 @@
    "id": "item_menu",
    "boxes": 1,
    "names": [
-    "@PanelContainer@906 (PanelContainer)"
+    "@PanelContainer@955 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
@@ -189,7 +188,7 @@
    "id": "craft",
    "boxes": 1,
    "names": [
-    "@PanelContainer@937 (PanelContainer)"
+    "@PanelContainer@973 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
@@ -197,7 +196,7 @@
    "id": "journal",
    "boxes": 1,
    "names": [
-    "@PanelContainer@983 (PanelContainer)"
+    "@PanelContainer@1021 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
@@ -205,7 +204,7 @@
    "id": "her_menu",
    "boxes": 1,
    "names": [
-    "@PanelContainer@1046 (PanelContainer)"
+    "@PanelContainer@1084 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
@@ -213,7 +212,7 @@
    "id": "fire_menu",
    "boxes": 1,
    "names": [
-    "@PanelContainer@1056 (PanelContainer)"
+    "@PanelContainer@1092 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },

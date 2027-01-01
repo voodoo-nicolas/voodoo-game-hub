@@ -12238,6 +12238,17 @@
    "processed_by": "unchanged; skin, hair, eyes and some shirts recoloured in code"
   },
   {
+   "file": "games/beached2/models/reef/",
+   "what": "Beached reef fish: clownfish, blue tang, yellow tang, moorish idol, parrotfish, butterflyfish, pufferfish, shark (8 meshes)",
+   "source": "Quaternius Cute Fish pack (owner's copy D:/dev/3d/quaternius/cutefish)",
+   "author": "Quaternius (quaternius.com)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_CC0.txt",
+   "url": "https://quaternius.com/packs/cutefish.html",
+   "date": "2027-01-01",
+   "processed_by": "one vertex-coloured mesh each (tools/bake_beached2_fish.gd)"
+  },
+  {
    "file": "games/beached2/models/qfish/",
    "what": "Beached 2 scenery: the dolphin",
    "source": "Animated Fish Pack (owner's copy D:/Dev/3d/quaternius/animatedfish)",

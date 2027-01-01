@@ -33,7 +33,7 @@ const LIST := [
 		"effect": "Forecast 6 h further, with or without a barometer. Spots ships."},
 	{"id": "GP06", "key": "cellar", "en": "Cellar", "es": "Bodega", "days": 2.0,
 		"mats": [["plank", 12], ["clay_jar", 6], ["salt", 20], ["stone", 30]],
-		"effect": "Food never spoils. 20 more bag slots."},
+		"effect": "Food never spoils."},
 	{"id": "GP07", "key": "treehouse", "en": "Treehouse", "es": "Casa del árbol", "days": 3.0,
 		"mats": [["plank", 24], ["bamboo_bundle", 3], ["rope", 20], ["frond", 40], ["nail", 50]],
 		"effect": "The best bed on the island (26 energy an hour), storm-proof."},

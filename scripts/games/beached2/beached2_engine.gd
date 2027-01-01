@@ -254,6 +254,57 @@ func egg() -> String:
 func shown_look() -> String:
 	return "nicolas" if egg() == "nicolas" else look
 
+## She met an animal (beached2_eggs.gd ANIMALS). True the first time.
+func meet(id: String) -> bool:
+	var met: Dictionary = flags.get("met", {})
+	if met.has(id):
+		return false
+	met[id] = true
+	flags["met"] = met
+	stats["animals_met"] = met.size()
+	_xp("foraging", 1)
+	return true
+
+## One of the island's odd things was found (beached2_eggs.gd ODD). True the first time: a lift for the mood.
+func found_odd(id: String) -> bool:
+	var odd: Dictionary = flags.get("odd", {})
+	if odd.has(id):
+		return false
+	odd[id] = true
+	flags["odd"] = odd
+	stats["odd_found"] = odd.size()
+	mood = clampf(mood + 5.0, 0.0, 100.0)
+	return true
+
+## When everything under way now will be over (unix time), and the next thing that gets ready by itself: the game tells
+## the player about both (owner 2027-01-01). 0 = nothing.
+func busy_until() -> float:
+	if not sleep.is_empty():
+		return float(sleep.until)
+	if queue.is_empty():
+		return 0.0
+	var at := t
+	for q in queue:
+		if float(q.start) > 0.0:
+			at = float(q.end)
+		elif q.kind == "sleep":
+			at += float(q.extra.get("hours", sleep_hours_for(str(q.target)))) * 3600.0
+		else:
+			at += duration_of(str(q.kind), str(q.target))
+	return at
+
+func next_ready() -> float:
+	var best := 0.0
+	var all: Array = []
+	for id in projects:
+		all.append(float(projects[id].done))
+	if garden_state() == "growing":
+		all.append(float(structures.garden_plot.ready))
+	for x in all:
+		if x > t and (best <= 0.0 or x < best):
+			best = x
+	return best
+
 ## "" when the pastime can start now, else why not.
 func pastime_block(id: String, self_q = null) -> String:
 	var p := Pastimes.get_pastime(id)
@@ -447,7 +498,7 @@ func start_project(id: String) -> String:
 	var p := Projects.get_project(id)
 	for m in p.mats:
 		remove(str(m[0]), int(m[1]))
-	projects[id] = {"start": t, "done": t + float(p.days) * 86400.0}
+	projects[id] = {"start": t, "done": t + float(p.days) * D.PROJECT_DAY_H * 3600.0}
 	log_entry("Started building: %s.", ["~" + str(p.en)])
 	events.append({"type": "project", "id": id})
 	return ""
@@ -810,6 +861,18 @@ func _world_tick(h: float) -> void:
 				caught.append(_roll(D.TRAP_TABLE))
 		ft["prog"] = prog
 		ft["catch"] = caught
+	_ready_tick()
+
+## Things that get ready by themselves say so once (owner 2027-01-01): the garden, a full fish trap, a full barrel.
+func _ready_tick() -> void:
+	var now_ready := {"garden": garden_state() == "ready",
+		"trap": structures.has("fish_trap") and structures.fish_trap.get("catch", []).size() >= D.TRAP_MAX,
+		"rain": structures.has("rain_catcher") and float(structures.rain_catcher.get("water", 0.0)) >= float(D.WATER_MAX) - 0.01}
+	for k in now_ready:
+		if bool(now_ready[k]) and not bool(_told.get(k, false)):
+			events.append({"type": "ready", "what": k})
+		_told[k] = now_ready[k]
+var _told := {}
 
 func _mood_tick(h: float) -> void:
 	var target := 60.0
@@ -999,15 +1062,26 @@ func _shore_item(rarity: String) -> String:
 
 # ================================================================ inventory
 
+## Owner 2027-01-01: "Make sure the inventory problem is solved. Inventory space should NOT be a problem." The bag has
+## no limit: everything fits, one place per kind of thing (each tool its own: it wears out by itself). The basket,
+## the chest, the barrel and the jars gave slots; the basket now brings more per trip (D.BASKET_EXTRA) and the chest
+## keeps tools dry (D.CHEST_TOOL_SAVE). What was here:
 ## Bag slots: 16 to start (12 before 2026-11-21), +18 while a palm basket is in the bag, +20 while a barrel is in the bag (balance.json inventory.barrel_bonus;
 ## CRAFTING.md §5 "barrel +20"). Turning the barrel into a rain catcher gives that room up.
-func capacity() -> int:
-	var inv: Dictionary = D.balance().get("inventory", {})
-	return slot_count + (int(inv.get("barrel_bonus", 20)) if count("barrel") > 0 else 0) \
-		+ int(inv.get("jar_bonus", 10)) * count("clay_jar") \
-		+ (int(inv.get("basket_bonus", 18)) if count("palm_basket") > 0 else 0) \
-		+ (D.CELLAR_SLOTS if structures.has("cellar") else 0) \
-		+ (int(inv.get("chest_bonus", 30)) if structures.has("wood_chest") else 0)      # 2026-12-16: the chest was in balance.json but never built
+# func capacity() -> int:
+# 	var inv: Dictionary = D.balance().get("inventory", {})
+# 	return slot_count + (int(inv.get("barrel_bonus", 20)) if count("barrel") > 0 else 0) \
+# 		+ int(inv.get("jar_bonus", 10)) * count("clay_jar") \
+# 		+ (int(inv.get("basket_bonus", 18)) if count("palm_basket") > 0 else 0) \
+# 		+ (D.CELLAR_SLOTS if structures.has("cellar") else 0) \
+# 		+ (int(inv.get("chest_bonus", 30)) if structures.has("wood_chest") else 0)      # 2026-12-16: the chest was in balance.json but never built
+
+## How many different things are in the bag (side quest "Hoarder").
+func kinds_held() -> int:
+	var seen := {}
+	for s in slots:
+		seen[str(s.id)] = true
+	return seen.size()
 
 func count(id: String) -> int:
 	var n := 0
@@ -1018,14 +1092,38 @@ func count(id: String) -> int:
 
 ## Room for one more slot of `id`? During the opening its own things always fit, also past the limit: with 16 other
 ## kinds in the bag the palm's trunk stayed on the sand and the crafting stump was refused (2026-12-30).
-func has_room(id: String) -> bool:
-	return slots.size() < capacity() or _always_fits(id)
+## (No limit at all since 2027-01-01.)
+func has_room(_id: String) -> bool:
+	# return slots.size() < capacity() or _always_fits(id)
+	return true
 
-func _always_fits(id: String) -> bool:
-	return tut >= 0 and D.opening_items().has(id)
+# func _always_fits(id: String) -> bool:
+# 	return tut >= 0 and D.opening_items().has(id)
 
 func stack_of(id: String) -> int:
-	return int(D.item(id).get("stack", 10))
+	# return int(D.item(id).get("stack", 10))
+	return 1 if D.TOOL_USES.has(id) else 1000000
+
+## An older save's bag: what lay on the sand or in the camp stash comes back into it, and the many part-full places of
+## one thing become one.
+func _tidy_bag() -> void:
+	for id in stash.keys():
+		ground[id] = int(ground.get(id, 0)) + int(stash[id])
+	stash = {}
+	var first := {}
+	var out := []
+	for s in slots:
+		var id := str(s.id)
+		if first.has(id) and not D.TOOL_USES.has(id):
+			var f: Dictionary = first[id]
+			f.n = int(f.n) + int(s.n)
+			if float(s.get("spoil", 0.0)) > 0.0:
+				f["spoil"] = minf(float(f.get("spoil", INF)), float(s.spoil))
+		else:
+			first[id] = s
+			out.append(s)
+	slots = out
+	_settle_ground()
 
 ## Adds to the bag; what does not fit goes on the sand (`ground`). Returns how many went on the sand.
 func add(id: String, n: int) -> int:
@@ -1053,6 +1151,7 @@ func add(id: String, n: int) -> int:
 	if left > 0:
 		ground[id] = int(ground.get(id, 0)) + left
 		say("full")
+	stats["kinds"] = maxi(int(stats.get("kinds", 0)), kinds_held())
 	return left
 
 ## When fresh food added now goes bad (0 = never).
@@ -1077,6 +1176,8 @@ func tool_uses(id: String) -> int:
 func _wear(id: String) -> void:
 	if not D.TOOL_USES.has(id):
 		return
+	if structures.has("wood_chest") and rng.randf() < D.CHEST_TOOL_SAVE:
+		return      # kept dry in the chest: tools last about twice as long
 	for i in slots.size():
 		var s: Dictionary = slots[i]
 		if s.id != id:
@@ -1168,10 +1269,11 @@ func take(id: String) -> int:
 	if n <= 0:
 		return 0
 	var cap := stack_of(id)
-	var room := n if _always_fits(id) else maxi(0, capacity() - slots.size()) * cap      # the bag can be over its limit after the opening
+	# var room := n if _always_fits(id) else maxi(0, capacity() - slots.size()) * cap      # the bag can be over its limit after the opening
+	var room := n
 	for s in slots:
 		if s.id == id:
-			room += cap - int(s.n)
+			room += maxi(0, cap - int(s.n))
 	var put := mini(n, room)
 	if put <= 0:
 		return 0
@@ -1783,7 +1885,7 @@ func _minutes(kind: String, target: String) -> float:
 	if kind == "craft":
 		var r := D.recipe(target)
 		var m := float(r.get("min", 5))
-		return m * (D.CRAFT_EARLY_MULT if int(r.get("tier", 1)) <= D.KNOWN_TIERS else 1.0)
+		return m * (D.CRAFT_EARLY_MULT if int(r.get("tier", 1)) <= D.KNOWN_TIERS else D.CRAFT_LATE_MULT)
 	return float(D.ACT.get(kind, {}).get("min", 5.0))
 
 ## Planned duration in seconds if it started now.
@@ -1911,7 +2013,7 @@ func _finish(q: Dictionary) -> void:
 			_xp("fishing", caught.size())
 		"gather":
 			var s: Dictionary = D.SPOTS[tgt]
-			var n := mini(int(s.n), int(floor(float(spots[tgt]))))
+			var n := mini(int(s.n) + (D.BASKET_EXTRA if count("palm_basket") > 0 else 0), int(floor(float(spots[tgt]))))
 			spots[tgt] = float(spots[tgt]) - n
 			if n > 0:
 				add(str(s.item), n)
@@ -2005,7 +2107,8 @@ func _finish(q: Dictionary) -> void:
 				if str(pair[0]) == "compost":
 					rich = true
 			g["planted"] = t
-			g["ready"] = t + D.GARDEN_GROW_H * 3600.0 * (D.COMPOST_GROW_MULT if rich else 1.0)
+			var grow_h: float = D.GARDEN_GROW_H if int(stats.get("harvests", 0)) > 0 else D.GARDEN_FIRST_H      # the quest's crop
+			g["ready"] = t + grow_h * 3600.0 * (D.COMPOST_GROW_MULT if rich else 1.0)
 			g["rich"] = rich
 			_xp("foraging", 2)
 			log_entry("Planted seeds in compost. They looked pleased." if rich else "Planted seeds in the garden plot.")
@@ -2024,7 +2127,8 @@ func _finish(q: Dictionary) -> void:
 			bump("harvests")
 			_emit("harvested", {})
 		"inspect":
-			say("cave")
+			# say("cave")      # the rock answers a little more each time now (beached2_eggs.gd "knock")
+			events.append({"type": "cave_listen"})
 			log_entry("Listened at the big rock. It sounds hollow.")
 		"look":
 			stats["looked:" + tgt] = 1
@@ -2081,7 +2185,7 @@ func _finish_craft(q: Dictionary) -> void:
 		if r.out == "birdcage":
 			log_entry("Built a birdcage and left the door open. The red parrot moved in at once. It has opinions.")
 		if r.out == "wood_chest":
-			log_entry("Nailed together a chest. More room for my stuff. A girl needs storage.")
+			log_entry("Nailed together a chest. Dry tools last twice as long. So does my patience.")
 		_emit("structure_built", {"id": r.out})
 	elif r.id == "bottle_post":
 		# No bottle mail yet (owner, 2026-11-08): the bottle goes out to sea, and now and then one comes
@@ -2179,6 +2283,8 @@ func _check_daily() -> void:
 		give_list(q.reward)
 		log_entry("Daily done: %s.", ["~" + str(q.en)])
 		events.append({"type": "daily", "id": id})
+		if dq_done.size() == dq.size():
+			events.append({"type": "dailies_done"})
 
 ## Things picked up by hand (spots, odd jobs): the Day 1 checklist counts these.
 func _got(id: String, n: int) -> void:
@@ -2372,7 +2478,8 @@ func _check_intro() -> void:
 
 func _check_side() -> void:
 	_check_intro()
-	stats["capacity"] = capacity()
+	# stats["capacity"] = capacity()
+	stats["kinds"] = maxi(int(stats.get("kinds", 0)), kinds_held())
 	for q in Quests.LIST:
 		if q.id in side_done or int(stats.get(q.stat, 0)) < int(q.need):
 			continue
@@ -2443,6 +2550,40 @@ func _complete(q: Dictionary, ev: String, data: Dictionary) -> void:
 	quest = _next_quest(q)
 	events.append({"type": "quest", "id": q.id, "next": quest})
 	_complete_if_met()
+	_quest_supply()
+
+## A story quest never waits for luck (2027-01-01): when the thing it needs cannot be had on the island right now, the
+## sea brings it straight away. A bottle for T10 (they came once a day, at sunrise), a barrel for the rain catcher if
+## the wreck's went into something else, seeds for an empty garden plot.
+func _quest_supply() -> void:
+	var want := ""
+	match quest:
+		"T10":
+			want = "bottle_note"
+		"T14":
+			want = "barrel" if not structures.has("rain_catcher") and not debris.get("barrel", false) else ""
+		"T18", "T19":
+			want = "seeds" if structures.has("garden_plot") and garden_state() == "empty" else ""
+	if want == "" or count(want) > 0 or int(shore.pile.get(want, 0)) > 0:
+		return
+	for a in queue:
+		if a.kind == "plant":
+			return      # the seeds are in her hand
+	shore.pile[want] = 1
+	log_entry("Something washed ashore.")
+	events.append({"type": "shore"})
+
+## The story wait the clock may race through now: {"start", "end"} ({} = none). The opening's sleeps and its shelter,
+## and the nap of quest T11; a sleep of the player's own never (the days count for real).
+func story_wait() -> Dictionary:
+	if not sleep.is_empty():
+		if bool(sleep.get("story", false)) or (str(sleep.kind) == "nap" and quest == "T11"):
+			return {"start": float(sleep.start), "end": float(sleep.until)}
+		return {}
+	var a := active()
+	if tut >= 0 and not a.is_empty() and a.kind == "craft" and D.recipe(str(a.target)).has("fixed_min"):
+		return {"start": float(a.start), "end": float(a.end)}
+	return {}
 
 ## The quest after `q`: the first one along the chain (T01, then each quest's `next`) that is not done yet.
 ## The chain was put in a castaway's order on 2026-12-22 (water first: rain catcher, then the basket, then the
@@ -2537,13 +2678,13 @@ func from_dict(d: Dictionary) -> bool:
 	structures = d.get("structures", {})
 	debris = d.get("debris", {})
 	palms = d.get("palms", {})
-	for sid in D.SPOTS:      # the bamboo spot came 2026-11-10
-		if not spots.has(sid):
-			spots[sid] = float(D.SPOTS[sid].max)
 	for pid in D.PALMS:      # palms E and F came with the wide island (2026-11-10): older saves get them fresh
 		if not palms.has(pid):
 			palms[pid] = {"coco": float(D.PALM_COCONUTS), "felled": 0.0}
 	spots = d.get("spots", {})
+	for sid in D.SPOTS:      # the bamboo spot came 2026-11-10 (this ran before `spots` was read until 2027-01-01: no bamboo)
+		if not spots.has(sid):
+			spots[sid] = float(D.SPOTS[sid].max)
 	queue = d.get("queue", [])
 	sleep = d.get("sleep", {})
 	naps = d.get("naps", {"day": -1, "n": 0})
@@ -2589,7 +2730,9 @@ func from_dict(d: Dictionary) -> bool:
 		# 	_complete_if_met()
 		quest = _next_quest(D.quest(str(quests_done[-1])))
 		_complete_if_met()
-	_settle_ground()      # an island stuck with the trunk on the sand (2026-12-30)
+	# _settle_ground()      # an island stuck with the trunk on the sand (2026-12-30)
+	_tidy_bag()
+	_quest_supply()
 	_check_tut()      # an island stuck on "Try A and B" with the crate already open moves on (2026-12-26)
 	return true
 
