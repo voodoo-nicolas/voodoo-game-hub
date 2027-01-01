@@ -1,14 +1,11 @@
 {
- "hash": "c08b1fbbee8e0cfe",
- "date": "2026-12-23",
+ "hash": "5380d504be729c59",
+ "date": "2026-12-31",
  "screens": [
   {
    "id": "landing",
-   "boxes": 2,
-   "names": [
-    "🌙 New night (Button)",
-    "Help (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -31,10 +28,8 @@
   },
   {
    "id": "new_night",
-   "boxes": 1,
-   "names": [
-    "▶  Start (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -69,11 +64,9 @@
   },
   {
    "id": "landing_resume",
-   "boxes": 3,
+   "boxes": 1,
    "names": [
-    "▶  Resume   ·   Normal   ·   0:11 (Button)",
-    "🌙 New night (Button)",
-    "Help (Button)"
+    "🌙 New night (Button)"
    ],
    "run": "phone 405x720"
   },
@@ -85,11 +78,8 @@
   },
   {
    "id": "landing",
-   "boxes": 2,
-   "names": [
-    "🌙 New night (Button)",
-    "Help (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -112,10 +102,8 @@
   },
   {
    "id": "new_night",
-   "boxes": 1,
-   "names": [
-    "▶  Start (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -128,7 +116,7 @@
    "id": "note",
    "boxes": 1,
    "names": [
-    "@Panel@313 (Panel)"
+    "@Panel@248 (Panel)"
    ],
    "run": "landscape 1280x720"
   },
@@ -152,11 +140,9 @@
   },
   {
    "id": "landing_resume",
-   "boxes": 3,
+   "boxes": 1,
    "names": [
-    "▶  Resume   ·   Normal   ·   0:38 (Button)",
-    "🌙 New night (Button)",
-    "Help (Button)"
+    "🌙 New night (Button)"
    ],
    "run": "landscape 1280x720"
   },
@@ -168,11 +154,8 @@
   },
   {
    "id": "landing",
-   "boxes": 2,
-   "names": [
-    "🌙 New night (Button)",
-    "Help (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -195,10 +178,8 @@
   },
   {
    "id": "new_night",
-   "boxes": 1,
-   "names": [
-    "▶  Start (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -211,7 +192,7 @@
    "id": "note",
    "boxes": 1,
    "names": [
-    "@Panel@313 (Panel)"
+    "@Panel@248 (Panel)"
    ],
    "run": "PC 1540x720"
   },
@@ -235,11 +216,9 @@
   },
   {
    "id": "landing_resume",
-   "boxes": 3,
+   "boxes": 1,
    "names": [
-    "▶  Resume   ·   Normal   ·   0:27 (Button)",
-    "🌙 New night (Button)",
-    "Help (Button)"
+    "🌙 New night (Button)"
    ],
    "run": "PC 1540x720"
   },

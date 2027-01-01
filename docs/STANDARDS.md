@@ -328,7 +328,7 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
   the big green button. Its shape is one of the kit's looks (`HomeKit.PLAY_LOOKS`: ticket, arrow, ribbon, slash,
   keycap, plaque, brush, chevrons, medal; and, since 2026-12-31, things from the games' own worlds: chip, card, plank,
   stone, pencil, tiles, bubble, neon, bulbs, scroll, hazard, pixel, candy, die, gem, wave, flag, target, chalk, patch,
-  rope, paper, bolt, planet, leaf, bone, hud, domino, brick, book, crown, bar, kerb, film, carton, piece, bullet, coffin, buzzer, cell, gostone, rack, fan, heart, fish, hexes, photo, marble, candle, wheel, grid, path, clue, pads, synapse, cord, flame, cup, lamps, mahjong, seeds, dots, signpost) or a button designed for that game, and its colour is the game's own,
+  rope, paper, bolt, planet, leaf, bone, hud, domino, brick, book, crown, bar, kerb, film, carton, piece, bullet, coffin, buzzer, cell, gostone, rack, fan, heart, fish, hexes, photo, marble, candle, wheel, grid, path, clue, pads, synapse, cord, flame, cup, lamps, mahjong, seeds, dots, signpost, pair, mine, tee, sonar, palette, pool, pyramid, discs, signal, scope, lily, asteroid, helm, cloud, pig, calc, flaps, snake, jet, planchette, warp, nine, tank, arcana, lodge, pipe, wire, rungs, bonfire, portal, discs3, xo) or a button designed for that game, and its colour is the game's own,
   not the old green. The kit does both by itself from the game's id; a new or edited game checks the result and
   sets cfg `"play_look"` / `"play_color"` when another suits its art better (`"own"` = the game draws it;
   `"play_dress": func(button)` = the game dresses all of them itself, Start and RESUME too). A

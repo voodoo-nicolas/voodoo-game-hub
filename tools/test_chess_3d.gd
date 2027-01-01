@@ -147,6 +147,16 @@ func _game() -> void:
 	g._on_undo()
 	check(g.moves.size() == 4 and g._my_turn() and g.helped, "undo takes back two moves")
 	check(g._hint_now() and g.hint.size() == 2, "a hint glows")
+	var fig = g.World.Figure
+	for a in [1, -1]:
+		g.side = a
+		for i in fig.COLORS.size():
+			g.pick_color(i)
+			check(fig.LOOK[a].cloth == fig.COLORS[i][1] and fig.LOOK[-a].cloth != fig.LOOK[a].cloth, "colour %d for army %d" % [i, a])
+			check(fig.shared(a).get_shader_parameter("cloth") == fig.LOOK[a].cloth, "the figures wear it")
+	g.color = 0
+	g._load_prefs()
+	check(g.color == fig.COLORS.size() - 1, "the colour is kept")
 	g._new_game()
 	g.side = -1
 	g._new_game()

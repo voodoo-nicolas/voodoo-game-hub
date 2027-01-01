@@ -2544,6 +2544,7 @@
   "scripts\\games\\tarot\\landing_styles.gd"
  ],
  "Swatches": [
+  "scripts\\games\\chess_3d\\chess_3d_carousel.gd",
   "scripts\\games\\evolution\\evolution_carousel.gd"
  ],
  "TERMS_URL": [

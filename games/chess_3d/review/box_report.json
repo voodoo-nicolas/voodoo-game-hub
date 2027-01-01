@@ -1,5 +1,5 @@
 {
- "hash": "70cd72d39f69d74d",
+ "hash": "ab76c8e1cadc5768",
  "date": "2026-12-31",
  "screens": [
   {
@@ -46,7 +46,7 @@
    "boxes": 2,
    "names": [
     "@PanelContainer@128 (PanelContainer)",
-    "@PanelContainer@569 (PanelContainer)"
+    "@PanelContainer@599 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -91,9 +91,10 @@
   },
   {
    "id": "win",
-   "boxes": 1,
+   "boxes": 2,
    "names": [
-    "@PanelContainer@128 (PanelContainer)"
+    "@PanelContainer@128 (PanelContainer)",
+    "@PanelContainer@599 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -141,7 +142,7 @@
    "boxes": 2,
    "names": [
     "@PanelContainer@128 (PanelContainer)",
-    "@PanelContainer@569 (PanelContainer)"
+    "@PanelContainer@599 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }
