@@ -32,6 +32,13 @@ func _shot(n: String, secs := 0.8) -> void:
 func _stat(k: String) -> int:
 	return int(g.info.get_stat(k))
 
+## A first start: the tower waits behind a card (warm_start.gd) until its shaders are made.
+func _reloaded() -> void:
+	g._start_reloaded()
+	var until := Time.get_ticks_msec() + 120000
+	while (g.warm.busy or not g.started) and Time.get_ticks_msec() < until:
+		await process_frame
+
 func _fall() -> void:
 	var guard := 0
 	while g.started and guard < 4000:
@@ -85,20 +92,22 @@ func _run() -> void:
 	ok(_stat("Best score") == 300 and _stat("Games played") == 1, "a Continue changes no record")
 	ok(not g._may_continue(), "only once a climb")
 	await _shot("4_over_helped", 1.8)
-	g._start_reloaded()
+	await _reloaded()
 	await _wait(5)
 	await _shot("5_reloaded", 1.5)
 	await _fall()
 	ok(not g.started and _stat("Games played") == 2, "Reloaded: out of hearts")
 	g._on_over_second()
 	await _shot("5b_no_help_left", 1.8)
-	g._start_reloaded()
+	await _reloaded()
 	g.hopper_set = 1
 	ok(g._hopper_color() == g.HOPPER, "free: the usual hopper")
 	Kit.access_test = 1
 	ok(g._hopper_color() != g.HOPPER and Kit.helps_left("sky_hop") == 4, "subscriber: rose, five a day (one is used)")
 	await _fall()
 	g._on_over_main()
+	while g.warm.busy:
+		await process_frame
 	ok(g.started and g.tower.hearts == 3 and g.helped, "Reloaded Continue: three hearts")
 	g._on_hopper_set(1)
 	await _shot("6_rose_reloaded", 1.0)

@@ -493,7 +493,7 @@ func _materials() -> void:
 			wet = maxf(wet, (1.0 if tr.wet[posmod(i + off, n)] == 1 else 0.0) * (1.0 - absf(off) / 9.0))
 		img.set_pixel(i, 0, Color(-1.0 if k == 255 else float(k), tr.from[i], tr.to[i], wet))
 	trail_mat.set_shader_parameter("what", ImageTexture.create_from_image(img))
-	middle_mat = trail_mat.duplicate()
+	middle_mat = Fx.Warm.twin(trail_mat)
 	middle_mat.shader = Fx._shader(TRAIL_SHADER.replace("render_mode", light + "#define MIDDLE\nrender_mode"))
 
 # ---------- the height of the land ----------
@@ -1103,7 +1103,7 @@ func _waters() -> void:
 	if sea > -900.0:
 		var far_m := water_mat
 		if not hot:
-			far_m = water_mat.duplicate()
+			far_m = Fx.Warm.twin(water_mat)
 			far_m.set_shader_parameter("flow", 0.0)
 			far_m.set_shader_parameter("clear_", 0.9)
 		var x1 := x0 + (nx - 1) * cell

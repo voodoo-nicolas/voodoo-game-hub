@@ -83,9 +83,7 @@ static func material(w) -> ShaderMaterial:
 	var skull: bool = w._voodoo()
 	if _mat == null or _mat_skull != skull:
 		_mat = ShaderMaterial.new()
-		var sh := Shader.new()
-		sh.code = TOWER_SHADER
-		_mat.shader = sh
+		_mat.shader = w.Fx._shader(TOWER_SHADER)
 		_mat_skull = skull
 		if skull:
 			_mat.set_shader_parameter("warm", Color("39ff14"))
