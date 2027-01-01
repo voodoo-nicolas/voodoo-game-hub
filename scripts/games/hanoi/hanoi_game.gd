@@ -305,6 +305,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "discs3", "play_color": Color("4a8cff"),  # STANDARDS §9.8a
 		"accent": HomeKit.PURPLE,
 		"subtitle": "Move the whole tower to the right peg. Never a big disc on a small one.",
 		"logo": _draw_home_logo,
