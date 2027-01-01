@@ -453,6 +453,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help (money model, owner 2026-12-23)
 		"help": preload("res://scripts/games/quick_math/quick_math_help.gd"),
 		"info": info,
+		"play_look": "calc", "play_color": Color("3cd2ff"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "As many sums as you can in 60 seconds.",
 		"logo": _draw_home_logo,

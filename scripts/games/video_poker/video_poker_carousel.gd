@@ -521,17 +521,19 @@ class Menu extends Control:
 		play_btn.add_theme_color_override("font_color", INK)
 		kit.role(play_btn, "dominant")
 		play_btn.pressed.connect(_on_play)
+		kit.dress_play(play_btn)   # not the green pill (§9.8a)
 		for st in ["normal", "hover", "pressed", "focus"]:
-			var psb: StyleBoxFlat = play_btn.get_theme_stylebox(st).duplicate()
+			var psb: StyleBox = play_btn.get_theme_stylebox(st).duplicate()
 			psb.content_margin_bottom = 34
 			play_btn.add_theme_stylebox_override(st, psb)
-		play_sub = kit.label("", 24, INK, false, true)
+		play_sub = kit.label("", 24, Color.WHITE, false, true)
 		play_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		play_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		play_btn.add_child(play_sub)
 		play_sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		play_sub.offset_top = -40
 		play_sub.offset_bottom = -8
+		play_btn.resized.connect(_centre_sub.bind(play_btn, play_sub), CONNECT_DEFERRED)
 		s.add_child(play_btn)
 		var icons := HBoxContainer.new()
 		icons.name = "Icons"
@@ -541,6 +543,12 @@ class Menu extends Control:
 		icons.add_child(_icon("⚙", kit.go_screen.bind("options")))
 		s.add_child(icons)
 		s.set_meta("stagger", [hand_host, word, play_btn, icons])
+
+	## The small line sits under the button's word, clear of the chip at its left end.
+	func _centre_sub(b: Button, sub: Label) -> void:
+		var sb := b.get_theme_stylebox("normal")
+		sub.offset_left = sb.content_margin_left
+		sub.offset_right = -sb.content_margin_right
 
 	func _show_slide(step: int) -> void:
 		cur = posmod(cur + step, slides.size())
@@ -610,17 +618,19 @@ class Menu extends Control:
 		v_play.name = "Play"
 		kit.role(v_play, "dominant")
 		v_play.pressed.connect(func(): kit.play_now(g._quick_game))
+		kit.dress_play(v_play)   # not the green pill (§9.8a)
 		for st in ["normal", "hover", "pressed", "focus"]:
-			var psb: StyleBoxFlat = v_play.get_theme_stylebox(st).duplicate()
+			var psb: StyleBox = v_play.get_theme_stylebox(st).duplicate()
 			psb.content_margin_bottom = 34
 			v_play.add_theme_stylebox_override(st, psb)
-		v_play_sub = kit.label("", 24, INK, false, true)
+		v_play_sub = kit.label("", 24, Color.WHITE, false, true)
 		v_play_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v_play_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v_play.add_child(v_play_sub)
 		v_play_sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		v_play_sub.offset_top = -40
 		v_play_sub.offset_bottom = -8
+		v_play.resized.connect(_centre_sub.bind(v_play, v_play_sub), CONNECT_DEFERRED)
 		s.add_child(v_play)
 		var row := HBoxContainer.new()
 		row.name = "Doors"
@@ -710,6 +720,7 @@ class Menu extends Control:
 		var b := _pill(kit.tr("START"), Color("2bd46a"), 46, 120, true)
 		b.name = "Start"
 		kit.role(b, "dominant")
+		kit.dress_play(b)   # not the green pill (§9.8a)
 		b.pressed.connect(cb)
 		return b
 

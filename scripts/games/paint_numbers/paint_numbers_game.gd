@@ -181,6 +181,7 @@ func _build_ui() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "palette", "play_color": Color("ff5fa8"),  # STANDARDS §9.8a
 		"accent": Color("ff6fb5"),
 		"subtitle": "Pick a number, paint its squares, watch the picture appear.",
 		"logo": _draw_home_logo,
@@ -252,9 +253,11 @@ func _open_gallery() -> void:
 	grid.columns = maxi(3, int((size.x - 20.0) / 215.0))
 	for c in grid.get_children():
 		c.queue_free()
+	# Three pictures always fit side by side: 200 wide, less on a narrow phone (the third was cut off).
+	var cell := minf(200.0, (size.x - 60.0) / grid.columns - 10.0)
 	for i in Pics.count():
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(200, 260)
+		b.custom_minimum_size = Vector2(cell, cell * 1.3)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		HomeKit.bare_button(b, HomeKit.BUTTON)   # §19f: the pictures, no grid of boxes
 		b.pressed.connect(_pick.bind(i))

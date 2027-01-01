@@ -322,6 +322,7 @@ func _build_home() -> void:
 		"retro": true,
 		"help": preload("res://scripts/games/party_spinner/party_spinner_help.gd"),
 		"info": info,
+		"play_look": "wheel", "play_color": Color("ff8a3c"),  # STANDARDS §9.8a
 		"accent": HomeKit.LIME,
 		"subtitle": "The spinner for the body-twisting mat game.",
 		"logo": _draw_home_logo,

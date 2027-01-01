@@ -124,6 +124,8 @@ func open(v: String, d: Dictionary) -> void:
 	quick.pressed.connect(action.emit.bind("quick"))
 	PokerFx.press(quick)
 	body.add_child(quick)
+	if d.has("kit") and is_instance_valid(d.kit):
+		d.kit.dress_play(quick)   # not the green pill (§9.8a)
 	_shine(quick)
 	# the ways to play this game
 	var grid := GridContainer.new()
