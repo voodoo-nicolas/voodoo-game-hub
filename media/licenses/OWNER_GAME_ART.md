@@ -157,3 +157,9 @@ not apply). Generic pool hall and tables, no brand on them.
   pictures `games/<id>/landing_bg.jpg` (JPEG q88, not cropped) and scaled whole as hub tile (320x180) and preview (960x540)
   in `media/hub/game_art/<id>/` (proof `HUB_GAME_ART.md`).
 - Owner's AI art (Gemini or ChatGPT).
+
+## Muddy Throttle (2027-01-01)
+- `muddy_throttle_landing_src.png` (1672x941): a dirt-bike rider on a mountain trail, "Muddy Throttle" painted in. The owner's
+  picture `D:/dev/minigame art/road rage/muddy.png`. Replaces Throttle's pictures of 2026-12-30: Landing
+  `games/throttle/landing_bg.jpg` (JPEG q88, not cropped), hub tile (320x180) and preview (960x540) scaled whole.
+- Owner's AI art (Gemini or ChatGPT).
