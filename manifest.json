@@ -204,7 +204,7 @@
     "lights_out": {"version": 22, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/lights_out.pck", "scene": "res://scenes/games/lights_out/lights_out.tscn", "updated": "2026-12-31"},
     "mancala": {"version": 22, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/mancala.pck", "scene": "res://scenes/games/mancala/mancala.tscn", "updated": "2026-12-31"},
     "whack_a_mole": {"version": 30, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/whack_a_mole.pck", "scene": "res://scenes/games/whack_a_mole/whack_a_mole.tscn", "updated": "2026-12-31"},
-    "war": {"version": 22, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/war.pck", "scene": "res://scenes/games/war/war.tscn", "updated": "2026-12-25"},
+    "war": {"version": 23, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/war.pck", "scene": "res://scenes/games/war/war.tscn", "updated": "2027-01-01"},
     "snake": {"version": 29, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/snake.pck", "scene": "res://scenes/games/snake/snake.tscn", "updated": "2027-01-01"},
     "chess": {"version": 31, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/chess.pck", "scene": "res://scenes/games/chess/chess.tscn", "updated": "2026-12-31"},
     "dots_boxes": {"version": 26, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/dots_boxes.pck", "scene": "res://scenes/games/dots_boxes/dots_boxes.tscn", "updated": "2026-12-31"},
