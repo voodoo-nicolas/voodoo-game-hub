@@ -321,7 +321,7 @@
     "block_escape": {"version": 12, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/block_escape.pck", "scene": "res://scenes/games/block_escape/block_escape.tscn", "updated": "2026-12-31"},
     "lot_escape": {"version": 7, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/lot_escape.pck", "scene": "res://scenes/games/lot_escape/lot_escape.tscn", "updated": "2026-12-31"},
     "ancient_assassins": {"version": 24, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/ancient_assassins.pck", "scene": "res://scenes/games/ancient_assassins/ancient_assassins.tscn", "updated": "2026-12-31"},
-    "sniper_hold": {"version": 8, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/sniper_hold.pck", "scene": "res://scenes/games/sniper_hold/sniper_hold.tscn", "updated": "2026-12-30"},
+    "sniper_hold": {"version": 9, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/sniper_hold.pck", "scene": "res://scenes/games/sniper_hold/sniper_hold.tscn", "updated": "2027-01-01"},
     "red_mist": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/red_mist.pck", "scene": "res://scenes/games/red_mist/red_mist.tscn", "updated": "2027-01-01"},
     "truco": {"version": 5, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/truco.pck", "scene": "res://scenes/games/truco/truco.tscn", "updated": "2026-12-25"},
     "el_9": {"version": 6, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/el_9.pck", "scene": "res://scenes/games/el_9/el_9.tscn", "updated": "2026-12-31"},
