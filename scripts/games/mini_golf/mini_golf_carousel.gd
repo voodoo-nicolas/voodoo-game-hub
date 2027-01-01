@@ -272,6 +272,7 @@ class Menu extends Base:
 		play_btn.position = Vector2(cx, play_y)
 		play_btn.size = Vector2(colw, 150)
 		fit(play_btn, 46, colw - 60.0)
+		_clear_ball.call_deferred()   # after the kit has dressed PLAY
 		var half := (colw - 16.0) / 2.0
 		course_btn.position = Vector2(cx, pills_y)
 		course_btn.size = Vector2(half, 96)
@@ -335,6 +336,18 @@ class Menu extends Base:
 		icons.size = Vector2(colw, 96)
 		play_sub.offset_top = -44.0 if k > 0.95 else -36.0
 		play_sub.offset_bottom = -10.0 if k > 0.95 else -4.0
+		_clear_ball.call_deferred()   # after the kit has dressed PLAY
+
+	## PLAY's word and its small line stay between the golf ball and the flag (a short button has no flag).
+	func _clear_ball() -> void:
+		var h := play_btn.size.y
+		var right := h * (0.85 if play_btn.size.x > h * 2.9 else 0.22)
+		play_sub.offset_left = h * 0.86
+		play_sub.offset_right = -right
+		for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			var sb := play_btn.get_theme_stylebox(st)
+			sb.content_margin_left = h * 0.86
+			sb.content_margin_right = right
 
 
 ## A sub-slide's backdrop: the rough with soft sun patches and the edge of a course path (each slide
