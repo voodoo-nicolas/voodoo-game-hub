@@ -1,13 +1,11 @@
 {
- "hash": "b8c8540624bbe59f",
- "date": "2026-12-24",
+ "hash": "db53159d9e51be7d",
+ "date": "2027-01-01",
  "screens": [
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "PLAY (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -43,7 +41,7 @@
    "names": [
     "@LineEdit@36 (LineEdit)",
     "Ask (Button)",
-    "@PanelContainer@276 (PanelContainer)"
+    "@PanelContainer@205 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -53,7 +51,7 @@
    "names": [
     "@LineEdit@36 (LineEdit)",
     "Ask (Button)",
-    "@PanelContainer@276 (PanelContainer)"
+    "@PanelContainer@205 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -67,10 +65,8 @@
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "PLAY (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -106,16 +102,17 @@
    "names": [
     "@LineEdit@38 (LineEdit)",
     "Ask (Button)",
-    "@PanelContainer@278 (PanelContainer)"
+    "@PanelContainer@207 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "pause",
-   "boxes": 2,
+   "boxes": 3,
    "names": [
     "@LineEdit@38 (LineEdit)",
-    "Ask (Button)"
+    "Ask (Button)",
+    "@PanelContainer@207 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -129,10 +126,8 @@
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "PLAY (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -168,16 +163,17 @@
    "names": [
     "@LineEdit@38 (LineEdit)",
     "Ask (Button)",
-    "@PanelContainer@278 (PanelContainer)"
+    "@PanelContainer@207 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
   {
    "id": "pause",
-   "boxes": 2,
+   "boxes": 3,
    "names": [
     "@LineEdit@38 (LineEdit)",
-    "Ask (Button)"
+    "Ask (Button)",
+    "@PanelContainer@207 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },

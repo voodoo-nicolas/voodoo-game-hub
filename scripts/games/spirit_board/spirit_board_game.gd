@@ -237,6 +237,7 @@ func _build_ui() -> void:
 		"retro": true,
 		"help": preload("res://scripts/games/spirit_board/spirit_board_help.gd"),
 		"info": info,
+		"play_look": "planchette", "play_color": Color("5fe0c8"),  # STANDARDS §9.8a
 		"accent": HomeKit.PURPLE,
 		"subtitle": "Light the candles. Ask the spirits. Don't forget to say goodbye.",
 		"logo": _draw_home_logo,
