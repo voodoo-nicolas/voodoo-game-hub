@@ -193,6 +193,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "seeds", "play_color": Color("c98a4a"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"solo_heading": "vs Computer",
 		"subtitle": "Sow the seeds, fill your store. Beat the computer or a friend.",
