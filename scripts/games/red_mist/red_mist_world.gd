@@ -97,7 +97,8 @@ func neon() -> bool:
 
 # ---------- a place ----------
 
-func build(e, p_pal: Dictionary, p_skin: String, p_quality: int) -> void:
+## True = made anew (false: the place from before still stands).
+func build(e, p_pal: Dictionary, p_skin: String, p_quality: int) -> bool:
 	engine = e
 	pal = p_pal
 	skin = p_skin
@@ -109,7 +110,7 @@ func build(e, p_pal: Dictionary, p_skin: String, p_quality: int) -> void:
 	var key := "%s|%s|%s|%s|%d|%s" % [e.loc, e.tod, e.wx, skin, quality, spots]
 	_clear_people()
 	if key == _built:
-		return
+		return false
 	_built = key
 	_squashed = -1.0
 	if stage != null:
@@ -139,6 +140,7 @@ func build(e, p_pal: Dictionary, p_skin: String, p_quality: int) -> void:
 	fx.set_up(self)
 	if quality < 2 and not neon():
 		shade_vp.start(engine.land, _casts, sun.basis.z, not OS.has_feature("web"))
+	return true
 
 ## While a place loads: true once its shadows are there too.
 func ready_step() -> bool:

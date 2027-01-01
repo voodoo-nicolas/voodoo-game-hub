@@ -105,6 +105,27 @@ Electricity puzzle: batteries (blue/yellow), wire pieces, bulbs (blue/yellow/gre
 ## Draw-cost audit (2026-10-29)
 Measured on the Intel UHD 600 PC (about a mid-range phone), 1600x720, vsync off, a throwaway windowed bench per game (start play, `info = null`, lives topped up, avg frame ms over 16 s). Fixed (pattern: CLAUDE.md gotcha, `evolution_art.gd`): Neon Blast 25 / 15 fps (Classic / Voodoo, ~85 enemies) -> 40 / 38 (`arena_canvas.gd`: lines batched per width, `_flush` before anything solid); Gem Match 11 -> 50 (`gem_match_game.gd`: facets in one triangle array, edges batched; the backdrop's 28 near-screen-size see-through circles were ~27 ms of GPU fill, now 2 stepped gradient textures); Maze Muncher 41 -> 47 (pellets as a disc texture); Last Shift 36 -> 38 (circles/arcs in `last_shift_art.gd` helpers; draw calls 304 -> 235). Not fixed: Last Shift's 4 `PointLight2D` cost ~10 ms (49 fps without them); Turned is GPU-bound (50-73 ms GPU in the street/harbour/road areas, render CPU ~3 ms: shaders/fill, not draw calls); Gem Match's Voodoo skin 23 fps (pieces drawn by the APK's `scripts/common/voodoo.gd`). Fine (45+ fps): Sky Strike, Star Runner, Rock Blaster, City Defense, Alien Attack, Cannon Duel and Crypt Crawler (45, borderline), and the board/puzzle games that redraw every frame (Color Sort, Pool, Wire Up, Bubble Pop, Mini Golf, Chess, Mahjong, Video Poker, ...).
 
+## First start without a freeze (`tools/templates/warm_start.gd`, 2026-12-31)
+On a first start the driver builds every shader of a 3D world: 25-60 s on the owner's UHD 600, inside one frame unless the
+game prevents it. `warm_start.gd` (copied into a game by `hub.py sync` once a script of it names the file) shows a card with
+a bar meanwhile. In: Red Mist, Sky Hop, Throttle, Wave King, Road Rage. How to use it: its header. What we learned:
+- The engine compiles on worker threads, one queue. The main thread stops **wherever it needs a shader that is not done**:
+  loading a model with materials, giving a mesh a material (Label3D too), any uniform set on a material whose shader just got
+  its code, freeing a material whose shader is still compiling (keep it: `_model_mats` in the racing games), the next draw.
+- So: shaders on hold while the world is built (`Warm.code` / `Warm.need` in the one place that makes shaders), materials
+  without their shader until the queue is empty, plain materials (`PLAIN`) sent ahead of the world.
+- `PLAIN` lists every *kind* of StandardMaterial3D (`Warm.plain_of(m)`: flags and modes, not colours). The letters of a
+  Label3D are one: unshaded, transparent, both vertex colour flags, **`texture_repeat` false**. A new kind in a game = one line
+  there, or a stop of up to some seconds.
+- A material that may end up on nothing in a world: `Warm.watch(m)`. A copy: `Warm.twin(m)` (`duplicate()` loses the settings).
+- Flat effects (blur, scope, vignette) seen for the first time during the wait stand in the same queue: `Warm` draws each once as a dot first.
+- A shader with empty code never reaches its materials later (grey world): the placeholder must hold something.
+- MSAA other than the project's = pipelines are built at the draw, not ahead: `Warm.smooth(view)`.
+- **Quitting while shaders are being made hangs Godot 4.7.2 for good** (empty project too): `Warm.Closing` on the root waits,
+  with the window already gone. Desktop only; not tried on phones.
+- Honest first start for measuring: a value of `rendering/reflections/sky_reflections/roughness_layers` never used before
+  (override.cfg) changes every shader's text. High values make the sky's first frame slow (3-5 s): that stop is not real.
+
 ## Misc gotchas
 - Bash heredocs mangle `\\` (`"\\n"` becomes a real newline in the .gd): write patch scripts with the Write tool or `grep -n` after.
 - Tests and the PC build share `%APPDATA%\Godot\app_userdata\Voodoo`: `hub.py test` and headless tests read/write the user's real saves/stats. Back up that folder before tests that finish games; restore after. Every run refreshes the Supabase session (tokens rotate); a killed run can sign the user out of the PC build (old `auth_session.json` backups don't help).

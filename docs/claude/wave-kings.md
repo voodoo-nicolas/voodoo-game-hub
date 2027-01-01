@@ -51,3 +51,4 @@ is our own; no real maker, race or driver is ever named.
 `test_race_finish_online.gd -- --game=wave_kings` (close finishes with late and lost messages, no luck involved),
 `look_wave_kings.gd` (rides, features, tricks, boats close up), `bake_wave_kings.gd` (menu pictures), `shot_wave_kings.gd` (screens in Spanish),
 `wave_kings_sounds.py` (all sounds, `--check` measures them), `wave_kings_art.py` (water and ground pictures).
+- **First start** (2026-12-31): `warm_start.gd` (games-notes.md "First start without a freeze"). Every shader through `Fx._shader`; a new kind of StandardMaterial3D = a line in `PLAIN` (`wave_kings_game.gd`); the race is built in parts under one root, `world.race_root()`.

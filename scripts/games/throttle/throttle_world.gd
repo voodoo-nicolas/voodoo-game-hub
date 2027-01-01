@@ -305,6 +305,17 @@ func _apply_sky(p: Dictionary) -> void:
 # ---------- building a race ----------
 
 func load_race(p_engine) -> void:
+	for part in race_steps(p_engine):
+		part.call()
+
+## The same in pieces (warm_start.gd builds a race behind the menu, a piece a frame).
+func race_steps(p_engine) -> Array:
+	return [_race_base.bind(p_engine), _race_land, _race_scenery, _race_rest]
+
+func race_root() -> Node3D:
+	return _root
+
+func _race_base(p_engine) -> void:
 	engine = p_engine
 	track = engine.track
 	if _root != null:
@@ -321,6 +332,8 @@ func load_race(p_engine) -> void:
 	pal = _palette(str(track.theme))
 	_apply_sky(pal)
 	_sky_cover()
+
+func _race_land() -> void:
 	land = Land.new()
 	land.build(self)
 	if track.theme != "arena":
@@ -330,10 +343,14 @@ func load_race(p_engine) -> void:
 		elif track.theme == "forest" and not _voodoo():
 			base = Color("66788c")       # grey-blue rock under the snow, not the beige of the haze
 		Fx.ridges(self, land.mid, float(land.span) + 205.0, base)
+
+func _race_scenery() -> void:
 	_leaf_mat = Plants.material(0.42 if _voodoo() else 0.0)
 	_stone_mat = Fx.stone_material(self)
 	var sc := Scenery.new()
 	sc.build(self)
+
+func _race_rest() -> void:
 	light = Light.new()
 	light.setup(self)
 	_air = Fx.air(self)
