@@ -2055,19 +2055,20 @@ class _PlayPlate extends Control:
 				_round(Rect2(drop, Vector2(w, h)), shade, h * 0.5)
 				_round(Rect2(sink, Vector2(w, h)), c, h * 0.5)
 				_round(Rect2(Vector2(6, 6) + sink, Vector2(w - 12, h - 12)), Color("23431f"), h * 0.5)
-				for i in 5:
+				for i in (5 if w > h * 3.9 else 0):   # a short button keeps its words clear: no bounces, then no flag
 					draw_circle(Vector2(h * 0.95 + i * h * 0.13, h * (0.72 + 0.03 * i)) + sink, 2.5, Color(1, 1, 1, 0.55))
 				var gb := Vector2(h * 0.52, h * 0.5) + sink
 				draw_circle(gb + Vector2(2, 5), h * 0.29, Color(0, 0, 0, 0.4))
 				draw_circle(gb, h * 0.29, Color("f4f6fa"))
 				for i in 7:
 					draw_circle(gb + (Vector2.ZERO if i == 6 else Vector2.RIGHT.rotated(TAU * i / 6.0) * h * 0.15), h * 0.034, Color("c2c9d6"))
-				var hole := Vector2(w - h * 0.62, h * 0.8) + sink
-				draw_set_transform(hole, 0.0, Vector2(1.0, 0.36))
-				draw_circle(Vector2.ZERO, h * 0.15, Color("0c1a0a"))
-				draw_set_transform(Vector2.ZERO)
-				draw_line(hole, hole - Vector2(0, h * 0.62), Color("f2f2f2"), 4.0, true)
-				draw_colored_polygon(PackedVector2Array([hole - Vector2(0, h * 0.62), hole - Vector2(-h * 0.36, h * 0.49), hole - Vector2(0, h * 0.35)]), Color("ff3b4e"))
+				if w > h * 2.9:
+					var hole := Vector2(w - h * 0.62, h * 0.8) + sink
+					draw_set_transform(hole, 0.0, Vector2(1.0, 0.36))
+					draw_circle(Vector2.ZERO, h * 0.15, Color("0c1a0a"))
+					draw_set_transform(Vector2.ZERO)
+					draw_line(hole, hole - Vector2(0, h * 0.62), Color("f2f2f2"), 4.0, true)
+					draw_colored_polygon(PackedVector2Array([hole - Vector2(0, h * 0.62), hole - Vector2(-h * 0.36, h * 0.49), hole - Vector2(0, h * 0.35)]), Color("ff3b4e"))
 			"sonar":  # a round sonar screen with a contact on it, let into a riveted plate
 				_round(Rect2(drop, Vector2(w, h)), shade, 12)
 				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.55), 12)
