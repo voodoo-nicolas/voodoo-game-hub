@@ -8,7 +8,8 @@ import { assert, assertEquals } from "jsr:@std/assert@1";
 import { FakeDb } from "./fake_db.ts";
 import { type Call, HttpError } from "../_shared/http.ts";
 import { type PlayApi, PlayNotFound, type ProductPurchase, signJwt, type SubscriptionPurchase } from "../_shared/play.ts";
-import { gameOf, statusFor, subState } from "../_shared/store.ts";
+import { gameOf, isItem, isProduct, kindOf, packageOf, statusFor, subState } from "../_shared/store.ts";
+import { makeHandler as codeFor, newCode } from "../owned-code/handler.ts";
 import { makeHandler as verifyFor } from "../purchase-verify/handler.ts";
 import { decode, makeHandler as rtdnFor } from "../play-rtdn/handler.ts";
 
@@ -171,6 +172,73 @@ Deno.test("play-rtdn: renewals, lapses, refunds and players we haven't seen", as
   delete play.subs["tok-anon"].externalAccountIdentifiers;
   assertEquals((await push({ subscriptionNotification: { notificationType: 4, purchaseToken: "tok-anon" } })).action, "unknown_player");
   assertEquals((await push({ oneTimeProductNotification: { purchaseToken: "t", sku: "coins_100" } })).action, "ignored_product");
+});
+
+Deno.test("one-time items: a chess set is bought once, kept, and a refund takes it back", async () => {
+  const { db, play, call, push } = setup();
+  assert(isItem("chess_set_pirates") && isProduct("chess_set_pirates") && !isItem("chess_set_") && !isItem("chess_set_Pirates"));
+  assertEquals(kindOf("chess_set_pirates"), { kind: "item", game: null });
+  assertEquals(packageOf("chess_set_pirates"), undefined);
+  play.products["chess_set_pirates|tok-set-1"] = { purchaseState: 0, acknowledgementState: 0, obfuscatedExternalAccountId: ME, orderId: "GPA.1" };
+  const r = await call(ME, { product_id: "chess_set_pirates", token: "tok-set-1" });
+  assertEquals(r.state, "active");
+  assertEquals(play.acked, ["tok-set-1"]);
+  const e = r.status.entitlements[0];
+  assertEquals([e.product_id, e.kind, e.game, e.expires], ["chess_set_pirates", "item", null, null]);
+  // somebody else's token is refused
+  assertEquals(await code(call(OTHER, { product_id: "chess_set_pirates", token: "tok-set-1" })), "token_in_use");
+  // a subscription gives no set
+  play.subscribe("tok-hub-9", 30, OTHER);
+  const o = await call(OTHER, { product_id: "hub_monthly", token: "tok-hub-9" });
+  assert(!o.status.entitlements.some((x: any) => x.kind === "item"));
+  // refunded: Google says so, the row is revoked, the status no longer lists it
+  assertEquals((await push({ voidedPurchaseNotification: { purchaseToken: "tok-set-1" } })).action, "revoked");
+  assertEquals((await statusFor(db as any, ME)).entitlements, []);
+});
+
+Deno.test("owned games: a standalone app's purchase reaches the hub account, signed in or by a code", async () => {
+  const { db, play, call, push } = setup();
+  const asked: (string | undefined)[] = [];
+  const codes = codeFor((pkg) => { asked.push(pkg); return play; });
+  const ask = (uid: string, body: Record<string, any>) => codes({ db: db as any, uid, body }) as Promise<any>;
+  assertEquals(kindOf("inkninja_unlock"), { kind: "solo", game: "ink_ninja" });
+  assertEquals(packageOf("inkninja_unlock"), "com.viral.inkninja");
+  // signed in inside the paid app: purchase-verify records it
+  play.products["inkninja_unlock|tok-ink-1"] = { purchaseState: 0, acknowledgementState: 1, obfuscatedExternalAccountId: ME, orderId: "GPA.2" };
+  const r = await call(ME, { product_id: "inkninja_unlock", token: "tok-ink-1" });
+  const e = r.status.entitlements[0];
+  assertEquals([e.product_id, e.kind, e.game], ["inkninja_unlock", "solo", "ink_ninja"]);
+  // not signed in there: a code, the same one each time, from the purchase alone
+  play.products["inkninja_unlock|tok-ink-2"] = { purchaseState: 0, acknowledgementState: 1, orderId: "GPA.3" };
+  const c1 = (await ask("", { action: "issue", product_id: "inkninja_unlock", token: "tok-ink-2" })).code;
+  assert(/^[A-Z2-9]{5}-[A-Z2-9]{5}$/.test(c1));
+  assertEquals((await ask("", { action: "issue", product_id: "inkninja_unlock", token: "tok-ink-2" })).code, c1);
+  assert(asked.every((p) => p === "com.viral.inkninja"));
+  assertEquals(await code(ask("", { action: "issue", product_id: "chess_set_pirates", token: "tok-ink-2" })), "bad_product");
+  assertEquals(await code(ask("", { action: "issue", product_id: "inkninja_unlock", token: "tok-nobody" })), "bad_token");
+  play.products["inkninja_unlock|tok-ink-3"] = { purchaseState: 2 };
+  assertEquals(await code(ask("", { action: "issue", product_id: "inkninja_unlock", token: "tok-ink-3" })), "pending");
+  // redeeming needs an account; it works once, for that account
+  assertEquals(await code(ask("", { action: "redeem", code: c1 })), "unauthorized");
+  assertEquals(await code(ask(OTHER, { action: "redeem", code: "AAAAA-AAAAA" })), "bad_code");
+  const got = await ask(OTHER, { action: "redeem", code: c1.toLowerCase() + " " });
+  assertEquals(got.game, "ink_ninja");
+  assert(got.status.entitlements.some((x: any) => x.kind === "solo" && x.game === "ink_ninja"));
+  await ask(OTHER, { action: "redeem", code: c1 });                       // again by the same account: fine, one row
+  assertEquals(db.tables.store_entitlements.filter((x: any) => x.purchase_token === "tok-ink-2").length, 1);
+  assertEquals(await code(ask(ME, { action: "redeem", code: c1 })), "code_used");
+  // a purchase that already belongs to an account cannot be carried to another by a code
+  const c0 = (await ask("", { action: "issue", product_id: "inkninja_unlock", token: "tok-ink-1" })).code;
+  assertEquals(await code(ask(OTHER, { action: "redeem", code: c0 })), "token_in_use");
+  // refunded after the code was redeemed: the entitlement goes
+  await push({ voidedPurchaseNotification: { purchaseToken: "tok-ink-2" } });
+  assert(!(await statusFor(db as any, OTHER)).entitlements.some((x: any) => x.kind === "solo"));
+  // refunded before it was redeemed: the code no longer works
+  play.products["inkninja_unlock|tok-ink-4"] = { purchaseState: 0, acknowledgementState: 1 };
+  const c4 = (await ask("", { action: "issue", product_id: "inkninja_unlock", token: "tok-ink-4" })).code;
+  play.products["inkninja_unlock|tok-ink-4"].purchaseState = 1;
+  assertEquals(await code(ask(ME, { action: "redeem", code: c4 })), "not_purchased");
+  assert(new Set(Array.from({ length: 200 }, () => newCode())).size === 200);
 });
 
 Deno.test("signJwt: a well-formed RS256 token", async () => {

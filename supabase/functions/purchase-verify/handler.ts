@@ -4,6 +4,8 @@
 //
 // POST { product_id: "game_<id>_monthly" | "hub_monthly", token: "<Play purchase token>" }
 // (all products are subscriptions since 2026-11-19; docs/BILLING.md)
+// Since 2026-12-31 also bought-once products: "chess_set_<id>" (a chess set, kind 'item') and a
+// standalone app's full version ("inkninja_unlock"..., kind 'solo', checked in that app's package).
 // -> { state, status }   status = the caller's store_status() (unix seconds)
 // Errors: bad_product, bad_token (Google doesn't know it), token_in_use (another
 // player already claimed it), wrong_account (bought for another player),
@@ -12,9 +14,9 @@
 
 import { type Call, HttpError, must } from "../_shared/http.ts";
 import { googlePlayApi, type PlayApi, PlayNotFound } from "../_shared/play.ts";
-import { HUB_PRODUCT, isProduct, saveProduct, saveSubscription, statusFor } from "../_shared/store.ts";
+import { HUB_PRODUCT, isProduct, packageOf, saveProduct, saveSubscription, statusFor } from "../_shared/store.ts";
 
-export function makeHandler(play: () => PlayApi) {
+export function makeHandler(play: (pkg?: string) => PlayApi) {
   return async ({ body, uid, db }: Call): Promise<unknown> => {
     const productId = String(body.product_id ?? "");
     const token = String(body.token ?? "");
@@ -24,7 +26,7 @@ export function makeHandler(play: () => PlayApi) {
     const rows = must(await db.from("store_entitlements").select("*").eq("purchase_token", token)) as { user_id: string }[];
     if (rows?.some((r) => r.user_id !== uid)) throw new HttpError(409, "token_in_use");
 
-    const api = play();
+    const api = play(packageOf(productId));
     let state: string;
     try {
       if (productId === HUB_PRODUCT || productId.endsWith("_monthly")) {

@@ -31,6 +31,11 @@ extends Node
 ## ahead(plain, steps, root_of): behind the menu. `plain` = the kinds of StandardMaterial3D the game uses (plain_of). If
 ## they are not in the cache (a first start) it calls `steps`, one a frame, to build a world nobody sees, and prepares
 ## that, so PLAY waits less. `steps` returns an Array of Callables; afterwards `root_of` says what they made.
+##
+## A world that is there from the start, because the Landing shows it (Chess 3D): `if warm.begin(): ...` before anything
+## of it is made, then build it with every material a ShaderMaterial whose shader goes through code(), and take() in the
+## same frame. No ahead() / first(), and no StandardMaterial3D, Label3D or Sprite3D in it: those bring engine shaders
+## that only ahead() sends in front.
 
 ## A world that takes long to build itself (Stonewater: seconds of sums) puts the card up before it begins, and says how
 ## far it is: work(0.0) ... work(1.0), from a loop that gives a frame back every few milliseconds; then take(), or done()
@@ -72,6 +77,8 @@ var _meet: Array = []        # [task ids, Meeting]
 var _asked := false          # the plain materials are on their way
 var _worn := -1              # this many of them are through
 var _then := Callable()      # what PLAY wanted, while PROBE runs
+var _early := false          # begin(): nothing has been drawn yet, the shaders wait until the menu has
+var _quick := false          # begin() on a later start: all of it comes out of the cache, so no slowing down for it
 var _ahead: Array = []       # [plain, steps, root_of, may]
 var _todo: Array = []
 var _dot: ColorRect
@@ -243,6 +250,24 @@ func card(look: Dictionary, under: Node, kit: Node = null) -> void:
 	_under = under
 	_kit = kit if kit != null else under
 
+## A world that is built at the start (see the top). True = its shaders are on hold from here to take(), which must
+## follow in the same frame; false = nothing to do here (no window, web, the compatibility renderer): build as always.
+func begin() -> bool:
+	if not _can():
+		return false
+	hold = true
+	_quick = FileAccess.file_exists(_note_path()) and FileAccess.get_file_as_string(_note_path()) == _note_id()
+	_early = not _quick
+	_guard()
+	return true
+
+## Closing the app while shaders are being made hangs it (Closing, below): from the first shader on, somebody waits.
+func _guard() -> void:
+	if OS.has_feature("pc") and not get_tree().root.has_node("WarmClosing"):
+		var shut := Closing.new()
+		shut.name = "WarmClosing"
+		get_tree().root.add_child.call_deferred(shut)
+
 ## Shows `root` in `views` without a freeze. Call it when everything is built, in the same frame. `more` = other nodes
 ## with 3D things of their own (a small SubViewport).
 func take(root: Node3D, views: Array, more: Array = []) -> void:
@@ -255,7 +280,8 @@ func take(root: Node3D, views: Array, more: Array = []) -> void:
 	var before: Array = _before + _in_the_make()
 	_let_go()
 	busy = true
-	_slow_down(true)
+	if not _quick:
+		_slow_down(true)
 	_before = before
 	_root = root
 	_views = views
@@ -309,11 +335,16 @@ func _out(root: Node3D) -> void:
 			_bare.append(m)
 			RenderingServer.material_set_shader(m.get_rid(), RID())
 	_mats.clear()
+	if not _early:
+		_hand_in()
+	_made = false
+	_go(ASK)
+
+## The workers get the shaders to compile.
+func _hand_in() -> void:
 	for q in _queue:
 		q[0].code = q[1]
 	_queue.clear()
-	_made = false
-	_go(ASK)
 
 ## Takes the shapes from everything under `roots`, sorted by what it is painted with.
 func _strip(roots: Array) -> void:
@@ -458,10 +489,8 @@ func _let_go() -> void:
 
 func _go(to: int) -> void:
 	step = to
-	if to == PROBE and OS.has_feature("pc") and not get_tree().root.has_node("WarmClosing"):
-		var shut := Closing.new()
-		shut.name = "WarmClosing"
-		get_tree().root.add_child.call_deferred(shut)
+	if to == PROBE:
+		_guard()
 	_frames = 0
 	_step_at = Time.get_ticks_msec()
 
@@ -621,13 +650,23 @@ func _process(delta: float) -> void:
 		return
 	match step:
 		ASK:
+			if _early:                    # begin(): the menu is drawn first, or its own small shaders and pipelines
+				if get_tree().root.has_node("ViralLoadingCover"):      # queue behind ours (2.4 s of standing still)
+					_frames = 0
+				elif _frames >= 6:
+					_early = false
+					_hand_in()
+					_go(ASK)
+				_tick_card(delta)
+				return
 			if _asleep:
-				for k in 6:
+				for k in _bare.size() if _quick else 6:
 					if not _bare.is_empty():
 						_clothe(_bare.pop_back())
 				if not _bare.is_empty():
 					return
 				_asleep = false
+				_quick = false
 				cold = cold or _cached() > _files
 				if cold:
 					_motor_on()

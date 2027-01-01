@@ -661,6 +661,10 @@ fits the game. Purpose: bring players back daily, without ads.
 - When ⚙ Options ▸ Safety ▸ occult is on, the logo is hidden (Skull mode stays off).
 
 
+### 13.2 Store products [CHANGED 2026-12-31, owner: chess sets are sold one by one, subscribers do NOT get them]
+- Was: "Store products are subscriptions only; their ids live only in `Config.STORE_*` and `docs/BILLING.md`."
+- Now: the subscription plus one-time items (`chess_set_<id>`), and "owns a game" from a standalone app's purchase (§13.2-13.2c).
+
 ### 19f. Box budget: no wall of boxes [NEW 2026-12-18, owner: "ERADICATE BOXES"]
 A "box" is any framed or filled rectangle around a control: a neon_button, a toggle tab, a card, a pill, a panel, a pop-up's buttons. The owner counted ~20 on Neon Blast's campaign screen (Home, two tabs, five familiars, Upgrade, arrow, then a pop-up with four upgrade buttons and Close) after asking for boxes to go.
 - **Budget: at most 3 boxes visible on any one screen or pop-up** (pop-up and the screen under it count together). Over 3 is an audit **Fail**, not a note.

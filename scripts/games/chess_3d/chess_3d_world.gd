@@ -1,7 +1,7 @@
 extends Node3D
 
-## Chess 3D's board, figures, fights and camera. Knows squares and moves, not the rules: the game hands it the
-## engine's move record (`play_move`) and hears `tapped(square)` and `settled` back.
+## Chess 3D's board, figures, fights and camera. Knows squares and moves, not the rules: the game hands it a
+## turn of the match (`play`: the move's events, chess_3d_match.gd) and hears `tapped(square)` and `settled` back.
 ## A move is a plan: a list of [second, Callable] plus walks, run by one clock in _process. That makes it easy to
 ## speed up (a tap), to drop (new game, undo) and to test without a window. No tweens, no awaits.
 ## Squares are Vector2i(row, column) as in the engine: x = column - 3.5, z = row - 3.5 (Light's home is +z).
@@ -12,28 +12,41 @@ signal settled
 const Figure = preload("res://scripts/games/chess_3d/chess_3d_figure.gd")
 const SoundLib = preload("res://scripts/games/chess_3d/sound_lib.gd")
 const Signs = preload("res://scripts/games/chess_3d/chess_3d_signs.gd")
+const Warm = preload("res://scripts/games/chess_3d/warm_start.gd")
 const NONE := Vector2i(-1, -1)
-enum Mark { NO, PICKED, DOT, RING, LAST, CHECK, HINT }
+enum Mark { NO, PICKED, DOT, RING, LAST, CHECK, HINT, STAR }   # STAR: a lesson's square to step on
 
-## attacker -> [[clip, what the other one does], ...]; the last blow always kills
-const FIGHT := {
-	1: [["slash", "block"], ["stab", "kill"]],
-	2: [["butt", "hit"], ["chop", "kill"]],
-	4: [["punch", "block"], ["chop2", "kill"]],
-	5: [["slash", "block"], ["spin2", "kill"]],
-	6: [["slice2", "block"], ["chop2", "kill"]],
-}
-const ANSWER := {1: "", 2: "slash", 3: "", 4: "punch", 5: "slice", 6: "slice2"}   # a strong defender hits back once
+## The fights are the set's data (chess_3d_sets.gd, `Figure.kit`): "fight" = attacker -> [[clip, what the other
+## one does], ...], the last blow always kills; "answer" = a strong defender hits back once; "signature" = the
+## rounds when one given piece takes another given piece. Sounds: the set's "sfx" names another for any of ours.
 
 const BOARD_CODE := """
 shader_type spatial;
 uniform int marks[64];
 uniform float beat = 0.0;
+uniform vec3 light_a = vec3(0.34, 0.27, 0.18);
+uniform vec3 light_b = vec3(0.45, 0.37, 0.26);
+uniform vec3 dark_a = vec3(0.022, 0.026, 0.05);
+uniform vec3 dark_b = vec3(0.042, 0.048, 0.085);
+uniform float neon = 0.0;
+uniform vec3 neon_tint = vec3(0.16, 0.9, 1.0);
 varying vec3 at;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
 float noise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y);
+}
+float star5(vec2 p, float r, float rf) {      // distance to a five-pointed star, below zero inside
+	const vec2 k1 = vec2(0.809016994375, -0.587785252292);
+	const vec2 k2 = vec2(-0.809016994375, -0.587785252292);
+	p.x = abs(p.x);
+	p -= 2.0 * max(dot(k1, p), 0.0) * k1;
+	p -= 2.0 * max(dot(k2, p), 0.0) * k2;
+	p.x = abs(p.x);
+	p.y -= r;
+	vec2 ba = rf * vec2(-k1.y, k1.x) - vec2(0.0, 1.0);
+	float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r);
+	return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
 }
 void vertex() { at = VERTEX; }
 void fragment() {
@@ -44,8 +57,8 @@ void fragment() {
 	vec2 q = p * 1.3 + cell * 7.3;
 	float n = noise(q * 2.0) * 0.6 + noise(q * 5.0) * 0.4;
 	float vein = smoothstep(0.06, 0.0, abs(n - 0.5)) * 0.5;
-	vec3 light_c = mix(vec3(0.34, 0.27, 0.18), vec3(0.45, 0.37, 0.26), n) - vein * 0.08;
-	vec3 dark_c = mix(vec3(0.022, 0.026, 0.05), vec3(0.042, 0.048, 0.085), n) + vein * 0.03;
+	vec3 light_c = mix(light_a, light_b, n) - vein * 0.08;
+	vec3 dark_c = mix(dark_a, dark_b, n) + vein * 0.03;
 	vec3 c = mix(light_c, dark_c, dark);
 	vec2 e = min(f, 1.0 - f);
 	float edge = min(e.x, e.y);
@@ -53,6 +66,7 @@ void fragment() {
 	int m = marks[int(cell.y) * 8 + int(cell.x)];
 	float d = length(f - 0.5);
 	vec3 g = vec3(0.0);
+	float ink = 0.0;
 	float frame = smoothstep(0.10, 0.03, edge);
 	if (m == 1) { g = vec3(1.0, 0.75, 0.2) * (0.30 + frame * (0.8 + 0.3 * beat)); }
 	else if (m == 2) { g = vec3(0.25, 1.0, 0.45) * (smoothstep(0.17, 0.14, d) * (0.75 + 0.35 * beat) + 0.05); }
@@ -60,8 +74,13 @@ void fragment() {
 	else if (m == 4) { g = vec3(0.35, 0.55, 1.0) * (0.10 + frame * 0.35); }
 	else if (m == 5) { g = vec3(1.0, 0.08, 0.05) * (0.35 + frame + 0.35 * beat); }
 	else if (m == 6) { g = vec3(0.2, 0.95, 1.0) * (0.25 + frame * (0.8 + 0.6 * beat)); }
-	ALBEDO = c * (1.0 - 0.88 * clamp(max(g.r, max(g.g, g.b)), 0.0, 1.0));   // a mark covers the stone, so it reads on light squares too
-	EMISSION = g * 0.62;
+	else if (m == 7) {
+		float sd = star5(vec2(f.x - 0.5, 0.5 - f.y), 0.36, 0.45);
+		g = vec3(1.0, 0.72, 0.08) * smoothstep(0.0, -0.02, sd) * (1.05 + 0.3 * beat);
+		ink = smoothstep(0.055, 0.025, abs(sd));       // a dark rim: it reads on a light square too
+	}
+	ALBEDO = c * (1.0 - 0.88 * clamp(max(ink, max(g.r, max(g.g, g.b))), 0.0, 1.0));   // a mark covers the stone, so it reads on light squares too
+	EMISSION = g * 0.62 + neon_tint * neon * smoothstep(0.05, 0.0, edge) * 0.5;
 	ROUGHNESS = 0.38 + 0.25 * n;
 	SPECULAR = 0.45;
 }
@@ -103,6 +122,59 @@ void fragment() {
 }
 """
 
+## Everything in this world is painted by a shader of our own, made through warm_start.gd (`_shader`): on a first start
+## they are compiled on the side while a line and a bar show, and the picture never stands still (2027-01-01: it did,
+## 15 s at the Landing and 9 s more at the first fight). A StandardMaterial3D, a Label3D or a Sprite3D would bring an
+## engine shader that the first draw has to wait for: none of them here.
+const SOLID_CODE := """
+shader_type spatial;
+uniform vec3 albedo : source_color = vec3(1.0);
+uniform float metallic = 0.0;
+uniform float roughness = 1.0;
+uniform float glow = 0.0;      // 1: the colour as it is, unlit (the letters on the rim)
+void fragment() {
+	ALBEDO = albedo * (1.0 - glow);
+	METALLIC = metallic;
+	ROUGHNESS = roughness;
+	SPECULAR = 0.5 * (1.0 - glow);
+	EMISSION = albedo * glow;
+}
+"""
+## A soft round spot that faces the camera: sparks, dust, the spell's ball.
+const SOFT_CODE := """
+shader_type spatial;
+render_mode unshaded, shadows_disabled;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float own = 0.0;       // 1: times the particle's own colour
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(MAIN_CAM_INV_VIEW_MATRIX[0], MAIN_CAM_INV_VIEW_MATRIX[1], MAIN_CAM_INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+}
+void fragment() {
+	float r = clamp(distance(UV, vec2(0.5)) * 2.0, 0.0, 1.0);
+	float a = r < 0.25 ? mix(1.0, 0.7, r * 4.0) : mix(0.7, 0.0, (r - 0.25) / 0.75);
+	vec4 c = tint * mix(vec4(1.0), COLOR, own);
+	ALBEDO = c.rgb;
+	ALPHA = clamp(c.a * a, 0.0, 1.0);
+}
+"""
+## A flat chess sign over a figure (Options > Show): one of the twelve on the sheet, facing the camera.
+const SIGN_CODE := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+uniform sampler2D sheet : source_color, filter_linear, repeat_disable;
+uniform vec4 part = vec4(0.0, 0.0, 1.0, 1.0);      // where it is on the sheet: corner, size (0..1)
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(MAIN_CAM_INV_VIEW_MATRIX[0], MAIN_CAM_INV_VIEW_MATRIX[1], MAIN_CAM_INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+}
+void fragment() {
+	vec4 c = texture(sheet, part.xy + UV * part.zw);
+	ALBEDO = c.rgb;
+	ALPHA = c.a;
+}
+"""
+
 var vp: SubViewport
 var area := Rect2(0.02, 0.12, 0.96, 0.76)     # the part of the view the board may use, 0..1
 var interactive := true
@@ -113,6 +185,8 @@ var lazy := 3                                 # a standing figure moves every `l
 var figures := {}                             # Vector2i -> Figure
 var legal: Array = []                         # squares a picked figure may go to: these win a tap
 var spin := 0.0                               # the Landing's slow turn, radians a second
+var pace := 1.0                               # animation speed: 1 full, 2.5 fast
+var plain := false                            # animation off: a move is simply made (no walk, fight, sound of battle or sparks)
 
 var cam: Camera3D
 var _board_mat: ShaderMaterial
@@ -148,8 +222,18 @@ var _pressed := false
 var _dragging := false
 var _touches := {}
 var _marks := PackedInt32Array()
-var _signs := {}                              # Figure -> Sprite3D
+var _signs := {}                              # Figure -> its sign (a MeshInstance3D)
+var _sign_mats := {}                          # type * army -> ShaderMaterial
+var _sign_mesh: QuadMesh
 var signs_on := false
+## The game holds the world while a first start makes its shaders (warm_start.gd): nothing moves, no tap counts, and
+## no figure gets a paint of its own (Figure.quiet), which would stop the picture until that shader is done.
+var held := false:
+	set(v):
+		held = v
+		Figure.quiet = v
+var _spares: Node3D = null                    # stand_ins()
+var _letters: Array = []                      # the a-h and 1-8 on the board's rim
 
 func _init() -> void:
 	_marks.resize(64)
@@ -200,16 +284,10 @@ func _build_stage() -> void:
 	_board_mat.shader = _shader("board", BOARD_CODE)
 	top.material_override = _board_mat
 	add_child(top)
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color("3a2418")
-	wood.roughness = 0.5
-	var gold := StandardMaterial3D.new()
-	gold.albedo_color = Color("d9a53a")
-	gold.metallic = 0.7
-	gold.roughness = 0.35
-	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color("3b3a47")
-	stone.roughness = 0.9
+	var wood := _solid(Color("3a2418"), 0.0, 0.5)
+	var gold := _solid(Color("d9a53a"), 0.7, 0.35)
+	var stone := _solid(Color("3b3a47"), 0.0, 0.9)
+	_ink = _solid(Color("e6c583"), 0.0, 1.0, 1.0)
 	for i in 4:
 		var turn := Basis(Vector3.UP, PI * 0.5 * i)
 		_block(Vector3(8.7, 0.34, 0.34), turn * Vector3(0, -0.13, 4.19), turn, wood)
@@ -241,9 +319,7 @@ func _build_stage() -> void:
 	for army in [1, -1]:
 		var bm := BoxMesh.new()
 		bm.size = Vector3(0.13, 0.11, 0.12)
-		var cm := StandardMaterial3D.new()
-		cm.albedo_color = Figure.LOOK[army].metal.lerp(Figure.LOOK[army].deep, 0.35)
-		bm.material = cm
+		bm.material = _solid(Figure.LOOK[army].metal.lerp(Figure.LOOK[army].deep, 0.35))
 		_chunks.append(_burst(18, 1.0, bm, 2.4, -7.0, 60.0))
 	_orb = Node3D.new()
 	_orb.visible = false
@@ -261,9 +337,27 @@ static var _shaders := {}
 func _shader(name: String, code: String) -> Shader:
 	if not _shaders.has(name):
 		var s := Shader.new()
-		s.code = code
+		Warm.code(s, code)
 		_shaders[name] = s
+	Warm.need(_shaders[name])
 	return _shaders[name]
+
+## A plain lit surface. `glow` 1 = its colour unlit.
+func _solid(tint: Color, metallic: float = 0.0, roughness: float = 1.0, glow: float = 0.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = _shader("solid", SOLID_CODE)
+	m.set_shader_parameter("albedo", tint)
+	m.set_shader_parameter("metallic", metallic)
+	m.set_shader_parameter("roughness", roughness)
+	m.set_shader_parameter("glow", glow)
+	return Warm.watch(m)
+
+func _soft(tint: Color, own: bool = false) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = _shader("soft", SOFT_CODE)
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("own", 1.0 if own else 0.0)
+	return Warm.watch(m)
 
 func _block(size: Vector3, at: Vector3, turn: Basis, mat: Material) -> void:
 	var m := MeshInstance3D.new()
@@ -274,16 +368,49 @@ func _block(size: Vector3, at: Vector3, turn: Basis, mat: Material) -> void:
 	m.transform = Transform3D(turn, at)
 	add_child(m)
 
+var _ink: ShaderMaterial
+static var _glyphs := {}
 func _letter(text: String, at: Vector3, near: float) -> void:
-	var l := Label3D.new()
-	l.text = text
-	l.font_size = 48
-	l.pixel_size = 0.0052
-	l.outline_size = 0
-	l.modulate = Color("e6c583")
+	if not _glyphs.has(text):
+		var tm := TextMesh.new()
+		tm.text = text
+		tm.font_size = 48
+		tm.pixel_size = 0.0052
+		tm.depth = 0.0
+		_glyphs[text] = tm
+	var l := MeshInstance3D.new()
+	l.mesh = _glyphs[text]
+	l.material_override = _ink
+	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	l.position = at
 	l.rotation = Vector3(-PI * 0.5, 0.0 if near > 0.0 else PI, 0)
 	add_child(l)
+	_letters.append(l)
+
+## The letters and numbers on the rim (Options > Show > Coordinates).
+## The squares' colours: {} = the board as it was built; a look of chess_3d_styles.gd; `glow` = the Skull look's lit lines.
+func set_board_look(style: Dictionary, glow: bool = false) -> void:
+	if _board_mat == null:
+		return
+	if style.is_empty():
+		for key in ["light_a", "light_b", "dark_a", "dark_b"]:
+			_board_mat.set_shader_parameter(key, null)
+	else:
+		var l: Color = (style.light as Color).srgb_to_linear()
+		var d: Color = (style.dark as Color).srgb_to_linear()
+		var lift := 2.2 if glow else 1.0               # the neon board's two blues are close: the light one is lifted
+		_board_mat.set_shader_parameter("light_a", Vector3(l.r, l.g, l.b) * 0.44 * lift)
+		_board_mat.set_shader_parameter("light_b", Vector3(l.r, l.g, l.b) * 0.60 * lift)
+		_board_mat.set_shader_parameter("dark_a", Vector3(d.r, d.g, d.b) * 0.40)
+		_board_mat.set_shader_parameter("dark_b", Vector3(d.r, d.g, d.b) * 0.62)
+	_board_mat.set_shader_parameter("neon", 1.0 if glow else 0.0)
+	if glow and style.has("frame"):
+		var fcol: Color = style.frame
+		_board_mat.set_shader_parameter("neon_tint", Vector3(fcol.r, fcol.g, fcol.b))
+
+func set_coords(on: bool) -> void:
+	for l in _letters:
+		l.visible = on
 
 func _brazier(at: Vector3, stone: Material, i: int) -> void:
 	var bowl := MeshInstance3D.new()
@@ -313,44 +440,16 @@ func _brazier(at: Vector3, stone: Material, i: int) -> void:
 	lamp.position = at + Vector3(0, 0.9, 0)
 	add_child(lamp)
 
-static var _disc: GradientTexture2D
-func _soft_disc() -> GradientTexture2D:
-	if _disc == null:
-		_disc = GradientTexture2D.new()
-		_disc.fill = GradientTexture2D.FILL_RADIAL
-		_disc.fill_from = Vector2(0.5, 0.5)
-		_disc.fill_to = Vector2(1.0, 0.5)
-		_disc.width = 64
-		_disc.height = 64
-		var g := Gradient.new()
-		g.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
-		g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.7), Color(1, 1, 1, 0)])
-		_disc.gradient = g
-	return _disc
-
 func _glow_quad(size: float, tint: Color) -> QuadMesh:
 	var q := QuadMesh.new()
 	q.size = Vector2(size, size)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.albedo_texture = _soft_disc()
-	m.albedo_color = tint * 1.6
-	q.material = m
+	q.material = _soft(tint * 1.6)
 	return q
 
 func _puff_quad() -> QuadMesh:
 	var q := QuadMesh.new()
 	q.size = Vector2(0.45, 0.45)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.vertex_color_use_as_albedo = true
-	m.albedo_texture = _soft_disc()
-	m.albedo_color = Color(0.72, 0.66, 0.6, 0.35)
-	q.material = m
+	q.material = _soft(Color(0.72, 0.66, 0.6, 0.35), true)
 	return q
 
 func _burst(count: int, life: float, mesh: Mesh, speed: float, fall: float, spread: float) -> CPUParticles3D:
@@ -394,6 +493,30 @@ func clear_plan() -> void:
 		_drop(f)
 	_loose = []
 
+## Another set on the board: its figures stand where the old ones stood (a move being shown is finished first).
+func use_set(k: Dictionary) -> void:
+	if busy():
+		finish()
+	clear_plan()
+	var stood := {}
+	for sq in figures:
+		stood[sq] = [figures[sq].type, figures[sq].side]
+		_drop(figures[sq])
+	figures = {}
+	Figure.use(k)
+	for i in 2:
+		var army: int = [1, -1][i]
+		((_chunks[i] as CPUParticles3D).mesh as BoxMesh).material.set_shader_parameter("albedo", Figure.LOOK[army].metal.lerp(Figure.LOOK[army].deep, 0.35))
+	for sq in stood:
+		_place(sq, stood[sq][0], stood[sq][1])
+	if _sheet != null:
+		_sheet.get_child(0).queue_redraw()
+		_sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+## The set's own sound for one of ours, if it names one.
+func _sfx(id: String) -> String:
+	return str(Figure.kit.get("sfx", {}).get(id, id))
+
 func _drop(f) -> void:
 	if is_instance_valid(f):
 		_signs.erase(f)
@@ -432,18 +555,61 @@ func set_signs(on: bool) -> void:
 func _add_sign(f: Figure) -> void:
 	if not signs_on:
 		return
-	var s := Sprite3D.new()
-	s.texture = _sign_picture(f.type, f.side)
-	s.pixel_size = 0.0052
-	s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	s.shaded = false
+	if _sign_mesh == null:
+		_sign_mesh = QuadMesh.new()
+		_sign_mesh.size = Vector2(96, 96) * 0.0052
+	var s := MeshInstance3D.new()
+	s.mesh = _sign_mesh
+	s.material_override = _sign_paint(f.type, f.side)
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	s.position = Vector3(0, f.height() + 0.2, 0)
 	f.add_child(s)
 	_signs[f] = s
 
+## The paint of one sign: its part of the sheet.
+func _sign_paint(type: int, army: int) -> ShaderMaterial:
+	var key := type * army
+	if not _sign_mats.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = _shader("sign", SIGN_CODE)
+		m.set_shader_parameter("sheet", _sign_sheet().get_texture())
+		m.set_shader_parameter("part", Vector4((type - 1) / 6.0, 0.0 if army > 0 else 0.5, 1.0 / 6.0, 0.5))
+		_sign_mats[key] = Warm.watch(m)
+	return _sign_mats[key]
+
+## What only a fight or an option would bring, so that a first start makes those shaders too (warm_start.gd): a figure
+## in its everyday paint, one in the paint of a falling figure, a sign. Nobody sees them; `drop_stand_ins` afterwards.
+func stand_ins() -> void:
+	if _spares != null:
+		return
+	_spares = Node3D.new()
+	_spares.visible = false
+	add_child(_spares)
+	for army in [1, -1]:
+		var f := Figure.new()
+		_spares.add_child(f)
+		f.setup(Figure.PAWN, army)
+		if army < 0:
+			f.fall_paint()
+	for t in 6:
+		for army in [1, -1]:
+			_sign_paint(t + 1, army)
+	var s := MeshInstance3D.new()
+	if _sign_mesh == null:
+		_sign_mesh = QuadMesh.new()
+		_sign_mesh.size = Vector2(96, 96) * 0.0052
+	s.mesh = _sign_mesh
+	s.material_override = _sign_paint(Figure.PAWN, 1)
+	_spares.add_child(s)
+
+func drop_stand_ins() -> void:
+	if _spares != null:
+		_spares.queue_free()
+		_spares = null
+
 ## The flat chess signs, drawn once into one picture (6 pieces x 2 armies).
 var _sheet: SubViewport = null
-func _sign_picture(type: int, army: int) -> AtlasTexture:
+func _sign_sheet() -> SubViewport:
 	if _sheet == null:
 		_sheet = SubViewport.new()
 		_sheet.size = Vector2i(576, 192)
@@ -458,10 +624,7 @@ func _sign_picture(type: int, army: int) -> AtlasTexture:
 					Signs.draw(c, t + 1, k == 0, Rect2(t * 96 + 8, k * 96 + 8, 80, 80), sign_look(1 if k == 0 else -1)))
 		_sheet.add_child(c)
 		add_child(_sheet)
-	var a := AtlasTexture.new()
-	a.atlas = _sheet.get_texture()
-	a.region = Rect2((type - 1) * 96, 0 if army > 0 else 96, 96, 96)
-	return a
+	return _sheet
 
 static func sign_look(army: int) -> Dictionary:
 	return Figure.sign_look(Figure.LOOK[army].cloth, army > 0)
@@ -497,7 +660,10 @@ func mark_at(sq: Vector2i) -> int:
 func _at(t: float, what: Callable) -> void:
 	_plan.append([t, what])
 
-func _sound(t: float, id: String, db: float = 0.0, pitch: float = 1.0) -> void:
+func _sound(t: float, id0: String, db: float = 0.0, pitch: float = 1.0) -> void:
+	var id := _sfx(id0)
+	if plain:
+		return
 	_at(t, SoundLib.play.bind(self, id, db, "game", pitch * randf_range(0.94, 1.06)))
 
 ## Figure walks a -> b from second t on; returns when it gets there.
@@ -511,7 +677,7 @@ func _walk(t: float, f: Figure, a: Vector3, b: Vector3, arc: float = 0.0) -> flo
 	_walks.append([f, a, b, t, t + secs, arc])
 	if arc > 0.0:
 		_at(t + 0.1, func(): f.play("jump", 1.0))
-	if f.type == Figure.ROOK:
+	if f.cfg.heavy:
 		var s := t + 0.2
 		while s < t + secs:
 			_sound(s, "impact/footstep_concrete", 0.0, 0.6)
@@ -528,12 +694,40 @@ func _settle_figure(t: float, f: Figure) -> void:
 		f.facing = home_angle(f.side)
 		f.rest())
 
+## A move as the match tells it (chess_3d_match.gd): one turn = its events. The view needs nothing else.
+func play(t: Dictionary) -> void:
+	var rec := {"captured_piece": 0, "captured_square": NONE, "is_castle": false, "castle_rook_from": NONE, "castle_rook_to": NONE,
+		"is_en_passant": false, "promoted": false, "promotion_piece": 0, "check": NONE, "over": 0}
+	for ev in t.get("events", []):
+		match str(ev.type):
+			"move":
+				rec["from"] = ev.from
+				rec["to"] = ev.to
+				rec["piece"] = ev.piece
+			"capture":
+				rec["captured_piece"] = ev.victim
+				rec["captured_square"] = ev.square
+				rec["is_en_passant"] = ev.en_passant
+			"castle":
+				rec["is_castle"] = true
+				rec["castle_rook_from"] = ev.rook_from
+				rec["castle_rook_to"] = ev.rook_to
+			"promote":
+				rec["promoted"] = true
+				rec["promotion_piece"] = ev.into
+			"check":
+				rec["check"] = ev.king
+			"mate":
+				rec["over"] = ev.winner
+	if rec.has("from"):
+		play_move(rec)
+
 ## `rec` = the engine's move record + "check" (square of a king now attacked, or NONE) and "over" (winner or 0).
 func play_move(rec: Dictionary) -> void:
 	if busy():
 		finish()
 	_clock = 0.0
-	_rush = 1.0
+	_rush = pace
 	var from: Vector2i = rec.from
 	var to: Vector2i = rec.to
 	var f: Figure = figures[from]
@@ -551,7 +745,7 @@ func play_move(rec: Dictionary) -> void:
 	if victim != null:
 		t = _fight(t, f, victim, a, b)
 	else:
-		t = _walk(t, f, a, b, 0.75 if f.type == Figure.KNIGHT else 0.0)
+		t = _walk(t, f, a, b, 0.75 if f.cfg.leaps else 0.0)
 	_settle_figure(t, f)
 	if rec.is_castle:
 		var rf: Vector2i = rec.castle_rook_from
@@ -577,6 +771,24 @@ func play_move(rec: Dictionary) -> void:
 	if int(rec.get("over", 0)) != 0:
 		t = _surrender(t + 0.2, int(rec.over))
 	_end = t + 0.08
+	if plain:                      # one knock of wood, and everything is where it ends up (not inside this call: the screen finishes its turn first)
+		SoundLib.play(self, "impact/wood_medium" if victim != null else "impact/wood_light", 0.0, "game")
+		_finish_plain.call_deferred()
+
+func _finish_plain() -> void:
+	finish()
+	_shake = 0.0
+	_close = 0.0
+
+## An end that is no move (time ran out, a player gave up): the beaten king falls all the same.
+func give_up(winner: int) -> void:
+	if winner == 0:
+		return
+	if busy():
+		finish()
+	_clock = 0.0
+	_rush = 1.0
+	_end = _surrender(0.1, winner) + 0.08
 
 ## The beaten king falls, the winners cheer.
 func _surrender(t: float, winner: int) -> float:
@@ -629,10 +841,10 @@ func _fight(t: float, f: Figure, v: Figure, a: Vector3, b: Vector3) -> float:
 	var dir := (vp3 - a)
 	var gap := dir.length()
 	dir = dir / gap
-	var mage := f.type == Figure.BISHOP
+	var mage: bool = f.cfg.ranged
 	var reach := minf(gap, 1.9) if mage else minf(1.0, f.half() + v.half())
 	var p := vp3 - dir * reach
-	var arc := 0.55 if f.type == Figure.KNIGHT else 0.0
+	var arc := 0.55 if f.cfg.leaps else 0.0
 	_at(t, func(): f.facing = angle_to(a, vp3))
 	if full_fights:
 		# seen from the side that keeps the player's own view: never from behind the board
@@ -643,17 +855,18 @@ func _fight(t: float, f: Figure, v: Figure, a: Vector3, b: Vector3) -> float:
 	var there := _walk(t, f, a, p, arc if gap - reach > 0.5 else 0.0)
 	_at(maxf(t, there - 0.45), func():
 		v.facing = angle_to(vp3, p)
-		v.play("guard" if v.type != Figure.ROOK else "idle", 1.0, 0.2))
+		v.play(v.cfg.guard, 1.0, 0.2))
 	t = there + 0.12
 	if mage:
 		t = _spell(t, f, v, p, vp3)
 	else:
-		var rounds: Array = FIGHT[f.type]
+		var rounds: Array = Figure.kit.signature.get("%d>%d" % [f.type, v.type], Figure.kit.fight[f.type])
+		var answer: String = Figure.kit.answer[v.type]
 		if not full_fights:
 			rounds = [rounds[-1]]
 		for i in rounds.size():
-			if i == rounds.size() - 1 and full_fights and ANSWER[v.type] != "":
-				t = _blow(t, v, f, ANSWER[v.type], "block", vp3, p)
+			if i == rounds.size() - 1 and full_fights and answer != "":
+				t = _blow(t, v, f, answer, "block", vp3, p)
 				_at(t, func(): f.play("guard", 1.0, 0.1))
 			t = _blow(t, f, v, rounds[i][0], rounds[i][1], p, vp3)
 	_at(t, func():
@@ -664,11 +877,11 @@ func _fight(t: float, f: Figure, v: Figure, a: Vector3, b: Vector3) -> float:
 ## One blow; returns when the next one may start.
 func _blow(t: float, who: Figure, other: Figure, clip: String, effect: String, at: Vector3, target: Vector3) -> float:
 	var speed := 1.15
-	var land := t + (0.45 if clip == "butt" else Figure.blow(clip)) / speed
+	var land := t + who.blow(clip) / speed
 	var push := (target - at).normalized()
 	var spark := at.lerp(target, 0.62) + Vector3(0, 0.55, 0)
 	_at(t, func(): who.play(clip, speed, 0.1))
-	var heavy := who.type == Figure.ROOK
+	var heavy: bool = who.cfg.heavy
 	if clip == "butt":
 		_sound(t, "creature/grunt", -6.0, 1.2)
 	elif not heavy:
@@ -678,9 +891,9 @@ func _blow(t: float, who: Figure, other: Figure, clip: String, effect: String, a
 	match effect:
 		"block":
 			_at(land, func():
-				other.play("block" if other.type != Figure.ROOK else "hit", 1.2, 0.05)
+				other.play(other.cfg.block, 1.2, 0.05)
 				_spark(spark))
-			if heavy or other.type == Figure.ROOK:
+			if heavy or other.cfg.stone:
 				_sound(land, "impact/metal_heavy", -2.0, 0.8)
 			else:
 				_sound(land, "sword/clash", -3.0)
@@ -694,7 +907,7 @@ func _blow(t: float, who: Figure, other: Figure, clip: String, effect: String, a
 			_flash(land, other)
 			return land + 0.55
 	_kill(land, other, target, push, heavy)
-	return maxf(land + 0.5, t + Figure.clips("people").get_animation(clip).length / speed * 0.72)
+	return maxf(land + 0.5, t + who.length(clip) / speed * 0.72)
 
 func _push(t: float, f: Figure, a: Vector3, b: Vector3) -> void:
 	_walks.append([f, a, b, t, t + 0.12, 0.0])
@@ -707,7 +920,7 @@ func _flash(t: float, f: Figure) -> void:
 func _kill(t: float, v: Figure, at: Vector3, push: Vector3, heavy: bool) -> void:
 	_flash(t, v)
 	_sound(t, "sword/clash_axe", 0.0, 0.8)
-	if v.type == Figure.ROOK:                # stone falls to pieces
+	if v.cfg.stone:                          # stone falls to pieces
 		_at(t, func():
 			v.play("hit", 0.6, 0.05)
 			_chunk(v.side, at)
@@ -717,11 +930,11 @@ func _kill(t: float, v: Figure, at: Vector3, push: Vector3, heavy: bool) -> void
 		_fades.append([v, t + 0.05, t + 0.55])
 		return
 	_at(t, func():
-		v.play("death2" if randf() < 0.5 and v.type != Figure.KNIGHT else "death", 1.3, 0.05)
+		v.play(str((v.cfg.deaths as Array).pick_random()), 1.3, 0.05)
 		_puff(at + Vector3(0, 0.3, 0))
 		_shake = 0.12 if heavy else 0.035)
 	_walks.append([v, at, at + push * (0.30 if heavy else 0.16), t, t + 0.3, 0.0])
-	if v.type != Figure.KNIGHT:
+	if not v.cfg.quiet:
 		_sound(t + 0.05, "creature/grunt", -5.0, 1.0)
 	if heavy:
 		_boom(t, at, 1.0)
@@ -765,21 +978,29 @@ func _pick_fx(pool: Array, key: String):
 	return pool[i]
 
 func _spark(at: Vector3) -> void:
+	if plain:
+		return
 	var p: CPUParticles3D = _pick_fx(_sparks, "s")
 	p.position = at
 	p.restart()
 
 func _puff(at: Vector3) -> void:
+	if plain:
+		return
 	var p: CPUParticles3D = _pick_fx(_dust, "d")
 	p.position = at
 	p.restart()
 
 func _chunk(army: int, at: Vector3) -> void:
+	if plain:
+		return
 	var p: CPUParticles3D = _chunks[0 if army > 0 else 1]
 	p.position = at + Vector3(0, 0.55, 0)
 	p.restart()
 
 func _ring_at(t: float, at: Vector3, tint: Color) -> void:
+	if plain:
+		return
 	_at(t, func():
 		var r: Array = _pick_fx(_rings, "r")
 		r[0].position = at + Vector3(0, 0.03, 0)
@@ -807,9 +1028,11 @@ func _run_plan(dt: float) -> void:
 	for e in _plan:
 		(due if e[0] <= _clock else later).append(e)
 	_plan = later
-	due.sort_custom(func(x, y): return x[0] < y[0])
+	for i in due.size():           # two steps of the same second keep the order they were planned in (the sort is not stable)
+		due[i] = [due[i][0], i, due[i][1]]
+	due.sort_custom(func(x, y): return x[0] < y[0] or (x[0] == y[0] and x[1] < y[1]))
 	for e in due:
-		e[1].call()
+		e[2].call()
 	var still: Array = []
 	for w in _walks:
 		if not is_instance_valid(w[0]):
@@ -850,6 +1073,8 @@ func _run_plan(dt: float) -> void:
 			settled.emit()
 
 func _process(dt: float) -> void:
+	if held:
+		return
 	dt = minf(dt, 0.1)
 	_time += dt
 	_frame += 1
@@ -942,6 +1167,8 @@ func _aim() -> void:
 # ---------- touch and mouse ----------
 
 func handle_input(ev: InputEvent) -> void:
+	if held:
+		return
 	if ev is InputEventScreenTouch:
 		if ev.pressed:
 			_touches[ev.index] = ev.position

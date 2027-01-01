@@ -2760,14 +2760,6 @@
  "\\[lb\\]([^\\]]+)\\]\\((https?://[^)\\s]+|mailto:[^)\\s]+)\\)": [
   "scripts\\common\\consent.gd"
  ],
- "\\buniform\\s+(?:(?:lowp|mediump|highp)\\s+)?\\w+\\s+(\\w+)": [
-  "scripts\\games\\sky_hop\\warm_start.gd",
-  "scripts\\games\\red_mist\\warm_start.gd",
-  "scripts\\games\\road_rage\\warm_start.gd",
-  "scripts\\games\\throttle\\warm_start.gd",
-  "scripts\\games\\wave_kings\\warm_start.gd",
-  "scripts\\games\\wolf_pack\\warm_start.gd"
- ],
  "a LONG TENTACLE OR TWO you can slap / grab with": [
   "scripts\\games\\evolution\\evolution_engine.gd"
  ],

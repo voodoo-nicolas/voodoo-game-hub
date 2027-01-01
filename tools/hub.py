@@ -985,13 +985,14 @@ def sound_takes(sound_id: str) -> list[str]:
 def game_sounds(gid: str) -> tuple[list[str], list[str]]:
     """(library files a game's pack carries, ids it names that the library lacks).
     Only games that use sound_lib.gd; ids are "<set>/<name>" string literals
-    whose <set> is a library folder."""
+    whose <set> is a library folder. A game's data-only sets
+    (games/<id>/sets/*/set.json, Chess 3D) name sounds the same way."""
     if not SFX_LIB.is_dir() or gid not in home_kit_users([gid], SOUND_LIB):
         return [], []
     sets = {p.name for p in SFX_LIB.iterdir() if p.is_dir()}
     files: list[str] = []
     missing: list[str] = []
-    for f in sorted((ROOT / "scripts/games" / gid).glob("*.gd")):
+    for f in sorted((ROOT / "scripts/games" / gid).glob("*.gd")) + sorted((ROOT / "games" / gid).glob("sets/*/set.json")):
         if f.name == SOUND_LIB.name:
             continue
         for set_name, name in SOUND_ID_RE.findall(f.read_text(encoding="utf-8")):
@@ -1142,6 +1143,7 @@ def validate() -> tuple[list[str], list[str]]:
     if render_presets(catalog_ids(m)) != current:
         errors.append("export_presets.cfg is out of date (pack presets, Android version or app name) -- run sync")
     errors += lint_store(m)
+    errors += lint_store_items()
     errors += lint_solo()
     errors += lint_credits()
     errors += lint_music(m)
@@ -1227,6 +1229,49 @@ HUB_PRODUCT = "hub_monthly"
 GAME_PRODUCT = "game_%s_monthly"
 HUB_PRICE_USD = "4.99"
 GAME_PRICE_USD = "1.00"
+# One-time items (owner 2026-12-31): bought once, kept, not part of the subscription. A chess set for
+# Chess 3D is `chess_set_<set id>`; the set's folder under games/chess_3d/sets/ names the id.
+ITEM_PREFIXES = ["chess_set_"]
+
+
+def lint_store_items() -> list[str]:
+    """One-time items agree everywhere: config.gd, the server's copy, and every set that is for sale has
+    an id that makes a valid Play product id. The standalone apps' products are known to the server."""
+    errors = []
+    cfg = CONFIG_GD.read_text(encoding="utf-8")
+    want = "const STORE_ITEM_PREFIXES := [%s]" % ", ".join(f'"{p}"' for p in ITEM_PREFIXES)
+    if want not in cfg:
+        errors.append(f"config.gd STORE_ITEM_PREFIXES differs from tools/hub.py ITEM_PREFIXES ({ITEM_PREFIXES})")
+    ts = ROOT / "supabase/functions/_shared/store.ts"
+    t = ts.read_text(encoding="utf-8") if ts.is_file() else ""
+    if t:
+        for p in ITEM_PREFIXES:
+            if f"/^{p}[a-z0-9_]{{1,40}}$/" not in t:
+                errors.append(f"supabase/functions/_shared/store.ts does not know the one-time items '{p}<id>'")
+        for gid, info in STANDALONE.items():
+            prod, pkg = str(info.get("product", "")), str(info.get("package", ""))
+            if prod and f'{prod}: {{ game: "{gid}", pkg: "{pkg}" }}' not in t:
+                errors.append(f"supabase/functions/_shared/store.ts SOLO_PRODUCTS lacks {prod} ({gid}, {pkg}): owning that game would not reach the hub account")
+    sets = ROOT / "games/chess_3d/sets"
+    if sets.is_dir():
+        for f in sorted(sets.glob("*/set.json")):
+            try:
+                m = json.loads(f.read_text(encoding="utf-8"))
+            except ValueError:
+                errors.append(f"{f.relative_to(ROOT).as_posix()}: not valid JSON")
+                continue
+            sid = str(m.get("id", ""))
+            unlock = m.get("unlock") if isinstance(m.get("unlock"), list) else []
+            for e in unlock:
+                if not isinstance(e, dict):
+                    continue
+                if e.get("type") == "subscriber":
+                    errors.append(f"chess set {sid}: the hub subscription opens no set (owner 2026-12-31): remove the 'subscriber' unlock")
+                if e.get("type") == "purchase":
+                    sku = str(e.get("sku", ITEM_PREFIXES[0] + sid))
+                    if not re.fullmatch(r"chess_set_[a-z0-9_]{1,40}", sku):
+                        errors.append(f"chess set {sid}: '{sku}' is not a valid product id (chess_set_ + lower-case letters, digits, _)")
+    return errors
 
 
 def lint_store(m: dict) -> list[str]:
@@ -2363,7 +2408,13 @@ def cmd_boxes(args) -> None:
         # counted (shot.gd skips the ones it does not have). End dialogs stay per game.
         kit_setup = ["kit:setup_solo", "wait:20", "boxes:setup_solo", "shot:setup_solo", "back",
                      "kit:setup_multi", "wait:20", "boxes:setup_multi", "shot:setup_multi", "back"]
-        steps = ["close_info", "wait:40", "boxes:landing", "shot:landing"] + list(steps_by_game.get(gid, kit_setup))
+        # 2027-01-01: "until:" steps at the head of a game's list come before the Landing is shot (Chess 3D: the
+        # Landing shows the 3D board, which a first start has to prepare).
+        own = list(steps_by_game.get(gid, kit_setup))
+        first = []
+        while own and own[0].startswith("until:"):
+            first.append(own.pop(0))
+        steps = ["close_info"] + first + ["wait:40", "boxes:landing", "shot:landing"] + own
         screens: list[dict] = []
         for run, size in BOX_SHAPES:
             with tempfile.TemporaryDirectory() as tmp:
@@ -2405,12 +2456,23 @@ def cmd_products(_args) -> None:
     rows = [("product_id", "type", "base_plan", "title", "price_usd", "offers"),
             (HUB_PRODUCT, "subscription", "monthly", "Viral Gaming Hub", HUB_PRICE_USD,
              "ONE offer: 15-day free trial, then $2.99/month for 3 billing periods (new subscribers)")]
+    # One-time items (owner 2026-12-31): one product per chess set that can be bought. Price: the owner's, in Play Console.
+    items = 0
+    for f in sorted((ROOT / "games/chess_3d/sets").glob("*/set.json")):
+        m = json.loads(f.read_text(encoding="utf-8"))
+        if m.get("earnOnly"):
+            continue
+        for e in m.get("unlock", []):
+            if isinstance(e, dict) and e.get("type") == "purchase":
+                rows.append((str(e.get("sku", ITEM_PREFIXES[0] + str(m.get("id", "")))), "in-app product (one-time, non-consumable)", "",
+                             "Chess 3D set: " + str(m.get("name", m.get("id", ""))), "", "not part of the subscription"))
+                items += 1
     out = ROOT / "builds/play_products.csv"
     out.parent.mkdir(exist_ok=True)
     import csv
     with out.open("w", encoding="utf-8", newline="") as f:
         csv.writer(f).writerows(rows)
-    print(f"  1 hub subscription -> {out.relative_to(ROOT)}")
+    print(f"  1 hub subscription, {items} one-time item(s) -> {out.relative_to(ROOT)}")
 
 
 # The two tiers (owner 2026-12-23; the tracker's "Tier" column is the source): these 12 are a demo
@@ -3190,6 +3252,9 @@ def cmd_solo(args) -> None:
 
 PC_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "VoodooGameHub"
 PC_PRESET = "WindowsTest"  # all_resources: every game bundled, no downloads
+# 2027-01-01: the whole hub is a 680 MB file now and the export took 1156 s on the owner's PC; at 900 s the tool gave up
+# and left a half-written Voodoo.pck*.tmp behind (2026-12-29 and 2027-01-01).
+PC_EXPORT_TIMEOUT = 2400
 
 
 def cmd_pc(_args) -> None:
@@ -3200,7 +3265,7 @@ def cmd_pc(_args) -> None:
     require_private()
     PC_DIR.mkdir(parents=True, exist_ok=True)
     exe = PC_DIR / "Voodoo.exe"
-    code, log = run_godot("--export-debug", PC_PRESET, str(exe), timeout=900)
+    code, log = run_godot("--export-debug", PC_PRESET, str(exe), timeout=PC_EXPORT_TIMEOUT)
     if code != 0 or not exe.is_file():
         print(log)
         raise ToolError("Windows export failed")
@@ -3766,7 +3831,7 @@ def cmd_release(args) -> None:
     # The PC build updates itself from this file (scripts/common/pc_updater.gd):
     # the same pack `hub.py pc` makes, named voodoo-pc-v<version>.pck.
     pc_pck = ROOT / f"builds/voodoo-pc-v{version}.pck"
-    code, log = run_godot("--export-pack", PC_PRESET, str(pc_pck), timeout=900)
+    code, log = run_godot("--export-pack", PC_PRESET, str(pc_pck), timeout=PC_EXPORT_TIMEOUT)
     if code != 0 or not pc_pck.is_file():
         print(log)
         raise ToolError("PC pack export failed")

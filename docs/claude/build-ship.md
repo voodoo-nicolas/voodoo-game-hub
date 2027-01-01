@@ -19,7 +19,7 @@
 | `reference/art/brand/` (owner's art) | `media/hub/brand/` (`tools/brand/make_brand.py`) |
 - `todo [ID...] [--item K]` lists what each live game still lacks of the hub-wide standards (pictures, Landing, skins, sound library, cloud save, description) and which kit features (`tools/kit_rollout.json`, e.g. the Skull Mode badge) wait for its next pack. Read-only.
 - `check` validates everything, changes nothing: run before committing. `tools/` has a `.gdignore`.
-- **PC test build**: `python tools/hub.py pc` exports all games to `%LOCALAPPDATA%\VoodooGameHub\Voodoo.exe` + desktop shortcut; re-run after game changes. The shortcut icon is the owner's skull-V `assets/pc_icon.png` (Gemini, 2026-11-02; `icon.ico` is made from it). The exe itself and the running window still carry the project icon (no rcedit).
+- **PC test build**: `python tools/hub.py pc` exports all games to `%LOCALAPPDATA%\VoodooGameHub\Voodoo.exe` + desktop shortcut; re-run after game changes. It takes about 20 minutes (a 680 MB file, 1156 s measured 2027-01-01; limit `PC_EXPORT_TIMEOUT` in hub.py): run it in the background. The shortcut icon is the owner's skull-V `assets/pc_icon.png` (Gemini, 2026-11-02; `icon.ico` is made from it). The exe itself and the running window still carry the project icon (no rcedit).
 - Web (iPhone): `python tools/hub.py web [--publish]` (docs/claude/web-build.md).
 - Kit copies: `sync` copies `tools/templates/home_kit.gd` into each pack; edit only the template.
 

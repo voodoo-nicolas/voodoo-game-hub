@@ -16,7 +16,7 @@
 
 import { type Db, must } from "../_shared/http.ts";
 import { googlePlayApi, type PlayApi, PlayNotFound } from "../_shared/play.ts";
-import { isProduct, ownerOf, saveProduct, saveSubscription } from "../_shared/store.ts";
+import { isProduct, ownerOf, packageOf, saveProduct, saveSubscription } from "../_shared/store.ts";
 
 export function decode(body: any): any {
   const data = body?.message?.data;
@@ -29,7 +29,9 @@ export function decode(body: any): any {
   }
 }
 
-export function makeHandler(play: () => PlayApi) {
+// A standalone app's notifications (its full version, refunds) come here too once its Play Console points
+// at the same Pub/Sub topic: the product tells which package to ask.
+export function makeHandler(play: (pkg?: string) => PlayApi) {
   return async (body: any, db: Db): Promise<{ action: string }> => {
     const n = decode(body);
     if (!n) return { action: "ignored_bad_message" };
@@ -47,11 +49,11 @@ export function makeHandler(play: () => PlayApi) {
         const token = String(n.oneTimeProductNotification.purchaseToken ?? "");
         const sku = String(n.oneTimeProductNotification.sku ?? "");
         if (!isProduct(sku)) return { action: "ignored_product" };
-        const p = await api.getProduct(sku, token);
+        const p = await play(packageOf(sku)).getProduct(sku, token);
         if (p.purchaseState === 2) return { action: "pending" };
         const uid = await ownerOf(db, token, p.obfuscatedExternalAccountId);
         if (!uid) return { action: "unknown_player" };
-        return { action: "product_" + await saveProduct(db, api, uid, sku, token, p) };
+        return { action: "product_" + await saveProduct(db, play(packageOf(sku)), uid, sku, token, p) };
       }
       if (n.voidedPurchaseNotification) {
         // Refunded or charged back: the purchase stops counting, whatever it was.

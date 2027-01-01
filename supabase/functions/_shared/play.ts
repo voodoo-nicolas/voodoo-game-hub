@@ -41,8 +41,9 @@ export class PlayNotFound extends Error {}
 const SCOPE = "https://www.googleapis.com/auth/androidpublisher";
 const API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/";
 
-export function googlePlayApi(): PlayApi {
-  const pkg = Deno.env.get("PLAY_PACKAGE_NAME") || "com.viral.gamehub";
+/** `pkg`: another Play app of ours (a standalone game); the service account needs access to it too. */
+export function googlePlayApi(pkg0?: string): PlayApi {
+  const pkg = pkg0 || Deno.env.get("PLAY_PACKAGE_NAME") || "com.viral.gamehub";
   const base = API + encodeURIComponent(pkg) + "/purchases/";
   const t = encodeURIComponent;
   return {

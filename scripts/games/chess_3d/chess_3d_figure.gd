@@ -1,22 +1,22 @@
 extends Node3D
 
-## One piece on the board: a dressed skeleton (games/chess_3d/models/, tools/chess_3d_bake.gd), or a horse with
-## its rider. Faces +z. Clips advance by hand (`tick`): the world gives standing figures fewer steps a second.
+## One piece on the board: a dressed skeleton, or a mount with its rider. Faces +z. Clips advance by hand
+## (`tick`): the world gives standing figures fewer steps a second.
 ## One material per army; a figure gets its own copy only while it glows, flashes or dissolves.
+## WHICH figures: the set in use (`use(kit)`, chess_3d_sets.gd): every size, clip and file below comes from its
+## data. Only that set's scenes and clips are kept in memory; `use` with another set lets the old ones go.
 
-const DIR := "res://games/chess_3d/models/"
+const Sets = preload("res://scripts/games/chess_3d/chess_3d_sets.gd")
+const Warm = preload("res://scripts/games/chess_3d/warm_start.gd")
 const PAWN := 1
 const KNIGHT := 2
 const BISHOP := 3
 const ROOK := 4
 const QUEEN := 5
 const KING := 6
-const FILE := {PAWN: "pawn", KNIGHT: "rider", BISHOP: "bishop", ROOK: "rook", QUEEN: "queen", KING: "king"}
-## Owner 2026-12-31: "the pieces can be a little taller, in specific the king, queen, and knights".
-const SIZE := {PAWN: 0.37, KNIGHT: 0.39, BISHOP: 0.45, ROOK: 0.49, QUEEN: 0.56, KING: 0.62}
-const HORSE_SIZE := Vector3(0.19, 0.21, 0.185)      # taller more than longer: he must fit his square
-const SEAT := Vector3(0, 0.445, -0.045)     # where the rider's origin sits, board units
-const IDLE := {PAWN: "idle", KNIGHT: "ride", BISHOP: "idle2", ROOK: "idle", QUEEN: "idle2", KING: "idle"}
+## Owner 2026-12-31: "the pieces can be a little taller, in specific the king, queen, and knights": the sizes are
+## in the basic set's data (games/chess_3d/sets/basic/set.json), with the horse's (taller more than longer: he must
+## fit his square) and the seat, where the rider's origin sits in board units.
 
 ## The colours a player can pick (owner 2026-12-31: "pick your color"): cloth, and the colour the enemy then wears.
 const COLORS := [
@@ -28,10 +28,27 @@ const COLORS := [
 	["Pink", Color("d94a94"), 2],
 ]
 ## White (1) has light armour, Black (-1) dark: that stays; `paint` changes the cloth and the glow.
+## Filled from the set in use (`use`).
 static var LOOK := {
 	1: {"cloth": Color("2f6fe0"), "metal": Color("e3d8bd"), "deep": Color("6f6654"), "edge": Color("ffd98a")},
 	-1: {"cloth": Color("b3202c"), "metal": Color("4a4a5c"), "deep": Color("15131d"), "edge": Color("ff5a3c")},
 }
+## The set in use, made whole (Sets.kit).
+static var kit: Dictionary = {}
+
+## Another set: its looks, and room for its figures (those of the set before are let go).
+static func use(k: Dictionary) -> void:
+	kit = k
+	_scenes = {}
+	_libs = {}
+	for army in [1, -1]:
+		LOOK[army] = (k.look[army] as Dictionary).duplicate()
+		if _mats.has(army):
+			_colour(_mats[army], army)
+
+static func need_kit() -> void:
+	if kit.is_empty():
+		use(Sets.kit(Sets.BASIC))
 const CODE := """
 shader_type spatial;
 render_mode cull_back;
@@ -94,11 +111,17 @@ static func sign_look(cloth: Color, light: bool) -> Dictionary:
 
 static var _mats := {}
 static var _shaders := {}
+## While a first start makes the shaders (the world is `held`): no figure gets a paint of its own, which would stop
+## the picture until its shader is done. Nobody sees the board then.
+static var quiet := false
 static var _scenes := {}
 static var _libs := {}
 
 var type := PAWN
 var side := 1
+var cfg: Dictionary = {}                      # this piece in the set in use (Sets.kit().pieces[army][type])
+var _lib: AnimationLibrary
+var _found := {}                              # a fight's clip name -> the clip of this figure's list
 var body: Node3D
 var horse: Node3D = null
 var facing := 0.0
@@ -115,52 +138,71 @@ var _debt := 0.0
 static func shader(gone: bool) -> Shader:
 	if not _shaders.has(gone):
 		var s := Shader.new()
-		s.code = CODE % ([GONE_VARS, "float q = noise(at * 16.0) * 0.85 + 0.12; if (q < gone) { discard; }",
-			"EMISSION += edge * 3.0 * smoothstep(0.09, 0.0, q - gone) * step(0.001, gone);"] if gone else ["", "", ""])
+		Warm.code(s, CODE % ([GONE_VARS, "float q = noise(at * 16.0) * 0.85 + 0.12; if (q < gone) { discard; }",
+			"EMISSION += edge * 3.0 * smoothstep(0.09, 0.0, q - gone) * step(0.001, gone);"] if gone else ["", "", ""]))
 		_shaders[gone] = s
+	Warm.need(_shaders[gone])
 	return _shaders[gone]
 
 static func material(army: int, gone: bool = false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = shader(gone)
 	_colour(m, army)
-	return m
+	return Warm.watch(m)
 
 static func shared(army: int) -> ShaderMaterial:
 	if not _mats.has(army):
 		_mats[army] = material(army)
 	return _mats[army]
 
-static func _scene(name: String) -> Node3D:
-	if not _scenes.has(name):
-		_scenes[name] = load(DIR + name + ".scn")
-	return _scenes[name].instantiate()
+static func _scene(path: String) -> Node3D:
+	if not _scenes.has(path):
+		_scenes[path] = load(path)
+	return _scenes[path].instantiate()
 
-static func clips(name: String) -> AnimationLibrary:
-	if not _libs.has(name):
-		_libs[name] = load(DIR + name + ".res")
-	return _libs[name]
+static func clips(path: String) -> AnimationLibrary:
+	if not _libs.has(path):
+		_libs[path] = load(path)
+	return _libs[path]
 
-## When the blow of a clip lands, in seconds from its start.
-static func blow(name: String) -> float:
-	return float({"shoot": 0.28, "summon": 1.6, "cast": 0.9}.get(name, clips("people").get_meta("hit", {}).get(name, 0.4)))
+## When the blow of a clip lands, in seconds from its start: the set's word, else what the bake tool measured.
+func blow(name: String) -> float:
+	if kit.hit.has(name):
+		return float(kit.hit[name])
+	return float(_lib.get_meta("hit", {}).get(_clip(name), 0.4))
+
+## How long a clip takes.
+func length(name: String) -> float:
+	var c := _clip(name)
+	return _lib.get_animation(c).length if c != "" else 0.6
+
+## The clip of this figure's own list for what a fight asks: the set's name for it, or the nearest it has.
+func _clip(name: String) -> String:
+	if not _found.has(name):
+		_found[name] = Sets.find_clip(_lib, cfg.clips, name)
+	return _found[name]
 
 func setup(ptype: int, army: int) -> void:
+	need_kit()
 	type = ptype
 	side = army
-	body = _scene(FILE[type])
-	body.scale = Vector3.ONE * SIZE[type]
+	cfg = kit.pieces[army][type]
+	body = _scene(cfg.scene)
+	body.scale = Vector3.ONE * float(cfg.size)
 	add_child(body)
-	_ap = _player(body, clips("people"))
-	if type == KNIGHT:
-		horse = _scene("horse")
-		horse.scale = HORSE_SIZE
+	_lib = clips(cfg.anims)
+	_ap = _player(body, _lib)
+	if not cfg.mount.is_empty():
+		var m: Dictionary = cfg.mount
+		horse = _scene(m.scene)
+		horse.scale = m.size
 		add_child(horse)
-		_hap = _player(horse, clips("horse_anims"))
-		_hskel = horse.get_node("Skeleton3D")
-		_hbone = _hskel.find_bone("Torso2")
-		_hrest = _hskel.get_bone_global_rest(_hbone)
-		body.position = SEAT
+		_hap = _player(horse, clips(m.anims))
+		_hskel = horse.find_children("*", "Skeleton3D", true, false)[0]
+		_hbone = _hskel.find_bone(m.bone)
+		if _hbone >= 0:
+			_hrest = _hskel.get_bone_global_rest(_hbone)
+		body.position = m.seat
 	_dress(shared(side))
 	rest()
 	_step(randf() * 2.0)
@@ -174,9 +216,9 @@ func _player(root: Node3D, lib: AnimationLibrary) -> AnimationPlayer:
 	return ap
 
 func meshes() -> Array:
-	var out := [body.get_node("Skeleton3D/Mesh")]
+	var out: Array = body.find_children("*", "MeshInstance3D", true, false)
 	if horse != null:
-		out.append(horse.get_node("Skeleton3D/Mesh"))
+		out.append_array(horse.find_children("*", "MeshInstance3D", true, false))
 	return out
 
 func _dress(m: Material) -> void:
@@ -196,10 +238,14 @@ func repaint() -> void:
 
 ## How much room it needs beside another one in a fight.
 func half() -> float:
-	return {PAWN: 0.38, KNIGHT: 0.54, KING: 0.47, QUEEN: 0.45}.get(type, 0.41)
+	return float(cfg.room)
+
+## The paint of a falling figure, before anybody falls (the world's stand_ins).
+func fall_paint() -> void:
+	_mine(true)
 
 func set_glow(v: float) -> void:
-	if v <= 0.0 and _own == null:
+	if quiet or (v <= 0.0 and _own == null):
 		return
 	if v <= 0.0 and _own.shader == shader(false):
 		_own = null
@@ -208,43 +254,39 @@ func set_glow(v: float) -> void:
 	_mine().set_shader_parameter("glow", v)
 
 func set_flash(v: float) -> void:
-	_mine().set_shader_parameter("flash", v)
+	if not quiet:
+		_mine().set_shader_parameter("flash", v)
 
 func set_gone(v: float) -> void:
-	_mine(true).set_shader_parameter("gone", v)
+	if not quiet:
+		_mine(true).set_shader_parameter("gone", v)
 
 func height() -> float:
-	return 1.36 if type == KNIGHT else SIZE[type] * (2.5 if type == BISHOP or type == KING or type == QUEEN else 2.2)
+	return float(cfg.height)
 
 ## Standing still (steps come slower, see the world's _process).
 func rest() -> void:
-	play(IDLE[type], 1.0, 0.25)
+	play(cfg.idle, 1.0, 0.25)
 
 func at_rest() -> bool:
-	return clip == IDLE[type]
+	return clip == cfg.idle
 
-## A clip of the people's list. The horse and its rider translate it into their own.
+## A clip by the name a fight uses. A mount and its rider translate it into their own two (the set's table:
+## what is not in it leaves the rider sitting and the mount standing).
 func play(name: String, speed: float = 1.0, blend: float = 0.12) -> void:
 	clip = name
-	if type != KNIGHT:
-		_start(_ap, name, speed, blend)
+	if horse == null:
+		_start(_ap, _clip(name), speed, blend)
 		return
-	var up := "ride"
-	var down := "idle"
-	match name:
-		"walk": down = "walk"
-		"run": down = "run"
-		"jump": down = "jump"
-		"slash", "stab", "slice": up = "ride_slash"
-		"chop", "leap": up = "ride_chop"
-		"butt": down = "butt"
-		"hit", "hit2", "block": up = "ride_hit"; down = "hit"
-		"death", "death2": up = "death2"; down = "death"
-		"cheer": up = "ride_cheer"; down = "idle2"
+	var pair = cfg.mount.clips.get(name)
+	var up: String = str(pair[0]) if pair is Array and pair.size() == 2 else str(cfg.idle)
+	var down: String = str(pair[1]) if pair is Array and pair.size() == 2 else "idle"
 	_start(_ap, up, speed, blend)
 	_start(_hap, down, speed, blend)
 
 func _start(ap: AnimationPlayer, name: String, speed: float, blend: float) -> void:
+	if name == "" or not ap.has_animation(name):
+		return
 	if ap.current_animation == name and ap.get_animation(name).loop_mode != Animation.LOOP_NONE:
 		ap.speed_scale = speed
 		return
@@ -256,9 +298,10 @@ func _step(dt: float) -> void:
 	_ap.advance(dt)
 	if _hap != null:
 		_hap.advance(dt)
-		var sk := horse.transform * _hskel.transform
-		var move := sk * (_hskel.get_bone_global_pose(_hbone) * _hrest.affine_inverse()) * sk.affine_inverse()
-		body.transform = Transform3D(move.basis.orthonormalized() * SIZE[type], move * SEAT)
+		if _hbone >= 0:                # the rider sits on a bone of the mount and goes where it goes
+			var sk := horse.transform * _hskel.transform
+			var move := sk * (_hskel.get_bone_global_pose(_hbone) * _hrest.affine_inverse()) * sk.affine_inverse()
+			body.transform = Transform3D(move.basis.orthonormalized() * float(cfg.size), move * (cfg.mount.seat as Vector3))
 
 ## `step` false: only collect the time (a standing figure between two of its steps).
 func tick(dt: float, step: bool) -> void:

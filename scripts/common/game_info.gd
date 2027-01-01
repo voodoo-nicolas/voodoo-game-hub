@@ -677,6 +677,8 @@ func _save() -> void:
 	_push_play_games()
 	for def in got:
 		_toast_achievement(def)
+		for gift in gifts_for(str(consts.get("ID", "")), str(def.get("id", ""))):
+			_toast_achievement(gift)
 	if not got.is_empty():
 		_after_unlock()
 
@@ -695,6 +697,40 @@ func achievement_rows() -> Array:
 
 var _toasts: Array = []  # queued badge defs
 var _toast_panel: Control
+
+## A badge of this game can open something in ANOTHER game of ours (owner 2026-12-31; first: a chess set in
+## Chess 3D). That game's manifest entry lists it: "gifts": [{"game", "flag", "name", "name_es"}]. Each one
+## becomes a banner of its own with a button that opens that game. A game in development gifts only to the
+## accounts that can see it.
+func gifts_for(game_id: String, badge_id: String) -> Array:
+	var out: Array = []
+	var cat := get_node_or_null("/root/Catalog")
+	if cat == null or not cat.has_method("all_games") or game_id == "" or badge_id == "":
+		return out
+	for g in cat.all_games():
+		if not g is Dictionary or not g.get("gifts") is Array:
+			continue
+		if cat.is_dev(g) and not bool(cat.get("dev_access")):
+			continue
+		for gift in g.gifts:
+			if gift is Dictionary and str(gift.get("game", "")) == game_id and str(gift.get("flag", "")) == badge_id:
+				var es := str(gift.get("name_es", ""))
+				var set_name := es if es != "" and TranslationServer.get_locale().begins_with("es") else str(gift.get("name", ""))
+				var title_es := str(g.get("title_es", ""))
+				out.append({"gift": str(g.get("id", "")), "icon": "♞", "name": set_name,
+					"to": title_es if title_es != "" and TranslationServer.get_locale().begins_with("es") else str(g.get("title", ""))})
+	return out
+
+func _open_gift(game_id: String) -> void:
+	var social := get_node_or_null("/root/Social")
+	var scene := get_tree().current_scene
+	if social == null or game_id == "":
+		return
+	if scene and scene.has_method("_save_game"):
+		scene.call("_save_game")
+	social.launch_request = game_id
+	get_tree().paused = false
+	get_tree().change_scene_to_file(load("res://scripts/common/solo.gd").hub_scene())
 
 func _toast_achievement(def: Dictionary) -> void:
 	_toasts.append(def)
@@ -733,14 +769,27 @@ func _next_toast() -> void:
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_theme_constant_override("separation", 0)
 	row.add_child(col)
-	for spec in [[tr("Achievement unlocked!"), 20, Color(1, 0.8, 0.3)], [tr(def.title), 28, Color(1, 1, 1)],
-			[Achievements.describe(def), 20, Color(0.75, 0.8, 0.9)]]:
+	var is_gift: bool = def.has("gift")
+	var lines: Array = [[tr("Achievement unlocked!"), 20, Color(1, 0.8, 0.3)], [tr(str(def.get("title", ""))), 28, Color(1, 1, 1)],
+			[Achievements.describe(def) if not is_gift else "", 20, Color(0.75, 0.8, 0.9)]]
+	if is_gift:
+		lines = [[tr("You unlocked the %s chess set!") % str(def.name), 26, Color(1, 1, 1)]]
+	for spec in lines:
 		var l := Label.new()
 		l.text = spec[0]
 		l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if is_gift else TextServer.AUTOWRAP_OFF
 		l.add_theme_font_size_override("font_size", spec[1])
 		l.add_theme_color_override("font_color", spec[2])
 		col.add_child(l)
+	if is_gift:
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var open := Button.new()      # the one part of a banner that takes a tap
+		open.text = tr("Open %s") % str(def.to)
+		open.custom_minimum_size = Vector2(0, 56)
+		open.add_theme_font_size_override("font_size", 22)
+		open.pressed.connect(_open_gift.bind(str(def.gift)))
+		col.add_child(open)
 	add_child(panel)
 	var w: float = minf(vp.x - 40.0, 560.0)
 	panel.custom_minimum_size = Vector2(w, 0)
@@ -750,7 +799,7 @@ func _next_toast() -> void:
 	var top: float = 70.0  # below the safe-area inset and most top bars' text
 	var tw := panel.create_tween()
 	tw.tween_property(panel, "position:y", top, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(2.6)
+	tw.tween_interval(6.0 if is_gift else 2.6)
 	tw.tween_property(panel, "position:y", -panel.size.y - 20.0, 0.3)
 	tw.tween_callback(_end_toast.bind(panel))
 	_sfx("notify")

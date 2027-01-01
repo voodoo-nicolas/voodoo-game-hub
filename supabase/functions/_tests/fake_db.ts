@@ -10,6 +10,7 @@ const PK: Record<string, string[]> = {
   blitz_best: ["user_id", "scope", "dur_s", "season"], daily: ["user_id", "day"], duels: ["code"],
   duel_results: ["code", "user_id"], certificates: ["token"], client_reports: ["id"],
   store_trials: ["user_id", "game"], store_entitlements: ["id"],
+  store_owned_codes: ["code"],
 };
 const DEFAULTS: Record<string, () => Row> = {
   profiles: () => ({ minor: false, lang: "es", created_at: new Date().toISOString() }),

@@ -7571,6 +7571,24 @@
    "date": "2026-12-31"
   },
   {
+   "file": "games/chess_3d/pieces.png",
+   "what": "Chess 3D, 2D view: the flat pieces as light layers (Chess 3D's own copy of games/chess/pieces.png)",
+   "source": "Made in code: tools/chess_pieces_bake.py",
+   "author": "Viral (Claude Code)",
+   "licence": "own work",
+   "url": "",
+   "date": "2026-12-31"
+  },
+  {
+   "file": "games/chess_3d/grain.png",
+   "what": "Chess 3D, 2D view: wood grain and marble veins of the flat boards (Chess 3D's own copy of games/chess/grain.png)",
+   "source": "Made in code: tools/chess_pieces_bake.py",
+   "author": "Viral (Claude Code)",
+   "licence": "own work",
+   "url": "",
+   "date": "2026-12-31"
+  },
+  {
    "file": "games/chess/puzzles.json",
    "what": "Chess 🧩 Puzzles: 3,060 puzzles (FEN, moves, rating, themes) chosen by tools/chess_puzzles.py",
    "source": "Lichess puzzle database, file of 2026-11-01, downloaded 2026-11-25",
@@ -14504,7 +14522,7 @@
    "processed_by": "Claude Code"
   },
   {
-   "file": "games/chess_3d/models/",
+   "file": "games/chess_3d/sets/basic/",
    "what": "Chess 3D figures: pawn and rider (Knight), bishop (Mage), queen (Rogue, gown and crown added), king (Ranger, crown added, white hair) with swords, shields and staff, merged into one mesh each and recoloured per army",
    "source": "KayKit Adventurers 2.0 FREE (owner's copy D:/dev/3d/kaykit/adventurers)",
    "author": "Kay Lousberg (www.kaylousberg.com)",
@@ -14515,7 +14533,7 @@
    "processed_by": "tools/chess_3d_bake.gd"
   },
   {
-   "file": "games/chess_3d/models/people.res",
+   "file": "games/chess_3d/sets/basic/people.res",
    "what": "Chess 3D: walking, fighting, casting, falling and cheering animations of the figures",
    "source": "KayKit Character Animations 1.1, Rig_Medium (owner's copy D:/dev/3d/kaykit/character-animations)",
    "author": "Kay Lousberg (www.kaylousberg.com)",
@@ -14526,7 +14544,7 @@
    "processed_by": "tools/chess_3d_bake.gd"
   },
   {
-   "file": "games/chess_3d/models/horse.scn",
+   "file": "games/chess_3d/sets/basic/horse.scn",
    "what": "Chess 3D: the knights' horse (horse_anims.res = its animations)",
    "source": "Ultimate Animated Animals (owner's copy D:/dev/3d/quaternius/ultimateanimatedanimals)",
    "author": "Quaternius",
@@ -14537,7 +14555,7 @@
    "processed_by": "tools/chess_3d_bake.gd: colours recoloured per army"
   },
   {
-   "file": "games/chess_3d/models/rook.scn",
+   "file": "games/chess_3d/sets/basic/rook.scn",
    "what": "Chess 3D: the walking stone tower",
    "source": "made by code: tools/chess_3d_bake.gd",
    "author": "Viral (self-made)",
@@ -14546,6 +14564,61 @@
    "url": "",
    "date": "2026-12-31",
    "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/chess_3d/sets/ninja/",
+   "what": "Chess 3D, the Ink Clan set: pawn and knight (Rogue_Hooded; the knight's straw hat is made by code), bishop (Mage without hat and cape, with a staff), queen (Rogue, crown added), king (Barbarian, crown added) with daggers, swords and a smoke bomb, merged into one mesh each and recoloured per army",
+   "source": "KayKit Adventurers 2.0 FREE (owner's copy D:/dev/3d/kaykit/adventurers)",
+   "author": "Kay Lousberg (www.kaylousberg.com)",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/kaykit_adventurers_CC0.txt",
+   "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+   "date": "2027-01-01",
+   "processed_by": "tools/chess_3d_bake.gd"
+  },
+  {
+   "file": "games/chess_3d/sets/crypt/",
+   "what": "Chess 3D, the Hollowmere Crypt set: skeleton pawn, knight (the headless skeleton with its axe, cape added), bishop (pointed hat and staff added), queen (crown and gown added) and king (crown and cape added), merged into one mesh each, bone recoloured per army; crypt_anims.res = their animations",
+   "source": "Pirate Kit, Characters_Skeleton and Characters_Skeleton_Headless (owner's copy D:/dev/3d/quaternius/piratekit)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_piratekit_CC0.txt",
+   "url": "https://quaternius.com/packs/piratekit.html",
+   "date": "2027-01-01",
+   "processed_by": "tools/chess_3d_bake.gd"
+  },
+  {
+   "file": "games/chess_3d/sets/pirates/",
+   "what": "Chess 3D, the Pirates set: pawn (Skeleton, head cloth added), knight (Mako), bishop (Henry), queen (Anne, head cloth and crown added), king (Captain Barbarossa), each merged with its weapon into one mesh and recoloured per army; pirates_anims.res = their animations. The rook (a powder keg on legs) is made by code on the skeleton of the KayKit Adventurers Knight (CC0, media/licenses/models/kaykit_adventurers_CC0.txt)",
+   "source": "Pirate Kit (owner's copy D:/dev/3d/quaternius/piratekit)",
+   "author": "Quaternius",
+   "licence": "CC0 1.0",
+   "proof": "media/licenses/models/quaternius_piratekit_CC0.txt",
+   "url": "https://quaternius.com/packs/piratekit.html",
+   "date": "2027-01-01",
+   "processed_by": "tools/chess_3d_bake.gd"
+  },
+  {
+   "file": "media/hub/game_art/chess_3d/tile.webp",
+   "what": "Hub art for chess_3d (tile 16:9): its own copy of the Chess tile, until the owner makes a picture for it",
+   "source": "owner preview picture D:/Dev/Minigame Art/Previews/Chess.png, copied from media/hub/game_art/chess/ (owner 2026-12-31: 'Copy the ones we are using now, for now')",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2027-01-01",
+   "processed_by": "byte copy"
+  },
+  {
+   "file": "media/hub/game_art/chess_3d/hero.webp",
+   "what": "Hub art for chess_3d (hero 16:9): its own copy of the Chess hero, until the owner makes a picture for it",
+   "source": "owner preview picture D:/Dev/Minigame Art/Previews/Chess.png, copied from media/hub/game_art/chess/ (owner 2026-12-31: 'Copy the ones we are using now, for now')",
+   "author": "Viral (owner art, Gemini/ChatGPT)",
+   "licence": "owner-proprietary",
+   "proof": "media/licenses/HUB_GAME_ART.md",
+   "url": "",
+   "date": "2027-01-01",
+   "processed_by": "byte copy"
   }
  ]
 }

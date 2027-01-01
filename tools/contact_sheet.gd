@@ -57,6 +57,10 @@ func _set_text_size(i: int) -> void:
 func _run() -> void:
 	await _wait(1.5)
 	game = current_scene
+	# a world the Landing shows (Chess 3D) may still be making its shaders on a first start: the shots wait for it
+	var from := Time.get_ticks_msec()
+	while game and game.has_method("review_ready") and not game.review_ready() and Time.get_ticks_msec() - from < 90000:
+		await process_frame
 	# a game's intro film (intro_film.gd: a CanvasLayer on layer 99 over the Landing) would be all the shots show
 	if game:
 		for ch in game.get_children():

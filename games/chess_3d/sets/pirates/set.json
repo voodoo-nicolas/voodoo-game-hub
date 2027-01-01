@@ -1,0 +1,145 @@
+{
+	"id": "pirates",
+	"name": "Pirates",
+	"name_es": "Piratas",
+	"about": "A captain and his crew: bony deckhands, a bard, a shark with a sword and a powder keg on legs.",
+	"about_es": "Un capitán y su tripulación: marineros en los huesos, un bardo, un tiburón con espada y un barril de pólvora con patas.",
+	"order": 30,
+	"unlock": [
+		{
+			"type": "purchase"
+		}
+	],
+	"recolour": true,
+	"anims": "pirates_anims",
+	"pieces": {
+		"pawn": {
+			"model": "pawn",
+			"size": 0.53,
+			"room": 0.36,
+			"height": 0.8
+		},
+		"knight": {
+			"model": "knight",
+			"size": 0.62,
+			"room": 0.42,
+			"height": 1.0,
+			"leaps": true
+		},
+		"bishop": {
+			"model": "bishop",
+			"size": 0.66,
+			"room": 0.4,
+			"height": 1.05,
+			"ranged": true
+		},
+		"rook": {
+			"model": "rook",
+			"anims": "",
+			"size": 0.47,
+			"idle": "idle",
+			"room": 0.42,
+			"height": 1.1,
+			"stone": true,
+			"heavy": true,
+			"guard": "idle",
+			"block": "hit"
+		},
+		"queen": {
+			"model": "queen",
+			"size": 0.78,
+			"room": 0.42,
+			"height": 1.3
+		},
+		"king": {
+			"model": "king",
+			"size": 0.84,
+			"room": 0.46,
+			"height": 1.5
+		}
+	},
+	"look": {
+		"light": {
+			"cloth": "2f6fe0",
+			"metal": "e3d8bd",
+			"deep": "6f6654",
+			"edge": "ffd98a"
+		},
+		"dark": {
+			"cloth": "b3202c",
+			"metal": "4a4a5c",
+			"deep": "15131d",
+			"edge": "ff5a3c"
+		}
+	},
+	"fight": {
+		"pawn": [
+			[
+				"punch",
+				"block"
+			],
+			[
+				"slash",
+				"kill"
+			]
+		],
+		"knight": [
+			[
+				"jump",
+				"hit"
+			],
+			[
+				"slash",
+				"kill"
+			]
+		],
+		"rook": [
+			[
+				"punch",
+				"block"
+			],
+			[
+				"chop2",
+				"kill"
+			]
+		],
+		"queen": [
+			[
+				"slash",
+				"block"
+			],
+			[
+				"punch",
+				"hit"
+			],
+			[
+				"slash",
+				"kill"
+			]
+		],
+		"king": [
+			[
+				"punch",
+				"block"
+			],
+			[
+				"slash",
+				"kill"
+			]
+		]
+	},
+	"answer": {
+		"knight": "slash",
+		"rook": "punch",
+		"queen": "slash",
+		"king": "slash"
+	},
+	"deaths": [
+		"death"
+	],
+	"board": {
+		"light": "d9c79a",
+		"dark": "2f6a78"
+	},
+	"sfx": {}
+}

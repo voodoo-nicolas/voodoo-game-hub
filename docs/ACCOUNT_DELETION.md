@@ -45,6 +45,7 @@ For the caller's user id, in this order. Missing tables are skipped.
 | `chess_daily` | `white`, `black` **and** `created_by` | Chess Daily (turn-based) games and challenges the player is in; the opponent loses that game too (since 2026-11-25; also cascades from `auth.users`) |
 | `store_trials` | `user_id` | free-trial start dates |
 | `store_entitlements` | `user_id` | subscriptions, grants, purchase tokens, order ids |
+| `store_owned_codes` | `redeemed_by` | the code that carried "bought this game in its own app" to the account (since 2026-12-31); the purchase can then be carried to another account with a new code |
 | `user_purchases`, `purchase_history` | `user_id` | legacy store tables (if they still exist) |
 | `founders` | `email` | founder (lifetime) list entry, if any |
 | `store_comp` | `email` | the owner's comp list entry (free full access), if any (since 2026-12-23) |

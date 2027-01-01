@@ -1,0 +1,4 @@
+No licence file was in the download.
+Quaternius releases this pack under CC0 1.0 Universal (public domain), as stated on https://quaternius.com/packs/piratekit.html (checked 2026-12-12: the page shows "CC0").
+https://creativecommons.org/publicdomain/zero/1.0/
+(Note written 2026-12-12 when unpacking.)

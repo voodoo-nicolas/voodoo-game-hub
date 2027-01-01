@@ -1,6 +1,6 @@
 {
- "hash": "ab76c8e1cadc5768",
- "date": "2026-12-31",
+ "hash": "8761903b4175ac75",
+ "date": "2027-01-01",
  "screens": [
   {
    "id": "landing",
@@ -9,6 +9,54 @@
    "run": "phone 405x720"
   },
   {
+   "id": "sets",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "sets_locked",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "modes",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "ongoing",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "learn",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "lessons",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "clock",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
    "id": "level",
    "boxes": 0,
    "names": [],
@@ -27,6 +75,21 @@
    "run": "phone 405x720"
   },
   {
+   "id": "flat",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "more",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@172 (PanelContainer)",
+    "Back to the game (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
    "id": "pause",
    "boxes": 0,
    "names": [],
@@ -36,17 +99,50 @@
    "id": "promo",
    "boxes": 2,
    "names": [
-    "@PanelContainer@135 (PanelContainer)",
+    "@PanelContainer@164 (PanelContainer)",
     "A queen (Button)"
    ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "two",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "lesson",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "lesson_flat",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "lesson_end",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@156 (PanelContainer)",
+    "Next: The Bishop (Button)"
+   ],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "film",
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "win",
    "boxes": 2,
    "names": [
-    "@PanelContainer@128 (PanelContainer)",
-    "@PanelContainer@599 (PanelContainer)"
+    "@PanelContainer@1102 (PanelContainer)",
+    "@PanelContainer@1739 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -57,6 +153,54 @@
    "run": "landscape 1280x720"
   },
   {
+   "id": "sets",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "sets_locked",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "modes",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "ongoing",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "learn",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "lessons",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "clock",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
    "id": "level",
    "boxes": 0,
    "names": [],
@@ -75,6 +219,21 @@
    "run": "landscape 1280x720"
   },
   {
+   "id": "flat",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "more",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@172 (PanelContainer)",
+    "Back to the game (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
    "id": "pause",
    "boxes": 0,
    "names": [],
@@ -84,17 +243,50 @@
    "id": "promo",
    "boxes": 2,
    "names": [
-    "@PanelContainer@135 (PanelContainer)",
+    "@PanelContainer@164 (PanelContainer)",
     "A queen (Button)"
    ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "two",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "lesson",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "lesson_flat",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "lesson_end",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@156 (PanelContainer)",
+    "Next: The Bishop (Button)"
+   ],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "film",
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "win",
    "boxes": 2,
    "names": [
-    "@PanelContainer@128 (PanelContainer)",
-    "@PanelContainer@599 (PanelContainer)"
+    "@PanelContainer@1104 (PanelContainer)",
+    "@PanelContainer@1741 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -105,6 +297,54 @@
    "run": "PC 1540x720"
   },
   {
+   "id": "sets",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "sets_locked",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "modes",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "ongoing",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "learn",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "lessons",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "shop",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "clock",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
    "id": "level",
    "boxes": 0,
    "names": [],
@@ -123,6 +363,21 @@
    "run": "PC 1540x720"
   },
   {
+   "id": "flat",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "more",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@172 (PanelContainer)",
+    "Back to the game (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
    "id": "pause",
    "boxes": 0,
    "names": [],
@@ -132,17 +387,50 @@
    "id": "promo",
    "boxes": 2,
    "names": [
-    "@PanelContainer@135 (PanelContainer)",
+    "@PanelContainer@164 (PanelContainer)",
     "A queen (Button)"
    ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "two",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "lesson",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "lesson_flat",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "lesson_end",
+   "boxes": 2,
+   "names": [
+    "@PanelContainer@156 (PanelContainer)",
+    "Next: The Bishop (Button)"
+   ],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "film",
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "win",
    "boxes": 2,
    "names": [
-    "@PanelContainer@128 (PanelContainer)",
-    "@PanelContainer@599 (PanelContainer)"
+    "@PanelContainer@1104 (PanelContainer)",
+    "@PanelContainer@1741 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

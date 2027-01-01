@@ -69,6 +69,9 @@ const MANIFEST_MAX_AGE_SEC := 300
 const STORE_HUB_PRODUCT := "hub_monthly"
 const STORE_GAME_PRODUCT := "game_%s_monthly"
 const STORE_BASE_PLAN := "monthly"
+## One-time items (owner 2026-12-31): a chess set for Chess 3D, `chess_set_<set id>`, bought once and kept.
+## NOT part of the hub subscription. docs/BILLING.md "One-time items"; the server's copy is _shared/store.ts.
+const STORE_ITEM_PREFIXES := ["chess_set_"]
 ## The Play Store package (the sideloaded APK is com.viral.voodoo).
 const PLAY_PACKAGE := "com.viral.gamehub"
 const PLAY_SUBSCRIPTIONS_URL := "https://play.google.com/store/account/subscriptions"

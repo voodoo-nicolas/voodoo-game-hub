@@ -204,6 +204,30 @@ func _live_autoload() -> void:
 	ok(AuthScript.friendly_error({"error_code": "over_email_send_rate_limit"}, "x") == "Too many tries. Wait a few minutes and try again.", "rate limit")
 	ok(AuthScript.friendly_error({}, "Something new") == "Something new", "unknown errors stay")
 
+	# One-time items and owned games (owner 2026-12-31; first user: Chess 3D's sets).
+	ok(StoreScript.is_item("chess_set_pirates") and not StoreScript.is_item("chess_set_") and not StoreScript.is_item("hub_monthly")
+		and not StoreScript.is_item("game_chess_monthly"), "is_item: only the one-time products")
+	store.status = fresh.call(member)
+	ok(not store.owns_item("chess_set_pirates") and not store.owns_game("ink_ninja"), "a subscriber owns no set and no game")
+	store.status = fresh.call([{"kind": "item", "product_id": "chess_set_pirates", "game": null, "state": "active", "expires": null},
+		{"kind": "solo", "product_id": "inkninja_unlock", "game": "ink_ninja", "state": "active", "expires": null}])
+	ok(store.owns_item("chess_set_pirates") and not store.owns_item("chess_set_crypt"), "owns_item: the set that was bought")
+	ok(store.owns_game("ink_ninja") and not store.owns_game("voodoo_iq"), "owns_game: bought in its own app")
+	ok(not store.is_subscribed() and store.demo("death"), "an item or an owned game is no subscription")
+	store.status = fresh.call([{"kind": "game", "product_id": "game_chess_monthly", "game": "chess", "state": "active", "expires": local + 1000}])
+	ok(store.owns_game("chess") and not store.owns_item("game_chess_monthly"), "a game bought in the hub counts as owned while it runs")
+	store.status = fresh.call([{"kind": "game", "product_id": "game_chess_monthly", "game": "chess", "state": "active", "expires": local - 10}])
+	ok(not store.owns_game("chess"), "and not once it ran out")
+	store.status = fresh.call([])
+	store._grant_fake("chess_set_pirates")
+	ok(store.owns_item("chess_set_pirates") and not store.is_subscribed(), "the PC test purchase of a set gives the set, nothing else")
+	ok(store.item_price("chess_set_pirates") == "", "no price until Play tells one")
+	var before: Dictionary = store._pending_purchases.duplicate()
+	store.buy_item("hub_monthly")        # not an item: nothing starts
+	store.report_purchase("inkninja_unlock", "fake-1")
+	store.report_purchase("inkninja_unlock", "")
+	ok(store._pending_purchases == before, "a test purchase is never sent to the server")
+
 	store.status = saved_status
 	catalog.store_config = was
 	await process_frame

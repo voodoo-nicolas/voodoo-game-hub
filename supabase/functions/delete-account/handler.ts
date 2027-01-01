@@ -47,6 +47,7 @@ export const USER_ROWS: [string, string][] = [
   // Store: trials, entitlements (incl. grants), legacy purchase tables. Nothing kept.
   ["store_trials", "user_id"],
   ["store_entitlements", "user_id"],
+  ["store_owned_codes", "redeemed_by"],
   ["user_purchases", "user_id"],
   ["purchase_history", "user_id"],
   // Founders list and the comp list (store_comp) are by email, handled in deleteAccount().
