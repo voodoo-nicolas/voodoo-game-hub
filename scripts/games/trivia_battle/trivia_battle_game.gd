@@ -138,6 +138,7 @@ func _build_ui() -> void:
 		"pause_plain": true,   # §19f: bare words
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "bolt", "play_color": Color("ffc42e"),  # STANDARDS §9.8a
 		"accent": HomeKit.MAGENTA,
 		"subtitle": "Same question, one phone, first tap wins.",
 		"logo": _draw_home_logo,
