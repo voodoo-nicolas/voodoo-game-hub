@@ -191,7 +191,7 @@
     "sniper_shot": {"version": 4, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/sniper_shot.pck", "scene": "res://scenes/games/sniper_shot/sniper_shot.tscn", "updated": "2026-12-31"},
     "sudoku": {"version": 25, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/sudoku.pck", "scene": "res://scenes/games/sudoku/sudoku.tscn", "updated": "2026-12-24"},
     "solitaire": {"version": 23, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/solitaire.pck", "scene": "res://scenes/games/solitaire/solitaire.tscn", "updated": "2026-12-25"},
-    "geometry_wars": {"version": 45, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/geometry_wars.pck", "scene": "res://scenes/games/geometry_wars/geometry_wars.tscn", "updated": "2026-12-24"},
+    "geometry_wars": {"version": 46, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/geometry_wars.pck", "scene": "res://scenes/games/geometry_wars/geometry_wars.tscn", "updated": "2026-12-31"},
     "tictactoe": {"version": 24, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/tictactoe.pck", "scene": "res://scenes/games/tictactoe/tictactoe.tscn", "updated": "2026-12-25"},
     "connect4": {"version": 27, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/connect4.pck", "scene": "res://scenes/games/connect4/connect4.tscn", "updated": "2026-12-31"},
     "g2048": {"version": 24, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/g2048.pck", "scene": "res://scenes/games/g2048/g2048.tscn", "updated": "2026-12-31"},
