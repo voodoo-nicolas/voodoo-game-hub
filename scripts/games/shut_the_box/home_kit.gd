@@ -1758,12 +1758,11 @@ class _PlayPlate extends Control:
 				_round(Rect2(Vector2(h * 0.2, h * 0.14) + sink, Vector2(w - h * 0.4, h * 0.72)), Color("0a1c30"), 8)
 				var surf := PackedVector2Array([Vector2(w - h * 0.3, h * 0.84) + sink, Vector2(h * 0.3, h * 0.84) + sink])
 				for i in 25:
-					surf.append(Vector2(h * 0.3 + (w - h * 0.6) * i / 24.0, h * (0.68 + 0.035 * sin(i * 1.1))) + sink)
-				draw_colored_polygon(surf, Color(c, 0.62))
+					surf.append(Vector2(h * 0.3 + (w - h * 0.6) * i / 24.0, h * (0.225 + 0.022 * sin(i * 1.1))) + sink)   # nearly full: the surface runs above the words, never through them
+				draw_colored_polygon(surf, c.darkened(0.58))
 				draw_polyline(surf.slice(2), c.lightened(0.5), 3.0, true)
-				for b5 in [[0.24, 0.77, 0.035], [0.3, 0.52, 0.03], [0.72, 0.77, 0.035], [0.8, 0.5, 0.03]]:
-					draw_arc(Vector2(w * b5[0], h * b5[1]) + sink, h * b5[2], 0, TAU, 14, Color(1, 1, 1, 0.6), 2.0, true)
-				draw_line(Vector2(h * 0.7, h * 0.24) + sink, Vector2(w - h * 0.7, h * 0.24) + sink, Color(1, 1, 1, 0.35), 4.0, true)
+				for b5 in [[h * 0.62, 0.74, 0.04], [h * 0.74, 0.55, 0.025], [w - h * 0.62, 0.7, 0.03], [w - h * 0.7, 0.42, 0.02]]:   # by the joints, clear of the words
+					draw_arc(Vector2(b5[0], h * b5[1]) + sink, h * b5[2], 0, TAU, 14, Color(1, 1, 1, 0.5), 1.5, true)
 				for x8 in [0.0, w - h * 0.5]:
 					_round(Rect2(Vector2(x8, h * 0.04) + sink + Vector2(0, 5), Vector2(h * 0.5, h * 0.92)), Color(0, 0, 0, 0.4), 8)
 					_round(Rect2(Vector2(x8, h * 0.04) + sink, Vector2(h * 0.5, h * 0.92)), Color("8a97aa"), 8)
