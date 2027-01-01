@@ -23,3 +23,7 @@ throttle|one Options menu with the controls in their own section, a torn orange 
 hover_duel|one Options menu, a cockpit display frame for CAMPAIGN / Fight! / Resume / Next battle instead of green, one highlighted button on the result card, no suggestions during play|controls
 tictactoe|one Options menu, a red card with a game of noughts and crosses for Easy / Resume / Play Again instead of green, no suggestions during play|game
 tilt_maze|one Options menu with the controls in their own section, a blue glass marble for LEVEL SELECT / Resume / Next maze instead of green, no suggestions during play|controls
+hanoi|one Options menu, four coloured discs on a peg for Single player / Resume / Play Again instead of green, no suggestions during play|game
+trace_it|one Options menu, a coral brush stroke for the main button / Draw it / Try again instead of green, no suggestions during play|game
+tri_peaks|one Options menu, three snowy peaks for Classic / Resume / New deal instead of green, no suggestions during play|game
+trivia|one Options menu, a quiz buzzer for Play / Resume / Play Again instead of green, no suggestions during play|game
