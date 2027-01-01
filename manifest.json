@@ -338,7 +338,7 @@
     "guess_person": {"version": 13, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/guess_person.pck", "scene": "res://scenes/games/guess_person/guess_person.tscn", "updated": "2026-12-31"},
     "water_flow": {"version": 16, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/water_flow.pck", "scene": "res://scenes/games/water_flow/water_flow.tscn", "updated": "2027-01-01"},
     "tank_clash": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/tank_clash.pck", "scene": "res://scenes/games/tank_clash/tank_clash.tscn", "updated": "2027-01-01"},
-    "word_wheel": {"version": 6, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/word_wheel.pck", "scene": "res://scenes/games/word_wheel/word_wheel.tscn", "updated": "2026-12-25"},
+    "word_wheel": {"version": 7, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/word_wheel.pck", "scene": "res://scenes/games/word_wheel/word_wheel.tscn", "updated": "2027-01-01"},
     "beached2": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/beached2.pck", "scene": "res://scenes/games/beached2/beached2.tscn", "updated": "2026-12-30"},
     "death": {"version": 16, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/death.pck", "scene": "res://scenes/games/death/death.tscn", "updated": "2026-12-31"},
     "runner2": {"version": 7, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/runner2.pck", "scene": "res://scenes/games/runner2/runner2.tscn", "updated": "2026-12-30"},
