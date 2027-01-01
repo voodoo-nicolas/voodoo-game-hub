@@ -5132,6 +5132,10 @@ func _review_world() -> void:
 	_build_world({"kind": "world"})
 	_begin()
 
+## The card is gone and the world is being played (`until:review_ready` in tools/box_steps.json).
+func review_ready() -> bool:
+	return started and not loading and (warm == null or not warm.busy)
+
 func review_close() -> void:
 	if map_open:
 		_toggle_map()
