@@ -146,6 +146,7 @@ func _build_ui() -> void:
 		"menu_color": Color("c8ff3c"),
 		"help": HELP,
 		"info": info,
+		"play_look": "portal", "play_color": Color("5fd0e8"),  # STANDARDS §9.8a
 		"accent": HomeKit.LIME,
 		"subtitle": "Five clues. The sooner you guess, the more it's worth.",
 		"logo": _draw_home_logo,
