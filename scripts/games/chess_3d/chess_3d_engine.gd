@@ -1181,7 +1181,7 @@ static func parse_pgn(text: String) -> Dictionary:
 	var semi := clean.find(";")
 	if semi >= 0:
 		clean = clean.substr(0, semi)
-	var e = load("res://scripts/games/chess/chess_engine.gd").new()
+	var e = load("res://scripts/games/chess_3d/chess_3d_engine.gd").new()   # its own file, never Chess's
 	var fen := str(headers.get("FEN", ""))
 	if fen != "" and is_valid_fen(fen):
 		e.load_fen(fen)

@@ -1,5 +1,5 @@
 {
- "hash": "843435c6384deb42",
+ "hash": "bf3120d2cbd1d62c",
  "date": "2026-12-31",
  "screens": [
   {
@@ -15,6 +15,12 @@
    "run": "phone 405x720"
   },
   {
+   "id": "ongoing",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
    "id": "clock",
    "boxes": 0,
    "names": [],
@@ -42,7 +48,7 @@
    "id": "more",
    "boxes": 2,
    "names": [
-    "@PanelContainer@149 (PanelContainer)",
+    "@PanelContainer@159 (PanelContainer)",
     "Back to the game (Button)"
    ],
    "run": "phone 405x720"
@@ -57,7 +63,7 @@
    "id": "promo",
    "boxes": 2,
    "names": [
-    "@PanelContainer@141 (PanelContainer)",
+    "@PanelContainer@151 (PanelContainer)",
     "A queen (Button)"
    ],
    "run": "phone 405x720"
@@ -69,11 +75,17 @@
    "run": "phone 405x720"
   },
   {
+   "id": "film",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
    "id": "win",
    "boxes": 2,
    "names": [
-    "@PanelContainer@134 (PanelContainer)",
-    "@PanelContainer@789 (PanelContainer)"
+    "@PanelContainer@135 (PanelContainer)",
+    "@PanelContainer@1014 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -90,6 +102,12 @@
    "run": "landscape 1280x720"
   },
   {
+   "id": "ongoing",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
    "id": "clock",
    "boxes": 0,
    "names": [],
@@ -117,7 +135,7 @@
    "id": "more",
    "boxes": 2,
    "names": [
-    "@PanelContainer@149 (PanelContainer)",
+    "@PanelContainer@159 (PanelContainer)",
     "Back to the game (Button)"
    ],
    "run": "landscape 1280x720"
@@ -132,7 +150,7 @@
    "id": "promo",
    "boxes": 2,
    "names": [
-    "@PanelContainer@141 (PanelContainer)",
+    "@PanelContainer@151 (PanelContainer)",
     "A queen (Button)"
    ],
    "run": "landscape 1280x720"
@@ -144,11 +162,17 @@
    "run": "landscape 1280x720"
   },
   {
+   "id": "film",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
    "id": "win",
    "boxes": 2,
    "names": [
-    "@PanelContainer@134 (PanelContainer)",
-    "@PanelContainer@789 (PanelContainer)"
+    "@PanelContainer@135 (PanelContainer)",
+    "@PanelContainer@1014 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -165,6 +189,12 @@
    "run": "PC 1540x720"
   },
   {
+   "id": "ongoing",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
    "id": "clock",
    "boxes": 0,
    "names": [],
@@ -192,7 +222,7 @@
    "id": "more",
    "boxes": 2,
    "names": [
-    "@PanelContainer@149 (PanelContainer)",
+    "@PanelContainer@159 (PanelContainer)",
     "Back to the game (Button)"
    ],
    "run": "PC 1540x720"
@@ -207,7 +237,7 @@
    "id": "promo",
    "boxes": 2,
    "names": [
-    "@PanelContainer@141 (PanelContainer)",
+    "@PanelContainer@151 (PanelContainer)",
     "A queen (Button)"
    ],
    "run": "PC 1540x720"
@@ -219,11 +249,17 @@
    "run": "PC 1540x720"
   },
   {
+   "id": "film",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
    "id": "win",
    "boxes": 2,
    "names": [
-    "@PanelContainer@134 (PanelContainer)",
-    "@PanelContainer@796 (PanelContainer)"
+    "@PanelContainer@135 (PanelContainer)",
+    "@PanelContainer@1014 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

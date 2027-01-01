@@ -19,6 +19,9 @@ const HOW := [
 	"The ⏱ chip in Modes sets a clock, such as 3+2: three minutes each and two seconds added after every move. Run out of time and you lose. A fight costs nobody time.",
 	"More has the draw offer and Resign. The computer takes a draw only when it stands worse.",
 	"A clean win against the computer moves your rating and earns points.",
+	"Up to six games stay where you left them: Modes > Ongoing. Starting a new game keeps the others; Restart in the pause menu replaces the one on the board.",
+	"Your last 50 finished games are in Records > My Games. Tap one to watch it again on the board, fights and all, or paste a game (PGN) or a position (FEN) copied from another chess app.",
+	"More also copies the game (PGN) or the position (FEN) for other chess apps.",
 ]
 const TIPS := [
 	"Bring out knights and bishops before the queen.",

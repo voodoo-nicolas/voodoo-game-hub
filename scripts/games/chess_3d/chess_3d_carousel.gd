@@ -259,6 +259,9 @@ class Menu extends Base:
 		var pair := Piece.new([6, 6])
 		pair.both = true
 		door(row, kit.tr("2 Players").to_upper(), pair, _on_two).name = "TwoPlayers"
+		var queue := Piece.new([1, 1, 1])
+		queue.both = true
+		door(row, kit.tr("Ongoing").to_upper(), queue, _on_ongoing).name = "Ongoing"
 		clock_chip = _chip(ms, "ClockChip", "clock")
 		# LEVEL: a door starts the game; the chip picks the army first
 		var lv := _slide("level", kit.tr("LEVEL"))
@@ -324,6 +327,9 @@ class Menu extends Base:
 
 	func _on_two() -> void:
 		kit.play_now(g.start_two)
+
+	func _on_ongoing() -> void:
+		g.shelf.open_ongoing()
 
 	func _on_army(army: int) -> void:
 		g.pick_army(army)

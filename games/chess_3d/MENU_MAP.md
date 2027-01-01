@@ -21,7 +21,10 @@ Built up step by step with the game (docs/claude/chess-3d.md "Where the build st
 | play screen, bottom row | Undo, hint, camera | same (Undo hides with Show > Take-backs off) |
 | first play, pause ❓, Records | How to Play | same |
 | Landing ← | Back to the hub | same |
-| *(coming)* | Ongoing games, My Games + replay + PGN / FEN | MODES > ONGOING; Records > stats > My Games |
+| (new) | Ongoing games (six at once): open, delete | MODES > ONGOING (a list card) |
+| (new) | My Games (last 50): replay on the board, paste PGN / FEN, play a pasted position | 🏆 Records > All stats > My Games |
+| (new) | Replay: first, back, play / stop, on, last; copy PGN / FEN | the play screen's bottom row while a finished game is watched; result card > Replay |
+| (new) | Copy PGN, copy FEN | play screen, More |
 | *(coming)* | Lessons, daily lesson, points shop | MODES > LEARN |
 | *(coming)* | Sets: pick, try, unlock | Landing > SETS |
 
@@ -30,7 +33,7 @@ Built up step by step with the game (docs/claude/chess-3d.md "Where the build st
 | Screen | Budget | Picture | Thread |
 |---|---|---|---|
 | Landing | PLAY + 1 (MODES; SETS coming) + 2 icons | the live board, a battle playing itself | the figures |
-| MODES | 2 doors (4 when ONGOING and LEARN are in) + clock chip | rook and knight / a light and a dark king | knight |
+| MODES | 3 doors (4 when LEARN is in) + clock chip | rook and knight / a light and a dark king / three pawns | knight |
 | LEVEL | 3 doors + army chip | pawn / knight + bishop / rook + queen + king | knight |
 | CLOCK | 4 doors, 2 x 2 | clock faces: the red slice is the time | knight |
 | YOUR ARMY | 2 arrows + 2 doors | a light king, a dark king in the picked colour | the kings |

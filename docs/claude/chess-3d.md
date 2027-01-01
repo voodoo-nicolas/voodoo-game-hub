@@ -19,6 +19,8 @@ stays in the dev category until he says it passed testing; own save files and ow
   signals `tapped(square)` / `settled`. **A move is a plan**: a list of [second, Callable] plus walks, one clock. `rush()` = a tap during a fight (4x),
   `finish()` = all of it now, `clear_plan()` = drop it. No tweens or awaits: add a step with `_at(t, func)`, `_walk`, `_blow`, `_sound`.
 - `_figure`: one piece; `play(clip)`, the knight's horse and rider translate clips into their own. Standing figures step every `lazy`-th frame.
+- `_progress`: what the player has built up (points, rating, record by colour, panels on / off, unlocked sets), merged with the account copy.
+  `_hud`: the drawn rows, move line and evaluation bar. `_shelf` + `_slots` + `_archive`: kept games (see "Where the build stands").
 - `_game`: the screen round a `_match` (`game`), the computer in a thread (it thinks while the figures still fight; `_token` throws away late
   answers), the Landing's battle (`SHOW`, a match of its own in the same world and SubViewport), undo = `game.take_back()`.
 
@@ -55,6 +57,12 @@ True first start: the Landing stands still 14.9 s + 5.5 s once (shaders), then t
 - Colours: `COLORS` in `chess_3d_figure.gd` (name, cloth, the enemy's colour); `paint(color, army)` dyes both armies, `sign_look` the flat signs. White keeps light armour, Black dark. Pref `color`.
 
 ## Where the build stands (second work order; update after every step)
+- 2026-12-31 step 6 done: `_shelf` (the kit cards for Ongoing Games and My Games, paste PGN / FEN) over `_slots` (six games at once;
+  `slot_id` = the one on the board; a new game from the menus keeps the old one, Restart replaces it, an ended game frees its slot and
+  RESUME points at the most recent one left) and `_archive` (50 finished games). "The film" (`film` in `_game`): a finished game played
+  again on the same board by the same match and view, fights and all; nothing is counted or saved while it runs. Copy PGN / FEN under More.
+  Found on the way: the engine copy's `parse_pgn` loaded Chess's engine file (the one link between the two games); it now loads its own,
+  and the `rules` test reads a PGN back.
 - 2026-12-31 steps 4 + 5 of the plan done (gap list, first half): `_progress` (points, rating, record by colour, unlocked sets; merged with
   the account copy under the cloud name `chess_3d`), two players on one phone, twelve clocks (`CLOCK_PRESETS`; the time runs only while
   nothing moves on the board), resign and draw offer (play screen > More), `_hud` (each army's row with clock, fallen pieces and lead;

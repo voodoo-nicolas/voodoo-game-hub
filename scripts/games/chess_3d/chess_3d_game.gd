@@ -11,6 +11,8 @@ extends Control
 ## Menus: carousel standard (chess_3d_carousel.gd, games/chess_3d/MENU_MAP.md). One look (no Skull mode yet).
 ## Helps: 💡 Hint (kit counter). ↶ Undo is free. A game with a hint or a take-back counts for no win.
 ## Two ways to play: against the computer, or two players on one phone. Clocks: CLOCK_PRESETS.
+## Kept games (chess_3d_shelf.gd): up to six going at once, the last 50 finished ones, and "the film": a finished
+## game played again on this same board, fights and all.
 
 const SoundLib = preload("res://scripts/games/chess_3d/sound_lib.gd")
 const Carousel = preload("res://scripts/games/chess_3d/chess_3d_carousel.gd")
@@ -19,6 +21,7 @@ const Match = preload("res://scripts/games/chess_3d/chess_3d_match.gd")
 const World = preload("res://scripts/games/chess_3d/chess_3d_world.gd")
 const Hud = preload("res://scripts/games/chess_3d/chess_3d_hud.gd")
 const Progress = preload("res://scripts/games/chess_3d/chess_3d_progress.gd")
+const Shelf = preload("res://scripts/games/chess_3d/chess_3d_shelf.gd")
 const Signs = preload("res://scripts/games/chess_3d/chess_3d_signs.gd")
 const HELP = preload("res://scripts/games/chess_3d/chess_3d_help.gd")
 const HomeKit = preload("res://scripts/games/chess_3d/home_kit.gd")
@@ -66,6 +69,13 @@ var helped: bool:
 		game.helped = v
 var progress: Progress
 var cloud: Node = null
+var shelf: Shelf
+var slot_id := ""                  # the slot of the game on the board among the ongoing games ("" until its first move)
+## The finished game being watched: {entry (as in My Games), ucis, auto}. Empty = no film.
+var film := {}
+var film_buttons: Array = []
+var film_dialog: ColorRect
+var _film_timer: Timer
 var world: World
 var view: SubViewport
 var backdrop: Control
@@ -127,6 +137,8 @@ func _ready() -> void:
 		if "merge_fn" in cloud:     # apps before the merge keep the fuller copy instead
 			cloud.merge_fn = Callable(Progress, "merge")
 		add_child(cloud)
+	shelf = Shelf.new(self)
+	shelf.migrate()
 	game = Match.new()
 	game.turn.connect(_on_turn)
 	game.rewound.connect(_on_rewound)
@@ -233,14 +245,35 @@ func _build_ui() -> void:
 	hint_btn = _button(tr("💡 Hint"), _on_hint)
 	view_btn = _button(tr("View"), _on_view)
 	more_btn = _button(tr("More"), _on_more)
-	for b in [undo_btn, hint_btn, view_btn, more_btn]:
+	# first / back / play-stop / on / last: drawn, so all five look alike on every phone
+	for spec in [["first", _film_step.bind(-100000)], ["back", _film_step.bind(-1)], ["play", _film_toggle], ["on", _film_step.bind(1)], ["last", _film_step.bind(100000)]]:
+		var fb := _button("", spec[1])
+		fb.name = "film_" + str(spec[0])
+		fb.visible = false
+		fb.draw.connect(_draw_film.bind(fb, spec[0]))
+		for sig in [fb.mouse_entered, fb.mouse_exited]:
+			sig.connect(fb.queue_redraw)
+		film_buttons.append(fb)
+	for b in [undo_btn, hint_btn, view_btn] + film_buttons + [more_btn]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		actions.add_child(b)
+	_film_timer = Timer.new()
+	_film_timer.one_shot = true
+	_film_timer.wait_time = 0.6
+	_film_timer.timeout.connect(_film_next)
+	add_child(_film_timer)
 
 	end_dialog = UI.build_dialog(" ", [
 		{"text": tr("Play again"), "action": _restart},
+		{"text": tr("▶ Replay"), "action": _replay_last},
 		{"text": tr("🏠 Home"), "action": _go_home},
 	], true)
+	film_dialog = UI.build_dialog(tr("Replay"), [
+		{"text": tr("Back to the replay"), "action": Callable()},
+		{"text": tr("📋 Copy PGN"), "action": _copy_pgn},
+		{"text": tr("📋 Copy FEN"), "action": _copy_fen},
+		{"text": tr("🏠 Home"), "action": _go_home},
+	])
 	promo_dialog = UI.build_dialog(tr("Your pawn becomes"), [
 		{"text": tr("A queen"), "action": _promote.bind(E.QUEEN)},
 		{"text": tr("A rook"), "action": _promote.bind(E.ROOK)},
@@ -251,12 +284,14 @@ func _build_ui() -> void:
 		{"text": tr("Back to the game"), "action": Callable()},
 		{"text": tr("½ Offer a draw"), "action": _on_draw},
 		{"text": tr("🏳 Resign"), "action": _on_resign},
+		{"text": tr("📋 Copy PGN"), "action": _copy_pgn},
+		{"text": tr("📋 Copy FEN"), "action": _copy_fen},
 	])
 	ask_dialog = UI.build_dialog(" ", [
 		{"text": tr("Yes"), "action": _ask_done},
 		{"text": tr("Cancel"), "action": Callable()},
 	], true)
-	for d in [end_dialog, promo_dialog, more_dialog, ask_dialog]:
+	for d in [end_dialog, promo_dialog, more_dialog, ask_dialog, film_dialog]:
 		d.color = Color(0, 0, 0, 0.45)
 		add_child(d)
 		_bare_dialog(d)
@@ -298,6 +333,7 @@ func _build_ui() -> void:
 		"board": "Wins",
 		"board_note": "Games won against the computer, at any level, without hints or take-backs.",
 		"options": _add_options,
+		"records_more": [["My Games", HomeKit.PURPLE, shelf.open_archive]],
 	})
 	add_child(home)
 	home.track_help_button(hint_btn, "💡 Hint")
@@ -321,8 +357,13 @@ func _fit() -> void:
 	if wide:                       # the words and buttons stand beside the board, which gets the whole height
 		bottom_margin.add_theme_constant_override("margin_left", int(size.x - SIDE))
 		bottom_margin.add_theme_constant_override("margin_right", 10)
-	undo_btn.visible = progress.panel_on("takebacks")
-	move_line.visible = progress.panel_on("moves")
+	var filming := not film.is_empty()
+	undo_btn.visible = progress.panel_on("takebacks") and not filming
+	hint_btn.visible = not filming
+	view_btn.visible = not filming
+	for b in film_buttons:
+		b.visible = filming
+	move_line.visible = progress.panel_on("moves") or filming
 	eval_bar.visible = progress.panel_on("eval")
 	var area: Rect2
 	if wide:                       # rows, moves and the bar in the left column, under the title
@@ -446,6 +487,30 @@ func paint_sky(c: Control) -> void:
 				c.draw_rect(Rect2(o.x + t[0] * w + m * w * 0.6, o.y - t[1] * w - w * 0.3, w * 0.35, w * 0.4), Color("1a1524"))
 		c.draw_rect(Rect2(o.x + 0.55 * w, o.y - 3.6 * w, w * 0.22, w * 0.4), Color("ffb84d"))
 
+## The film's buttons: triangles and bars.
+func _draw_film(b: Button, kind: String) -> void:
+	var c := b.size * 0.5
+	var ink := Carousel.ACCENT if b.is_hovered() or kind == "play" else INK     # the one that plays is gold and bigger
+	var h := 21.0 if kind == "play" else 14.0
+	var marks: Array = []          # [x offset, way: -1 / 1 a triangle pointing there, 0 a bar]
+	match kind:
+		"first": marks = [[-13.0, 0], [6.0, -1]]
+		"back": marks = [[0.0, -1]]
+		"play": marks = [[-8.0, 0], [8.0, 0]] if not film.is_empty() and film.get("auto", false) else [[2.0, 1]]
+		"on": marks = [[0.0, 1]]
+		"last": marks = [[-6.0, 1], [13.0, 0]]
+	for pass_no in 2:                  # a dark edge first, then the mark
+		var grow := 3.0 if pass_no == 0 else 0.0
+		var col := Color(0, 0, 0, 0.7) if pass_no == 0 else ink
+		for m in marks:
+			var x: float = c.x + m[0]
+			if int(m[1]) == 0:
+				b.draw_rect(Rect2(x - 3.0 - grow, c.y - h - grow, 6.0 + grow * 2.0, (h + grow) * 2.0), col)
+			else:
+				var w: float = h * 0.8 * m[1]
+				b.draw_colored_polygon(PackedVector2Array([Vector2(x - w - grow * m[1], c.y - h - grow * 1.6),
+					Vector2(x + w + grow * 1.6 * m[1], c.y), Vector2(x - w - grow * m[1], c.y + h + grow * 1.6)]), col)
+
 func _draw_pause(b: Button) -> void:
 	var c := b.size * 0.5
 	for dx in [-11.0, 5.0]:
@@ -457,7 +522,7 @@ func _fill_rows() -> void:
 	if rows.size() < 2 or game == null:
 		return
 	var lead: int = engine.material(E.WHITE) - engine.material(E.BLACK)
-	var shown: bool = playing or not moves.is_empty()
+	var shown: bool = playing or not moves.is_empty() or not film.is_empty()
 	for i in 2:
 		var army: int = -game.side if i == 0 else game.side
 		var row: Hud.SideRow = rows[i]
@@ -690,12 +755,28 @@ func _new_game() -> void:
 	_start({"mode": last_mode, "level": level, "side": side if last_mode == "cpu" else E.WHITE,
 		"clock_limit": p[0], "increment": p[1] if p[0] > 0 else 0})
 
-## The same kind of game again: its mode, level, army and clock.
+## The same kind of game again: its mode, level, army and clock. The game it replaces is gone.
 func _restart() -> void:
+	if not film.is_empty():
+		_film_step(-100000)
+		return
+	if slot_id != "":
+		shelf.drop(slot_id)
 	_start({"mode": game.mode, "level": game.level, "side": game.side, "clock_limit": game.clock_limit, "increment": game.increment})
 
+## A pasted position (My Games): against the computer at a level, or -1 = two players.
+func start_position(fen: String, lv: int) -> void:
+	var p: Array = CLOCK_PRESETS[clampi(clock, 0, CLOCK_PRESETS.size() - 1)]
+	_start({"mode": "cpu" if lv >= 0 else "local", "level": lv if lv >= 0 else level, "side": side if lv >= 0 else E.WHITE,
+		"fen": fen, "clock_limit": p[0], "increment": p[1] if p[0] > 0 else 0})
+
+## A new game. The one on the board before it, if still going, stays among the ongoing games.
 func _start(cfg: Dictionary) -> void:
+	if shelf.full(_start.bind(cfg)):
+		return
 	_stop_thinking()
+	slot_id = ""
+	film = {}
 	_counted = false
 	_quiet = true
 	game.start(cfg)
@@ -704,8 +785,9 @@ func _start(cfg: Dictionary) -> void:
 
 func _begin_play() -> void:
 	show_stop()
-	for d in [end_dialog, promo_dialog, more_dialog, ask_dialog]:
+	for d in [end_dialog, promo_dialog, more_dialog, ask_dialog, film_dialog]:
 		d.visible = false
+	_film_timer.stop()
 	pending = []
 	hint = []
 	picked = NONE
@@ -729,7 +811,11 @@ func _my_turn() -> bool:
 func _refresh() -> void:
 	title_label.text = tr(LEVELS[game.level]) if game.vs_computer() else tr("2 Players")
 	var text := ""
-	if engine.game_over:
+	if not film.is_empty():
+		var e: Dictionary = film.entry
+		title_label.text = "%s – %s" % [str(e.get("white", "")), str(e.get("black", ""))]
+		text = tr("Move %d of %d") % [moves.size(), film.ucis.size()] + " · " + str(e.get("result", "*"))
+	elif engine.game_over:
 		text = tr("Game over")
 	elif game.computer_to_move():
 		text = tr("The enemy is thinking...")
@@ -741,8 +827,11 @@ func _refresh() -> void:
 		text = tr("White to move") if game.to_move() == E.WHITE else tr("Black to move")
 	state_label.text = text
 	Carousel.Base.fit(state_label, 27, 215.0 if _wide() else maxf(120.0, size.x - 232.0))
+	Carousel.Base.fit(title_label, 38, 215.0 if _wide() else maxf(120.0, size.x - 232.0))
 	undo_btn.disabled = game.takeback_size() == 0
-	more_btn.disabled = not playing
+	more_btn.disabled = not playing and film.is_empty()
+	for b in film_buttons:
+		b.queue_redraw()
 	_fill_rows()
 	var marks := {}
 	if not moves.is_empty():
@@ -797,12 +886,15 @@ func _apply(from: Vector2i, to: Vector2i, into: int) -> void:
 func _on_turn(t: Dictionary) -> void:
 	picked = NONE
 	hint = []
+	if not film.is_empty():          # a game being watched: nothing is counted or saved
+		world.play(t)
+		_refresh()
+		return
 	if info and game.vs_computer() and int(t.side) == game.side and not Match.event_of(t, "capture").is_empty():
 		info.add("Captures")
 	world.play(t)
 	if engine.game_over:
 		playing = false
-		SaveUtil.delete(SAVE_PATH)
 	else:
 		_save_game()
 	_refresh()
@@ -811,9 +903,12 @@ func _on_turn(t: Dictionary) -> void:
 ## Every end of a game. One that came with a move is staged by the view first (see _on_settled); time running
 ## out, giving up and an agreed draw show at once (the beaten king still falls).
 func _on_ended(winner: int, reason: String) -> void:
+	if not film.is_empty():
+		return
 	playing = false
 	_stop_thinking()
-	SaveUtil.delete(SAVE_PATH)
+	shelf.drop(slot_id)            # its slot is free; RESUME opens the most recent game still going
+	slot_id = ""
 	for d in [promo_dialog, more_dialog, ask_dialog]:
 		d.visible = false
 	pending = []
@@ -831,6 +926,10 @@ func _on_settled() -> void:
 	if _show:
 		return
 	_refresh()
+	if not film.is_empty():
+		if film.auto:
+			_film_timer.start()
+		return
 	if engine.game_over:
 		_finish_game()
 	elif not _reply.is_empty():
@@ -940,8 +1039,103 @@ func _on_view() -> void:
 # ---------- more: a draw, giving up ----------
 
 func _on_more() -> void:
-	if playing and pending.is_empty():
+	if not film.is_empty():
+		film.auto = false
+		film_dialog.visible = true
+	elif playing and pending.is_empty():
 		more_dialog.visible = true
+
+# ---------- copying a game out, My Games ----------
+
+## This game as an entry of My Games (also what its PGN is made from).
+func _entry() -> Dictionary:
+	var two := not game.vs_computer()
+	var me := tr("You")
+	var it := tr("Computer (%s)") % tr(LEVELS[game.level])
+	return {"date": Time.get_date_string_from_system(),
+		"white": tr("White") if two else (me if game.side == E.WHITE else it),
+		"black": tr("Black") if two else (it if game.side == E.WHITE else me),
+		"result": engine.result_token(), "reason": engine.result_reason, "fen": game.start_fen,
+		"ucis": game.ucis.duplicate(), "sans": game.sans.duplicate(), "mode": game.mode,
+		"cpu": -1 if two else game.level, "side": game.side}
+
+func _copy_pgn() -> void:
+	DisplayServer.clipboard_set(Shelf.pgn_for(film.entry if not film.is_empty() else _entry()))
+	home.help_toast(tr("PGN copied: paste it into any chess app."))
+
+func _copy_fen() -> void:
+	DisplayServer.clipboard_set(engine.to_fen(moves.size() / 2 + 1))
+	home.help_toast(tr("FEN copied: the position as one line of text."))
+
+# ---------- the film: a finished game played again on the board ----------
+
+func open_film(e: Dictionary) -> void:
+	home.play_now(_begin_film.bind(e))
+
+func _replay_last() -> void:
+	_begin_film(_entry())
+
+func _begin_film(e: Dictionary) -> void:
+	_stop_thinking()
+	var fen := str(e.get("fen", ""))
+	# the moves as "e2e4": kept with the game, or read from its notation (a pasted PGN)
+	var probe := Match.new()
+	probe.start({"mode": "local", "fen": fen})
+	var u: Array = e.get("ucis", [])
+	var sans: Array = e.get("sans", [])
+	var by_uci: bool = not u.is_empty() and (sans.is_empty() or u.size() == sans.size())
+	for i in (u if by_uci else sans).size():
+		var m: Dictionary = E.parse_uci(str(u[i])) if by_uci else probe.engine.move_from_san(str(sans[i]))
+		if m.is_empty() or probe.play(m.from, m.to, m.promo if int(m.promo) > 0 else E.QUEEN).is_empty():
+			break
+	film = {"entry": e, "ucis": probe.ucis.duplicate(), "auto": false}
+	slot_id = ""
+	_counted = true
+	_quiet = true
+	game.start({"mode": "local", "fen": fen, "side": E.BLACK if int(e.get("side", 1)) < 0 else E.WHITE})
+	_quiet = false
+	_begin_play()
+	playing = false
+	_refresh()
+
+## To move `step` half-moves on. One step forward is played on the board, fights and all; anything else jumps.
+func _film_go(step: int) -> void:
+	if film.is_empty():
+		return
+	var at: int = moves.size()
+	var to := clampi(at + step, 0, film.ucis.size())
+	if to == at:
+		film.auto = false
+		_refresh()
+		return
+	if world.busy():
+		world.finish()
+	if to == at + 1:
+		game.play_uci(str(film.ucis[at]))
+	else:
+		game.from_save({"mode": "local", "fen": game.start_fen, "side": game.side, "moves": film.ucis.slice(0, to)})
+
+func _film_step(step: int) -> void:
+	if not film.is_empty():
+		film.auto = false
+		_film_timer.stop()
+		_film_go(step)
+
+## ⏯: the game plays itself, a move after each fight; again to stop. From the end it starts over.
+func _film_toggle() -> void:
+	if film.is_empty():
+		return
+	film.auto = not film.auto
+	if not film.auto:
+		_film_timer.stop()
+		return
+	if moves.size() >= film.ucis.size():
+		_film_go(-100000)
+	_film_go(1)
+
+func _film_next() -> void:
+	if not film.is_empty() and film.auto:
+		_film_go(1)
 
 ## A question with one answer that acts: `title` in big, `text` under it.
 func _ask(title: String, text: String, yes: String, action: Callable) -> void:
@@ -1005,6 +1199,7 @@ func _finish_game() -> void:
 		_: why = tr("Game over")
 	if not _counted:
 		_counted = true
+		shelf.add(_entry())
 		why += _count_game(w, two, won)
 		end_dialog.set_meta("why", why)
 	_dialog_title(end_dialog).text = title
@@ -1054,9 +1249,14 @@ func _notification(what: int) -> void:
 		_save_game()
 
 func _save_game() -> void:
-	if not playing or engine == null or engine.game_over or moves.is_empty():
+	if not playing or engine == null or engine.game_over or moves.is_empty() or not film.is_empty():
 		return
-	SaveUtil.write(SAVE_PATH, game.to_save())
+	if slot_id == "":
+		slot_id = Shelf.Slots.new_id()
+	var d: Dictionary = game.to_save()
+	d["slot"] = slot_id
+	SaveUtil.write(SAVE_PATH, d)
+	shelf.keep(slot_id, d)
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
@@ -1068,13 +1268,16 @@ func _resume_text() -> String:
 
 func _load_saved_game() -> void:
 	_stop_thinking()
+	film = {}
+	var d = SaveUtil.read(SAVE_PATH)
 	_quiet = true
-	var ok := game.from_save(SaveUtil.read(SAVE_PATH))
+	var ok := game.from_save(d)
 	_quiet = false
 	if not ok:
 		SaveUtil.delete(SAVE_PATH)
 		_new_game()
 		return
+	slot_id = str(d.get("slot", ""))
 	if game.vs_computer():
 		level = game.level
 		side = game.side
@@ -1088,6 +1291,8 @@ func review_from(list: Array, lv: int = 1, army: int = 1) -> void:
 		_stop_thinking()
 		level = lv
 		side = army
+		slot_id = ""
+		film = {}
 		_counted = false
 		_quiet = true
 		game.from_save({"moves": list, "level": lv, "side": army})
@@ -1107,6 +1312,12 @@ func review_two() -> void:
 
 func review_more() -> void:
 	_on_more()
+
+## The Landing's battle as a film, a few moves in.
+func review_film() -> void:
+	open_film({"date": "2026-12-31", "white": tr("You"), "black": tr("Computer (%s)") % tr(LEVELS[2]), "result": "1-0",
+		"fen": "", "ucis": SHOW.duplicate(), "sans": [], "side": 1})
+	_film_go(12)
 
 func review_pick() -> void:
 	_on_square(Vector2i(7, 5) if engine.board[7][5] != 0 else Vector2i(6, 3))

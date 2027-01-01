@@ -23780,5 +23780,17 @@
  "Modes has two players on one phone: White sits at the bottom, and View has a camera from the other seat.": "En Modos hay dos jugadores en un teléfono: las blancas van abajo, y Vista tiene una cámara desde el otro asiento.",
  "The ⏱ chip in Modes sets a clock, such as 3+2: three minutes each and two seconds added after every move. Run out of time and you lose. A fight costs nobody time.": "La ficha ⏱ de Modos pone un reloj, como 3+2: tres minutos para cada uno y dos segundos más tras cada jugada. Si se te acaba el tiempo, pierdes. Una pelea no le cuesta tiempo a nadie.",
  "More has the draw offer and Resign. The computer takes a draw only when it stands worse.": "En Más están la oferta de tablas y Rendirse. La computadora acepta tablas solo cuando está peor.",
- "A clean win against the computer moves your rating and earns points.": "Una victoria limpia contra la computadora mueve tu puntuación y da puntos."
+ "A clean win against the computer moves your rating and earns points.": "Una victoria limpia contra la computadora mueve tu puntuación y da puntos.",
+ "Back to the replay": "Volver a la repetición",
+ "My Games": "Mis partidas",
+ "All 6 games in use": "Las 6 partidas están en uso",
+ "Ongoing Games": "Partidas en curso",
+ "No games going. Start one from Computer or 2 Players.": "No hay partidas en curso. Empieza una en Computadora o 2 jugadores.",
+ "vs Computer: Easy": "Contra la computadora: fácil",
+ "vs Computer: Normal": "Contra la computadora: normal",
+ "vs Computer: Hard": "Contra la computadora: difícil",
+ "ONGOING": "EN CURSO",
+ "Up to six games stay where you left them: Modes > Ongoing. Starting a new game keeps the others; Restart in the pause menu replaces the one on the board.": "Hasta seis partidas quedan donde las dejaste: Modos > En curso. Empezar una nueva conserva las demás; Reiniciar, en el menú de pausa, reemplaza la del tablero.",
+ "Your last 50 finished games are in Records > My Games. Tap one to watch it again on the board, fights and all, or paste a game (PGN) or a position (FEN) copied from another chess app.": "Tus últimas 50 partidas terminadas están en Récords > Mis partidas. Toca una para verla otra vez en el tablero, con sus peleas, o pega una partida (PGN) o una posición (FEN) copiada de otra app de ajedrez.",
+ "More also copies the game (PGN) or the position (FEN) for other chess apps.": "Más también copia la partida (PGN) o la posición (FEN) para otras apps de ajedrez."
 }
