@@ -465,6 +465,7 @@ func _build_ui() -> void:
 		"landing_stars": 0,
 		"help": HELP,
 		"info": info,
+		"play_look": "scope", "play_color": Color("d8a03c"),  # STANDARDS §9.8a
 		"accent": ACCENT,
 		"subtitle": "One valley. One rifle. Wait for the breath, then squeeze.",
 		"logo": _draw_landing_scene,
@@ -481,6 +482,7 @@ func _build_ui() -> void:
 			{"text": "🛠 Armory", "sub": "Spend your pay on rifle upgrades", "action": _open_armory, "card": true},
 		],
 		"options": _add_game_options,
+		"options_controls": _add_control_options,
 		"save_path": SAVE_PATH,
 		"resume": _load_saved_game,
 		"resume_text": _resume_text,
@@ -495,6 +497,8 @@ func _build_ui() -> void:
 		"records": true,  # [Dec-2026 audit] STANDARDS §3: one 🏆 RECORDS (was 3 rows: 12 rows on the Landing)
 	})
 	add_child(home)
+	home.dress_play(brief_go)     # the briefing's Begin and the tour's Next match PLAY (§9.8a)
+	home.dress_play(coach_next)
 	warm.card({"title": tr("Getting the mission ready…"), "color": Color("ffb27a"), "dark": Color("0a0706"), "art": LANDING_ART, "top": 0.8}, warm, home)
 	warm.ahead(PLAIN, _ahead_steps, func(): return view, func() -> bool: return not playing)
 	home.track_help_button(help_btn, "🔭")
@@ -2303,12 +2307,17 @@ func _show_controls(tab: int) -> void:
 		line.add_child(how)
 		_controls_list.add_child(line)
 
-func _add_game_options(body: VBoxContainer) -> void:
-	body.add_child(home.section("Controls"))
+func _add_control_options(body: VBoxContainer) -> void:
 	body.add_child(home.choice_row(CONTROL_TABS, _device_tab(), _show_controls))
 	_controls_list = VBoxContainer.new()
 	body.add_child(_controls_list)
 	_show_controls(_device_tab())
+	body.add_child(home.section("Look up / down (drag, stick, keys)"))
+	body.add_child(home.choice_row(["Normal", "Inverted"], int(prefs.get("invy", 0)), _pick_pref.bind("invy")))
+	body.add_child(home.section("Hold button and zoom"))
+	body.add_child(home.choice_row(["Right hand", "Left hand"], 1 if prefs.get("left", false) else 0, _pick_hand))
+
+func _add_game_options(body: VBoxContainer) -> void:
 	body.add_child(home.section("Graphics"))
 	body.add_child(home.choice_row(["Auto", "Low", "Medium", "High"], clampi(int(prefs.get("gfx", 0)), 0, 3), _pick_gfx))
 	body.add_child(home.section("Hit effect"))
@@ -2322,10 +2331,6 @@ func _add_game_options(body: VBoxContainer) -> void:
 	body.add_child(home.choice_row(dots, _dot_index(), _pick_dot))
 	body.add_child(home.section("Bullet cam"))
 	body.add_child(home.choice_row(["On", "Off"], int(prefs.get("bulletcam", 0)), _pick_pref.bind("bulletcam")))
-	body.add_child(home.section("Look up / down (drag, stick, keys)"))
-	body.add_child(home.choice_row(["Normal", "Inverted"], int(prefs.get("invy", 0)), _pick_pref.bind("invy")))
-	body.add_child(home.section("Hold button and zoom"))
-	body.add_child(home.choice_row(["Right hand", "Left hand"], 1 if prefs.get("left", false) else 0, _pick_hand))
 
 ## The reticle dot: Red and Green for everyone, Amber and Blue while subscribed.
 const DOTS := [RED, Color("4dff6a"), Color("ffb52e"), Color("4db8ff")]
@@ -2753,10 +2758,13 @@ func _show_result() -> void:
 	end_msg.text = "\n".join(lines)
 	next_btn.visible = engine.mode == "contract" and won and engine.contract < E.CONTRACTS.size() - 1
 	if next_btn.visible:   # §19f: one box, the main step
+		if again_btn.has_node("PlayPlate"):   # the scope belongs to the main step only
+			again_btn.get_node("PlayPlate").free()
 		_bare(again_btn, Color.WHITE)
 	else:
 		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
 			again_btn.remove_theme_stylebox_override(st)
+		home.dress_play.call_deferred(again_btn)
 	_record(won, stars)
 	end_dialog.visible = true
 	_music("stop", "")

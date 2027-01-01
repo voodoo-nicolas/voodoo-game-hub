@@ -1,13 +1,11 @@
 {
- "hash": "dff2fbf234dc4d06",
- "date": "2026-12-31",
+ "hash": "4f6b4db42f5579f6",
+ "date": "2027-01-01",
  "screens": [
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "🎓  TUTORIAL (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -36,10 +34,9 @@
   },
   {
    "id": "brief",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "@PanelContainer@67 (PanelContainer)",
-    "▶ Begin (Button)"
+    "@PanelContainer@68 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -63,20 +60,17 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "@PanelContainer@55 (PanelContainer)",
-    "▶ Next contract (Button)",
-    "@PanelContainer@765 (PanelContainer)"
+    "@PanelContainer@56 (PanelContainer)",
+    "@PanelContainer@772 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "🎓  TUTORIAL (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -105,10 +99,9 @@
   },
   {
    "id": "brief",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "@PanelContainer@67 (PanelContainer)",
-    "▶ Begin (Button)"
+    "@PanelContainer@68 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -132,20 +125,17 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "@PanelContainer@55 (PanelContainer)",
-    "▶ Next contract (Button)",
-    "@PanelContainer@773 (PanelContainer)"
+    "@PanelContainer@56 (PanelContainer)",
+    "@PanelContainer@772 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "🎓  TUTORIAL (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -174,10 +164,9 @@
   },
   {
    "id": "brief",
-   "boxes": 2,
+   "boxes": 1,
    "names": [
-    "@PanelContainer@67 (PanelContainer)",
-    "▶ Begin (Button)"
+    "@PanelContainer@68 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   },
@@ -201,11 +190,10 @@
   },
   {
    "id": "result",
-   "boxes": 3,
+   "boxes": 2,
    "names": [
-    "@PanelContainer@55 (PanelContainer)",
-    "▶ Next contract (Button)",
-    "@PanelContainer@773 (PanelContainer)"
+    "@PanelContainer@56 (PanelContainer)",
+    "@PanelContainer@772 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }
