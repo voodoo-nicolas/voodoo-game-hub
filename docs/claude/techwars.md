@@ -80,6 +80,22 @@ before a release. Id, files and save keys stay `techwars`.
   aimed at, piece by piece, from its real `parts`), compass in degrees, map with a rim. The suit has one armor value: only its arms differ (ammo).
 - `review_hurt()` = worn suit, broken target, empty arm; dashboard shrinks on touch screens narrower than 20:9 so the buttons stay clear.
 
+## Pack 6 (owner's list of 2026-12-31: bigger maps, better graphics, clear upgrades, ways into the city, Gun drone, more enemies)
+- **Field** 364 m across (`Map.HALF`), the city stands in the middle (`Map.TOWN`), open land round it. `techwars_town.gd` = the newer houses, wall, gates, street corners.
+- **Ways in** (`Data.sneak(i)`, `WAYS_IN`, `techwars_entry.gd`): 23 missions begin outside the wall. Phase "choose": the camera hangs over the city, three
+  marks, GO IN. Guards (`post`) stand still until they see or hear you (event `alarm`). Engine: `sneaky`, `entry` (-1 = not chosen), `enter(k)`.
+  `map.limit` keeps every objective of such a mission inside the wall (`open_spot`); the canal also runs through the open land, out of it only with a jump.
+- **Upgrades** only add: frames take nothing away any more, `Data.suit(kit)` = the numbers, `UPGRADES[].gives / kg`. The Shop shows "120 → 140".
+- **Wingman** (`gunner`) picks the nearest robot it can see by itself, not what you aim at.
+- **Enemies**: mite, hopper (Leaper), wreck (Junker, sleeps as a car), jet, coil (drains jets), hurler (throws cars), digger (under the street), hive (lets mites out).
+  `FROM` = first mission of each kind, `LEADERS` = who can be a captain (crest, others shoot slower once it is down). `Data.title(r)` for names.
+- **Online**: `FIELD` goes with the host's state; another field = an older pack, the guest is told to update.
+- **`techwars_life.gd`**: stones and grass only round the camera (one draw call each, placed by the vertex shader), fires, smoke on the horizon, birds.
+  `Look.SKY` has sheet lightning (Harbor, Foundry, Core) and an aurora (Ice).
+- **Weak chips** (quality 0): `Look.plainly` drops shader lines that end in `//+`; `Maker.coarse` = fewer corners on what is round. Corners decide the speed there:
+  lab step `count` lists them by builder, `where` = time without one part, `speed`. Picture on Auto: `_breathe()` lowers the dots to 0.76 when a fight gets slow.
+  Measured on the owner's PC, looking over the whole city: about 30 ms a frame (pack 5: 25 ms, field less than half as big).
+
 ## Good to know
 - Parts change a robot: head off = shoots badly, right arm off = no gun, legs off = limps. Reactor on the back of big ones stuns.
 - Touch: the right arm fires by itself while the cross is on a robot (Options). `Drags` lets the thumb on a gun button aim too.

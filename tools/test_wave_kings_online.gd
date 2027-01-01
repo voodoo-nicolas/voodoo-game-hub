@@ -172,7 +172,13 @@ func _run() -> void:
 	Engine.time_scale = 1.0
 	for i in 3:
 		ok(games[i].engine.done, "Knockout: phone %d reached the end (%d still in)" % [i, 6 - games[i].engine.out_count])
-	ok(games[0].engine.results() == games[1].engine.results() and games[0].engine.results() == games[2].engine.results(), "Knockout: the same order everywhere (%s / %s / %s)" % [games[0].engine.results(), games[1].engine.results(), games[2].engine.results()])
+	# the order that counts is the one on the cards: the judge's word is on its way when a race has just ended
+	until = Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < until and not (games[0].over_shown and games[1].over_shown and games[2].over_shown):
+		await process_frame
+	var cards := games.map(func(g): return g.result.lines.filter(func(l): return int(l.id) >= 0).map(func(l): return int(l.id)))
+	ok(cards[0].size() == 6 and cards[0] == cards[1] and cards[0] == cards[2], "Knockout: the same order everywhere (%s / %s / %s)" % cards)
+	ok(games.all(func(g): return g.engine.results() == cards[0]), "Knockout: every engine has the order of the cards (%s)" % str(games.map(func(g): return g.engine.results())))
 	# the host's phone goes away in mid-race: the first guest drives the computer boats on
 	host.prefs.rule = "race"
 	host.on_next()

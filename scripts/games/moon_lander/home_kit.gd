@@ -1238,7 +1238,7 @@ func choice_row(names: Array, current: int, on_pick: Callable, _color: Color = C
 		b.button_pressed = i == current
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		# _style_toggle(b, BUTTON)  # was: a box per choice (Options went over the §19f budget)
-		bare_button(b, play_colour() if _opt_building else BUTTON)  # §19f: bare text, the picked one coloured and underlined
+		bare_button(b, _ink_colour() if _opt_building else BUTTON)  # §19f: bare text, the picked one coloured and underlined
 		b.pressed.connect(on_pick.bind(i))
 		row.add_child(b)
 	return row
@@ -1275,7 +1275,8 @@ func _dress_stack() -> void:
 const PLAY_LOOKS := ["ticket", "arrow", "ribbon", "slash", "keycap", "plaque", "brush", "chevrons", "medal",
 	"chip", "card", "plank", "stone", "pencil", "tiles", "bubble", "neon", "bulbs", "scroll", "hazard", "pixel",
 	"candy", "die", "gem", "wave", "flag", "target", "chalk", "patch", "rope", "paper", "bolt", "planet", "leaf",
-	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton", "piece", "bullet", "coffin"]
+	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton", "piece", "bullet", "coffin", "buzzer", "cell", "gostone", "rack",
+	"fan", "heart", "fish", "hexes", "photo", "marble", "candle", "wheel", "grid", "path", "clue", "pads", "synapse", "cord", "flame", "cup", "lamps", "mahjong", "seeds", "dots", "signpost", "pair", "mine", "tee", "sonar", "palette", "pool", "pyramid", "discs", "signal", "scope", "lily", "asteroid", "helm", "cloud", "pig", "calc", "flaps", "snake", "jet", "planchette", "warp", "nine", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo"]
 ## Only these nine are ever picked by themselves; the others are chosen for a game (cfg "play_look").
 const PLAY_AUTO := 9
 const PLAY_COLOURS := [Color("ff8a2a"), Color("ff4d5e"), Color("ec4fa8"), Color("9b4dff"), Color("2aa8ff"), Color("17c3c9"), Color("ffc533")]
@@ -1285,6 +1286,11 @@ func play_look() -> String:
 	if want == "own" or PLAY_LOOKS.has(want):
 		return want
 	return PLAY_LOOKS[absi(_game_id().hash()) % PLAY_AUTO]
+
+## The PLAY colour for thin things on the near-black Options page: a dark one is made light enough to read.
+func _ink_colour() -> Color:
+	var c := play_colour()
+	return Color.from_hsv(c.h, minf(c.s, 0.7), maxf(c.v, 0.9)) if c.get_luminance() < 0.32 else c
 
 func play_colour() -> Color:
 	if cfg.has("play_color"):
@@ -1313,7 +1319,7 @@ func dress_play(b: Button) -> void:
 ## own: the one button of the card that has a box (§19f), found by its words. cfg "result_own": true = leave them.
 const RESULT_WORDS := ["Play Again", "Play again", "Next Level", "Next level", "Try Again", "Try again", "New Game", "Retry", "Rematch", "REMATCH", "Next contract", "Continue",
 	"Next puzzle", "Next Puzzle", "Next hand", "Next Hand", "Next round", "New round", "NEXT RACE", "NEXT CUP", "Next picture",
-	"Next maze", "Next hole", "Next battle", "Next mission", "Next night", "New night", "Another word", "Another reading"]
+	"Next maze", "Next hole", "Next battle", "Next mission", "Next night", "New night", "Another word", "Another reading", "Next word"]
 
 func _on_game_node(n: Node) -> void:
 	if n is Button:
@@ -1359,33 +1365,35 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	plate.queue_redraw()
 	var h := maxf(b.size.y, b.custom_minimum_size.y)
 	var left: float = {"medal": h + 8.0, "slash": 44.0, "ticket": 34.0, "ribbon": 40.0, "chevrons": 52.0,
-		"chip": h + 10.0, "piece": h + 10.0, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
+		"chip": h + 10.0, "piece": h + 10.0, "gostone": h + 10.0, "rack": h * 0.92, "fan": h * 1.25, "fish": h * 0.84, "grid": h * 1.12, "path": h * 1.55, "clue": h * 1.22, "pads": h + 8.0, "synapse": h * 1.05, "cord": h * 0.95, "flame": h * 0.5, "cup": h * 1.3, "lamps": h * 1.25, "mahjong": h * 0.95, "seeds": h * 1.15, "dots": h * 0.95, "signpost": h * 0.5, "pair": h * 1.3, "mine": h * 1.1, "tee": h * 0.95, "sonar": h * 1.05, "palette": h * 1.35, "pool": h * 0.9, "pyramid": h * 1.35, "discs": h * 1.35, "signal": h * 1.25, "scope": h * 1.1, "lily": h * 1.3, "asteroid": h * 1.15, "helm": h * 1.1, "cloud": h * 0.6, "pig": h * 1.15, "calc": h * 1.15, "flaps": h * 0.4, "snake": h * 1.1, "jet": h * 1.25, "planchette": h * 1.1, "warp": h * 1.0, "nine": h * 1.15, "tank": h * 1.35, "arcana": h * 1.0, "lodge": h * 1.15, "pipe": h * 0.9, "wire": h * 0.9, "rungs": h * 0.55, "bonfire": h * 1.1, "portal": h * 1.1, "discs3": h * 1.2, "xo": h * 1.15, "hexes": h * 1.25, "photo": h * 1.0, "marble": h + 10.0, "candle": h * 0.62, "wheel": h + 10.0, "heart": h * 1.05, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
 		"bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0, "domino": h * 0.72, "book": 46.0, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4,
-		"paper": 50.0, "hud": 34.0, "carton": 58.0, "bullet": h * 0.32, "coffin": h * 0.42}.get(look, 24.0)
-	var right: float = {"arrow": h * 0.4 + 10.0, "ticket": 64.0, "ribbon": 40.0, "chevrons": 52.0, "slash": 30.0,
+		"paper": 50.0, "hud": 34.0, "carton": 58.0, "bullet": h * 0.32, "coffin": h * 0.42, "buzzer": h * 0.4, "cell": h * 1.0}.get(look, 24.0)
+	var right: float = {"arrow": h * 0.4 + 10.0, "ticket": 64.0, "ribbon": 40.0, "chevrons": 52.0, "slash": 30.0, "flame": h * 0.5, "seeds": h * (1.15 if h < 90.0 else 0.4), "dots": h * 0.95, "signpost": h * 0.6, "pool": h * 0.7, "tee": h * 0.8, "jet": h * 0.3, "pipe": h * 0.6, "wire": h * 0.9, "rungs": h * 0.55, "arcana": h * 0.35, "warp": h * 0.3, "cloud": h * 0.6, "snake": h * 0.5, "lily": h * 0.4,
 		"pencil": h * 0.85, "scroll": 44.0, "hazard": 54.0, "flag": h * 0.95, "bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0,
-		"domino": h * 0.72, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4, "hud": 34.0, "carton": 58.0, "bullet": h * 0.95, "coffin": h * 0.95}.get(look, 24.0)
+		"domino": h * 0.72, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4, "hud": 34.0, "carton": 58.0, "bullet": h * 0.95, "coffin": h * 0.95, "buzzer": h * 0.4, "cell": h * 0.45, "rack": h * 0.92, "fish": h * 0.88, "grid": h * 0.62, "hexes": h * 0.3, "photo": h * 0.3, "heart": h * 0.3}.get(look, 24.0)
 	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		var sb := StyleBoxEmpty.new()
 		sb.content_margin_left = left
 		sb.content_margin_right = right
-		sb.content_margin_top = {"crown": h * 0.2, "film": h * 0.14, "kerb": h * 0.1}.get(look, 4.0)
-		sb.content_margin_bottom = h * 0.26 if look in ["crown", "coffin"] and b.get_children().any(func(k): return k is Label) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0}.get(look, 4.0)
+		sb.content_margin_top = {"crown": h * 0.2, "flame": h * 0.24, "cloud": h * 0.22, "flaps": h * 0.24, "snake": h * 0.14, "film": h * 0.14, "kerb": h * 0.1}.get(look, 4.0)
+		sb.content_margin_bottom = h * 0.26 if look in ["crown", "coffin", "cell", "photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "path", "clue", "pads", "synapse", "cord", "flame", "cup", "lamps", "mahjong", "seeds", "dots", "signpost", "pair", "mine", "tee", "sonar", "palette", "pool", "pyramid", "discs", "signal", "scope", "lily", "asteroid", "helm", "cloud", "pig", "calc", "flaps", "snake", "jet", "planchette", "warp", "nine", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo", "fan", "marble", "candle", "wheel"] and b.get_children().any(func(k): return k is Label and k.visible) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0, "buzzer": h * 0.24}.get(look, 4.0)
 		b.add_theme_stylebox_override(st, sb)
-	if look in ["medal", "chip"] and b.text.begins_with("▶"):   # they carry a triangle of their own
+	if look in ["medal", "chip", "hexes", "pads", "dots"] and b.text.begins_with("▶"):   # they carry a triangle of their own
 		b.text = b.text.trim_prefix("▶").strip_edges()
-	var bare := look in ["chevrons", "medal", "chip", "piece", "die", "planet", "target", "neon", "hud", "chalk"]  # text on the background itself
+	var bare := look in ["chevrons", "medal", "chip", "piece", "die", "planet", "target", "neon", "hud", "chalk", "path", "pads", "cord", "dots", "fan", "marble", "candle", "wheel"]  # text on the background itself
 	var ink := Color.WHITE if bare or color.get_luminance() < 0.55 else Color("14121c")
 	match look:
 		"card", "domino", "bone":  # ivory things
 			ink = color.darkened(0.45) if color.get_luminance() > 0.35 else color
 		"paper":
 			ink = Color("1d2a5c")
-		"scroll", "carton":
+		"clue", "mahjong", "nine":
+			ink = Color("23262f")
+		"scroll", "carton", "gostone":
 			ink = Color("3a2310")
 		"neon":
 			ink = color.lerp(Color.WHITE, 0.55)
-		"plank", "stone", "brick", "book", "coffin", "hazard", "kerb", "film", "bulbs":  # drawn darker than the colour itself
+		"plank", "stone", "brick", "book", "coffin", "hazard", "kerb", "film", "bulbs", "buzzer", "cell", "rack", "fish", "hexes", "photo", "heart", "grid", "flame", "cup", "lamps", "seeds", "signpost", "pair", "mine", "sonar", "pool", "tee", "discs", "signal", "scope", "asteroid", "helm", "calc", "flaps", "snake", "lily", "pyramid", "jet", "planchette", "warp", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo":  # drawn darker than the colour itself
 			ink = Color("fff6e0")
 	var hide := look == "tiles"  # the plate writes the word itself, a letter to a tile
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
@@ -1393,6 +1401,12 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	for c in b.get_children():
 		if c is Label:   # the small line under PLAY ("Normal", "Level 12")
 			c.add_theme_color_override("font_color", Color(ink, 0.9))
+			if look in ["photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "path", "clue", "pads", "synapse", "cord", "flame", "cup", "lamps", "mahjong", "seeds", "dots", "signpost", "pair", "mine", "tee", "sonar", "palette", "pool", "pyramid", "discs", "signal", "scope", "lily", "asteroid", "helm", "cloud", "pig", "calc", "flaps", "snake", "jet", "planchette", "warp", "nine", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo", "fan", "marble", "candle", "wheel"] and not c.has_meta("shifted"):   # under the word, inside the shape
+				c.set_meta("shifted", true)
+				c.offset_left += left
+				c.offset_right -= right
+				c.offset_top -= h * 0.10
+				c.offset_bottom -= h * 0.10
 			if look in ["bullet", "coffin"] and not c.has_meta("shifted"):   # both lines stand on the brass / the lid, not under the tip / cross
 				c.set_meta("shifted", true)
 				c.offset_right -= h * (0.63 if look == "bullet" else 0.53)
@@ -1408,19 +1422,23 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	if not b.has_meta("fitted"):
 		b.set_meta("fitted", true)
 		b.resized.connect(fit)
-		if b.has_meta("fit"):   # a menu that sets the letter size after the button's size
-			b.theme_changed.connect(fit)
+		b.theme_changed.connect(fit)   # a menu may set the letter size after the button's size
 
 ## The words of a dressed button never run off its shape: smaller letters when they would.
 static func _fit_dressed(b: Button, margins: float) -> void:
-	if b.size.x < 60.0 or (b.clip_text and not b.has_meta("go") and not b.has_meta("fit")) or b.autowrap_mode != TextServer.AUTOWRAP_OFF:
+	if b.size.x < 60.0 or b.autowrap_mode != TextServer.AUTOWRAP_OFF:
 		return
 	var font := b.get_theme_font("font")
 	var fs := b.get_theme_font_size("font_size")
 	if b.has_meta("fit_to") and int(b.get_meta("fit_to")) == fs:
 		fs = int(b.get_meta("fit_from"))
 	var want := fs
-	var room := b.size.x - margins - 4.0
+	var box := b.get_theme_stylebox("normal")   # the margins as they are now (a menu may have dressed it again, taller)
+	var room := b.size.x - (box.content_margin_left + box.content_margin_right if box else margins) - 4.0
+	if b.icon != null:
+		room -= minf(b.icon.get_width(), float(b.get_theme_constant("icon_max_width")) if b.get_theme_constant("icon_max_width") > 0 else INF) + b.get_theme_constant("h_separation")
+	if b.get_children().any(func(k): return k is Label and k.visible and k.has_meta("shifted")):
+		fs = mini(fs, int(b.size.y * 0.40))   # two lines share the shape
 	while fs > 16:
 		var w := 0.0
 		for line in b.text.split("\n"):
@@ -1582,6 +1600,803 @@ class _PlayPlate extends Control:
 				draw_arc(mid, r * 0.88, PI * 1.05, PI * 1.75, 20, Color(1, 1, 1, 0.45), 3.0, true)
 				draw_colored_polygon(_pts([Vector2(-0.42, 0.30), Vector2(-0.46, -0.22), Vector2(-0.20, 0.02), Vector2(0.0, -0.38),
 					Vector2(0.20, 0.02), Vector2(0.46, -0.22), Vector2(0.42, 0.30)].map(func(p): return p * r), mid), Color("ffd66b"))
+			"fan":  # a hand of three cards, the word on a dark strip
+				var y0 := h * 0.5 + sink.y * 0.5
+				_round(Rect2(h * 0.6, h * 0.14, w - h * 0.6, h * 0.72), Color(0, 0, 0, 0.5), h * 0.14)
+				draw_rect(Rect2(h * 1.2, h * 0.84, w - h * 1.3, 3), c)
+				var cw := h * 0.52
+				var ch := h * 0.78
+				for i in 3:
+					draw_set_transform(Vector2(h * (0.36 + 0.24 * i), y0 + absf(i - 1.0) * h * 0.05), (i - 1) * 0.26)
+					_round(Rect2(-cw / 2.0 + 2, -ch / 2.0 + 4, cw, ch), Color(0, 0, 0, 0.35), 7)
+					_round(Rect2(-cw / 2.0, -ch / 2.0, cw, ch), Color("fffaf0"), 7)
+					_frame(Rect2(-cw / 2.0 + 1, -ch / 2.0 + 1, cw - 2, ch - 2), c if i == 2 else c.lerp(Color("fffaf0"), 0.5), 2.0, 6)
+					if i == 2:
+						_heart(Vector2(0, -h * 0.02), h * 0.13, Color("d92b3a"))
+					elif i == 0:
+						_heart(Vector2(-cw * 0.28, -ch * 0.30), h * 0.055, Color("d92b3a"))
+					else:   # a spade: a heart upside down on a foot
+						var sp := Vector2(-cw * 0.24, -ch * 0.29)
+						var s := h * 0.06
+						draw_circle(sp + Vector2(-s * 0.5, s * 0.3), s * 0.56, Color("22222c"))
+						draw_circle(sp + Vector2(s * 0.5, s * 0.3), s * 0.56, Color("22222c"))
+						draw_colored_polygon(_pts([Vector2(-s, s * 0.1), Vector2(0, -s * 1.1), Vector2(s, s * 0.1), Vector2(0, s * 0.5)], sp), Color("22222c"))
+						_tri_up(sp + Vector2(0, s * 1.0), s * 0.6, Color("22222c"))
+				draw_set_transform(Vector2.ZERO)
+			"clue":  # a cross-sums clue square (two sums over a diagonal), then a run of white squares
+				_round(Rect2(drop, Vector2(w, h)), shade, 6)
+				_round(Rect2(sink, Vector2(w, h)), Color("fffdf4"), 6)
+				var sq := Rect2(sink, Vector2(h, h))
+				_round(sq, Color("23262f"), 6)
+				draw_colored_polygon(PackedVector2Array([sq.position + Vector2(h * 0.1, h * 0.04), sq.position + Vector2(h * 0.96, h * 0.04), sq.position + Vector2(h * 0.96, h * 0.9)]), c)
+				draw_line(sq.position + Vector2(h * 0.05, h * 0.05), sq.end - Vector2(h * 0.05, h * 0.05), Color("fffdf4"), 3.0, true)
+				draw_string(ThemeDB.fallback_font, sq.position + Vector2(h * 0.46, h * 0.42), "9", HORIZONTAL_ALIGNMENT_CENTER, h * 0.5, int(h * 0.32), Color("14121c") if c.get_luminance() > 0.45 else Color.WHITE)
+				draw_string(ThemeDB.fallback_font, sq.position + Vector2(h * 0.02, h * 0.88), "16", HORIZONTAL_ALIGNMENT_CENTER, h * 0.56, int(h * 0.32), Color.WHITE)
+				var gx := h * 2.0
+				while gx < w - 6.0:
+					draw_line(Vector2(gx, 4) + sink, Vector2(gx, h - 4) + sink, Color(0.1, 0.1, 0.14, 0.13), 2.0)
+					gx += h
+			"pads":  # four coloured pads round a button (Simon says), the word on a dark strip
+				var r := h * 0.48
+				var mid := Vector2(r + 2, h * 0.5) + sink * 0.5
+				_round(Rect2(r, h * 0.14, w - r, h * 0.72), Color(0, 0, 0, 0.5), h * 0.36)
+				draw_rect(Rect2(h * 1.1, h * 0.82, w - h * 1.4, 3), c)
+				draw_circle(mid + Vector2(0, 4), r, Color(0, 0, 0, 0.45))
+				draw_circle(mid, r, Color("15161c"))
+				var pad := [Color("e8413c"), Color("2f7de8"), Color("f7c92e"), Color("2fb457")]
+				for i in 4:
+					draw_arc(mid, r * 0.64, TAU * i / 4.0 - PI / 2.0 + 0.1, TAU * (i + 1) / 4.0 - PI / 2.0 - 0.1, 14, pad[i], r * 0.44, true)
+				_tri(mid, r * 0.22, Color("fff6e0"))
+			"jet":  # a fighter crossing the night, its trail under the word
+				_round(Rect2(Vector2(h * 0.3, h * 0.14) + drop, Vector2(w - h * 0.3, h * 0.72)), shade, 8)
+				_round(Rect2(Vector2(h * 0.3, h * 0.14) + sink, Vector2(w - h * 0.3, h * 0.72)), c.darkened(0.68), 8)
+				_frame(Rect2(Vector2(h * 0.3, h * 0.14) + sink, Vector2(w - h * 0.3, h * 0.72)), c, 3.0, 8)
+				for i in 3:
+					draw_line(Vector2(h * 1.2, h * (0.3 + 0.2 * i)) + sink, Vector2(w - h * (0.3 + 0.3 * ((i + 1) % 2)), h * (0.3 + 0.2 * i)) + sink, Color(c, 0.22), 3.0, true)
+				var jp := Vector2(h * 0.62, h * 0.5) + sink
+				draw_colored_polygon(PackedVector2Array([jp + Vector2(-h * 0.36, -h * 0.07), jp + Vector2(-h * 0.62, 0), jp + Vector2(-h * 0.36, h * 0.07)]), Color("ffb42e"))
+				draw_colored_polygon(PackedVector2Array([jp + Vector2(h * 0.12, 0), jp + Vector2(-h * 0.26, -h * 0.46), jp + Vector2(-h * 0.38, -h * 0.46), jp + Vector2(-h * 0.2, 0), jp + Vector2(-h * 0.38, h * 0.46), jp + Vector2(-h * 0.26, h * 0.46)]), c.darkened(0.15))
+				draw_colored_polygon(PackedVector2Array([jp + Vector2(h * 0.52, 0), jp + Vector2(h * 0.2, -h * 0.1), jp + Vector2(-h * 0.36, -h * 0.09), jp + Vector2(-h * 0.36, h * 0.09), jp + Vector2(h * 0.2, h * 0.1)]), Color("dfe6f2"))
+				draw_colored_polygon(PackedVector2Array([jp + Vector2(h * 0.34, 0), jp + Vector2(h * 0.16, -h * 0.055), jp + Vector2(h * 0.04, 0), jp + Vector2(h * 0.16, h * 0.055)]), Color("2a6ad0"))
+			"planchette":  # the pointer of a spirit board on old wood
+				_round(Rect2(drop, Vector2(w, h)), shade.darkened(0.4), h * 0.2)
+				_round(Rect2(sink, Vector2(w, h)), Color("2b1a10"), h * 0.2)
+				_frame(Rect2(sink, Vector2(w, h)).grow(-4), Color(c, 0.75), 2.0, h * 0.16)
+				for i in 4:
+					draw_line(Vector2(h * 1.15, h * (0.2 + 0.2 * i)) + sink, Vector2(w - h * 0.2, h * (0.22 + 0.19 * i)) + sink, Color(1, 0.8, 0.5, 0.06), 2.0, true)
+				var pc := Vector2(h * 0.5, h * 0.44) + sink
+				var plan := PackedVector2Array()
+				for i in 19:
+					var a5 := -PI - 0.35 + (PI + 0.7) * i / 18.0
+					plan.append(pc + Vector2(cos(a5), sin(a5)) * h * 0.34)
+				plan.append(pc + Vector2(0, h * 0.52))
+				draw_circle(pc, h * 0.44, Color(c, 0.16))
+				draw_colored_polygon(plan, Color("c99a5c"))
+				plan.append(plan[0])
+				draw_polyline(plan, Color("6b4220"), 3.0, true)
+				draw_circle(pc, h * 0.17, Color("6b4220"))
+				draw_circle(pc, h * 0.14, c)
+				draw_circle(pc, h * 0.07, c.lightened(0.7))
+			"warp":  # stars rushing past, a little ship riding ahead of them
+				_round(Rect2(drop, Vector2(w, h)), shade, h * 0.5)
+				_round(Rect2(sink, Vector2(w, h)), Color("080a22"), h * 0.5)
+				var wc := Vector2(h * 0.55, h * 0.5) + sink
+				for i in 16:
+					var d5 := Vector2.RIGHT.rotated(TAU * i / 16.0 + 0.1)
+					var reach: float = h * (0.44 if absf(d5.y) > 0.35 else 0.46)
+					draw_line(wc + d5 * h * 0.17, wc + d5 * reach, [c, Color("ff5fd0"), Color("fff6c8")][i % 3], 2.5, true)
+				for i in 7:
+					var y6: float = h * [0.24, 0.72, 0.16, 0.82, 0.3, 0.68, 0.22][i]
+					var x6: float = h * 1.3 + (w - h * 2.0) * i / 7.0
+					draw_line(Vector2(x6, y6) + sink, Vector2(x6 + h * 0.3, y6) + sink, Color(c, 0.4), 2.0, true)
+				_frame(Rect2(sink, Vector2(w, h)), c, 3.0, h * 0.5)
+				draw_colored_polygon(PackedVector2Array([wc + Vector2(h * 0.24, 0), wc + Vector2(-h * 0.16, -h * 0.17), wc + Vector2(-h * 0.07, 0), wc + Vector2(-h * 0.16, h * 0.17)]), Color("f4f8ff"))
+				draw_circle(wc + Vector2(-h * 0.13, 0), h * 0.05, Color("ff8a2e"))
+			"nine":  # a box of nine squares, a few filled in, on paper
+				_round(Rect2(drop, Vector2(w, h)), shade, 6)
+				_round(Rect2(sink, Vector2(w, h)), Color("fbf7ea"), 6)
+				_round(Rect2(Vector2(h * 1.02, 0) + sink, Vector2(5, h)), c, 0)
+				var cs: float = h * 0.3
+				for i in 9:
+					var nr := Rect2(Vector2(h * 0.06 + cs * (i % 3), h * 0.05 + cs * (i / 3)) + sink, Vector2(cs, cs))
+					if i == 4:
+						draw_rect(nr, Color(c, 0.9))
+					draw_rect(nr, Color("3a4358"), false, 1.5)
+					var dig: String = ["5", "", "9", "", "7", "", "2", "", "4"][i]
+					if dig != "":
+						draw_string(ThemeDB.fallback_font, nr.position + Vector2(0, cs * 0.8), dig, HORIZONTAL_ALIGNMENT_CENTER, cs, int(cs * 0.8), Color.WHITE if i == 4 else Color("23262f"))
+				draw_rect(Rect2(Vector2(h * 0.06, h * 0.05) + sink, Vector2(cs * 3, cs * 3)), Color("23262f"), false, 3.5)
+			"tank":  # a tank rolling along on its tracks, armour plate behind the word
+				_round(Rect2(drop, Vector2(w, h)), shade.darkened(0.3), 6)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.45), 6)
+				for x7 in [h * 1.42, w - 14.0]:
+					for y7 in [14.0, h - 14.0]:
+						draw_circle(Vector2(x7, y7) + sink, 5.0, c.darkened(0.7))
+						draw_circle(Vector2(x7 - 1, y7 - 1) + sink, 3.0, c.lightened(0.25))
+				var steel := c.lightened(0.12)
+				draw_line(Vector2(h * 0.72, h * 0.31) + sink, Vector2(h * 1.32, h * 0.21) + sink, steel.darkened(0.35), h * 0.085, true)
+				_round(Rect2(Vector2(h * 0.36, h * 0.17) + sink, Vector2(h * 0.46, h * 0.28)), steel, h * 0.09)
+				_shape([Vector2(h * 0.1, h * 0.44), Vector2(h * 1.12, h * 0.44), Vector2(h * 1.22, h * 0.58), Vector2(h * 0.06, h * 0.58)], steel.darkened(0.15), sink)
+				_round(Rect2(Vector2(h * 0.05, h * 0.55) + sink, Vector2(h * 1.18, h * 0.33)), Color("15161c"), h * 0.16)
+				for i in 5:
+					draw_circle(Vector2(h * (0.22 + 0.21 * i), h * 0.715) + sink, h * 0.09, Color("5a5f6a"))
+					draw_circle(Vector2(h * (0.22 + 0.21 * i), h * 0.715) + sink, h * 0.035, Color("15161c"))
+			"arcana":  # a tarot card's gilt frame, a sun and moon at one end, stars at the other
+				_round(Rect2(drop, Vector2(w, h)), Color("150a28"), 14)
+				_round(Rect2(sink, Vector2(w, h)), Color("2e1656"), 14)
+				_frame(Rect2(sink, Vector2(w, h)), c, 3.0, 14)
+				_frame(Rect2(sink, Vector2(w, h)).grow(-8), Color(c, 0.6), 1.5, 9)
+				var su := Vector2(h * 0.55, h * 0.5) + sink
+				for i in 12:
+					var d6 := Vector2.RIGHT.rotated(TAU * i / 12.0)
+					draw_colored_polygon(PackedVector2Array([su + d6 * h * (0.36 if i % 2 == 0 else 0.29), su + d6.rotated(0.17) * h * 0.2, su + d6.rotated(-0.17) * h * 0.2]), c)
+				draw_circle(su, h * 0.2, c)
+				draw_circle(su, h * 0.165, Color("2e1656"))
+				draw_circle(su, h * 0.125, Color("fff0c0"))
+				draw_circle(su + Vector2(h * 0.06, -h * 0.03), h * 0.105, Color("2e1656"))
+				for s4 in [[0.42, 0.34, 0.09], [0.3, 0.66, 0.06], [0.6, 0.7, 0.045]]:
+					var p7 := Vector2(w - h * s4[0], h * s4[1]) + sink
+					var r7: float = h * s4[2]
+					draw_colored_polygon(PackedVector2Array([p7 + Vector2(0, -r7), p7 + Vector2(r7 * 0.25, -r7 * 0.25), p7 + Vector2(r7, 0), p7 + Vector2(r7 * 0.25, r7 * 0.25), p7 + Vector2(0, r7), p7 + Vector2(-r7 * 0.25, r7 * 0.25), p7 + Vector2(-r7, 0), p7 + Vector2(-r7 * 0.25, -r7 * 0.25)]), c)
+			"lodge":  # a sawn log with a stag's antlers at one end
+				_round(Rect2(Vector2(h * 0.2, h * 0.12) + drop, Vector2(w - h * 0.2, h * 0.8)), shade.darkened(0.3), h * 0.4)
+				_round(Rect2(Vector2(h * 0.2, h * 0.12) + sink, Vector2(w - h * 0.2, h * 0.8)), c.darkened(0.5), h * 0.4)
+				for i in 4:
+					draw_line(Vector2(h * 1.0, h * (0.26 + 0.17 * i)) + sink, Vector2(w - h * (0.3 + 0.2 * (i % 2)), h * (0.25 + 0.175 * i)) + sink, c.darkened(0.66), 3.0, true)
+				var lg := Vector2(h * 0.52, h * 0.52) + sink
+				draw_circle(lg, h * 0.41, c.darkened(0.62))
+				draw_circle(lg, h * 0.36, Color("e2bd86"))
+				draw_arc(lg, h * 0.28, 0, TAU, 32, Color("c2935a"), 2.0, true)
+				var horn := Color("4a2a14")
+				for sx in [-1.0, 1.0]:
+					draw_polyline(PackedVector2Array([lg + Vector2(sx * h * 0.04, h * 0.04), lg + Vector2(sx * h * 0.15, -h * 0.04), lg + Vector2(sx * h * 0.23, -h * 0.17), lg + Vector2(sx * h * 0.19, -h * 0.3)]), horn, h * 0.045, true)
+					draw_line(lg + Vector2(sx * h * 0.15, -h * 0.04), lg + Vector2(sx * h * 0.11, -h * 0.2), horn, h * 0.035, true)
+					draw_line(lg + Vector2(sx * h * 0.21, -h * 0.13), lg + Vector2(sx * h * 0.31, -h * 0.2), horn, h * 0.035, true)
+					draw_line(lg + Vector2(sx * h * 0.05, h * 0.06), lg + Vector2(sx * h * 0.16, h * 0.07), horn, h * 0.05, true)
+				draw_colored_polygon(PackedVector2Array([lg + Vector2(-h * 0.08, h * 0.02), lg + Vector2(h * 0.08, h * 0.02), lg + Vector2(h * 0.045, h * 0.27), lg + Vector2(-h * 0.045, h * 0.27)]), horn)
+			"pipe":  # a glass pipe with water running through it, a joint at each end
+				_round(Rect2(Vector2(h * 0.2, h * 0.14) + sink, Vector2(w - h * 0.4, h * 0.72)), Color("0a1c30"), 8)
+				var surf := PackedVector2Array([Vector2(w - h * 0.3, h * 0.84) + sink, Vector2(h * 0.3, h * 0.84) + sink])
+				for i in 25:
+					surf.append(Vector2(h * 0.3 + (w - h * 0.6) * i / 24.0, h * (0.68 + 0.035 * sin(i * 1.1))) + sink)
+				draw_colored_polygon(surf, Color(c, 0.62))
+				draw_polyline(surf.slice(2), c.lightened(0.5), 3.0, true)
+				for b5 in [[0.24, 0.77, 0.035], [0.3, 0.52, 0.03], [0.72, 0.77, 0.035], [0.8, 0.5, 0.03]]:
+					draw_arc(Vector2(w * b5[0], h * b5[1]) + sink, h * b5[2], 0, TAU, 14, Color(1, 1, 1, 0.6), 2.0, true)
+				draw_line(Vector2(h * 0.7, h * 0.24) + sink, Vector2(w - h * 0.7, h * 0.24) + sink, Color(1, 1, 1, 0.35), 4.0, true)
+				for x8 in [0.0, w - h * 0.5]:
+					_round(Rect2(Vector2(x8, h * 0.04) + sink + Vector2(0, 5), Vector2(h * 0.5, h * 0.92)), Color(0, 0, 0, 0.4), 8)
+					_round(Rect2(Vector2(x8, h * 0.04) + sink, Vector2(h * 0.5, h * 0.92)), Color("8a97aa"), 8)
+					_round(Rect2(Vector2(x8 + h * 0.08, h * 0.04) + sink, Vector2(h * 0.09, h * 0.92)), Color("cfd8e6"), 3)
+					_round(Rect2(Vector2(x8 + h * 0.36, h * 0.04) + sink, Vector2(h * 0.08, h * 0.92)), Color("5c687c"), 3)
+			"wire":  # a battery wired round the word to a lit bulb
+				_round(Rect2(sink, Vector2(w, h)), Color("0c1024"), 12)
+				for y8 in [h * 0.1, h * 0.9]:
+					draw_polyline(PackedVector2Array([Vector2(h * 0.4, h * 0.5) + sink, Vector2(h * 0.4, y8) + sink, Vector2(w - h * 0.45, y8) + sink, Vector2(w - h * 0.45, h * 0.5) + sink]), Color(c, 0.3), 9.0, true)
+					draw_polyline(PackedVector2Array([Vector2(h * 0.4, h * 0.5) + sink, Vector2(h * 0.4, y8) + sink, Vector2(w - h * 0.45, y8) + sink, Vector2(w - h * 0.45, h * 0.5) + sink]), c, 4.0, true)
+				_round(Rect2(Vector2(h * 0.22, h * 0.24) + sink, Vector2(h * 0.36, h * 0.56)), Color("23262f"), 6)
+				_round(Rect2(Vector2(h * 0.22, h * 0.24) + sink, Vector2(h * 0.36, h * 0.2)), Color("e8913c"), 6)
+				_round(Rect2(Vector2(h * 0.33, h * 0.17) + sink, Vector2(h * 0.14, h * 0.08)), Color("cfd8e6"), 2)
+				draw_colored_polygon(PackedVector2Array([Vector2(h * 0.43, h * 0.47) + sink, Vector2(h * 0.31, h * 0.65) + sink, Vector2(h * 0.4, h * 0.65) + sink, Vector2(h * 0.37, h * 0.77) + sink, Vector2(h * 0.49, h * 0.59) + sink, Vector2(h * 0.4, h * 0.59) + sink]), Color("ffd23c"))
+				var bl := Vector2(w - h * 0.45, h * 0.46) + sink
+				draw_circle(bl, h * 0.36, Color(1, 0.85, 0.35, 0.2))
+				draw_circle(bl, h * 0.23, Color("ffe27a"))
+				draw_circle(bl, h * 0.12, Color("fffbe0"))
+				_round(Rect2(bl + Vector2(-h * 0.1, h * 0.2), Vector2(h * 0.2, h * 0.15)), Color("8a97aa"), 3)
+			"rungs":  # a ladder lying on its side
+				_round(Rect2(Vector2(0, h * 0.1) + sink, Vector2(w, h * 0.8)), c.darkened(0.7), 6)
+				var rx: float = h * 0.24
+				while rx < w - h * 0.1:
+					if rx < h * 0.5 or rx > w - h * 0.5:
+						_round(Rect2(Vector2(rx, h * 0.08) + sink, Vector2(h * 0.09, h * 0.84)), c.darkened(0.1), 3)
+					else:
+						draw_rect(Rect2(Vector2(rx, h * 0.15) + sink, Vector2(h * 0.08, h * 0.7)), Color(c, 0.16))
+					rx += h * 0.42
+				for y9 in [0.0, h * 0.83]:
+					_round(Rect2(Vector2(0, y9 + 4) + sink, Vector2(w, h * 0.17)), Color(0, 0, 0, 0.4), 6)
+					_round(Rect2(Vector2(0, y9) + sink, Vector2(w, h * 0.17)), c, 6)
+					draw_line(Vector2(6, y9 + h * 0.05) + sink, Vector2(w - 6, y9 + h * 0.05) + sink, c.lightened(0.45), 2.0)
+			"bonfire":  # a camp fire under the evening sky
+				_round(Rect2(drop, Vector2(w, h)), shade, h * 0.3)
+				_round(Rect2(sink, Vector2(w, h)), Color("3a1650"), h * 0.3)
+				_frame(Rect2(sink, Vector2(w, h)), c, 3.0, h * 0.3)
+				for i in 6:
+					draw_circle(Vector2(h * 1.3 + (w - h * 1.7) * i / 5.0, h * [0.16, 0.24, 0.14, 0.86, 0.2, 0.84][i]) + sink, 2.5, Color(1, 0.8, 0.5, 0.7))
+				var cf := Vector2(h * 0.55, h * 0.8) + sink
+				draw_circle(cf - Vector2(0, h * 0.24), h * 0.42, Color(1, 0.55, 0.15, 0.16))
+				for fl in [[0.3, 0.66, Color("ff6a1e")], [0.2, 0.48, Color("ffa62e")], [0.11, 0.3, Color("fff0a0")]]:
+					var fw2: float = h * fl[0]
+					var fh: float = h * fl[1]
+					draw_colored_polygon(PackedVector2Array([cf + Vector2(-fw2 * 0.8, 0), cf + Vector2(-fw2, -fh * 0.35), cf + Vector2(-fw2 * 0.55, -fh * 0.62), cf + Vector2(-fw2 * 0.4, -fh * 0.45), cf + Vector2(0, -fh), cf + Vector2(fw2 * 0.4, -fh * 0.5), cf + Vector2(fw2 * 0.65, -fh * 0.7), cf + Vector2(fw2, -fh * 0.3), cf + Vector2(fw2 * 0.8, 0)]), fl[2])
+				draw_line(cf + Vector2(-h * 0.33, h * 0.06), cf + Vector2(h * 0.3, -h * 0.05), Color("6b3a1c"), h * 0.09, true)
+				draw_line(cf + Vector2(h * 0.33, h * 0.06), cf + Vector2(-h * 0.3, -h * 0.05), Color("8a5228"), h * 0.09, true)
+			"portal":  # a stone arch with light behind it, a small figure in front
+				_round(Rect2(drop, Vector2(w, h)), shade.darkened(0.3), 10)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.7), 10)
+				_frame(Rect2(sink, Vector2(w, h)), c.darkened(0.2), 3.0, 10)
+				var po := Vector2(h * 0.55, h * 0.5) + sink
+				for i in 4:
+					draw_circle(po, h * (0.46 - 0.035 * i), Color(c, 0.1 + 0.08 * i))
+				draw_circle(po, h * 0.3, c.lightened(0.55))
+				draw_circle(po, h * 0.2, Color("f6ffff"))
+				for i in 14:
+					var sa := TAU * i / 14.0
+					draw_arc(po, h * 0.38, sa + 0.04, sa + TAU / 14.0 - 0.04, 5, Color("7c8a9c") if i % 2 else Color("5d6a7c"), h * 0.1)
+				draw_circle(po + Vector2(0, h * 0.02), h * 0.055, Color("141a26"))
+				draw_colored_polygon(PackedVector2Array([po + Vector2(-h * 0.04, h * 0.07), po + Vector2(h * 0.04, h * 0.07), po + Vector2(h * 0.09, h * 0.33), po + Vector2(-h * 0.09, h * 0.33)]), Color("141a26"))
+			"discs3":  # the tower of discs on its peg
+				_round(Rect2(drop, Vector2(w, h)), shade, 10)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.6), 10)
+				_frame(Rect2(sink, Vector2(w, h)), c, 3.0, 10)
+				draw_line(Vector2(h * 0.58, h * 0.1) + sink, Vector2(h * 0.58, h * 0.9) + sink, Color("d8a05c"), h * 0.07)
+				for i in 4:
+					var tw: float = h * (0.36 + 0.2 * i)
+					var tr2 := Rect2(Vector2(h * 0.58 - tw / 2.0, h * (0.2 + 0.17 * i)) + sink, Vector2(tw, h * 0.15))
+					var tc: Color = [Color("3cc8ff"), Color("6fdc5a"), Color("ffb42e"), Color("ff5fa8")][i]
+					_round(tr2, tc, h * 0.07)
+					draw_line(tr2.position + Vector2(h * 0.07, h * 0.045), tr2.position + Vector2(tw - h * 0.07, h * 0.045), tc.lightened(0.5), 2.0, true)
+			"xo":  # noughts and crosses scribbled on a board
+				_round(Rect2(drop, Vector2(w, h)), shade, 14)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.35), 14)
+				_frame(Rect2(sink, Vector2(w, h)), Color.WHITE, 3.0, 14)
+				var g3 := h * 0.28
+				var o5 := Vector2(h * 0.12, h * 0.08) + sink
+				for i in [1, 2]:
+					draw_line(o5 + Vector2(g3 * i, 0), o5 + Vector2(g3 * i, g3 * 3), Color.WHITE, 3.0, true)
+					draw_line(o5 + Vector2(0, g3 * i), o5 + Vector2(g3 * 3, g3 * i), Color.WHITE, 3.0, true)
+				for i in 9:
+					var cm := o5 + Vector2(g3 * (i % 3 + 0.5), g3 * (i / 3 + 0.5))
+					var r9: float = g3 * 0.27
+					if i in [0, 4, 8]:
+						draw_line(cm - Vector2(r9, r9), cm + Vector2(r9, r9), Color("ffd23c"), 4.0, true)
+						draw_line(cm + Vector2(-r9, r9), cm + Vector2(r9, -r9), Color("ffd23c"), 4.0, true)
+					elif i in [2, 3]:
+						draw_arc(cm, r9, 0, TAU, 18, Color("7fe8ff"), 4.0, true)
+			"pyramid":  # sandstone blocks, a pyramid against the sun at one end
+				_round(Rect2(drop, Vector2(w, h)), shade, 6)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.45), 6)
+				for row in 3:
+					var bx := -h * 0.2 * (row % 2)
+					while bx < w:
+						draw_rect(Rect2(Vector2(bx, h * row / 3.0) + sink, Vector2(2, h / 3.0)), Color(0, 0, 0, 0.22))
+						bx += h * 0.8
+					draw_rect(Rect2(Vector2(0, h * row / 3.0) + sink, Vector2(w, 2)), Color(0, 0, 0, 0.22))
+				_round(Rect2(sink, Vector2(h * 1.22, h)), Color("2a1a3c"), 6)
+				draw_circle(Vector2(h * 0.86, h * 0.32) + sink, h * 0.17, Color("ffd76a"))
+				draw_colored_polygon(PackedVector2Array([Vector2(h * 0.08, h * 0.9) + sink, Vector2(h * 0.56, h * 0.16) + sink, Vector2(h * 0.68, h * 0.9) + sink]), c)
+				draw_colored_polygon(PackedVector2Array([Vector2(h * 0.68, h * 0.9) + sink, Vector2(h * 0.56, h * 0.16) + sink, Vector2(h * 1.1, h * 0.9) + sink]), c.darkened(0.4))
+			"discs":  # a black and a white disc on a strip of board
+				_round(Rect2(drop, Vector2(w, h)), shade, 10)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.35), 10)
+				_frame(Rect2(sink, Vector2(w, h)), c.lightened(0.2), 3.0, 10)
+				draw_line(Vector2(h * 1.3, 4) + sink, Vector2(h * 1.3, h - 4) + sink, c.darkened(0.7), 3.0)
+				for i in 2:
+					var p5 := Vector2(h * (0.42 + 0.46 * i), h * 0.5) + sink
+					draw_circle(p5 + Vector2(2, 6), h * 0.31, Color(0, 0, 0, 0.45))
+					draw_circle(p5 + Vector2(0, 3), h * 0.31, [Color("f4f4f0"), Color("15161c")][i])
+					draw_circle(p5, h * 0.31, [Color("1c1e26"), Color("fbfbf6")][i])
+					draw_arc(p5, h * 0.23, 0, TAU, 30, [Color("4a4e5c"), Color("cfcfc6")][i], 3.0, true)
+			"signal":  # a start signal: red, amber, and the lamp that says go
+				_round(Rect2(drop, Vector2(w, h)), Color("0a0b10"), 12)
+				_round(Rect2(sink, Vector2(w, h)), Color("1d2029"), 12)
+				_round(Rect2(Vector2(h * 1.25, 5) + sink, Vector2(w - h * 1.25 - 5, h - 10)), c.darkened(0.3), 9)
+				for i in 3:
+					var p6 := Vector2(h * (0.25 + 0.36 * i), h * 0.5) + sink
+					var lamp: Color = [Color("ff3b3b"), Color("ffc02e"), Color("6cf08a")][i]
+					draw_circle(p6, h * 0.17, Color("06070a"))
+					if i == 2:
+						draw_circle(p6, h * 0.24, Color(lamp, 0.25))
+					draw_circle(p6, h * 0.135, lamp if i == 2 else lamp.darkened(0.45))
+					draw_circle(p6 - Vector2(h * 0.04, h * 0.05), h * 0.035, Color(1, 1, 1, 0.8 if i == 2 else 0.3))
+			"scope":  # a rifle scope's cross hairs over a dark plate
+				_round(Rect2(Vector2(h * 0.4, h * 0.14) + drop, Vector2(w - h * 0.4, h * 0.72)), shade.darkened(0.3), 6)
+				_round(Rect2(Vector2(h * 0.4, h * 0.14) + sink, Vector2(w - h * 0.4, h * 0.72)), Color("17120f"), 6)
+				_frame(Rect2(Vector2(h * 0.4, h * 0.14) + sink, Vector2(w - h * 0.4, h * 0.72)), c, 3.0, 6)
+				var s3 := Vector2(h * 0.5, h * 0.5) + sink
+				draw_circle(s3, h * 0.49, Color("0a0a0c"))
+				draw_circle(s3, h * 0.42, c.darkened(0.55))
+				draw_arc(s3, h * 0.45, 0, TAU, 40, Color("5a5f6a"), h * 0.05, true)
+				for d3 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+					draw_line(s3 + d3 * h * 0.41, s3 + d3 * h * 0.18, Color("0a0a0c"), 6.0)
+					draw_line(s3 + d3 * h * 0.18, s3 + d3 * h * 0.05, Color("0a0a0c"), 2.0)
+				draw_circle(s3, h * 0.035, Color("ff3b2e"))
+			"lily":  # a lily pad with its flower, on water
+				_round(Rect2(drop, Vector2(w, h)), shade, h * 0.45)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.4), h * 0.45)
+				for i in 3:
+					draw_arc(Vector2(w - h * (0.36 + 0.06 * i), h * (0.12 + 0.2 * i)) + sink, h * 0.17, PI * 0.2, PI * 0.8, 12, c.lightened(0.25), 3.0, true)
+				var pad3 := PackedVector2Array([Vector2(h * 0.6, h * 0.55) + sink])
+				for i in 25:
+					var a3 := -0.25 + (TAU - 0.6) * i / 24.0 + 0.35
+					pad3.append(Vector2(h * 0.6, h * 0.55) + sink + Vector2(cos(a3) * h * 0.5, sin(a3) * h * 0.38))
+				draw_colored_polygon(pad3, Color("4fae3e"))
+				for i in 6:
+					draw_line(pad3[0], pad3[0] + (pad3[3 + i * 4] - pad3[0]) * 0.85, Color("2f7a2a"), 2.0, true)
+				for i in 7:
+					var a4 := TAU * i / 7.0
+					draw_set_transform(Vector2(h * 0.42, h * 0.4) + sink + Vector2.RIGHT.rotated(a4) * h * 0.12, a4, Vector2(1.0, 0.5))
+					draw_circle(Vector2.ZERO, h * 0.13, Color("ffd9ea"))
+				draw_set_transform(Vector2.ZERO)
+				draw_circle(Vector2(h * 0.42, h * 0.4) + sink, h * 0.07, Color("ffc22e"))
+			"asteroid":  # a cratered rock flying out of a trail
+				_round(Rect2(Vector2(h * 0.5, h * 0.12) + drop, Vector2(w - h * 0.5, h * 0.76)), shade, h * 0.2)
+				_round(Rect2(Vector2(h * 0.5, h * 0.12) + sink, Vector2(w - h * 0.5, h * 0.76)), c.darkened(0.6), h * 0.2)
+				for i in 4:
+					var y5 := h * (0.24 + 0.17 * i)
+					draw_line(Vector2(h * 0.9, y5) + sink, Vector2(w - h * (0.3 + 0.35 * (i % 2)), y5) + sink, Color(c, 0.35), 3.0, true)
+				_frame(Rect2(Vector2(h * 0.5, h * 0.12) + sink, Vector2(w - h * 0.5, h * 0.76)), c, 3.0, h * 0.2)
+				var rock := PackedVector2Array()
+				for i in 11:
+					rock.append(Vector2(h * 0.52, h * 0.5) + sink + Vector2.RIGHT.rotated(TAU * i / 11.0) * h * [0.5, 0.42, 0.48, 0.44, 0.5, 0.41, 0.49, 0.45, 0.5, 0.43, 0.46][i])
+				draw_colored_polygon(rock, Color("7a7288"))
+				rock.append(rock[0])
+				draw_polyline(rock, Color("b9b0c8"), 3.0, true)
+				for cr in [[0.38, 0.36, 0.11], [0.66, 0.5, 0.09], [0.44, 0.68, 0.08], [0.7, 0.26, 0.05]]:
+					draw_circle(Vector2(h * cr[0], h * cr[1]) + sink, h * cr[2], Color("4c4658"))
+					draw_arc(Vector2(h * cr[0], h * cr[1]) + sink, h * cr[2], 0.2, PI - 0.2, 10, Color("a49bb4"), 2.0, true)
+			"helm":  # a ship's wheel in front of a deck plank
+				_round(Rect2(Vector2(h * 0.4, h * 0.1) + drop, Vector2(w - h * 0.4, h * 0.8)), shade.darkened(0.2), 8)
+				_round(Rect2(Vector2(h * 0.4, h * 0.1) + sink, Vector2(w - h * 0.4, h * 0.8)), c.darkened(0.45), 8)
+				for i in 2:
+					draw_line(Vector2(h, h * (0.36 + 0.28 * i)) + sink, Vector2(w - 12, h * (0.36 + 0.28 * i)) + sink, Color(0, 0, 0, 0.25), 2.0)
+				_frame(Rect2(Vector2(h * 0.4, h * 0.1) + sink, Vector2(w - h * 0.4, h * 0.8)), Color("e2b85a"), 3.0, 8)
+				var hm := Vector2(h * 0.5, h * 0.5) + sink
+				draw_circle(hm + Vector2(2, 5), h * 0.4, Color(0, 0, 0, 0.35))
+				for i in 8:
+					var d4 := Vector2.RIGHT.rotated(TAU * i / 8.0)
+					draw_line(hm, hm + d4 * h * 0.47, Color("6b3a1c"), h * 0.075, true)
+					draw_circle(hm + d4 * h * 0.47, h * 0.05, Color("8a5228"))
+				draw_arc(hm, h * 0.31, 0, TAU, 40, Color("8a5228"), h * 0.1, true)
+				draw_arc(hm, h * 0.31, 0, TAU, 40, Color("e2b85a"), 2.5, true)
+				draw_circle(hm, h * 0.1, Color("e2b85a"))
+				draw_circle(hm, h * 0.05, Color("6b3a1c"))
+			"cloud":  # a soft cloud to stand on
+				for pass_i in 2:
+					var o3 := sink + (Vector2(0, 7) if pass_i == 0 else Vector2.ZERO)
+					var cc := c.darkened(0.3) if pass_i == 0 else c
+					_round(Rect2(Vector2(h * 0.1, h * 0.3) + o3, Vector2(w - h * 0.2, h * 0.62)), cc, h * 0.31)
+					for b3 in [[h * 0.42, 0.52, 0.34], [h * 0.95, 0.36, 0.34], [w * 0.5, 0.34, 0.33], [w - h * 1.0, 0.36, 0.33], [w - h * 0.42, 0.54, 0.33]]:
+						draw_circle(Vector2(b3[0], h * b3[1]) + o3, h * b3[2], cc)
+			"pig":  # a pig's face peeping over the button
+				_round(Rect2(Vector2(h * 0.3, h * 0.1) + drop, Vector2(w - h * 0.3, h * 0.8)), shade, h * 0.4)
+				_round(Rect2(Vector2(h * 0.3, h * 0.1) + sink, Vector2(w - h * 0.3, h * 0.8)), c.darkened(0.12), h * 0.4)
+				var pf := Vector2(h * 0.52, h * 0.52) + sink
+				for sx in [-1.0, 1.0]:
+					draw_colored_polygon(PackedVector2Array([pf + Vector2(sx * h * 0.14, -h * 0.36), pf + Vector2(sx * h * 0.42, -h * 0.5), pf + Vector2(sx * h * 0.4, -h * 0.14)]), c.darkened(0.25))
+				draw_circle(pf + Vector2(1, 4), h * 0.43, Color(0, 0, 0, 0.3))
+				draw_circle(pf, h * 0.43, c.lightened(0.25))
+				for sx in [-1.0, 1.0]:
+					draw_circle(pf + Vector2(sx * h * 0.17, -h * 0.1), h * 0.05, Color("2a1620"))
+				draw_set_transform(pf + Vector2(0, h * 0.12), 0.0, Vector2(1.3, 0.9))
+				draw_circle(Vector2.ZERO, h * 0.15, c.darkened(0.1))
+				draw_set_transform(Vector2.ZERO)
+				for sx in [-1.0, 1.0]:
+					draw_circle(pf + Vector2(sx * h * 0.07, h * 0.12), h * 0.035, Color("5a2438"))
+				draw_arc(pf + Vector2(0, h * 0.18), h * 0.17, 0.5, PI - 0.5, 10, Color("5a2438"), 3.0, true)
+			"calc":  # the four keys of a calculator, the word on its display
+				_round(Rect2(drop, Vector2(w, h)), Color("0c1420"), 12)
+				_round(Rect2(sink, Vector2(w, h)), Color("26344a"), 12)
+				_round(Rect2(Vector2(h * 1.08, h * 0.1) + sink, Vector2(w - h * 1.18, h * 0.8)), c.darkened(0.55), 8)
+				_frame(Rect2(Vector2(h * 1.08, h * 0.1) + sink, Vector2(w - h * 1.18, h * 0.8)), c, 2.0, 8)
+				for i in 4:
+					var kr := Rect2(Vector2(h * (0.1 + 0.47 * (i % 2)), h * (0.1 + 0.42 * (i / 2))) + sink, Vector2(h * 0.42, h * 0.37))
+					var kc: Color = [Color("ff8a3c"), Color("5fd06a"), Color("ff5f8a"), Color("4ab8ff")][i]
+					_round(Rect2(kr.position + Vector2(0, 3), kr.size), kc.darkened(0.5), 6)
+					_round(kr, kc, 6)
+					draw_string(ThemeDB.fallback_font, kr.position + Vector2(0, h * 0.295), ["+", "−", "×", "="][i], HORIZONTAL_ALIGNMENT_CENTER, kr.size.x, int(h * 0.33), Color("14121c"))
+			"flaps":  # a row of wooden number flaps along the top, some shut
+				_round(Rect2(drop, Vector2(w, h)), shade.darkened(0.2), 8)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.5), 8)
+				_frame(Rect2(sink, Vector2(w, h)), c.darkened(0.15), 4.0, 8)
+				var fw := (w - 20.0) / 9.0
+				for i in 9:
+					var up: bool = not (i in [1, 4, 5, 8])
+					var fr := Rect2(Vector2(10 + fw * i + 2, -h * 0.06 if up else h * 0.13) + sink, Vector2(fw - 4, h * 0.36 if up else h * 0.1))
+					_round(Rect2(fr.position + Vector2(0, 3), fr.size), Color(0, 0, 0, 0.4), 4)
+					_round(fr, c.lightened(0.2) if up else c.darkened(0.25), 4)
+					if up:
+						draw_string(ThemeDB.fallback_font, fr.position + Vector2(0, h * 0.27), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, fr.size.x, int(h * 0.27), Color("3a1d0a"))
+			"snake":  # a snake lying round the button, about to eat
+				var t2 := h * 0.17
+				_round(Rect2(Vector2(t2 * 0.6, t2 * 0.6) + sink, Vector2(w - t2 * 1.2, h - t2 * 1.2)), Color("0c140e"), h * 0.35)
+				var body2 := PackedVector2Array([Vector2(h * 0.95, h * 0.42) + sink, Vector2(h * 0.78, t2 * 0.6) + sink])
+				body2 = PackedVector2Array()
+				for i in 9:
+					body2.append(Vector2(h * 0.45, h * 0.5) + sink + Vector2(cos(-PI * 0.5 - PI * i / 8.0) * h * 0.36, sin(-PI * 0.5 - PI * i / 8.0) * h * 0.4))
+				body2.insert(0, Vector2(w * 0.42, h * 0.1) + sink)
+				body2.append(Vector2(w - h * 0.5, h * 0.9) + sink)
+				for i in 5:
+					body2.append(Vector2(w - h * 0.45, h * 0.62) + sink + Vector2(cos(PI * 0.5 - PI * 0.5 * i / 4.0) * h * 0.35, sin(PI * 0.5 - PI * 0.5 * i / 4.0) * h * 0.28))
+				draw_polyline(body2, c.darkened(0.5), t2 * 1.25, true)
+				draw_polyline(body2, c, t2, true)
+				for i in 14:
+					draw_circle(Vector2(h * 0.6 + (w - h * 1.3) * i / 13.0, h * 0.9) + sink, t2 * 0.22, c.darkened(0.35))
+				var hd := body2[0]
+				draw_circle(hd, t2 * 0.95, c.darkened(0.5))
+				draw_circle(hd, t2 * 0.82, c.lightened(0.1))
+				draw_circle(hd + Vector2(t2 * 0.25, -t2 * 0.3), t2 * 0.24, Color.WHITE)
+				draw_circle(hd + Vector2(t2 * 0.33, -t2 * 0.3), t2 * 0.12, Color.BLACK)
+				draw_line(hd + Vector2(t2 * 0.8, t2 * 0.1), hd + Vector2(t2 * 1.6, t2 * 0.1), Color("ff3b5c"), 3.0, true)
+				draw_circle(hd + Vector2(h * 0.55, h * 0.02), h * 0.1, Color("ff3b3b"))
+				draw_line(hd + Vector2(h * 0.55, -h * 0.06), hd + Vector2(h * 0.6, -h * 0.13), Color("5fd06a"), 3.0, true)
+			"pair":  # two cards from a memory game, one turned over
+				_round(Rect2(Vector2(h * 0.35, h * 0.1) + drop, Vector2(w - h * 0.35, h * 0.8)), shade, 14)
+				_round(Rect2(Vector2(h * 0.35, h * 0.1) + sink, Vector2(w - h * 0.35, h * 0.8)), c.darkened(0.4), 14)
+				_frame(Rect2(Vector2(h * 0.35, h * 0.1) + sink, Vector2(w - h * 0.35, h * 0.8)), c, 3.0, 14)
+				for i in 2:
+					draw_set_transform(Vector2(h * (0.38 + 0.48 * i), h * 0.5) + sink, [-0.16, 0.12][i])
+					var r := Rect2(-h * 0.27, -h * 0.4, h * 0.54, h * 0.8)
+					_round(Rect2(r.position + Vector2(2, 4), r.size), Color(0, 0, 0, 0.45), 8)
+					_round(r, Color("fffaf0"), 8)
+					if i == 0:
+						_round(r.grow(-4), c.darkened(0.15), 6)
+						draw_string(ThemeDB.fallback_font, Vector2(-h * 0.27, h * 0.17), "?", HORIZONTAL_ALIGNMENT_CENTER, h * 0.54, int(h * 0.48), Color.WHITE)
+					else:
+						var star := PackedVector2Array()
+						for k in 10:
+							star.append(Vector2.UP.rotated(TAU * k / 10.0) * h * (0.23 if k % 2 == 0 else 0.1))
+						draw_colored_polygon(star, Color("ffb42e"))
+					draw_set_transform(Vector2.ZERO)
+			"mine":  # a steel square with a sea-mine on it, the fuse lit
+				_round(Rect2(drop, Vector2(w, h)), shade, 8)
+				_round(Rect2(sink, Vector2(w, h)), c.lightened(0.25), 8)
+				_round(Rect2(Vector2(5, 5) + sink, Vector2(w - 5, h - 5)), c.darkened(0.5), 8)
+				_round(Rect2(Vector2(5, 5) + sink, Vector2(w - 10, h - 10)), c.darkened(0.25), 6)
+				var m3 := Vector2(h * 0.54, h * 0.54) + sink
+				for i in 8:
+					var a2 := TAU * i / 8.0
+					draw_line(m3, m3 + Vector2.RIGHT.rotated(a2) * h * 0.38, Color("14151c"), h * 0.09, true)
+				draw_circle(m3, h * 0.28, Color("14151c"))
+				draw_circle(m3 - Vector2(h * 0.09, h * 0.1), h * 0.07, Color("9aa4b8"))
+				draw_polyline(PackedVector2Array([m3 + Vector2(h * 0.2, -h * 0.2), m3 + Vector2(h * 0.32, -h * 0.34), m3 + Vector2(h * 0.46, -h * 0.32)]), Color("d8c090"), 4.0, true)
+				for i in 8:
+					draw_line(m3 + Vector2(h * 0.48, -h * 0.32), m3 + Vector2(h * 0.48, -h * 0.32) + Vector2.RIGHT.rotated(TAU * i / 8.0) * h * (0.13 if i % 2 else 0.08), Color("ffd23c"), 3.0, true)
+			"tee":  # a golf ball rolling over a strip of turf to the flag
+				_round(Rect2(drop, Vector2(w, h)), shade, h * 0.5)
+				_round(Rect2(sink, Vector2(w, h)), c, h * 0.5)
+				_round(Rect2(Vector2(6, 6) + sink, Vector2(w - 12, h - 12)), Color("23431f"), h * 0.5)
+				for i in 5:
+					draw_circle(Vector2(h * 0.95 + i * h * 0.13, h * (0.72 + 0.03 * i)) + sink, 2.5, Color(1, 1, 1, 0.55))
+				var gb := Vector2(h * 0.52, h * 0.5) + sink
+				draw_circle(gb + Vector2(2, 5), h * 0.29, Color(0, 0, 0, 0.4))
+				draw_circle(gb, h * 0.29, Color("f4f6fa"))
+				for i in 7:
+					draw_circle(gb + (Vector2.ZERO if i == 6 else Vector2.RIGHT.rotated(TAU * i / 6.0) * h * 0.15), h * 0.034, Color("c2c9d6"))
+				var hole := Vector2(w - h * 0.62, h * 0.8) + sink
+				draw_set_transform(hole, 0.0, Vector2(1.0, 0.36))
+				draw_circle(Vector2.ZERO, h * 0.15, Color("0c1a0a"))
+				draw_set_transform(Vector2.ZERO)
+				draw_line(hole, hole - Vector2(0, h * 0.62), Color("f2f2f2"), 4.0, true)
+				draw_colored_polygon(PackedVector2Array([hole - Vector2(0, h * 0.62), hole - Vector2(-h * 0.36, h * 0.49), hole - Vector2(0, h * 0.35)]), Color("ff3b4e"))
+			"sonar":  # a round sonar screen with a contact on it, let into a riveted plate
+				_round(Rect2(drop, Vector2(w, h)), shade, 12)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.55), 12)
+				_frame(Rect2(sink, Vector2(w, h)), c.darkened(0.1), 3.0, 12)
+				for x3 in [h * 1.12, w - 14.0]:
+					for y3 in [13.0, h - 13.0]:
+						draw_circle(Vector2(x3, y3) + sink, 3.5, c.lightened(0.2))
+				var s2 := Vector2(h * 0.52, h * 0.5) + sink
+				draw_circle(s2, h * 0.42, Color("03141a"))
+				var sweep := PackedVector2Array([s2])
+				for i in 9:
+					sweep.append(s2 + Vector2.RIGHT.rotated(-1.3 + 0.95 * i / 8.0) * h * 0.4)
+				draw_colored_polygon(sweep, Color(c, 0.4))
+				for q3 in [0.4, 0.27, 0.13]:
+					draw_arc(s2, h * q3, 0, TAU, 36, Color(c, 0.75), 2.0, true)
+				draw_line(s2 - Vector2(h * 0.4, 0), s2 + Vector2(h * 0.4, 0), Color(c, 0.45), 1.5)
+				draw_line(s2 - Vector2(0, h * 0.4), s2 + Vector2(0, h * 0.4), Color(c, 0.45), 1.5)
+				draw_circle(s2 + Vector2(h * 0.16, -h * 0.17), h * 0.055, Color("ff5a4a"))
+				draw_circle(s2 + Vector2(-h * 0.2, h * 0.13), h * 0.04, c.lightened(0.6))
+			"palette":  # a painter's palette with its colours, a long dab of paint behind the word
+				_shape([Vector2(h * 0.6, h * 0.16), Vector2(w - h * 0.2, h * 0.08), Vector2(w, h * 0.3), Vector2(w - h * 0.08, h * 0.62), Vector2(w - h * 0.3, h * 0.9), Vector2(h * 0.6, h * 0.86)], c, sink)
+				draw_line(Vector2(h * 1.3, h * 0.24) + sink, Vector2(w - h * 0.4, h * 0.18) + sink, c.lightened(0.3), 4.0, true)
+				draw_set_transform(Vector2(h * 0.64, h * 0.5) + sink, -0.12, Vector2(1.28, 0.94))
+				draw_circle(Vector2(0, 5), h * 0.5, Color(0, 0, 0, 0.4))
+				draw_circle(Vector2.ZERO, h * 0.5, Color("8a5a30"))
+				draw_circle(Vector2.ZERO, h * 0.46, Color("c98d54"))
+				draw_circle(Vector2(h * 0.2, h * 0.22), h * 0.085, Color("3a2412"))
+				for i in 6:
+					draw_circle(Vector2.RIGHT.rotated(PI * 0.78 + i * 0.66) * h * 0.31, h * 0.1, [Color("3c8cff"), Color("2fb457"), Color("ffd23c"), Color("ff7a2e"), Color("e8313c"), Color("a24ae0")][i])
+				draw_set_transform(Vector2.ZERO)
+			"pool":  # the cloth and wooden rail of a pool table, the eight at one end, the one at the other
+				_round(Rect2(drop, Vector2(w, h)), shade.darkened(0.3), 16)
+				_round(Rect2(sink, Vector2(w, h)), Color("6b3a1c"), 16)
+				_round(Rect2(Vector2(8, 8) + sink, Vector2(w - 16, h - 16)), c.darkened(0.25), 8)
+				for i in 5:
+					for y4 in [4.0, h - 4.0]:
+						draw_circle(Vector2(w * (i + 1) / 6.0, y4) + sink, 2.0, Color("f2e2b8"))
+				for b2 in [[h * 0.5, Color("15161c"), "8"], [w - h * 0.5, Color("ffc22e"), "1"]]:
+					var p2 := Vector2(b2[0], h * 0.5) + sink
+					draw_circle(p2 + Vector2(3, 5), h * 0.29, Color(0, 0, 0, 0.4))
+					draw_circle(p2, h * 0.29, b2[1])
+					draw_circle(p2, h * 0.15, Color("fdfaf2"))
+					draw_string(ThemeDB.fallback_font, p2 + Vector2(-h * 0.15, h * 0.09), b2[2], HORIZONTAL_ALIGNMENT_CENTER, h * 0.3, int(h * 0.25), Color("15161c"))
+					draw_circle(p2 - Vector2(h * 0.12, h * 0.17), h * 0.045, Color(1, 1, 1, 0.75))
+			"flame":  # a charred board burning along its edges
+				var fire := func(base: float, up: float, tall: float, col: Color, step: float, seed: float) -> void:
+					var pts := PackedVector2Array([Vector2(w - 6.0, base), Vector2(6.0, base)])
+					var x := 6.0
+					var i := 0
+					while x < w - 6.0:
+						var y := tall * (0.55 + 0.45 * absf(sin(i * 2.3 + seed)))
+						var end := minf(x + step, w - 6.0)
+						pts.append_array([Vector2(x + (end - x) * 0.25, base + up * y * 0.45), Vector2(x + (end - x) * 0.62, base + up * y), Vector2(x + (end - x) * 0.7, base + up * y * 0.5), Vector2(end, base + up * y * 0.12)])
+						x = end
+						i += 1
+					draw_colored_polygon(pts, col)
+				fire.call(h * 0.3 + sink.y, -1.0, h * 0.42, c.darkened(0.1), h * 0.34, 0.4)
+				fire.call(h * 0.3 + sink.y, -1.0, h * 0.27, Color("ffc23c"), h * 0.27, 1.7)
+				_round(Rect2(Vector2(0, h * 0.2) + sink, Vector2(w, h * 0.8)), Color("ffb03c"), 10)
+				_round(Rect2(Vector2(3, h * 0.2 + 3) + sink, Vector2(w - 6, h * 0.8 - 6)), c.darkened(0.35), 9)
+				_round(Rect2(Vector2(8, h * 0.2 + 8) + sink, Vector2(w - 16, h * 0.8 - 16)), Color("1c100c"), 8)
+			"cup":  # a leather dice cup tipped over a felt strip, two dice rolling out
+				_round(Rect2(Vector2(h * 0.3, h * 0.12) + drop, Vector2(w - h * 0.3, h * 0.8)), shade, h * 0.2)
+				_round(Rect2(Vector2(h * 0.3, h * 0.12) + sink, Vector2(w - h * 0.3, h * 0.8)), c.darkened(0.42), h * 0.2)
+				_frame(Rect2(Vector2(h * 0.3, h * 0.12) + sink, Vector2(w - h * 0.3, h * 0.8)), c, 3.0, h * 0.2)
+				var hide_col := Color("7a4a26")
+				var cup := [Vector2(0, h * 0.3), Vector2(h * 0.62, h * 0.02), Vector2(h * 0.76, h * 0.86), Vector2(h * 0.1, h * 0.92)]
+				_shape(cup, hide_col.darkened(0.5), sink + Vector2(0, 5))
+				_shape(cup, hide_col, sink)
+				draw_line(Vector2(h * 0.1, h * 0.27) + sink, Vector2(h * 0.18, h * 0.9) + sink, hide_col.lightened(0.3), 3.0, true)
+				draw_line(Vector2(h * 0.5, h * 0.1) + sink, Vector2(h * 0.62, h * 0.87) + sink, Color("e8c070"), 3.0, true)
+				draw_set_transform(Vector2(h * 0.69, h * 0.44) + sink, -0.16, Vector2(0.24, 1.0))
+				draw_circle(Vector2.ZERO, h * 0.42, hide_col.lightened(0.2))
+				draw_circle(Vector2.ZERO, h * 0.35, Color("20120a"))
+				draw_set_transform(Vector2.ZERO)
+				for d in [[Vector2(h * 0.94, h * 0.36), 0.3, 2], [Vector2(h * 1.12, h * 0.72), -0.2, 3]]:
+					draw_set_transform((d[0] as Vector2) + sink, d[1])
+					var a := h * 0.14
+					_round(Rect2(-a, -a + 3, a * 2, a * 2), Color(0, 0, 0, 0.45), 5)
+					_round(Rect2(-a, -a, a * 2, a * 2), Color("fff6e4"), 5)
+					for k in d[2]:
+						draw_circle(Vector2.ONE * (k - (d[2] - 1) / 2.0) * a * 0.58, a * 0.2, Color("c8242c"))
+					draw_set_transform(Vector2.ZERO)
+			"lamps":  # square lamps, some lit, some out
+				_round(Rect2(drop, Vector2(w, h)), shade, 14)
+				_round(Rect2(sink, Vector2(w, h)), Color("10132a"), 14)
+				_frame(Rect2(sink, Vector2(w, h)), c.darkened(0.25), 3.0, 14)
+				var s := h * 0.36
+				for q in 9:
+					var col3 := q % 3
+					var lit := q in [1, 3, 5, 7] or q == 4
+					var at := Vector2(h * 0.09 + col3 * h * 0.29, h * 0.09 + (q / 3) * h * 0.29) + sink
+					var r := Rect2(at, Vector2.ONE * h * 0.24)
+					if lit:
+						_round(r.grow(4), Color(c, 0.28), 8)
+					_round(r, c if lit else Color("1f2650"), 5)
+					if lit:
+						_round(Rect2(r.position + r.size * 0.2, r.size * 0.6), c.lightened(0.6), 4)
+					else:
+						_frame(r, Color("4a62c8"), 2.0, 5)
+			"mahjong":  # a tile lying on its bamboo back, a flower of dots on its face
+				_round(Rect2(drop * 1.6, Vector2(w, h)), shade.darkened(0.3), 12)
+				_round(Rect2(Vector2(0, h * 0.07) + sink, Vector2(w, h)), c, 12)
+				_round(Rect2(sink, Vector2(w, h * 0.96)), Color("d8ccaa"), 12)
+				_round(Rect2(sink, Vector2(w, h * 0.92)), Color("fffaea"), 12)
+				var m := Vector2(h * 0.5, h * 0.46) + sink
+				for i in 8:
+					draw_circle(m + Vector2.RIGHT.rotated(TAU * i / 8.0) * h * 0.24, h * 0.085, [Color("c8242c"), Color("1f8a5a")][i % 2])
+				draw_circle(m, h * 0.13, Color("1f4fa8"))
+				draw_circle(m, h * 0.06, Color("fffaea"))
+				draw_arc(m, h * 0.36, 0, TAU, 32, Color("1f8a5a"), 3.0, true)
+			"seeds":  # a carved board with a pit of seeds at each end
+				_round(Rect2(drop, Vector2(w, h)), shade, h * 0.42)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.42), h * 0.42)
+				_frame(Rect2(sink, Vector2(w, h)).grow(-3), c.darkened(0.12), 3.0, h * 0.4)
+				for i in 4:
+					draw_line(Vector2(h * 1.15, h * (0.2 + 0.2 * i)) + sink, Vector2(w - h * (1.15 if w > h * 3.8 else 0.35), h * (0.22 + 0.19 * i)) + sink, Color(0, 0, 0, 0.13), 2.0, true)
+				for side in (2 if w > h * 3.8 else 1):   # a short, tall one (RESUME) has one pit, or its word gets tiny
+					var m2 := Vector2(h * 0.56 if side == 0 else w - h * 0.56, h * 0.5) + sink
+					draw_circle(m2, h * 0.38, c.darkened(0.05))
+					draw_circle(m2 + Vector2(0, 2), h * 0.345, c.darkened(0.75))
+					var many := 5 if side == 0 else 3
+					for i in many:
+						var q2 := m2 + (Vector2.RIGHT.rotated(TAU * i / many + 0.5) * h * 0.17)
+						var bead: Color = [Color("f2d06b"), Color("e85a3c"), Color("5fc8b0"), Color("f5e6c8"), Color("8a6cf0")][i]
+						draw_circle(q2 + Vector2(1, 3), h * 0.09, Color(0, 0, 0, 0.5))
+						draw_circle(q2, h * 0.09, bead)
+						draw_circle(q2 - Vector2(h * 0.03, h * 0.03), h * 0.028, bead.lightened(0.7))
+			"dots":  # a maze lane: double neon walls, a row of dots with a big one at each end
+				_round(Rect2(sink, Vector2(w, h)), Color("05061a"), h * 0.3)
+				_frame(Rect2(sink, Vector2(w, h)).grow(3), Color(c, 0.25), 5.0, h * 0.34)
+				_frame(Rect2(sink, Vector2(w, h)), c, 3.0, h * 0.3)
+				_frame(Rect2(sink, Vector2(w, h)).grow(-9), c, 3.0, h * 0.22)
+				for side in 2:
+					for i in 3:
+						var dx := h * (0.3 + 0.27 * i)
+						var at := Vector2(dx if side == 0 else w - dx, h * 0.5) + sink
+						draw_circle(at, h * (0.12 if i == 0 else 0.05), Color("ffe9b0"))
+			"signpost":  # a wooden signpost pointing the way
+				draw_rect(Rect2(Vector2(w * 0.5 - h * 0.09, 0) + sink * 0.0, Vector2(h * 0.18, h)), Color("4a2e18"))
+				var wood := c.darkened(0.25)
+				var board := [Vector2(h * 0.1, h * 0.08), Vector2(w - h * 0.5, h * 0.05), Vector2(w, h * 0.47), Vector2(w - h * 0.5, h * 0.88), Vector2(h * 0.06, h * 0.86), Vector2(h * 0.2, h * 0.47)]
+				_shape(board, wood.darkened(0.55), sink + Vector2(0, 6))
+				_shape(board, wood, sink)
+				for i in 3:
+					draw_line(Vector2(h * 0.3, h * (0.24 + 0.2 * i)) + sink, Vector2(w - h * 0.42, h * (0.23 + 0.2 * i)) + sink, wood.darkened(0.22), 2.0, true)
+				for x2 in [h * 0.38, w - h * 0.5]:
+					draw_circle(Vector2(x2, h * 0.47) + sink, h * 0.05, Color("2a1a0e"))
+					draw_circle(Vector2(x2 - 1, h * 0.47 - 1) + sink, h * 0.025, Color("c8b8a0"))
+			"cord":  # a glossy cable looped round the word, two more pinned across it (Knot Untie)
+				var t := h * 0.13
+				var body := Rect2(Vector2(t * 0.5, t * 0.5) + sink, Vector2(w - t, h - t))
+				_round(Rect2(body.position + Vector2(0, 5), body.size), Color(0, 0, 0, 0.4), h)
+				_round(body, Color("10131f"), h)
+				_frame(body, c.darkened(0.45), t, h * 0.5)
+				_frame(body.grow(-t * 0.12), c, t * 0.74, h * 0.5)
+				_frame(body.grow(-t * 0.3), c.lightened(0.55), t * 0.16, h * 0.5)
+				var strands := [[Color("e8413c"), Vector2(h * 0.16, h * 0.78), Vector2(h * 0.55, h * 0.62), Vector2(h * 0.86, h * 0.2)],
+					[Color("2f7de8"), Vector2(h * 0.2, h * 0.2), Vector2(h * 0.42, h * 0.55), Vector2(h * 0.9, h * 0.8)]]
+				for s in strands:
+					var line := PackedVector2Array()
+					for i in 15:
+						var k := i / 14.0
+						line.append((s[1] as Vector2).lerp(s[2], k).lerp((s[2] as Vector2).lerp(s[3], k), k) + sink)
+					for e in [line[0], line[14]]:
+						draw_circle(e, t * 0.95, (s[0] as Color).darkened(0.45))
+						draw_circle(e, t * 0.7, s[0])
+					draw_polyline(line, (s[0] as Color).darkened(0.5), t * 1.05, true)
+					draw_polyline(line, s[0], t * 0.8, true)
+					draw_polyline(line, (s[0] as Color).lightened(0.55), t * 0.18, true)
+					for e in [line[0], line[14]]:
+						draw_circle(e, t * 0.3, Color.WHITE)
+			"synapse":  # a lit nerve cell and its threads (IQ Test), the word on a dark strip
+				_round(Rect2(drop, Vector2(w, h)), shade, h * 0.3)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.62), h * 0.3)
+				_frame(Rect2(sink, Vector2(w, h)), c, 3.0, h * 0.3)
+				var cell := Vector2(h * 0.55, h * 0.5) + sink
+				var far := [Vector2(h * 0.14, h * 0.2), Vector2(h * 0.2, h * 0.86), Vector2(h * 0.62, h * 0.1), Vector2(h * 0.98, h * 0.2), Vector2(h * 1.02, h * 0.82), Vector2(h * 0.58, h * 0.92)]
+				for i in far.size():
+					var q: Vector2 = far[i] + sink
+					var bend := cell.lerp(q, 0.55) + (q - cell).orthogonal() * (0.16 if i % 2 else -0.16)
+					draw_polyline(PackedVector2Array([cell, bend, q]), c.lightened(0.25), maxf(2.0, h * 0.04), true)
+					draw_circle(q, h * 0.055, [Color("ffb14a"), Color("4ad6ff")][i % 2])
+				draw_circle(cell, h * 0.24, c)
+				draw_circle(cell, h * 0.17, c.lightened(0.45))
+				draw_circle(cell, h * 0.08, Color.WHITE)
+				for i in 3:   # threads running out of the other end
+					var y0 := h * (0.3 + 0.2 * i)
+					draw_polyline(PackedVector2Array([Vector2(w - h * 0.62, h * 0.5) + sink, Vector2(w - h * 0.4, y0) + sink, Vector2(w - h * 0.18, y0) + sink]), Color(c.lightened(0.25), 0.7), maxf(2.0, h * 0.03), true)
+					draw_circle(Vector2(w - h * 0.18, y0) + sink, h * 0.05, [Color("4ad6ff"), Color("ffb14a"), Color("ff5fa8")][i])
+			"path":  # numbered steps joined by a line (Hidato), the word on a dark strip
+				_round(Rect2(h * 0.4, h * 0.14, w - h * 0.4, h * 0.72), Color(0, 0, 0, 0.5), h * 0.36)
+				draw_rect(Rect2(h * 1.5, h * 0.82, w - h * 1.8, 3), c)
+				var at := [Vector2(h * 0.30, h * 0.64) + sink, Vector2(h * 0.78, h * 0.34) + sink, Vector2(h * 1.24, h * 0.62) + sink]
+				draw_polyline(PackedVector2Array(at), c.lightened(0.3), h * 0.09, true)
+				var step := [Color("2fbf86"), Color("8a5cf0"), c]
+				for i in 3:
+					var r := h * (0.24 + 0.02 * i)
+					draw_circle(at[i] + Vector2(1, 4), r, Color(0, 0, 0, 0.45))
+					draw_circle(at[i], r, (step[i] as Color).darkened(0.35))
+					draw_circle(at[i], r * 0.84, step[i])
+					draw_string(ThemeDB.fallback_font, at[i] + Vector2(-r, r * 0.42), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(r * 1.2), Color("14121c") if (step[i] as Color).get_luminance() > 0.45 else Color.WHITE)
+			"grid":  # a board cut into numbered rectangles (Gridmaster), the word in the big one
+				var u := h / 2.0
+				_round(Rect2(drop, Vector2(w, h)), shade, 8)
+				var cells := [[Rect2(0, 0, u, h), Color("2bb8d6"), "4"], [Rect2(u, 0, u, u), Color("f0b429"), "1"], [Rect2(u, u, u, u), Color("e2527a"), "2"],
+					[Rect2(u * 2.0, 0, w - u * 3.0, h), c, ""], [Rect2(w - u, 0, u, h), Color("7ac74f"), "6"]]
+				for cell in cells:
+					var r: Rect2 = cell[0]
+					r = Rect2(r.position + sink, r.size).grow(-2.0)
+					_round(r, (cell[1] as Color).darkened(0.25), 6)
+					_frame(r.grow(-3.0), (cell[1] as Color).lightened(0.3), 2.0, 4)
+					if cell[2] != "":
+						draw_string(ThemeDB.fallback_font, Vector2(r.position.x, r.get_center().y + u * 0.21), cell[2], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(u * 0.58), Color.WHITE)
+			"heart":  # a velvet bar with a big glossy heart at its head
+				_round(Rect2(h * 0.4, h * 0.14 + 6, w - h * 0.4, h * 0.74), shade, h * 0.2)
+				_round(Rect2(Vector2(h * 0.4, h * 0.12) + sink, Vector2(w - h * 0.4, h * 0.74)), c.darkened(0.35), h * 0.2)
+				_frame(Rect2(Vector2(h * 0.4 + 5, h * 0.12 + 5) + sink, Vector2(w - h * 0.4 - 10, h * 0.74 - 10)), Color(1, 0.86, 0.6, 0.5), 2.0, h * 0.15)
+				var mid := Vector2(h * 0.5, h * 0.46) + sink
+				_heart(mid + Vector2(0, 5), h * 0.44, shade)
+				_heart(mid, h * 0.44, c)
+				draw_circle(mid + Vector2(-h * 0.24, -h * 0.2), h * 0.08, Color(1, 1, 1, 0.55))
+			"fish":  # a fish swimming left, tail at the end, the word along its side
+				var pts: Array = []
+				var bx := w - h * 0.62
+				for i in 25:   # the body: nose on the left, thin at the tail
+					var a := PI - TAU * 0.5 * i / 24.0
+					pts.append(Vector2(bx * 0.5 + cos(a) * bx * 0.5, h * 0.5 - sin(a) * h * (0.46 if cos(a) < 0.4 else lerpf(0.46, 0.30, (cos(a) - 0.4) / 0.6))))
+				pts.append_array([Vector2(bx + h * 0.02, h * 0.40), Vector2(w, h * 0.06), Vector2(w - h * 0.16, h * 0.5), Vector2(w, h * 0.94), Vector2(bx + h * 0.02, h * 0.60)])
+				for i in range(1, 24):
+					var a := -TAU * 0.5 * i / 24.0
+					pts.append(Vector2(bx * 0.5 + cos(a) * bx * 0.5, h * 0.5 - sin(a) * h * (0.46 if cos(a) < 0.4 else lerpf(0.46, 0.30, (cos(a) - 0.4) / 0.6))))
+				_shape(pts, shade, drop)
+				_shape(pts, c.darkened(0.2), sink)
+				for i in 3:
+					draw_arc(Vector2(h * (0.52 + 0.0 * i), h * 0.5) + sink, h * 0.30, -PI * 0.38, PI * 0.38, 14, c.lightened(0.3), 3.0, true)
+				draw_circle(Vector2(h * 0.38, h * 0.38) + sink, h * 0.095, Color.WHITE)
+				draw_circle(Vector2(h * 0.36, h * 0.38) + sink, h * 0.05, Color("10131c"))
+				for i in 3:
+					draw_line(Vector2(w - h * 0.42, h * (0.42 + 0.08 * i)) + sink, Vector2(w - h * 0.14, h * (0.24 + 0.26 * i)) + sink, Color(shade, 0.6), 2.0)
+			"hexes":  # a honeycomb plate: a lit cell at the head, half cells behind the word
+				var hexa := func(at: Vector2, r: float) -> Array:
+					var out: Array = []
+					for i in 6:
+						out.append(at + Vector2.UP.rotated(TAU * i / 6.0) * r)
+					return out
+				var cut := h * 0.28
+				var plate: Array = [Vector2(h * 0.5, h * 0.14), Vector2(w - cut, h * 0.14), Vector2(w, h * 0.5), Vector2(w - cut, h * 0.86), Vector2(h * 0.5, h * 0.86)]
+				_shape(plate, shade, drop)
+				_shape(plate, c.darkened(0.35), sink)
+				var mid := Vector2(h * 0.48, h * 0.5) + sink
+				_shape(hexa.call(mid, h * 0.52), shade, Vector2(0, 4))
+				_shape(hexa.call(mid, h * 0.52), c)
+				_shape(hexa.call(mid, h * 0.38), c.lightened(0.25))
+				_tri(mid, h * 0.16, shade)
+			"photo":  # a snapshot with a face, clipped to a card
+				_round(Rect2(h * 0.4, h * 0.16 + 6, w - h * 0.4, h * 0.70), shade, 10)
+				_round(Rect2(Vector2(h * 0.4, h * 0.14) + sink, Vector2(w - h * 0.4, h * 0.70)), c.darkened(0.25), 10)
+				draw_set_transform(Vector2(h * 0.46, h * 0.5) + sink, -0.08)
+				_round(Rect2(-h * 0.36 + 3, -h * 0.46 + 4, h * 0.72, h * 0.92), Color(0, 0, 0, 0.4), 4)
+				_round(Rect2(-h * 0.36, -h * 0.46, h * 0.72, h * 0.92), Color("fbf7ec"), 4)
+				_round(Rect2(-h * 0.30, -h * 0.40, h * 0.60, h * 0.64), c.lightened(0.35), 2)
+				draw_circle(Vector2(0, -h * 0.13), h * 0.14, shade)
+				_round(Rect2(-h * 0.22, h * 0.04, h * 0.44, h * 0.20), shade, h * 0.10)
+				draw_set_transform(Vector2.ZERO)
+			"marble":  # a glass marble with a swirl, its track under the word
+				var r := h * 0.46
+				var mid := Vector2(r + 3, h * 0.48) + sink
+				_round(Rect2(r, h * 0.12, w - r - 4, h * 0.70), Color(0, 0, 0, 0.45), h * 0.14)
+				_round(Rect2(r, h * 0.80, w - r - 4, 4), c, 2)
+				draw_circle(mid + Vector2(2, 5), r, Color(0, 0, 0, 0.4))
+				draw_circle(mid, r, c.darkened(0.35))
+				draw_circle(mid + Vector2(r, r) * 0.05, r * 0.86, c)
+				draw_arc(mid + Vector2(-r * 0.5, r * 0.25), r * 0.8, -PI * 0.42, PI * 0.22, 18, Color(1, 1, 1, 0.75), r * 0.2, true)
+				draw_arc(mid + Vector2(-r * 0.2, r * 0.4), r * 0.7, -PI * 0.42, PI * 0.12, 18, c.darkened(0.5), r * 0.13, true)
+				draw_circle(mid - Vector2(r, r) * 0.38, r * 0.2, Color(1, 1, 1, 0.85))
+			"candle":  # a candle burning at the head of a line of melted wax
+				var x := h * 0.26
+				for i in 4:
+					draw_circle(Vector2(x, h * 0.24), h * (0.42 - 0.08 * i), Color(c, 0.07 + 0.03 * i))
+				_round(Rect2(0, h * 0.86, w, 5), Color(c, 0.75), 3)
+				_round(Rect2(x - h * 0.13, h * 0.42, h * 0.26, h * 0.48), Color("efe4cc"), 6)
+				_round(Rect2(x - h * 0.13, h * 0.42, h * 0.08, h * 0.26), Color("fffaf0"), 4)
+				_round(Rect2(x - h * 0.22, h * 0.82, h * 0.44, h * 0.09), Color("d8c9a8"), 6)
+				draw_line(Vector2(x, h * 0.42), Vector2(x, h * 0.33), Color("2a1c14"), 3.0)
+				_shape([Vector2(x, h * 0.02), Vector2(x + h * 0.085, h * 0.22), Vector2(x + h * 0.06, h * 0.33), Vector2(x, h * 0.37), Vector2(x - h * 0.06, h * 0.33), Vector2(x - h * 0.085, h * 0.22)], c)
+				_shape([Vector2(x, h * 0.14), Vector2(x + h * 0.04, h * 0.26), Vector2(x, h * 0.35), Vector2(x - h * 0.04, h * 0.26)], Color("fff6d0"))
+			"wheel":  # a prize wheel with its pointer
+				var r := h * 0.47
+				var mid := Vector2(r + 3, h * 0.5) + sink * 0.5
+				_round(Rect2(r, h * 0.16, w - r, h * 0.68), Color(0, 0, 0, 0.5), h * 0.2)
+				draw_rect(Rect2(h * 1.1, h * 0.82, w - h * 1.2, 3), c)
+				draw_circle(mid, r, Color("fff2d0"))
+				var seg := [c, Color("ffd23c"), Color("35c2e8"), Color("ff7a3c")]
+				for i in 8:
+					var a0 := TAU * i / 8.0
+					var wedge := PackedVector2Array([mid])
+					for k in 6:
+						wedge.append(mid + Vector2.RIGHT.rotated(a0 + TAU / 8.0 * k / 5.0) * r * 0.9)
+					draw_colored_polygon(wedge, seg[i % 4])
+				draw_circle(mid, r * 0.26, Color("fff2d0"))
+				_tri(mid, r * 0.14, shade)
+				_shape([mid + Vector2(-r * 0.16, -r * 1.06), mid + Vector2(r * 0.16, -r * 1.06), mid + Vector2(0, -r * 0.7)], Color("d3202a"))
+			"rack":  # the blue rack of Four in a Row: a red disc in the hole on the left, a yellow one on the right
+				_round(Rect2(0, h * 0.10, w, h * 0.90), c.darkened(0.55), h * 0.16)
+				_round(Rect2(sink, Vector2(w, h * 0.92)), c, h * 0.16)
+				_round(Rect2(Vector2(6, 5) + sink, Vector2(w - 12, 5)), c.lightened(0.35), 3)
+				var r := h * 0.33
+				for d in [[r + h * 0.14, Color("e8322e")], [w - r - h * 0.14, Color("ffcf1f")]]:
+					var mid := Vector2(d[0], h * 0.47) + sink
+					draw_circle(mid, r * 1.10, c.darkened(0.45))
+					draw_circle(mid, r, d[1])
+					draw_arc(mid, r * 0.68, 0.0, TAU, 28, (d[1] as Color).darkened(0.22), maxf(2.0, r * 0.12), true)
+					draw_arc(mid, r * 0.88, PI * 1.05, PI * 1.6, 14, Color(1, 1, 1, 0.55), maxf(2.0, r * 0.08), true)
+			"gostone":  # a polished stone set on a strip of the wooden board (Five in a Row)
+				var r := h * 0.46
+				var strip := Rect2(Vector2(r, h * 0.10) + sink, Vector2(w - r, h * 0.76))
+				_round(Rect2(strip.position + Vector2(0, h * 0.08), strip.size), Color("7a5228"), 8)
+				_round(strip, Color("e6bf86"), 8)
+				draw_line(strip.position + Vector2(0, strip.size.y * 0.5), strip.position + Vector2(strip.size.x - 4.0, strip.size.y * 0.5), Color(0.35, 0.2, 0.05, 0.22), 2.0)
+				var gx := strip.position.x + h * 0.9
+				while gx < w - 10.0:
+					draw_line(Vector2(gx, strip.position.y), Vector2(gx, strip.end.y), Color(0.35, 0.2, 0.05, 0.22), 2.0)
+					gx += h * 0.72
+				var mid := Vector2(r + 2, h * 0.48) + sink
+				draw_circle(mid + Vector2(2, h * 0.07), r * 0.97, Color(0, 0, 0, 0.4))
+				draw_circle(mid, r * 0.97, c.darkened(0.22))
+				draw_circle(mid - Vector2(r, r) * 0.06, r * 0.88, c)
+				draw_circle(mid - Vector2(r, r) * 0.30, r * 0.34, Color(1, 1, 1, 0.55))
 			"card":  # a playing card on its side, a pip in two corners
 				_round(Rect2(0, 6, w, h - 6), Color(0, 0, 0, 0.5), 16)
 				_round(Rect2(Vector2(0, 0) + sink, Vector2(w, h - 8)), Color("fffaf0"), 16)
@@ -1885,6 +2700,35 @@ class _PlayPlate extends Control:
 					draw_line(Vector2(w * 0.035, h * 0.87), Vector2(w * 0.965, h * 0.87), Color(shade, 0.7), 4.0)
 				for i in 5:
 					draw_circle([Vector2(4, h * 0.1), Vector2(w * 0.26, h * 0.04), Vector2(w * 0.5, h * 0.03), Vector2(w * 0.74, h * 0.04), Vector2(w - 4, h * 0.1)][i], 6.0, color.lightened(0.6))
+			"buzzer":  # a quiz-show buzzer from the side: a glowing dome on a dark foot
+				_round(Rect2(0, h * 0.6, w, h * 0.4), Color("0b0d1c"), h * 0.2)
+				_round(Rect2(h * 0.04, h * 0.57, w - h * 0.08, h * 0.32), Color("2b3050"), h * 0.16)
+				draw_line(Vector2(h * 0.3, h * 0.87), Vector2(w - h * 0.3, h * 0.87), Color(0.35, 0.75, 1.0, 0.8), 3.0, true)
+				var push := sink * 1.5   # pressed: the dome goes down into its foot
+				_round(Rect2(Vector2(h * 0.14, 0) + push, Vector2(w - h * 0.28, h * 0.76 - push.y)), c.darkened(0.45), h * 0.38)
+				_round(Rect2(Vector2(h * 0.14, 0) + push, Vector2(w - h * 0.28, h * 0.68 - push.y)), c, h * 0.34)
+				_round(Rect2(Vector2(h * 0.4, h * 0.05) + push, Vector2(w - h * 0.8, h * 0.13)), Color(1, 1, 1, 0.38), h * 0.065)
+			"cell":  # a living cell: a soft skin, a nucleus, small round things afloat in it
+				var skin: Array = []
+				for i in 72:
+					var a := TAU * i / 72.0
+					var wob := 1.0 + 0.035 * sin(a * 7.0) + 0.025 * sin(a * 11.0 + 1.3)
+					var sx := pow(absf(cos(a)), 0.34) * signf(cos(a))   # a long pill, not an oval
+					var sy := pow(absf(sin(a)), 0.7) * signf(sin(a))
+					skin.append(Vector2(w * 0.5 + sx * (w * 0.5 - 5.0) * (0.965 + 0.035 * wob), h * 0.5 + sy * (h * 0.5 - 6.0) * wob * 0.94) + sink * 0.5)
+				var edge := _pts(skin)
+				edge.append(edge[0])
+				draw_polyline(edge, Color(c, 0.25), 12.0, true)
+				draw_colored_polygon(_pts(skin), c.darkened(0.68))
+				draw_polyline(edge, c, 4.0, true)
+				var nuc := Vector2(h * 0.56, h * 0.5) + sink * 0.5
+				draw_circle(nuc, h * 0.29, Color(c, 0.35))
+				draw_circle(nuc, h * 0.21, c.darkened(0.15))
+				draw_circle(nuc + Vector2(-h * 0.05, -h * 0.05), h * 0.08, c.lightened(0.55))
+				for q in [Vector2(0.94, 0.26), Vector2(1.0, 0.72), Vector2(-0.4, 0.3), Vector2(-0.28, 0.62), Vector2(-0.62, 0.74)]:
+					var at := Vector2(q.x * h + (w if q.x < 0.0 else 0.0), q.y * h) + sink * 0.5
+					draw_circle(at, h * 0.055, Color(c, 0.55))
+					draw_arc(at, h * 0.055, 0, TAU, 14, c.lightened(0.3), 1.5, true)
 			"coffin":  # a coffin on its back, the head to the right: planks, nails, a brass cross on the lid
 				var sh := w - h * 0.95   # the shoulders
 				var box: Array = [Vector2(0, h * 0.2), Vector2(sh, 0), Vector2(w, h * 0.24), Vector2(w, h * 0.72), Vector2(sh, h - 6), Vector2(0, h * 0.76)]
@@ -1982,6 +2826,9 @@ class _PlayPlate extends Control:
 
 	func _tri(at: Vector2, r: float, col: Color) -> void:
 		draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.6, -r * 0.9), at + Vector2(r, 0), at + Vector2(-r * 0.6, r * 0.9)]), col)
+
+	func _tri_up(at: Vector2, r: float, col: Color) -> void:
+		draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r * 0.8, r * 0.5), at + Vector2(-r * 0.8, r * 0.5)]), col)
 
 	func _heart(at: Vector2, r: float, col: Color) -> void:
 		draw_circle(at + Vector2(-r * 0.5, -r * 0.3), r * 0.56, col)
@@ -3177,7 +4024,7 @@ func _opt_note(body: Control, text: String) -> void:
 		body.add_child(label(text, 22, DIM, true))
 
 ## One menu for every game (STANDARDS §7, 2026-12-31): folding sections, all closed when it opens, one open
-## at a time, same order everywhere: Display, Text & buttons, Audio, Controls, Profile & social, then the
+## at a time, same order everywhere: Display, Text & buttons, Audio, Controls, Profile & social, General, then the
 ## game's own (cfg "options": func(body); its own touch controls go in Controls, cfg "options_controls": func(body)). A section with nothing in it is not shown. The values are the
 ## app-wide ones (the hub's Options shows the same); only Look and the last section belong to this game.
 var _opt_secs: Array = []          # [{key, head, box, build}]
@@ -3208,6 +4055,8 @@ func _show_options(open_at: String = "") -> void:
 		_opt_section(body, "controls", tr("Controls"), _opt_controls)
 	if st != null and st.has_method("set_invites") and "INVITE_MODES" in st:
 		_opt_section(body, "social", tr("Profile & social"), _opt_social)
+	if _opt_general_has():
+		_opt_section(body, "general", tr("General"), _opt_general)
 	if cfg.has("options"):
 		var called := str(cfg.get("options_title", cfg.get("title", consts.get("TITLE", "")))).strip_edges()
 		if called == "":   # the name is painted in the Landing's picture (cfg "title": " ")
@@ -3238,7 +4087,7 @@ func _opt_section(body: Control, key: String, title: String, build: Callable) ->
 	_opt_empty(head, 78, 60)
 	var art := _OptHead.new()
 	art.kind = key
-	art.color = play_colour()
+	art.color = _ink_colour()
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(art)
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -3324,7 +4173,7 @@ func opt_switch(text: String, on: bool, on_change: Callable) -> Button:
 	b.add_theme_font_size_override("font_size", 26)
 	_opt_empty(b, 14, 118)
 	var art := _OptSwitch.new()
-	art.color = play_colour()
+	art.color = _ink_colour()
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(art)
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -3359,7 +4208,7 @@ func opt_slider(text: String, value: float, lo: float, hi: float, step: float, o
 	s.custom_minimum_size = Vector2(0, 64)
 	s.focus_mode = Control.FOCUS_NONE
 	s.scrollable = false
-	var c := play_colour()
+	var c := _ink_colour()
 	for part in [["slider", Color(1, 1, 1, 0.16)], ["grabber_area", c], ["grabber_area_highlight", c]]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = part[1]
@@ -3416,7 +4265,7 @@ func opt_button(text: String, action: Callable) -> Button:
 	b.custom_minimum_size = Vector2(0, 88)
 	b.add_theme_font_size_override("font_size", 26)
 	_opt_empty(b, 14, 14)
-	b.add_theme_color_override("font_color", play_colour().lerp(Color.WHITE, 0.4))
+	b.add_theme_color_override("font_color", _ink_colour().lerp(Color.WHITE, 0.4))
 	b.pressed.connect(action)
 	return b
 
@@ -3478,7 +4327,8 @@ func _opt_song(box: Control) -> void:
 	else:
 		box.add_child(opt_button("♪  " + title + "   ⏭", _on_next_song))
 		box.add_child(choice_row(["More", "Normal", "Less", "Never"], [1, 0, -1, -2].find(song_level(title)), _on_rate_song.bind(title), BUTTON))
-	box.add_child(opt_switch(tr("Show song names"), _song_names(), _on_song_names))
+	box.add_child(_opt_caption(tr("Song title pop-up")))
+	box.add_child(choice_row(["Off", "At the top", "At the bottom"], ["", "top", "bottom"].find(_song_names()), _on_song_names, BUTTON))
 
 func _opt_controls(box: Control) -> void:
 	if cfg.has("options_controls"):   # func(body): a game's own touch controls (opacity of its buttons...)
@@ -3565,6 +4415,51 @@ func _opt_social(box: Control) -> void:
 		box.add_child(who)
 	box.add_child(_opt_caption(tr("Game invites")))
 	box.add_child(choice_row(st.INVITE_MODE_NAMES, maxi(0, st.INVITE_MODES.find(st.invites)), _on_invites, BUTTON))
+
+## Language and account leave or rebuild the game, so they are offered from the Landing only: a round is never lost.
+const HUB_OPTIONS_SCENE := "res://scenes/hub/options.tscn"
+const ACCOUNT_SCENE := "res://scenes/account/account.tscn"
+const CONFIG_PATH := "res://scripts/common/config.gd"
+
+func _on_landing() -> bool:
+	return is_home_visible() and not (pause_overlay != null and pause_overlay.visible)
+
+func _opt_general_has() -> bool:
+	return solo() == null and ResourceLoader.exists(CONFIG_PATH) or _on_landing() and get_node_or_null("/root/Lang") != null
+
+func _opt_general(box: Control) -> void:
+	var lang := get_node_or_null("/root/Lang")
+	if _on_landing() and lang != null and lang.has_method("set_language") and "SUPPORTED" in lang:
+		box.add_child(_opt_caption(tr("Language")))
+		box.add_child(choice_row(lang.SUPPORTED.map(func(c): return lang.NAMES.get(c, c)), lang.SUPPORTED.find(lang.current), _on_language, BUTTON))
+	if solo() != null:   # a standalone app has its own account and legal rows
+		return
+	var auth := get_node_or_null("/root/Auth")
+	if _on_landing() and auth != null and auth.has_method("is_logged_in"):
+		if not auth.is_logged_in() and ResourceLoader.exists(ACCOUNT_SCENE):
+			box.add_child(opt_button(tr("Sign In"), _leave_to.bind(ACCOUNT_SCENE)))
+		if ResourceLoader.exists(HUB_OPTIONS_SCENE):
+			box.add_child(opt_button(tr("Account and credits (hub)"), _leave_to.bind(HUB_OPTIONS_SCENE)))
+	if ResourceLoader.exists(CONFIG_PATH):
+		var web: Dictionary = load(CONFIG_PATH).get_script_constant_map()
+		for d in [["Terms and EULA", "TERMS_URL"], ["Privacy Policy", "PRIVACY_URL"]]:
+			if web.has(d[1]):
+				box.add_child(opt_button(tr(d[0]) + "  ↗", _open_web.bind(str(web[d[1]]))))
+
+func _on_language(i: int) -> void:
+	var lang := get_node("/root/Lang")
+	var code: String = lang.SUPPORTED[i]
+	if code != lang.current:
+		lang.set_language(code)
+		get_tree().paused = false   # (the Landing holds the game still)
+		get_tree().reload_current_scene.call_deferred()   # every word on the Landing is written again
+
+func _leave_to(scene: String) -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file.call_deferred(scene)
+
+func _open_web(url: String) -> void:
+	OS.shell_open(url)
 
 # ---- what the rows do
 
@@ -3723,15 +4618,20 @@ func next_song() -> void:
 	if m.has_method("_next_track"):
 		m._next_track(1.0)
 
-func _song_names() -> bool:
-	return FileAccess.file_exists(SONG_NAMES_PATH)
+## Where a new song shows its name: "" (off, the default), "top" or "bottom". (An empty file = switched on
+## before there was a choice: bottom.)
+func _song_names() -> String:
+	if not FileAccess.file_exists(SONG_NAMES_PATH):
+		return ""
+	var d = JSON.parse_string(FileAccess.get_file_as_string(SONG_NAMES_PATH))
+	return "top" if d is Dictionary and str(d.get("at", "")) == "top" else "bottom"
 
-func _on_song_names(on: bool) -> void:
-	if on:
+func _on_song_names(i: int) -> void:
+	if i > 0:
 		var f := FileAccess.open(SONG_NAMES_PATH, FileAccess.WRITE)
 		if f:
-			f.store_string("{}")
-	elif _song_names():
+			f.store_string(JSON.stringify({"at": ["", "top", "bottom"][i]}))
+	elif _song_names() != "":
 		DirAccess.remove_absolute(SONG_NAMES_PATH)
 
 ## Twice a second: has the song changed? Then its name, if the player wants names, and on older apps
@@ -3755,7 +4655,7 @@ func _song_watch() -> void:
 				next_song()
 				if song_title() != title:
 					return
-	if _song_names():
+	if _song_names() != "":
 		_show_song_name(title)
 
 func _show_song_name(title: String) -> void:
@@ -3766,12 +4666,18 @@ func _show_song_name(title: String) -> void:
 	_song_tag.add_theme_constant_override("outline_size", 8)
 	_song_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_song_tag)
-	_song_tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_song_tag.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_song_tag.position += Vector2(16, -44)
+	if _song_names() == "top":   # under the top row (pause, score), in the middle
+		_song_tag.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		_song_tag.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_song_tag.position += Vector2(0, 108)
+	else:
+		_song_tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+		_song_tag.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_song_tag.position += Vector2(16, -44)
+	var st := get_node_or_null("/root/Settings")
 	var tw := _song_tag.create_tween()
 	tw.tween_interval(3.0)
-	tw.tween_property(_song_tag, "modulate:a", 0.0, 0.8)
+	tw.tween_property(_song_tag, "modulate:a", 0.0, 0.0 if st != null and "reduce_motion" in st and st.reduce_motion else 0.8)
 	tw.tween_callback(_song_tag.queue_free)
 
 # ---------- no other game is offered during play (STANDARDS §11, owner 2026-12-31) ----------
@@ -3842,6 +4748,12 @@ class _OptHead extends Control:
 			"social":
 				draw_circle(m + Vector2(0, -8), 8, c)
 				draw_arc(m + Vector2(0, 18), 15, PI * 1.05, PI * 1.95, 18, c, 5.0, true)
+			"general":   # a globe
+				draw_arc(m, 17, 0, TAU, 32, c, 3.5, true)
+				draw_line(m + Vector2(-17, 0), m + Vector2(17, 0), c, 3.0)
+				draw_line(m + Vector2(0, -17), m + Vector2(0, 17), c, 3.0)
+				draw_arc(m + Vector2(12, 0), 20, PI * 0.68, PI * 1.32, 14, c, 3.0, true)
+				draw_arc(m + Vector2(-12, 0), 20, -PI * 0.32, PI * 0.32, 14, c, 3.0, true)
 			_:  # the game's own: a counter with a star's five points
 				var pts := PackedVector2Array()
 				for i in 11:

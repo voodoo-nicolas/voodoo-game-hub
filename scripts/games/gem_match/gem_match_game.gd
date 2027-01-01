@@ -1029,6 +1029,7 @@ func _build_home() -> void:
 		"menu_color": Color("ff3e6c"),
 		"help": preload("res://scripts/games/gem_match/gem_match_help.gd"),
 		"info": info,
+		"play_look": "gem", "play_color": Color("ff3e6c"),  # STANDARDS §9.8a
 		"accent": HomeKit.MAGENTA,
 		"subtitle": "Swap gems to line up three or more. Race the clock!",
 		"logo": _draw_home_logo,

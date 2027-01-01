@@ -10,19 +10,19 @@ extends RefCounted
 
 ## sky = [high, middle, low], sun = [colour, strength, height in degrees, turn], amb = [from above, from below], fog = [colour, density]
 const ZONES := [
-	{"sky": ["4a5a66", "a88458", "e8b06a"], "sun": ["ffc88a", 1.55, 21.0, -2.5], "amb": ["6d7078", "4a3626"], "fog": ["c98f56", 0.0062], "cloud": 0.62,
+	{"sky": ["2c5468", "9c8a6c", "f2b670"], "sun": ["ffc88a", 1.55, 21.0, -2.5], "amb": ["62748a", "4c3626"], "fog": ["c98f56", 0.0043], "cloud": 0.62,
 		"dirt": ["7a5636", "a47a4c"], "road": "3c3834", "wall": ["8a7a68", "6f665c", "96826a", "5e564e"], "glow": "ffa040", "wet": ["2a2420", 0.0], "bits": ["c9a070", 0.5, 0.3, 0.10]},
-	{"sky": ["24403c", "557a5c", "b7c98a"], "sun": ["e4f0b0", 1.15, 34.0, 2.2], "amb": ["5d7a70", "2c3a2a"], "fog": ["7f9a68", 0.0085], "cloud": 0.85,
+	{"sky": ["173c4c", "4f8478", "d6d290"], "sun": ["fff0ac", 1.25, 34.0, 2.2], "amb": ["4e7484", "2e3a28"], "fog": ["8a9c74", 0.0056], "cloud": 0.85,
 		"dirt": ["4a4c38", "6c6a4a"], "road": "33362f", "wall": ["5f6d64", "6b6352", "4c5a56", "73705c"], "glow": "9dff4a", "wet": ["58b020", 1.0], "bits": ["c4e89a", 0.2, 0.9, 0.05]},
-	{"sky": ["1c1214", "5c2418", "d8561c"], "sun": ["ff8a48", 1.10, 15.0, 0.7], "amb": ["5a3c38", "5a2412"], "fog": ["7c2f18", 0.0080], "cloud": 0.95,
+	{"sky": ["12121e", "4e2226", "e0601e"], "sun": ["ffa868", 1.15, 15.0, 0.7], "amb": ["4c4a62", "5e2614"], "fog": ["6e2c1c", 0.0054], "cloud": 0.95,
 		"dirt": ["241e1c", "443a36"], "road": "1c1a1a", "wall": ["4a423e", "3a3432", "5a4a40", "2e2a2a"], "glow": "ff6a1c", "wet": ["ff4a08", 2.0], "bits": ["ff8a3a", 1.6, -0.7, 0.07]},
-	{"sky": ["3a5c86", "8fb0cc", "eadfd4"], "sun": ["ffe6c8", 1.35, 19.0, 2.7], "amb": ["8ba4c4", "7d8a9a"], "fog": ["c2d0de", 0.0074], "cloud": 0.45,
+	{"sky": ["3a5c86", "8fb0cc", "eadfd4"], "sun": ["ffdcb0", 1.42, 19.0, 2.7], "amb": ["7f9cc8", "7d8a9a"], "fog": ["c2d0de", 0.0050], "cloud": 0.45,
 		"dirt": ["b4c2d0", "e6edf3"], "road": "78828e", "wall": ["6c7682", "808a94", "5a646e", "949ca4"], "glow": "7fd4ff", "wet": ["8fc8e8", 0.6], "bits": ["ffffff", 0.9, 0.9, 0.07]},
-	{"sky": ["070a16", "181a3a", "3c2a5c"], "sun": ["9ab0ff", 0.85, 42.0, -0.8], "amb": ["39406a", "2a1c34"], "fog": ["241f46", 0.0070], "cloud": 0.6,
+	{"sky": ["060a18", "161c42", "5c2c66"], "sun": ["9ab0ff", 0.85, 42.0, -0.8], "amb": ["39406a", "4a2440"], "fog": ["241f46", 0.0048], "cloud": 0.6,
 		"dirt": ["1c1e28", "343848"], "road": "14161e", "wall": ["2c303e", "3a3f50", "23262f", "424656"], "glow": "33e0ff", "wet": ["ff5a1c", 1.4], "bits": ["7fe8ff", 1.2, -0.2, 0.05]},
 ]
 ## Skull mode: any zone on a neon midnight.
-const NEON := {"sky": ["06030c", "14082a", "4a0f5a"], "sun": ["b48cff", 0.55, 40.0, -2.2], "amb": ["3a2c5c", "2a0f34"], "fog": ["200a34", 0.0075], "cloud": 0.6,
+const NEON := {"sky": ["06030c", "14082a", "4a0f5a"], "sun": ["b48cff", 0.55, 40.0, -2.2], "amb": ["3a2c5c", "2a0f34"], "fog": ["200a34", 0.0052], "cloud": 0.6,
 	"dirt": ["120e1c", "251c36"], "road": "0c0a14", "glow": "39ff88", "wet": ["39ff88", 1.2], "bits": ["39ff88", 1.3, -0.3, 0.05]}
 
 ## Without night vision there is only this: a moon behind clouds.
@@ -35,6 +35,7 @@ static func of(zone: int, skin: String, night: bool = false) -> Dictionary:
 			l[k] = NEON[k]
 		l.wall = l.wall.map(func(c): return Color(c).lerp(Color("1a1428"), 0.72).to_html(false))
 	l["night"] = night
+	l["zone"] = zone
 	if night:
 		for k in NIGHT:
 			l[k] = NIGHT[k]
@@ -348,18 +349,19 @@ void fragment() {
 	vec4 far_ = texture(noise_tex, at.xz * 0.011);
 	vec4 mid = texture(noise_tex, at.xz * 0.073);
 	vec4 fine = texture(noise_tex, at.xz * 0.47);
-	vec2 uv = at.xz / 240.0 + 0.5;
+	vec2 uv = at.xz / 384.0 + 0.5;
 	vec3 pl = texture(plan, uv).rgb;
 	float inside = step(abs(uv.x - 0.5), 0.5) * step(abs(uv.y - 0.5), 0.5);
 	pl = mix(vec3(1.0, 0.0, 0.0), pl, inside);
 	float close_ = exp(-d * 0.022);
 	float by_foot = exp(-d * 0.075);
 	vec4 grit = texture(noise_tex, at.xz * 2.3 + 0.13);
-	float lift = texture(noise_tex, at.xz * 0.47 + sun_dir.xz * 0.012).g - fine.g;
+	float lift = 0.0;
+	lift = texture(noise_tex, at.xz * 0.47 + sun_dir.xz * 0.012).g - fine.g; //+
 	vec3 col = mix(dirt_a, dirt_b, clamp(mid.r * 0.75 + far_.g * 0.6 - 0.18, 0.0, 1.0));
 	col *= mix(1.0, 0.66 + 0.68 * fine.g, 0.35 + 0.65 * close_);
-	float peb = smoothstep(0.66, 0.74, texture(noise_tex, at.zx * 1.37 + 0.3).b) * close_;
-	col = mix(col, col * 1.3, peb * 0.35);
+	float peb = smoothstep(0.66, 0.74, texture(noise_tex, at.zx * 1.37 + 0.3).b) * close_; //+
+	col = mix(col, col * 1.3, peb * 0.35); //+
 	col *= 1.0 + (grit.g - 0.5) * 0.75 * by_foot;
 	col *= 1.0 - clamp(lift * 3.2, -0.45, 0.45) * close_;
 	float wheel = smoothstep(0.55, 0.0, abs(abs(abs(fract(at.x / 36.0 + 0.5) - 0.5) * 36.0 - 2.4) - 0.5) - 0.18) * step(0.45, far_.b);
@@ -367,6 +369,7 @@ void fragment() {
 	// the streets: asphalt broken up by dirt, cracks, what is left of the lines
 	float broken = smoothstep(0.54, 0.66, mid.g * 0.65 + fine.r * 0.25 + far_.r * 0.22);
 	float road = pl.g * (1.0 - 0.85 * broken) * 0.94;
+	float town = step(max(abs(at.x), abs(at.z)), 150.0);
 	vec3 tar = road_col * (0.72 + 0.5 * fine.b) * (1.0 + (grit.g - 0.5) * 0.9 * by_foot);
 	tar *= mix(1.0, 0.62, step(0.60, h1(floor(at.xz / vec2(5.5, 7.0)))) * smoothstep(0.35, 0.55, mid.r));       // patched
 	float crack = smoothstep(0.014, 0.0, abs(mid.b - 0.5 + (fine.g - 0.5) * 0.05)) + smoothstep(0.012, 0.0, abs(fine.r - 0.5)) * close_ * 0.6;
@@ -374,7 +377,15 @@ void fragment() {
 	vec2 lane = abs(fract(at.xz / 36.0 + 0.5) - 0.5) * 36.0;
 	vec2 dash_ = step(0.45, fract(at.zx / 7.0));
 	float line = max(smoothstep(0.17, 0.12, lane.x) * dash_.x * step(8.0, lane.y), smoothstep(0.17, 0.12, lane.y) * dash_.y * step(8.0, lane.x));
+	vec2 zebra = step(8.0, lane.yx) * step(lane.yx, vec2(10.6)) * step(lane.xy, vec2(5.0)) * step(0.5, fract(at.xz / 1.3));
+	line = max(line, max(zebra.x, zebra.y) * town);
 	tar = mix(tar, vec3(0.62, 0.56, 0.40), line * 0.6 * smoothstep(0.35, 0.6, fine.g + 0.2));
+	float edge = min(lane.x, lane.y);
+	float walk = smoothstep(5.55, 5.65, edge) * (1.0 - smoothstep(7.9, 8.0, edge)) * town * (1.0 - 0.9 * smoothstep(0.52, 0.62, mid.r * 0.6 + fine.b * 0.42));
+	vec2 slab = abs(fract(at.xz / 1.15) - 0.5);
+	float joint = smoothstep(0.44, 0.49, max(slab.x, slab.y)) * by_foot;
+	vec3 stone = mix(road_col, dirt_b, 0.45) * (0.92 + 0.34 * h1(floor(at.xz / 1.15))) * (1.0 - 0.45 * joint) * (0.75 + 0.5 * fine.b);
+	col = mix(col, stone, walk * 0.85);
 	col = mix(col, tar, clamp(road, 0.0, 1.0));
 	col = mix(col, col * 0.22, pl.b);
 	float rough = 0.93;
@@ -485,6 +496,8 @@ uniform vec3 middle : source_color;
 uniform vec3 low : source_color;
 uniform float cloudy = 0.5;
 uniform float stars = 0.0;
+uniform vec3 storm : source_color = vec3(0.0);
+uniform float aurora = 0.0;
 HEAD
 varying vec3 dir;
 void vertex() { dir = VERTEX; }
@@ -502,6 +515,22 @@ void fragment() {
 	float cl = smoothstep(0.62 - cloudy * 0.30, 0.86 - cloudy * 0.22, a) * smoothstep(0.02, 0.16, y);
 	vec3 cc = mix(middle * 0.52, low * 0.9 + sun_col * 0.30 * sun_k, clamp((a - b) * 5.0 + 0.38, 0.0, 1.0));
 	c = mix(c, cc, cl * 0.85);
+	if (storm.r > 0.01) {                                // sheet lightning: a part of the clouds lights up from inside, softly
+		float no = floor(TIME / 6.0);
+		float t = fract(TIME / 6.0) * 6.0 - 1.5 - 3.0 * h1(vec2(no, 3.0));
+		float on = smoothstep(0.0, 0.12, t) * exp(-max(t, 0.0) * 2.6) * (0.7 + 0.3 * sin(t * 26.0));
+		float az = h1(vec2(no, 7.0)) * 6.283;
+		float near_ = pow(max(dot(d, normalize(vec3(cos(az), 0.35, sin(az)))), 0.0), 9.0);
+		c += storm * on * near_ * (0.35 + 0.65 * cl) * (0.5 + 1.3 * b);
+	}
+	if (aurora > 0.01) {                               // curtains of light over the ice
+		vec2 w = d.xz / (y + 0.30);
+		float bend = texture(noise_tex, vec2(w.x * 0.10 + TIME * 0.002, w.y * 0.03)).r;
+		float band = w.y * 0.55 + (bend - 0.5) * 2.4;
+		float fold = pow(max(1.0 - abs(fract(band) - 0.5) * 2.6, 0.0), 2.5);
+		float ray = 0.55 + 0.45 * texture(noise_tex, vec2(w.x * 0.9 + bend, 0.3 + TIME * 0.004)).g;
+		c += mix(vec3(0.10, 0.85, 0.50), vec3(0.45, 0.25, 0.90), smoothstep(0.25, 0.75, y)) * fold * ray * aurora * smoothstep(0.06, 0.25, y) * (1.0 - cl * 0.7);
+	}
 	c += vec3(0.8, 0.9, 1.0) * stars * step(0.9982, h1(floor(q * 170.0))) * (1.0 - cl) * smoothstep(0.1, 0.4, y);
 	c = mix(c, haze_col(d), exp(-y * 13.0));
 	ALBEDO = c;
@@ -605,8 +634,11 @@ static func shader(code: String) -> Shader:
 		_codes[code] = s
 	return _codes[code]
 
+static var plainly := false        # the lowest quality: set by the world before it builds
 ## body: HULL, CITY, GROUND or WATER. real: the sun is a real light with shadows.
 static func surface(body: String, l: Dictionary, real: bool, more: Dictionary = {}) -> ShaderMaterial:
+	if plainly:                                            # weak chips: without the lines that end in //+
+		body = "\n".join(Array(body.split("\n")).filter(func(x: String): return not x.ends_with("//+")))
 	var head := "shader_type spatial;\nrender_mode %s;\n" % ("diffuse_lambert, specular_schlick_ggx, fog_disabled, ambient_light_disabled" if real else "unshaded, fog_disabled, shadows_disabled")
 	if body == HULL:
 		head = head.replace("fog_disabled", "fog_disabled, cull_disabled")
@@ -674,6 +706,7 @@ class Maker extends RefCounted:
 	var kind := 0.0
 	var no := 0.0
 	var at := Transform3D.IDENTITY   # where the next shapes go
+	var coarse := false              # weak chips: fewer corners on what is round
 
 	func paint(p_col: Color, p_kind: float = 0.0, worn: float = 0.5) -> Maker:
 		col = Color(p_col, worn)
@@ -764,6 +797,8 @@ class Maker extends RefCounted:
 
 	## A tube along the given axis (0 x, 1 y, 2 z) from o - l/2 to o + l/2.
 	func tube(o: Vector3, r1: float, r2: float, l: float, axis: int = 1, seg: int = 10, caps: bool = true) -> void:
+		if coarse:
+			seg = maxi(mini(seg, 6), int(seg * 0.65))
 		var was := at
 		if axis == 0:
 			at = at * Transform3D(Basis(Vector3(0, 0, 1), -PI * 0.5), o)
@@ -811,6 +846,9 @@ class Maker extends RefCounted:
 
 	## A lump: a ball of few faces pushed about by chance. s = size, rough = how ragged.
 	func rock(o: Vector3, s: Vector3, rng: RandomNumberGenerator, rough: float = 0.28, seg: int = 7, rows: int = 4) -> void:
+		if coarse:
+			seg = maxi(4, seg - 2)
+			rows = maxi(2, rows - 1)
 		var p := []
 		for j in rows + 1:
 			var row := []

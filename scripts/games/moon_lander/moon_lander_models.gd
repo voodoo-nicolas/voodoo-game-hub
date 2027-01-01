@@ -580,7 +580,7 @@ static func stone(look: Dictionary, kind: int) -> ArrayMesh:
 	match look.rocks:
 		"shard": return shard(kind + 3, Color(look.c3).lerp(Color.WHITE, 0.25), Color(look.c4).lerp(Color(look.c3), 0.5), 0.0)
 		"crystal": return shard(kind + 3, Color("7af0ff") if kind == 0 else Color(look.gcol).lightened(0.15), Color("3a6ad0") if kind == 0 else Color("7a2ac0"), 0.35)
-		"column": return columns(kind + 5, 5, 0.17, 0.5, c, Color(look.c4))
+		"column": return columns(kind + 5, 5, 0.17, 0.5, c.darkened(0.25), Color(look.c4))
 	return rock(kind * 7 + 2, 0.0, c.lerp(Color(look.c2), 0.5).lerp(Color(look.c4), 0.25))
 
 ## A boulder about 1 wide, standing on y = 0.
@@ -702,7 +702,7 @@ static func landmark(world: int, kind: int) -> ArrayMesh:
 		4, 5:                                   # ice needles, higher than a house
 			return _scaled(shard(20 + kind * 3, Color("bfeaf8"), Color("4f9fd0"), 0.0, 7), 9.5 + kind * 3.0)
 		6:                                      # lava: a fort of basalt columns
-			return columns(4, 6, 0.62, 6.0, Color("5a4e4c"), Color("2a2226"), 0.9)
+			return columns(4, 6, 0.62, 6.0, Color("46403f"), Color("211b1f"), 0.6)
 		7:                                      # lava: a small cone with fire in its mouth
 			b.turn(Vector3.ZERO, [[4.2, -0.5], [2.6, 1.9], [1.5, 4.2], [1.25, 4.5], [0.9, 4.0]], 15, Color("453a3a"), true)
 			b.turn(Vector3.ZERO, [[1.0, 4.1], [0.0, 4.2]], 15, Color(0.2, 0.05, 0.0, 0.0))

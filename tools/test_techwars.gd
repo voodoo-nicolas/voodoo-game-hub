@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## TechWars: the rules without a window.  python tools/hunt_run.py res://tools/test_techwars.gd --timeout 100 [part]
-## Parts: map | parts | chain (or chain:0, chain:1 = halves) | fall | things | haul:0 | haul:1 | save | money | net:<people>[:seed] (an online battle between computer pilots, messages 90 ms late) | bot:<from>:<to>[:level] (a simple computer pilot plays those missions).
+## Parts: map | parts:0 | parts:1 | ways | chain (or chain:0, chain:1 = halves) | fall | things | haul:0 | haul:1 | save | money | net:<people>[:seed] (an online battle between computer pilots, messages 90 ms late) | bot:<from>:<to>[:level] (a simple computer pilot plays those missions).
 
 const E = preload("res://scripts/games/techwars/techwars_engine.gd")
 const Data = preload("res://scripts/games/techwars/techwars_data.gd")
@@ -23,12 +23,31 @@ func _initialize() -> void:
 	var t0 := Time.get_ticks_msec()
 	if part == "map":
 		_map()
-	elif part == "parts":
-		_parts()
+	elif part.begins_with("parts"):             # parts:0 = every robot loses its parts, parts:1 = the guns and the suit
+		if part != "parts:1":
+			_robot_parts()
+		if part != "parts:0":
+			_parts()
+	elif part == "time":                        # how long a field takes to make, piece by piece
+		var m := Map.new(0, 3, false, true)
+		for f in [["blocks", func(): m.boxes.clear(); m._blocks(false)], ["outskirts", m._outskirts], ["posts", m._posts], ["index", m._index], ["judge", m._judge_all], ["put", func(): for i in m.boxes.size(): m._put(i)], ["cells", func(): for i in m.boxes.size(): m._cells(m.boxes[i], 0.0)], ["flow", m.aim_flow.bind(Map.START)], ["step 170", func(): m._q.clear(); m.flow_step(Map.START, 170)]]:
+			var q0 := Time.get_ticks_usec()
+			f[1].call()
+			print("  %s: %.1f ms" % [f[0], (Time.get_ticks_usec() - q0) / 1000.0])
+		var q1 := Time.get_ticks_usec()
+		var e := E.new()
+		e.begin(3, 0, 1, 11, ["autocannon", "missiles"], {})
+		print("  engine begin: %.1f ms" % ((Time.get_ticks_usec() - q1) / 1000.0))
+	elif part == "ways":
+		_ways()
 	elif part.begins_with("chain"):             # chain, or chain:0 / chain:1 = every other mission
 		_chain(int(part.split(":")[1]) if ":" in part else -1)
 	elif part == "fall":
 		_falls()
+	elif part.begins_with("newcomers"):         # newcomers:0..3 = the machines of pack 6, each doing what it is there for
+		_newcomers(int(part.split(":")[1]))
+	elif part == "kinds":                       # which machine appears where
+		_kinds()
 	elif part == "things":
 		_new_things()
 	elif part.begins_with("haul"):              # haul:0 / haul:1 = every other mission with a Hauler
@@ -56,11 +75,13 @@ func _initialize() -> void:
 
 func _map() -> void:
 	for z in 5:
-		for s in 5:
+		for s in 4:
 			for open in [false, true]:
-				var m := Map.new(z, s * 37 + 1, open)
-				ok(m.open_at(0, 80), "start is open %d %d" % [z, s])
-				m.aim_flow(Vector3(0, 0, 80))
+				var m := Map.new(z, s * 37 + 1, open, s % 2 == 0)
+				for g in m.gates:
+					ok(m.open_at(g.p.x, g.p.z) and m.open_at(g.in.x, g.in.z), "way in %s is open z%d s%d" % [g.id, z, s])
+				ok(m.open_at(Map.START.x, Map.START.z), "start is open %d %d" % [z, s])
+				m.aim_flow(Map.START)
 				var way := 0
 				var free := 0
 				for c in Map.N * Map.N:
@@ -79,19 +100,167 @@ func _map() -> void:
 					var o := c + Vector3(0, 0, 200)
 					ok(m.ray(o, Vector3(0, 0, -1), 400.0) < 200.5, "a ray meets it")
 
+## A field with one machine on it; you stand still in the open and cannot be beaten.
+func _alone(kind: String, far: float, seed_: int, cap: bool = false) -> Array:
+	var e := E.new()
+	e.begin(-1, seed_ % 5, 1, 20 + seed_, ["autocannon", "missiles"], {})
+	e.robots.clear()
+	e.wave = 0
+	var at := e.map.open_spot(Vector3.ZERO, 0.0, 30.0, e.rng)
+	e.pos = at
+	e.map.aim_flow(at)
+	var r := e._spawn(kind, e.map.open_spot(at, far * 0.7, far, e.rng), cap)
+	return [e, r]
+
+func _newcomers(s: int) -> void:
+	var secs := func(e, n: float, each: Callable):
+		for i in int(n * 30.0):
+			e.hp = e.hp_max
+			for ev in e.step(1.0 / 30.0):
+				if each.call(ev):
+					return e.t
+		return -1.0
+	if true:
+		# mites: three for one
+		var e = _alone("mite", 40.0, s)[0]
+		e.robots.clear()
+		e._send({"mite": 2})
+		ok(e.robots.size() == 6 and e.robots.all(func(q): return q.kind == "mite"), "six mites: %d" % e.robots.size())
+		var t = secs.call(e, 30.0, func(ev): return ev.e == "bite")
+		ok(t > 0.0, "mites come and bite")
+		# a Leaper jumps over the houses and comes down on open ground
+		var a := _alone("hopper", 60.0, s)
+		var jumps := [0, 0.0]
+		secs.call(a[0], 25.0, func(ev):
+			jumps[1] = maxf(jumps[1], a[1].pos.y if a[1].act == "leap" else 0.0)
+			if ev.e == "arrive" and a[0].t > 3.0:
+				jumps[0] += 1
+				ok(a[0].map.open_at(a[1].pos.x, a[1].pos.z) and a[1].pos.y == 0.0, "a Leaper lands in the open")
+			return false)
+		ok(jumps[0] >= 2 and a[1].pos.distance_to(a[0].pos) < 45.0, "a Leaper jumps %d times, is %d m away" % [jumps[0], a[1].pos.distance_to(a[0].pos)])
+		ok(a[0].damage_in > 10.0, "and hits who stands still: %.0f" % a[0].damage_in)
+		# a Wreck sleeps, but not for ever
+		a = _alone("wreck", 60.0, s)
+		var other = a[0]._spawn("turret", a[0].map.open_spot(a[0].pos, 40.0, 70.0, a[0].rng))
+		secs.call(a[0], 8.0, func(_ev): return false)
+		ok(a[1].sleep and a[1].hid > 0.9, "a Wreck lies still while others fight")
+		a[0].robots.erase(other)
+		t = secs.call(a[0], 8.0, func(ev): return ev.e == "wake")
+		ok(t > 0.0 and not a[1].sleep, "and gets up when it is the last")
+		t = secs.call(a[0], 30.0, func(ev): return ev.e in ["bite", "ram"])
+		ok(t > 0.0, "and comes for you")
+		a = _alone("wreck", 60.0, s)
+		a[0]._spawn("turret", a[0].map.open_spot(a[0].pos, 40.0, 70.0, a[0].rng))
+		a[0]._harm(a[1], "core", 5.0, a[1].pos)
+		secs.call(a[0], 0.2, func(_ev): return false)
+		ok(not a[1].sleep, "a shot wakes it")
+		# a Jet Trooper flies until a leg goes
+		a = _alone("jet", 40.0, s)
+		secs.call(a[0], 6.0, func(_ev): return false)
+		ok(a[1].air and a[1].pos.y > 8.0, "a Jet Trooper flies at %.0f m" % a[1].pos.y)
+		a[0]._harm(a[1], "leg_l", a[1].parts.leg_l.max + 1.0, a[1].pos)
+		secs.call(a[0], 3.0, func(_ev): return false)
+		ok(not a[1].air and a[1].pos.y == 0.0 and a[1].state == "walk", "and falls without its leg: %.1f" % a[1].pos.y)
+		# a Coil drains you
+		a = _alone("coil", 25.0, s)
+		var low := [999.0, 999.0]
+		secs.call(a[0], 20.0, func(_ev):
+			low[0] = minf(low[0], a[0].fuel)
+			low[1] = minf(low[1], a[0].energy)
+			return false)
+		ok(low[0] < 65.0 and low[1] < 65.0, "a Coil drains jets and running energy: %.0f %.0f" % low)
+		# a Hurler throws what stands there
+		a = _alone("hurler", 45.0, s)
+		var thrown := [0]
+		secs.call(a[0], 25.0, func(ev):
+			thrown[0] += 1 if ev.e == "hurled" else 0
+			return false)
+		ok(thrown[0] >= 2 and a[0].damage_in > 10.0, "a Hurler throws %d times: %.0f" % [thrown[0], a[0].damage_in])
+		# a Digger: out of reach below, comes up beside you, goes down again
+		a = _alone("digger", 60.0, s)
+		var seen := [0, 0, 0.0]
+		secs.call(a[0], 34.0, func(ev):
+			if ev.e == "erupt":
+				seen[0] += 1
+				seen[2] = maxf(seen[2], ev.p.distance_to(a[0].pos))
+				ok(a[0].map.open_at(ev.p.x, ev.p.z), "a Digger comes up in the open")
+			elif ev.e == "dive":
+				seen[1] += 1
+			return false)
+		ok(seen[0] >= 2 and seen[1] >= 1 and seen[2] < 22.0, "a Digger comes up %d times, goes down %d, at most %.0f m away" % seen)
+		ok(a[0].damage_in > 5.0, "and hurts: %.0f" % a[0].damage_in)
+		# a Hive: ten mites, not more; none without its core
+		a = _alone("hive", 50.0, s)
+		var out := [0]
+		secs.call(a[0], 60.0, func(ev):
+			if ev.e == "spawn" and ev.r.kind == "mite":
+				out[0] += 1
+			for q in a[0].robots:
+				if q.kind == "mite" and q.state != "dead" and q.pos.distance_to(a[1].pos) > 12.0:
+					a[0]._kill(q)
+			return false)
+		ok(out[0] == 10, "a Hive lets out %d mites" % out[0])
+		a = _alone("hive", 50.0, s)
+		a[0]._harm(a[1], "reactor", a[1].parts.reactor.max + 1.0, a[1].pos)
+		secs.call(a[0], 20.0, func(_ev): return false)
+		ok(a[0].robots.size() == 1, "no core, no mites")
+		# a captain: tougher, larger, survives a save, and the others hurry
+		a = _alone("grunt", 40.0, s, true)
+		ok(a[1].max > Data.ROBOTS.grunt.hp * 1.6 and a[1].size > 1.15 and a[0].captain() == a[1], "a captain")
+		for k in ["wreck", "digger", "hive", "hopper", "jet"]:
+			a[0]._spawn(k, a[0].map.open_spot(a[0].pos, 40.0, 70.0, a[0].rng))
+		var f := E.new()
+		ok(f.from_dict(JSON.parse_string(JSON.stringify(a[0].to_dict()))), "saved")
+		ok(f.robots.size() == 6 and f.captain() != null and f.robots[1].sleep and f.robots[2].deep > 0.9, "all of them come back")
+		for i in 300:
+			f.hp = f.hp_max
+			f.step(1.0 / 30.0)
+		ok(f.robots[4].pos.y == 0.0 or f.robots[4].act == "leap", "and go on")
+
+func _kinds() -> void:
+	# every new machine appears, early enough, and no mission is only one kind
+	var first := {}
+	var caps := 0
+	for i in Data.MISSIONS.size():
+		for g in Data.goals(i):
+			for w in g.waves:
+				for k in w:
+					ok(int(w[k]) > 0 and Data.ROBOTS.has(k), "a wave of mission %d: %s" % [i, w])
+					if not first.has(k):
+						first[k] = i
+		var e := E.new()
+		if i % 6 == 5:
+			e.begin(i, 0, 1, i, ["autocannon", "missiles"], {})
+			for q in 30:
+				e.wave = e.spec.waves.size() - 1
+				caps += 1 if e._leader(e.spec.waves[e.wave]) != "" else 0
+	print("  first seen in mission: ", first)
+	for k in ["mite", "hopper", "wreck", "jet", "coil", "hurler", "digger", "hive"]:
+		ok(first.has(k), "%s is in the campaign" % k)
+	ok(caps > 60, "captains lead: %d of 360" % caps)
+	for z in 5:
+		var kinds := {}
+		for i in range(z * Data.PER_PLACE, (z + 1) * Data.PER_PLACE):
+			for g in Data.goals(i):
+				for w in g.waves:
+					for k in w:
+						kinds[k] = int(kinds.get(k, 0)) + int(w[k])
+		print("  %s: %d kinds %s" % [Data.ZONES[z].name, kinds.size(), kinds])
+
 func _fresh(mis: int = 0, level: int = 1) -> E:
 	var e := E.new()
 	e.begin(mis, 0, level, 11, ["autocannon", "missiles"], {})
 	e.step(0.01)
 	return e
 
-func _parts() -> void:
+func _robot_parts() -> void:
+	var e := _fresh()                                 # one field for all of them: only the robot matters here
 	for k in Data.ROBOTS:
 		if k in ["beacon", "pilot", "hauler"]:
 			continue
 		for part in E.new().Data.BODIES[Data.ROBOTS[k].body]:
-			var e := _fresh()
-			var r := e._spawn(k, Vector3(0, 0, 60))
+			e.robots.clear()
+			var r := e._spawn(k, E.START - Vector3(0, 0, 20))
 			r.pos.y = 0.0
 			r.state = "walk"
 			var core: float = r.hp
@@ -103,6 +272,8 @@ func _parts() -> void:
 				ok(r.state != "dead" or not r.boss, "%s does not die from one %s" % [k, part])
 				if part.begins_with("leg"):
 					ok(r.slow < 1.0, "a leg slows it")
+
+func _parts() -> void:
 	# the guns hit what the cross lies on
 	for w in Data.WEAPONS:
 		var e := E.new()
@@ -111,7 +282,7 @@ func _parts() -> void:
 		e.map.posts.clear()
 		e.map.canal = 999.0
 		e.map._index()
-		var r := e._spawn("brute", Vector3(0, 0, 66))
+		var r := e._spawn("brute", E.START - Vector3(0, 0, 14))
 		r.pos.y = 0.0
 		r.state = "walk"
 		r.stun = 99.0
@@ -146,6 +317,8 @@ func _parts() -> void:
 	var er := E.new()
 	er.begin(2, 0, 1, 11, ["autocannon", "missiles"], {})
 	er.goals = [er.goals[1]]                          # its run alone
+	er.sneaky = false
+	er.inside = true
 	er._open(0)
 	ok(er.points.size() == 4, "four lights")
 	for i in 4:
@@ -157,6 +330,8 @@ func _parts() -> void:
 	er = E.new()
 	er.begin(2, 0, 1, 11, ["autocannon", "missiles"], {})
 	er.goals = [er.goals[1]]                          # its run alone
+	er.sneaky = false
+	er.inside = true
 	er._open(0)
 	er.hold_t = 0.01
 	er.step(0.02)
@@ -309,9 +484,10 @@ func _drones() -> void:
 	for i in Data.MISSIONS.size():
 		var x := E.new()
 		x.begin(i, 0, 1, 40 + i, ["autocannon", "missiles"], {"crate": true})
-		ok(x.crate != null and absf(x.crate.p.x) < 105.0 and absf(x.crate.p.z) < 105.0, "a crate in mission %d" % i)
+		ok(x.crate != null and absf(x.crate.p.x) < Map.HALF - 5.0 and absf(x.crate.p.z) < Map.HALF - 5.0, "a crate in mission %d" % i)
 		x.robots.clear()
 		x.wave_wait = 99.0
+		x.entry = 0
 		x.pos = x.crate.p
 		x.step(0.01)
 		ok(x.crate_got, "found, mission %d: %s, pilot at %s" % [i, x.crate, x.pos])
@@ -378,6 +554,7 @@ func _chain(half := -1) -> void:
 				var far := 0.0
 				var at: Vector3 = Vector3(e.pos.x, 0, e.pos.z)
 				for p in e.points:
+					ok(not e.sneaky or maxf(absf(p.x), absf(p.z)) < Map.TOWN, "lights inside the wall: %s" % p)
 					ok(e.map.open_at(p.x, p.z), "a light you can reach")
 					far += at.distance_to(p)
 					at = p
@@ -415,6 +592,27 @@ func _save() -> void:
 	ok(not E.new().from_dict({}), "empty save is refused")
 
 func _money() -> void:
+	# every step is a gain on the suit of the start, and no bought part takes anything away
+	var plain := {"build": Data.START_BUILD.duplicate()}
+	var guns := ["autocannon", "missiles"]
+	for u in Data.UPGRADES:
+		var one := plain.duplicate(true)
+		one[u.id] = 1
+		var a0 := Data.suit(plain)
+		var a1 := Data.suit(one)
+		for k in a0:
+			ok(a1[k] >= a0[k], "%s takes no %s" % [u.id, k])
+		var slow: float = Data.pace(one.build, guns, one) * (1.0 + a1.speed) / (Data.pace(plain.build, guns, plain) * (1.0 + a0.speed))
+		ok(slow > 0.985 if u.id != "engine" else slow > 1.02, "%s: speed x %.3f" % [u.id, slow])
+	var top := plain.duplicate(true)
+	for u in Data.UPGRADES:
+		top[u.id] = Data.STEP_PRICES.size()
+	ok(Data.pace(top.build, guns, top) * (1.0 + Data.suit(top).speed) > Data.pace(plain.build, guns, plain) * 1.03, "the full suit is faster than the first one")
+	for f in Data.FRAMES:
+		var base := Data.frame(str(Data.START_BUILD[f.slot]))
+		for k in Data.STATS:
+			ok(float(f.get(k, 0.0)) >= 0.0, "%s takes %s away" % [f.id, k])
+		ok(float(f.get("load", 0.0)) >= float(base.get("load", 0.0)), "%s carries less" % f.id)
 	var P = load("res://scripts/games/techwars/techwars_progress.gd")
 	var p = P.new()
 	p.mem_only = true
@@ -541,15 +739,24 @@ func _bot(mis: int, level: int, runs: int = 2, zone: int = 0) -> void:
 		var worst := 0
 		var all := 0
 		var n := 0
-		var nav := Map.new(e.zone, e.seed_used, Data.MISSIONS[mis].type in ["boss", "hunt"] if mis >= 0 else false)
+		var nav := Map.new(e.zone, e.seed_used, Data.MISSIONS[mis].type in ["boss", "hunt"] if mis >= 0 else false, e.sneaky)
 		var fell := 0
+		var stuck := 0
+		var was_at := Vector3.ZERO
 		while not e.over and e.t < CAP:
 			if e.map.fell.size() != fell:                # a house came down: the streets are not what they were
 				fell = e.map.fell.size()
-				nav = Map.new(e.zone, e.seed_used, Data.MISSIONS[mis].type in ["boss", "hunt"] if mis >= 0 else false)
+				nav = Map.new(e.zone, e.seed_used, Data.MISSIONS[mis].type in ["boss", "hunt"] if mis >= 0 else false, e.sneaky)
 				nav.again(e.map.fell)
 			var t0 := Time.get_ticks_usec()
 			var ev := e.step(1.0 / 30.0)
+			if n % 300 == 0 and OS.has_environment("BOT_TALK"):   # where it is and where it wants to go, every ten seconds
+				print("    %d s at %s stage %d light %s of %s flow %d way %s robots %s" % [e.t, e.pos.round(), e.stage, e.points[e.point_i].round() if e.point_i < e.points.size() else null, e.points.size(), nav.flow[nav.cell_of(e.pos.x, e.pos.z)], nav.way(e.pos), e.robots.map(func(q): return "%s%s" % [q.kind, q.pos.round()])])
+				for b in e.map.boxes:
+					if not b.gone and b.a.x < e.pos.x + 6.0 and b.b.x > e.pos.x - 6.0 and b.a.z < e.pos.z + 6.0 and b.b.z > e.pos.z - 6.0:
+						print("        by it: %s %s - %s" % [b.k, b.a.round(), b.b.round()])
+				if e.t > 200.0:
+					break
 			worst = maxi(worst, Time.get_ticks_usec() - t0)
 			all += Time.get_ticks_usec() - t0
 			n += 1
@@ -561,7 +768,7 @@ func _bot(mis: int, level: int, runs: int = 2, zone: int = 0) -> void:
 			var best = null
 			var near := 999.0
 			for r in e.robots:
-				if r.team == 0 or r.state in ["dead", "drop"]:
+				if r.team == 0 or r.state in ["dead", "drop"] or r.deep > 0.6:
 					continue
 				var d: float = r.pos.distance_to(e.pos) + (0.0 if r.sees or r.kind == "core" else 60.0) + (25.0 if r.kind == "core" else 0.0)
 				if d < near:
@@ -571,7 +778,12 @@ func _bot(mis: int, level: int, runs: int = 2, zone: int = 0) -> void:
 			if dodge <= 0.0:
 				dodge = rng.randf_range(0.8, 2.2)
 				side = -side
-			e.jump = false
+			e.jump = e.pos.y < -0.4 or not e.on_ground and e.pos.y < 1.5 and nav.flow[nav.cell_of(e.pos.x, e.pos.z)] > 9999       # out of the canal
+			if n % 150 == 0:                               # it gets nowhere: over what is in the way, like anybody would
+				stuck = 60 if e.pos.distance_to(was_at) < 1.5 and (best == null or not best.sees) else 0
+				was_at = e.pos
+			stuck -= 1
+			e.jump = e.jump or stuck > 0
 			for w in e.waves_out:
 				if absf(Vector2(e.pos.x - w.p.x, e.pos.z - w.p.z).length() - w.r) < 7.0:
 					e.jump = true
@@ -793,3 +1005,62 @@ func _net_pilot(e, nav, rn: RandomNumberGenerator, dt: float) -> void:
 		if w == Vector3.ZERO:
 			w = to.normalized()
 		e.move = Vector2(w.dot(e.right()), w.dot(Vector3(-sin(e.yaw), 0, -cos(e.yaw)))).limit_length(1.0)
+
+## Missions that begin outside the wall: three ways in, guards that sleep until they notice you, and the drone with eyes of its own.
+func _ways() -> void:
+	var n := 0
+	for i in Data.MISSIONS.size():
+		if not Data.sneak(i):
+			continue
+		n += 1
+		if n % 4 != 1:
+			continue
+		for k in 3:
+			var e := E.new()
+			e.begin(i, 0, 1, 60 + i, ["autocannon", "missiles"], {})
+			ok(e.sneaky and not e.inside and e.entry < 0, "mission %d waits for your choice" % i)
+			e.enter(k)
+			ok(e.pos == e.map.gates[k].p and e.map.open_at(e.pos.x, e.pos.z), "way %d of mission %d" % [k, i])
+			var guards := e.robots.filter(func(r): return r.has("post")).size()
+			ok(guards >= 5, "guards: %d" % guards)
+			for j in 200:
+				e.step(1.0 / 60.0)
+			ok(e.wave < 0 and not e.inside, "nothing begins out here")
+			var f := E.new()
+			ok(f.from_dict(JSON.parse_string(JSON.stringify(e.to_dict()))), "saved outside")
+			ok(f.entry == k and not f.inside and f.robots.size() == e.robots.size() and f.pos.distance_to(e.pos) < 0.1, "and back outside: %d robots, %d" % [f.robots.size(), e.robots.size()])
+			ok(f.robots.filter(func(r): return r.has("post")).size() == e.robots.filter(func(r): return r.has("post")).size(), "the same guards sleep")
+			# walk in
+			for s in 1500:
+				var w: Vector3 = e.map.gates[k].in - e.pos if absf(e.pos.x) > Map.WALL or absf(e.pos.z) > Map.WALL else -e.pos
+				e.yaw = atan2(-w.x, -w.z)
+				e.move = Vector2(0, 1)
+				e.hp = e.hp_max
+				e.step(1.0 / 60.0)
+				if e.inside:
+					break
+			ok(e.inside, "in through way %d of mission %d (at %s)" % [k, i, e.pos])
+	ok(n >= 15 and n <= 30, "missions with a choice: %d" % n)
+	print("  %d missions begin outside the wall" % n)
+	# the gun drone shoots at what is near, not at what you aim at
+	var e := _fresh()
+	e.robots.clear()
+	e.wave_wait = 99.0
+	e.map.boxes.clear()
+	e.map.posts.clear()
+	e.map._index()
+	var far := e._spawn("brute", e.pos + Vector3(0, 0, -60))
+	var near := e._spawn("brute", e.pos + Vector3(25, 0, 10))
+	for r in [far, near]:
+		r.pos.y = 0.0
+		r.state = "walk"
+	e.kit["drone"] = "gunner"
+	ok(e.launch(), "the gun drone flies")
+	for i in 240:
+		far.stun = 9.0
+		near.stun = 9.0
+		var to: Vector3 = e.middle(far) - e.eye()
+		e.yaw = atan2(-to.x, -to.z)
+		e.pitch = asin(to.normalized().y)
+		e.step(1.0 / 60.0)
+	ok(near.hp < near.max - 40.0 and far.hp > far.max - 1.0, "it took the near one: %.0f, the far one %.0f" % [near.max - near.hp, far.max - far.hp])

@@ -514,6 +514,7 @@ func _build_home() -> void:
 		"menu_color": Color("ff7a59"),
 		"help": preload("res://scripts/games/gin_rummy/gin_rummy_help.gd"),
 		"info": info,
+		"play_look": "card", "play_color": Color("e8452c"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Meld your cards, knock, and race to 100 points.",
 		"logo": _draw_home_logo,

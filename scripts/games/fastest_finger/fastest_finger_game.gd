@@ -146,6 +146,7 @@ func _build_ui() -> void:
 		"menu_color": Color("ffe03c"),
 		"help": HELP,
 		"info": info,
+		"play_look": "buzzer", "play_color": Color("ff3b3b"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "First finger on the right answer wins the point.",
 		"logo": _draw_home_logo,

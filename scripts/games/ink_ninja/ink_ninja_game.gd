@@ -407,6 +407,7 @@ func _build_ui() -> void:
 		"retro": true,
 		"help": HELP,
 		"info": info,
+		"play_look": "brush", "play_color": Color("c8232c"),  # STANDARDS §9.8a
 		"accent": Color("d8d8d8"),
 		"solo_heading": "Story",
 		"more": [["Missions", Color("b0b0b0"), _show_missions], ["Objectives", Color("8a8a8a"), _show_goals]],
@@ -490,7 +491,8 @@ func _show_unlock() -> void:
 	home.show_card(parts[0])
 
 func _solo_main_button(b: Button) -> void:
-	HomeKit.style_button(b, HomeKit.GO)
+	HomeKit.style_button(b, HomeKit.BUTTON)
+	home.dress_play(b)   # §9.8a: the brush stroke, like PLAY
 
 func _solo_bare_button(b: Button) -> void:
 	HomeKit.bare_button(b, HomeKit.BUTTON)

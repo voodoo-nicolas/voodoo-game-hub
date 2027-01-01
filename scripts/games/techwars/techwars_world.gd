@@ -13,8 +13,10 @@ const Robot = preload("res://scripts/games/techwars/techwars_robot.gd")
 const Fx = preload("res://scripts/games/techwars/techwars_fx.gd")
 const Parts = preload("res://scripts/games/techwars/techwars_parts.gd")
 const Bloom = preload("res://scripts/games/techwars/techwars_bloom.gd")
+const Life = preload("res://scripts/games/techwars/techwars_life.gd")
 
 const FOV := 66.0
+const SLICES := 5                # the field in five by five pieces: what is behind you is not drawn
 
 var engine: E
 var look: Dictionary
@@ -56,8 +58,9 @@ var _smoke_t := 0.0
 var _spans := {}                 # box of the map -> [its mesh, first corner, corners]: so that one house can go
 var _made := {}                  # box -> node: rubble that came later
 var _falls: Array = []           # {n: pivot, d, t, secs, way: the angle it ends at, sink}
-var _posts := {}                 # kind -> MultiMesh
+var _posts := {}                 # kind and quarter -> MultiMesh
 var _post_no := []               # post -> its place in there
+var _post_in: Array[String] = []  # post -> which MultiMesh
 var _post_falls: Array = []      # [post, seconds so far]
 var _plan_old := false
 var _domes := {}                 # id of an Umbrella -> its bubble
@@ -99,39 +102,51 @@ func build(e: E, p_skin: String, p_quality: int, p_paint: Dictionary) -> void:
 	quality = p_quality
 	paint = p_paint
 	look = Look.of(e.zone, skin, e.night)
+	Look.plainly = quality == 0
 	for c in stage.get_children():
 		c.queue_free()
 	robots.clear()
 	cars.clear()
+	_near.clear()
 	_stacks.clear()
 	_packs.clear()
-	for d in [_spans, _made, _posts, _domes, _own]:
+	_glow_mat = null
+	_post_in.clear()
+	for d in [_spans, _made, _posts, _glow, _domes, _own, _big]:
 		d.clear()
 	for d in [_falls, _post_no, _post_falls, _ammo]:
 		d.clear()
 	_crate = null
 	_decoy = null
+	_lumps.clear()
+	_lump_mesh.clear()
+	_lump_n = 0
 	nv = 0.0
+	_sky_nv = 0.0
 	_over = 0.0
 	shake = 0.0
 	_jobs = [_make_noise, _make_light, _make_sky, _make_plan, _make_ground]
-	for k in 6:
+	for k in SLICES * SLICES:
 		_jobs.append(_make_blocks.bind(k))
 	_jobs.append_array([_make_canal, _make_posts, _make_things])
-	for k in 4:
+	for k in 16:
 		_jobs.append(_make_street.bind(k))
+	for k in 4:
+		_jobs.append(_make_land.bind(k))
 	for k in 3:
 		_jobs.append(_make_green.bind(k))
 	_jobs.append(_make_goal)
-	_jobs.append_array([_make_rim.bind(0), _make_rim.bind(1), _make_far, _make_cars, _make_bits, _make_fx, _make_arms])
+	_jobs.append_array([_make_rim.bind(0), _make_rim.bind(1), _make_far, _make_cars, _make_life, _make_bits, _make_fx, _make_arms])
 	var kinds := {}
 	for g in e.goals:
 		for w in g.waves:
 			for k in w:
 				kinds[k] = true
 	if e.mission < 0:
-		for k in ["skitter", "grunt", "drone", "lancer", "warden", "brute", "roller", "tank", "sniper"]:
+		for k in ["skitter", "grunt", "drone", "lancer", "warden", "brute", "roller", "tank", "sniper", "mite", "hopper", "wreck", "jet", "coil", "digger"]:
 			kinds[k] = true
+	if kinds.has("hive") or e.sneaky:
+		kinds["mite"] = true
 	for k in kinds:
 		_jobs.append(Robot.meshes.bind(k, bool(look.neon)))
 	_jobs.append(_make_giant)
@@ -140,7 +155,11 @@ func build(e: E, p_skin: String, p_quality: int, p_paint: Dictionary) -> void:
 func build_step() -> bool:
 	if _jobs.is_empty():
 		return false
-	(_jobs.pop_front() as Callable).call()
+	var job: Callable = _jobs.pop_front()
+	var was := stage.get_child_count()
+	job.call()
+	for i in range(was, stage.get_child_count()):          # who made it (tools count the corners by it)
+		stage.get_child(i).set_meta("by", job.get_method())
 	return not _jobs.is_empty()
 
 func progress() -> float:
@@ -195,21 +214,26 @@ func _make_light() -> void:
 	else:
 		_lamp = null
 
+var _sky: ShaderMaterial
+var _sky_light := []
 func _make_sky() -> void:
 	var dome := SphereMesh.new()
 	dome.radius = 700.0
 	dome.height = 1400.0
 	dome.radial_segments = 32
 	dome.rings = 16
-	var m := Look.plain(Look.SKY, look, {"high": Color(look.sky[0]), "middle": Color(look.sky[1]), "low": Color(look.sky[2]), "cloudy": look.cloud, "stars": 1.0 if look.neon or engine.zone == 4 or look.night else 0.0})
+	var m := Look.plain(Look.SKY, look, {"high": Color(look.sky[0]), "middle": Color(look.sky[1]), "low": Color(look.sky[2]), "cloudy": look.cloud, "stars": 1.0 if look.neon or engine.zone == 4 or look.night else 0.0,
+		"storm": Color(0, 0, 0) if look.neon else [Color(0, 0, 0), Color("8fb8a0"), Color("ff9a5a"), Color(0, 0, 0), Color("6a7cd8")][engine.zone], "aurora": (0.9 if look.night else 0.16) if engine.zone == 3 and not look.neon else 0.0})
 	m.render_priority = -100
+	_sky = m
+	_sky_light = [m.get_shader_parameter("storm"), m.get_shader_parameter("aurora")]
 	var s := _mesh(dome, m)
 	s.name = "Sky"
 	s.extra_cull_margin = 2000.0
 
 func _make_plan() -> void:
 	_plan = SubViewport.new()
-	_plan.size = Vector2i.ONE * (1024 if quality > 0 else 768)
+	_plan.size = Vector2i.ONE * (1536 if quality > 0 else 1024)
 	_plan.disable_3d = true
 	_plan.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var p := Build.Plan.new()
@@ -238,13 +262,15 @@ func _make_ground() -> void:
 ## The buildings, a slice of the field at a time (so what is behind you is not drawn).
 func _make_blocks(part: int) -> void:
 	var m := Look.Maker.new()
+	m.coarse = quality == 0
 	var mine := []
+	var wide := Map.HALF * 2.0 / SLICES
 	for i in engine.map.boxes.size():
 		var b: Dictionary = engine.map.boxes[i]
 		if b.gone:
 			continue
 		var c: Vector3 = (b.a + b.b) * 0.5
-		var k := clampi(int((c.x + 110.0) / 73.4), 0, 2) + (3 if c.z > 0.0 else 0)
+		var k := clampi(int((c.x + Map.HALF) / wide), 0, SLICES - 1) + clampi(int((c.z + Map.HALF) / wide), 0, SLICES - 1) * SLICES
 		if k == part:
 			var from := m.v.size()
 			Build.dress(m, b, look, quality > 0)
@@ -275,7 +301,7 @@ func _post_at(i: int, k: float) -> Transform3D:
 		b = Basis((p.d as Vector3).cross(Vector3.UP) * -1.0, k * 1.52) * b
 	return Transform3D(b, p.p + Vector3(0, 0.25 * k, 0))
 
-var _glow: MultiMesh
+var _glow := {}                  # the same for the light of the lamps
 var _glow_mat: ShaderMaterial
 const GLOW_K := 0.62
 
@@ -284,36 +310,45 @@ func _light_at(i: int) -> Transform3D:
 
 func _make_posts() -> void:
 	var by := {}
+	var shapes := {}
 	for i in engine.map.posts.size():
-		var k: String = engine.map.posts[i].k
+		# by kind and by quarter of the field: what is behind you is not drawn
+		var o: Vector3 = engine.map.posts[i].p
+		var k: String = engine.map.posts[i].k + ("a" if o.x < 0.0 else "b") + ("a" if o.z < 0.0 else "b")
+		_post_in.append(k)
 		if not by.has(k):
 			by[k] = []
 		_post_no.append(by[k].size())
 		by[k].append(i)
-	for k in by:
+	for key in by:
+		var k: String = (key as String).left(-2)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = Build.post(k, engine.zone, look, quality > 0)
-		mm.instance_count = by[k].size()
-		for n in by[k].size():
-			mm.set_instance_transform(n, _post_at(by[k][n], 1.0 if engine.map.posts[by[k][n]].down else 0.0))
+		if not shapes.has(k):
+			shapes[k] = Build.post(k, engine.zone, look, quality > 0)
+		mm.mesh = shapes[k]
+		mm.instance_count = by[key].size()
+		for n in by[key].size():
+			mm.set_instance_transform(n, _post_at(by[key][n], 1.0 if engine.map.posts[by[key][n]].down else 0.0))
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.material_override = _city
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _real() else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.custom_aabb = AABB(Vector3(-125, -5, -125), Vector3(250, 30, 250))
+		node.custom_aabb = AABB(Vector3(-195 if key[-2] == "a" else -12, -5, -195 if key[-1] == "a" else -12), Vector3(207, 30, 207))
 		stage.add_child(node)
-		_posts[k] = mm
+		_posts[key] = mm
 		if k == "lamp" and (look.night or look.neon or engine.zone == 4):      # they burn: the light goes out when they fall
-			_glow = MultiMesh.new()
-			_glow.transform_format = MultiMesh.TRANSFORM_3D
-			_glow.mesh = Build.glow()
-			_glow.instance_count = by[k].size()
-			for n in by[k].size():
-				_glow.set_instance_transform(n, _light_at(by[k][n]))
+			var gm := MultiMesh.new()
+			_glow[key] = gm
+			gm.transform_format = MultiMesh.TRANSFORM_3D
+			gm.mesh = Build.glow()
+			gm.instance_count = by[key].size()
+			for n in by[key].size():
+				gm.set_instance_transform(n, _light_at(by[key][n]))
 			var g := MultiMeshInstance3D.new()
-			g.multimesh = _glow
-			_glow_mat = Look.plain(Look.GLOW, look, {"lamp": Color(look.glow).lerp(Color("ffc98a"), 0.0 if look.neon else (0.85 if look.night else 0.4))})
+			g.multimesh = gm
+			if _glow_mat == null:
+				_glow_mat = Look.plain(Look.GLOW, look, {"lamp": Color(look.glow).lerp(Color("ffc98a"), 0.0 if look.neon else (0.85 if look.night else 0.4))})
 			_glow_mat.set_shader_parameter("strong", GLOW_K)
 			g.material_override = _glow_mat
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -332,10 +367,21 @@ func _make_things() -> void:
 
 func _make_street(part: int) -> void:
 	var m := Look.Maker.new()
+	m.coarse = quality == 0
 	Build.street(m, engine.map, engine.zone, look, part, quality > 0)
 	if not m.idx.is_empty():
 		var n := _mesh(m.mesh(), _city, true)
-		n.visibility_range_end = 170.0 if quality > 0 else 130.0
+		n.visibility_range_end = 170.0 if quality > 0 else 105.0
+
+## Grass, stones, wires in the open land, one side at a time; and the gates of the city wall.
+func _make_land(side: int) -> void:
+	var m := Look.Maker.new()
+	m.coarse = quality == 0
+	Build.Town.land(m, engine.map, side, engine.zone, look, quality > 0)
+	if side == 0 and engine.map.walled:
+		Build.Town.gates(m, engine.map, look, quality > 0)
+	if not m.idx.is_empty():
+		_mesh(m.mesh(), _city, true)
 
 func _dirt() -> Color:
 	return Color(look.dirt[0]).lerp(Color(look.dirt[1]), 0.4)
@@ -361,18 +407,20 @@ func _make_goal() -> void:
 
 func _make_rim(k: int) -> void:
 	var m := Look.Maker.new()
+	m.coarse = quality == 0
 	Build.rim(m, k * 2, look, engine.seed_used)
 	Build.rim(m, k * 2 + 1, look, engine.seed_used)
 	_mesh(m.mesh(), _city)
 
 func _make_far() -> void:
 	var m := Look.Maker.new()
-	Build.far(m, engine.zone, look, engine.seed_used, [54, 80, 110][quality])
+	Build.far(m, engine.zone, look, engine.seed_used, [64, 96, 130][quality])
 	_mesh(m.mesh(), _city)
 	var g := Look.Maker.new()                          # the giant stands clear of the haze
 	Build.landmark(g, engine.zone, look)
 	var mat := _city.duplicate() as ShaderMaterial
-	mat.set_shader_parameter("fog_k", float(look.fog[1]) * (0.42 if engine.zone != 3 else 0.30))
+	mat.set_shader_parameter("fog_k", float(look.fog[1]) * (0.40 if engine.zone != 3 else 0.30))
+	_big[mat] = mat.get_shader_parameter("fog_k")
 	_mesh(g.mesh(), mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _make_cars() -> void:
@@ -382,10 +430,18 @@ func _make_cars() -> void:
 		var n := _mesh(kinds[c.k], mat, true)
 		n.position = c.p
 		n.rotation.y = c.yaw
-		n.visibility_range_end = 120.0
+		n.visibility_range_end = 120.0 if quality > 0 else 90.0
 		if c.flat:
 			n.scale.y = 0.24
 		cars[c] = n
+
+## Stones and grass round your feet, fires, smoke on the horizon, birds.
+var _near: Array[MultiMeshInstance3D] = []
+func _make_life() -> void:
+	_near = Life.litter(look, engine.zone, quality, _real(), _plan.get_texture(), engine.map.canal)
+	for n in _near:
+		stage.add_child(n)
+	stage.add_child(Life.life(look, engine.map, engine.zone, quality, engine.pos))
 
 func _make_bits() -> void:
 	var q := QuadMesh.new()
@@ -432,12 +488,13 @@ func _make_giant() -> void:
 	var g := Robot.new()
 	stage.add_child(g)
 	g.setup("king" if engine.zone != 1 else "claw", look, _real())
-	g.scale = Vector3.ONE * 26.0
+	g.scale = Vector3.ONE * 36.0
 	var a: float = look.sun[3] + 0.42
-	g.position = Vector3(sin(a) * 300.0, -40.0, cos(a) * 300.0)
+	g.position = Vector3(sin(a) * 420.0, -50.0, cos(a) * 420.0)
 	g.rotation = Vector3(0.12, a + 0.5, -0.20)
 	g.mat.set_shader_parameter("burnt", 0.4)
 	g.mat.set_shader_parameter("power", 0.0)
+	_big[g.mat] = g.mat.get_shader_parameter("fog_k")
 	if g.j.has("arm_l"):
 		g.j.arm_l.rotation.x = 1.9
 		g.j.head.rotation = Vector3(-0.5, 0.3, 0.2)
@@ -532,6 +589,42 @@ func show_events(list: Array) -> void:
 				fx.dust(ev.p, 4.2 * ev.size, 9, Color(look.dirt[1]))
 				fx.boom(ev.p + Vector3(0, 0.4, 0), 2.0 * ev.size)
 				shake = minf(1.2, shake + 0.6 * clampf(1.0 - ev.p.distance_to(engine.pos) / 60.0, 0.0, 1.0) * ev.size)
+			"wake":
+				fx.dust(ev.p, 3.0, 8, Color(look.dirt[1]))
+				fx.sparks(ev.p + Vector3(0, 0.8, 0), 14, Color("ffc880"), 8.0)
+			"rumble":
+				shake = minf(1.0, shake + 0.35)
+			"erupt":
+				fx.dust(ev.p, 5.5, 14, Color(look.dirt[1]))
+				fx.chips(ev.p + Vector3(0, 0.6, 0), 16, Color(look.dirt[1]).darkened(0.35), 0.9, 13.0)
+				shake = minf(1.3, shake + 0.9 * clampf(1.3 - ev.p.distance_to(engine.pos) / 40.0, 0.0, 1.0))
+			"dive":
+				fx.dust(ev.p, 4.0, 8, Color(look.dirt[1]))
+			"leap":
+				fx.dust(ev.p, 3.4, 8, Color(look.dirt[1]))
+			"arc":
+				var a: Vector3 = ev.from
+				for i in 2:                                   # two crooked bolts, new ones every frame
+					var was := a
+					for k in 6:
+						var q: Vector3 = a.lerp(ev.to, (k + 1) / 6.0) + (Vector3(randfn(0, 0.5), randfn(0, 0.5), randfn(0, 0.5)) if k < 5 else Vector3.ZERO)
+						fx.streak(was, q, 0.07 if i == 0 else 0.035, Color("9ad4ff"), 2.4)
+						was = q
+				fx.glow(a, 1.6, Color("58b8ff"), 1.6)
+				fx.glow(ev.to, 0.9, Color("58b8ff"), 0.9)
+				if randf() < 0.3:
+					fx.sparks(ev.to, 2, Color("b8e2ff"), 6.0)
+			"brood":
+				fx.smoke(ev.p, 4, 0.8, Color(0.75, 0.6, 0.3, 0.5), 1.4, 1.2)
+			"hurled":
+				fx.dust(ev.r.pos, 2.6, 5, Color(look.dirt[1]))
+			"taken":
+				var n = cars.get(ev.c)
+				if n != null:
+					n.visible = false
+				fx.dust(ev.c.p, 3.0, 6, Color(look.dirt[1]))
+			"crash":
+				fx.boom(ev.p + Vector3(0, 1.5, 0), 1.6)
 			"stomp":
 				fx.dust(ev.p, 6.0 * ev.size * 0.6, 12, Color(look.dirt[1]))
 				shake = minf(1.3, shake + 0.8)
@@ -709,9 +802,9 @@ func _falling(dt: float) -> void:
 		q[1] += dt / 0.75
 		var p: Dictionary = engine.map.posts[q[0]]
 		p["d"] = q[2]
-		if p.k == "lamp" and _glow != null:
-			_glow.set_instance_transform(_post_no[q[0]], _light_at(q[0]))
-		(_posts[p.k] as MultiMesh).set_instance_transform(_post_no[q[0]], _post_at(q[0], minf(1.0, q[1] * q[1])))
+		if _glow.has(_post_in[q[0]]):
+			(_glow[_post_in[q[0]]] as MultiMesh).set_instance_transform(_post_no[q[0]], _light_at(q[0]))
+		(_posts[_post_in[q[0]]] as MultiMesh).set_instance_transform(_post_no[q[0]], _post_at(q[0], minf(1.0, q[1] * q[1])))
 		if q[1] >= 1.0:
 			_post_falls.erase(q)
 	if _plan_old and _plan != null:                    # the ground gets its new shadows
@@ -739,6 +832,8 @@ func sync(dt: float) -> void:
 		if _lamp_t <= 0.0:
 			_lamp.light_energy = 0.0
 	_bits.set_shader_parameter("eye", cam.global_position)
+	for n in _near:
+		(n.material_override as ShaderMaterial).set_shader_parameter("eye", cam.global_position)
 	_falling(dt)
 	_robots(dt)
 	_flying(dt)
@@ -748,6 +843,10 @@ func sync(dt: float) -> void:
 		_blind = maxf(0.0, _blind - dt * 1.6)
 		if _glow_mat != null:
 			_glow_mat.set_shader_parameter("strong", GLOW_K * lerpf(1.0, 0.09, nv))
+		if nv != _sky_nv:                              # night vision would burn the aurora and the lightning white
+			_sky_nv = nv
+			_sky.set_shader_parameter("storm", _sky_light[0] * lerpf(1.0, 0.12, nv))
+			_sky.set_shader_parameter("aurora", _sky_light[1] * lerpf(1.0, 0.10, nv))
 		_env.tonemap_exposure = lerpf(1.0, 13.0 if e.night else 1.7, nv) * (1.0 + _blind * 1.5 * nv)
 	_smoke_t -= dt
 	if _smoke_t <= 0.0:
@@ -762,6 +861,7 @@ func sync(dt: float) -> void:
 	fx.finish(dt)
 
 var _blind := 0.0
+var _sky_nv := 0.0
 
 func _drones(dt: float) -> void:
 	var e := engine
@@ -822,15 +922,17 @@ func _camera(dt: float) -> void:
 	var before := _over
 	_over = clampf(_over + (dt if e.over_t > 0.55 else -dt) * 1.8, 0.0, 1.0)
 	if _over != before:                                # from up there the haze would hide everything
-		var thin: float = float(look.fog[1]) * (1.0 - 0.72 * _over)
+		var thin: float = float(look.fog[1]) * (1.0 - 0.76 * _over)
 		for m in [_ground, _city]:
 			m.set_shader_parameter("fog_k", thin)
+		for n in _near:
+			n.visible = _over < 0.4
 		for id in robots:
 			robots[id].mat.set_shader_parameter("fog_k", thin)
 	if _over > 0.0:                                    # up to the Eagle and down again
 		var k := smoothstep(0.0, 1.0, _over)
 		var from := e.eye()
-		var up := Vector3(e.pos.x * 0.45, 128.0, e.pos.z * 0.45) + Vector3(sin(e.yaw), 0, cos(e.yaw)) * 26.0
+		var up := Vector3(e.pos.x * 0.72, 140.0, e.pos.z * 0.72) + Vector3(sin(e.yaw), 0, cos(e.yaw)) * 26.0
 		cam.position = from.lerp(up, k)
 		cam.rotation = Vector3(lerpf(e.pitch, -1.36, k), e.yaw, 0)
 		cam.fov = lerpf(FOV, 74.0, k)
@@ -890,6 +992,10 @@ func _robots(dt: float) -> void:
 				n.scale = Vector3.ONE * r.size
 			else:
 				n.setup(r.kind, look, _real())
+				if r.cap:
+					n.size = r.size
+					n.scale = Vector3.ONE * r.size
+					n.crown()
 			robots[r.id] = n
 			for part in r.parts:                    # loaded from a save: what was already gone
 				if part != "core" and r.parts[part].hp <= 0.0:
@@ -917,13 +1023,31 @@ func _robots(dt: float) -> void:
 			fx.ring(Vector3(o.x, 0.15, o.z), (2.0 + o.y * 0.08) * r.size, Color("ff5030"), 0.8)
 		if r.dome_max > 0.0:
 			_dome(r, dt)
+		if r.body == "worm":
+			if r.deep > 0.3:                              # the street moves where it digs
+				var at := r.pos * Vector3(1, 0, 1) as Vector3
+				if randf() < dt * 14.0:
+					fx.puff(Fx.SMOKE, at + Vector3(randfn(0, 0.9), 0.3, randfn(0, 0.9)), Vector3(randfn(0, 0.6), 1.8, randfn(0, 0.6)), 0.9, 0.5, 1.7, Color(Color(look.dirt[1]), 0.6), 0.6, 1.2)
+				if r.act == "rise":
+					fx.ring(r.aim + Vector3(0, 0.2, 0), 5.0 * (1.15 - 0.15 * sin(t * 16.0)), Color("ff3a20"), 1.6)
+					if randf() < dt * 22.0:
+						fx.chips(r.aim + Vector3(randfn(0, 1.2), 0.2, randfn(0, 1.2)), 1, Color(look.dirt[1]).darkened(0.3), 0.35, 5.0)
+				continue
+		elif r.act in ["crouch", "leap"]:                # a Leaper: here it comes down
+			fx.ring(r.aim + Vector3(0, 0.2, 0), 4.6 * (0.8 + 0.2 * sin(t * 14.0)), Color("ff3a20"), 1.6)
+		elif r.air and r.body == "biped":
+			for s in [-1, 1]:
+				var jet: Vector3 = r.pos + Vector3(s * 0.62, 2.15, 1.10).rotated(Vector3.UP, r.yaw) * r.size
+				fx.streak(jet, jet - Vector3(0, 1.0 + randf() * 0.5, 0), 0.20, Color("ff9a3a") if not look.neon else Color("39ff88"), 1.4)
+				if randf() < dt * 9.0:
+					fx.puff(Fx.SMOKE, jet - Vector3(0, 1.2, 0), Vector3(0, -5.0, 0), 0.7, 0.2, 0.8, Color(0.5, 0.48, 0.46, 0.35))
 		if r.kind == "hauler":
 			for i in range(e.route_i + 1, mini(e.route_i + 7, e.route.size())):       # where it is going
 				fx.ring(e.route[i] + Vector3(0, 0.15, 0), 1.0 + 0.25 * sin(t * 4.0 - i), Color("4ec8ff"), 1.0 - 0.13 * (i - e.route_i))
 			fx.streak(o + Vector3(0, 4, 0), o + Vector3(0, 70, 0), 0.35, Color("4ec8ff"), 0.22)
 		elif look.night and r.team == 1 and r.hid < 0.5 and r.body != "core":
 			fx.glow(e.spot(r, "head") if not e.gone(r, "head") and r.parts.has("head") else e.middle(r), 1.0 * r.size, Color("ff3a24"), 0.5)
-		if quality < 2 or r.air:
+		if quality < 2 or r.air or r.act == "leap":
 			var low := e.map.floor_at(o.x, o.z, o.y)
 			fx.blob(Vector3(o.x, low + 0.06, o.z), 2.3 * r.size, clampf(0.75 - (o.y - low) * 0.012, 0.0, 0.75))
 		var hurt: float = 1.0 - r.hp / r.max
@@ -968,6 +1092,24 @@ func _dome(r: Dictionary, dt: float) -> void:
 	n.material_override.set_shader_parameter("hit", hit)
 	n.material_override.set_shader_parameter("full", r.dome / maxf(r.dome_max, 1.0))
 
+## Cars and lumps of street in the air: a few nodes that are used again. what 0..2 = a car, 3 = a lump.
+var _lumps: Array[MeshInstance3D] = []
+var _lump_n := 0
+var _lump_mesh: Array = []
+
+func _carry(what: int, at: Vector3, turn: Vector3) -> void:
+	if _lump_n >= 6:
+		return
+	if _lump_mesh.is_empty():
+		_lump_mesh = [Build.car(0, look), Build.car(1, look), Build.car(2, look), Build.lump(look)]
+	if _lumps.size() <= _lump_n:
+		_lumps.append(_mesh(_lump_mesh[0], Look.surface(Look.HULL, look, _real(), {"burnt": 0.35, "power": 0.0}), true))
+	var n := _lumps[_lump_n]
+	n.mesh = _lump_mesh[clampi(what, 0, 3)]
+	n.basis = Basis.from_euler(turn)
+	n.position = at - n.basis * Vector3(0, 0.8 if what < 3 else 0.0, 0)
+	_lump_n += 1
+
 func _flying(dt: float) -> void:
 	var e := engine
 	var hot := Color("ff5a3a") if not look.neon else Color("ff3df0")
@@ -1000,10 +1142,22 @@ func _flying(dt: float) -> void:
 					fx.ring(s.mark + Vector3(0, 0.25, 0), s.blast * (0.75 + 0.25 * sin(t * 12.0)), Color("ff3a20"), 1.7)
 				if tick:
 					fx.puff(Fx.SMOKE, s.p, Vector3.ZERO, 0.6, 0.2, 0.6, Color(0.4, 0.38, 0.36, 0.35))
+			"rock":
+				_carry(int(s.what), s.p, Vector3(t * 5.0, t * 2.3, t * 3.1))
+				if s.has("mark"):
+					fx.ring(s.mark + Vector3(0, 0.25, 0), s.blast * (0.75 + 0.25 * sin(t * 12.0)), Color("ff3a20"), 1.9)
+				if tick:
+					fx.puff(Fx.SMOKE, s.p, Vector3.ZERO, 0.8, 0.5, 1.2, Color(Color(look.dirt[1]), 0.4))
 			"shell":
 				fx.glow(s.p, 1.1, Color("ffb050"), 1.4)
 				if tick:
 					fx.puff(Fx.SMOKE, s.p, Vector3.ZERO, 0.7, 0.25, 0.7, Color(0.4, 0.38, 0.36, 0.4))
+	for r in e.robots:                                   # what a Hurler holds over its head
+		if r.act == "hurl" and r.holds >= 0 and r.act_t < 1.2:
+			_carry(int(r.holds), r.pos + Vector3(0, lerpf(0.8, 5.9, smoothstep(1.2, 0.75, r.act_t)) * r.size, 0) + Vector3(-sin(r.yaw), 0, -cos(r.yaw)) * 1.4 * smoothstep(0.7, 1.2, r.act_t) * r.size, Vector3(0, r.yaw + PI * 0.5, 0.1 * sin(t * 9.0)))
+	for i in _lumps.size():
+		_lumps[i].visible = i < _lump_n
+	_lump_n = 0
 	for w in e.waves_out:
 		fx.ring(Vector3(w.p.x, 0.22, w.p.z), w.r + 0.6, Color("ffa040") if not look.neon else hot, 2.2 * (1.0 - w.r / (w.far * 1.15)))
 		if tick:
@@ -1078,6 +1232,23 @@ func _flying(dt: float) -> void:
 				fx.streak(e.drops[i].p, e.drops[i].p + Vector3(0, 26, 0), 0.35, Color("30ff78"), 0.25)
 			_packs[i].rotation.y = t * 1.6
 			fx.glow(_packs[i].position, 1.9, Color("30ff78"), 0.55)
+
+## The field from above, to choose your way in: the camera stands high behind the first gate, the haze lifts.
+var _big := {}                   # what is as big as a hill, far out: its material -> its haze
+
+func show_entries(on: bool) -> void:
+	for m in _big:
+		m.set_shader_parameter("fog_k", float(look.fog[1]) * 0.12 if on else _big[m])
+	free_cam = on
+	hands.visible = not on
+	var thin: float = float(look.fog[1]) * (0.12 if on else 1.0)
+	for m in [_ground, _city]:
+		m.set_shader_parameter("fog_k", thin)
+	if on:
+		var ratio := cam.get_viewport().get_visible_rect().size.aspect() if cam.is_inside_tree() else 1.7
+		cam.fov = 52.0 if ratio > 1.0 else 76.0
+		var far := clampf(1.62 / ratio, 0.90, 1.7) if ratio > 1.0 else clampf(0.78 / ratio, 0.90, 1.6)      # a narrow screen: a wider lens and further away, but never out of the sky's dome (700 m)
+		cam.look_at_from_position(Vector3(0, 262.0 * far, 78.0 + 235.0 * far), Vector3(0, 0, 78.0), Vector3.UP)
 
 ## Where a point of the field is on the screen (behind the camera: (-1, -1)).
 var spot_k := Vector2.ONE        # dots of the 3D picture -> the canvas the visor is drawn on

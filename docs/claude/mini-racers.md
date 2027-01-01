@@ -40,6 +40,8 @@ replaces them: the cat. **Cat Chase** (rule `cat`, only and always on the three 
 - Looks never change speed. A cup opens when the one before it ended in the top three. Coins are play money, never sold.
 - Finish times are rounded to 1/1000 s in the engine, as the other phones get them; equal times go to the lower seat. Without
   that a photo finish gave two phones two different podiums (found by `test_mini_racers_online.gd`).
+- **The final order online is the judge's word** (docs/claude/road-rage.md "The word"): `engine.net_word` / `net_hear`, sent on in every
+  "k" message ("f"). Test: `tools/test_race_finish_online.gd -- --game=mini_racers`.
 - The world's ghosts are off (`SERVER := false` in `_ghosts.gd`): they need a database change. Only the own ghost shows.
 - `_set_skin` also calls the menu's `skin_changed()`, or the Landing keeps the old look until another screen opens.
 - PLAY, START, RESUME and the card's next step are a school ruler (`Style.ruler`, `Style.dress` for the kit's RESUME), like the one over the start line.

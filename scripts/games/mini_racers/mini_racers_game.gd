@@ -48,6 +48,7 @@ const MUSIC := "lively"
 const NAME_MAX := 14
 const ONLINE_MAX := 4          # people in one race (message volume: see the notes)
 const NET_SEND_SEC := 0.2      # each phone tells the others where its karts are this often
+const WORD_WAIT := 3.0        # online: the result card waits this long for the word on the order
 const HELP := preload("res://scripts/games/mini_racers/mini_racers_help.gd")
 const SAVE_PATH := "user://mini_racers_save.json"
 const PREFS_PATH := "user://mini_racers_prefs.json"
@@ -99,6 +100,8 @@ var gp := {}              # {"cup", "race", "points": [6], "speed"}
 var started := false
 var racing := false
 var over_shown := false
+var _word_on := false     # online: the others' game sends the word on the final order
+var _word_t := 0.0        # ... and how long the card has waited for it
 var podium: Podium = null  # the ceremony after a cup's last race
 var skin := "classic"
 var views: Array = []     # SubViewport x2
@@ -482,6 +485,8 @@ func _begin(p_mode: String, p_track: int, opts: Dictionary = {}) -> void:
 	started = true
 	racing = true
 	over_shown = false
+	_word_on = false
+	_word_t = 0.0
 	result.visible = false
 	_end_podium()
 	if _over_tw and _over_tw.is_valid():
@@ -703,6 +708,10 @@ func _on_remote_event(event: String, _from: int, p: Dictionary) -> void:
 				engine.net_apply(p.s)
 			if p.get("x") is Array and engine.hunted() and not engine.ko_judge:
 				engine.net_ko(p.x)
+			if p.get("f") is Array:      # the word on the final order (engine.net_word); empty while the race is on
+				_word_on = _word_on or _from == 1 or not tbl.host_here()      # an older host never sends one
+				if engine.net_hear(p.f) and over_shown:
+					_net_card()
 			# that person's vehicle and paint ride along
 			var id := _from - 1
 			if id >= 0 and id != my_id and id < engine.karts.size() and engine.kart(id).human and p.has("c"):
@@ -749,7 +758,7 @@ func _net_frame(dt: float) -> void:
 	_net_send -= dt
 	if _net_send <= 0.0:
 		_net_send = NET_SEND_SEC
-		var msg := {"r": r, "s": engine.net_pack(), "v": worn("car"), "c": paint_i(), "w": worn("racer"), "t": worn("trail")}
+		var msg := {"r": r, "s": engine.net_pack(), "v": worn("car"), "c": paint_i(), "w": worn("racer"), "t": worn("trail"), "f": engine.net_word(my_id + 1)}
 		if engine.hunted() and engine.ko_judge:
 			msg["x"] = engine.ko_log
 		tbl.send_event("k", msg)
@@ -1229,8 +1238,26 @@ func _stat(key: String) -> void:
 	if info:
 		info.add(key)
 
+func _final_text(k) -> String:
+	var secs: float = engine.final_time(k)
+	return tr("EATEN") if is_equal_approx(secs, -1.0) else ("-" if secs < 0.0 else time_text(secs))
+
+## The word on the order came after the card was up: its lines are written again.
+func _net_card() -> void:
+	var lines: Array = []
+	var order: Array = engine.results()
+	for i in order.size():
+		lines.append({"place": i + 1, "id": order[i], "text": _final_text(engine.kart(order[i]))})
+	result.show_lines(result.head, result.note, lines + result.lines.filter(func(l): return int(l.id) < 0), tr("NEXT RACE") if tbl.is_host() else "")
+
 func _show_result() -> void:
 	if over_shown:
+		return
+	if mode == "online" and engine.net_word(my_id + 1).is_empty() and _word_on and _word_t < WORD_WAIT:
+		_word_t += 0.2          # coins and "Online wins" go by the word: a moment more for it
+		_over_tw = create_tween()
+		_over_tw.tween_interval(0.2)
+		_over_tw.tween_callback(_show_result)
 		return
 	over_shown = true
 	var order: Array = engine.results()
@@ -1268,7 +1295,7 @@ func _show_result() -> void:
 	else:
 		for i in order.size():
 			var k = engine.kart(order[i])
-			var txt := tr("EATEN") if k.out else (time_text(k.finish_time) if k.finished else "-")
+			var txt := _final_text(k)
 			if mode == "gp":
 				gp.points[order[i]] = int(gp.points[order[i]]) + int(Eng.GP_POINTS[i])
 				txt = "+%d" % int(Eng.GP_POINTS[i])

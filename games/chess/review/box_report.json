@@ -1,5 +1,5 @@
 {
- "hash": "5442bf416f92fe7b",
+ "hash": "4ba1d34af0d4fca6",
  "date": "2026-12-31",
  "screens": [
   {
@@ -69,7 +69,7 @@
    "id": "ask",
    "boxes": 2,
    "names": [
-    "@PanelContainer@94 (PanelContainer)",
+    "@PanelContainer@96 (PanelContainer)",
     "🏳 Resign (Button)"
    ],
    "run": "phone 405x720"
@@ -84,7 +84,7 @@
    "id": "result",
    "boxes": 1,
    "names": [
-    "@PanelContainer@94 (PanelContainer)"
+    "@PanelContainer@96 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -155,7 +155,7 @@
    "id": "ask",
    "boxes": 2,
    "names": [
-    "@PanelContainer@94 (PanelContainer)",
+    "@PanelContainer@96 (PanelContainer)",
     "🏳 Resign (Button)"
    ],
    "run": "landscape 1280x720"
@@ -170,7 +170,7 @@
    "id": "result",
    "boxes": 1,
    "names": [
-    "@PanelContainer@94 (PanelContainer)"
+    "@PanelContainer@96 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -241,7 +241,7 @@
    "id": "ask",
    "boxes": 2,
    "names": [
-    "@PanelContainer@94 (PanelContainer)",
+    "@PanelContainer@96 (PanelContainer)",
     "🏳 Resign (Button)"
    ],
    "run": "PC 1540x720"
@@ -256,7 +256,7 @@
    "id": "result",
    "boxes": 1,
    "names": [
-    "@PanelContainer@94 (PanelContainer)"
+    "@PanelContainer@96 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

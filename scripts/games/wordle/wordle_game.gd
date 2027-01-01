@@ -478,6 +478,7 @@ func _build_home() -> void:
 		"landing_colors": [Color("0b0f1e"), Color("1b2448")],
 		"help": preload("res://scripts/games/wordle/wordle_help.gd"),
 		"info": info,
+		"play_look": "tiles", "play_color": Color("e8b93a"),  # STANDARDS §9.8a
 		"accent": HomeKit.LIME,
 		"subtitle": "Guess the five-letter word in six tries.",
 		"logo": _draw_home_logo,
@@ -537,11 +538,13 @@ func _open_days() -> void:
 	var body: VBoxContainer = parts[1]
 	var today := Daily.date()
 	var r := Daily.result(today, engine.spanish)
-	var go := HomeKit.neon_button(tr("Today") if r < 0 else (tr("Today: solved in %d") % r if r > 0 else tr("Today: not found")), HomeKit.GO, 30, 96)
-	go.disabled = r >= 0
-	go.pressed.connect(_play_day.bind(today))
-	body.add_child(go)
-	if r >= 0:
+	if r < 0:
+		var go := HomeKit.neon_button(tr("Today"), HomeKit.GO, 30, 96)
+		go.pressed.connect(_play_day.bind(today))
+		body.add_child(go)
+		home.dress_play(go)   # §9.8a: like the Landing's first row
+	else:   # nothing to press: a line of text (a disabled tiles button showed its own words over the tiles)
+		body.add_child(HomeKit.label(tr("Today: solved in %d") % r if r > 0 else tr("Today: not found"), 36, HomeKit.GO if r > 0 else Color("ff8a8a"), true))
 		body.add_child(HomeKit.label(tr("A new word comes at midnight."), 24, HomeKit.DIM, true))
 	if HomeKit.full_access() or home.can_offer():
 		body.add_child(home.section("Past days" if HomeKit.full_access() else "★ Past days"))

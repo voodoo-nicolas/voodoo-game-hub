@@ -47,7 +47,7 @@ os.environ["APPDATA"] = str(LAB / "appdata")
 exe = hub.godot().replace("_console.exe", ".exe")
 log = out / f"godot_{opt['--lab']}.log"
 if fresh or changed:
-    code = hub.hidden_desktop_run(f'"{exe}" --headless --path "{LAB}" --log-file "{log}" --import', "tw_play_" + opt["--lab"], 110, inherit=False)
+    code = hub.hidden_desktop_run(f'"{exe}" --headless --path "{LAB}" --log-file "{log}" --import', "tw_play_" + opt["--lab"], 280, inherit=False)
     print("import", code)
 (LAB / "tools" / "parse.gd").write_text("""extends SceneTree
 func _initialize() -> void:

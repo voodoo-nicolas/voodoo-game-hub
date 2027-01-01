@@ -1012,11 +1012,11 @@ class MenuLanding extends Control:
 		b.clip_text = true
 		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
 			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
-		b.tooltip_text = str(e.nm)
 		b.pressed.connect(e.cb)
 		var icon: bool = (e.kind == "util" and _util_icons()) or (e.kind == "hub" and style in ["ghost", "monument", "split", "marquee", "bento", "crest", "holo", "ransom", "stagger", "diamond", "stickers"])
 		e["icon"] = icon
 		if icon:
+			b.tooltip_text = str(e.nm)   # only a glyph needs its name; on a worded button the tip covered the words
 			var fr := Frame.new()
 			#fr.kind = {"ghost": "hex", "marquee": "round", "bento": "tile", "stickers": "sticker", "split": "tile",
 			#	"crest": "round", "holo": "chip", "ransom": "sticker", "tavern": "round", "brass": "round",
@@ -1120,6 +1120,8 @@ class MenuLanding extends Control:
 			var b: Button = e.btn
 			if e.icon:
 				continue
+			if leads.is_empty() or i != leads[0]:
+				_undress(b)   # 2026-12-31: a button that led before Resume showed kept the PLAY look under its own words
 			var on := i == sel
 			var col := Color.WHITE
 			var normal: StyleBox = StyleBoxEmpty.new()
@@ -1295,6 +1297,18 @@ class MenuLanding extends Control:
 				(le.row_frame as CanvasItem).visible = false
 			(le.btn as Button).set_meta("fit", true)
 			kit.dress_play(le.btn)
+
+	## Takes the PLAY look off a button that is no longer the main one.
+	func _undress(b: Button) -> void:
+		var plate := b.get_node_or_null("PlayPlate")
+		if plate == null:
+			return
+		b.remove_child(plate)
+		plate.queue_free()
+		for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		b.add_theme_constant_override("outline_size", 6 if style != "slabs" else 8)
 
 	## S6: a chunky stone slab: bevel (light top, dark bottom), dark outline.
 	func _slab(c: Color, down: bool) -> StyleBoxFlat:
@@ -2181,6 +2195,13 @@ class MenuLanding extends Control:
 				var pale := W * (0.62 - 0.24 * y / H) + 12.0
 				if W - 8.0 - pale >= b.get_combined_minimum_size().x:
 					r = Rect2(maxf(x, pale), y, W - 8.0 - maxf(x, pale), r.size.y)
+					# a long word (MULTIJUGADOR) in smaller letters, not cut off (its minimum size says nothing: clip_text)
+					var f := b.get_theme_font("font")
+					var small := fs
+					var icon_w := (float(fs) * 1.7 if b.icon != null else 0.0) + 28.0
+					while small > 16 and f.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x + icon_w > r.size.x:
+						small -= 1
+					b.add_theme_font_size_override("font_size", small)
 			_put(b, r)
 			b.pivot_offset = r.size * 0.5
 			b.rotation = deg_to_rad(-3.0 if i % 2 == 0 else 2.5)

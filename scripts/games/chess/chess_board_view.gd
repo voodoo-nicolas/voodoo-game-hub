@@ -15,6 +15,10 @@ signal square_released(r: int, c: int)
 
 const ChessPieces = preload("res://scripts/games/chess/chess_pieces.gd")
 
+## Wood (left half) and marble (right half), alpha only: tools/chess_pieces_bake.py.
+const GRAIN := "res://games/chess/grain.png"
+var _grain: Texture2D
+
 var board: Array = []           # 8x8 ints, the engine's
 var flipped := false            # Black at the bottom
 var selected := Vector2i(-1, -1)
@@ -48,6 +52,8 @@ var interactive := true
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	resized.connect(queue_redraw)
+	if ResourceLoader.exists(GRAIN):
+		_grain = load(GRAIN)
 
 ## The piece now on `to` slides there from `from`.
 func animate(from: Vector2i, to: Vector2i) -> void:
@@ -137,16 +143,21 @@ func _draw() -> void:
 	if voodoo:
 		draw_rect(outer, Color(0.02, 0.03, 0.07))
 	else:
-		draw_rect(outer.grow(2), Color(0, 0, 0, 0.45))
-		draw_rect(outer, frame_col)
+		_draw_frame(outer, m, frame_col)
 	for r in range(8):
 		for c in range(8):
 			var sq := Vector2i(r, c)
 			var rect := square_rect(sq)
 			var is_dark: bool = (r + c) % 2 == 1
 			draw_rect(rect, dark if is_dark else light)
-			if board_style.get("veins", false):
+			if voodoo:
+				continue
+			if _grain:
+				_draw_grain(rect, r * 8 + c, is_dark, board_style.get("veins", false))
+			elif board_style.get("veins", false):
 				_draw_veins(rect, r * 8 + c, is_dark)
+	if not voodoo:
+		_draw_light(m)
 	if voodoo:
 		var glow: Color = board_style.get("frame", Color("29e6ff"))
 		for i in range(9):
@@ -163,8 +174,9 @@ func _draw() -> void:
 		draw_rect(square_rect(selected), Color(mark, 0.55))
 	if check_sq.x >= 0:
 		var cr := square_rect(check_sq)
-		for k in [[0.62, 0.25], [0.48, 0.45], [0.34, 0.7]]:
-			draw_circle(cr.get_center(), cr.size.x * k[0], Color(0.95, 0.12, 0.1, k[1]))
+		draw_rect(cr, Color(0.9, 0.08, 0.06, 0.45))
+		for k in [[0.48, 0.35], [0.38, 0.45]]:
+			draw_circle(cr.get_center(), cr.size.x * k[0], Color(0.98, 0.14, 0.1, k[1]), true, -1.0, true)
 	for sq in hint:
 		var hr := square_rect(sq).grow(-2)
 		draw_rect(hr, Color("2bff88"), false, maxf(3.0, m.cell * 0.06))
@@ -172,8 +184,9 @@ func _draw() -> void:
 		_draw_coords(m, light, dark)
 	for sq in stars:
 		_draw_star(square_rect(sq))
-	# Pieces (the moving one last, on top).
-	for r in range(8):
+	# Pieces (the moving one last, on top), the far rows first: a tall piece stands in front of the one behind it.
+	for i in range(8):
+		var r: int = 7 - i if flipped else i
 		for c in range(8):
 			var v: int = board[r][c]
 			if v == 0 or (anim_t < 1.0 and Vector2i(r, c) == _anim_to) or (dragging and Vector2i(r, c) == _press_sq):
@@ -182,7 +195,8 @@ func _draw() -> void:
 	if anim_t < 1.0 and _anim_to.x >= 0 and board[_anim_to.x][_anim_to.y] != 0:
 		var a := square_rect(_anim_from)
 		var b := square_rect(_anim_to)
-		_draw_piece(board[_anim_to.x][_anim_to.y], Rect2(a.position.lerp(b.position, anim_t), b.size))
+		var lift: float = sin(anim_t * PI) * m.cell * 0.10  # picked up and put down
+		_draw_piece(board[_anim_to.x][_anim_to.y], Rect2(a.position.lerp(b.position, anim_t) - Vector2(0, lift), b.size))
 	# Where the picked piece can go: a dot, or a ring round a capture.
 	var dot := Color(0, 0, 0, 0.28) if not voodoo else Color("7dff3a", 0.6)
 	for sq in dests:
@@ -190,7 +204,7 @@ func _draw() -> void:
 		if dests[sq]:
 			draw_arc(dr.get_center(), dr.size.x * 0.44, 0, TAU, 32, dot, maxf(3.0, dr.size.x * 0.08), true)
 		else:
-			draw_circle(dr.get_center(), dr.size.x * 0.15, dot)
+			draw_circle(dr.get_center(), dr.size.x * 0.15, dot, true, -1.0, true)
 	# The dragged piece, a little bigger, under the finger (drawn last, on top).
 	if dragging and _press_sq.x >= 0 and board[_press_sq.x][_press_sq.y] != 0:
 		var hover := square_at(_drag_pos)
@@ -202,7 +216,57 @@ func _draw() -> void:
 func _draw_piece(v: int, rect: Rect2) -> void:
 	var white: bool = v > 0
 	var style: Dictionary = piece_style.get("white" if white else "black", {})
-	ChessPieces.draw(self, absi(v), white, rect.grow(-rect.size.x * 0.04), style)
+	var r := rect.grow(rect.size.x * 0.10)  # was -0.04: the lit pieces keep their own margin
+	r.position.y -= rect.size.x * 0.085
+	ChessPieces.draw(self, absi(v), white, r, style, not voodoo)
+
+## The rim: wood or stone with a bevel, a shadow on the table and a thin inlay round the squares.
+func _draw_frame(outer: Rect2, m: Dictionary, col: Color) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.set_corner_radius_all(int(m.frame * 0.35))
+	sb.shadow_color = Color(0, 0, 0, 0.55)
+	sb.shadow_size = int(maxf(6.0, m.frame * 0.9))
+	sb.shadow_offset = Vector2(0, m.frame * 0.3)
+	draw_style_box(sb, outer)
+	if _grain:
+		var off := 512.0 if board_style.get("veins", false) else 0.0
+		for k in 4:
+			var strip: Rect2 = [Rect2(outer.position, Vector2(m.total, m.frame)), Rect2(outer.position + Vector2(0, m.total - m.frame), Vector2(m.total, m.frame)),
+				Rect2(outer.position + Vector2(0, m.frame), Vector2(m.frame, m.total - m.frame * 2)), Rect2(outer.position + Vector2(m.total - m.frame, m.frame), Vector2(m.frame, m.total - m.frame * 2))][k]
+			# (a turned region: the grain runs along each side of the rim)
+			draw_texture_rect_region(_grain, strip, Rect2(off + 4, 20 + k * 110, 500, 40) if k < 2 else Rect2(off + 20 + k * 90, 4, 40, 500), Color(0, 0, 0, 0.5), false)
+	var w: float = maxf(1.0, m.frame * 0.14)
+	var tl: Vector2 = outer.position + Vector2(w, w) * 1.2
+	var br: Vector2 = outer.end - Vector2(w, w) * 1.2
+	draw_line(tl, Vector2(br.x, tl.y), Color(1, 1, 1, 0.28), w)
+	draw_line(tl, Vector2(tl.x, br.y), Color(1, 1, 1, 0.16), w)
+	draw_line(Vector2(tl.x, br.y), br, Color(0, 0, 0, 0.4), w)
+	draw_line(Vector2(br.x, tl.y), br, Color(0, 0, 0, 0.3), w)
+	draw_rect(Rect2(m.inner, Vector2(m.cell, m.cell) * 8).grow(w * 1.2), Color(col.lerp(Color("ffdf9a"), 0.55), 0.9), false, w)
+
+## A square's own piece of wood or stone: the same picture, another part of it each time.
+func _draw_grain(rect: Rect2, i: int, is_dark: bool, stone: bool) -> void:
+	var span: float = 250.0 if stone else 150.0
+	var x: float = (512.0 if stone else 0.0) + 4.0 + float((i * 137) % int(504.0 - span))
+	var y: float = 4.0 + float((i * 211) % int(504.0 - span))
+	var col := Color(0, 0, 0, 0.20 if is_dark else 0.07)
+	if stone:
+		col = Color(1, 1, 1, 0.34) if is_dark else Color(0.1, 0.09, 0.08, 0.32)
+	draw_texture_rect_region(_grain, rect, Rect2(x, y, span, span), col)
+
+## Light from the upper left, over the whole board: a corner-coloured quad.
+func _draw_light(m: Dictionary) -> void:
+	var a: Vector2 = m.inner
+	var s: float = m.cell * 8.0
+	draw_polygon(PackedVector2Array([a, a + Vector2(s, 0), a + Vector2(s, s), a + Vector2(0, s)]),
+		PackedColorArray([Color(1, 0.96, 0.85, 0.16), Color(0.5, 0.45, 0.4, 0.04), Color(0, 0, 0, 0.22), Color(0.3, 0.27, 0.25, 0.06)]))
+	# The rim stands a little higher than the squares: its shadow along the top and the left.
+	var d: float = m.cell * 0.09
+	draw_polygon(PackedVector2Array([a, a + Vector2(s, 0), a + Vector2(s, d), a + Vector2(0, d)]),
+		PackedColorArray([Color(0, 0, 0, 0.35), Color(0, 0, 0, 0.35), Color(0, 0, 0, 0), Color(0, 0, 0, 0)]))
+	draw_polygon(PackedVector2Array([a, a + Vector2(d, 0), a + Vector2(d, s), a + Vector2(0, s)]),
+		PackedColorArray([Color(0, 0, 0, 0.3), Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0.3)]))
 
 func _draw_coords(m: Dictionary, light: Color, dark: Color) -> void:
 	var font := ThemeDB.fallback_font
@@ -213,13 +277,13 @@ func _draw_coords(m: Dictionary, light: Color, dark: Color) -> void:
 		var file_sq := Vector2i(0 if flipped else 7, 7 - i if flipped else i)
 		var fr := square_rect(file_sq)
 		var on_dark: bool = (file_sq.x + file_sq.y) % 2 == 1
-		var col: Color = (light if on_dark else dark) if not voodoo else Color("29e6ff", 0.75)
+		var col: Color = (light if on_dark else dark.darkened(0.25)) if not voodoo else Color("29e6ff", 0.75)
 		draw_string(font, Vector2(fr.end.x - pad - font.get_string_size("h", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, fr.end.y - pad),
 			"abcdefgh"[file_sq.y], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 		var rank_sq := Vector2i(7 - i if flipped else i, 7 if flipped else 0)
 		var rr := square_rect(rank_sq)
 		on_dark = (rank_sq.x + rank_sq.y) % 2 == 1
-		col = (light if on_dark else dark) if not voodoo else Color("29e6ff", 0.75)
+		col = (light if on_dark else dark.darkened(0.25)) if not voodoo else Color("29e6ff", 0.75)
 		draw_string(font, rr.position + Vector2(pad, pad + font.get_ascent(fs)), str(8 - rank_sq.x),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 

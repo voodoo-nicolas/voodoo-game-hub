@@ -18,6 +18,7 @@ uniform vec3 c2 = vec3(0.4);         // flat ground, second tone
 uniform vec3 c3 = vec3(0.3);         // rock
 uniform vec3 c4 = vec3(0.2);         // rock, second tone
 uniform vec3 gl = vec3(1.0, 0.3, 0.0);
+uniform float lake = -999.0;         // height of the lava / acid (-999: not known, the far pictures: painted pools)
 
 float h31(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -136,16 +137,18 @@ vec3 paint(vec3 p, float foot, float flatness, float m, float low, out float glo
 	float cover = smoothstep(0.42, 0.74, flatness + (mid - 0.5) * 0.35);
 	vec3 col = mix(rock, flat_, cover) * (0.80 + 0.40 * fine);
 	if (world == 3) {
-		float pool = smoothstep(0.90, 0.97, low + (big - 0.5) * 0.55) * smoothstep(0.55, 0.8, flatness);
+		float pool = step(lake, -900.0) * smoothstep(0.90, 0.97, low + (big - 0.5) * 0.55) * smoothstep(0.55, 0.8, flatness);
 		vec3 c = cells(p.xz * 0.20 + mid * 0.5);
 		float seam = smoothstep(0.09, 0.0, c.y - c.x) * smoothstep(0.62, 0.86, low + (big - 0.5) * 1.1) * smoothstep(0.5, 0.8, flatness);
+		// what shines burns (owner 2026-12-31): on dry rock only the cracks right at the shore, and far behind
+		if (lake > -900.0) { seam *= max(smoothstep(3.2, 0.4, p.y - lake) * 0.7, smoothstep(-34.0, -50.0, p.z) * 0.30); }
 		glow = clamp(pool * (0.55 + 0.45 * smoothstep(0.35, 0.65, mid)) + seam, 0.0, 1.0);
 		col = mix(col, vec3(0.02), glow * 0.9);
 	} else if (world == 5) {
 		float v = smoothstep(0.030, 0.0, abs(big - 0.5 + (mid - 0.5) * 0.16));
 		glow = v * (0.35 + 0.65 * smoothstep(0.3, 0.6, fine));
 	} else if (world == 6) {
-		glow = smoothstep(0.62, 0.80, low + (big - 0.5) * 0.9) * smoothstep(0.7, 0.92, flatness);
+		glow = step(lake, -900.0) * smoothstep(0.62, 0.80, low + (big - 0.5) * 0.9) * smoothstep(0.7, 0.92, flatness);
 		vec3 c = cells(p.xz * 0.36);
 		col = mix(col, c4 * 1.6, smoothstep(0.42, 0.1, c.x) * cover * 0.55 * step(0.45, c.z));
 		col = mix(col, gl * 0.10, glow);
@@ -171,6 +174,7 @@ render_mode blend_disabled;
 uniform sampler2D pos : filter_linear, repeat_disable;
 uniform sampler2D high : filter_linear, repeat_disable;        // heights, columns by rows of the mesh
 uniform sampler2D row_of : filter_linear, repeat_disable;      // z -> v
+uniform sampler2D col_at : filter_linear, repeat_disable;      // across the picture -> which column of the mesh: cliffs get more dots than plains
 uniform vec2 grid = vec2(245.0, 38.0);
 uniform float extra = 34.0;
 uniform float wide = 211.0;
@@ -190,8 +194,10 @@ float col_of(float x) {
 	return (i + 0.5) / grid.x;
 }
 float height(vec2 xz) { return texture(high, vec2(col_of(xz.x), texture(row_of, vec2((xz.y + 190.0) / 290.0, 0.5)).r)).r; }
+vec2 mesh(vec2 uv) { return vec2(texture(col_at, vec2(uv.x, 0.5)).r, uv.y); }
 void fragment() {
-	vec2 uv = part.xy + UV * part.zw;
+	vec2 pic = part.xy + UV * part.zw;
+	vec2 uv = mesh(pic);
 	vec3 p = texture(pos, uv).xyz;
 	vec2 s = 1.0 / vec2(textureSize(pos, 0));
 	vec3 du = texture(pos, uv + vec2(s.x, 0.0)).xyz - texture(pos, uv - vec2(s.x, 0.0)).xyz;
@@ -201,8 +207,8 @@ void fragment() {
 	float flatness = smoothstep(0.50, 0.86, n.y);
 	float far = smoothstep(-8.0, -170.0, p.z);
 	// how the surface leans: its height here and at the next dot to the right and below
-	vec3 px = texture(pos, uv + vec2(dot_.x, 0.0)).xyz - p;
-	vec3 py = texture(pos, uv + vec2(0.0, dot_.y)).xyz - p;
+	vec3 px = texture(pos, mesh(pic + vec2(dot_.x, 0.0))).xyz - p;
+	vec3 py = texture(pos, mesh(pic + vec2(0.0, dot_.y))).xyz - p;
 	float foot = max(length(px), length(py));
 	float m = micro(p, flatness, foot);
 	vec3 ax = cross(py, n);
@@ -251,8 +257,16 @@ void fragment() {
 	// the line you fly over: its lip catches the light
 	float line = smoothstep(3.6, 2.2, abs(p.z)) * smoothstep(0.35, 0.8, n.y);
 	c += rim * alb * line * (0.10 + 0.22 * sun);
-	if (world == 3 || world == 6) { c += gl * alb * (world == 3 ? 0.10 + 1.0 * smoothstep(0.6, 1.0, low) : 0.10 + 0.7 * smoothstep(0.55, 1.0, low)) * ao; }     // the pools light their banks
+	if (lake > -900.0) {                              // lava and acid light their banks from below
+		float up = max(p.y - lake, 0.0);
+		float near = exp(-up / 3.2) * 1.5 + exp(-up / 13.0) * 0.40;
+		c += gl * (alb + 0.015) * near * (0.55 + 0.45 * max(dot(nn, vec3(0.0, -0.35, 0.94)), 0.0) + 0.35 * abs(nn.x)) * (world == 3 ? 1.15 : 0.9) * cave;
+		c *= mix(1.0, 0.30, smoothstep(0.55, 0.0, up) * (world == 3 ? 1.0 : 0.6));      // scorched / wet at the edge
+	}
 	c *= 1.0 - 0.45 * smoothstep(14.0, 70.0, p.z);                                                 // the front frames the picture
+	// mist lies in the deep places behind the flight line (not on the airless Moon)
+	float mist = smoothstep(-5.0, -44.0, p.z) * smoothstep(low_y + 30.0, low_y - 6.0, p.y) * (world == 0 ? 0.10 : 0.42);
+	c = mix(c, haze * 1.1, mist * (1.0 - far));
 	c = mix(c, haze, far * 0.80);
 	COLOR = pack(c, glow * (1.0 - far * 0.6));
 }
@@ -287,9 +301,12 @@ void fragment() {
 	}
 	vec3 col = dot(t.rgb, vec3(1.0)) < 0.004 ? plain : t.rgb * t.rgb * 2.0;      // (not painted yet: a plain tone for a few frames)
 	float near = smoothstep(-70.0, -4.0, wp.z);
-	vec3 d = texture(det, mix(wp.xy, wp.xz, smoothstep(0.55, 0.75, UV2.x)) / size).rgb;
-	vec3 d2 = texture(det, mix(wp.yx, wp.xz, smoothstep(0.55, 0.75, UV2.x)) / (size * 0.23) + 0.4).rgb;
-	col *= 1.0 + near * grain * ((d.r - 0.5) * -1.0 + (d.g - 0.5) * 0.7 + (d.b - 0.5) * 0.5 + (d2.r - 0.5) * -2.2 + (d2.g - 0.5) * 1.6 + (d2.b - 0.5) * 0.5);
+	// close-up grain: laid on from above, from the front, or from the side on walls that look sideways (else it smears)
+	float top = smoothstep(0.60, 0.70, UV2.x);
+	vec2 face = mix(mix(wp.xy, wp.zy, smoothstep(0.60, 0.72, UV2.y)), wp.xz, top);
+	vec3 d = texture(det, face / size).rgb;
+	vec3 d2 = texture(det, face.yx / (size * 0.23) + 0.4).rgb;
+	col *= 1.0 + near * grain * mix(1.35, 1.0, top) * ((d.r - 0.5) * -1.0 + (d.g - 0.5) * 0.7 + (d.b - 0.5) * 0.5 + (d2.r - 0.5) * -2.2 + (d2.g - 0.5) * 1.6 + (d2.b - 0.5) * 0.5);
 	vec3 light = vec3(0.0);
 	if (glow == 1) {
 		float f = texture(fbm, wp.xz / 26.0 + vec2(TIME * 0.010, TIME * 0.016)).r;
@@ -306,6 +323,69 @@ void fragment() {
 	float dd = dot(vec3(fo, drop * 0.8), vec3(fo, drop * 0.8));
 	col += burn * (col * 5.0 + 0.10) * under.w * 3.4 / (6.0 + dd);
 	ALBEDO = col * (1.0 + flash * 1.6) + light;
+	if (OUTPUT_IS_SRGB) { ALBEDO = pow(ALBEDO, vec3(1.0 / 2.2)); }
+}
+"""
+
+## Lava and acid: one flat, moving surface. UV2.x = how deep the ground lies under it (below 0: dry, only the shore's edge).
+const LAKE := """
+shader_type spatial;
+render_mode unshaded, shadows_disabled, ambient_light_disabled, fog_disabled;
+uniform sampler2D cells : repeat_enable, filter_linear_mipmap;
+uniform sampler2D fbm : repeat_enable, filter_linear_mipmap;
+uniform vec3 haze_ : source_color;
+uniform vec3 sky_ : source_color;
+uniform bool acid = false;
+uniform vec4 under = vec4(0.0, -999.0, 0.0, 0.0);
+uniform float flash = 0.0;
+varying vec3 wp;
+void vertex() { wp = VERTEX; }
+void fragment() {
+	vec3 haze = haze_;
+	vec3 sky = sky_;
+	if (OUTPUT_IS_SRGB) {
+		haze = pow(haze, vec3(2.2));
+		sky = pow(sky, vec3(2.2));
+	}
+	vec2 p = wp.xz * vec2(1.0, 1.5);                 // (seen from low down: a little stretched away from you)
+	float slow = texture(fbm, p / 88.0 + TIME * vec2(0.0021, 0.0014)).r;
+	float far = smoothstep(-8.0, -170.0, wp.z);
+	float shore = smoothstep(1.7, 0.0, UV2.x);
+	vec3 col;
+	if (acid) {
+		vec2 q = p / 30.0 + slow * 0.30;
+		float a = texture(fbm, q + TIME * vec2(0.010, 0.004)).r;
+		float b = texture(fbm, q * 2.7 - TIME * vec2(0.006, 0.013)).r;
+		float veil = smoothstep(0.32, 0.80, a * 0.6 + b * 0.4);
+		col = mix(vec3(0.012, 0.055, 0.010), vec3(0.07, 0.27, 0.015), veil);
+		col += vec3(0.30, 0.95, 0.06) * pow(smoothstep(0.50, 0.78, a), 2.0) * 0.55;
+		float glint = smoothstep(0.42, 0.86, texture(fbm, wp.xz * vec2(0.022, 0.085) + TIME * vec2(0.010, 0.022)).r);
+		col += sky * (0.08 + 0.26 * glint);              // the sky mirrored in flat streaks
+		vec3 c = texture(cells, p / 13.0 + slow * 0.4).rgb;
+		float foam = smoothstep(0.42, 0.10, c.b) * smoothstep(0.25, 0.9, shore + (b - 0.5) * 0.9);
+		col += vec3(0.55, 0.95, 0.25) * foam * 0.65 + vec3(0.35, 0.9, 0.08) * shore * 0.30;
+	} else {
+		vec2 q = p / 46.0 + vec2(slow, -slow) * 0.35 + TIME * vec2(0.0045, 0.0016);
+		float c1 = texture(cells, q).b;
+		float c2 = texture(cells, q * 2.6 + 0.37).b;
+		float n = texture(fbm, q * 3.1).r;
+		float open = smoothstep(0.56, 0.74, texture(fbm, p / 120.0 - TIME * vec2(0.0030, 0.0012)).r + (n - 0.5) * 0.25);      // where the crust has torn open
+		float heat = smoothstep(0.27, 0.03, c1) + smoothstep(0.20, 0.02, c2) * 0.34 * (0.3 + slow);
+		heat = max(heat, open * (0.62 + 0.55 * n));
+		heat = clamp(max(heat, shore * (0.62 + 0.5 * n)), 0.0, 1.0);
+		heat *= 0.88 + 0.12 * sin(TIME * 0.8 + slow * 30.0);
+		vec3 crust = vec3(0.030, 0.017, 0.016) * (0.45 + 1.3 * n) + vec3(0.16, 0.012, 0.0) * smoothstep(0.30, 0.62, slow);
+		vec3 fire = mix(vec3(0.42, 0.022, 0.0), vec3(1.25, 0.24, 0.012), smoothstep(0.12, 0.55, heat));
+		fire = mix(fire, vec3(1.75, 0.92, 0.20), smoothstep(0.66, 1.05, heat));
+		col = mix(crust, fire, smoothstep(0.06, 0.42, heat));
+	}
+	col *= 1.0 - 0.42 * smoothstep(14.0, 78.0, wp.z);
+	float drop = max(under.y - wp.y, 0.0);                  // the lander's shadow, or its fire mirrored
+	float blob = smoothstep(3.4 + drop * 0.06, 0.6, length(vec2(wp.x - under.x, (wp.z + 0.4) * 1.3))) * smoothstep(55.0, 0.0, drop);
+	col *= 1.0 - 0.6 * under.z * blob;
+	col += vec3(1.0, 0.6, 0.25) * under.w * blob * 0.35;
+	col = mix(col, haze, far * 0.72);
+	ALBEDO = col * (1.0 + flash);
 	if (OUTPUT_IS_SRGB) { ALBEDO = pow(ALBEDO, vec3(1.0 / 2.2)); }
 }
 """
@@ -377,7 +457,7 @@ static var _code := {}
 static func shader(which: String) -> Shader:
 	if not _code.has(which):
 		var s := Shader.new()
-		s.code = {"bake": BAKE, "ground": GROUND, "prop": PROP, "range": RANGE}[which].replace("//PAINT", PAINT)
+		s.code = {"bake": BAKE, "ground": GROUND, "lake": LAKE, "prop": PROP, "range": RANGE}[which].replace("//PAINT", PAINT)
 		_code[which] = s
 	return _code[which]
 

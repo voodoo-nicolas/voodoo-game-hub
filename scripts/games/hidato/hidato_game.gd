@@ -182,6 +182,7 @@ func _build_ui() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "path", "play_color": Color("ffc83c"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "Connect 1 to the last number, one touching step at a time.",
 		"logo": _draw_home_logo,
@@ -309,6 +310,9 @@ func _draw_board() -> void:
 func _draw_home_logo(c: Control) -> void:
 	var k := minf(c.size.y * 0.3, 42.0)
 	var mid := c.size / 2.0
+	var win := c.get_viewport_rect().size
+	if win.x > win.y:
+		k *= 0.86   # sideways the numbered steps of the first row start right beside it
 	var nums := [[1, 2, 0], [0, 3, 0], [0, 4, 5]]
 	for r in 3:
 		for q in 3:

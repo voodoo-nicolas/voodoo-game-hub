@@ -237,7 +237,7 @@ func kit() -> Dictionary:
 func steps(id: String) -> int:
 	var n := step_of(id)
 	for u in Data.UPGRADES:
-		if u.id == id and feat_done(data, str(u.feat)):
+		if u.id == id and u.has("feat") and feat_done(data, str(u.feat)):
 			n += 1
 	return n
 
@@ -274,6 +274,10 @@ func wear(kind: String, id: String, side: String = "") -> void:
 	elif kind == "m" and has_module(id):
 		data.mod = id
 	save()
+
+## A step for the suit is within reach.
+func can_step() -> bool:
+	return Data.UPGRADES.any(func(u): return cost("u", u.id) > 0 and xp() >= cost("u", u.id))
 
 func can_afford_any() -> bool:
 	var s := xp()

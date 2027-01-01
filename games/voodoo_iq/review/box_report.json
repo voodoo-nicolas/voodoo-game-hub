@@ -1,21 +1,17 @@
 {
- "hash": "951b3386b4cfa05a",
- "date": "2026-12-26",
+ "hash": "16b979e6ff378b33",
+ "date": "2026-12-31",
  "screens": [
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "home",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "phone 405x720"
   },
   {
@@ -43,31 +39,33 @@
    "run": "phone 405x720"
   },
   {
-   "id": "profile",
+   "id": "test_options",
    "boxes": 0,
    "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "info",
+   "boxes": 0,
+   "names": [],
+   "run": "phone 405x720"
+  },
+  {
+   "id": "profile",
    "boxes": 0,
    "names": [],
    "run": "phone 405x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "home",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "landscape 1280x720"
   },
   {
@@ -95,31 +93,33 @@
    "run": "landscape 1280x720"
   },
   {
-   "id": "profile",
+   "id": "test_options",
    "boxes": 0,
    "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "info",
+   "boxes": 0,
+   "names": [],
+   "run": "landscape 1280x720"
+  },
+  {
+   "id": "profile",
    "boxes": 0,
    "names": [],
    "run": "landscape 1280x720"
   },
   {
    "id": "landing",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "home",
-   "boxes": 1,
-   "names": [
-    "START (Button)"
-   ],
+   "boxes": 0,
+   "names": [],
    "run": "PC 1540x720"
   },
   {
@@ -147,13 +147,19 @@
    "run": "PC 1540x720"
   },
   {
-   "id": "profile",
+   "id": "test_options",
    "boxes": 0,
    "names": [],
    "run": "PC 1540x720"
   },
   {
    "id": "info",
+   "boxes": 0,
+   "names": [],
+   "run": "PC 1540x720"
+  },
+  {
+   "id": "profile",
    "boxes": 0,
    "names": [],
    "run": "PC 1540x720"

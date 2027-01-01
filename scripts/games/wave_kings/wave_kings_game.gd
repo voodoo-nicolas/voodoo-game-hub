@@ -48,6 +48,7 @@ const PREFS_PATH := "user://wave_kings_prefs.json"
 const NAME_MAX := 14
 const ONLINE_MAX := 4          # people in one race (message volume)
 const NET_SEND_SEC := 0.2      # each phone tells the others where its boats are this often
+const WORD_WAIT := 3.0        # online: the result card waits this long for the word on the order
 const PRACTICE_CLASS := 1      # Practice runs at one speed for everybody, or lap times could not be compared
 const RED := Color("f0432e")
 const GOLD := Color("ffd23f")
@@ -82,7 +83,7 @@ var _hold := 0.0          # a race taken up again waits this many seconds
 var _adopted := false     # online: this phone drives the computer's boats because the host is gone
 var _away := {}           # online: id -> seconds a person has not been here
 var net_looks := {}       # online: boat id -> [boat, rider, color, trail] as the other phones sent them
-var net_final: Array = [] # online: the host's word on the order
+var _word_t := 0.0        # online: how long the card has waited for the word on the order
 var mode := "cup"         # cup / race / practice / versus / online
 var tbl = null            # OnlineTable; null on apps without it
 var my_id := 0            # the boat this phone drives (online: seat - 1)
@@ -470,7 +471,7 @@ func _begin(p_mode: String, p_track: int, opts: Dictionary = {}) -> void:
 	_hold = 0.0
 	_adopted = false
 	_away.clear()
-	net_final.clear()
+	_word_t = 0.0
 	run_pay = 0
 	if mode != "online":
 		prefs.mode = mode
@@ -841,6 +842,8 @@ func _on_remote_event(event: String, _from: int, p: Dictionary) -> void:
 				engine.net_apply(p.s)
 			if p.get("o") is Array:
 				engine.net_ko(p.o)
+			if p.get("f") is Array:
+				_net_hear(p.f)
 			# that person's boat, rider and paint ride along
 			var id := _from - 1
 			if id >= 0 and id != my_id and id < engine.boats.size() and engine.boat(id).human and p.get("l") is Array and p.l.size() == 4:
@@ -850,11 +853,19 @@ func _on_remote_event(event: String, _from: int, p: Dictionary) -> void:
 					engine.boat(id).type = str(Unlocks.item("boat", look[0]).type)
 					world.set_look(id, str(Unlocks.item("boat", look[0]).id), Unlocks.color(look[2]), {"shine": Unlocks.shines(look[2]), "rider": str(Unlocks.item("rider", look[1]).id), "trail": str(Unlocks.item("trail", look[3]).id)})
 		"fin":
-			if _from == 1 and p.get("o") is Array and not tbl.is_host():
-				net_final = p.o
-				engine.net_final(net_final)
-				if over_shown:
-					_net_card(false)
+			if _from == 1 and p.get("o") is Array:
+				_net_hear([1, p.o, p.t if p.get("t") is Array else []])
+
+## The word on the final order (engine.net_word): a card that is up already is written again.
+func _net_hear(w: Array) -> void:
+	if engine.net_hear(w) and over_shown:
+		_net_card(false)
+
+## The same for phones whose game does not know the word yet: they listen to "fin" only, and only from the host.
+func _net_fin() -> void:
+	if tbl.is_host():
+		var w: Array = engine.net_word(my_id + 1)
+		tbl.send_event("fin", {"r": int(net_state.get("r", 0)), "o": w[1], "t": w[2]})
 
 func _on_table_status() -> void:
 	if mode == "online" and started and tbl != null and not tbl.host_here() and not tbl.is_host() and huds.size() > 0:
@@ -892,7 +903,7 @@ func _net_frame(dt: float) -> void:
 	_net_send -= dt
 	if _net_send <= 0.0:
 		_net_send = NET_SEND_SEC
-		tbl.send_event("k", {"r": int(net_state.get("r", 0)), "s": engine.net_pack(), "o": engine.ko_log, "l": [worn("boat"), worn("rider"), worn("color"), worn("trail")]})
+		tbl.send_event("k", {"r": int(net_state.get("r", 0)), "s": engine.net_pack(), "o": engine.ko_log, "l": [worn("boat"), worn("rider"), worn("color"), worn("trail")], "f": engine.net_word(my_id + 1)})
 
 ## Is this boat driven on this phone by a person?
 func is_mine(id: int) -> bool:
@@ -1270,6 +1281,8 @@ func _events() -> void:
 					_sfx("notify")
 			"over":
 				racing = false
+				if mode == "online":
+					_net_fin()
 				_over_tw = create_tween()
 				_over_tw.tween_interval(2.2)
 				_over_tw.tween_callback(_show_result)
@@ -1286,7 +1299,7 @@ func _race_lines() -> Array:
 	var order: Array = engine.results()
 	for i in order.size():
 		var b = engine.boat(order[i])
-		lines.append({"place": i + 1, "id": order[i], "text": tr("OUT") if b.out or b.gone else time_text(b.finish_time)})
+		lines.append({"place": i + 1, "id": order[i], "text": tr("OUT") if engine.final_time(b) < 0.0 else time_text(engine.final_time(b))})
 	return lines
 
 ## Online: the order as the host saw it. `first`: the race has just ended (it counts, once).
@@ -1302,13 +1315,16 @@ func _net_card(first: bool) -> void:
 func _show_result() -> void:
 	if over_shown:
 		return
+	if mode == "online" and engine.net_word(my_id + 1).is_empty() and _word_t < WORD_WAIT:
+		_word_t += 0.2          # coins and "Online wins" go by the word: a moment more for it
+		_over_tw = create_tween()
+		_over_tw.tween_interval(0.2)
+		_over_tw.tween_callback(_show_result)
+		return
 	over_shown = true
 	var me = engine.boat(my_id)
 	if mode == "online":
-		if tbl.is_host():
-			tbl.send_event("fin", {"r": int(net_state.get("r", 0)), "o": engine.results()})
-		elif not net_final.is_empty():
-			engine.net_final(net_final)
+		_net_fin()
 		_stat("Online races")
 		if info:
 			info.result("win" if engine.results()[0] == my_id else "loss", true)   # counts "Online wins"
