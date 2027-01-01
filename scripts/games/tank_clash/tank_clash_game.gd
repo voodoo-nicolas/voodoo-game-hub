@@ -330,6 +330,7 @@ func _build_ui() -> void:
 		"menu_color": Color("ffb43c"),
 		"help": HELP,
 		"info": info,
+		"play_look": "tank", "play_color": Color("c9954a"),  # STANDARDS §9.8a
 		"accent": Color("ffb43c"),
 		"subtitle": "Turn the turret, raise the barrel, read the wind. Fire!",
 		"logo": _draw_home_logo,
