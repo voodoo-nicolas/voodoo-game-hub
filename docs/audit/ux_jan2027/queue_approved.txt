@@ -42,3 +42,11 @@ word_search|one Options menu, a strip of the letter grid with a marker ring for 
 word_wheel|one Options menu, a colourful wheel for Play / Resume / Next level instead of green, no suggestions during play|game
 yacht|one Options menu, a red die for NEW GAME / Start / Resume / Play Again instead of green, no suggestions during play|game
 mini_racers|one Options menu with the controls in their own section, the yellow ruler for every main button and a toy blue instead of green, no suggestions during play|controls
+BATCH|g2048 air_hockey alien_attack anagrams sky_archers archery arrow_cube arrow_pop arrows
+BATCH|backgammon bouncy_ball tower_drop ball_run barrel_climb binary_grid bird_hop blackjack same_game
+BATCH|block_drop block_escape bolt_towers whack_a_mole box_pusher brick_breaker bridge_master bubble_pop bug_chain
+BATCH|bunco calcudoku hue_hunt cannon_duel charades checkers chess chinchon city_defense
+BATCH|code_breaker color_clash flood_it crazy_eights creation crossword crypt_crawler cryptogram sniper_shot
+BATCH|death digit_danger digit_recall dominoes rectangles
+BATCH|ancient_assassins color_sort
+END
