@@ -8,6 +8,10 @@ game. Send to IN DEV category." The 2D game keeps id `chess` and is untouched. T
 edit, move or refactor its files); everything is COPIED into Chess 3D, **nothing imported or shared between the two games**; Chess 3D
 stays in the dev category until he says it passed testing; own save files and own cloud-save name. "Where the build stands" below.
 
+**Pack v3 LIVE 2027-01-01 in the dev category** (owner: "publish to in dev category"), on master: everything below (full game, four sets,
+lessons, 2D view, Skull look, first start without a stop). It still waits for his test before it leaves dev. PC test build with the
+same game: `D:\code\worktrees\pc-test\chess_3d-v3-test2`. Not hand-played, not tried on a phone, sounds unheard.
+
 ## Files (`scripts/games/chess_3d/`)
 - `_engine`: rules and computer player. Copied from Chess and Chess 3D's OWN file since 2026-12-31: a change here never goes into Chess.
   It differs in `position_key` (an en-passant square counts only when a pawn can take there) and `cpu_move` (answer carries `promo`;
