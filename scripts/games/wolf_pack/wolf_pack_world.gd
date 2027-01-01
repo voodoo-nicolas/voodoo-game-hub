@@ -1129,11 +1129,14 @@ var built := 0                      # breaths taken, for the card's bar
 var lt = null                       # the land the ground functions read: the one shown, or the one being made ahead
 var pre = null                      # wolf_pack_prep.gd: shapes made ahead (null = work them out here)
 static var kept := {}               # {t, coarse, rim, season, info, coast, map}: the shapes of the last land, for the next start of this session
+signal left                         # never sent: what waits for it is over
 func breath() -> void:
 	built += 1
 	if not sliced or Time.get_ticks_usec() - _slice_t < SLICE_US:
 		return
 	await get_tree().process_frame
+	if not is_inside_tree():
+		await left                  # the player left the game: nobody needs the rest
 	_slice_t = Time.get_ticks_usec()
 
 ## The ground functions below read this land from now on.

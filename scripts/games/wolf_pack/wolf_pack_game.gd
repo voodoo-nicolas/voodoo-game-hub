@@ -1245,6 +1245,8 @@ func _saved_spot(e: Dictionary) -> Vector2:
 	var h = e.get("hero", [])
 	return Vector2(float(h[0]), float(h[1])) if h is Array and h.size() > 1 else Vector2.ZERO
 
+signal left                         # never sent: what waits for it is over
+
 ## The card goes up, and the land is waited for (or made now: another map, another spot).
 func _load_land(map_raw: Dictionary, at: Vector2, leaves: bool) -> void:
 	loading = true
@@ -1255,6 +1257,8 @@ func _load_land(map_raw: Dictionary, at: Vector2, leaves: bool) -> void:
 	world.sliced = true
 	for i in 2:
 		await get_tree().process_frame      # the card is on the screen
+		if not is_inside_tree():
+			await left                      # the player left the game meanwhile: this goes no further
 	if prep == null or not prep.fits(map_raw, at):
 		if prep != null:
 			prep.join(true)
@@ -1263,6 +1267,8 @@ func _load_land(map_raw: Dictionary, at: Vector2, leaves: bool) -> void:
 	while not prep.ready:
 		warm.work(0.5 * float(prep.part))
 		await get_tree().process_frame
+		if not is_inside_tree():
+			await left
 	world.pre = prep
 	warm.work(0.5)
 
@@ -1409,7 +1415,7 @@ func _begin(fresh: bool = true) -> void:
 ## The second half of the bar: how many of the builders' steps are done (about as many as there are things to put down).
 func _work_bar() -> void:
 	var all: float = 420.0 + engine.places.size() + engine.finds.size() + engine.posts.size()
-	while loading:
+	while loading and is_inside_tree():
 		warm.work(0.5 + 0.5 * minf(1.0, world.built / all))
 		await get_tree().process_frame
 
