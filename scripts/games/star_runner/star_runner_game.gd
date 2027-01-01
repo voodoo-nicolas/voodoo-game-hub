@@ -230,6 +230,7 @@ func _build_ui() -> void:
 		"retro": true,
 		"help": HELP,
 		"info": info,
+		"play_look": "warp", "play_color": Color("3cd2ff"),  # STANDARDS §9.8a
 		"accent": SHIP,
 		"art": "res://games/star_runner/landing_bg.jpg",
 		"solo_heading": "Launch",
