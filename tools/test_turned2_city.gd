@@ -39,7 +39,7 @@ func _some(seconds: float) -> void:
 ## goes there. False: nobody sees them.
 func _find(id: String) -> bool:
 	var f = world.act2.city.folk
-	if not f.on() or not world.area.id in ["street", "works", "harbor"] or not Folk.Data.PEOPLE.has(id) or f._pinned.has(id):
+	if not f.on() or not world.area.id in Folk.OUTDOOR or not Folk.Data.PEOPLE.has(id) or f._pinned.has(id):
 		var w0 = world.speaker(id)
 		return w0 != null and w0.visible
 	var now = world.speaker(id)                                    # (the cabman of the night has the same name)
@@ -464,7 +464,7 @@ func _test_map() -> void:
 		return [] if r == null else Array(r.strings).slice(1).map(func(s): return float(s))
 	check(num.call("SIZE\\s*=\\s*\\((\\d+), ?(\\d+)\\)") == [MapView.SHEET.x, MapView.SHEET.y], "the sheet is as big as the picture's")
 	for f in MapView.FRAMES:
-		var q: Array = num.call("[\"']%s[\"']: ?\\(\\((-?[\\d.]+), ?(-?[\\d.]+), ?-?[\\d.]+, ?-?[\\d.]+\\), ?\\((\\d+), ?(\\d+)\\), ?([\\d.]+)\\)" % (f if f != "works" else "street"))
+		var q: Array = num.call("[\"']%s[\"']: ?\\(\\((-?[\\d.]+), ?(-?[\\d.]+), ?-?[\\d.]+, ?-?[\\d.]+\\), ?\\((\\d+), ?(\\d+)\\), ?([\\d.]+)\\)" % (f if f in ["harbor", "sewer"] else "street"))
 		check(q == [MapView.FRAMES[f][0].x, MapView.FRAMES[f][0].y, MapView.FRAMES[f][1].x, MapView.FRAMES[f][1].y, MapView.FRAMES[f][2]], "%s lies where the picture has it (%s)" % [f, str(q)])
 	check(ResourceLoader.exists(MapView.PIC), "the picture is there")
 	await _market(11.0)
@@ -472,7 +472,7 @@ func _test_map() -> void:
 	var sum := Vector2i.ZERO
 	for q in MapView.QUARTERS:
 		var n: Vector2i = city.found_in(q)
-		check(n.y > 0 and Text.MAP.has(q), "%s: %d things to find, and a name" % [q, n.y])
+		check((n.y > 0 or q in ["hill", "rail", "sewer"]) and Text.MAP.has(q), "%s: %d things to find, and a name" % [q, n.y])
 		sum += n
 	check(sum.y == City.all_finds(), "the quarters have all %d finds between them (%d)" % [City.all_finds(), sum.y])
 	for h in MapView.HOUSES:

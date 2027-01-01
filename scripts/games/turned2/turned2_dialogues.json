@@ -5380,5 +5380,41 @@
         ]
       }
     }
+  },
+  "shelter": {
+    "start": "c1",
+    "nodes": {
+      "c1": {
+        "type": "choice",
+        "speaker": "",
+        "text": "sV_26",
+        "options": [
+          {
+            "text": "sY_37",
+            "if": [
+              "hour<19"
+            ],
+            "effects": [
+              "hour:20.0",
+              "hold:1.6",
+              "stage:rested",
+              "area:here:bedside"
+            ]
+          },
+          {
+            "text": "sY_38",
+            "effects": [
+              "hour:8.0",
+              "hold:1.6",
+              "stage:rested",
+              "area:here:bedside"
+            ]
+          },
+          {
+            "text": "sY_39"
+          }
+        ]
+      }
+    }
   }
 }

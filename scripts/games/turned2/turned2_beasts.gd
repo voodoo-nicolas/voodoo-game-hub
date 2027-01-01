@@ -28,6 +28,11 @@ const RATS := {
 	"street": [[Vector2(33.3, -6.4), Vector2(33.3, -14.7)], [Vector2(76.05, -6.4), Vector2(76.05, -12.2)], [Vector2(-35.2, 41.55), Vector2(-26.7, 41.55)], [Vector2(-35.7, 12.3), Vector2(-42.2, 12.3)], [Vector2(-8.2, 3.0), Vector2(-8.2, 10.8)], [Vector2(42.8, 5.55), Vector2(51.3, 5.55)]],
 	"works": [[Vector2(16.8, 76.3), Vector2(24.8, 76.3)], [Vector2(38.3, 76.3), Vector2(46.8, 76.3)], [Vector2(62.3, 58.3), Vector2(62.3, 66.3)], [Vector2(89.3, 74.3), Vector2(89.3, 82.8)], [Vector2(53.8, 87.8), Vector2(59.3, 87.8)], [Vector2(97.8, 83.8), Vector2(97.8, 92.3)]],
 	"harbor": [[Vector2(20.3, 4.6), Vector2(13.8, 4.6)], [Vector2(44.8, 4.6), Vector2(53.3, 4.6)], [Vector2(67.8, 4.6), Vector2(73.8, 4.6)]],
+	"hill": [[Vector2(-43.2, -70.0), Vector2(-43.2, -60.0)], [Vector2(46.0, -88.0), Vector2(46.0, -76.0)], [Vector2(40.0, -38.9), Vector2(52.0, -38.9)], [Vector2(-84.9, -57.0), Vector2(-84.9, -48.0)]],
+	"rail": [[Vector2(-83.0, 84.0), Vector2(-83.0, 92.0)], [Vector2(-60.0, 149.0), Vector2(-48.0, 149.0)], [Vector2(-119.4, 90.0), Vector2(-119.4, 102.0)], [Vector2(-40.0, 137.2), Vector2(-30.0, 137.2)]],
+	"sewer": [[Vector2(-31.8, 12.0), Vector2(-31.8, 24.0)], [Vector2(-28.2, 52.0), Vector2(-28.2, 64.0)], [Vector2(-31.8, 100.0), Vector2(-31.8, 112.0)], [Vector2(-28.2, -10.0), Vector2(-28.2, -24.0)], [Vector2(-8.0, 28.2), Vector2(8.0, 28.2)],
+		[Vector2(64.0, 31.8), Vector2(80.0, 31.8)], [Vector2(41.8, -10.0), Vector2(41.8, 4.0)], [Vector2(38.2, -60.0), Vector2(38.2, -72.0)], [Vector2(38.2, 50.0), Vector2(38.2, 62.0)], [Vector2(102.2, 40.0), Vector2(102.2, 54.0)], [Vector2(112.0, 67.8), Vector2(124.0, 67.8)],
+		[Vector2(-10.0, 86.2), Vector2(-2.0, 86.2)], [Vector2(-60.0, 118.2), Vector2(-46.0, 118.2)], [Vector2(-60.0, -46.2), Vector2(-48.0, -46.2)], [Vector2(0.0, -49.8), Vector2(14.0, -49.8)], [Vector2(50.0, -86.2), Vector2(58.0, -86.2)]],
 }
 
 var world                             # turned2_world.gd
@@ -55,15 +60,15 @@ func clear() -> void:
 
 func fill() -> void:
 	var id: String = world.area.id
-	if not on() or not id in ["street", "works", "harbor"]:
+	if not on() or not id in Folk.OUTDOOR:
 		return
 	for i in DOGS.size():
 		if world.level > 0 or i in [0, 1]:
 			_dogs.append({"k": i, "node": null, "s": -1.0, "wait": 0.0, "say": 0.0, "use": {}, "yaw": 0.0, "v": 0.0, "pet": 0.0})
-	if world.level > 0 and id != "harbor":
+	if world.level > 0 and id in Tunnels.JOINED:
 		for i in CATS.size():
 			_cats.append({"i": i, "node": null, "s": -1.0, "wait": 0.0, "ph": 0.0, "v": 0.0, "run": 0.0})
-	for i in RATS[id].size():
+	for i in (RATS.get(id, []) as Array).size():
 		_rats.append({"i": i, "node": null, "u": 0.0, "to": 1, "wait": randf_range(0.0, 8.0), "in": true, "use": {}})
 
 # ---------------------------------------------------------------- how they are made
@@ -252,7 +257,7 @@ func _tick_dog(d: Dictionary, dt: float) -> void:
 	var goal := Vector3.INF
 	var way := Vector3.ZERO
 	if q.has("round"):
-		if world.area.id == "harbor" or h < q.from or h > q.to:
+		if not world.area.id in Tunnels.JOINED or h < q.from or h > q.to:
 			_shown(d, false)
 			return
 		var ring: Array = Folk.book().rounds.get(q.round, [])
@@ -378,7 +383,7 @@ func _tick_rat(r: Dictionary, dt: float) -> void:
 	var b := Vector3(seg[1].x, 0, seg[1].y)
 	var at := a.lerp(b, r.u)
 	var gap: float = Vector2(at.x - world.player.position.x, at.z - world.player.position.z).length()
-	if not city.dark() or gap > 24.0 or _eaten.get(key, -9) == world.clock.day:
+	if not city.dark() and world.area.id != "sewer" or gap > 24.0 or _eaten.get(key, -9) == world.clock.day:
 		if not r.use.is_empty():
 			world.area.extra.erase(r.use)
 			r.use = {}

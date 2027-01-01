@@ -609,7 +609,7 @@ func set_lamps(list: Array, shadows: int) -> void:
 		o.shadow_bias = 0.06
 		o.shadow_blur = 1.3
 		o.light_volumetric_fog_energy = float(d.get("fog", 1.0)) / (REAL_OUT if grid and not whole and not indoor and d.kind == "gas" else 1.0)
-		o.distance_fade_enabled = not indoor
+		o.distance_fade_enabled = not indoor or _cfg.get("vast", false)
 		o.distance_fade_begin = [20.0, 28.0, 42.0, 70.0][level]
 		o.distance_fade_length = 8.0
 		o.distance_fade_shadow = [8.0, 12.0, 20.0, 32.0][level]
@@ -720,7 +720,7 @@ func set_time(day: float, dusk: float, moon_k: float, sun_dir: Vector3, moon_dir
 	if indoor:
 		_sky_c = Vector3(0.98, 1.0, 0.98) * dayf * float(_cfg.get("window", 1.45))
 		var am := (_cfg.get("ambient_night", Color("33404c")) as Color).lerp(_cfg.get("ambient", Color("8f9a9a")), dayf).srgb_to_linear()
-		_base_c = Vector3(am.r, am.g, am.b) * lerpf(0.50, 0.34, dayf)
+		_base_c = Vector3(am.r, am.g, am.b) * lerpf(0.50, 0.34, dayf) * float(_cfg.get("least", 1.0))      # ("least" = how far a place is from black where no lamp reaches)
 	else:
 		_sky_c = (Vector3(0.044, 0.076, 0.104) * float(_cfg.get("amb_out", 1.6))).lerp(Vector3(1.10, 1.17, 1.24), day)
 		_sky_c = _sky_c.lerp(Vector3(0.56, 0.42, 0.42), dusk * 0.7)

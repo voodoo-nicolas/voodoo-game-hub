@@ -38,6 +38,9 @@ var dose_day := 0                   # the day of her last dose (phase 3, FIGHT);
 var with_her := ""                  # who walks with her: "" nobody, "witness" the man from the bar
 var visit := ""                     # the front door of the home she is in (many households share a floor plan: turned2_folk.gd)
 var wanted := 0.0                   # until then the constables look for her: day * 24 + hour (0 = nobody does; turned2_bite.gd)
+var shelter := ""                   # where she has slept last on the road of the three, and where she comes to (turned2_shelters.gd)
+var rest := {}                      # what that bed has done for her: {"kind", "until" day * 24 + hour}
+var sun_k := 1.0                    # (not saved: what a night in the stone coffin does to the sun)
 var burned_this_visit := false      # for the "it burns" line once
 var draining := 0.0                 # Blood that goes just now, per second (only on the road of the thirst, out of doors by day)
 
@@ -74,6 +77,8 @@ func reset() -> void:
 	with_her = ""
 	visit = ""
 	wanted = 0.0
+	shelter = ""
+	rest = {}
 	quests = {}
 	found = []
 	dose_day = 0
@@ -94,7 +99,7 @@ func effective_level() -> int:
 ## HP lost per second in direct sun at full strength.
 func sun_dps() -> float:
 	if path == "embrace":                     # who has fed walks in the sun; the emptier she is, the more it remembers her (decision P2-16)
-		return T.f("hunger.sun_dps") * clampf((0.5 - blood / maxf(1.0, max_blood)) / 0.5, 0.0, 1.0)
+		return sun_k * T.f("hunger.sun_dps") * clampf((0.5 - blood / maxf(1.0, max_blood)) / 0.5, 0.0, 1.0)
 	if dose_day > 0 and not dose_due():       # out of the old man's list, and fresh: the sun does not know her (phase 3)
 		return 0.0
 	var table := T.arr("sun.dps_by_level")
@@ -257,6 +262,7 @@ func to_dict() -> Dictionary:
 		"flags": flags.duplicate(), "items": items.duplicate(), "sneaking": sneaking,
 		"path": path, "ingredients": ingredients.duplicate(), "with_her": with_her, "visit": visit, "wanted": wanted,
 		"quests": quests.duplicate(), "found": found.duplicate(), "dose_day": dose_day,
+		"shelter": shelter, "rest": rest.duplicate(),
 	}
 
 func from_dict(d: Dictionary) -> void:
@@ -293,6 +299,8 @@ func from_dict(d: Dictionary) -> void:
 	with_her = str(d.get("with_her", ""))
 	visit = str(d.get("visit", ""))
 	wanted = float(d.get("wanted", 0.0))
+	shelter = str(d.get("shelter", ""))
+	rest = (d.get("rest", {}) as Dictionary).duplicate()
 	quests = (d.get("quests", {}) as Dictionary).duplicate()       # (nor has one from before the city these)
 	found = (d.get("found", []) as Array).duplicate()
 	dose_day = int(d.get("dose_day", 0))

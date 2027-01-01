@@ -12,7 +12,7 @@ const Person = preload("res://scripts/games/turned2/turned2_person.gd")
 const Area = preload("res://scripts/games/turned2/turned2_area.gd")
 const Rooms = preload("res://scripts/games/turned2/turned2_rooms.gd")
 const Town = preload("res://scripts/games/turned2/turned2_town.gd")
-const Act2Rooms = preload("res://scripts/games/turned2/turned2_act2_rooms.gd")
+const Plans = preload("res://scripts/games/turned2/turned2_plans.gd")
 
 var out := ""
 var level := 1
@@ -76,6 +76,19 @@ const SHOTS := {
 		["mk_in", Vector3(-10.5, 1.75, 14.6), Vector3(-34.0, 4.6, 26.0), 72], ["mk_hall", Vector3(-13.6, 1.75, 26.4), Vector3(-30.0, 2.4, 26.6), 72], ["mk_tower", Vector3(-31.5, 1.8, 35.4), Vector3(-44.0, 9.0, 24.0), 72], ["mk_theatre", Vector3(-38.0, 1.8, 36.8), Vector3(-52.0, 4.0, 34.4), 66], ["mk_quay", Vector3(-44.0, 1.8, 39.6), Vector3(-14.0, 1.4, 45.0), 66], ["mk_north", Vector3(-22.0, 1.75, 20.4), Vector3(-36.0, 3.6, 12.0), 70], ["mk_cab", Vector3(-15.0, 1.75, 38.0), Vector3(-5.0, 3.0, 26.0), 70],
 		["pk_over", Vector3(41, 34, 8), Vector3(41, 0, 25), 60], ["pk_gate", Vector3(39.3, 1.72, 2.6), Vector3(41.6, 1.3, 6.0), 60], ["pk_rail", Vector3(35.9, 1.45, 4.0), Vector3(34.6, 0.75, 5.9), 44], ["pk_in", Vector3(34.4, 1.75, 6.9), Vector3(38.5, 1.2, 14.0), 72],
 		["pk_bench", Vector3(35.6, 1.55, 12.2), Vector3(36.6, 0.5, 14.3), 50], ["pk_house", Vector3(40.0, 1.75, 13.8), Vector3(41.4, 1.8, 22.0), 62], ["pk_door", Vector3(40.4, 1.7, 18.6), Vector3(41.4, 1.3, 22.0), 60], ["pk_back", Vector3(41.3, 1.7, 20.4), Vector3(38.5, 1.6, 6.0), 72]],
+	"hill": [["over", Vector3(14, 46, 6), Vector3(-2, 0, -56), 66], ["square", Vector3(-24.0, 1.75, -26.5), Vector3(-4.0, 8.0, -70.0), 74], ["front", Vector3(-5.0, 1.7, -50.0), Vector3(-5.0, 12.0, -74.0), 82], ["east", Vector3(-20.0, 1.75, -58.0), Vector3(34.0, 4.0, -58.0), 68],
+		["archive", Vector3(-22.0, 1.75, -42.0), Vector3(-44.0, 4.0, -56.0), 70], ["lane", Vector3(38.0, 1.75, -42.0), Vector3(90.0, 2.0, -46.0), 68], ["gate", Vector3(69.0, 1.75, -44.0), Vector3(69.0, 2.0, -90.0), 66], ["graves", Vector3(58.0, 1.75, -60.0), Vector3(90.0, 1.4, -94.0), 68],
+		["crypt", Vector3(86.0, 1.7, -87.0), Vector3(90.0, 1.6, -94.0), 62], ["cloister", Vector3(-57.0, 1.75, -42.0), Vector3(-84.0, 1.9, -52.0), 72], ["garth", Vector3(-82.0, 1.7, -38.0), Vector3(-60.0, 2.4, -58.0), 72], ["down", Vector3(-24.0, 1.75, -30.0), Vector3(-24.0, 2.6, -18.0), 66]],
+	"crypt": [["in", Vector3(2.4, 1.65, 6.0), Vector3(2.4, 0.9, 1.5), 74], ["coffin", Vector3(1.0, 1.7, 3.3), Vector3(2.5, 0.5, 1.5), 66]],
+	"shut_house": [["in", Vector3(1.4, 1.65, 5.2), Vector3(4.6, 1.0, 1.4), 78], ["bed", Vector3(5.6, 1.7, 1.9), Vector3(1.2, 1.1, 3.3), 74]],
+	"sleeper": [["in", Vector3(8.5, 1.65, 2.2), Vector3(3.5, 1.1, 1.0), 74], ["berth", Vector3(2.5, 1.65, 2.2), Vector3(6.0, 0.9, 0.8), 74]],
+	"loft": [["in", Vector3(6.7, 1.65, 5.6), Vector3(3.5, 1.0, 1.5), 76], ["bed", Vector3(4.2, 1.7, 3.4), Vector3(6.8, 0.6, 1.0), 72]],
+	"sewer": [["lane", Vector3(39.0, 1.75, -10.0), Vector3(40.0, 1.5, 12.0), 72], ["cistern", Vector3(40.0, 1.8, 19.0), Vector3(41.0, 1.6, 34.0), 78], ["west", Vector3(-31.2, 1.75, 22.0), Vector3(-30.0, 1.5, 44.0), 72], ["outfall", Vector3(-38.0, 1.75, 31.2), Vector3(-48.0, 1.5, 30.0), 66],
+		["camp", Vector3(-24.0, 1.75, 103.0), Vector3(-14.0, 1.2, 107.0), 78], ["den", Vector3(-5.0, 1.75, -53.6), Vector3(-7.2, 0.8, -57.6), 76], ["bones", Vector3(62.0, 1.75, -87.0), Vector3(80.0, 1.2, -89.0), 70], ["beggars", Vector3(70.4, 1.75, 24.4), Vector3(77.0, 1.0, 21.0), 74],
+		["store", Vector3(128.6, 1.75, 72.0), Vector3(135.0, 1.0, 78.0), 74], ["meet", Vector3(-30.9, 1.75, 92.0), Vector3(-26.0, 1.6, 84.0), 76], ["ladder", Vector3(103.2, 1.75, -11.0), Vector3(104.0, 1.9, -16.0), 66], ["ratman", Vector3(5.6, 1.75, 93.6), Vector3(3.0, 1.0, 97.4), 76]],
+	"rail": [["over", Vector3(-30, 52, 176), Vector3(-66, 0, 104), 70], ["yard", Vector3(-62.0, 1.75, 76.5), Vector3(-50.0, 6.0, 104.0), 74], ["hotel", Vector3(-60.0, 1.75, 98.0), Vector3(-44.0, 5.0, 74.0), 70], ["hall", Vector3(-52.0, 1.75, 101.0), Vector3(-52.0, 1.9, 124.0), 72],
+		["shed", Vector3(-74.0, 1.75, 114.6), Vector3(-30.0, 3.4, 119.0), 72], ["train", Vector3(-24.0, 1.75, 126.0), Vector3(-42.0, 1.8, 119.0), 66], ["sleeper", Vector3(-78.0, 1.7, 128.6), Vector3(-71.0, 1.8, 134.0), 66], ["cinder", Vector3(-22.0, 1.75, 143.0), Vector3(-80.0, 3.4, 145.0), 68],
+		["works", Vector3(-91.0, 1.75, 86.0), Vector3(-112.0, 4.6, 108.0), 76], ["retorts", Vector3(-94.0, 1.75, 126.0), Vector3(-106.0, 2.6, 137.0), 72], ["fires", Vector3(-102.0, 1.7, 130.0), Vector3(-110.0, 1.6, 138.0), 66], ["goods", Vector3(-80.0, 1.75, 92.0), Vector3(-79.0, 2.4, 124.0), 68]],
 	"harbor": [["quay", Vector3(1.0, 1.7, 0.8), Vector3(14.0, 1.8, 0.0), 66], ["ships", Vector3(20.0, 1.7, -2.0), Vector3(30.0, 2.6, 10.0), 66], ["customs", Vector3(32.0, 1.7, 2.6), Vector3(44.0, 3.0, -6.0), 66], ["shop", Vector3(83.0, 1.7, 1.0), Vector3(90.0, 1.8, -6.0), 66], ["over", Vector3(-10.0, 26.0, 30.0), Vector3(40.0, 0.0, -2.0), 60]],
 	"night_road": [["houses", Vector3(-3.0, 1.7, 1.0), Vector3(14.0, 2.4, -1.5), 66], ["gate", Vector3(28.0, 1.7, 0.8), Vector3(41.0, 4.4, 0.0), 66], ["forest", Vector3(54.0, 1.8, 0.0), Vector3(66.0, 1.6, 1.0), 66], ["bridge", Vector3(82.0, 1.9, 2.0), Vector3(92.0, 0.6, 3.0), 66], ["branch", Vector3(113.0, 1.8, 1.0), Vector3(121.0, 1.6, -1.0), 66], ["house", Vector3(143.0, 1.8, 0.5), Vector3(150.0, 1.8, -6.0), 66], ["over", Vector3(30.0, 30.0, 34.0), Vector3(90.0, 0.0, 0.0), 60], ["vine", Vector3(148.5, 1.8, 0.0), Vector3(150.0, 1.4, -6.0), 60],
 		["walk", Vector3(9.0, 1.7, 0.9), Vector3(24.0, 2.6, -1.2), 66], ["back", Vector3(12.0, 1.7, 0.4), Vector3(-5.0, 2.8, 0.2), 66], ["north", Vector3(5.6, 1.7, 2.6), Vector3(5.2, 3.0, -5.6), 72], ["south", Vector3(29.6, 1.7, -2.6), Vector3(30.6, 3.0, 5.6), 72], ["row", Vector3(18.0, 15.0, 15.0), Vector3(20.0, 2.0, -3.0), 66]],
@@ -117,18 +130,18 @@ func _area(spec: String) -> void:
 	var only := spec.get_slice(":", 1).split(",", false) if ":" in spec else PackedStringArray()
 	var t := Time.get_ticks_msec()
 	var a := Area.new()
-	var plan: Object = (Town if id in ["street", "harbor", "night_road"] else (Act2Rooms if id in ["priest_house", "greenhouse"] else Rooms)).new()
+	var plan: Object = Plans.planner(id)
 	plan.plan(a, id)
 	a.planner = plan
 	var t1 := Time.get_ticks_msec()
-	a.finish(mats, load("res://games/turned2/art/title.ttf") if ResourceLoader.exists("res://games/turned2/art/title.ttf") else ThemeDB.fallback_font)
+	a.finish(mats, load("res://games/turned2/art/cinzel.ttf"))          # (the game's SIGN_FONT)
 	stage.add_child(a)
 	print("AREA ", id, ": planned ", t1 - t, " ms, made ", Time.get_ticks_msec() - t1, " ms, ", a.tris, " triangles, ", a.lamps.size(), " lamps")
 	look.set_area(a.look)
 	look.set_light(Mats.Air.read(id, level))
 	look.set_lamps(a.lamps, [0, 1, 4, 8][level])
 	var night := Vector3(-0.4, 0.55, 0.6).normalized()
-	for time in (["day", "night"] if id == "street" else (["night"] if id in ["harbor", "night_road", "priest_house", "greenhouse"] else ["day"])):
+	for time in ([spec.get_slice(":", 2)] if spec.count(":") > 1 else ["day", "night"] if id in Plans.CITY else (["night"] if id in ["harbor", "night_road", "priest_house", "greenhouse", "sewer"] else ["day"])):
 		if time == "day":
 			look.set_time(1.0, 0.0, 0.0, Vector3(-0.55, 0.60, 0.58).normalized(), night)
 		else:

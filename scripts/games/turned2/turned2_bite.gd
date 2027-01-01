@@ -6,7 +6,8 @@ extends RefCounted
 ##
 ## From behind and not running, or asleep at home: A = Feed. The struggle itself is turned2_feed.gd. Whoever sees it shouts and runs,
 ## and for a day the constables know her face: one who sees her runs after her, and one who gets hold of her costs her Blood and hours.
-## Whoever dies of it is gone for good (flag dead:<pid>): the figure, the light in the window, the place at work.
+## Whoever dies of it is gone (flag dead:<pid> = the hour it happened): the figure, the light in the window, the place at work. For three
+## days; then they are back (owner 2027-01-01; turned2_folk.gd _returns). Whom the story kills stays dead: none of them can be bitten.
 
 const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
 const Text = preload("res://scripts/games/turned2/turned2_text.gd")
@@ -30,6 +31,7 @@ var _far := 0.0
 var _side := 0.0
 var _stuck := 0.0
 var _seen_verb := ""
+var _star_t := 6.0                    # seconds until she may tell herself again: not that one
 var _woke := false                    # she has been caught: at home she says how she got away
 
 func _init(p_world, p_city) -> void:
@@ -67,8 +69,12 @@ func bitten(p: String) -> bool:
 			return true
 	return false
 
+## Behind a door (the sewer has a roof too, but it is a street).
+func _room() -> bool:
+	return world.area.indoor and not world.area.under
+
 func _dreams(n) -> bool:                                      # asleep in a room
-	return n.has_meta("pid") and world.area.indoor and folk.asleep(n.get_meta("pid"))
+	return n.has_meta("pid") and _room() and folk.asleep(n.get_meta("pid"))
 
 ## What A does with somebody: "" = nothing of mine, "feed", or "feed_seen" when somebody would see it.
 func verb(n) -> String:
@@ -77,7 +83,7 @@ func verb(n) -> String:
 	var p: String = n.get_meta("pid")
 	if not Data.PEOPLE[p].get("bite", false) or not thirsty() or bitten(p):
 		return ""
-	if world.area.indoor and not Data.PLACES.has(world.area.id):
+	if _room() and not Data.PLACES.has(world.area.id):
 		return ""                                             # (in a shop, a reading room, the bar: no)
 	var d: Vector3 = world.player.position - n.position
 	d.y = 0.0
@@ -142,7 +148,7 @@ func _over(lives: bool) -> void:
 		else:
 			world._after(3.4, _comes_round.bind(n, p, str(world.area.id)))
 	else:
-		e.set_flag("dead:" + p)
+		e.flags["dead:" + p] = now()
 		e.set_flag("dead_on:%d" % world.clock.day)
 		folk._pinned.erase(p)
 		folk._figures.erase(p)
@@ -154,7 +160,7 @@ func _over(lives: bool) -> void:
 		else:
 			n.who.play("Death01", 0.25)
 			n.who.frozen = true
-		bodies.append([n, world.area.indoor])
+		bodies.append([n, _room()])
 		TSfx.play(world, "cloth", -6.0, 0.7)
 		city._lines.append([Text.DIALOGUE["sH_429"], ""])
 		city._lines.append([Text.DIALOGUE["sH_430"], ""])
@@ -196,7 +202,7 @@ func _alarm(n, line: String, her: bool) -> void:
 		city._lines.append([Text.DIALOGUE["sH_434"], ""])
 	if law and her:
 		_chase(n)
-	elif n.has_meta("pid") and not world.area.indoor and not n.seated:
+	elif n.has_meta("pid") and not _room() and not n.seated:
 		folk._pinned[n.get_meta("pid")] = true
 		_runners.append([n, 0.0])
 	world.save_game()
@@ -237,7 +243,8 @@ func _caught() -> void:
 	TSfx.play(world, "cloth", -2.0, 0.8)
 	world.clock.skip_to(fposmod(world.clock.hour + T.f("bite.caught_h"), 24.0))
 	_woke = true
-	world._go_area("house", "from_street", true)
+	var to: Array = city.shelters.home()
+	world._go_area(to[0], to[1], true)
 
 func _law(dt: float) -> void:
 	var e = world.engine
@@ -246,9 +253,9 @@ func _law(dt: float) -> void:
 		city._lines.append([Text.DIALOGUE["sH_438"], ""])
 	var her: Vector3 = world.player.position
 	if chaser == null:
-		if _look <= 0.0 and wanted() and world.mode == "play" and not world.area.indoor:
+		if _look <= 0.0 and wanted() and world.mode == "play" and not _room():
 			for n in world._npcs:
-				if n.id == "constable" and n.visible and sees(n, her + Vector3(0, 1.3, 0), T.f("bite.law_sees_m") * (0.55 if e.sneaking else 1.0)):
+				if n.id == "constable" and n.visible and sees(n, her + Vector3(0, 1.3, 0), T.f("bite.law_sees_m") * (0.55 if e.sneaking else 1.0) * (T.f("shelter.law_k") if city.shelters.rested("sleeper") else 1.0)):
 					_alarm(n, "sH_435", true)
 					return
 		return
@@ -276,7 +283,7 @@ func _law(dt: float) -> void:
 func tick(dt: float) -> void:
 	if not on() or world.area == null or world.player == null:
 		return
-	if _woke and world.mode == "play" and world.area.id == "house":
+	if _woke and world.mode == "play" and world.area.id == city.shelters.home()[0]:
 		_woke = false
 		city._lines = []
 		world.hud.clear_caption()
@@ -313,6 +320,7 @@ func tick(dt: float) -> void:
 			folk._legs.erase(n.get_meta("pid"))
 			city._show(n, false)
 	_listen(dt)
+	_not_that_one(dt)
 	if fresh:
 		_look = 0.25
 		_seen_verb = ""
@@ -323,7 +331,7 @@ func _listen(dt: float) -> void:
 		_aware[n] -= dt
 		if _aware[n] <= 0.0 or not is_instance_valid(n):
 			_aware.erase(n)
-	if world.mode != "play" or world.area.indoor or not thirsty():
+	if world.mode != "play" or _room() or not thirsty():
 		return
 	var v: float = world._vel
 	for n in world._npcs:
@@ -335,6 +343,8 @@ func _listen(dt: float) -> void:
 			k = 1.6
 		elif v > 0.3 and d < T.f("bite.hears_walk_m"):
 			k = 0.10 if world.engine.sneaking else 0.42
+			if city.shelters.rested("loft"):
+				k *= T.f("shelter.quiet_k")
 		var h := clampf(float(_heard.get(n, 0.0)) + k * dt, 0.0, 1.0)
 		_heard[n] = h
 		if h >= 1.0:
@@ -343,3 +353,18 @@ func _listen(dt: float) -> void:
 			n.talk_to(world.player.position, 2.2)
 			if not world.hud.caption_busy() and city._lines.is_empty():
 				world.hud.say(Text.DIALOGUE["sH_432"], "speech", Text.SPEAKERS.get(n.get_meta("pid"), Text.SPEAKERS.get(n.id, "")))
+
+## Behind somebody with a star over them, and thirsty: she tells herself.
+func _not_that_one(dt: float) -> void:
+	_star_t -= dt
+	if _star_t > 0.0 or _look > 0.0 or world.mode != "play" or not thirsty() or not city._lines.is_empty() or world.hud.caption_busy():
+		return
+	for n in world._npcs:
+		if not n.visible or n.id == "" or city.marks.of(n) != "star":
+			continue
+		var d: Vector3 = world.player.position - n.position
+		d.y = 0.0
+		if d.length() < T.f("bite.reach_m") and n.ahead().dot(d.normalized()) < -0.3:
+			_star_t = T.f("bite.star_again_s")
+			world.hud.say(Text.DIALOGUE["sV_11"])
+			return

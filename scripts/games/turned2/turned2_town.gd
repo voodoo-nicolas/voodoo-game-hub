@@ -10,6 +10,7 @@ const Glass = preload("res://scripts/games/turned2/turned2_glasshouse.gd")
 const Market = preload("res://scripts/games/turned2/turned2_market.gd")
 const Finds = preload("res://scripts/games/turned2/turned2_finds.gd")
 const Ways = preload("res://scripts/games/turned2/turned2_tunnels.gd")
+const Hatches = preload("res://scripts/games/turned2/turned2_hatches.gd")
 
 const NORTH := -5.8            # the line of the fronts
 const SOUTH := 5.8
@@ -32,7 +33,8 @@ func plan(area: Area, id: String) -> void:
 	b = a.b
 	k = a.k
 	b.wet = 1.0
-	call("_" + id)
+	call("_cathedral_hill" if id == "hill" else "_" + id)        # (_hill is the forest's ground)
+	Hatches.draw(a, b, k)
 	b.xf = Transform3D.IDENTITY
 
 # ---------------------------------------------------------------- shared pieces
@@ -744,6 +746,7 @@ func _street() -> void:
 	a.use("church_door", 104.0, -18.75, "enter", 1.35, 1.7, Vector3(104.0, 1.9, -20.7))
 	a.spawn("from_new_square", 121.9, 18.6, PI)
 	a.use("gatehouse_gate", 121.9, 19.6, "look", 1.6, 1.5, Vector3(121.9, 1.5, 20.6))
+	a.use("tower_gate", 98.5, -21.9, "look", 1.5, 1.5, Vector3(98.5, 1.5, -23.2))
 	a.use("old_stone", 122.75, -16.6, "look", 1.15, 1.2, Vector3(123.4, 1.25, -16.6))
 	a.trigger("yard", 109.4, -19.8, 124.4, -12.9)
 	a.spot("yard_witness", 121.7, -15.5, PI * 0.62)
@@ -1048,6 +1051,7 @@ func _square() -> void:
 	Ways.draw(b, k, Ways.EAST, true)
 	k.rng.state = -4426749045704054662                       # (a house stood here: the dice go on as if it still did)
 	_iron_gate("gatehouse", Vector3(121.9, 0, 20.75))
+	_up_the_hill()
 	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(125.0, 0, -9.0))
 	k.house({"who": "sq_e1", "w": 10.0, "floors": 4, "layer": "ashlar", "cols": 4, "door": 1, "hood": "pediment", "roof": "mansard", "rise": 0.32})
 	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(125.0, 0, 1.0))
@@ -1076,7 +1080,34 @@ func _square() -> void:
 	b.solid(Vector3(125.3, 2, 0), Vector3(0.6, 4, 42))
 	b.solid(Vector3(102.95, 2, 21.0), Vector3(33.9, 4, 1.0))
 	b.solid(Vector3(125.2, 2, 21.0), Vector3(2.6, 4, 1.0))
-	b.solid(Vector3(97.0, 2, -21.0), Vector3(20, 4, 1.0))
+	b.solid(Vector3(92.05, 2, -21.0), Vector3(10.1, 4, 1.0))      # (between them the way beside the tower)
+	b.solid(Vector3(103.5, 2, -21.0), Vector3(7.2, 4, 1.0))
+
+## The two ways up to the old town (turned2_tunnels.gd): out of the passage by the market, and between the corner house and the tower.
+func _up_the_hill() -> void:
+	var g: String = b.group
+	var dice: int = k.rng.state                               # (the street goes on with the dice it always had)
+	b.group = "gate"
+	Ways.draw(b, k, Ways.PASSAGE, false)
+	_home()
+	_iron_gate("passage", Vector3(-10.0, 0, -4.4))
+	b.group = g
+	Ways.draw(b, k, Ways.TOWER, true)
+	_home()
+	b.use("ashlar", Color(0.70, 0.71, 0.72))
+	b.blocks_sun = true
+	b.wall(Vector2(97.0, -20.5), Vector2(100.5, -20.5), 0, 6.6, [[0.35, 2.65, 0.0, 3.7]], 0.5)
+	b.blocks_sun = false
+	for i in 9:                                               # the stones of its arch, and the coping over it
+		var t := PI * i / 8.0
+		b.box(Vector3(98.5 + cos(t) * 1.28, 2.9 + sin(t) * 0.95, -20.46), Vector3(0.34, 0.40, 0.24), 0.02, Basis(Vector3(0, 0, 1), t))
+	b.box(Vector3(98.75, 6.66, -20.6), Vector3(3.6, 0.20, 0.6), 0.03)
+	b.use("slate")
+	b.quad(Vector3(97.0, 6.7, -20.4), Vector3(100.6, 6.7, -20.4), Vector3(100.6, 8.2, -23.6), Vector3(97.0, 8.2, -23.6))
+	k.ivy(97.1, 98.0, 0.2, 5.8, -20.45, 0.6)
+	_iron_gate("tower", Vector3(98.5, 0, -23.3), 1.4)
+	_home()
+	k.rng.state = dice
 
 ## The two leaves of the park gate, "park_gate_shut" with the chain and "park_gate_open" (turned2_city.gd).
 func _park_gate(at: Vector3, iron: Color) -> void:
@@ -1112,9 +1143,10 @@ func _park_gate(at: Vector3, iron: Color) -> void:
 		g.solid(Vector3(0, 1.0 - at.y, 0), Vector3(2.4, 2.2, 0.2), 0.0, true)
 
 ## Two leaves of iron, 3 m high: "<name>_open" folded back, "<name>_shut" (turned2_city.gd shows the one or the other).
-func _iron_gate(what: String, at: Vector3) -> void:
+func _iron_gate(what: String, at: Vector3, hw: float = 2.0) -> void:
 	for n in [what + "_open", what + "_shut"]:
 		var g = a.single(n, at)[0]
+		g.xf = Transform3D(Basis.from_scale(Vector3(hw / 2.0, 1, 1)), Vector3.ZERO)
 		g.use("iron", Color(0.34, 0.35, 0.37))
 		for s in [-1.0, 1.0]:
 			for i in 11:
@@ -1127,7 +1159,8 @@ func _iron_gate(what: String, at: Vector3) -> void:
 				g.box(Vector3(s * 1.92, y, 1.05) if n == what + "_open" else Vector3(s * 0.98, y, 0), Vector3(0.05, 0.06, 1.9) if n == what + "_open" else Vector3(1.94, 0.06, 0.05), 0.0)
 		if n == what + "_shut":
 			g.box(Vector3(0, 1.32, -0.05), Vector3(0.30, 0.42, 0.10), 0.02)
-			g.solid(Vector3(0, 2, 0), Vector3(4.0, 4.0, 0.3))
+			g.xf = Transform3D.IDENTITY
+			g.solid(Vector3(0, 2, 0), Vector3(hw * 2.0, 4.0, 0.3))
 
 ## What a square of 1890 has standing about (after everything else: the dice of the houses must fall as they always did).
 func _furnish(mq) -> void:
@@ -1325,6 +1358,7 @@ func _harbor() -> void:
 	a.spawn("from_city", 0.8, -1.0, PI * 0.5)
 	a.spawn("from_shop", 89.5, -4.6, 0.0)
 	a.spawn("from_cab", 2.2, -2.4, PI * 0.4)
+	a.spawn("from_loft", 18.2, -5.6, 0.0)                         # the red warehouse: the loft under its roof (turned2_shelters.gd)
 	a.spot("cabman", 2.5, -3.3, 0.7)
 	a.spawn("from_forest", 71.5, -1.0, PI * 0.5)            # at dusk, back from the old man
 	a.use("cigar_door", 89.5, -5.6, "enter", 1.1, 1.5, Vector3(89.5, 1.7, -6.8))
@@ -1564,7 +1598,7 @@ func _hill(x: float, d: float) -> float:                    # height beside the 
 
 ## The height of the ground (turned2_area.gd asks; -99 = look in the list of floors).
 func height(x: float, z: float) -> float:
-	if a.id == "street" and z > 41.0 and z < 56.0 and absf(x + 1.0) < 2.4:
+	if a.id == "street" and z > 41.0 and z < 56.0 and Ways.on_bridge(x):
 		return Ways.bridge(x, z)
 	if a.id != "night_road" or x < 42.0:
 		return -99.0

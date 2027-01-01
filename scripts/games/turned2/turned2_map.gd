@@ -8,12 +8,15 @@ extends Control
 
 const Text = preload("res://scripts/games/turned2/turned2_text.gd")
 const City = preload("res://scripts/games/turned2/turned2_city.gd")
+const Shelters = preload("res://scripts/games/turned2/turned2_shelters.gd")
+const Hatches = preload("res://scripts/games/turned2/turned2_hatches.gd")
 const PIC := "res://games/turned2/tex/map.webp"
-const SHEET := Vector2(2048, 1476)
-## Place -> [metres of its corner, pixels of its corner, pixels to the metre]: the numbers of turned2_map.py. The new quarter lies in
-## the same metres as the old streets; the harbor is an inset.
-const FRAMES := {"street": [Vector2(-61.0, -33.0), Vector2(12, 12), 10.6], "works": [Vector2(-61.0, -33.0), Vector2(12, 12), 10.6], "harbor": [Vector2(-8.0, -13.5), Vector2(12, 1253), 6.2]}
-const KEY := Rect2(250, 1022, 452, 216)               # beside the compass rose: what the marks mean
+const SHEET := Vector2(2816, 2030)
+## Place -> [metres of its corner, pixels of its corner, pixels to the metre]: the numbers of turned2_map.py. The four quarters lie
+## in the same metres; the harbor and the sewer are insets beside them.
+const CITY := [Vector2(-122.0, -102.0), Vector2(10, 12), 7.8]
+const FRAMES := {"street": CITY, "works": CITY, "hill": CITY, "rail": CITY, "harbor": [Vector2(-8.0, -13.5), Vector2(1974, 1700), 7.1], "sewer": [Vector2(-95.0, -93.0), Vector2(1974, 12), 3.3]}
+const KEY := Rect2(2310, 950, 480, 560)               # beside the compass rose: what the marks mean
 ## Quarter -> [place, Rect2 in metres, where its name stands (metres)].
 const QUARTERS := {
 	"market": ["street", Rect2(-63, 2, 59.5, 54), Vector2(-25.0, 36.5)],
@@ -22,9 +25,14 @@ const QUARTERS := {
 	"street": ["street", Rect2(-4.0, -22.0, 130.0, 60.0), Vector2(28.0, 0.3)],
 	"works": ["works", Rect2(58.6, 31.5, 70.0, 74.0), Vector2(86.0, 62.0)],
 	"harbor": ["harbor", Rect2(-8, -13.5, 116, 34), Vector2(50.0, -0.6)],
+	"hill": ["hill", Rect2(-122.0, -102.0, 250.0, 78.0), Vector2(-5.0, -45.0)],
+	"rail": ["rail", Rect2(-122.0, 66.0, 119.0, 88.0), Vector2(-52.0, 108.0)],
+	"sewer": ["sewer", Rect2(-95.0, -93.0, 248.0, 242.0), Vector2(70.0, 118.0)],
 }
 ## The other half of the new quarter: Mill Street.
 const MILL := Rect2(4.6, 61.6, 55.4, 44.0)
+## ... and the gasworks, west of the market.
+const GAS := Rect2(-122.0, 0.0, 58.0, 68.0)
 ## Houses with a name: id -> [place, metres, needs this to be known].
 const HOUSES := {
 	"home": ["street", Vector2(8.2, -8.6), "street"], "bar": ["street", Vector2(57.2, -8.6), "bar"], "bakery": ["street", Vector2(27.6, -8.6), "bakery"],
@@ -33,6 +41,8 @@ const HOUSES := {
 	"cigar_shop": ["harbor", Vector2(89.5, -9.4), "cigar_shop"],
 	"library": ["works", Vector2(72.0, 36.6), "works"], "institute": ["works", Vector2(82.6, 78.0), "works"], "sanatorium": ["works", Vector2(112.6, 57.4), "works"],
 	"mill": ["works", Vector2(39.0, 69.6), "works"], "foundry": ["works", Vector2(14.0, 97.2), "works"], "match": ["works", Vector2(44.4, 92.0), "works"],
+	"cathedral": ["hill", Vector2(-5.0, -76.0), "hill"], "archive": ["hill", Vector2(-44.0, -84.0), "hill"], "cemetery": ["hill", Vector2(80.0, -72.0), "hill"],
+	"station": ["rail", Vector2(-52.0, 122.0), "rail"], "gas": ["rail", Vector2(-106.0, 92.0), "rail"],
 }
 ## Where a room is: she stands at its door on the map.
 const IN := {"house": "home", "bar": "bar", "bakery": "bakery", "apothecary": "apothecary", "church": "church", "greenhouse": "greenhouse", "cigar_shop": "cigar_shop",
@@ -52,13 +62,13 @@ const GOLD := Color("d9a02c")
 const SILVER := Color("6f8595")
 const SHADER := """shader_type canvas_item;
 render_mode blend_mul, unshaded;
-uniform vec4 box[8];
-uniform float veil[8];
+uniform vec4 box[12];
+uniform float veil[12];
 uniform float px = 0.002;
 void fragment() {
 	vec3 c = texture(TEXTURE, UV).rgb;
 	float v = 0.0;
-	for (int i = 0; i < 8; i++) {
+	for (int i = 0; i < 12; i++) {
 		vec2 a = smoothstep(vec2(-0.004), vec2(0.008), UV - box[i].xy) * smoothstep(vec2(-0.004), vec2(0.008), box[i].zw - UV);
 		v = max(v, a.x * a.y * veil[i]);
 	}
@@ -114,12 +124,12 @@ func open() -> void:
 	for q in QUARTERS:
 		if q == "street":
 			continue
-		for r in [QUARTERS[q][1], MILL] if q == "works" else [QUARTERS[q][1]]:
+		for r in {"works": [QUARTERS[q][1], MILL], "rail": [QUARTERS[q][1], GAS]}.get(q, [QUARTERS[q][1]]):
 			var a := sheet(QUARTERS[q][0], r.position) / SHEET
 			var b := sheet(QUARTERS[q][0], r.end) / SHEET
 			boxes.append(Vector4(a.x, a.y, b.x, b.y))
 			veil.append(0.0 if known(q) else 0.80)
-	while boxes.size() < 8:
+	while boxes.size() < 12:
 		boxes.append(Vector4())
 		veil.append(0.0)
 	_mat.set_shader_parameter("box", boxes)
@@ -156,6 +166,8 @@ func known(q: String) -> bool:
 	match q:
 		"street":
 			return true
+		"sewer":                                                # (an inset like the harbor: it is a blank until she has been there)
+			return false
 		"bar", "harbor", "cigar_shop", "greenhouse", "park", "bakery":
 			return e.path != ""
 		"church", "apothecary", "market", "yard":
@@ -170,6 +182,8 @@ func her() -> Array:
 	var id: String = w.area.id
 	if FRAMES.has(id):
 		return [id, Vector2(w.player.position.x, w.player.position.z)]
+	if Shelters.ALL.has(id):                                   # (in the crypt, the sleeping car ...)
+		return Shelters.DOOR[id]
 	if IN.has(id):
 		return [HOUSES[IN[id]][0], HOUSES[IN[id]][1]]
 	var f = w.act2.city.folk if w.act2 != null else null
@@ -189,7 +203,7 @@ func toggle(p := Vector2.INF) -> void:
 		return
 	var h := her()
 	var at: Vector2 = (sheet(h[0], h[1]) if h[0] != "" else _mid) if p == Vector2.INF else (p - size * 0.5) / _s() + _mid
-	_go(at, clampf(1.0 / _fit() * 0.80 * minf(1.6, maxf(1.0, hud._k())), 2.0, 5.0))
+	_go(at, clampf(1.0 / _fit() * 1.05 * minf(1.6, maxf(1.0, hud._k())), 2.0, 5.0))
 
 func _go(at: Vector2, z: float) -> void:
 	_to = clampf(z, 1.0, 5.0)
@@ -311,7 +325,7 @@ func _draw_over() -> void:
 	var city = w.act2.city if w.act2 != null else null
 	var sides: Array = city.on_map() if city != null else []
 	var goals: Array = []
-	if FRAMES.has(w.area.id) and w.area.id != "works":
+	if w.area.id in ["street", "harbor"]:
 		for p in w.goal_points():
 			goals.append(_on_page(sheet(w.area.id, Vector2(p.x, p.z))))
 	if goals.is_empty() and GOAL_AT.has(hud.engine.mission):
@@ -328,11 +342,11 @@ func _draw_over() -> void:
 		if known(_quarter(q[0], q[1])):
 			_taken.append(Rect2(_on_page(sheet(q[0], q[1])) - Vector2.ONE * 8 * k, Vector2.ONE * 16 * k))
 	# the quarters, and what she has found in them
-	for q in ["street", "works", "market", "harbor", "park", "yard"]:
+	for q in ["street", "works", "market", "harbor", "hill", "rail", "sewer", "park", "yard"]:
 		if not known(q) or q in ["park", "yard"] and zoom < 1.5:
 			continue
 		var s: String = w.tr(Text.MAP[q])
-		var big = q in ["street", "harbor", "market", "works"]
+		var big = not q in ["park", "yard"]
 		var p := _on_page(sheet(QUARTERS[q][0], QUARTERS[q][2]))
 		if not Rect2(Vector2.ZERO, size).has_point(p):             # (the map is near, and that quarter lies outside of it)
 			continue
@@ -341,12 +355,24 @@ func _draw_over() -> void:
 			if n.y > 0:
 				_write("%d / %d" % [n.x, n.y], p + Vector2(0, (20 if big else 17) * k * hud.text_scale), body, hud._fs(15), Color(INK, 0.80), 3 * k, big, true)
 	# the houses: those she needs first; what finds no room is there when the map is nearer
-	for id in ["home", "bar", "cigar_shop", "church", "bakery", "apothecary", "library", "mill", "sanatorium", "institute", "theatre", "tower", "greenhouse", "foundry", "match", "hall"]:
+	for id in ["home", "bar", "cigar_shop", "church", "bakery", "apothecary", "library", "mill", "sanatorium", "institute", "theatre", "tower", "greenhouse", "foundry", "match", "hall", "cathedral", "station", "cemetery", "gas", "archive"]:
 		var q: Array = HOUSES[id]
 		if not known(q[2]):
 			continue
 		var p := _on_page(sheet(q[0], q[1]))
-		_write(w.tr(Text.MAP[id]), p, body, hud._fs(15), Color(INK, 0.95), 1.0 * k, false, zoom < 1.5 and id in ["church", "tower"])
+		_write(w.tr(Text.MAP[id]), p, body, hud._fs(15), Color(INK, 0.95), 1.0 * k, false, zoom < 1.5 and id in ["church", "tower", "cathedral", "station"])
+	# the lids she knows (once she has been under the city), and where she has slept
+	if known("sewer"):
+		for id in Hatches.ALL:
+			var q: Array = Hatches.ALL[id]
+			if known(_quarter(q[0], q[1])):
+				_lid(_on_page(sheet(q[0], q[1])), (3.4 if zoom < 1.5 else 5.0) * k)
+				_lid(_on_page(sheet("sewer", q[3])), (3.4 if zoom < 1.5 else 5.0) * k)
+	for id in Shelters.ALL:
+		if Shelters.known(hud.engine, id):
+			var p := _on_page(sheet(Shelters.DOOR[id][0], Shelters.DOOR[id][1]))
+			_bed(p, 7.0 * k, hud.engine.shelter == id)
+			_write(w.tr(Text.MAP.den if id == "den" else Text.PLACES[id]), p, body, hud._fs(15), Color(INK, 0.95), 8.0 * k, false)
 	# the errands, and who would have one
 	for q in sides:
 		if not known(_quarter(q[0], q[1])):
@@ -386,20 +412,47 @@ func _legend(w, body: Font, k: float, away: bool) -> void:
 		rows.pop_front()
 	if hud.world.act2 != null and hud.world.act2.city.finds_out():
 		rows.append_array([["errand", Color("c9d6de")], ["asks", null]])
+	if known("sewer"):
+		rows.append(["lid", INK])
+	if Shelters.ALL.keys().any(func(s): return Shelters.known(hud.engine, s)):
+		rows.append(["shelter", INK])
 	var fs: int = hud._fs(16)
 	for q in rows:                                       # (one size for all of them, and none wider than its place)
 		while fs > 8 and body.get_string_size(w.tr(Text.MAP[q[0]]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
 			fs -= 1
-	var step := minf(fs * 1.55, KEY.size.y * _s() / rows.size())
+	var step := minf(fs * 1.75, KEY.size.y * _s() / rows.size())
 	for i in rows.size():
 		var p := left + Vector2(8 * k, step * (i + 0.7))
 		if rows[i][1] == null:
 			_over.draw_arc(p, 5.0 * k, 0.0, TAU, 18, SILVER.darkened(0.25), 2.2 * k, true)
+		elif rows[i][0] == "lid":
+			_lid(p, 5.0 * k)
+		elif rows[i][0] == "shelter":
+			_bed(p, 6.0 * k, false)
 		elif rows[i][0] == "you":
 			_over.draw_circle(p, 5.0 * k, RED)
 		else:
 			_mark(p, 5.2 * k, rows[i][1])
 		_over.draw_string(body, p + Vector2(15 * k, fs * 0.34), w.tr(Text.MAP[rows[i][0]]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK)
+
+## A round iron lid: a ring with a cross in it.
+func _lid(p: Vector2, r: float) -> void:
+	_over.draw_circle(p, r * 1.25, Color(PAPER, 0.9))
+	_over.draw_arc(p, r, 0.0, TAU, 14, Color(INK, 0.9), r * 0.34, true)
+	_over.draw_line(p - Vector2(r, 0), p + Vector2(r, 0), Color(INK, 0.9), r * 0.26)
+	_over.draw_line(p - Vector2(0, r), p + Vector2(0, r), Color(INK, 0.9), r * 0.26)
+
+## A half moon: here she can lie down by day. Red = here she comes to when it has gone badly.
+func _bed(p: Vector2, r: float, mine: bool) -> void:
+	_over.draw_circle(p, r * 1.3, Color(PAPER, 0.92))
+	var pts := PackedVector2Array()
+	for i in 13:
+		var t := lerpf(-PI * 0.5, PI * 0.5, i / 12.0)
+		pts.append(p + Vector2(cos(t), sin(t)) * r)
+	for i in range(1, 12):
+		var t := lerpf(PI * 0.5, -PI * 0.5, i / 12.0)
+		pts.append(p + Vector2(cos(t) * 0.35, sin(t)) * r)
+	_over.draw_colored_polygon(pts, RED if mine else INK)
 
 static func _quarter(place: String, p: Vector2) -> String:
 	return City.quarter(place, p)

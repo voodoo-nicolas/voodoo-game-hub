@@ -18,6 +18,9 @@ const Extras = preload("res://scripts/games/turned2/turned2_extras.gd")
 const Finds = preload("res://scripts/games/turned2/turned2_finds.gd")
 const Errands = preload("res://scripts/games/turned2/turned2_errands.gd")
 const Folk = preload("res://scripts/games/turned2/turned2_folk.gd")
+const Hatches = preload("res://scripts/games/turned2/turned2_hatches.gd")
+const Shelters = preload("res://scripts/games/turned2/turned2_shelters.gd")
+const Marks = preload("res://scripts/games/turned2/turned2_marks.gd")
 const Bite = preload("res://scripts/games/turned2/turned2_bite.gd")
 const Beasts = preload("res://scripts/games/turned2/turned2_beasts.gd")
 const People := "res://games/turned2/people/"
@@ -114,6 +117,8 @@ var act                               # turned2_act4.gd
 var errands                           # turned2_errands.gd
 var folk                              # turned2_folk.gd: everybody's homes and hours, once she may go where she likes
 var bite                              # turned2_bite.gd: she feeds on strangers, and what comes of it
+var shelters                          # where she lies down by day (turned2_shelters.gd)
+var marks                             # the drop and the star over their heads (turned2_marks.gd)
 var beasts                            # turned2_beasts.gd: dogs, cats on their way, rats
 
 var _todo: Array = []                 # people of the market who are still to come
@@ -140,6 +145,8 @@ func _init(p_world, p_act) -> void:
 	errands = Errands.new(p_world, self)
 	folk = Folk.new(p_world, self)
 	bite = Bite.new(p_world, self)
+	shelters = Shelters.new(p_world, self)
+	marks = Marks.new(p_world, self)
 	beasts = Beasts.new(p_world, self)
 
 func has(f: String) -> bool:
@@ -176,6 +183,7 @@ func clear() -> void:
 	errands.clear()
 	folk.clear()
 	bite.clear()
+	marks.clear()
 	beasts.clear()
 
 ## A place has been built (or come back to). The people of her street are there already.
@@ -206,6 +214,30 @@ func fill() -> void:
 		errands.fill()
 	folk.fill()
 	beasts.fill()
+	_hatches()
+	shelters.fill()
+
+## The iron lids in the streets, and the ladders under them (turned2_hatches.gd): a way from anywhere to anywhere.
+func _hatches() -> void:
+	var id: String = world.area.id
+	if not act.ways_open():
+		return
+	for h in Hatches.ALL:
+		var q: Array = Hatches.ALL[h]
+		if id == q[0]:
+			_use("hatch:" + str(h), Vector3(q[1].x, world.area.ground(Vector3(q[1].x, 0, q[1].y)), q[1].y), "climb_down", 1.25, 0.35)
+		elif id == "sewer":
+			_use("hatch:" + str(h), Vector3(q[3].x + sin(q[4]) * 0.45, 0, q[3].y + cos(q[4]) * 0.45), "climb_up", 1.35, 1.5)
+
+func _climb(h: String) -> void:
+	TSfx.play(world, "unlock", -5.0, 0.7)
+	TSfx.play(world, "creak", -12.0, 0.8)
+	if world.area.id != "sewer" and not has("sewer_told"):      # the first time under the city
+		world.engine.set_flag("sewer_told")
+		_lines = [[Text.DIALOGUE["sV_7"], ""]]
+		if world.engine.path == "embrace" and not dark():
+			_lines.append([Text.DIALOGUE["sV_8"], ""])
+	world._go_area(Hatches.ALL[h][0] if world.area.id == "sewer" else "sewer", "hatch_" + h, true)
 
 ## While the screen is still black, or at once on Resume: whoever stands on the market is there before she looks.
 func arrive() -> void:
@@ -302,7 +334,7 @@ func shown() -> Dictionary:
 	var on := open()
 	var s := {"market_open": on, "market_shut": not on}
 	var ways: bool = act.ways_open()
-	for g in ["bridge", "gatehouse", "park_gate"]:
+	for g in ["bridge", "gatehouse", "park_gate", "arches", "passage", "tower"]:
 		s[g + "_open"] = ways
 		s[g + "_shut"] = not ways
 	for l in LAMPS:
@@ -455,7 +487,7 @@ func hidden(iid: String) -> int:
 	match iid:
 		"market_gate":
 			return 1 if open() else 0
-		"bridge_gate", "gatehouse_gate":
+		"bridge_gate", "gatehouse_gate", "arches_gate", "passage_gate", "tower_gate":
 			return 1 if act.ways_open() else 0
 		"tower_door", "notice_board":
 			return 0 if open() else 1
@@ -479,6 +511,11 @@ func hidden(iid: String) -> int:
 func interact(iid: String) -> bool:
 	if folk.interact(iid) or beasts.interact(iid):
 		return true
+	if shelters.interact(iid):
+		return true
+	if iid.begins_with("hatch:"):
+		_climb(iid.get_slice(":", 1))
+		return true
 	if errands.interact(iid):
 		return true
 	var e = world.engine
@@ -486,9 +523,12 @@ func interact(iid: String) -> bool:
 		"market_gate":
 			TSfx.play(world, "locked", -8.0)
 			_say_line("sY_21")
-		"bridge_gate", "gatehouse_gate":
+		"bridge_gate", "gatehouse_gate", "arches_gate", "passage_gate", "tower_gate":
 			TSfx.play(world, "locked", -8.0)
-			_say_line("sH_16")
+			_say_line({"arches_gate": "sV_1", "passage_gate": "sV_2", "tower_gate": "sV_2"}.get(iid, "sH_16"))
+		"cathedral_door", "archive_door", "bells_door", "station_door":
+			TSfx.play(world, "locked", -8.0)
+			_say_line({"cathedral_door": "sV_3", "archive_door": "sV_4", "bells_door": "sV_5", "station_door": "sV_6"}[iid])
 		"notice_board":
 			if quest("letters") == "":
 				world.start_dialogue("q_letters")
@@ -1166,6 +1206,8 @@ func stage(n: String, now: bool) -> bool:
 			if not now:
 				TSfx.play(world, "unlock", -6.0, 1.5)
 				act.blink()
+		"rested":
+			shelters.lie_down()
 		"slept":
 			world.engine.set_flag("slept_once")
 		_:
@@ -1242,7 +1284,7 @@ func hours_of(errand: String) -> Array:
 ## The nearest place of every errand that is on, here where she is (the silver marks).
 func points() -> Array:
 	var here: String = world.area.id
-	if not here in ["street", "works", "harbor"] or not open():
+	if not here in Folk.OUTDOOR or not open():
 		return []
 	var by := groups(false)
 	if quest("letters") == "" and world.engine.quests.is_empty() and act.roams() and world.engine.mission == "" or by.all(func(q): return q.is_empty()) and act.roams() and world.engine.mission == "":
@@ -1253,17 +1295,14 @@ func points() -> Array:
 		var best := Vector3.INF
 		var far := INF
 		for p in q:
-			if not there(p) or p[0] != here and (p[0] == "harbor" or here == "harbor"):
+			if not there(p) or p[0] != here and not (p[0] in Folk.Tunnels.JOINED and here in Folk.Tunnels.JOINED):
 				continue
 			var at: Vector3 = p[1]
 			var d := her.distance_to(at)
-			if p[0] != here:                                     # in the other half of the city: the covered way that is nearer
-				d = INF
-				for w in [Folk.Tunnels.WEST, Folk.Tunnels.EAST]:
-					var m: Vector3 = Folk.Tunnels.middle(w)
-					if her.distance_to(m) + m.distance_to(p[1]) < d:
-						d = her.distance_to(m) + m.distance_to(p[1])
-						at = m
+			if p[0] != here:                                     # in another quarter: the covered way that makes it shortest
+				var w: Array = Folk.Tunnels.toward(her, here, p[0], p[1])
+				d = w[0]
+				at = w[1]
 			if d < far:
 				far = d
 				best = at
@@ -1275,7 +1314,7 @@ func points() -> Array:
 
 ## Which quarter a point of a place belongs to.
 static func quarter(place: String, p: Vector2) -> String:
-	if place in ["harbor", "works"]:
+	if place != "street":
 		return place
 	if p.x < -8.0 and p.y > 5.3 or p.x < -12.5:
 		return "market"
@@ -1342,20 +1381,22 @@ func tick(dt: float) -> void:
 	world.clock.day_s = 24.0 * Folk.HOUR if folk.on() else 0.0
 	folk.tick(dt)
 	bite.tick(dt)
+	shelters.tick(dt)
+	marks.tick(dt)
 	beasts.tick(dt)
 	errands.tick(dt)
 	_been -= dt
 	if _been <= 0.0 and world.player != null and world.mode in ["play", "dialogue"]:
 		_been = 0.5
 		var here: String = world.area.id
-		if here in ["street", "works", "harbor"]:
+		if here in Folk.OUTDOOR:
 			here = quarter(here, Vector2(world.player.position.x, world.player.position.z))
 		if not has("been_" + here):
 			world.engine.set_flag("been_" + here)
 	if world.mode in ["play", "still"] and not _lines.is_empty() and not world.hud.caption_busy() and act._say.is_empty():
 		var q: Array = _lines.pop_front()
 		world.hud.say(q[0], "inner", "", maxf(3.4, float(world.tr(q[0]).length()) * 0.058))
-	if not world.area.id in ["street", "works", "harbor"]:
+	if not world.area.id in Folk.OUTDOOR:
 		return
 	if _glint != null:
 		_glint.set_shader_parameter("clock", fmod(world._t, 628.0))

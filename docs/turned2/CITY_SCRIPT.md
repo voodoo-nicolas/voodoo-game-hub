@@ -889,3 +889,169 @@ What the houses are called:
 - `H.443` *A dog growls at her, on the road of the three:* He knows. They always know first.
 - `H.444` *She strokes a dog:* Cold nose, warm ears. Good dog.
 - `H.445` *She strokes a dog:* He looks at me as if I had bread. I expect he looks at everyone like that.
+
+## The bigger city (PACK 6)
+
+Two new quarters (the cathedral hill, the station), the sewer under all of them, 50 more people, the return of the dead after three days, and five places to sleep for her on the road of the three. All of these are my picks; strike what you do not like.
+
+- `V.1` *The gate to the station, while the story still needs her:* The gate is shut. A card hangs on it: "Station Road. Closed until further notice."
+- `V.2` *The gates to the hill, while the story still needs her:* The gate is shut. A card hangs on it: "Cathedral Hill. Closed until further notice."
+- `V.3` *The cathedral door:* Locked. Somebody has pushed a coin under the door, and somebody has pushed it back.
+- `V.4` *The archive door:* A brass plate: "Archive of the Chapter. By appointment." The last name in the book is from the year before last.
+- `V.5` *The door of the bell tower:* The bell tower. They have tied the rope up high, out of anybody's reach.
+- `V.6` *The station door:* The booking hall is shut. On the board every train is on time, and none of them has a number.
+- `V.7` *The first time under the city:* Another city, under the whole of the first one. It smells of old rain.
+- `V.8` *A moment later, if the sun is up and hurts her:* And no sun. I could cross the whole city down here at noon.
+- `V.10` *The first time she sees the marks, on the road of the three:* I see it now without wanting to. A red drop over those I could take. A gold star over those I still need.
+- `V.11` *She stands behind somebody of the story, thirsty:* Not that one. I still need them.
+- `V.12` **Somebody who died of her, and is back after three days:** Three days I lay there, miss. They had already ordered the ham. And then I was hungry.
+- `V.13` *She, a moment later:* I heard that heart stop. This city does not keep its dead for long.
+- `V.20` *A shelter, on the hunter's road:* I have a bed of my own, with a window. I mean to keep it.
+- `V.21` *The crypt, the first time:* A stone coffin, and nobody in it. I lay down to see. It fits.
+- `V.22` *The shut house, the first time:* Boards on every window, and a four-poster upstairs in the dust. Somebody meant to come back.
+- `V.23` *The dry room in the sewer, the first time:* A dry room, a bed, a curtain. Somebody hid here before me. They left the candles.
+- `V.24` *The sleeping car, the first time:* First class. It has not gone anywhere in years. That suits me.
+- `V.25` *The warehouse loft, the first time:* A loft over the water, sacks to lie on, and a hook for the coat. It smells of tea and tar.
+- `V.26` *Any of them, when she comes to lie down:* Nobody knows that I am here. I can shut my eyes.
+- `V.28` *After a sleep in the crypt (for a day the sun burns her only half as much):* The cold of the stone has gone into me. Let the sun try today.
+- `V.29` *After a sleep in the shut house (nobody looks for her any more):* They will have knocked at every door but this one. By now they have given me up.
+- `V.30` *After a sleep under the city (the rats: a quarter of her Blood):* The rats came while I slept. Fewer of them went away again.
+- `V.31` *After a sleep in the sleeping car (for a day a constable knows her only from close by):* Water, a comb, a mirror with nobody in it. I look like somebody with a ticket. No constable looks twice at that.
+- `V.32` *After a sleep in the loft (for a day nobody hears her walk up behind them):* All day the water under the boards. It has taught my feet to be quiet.
+- `V.33` *When she comes to in her shelter after the sun has had her:* I do not know how I got here. My hands are black from the walls I held on to.
+- `V.27` *After she has slept there for the first time:* If it goes badly out there, this is where I will crawl back to.
+
+The new people, at work and at home:
+
+- `V.100` **Candle-maker, at work:** Beeswax for the altar, tallow for the stairs. God can smell the difference, and so can the landlady.
+- `V.101` **Candle-maker, at home:** At home we sit in the dark. I have seen enough candles by evening.
+- `V.102` **Candle-maker's wife, at work:** He makes the light and I carry it round. Nobody has ever asked me to come in with it.
+- `V.103` **Candle-maker's wife, at home:** Mind the wicks, miss. They dry on every chair we own.
+- `V.104` **Bell-ringer, at work:** They have tied my rope up. So I stand here at the hour and do it in my head.
+- `V.105` **Bell-ringer, at home:** You will have to speak up. It is twelve o'clock in there all day.
+- `V.106` **Choirmaster, at work:** Eleven voices, and a cathedral that is shut. We practice the rests.
+- `V.107` **Choirmaster, at home:** The neighbor knocks on the wall whenever I hum. In three-four time, at least.
+- `V.108` **Pilgrim, at work:** Three hundred miles on foot, and the door is shut. I am not angry. I am only waiting louder.
+- `V.109` **Pilgrim, at home:** They let me have the bed by the chimney. The chimney has not been lit, but it is the thought.
+- `V.110` **Copyist, at work:** I copy what the archive lends me. Since last winter it lends me only the covers.
+- `V.111` **Copyist, at home:** Do not lean on that page. It is the year 1611, and it is still wet.
+- `V.112` **Glazier, at work:** I put the saints back after every hail. Last time I had a hand left over.
+- `V.113` **Glazier, at home:** All my windows are crooked. At work I look through other people's.
+- `V.114` **Landlady, at work:** I have let one room to a gentleman who pays by the month and has never once used the window.
+- `V.115` **Landlady, at home:** Wipe your feet, whoever you are. The stairs remember everybody.
+- `V.116` **Embroiderer, at work:** Gold thread for the bishop, yellow for the canon. From the ninth row nobody knows.
+- `V.117` **Embroiderer, at home:** My eyes are in the shop. At home I do everything by feel.
+- `V.118` **Housekeeper, at work:** I keep house for a canon who is never in. It is the cleanest house on the hill.
+- `V.119` **Housekeeper, at home:** He is not in, miss. He has not been in since October. Shall I say who called?
+- `V.120` **Retired judge, at work:** I come to see how they are getting on. Some of them I sent here.
+- `V.121` **Retired judge, at home:** Sit anywhere. Not there. That is where the accused sits.
+- `V.122` **Piano teacher, at work:** Seven pupils, one waltz. By Friday I no longer know which of us is dancing.
+- `V.123` **Piano teacher, at home:** Please do not touch the piano. It has only just stopped.
+- `V.124` **Gravedigger, at work:** Six feet, whoever they were. It is the only street in the city where the houses are all one size.
+- `V.125` **Gravedigger, at home:** I do not bring my work home. She made me promise.
+- `V.126` **Stonecutter, at work:** By the letter, miss. People become very brief when they are in mourning.
+- `V.127` **Stonecutter, at home:** That one over the stove is a mistake. They spelled it wrong, and now it is ours.
+- `V.128` **Man who cannot sleep, at work:** I have counted the lamps, the steps and the saints. There is one saint too many.
+- `V.129` **Man who cannot sleep, at home:** Oh, you too? Sit down. It goes faster with two.
+- `V.130` **Almswoman, at work:** A room, a stove, and a bell to pull if I die. I think that is very considerate.
+- `V.131` **Almswoman, at home:** You are the first this week. The others were all mice.
+- `V.132` **Almsman, at work:** Once round the cloister is a hundred and four steps. It used to be ninety.
+- `V.133` **Almsman, at home:** My neighbor snores through the wall. I answer. That is how we play chess.
+- `V.134` **Old sailor, at work:** They gave me a room with no view of the water. That was my one condition.
+- `V.135` **Old sailor, at home:** The bed does not move. I still hold on to it.
+- `V.136` **Woman with the knitting, at work:** It was a sock, and then I did not stop. Nobody has come to tell me what it is now.
+- `V.137` **Woman with the knitting, at home:** Lift your foot, dear. You are standing on the sleeve.
+- `V.138` **Beadle, at work:** Gates at eight, lamps at nine, and at ten I knock on every door and ask whether they are asleep.
+- `V.139` **Beadle, at home:** I am off duty. For all I know, you are not here.
+- `V.140` **Stationmaster, at work:** No trains today. But should one come, it will find the platform swept and the clock right.
+- `V.141` **Stationmaster, at home:** I had the line closed for a fortnight's repairs. That was in the spring. Nobody has written to open it.
+- `V.142` **Trunk-maker, at work:** Business is good. Everybody wants to leave, and nobody can.
+- `V.143` **Trunk-maker, at home:** We sleep on the big ones. The lid stays open. My wife insists.
+- `V.144` **Hotel porter, at work:** Terminus Hotel, miss. People used to stay one night. Now they have their post sent here.
+- `V.145` **Hotel porter, at home:** I sleep under the stairs. I can tell every guest by the third step.
+- `V.146` **Stranded traveler, at work:** I am only changing trains here. I have been changing trains since March.
+- `V.147` **Stranded traveler, at home:** Do not unpack for me. I am leaving in the morning. I always am.
+- `V.148` **Lady with a suitcase, at work:** Somebody is meeting me. If they came while I was looking the other way, I should never forgive myself.
+- `V.149` **Lady with a suitcase, at home:** The suitcase stays shut. I have forgotten what is in it, and I am rather enjoying that.
+- `V.150` **Commercial traveler, at work:** Collar studs, mustache wax, and a cure for the nerves. I would take it myself, but I have read the label.
+- `V.151` **Commercial traveler, at home:** A hotel room is a shop with a bed in it. What may I show you?
+- `V.152` **Signalman, at work:** I have set every signal to red. It is the first time in my life that all of them agree.
+- `V.153` **Signalman, at home:** Two knocks means clear. You knocked three times. I nearly stopped the kettle.
+- `V.154` **Ticket clerk, at work:** I sell them single tickets. In all this time nobody has asked for a return.
+- `V.155` **Ticket clerk, at home:** Window closed. Forgive me. One says it in one's sleep.
+- `V.156` **Stoker, at work:** All the light in this city comes out of that door, miss. And you should see how dark it is inside.
+- `V.157` **Stoker, at home:** I wash three times and the towel still knows where I work.
+- `V.158` **Stoker on the night shift, at work:** If I stop shoveling, the whole city goes dark. I think of it every night, round about two.
+- `V.159` **Stoker on the night shift, at home:** Draw the curtain, would you? It is the middle of my night out there.
+- `V.160` **Gas collector, at work:** You pay for the light, not for what you see by it. People are always confusing the two.
+- `V.161` **Gas collector, at home:** We burn candles here. I have seen the bill.
+- `V.162` **Navvy, at work:** I laid that track. Forty miles of it. Now I walk along it, and it goes nowhere at my own expense.
+- `V.163` **Navvy, at home:** Mind your head. I did not build this one.
+- `V.164` **Cinder woman, at work:** There is half a fire left in most of it, if one is not proud.
+- `V.165` **Cinder woman, at home:** Everything in here is gray, miss. But it is warm gray.
+- `V.166` **Coalman, at work:** Black going up the stairs, black coming down. In this trade nobody asks how you feel.
+- `V.167` **Coalman, at home:** Do not shake my hand. You would have it all week.
+- `V.168` **Laundress, at work:** White sheets, next to a gasworks. I am either very brave or very stupid, and it is Monday.
+- `V.169` **Laundress, at home:** Duck. That is the bishop, and he is still dripping.
+- `V.170` **Engine driver, at work:** She stands in the shed, and every morning I go and tell her it will not be today.
+- `V.171` **Engine driver, at home:** It is too quiet to sleep. I have asked my wife to hiss.
+- `V.172` **Fortune-teller, at work:** Give me your hand. No. Take it back. That will be a penny all the same.
+- `V.173` **Fortune-teller, at home:** I knew that you would come. I say that to everybody. It saves time.
+- `V.174` **Wheel-tapper, at work:** I tap the wheels and listen whether they are cracked. They are all well. They only miss it.
+- `V.175` **Wheel-tapper, at home:** I tapped the bed this morning. It is cracked. I said nothing to my wife.
+- `V.176` **Tosher, at work:** Everything the city loses comes by here sooner or later. Spoons, mostly. Once a set of teeth, still smiling.
+- `V.177` **Tosher's mate, at work:** Keep to the ledge, and when the rats run, run with them. They read the weather better than the Courier.
+- `V.178` **Woman at the fire, at work:** Sit, if you like. Nobody down here asks where you come from. We can all smell it.
+- `V.179` **Rat-catcher, at work:** A penny a tail from the city. So I leave them the rest of the rat. Where else would the next tails come from?
+- `V.180` **Beggar, at work:** Up there I am a beggar. Down here I have a corner, a fire, and a front door that is a river.
+- `V.181` **Beggar woman, at work:** People have gone missing down here. Well. People have gone missing up there, and come down here.
+- `V.182` **Flusher, at work:** City Works, miss. I walk ahead of the water. It is a matter of keeping a good opinion of oneself.
+- `V.183` **Man who missed his way, at work:** I was looking for the tax office. I took the second door. Is it still Tuesday?
+- `V.184` **Smuggler, at work:** You have seen nothing. And if you have seen something, it was tea.
+- `V.185` **Smuggler's lookout, at work:** I am the lookout. I am looking out. Do not tell him that you got this far.
+
+What the new places are called:
+
+- `V.300` *Place:* Cathedral Hill
+- `V.301` *Place:* The station quarter
+- `V.302` *Place:* The sewer
+- `V.303` *Place:* The crypt
+- `V.304` *Place:* The house nobody opens
+- `V.305` *Place:* The sleeping car
+- `V.306` *Place:* The warehouse loft
+- `V.307` *House:* The candle-maker's house
+- `V.308` *House:* The bell-ringer's house
+- `V.309` *House:* The choirmaster's house
+- `V.310` *House:* The pilgrims' house
+- `V.311` *House:* The copyist's house
+- `V.312` *House:* The glazier's house
+- `V.313` *House:* The landlady's house
+- `V.314` *House:* The embroiderer's house
+- `V.315` *House:* The canon's house
+- `V.316` *House:* The judge's house
+- `V.317` *House:* The house with the piano
+- `V.318` *House:* The gravedigger's house
+- `V.319` *House:* The stonecutter's house
+- `V.320` *House:* The house with the lamp lit all night
+- `V.321` *House:* The almshouse, number one
+- `V.322` *House:* The almshouse, number two
+- `V.323` *House:* The almshouse, number three
+- `V.324` *House:* The almshouse, number four
+- `V.325` *House:* The beadle's house
+- `V.326` *House:* The hill constable's house
+- `V.327` *House:* The stationmaster's house
+- `V.328` *House:* Over the trunks
+- `V.329` *House:* The Terminus Hotel
+- `V.330` *House:* The signalman's house
+- `V.331` *House:* The ticket clerk's house
+- `V.332` *House:* The stoker's house
+- `V.333` *House:* The house that sleeps by day
+- `V.334` *House:* The gas collector's house
+- `V.335` *House:* Cinder Row, number one
+- `V.336` *House:* Cinder Row, number two
+- `V.337` *House:* Cinder Row, number three
+- `V.338` *House:* Cinder Row, number four
+- `V.339` *House:* Cinder Row, number five
+- `V.340` *House:* Cinder Row, number six
+- `V.341` *House:* Cinder Row, number seven
+- `V.342` *House:* Cinder Row, number eight

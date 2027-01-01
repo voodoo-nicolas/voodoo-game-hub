@@ -5,12 +5,8 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/reach_turned2.gd [-- area ...]
 
 const Area = preload("res://scripts/games/turned2/turned2_area.gd")
-const Rooms = preload("res://scripts/games/turned2/turned2_rooms.gd")
-const Town = preload("res://scripts/games/turned2/turned2_town.gd")
-const Act2Rooms = preload("res://scripts/games/turned2/turned2_act2_rooms.gd")
-const Act3Rooms = preload("res://scripts/games/turned2/turned2_act3_rooms.gd")
-const Act4Rooms = preload("res://scripts/games/turned2/turned2_act4_rooms.gd")
-const Works = preload("res://scripts/games/turned2/turned2_works.gd")
+const Plans = preload("res://scripts/games/turned2/turned2_plans.gd")
+const Hatches = preload("res://scripts/games/turned2/turned2_hatches.gd")
 const Folk = preload("res://scripts/games/turned2/turned2_folk.gd")
 const Data = preload("res://scripts/games/turned2/turned2_folk_data.gd")
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
@@ -33,14 +29,15 @@ func _run() -> void:
 		return
 	var ids: Array = Array(OS.get_cmdline_user_args())
 	if ids.is_empty():
-		ids = ["house", "street", "bar", "bakery", "harbor", "cigar_shop", "night_road", "priest_house", "greenhouse", "apothecary", "church", "works"] + Act4.NEW_ROOMS
+		ids = Plans.OF.keys()
 	var mats := Mats.new()
 	mats.setup(0, [])
 	var hold := Node3D.new()
 	root.add_child(hold)
 	for id in ids:
+		var t0 := Time.get_ticks_msec()
 		var a := Area.new()
-		var plan: Object = (Works if id == "works" else (Town if id in ["street", "harbor", "night_road"] else (Act2Rooms if id in ["priest_house", "greenhouse"] else (Act3Rooms if id in ["apothecary", "church"] else (Act4Rooms if id in Act4.NEW_ROOMS else Rooms))))).new()
+		var plan: Object = Plans.planner(id)
 		plan.plan(a, id)
 		if a.low < 0.0:
 			a.planner = plan
@@ -57,7 +54,13 @@ func _run() -> void:
 				finds.append([k, d[k][0] if d[k] is Array else d[k], 0.8])
 		for c in City.CATS.get(id, []):
 			finds.append(["cat", c[0], 1.3])
-		if id in ["street", "works"]:                                     # every front door, and wherever somebody stands or sits
+		for h in Hatches.ALL:                                     # the lids in the streets, the ladders under them
+			var q: Array = Hatches.ALL[h]
+			if id == q[0]:
+				finds.append(["lid " + h, Vector3(q[1].x, 0, q[1].y), 0.6])
+			elif id == "sewer":
+				finds.append(["ladder " + h, Vector3(q[3].x, 0, q[3].y), 0.3])
+		if id in Plans.CITY + ["sewer"]:                         # every front door, and wherever somebody stands or sits
 			for n in Folk.book().nodes:
 				if Folk.house_in(n) == id:
 					finds.append([n, Vector3(Folk.node_at(n).x, 0, Folk.node_at(n).y), 1.7])
@@ -77,6 +80,8 @@ func _run() -> void:
 			if not a.spawns.has(s):
 				_bad(id, "the story file sends her to '%s', which is not there" % s)
 		var walks: Array = []
+		var faults: Array = []                                            # of each walk: what cannot be reached (the same for every spawn on it)
+		var t1 := Time.get_ticks_msec()
 		for s in a.spawns:
 			if s in ["bed", "witness", "witness_shop", "keeper_stool"]:
 				continue
@@ -85,29 +90,44 @@ func _run() -> void:
 			if not _free(a, from):
 				var bodies := _what(a, p)
 				_bad(id, "spawn '%s' %s stands in something: %s" % [s, str(p), bodies])
-			var seen: Dictionary = {}                                     # (a walk that already came past here is the same walk)
-			for old in walks:
-				if old.has(from):
-					seen = old
-			if seen.is_empty():
-				seen = _flood(a, from)
+			var at := -1                                                  # (a walk that already came past here is the same walk)
+			for i in walks.size():
+				if walks[i].has(from):
+					at = i
+			if at < 0:
+				var seen := _flood(a, from)
+				for it in a.interacts:                                    # she can reach the gap: the other side counts too
+					if THROUGH.has(it.id) and _near(seen, it.pos, float(it.r) * 0.8):
+						seen.merge(_flood(a, _cell(a.spawns[THROUGH[it.id]][0])))
+				var miss: Array = []
+				for it in a.interacts:
+					if not _near(seen, it.pos, float(it.r) * 0.8):
+						miss.append("she cannot reach '%s' %s" % [it.id, str(it.pos)])
+				for f in finds:
+					if not _near(seen, f[1], f[2]):
+						miss.append("she cannot reach the find '%s' %s" % [f[0], str(f[1])])
+				if a.paths.has("road"):
+					for q in a.paths["road"]:
+						if not _near(seen, q, 1.0):
+							miss.append("the road is blocked at %s" % str(q))
+							break
+				at = walks.size()
 				walks.append(seen)
-			seen = seen.duplicate()
-			for it in a.interacts:                                        # she can reach the gap: the other side counts too
-				if THROUGH.has(it.id) and _near(seen, it.pos, float(it.r) * 0.8):
-					seen.merge(_flood(a, _cell(a.spawns[THROUGH[it.id]][0])))
-			for it in a.interacts:
-				if not _near(seen, it.pos, float(it.r) * 0.8):
-					_bad(id, "from '%s' she cannot reach '%s' %s" % [s, it.id, str(it.pos)])
-			for f in finds:
-				if not _near(seen, f[1], f[2]):
-					_bad(id, "from '%s' she cannot reach the find '%s' %s" % [s, f[0], str(f[1])])
-			if a.paths.has("road"):
-				for q in a.paths["road"]:
-					if not _near(seen, q, 1.0):
-						_bad(id, "the road is blocked at %s" % str(q))
-						break
+				faults.append(miss)
+			var seen: Dictionary = walks[at]
+			for m in faults[at]:
+				_bad(id, "from '%s' %s" % [s, m])
 			print(id, " from ", s, ": ", seen.size(), " cells, ", a.interacts.size(), " things")
+		var most := 0
+		for w in walks:
+			most = maxi(most, w.size())
+		if OS.get_environment("REACH_MAP") != "":                          # a picture of it, a pixel a cell
+			var im := Image.create(1300, 1300, false, Image.FORMAT_L8)
+			for w in walks:
+				for q in w:
+					im.set_pixel(clampi(q.x + 630, 0, 1299), clampi(q.y + 510, 0, 1299), Color.WHITE)
+			im.save_png(OS.get_environment("REACH_MAP").path_join(id + ".png"))
+		print("GROUND %s: %d m2 to walk on (built in %.1f s, walked in %.1f s)" % [id, roundi(most * CELL * CELL), (t1 - t0) * 0.001, (Time.get_ticks_msec() - t1) * 0.001])
 		a.queue_free()
 		await process_frame
 	print("REACH ", "OK" if fails == 0 else "%d FAULTS" % fails)

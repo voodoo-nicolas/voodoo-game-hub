@@ -135,7 +135,8 @@ const FLOCKS := {
 	"harbor": [[false, Vector3(50.0, 9.5, 14.0), Vector3(27.0, 3.2, 12.0), 11, 0.55, 0.20, Color(0.62, 0.64, 0.64)], [true, Vector3(46.0, 7.6, 0.0), Vector3(20.0, 1.4, 6.0), 7, 0.21, 0.40, Color(0.004, 0.005, 0.008)]],
 }
 ## Where: [middle, size]
-const WATERS := {"street": [[Vector3(-30.0, -0.95, 48.8), Vector2(74.0, 12.4)]], "harbor": [[Vector3(50.0, -1.05, 24.0), Vector2(150.0, 38.0)]]}
+const WATERS := {"street": [[Vector3(-30.0, -0.95, 48.8), Vector2(74.0, 12.4)]], "harbor": [[Vector3(50.0, -1.05, 24.0), Vector2(150.0, 38.0)]],
+	"sewer": [[Vector3(40.0, 0.34, 30.0), Vector2(24.0, 24.0)]]}
 
 ## What people do with their hands, line by line: "scene:node" -> [who, action, ...]. Points are in the
 ## person's own space (x to their left, y up, z ahead).
@@ -244,6 +245,10 @@ const AMBIENCE := {
 	"greenhouse": [["wind", -23.0], ["leaves", -27.0]],
 	"apothecary": [["fire", -21.0], ["clock", -25.0]],
 	"church": [["wind", -26.0]],
+	"works": [["wind", -24.0]],
+	"hill": [["wind", -18.0], ["leaves", -27.0]],
+	"rail": [["wind", -20.0]],
+	"sewer": [["water", -15.0], ["wind", -30.0]],
 }
 
 var world                            # turned2_world.gd
@@ -979,6 +984,12 @@ func _tick_far(dt: float) -> void:
 			TSfx.play(self, "bell_far", -24.0)
 		"house":
 			TSfx.play(self, "creak", -26.0, randf_range(0.7, 0.9))
+		"hill":
+			TSfx.play(self, "bell_far", -25.0, 0.8) if world.clock.intensity() > 0.2 else TSfx.play(self, "owl", -22.0)
+		"rail":
+			TSfx.play(self, "creak", -20.0, randf_range(0.6, 0.8))
+		"sewer":
+			TSfx.play(self, "water" if randf() < 0.6 else "creak", -20.0, randf_range(0.55, 0.75))
 		"street":
 			if world.clock.intensity() > 0.2:
 				TSfx.play(self, "horse", -22.0)

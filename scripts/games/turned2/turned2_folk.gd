@@ -19,7 +19,8 @@ const BOOK := "res://games/turned2/ways.json"
 
 const PACE := 1.15                     # metres a second
 const HOUR := 60.0                     # seconds of play to an hour while she roams (turned2_sun_clock.gd day_s = 24 of them)
-const OUTDOOR := ["street", "works", "harbor"]
+const OUTDOOR := ["street", "works", "hill", "rail", "harbor", "sewer"]
+const APART := ["", "harbor", "sewer"]       # places whose metres are not the streets' (ways.json: the fourth number of a node)
 const FAR := [28.0, 42.0, 60.0, 70.0]
 const CROWD := [7, 12, 20, 28]         # how many of them are seen at once
 
@@ -58,7 +59,7 @@ static func book() -> Dictionary:
 		if raw is Dictionary and raw.has("nodes"):
 			for n in raw.nodes:
 				var p := Vector2(raw.nodes[n][0], raw.nodes[n][1])
-				_book.nodes[n] = [p, float(raw.nodes[n][2]), "harbor" if raw.nodes[n][3] > 0.0 else _side(p)]
+				_book.nodes[n] = [p, float(raw.nodes[n][2]), APART[int(raw.nodes[n][3])] if raw.nodes[n][3] > 0.0 else _side(p)]
 			for kind in ["ways", "rounds"]:
 				for k in raw[kind]:
 					var a: Array = raw[kind][k]
@@ -263,10 +264,24 @@ func lives(pid: String) -> bool:
 	var q: Dictionary = Data.PEOPLE[pid]
 	return not has("dead:" + pid) and (not q.has("road") or q.road == world.engine.path)
 
+## Whoever died of her is back after three days (bite.back_h), as if nothing had been, and says one thing about it (owner 2027-01-01:
+## "all NPCs respawn after 3 days game time, except if their death is part of the storyline"; whom the story kills never has this flag).
+func _returns() -> void:
+	var t: float = world.clock.day * 24.0 + world.clock.hour
+	for f in world.engine.flags.keys():
+		if not (f as String).begins_with("dead:"):
+			continue
+		if world.engine.flags[f] is bool:                          # (a save from before pack 6 does not know when)
+			world.engine.flags[f] = t
+		elif t - float(world.engine.flags[f]) >= T.f("bite.back_h"):
+			world.engine.clear_flag(f)
+			world.engine.set_flag("back:" + (f as String).get_slice(":", 1))
+			_days.erase((f as String).get_slice(":", 1))
+
 static func id_of(pid: String) -> String:
 	return Data.PEOPLE[pid].get("id", pid)
 
-## Which place a door or a spot belongs to: "street", "works" or "harbor".
+## Which place a door or a spot belongs to: one of OUTDOOR.
 static func house_in(node: String) -> String:
 	return book().nodes[node][2] if book().nodes.has(node) else ""
 
@@ -279,14 +294,16 @@ static func _side(p: Vector2) -> String:
 ## Where somebody is to be seen out of doors now: [place, Vector2, yaw]; [] behind some door.
 func seen_at(pid: String) -> Array:
 	var st := state(pid)
-	var harbor: bool = Data.PEOPLE[pid].h == "hb_1"
+	var apart := house_in(Data.PEOPLE[pid].h)                 # (those of the harbor and of the sewer never leave it)
+	if not apart in APART:
+		apart = ""
 	if st.has("way") and not (st.way as Array).is_empty():
 		var q := along(st.way, st.s)
-		return ["harbor" if harbor else _side(q[0]), q[0], atan2(q[1].x, q[1].y)]
+		return [apart if apart != "" else _side(q[0]), q[0], atan2(q[1].x, q[1].y)]
 	if st.do == "at" and outdoors(st.at):
 		var n: Array = book().nodes.get(node_of(st.at), [])
 		if not n.is_empty():
-			return ["harbor" if harbor else _side(n[0]), n[0], n[1]]
+			return [apart if apart != "" else _side(n[0]), n[0], n[1]]
 	return []
 
 ## The front door behind which somebody is now ("" = out of doors).
@@ -399,6 +416,7 @@ func _front(d: String) -> void:
 func arrive() -> void:
 	if not mine(world.area.id):
 		return
+	_returns()
 	if world.area.id in OUTDOOR:
 		for pid in _ids:
 			_look_for(pid)
@@ -416,6 +434,7 @@ func tick(dt: float) -> void:
 		_pick -= dt
 		if _pick <= 0.0:
 			_pick = 0.2
+			_returns()
 			_choose(false)
 	else:
 		_pick -= dt
@@ -741,7 +760,7 @@ func _follow(w, dt: float, her: Node3D, path: Array, want: float, pid: String, k
 		var free := false
 		for g in gap:
 			var p: Vector2 = q[0] + dir * minf(ahead, 0.8) + right * g
-			if absf(g) < 1.7 and world.area.is_free(Vector3(p.x, world.area.ground(Vector3(p.x, 0, p.y)), p.y), 0.26):
+			if absf(g) < 1.7 and _open(p, 0.26) and _clear_aside(q[0] + dir * minf(ahead, 0.8), right, leg.lat, g) and _clear_aside(q[0], right, leg.lat, g):
 				lane = g
 				free = true
 				break
@@ -756,10 +775,17 @@ func _follow(w, dt: float, her: Node3D, path: Array, want: float, pid: String, k
 	else:
 		leg.s = minf(leg.s, ln)
 	q = along(path, leg.s)
+	for i in 6:                                                # (round a corner there may be a wall where he still walks beside his way)
+		if absf(leg.lat) <= 0.3 or _open(q[0] + Vector2(-q[1].y, q[1].x) * float(leg.lat), 0.16):
+			break
+		leg.lat = float(leg.lat) * 0.7
 	var end := 1.0 if ring else clampf(minf(float(leg.s), ln - float(leg.s)) / 0.8, 0.0, 1.0)
 	var p2: Vector2 = q[0] + Vector2(-q[1].y, q[1].x) * float(leg.lat) * end
 	var at := Vector3(p2.x, w.position.y, p2.y)
 	var gone: Vector3 = at - w.position
+	if gone.length() > 6.0 and not world.rig.cam.is_position_in_frustum(w.position + Vector3(0, 1, 0)) and not world.rig.cam.is_position_in_frustum(at + Vector3(0, 1, 0)):
+		w.position = _floor(p2)                                 # (hours have gone by at one go, and she looks elsewhere: not across the walls to where the clock has him)
+		return
 	if gone.length() > 0.9:                                    # (from his bench to the pavement, not through the air)
 		_step_to(w, _floor(p2), dt, her)
 		return
@@ -769,6 +795,17 @@ func _follow(w, dt: float, her: Node3D, path: Array, want: float, pid: String, k
 		w.face_dir(gone, dt, 5.0)
 	w.speed = v
 	w.who.walk_at(v if v > 0.05 else 0.0)
+
+func _open(p: Vector2, r: float) -> bool:
+	return world.area.is_free(Vector3(p.x, world.area.ground(Vector3(p.x, 0, p.y)), p.y), r)
+
+## Nothing in the way between walking `a` and walking `b` metres beside the line: a wall can be thin, and free behind.
+func _clear_aside(p: Vector2, right: Vector2, a: float, b: float) -> bool:
+	var n := ceili(absf(b - a) / 0.3)
+	for i in range(1, n):
+		if not _open(p + right * lerpf(a, b, float(i) / n), 0.18):
+			return false
+	return true
 
 # ---------------------------------------------------------------- behind the doors
 
@@ -1194,6 +1231,12 @@ func talk(n) -> bool:
 		"w_devotee", "w_devotee_b":
 			if world.engine.path == "embrace":
 				key += "_e"
+	if has("back:" + pid) and not asleep(pid):
+		world.engine.clear_flag("back:" + pid)
+		n.talk_to(world.player.position)
+		world.hud.say(Text.DIALOGUE["sV_12"], "speech", Text.SPEAKERS.get(pid, Text.SPEAKERS.get(id_of(pid), "")))
+		city._lines = [[Text.DIALOGUE["sV_13"], ""]]
+		return true
 	if not Text.NPC_LINES.has(key):
 		key = key.left(2) + id_of(pid)
 	if not Text.NPC_LINES.has(key):

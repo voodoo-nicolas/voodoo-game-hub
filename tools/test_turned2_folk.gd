@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Turned (3D): the people of the city (turned2_folk_data.gd, turned2_folk.gd).
-##   python tools/hub.py godot -- --headless --script tools/test_turned2_folk.gd [-- register|town|doors|special|bite|beasts]
+##   godot --headless --path . --script res://tools/test_turned2_folk.gd [-- register|town [place ...]|doors [door ...]|special|bite|beasts|lids|shelters]
 ## register: everybody has a home, a figure, words for every hour, and ways that are still the ways of the map; nobody sits on
 ## somebody's lap, nobody is at work in their sleep.  town: a day in every quarter.  doors: every home, shop and house she can go into.
 
@@ -49,6 +49,10 @@ func _run() -> void:
 			await _bite()
 		if only in ["", "beasts"]:
 			await _beasts()
+		if only in ["", "lids"]:
+			await _lids()
+		if only in ["", "shelters"]:
+			await _shelters()
 	print("turned2 folk: %d checks, %d failed" % [n, bad])
 	quit(1 if bad > 0 else 0)
 
@@ -67,10 +71,10 @@ func _register() -> void:
 	for pid in Data.PEOPLE:
 		var q: Dictionary = Data.PEOPLE[pid]
 		ok(ResourceLoader.exists("res://games/turned2/people/%s.glb" % q.f), "%s: no figure %s" % [pid, q.f])
-		ok(Data.HOMES.has(q.h) or q.h == "sanatorium", "%s: nobody can live behind %s" % [pid, q.h])
+		ok(Data.HOMES.has(q.h) or q.h == "sanatorium" or (q.h as String).begins_with("sw_hole_"), "%s: nobody can live behind %s" % [pid, q.h])
 		home[q.h] = int(home.get(q.h, 0)) + 1
 		ok(Text.SPEAKERS.has(pid) or Text.SPEAKERS.has(Folk.id_of(pid)), "%s has no name" % pid)
-		if q.h != "sanatorium":
+		if q.h != "sanatorium" and not (q.h as String).begins_with("sw_hole_"):      # (nobody can knock at a hole in the sewer)
 			ok(Text.NPC_LINES.has("h_" + pid) or Text.NPC_LINES.has("h_" + Folk.id_of(pid)), "%s says nothing at home" % pid)
 	for d in Data.HOMES:
 		ok(home.has(d), "nobody lives behind %s" % d)
@@ -141,9 +145,12 @@ func settle() -> void:
 		k += 1
 		if k % 4 == 0 or k > 400:
 			await process_frame
+		if k > 400:
+			OS.delay_msec(5)
+	ok(w.mode != "transition", "the way to %s never ends" % w._tr_area)
 
 func _start() -> void:
-	Prefs.test_level = 1 if not "doors" in OS.get_cmdline_user_args() else 3      # (level 3 keeps four places: the doors open faster)
+	Prefs.test_level = 3 if "doors" in OS.get_cmdline_user_args() or "shelters" in OS.get_cmdline_user_args() or "lids" in OS.get_cmdline_user_args() else 1      # (level 3 keeps four places: the doors open faster)
 	await process_frame
 	game = load("res://scenes/games/turned2/turned2.tscn").instantiate()
 	root.add_child(game)
@@ -166,6 +173,8 @@ func jump(chapter: String) -> void:
 		w._process(0.05)
 		k += 1
 		await process_frame
+		if k > 400:                                       # (the place is planned on a thread: on a busy computer that takes its time)
+			OS.delay_msec(10)
 
 func area(id: String, spawn: String, hour: float) -> void:
 	w.clock.hour = hour
@@ -182,7 +191,11 @@ func seen() -> Array:
 func _town() -> void:
 	var met := {}
 	for q in [["street", "from_house", Vector3(24, 0, 3.4)], ["street", "from_house", Vector3(-24, 0, 24)], ["street", "from_house", Vector3(104, 0, 9)], ["works", "square", Vector3(80, 0, 48)],
-			["works", "mill_street", Vector3(40, 0, 80)], ["harbor", "from_street", Vector3(88, 0, -3.5)]]:
+			["works", "mill_street", Vector3(40, 0, 80)], ["harbor", "from_street", Vector3(88, 0, -3.5)],
+			["hill", "square", Vector3(-5, 0, -40)], ["hill", "cemetery", Vector3(66, 0, -48)], ["hill", "cloister", Vector3(-53, 0, -47)], ["rail", "yard", Vector3(-52, 0, 92)], ["rail", "cinder_row", Vector3(-40, 0, 143)],
+			["rail", "gasworks", Vector3(-95, 0, 90)], ["sewer", "hatch_lane", Vector3(-20, 0, 106)], ["sewer", "hatch_harbor", Vector3(74, 0, 27)]]:
+		if OS.get_cmdline_user_args().size() > 1 and not q[0] in OS.get_cmdline_user_args():
+			continue
 		for h in [7.2, 11.0, 15.4, 18.2, 21.5, 2.0]:
 			if not w.area.spawns.has(q[1]) or w.area.id != q[0]:
 				await area(q[0], q[1], h)
@@ -191,6 +204,9 @@ func _town() -> void:
 			w.rig.snap(0.0)
 			folk()._days = {}
 			folk().arrive()
+			for r in w._npcs:                                # (hours at one go: whoever stood about already is set down where the clock has them)
+				if r.visible and r.has_meta("pid") and folk().state(r.get_meta("pid")).has("way"):
+					folk()._put(r.get_meta("pid"), r)
 			for pid in folk()._ids:
 				if folk()._dist.get(pid, INF) < 40.0 and not pid in seen() and seen().size() < Folk.CROWD[1]:
 					ok(false, "%s %.1f h: %s should be seen" % [q[0], h, pid])
@@ -198,7 +214,12 @@ func _town() -> void:
 			for r in w._npcs:
 				if r.visible and r.has_meta("pid"):
 					was[r.get_meta("pid")] = r.position
-			await go(3.0)
+			var far := {}                                     # (who turns round at the end of a beat is back where they were after 3 s: so each second counts)
+			for _i in 3:
+				await go(1.0)
+				for r in w._npcs:
+					if r.visible and was.has(r.get_meta("pid", "")):
+						far[r.get_meta("pid")] = maxf(far.get(r.get_meta("pid"), 0.0), r.position.distance_to(was[r.get_meta("pid")]))
 			for r in w._npcs:
 				if not r.visible or not r.has_meta("pid"):
 					continue
@@ -207,7 +228,7 @@ func _town() -> void:
 				var st: Dictionary = folk().state(pid)
 				ok(absf(r.position.y - w.area.ground(r.position)) < 0.5, "%s %.1f h: %s is in the air (%s)" % [q[0], h, pid, r.position])
 				if st.has("way"):
-					ok(was.has(pid) and r.position.distance_to(was[pid]) > 1.0 or not was.has(pid), "%s %.1f h: %s does not get on (%s)" % [q[0], h, pid, st.at])
+					ok(not was.has(pid) or far.get(pid, 0.0) > 1.0, "%s %.1f h: %s does not get on (%s)" % [q[0], h, pid, st.at])
 					ok(w.area.is_free(r.position, 0.10), "%s %.1f h: %s walks through something at %s" % [q[0], h, pid, r.position])
 				_says(r, "%s %.1f h" % [q[0], h])
 			print("   %s %s %.1f h: %d people" % [q[0], q[2], h, seen().size()])
@@ -240,6 +261,15 @@ func _doors() -> void:
 			if not (folk().behind(d)[0] as Array).is_empty():
 				h = t
 				break
+		if h < 0.0:                                                       # (some are in for an hour or two only: the whole day, then)
+			var up: PackedStringArray = []
+			for i in 144:
+				w.clock.hour = i / 6.0
+				if not (folk().behind(d)[0] as Array).is_empty():
+					h = w.clock.hour if h < 0.0 else h
+					up.append("%.1f" % w.clock.hour)
+			print("   %s: up at home at %s" % [d, " ".join(up)])
+			w.clock.hour = maxf(h, 0.0)
 		if not ok(h >= 0.0, "nobody is ever up behind %s" % d):
 			continue
 		await area(street, "at_" + d, h)
@@ -297,7 +327,7 @@ func alone(place: String, h: float, day: int, who: Array, gap: float):
 	w.clock.day = day
 	w.clock.hour = h
 	var at: Array = folk().find(who[0])
-	await area(place, w.area.spawns.keys()[0] if w.area.id == place else {"street": "from_house", "works": "square", "harbor": "from_street"}[place], h)
+	await area(place, w.area.spawns.keys()[0] if w.area.id == place else {"street": "from_house", "works": "square", "harbor": "from_street", "hill": "square", "rail": "yard", "sewer": "hatch_lane"}[place], h)
 	w.clock.day = day
 	w.clock.hour = h
 	folk()._days = {}
@@ -335,7 +365,7 @@ func _bite() -> void:
 	var h0: float = w.clock.hour
 	await go(20.0)
 	ok(w.engine.blood < 79.7 and w.engine.blood > 78.5, "20 s cost her %.2f Blood" % (80.0 - w.engine.blood))
-	ok(w.clock.hour != h0, "the clock stands still")
+	ok(w.clock.hour != h0, "(a change of place that never ends?) the clock stands still (%s in %s, frozen %s, card %s, thought %s)" % [w.mode, w.area.id, w._frozen(), w._card_open(), w.hud._cap])
 	# whom she may bite, and from where
 	var r = await alone("street", 11.0, 5, ["gent"], 1.1)
 	if r != null:
@@ -401,6 +431,27 @@ func _bite() -> void:
 		await area("street", "from_house", 16.5)
 		folk().arrive()
 		ok(not "widow" in seen(), "she is back")
+		w.clock.day = 8
+		w.clock.hour = 16.0
+		folk()._returns()
+		ok(not folk().lives("widow"), "she is back before the three days are over")
+		w.engine.from_dict(JSON.parse_string(JSON.stringify(w.engine.to_dict())))
+		w.clock.hour = 16.9
+		folk()._returns()
+		ok(folk().lives("widow") and (folk().household("sq_e3") as Array).find("widow") >= 0, "she does not come back after three days")
+		r = await alone("street", 16.95, 8, ["widow"], 1.1)
+		if r != null:
+			w.act2.talk(r)
+			ok(str(w.hud._cap.get("text", "")) == w.tr(Text.DIALOGUE["sV_12"]), "she has nothing to say about it (%s)" % w.hud._cap)
+			w.hud.clear_caption()
+			w.act2.talk(r)
+			ok(str(w.hud._cap.get("text", "")) != w.tr(Text.DIALOGUE["sV_12"]), "she says it twice")
+		w.engine.flags["dead:gent"] = true                            # (a save from before pack 6)
+		folk()._returns()
+		ok(not folk().lives("gent") and not w.engine.flags["dead:gent"] is bool, "an old save: he is back at once, or never")
+		w.clock.day = 12
+		folk()._returns()
+		ok(folk().lives("gent"), "an old save: he never comes back")
 		ok(w.get_children().filter(func(x): return x is CharacterBody3D and x != w.player and x != w._follower and not x in w._npcs and not x.is_queued_for_deletion()).is_empty(), "the dead come along")
 	# seen
 	r = await alone("street", 11.0, 12, ["gent", "constable"], 1.1)
@@ -476,7 +527,7 @@ func _bite() -> void:
 func _beasts() -> void:
 	await jump("roam_fed")
 	var b = w.act2.city.beasts
-	for q in [["street", "from_house"], ["works", "square"], ["harbor", "from_street"]]:
+	for q in [["street", "from_house"], ["works", "square"], ["harbor", "from_street"], ["hill", "square"], ["rail", "yard"], ["sewer", "hatch_lane"]]:
 		await area(q[0], q[1], 22.5)
 		for seg in b.RATS[q[0]]:
 			for u in [0.0, 0.5, 1.0]:
@@ -589,3 +640,142 @@ func _special() -> void:
 				await settle()
 				ok(w.area.id == street, "%s: %s: she stays (%s)" % [road[0], d, w.area.id])
 	print("   the houses with a story of their own have been gone through")
+
+## A moment later, with nothing else on her mind: what she thinks now.
+func thinks(id: String) -> String:
+	if str(w.hud._cap.get("text", "")) == w.tr(Text.DIALOGUE[id]):
+		return w.hud._cap.text
+	w.act2.city._lines = w.act2.city._lines.slice(-2)
+	w.hud.clear_caption()
+	await go(0.3)
+	return str(w.hud._cap.get("text", ""))
+
+## Every lid: down from where it lies in the street and up again, at noon (a covered way may begin right beside it).
+func _lids() -> void:
+	var Hatches = load("res://scripts/games/turned2/turned2_hatches.gd")
+	await jump("roam_fed")
+	var places := {}
+	for h in Hatches.ALL:
+		places[Hatches.ALL[h][0]] = places.get(Hatches.ALL[h][0], []) + [h]
+	for p in places:
+		for h in places[p]:
+			w.engine.blood = 80.0
+			await area(p, "hatch_" + h, 12.0)
+			var c: Dictionary = w._nearest_interact()
+			ok(c.get("id", "") == "hatch:" + h and c.get("verb", "") == "climb_down", "%s: at the lid %s she touches %s" % [p, h, c.get("id", "nothing")])
+			w._interact({"id": "hatch:" + h, "verb": "climb_down"})
+			await settle()
+			ok(w.area.id == "sewer", "%s leads to %s" % [h, w.area.id])
+			await go(0.5)
+			w._interact({"id": "hatch:" + h, "verb": "climb_up"})
+			await settle()
+			ok(w.area.id == p, "up at %s she comes out in %s" % [h, w.area.id])
+	print("   %d lids in %d quarters, down and up" % [Hatches.ALL.size(), places.size()])
+
+## The lids, the marks over their heads, and where she sleeps by day.
+func _shelters() -> void:
+	var Shelters = load("res://scripts/games/turned2/turned2_shelters.gd")
+	var Hatches = load("res://scripts/games/turned2/turned2_hatches.gd")
+	await jump("roam")
+	var sh = w.act2.city.shelters
+	await area("hill", "from_crypt", 12.0)
+	var c: Dictionary = w._nearest_interact()
+	ok(c.get("id", "") == "shelter:crypt", "before the crypt she touches %s" % c.get("id", "nothing"))
+	w._interact(c)
+	ok(w.area.id == "hill" and w.mode == "play" and str(w.hud._cap.get("text", "")) == w.tr(Text.DIALOGUE["sV_20"]), "on the hunter's road she lies down in a coffin")
+	w.act2.city.marks.tick(1.0)
+	ok(w.act2.city.marks._on.is_empty(), "marks on the hunter's road")
+	await jump("roam_fed")
+	sh = w.act2.city.shelters
+	# down, across the city at noon, and up again
+	await area("street", "hatch_square", 12.0)
+	c = w._nearest_interact()
+	ok(c.get("id", "") == "hatch:square" and c.get("verb", "") == "climb_down", "at the lid she touches %s" % c)
+	w._interact(c)
+	await settle()
+	ok(w.area.id == "sewer" and w.area.in_shade(w.player.position, Vector3(0.3, 0.8, 0.2)), "the sewer is no shade")
+	var said: String = await thinks("sV_7")
+	ok(w._shaded or w._sun_mix < 0.01, "the sun finds her in the sewer")
+	ok(said == w.tr(Text.DIALOGUE["sV_7"]), "nothing to say about the sewer (%s)" % w.hud._cap)
+	for h in Hatches.ALL:
+		w.player.put(w.area.spawns["hatch_" + h][0], w.area.spawns["hatch_" + h][1])
+		c = w._nearest_interact()
+		ok(c.get("id", "") == "hatch:" + h and c.get("verb", "") == "climb_up", "at the ladder %s she touches %s" % [h, c.get("id", "nothing")])
+	w._interact({"id": "hatch:station", "verb": "climb_up"})
+	await settle()
+	ok(w.area.id == "rail" and w._nearest_interact().get("id", "") == "hatch:station", "the ladder leads to %s" % w.area.id)
+	# the five beds
+	w.engine.set_flag("thirst_told")                             # (or that comes first: below half her Blood she says so, once)
+	for s in Shelters.ALL:
+		var q: Array = Shelters.ALL[s]
+		w.engine.hp = 11.0
+		w.engine.blood = 40.0
+		w.engine.wanted = bite().now() + 20.0
+		if s == "den":
+			await area("sewer", "bedside", 12.0)
+		else:
+			await area(q[1], "from_" + s, 12.0)
+			c = w._nearest_interact()
+			if not ok(c.get("id", "") == "shelter:" + s and c.get("verb", "") == "enter", "%s: at its door she touches %s" % [s, c.get("id", "nothing")]):
+				continue
+			w._interact(c)
+			await settle()
+		ok(w.area.id == q[0], "%s: she does not get in (%s)" % [s, w.area.id])
+		said = await thinks(q[2])
+		ok(Shelters.known(w.engine, s) and said == w.tr(Text.DIALOGUE[q[2]]), "%s: not a word about it (%s)" % [s, w.hud._cap])
+		ok(Text.PLACES.has(w.act2.title()), "%s has no name" % w.act2.title())
+		w.player.put(w.area.spawns["bedside"][0], w.area.spawns["bedside"][1])
+		c = w._nearest_interact()
+		if not ok(c.get("id", "") == "shelter_bed" and c.get("verb", "") == "rest", "%s: at the bed she touches %s" % [s, c.get("id", "nothing")]):
+			continue
+		var day: int = w.clock.day
+		w._interact(c)
+		ok(w.mode == "dialogue", "%s: she does not lie down" % s)
+		for i in 120:
+			w.press_a()                                           # (the first choice: until it is dark)
+			await go(0.1)
+			if w.mode == "transition":
+				break
+		await settle()
+		await go(0.3)
+		ok(w.area.id == q[0] and w.mode == "play", "%s: she wakes in %s (%s)" % [s, w.area.id, w.mode])
+		ok(absf(w.clock.hour - 20.0) < 0.2 and w.clock.day == day, "%s: she wakes at %.1f h" % [s, w.clock.hour])
+		ok(w.engine.shelter == s and w.engine.hp == w.engine.max_hp and sh.rested(s), "%s: it has done nothing for her" % s)
+		ok((w.engine.blood > 60.0) == (s == "den"), "%s: %.0f Blood" % [s, w.engine.blood])
+		ok((w.engine.wanted == 0.0) == (s == "shut_house"), "%s: wanted until %.1f" % [s, w.engine.wanted])
+		ok((w.engine.sun_k < 1.0) == (s == "crypt"), "%s: the sun burns her %.1f times" % [s, w.engine.sun_k])
+		var kept: Dictionary = JSON.parse_string(JSON.stringify(w.engine.to_dict()))
+		ok(kept.shelter == s and kept.rest.kind == s, "%s: it is not kept" % s)
+		ok(w.act2.city.shelters.home()[0] == q[0], "%s: she would come to in %s" % [s, w.act2.city.shelters.home()])
+		if s != "den":
+			w._interact({"id": w.area.id + "_exit", "verb": "door"})
+			await settle()
+			ok(w.area.id == q[1] and w._nearest_interact().get("id", "") == "shelter:" + s, "%s: she does not come out where she went in" % s)
+	# the sun has her: she comes to in the last of them
+	await area("street", "from_house", 12.0)
+	w._start_dying()
+	for i in 200:
+		await go(0.05)
+		if w.mode == "transition":
+			break
+	await settle()
+	said = await thinks("sV_33")
+	ok(w.area.id == "loft" and w.mode == "play" and said == w.tr(Text.DIALOGUE["sV_33"]), "after the sun she is in %s (%s)" % [w.area.id, w.hud._cap])
+	# the marks: a drop over those who may be bitten, a star over the others
+	var r = await alone("street", 11.0, 30, ["gent", "constable"], 2.0)
+	var m = w.act2.city.marks
+	if r != null:
+		ok(m.of(r) == "drop", "over the gentleman: %s" % m.of(r))
+		w.engine.set_flag("bit:gent:30")
+		ok(m.of(r) == "hollow", "bitten today: %s" % m.of(r))
+		m._look = 0.0
+		m.tick(0.1)
+		ok(m._on.has(r) and m._on[r].global_position.y > r.position.y + 1.5, "nothing over his head")
+		w.mode = "dialogue"
+		m.tick(0.1)
+		ok(m._on.is_empty(), "the marks stay while somebody speaks")
+		w.mode = "play"
+	for p in Data.PEOPLE:
+		if Data.PEOPLE[p].get("bite", false):
+			ok(not p in ["boy", "match_girl", "match_girl_b", "paper_boy"], "%s is a child" % p)
+	print("   the lids, the marks and the five beds have been gone through")

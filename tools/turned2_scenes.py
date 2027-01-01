@@ -183,6 +183,11 @@ S["bed"] = [C(
     O("Y.38", [], "hour:8.0", "hold:1.6", "stage:slept", "area:house:bedside"),
     O("Y.39", []), prompt="Y.36")]
 
+S["shelter"] = [C(
+    O("Y.37", [], "hour:20.0", "hold:1.6", "stage:rested", "area:here:bedside", when=["hour<19"]),
+    O("Y.38", [], "hour:8.0", "hold:1.6", "stage:rested", "area:here:bedside"),
+    O("Y.39", []), prompt="V.26")]
+
 # ------------------------------------------------------------------ phase 3, FIGHT
 S["p3_silver"] = [
     L("17A.2", "silver", "flag:met_silver", "stage:p3_door"), L("17A.3", "you"), L("17A.4", "silver"), L("17A.5", "witness"), L("17A.6", "silver"),
