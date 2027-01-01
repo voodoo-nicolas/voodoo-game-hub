@@ -168,6 +168,7 @@ func _build_ui() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "brush", "play_color": Color("ff5c8a"),  # STANDARDS §9.8a
 		"accent": Color("ff5c8a"),
 		"subtitle": "Swipe, roll, paint every tile.",
 		"logo": _draw_home_logo,
