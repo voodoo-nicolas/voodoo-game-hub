@@ -1310,7 +1310,7 @@ func dress_play(b: Button) -> void:
 	if look != "own":
 		dress_button(b, look, play_colour())
 		b.get_node("PlayPlate").colors = cfg.get("play_colors", [])
-		if look == "neon" and bool(cfg.get("retro", false)):   # the retro filter paints a tinted fill and tinted words one flat colour
+		if look in ["neon", "jet", "slabs"] and bool(cfg.get("retro", false)):   # the retro filter paints a tinted fill and tinted words one flat colour
 			b.get_node("PlayPlate").dark = true
 			for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 				b.add_theme_color_override(k, Color.WHITE)
@@ -1378,7 +1378,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 		sb.content_margin_top = {"crown": h * 0.2, "flame": h * 0.24, "cloud": h * 0.22, "flaps": h * 0.24, "snake": h * 0.14, "film": h * 0.14, "kerb": h * 0.1}.get(look, 4.0)
 		sb.content_margin_bottom = h * 0.26 if look in ["crown", "coffin", "cell", "photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "path", "clue", "pads", "synapse", "cord", "flame", "cup", "lamps", "recall", "mahjong", "seeds", "dots", "signpost", "pair", "mine", "tee", "sonar", "palette", "pool", "pyramid", "discs", "signal", "scope", "lily", "asteroid", "helm", "cloud", "pig", "calc", "flaps", "snake", "jet", "planchette", "warp", "nine", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo", "web", "slabs", "peaks", "chain", "fan", "marble", "candle", "wheel"] and b.get_children().any(func(k): return k is Label and k.visible) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0, "buzzer": h * 0.24}.get(look, 4.0)
 		b.add_theme_stylebox_override(st, sb)
-	if look in ["medal", "chip", "hexes", "pads", "dots", "pool"] and b.text.begins_with("▶"):   # they carry a triangle of their own
+	if look in ["medal", "chip", "hexes", "pads", "dots", "pool", "lily"] and b.text.begins_with("▶"):   # they carry a triangle of their own
 		b.text = b.text.trim_prefix("▶").strip_edges()
 	var bare := look in ["chevrons", "medal", "chip", "piece", "die", "planet", "target", "neon", "hud", "chalk", "path", "pads", "cord", "dots", "fan", "marble", "candle", "wheel"]  # text on the background itself
 	var ink := Color.WHITE if bare or color.get_luminance() < 0.55 else Color("14121c")
@@ -1453,7 +1453,7 @@ static func _fit_dressed(b: Button, margins: float) -> void:
 
 ## Draws the shape behind a dressed PLAY button (a handful of polygons, redrawn only on state change).
 class _PlayPlate extends Control:
-	var dark := false   # neon in a retro-filter game: a near-black fill
+	var dark := false   # neon, jet or slabs in a retro-filter game: a near-black fill
 	var look := "ticket"
 	var colors: Array = []   # "tiles": a colour per letter (cfg "play_colors"), else all the same
 	var color := Color("ff8a2a")
@@ -1649,7 +1649,7 @@ class _PlayPlate extends Control:
 				_tri(mid, r * 0.22, Color("fff6e0"))
 			"jet":  # a fighter crossing the night, its trail under the word
 				_round(Rect2(Vector2(h * 0.3, h * 0.14) + drop, Vector2(w - h * 0.3, h * 0.72)), shade, 8)
-				_round(Rect2(Vector2(h * 0.3, h * 0.14) + sink, Vector2(w - h * 0.3, h * 0.72)), c.darkened(0.68), 8)
+				_round(Rect2(Vector2(h * 0.3, h * 0.14) + sink, Vector2(w - h * 0.3, h * 0.72)), c.darkened(0.88 if dark else 0.68), 8)
 				_frame(Rect2(Vector2(h * 0.3, h * 0.14) + sink, Vector2(w - h * 0.3, h * 0.72)), c, 3.0, 8)
 				for i in 3:
 					draw_line(Vector2(h * 1.2, h * (0.3 + 0.2 * i)) + sink, Vector2(w - h * (0.3 + 0.3 * ((i + 1) % 2)), h * (0.3 + 0.2 * i)) + sink, Color(c, 0.22), 3.0, true)
@@ -1879,7 +1879,7 @@ class _PlayPlate extends Control:
 					draw_circle(sp + Vector2(side * h * 0.028, -h * 0.07), h * 0.018, Color.WHITE)
 			"slabs":  # slabs piled up, each a little off the one below
 				_round(Rect2(drop, Vector2(w, h)), shade, 10)
-				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.55), 10)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.88 if dark else 0.55), 10)
 				_frame(Rect2(sink, Vector2(w, h)), c, 3.0, 10)
 				for i in 5:
 					var bw: float = h * (0.86 - 0.11 * i)
