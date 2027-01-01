@@ -139,6 +139,7 @@ func _build_ui() -> void:
 		"retro": true,
 		"help": HELP,
 		"info": info,
+		"play_look": "slabs", "play_color": Color("ff8a5a"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "Tap to drop. Line it up — the overhang gets sliced off.",
 		"logo": _draw_home_logo,
