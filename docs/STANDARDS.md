@@ -273,7 +273,7 @@ screenshots `tools/shot_layout_d.gd`. How each part was built: history file §2L
 |---|---|
 | Display | Look (Classic / Skull mode), effects, reduce motion, keep screen on, fullscreen (PC), rotate screen |
 | Text & buttons | text and button size |
-| Audio | sound, volume, one slider per kind of sound (0 = off), vibration; Song: next, more / normal / less / never; its title always shown here; title pop-up when a new song starts: off (default) / top / bottom |
+| Audio | sound, volume, one slider per kind of sound (0 = off), vibration; Song: next, more / normal / less / never; its title always shown here; title pop-up when a new song starts (in a free, calm place near the chosen edge: never on words, buttons or a pad; no free place = no pop-up): off (default) / top / bottom |
 | Controls (games with the shared Pad) | show joystick, show buttons, opacity, size, layout, look, right-handed, floating sticks, 8-way, button map, dead zone, reset |
 | Profile & social | who is signed in, game invites |
 | General | language, sign in, the way to the hub's account / notifications / credits (these from the Landing only: a round is never lost), terms and privacy |

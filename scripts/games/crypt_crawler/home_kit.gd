@@ -4738,19 +4738,68 @@ func _show_song_name(title: String) -> void:
 	_song_tag.add_theme_constant_override("outline_size", 8)
 	_song_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_song_tag)
-	if _song_names() == "top":   # under the top row (pause, score), in the middle
-		_song_tag.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-		_song_tag.grow_horizontal = Control.GROW_DIRECTION_BOTH
-		_song_tag.position += Vector2(0, 108)
-	else:
-		_song_tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-		_song_tag.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		_song_tag.position += Vector2(16, -44)
+	var spot := _song_spot(_song_tag.get_combined_minimum_size(), _song_names() == "top")
+	if spot.x < 0.0:   # no free place on this screen: no pop-up (the title always stands in Options > Audio)
+		_song_tag.queue_free()
+		return
+	_song_tag.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	_song_tag.global_position = spot
 	var st := get_node_or_null("/root/Settings")
 	var tw := _song_tag.create_tween()
 	tw.tween_interval(3.0)
 	tw.tween_property(_song_tag, "modulate:a", 0.0, 0.0 if st != null and "reduce_motion" in st and st.reduce_motion else 0.8)
 	tw.tween_callback(_song_tag.queue_free)
+
+## A free place for the song title in the top or bottom part of the screen: never on a button, words or a
+## pad, and where the picture behind is the calmest (boards and scores that a game draws itself are seen
+## there). (-1, -1) = there is none.
+func _song_spot(tag: Vector2, top: bool) -> Vector2:
+	var view := get_viewport_rect().size
+	var taken: Array[Rect2] = []
+	_song_taken(get_tree().root, view, taken)
+	var img: Image = get_viewport().get_texture().get_image() if DisplayServer.get_name() != "headless" else null
+	var small := Vector2i(int(view.x / 8.0), int(view.y / 8.0))
+	if img != null and not img.is_empty() and small.x > 8 and small.y > 8:
+		img.convert(Image.FORMAT_L8)
+		img.resize(small.x, small.y, Image.INTERPOLATE_TRILINEAR)
+	else:
+		img = null
+	var px := img.get_data() if img != null else PackedByteArray()
+	var best := Vector2(-1, -1)
+	var least := INF
+	var steps := int(view.y * 0.45 / 12.0)
+	for i in steps:
+		var y := 10.0 + i * 12.0 if top else view.y - tag.y - 10.0 - i * 12.0
+		for x in [(view.x - tag.x) * 0.5, 16.0, view.x - tag.x - 16.0]:
+			var r := Rect2(Vector2(x, y), tag)
+			if x < 0.0 or taken.any(func(t): return t.intersects(r)):
+				continue
+			var busy := i * 0.12   # near the edge is better, a calm background is much better
+			if img != null:
+				var a := Vector2i(r.position / 8.0).clamp(Vector2i.ZERO, small - Vector2i(2, 2))
+				var b := Vector2i(r.end / 8.0).clamp(a + Vector2i.ONE, small - Vector2i.ONE)
+				var sum := 0
+				for py in range(a.y, b.y):
+					for qx in range(a.x, b.x):
+						var at := py * small.x + qx
+						sum += absi(px[at] - px[at + 1]) + absi(px[at] - px[at + small.x])
+				busy += sum / float((b.x - a.x) * (b.y - a.y))
+			if busy < least:
+				least = busy
+				best = r.position
+	return best
+
+## Everything a player reads or presses: words, buttons, and smaller controls that take a finger.
+func _song_taken(n: Node, view: Vector2, out: Array[Rect2]) -> void:
+	if n == _song_tag or n is CanvasItem and not n.visible or n is CanvasLayer and not n.visible:
+		return
+	if n is Control:
+		var r: Rect2 = n.get_global_rect()
+		var words: bool = (n is Label or n is RichTextLabel) and n.text != ""
+		if words or n is BaseButton or (n.mouse_filter == Control.MOUSE_FILTER_STOP and r.get_area() < view.x * view.y * 0.25):
+			out.append(r.grow(4))
+	for c in n.get_children():
+		_song_taken(c, view, out)
 
 # ---------- no other game is offered during play (STANDARDS §11, owner 2026-12-31) ----------
 
