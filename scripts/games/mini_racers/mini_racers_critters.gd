@@ -7,6 +7,7 @@ extends Node3D
 const Beasts = preload("res://scripts/games/mini_racers/mini_racers_beasts.gd")
 const Parts = preload("res://scripts/games/mini_racers/mini_racers_parts.gd")
 const Looks = preload("res://scripts/games/mini_racers/mini_racers_looks.gd")
+const Hunter = preload("res://scripts/games/mini_racers/mini_racers_hunter.gd")
 const DOG := "res://games/mini_racers/models/dog.glb"
 
 const FLOOR_Y := -0.14
@@ -21,6 +22,7 @@ const COATS := [               # MAIN, SECOND, A (stripes), eyes C
 
 var w
 var all: Array = []            # [{b, node, ...}]
+var hunter = null              # the cat that runs behind the field
 
 func build(world) -> void:
 	w = world
@@ -38,9 +40,20 @@ func build(world) -> void:
 			"drip": _drip(e)
 			_: _walker(e)
 		all.append(e)
+	if w.engine.hunter.on:
+		hunter = Hunter.new()
+		add_child(hunter)
+		hunter.build(w)
+
+## Somebody has been eaten: what flies about.
+func crumbs(who: int) -> void:
+	if hunter != null:
+		hunter.crumbs(who)
 
 func update(dt: float) -> void:
 	var T: float = w.engine.t
+	if hunter != null:
+		hunter.update(dt)
 	for e in all:
 		match str(e.b.kind):
 			"cat": _cat_at(e, T, dt)
@@ -223,62 +236,133 @@ func _dog_at(e: Dictionary, T: float, dt: float) -> void:
 
 # ---------- the spider ----------
 
-const HIPS := [Vector3(1.5, 0.3, -2.6), Vector3(1.9, 0.3, -1.5), Vector3(1.9, 0.3, -0.4), Vector3(1.6, 0.3, 0.5)]
-const FEET := [Vector3(4.6, 0, -8.4), Vector3(8.0, 0, -4.0), Vector3(8.0, 0, 1.6), Vector3(5.2, 0, 7.0)]
+# (sculpted in tools/mini_racers_models.py; the size of a dinner plate, and every leg has three links)
+const SPIDER_K := 1.42
+const BRISTLE := [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.38, 0.19, 0.03, 0.67, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+const HIPS := [Vector3(1.55, 0.1, -2.9), Vector3(1.95, 0.1, -1.9), Vector3(2.0, 0.1, -0.8), Vector3(1.65, 0.1, 0.2)]
+const FEET := [Vector3(5.0, 0, -10.6), Vector3(9.4, 0, -5.2), Vector3(9.6, 0, 2.2), Vector3(6.2, 0, 9.6)]
+const LINKS := ["spider_leg_a", "spider_leg_b", "spider_leg_c"]
+const LEG := 18.5             # its links together
 
 func _spider(e: Dictionary) -> void:
-	var cols := {} if not w.skull() else {0: Color("191022"), 1: Color("39ff14"), 9: Color("39ff14")}
+	var cols := {} if not w.skull() else {0: Color("15101c"), 1: Color("2fd61a"), 9: Color("39ff14"), 12: Color("3a5a34"), 6: Color("d4ff4a")}
 	var node: Node3D = e.node
-	node.scale = Vector3.ONE * 1.25
-	e["body"] = _part("spider_body", cols, Parts.SHELL, node)
+	node.scale = Vector3.ONE * SPIDER_K
+	e["body"] = Node3D.new()
+	node.add_child(e.body)
+	_part("spider_body", cols, BRISTLE, e.body)
+	e["back"] = _part("spider_back", cols, BRISTLE, e.body)
+	e.back.position = Vector3(0, 0.35, 1.0)
+	e["jaws"] = []
+	for sx: float in [-1.0, 1.0]:
+		var j := _part("spider_jaw", cols, BRISTLE, e.body)
+		j.position = Vector3(0.62 * sx, 0.35, -3.75)
+		j.scale.x = sx
+		e.jaws.append(j)
 	e["legs"] = []
 	for k in 8:
-		e.legs.append([_part("spider_leg", cols, Parts.SHELL, node), _part("spider_leg", cols, Parts.SHELL, node)])
+		e.legs.append(LINKS.map(func(l): return _part(l, cols, BRISTLE, node)))
+	e["palps"] = []
+	for k in 2:
+		e.palps.append(["spider_leg_b", "spider_leg_c"].map(func(l): return _part(l, cols, BRISTLE, node, false)))
+	e["steps"] = []            # per leg: where the foot stands (world), where it steps to, how far that step is
 	var st: SurfaceTool = w.new_st()
-	w.cyl(st, w.at(0, 0, 0), 0.09, 0.09, 70.0, Color("e8ecf4"), 5)
+	w.cyl(st, w.at(0, 0, 0), 0.07, 0.07, 70.0, Color("e8ecf4"), 5)
 	e["thread"] = w.mesh_of(st, w.lit_mat, node)
 	e.thread.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	e["mark"] = w.spot(Vector2(24.0, 24.0), Color(0, 0, 0, 0.6), false, self)
+	e["mark"] = w.spot(Vector2(34.0, 34.0), Color(0, 0, 0, 0.72), false, self)
 	node.visible = false
 	e.mark.visible = false
 
-func _spider_at(e: Dictionary, T: float, _dt: float) -> void:
+func _spider_at(e: Dictionary, T: float, dt: float) -> void:
 	var b: Dictionary = e.b
 	var s := Beasts.spider(b, T)
 	var node: Node3D = e.node
 	node.visible = not s.is_empty()
 	e.mark.visible = node.visible
 	if s.is_empty():
+		e.steps.clear()
 		return
-	node.position = _v3(s.at, float(b.y) + float(s.y))
-	node.rotation.y = _face(-(b.dir as Vector2))          # face to face with whoever comes
-	e.mark.position = _v3(s.at, float(b.y) + 0.05)
-	e.mark.scale = Vector3.ONE * clampf(1.2 - float(s.y) * 0.03, 0.3, 1.2)
+	var road := float(b.y)
+	node.position = _v3(s.at, road + float(s.y))
+	node.rotation.y = _face(-(b.dir as Vector2)) + float(s.turn)          # face to face with whoever comes
+	e.mark.position = _v3(s.at, road + 0.05)
+	e.mark.scale = Vector3.ONE * clampf(1.15 - float(s.y) * 0.02, 0.35, 1.15)
 	var leg := float(s.leg)
 	var age := float(s.age)
-	var rear := clampf(1.0 - absf(age - 1.15) / 0.5, 0.0, 1.0)       # it rears up at you
-	var up := 3.3 + 0.25 * sin(w.clock * 5.0) + rear * 1.4
+	var down: bool = float(s.y) < 2.0
+	var rear := smoothstep(0.62, 0.80, age) * (1.0 - smoothstep(1.45, 1.7, age))       # it throws up its front legs at you
+	var twitch: float = sin(w.clock * 31.0) * sin(w.clock * 7.3)
+	var up := lerpf(2.9, 2.2, float(s.dash)) + 0.10 * twitch + rear * 0.9
 	e.body.position = Vector3(0, up, 0)
-	e.body.rotation.x = 0.55 * rear + 0.06 * sin(w.clock * 7.0)
-	e.thread.position = Vector3(0, up + 3.0, 4.0)
-	var moving: bool = age > Beasts.SPIDER_DROP + 0.9 and float(s.y) < 2.0
+	e.body.rotation = Vector3(0.20 * rear + 0.03 * twitch, 0, 0.03 * sin(w.clock * 9.0))
+	e.back.rotation = Vector3(-0.16 - 0.34 * rear + 0.05 * sin(w.clock * 11.0), 0.05 * sin(w.clock * 6.0), 0)
+	e.back.scale = Vector3.ONE * (1.0 + 0.025 * sin(w.clock * 8.0))
+	for i in 2:            # the jaws part, the fangs swing out
+		var sx := -1.0 if i == 0 else 1.0
+		var gape := clampf(rear + 0.35 * maxf(0.0, sin(w.clock * 12.0)), 0.0, 1.0)
+		e.jaws[i].rotation = Vector3(0.95 * gape, 0, sx * 0.42 * gape)
+	e.thread.position = Vector3(0, up + 2.6, 6.0)
+	e.thread.visible = not down or age > Beasts.SPIDER_DROP + Beasts.SPIDER_STAY
+	if e.steps.size() != 8 or not down:
+		e.steps = []
+		for k in 8:
+			e.steps.append([_foot(node, k, road), _foot(node, k, road), 1.0])
+	var to_node := node.transform.affine_inverse()
 	for k in 8:
 		var sx := 1.0 if k < 4 else -1.0
 		var q := k % 4
-		var hip: Vector3 = Vector3(HIPS[q].x * sx, HIPS[q].y + up, HIPS[q].z)
-		var foot: Vector3 = Vector3(FEET[q].x * sx, 0, FEET[q].z)
-		var phase: float = w.clock * 13.0 + (PI if (q + (0 if sx > 0.0 else 1)) % 2 == 0 else 0.0)
-		if moving:
-			foot += Vector3(cos(phase) * 1.1, maxf(0.0, sin(phase)) * 1.6, 0)
-		if q == 0:            # the front pair is lifted at you
-			foot = foot.lerp(Vector3(3.4 * sx, 10.5 + sin(w.clock * 16.0 + k), -8.2), rear)
-		# in the air the legs are drawn in
-		foot = foot.lerp(Vector3(2.6 * sx, up - 3.0, FEET[q].z * 0.35), 1.0 - leg)
-		var knee := (hip + foot) * 0.5 + Vector3(sx * 0.9, 4.6 * lerpf(0.45, 1.0, leg), 0)
-		_link(e.legs[k][0], hip, knee, 5.4)
-		_link(e.legs[k][1], knee, foot, 4.2)
+		var f: Array = e.steps[k]
+		var rest := _foot(node, k, road)
+		if down:          # a foot stays where it is until the body has left it behind; then it is quick
+			var other: Array = e.steps[(k + 4) % 8]
+			if float(f[2]) >= 1.0 and rest.distance_to(f[1]) > 2.6 and (float(other[2]) >= 1.0 or rest.distance_to(f[1]) > 6.0):
+				f[0] = f[1]
+				f[1] = rest + (rest - (f[1] as Vector3)).limit_length(2.4)
+				f[2] = 0.0
+			f[2] = minf(1.0, float(f[2]) + dt / 0.085)
+		var at: Vector3 = (f[0] as Vector3).lerp(f[1], float(f[2])) + Vector3(0, sin(float(f[2]) * PI) * 3.0, 0)
+		var foot: Vector3 = to_node * at
+		if q == 0:
+			foot = foot.lerp(Vector3(4.6 * sx + 0.6 * sin(w.clock * 17.0 + k), 14.5 + 0.8 * sin(w.clock * 23.0 + k * 2.0), -9.5), rear)
+		elif q == 1:
+			foot = foot.lerp(Vector3(8.8 * sx, 6.5 + 0.7 * sin(w.clock * 21.0 + k), -8.6), rear * 0.8)
+		foot = foot.lerp(Vector3((2.2 + 0.5 * q) * sx, up - 5.0, (q - 1.5) * 2.0), 1.0 - leg)        # in the air the legs are drawn in
+		var hip: Vector3 = e.body.transform * ((HIPS[q] as Vector3) * Vector3(sx, 1, 1))
+		_leg(e.legs[k], hip, foot, sx)
+	for i in 2:            # the feelers beside its mouth never stand still
+		var sx := -1.0 if i == 0 else 1.0
+		var hip: Vector3 = e.body.transform * Vector3(1.0 * sx, 0.1, -3.7)
+		var tip: Vector3 = e.body.transform * Vector3((1.5 + 0.3 * sin(w.clock * 14.0 + i * 2.0)) * sx, -1.9 + 0.7 * sin(w.clock * 19.0 + i * 3.0), -7.2)
+		var knee := (hip + tip) / 2.0 + Vector3(0.35 * sx, 1.6, 0)
+		_link(e.palps[i][0], hip, knee, 0.95)
+		_link(e.palps[i][1], knee, tip, 1.15)
 
-## A leg link (length 1 along +y, r 0.055) between two points; `fat`: how thick.
+func _foot(node: Node3D, k: int, road: float) -> Vector3:
+	var p: Vector3 = node.transform * ((FEET[k % 4] as Vector3) * Vector3(1.0 if k < 4 else -1.0, 1, 1))
+	return Vector3(p.x, road, p.z)
+
+## Hip to foot over two knees, high as a spider carries them: as high as its length allows.
+func _leg(links: Array, hip: Vector3, foot: Vector3, sx: float) -> void:
+	var out := Vector3(foot.x - hip.x, 0, foot.z - hip.z)
+	out = out.normalized() if out.length() > 0.3 else Vector3(sx, 0, 0)
+	var a := hip
+	var b := foot
+	var lo := 0.0
+	var hi := 1.0
+	for i in 7:
+		var u := (lo + hi) / 2.0
+		a = hip.lerp(foot, 0.24) + Vector3(0, 7.6 * u, 0) + out * (0.5 * u)
+		b = hip.lerp(foot, 0.72) + Vector3(0, 6.6 * u, 0) + out * (1.5 * u)
+		if hip.distance_to(a) + a.distance_to(b) + b.distance_to(foot) < LEG:
+			lo = u
+		else:
+			hi = u
+	_link(links[0], hip, a, 1.0)
+	_link(links[1], a, b, 1.0)
+	_link(links[2], b, foot, 1.0)
+
+## A leg link (1 long along +y) between two points; `fat`: how thick.
 func _link(mi: MeshInstance3D, a: Vector3, b: Vector3, fat: float) -> void:
 	var f: Transform3D = w.along(a, b)
 	mi.transform = Transform3D(Basis(f.basis.x * fat, f.basis.y * a.distance_to(b), f.basis.z * fat), a)

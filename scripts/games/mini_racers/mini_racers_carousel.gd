@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## Mini Racers' menus, on the shared base menu_carousel.gd (games/mini_racers/MENU_MAP.md): the house cut open like a doll's
-## house. LANDING (the house on its lawn, PLAY, RACES, MULTIPLAYER, 🏆 ⚙, your car = the Garage) -> RACES (three instant
+## house. LANDING (the house on its lawn, PLAY, RACES, MULTIPLAYER, 🏆 ⚙, your car = the Garage) -> RACES (four instant
 ## photos) -> HOUSE CUPS (tap a room: its cup) or COURSE (a room's courses as photos) -> START.
 ## GARAGE: your car on a saucer, four rows ‹ › through what you own, and the door to the SHOP (what there is to get).
 ## Records, Options, How to Play and Pause are the kit's own cards. Thread: the little convertible, driving through.
@@ -110,23 +110,40 @@ class RaceList extends Control:
 		var n := races.size()
 		if n == 0 or size.y < 20.0:
 			return
-		var two := n > 3 and size.x > size.y * 1.5      # six races: two columns when there is width for them
+		var two := n > 3 and size.x > size.y * 1.5 and (size.x > 600.0 or size.y / n < 36.0)      # two columns when there is width for them, or no height for one
 		var cols := 2 if two else 1
 		var rows := int(ceil(float(n) / cols))
 		var h := minf(size.y / rows, 96.0)
 		var w := size.x / cols
+		var photos := true                         # all of them or none
+		if cols == 2:
+			for d: Dictionary in races:
+				photos = photos and S.wide(self, str(d.name), 14) < w - 10.0 - (h - 22.0) * 1.5 - 29.0
 		for i in n:
 			var d: Dictionary = races[i]
-			var r := Rect2((i / rows) * w, (i % rows) * h, w - 10.0, h - 8.0)
+			var r := Rect2((i % cols) * w, (i / cols) * h, w - 10.0, h - (8.0 if h > 50.0 else 5.0))      # (read like a page: across, then down)
 			S.sticker(self, r, Color(S.paper(skull), 1.0 if not dim else 0.75), minf(h * 0.24, 18.0), 3.0)
-			var ph := Rect2(r.position + Vector2(7, 7), Vector2((r.size.y - 14.0) * 1.5, r.size.y - 14.0))
-			T.photo(self, T.course_pic(int(d.track)), T.quad(ph), (Color.WHITE if not dim else Color(0.5, 0.5, 0.6)) * (Color.WHITE if not skull else Color(0.72, 0.95, 0.72)))
-			var x := ph.end.x + 12.0
+			var words: String = str(d.name)
 			var bits: String = str(d.bits)
-			var fs := int(minf(r.size.y * 0.38, 28.0))
-			S.text(self, Vector2(x, r.position.y + r.size.y * (0.46 if bits != "" else 0.62)), str(d.name), fs, S.ink(skull), r.end.x - x - 10.0, HORIZONTAL_ALIGNMENT_LEFT, 0)
-			if bits != "":
-				S.text(self, Vector2(x, r.position.y + r.size.y * 0.83), bits, int(fs * 0.74), Color("b8431a") if not skull else S.LIME, r.end.x - x - 10.0, HORIZONTAL_ALIGNMENT_LEFT, 0)
+			var under := bits != "" and (h > 50.0 or cols == 2)      # the kind of race: under the name, or behind it on a low row
+			var fs := int(clampf(r.size.y * (0.38 if h > 50.0 else 0.5), 14.0, 28.0))
+			var pad := 7.0 if h > 50.0 else 4.0
+			var ph := Rect2(r.position + Vector2(pad, pad), Vector2((r.size.y - pad * 2.0) * 1.5, r.size.y - pad * 2.0))
+			var x := ph.end.x + 12.0
+			if not photos:
+				x = r.position.x + 12.0                    # no room for both: the name matters more than the photo
+			else:
+				T.photo(self, T.course_pic(int(d.track)), T.quad(ph), (Color.WHITE if not dim else Color(0.5, 0.5, 0.6)) * (Color.WHITE if not skull else Color(0.72, 0.95, 0.72)))
+			var tint := Color("b8431a") if not skull else S.LIME
+			var room := r.end.x - x - 10.0
+			if bits != "" and not under:
+				var small := int(maxf(fs * 0.8, 12.0))
+				var bw := minf(S.wide(self, bits, small), room * 0.54)
+				S.text(self, Vector2(r.end.x - 10.0 - bw, r.position.y + r.size.y * 0.66), bits, small, tint, bw + 1.0, HORIZONTAL_ALIGNMENT_LEFT, 0)
+				room -= bw + 8.0
+			S.text(self, Vector2(x, r.position.y + r.size.y * (0.46 if under else 0.66)), words, fs, S.ink(skull), room, HORIZONTAL_ALIGNMENT_LEFT, 0)
+			if under:
+				S.text(self, Vector2(x, r.position.y + r.size.y * 0.85), bits, int(maxf(fs * 0.74, 12.0)), tint, room, HORIZONTAL_ALIGNMENT_LEFT, 0)
 
 class Menu extends Base:
 	const BAR := 96.0
@@ -295,9 +312,9 @@ class Menu extends Base:
 
 		var modes := _framed("modes", "modes", kit.tr("Races").to_upper(), false)
 		_panel(modes, kit.tr("House Cups"), "mode_cat", "cup", kit.go_screen.bind("cup"))
-		_panel(modes, kit.tr("Single Race"), "course_toybox", "flag", _open_race.bind("race"))
-		_panel(modes, kit.tr("Knockout"), "course_midnight", "ko", _open_race.bind("ko"))
-		_panel(modes, kit.tr("Time Trial"), "mode_spider", "clock", _open_tracks.bind("trial"))
+		_panel(modes, kit.tr("Cat Chase"), "mode_chase", "cat", _open_tracks.bind("chase"))
+		_panel(modes, kit.tr("Knockout"), "mode_eaten", "ko", _open_race.bind("ko"))
+		_panel(modes, kit.tr("Single Race"), "course_toybox", "flag", _open_race.bind("race"))      # (its small button: 3 laps or Time Trial)
 		if online:
 			var multi := _framed("multi", "modes", kit.tr("Multiplayer").to_upper(), false)
 			_panel(multi, kit.tr("Same Screen"), "course_rug", "duo", _open_tracks.bind("versus"))
@@ -413,37 +430,53 @@ class Menu extends Base:
 			g.save_prefs()
 		_refresh_picks()
 
+	## Is it the one-way courses that are to pick from?
+	func _chasing() -> bool:
+		return pick_mode == "chase" or (pick_mode in ["versus", "online"] and str(g.prefs.rule) == "cat")
+
+	## The course picked, of the kind on show.
+	func _ti() -> int:
+		return clampi(int(g.prefs.chase if _chasing() else g.prefs.track), 0, Tracks.count() - 1)
+
+	## Is there a kind of race to pick on the Course screen? Alone: 3 laps or Time Trial. Against friends: laps, Knockout, Cat Chase.
+	func _has_rule() -> bool:
+		return pick_mode in ["versus", "online", "trial"] or (pick_mode == "race" and str(g.prefs.rule) != "ko")
+
 	func _step_rule() -> void:
-		g.prefs.rule = "ko" if str(g.prefs.rule) != "ko" else "race"
-		g.save_prefs()
+		if pick_mode in ["race", "trial"]:
+			pick_mode = "trial" if pick_mode == "race" else "race"
+		else:
+			g.prefs.rule = {"race": "ko", "ko": "cat"}.get(str(g.prefs.rule), "race")
+			g.save_prefs()
 		_refresh_picks()
+		layout_extra(size)
 
 	func _ghosts_in(track: String) -> void:
 		if track == str(Tracks.TRACKS[clampi(int(g.prefs.track), 0, Tracks.count() - 1)].id):
 			_refresh_picks()
 
 	func _set_track(ti: int) -> void:
-		g.prefs.track = ti
+		g.prefs["chase" if _chasing() else "track"] = ti
 		g.save_prefs()
 		_refresh_picks()
 
 	func _place() -> int:
-		return int(Tracks.TRACKS[clampi(int(g.prefs.track), 0, Tracks.count() - 1)].place)
+		return int(Tracks.TRACKS[_ti()].place)
 
 	func _step_room(d: int) -> void:
 		_set_track(int(Tracks.courses_of(posmod(_place() + d, Tracks.PLACES.size()))[0]))
 
 	func _pick_card(i: int) -> void:
-		_set_track(int(Tracks.courses_of(_place())[i]))
+		_set_track(int((Tracks.chases() if _chasing() else Tracks.courses_of(_place()))[i]))
 
 	func _start_cup() -> void:
 		kit.play_now(Callable(g, "start_gp").bind(cup_pick))
 
 	func _start_track() -> void:
 		if pick_mode == "online":
-			g.online_host(int(g.prefs.track))   # the table's lobby opens (the kit hides Home under it)
+			g.online_host(_ti())   # the table's lobby opens (the kit hides Home under it)
 			return
-		kit.play_now(Callable(g, "start").bind(pick_mode, int(g.prefs.track)))
+		kit.play_now(Callable(g, "start").bind(pick_mode, _ti()))
 
 	func _refresh_picks() -> void:
 		var c: Dictionary = Tracks.CUPS[cup_pick]
@@ -471,6 +504,8 @@ class Menu extends Base:
 			var bits: Array = []
 			if one.ko:
 				bits.append(kit.tr("Knockout"))
+			if one.cat:
+				bits.append(kit.tr("Cat Chase"))
 			if one.mirror:
 				bits.append(kit.tr("Mirrored"))
 			races.append({"track": int(one.track), "name": kit.tr(str(Tracks.TRACKS[int(one.track)].name)), "bits": " · ".join(PackedStringArray(bits))})
@@ -478,19 +513,24 @@ class Menu extends Base:
 		(starts["cup"] as Button).disabled = not is_open
 		starts["cup"].queue_redraw()
 		# ---- the Course screen
-		var ti := clampi(int(g.prefs.track), 0, Tracks.count() - 1)
+		var ti := _ti()
 		var trial := pick_mode == "trial"
 		var at := _place()
-		var list: Array = Tracks.courses_of(at)
+		var list: Array = Tracks.courses_of(at) if not _chasing() else Tracks.chases()
+		for a in arrows:
+			a.visible = not _chasing()      # three courses, three rooms: nothing to step through
 		room_name.say(kit.tr(str(Tracks.PLACES[at].name)))
 		var cards: Array = []
 		for x in list:
 			var best: float = g.best_time(int(x))
 			cards.append({"track": int(x), "name": kit.tr(str(Tracks.TRACKS[int(x)].name)), "best": g.time_text(best) if best > 0.0 else ""})
 		track_cards.show_races(cards, list.find(ti))
-		rule_btn.visible = pick_mode in ["versus", "online"]      # against friends there is one door for both kinds of race
+		rule_btn.visible = _has_rule()
 		trial_info.visible = trial
-		rule_btn.say(kit.tr("Knockout").to_upper() if str(g.prefs.rule) == "ko" else kit.tr("3 LAPS"))
+		if pick_mode in ["race", "trial"]:
+			rule_btn.say(kit.tr("Time Trial").to_upper() if trial else kit.tr("3 LAPS"))
+		else:
+			rule_btn.say({"ko": kit.tr("Knockout").to_upper(), "cat": kit.tr("Cat Chase").to_upper()}.get(str(g.prefs.rule), kit.tr("3 LAPS")))
 		if trial:
 			var tid := str(Tracks.TRACKS[ti].id)
 			g.ghosts.fetch(tid)
@@ -501,7 +541,7 @@ class Menu extends Base:
 				var secs: float = ms / 1000.0 if ms > 0 or kind != "mine" else own
 				if secs > 0.0:
 					parts.append("[color=#%s]%s  %s[/color]" % [(World.GHOST_COLORS[kind] as Color).to_html(false), {"mine": kit.tr("Your best"), "world": kit.tr("World"), "dev": kit.tr("Dev team")}[kind], g.time_text(secs)])
-			trial_info.text = "[center]" + ("     ".join(PackedStringArray(parts)) if not parts.is_empty() else kit.tr("No time yet: set the first one")) + "[/center]"
+			trial_info.text = "[center]" + (("\n" if size.x > size.y * 1.1 else "     ").join(PackedStringArray(parts)) if not parts.is_empty() else kit.tr("No time yet: set the first one")) + "[/center]"
 
 	# ---------- the Garage and the Shop ----------
 
@@ -796,16 +836,19 @@ class Menu extends Base:
 		for i in 2:
 			arrows[i].size = Vector2(98, 98)
 			arrows[i].position = Vector2(s.x / 2.0 + (i * 2 - 1) * aw - 49.0, ry - 9.0)
-		var opts: float = foot if wide or pick_mode == "race" else foot - 118.0
+		var ruled := _has_rule()
+		var opts: float = foot if wide or not ruled else foot - 118.0
 		st = starts["track"]
 		st.size = Vector2(gow, goh)
-		st.position = Vector2(s.x - gow - m if wide and pick_mode != "race" else (s.x - gow) / 2.0, foot)
+		st.position = Vector2(s.x - gow - m if wide and ruled else (s.x - gow) / 2.0, foot)
 		var ow := s.x - gow - m * 3.0 if wide else gow
 		var oh := goh if wide else 100.0
 		rule_btn.size = Vector2(minf(ow, 330.0 if wide else gow), oh)
 		rule_btn.position = Vector2(s.x - gow - m - 20.0 - rule_btn.size.x if wide else (s.x - gow) / 2.0, opts)
-		trial_info.position = Vector2(m, opts + goh / 2.0 - 24.0)
-		trial_info.size = Vector2(ow, oh - 14.0)
+		trial_info.position = Vector2(m, foot - 8.0 if wide else opts - 60.0)
+		trial_info.size = Vector2(rule_btn.position.x - m - 16.0, goh + 20.0) if wide else Vector2(s.x - m * 2.0, 56.0)
+		if not wide and pick_mode == "trial":
+			opts -= 64.0
 		track_cards.position = Vector2(m, ry + 96.0)
 		track_cards.size = Vector2(s.x - m * 2.0, opts - ry - 96.0 - 24.0)
 		# ---- Garage

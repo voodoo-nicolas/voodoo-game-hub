@@ -1,7 +1,7 @@
 extends Node3D
 
 ## Mini Racers: the 3D world. It only SHOWS the race: mini_racers_engine.gd decides everything.
-## Here: light, sky, cameras, the toys that are thrown, rubber marks. The rest is built by
+## Here: light, sky, cameras, rubber marks. The rest is built by
 ##   mini_racers_road.gd (what the course is laid with), _rooms.gd + _walls.gd (the giant house), _critters.gd (cat, dog,
 ##   spider, insects, rolling things), _extras.gd (checkpoints, coins, gate, slipstream), _view.gd (one car).
 ## 1 unit = 2 cm; a car is 3 units long and drives towards -z of its own node.
@@ -36,8 +36,6 @@ var karts: Array = []        # View
 var cams: Array = []         # [{cam, kart, yaw, fov, orbit}]
 var ghosts: Array = []
 var ghost_looks: Array = []
-var obj_nodes := {}          # engine object id -> Node3D
-var box_nodes: Array = []
 var rooms = null
 var critters = null
 var extras = null
@@ -49,6 +47,7 @@ var shake := 0.0
 var lit_mat: ShaderMaterial
 var glow_mat: StandardMaterial3D
 var thing_mat: ShaderMaterial        # what stands on a floor (darker towards its foot)
+var plant_mat: ShaderMaterial        # the same for what grows: it moves in the wind
 var car_mat: ShaderMaterial
 var road_mat: ShaderMaterial
 var pad_mat: StandardMaterial3D
@@ -59,7 +58,6 @@ var blob: ImageTexture
 var white_tex: ImageTexture
 var wheel_mesh: ArrayMesh
 var flame_mesh: ArrayMesh
-var box_mesh: ArrayMesh
 var wash := Vector3.ONE              # what Skull mode does to every colour
 var _env: Environment
 var _sun: DirectionalLight3D
@@ -151,6 +149,7 @@ func _materials() -> void:
 		glow_mat.albedo_color = Color(1.7, 1.7, 1.7)
 	pad_mat = glow_mat.duplicate()
 	thing_mat = Looks.material(Looks.THING, {"foot": 1.0, "bright": 1.0, "rim": 0.16})
+	plant_mat = Looks.material(Looks.THING, {"foot": 0.8, "bright": 1.0, "rim": 0.16, "sway": 1.0})
 	car_mat = Looks.material(Looks.THING, {"foot": 0.0, "bright": 1.0, "rim": 0.30})
 	# a soft round spot, painted once: shadows, dust, pools of light
 	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
@@ -174,7 +173,6 @@ func _materials() -> void:
 	clod_mesh = BoxMesh.new()
 	clod_mesh.size = Vector3.ONE * 0.1
 	wheel_mesh = _make_wheel()
-	box_mesh = _make_present()
 	var fst := new_st()
 	cyl(fst, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3.ZERO), 0.17, 0.0, 1.0, Color("ff8a1a"), 8)
 	cyl(fst, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, 0, -0.02)), 0.10, 0.0, 0.7, Color("fff3b0"), 8)
@@ -386,8 +384,6 @@ func load_race(p_engine) -> void:
 	root = Node3D.new()
 	add_child(root)
 	karts.clear()
-	obj_nodes.clear()
-	box_nodes.clear()
 	start_lamps.clear()
 	ghosts.clear()
 	tv_at = Vector3.INF
@@ -398,7 +394,8 @@ func load_race(p_engine) -> void:
 	cams.clear()
 	light = Looks.light_of(track, skull())
 	wash = Vector3(0.62, 0.50, 0.92) if skull() else Vector3.ONE
-	thing_mat.set_shader_parameter("tint", Vector3(0.74, 0.64, 0.98) if skull() else Vector3.ONE)
+	for m in [thing_mat, plant_mat]:
+		m.set_shader_parameter("tint", Vector3(0.74, 0.64, 0.98) if skull() else Vector3.ONE)
 	for m in [car_mat, lit_mat]:
 		m.set_shader_parameter("tint", Vector3(0.74, 0.64, 0.98) if skull() and m == lit_mat else Vector3.ONE)
 	_apply_light()
@@ -414,14 +411,6 @@ func load_race(p_engine) -> void:
 	extras.w = self
 	root.add_child(extras)
 	extras.build()
-	for b in engine.boxes:
-		var mi := MeshInstance3D.new()
-		mi.mesh = box_mesh
-		mi.material_override = car_mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.position = (b.pos as Vector3) + Vector3(0, 1.2, 0)
-		root.add_child(mi)
-		box_nodes.append(mi)
 	_lay_skid_mesh()
 	_hang_dust()
 	if tv_at != Vector3.INF and str(track.light) == "tv":
@@ -460,7 +449,7 @@ func _apply_light() -> void:
 	var dim := float(Looks.ROOMS[room].get("dim", 1.0))      # white rooms would burn out
 	Looks.air.sun_c *= dim
 	Looks.air.amb_c *= dim
-	for m in [thing_mat, car_mat, lit_mat]:
+	for m in [thing_mat, plant_mat, car_mat, lit_mat]:
 		for k in Looks.air:
 			m.set_shader_parameter(k, Looks.air[k])
 	_env.fog_enabled = true
@@ -638,7 +627,7 @@ func add_camera(kart_id: int, parent: Node = null) -> Camera3D:
 		lens.dof_blur_amount = 0.045
 		cam.attributes = lens
 	(parent if parent != null else self).add_child(cam)
-	cams.append({"cam": cam, "kart": kart_id, "yaw": engine.kart(kart_id).a, "fov": 70.0, "orbit": 0.0})
+	cams.append({"cam": cam, "kart": kart_id, "yaw": engine.kart(kart_id).a, "fov": 70.0, "orbit": 0.0, "back": false})
 	_place_camera(cams[-1], 1.0, true)
 	return cam
 
@@ -649,11 +638,27 @@ func snap_cameras() -> void:
 ## Low behind the car: from down here a jam jar is a tower.
 func _place_camera(c: Dictionary, dt: float, snap: bool = false) -> void:
 	var who := int(c.kart)
-	if engine.kart(who).out and not engine.results().is_empty():    # Knockout: out, so watch the leader
-		who = int(engine.results()[0])
+	if engine.kart(who).out:      # eaten: see it happen, then watch who is left
+		if engine.show_t > 0.0 and int(engine.hunter.prey) == who:
+			_watch_meal(c, dt)
+			return
+		if not engine.results().is_empty():
+			who = int(engine.results()[0])
 	var k = engine.kart(who)
 	var cam: Camera3D = c.cam
 	var kp := Vector3(k.pos.x, k.y, k.pos.y)
+	if engine.hunter.on and engine.t < -2.2:      # before the lights: look who else is here
+		var h = engine.hunter
+		var i := posmod(int(floor(h.s)), int(track.n))
+		var fwd_ := Vector3(track.dir[i].x, 0, track.dir[i].y)
+		var side_ := Vector3(track.right[i].x, 0, track.right[i].y)
+		c.orbit = float(c.orbit) + dt
+		cam.position = (track.pos[i] as Vector3) + fwd_ * (17.0 + 2.2 * float(c.orbit)) + side_ * (3.6 - 1.2 * float(c.orbit)) + Vector3(0, 2.2 + 0.25 * float(c.orbit), 0)
+		cam.look_at((track.pos[i] as Vector3) + Vector3(0, 6.2, 0))
+		cam.fov = 58.0
+		c.fov = 60.0
+		c.turned = true
+		return
 	if k.finished or engine.t < -3.0:
 		# a slow circle round the car: before the lights, and after the flag
 		c.orbit = float(c.orbit) + dt * 0.5
@@ -664,6 +669,19 @@ func _place_camera(c: Dictionary, dt: float, snap: bool = false) -> void:
 		return
 	c.yaw = lerp_angle(float(c.yaw), k.a - 0.16 * k.drift, clampf(dt * 5.5, 0.0, 1.0)) if not snap else k.a
 	var fwd := Vector3(cos(float(c.yaw)), 0, sin(float(c.yaw)))
+	if bool(c.back) and k.fall_t <= 0.0:      # a look over the shoulder: the cat, and who is on your tail
+		var near := 0.0          # 1: it stands right over you, so the view goes up to its face
+		if engine.hunter != null and str(engine.hunter.mode) != "wait":
+			var d: float = (k.prog + k.along - float(engine.hunter.s)) * float(track.step)
+			near = smoothstep(48.0, 12.0, d) if d > 0.0 else 0.0
+		cam.position = kp + fwd * (5.2 + 2.6 * near) + Vector3(0, 2.3 - 0.5 * near, 0)
+		cam.look_at(kp - fwd * 9.0 + Vector3(0, 2.2 + 5.2 * near, 0))
+		cam.fov = 74.0 + 8.0 * near
+		c.turned = true
+		return
+	if c.get("turned", false):
+		c.turned = false
+		snap = true
 	var want := kp - fwd * 6.0 + Vector3(0, 2.15, 0)
 	var back: int = posmod(int(k.idx) - 3, int(track.n))       # just off a step the road is still high behind it: stay above that
 	if track.hole[back] == 0 and k.fall_t <= 0.0:
@@ -678,6 +696,22 @@ func _place_camera(c: Dictionary, dt: float, snap: bool = false) -> void:
 	c.fov = lerpf(float(c.fov), 68.0 + 8.0 * clampf(k.f / k.top, 0.0, 1.0) + 11.0 * fast, clampf(dt * 4.0, 0.0, 1.0))
 	cam.fov = c.fov
 
+## The cat has you: from low in front of it, a little to the side.
+func _watch_meal(c: Dictionary, dt: float) -> void:
+	var h = engine.hunter
+	var i := posmod(int(floor(h.s)), int(track.n))
+	var fwd := Vector3(track.dir[i].x, 0, track.dir[i].y)
+	var side := Vector3(track.right[i].x, 0, track.right[i].y)
+	var cat := (track.pos[i] as Vector3) + side * float(h.d)
+	var cam: Camera3D = c.cam
+	var want := cat + fwd * 21.0 + side * 7.0 + Vector3(0, 3.0, 0)
+	cam.position = cam.position.lerp(want, clampf(dt * 7.0, 0.0, 1.0))
+	if shake > 0.0:
+		cam.position += Vector3(sin(clock * 61.0), sin(clock * 73.0 + 1.0), sin(clock * 57.0 + 2.0)) * shake * 0.16
+	cam.look_at(cat + fwd * 2.0 + Vector3(0, 6.6, 0))
+	c.fov = lerpf(float(c.fov), 62.0, clampf(dt * 5.0, 0.0, 1.0))
+	cam.fov = c.fov
+
 # ---------- every frame ----------
 
 func update(dt: float) -> void:
@@ -690,14 +724,7 @@ func update(dt: float) -> void:
 	if not ghosts.is_empty():
 		_drive_ghosts(dt)
 	critters.update(dt)
-	for i in box_nodes.size():
-		var mi: MeshInstance3D = box_nodes[i]
-		mi.visible = float(engine.boxes[i].t) <= 0.0
-		if mi.visible:
-			mi.rotation = Vector3(0.16 * sin(clock * 2.0 + i), clock * 1.5 + i, 0.16 * cos(clock * 1.6 + i))
-			mi.position.y = float((engine.boxes[i].pos as Vector3).y) + 1.2 + 0.15 * sin(clock * 2.6 + i * 0.7)
 	pad_mat.albedo_color = (neon() * (1.1 if quality > 0 else 1.0)).lerp(Color("ff5a1a") if not skull() else Color("b48cff"), 0.5 + 0.5 * sin(clock * 9.0))
-	_show_objs()
 	if extras != null:
 		extras.update(dt)
 	if tv_lamp != null:          # the film flickers over the walls
@@ -714,99 +741,8 @@ func update(dt: float) -> void:
 			c = Color(1.7, 0.22, 0.16)
 		start_lamps[i].albedo_color = c
 
-func _show_objs() -> void:
-	var seen := {}
-	for o in engine.objs:
-		seen[o.id] = true
-		var node: Node3D = obj_nodes.get(o.id)
-		if node == null:
-			node = _make_obj(int(o.kind))
-			root.add_child(node)
-			obj_nodes[o.id] = node
-		var p: Vector2 = o.pos
-		match int(o.kind):
-			Eng.SEEKER:
-				var np := Vector3(p.x, float(o.y), p.y)
-				if np.distance_squared_to(node.position) > 0.0004 and float(o.t) > 0.03:
-					node.look_at_from_position(np, np + (np - node.position), Vector3.UP)
-				else:
-					node.position = np
-				node.get_child(1).rotation.z = clock * 16.0          # its key
-			Eng.BOUNCER:
-				node.position = Vector3(p.x, float(o.y) + 0.85, p.y)
-				var v: Vector2 = o.vel
-				if v.length() > 0.1:
-					node.rotate(Vector3(v.y, 0, -v.x).normalized(), get_process_delta_time() * v.length() / 0.85)
-			Eng.SKYFALL:
-				node.position = Vector3(p.x, float(o.y) + 0.12, p.y)
-				var u := clampf(float(o.t) / 2.4, 0.0, 1.0)
-				node.get_child(0).scale = Vector3.ONE * (1.0 + 0.10 * sin(clock * 14.0))
-				# the swatter hangs back, then whips down
-				var down := pow(clampf((u - 0.86) / 0.14, 0.0, 1.0), 2.0)
-				node.get_child(1).rotation.x = lerpf(1.25 + 0.08 * sin(clock * 7.0), 0.0, down)
-			_:
-				node.position = Vector3(p.x, float(o.y) + 0.03, p.y)
-		# what is about to run out shrinks away over its last moments
-		if int(o.kind) != Eng.SKYFALL:
-			var left: float = (90.0 if int(o.kind) == Eng.SLICK else 7.0) - float(o.t)
-			node.scale = Vector3.ONE * clampf(left / (3.0 if int(o.kind) == Eng.SLICK else 0.7), 0.05, 1.0)
-	for id in obj_nodes.keys():
-		if not seen.has(id):
-			obj_nodes[id].queue_free()
-			obj_nodes.erase(id)
-
-func _make_obj(kind: int) -> Node3D:
-	var node := Node3D.new()
-	var st := new_st()
-	match kind:
-		Eng.SEEKER:           # a wind-up tin mouse
-			ball(st, Transform3D(Basis.from_scale(Vector3(0.8, 0.8, 1.35)), Vector3(0, 0.75, 0.1)), 0.9, Color(0.60, 0.64, 0.72, 0.38), 16, 10)
-			ball(st, at(0, 0.62, -1.25), 0.2, Color(0.95, 0.35, 0.45, 0.38), 10, 6)
-			for sx in [-1.0, 1.0]:
-				ball(st, Transform3D(Basis.from_scale(Vector3(1, 1, 0.35)), Vector3(sx * 0.52, 1.42, -0.42)), 0.42, Color(0.95, 0.55, 0.62, 0.38), 12, 7)
-				ball(st, at(sx * 0.3, 0.98, -0.95), 0.12, Color(0.05, 0.05, 0.08, 0.38), 8, 5)
-				cyl(st, Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3(sx * 0.72 + 0.09, 0.28, 0.5)), 0.3, 0.3, 0.18, Color(0.15, 0.15, 0.2, 1), 10)
-			for k in 6:
-				rod(st, Vector3(sin(k * 0.8) * 0.2, 0.5, 1.2 + k * 0.3), Vector3(sin((k + 1) * 0.8) * 0.2, 0.5, 1.5 + k * 0.3), 0.07, Color(0.95, 0.55, 0.62, 0.67), 6)
-			mesh_of(st, car_mat, node)
-			var key := new_st()
-			rod(key, Vector3.ZERO, Vector3(0, 0, 0.5), 0.07, Color(0.9, 0.72, 0.2, 0.19), 8)
-			for sx in [-1.0, 1.0]:
-				ring(key, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(sx * 0.26, 0, 0.55)), 0.22, 0.07, Color(0.9, 0.72, 0.2, 0.19), 12, 6)
-			mesh_of(key, car_mat, node).position = Vector3(0, 1.35, 0.85)
-		Eng.BOUNCER:          # a glass marble
-			ball(st, Transform3D.IDENTITY, 0.85, Color(0.16, 0.62, 0.86, 0.38), 20, 12)
-			for k in 3:
-				ring(st, Transform3D(Basis(Vector3(1, 0.3 * k, 0.5).normalized(), 1.1 * k), Vector3.ZERO), 0.72, 0.17, [Color(1, 0.8, 0.2, 0.38), Color(1, 0.35, 0.3, 0.38), Color(1, 1, 1, 0.38)][k], 18, 5)
-			mesh_of(st, car_mat, node)
-		Eng.SLICK:            # butter, trodden flat
-			for q in [[0.0, 0.0, 1.7], [1.0, 0.7, 0.95], [-0.95, -0.7, 0.8], [0.5, -1.2, 0.55]]:
-				ball(st, Transform3D(Basis.from_scale(Vector3(1, 0.10, 1)), Vector3(q[0], 0.03, q[1])), float(q[2]), Color(0.98, 0.82, 0.28, 0.38), 18, 6)
-			rbox(st, Transform3D(Basis(Vector3.UP, 0.5), Vector3(0.1, 0.32, 0.0)), Vector3(1.2, 0.5, 0.8), Color(1.0, 0.88, 0.42, 0.38), 0.16)
-			mesh_of(st, car_mat, node).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		Eng.SKYFALL:          # its shadow on the road, and the fly swatter on a long handle
-			var ring_st := new_st()
-			var r := Eng.SKY_R
-			for k in 4:
-				var b := Basis(Vector3.UP, k * PI / 2.0)
-				box(ring_st, Transform3D(b, b * Vector3(0, 0, r)), Vector3(r * 2.0 + 0.3, 0.06, 0.34), Color("e0301e"))
-			mesh_of(ring_st, glow_mat, node).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var arm := Node3D.new()
-			node.add_child(arm)
-			arm.position = Vector3(0, 0.2, 26.0)
-			var red := Color(0.90, 0.20, 0.18, 0.38)
-			for k in 9:
-				var x := -r + k * r / 4.0
-				rod(st, Vector3(x, 0, -26.0 - r), Vector3(x, 0, -26.0 + r), 0.13, red, 5)
-				rod(st, Vector3(-r, 0, -26.0 + x), Vector3(r, 0, -26.0 + x), 0.13, red, 5)
-			for q in [[-r, -r, r, -r], [r, -r, r, r], [r, r, -r, r], [-r, r, -r, -r]]:
-				rod(st, Vector3(q[0], 0, -26.0 + q[1]), Vector3(q[2], 0, -26.0 + q[3]), 0.38, red, 8)
-			rod(st, Vector3(0, 0, -26.0 + r), Vector3.ZERO, 0.34, Color(0.8, 0.82, 0.86, 0.19), 8)
-			mesh_of(st, car_mat, arm)
-	return node
-
 ## A flash where something went off.
-func blast(p: Vector2, y: float, radius: float = Eng.SKY_R, col: Color = Color("ffb02e")) -> void:
+func blast(p: Vector2, y: float, radius: float = 4.0, col: Color = Color("ffb02e")) -> void:
 	var mi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 1.0
@@ -856,24 +792,4 @@ func _make_wheel() -> ArrayMesh:
 		var b := Basis(Vector3.RIGHT, k * TAU / 5.0)
 		rbox(st, Transform3D(b, b * Vector3(0.12, 0.3, 0)), Vector3(0.09, 0.6, 0.18), rim, 0.04)
 	ball(st, Transform3D(Basis.from_scale(Vector3(0.6, 1, 1)), Vector3(0.14, 0, 0)), 0.15, rim, 10, 6)
-	return st.commit()
-
-## What the items come in: a small wrapped present with a bow and a "?" on each side.
-func _make_present() -> ArrayMesh:
-	var st := new_st()
-	var paper := Color(0.95, 0.35, 0.16, 0.38)
-	var band := Color(1.0, 0.86, 0.30, 0.38)
-	rbox(st, Transform3D.IDENTITY, Vector3.ONE * 1.5, paper, 0.10)
-	for x in [-0.52, 0.52]:
-		box(st, at(x, 0, 0), Vector3(0.16, 1.54, 1.54), band)
-		box(st, at(0, 0, x), Vector3(1.54, 1.54, 0.16), band)
-	for sx in [-1.0, 1.0]:
-		ring(st, Transform3D(Basis(Vector3.BACK, sx * 0.6) * Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3(1.0, 1.6, 0.7)), Vector3(sx * 0.3, 0.98, 0)), 0.26, 0.08, band, 12, 6)
-	ball(st, at(0, 0.84, 0), 0.15, band, 8, 5)
-	var white := Color(1, 1, 1, 0.03)
-	var strokes := [[-0.2, 0.3, 0.16, 0.12], [0.0, 0.42, 0.28, 0.12], [0.2, 0.28, 0.12, 0.26], [0.09, 0.09, 0.18, 0.12], [0.0, -0.04, 0.12, 0.2], [0.0, -0.36, 0.14, 0.14]]
-	for face in 4:
-		var b := Basis(Vector3.UP, face * PI / 2.0)
-		for sq in strokes:
-			box(st, Transform3D(b, b * Vector3(float(sq[0]), float(sq[1]), 0.77)), Vector3(float(sq[2]), float(sq[3]), 0.04), white)
 	return st.commit()

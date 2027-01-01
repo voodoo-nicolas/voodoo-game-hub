@@ -80,6 +80,22 @@ const STUFF := {
 		"low": [["clover", 1.3], ["mushrooms", 0.8], ["stone_b", 0.7], ["acorn", 1.1], ["pebbles", 1.6], ["grass_a", 0.8]],
 		"bits": [["acorn", 0.8], ["pebbles", 1.0], ["pebbles", 0.6], ["twig", 1.1], ["grass_a", 0.8]]},
 }
+## What grows (owner 2026-12-31: "make the garden more full of plants"): [plant, scale, how often], low = right beside the road and
+## on the inside of bends, mid = behind it, high = farther off and along the walls. "close" = how near to each other they stand.
+const BEDS := {
+	"garden": {"close": 1.0,
+		"low": [["thyme", 1.0, 5], ["clover", 1.2, 3], ["marigolds", 0.8, 3], ["moss", 1.0, 2], ["fern_b", 0.62, 2], ["grass_a", 0.8, 3], ["hosta_a", 0.5, 2], ["strawberries", 0.8, 1]],
+		"mid": [["daisies", 1.0, 5], ["lavender", 1.0, 5], ["hosta_a", 1.0, 3], ["hosta_b", 1.05, 3], ["fern_b", 1.1, 4], ["poppies", 0.95, 4], ["coneflowers", 0.95, 4], ["salvia", 0.95, 3], ["tulip_a", 0.75, 2], ["tulip_b", 0.75, 2], ["tulip_c", 0.75, 2], ["marigolds", 1.2, 2], ["mushrooms", 0.8, 1]],
+		"high": [["fern_a", 1.3, 5], ["rosebush_a", 1.15, 4], ["rosebush_b", 1.15, 3], ["hydrangea_a", 1.2, 4], ["hydrangea_b", 1.2, 3], ["foxglove", 1.15, 5], ["rhubarb", 1.2, 4], ["tallgrass_a", 1.2, 5], ["shrub", 1.1, 4], ["dandelion", 1.1, 2], ["sunflower", 0.62, 1]]},
+	"greenhouse": {"close": 1.25,
+		"low": [["thyme", 0.9, 3], ["moss", 1.0, 3], ["clover", 1.0, 2], ["fern_b", 0.6, 3], ["strawberries", 0.9, 4], ["hosta_a", 0.5, 2]],
+		"mid": [["fern_b", 1.1, 4], ["hosta_b", 1.0, 3], ["hosta_a", 1.0, 3], ["marigolds", 1.2, 4], ["strawberries", 1.4, 3], ["salvia", 0.9, 2]],
+		"high": [["fern_a", 1.35, 5], ["rhubarb", 1.2, 5], ["shrub", 1.0, 2], ["foxglove", 1.0, 2]]},
+	"anthill": {"close": 1.45,
+		"low": [["thyme", 0.9, 3], ["moss", 1.0, 4], ["grass_a", 0.8, 3], ["clover", 1.0, 2]],
+		"mid": [["tallgrass_b", 0.8, 5], ["poppies", 0.95, 4], ["fern_b", 1.0, 3], ["daisies", 0.9, 2], ["mushrooms", 1.0, 3]],
+		"high": [["tallgrass_a", 1.15, 5], ["tallgrass_b", 1.2, 4], ["fern_a", 1.2, 3], ["shrub", 1.0, 3], ["foxglove", 1.0, 2], ["dandelion", 1.1, 3]]},
+}
 ## Shapes that come from parts.bin and how they take light (0 fur, 1 toy, 2 shell).
 const SOFT := {"doll": 1, "teddy": 0, "duck": 1, "gnome": 1, "shoe": 1, "tomato": 2}
 ## The feet of what the road runs under: [x, z, radius] from its middle.
@@ -129,10 +145,18 @@ func build(world) -> void:
 	elif room == "kitchen":
 		_kitchen_table()
 	walls = Walls.new()
+	if bool(t.open):
+		walls.r = self
+		walls.w = w
+		walls.root = root
+		walls.room = room
+		walls.mouse_hole(int(t.finish))
 	walls.build(self, stuff.wall)
 	_big(stuff.big)
 	_beside(stuff.near, stuff.low)
 	_bits(stuff.bits)
+	if BEDS.has(room):
+		_beds(BEDS[room])
 	if room in ["garden", "anthill"]:
 		_lawn()
 	_shade_road()
@@ -327,7 +351,7 @@ func _under(list: Array) -> void:
 		var start := rng.randi_range(20, n - 20)
 		for off in n:
 			var i := (start + off * 7) % n
-			if i < 16 or i > n - 16 or float(t.pos[i].y) > 0.05 or used.any(func(u): return _gap(i, u) < 46) or w.engine.beasts.any(func(b): return _gap(i, int(b.i)) < 24):
+			if i < 16 or i > n - 16 or (bool(t.open) and i > int(t.finish) - 45) or float(t.pos[i].y) > 0.05 or used.any(func(u): return _gap(i, u) < 46) or w.engine.beasts.any(func(b): return _gap(i, int(b.i)) < 24):
 				continue
 			var ok := true
 			for s in range(-9, 10):
@@ -531,6 +555,87 @@ func _bits(list: Array) -> void:
 			put(str(q[0]), p, k, rng.randf() * TAU)
 			counts.bits += 1
 
+## Flower beds over all the open ground: the nearer the road the lower, so you still see where it goes. Many of a kind are one
+## picture for the graphics chip (a MultiMesh per plant and patch of ground), and a patch out of sight costs nothing.
+func _beds(b: Dictionary) -> void:
+	var tall_ok := PackedByteArray()          # per sample and side: may something high stand there (never inside a bend)
+	tall_ok.resize(int(t.n) * 2)
+	for i in int(t.n):
+		var c := 0.0
+		for q in range(-6, 7, 3):
+			var v := float(t.curv[posmod(i + q, int(t.n))])
+			if absf(v) > absf(c):
+				c = v
+		tall_ok[i * 2] = 0 if c < -0.012 else 1
+		tall_ok[i * 2 + 1] = 0 if c > 0.012 else 1
+	var bags := {}
+	for kind in ["low", "mid", "high"]:
+		var bag: Array = []
+		for q in b[kind]:
+			for k in int(q[2]):
+				bag.append([str(q[0]), float(q[1]), reach_of(str(q[0]), float(q[1]))])
+		bags[kind] = bag
+	var gap: float = [6.4, 4.9, 4.1][w.quality] * float(b.close)
+	var spots := {}                            # what grows already, by cells of 8
+	var patches := {}
+	var z := lo.y + 3.0
+	while z < hi.y - 3.0:
+		var x := lo.x + 3.0
+		while x < hi.x - 3.0:
+			var p := Vector2(x, z) + Vector2(rng.randf_range(-0.5, 0.5), rng.randf_range(-0.5, 0.5)) * gap
+			x += gap
+			var f := free_at(p)
+			if f < 1.4 or in_lane(p, 0.0):
+				continue
+			var kind := "low" if f < 5.0 else ("mid" if f < 13.0 else "high")
+			if f < 24.0 and kind != "low":
+				var who := _nearest(p)
+				if tall_ok[who] == 0:
+					kind = "low" if kind == "mid" else "mid"
+			if kind == "high" and rng.randf() < 0.25:
+				kind = "mid"
+			var q: Array = bags[kind][rng.randi_range(0, bags[kind].size() - 1)]
+			var k: float = float(q[1]) * rng.randf_range(0.78, 1.2)
+			var r: float = float(q[2]) * k / float(q[1])
+			if f < r * 0.72 + 0.8 or is_taken(p, r * 0.45):
+				continue
+			var cell := Vector2i(int(p.x / 8.0), int(p.y / 8.0))
+			var clash := false
+			for cx in [-1, 0, 1]:
+				for cz in [-1, 0, 1]:
+					for o in spots.get(cell + Vector2i(cx, cz), []):
+						if (o[0] as Vector2).distance_to(p) < (float(o[1]) + r) * 0.56:
+							clash = true
+			if clash:
+				continue
+			if not spots.has(cell):
+				spots[cell] = []
+			spots[cell].append([p, r])
+			var key := [str(q[0]), int((p.x - lo.x) / 76.0), int((p.y - lo.y) / 76.0)]
+			if not patches.has(key):
+				patches[key] = []
+			patches[key].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * k), Vector3(p.x, FLOOR_Y, p.y)))
+			if r > 3.0:
+				blot(p, r * 1.1, 0.30)
+			counts["plants"] = int(counts.get("plants", 0)) + 1
+		z += gap
+	for key in patches:
+		var node: MultiMeshInstance3D = w.many(Parts.mesh(key[0]), patches[key], w.plant_mat, root)
+		var high: float = Parts.mesh(key[0]).get_aabb().size.y
+		node.visibility_range_end = (120.0 if high < 5.0 else (175.0 if high < 16.0 else 330.0)) * (1.0 if w.quality == 2 else 0.72)
+
+## The nearest road sample * 2, + 1 when p lies to its right.
+func _nearest(p: Vector2) -> int:
+	var best := 0
+	var d := INF
+	for i in range(0, int(t.n), 4):
+		var q := Vector2(t.pos[i].x, t.pos[i].z).distance_squared_to(p)
+		if q < d:
+			d = q
+			best = i
+	var rel := p - Vector2(t.pos[best].x, t.pos[best].z)
+	return best * 2 + (1 if rel.dot(t.right[best]) > 0.0 else 0)
+
 ## Tufts of grass over the lawn, thick beside the road, in patches that are skipped when out of sight.
 func _lawn() -> void:
 	var many: int = [260, 620, 1200][w.quality]
@@ -550,5 +655,5 @@ func _lawn() -> void:
 			patches[key] = []
 		patches[key].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.6, 1.25) * (0.75 if f < 6.0 else 1.1)), Vector3(p.x, FLOOR_Y, p.y)))
 	for key in patches:
-		var node: MultiMeshInstance3D = w.many(Parts.mesh("grass_a" if key.z == 0 else "grass_b"), patches[key], w.thing_mat, root)
+		var node: MultiMeshInstance3D = w.many(Parts.mesh("grass_a" if key.z == 0 else "grass_b"), patches[key], w.plant_mat, root)
 		node.visibility_range_end = 170.0

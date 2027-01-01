@@ -3,8 +3,8 @@ extends SceneTree
 ## Mini Racers engine test (headless):
 ##   godot --headless --path . --script res://tools/test_mini_racers.gd -- --tracks=0-5
 ## Every course: bends no tighter than the cars can drive, no two stretches touching at one height, six computer drivers
-## finish at every speed class, laps in order, nobody stuck, jumps cleared, falls rare. "--rules": jumps, falls, items,
-## animals, Knockout, Coin Rush, a race kept and taken up again. No argument = everything.
+## finish at every speed class, laps in order, nobody stuck, jumps cleared, falls rare. "--rules": jumps, falls,
+## animals, the cat, Knockout, Coin Rush, a race kept and taken up again. No argument = everything.
 
 const Eng = preload("res://scripts/games/mini_racers/mini_racers_engine.gd")
 const Tracks = preload("res://scripts/games/mini_racers/mini_racers_tracks.gd")
@@ -40,7 +40,8 @@ func _initialize() -> void:
 		_jumps()
 		_falls()
 		_animals()
-		_items()
+		_nothing_to_throw()
+		_cat()
 		_modes()
 		_kept()
 	print("FAILED: %d" % fails if fails > 0 else "ALL OK")
@@ -50,13 +51,14 @@ func _geometry(ti: int) -> void:
 	for mirror in [false, true]:
 		var t := Tracks.build(ti, mirror)
 		var tight := 0.0
-		for c in t.curv:
-			tight = maxf(tight, absf(c))
+		for i in t.n:
+			if i != int(t.seam) and i != int(t.seam) + 1:
+				tight = maxf(tight, absf(t.curv[i]))
 		_check(1.0 / tight > 14.0, "%s: a bend of %.1f" % [t.id, 1.0 / tight])
 		var near := INF
 		for i in range(0, t.n, 2):
 			for j in range(i + 30, t.n, 2):
-				if t.n - (j - i) < 30 or absf(t.pos[i].y - t.pos[j].y) > 8.0:
+				if (not t.open and t.n - (j - i) < 30) or (t.open and (i > t.seam) != (j > t.seam) and t.n - (j - i) < 90) or absf(t.pos[i].y - t.pos[j].y) > 8.0:
 					continue
 				near = minf(near, Vector2(t.pos[i].x - t.pos[j].x, t.pos[i].z - t.pos[j].z).length())
 		_check(near > 27.0, "%s: two stretches %.1f apart" % [t.id, near])
@@ -80,7 +82,7 @@ func _race(ti: int, sc: int) -> void:
 		e.events.clear()
 		for k in e.karts:
 			_check(is_finite(k.y) and k.y > -40.0, "%s: height %.1f" % [e.track.id, k.y])
-			if e.t > 1.0 and absf(k.f) < 2.0 and k.fall_t <= 0.0 and not k.finished:
+			if e.t > 1.0 and absf(k.f) < 2.0 and k.fall_t <= 0.0 and not k.finished and not k.out:
 				still[k.id] += DT
 				worst = maxf(worst, still[k.id])
 			else:
@@ -92,7 +94,12 @@ func _race(ti: int, sc: int) -> void:
 	for k in e.karts:
 		if k.finished:
 			win = minf(win, k.finish_time)
-	print("%-11s %d  %5.1f s  lap %4.1f  %s  air %.2f" % [e.track.id, sc, win, win / 3.0, " ".join(["fall", "jump", "beast", "boing", "ant", "spider", "wall", "spin", "flip"].map(func(k): return "%s %d" % [k, int(count.get(k, 0))])), airs])
+	var last := ""
+	if e.hunted():
+		var eaten: int = e.ko_log.size()
+		last = "  eaten %d (%s)" % [eaten, " ".join(e.ko_log.map(func(q): return "%.0f" % q[1]))]
+		_check(eaten <= 4 and e.finish_count >= 2, "%s class %d: the cat ate %d" % [e.track.id, sc, eaten])
+	print("%-11s %d  %5.1f s  lap %4.1f  %s  air %.2f%s" % [e.track.id, sc, win, win / e.laps, " ".join(["fall", "jump", "beast", "boing", "ant", "spider", "wall", "spin", "flip"].map(func(k): return "%s %d" % [k, int(count.get(k, 0))])), airs, last])
 
 ## A car alone on a course, put `back` samples before sample i at speed f, full throttle down the middle.
 func _alone(ti: int, i: int, back: int, f: float):
@@ -182,7 +189,7 @@ func _animals() -> void:
 			var told := ""
 			if q[0] == "spider":
 				e.t = 20.0
-				k.prog = float(e.track.n) + int(b.i) - Beasts.SPIDER_AHEAD + 1.0
+				k.prog = float(0 if e.track.open else e.track.n) + int(b.i) - Beasts.SPIDER_AHEAD + 1.0
 				k.idx = posmod(int(k.prog), int(e.track.n))
 				var p: Vector3 = e.track.pos[k.idx]
 				k.pos = Vector2(p.x, p.z)
@@ -219,62 +226,43 @@ func _animals() -> void:
 			met[q[0]] = told
 	print("animals: ", met)
 
-func _items() -> void:
-	for it in Eng.ITEM_NAMES.size():
+## A race, not a battle: no boxes, no items, and nothing in the engine that could throw one.
+func _nothing_to_throw() -> void:
+	var e = Eng.new()
+	for word in ["boxes", "objs"]:
+		_check(e.get(word) == null, "the engine still has %s" % word)
+	for word in ["item", "shield_t", "in_use"]:
+		_check(Eng.Kart.new().get(word) == null, "a car still has %s" % word)
+
+## The cat: it waits, runs, catches who dawdles, leaves alone who drives, and in a Knockout eats the last at each flag.
+func _cat() -> void:
+	for ti in Tracks.chases():
+		# one that stops is eaten, and the race goes on
 		var e = Eng.new()
-		e.setup(0, 1, 1, false, 6, 3, {"tame": true})
-		e.t = 1.0
-		var k = e.kart(0)
-		var foe = e.kart(1)
-		e._rank()
-		# the foe 12 samples ahead, standing; for the butter: behind
-		var i := 40
-		for x in e.karts:
-			var p: Vector3 = Tracks.at(e.track, 200 + x.id * 12, 0.0)
-			x.pos = Vector2(p.x, p.z)
-			x.idx = 200 + x.id * 12
-			x.prog = x.idx
-			x.remote = x.id > 1
-			x.n_pos = x.pos
-		var a: Vector3 = e.track.pos[i]
-		var b: Vector3 = e.track.pos[i + 12]
-		k.pos = Vector2(a.x, a.z)
-		k.idx = i
-		k.prog = i
-		foe.pos = Vector2(b.x, b.z)
-		k.a = (foe.pos - k.pos).angle()
-		foe.idx = i + 12
-		foe.prog = i + 12
-		foe.human = true
-		k.place = 6
-		foe.place = 5 if it != Eng.SKYFALL else 1
-		k.item = it
-		k.item_n = 3 if it == Eng.TRIPLE else 1
-		e._use_item(k)
-		var hit := false
-		for s in 200:
-			if it == Eng.SLICK and s == 40:
-				foe.pos = e.objs[0].pos
-			e._step_objs(DT)
+		e.setup(ti, 1, 1, false, 6, 11)
+		var seen: Array = []
+		while not e.done and e.t < 200.0:
+			e.kart(0).in_gas = e.t < 6.0
+			e.step(DT)
 			for ev in e.events:
-				if ev[0] in ["spin", "flip"] and ev[1] == 1:
-					hit = true
+				if ev[0] in ["cat_go", "knocked", "gulp", "finish"]:
+					seen.append(ev[0] if ev[1] != 0 else ev[0] + "!")
 			e.events.clear()
-		match it:
-			Eng.NITRO, Eng.TRIPLE:
-				_check(k.boost_t > 0.0, "no boost")
-				_check(it == Eng.NITRO or k.item_n == 2, "three do not make three")
-			Eng.SHIELD:
-				_check(not e.hit(k, "flip", 1) and k.flip_t <= 0.0, "the bubble does not hold")
-			_:
-				_check(hit, "%s hits nobody" % Eng.ITEM_NAMES[it])
+			for k in e.karts:
+				_check(k.out or k.finished or k.idx <= int(e.track.seam) or k.idx > int(e.track.seam) + 1, "%s: off its end" % e.track.id)
+		_check(seen.size() > 2 and seen[0] == "cat_go" and seen[1] == "knocked!" and seen[2] == "gulp!", "%s: who stops is eaten first (%s)" % [e.track.id, seen])
+		_check(e.done and e.kart(0).out and e.results()[-1] == 0, "%s: eaten first is last" % e.track.id)
+		# no cat in a time trial
+		e = Eng.new()
+		e.setup(ti, 1, 1, false, 6, 11)
+		_check(e.rule == "cat" and e.hunter.on and e.laps == 1, "%s is no Cat Chase" % e.track.id)
+	# round courses have no cat behind them, except in a Knockout; and then none beside the road
 	var e2 = Eng.new()
-	e2.setup(0, 0, 1)
-	for row in Eng.ITEM_ODDS:
-		var sum := 0
-		for key in row:
-			sum += row[key]
-		_check(sum == 100, "odds that are not 100: %d" % sum)
+	e2.setup(0, 1, 1, false, 6, 1)
+	_check(not e2.hunter.on, "a cat in an ordinary race")
+	e2 = Eng.new()
+	e2.setup(1, 1, 1, false, 6, 1, {"rule": "ko"})
+	_check(e2.hunter.on and not e2.beasts.any(func(b): return b.kind == "cat"), "two cats at once")
 
 func _modes() -> void:
 	for ci in Tracks.CUPS.size():
@@ -287,10 +275,11 @@ func _modes() -> void:
 	while not e.done and e.t < 260.0:
 		e.step(DT)
 		for ev in e.events:
-			if ev[0] == "knocked":
+			if ev[0] == "gulp":
 				out += 1
+				_check(absf(e.hunter.s - e.kart(ev[1]).prog - e.kart(ev[1]).along) < 3.0, "eaten from afar")
 		e.events.clear()
-	_check(e.done and out == 5, "Knockout: %d out" % out)
+	_check(e.done and out == 5, "Knockout: %d eaten" % out)
 	e = Eng.new()
 	e.setup(15, 0, 1, true, 1, 4, {"rule": "coins"})
 	while not e.done and e.t < 200.0:

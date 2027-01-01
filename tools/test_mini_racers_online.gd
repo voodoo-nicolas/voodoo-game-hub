@@ -36,6 +36,29 @@ func _race(g, t: float) -> void:
 	while g.engine.t < t and Time.get_ticks_msec() < until:
 		await process_frame
 
+## A one-way course with the cat behind the field: every phone runs it, sees the same cat, and the same cars are eaten.
+func _cat_chase(games: Array) -> void:
+	games[0]._net_new_race(18)
+	await _frames(12)
+	for g in games:
+		ok(g.track_i == 18 and g.engine.rule == "cat" and g.engine.hunter != null, "every phone runs the Cat Chase (%d, %s)" % [g.track_i, g.engine.rule])
+		g.review_auto_mine()
+	Engine.time_scale = 4.0
+	var until := Time.get_ticks_msec() + 85000
+	var worst := 0.0
+	while Time.get_ticks_msec() < until and not (games[0].engine.done and games[1].engine.done and games[2].engine.done):
+		await process_frame
+		if games[0].engine.t > 6.0 and not games[0].engine.done:
+			for i in [1, 2]:
+				worst = maxf(worst, absf(float(games[i].engine.hunter.s) - float(games[0].engine.hunter.s)) * float(games[0].engine.track.step))
+	Engine.time_scale = 1.0
+	var out: Array = games.map(func(g): return g.engine.karts.filter(func(k): return k.out).map(func(k): return k.id))
+	print("cat chase online: eaten %s, the cats at most %.0f m apart" % [str(out), worst])
+	for i in 3:
+		ok(games[i].engine.done, "Cat Chase: phone %d reached the end" % i)
+		ok(out[i] == out[0], "Cat Chase: the same cars are eaten (%s)" % str(out))
+	ok(games[0].engine.results() == games[1].engine.results() and games[0].engine.results() == games[2].engine.results(), "Cat Chase: the same order everywhere (%s / %s / %s)" % [games[0].engine.results(), games[1].engine.results(), games[2].engine.results()])
+
 func _run() -> void:
 	OS.set_environment("HUB_DEMO", "0")   # the full game: a demo player may not host or join
 	server = T.FakeServer.new()
@@ -97,6 +120,11 @@ func _run() -> void:
 	ok(not host.engine.kart(0).remote and host.engine.kart(1).remote and not host.engine.kart(5).remote, "the host drives its kart and the computer karts")
 	ok(games[1].engine.kart(0).remote and not games[1].engine.kart(1).remote and games[1].engine.kart(5).remote, "a guest drives only its own kart")
 	ok(games[1].kart_name(1) == games[1].tr("You") and host.kart_name(1) == "Guest 1", "names: You / the lobby name (host sees %s)" % host.kart_name(1))
+	if "cat" in OS.get_cmdline_user_args():          # only the Cat Chase, to run beside the rest
+		await _cat_chase(games)
+		print("MINI RACERS ONLINE TEST (cat): %s (%d failure(s))" % ["PASS" if fails == 0 else "FAIL", fails])
+		quit(1 if fails else 0)
+		return
 	var sent0: int = server.sent
 	var since := Time.get_ticks_msec()
 	var until_done := 0
@@ -105,7 +133,7 @@ func _run() -> void:
 	await _wait(maxf(0.0, 9.0 - (Time.get_ticks_msec() - since) / 1000.0))   # the countdown (3.6 s), then five seconds of racing
 	var per_sec := float(server.sent - sent0) / ((Time.get_ticks_msec() - since) / 1000.0)
 	print("online: %.1f messages a second sent by 3 phones" % per_sec)
-	ok(per_sec < 25.0, "three phones send %.1f messages a second (5 each = 15, plus items)" % per_sec)
+	ok(per_sec < 25.0, "three phones send %.1f messages a second (5 each = 15)" % per_sec)
 	for i in 3:
 		var real = games[i].engine.kart(i)
 		ok(real.prog > -1.0, "phone %d has left the grid (%.0f samples from the line)" % [i, real.prog])

@@ -13,8 +13,10 @@ New game: no old menus. Every action and where it lives:
 | Play / resume a saved cup | LANDING: PLAY (reads RESUME + cup and race when a cup is saved; else the last mode) |
 | House Cups (six rooms + the whole house) | LANDING > RACES > HOUSE CUPS > tap a room > START |
 | Single Race | LANDING > RACES > SINGLE RACE > COURSE (‹ › room, tap a photo) > START |
-| Knockout | its own photo on RACES; against friends the word button on COURSE (3 LAPS / KNOCKOUT) |
-| Time Trial (ghosts) | LANDING > RACES > TIME TRIAL > COURSE (the times to beat) > START |
+| Cat Chase (one-way courses, 2026-12-31) | its own photo on RACES > COURSE (the three one-way courses) > START |
+| Knockout | its own photo on RACES |
+| Kind of race against friends | the word button on COURSE (3 LAPS / KNOCKOUT / CAT CHASE) |
+| Time Trial (ghosts) | LANDING > RACES > SINGLE RACE > COURSE: the word button 3 LAPS ⇄ TIME TRIAL > START (it gave its photo to Cat Chase) |
 | 2 people, one screen | LANDING > MULTIPLAYER > SAME SCREEN > COURSE > START |
 | Online: host a table | LANDING > MULTIPLAYER > HOST ONLINE > COURSE > START > the shared table lobby |
 | Online: join by code | LANDING > MULTIPLAYER > JOIN ONLINE > the shared table lobby |
@@ -30,7 +32,7 @@ New game: no old menus. Every action and where it lives:
 
 ## Screens
 - **LANDING**: the house, PLAY / RACES / MULTIPLAYER, 🏆 ⚙ and your own car (= Garage), ← top left.
-- **RACES**, **MULTIPLAYER** (modes): instant photos taped to the wallpaper (cat = cups, toys = race, roach = knockout, spider = trial).
+- **RACES**, **MULTIPLAYER** (modes): instant photos taped to the wallpaper (the cat beside the road = cups, the cat behind a car = Cat Chase, the cat with a car in its teeth = Knockout, toys = race).
 - **HOUSE CUPS** (cup): the house again, lit rooms are open, dark ones locked, a thimble (gold / silver / bronze) stands
   where one was won; the medal in the sky is the Whole House Cup. Beside it the picked cup's races and START.
 - **COURSE** (setup): one room's three courses as photos with their outline; race type, START.

@@ -89,6 +89,7 @@ uniform float foot = 0.0;          // 1: darker towards the floor it stands on
 uniform float bright = 1.0;        // how strongly lamps and screens glow
 uniform float rim = 0.18;
 uniform float grain = 0.05;        // how fine the grain is, in rounds of the picture per unit
+uniform float sway = 0.0;          // 1: a plant in the wind, the more the higher up
 varying float low;
 varying vec3 base;
 varying float finish;
@@ -100,6 +101,13 @@ void vertex() {
 	base = pow(COLOR.rgb, vec3(2.2)) * tint;
 	finish = COLOR.a;
 	own = VERTEX;
+	if (sway > 0.0) {
+		float high = min(VERTEX.y, 24.0);
+		vec2 where = MODEL_MATRIX[3].xz * 0.045;
+		float gust = 0.6 + 0.4 * sin(TIME * 0.7 + where.x * 1.3);
+		VERTEX.x += sway * high * 0.030 * gust * sin(TIME * 1.9 + where.x * 3.0 + where.y * 2.0 + high * 0.05);
+		VERTEX.z += sway * high * 0.022 * gust * cos(TIME * 1.5 + where.y * 3.0 + high * 0.07);
+	}
 	own_n = abs(NORMAL);
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -147,6 +155,35 @@ void fragment() {
 	// from below the floor's colour, from above the sky's
 	EMISSION += c * (mix(bounce, above, 0.5 + 0.5 * world_n.y) * 0.13 + edge * rim * (0.5 + 0.5 * above));
 }
+"""
+
+## What grows, for weak chips and phones: the look of THING with everything worked out per corner, so a bed of a thousand
+## plants costs the pixels next to nothing (UHD 600, 2026-12-31; numbers in docs/claude/mini-racers.md).
+const LEAF := """
+shader_type spatial;
+render_mode unshaded, shadows_disabled, cull_back;
+AIR
+uniform vec3 tint = vec3(1.0);
+uniform float foot = 0.0;
+uniform float bright = 1.0;
+uniform float rim = 0.18;
+uniform float sway = 0.0;
+varying vec3 seen;
+void vertex() {
+	vec3 base = pow(COLOR.rgb, vec3(2.2)) * tint;
+	float low = mix(1.0, 0.55 + 0.45 * smoothstep(0.0, 4.0, VERTEX.y), foot) * (0.90 + 0.10 * NORMAL.y);
+	float high = min(VERTEX.y, 24.0);
+	vec2 where = MODEL_MATRIX[3].xz * 0.045;
+	float gust = 0.6 + 0.4 * sin(TIME * 0.7 + where.x * 1.3);
+	VERTEX.x += sway * high * 0.030 * gust * sin(TIME * 1.9 + where.x * 3.0 + where.y * 2.0 + high * 0.05);
+	VERTEX.z += sway * high * 0.022 * gust * cos(TIME * 1.5 + where.y * 3.0 + high * 0.07);
+	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float edge = pow(1.0 - clamp(dot(n, normalize(CAMERA_POSITION_WORLD - at)), 0.0, 1.0), 3.0);
+	vec3 c = base * low * mix(lit_at(at), 0.86, smoothstep(0.3, 0.9, -n.y));
+	seen = c * (amb_c + sun_c * max(dot(n, sun_dir), 0.0)) + c * (mix(bounce, above, 0.5 + 0.5 * n.y) * 0.13 + edge * rim * (0.5 + 0.5 * above));
+}
+void fragment() { ALBEDO = seen; }
 """
 
 const FLOOR := """
@@ -452,28 +489,6 @@ void fragment() {
 }
 """
 
-const BUBBLE := """
-shader_type spatial;
-render_mode unshaded, cull_back, depth_draw_never, shadows_disabled;
-uniform vec3 tint : source_color = vec3(0.45, 0.85, 1.0);
-uniform vec3 tint2 : source_color = vec3(1.0, 0.6, 0.9);
-uniform float life = 1.0;
-uniform float t = 0.0;
-varying vec3 p;
-void vertex() {
-	p = VERTEX;
-	VERTEX += NORMAL * (0.035 * sin(p.y * 4.0 + t * 5.0) + 0.03 * sin(p.x * 5.0 - t * 4.0));
-}
-void fragment() {
-	float face = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float rim = pow(1.0 - face, 2.4);
-	float swirl = 0.5 + 0.5 * sin(p.y * 3.2 + 1.6 * sin(p.x * 2.1 + t * 1.3) + t * 1.7);
-	float glint = pow(clamp(dot(NORMAL, normalize(vec3(-0.45, 0.75, 0.5))), 0.0, 1.0), 40.0);
-	ALBEDO = mix(mix(tint, tint2, swirl) * (0.9 + 0.7 * rim), vec3(1.0), glint);
-	ALPHA = clamp(0.10 + 0.8 * rim + 0.12 * swirl * (1.0 - face) + 0.9 * glint, 0.0, 1.0) * life;
-}
-"""
-
 const GHOST := """
 shader_type spatial;
 render_mode unshaded, cull_back, blend_add, depth_draw_never, shadows_disabled;
@@ -596,9 +611,12 @@ static func detail() -> Texture2D:
 static func material(code: String, params: Dictionary = {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = shader(code)
-	if code in [FLOOR, ROAD, WALL, THING, THING2, SKY]:
+	if code == THING and lean and float(params.get("sway", 0.0)) > 0.0:
+		code = LEAF
+		m.shader = shader(code)
+	if code in [FLOOR, ROAD, WALL, THING, THING2, SKY, LEAF]:
 		m.set_shader_parameter("detail", detail())
-	if code in [FLOOR, ROAD, WALL, THING, THING2]:
+	if code in [FLOOR, ROAD, WALL, THING, THING2, LEAF]:
 		for k in air:
 			m.set_shader_parameter(k, air[k])
 	for k in params:

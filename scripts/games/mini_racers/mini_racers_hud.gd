@@ -1,8 +1,8 @@
 extends Control
 
 ## Mini Racers: what one player sees over the race: lap and clock on masking tape, the place as a big sticker word, a map
-## on a paper coaster, a kitchen dial for speed (revs on the grid), the item in its paper bag, start lights, signs over
-## the next flag, and the spider's legs round the edge of the screen when it jumps out.
+## on a paper coaster, a kitchen dial for speed (revs on the grid), the cat's face with how far behind you it is, start
+## lights, signs over the next flag, and the spider's legs round the edge of the screen when it jumps out.
 
 const Eng = preload("res://scripts/games/mini_racers/mini_racers_engine.gd")
 const World = preload("res://scripts/games/mini_racers/mini_racers_world.gd")
@@ -19,8 +19,7 @@ var msg_col := Color.WHITE
 var msg_t := 0.0
 var flash := 0.0
 var scare := 0.0         # 1 when the spider jumps out, runs down to 0
-var slot_pop := 0.0      # 1 the moment an item lands in the slot
-var slot_had := false
+var fear := 0.0          # 0..1: how close the cat is to you (smoothed)
 var split := ""          # "FLAG 1  +0.42"
 var split_col := Color.WHITE
 var split_t := 0.0
@@ -38,8 +37,7 @@ func reset() -> void:
 	msg_t = 0.0
 	flash = 0.0
 	scare = 0.0
-	slot_pop = 0.0
-	slot_had = false
+	fear = 0.0
 	split_t = 0.0
 
 func say(text: String, col: Color) -> void:
@@ -58,14 +56,13 @@ func _process(d: float) -> void:
 		split_t = maxf(0.0, split_t - d)
 		flash = maxf(0.0, flash - d * 2.0)
 		scare = maxf(0.0, scare - d * 0.75)
-		slot_pop = maxf(0.0, slot_pop - d * 2.6)
+		var near := 0.0
 		var e = game.engine
-		if e != null and player < e.karts.size():
+		if e != null and player < e.karts.size() and e.hunter.on and e.t > 0.0:
 			var k = e.kart(player)
-			var has: bool = k.item >= 0 and k.roul <= 0.0
-			if has and not slot_had:
-				slot_pop = 1.0
-			slot_had = has
+			if not k.out and not k.finished and str(e.hunter.mode) == "run":
+				near = clampf(1.0 - (cat_gap(e, k) - 8.0) / 24.0, 0.0, 1.0)
+		fear = move_toward(fear, near, d * 1.6)
 		queue_redraw()
 
 func _text(at: Vector2, txt: String, fs: int, col: Color, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, w: float = -1.0) -> void:
@@ -74,26 +71,33 @@ func _text(at: Vector2, txt: String, fs: int, col: Color, align: HorizontalAlign
 func _skull() -> bool:
 	return game.world.skull()
 
-# ---------- the item ----------
+# ---------- the cat behind you ----------
 
-func _slot(k, slot: Rect2, u: float) -> void:
-	var held: bool = k.item >= 0 and k.roul <= 0.0
-	var paint: Color = game.kart_color(player)
-	if held or slot_pop > 0.0:
-		var beat: float = 0.7 + 0.3 * sin(game.world.clock * 4.0) + slot_pop * 1.4
-		S.plain(self, slot.grow((7.0 + slot_pop * 9.0) * u), Color(S.GOLD, minf(0.75, 0.4 * beat)), slot.size.x * 0.34)
-	S.sticker(self, slot, S.paper(_skull()) if held or k.roul > 0.0 else Color(S.paper(_skull()), 0.55), slot.size.x * 0.28, 5.0 * u, paint if held else Color.WHITE)
-	var inner := slot.grow(-slot.size.x * 0.15)
-	if k.roul > 0.0:
-		T.draw_item(self, int(k.roul * 14.0) % Eng.ITEM_NAMES.size(), inner)
-	elif k.item >= 0:
-		var t := 1.0 - slot_pop
-		var grow := (0.35 + 0.65 * minf(t * 2.5, 1.0)) + 0.3 * sin(t * PI) if slot_pop > 0.0 else 1.0 + 0.04 * sin(game.world.clock * 5.0)
-		T.draw_item(self, k.item, inner.grow(inner.size.x * 0.5 * (grow - 1.0)))
-		if k.item == Eng.TRIPLE and k.item_n < 3:
-			_text(slot.position + Vector2(slot.size.x * 0.62, slot.size.y * 0.98), "x%d" % k.item_n, int(26 * u), S.GOLD)
-	else:
-		S.text(self, slot.position + Vector2(0, slot.size.y * 0.7), "?", int(slot.size.y * 0.56), Color(S.ink(_skull()), 0.35), slot.size.x, HORIZONTAL_ALIGNMENT_CENTER, 0)
+func cat_gap(e, k) -> float:
+	return maxf(0.0, (k.prog + k.along - e.hunter.s) * float(e.track.step))
+
+## Its face, wider awake the nearer it is, and the distance under it.
+func _cat(e, k, slot: Rect2, u: float) -> void:
+	var gap := cat_gap(e, k)
+	var clock: float = game.world.clock
+	var c := slot.get_center()
+	var r := slot.size.x * (0.42 + 0.13 * fear + 0.05 * fear * sin(clock * 13.0))
+	if fear > 0.05:
+		draw_circle(c, r * 1.45, Color(S.RED, 0.55 * fear))
+	T.cat_face(self, c, r, Color("e8923c") if not _skull() else Color("5a4a80"), fear)
+	_text(Vector2(c.x - 80.0, slot.end.y + 24.0 * u), "%d m" % int(gap), int(24 * u), Color.WHITE.lerp(Color("ff6a5a"), fear), HORIZONTAL_ALIGNMENT_CENTER, 160.0)
+
+## The edges of the picture go red as it closes in.
+func _dread() -> void:
+	var a := 0.62 * fear * (0.75 + 0.25 * sin(game.world.clock * 9.0))
+	var on := Color(0.75, 0.02, 0.0, a)
+	var off := Color(0.75, 0.02, 0.0, 0.0)
+	var d := Vector2(size.x * 0.17, size.y * 0.2)
+	var o := [Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]
+	var i := [d, Vector2(size.x - d.x, d.y), size - d, Vector2(d.x, size.y - d.y)]
+	for k in 4:
+		var n := (k + 1) % 4
+		draw_polygon(PackedVector2Array([o[k], o[n], i[n], i[k]]), PackedColorArray([on, on, off, off]))
 
 # ---------- the dial ----------
 
@@ -147,12 +151,15 @@ func _chart(c: Vector2, r: float, e) -> void:
 		var lo := Vector2(INF, INF)
 		var hi := Vector2(-INF, -INF)
 		_map = PackedVector2Array()
-		for i in range(0, tr_.n, 3):
+		var from: int = int(tr_.seam) + 1      # (0 on a round course)
+		for q in range(0, tr_.n, 3):
+			var i: int = (from + q) % int(tr_.n)
 			var p := Vector2(tr_.pos[i].x, tr_.pos[i].z)
 			lo = lo.min(p)
 			hi = hi.max(p)
 			_map.append(p)
-		_map.append(_map[0])
+		if not bool(tr_.open):
+			_map.append(_map[0])
 		_map_mid = (lo + hi) / 2.0
 		_map_span = 1.0
 		for p in _map:
@@ -182,7 +189,8 @@ func _chart(c: Vector2, r: float, e) -> void:
 			marks.append([int(tr_.checks[i]), S.TANG if k.check % per <= i else Color(S.TANG, 0.4)])
 	for m in marks:
 		_bar(tr_, int(m[0]), c, r, u, m[1])
-	var p0 := _map_at(Vector2(tr_.pos[0].x, tr_.pos[0].z), c, r)
+	var goal: Vector3 = tr_.pos[int(tr_.finish) % int(tr_.n)]
+	var p0 := _map_at(Vector2(goal.x, goal.z), c, r)
 	S.chequers(self, Rect2(p0 - Vector2(6, 6) * u, Vector2(12, 12) * u), 3, 3, Color.WHITE, S.INK)
 	for g in game.world.ghosts:
 		if g.view.visible:
@@ -193,6 +201,9 @@ func _chart(c: Vector2, r: float, e) -> void:
 		var op := _map_at(o.pos, c, r)
 		draw_circle(op, 5.0 * u, S.INK)
 		draw_circle(op, 3.8 * u, game.kart_color(o.id))
+	if e.hunter.on:
+		var hp: Vector3 = e.Tracks.at(tr_, e.hunter.s, e.hunter.d)
+		T.cat_face(self, _map_at(Vector2(hp.x, hp.z), c, r), 8.5 * u, Color("ff8a2e") if not _skull() else Color("8a6ad0"), 1.0)
 	var me = e.kart(player)          # you: an arrow the way you drive
 	var mp := _map_at(me.pos, c, r)
 	var d := Vector2.from_angle(me.a)
@@ -230,10 +241,10 @@ func _signs(k, e, u: float) -> void:
 	var finish := false
 	if e.rule == "ko":
 		goal = e.ko_at(mini(e.ko_next, e.karts.size() - 2))
-		finish = goal >= e.laps * n - 2
+		finish = goal >= e.race_len() - 2.0
 	else:
 		goal = e._check_goal(k.check)
-		finish = goal >= e.laps * n - 1
+		finish = goal >= e.race_len() - 1.0
 	var far: float = (goal - k.prog - k.along) * float(Eng.Tracks.STEP)
 	var most := 300.0 if finish else 190.0
 	if far < 26.0 or far > most:
@@ -280,27 +291,39 @@ func _lights(e, u: float) -> void:
 func _spider_legs() -> void:
 	var s := size
 	var reach := smoothstep(0.0, 0.25, 1.0 - scare) * smoothstep(0.0, 0.5, scare)
-	var dark := Color(0.06, 0.03, 0.08, 0.95)
-	draw_rect(Rect2(Vector2.ZERO, s), Color(0.12, 0.0, 0.06, 0.34 * reach))
-	for i in 8:
+	draw_rect(Rect2(Vector2.ZERO, s), Color(0.10, 0.0, 0.03, 0.40 * reach))
+	var fat := s.y * 0.040
+	var skin := Color("2b1a12")
+	var pale := Color("7a5a3c")
+	var hairs := PackedVector2Array()
+	var bands := PackedVector2Array()
+	for i in 8:          # each leg: thigh, shin and foot, thinner and thinner, pale bands at the joints, bristles all along
 		var left := i < 4
-		var root := Vector2(-20.0 if left else s.x + 20.0, s.y * (0.05 + 0.28 * (i % 4)))
 		var into := 1.0 if left else -1.0
-		var wob := sin(scare * 26.0 + i * 1.7) * 14.0
-		var knee := root + Vector2(into * s.x * 0.15 * reach, -s.y * 0.12 + wob)
-		var tip := root + Vector2(into * s.x * (0.27 + 0.03 * (i % 2)) * reach, s.y * 0.11 - wob)
-		var fat := s.y * 0.034
-		draw_line(root, knee, dark, fat, true)
-		draw_line(knee, tip, dark, fat * 0.66, true)
-		draw_circle(knee, fat * 0.62, dark)
-		var hairs := PackedVector2Array()
-		for q in 14:
-			var u := q / 13.0
-			var p := root.lerp(knee, u * 2.0) if u < 0.5 else knee.lerp(tip, u * 2.0 - 1.0)
-			var h := fat * (1.0 if q % 2 == 0 else -1.0)
-			hairs.append(p)
-			hairs.append(p + Vector2(into * h * 0.5, h * 0.95))
-		draw_multiline(hairs, dark, 3.0)
+		var row := i % 4
+		var tap := maxf(0.0, sin(scare * 21.0 + i * 2.3))          # they feel their way, one after the other
+		var root := Vector2(-30.0 if left else s.x + 30.0, s.y * (0.16 + 0.25 * row))
+		var knee := root + Vector2(into * s.x * 0.13 * reach, -s.y * (0.17 - 0.03 * row) - tap * s.y * 0.03)
+		var ankle := knee + Vector2(into * s.x * (0.10 + 0.02 * (i % 2)) * reach, s.y * 0.10 - tap * s.y * 0.05)
+		var tip := ankle + Vector2(into * s.x * 0.035 * reach, s.y * 0.13 - tap * s.y * 0.04)
+		var pts := [root, knee, ankle, tip]
+		var fats := [fat, fat * 0.80, fat * 0.52, fat * 0.12]
+		for q in 3:
+			var a: Vector2 = pts[q]
+			var b: Vector2 = pts[q + 1]
+			var o := (b - a).normalized().orthogonal()
+			draw_colored_polygon(PackedVector2Array([a + o * fats[q] * 0.5, b + o * fats[q + 1] * 0.5, b - o * fats[q + 1] * 0.5, a - o * fats[q] * 0.5]), skin)
+			bands.append_array([a.lerp(b, 0.42), a.lerp(b, 0.62)])
+			for h in 13:
+				var u := (h + 0.5) / 13.0
+				var side := 1.0 if h % 2 == 0 else -1.0
+				var w0 := lerpf(fats[q], fats[q + 1], u) * 0.5
+				var p := a.lerp(b, u) + o * side * w0
+				hairs.append(p)
+				hairs.append(p + o * side * fat * (0.35 + 0.3 * absf(sin(h * 5.1 + i))) + (b - a).normalized() * fat * 0.45)
+		draw_circle(knee, fat * 0.44, skin)
+	draw_multiline(bands, Color(pale, 0.75), fat * 0.42)
+	draw_multiline(hairs, Color("1a0f0a"), 2.0)
 
 func _draw() -> void:
 	var e = game.engine
@@ -323,6 +346,8 @@ func _draw() -> void:
 		draw_multiline(lines, Color(1, 1, 1, 0.35 * clampf(k.boost_t / 0.5, 0.0, 1.0)), 3.0)
 	if flash > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 0.8, flash * 0.6))
+	if fear > 0.02:
+		_dread()
 	if scare > 0.0:
 		_spider_legs()
 	_signs(k, e, u)
@@ -336,6 +361,9 @@ func _draw() -> void:
 	if rush:
 		S.coin(self, Vector2(16.0 + 13.0 * tx, y + h1 / 2.0), 13.0 * tx)
 		S.text(self, Vector2(24.0 + 28.0 * tx, y + h1 * 0.76), str(e.coins_got), int(31 * tx), S.INK, w1 - 60.0 * tx, HORIZONTAL_ALIGNMENT_LEFT, 0)
+	elif bool(e.track.open):
+		var togo: float = maxf(0.0, (e.race_len() - maxf(0.0, k.prog + k.along)) * float(e.track.step))
+		S.text(self, Vector2(16, y + h1 * 0.75), tr("%d m to go") % (int(ceil(togo / 10.0)) * 10), int(27 * tx), S.INK, w1 - 28.0, HORIZONTAL_ALIGNMENT_LEFT, 0)
 	else:
 		S.text(self, Vector2(16, y + h1 * 0.75), tr("LAP %d/%d") % [clampi(e.lap_of(k) + 1, 1, e.laps), e.laps], int(30 * tx), S.INK, w1 - 28.0, HORIZONTAL_ALIGNMENT_LEFT, 0)
 	var time: float = k.finish_time if k.finished else maxf(e.t, 0.0)
@@ -344,13 +372,21 @@ func _draw() -> void:
 	y += h1 + 30.0 * tx
 	_text(Vector2(16, y), game.time_text(time), int(28 * tx), S.RED if rush and time < 10.0 and fmod(time, 1.0) > 0.5 else Color.WHITE)
 	y += 28.0 * tx
-	if e.rule == "ko" and not k.out:
+	if e.hunted() and not k.out:
 		var left: int = e.ko_alive()
 		_text(Vector2(16, y), tr("%d cars left") % left, int(21 * tx), S.GOLD)
 		y += 28.0 * tx
-		if k.place == left and left > 1 and e.t > 3.0:
-			_text(Vector2(0, s.y * 0.24), tr("LAST: you are about to be out!"), int(28 * tx), Color(1.0, 0.4, 0.35, 0.65 + 0.35 * sin(clock * 9.0)), HORIZONTAL_ALIGNMENT_CENTER, s.x)
-	var got: int = int(game.race_coins.hits) + int(game.race_coins.slip)
+		var warn := ""
+		if e.rule == "ko" and k.place == left and left > 1 and e.t > 3.0:
+			warn = tr("LAST: the cat eats you at the red flag!")
+		elif e.rule == "cat" and fear > 0.45 and not k.finished:
+			warn = tr("THE CAT IS RIGHT BEHIND YOU!")
+		if warn != "" and msg_t <= 0.0:
+			var fs := int(28 * tx)
+			while fs > 14 and S.wide(self, warn, fs) > s.x - 30.0:
+				fs -= 1
+			_text(Vector2(0, s.y * 0.3), warn, fs, Color(1.0, 0.4, 0.35, 0.65 + 0.35 * sin(clock * 9.0)), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	var got: int = int(game.race_coins.slip)
 	if got > 0 and not rush:
 		S.coin(self, Vector2(16.0 + 10.0 * tx, y - 7.0 * tx), 10.0 * tx)
 		_text(Vector2(24.0 + 20.0 * tx, y), "+%d" % got, int(22 * tx), S.GOLD)
@@ -359,7 +395,7 @@ func _draw() -> void:
 	var ry := top + 62.0 * tx
 	if not e.time_trial and not k.out:
 		var pc: Color = [S.GOLD, Color("e8eef6"), Color("ffb070"), Color.WHITE, Color.WHITE, Color.WHITE][clampi(k.place - 1, 0, 5)]
-		var of := "/%d" % (e.ko_alive() if e.rule == "ko" else e.karts.size())
+		var of := "/%d" % (e.ko_alive() if e.hunted() else e.karts.size())
 		var ow := S.wide(self, of, int(26 * tx))
 		_text(Vector2(s.x - ow - 18.0, ry - 4.0), of, int(26 * tx), Color.WHITE)
 		S.text(self, Vector2(s.x * 0.5, ry), game.ordinal(k.place), int(66 * tx), pc, s.x * 0.5 - ow - 26.0, HORIZONTAL_ALIGNMENT_RIGHT, 14.0 * tx, true)
@@ -375,15 +411,15 @@ func _draw() -> void:
 			var who_: String = tr("Your ghost") if g.kind == "mine" else ((tr("World") if g.kind == "world" else tr("Dev team")) + " · " + str(g.name))
 			_text(Vector2(s.x * 0.5, gy), who_ + "  " + game.time_text(int(g.ms) / 1000.0), int(19 * tx), game.world.GHOST_COLORS[g.kind], HORIZONTAL_ALIGNMENT_RIGHT, s.x * 0.5 - 18.0)
 			gy += 24 * tx
-	# ---- the item (beside the pause bars)
+	# ---- the cat (beside the pause bars)
 	var side := 84.0 * u
 	var slot := Rect2(s.x / 2.0 - side - (58.0 if not duo else 0.0), top, side, side)
 	if small:
 		slot.position = Vector2(s.x / 2.0 - side / 2.0, top + 72.0)
 	if duo:
 		slot.position = Vector2(s.x / 2.0 - side / 2.0, top + 40.0 * u)
-	if (not e.boxes.is_empty() or k.item >= 0) and e.t > 1.1:
-		_slot(k, slot, u)
+	if e.hunter.on and e.t > 1.1 and not k.out and not k.finished:
+		_cat(e, k, slot, u)
 	# ---- the map and the dial. With buttons on the glass they sit higher, out of the thumbs' way
 	var thumbs: bool = game.thumbs()
 	var mr := 80.0 * u
@@ -423,14 +459,17 @@ func _draw() -> void:
 		_text(Vector2(0, s.y * 0.78), tr("Slipstream").to_upper(), int(23 * tx), Color(0.7, 0.93, 1.0, 0.6 + 0.4 * sin(clock * 12.0)), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if split_t > 0.0 and e.t > 0.0:
 		var a := clampf(split_t * 2.0, 0.0, 1.0)
-		_text(Vector2(0, maxf(s.y * 0.215, slot.end.y + 34.0 * tx)), split, int(27 * tx), Color(split_col, a), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_text(Vector2(0, maxf(s.y * 0.215, slot.end.y + 62.0 * tx)), split, int(27 * tx), Color(split_col, a), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	_lights(e, u)
 	if e.t < 0.0 and game._hold <= 0.0:      # which course, and what kind of race
-		var kind := {"ko": tr("KNOCKOUT: the last one at each red flag is out"), "coins": tr("COIN RUSH: one lap, grab all you can")}.get(e.rule, "") as String
+		var kind := {"ko": tr("KNOCKOUT: the cat eats the last one at each red flag"), "cat": tr("CAT CHASE: first to the mouse hole, and do not get caught"), "coins": tr("COIN RUSH: one lap, grab all you can")}.get(e.rule, "") as String
 		var ly := maxf(s.y * 0.2, 104.0 + 25.0 * u * 1.6) + 25.0 * u * 1.6 + 40.0 * tx
 		S.text(self, Vector2(0, ly), tr(str(e.track.name)), int(36 * tx), Color.WHITE, s.x, HORIZONTAL_ALIGNMENT_CENTER, -1.0, true)
 		if kind != "":
-			_text(Vector2(0, ly + 32.0 * tx), kind, int(23 * tx), S.GOLD, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+			var kfs := int(23 * tx)
+			while kfs > 12 and S.wide(self, kind, kfs) > s.x - 24.0:
+				kfs -= 1
+			_text(Vector2(0, ly + 32.0 * tx), kind, kfs, S.GOLD, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if game._hold > 0.0:
 		S.text(self, Vector2(0, s.y * 0.46), str(int(ceil(game._hold))), int(130 * u), S.GOLD, s.x, HORIZONTAL_ALIGNMENT_CENTER, -1.0, true)
 		return
