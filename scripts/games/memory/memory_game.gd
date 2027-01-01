@@ -409,6 +409,7 @@ func _build_home() -> void:
 		"menu_color": Color("ff9a2e"),
 		"help": preload("res://scripts/games/memory/memory_help.gd"),
 		"info": info,
+		"play_look": "pair", "play_color": Color("8a5cf0"),  # STANDARDS §9.8a
 		"accent": HomeKit.CYAN,
 		"subtitle": "Flip two cards at a time. Find every pair.",
 		"logo": _draw_home_logo,
