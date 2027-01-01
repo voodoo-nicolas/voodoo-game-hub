@@ -220,7 +220,7 @@
     "kakuro": {"version": 21, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/kakuro.pck", "scene": "res://scenes/games/kakuro/kakuro.tscn", "updated": "2026-12-31"},
     "nonogram": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/nonogram.pck", "scene": "res://scenes/games/nonogram/nonogram.tscn", "updated": "2026-12-31"},
     "code_breaker": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/code_breaker.pck", "scene": "res://scenes/games/code_breaker/code_breaker.tscn", "updated": "2026-12-31"},
-    "hanoi": {"version": 18, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/hanoi.pck", "scene": "res://scenes/games/hanoi/hanoi.tscn", "updated": "2026-12-25"},
+    "hanoi": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/hanoi.pck", "scene": "res://scenes/games/hanoi/hanoi.tscn", "updated": "2027-01-01"},
     "calcudoku": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/calcudoku.pck", "scene": "res://scenes/games/calcudoku/calcudoku.tscn", "updated": "2026-12-31"},
     "crazy_eights": {"version": 20, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/crazy_eights.pck", "scene": "res://scenes/games/crazy_eights/crazy_eights.tscn", "updated": "2026-12-31"},
     "go_fish": {"version": 22, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/go_fish.pck", "scene": "res://scenes/games/go_fish/go_fish.tscn", "updated": "2026-12-31"},
