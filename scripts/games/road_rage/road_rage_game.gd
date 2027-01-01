@@ -351,6 +351,7 @@ func _build_ui() -> void:
 		"menu_color": GOLD,
 		"help": HELP,
 		"info": info,
+		"play_look": "slash", "play_color": Color("ff4632"),  # STANDARDS §9.8a
 		"accent": RED,
 		"subtitle": "Kart racing with items: drift, draft and fight your way to the front.",
 		"logo": _draw_home_logo,
@@ -366,6 +367,7 @@ func _build_ui() -> void:
 		"play_sub": _play_text,
 		"restart": _restart,
 		"options": _options,
+		"options_controls": _options_controls,
 		"helps": [{"text": "🚀 Triple Nitro", "how": "Puts a Triple Nitro in your empty item slot.", "action": _help_nitro}],
 		"daily_helps": true,   # the money model (2026-12-23): 1 help, back after 12 h; subscribers 5 a day
 		"board": "Wins",
@@ -1531,6 +1533,10 @@ func _on_pause() -> void:
 	_save_game()
 	home.pause()
 
+func _options_controls(body: VBoxContainer) -> void:
+	body.add_child(home.section(tr("Accelerate by itself")))
+	body.add_child(home.choice_row(["On", "Off"], 0 if bool(prefs.auto_gas) else 1, _pick_auto))
+
 func _options(body: VBoxContainer) -> void:
 	body.add_child(home.section(tr("Your name")))
 	var nm := LineEdit.new()
@@ -1550,8 +1556,6 @@ func _options(body: VBoxContainer) -> void:
 	body.add_child(nm)
 	body.add_child(home.section(tr("Speed class")))
 	body.add_child(home.choice_row(SPEED_NAMES, int(prefs.speed), _pick.bind("speed")))
-	body.add_child(home.section(tr("Accelerate by itself")))
-	body.add_child(home.choice_row(["On", "Off"], 0 if bool(prefs.auto_gas) else 1, _pick_auto))
 	body.add_child(home.section(tr("Ghosts in Time Trial")))
 	body.add_child(home.choice_row(["On", "Off"], 0 if bool(prefs.ghosts) else 1, _pick_ghosts))
 	# paint and vehicle: the Garage (Landing)

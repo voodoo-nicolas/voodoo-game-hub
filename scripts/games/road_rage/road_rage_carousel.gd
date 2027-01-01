@@ -416,7 +416,7 @@ class Menu extends Base:
 		bars[id] = [bar, back]
 		return scr
 
-	func _go(word: String, cb: Callable, tint: Color = S.GO) -> Button:
+	func _go(word: String, cb: Callable, tint: Color = S.PLAY) -> Button:
 		var b = S.RaceButton.make("go", kit.tr(word), cb)
 		b.name = "Go"
 		b.tint = tint
@@ -906,7 +906,7 @@ class Menu extends Base:
 		var word: String = {"own": kit.tr("Already yours"), "free": kit.tr("Get it"), "earn": kit.tr("Earn it")}.get(st, kit.tr("Buy"))
 		car_btn.say(word.to_upper() if st != "buy" else "%s  %d" % [word.to_upper(), int(it.price)], "", "coin" if st == "buy" else "")
 		car_btn.disabled = st in ["own", "earn"] or (st == "buy" and g.coins() < int(it.price) and not HomeKit.can_offer())
-		car_btn.tint = S.GO if st != "buy" else S.GOLD
+		car_btn.tint = S.PLAY if st != "buy" else S.GOLD
 		car_btn.queue_redraw()
 		match st:
 			"earn": need_lbl.text = "★ " + g.need_text(it.need)
