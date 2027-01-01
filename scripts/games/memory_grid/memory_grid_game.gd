@@ -371,6 +371,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help (money model, owner 2026-12-23)
 		"help": preload("res://scripts/games/memory_grid/memory_grid_help.gd"),
 		"info": info,
+		"play_look": "recall", "play_color": Color("ffb02e"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "Tiles light up — tap the same ones back. The grid keeps growing.",
 		"logo": _draw_home_logo,
