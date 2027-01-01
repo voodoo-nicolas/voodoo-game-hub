@@ -27,3 +27,4 @@ hanoi|one Options menu, four coloured discs on a peg for Single player / Resume 
 trace_it|one Options menu, a coral brush stroke for the main button / Draw it / Try again instead of green, no suggestions during play|game
 tri_peaks|one Options menu, three snowy peaks for Classic / Resume / New deal instead of green, no suggestions during play|game
 trivia|one Options menu, a quiz buzzer for Play / Resume / Play Again instead of green, no suggestions during play|game
+trivia_battle|one Options menu, a yellow lightning bolt for MULTIPLAYER / Resume / Play Again instead of green, no suggestions during play|game
