@@ -439,6 +439,7 @@ func _build_home() -> void:
 		"daily_helps": true,   # one help every 12 h, subscribers 5 a day
 		"options": func(body): extras.options(body),
 		"info": info,
+		"play_look": "stone", "play_color": Color("d8b07a"),  # STANDARDS §9.8a
 		"accent": HomeKit.GOLD,
 		"subtitle": "Line up three to form a mill and take a piece.",
 		"logo": _draw_home_logo,
