@@ -3246,6 +3246,9 @@ def cmd_solo(args) -> None:
 
 PC_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "VoodooGameHub"
 PC_PRESET = "WindowsTest"  # all_resources: every game bundled, no downloads
+# 2027-01-01: the whole hub is a 680 MB file now and the export took 1156 s on the owner's PC; at 900 s the tool gave up
+# and left a half-written Voodoo.pck*.tmp behind (2026-12-29 and 2027-01-01).
+PC_EXPORT_TIMEOUT = 2400
 
 
 def cmd_pc(_args) -> None:
@@ -3256,7 +3259,7 @@ def cmd_pc(_args) -> None:
     require_private()
     PC_DIR.mkdir(parents=True, exist_ok=True)
     exe = PC_DIR / "Voodoo.exe"
-    code, log = run_godot("--export-debug", PC_PRESET, str(exe), timeout=900)
+    code, log = run_godot("--export-debug", PC_PRESET, str(exe), timeout=PC_EXPORT_TIMEOUT)
     if code != 0 or not exe.is_file():
         print(log)
         raise ToolError("Windows export failed")
@@ -3822,7 +3825,7 @@ def cmd_release(args) -> None:
     # The PC build updates itself from this file (scripts/common/pc_updater.gd):
     # the same pack `hub.py pc` makes, named voodoo-pc-v<version>.pck.
     pc_pck = ROOT / f"builds/voodoo-pc-v{version}.pck"
-    code, log = run_godot("--export-pack", PC_PRESET, str(pc_pck), timeout=900)
+    code, log = run_godot("--export-pack", PC_PRESET, str(pc_pck), timeout=PC_EXPORT_TIMEOUT)
     if code != 0 or not pc_pck.is_file():
         print(log)
         raise ToolError("PC pack export failed")
