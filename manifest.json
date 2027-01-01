@@ -346,7 +346,7 @@
     "bolt_towers": {"version": 3, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/bolt_towers.pck", "scene": "res://scenes/games/bolt_towers/bolt_towers.tscn", "updated": "2026-12-31"},
     "digit_danger": {"version": 2, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/digit_danger.pck", "scene": "res://scenes/games/digit_danger/digit_danger.tscn", "updated": "2026-12-31"},
     "turned2": {"version": 5, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/turned2.pck", "scene": "res://scenes/games/turned2/turned2.tscn", "updated": "2026-12-28"},
-    "throttle": {"version": 12, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/throttle.pck", "scene": "res://scenes/games/throttle/throttle.tscn", "updated": "2026-12-31"},
+    "throttle": {"version": 13, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/throttle.pck", "scene": "res://scenes/games/throttle/throttle.tscn", "updated": "2027-01-01"},
     "last_shift2": {"version": 1, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/last_shift2.pck", "scene": "res://scenes/games/last_shift2/last_shift2.tscn", "updated": "2026-12-27"},
     "wave_kings": {"version": 3, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/wave_kings.pck", "scene": "res://scenes/games/wave_kings/wave_kings.tscn", "updated": "2026-12-31"},
     "techwars": {"version": 7, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/techwars.pck", "scene": "res://scenes/games/techwars/techwars.tscn", "updated": "2027-01-01"},
