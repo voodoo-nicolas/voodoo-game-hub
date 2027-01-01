@@ -1276,7 +1276,7 @@ const PLAY_LOOKS := ["ticket", "arrow", "ribbon", "slash", "keycap", "plaque", "
 	"chip", "card", "plank", "stone", "pencil", "tiles", "bubble", "neon", "bulbs", "scroll", "hazard", "pixel",
 	"candy", "die", "gem", "wave", "flag", "target", "chalk", "patch", "rope", "paper", "bolt", "planet", "leaf",
 	"bone", "hud", "domino", "brick", "book", "crown", "bar", "kerb", "film", "carton", "piece", "bullet", "coffin", "buzzer", "cell", "gostone", "rack",
-	"fan", "heart", "fish", "hexes", "photo", "marble", "candle", "wheel", "grid", "path", "clue", "pads", "synapse", "cord", "flame", "cup", "lamps", "recall", "mahjong", "seeds", "dots", "signpost", "pair", "mine", "tee", "sonar", "palette", "pool", "pyramid", "discs", "signal", "scope", "lily", "asteroid", "helm", "cloud", "pig", "calc", "flaps", "snake", "jet", "planchette", "warp", "nine", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo"]
+	"fan", "heart", "fish", "hexes", "photo", "marble", "candle", "wheel", "grid", "path", "clue", "pads", "synapse", "cord", "flame", "cup", "lamps", "recall", "mahjong", "seeds", "dots", "signpost", "pair", "mine", "tee", "sonar", "palette", "pool", "pyramid", "discs", "signal", "scope", "lily", "asteroid", "helm", "cloud", "pig", "calc", "flaps", "snake", "jet", "planchette", "warp", "nine", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo", "web", "slabs", "peaks", "chain"]
 ## Only these nine are ever picked by themselves; the others are chosen for a game (cfg "play_look").
 const PLAY_AUTO := 9
 const PLAY_COLOURS := [Color("ff8a2a"), Color("ff4d5e"), Color("ec4fa8"), Color("9b4dff"), Color("2aa8ff"), Color("17c3c9"), Color("ffc533")]
@@ -1365,7 +1365,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	plate.queue_redraw()
 	var h := maxf(b.size.y, b.custom_minimum_size.y)
 	var left: float = {"medal": h + 8.0, "slash": 44.0, "ticket": 34.0, "ribbon": 40.0, "chevrons": 52.0,
-		"chip": h + 10.0, "piece": h + 10.0, "gostone": h + 10.0, "rack": h * 0.92, "fan": h * 1.25, "fish": h * 0.84, "grid": h * 1.12, "path": h * 1.55, "clue": h * 1.22, "pads": h + 8.0, "synapse": h * 1.05, "cord": h * 0.95, "flame": h * 0.5, "cup": h * 1.3, "lamps": h * 1.25, "recall": h * 1.25, "mahjong": h * 0.95, "seeds": h * 1.15, "dots": h * 0.95, "signpost": h * 0.5, "pair": h * 1.3, "mine": h * 1.1, "tee": h * 0.95, "sonar": h * 1.05, "palette": h * 1.35, "pool": h * 0.9, "pyramid": h * 1.35, "discs": h * 1.35, "signal": h * 1.25, "scope": h * 1.1, "lily": h * 1.3, "asteroid": h * 1.15, "helm": h * 1.1, "cloud": h * 0.6, "pig": h * 1.15, "calc": h * 1.15, "flaps": h * 0.4, "snake": h * 1.1, "jet": h * 1.25, "planchette": h * 1.1, "warp": h * 1.0, "nine": h * 1.15, "tank": h * 1.35, "arcana": h * 1.0, "lodge": h * 1.15, "pipe": h * 0.9, "wire": h * 0.9, "rungs": h * 0.55, "bonfire": h * 1.1, "portal": h * 1.1, "discs3": h * 1.2, "xo": h * 1.15, "hexes": h * 1.25, "photo": h * 1.0, "marble": h + 10.0, "candle": h * 0.62, "wheel": h + 10.0, "heart": h * 1.05, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
+		"chip": h + 10.0, "piece": h + 10.0, "gostone": h + 10.0, "rack": h * 0.92, "fan": h * 1.25, "fish": h * 0.84, "grid": h * 1.12, "path": h * 1.55, "clue": h * 1.22, "pads": h + 8.0, "synapse": h * 1.05, "cord": h * 0.95, "flame": h * 0.5, "cup": h * 1.3, "lamps": h * 1.25, "recall": h * 1.25, "mahjong": h * 0.95, "seeds": h * 1.15, "dots": h * 0.95, "signpost": h * 0.5, "pair": h * 1.3, "mine": h * 1.1, "tee": h * 0.95, "sonar": h * 1.05, "palette": h * 1.35, "pool": h * 0.9, "pyramid": h * 1.35, "discs": h * 1.35, "signal": h * 1.25, "scope": h * 1.1, "lily": h * 1.3, "asteroid": h * 1.15, "helm": h * 1.1, "cloud": h * 0.6, "pig": h * 1.15, "calc": h * 1.15, "flaps": h * 0.4, "snake": h * 1.1, "jet": h * 1.25, "planchette": h * 1.1, "warp": h * 1.0, "nine": h * 1.15, "tank": h * 1.35, "arcana": h * 1.0, "lodge": h * 1.15, "pipe": h * 0.9, "wire": h * 0.9, "rungs": h * 0.55, "bonfire": h * 1.1, "portal": h * 1.1, "discs3": h * 1.2, "xo": h * 1.15, "web": h * 1.1, "slabs": h * 1.2, "peaks": h * 1.45, "chain": h * 1.35, "hexes": h * 1.25, "photo": h * 1.0, "marble": h + 10.0, "candle": h * 0.62, "wheel": h + 10.0, "heart": h * 1.05, "die": h + 6.0, "planet": h * 1.25 + 8.0, "target": h + 10.0, "pencil": h * 0.55, "scroll": 44.0, "hazard": 54.0,
 		"bone": h * 0.5, "leaf": h * 0.5, "bolt": 44.0, "domino": h * 0.72, "book": 46.0, "gem": h * 0.34, "bar": h * 0.32, "card": h * 0.4,
 		"paper": 50.0, "hud": 34.0, "carton": 58.0, "bullet": h * 0.32, "coffin": h * 0.42, "buzzer": h * 0.4, "cell": h * 1.0}.get(look, 24.0)
 	var right: float = {"arrow": h * 0.4 + 10.0, "ticket": 64.0, "ribbon": 40.0, "chevrons": 52.0, "slash": 30.0, "flame": h * 0.5, "seeds": h * (1.15 if h < 90.0 else 0.4), "dots": h * 0.95, "signpost": h * 0.6, "pool": h * 0.9, "tee": h * 0.8, "jet": h * 0.3, "pipe": h * 0.6, "wire": h * 0.9, "rungs": h * 0.55, "arcana": h * 0.35, "warp": h * 0.3, "cloud": h * 0.6, "snake": h * 0.5, "lily": h * 0.6,
@@ -1376,7 +1376,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 		sb.content_margin_left = left
 		sb.content_margin_right = right
 		sb.content_margin_top = {"crown": h * 0.2, "flame": h * 0.24, "cloud": h * 0.22, "flaps": h * 0.24, "snake": h * 0.14, "film": h * 0.14, "kerb": h * 0.1}.get(look, 4.0)
-		sb.content_margin_bottom = h * 0.26 if look in ["crown", "coffin", "cell", "photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "path", "clue", "pads", "synapse", "cord", "flame", "cup", "lamps", "recall", "mahjong", "seeds", "dots", "signpost", "pair", "mine", "tee", "sonar", "palette", "pool", "pyramid", "discs", "signal", "scope", "lily", "asteroid", "helm", "cloud", "pig", "calc", "flaps", "snake", "jet", "planchette", "warp", "nine", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo", "fan", "marble", "candle", "wheel"] and b.get_children().any(func(k): return k is Label and k.visible) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0, "buzzer": h * 0.24}.get(look, 4.0)
+		sb.content_margin_bottom = h * 0.26 if look in ["crown", "coffin", "cell", "photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "path", "clue", "pads", "synapse", "cord", "flame", "cup", "lamps", "recall", "mahjong", "seeds", "dots", "signpost", "pair", "mine", "tee", "sonar", "palette", "pool", "pyramid", "discs", "signal", "scope", "lily", "asteroid", "helm", "cloud", "pig", "calc", "flaps", "snake", "jet", "planchette", "warp", "nine", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo", "web", "slabs", "peaks", "chain", "fan", "marble", "candle", "wheel"] and b.get_children().any(func(k): return k is Label and k.visible) else {"keycap": 10.0, "film": h * 0.14, "kerb": h * 0.1, "target": h * 0.16, "wave": 0.0, "buzzer": h * 0.24}.get(look, 4.0)
 		b.add_theme_stylebox_override(st, sb)
 	if look in ["medal", "chip", "hexes", "pads", "dots", "pool"] and b.text.begins_with("▶"):   # they carry a triangle of their own
 		b.text = b.text.trim_prefix("▶").strip_edges()
@@ -1393,7 +1393,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 			ink = Color("3a2310")
 		"neon":
 			ink = color.lerp(Color.WHITE, 0.55)
-		"plank", "stone", "brick", "book", "coffin", "hazard", "kerb", "film", "bulbs", "buzzer", "cell", "rack", "fish", "hexes", "photo", "heart", "grid", "flame", "cup", "lamps", "recall", "seeds", "signpost", "pair", "mine", "sonar", "pool", "tee", "discs", "signal", "scope", "asteroid", "helm", "calc", "flaps", "snake", "lily", "pyramid", "jet", "planchette", "warp", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo":  # drawn darker than the colour itself
+		"plank", "stone", "brick", "book", "coffin", "hazard", "kerb", "film", "bulbs", "buzzer", "cell", "rack", "fish", "hexes", "photo", "heart", "grid", "flame", "cup", "lamps", "recall", "seeds", "signpost", "pair", "mine", "sonar", "pool", "tee", "discs", "signal", "scope", "asteroid", "helm", "calc", "flaps", "snake", "lily", "pyramid", "jet", "planchette", "warp", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo", "web", "slabs", "peaks", "chain":  # drawn darker than the colour itself
 			ink = Color("fff6e0")
 	var hide := look == "tiles"  # the plate writes the word itself, a letter to a tile
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
@@ -1401,7 +1401,7 @@ static func dress_button(b: Button, look: String, color: Color) -> void:
 	for c in b.get_children():
 		if c is Label:   # the small line under PLAY ("Normal", "Level 12")
 			c.add_theme_color_override("font_color", Color(ink, 0.9))
-			if look in ["photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "path", "clue", "pads", "synapse", "cord", "flame", "cup", "lamps", "recall", "mahjong", "seeds", "dots", "signpost", "pair", "mine", "tee", "sonar", "palette", "pool", "pyramid", "discs", "signal", "scope", "lily", "asteroid", "helm", "cloud", "pig", "calc", "flaps", "snake", "jet", "planchette", "warp", "nine", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo", "fan", "marble", "candle", "wheel"] and not c.has_meta("shifted"):   # under the word, inside the shape
+			if look in ["photo", "heart", "hexes", "fish", "gostone", "rack", "grid", "path", "clue", "pads", "synapse", "cord", "flame", "cup", "lamps", "recall", "mahjong", "seeds", "dots", "signpost", "pair", "mine", "tee", "sonar", "palette", "pool", "pyramid", "discs", "signal", "scope", "lily", "asteroid", "helm", "cloud", "pig", "calc", "flaps", "snake", "jet", "planchette", "warp", "nine", "tank", "arcana", "lodge", "pipe", "wire", "rungs", "bonfire", "portal", "discs3", "xo", "web", "slabs", "peaks", "chain", "fan", "marble", "candle", "wheel"] and not c.has_meta("shifted"):   # under the word, inside the shape
 				c.set_meta("shifted", true)
 				c.offset_left += left
 				c.offset_right -= right
@@ -1852,6 +1852,64 @@ class _PlayPlate extends Control:
 						draw_line(cm + Vector2(-r9, r9), cm + Vector2(r9, -r9), Color("ffd23c"), 4.0, true)
 					elif i in [2, 3]:
 						draw_arc(cm, r9, 0, TAU, 18, Color("7fe8ff"), 4.0, true)
+			"web":  # a cobweb in the corner, its owner hanging from a thread
+				_round(Rect2(drop, Vector2(w, h)), shade, 14)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.72), 14)
+				_frame(Rect2(sink, Vector2(w, h)), c, 3.0, 14)
+				var wc := Vector2(6, 6) + sink
+				var silk := Color(1, 1, 1, 0.6)
+				for i in 5:
+					draw_line(wc, wc + Vector2.RIGHT.rotated(PI * 0.5 * i / 4.0) * h * (0.86 if i in [0, 4] else 0.98), silk, 2.0, true)
+				for ring in 4:
+					var rr: float = h * (0.24 + 0.2 * ring)
+					for i in 4:
+						var w1 := wc + Vector2.RIGHT.rotated(PI * 0.5 * i / 4.0) * rr
+						var w2 := wc + Vector2.RIGHT.rotated(PI * 0.5 * (i + 1) / 4.0) * rr
+						draw_polyline(PackedVector2Array([w1, (w1 + w2) / 2.0 + (wc - (w1 + w2) / 2.0) * 0.1, w2]), silk, 2.0, true)
+				var sp := Vector2(h * 0.84, h * 0.62) + sink
+				draw_line(Vector2(sp.x, 4.0 + sink.y), sp, silk, 2.0, true)
+				for side in [-1.0, 1.0]:
+					for i in 4:
+						var ly := (i - 1.5) * h * 0.055
+						var knee := sp + Vector2(side * h * 0.15, ly * 2.0 - h * 0.05)
+						draw_polyline(PackedVector2Array([sp + Vector2(0, ly * 0.5), knee, knee + Vector2(side * h * 0.05, h * 0.1)]), c.lightened(0.25), 3.0, true)
+				draw_circle(sp + Vector2(0, h * 0.06), h * 0.11, c)
+				draw_circle(sp - Vector2(0, h * 0.06), h * 0.07, c.lightened(0.2))
+				for side in [-1.0, 1.0]:
+					draw_circle(sp + Vector2(side * h * 0.028, -h * 0.07), h * 0.018, Color.WHITE)
+			"slabs":  # slabs piled up, each a little off the one below
+				_round(Rect2(drop, Vector2(w, h)), shade, 10)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.55), 10)
+				_frame(Rect2(sink, Vector2(w, h)), c, 3.0, 10)
+				for i in 5:
+					var bw: float = h * (0.86 - 0.11 * i)
+					var bp := Vector2(h * 0.62 - bw / 2.0 + [0.0, 0.04, -0.02, 0.03, -0.01][i] * h, h * (0.76 - 0.155 * i)) + sink
+					var bc := Color.from_hsv(fmod(c.h + 0.07 * i, 1.0), 0.62, 0.98)
+					draw_rect(Rect2(bp, Vector2(bw, h * 0.14)), bc.darkened(0.28))
+					draw_rect(Rect2(bp, Vector2(bw, h * 0.07)), bc)
+					draw_rect(Rect2(bp + Vector2(bw - h * 0.07, 0), Vector2(h * 0.07, h * 0.14)), Color(0, 0, 0, 0.22))
+			"peaks":  # three snow-capped peaks under a low moon
+				_round(Rect2(drop, Vector2(w, h)), shade, 12)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.6), 12)
+				draw_circle(Vector2(h * 1.3, h * 0.26) + sink, h * 0.1, Color("fff0c0"))
+				for pk in [[0.36, 0.34, 0.34], [1.08, 0.4, 0.34], [0.72, 0.16, 0.44]]:
+					var top := Vector2(h * pk[0], h * pk[1]) + sink
+					var foot: float = h * 0.93 + sink.y
+					var half: float = h * pk[2] * 0.95
+					var slope: float = half / (foot - top.y)
+					draw_colored_polygon(PackedVector2Array([top, Vector2(top.x + half, foot), Vector2(maxf(8.0, top.x - half), foot)]), c.darkened(0.12))
+					draw_colored_polygon(PackedVector2Array([top, Vector2(top.x + half, foot), Vector2(top.x + half * 0.1, foot)]), c.darkened(0.38))
+					var cap := h * 0.2
+					draw_colored_polygon(PackedVector2Array([top, top + Vector2(slope * cap, cap), top + Vector2(slope * cap * 0.35, cap * 0.72), top + Vector2(0, cap * 1.1), top + Vector2(-slope * cap * 0.4, cap * 0.7), top + Vector2(-slope * cap, cap)]), Color("f8fbff"))
+				_frame(Rect2(sink, Vector2(w, h)), c, 3.0, 12)
+			"chain":  # links of a chain, each through the next
+				_round(Rect2(drop, Vector2(w, h)), shade, h * 0.5)
+				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.62), h * 0.5)
+				_frame(Rect2(sink, Vector2(w, h)), c, 3.0, h * 0.5)
+				for i in 3:
+					var lk := Rect2(Vector2(h * (0.2 + 0.31 * i), h * (0.3 if i != 1 else 0.41)) + sink, Vector2(h * 0.46, h * (0.4 if i != 1 else 0.18)))
+					_frame(lk.grow(1.0), Color(0, 0, 0, 0.45), h * 0.1 + 2.0, h * 0.2)
+					_frame(lk, c.lightened(0.15) if i != 1 else c.lightened(0.55), h * 0.085, h * 0.2)
 			"pyramid":  # sandstone blocks, a pyramid against the sun at one end
 				_round(Rect2(drop, Vector2(w, h)), shade, 6)
 				_round(Rect2(sink, Vector2(w, h)), c.darkened(0.45), 6)
