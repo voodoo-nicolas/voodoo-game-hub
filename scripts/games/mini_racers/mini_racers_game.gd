@@ -349,6 +349,7 @@ func _build_ui() -> void:
 		"play_sub": _play_text,
 		"restart": _restart,
 		"options": _options,
+		"options_controls": _options_controls,
 		"play_look": "own", "play_dress": _dress_play, "result_own": true,   # STANDARDS §9.8a: a ruler, as over the start line
 		"helps": [{"text": "⚡ Speed Burst", "how": "Three seconds of full speed, right away.", "action": _help_burst}],
 		"daily_helps": true,   # the money model (2026-12-23): 1 help, back after 12 h; subscribers 5 a day
@@ -1456,6 +1457,9 @@ func _on_pause() -> void:
 func _dress_play(b: Button) -> void:
 	Style.dress(b, str(skin) == "voodoo")
 
+func _options_controls(body: VBoxContainer) -> void:
+	body.add_child(home.opt_switch(tr("Accelerate by itself"), bool(prefs.auto_gas), _pick_auto))
+
 func _options(body: VBoxContainer) -> void:
 	body.add_child(home.section(tr("Your name")))
 	var nm := LineEdit.new()
@@ -1475,7 +1479,6 @@ func _options(body: VBoxContainer) -> void:
 	body.add_child(nm)
 	body.add_child(home.section(tr("Speed class")))
 	body.add_child(home.choice_row(SPEED_NAMES, int(prefs.speed), _pick.bind("speed")))
-	body.add_child(home.opt_switch(tr("Accelerate by itself"), bool(prefs.auto_gas), _pick_auto))
 	body.add_child(home.opt_switch(tr("Ghosts in Time Trial"), bool(prefs.ghosts), _pick_ghosts))
 	# paint and vehicle: the Garage (Landing)
 
