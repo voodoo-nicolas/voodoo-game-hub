@@ -79,7 +79,7 @@ PROOF_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".txt", ".md", ".html", "
 
 PACES = ["slow", "moderate", "fast"]
 BASE_GENRES = ["Classical", "Ambient", "Lo-fi", "Jazz", "Electronic", "Synthwave", "Techno",
-               "Chiptune", "Rock", "Metal", "Orchestral", "Latin", "Other",
+               "Chiptune", "Rock", "Metal", "Orchestral", "Latin", "Other", "Chill", "Blues", "Reggae",
                "Menu"]    # Menu = the hub's own screens (Music.HUB_GENRE): never played in a game
 # STANDARDS §10: own work, CC0, CC-BY; royalty-free / bought need their written
 # licence on file; never NC or ND. AI tracks: the tool's plan must allow
