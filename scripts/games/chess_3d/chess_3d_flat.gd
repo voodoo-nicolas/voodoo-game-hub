@@ -17,7 +17,7 @@ signal settled
 const Pieces = preload("res://scripts/games/chess_3d/chess_3d_pieces.gd")
 const SoundLib = preload("res://scripts/games/chess_3d/sound_lib.gd")
 const NONE := Vector2i(-1, -1)
-enum Mark { NO, PICKED, DOT, RING, LAST, CHECK, HINT }   # as in chess_3d_world.gd
+enum Mark { NO, PICKED, DOT, RING, LAST, CHECK, HINT, STAR }   # as in chess_3d_world.gd
 const KING := 6
 const SLIDE := 0.22               # seconds a piece takes at full speed
 
@@ -302,6 +302,8 @@ func _draw() -> void:
 				draw_rect(rect.grow(-rect.size.x * 0.06), Color(0.98, 0.14, 0.1, 0.6), false, maxf(3.0, m.cell * 0.07))
 			Mark.HINT:
 				draw_rect(rect.grow(-2), Color("2bff88"), false, maxf(3.0, m.cell * 0.06))
+			Mark.STAR:
+				_draw_star(rect)
 	if coords:
 		_draw_coords(m, light, dark)
 	# Pieces, the far rows first: a tall piece stands in front of the one behind it. Moving ones last, on top.
@@ -366,6 +368,20 @@ func _draw_lying(v: int, rect: Rect2) -> void:
 	draw_set_transform(rect.get_center() + Vector2(0, rect.size.y * 0.12), PI * 0.5, Vector2.ONE)
 	_draw_piece(v, Rect2(-rect.size * 0.5, rect.size))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+## A lesson's star: a square to step on.
+func _draw_star(rect: Rect2) -> void:
+	var c := rect.get_center()
+	var outer_r := rect.size.x * 0.32
+	var pts := PackedVector2Array()
+	for i in range(10):
+		var a := -PI / 2.0 + i * PI / 5.0
+		var rad := outer_r if i % 2 == 0 else outer_r * 0.45
+		pts.append(c + Vector2(cos(a), sin(a)) * rad)
+	draw_colored_polygon(pts, Color("ffcc33"))
+	var closed := pts.duplicate()
+	closed.append(pts[0])
+	draw_polyline(closed, Color("7a4a00"), maxf(1.5, rect.size.x * 0.03), true)
 
 ## The rim: wood or stone with a bevel, a shadow on the table and a thin inlay round the squares.
 func _draw_frame(outer: Rect2, m: Dictionary, col: Color) -> void:

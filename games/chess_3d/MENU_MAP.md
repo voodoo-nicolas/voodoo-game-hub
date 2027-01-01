@@ -26,7 +26,12 @@ Built up step by step with the game (docs/claude/chess-3d.md "Where the build st
 | (new) | Replay: first, back, play / stop, on, last; copy PGN / FEN | the play screen's bottom row while a finished game is watched; result card > Replay |
 | (new) | Copy PGN, copy FEN | play screen, More |
 | (new) | Board view 3D / 2D; Animation Full / Fast / Off | ⚙ Options (top two rows) |
-| *(coming)* | Lessons, daily lesson, points shop | MODES > LEARN |
+| (new) | Lessons (43 boards in 10 lessons) | MODES > LEARN > LESSONS (a list card; a lesson starts) |
+| (new) | Daily Lesson (three boards) | MODES > LEARN > DAILY (starts) |
+| (new) | Points shop: boards, flat piece sets | MODES > LEARN > SHOP (a card) |
+| (new) | In a lesson: Hint (free), Retry, Next | the play screen's bottom row, in place of Undo / Hint / More |
+| (new) | After a lesson: Next lesson, Lessons, Home | the lesson's end card |
+| (new) | Skull mode (the neon board) | the Landing's 💀 badge; ⚙ Options > Look |
 | *(coming)* | Sets: pick, try, unlock | Landing > SETS |
 
 ## Screens
@@ -34,7 +39,8 @@ Built up step by step with the game (docs/claude/chess-3d.md "Where the build st
 | Screen | Budget | Picture | Thread |
 |---|---|---|---|
 | Landing | PLAY + 1 (MODES; SETS coming) + 2 icons | the live board, a battle playing itself | the figures |
-| MODES | 3 doors (4 when LEARN is in) + clock chip | rook and knight / a light and a dark king / three pawns | knight |
+| MODES | 4 doors, 2 x 2, + clock chip | rook and knight / a light and a dark king / three pawns / a bishop under a star | knight |
+| LEARN | 3 doors | a pawn under a star / a calendar leaf / a corner of a board with a coin | knight |
 | LEVEL | 3 doors + army chip | pawn / knight + bishop / rook + queen + king | knight |
 | CLOCK | 4 doors, 2 x 2 | clock faces: the red slice is the time | knight |
 | YOUR ARMY | 2 arrows + 2 doors | a light king, a dark king in the picked colour | the kings |

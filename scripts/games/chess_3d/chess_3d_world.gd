@@ -13,7 +13,7 @@ const Figure = preload("res://scripts/games/chess_3d/chess_3d_figure.gd")
 const SoundLib = preload("res://scripts/games/chess_3d/sound_lib.gd")
 const Signs = preload("res://scripts/games/chess_3d/chess_3d_signs.gd")
 const NONE := Vector2i(-1, -1)
-enum Mark { NO, PICKED, DOT, RING, LAST, CHECK, HINT }
+enum Mark { NO, PICKED, DOT, RING, LAST, CHECK, HINT, STAR }   # STAR: a lesson's square to step on
 
 ## attacker -> [[clip, what the other one does], ...]; the last blow always kills
 const FIGHT := {
@@ -29,11 +29,29 @@ const BOARD_CODE := """
 shader_type spatial;
 uniform int marks[64];
 uniform float beat = 0.0;
+uniform vec3 light_a = vec3(0.34, 0.27, 0.18);
+uniform vec3 light_b = vec3(0.45, 0.37, 0.26);
+uniform vec3 dark_a = vec3(0.022, 0.026, 0.05);
+uniform vec3 dark_b = vec3(0.042, 0.048, 0.085);
+uniform float neon = 0.0;
+uniform vec3 neon_tint = vec3(0.16, 0.9, 1.0);
 varying vec3 at;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
 float noise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y);
+}
+float star5(vec2 p, float r, float rf) {      // distance to a five-pointed star, below zero inside
+	const vec2 k1 = vec2(0.809016994375, -0.587785252292);
+	const vec2 k2 = vec2(-0.809016994375, -0.587785252292);
+	p.x = abs(p.x);
+	p -= 2.0 * max(dot(k1, p), 0.0) * k1;
+	p -= 2.0 * max(dot(k2, p), 0.0) * k2;
+	p.x = abs(p.x);
+	p.y -= r;
+	vec2 ba = rf * vec2(-k1.y, k1.x) - vec2(0.0, 1.0);
+	float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r);
+	return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
 }
 void vertex() { at = VERTEX; }
 void fragment() {
@@ -44,8 +62,8 @@ void fragment() {
 	vec2 q = p * 1.3 + cell * 7.3;
 	float n = noise(q * 2.0) * 0.6 + noise(q * 5.0) * 0.4;
 	float vein = smoothstep(0.06, 0.0, abs(n - 0.5)) * 0.5;
-	vec3 light_c = mix(vec3(0.34, 0.27, 0.18), vec3(0.45, 0.37, 0.26), n) - vein * 0.08;
-	vec3 dark_c = mix(vec3(0.022, 0.026, 0.05), vec3(0.042, 0.048, 0.085), n) + vein * 0.03;
+	vec3 light_c = mix(light_a, light_b, n) - vein * 0.08;
+	vec3 dark_c = mix(dark_a, dark_b, n) + vein * 0.03;
 	vec3 c = mix(light_c, dark_c, dark);
 	vec2 e = min(f, 1.0 - f);
 	float edge = min(e.x, e.y);
@@ -53,6 +71,7 @@ void fragment() {
 	int m = marks[int(cell.y) * 8 + int(cell.x)];
 	float d = length(f - 0.5);
 	vec3 g = vec3(0.0);
+	float ink = 0.0;
 	float frame = smoothstep(0.10, 0.03, edge);
 	if (m == 1) { g = vec3(1.0, 0.75, 0.2) * (0.30 + frame * (0.8 + 0.3 * beat)); }
 	else if (m == 2) { g = vec3(0.25, 1.0, 0.45) * (smoothstep(0.17, 0.14, d) * (0.75 + 0.35 * beat) + 0.05); }
@@ -60,8 +79,13 @@ void fragment() {
 	else if (m == 4) { g = vec3(0.35, 0.55, 1.0) * (0.10 + frame * 0.35); }
 	else if (m == 5) { g = vec3(1.0, 0.08, 0.05) * (0.35 + frame + 0.35 * beat); }
 	else if (m == 6) { g = vec3(0.2, 0.95, 1.0) * (0.25 + frame * (0.8 + 0.6 * beat)); }
-	ALBEDO = c * (1.0 - 0.88 * clamp(max(g.r, max(g.g, g.b)), 0.0, 1.0));   // a mark covers the stone, so it reads on light squares too
-	EMISSION = g * 0.62;
+	else if (m == 7) {
+		float sd = star5(vec2(f.x - 0.5, 0.5 - f.y), 0.36, 0.45);
+		g = vec3(1.0, 0.72, 0.08) * smoothstep(0.0, -0.02, sd) * (1.05 + 0.3 * beat);
+		ink = smoothstep(0.055, 0.025, abs(sd));       // a dark rim: it reads on a light square too
+	}
+	ALBEDO = c * (1.0 - 0.88 * clamp(max(ink, max(g.r, max(g.g, g.b))), 0.0, 1.0));   // a mark covers the stone, so it reads on light squares too
+	EMISSION = g * 0.62 + neon_tint * neon * smoothstep(0.05, 0.0, edge) * 0.5;
 	ROUGHNESS = 0.38 + 0.25 * n;
 	SPECULAR = 0.45;
 }
@@ -290,6 +314,26 @@ func _letter(text: String, at: Vector3, near: float) -> void:
 	_letters.append(l)
 
 ## The letters and numbers on the rim (Options > Show > Coordinates).
+## The squares' colours: {} = the board as it was built; a look of chess_3d_styles.gd; `glow` = the Skull look's lit lines.
+func set_board_look(style: Dictionary, glow: bool = false) -> void:
+	if _board_mat == null:
+		return
+	if style.is_empty():
+		for key in ["light_a", "light_b", "dark_a", "dark_b"]:
+			_board_mat.set_shader_parameter(key, null)
+	else:
+		var l: Color = (style.light as Color).srgb_to_linear()
+		var d: Color = (style.dark as Color).srgb_to_linear()
+		var lift := 2.2 if glow else 1.0               # the neon board's two blues are close: the light one is lifted
+		_board_mat.set_shader_parameter("light_a", Vector3(l.r, l.g, l.b) * 0.44 * lift)
+		_board_mat.set_shader_parameter("light_b", Vector3(l.r, l.g, l.b) * 0.60 * lift)
+		_board_mat.set_shader_parameter("dark_a", Vector3(d.r, d.g, d.b) * 0.40)
+		_board_mat.set_shader_parameter("dark_b", Vector3(d.r, d.g, d.b) * 0.62)
+	_board_mat.set_shader_parameter("neon", 1.0 if glow else 0.0)
+	if glow and style.has("frame"):
+		var fcol: Color = style.frame
+		_board_mat.set_shader_parameter("neon_tint", Vector3(fcol.r, fcol.g, fcol.b))
+
 func set_coords(on: bool) -> void:
 	for l in _letters:
 		l.visible = on

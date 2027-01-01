@@ -37,14 +37,15 @@ colours, their alpha says what an army recolours (KEEP / CLOTH / METAL; `LOOK` i
 ## Tests and pictures
 - `tools/test_chess_3d.gd -- world <seed>` (random games through the match's events: figures = pieces after every move, about 35 s),
   `-- rules` (perft on the six standard positions + every draw and special move, about 40 s; `rules full` = all 20 counts, 2.5 min),
-  `-- match` (events, take-back, clocks, resign, save), `-- game` (real scene, throwaway APPDATA).
+  `-- match` (events, take-back, clocks, resign, save), `-- lessons` (every lesson board), `-- flat <seed>`, `-- game` (real scene, throwaway
+  APPDATA; its waits on a Timer need tens of real seconds: without a window a frame counts as 1/60 s however long it took).
 - `python tools/chess_3d_copy.py` makes a small copy of the game (default `D:/code/worktrees/_chess3d/proj`) that Godot runs at once, with
   no import and no shared lock: all four tests run there (`godot --headless --audio-driver Dummy --path <copy> --script res://tools/test_chess_3d.gd -- match`).
 - `python tools/look_chess_3d.py <name> "<shots>"`: board and any fight from a FEN + move at given seconds, hidden desktop. `--project <folder>` with a
   copy of the game's files runs without import and without the shared lock.
 
 ## Not built
-Skull mode, playing a friend or online, clocks, puzzles, cloud save, own hub pictures (tile and hero are Chess's), more fight variants. Not hand-played,
+Playing a friend or online, puzzles, own hub pictures (tile and hero are Chess's), more fight variants. Not hand-played,
 not tried on a phone, sounds unheard.
 
 ## First start (measured 2026-12-31, blanca, exported PC build, Forward+)
@@ -60,6 +61,15 @@ True first start: the Landing stands still 14.9 s + 5.5 s once (shaders), then t
 - Colours: `COLORS` in `chess_3d_figure.gd` (name, cloth, the enemy's colour); `paint(color, army)` dyes both armies, `sign_look` the flat signs. White keeps light armour, Black dark. Pref `color`.
 
 ## Where the build stands (second work order; update after every step)
+- 2027-01-01 step 8 done: lessons, the Daily Lesson, the points shop and Skull mode. `_school` (controller, like `_shelf`) over `_lessons`
+  (the 43 boards, Chess 3D's own copy; its daily seed differs from Chess's). **A lesson board is a match** started `"free"` from the
+  board's position (no kings needed), so either view shows it and a capture is a fight. `_apply` hands the move to `school.move`, which
+  plays it and keeps a verdict; the verdict is spoken in `school.settled()` once the view is done; a wrong move goes back after 0.9 s
+  (`_restore` also trims the match's lists). On "collect" boards the turn is handed back to White after every move. While a lesson is on
+  nothing is saved, counted or kept as an ongoing game (`_on_turn` / `_on_ended` leave early). Stars = `Mark.STAR` (7) in both views.
+  Shop: a board look sets the 3D board's colours through the shader's `light_a/b`, `dark_a/b` (`world.set_board_look`; "wood" = the board
+  as built); piece sets are the flat board's. Skull mode: `_set_skin` -> `apply_look()` (neon board in both views, colder sky).
+  Test: `-- lessons` (every board as data and through a match; 9,829 checks).
 - 2026-12-31 step 7 done: the second view. `_flat` (the classic flat board, with `_pieces` and the pictures `games/chess_3d/pieces.png`,
   `grain.png`: Chess 3D's own copies) answers to the same calls as `_world`; the screen talks to `stage`, which is the flat board when
   Options > Board view is 2D and the world otherwise (always the world under the Landing). The flat board keeps its own copy of the

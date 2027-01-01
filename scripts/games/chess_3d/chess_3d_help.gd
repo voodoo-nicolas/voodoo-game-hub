@@ -23,6 +23,9 @@ const HOW := [
 	"Your last 50 finished games are in Records > My Games. Tap one to watch it again on the board, fights and all, or paste a game (PGN) or a position (FEN) copied from another chess app.",
 	"More also copies the game (PGN) or the position (FEN) for other chess apps.",
 	"Options > Board view switches between the 3D battle and a classic flat board, also in the middle of a game. Animation: Full, Fast, or Off for pieces that simply move.",
+	"Modes > Learn has 43 lesson boards, from how each piece moves to checkmate in two, and a Daily Lesson of three boards. A hint is free there and halves the board's points.",
+	"Points buy boards and flat piece sets in Modes > Learn > Shop. A board shows in both views. They never buy anything that changes the game.",
+	"💀 Skull mode on the first screen (or Options > Look) turns the board to neon.",
 ]
 const TIPS := [
 	"Bring out knights and bishops before the queen.",
@@ -30,10 +33,11 @@ const TIPS := [
 	"Before you move, look at what the enemy's last move attacks.",
 	"Not sure who is who? Turn on Piece signs in Options.",
 ]
-const STATS := ["Wins", "Losses", "Draws", "Best streak", "Captures", "Wins on Hard", "White wins", "Black wins"]
+const STATS := ["Wins", "Losses", "Draws", "Best streak", "Captures", "Wins on Hard", "White wins", "Black wins",
+	"Lessons solved", "Daily lessons"]
 ## STANDARDS §3b (1000 points per game): these counters get no tier badges.
 ## "White wins" / "Black wins" count games of two players on one phone.
-const NO_TIER_BADGES := ["Captures", "Losses", "Draws", "Wins on Hard", "White wins", "Black wins"]
+const NO_TIER_BADGES := ["Captures", "Losses", "Draws", "Wins on Hard", "White wins", "Black wins", "Lessons solved", "Daily lessons"]
 
 const ACHIEVEMENTS := [
 	{"id": "first", "icon": "⚔", "title": "First Strike", "desc": "Win a fight on the board", "key": "Captures", "at": 1},

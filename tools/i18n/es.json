@@ -23796,5 +23796,19 @@
  "Board view": "Vista del tablero",
  "Animation": "Movimiento de las piezas",
  "2D": null,
- "Options > Board view switches between the 3D battle and a classic flat board, also in the middle of a game. Animation: Full, Fast, or Off for pieces that simply move.": "Opciones > Vista del tablero cambia entre la batalla en 3D y un tablero plano clásico, también en medio de una partida. Movimiento de las piezas: completo, rápido, o sin él para que las piezas simplemente se muevan."
+ "Options > Board view switches between the 3D battle and a classic flat board, also in the middle of a game. Animation: Full, Fast, or Off for pieces that simply move.": "Opciones > Vista del tablero cambia entre la batalla en 3D y un tablero plano clásico, también en medio de una partida. Movimiento de las piezas: completo, rápido, o sin él para que las piezas simplemente se muevan.",
+ "chess3d-daily-%d": null,
+ "Next lesson": "Siguiente lección",
+ "⭐ %d points · spend them in the Shop": "⭐ %d puntos · gástalos en la Tienda",
+ "⭐ %d points to spend in the Shop": "⭐ %d puntos para gastar en la Tienda",
+ "2D pieces": "Piezas 2D",
+ "Daily lesson done!": "¡Lección diaria completada!",
+ "Earn points in Lessons, the Daily Lesson and by beating the computer. A board shows in both views; the pieces are those of the 2D board (Options > Board view).": "Gana puntos en las Lecciones, la Lección diaria y venciendo a la computadora. Un tablero se ve en las dos vistas; las piezas son las del tablero 2D (Opciones > Vista del tablero).",
+ "Hint: move the glowing piece to the glowing square. (Half points)": "Pista: mueve la pieza que brilla a la casilla que brilla. (Mitad de puntos)",
+ "LEARN": "APRENDER",
+ "Lesson complete!": "¡Lección completada!",
+ "Streak: %d days": "Racha: %d días",
+ "Modes > Learn has 43 lesson boards, from how each piece moves to checkmate in two, and a Daily Lesson of three boards. A hint is free there and halves the board's points.": "Modos > Aprender tiene 43 tableros de lección, desde cómo se mueve cada pieza hasta el jaque mate en dos, y una Lección diaria de tres tableros. Allí la pista es gratis y reduce a la mitad los puntos del tablero.",
+ "Points buy boards and flat piece sets in Modes > Learn > Shop. A board shows in both views. They never buy anything that changes the game.": "Con los puntos compras tableros y juegos de piezas planas en Modos > Aprender > Tienda. Un tablero se ve en las dos vistas. Nunca compran nada que cambie el juego.",
+ "💀 Skull mode on the first screen (or Options > Look) turns the board to neon.": "💀 El modo calavera en la primera pantalla (u Opciones > Aspecto) vuelve el tablero de neón."
 }

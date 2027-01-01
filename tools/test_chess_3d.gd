@@ -1,5 +1,7 @@
 extends SceneTree
-## Chess 3D without a window. Parts can run side by side: -- world <seed>   |   -- flat <seed>   |   -- rules [full]   |   -- match   |   -- game
+## Chess 3D without a window. Parts can run side by side: -- world <seed>   |   -- flat <seed>   |   -- rules [full]   |   -- match   |   -- lessons   |   -- game
+##   lessons: every lesson board and 400 days of Daily Lessons: a legal set-up, the hint solves it, the par is the
+##          fewest moves; each one is then played through a match, as the screen does; points and the shop
 ##   flat:  the same for the 2D view, which keeps its own copy of the position and changes it only from a move's
 ##          events: after every move of whole random games it holds exactly the engine's position
 ##   world: whole random games through the 3D view: after every move the figures stand exactly where the engine's
@@ -13,6 +15,8 @@ const E = preload("res://scripts/games/chess_3d/chess_3d_engine.gd")
 const World = preload("res://scripts/games/chess_3d/chess_3d_world.gd")
 const Match = preload("res://scripts/games/chess_3d/chess_3d_match.gd")
 const Flat = preload("res://scripts/games/chess_3d/chess_3d_flat.gd")
+const Lessons = preload("res://scripts/games/chess_3d/chess_3d_lessons.gd")
+const Progress = preload("res://scripts/games/chess_3d/chess_3d_progress.gd")
 var bad := 0
 var done := 0
 
@@ -31,6 +35,7 @@ func _run() -> void:
 	match a[0] if a.size() > 0 else "world":
 		"world": await _world(int(a[1]) if a.size() > 1 else 1)
 		"flat": await _flat(int(a[1]) if a.size() > 1 else 1)
+		"lessons": _lessons()
 		"rules": _rules(a.size() > 1 and a[1] == "full")
 		"match": _match()
 		"game": await _game()
@@ -323,6 +328,134 @@ func same(w: Node3D, e: E, what: String) -> void:
 				check(f.position.distance_to(World.spot(Vector2i(r, c))) < 0.02, what + ": stands on its square %s %s" % [f.type, f.position])
 				check(f.at_rest() or e.game_over, what + ": at rest, plays " + f.clip)
 	check(w.figures.size() == n and w._loose.is_empty() and not w.busy(), what + ": nothing left over")
+
+func _lessons() -> void:
+	var n := 0
+	for entry in Lessons.all_lessons():
+		var l: Dictionary = entry.lesson
+		check(l.has("intro") and l.has("title"), l.id + ": title and intro")
+		for i in l.boards.size():
+			_lesson_board(l.boards[i], "%s #%d" % [l.id, i + 1])
+			_lesson_through_match(l.boards[i], "%s #%d" % [l.id, i + 1])
+			n += 1
+	print("lesson boards: %d" % n)
+	check(n == Lessons.board_count() and n >= 40, "board_count")
+	var seen := {}
+	for day in range(20000, 20400):
+		var picks: Array = Lessons.daily_boards(day)
+		check(picks.size() == 3, "daily %d has 3 boards" % day)
+		for b in picks:
+			if not seen.has(b.fen):
+				_lesson_through_match(b, "daily %d %s" % [day, b.fen])
+			seen[b.fen] = true
+			_lesson_board(b, "daily %d %s" % [day, b.fen])
+	print("different daily boards over 400 days: %d" % seen.size())
+	check(seen.size() >= 30, "daily lessons vary")
+	# points, the shop, the daily streak
+	var tmp := "user://test_chess_3d_progress.json"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
+	var p = Progress.new(tmp)
+	p.data["points"] = 100
+	check(not p.buy("board", "walnut"), "can't buy what costs more than you have")
+	check(p.buy("board", "tournament") and p.points() == 20 and p.board_id() == "tournament", "buy and use a board")
+	check(p.mark_solved("rook_1") and not p.mark_solved("rook_1") and p.is_solved("rook_1"), "a board counts once")
+	check(p.mark_lesson_done("rook") and not p.mark_lesson_done("rook"), "a lesson counts once")
+	check(p.finish_daily() == Progress.POINTS_DAILY and p.daily_streak() == 1 and p.finish_daily() == 0, "the Daily Lesson pays once a day")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
+
+## The board as data: what tools/test_chess_lessons.gd checks for Chess, on Chess 3D's own copies.
+func _lesson_board(b: Dictionary, what: String) -> void:
+	var e := E.new()
+	e.load_fen(b.fen)
+	check(e.current_player == E.WHITE, what + ": White to move")
+	check(not e.is_in_check(E.BLACK), what + ": Black not in check at the start")
+	var goal: String = b.goal
+	check(goal == "escape" or not e.is_in_check(E.WHITE), what + ": White not in check unless escaping")
+	check(str(b.get("text", "")) != "", what + ": has a task")
+	for u in b.get("solution", []):
+		check(E.parse_uci(u).size() == 3, what + ": solution " + u + " parses")
+	match goal:
+		"collect":
+			var path: Array = Lessons.collect_solution(e, b.get("stars", []), 8)
+			check(not path.is_empty(), what + ": can be finished")
+			check(path.size() == int(b.par), what + ": par %d = fewest moves %d" % [int(b.par), path.size()])
+		"move":
+			check(not b.solution.is_empty() and b.has("why"), what + ": solution and why")
+			for u in b.solution:
+				var m := E.parse_uci(u)
+				check(e.clone().move(m.from, m.to, m.promo if m.promo > 0 else E.QUEEN).get("valid", false), what + ": " + u + " is legal")
+		"check":
+			var m := E.parse_uci(b.solution[0])
+			var c = e.clone()
+			check(c.move(m.from, m.to).get("valid", false) and c.is_in_check(E.BLACK), what + ": hint gives check")
+		"escape":
+			check(e.is_in_check(E.WHITE), what + ": White starts in check")
+			var m := E.parse_uci(b.solution[0])
+			var piece: int = e.board[m.from.x][m.from.y]
+			var target: int = e.board[m.to.x][m.to.y]
+			check(e.clone().move(m.from, m.to).get("valid", false), what + ": hint is legal")
+			match str(b.by):
+				"king": check(absi(piece) == E.KING, what + ": hint moves the king")
+				"capture": check(target < 0, what + ": hint captures")
+				"block": check(absi(piece) != E.KING and target == 0, what + ": hint blocks")
+		"mate1":
+			check(not e.mates_in_one().is_empty(), what + ": has a mate in one")
+			var m := E.parse_uci(b.solution[0])
+			check(e.clone().move(m.from, m.to).get("result_reason", "") == "checkmate", what + ": hint mates")
+		"mate2":
+			check(e.mates_in_one().is_empty(), what + ": no mate in one")
+			var m := E.parse_uci(b.solution[0])
+			check(e.forces_mate_in_two(m.from, m.to), what + ": first hint forces mate in two")
+			var c = e.clone()
+			c.move(m.from, m.to)
+			var any_mate := true
+			for reply in c.get_all_legal_moves(E.BLACK):
+				var c2 = c.clone()
+				c2.move(reply.from, reply.move.to)
+				if c2.mates_in_one().is_empty():
+					any_mate = false
+			check(any_mate, what + ": every reply allows mate")
+		_:
+			check(false, what + ": unknown goal " + goal)
+
+## The same board the way the screen plays it: a match started "free" from its position, the hint's moves as turns
+## with events (boards without kings included), and a flat board that follows them.
+func _lesson_through_match(b: Dictionary, what: String) -> void:
+	var m := Match.new()
+	m.start({"mode": "local", "fen": b.fen, "free": true})
+	var e: E = m.engine
+	check(m.start_fen == str(b.fen) and e.to_fen(1).split(" ")[0] == str(b.fen).split(" ")[0], what + ": the match stands on the board's position")
+	var f := Flat.new()
+	f.mute = true
+	f.plain = true
+	f.show_board(e.board)
+	var list: Array = []
+	match str(b.goal):
+		"collect":
+			list = Lessons.collect_solution(e, b.get("stars", []), 8)
+		_:
+			list = [b.solution[0]] if b.has("solution") else []
+	var stars: Array = (b.get("stars", []) as Array).duplicate()
+	for u in list:
+		var mv := E.parse_uci(u)
+		var t: Dictionary = m.play(mv.from, mv.to, mv.promo if mv.promo > 0 else E.QUEEN)
+		check(not t.is_empty() and not Match.event_of(t, "move").is_empty(), what + ": %s is a turn with events" % u)
+		f.play(t)
+		f.finish()
+		stars.erase(E.square_name(mv.to))
+		if str(b.goal) == "collect":       # Black never moves
+			e.current_player = E.WHITE
+			e.game_over = false
+			e.winner = 0
+			e.result_reason = ""
+	var same := true
+	for r in 8:
+		for c in 8:
+			same = same and int(f.board[r][c]) == int(e.board[r][c])
+	check(same, what + ": the flat board followed")
+	if str(b.goal) == "collect":
+		check(Lessons.collect_done(e.board, stars), what + ": collected through the match")
+	f.free()
 
 func same_flat(f: Flat, e: E, what: String) -> void:
 	var ok := f.board.size() == 8 and not f.busy()
@@ -691,6 +824,91 @@ func _game() -> void:
 	g._pick_anim(0)
 	var prefs = JSON.parse_string(FileAccess.get_file_as_string(g.PREFS_PATH))
 	check(int(prefs.view) == 0 and int(prefs.anim) == 0, "both choices are kept")
+	# lessons: a board is a match too, judged move by move
+	var before_points: int = g.progress.points()
+	var slots_before: int = Slots.load_all().size()
+	var arch_before: int = Arch.load_all().size()
+	g.school.start("rook")
+	check(g.school.on and g.school.board_i == 0 and g.school.stars.size() == 3 and g.world.figures.size() == 1 and not g.rows[0].visible and g.school.task.visible,
+		"the Rook lesson: one rook, three stars, the lesson's words instead of the game's rows")
+	check(g.world.mark_at(E.square_from_name("a6")) == World.Mark.STAR, "a star lies on its square")
+	var guard := 0
+	while not g.school.solved and guard < 8:
+		guard += 1
+		var path: Array = Lessons.collect_solution(g.engine, g.school.stars)
+		var mv := E.parse_uci(path[0])
+		g._on_square(mv.from)
+		g._on_square(mv.to)
+		g.world.finish()
+	check(g.school.solved and guard == 3 and g.school.next_btn.visible and g.progress.points() == before_points + Progress.POINTS_BOARD, "three moves collect the stars: solved at par, +%d points" % Progress.POINTS_BOARD)
+	g.school.next()
+	check(g.school.board_i == 1 and not g.school.solved and g.world.figures.size() == 4, "the next board: capture three pawns")
+	g.school.hint()
+	check(g.hint.size() == 2 and g.school.hint_used and g.world.mark_at(g.hint[1]) == World.Mark.HINT, "a hint glows")
+	guard = 0
+	while not g.school.solved and guard < 8:
+		guard += 1
+		var path2: Array = Lessons.collect_solution(g.engine, g.school.stars)
+		var mv2 := E.parse_uci(path2[0])
+		g._on_square(mv2.from)
+		g._on_square(mv2.to)
+		g.world.finish()
+	check(g.school.solved and g.progress.points() == before_points + Progress.POINTS_BOARD + Progress.POINTS_BOARD / 2, "with a hint: half the points")
+	g.school.next()
+	check(g.school.board_i == 2 and g.engine.board[7][1] == E.ROOK, "the third board: a skewer")
+	g._on_square(E.square_from_name("b1"))
+	g._on_square(E.square_from_name("b2"))
+	g.world.finish()
+	check(g.school.busy and not g.school.solved and g.school.note.text == g.tr("Not this time. Try again.") and not g._my_turn(), "a wrong move: told so, and no moving meanwhile")
+	await _wait(func(): return not g.school.busy, 40.0)     # the timer counts game time: slow without a window
+	check(g.engine.board[7][1] == E.ROOK and g.world.figures.has(E.square_from_name("b1")) and g.moves.is_empty(), "then it is taken back")
+	g._on_square(E.square_from_name("b1"))
+	g._on_square(E.square_from_name("e1"))
+	g.world.finish()
+	check(g.school.solved and g.school.note.text.begins_with(g.tr("A skewer!")), "the right move: solved, with the why")
+	g.school.next()
+	check(g.lesson_dialog.visible and g.progress.lesson_done("rook") and g.progress.points() == before_points + 2 * Progress.POINTS_BOARD + Progress.POINTS_BOARD / 2 + Progress.POINTS_LESSON,
+		"the lesson is complete: its bonus, and the card")
+	check(Slots.load_all().size() == slots_before and Arch.load_all().size() == arch_before, "a lesson is not a game: no slot, no entry in My Games (%d)" % Arch.load_all().size())
+	g._next_lesson()
+	check(g.school.on and str(g.school.lesson.id) == "bishop" and not g.lesson_dialog.visible, "Next lesson goes on to the Bishop")
+	# a mate in two: Black answers by itself
+	var m2: Dictionary = {}
+	for entry in Lessons.all_lessons():
+		for b in entry.lesson.boards:
+			if str(b.goal) == "mate2" and m2.is_empty():
+				m2 = b
+	g.school.daily = true
+	g.school.lesson = {"id": "daily", "title": "Daily Lesson", "intro": "x", "boards": [m2]}
+	g.school.load_board(0)
+	var first := E.parse_uci(m2.solution[0])
+	g._on_square(first.from)
+	g._on_square(first.to)
+	g.world.finish()
+	check(g.school.step == 1 and g.school.busy, "mate in two: the first move forces it, Black is about to answer")
+	await _wait(func(): return g.school.step == 2, 40.0)
+	g.world.finish()
+	check(g.school.step == 2 and g.moves.size() == 2 and not g.school.busy, "Black answered")
+	var mate: Dictionary = g.engine.mates_in_one()[0]
+	g._on_square(mate.from)
+	g._on_square(mate.to)
+	g.world.finish()
+	check(g.school.solved and not g.end_dialog.visible, "and the mate solves the board, with no result card of a game")
+	g.school.next()
+	check(g.lesson_dialog.visible and g.progress.daily_streak() == 1, "the Daily Lesson counts for today's streak")
+	# the shop and the looks
+	g.progress.data["points"] = 300
+	g.progress.buy("board", "tournament")
+	g.apply_look()
+	check(str(g.flat.board_style.id) == "tournament" and g.world._board_mat.get_shader_parameter("light_a") != null, "a bought board shows in both views")
+	g._set_skin("voodoo")
+	check(g.flat.voodoo and str(g.flat.board_style.id) == "voodoo" and float(g.world._board_mat.get_shader_parameter("neon")) == 1.0, "Skull mode: the neon board in both views")
+	g._set_skin("classic")
+	g.progress.equip("board", "wood")
+	g.apply_look()
+	check(not g.flat.voodoo and g.world._board_mat.get_shader_parameter("light_a") == null, "and back to the board as built")
+	g.start_two()
+	check(not g.school.on and not g.school.task.visible and g.rows[0].visible and g.world.figures.size() == 32, "a game after a lesson: the lesson's words are gone")
 	g.home.go_home()       # loads the scene again
 	await _wait(func(): return current_scene != null and is_instance_valid(current_scene) and current_scene.get("_show") == true, 15.0)
 	check(current_scene != null and current_scene.get("_show") == true, "the Landing's battle again")

@@ -2,7 +2,8 @@ extends RefCounted
 
 ## Chess 3D's menus on the shared base menu_carousel.gd (games/chess_3d/MENU_MAP.md).
 ## Landing: the game's own board with a battle going on; PLAY / RESUME, MODES, 🏆 ⚙.
-## MODES: COMPUTER -> LEVEL (three doors, each starts; a chip opens YOUR ARMY) · 2 PLAYERS (starts);
+## MODES (four doors, two rows): COMPUTER -> LEVEL (three doors, each starts; a chip opens YOUR ARMY) · 2 PLAYERS
+## (starts) · ONGOING (a list card) · LEARN -> LESSONS (a list card), DAILY (starts), SHOP (a card);
 ## a ⏱ chip opens CLOCK (four doors). Thread: a chess piece.
 
 const Base = preload("res://scripts/games/chess_3d/menu_carousel.gd")
@@ -55,6 +56,49 @@ class Piece extends Control:
 		for i in n:
 			var l: bool = light if not both else i % 2 == 0
 			Signs.draw(self, kinds[i], l, Rect2(x + i * u * 0.45 - u * 0.0, (size.y - u) * 0.5, u, u), look if not look.is_empty() else (LIGHT_LOOK if l else DARK_LOOK))
+
+## The LEARN doors' pictures, drawn: a pawn under a star, a calendar leaf, a corner of a board with a coin.
+class Emblem extends Control:
+	var kind := "lessons"
+
+	func _init(k: String) -> void:
+		kind = k
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _star(c: Vector2, r: float, ink: Color) -> void:
+		var pts := PackedVector2Array()
+		for i in 10:
+			var a := -PI / 2.0 + i * PI / 5.0
+			pts.append(c + Vector2(cos(a), sin(a)) * (r if i % 2 == 0 else r * 0.45))
+		draw_colored_polygon(pts, ink)
+
+	func _draw() -> void:
+		var u := minf(size.x, size.y)
+		if u < 8.0:
+			return
+		var o := (size - Vector2(u, u)) * 0.5
+		match kind:
+			"lessons", "learn":
+				Signs.draw(self, 1 if kind == "lessons" else 3, true, Rect2(o + Vector2(u * 0.02, u * 0.12), Vector2(u, u) * 0.88), LIGHT_LOOK)
+				_star(o + Vector2(u * 0.76, u * 0.24), u * 0.2, ACCENT)
+			"daily":
+				var r := Rect2(o + Vector2(u * 0.14, u * 0.16), Vector2(u * 0.72, u * 0.72))
+				draw_rect(r, Color("16305e"))
+				draw_rect(r.grow(-u * 0.035), CREAM)
+				draw_rect(Rect2(r.position, Vector2(r.size.x, u * 0.2)), Color("b3202c"))
+				for x in [0.3, 0.7]:
+					draw_rect(Rect2(r.position + Vector2(r.size.x * x - u * 0.03, -u * 0.06), Vector2(u * 0.06, u * 0.14)), Color("16305e"))
+				_star(r.position + Vector2(r.size.x * 0.5, r.size.y * 0.62), u * 0.2, ACCENT)
+			"shop":
+				var s := u * 0.36
+				var a := o + Vector2(u * 0.1, u * 0.14)
+				draw_rect(Rect2(a, Vector2(s, s) * 2.0).grow(u * 0.03), Color("6b4423"))
+				for r in 2:
+					for c in 2:
+						draw_rect(Rect2(a + Vector2(c, r) * s, Vector2(s, s)), Color("b58863") if (r + c) % 2 == 1 else Color("f0d9b5"))
+				draw_circle(o + Vector2(u * 0.8, u * 0.78), u * 0.2, Color("8a5a0c"), true, -1.0, true)
+				draw_circle(o + Vector2(u * 0.8, u * 0.78), u * 0.165, ACCENT, true, -1.0, true)
+				_star(o + Vector2(u * 0.8, u * 0.78), u * 0.11, Color("8a5a0c"))
 
 ## A clock face for a CLOCK door: the dark slice is how long a player has. 0 = no limit: an empty face.
 class Dial extends Control:
@@ -255,14 +299,23 @@ class Menu extends Base:
 		# MODES: whom to play; the clock chip is for both
 		var ms := _slide("modes", kit.tr("MODES"))
 		var row := door_row(ms)
+		var row2 := door_row(ms)
+		row2.name = "Doors2"
 		door(row, kit.tr("Computer").to_upper(), Piece.new([4, 2]), kit.go_screen.bind("level")).name = "Computer"
 		var pair := Piece.new([6, 6])
 		pair.both = true
 		door(row, kit.tr("2 Players").to_upper(), pair, _on_two).name = "TwoPlayers"
 		var queue := Piece.new([1, 1, 1])
 		queue.both = true
-		door(row, kit.tr("Ongoing").to_upper(), queue, _on_ongoing).name = "Ongoing"
+		door(row2, kit.tr("Ongoing").to_upper(), queue, _on_ongoing).name = "Ongoing"
+		door(row2, kit.tr("Learn").to_upper(), Emblem.new("learn"), kit.go_screen.bind("learn")).name = "Learn"
 		clock_chip = _chip(ms, "ClockChip", "clock")
+		# LEARN: lessons, today's three boards, and what the points buy
+		var ln := _slide("learn", kit.tr("LEARN"))
+		row = door_row(ln)
+		door(row, kit.tr("Lessons").to_upper(), Emblem.new("lessons"), _on_lessons).name = "Lessons"
+		door(row, kit.tr("Daily").to_upper(), Emblem.new("daily"), _on_daily).name = "Daily"
+		door(row, kit.tr("Shop").to_upper(), Emblem.new("shop"), _on_shop).name = "Shop"
 		# LEVEL: a door starts the game; the chip picks the army first
 		var lv := _slide("level", kit.tr("LEVEL"))
 		row = door_row(lv)
@@ -331,6 +384,15 @@ class Menu extends Base:
 	func _on_ongoing() -> void:
 		g.shelf.open_ongoing()
 
+	func _on_lessons() -> void:
+		g.school.open_list()
+
+	func _on_daily() -> void:
+		kit.play_now(g.school.start_daily)
+
+	func _on_shop() -> void:
+		g.school.open_shop()
+
 	func _on_army(army: int) -> void:
 		g.pick_army(army)
 		kit.back_screen()
@@ -385,25 +447,26 @@ class Menu extends Base:
 				kings_row.position.y = maxf(s.y * 0.28, stepper.position.y + stepper.size.y + 26.0)
 		var colw0 := minf(s.x - pad * 2.0, 620.0)
 		var cx0 := (s.x - colw0) / 2.0
-		var two: Control = screens.clock      # two rows of doors
-		var rh := s.y * 0.23
-		var ry := s.y * 0.27
-		for nm in ["Doors", "Doors2"]:
-			var r: Control = two.get_node(nm)
-			for b in r.get_children():
-				b.custom_minimum_size.y = rh
-			var h2 := maxf(rh, r.get_combined_minimum_size().y)
-			r.size = Vector2(colw0, h2)
-			r.position = Vector2(cx0, ry)
-			ry += h2 + 24.0
-		for pairing in [[screens.modes, clock_chip], [screens.level, army_chip]]:     # a chip under the doors
-			var dr: Control = pairing[0].get_node("Doors")
+		for two in [screens.clock, screens.modes]:      # two rows of doors (MODES: lower, its chip comes under them)
+			var tight: bool = two == screens.modes
+			var rh := s.y * (0.20 if tight else 0.23)
+			var ry := s.y * 0.27
+			for nm in ["Doors", "Doors2"]:
+				var r: Control = two.get_node(nm)
+				for b in r.get_children():
+					b.custom_minimum_size.y = rh
+				var h2 := maxf(rh, r.get_combined_minimum_size().y)
+				r.size = Vector2(colw0, h2)
+				r.position = Vector2(cx0, ry)
+				ry += h2 + (12.0 if tight else 24.0)
+		for pairing in [[screens.modes, clock_chip, "Doors2", 14.0], [screens.level, army_chip, "Doors", 40.0]]:     # a chip under the doors
+			var dr: Control = pairing[0].get_node(pairing[2])
 			var chip: Button = pairing[1]
 			chip.size = Vector2(colw0 * 0.7, 96)
-			chip.position = Vector2((s.x - chip.size.x) / 2.0, dr.position.y + maxf(dr.size.y, dr.get_combined_minimum_size().y) + 40.0)
+			chip.position = Vector2((s.x - chip.size.x) / 2.0, minf(s.y - 104.0, dr.position.y + maxf(dr.size.y, dr.get_combined_minimum_size().y) + pairing[3]))
 		army_king.size = Vector2(72, 72)
 		army_king.position = Vector2(20, 12)
-		for id in ["level", "modes", "clock"]:     # the knight stands under the title, also on a low window
+		for id in ["level", "modes", "clock", "learn"]:     # the knight stands under the title, also on a low window
 			var th: Control = screens[id].get_node_or_null("Thread")
 			var word: Control = screens[id].get_node_or_null("Keyword")
 			if th != null and word != null:

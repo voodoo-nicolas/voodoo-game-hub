@@ -13,6 +13,8 @@ extends Control
 ## Two ways to play: against the computer, or two players on one phone. Clocks: CLOCK_PRESETS.
 ## Two views of the same game, picked in Options: the 3D world and the flat 2D board (chess_3d_flat.gd). Both are fed
 ## the match's events and answer to the same calls; `stage` is the one in use. Animation speed: full, fast or off.
+## Lessons, the Daily Lesson and the points shop: chess_3d_school.gd (a lesson board is a match too; `school.on`).
+## Looks: a board from the shop shows in both views; Skull mode (the kit's badge) is the neon board.
 ## Kept games (chess_3d_shelf.gd): up to six going at once, the last 50 finished ones, and "the film": a finished
 ## game played again on this same board, fights and all.
 
@@ -25,6 +27,7 @@ const Hud = preload("res://scripts/games/chess_3d/chess_3d_hud.gd")
 const Progress = preload("res://scripts/games/chess_3d/chess_3d_progress.gd")
 const Shelf = preload("res://scripts/games/chess_3d/chess_3d_shelf.gd")
 const Flat = preload("res://scripts/games/chess_3d/chess_3d_flat.gd")
+const School = preload("res://scripts/games/chess_3d/chess_3d_school.gd")
 const Styles = preload("res://scripts/games/chess_3d/chess_3d_styles.gd")
 const ANIMS := ["Full", "Fast", "Off"]
 const FAST := 2.5
@@ -76,6 +79,10 @@ var helped: bool:
 var progress: Progress
 var cloud: Node = null
 var shelf: Shelf
+var school: School
+var lesson_dialog: ColorRect
+var skull := false                 # Skull mode: the neon board in both views
+static var reopen_lessons := false # back on the Landing after a lesson: its list opens again (the scene is loaded anew)
 var slot_id := ""                  # the slot of the game on the board among the ongoing games ("" until its first move)
 ## The finished game being watched: {entry (as in My Games), ucis, auto}. Empty = no film.
 var film := {}
@@ -154,12 +161,17 @@ func _ready() -> void:
 		add_child(cloud)
 	shelf = Shelf.new(self)
 	shelf.migrate()
+	school = School.new(self)
 	game = Match.new()
 	game.turn.connect(_on_turn)
 	game.rewound.connect(_on_rewound)
 	game.ended.connect(_on_ended)
 	_load_prefs()
 	_build_ui()
+	apply_look()
+	if reopen_lessons:
+		reopen_lessons = false
+		school.open_list.call_deferred()
 	var m = get_node_or_null("/root/Music")
 	if m:
 		m.play("calm", self, 1, 2.0)
@@ -278,6 +290,7 @@ func _build_ui() -> void:
 	for b in [undo_btn, hint_btn, view_btn] + film_buttons + [more_btn]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		actions.add_child(b)
+	school.build(actions)
 	_film_timer = Timer.new()
 	_film_timer.one_shot = true
 	_film_timer.wait_time = 0.6
@@ -295,6 +308,11 @@ func _build_ui() -> void:
 		{"text": tr("📋 Copy FEN"), "action": _copy_fen},
 		{"text": tr("🏠 Home"), "action": _go_home},
 	])
+	lesson_dialog = UI.build_dialog(" ", [
+		{"text": tr("Next lesson"), "action": _next_lesson},
+		{"text": tr("Lessons"), "action": _back_to_lessons},
+		{"text": tr("🏠 Home"), "action": _go_home},
+	], true)
 	promo_dialog = UI.build_dialog(tr("Your pawn becomes"), [
 		{"text": tr("A queen"), "action": _promote.bind(E.QUEEN)},
 		{"text": tr("A rook"), "action": _promote.bind(E.ROOK)},
@@ -312,7 +330,7 @@ func _build_ui() -> void:
 		{"text": tr("Yes"), "action": _ask_done},
 		{"text": tr("Cancel"), "action": Callable()},
 	], true)
-	for d in [end_dialog, promo_dialog, more_dialog, ask_dialog, film_dialog]:
+	for d in [end_dialog, promo_dialog, more_dialog, ask_dialog, film_dialog, lesson_dialog]:
 		d.color = Color(0, 0, 0, 0.45)
 		add_child(d)
 		_bare_dialog(d)
@@ -331,7 +349,6 @@ func _build_ui() -> void:
 		"records": true,
 		"pause": "carousel",
 		"pause_plain": true,  # STANDARDS §19f: bare words
-		"skull": false,       # one look for now
 		"title_colors": [Color("fff3d6"), Color("e6b04a"), Color("b3202c")],
 		"landing_colors": [Color("0d0b1c"), Color("3a2340")],
 		"menu_color": Carousel.ACCENT,
@@ -379,13 +396,18 @@ func _fit() -> void:
 		bottom_margin.add_theme_constant_override("margin_left", int(size.x - SIDE))
 		bottom_margin.add_theme_constant_override("margin_right", 10)
 	var filming := not film.is_empty()
-	undo_btn.visible = progress.panel_on("takebacks") and not filming
-	hint_btn.visible = not filming
+	var learning: bool = school.on
+	undo_btn.visible = progress.panel_on("takebacks") and not filming and not learning
+	hint_btn.visible = not filming and not learning
 	view_btn.visible = not filming and not view_2d
+	more_btn.visible = not learning
 	for b in film_buttons:
 		b.visible = filming
-	move_line.visible = progress.panel_on("moves") or filming
-	eval_bar.visible = progress.panel_on("eval")
+	for row in rows:
+		row.visible = not learning
+	move_line.visible = (progress.panel_on("moves") or filming) and not learning
+	eval_bar.visible = progress.panel_on("eval") and not learning
+	school.show_parts()
 	var area: Rect2
 	if wide:                       # rows, moves and the bar in the left column, under the title
 		var w := SIDE - 12.0
@@ -402,6 +424,8 @@ func _fit() -> void:
 		move_line.position = Vector2(6, 278)
 		move_line.size = Vector2(w, maxf(30.0, low - 282.0))
 		area = Rect2(SIDE / size.x, 0.02, 1.0 - 2.0 * SIDE / size.x, 0.96)
+		if learning:               # the lesson's words take the column
+			school.place_words(Rect2(10, 122, w - 6.0, size.y - 134.0))
 	else:                          # from the board down: my row, the bar, the moves, the buttons
 		var w := minf(size.x, 900.0)
 		var x0 := (size.x - w) * 0.5
@@ -420,6 +444,11 @@ func _fit() -> void:
 		rows[1].position = Vector2(x0, low)
 		rows[1].size = Vector2(w, 42)
 		area = Rect2(0.0, 166.0 / size.y, 1.0, (low - 168.0) / size.y)
+		if learning:               # the board, then the lesson's words, then the buttons
+			var wh: float = school.words_height(w - 28.0)
+			var base := size.y - 122.0
+			school.place_words(Rect2(x0 + 14.0, base - wh, w - 28.0, wh))
+			area = Rect2(0.0, 118.0 / size.y, 1.0, maxf(120.0, base - wh - 126.0) / size.y)
 	if not _show:
 		world.area = area
 	# the flat board is a square with upright edges: beside the title it must start further right, or under it
@@ -494,6 +523,11 @@ func paint_sky(c: Control) -> void:
 	var mid := Color("33203f")
 	var red := Color("7d3436")
 	var low := Color("0b0a14")
+	if skull:                      # Skull mode: a cold night with a neon edge
+		top = Color("04050d")
+		mid = Color("1b1246")
+		red = Color("6a1a86")
+		low = Color("05060f")
 	var y0 := s.y * 0.16
 	var y1 := s.y * 0.30
 	for band in [[0.0, y0, top, mid], [y0, y1, mid, red], [y1, s.y * 0.62, Color("1a1524"), low], [s.y * 0.62, s.y, low, low]]:
@@ -643,6 +677,25 @@ func pick_clock(i: int) -> void:
 func _pick_clock_row(i: int, r: int) -> void:
 	pick_clock(r * 4 + i)
 
+## Skull mode, from the kit (the Landing's badge, Options > Look).
+func _set_skin(skin: String) -> void:
+	skull = skin == "voodoo"
+	apply_look()
+
+## The board's look in both views: the one picked in the shop, or the neon board in Skull mode.
+func apply_look() -> void:
+	if flat == null or world == null:
+		return
+	flat.voodoo = skull
+	flat.board_style = Styles.VOODOO_BOARD if skull else Styles.board(progress.board_id())
+	flat.piece_style = Styles.VOODOO_PIECES if skull else Styles.pieces(progress.pieces_id())
+	flat.queue_redraw()
+	if skull:
+		world.set_board_look(Styles.VOODOO_BOARD, true)
+	else:      # Classic Wood is the board as it was built
+		world.set_board_look({} if progress.board_id() == "wood" else Styles.board(progress.board_id()))
+	backdrop.queue_redraw()
+
 ## 3D or 2D. The position goes over to the other view as it stands; a move still on its way arrives first.
 func _pick_view(i: int) -> void:
 	if view_2d == (i == 1):
@@ -667,8 +720,6 @@ func _apply_view() -> void:
 	view.render_target_update_mode = SubViewport.UPDATE_DISABLED if two else SubViewport.UPDATE_ALWAYS
 	world.process_mode = Node.PROCESS_MODE_DISABLED if two else (Node.PROCESS_MODE_ALWAYS if _show else Node.PROCESS_MODE_INHERIT)
 	touch.mouse_filter = Control.MOUSE_FILTER_IGNORE if two else Control.MOUSE_FILTER_STOP
-	flat.board_style = Styles.board(progress.board_id())
-	flat.piece_style = Styles.pieces(progress.pieces_id())
 	flat.set_coords(progress.panel_on("coords"))
 
 ## 0 full, 1 fast, 2 off. Until the player picks one it follows the hub's Reduce motion.
@@ -734,11 +785,12 @@ func _load_prefs() -> void:
 		last_mode = "local" if str(d.get("mode", "cpu")) == "local" else "cpu"
 		clock = clampi(int(d.get("clock", 0)), 0, CLOCK_PRESETS.size() - 1)
 		view_2d = int(d.get("view", 0)) == 1
+		skull = bool(d.get("skull", false))
 		anim = clampi(int(d.get("anim", -1)), -1, 2)
 
 func _save_prefs() -> void:
 	SaveUtil.write(PREFS_PATH, {"level": level, "side": side, "color": color, "fights": full_fights, "camera": fight_camera,
-		"signs": signs, "mode": last_mode, "clock": clock, "view": 1 if view_2d else 0, "anim": anim})
+		"signs": signs, "mode": last_mode, "clock": clock, "view": 1 if view_2d else 0, "anim": anim, "skull": skull})
 
 # ---------- the Landing's battle ----------
 
@@ -749,6 +801,7 @@ func show_start() -> void:
 	playing = false
 	if stage.busy():
 		stage.finish()
+	school.stop()
 	_show = true
 	_apply_view()
 	_apply_anim()
@@ -849,6 +902,9 @@ func _restart() -> void:
 	if not film.is_empty():
 		_film_step(-100000)
 		return
+	if school.on:
+		school.retry()
+		return
 	if slot_id != "":
 		shelf.drop(slot_id)
 	_start({"mode": game.mode, "level": game.level, "side": game.side, "clock_limit": game.clock_limit, "increment": game.increment})
@@ -872,11 +928,71 @@ func _start(cfg: Dictionary) -> void:
 	_quiet = false
 	_begin_play()
 
-func _begin_play() -> void:
+## A lesson board: the match starts from its position, nobody's clock runs, nothing is saved or counted.
+func begin_lesson_board(fen: String) -> void:
+	_stop_thinking()
+	film = {}
+	slot_id = ""
+	_counted = true
+	_quiet = true
+	game.start({"mode": "local", "fen": fen, "free": true, "side": E.WHITE})
+	_quiet = false
 	show_stop()
 	_apply_view()
 	_apply_anim()
-	for d in [end_dialog, promo_dialog, more_dialog, ask_dialog, film_dialog]:
+	for d in [end_dialog, promo_dialog, more_dialog, ask_dialog, film_dialog, lesson_dialog]:
+		d.visible = false
+	_film_timer.stop()
+	pending = []
+	hint = []
+	picked = NONE
+	playing = true
+	stage.interactive = true
+	stage.flipped = false
+	_paint()
+	world.set_signs(signs)
+	stage.show_board(engine.board)
+	eye = 0
+	world.home_view()
+	_fit()
+	_refresh()
+
+## A wrong lesson move was taken back: the pieces stand as before it.
+func lesson_board_back() -> void:
+	picked = NONE
+	hint = []
+	stage.show_board(engine.board)
+	_refresh()
+
+## The lesson is done: what it earned, and where to next.
+func show_lesson_end(text: String, nxt: Dictionary) -> void:
+	_dialog_title(lesson_dialog).text = tr(school.lesson.title)
+	lesson_dialog.get_meta("message_label").text = text
+	var first: Button = null
+	for c in lesson_dialog.get_child(0).get_child(0).get_child(0).get_children():
+		if c is Button and first == null:
+			first = c
+	if first != null:
+		first.visible = not nxt.is_empty()
+		first.text = (tr("Next: %s") % tr(nxt.title)) if not nxt.is_empty() else ""
+	lesson_dialog.set_meta("next", str(nxt.get("id", "")))
+	lesson_dialog.visible = true
+
+func _next_lesson() -> void:
+	var id := str(lesson_dialog.get_meta("next", ""))
+	if id != "":
+		school.start(id)
+
+func _back_to_lessons() -> void:
+	reopen_lessons = true
+	home.go_home()
+
+func _begin_play() -> void:
+	show_stop()
+	school.stop()
+	_apply_view()
+	_apply_anim()
+	for d in [end_dialog, promo_dialog, more_dialog, ask_dialog, film_dialog, lesson_dialog]:
 		d.visible = false
 	_film_timer.stop()
 	pending = []
@@ -898,6 +1014,8 @@ func _begin_play() -> void:
 	_maybe_computer()
 
 func _my_turn() -> bool:
+	if school.on and (school.busy or school.solved):
+		return false
 	return playing and game.human_to_move() and not stage.busy() and pending.is_empty()
 
 func _refresh() -> void:
@@ -907,6 +1025,9 @@ func _refresh() -> void:
 		var e: Dictionary = film.entry
 		title_label.text = "%s – %s" % [str(e.get("white", "")), str(e.get("black", ""))]
 		text = tr("Move %d of %d") % [moves.size(), film.ucis.size()] + " · " + str(e.get("result", "*"))
+	elif school.on:
+		title_label.text = tr(school.lesson.title)
+		text = school.head()
 	elif engine.game_over:
 		text = tr("Game over")
 	elif game.computer_to_move():
@@ -933,11 +1054,19 @@ func _refresh() -> void:
 	if not hint.is_empty():
 		marks[hint[0]] = World.Mark.HINT
 		marks[hint[1]] = World.Mark.HINT
+	if school.on:
+		marks.erase(E.parse_uci(moves[-1]).from if not moves.is_empty() else NONE)   # a lesson shows no trail, only where the piece now stands
+		for name in school.stars:
+			marks[E.square_from_name(name)] = World.Mark.STAR
+		if not hint.is_empty():
+			marks[hint[0]] = World.Mark.HINT
+			marks[hint[1]] = World.Mark.HINT
 	stage.legal = []
 	if picked != NONE:
 		marks[picked] = World.Mark.PICKED
 		for m in engine.legal_moves_for(picked.x, picked.y):
-			marks[m.to] = World.Mark.RING if m.is_capture else World.Mark.DOT
+			if marks.get(m.to, 0) != World.Mark.STAR:      # a star stays a star
+				marks[m.to] = World.Mark.RING if m.is_capture else World.Mark.DOT
 			stage.legal.append(m.to)
 	if not stage.busy() and engine.is_in_check(engine.current_player):
 		var k := engine.find_king(engine.current_player)
@@ -972,13 +1101,16 @@ func _promote(into: int) -> void:
 
 ## Every move of a game goes through here, the player's and the computer's: the match plays it and tells.
 func _apply(from: Vector2i, to: Vector2i, into: int) -> void:
+	if school.on:
+		school.move(from, to, into)
+		return
 	game.play(from, to, into)
 
 ## The match's word that a move was made: the view stages it, the screen follows.
 func _on_turn(t: Dictionary) -> void:
 	picked = NONE
 	hint = []
-	if not film.is_empty():          # a game being watched: nothing is counted or saved
+	if not film.is_empty() or school.on:   # a game being watched, a lesson board: nothing is counted or saved
 		stage.play(t)
 		_refresh()
 		return
@@ -995,7 +1127,7 @@ func _on_turn(t: Dictionary) -> void:
 ## Every end of a game. One that came with a move is staged by the view first (see _on_settled); time running
 ## out, giving up and an agreed draw show at once (the beaten king still falls).
 func _on_ended(winner: int, reason: String) -> void:
-	if not film.is_empty():
+	if not film.is_empty() or school.on:
 		return
 	playing = false
 	_stop_thinking()
@@ -1021,6 +1153,9 @@ func _on_settled() -> void:
 	if not film.is_empty():
 		if film.auto:
 			_film_timer.start()
+		return
+	if school.on:
+		school.settled()
 		return
 	if engine.game_over:
 		_finish_game()
@@ -1103,6 +1238,9 @@ func _on_hint() -> void:
 
 ## The kit's help action (hint button, pause menu). False = not used up.
 func _hint_now() -> bool:
+	if school.on:              # a lesson's hint is its own, and free
+		school.hint()
+		return false
 	if not _my_turn():
 		return false
 	var r := RandomNumberGenerator.new()
@@ -1341,7 +1479,7 @@ func _notification(what: int) -> void:
 		_save_game()
 
 func _save_game() -> void:
-	if not playing or engine == null or engine.game_over or moves.is_empty() or not film.is_empty():
+	if not playing or engine == null or engine.game_over or moves.is_empty() or not film.is_empty() or school.on:
 		return
 	if slot_id == "":
 		slot_id = Shelf.Slots.new_id()
@@ -1407,6 +1545,27 @@ func review_more() -> void:
 
 func review_flat() -> void:
 	_pick_view(1)
+
+## The Rook lesson's first board, and its second with a hint on.
+func review_lesson() -> void:
+	home.play_now(school.start.bind("rook"))
+
+func review_lesson2() -> void:
+	school.load_board(1)
+	school.hint()
+
+## A lesson's last board solved, then the card that follows.
+func review_lesson_end() -> void:
+	school.load_board(2)
+	school.move(E.square_from_name("b1"), E.square_from_name("e1"), E.QUEEN)
+	stage.finish()
+	school.next()
+
+func review_skull() -> void:
+	_set_skin("voodoo")
+
+func review_classic() -> void:
+	_set_skin("classic")
 
 func review_3d() -> void:
 	_pick_view(0)
