@@ -2,7 +2,7 @@
  "_readme": "The hub's shared music library -- written by tools/music_drop (Viral Music Drop). Each track's OGG lives on the GitHub release named in base_url; phones download a track the first time a game wants its genre / pace (scripts/common/music_library.gd). pace: slow | moderate | fast = the Music styles calm | lively | techno. play: where music plays -- \"hub\", \"category:<English name>\", \"game:<id>\" -> {style: \"\" (the game decides) | calm | lively | techno (plays by itself) | off, genres: [] (any)}; field by field, a game's own entry wins over its category's.",
  "format": 1,
  "base_url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/music-v1/",
- "updated": "2027-01-01T14:31:25Z",
+ "updated": "2027-01-01T14:31:31Z",
  "genres": [
   {
    "id": "synthwave",
@@ -3377,64 +3377,96 @@
   "category:Adventure": {
    "style": "lively",
    "genres": [
-    "orchestral",
-    "synthwave"
+    "chill",
+    "orchestral"
    ]
   },
   "category:Arcade": {
-   "style": "techno",
+   "style": "lively",
    "genres": [
-    "chiptune",
-    "electronic",
-    "techno"
+    "blues",
+    "jazz",
+    "pop",
+    "reggae"
    ]
   },
   "category:Cards": {
    "style": "lively",
    "genres": [
+    "blues",
     "jazz"
    ]
   },
   "category:Dice": {
    "style": "lively",
    "genres": [
+    "blues",
     "jazz",
-    "pop"
+    "reggae"
    ]
   },
   "category:Intelligence": {
    "style": "calm",
    "genres": [
-    "ambient",
-    "lo-fi"
+    "chill",
+    "classical"
    ]
   },
   "category:Party": {
    "style": "lively",
    "genres": [
-    "electronic",
-    "pop"
+    "pop",
+    "reggae"
    ]
   },
   "category:Puzzle & Board": {
    "style": "calm",
    "genres": [
-    "ambient",
+    "chill",
     "classical",
+    "jazz",
     "lo-fi"
    ]
   },
   "category:Word": {
    "style": "calm",
    "genres": [
-    "ambient",
+    "chill",
     "classical",
-    "lo-fi"
+    "jazz"
    ]
+  },
+  "game:geometry_wars": {
+   "style": "",
+   "genres": [
+    "electronic",
+    "synthwave",
+    "techno"
+   ]
+  },
+  "game:ink_ninja": {
+   "style": "off",
+   "genres": []
   },
   "game:simon": {
    "style": "off",
    "genres": []
+  },
+  "game:sky_raider": {
+   "style": "",
+   "genres": [
+    "electronic",
+    "synthwave",
+    "techno"
+   ]
+  },
+  "game:star_runner": {
+   "style": "",
+   "genres": [
+    "electronic",
+    "synthwave",
+    "techno"
+   ]
   },
   "game:turned": {
    "style": "calm",
@@ -3454,13 +3486,10 @@
   "hub": {
    "style": "calm",
    "genres": [
-    "ambient",
+    "chill",
+    "jazz",
     "lo-fi"
    ]
-  },
-  "game:ink_ninja": {
-   "style": "off",
-   "genres": []
   }
  }
 }
