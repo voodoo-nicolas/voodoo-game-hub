@@ -244,7 +244,7 @@
     "farkle": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/farkle.pck", "scene": "res://scenes/games/farkle/farkle.tscn", "updated": "2026-12-31"},
     "liars_dice": {"version": 21, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/liars_dice.pck", "scene": "res://scenes/games/liars_dice/liars_dice.tscn", "updated": "2026-12-31"},
     "party_spinner": {"version": 19, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/party_spinner.pck", "scene": "res://scenes/games/party_spinner/party_spinner.tscn", "updated": "2027-01-01"},
-    "shut_the_box": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/shut_the_box.pck", "scene": "res://scenes/games/shut_the_box/shut_the_box.tscn", "updated": "2026-12-24"},
+    "shut_the_box": {"version": 18, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/shut_the_box.pck", "scene": "res://scenes/games/shut_the_box/shut_the_box.tscn", "updated": "2027-01-01"},
     "charades": {"version": 18, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/charades.pck", "scene": "res://scenes/games/charades/charades.tscn", "updated": "2026-12-31"},
     "trivia": {"version": 17, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/trivia.pck", "scene": "res://scenes/games/trivia/trivia.tscn", "updated": "2026-12-25"},
     "quick_math": {"version": 18, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/quick_math.pck", "scene": "res://scenes/games/quick_math/quick_math.tscn", "updated": "2027-01-01"},
