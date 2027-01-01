@@ -12,6 +12,7 @@ signal settled
 const Figure = preload("res://scripts/games/chess_3d/chess_3d_figure.gd")
 const SoundLib = preload("res://scripts/games/chess_3d/sound_lib.gd")
 const Signs = preload("res://scripts/games/chess_3d/chess_3d_signs.gd")
+const Warm = preload("res://scripts/games/chess_3d/warm_start.gd")
 const NONE := Vector2i(-1, -1)
 enum Mark { NO, PICKED, DOT, RING, LAST, CHECK, HINT, STAR }   # STAR: a lesson's square to step on
 
@@ -121,6 +122,59 @@ void fragment() {
 }
 """
 
+## Everything in this world is painted by a shader of our own, made through warm_start.gd (`_shader`): on a first start
+## they are compiled on the side while a line and a bar show, and the picture never stands still (2027-01-01: it did,
+## 15 s at the Landing and 9 s more at the first fight). A StandardMaterial3D, a Label3D or a Sprite3D would bring an
+## engine shader that the first draw has to wait for: none of them here.
+const SOLID_CODE := """
+shader_type spatial;
+uniform vec3 albedo : source_color = vec3(1.0);
+uniform float metallic = 0.0;
+uniform float roughness = 1.0;
+uniform float glow = 0.0;      // 1: the colour as it is, unlit (the letters on the rim)
+void fragment() {
+	ALBEDO = albedo * (1.0 - glow);
+	METALLIC = metallic;
+	ROUGHNESS = roughness;
+	SPECULAR = 0.5 * (1.0 - glow);
+	EMISSION = albedo * glow;
+}
+"""
+## A soft round spot that faces the camera: sparks, dust, the spell's ball.
+const SOFT_CODE := """
+shader_type spatial;
+render_mode unshaded, shadows_disabled;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float own = 0.0;       // 1: times the particle's own colour
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(MAIN_CAM_INV_VIEW_MATRIX[0], MAIN_CAM_INV_VIEW_MATRIX[1], MAIN_CAM_INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+}
+void fragment() {
+	float r = clamp(distance(UV, vec2(0.5)) * 2.0, 0.0, 1.0);
+	float a = r < 0.25 ? mix(1.0, 0.7, r * 4.0) : mix(0.7, 0.0, (r - 0.25) / 0.75);
+	vec4 c = tint * mix(vec4(1.0), COLOR, own);
+	ALBEDO = c.rgb;
+	ALPHA = clamp(c.a * a, 0.0, 1.0);
+}
+"""
+## A flat chess sign over a figure (Options > Show): one of the twelve on the sheet, facing the camera.
+const SIGN_CODE := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+uniform sampler2D sheet : source_color, filter_linear, repeat_disable;
+uniform vec4 part = vec4(0.0, 0.0, 1.0, 1.0);      // where it is on the sheet: corner, size (0..1)
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(MAIN_CAM_INV_VIEW_MATRIX[0], MAIN_CAM_INV_VIEW_MATRIX[1], MAIN_CAM_INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+}
+void fragment() {
+	vec4 c = texture(sheet, part.xy + UV * part.zw);
+	ALBEDO = c.rgb;
+	ALPHA = c.a;
+}
+"""
+
 var vp: SubViewport
 var area := Rect2(0.02, 0.12, 0.96, 0.76)     # the part of the view the board may use, 0..1
 var interactive := true
@@ -168,8 +222,17 @@ var _pressed := false
 var _dragging := false
 var _touches := {}
 var _marks := PackedInt32Array()
-var _signs := {}                              # Figure -> Sprite3D
+var _signs := {}                              # Figure -> its sign (a MeshInstance3D)
+var _sign_mats := {}                          # type * army -> ShaderMaterial
+var _sign_mesh: QuadMesh
 var signs_on := false
+## The game holds the world while a first start makes its shaders (warm_start.gd): nothing moves, no tap counts, and
+## no figure gets a paint of its own (Figure.quiet), which would stop the picture until that shader is done.
+var held := false:
+	set(v):
+		held = v
+		Figure.quiet = v
+var _spares: Node3D = null                    # stand_ins()
 var _letters: Array = []                      # the a-h and 1-8 on the board's rim
 
 func _init() -> void:
@@ -221,16 +284,10 @@ func _build_stage() -> void:
 	_board_mat.shader = _shader("board", BOARD_CODE)
 	top.material_override = _board_mat
 	add_child(top)
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color("3a2418")
-	wood.roughness = 0.5
-	var gold := StandardMaterial3D.new()
-	gold.albedo_color = Color("d9a53a")
-	gold.metallic = 0.7
-	gold.roughness = 0.35
-	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color("3b3a47")
-	stone.roughness = 0.9
+	var wood := _solid(Color("3a2418"), 0.0, 0.5)
+	var gold := _solid(Color("d9a53a"), 0.7, 0.35)
+	var stone := _solid(Color("3b3a47"), 0.0, 0.9)
+	_ink = _solid(Color("e6c583"), 0.0, 1.0, 1.0)
 	for i in 4:
 		var turn := Basis(Vector3.UP, PI * 0.5 * i)
 		_block(Vector3(8.7, 0.34, 0.34), turn * Vector3(0, -0.13, 4.19), turn, wood)
@@ -262,9 +319,7 @@ func _build_stage() -> void:
 	for army in [1, -1]:
 		var bm := BoxMesh.new()
 		bm.size = Vector3(0.13, 0.11, 0.12)
-		var cm := StandardMaterial3D.new()
-		cm.albedo_color = Figure.LOOK[army].metal.lerp(Figure.LOOK[army].deep, 0.35)
-		bm.material = cm
+		bm.material = _solid(Figure.LOOK[army].metal.lerp(Figure.LOOK[army].deep, 0.35))
 		_chunks.append(_burst(18, 1.0, bm, 2.4, -7.0, 60.0))
 	_orb = Node3D.new()
 	_orb.visible = false
@@ -282,9 +337,27 @@ static var _shaders := {}
 func _shader(name: String, code: String) -> Shader:
 	if not _shaders.has(name):
 		var s := Shader.new()
-		s.code = code
+		Warm.code(s, code)
 		_shaders[name] = s
+	Warm.need(_shaders[name])
 	return _shaders[name]
+
+## A plain lit surface. `glow` 1 = its colour unlit.
+func _solid(tint: Color, metallic: float = 0.0, roughness: float = 1.0, glow: float = 0.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = _shader("solid", SOLID_CODE)
+	m.set_shader_parameter("albedo", tint)
+	m.set_shader_parameter("metallic", metallic)
+	m.set_shader_parameter("roughness", roughness)
+	m.set_shader_parameter("glow", glow)
+	return Warm.watch(m)
+
+func _soft(tint: Color, own: bool = false) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = _shader("soft", SOFT_CODE)
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("own", 1.0 if own else 0.0)
+	return Warm.watch(m)
 
 func _block(size: Vector3, at: Vector3, turn: Basis, mat: Material) -> void:
 	var m := MeshInstance3D.new()
@@ -295,13 +368,20 @@ func _block(size: Vector3, at: Vector3, turn: Basis, mat: Material) -> void:
 	m.transform = Transform3D(turn, at)
 	add_child(m)
 
+var _ink: ShaderMaterial
+static var _glyphs := {}
 func _letter(text: String, at: Vector3, near: float) -> void:
-	var l := Label3D.new()
-	l.text = text
-	l.font_size = 48
-	l.pixel_size = 0.0052
-	l.outline_size = 0
-	l.modulate = Color("e6c583")
+	if not _glyphs.has(text):
+		var tm := TextMesh.new()
+		tm.text = text
+		tm.font_size = 48
+		tm.pixel_size = 0.0052
+		tm.depth = 0.0
+		_glyphs[text] = tm
+	var l := MeshInstance3D.new()
+	l.mesh = _glyphs[text]
+	l.material_override = _ink
+	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	l.position = at
 	l.rotation = Vector3(-PI * 0.5, 0.0 if near > 0.0 else PI, 0)
 	add_child(l)
@@ -360,44 +440,16 @@ func _brazier(at: Vector3, stone: Material, i: int) -> void:
 	lamp.position = at + Vector3(0, 0.9, 0)
 	add_child(lamp)
 
-static var _disc: GradientTexture2D
-func _soft_disc() -> GradientTexture2D:
-	if _disc == null:
-		_disc = GradientTexture2D.new()
-		_disc.fill = GradientTexture2D.FILL_RADIAL
-		_disc.fill_from = Vector2(0.5, 0.5)
-		_disc.fill_to = Vector2(1.0, 0.5)
-		_disc.width = 64
-		_disc.height = 64
-		var g := Gradient.new()
-		g.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
-		g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.7), Color(1, 1, 1, 0)])
-		_disc.gradient = g
-	return _disc
-
 func _glow_quad(size: float, tint: Color) -> QuadMesh:
 	var q := QuadMesh.new()
 	q.size = Vector2(size, size)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.albedo_texture = _soft_disc()
-	m.albedo_color = tint * 1.6
-	q.material = m
+	q.material = _soft(tint * 1.6)
 	return q
 
 func _puff_quad() -> QuadMesh:
 	var q := QuadMesh.new()
 	q.size = Vector2(0.45, 0.45)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.vertex_color_use_as_albedo = true
-	m.albedo_texture = _soft_disc()
-	m.albedo_color = Color(0.72, 0.66, 0.6, 0.35)
-	q.material = m
+	q.material = _soft(Color(0.72, 0.66, 0.6, 0.35), true)
 	return q
 
 func _burst(count: int, life: float, mesh: Mesh, speed: float, fall: float, spread: float) -> CPUParticles3D:
@@ -454,7 +506,7 @@ func use_set(k: Dictionary) -> void:
 	Figure.use(k)
 	for i in 2:
 		var army: int = [1, -1][i]
-		((_chunks[i] as CPUParticles3D).mesh as BoxMesh).material.albedo_color = Figure.LOOK[army].metal.lerp(Figure.LOOK[army].deep, 0.35)
+		((_chunks[i] as CPUParticles3D).mesh as BoxMesh).material.set_shader_parameter("albedo", Figure.LOOK[army].metal.lerp(Figure.LOOK[army].deep, 0.35))
 	for sq in stood:
 		_place(sq, stood[sq][0], stood[sq][1])
 	if _sheet != null:
@@ -503,18 +555,61 @@ func set_signs(on: bool) -> void:
 func _add_sign(f: Figure) -> void:
 	if not signs_on:
 		return
-	var s := Sprite3D.new()
-	s.texture = _sign_picture(f.type, f.side)
-	s.pixel_size = 0.0052
-	s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	s.shaded = false
+	if _sign_mesh == null:
+		_sign_mesh = QuadMesh.new()
+		_sign_mesh.size = Vector2(96, 96) * 0.0052
+	var s := MeshInstance3D.new()
+	s.mesh = _sign_mesh
+	s.material_override = _sign_paint(f.type, f.side)
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	s.position = Vector3(0, f.height() + 0.2, 0)
 	f.add_child(s)
 	_signs[f] = s
 
+## The paint of one sign: its part of the sheet.
+func _sign_paint(type: int, army: int) -> ShaderMaterial:
+	var key := type * army
+	if not _sign_mats.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = _shader("sign", SIGN_CODE)
+		m.set_shader_parameter("sheet", _sign_sheet().get_texture())
+		m.set_shader_parameter("part", Vector4((type - 1) / 6.0, 0.0 if army > 0 else 0.5, 1.0 / 6.0, 0.5))
+		_sign_mats[key] = Warm.watch(m)
+	return _sign_mats[key]
+
+## What only a fight or an option would bring, so that a first start makes those shaders too (warm_start.gd): a figure
+## in its everyday paint, one in the paint of a falling figure, a sign. Nobody sees them; `drop_stand_ins` afterwards.
+func stand_ins() -> void:
+	if _spares != null:
+		return
+	_spares = Node3D.new()
+	_spares.visible = false
+	add_child(_spares)
+	for army in [1, -1]:
+		var f := Figure.new()
+		_spares.add_child(f)
+		f.setup(Figure.PAWN, army)
+		if army < 0:
+			f.fall_paint()
+	for t in 6:
+		for army in [1, -1]:
+			_sign_paint(t + 1, army)
+	var s := MeshInstance3D.new()
+	if _sign_mesh == null:
+		_sign_mesh = QuadMesh.new()
+		_sign_mesh.size = Vector2(96, 96) * 0.0052
+	s.mesh = _sign_mesh
+	s.material_override = _sign_paint(Figure.PAWN, 1)
+	_spares.add_child(s)
+
+func drop_stand_ins() -> void:
+	if _spares != null:
+		_spares.queue_free()
+		_spares = null
+
 ## The flat chess signs, drawn once into one picture (6 pieces x 2 armies).
 var _sheet: SubViewport = null
-func _sign_picture(type: int, army: int) -> AtlasTexture:
+func _sign_sheet() -> SubViewport:
 	if _sheet == null:
 		_sheet = SubViewport.new()
 		_sheet.size = Vector2i(576, 192)
@@ -529,10 +624,7 @@ func _sign_picture(type: int, army: int) -> AtlasTexture:
 					Signs.draw(c, t + 1, k == 0, Rect2(t * 96 + 8, k * 96 + 8, 80, 80), sign_look(1 if k == 0 else -1)))
 		_sheet.add_child(c)
 		add_child(_sheet)
-	var a := AtlasTexture.new()
-	a.atlas = _sheet.get_texture()
-	a.region = Rect2((type - 1) * 96, 0 if army > 0 else 96, 96, 96)
-	return a
+	return _sheet
 
 static func sign_look(army: int) -> Dictionary:
 	return Figure.sign_look(Figure.LOOK[army].cloth, army > 0)
@@ -981,6 +1073,8 @@ func _run_plan(dt: float) -> void:
 			settled.emit()
 
 func _process(dt: float) -> void:
+	if held:
+		return
 	dt = minf(dt, 0.1)
 	_time += dt
 	_frame += 1
@@ -1073,6 +1167,8 @@ func _aim() -> void:
 # ---------- touch and mouse ----------
 
 func handle_input(ev: InputEvent) -> void:
+	if held:
+		return
 	if ev is InputEventScreenTouch:
 		if ev.pressed:
 			_touches[ev.index] = ev.position

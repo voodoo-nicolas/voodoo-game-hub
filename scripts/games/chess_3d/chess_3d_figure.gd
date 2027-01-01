@@ -7,6 +7,7 @@ extends Node3D
 ## data. Only that set's scenes and clips are kept in memory; `use` with another set lets the old ones go.
 
 const Sets = preload("res://scripts/games/chess_3d/chess_3d_sets.gd")
+const Warm = preload("res://scripts/games/chess_3d/warm_start.gd")
 const PAWN := 1
 const KNIGHT := 2
 const BISHOP := 3
@@ -110,6 +111,9 @@ static func sign_look(cloth: Color, light: bool) -> Dictionary:
 
 static var _mats := {}
 static var _shaders := {}
+## While a first start makes the shaders (the world is `held`): no figure gets a paint of its own, which would stop
+## the picture until its shader is done. Nobody sees the board then.
+static var quiet := false
 static var _scenes := {}
 static var _libs := {}
 
@@ -134,16 +138,17 @@ var _debt := 0.0
 static func shader(gone: bool) -> Shader:
 	if not _shaders.has(gone):
 		var s := Shader.new()
-		s.code = CODE % ([GONE_VARS, "float q = noise(at * 16.0) * 0.85 + 0.12; if (q < gone) { discard; }",
-			"EMISSION += edge * 3.0 * smoothstep(0.09, 0.0, q - gone) * step(0.001, gone);"] if gone else ["", "", ""])
+		Warm.code(s, CODE % ([GONE_VARS, "float q = noise(at * 16.0) * 0.85 + 0.12; if (q < gone) { discard; }",
+			"EMISSION += edge * 3.0 * smoothstep(0.09, 0.0, q - gone) * step(0.001, gone);"] if gone else ["", "", ""]))
 		_shaders[gone] = s
+	Warm.need(_shaders[gone])
 	return _shaders[gone]
 
 static func material(army: int, gone: bool = false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = shader(gone)
 	_colour(m, army)
-	return m
+	return Warm.watch(m)
 
 static func shared(army: int) -> ShaderMaterial:
 	if not _mats.has(army):
@@ -235,8 +240,12 @@ func repaint() -> void:
 func half() -> float:
 	return float(cfg.room)
 
+## The paint of a falling figure, before anybody falls (the world's stand_ins).
+func fall_paint() -> void:
+	_mine(true)
+
 func set_glow(v: float) -> void:
-	if v <= 0.0 and _own == null:
+	if quiet or (v <= 0.0 and _own == null):
 		return
 	if v <= 0.0 and _own.shader == shader(false):
 		_own = null
@@ -245,10 +254,12 @@ func set_glow(v: float) -> void:
 	_mine().set_shader_parameter("glow", v)
 
 func set_flash(v: float) -> void:
-	_mine().set_shader_parameter("flash", v)
+	if not quiet:
+		_mine().set_shader_parameter("flash", v)
 
 func set_gone(v: float) -> void:
-	_mine(true).set_shader_parameter("gone", v)
+	if not quiet:
+		_mine(true).set_shader_parameter("gone", v)
 
 func height() -> float:
 	return float(cfg.height)

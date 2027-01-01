@@ -37,6 +37,7 @@ const FAST := 2.5
 const Signs = preload("res://scripts/games/chess_3d/chess_3d_signs.gd")
 const HELP = preload("res://scripts/games/chess_3d/chess_3d_help.gd")
 const HomeKit = preload("res://scripts/games/chess_3d/home_kit.gd")
+const Warm = preload("res://scripts/games/chess_3d/warm_start.gd")
 const Orientation = preload("res://scripts/common/orientation.gd")
 const SaveUtil = preload("res://scripts/common/save_util.gd")
 const UI = preload("res://scripts/common/ui.gd")
@@ -154,6 +155,15 @@ var _show := false                 # the Landing's battle is on
 var _show_at := 0
 var _show_wait := 0.0
 var _show_game: Match             # the Landing's battle is a match too: the same events, nobody playing
+## A first start (warm_start.gd): the graphics chip has to make every shader of the board once, 25 s and more on a
+## small one. The Landing is there at once; where the board will stand a line and a bar wait (Veil), and nothing
+## happens on the board until it is shown. From the second start on this takes a moment and nobody sees it.
+var warm
+var _warming := false              # the board is being prepared
+var _veiled := false               # ... and its picture is not shown: a view that was never drawn holds whatever was in
+                                   # the graphics memory before (the hub's start picture in stripes, seen 2027-01-01)
+var _unveiling := false
+var veil: Veil
 
 func _ready() -> void:
 	if ResourceLoader.exists(I18N_PATH):
@@ -177,6 +187,7 @@ func _ready() -> void:
 	_load_prefs()
 	_build_ui()
 	apply_set()
+	_warm_take()
 	wardrobe.sync.call_deferred()
 	if reopen_lessons:
 		reopen_lessons = false
@@ -210,6 +221,10 @@ func _build_ui() -> void:
 	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	view.positional_shadow_atlas_size = 0
 	vc.add_child(view)
+	warm = Warm.new()
+	add_child(warm)
+	_warming = warm.begin()            # from here to _warm_take() the world's shaders are on hold
+	_veiled = _warming
 	world = World.new()
 	world.vp = view
 	world.full_fights = full_fights
@@ -385,6 +400,10 @@ func _build_ui() -> void:
 		"options": _add_options,
 		"records_more": [["My Games", HomeKit.PURPLE, shelf.open_archive]],
 	})
+	if _warming:
+		veil = Veil.new(self)
+		add_child(veil)
+		veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(home)
 	home.track_help_button(hint_btn, "💡 Hint")
 	if info:
@@ -767,8 +786,9 @@ func _pick_view(i: int) -> void:
 func _apply_view() -> void:
 	var two: bool = view_2d and not _show
 	flat.visible = two
-	view_box.visible = not two
-	view.render_target_update_mode = SubViewport.UPDATE_DISABLED if two else SubViewport.UPDATE_ALWAYS
+	view_box.visible = not two and not _veiled
+	if not _warming and not (_veiled and _unveiling):      # until then warm_start.gd says when the board is drawn
+		view.render_target_update_mode = SubViewport.UPDATE_DISABLED if two else SubViewport.UPDATE_ALWAYS
 	world.process_mode = Node.PROCESS_MODE_DISABLED if two else (Node.PROCESS_MODE_ALWAYS if _show else Node.PROCESS_MODE_INHERIT)
 	touch.mouse_filter = Control.MOUSE_FILTER_IGNORE if two else Control.MOUSE_FILTER_STOP
 	flat.set_coords(progress.panel_on("coords"))
@@ -896,7 +916,100 @@ func show_stop() -> void:
 	world.fight_camera = fight_camera
 	_fit()
 
+# ---------- a first start ----------
+
+## The board is built: its shaders are made on the side, then it is shown (see `warm`).
+func _warm_take() -> void:
+	if not _warming:
+		return
+	world.stand_ins()
+	world.held = true
+	view_box.visible = false
+	warm.finished.connect(_warm_done)
+	warm.take(world, [view])
+	if not warm.busy:                  # it could not after all
+		_warm_done()
+
+func _warm_done() -> void:
+	if not _warming:
+		return
+	_warming = false
+	world.held = false
+	world.drop_stand_ins()
+	if veil != null:
+		veil.queue_free()
+		veil = null
+	_apply_view()
+	if _veiled:
+		_unveil_soon()
+	get_tree().call_group(WAIT_GROUP, "queue_redraw")
+
+## The view is drawn for a moment before its picture is shown (see `_veiled`).
+func _unveil_soon() -> void:
+	if _unveiling:
+		return
+	_unveiling = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	get_tree().create_timer(0.15, true).timeout.connect(_unveil)      # counts while the Landing pauses the game too
+
+func _unveil() -> void:
+	_veiled = false
+	_apply_view()
+	get_tree().call_group(WAIT_GROUP, "queue_redraw")
+
+## For the picture tools: the board is there.
+func review_ready() -> bool:
+	return not _warming
+
+## While the board is being prepared: a line and a bar where it will stand (`c` = whoever draws the place: the Veil
+## during a game, the Landing's own picture, which lies over it).
+const WAIT_GROUP := "chess_3d_wait"
+const WAIT_NOTE_S := 3.0
+var _wait_t := 0.0
+var _wait_most := 0.0
+func draw_wait(c: Control) -> void:
+	if not _warming or _wait_t < 0.5:              # a later start is through before anybody could read it
+		return
+	var font := c.get_theme_default_font()
+	var a: Rect2 = world.area
+	var mid := (a.position + a.size * 0.5) * c.size
+	var w := clampf(a.size.x * c.size.x * 0.8, 200.0, 520.0)
+	var fade := clampf((_wait_t - 0.5) * 3.0, 0.0, 1.0)
+	var ink := Color(DIM, fade)
+	var text := tr("Setting up the board…")
+	var fs := 32
+	while fs > 18 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
+		fs -= 2
+	c.draw_string(font, Vector2(mid.x - w * 0.5, mid.y - 22.0), text, HORIZONTAL_ALIGNMENT_CENTER, w, fs, ink)
+	_wait_most = maxf(_wait_most, warm.progress())
+	c.draw_rect(Rect2(mid.x - w * 0.5, mid.y, w, 12.0), Color(0, 0, 0, 0.55 * fade))
+	c.draw_rect(Rect2(mid.x - w * 0.5, mid.y, w * _wait_most, 12.0), ink)
+	if _wait_t > WAIT_NOTE_S:
+		c.draw_multiline_string(font, Vector2(mid.x - w * 0.5, mid.y + 46.0), tr("The first time takes longest. After that it is quick."),
+			HORIZONTAL_ALIGNMENT_CENTER, w, 21, 3, Color(INK, 0.85 * clampf((_wait_t - WAIT_NOTE_S) * 3.0, 0.0, 1.0)))
+
+## Covers everything under the menus while the board is being prepared, so no tap reaches a board nobody sees.
+class Veil extends Control:
+	var g
+
+	func _init(game) -> void:
+		g = game
+		process_mode = Node.PROCESS_MODE_ALWAYS      # the Landing pauses the game
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		add_to_group(g.WAIT_GROUP)
+
+	func _process(dt: float) -> void:
+		g._wait_t += dt
+		get_tree().call_group(g.WAIT_GROUP, "queue_redraw")
+
+	func _draw() -> void:
+		g.draw_wait(self)
+
 func _process(dt: float) -> void:
+	if _warming:
+		if _veiled and not warm.hidden():      # the board is being drawn now, a few kinds of thing a frame
+			_unveil_soon()
+		return
 	if not _show:
 		_run_clock(dt)
 		return
@@ -1154,7 +1267,7 @@ func _line_room(l: Control) -> float:
 	return minf(w, l.size.x - 8.0) if l.size.x > 60.0 else w
 
 func _on_square(sq: Vector2i) -> void:
-	if not _my_turn():
+	if _warming or not _my_turn():
 		return
 	if picked != NONE and sq in stage.legal:
 		if engine.is_promotion_move(picked, sq):

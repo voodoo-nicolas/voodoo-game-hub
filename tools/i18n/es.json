@@ -23868,5 +23868,7 @@
  "Hint: make the pawn a rook": "Pista: convierte el peón en torre",
  "Hint: make the pawn a bishop": "Pista: convierte el peón en alfil",
  "ARMY": "EJÉRCITO",
- "Locked. Ways to get it:": "Bloqueado. Cómo conseguirlo:"
+ "Locked. Ways to get it:": "Bloqueado. Cómo conseguirlo:",
+ "Setting up the board…": "Preparando el tablero…",
+ "\\buniform\\s+(?:(?:lowp|mediump|highp)\\s+)?\\w+\\s+(\\w+)": null
 }

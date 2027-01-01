@@ -217,12 +217,16 @@ class Stepper extends HBoxContainer:
 ## The game's 3D picture on the Landing, over the same sky.
 class Hero extends Control:
 	var game
+	var pic: TextureRect
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _ready() -> void:
+		add_to_group(game.WAIT_GROUP)      # a first start: the line and the bar stand here until the board is there
 		var t := TextureRect.new()
+		pic = t
+		t.visible = not game._veiled       # a view that was never drawn shows old graphics memory
 		t.texture = game.view.get_texture()
 		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		t.stretch_mode = TextureRect.STRETCH_SCALE
@@ -232,6 +236,9 @@ class Hero extends Control:
 
 	func _draw() -> void:
 		game.paint_sky(self)
+		game.draw_wait(self)
+		if pic != null and pic.visible == game._veiled:
+			pic.set_deferred("visible", not game._veiled)
 
 class BattleSky extends Control:
 	var game

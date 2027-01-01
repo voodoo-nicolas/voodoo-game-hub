@@ -2408,7 +2408,13 @@ def cmd_boxes(args) -> None:
         # counted (shot.gd skips the ones it does not have). End dialogs stay per game.
         kit_setup = ["kit:setup_solo", "wait:20", "boxes:setup_solo", "shot:setup_solo", "back",
                      "kit:setup_multi", "wait:20", "boxes:setup_multi", "shot:setup_multi", "back"]
-        steps = ["close_info", "wait:40", "boxes:landing", "shot:landing"] + list(steps_by_game.get(gid, kit_setup))
+        # 2027-01-01: "until:" steps at the head of a game's list come before the Landing is shot (Chess 3D: the
+        # Landing shows the 3D board, which a first start has to prepare).
+        own = list(steps_by_game.get(gid, kit_setup))
+        first = []
+        while own and own[0].startswith("until:"):
+            first.append(own.pop(0))
+        steps = ["close_info"] + first + ["wait:40", "boxes:landing", "shot:landing"] + own
         screens: list[dict] = []
         for run, size in BOX_SHAPES:
             with tempfile.TemporaryDirectory() as tmp:

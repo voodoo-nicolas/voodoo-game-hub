@@ -51,6 +51,38 @@ not tried on a phone, sounds unheard.
 ## First start (measured 2026-12-31, blanca, exported PC build, Forward+)
 True first start: the Landing stands still 14.9 s + 5.5 s once (shaders), then the first fight's longest stop is 1.0 s. Second start: 1.8 s. About 20 pictures a second at 1280x720 on the UHD 600. The shared kit `warm_start.gd` (not on master yet on that day) is the way to hide it.
 
+**Fixed 2027-01-01** (owner: "Do the fix"). Measured again first, on the project itself in a window (no export), an honest
+first start each time (a new `roughness_layers` value and an empty user folder): the picture stood still **15.4 s** at the
+Landing and **9.0 s** more when the Landing's battle had its first fight. Now: no stop of 0.4 s or more in three runs
+(Landing, a game, a fight, a win; a fourth run had one of 0.48 s at PLAY); the board appears after about 21 to 34 s, and until then the Landing is there and works,
+with "Setting up the board…" and a bar where the board will stand. Menu taps during that time can answer slowly (one run:
+2.3 s when the first-play card was closed, 0.7 s at PLAY): every processor core is compiling. A later start shows the
+board a moment (under 1.7 s) after the Landing instead of with it.
+- The world is there from the start (the Landing shows it), so the game uses the kit's `begin()` / `take()` pair (new in
+  `warm_start.gd` with this fix), not `ahead()` / `first()`: `warm.begin()` before `World.new()`, `_warm_take()` at the end
+  of `_ready`.
+- For that **every material in the world is a ShaderMaterial** whose shader goes through `Warm.code` (`World._shader`,
+  `Figure.shader`): SOLID (rim, stone, gold, chunks, the letters with `glow` 1), SOFT (sparks, dust, the spell's ball),
+  SIGN (the flat signs), next to board, flame, ring and the two figure shaders. **No StandardMaterial3D, Label3D or
+  Sprite3D in this world** (each brings an engine shader the first draw waits for): the rim letters are `TextMesh`es, the
+  signs quads. A new one = a stop of seconds on a first start.
+- `World.stand_ins()`: two hidden pawns (everyday paint and the paint of a falling figure), the twelve sign paints and one
+  hidden sign, so that the shaders a fight or an option would bring are made with the rest; dropped when the board is shown.
+- While it lasts: `world.held` (no `_process`, no taps, `Figure.quiet`: no figure gets a paint of its own, which would
+  stop the picture until that shader is done), the game's `_process` returns, `_apply_view` leaves the view's drawing to
+  the kit. The line and the bar are `draw_wait`, drawn by the `Veil` (under the menus, takes every tap) and by the
+  Landing's own picture (`Carousel.Hero`, which lies over it).
+- **A view that was never drawn must not be shown**: its picture is whatever lay in the graphics memory before (in the
+  real project the Landing showed the hub's start picture cut into stripes; the bare copy project showed nothing, so
+  only the box pictures caught it). `_veiled` hides the view and the Landing's picture of it (`Hero.pic`) from `begin()`
+  on; `_unveil_soon()` lets the view draw for 0.15 s first, then shows it.
+- Picture tools: `review_ready()`; the box steps begin with `until:review_ready` (`hub.py boxes` now runs leading
+  `until:` steps before it shoots the Landing), `contact_sheet.gd` waits for it.
+- How it was measured: `tools/first_start.gd` (new: a SceneTree script that prints every gap of 0.4 s or more between
+  two frames and can call the `review_*` hooks at set seconds). **Printing is slow while shaders compile** (85 ms a line,
+  and a stop of 2 s showed up wherever the first print fell): measure without extra prints.
+- Not measured: an exported PC build, the mobile renderer, a phone.
+
 ## v2 (owner 2026-12-31: slimmer bishop hats, bigger board, taller king / queen / knights, pick your colour)
 - Hat: `_slim_hat` in `tools/chess_3d_bake.gd` draws the brim in (re-bake, then only bishop.scn changes).
 - Knight's crest (owner 2027-01-01: "the 3d pawn and 3d knight ... from above, they look very similar"): `_crest` in the bake tool puts a
@@ -81,7 +113,7 @@ True first start: the Landing stands still 14.9 s + 5.5 s once (shaders), then t
   the game (`_count_if_over`); lesson boards count wrong tries for the kit (`level_start` / `fail`); Spanish: fights
   "Full-length" = "Completas", the long clock "Classical" = "Clásica".
   Own copies of the two hub pictures: `media/hub/game_art/chess_3d/` (the manifest still names the Chess files until an app
-  release carries them). **Open**: the first start still stands still (see "First start"; `warm_start.gd` not adopted);
+  release carries them). **Open** (closed 2027-01-01, see "First start"): the first start still stands still;
   text size 1.4 and Spanish not looked at on every screen; no phone, no sound check, not hand-played.
 - 2027-01-01 step 11 done: three more sets, all from free (CC0) models, and the SETS card as a shop. How to add one:
   `docs/chess_3d/ADD_A_SET.md`. **Hollowmere Crypt** (`crypt`: badge `crypt_crawler/story`, or bought): skeletons of the

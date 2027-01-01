@@ -108,7 +108,7 @@ Measured on the Intel UHD 600 PC (about a mid-range phone), 1600x720, vsync off,
 ## First start without a freeze (`tools/templates/warm_start.gd`, 2026-12-31)
 On a first start the driver builds every shader of a 3D world: 25-60 s on the owner's UHD 600, inside one frame unless the
 game prevents it. `warm_start.gd` (copied into a game by `hub.py sync` once a script of it names the file) shows a card with
-a bar meanwhile. In: Red Mist, Sky Hop, Throttle, Wave King, Road Rage. How to use it: its header. What we learned:
+a bar meanwhile. In: Red Mist, Sky Hop, Throttle, Wave King, Road Rage, Chess 3D. How to use it: its header. What we learned:
 - The engine compiles on worker threads, one queue. The main thread stops **wherever it needs a shader that is not done**:
   loading a model with materials, giving a mesh a material (Label3D too), any uniform set on a material whose shader just got
   its code, freeing a material whose shader is still compiling (keep it: `_model_mats` in the racing games), the next draw.
@@ -123,6 +123,16 @@ a bar meanwhile. In: Red Mist, Sky Hop, Throttle, Wave King, Road Rage. How to u
 - MSAA other than the project's = pipelines are built at the draw, not ahead: `Warm.smooth(view)`.
 - **Quitting while shaders are being made hangs Godot 4.7.2 for good** (empty project too): `Warm.Closing` on the root waits,
   with the window already gone. Desktop only; not tried on phones.
+- **A world the Landing shows** (Chess 3D, 2027-01-01; most games that stop "in the menu" are this case): `warm.begin()`
+  before anything of it is made, `warm.take(world, views)` at the end of `_ready`, no `ahead()` / `first()` and no card
+  (the game draws its own line and bar from `warm.progress()`, where the world will stand). Needs a world with no
+  StandardMaterial3D, Label3D or Sprite3D at all (docs/claude/chess-3d.md "First start"). `begin()` lets the menu be drawn
+  for a few frames before the shaders go to the workers (handed in with the first frame, that frame took 2.4 to 3.6 s),
+  and on a later start (the kit's note file says so) it neither waits nor slows the frame rate: the world is there
+  a moment after the menu. Keep the view and every picture of it hidden until it has drawn once: a view that was
+  never drawn shows old graphics memory (Chess 3D: the hub's start picture in stripes).
+- `print` is slow while shaders compile (85 ms a line on blanca): timing prints inside the kit make stops of their own.
+- Measuring tool: `tools/first_start.gd` (its header says how; prints every stop of 0.4 s or more and can call a game's `review_*` hooks at set seconds).
 - Honest first start for measuring: a value of `rendering/reflections/sky_reflections/roughness_layers` never used before
   (override.cfg) changes every shader's text. High values make the sky's first frame slow (3-5 s): that stop is not real.
 
