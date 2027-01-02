@@ -67,6 +67,12 @@ func _run() -> void:
 		await _measure(c0, game.world, 2.5 if _why else 4.0, game._view)
 		if _why:
 			await _ask_why(game)
+		elif "_plans" in game.world and not game.world._plans.is_empty():      # (the next quarter was being built meanwhile)
+			var t1 := Time.get_ticks_msec()
+			while not game.world._plans.is_empty() and Time.get_ticks_msec() - t1 < 60000:
+				await process_frame
+			print("  the next quarter was ready after another ", (Time.get_ticks_msec() - t1) / 1000, " s")
+			await _measure("  with nothing being built", game.world, 8.0, game._view)
 	game.world.discard = true
 	Save.clear()
 	if backup != "":
