@@ -629,8 +629,8 @@ func _wear(what: String, now: bool) -> void:
 		world.create_tween().tween_property(world.hud, "fade", 0.0, 0.55)
 	world._make_her()
 
-## The shopkeeper goes to the door, turns round on the threshold, and the door closes between them (owner 2027-01-02: "he should
-## just walk out normally").
+## The shopkeeper goes to the door, turns round on the threshold, and the door closes between them (owner 2027-01-02: 'the
+## shopkeeper leaves the house, walking backwards... it seems a little awkward').
 func _leave(now: bool) -> void:
 	var s = who("shopkeeper")
 	if s == null:

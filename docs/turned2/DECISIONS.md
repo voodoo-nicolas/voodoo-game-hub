@@ -71,3 +71,15 @@ His words settle what there is; how it looks and the lines `V.n` in `CITY_SCRIPT
 - **P5-4** Whoever died of her is back after three days (72 hours of the game), at home and at work as before. Whom the story kills stays dead; none of those could ever be bitten.
 - **P5-5** Five shelters on that road: a stone coffin (the sun burns half as much for a day), the house nobody opens (the constables give up), a dry room in the sewer (the rats: a quarter of her Blood), a sleeping car (constables know her only from close by, for a day), a loft over the harbor (nobody hears her walk, for a day). Where she slept last is where she wakes after the sun or a constable has had her. Her own bed stays as it was.
 - **P5-6** Still not decided, on purpose: whether a vampire needs to be asked in (the shelters are all empty places), what the deaths mean for the ending, and why the dead of this city come back.
+
+## The owner's playtest list (2027-01-02, `OWNER_LIST_2027-01-02.md`; pack 7)
+His words settle what changes; how it is done is my pick until he has played it.
+- **P6-1** The list has eleven plants: garlic, aloe vera, kalanchoe, rosemary, dandelion, honeysuckle, dragon's tongue, morning glory, barrel fruit cactus, Santa Lucia, nightshade. "Over the page" is gone, so nothing is hidden on the back any more. The healer has eight of them; only Santa Lucia stays open. Line 13A.35 and P2-18 count accordingly.
+- **P6-2** Garlic: the man from the bar hands it over and says he does not know why (his words). Nothing happens by itself: she opens the inventory and eats it. Until then she does not leave the house.
+- **P6-3** Inventory: `I`, a button at the top right, or the second tab of the notebook (gamepad: View, then RB).
+- **P6-4** Clothes: six outfits at the wardrobe from her first return home on; the stranger's coat goes over them out of doors, and after the greenhouse she may leave it at home.
+- **P6-5** 7.21 is now "You. Out. Now, while she can still hold it back." and in 7.23 the shopkeeper turns round on the threshold instead of walking backwards.
+- **P6-6** One continuous city: a covered way from the church square to the harbor (`quay`) and one from the harbor to the old road (`woods`). On foot both ways: home to the cigar shop with the man from the bar, the shop to the woods with the shopkeeper, and alone all the way home. Three cuts to black are gone from the scenes. The gates are shut while the story needs her elsewhere, and open for good once she roams. The cab still goes.
+- **P6-7** While the man from the bar or the shopkeeper leads her, the clock stands still on those walks, so the scenes keep their hours.
+- **P6-8** House: painted walls in one colour each, the cellar door under the stairs, a new tall clock.
+- **P6-9** Music: gothic out of doors by night and in the dark places (sewer, church, the old man's house), soft piano at home and by day, a waltz in the bar and the bakery, 55 seconds of rest between two pieces. Only tracks of the shared library.

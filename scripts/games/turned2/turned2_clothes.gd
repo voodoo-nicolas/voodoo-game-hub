@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Turned (3D): what she wears (owner 2027-01-02: "once back at her house, we should be able to change clothes into a variety of outfits").
+## Turned (3D): what she wears (owner 2027-01-02: 'once your back at your house, make it so you can change your clothes, to a variety of outfits').
 ## The wardrobe in her bedroom opens the scene "wardrobe" (turned2_dialogues.json); each answer is "stage:wear_<id>". The cuts and the
 ## cloth come from tools/turned2_people.py. Out of doors the stranger's coat goes over everything until the story no longer needs it
 ## (the greenhouse); after that she may leave it on its chair.

@@ -274,6 +274,10 @@ func _notebook() -> void:
 	await _left(Vector2(-1, 0), 0.12)
 	check(int(j._right.get_meta("at")) == 0, "the left stick turns it back (%d)" % int(j._right.get_meta("at")))
 	# her things: the stick picks a picture, A opens it, B closes only the picture
+	for i in 4:                                            # (on a page of their own since 2027-01-02)
+		if j._at != "things":
+			await _tap(JOY_BUTTON_RIGHT_SHOULDER)
+	check(j._at == "things", "RB reaches the inventory (%s)" % j._at)
 	check(j._pics.size() > 0, "she has things with a picture (%d)" % j._pics.size())
 	await _tap(JOY_BUTTON_DPAD_DOWN)
 	check(j._pick == 0, "the D-pad picks the first of her things (%d)" % j._pick)

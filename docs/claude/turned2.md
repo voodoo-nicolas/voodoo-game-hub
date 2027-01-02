@@ -66,6 +66,13 @@ In development (`"category": "dev"`, testers only), and so is the 2D game (owner
   pack v2 or v3 (missions `rest_of_list` / `home_fed`) goes on wherever it was saved.
 - `turned2_carousel.gd` over `menu_carousel.gd`: the Landing (**the owner's painting `games/turned2/landing_bg.jpg`, the same as in TURNED 2D: never replace it, never draw over the neck or the
   moon**; I once put a 3D street there and he had it taken back, 2026-12-27) and "New story" (live 3D church tower). Map: `games/turned2/MENU_MAP.md`.
+- **The two long ways** (pack 7): `turned2_tunnels.gd LINKS` (`QUAY` church square - harbor, `WOODS` harbor - old road). Harbor and old road have metres of their own, so both places build the whole way and
+  `turned2_world.gd _tick_links()` swaps them in the middle (`_change_quarter(id, by)` moves her, the camera and whoever walks with her by `link_shift`). Who may pass: `act2.link_open()`; the compass: `act2.gate()`. After moving either end: retrace the
+  light of both places (`turned2_light.py`, boxes include the way), `turned2_ways.gd`, and the bot's `through()`.
+- `turned2_music.gd`: which music plays where (moods of the shared Music library only; a track that is not on the phone = silence, never beeps).
+- **Inventory** (`I`, the button, or a tab of the notebook): `world.use_item(id)`. **Outfits**: `turned2_clothes.gd ALL`, `engine.outfit` / `engine.coat_off` in the save, put on by `act2._wear()`.
+- **The real mirror** (`extras.gd _mirror`): never let it draw a surface that shows the mirror's own picture (that was the coloured garbage). Pictures of it: `tools/turned2_glass.gd`.
+- **Lying down**: `bed` / `bed_way` in the cloth and hair shaders (`BED` in `turned2_mats.gd`) press the skirt and the hair down; what is under the blanket is not drawn.
 
 ## Moving about (owner 2026-12-27)
 - **She walks; she runs only while Run is held** (`tn_run`: Shift, pad X / LB / left stick pressed, the Run button on a phone). `_run_want()`; speeds `player.walk_speed`, `player.run_speed`.
@@ -113,8 +120,7 @@ lights the street on every level, rooms have dark corners and warm pools, and no
   Godot then drops the whole shader (people went white-flat); use locals and copy.
 
 ## The number on the Landing
-A build for the owner says "v4 test 1" on the Landing's bottom line, a published pack "v4": `PACK` and `TRY` in `turned2_carousel.gd`. **First thing for the next build after a publish: `PACK` + 1, `TRY` = 1** (now 5 / 1, so the next build is 6 / 1;
-pack v6, the double city and the sewer, is live since 2027-01-01: the next build is PACK 7 / TRY 1); every further build before publishing: `TRY` + 1. Forget it and a test build shows the live game's number.
+A build for the owner says "v4 test 1" on the Landing's bottom line, a published pack "v4": `PACK` and `TRY` in `turned2_carousel.gd`. **First thing for the next build after a publish: `PACK` + 1, `TRY` = 1** (pack v6 is live since 2027-01-01; test builds of pack 7 went out from 2027-01-02); every further build before publishing: `TRY` + 1. Forget it and a test build shows the live game's number.
 
 ## The lens on Low
 The 3D picture is drawn at 0.42 to 0.70 of the screen and blown up; `LENS` `#define LOW` brings the edges back (`step_` = how large one drawn pixel is, set by
@@ -205,6 +211,6 @@ All the scripts below stop with REFUSED when they find `user://auth_session.json
 New lines go into `tools/i18n/es.json`. `es_games.json` only overrides a line that is already there: a line that stands only in it never reaches the game (335 did, 2026-12-28; `hub.py check turned2` says so).
 
 ## Not built
-What is over the page of the list, whether the bait is used, whether the man from the bar is turned, the Society's house; fights, hunters after her; whether a vampire needs to be asked in (open: she only enters a sleeping house that has let her in before). No helps, no cloud save (owner to decide, as for `turned`).
+Whether the bait is used, whether the man from the bar is turned, the Society's house; fights, hunters after her; whether a vampire needs to be asked in (open: she only enters a sleeping house that has let her in before). No helps, no cloud save (owner to decide, as for `turned`).
 
 **Esc on a PC**: `turned2_world.gd key_event()` marks the key as used on the ROOT viewport (the world sits in a SubViewport), else the app's `Settings` turns the same press into "back" and closes the pause menu at once. Do not add `turned2` to `ESC_OWN_GAMES`: with the pause menu or the Landing up, `Settings` does the "back".

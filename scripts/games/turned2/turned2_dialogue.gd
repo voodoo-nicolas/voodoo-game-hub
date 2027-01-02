@@ -287,7 +287,7 @@ func from_dict(d: Dictionary) -> void:
 
 # ---------------------------------------------------------------- checking the data (tests)
 
-const _COND_PREFIXES := ["flag:", "item:", "journal:", "mission:", "hour>=", "hour<", "day>=", "path:", "dose:", "with:", "quest:", "found:"]
+const _COND_PREFIXES := ["flag:", "item:", "journal:", "mission:", "hour>=", "hour<", "day>=", "path:", "dose:", "with:", "wears:", "quest:", "found:"]
 const _EFFECT_PREFIXES := ["flag:", "unflag:", "item:+", "item:-", "journal:", "mission:", "hour:", "area:", "sfx:", "scene:", "card:", "hold:", "hurt:", "throb", "hunger:", "to_be_continued", "cot:",
 	"path:", "dose:", "with:", "stage:", "quest:", "found:", "drink"]
 const MOODS := ["neutral", "afraid", "angry", "tired"]

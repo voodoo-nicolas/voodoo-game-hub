@@ -934,7 +934,7 @@ func _house_down() -> void:
 	_frame_clock(6.28, 5.35, PI * 0.5)
 	_table(6.50, 2.55, 0.90, 0.34, 0.82, WALNUT, PI * 0.5, 2)
 	b.prop("Vase_4", Vector3(6.50, 0.82, 2.24), 0.0, 0.7, POT)
-	k.leaf_ball(Vector3(6.50, 1.17, 2.22), 0.13, 7, 2, Color(0.8, 0.7, 0.6), 0.18)
+	k.leaf_ball(Vector3(6.50, 1.17, 2.22), 0.13, 7, 1, Color(0.95, 1.10, 0.85), 0.18)      # (green: bare twigs looked black in the lamplight)
 	var great: Array = a.single("portrait_front", Vector3(6.28, 1.80, 2.55), PI * 0.5)      # her great-grandfather: he can be turned round
 	great[1].picture(Vector3.ZERO, 0.60, 0.80, 0.0, 5)
 	great = a.single("portrait_back", Vector3(6.28, 1.80, 2.55), PI * 0.5)
