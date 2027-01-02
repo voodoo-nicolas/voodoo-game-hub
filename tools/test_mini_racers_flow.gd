@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Mini Racers, the game around the races (headless, about a minute): the seven cups and what opens them, a race kept
+## Mini Racers, the game around the races (headless, about a minute): the ten cups and what opens them, a race kept
 ## in the middle and taken up again, the Coin Rush, Time Trial ghosts, what is earned and what is bought,
 ## a subscriber, two devices' progress put together.
 ##   godot --headless --path . --script res://tools/test_mini_racers_flow.gd [-- cup | starts | shop | trial]
@@ -88,7 +88,7 @@ func _cup() -> void:
 	var Tracks = g.Tracks
 	# a new player: the first cup only
 	ok(g.cup_open(0) and not g.cup_open(1), "a new player starts with the first cup only")
-	g.start_gp(9)
+	g.start_gp(Tracks.CUPS.size() - 1)
 	ok(int(g.gp.cup) == 0, "a closed cup does not start (got %d)" % int(g.gp.cup))
 	# race one, left half way: everybody is back where they were
 	g.home.hide_home()
@@ -115,7 +115,7 @@ func _cup() -> void:
 		if r < many - 1:
 			g.on_next()
 	ok(g.cup_place(0) == 1 and g.cup_open(1), "winning the first cup opens the second")
-	ok(g.owns("color", "copper") and not g.owns("racer", "gnome"), "Copper Pan is earned with it, the Gnome is not")
+	ok(g.owns("color", "brass") and not g.owns("color", "copper") and not g.owns("racer", "gnome"), "Old Brass is earned with it, Copper Pan and the Gnome are not")
 	var lines: String = str(g.result.lines)
 	ok("★" in lines, "the card names what is new (%s)" % lines)
 	# the ceremony: the podium first, the card after it, and Back or a tap ends it
@@ -131,7 +131,7 @@ func _cup() -> void:
 	ok(g.in_bonus(), "the bonus round waits (rule %s)" % g.engine.rule)
 	var purse: int = g.coins()
 	_drive()
-	ok(g.engine.coins_got > 5 and int(g.prefs.rush["kitchen"]) == g.engine.coins_got and g.coins() == purse + g.engine.coins_got, "the coins picked up are kept (%d, %d -> %d)" % [g.engine.coins_got, purse, g.coins()])
+	ok(g.engine.coins_got > 5 and int(g.prefs.rush[str(Tracks.CUPS[0].id)]) == g.engine.coins_got and g.coins() == purse + g.engine.coins_got, "the coins picked up are kept (%d, %d -> %d)" % [g.engine.coins_got, purse, g.coins()])
 	ok(not FileAccess.file_exists(g.SAVE_PATH), "the cup is over: nothing to resume")
 	print("  Coin Rush, computer driving: %d coins of %d" % [g.engine.coins_got, g.engine.coins.size()])
 	ok(g.podium == null, "no ceremony after the bonus round")
@@ -162,14 +162,14 @@ func _starts() -> void:
 	menu._step_rule()
 	menu._start_track()
 	await _frames(2)
-	ok(g.racing and g.mode == "trial", "3 LAPS turned into a Time Trial starts one (%s)" % g.mode)
+	ok(g.racing and g.mode == "trial", "SINGLE RACE turned into a Time Trial starts one (%s)" % g.mode)
 	g.home.show_home()
 	menu._open_tracks("chase")
 	await _frames(2)
 	ok(not menu.rule_btn.visible, "a Cat Chase asks only for the course")
 	menu._start_track()
 	await _frames(2)
-	ok(g.racing and Tracks.is_open(g.track_i) and str(g.engine.rule) == "cat", "the Cat Chase door starts one (%d, %s)" % [g.track_i, g.engine.rule])
+	ok(g.racing and Tracks.is_chase(g.track_i) and str(g.engine.rule) == "cat", "the Cat Chase door starts one (%d, %s)" % [g.track_i, g.engine.rule])
 	g.home.show_home()
 	menu._open_tracks("versus")
 	await _frames(2)
@@ -178,7 +178,7 @@ func _starts() -> void:
 func _shop() -> void:
 	var Unlocks = g.Unlocks
 	# not in the top three: the next cup stays closed
-	g.prefs.cups = {"kitchen": 1, "garden": 5}
+	g.prefs.cups = {"attic": 1, "bedroom": 5}
 	ok(g.cup_open(1) and not g.cup_open(2), "fifth place does not open the next cup")
 	# shop
 	g.prefs.coins = 500

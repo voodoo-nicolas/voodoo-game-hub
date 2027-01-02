@@ -47,7 +47,7 @@ func _run() -> void:
 	var list: Array = Array(str(args.get("tracks", "0")).split(",")).map(func(x): return int(x))
 	for ti in list:
 		var e = Eng.new()
-		e.setup(ti, 1, 1, false, 6, 7, {"rule": str(args.get("rule", "race"))})
+		e.setup(ti, 1, 1, false, 6, 7, {"rule": str(args.get("rule", "race")), "mirror": args.has("mirror")})
 		var t0 := Time.get_ticks_msec()
 		w.load_race(e)
 		var built := Time.get_ticks_msec() - t0

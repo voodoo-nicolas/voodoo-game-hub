@@ -411,7 +411,7 @@ func _beds() -> void:
 	var isles := FastNoiseLite.new()
 	isles.seed = 5 + int(t.index)
 	isles.frequency = 0.016
-	var gap: float = [9.0, 6.6, 5.2][w.quality]
+	var gap: float = [9.6, 7.8, 5.2][w.quality]
 	var keep: Array = [] if not r.has("pool") else [Rect2(float(r.pool[0]) - float(r.pool[2]) / 2.0, float(r.pool[1]) - float(r.pool[3]) / 2.0, float(r.pool[2]), float(r.pool[3])).grow(10.0)]
 	for q in r.get("terrace", []):
 		keep.append(Rect2(float(q[0]) - float(q[2]) / 2.0, float(q[1]) - float(q[3]) / 2.0, float(q[2]), float(q[3])).grow(4.0))
@@ -470,7 +470,7 @@ func _beds() -> void:
 	for key in patches:
 		var node: MultiMeshInstance3D = w.many(Parts.mesh(key[0]), patches[key], w.plant_mat, root)
 		var high: float = Parts.mesh(key[0]).get_aabb().size.y
-		node.visibility_range_end = (130.0 if high < 5.0 else (200.0 if high < 16.0 else 380.0)) * (1.0 if w.quality == 2 else 0.68)
+		node.visibility_range_end = (130.0 if high < 5.0 else (200.0 if high < 16.0 else 380.0)) * (1.0 if w.quality == 2 else 0.6)
 
 ## Tufts of grass over the lawn, thick beside the road, in patches that are skipped when out of sight.
 func _lawn() -> void:

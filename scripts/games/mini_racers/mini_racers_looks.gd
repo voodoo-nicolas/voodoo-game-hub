@@ -56,7 +56,7 @@ const ROADS := {
 	"bath": {"c1": Color("e57a9f"), "c2": Color("cc6288"), "line": Color("ffffff"), "edge": Color("f6fbfc")},
 	"living": {"c1": Color("a8303f"), "c2": Color("8c2433"), "line": Color("ffe9c0"), "edge": Color("f4e6c8")},
 	"office": {"c1": Color("4a5260"), "c2": Color("3c434f"), "line": Color("ffd23f"), "edge": Color("ffcf2e")},
-	"kitchen": {"c1": Color("4aaE88"), "c2": Color("3a9a76"), "line": Color("ffffff"), "edge": Color("fff4dc")},
+	"kitchen": {"c1": Color("4aae88"), "c2": Color("3a9a76"), "line": Color("ffffff"), "edge": Color("fff4dc")},
 	"garden": {"c1": Color("dcae34"), "c2": Color("c8982a"), "line": Color("ffffff"), "edge": Color("3f9a4a")},
 	"yard": {"c1": Color("b04a86"), "c2": Color("963a72"), "line": Color("ffffff"), "edge": Color("fff0f6")},
 }

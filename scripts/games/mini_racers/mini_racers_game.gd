@@ -76,7 +76,7 @@ var pad = null            # the shared Pad (one player)
 ## "color": the player's paint (index into Cars.PAINTS; the first six are the old kart colours, so
 ## an old save keeps its colour). "car" / "owned" / "coins": the Garage.
 var prefs := {"mode": "gp", "track": 0, "cup": 0, "speed": 1, "color": 0, "best": {}, "car": "stripe", "owned": ["stripe"], "coins": 0,
-	"racer": "pip", "trail": "none", "owned_racer": [], "owned_trail": [], "got": [], "rule": "race", "chase": 18, "ghosts": true,
+	"racer": "pip", "trail": "none", "owned_racer": [], "owned_trail": [], "got": [], "rule": "race", "chase": 20, "ghosts": true,
 	"cups": {}, "rush": {}, "rush_best": 0, "feats": {}, "name": "", "starts": 0}
 ## "cups": cup id -> best final place · "rush": cup id -> most coins in its Coin Rush · "feats": counters for the earned
 ## items · "chase": the one-way course picked last · "got" ("kind:id"): what a subscriber took from the Shop for nothing.
@@ -424,7 +424,7 @@ func _gp_stage() -> void:
 		_begin("gp", int(c.bonus), {"rule": "coins", "top": maxf(float(c.top), 29.0)})
 		return
 	var r := Tracks.race_of(int(gp.cup), int(gp.race))
-	_begin("gp", int(r.track), {"mirror": r.mirror, "laps": r.laps, "rule": "ko" if r.ko else "race", "top": c.top, "skill": c.skill})
+	_begin("gp", int(r.track), {"mirror": r.mirror, "laps": r.laps, "rule": "ko" if r.ko else ("cat" if r.cat else "race"), "top": c.top, "skill": c.skill})
 
 func in_bonus() -> bool:
 	return engine != null and engine.rule == "coins"
@@ -434,7 +434,7 @@ func start(p_mode: String, p_track: int) -> void:
 	if p_track >= 0:
 		p_track = clampi(p_track, 0, Tracks.count() - 1)
 		prefs["chase" if p_mode == "chase" or (p_mode == "versus" and str(prefs.rule) == "cat") else "track"] = p_track
-	var opts := {"rule": str(prefs.rule)} if p_mode in ["race", "versus"] else {}
+	var opts := {"rule": str(prefs.rule)} if p_mode in ["race", "versus"] else ({"rule": "cat"} if p_mode == "chase" else {})
 	if p_track < 0:
 		p_track = int(prefs.chase) if p_mode == "chase" or (p_mode == "versus" and str(prefs.rule) == "cat") else int(prefs.track)
 	_begin(p_mode, p_track, opts)
@@ -460,7 +460,7 @@ func _begin(p_mode: String, p_track: int, opts: Dictionary = {}) -> void:
 	var speed := int(Tracks.CUPS[int(gp.cup)].get("class", 1)) if mode == "gp" else (TRIAL_CLASS if mode == "trial" else int(prefs.speed))
 	if mode == "online":
 		var people := clampi(int(net_state.get("n", 2)), 2, ONLINE_MAX)
-		engine.setup(track_i, people, clampi(int(net_state.get("speed", 1)), 0, 2), false, 6, -1, {"rule": "ko" if int(net_state.get("k", 0)) == 1 else "race"})
+		engine.setup(track_i, people, clampi(int(net_state.get("speed", 1)), 0, 2), false, 6, -1, {"rule": ["race", "ko", "cat"][clampi(int(net_state.get("k", 0)), 0, 2)]})
 		var owned: Array = [my_id]
 		if tbl.is_host():
 			for i in range(people, engine.karts.size()):
@@ -672,7 +672,7 @@ const NET_SHAPE := 1000 * (Tracks.VERSION - 1)
 
 ## Host: a new race for the whole table.
 func _net_new_race(p_track: int) -> void:
-	net_state = {"r": int(Time.get_unix_time_from_system()) % 100000000, "track": p_track + NET_SHAPE, "speed": mini(int(prefs.speed), 2), "n": clampi(tbl.players().size(), 2, ONLINE_MAX), "k": 1 if str(prefs.rule) == "ko" else 0}
+	net_state = {"r": int(Time.get_unix_time_from_system()) % 100000000, "track": p_track + NET_SHAPE, "speed": mini(int(prefs.speed), 2), "n": clampi(tbl.players().size(), 2, ONLINE_MAX), "k": ["race", "ko", "cat"].find(str(prefs.rule))}
 	_begin("online", p_track)
 	tbl.push_state()
 

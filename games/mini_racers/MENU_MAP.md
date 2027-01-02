@@ -11,12 +11,12 @@ New game: no old menus. Every action and where it lives:
 | Action | Where |
 |---|---|
 | Play / resume a saved cup | LANDING: PLAY (reads RESUME + cup and race when a cup is saved; else the last mode) |
-| House Cups (six rooms + the whole house) | LANDING > RACES > HOUSE CUPS > tap a room > START |
+| House Cups (nine zones + the whole house) | LANDING > RACES > HOUSE CUPS > tap a room > START |
 | Single Race | LANDING > RACES > SINGLE RACE > COURSE (‹ › room, tap a photo) > START |
-| Cat Chase (one-way courses, 2026-12-31) | its own photo on RACES > COURSE (the three one-way courses) > START |
+| Cat Chase (2026-12-31) | its own photo on RACES > COURSE (the three courses the cat runs on) > START |
 | Knockout | its own photo on RACES |
-| Kind of race against friends | the word button on COURSE (3 LAPS / KNOCKOUT / CAT CHASE) |
-| Time Trial (ghosts) | LANDING > RACES > SINGLE RACE > COURSE: the word button 3 LAPS ⇄ TIME TRIAL > START (it gave its photo to Cat Chase) |
+| Kind of race against friends | the word button on COURSE (SINGLE RACE / KNOCKOUT / CAT CHASE) |
+| Time Trial (ghosts) | LANDING > RACES > SINGLE RACE > COURSE: the word button SINGLE RACE ⇄ TIME TRIAL > START (it gave its photo to Cat Chase) |
 | 2 people, one screen | LANDING > MULTIPLAYER > SAME SCREEN > COURSE > START |
 | Online: host a table | LANDING > MULTIPLAYER > HOST ONLINE > COURSE > START > the shared table lobby |
 | Online: join by code | LANDING > MULTIPLAYER > JOIN ONLINE > the shared table lobby |

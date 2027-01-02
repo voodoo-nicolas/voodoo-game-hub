@@ -14447,7 +14447,7 @@
   },
   {
    "file": "games/mini_racers/models/dog.glb",
-   "what": "Mini Racers: the dog (Shiba Inu) with its walk and idle animations",
+   "what": "Mini Racers: the dog (Shiba Inu) with its walk and idle animations, surface rounded by tools/mini_racers_dog.py",
    "source": "Ultimate Animated Animals, owner's copy D:/dev/3d/quaternius/ultimateanimatedanimals",
    "author": "Quaternius",
    "licence": "CC0 1.0",
@@ -14475,6 +14475,17 @@
    "proof": "media/licenses/OWNER_GAME_ART.md",
    "url": "",
    "date": "2026-12-31",
+   "processed_by": "Claude Code"
+  },
+  {
+   "file": "games/mini_racers/house.bin",
+   "what": "Mini Racers: rooms, courses and wall lists of the house",
+   "source": "made by code: tools/mini_racers_house.py",
+   "author": "Viral (self-made)",
+   "licence": "own work",
+   "proof": "media/licenses/OWNER_GAME_ART.md",
+   "url": "",
+   "date": "2027-01-01",
    "processed_by": "Claude Code"
   },
   {
