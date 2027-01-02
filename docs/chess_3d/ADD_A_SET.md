@@ -54,7 +54,7 @@ The folder name is the id (lower-case letters, digits, `_`). A folder whose `set
 | `recolour` | `true`: the player's army colour (MODES > level > army) dyes the cloth; `false`: the set's `look` colours stay |
 | `anims` | the set's own clip file, for figures with their own skeleton. One piece may say otherwise: `"anims": ""` on a piece = it stands on the basic skeleton and plays the basic clips (the pirates' keg) |
 | `preview` | the card picture's file name, if it is not `preview.webp` |
-| `pieces.<name>` | `pawn knight bishop rook queen king`. `model` = the `.scn`; `size` = scale (a pawn stands about 0.8 board squares tall, a king 1.5); `room` = half its width in a fight; `height` = where its top is; `idle` = its standing clip |
+| `pieces.<name>` | `pawn knight bishop rook queen king`. `model` = the `.scn`; `size` = scale (a board square is 1.25 wide; a pawn stands about 0.8 tall, a king 3.7); `room` = half its width in a fight; `height` = where its top is; `idle` = its standing clip |
 | `variants` | more figures for the same piece: `["pawn", "pawn_b", "pawn_c"]`, dealt out by column and kept for the game |
 | `tall` | stretches the body without the head (king 1.7, queen 1.5, rook 1.4 to 1.6, bishop 1.35). Owner's heights 2027-01-01 (pawn 0.81): bishop 2.0, rook 2.2, queen 2.8, king 3.7 to 3.9; `height` must say where the top really is |
 | `calm` | speed of the standing clip (0.45 if left out; animals 0.6) |

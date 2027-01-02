@@ -96,6 +96,13 @@ board a moment (under 1.7 s) after the Landing instead of with it.
 - Bigger board: thinner frame, a longer lens (30 degrees) and, on a wide window, words and buttons beside the board (`_fit` / `SIDE` in `chess_3d_game.gd`) so it gets the whole height.
 - Colours: `COLORS` in `chess_3d_figure.gd` (name, cloth, the enemy's colour); `paint(color, army)` dyes both armies, `sign_look` the flat signs. White keeps light armour, Black dark. Pref `color`.
 
+## v5 (owner 2027-01-01: "now make the boards 25% bigger")
+- A square is `CELL` = 1.25 wide in `chess_3d_world.gd` (was 1); the figures keep their size, so all eight sets get the room. The
+  board and its frame are still built for squares of 1, under `_stage`, which is scaled by `CELL`; `spot()` and `pick()` use it too.
+- On a phone the board already filled the width: there the change shows as more room and figures about a fifth smaller on the screen.
+- Two fighters may now stand up to a whole `CELL` apart (`_fight`), walks are longer by the same 25%. `tools/test_chess_3d.gd -- flat`
+  plays as many moves as fit in 30 s: on a busy computer it makes far fewer checks.
+
 ## v4 (owner 2027-01-01: every set redone, four new ones)
 His words, in short: calmer and slower idling; "a more dramatic change in sizes" (rook 2x, bishop 1.8x, queen 2x, king 2.5x the old
 heights); Royal Guard, Crypt and Ink Clan redressed after his chess-set photo; "start making some of the other sets" (soccer,

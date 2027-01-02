@@ -4,7 +4,7 @@ extends Node3D
 ## turn of the match (`play`: the move's events, chess_3d_match.gd) and hears `tapped(square)` and `settled` back.
 ## A move is a plan: a list of [second, Callable] plus walks, run by one clock in _process. That makes it easy to
 ## speed up (a tap), to drop (new game, undo) and to test without a window. No tweens, no awaits.
-## Squares are Vector2i(row, column) as in the engine: x = column - 3.5, z = row - 3.5 (Light's home is +z).
+## Squares are Vector2i(row, column) as in the engine: x = (column - 3.5) * CELL, z = (row - 3.5) * CELL (Light's home is +z).
 
 signal tapped(sq: Vector2i)
 signal settled
@@ -14,6 +14,8 @@ const SoundLib = preload("res://scripts/games/chess_3d/sound_lib.gd")
 const Signs = preload("res://scripts/games/chess_3d/chess_3d_signs.gd")
 const Warm = preload("res://scripts/games/chess_3d/warm_start.gd")
 const NONE := Vector2i(-1, -1)
+## How wide a square is (owner 2027-01-01: boards 25% bigger, was 1). The figures keep their size: they get the room.
+const CELL := 1.25
 ## The player's own view: steeper than it was (0.92), so that a tall king hides less of what stands behind him.
 const HOME_PITCH := 1.14
 enum Mark { NO, PICKED, DOT, RING, LAST, CHECK, HINT, STAR }   # STAR: a lesson's square to step on
@@ -191,6 +193,7 @@ var pace := 1.0                               # animation speed: 1 full, 2.5 fas
 var plain := false                            # animation off: a move is simply made (no walk, fight, sound of battle or sparks)
 
 var cam: Camera3D
+var _stage: Node3D                            # the board and its frame, built for squares of 1 and scaled by CELL
 var _board_mat: ShaderMaterial
 var _plan: Array = []
 var _walks: Array = []
@@ -246,7 +249,7 @@ func _init() -> void:
 	_build_stage()
 
 static func spot(sq: Vector2i) -> Vector3:
-	return Vector3(sq.y - 3.5, 0.0, sq.x - 3.5)
+	return Vector3(sq.y - 3.5, 0.0, sq.x - 3.5) * CELL
 
 static func home_angle(army: int) -> float:
 	return PI if army > 0 else 0.0
@@ -260,7 +263,7 @@ func _build_stage() -> void:
 	cam = Camera3D.new()
 	cam.fov = 30.0      # a long lens: the far squares stay big
 	cam.near = 0.2
-	cam.far = 90.0
+	cam.far = 115.0
 	add_child(cam)
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
@@ -279,9 +282,12 @@ func _build_stage() -> void:
 	sun.shadow_enabled = true
 	sun.shadow_opacity = 0.8
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 44.0
+	sun.directional_shadow_max_distance = 44.0 * CELL
 	add_child(sun)
 
+	_stage = Node3D.new()
+	_stage.scale = Vector3.ONE * CELL
+	add_child(_stage)
 	var top := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(8, 8)
@@ -289,7 +295,7 @@ func _build_stage() -> void:
 	_board_mat = ShaderMaterial.new()
 	_board_mat.shader = _shader("board", BOARD_CODE)
 	top.material_override = _board_mat
-	add_child(top)
+	_stage.add_child(top)
 	var wood := _solid(Color("3a2418"), 0.0, 0.5)
 	var gold := _solid(Color("d9a53a"), 0.7, 0.35)
 	var stone := _solid(Color("3b3a47"), 0.0, 0.9)
@@ -391,7 +397,7 @@ func _block(size: Vector3, at: Vector3, turn: Basis, mat: Material) -> void:
 	m.mesh = b
 	m.material_override = mat
 	m.transform = Transform3D(turn, at)
-	add_child(m)
+	_stage.add_child(m)
 
 var _ink: ShaderMaterial
 static var _glyphs := {}
@@ -409,7 +415,7 @@ func _letter(text: String, at: Vector3, near: float) -> void:
 	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	l.position = at
 	l.rotation = Vector3(-PI * 0.5, 0.0 if near > 0.0 else PI, 0)
-	add_child(l)
+	_stage.add_child(l)
 	_letters.append(l)
 
 ## The letters and numbers on the rim (Options > Show > Coordinates).
@@ -447,23 +453,23 @@ func _brazier(at: Vector3, stone: Material, i: int) -> void:
 	bowl.mesh = c
 	bowl.material_override = stone
 	bowl.position = at + Vector3(0, 0.25, 0)
-	add_child(bowl)
+	_stage.add_child(bowl)
 	var fire := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.52, 0.7)
+	q.size = Vector2(0.52, 0.7) * CELL      # its shader faces the camera and knows no scale
 	fire.mesh = q
 	var m := ShaderMaterial.new()
 	m.shader = _shader("flame", FLAME_CODE)
 	m.set_shader_parameter("seed", i * 3.7)
 	fire.material_override = m
 	fire.position = at + Vector3(0, 0.68, 0)
-	add_child(fire)
+	_stage.add_child(fire)
 	var lamp := OmniLight3D.new()
 	lamp.light_color = Color("ff9a45")
 	lamp.light_energy = 1.6
-	lamp.omni_range = 4.2
+	lamp.omni_range = 4.2 * CELL
 	lamp.position = at + Vector3(0, 0.9, 0)
-	add_child(lamp)
+	_stage.add_child(lamp)
 
 func _glow_quad(size: float, tint: Color) -> QuadMesh:
 	var q := QuadMesh.new()
@@ -590,12 +596,12 @@ func _add_sign(f: Figure) -> void:
 		return
 	if _sign_mesh == null:
 		_sign_mesh = QuadMesh.new()
-		_sign_mesh.size = Vector2(96, 96) * 0.0052
+		_sign_mesh.size = Vector2(96, 96) * 0.0052 * CELL
 	var s := MeshInstance3D.new()
 	s.mesh = _sign_mesh
 	s.material_override = _sign_paint(f.type, f.side)
 	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	s.position = Vector3(0, f.height() + 0.2, 0)
+	s.position = Vector3(0, f.height() + 0.25, 0)
 	f.add_child(s)
 	_signs[f] = s
 
@@ -630,7 +636,7 @@ func stand_ins() -> void:
 	var s := MeshInstance3D.new()
 	if _sign_mesh == null:
 		_sign_mesh = QuadMesh.new()
-		_sign_mesh.size = Vector2(96, 96) * 0.0052
+		_sign_mesh.size = Vector2(96, 96) * 0.0052 * CELL
 	s.mesh = _sign_mesh
 	s.material_override = _sign_paint(Figure.PAWN, 1)
 	_spares.add_child(s)
@@ -705,7 +711,7 @@ func _walk(t: float, f: Figure, a: Vector3, b: Vector3, arc: float = 0.0, bow: V
 	var d := a.distance_to(b)
 	if d < 0.03:
 		return t
-	var run := d > 1.6 or arc > 0.0
+	var run := d > 1.6 * CELL or arc > 0.0
 	var secs := 0.30 + d * (0.30 if run else 0.46)
 	_at(t, func(): f.play("run" if run else "walk", 1.35 if run else 1.6))
 	if bow != Vector3.ZERO:
@@ -791,7 +797,7 @@ func play_move(rec: Dictionary) -> void:
 		figures[rt] = rook
 		var t2 := t + 0.05
 		_at(t2, func(): rook.facing = angle_to(spot(rf), spot(rt)))
-		t2 = _walk(t2, rook, spot(rf), spot(rt), 0.0, Vector3(0, 0, signf(spot(rf).z)) * 0.98)      # round the king, along the board's edge (he is too tall to jump over)
+		t2 = _walk(t2, rook, spot(rf), spot(rt), 0.0, Vector3(0, 0, signf(spot(rf).z)) * 0.98 * CELL)      # round the king, along the board's edge (he is too tall to jump over)
 		_boom(t2, spot(rt), 0.4)
 		_settle_figure(t2, rook)
 		t = t2 + 0.1
@@ -879,7 +885,7 @@ func _fight(t: float, f: Figure, v: Figure, a: Vector3, b: Vector3) -> float:
 	var gap := dir.length()
 	dir = dir / gap
 	var mage: bool = f.cfg.ranged
-	var reach := minf(gap, 1.9) if mage else minf(1.0, f.half() + v.half())
+	var reach := minf(gap, 1.9) if mage else minf(CELL, f.half() + v.half())
 	var p := vp3 - dir * reach
 	var arc := 0.55 if f.cfg.leaps else 0.0
 	_at(t, func():
@@ -1284,18 +1290,18 @@ func _fit() -> void:
 	var basis := Basis.looking_at(-_dir(_yaw, _pitch))
 	var inv := basis.inverse()
 	var pts: Array = []
-	for x in [-4.45, 4.45]:
-		for z in [-4.45, 4.45]:
+	for x in [-4.45 * CELL, 4.45 * CELL]:
+		for z in [-4.45 * CELL, 4.45 * CELL]:
 			pts.append(inv * Vector3(x, -0.3, z))
 			pts.append(inv * Vector3(x * 0.87, minf(high * 0.6, 2.3), z * 0.87))     # a corner tower
-	for z in [-3.5, 3.5]:                                # a king at home
-		pts.append(inv * Vector3(0.5, high, z))
-		pts.append(inv * Vector3(z, high, 0.5))
+	for z in [-3.5 * CELL, 3.5 * CELL]:                  # a king at home
+		pts.append(inv * Vector3(0.5 * CELL, high, z))
+		pts.append(inv * Vector3(z, high, 0.5 * CELL))
 	var tan_y := tan(deg_to_rad(cam.fov) * 0.5)
 	var tan_x := tan_y * size.x / size.y
 	var c := Vector2(area.get_center().x * 2.0 - 1.0, 1.0 - area.get_center().y * 2.0)
 	var lo := 5.0
-	var hi := 90.0
+	var hi := 110.0
 	var off := Vector2.ZERO
 	for k in 18:
 		var d := (lo + hi) * 0.5
@@ -1392,7 +1398,7 @@ func pick(at: Vector2) -> Vector2i:
 	var floor_sq := NONE
 	if d.y < -0.01:
 		var p := o + d * (-o.y / d.y)
-		var sq := Vector2i(int(floor(p.z + 4.0)), int(floor(p.x + 4.0)))
+		var sq := Vector2i(int(floor(p.z / CELL + 4.0)), int(floor(p.x / CELL + 4.0)))
 		if sq.x >= 0 and sq.x < 8 and sq.y >= 0 and sq.y < 8:
 			floor_sq = sq
 	for f in _behind:                          # through a window: what shows there
@@ -1407,8 +1413,8 @@ func pick(at: Vector2) -> Vector2i:
 		var f: Figure = figures[sq]
 		var a := f.position + Vector3(0, 0.1, 0)
 		var b := f.position + Vector3(0, f.height() * 0.88, 0)
-		var pts := Geometry3D.get_closest_points_between_segments(a, b, o, o + d * 90.0)
-		if pts[0].distance_to(pts[1]) < 0.27 + 0.05 * maxf(f.height() - 1.0, 0.0):
+		var pts := Geometry3D.get_closest_points_between_segments(a, b, o, o + d * 115.0)
+		if pts[0].distance_to(pts[1]) < 0.27 * CELL + 0.05 * maxf(f.height() - 1.0, 0.0):
 			hits.append([o.distance_to(pts[1]), sq])
 	hits.sort_custom(func(x, y): return x[0] < y[0])
 	if not hits.is_empty() and hits[0][1] in legal:
