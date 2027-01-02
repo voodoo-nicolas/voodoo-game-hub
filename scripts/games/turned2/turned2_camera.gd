@@ -301,7 +301,7 @@ func _best(tries: Array, face: Vector3) -> void:
 ## First the picture of it (her back, her face in the glass), then the glass itself: her neck, and what is on it.
 func at_mirror() -> void:
 	var m: Vector3 = world.area.mirror.get("at", world.player.position + Vector3(0, 1.6, -1))
-	_cut(Vector3(m.x + 0.34, m.y + 0.02, m.z + 1.16), Vector3(m.x - 0.03, m.y - 0.12, m.z), 36.0, 0.20)
+	_cut(Vector3(m.x + 0.44, m.y + 0.02, m.z + 1.12), Vector3(m.x - 0.03, m.y - 0.12, m.z), 36.0, 0.20)
 	_shot["then"] = _at_neck
 	_shot["until"] = 2.4
 

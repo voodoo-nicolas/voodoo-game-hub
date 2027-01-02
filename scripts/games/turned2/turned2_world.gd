@@ -2282,7 +2282,7 @@ func _open_mirror() -> void:
 	var q: Array = area.spots["mirror"]
 	player.put(q[0], q[1])
 	player.who.look(area.mirror.get("at", player.position + Vector3(0, 1.55, -1)))
-	player.who.reach("hand_l", Vector3(0.130, 1.375, 0.105), 0.9)          # the collar pulled aside
+	player.who.reach("hand_l", Vector3(0.072, 1.420, 0.098), 0.9, Vector3(-0.22, 0.06, -1.0), Vector3(-0.88, 0.36, -0.10))          # her hair drawn aside from the bite
 	rig.at_mirror()
 	engine.set_flag("mirror")
 	TSfx.play(self, "pulse", -8.0)

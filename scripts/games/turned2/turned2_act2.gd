@@ -490,7 +490,7 @@ func stage(n: String, now: bool = false) -> void:
 				TSfx.play(world, "creak", -6.0, 0.8)
 		"collar":
 			p.who.take_off("scarf")
-			p.who.reach("hand_l", Vector3(0.130, 1.375, 0.105), 0.7)      # the collar pulled aside, as at the mirror
+			p.who.reach("hand_l", Vector3(0.072, 1.420, 0.098), 0.7, Vector3(-0.22, 0.06, -1.0), Vector3(-0.88, 0.36, -0.10))      # her hair drawn aside from the bite, as at the mirror
 			if not now:
 				TSfx.play(world, "cloth", -6.0)
 		"collar_back":

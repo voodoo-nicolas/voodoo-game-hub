@@ -699,9 +699,9 @@ func _bathroom() -> void:
 	b.tube([Vector3(11.0, 0.86, 0.10), Vector3(11.0, 0.96, 0.12), Vector3(11.0, 0.96, 0.21), Vector3(11.0, 0.92, 0.22)], 0.012, 0.012, 7)
 	b.use("varnish", Color(0.85, 0.62, 0.28))
 	for s in [-1.0, 1.0]:
-		b.box(Vector3(11.0 + s * 0.375, 1.62, 0.03), Vector3(0.07, 1.07, 0.05), 0.016, Basis.IDENTITY, ["-z"])
-		b.box(Vector3(11.0, 1.62 + s * 0.50, 0.03), Vector3(0.82, 0.07, 0.05), 0.016, Basis.IDENTITY, ["-z"])
-	a.mirror = {"at": Vector3(11.0, 1.62, 0.022), "w": 0.68, "h": 0.93, "yaw": 0.0}
+		b.box(Vector3(11.0 + s * 0.375, 1.62, 0.045), Vector3(0.07, 1.07, 0.09), 0.016, Basis.IDENTITY, ["-z"])
+		b.box(Vector3(11.0, 1.62 + s * 0.50, 0.045), Vector3(0.82, 0.07, 0.09), 0.016, Basis.IDENTITY, ["-z"])
+	a.mirror = {"at": Vector3(11.0, 1.62, 0.062), "w": 0.68, "h": 0.93, "yaw": 0.0}          # (before the dado rail, which ran across the glass)
 	for s in [-1.0, 1.0]:
 		b.use("iron", BRASS)
 		b.tube([Vector3(11.0 + s * 0.62, 1.62, 0.0), Vector3(11.0 + s * 0.62, 1.60, 0.10), Vector3(11.0 + s * 0.62, 1.68, 0.12)], 0.011, 0.011, 6)
