@@ -9,7 +9,7 @@ const TITLE := "Turned"
 const GOAL := "1900. You wake up thirsty, with two marks on your neck. Find out what happened, and stay out of the sun."
 const HOW := [
 	"Hold the phone sideways. The stick (lower left) walks; hold the Run button to run. Drag anywhere else to turn the view, two fingers bring it nearer or further. A says what it does: Examine, Read, Take, Talk, Go in.",
-	"On a computer: WASD or the arrows walk, Shift held down runs, the mouse turns the view and its wheel brings it nearer, E does what the sign says, C sneaks, Tab opens the notebook, M the map, Esc pauses.",
+	"On a computer: WASD or the arrows walk, Shift held down runs, the mouse (or Q and R) turns the view and its wheel brings it nearer, E does what the sign says, C sneaks, Tab opens the notebook, M the map, Esc pauses.",
 	"With a gamepad: the left stick walks, the right stick turns the view and comes nearer when you press it in. A does what the sign says, B sneaks, hold X or LB to run. Y opens the map, View the notebook, Start pauses. In the notebook LB and RB change the pages and B closes it.",
 	"At first only A works. Follow what it says; the rest comes when you are ready to walk.",
 	"A golden light marks what you are looking for, and the line at the top says what it is. The compass shows which way: walk towards the gold mark. Tap the compass (M on a computer) to see the map of the city.",

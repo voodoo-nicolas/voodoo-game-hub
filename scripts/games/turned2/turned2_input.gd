@@ -3,7 +3,7 @@ extends RefCounted
 ## Registers the keyboard actions in code (not in project.godot) because a pack runs with
 ## the hub's project.godot. Safe to call many times. Layout from Turned's CLAUDE.md §3:
 ## arrows/WASD walk, Shift runs, E = A, C or Ctrl = B (sneak), Esc = Pause, Tab = Menu,
-## M = the map (on a gamepad Y; on a phone a tap on the compass). X is registered but does nothing yet.
+## Q and R turn the view (as the mouse does), M = the map (on a gamepad Y; on a phone a tap on the compass). X is registered but does nothing yet.
 
 const ACTIONS := {
 	"tn_left": [KEY_A, KEY_LEFT],
@@ -18,6 +18,8 @@ const ACTIONS := {
 	"tn_pause": [KEY_ESCAPE],
 	"tn_menu": [KEY_TAB],
 	"tn_map": [KEY_M],
+	"tn_turn_l": [KEY_Q],            # the view, without a mouse
+	"tn_turn_r": [KEY_R],
 	"tn_debug_hurt": [KEY_F10],
 	"tn_debug_time": [KEY_F9],
 	"tn_debug_dialogue": [KEY_F8],

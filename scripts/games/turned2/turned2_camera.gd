@@ -66,7 +66,9 @@ func zoom_by(steps: float) -> void:
 func _floats() -> bool:
 	return _mode == "follow" and (world.mode != "prologue" or world._pose != "lying")
 
+var turned := 0.0                 # how far the player has turned it altogether (the world tells how, until they have)
 func _turn(dy: float, dp: float) -> void:
+	turned += absf(dy)
 	if not _floats():
 		var most := deg_to_rad(80.0 if world.mode == "prologue" else clampf(cam.fov * 1.3, 14.0, 65.0))
 		_peek = Vector2(clampf(_peek.x + dy, -most, most), clampf(_peek.y + dp, -most * 0.6, most * 0.6))

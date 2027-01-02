@@ -22,7 +22,7 @@ const PAPER := Color("f1e8d6")
 const INK := Color("06080c")
 ## The number on the Landing's bottom line. PACK = the pack this code is published as; TRY = the build the owner tries before that
 ## (raise TRY with every build handed over, PACK after every publish). Once the pack is out the line says its number alone.
-const PACK := 6
+const PACK := 7
 const TRY := 1
 
 static func build(kit, home: Control) -> Control:

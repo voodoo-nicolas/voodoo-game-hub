@@ -28,6 +28,7 @@ const Save = preload("res://scripts/games/turned2/turned2_save.gd")
 const InputMapper = preload("res://scripts/games/turned2/turned2_input.gd")
 const DialogueScript = preload("res://scripts/games/turned2/turned2_dialogue.gd")
 const Cards = preload("res://scripts/games/turned2/turned2_cards.gd")
+const Prefs = preload("res://scripts/games/turned2/turned2_prefs.gd")
 const Plans = preload("res://scripts/games/turned2/turned2_plans.gd")
 const Tunnels = preload("res://scripts/games/turned2/turned2_tunnels.gd")
 const Act4 = preload("res://scripts/games/turned2/turned2_act4.gd")
@@ -1298,7 +1299,23 @@ func _prologue_a() -> void:
 
 # ---------------------------------------------------------------- free play
 
+## Says how the view is turned, again and again until the player has done it once (owner 2026-12-28: "How do you turn the camera?").
+var _look_known := Prefs.flag("looked") or Prefs.test_level >= 0
+var _look_t := 0.0
+func _tell_how_to_look(dt: float) -> void:
+	if _look_known:
+		return
+	if rig.turned > 0.8:
+		_look_known = true
+		Prefs.put("looked", true)
+		return
+	_look_t += dt
+	if _look_t > 4.0 and not hud.caption_busy():
+		_look_t = -16.0
+		hud.say(hud.look_words(), "hint", "", 7.0)
+
 func _tick_play(delta: float) -> void:
+	_tell_how_to_look(delta)
 	var d := _input_dir()
 	# until you have seen yourself in the mirror you ache: slower, with a limp
 	var hobbling := not engine.has_flag("mirror")

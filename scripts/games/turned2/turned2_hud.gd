@@ -238,7 +238,16 @@ func on_keys() -> bool:
 	return hands() == "keys"
 
 func look_stick() -> Vector2:
-	return Vector2.ZERO if menu_open else right_stick()
+	if menu_open:
+		return Vector2.ZERO
+	var v := right_stick()
+	if v == Vector2.ZERO:                    # Q and R: nobody is stuck with one view because a mouse does not do what it should (owner 2027-01-01)
+		v.x = Input.get_axis("tn_turn_l", "tn_turn_r") * 0.7
+	return v
+
+## How the view is turned, in the words of what the player holds.
+func look_words() -> String:
+	return {"keys": "To look around: move the mouse, or hold Q or R.", "gamepad": "To look around: the right stick."}.get(hands(), "To look around: drag a finger across the picture.")
 
 func right_stick() -> Vector2:
 	if hands() != "gamepad":
@@ -346,7 +355,7 @@ func release_inputs() -> void:
 	_drags.clear()
 	if pad != null and is_instance_valid(pad):
 		pad.release_all()
-	for a in ["tn_left", "tn_right", "tn_up", "tn_down", "tn_run"]:
+	for a in ["tn_left", "tn_right", "tn_up", "tn_down", "tn_run", "tn_turn_l", "tn_turn_r"]:
 		if InputMap.has_action(a) and Input.is_action_pressed(a):
 			Input.action_release(a)
 
