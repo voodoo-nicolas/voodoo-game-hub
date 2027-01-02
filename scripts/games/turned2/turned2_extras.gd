@@ -51,7 +51,7 @@ void fragment() {
 	vec2 uv = (UV - part.xy) / part.zw;
 	uv.x = 1.0 - uv.x;
 	float n = texture(noise_tex, UV * vec2(1.4, 1.9)).r;
-	vec3 seen = textureLod(view, uv, 0.0).rgb;
+	vec3 seen = on > 0.5 ? textureLod(view, uv, 0.0).rgb : vec3(0.0);      // (never read before it is drawn: it holds whatever the chip's memory held)
 	vec2 e = min(UV, 1.0 - UV);
 	float old = smoothstep(0.09, 0.0, min(e.x, e.y) + (n - 0.5) * 0.10);        // the silver goes dark at the edges
 	float spots = smoothstep(0.78, 0.9, n) * 0.5;
@@ -260,6 +260,7 @@ var _here: Node3D                    # everything that belongs to the place
 var _mirror: SubViewport
 var _mirror_cam: Camera3D
 var _glass: ShaderMaterial
+var _mirror_full := 0          # pictures of the room since the glass was last blank
 var _mirror_n := 0
 var _beasts: Array = []              # {"node", "ap", "path", "i", "wait", "yaw"}
 var _loops: Array = []
@@ -404,6 +405,8 @@ func _make_mirror(m: Dictionary) -> void:
 	_glass = ShaderMaterial.new()
 	_glass.shader = Mats.shader(GLASS)
 	_glass.set_shader_parameter("view", _mirror.get_texture())
+	_mirror_full = 0
+	_mirror_n = 0
 	_glass.set_shader_parameter("noise_tex", world.mats.noise)
 	var mi := MeshInstance3D.new()
 	var q := QuadMesh.new()
@@ -428,13 +431,15 @@ func _tick_mirror() -> void:
 	var near := c.z - at.z
 	var cam: Camera3D = world.rig.cam
 	var close: bool = world.mode == "closeup"
-	var seen: bool = near > 0.12 and c.distance_to(at) < 4.2
+	var far := c.distance_to(at)
+	var seen: bool = near > 0.12 and far < 6.2 and absf(c.y - at.y) < 2.4       # (from every corner of the bathroom)
 	if seen and not close:                       # its middle alone is not enough: up close you look past it, and the glass froze
 		seen = false
 		for q in [Vector2.ZERO, Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(-0.5, 0.5), Vector2(0.5, 0.5)]:
 			seen = seen or cam.is_position_in_frustum(at + Vector3(q.x * m.w, q.y * m.h, 0.0))
 	if not seen:
 		_mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_blank()
 		return
 	var tall: int = [250, 440, 760, 1024][world.level]
 	var size := Vector2(m.w, m.h)
@@ -451,6 +456,7 @@ func _tick_mirror() -> void:
 	var px := Vector2i(int(tall * size.x / size.y), tall)
 	if (_mirror.size - px).length_squared() > 8:
 		_mirror.size = px
+		_blank()                                   # (a new size is new memory)
 	if _mirror_cam.environment == null:
 		var e: Environment = world.look.env.duplicate()
 		e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
@@ -461,13 +467,22 @@ func _tick_mirror() -> void:
 		e.volumetric_fog_enabled = false
 		e.ssr_enabled = false
 		_mirror_cam.environment = e
-		_glass.set_shader_parameter("on", 1.0)
 	_mirror_n += 1
-	if world.level > 0 or _mirror_n % 2 == 0:
+	if _mirror_full < 2 or _mirror_n % (1 if world.level > 0 else (2 if far < 3.0 else 3)) == 0:
 		_mirror_cam.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(c.x, c.y, 2.0 * at.z - c.z))
 		_mirror_cam.set_frustum(size.y, Vector2(-(mid.x - c.x), mid.y - c.y), near, 30.0)
 		_glass.set_shader_parameter("part", Vector4((mid.x - at.x - size.x * 0.5) / m.w + 0.5, (at.y - mid.y - size.y * 0.5) / m.h + 0.5, size.x / m.w, size.y / m.h))
 		_mirror.render_target_update_mode = SubViewport.UPDATE_ONCE
+		_mirror_full += 1
+		if _mirror_full == 2:                          # (asked for a picture ago, so now it is there)
+			_glass.set_shader_parameter("on", 1.0)
+
+## The glass is dull until the next picture of the room is in it. Owner 2027-01-02: coloured garbage in the bathroom mirror. It was
+## the memory of a picture nobody had drawn yet.
+func _blank() -> void:
+	if _mirror_full > 0:
+		_mirror_full = 0
+		_glass.set_shader_parameter("on", 0.0)
 
 # ---------------------------------------------------------------- beasts
 

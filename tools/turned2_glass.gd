@@ -47,9 +47,11 @@ func _run() -> void:
 	for eyes in [] if a.size() > 2 and a[2] == "close" else [true, false]:
 		w.rig.eyes = eyes
 		# x beside the glass, z before it, which way she faces
-		for q in [[0.0, 0.78, PI], [0.0, 1.6, PI], [0.45, 1.2, PI + 0.35], [-0.5, 1.9, PI - 0.25]]:
+		for q in [[0.0, 0.78, PI], [0.0, 1.6, PI], [0.45, 1.2, PI + 0.35], [-0.5, 1.9, PI - 0.25], [0.3, 3.0, PI + 0.1], [-0.9, 3.6, PI - 0.25]]:
 			w.player.put(Vector3(m.x + q[0], w.area.ground(Vector3(m.x + q[0], 0, m.z + q[1])), m.z + q[1]), q[2])
 			w.rig.snap(q[2])
+			await _frames(1)
+			await _shot("%s_%d_first" % ["eyes" if eyes else "over", int(q[1] * 100)])
 			await _frames(45)
 			await _shot("%s_%d" % ["eyes" if eyes else "over", int(q[1] * 100)])
 	for eyes in [true, false]:
