@@ -9,7 +9,7 @@ edit, move or refactor its files); everything is COPIED into Chess 3D, **nothing
 stays in the dev category until he says it passed testing; own save files and own cloud-save name. "Where the build stands" below.
 
 **Pack v3 LIVE 2027-01-01 in the dev category** (owner: "publish to in dev category"), on master: everything below (full game, four sets,
-lessons, 2D view, Skull look, first start without a stop). Pack v4 LIVE in dev the same day ("Publish v4"; see "v4" below). It still waits for his test before it leaves dev. Not hand-played,
+lessons, 2D view, Skull look, first start without a stop). Packs v4 and v5 LIVE in dev the same day ("Publish v4", "Publish v5"; see "v4" and "v5" below). It still waits for his test before it leaves dev. Not hand-played,
 not tried on a phone, sounds unheard.
 
 ## Files (`scripts/games/chess_3d/`)
