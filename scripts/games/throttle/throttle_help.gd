@@ -4,7 +4,7 @@ extends RefCounted
 ## Written from throttle_engine.gd / throttle_game.gd; keep it in step with them.
 
 const ID := "throttle"
-const TITLE := "Throttle"
+const TITLE := "Muddy Throttle"
 const GOAL := "Race a dirt bike over hills, jumps, mud and water, and finish ahead of five rivals."
 const HOW := [
 	"Hold the phone sideways. The stick steers; GAS, BRAKE, SLIDE and NITRO are the four buttons. With 'Accelerate by itself' on (Options), the bike rides without GAS.",
