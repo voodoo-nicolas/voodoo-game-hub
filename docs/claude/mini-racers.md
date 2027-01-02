@@ -79,3 +79,10 @@ Movie Night, Crumbs, Pool), everything else is one way: new courses should be to
 `mini_racers_shots.gd` (courses, beasts, `--front`, `--hunt` the cat's poses, `--spider`, `--spills`, `--over` the room from above, `--at=f-30` = 30 samples before a one-way finish), `mini_racers_clear.gd` (is anything standing on the road),
 `mini_racers_models.py` / `_props.py` / `_art.py` / `_sounds.py` / `_house.py` + `_zones.py` (make the shapes, pictures, sounds, house), `mini_racers_dog.py` (rounds off the ready-made dog),
 `bake_mini_racers.gd` (car photos), `mini_racers_cover.py` (hub tile and cover).
+
+## State of pack v4 (2027-01-01)
+Built, PC test build `mini_racers-v4-test1`, NOT published (waits for the owner's OK). Computer races on all 27 courses pass on Easy,
+Normal and Hard; the cat eats 4 of 6 in each chase. First start on the UHD 600: 7 s loading, 8 s behind the first race's photo card, no
+later stop over 4 s. One of five measured runs ended with an access violation while closing the program; not reproduced.
+Frame cost in the garden (phone quality, 1280x720): 53-55 ms, the live pack 57 ms in the same minute. Not hand-played, not phone-tested.
+At publishing: the hub description still says "through the greenhouse", which is gone (ask the owner for the new text).
