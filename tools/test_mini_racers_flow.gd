@@ -176,6 +176,10 @@ func _starts() -> void:
 	ok(menu.rule_btn.visible, "against a friend the kind of race is still there to pick")
 
 func _shop() -> void:
+	# every sound the game asks for is there (pack v4 was nearly published without four of them)
+	for n in g.audio._streams:
+		ok(g.audio._streams[n] != null, "the sound %s is missing" % n)
+	ok(g.audio._streams.size() > 20, "the sounds are loaded")
 	var Unlocks = g.Unlocks
 	# not in the top three: the next cup stays closed
 	g.prefs.cups = {"attic": 1, "bedroom": 5}
