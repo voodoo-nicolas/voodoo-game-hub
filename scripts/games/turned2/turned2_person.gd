@@ -11,7 +11,7 @@ const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 const DIR := "res://games/turned2/people/"
 const Clothes = preload("res://scripts/games/turned2/turned2_clothes.gd")
 const HERS := Color(0.30, 0.142, 0.078)        # her hair
-const HANDS := 0.88                            # her hands beside the model's (owner 2027-01-02: "a little too big")
+const HANDS := 0.88                            # her hands beside the model's (owner 2027-01-02: 'a little too big')
 const WOMEN := ["you", "you_coat", "parasol", "maid", "widow", "healer", "grey", "flowers", "washer"]
 const HAIR := {"you": Color(0.30, 0.142, 0.078), "you_coat": Color(0.30, 0.142, 0.078), "tavernkeep": Color(0.20, 0.10, 0.05), "vendor": Color(0.16, 0.10, 0.06),
 	"coachman": Color(0.12, 0.10, 0.09), "shopkeeper": Color(0.30, 0.28, 0.26), "owner": Color(0.30, 0.28, 0.26), "docker": Color(0.09, 0.07, 0.06),

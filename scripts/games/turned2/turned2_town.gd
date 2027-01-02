@@ -111,13 +111,13 @@ func _churchyard() -> void:
 	# the wall at the far end, and ivy on it
 	b.use("brick_brown", Color(0.72, 0.68, 0.64))
 	b.blocks_sun = true
-	b.wall(Vector2(124.7, -21.0), Vector2(124.7, -9.0), 0, 2.7)
+	b.wall(Vector2(124.7, -21.0), Vector2(124.7, -12.3), 0, 2.7)
 	b.blocks_sun = false
 	b.use("ashlar", Color(0.60, 0.61, 0.62))
-	b.box(Vector3(124.72, 2.75, -15.0), Vector3(0.36, 0.12, 12.0), 0.03)
-	b.solid(Vector3(124.8, 1.4, -15.0), Vector3(0.3, 2.8, 12.0))
+	b.box(Vector3(124.72, 2.75, -16.65), Vector3(0.36, 0.12, 8.7), 0.03)
+	b.solid(Vector3(124.8, 1.4, -16.65), Vector3(0.3, 2.8, 8.7))
 	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(124.68, 0, -21.0))
-	k.ivy(0.4, 11.6, 0.0, 2.6, 0.03, 0.8)
+	k.ivy(0.4, 8.4, 0.0, 2.6, 0.03, 0.8)
 	_home()
 	var rr := RandomNumberGenerator.new()                    # (dice of their own: nothing else in the street moves)
 	rr.seed = 1644
@@ -746,6 +746,9 @@ func _street() -> void:
 	a.use("church_door", 104.0, -18.75, "enter", 1.35, 1.7, Vector3(104.0, 1.9, -20.7))
 	a.spawn("from_new_square", 121.9, 18.6, PI)
 	a.use("gatehouse_gate", 121.9, 19.6, "look", 1.6, 1.5, Vector3(121.9, 1.5, 20.6))
+	a.spawn("from_quay", 123.4, -9.3, -PI * 0.5)
+	a.use("quay_gate", 124.2, -9.3, "look", 1.6, 1.5, Vector3(125.35, 1.5, -9.3))
+	a.spot("quay_mid", 135.0, -2.8, 0.0)
 	a.use("tower_gate", 98.5, -21.9, "look", 1.5, 1.5, Vector3(98.5, 1.5, -23.2))
 	a.use("old_stone", 122.75, -16.6, "look", 1.15, 1.2, Vector3(123.4, 1.25, -16.6))
 	a.trigger("yard", 109.4, -19.8, 124.4, -12.9)
@@ -769,7 +772,7 @@ func _street() -> void:
 	b.group = ""
 	mq.build()
 	_furnish(mq)
-	a.bounds = AABB(Vector3(-51.5, -1, -21), Vector3(176, 12, 62.8))
+	a.bounds = AABB(Vector3(-51.5, -1, -21), Vector3(195.5, 12, 62.8))
 	a.look = {"fog": 0.0085, "mist": 0.020, "cover": 0.50, "wet": 0.75, "rain": 0.0, "leaves": 1.0, "wind": 1.0, "fog_low": 0.0, "sun": 1.0, "exposure": 1.0, "night_exposure": 1.45,
 		"bank": Vector4(56.9, 11.5, 0.5, 0.0)}
 
@@ -874,7 +877,7 @@ func _alley() -> void:                                    # where something wake
 
 func _garden(x0: float, x1: float) -> void:               # the little park behind its railings
 	_ground("grass", x0, x1, SOUTH + 0.1, 40.0, WALK, Color(0.80, 0.80, 0.76))
-	_fence_line(x0 + 0.1, RAIL - 0.26, SOUTH + 0.1, WALK, PARK_H)      # (owner 2027-01-02: "make the railing outside the green house bigger/taller")
+	_fence_line(x0 + 0.1, RAIL - 0.26, SOUTH + 0.1, WALK, PARK_H)      # (owner 2027-01-02: 'make the railing outside the green house bigger/taller')
 	_fence_line(RAIL + 0.26, (x0 + x1) * 0.5 - 1.2, SOUTH + 0.1, WALK, PARK_H)
 	_fence_line((x0 + x1) * 0.5 + 1.2, x1 - 0.1, SOUTH + 0.1, WALK, PARK_H)
 	b.use("ashlar", Color(0.70, 0.70, 0.68))
@@ -1072,8 +1075,12 @@ func _square() -> void:
 	k.rng.state = -4426749045704054662                       # (a house stood here: the dice go on as if it still did)
 	_iron_gate("gatehouse", Vector3(121.9, 0, 20.75))
 	_up_the_hill()
-	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(125.0, 0, -9.0))
-	k.house({"who": "sq_e1", "w": 10.0, "floors": 4, "layer": "ashlar", "cols": 4, "door": 1, "hood": "pediment", "roof": "mansard", "rise": 0.32})
+	_way_front(Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(125.0, 0, -12.3)), 6.0, 3.0, 7.4, "brick_brown", Color(0.80, 0.74, 0.69))      # down to the harbor
+	_iron_gate("quay", Vector3(125.35, 0, -9.3), 2.0, PI * 0.5)
+	Ways.draw_link(b, k, Ways.QUAY, "street", false)
+	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(125.0, 0, -6.3))
+	k.house({"who": "sq_e1", "w": 7.3, "floors": 4, "layer": "ashlar", "cols": 3, "door": 1, "hood": "pediment", "roof": "mansard", "rise": 0.32})
+	k.rng.state = -7646392413648308884                        # (this house was wider once: the dice go on as if it still were)
 	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(125.0, 0, 1.0))
 	k.house({"who": "sq_e2", "w": 10.0, "floors": 3, "layer": "brick_red", "cols": 3, "door": 1, "hood": "hood", "roof": "mansard", "rise": 0.32})
 	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(125.0, 0, 11.0))
@@ -1097,7 +1104,8 @@ func _square() -> void:
 	_stall(107.5, 15.0, PI, Color("7c1f22"), Color("dccfb0"), ["FarmCrate_Apple", "FarmCrate_Empty", "FarmCrate_Carrot"])
 	b.prop("Barrel_Apples", Vector3(102.4, 0, 14.6), 0.0)
 	_litter(89.0, 124.0, -14.0, 18.0, 60)
-	b.solid(Vector3(125.3, 2, 0), Vector3(0.6, 4, 42))
+	b.solid(Vector3(125.3, 2, 6.85), Vector3(0.6, 4, 28.3))
+	b.solid(Vector3(125.3, 2, -16.15), Vector3(0.6, 4, 9.7))      # (between them the way to the harbor)
 	b.solid(Vector3(102.95, 2, 21.0), Vector3(33.9, 4, 1.0))
 	b.solid(Vector3(125.2, 2, 21.0), Vector3(2.6, 4, 1.0))
 	b.solid(Vector3(92.05, 2, -21.0), Vector3(10.1, 4, 1.0))      # (between them the way beside the tower)
@@ -1164,9 +1172,9 @@ func _park_gate(at: Vector3, iron: Color) -> void:
 		g.solid(Vector3(0, 1.0 - at.y, 0), Vector3(2.4, 2.2, 0.2), 0.0, true)
 
 ## Two leaves of iron, 3 m high: "<name>_open" folded back, "<name>_shut" (turned2_city.gd shows the one or the other).
-func _iron_gate(what: String, at: Vector3, hw: float = 2.0) -> void:
+func _iron_gate(what: String, at: Vector3, hw: float = 2.0, yaw: float = 0.0) -> void:
 	for n in [what + "_open", what + "_shut"]:
-		var g = a.single(n, at)[0]
+		var g = a.single(n, at, yaw)[0]
 		g.xf = Transform3D(Basis.from_scale(Vector3(hw / 2.0, 1, 1)), Vector3.ZERO)
 		g.use("iron", Color(0.34, 0.35, 0.37))
 		for s in [-1.0, 1.0]:
@@ -1182,6 +1190,31 @@ func _iron_gate(what: String, at: Vector3, hw: float = 2.0) -> void:
 			g.box(Vector3(0, 1.32, -0.05), Vector3(0.30, 0.42, 0.10), 0.02)
 			g.xf = Transform3D.IDENTITY
 			g.solid(Vector3(0, 2, 0), Vector3(hw * 2.0, 4.0, 0.3))
+
+## A plain front with a gateway 4 m wide in it, the middle of it at `mid`: in its own space it stands on z = 0 and looks to +z, 0 .. w.
+func _way_front(xf: Transform3D, w: float, mid: float, h: float, layer: String, tint: Color) -> void:
+	b.xf = xf
+	b.use(layer, tint)
+	b.blocks_sun = true
+	b.wall(Vector2(0, 0), Vector2(w, 0), 0, h, [[mid - 2.0, mid + 2.0, 0.0, 4.4]], 0.5)
+	b.wall(Vector2(w, 0), Vector2(w, -2.4), 0, h)
+	b.wall(Vector2(0, -2.4), Vector2(0, 0), 0, h)
+	b.blocks_sun = false
+	_gate_stones(w, mid, h)
+	_home()
+
+## The stones round the gateway, the coping over it, and its two lamps.
+func _gate_stones(w: float, mid: float, h: float) -> void:
+	b.use("ashlar", Color(0.70, 0.70, 0.68))
+	for i in 13:
+		var t := PI * i / 12.0
+		b.box(Vector3(mid + cos(t) * 2.15, 3.1 + sin(t) * 1.45, 0.05), Vector3(0.42, 0.48, 0.30), 0.02, Basis(Vector3(0, 0, 1), t))
+	for s in [-1.0, 1.0]:
+		for i in 6:
+			b.box(Vector3(mid + s * 2.16, 0.26 + i * 0.5, 0.04), Vector3(0.44 if i % 2 else 0.56, 0.46, 0.26), 0.02)
+	b.box(Vector3(w * 0.5, h + 0.08, 0.02), Vector3(w, 0.18, 0.70), 0.03)
+	k.wall_lamp(Vector3(mid - 2.65, 2.7, 0.0), 0.9, 6.0)
+	k.wall_lamp(Vector3(mid + 2.65, 2.7, 0.0), 0.9, 6.0)
 
 ## What a square of 1890 has standing about (after everything else: the dice of the houses must fall as they always did).
 func _furnish(mq) -> void:
@@ -1324,10 +1357,27 @@ func _harbor() -> void:
 	k.house({"w": 10.2, "floors": 3, "layer": "brick_red", "tint": Color(0.7, 0.66, 0.66), "cols": 3, "door": -1, "hood": "flat", "roof": "parapet", "lit": 0.2})
 	_home()
 	b.use("rubble", Color(0.7, 0.7, 0.7))
-	b.wall(Vector2(L, -6.4), Vector2(L, 5.0), 0, 5.0)
-	b.solid(Vector3(L + 0.2, 2, 0), Vector3(0.4, 5, 14))
-	b.wall(Vector2(-4.0, 5.0), Vector2(-4.0, -6.4), 0, 6.0)
-	b.solid(Vector3(-4.2, 2, 0), Vector3(0.4, 5, 14))
+	var dice: int = k.rng.state                               # (the quay goes on with the dice it always had)
+	b.blocks_sun = true
+	b.wall(Vector2(L, -6.4), Vector2(L, 5.0), 0, 5.4, [[3.4, 7.4, 0.0, 4.4]], 0.5)      # its gateway: the old road out of the city
+	b.wall(Vector2(-4.0, 5.0), Vector2(-4.0, -6.4), 0, 6.0, [[4.0, 8.0, 0.0, 4.4]], 0.5)      # and this one: up to the church square
+	b.blocks_sun = false
+	for q in [[L + 0.2, 3.0, 4.0], [L + 0.2, -5.0, 4.0], [-4.2, 3.0, 4.0], [-4.2, -5.0, 4.0]]:
+		b.solid(Vector3(q[0], 2, q[1]), Vector3(0.4, 5, q[2]))
+	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(L, 0, -6.4))
+	_gate_stones(11.4, 5.4, 5.4)
+	b.xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-4.0, 0, 5.0))
+	_gate_stones(11.4, 6.0, 6.0)
+	_home()
+	_iron_gate("quay", Vector3(-4.35, 0, -1.0), 2.0, -PI * 0.5)
+	_iron_gate("woods", Vector3(L + 0.35, 0, -1.0), 2.0, PI * 0.5)
+	Ways.draw_link(b, k, Ways.QUAY, "harbor", false)
+	Ways.draw_link(b, k, Ways.WOODS, "harbor", false)
+	a.use("quay_gate", -3.2, -1.0, "look", 1.6, 1.5, Vector3(-4.35, 1.5, -1.0))
+	a.use("woods_gate", L - 0.8, -1.0, "look", 1.6, 1.5, Vector3(L + 0.35, 1.5, -1.0))
+	a.spot("quay_mid", -14.0, -7.5, 0.0)
+	a.spot("woods_mid", L + 10.0, -7.5, 0.0)
+	k.rng.state = dice
 	for x in [4.0, 17.0, 30.0, 44.0, 58.0, 71.0, 83.0, 96.0]:
 		k.gas_lamp(Vector3(x, 0, 3.2 if int(x) % 2 == 0 else -5.6), 1.1)
 	# what ships leave behind
@@ -1389,7 +1439,7 @@ func _harbor() -> void:
 	a.trigger("sense4", 69.0, -7, 71.0, 6)
 	a.spot("docker_0", 24.4, 2.6, -2.2)
 	a.spot("docker_1", 57.0, -4.8, 0.4)
-	a.bounds = AABB(Vector3(-3.5, -1, -6.2), Vector3(107, 8, 11))
+	a.bounds = AABB(Vector3(-24.5, -1, -16.2), Vector3(149, 8, 21))
 	a.look = {"fog": 0.030, "fog_day_k": 0.36, "mist": 0.050, "cover": 0.52, "wet": 1.0, "rain": 0.55, "leaves": 0.0, "wind": 1.2, "fog_night": Color("213f4a"), "fog_low": 0.0, "exposure": 1.0, "night_exposure": 1.75, "moon": 1.4, "amb_out": 1.9}
 
 func _warehouse(x: float, w: float, h: float, layer: String, text: String) -> void:
@@ -1676,6 +1726,7 @@ func _night_road() -> void:
 	_branch_tree(120.0)
 	_vine_house(END)
 	a.spawn("start", -2.0, 0.0, PI * 0.5)
+	a.spawn("from_house", END, _road_z(END) - 3.2, 0.0)          # at dusk, out of the old man's door
 	a.spot("branch", 120.0, _road_z(120.0) + 0.9, PI * 0.5)
 	a.spot("house", END - 7.0, _road_z(END - 7.0), PI * 0.5)
 	a.use("priest_door", END, _road_z(END) - 4.4, "enter", 1.3, 1.5, Vector3(END, 1.7, _road_z(END) - 6.0))
@@ -1688,7 +1739,7 @@ func _night_road() -> void:
 		path.append(Vector3(px, 0, _road_z(px) + (0.7 if px < GATE - 5.0 else 0.0)))
 	path.append(Vector3(END + 1.2, 0, _road_z(END) - 3.0))
 	a.paths["road"] = path
-	a.bounds = AABB(Vector3(-4.6, -3, -14), Vector3(END + 12, 10, 28))
+	a.bounds = AABB(Vector3(-25.5, -3, -14), Vector3(END + 33, 10, 30))
 	a.look = {"fog": 0.034, "mist": 0.055, "cover": 0.44, "wet": 0.65, "rain": 0.0, "leaves": 1.2, "wind": 0.9, "fog_night": Color("1b3640"), "exposure": 1.0, "night_exposure": 2.1, "moon": 1.9, "amb_out": 2.3}
 
 ## The last street of the city: brick and stone town houses, tall on the city's side, low in front of the gate.
@@ -1725,8 +1776,11 @@ func _last_houses(x0: float) -> void:
 		b.use("ashlar", SOOT)
 		b.box(Vector3(x + 0.85, 2.55, s * 5.6), Vector3(1.7, 0.12, 0.40), 0.02)
 		b.solid(Vector3(x + 0.85, 1.3, s * 5.7), Vector3(1.7, 2.6, 0.4))
-	_arch(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x0, 0, 6.0)), "shut", false)        # the way she came
-	_ground("cobble", x0 - 12.0, x0, -3.0, 3.0)
+	_arch(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x0, 0, 6.0)), "", false)        # the way she came, from the harbor
+	_iron_gate("woods", Vector3(x0 - 0.35, 0, 0), 2.0, -PI * 0.5)
+	Ways.draw_link(b, k, Ways.WOODS, "night_road", false)
+	a.use("woods_gate", x0 + 0.8, 0.0, "look", 1.6, 1.5, Vector3(x0 - 0.35, 1.5, 0.0))
+	a.spot("woods_mid", x0 - 10.0, 6.5, 0.0)
 	k.rng.state = FOREST_SEED
 
 func _city_gate(x: float) -> void:                              # two towers, a pointed arch, plain dark-red banners

@@ -48,6 +48,9 @@ func time_runs() -> bool:
 func ways_open() -> bool:
 	return roams()
 
+func link_open(n: String) -> bool:
+	return roams() or super(n)
+
 func clear() -> void:
 	super()
 	city.clear()

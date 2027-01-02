@@ -13,6 +13,7 @@ const Orientation = preload("res://scripts/common/orientation.gd")
 const SettingsDrawer = preload("res://scripts/common/settings_drawer.gd")
 const HomeKit = preload("res://scripts/games/turned2/home_kit.gd")
 const HELP = preload("res://scripts/games/turned2/turned2_help.gd")
+const MusicScript = preload("res://scripts/games/turned2/turned2_music.gd")
 const Save = preload("res://scripts/games/turned2/turned2_save.gd")
 const Prefs = preload("res://scripts/games/turned2/turned2_prefs.gd")
 const InputMapper = preload("res://scripts/games/turned2/turned2_input.gd")
@@ -103,6 +104,9 @@ func _build_ui() -> void:
 	add_child(home)
 	if info:
 		add_child(info)
+	var music := MusicScript.new()
+	music.game = self
+	add_child(music)
 	add_child(SettingsDrawer.new())              # last child: its tab sits above any dialog (the kit frees it)
 
 ## What the saved story is about to do ("Look for the shop with the crooked lantern."), for the Landing.

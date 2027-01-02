@@ -97,6 +97,7 @@ var _tr_phase := 0
 var _tr_t := 0.0
 var _tr_area := ""
 var _tr_spawn := ""
+var _tr_shift := Vector3.ZERO
 var _tr_save := false
 var _tr_hour := -1.0           # a story hour to jump to while the screen is black (-1 = none)
 var _tr_hold := 0.0            # seconds to stay black after the new area is loaded (a blackout)
@@ -554,6 +555,8 @@ func _take_plan(id: String) -> Area:
 func _tick_ways() -> void:
 	if not _late.is_empty():
 		_sweep()
+	if mode != "transition" and _tick_links():
+		return
 	if area.id not in Plans.CITY or not act2.ways_open() or mode == "transition":      # (on her way somewhere already: that plan must not be dropped for the next quarter's)
 		return
 	var way := Tunnels.next(player.position, area.id)        # [metres to its middle, the place at its other end, the middle]
@@ -573,28 +576,66 @@ func _tick_ways() -> void:
 	if not _keep.has(other):
 		if way[0] > T.f("world.ahead_m"):
 			return
-		_begin_load(other)
-		if _planned_yet(other):
-			var p: Dictionary = _plans[other]
-			if p.thread != null:
-				p.thread.wait_to_finish()
-				p.thread = null
-			var until := Time.get_ticks_usec() + int([3000, 4000, 5000, 6000][level] if way[0] > 14.0 else 14000)
-			while Time.get_ticks_usec() < until:
-				if p.area.finish_some(mats, _sign_font(), [70.0, 110.0, 0.0, 0.0][level]):
-					_plans.erase(other)
-					_store(p.area)
-					break
+		_build_ahead(other, way[0])
 	if mode == "play" and Tunnels.owner(player.position) == other:
 		if _keep.has(other):
 			_change_quarter(other)
 		else:                                               # (she was faster than the machine: the old way, behind a black screen)
 			_go_area(other, "", true)
 
-func _change_quarter(id: String) -> void:
+## A little more of the place she walks towards (d metres to the middle of the way).
+func _build_ahead(other: String, d: float) -> void:
+	_begin_load(other)
+	if not _planned_yet(other):
+		return
+	var p: Dictionary = _plans[other]
+	if p.thread != null:
+		p.thread.wait_to_finish()
+		p.thread = null
+	var until := Time.get_ticks_usec() + int([3000, 4000, 5000, 6000][level] if d > 14.0 else 14000)
+	while Time.get_ticks_usec() < until:
+		if p.area.finish_some(mats, _sign_font(), [70.0, 110.0, 0.0, 0.0][level]):
+			_plans.erase(other)
+			_store(p.area)
+			break
+
+## The same for the ways to the harbor and to the old road (owner 2027-01-02: "one continuous"). Those places have metres of
+## their own, so she is moved over by the difference in the moment the one takes the other's stead. True: a link had the turn.
+func _tick_links() -> bool:
+	var q: Array = []
+	var d := INF
+	for l in Tunnels.links(area.id):
+		if act2.link_open(l[0].name):
+			var m := _flat(player.position - l[2])
+			if m < d:
+				d = m
+				q = l
+	if q.is_empty() or d > T.f("world.ahead_m"):
+		return false
+	var other: String = q[1]
+	if not _keep.has(other):
+		if d > 24.0 and not _plans.has(other) and area.id in Plans.CITY and act2.ways_open():
+			var way := Tunnels.next(player.position, area.id)
+			if not way.is_empty() and way[0] < d and not _heads_for(q[2]):      # (the church square: two ways out, one is nearer)
+				return false
+		_build_ahead(other, d)
+	if mode == "play" and Tunnels.link_past(q[0], area.id, player.position):
+		var by: Vector3 = Tunnels.link_shift(q[0], other) - Tunnels.link_shift(q[0], area.id)
+		if _keep.has(other):
+			_change_quarter(other, by)
+			hud.place(act2.title())
+		else:
+			_go_area(other, "", true)
+			_tr_shift = by
+	return true
+
+func _change_quarter(id: String, by: Vector3 = Vector3.ZERO) -> void:
 	var v := _vel
 	_load_area(id)
 	_vel = v
+	if by != Vector3.ZERO:
+		player.position += by
+		rig.shift(by)
 	player.position.y = area.ground(player.position)
 	_update_sky(true)
 	act2.arrive()
@@ -812,9 +853,13 @@ func _way_ids() -> Array:
 		"cigar":
 			if area.id == "harbor":
 				here.append("cigar_door")
+			elif act2.to_shop_with_him():
+				here.append_array(act2.gate("quay") if area.id == "street" else way_out())
 		"to_priest", "priest_in":
 			if area.id == "night_road":
 				here.append("npc:owner" if _led() else "priest_door")
+			elif area.id == "harbor":
+				here.append_array(act2.gate("woods"))
 	here.append_array(act2.ways())
 	return here
 
@@ -876,14 +921,20 @@ func _further() -> Array:
 		"street":
 			if goal == "follower":
 				return ["npc:follower"] if _fol_state in ["mouth", "frozen"] else ["lane"]
+			if goal == "cigar" and act2.to_shop_with_him():
+				return act2.gate("quay")
 			return ["house_door"] if goal in ["cigar", "show_matches", "rest_of_list", "find_out"] else []
 		"bar":
 			return ["npc:tavernkeep"] if goal == "go_bar" else ["bar_exit"]
 		"bakery":
 			return ["bakery_exit"]
 		"harbor":
-			return ["cigar_door"]
+			if goal == "home_list":
+				return act2.gate("quay")
+			return act2.gate("woods") if goal == "to_priest" else ["cigar_door"]
 		"night_road":
+			if engine.has_flag("left_old_man"):
+				return act2.gate("woods")
 			return ["npc:owner"] if _led() else ["priest_door"]
 		"cigar_shop":
 			return ["cigar_exit"] if goal in ["to_priest", "home_list"] else ["npc:shopkeeper"]
@@ -1044,7 +1095,7 @@ func _process(delta: float) -> void:
 ## say how late it is), so dawn cannot come and burn you while you read or wait. Once the story lets her go where she
 ## likes, the clock runs again.
 func _night_is_held() -> bool:
-	return area.id == "night_road" or engine.has_flag("house_reached") and not act2.time_runs()
+	return (area.id == "night_road" or engine.has_flag("watch_shown") or act2.to_shop_with_him()) and not act2.time_runs()
 
 func _after(seconds: float, fn: Callable) -> void:
 	_pending.append([seconds, fn])
@@ -2046,6 +2097,7 @@ func _road_beat(id: String) -> void:
 	engine.set_flag(id)
 	match id:
 		"walk1":
+			act2.things()                                   # (the gate of the old road is shut behind them)
 			start_dialogue("road_priest")
 		"walk2":
 			hud.say(Text.INNER["road_sens2"])
@@ -2206,6 +2258,8 @@ func _tick_follower(delta: float) -> void:
 			_give_way(delta)
 			_follower.who.look(eyes)
 		"companion":
+			if area.id == "night_road" and player.position.x > -3.0:
+				_fol_state = "leader"
 			_fol_record()
 			_fol_move_to(_fol_target(T.f("follower.companion_lag_m") * act2.lag()), _her_pace() * T.f("follower.companion_speed_mult"), delta, true)
 			_give_way(delta)
@@ -2352,6 +2406,7 @@ func _go_area(id: String, spawn: String, autosave: bool) -> void:
 	_tr_t = 0.0
 	_tr_area = id
 	_tr_spawn = spawn
+	_tr_shift = Vector3.ZERO
 	_tr_save = autosave
 	_cand = {}
 	hud.a_label = ""
@@ -2376,7 +2431,7 @@ func _tick_transition(delta: float) -> void:
 					hud.loading = minf(1.0, hud.loading + delta * 2.0)
 				return
 			_load_area(_tr_area)
-			var q: Array = area.spawns.get(_tr_spawn, [player.position, player.yaw])      # ("" = where she stands: in the covered way)
+			var q: Array = area.spawns.get(_tr_spawn, [player.position + _tr_shift, player.yaw])      # ("" = where she stands: in the covered way)
 			player.put(Vector3(q[0].x, area.ground(q[0]) + (0.0 if area.low < 0.0 else q[0].y), q[0].z), q[1])
 			engine.pos = Vector2(player.position.x, player.position.z)
 			engine.below = area.below(player.position)
@@ -2478,6 +2533,8 @@ func _on_area_ready() -> void:
 		if _coat_ticking() and not engine.has_flag("tick_said1"):
 			engine.set_flag("tick_said1")
 			hud.say(Text.INNER["tick_faint"])
+	elif area.id == "house" and act2.to_shop_with_him():
+		_spawn_witness_at("witness")
 	elif area.id == "cigar_shop":
 		if not engine.has_flag("shop_scene"):
 			_spawn_witness_at("witness_shop")
@@ -2494,8 +2551,18 @@ func _on_area_ready() -> void:
 		hud.say(Text.INNER["bakery_in"])
 	elif area.id == "night_road":
 		engine.set_flag("senses")
-		_make_owner(_road_point(_road_s(player.position) + T.f("road.lead_m")))
-		if engine.has_flag("owner_behind"):
+		if engine.has_flag("left_old_man"):                     # on her way back: alone
+			pass
+		elif engine.has_flag("walk1") or player.position.x > -3.0:
+			_make_owner(_road_point(_road_s(player.position) + T.f("road.lead_m")))
+		else:                                                  # still in the covered way from the harbor: he comes out of it with her (and leads from there, _tick_follower)
+			_make_owner(_beside(T.f("follower.companion_lag_m")))
+			_fol_begin_tail()
+		if engine.has_flag("left_old_man"):
+			pass
+		elif not engine.has_flag("walk1") and player.position.x <= -3.0:
+			_fol_state = "companion"
+		elif engine.has_flag("owner_behind"):
 			_follower.position = _beside(T.f("road.behind_lag_m") * 0.5)
 			_fol_begin_tail()
 			_fol_state = "behind"
@@ -2503,12 +2570,20 @@ func _on_area_ready() -> void:
 			_fol_state = "leader"
 	elif area.id == "harbor":
 		engine.set_flag("senses")
+		if engine.has_flag("watch_shown") and not engine.has_flag("met_old_man"):      # out of his shop, along the quay and through the gate
+			_make_owner(_beside(T.f("follower.companion_lag_m")))
+			_fol_begin_tail()
+			_fol_state = "companion"
 		if engine.has_flag("matches_shown") and not engine.has_flag("witness_gone"):
 			_make_follower(_beside(T.f("follower.companion_lag_m")))
 			_fol_begin_tail()
 			_fol_state = "companion"
 	elif area.id == "street":
-		if engine.has_flag("witness_met") and engine.has_flag("witness_home"):
+		if act2.to_shop_with_him():
+			_make_follower(_beside(T.f("follower.companion_lag_m")))      # they walk to the cigar shop together
+			_fol_begin_tail()
+			_fol_state = "companion"
+		elif engine.has_flag("witness_met") and engine.has_flag("witness_home"):
 			pass                                  # he is in the house
 		elif engine.has_flag("witness_met"):
 			_walk_home_with_witness()

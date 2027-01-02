@@ -98,6 +98,14 @@ func _test_words() -> void:
 	const SAME := ["Vellmoor", "XP"]                                   # a made-up name, the same in every language
 	var gone: Array = words.filter(func(w): return str(w) != "" and not es.has(w) and not w in SAME)
 	check(gone.is_empty(), "%d of %d lines have no Spanish, first: %s" % [gone.size(), words.size(), str(gone.slice(0, 3))])
+	const Ways = preload("res://scripts/games/turned2/turned2_tunnels.gd")      # the two long ways: both places must mean the same spot
+	for w in Ways.LINKS:
+		for here in [w.a, w.b]:
+			var off := Ways.link_shift(w, here)
+			for q in [[w.x0, w.z0], [w.x0, w.zm], [lerpf(w.x0, w.x1, 0.4), w.zm], [lerpf(w.x0, w.x1, 0.6), w.zm], [w.x1, w.zm], [w.x1, w.z1]]:
+				var p := Ways.world_of(w, q[0], q[1]) + off
+				var far: bool = absf(q[1] - w.zm) < 0.1 and absf(q[0] - (w.x1 if here == w.a else w.x0)) < absf(w.x1 - w.x0) * 0.45
+				check(Ways.link_past(w, here, p) == far and Ways.link_in(w, here, p), "way '%s' seen from %s at %s" % [w.name, here, str(q)])
 	var pak := FileAccess.open(Mats.PAK, FileAccess.READ)
 	check(pak != null and pak.get_32() == Build.LAYERS.size() * 2, "surfaces.pak has two pictures for each of the %d surfaces" % Build.LAYERS.size())
 
@@ -526,13 +534,20 @@ func _test_feed() -> void:
 
 ## Saved in the middle of each new scene: Resume comes back to the same line, with the same people there.
 func _test_act2_resume() -> void:
-	for q in [["priest", "old_man", 9], ["priest", "old_man", 14], ["list", "shop_list", 12], ["garlic", "home_garlic", 11], ["greenhouse", "hunter_meet", 2]]:
+	for q in [["priest", "old_man", 9], ["priest", "old_man", 14], ["list", "shop_list", 12], ["garlic", "home_garlic", 9], ["garlic", "home_garlic_eat", 5], ["greenhouse", "hunter_meet", 2]]:
 		world.jump_to(q[0])
 		var there: String = world.CHAPTERS[q[0]][0]
 		for i in 120:
 			if not (world.area.id == there and world.mode in ["play", "dialogue"]):
 				_step()
-		if world.mode == "play":
+		if q[1] == "home_garlic_eat":                         # (out of the bag: he has given it to her before)
+			while world.mode == "dialogue":
+				_press(1)
+			check(world.engine.has_item("garlic") and world.engine.mission == "eat_garlic", "the garlic is in her bag, and nothing else has happened")
+			world._touch("front_door")
+			check(not world.act2.interact("front_door") and world.engine.has_item("garlic"), "she does not leave before she has eaten it")
+			world.use_item("garlic")
+		elif world.mode == "play":
 			world.start_dialogue(q[1])
 		var n := 0
 		while n < int(q[2]) and world.mode == "dialogue":

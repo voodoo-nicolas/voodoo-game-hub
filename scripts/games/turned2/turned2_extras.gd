@@ -826,7 +826,7 @@ func thing(what: String) -> Node3D:
 		"leaf":
 			_part(n, _tube(0.011, 0.0015, 0.115), _mat(Color(0.20, 0.30, 0.21), 0.35), Vector3(0.02, 0.09, 0.02), Vector3(0.5, 0, 0.9))
 		"bandage", "bandage_wet":
-			var wet: bool = what == "bandage_wet"                  # the blood is IN the linen (owner 2027-01-02: "loose the bubbles, just turn reddish-stained")
+			var wet: bool = what == "bandage_wet"                  # the blood is IN the linen (owner 2027-01-02: 'loose the bubbles, just turn reddish-stained')
 			for i in 5:
 				var linen := StandardMaterial3D.new()
 				linen.albedo_texture = _stained(wet)

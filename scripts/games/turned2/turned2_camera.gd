@@ -87,6 +87,14 @@ func snap(p_yaw: float) -> void:
 	if world.player != null and world.area != null:
 		_follow(0.016)
 
+## The place she walks in has other metres than the one before (turned2_tunnels.gd LINKS): the camera moves over with her.
+func shift(by: Vector3) -> void:
+	if _pivot != Vector3.INF:
+		_pivot += by
+	if _before.size() == 3:
+		_before[2] += by
+	cam.global_position += by
+
 func free_look() -> void:
 	if _mode != "follow":
 		_mode = "follow"

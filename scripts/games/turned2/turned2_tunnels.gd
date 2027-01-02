@@ -20,6 +20,14 @@ const TOWER := {"a": "hill", "b": "street", "x0": 84.0, "z0": -38.0, "zm": -33.0
 const ARCHES := {"a": "street", "b": "rail", "x0": -49.0, "z0": 57.0, "zm": 66.0, "x1": -62.0, "z1": 74.0, "hw": 2.0}
 const COAL := {"a": "street", "b": "rail", "x0": 60.0, "z0": 3.0, "zm": 13.0, "x1": 76.0, "z1": 20.0, "hw": 2.0, "turn": true}
 const ALL := [WEST, EAST, PASSAGE, TOWER, ARCHES, COAL]
+## Two more, to places that have metres of their own (the harbor lies east of the church square, and the old road out of the city
+## begins behind the harbor). Their numbers are in the metres of "home"; the other place's are those plus "shift". They are open
+## while the story goes that way, and always once it lets her go (turned2_act2.gd link_open).
+##   QUAY     from the church square, beside the churchyard, down to the harbor
+##   WOODS    from the far end of the harbor to the last street before the city's gate, and the wood
+const QUAY := {"name": "quay", "a": "harbor", "b": "street", "x0": -1.0, "z0": 4.0, "zm": 14.0, "x1": -14.0, "z1": 24.0, "hw": 2.0, "turn": true, "home": "harbor", "shift": Vector3(149.0, 0, 4.7)}
+const WOODS := {"name": "woods", "a": "night_road", "b": "harbor", "x0": 0.0, "z0": 5.0, "zm": 15.0, "x1": 13.0, "z1": 25.0, "hw": 2.0, "turn": true, "home": "night_road", "shift": Vector3(129.0, 0, -14.0)}
+const LINKS := [QUAY, WOODS]
 const JOINED := ["street", "works", "hill", "rail"]
 const H := 4.45
 
@@ -45,6 +53,34 @@ static func owner(p: Vector3) -> String:
 		if absf(d) > 0.45:
 			return w.b if d > 0.0 else w.a
 	return ""
+
+## From the metres of a link's home to those of this place.
+static func link_shift(w: Dictionary, here: String) -> Vector3:
+	return Vector3.ZERO if w.home == here else w.shift
+
+## The links that leave this place: [the link, the place at its other end, its middle in the metres of this place].
+static func links(here: String) -> Array:
+	var out: Array = []
+	for w in LINKS:
+		if here == w.a or here == w.b:
+			out.append([w, w.b if here == w.a else w.a, middle(w) + link_shift(w, here)])
+	return out
+
+## Is she past the middle of this link, on the other place's side?
+static func link_past(w: Dictionary, here: String, p: Vector3) -> bool:
+	var q := own(w, p - link_shift(w, here))
+	if absf(q.y - w.zm) > w.hw + 0.3:
+		return false
+	var d: float = (q.x - (w.x0 + w.x1) * 0.5) * signf(w.x1 - w.x0)
+	return d > 0.45 if here == w.a else d < -0.45
+
+## Does this point lie in the covered way itself?
+static func link_in(w: Dictionary, here: String, p: Vector3) -> bool:
+	var q := own(w, p - link_shift(w, here))
+	return q.y > w.z0 - 0.5 and q.y < w.z1 + 0.5 and q.x > minf(w.x0, w.x1) - w.hw and q.x < maxf(w.x0, w.x1) + w.hw
+
+static func draw_link(b, k, w: Dictionary, here: String, stone: bool) -> void:
+	draw(b, k, w, stone, [], link_shift(w, here))
 
 ## Is this point inside one of the ways (or on a bridge that leads to one)?
 static func inside(x: float, z: float) -> bool:
@@ -118,7 +154,7 @@ static func bridge(x: float, z: float) -> float:
 	return 1.35 * sin(PI * (z - 41.0) / 15.0)
 
 ## gap [z from, z to]: a hole in the outer wall of the first leg, where another way begins.
-static func draw(b, k, w: Dictionary, stone: bool, gap: Array = []) -> void:
+static func draw(b, k, w: Dictionary, stone: bool, gap: Array = [], off: Vector3 = Vector3.ZERO) -> void:
 	var s := signf(w.x1 - w.x0)
 	var x0: float = w.x0
 	var x1: float = w.x1
@@ -126,7 +162,7 @@ static func draw(b, k, w: Dictionary, stone: bool, gap: Array = []) -> void:
 	var zm: float = w.zm
 	var z1: float = w.z1
 	var hw: float = w.hw
-	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO) if w.has("turn") else Transform3D.IDENTITY
+	b.xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), off) if w.has("turn") else Transform3D(Basis.IDENTITY, off)
 	b.use("cobble", Color(0.86, 0.86, 0.86))
 	for q in [[x0 - hw, x0 + hw, z0 - 0.4, zm - hw], [minf(x0, x1) - hw, maxf(x0, x1) + hw, zm - hw, zm + hw], [x1 - hw, x1 + hw, zm + hw, z1 + 0.4]]:
 		_floor(b, q[0], q[1], q[2], q[3])

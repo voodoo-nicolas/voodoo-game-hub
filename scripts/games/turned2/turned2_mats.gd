@@ -605,7 +605,8 @@ void fragment() {
 
 ## Lying down, a skirt would stand out from her legs like a board and loose hair would hang in the air. bed = the middle of her body on the
 ## mattress (w 1 = she lies), bed_way = from her feet to her head. The lid has the shape of the blanket (turned2_act2_rooms.gd).
-const BED := "uniform vec4 bed = vec4(0.0);
+const BED := "shader_type spatial;        // (taken off again in shader(), like that of AIR_CODE)
+uniform vec4 bed = vec4(0.0);
 uniform vec2 bed_way = vec2(1.0, 0.0);
 float bed_lid(vec3 w, float side) {
 	float u = clamp((dot(w.xz - bed.xz, bed_way) + 0.90) / 1.32, 0.0, 1.0);
@@ -828,7 +829,7 @@ static func shader(code: String, defines: Array = []) -> Shader:
 		var air_code := AIR_CODE.replace("\r", "")
 		var sound := SOUND.replace("\r", "")
 		var cut := code.find("\n") + 1
-		s.code = (code.substr(0, cut) + head + code.substr(cut)).replace("//BED\n", BED.replace("\r", "")).replace("//AIR\n", air_code.substr(air_code.find("\n") + 1)).replace("//SOUND\n", sound.substr(sound.find("\n") + 1))
+		s.code = (code.substr(0, cut) + head + code.substr(cut)).replace("//BED\n", BED.replace("\r", "").substr(BED.replace("\r", "").find("\n") + 1)).replace("//AIR\n", air_code.substr(air_code.find("\n") + 1)).replace("//SOUND\n", sound.substr(sound.find("\n") + 1))
 		_shaders[key] = s
 	return _shaders[key]
 

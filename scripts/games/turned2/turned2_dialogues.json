@@ -307,7 +307,7 @@
           "flag:matches_shown",
           "mission:cigar",
           "hour:22.5",
-          "area:harbor:from_city"
+          "area:street:from_house"
         ]
       }
     }
@@ -526,7 +526,7 @@
           "mission:to_priest",
           "hold:1.5",
           "hour:0.25",
-          "area:night_road:start"
+          "area:harbor:from_shop"
         ]
       }
     }
@@ -1084,7 +1084,7 @@
           "flag:left_old_man",
           "mission:to_shop",
           "hold:1.6",
-          "area:harbor:from_forest"
+          "area:night_road:from_house"
         ]
       }
     }

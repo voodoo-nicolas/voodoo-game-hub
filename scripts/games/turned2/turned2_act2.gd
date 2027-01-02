@@ -11,6 +11,7 @@ extends RefCounted
 const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
 const Text = preload("res://scripts/games/turned2/turned2_text.gd")
 const TSfx = preload("res://scripts/games/turned2/turned2_sfx.gd")
+const Tunnels = preload("res://scripts/games/turned2/turned2_tunnels.gd")
 const Gaze = preload("res://scripts/games/turned2/turned2_gaze.gd")
 
 const PLACES := ["priest_house", "greenhouse"]        # planned by turned2_act2_rooms.gd
@@ -283,17 +284,15 @@ func interact(iid: String) -> bool:
 	match iid:
 		"priest_door":
 			if has("met_old_man"):
-				return false
+				TSfx.play(world, "locked", -8.0)
+				world.hud.say(Text.INNER["old_door"])
+				return true
 			world.start_dialogue("house_arrive")
+			return true
 		"ph_door":
 			var o = who("oldman")
 			o.talk_to(world.player.position)
 			world.hud.say(Text.NPC_LINES["oldman"]["all"], "speech", Text.SPEAKERS["oldman"])
-		"cigar_exit":
-			if not has("list_got"):
-				return false
-			TSfx.play(world, "door", -4.0)
-			world._go_area("street", "from_harbor", true)        # home, across the city
 		"bakery_door":
 			if not has("list_got"):
 				return false
@@ -401,6 +400,23 @@ func _line(n, key: String, name: String) -> bool:
 	world.hud.say(Text.NPC_LINES[key]["all"], "speech", Text.SPEAKERS[name])
 	return true
 
+## She and the man from the bar are on their way to the cigar shop.
+func to_shop_with_him() -> bool:
+	return has("matches_shown") and not has("shop_scene")
+
+## Are the two long ways open (turned2_tunnels.gd LINKS)? While the story leads her, only where it leads.
+func link_open(n: String) -> bool:
+	if n == "quay":
+		return to_shop_with_him() or mission() == "home_list"
+	return has("watch_shown") and not has("walk1") or has("left_old_man") and not has("list_got")
+
+## The light for such a way: at its gate, and once she is through that, in the middle.
+func gate(n: String) -> Array:
+	for l in Tunnels.links(world.area.id):
+		if l[0].name == n and Tunnels.link_in(l[0], world.area.id, world.player.position):
+			return ["at:%s_mid" % n]
+	return [n + "_gate"]
+
 ## Where the golden light hangs for the missions of this part (ids of turned2_area.gd interacts, or "npc:<id>").
 func ways() -> Array:
 	var at: String = world.area.id
@@ -409,9 +425,9 @@ func ways() -> Array:
 		"old_man":
 			return ["npc:oldman"] if at == "priest_house" else []
 		"to_shop":
-			return ["cigar_door"] if at == "harbor" else []
+			return {"harbor": ["cigar_door"], "night_road": gate("woods")}.get(at, [])
 		"home_list":
-			return {"cigar_shop": ["cigar_exit"], "street": ["house_door"]}.get(at, [])
+			return {"cigar_shop": ["cigar_exit"], "harbor": gate("quay"), "street": ["house_door"]}.get(at, [])
 		"greenhouse":
 			if at == "street":
 				return ["park_rail"] if has("gate_seen") else ["park_gate"]
@@ -428,7 +444,7 @@ func ways() -> Array:
 
 ## The place she will need next (it is built while she looks round).
 func next_place() -> String:
-	return {"night_road": "priest_house", "priest_house": "harbor" if has("slept_there") else ""}.get(world.area.id,
+	return {"night_road": "harbor" if has("left_old_man") else "priest_house", "priest_house": "night_road" if has("slept_there") else ""}.get(world.area.id,
 		"greenhouse" if world.area.id == "street" and mission() in ["greenhouse", "blood"] else "")
 
 # ---------------------------------------------------------------- scenes

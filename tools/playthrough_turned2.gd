@@ -279,6 +279,62 @@ func walk(p: Vector3, near: float = 0.35, run: float = 0.0, limit_s: float = 90.
 	return i >= way.size()
 
 ## Goes to a thing until A would do it, and does it.
+## Through one of the two long ways (turned2_tunnels.gd LINKS) on foot, by way of these points: in the middle the other place
+## takes this one's stead, with nothing black in between.
+func through(link: String, by: Array = []) -> bool:
+	const Tunnels = preload("res://scripts/games/turned2/turned2_tunnels.gd")
+	var here: String = world.area.id
+	for l in Tunnels.links(here):
+		if l[0].name != link:
+			continue
+		var w: Dictionary = l[0]
+		var first: bool = here == w.a
+		var off := Tunnels.link_shift(w, here)
+		var on := Tunnels.link_shift(w, l[1])
+		var gate := Tunnels.world_of(w, w.x0 if first else w.x1, w.z0 - 1.2 if first else w.z1 + 1.2) + off
+		var bend := Tunnels.world_of(w, w.x0 if first else w.x1, w.zm) + off
+		for p in by + [gate, bend]:
+			for tries in 6:
+				if await walk(p, 0.5):
+					break
+				if world.mode == "dialogue":
+					await read()
+				await until(func(): return in_play(), 4.0)
+			if world.area.id != here or Vector2(world.player.position.x - p.x, world.player.position.z - p.z).length() > 0.9:
+				await fail("could not walk to %s on the way through '%s'" % [str(p), link])
+				return false
+		await shot("way_%s_%s" % [link, here])
+		if not await until(func(): return world._keep.has(l[1]), 900.0):
+			note("the other end of '%s' was not ready" % link)
+		var last := Tunnels.world_of(w, w.x1 if first else w.x0, w.zm)
+		var t := 0.0
+		var black := false
+		while world.area.id == here and t < 12.0:
+			var d: Vector3 = (last + off - world.player.position).normalized()
+			var f := Vector3(sin(world.rig.yaw), 0, cos(world.rig.yaw))
+			world.test_dir = Vector2(d.dot(f.cross(Vector3.UP)), -d.dot(f))
+			step(DT)
+			t += DT
+			black = black or hud.fade > 0.05
+			if int(t / DT) % 20 == 0:
+				await settle()
+		world.test_dir = Vector2.ZERO
+		if black:
+			await fail("a black screen on the way through '%s'" % link)
+			return false
+		if not await until(func(): return in_play(l[1]), 4.0):
+			await fail("'%s' does not lead to %s" % [link, l[1]])
+			return false
+		await settle()
+		await shot("way_%s_%s" % [link, l[1]])
+		if not await walk(last + on, 0.6) or not await walk(Tunnels.world_of(w, w.x1 if first else w.x0, w.z1 + 1.2 if first else w.z0 - 1.2) + on, 0.6):
+			await fail("could not leave the way '%s' in %s" % [link, l[1]])
+			return false
+		state("through '%s', in %s" % [link, l[1]])
+		return true
+	await fail("there is no way '%s' in %s" % [link, here])
+	return false
+
 func use(iid: String, press := true, run: float = 0.0) -> bool:
 	var it: Dictionary = world.area.interact(iid)
 	if it.is_empty():
@@ -541,11 +597,14 @@ func _home() -> bool:
 		await fail("the witness said nothing")
 		return false
 	await read([], [0, 3])
-	if not await until(func(): return in_play("harbor"), 10.0):
-		await fail("did not reach the harbor")
+	if not await until(func(): return in_play("street"), 10.0):
+		await fail("not out on the street with him")
 		return false
-	state("in the harbor")
-	return true
+	state("out with him, to the cigar shop")
+	if world._fol_state != "companion":
+		await fail("he does not come along")
+		return false
+	return await through("quay", [Vector3(40, 0, 0), Vector3(80, 0, 0), Vector3(118, 0, -9.3)])
 
 func _harbor() -> bool:
 	step(1.0)
@@ -572,11 +631,11 @@ func _harbor() -> bool:
 		await fail("the shopkeeper said nothing")
 		return false
 	await read([], [0, 3])
-	if not await until(func(): return in_play("night_road"), 12.0):
-		await fail("did not reach the night road")
+	if not await until(func(): return in_play("harbor"), 12.0):
+		await fail("not out of the shop with him")
 		return false
-	state("on the night road")
-	return true
+	state("out of the shop with the shopkeeper")
+	return await through("woods")
 
 func _road() -> bool:
 	step(1.0)
@@ -642,11 +701,21 @@ func _priest() -> bool:
 		return false
 	state("dusk")
 	await read([], [0, 1, 3])
-	if not await until(func(): return in_play("harbor"), 12.0):
-		await fail("not back at the harbor")
+	if not await until(func(): return in_play("night_road"), 12.0):
+		await fail("not out of the old man's door")
 		return false
-	state("back at the harbor")
-	return true
+	state("before the old man's house")
+	step(1.0)
+	await shot("woods_dusk")
+	var road: PackedVector3Array = world.area.paths["road"]
+	var back: Array = []
+	for x in [135.0, 118.0, 105.0, 91.0, 75.0, 55.0, 38.0, 20.0, 2.0]:
+		var p: Vector3 = road[0]
+		for q in road:
+			if absf(q.x - x) < absf(p.x - x):
+				p = q
+		back.append(p)
+	return await through("woods", back)
 
 func _list() -> bool:
 	if world.area.id == "harbor":
@@ -673,9 +742,15 @@ func _list() -> bool:
 	step(3.5)
 	if not await use("cigar_exit"):
 		return false
-	if not await until(func(): return in_play("street"), 10.0):
-		await fail("not in the street")
+	if not await until(func(): return in_play("harbor"), 10.0):
+		await fail("not out on the quay")
 		return false
+	if not await through("quay", [Vector3(60, 0, 0), Vector3(30, 0, 0), Vector3(6, 0, -1)]):
+		return false
+	for p in [Vector3(112, 0, -8.0), Vector3(80, 0, 0), Vector3(40, 0, 0)]:
+		if not await walk(p, 0.6):
+			await fail("could not walk home")
+			return false
 	step(1.0)
 	await shot("street_late")
 	if not await use("house_door"):
@@ -687,7 +762,19 @@ func _garlic() -> bool:
 		await fail("he is not waiting at home")
 		return false
 	state("he waits on the stairs")
-	await read(["s9_7" if ending == "fight" else "s9_11"], [0, 1, 3, 4, 6, 9, 10, 11, 12, 13])
+	await read(["s9_7" if ending == "fight" else "s9_11"], [0, 1, 3, 4, 6, 9, 10, 11])
+	if not await until(func(): return in_play("house"), 4.0) or not world.engine.has_item("garlic"):
+		await fail("he gave her no garlic")
+		return false
+	state("the garlic is in her bag")
+	world.press_a()                                    # (nothing happens by itself: she has to take it out of the bag)
+	step(0.5)
+	world.use_item("garlic")
+	step(0.3)
+	if world.mode != "dialogue":
+		await fail("she does not eat it")
+		return false
+	await read([], [0, 1, 2, 3])
 	step(0.8)
 	if world._card_open():
 		await shot("card_list_crossed")

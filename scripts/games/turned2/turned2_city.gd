@@ -337,6 +337,9 @@ func shown() -> Dictionary:
 	for g in ["bridge", "gatehouse", "park_gate", "arches", "passage", "tower"]:
 		s[g + "_open"] = ways
 		s[g + "_shut"] = not ways
+	for g in ["quay", "woods"]:
+		s[g + "_open"] = act.link_open(g)
+		s[g + "_shut"] = not act.link_open(g)
 	for l in LAMPS:
 		s[l] = has(l)
 	s.merge(errands.shown())
@@ -489,6 +492,8 @@ func hidden(iid: String) -> int:
 			return 1 if open() else 0
 		"bridge_gate", "gatehouse_gate", "arches_gate", "passage_gate", "tower_gate":
 			return 1 if act.ways_open() else 0
+		"quay_gate", "woods_gate":
+			return 1 if act.link_open(iid.trim_suffix("_gate")) else 0
 		"tower_door", "notice_board":
 			return 0 if open() else 1
 		"leaf_tower", "leaf_hall", "leaf_quay":
@@ -526,6 +531,9 @@ func interact(iid: String) -> bool:
 		"bridge_gate", "gatehouse_gate", "arches_gate", "passage_gate", "tower_gate":
 			TSfx.play(world, "locked", -8.0)
 			_say_line({"arches_gate": "sV_1", "passage_gate": "sV_2", "tower_gate": "sV_2"}.get(iid, "sH_16"))
+		"quay_gate", "woods_gate":
+			TSfx.play(world, "locked", -8.0)
+			world.hud.say(Text.INNER[iid + ("_back" if world.area.id in ["harbor", "night_road"] and not (iid == "woods_gate" and world.area.id == "harbor") else "")])
 		"cathedral_door", "archive_door", "bells_door", "station_door":
 			TSfx.play(world, "locked", -8.0)
 			_say_line({"cathedral_door": "sV_3", "archive_door": "sV_4", "bells_door": "sV_5", "station_door": "sV_6"}[iid])
@@ -1295,11 +1303,22 @@ func points() -> Array:
 		var best := Vector3.INF
 		var far := INF
 		for p in q:
-			if not there(p) or p[0] != here and not (p[0] in Folk.Tunnels.JOINED and here in Folk.Tunnels.JOINED):
+			var over: bool = (p[0] == "harbor" and here in Folk.Tunnels.JOINED or here == "harbor" and p[0] in Folk.Tunnels.JOINED) and act.link_open("quay")      # by way of the covered way to the harbor
+			if not there(p) or p[0] != here and not over and not (p[0] in Folk.Tunnels.JOINED and here in Folk.Tunnels.JOINED):
 				continue
 			var at: Vector3 = p[1]
 			var d := her.distance_to(at)
-			if p[0] != here:                                     # in another quarter: the covered way that makes it shortest
+			if over:
+				var mid: Vector3 = Folk.Tunnels.middle(Folk.Tunnels.QUAY)
+				var mid_st: Vector3 = mid + Folk.Tunnels.QUAY.shift
+				if here == "harbor":
+					d = her.distance_to(mid) + float(Folk.Tunnels.toward(mid_st, "street", p[0], p[1])[0])
+					at = mid
+				else:
+					var t: Array = Folk.Tunnels.toward(her, here, "street", mid_st)
+					d = float(t[0]) + mid.distance_to(p[1])
+					at = t[1]
+			elif p[0] != here:                                   # in another quarter: the covered way that makes it shortest
 				var w: Array = Folk.Tunnels.toward(her, here, p[0], p[1])
 				d = w[0]
 				at = w[1]
