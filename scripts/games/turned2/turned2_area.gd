@@ -160,7 +160,7 @@ func _write(on: Node3D, kit, sign_font: Font, most: int = 9999) -> void:
 			mi.transform = s.xf
 			mi.layers = Mats.Air.LAYER
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.visibility_range_end = 70.0
+			mi.visibility_range_end = 70.0 if _mats.level > 0 else clampf(float(s.size) * 110.0, 24.0, 70.0)      # (level 0: until they are three pixels high)
 			on.add_child(mi)
 			var gr: String = s.get("group", "")
 			if gr != "":
@@ -178,6 +178,8 @@ func _write(on: Node3D, kit, sign_font: Font, most: int = 9999) -> void:
 		l.shaded = true
 		l.double_sided = false
 		l.transform = s.xf
+		if _mats != null and _mats.level == 0:
+			l.visibility_range_end = clampf(float(s.size) * 150.0, 9.0, 60.0)
 		l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		on.add_child(l)
 		var g: String = s.get("group", "")

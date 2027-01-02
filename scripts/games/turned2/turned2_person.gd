@@ -118,6 +118,15 @@ func _move_on(dt: float, p: Vector3) -> void:
 			for mi in _find_meshes(_root):
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if _far else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
+## Level 0 draws somebody three steps away 200 pixels high: 48,000 triangles are two in every pixel. Near the eye they get them all.
+var _simple := false
+func _simpler(d: float) -> void:
+	if _simple == (d > (2.1 if _simple else 2.4)):
+		return
+	_simple = not _simple
+	for mi in _find_meshes(_root):
+		mi.lod_bias = 0.25 if _simple else 0.6
+
 var _lv := 2                   # the picture level she or he was made for
 func _dress(mi: MeshInstance3D, by: Dictionary) -> void:
 	for i in mi.mesh.get_surface_count():
@@ -126,7 +135,7 @@ func _dress(mi: MeshInstance3D, by: Dictionary) -> void:
 		mi.set_surface_override_material(i, by.get(n, by.cloth))
 	mi.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 	mi.layers = Mats.Air.LAYER
-	mi.lod_bias = [0.6, 0.8, 1.0, 1.0][clampi(_lv, 0, 3)]
+	mi.lod_bias = [0.6, 0.8, 1.0, 1.0][clampi(_lv, 0, 3)] if not _simple else 0.25
 	mi.extra_cull_margin = 0.6
 
 ## true: only the shadow is drawn (the camera stands in this person).
@@ -292,6 +301,10 @@ func _process(dt: float) -> void:
 			_last = p
 			return
 		_move_on(dt, p)
+	if _lv == 0:
+		var cam := get_viewport().get_camera_3d()
+		if cam != null:
+			_simpler(cam.global_position.distance_to(p + Vector3(0, 1.4, 0)))
 	if _last == Vector3.INF or p.distance_squared_to(_last) > 9.0:
 		_last = p
 	var v := (p - _last) / dt

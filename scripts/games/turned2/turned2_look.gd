@@ -252,7 +252,7 @@ void fragment() {
 	col *= v;
 	if (throb > 0.004) col += vec3(0.75, 0.04, 0.03) * throb * smoothstep(0.12, 0.5, r2) * 0.55;
 	if (burn > 0.004) col = mix(col, col * vec3(1.5, 0.85, 0.6) + vec3(0.55, 0.16, 0.02) * smoothstep(0.08, 0.45, r2), burn * 0.8);
-	float n = fract(sin(dot(floor(FRAGCOORD.xy), vec2(12.9898, 78.233)) + clock * 61.0) * 43758.5453) - 0.5;
+	float n = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy) + floor(clock * 61.0) * 5.588238, vec2(0.06711056, 0.00583715)))) - 0.5;
 	col += n * grain * (1.0 - 0.5 * g);
 	// warm where the light falls, cool in the shade; what is dull gets more colour than what has plenty; a painter's contrast round the middle
 	col *= mix(shade_c, light_c, smoothstep(0.06, 0.60, g));
@@ -627,6 +627,8 @@ func set_lamps(list: Array, shadows: int) -> void:
 			halo.scale = Vector3.ONE * (float(d.range) * (0.42 if not small else 0.11))
 			# (the colour rides in the mesh: one small mesh for every lamp colour)
 			halo.mesh = _halo_mesh(d.color * 0.16)
+			if small:
+				halo.visibility_range_end = 30.0       # (two pixels wide out there)
 			_lamp_root.add_child(halo)
 		lamps.append({"light": o, "energy": float(d.energy), "kind": str(d.kind), "seed": i * 1.7, "halo": halo, "night": bool(d.get("night", false)), "id": str(d.get("id", "")), "on": 1.0, "want": 1.0, "later": bool(d.get("later", false))})
 		i += 1
@@ -810,6 +812,11 @@ func tick(delta: float, hand: Vector3 = Vector3.INF) -> void:
 	fill.position = eye
 	fill.light_energy = (0.10 if indoor else 0.34) * (1.0 if air.is_empty() else 0.45) * (0.25 + 0.75 * dark) * (1.0 + sense)
 	fill.visible = level > 0 or not indoor and dark > 0.05
+	if not air.is_empty() and air.whole:                     # (the shaders add it themselves: turned2_mats.gd by_her)
+		var fc := fill.light_color.srgb_to_linear() * (fill.light_energy if fill.visible else 0.0)
+		mats.put_air("fill_at", Vector4(eye.x, eye.y, eye.z, fill.omni_range))
+		mats.put_air("fill_c", Vector3(fc.r, fc.g, fc.b))
+		fill.visible = false
 	_choose_lamps(delta)
 	_air_now()
 	_shine_wait -= delta

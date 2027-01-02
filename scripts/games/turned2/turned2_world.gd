@@ -548,6 +548,16 @@ func _tick_ways() -> void:
 	if way.is_empty():
 		return
 	var other: String = way[1]
+	if way[0] > 24.0:
+		for id in _plans:                                   # what is half done is finished first: the market lies between three ways, and on
+			if id in Plans.CITY and id != other:             # the way across it each of them is the nearest for a while
+				var d := Tunnels.to_middle(player.position, area.id, id)
+				if d < INF:
+					way[0] = minf(d, T.f("world.ahead_m"))
+					other = id
+				break
+		if _quarters_kept() < 3 and not _plans.has(other) and not _keep.has(other) and not _heads_for(way[2]):
+			return                                          # (no room for all of them here: only the one she walks towards)
 	if not _keep.has(other):
 		if way[0] > T.f("world.ahead_m"):
 			return
@@ -579,13 +589,39 @@ func _change_quarter(id: String) -> void:
 	_on_area_ready()
 	save_game()
 
+## Is she on her way to this point?
+func _heads_for(p: Vector3) -> bool:
+	return _vel > 0.5 and Vector2(sin(player.yaw), cos(player.yaw)).dot(Vector2(p.x - player.position.x, p.z - player.position.z).normalized()) > 0.5
+
+## How many quarters of the city may wait out of sight. A quarter takes a small PC 24 seconds to build and 30 MB to keep: with one
+## kept, as it was, a walk over the market built three of them again and again, and that alone took 5 ms of every picture.
+func _quarters_kept() -> int:
+	return 4 if OS.has_feature("pc") and not OS.has_feature("web") else [2, 2, 3, 3][level]
+
 func _store(a: Area) -> void:
 	_keep[a.id] = a
 	_keep_order.append(a.id)
-	while _keep_order.size() > [1, 2, 3, 4][level]:
-		var old: String = _keep_order.pop_front()
-		_keep[old].free()
-		_keep.erase(old)
+	var quarters: Array = _keep_order.filter(func(id): return id in Plans.CITY)
+	var others: Array = _keep_order.filter(func(id): return not id in Plans.CITY)
+	while others.size() > [1, 1, 2, 3][level]:
+		_forget(others.pop_front())
+	while quarters.size() > _quarters_kept():                 # the one that is furthest from her goes
+		var worst := ""
+		var far := -1.0
+		for id in quarters:
+			var d := INF
+			for from in Plans.CITY:
+				d = minf(d, Tunnels.to_middle(player.position, from, id)) if player != null else 0.0
+			if id != a.id and d > far:
+				far = d
+				worst = id
+		quarters.erase(worst)
+		_forget(worst)
+
+func _forget(id: String) -> void:
+	_keep_order.erase(id)
+	_keep[id].free()
+	_keep.erase(id)
 
 func _load_area(id: String) -> void:
 	for n in _npcs:

@@ -82,6 +82,15 @@ static func next(p: Vector3, here: String) -> Array:
 			best = [d, w.b if w.a == here else w.a, m]
 	return best
 
+## Metres to the middle of the nearest way between two quarters (INF: no way joins them).
+static func to_middle(p: Vector3, here: String, there: String) -> float:
+	var best := INF
+	for w in ALL:
+		if w.a == here and w.b == there or w.b == here and w.a == there:
+			var m := middle(w)
+			best = minf(best, Vector2(p.x, p.z).distance_to(Vector2(m.x, m.z)))
+	return best
+
 ## Where to go first to get from one quarter to another: the middle of the way that makes it shortest. INF = there is none.
 static func toward(p: Vector3, here: String, there: String, at: Vector3, deep: int = 2) -> Array:
 	if here == there:

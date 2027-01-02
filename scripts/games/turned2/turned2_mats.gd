@@ -44,20 +44,40 @@ void air(vec3 w, out vec3 l, out vec3 ld, out vec3 s, out vec3 sd) {
 	sd = c.rgb * 2.0 - 1.0;
 }
 float facing(vec3 d, vec3 n) {
-	float k = min(length(d), 0.97);
-	float q = min(0.5 + 0.5 * dot(d, n) / max(length(d), 0.001), 1.0);
+	float far = length(d);
+	float k = min(far, 0.97);
+	float q = min(0.5 + 0.5 * dot(d, n) / max(far, 0.001), 1.0);
 	float p = 1.0 + 2.0 * k;
 	float a = (1.0 - k) / (1.0 + k);
 	return a + (1.0 - a) * (p + 1.0) * pow(max(q, 0.001), p);
 }
+// The faint light that goes with her (turned2_look.gd fill). On the two low levels it is no lamp of Godot's: one lamp that reaches every
+// wall near her cost a small chip 2 to 5 ms a picture, and this is the same sum.
+#ifdef REAL
+vec3 by_her(vec3 w, vec3 n) { return vec3(0.0); }
+#else
+uniform vec4 fill_at = vec4(0.0, 0.0, 0.0, 1.0);       // where, and how far it reaches
+uniform vec3 fill_c = vec3(0.0);
+vec3 by_her(vec3 w, vec3 n) {
+	vec3 d = fill_at.xyz - w;
+	float m = dot(d, d);
+	float q = m / (fill_at.w * fill_at.w);
+	if (q >= 1.0) { return vec3(0.0); }
+	float far = inversesqrt(max(m, 0.0001));
+	float k = 1.0 - q * q;
+	return fill_c * (k * k * pow(far, 1.1) * max(dot(d, n) * far, 0.0));
+}
+#endif
 // a narrow light from one side, on what is smooth
 float glint(vec3 d, vec3 n, vec3 v, float rough) {
+	float to = dot(d, n);
+	if (to <= 0.0) { return 0.0; }
 	float k = length(d);
 	vec3 h = normalize(d / max(k, 0.001) + v);
 	float al = max(rough * rough, 0.03);
 	float c = max(dot(n, h), 0.0);
 	float dd = c * c * (al * al - 1.0) + 1.0;
-	return min(al * al / (dd * dd), 10.0) * k * k * smoothstep(0.0, 0.25, dot(d, n));
+	return min(al * al / (dd * dd), 10.0) * k * k * smoothstep(0.0, 0.25, to);
 }
 // the lamps mirrored in wet stone and water, drawn out towards the eye as they are at night
 uniform vec4 shine_at[6];
@@ -169,11 +189,12 @@ void fragment() {
 		if (flat_ > 0.5) {
 			for (int i = 0; i < 4; i++) {
 				vec3 d = v_world - folk[i].xyz;
+				if (abs(d.x) + abs(d.z) > 1.3) { continue; }
 				d.xz += (ld.xz * 0.8 + sd.xz * 0.2) * 0.35;
 				under *= 1.0 - folk[i].w * smoothstep(0.62, 0.06, length(d.xz)) * smoothstep(0.5, 0.1, abs(d.y));
 			}
 		}
-		IRRADIANCE = vec4((l * facing(ld, wn) + s * facing(sd, wn) + base_k * (0.72 + 0.28 * wn.y)) * under, 1.0);
+		IRRADIANCE = vec4((l * facing(ld, wn) + s * facing(sd, wn) + base_k * (0.72 + 0.28 * wn.y)) * under + by_her(v_world, wn), 1.0);
 		vec3 r = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, wn);
 		float open_ = smoothstep(0.08, 0.48, facing(sd, r) * dot(s, vec3(0.33)) / max(dot(sky_k, vec3(0.33)), 0.0001) * air_open);
 		RADIANCE = vec4((l * facing(ld, r) + s * facing(sd, r) * roofed) * mix(0.16, 0.42, rough) * a.a + base_k * 0.35, max(roofed, 1.0 - open_));
@@ -194,12 +215,14 @@ void light() {
 	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 	vec3 e = LIGHT_COLOR * (ATTENUATION * nl);
 	DIFFUSE_LIGHT += e * 0.3183;
+	if (ROUGHNESS < 0.66 && nl * ATTENUATION > 0.002) {      // (on a rougher wall the shine is a hundredth of the light: nobody sees it, every pixel paid for it)
 	vec3 h = normalize(LIGHT + VIEW);
 	float al = max(ROUGHNESS * ROUGHNESS, 0.02);
 	float c = clamp(dot(NORMAL, h), 0.0, 1.0);
 	float lh = clamp(dot(LIGHT, h), 0.0, 1.0);
 	float dd = c * c * (al * al - 1.0) + 1.0;
 	SPECULAR_LIGHT += e * mix(vec3(0.04), ALBEDO, METALLIC) * (0.0796 * al * al / (dd * dd * max(0.1, lh * lh) * (ROUGHNESS + 0.5)));
+	}
 }
 #endif
 "
@@ -320,7 +343,7 @@ void fragment() {
 	EMISSION = paint * 0.012;
 	if (air_on > 0.5) {
 		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-		IRRADIANCE = vec4((v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn)) * 1.35 + base_k, 1.0);
+		IRRADIANCE = vec4((v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn)) * 1.35 + base_k + by_her((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, wn), 1.0);
 		vec3 to_eye = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
 		vec3 wr = reflect(-to_eye, wn);
 		RADIANCE = vec4(v_l * facing(v_ld, wr) + v_s * facing(v_sd, wr) + base_k, 1.0);
@@ -377,7 +400,7 @@ void vertex() {
 	v_tint = pow(COLOR.rgb, vec3(2.2));
 	vec3 l; vec3 ld; vec3 s2; vec3 sd;
 	air(w, l, ld, s2, sd);
-	v_e = l * mix(facing(ld, vec3(0.0, 1.0, 0.0)), 1.6, 0.6) + s2 * facing(sd, vec3(0.0, 1.0, 0.0)) + base_k;
+	v_e = l * mix(facing(ld, vec3(0.0, 1.0, 0.0)), 1.6, 0.6) + s2 * facing(sd, vec3(0.0, 1.0, 0.0)) + base_k + by_her(w, vec3(0.0, 1.0, 0.0));
 }
 void fragment() {
 	vec4 c = texture(tex, UV);
@@ -517,7 +540,7 @@ void fragment() {
 	ALBEDO = mix(ALBEDO, ALBEDO * 0.55 + vec3(0.030, 0.024, 0.017), smoothstep(0.62, 1.0, v_c.r) * 0.55 * (1.0 - grey));      // a hem that has been through the streets
 	if (air_on > 0.5) {
 		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k * (1.0 + 2.2 * night) * (0.75 + 0.35 * wn.y), 1.0);      // (dark wool at night is a dark blue, not a hole)
+		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k * (1.0 + 2.2 * night) * (0.75 + 0.35 * wn.y) + by_her((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, wn), 1.0);      // (dark wool at night is a dark blue, not a hole)
 		// a lamp or the sky behind somebody draws their edge
 		vec3 away = -(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
 		float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.6) * (1.0 - v_c.g);
@@ -558,7 +581,7 @@ void fragment() {
 	EMISSION = vec3(1.0, 0.56, 0.17) * way * (0.42 + 0.06 * sin(clock * 1.7) + 1.3 * head);
 	if (air_on > 0.5) {
 		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k, 1.0);
+		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k + by_her((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, wn), 1.0);
 		vec3 wr = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, wn);
 		RADIANCE = vec4(v_l * facing(v_ld, wr) + v_s * facing(v_sd, wr) + base_k, 1.0);
 	}
@@ -621,7 +644,7 @@ void fragment() {
 	vec3 skin_n = normalize(NORMAL + (TANGENT * bump.x + BINORMAL * bump.y) * 0.7);
 	if (air_on > 0.5) {
 		vec3 wn = (INV_VIEW_MATRIX * vec4(skin_n, 0.0)).xyz;
-		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k, 1.0);
+		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k + by_her((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, wn), 1.0);
 		vec3 wr = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, wn);
 		RADIANCE = vec4(v_l * facing(v_ld, wr) + v_s * facing(v_sd, wr) + base_k, 1.0);
 	}
@@ -687,7 +710,7 @@ void fragment() {
 	BACKLIGHT = tone * 0.5;
 	if (air_on > 0.5) {
 		vec3 wn = (INV_VIEW_MATRIX * vec4(n0, 0.0)).xyz;
-		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k, 1.0);
+		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k + by_her((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, wn), 1.0);
 		vec3 wr = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, wn);
 		RADIANCE = vec4(v_l * facing(v_ld, wr) + v_s * facing(v_sd, wr) + base_k, 1.0);
 		vec3 away = -(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;      // a lamp behind her sets the outer strands alight
@@ -719,7 +742,7 @@ void fragment() {
 	SPECULAR = 0.7;
 	if (air_on > 0.5) {
 		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k, 1.0);
+		IRRADIANCE = vec4(v_l * facing(v_ld, wn) + v_s * facing(v_sd, wn) + base_k + by_her((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, wn), 1.0);
 		vec3 wr = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, wn);
 		RADIANCE = vec4(v_l * facing(v_ld, wr) + v_s * facing(v_sd, wr) + base_k, 1.0);
 	}
@@ -737,7 +760,12 @@ var by_kind := {}            # material keys of turned2_mesh.gd -> Material
 var noise: Texture2D
 var real: Array = []           # ["REAL"] on the levels with real lamps on walls and people
 var _air := {}
-var _all: Array[ShaderMaterial] = []
+# Who gets a value: only the materials whose shader has it, and only when it is another one. (Every value used to go to every material in
+# every frame, and the materials of people long gone were kept and written to for ever: the longer one played, the slower it got.)
+var _has := {}                 # name of a value -> [WeakRef of a material that has it]
+var _new := {}                 # the same for materials made since that value was last given out
+var _is := {}                  # name -> the value they have now
+static var _asks := {}         # Shader -> the names of its values
 static var _shaders := {}
 static var _arrays := {}     # picture size -> [Texture2DArray, Texture2DArray]
 
@@ -830,7 +858,11 @@ func make(code: String, defines: Array = []) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	var lit := "//AIR" in code
 	m.shader = shader(code, defines + real if lit else defines)
-	_all.append(m)
+	var me: WeakRef = weakref(m)
+	for n in _names(m.shader):
+		if not _new.has(n):
+			_new[n] = []
+		_new[n].append(me)
 	if lit:                                  # somebody who comes in later stands in the same light
 		for k in _air:
 			m.set_shader_parameter(k, _air[k])
@@ -843,5 +875,35 @@ func put_air(name: String, v: Variant) -> void:
 
 ## Sets a value on every material that has it (wet, night, clock...).
 func put(name: String, v: Variant) -> void:
-	for m in _all:
-		m.set_shader_parameter(name, v)
+	var late: Array = _new.get(name, [])
+	if not _is.has(name) or typeof(_is[name]) != typeof(v) or _is[name] != v:
+		_is[name] = v
+		var old: Array = _has.get(name, [])
+		var gone := false
+		for w in old:
+			var m = w.get_ref()
+			if m == null:
+				gone = true
+			else:
+				m.set_shader_parameter(name, v)
+		if gone:
+			_has[name] = old.filter(func(w): return w.get_ref() != null)
+	if late.is_empty():
+		return
+	for w in late:
+		var m = w.get_ref()
+		if m != null:
+			m.set_shader_parameter(name, v)
+	if not _has.has(name):
+		_has[name] = []
+	_has[name].append_array(late)
+	_new.erase(name)
+
+static func _names(sh: Shader) -> Array:
+	if not _asks.has(sh):
+		var out: Array = []
+		var r := RegEx.create_from_string("(?m)^uniform\\s+\\w+\\s+(\\w+)")
+		for q in r.search_all(sh.code):
+			out.append(q.get_string(1))
+		_asks[sh] = out
+	return _asks[sh]
