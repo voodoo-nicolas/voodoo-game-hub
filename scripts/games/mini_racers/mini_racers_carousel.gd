@@ -314,12 +314,12 @@ class Menu extends Base:
 		_panel(modes, kit.tr("House Cups"), "mode_cat", "cup", kit.go_screen.bind("cup"))
 		_panel(modes, kit.tr("Cat Chase"), "mode_chase", "cat", _open_tracks.bind("chase"))
 		_panel(modes, kit.tr("Knockout"), "mode_eaten", "ko", _open_race.bind("ko"))
-		_panel(modes, kit.tr("Single Race"), "course_toybox", "flag", _open_race.bind("race"))      # (its small button: 3 laps or Time Trial)
+		_panel(modes, kit.tr("Single Race"), "course_toybox", "flag", _open_race.bind("race"))      # (its small button: against five rivals, or Time Trial)
 		if online:
 			var multi := _framed("multi", "modes", kit.tr("Multiplayer").to_upper(), false)
 			_panel(multi, kit.tr("Same Screen"), "course_rug", "duo", _open_tracks.bind("versus"))
 			_panel(multi, kit.tr("Host Online"), "mode_dog", "host", _open_tracks.bind("online"))
-			_panel(multi, kit.tr("Join Online"), "course_greenhouse", "join", Callable(g, "online_join"))
+			_panel(multi, kit.tr("Join Online"), "course_pool", "join", Callable(g, "online_join"))
 
 		# HOUSE CUPS: the house itself; a room is a cup
 		var cup := _framed("cup", "setup", kit.tr("House Cups").to_upper(), false)
@@ -430,7 +430,7 @@ class Menu extends Base:
 			g.save_prefs()
 		_refresh_picks()
 
-	## Is it the one-way courses that are to pick from?
+	## Is it the cat's own courses that are to pick from?
 	func _chasing() -> bool:
 		return pick_mode == "chase" or (pick_mode in ["versus", "online"] and str(g.prefs.rule) == "cat")
 
@@ -438,7 +438,7 @@ class Menu extends Base:
 	func _ti() -> int:
 		return clampi(int(g.prefs.chase if _chasing() else g.prefs.track), 0, Tracks.count() - 1)
 
-	## Is there a kind of race to pick on the Course screen? Alone: 3 laps or Time Trial. Against friends: laps, Knockout, Cat Chase.
+	## Is there a kind of race to pick on the Course screen? Alone: a race or Time Trial. Against friends: a race, Knockout, Cat Chase.
 	func _has_rule() -> bool:
 		return pick_mode in ["versus", "online", "trial"] or (pick_mode == "race" and str(g.prefs.rule) != "ko")
 
@@ -487,7 +487,7 @@ class Menu extends Base:
 			for q in Tracks.PLACES:
 				if str(q.id) == str(Tracks.CUPS[i].id):
 					pl = q
-			st.append({"open": g.cup_open(i), "place": g.cup_place(i), "name": kit.tr(str(pl.get("name", "")))})
+			st.append({"open": g.cup_open(i), "place": g.cup_place(i), "name": kit.tr(str(pl.get("short", "")))})
 		rooms.state = st
 		rooms.pick = cup_pick
 		cup_name.say(kit.tr(str(c.name)))
@@ -523,14 +523,14 @@ class Menu extends Base:
 		var cards: Array = []
 		for x in list:
 			var best: float = g.best_time(int(x))
-			cards.append({"track": int(x), "name": kit.tr(str(Tracks.TRACKS[int(x)].name)), "best": g.time_text(best) if best > 0.0 else ""})
+			cards.append({"track": int(x), "name": kit.tr(str(Tracks.TRACKS[int(x)].name)), "bits": [kit.tr("%d laps") % Tracks.laps_of(int(x))] if Tracks.laps_of(int(x)) > 1 else [], "best": g.time_text(best) if best > 0.0 else ""})
 		track_cards.show_races(cards, list.find(ti))
 		rule_btn.visible = _has_rule()
 		trial_info.visible = trial
 		if pick_mode in ["race", "trial"]:
-			rule_btn.say(kit.tr("Time Trial").to_upper() if trial else kit.tr("3 LAPS"))
+			rule_btn.say(kit.tr("Time Trial").to_upper() if trial else kit.tr("SINGLE RACE"))
 		else:
-			rule_btn.say({"ko": kit.tr("Knockout").to_upper(), "cat": kit.tr("Cat Chase").to_upper()}.get(str(g.prefs.rule), kit.tr("3 LAPS")))
+			rule_btn.say({"ko": kit.tr("Knockout").to_upper(), "cat": kit.tr("Cat Chase").to_upper()}.get(str(g.prefs.rule), kit.tr("SINGLE RACE")))
 		if trial:
 			var tid := str(Tracks.TRACKS[ti].id)
 			g.ghosts.fetch(tid)

@@ -1,8 +1,8 @@
 extends SceneTree
 
 ## Mini Racers: is every course free? Shoots rays along the lane of every sample against all that was built (triangles,
-## not collision shapes; without the rows that line a course, which the road places by the same rule) and lists what stands in the way of a car or of the camera behind it.
-##   godot --headless --script res://tools/mini_racers_clear.gd -- 0-20
+## not collision shapes; loops left out: the track holds the car there) and lists what stands in the way of a car or of the camera behind it.
+##   godot --headless --script res://tools/mini_racers_clear.gd -- 0-26
 
 const Eng = preload("res://scripts/games/mini_racers/mini_racers_engine.gd")
 const Tracks = preload("res://scripts/games/mini_racers/mini_racers_tracks.gd")
@@ -12,7 +12,7 @@ func _initialize() -> void:
 	_run()
 
 func _run() -> void:
-	var a: PackedStringArray = (OS.get_cmdline_user_args()[0] if not OS.get_cmdline_user_args().is_empty() else "0-20").split("-")
+	var a: PackedStringArray = (OS.get_cmdline_user_args()[0] if not OS.get_cmdline_user_args().is_empty() else "0-26").split("-")
 	var w = World.new()
 	root.add_child(w)
 	await process_frame
@@ -33,7 +33,7 @@ func _run() -> void:
 			var box: AABB = s[0] * (s[1] as Mesh).get_aabb()
 			var inv: Transform3D = (s[0] as Transform3D).affine_inverse()
 			for i in range(0, int(t.n), 2):
-				if t.hole[i] == 1:
+				if t.hole[i] == 1 or t.rail[i] != 0 or i == int(t.seam) or i + 2 == int(t.seam):
 					continue
 				var j: int = (i + 2) % int(t.n)
 				var pi_: Vector3 = Tracks.at(t, i, 0.0)

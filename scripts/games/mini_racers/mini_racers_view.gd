@@ -13,6 +13,8 @@ const NEAR := 34.0            # units from the camera to which a car keeps its f
 const OFF := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 var id := 0
+const Tracks = preload("res://scripts/games/mini_racers/mini_racers_tracks.gd")
+
 var ghost := false            # Time Trial: see-through, no dust
 var ghost_mat: ShaderMaterial = null
 var w                         # the world
@@ -219,6 +221,12 @@ func sync(k, dt: float) -> void:
 			want = atan((b - a) / (2.0 * float(t.step))) * Vector2(cos(k.a), sin(k.a)).dot(t.dir[k.idx])
 	slope = lerpf(slope, want, clampf(dt * 14.0, 0.0, 1.0)) if dt > 0.0 else want
 	rotation = Vector3(slope, -k.a - PI / 2.0, 0)
+	var looping: bool = k.loop_s >= 0.0 and t.rail[k.idx] == 1
+	if looping:                    # upside down and all: the road says which way is up
+		var up_ := Tracks.up_at(t, float(k.idx) + k.along)
+		var side := Vector3(t.right[k.idx].x, 0, t.right[k.idx].y)
+		basis = Basis(side, up_, side.cross(up_))
+		slope = 0.0
 	if k.air > 0.25:
 		squash = 1.0
 	elif squash > 0.0:
@@ -242,6 +250,13 @@ func sync(k, dt: float) -> void:
 		var u: float = 1.3 - k.fall_t
 		lift = -u * u * 12.0
 		rot.x = -u * 2.4
+	if k.slip_t > 0.0 and k.spin_t <= 0.0:          # on slime or soap the tail swings out
+		rot.y += 0.34 * sin(w.clock * 13.0) * clampf(k.slip_t * 2.0, 0.0, 1.0)
+	var rough: float = float(k.shake) * clampf(absf(k.f) / k.top, 0.0, 1.0) if k.air <= 0.0 and k.hop_t <= 0.0 else 0.0
+	if rough > 0.0:
+		lift += rough * 0.16 * sin(w.clock * 47.0 + id)
+		rot.x += rough * 0.07 * sin(w.clock * 39.0 + id * 2.0)
+		rot.z += rough * 0.09 * sin(w.clock * 53.0 + id * 3.0)
 	tilt.position.y = lift
 	tilt.rotation = rot
 	_roll(k.f * dt / 0.33)
@@ -252,7 +267,7 @@ func sync(k, dt: float) -> void:
 		# the shadow stays on the ground when the car leaves it
 		var g: float = w.engine.ground(float(k.idx) + k.along)
 		var high: float = k.y - g
-		shadow.visible = k.fall_t <= 0.0 and high < 14.0
+		shadow.visible = k.fall_t <= 0.0 and high < 14.0 and not looping
 		shadow.position.y = 0.05 - maxf(0.0, high)
 		shadow.scale = Vector3.ONE * clampf(1.0 - high * 0.05, 0.4, 1.0)
 	var fast: bool = k.boost_t > 0.0
@@ -272,16 +287,18 @@ func sync(k, dt: float) -> void:
 	var moving: bool = absf(k.f) > 5.0 and k.fall_t <= 0.0 and k.flip_t <= 0.0 and not k.gone and not k.finished
 	var off: bool = absf(k.d) > float(t.half) + 0.6 and t.fall[k.idx] == 0
 	var sliding: bool = k.drift != 0 or k.spin_t > 0.0 or (k.in_brake and k.f > 12.0) or (w.engine.t < 0.6 and k.in_gas and k.f < 6.0 and w.engine.t > -3.0)
-	dust.emitting = moving and grounded and (off or (str(t.road) == "dirt" and k.f > 14.0))
+	var on: String = Tracks.surf_at(t, k.idx)
+	var loose: bool = on in ["dirt", "rock", "grass"]
+	dust.emitting = moving and grounded and not k.mud and (off or (loose and k.f > 8.0))
 	if dust.emitting:
-		dust.color = w.ground_dust()
+		dust.color = w.ground_dust(on)
 	if trail != null:
 		trail.emitting = moving and k.f > 9.0
 	smoke.emitting = grounded and sliding and not off and (moving or w.engine.t < 0.6)
-	dirt.emitting = moving and grounded and (k.mud or (off and str(t.on) == "floor" and int(t.place) == 5))
+	dirt.emitting = moving and grounded and (k.mud or loose or k.slip_t > 0.0)
 	if dirt.emitting:
-		dirt_mat.albedo_color = Color("6b4a2a") if int(t.place) == 5 else Color("c8485a")
-	var lay: bool = moving and grounded and sliding and not off
+		dirt_mat.albedo_color = Color("9fd0e8") if k.slip_t > 0.0 and not k.mud else ({"dirt": Color("7a5230"), "rock": Color("9a948a"), "grass": Color("6a9a3a")}.get(on, Color("8a5a3a")) as Color).darkened(0.25 if k.mud else 0.0)
+	var lay: bool = moving and grounded and sliding and not off and not loose
 	if lay:
 		if not skidding or skid_from.distance_to(k.pos) > 6.0:
 			skid_from = k.pos

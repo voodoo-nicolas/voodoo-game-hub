@@ -269,11 +269,14 @@ class Tiles extends Control:
 
 # ---------- the house ----------
 
-## The house cut open: attic, bathroom and playroom, kitchen and living room, and the garden with its greenhouse.
-## Cells 0-5 are the cups in their order (Tracks.CUPS); 6 is the weathervane on the roof: the Whole House Cup.
+## The house cut open, as the races run through it: the attic under the roof; bedroom, kids' room and bathroom upstairs;
+## living room, office and kitchen below; the garden, and the back yard with its fence.
+## Cells 0-8 are the cups in their order (Tracks.CUPS); the last is the medal in the sky: the Whole House Cup.
 class House extends Tiles:
-	const ROOMS := ["kitchen", "garden", "living", "play", "bath", "attic"]
-	const ART := {"kitchen": ["crumbs", 0.5, 0.5], "garden": ["backyard", 0.5, 0.5], "living": ["rug", 0.5, 0.5], "play": ["toybox", 0.5, 0.5], "bath": ["bubbles", 0.5, 0.5], "attic": ["cobweb", 0.5, 0.45]}
+	const ROOMS := ["attic", "bedroom", "play", "bath", "living", "office", "kitchen", "garden", "yard"]
+	const ALL := 9
+	const ART := {"attic": ["cobweb", 0.5, 0.5], "bedroom": ["bedspring", 0.5, 0.5], "play": ["toybox", 0.5, 0.5], "bath": ["tub", 0.5, 0.5], "living": ["rug", 0.5, 0.5],
+		"office": ["desk", 0.5, 0.5], "kitchen": ["table", 0.5, 0.5], "garden": ["veggies", 0.5, 0.5], "yard": ["backyard", 0.5, 0.5]}
 	var labels := true            # as a menu (names, trophies, locks) or just the picture
 	var pick := -1
 	var state: Array = []         # per cup {"open", "place", "name"}
@@ -284,7 +287,7 @@ class House extends Tiles:
 	var ground := 0.0
 	var roof := PackedVector2Array()
 	var vane := Vector2.ZERO
-	var light: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	var light: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 	var _drawn := {}
 
 	func _init() -> void:
@@ -294,7 +297,7 @@ class House extends Tiles:
 		cells.clear()
 		if size.x < 40.0 or size.y < 40.0:
 			return
-		var asp := 1.42      # width : height, with the greenhouse
+		var asp := 1.46      # width : height, with the garden
 		var w := minf(size.x * 0.98, size.y * 0.97 * asp)
 		var hh := w / asp
 		h = Rect2((size.x - w) / 2.0, size.y - hh - size.y * 0.015, w, hh)
@@ -305,20 +308,21 @@ class House extends Tiles:
 		var floors := [h.position.y + hh * 0.335, h.position.y + hh * 0.635, ground]
 		var wall := w * 0.014
 		var mid := (x0 + x1) / 2.0
-		shapes = {
-			"bath": T.quad(Rect2(x0 + wall, floors[0] + wall, mid - x0 - wall * 1.5, floors[1] - floors[0] - wall * 1.5)),
-			"play": T.quad(Rect2(mid + wall * 0.5, floors[0] + wall, x1 - mid - wall * 1.5, floors[1] - floors[0] - wall * 1.5)),
-			"kitchen": T.quad(Rect2(x0 + wall, floors[1] + wall * 0.5, mid - x0 - wall * 1.5, floors[2] - floors[1] - wall * 1.5)),
-			"living": T.quad(Rect2(mid + wall * 0.5, floors[1] + wall * 0.5, x1 - mid - wall * 1.5, floors[2] - floors[1] - wall * 1.5)),
-		}
+		shapes.clear()
+		for i in 6:
+			var wide: float = (x1 - x0 - wall) / 3.0
+			var top_: float = floors[i / 3] + wall * (1.0 if i < 3 else 0.5)
+			shapes[["bedroom", "play", "bath", "living", "office", "kitchen"][i]] = T.quad(Rect2(x0 + wall + wide * (i % 3), top_, wide - wall, float(floors[i / 3 + 1]) - float(floors[i / 3]) - wall * 1.5))
 		var top := Vector2(mid, h.position.y + hh * 0.03)
 		var eave := h.position.y + hh * 0.335
 		roof = PackedVector2Array([Vector2(x0 - w * 0.03, eave + wall), top, Vector2(x1 + w * 0.03, eave + wall)])
 		var run: float = (x1 - x0) / 2.0
 		shapes["attic"] = PackedVector2Array([Vector2(x0 + run * 0.2, eave - wall * 0.2), Vector2(mid - run * 0.17, top.y + hh * 0.105), Vector2(mid + run * 0.17, top.y + hh * 0.105), Vector2(x1 - run * 0.2, eave - wall * 0.2)])
-		# the greenhouse leans on the wall, its glass roof slopes away
-		var gt := h.position.y + hh * 0.5
-		shapes["garden"] = PackedVector2Array([Vector2(x1 + wall, gt), Vector2(gx, gt + hh * 0.13), Vector2(gx, ground - wall), Vector2(x1 + wall, ground - wall)])
+		# outdoors: the garden under its pergola, the back yard behind the fence
+		var gt := h.position.y + hh * 0.43
+		var gm := (gt + ground) / 2.0 + hh * 0.02
+		shapes["garden"] = PackedVector2Array([Vector2(x1 + wall, gt), Vector2(gx, gt + hh * 0.03), Vector2(gx, gm - wall), Vector2(x1 + wall, gm - wall)])
+		shapes["yard"] = T.quad(Rect2(x1 + wall, gm + wall * 1.4, gx - x1 - wall, ground - gm - wall * 2.4))
 		vane = Vector2(x1 - run * 0.44, h.position.y + hh * 0.1)
 		for id in ROOMS:
 			var lo: Vector2 = shapes[id][0]
@@ -331,8 +335,8 @@ class House extends Tiles:
 		cells.append(Rect2(Vector2(h.end.x - vr * 2.1, h.position.y + hh * 0.04), Vector2(vr * 2.0, vr * 2.0)))
 
 	func hit(p: Vector2) -> int:
-		if cells.size() > 6 and (cells[6] as Rect2).has_point(p):
-			return 6
+		if cells.size() > ALL and (cells[ALL] as Rect2).has_point(p):
+			return ALL
 		for i in ROOMS.size():
 			if shapes.has(ROOMS[i]) and Geometry2D.is_point_in_polygon(p, shapes[ROOMS[i]]):
 				return i
@@ -343,12 +347,12 @@ class House extends Tiles:
 
 	func _process(d: float) -> void:
 		super(d)
-		for i in 7:
+		for i in ALL + 1:
 			var want := 1.0 if not labels else (1.0 if i == pick else (0.62 if i != over else 0.85))
 			light[i] = move_toward(float(light[i]), want if _open(i) else 0.22, d * 3.0)
 
 	func _draw() -> void:
-		if cells.size() < 7:
+		if cells.size() <= ALL:
 			return
 		var w := h.size.x
 		var wall := w * 0.014
@@ -380,17 +384,20 @@ class House extends Tiles:
 			for q in n:
 				var p := a.lerp(b, (q + (0.5 if i % 2 == 0 else 0.0)) / n)
 				draw_line(p, p + Vector2(0, (roof[0].y - roof[1].y) / 8.0), tile.darkened(0.28), wall * 0.16)
-		var k0: Vector2 = shapes.bath[0] - Vector2(wall, wall)
-		var k1: Vector2 = shapes.living[2] + Vector2(wall, wall)
+		var k0: Vector2 = shapes.bedroom[0] - Vector2(wall, wall)
+		var k1: Vector2 = shapes.kitchen[2] + Vector2(wall, wall)
 		draw_rect(Rect2(k0, k1 - k0).grow(wall * 0.35), line)
 		draw_rect(Rect2(k0, k1 - k0), paper)
-		# the greenhouse
+		# the garden's pergola and the yard's fence
 		var g: PackedVector2Array = shapes.garden
-		var frame := PackedVector2Array([g[0] + Vector2(-wall, -wall), g[1] + Vector2(wall, -wall * 0.4), g[2] + Vector2(wall, wall), g[3] + Vector2(-wall, wall)])
-		draw_colored_polygon(frame, line)
-		for i in 4:
-			frame[i] = frame[i].lerp((g[0] + g[2]) / 2.0, 0.012)
-		draw_colored_polygon(frame, Color("8fd0a0") if not skull else Color("3c6a4a"))
+		var yd: PackedVector2Array = shapes.yard
+		var wood := Color("c98a4e") if not skull else Color("4a3a66")
+		for q in [[g[0], g[3]], [g[1], g[2]], [yd[0], yd[3]], [yd[1], yd[2]]]:
+			draw_line(q[0] + Vector2(0, -wall * 1.5), q[1] + Vector2(0, wall * 1.5), line, wall * 1.9)
+			draw_line(q[0] + Vector2(0, -wall * 1.2), q[1] + Vector2(0, wall * 1.5), wood, wall * 1.2)
+		for q in [[g[0], g[1]], [yd[0], yd[1]], [yd[3], yd[2]]]:
+			draw_line(q[0] + Vector2(-wall, -wall * 0.4), q[1] + Vector2(wall, -wall * 0.4), line, wall * 1.9)
+			draw_line(q[0] + Vector2(-wall, -wall * 0.4), q[1] + Vector2(wall, -wall * 0.4), wood, wall * 1.2)
 		var af: PackedVector2Array = shapes.attic
 		var rim := PackedVector2Array()
 		var ac := (af[0] + af[2]) / 2.0
@@ -399,12 +406,23 @@ class House extends Tiles:
 		draw_colored_polygon(rim, paper)
 		for i in ROOMS.size():
 			_room(i, wall, line)
-		for i in 3:      # the greenhouse's bars
-			var u := (i + 1) / 4.0
-			draw_line(g[0].lerp(g[1], u), g[3].lerp(g[2], u), Color("d8f2dc", 0.8) if not skull else Color("5a8a68"), wall * 0.3)
-		draw_line(g[0].lerp(g[3], 0.42), g[1].lerp(g[2], 0.3), Color("d8f2dc", 0.8) if not skull else Color("5a8a68"), wall * 0.3)
+		for i in 9:      # leaves and roses over the pergola, pickets along the yard
+			var u := i / 8.0
+			var at := g[0].lerp(g[1], u) + Vector2(0, -wall * 0.6)
+			draw_circle(at + Vector2(0, sin(i * 2.1) * wall * 0.5), wall * (1.25 + 0.35 * sin(i * 1.7)), Color("4f9a45") if not skull else Color("20402a"))
+			if i % 2 == 1:
+				draw_circle(at + Vector2(0, wall * 0.3), wall * 0.5, Color("ff7aa0") if not skull else Color("39ff14"))
+		var pk: float = (yd[1].x - yd[0].x) / 9.0
+		for i in 9:
+			var px: float = yd[0].x + pk * (i + 0.5)
+			var py: float = yd[3].y + wall * 0.9
+			var tall := wall * 2.6
+			var pic_ := PackedVector2Array([Vector2(px - pk * 0.36, py), Vector2(px - pk * 0.36, py - tall), Vector2(px, py - tall - pk * 0.4), Vector2(px + pk * 0.36, py - tall), Vector2(px + pk * 0.36, py)])
+			draw_colored_polygon(pic_, Color("fff6e6") if not skull else Color("6a5a90"))
+			pic_.append(pic_[0])
+			draw_polyline(pic_, Color(line, 0.6), maxf(1.0, wall * 0.14), true)
 		if labels:
-			for i in 7:
+			for i in ALL + 1:
 				_tag(i)
 		else:
 			_guests()
@@ -485,7 +503,7 @@ class House extends Tiles:
 			draw_polyline(loop, Color.WHITE, wall * 1.1, true)
 			draw_polyline(loop, S.accent(skull), wall * 0.6, true)
 
-	## A room's name on tape, the thimble won there, or a lock. The seventh: the Whole House Cup, a medal in the sky.
+	## A room's name on tape, the thimble won there, or a lock. The last: the Whole House Cup, a medal in the sky.
 	func _tag(i: int) -> void:
 		if i >= state.size():
 			return
@@ -493,7 +511,7 @@ class House extends Tiles:
 		var st: Dictionary = state[i]
 		var fs := int(clampf(h.size.x * 0.031, 15.0, 32.0))
 		var c := r.get_center()
-		if i == 6:
+		if i == ALL:
 			var rad := r.size.x / 2.0
 			for q in 12:
 				var a := TAU * q / 12.0 + t * 0.12
@@ -505,16 +523,16 @@ class House extends Tiles:
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-k * 1.25, -k * 0.05), c + Vector2(0, -k * 1.15), c + Vector2(k * 1.25, -k * 0.05)]), dark)
 			draw_rect(Rect2(c + Vector2(-k * 0.85, -k * 0.1), Vector2(k * 1.7, k * 1.0)), dark)
 			draw_rect(Rect2(c + Vector2(-k * 0.22, k * 0.3), Vector2(k * 0.44, k * 0.6)), S.GOLD if st.open else Color("7a7596"))
-		if i != 6:
+		if i != ALL:
 			var tw := minf(S.wide(self, str(st.name), fs) + fs * 1.3, r.size.x * 0.96)
 			var tr_ := Rect2(c.x - tw / 2.0, r.end.y - fs * 1.75, tw, fs * 1.42)
 			S.tape(self, tr_, S.TAPE if i != pick else S.accent(skull).lightened(0.25), 0.02 * (1 if i % 2 == 0 else -1))
 			S.text(self, tr_.position + Vector2(8.0, fs * 1.07), str(st.name), fs, S.INK, tw - 16.0, HORIZONTAL_ALIGNMENT_CENTER, 0)
 		if not bool(st.open):
-			draw_circle(c + Vector2(0, -fs * 0.2 if i != 6 else 0.0), fs * 1.15, Color(S.INK, 0.72))
-			S.lock(self, c + Vector2(0, -fs * 0.25 if i != 6 else 0.0), fs * 0.62, S.PAPER)
+			draw_circle(c + Vector2(0, -fs * 0.2 if i != ALL else 0.0), fs * 1.15, Color(S.INK, 0.72))
+			S.lock(self, c + Vector2(0, -fs * 0.25 if i != ALL else 0.0), fs * 0.62, S.PAPER)
 		elif int(st.place) <= 3:
-			T.thimble(self, Vector2(r.end.x - fs * 1.1, r.end.y - (fs * 1.9 if i != 6 else 0.0)), fs * 2.6, int(st.place) - 1)
+			T.thimble(self, Vector2(r.end.x - fs * 1.1, r.end.y - (fs * 1.9 if i != ALL else 0.0)), fs * 2.6, int(st.place) - 1)
 
 	## The Landing: a car drives over the grass past the house, again and again, a ladybug behind it.
 	func _drive() -> void:

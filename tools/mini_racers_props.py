@@ -774,7 +774,7 @@ def read_old():
 
 def main():
     want = sys.argv[1:] or list(GROUPS)
-    old = read_old() if sys.argv[1:] else {}
+    old = read_old()      # (the furniture of mini_racers_props_house.py stays)
     for g in want:
         GROUPS[g]()
     for name, (V, N, S, T, pal) in PARTS.items():

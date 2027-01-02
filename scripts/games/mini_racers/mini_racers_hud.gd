@@ -174,7 +174,7 @@ func _chart(c: Vector2, r: float, e) -> void:
 	draw_polyline(pts, Color.WHITE if not _skull() else Color("6a4aa0"), 3.6 * u, true)
 	# where the animals are: a paw print's worth of warning
 	for b in e.beasts:
-		if str(b.kind) in ["cat", "dog", "spider"]:
+		if str(b.kind) in ["cat", "dog", "spider", "mantis"]:
 			var bp := _map_at(b.pos, c, r)
 			draw_circle(bp, 5.4 * u, S.RED)
 			S.text(self, bp + Vector2(-6.0 * u, 4.0 * u), "!", int(maxf(9.0, 11.0 * u)), Color.WHITE, 12.0 * u, HORIZONTAL_ALIGNMENT_CENTER, 0)
@@ -462,7 +462,7 @@ func _draw() -> void:
 		_text(Vector2(0, maxf(s.y * 0.215, slot.end.y + 62.0 * tx)), split, int(27 * tx), Color(split_col, a), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	_lights(e, u)
 	if e.t < 0.0 and game._hold <= 0.0:      # which course, and what kind of race
-		var kind := {"ko": tr("KNOCKOUT: the cat eats the last one at each red flag"), "cat": tr("CAT CHASE: first to the mouse hole, and do not get caught"), "coins": tr("COIN RUSH: one lap, grab all you can")}.get(e.rule, "") as String
+		var kind := {"ko": tr("KNOCKOUT: the cat eats the last one at each red flag"), "cat": tr("CAT CHASE: first to the mouse hole, and do not get caught"), "coins": tr("COIN RUSH: one run, grab all you can")}.get(e.rule, "") as String
 		var ly := maxf(s.y * 0.2, 104.0 + 25.0 * u * 1.6) + 25.0 * u * 1.6 + 40.0 * tx
 		S.text(self, Vector2(0, ly), tr(str(e.track.name)), int(36 * tx), Color.WHITE, s.x, HORIZONTAL_ALIGNMENT_CENTER, -1.0, true)
 		if kind != "":

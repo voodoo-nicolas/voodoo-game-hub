@@ -7,6 +7,7 @@ extends Node3D
 const Beasts = preload("res://scripts/games/mini_racers/mini_racers_beasts.gd")
 const Parts = preload("res://scripts/games/mini_racers/mini_racers_parts.gd")
 const Looks = preload("res://scripts/games/mini_racers/mini_racers_looks.gd")
+const Tracks = preload("res://scripts/games/mini_racers/mini_racers_tracks.gd")
 const Hunter = preload("res://scripts/games/mini_racers/mini_racers_hunter.gd")
 const DOG := "res://games/mini_racers/models/dog.glb"
 
@@ -14,8 +15,9 @@ const FLOOR_Y := -0.14
 const SHOULDER := Vector3(3.6, 16.0, -5.0)     # the cat's raised paw hangs here
 const NECK := Vector3(0, 21.0, -2.4)
 const PAW := 15.9
+const CAT_K := 0.92             # it sits about 65 cm high: a big tom, and smaller than any chair
 const DOG_K := 10.4            # the model's units -> ours (its paws stand where Beasts.DOG_PAWS says)
-const DOG_STRIDE := 15.0       # units it walks in one round of its steps
+const DOG_STRIDE := 27.0       # units it walks in one round of its steps
 const COATS := [               # MAIN, SECOND, A (stripes), eyes C
 	[Color("e08a3c"), Color("fbeedd"), Color("b86020"), Color("a8d24a")], [Color("7d8490"), Color("f2f2ee"), Color("4f5560"), Color("e8b83a")],
 	[Color("2c2c34"), Color("f4f4f0"), Color("23232a"), Color("b8e04a")], [Color("d9c3a0"), Color("fff6e6"), Color("8a6a4a"), Color("6fb8e8")]]
@@ -38,6 +40,8 @@ func build(world) -> void:
 			"train": _train(e)
 			"vacuum": _vacuum(e)
 			"drip": _drip(e)
+			"slug": _slug(e)
+			"mantis": _mantis(e)
 			_: _walker(e)
 		all.append(e)
 	if w.engine.hunter.on:
@@ -64,6 +68,8 @@ func update(dt: float) -> void:
 			"train": _train_at(e, T)
 			"vacuum": _vacuum_at(e, T)
 			"drip": _drip_at(e, T)
+			"slug": _slug_at(e, T)
+			"mantis": _mantis_at(e, T, dt)
 			_: _walker_at(e, T)
 
 func _part(name: String, cols: Dictionary = {}, finish: Array = Parts.SHELL, parent: Node = null, shadow: bool = true) -> MeshInstance3D:
@@ -83,25 +89,38 @@ static func _v3(p: Vector2, y: float) -> Vector3:
 static func _face(d: Vector2) -> float:
 	return atan2(-d.x, -d.y)
 
+## The floor under a spot of the world.
+func _floor(p: Vector2) -> float:
+	return Tracks.floor_at(w.track, p.x, p.y)
+
+## How high something walks that crosses the road at x (units right of its middle): on the road, over its lips, and beside it
+## on the floor if that is near.
+func _walks(b: Dictionary, p: Vector2, x: float) -> float:
+	var out := smoothstep(float(b.half) + 1.0, float(b.half) + 5.0, absf(x))
+	return lerpf(float(b.y) + Beasts._over(b, x), _floor(p), out if float(b.y) - _floor(p) < 2.5 else 0.0)
+
+## What a fruit lies on, or the mantis stands on, where the road is high up: a dish on a post, clipped to the track.
+func _perch(b: Dictionary, d: float, r: float, y: float) -> void:
+	var p := Beasts.on_road(b, d, 0.0)
+	if y - _floor(p) >= 1.2:
+		w.road.dish(_v3(p, y), y, r)
+
 # ---------- the cat ----------
 
-## Where it sits and how big it can be there: {"at" (the middle of its body on the floor), "size", "front" (Vector2: it looks this way)}.
-static func cat_seat(t: Dictionary, b: Dictionary) -> Dictionary:
-	var side: float = b.side
-	var room: float = Beasts._clear(t, int(b.i), side)
-	var k := clampf((room - 9.0) / 28.0, 0.9, 1.7)
-	var out: Vector2 = (b.right as Vector2) * side
-	return {"at": (b.pos as Vector2) + out * (float(t.half) + 7.5 + 10.7 * k + 2.0), "size": k, "front": -out}
+## Where it sits: {"at" (the middle of its body on the floor), "size", "front" (Vector2: it looks this way)}.
+static func cat_seat(b: Dictionary) -> Dictionary:
+	var out: Vector2 = (b.right as Vector2) * float(b.side)
+	return {"at": (b.pos as Vector2) + out * float(b.sit), "size": CAT_K, "front": -out}
 
 func _cat(e: Dictionary) -> void:
 	var b: Dictionary = e.b
-	var s := cat_seat(w.track, b)
+	var s := cat_seat(b)
 	var c: Array = COATS[(int(w.track.index) + int(b.id)) % COATS.size()]
 	var cols := {0: c[0], 1: c[1], 11: c[2], 13: c[3]}
 	if w.skull():
 		cols = {0: Color("1c1624"), 1: Color("39ff14"), 11: Color("0e0a14"), 13: Color("39ff14")}
 	var node: Node3D = e.node
-	node.position = _v3(s.at, float(b.y) + FLOOR_Y)
+	node.position = _v3(s.at, _floor(s.at) + FLOOR_Y)
 	node.rotation.y = _face(s.front)
 	node.scale = Vector3.ONE * float(s.size)
 	_part("cat_body", cols, Parts.FUR, node)
@@ -209,12 +228,11 @@ func _dog_at(e: Dictionary, T: float, dt: float) -> void:
 	var d := Beasts.dog(b, T)
 	var f: Vector2 = (b.right as Vector2) * float(d.way)
 	var node: Node3D = e.node
-	node.position = _v3(d.at, float(b.y) + FLOOR_Y)
-	# it turns round at the end of its walk, while it waits
-	var want := _face(f)
-	if not bool(d.go):
-		want = _face(f) + PI * smoothstep(0.45, 1.0, float(d.rest))
-	node.rotation.y = want
+	var high := _walks(b, d.at, d.x)
+	node.position = _v3(d.at, high + FLOOR_Y + (0.16 * absf(sin(float(d.step) * TAU / DOG_STRIDE)) if d.go else 0.0))
+	# when it has come across it turns round, and stays there
+	var turned := clampf((Beasts.age(b, T) - absf(float(b.b) - float(b.a)) / Beasts.DOG_SPEED - 0.5) / 1.1, 0.0, 1.0) if d.there else 0.0
+	node.rotation.y = _face(f) + PI * smoothstep(0.0, 1.0, turned)
 	if e.anim != null:
 		var a: AnimationPlayer = e.anim
 		var name := "Walk" if bool(d.go) else "Idle_2_HeadLow"
@@ -229,15 +247,15 @@ func _dog_at(e: Dictionary, T: float, dt: float) -> void:
 	for k in 4:
 		var q: Vector2 = Beasts.DOG_PAWS[k]
 		var p: Vector2 = d.at + s * q.x + f * q.y
-		e.soles[k].position = _v3(p, float(b.y) + 0.05)
+		e.soles[k].position = _v3(p, high + 0.05)
 		e.soles[k].rotation.y = node.rotation.y
-	e.under.position = _v3(d.at, float(b.y) + 0.04)
+	e.under.position = _v3(d.at, high + 0.04)
 	e.under.rotation.y = node.rotation.y
 
 # ---------- the spider ----------
 
-# (sculpted in tools/mini_racers_models.py; the size of a dinner plate, and every leg has three links)
-const SPIDER_K := 1.42
+# (sculpted in tools/mini_racers_models.py; as wide as the road is, and every leg has three links)
+const SPIDER_K := 0.96         # its legs span the road, and no more
 const BRISTLE := [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.38, 0.19, 0.03, 0.67, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
 const HIPS := [Vector3(1.55, 0.1, -2.9), Vector3(1.95, 0.1, -1.9), Vector3(2.0, 0.1, -0.8), Vector3(1.65, 0.1, 0.2)]
 const FEET := [Vector3(5.0, 0, -10.6), Vector3(9.4, 0, -5.2), Vector3(9.6, 0, 2.2), Vector3(6.2, 0, 9.6)]
@@ -367,7 +385,9 @@ func _link(mi: MeshInstance3D, a: Vector3, b: Vector3, fat: float) -> void:
 	var f: Transform3D = w.along(a, b)
 	mi.transform = Transform3D(Basis(f.basis.x * fat, f.basis.y * a.distance_to(b), f.basis.z * fat), a)
 
-# ---------- ants, roaches, beetles, snails, ladybugs ----------
+# ---------- ants, roaches, beetles, ladybugs ----------
+
+const ANT_K := 0.62
 
 func _ants(e: Dictionary) -> void:
 	e["list"] = []
@@ -396,13 +416,14 @@ func _ants_at(e: Dictionary, T: float) -> void:
 		if gone < 2.6:                  # knocked over: a somersault, its legs in the air, then up again
 			var u := clampf(gone / 0.6, 0.0, 1.0)
 			var back := smoothstep(2.1, 2.6, gone)
-			node.position = _v3(p, float(b.y) + FLOOR_Y + sin(u * PI) * 5.0 + 1.6 * u * (1.0 - back))
+			node.position = _v3(p, float(b.y) + sin(u * PI) * 5.0 + 1.0 * u * (1.0 - back))
 			node.rotation = Vector3(0, node.rotation.y, lerpf(u * PI * 3.0, PI * 4.0, back) + (0.12 * sin(w.clock * 22.0) if u >= 1.0 else 0.0))
 			continue
-		node.position = _v3(p, float(b.y) + FLOOR_Y + 0.08 * absf(step))
+		var x := (p - (b.pos as Vector2)).dot(b.right)
+		node.position = _v3(p, _walks(b, p, x) + 0.08 * absf(step))
 		# gone at the ends of its way: it grows out of the dark under the furniture
 		var edge: float = Beasts.ANTS * Beasts.ANT_GAP * 0.5 - absf((p - (b.pos as Vector2)).dot(b.right))
-		node.scale = Vector3.ONE * clampf(edge / 4.0, 0.05, 1.0)
+		node.scale = Vector3.ONE * ANT_K * clampf(edge / 4.0, 0.05, 1.0)
 		node.rotation = Vector3(0, _face(q - p) + 0.06 * step, 0.05 * step)
 
 func _walker(e: Dictionary) -> void:
@@ -411,74 +432,242 @@ func _walker(e: Dictionary) -> void:
 		return
 	var cols := {} if not w.skull() else {0: Color("241630"), 11: Color("39ff14")}
 	e["mesh"] = _part(kind, cols, Parts.SHELL, e.node)
-	e["k"] = {"beetle": 0.95, "roach": 0.9, "snail": 1.0, "ladybug": 1.35}.get(kind, 1.0)
+	e["k"] = {"beetle": 0.80, "roach": 0.74, "ladybug": 0.90}.get(kind, 1.0)
 	e.node.scale = Vector3.ONE * float(e.k)
 
 func _walker_at(e: Dictionary, T: float) -> void:
 	if not e.has("mesh"):
 		return
 	var b: Dictionary = e.b
-	var s: Array = Beasts.roach(b, T) if str(b.kind) == "roach" else Beasts.walker(b, T)
 	var node: Node3D = e.node
-	var p: Vector2 = s[0]
-	node.position = _v3(p, float(b.y) + FLOOR_Y)
-	var a: float = s[1]
-	var want := _face(Vector2(cos(a), sin(a)))
-	node.rotation.y = lerp_angle(node.rotation.y, want, 0.25)
-	if str(b.kind) == "snail":
-		e.mesh.scale = Vector3(1.0, 1.0 - 0.03 * sin(w.clock * 2.4), 1.0 + 0.05 * sin(w.clock * 2.4))
-	else:
-		var run: float = 1.0 if bool(s[2]) else 0.12
-		e.mesh.rotation = Vector3(0.03 * sin(w.clock * 23.0) * run, 0.07 * sin(w.clock * 19.0) * run, 0.05 * sin(w.clock * 21.0) * run)
-		e.mesh.position.y = 0.1 * absf(sin(w.clock * 21.0)) * run
+	var p := Vector2.ZERO
+	var y := 0.0
+	var a := 0.0
+	var run := 1.0
+	var fly := 0.0
+	match str(b.kind):
+		"beetle":
+			var s := Beasts.beetle(b, T)
+			p = s[0]
+			a = s[1]
+			run = 1.0 if s[2] else 0.1
+			y = _walks(b, p, (p - (b.pos as Vector2)).dot(b.right))
+		_:
+			var s: Dictionary = Beasts.roach(b, T) if str(b.kind) == "roach" else Beasts.ladybug(b, T)
+			node.visible = not s.is_empty()
+			if s.is_empty():
+				return
+			p = s.at
+			y = s.y
+			a = s.turn
+			fly = float(s.get("fly", 0.0))
+			run = 1.0 if bool(s.get("run", true)) else 0.15
+	node.position = _v3(p, y + (1.0 * sin(w.clock * 9.0) * fly))
+	node.rotation.y = lerp_angle(node.rotation.y, _face(Vector2(cos(a), sin(a))), 0.3)
+	e.mesh.rotation = Vector3(0.03 * sin(w.clock * 23.0) * run + 0.35 * fly, 0.07 * sin(w.clock * 19.0) * run, 0.05 * sin(w.clock * 21.0) * run + 0.25 * fly * sin(w.clock * 47.0))
+	e.mesh.position.y = 0.1 * absf(sin(w.clock * 21.0)) * run
+
+# ---------- the slug and its slime ----------
+
+func _slug(e: Dictionary) -> void:
+	var b: Dictionary = e.b
+	var cols := {} if not w.skull() else {0: Color("2a1a3a"), 1: Color("2fd61a"), 11: Color("150c20"), 12: Color("39ff14")}
+	e["mesh"] = _part("slug", cols, GLOSSY, e.node)
+	e["lumps"] = []
+	# the trail: a ribbon along the whole way it will come; the shader shows what it has done so far
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows := int((Beasts.SLUG_BEHIND + Beasts.SLUG_WAY) / 1.6)
+	for k in rows + 1:
+		var along := -Beasts.SLUG_BEHIND + k * 1.6
+		for sx: float in [-1.0, 1.0]:
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(sx, along))
+			st.add_vertex(Beasts.spot(b, along, Beasts.slime_d(b, along) + sx * (Beasts.SLUG_R + 0.35)) + Vector3(0, 0.07, 0))
+	for k in rows:
+		for q in [0, 1, 3, 0, 3, 2]:
+			st.add_index(k * 2 + q)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	e["slime"] = Looks.material(Looks.SLIME, {"col": Color("c8e6a0") if not w.skull() else Color("39ff14"), "shine": w.light.hz})
+	mi.material_override = e.slime
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+func _slug_at(e: Dictionary, T: float) -> void:
+	var b: Dictionary = e.b
+	var s := Beasts.slug(b, T)
+	var p := Beasts.spot(b, s, Beasts.slime_d(b, s))
+	var q := Beasts.spot(b, s + 1.5, Beasts.slime_d(b, s + 1.5))
+	var d := q - p
+	var node: Node3D = e.node
+	node.position = p + Vector3(0, 0.05, 0)
+	node.rotation = Vector3(atan2(d.y, Vector2(d.x, d.z).length()), _face(Vector2(d.x, d.z)), 0)
+	var wave := sin(w.clock * 2.6) if s < Beasts.SLUG_WAY else 0.3 * sin(w.clock)
+	e.mesh.scale = Vector3(1.0 - 0.04 * wave, 1.0 - 0.05 * wave, 1.0 + 0.09 * wave)
+	e.slime.set_shader_parameter("till", s)
+
+# ---------- the praying mantis ----------
+
+const GLOSSY := [0.62, 0.62, 0.62, 0.62, 0.62, 0.62, 0.03, 0.62, 0.62, 0.62, 0.62, 0.62, 0.62, 0.30, 0.62, 0.62]
+const MANTIS_ARM := Vector3(0.75, 10.9, -3.1)
+const MANTIS_REACH := 7.2      # how long each half of its arm is
+
+func _mantis(e: Dictionary) -> void:
+	var b: Dictionary = e.b
+	var cols := {} if not w.skull() else {0: Color("241630"), 1: Color("39ff14"), 11: Color("150c20"), 12: Color("b48cff"), 13: Color("39ff14"), 14: Color("2a1a3a"), 9: Color("39ff14")}
+	var d := float(b.side) * (float(b.half) + 10.5)
+	var at_ := Beasts.on_road(b, d, 0.0)
+	var low := _floor(at_)
+	var y: float = low if float(b.y) - low < 1.2 else float(b.y) - 0.2
+	_perch(b, d, 8.2, y)
+	var node: Node3D = e.node
+	node.position = _v3(at_, y)
+	node.rotation.y = _face(-(b.right as Vector2) * float(b.side))
+	e["lean"] = Node3D.new()
+	node.add_child(e.lean)
+	_part("mantis", cols, Parts.SHELL, e.lean)
+	e["arms"] = []
+	for k in 2:
+		e.arms.append(["mantis_arm_a", "mantis_arm_b"].map(func(l): return _part(l, cols, Parts.SHELL, node)))
+	e["mark"] = w.spot(Vector2(10.0, 10.0), Color(0.02, 0.0, 0.05, 0.0), false, self)
+	e["was"] = false
+
+func _mantis_at(e: Dictionary, T: float, _dt: float) -> void:
+	var b: Dictionary = e.b
+	var m := Beasts.mantis(b, T)
+	var warn := float(m.warn)
+	var hit := float(m.hit)
+	var awake := 1.0 if m.awake else 0.0
+	var sway := sin(w.clock * 1.5) * (1.0 - hit)         # it rocks like a leaf in the wind
+	e.lean.rotation = Vector3(-0.42 * hit + 0.16 * warn, 0.05 * sway, 0.05 * sway)
+	e.lean.position = Vector3(0, -1.0 * hit, -3.4 * hit + 0.8 * warn)
+	var to_node: Transform3D = (e.node as Node3D).transform.affine_inverse()
+	var strike := _v3(Beasts.on_road(b, m.d, 0.0), float(b.y) + 0.6)
+	for k in 2:
+		var sx := 1.0 if k == 0 else -1.0
+		var hip: Vector3 = e.lean.transform * (MANTIS_ARM * Vector3(sx, 1, 1))
+		# folded as if in prayer; drawn back and spread; out on the road
+		var fold := hip + Vector3(0.9 * sx, -0.6 + 0.3 * sin(w.clock * 2.2 + k), -2.8)
+		var back := hip + Vector3(3.6 * sx, 3.0, -2.2)
+		var tip := fold.lerp(back, maxf(warn, awake * 0.35 * (1.0 - hit))).lerp(to_node * strike + Vector3(1.5 * sx, 0, 0), hit)
+		var far := hip.distance_to(tip)
+		var l := maxf(MANTIS_REACH, far * 0.53)
+		var mid := (hip + tip) / 2.0
+		var bend := sqrt(maxf(0.0, l * l - far * far / 4.0))
+		var along := (tip - hip).normalized()
+		var out := Vector3(0.35 * sx, 0.55, -1.0)
+		out = (out - along * out.dot(along)).normalized()
+		var knee := mid + out * bend
+		_link(e.arms[k][0], hip, knee, 1.25)
+		_link(e.arms[k][1], knee, tip, 1.25)
+	e.mark.visible = warn > 0.01 or hit > 0.3
+	e.mark.position = strike - Vector3(0, 0.5, 0)
+	(e.mark.material_override as StandardMaterial3D).albedo_color.a = 0.7 * maxf(warn, hit)
+	if bool(m.live) and not bool(e.was) and not w.cams.is_empty():
+		var away: float = w.cams[0].cam.global_position.distance_to(strike)
+		w.shake = maxf(w.shake, 0.6 * clampf(1.0 - away / 45.0, 0.0, 1.0))
+	e.was = m.live
 
 # ---------- what rolls and drives ----------
 
-const BALLS := {"orange": "orange", "tomato": "tomato", "ball": "ballbig", "marble": "marble_a"}
+const BALLS := {"orange": "orange", "apple": "apple", "tomato": "tomato", "ball": "ballbig", "football": "football", "beachball": "beachball", "marble": "marble_a", "acorn": "acorn"}
+const ACORN := 0.42            # (the library's acorn lies between its leaves: only the nut is meant)
 
-func _roller(e: Dictionary) -> void:
-	var name: String = BALLS.get(str(e.b.extra), "ballbig")
+## A ball of radius r with its middle at the node's origin.
+func _ball(name: String, r: float, parent: Node3D) -> Node3D:
 	var mesh := Parts.mesh(name, {}, Parts.SHELL) if name == "tomato" else Parts.mesh(name)
+	var pivot := Node3D.new()
+	parent.add_child(pivot)
+	if name == "acorn":
+		var st: SurfaceTool = w.new_st()
+		w.cyl(st, w.at(0, -0.2, 0), 0.78, 0.10, 1.25, Color("c8903c"), 12)
+		w.ball(st, w.at(0, -0.05, 0), 0.80, Color("c8903c"), 12, 8)
+		w.ball(st, Transform3D(Basis.from_scale(Vector3(1, 0.62, 1)), Vector3(0, -0.32, 0)), 0.94, Color("7a5230"), 12, 7)
+		w.mesh_of(st, w.car_mat, pivot).scale = Vector3.ONE * r
+		return pivot
 	var a := mesh.get_aabb()
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = w.car_mat
-	var k := float(e.b.roll[0]) * 2.0 / a.size.x
-	mi.transform = Transform3D(Basis.from_scale(Vector3.ONE * k), -(a.position + a.size / 2.0) * k)
-	var spin := Node3D.new()
-	spin.add_child(mi)
-	e.node.add_child(spin)
-	e["spin"] = spin
-	e["mark"] = w.spot(Vector2.ONE * float(e.b.roll[0]) * 3.0, Color(0, 0, 0, 0.55), false, e.node)
-	e.mark.position.y = 0.05
+	var k := r * 2.0 / a.size.x
+	mi.transform = Transform3D(Basis.from_scale(Vector3.ONE * k), -(a.position + Vector3(a.size.x / 2.0, minf(a.size.y, a.size.x) / 2.0, a.size.z / 2.0)) * k)
+	pivot.add_child(mi)
+	return pivot
+
+## A heap of fruit beside the road, from which one comes loose (and only one, only once).
+func _roller(e: Dictionary) -> void:
+	var b: Dictionary = e.b
+	var name: String = BALLS.get(str(b.extra), "ballbig")
+	var r := float(b.roll[0])
+	var many := int(b.roll[1])
+	var d := float(b.side) * (float(b.half) + 7.0)
+	var p := Beasts.on_road(b, d, 0.0)
+	var low := _floor(p)
+	var y: float = low if float(b.y) - low < 1.2 else float(b.y) + 1.6
+	var small := r < 1.5
+	_perch(b, d, maxf(r * 1.5, 4.2) if r > 3.0 or small else 4.9, y)
+	var heap := Node3D.new()
+	heap.position = _v3(p, y)
+	add_child(heap)
+	e["loose"] = []
+	if r < 3.0:          # three or more below, the loose one on top
+		var ring_ := 3 if not small else 7
+		var wide := r * 1.18 if not small else r * 2.3
+		for k in ring_:
+			var a := TAU * k / ring_ + 0.4
+			_ball(name, r * (0.98 - 0.05 * (k % 3)), heap).transform = Transform3D(Basis(Vector3(cos(a), 0.4, sin(a)).normalized(), a * 2.0), Vector3(cos(a) * wide, r, sin(a) * wide))
+		if small:
+			for k in 3:
+				_ball(name, r, heap).position = Vector3(cos(k * 2.1) * r * 1.1, r, sin(k * 2.1) * r * 1.1)
+	e["spin"] = []
+	e["marks"] = []
+	for k in many:
+		var top := _ball(name, r, heap)
+		top.position = Vector3(0, r * (2.55 if not small else 2.6), 0) + (Vector3(cos(k * 1.7), 0, sin(k * 1.7)) * r * 1.2 if small else Vector3.ZERO) if r < 3.0 else Vector3(0, r, 0)
+		e.loose.append(top)
+		e.spin.append(_ball(name, r, e.node))
+		e.marks.append(w.spot(Vector2.ONE * r * 3.0, Color(0, 0, 0, 0.55), false, e.node))
 
 func _roller_at(e: Dictionary, T: float) -> void:
 	var b: Dictionary = e.b
-	var c := Beasts.roller(b, T)
-	var node: Node3D = e.node
-	node.visible = bool(c.on)
-	if not node.visible:
+	var s := Beasts.age(b, T)
+	for k in e.loose.size():
+		e.loose[k].visible = s < k * 0.16
+		e.spin[k].visible = false
+		e.marks[k].visible = false
+	if s < 0.0:          # the heap stirs a moment before anything falls: look there
 		return
-	var r := float(b.roll[0])
-	node.position = _v3(c.at, float(b.y))
-	# it comes out from under the furniture and goes under it on the other side
-	var edge: float = float(b.roll[3]) - absf(float(c.x))
-	node.scale = Vector3.ONE * clampf(edge / 5.0 + 0.1, 0.1, 1.0)
-	var axis := Vector3((b.right as Vector2).y, 0, -(b.right as Vector2).x)
-	e.spin.transform = Transform3D(Basis(axis.normalized(), float(c.x) / r), Vector3(0, r + 0.06 * absf(sin(float(c.x) * 0.5)), 0))
+	for q in Beasts.roller(b, T):
+		var k := int(q.k)
+		var node: Node3D = e.spin[k]
+		var f := Beasts.heading(b, float(q.along))
+		var r := float(q.r)
+		node.visible = true
+		node.position = _v3(q.at, float(q.y) + r)
+		node.basis = Basis(Vector3(f.y, 0, -f.x), float(q.turn)) * Basis(Vector3(f.x, 0, f.y), float(q.side))
+		e.marks[k].visible = bool(q.on)
+		e.marks[k].position = _v3(q.at, Tracks.at(w.track, float(b.i) + float(q.along) / float(w.track.step), 0.0).y + 0.05)
 
 func _train(e: Dictionary) -> void:
 	var b: Dictionary = e.b
 	var st: SurfaceTool = w.new_st()
-	var long := 66.0
-	for k in int(long * 2.0 / 5.0):            # sleepers and two rails, right across the road
-		w.rbox(st, w.at(-long + 2.5 + k * 5.0, 0.04, 0), Vector3(1.4, 0.16, 6.4), Color("c79257"), 0.05)
+	var x := float(b.a)
+	while x < float(b.b):            # sleepers and two rails, right across the road, from tunnel to tunnel
+		w.rbox(st, w.at(x + 2.5, 0.04, 0), Vector3(1.4, 0.16, 6.4), Color("c79257"), 0.05)
+		x += 5.0
 	for z in [-1.9, 1.9]:
-		w.rbox(st, w.at(0, 0.13, z), Vector3(long * 2.0, 0.18, 0.5), Color("e8b04a"), 0.06)
+		w.rbox(st, w.at((float(b.a) + float(b.b)) / 2.0, 0.13, z), Vector3(float(b.b) - float(b.a), 0.18, 0.5), Color("e8b04a"), 0.06)
+	for end: float in [b.a, b.b]:    # a tunnel of wooden blocks
+		var s := signf(end)
+		for sd: float in [-1.0, 1.0]:
+			w.rbox(st, w.at(end + s * 1.5, 4.4, sd * 5.4), Vector3(9.0, 8.8, 2.6), Color("d8482f") if sd > 0.0 else Color("3f8ed0"), 0.3)
+		w.rbox(st, w.at(end + s * 1.5, 10.2, 0), Vector3(9.4, 2.8, 13.6), Color("f2c12e"), 0.3)
+		w.cyl(st, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(end + s * 1.5, 11.6, -4.5)), 4.4, 4.4, 9.0, Color("4fae5a"), 24)
+		w.box(st, w.at(end + s * 3.5, 4.4, 0), Vector3(5.0, 8.8, 8.4), Color("2a1c14"))
 	var rails: MeshInstance3D = w.mesh_of(st, w.lit_mat, self)
 	var turn := atan2(-(b.right as Vector2).y, (b.right as Vector2).x)
-	rails.transform = Transform3D(Basis(Vector3.UP, turn), _v3(b.pos, float(b.y) + 0.0))
-	rails.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rails.transform = Transform3D(Basis(Vector3.UP, turn), _v3(b.pos, float(b.y) - 0.05))
 	e["cars"] = []
 	for k in Beasts.TRAIN_LEN:
 		var name: String = "train_engine" if k == 0 else ["train_wagon_a", "train_wagon_b"][k % 2]
@@ -501,11 +690,10 @@ func _train_at(e: Dictionary, T: float) -> void:
 	for k in e.cars.size():
 		var x: float = float(c.x) - float(c.way) * Beasts.TRAIN_GAP * k
 		var node: Node3D = e.cars[k]
-		node.visible = absf(x) < 66.0
+		node.visible = x > float(b.a) and x < float(b.b)
 		if node.visible:
 			node.position = _v3(Beasts.on_road(b, x, 0.0), float(b.y) + 0.2 + 0.05 * sin(x * 2.5 + k))
 			node.rotation = Vector3(0, _face((b.right as Vector2) * float(c.way)), 0.02 * sin(x * 1.3 + k))
-			node.scale = Vector3.ONE * clampf((66.0 - absf(x)) / 4.0, 0.1, 1.0)
 
 func _vacuum(e: Dictionary) -> void:
 	var st: SurfaceTool = w.new_st()
@@ -529,12 +717,9 @@ func _vacuum(e: Dictionary) -> void:
 func _vacuum_at(e: Dictionary, T: float) -> void:
 	var c := Beasts.vacuum(e.b, T)
 	var node: Node3D = e.node
-	node.visible = bool(c.on)
-	if node.visible:
-		node.position = _v3(c.at, float(e.b.y) + FLOOR_Y)
-		node.rotation.y = _face((e.b.right as Vector2) * float(c.way)) + 0.25 * sin(T * 1.3)
-		node.scale = Vector3.ONE * clampf((54.0 - absf(float(c.x))) / 5.0 + 0.1, 0.1, 1.0)
-		e.brush.rotation.y = w.clock * 14.0
+	node.position = _v3(c.at, _walks(e.b, c.at, c.x) + FLOOR_Y)
+	node.rotation.y = _face((e.b.right as Vector2) * float(c.way)) + 0.25 * sin(float(c.step) * 0.1)
+	e.brush.rotation.y = w.clock * 14.0
 
 func _drip(e: Dictionary) -> void:
 	var st: SurfaceTool = w.new_st()
