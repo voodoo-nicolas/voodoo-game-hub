@@ -13,18 +13,27 @@ const ROOT := "res://games/chess_3d/sets/"
 const BASIC := "basic"
 const NAMES := {1: "pawn", 2: "knight", 3: "bishop", 4: "rook", 5: "queen", 6: "king"}
 const ARMIES := {1: "light", -1: "dark"}
-const LOOK_KEYS := ["cloth", "metal", "deep", "edge"]
+const LOOK_KEYS := ["cloth", "metal", "deep", "edge", "robe"]
 ## What a fight may ask of a figure; a set's clips may have other names (`clips` in set.json: ours -> theirs).
 const CLIPS := ["idle", "idle2", "guard", "walk", "run", "jump", "chop", "leap", "slash", "slice", "stab", "chop2", "slice2", "spin2",
-	"punch", "block", "cast", "shoot", "summon", "hit", "hit2", "death", "death2", "cheer", "butt"]
+	"punch", "kick", "block", "cast", "shoot", "summon", "hit", "hit2", "death", "death2", "cheer", "butt"]
 ## A clip a set's figures do not have: the first of these they do have is played instead.
 const INSTEAD := {
 	"idle2": ["idle"], "guard": ["idle"], "run": ["walk"], "jump": ["run", "walk"], "cheer": ["idle"],
 	"chop": ["slash"], "leap": ["chop", "slash"], "slice": ["slash", "chop"], "stab": ["slash", "chop"], "slash": ["chop", "punch"],
 	"chop2": ["chop", "slash"], "slice2": ["slice", "slash", "chop"], "spin2": ["slice2", "slice", "slash", "chop"],
-	"punch": ["slash", "chop"], "butt": ["punch", "slash", "chop"], "block": ["hit", "guard", "idle"],
+	"punch": ["slash", "chop"], "kick": ["punch", "slash", "chop"], "butt": ["punch", "slash", "chop"], "block": ["hit", "guard", "idle"],
 	"cast": ["cheer", "idle"], "shoot": ["slash", "chop", "punch"], "summon": ["cast", "cheer", "idle"],
 	"hit": ["block", "idle"], "hit2": ["hit", "idle"], "death": ["hit"], "death2": ["death", "hit"],
+}
+
+## What a rider and his mount play for what a fight asks (a mount without "clips" of its own in set.json): [rider, mount].
+const RIDE := {
+	"walk": ["ride", "walk"], "run": ["ride", "run"], "jump": ["ride", "jump"],
+	"slash": ["ride_slash", "idle"], "stab": ["ride_slash", "idle"], "slice": ["ride_slash", "idle"],
+	"chop": ["ride_chop", "idle"], "leap": ["ride_chop", "idle"], "butt": ["ride", "butt"],
+	"hit": ["ride_hit", "hit"], "hit2": ["ride_hit", "hit"], "block": ["ride_hit", "hit"],
+	"death": ["death2", "death"], "death2": ["death2", "death"], "cheer": ["ride_cheer", "idle2"],
 }
 
 ## Where sets are looked for (a test adds its own folder).
@@ -94,27 +103,38 @@ static func _vec(v, fallback: Vector3) -> Vector3:
 		return Vector3.ONE * float(v)
 	return fallback
 
+## A file of a set; "../basic/horse_anims" is one of another set's.
 static func _file(dir: String, name: String, ext: String) -> String:
-	return dir + name + ("" if name.ends_with(ext) else ext)
+	return (dir + name + ("" if name.ends_with(ext) else ext)).simplify_path()
+
+## What a manifest says of one piece of one army: its "pieces" entry, and over it the one under "dark".
+static func _entry(m: Dictionary, name: String, army: String) -> Dictionary:
+	var d: Dictionary = {}
+	if m.get("pieces") is Dictionary and m.pieces.get(name) is Dictionary:
+		d = (m.pieces[name] as Dictionary).duplicate()
+	if army == "dark" and m.get("dark") is Dictionary and m.dark.get("pieces") is Dictionary and m.dark.pieces.get(name) is Dictionary:
+		if m.dark.pieces[name].has("model"):       # another figure: it does not take the light one's variants
+			d.erase("variants")
+		d.merge(m.dark.pieces[name], true)
+	return d
 
 ## One piece of one army, made whole: the set's own entry (the dark army may have another) over the basic set's.
 static func _piece(base: Dictionary, own: Dictionary, name: String, army: String) -> Dictionary:
-	var b: Dictionary = base.get("pieces", {}).get(name, {})
-	var o: Dictionary = {}
-	if own.get("pieces") is Dictionary and own.pieces.get(name) is Dictionary:
-		o = (own.pieces[name] as Dictionary).duplicate()
-	if army == "dark" and own.get("dark") is Dictionary and own.dark.get("pieces") is Dictionary and own.dark.pieces.get(name) is Dictionary:
-		o.merge(own.dark.pieces[name], true)
+	var b := _entry(base, name, army)
+	var o := _entry(own, name, army)
 	var mine: bool = o.has("model")            # else the whole figure is the basic set's, with ITS clips
 	var src: Dictionary = own if mine else base
 	var d: Dictionary = o if mine else b
 	var p := {
 		"name": name,
 		"scene": _file(str(src.dir), str(d.get("model", name)), ".scn"),
+		"scenes": [],                       # the piece's variants ("variants": ["pawn", "pawn_b", ...]); most have one
 		"anims": "",
 		"clips": {},
 		"size": float(d.get("size", b.get("size", 0.45))),
+		"tall": float(d.get("tall", 1.0)),
 		"idle": str(d.get("idle", "idle")),
+		"calm": float(d.get("calm", 0.45)), # how fast it stands still: 1 = as the clip was made
 		"room": float(d.get("room", b.get("room", 0.41))),
 		"height": float(d.get("height", b.get("height", 1.1))),
 		"ranged": bool(o.get("ranged", b.get("ranged", false))),
@@ -126,7 +146,10 @@ static func _piece(base: Dictionary, own: Dictionary, name: String, army: String
 		"block": str(d.get("block", "block")),
 		"deaths": d.get("deaths", src.get("deaths", ["death"])),
 		"mount": {},
+		"bolt": o.get("bolt", b.get("bolt", {})),
 	}
+	for v in (d.variants if d.get("variants") is Array and not d.variants.is_empty() else [d.get("model", name)]):
+		p.scenes.append(_file(str(src.dir), str(v), ".scn"))
 	# its clips: the piece's own list, else the set's, else the basic set's (figures on the same skeleton need none of their own)
 	var lib: String = str(d.get("anims", src.get("anims", "")))
 	p.anims = _file(str(src.dir), lib, ".res") if lib != "" else _file(str(base.dir), str(base.get("anims", "people")), ".res")
@@ -141,8 +164,10 @@ static func _piece(base: Dictionary, own: Dictionary, name: String, army: String
 			"anims": _file(str(src.dir), str(m.get("anims", "horse_anims")), ".res"),
 			"size": _vec(m.get("size"), Vector3.ONE * 0.2),
 			"seat": _vec(m.get("seat"), Vector3(0, 0.44, 0)),
+			"at": _vec(m.get("at"), Vector3.ZERO),
+			"calm": float(m.get("calm", 0.6)),
 			"bone": str(m.get("bone", "")),
-			"clips": m.get("clips", {}),
+			"clips": m.get("clips", RIDE),
 		}
 	return p
 
@@ -204,7 +229,7 @@ static func problems(id: String) -> Array:
 		for type in NAMES:
 			var p: Dictionary = k.pieces[army][type]
 			var what := "%s %s" % [ARMIES[army], p.name]
-			for path in [p.scene, p.anims] + ([p.mount.scene, p.mount.anims] if not p.mount.is_empty() else []):
+			for path in p.scenes + [p.anims] + ([p.mount.scene, p.mount.anims] if not p.mount.is_empty() else []):
 				if not ResourceLoader.exists(path):
 					out.append("%s: %s is missing" % [what, path])
 			if not ResourceLoader.exists(p.scene) or not ResourceLoader.exists(p.anims):
@@ -214,12 +239,15 @@ static func problems(id: String) -> Array:
 				for need in [p.idle, "walk", "death"]:
 					if find_clip(lib, p.clips, need) == "":
 						out.append("%s: its clips have no \"%s\" (nor anything to play instead)" % [what, need])
-			var scene: Node = (load(p.scene) as PackedScene).instantiate()
-			if scene.find_children("*", "MeshInstance3D", true, false).is_empty():
-				out.append("%s: %s has no mesh" % [what, p.scene])
-			if scene.find_children("*", "Skeleton3D", true, false).is_empty():
-				out.append("%s: %s has no skeleton" % [what, p.scene])
-			scene.free()
+			for file in p.scenes:
+				if not ResourceLoader.exists(file):
+					continue
+				var scene: Node = (load(file) as PackedScene).instantiate()
+				if scene.find_children("*", "MeshInstance3D", true, false).is_empty():
+					out.append("%s: %s has no mesh" % [what, file])
+				if scene.find_children("*", "Skeleton3D", true, false).is_empty():
+					out.append("%s: %s has no skeleton" % [what, file])
+				scene.free()
 	for type in NAMES:
 		for round in k.fight[type]:
 			if not (round is Array) or round.size() != 2 or not ["block", "hit", "kill"].has(str(round[1])):

@@ -6,6 +6,7 @@ extends SceneTree
 ## it, or a glow that does not help. Prints the island time each step took. Pictures of a few on the way.
 ##   -- <out_dir> [view: story | cave | rooms | zoo | odd | jobs | lapse]      (started by tools/look_beached2.py's runner on a hidden desktop)
 ## "cave": the same player, from the first of the cave's quests on. "live": the cave in real time, with the X button, the doors' fade and walking into every wall. "rooms": pictures of the three rooms, empty and finished, by day and by night.
+## "edges": her at every door and along every wall, the camera turned every way: how much of the picture shows nothing at all (must be none).
 ## "lapse": how many real seconds the story's own waits take. "jobs": her at every kind of work, with the clip she plays. "zoo": a picture of every animal; "odd": the easter eggs, the notices, the journal.
 
 var out_dir := ""
@@ -72,6 +73,8 @@ func _run(what: String) -> void:
 			bad("the cave's story did not end: " + str(game.engine.quest))
 	elif what == "rooms":
 		await _rooms()
+	elif what == "edges":
+		await _edges()
 	elif what == "live":
 		await _live("C06")
 	elif what == "live2":
@@ -358,6 +361,64 @@ func _rooms() -> void:
 		w.castaway.position = Cave.at(room, Vector2(0.8, 1.2))
 		await _wait(20)
 		await _shot("night_" + room)
+
+## The share of the screen where nothing is drawn: the empty background painted pink and counted.
+func _nothing() -> float:
+	var env: Environment = game.world.env
+	env.background_color = Color(1, 0, 1)
+	await _wait(2)
+	var im := root.get_texture().get_image()
+	env.background_color = Color.BLACK
+	im.resize(192, 108, Image.INTERPOLATE_NEAREST)
+	var n := 0
+	for y in im.get_height():
+		for x in im.get_width():
+			var c := im.get_pixel(x, y)
+			if c.r > 0.75 and c.b > 0.75 and c.g < 0.3:
+				n += 1
+	return 100.0 * n / (im.get_width() * im.get_height())
+
+func _edges() -> void:
+	await _settle(13.0)
+	_to_the_cave()
+	var e = game.engine
+	var w = game.world
+	var Cave = load("res://scripts/games/beached2/beached2_cave_data.gd")
+	e.tide_off = 745.0 / 2.0 - fmod(e.t / 60.0, 745.0)
+	e.structures["cave_way"] = {"built": e.t}
+	e.structures["cave_bridge"] = {"built": e.t}
+	e.structures["moss_bed"] = {"built": e.t}
+	e.flags["cave_short"] = true
+	e.flags["rooms"] = {"hall": true, "tide": true, "glow": true}
+	w.sync()
+	for c in game.get_children():      # only the 3D picture
+		if c is CanvasLayer:
+			c.visible = false
+	for room in ["hall", "tide", "glow"]:
+		await _goto(room)
+		var spots := {"middle": Cave.at(room, Vector2(0.8, 0.5))}
+		for to in Cave.DOORS[room]:
+			spots["door_" + str(to)] = Cave.door_stand(room, to)
+		var r: Vector2 = Cave.ROOMS[room].r - Vector2(0.95, 0.95)
+		spots["front"] = Cave.at(room, Vector2(1.0, r.y * 0.97))
+		spots["back"] = Cave.at(room, Vector2(1.0, -r.y * 0.97))
+		for name in spots:
+			w.castaway.walking = false
+			w.castaway.position = spots[name]
+			var said: Array = []
+			# the way she comes in, then turned to each side and round, flat and steep, far off and near
+			for v in [[0.0, 0.34, 7.6], [1.3, 0.34, 7.6], [-1.3, 0.34, 7.6], [PI, 0.34, 7.6], [0.5, 0.09, 10.0], [-2.3, 0.12, 10.0], [0.0, 1.25, 10.0], [0.0, 0.2, 4.5]]:
+				w.cam_yaw = v[0]
+				w.cam_pitch = v[1]
+				w.cam_dist = v[2]
+				w._cam_foc = Vector3.INF
+				await _wait(2)
+				if said.size() in [0, 1, 4, 6]:
+					await _shot("%s_%s_%d" % [room, name, said.size()])
+				said.append(await _nothing())
+			print("LOOK edges %s %s: nothing drawn on %s %% of the screen" % [room, name, ", ".join(said.map(func(x): return "%.1f" % x))])
+			if said.max() > 0.0:
+				bad("%s %s shows the dark round the room" % [room, name])
 
 ## Phone size, in Spanish: the panels, the journal and the shut door.
 func _phone() -> void:

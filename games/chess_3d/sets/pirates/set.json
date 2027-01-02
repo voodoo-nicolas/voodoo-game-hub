@@ -5,141 +5,42 @@
 	"about": "A captain and his crew: bony deckhands, a bard, a shark with a sword and a powder keg on legs.",
 	"about_es": "Un capitán y su tripulación: marineros en los huesos, un bardo, un tiburón con espada y un barril de pólvora con patas.",
 	"order": 30,
-	"unlock": [
-		{
-			"type": "purchase"
-		}
-	],
+	"unlock": [{"type": "purchase"}],
 	"recolour": true,
 	"anims": "pirates_anims",
 	"pieces": {
-		"pawn": {
-			"model": "pawn",
-			"size": 0.53,
-			"room": 0.36,
-			"height": 0.8
-		},
-		"knight": {
-			"model": "knight",
-			"size": 0.62,
-			"room": 0.42,
-			"height": 1.0,
-			"leaps": true
-		},
-		"bishop": {
-			"model": "bishop",
-			"size": 0.66,
-			"room": 0.4,
-			"height": 1.05,
-			"ranged": true
-		},
+		"pawn": {"model": "pawn", "size": 0.53, "room": 0.36, "height": 0.8},
+		"knight": {"model": "knight", "size": 0.84, "room": 0.5, "height": 1.35, "leaps": true},
+		"bishop": {"model": "bishop", "size": 0.98, "room": 0.44, "height": 1.9, "ranged": true, "tall": 1.38},
 		"rook": {
 			"model": "rook",
-			"anims": "",
-			"size": 0.47,
+			"anims": "../basic/people",
+			"size": 0.6,
 			"idle": "idle",
 			"room": 0.42,
-			"height": 1.1,
+			"height": 2.15,
 			"stone": true,
 			"heavy": true,
 			"guard": "idle",
-			"block": "hit"
+			"block": "hit",
+			"tall": 1.5
 		},
-		"queen": {
-			"model": "queen",
-			"size": 0.78,
-			"room": 0.42,
-			"height": 1.3
-		},
-		"king": {
-			"model": "king",
-			"size": 0.84,
-			"room": 0.46,
-			"height": 1.5
-		}
+		"queen": {"model": "queen", "size": 1.15, "room": 0.5, "height": 2.6, "tall": 1.4},
+		"king": {"model": "king", "size": 1.5, "room": 0.56, "height": 3.65, "tall": 1.7}
 	},
 	"look": {
-		"light": {
-			"cloth": "2f6fe0",
-			"metal": "e3d8bd",
-			"deep": "6f6654",
-			"edge": "ffd98a"
-		},
-		"dark": {
-			"cloth": "b3202c",
-			"metal": "4a4a5c",
-			"deep": "15131d",
-			"edge": "ff5a3c"
-		}
+		"light": {"cloth": "2f6fe0", "metal": "e3d8bd", "deep": "6f6654", "edge": "ffd98a"},
+		"dark": {"cloth": "b3202c", "metal": "4a4a5c", "deep": "15131d", "edge": "ff5a3c"}
 	},
 	"fight": {
-		"pawn": [
-			[
-				"punch",
-				"block"
-			],
-			[
-				"slash",
-				"kill"
-			]
-		],
-		"knight": [
-			[
-				"jump",
-				"hit"
-			],
-			[
-				"slash",
-				"kill"
-			]
-		],
-		"rook": [
-			[
-				"punch",
-				"block"
-			],
-			[
-				"chop2",
-				"kill"
-			]
-		],
-		"queen": [
-			[
-				"slash",
-				"block"
-			],
-			[
-				"punch",
-				"hit"
-			],
-			[
-				"slash",
-				"kill"
-			]
-		],
-		"king": [
-			[
-				"punch",
-				"block"
-			],
-			[
-				"slash",
-				"kill"
-			]
-		]
+		"pawn": [["punch", "block"], ["slash", "kill"]],
+		"knight": [["jump", "hit"], ["slash", "kill"]],
+		"rook": [["punch", "block"], ["chop2", "kill"]],
+		"queen": [["slash", "block"], ["punch", "hit"], ["slash", "kill"]],
+		"king": [["punch", "block"], ["slash", "kill"]]
 	},
-	"answer": {
-		"knight": "slash",
-		"rook": "punch",
-		"queen": "slash",
-		"king": "slash"
-	},
-	"deaths": [
-		"death"
-	],
-	"board": {
-		"light": "d9c79a",
-		"dark": "2f6a78"
-	},
+	"answer": {"knight": "slash", "rook": "punch", "queen": "slash", "king": "slash"},
+	"deaths": ["death"],
+	"board": {"light": "d9c79a", "dark": "2f6a78"},
 	"sfx": {}
 }

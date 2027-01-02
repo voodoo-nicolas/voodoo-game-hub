@@ -1,0 +1,85 @@
+{
+	"id": "soccer",
+	"name": "Soccer",
+	"name_es": "Fútbol",
+	"about": "Two teams, a keeper who throws the ball, mascots with scarves and a captain with the cup.",
+	"about_es": "Dos equipos, un portero que lanza el balón, mascotas con bufanda y un capitán con la copa.",
+	"order": 40,
+	"unlock": [{"type": "purchase"}],
+	"recolour": true,
+	"anims": "../basic/people",
+	"pieces": {
+		"pawn": {"model": "pawn", "variants": ["pawn", "pawn_b", "pawn_c", "pawn_d"], "size": 0.37, "idle": "idle", "room": 0.38, "height": 0.84},
+		"knight": {
+			"model": "horse",
+			"anims": "../basic/horse_anims",
+			"size": 0.26,
+			"tall": 1.25,
+			"idle": "idle",
+			"calm": 0.6,
+			"room": 0.62,
+			"height": 1.6,
+			"leaps": true,
+			"quiet": true,
+			"guard": "idle",
+			"block": "hit",
+			"deaths": ["death"]
+		},
+		"bishop": {
+			"model": "bishop",
+			"size": 0.66,
+			"tall": 1.36,
+			"idle": "idle",
+			"room": 0.45,
+			"height": 2.0,
+			"ranged": true,
+			"bolt": {"shape": "ball", "color": "f4f4f0"}
+		},
+		"rook": {
+			"model": "rook",
+			"size": 0.62,
+			"tall": 1.5,
+			"idle": "idle",
+			"room": 0.46,
+			"height": 2.25,
+			"stone": true,
+			"heavy": true,
+			"guard": "idle",
+			"block": "hit"
+		},
+		"queen": {"model": "queen", "size": 0.8, "tall": 1.5, "idle": "idle2", "room": 0.52, "height": 2.8},
+		"king": {"model": "king", "size": 0.92, "tall": 1.7, "idle": "idle", "room": 0.52, "height": 3.8}
+	},
+	"dark": {
+		"pieces": {
+			"knight": {
+				"model": "bull",
+				"anims": "../basic/bull_anims",
+				"size": 0.2,
+				"tall": 1.35,
+				"idle": "idle",
+				"calm": 0.6,
+				"room": 0.62,
+				"height": 1.45,
+				"leaps": true,
+				"quiet": true,
+				"guard": "idle",
+				"block": "hit",
+				"deaths": ["death"]
+			}
+		}
+	},
+	"look": {
+		"light": {"cloth": "2f6fe0", "metal": "d8dce4", "deep": "5b5f6a", "edge": "ffe9a0", "robe": "efe3c8"},
+		"dark": {"cloth": "b3202c", "metal": "6a6d7a", "deep": "1b1c24", "edge": "ff8a4a", "robe": "24222c"}
+	},
+	"fight": {
+		"pawn": [["kick", "block"], ["kick", "kill"]],
+		"knight": [["butt", "hit"], ["butt", "kill"]],
+		"queen": [["kick", "block"], ["spin2", "kill"]],
+		"king": [["kick", "hit"], ["chop2", "kill"]]
+	},
+	"answer": {"knight": "butt", "queen": "kick", "king": "kick"},
+	"board": {"light": "b9dc8c", "dark": "4d8a45"},
+	"sfx": {}
+}

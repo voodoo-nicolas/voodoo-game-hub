@@ -55,11 +55,16 @@ The folder name is the id (lower-case letters, digits, `_`). A folder whose `set
 | `anims` | the set's own clip file, for figures with their own skeleton. One piece may say otherwise: `"anims": ""` on a piece = it stands on the basic skeleton and plays the basic clips (the pirates' keg) |
 | `preview` | the card picture's file name, if it is not `preview.webp` |
 | `pieces.<name>` | `pawn knight bishop rook queen king`. `model` = the `.scn`; `size` = scale (a pawn stands about 0.8 board squares tall, a king 1.5); `room` = half its width in a fight; `height` = where its top is; `idle` = its standing clip |
+| `variants` | more figures for the same piece: `["pawn", "pawn_b", "pawn_c"]`, dealt out by column and kept for the game |
+| `tall` | stretches the body without the head (king 1.7, queen 1.5, rook 1.4 to 1.6, bishop 1.35). Owner's heights 2027-01-01 (pawn 0.81): bishop 2.0, rook 2.2, queen 2.8, king 3.7 to 3.9; `height` must say where the top really is |
+| `calm` | speed of the standing clip (0.45 if left out; animals 0.6) |
+| `bolt` | what a `ranged` piece sends: `{"shape": "orb" / "ball" / "star", "color": "f4f4f0"}` |
 | piece flags | `leaps` (jumps over pieces: a knight on foot), `ranged` (attacks from where it stands, with a bolt), `heavy` (thudding steps, its blows shake the board), `stone` (falls to blocks when taken), `quiet` (no grunt when hit), `guard` / `block` (the clips it stands guard and parries with), `deaths` (the clips it may fall with) |
-| `mount` | a rider's animal: `{"model", "anims", "size": [x, y, z], "seat": [x, y, z], "bone", "clips": {ours: [rider clip, mount clip]}}` (see `sets/basic/set.json`) |
+| `mount` | a rider's animal: `{"model", "anims", "size": [x, y, z], "seat": [x, y, z], "bone", "clips": {ours: [rider clip, mount clip]}, "calm", "at": [x, y, z]}` ("clips" left out = the usual ones, `RIDE` in `_sets`; `at` moves the animal; see `sets/basic/set.json`) |
 | `clips` (set or piece) | our clip name -> the name in the set's file, when the baked names differ |
-| `dark.pieces` | another figure for the dark army (two different armies in one set) |
-| `look` | per army: `cloth`, `metal` (light and dark of armour), `deep`, `edge` (glow) |
+| `dark.pieces` | another figure for the dark army (two different armies in one set); only what differs: `{"bishop": {"bolt": {...}}}` is enough. A piece with a `model` of its own here does not inherit the light army's `variants`. A piece neither army names is the basic set's, light or dark |
+| `look` | per army: `cloth`, `metal` (light and dark of armour), `deep`, `edge` (glow), `robe` (the bishops' plain colour: soft beige / near black) |
+| `"../basic/people"` | a file of another set may be named by its path: `anims`, `model` |
 | `fight.<attacker>` | rounds `[clip, "block" / "hit" / "kill"]`; the last must be `"kill"` |
 | `answer.<defender>` | the clip a strong defender hits back with once |
 | `signature."a>v"` | special rounds when that piece takes that piece |
@@ -69,20 +74,20 @@ The folder name is the id (lower-case letters, digits, `_`). A folder whose `set
 
 ## 3. The figures: bake, never hand-edit
 A figure is ONE skinned mesh with no pictures: colours are in the corners, and the colour's alpha says what an army
-recolours (0 = keep, 0.5 = cloth, 1 = metal). `tools/chess_3d_bake.gd` makes them from the model library
+recolours (KEEP 0, ROBE 0.2, CLOTH 0.5, GLOW 0.75, METAL 1). `tools/chess_3d_bake.gd` makes them from the model library
 (`D:/dev/3d`, `python tools/model_lib.py find <words>`; CC0 / CC BY only, never a pack marked "Repo = no").
-1. Add a recipe to `SETS` in `tools/chess_3d_bake.gd`:
-   - `"kay"`: figures on the adventurers' skeleton: `[model, meshes left out, gear [file, bone], crown radius, extras]`;
-   - `"quat"`: figures of the Quaternius Pirate Kit (own skeleton): `[model, crown radius, extras]`, with
-     `"quat_clips"`: our clip name -> `[theirs, loops]`, saved as `<id>_anims.res` with the blow times.
-   - `"made"`: a figure built in the tool block by block on the adventurers' skeleton: piece -> the name of its function
-     (`"rook": "keg"` calls `_keg`; the basic stone tower is made the same way). It plays the basic clips: `"anims": ""`.
-   Extras a recipe may name: `crown` radius, `"kasa"` (straw hat), `"gown"`, `"bone"` (bone takes the army's pale or dark
-   colour), `"bandana"`, `"hat"`, `"hood"` (a cape), `"staff"` (in place of the blade). An army must be told from the
-   other at a glance: give a figure that keeps its own colours something in the army's colour (alpha 0.5 = cloth).
-   A model from another maker needs a small function like `_quat_figure` (its file layout and bone names).
-2. Bake: `godot --headless --path . --script res://tools/chess_3d_bake.gd -- D:/dev/3d <checkout>/games/chess_3d/sets/<id> <id>`
-   (`.scn` and `.res` need no import).
+1. Write the figure as a function `_fig_<name>(b, ...)` (`b` = bone name -> number) in `tools/chess_3d_folk.gd`; `_doll` makes a
+   whole person from colours, `_face` puts a library head on it, `tools/chess_3d_parts.gd` has crowns, capes, gowns, horns, helmets
+   and weapons, `tools/chess_3d_shapes.gd` the shapes (`_lathe`, `_tube`, `_ball`, `_block`, `_hoop`, `_number`). Colours: `TEAM`,
+   `TEAM_DARK`, `PLAIN` (robe), `SHINE` (glows), any other colour with alpha `KEEP`. In hand: x y z as in `_hand`.
+   Then a recipe in `SETS` (`tools/chess_3d_bake.gd`):
+   - `"made"`: file -> `[function, arguments...]`; `"at"` as an argument passes where the bones are (walking buildings: `_limbs`);
+   - `"beast"`: file -> `[function, arguments...]` (`_beast_<name>` in `tools/chess_3d_beasts.gd`: a library animal, reshaped);
+   - `"clips_of"`: an animal's clips, `"stag_anims": ["Stag", HORSE_CLIPS]`; `"quat"` / `"quat_clips"`: Pirate Kit figures.
+   An army must be told from the other at a glance, and the knight from the pawn from above.
+2. Bake: `godot --headless --path <a small project with the five tools in it> --script res://tools/chess_3d_bake.gd -- D:/dev/3d
+   <checkout>/games/chess_3d/sets <id> [clips] [figure,figure]` ("clips" = the animations too; names = only those figures).
+   `.scn` and `.res` need no import. `"row:<position>@<turn>@<pitch>@<distance>"` in the look tool shows a row close up.
 3. Look: `python tools/look_chess_3d.py <name> "start,top" --set <id>` (pictures in `D:/code/worktrees/_chess3d/look/<name>/`);
    a fight: `"fen:<position with _ for spaces>@<move>@<seconds/...>@<camera turn>"`. From above, the knight and the pawn
    must not look alike (owner 2027-01-01).
@@ -117,4 +122,4 @@ look tool and run the tests there (`--path` that folder).
   kinds of capture, no move longer than 12 s).
 - `python tools/hub.py check chess_3d` (refuses a product id Play would not take, and a `subscriber` unlock).
 - Look at it on the board, from above and in a fight, in both armies.
-- Pack size: a set of five or six own figures is 0.8 to 1.4 MB. All sets travel in the one Chess 3D pack; only the set in use is in memory.
+- Pack size: a set is 0.8 to 3.3 MB. All sets travel in the one Chess 3D pack; only the set in use is in memory.

@@ -30,8 +30,8 @@ const COLORS := [
 ## White (1) has light armour, Black (-1) dark: that stays; `paint` changes the cloth and the glow.
 ## Filled from the set in use (`use`).
 static var LOOK := {
-	1: {"cloth": Color("2f6fe0"), "metal": Color("e3d8bd"), "deep": Color("6f6654"), "edge": Color("ffd98a")},
-	-1: {"cloth": Color("b3202c"), "metal": Color("4a4a5c"), "deep": Color("15131d"), "edge": Color("ff5a3c")},
+	1: {"cloth": Color("2f6fe0"), "metal": Color("e3d8bd"), "deep": Color("6f6654"), "edge": Color("ffd98a"), "robe": Color("efe3c8")},
+	-1: {"cloth": Color("b3202c"), "metal": Color("4a4a5c"), "deep": Color("15131d"), "edge": Color("ff5a3c"), "robe": Color("24222c")},
 }
 ## The set in use, made whole (Sets.kit).
 static var kit: Dictionary = {}
@@ -56,10 +56,16 @@ uniform vec3 cloth : source_color;
 uniform vec3 metal : source_color;
 uniform vec3 deep : source_color;
 uniform vec3 edge : source_color;
+uniform vec3 robe : source_color;      // the plain cloth of both bishops and the dark queen: soft beige or black
 uniform float glow = 0.0;
 uniform float flash = 0.0;
 %s
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+float h2(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float rough(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y);
+}
 void fragment() {
 	%s
 	vec3 c = COLOR.rgb;
@@ -70,6 +76,19 @@ void fragment() {
 	if (m > 0.9) { a = mix(deep, metal, smoothstep(0.25, 0.85, v)); shiny = 0.35; }
 	else if (m > 0.62) { EMISSION = edge * 2.2; a = edge; }
 	else if (m > 0.3) { a = cloth * (0.35 + 0.95 * v); }
+	else if (m > 0.1) { a = robe * (0.35 + 0.95 * v); }
+	if (UV2.x > 0.0 && !(m > 0.62 && m < 0.9)) {       // wear and tear (UV = where the corner is, UV2 = how worn, warmer or colder)
+		float dirt = smoothstep(0.50, 0.80, rough(UV * 5.0) * 0.65 + rough(UV * 13.0) * 0.35) * UV2.x;
+		float scratch = smoothstep(0.80, 0.90, rough(vec2(UV.x * 34.0 + UV.y * 21.0, UV.y * 5.0 - UV.x * 4.0))) * UV2.x;
+		a *= vec3(1.0) + vec3(0.14, 0.0, -0.16) * UV2.y;
+		if (m > 0.9) {
+			a = mix(a, vec3(0.20, 0.085, 0.035) * (0.5 + v), dirt * 0.62);      // rust
+			a = mix(a, a * 1.7 + 0.04, scratch * 0.55);
+			shiny *= 1.0 - dirt;
+		} else {
+			a = mix(a, a * vec3(0.52, 0.46, 0.38), dirt * 0.7);
+		}
+	}
 	ALBEDO = a;
 	ROUGHNESS = 0.75 - shiny;
 	METALLIC = shiny * 0.6;
@@ -78,8 +97,10 @@ void fragment() {
 	%s
 }
 """
+## The falling figure's paint; the same one has windows: round see-through spots where a tall figure stands before another.
 const GONE_VARS := """
 uniform float gone = 0.0;
+uniform vec4 hole[2];      // on the screen: middle (0..1), radius (heights), how clear
 varying vec3 at;
 void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 float h(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 43758.5); }
@@ -89,6 +110,14 @@ float noise(vec3 p) {
 		mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
 """
+
+const GONE_CUT := """float q = noise(at * 16.0) * 0.85 + 0.12; if (q < gone) { discard; }
+	if (hole[0].w > 0.0) {
+		vec2 shape = vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0);
+		float clear = hole[0].w * smoothstep(hole[0].z, hole[0].z * 0.72, length((SCREEN_UV - hole[0].xy) * shape));
+		clear = max(clear, hole[1].w * smoothstep(hole[1].z, hole[1].z * 0.72, length((SCREEN_UV - hole[1].xy) * shape)));
+		if (clear > fract(52.9829 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))))) { discard; }
+	}"""
 
 static func paint(color: int, army: int) -> void:
 	for a in [army, -army]:
@@ -119,6 +148,7 @@ static var _libs := {}
 
 var type := PAWN
 var side := 1
+var variant := 0
 var cfg: Dictionary = {}                      # this piece in the set in use (Sets.kit().pieces[army][type])
 var _lib: AnimationLibrary
 var _found := {}                              # a fight's clip name -> the clip of this figure's list
@@ -134,11 +164,14 @@ var _hbone := -1
 var _hrest := Transform3D()
 var _own: ShaderMaterial = null
 var _debt := 0.0
+var _glow := 0.0
+var holed := false
+var _scale := Vector3.ONE                     # size, and "tall": a king is drawn out upwards, not blown up
 
 static func shader(gone: bool) -> Shader:
 	if not _shaders.has(gone):
 		var s := Shader.new()
-		Warm.code(s, CODE % ([GONE_VARS, "float q = noise(at * 16.0) * 0.85 + 0.12; if (q < gone) { discard; }",
+		Warm.code(s, CODE % ([GONE_VARS, GONE_CUT,
 			"EMISSION += edge * 3.0 * smoothstep(0.09, 0.0, q - gone) * step(0.001, gone);"] if gone else ["", "", ""]))
 		_shaders[gone] = s
 	Warm.need(_shaders[gone])
@@ -182,20 +215,25 @@ func _clip(name: String) -> String:
 		_found[name] = Sets.find_clip(_lib, cfg.clips, name)
 	return _found[name]
 
-func setup(ptype: int, army: int) -> void:
+## `kind`: which of the piece's variants (the pawns of an army are not all alike).
+func setup(ptype: int, army: int, kind: int = 0) -> void:
 	need_kit()
 	type = ptype
 	side = army
 	cfg = kit.pieces[army][type]
-	body = _scene(cfg.scene)
-	body.scale = Vector3.ONE * float(cfg.size)
+	variant = posmod(kind, (cfg.scenes as Array).size())
+	body = _scene(cfg.scenes[variant])
+	_scale = Vector3(cfg.size, cfg.size * cfg.tall, cfg.size)
+	body.scale = _scale
 	add_child(body)
+	_keep_head()
 	_lib = clips(cfg.anims)
 	_ap = _player(body, _lib)
 	if not cfg.mount.is_empty():
 		var m: Dictionary = cfg.mount
 		horse = _scene(m.scene)
 		horse.scale = m.size
+		horse.position = m.at
 		add_child(horse)
 		_hap = _player(horse, clips(m.anims))
 		_hskel = horse.find_children("*", "Skeleton3D", true, false)[0]
@@ -206,6 +244,17 @@ func setup(ptype: int, army: int) -> void:
 	_dress(shared(side))
 	rest()
 	_step(randf() * 2.0)
+
+## A figure drawn out upwards keeps a head of its own shape (and the crown on it). No clip has scale tracks, so this stays.
+func _keep_head() -> void:
+	if is_equal_approx(float(cfg.tall), 1.0) or bool(cfg.stone):
+		return
+	for sk: Skeleton3D in body.find_children("*", "Skeleton3D", true, false):
+		if sk.find_bone("hips") < 0 and sk.find_bone("Hips") < 0:      # an animal: its bones lie otherwise
+			continue
+		for bone in ["head", "Head"]:
+			if sk.find_bone(bone) >= 0:
+				sk.set_bone_pose_scale(sk.find_bone(bone), Vector3(1, 1.0 / float(cfg.tall), 1))
 
 func _player(root: Node3D, lib: AnimationLibrary) -> AnimationPlayer:
 	var ap := AnimationPlayer.new()
@@ -247,11 +296,28 @@ func fall_paint() -> void:
 func set_glow(v: float) -> void:
 	if quiet or (v <= 0.0 and _own == null):
 		return
+	_glow = v
 	if v <= 0.0 and _own.shader == shader(false):
 		_own = null
 		_dress(shared(side))
 		return
 	_mine().set_shader_parameter("glow", v)
+
+## Windows in this figure: up to two Vector4s (see GONE_VARS); [] = none.
+func set_holes(h: Array) -> void:
+	if quiet or (h.is_empty() and not holed):
+		return
+	if h.is_empty():
+		holed = false
+		_own = null
+		_dress(shared(side))
+		if _glow > 0.0:
+			set_glow(_glow)
+		return
+	if not holed:
+		_mine(true).set_shader_parameter("glow", _glow)
+	holed = true
+	_mine(true).set_shader_parameter("hole", [h[0], h[1] if h.size() > 1 else Vector4.ZERO])
 
 func set_flash(v: float) -> void:
 	if not quiet:
@@ -264,9 +330,11 @@ func set_gone(v: float) -> void:
 func height() -> float:
 	return float(cfg.height)
 
-## Standing still (steps come slower, see the world's _process).
+## Standing still: slow and even (owner 2027-01-01: "smoother... and slower"), and it eases into it.
 func rest() -> void:
-	play(cfg.idle, 1.0, 0.25)
+	play(cfg.idle, cfg.calm, 0.5)
+	if _hap != null:
+		_hap.speed_scale = cfg.mount.calm
 
 func at_rest() -> bool:
 	return clip == cfg.idle
@@ -301,7 +369,7 @@ func _step(dt: float) -> void:
 		if _hbone >= 0:                # the rider sits on a bone of the mount and goes where it goes
 			var sk := horse.transform * _hskel.transform
 			var move := sk * (_hskel.get_bone_global_pose(_hbone) * _hrest.affine_inverse()) * sk.affine_inverse()
-			body.transform = Transform3D(move.basis.orthonormalized() * float(cfg.size), move * (cfg.mount.seat as Vector3))
+			body.transform = Transform3D(move.basis.orthonormalized() * Basis.from_scale(_scale), move * (cfg.mount.seat as Vector3))
 
 ## `step` false: only collect the time (a standing figure between two of its steps).
 func tick(dt: float, step: bool) -> void:

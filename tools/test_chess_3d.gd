@@ -48,7 +48,7 @@ func _run() -> void:
 		"rules": _rules(a.size() > 1 and a[1] == "full")
 		"match": _match()
 		"game": await _game()
-		"levels": await _levels(int(a[1]) if a.size() > 1 else 1)
+		"levels": await _levels(int(a[1]) if a.size() > 1 else 1, int(a[2]) if a.size() > 2 else 0)
 		"ends": await _ends()
 	print("TEST %s: %d checks, %d failed" % [a, done, bad])
 	quit(1 if bad > 0 else 0)
@@ -426,7 +426,14 @@ func _sets(seed_value: int) -> void:
 	check(pawn._clip("no_such_clip") == "" and pawn._clip("spin2") == "spin2" and pawn._clip("stab") == "stab", "a clip nobody has is not played")
 	check(w.figures[Vector2i(1, 0)].cfg.scene.ends_with("imp.scn") and w.figures[Vector2i(0, 3)].cfg.scene == basic.pieces[-1][5].scene, "dark pawns are imps, the dark queen the basic one")
 	var loaded: Array = Figure._scenes.keys()
-	check(loaded.size() == 8 and loaded.all(func(p): return str(p).contains("/mixed/") or str(p).contains("/basic/")), "figures in memory: %d files" % loaded.size())
+	var named := {}
+	for army in Figure.kit.pieces:
+		for cfg in Figure.kit.pieces[army].values():
+			for p in cfg.scenes:
+				named[p] = true
+			if not cfg.get("mount", {}).is_empty():
+				named[cfg.mount.scene] = true
+	check(loaded.size() == named.size() and loaded.all(func(p): return named.has(p)) and loaded.all(func(p): return str(p).contains("/mixed/") or str(p).contains("/basic/")), "figures in memory: %d files" % loaded.size())
 	var until := Time.get_ticks_msec() + 30000
 	var moves := 0
 	for g in 4:
@@ -1092,7 +1099,9 @@ func _game() -> void:
 ## animation speed and with every shipped set (`-- levels <seed>`; several minutes). A bot sits in the player's
 ## chair and taps squares as a player does: against Easy it plays like Hard (the player wins), against Hard like
 ## Easy (the player loses), against Normal like Normal. Each game is left and resumed once from its save.
-func _levels(seed_value: int) -> void:
+## `part` 1 or 2: only the first or the last three of the six games, so that the halves can run side by side; 0 = all.
+## The seed also says which set comes first: 1 and 3 together show all eight.
+func _levels(seed_value: int, part: int = 0) -> void:
 	seed(seed_value)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
@@ -1109,17 +1118,22 @@ func _levels(seed_value: int) -> void:
 		return n
 	var sets: Array = Sets.all().map(func(m): return str(m.id))
 	var ends := {}
-	var n_game := 0
+	var n_game := -1
+	var first := true
 	g.pick_clock(0)
 	for lv in g.LEVELS.size():
 		for flat in [false, true]:
+			n_game += 1
+			if part > 0 and n_game / 3 != part - 1:
+				continue
 			var what := "%s, %s view" % [g.LEVELS[lv], "2D" if flat else "3D"]
 			var army: int = 1 if n_game % 2 == 0 else -1
-			var set_id := str(sets[n_game % sets.size()])
+			var set_id := str(sets[(n_game + seed_value - 1) % sets.size()])
 			var before: int = total.call()
 			g.pick_army(army)
 			g._trial_next = "" if set_id == Sets.BASIC else set_id
-			if n_game == 0:
+			if first:
+				first = false
 				g.home.play_now(g.start_cpu.bind(lv))
 			else:
 				g.end_dialog.visible = false
@@ -1174,7 +1188,6 @@ func _levels(seed_value: int) -> void:
 				same(g.world, g.engine, what + ": the last position")
 			print("  %s: %d moves, %s, winner %d, as %s, set %s, speed %s, %.0f s" % [what, g.moves.size(), reason, g.engine.winner,
 				"light" if army == 1 else "dark", set_id, g.ANIMS[n_game % 3], (Time.get_ticks_msec() - started) / 1000.0])
-			n_game += 1
 	g.end_dialog.visible = false
 	g._pick_view(0)
 	g._pick_anim(0)

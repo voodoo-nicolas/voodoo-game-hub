@@ -1,6 +1,6 @@
 """Runs tools/shot_beached2_quests.gd (a player who only follows the glow; the animals; the easter eggs of Beached, id
 beached2) on a hidden desktop, without sound, on a throwaway user:// folder.
-    python tools/shot_beached2_quests.py [story|cave|live|live2|phone|rooms|zoo|odd|jobs|lapse] [look]
+    python tools/shot_beached2_quests.py [story|cave|live|live2|phone|rooms|edges|zoo|odd|jobs|lapse] [look]
 Pictures and sheet.jpg go to D:/code/worktrees/_look_beached2/<what>/."""
 import os
 import sys
@@ -26,8 +26,8 @@ log.unlink(missing_ok=True)
 with hub.GodotLock():
     t = time.time()
     code = hub.hidden_desktop_run(
-        f'"{exe}" --path "{hub.ROOT}" --resolution {os.environ.get("LOOK_RES", "1280x720")} --rendering-method forward_plus --audio-driver Dummy --log-file "{log}" '
-        f'--script res://tools/shot_beached2_quests.gd -- "{out}" {what}', "hub_look_beached2", 170, inherit=False)
+        f'"{exe}" --path "{hub.ROOT}" --resolution {os.environ.get("LOOK_RES", "1280x720")} --rendering-method {os.environ.get("LOOK_RENDER", "forward_plus")} --audio-driver Dummy --log-file "{log}" '
+        f'--script res://tools/shot_beached2_quests.gd -- "{out}" {what}', "hub_look_beached2", int(os.environ.get("LOOK_TIME", "170")), inherit=False)
 print(f"{time.time() - t:.0f} s,", "TIMED OUT" if code is None else f"exit {code}")
 seen = set()
 for line in log.read_text(encoding="utf-8", errors="replace").splitlines():

@@ -25,6 +25,7 @@ func _run() -> void:
 	var t0 := Time.get_ticks_msec()
 	world = World.new()
 	root.add_child(world)
+	await process_frame                   # the camera is in the tree from here on
 	world.vp = null
 	world.area = Rect2(0.02, 0.12, 0.96, 0.76)
 	if a.size() > 2:
@@ -50,6 +51,7 @@ func _run() -> void:
 		n += 1
 		if p[0].begins_with("row:"):
 			world.set_signs(false)
+			world.plain_windows = true
 			world.set_view(float(p[1]), float(p[2]), float(p[3]))
 			for i in 8:
 				world._process(0.05)
@@ -76,4 +78,5 @@ func _run() -> void:
 				world._process(0.05)
 			await _shot("%d_still" % n)
 			world.set_marks({})
+	print("LOOK done")
 	quit()

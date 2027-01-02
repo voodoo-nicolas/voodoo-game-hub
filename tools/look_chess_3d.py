@@ -13,8 +13,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 import hub
 
 OUT = Path("D:/code/worktrees/_chess3d/look")
-ROWS = "row:k7/8/8/8/1PNBRQK1/8/8/8_w_-_-_0_1@3.1416@0.28@3.4,row:8/8/8/1pnbrqk1/8/8/8/K7_w_-_-_0_1@0@0.28@3.4"
-CROP = (0.19, 0.19, 0.82, 0.53)        # where the row of six stands in a row shot (left, top, right, bottom)
+ROWS = "row:k7/8/8/8/1PNBRQK1/8/8/8_w_-_-_0_1@3.1416@0.2@2.55,row:8/8/8/1pnbrqk1/8/8/8/K7_w_-_-_0_1@0@0.2@2.55"
+CROPS = [(0.238, 0.055, 0.738, 0.58), (0.272, 0.055, 0.772, 0.58)]        # where each row of six stands (left, top, right, bottom)
 
 
 def main() -> None:
@@ -48,12 +48,12 @@ def main() -> None:
     cmd = (f'"{exe}" --path "{project}" --resolution {size} --rendering-method {method} --audio-driver Dummy '
            f'--log-file "{log}" --script res://tools/look_chess_3d.gd -- "{out.as_posix()}" "{shots}"' + (f' {set_id}' if set_id else ''))
     t = time.time()
-    code = hub.hidden_desktop_run(cmd, "hub_look_c3", 100, inherit=False)
+    code = hub.hidden_desktop_run(cmd, "hub_look_c3", 40, inherit=False)
     print(f"{time.time() - t:.0f} s, exit {code}")
     from PIL import Image
     pics = [Image.open(p) for p in sorted(out.glob("*.jpg"), key=lambda p: p.stat().st_mtime)]
     if preview and len(pics) == 2:
-        strips = [im.crop((int(im.width * CROP[0]), int(im.height * CROP[1]), int(im.width * CROP[2]), int(im.height * CROP[3]))) for im in pics]
+        strips = [im.crop((int(im.width * c[0]), int(im.height * c[1]), int(im.width * c[2]), int(im.height * c[3]))) for im, c in zip(pics, CROPS)]
         both = Image.new("RGB", (strips[0].width, strips[0].height * 2))
         both.paste(strips[0], (0, 0))
         both.paste(strips[1], (0, strips[0].height))
