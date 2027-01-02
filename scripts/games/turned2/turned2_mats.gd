@@ -151,6 +151,7 @@ void fragment() {
 	vec4 a = texture(tex_a, vec3(uv, v_id.x));
 	vec4 b = texture(tex_b, vec3(uv, v_id.x));
 	vec4 big = texture(noise_tex, v_world.xz * 0.037 + vec2(v_world.y * 0.051, v_world.y * 0.023));
+	if (v_id.x > 33.5) { big.r = 0.55; }      // (the last layer is paint: one colour from corner to corner)
 	vec3 tint = pow(COLOR.rgb, vec3(1.75));
 	vec3 col = a.rgb * tint * mix(0.74, 1.22, big.r);
 	vec3 n = vec3(b.xy * 2.0 - 1.0, 0.0);
@@ -490,11 +491,13 @@ uniform float burn = 0.0;
 uniform vec3 dye = vec3(1.0);     // the same figure in another coat (turned2_errands.gd)
 uniform float night = 0.0;
 uniform float grey = 0.0;          // painted from head to foot, like the Lady on the stage
+//BED
 //AIR
 varying vec3 v_l;
 varying vec3 v_ld;
 varying vec3 v_s;
 varying vec3 v_sd;
+varying vec2 v_bed;
 varying vec4 v_c;
 void vertex() {
 	{
@@ -506,8 +509,20 @@ void vertex() {
 	v_c = COLOR;
 	float k = COLOR.r * COLOR.r;
 	VERTEX += (lag * k + vec3(sin(clock * 1.9 + VERTEX.y * 5.0 + VERTEX.x * 6.0), 0.0, cos(clock * 1.6 + VERTEX.x * 7.0)) * 0.012 * wind * k);
+	if (bed.w > 0.5) {      // what hangs lies on her legs, under the blanket, and inside the edges of the bed
+		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		float on = smoothstep(0.0, 0.06, COLOR.r);
+		float side = clamp(dot(w.xz - bed.xz, vec2(-bed_way.y, bed_way.x)), -0.9, 0.9);
+		float near_ = 0.36 * tanh(side / 0.36);
+		w.xz += vec2(-bed_way.y, bed_way.x) * (near_ - side) * on;
+		w.y = mix(w.y, clamp(w.y, bed.y + 0.004, bed_lid(w, near_)), on);
+		VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
+		v_bed = vec2(dot(w.xz - bed.xz, bed_way), dot(w.xz - bed.xz, vec2(-bed_way.y, bed_way.x)));
+	}
 }
 void fragment() {
+	// under a blanket (bed.w 2) nothing of her is drawn but the arms that lie on it
+	if (bed.w > 1.5 && v_bed.x < 0.405 && (v_c.r > 0.02 || abs(v_bed.y) < 0.21)) { discard; }
 	//SOUND
 	vec4 s = texture(sheet, UV);
 	vec2 px = 1.0 / vec2(textureSize(sheet, 0));
@@ -588,6 +603,18 @@ void fragment() {
 }
 "
 
+## Lying down, a skirt would stand out from her legs like a board and loose hair would hang in the air. bed = the middle of her body on the
+## mattress (w 1 = she lies), bed_way = from her feet to her head. The lid has the shape of the blanket (turned2_act2_rooms.gd).
+const BED := "uniform vec4 bed = vec4(0.0);
+uniform vec2 bed_way = vec2(1.0, 0.0);
+float bed_lid(vec3 w, float side) {
+	float u = clamp((dot(w.xz - bed.xz, bed_way) + 0.90) / 1.32, 0.0, 1.0);
+	float toes = exp(-pow((u - 0.10) / 0.09, 2.0));
+	float across = side / mix(mix(0.17, 0.26, u), 0.27, toes);
+	return bed.y - 0.016 + (mix(0.12, 0.31, smoothstep(0.05, 0.62, u)) * (1.0 - 0.18 * smoothstep(0.62, 1.0, u)) + 0.15 * toes) * exp(-across * across);
+}
+"
+
 const SKIN := "shader_type spatial;
 render_mode diffuse_burley;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
@@ -660,6 +687,7 @@ uniform vec3 lag = vec3(0.0);
 uniform float clock = 0.0;
 uniform float wind = 0.3;
 uniform float puff = 0.0;
+//BED
 //AIR
 varying vec3 v_l;
 varying vec3 v_ld;
@@ -679,6 +707,12 @@ void vertex() {
 	float k = COLOR.r * smoothstep(1.55, 1.15, VERTEX.y);
 	VERTEX.xz += normalize(VERTEX.xz + vec2(1e-4)) * puff * COLOR.r * smoothstep(1.52, 1.42, VERTEX.y);
 	VERTEX += (lag * 0.4 + vec3(sin(clock * 2.1 + VERTEX.y * 9.0), 0.0, cos(clock * 1.7 + VERTEX.x * 11.0)) * 0.010 * wind) * k;
+	if (bed.w > 0.5) {      // loose hair falls back onto the pillow
+		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		float on = smoothstep(0.10, 0.45, COLOR.r);
+		w.y = mix(w.y, min(w.y, bed.y + 0.105 + 0.030 * sin(UV.x * 40.0)), on);
+		VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
+	}
 }
 void fragment() {
 	//SOUND
@@ -794,7 +828,7 @@ static func shader(code: String, defines: Array = []) -> Shader:
 		var air_code := AIR_CODE.replace("\r", "")
 		var sound := SOUND.replace("\r", "")
 		var cut := code.find("\n") + 1
-		s.code = (code.substr(0, cut) + head + code.substr(cut)).replace("//AIR\n", air_code.substr(air_code.find("\n") + 1)).replace("//SOUND\n", sound.substr(sound.find("\n") + 1))
+		s.code = (code.substr(0, cut) + head + code.substr(cut)).replace("//BED\n", BED.replace("\r", "")).replace("//AIR\n", air_code.substr(air_code.find("\n") + 1)).replace("//SOUND\n", sound.substr(sound.find("\n") + 1))
 		_shaders[key] = s
 	return _shaders[key]
 

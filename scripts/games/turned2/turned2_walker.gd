@@ -113,6 +113,15 @@ func quiet() -> void:
 		who.play("Sitting_Idle_Loop")
 	else:
 		who.idle_clip = _own if _own != "" else "Idle_Loop"
+		if speed < 0.08:
+			who.walk_at(0.0)              # (else he goes on talking with his hands: nobody else tells him to stand, owner 2027-01-02)
+
+## Somebody who is led (the companion): only his own talking ends by itself.
+func hush(dt: float) -> void:
+	if _talk > 0.0:
+		_talk -= dt
+		if _talk <= 0.0:
+			quiet()
 
 ## One frame of a townsman's own life. her: the player's walker; exposed: her neck shows.
 func tick(dt: float, her: Node3D, exposed: bool) -> void:

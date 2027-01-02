@@ -31,6 +31,7 @@ const Cards = preload("res://scripts/games/turned2/turned2_cards.gd")
 const Prefs = preload("res://scripts/games/turned2/turned2_prefs.gd")
 const Plans = preload("res://scripts/games/turned2/turned2_plans.gd")
 const Tunnels = preload("res://scripts/games/turned2/turned2_tunnels.gd")
+const Clothes = preload("res://scripts/games/turned2/turned2_clothes.gd")
 const Act4 = preload("res://scripts/games/turned2/turned2_act4.gd")
 
 const OUTDOOR := Plans.OUTDOOR
@@ -168,6 +169,7 @@ func attach_hud(h: HudScript) -> void:
 	hud.pause_pressed.connect(_request_pause)
 	hud.dialogue_option.connect(_on_dialogue_option)
 	hud.card_requested.connect(show_card)
+	hud.item_used.connect(use_item)
 	hud.looked.connect(rig.look_by)
 	hud.zoomed.connect(rig.zoom_by)
 
@@ -177,6 +179,15 @@ func attach_card_view(v: Control) -> void:
 	if hud != null:
 		card_view.title_font = hud.title_font()
 		card_view.book_font = hud.body_font()
+
+## Something she carries is used, straight from the inventory.
+func use_item(id: String) -> void:
+	if discard or not engine.has_item(id):
+		return
+	hud.close_menu()
+	if id == "garlic":
+		if area.id != "house" or not start_dialogue("home_garlic_eat"):
+			hud.say(Text.INNER["garlic_home"])
 
 func _card_open() -> bool:
 	return card_view != null and card_view.is_open
@@ -287,7 +298,7 @@ func _jump_late(n: int) -> void:
 	for j in ["cigar", "matches", "watch", "shop", "watch_burn", "road", "arm", "house"]:
 		engine.add_journal(j)
 	engine.set_mission("priest_in")
-	var steps := [["met_old_man", "slept_there", "left_old_man"], ["list_got"], ["list_crossed", "told_truth"], ["gate_seen", "blood_smelled", "rail_found", "park_bench", "park_drops", "greenhouse_in"]]
+	var steps := [["met_old_man", "slept_there", "left_old_man"], ["list_got"], ["garlic_given", "list_crossed", "told_truth"], ["gate_seen", "blood_smelled", "rail_found", "park_bench", "park_drops", "greenhouse_in"]]
 	for i in mini(n, steps.size()):
 		for f in steps[i]:
 			engine.set_flag(f)
@@ -324,7 +335,7 @@ func _jump_after(chapter: String) -> void:
 		engine.set_mission("healer")
 		clock.skip_to(23.5)
 		if n >= 1:
-			for i in ["kalanchoe", "cactus", "nightshade"]:
+			for i in ["kalanchoe", "cactus", "rosemary", "dandelion", "honeysuckle", "dragons_tongue", "morning_glory", "nightshade"]:
 				engine.take_ingredient(i)
 			for f in ["list_five", "healed"]:
 				engine.set_flag(f)
@@ -657,7 +668,7 @@ func _load_area(id: String) -> void:
 ## Her figure, in the clothes of the place: the stranger's coat everywhere but at home, from the moment she has found it
 ## ("You are still wearing it", hunter_meet).
 func _make_her() -> void:
-	var want := "you_coat" if area.id != "house" and engine.journal.has("coat") else "you"
+	var want := Clothes.figure(engine, area.id == "house")
 	if player == null or _her_id != want:
 		var at := Vector3.ZERO
 		var yw := 0.0
@@ -961,6 +972,9 @@ func key_event(event: InputEvent) -> bool:
 	elif event.is_action_pressed("tn_menu"):
 		if hud != null:
 			hud.toggle_menu()
+	elif event.is_action_pressed("tn_items"):
+		if hud != null:
+			hud.toggle_items()
 	elif event.is_action_pressed("tn_map"):
 		if hud != null:
 			hud.toggle_map()
@@ -1127,10 +1141,13 @@ func _lie_down(at: String) -> void:
 	player.who.ap.seek(0.0, true)
 	player.who.ap.speed_scale = 0.0
 	player.who.frozen = true
+	var f := player.ahead()                            # (on her back her feet point the way she looks)
+	player.who.lie_on(player.global_position, -Vector2(f.x, f.z))
 
 ## Up on the edge of the bed (or the cot): behind a blink, so nothing slides.
 func _sit_up() -> void:
 	_pose = "sitting"
+	player.who.lie_on(Vector3.INF)
 	player.who.frozen = false
 	var q: Array = area.spots.get(_pose_at + "_sit", area.spots.get(_pose_at + "_lie"))
 	player.put(q[0], q[1])
@@ -1140,6 +1157,7 @@ func _sit_up() -> void:
 
 func _stand_up(spawn: String) -> void:
 	_pose = "stand"
+	player.who.lie_on(Vector3.INF)
 	player.who.frozen = false
 	player.collision_mask = Walker.L_WALL | Walker.L_PEOPLE
 	for h in ["hand_l", "hand_r"]:
@@ -1581,6 +1599,11 @@ func _interact(c: Dictionary) -> void:
 			# (the mission stays "figure out what happened": the coat and the towel are marked)
 		"mirror":
 			_open_mirror()
+		"wardrobe":
+			if engine.has_flag("house_reached"):           # (on the first morning there is nothing to choose: her words are in Text.LOOKS)
+				start_dialogue("wardrobe")
+			else:
+				hud.say(Text.LOOKS["wardrobe"])
 		"scarf":
 			engine.set_flag("scarf")
 			_make_her()
@@ -1595,6 +1618,8 @@ func _interact(c: Dictionary) -> void:
 				hud.say(Text.INNER["door_coat"])
 			elif not engine.has_item("note"):
 				hud.say(Text.INNER["door_note"])
+			elif engine.has_item("garlic"):
+				hud.say(Text.INNER["garlic_first"])
 			else:
 				TSfx.play(self, "door", -4.0)
 				_go_area("street", "from_house", true)
@@ -2096,6 +2121,8 @@ func _her_pace() -> float:
 	return maxf(player.speed, engine.speed())
 
 func _tick_follower(delta: float) -> void:
+	if _follower != null:
+		_follower.hush(delta)
 	if _follower == null or _fol_state in ["off", "witness", "caught"]:
 		return
 	if _fol_state == "leader" and engine.has_flag("owner_behind"):
@@ -2253,7 +2280,7 @@ func _tick_senses(delta: float) -> void:
 				TSfx.play(self, "tick", T.f("senses.tick_coat_db") - T.f("senses.tick_downstairs_db"))
 			elif ticking_coat:
 				var coat_at: Vector3 = area.interact("coat").get("pos", player.position)
-				TSfx.play(self, "tick", T.f("senses.tick_coat_db") - clampf(_flat(player.position - coat_at) / T.f("senses.tick_falloff_m"), 0.0, 14.0))
+				TSfx.play(self, "tick", T.f("senses.tick_coat_db") - clampf(_flat(player.position - coat_at) / T.f("senses.tick_falloff_m"), 0.0, 7.0))
 			else:
 				TSfx.play(self, "tick", T.f("senses.tick_db"))
 	if engine.has_flag("senses") and area.id == "harbor":

@@ -180,8 +180,9 @@ func _blanket(q, sleeper: bool) -> void:
 		var pz := lerpf(-0.45, 0.47, v)
 		var y := 0.488 + 0.010 * sin(u * 19.0 + v * 7.0) + 0.008 * sin(v * 23.0 - u * 5.0)
 		if sleeper:
-			var across := (pz + 0.02) / lerpf(0.17, 0.26, u)
-			var bulge := lerpf(0.12, 0.31, smoothstep(0.05, 0.62, u)) * (1.0 - 0.18 * smoothstep(0.62, 1.0, u))
+			var toes := exp(-pow((u - 0.10) / 0.09, 2.0))
+			var across := (pz + 0.02) / lerpf(lerpf(0.17, 0.26, u), 0.27, toes)
+			var bulge := lerpf(0.12, 0.31, smoothstep(0.05, 0.62, u)) * (1.0 - 0.18 * smoothstep(0.62, 1.0, u)) + 0.15 * toes      # (bed_lid() in turned2_mats.gd is the same shape)
 			y += bulge * exp(-across * across) + 0.014 * sin(u * 31.0 + v * 11.0) * exp(-across * across)
 		if absf(pz) > 0.39:
 			y -= (absf(pz) - 0.39) * 2.4

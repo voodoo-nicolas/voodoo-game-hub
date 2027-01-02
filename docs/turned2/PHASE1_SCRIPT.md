@@ -66,9 +66,9 @@ She is a young woman, so I would fix these in the 3D game only:
     - `7.18` *I stare into the stove until my eyes water. I can still hear it.*
   - `7.19` **[ Look at his arm ]**
     - `7.20` *One drop falls on the floorboards. I know exactly how warm it is.*
-- `7.21` **OLD MAN:** You. Out. Now, before she stands up. ★
+- `7.21` **OLD MAN:** You. Out. Now, while she can still hold it back. ★
 - `7.22` **SHOPKEEPER:** I will be at the shop. Send her to me.
-- `7.23` *He goes out backwards. He does not take his eyes off me until the door is between us.*
+- `7.23` *He goes. On the threshold he turns round and looks at me once more. Then the door is between us.*
 
 ### The talk
 
@@ -138,7 +138,7 @@ She is a young woman, so I would fix these in the 3D game only:
 - `8.8` **SHOPKEEPER:** We look after the ones who are bitten. That is most of what we do. ★
 - `8.9` **YOU:** The old man says you have his list.
 - `8.10` *He takes a folded page from under the counter. The hand is small and neat.* ★
-> **List:** The page fills the screen. Garlic. Aloe vera. Kalanchoe. Cactus, more than one kind. Santa Lucia. Nightshade. The last line reads "over the page", so we can add to it later.
+> **List:** The page fills the screen. Garlic. Aloe vera. Kalanchoe. Rosemary. Dandelion. Honeysuckle. Dragon's tongue. Morning glory. Barrel fruit cactus. Santa Lucia. Nightshade. (Eleven plants, owner 2027-01-02.)
 
 - `8.11` **YOU:** This is a whole garden.
 - `8.12` **SHOPKEEPER:** Each one alone holds it back a little. Together they make a dose. ★
@@ -171,6 +171,10 @@ She is a young woman, so I would fix these in the 3D game only:
     - `9.12` **YOU:** I am ill. This is the medicine.
     - `9.13` **MAN FROM THE BAR:** I saw that room at the bar. Nobody is that afraid of the ill.
     - `9.14` **MAN FROM THE BAR:** But all right. Tell me when you can.
+- `9.28` **MAN FROM THE BAR:** I do not know why, but this is what the shopkeeper told me to get for you. So I did. It should help.
+- `9.29` *He puts the paper parcel in my hands.*
+> **Play (owner 2027-01-02):** She has the garlic. The line at the top says what to do: open the inventory and eat it. Only then the scene goes on.
+
 - `9.15` *I bite into a clove. It burns, the way the water did, and I hold on to the banister until it stops.*
 - `9.16` *Then the thirst takes a step back. One step, no more.* ★
 - `9.17` **MAN FROM THE BAR:** Did it work?
@@ -184,6 +188,27 @@ She is a young woman, so I would fix these in the 3D game only:
 - `9.25` **MAN FROM THE BAR:** I am coming with you.
 - `9.26` **YOU:** You should not.
 - `9.27` **MAN FROM THE BAR:** No. I should not.
+
+### The wardrobe (any time she is at home again)
+- `9.30` *My clothes, just as I left them.*
+- **She chooses:**
+  - `9.31` **[ The brown waistcoat and the dark skirt ]**
+  - `9.32` **[ The blue stripes ]**
+  - `9.33` **[ The bottle-green walking suit ]**
+  - `9.34` **[ The dove-grey travelling suit ]**
+  - `9.35` **[ The burgundy dress ]**
+  - `9.36` **[ The black one ]**
+  - `9.37` **[ Leave the stranger's coat at home ]**
+  - `9.38` **[ Take the stranger's coat again ]**
+  - `9.39` **[ Stay as I am ]**
+- `9.40` *What I wore on Wednesday. It is clean, and it is the wrong kind of brave.*
+- `9.41` *The blue stripes. I wore them to the seaside once, in the sun.*
+- `9.42` *Bottle green, with brass buttons. It was made for walking a long way.*
+- `9.43` *Dove grey. I bought it for a journey, and then I did not go.*
+- `9.44` *Burgundy. Nobody will see a stain on it.* ★
+- `9.45` *Black. I have not decided for whom.* ★
+- `9.46` *I hang his coat on the chair. Let it be cold without me for once.*
+- `9.47` *It is still heavy. It is still warm.*
 
 ## Scene 10. The park (Saturday night)
 
@@ -307,13 +332,14 @@ She is a young woman, so I would fix these in the 3D game only:
 - `W.6` *with the hunter:* Listen to him
 - `W.7` *after FIGHT:* Find the rest of the list
 - `W.8` *after FEED:* Go home
+- `W.29` *with the parcel:* Open the inventory and eat the garlic
 
 ### Notebook
 
 - `W.9` *The old man:* He was a priest. He says a vampire bit me, and that I am becoming one. He says it as if he were sorry. ★
 - `W.10` *The Society:* A few people inside the church who know that vampires are real, and fight them. The church denies it. The shopkeeper is one of them. ★
 - `W.11` *The dose:* It slows the change and holds back the thirst. Nobody keeps one ready. It is made from a long list, and taken at once. ★
-- `W.12` *The list:* Garlic, aloe vera, kalanchoe, more than one kind of cactus, Santa Lucia, nightshade. It goes on over the page. ★
+- `W.12` *The list:* Garlic, aloe vera, kalanchoe, rosemary, dandelion, honeysuckle, dragon's tongue, morning glory, barrel fruit cactus, Santa Lucia, nightshade. Eleven plants. ★
 - `W.13` *Garlic:* It burned, and then the thirst stepped back. One down. ★
 - `W.14` *The watch (only if she heard it):* It does not show the time. It counts the time since my last dose. When the silver burns me, I need another. ★
 - `W.15` *The coat (only if she heard it):* It was his. He put it on me on Wednesday and took me home. He was hurt then, and neither of us knew. ★
@@ -324,6 +350,7 @@ She is a young woman, so I would fix these in the 3D game only:
 ### Things she carries
 
 - `W.19` *The list:* The old man's list, folded twice. The first line is crossed out.
+- `W.28` *Garlic:* Five cloves in a twist of paper. My eyes water just from holding it.
 - `W.20` *Aloe leaf:* A thick grey-green leaf. The juice is cold and bitter.
 - `W.21` *The watch, in its cloth:* The silver watch, wrapped so that it cannot touch me. The glass is cracked and it does not tick.
 

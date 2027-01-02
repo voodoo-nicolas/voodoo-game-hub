@@ -31,6 +31,8 @@ var flags: Dictionary = {}          # one-shot story flags
 var items: Array = []               # ids of the things carried (turned_text ITEMS), in the order picked up
 var sneaking := false
 var path := ""                      # "" undecided, "fight" or "embrace": what she did in the greenhouse. Written once (choose_path)
+var outfit := ""                    # which of her clothes she has on (turned2_clothes.gd), "" = those she woke up in
+var coat_off := false               # the stranger's coat stays at home
 var ingredients: Array = []         # what of the old man's list she has taken: "garlic", "aloe"
 var quests := {}                    # the errands of the city: id -> how far she is ("go", "then", "done", "done_dark")
 var found: Array = []               # what she has found lying about: "flower:<id>", "cutting:<id>", "cat:<n>", in that order
@@ -77,6 +79,8 @@ func reset() -> void:
 	with_her = ""
 	visit = ""
 	wanted = 0.0
+	outfit = ""
+	coat_off = false
 	shelter = ""
 	rest = {}
 	quests = {}
@@ -262,7 +266,7 @@ func to_dict() -> Dictionary:
 		"flags": flags.duplicate(), "items": items.duplicate(), "sneaking": sneaking,
 		"path": path, "ingredients": ingredients.duplicate(), "with_her": with_her, "visit": visit, "wanted": wanted,
 		"quests": quests.duplicate(), "found": found.duplicate(), "dose_day": dose_day,
-		"shelter": shelter, "rest": rest.duplicate(),
+		"outfit": outfit, "coat_off": coat_off, "shelter": shelter, "rest": rest.duplicate(),
 	}
 
 func from_dict(d: Dictionary) -> void:
@@ -299,6 +303,8 @@ func from_dict(d: Dictionary) -> void:
 	with_her = str(d.get("with_her", ""))
 	visit = str(d.get("visit", ""))
 	wanted = float(d.get("wanted", 0.0))
+	outfit = str(d.get("outfit", ""))
+	coat_off = bool(d.get("coat_off", false))
 	shelter = str(d.get("shelter", ""))
 	rest = (d.get("rest", {}) as Dictionary).duplicate()
 	quests = (d.get("quests", {}) as Dictionary).duplicate()       # (nor has one from before the city these)

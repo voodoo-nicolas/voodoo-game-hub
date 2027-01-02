@@ -356,8 +356,8 @@ func _litter(x0: float, x1: float, z0: float, z1: float, n: int) -> void:
 	for i in n:
 		k.fallen(Vector3(k.rng.randf_range(x0, x1), 0.0, k.rng.randf_range(z0, z1)), k.rng.randf_range(0.5, 1.0))
 
-func _fence_line(x0: float, x1: float, z: float, y: float = WALK) -> void:
-	k.railings(Vector3(x0, y, z), Vector3(x1, y, z))
+func _fence_line(x0: float, x1: float, z: float, y: float = WALK, h: float = 1.15) -> void:
+	k.railings(Vector3(x0, y, z), Vector3(x1, y, z), h)
 
 ## A far row of plain blocks with lit windows, so that no street ends in nothing.
 func _far_row(x0: float, x1: float, z: float, yaw: float, tall: float, lit: float = 0.4) -> void:
@@ -796,9 +796,27 @@ func _lane() -> void:                                     # the side lane by the
 	_ground("cobble", 30.4, 33.4, -17.5, NORTH, 0.0, Color(0.8, 0.8, 0.8))
 	b.use("brick_red", Color(0.62, 0.56, 0.56))
 	b.blocks_sun = true
-	b.wall(Vector2(30.4, -17.5), Vector2(33.4, -17.5), 0, 8.0)
+	b.wall(Vector2(30.4, -17.5), Vector2(33.4, -17.5), 0, 8.0, [[0.55, 1.55, 0.0, 2.15], [1.95, 2.75, 1.5, 2.7], [0.6, 1.4, 4.4, 5.8], [1.75, 2.55, 4.4, 5.8]], 0.22)
+	# (the houses on both sides end at z -14.8: between them and the end wall there was nothing, owner 2027-01-02)
+	b.wall(Vector2(30.4, -17.5), Vector2(30.4, -14.5), 0, 8.0)
+	b.wall(Vector2(33.4, -14.5), Vector2(33.4, -17.5), 0, 8.0)
+	b.use("slate")
+	b.quad(Vector3(29.9, 7.9, -17.2), Vector3(33.9, 7.9, -17.2), Vector3(33.9, 10.6, -21.0), Vector3(29.9, 10.6, -21.0))
 	b.blocks_sun = false
+	b.use("ashlar", Color(0.55, 0.55, 0.53))
+	b.box(Vector3(31.9, 7.95, -17.36), Vector3(3.4, 0.20, 0.40), 0.03)
+	for q in [[32.75, 1.44, 1.0], [31.4, 4.34, 1.0], [32.55, 4.34, 1.0]]:
+		b.box(Vector3(q[0], q[1], -17.42), Vector3(q[2], 0.10, 0.24), 0.02)
+	b.box(Vector3(31.45, 0.08, -17.25), Vector3(1.3, 0.16, 0.50), 0.03)
+	k.at(31.45, 0.16, -17.5)
+	k.door(0, 0, 1.0, 1.99, Color("2a2018"), -0.16, false)       # somebody's back door, bolted from inside
+	_home()
+	k.glass(Vector3(32.35, 1.5, -17.70), Vector3(33.15, 2.7, -17.70), 0.0, 0.8, 0.0)
+	k.glass(Vector3(31.0, 4.4, -17.70), Vector3(31.8, 5.8, -17.70), 1.0, 0.6, 1.0)
+	k.glass(Vector3(32.15, 4.4, -17.70), Vector3(32.95, 5.8, -17.70), 0.0, 0.6, 1.0)
 	b.solid(Vector3(31.9, 3, -17.7), Vector3(3.4, 6, 0.4))
+	b.solid(Vector3(30.2, 3, -16.0), Vector3(0.4, 6, 3.2))
+	b.solid(Vector3(33.6, 3, -16.0), Vector3(0.4, 6, 3.2))
 	b.prop("Crate_Wooden", Vector3(30.95, 0, -13.5), 0.1)
 	b.prop("Crate_Wooden", Vector3(30.9, 0.86, -13.5), 0.4, 0.85)
 	b.prop("Barrel", Vector3(30.9, 0, -14.6), 0.4)
@@ -806,8 +824,8 @@ func _lane() -> void:                                     # the side lane by the
 	b.solid(Vector3(30.9, 0.8, -14.0), Vector3(0.9, 1.6, 2.0))
 	b.use("iron", IRON)
 	b.tube([Vector3(33.30, 0, -12.0), Vector3(33.30, 8.0, -12.0)], 0.05, 0.05, 7)
-	k.wall_lamp(Vector3(31.9, 3.0, -17.48), 0.55, 5.5)
-	k.ivy(30.6, 33.2, 0.2, 5.0, -17.44, 0.7)
+	k.wall_lamp(Vector3(32.25, 3.0, -17.48), 0.55, 5.5)
+	k.ivy(32.1, 33.3, 2.8, 7.4, -17.44, 0.7)
 	b.use("cloth", Color(0.70, 0.68, 0.60))                # washing between the walls
 	b.tube([Vector3(30.4, 5.2, -10.5), Vector3(31.9, 5.02, -10.5), Vector3(33.4, 5.2, -10.5)], 0.007, 0.007, 4)
 	for i in 4:
@@ -856,14 +874,15 @@ func _alley() -> void:                                    # where something wake
 
 func _garden(x0: float, x1: float) -> void:               # the little park behind its railings
 	_ground("grass", x0, x1, SOUTH + 0.1, 40.0, WALK, Color(0.80, 0.80, 0.76))
-	_fence_line(x0 + 0.1, RAIL - 0.26, SOUTH + 0.1)
-	_fence_line(RAIL + 0.26, (x0 + x1) * 0.5 - 1.2, SOUTH + 0.1)
-	_fence_line((x0 + x1) * 0.5 + 1.2, x1 - 0.1, SOUTH + 0.1)
+	_fence_line(x0 + 0.1, RAIL - 0.26, SOUTH + 0.1, WALK, PARK_H)      # (owner 2027-01-02: "make the railing outside the green house bigger/taller")
+	_fence_line(RAIL + 0.26, (x0 + x1) * 0.5 - 1.2, SOUTH + 0.1, WALK, PARK_H)
+	_fence_line((x0 + x1) * 0.5 + 1.2, x1 - 0.1, SOUTH + 0.1, WALK, PARK_H)
 	b.use("ashlar", Color(0.70, 0.70, 0.68))
 	for x in [x0 + 0.1, (x0 + x1) * 0.5 - 1.2, (x0 + x1) * 0.5 + 1.2, x1 - 0.1]:
-		b.box(Vector3(x, 0.95, SOUTH + 0.1), Vector3(0.42, 1.7, 0.42), 0.03)
-		b.box(Vector3(x, 1.85, SOUTH + 0.1), Vector3(0.56, 0.12, 0.56), 0.03)
-		b.lathe(Vector3(x, 1.91, SOUTH + 0.1), [Vector2(0.10, 0), Vector2(0.20, 0.12), Vector2(0.20, 0.22), Vector2(0.09, 0.36), Vector2(0, 0.40)], 10)
+		b.box(Vector3(x, 0.22, SOUTH + 0.1), Vector3(0.62, 0.30, 0.62), 0.04)
+		b.box(Vector3(x, 1.38, SOUTH + 0.1), Vector3(0.48, 2.5, 0.48), 0.03)
+		b.box(Vector3(x, 2.68, SOUTH + 0.1), Vector3(0.64, 0.14, 0.64), 0.03)
+		b.lathe(Vector3(x, 2.75, SOUTH + 0.1), [Vector2(0.10, 0), Vector2(0.20, 0.12), Vector2(0.20, 0.22), Vector2(0.09, 0.36), Vector2(0, 0.40)], 10)
 	k.tree(Vector3(x0 + 3.2, WALK, 8.6), 9.5, 1.0)
 	k.tree(Vector3(x0 + 9.0, WALK, 10.4), 11.0, 1.0)
 	k.tree(Vector3(x1 - 2.6, WALK, 8.2), 9.0, 0.9)
@@ -876,6 +895,7 @@ func _garden(x0: float, x1: float) -> void:               # the little park behi
 	b.solid(Vector3((x0 + x1) * 0.5, 1.5, 40.0), Vector3(x1 - x0, 3, 0.4))
 	_far_row(x0 - 3.0, x1 + 3.0, 41.5, PI, 11.0, 0.5)
 
+const PARK_H := 2.25                                     # the railings of the park: higher than a man
 const RAIL := 34.6                                       # where a rail of the park fence is bent aside
 
 ## A gravel path along some points.
@@ -911,10 +931,10 @@ func _park(x0: float, x1: float) -> void:
 	b.use("ashlar", Color(0.55, 0.55, 0.53))
 	b.box(Vector3(RAIL, Y + 0.10, fence), Vector3(0.54, 0.20, 0.24), 0.02)
 	b.use("iron", iron)
-	for y in [0.32, 1.03]:
-		b.box(Vector3(RAIL, Y + y, fence), Vector3(0.54, 0.028, 0.028), 0.0)
+	for y in [0.32, PARK_H - 0.12]:
+		b.box(Vector3(RAIL, Y + y, fence), Vector3(0.54, 0.038, 0.038), 0.0)
 	for q in [[-0.25, -0.13], [0.25, 0.17]]:                          # two of them pushed apart
-		b.tube([Vector3(RAIL + q[0] * 0.55, Y + 0.20, fence), Vector3(RAIL + q[0] * 0.95, Y + 0.48, fence + q[1]), Vector3(RAIL + q[0] * 1.02, Y + 0.78, fence + q[1] * 1.1), Vector3(RAIL + q[0] * 0.70, Y + 1.03, fence), Vector3(RAIL + q[0] * 0.60, Y + 1.15, fence)], 0.011, 0.008, 6)
+		b.tube([Vector3(RAIL + q[0] * 0.55, Y + 0.20, fence), Vector3(RAIL + q[0] * 0.95, Y + 0.48, fence + q[1]), Vector3(RAIL + q[0] * 1.02, Y + 0.78, fence + q[1] * 1.1), Vector3(RAIL + q[0] * 0.86, Y + 1.16, fence + q[1] * 0.45), Vector3(RAIL + q[0] * 0.66, Y + 1.50, fence), Vector3(RAIL + q[0] * 0.60, Y + PARK_H, fence)], 0.0125, 0.0115, 6)
 	b.use("porcelain", Color(0.17, 0.008, 0.009))                    # where a hand has held on: four fingers, and what ran down
 	var on_rail := func(y: float) -> Vector3:
 		return Vector3(RAIL + lerpf(0.2375, 0.255, (y - 0.48) / 0.30), Y + y, fence + lerpf(0.170, 0.187, (y - 0.48) / 0.30))
@@ -1117,6 +1137,7 @@ func _park_gate(at: Vector3, iron: Color) -> void:
 			g.xf = Transform3D.IDENTITY
 			if n == "park_gate_open":                            # folded back into the park on their hinges
 				g.xf = Transform3D(Basis(Vector3.UP, -s * PI * 0.47), Vector3(s * 0.97, 0, 0)) * Transform3D(Basis.IDENTITY, Vector3(-s * 0.97, 0, 0))
+			g.xf = g.xf * Transform3D(Basis.from_scale(Vector3(1, 1.28, 1)), Vector3.ZERO)      # (as high as the railings beside it)
 			g.use("iron", iron)
 			for x in [0.03, 0.95]:
 				g.box(Vector3(s * x, 0.98, 0), Vector3(0.045, 1.80, 0.045), 0.006)
@@ -1594,7 +1615,8 @@ func _road_z(x: float) -> float:
 
 func _hill(x: float, d: float) -> float:                    # height beside the path (d = distance from its middle)
 	var away := maxf(0.0, absf(d) - 2.6)
-	return 0.32 * away * smoothstep(0.0, 5.0, away) + 0.28 * sin(x * 0.31 + d * 0.4) * smoothstep(0.0, 3.0, away) - 0.02 * smoothstep(1.4, 2.6, absf(d))
+	var level := smoothstep(12.0, 7.5, absf(x - 150.0)) * smoothstep(-1.0, -2.0, d) * smoothstep(-17.0, -13.5, d)      # the old man has dug his yard out of the slope: nothing of it lies against the house
+	return (0.32 * away * smoothstep(0.0, 5.0, away) + 0.28 * sin(x * 0.31 + d * 0.4) * smoothstep(0.0, 3.0, away)) * (1.0 - level) - 0.02 * smoothstep(1.4, 2.6, absf(d))
 
 ## The height of the ground (turned2_area.gd asks; -99 = look in the list of floors).
 func height(x: float, z: float) -> float:

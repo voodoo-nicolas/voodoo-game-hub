@@ -8,7 +8,7 @@
     "list": {"art": "CD-08", "kind": "paper", "ink": "dark", "text_rect": [0.24, 0.16, 0.52, 0.62], "text_angle": -3.0},
     "list_crossed": {"art": "CD-08", "kind": "paper", "ink": "dark", "text_rect": [0.24, 0.16, 0.52, 0.62], "text_angle": -3.0, "strike": 1},
     "list_two": {"art": "CD-08", "kind": "paper", "ink": "dark", "text_rect": [0.24, 0.16, 0.52, 0.62], "text_angle": -3.0, "strike": [0, 1]},
-    "list_five": {"art": "CD-08", "kind": "paper", "ink": "dark", "text_rect": [0.24, 0.16, 0.52, 0.62], "text_angle": -3.0, "strike": [0, 1, 2, 3, 5]}
+    "list_five": {"art": "CD-08", "kind": "paper", "ink": "dark", "text_rect": [0.24, 0.16, 0.52, 0.62], "text_angle": -3.0, "strike": [0, 1, 2, 3, 4, 5, 6, 7, 8, 10]}
   },
   "items": {
     "matches": "matches",

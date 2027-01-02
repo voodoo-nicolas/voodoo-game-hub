@@ -55,7 +55,7 @@ Written 2026-12-28 after the owner's "keep working on the story". **Not approved
 
 ### At the kitchen table
 
-- `17A.18` *Garlic, aloe, kalanchoe, two kinds of cactus, one single berry of nightshade. It looks like something for a blocked drain.* ★
+- `17A.18` *Nine plants, and on top of them one single berry of nightshade. It looks like something for a blocked drain.* ★
 - `17A.19` **MAN FROM THE BAR:** What does it taste of?
 - `17A.20` **YOU:** Of all of it.
 - `17A.21` *I press the button. The hand jumps back to the top. My throat is only a throat.* ★

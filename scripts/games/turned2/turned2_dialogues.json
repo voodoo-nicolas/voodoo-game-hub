@@ -1285,7 +1285,7 @@
       "a3": {
         "speaker": "witness",
         "text": "s9_10",
-        "next": "g1"
+        "next": "p1"
       },
       "i1": {
         "speaker": "you",
@@ -1300,12 +1300,33 @@
       "i3": {
         "speaker": "witness",
         "text": "s9_14",
-        "next": "g1"
+        "next": "p1"
       },
+      "p1": {
+        "speaker": "witness",
+        "text": "s9_28",
+        "next": "p2"
+      },
+      "p2": {
+        "speaker": "",
+        "text": "s9_29",
+        "effects": [
+          "item:+garlic",
+          "flag:garlic_given",
+          "mission:eat_garlic",
+          "sfx:pickup"
+        ]
+      }
+    }
+  },
+  "home_garlic_eat": {
+    "start": "g1",
+    "nodes": {
       "g1": {
         "speaker": "",
         "text": "s9_15",
         "effects": [
+          "item:-garlic",
           "hurt:0.12",
           "throb",
           "sfx:burn"
@@ -1903,6 +1924,11 @@
         "effects": [
           "dose:kalanchoe",
           "dose:cactus",
+          "dose:rosemary",
+          "dose:dandelion",
+          "dose:honeysuckle",
+          "dose:dragons_tongue",
+          "dose:morning_glory",
           "dose:nightshade",
           "flag:list_five",
           "flag:healed"
@@ -5416,5 +5442,19 @@
         ]
       }
     }
-  }
+  },
+	"wardrobe": {
+		"start": "c1",
+		"nodes": {
+			"c1": {"type": "choice", "speaker": "", "text": "s9_30", "options": [{"text": "s9_31", "if": ["!wears:first"], "next": "w_first"}, {"text": "s9_32", "if": ["!wears:blue"], "next": "w_blue"}, {"text": "s9_33", "if": ["!wears:green"], "next": "w_green"}, {"text": "s9_34", "if": ["!wears:grey"], "next": "w_grey"}, {"text": "s9_35", "if": ["!wears:red"], "next": "w_red"}, {"text": "s9_36", "if": ["!wears:black"], "next": "w_black"}, {"text": "s9_37", "if": ["path:fight", "!wears:no_coat"], "next": "coat_off"}, {"text": "s9_38", "if": ["path:fight", "wears:no_coat"], "next": "coat_on"}, {"text": "s9_37", "if": ["path:embrace", "!wears:no_coat"], "next": "coat_off"}, {"text": "s9_38", "if": ["path:embrace", "wears:no_coat"], "next": "coat_on"}, {"text": "s9_39"}]},
+			"w_first": {"speaker": "", "text": "s9_40", "effects": ["stage:wear_first"]},
+			"w_blue": {"speaker": "", "text": "s9_41", "effects": ["stage:wear_blue"]},
+			"w_green": {"speaker": "", "text": "s9_42", "effects": ["stage:wear_green"]},
+			"w_grey": {"speaker": "", "text": "s9_43", "effects": ["stage:wear_grey"]},
+			"w_red": {"speaker": "", "text": "s9_44", "effects": ["stage:wear_red"]},
+			"w_black": {"speaker": "", "text": "s9_45", "effects": ["stage:wear_black"]},
+			"coat_off": {"speaker": "", "text": "s9_46", "effects": ["stage:wear_no_coat"]},
+			"coat_on": {"speaker": "", "text": "s9_47", "effects": ["stage:wear_coat"]}
+		}
+	}
 }

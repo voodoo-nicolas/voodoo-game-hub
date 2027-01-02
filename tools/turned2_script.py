@@ -24,6 +24,7 @@ SMALL = {
     "W.17": ("journal", "hunter_fed"), "W.18": ("journal", "dont_go"),
     "W.19": ("things", "list"), "W.20": ("things", "aloe"), "W.21": ("things", "watch_cloth"),
     "W.22": ("again", "oldman"), "W.23": ("again", "shopkeeper_later"), "W.24": ("again", "witness_later"),
+    "W.28": ("things", "garlic"), "W.29": ("missions", "eat_garlic"),
     "W.25": ("names", "oldman"), "W.26": ("names", "wounded"), "W.27": ("names", "hunter"),
     # phase 2
     "X.1": ("missions", "healer"), "X.2": ("missions", "church"), "X.3": ("missions", "tree"), "X.4": ("missions", "name"),
@@ -118,11 +119,11 @@ for _i, _k in enumerate("""
 FINDS = ("pressed", "cuttings", "pages", "moths", "soldiers")
 LABELS = {}                                # number -> what stands before the colon ("Ivy")
 WHO = {}                                   # number -> who says it ("Baker's wife", without ", at work")
-NAMES = {"list": "The list", "aloe": "Aloe leaf", "watch_cloth": "The watch, in its cloth", "watch_new": "The new watch"}
+NAMES = {"list": "The list", "garlic": "Garlic", "aloe": "Aloe leaf", "watch_cloth": "The watch, in its cloth", "watch_new": "The new watch"}
 # the list is not crossed out until she has taken the first thing on it: [flag] -> the whole line, before it only the first sentence
 LATER = {"list": "list_crossed"}
 # ... and what it says further on (not in the script: which lines are still open follows from what the healer gave)
-FURTHER = {"list": [("list_five", "The old man's list, folded twice. Santa Lucia is still open, and whatever is over the page.")]}
+FURTHER = {"list": [("list_five", "The old man's list, folded twice. Only Santa Lucia is still open.")]}
 LOOK_AT = {"7.57": "ph_books", "7.58": "ph_herbs", "7.59": "ph_notes", "7.60": "ph_wall", "7.61": "ph_window"}
 for _i, _k in enumerate("lib_book lib_stair ins_board ward_card mill_loom hun_map hun_bed vam_names vam_table res_tree res_glass dev_notes dev_altar".split()):
     LOOK_AT["H.%d" % (400 + _i)] = _k

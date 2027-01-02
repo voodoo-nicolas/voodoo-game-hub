@@ -481,7 +481,7 @@ func set_area(cfg: Dictionary) -> void:
 	wet = float(cfg.get("wet", 0.0))
 	mats.put("wet", wet)
 	mats.put("rain", rain)
-	mats.put("wind", float(cfg.get("wind", 1.0)))
+	mats.put("wind", float(cfg.get("wind", 0.0 if indoor else 1.0)))
 	_sky_put("cover", float(cfg.get("cover", 0.55)))
 	_sky_put("city", 0.0 if indoor else float(cfg.get("city", 1.0)))
 	_sky_put("haze", clampf(fog_base * 11.0, 0.05, 0.40))

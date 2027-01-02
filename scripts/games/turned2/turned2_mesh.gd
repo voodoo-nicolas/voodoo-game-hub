@@ -11,10 +11,10 @@ extends RefCounted
 
 const LAYERS := ["cobble", "flagstone", "brick_red", "brick_brown", "ashlar", "rubble", "plaster", "floor", "deck", "paintwood", "slate", "damask",
 	"checker", "flowerpaper", "rug_red", "rug_green", "dirt", "grass", "bark", "cloth", "iron", "varnish", "ivy", "porcelain", "books", "sack", "leaves", "gravel",
-	"trim_furniture", "trim_metal", "trim_props", "trim_cloth", "limewash", "paintings"]
+	"trim_furniture", "trim_metal", "trim_props", "trim_cloth", "limewash", "paintings", "paint"]
 const METRES := {"cobble": 2.0, "flagstone": 2.4, "brick_red": 2.0, "brick_brown": 2.0, "ashlar": 3.0, "rubble": 2.6, "plaster": 3.0, "floor": 2.0, "deck": 2.0,
 	"paintwood": 1.0, "slate": 2.6, "damask": 1.6, "checker": 1.8, "flowerpaper": 1.4, "dirt": 3.0, "grass": 2.6, "bark": 1.6, "cloth": 0.5, "iron": 0.7,
-	"varnish": 1.2, "ivy": 1.6, "porcelain": 1.0, "books": 1.0, "sack": 0.6, "leaves": 1.4, "gravel": 2.0, "limewash": 3.0, "paintings": 1.0}
+	"varnish": 1.2, "ivy": 1.6, "porcelain": 1.0, "books": 1.0, "sack": 0.6, "leaves": 1.4, "gravel": 2.0, "limewash": 3.0, "paintings": 1.0, "paint": 1.6}
 const GRAINED := ["floor", "deck", "paintwood", "varnish", "bark"]
 const METAL := ["iron", "trim_metal"]
 const Air = preload("res://scripts/games/turned2/turned2_air.gd")

@@ -1,7 +1,7 @@
 extends Control
 
-## Turned (3D): her notebook, open over the world. Left page: what to do now and what she carries. Right page:
-## what she has found out, the newest first. Two more double pages: the city (errands and finds) and the map
+## Turned (3D): her notebook, open over the world. Left page: what to do now. Right page: what she has found out, the newest
+## first. More double pages: the inventory (what she carries, wears, and the old man's list), the city (errands and finds), the map
 ## (turned2_map.gd). Nothing scrolls: what does not fit is on the next leaf (‹ › under the page, a swipe, the wheel, ← →).
 
 const T = preload("res://scripts/games/turned2/turned2_tuning.gd")
@@ -10,6 +10,7 @@ const SceneText = preload("res://scripts/games/turned2/turned2_scene_text.gd")
 const Cards = preload("res://scripts/games/turned2/turned2_cards.gd")
 const City = preload("res://scripts/games/turned2/turned2_city.gd")
 const MapView = preload("res://scripts/games/turned2/turned2_map.gd")
+const Clothes = preload("res://scripts/games/turned2/turned2_clothes.gd")
 const Plate = preload("res://scripts/games/turned2/turned2_plate.gd")
 const TSfx = preload("res://scripts/games/turned2/turned2_sfx.gd")
 
@@ -18,6 +19,11 @@ const PAGE_EDGE := Color("a88f63")
 const LEATHER := Color("2b1712")
 const INK := Color("2a1c14")
 const RED := Color("7c1d1a")
+const PAGES := ["story", "things", "city", "map"]
+## What can be used straight from the inventory: thing -> the word on its button.
+const USES := {"garlic": "eat"}
+## The plants of the old man's list, as the dialogue takes them off it (dose:<id>), in the order of the page.
+const PLANTS := ["garlic", "aloe", "kalanchoe", "rosemary", "dandelion", "honeysuckle", "dragons_tongue", "morning_glory", "cactus", "lucia", "nightshade"]
 
 var hud = null                        # turned2_hud.gd
 var _left: Control
@@ -25,7 +31,7 @@ var _right: Control
 var _turn := {}                       # page -> its "‹ 1 / 3 ›" row
 var _held := Vector2.INF
 var _close: Button
-var _tabs := {}                       # "story", "city" (errands and finds), "map" -> its button over the book
+var _tabs := {}                       # "story", "things" (the inventory), "city" (errands and finds), "map" -> its button over the book
 var _at := "story"                    # the double page that is open
 var _map: Control
 var _t := 0.0
@@ -52,7 +58,7 @@ func _ready() -> void:
 	_map.hud = hud
 	_map.visible = false
 	add_child(_map)
-	for id in ["story", "city", "map"]:
+	for id in PAGES:
 		var t := Button.new()
 		t.flat = true
 		t.focus_mode = Control.FOCUS_NONE
@@ -125,7 +131,7 @@ func button(id: String) -> void:
 				(_pics[_pick] as BaseButton).pressed.emit()
 
 func _next_tab(by: int) -> void:
-	var there: Array = ["story", "city", "map"].filter(func(t): return t == "story" or (has_city() if t == "city" else has_map()))
+	var there: Array = PAGES.filter(func(t): return t in ["story", "things"] or (has_city() if t == "city" else has_map()))
 	show_page(there[posmod(there.find(_at) + by, there.size())])
 
 ## The sticks: over the map they move it and bring it nearer; in the pages left and right turn a leaf, up and down pick one of her things.
@@ -245,7 +251,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 
-## Turns to a double page: "story", "city" or "map".
+## Turns to a double page: "story", "things", "city" or "map".
 func show_page(id: String) -> void:
 	if id == _at or (id == "city" and not has_city()) or (id == "map" and not has_map()):
 		return
@@ -264,13 +270,16 @@ func has_city() -> bool:
 func has_map() -> bool:
 	return hud.engine != null and (hud.engine.has_flag("been_street") or hud.engine.path != "" or hud.engine.has_flag("bar_scene"))
 
+func on_things() -> bool:
+	return visible and _at == "things"
+
 func on_map() -> bool:
 	return visible and _at == "map"
 
 func open(tab: String) -> void:
 	visible = true
 	_t = 0.0
-	_at = "city" if tab == "city" and has_city() else ("map" if tab == "map" and has_map() else "story")
+	_at = "city" if tab == "city" and has_city() else ("map" if tab == "map" and has_map() else ("things" if tab == "things" else "story"))
 	_fill()
 	_lay_out()
 	for p in [_left, _right]:
@@ -336,12 +345,12 @@ func _lay_out() -> void:
 	_close.position = Vector2(minf(b.end.x + 4 * k, size.x - 60 * k), maxf(b.position.y - 30 * k, 6.0))
 	# the pages of the notebook, over the book from the right: the open one bright, the others dim
 	var x := b.end.x - 24 * k
-	for id in ["map", "city", "story"]:
+	for id in ["map", "city", "things", "story"]:
 		var t: Button = _tabs[id]
-		t.visible = has_city() and id == "city" or has_map() and id == "map" or id == "story" and (has_city() or has_map())
+		t.visible = id in ["story", "things"] or has_city() and id == "city" or has_map() and id == "map"
 		if not t.visible:
 			continue
-		t.text = tr(Text.UI[id])
+		t.text = tr(Text.UI["bag" if id == "things" else id])
 		for s in ["font_color", "font_hover_color", "font_pressed_color"]:
 			t.add_theme_color_override(s, Color("f0c478") if id == _at else Color("d9a860", 0.55))
 		t.add_theme_font_override("font", hud.title_font())
@@ -385,17 +394,12 @@ func _fill() -> void:
 	if _at == "city":
 		_fill_city(e, head, body)
 		return
+	if _at == "things":
+		_fill_things(e, head, body)
+		return
 	var l := _list(_left)
 	l.add_child(_label(tr(Text.UI["missions"]), 25, RED, head))
 	l.add_child(_label(tr(Text.MISSIONS.get(e.mission, Text.UI["no_mission"])), 23, INK, body))
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 10 * _k()
-	l.add_child(gap)
-	l.add_child(_label(tr(Text.UI["items"]), 25, RED, head))
-	if e.items.is_empty():
-		l.add_child(_label(tr(Text.UI["items_empty"]), 20, Color(INK, 0.7), body))
-	for id in e.items:
-		_item(l, str(id), e, body)
 	var r := _list(_right)
 	r.add_child(_label(tr(Text.UI["journal"]), 25, RED, head))
 	if e.journal.is_empty():
@@ -408,6 +412,33 @@ func _fill() -> void:
 			line.color = Color(INK, 0.16)
 			line.custom_minimum_size.y = maxf(1.0, _k())
 			r.add_child(line)
+
+## The inventory: on the left what she carries, on the right what she wears and how far the old man's list has got.
+func _fill_things(e, head: Font, body: Font) -> void:
+	var l := _list(_left)
+	l.add_child(_label(tr(Text.UI["items"]), 25, RED, head))
+	if e.items.is_empty():
+		l.add_child(_label(tr(Text.UI["items_empty"]), 20, Color(INK, 0.7), body))
+	var order: Array = e.items.filter(func(i): return USES.has(i)) + e.items.filter(func(i): return not USES.has(i))      # what can be used stands first
+	for id in order:
+		_item(l, str(id), e, body)
+	var r := _list(_right)
+	r.add_child(_label(tr(Text.UI["wearing"]), 25, RED, head))
+	r.add_child(_label(tr(Clothes.name_of(e)), 20, INK, body))
+	if e.has_item("list"):
+		var gap := Control.new()
+		gap.custom_minimum_size.y = 6 * _k()
+		r.add_child(gap)
+		r.add_child(_label(tr(Text.UI["old_list"]), 25, RED, head))
+		var names: PackedStringArray = tr(SceneText.CARDS["list"]["text"]).split("\n")
+		var two := GridContainer.new()
+		two.columns = 2
+		two.add_theme_constant_override("h_separation", int(14 * _k()))
+		two.add_theme_constant_override("v_separation", int(7 * _k()))
+		for i in mini(names.size(), PLANTS.size()):
+			var had: bool = PLANTS[i] in e.ingredients
+			two.add_child(_label(("✓  " if had else "○  ") + names[i], 19, Color(INK, 0.55) if had else INK, body))
+		r.add_child(two)
 
 ## The city: on the left who has asked her for what, on the right what she has found lying about.
 func _fill_city(e, head: Font, body: Font) -> void:
@@ -475,11 +506,76 @@ func _item(l: VBoxContainer, id: String, e, body: Font) -> void:
 			b.pressed.connect(hud.card_requested.emit.bind(card_id))
 			row.add_child(b)
 			_pics.append(b)
+	else:
+		row.add_child(_drawn(id))
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(v)
 	v.add_child(_label(tr(str(Text.ITEMS.get(id, {}).get("name", id))), 21, INK, hud.title_font()))
 	v.add_child(_label(tr(item_desc(id, e)), 18, Color(INK, 0.86), body))
+	if USES.has(id):
+		var u := Button.new()
+		u.text = tr(Text.UI[USES[id]])
+		u.focus_mode = Control.FOCUS_NONE
+		u.custom_minimum_size = Vector2(104, 54) * _k()
+		u.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		u.add_theme_font_override("font", hud.title_font())
+		u.add_theme_font_size_override("font_size", hud._fs(20))
+		for s in ["font_color", "font_hover_color", "font_pressed_color"]:
+			u.add_theme_color_override(s, PAGE)
+		for s in ["normal", "hover", "pressed"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = RED if s == "normal" else RED.lightened(0.15)
+			sb.set_corner_radius_all(int(4 * _k()))
+			sb.set_content_margin_all(8 * _k())
+			u.add_theme_stylebox_override(s, sb)
+		u.pressed.connect(hud.item_used.emit.bind(id))
+		row.add_child(u)
+		_pics.append(u)
+
+## A thing nobody has painted: a few strokes of ink on a square of paper.
+func _drawn(id: String) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(104, 104) * _k()
+	c.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(_ink.bind(c, id))
+	return c
+
+func _ink(c: Control, id: String) -> void:
+	var s: float = c.custom_minimum_size.x
+	c.draw_rect(Rect2(0, 0, s, s), PAGE.darkened(0.12))
+	c.draw_rect(Rect2(0, 0, s, s), Color(INK, 0.5), false, 1.5 * _k())
+	var at := func(x: float, y: float) -> Vector2: return Vector2(x, y) * s
+	var w := 2.2 * _k()
+	match id:
+		"garlic":
+			for q in [[0.30, 0.60], [0.50, 0.46], [0.69, 0.62]]:
+				var bulb := PackedVector2Array()
+				for i in 25:
+					var t := TAU * i / 24.0
+					var r: float = 0.15 * (1.0 + 0.55 * pow(maxf(0.0, -sin(t)), 5.0))
+					bulb.append(at.call(q[0] + cos(t) * r * 0.82, q[1] + sin(t) * r))
+				c.draw_colored_polygon(bulb, Color("efe6d2"))
+				c.draw_polyline(bulb, INK, w)
+				for x in [-0.05, 0.05]:
+					c.draw_polyline(PackedVector2Array([at.call(q[0], q[1] - 0.19), at.call(q[0] + x, q[1] - 0.02), at.call(q[0] + x * 0.7, q[1] + 0.13)]), Color(INK, 0.5), w * 0.6)
+		"aloe":
+			c.draw_colored_polygon(PackedVector2Array([at.call(0.24, 0.84), at.call(0.40, 0.42), at.call(0.74, 0.14), at.call(0.60, 0.56), at.call(0.38, 0.88)]), Color("6f8a6a"))
+			c.draw_polyline(PackedVector2Array([at.call(0.24, 0.84), at.call(0.40, 0.42), at.call(0.74, 0.14), at.call(0.60, 0.56), at.call(0.38, 0.88), at.call(0.24, 0.84)]), INK, w)
+		"watch_new", "watch_cloth":
+			if id == "watch_cloth":
+				c.draw_colored_polygon(PackedVector2Array([at.call(0.10, 0.52), at.call(0.34, 0.14), at.call(0.88, 0.30), at.call(0.80, 0.84), at.call(0.24, 0.88)]), Color("e7dcc4"))
+			c.draw_circle(at.call(0.5, 0.56), 0.24 * s, Color("c9ccd0"))
+			c.draw_arc(at.call(0.5, 0.56), 0.24 * s, 0.0, TAU, 32, INK, w)
+			c.draw_arc(at.call(0.5, 0.26), 0.055 * s, 0.0, TAU, 16, INK, w)
+			c.draw_line(at.call(0.5, 0.56), at.call(0.5, 0.40), INK, w)
+			c.draw_line(at.call(0.5, 0.56), at.call(0.60, 0.62), INK, w)
+			if id == "watch_cloth":
+				c.draw_polyline(PackedVector2Array([at.call(0.38, 0.40), at.call(0.50, 0.53), at.call(0.46, 0.62), at.call(0.60, 0.74)]), Color(INK, 0.6), w * 0.6)
+		_:
+			var q := str(Text.ITEMS.get(id, {}).get("name", id)).left(1)
+			c.draw_string(hud.title_font(), Vector2(0, s * 0.68), q, HORIZONTAL_ALIGNMENT_CENTER, s, int(s * 0.5), Color(INK, 0.7))
 
 ## An item's description (English): the first variant whose flag is set, else the plain one.
 static func item_desc(id: String, e) -> String:

@@ -1340,6 +1340,13 @@ PEOPLE = {
     # ... and in the stranger's coat (heavy, charcoal, too good a fit)
     "you_coat": {"sex": "Female", "px": 2048, "open_neck": True, "shirt": "#d9cdb2", "vest": "#4a3524", "coat": "#23242b", "coat_pat": "tweed", "coat2": "#3b3d47", "lapel": "#17171c", "double": True,
                  "hem": 0.30, "skirt": "#2b2623", "shoes": "#241710", "button": "#7d6a45", "hair": ["Hair_Long"], "locks": True},
+    # her wardrobe (owner 2027-01-02: "a variety of outfits"). "like": the same cut as that one, so only the cloth is painted anew (no model of its own).
+    "you_blue": {"like": "you", "shirt": "#dfdccf", "vest": "#2f4a66", "vest_pat": "stripe", "vest2": "#3d5c7b", "skirt": "#2c4763", "skirt_pat": "stripe", "skirt2": "#3b5876", "button": "#c9ccd0", "shoes": "#1d1715"},
+    "you_red": {"like": "you", "shirt": "#3a1218", "vest": "#5e1822", "vest_pat": "plain", "skirt": "#551620", "skirt_pat": "wool", "button": "#b08d45", "shoes": "#171112"},
+    "you_black": {"like": "you", "shirt": "#1e1c21", "vest": "#151417", "vest_pat": "stripe", "vest2": "#232127", "skirt": "#141316", "skirt_pat": "wool", "button": "#3a383d", "shoes": "#0f0e10"},
+    "you_green": {"sex": "Female", "px": 2048, "open_neck": True, "shirt": "#e2dac4", "vest": "#8a7648", "jacket": "#2f4a38", "coat_pat": "tweed", "coat2": "#3f5d48", "lapel": "#22372a", "double": True,
+                  "skirt": "#2b4434", "skirt_pat": "wool", "shoes": "#241710", "button": "#b08d45", "hair": ["Hair_Long"], "locks": True},
+    "you_grey": {"like": "you_green", "shirt": "#efe9da", "vest": "#6f6a72", "jacket": "#85868c", "coat_pat": "herring", "coat2": "#95969c", "lapel": "#5b5c64", "skirt": "#7c7d84", "skirt_pat": "wool", "button": "#dcd8cc", "shoes": "#2a2628"},
     "scarf": {"sex": "Female", "only": "scarf"},
     "watcher": {"sex": "Male", "coat": "#4a4d55", "coat_pat": "wool", "vest": "#2b2d33", "trousers": "#26262b", "hat": "bowler", "hat_col": "#17171a", "cravat": "#1a2230", "hem": 0.40, "velvet": True},
     "vendor": {"sex": "Male", "rolled": True, "vest": "#5d4a36", "trousers": "#3a332c", "apron": "#d8cfbb", "hat": "cap", "hat_col": "#d6cdb9", "cravat": "", "shirt": "#c9bda3", "hair": ["Hair_Beard"]},
@@ -1349,7 +1356,7 @@ PEOPLE = {
     "lamplighter": {"sex": "Male", "jacket": "#4a3a28", "coat_pat": "tweed", "coat2": "#5e4c36", "vest": "#2e2a24", "trousers": "#33302c", "hat": "cap", "hat_col": "#2f2b27", "cravat": "#6b2a20"},
     "tavernkeep": {"sex": "Male", "rolled": True, "vest": "#4a1f1c", "vest_pat": "stripe", "vest2": "#6c3a2e", "trousers": "#231f1f", "apron": "#b9ad95", "cravat": "", "chain": True,
                    "hair": ["Hair_SimpleParted", "Hair_Beard"], "shirt": "#cfc4ab"},
-    "witness": {"sex": "Male", "jacket": "#33352f", "coat_pat": "herring", "coat2": "#44463d", "vest": "#26231f", "trousers": "#2a2826", "hat": "cap", "hat_col": "#33352f", "cravat": "#4a4f58"},
+    "witness": {"sex": "Male", "jacket": "#33352f", "coat_pat": "herring", "coat2": "#44463d", "vest": "#26231f", "trousers": "#2a2826", "cravat": "#4a4f58", "hair": ["Hair_SimpleParted"]},
     "shopkeeper": {"sex": "Male", "vest": "#3d3020", "vest_pat": "check", "vest2": "#6b5430", "trousers": "#2b2724", "cravat": "#5a1f1a", "chain": True, "hair": ["Hair_Buzzed", "Hair_Beard"], "shirt": "#d9d0bb"},
     "owner": {"sex": "Male", "coat": "#463728", "coat_pat": "tweed", "coat2": "#5b4935", "vest": "#3d3020", "trousers": "#2b2724", "cravat": "#5a1f1a", "hem": 0.42, "hair": ["Hair_Buzzed", "Hair_Beard"]},
     # phase 1: the priest who was sent away (black, buttoned, long out of use) and the vampire hunter as she finds him
@@ -1397,6 +1404,8 @@ PEOPLE = {
 
 def build(lib, pid, bodies):
     o = PEOPLE[pid]
+    if "like" in o:
+        o = dict(PEOPLE[o["like"]], **o)
     sex = o["sex"]
     who = (sex, bool(o.get("child")))
     if who not in bodies:
@@ -1446,7 +1455,8 @@ def build(lib, pid, bodies):
         hair[-1]["c"][:, 0] = 1.0
     surf.append(merge(hair, "hair"))
     surf.append(cloth_surface(cl))
-    write_glb(os.path.join(OUT, pid + ".glb"), b, surf)
+    if "like" not in o:
+        write_glb(os.path.join(OUT, pid + ".glb"), b, surf)
     return b, surf, sh
 
 
@@ -1535,7 +1545,7 @@ def main():
     bodies, jobs = {}, []
     for pid in a.ids or list(PEOPLE):
         b, surf, sh = build(a.lib, pid, bodies)
-        print(pid, sum(len(s["f"]) for s in surf), "triangles", os.path.getsize(os.path.join(OUT, pid + ".glb")) // 1024, "KB")
+        print(pid, sum(len(s["f"]) for s in surf), "triangles", os.path.getsize(os.path.join(OUT, pid + (".webp" if "like" in PEOPLE[pid] else ".glb"))) // 1024, "KB")
         jobs.append((pid, b, surf, sh))
     if a.preview:
         preview(jobs, a.preview)

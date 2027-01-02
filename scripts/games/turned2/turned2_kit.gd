@@ -609,13 +609,14 @@ func railings(a: Vector3, c: Vector3, h: float = 1.15, solid: bool = true) -> vo
 	b.use("ashlar", STONE.darkened(0.2))
 	b.box((a + c) * 0.5 + Vector3(0, 0.10, 0), Vector3(ln, 0.20, 0.24), 0.02, Basis(Vector3.UP, yaw))
 	b.use("iron", Color(0.36, 0.38, 0.40))
+	var thick := 1.35 if h > 1.6 else 1.0                    # a tall fence has stouter bars
 	for y in [0.32, h - 0.12]:
-		b.box((a + c) * 0.5 + Vector3(0, y, 0), Vector3(ln, 0.028, 0.028), 0.0, Basis(Vector3.UP, yaw))
+		b.box((a + c) * 0.5 + Vector3(0, y, 0), Vector3(ln, 0.028, 0.028) * Vector3(1, thick, thick), 0.0, Basis(Vector3.UP, yaw))
 	var n := int(ln / 0.14)
 	for i in n + 1:
 		var p := a + d * (ln * i / n)
 		var big := i % 10 == 0
-		var r := 0.020 if big else 0.0095
+		var r := (0.020 if big else 0.0095) * thick
 		b.lathe(p + Vector3(0, 0.2, 0), [Vector2(r, 0), Vector2(r, h - 0.2), Vector2(r * 2.1, h - 0.17), Vector2(0, h - 0.03 if not big else h + 0.02)], 5 if not big else 7)
 	if solid:
 		b.solid((a + c) * 0.5 + Vector3(0, 0.8, 0), Vector3(ln, 1.6, 0.2), yaw, true)

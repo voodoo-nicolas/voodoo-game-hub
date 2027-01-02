@@ -15,6 +15,8 @@ signal pause_pressed
 signal menu_toggled(open: bool)
 signal dialogue_option(index: int)
 signal card_requested(id: String)
+## Something she carries is used (the inventory in the notebook).
+signal item_used(id: String)
 ## The camera is turned: how far, and with what ("mouse", "touch").
 signal looked(rel: Vector2, how: String)
 ## The camera comes nearer (-) or goes further off (+); 0 = the next of its three distances.
@@ -67,6 +69,10 @@ var _mission := ""
 var _mission_h := 0.0                 # how much its second line takes
 var _mission_t := 99.0                # seconds since the line changed
 var _note_t := 0.0
+var _had: Array = []                  # what she carried in the last picture, and what has come to it since
+var _got := ""
+var _got_t := 0.0
+var _bag := Rect2()                   # where a finger opens the inventory
 var _cap := {}                        # {"text", "kind", "who", "t", "len"}
 var _banner := ""
 var _banner_t := 0.0
@@ -88,12 +94,14 @@ var _prompt: Control
 var _journal: Control
 var _title_font: Font
 var _body_font: Font
+var _told_font: Font                  # what happens and what she thinks leans; what somebody says stands upright (owner 2027-01-02)
 var _plain := {}
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body_font = _make_body()
+	_told_font = _make_body(true)
 	_title_font = load(TITLE_FONT) if ResourceLoader.exists(TITLE_FONT) else _body_font
 	_black = ColorRect.new()
 	_black.color = Color(0, 0, 0, 1)
@@ -121,10 +129,16 @@ func _ready() -> void:
 	resized.connect(_touch_up)
 
 ## The device's own serif, so nothing has to be shipped; the app's font where there is none.
-static func _make_body() -> Font:
+static func _make_body(leaning: bool = false) -> Font:
 	if OS.has_feature("web"):
-		return ThemeDB.fallback_font
+		if not leaning:
+			return ThemeDB.fallback_font
+		var v := FontVariation.new()                  # no slanted letters of its own: these are pushed over
+		v.base_font = ThemeDB.fallback_font
+		v.variation_transform = Transform2D(Vector2(1.0, 0.2), Vector2(0.0, 1.0), Vector2.ZERO)
+		return v
 	var f := SystemFont.new()
+	f.font_italic = leaning
 	f.font_names = PackedStringArray(["Georgia", "Noto Serif", "Palatino", "serif"])
 	f.fallbacks = [ThemeDB.fallback_font]
 	return f
@@ -393,6 +407,21 @@ func toggle_map() -> void:
 	else:
 		_journal.show_page("map")
 
+## The inventory (key I): opens the notebook at it, turns to it, or closes it again.
+func toggle_items() -> void:
+	if not _rv_target["menu"] or discard_input():
+		return
+	if not menu_open:
+		open_menu("things")
+	elif _journal.on_things():
+		close_menu()
+	else:
+		_journal.show_page("things")
+
+## How the inventory is opened, in the words of what the player holds.
+func items_words() -> String:
+	return {"keys": "To open the inventory: press I.", "gamepad": "To open the inventory: View, then RB."}.get(hands(), "To open the inventory: tap it, at the top right.")
+
 func discard_input() -> bool:
 	return world == null or world.kit_up or world._card_open() or world.mode == "ending"
 
@@ -465,6 +494,8 @@ func _tap(p: Vector2) -> void:
 		a_pressed.emit()
 	elif _rv["mission"] > 0.5 and Rect2(size.x * 0.5 - _compass_w() * 0.5, _compass_y() - 30.0 * _k(), _compass_w(), 60.0 * _k()).has_point(p):
 		toggle_map()
+	elif _bag.size.x > 0.0 and _bag.has_point(p):
+		toggle_items()
 	elif _prompt.visible and Rect2(_prompt.position - Vector2(120, 44) * _k(), Vector2(240, 88) * _k()).has_point(p):
 		a_pressed.emit()
 
@@ -498,6 +529,16 @@ func _process(dt: float) -> void:
 			_hp = lerpf(_hp, engine.hp, 1.0 - exp(-6.0 * dt))
 			_blood = lerpf(_blood, engine.blood, 1.0 - exp(-4.0 * dt))
 			still = false
+	if engine != null and engine.items != _had:
+		for id in engine.items:
+			if not id in _had and _rv["menu"] > 0.0 and world != null and world.mode != "prologue":
+				_got = tr(str(Text.ITEMS.get(id, {}).get("name", id)))
+				_got_t = 7.0
+		_had = engine.items.duplicate()
+		still = false
+	if _got_t > 0.0:
+		_got_t -= dt
+		still = false
 	for q in [["_mission_t", 9.0], ["_place_t", 6.0]]:
 		if get(q[0]) < q[1]:
 			set(q[0], float(get(q[0])) + dt)
@@ -727,18 +768,41 @@ func _draw_corner(k: float, m: Vector4) -> void:
 	var x := size.x - m.z - 6 * k
 	var y := m.y + 18 * k
 	if keys:
-		var names: Array = ["Start", "View", "Y"] if by_pad else ["Esc", "Tab", "M"]
-		for q in [[names[0], 1.0], [names[1], _rv["menu"]], [names[2], _rv["menu"] if _journal.has_map() else 0.0]]:
-			if q[1] <= 0.0:
+		# what each key opens stands beside it, one under the other (owner 2027-01-02: "where is the inventory!?")
+		var names: Array = ["Start", "View", "Y", "View"] if by_pad else ["Esc", "Tab", "M", "I"]
+		var yy := y + 34 * k
+		for q in [[names[3], _rv["menu"], "bag", _got_t], [names[1], _rv["menu"], "book", _note_t], [names[2], _rv["menu"] if _journal.has_map() else 0.0, "map", 0.0], [names[0], 1.0, "pause", 0.0]]:
+			if q[1] <= 0.0 or by_pad and q[2] == "bag":
 				continue
 			var kf := _fs(16)
-			var w := _title_font.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, kf).x + 14 * k
-			var r := Rect2(x - w, y - 12 * k, w, 24 * k)
-			var hot: float = clampf(_note_t, 0.0, 1.0) if q[0] == names[1] else 0.0
+			var w := maxf(_title_font.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, kf).x + 14 * k, 26 * k)
+			var r := Rect2(x - w, yy - 12 * k, w, 24 * k)
+			var hot: float = clampf(q[3], 0.0, 1.0)
+			var tw := _title_font.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, kf).x
 			_art.draw_rect(r, Color(INK, 0.55).lerp(GOLD, hot * (0.6 + 0.4 * sin(_clock * 6.0))))
 			_art.draw_rect(r, Color(GOLD_DIM, 0.8 * q[1]), false, 1.2 * k)
-			_art.draw_string(_title_font, Vector2(r.position.x + 7 * k, y + kf * 0.36), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, kf, Color(PAPER, 0.85 * q[1]).lerp(INK, hot))
-			x -= w + 8 * k
+			_art.draw_string(_title_font, Vector2(r.get_center().x - tw * 0.5, yy + kf * 0.36), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, kf, Color(PAPER, 0.85 * q[1]).lerp(INK, hot))
+			var s0 := tr("Notebook, inventory") if by_pad and q[2] == "book" else tr(Text.UI[q[2]])
+			var sw0 := _body_font.get_string_size(s0, HORIZONTAL_ALIGNMENT_LEFT, -1, kf).x
+			_text(_body_font, Vector2(r.position.x - 9 * k - sw0, yy + kf * 0.36), s0, kf, Color(PAPER, lerpf(0.66, 1.0, hot) * q[1]))
+			if q[2] == ("book" if by_pad else "bag") and _got_t > 0.0:
+				var s1 := "+ " + _got
+				_text(_body_font, Vector2(r.position.x - 24 * k - sw0 - _body_font.get_string_size(s1, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs(18)).x, yy + kf * 0.36), s1, _fs(18), Color(GOLD.lightened(0.25), clampf(_got_t, 0.0, 1.0)))
+			yy += 29 * k
+	_bag = Rect2()
+	if not keys and _rv["menu"] > 0.0:                    # a finger: a button of its own under the hour
+		var bf := _fs(17)
+		var s2 := tr(Text.UI["bag"])
+		var bw := _body_font.get_string_size(s2, HORIZONTAL_ALIGNMENT_LEFT, -1, bf).x + 28 * k
+		var br := Rect2(x - bw, y + 20 * k, bw, 34 * k)
+		_bag = br.grow(9 * k)
+		var hot2: float = clampf(_got_t, 0.0, 1.0)
+		_art.draw_rect(br, Color(INK, 0.60).lerp(GOLD, hot2 * (0.45 + 0.3 * sin(_clock * 6.0))))
+		_art.draw_rect(br, Color(GOLD_DIM, 0.9), false, 1.4 * k)
+		_text(_body_font, Vector2(br.position.x + 14 * k, br.get_center().y + bf * 0.36), s2, bf, Color(PAPER, 0.95))
+		if _got_t > 0.0:
+			var s3 := "+ " + _got
+			_text(_body_font, Vector2(br.position.x - 12 * k - _body_font.get_string_size(s3, HORIZONTAL_ALIGNMENT_LEFT, -1, bf).x, br.get_center().y + bf * 0.36), s3, bf, Color(GOLD.lightened(0.25), hot2))
 	if _rv["mission"] <= 0.0 or clock_text == "":
 		return
 	var fs := _fs(20)
@@ -912,21 +976,22 @@ func _pills_top() -> float:
 func _draw_caption(k: float, m: Vector4) -> void:
 	var a := minf(smoothstep(0.0, 0.35, _cap.t), 1.0 - smoothstep(_cap.len - 0.45, _cap.len, _cap.t))
 	var fs := _fs(24)
+	var font := _told_font if _cap.kind == "inner" else _body_font
 	var w := minf(size.x * 0.62, 860.0 * k)
-	var lines := _wrap(_body_font, _cap.text, w, fs)
+	var lines := _wrap(font, _cap.text, w, fs)
 	var lh := fs * 1.34
 	var foot := minf(size.y - m.w - 34 * k, _pills_top() - fs * 0.75)
 	var y := foot - lh * (lines.size() - 1)
 	var widest := 0.0
 	for s in lines:
-		widest = maxf(widest, _body_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		widest = maxf(widest, font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	var top := y - fs * 1.15 - (fs * 1.0 if _cap.who != "" else 0.0)
 	_cap_box = Rect2(size.x * 0.5 - widest * 0.5, top, widest, foot + fs * 0.6 - top)
 	_glow_strip(_art, Rect2(size.x * 0.5 - widest * 0.5 - 90 * k, top, widest + 180 * k, foot + fs * 0.6 - top), 0.58 * a)
 	if _cap.who != "":
 		_text(_title_font, Vector2(size.x * 0.5 - w * 0.5, y - lh * 0.95), _cap.who, _fs(17), Color(GOLD, a), HORIZONTAL_ALIGNMENT_CENTER, w)
 	for s in lines:
-		_text(_body_font, Vector2(size.x * 0.5 - w * 0.5, y), s, fs, Color(THOUGHT if _cap.kind == "inner" else PAPER, a), HORIZONTAL_ALIGNMENT_CENTER, w)
+		_text(font, Vector2(size.x * 0.5 - w * 0.5, y), s, fs, Color(THOUGHT if _cap.kind == "inner" else PAPER, a), HORIZONTAL_ALIGNMENT_CENTER, w)
 		y += lh
 
 func _draw_dialogue(k: float, m: Vector4) -> void:
@@ -936,7 +1001,8 @@ func _draw_dialogue(k: float, m: Vector4) -> void:
 	var fs := _fs(27)
 	var w := minf(size.x * 0.70, 980.0 * k)
 	var full := str(_dlg.get("text", ""))
-	var lines := _wrap(_body_font, full, w, fs)
+	var font := _told_font if thought else _body_font
+	var lines := _wrap(font, full, w, fs)
 	var lh := fs * 1.32
 	var opts: Array = _dlg.get("options", []) if choice else []
 	var typed := dialogue_typed()
@@ -959,8 +1025,8 @@ func _draw_dialogue(k: float, m: Vector4) -> void:
 		if left <= 0:
 			break
 		# each line is centred by its full width, so nothing slides while it types out
-		var x := size.x * 0.5 - _body_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5
-		_text(_body_font, Vector2(x, y), s.substr(0, left), fs, THOUGHT if thought else PAPER)
+		var x := size.x * 0.5 - font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5
+		_text(font, Vector2(x, y), s.substr(0, left), fs, THOUGHT if thought else PAPER)
 		left -= s.length() + 1
 		y += lh
 	_choice_rects = []

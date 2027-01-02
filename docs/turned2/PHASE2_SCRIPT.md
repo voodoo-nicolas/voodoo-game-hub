@@ -60,7 +60,7 @@ Phase 1 ended at the hunter. From there the story has two roads, and this script
   - `13A.14` **[ Say nothing ]**
     - `13A.15` *I look at the bottles. She waits, and then she nods, as if I had told her.*
     - `13A.16` **HEALER:** Those who come at midnight do not want to be asked. Good. I do not like answers.
-- `13A.17` **HEALER:** Kalanchoe I have. A cactus I have, two kinds, and they both bite. ★
+- `13A.17` **HEALER:** Kalanchoe I have. Rosemary, dandelion, honeysuckle, dragon's tongue, morning glory, all dried. And a barrel fruit cactus, which bites. ★
 - `13A.18` **HEALER:** Nightshade I also have. That one is for you alone. For him it is poison. For you, it is medicine. ★
 - `13A.19` **MAN FROM THE BAR:** How do you know which of us is which?
 - `13A.20` **HEALER:** You are blushing. She is not.
@@ -86,7 +86,7 @@ Phase 1 ended at the hunter. From there the story has two roads, and this script
 ### What she gives
 
 - `13A.34` *Kalanchoe. It is sour, and it makes my teeth ache. The thirst steps back.* ★
-- `13A.35` *Three more lines crossed out. One still open, and whatever is over the page.*
+- `13A.35` *Eight more lines crossed out. Only one is still open.*
 - `13A.36` **HEALER:** Santa Lucia I do not have. Nobody has, this winter. When your eyes get worse, come back all the same. ★
 
 ## Scene 14A. The church (Sunday evening)
@@ -339,7 +339,7 @@ Phase 1 ended at the hunter. From there the story has two roads, and this script
 
 ### Notebook
 
-- `X.11` *The healer:* She keeps the apothecary on my street and does not ask questions. She has kalanchoe, two kinds of cactus, and nightshade: poison for him, medicine for me. ★
+- `X.11` *The healer:* She keeps the apothecary on my street and does not ask questions. She had eight plants of the list, and one of them is nightshade: poison for him, medicine for me. ★
 - `X.12` *Two drops:* There is something in my blood that she has never seen. It is in his too, and nobody ever bit him. We were born with it. ★
 - `X.13` *The tree:* My great-grandfather and his great-great-grandmother hang on the same branch. We are cousins, a long way apart. That is why there were two notes. ★
 - `X.14` *Lilith:* The first of them. A thousand years ago all her children were turned, except one little girl. We come from the girl. ★

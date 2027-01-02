@@ -9,6 +9,9 @@ extends Node3D
 
 const Mats = preload("res://scripts/games/turned2/turned2_mats.gd")
 const DIR := "res://games/turned2/people/"
+const Clothes = preload("res://scripts/games/turned2/turned2_clothes.gd")
+const HERS := Color(0.30, 0.142, 0.078)        # her hair
+const HANDS := 0.88                            # her hands beside the model's (owner 2027-01-02: "a little too big")
 const WOMEN := ["you", "you_coat", "parasol", "maid", "widow", "healer", "grey", "flowers", "washer"]
 const HAIR := {"you": Color(0.30, 0.142, 0.078), "you_coat": Color(0.30, 0.142, 0.078), "tavernkeep": Color(0.20, 0.10, 0.05), "vendor": Color(0.16, 0.10, 0.06),
 	"coachman": Color(0.12, 0.10, 0.09), "shopkeeper": Color(0.30, 0.28, 0.26), "owner": Color(0.30, 0.28, 0.26), "docker": Color(0.09, 0.07, 0.06),
@@ -43,6 +46,7 @@ var sneaking := false
 var hobble := 0.0
 var held := {}                 # hand bone -> Node3D
 var _root: Node3D
+var _hers := false                  # this is her, in whatever she wears
 var _look := Vector3.INF
 var _look_k := 0.0
 var _look_now := Vector3.ZERO  # yaw, pitch, -
@@ -61,30 +65,33 @@ func set_up(p_id: String, lv: int, mats: Mats) -> void:
 	id = p_id
 	level = lv
 	name = id.capitalize().replace(" ", "")
-	_root = (load(DIR + id + ".glb") as PackedScene).instantiate()
+	var of := Clothes.files(id)
+	_hers = id.begins_with("you")
+	_root = (load(DIR + of[0] + ".glb") as PackedScene).instantiate()
 	add_child(_root)
 	skel = _find_skel(_root)
 	for mi in _find_meshes(_root):
 		body = mi
-	var fem := id in WOMEN
+	var fem := id in WOMEN or _hers
 	var h := "hair2" if fem else "hair1"
 	skin = mats.make(Mats.SKIN, ["SSS"] if lv >= 3 and preload("res://scripts/games/turned2/turned2_look.gd").forward_plus() else [])
 	skin.set_shader_parameter("tex", load(DIR + "tex/skin_%s.webp" % ("f" if fem else "m")))
 	skin.set_shader_parameter("nrm", load(DIR + "tex/skin_%s_n.webp" % ("f" if fem else "m")))
 	skin.set_shader_parameter("tone", TONE.get(id, Color(1.0, 0.94, 0.91)))
-	skin.set_shader_parameter("pale", 0.62 if id.begins_with("you") else float(PALE.get(id, 0.05)))
+	skin.set_shader_parameter("pale", 0.62 if _hers else float(PALE.get(id, 0.05)))
 	hair = mats.make(Mats.HAIR)
 	hair.set_shader_parameter("tex", load(DIR + "tex/%s.webp" % h))
 	hair.set_shader_parameter("nrm", load(DIR + "tex/%s_n.webp" % h))
-	hair.set_shader_parameter("puff", 0.020 if id == "you_coat" else 0.0)      # it lies on the coat, not in it
-	hair.set_shader_parameter("tone", HAIR.get(id, Color(0.15, 0.09, 0.055)))
+	hair.set_shader_parameter("puff", 0.020 if id == "you_coat" else (0.008 if of[0] == "you_green" else 0.0))      # it lies on the coat, not in it
+	hair.set_shader_parameter("tone", HAIR.get(id, HERS if _hers else Color(0.15, 0.09, 0.055)))
 	cloth = mats.make(Mats.CLOTH)
-	cloth.set_shader_parameter("sheet", load(DIR + id + ".webp") if ResourceLoader.exists(DIR + id + ".webp") else null)
+	_bed()
+	cloth.set_shader_parameter("sheet", load(DIR + of[1] + ".webp") if ResourceLoader.exists(DIR + of[1] + ".webp") else null)
 	var eye := mats.make(Mats.EYE)
 	eye.set_shader_parameter("tex", load(DIR + "tex/eye.webp"))
 	_lv = lv
 	_dress(body, {"skin": skin, "hair": hair, "cloth": cloth, "eyes": eye})
-	_root.scale = Vector3(float(BUILT.get(id, 1.0)), 1.0, float(BUILT.get(id, 1.0))) * float(TALL.get(id, 1.0))
+	_root.scale = Vector3(float(BUILT.get(id, 1.0)), 1.0, float(BUILT.get(id, 1.0))) * float(TALL.get("you" if _hers else id, 1.0))
 	ap = AnimationPlayer.new()
 	_root.add_child(ap)
 	ap.root_node = ap.get_path_to(skel.get_parent())
@@ -96,7 +103,7 @@ func set_up(p_id: String, lv: int, mats: Mats) -> void:
 	skel.add_child(_mod)
 	play(idle_clip, 0.0)
 	ap.seek(randf() * 2.0, true)
-	_thrift = lv <= 1 and not id.begins_with("you")
+	_thrift = lv <= 1 and not _hers
 	if _thrift:
 		ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 
@@ -216,6 +223,8 @@ func hold(hand: String, thing: Node3D) -> void:
 	skel.add_child(at)
 	at.bone_name = hand
 	at.add_child(thing)
+	if _hers and hand.begins_with("hand"):
+		thing.scale /= HANDS                     # (her hands are smaller, what they hold is not)
 	held[hand] = at
 
 func drop(hand: String) -> void:
@@ -304,6 +313,8 @@ func _process(dt: float) -> void:
 	if speed > 0.1:
 		want.x += sin(ap.current_animation_position / maxf(0.1, ap.current_animation_length) * TAU) * 0.020
 	_lag = _lag.lerp(want, clampf(dt * 6.0, 0.0, 1.0))
+	if bed.w > 0.5:
+		_lag = Vector3.ZERO
 	cloth.set_shader_parameter("lag", _lag)
 	hair.set_shader_parameter("lag", _lag)
 	for h in _reach:
@@ -390,6 +401,12 @@ class Pose extends SkeletonModifier3D:
 			var r: Dictionary = who._reach[h]
 			if r.k > 0.005:
 				_arm(s, str(h), r)
+		if who._hers:
+			for h in ["hand_l", "hand_r"]:
+				var i := s.find_bone(h)
+				var g := s.get_bone_global_pose(i)
+				g.basis = g.basis.orthonormalized() * HANDS
+				s.set_bone_global_pose(i, g)
 		if who.propped > 0.01:
 			for b in ["Head", "neck_01", "spine_02", "spine_03", "hand_r", "hand_l"]:
 				who.real[b] = s.get_bone_global_pose(s.find_bone(b))
@@ -465,3 +482,25 @@ class Pose extends SkeletonModifier3D:
 		var nd: Vector3 = (r.palm as Vector3) - fd * fd.dot(r.palm)
 		nd = nd.normalized()
 		return Quaternion((Basis(fd, nd, fd.cross(nd)) * now.inverse()).orthonormalized())
+
+var bed := Vector4.ZERO              # where this one lies (turned2_mats.gd BED); w 0 = on their feet
+var _bed_way := Vector2(1, 0)
+
+## On a bed: `at` the middle of the body on the mattress, `way` from the feet to the head. Vector3.INF = up again.
+func lie_on(at: Vector3, way: Vector2 = Vector2(1, 0)) -> void:
+	bed = Vector4.ZERO if at == Vector3.INF else Vector4(at.x, at.y, at.z, 1.0)
+	_bed_way = way
+	_bed()
+
+## Under a blanket (true), or on top of the bed.
+var covered := false
+func cover(on: bool) -> void:
+	if on != covered:
+		covered = on
+		_bed()
+
+func _bed() -> void:
+	for m in [cloth, hair]:
+		if m != null:
+			m.set_shader_parameter("bed", Vector4(bed.x, bed.y, bed.z, bed.w * (2.0 if covered else 1.0)))
+			m.set_shader_parameter("bed_way", _bed_way)

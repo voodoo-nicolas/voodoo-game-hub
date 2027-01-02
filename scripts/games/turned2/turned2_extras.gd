@@ -202,11 +202,13 @@ const ACTS := {
 	"shop_list:n16": [["shopkeeper", "drop"]],
 	"home_garlic:n4": [["witness", "show", "garlic"]],
 	"home_garlic:n6": [["witness", "show", "garlic"]],
-	"home_garlic:g1": [["witness", "drop"], ["you", "drink", "clove"], ["", "burn"]],
-	"home_garlic:g2": [["you", "drop"]],
-	"home_garlic:g7": [["you", "read", "page"]],
-	"home_garlic:g8": [["you", "show", "page"]],
-	"home_garlic:g9": [["you", "drop"]],
+	"home_garlic:p1": [["witness", "give", "garlic"]],
+	"home_garlic:p2": [["witness", "drop"]],
+	"home_garlic_eat:g1": [["you", "drink", "clove"], ["", "burn"]],
+	"home_garlic_eat:g2": [["you", "drop"]],
+	"home_garlic_eat:g7": [["you", "read", "page"]],
+	"home_garlic_eat:g8": [["you", "show", "page"]],
+	"home_garlic_eat:g9": [["you", "drop"]],
 	"healer:n9": [["you", "give", "page"]],
 	"healer:n10": [["you", "rest"]],
 	"healer:n13": [["healer", "ask"]],
@@ -319,6 +321,8 @@ func fill(area) -> void:
 	for q in FLOCKS.get(area.id, []):
 		_flock(q)
 	for q in AMBIENCE.get(area.id, []):
+		if q[0] == "clock" and area.id == "cigar_shop" and world.engine.has_flag("watch_broken"):
+			continue                                         # (his clock on the wall was taken for her broken watch, owner 2027-01-02)
 		_loops.append(TSfx.loop(_here, q[0], q[1]))
 
 var _flocks: Array = []              # [the drawing, its material, at night?]
@@ -626,6 +630,35 @@ func _tube(r0: float, r1: float, h: float) -> CylinderMesh:
 	c.radial_segments = 20
 	return c
 
+## The linen of a bandage, once round the arm: threads, and the blood that has soaked through it from the cut (u 0), its edge dried darker.
+static var _linens := {}
+func _stained(wet: bool) -> ImageTexture:
+	if _linens.has(wet):
+		return _linens[wet]
+	const W := 128
+	const H := 96
+	var im := Image.create(W, H, false, Image.FORMAT_RGB8)
+	var fray := FastNoiseLite.new()
+	fray.seed = 7
+	fray.frequency = 0.045
+	var far := 0.74 if wet else 0.40
+	for y in H:
+		for x in W:
+			var a := TAU * x / W
+			var thread := 0.5 + 0.25 * sin(x * 2.2) + 0.25 * sin(y * 2.6)
+			var c := Color(0.74, 0.70, 0.62) * (0.90 + 0.12 * thread)
+			var u := minf(x, W - x) / float(W) * 2.7
+			var v := (y / float(H) - 0.52) * 1.35
+			var d := sqrt(u * u + v * v) + 0.30 * fray.get_noise_3d(cos(a) * 20.0, sin(a) * 20.0, y * 0.8)      # (the same on both sides of the seam)
+			var soak := smoothstep(far, far * 0.45, d)
+			var rim := smoothstep(far * 1.0, far * 0.86, d) * smoothstep(far * 0.62, far * 0.86, d)
+			var red := Color(0.40, 0.060, 0.050) if wet else Color(0.38, 0.13, 0.085)
+			c = c.lerp(red * (0.80 + 0.30 * thread), clampf(soak * (0.92 if wet else 0.66) + rim * 0.30, 0.0, 0.94))
+			im.set_pixel(x, y, Color(c.r, c.g, c.b))
+	im.generate_mipmaps()
+	_linens[wet] = ImageTexture.create_from_image(im)
+	return _linens[wet]
+
 ## An open parasol: eight ribs, the silk a little slack between them, a pale edge. It stands on its handle (0 = where the hand is).
 func _parasol(n: Node3D) -> void:
 	const R := 0.50
@@ -793,16 +826,15 @@ func thing(what: String) -> Node3D:
 		"leaf":
 			_part(n, _tube(0.011, 0.0015, 0.115), _mat(Color(0.20, 0.30, 0.21), 0.35), Vector3(0.02, 0.09, 0.02), Vector3(0.5, 0, 0.9))
 		"bandage", "bandage_wet":
-			var linen := _mat(Color(0.74, 0.70, 0.62), 0.95)
+			var wet: bool = what == "bandage_wet"                  # the blood is IN the linen (owner 2027-01-02: "loose the bubbles, just turn reddish-stained")
 			for i in 5:
-				_part(n, _tube(0.0545 - 0.0015 * (i % 2), 0.0555 - 0.0015 * ((i + 1) % 2), 0.032), linen, Vector3(0, 0.075 + i * 0.026, 0), Vector3(0.10 * (i % 2) - 0.05, 0, 0.07))
-			var wet: bool = what == "bandage_wet"
-			var stain := SphereMesh.new()
-			stain.radius = 0.040 if wet else 0.026
-			stain.height = stain.radius * 2.0
-			var red := _mat(Color(0.20, 0.010, 0.012) if wet else Color(0.17, 0.05, 0.035), 0.12 if wet else 0.9)
-			for q in [[0.115, 0.0, 1.0], [0.150, 0.5, 0.7], [0.085, -0.6, 0.6]]:
-				_part(n, stain, red, Vector3(sin(q[1]) * 0.030, q[0], cos(q[1]) * 0.030))
+				var linen := StandardMaterial3D.new()
+				linen.albedo_texture = _stained(wet)
+				linen.uv1_scale = Vector3(1, 0.4, 1)               # (every turn of it shows its own fifth of the picture)
+				linen.uv1_offset = Vector3(0, (4 - i) * 0.2, 0)
+				linen.roughness = 0.95
+				linen.metallic_specular = 0.2
+				_part(n, _tube(0.0555 + 0.0018 * i - 0.0015 * (i % 2), 0.0570 + 0.0018 * i - 0.0015 * ((i + 1) % 2), 0.032), linen, Vector3(0, 0.075 + i * 0.026, 0), Vector3(0.10 * (i % 2) - 0.05, 0, 0.07))
 	for c in n.get_children():
 		if c is MeshInstance3D and what != "lamp":
 			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if world.level == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON

@@ -526,6 +526,13 @@ def limewash():
     return c, 0.70 + 0.12 * (n - 0.5) + 0.08 * (m - 0.5) + 0.03 * (f - 0.5) - 0.12 * crack, 0.90, 0.007
 
 
+def paint():
+    """A wall somebody has painted in one colour: only the faint drag of the brush and the grain of the plaster under it."""
+    f, g = noise(0.6, 81, 60), noise(1.2, 82, 8)
+    c = flat("#cbc6ba") * (0.985 + 0.02 * f + 0.01 * g)[..., None]
+    return c, 0.5 + 0.30 * (f - 0.5) + 0.25 * (g - 0.5), 0.84, 0.0016
+
+
 def paintings():
     """The canvases in the gilt frames: cuts from the owner's own paintings of Turned 2D (games/turned/art), so the pictures
     on Vellmoor's walls show places she will walk to. A sheet of 1024: five wide ones (512 x 341), two portraits (256 x 341)."""
@@ -567,11 +574,11 @@ LAYERS = [
     ("dirt", dirt), ("grass", grass), ("bark", bark), ("cloth", cloth), ("iron", iron), ("varnish", varnish), ("ivy", ivy),
     ("porcelain", porcelain), ("books", books), ("sack", sack), ("leaves", leaves), ("gravel", gravel),
     ("trim_furniture", trim("Furniture")), ("trim_metal", trim("Metal")), ("trim_props", trim("Props")), ("trim_cloth", trim("Cloth")),
-    ("limewash", limewash), ("paintings", paintings),
+    ("limewash", limewash), ("paintings", paintings), ("paint", paint),
 ]
 METRES = {"cobble": 2.0, "flagstone": 2.4, "brick_red": 2.0, "brick_brown": 2.0, "ashlar": 3.0, "rubble": 2.6, "plaster": 3.0, "floor": 2.0, "deck": 2.0, "paintwood": 1.0,
           "slate": 2.6, "damask": 1.6, "checker": 1.8, "flowerpaper": 1.4, "rug_red": 1.0, "rug_green": 1.0, "dirt": 3.0, "grass": 2.6, "bark": 1.6, "cloth": 0.5, "iron": 0.7,
-          "varnish": 1.2, "ivy": 1.6, "porcelain": 1.0, "books": 1.0, "sack": 0.6, "leaves": 1.4, "gravel": 2.0, "limewash": 3.0, "paintings": 1.0}
+          "varnish": 1.2, "ivy": 1.6, "porcelain": 1.0, "books": 1.0, "sack": 0.6, "leaves": 1.4, "gravel": 2.0, "limewash": 3.0, "paintings": 1.0, "paint": 1.6}
 
 
 def bake(name, fn):

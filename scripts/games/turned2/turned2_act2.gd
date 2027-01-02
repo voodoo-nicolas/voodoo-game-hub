@@ -145,6 +145,8 @@ func things() -> void:
 	var s := shown()
 	for n in s:
 		set_thing(n, s[n])
+	if world.player != null:
+		world.player.who.cover(_in_bed)
 	if is_instance_valid(_watch):
 		_watch.visible = _bundle == "open"
 
@@ -169,7 +171,7 @@ func ready() -> bool:
 				world.start_dialogue("shop_list")
 			return has("met_old_man")
 		"house":
-			if has("list_got") and not "garlic" in e.ingredients:
+			if has("list_got") and not "garlic" in e.ingredients and not has("garlic_given"):
 				world.start_dialogue("home_garlic")
 				return true
 			return has("list_got")
@@ -444,7 +446,7 @@ func before_scene(id: String) -> void:
 		world.player.collision_mask = 0
 		world._sit_up()
 		world.player.who.look(o.who.head())
-	elif id == "home_garlic":
+	elif id == "home_garlic" or id == "home_garlic_eat" and who("witness") != null:
 		var g: Array = world.area.spots["garlic"]
 		world.player.put(g[0], g[1])
 
@@ -478,6 +480,9 @@ func replay() -> void:
 ## A `stage:` event. now: a Resume, so nothing moves, it simply is so.
 func stage(n: String, now: bool = false) -> void:
 	var p = world.player
+	if n.begins_with("wear_"):
+		_wear(n.substr(5), now)
+		return
 	match n:
 		"door_open":
 			_door_open = true
@@ -594,7 +599,22 @@ func _arm(wet: bool) -> void:
 	if s != null:
 		s.who.hold("lowerarm_l", world.extras.thing("bandage_wet" if wet else "bandage"))
 
-## The shopkeeper goes out backwards, and the door closes between them.
+## Another dress out of the wardrobe (or the stranger's coat left at home, or taken again).
+func _wear(what: String, now: bool) -> void:
+	var e = world.engine
+	match what:
+		"coat", "no_coat":
+			e.coat_off = what == "no_coat"
+		_:
+			e.outfit = "" if what == "first" else what
+	if not now:
+		TSfx.play(world, "cloth", -3.0)
+		world.hud.fade = 1.0                               # (behind a blink)
+		world.create_tween().tween_property(world.hud, "fade", 0.0, 0.55)
+	world._make_her()
+
+## The shopkeeper goes to the door, turns round on the threshold, and the door closes between them (owner 2027-01-02: "he should
+## just walk out normally").
 func _leave(now: bool) -> void:
 	var s = who("shopkeeper")
 	if s == null:
@@ -611,17 +631,32 @@ func _leave(now: bool) -> void:
 	var out: Vector3 = world.area.spots["doorway"][0]
 	var tw: Tween = s.create_tween()
 	s.collision_layer = 0
-	s.who.look(world.player.who.head())
-	for q in [out, out + Vector3(0.0, 0.0, 1.9)]:
-		var far: float = Vector2(q.x - s.position.x, q.z - s.position.z).length()
-		tw.tween_callback(_backwards.bind(s))
-		tw.tween_property(s, "position", q, maxf(0.4, far / 0.95) if q == out else 1.7)
+	s.who.look(Vector3.INF)
+	s.who.idle_clip = "Idle_Loop"
+	var turn := func(to: Vector3, seconds: float) -> void:
+		var was: float = s.yaw
+		var by := angle_difference(was, atan2(to.x - s.position.x, to.z - s.position.z))
+		s.create_tween().tween_method(func(k: float):
+			s.yaw = was + by * k
+			s.rotation.y = s.yaw, 0.0, 1.0, seconds)
+	var away := out + Vector3(0.0, 0.0, 2.6)
+	var far: float = Vector2(out.x - s.position.x, out.z - s.position.z).length()
+	tw.tween_callback(turn.bind(out, 0.35))
+	tw.tween_callback(s.who.walk_at.bind(1.15))
+	tw.tween_property(s, "position", out, maxf(0.4, far / 1.15))
+	tw.tween_callback(s.who.walk_at.bind(0.0))
+	tw.tween_callback(func():                                # on the threshold: one look back at her
+		turn.call(world.player.position, 0.5)
+		s.who.look(world.player.who.head()))
+	tw.tween_interval(1.5)
+	tw.tween_callback(func():
+		s.who.look(Vector3.INF)
+		turn.call(away, 0.45))
+	tw.tween_interval(0.25)
+	tw.tween_callback(s.who.walk_at.bind(1.15))
+	tw.tween_property(s, "position", away, 2.2)
 	tw.tween_callback(_shut_door)
 	tw.tween_callback(s.queue_free)
-
-func _backwards(s) -> void:
-	s.face(world.player.position)
-	s.who.play("Walk_Loop", 0.2, -0.62)
 
 func _shut_door() -> void:
 	_door_open = false
@@ -666,6 +701,8 @@ func after_scene(id: String) -> void:
 		listen()
 	elif id == "old_man":
 		world._make_her()                                  # (the scarf is back)
+	elif id == "home_garlic":
+		world.hud.say(world.hud.items_words(), "hint", "", 9.0)
 
 func listen() -> void:
 	_kneel()

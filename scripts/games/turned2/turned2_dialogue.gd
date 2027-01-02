@@ -14,6 +14,7 @@ extends RefCounted
 ## A node with no "next" ends the scene. "if" is a list, all must hold:
 ##   flag:x  !flag:x  item:x  !item:x  journal:x  !journal:x  mission:x  hour>=19.5  hour<6  day>=2
 ##   path:fight  path:embrace  dose:garlic (she has taken it)  with:witness (he walks beside her)
+##   wears:blue (her clothes, turned2_clothes.gd; "first" = those she woke up in, "no_coat" = the stranger's coat stays at home)
 ##   quest:lamps:then (an errand of the city is at this point)  found:flower:daisy
 ## "effects" are applied when the node is shown (an option's when it is chosen):
 ##   flag:x  unflag:x  item:+x  item:-x  journal:x  mission:x
@@ -193,6 +194,9 @@ func _holds_one(c: String) -> bool:
 		r = engine != null and engine.path == c.substr(5)
 	elif c.begins_with("dose:"):
 		r = engine != null and (c.substr(5) in engine.ingredients)
+	elif c.begins_with("wears:"):
+		var what := c.substr(6)
+		r = engine != null and (engine.coat_off if what == "no_coat" else engine.outfit == ("" if what == "first" else what))
 	elif c.begins_with("with:"):
 		r = engine != null and engine.with_her == c.substr(5)
 	elif c.begins_with("quest:"):

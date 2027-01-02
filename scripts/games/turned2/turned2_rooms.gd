@@ -272,27 +272,118 @@ func _fireplace(p: Vector3, yaw: float, burning: bool, stone: String = "ashlar",
 func _frame_clock(x: float, z: float, yaw: float) -> void:      # the tall hall clock, stopped at ten past four
 	var keep: Transform3D = b.xf
 	b.xf = keep * Transform3D(Basis(Vector3.UP, yaw), Vector3(x, 0, z))
-	b.use("varnish", DARKWOOD)
-	b.box(Vector3(0, 0.25, 0.17), Vector3(0.52, 0.50, 0.32), 0.015)
-	b.box(Vector3(0, 1.05, 0.15), Vector3(0.36, 1.12, 0.24), 0.01)
-	b.box(Vector3(0, 1.88, 0.17), Vector3(0.50, 0.56, 0.30), 0.015)
-	b.sweep(Vector3(-0.27, 2.16, 0.32), Vector3(0.27, 2.16, 0.32), Vector3(0, 0, 1), [Vector2(-0.3, 0), Vector2(0.01, 0), Vector2(0.05, 0.05), Vector2(0.05, 0.09), Vector2(-0.3, 0.11)])
-	for s in [-1.0, 0.0, 1.0]:
-		b.lathe(Vector3(s * 0.20, 2.26, 0.20), [Vector2(0.02, 0), Vector2(0.035, 0.04), Vector2(0.012, 0.09), Vector2(0, 0.14)], 8)
-	b.use("porcelain", Color(0.93, 0.89, 0.78))
-	b.lathe(Vector3(0, 1.90, 0.325), [Vector2(0.19, 0), Vector2(0, 0.001)], 24, Basis(Vector3(1, 0, 0), PI * 0.5))
+	var wood := Color(0.34, 0.19, 0.115)
+	var dark := DARKWOOD
+	var facing := Basis(Vector3(1, 0, 0), PI * 0.5)           # what is turned on a lathe looks into the room
+	# the foot: a plinth on four pads, a raised panel, a moulding up to the trunk
+	b.use("varnish", dark)
+	b.box(Vector3(0, 0.055, 0.175), Vector3(0.60, 0.11, 0.35), 0.018)
+	b.use("varnish", wood)
+	b.box(Vector3(0, 0.35, 0.165), Vector3(0.53, 0.50, 0.31), 0.012)
+	b.box(Vector3(0, 0.35, 0.325), Vector3(0.38, 0.34, 0.026), 0.012)
+	b.use("varnish", dark)
+	b.box(Vector3(0, 0.35, 0.338), Vector3(0.28, 0.24, 0.016), 0.008)
+	b.box(Vector3(0, 0.615, 0.160), Vector3(0.50, 0.035, 0.300), 0.012)
+	b.box(Vector3(0, 0.650, 0.152), Vector3(0.445, 0.040, 0.275), 0.014)
+	# the trunk: a long door with an open pane, and behind it the pendulum and the two weights
+	b.use("varnish", wood)
+	for s in [-1.0, 1.0]:
+		b.box(Vector3(s * 0.190, 1.185, 0.140), Vector3(0.036, 1.04, 0.260), 0.006)
+		b.box(Vector3(s * 0.147, 1.185, 0.272), Vector3(0.052, 1.04, 0.030), 0.008)
+		b.lathe(Vector3(s * 0.199, 0.70, 0.262), [Vector2(0.020, 0), Vector2(0.020, 0.05), Vector2(0.012, 0.08), Vector2(0.015, 0.45), Vector2(0.012, 0.88), Vector2(0.020, 0.92), Vector2(0.020, 0.97)], 8)
+	b.box(Vector3(0, 0.715, 0.272), Vector3(0.25, 0.09, 0.030), 0.008)
+	b.box(Vector3(0, 1.665, 0.272), Vector3(0.25, 0.09, 0.030), 0.008)
+	for s in [-1.0, 1.0]:                                     # the pane is round at the top
+		for i in 4:
+			var t := PI * 0.5 * (i + 0.5) / 4.0
+			b.box(Vector3(s * (0.121 + 0.018 * cos(t) - 0.018), 1.60 + 0.020 * sin(t) - 0.010 * (3 - i), 0.272), Vector3(0.030 + 0.020 * i, 0.030, 0.026), 0.004)
+	b.use("varnish", Color(0.12, 0.07, 0.05))
+	b.box(Vector3(0, 1.185, 0.030), Vector3(0.36, 1.04, 0.03))
 	b.use("iron", BRASS)
-	b.lathe(Vector3(0, 1.90, 0.322), [Vector2(0.19, 0), Vector2(0.215, 0.0), Vector2(0.21, 0.018), Vector2(0.19, 0.012)], 24, Basis(Vector3(1, 0, 0), PI * 0.5))
-	b.use("iron", Color(0.12, 0.12, 0.13))
+	b.tube([Vector3(0.0, 1.66, 0.165), Vector3(0.0, 0.94, 0.165)], 0.0065, 0.0065, 6)
+	b.lathe(Vector3(0, 0.90, 0.150), [Vector2(0.0, -0.016), Vector2(0.070, -0.010), Vector2(0.086, 0.0), Vector2(0.080, 0.012), Vector2(0.052, 0.022), Vector2(0.0, 0.028)], 22, facing)
+	for q in [[-0.085, 1.10], [0.085, 1.30]]:
+		b.tube([Vector3(q[0], 1.66, 0.11), Vector3(q[0], q[1] + 0.13, 0.11)], 0.003, 0.003, 4)
+		b.lathe(Vector3(q[0], q[1] - 0.12, 0.11), [Vector2(0.0, 0), Vector2(0.032, 0.008), Vector2(0.035, 0.02), Vector2(0.035, 0.21), Vector2(0.032, 0.225), Vector2(0.008, 0.235), Vector2(0.006, 0.26)], 12)
+	b.box(Vector3(0.147, 1.20, 0.292), Vector3(0.020, 0.060, 0.008), 0.003)      # its keyhole
+	# the hood: mouldings, a case with an arched face between two columns
+	b.use("varnish", dark)
+	b.box(Vector3(0, 1.728, 0.160), Vector3(0.47, 0.040, 0.300), 0.012)
+	b.box(Vector3(0, 1.770, 0.168), Vector3(0.56, 0.046, 0.340), 0.016)
+	b.use("varnish", wood)
+	b.box(Vector3(0, 2.085, 0.145), Vector3(0.50, 0.590, 0.270), 0.010)
+	for s in [-1.0, 1.0]:
+		b.use("varnish", dark)
+		b.lathe(Vector3(s * 0.238, 1.793, 0.305), [Vector2(0.026, 0), Vector2(0.026, 0.03), Vector2(0.017, 0.05), Vector2(0.019, 0.26), Vector2(0.015, 0.50), Vector2(0.024, 0.53), Vector2(0.026, 0.56)], 10)
+		b.use("iron", BRASS)
+		for y in [1.826, 2.308]:
+			b.lathe(Vector3(s * 0.238, y, 0.305), [Vector2(0.022, 0), Vector2(0.026, 0.008), Vector2(0.022, 0.016)], 10)
+	const FY := 2.005                                          # the middle of the face
+	b.use("iron", Color(1.75, 1.28, 0.60))
+	b.box(Vector3(0, FY, 0.283), Vector3(0.400, 0.400, 0.008), 0.0)
+	b.lathe(Vector3(0, 2.165, 0.279), [Vector2(0.165, 0), Vector2(0.165, 0.008), Vector2(0, 0.0081)], 26, facing)
+	b.use("cloth", Color(0.10, 0.15, 0.24))                   # the sky over it, with the moon that once went round
+	b.lathe(Vector3(0, 2.205, 0.286), [Vector2(0.105, 0), Vector2(0.105, 0.002), Vector2(0, 0.0021)], 22, facing)
+	b.use("porcelain", Color(0.95, 0.90, 0.74))
+	b.lathe(Vector3(0.012, 2.243, 0.288), [Vector2(0.036, 0), Vector2(0.034, 0.003), Vector2(0, 0.006)], 16, facing)
+	for q in [[-0.062, 2.232], [-0.040, 2.272], [0.070, 2.226], [0.058, 2.276]]:
+		b.lathe(Vector3(q[0], q[1], 0.288), [Vector2(0.0042, 0), Vector2(0, 0.002)], 5, facing)
+	b.lathe(Vector3(0, FY, 0.288), [Vector2(0.176, 0), Vector2(0.174, 0.003), Vector2(0, 0.0032)], 32, facing)
+	b.use("iron", BRASS)
+	b.lathe(Vector3(0, FY, 0.287), [Vector2(0.176, 0), Vector2(0.190, 0.0), Vector2(0.187, 0.012), Vector2(0.176, 0.007)], 32, facing)
+	for s in [-1.0, 1.0]:                                     # cast corners
+		for t in [-1.0, 1.0]:
+			b.lathe(Vector3(s * 0.172, FY + t * 0.172, 0.287), [Vector2(0.022, 0), Vector2(0.014, 0.006), Vector2(0, 0.010)], 8, facing)
+	b.use("iron", Color(0.10, 0.10, 0.11))
+	const STROKES := ["I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"]
 	for i in 12:
-		var t := TAU * i / 12.0
-		b.box(Vector3(sin(t) * 0.155, 1.90 + cos(t) * 0.155, 0.329), Vector3(0.010, 0.030, 0.003), 0.0, Basis(Vector3(0, 0, 1), -t))
-	for q in [[TAU * (4.0 + 10.0 / 60.0) / 12.0, 0.085, 0.013], [TAU * 10.0 / 60.0, 0.140, 0.008]]:
-		b.box(Vector3(sin(q[0]) * q[1] * 0.5, 1.90 + cos(q[0]) * q[1] * 0.5, 0.334), Vector3(q[2], q[1], 0.003), 0.0, Basis(Vector3(0, 0, 1), -q[0]))
+		var t := TAU * (i + 1) / 12.0
+		var turn := Basis(Vector3(0, 0, 1), -t)
+		var at := Vector3(sin(t) * 0.140, FY + cos(t) * 0.140, 0.2925)
+		var wide := 0.0
+		for c in STROKES[i]:
+			wide += 0.0085 if c == "I" else 0.0185
+		var off := -wide * 0.5
+		for c in STROKES[i]:
+			if c == "I":
+				b.box(at + turn * Vector3(off + 0.00425, 0, 0), Vector3(0.0042, 0.036, 0.0016), 0.0, turn)
+				off += 0.0085
+			else:
+				for s in [-1.0, 1.0]:
+					var lean: float = s * (0.20 if c == "V" else 0.38)
+					b.box(at + turn * Vector3(off + 0.00925 + (s * 0.0038 if c == "V" else 0.0), 0, 0), Vector3(0.0048 if s < 0.0 else 0.0028, 0.037, 0.0016), 0.0, turn * Basis(Vector3(0, 0, 1), -lean))
+				off += 0.0185
+	for i in 60:
+		if i % 5:
+			var t := TAU * i / 60.0
+			b.box(Vector3(sin(t) * 0.167, FY + cos(t) * 0.167, 0.2922), Vector3(0.0018, 0.006, 0.0012), 0.0, Basis(Vector3(0, 0, 1), -t))
+	for q in [[TAU * (4.0 + 10.0 / 60.0) / 12.0, 0.092, 0.011, 0.018], [TAU * 10.0 / 60.0, 0.142, 0.0065, 0.011]]:      # two blued hands, each with its leaf
+		var turn := Basis(Vector3(0, 0, 1), -q[0])
+		var dir := Vector3(sin(q[0]), cos(q[0]), 0)
+		var mid := Vector3(0, FY, 0.2975)
+		b.box(mid + dir * (q[1] * 0.5 - 0.012), Vector3(q[2] * 0.62, q[1] + 0.024, 0.0022), 0.0, turn)
+		b.box(mid + dir * q[1] * 0.68, Vector3(q[3], q[3], 0.0024), 0.0, turn * Basis(Vector3(0, 0, 1), PI * 0.25))
+	b.lathe(Vector3(0, FY, 0.2955), [Vector2(0.012, 0), Vector2(0.010, 0.006), Vector2(0, 0.008)], 10, facing)
+	# the cornice, two swan necks, and brass on the three points
+	b.use("varnish", dark)
+	b.sweep(Vector3(-0.27, 2.370, 0.285), Vector3(0.27, 2.370, 0.285), Vector3(0, 0, 1), [Vector2(-0.285, 0), Vector2(0.01, 0), Vector2(0.03, 0.02), Vector2(0.055, 0.05), Vector2(0.055, 0.075), Vector2(-0.285, 0.085)])
+	b.use("varnish", wood)
+	b.box(Vector3(0, 2.50, 0.255), Vector3(0.40, 0.10, 0.040), 0.006)
+	b.box(Vector3(0, 2.56, 0.255), Vector3(0.10, 0.10, 0.050), 0.008)
+	b.use("varnish", dark)
+	for s in [-1.0, 1.0]:
+		var neck: Array = []
+		for i in 9:
+			var u := i / 8.0
+			neck.append(Vector3(s * lerpf(0.285, 0.085, u), 2.462 + 0.145 * smoothstep(0.0, 1.0, u), 0.285))
+		b.tube(neck, 0.022, 0.017, 7)
 	b.use("iron", BRASS)
-	b.tube([Vector3(0.0, 1.50, 0.275), Vector3(0.0, 0.82, 0.275)], 0.006, 0.006, 5)
-	b.lathe(Vector3(0, 0.80, 0.275), [Vector2(0.075, 0), Vector2(0.06, 0.012), Vector2(0, 0.016)], 16, Basis(Vector3(1, 0, 0), PI * 0.5))
-	b.solid(Vector3(0, 1.1, 0.17), Vector3(0.52, 2.2, 0.34))
+	for s in [-1.0, 1.0]:
+		b.lathe(Vector3(s * 0.082, 2.610, 0.275), [Vector2(0.030, 0), Vector2(0.030, 0.030), Vector2(0.018, 0.040), Vector2(0, 0.044)], 12, facing)
+	for q in [[-0.262, 2.455, 0.8], [0.262, 2.455, 0.8], [0.0, 2.610, 1.1]]:
+		var f: float = q[2]
+		b.lathe(Vector3(q[0], q[1], 0.235), [Vector2(0.026 * f, 0), Vector2(0.026 * f, 0.02 * f), Vector2(0.012 * f, 0.035 * f), Vector2(0.034 * f, 0.075 * f), Vector2(0.030 * f, 0.095 * f), Vector2(0.008 * f, 0.115 * f), Vector2(0, 0.175 * f)], 12)
+	b.solid(Vector3(0, 1.3, 0.17), Vector3(0.58, 2.6, 0.36))
 	b.xf = keep
 
 func _hanging(x: float, y: float, z: float, drop: float, energy: float, range_: float, shadow: bool = true) -> void:
@@ -320,8 +411,11 @@ func _stove(x: float, z: float, yaw: float, h: float) -> void:     # a small cas
 ## Her house is one place (owner 2026-12-27: "the only loading should be the front door of places"): upstairs at height 0, the
 ## ground floor LOW metres under it, and stairs she walks on between them.
 const LOW := -3.44
+## Her walls are painted, one colour to a room (owner 2027-01-02: "wallpaper in the house is horrible. make it a solid color").
+const PAINT := {"bedroom": Color(0.60, 0.665, 0.625), "hall": Color(0.50, 0.58, 0.535), "bath": Color(0.72, 0.775, 0.745), "parlour": Color(0.245, 0.405, 0.385), "kitchen": Color(0.90, 0.855, 0.735)}
 const RISE := 0.215                    # 16 steps: four from the hall up to a corner landing, twelve along the north wall
 const TREAD := 0.225
+const CELLAR_X := 6.97                # the middle of the cellar door, under the high end of that flight
 const STAIR_X := 9.0                   # where the long flight begins (it climbs west), and the west side of the four steps
 
 func _house() -> void:
@@ -438,7 +532,7 @@ func _back_of_a_picture(q, kit, w: float, h: float) -> void:
 			q.use("limewash", Color(0.30, 0.17, 0.09) if ring == 0 else Color(0.40, 0.25, 0.14))
 			q.poly(blot, Vector3(1, 0, 0))
 
-## From the hall up to her landing. The corner landing leaves room for the cellar door beside the lowest step.
+## From the hall up to her landing. The cellar door stands under its high end (_house_down).
 func _stairs() -> void:
 	var oak := Color(0.30, 0.19, 0.12)
 	var side := Color(0.25, 0.15, 0.10)
@@ -479,8 +573,8 @@ func _stairs() -> void:
 	b.use("varnish", side)                                           # under the last steps, down to the hall floor
 	b.quad(Vector3(6.28, LOW, 1.28), Vector3(STAIR_X - 11 * TREAD, LOW, 1.28), Vector3(STAIR_X - 11 * TREAD, -0.24, 1.28), Vector3(6.28, -0.24, 1.28))
 	# panels on the side of the stairs, their tops cut along the slope
-	for i in 5:
-		var x0 := 6.44 + i * 0.50
+	for i in range(2, 5):
+		var x0 := 6.48 + i * 0.50
 		var x1 := x0 + 0.40
 		var tops: Array = []
 		for x in [x0, x1]:
@@ -489,7 +583,7 @@ func _stairs() -> void:
 		b.quad(Vector3(x0, LOW + 0.26, 1.286), Vector3(x1, LOW + 0.26, 1.286), Vector3(x1, tops[1], 1.286), Vector3(x0, tops[0], 1.286))
 		b.use("varnish", Color(0.33, 0.20, 0.13))
 		b.tube([Vector3(x0, LOW + 0.26, 1.285), Vector3(x1, LOW + 0.26, 1.285), Vector3(x1, tops[1], 1.285), Vector3(x0, tops[0], 1.285), Vector3(x0, LOW + 0.26, 1.285)], 0.013, 0.013, 6)
-	b.box(Vector3(7.64, LOW + 0.08, 1.29), Vector3(2.72, 0.16, 0.03), 0.008)
+	b.box(Vector3(8.235, LOW + 0.08, 1.29), Vector3(1.53, 0.16, 0.03), 0.008)
 	# a gaslight over the corner, for the stairs and the back of the hall
 	b.use("iron", BRASS)
 	var at := Vector3(9.30, LOW + 2.45, 0.0)
@@ -527,7 +621,7 @@ func _upstairs() -> void:
 		{"s": "s", "u": 1.55, "w": 1.10, "y": 0.72, "h": 1.75, "k": "window", "drapes": Color(0.23, 0.055, 0.06), "lace": 1, "open": 0.82},
 		{"s": "s", "u": 4.05, "w": 1.10, "y": 0.72, "h": 1.75, "k": "window", "drapes": Color(0.23, 0.055, 0.06), "lace": 1, "open": 0.70},
 		{"s": "e", "u": 3.4, "w": 0.95, "h": 2.15, "k": "door", "open": 1.75, "hinge": 1.0}],
-		{"up": ["flowerpaper", Color(0.62, 0.66, 0.60)], "low": ["varnish", Color(0.27, 0.165, 0.11)], "wood": DARKWOOD, "floor": ["floor", Color(0.92, 0.84, 0.78)], "ceiling": ["limewash", plaster]})
+		{"up": ["paint", PAINT.bedroom], "low": ["varnish", Color(0.27, 0.165, 0.11)], "wood": DARKWOOD, "floor": ["floor", Color(0.92, 0.84, 0.78)], "ceiling": ["limewash", plaster]})
 	_bed(1.15, 2.0)
 	_nightstand(0.34, 3.10)
 	k.oil_lamp(Vector3(0.24, 0.62, 3.02), 0.55, 4.5)
@@ -579,7 +673,7 @@ func _upstairs() -> void:
 	# the landing, with the stairs going down along its north wall (_stairs)
 	b.group = "land"
 	var land := [5.88, 0.0, 9.60, 5.2]
-	var lop := {"up": ["damask", Color(0.40, 0.45, 0.42)], "low": ["varnish", Color(0.27, 0.165, 0.11)], "wood": DARKWOOD, "ceiling": ["limewash", plaster]}
+	var lop := {"up": ["paint", PAINT.hall], "low": ["varnish", Color(0.27, 0.165, 0.11)], "wood": DARKWOOD, "ceiling": ["limewash", plaster]}
 	_room(land, H, [{"s": "w", "u": 1.8, "w": 0.95, "h": 2.15, "k": "open"}, {"s": "e", "u": 3.4, "w": 0.95, "h": 2.15, "k": "door", "open": 1.7, "hinge": -1.0},
 		{"s": "s", "u": 1.86, "w": 1.10, "y": 0.72, "h": 1.75, "k": "window", "drapes": Color(0.10, 0.17, 0.15), "open": 0.72}], lop)
 	b.use("floor", Color(0.92, 0.84, 0.78))
@@ -601,7 +695,7 @@ func _upstairs() -> void:
 	var bath := [9.88, 0.0, 13.4, 5.2]
 	_room(bath, H, [{"s": "w", "u": 1.8, "w": 0.95, "h": 2.15, "k": "open"},
 		{"s": "s", "u": 1.55, "w": 0.95, "y": 1.05, "h": 1.40, "k": "window", "lace": 1}],
-		{"up": ["plaster", Color(0.70, 0.76, 0.72)], "low": ["paintwood", Color(0.30, 0.40, 0.37)], "dado": 1.25, "wood": Color(0.75, 0.72, 0.64), "floor": ["checker", Color.WHITE], "ceiling": ["limewash", plaster]})
+		{"up": ["paint", PAINT.bath], "low": ["paintwood", Color(0.30, 0.40, 0.37)], "dado": 1.25, "wood": Color(0.75, 0.72, 0.64), "floor": ["checker", Color.WHITE], "ceiling": ["limewash", plaster]})
 	_bathroom()
 	a.spawn("bed", 1.15, 2.0, 0.0)
 	a.spawn("bedside", 1.30, 3.35, 0.6)
@@ -803,7 +897,7 @@ func _house_down() -> void:
 		{"s": "s", "u": 1.70, "w": 1.15, "y": 0.62, "h": 2.0, "k": "window", "drapes": Color(0.05, 0.115, 0.11), "lace": 1, "open": 0.78},
 		{"s": "s", "u": 4.30, "w": 1.15, "y": 0.62, "h": 2.0, "k": "window", "drapes": Color(0.05, 0.115, 0.11), "lace": 1, "open": 0.78},
 		{"s": "e", "u": 3.7, "w": 1.35, "h": 2.35, "k": "open"}],
-		{"up": ["damask", Color(0.165, 0.30, 0.29)], "low": ["varnish", Color(0.25, 0.15, 0.10)], "wood": DARKWOOD, "floor": ["floor", Color(0.86, 0.78, 0.72)], "ceiling": ["limewash", plaster]})
+		{"up": ["paint", PAINT.parlour], "low": ["varnish", Color(0.25, 0.15, 0.10)], "wood": DARKWOOD, "floor": ["floor", Color(0.86, 0.78, 0.72)], "ceiling": ["limewash", plaster]})
 	_fireplace(Vector3(0, 0, 2.9), PI * 0.5, false, "ashlar", Color(0.33, 0.34, 0.36), 1.9, H)
 	k.picture(Vector3(0.45, 1.95, 2.9), 0.78, 0.98, PI * 0.5, 6)
 	k.candles(Vector3(0.52, 1.165, 2.32), 0.55)
@@ -827,9 +921,9 @@ func _house_down() -> void:
 	b.group = "hall"
 	var hall := [6.28, 0.0, 10.0, 6.0]
 	_room(hall, H, [{"s": "w", "u": 2.3, "w": 1.35, "h": 2.35, "k": "open"}, {"s": "s", "u": 1.86, "w": 1.12, "h": 2.60, "k": "front", "loose": 1},
-		{"s": "e", "u": 4.35, "w": 1.20, "h": 2.30, "k": "open"}, {"s": "e", "u": 2.72, "w": 0.90, "h": 2.05, "k": "door"}],
-		{"up": ["damask", Color(0.36, 0.42, 0.40)], "low": ["varnish", Color(0.25, 0.15, 0.10)], "wood": DARKWOOD, "floor": ["checker", Color(0.80, 0.80, 0.78)], "skip": "n"})
-	b.use("damask", Color(0.38, 0.435, 0.41))
+		{"s": "e", "u": 4.35, "w": 1.20, "h": 2.30, "k": "open"}],
+		{"up": ["paint", PAINT.hall], "low": ["varnish", Color(0.25, 0.15, 0.10)], "wood": DARKWOOD, "floor": ["checker", Color(0.80, 0.80, 0.78)], "skip": "n"})
+	b.use("paint", PAINT.hall)
 	b.wall(Vector2(6.28, 0), Vector2(10.0, 0), 0.0, -LOW)
 	b.solid(Vector3(8.14, 1.75, -0.07), Vector3(3.8, 3.5, 0.14))
 	b.use("limewash", plaster)
@@ -856,21 +950,30 @@ func _house_down() -> void:
 	for i in 3:
 		b.tube([Vector3(9.60 + i * 0.05, 0.1, 5.65), Vector3(9.56 + i * 0.09, 0.88, 5.60 + i * 0.05)], 0.016, 0.012, 6)
 	_hanging(8.14, H, 3.7, 0.55, 1.15, 7.5)
-	# the cellar door: bars of iron and an old lock
-	var cd := Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(10.0, 0, 2.72))
+	# the cellar door, under the high end of the stairs (owner 2027-01-02: in the east wall it led into the kitchen): four boards in a
+	# frame, bars of iron and an old lock
 	var keep: Transform3D = b.xf
-	b.xf = keep * cd
+	b.xf = keep * Transform3D(Basis.IDENTITY, Vector3(CELLAR_X, 0, 1.285))
+	b.use("varnish", DARKWOOD)
+	for s in [-1.0, 1.0]:
+		b.box(Vector3(s * 0.445, 1.01, 0.030), Vector3(0.09, 2.02, 0.075), 0.008)
+	b.box(Vector3(0, 2.065, 0.034), Vector3(1.04, 0.11, 0.09), 0.010)
+	b.box(Vector3(0, 0.02, 0.05), Vector3(0.98, 0.04, 0.13), 0.008)
+	for i in 4:
+		b.use("varnish", Color(0.36, 0.23, 0.145).darkened(0.07 * (i % 2)))
+		b.box(Vector3(-0.30 + i * 0.20, 1.02, 0.020), Vector3(0.194, 1.96, 0.030), 0.006)
 	b.use("iron", Color(0.36, 0.34, 0.33))
-	for y in [0.45, 1.05, 1.65]:
-		b.box(Vector3(0, y, -0.035), Vector3(0.80, 0.075, 0.018), 0.004)
-	b.box(Vector3(-0.28, 1.02, -0.012), Vector3(0.17, 0.22, 0.05), 0.02)
-	b.tube([Vector3(-0.34, 1.12, 0.0), Vector3(-0.34, 1.24, 0.0), Vector3(-0.22, 1.24, 0.0), Vector3(-0.22, 1.12, 0.0)], 0.014, 0.014, 6)
+	for y in [0.42, 1.02, 1.66]:
+		b.box(Vector3(-0.02, y, 0.041), Vector3(0.74, 0.070, 0.014), 0.004)
+		b.lathe(Vector3(-0.395, y - 0.05, 0.045), [Vector2(0.016, 0), Vector2(0.016, 0.10)], 7)
+	b.box(Vector3(0.28, 1.02, 0.060), Vector3(0.16, 0.21, 0.045), 0.018)
+	b.tube([Vector3(0.22, 1.11, 0.070), Vector3(0.22, 1.22, 0.070), Vector3(0.34, 1.22, 0.070), Vector3(0.34, 1.11, 0.070)], 0.013, 0.013, 6)
 	b.xf = keep
 	# the kitchen
 	b.group = "down"
 	var kit := [10.28, 0.0, 15.6, 6.0]
 	_room(kit, H, [{"s": "w", "u": 1.65, "w": 1.20, "h": 2.30, "k": "open"}, {"s": "s", "u": 2.5, "w": 1.35, "y": 1.0, "h": 1.45, "k": "window", "lace": 1}],
-		{"up": ["limewash", Color(0.86, 0.82, 0.70)], "low": ["paintwood", Color(0.36, 0.42, 0.36)], "dado": 1.1, "wood": Color(0.42, 0.33, 0.24), "floor": ["flagstone", Color(0.95, 0.90, 0.84)], "ceiling": ["limewash", Color(0.86, 0.82, 0.74)]})
+		{"up": ["paint", PAINT.kitchen], "low": ["paintwood", Color(0.36, 0.42, 0.36)], "dado": 1.1, "wood": Color(0.42, 0.33, 0.24), "floor": ["flagstone", Color(0.95, 0.90, 0.84)], "ceiling": ["limewash", Color(0.86, 0.82, 0.74)]})
 	b.use("varnish", Color(0.28, 0.19, 0.13))
 	for i in 4:
 		b.box(Vector3(11.1 + i * 1.3, H - 0.10, 3.0), Vector3(0.17, 0.20, 6.0), 0.02)
@@ -934,7 +1037,7 @@ func _house_down() -> void:
 	a.spot("at_portrait", 7.05, 2.55, -PI * 0.5)
 	a.spot("lilith_he", 7.55, 3.55, -2.7)
 	a.spot("silver", 9.15, 14.35, PI + 0.35, -0.45)            # across the road, under the lamp
-	a.use("cellar_door", 9.50, 2.80, "door", 0.7, 1.2, Vector3(9.9, 1.2, 2.72))
+	a.use("cellar_door", CELLAR_X + 0.10, 1.80, "door", 0.7, 1.2, Vector3(CELLAR_X + 0.10, 1.2, 1.40))
 	a.use("pantry", 14.5, 1.0, "look", 0.8, 1.3)
 	a.use("shelves", 12.15, 0.85, "look", 0.8, 1.5)
 	a.use("stove", 14.65, 2.7, "look", 0.8, 0.9)
