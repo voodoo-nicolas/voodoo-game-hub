@@ -1,4 +1,6 @@
-# Throttle (id `throttle`, Action): 3D dirt-bike racing
+# Muddy Throttle (id `throttle`, Action): 3D dirt-bike racing
+
+Called "Throttle" until 2027-01-01 (owner's new name and picture). Id, files and save keys stay `throttle`.
 
 Started 2026-12-26 (owner: "a dirt bike racing game. check the road rage game and build upon it ... dirt tracks, up and down
 mountains, jumps, crossing streams ... Practice mode. race mode. single and multiplayer ... graphics the same or better than

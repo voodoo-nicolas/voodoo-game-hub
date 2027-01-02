@@ -383,10 +383,10 @@ func _frame(i: int, d: float = 0.0, lift: float = 0.0) -> Transform3D:
 
 ## The start: a blown-up arch over the line, a chequered strip on the ground, tents and vans in the paddock.
 func _start() -> void:
-	_gate(0, "THROTTLE", true)
+	_gate(0, "MUDDY THROTTLE", true, 0.9)      # (smaller letters: the longer name must fit the arch)
 	_paddock()
 
-func _gate(i0: int, text: String, lamps: bool) -> void:
+func _gate(i0: int, text: String, lamps: bool, high := 1.5) -> void:
 	var st: SurfaceTool = w.new_st()
 	var gl: SurfaceTool = w.new_st()
 	var hw: float = float(tr.lim[i0]) + 0.4
@@ -409,7 +409,7 @@ func _gate(i0: int, text: String, lamps: bool) -> void:
 	var xf := _frame(i0)
 	w._mesh(st, w._lit).transform = xf
 	w._mesh(gl, w._glow).transform = xf
-	w.word(w.tr(text), xf * w.at(0, hi - 1.9, 0.3), 1.5, Color.WHITE)
+	w.word(w.tr(text), xf * w.at(0, hi - 1.9, 0.3), high, Color.WHITE)
 	# the lamps of the gate
 	for k in 3 if lamps else 0:
 		var m: StandardMaterial3D = w._glow.duplicate()
@@ -1149,7 +1149,7 @@ func _arena() -> void:
 		w.box(gl, Transform3D(b, c + b * Vector3(0, top + 5.9, -rows * 1.35 + 9.4)), Vector3(len_ - 4.0, 0.14, 0.2), Color("ff5a1a") * 0.6 if not w._voodoo() else Color("39ff14") * 0.6)
 		# a screen in the middle of each side
 		w.box(st, Transform3D(b, c + b * Vector3(0, top + 3.6, -rows * 1.35 + 6.0)), Vector3(17.0, 6.0, 0.6), Color("0c0e15"))
-		w.word("THROTTLE", Transform3D(b, c + b * Vector3(0, top + 3.6, -rows * 1.35 + 6.4)), 2.6, Color("ffb52e"))
+		w.word("MUDDY THROTTLE", Transform3D(b, c + b * Vector3(0, top + 3.6, -rows * 1.35 + 6.4)), 1.65, Color("ffb52e"))
 	w._mesh(st, w._lit)
 	w._mesh(gl, w._glow).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var crowd := MeshInstance3D.new()

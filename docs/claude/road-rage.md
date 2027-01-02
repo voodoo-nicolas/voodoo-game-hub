@@ -1,4 +1,7 @@
-# Road Rage (id `road_rage`, Arcade): 3D kart racing with items
+# Karting Chaos (id `road_rage`, Arcade): 3D kart racing with items
+
+Called "Road Rage" until 2027-01-01 (another publisher's 2017 game has that name; owner's new name and picture).
+Id, files and save keys stay `road_rage`.
 
 Started 2026-12-23 (owner: "a racing + combat game ... singleplayer and multiplayer ... call it ROAD RAGE ... 3D").
 A kart racer in its genre's shape (item boxes, items by race position, drift mini-turbos, slipstream, rocket
