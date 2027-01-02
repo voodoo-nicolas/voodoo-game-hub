@@ -81,7 +81,7 @@ Movie Night, Crumbs, Pool), everything else is one way: new courses should be to
 `bake_mini_racers.gd` (car photos), `mini_racers_cover.py` (hub tile and cover).
 
 ## State of pack v4 (2027-01-01)
-Published 2027-01-01 (owner: "Publish v4"); v3 kept in `D:/code/worktrees/_rollback/mini_racers-v3.pck`. Computer races on all 27 courses pass on Easy,
+Published 2027-01-02 (owner: "Publish v4"); v3 kept in `D:/code/worktrees/_rollback/mini_racers-v3.pck`. Computer races on all 27 courses pass on Easy,
 Normal and Hard; the cat eats 4 of 6 in each chase. First start on the UHD 600: 7 s loading, 8 s behind the first race's photo card, no
 later stop over 4 s. One of five measured runs ended with an access violation while closing the program; not reproduced.
 Frame cost in the garden (phone quality, 1280x720): 53-55 ms, the live pack 57 ms in the same minute. Not hand-played, not phone-tested.
