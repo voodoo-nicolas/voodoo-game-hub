@@ -41,6 +41,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     for f in out.glob("*.jpg"):
         f.unlink()
+    (OUT.parent / "appdata").mkdir(parents=True, exist_ok=True)
     os.environ["APPDATA"] = str(OUT.parent / "appdata")
     log = out / "run.log"
     log.unlink(missing_ok=True)
@@ -48,7 +49,7 @@ def main() -> None:
     cmd = (f'"{exe}" --path "{project}" --resolution {size} --rendering-method {method} --audio-driver Dummy '
            f'--log-file "{log}" --script res://tools/look_chess_3d.gd -- "{out.as_posix()}" "{shots}"' + (f' {set_id}' if set_id else ''))
     t = time.time()
-    code = hub.hidden_desktop_run(cmd, "hub_look_c3", 40, inherit=False)
+    code = hub.hidden_desktop_run(cmd, "hub_look_c3", 100, inherit=False)
     print(f"{time.time() - t:.0f} s, exit {code}")
     from PIL import Image
     pics = [Image.open(p) for p in sorted(out.glob("*.jpg"), key=lambda p: p.stat().st_mtime)]

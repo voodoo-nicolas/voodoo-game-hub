@@ -1,4 +1,4 @@
-# Road Rage: menu map
+# Karting Chaos: menu map
 
 Tier: **bespoke** since 2026-12-26 (owner: "make them look like a professional race would look", with four reference
 pictures: shop, garage, race screen, course selection). On the shared `menu_carousel.gd` router; look in

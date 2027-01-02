@@ -1019,6 +1019,9 @@
   "scripts\\games\\evolution\\evolution_carousel.gd",
   "scripts\\games\\evolution\\evolution_game.gd"
  ],
+ "Floor_": [
+  "scripts\\games\\mini_racers\\mini_racers_rooms.gd"
+ ],
  "For color-blind players: turn on Color-blind shapes in ⚙ Options, and every color gets its own shape. There is also a color-blind palette.": [
   "scripts\\games\\color_sort\\color_sort_help.gd"
  ],
@@ -2006,6 +2009,9 @@
  ],
  "Road editor: drag the yellow dots, F10 saves, F9 closes": [
   "scripts\\games\\bridge_master\\bridge_master_game.gd"
+ ],
+ "Road_%s_%d": [
+  "scripts\\games\\mini_racers\\mini_racers_road.gd"
  ],
  "Row": [
   "scripts\\games\\color_sort\\color_sort_menu.gd"

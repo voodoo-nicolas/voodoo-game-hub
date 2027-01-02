@@ -3,6 +3,7 @@ floorboards, and what lives in a big house: a cat's yowl and hiss, a spider's sc
 key, soda, a whoosh, an ant's squeak. Writes games/mini_racers/sfx/*.ogg (mono, 32 kHz).
 
     python tools/mini_racers_sounds.py            all of them
+    python tools/mini_racers_sounds.py splash slip     only the ones named
     python tools/mini_racers_sounds.py --check    also measures loudness and every loop's seam
 
 The makers of engines, tyres, wind, nitro and bubbles are Road Rage's (tools/road_rage_sounds.py), fed other numbers:
@@ -14,7 +15,7 @@ from pathlib import Path
 import numpy as np
 
 import road_rage_sounds as rr
-from road_rage_sounds import SR, band, bump, engine, fade, gravel, highpass, lowpass, norm, squeal, swept, wind
+from road_rage_sounds import SR, band, bump, engine, fade, gravel, highpass, lowpass, norm, slow, squeal, swept, wind
 
 rr.OUT = Path(__file__).resolve().parent.parent / "games/mini_racers/sfx"
 rng = rr.rng
@@ -173,6 +174,69 @@ def hiss():
     return fade(norm(x, -18), 0.004, 0.3)
 
 
+def splash():
+    """A wheel into a puddle of juice: a slap, a spray, a few drops falling back."""
+    n, t = ax(0.95)
+    x = swept(n, 2600, 700, 1.1, lambda u: np.exp(-u * 7)) * np.minimum(t / 0.004, 1)
+    x = x / np.abs(x).max() + 0.7 * np.sin(2 * np.pi * np.cumsum(70 + 160 * np.exp(-t * 30)) / SR) * np.exp(-t * 18)
+    for k in range(11):
+        at, f0 = rng.uniform(0.16, 0.75), rng.uniform(500, 1500)
+        w = np.maximum(t - at, 0)
+        x += (t >= at) * 0.28 * np.sin(2 * np.pi * (f0 * w + 2600 * w * w)) * np.exp(-w * 55)
+    return fade(norm(x, -16), 0.001, 0.1)
+
+
+def slip():
+    """Small tyres that have lost the ground: a wet squeak that swings up and down."""
+    n, t = ax(0.8)
+    f0 = 900 + 260 * np.sin(2 * np.pi * 3.1 * t) + 90 * np.sin(2 * np.pi * 23 * t)
+    ph = np.cumsum(f0) / SR
+    x = 0.6 * np.sin(2 * np.pi * ph) + 0.3 * np.sin(4 * np.pi * ph) + 0.15 * np.sin(6 * np.pi * ph)
+    x = x * (0.6 + 0.4 * np.sin(2 * np.pi * 11 * t)) + 0.5 * band(rng.standard_normal(n), lambda f: bump(f, 2400, 900)) * 3
+    return fade(norm(x * np.exp(-t * 2.4), -19), 0.01, 0.2)
+
+
+def tumble():
+    """A heap comes loose: thuds on wood, quicker and quicker, rolling away."""
+    n, t = ax(1.3)
+    x = np.zeros(n)
+    at, gap = 0.0, 0.24
+    while at < 1.1:
+        w = np.maximum(t - at, 0)
+        f0 = rng.uniform(85, 150)
+        x += (t >= at) * (1 - at / 1.5) * (np.sin(2 * np.pi * np.cumsum(f0 * (1 + 0.6 * np.exp(-w * 60))) / SR) * np.exp(-w * 26) + 0.12 * rng.standard_normal(n) * np.exp(-w * 160))
+        at += gap
+        gap = max(0.055, gap * 0.82)
+    return fade(norm(x, -16), 0.001, 0.25)
+
+
+def chuff():
+    """One breath of the toy train."""
+    n, t = ax(0.34)
+    x = band(rng.standard_normal(n), lambda f: bump(f, 900, 500) + 0.5 * bump(f, 260, 120))
+    return fade(norm(x * np.minimum(t / 0.02, 1) * np.exp(-t * 11), -18), 0.002, 0.08)
+
+
+def roar():
+    """The cat behind you, mouth open: a yowl an octave too low over a growl."""
+    n, t = ax(1.6)
+    u = t / t[-1]
+    note = np.interp(u, [0, .15, .4, .75, 1], [90, 190, 235, 150, 80]) * (1 + 0.05 * np.sin(2 * np.pi * 24 * t))
+    f1 = np.interp(u, [0, .2, .6, 1], [380, 820, 760, 380])
+    v = throat(note, 0.8, [(f1, 150, 1.0), (f1 * 1.9, 260, 0.7), (np.full(n, 2900.0), 600, 0.35)], n)
+    deep = np.sin(2 * np.pi * np.cumsum(note / 2) / SR) * (0.6 + 0.4 * np.sin(2 * np.pi * 24 * t))
+    return fade(norm((v + 0.45 * deep) * np.interp(u, [0, .08, .6, 1], [0, 1, .85, 0]), -12), 0.01, 0.2)
+
+
+def hoover(secs=2.0):
+    """The robot vacuum, as a loop: a motor's whine over rushing air."""
+    n = int(secs * SR)
+    t = np.arange(n) / SR
+    x = sum(g * np.sin(2 * np.pi * f0 * t + p) for f0, g, p in ((120, .5, 0), (240, .35, 1), (361, .22, 2), (720, .16, .5), (1440.5, .1, 1.5)))
+    x += 2.2 * band(rng.standard_normal(n), lambda f: bump(f, 1100, 900) * highpass(f, 200))
+    return norm(x * (1 + 0.06 * slow(n, 2.0)), -19)
+
+
 rr.LOOPS = {
     "engine_idle": lambda: engine(46, 2.2, 0.15, 0.12, -19),
     "engine_low": lambda: engine(92, 1.8, 0.55, 0.07, -17),
@@ -182,15 +246,20 @@ rr.LOOPS = {
     "tyre_squeal": lambda: squeal(2.0, 1080, -19),
     "gravel": lambda: gravel(2.0, -18),
     "wind": lambda: wind(3.0, -20),
+    "hoover": hoover,
 }
 rr.SHOTS = {"nitro": rr.nitro, "backfire_1": lambda: rr.backfire(0), 
-            "meow": meow, "woof": woof, "screech": screech, "boing": boing, "splat": splat, "squash": squash, "whoosh": whoosh, "growl": growl, "chomp": chomp, "paws": paws, "hiss": hiss}
+            "meow": meow, "woof": woof, "screech": screech, "boing": boing, "splat": splat, "squash": squash, "whoosh": whoosh, "growl": growl, "chomp": chomp, "paws": paws, "hiss": hiss,
+            "splash": splash, "slip": slip, "tumble": tumble, "chuff": chuff, "roar": roar}
 rr.LATER = {"crowd_cheer": rr.crowd_cheer}
 
 if __name__ == "__main__":
     rr.OUT.mkdir(parents=True, exist_ok=True)
     bad = 0
+    only = [a for a in sys.argv[1:] if not a.startswith("-")]      # names: only those (the others keep the files they have)
     for name, make in {**rr.LOOPS, **rr.SHOTS, **rr.LATER}.items():
+        if only and name not in only:
+            continue
         x = make()
         rr.write(name, x)
         if "--check" in sys.argv:

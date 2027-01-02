@@ -76,7 +76,7 @@ var pad = null            # the shared Pad (one player)
 ## "color": the player's paint (index into Cars.PAINTS; the first six are the old kart colours, so
 ## an old save keeps its colour). "car" / "owned" / "coins": the Garage.
 var prefs := {"mode": "gp", "track": 0, "cup": 0, "speed": 1, "color": 0, "best": {}, "car": "stripe", "owned": ["stripe"], "coins": 0,
-	"racer": "pip", "trail": "none", "owned_racer": [], "owned_trail": [], "got": [], "rule": "race", "chase": 18, "ghosts": true,
+	"racer": "pip", "trail": "none", "owned_racer": [], "owned_trail": [], "got": [], "rule": "race", "chase": 20, "ghosts": true,
 	"cups": {}, "rush": {}, "rush_best": 0, "feats": {}, "name": "", "starts": 0}
 ## "cups": cup id -> best final place · "rush": cup id -> most coins in its Coin Rush · "feats": counters for the earned
 ## items · "chase": the one-way course picked last · "got" ("kind:id"): what a subscriber took from the Shop for nothing.
@@ -131,10 +131,36 @@ func _ready() -> void:
 	add_child(ghosts)
 	_build_ui()
 	_music("prepare", MUSIC, 0)
+	_test_build_name()
 	if ResourceLoader.exists(CLOUD_SAVE):
 		cloud = load(CLOUD_SAVE).new()
 		cloud.setup("mini_racers", PREFS_PATH, _progress_score, _on_cloud_progress, _merge_progress)
 		add_child(cloud)
+
+## A test build names itself: the first line of VERSION.txt beside the program, small in a corner (owner 2026-12-27: a
+## visible version number on every build). Phones and the hub have no such file and show nothing.
+func _test_build_name() -> void:
+	if OS.has_feature("mobile") or OS.has_feature("web") or OS.has_feature("editor"):
+		return
+	var path := OS.get_executable_path().get_base_dir().path_join("VERSION.txt")
+	if not FileAccess.file_exists(path):
+		return
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 90
+	add_child(layer)
+	var l := Label.new()
+	l.text = f.get_line().strip_edges().left(60)
+	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	l.add_theme_constant_override("outline_size", 3)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	l.position += Vector2(8, -6)
+	layer.add_child(l)
 
 func _take_prefs(d: Dictionary) -> void:
 	for key in d:
@@ -146,10 +172,8 @@ func _check_prefs() -> void:
 	prefs.color = int(prefs.color) if int(prefs.color) >= 0 and int(prefs.color) < Unlocks.list("color").size() else 0
 	prefs.speed = clampi(int(prefs.speed), 0, 2)
 	prefs.track = clampi(int(prefs.track), 0, Tracks.count() - 1)
-	if Tracks.is_open(int(prefs.track)):
-		prefs.track = 0
 	prefs.chase = clampi(int(prefs.get("chase", 0)), 0, Tracks.count() - 1)
-	if not Tracks.is_open(int(prefs.chase)):
+	if not Tracks.is_chase(int(prefs.chase)):
 		prefs.chase = int(Tracks.chases()[0])
 	prefs.cup = clampi(int(prefs.cup), 0, Tracks.CUPS.size() - 1)
 	for key in ["cups", "rush", "feats", "best"]:
@@ -426,7 +450,7 @@ func _gp_stage() -> void:
 		_begin("gp", int(c.bonus), {"rule": "coins", "top": maxf(float(c.top), 29.0)})
 		return
 	var r := Tracks.race_of(int(gp.cup), int(gp.race))
-	_begin("gp", int(r.track), {"mirror": r.mirror, "laps": r.laps, "rule": "ko" if r.ko else "race", "top": c.top, "skill": c.skill})
+	_begin("gp", int(r.track), {"mirror": r.mirror, "laps": r.laps, "rule": "ko" if r.ko else ("cat" if r.cat else "race"), "top": c.top, "skill": c.skill})
 
 func in_bonus() -> bool:
 	return engine != null and engine.rule == "coins"
@@ -435,8 +459,8 @@ func in_bonus() -> bool:
 func start(p_mode: String, p_track: int) -> void:
 	if p_track >= 0:
 		p_track = clampi(p_track, 0, Tracks.count() - 1)
-		prefs["chase" if Tracks.is_open(p_track) else "track"] = p_track
-	var opts := {"rule": str(prefs.rule)} if p_mode in ["race", "versus"] else {}
+		prefs["chase" if p_mode == "chase" or (p_mode == "versus" and str(prefs.rule) == "cat") else "track"] = p_track
+	var opts := {"rule": str(prefs.rule)} if p_mode in ["race", "versus"] else ({"rule": "cat"} if p_mode == "chase" else {})
 	if p_track < 0:
 		p_track = int(prefs.chase) if p_mode == "chase" or (p_mode == "versus" and str(prefs.rule) == "cat") else int(prefs.track)
 	_begin(p_mode, p_track, opts)
@@ -462,7 +486,7 @@ func _begin(p_mode: String, p_track: int, opts: Dictionary = {}) -> void:
 	var speed := int(Tracks.CUPS[int(gp.cup)].get("class", 1)) if mode == "gp" else (TRIAL_CLASS if mode == "trial" else int(prefs.speed))
 	if mode == "online":
 		var people := clampi(int(net_state.get("n", 2)), 2, ONLINE_MAX)
-		engine.setup(track_i, people, clampi(int(net_state.get("speed", 1)), 0, 2), false, 6, -1, {"rule": "ko" if int(net_state.get("k", 0)) == 1 else "race"})
+		engine.setup(track_i, people, clampi(int(net_state.get("speed", 1)), 0, 2), false, 6, -1, {"rule": ["race", "ko", "cat"][clampi(int(net_state.get("k", 0)), 0, 2)]})
 		var owned: Array = [my_id]
 		if tbl.is_host():
 			for i in range(people, engine.karts.size()):
@@ -644,7 +668,7 @@ func online_host(p_track: int) -> void:
 	if tbl == null:
 		return
 	net_track = clampi(p_track, 0, Tracks.count() - 1)
-	prefs["chase" if Tracks.is_open(net_track) else "track"] = net_track
+	prefs["chase" if str(prefs.rule) == "cat" else "track"] = net_track
 	save_prefs()
 	net_state = {}
 	tbl.host_table(ONLINE_MAX, tr(str(Tracks.TRACKS[net_track].name)) + " · " + tr(SPEED_NAMES[mini(int(prefs.speed), 2)]))
@@ -674,7 +698,7 @@ const NET_SHAPE := 1000 * (Tracks.VERSION - 1)
 
 ## Host: a new race for the whole table.
 func _net_new_race(p_track: int) -> void:
-	net_state = {"r": int(Time.get_unix_time_from_system()) % 100000000, "track": p_track + NET_SHAPE, "speed": mini(int(prefs.speed), 2), "n": clampi(tbl.players().size(), 2, ONLINE_MAX), "k": 1 if str(prefs.rule) == "ko" else 0}
+	net_state = {"r": int(Time.get_unix_time_from_system()) % 100000000, "track": p_track + NET_SHAPE, "speed": mini(int(prefs.speed), 2), "n": clampi(tbl.players().size(), 2, ONLINE_MAX), "k": ["race", "ko", "cat"].find(str(prefs.rule))}
 	_begin("online", p_track)
 	tbl.push_state()
 
@@ -772,7 +796,7 @@ func is_mine(id: int) -> bool:
 
 func _load_saved_game() -> void:
 	var d = SaveUtil.read(SAVE_PATH)
-	if not (d is Dictionary) or not d.has("points"):
+	if not (d is Dictionary) or not d.has("points") or int(d.get("shape", 0)) != Tracks.VERSION:      # (none, or a cup of the house as it was)
 		start_gp_last()
 		return
 	var cup := clampi(int(d.get("cup", 0)), 0, Tracks.CUPS.size() - 1)
@@ -803,6 +827,7 @@ func _save_game() -> void:
 	if int(gp.race) > Tracks.CUPS[int(gp.cup)].tracks.size():
 		return
 	var d := gp.duplicate(true)
+	d["shape"] = Tracks.VERSION
 	if racing and engine.t > 0.0 and not engine.done:
 		d["snap"] = engine.snapshot()
 		d["race_coins"] = race_coins.duplicate()
@@ -812,7 +837,7 @@ func _save_game() -> void:
 
 func _resume_text() -> String:
 	var d = SaveUtil.read(SAVE_PATH)
-	if not (d is Dictionary):
+	if not (d is Dictionary) or int(d.get("shape", 0)) != Tracks.VERSION:
 		return ""
 	var cup: Dictionary = Tracks.CUPS[clampi(int(d.get("cup", 0)), 0, Tracks.CUPS.size() - 1)]
 	if int(d.get("race", 0)) >= cup.tracks.size():
@@ -1134,7 +1159,7 @@ func _events() -> void:
 			"lap":
 				if h:
 					var lap := int(ev[2])
-					h.say(tr("FINAL LAP!") if lap == engine.laps else tr("LAP %d/%d") % [lap, engine.laps], GOLD)
+					h.say(tr("FINAL LAP!") if lap >= engine.laps else tr("LAP %d/%d") % [lap, engine.laps], GOLD)
 					_sfx("notify")
 			"finish":
 				if h:
@@ -1162,24 +1187,33 @@ func _events() -> void:
 					audio.shot("boing", 0.0)
 			"beast":
 				_beast(h, int(ev[2]))
-			"spider":
+			"spill":            # what ran out of the cup: round and round
 				if h:
-					h.scare = 1.0
-					h.say(tr("SPIDER!"), RED)
-					audio.shot("screech", 2.0)
-					audio.shot("hiss", 1.0)
-					world.shake = maxf(world.shake, 1.0)
-					Input.vibrate_handheld(220)
-					_stat("Spider scares")
+					h.say({"juice": tr("SPILT JUICE!"), "milk": tr("SPILT MILK!"), "coffee": tr("SPILT COFFEE!")}.get(str(ev[2]), tr("SPILT SODA!")), RED)
+					audio.shot("splash", 0.0)
+			"slip_on":
+				if h:
+					h.say(tr("SNAIL SLIME!") if str(ev[2]) == "slime" else tr("SLIPPERY!"), Color("9be8ff"))
+					audio.shot("slip", -3.0)
+					if str(ev[2]) == "puddle":
+						audio.shot("splash", -3.0)
+			"loop":
+				if h:
+					audio.shot("whoosh", -2.0, 0.8)
+			"loop_out":
+				if h:
+					h.say(tr("LOOP!"), GOLD)
+			"wakes":
+				_wakes(h, int(ev[2]))
 			"coin":
 				world.extras.take_coin(int(ev[2][0]))
 				_lib("reward/coin_plingy", -9.0 if int(ev[2][1]) == 1 else -4.0)
 			"cat_go":
-				audio.shot("growl", 2.0)
+				audio.shot("roar", 2.0)
 				for hh in huds:
 					hh.say(tr("HERE COMES THE CAT!"), RED)
 			"knocked":          # the cat is in the air
-				audio.shot("growl", 4.0 if h else 0.0, 1.25)
+				audio.shot("roar", 4.0 if h else 0.0, 1.2)
 				if h:
 					h.say(tr("THE CAT HAS YOU!"), RED)
 					Input.vibrate_handheld(260)
@@ -1209,15 +1243,39 @@ func _beast(h, id: int) -> void:
 	for b in engine.beasts:
 		if int(b.id) == id:
 			kind = str(b.kind)
-	h.say({"cat": tr("SWATTED!"), "dog": tr("SQUASHED!"), "vacuum": tr("VACUUMED!"), "train": tr("CHOO CHOO!"), "spider": tr("CAUGHT!"), "drip": tr("SPLASH!")}.get(kind, tr("OUCH!")), RED)
+	h.say({"cat": tr("SWATTED!"), "dog": tr("SQUASHED!"), "vacuum": tr("VACUUMED!"), "train": tr("CHOO CHOO!"), "spider": tr("CAUGHT!"), "mantis": tr("GRABBED!"), "slug": tr("SNAIL SLIME!"), "drip": tr("SPLASH!")}.get(kind, tr("OUCH!")), RED)
 	match kind:
 		"cat": audio.shot("meow", 0.0)
 		"dog": audio.shot("woof", 2.0)
-		"spider": audio.shot("screech", -4.0)
+		"spider", "mantis": audio.shot("screech", -4.0)
 		"drip": audio.shot("splat", 0.0)
 		"train", "vacuum": _lib("impact/metal_heavy", -4.0)
 		_: audio.shot("boing", -2.0)
 	_stat("Beasts met")
+
+## Something that waited beside the road comes out. The spider and the mantis jump out at you; the others are only heard.
+func _wakes(h, id: int) -> void:
+	for b in engine.beasts:
+		if int(b.id) != id:
+			continue
+		match str(b.kind):
+			"spider", "mantis":
+				if h == null:
+					return
+				h.scare = 1.0
+				h.say(tr("SPIDER!") if str(b.kind) == "spider" else tr("PRAYING MANTIS!"), RED)
+				audio.shot("screech", 2.0, 1.0 if str(b.kind) == "spider" else 0.72)
+				audio.shot("hiss", 1.0)
+				world.shake = maxf(world.shake, 1.0)
+				Input.vibrate_handheld(220)
+				if str(b.kind) == "spider":
+					_stat("Spider scares")
+			"dog":
+				audio.shot("woof", 1.0)
+			"cat":
+				audio.shot("growl", -2.0)
+			"roller":
+				audio.shot("tumble", -4.0)
 
 # ---------- the end of a race ----------
 
@@ -1422,7 +1480,7 @@ func _bonus_result() -> void:
 func on_next() -> void:
 	if mode == "online" or (tbl != null and tbl.is_online()):
 		if tbl.is_host() and started:
-			_net_new_race(Tracks.after(track_i))   # the table tours the tracks
+			_net_new_race(Tracks.after(track_i, str(prefs.rule) == "cat"))   # the table tours the tracks
 		return
 	result.visible = false
 	if mode == "gp":
@@ -1570,7 +1628,7 @@ func review_text(i: int) -> void:
 
 ## Review: the moment the spider jumps out on the Cobweb course.
 func review_spider() -> void:
-	review_track(12, 9.0)
+	review_track(8, 9.0)
 	for b in engine.beasts:
 		if str(b.kind) == "spider":
 			b.go = engine.t - 0.5
@@ -1591,7 +1649,7 @@ func review_ko() -> void:
 
 ## Review: a Cat Chase under way, the cat close behind.
 func review_chase() -> void:
-	review_track(18, 16.0)
+	review_track(20, 16.0, {"rule": "cat"})
 	world.cams[0].kart = engine._hindmost().id
 	engine.hunter.s = engine._hindmost().prog - 9.0
 	world.update(0.1)

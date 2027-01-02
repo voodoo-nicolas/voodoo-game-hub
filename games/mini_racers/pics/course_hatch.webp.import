@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c3sr35fh81bl1"
-path="res://.godot/imported/course_midnight.webp-4d358edb8c1e3b8aef809b1674d05f9f.ctex"
+uid="uid://dm8dispifr3ob"
+path="res://.godot/imported/course_hatch.webp-abaa40efd6753d29dc824e8ee92f1a00.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://games/mini_racers/pics/course_midnight.webp"
-dest_files=["res://.godot/imported/course_midnight.webp-4d358edb8c1e3b8aef809b1674d05f9f.ctex"]
+source_file="res://games/mini_racers/pics/course_hatch.webp"
+dest_files=["res://.godot/imported/course_hatch.webp-abaa40efd6753d29dc824e8ee92f1a00.ctex"]
 
 [params]
 

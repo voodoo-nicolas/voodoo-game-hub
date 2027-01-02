@@ -44,9 +44,9 @@ static func _load(name: String, loop: bool) -> AudioStream:
 	return s
 
 func _ready() -> void:
-	for n in ["engine_idle", "engine_low", "engine_mid", "engine_high", "engine_off", "tyre_squeal", "gravel", "wind"]:
+	for n in ["engine_idle", "engine_low", "engine_mid", "engine_high", "engine_off", "tyre_squeal", "gravel", "wind", "hoover"]:
 		_streams[n] = _load(n, true)
-	for n in ["nitro", "backfire_1", "meow", "woof", "screech", "boing", "splat", "squash", "whoosh", "growl", "chomp", "paws", "hiss"]:
+	for n in ["nitro", "backfire_1", "meow", "woof", "screech", "boing", "splat", "squash", "whoosh", "growl", "chomp", "paws", "hiss", "splash", "slip", "tumble", "chuff", "roar"]:
 		_streams[n] = _load(n, false)
 
 func bus() -> String:
@@ -74,6 +74,9 @@ func start(mine: Array) -> void:
 
 func stop() -> void:
 	on = false
+	_beat.clear()
+	if _hoover != null:
+		_hoover.stop()
 	for v in voices:
 		v.silence()
 	for r in rivals:
@@ -94,6 +97,8 @@ func frame(dt: float, ending: bool = false) -> void:
 	quiet = ending or not racing()
 	hush = move_toward(hush, 1.0 if quiet else 0.0, dt * (0.7 if quiet else 4.0))
 	if hush >= 1.0:
+		if _hoover != null:
+			_hoover.stop()
 		for v in voices:
 			v.silence()
 		for r in rivals:
@@ -109,6 +114,7 @@ func frame(dt: float, ending: bool = false) -> void:
 	_pop_t -= dt
 	_wall_t -= dt
 	_paws()
+	_animals(dt, float(extra))
 	extra = float(extra) - 30.0 * hush
 	for v in voices:
 		v.frame(dt, float(extra))
@@ -145,7 +151,53 @@ func _paws() -> void:
 		game.world.shake = maxf(game.world.shake, 0.32 * (1.0 - clampf(away / 26.0, 0.0, 1.0)))
 		if Time.get_ticks_msec() * 0.001 > _growl_t:
 			_growl_t = Time.get_ticks_msec() * 0.001 + randf_range(3.5, 6.0)
-			shot("growl", -4.0, randf_range(0.95, 1.1))
+			shot("roar" if away < 15.0 else "growl", -2.0, randf_range(0.95, 1.1))
+
+## What lives here is heard before it is seen: the dog barks and its paws thud, the train puffs, the vacuum hums.
+var _beat := {}         # beast id -> its last step, or seconds until it is heard again
+var _hoover: AudioStreamPlayer
+func _animals(dt: float, extra: float) -> void:
+	var me = game.engine.kart(voices[0].id)
+	var hum := 0.0
+	for b in game.engine.beasts:
+		var kind := str(b.kind)
+		if not (kind in ["dog", "train", "vacuum"]):
+			continue
+		var near: float = clampf(1.0 - me.pos.distance_to(b.pos) / 130.0, 0.0, 1.0)
+		if kind == "vacuum":
+			hum = maxf(hum, near)
+			continue
+		if near <= 0.0 or (b.has("go") and float(b.go) < 0.0):
+			continue
+		var id := int(b.id)
+		if kind == "train":
+			_beat[id] = float(_beat.get(id, 0.0)) - dt
+			if float(_beat[id]) <= 0.0:
+				_beat[id] = 0.26
+				shot("chuff", lerpf(-22.0, -4.0, near), randf_range(0.94, 1.06))
+			continue
+		var was: Array = _beat.get(id, [b.pos, 0.0, 0.0])      # where it was, how far since its last step, until it barks
+		was[1] = float(was[1]) + (b.pos as Vector2).distance_to(was[0])
+		was[0] = b.pos
+		was[2] = float(was[2]) - dt
+		if float(was[1]) > 13.0:
+			was[1] = 0.0
+			shot("paws", lerpf(-18.0, 2.0, near), randf_range(0.8, 0.95))
+		if float(was[2]) <= 0.0:
+			was[2] = randf_range(2.2, 4.0)
+			shot("woof", lerpf(-14.0, 2.0, near), randf_range(0.92, 1.1))
+		_beat[id] = was
+	if _hoover == null:
+		_hoover = AudioStreamPlayer.new()
+		_hoover.bus = bus()
+		_hoover.stream = _streams.hoover
+		add_child(_hoover)
+	if hum <= 0.02 or _hoover.stream == null:
+		_hoover.stop()
+		return
+	_hoover.volume_db = lerpf(-36.0, -9.0, hum) + extra - 30.0 * hush
+	if not _hoover.playing:
+		_hoover.play()
 
 ## From GO until the last driver on this device is over the line.
 func racing() -> bool:
@@ -351,9 +403,10 @@ class Voice:
 		if k.fall_t <= 0.0 and k.flip_t <= 0.0 and k.hop_t <= 0.0 and k.air <= 0.0:
 			if k.offroad or k.mud:
 				rough = clampf(speed * 2.2, 0.0, 1.0)
-			elif str(e.track.road) == "dirt":
-				rough = clampf(speed, 0.0, 1.0) * 0.35
-				pitch *= 1.3
+			else:
+				var on: String = e.Tracks.surf_at(e.track, k.idx)
+				rough = clampf(speed, 0.0, 1.0) * float({"dirt": 0.75, "rock": 0.95, "grass": 0.45, "stone": 0.22}.get(on, 0.0))
+				pitch *= {"rock": 0.8, "stone": 1.4}.get(on, 1.15)
 		_mix("gravel", lerpf(float(gains["gravel"]), rough, 1.0 - exp(-14.0 * dt)), pitch, db + 1.0)
 		_mix("wind", speed * speed * 0.55, 0.7 + 0.45 * speed, db)
 

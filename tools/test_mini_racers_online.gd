@@ -38,10 +38,11 @@ func _race(g, t: float) -> void:
 
 ## A one-way course with the cat behind the field: every phone runs it, sees the same cat, and the same cars are eaten.
 func _cat_chase(games: Array) -> void:
-	games[0]._net_new_race(18)
+	games[0].prefs.rule = "cat"
+	games[0]._net_new_race(20)
 	await _frames(12)
 	for g in games:
-		ok(g.track_i == 18 and g.engine.rule == "cat" and g.engine.hunter != null, "every phone runs the Cat Chase (%d, %s)" % [g.track_i, g.engine.rule])
+		ok(g.track_i == 20 and g.engine.rule == "cat" and g.engine.hunter != null, "every phone runs the Cat Chase (%d, %s)" % [g.track_i, g.engine.rule])
 		g.review_auto_mine()
 	Engine.time_scale = 4.0
 	var until := Time.get_ticks_msec() + 85000
@@ -157,7 +158,7 @@ func _run() -> void:
 	for i in 3:
 		var e = games[i].engine
 		var k = e.kart(i)
-		var at: int = int(e.track.n) - 4
+		var at: int = int(e.track.finish) - 4
 		var sp: Vector3 = e.track.pos[at]
 		var right: Vector2 = e.track.right[at]
 		k.pos = Vector2(sp.x, sp.z) + right * (i - 1) * 3.5
@@ -167,7 +168,7 @@ func _run() -> void:
 		k.spin_t = 0.0
 		k.flip_t = 0.0
 		k.fall_t = 0.0
-		k.prog = float(e.laps * int(e.track.n) - 4)
+		k.prog = float((e.laps - 1) * int(e.track.n) + at)
 	until_done = Time.get_ticks_msec() + 60000
 	while Time.get_ticks_msec() < until_done and not (games[0].result.visible and games[1].result.visible and games[2].result.visible):
 		await process_frame

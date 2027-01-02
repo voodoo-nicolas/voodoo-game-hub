@@ -1,4 +1,4 @@
-# Throttle: menu map
+# Muddy Throttle: menu map
 
 Tier: **bespoke** (headline 3D game, built beside Road Rage's bespoke menus). On the shared `menu_carousel.gd` router;
 look in `throttle_style.gd` (torn paper, tape, stencil letters, mud), drawn parts in `throttle_tiles.gd`, pictures taken

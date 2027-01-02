@@ -14,10 +14,12 @@ const KIND_NAMES := {"car": "Car", "racer": "Driver", "color": "Paint", "trail":
 
 ## The paints past the twelve everybody has are earned; "shine" gives them a polish.
 const COLORS := [
+	{"id": "brass", "name": "Old Brass", "col": Color("b08d3c"), "shine": true, "need": {"cup": "attic"}},
 	{"id": "copper", "name": "Copper Pan", "col": Color("c26a34"), "shine": true, "need": {"cup": "kitchen"}},
 	{"id": "beetle", "name": "Beetle Green", "col": Color("1f7a4a"), "shine": true, "need": {"cup": "garden"}},
 	{"id": "chrome", "name": "Bath Tap", "col": Color("9aa6b8"), "shine": true, "need": {"cup": "bath"}},
 	{"id": "candy", "name": "Candy Red", "col": Color("d4143c"), "shine": true, "need": {"feat": "ko", "n": 3}},
+	{"id": "lagoon", "name": "Pool Blue", "col": Color("1fa8c9"), "shine": true, "need": {"cup": "yard"}},
 	{"id": "gold", "name": "Gold", "col": Color("e8a812"), "shine": true, "need": {"cup": "house"}},
 ]
 

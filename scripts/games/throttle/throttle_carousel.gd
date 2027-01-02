@@ -19,7 +19,7 @@ const S = preload("res://scripts/games/throttle/throttle_style.gd")
 const T = preload("res://scripts/games/throttle/throttle_tiles.gd")
 const ACCENT := Color("ff8a1f")
 const GOLD := Color("ffcb2e")
-const LANDING_ART := "res://games/throttle/landing_bg.jpg"   # the owner's picture (2026-12-30), its name painted in
+const LANDING_ART := "res://games/throttle/landing_bg.jpg"   # the owner's picture (2027-01-01), its name painted in
 
 static func build(kit, home: Control) -> Control:
 	var m := Menu.new(kit)
@@ -143,7 +143,7 @@ class Hero extends Control:
 			var s := 2.0 + 5.0 * near
 			draw_rect(Rect2(Vector2(x, y) * size, Vector2(s, s * 0.8)), Color(1.0, 0.78, 0.5, 0.28 * near * sin(PI * x)))
 
-## THROTTLE, painted: heavy letters, a tyre track run through under them.
+## MUDDY THROTTLE, painted: heavy letters, a tyre track run through under them.
 class Name extends Label:
 	var t := 0.0
 	var skull := false
@@ -327,7 +327,7 @@ class Menu extends Base:
 		_bare(corner(land, "←", kit._on_hub_pressed))
 		title_lbl = Name.new()
 		title_lbl.name = "Title"
-		title_lbl.text = "THROTTLE"
+		title_lbl.text = "MUDDY THROTTLE"
 		title_lbl.add_theme_font_override("font", S.title_font(self))
 		land.add_child(title_lbl)
 		play_btn = _go("PLAY", _on_play)
@@ -956,7 +956,7 @@ class Menu extends Base:
 		var fs := int(s.y * 0.17) if wide else int(s.x * 0.15)
 		var f: Font = S.title_font(self)
 		var room := s.x * 0.56 if wide else s.x - 60.0
-		while fs > 20 and f.get_string_size("THROTTLE", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		while fs > 20 and f.get_string_size(title_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
 			fs -= 2
 		title_lbl.add_theme_font_size_override("font_size", fs)
 		title_lbl.add_theme_constant_override("outline_size", int(fs * 0.16))
@@ -990,7 +990,7 @@ class Menu extends Base:
 		icons.reset_size()
 		return icons.get_combined_minimum_size().x
 
-	## Over the owner's picture: on the empty trail at its lower right, the name and the riders stay clear.
+	## Over the owner's picture: two rows at its lower right, under the painted name and right of the bike.
 	func _place_on_picture(s: Vector2, wide: bool) -> void:
 		if not wide:      # upright: everything under the picture
 			var cw := minf(s.x - 48.0, 640.0)
@@ -1011,17 +1011,18 @@ class Menu extends Base:
 		var foot := s.y - 44.0      # the small footer line lies under the buttons
 		var iw := _doors(tap)
 		var pr: Rect2 = hero.pic_rect()
-		var cw := clampf(s.x - m - pr.position.x - pr.size.x * 0.715, 280.0, 470.0)      # right of the third rider
+		var cw := clampf(s.x - m - pr.position.x - pr.size.x * 0.48, 440.0, 640.0)      # right of the bike
 		var x := s.x - m - cw
 		icons.position = Vector2(s.x - m - iw, foot - tap)
-		var y := foot - tap * 2.0 - 4.0
-		var rw := (cw - 10.0) * 0.4      # MULTIPLAYER is the longer word: it gets the wider share
-		ride_btn.position = Vector2(x, y)
-		ride_btn.size = Vector2(rw, tap)
-		duo_btn.position = Vector2(x + rw + 10.0, y)
-		duo_btn.size = Vector2(cw - 10.0 - rw, tap)
-		play_btn.position = Vector2(x, y - tap * 1.15 - 10.0)
-		play_btn.size = Vector2(cw, tap * 1.15)
+		var y := foot - tap * 2.15 - 10.0
+		var pw := (cw - 20.0) * 0.48
+		var rw := (cw - 20.0 - pw) * 0.4      # MULTIPLAYER is the longer word: it gets the wider share
+		play_btn.position = Vector2(x, y)
+		play_btn.size = Vector2(pw, tap * 1.15)
+		ride_btn.position = Vector2(x + pw + 10.0, y)
+		ride_btn.size = Vector2(rw, tap * 1.15)
+		duo_btn.position = Vector2(x + pw + rw + 20.0, y)
+		duo_btn.size = Vector2(cw - 20.0 - pw - rw, tap * 1.15)
 
 ## Practice: the three lap times to beat, the won ones ticked.
 class Medals extends Control:

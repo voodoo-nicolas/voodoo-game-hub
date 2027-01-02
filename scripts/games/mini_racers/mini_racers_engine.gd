@@ -1,8 +1,8 @@
 extends RefCounted
 
 ## Mini Racers: the race, as pure logic (no Nodes; tools/test_mini_racers.gd races it headless). Grown out of Road Rage's
-## engine: driving, drifting, places and the online part are the same; new here: ramps, holes, cliffs and real
-## flight (_lie), a road you can fall off only where it is raised, and the animals (mini_racers_beasts.gd).
+## engine: driving, drifting, places and the online part are the same; new here: ramps, holes and real flight (_lie),
+## loops (_ride_loop), what the road lies on (Tracks.SURF), spills and slime, and the animals (mini_racers_beasts.gd).
 ## Cars live on the course's x-z plane; their height is their own (y, vy). Each step: inputs (people or the computer
 ## drivers) -> driving (grip, drifting, boosts) -> the ground -> the road (shoulder, bumpers, falls, pads, sticky
 ## patches) -> cars and animals meeting -> the cat that gives chase (Knockout, Cat Chase) -> places.
@@ -31,13 +31,17 @@ const GP_POINTS := [10, 7, 5, 3, 2, 1]
 const NAMES := ["Pip", "Dot", "Moss", "Juno", "Tuck", "Fern"]
 const GRAV := 24.0
 const LOW := 2.6                         # units off the ground from which nothing on the floor touches a car
+const PAD_W := 1.9                       # a boost pad: half as wide as it is drawn, and a wheel (owner 2027-01-01: too big at 2.6)
+const PAD_L := 2.7                       # samples it is long
+const CLIMB := 0.42                      # how much of a slope the top speed feels, up as well as down
 const NET_LAG := 0.08                    # online: seconds a message is assumed to take
 
 # ---- the cat that gives chase ----
 const CAT_START := 22.0                  # units behind the last car when the lights go out
 const CAT_WAIT := 1.8                    # seconds it crouches after GO
 const CAT_PACE := [0.93, 1.04, 1.12]     # its running speed by class, as a share of a top speed (the rivals average 1.1 with their boosts)
-const CAT_HURRY := 0.05                  # and how much quicker it gets on the way to the finish
+const CAT_EATS := [3, 4, 4]              # how many it means to have eaten by the end (owner 2027-01-01: one car eaten is not scary)
+const CAT_HUNGER := 0.11                 # how much quicker it runs for each one it is behind with, and slower for each one ahead
 const CAT_FAR := 42.0                    # Cat Chase: farther behind than this it sprints
 const CAT_NEAR := 19.0                   # Knockout: it stays this close behind the last car until the next checkpoint
 const CAT_STRIDE := 23.0                 # units in one bound of its gallop (the picture and the thumps keep to it)
@@ -88,6 +92,10 @@ class Kart:
 	var safe_t := 0.0
 	var vy := 0.0           # climbing (+) or dropping
 	var air := 0.0          # seconds off the ground so far (0 = on it)
+	var leapt := false      # this flight has been told ("jump")
+	var loop_s := -1.0      # in a loop: where, in samples of the course
+	var slip_t := 0.0       # on slime, soap or in a puddle: no grip
+	var shake := 0.0        # how rough the ground is under it, 0..1 (read by the camera, the sounds, the dust)
 	var beast_t := 0.0      # an animal just touched it: not again at once
 	var offroad := false
 	var mud := false
@@ -179,12 +187,11 @@ func setup(track_index: int, humans: int, p_speed_class: int, solo: bool = false
 	time_trial = solo
 	rule = str(opts.get("rule", "race"))
 	if bool(track.open):
-		rule = "cat"        # a one-way course is always a Cat Chase
 		laps = 1
-	elif rule == "cat":
+	if rule == "cat" and not Tracks.is_chase(track_index):
 		rule = "race"
 	# with a cat behind the field no second one sits beside the road
-	beasts = [] if bool(opts.get("tame", false)) else Beasts.setup(track, Tracks.TRACKS[track_index].beasts.filter(func(q): return not hunted() or str(q[0]) != "cat"))
+	beasts = [] if bool(opts.get("tame", false)) else Beasts.setup(track, track.beasts.filter(func(q): return not hunted() or str(q[0]) != "cat"))
 	ko_next = 0
 	show_t = 0.0
 	coins.clear()
@@ -253,7 +260,7 @@ func race_len() -> float:
 
 ## Coin Rush: the time a careful lap takes, and a little more.
 func coin_secs(top: float) -> float:
-	return clampf(ceilf(float(track.length) / (top * 0.74)), 30.0, 90.0)
+	return clampf(ceilf(float(track.finish) * float(track.step) / (top * 0.72)), 30.0, 120.0)
 
 func _mark(i: int, spread: int, bit: int) -> void:
 	for j in range(-spread, spread + 1):
@@ -432,6 +439,7 @@ func _boost(k: Kart, secs: float, strength: float) -> void:
 
 func _drive(k: Kart, dt: float) -> void:
 	k.stall_t = maxf(0.0, k.stall_t - dt)
+	k.slip_t = maxf(0.0, k.slip_t - dt)
 	k.hop_t = maxf(0.0, k.hop_t - dt)
 	k.spin_t = maxf(0.0, k.spin_t - dt)
 	k.flip_t = maxf(0.0, k.flip_t - dt)
@@ -443,14 +451,19 @@ func _drive(k: Kart, dt: float) -> void:
 		if k.fall_t <= 0.0:
 			_respawn(k)
 		return
+	if k.loop_s >= 0.0:
+		_ride_loop(k, dt)
+		return
 	var n: int = track.n
-	var grip: float = track.grip
+	var lies: Dictionary = Tracks.SURF[track.surfs[track.surf[k.idx]]]      # what the road lies on here
+	var grip: float = float(lies.grip) * (0.14 if k.slip_t > 0.0 else 1.0)
 	var steer := clampf(k.in_steer, -1.0, 1.0)
 	var gas := k.in_gas and k.stall_t <= 0.0
 	var brake := k.in_brake
 	var control := k.spin_t <= 0.0 and k.flip_t <= 0.0
 	var maxv := k.top * k.speed_mul * k.skill
-	var top := maxv
+	var climb := slope(k.idx)
+	var top := maxv * clampf(1.0 - CLIMB * climb, 0.84, 1.2) * lerpf(float(lies.top), 1.0, 0.35 if k.boost_t > 0.0 else 0.0)
 	if k.boost_t > 0.0:
 		top *= 1.0 + k.boost_k
 	else:
@@ -496,6 +509,9 @@ func _drive(k: Kart, dt: float) -> void:
 			rate = steer * TURN * bite * (1.0 - 0.25 * clampf(absf(f0) / maxf(top, 1.0), 0.0, 1.0))
 			if f0 < -0.5:
 				rate = -rate
+		rate *= float(lies.turn)
+		if k.slip_t > 0.0:       # the wheel does little, the car swims
+			rate = rate * 0.45 + 1.5 * sin(t * 7.0 + k.id * 2.0) * clampf(k.slip_t * 2.0, 0.0, 1.0)
 		if flying:
 			rate *= 0.3          # in the air the wheel does little
 	k.w = rate
@@ -542,10 +558,16 @@ func _drive(k: Kart, dt: float) -> void:
 	k.prog += move
 	k.along = along
 	var half: float = track.half
+	k.shake = move_toward(k.shake, (float(lies.shake) + (0.3 if k.offroad else 0.0)) * clampf(absf(k.f) / 18.0, 0.0, 1.0) if k.air < 0.12 else 0.0, dt * 6.0)
 	var near: int = _near[best]      # bit 1 = a sticky patch close, 2 = a pad
 	var down := k.air < 0.12         # on its wheels
 	if not _lie(k, best + clampf(along, -1.0, 1.0), k.vel.dot(sdir), dt):
 		return
+	if not track.loops.is_empty() and k.f > 0.0 and k.air < 0.3 and track.rail[posmod(best + 1, n)] == 1 and track.rail[best] == 0 and along > -0.5:
+		k.loop_s = float(best) + clampf(along, 0.0, 0.99)
+		k.drift = 0
+		k.charge = 0.0
+		events.append(["loop", k.id, 0])
 	k.offroad = false
 	if track.fall[best] == 1:
 		if absf(k.d) > half + 0.9 and k.air < 0.25:
@@ -556,19 +578,19 @@ func _drive(k: Kart, dt: float) -> void:
 		if absf(k.d) > float(track.lims[best]) - NOSE - 0.8:      # (lims: narrower where the road climbs)
 			var room := float(track.lims[best]) - NOSE * absf(fwd.dot(sright))
 			if absf(k.d) > room:
-				_wall(k, sp, sdir, sright, room, rel, maxv, dt)
+				_wall(k, sp, sdir, sright, room, rel, maxv, dt, 0.5 if int(track.surf[best]) > 0 else 0.82)
 			elif absf(k.d) > room - 0.8 and fwd.dot(sright) * signf(k.d) > 0.3:
 				_along(k, sdir, sright, dt)      # it bounced off a hand's breadth: still facing the bumpers, keep turning
 	# pads, sticky patches
 	k.mud = false
 	if near & 1 and down:
 		for z in track.mud:
-			if (z.pos as Vector2).distance_to(k.pos) < float(z.r):
-				k.mud = true
+			if (z.pos as Vector2).distance_to(k.pos) < float(z.r) + 0.5:
+				_wade(k, str(z.kind))
 	if near & 2 and down:
 		for b in track.boosts:
 			var off := _wrap_i(k.idx - int(b.i), n)
-			if off >= 0 and off <= 3 and absf(k.d - float(b.d)) < 2.6:
+			if off >= 0 and off + along <= PAD_L and absf(k.d - float(b.d)) < PAD_W:
 				if k.boost_t < 0.5:
 					events.append(["pad", k.id, 0])
 				_boost(k, 0.9, 0.35)
@@ -583,11 +605,73 @@ func _drive(k: Kart, dt: float) -> void:
 		_checkpoints(k)
 	# laps
 	var new_lap := lap_of(k)
-	if new_lap > old_lap and not k.finished:
+	if new_lap > old_lap and new_lap > 0 and not k.finished:      # (0 = over the start line: no lap is done yet)
 		if new_lap >= laps:
 			_finish(k)
 		else:
 			events.append(["lap", k.id, new_lap + 1])
+
+## How steep the road is at sample i, up (+) or down; nothing at a jump or beside a hole.
+func slope(i: int) -> float:
+	var n: int = track.n
+	var a := posmod(i - 1, n)
+	var b := posmod(i + 1, n)
+	if track.hole[a] or track.hole[i] or track.hole[b] or track.rail[a] or track.rail[b] or i == int(track.seam) or a == int(track.seam):
+		return 0.0
+	return clampf((track.pos[b].y - track.pos[a].y) / (2.0 * float(track.step)), -0.8, 0.8)
+
+## Through something spilt: what ran out of a cup spins you round (owner 2027-01-01), soap and puddles make you swim,
+## honey, jam, mud and cobwebs hold you back.
+func _wade(k: Kart, kind: String) -> void:
+	match kind:
+		"juice", "milk", "coffee", "soda":
+			if absf(k.f) > 7.0 and hit(k, "spin", -1):
+				events.append(["spill", k.id, kind])
+		"soap", "puddle":
+			if k.slip_t <= 0.0 and absf(k.f) > 7.0:
+				events.append(["slip_on", k.id, kind])
+			k.slip_t = maxf(k.slip_t, 0.75 if kind == "soap" else 0.45)
+			k.mud = kind == "puddle"
+		_:
+			k.mud = true
+
+## Once round a loop: the track holds the car, only its speed and its lane are its own. It always gets round.
+func _ride_loop(k: Kart, dt: float) -> void:
+	var n: int = track.n
+	var i := int(k.loop_s)
+	var up: Vector3 = Tracks.up_at(track, k.loop_s)
+	var rising := clampf((track.pos[posmod(i + 1, n)].y - track.pos[posmod(i, n)].y) / float(track.step), -1.0, 1.0)
+	var maxv := k.top * k.speed_mul * k.skill
+	var top := maxv * (1.0 + (k.boost_k if k.boost_t > 0.0 else 0.0))
+	k.f = clampf(k.f + ((ACCEL if k.in_gas and k.f < top else -3.0) - GRAV * 0.45 * rising) * dt, Tracks.LOOP_MIN, maxv * 1.4)
+	k.d = clampf(k.d + clampf(k.in_steer, -1.0, 1.0) * 7.0 * dt, -float(track.half) + 1.2, float(track.half) - 1.2)
+	var before := k.loop_s
+	k.loop_s += k.f * dt / float(track.step)
+	k.air = 0.0
+	k.offroad = false
+	k.mud = false
+	k.shake = 0.12
+	var j := int(k.loop_s)
+	_on_rail(k, up)
+	if track.rail[posmod(j, n)] == 0 and j > i:          # out of it
+		k.loop_s = -1.0
+		k.vy = 0.0
+		events.append(["loop_out", k.id, 0])
+	k.prog += float(j - int(before))
+	if k.human:
+		_needle(k, dt)
+	if not k.finished:
+		_checkpoints(k)
+
+func _on_rail(k: Kart, _up: Vector3) -> void:
+	var p := Tracks.at(track, k.loop_s, k.d)
+	k.idx = posmod(int(k.loop_s), int(track.n))
+	k.along = k.loop_s - floorf(k.loop_s)
+	k.pos = Vector2(p.x, p.z)
+	k.y = p.y
+	k.a = (track.dir[k.idx] as Vector2).angle()
+	k.vel = (track.dir[k.idx] as Vector2) * k.f
+	k.w = 0.0
 
 func _finish(k: Kart) -> void:
 	k.finished = true
@@ -616,13 +700,15 @@ func _lie(k: Kart, fi: float, speed: float, dt: float) -> bool:
 			events.append(["land", k.id, k.air])
 		k.y = g
 		k.air = 0.0
+		k.leapt = false
 		# it climbs as fast as the road under it does (looked at just behind: the lip of a ramp must not count)
 		var was := ground(fi - 0.5 * signf(speed))
-		k.vy = clampf((g - was) / (0.5 * float(track.step)) * absf(speed), -14.0, 9.0) if was > -900.0 else 0.0
+		k.vy = clampf((g - was) / (0.5 * float(track.step)) * absf(speed), -30.0, 12.0) if was > -900.0 else 0.0
 	else:
 		if k.y - g > 0.22:
-			if k.air == 0.0 and k.vy > 2.5:
+			if (k.air == 0.0 and k.vy > 2.5) or (k.air <= 0.24 and k.air + dt > 0.24 and not k.leapt):      # off a ramp, or off an edge
 				events.append(["jump", k.id, 0])
+				k.leapt = true
 			k.air += dt
 		if g < -900.0 and k.y < (track.pos[k.idx] as Vector3).y - 1.4:
 			_fall(k)
@@ -775,13 +861,16 @@ func _hunt(dt: float) -> void:
 				_cat_does("sit")
 				return
 			var top := last.top
-			var want := top * cat_k * (float(CAT_PACE[speed_class]) + CAT_HURRY * clampf(h.s / race_len(), 0.0, 1.0))
+			var sated: int = CAT_EATS[speed_class]
+			var due := sated * clampf(h.s / (race_len() * 0.86), 0.0, 1.0) + 0.35
+			var lies: Dictionary = Tracks.SURF[track.surfs[track.surf[posmod(int(h.s), int(track.n))]]]
+			var want := top * cat_k * (float(CAT_PACE[speed_class]) + clampf((due - ko_log.size()) * CAT_HUNGER, -0.14, 0.24)) * lerpf(1.0, float(lies.top), 0.8)
 			if rule == "ko":
 				want = maxf(last.f, 6.0) + (h.gap - CAT_NEAR) * 1.2
 			elif h.gap > CAT_FAR:
 				want = maxf(want, last.f + (h.gap - CAT_FAR) * 0.9 + 2.0)
 			h.f = move_toward(h.f, clampf(want, 0.0, top * 1.7), 30.0 * dt)
-			var held: bool = rule == "ko" or not ko_judge or last.safe_t > 0.0 or last.fall_t > 0.0
+			var held: bool = rule == "ko" or not ko_judge or last.safe_t > 0.0 or last.fall_t > 0.0 or (not last.human and ko_log.size() >= sated)
 			var to := h.s + h.f * dt / step_
 			var close := last.prog + last.along - (CAT_BITE + 3.5) / step_
 			if held and to > close:
@@ -794,6 +883,8 @@ func _hunt(dt: float) -> void:
 					if h.gap > 24.0:
 						_cat_does("sit")
 			h.s = maxf(h.s, to)
+			if track.rail[posmod(int(h.s), int(track.n))] == 1:       # it does not go round a loop: it walks past below
+				h.s += 2.0 * h.f * dt / step_
 			h.d = lerpf(h.d, clampf(last.d, -4.0, 4.0) * 0.8, 1.0 - exp(-2.2 * dt))
 			if not held and (last.prog + last.along - h.s) * step_ < CAT_BITE:
 				_put_out(last, t)
@@ -809,7 +900,7 @@ func _cat_does(mode: String) -> void:
 ## Coins all round the lap in lines that swing across the road, five in a heap here and there, a trail through every
 ## hidden shortcut.
 func _lay_coins() -> void:
-	var n: int = track.n
+	var n: int = track.finish
 	var lane := 0.0
 	var i := 12
 	while i < n - 6:
@@ -861,15 +952,16 @@ const NOSE := 1.4      # metres from a kart's middle to its nose: it stops at a 
 ## met it head on stood there for good: no speed, so no steering, and the wall took 18% of its speed every frame. Now the
 ## knock costs what it was worth, along the wall it scrapes at about half speed, and the nose is turned along the wall:
 ## the way it points, or with the race when it stands square to it.
-func _wall(k: Kart, sp: Vector3, sdir: Vector2, sright: Vector2, room: float, rel: Vector2, maxv: float, dt: float) -> void:
+## The side walls of the track are smooth: they guide (`keep` = the share of its speed it may scrape along with).
+func _wall(k: Kart, sp: Vector3, sdir: Vector2, sright: Vector2, room: float, rel: Vector2, maxv: float, dt: float, keep: float = 0.5) -> void:
 	var s := signf(k.d)
 	var hit := k.vel.dot(sright) * s
 	_clamp_side(k, sp, sdir, sright, room, rel)
 	if hit > 1.5 and absf(k.f) > 8.0:
 		events.append(["wall", k.id, 0])
 	if hit > 0.0:
-		k.vel *= 1.0 - 0.5 * clampf(hit / 22.0, 0.0, 1.0)
-	var slow := maxv * 0.5
+		k.vel *= 1.0 - (1.0 - keep) * clampf(hit / 22.0, 0.0, 1.0)
+	var slow := maxv * keep
 	if k.vel.length() > slow:
 		k.vel = k.vel.normalized() * maxf(slow, k.vel.length() - 34.0 * dt)
 	_along(k, sdir, sright, dt)
@@ -893,7 +985,7 @@ func lap_of(k: Kart) -> int:
 func _respawn(k: Kart) -> void:
 	# past a hole, not in front of it: from a standing start nobody would clear it
 	var i := k.idx
-	while track.hole[i] == 1 or track.hole[posmod(i + 1, int(track.n))] == 1:
+	while track.hole[i] == 1 or track.hole[posmod(i + 1, int(track.n))] == 1 or track.rail[i] == 1:
 		i = posmod(i + 1, int(track.n))
 	if i != k.idx:
 		i = posmod(i + 2, int(track.n))
@@ -909,24 +1001,32 @@ func _respawn(k: Kart) -> void:
 	k.f = 0.0
 	k.d = 0.0
 	k.safe_t = 1.5
+	k.loop_s = -1.0
+	k.slip_t = 0.0
 	events.append(["respawn", k.id, 0])
 
 # ---------- the animals ----------
 
 func _beasts_meet() -> void:
 	for b in beasts:
-		if str(b.kind) == "spider":
-			_spider_wakes(b)
+		if b.has("go"):
+			_wakes(b)
+		var slug: bool = str(b.kind) == "slug"
 		var close: Array = []
 		for k in karts:
-			if not k.remote and k.fall_t <= 0.0 and k.beast_t <= 0.0 and k.y - float(b.y) < LOW and k.pos.distance_to(b.pos) < float(b.reach) + 4.0:
-				close.append(k)
+			if not k.remote and k.fall_t <= 0.0 and k.loop_s < 0.0 and k.pos.distance_to(b.pos) < float(b.reach) + 4.0:
+				if slug and k.air < 0.12 and Beasts.slimy(b, t, k.idx + k.along, k.d):
+					if k.slip_t <= 0.0 and absf(k.f) > 7.0:
+						events.append(["slip_on", k.id, "slime"])
+					k.slip_t = maxf(k.slip_t, 0.6)
+				if k.beast_t <= 0.0:
+					close.append(k)
 		if close.is_empty():
 			continue
 		for c in Beasts.touch(b, t):
 			var at := Vector2(c[0], c[1])
 			for k in close:
-				if k.beast_t <= 0.0 and k.pos.distance_to(at) < float(c[2]) + KART_R * 0.75:
+				if k.beast_t <= 0.0 and absf(k.y - float(c[5])) < LOW and k.pos.distance_to(at) < float(c[2]) + KART_R * 0.75:
 					_beast_hits(k, b, c, at)
 
 func _beast_hits(k: Kart, b: Dictionary, c: Array, at: Vector2) -> void:
@@ -934,13 +1034,13 @@ func _beast_hits(k: Kart, b: Dictionary, c: Array, at: Vector2) -> void:
 	match str(c[3]):
 		"knock":                     # an ant: it tumbles and gets up again, the car loses a little speed
 			b.down[int(c[4])] = t
-			k.vel *= 0.8
-			k.beast_t = 0.12
+			k.vel *= 0.72
+			k.beast_t = 0.14
 			events.append(["ant", k.id, [int(b.id), int(c[4])]])
 		"bounce":                    # a hard shell: thrown back, nothing worse
 			var into := -k.vel.dot(away)
 			k.vel += away * (maxf(into, 0.0) * 1.35 + 5.0)
-			k.beast_t = 0.35
+			k.beast_t = 0.9
 			k.drift = 0
 			k.charge = 0.0
 			events.append(["boing", k.id, int(b.id)])
@@ -950,22 +1050,26 @@ func _beast_hits(k: Kart, b: Dictionary, c: Array, at: Vector2) -> void:
 				events.append(["beast", k.id, int(b.id)])
 			k.beast_t = 0.6
 
-## The spider sits out of sight above the road and comes down in front of the first person who drives under it on
-## its lap, then once more a lap later.
-func _spider_wakes(b: Dictionary) -> void:
+## Most of the house waits: the spider above the road, the heap of oranges, the dog. Each starts when the first person is
+## so many seconds away ("lead"), once in the race; what crosses the road (Beasts.AGAIN) once on every lap.
+func _wakes(b: Dictionary) -> void:
 	if float(b.go) >= 0.0:
-		if t - float(b.go) > 9.0:
+		if Beasts.over(b, t) and str(b.kind) in Beasts.AGAIN:
 			b.go = -1.0
+			Beasts.turn_round(b)
+		return
+	if int(b.count) > 0 and not (str(b.kind) in Beasts.AGAIN):
 		return
 	for k in karts:
 		if (k.human or _humans() == 0) and not k.finished and not k.out and k.prog > 0.0:
-			var goal: float = float(b.lap) * int(track.n) + int(b.i) - Beasts.SPIDER_AHEAD - k.f * 0.27
-			if k.prog >= goal + 12.0:      # taken up again past it: the next lap then
+			var ahead: float = float(b.lead) * maxf(k.f, 14.0) / float(track.step) + 2.0
+			var goal: float = float(b.lap) * int(track.n) + int(b.i) - ahead
+			if k.prog >= goal + ahead + 2.0:      # taken up again past it: the next lap then
 				b.lap = lap_of(k) + 1
 			elif k.prog >= goal:
-				b.go = t
+				Beasts.wake(b, t)
 				b.lap = lap_of(k) + 1
-				events.append(["spider", k.id, int(b.id)])
+				events.append(["wakes", k.id, int(b.id)])
 				return
 
 # ---------- karts meeting ----------
@@ -1184,8 +1288,12 @@ func net_apply(list: Array) -> void:
 		k.n_w = float(raw[6])
 		k.n_age = 0.0
 		k.gone = false
-		if absi(_wrap_i(int(raw[7]) - k.idx, int(track.n))) > 6:
-			k.idx = posmod(int(raw[7]), int(track.n))
+		var on := posmod(int(raw[7]), int(track.n))
+		if track.rail[on] == 1:
+			var at := float(on) + NET_LAG * Vector2(float(raw[4]), float(raw[5])).length() / float(track.step)
+			k.loop_s = at if k.loop_s < 0.0 or absf(at - k.loop_s) > 8.0 else lerpf(k.loop_s, at, 0.3)
+		if absi(_wrap_i(on - k.idx, int(track.n))) > 6:
+			k.idx = on
 		k.prog = float(raw[8])
 		k.in_steer = float(raw[9])
 		k.drift = int(raw[10])
@@ -1214,6 +1322,17 @@ func _ghost(k: Kart, dt: float) -> void:
 		k.gone = true
 		k.n_vel = Vector2.ZERO
 		events.append(["left", k.id, 0])
+	if k.loop_s >= 0.0:
+		k.f = maxf(k.n_vel.length(), Tracks.LOOP_MIN)
+		k.loop_s += k.f * dt / float(track.step)
+		_on_rail(k, Vector3.UP)
+		if track.rail[k.idx] == 0:
+			k.loop_s = -1.0
+			k.n_pos = k.pos
+			k.n_a = k.a
+			k.n_vel = k.vel
+			k.n_age = 0.0
+		return
 	# NET_LAG: a message is about this old when it lands (nobody's clocks are compared)
 	var age := minf(k.n_age + NET_LAG, 0.8)
 	var live := k.n_age < 1.5
@@ -1374,17 +1493,21 @@ func _pick_lane(k: Kart, n: int, half: float) -> void:
 	k.wait = false
 	for b in beasts:
 		var off := _wrap_i(int(b.i) - k.idx, n)
-		if off < -4 or off > 22:
+		if off < -4 - int(float(b.reach) / 4.0 if str(b.kind) in ["roach", "slug"] else 0.0) or off > 22 + (20 if str(b.kind) == "roller" else 0):
 			continue
 		var eta: float = clampf(off * float(track.step) / maxf(k.f, 8.0), 0.0, 1.6)
-		var sp: Vector3 = track.pos[int(b.i)]
+		var moves: bool = str(b.kind) in ["roller", "roach", "slug", "ladybug"]      # along the road: seen from the car, not from its spot
+		if moves:
+			eta = 0.45
+		var from := k.idx if moves else int(b.i)
+		var sp: Vector3 = track.pos[from]
 		for c in Beasts.touch(b, t + eta):
 			var rel := Vector2(c[0], c[1]) - Vector2(sp.x, sp.z)
-			var cd := rel.dot(track.right[int(b.i)])
-			if absf(cd) > half + 2.0:
+			var cd := rel.dot(track.right[from])
+			if absf(cd) > half + 2.0 or absf(float(c[5]) - k.y) > 6.0:
 				continue
-			var ahead: float = off * float(track.step) + rel.dot(track.dir[int(b.i)])
-			if ahead < 1.0:
+			var ahead: float = (0.0 if moves else off * float(track.step)) + rel.dot(track.dir[from])
+			if ahead < 1.0 or ahead > 46.0:
 				continue
 			if float(c[2]) > half - 2.5:
 				k.wait = k.wait or ahead < 26.0      # too big to go round: let it pass
@@ -1410,6 +1533,14 @@ func _steer_ai(k: Kart, dt: float, n: int, half: float) -> void:
 	var look := 3.0 + absf(k.f) * 0.2
 	var tp := ahead_of(k, look, k.lane)
 	var want := (Vector2(tp.x, tp.z) - k.pos).angle()
+	if k.loop_s >= 0.0:
+		k.in_steer = clampf((k.lane - k.d) * 0.5, -1.0, 1.0)
+		k.in_gas = true
+		k.in_brake = false
+		k.in_drift = false
+		return
+	if not track.loops.is_empty() and (track.rail[posmod(k.idx + int(look) + 1, n)] == 1 or track.rail[posmod(k.idx + 2, n)] == 1):      # a loop ahead: straight into it
+		want = road_dir(k).angle() + clampf((k.lane - k.d) * 0.12, -0.4, 0.4)
 	var diff := wrapf(want - k.a, -PI, PI)
 	k.in_steer = clampf(diff * 3.0, -1.0, 1.0)
 	# brake for the tightest bend in sight
@@ -1420,7 +1551,8 @@ func _steer_ai(k: Kart, dt: float, n: int, half: float) -> void:
 		maxc = maxf(maxc, absf(c))
 		if j < 10:
 			sum += c
-	var safe := (1.5 * (0.55 + 0.45 * float(track.grip))) / maxf(maxc, 0.001)
+	var ground_: Dictionary = Tracks.SURF[track.surfs[track.surf[posmod(k.idx + 4, n)]]]
+	var safe := 1.5 * (0.5 + 0.5 * float(ground_.grip)) * float(ground_.turn) / maxf(maxc, 0.001)
 	if k.drift != 0:
 		safe *= 1.25
 	if k.wait:
@@ -1435,6 +1567,6 @@ func _steer_ai(k: Kart, dt: float, n: int, half: float) -> void:
 	if track.fall[posmod(k.idx + 8, n)] == 1 or track.fall[k.idx] == 1:
 		k.in_drift = false
 	elif k.drift == 0:
-		k.in_drift = speed_class > 0 and absf(bend) > 0.019 and signf(bend) == signf(k.in_steer) and absf(k.in_steer) > 0.3 and absf(k.d) < half - 2.0
+		k.in_drift = speed_class > 0 and k.slip_t <= 0.0 and absf(bend) > 0.019 and signf(bend) == signf(k.in_steer) and absf(k.in_steer) > 0.3 and absf(k.d) < half - 2.0
 	else:
 		k.in_drift = absf(here) > 0.0095 and signf(here) == float(k.drift) and absf(k.d) < half - 1.0

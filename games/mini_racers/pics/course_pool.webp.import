@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cchwvssue1bi4"
-path="res://.godot/imported/course_greenhouse.webp-d8083e325c5161f3ed24097f3df65684.ctex"
+uid="uid://g7x73xgljqn4"
+path="res://.godot/imported/course_pool.webp-e7c165c4eb5d92240bf28bf3e6bbdafe.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://games/mini_racers/pics/course_greenhouse.webp"
-dest_files=["res://.godot/imported/course_greenhouse.webp-d8083e325c5161f3ed24097f3df65684.ctex"]
+source_file="res://games/mini_racers/pics/course_pool.webp"
+dest_files=["res://.godot/imported/course_pool.webp-e7c165c4eb5d92240bf28bf3e6bbdafe.ctex"]
 
 [params]
 

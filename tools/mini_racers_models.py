@@ -742,6 +742,90 @@ def insects():
         *_legs([((0.8, 0.6, -1.0), (1.9, 0.7, -1.4), (2.3, 0, -1.8)), ((1.0, 0.6, 0.2), (2.2, 0.7, 0.3), (2.7, 0, 0.3)), ((0.9, 0.6, 1.2), (1.9, 0.7, 1.8), (2.3, 0, 2.3))], 0.12, E))
 
 
+def crawlers():
+    """the slug (creeps along -z, leaves its slime behind) and the praying mantis: its body with the walking legs (origin on
+    the ground under it, 14 tall) and the two links of a catching arm (each runs from y 0 to 1, as the spider's legs do)"""
+    slug = {MAIN: "8a5a34", SECOND: "c08a52", A: "4a2e1c", B: "d8b890", INK: "0c0c10"}
+
+    def sb(P):
+        z = P[:, 2]
+        w = at(z, (-4.6, 0.75), (-3.4, 1.15), (-1.0, 1.55), (1.5, 1.5), (4.0, 0.9), (6.2, 0.18))
+        h = at(z, (-4.6, 1.35), (-3.0, 1.75), (-0.8, 2.15), (1.5, 1.85), (4.0, 1.05), (6.2, 0.30))
+        y = P[:, 1]
+        d = (np.hypot(P[:, 0] / w, np.clip(y, 0, None) / h) - 1) * np.minimum(w, h) * 0.8
+        d = np.maximum(d, np.maximum(-4.6 - z, z - 6.2))
+        d = melt(d, egg(P, (0, 0.95, -4.5), (0.85, 0.85, 1.0)), 0.3)
+        d = melt(d, egg(P, (0, 1.35, -1.9), (1.50, 1.02, 1.9)), 0.15)                       # the mantle on its back
+        d = melt(d, egg(P, (0, 0.1, 0.8), (1.95, 0.28, 5.2)), 0.2)                         # the foot's skirt
+        d = d + 0.05 * np.sin(z * 5.0 + 2.0 * np.sin(P[:, 0] * 3.0)) * np.sin(y * 7.0 + P[:, 0] * 4.0) * (z > 0.2)
+        d = melt(d, cap(mirror(P), (0.38, 1.5, -5.0), (0.95, 3.5, -6.2), 0.20, 0.13), 0.15)
+        d = melt(d, cap(mirror(P), (0.30, 0.7, -5.3), (0.50, 0.5, -6.1), 0.16, 0.12), 0.1)
+        return np.maximum(d, -P[:, 1])
+
+    def sp(V, N):
+        s = np.full(len(V), MAIN)
+        x, y, z = np.abs(V[:, 0]), V[:, 1], V[:, 2]
+        spot = np.sin(z * 2.9 + 1.7 * np.sin(x * 4.0)) * np.sin(x * 3.7 + z * 1.3)
+        s[(spot > 0.35) & (y > 0.5)] = A
+        s[(z < -3.6) | (y < 0.32)] = SECOND
+        s[(y < 0.22) & (np.sin(z * 9.0) > 0.3)] = A
+        s[(np.abs(x - 1.05) < 0.16) & (z > 0.0) & (z < 4.0) & (y > 0.5)] = B
+        return s
+    put("slug", slug, solid(sb, (-2.2, 0, -6.6), (2.2, 3.9, 6.5), 0.17, sp),
+        both(solid(lambda P: ball(P, (0.97, 3.56, -6.25), 0.24), (0.6, 3.2, -6.6), (1.3, 3.9, -5.9), 0.1, INK)))
+
+    mantis = {MAIN: "6fae3a", SECOND: "a8d65a", A: "3f7422", B: "e6f0b0", C: "d8e86a", E: "5a9630", INK: "15180c", TAIL: "b04a2a"}
+
+    def mb(P):
+        d = cap(P, (0, 5.6, 7.6), (0, 6.3, 1.6), 0.55, 1.35)                               # abdomen
+        d = melt(d, egg(P, (0, 6.0, 4.2), (1.55, 1.25, 3.2)), 0.6)
+        d = melt(d, cap(P, (0, 6.5, 1.4), (0, 11.6, -3.2), 0.80, 0.52), 0.5)                # the long upright chest
+        d = melt(d, cap(P, (0, 9.6, -1.6), (0, 11.4, -3.0), 0.95, 0.85), 0.5)
+        d = melt(d, cap(P, (0, 11.4, -3.0), (0, 12.7, -3.9), 0.36, 0.30), 0.25)
+        return d
+    wings = lambda P: np.maximum(egg(P, (0, 6.9, 4.9), (1.35, 1.15, 4.3)), 6.5 - P[:, 1]) + 0.05 * np.abs(np.sin(P[:, 0] * 6 + P[:, 2] * 0.6))
+
+    def mp(V, N):
+        s = np.full(len(V), MAIN)
+        s[(V[:, 1] < 6.0) & (V[:, 2] > 1.0) & (np.sin(V[:, 2] * 4.5) > 0.4)] = B
+        s[(np.abs(V[:, 0]) < 0.14) & (V[:, 1] > 7.0) & (V[:, 2] < 1.0)] = A
+        s[(V[:, 2] < -2.2) & (N[:, 2] < -0.5) & (V[:, 1] < 11.6)] = SECOND
+        return s
+
+    def head(P):
+        M = mirror(P)
+        d = melt(egg(P, (0, 13.1, -4.3), (0.95, 0.75, 0.62)), cap(P, (0, 12.9, -4.5), (0, 11.85, -5.0), 0.55, 0.22), 0.4)     # a triangle
+        return melt(d, cap(M, (0.5, 13.3, -4.25), (1.35, 13.75, -4.2), 0.5, 0.5), 0.3)
+    eyes = both(solid(lambda P: egg(P, (1.52, 13.85, -4.35), (0.62, 0.86, 0.66)), (0.8, 12.9, -5.1), (2.3, 14.8, -3.6), 0.16, C))
+    dots = both(solid(lambda P: ball(P, (1.62, 13.72, -4.86), 0.20), (1.3, 13.4, -5.2), (1.9, 14.0, -4.5), 0.09, INK))
+    jaws = both(tube([(0.22, 12.1, -5.0), (0.34, 11.6, -5.25), (0.06, 11.3, -5.3)], 0.13, TAIL, 5, 0.03))
+    fee = both(tube([(0.3, 13.9, -4.5), (1.2, 16.0, -5.6), (2.9, 17.2, -7.6), (4.4, 16.8, -9.4)], 0.07, A, 4, 0.02))
+    legs = _legs([((0.6, 6.4, 1.0), (4.0, 9.3, -1.2), (6.0, 0, -3.4)), ((0.7, 6.2, 2.2), (4.3, 9.6, 4.6), (6.4, 0, 7.6))], 0.26, E)
+    put("mantis", mantis, solid(mb, (-2.2, 4.0, -4.9), (2.2, 13.4, 8.6), 0.22, mp), solid(wings, (-1.6, 6.3, 0.4), (1.6, 8.3, 9.4), 0.2, lambda V, N: np.where(np.sin(V[:, 2] * 1.7 + np.abs(V[:, 0]) * 5) > 0.5, A, E)),
+        solid(head, (-2.1, 11.5, -5.5), (2.1, 14.5, -3.4), 0.14, lambda V, N: np.where(V[:, 1] < 12.4, SECOND, MAIN)), eyes, dots, jaws, fee, *legs)
+
+    def arm(name, r0, r1, bulge, spikes, claw):
+        L = 7.0
+
+        def f(P):
+            y = np.clip(P[:, 1] / L, 0, 1)
+            r = r0 + (r1 - r0) * y + bulge * np.sin(np.pi * y) ** 1.5
+            return np.maximum(np.hypot(P[:, 0], P[:, 2] * 0.8) - r, np.abs(P[:, 1] - L / 2) - L / 2 - 0.15) * 0.75
+        R = max(r0, r1) + bulge + 0.3
+        ms = [solid(f, (-R, -0.4, -R * 1.3), (R, L + 0.4, R * 1.3), 0.15, lambda V, N: np.where(N[:, 2] < -0.5, SECOND, MAIN))]
+        for k in range(spikes):                                                            # a row of thorns down the inside
+            y = L * (0.16 + 0.78 * k / (spikes - 1))
+            long = 0.95 if k % 2 == 0 else 0.55
+            for x in (-0.22, 0.22):
+                ms.append(tube([(x, y, -0.3), (x * 1.5, y + 0.25, -0.5 - long)], 0.11, TAIL, 4, 0.01))
+        if claw:
+            ms.append(tube([(0, L - 0.3, 0), (0, L + 0.9, -0.3), (0, L + 1.5, -1.2)], 0.22, INK, 6, 0.02))
+        V, N, S, T = join(*ms)
+        put(name, mantis, (V * v(1, 1 / L, 1), N, S, T))
+    arm("mantis_arm_a", 0.42, 0.40, 0.34, 9, False)
+    arm("mantis_arm_b", 0.38, 0.16, 0.05, 9, True)
+
+
 # ---------- things that stand about in the house ----------
 
 def toys():
@@ -891,7 +975,7 @@ def toys():
     put("tomato", {MAIN: "d92a1c", A: "3f8a2a"}, solid(tom, (-3.6, -0.2, -3.6), (3.6, 5.8, 3.6), 0.42, MAIN), *star, tube([(0, 4.9, 0), (0.1, 5.6, 0), (0.4, 6.1, 0.1)], 0.22, A, 6))
 
 
-GROUPS = ["car_stripe", "car_bubble", "car_cruiser", "car_buggy", "car_scout", "car_slipper", "driver", "cat", "cat_run", "spider", "insects", "toys"]
+GROUPS = ["car_stripe", "car_bubble", "car_cruiser", "car_buggy", "car_scout", "car_slipper", "driver", "cat", "cat_run", "spider", "insects", "crawlers", "toys"]
 
 
 def _run(name):

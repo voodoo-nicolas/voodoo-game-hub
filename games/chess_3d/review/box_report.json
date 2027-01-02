@@ -1,5 +1,5 @@
 {
- "hash": "2679d468bdec81e6",
+ "hash": "13485d837768e46e",
  "date": "2027-01-01",
  "screens": [
   {
@@ -84,7 +84,7 @@
    "id": "more",
    "boxes": 2,
    "names": [
-    "@PanelContainer@177 (PanelContainer)",
+    "@PanelContainer@178 (PanelContainer)",
     "Back to the game (Button)"
    ],
    "run": "phone 405x720"
@@ -99,7 +99,7 @@
    "id": "promo",
    "boxes": 2,
    "names": [
-    "@PanelContainer@169 (PanelContainer)",
+    "@PanelContainer@170 (PanelContainer)",
     "A queen (Button)"
    ],
    "run": "phone 405x720"
@@ -126,7 +126,7 @@
    "id": "lesson_end",
    "boxes": 2,
    "names": [
-    "@PanelContainer@161 (PanelContainer)",
+    "@PanelContainer@162 (PanelContainer)",
     "Next: The Bishop (Button)"
    ],
    "run": "phone 405x720"
@@ -141,8 +141,8 @@
    "id": "win",
    "boxes": 2,
    "names": [
-    "@PanelContainer@1112 (PanelContainer)",
-    "@PanelContainer@1749 (PanelContainer)"
+    "@PanelContainer@1114 (PanelContainer)",
+    "@PanelContainer@1739 (PanelContainer)"
    ],
    "run": "phone 405x720"
   },
@@ -228,7 +228,7 @@
    "id": "more",
    "boxes": 2,
    "names": [
-    "@PanelContainer@177 (PanelContainer)",
+    "@PanelContainer@178 (PanelContainer)",
     "Back to the game (Button)"
    ],
    "run": "landscape 1280x720"
@@ -243,7 +243,7 @@
    "id": "promo",
    "boxes": 2,
    "names": [
-    "@PanelContainer@169 (PanelContainer)",
+    "@PanelContainer@170 (PanelContainer)",
     "A queen (Button)"
    ],
    "run": "landscape 1280x720"
@@ -270,7 +270,7 @@
    "id": "lesson_end",
    "boxes": 2,
    "names": [
-    "@PanelContainer@161 (PanelContainer)",
+    "@PanelContainer@162 (PanelContainer)",
     "Next: The Bishop (Button)"
    ],
    "run": "landscape 1280x720"
@@ -285,8 +285,8 @@
    "id": "win",
    "boxes": 2,
    "names": [
-    "@PanelContainer@1114 (PanelContainer)",
-    "@PanelContainer@1751 (PanelContainer)"
+    "@PanelContainer@1116 (PanelContainer)",
+    "@PanelContainer@1745 (PanelContainer)"
    ],
    "run": "landscape 1280x720"
   },
@@ -372,7 +372,7 @@
    "id": "more",
    "boxes": 2,
    "names": [
-    "@PanelContainer@177 (PanelContainer)",
+    "@PanelContainer@178 (PanelContainer)",
     "Back to the game (Button)"
    ],
    "run": "PC 1540x720"
@@ -387,7 +387,7 @@
    "id": "promo",
    "boxes": 2,
    "names": [
-    "@PanelContainer@169 (PanelContainer)",
+    "@PanelContainer@170 (PanelContainer)",
     "A queen (Button)"
    ],
    "run": "PC 1540x720"
@@ -414,7 +414,7 @@
    "id": "lesson_end",
    "boxes": 2,
    "names": [
-    "@PanelContainer@161 (PanelContainer)",
+    "@PanelContainer@162 (PanelContainer)",
     "Next: The Bishop (Button)"
    ],
    "run": "PC 1540x720"
@@ -429,8 +429,8 @@
    "id": "win",
    "boxes": 2,
    "names": [
-    "@PanelContainer@1114 (PanelContainer)",
-    "@PanelContainer@1751 (PanelContainer)"
+    "@PanelContainer@1116 (PanelContainer)",
+    "@PanelContainer@1753 (PanelContainer)"
    ],
    "run": "PC 1540x720"
   }

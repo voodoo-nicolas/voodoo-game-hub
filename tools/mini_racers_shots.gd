@@ -47,14 +47,14 @@ func _run() -> void:
 	var list: Array = Array(str(args.get("tracks", "0")).split(",")).map(func(x): return int(x))
 	for ti in list:
 		var e = Eng.new()
-		e.setup(ti, 1, 1, false, 6, 7, {"rule": str(args.get("rule", "race"))})
+		e.setup(ti, 1, 1, false, 6, 7, {"rule": str(args.get("rule", "race")), "mirror": args.has("mirror")})
 		var t0 := Time.get_ticks_msec()
 		w.load_race(e)
 		var built := Time.get_ticks_msec() - t0
 		w.add_camera(0)
 		w.cams[0].cam.make_current()
 		var id := str(Tracks.TRACKS[ti].id)
-		print("%s: built in %d ms, things %s, legs %d" % [id, built, w.rooms.counts, w.rooms.legs.size()])
+		print("%s: built in %d ms, things %s, stands %d" % [id, built, w.rooms.counts, e.track.stands.size()])
 		if args.has("top"):
 			var cam: Camera3D = w.cams[0].cam
 			w.cams.clear()
@@ -62,7 +62,7 @@ func _run() -> void:
 			var hi: Vector2 = w.rooms.hi
 			cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 			cam.size = maxf(hi.y - lo.y, (hi.x - lo.x) * float(view.size.y) / view.size.x) * 1.02
-			cam.position = Vector3((lo.x + hi.x) / 2.0, 120, (lo.y + hi.y) / 2.0)
+			cam.position = Vector3((lo.x + hi.x) / 2.0, float(args.get("top")) if float(args.get("top")) > 1.0 else 125.0, (lo.y + hi.y) / 2.0)
 			cam.rotation = Vector3(-PI / 2.0, 0, 0)
 			await _snap("%02d_%s_top" % [ti, id])
 			cam.queue_free()
@@ -165,29 +165,33 @@ func _run() -> void:
 			for b in e.beasts:
 				e.t = 20.0
 				var when := 20.0
-				match str(b.kind):
-					"cat":
-						while when < 40.0 and not bool(Eng.Beasts.cat(b, when).live):
-							when += 0.05
-						if args.get("beasts") == "warn":
-							when -= 0.5
-					"dog":
-						while when < 60.0 and absf((Eng.Beasts.dog(b, when).at - b.pos).dot(b.right)) > 7.0:
-							when += 0.1
-					"spider":
-						b.go = when - 1.1
-					"roller", "vacuum", "train":
-						while when < 60.0:
-							var c: Dictionary = (Eng.Beasts.roller(b, when) if b.kind == "roller" else (Eng.Beasts.train(b, when) if b.kind == "train" else Eng.Beasts.vacuum(b, when)))
-							if c.on and absf(float(c.x)) < 6.0:
-								break
-							when += 0.05
+				if b.has("go"):          # it has just been woken (--age: how long ago)
+					var age := float(args.get("age", {"roller": "0.9", "roach": "0.8", "spider": "1.1", "mantis": "0.8", "beetle": "3.4", "ladybug": "2.0"}.get(str(b.kind), "-1")))
+					b.count = 1
+					b.go = when - (age if age >= 0.0 else float(b.lead))
+				elif str(b.kind) == "cat":
+					while when < 40.0 and not bool(Eng.Beasts.cat(b, when).live):
+						when += 0.05
+					if args.get("beasts") == "warn":
+						when -= 0.5
 				e.t = when
+				if args.get("beasts", "1") not in ["1", "warn", str(b.kind)]:
+					continue
 				_place(e, int(b.i) - int(args.get("back", "12")))
 				w.snap_cameras()
 				w.update(0.5)
 				w.snap_cameras()
 				w.update(0.0)
+				if args.has("near"):       # a close look at it, from the side
+					var c: Array = Eng.Beasts.touch(b, when)
+					var at := Vector3(c[0][0], c[0][5], c[0][1]) if not c.is_empty() else Vector3(b.pos.x, b.y, b.pos.y)
+					var f := Vector3(b.dir.x, 0, b.dir.y)
+					var r := Vector3(-f.z, 0, f.x)
+					var far := float(args.near) if float(args.near) > 1.0 else 12.0
+					var cam: Camera3D = w.cams[0].cam
+					cam.global_position = at - f * far + r * far * 0.6 * float(b.side) * -1.0 + Vector3.UP * far * 0.55
+					cam.look_at(at + Vector3.UP * far * 0.12)
+					cam.fov = 60.0
 				if args.has("front"):      # the hub's tile and cover: low, ahead of the car, the beast behind it
 					var q: PackedStringArray = str(args.front).split(",") if str(args.front) != "1" else PackedStringArray(["6.0", "1.3", "2.2", "2.6"])
 					var k = e.karts[0]
@@ -199,6 +203,47 @@ func _run() -> void:
 					cam.look_at(at + Vector3.UP * float(q[3]) - f * 4.0)
 					cam.fov = 62.0
 				await _snap("%02d_%s_%s%d" % [ti, id, b.kind, b.id])
+			continue
+		if args.has("spills"):       # each spill from above and behind
+			for q in e.track.mud:
+				_place(e, int(q.i) - 30)
+				w.update(0.016)
+				var p := Tracks.at(e.track, int(q.i), 0.0)
+				var d: Vector2 = e.track.dir[int(q.i)]
+				var cam: Camera3D = w.cams[0].cam
+				cam.global_position = p - Vector3(d.x, 0, d.y) * 22.0 + Vector3(0, 9, 0)
+				cam.look_at(p + Vector3(d.x, 0, d.y) * 4.0)
+				cam.fov = 66.0
+				await _snap("%02d_%s_%s%d" % [ti, id, q.kind, q.i])
+			continue
+		if args.has("over"):         # the whole room from two of its corners, high up
+			_place(e, 5)
+			w.update(0.016)
+			for k in 2:
+				var s2 := 1.0 if k == 0 else -1.0
+				var c: Vector2 = (w.rooms.lo + w.rooms.hi) / 2.0
+				var h: Vector2 = (w.rooms.hi - w.rooms.lo) / 2.0 - Vector2(12, 12)
+				var y: float = minf(float(w.rooms.r.get("high", 110.0)) * 0.9, 120.0) if not w.rooms.r.has("roof") else 130.0
+				var cam: Camera3D = w.cams[0].cam
+				if cam.attributes != null:
+					cam.attributes = null
+				cam.global_position = Vector3(c.x - h.x * s2, y, c.y + h.y * s2)
+				cam.look_at(Vector3(c.x + h.x * 0.25 * s2, 0, c.y - h.y * 0.15 * s2))
+				cam.fov = 78.0
+				await _snap("%02d_%s_over%d" % [ti, id, k])
+			continue
+		if args.has("eye"):          # from anywhere: --eye=x:y:z:tx:ty:tz[,more]
+			_place(e, 5)
+			w.update(0.016)
+			var k := 0
+			for q in str(args.eye).split(","):
+				var v: PackedFloat64Array = q.split_floats(":")
+				var cam: Camera3D = w.cams[0].cam
+				cam.global_position = Vector3(v[0], v[1], v[2])
+				cam.look_at(Vector3(v[3], v[4], v[5]))
+				cam.fov = 70.0
+				await _snap("%02d_%s_eye%d" % [ti, id, k])
+				k += 1
 			continue
 		for f in str(args.get("at", "0.02,0.25,0.5,0.75")).split(","):
 			e.t = 8.0 + float(f) * 20.0
@@ -227,3 +272,4 @@ func _place(e, i: int) -> void:
 		k.a = (e.track.dir[j] as Vector2).angle()
 		k.f = 25.0
 		k.vel = e.track.dir[j] * 25.0
+		k.loop_s = float(j) if e.track.rail[j] == 1 else -1.0

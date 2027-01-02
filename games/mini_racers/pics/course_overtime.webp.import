@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b3d8ycwcihw5x"
-path="res://.godot/imported/course_trunks.webp-64824014704da73eef69b9b148eef170.ctex"
+uid="uid://cyu35nnnkxy0v"
+path="res://.godot/imported/course_overtime.webp-1c4c465757185e324bc4010b993a8b52.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://games/mini_racers/pics/course_trunks.webp"
-dest_files=["res://.godot/imported/course_trunks.webp-64824014704da73eef69b9b148eef170.ctex"]
+source_file="res://games/mini_racers/pics/course_overtime.webp"
+dest_files=["res://.godot/imported/course_overtime.webp-1c4c465757185e324bc4010b993a8b52.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://csoay6svq57s2"
-path="res://.godot/imported/course_rafters.webp-21f99493fd264b51eee1690048e45fcf.ctex"
+uid="uid://br8c2nyvl7lmf"
+path="res://.godot/imported/course_closet.webp-7bdf519ed7e7a19523f790df5e7fb6a1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://games/mini_racers/pics/course_rafters.webp"
-dest_files=["res://.godot/imported/course_rafters.webp-21f99493fd264b51eee1690048e45fcf.ctex"]
+source_file="res://games/mini_racers/pics/course_closet.webp"
+dest_files=["res://.godot/imported/course_closet.webp-7bdf519ed7e7a19523f790df5e7fb6a1.ctex"]
 
 [params]
 

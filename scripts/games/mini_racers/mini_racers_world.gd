@@ -37,6 +37,7 @@ var cams: Array = []         # [{cam, kart, yaw, fov, orbit}]
 var ghosts: Array = []
 var ghost_looks: Array = []
 var rooms = null
+var road = null
 var critters = null
 var extras = null
 var start_lamps: Array = []  # the three lamps on the start arch (materials)
@@ -399,9 +400,10 @@ func load_race(p_engine) -> void:
 	for m in [car_mat, lit_mat]:
 		m.set_shader_parameter("tint", Vector3(0.74, 0.64, 0.98) if skull() and m == lit_mat else Vector3.ONE)
 	_apply_light()
-	var road := Road.new()
+	road = Road.new()
 	road_mat = road.material(self)
 	rooms = Rooms.new()
+	road.w = self
 	rooms.build(self)
 	road.build(self)
 	critters = Critters.new()
@@ -443,7 +445,7 @@ func _apply_light() -> void:
 	var fl := (Looks.ROOMS[room].f1 as Color).srgb_to_linear()
 	var hz := (light.hz as Color).lerp(light.sky, 0.35).srgb_to_linear()
 	Looks.air = {"sun_dir": to_sun, "bounce": Vector3(fl.r, fl.g, fl.b) * wash, "above": Vector3(hz.r, hz.g, hz.b) * (0.8 if not is_night() else 1.5),
-		"panes": 0 if str(track.light) == "dark" else (2 if room in ["garden", "greenhouse", "anthill"] else 1),
+		"panes": 0 if str(track.light) == "dark" else (0 if room == "roof" else (2 if Looks.outdoors(track) else 1)),
 		"pane_k": Vector2(0.60, 1.22) if not is_night() else Vector2(0.72, 1.7), "mirror": 1.0 if quality > 0 else 0.6,
 		"sun_c": _rgb(light.sun) * float(light.sun_e) * 0.9, "amb_c": _rgb(light.amb) * float(light.amb_e) * 0.86}
 	var dim := float(Looks.ROOMS[room].get("dim", 1.0))      # white rooms would burn out
@@ -511,9 +513,11 @@ func lay_skid(p: Vector3, heading: float, length: float) -> void:
 	_skids.visible_instance_count = mini(_skid_i, SKIDS)
 
 ## The colour of what a wheel throws up off the road.
-func ground_dust() -> Color:
+func ground_dust(kind: String = "") -> Color:
+	if kind in ["dirt", "rock", "grass"]:
+		return {"dirt": Color("b58a5c"), "rock": Color("bcb6aa"), "grass": Color("a8a070")}[kind]
 	var c: Color = Looks.ROOMS[Looks.room_of(track)].f1
-	return c.lerp(Color("e8dcc8"), 0.45) if Looks.room_of(track) not in ["greenhouse", "anthill", "garden"] else c.lerp(Color("b98a5a"), 0.5)
+	return c.lerp(Color("e8dcc8"), 0.45) if not Looks.outdoors(track) else c.lerp(Color("b98a5a"), 0.5)
 
 # ---------- looks, ghosts, the Garage ----------
 
@@ -568,7 +572,7 @@ func preview(car: String, col: Color, more: Dictionary = {}) -> void:
 	engine = null
 	root = Node3D.new()
 	add_child(root)
-	track = {"id": "garage", "on": "", "place": 0, "light": "morning"}
+	track = {"id": "garage", "room": "kitchen", "place": 0, "light": "morning"}
 	light = Looks.light_of(track, skull())
 	light.yaw = 152.0        # from over the shoulder of whoever looks
 	light.high = 44.0
@@ -622,8 +626,8 @@ func add_camera(kart_id: int, parent: Node = null) -> Camera3D:
 	if quality == 2:             # far off it goes soft, as in a photograph of something small
 		var lens := CameraAttributesPractical.new()
 		lens.dof_blur_far_enabled = true
-		lens.dof_blur_far_distance = 95.0
-		lens.dof_blur_far_transition = 160.0
+		lens.dof_blur_far_distance = 150.0
+		lens.dof_blur_far_transition = 260.0
 		lens.dof_blur_amount = 0.045
 		cam.attributes = lens
 	(parent if parent != null else self).add_child(cam)
@@ -667,6 +671,19 @@ func _place_camera(c: Dictionary, dt: float, snap: bool = false) -> void:
 		cam.position = want if snap else cam.position.lerp(want, clampf(dt * 3.0, 0.0, 1.0))
 		cam.look_at(kp + Vector3(0, 1.3, 0))
 		return
+	if k.loop_s >= 0.0 and track.rail[k.idx] == 1 and not bool(c.back):
+		# in a loop: from behind the car and inside the ring, turning over with it
+		var fi: float = k.loop_s
+		var up_ := Tracks.up_at(track, fi)
+		var q := posmod(int(fi), int(track.n))
+		var ahead := up_.cross(Vector3(track.right[q].x, 0, track.right[q].y))
+		var eye := kp - ahead * 5.4 + up_ * 2.5
+		cam.position = eye if snap else cam.position.lerp(eye, clampf(dt * 16.0, 0.0, 1.0))
+		cam.look_at(kp + ahead * 4.0 + up_ * 1.9, up_)
+		c.fov = lerpf(float(c.fov), 84.0, clampf(dt * 5.0, 0.0, 1.0))
+		cam.fov = c.fov
+		c.yaw = k.a
+		return
 	c.yaw = lerp_angle(float(c.yaw), k.a - 0.16 * k.drift, clampf(dt * 5.5, 0.0, 1.0)) if not snap else k.a
 	var fwd := Vector3(cos(float(c.yaw)), 0, sin(float(c.yaw)))
 	if bool(c.back) and k.fall_t <= 0.0:      # a look over the shoulder: the cat, and who is on your tail
@@ -691,6 +708,8 @@ func _place_camera(c: Dictionary, dt: float, snap: bool = false) -> void:
 	cam.position = want if snap else cam.position.lerp(want, clampf(dt * 10.0, 0.0, 1.0))
 	if shake > 0.0:
 		cam.position += Vector3(sin(clock * 61.0), sin(clock * 73.0 + 1.0), sin(clock * 57.0 + 2.0)) * shake * 0.16
+	if k.shake > 0.0 and k.air <= 0.0:           # rough ground
+		cam.position += Vector3(sin(clock * 47.0), sin(clock * 59.0 + 1.0), sin(clock * 43.0 + 2.0)) * float(k.shake) * 0.09 * clampf(absf(k.f) / k.top, 0.0, 1.0)
 	cam.look_at(kp + fwd * 5.0 + Vector3(0, 2.35, 0))
 	var fast: float = 1.0 if k.boost_t > 0.0 else 0.0
 	c.fov = lerpf(float(c.fov), 68.0 + 8.0 * clampf(k.f / k.top, 0.0, 1.0) + 11.0 * fast, clampf(dt * 4.0, 0.0, 1.0))
