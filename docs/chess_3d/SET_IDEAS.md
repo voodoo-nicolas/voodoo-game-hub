@@ -16,6 +16,10 @@
 - **Holidays**, they come out each holiday. Now, Christmas: elves for pawns, reindeer for horses, big bag of toys for rooks,
   Santa Claus and Mrs Claus for king and queen, nutcracker for bishops
 
+**Built** (2027-01-01, pack v4): Pirate, Asian (Ink Clan, samurai kings), Soccer, Christmas (Winter Holidays), Roman mythology (Gods and
+Monsters, with Medusa), War (Toy Soldiers). Still ideas: Aquatic, Egyptian, Death. The new four are made mostly by code
+(`tools/chess_3d_folk.gd`), so "no models" below no longer stops an idea. Open (owner): soccer by country (two made-up teams today).
+
 ## What the list asks of the set format
 
 - **Two different armies in one set** (gods vs monsters, sea vs sea monsters, living vs zombie Egyptians). So a set's manifest

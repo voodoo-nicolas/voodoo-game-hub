@@ -2,116 +2,61 @@
 	"id": "ninja",
 	"name": "Ink Clan",
 	"name_es": "Clan de Tinta",
-	"about": "Two clans, paper white and ink black. The one under the straw hat is the knight: he jumps.",
-	"about_es": "Dos clanes, blanco papel y negro tinta. El del sombrero de paja es el caballo: salta.",
+	"about": "Two clans, paper white and ink black: a lord in horned armour, pagodas for towers, and dragons that leap.",
+	"about_es": "Dos clanes, blanco papel y negro tinta: un señor con armadura y cuernos, pagodas por torres y dragones que saltan.",
 	"order": 20,
-	"unlock": [
-		{
-			"type": "ownsGame",
-			"game": "ink_ninja"
-		},
-		{
-			"type": "purchase"
-		}
-	],
+	"unlock": [{"type": "ownsGame", "game": "ink_ninja"}, {"type": "purchase"}],
 	"recolour": false,
 	"pieces": {
-		"pawn": {
-			"model": "pawn",
-			"size": 0.36,
-			"idle": "idle",
-			"room": 0.36,
-			"height": 0.8
-		},
+		"pawn": {"model": "pawn", "variants": ["pawn", "pawn_b"], "size": 0.36, "idle": "idle", "room": 0.36, "height": 0.8},
 		"knight": {
-			"model": "knight",
-			"size": 0.42,
-			"idle": "idle2",
-			"room": 0.4,
-			"height": 1.0,
-			"leaps": true
+			"model": "dragon",
+			"anims": "dragon_anims",
+			"size": 0.78,
+			"idle": "idle",
+			"calm": 0.7,
+			"room": 0.6,
+			"height": 1.9,
+			"leaps": true,
+			"quiet": true,
+			"deaths": ["death"]
 		},
 		"bishop": {
 			"model": "bishop",
-			"size": 0.45,
+			"size": 0.72,
+			"tall": 1.4,
 			"idle": "idle2",
-			"room": 0.41,
-			"height": 1.0,
-			"ranged": true
+			"room": 0.45,
+			"height": 1.9,
+			"ranged": true,
+			"bolt": {"shape": "star", "color": "c8d0de"}
 		},
-		"queen": {
-			"model": "queen",
-			"size": 0.53,
-			"idle": "idle2",
-			"room": 0.43,
-			"height": 1.32
-		},
-		"king": {
-			"model": "king",
-			"size": 0.6,
+		"rook": {
+			"model": "rook",
+			"size": 0.62,
+			"tall": 1.33,
 			"idle": "idle",
-			"room": 0.47,
-			"height": 1.5
-		}
+			"room": 0.45,
+			"height": 2.28,
+			"stone": true,
+			"heavy": true,
+			"guard": "idle",
+			"block": "hit"
+		},
+		"queen": {"model": "queen", "size": 0.8, "tall": 1.5, "idle": "idle2", "room": 0.5, "height": 2.8},
+		"king": {"model": "king", "size": 0.92, "tall": 1.85, "idle": "idle_2h", "room": 0.56, "height": 3.7}
 	},
 	"look": {
-		"light": {
-			"cloth": "e6dfca",
-			"metal": "cfd3da",
-			"deep": "5b5f6a",
-			"edge": "ff5a4a"
-		},
-		"dark": {
-			"cloth": "24242e",
-			"metal": "5a5e6e",
-			"deep": "101016",
-			"edge": "ff2f2f"
-		}
+		"light": {"cloth": "e6dfca", "metal": "cfd3da", "deep": "5b5f6a", "edge": "ff5a4a"},
+		"dark": {"cloth": "24242e", "metal": "5a5e6e", "deep": "101016", "edge": "ff2f2f"}
 	},
 	"fight": {
-		"pawn": [
-			[
-				"slash",
-				"block"
-			],
-			[
-				"stab",
-				"kill"
-			]
-		],
-		"knight": [
-			[
-				"leap",
-				"hit"
-			],
-			[
-				"slice",
-				"kill"
-			]
-		],
-		"queen": [
-			[
-				"slice",
-				"block"
-			],
-			[
-				"stab",
-				"hit"
-			],
-			[
-				"slash",
-				"kill"
-			]
-		]
+		"pawn": [["slash", "block"], ["stab", "kill"]],
+		"knight": [["slash", "hit"], ["slash", "kill"]],
+		"queen": [["slice", "block"], ["stab", "hit"], ["slash", "kill"]]
 	},
-	"answer": {
-		"knight": "slash",
-		"queen": "slice",
-		"king": "slice2"
-	},
-	"board": {
-		"light": "ece4cf",
-		"dark": "55504a"
-	},
-	"sfx": {}
+	"answer": {"knight": "slash", "queen": "slice", "king": "slice2"},
+	"board": {"light": "ece4cf", "dark": "55504a"},
+	"sfx": {},
+	"dark": {"pieces": {"king": {"model": "king_dark", "size": 0.92, "tall": 1.85, "idle": "idle_2h", "room": 0.56, "height": 3.7}}}
 }

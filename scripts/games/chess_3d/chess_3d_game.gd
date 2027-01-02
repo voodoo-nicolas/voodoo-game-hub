@@ -886,7 +886,7 @@ func show_start() -> void:
 	stage.flipped = false
 	world.full_fights = true
 	world.fight_camera = false
-	world.lazy = 3
+	world.lazy = 1
 	stage.legal = []
 	world.set_view(0.55, 0.62)
 	world.spin = 0.05
@@ -1457,7 +1457,7 @@ func _on_view() -> void:
 		0: world.home_view()
 		1: world.set_view(yaw, 1.45)
 		2: world.set_view(yaw + 0.6, 0.55, 1.15)
-		3: world.set_view(yaw + PI, 0.92)
+		3: world.set_view(yaw + PI, World.HOME_PITCH)
 
 # ---------- more: a draw, giving up ----------
 

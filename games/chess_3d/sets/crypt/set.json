@@ -2,8 +2,8 @@
 	"id": "crypt",
 	"name": "Hollowmere Crypt",
 	"name_es": "Cripta de Hollowmere",
-	"about": "The dead of the crypt walk again: a king with no flesh on his bones, and a knight who lost his head.",
-	"about_es": "Los muertos de la cripta caminan de nuevo: un rey sin carne en los huesos y un caballo que perdió la cabeza.",
+	"about": "The dead of the crypt walk again: a pale horse for one army, a black bull for the other, and pawns who have lost a piece or two.",
+	"about_es": "Los muertos de la cripta caminan de nuevo: un caballo pálido para un ejército, un toro negro para el otro y peones a los que les falta algún trozo.",
 	"order": 10,
 	"unlock": [
 		{
@@ -13,117 +13,68 @@
 			"text": "Finish the story of Crypt Crawler",
 			"text_es": "Termina la historia de Crypt Crawler"
 		},
-		{
-			"type": "purchase"
-		}
+		{"type": "purchase"}
 	],
 	"recolour": false,
 	"anims": "crypt_anims",
 	"pieces": {
-		"pawn": {
-			"model": "pawn",
-			"size": 0.53,
-			"room": 0.36,
-			"height": 0.8
-		},
+		"pawn": {"model": "pawn", "variants": ["pawn", "pawn_b", "pawn_c", "pawn_d"], "size": 0.53, "room": 0.36, "height": 0.8},
 		"knight": {
-			"model": "knight",
-			"size": 0.66,
-			"room": 0.4,
-			"height": 0.85,
-			"leaps": true
+			"model": "rider",
+			"size": 0.46,
+			"idle": "ride",
+			"room": 0.66,
+			"height": 1.95,
+			"leaps": true,
+			"deaths": ["death"],
+			"quiet": true,
+			"mount": {"model": "horse", "anims": "../basic/horse_anims", "size": [0.235, 0.28, 0.235], "seat": [0, 0.63, -0.03], "bone": "Torso2"},
+			"anims": "../basic/people"
 		},
 		"bishop": {
 			"model": "bishop",
-			"size": 0.62,
-			"room": 0.4,
-			"height": 1.25,
-			"ranged": true
-		},
-		"queen": {
-			"model": "queen",
-			"size": 0.8,
-			"room": 0.42,
-			"height": 1.28
-		},
-		"king": {
-			"model": "king",
-			"size": 0.88,
+			"size": 0.66,
+			"tall": 1.42,
+			"idle": "idle2",
 			"room": 0.45,
-			"height": 1.45
-		}
+			"height": 2.1,
+			"ranged": true,
+			"deaths": ["death", "death2"],
+			"anims": "../basic/people"
+		},
+		"queen": {"model": "queen", "size": 1.12, "tall": 1.5, "room": 0.5, "height": 2.55},
+		"king": {"model": "king", "size": 1.35, "tall": 1.65, "room": 0.54, "height": 3.55}
 	},
 	"look": {
-		"light": {
-			"cloth": "3fb8a8",
-			"metal": "efe9d6",
-			"deep": "8f896f",
-			"edge": "9ff5e0"
-		},
-		"dark": {
-			"cloth": "6a2d8f",
-			"metal": "6f6a80",
-			"deep": "1b1824",
-			"edge": "b46bff"
-		}
+		"light": {"cloth": "3fb8a8", "metal": "efe9d6", "deep": "8f896f", "edge": "9ff5e0", "robe": "e9e2cd"},
+		"dark": {"cloth": "6a2d8f", "metal": "6f6a80", "deep": "1b1824", "edge": "b46bff", "robe": "211d2b"}
 	},
 	"fight": {
-		"pawn": [
-			[
-				"punch",
-				"block"
-			],
-			[
-				"slash",
-				"kill"
-			]
-		],
-		"queen": [
-			[
-				"slash",
-				"block"
-			],
-			[
-				"punch",
-				"hit"
-			],
-			[
-				"slash",
-				"kill"
-			]
-		],
-		"king": [
-			[
-				"punch",
-				"block"
-			],
-			[
-				"slash",
-				"kill"
-			]
-		],
-		"knight": [
-			[
-				"jump",
-				"hit"
-			],
-			[
-				"slash",
-				"kill"
-			]
-		]
+		"pawn": [["punch", "block"], ["slash", "kill"]],
+		"queen": [["slash", "block"], ["punch", "hit"], ["slash", "kill"]],
+		"king": [["punch", "block"], ["slash", "kill"]],
+		"knight": [["butt", "hit"], ["chop", "kill"]]
 	},
-	"answer": {
-		"queen": "slash",
-		"king": "slash",
-		"knight": "slash"
-	},
-	"deaths": [
-		"death"
-	],
-	"board": {
-		"light": "b9b6a8",
-		"dark": "36454a"
-	},
-	"sfx": {}
+	"answer": {"queen": "slash", "king": "slash", "knight": "slash"},
+	"deaths": ["death"],
+	"board": {"light": "b9b6a8", "dark": "36454a"},
+	"sfx": {},
+	"dark": {
+		"pieces": {
+			"knight": {
+				"model": "rider_dark",
+				"size": 0.46,
+				"idle": "ride",
+				"room": 0.66,
+				"height": 2.0,
+				"leaps": true,
+				"deaths": ["death"],
+				"quiet": true,
+				"mount": {"model": "bull", "anims": "../basic/bull_anims", "size": [0.19, 0.235, 0.175], "seat": [0, 0.72, -0.05], "bone": "Torso2", "at": [0, 0, -0.06]},
+				"anims": "../basic/people"
+			},
+			"queen": {"model": "queen_dark", "size": 1.05, "tall": 1.45, "room": 0.5, "height": 2.55},
+			"king": {"model": "king_dark", "size": 1.35, "tall": 1.7, "room": 0.54, "height": 3.45}
+		}
+	}
 }

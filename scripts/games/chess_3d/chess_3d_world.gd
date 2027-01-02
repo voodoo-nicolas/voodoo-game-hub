@@ -14,6 +14,8 @@ const SoundLib = preload("res://scripts/games/chess_3d/sound_lib.gd")
 const Signs = preload("res://scripts/games/chess_3d/chess_3d_signs.gd")
 const Warm = preload("res://scripts/games/chess_3d/warm_start.gd")
 const NONE := Vector2i(-1, -1)
+## The player's own view: steeper than it was (0.92), so that a tall king hides less of what stands behind him.
+const HOME_PITCH := 1.14
 enum Mark { NO, PICKED, DOT, RING, LAST, CHECK, HINT, STAR }   # STAR: a lesson's square to step on
 
 ## The fights are the set's data (chess_3d_sets.gd, `Figure.kit`): "fight" = attacker -> [[clip, what the other
@@ -181,7 +183,7 @@ var interactive := true
 var full_fights := true
 var fight_camera := true
 var flipped := false                          # Dark at the bottom
-var lazy := 3                                 # a standing figure moves every `lazy`-th frame
+var lazy := 1                                 # a standing figure moves every `lazy`-th frame (1: owner 2027-01-01, idle smoother)
 var figures := {}                             # Vector2i -> Figure
 var legal: Array = []                         # squares a picked figure may go to: these win a tap
 var spin := 0.0                               # the Landing's slow turn, radians a second
@@ -200,7 +202,7 @@ var _time := 0.0
 var _frame := 0
 var _loose: Array = []                        # figures on their way out
 var _yaw := 0.0
-var _pitch := 0.92
+var _pitch := HOME_PITCH
 var _zoom := 1.0
 var _base := Vector3.ZERO                     # fitted: distance, h offset, v offset
 var _fit_key := ""
@@ -209,6 +211,7 @@ var _close := 0.0                             # 0 the whole board .. 1 at the fi
 var _close_to := 0.0
 var _fight_yaw := 0.0
 var _span := 0.8                              # how far apart the two fighters stand
+var _tall := 1.1                              # the taller of the two
 var _shake := 0.0
 var _sparks: Array = []
 var _next_fx := {}
@@ -216,6 +219,7 @@ var _dust: Array = []
 var _chunks: Array = []
 var _rings: Array = []                        # [mesh, start or -1]
 var _orb: Node3D
+var _orb_shapes := {}                         # a set's "bolt": what its ranged pieces throw
 var _orb_way: Array = []                      # [from, to, start, end]
 var _down := Vector2.ZERO
 var _pressed := false
@@ -226,6 +230,8 @@ var _signs := {}                              # Figure -> its sign (a MeshInstan
 var _sign_mats := {}                          # type * army -> ShaderMaterial
 var _sign_mesh: QuadMesh
 var signs_on := false
+var plain_windows := false                    # true: no see-through windows (pictures of a set)
+var _kinds := {}                              # [square, type, army] -> variant, while figures are made anew
 ## The game holds the world while a first start makes its shaders (warm_start.gd): nothing moves, no tap counts, and
 ## no figure gets a paint of its own (Figure.quiet), which would stop the picture until that shader is done.
 var held := false:
@@ -331,6 +337,25 @@ func _build_stage() -> void:
 	lamp.omni_range = 2.5
 	lamp.light_energy = 2.0
 	_orb.add_child(lamp)
+	_orb_shapes = {"orb": ball, "lamp": lamp}
+	var hard := SphereMesh.new()                       # a ball, a snowball, a bomb
+	hard.radius = 0.15
+	hard.height = 0.3
+	hard.radial_segments = 14
+	hard.rings = 8
+	var star := PrismMesh.new()                         # a throwing star: two flat triangles
+	star.size = Vector3(0.42, 0.40, 0.03)
+	for shape in [["ball", [hard]], ["star", [star, star]]]:
+		var it := Node3D.new()
+		for i in shape[1].size():
+			var mi := MeshInstance3D.new()
+			mi.mesh = shape[1][i]
+			mi.material_override = _solid(Color.WHITE, 0.3 if shape[0] == "star" else 0.0, 0.5)
+			mi.rotation.z = PI * i
+			it.add_child(mi)
+		it.visible = false
+		_orb.add_child(it)
+		_orb_shapes[shape[0]] = it
 	add_child(_orb)
 
 static var _shaders := {}
@@ -487,6 +512,7 @@ func clear_plan() -> void:
 	_end = -1.0
 	_rush = 1.0
 	_close_to = 0.0
+	_duel = []
 	_orb.visible = false
 	_orb_way = []
 	for f in _loose:
@@ -499,8 +525,10 @@ func use_set(k: Dictionary) -> void:
 		finish()
 	clear_plan()
 	var stood := {}
+	_kinds = {}
 	for sq in figures:
 		stood[sq] = [figures[sq].type, figures[sq].side]
+		_kinds[[sq, figures[sq].type, figures[sq].side]] = figures[sq].variant
 		_drop(figures[sq])
 	figures = {}
 	Figure.use(k)
@@ -509,6 +537,7 @@ func use_set(k: Dictionary) -> void:
 		((_chunks[i] as CPUParticles3D).mesh as BoxMesh).material.set_shader_parameter("albedo", Figure.LOOK[army].metal.lerp(Figure.LOOK[army].deep, 0.35))
 	for sq in stood:
 		_place(sq, stood[sq][0], stood[sq][1])
+	_kinds = {}
 	if _sheet != null:
 		_sheet.get_child(0).queue_redraw()
 		_sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -525,18 +554,22 @@ func _drop(f) -> void:
 ## Puts every figure on its square at once.
 func show_board(board: Array) -> void:
 	clear_plan()
+	_kinds = {}
 	for sq in figures:
+		_kinds[[sq, figures[sq].type, figures[sq].side]] = figures[sq].variant
 		_drop(figures[sq])
 	figures = {}
 	for r in 8:
 		for c in 8:
 			if int(board[r][c]) != 0:
 				_place(Vector2i(r, c), absi(int(board[r][c])), signi(int(board[r][c])))
+	_kinds = {}
 
+## Which of its variants a piece is: the one it was before (`_kinds`, after an undo or a new set), else by its file.
 func _place(sq: Vector2i, type: int, army: int) -> Figure:
 	var f := Figure.new()
 	add_child(f)
-	f.setup(type, army)
+	f.setup(type, army, _kinds.get([sq, type, army], sq.y))
 	f.position = spot(sq)
 	f.facing = home_angle(army)
 	f.rotation.y = f.facing
@@ -667,14 +700,17 @@ func _sound(t: float, id0: String, db: float = 0.0, pitch: float = 1.0) -> void:
 	_at(t, SoundLib.play.bind(self, id, db, "game", pitch * randf_range(0.94, 1.06)))
 
 ## Figure walks a -> b from second t on; returns when it gets there.
-func _walk(t: float, f: Figure, a: Vector3, b: Vector3, arc: float = 0.0) -> float:
+## `arc`: how high it jumps; `bow`: how far it goes round something in its way.
+func _walk(t: float, f: Figure, a: Vector3, b: Vector3, arc: float = 0.0, bow: Vector3 = Vector3.ZERO) -> float:
 	var d := a.distance_to(b)
 	if d < 0.03:
 		return t
 	var run := d > 1.6 or arc > 0.0
 	var secs := 0.30 + d * (0.30 if run else 0.46)
 	_at(t, func(): f.play("run" if run else "walk", 1.35 if run else 1.6))
-	_walks.append([f, a, b, t, t + secs, arc])
+	if bow != Vector3.ZERO:
+		secs *= 1.35
+	_walks.append([f, a, b, t, t + secs, arc, bow])
 	if arc > 0.0:
 		_at(t + 0.1, func(): f.play("jump", 1.0))
 	if f.cfg.heavy:
@@ -745,7 +781,7 @@ func play_move(rec: Dictionary) -> void:
 	if victim != null:
 		t = _fight(t, f, victim, a, b)
 	else:
-		t = _walk(t, f, a, b, 0.75 if f.cfg.leaps else 0.0)
+		t = _walk(t, f, a, b, 0.95 if f.cfg.leaps else 0.0)
 	_settle_figure(t, f)
 	if rec.is_castle:
 		var rf: Vector2i = rec.castle_rook_from
@@ -755,8 +791,8 @@ func play_move(rec: Dictionary) -> void:
 		figures[rt] = rook
 		var t2 := t + 0.05
 		_at(t2, func(): rook.facing = angle_to(spot(rf), spot(rt)))
-		t2 = _walk(t2, rook, spot(rf), spot(rt), 1.8)      # over the king
-		_boom(t2, spot(rt), 0.6)
+		t2 = _walk(t2, rook, spot(rf), spot(rt), 0.0, Vector3(0, 0, signf(spot(rf).z)) * 0.98)      # round the king, along the board's edge (he is too tall to jump over)
+		_boom(t2, spot(rt), 0.4)
 		_settle_figure(t2, rook)
 		t = t2 + 0.1
 	if rec.promoted:
@@ -799,7 +835,7 @@ func _surrender(t: float, winner: int) -> float:
 			king = g
 	if king != null:
 		var p := king.position
-		_look(t, p, 0.0)
+		_look(t, p, 0.0, 0.8, king.height())
 		_at(t, func(): king.play("hit2"))
 		_at(t + 0.7, func(): king.play("death2"))
 		_sound(t + 1.0, "creature/grunt", -4.0, 0.8)
@@ -827,11 +863,12 @@ func _promote(t: float, f: Figure, sq: Vector2i, into: int) -> float:
 	_at(t + 1.7, func(): figures[sq].rest())
 	return t + 1.8
 
-func _look(t: float, at: Vector3, yaw: float, span: float = 0.8) -> void:
+func _look(t: float, at: Vector3, yaw: float, span: float = 0.8, tall: float = 1.1) -> void:
 	if not fight_camera:
 		return
 	_at(t, func():
-		_focus = at + Vector3(0, 0.47, 0)
+		_focus = at + Vector3(0, 0.47 if tall < 1.2 else tall * 0.43, 0)
+		_tall = tall
 		_fight_yaw = yaw
 		_span = span
 		_close_to = 1.0)
@@ -845,13 +882,15 @@ func _fight(t: float, f: Figure, v: Figure, a: Vector3, b: Vector3) -> float:
 	var reach := minf(gap, 1.9) if mage else minf(1.0, f.half() + v.half())
 	var p := vp3 - dir * reach
 	var arc := 0.55 if f.cfg.leaps else 0.0
-	_at(t, func(): f.facing = angle_to(a, vp3))
+	_at(t, func():
+		_duel = [f, v]
+		f.facing = angle_to(a, vp3))
 	if full_fights:
 		# seen from the side that keeps the player's own view: never from behind the board
 		var side_on := atan2(dir.x, dir.z) + PI * 0.5
 		var mine := _yaw
 		var d := wrapf(side_on - mine, -PI * 0.5, PI * 0.5)     # either flank will do: the nearer one
-		_look(t + 0.1, (p + vp3) * 0.5, clampf(d, -0.8, 0.8), reach)
+		_look(t + 0.1, (p + vp3) * 0.5, clampf(d, -0.8, 0.8), reach, maxf(f.height(), v.height()))
 	var there := _walk(t, f, a, p, arc if gap - reach > 0.5 else 0.0)
 	_at(maxf(t, there - 0.45), func():
 		v.facing = angle_to(vp3, p)
@@ -871,6 +910,7 @@ func _fight(t: float, f: Figure, v: Figure, a: Vector3, b: Vector3) -> float:
 			t = _blow(t, f, v, rounds[i][0], rounds[i][1], p, vp3)
 	_at(t, func():
 		_close_to = 0.0
+		_duel = []
 		f.facing = angle_to(p, b))
 	return _walk(t, f, p, b)
 
@@ -879,7 +919,7 @@ func _blow(t: float, who: Figure, other: Figure, clip: String, effect: String, a
 	var speed := 1.15
 	var land := t + who.blow(clip) / speed
 	var push := (target - at).normalized()
-	var spark := at.lerp(target, 0.62) + Vector3(0, 0.55, 0)
+	var spark := at.lerp(target, 0.62) + Vector3(0, clampf(minf(who.height(), other.height()) * 0.5, 0.45, 1.5), 0)
 	_at(t, func(): who.play(clip, speed, 0.1))
 	var heavy: bool = who.cfg.heavy
 	if clip == "butt":
@@ -923,7 +963,7 @@ func _kill(t: float, v: Figure, at: Vector3, push: Vector3, heavy: bool) -> void
 	if v.cfg.stone:                          # stone falls to pieces
 		_at(t, func():
 			v.play("hit", 0.6, 0.05)
-			_chunk(v.side, at)
+			_chunk(v.side, at + Vector3(0, v.height() * 0.5 - 0.55, 0))
 			_shake = 0.09)
 		_sound(t + 0.03, "impact/mining", 0.0, 0.7)
 		_boom(t + 0.12, at, 0.8)
@@ -931,7 +971,7 @@ func _kill(t: float, v: Figure, at: Vector3, push: Vector3, heavy: bool) -> void
 		return
 	_at(t, func():
 		v.play(str((v.cfg.deaths as Array).pick_random()), 1.3, 0.05)
-		_puff(at + Vector3(0, 0.3, 0))
+		_puff(at + Vector3(0, v.height() * 0.3, 0))
 		_shake = 0.12 if heavy else 0.035)
 	_walks.append([v, at, at + push * (0.30 if heavy else 0.16), t, t + 0.3, 0.0])
 	if not v.cfg.quiet:
@@ -941,29 +981,50 @@ func _kill(t: float, v: Figure, at: Vector3, push: Vector3, heavy: bool) -> void
 	_fades.append([v, t + 0.65, t + 1.55])
 
 func _spell(t: float, f: Figure, v: Figure, p: Vector3, target: Vector3) -> float:
-	var head := p + (target - p).normalized() * 0.32 + Vector3(0, 0.95, 0)
+	var above := p + Vector3(0, f.height() + 0.14, 0)
+	var head := p + (target - p).normalized() * 0.34 + Vector3(0, f.height() * 0.72, 0)
+	var into := target + Vector3(0, clampf(v.height() * 0.5, 0.45, 1.6), 0)
+	_at(t, _bolt.bind(f))
 	if full_fights:
 		_at(t, func(): f.play("cast", 1.3))
 		_at(t + 0.25, func():
 			_orb.visible = true
-			_orb.position = p + Vector3(0, 1.25, 0)
+			_orb.position = above
 			_orb.scale = Vector3.ONE * 0.4)
-		_orb_way.append([p + Vector3(0, 1.25, 0), head, t + 0.25, t + 0.95, 0.4, 1.0])
+		_orb_way.append([above, head, t + 0.25, t + 0.95, 0.4, 1.0])
 		_sound(t + 0.2, "scifi/force_field", -6.0, 1.3)
 		t += 0.95
 	_at(t, func(): f.play("shoot", 1.0, 0.08))
 	t += 0.22
 	var fly := 0.16 + p.distance_to(target) * 0.12
 	_at(t, func(): _orb.visible = true)
-	_orb_way.append([head, target + Vector3(0, 0.5, 0), t, t + fly, 1.0, 1.15])
+	_orb_way.append([head, into, t, t + fly, 1.0, 1.15])
 	_sound(t, "scifi/laser_large", -8.0, 0.6)
 	t += fly
 	_at(t, func():
 		_orb.visible = false
-		_spark(target + Vector3(0, 0.5, 0)))
+		_spark(into))
 	_boom(t, target, 0.7)
 	_kill(t, v, target, (target - p).normalized(), false)
 	return t + 0.75
+
+## What this figure throws ("bolt" in set.json: {"shape": "orb" | "ball" | "star", "color": "rrggbb"}; its army's light if it says nothing).
+func _bolt(f: Figure) -> void:
+	var b: Dictionary = f.cfg.bolt
+	var shape := str(b.get("shape", "orb"))
+	if not _orb_shapes.has(shape) or shape == "lamp":
+		shape = "orb"
+	var tint := Color(0.55, 0.75, 1.0)
+	if b.has("color") and Color.html_is_valid(str(b.color)):
+		tint = Color(str(b.color))
+	for key in _orb_shapes:
+		_orb_shapes[key].visible = key == shape or (key == "lamp" and shape == "orb")
+	if shape == "orb":
+		((_orb_shapes.orb as MeshInstance3D).mesh as QuadMesh).material.set_shader_parameter("tint", tint * 1.6)
+		(_orb_shapes.lamp as OmniLight3D).light_color = tint
+	else:
+		for mi in _orb_shapes[shape].get_children():
+			mi.material_override.set_shader_parameter("albedo", tint)
 
 func _boom(t: float, at: Vector3, loud: float) -> void:
 	_ring_at(t, at, Color(1.0, 0.75, 0.45))
@@ -1041,6 +1102,10 @@ func _run_plan(dt: float) -> void:
 			var u := clampf((_clock - w[3]) / (w[4] - w[3]), 0.0, 1.0)
 			var s := lerpf(u, smoothstep(0.0, 1.0, u), 0.6)
 			w[0].position = w[1].lerp(w[2], s) + Vector3(0, sin(u * PI) * w[5], 0)
+			if w.size() > 6 and w[6] != Vector3.ZERO:         # round something: it looks where it goes
+				w[0].position += (w[6] as Vector3) * sin(s * PI)
+				var way: Vector3 = (w[2] - w[1]) + (w[6] as Vector3) * PI * cos(s * PI)
+				w[0].facing = atan2(way.x, way.z)
 		if _clock < w[4]:
 			still.append(w)
 	_walks = still
@@ -1050,6 +1115,7 @@ func _run_plan(dt: float) -> void:
 			var u := clampf((_clock - w[2]) / (w[3] - w[2]), 0.0, 1.0)
 			_orb.position = w[0].lerp(w[1], u)
 			_orb.scale = Vector3.ONE * lerpf(w[4], w[5], u)
+			_orb.rotation = Vector3(0, 0, _clock * 14.0) if not _orb_shapes.orb.visible else Vector3.ZERO
 		if _clock < w[3]:
 			still.append(w)
 	_orb_way = still
@@ -1100,6 +1166,98 @@ func _process(dt: float) -> void:
 	_shake = move_toward(_shake, 0.0, dt * 0.25)
 	_close = lerpf(_close, _close_to, 1.0 - exp(-dt * (4.0 if _close_to > 0.0 else 3.0) * _rush))
 	_aim()
+	_windows()
+
+# ---------- what stands behind a tall figure ----------
+
+var _behind := {}                             # Figure -> [squares it hides, at most two]
+var _duel: Array[Figure] = []                 # the two who fight now
+var _open := {}                               # those who stand between them and the camera: their windows are open
+
+## A king four times as tall as his pawn hides it from his own player. Where a tall figure stands before another one (or before a
+## square the picked figure may go to), it gets a soft see-through window there. Who hides whom is asked ten times a second.
+func _windows() -> void:
+	_duel_windows()
+	if plain_windows or busy() or not interactive or _close > 0.05:
+		if not _behind.is_empty():
+			for f in _behind:
+				if is_instance_valid(f):
+					f.set_holes([])
+			_behind = {}
+		return
+	if _frame % 6 == 0:
+		_who_hides()
+	if _behind.is_empty():
+		return
+	var size := cam.get_viewport().get_visible_rect().size
+	for f in _behind:
+		if is_instance_valid(f):
+			f.set_holes((_behind[f] as Array).map(func(sq): return _window(sq, size)))
+
+## Onlookers who stand between the camera and a fight: one window over each of the two fighters.
+func _duel_windows() -> void:
+	var on := _close > 0.3 and not _duel.is_empty()
+	if not on and _open.is_empty():
+		return
+	var now := {}
+	if on:
+		var eye := cam.global_position
+		var size := cam.get_viewport().get_visible_rect().size
+		for who in _duel:
+			if not is_instance_valid(who):
+				continue
+			var mid := who.position + Vector3(0, who.height() * 0.5, 0)
+			var at := cam.unproject_position(mid) / size
+			var edge := cam.unproject_position(mid + cam.global_basis.y * (who.height() * 0.5 + 0.35)) / size
+			for f in figures.values():
+				if f in _duel or f.height() < 1.0:
+					continue
+				var pts := Geometry3D.get_closest_points_between_segments(f.position + Vector3(0, 0.25, 0), f.position + Vector3(0, f.height(), 0), eye, mid)
+				if eye.distance_to(mid) - eye.distance_to(pts[1]) > 0.5 and pts[0].distance_to(pts[1]) < f.half() + who.height() * 0.5 + 0.3:
+					now[f] = now.get(f, []) + [Vector4(at.x, at.y, maxf(absf(edge.y - at.y), 0.001), 0.9 * smoothstep(0.3, 0.7, _close))]
+	for f in _open:
+		if not now.has(f) and is_instance_valid(f):
+			f.set_holes([])
+	for f in now:
+		f.set_holes(now[f])
+	_open = now
+
+func _window(sq: Vector2i, size: Vector2) -> Vector4:
+	var g: Figure = figures.get(sq)
+	var mid := spot(sq) + Vector3(0, minf(g.height(), 1.2) * 0.55 if g != null else 0.05, 0)
+	var at := cam.unproject_position(mid) / size
+	var edge := cam.unproject_position(mid + cam.global_basis.y * (0.50 if g != null else 0.34)) / size
+	return Vector4(at.x, at.y, maxf(absf(edge.y - at.y), 0.001), 0.86)
+
+func _who_hides() -> void:
+	var now := {}
+	var eye := cam.global_position
+	var want: Array = legal.filter(func(sq): return not figures.has(sq))
+	for sq in figures:
+		if figures[sq].height() < 1.5:
+			want.append(sq)
+	for sq in figures:
+		var f: Figure = figures[sq]
+		if f.height() < 1.5 or mark_at(sq) == Mark.PICKED and legal.is_empty():
+			continue
+		var found: Array = []
+		for other in want:
+			if other == sq:
+				continue
+			var g: Figure = figures.get(other)
+			var p := spot(other) + Vector3(0, g.height() * 0.6 if g != null else 0.05, 0)
+			var pts := Geometry3D.get_closest_points_between_segments(f.position + Vector3(0, 0.25, 0), f.position + Vector3(0, f.height() * 0.95, 0), eye, p)
+			var beyond := eye.distance_to(p) - eye.distance_to(pts[1])
+			if beyond > 0.3 and pts[0].distance_to(pts[1]) < 0.36:
+				found.append([beyond, other])
+		if found.is_empty():
+			continue
+		found.sort_custom(func(x, y): return x[0] < y[0])          # the nearest behind it first
+		now[f] = found.slice(0, 2).map(func(x): return x[1])
+	for f in _behind:
+		if not now.has(f) and is_instance_valid(f):
+			f.set_holes([])
+	_behind = now
 
 # ---------- camera ----------
 
@@ -1109,7 +1267,7 @@ func set_view(yaw: float, pitch: float, zoom: float = 1.0) -> void:
 	_zoom = zoom
 
 func home_view() -> void:
-	set_view(PI if flipped else 0.0, 0.92)
+	set_view(PI if flipped else 0.0, HOME_PITCH)
 
 func _dir(yaw: float, pitch: float) -> Vector3:
 	return Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
@@ -1118,7 +1276,8 @@ func _dir(yaw: float, pitch: float) -> Vector3:
 func _fit() -> void:
 	var size := Vector2(vp.size) if vp != null else Vector2(400, 700)
 	var turn := wrapf(_yaw, 0.0, PI * 0.5)
-	var key := "%s %s %.3f %.3f" % [size, area, turn, _pitch]
+	var high := _crown()
+	var key := "%s %s %.3f %.3f %.2f" % [size, area, turn, _pitch, high]
 	if key == _fit_key or size.y < 8.0:
 		return
 	_fit_key = key
@@ -1128,7 +1287,10 @@ func _fit() -> void:
 	for x in [-4.45, 4.45]:
 		for z in [-4.45, 4.45]:
 			pts.append(inv * Vector3(x, -0.3, z))
-			pts.append(inv * Vector3(x * 0.87, 1.5, z * 0.87))
+			pts.append(inv * Vector3(x * 0.87, minf(high * 0.6, 2.3), z * 0.87))     # a corner tower
+	for z in [-3.5, 3.5]:                                # a king at home
+		pts.append(inv * Vector3(0.5, high, z))
+		pts.append(inv * Vector3(z, high, 0.5))
 	var tan_y := tan(deg_to_rad(cam.fov) * 0.5)
 	var tan_x := tan_y * size.x / size.y
 	var c := Vector2(area.get_center().x * 2.0 - 1.0, 1.0 - area.get_center().y * 2.0)
@@ -1150,13 +1312,21 @@ func _fit() -> void:
 			lo = d
 	_base = Vector3(hi, off.x, off.y)
 
+## The top of the tallest figure of the set in use.
+func _crown() -> float:
+	var h := 1.5
+	for army in Figure.kit.get("pieces", {}):
+		for type in Figure.kit.pieces[army]:
+			h = maxf(h, float(Figure.kit.pieces[army][type].height))
+	return h
+
 func _aim() -> void:
 	_fit()
 	var e := smoothstep(0.0, 1.0, _close)
 	var yaw := _yaw + _fight_yaw * e
 	var pitch := lerpf(_pitch, minf(_pitch, 0.50), e)
 	var size := Vector2(vp.size) if vp != null else Vector2(400, 700)
-	var near := maxf(6.8, (_span + 1.7) / (2.0 * tan(deg_to_rad(cam.fov) * 0.5) * size.x / maxf(size.y, 1.0)))
+	var near := maxf(maxf(6.8, (_tall + 1.1) / (2.0 * tan(deg_to_rad(cam.fov) * 0.5) * 0.85)), (_span + 1.7) / (2.0 * tan(deg_to_rad(cam.fov) * 0.5) * size.x / maxf(size.y, 1.0)))
 	var dist := lerpf(_base.x / _zoom, near, e)
 	var target := Vector3.ZERO.lerp(_focus, e)
 	var basis := Basis.looking_at(-_dir(yaw, pitch))
@@ -1213,8 +1383,9 @@ func handle_input(ev: InputEvent) -> void:
 func zoom_by(k: float) -> void:
 	_zoom = clampf(_zoom * k, 0.8, 1.9)
 
-## The square under a point of the view: a square the picked figure may go to wins, then the nearest figure hit,
-## then the floor. NONE beside the board.
+## The square under a point of the view. What the player sees there counts: the figures on the line, the nearest first.
+## One the picked figure may take wins; then a square it may go to; then the nearest figure. Tapping the picked figure
+## again reaches the one behind it (a tall king hides his own pawn). NONE beside the board.
 func pick(at: Vector2) -> Vector2i:
 	var o := cam.project_ray_origin(at)
 	var d := cam.project_ray_normal(at)
@@ -1224,18 +1395,31 @@ func pick(at: Vector2) -> Vector2i:
 		var sq := Vector2i(int(floor(p.z + 4.0)), int(floor(p.x + 4.0)))
 		if sq.x >= 0 and sq.x < 8 and sq.y >= 0 and sq.y < 8:
 			floor_sq = sq
-	if floor_sq in legal:
-		return floor_sq
-	var best := NONE
-	var near := INF
+	for f in _behind:                          # through a window: what shows there
+		if is_instance_valid(f):
+			for sq in _behind[f]:
+				var size := cam.get_viewport().get_visible_rect().size
+				var w := _window(sq, size)
+				if at.distance_to(Vector2(w.x, w.y) * size) < w.z * size.y * 0.8 and (sq in legal or figures.has(sq)):
+					return sq
+	var hits: Array = []
 	for sq in figures:
 		var f: Figure = figures[sq]
 		var a := f.position + Vector3(0, 0.1, 0)
-		var b := f.position + Vector3(0, f.height() * 0.85, 0)
+		var b := f.position + Vector3(0, f.height() * 0.88, 0)
 		var pts := Geometry3D.get_closest_points_between_segments(a, b, o, o + d * 90.0)
-		if pts[0].distance_to(pts[1]) < 0.27:
-			var far := o.distance_to(pts[1])
-			if far < near:
-				near = far
-				best = sq
-	return best if best != NONE else floor_sq
+		if pts[0].distance_to(pts[1]) < 0.27 + 0.05 * maxf(f.height() - 1.0, 0.0):
+			hits.append([o.distance_to(pts[1]), sq])
+	hits.sort_custom(func(x, y): return x[0] < y[0])
+	if not hits.is_empty() and hits[0][1] in legal:
+		return hits[0][1]
+	if floor_sq in legal:
+		return floor_sq
+	for h in hits:
+		if h[1] in legal:
+			return h[1]
+	if hits.is_empty():
+		return floor_sq
+	if hits.size() > 1 and mark_at(hits[0][1]) == Mark.PICKED:
+		return hits[1][1]
+	return hits[0][1]

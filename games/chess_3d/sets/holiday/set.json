@@ -1,0 +1,84 @@
+{
+	"id": "holiday",
+	"name": "Winter Holidays",
+	"name_es": "Fiestas de Invierno",
+	"about": "Santa, Mrs Claus, nutcrackers and elves against Krampus, the Ice Queen and the elves of the frost.",
+	"about_es": "Papá Noel, Mamá Noel, cascanueces y elfos contra Krampus, la Reina de Hielo y los elfos de la escarcha.",
+	"order": 50,
+	"unlock": [{"type": "purchase"}],
+	"recolour": false,
+	"anims": "../basic/people",
+	"pieces": {
+		"pawn": {"model": "pawn", "variants": ["pawn", "pawn_b", "pawn_c", "pawn_d"], "size": 0.37, "idle": "idle", "room": 0.38, "height": 0.94},
+		"knight": {
+			"model": "stag",
+			"anims": "stag_anims",
+			"size": 0.28,
+			"tall": 1.15,
+			"idle": "idle",
+			"calm": 0.6,
+			"room": 0.62,
+			"height": 1.85,
+			"leaps": true,
+			"quiet": true,
+			"guard": "idle",
+			"block": "hit",
+			"deaths": ["death"]
+		},
+		"bishop": {
+			"model": "bishop",
+			"size": 0.64,
+			"tall": 1.34,
+			"idle": "idle",
+			"room": 0.45,
+			"height": 2.15,
+			"ranged": true,
+			"bolt": {"shape": "ball", "color": "9a6233"}
+		},
+		"rook": {
+			"model": "rook",
+			"size": 0.62,
+			"tall": 1.5,
+			"idle": "idle",
+			"room": 0.46,
+			"height": 2.15,
+			"stone": true,
+			"heavy": true,
+			"guard": "idle",
+			"block": "hit"
+		},
+		"queen": {"model": "queen", "size": 0.8, "tall": 1.5, "idle": "idle2", "room": 0.52, "height": 2.8},
+		"king": {"model": "king", "size": 0.92, "tall": 1.66, "idle": "idle", "room": 0.52, "height": 3.7}
+	},
+	"dark": {
+		"pieces": {
+			"pawn": {"model": "frost", "variants": ["frost", "frost_b", "frost_c", "frost_d"], "size": 0.37, "idle": "idle", "room": 0.38, "height": 0.94},
+			"knight": {
+				"model": "stag_dark",
+				"anims": "stag_anims",
+				"size": 0.28,
+				"tall": 1.15,
+				"idle": "idle",
+				"calm": 0.6,
+				"room": 0.62,
+				"height": 1.85,
+				"leaps": true,
+				"quiet": true,
+				"guard": "idle",
+				"block": "hit",
+				"deaths": ["death"]
+			},
+			"queen": {"model": "queen_dark", "size": 0.8, "tall": 1.45, "idle": "idle2", "room": 0.52, "height": 2.8},
+			"king": {"model": "king_dark", "size": 0.92, "tall": 1.7, "idle": "idle", "room": 0.52, "height": 3.8},
+			"bishop": {"bolt": {"shape": "ball", "color": "f2f8ff"}}
+		}
+	},
+	"look": {
+		"light": {"cloth": "c8232c", "metal": "efe6d4", "deep": "7d705c", "edge": "ffd98a", "robe": "f3ecdc"},
+		"dark": {"cloth": "2b4f86", "metal": "5d6a80", "deep": "161b28", "edge": "8fd8ff", "robe": "1d222e"}
+	},
+	"fight": {"knight": [["butt", "hit"], ["butt", "kill"]]},
+	"answer": {"knight": "butt"},
+	"board": {"light": "eef2f5", "dark": "3f6f5a"},
+	"sfx": {}
+}

@@ -24041,6 +24041,7 @@
  "%d December": "%d de diciembre",
  "Sets on the first screen changes the armies of the 3D board. The Royal Guard is free. A locked set says every way to get it, and you can try it for one game first. Sets change the look only: rules, levels and take-backs are the same with all of them.": "Piezas, en la primera pantalla, cambia los ejércitos del tablero 3D. La Guardia Real es gratis. Un juego bloqueado dice todas las formas de conseguirlo, y puedes probarlo una partida antes. Las piezas solo cambian el aspecto: las reglas, los niveles y las jugadas deshechas son iguales con todas.",
  "chess_set_%s": null,
+ "Hips": null,
  "ownsGame": null,
  "earnOnly": null,
  "Full-length": "Completas",

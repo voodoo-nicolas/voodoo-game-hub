@@ -351,6 +351,6 @@
     "wave_kings": {"version": 4, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/wave_kings.pck", "scene": "res://scenes/games/wave_kings/wave_kings.tscn", "updated": "2027-01-01"},
     "techwars": {"version": 7, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/techwars.pck", "scene": "res://scenes/games/techwars/techwars.tscn", "updated": "2027-01-01"},
     "mini_racers": {"version": 3, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/mini_racers.pck", "scene": "res://scenes/games/mini_racers/mini_racers.tscn", "updated": "2027-01-01"},
-    "chess_3d": {"version": 3, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/chess_3d.pck", "scene": "res://scenes/games/chess_3d/chess_3d.tscn", "updated": "2027-01-01"}
+    "chess_3d": {"version": 4, "url": "https://github.com/voodoo-nicolas/voodoo-game-hub/releases/download/packs-v1/chess_3d.pck", "scene": "res://scenes/games/chess_3d/chess_3d.tscn", "updated": "2027-01-01"}
   }
 }
